@@ -1,5 +1,5 @@
 # Ez (programming language)
-Ez as in 'easy', is designed to be a fast, portable, retargetable and highly capable programing language.
+Ez as in 'easy', is designed to be a fast, safe, portable, retargetable and highly capable programing language.
 
 ## Goals
 * Keep the syntax simple. One or few way(s) to express something.
