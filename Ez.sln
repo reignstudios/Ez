@@ -7,6 +7,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ez.Compiler", "Ez.Compiler\
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ez.Console", "Ez.Console\Ez.Console.csproj", "{F1B4927A-23EA-4051-AC71-C58AC7A60713}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ez.Test", "Ez.Test\Ez.Test.csproj", "{D600E15A-82C9-4C0C-AA8E-472CBE9F48DC}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -21,6 +23,10 @@ Global
 		{F1B4927A-23EA-4051-AC71-C58AC7A60713}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F1B4927A-23EA-4051-AC71-C58AC7A60713}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{F1B4927A-23EA-4051-AC71-C58AC7A60713}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D600E15A-82C9-4C0C-AA8E-472CBE9F48DC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D600E15A-82C9-4C0C-AA8E-472CBE9F48DC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D600E15A-82C9-4C0C-AA8E-472CBE9F48DC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D600E15A-82C9-4C0C-AA8E-472CBE9F48DC}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
