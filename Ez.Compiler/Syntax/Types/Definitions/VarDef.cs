@@ -1,22 +1,18 @@
 ﻿using System.Collections.Generic;
 
-namespace Ez.Compiler.Syntax.Types
+namespace Ez.Compiler.Syntax.Types.Definitions
 {
 	// Represents a variable definition.
-	public class VarDef : Node
+	public class VarDef : Definition
 	{
-		public int index; // TODO: rename to `order`?
-
-		// TODO: split these into Def?
-		public Module module;
-		public Word name;
-		public List<Attribute> attributes;
-		//public Expression assignment;
-
+		public bool isResolved;
 		public Word typeName;
+		public TypeDef typeDef;
 		public List<TypeRoute> typeRoute;
 
-		public bool isResolved;
-		public TypeDef typeDef;
+		public VarDef(Node context, int index, Module module, Token token) : base(context, index, module, token)
+		{
+
+		}
 	}
 }

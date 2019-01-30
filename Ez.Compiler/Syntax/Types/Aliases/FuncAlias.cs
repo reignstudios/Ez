@@ -1,4 +1,6 @@
-﻿namespace Ez.Compiler.Syntax.Types.Alias
+﻿using Ez.Compiler.Syntax.Types.Definitions;
+
+namespace Ez.Compiler.Syntax.Types.Aliases
 {
 	// Represents a function alias.
 	public class FuncAlias : Alias

@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Ez.Compiler.Syntax.Types.Definitions;
 
 namespace Ez.Compiler.Syntax.Types
 {
@@ -15,8 +16,24 @@ namespace Ez.Compiler.Syntax.Types
 		// TODO: split these into Context?
 		public List<UseDef> useDefs;
 		public List<VarDef> varDefs;
+		public List<AttrDef> attrDefs;
 		public List<TypeDef> typeDefs;
 		public List<FuncDef> funcDefs;
-		public List<AttrDef> attrDefs;
+
+		public Module(Node context, string name, string path) : base(context)
+		{
+			hash = new Hash(name);
+			this.name = name;
+			this.path = path;
+
+			// TODO: split these into new Context()?
+			useDefs = new List<UseDef>();
+			varDefs = new List<VarDef>();
+			attrDefs = new List<AttrDef>();
+			typeDefs = new List<TypeDef>();
+			funcDefs = new List<FuncDef>();
+
+			Syntax.allModules.Add(this);
+		}
 	}
 }

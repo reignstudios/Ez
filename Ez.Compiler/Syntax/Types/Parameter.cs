@@ -16,5 +16,19 @@ namespace Ez.Compiler.Syntax.Types
 		
 		public bool isResolved;
 		public TypeDef typeDef;
+
+		public Parameter(Node context, Module module)
+		{
+			this.context = context;
+			this.module = module;
+			this.name = Syntax.selfWord;
+		}
+
+		public Parameter(Node context, Module module, Token token)
+		{
+			this.context = context;
+			this.module = module;
+			this.name = new Word(module, token);
+		}
 	}
 }

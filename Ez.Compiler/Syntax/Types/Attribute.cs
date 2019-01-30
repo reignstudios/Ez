@@ -13,7 +13,14 @@
 	public class Attribute : Node
 	{
 		public Word name;
+
 		public bool isResolved;
 		public AttrDef attrDef;
+
+		public Attribute(Node context, Word name)
+		{
+			this.context = context;
+			this.name = name;
+		}
 	}
 }

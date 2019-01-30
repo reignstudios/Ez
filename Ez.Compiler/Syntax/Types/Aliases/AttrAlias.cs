@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
+using Ez.Compiler.Syntax.Types.Definitions;
 
-namespace Ez.Compiler.Syntax.Types
+namespace Ez.Compiler.Syntax.Types.Aliases
 {
 	// Represents a attribute alias.
 	public class AttrAlias : Alias

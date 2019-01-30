@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 
-namespace Ez.Compiler.Syntax.Types
+namespace Ez.Compiler.Syntax.Types.Definitions
 {
 	// Represents a use definition.
 	public class UseDef : Node

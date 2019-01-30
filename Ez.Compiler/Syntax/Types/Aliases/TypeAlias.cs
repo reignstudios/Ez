@@ -1,4 +1,6 @@
-﻿namespace Ez.Compiler.Syntax.Types
+﻿using Ez.Compiler.Syntax.Types.Definitions;
+
+namespace Ez.Compiler.Syntax.Types.Aliases
 {
 	// Represents a type alias.
 	public class TypeAlias : Alias

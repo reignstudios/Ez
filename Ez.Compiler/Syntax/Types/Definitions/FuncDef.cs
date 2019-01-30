@@ -1,43 +1,50 @@
 ﻿using System.Collections.Generic;
+using Ez.Compiler.Syntax.Types.Aliases;
 
-namespace Ez.Compiler.Syntax.Types
+namespace Ez.Compiler.Syntax.Types.Definitions
 {
 	// Represents a function definition.
-	public class FuncDef : Node
+	public abstract class FuncDef : Context
 	{
-		// TODO: split these into Def?
-		public Module module;
-		public Word name;
-		public List<Attribute> attributes;
-
-		public List<Parameter> parameters;
-
-		// TODO: split these into Context?
-		public List<UseDef> useDefs;
-		public List<VarDef> varDefs;
-		public List<TypeDef> typeDefs;
-		public List<FuncDef> funcDefs;
-		public List<AttrDef> attrDefs;
-
-		public Word typeName;
-
-		public bool isResolved;
-		public TypeDef typeDef;
 		public Parameter self;
+		public List<Parameter> parameters;
+		
+		public Word typeName;
+		public TypeDef typeDef;
+
+		public FuncDef(Node context, int index, Module module, Token token) : base(context, module, token)
+		{
+
+		}
 	}
 
 	public class NormalFuncDef : FuncDef
 	{
 		public List<Node> body;
+
+		public NormalFuncDef(Node context, int index, Module module, Token token) : base(context, module, token)
+		{
+			body = new List<Node>();
+		}
 	}
 
 	public class ExternFuncDef : FuncDef
 	{
 		public Extern externDef;
+
+		public ExternFuncDef(Node context, int index, Module module, Token token) : base(context, module, token)
+		{
+
+		}
 	}
 
 	public class AliasFuncDef : FuncDef
 	{
 		public FuncAlias alias;
+
+		public AliasFuncDef(Node context, int index, Module module, Token token) : base(context, module, token)
+		{
+
+		}
 	}
 }

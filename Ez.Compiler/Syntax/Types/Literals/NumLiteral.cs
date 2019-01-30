@@ -4,5 +4,16 @@
 	public class NumLiteral : Node
 	{
 		public double value;
+
+		public NumLiteral(Node context)
+		{
+			this.context = context;
+		}
+
+		public NumLiteral(Node context, double value)
+		{
+			this.context = context;
+			this.value = value;
+		}
 	}
 }
