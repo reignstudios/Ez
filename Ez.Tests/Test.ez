@@ -1,0 +1,27 @@
+use Ez.IO
+use Ez.Math
+
+struct Foo { }
+object Bar { }
+
+func example(a Int) -> Int
+{
+	if a = 123 { foo() }
+	return a + 1
+}
+
+init main()
+{
+	def x = 123
+	var y = 456
+	var z = example(x + y)
+	
+	if true {
+		y += 1
+	}
+	else {
+		z += 2
+	}
+	
+	IO.print("Soon.. soon..")
+}

@@ -1,0 +1,65 @@
+﻿using System;
+using System.Collections.Generic;
+using Ez.Compiler.Parsing;
+
+namespace Ez.Compiler.Syntax
+{
+	public struct Word
+	{
+		//public Hash hash { get; private set; }
+		public string text { get; private set; }
+		public Token token { get; private set; }
+
+		public Word(string text, Token token)
+		{
+			//this.hash = module.text.hash(token.slice.a, token.slice.b);
+			this.text = text;
+			this.token = token;
+		}
+
+		public override string ToString()
+		{
+			return text;
+		}
+	}
+
+	public struct WordPath
+	{
+		public List<Word> words;
+
+		public WordPath(in string code, List<Token> tokens)
+		{
+			words = new List<Word>(tokens.Count);
+			for (int i = 0; i < tokens.Count; ++i)
+			{
+				var wordToken = tokens[i];
+				var wordText = code.Substring(wordToken.textStartIndex, wordToken.textStopIndex - wordToken.textStartIndex);
+				words[i] = new Word(wordText, wordToken);
+			}
+		}
+
+		public override string ToString()
+		{
+			string result = "";
+
+			var lastIndex = words.Count - 1;
+			for (int i = 0; i < words.Count; ++i)
+			{
+				result += words[i].text;
+				if (i < lastIndex) result += '.';
+			}
+
+			return result;
+		}
+
+		public void Print()
+		{
+			var lastIndex = words.Count - 1;
+			for (int i = 0; i < words.Count; ++i)
+			{
+				Console.Write(words[i].text);
+				if (i < lastIndex) Console.Write('.');
+			}
+		}
+	}
+}
