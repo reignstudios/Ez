@@ -6,17 +6,18 @@ namespace Ez.Compiler.Syntax
 {
 	public abstract class CallDefinition : Definition
 	{
-		public ParamDefinition self;
+		public Node me;
 		public List<ParamDefinition> parameters;
 
 		public Word typeName;
 		public TypeDefinition typeDef;
 		public Scope scope { get; private set; }
 
-		public CallDefinition(Node context, int index) : base(context, index)
+		public CallDefinition(Node context, int index, Node me) : base(context, index)
 		{
-			parameters = new List<ParamDefinition>();
-			scope = new Scope(this);
+			this.me = me;
+			this.parameters = new List<ParamDefinition>();
+			this.scope = new Scope(this);
 		}
 
 		public override void Parse(in string code, ref Parser parser)
@@ -61,10 +62,8 @@ namespace Ez.Compiler.Syntax
 			{
 				switch (parser.token.kind)
 				{
-					case TokenKind.Name:
-						var parameter = new ParamDefinition(this);
-						parameter.Parse(code, ref parser);
-						parameters.Add(parameter);
+					case TokenKind.CommaOperator:
+						parser.ReadNextToken(code);
 						break;
 
 					case TokenKind.ParameterEnd:
@@ -72,7 +71,10 @@ namespace Ez.Compiler.Syntax
 						return;
 
 					default:
-						throw new Exception($"Unexpected syntax token in parameters: {parser.token.kind}");
+						var param = new ParamDefinition(context, parameters.Count);
+						param.Parse(code, ref parser);
+						parameters.Add(param);
+						break;
 				}
 			}
 		}
@@ -80,10 +82,16 @@ namespace Ez.Compiler.Syntax
 		public override void Print(int indentation)
 		{
 			Console.Write($"{name}(");
-			foreach (var parameter in parameters) parameter.Print(0);
+			var paramLastIndex = parameters.Count - 1;
+			for (int i = 0; i < parameters.Count; ++i)
+			{
+				parameters[i].Print(0);
+
+				if (i < paramLastIndex) Console.Write(", ");
+			}
 			Console.Write(") ");
 
-			if (typeName.text != null)
+			if (typeName.token.kind != TokenKind.Invalid)
 			{
 				Console.Write($"-> {typeName} ");
 			}

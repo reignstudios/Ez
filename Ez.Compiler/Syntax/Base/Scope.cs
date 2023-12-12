@@ -78,7 +78,7 @@ namespace Ez.Compiler.Syntax
 						return;
 
 					default:
-						Console.WriteLine($"{parser.token.kind}");
+						Console.WriteLine($"Unexpected Token in Scope: {parser.token.kind}");
 						parser.ReadNextToken(code);
 						break;
 				}
@@ -131,7 +131,7 @@ namespace Ez.Compiler.Syntax
 
 		private void ParseInitDefinition(in string code, ref Parser parser)
 		{
-			var initDefinition = new InitDefinition(context, initDefinitions.Count);
+			var initDefinition = new InitDefinition(context, initDefinitions.Count, null); // TODO: Pass `me` node.
 			initDefinition.Parse(code, ref parser);
 			initDefinitions.Add(initDefinition);
 			nodes.Add(initDefinition);
@@ -139,7 +139,7 @@ namespace Ez.Compiler.Syntax
 
 		private void ParseFuncDefinition(in string code, ref Parser parser)
 		{
-			var funcDefinition = new FuncDefinition(context, funcDefinitions.Count);
+			var funcDefinition = new FuncDefinition(context, funcDefinitions.Count, null); // TODO: Pass `me` node.
 			funcDefinition.Parse(code, ref parser);
 			funcDefinitions.Add(funcDefinition);
 			nodes.Add(funcDefinition);

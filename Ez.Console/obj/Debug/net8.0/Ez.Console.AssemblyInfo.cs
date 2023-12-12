@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Ez.Console")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+68fe1733e98832c7a4755d89586d6e82a3175137")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+b0d31e00477822d1008d1040823eac46156734e6")]
 [assembly: System.Reflection.AssemblyProductAttribute("Ez.Console")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Ez.Console")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

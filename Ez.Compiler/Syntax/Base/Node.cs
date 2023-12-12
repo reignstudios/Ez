@@ -31,17 +31,14 @@ namespace Ez.Compiler.Syntax
 					case TokenKind.TypeName:
 						var tokenText = parser.token.GetText(code);
 						path.words.Add(new Word(tokenText, parser.token));
-						Console.Write($"{tokenText}");
 
 						parser.ReadNextToken(code);
 						if (parser.token.kind == TokenKind.DotOperator)
 						{
-							Console.Write('.');
 							parser.ReadNextToken(code);
 						}
 						else
 						{
-							Console.WriteLine();
 							return path;
 						}
 						break;
@@ -65,12 +62,15 @@ namespace Ez.Compiler.Syntax
 					wordPath = ParseWordPath(code, ref parser);
 					if (parser.token.kind == TokenKind.ParameterStart)
 					{
-						exprNode = new FuncCall(context, wordPath);
+						var funcCall = new FuncCall(context, null, wordPath); // TODO: Parse `me` node.
+						funcCall.Parse(code, ref parser);
+						exprNode = funcCall;
 						//parser.ReadNextToken(code);
 					}
 					else
 					{
-						exprNode = new Identifier(context, wordPath);
+						var identifier = new Identifier(context, wordPath);
+						exprNode = identifier;
 						//parser.ReadNextToken(code);
 					}
 					break;

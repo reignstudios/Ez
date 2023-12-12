@@ -17,19 +17,19 @@ namespace Ez.Compiler.Parsing
 			return (index < 0) || (index >= text.Length);
 		}
 
-		public void ReadNextToken(in string text)
+		public void ReadNextToken(in string code)
 		{
-			if (index < 0 || index >= text.Length)
+			if (index < 0 || index >= code.Length)
 			{
 				throw new Exception("Failed to read next token: Invalid index");
 			}
 
-			var charAtIndex = text[index];
+			var charAtIndex = code[index];
 			//Console.WriteLine($"'{charAtIndex}' : {(int)charAtIndex} - {(int)' '}");
 			if (IsWhitespaceCharacter(charAtIndex))
 			{
-				SkipWhitespace(text);
-				charAtIndex = text[index];
+				SkipWhitespace(code);
+				charAtIndex = code[index];
 			}
 
 			if (IsCommentCharacter(charAtIndex))
@@ -38,27 +38,27 @@ namespace Ez.Compiler.Parsing
 			}
 			else if (IsWordCharacter(charAtIndex))
 			{
-				token = ReadWord(text);
+				token = ReadWord(code);
 				return;
 			}
 			else if (IsNumericCharacter(charAtIndex))
 			{
-				token = ReadNumeric(text);
+				token = ReadNumeric(code);
 				return;
 			}
 			else if (IsTextCharacter(charAtIndex))
 			{
-				token = ReadText(text);
+				token = ReadText(code);
 				return;
 			}
 			else if (IsOperatorCharacter(charAtIndex))
 			{
-				token = ReadOperator(text);
+				token = ReadOperator(code);
 				return;
 			}
 			else if (IsBlockCharacter(charAtIndex))
 			{
-				token = ReadBlock(text);
+				token = ReadBlock(code);
 				return;
 			}
 

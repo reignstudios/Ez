@@ -24,7 +24,6 @@ namespace Ez.Compiler.Syntax
 						throw new Exception("TODO: Parse block");
 
 					case TokenKind.BraceStart:
-						Console.WriteLine("-------df;alskjdfas;ldkjfasd;lkfjasl;afsjd------------");
 						parser.ReadNextToken(code);
 						scope.Parse(code, ref parser);
 						return;

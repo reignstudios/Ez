@@ -5,7 +5,7 @@ namespace Ez.Compiler.Syntax
 {
 	public class FuncDefinition : CallDefinition
 	{
-		public FuncDefinition(Node context, int index) : base(context, index)
+		public FuncDefinition(Node context, int index, Node me) : base(context, index, me)
 		{
 		}
 
