@@ -69,7 +69,7 @@ namespace Ez.Compiler.Syntax
 
 					case TokenKind.Name:
 					case TokenKind.TypeName:
-						//ParseExpression(context, code, ref parser);
+					case TokenKind.MeKeyword:
 						nodes.Add(context.ParseExpression(code, ref parser));
 						break;
 

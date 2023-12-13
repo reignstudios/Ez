@@ -9,6 +9,8 @@ namespace Ez.Compiler.Parsing
 		Name,
 		TypeName,
 
+		MeKeyword,
+
 		UseKeyword,
 		DefKeyword,
 		VarKeyword,

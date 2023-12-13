@@ -11,7 +11,7 @@ namespace Ez.Compiler.Syntax
 
 		public override void Print(int indentation)
 		{
-			Console.Write("func ");
+			Console.Write("func");
 			base.Print(indentation);
 		}
 	}

@@ -29,6 +29,7 @@ namespace Ez.Compiler.Syntax
 				{
 					case TokenKind.Name:
 					case TokenKind.TypeName:
+					case TokenKind.MeKeyword:
 						var tokenText = parser.token.GetText(code);
 						path.words.Add(new Word(tokenText, parser.token));
 
@@ -44,7 +45,7 @@ namespace Ez.Compiler.Syntax
 						break;
 
 					default:
-						throw new Exception($"Unexpected syntax token in expression: {parser.token.kind}");
+						throw new Exception($"Unexpected syntax token in word path: {parser.token.kind}");
 				}
 			}
 
@@ -59,6 +60,7 @@ namespace Ez.Compiler.Syntax
 			{
 				case TokenKind.Name:
 				case TokenKind.TypeName:
+				case TokenKind.MeKeyword:
 					wordPath = ParseWordPath(code, ref parser);
 					if (parser.token.kind == TokenKind.ParameterStart)
 					{
@@ -94,7 +96,7 @@ namespace Ez.Compiler.Syntax
 					return new TextLiteral(context, textToken, textValue);
 
 				default:
-					throw new Exception($"Unexpected syntax token in character: {parser.token.kind}");
+					throw new Exception($"Unexpected syntax token in expression: {parser.token.kind}");
 			}
 
 			switch (parser.token.kind)

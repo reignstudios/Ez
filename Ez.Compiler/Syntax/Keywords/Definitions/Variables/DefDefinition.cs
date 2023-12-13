@@ -19,6 +19,7 @@ namespace Ez.Compiler.Syntax
 		{
 			Console.Write("def ");
 			base.Print(0);
+			Console.WriteLine();
 		}
 	}
 }

@@ -1,6 +1,0 @@
-C:\Users\witte\Work\ReignStudios\Ez\Ez.Compiler\bin\Debug\Ez.Compiler.dll
-C:\Users\witte\Work\ReignStudios\Ez\Ez.Compiler\bin\Debug\Ez.Compiler.pdb
-C:\Users\witte\Work\ReignStudios\Ez\Ez.Compiler\obj\Debug\Ez.Compiler.csproj.AssemblyReference.cache
-C:\Users\witte\Work\ReignStudios\Ez\Ez.Compiler\obj\Debug\Ez.Compiler.csproj.CoreCompileInputs.cache
-C:\Users\witte\Work\ReignStudios\Ez\Ez.Compiler\obj\Debug\Ez.Compiler.dll
-C:\Users\witte\Work\ReignStudios\Ez\Ez.Compiler\obj\Debug\Ez.Compiler.pdb

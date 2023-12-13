@@ -11,7 +11,7 @@ namespace Ez.Compiler.Syntax
 
 		public override void Print(int indentation)
 		{
-			Console.Write("init ");
+			Console.Write("init");
 			base.Print(indentation);
 		}
 	}

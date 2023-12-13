@@ -6,11 +6,12 @@ namespace Ez.Compiler.Syntax
 {
 	public abstract class CallDefinition : Definition
 	{
+		public Word meWord;
 		public Node me;
 		public List<ParamDefinition> parameters;
 
 		public Word typeName;
-		public TypeDefinition typeDef;
+		public TypeDefinition typeDefinition;
 		public Scope scope { get; private set; }
 
 		public CallDefinition(Node context, int index, Node me) : base(context, index)
@@ -23,9 +24,43 @@ namespace Ez.Compiler.Syntax
 		public override void Parse(in string code, ref Parser parser)
 		{
 			parser.ReadNextToken(code);
-			SetName(parser.token.GetText(code), parser.token);
+			ParseName(code, ref parser);
+			ParseParamsAndBody(code, ref parser);
+		}
 
-			parser.ReadNextToken(code);
+		private void ParseName(in string code, ref Parser parser)
+		{
+			while (!parser.IsComplete(code))
+			{
+				switch (parser.token.kind)
+				{
+					case TokenKind.MeKeyword:
+						if (meWord.token.kind != TokenKind.Invalid) throw new Exception("Unexpected keyword `me` in call definition");
+						meWord = new Word(parser.token.GetText(code), parser.token);
+
+						parser.ReadNextToken(code);
+						if (parser.token.kind != TokenKind.DotOperator) throw new Exception($"Expected `.` operator after `me` but found: {parser.token.kind}");
+
+						parser.ReadNextToken(code);
+						break;
+
+					case TokenKind.Name:
+						SetName(parser.token.GetText(code), parser.token);
+						parser.ReadNextToken(code);
+						return;
+
+					case TokenKind.ParameterStart:
+						return;
+
+					default:
+						throw new Exception($"Unexpected syntax token in call definition: {parser.token.kind}");
+
+				}
+			}
+		}
+
+		private void ParseParamsAndBody(in string code, ref Parser parser)
+		{
 			while (!parser.IsComplete(code))
 			{
 				switch (parser.token.kind)
@@ -81,7 +116,21 @@ namespace Ez.Compiler.Syntax
 
 		public override void Print(int indentation)
 		{
-			Console.Write($"{name}(");
+			if (meWord.token.kind != TokenKind.Invalid)
+			{
+				Console.Write(" me.");
+			}
+			else
+			{
+				Console.Write(" ");
+			}
+
+			if (name.token.kind != TokenKind.Invalid)
+			{
+				Console.Write(name);
+			}
+			
+			Console.Write("(");
 			var paramLastIndex = parameters.Count - 1;
 			for (int i = 0; i < parameters.Count; ++i)
 			{

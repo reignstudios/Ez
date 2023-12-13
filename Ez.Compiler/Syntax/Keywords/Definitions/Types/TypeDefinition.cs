@@ -3,7 +3,7 @@ using Ez.Compiler.Parsing;
 
 namespace Ez.Compiler.Syntax
 {
-	public enum TypeAttribute
+	public enum TypeMark
 	{
 		NotMine,
 		MaybeNil

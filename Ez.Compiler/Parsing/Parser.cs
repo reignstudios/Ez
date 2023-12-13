@@ -24,19 +24,18 @@ namespace Ez.Compiler.Parsing
 				throw new Exception("Failed to read next token: Invalid index");
 			}
 
-			var charAtIndex = code[index];
-			//Console.WriteLine($"'{charAtIndex}' : {(int)charAtIndex} - {(int)' '}");
-			if (IsWhitespaceCharacter(charAtIndex))
+			// Skip blank space.
+			char charAtIndex = code[index];
+			while (index < code.Length)
 			{
-				SkipWhitespace(code);
 				charAtIndex = code[index];
+				if (IsWhitespaceCharacter(charAtIndex)) SkipWhitespace(code);
+				else if (IsCommentCharacter(charAtIndex)) SkipComment(code);
+				else break;
 			}
 
-			if (IsCommentCharacter(charAtIndex))
-			{
-				throw new Exception("TODO: Parse comment.");
-			}
-			else if (IsWordCharacter(charAtIndex))
+			// Read token.
+			if (IsWordCharacter(charAtIndex))
 			{
 				token = ReadWord(code);
 				return;
@@ -240,21 +239,28 @@ namespace Ez.Compiler.Parsing
 		#endregion
 
 		#region Reading
-		private void SkipWhitespace(in string text)
+		private void SkipWhitespace(in string code)
 		{
-			while (IsWhitespaceCharacter(text[index]))
+			while (IsWhitespaceCharacter(code[index]))
 			{
-				if (IsNewLineCharacter(text[index])) line++;
+				if (IsNewLineCharacter(code[index])) line++;
 				index++;
 			}
 		}
 
-		private Token ReadWord(in string text)
+		private void SkipComment(in string code)
 		{
-			var isTypeName = IsWordUpperCharacter(text[index]);
+			while (!IsNewLineCharacter(code[index])) index++;
+			index++;
+			line++;
+		}
+
+		private Token ReadWord(in string code)
+		{
+			var isTypeName = IsWordUpperCharacter(code[index]);
 
 			var wordStartIndex = index;
-			while (IsWordCharacter(text[index])) index++;
+			while (IsWordCharacter(code[index])) index++;
 			var wordStopIndex = index;
 
 			if (isTypeName)
@@ -263,9 +269,11 @@ namespace Ez.Compiler.Parsing
 			}
 			else
 			{
-				var word = text.Substring(wordStartIndex, wordStopIndex - wordStartIndex);
+				var word = code.Substring(wordStartIndex, wordStopIndex - wordStartIndex);
 				switch (word)
 				{
+					case "me": return new Token(TokenKind.MeKeyword, line, 0, wordStartIndex, wordStopIndex);
+
 					case "use": return new Token(TokenKind.UseKeyword, line, 0, wordStartIndex, wordStopIndex);
 					case "def": return new Token(TokenKind.DefKeyword, line, 0, wordStartIndex, wordStopIndex);
 					case "var": return new Token(TokenKind.VarKeyword, line, 0, wordStartIndex, wordStopIndex);
@@ -286,13 +294,13 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private Token ReadOperator(in string text)
+		private Token ReadOperator(in string code)
 		{
 			var opStartIndex = index;
-			while (IsOperatorCharacter(text[index])) index++;
+			while (IsOperatorCharacter(code[index])) index++;
 			var opStopIndex = index;
 
-			var op = text.Substring(opStartIndex, opStopIndex - opStartIndex);
+			var op = code.Substring(opStartIndex, opStopIndex - opStartIndex);
 			switch (op)
 			{
 				case ".": return new Token(TokenKind.DotOperator, line, 0, opStartIndex, opStopIndex);
@@ -328,10 +336,10 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private Token ReadBlock(in string text)
+		private Token ReadBlock(in string code)
 		{
 			var blockStartIndex = index;
-			var charAtIndex = text[index];
+			var charAtIndex = code[index];
 			index++;
 			var blockStopIndex = index;
 
@@ -352,20 +360,20 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private Token ReadNumeric(in string text)
+		private Token ReadNumeric(in string code)
 		{
 			var numStartIndex = index;
-			while (IsNumericCharacter(text[index])) index++;
+			while (IsNumericCharacter(code[index])) index++;
 			var numStopIndex = index;
 
 			return new Token(TokenKind.IntLiteral, line, 0, numStartIndex, numStopIndex);
 		}
 
-		private Token ReadText(in string text)
+		private Token ReadText(in string code)
 		{
 			index++; // Starting '"' character.
 			var textStartIndex = index;
-			while (!IsTextCharacter(text[index])) index++;
+			while (!IsTextCharacter(code[index])) index++;
 			var textStopIndex = index;
 			index++; // Ending '"' character.
 

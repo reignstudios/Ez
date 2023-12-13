@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using Ez.Compiler.Parsing;
 
 namespace Ez.Compiler.Syntax
@@ -20,6 +19,7 @@ namespace Ez.Compiler.Syntax
 		{
 			Console.Write("var ");
 			base.Print(0);
+			Console.WriteLine();
 		}
 	}
 	//public class VarDefinition : Definition

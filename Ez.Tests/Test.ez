@@ -1,22 +1,47 @@
-use Ez.IO
+# Example Ez code.
+use Ez.O
 use Ez.Math
 
-struct Foo { }
-object Bar { }
-
-func example(a Int, b Num) -> Int
+struct Point
 {
+	var me.x Num
+	var me.y Num
+	
+	init(x Num, y Num) {
+		me.x = x
+		me.y = y
+	}
+}
+
+object Person # Can put comments anywhere.
+{
+	var me.name Text
+	var me.age Years
+	
+	init(name Text, age Years = 0) {
+		me.name = name
+		me.age = age
+	}
+	
+	func me.greet() {
+		IO.print("Hello, I am `me.name`.")
+		IO.print("I am `me.age` years old.")
+	}
+}
+
+func example(a Int, b Num) -> Int {
+	# This test function does something.
 	if a = 123 { foo() }
 	return a + b + 456
 }
 
-init main()
+init()
 {
 	def x = 123
 	var y = 456
 	var z Num = example(x + y, 808)
 	
-	if true {
+	if example(y, z) > 606 {
 		y += 1
 	}
 	else {
