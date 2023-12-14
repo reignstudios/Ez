@@ -11,16 +11,16 @@ namespace Ez.Compiler.Syntax
 		{
 		}
 
-		public override void Parse(in string code, ref Parser parser)
+		public override void parse(ref Parser parser)
 		{
-			parser.ReadNextToken(code);
-			expression = ParseExpression(code, ref parser);
+			parser.readNextToken();
+			expression = parseExpression(ref parser);
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
 			Console.Write("return ");
-			expression.Print(0);
+			expression.print(0);
 			Console.WriteLine();
 		}
 	}

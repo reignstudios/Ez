@@ -1,5 +1,5 @@
 # Example Ez code.
-use Ez.O
+use Ez.IO
 use Ez.Math
 
 struct Point
@@ -17,6 +17,7 @@ object Person # Can put comments anywhere.
 {
 	var me.name Text
 	var me.age Years
+	var me.friend Person
 	
 	init(name Text, age Years = 0) {
 		me.name = name
@@ -26,6 +27,7 @@ object Person # Can put comments anywhere.
 	func me.greet() {
 		IO.print("Hello, I am `me.name`.")
 		IO.print("I am `me.age` years old.")
+		if me.friend { IO.print("I'm friends with `me.friend.name`!") }
 	}
 }
 

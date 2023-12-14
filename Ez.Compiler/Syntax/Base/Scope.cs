@@ -29,24 +29,24 @@ namespace Ez.Compiler.Syntax
 			this.objectDefinitions = new List<ObjectDefinition>();
 		}
 
-		public void Parse(in string code, ref Parser parser)
+		public void parse(ref Parser parser)
 		{
-			while (!parser.IsComplete(code))
+			while (!parser.isComplete())
 			{
 				switch (parser.token.kind)
 				{
-					case TokenKind.UseKeyword: ParseUseDefinition(code, ref parser); break;
-					case TokenKind.DefKeyword: ParseDefDefinition(code, ref parser); break;
-					case TokenKind.VarKeyword: ParseVarDefinition(code, ref parser); break;
-					case TokenKind.InitKeyword: ParseInitDefinition(code, ref parser); break;
-					case TokenKind.FuncKeyword: ParseFuncDefinition(code, ref parser); break;
-					case TokenKind.StructKeyword: ParseStructDefinition(code, ref parser); break;
-					case TokenKind.ObjectKeyword: ParseObjectDefinition(code, ref parser); break;
+					case TokenKind.UseKeyword: parseUseDefinition(ref parser); break;
+					case TokenKind.DefKeyword: parseDefDefinition(ref parser); break;
+					case TokenKind.VarKeyword: parseVarDefinition(ref parser); break;
+					case TokenKind.InitKeyword: parseInitDefinition(ref parser); break;
+					case TokenKind.FuncKeyword: parseFuncDefinition(ref parser); break;
+					case TokenKind.StructKeyword: parseStructDefinition(ref parser); break;
+					case TokenKind.ObjectKeyword: parseObjectDefinition(ref parser); break;
 
-					case TokenKind.IfStatement: ParseIfStatement(code, ref parser); break;
-					case TokenKind.ElseStatement: ParseElseStatement(code, ref parser); break;
-					case TokenKind.ForStatement: ParseForStatement(code, ref parser); break;
-					case TokenKind.ReturnStatement: ParseReturnStatement(code, ref parser); break;
+					case TokenKind.IfStatement: parseIfStatement(ref parser); break;
+					case TokenKind.ElseStatement: parseElseStatement(ref parser); break;
+					case TokenKind.ForStatement: parseForStatement(ref parser); break;
+					case TokenKind.ReturnStatement: parseReturnStatement(ref parser); break;
 
 					//case TokenKind.EqualOperator: throw new Exception("TODO: Parse `=`");
 					//case TokenKind.NotEqualOperator: throw new Exception("TODO: Parse `!=`");
@@ -70,22 +70,22 @@ namespace Ez.Compiler.Syntax
 					case TokenKind.Name:
 					case TokenKind.TypeName:
 					case TokenKind.MeKeyword:
-						nodes.Add(context.ParseExpression(code, ref parser));
+						nodes.Add(context.parseExpression(ref parser));
 						break;
 
 					case TokenKind.BraceEnd:
-						parser.ReadNextToken(code);
+						parser.readNextToken();
 						return;
 
 					default:
 						Console.WriteLine($"Unexpected Token in Scope: {parser.token.kind}");
-						parser.ReadNextToken(code);
+						parser.readNextToken();
 						break;
 				}
 			}
 		}
 
-		public void Print(int indentation)
+		public void print(int indentation)
 		{
 			Console.WriteLine("{");
 
@@ -94,7 +94,7 @@ namespace Ez.Compiler.Syntax
 			{
 				for (int i = 0; i < subIndentation; ++i) Console.Write("  ");
 
-				node.Print(subIndentation);
+				node.print(subIndentation);
 
 				if (node is FuncCall || node is Identifier || node is Operator) Console.WriteLine();
 			}
@@ -105,107 +105,90 @@ namespace Ez.Compiler.Syntax
 
 		// ---
 
-		private void ParseUseDefinition(in string code, ref Parser parser)
+		private void parseUseDefinition(ref Parser parser)
 		{
-			var useDefinition = new UseDefinition(context, useDefinitions.Count);
-			useDefinition.Parse(code, ref parser);
+			var useDefinition = new UseDefinition(context);
+			useDefinition.parse(ref parser);
 			useDefinitions.Add(useDefinition);
 			nodes.Add(useDefinition);
 		}
 
-		private void ParseDefDefinition(in string code, ref Parser parser)
+		private void parseDefDefinition(ref Parser parser)
 		{
-			var defDefinition = new DefDefinition(context, defDefinitions.Count);
-			defDefinition.Parse(code, ref parser);
+			var defDefinition = new DefDefinition(context);
+			defDefinition.parse(ref parser);
 			defDefinitions.Add(defDefinition);
 			nodes.Add(defDefinition);
 		}
 
-		private void ParseVarDefinition(in string code, ref Parser parser)
+		private void parseVarDefinition(ref Parser parser)
 		{
-			var varDefinition = new VarDefinition(context, varDefinitions.Count);
-			varDefinition.Parse(code, ref parser);
+			var varDefinition = new VarDefinition(context);
+			varDefinition.parse(ref parser);
 			varDefinitions.Add(varDefinition);
 			nodes.Add(varDefinition);
 		}
 
-		private void ParseInitDefinition(in string code, ref Parser parser)
+		private void parseInitDefinition(ref Parser parser)
 		{
-			var initDefinition = new InitDefinition(context, initDefinitions.Count, null); // TODO: Pass `me` node.
-			initDefinition.Parse(code, ref parser);
+			var initDefinition = new InitDefinition(context, null); // TODO: Pass `me` node.
+			initDefinition.parse(ref parser);
 			initDefinitions.Add(initDefinition);
 			nodes.Add(initDefinition);
 		}
 
-		private void ParseFuncDefinition(in string code, ref Parser parser)
+		private void parseFuncDefinition(ref Parser parser)
 		{
-			var funcDefinition = new FuncDefinition(context, funcDefinitions.Count, null); // TODO: Pass `me` node.
-			funcDefinition.Parse(code, ref parser);
+			var funcDefinition = new FuncDefinition(context, null); // TODO: Pass `me` node.
+			funcDefinition.parse(ref parser);
 			funcDefinitions.Add(funcDefinition);
 			nodes.Add(funcDefinition);
 		}
 
-		private void ParseStructDefinition(in string code, ref Parser parser)
+		private void parseStructDefinition(ref Parser parser)
 		{
-			var structDefinition = new StructDefinition(context, structDefinitions.Count);
-			structDefinition.Parse(code, ref parser);
+			var structDefinition = new StructDefinition(context);
+			structDefinition.parse(ref parser);
 			structDefinitions.Add(structDefinition);
 			nodes.Add(structDefinition);
 		}
 
-		private void ParseObjectDefinition(in string code, ref Parser parser)
+		private void parseObjectDefinition(ref Parser parser)
 		{
-			var objectDefinition = new ObjectDefinition(context, objectDefinitions.Count);
-			objectDefinition.Parse(code, ref parser);
+			var objectDefinition = new ObjectDefinition(context);
+			objectDefinition.parse(ref parser);
 			objectDefinitions.Add(objectDefinition);
 			nodes.Add(objectDefinition);
 		}
 
 		// ---
 
-		private void ParseIfStatement(in string code, ref Parser parser)
+		private void parseIfStatement(ref Parser parser)
 		{
 			var ifAction = new IfStatement(context);
-			ifAction.Parse(code, ref parser);
+			ifAction.parse(ref parser);
 			nodes.Add(ifAction);
 		}
 
-		private void ParseElseStatement(in string code, ref Parser parser)
+		private void parseElseStatement(ref Parser parser)
 		{
 			var elseAction = new ElseStatement(context);
-			elseAction.Parse(code, ref parser);
+			elseAction.parse(ref parser);
 			nodes.Add(elseAction);
 		}
 
-		private void ParseForStatement(in string code, ref Parser parser)
+		private void parseForStatement(ref Parser parser)
 		{
 			var forAction = new ForStatement(context);
-			forAction.Parse(code, ref parser);
+			forAction.parse(ref parser);
 			nodes.Add(forAction);
 		}
 
-		private void ParseReturnStatement(in string code, ref Parser parser)
+		private void parseReturnStatement(ref Parser parser)
 		{
 			var returnAction = new ReturnStatement(context);
-			returnAction.Parse(code, ref parser);
+			returnAction.parse(ref parser);
 			nodes.Add(returnAction);
 		}
-
-		// ---
-
-		//private void ParseExpression(in string code, ref Parser parser)
-		//{
-		//	var wordPath = context.ParseWordPath(code, ref parser);
-		//	if (parser.token.kind == TokenKind.ParameterStart)
-		//	{
-		//		var funcCall = new FuncCall(context, wordPath);
-		//		nodes.Add(funcCall);
-		//	}
-		//	else
-		//	{
-		//		var indentifier = new Identifier(context, wordPath);
-		//		nodes.Add(indentifier);
-		//	}
-		//}
 	}
 }

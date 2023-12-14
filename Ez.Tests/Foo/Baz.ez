@@ -1,0 +1,15 @@
+use Bar
+
+struct Baz {
+	var me.value Integer
+	var me.something Foo
+	
+	func doSomething() -> Foo {
+		return something
+	}
+}
+
+init() {
+	var bar = Bar()
+	bar.doSomething()
+}

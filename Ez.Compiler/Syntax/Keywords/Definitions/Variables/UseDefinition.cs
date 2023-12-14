@@ -3,26 +3,26 @@ using Ez.Compiler.Parsing;
 
 namespace Ez.Compiler.Syntax
 {
-	public class UseDefinition : Definition
+	public class UseDefinition : Node
 	{
 		public WordPath path;
 		public Module pathModule;
 
 		public bool IsResolved => (pathModule != null);
 
-		public UseDefinition(Node context, int index) : base(context, index)
+		public UseDefinition(Node context) : base(context)
 		{
 		}
 
-		public override void Parse(in string code, ref Parser parser)
+		public override void parse(ref Parser parser)
 		{
-			parser.ReadNextToken(code);
-			path = ParseWordPath(code, ref parser);
-			//parser.ReadNextToken(code);
-			//SetName(parser.token.GetText(code), parser.token);
+			parser.readNextToken();
+			path = parseWordPath(ref parser);
+			//parser.ReadNextToken();
+			//SetName(parser.token.GetText(), parser.token);
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
 			Console.WriteLine($"use {path}");
 		}

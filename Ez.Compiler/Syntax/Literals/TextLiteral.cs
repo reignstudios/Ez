@@ -19,11 +19,12 @@ namespace Ez.Compiler.Syntax
 			this.value = value;
 		}
 
-		public override void Parse(in string code, ref Parser parser)
+		public override void parse(ref Parser parser)
 		{
+			throw new Exception("UNUSED");
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
 			Console.Write($"\"{value}\"");
 		}

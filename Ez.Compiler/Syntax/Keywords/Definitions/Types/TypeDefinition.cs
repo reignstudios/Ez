@@ -18,27 +18,28 @@ namespace Ez.Compiler.Syntax
 
 		public Scope scope { get; private set; }
 
-		public TypeDefinition(Node context, int index) : base(context, index)
+		public TypeDefinition(Node context) : base(context)
 		{
 			scope = new Scope(this);
 		}
 
-		public override void Parse(in string code, ref Parser parser)
+		public override void parse(ref Parser parser)
 		{
-			parser.ReadNextToken(code);
-			SetName(parser.token.GetText(code), parser.token);
+			parser.readNextToken();
+			if (parser.token.kind != TokenKind.TypeName) throw new Exception($"Expected type name but found: {parser.token.kind}");
+			setName(parser.getText(), parser.token);
 
-			parser.ReadNextToken(code);
+			parser.readNextToken();
 			switch (parser.token.kind)
 			{
 				case TokenKind.BlockStart:
-					parser.ReadNextToken(code);
+					parser.readNextToken();
 					// TODO: Parse indent block.
 					break;
 
 				case TokenKind.BraceStart:
-					parser.ReadNextToken(code);
-					scope.Parse(code, ref parser);
+					parser.readNextToken();
+					scope.parse(ref parser);
 					break;
 
 				default:
@@ -46,10 +47,10 @@ namespace Ez.Compiler.Syntax
 			}
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
 			Console.Write($"{name} ");
-			scope.Print(indentation);
+			scope.print(indentation);
 		}
 	}
 }

@@ -8,7 +8,7 @@ namespace Ez.Compiler.Syntax
 		{
 		}
 
-		public abstract override void Parse(in string code, ref Parser parser);
-		public abstract override void Print(int indentation);
+		public abstract override void parse(ref Parser parser);
+		public abstract override void print(int indentation);
 	}
 }

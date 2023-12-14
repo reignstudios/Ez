@@ -5,14 +5,14 @@ namespace Ez.Compiler.Syntax
 {
 	public class InitDefinition : CallDefinition
 	{
-		public InitDefinition(Node context, int index, Node me) : base(context, index, me)
+		public InitDefinition(Node context, Node me) : base(context, me)
 		{
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
 			Console.Write("init");
-			base.Print(indentation);
+			base.print(indentation);
 		}
 	}
 }

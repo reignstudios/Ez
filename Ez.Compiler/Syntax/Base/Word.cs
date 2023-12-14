@@ -52,7 +52,21 @@ namespace Ez.Compiler.Syntax
 			return result;
 		}
 
-		public void Print()
+		public string asEzFilePath()
+		{
+			string result = "";
+
+			var lastIndex = words.Count - 1;
+			for (int i = 0; i < words.Count; ++i)
+			{
+				result += words[i].text;
+				if (i < lastIndex) result += '/';
+			}
+
+			return result + ".ez";
+		}
+
+		public void print()
 		{
 			var lastIndex = words.Count - 1;
 			for (int i = 0; i < words.Count; ++i)

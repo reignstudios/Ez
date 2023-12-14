@@ -5,14 +5,14 @@ namespace Ez.Compiler.Syntax
 {
 	public class ObjectDefinition : TypeDefinition
 	{
-		public ObjectDefinition(Node context, int index) : base(context, index)
+		public ObjectDefinition(Node context) : base(context)
 		{
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
 			Console.Write("object ");
-			base.Print(indentation);
+			base.print(indentation);
 		}
 	}
 }

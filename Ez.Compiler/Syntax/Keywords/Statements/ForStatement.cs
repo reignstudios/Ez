@@ -9,13 +9,13 @@ namespace Ez.Compiler.Syntax
 		{
 		}
 
-		public override void Parse(in string code, ref Parser parser)
+		public override void parse(ref Parser parser)
 		{
-			parser.ReadNextToken(code);
+			parser.readNextToken();
 			throw new Exception("TODO: Parse for statements");
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
 			Console.Write("for ");
 		}

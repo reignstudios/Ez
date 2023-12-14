@@ -15,56 +15,58 @@ namespace Ez.Compiler.Syntax
 
 		public bool IsResolved => (typeDefinition != null);
 
-		public BaseDefinition(Node context, int index) : base(context, index)
+		public BaseDefinition(Node context) : base(context)
 		{
 			typeMarks = new List<TypeMark>();
 		}
 
-		public override void Parse(in string code, ref Parser parser)
+		public override void parse(ref Parser parser)
 		{
-			ParseName(code, ref parser);
-			ParseTypeAndAssignment(code, ref parser);
+			parseName(ref parser);
+			parseTypeAndAssignment(ref parser);
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
-			if (meWord.token.kind != TokenKind.Invalid)
-			{
-				Console.Write("me.");
-			}
+			var hasMe = (meWord.token.kind != TokenKind.Invalid);
+			var hasType = (typeName.token.kind != TokenKind.Invalid);
+			var hasAssignment = (assignment != null);
 
+			// Me
+			if (hasMe) Console.Write("me.");
+
+			// Name
 			Console.Write($"{name}");
 
-			if (typeName.token.kind != TokenKind.Invalid)
-			{
-				Console.Write($" {typeName}");
-			}
+			// Type
+			if (hasType) Console.Write($" {typeName}");
 
-			if (assignment != null)
+			// Assignment
+			if (hasAssignment)
 			{
 				Console.Write(" = ");
-				assignment.Print(0);
+				assignment.print(0);
 			}
 		}
 
-		private void ParseName(in string code, ref Parser parser)
+		private void parseName(ref Parser parser)
 		{
-			while (!parser.IsComplete(code))
+			while (!parser.isComplete())
 			{
 				switch (parser.token.kind)
 				{
 					case TokenKind.MeKeyword:
 						if (meWord.token.kind != TokenKind.Invalid) throw new Exception("Unexpected keyword `me` in base definition");
-						meWord = new Word(parser.token.GetText(code), parser.token);
+						meWord = new Word(parser.getText(), parser.token);
 						
-						parser.ReadNextToken(code);
+						parser.readNextToken();
 						if (parser.token.kind != TokenKind.DotOperator) throw new Exception($"Expected `.` operator after `me` but found: {parser.token.kind}");
 
-						parser.ReadNextToken(code);
+						parser.readNextToken();
 						break;
 
 					case TokenKind.Name:
-						SetName(parser.token.GetText(code), parser.token);
+						setName(parser.getText(), parser.token);
 						return;
 
 					default:
@@ -73,21 +75,21 @@ namespace Ez.Compiler.Syntax
 			}
 		}
 
-		private void ParseTypeAndAssignment(in string code, ref Parser parser)
+		private void parseTypeAndAssignment(ref Parser parser)
 		{
-			while (!parser.IsComplete(code))
+			while (!parser.isComplete())
 			{
-				parser.ReadNextToken(code);
+				parser.readNextToken();
 				switch (parser.token.kind)
 				{
 					case TokenKind.TypeName:
 						if (typeName.token.kind != TokenKind.Invalid) throw new Exception("Unexpected type name in base definition");
-						typeName = new Word(parser.token.GetText(code), parser.token);
+						typeName = new Word(parser.getText(), parser.token);
 						break;
 
 					case TokenKind.EqualOperator:
-						parser.ReadNextToken(code);
-						assignment = ParseExpression(code, ref parser);
+						parser.readNextToken();
+						assignment = parseExpression(ref parser);
 						return;
 
 					default:

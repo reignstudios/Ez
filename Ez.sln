@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.8.34309.116
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ez.Console", "Ez.Console\Ez.Console.csproj", "{CEE8ACD5-8695-4E40-9925-448B63642A34}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ez.CLI", "Ez.CLI\Ez.CLI.csproj", "{CEE8ACD5-8695-4E40-9925-448B63642A34}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ez.Compiler", "Ez.Compiler\Ez.Compiler.csproj", "{9D0C34F7-03D7-414E-BC9E-3080578E9917}"
 EndProject

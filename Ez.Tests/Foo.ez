@@ -1,0 +1,14 @@
+use Ez.IO
+use Ez.Math
+
+use Foo.Bar
+use Foo.Bar.Cat
+use Foo.Bar.Dog
+
+struct Foo {
+	var me.value Int
+}
+
+func foo() -> Int {
+	return 123
+}

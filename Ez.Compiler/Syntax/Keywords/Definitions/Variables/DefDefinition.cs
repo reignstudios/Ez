@@ -5,20 +5,20 @@ namespace Ez.Compiler.Syntax
 {
 	public class DefDefinition : BaseDefinition
 	{
-		public DefDefinition(Node context, int index) : base(context, index)
+		public DefDefinition(Node context) : base(context)
 		{
 		}
 
-		public override void Parse(in string code, ref Parser parser)
+		public override void parse(ref Parser parser)
 		{
-			parser.ReadNextToken(code);
-			base.Parse(code, ref parser);
+			parser.readNextToken();
+			base.parse(ref parser);
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
 			Console.Write("def ");
-			base.Print(0);
+			base.print(0);
 			Console.WriteLine();
 		}
 	}

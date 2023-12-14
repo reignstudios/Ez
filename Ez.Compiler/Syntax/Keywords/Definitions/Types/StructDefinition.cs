@@ -5,14 +5,14 @@ namespace Ez.Compiler.Syntax
 {
 	public class StructDefinition : TypeDefinition
 	{
-		public StructDefinition(Node context, int index) : base(context, index)
+		public StructDefinition(Node context) : base(context)
 		{
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
 			Console.Write($"struct ");
-			base.Print(indentation);
+			base.print(indentation);
 		}
 	}
 }

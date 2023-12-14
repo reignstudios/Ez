@@ -4,7 +4,7 @@ using Ez.Compiler.Parsing;
 
 namespace Ez.Compiler.Syntax
 {
-	public abstract class Node : IParsable
+	public abstract class Node : CanParse
 	{
 		public Node context;
 
@@ -13,30 +13,30 @@ namespace Ez.Compiler.Syntax
 			this.context = context;
 		}
 
-		public abstract void Parse(in string code, ref Parser parser);
-		public abstract void Print(int indentation);
+		public abstract void parse(ref Parser parser);
+		public abstract void print(int indentation);
 		//public abstract void Resolve();
 
-		public WordPath ParseWordPath(in string code, ref Parser parser)
+		public WordPath parseWordPath(ref Parser parser)
 		{
 			var path = new WordPath();
 			path.words = new List<Word>();
 
 			//Console.Write("... ");
-			while (!parser.IsComplete(code))
+			while (!parser.isComplete())
 			{
 				switch (parser.token.kind)
 				{
 					case TokenKind.Name:
 					case TokenKind.TypeName:
 					case TokenKind.MeKeyword:
-						var tokenText = parser.token.GetText(code);
+						var tokenText = parser.getText();
 						path.words.Add(new Word(tokenText, parser.token));
 
-						parser.ReadNextToken(code);
+						parser.readNextToken();
 						if (parser.token.kind == TokenKind.DotOperator)
 						{
-							parser.ReadNextToken(code);
+							parser.readNextToken();
 						}
 						else
 						{
@@ -52,7 +52,7 @@ namespace Ez.Compiler.Syntax
 			throw new Exception("Unexpected end of word path");
 		}
 
-		public Node ParseExpression(in string code, ref Parser parser)
+		public Node parseExpression(ref Parser parser)
 		{
 			Node exprNode;
 			WordPath wordPath;
@@ -61,11 +61,11 @@ namespace Ez.Compiler.Syntax
 				case TokenKind.Name:
 				case TokenKind.TypeName:
 				case TokenKind.MeKeyword:
-					wordPath = ParseWordPath(code, ref parser);
+					wordPath = parseWordPath(ref parser);
 					if (parser.token.kind == TokenKind.ParameterStart)
 					{
 						var funcCall = new FuncCall(context, null, wordPath); // TODO: Parse `me` node.
-						funcCall.Parse(code, ref parser);
+						funcCall.parse(ref parser);
 						exprNode = funcCall;
 						//parser.ReadNextToken(code);
 					}
@@ -79,20 +79,22 @@ namespace Ez.Compiler.Syntax
 
 				case TokenKind.IntLiteral:
 					var intToken = parser.token;
-					var intValue = int.Parse(intToken.GetText(code));
-					parser.ReadNextToken(code);
+					var intText = parser.getText();
+					var intValue = int.Parse(intText);
+					parser.readNextToken();
 					return new IntLiteral(context, intToken, intValue);
 
 				case TokenKind.NumLiteral:
 					var numToken = parser.token;
-					var numValue = double.Parse(numToken.GetText(code));
-					parser.ReadNextToken(code);
+					var numText = parser.getText();
+					var numValue = double.Parse(numText);
+					parser.readNextToken();
 					return new NumLiteral(context, numToken, numValue);
 
 				case TokenKind.TextLiteral:
 					var textToken = parser.token;
-					var textValue = textToken.GetText(code);
-					parser.ReadNextToken(code);
+					var textValue = parser.getText();
+					parser.readNextToken();
 					return new TextLiteral(context, textToken, textValue);
 
 				default:
@@ -119,20 +121,20 @@ namespace Ez.Compiler.Syntax
 
 				case TokenKind.LessThanOrEqualOperator:
 				case TokenKind.GreaterThanOrEqualOperator:
-					return ParseOperator(code, ref parser, exprNode);
+					return parseOperator(ref parser, exprNode);
 
 				default:
 					return exprNode;
 			}
 		}
 
-		private Node ParseOperator(in string code, ref Parser parser, Node leftHand)
+		private Node parseOperator(ref Parser parser, Node leftHand)
 		{
 			var operatorToken = parser.token;
 
-			parser.ReadNextToken(code);
+			parser.readNextToken();
 
-			var rightHand = ParseExpression(code, ref parser);
+			var rightHand = parseExpression(ref parser);
 
 			//parser.ReadNextToken(code);
 

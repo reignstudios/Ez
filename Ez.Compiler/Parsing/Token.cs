@@ -122,7 +122,7 @@ namespace Ez.Compiler.Parsing
 			TokenKind.BraceEnd
 		};
 
-		public string GetText(in string text)
+		public string getText(in string text)
 		{
 			return text.Substring(textStartIndex, textStopIndex - textStartIndex);
 		}

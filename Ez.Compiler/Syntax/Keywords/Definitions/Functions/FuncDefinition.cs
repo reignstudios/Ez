@@ -5,14 +5,14 @@ namespace Ez.Compiler.Syntax
 {
 	public class FuncDefinition : CallDefinition
 	{
-		public FuncDefinition(Node context, int index, Node me) : base(context, index, me)
+		public FuncDefinition(Node context, Node me) : base(context, me)
 		{
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
 			Console.Write("func");
-			base.Print(indentation);
+			base.print(indentation);
 		}
 	}
 }

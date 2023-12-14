@@ -7,8 +7,8 @@ namespace Ez.Compiler.Syntax
 {
 	public class Module : Node
 	{
-		//public Hash hash;
-		public string path { get; private set; } // TODO: replace with Path type
+		public string directory { get; private set; }
+		public string path { get; private set; }
 		public string name { get; private set; }
 		public string code { get; private set; }
 
@@ -18,50 +18,120 @@ namespace Ez.Compiler.Syntax
 		public List<Module> childModules { get; private set; } = new List<Module>();
 
 		// List of all modules used during compilation.
-		public static List<Module> allModules = new List<Module>();
+		public static List<Module> all { get; private set; } = new List<Module>();
 
-		public Module(Module context, string filePath) : base(context)
+		public Module(string modulePath) : base(null)
 		{
-			//hash = new Hash(name);
-			path = filePath;
-			name = Path.GetFileNameWithoutExtension(filePath);
+			// Set file info.
+			path = modulePath;
+			name = Path.GetFileNameWithoutExtension(modulePath);
+			directory = Path.GetDirectoryName(modulePath);
 
-			if (context != null)
-			{
-				parentModule = context;
-				parentModule.childModules.Add(this);
-			}
-
-			if (string.IsNullOrWhiteSpace(path))
-			{
-				Console.WriteLine($"Failed to parse module `{name}`: Invalid path");
-				return;
-			}
-
-			if (!File.Exists(path))
-			{
-				Console.WriteLine($"Failed to parse module `{name}`: File doesn't exist");
-				return;
-			}
+			//if (context != null)
+			//{
+			//	parentModule = context;
+			//	parentModule.childModules.Add(this);
+			//}
 
 			// Load text from file.
 			code = File.ReadAllText(path);
-
 			scope = new Scope(this);
 
 			// Add modules to all modules list.
-			allModules.Add(this);
+			all.Add(this);
+
+			// Parse code and child modules.
+			parseCode();
+			parseChildren();
 		}
 
-		public override void Parse(in string text, ref Parser parser)
+		// ---
+
+		public override void parse(ref Parser parser)
 		{
-			parser.ReadNextToken(text);
-			scope.Parse(text, ref parser);
+			parser.readNextToken();
+			scope.parse(ref parser);
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
-			scope.Print(indentation);
+			Console.Write($"module {name} ");
+			scope.print(indentation);
+		}
+
+		//public override void Resolve()
+		//{
+		//	scope.Resolve();
+		//}
+
+		// ---
+
+		private void parseCode()
+		{
+			var parser = new Parser(this);
+			parse(ref parser);
+		}
+
+		private void parseChildren()
+		{
+			foreach (var useDef in scope.useDefinitions)
+			{
+				var childModule = findOrParseModule(useDef.path.asEzFilePath());
+				childModules.Add(childModule);
+			}
+		}
+
+		// ---
+
+		private static Module findOrParseModule(string modulePath)
+		{
+			// Check path is valid.
+			if (string.IsNullOrWhiteSpace(modulePath))
+			{
+				throw new Exception($"Failed to parse module `{modulePath}`: Invalid path");
+			}
+
+			// Find file in import paths.
+			var fileExists = false;
+			var absolutePath = "";
+			//if (isMainModule)
+			//{
+			//	absolutePath = modulePath;
+			//	fileExists = File.Exists(modulePath);
+			//	Console.WriteLine($"MAIN: {absolutePath}");
+			//}
+			//else
+			{
+				foreach (var importPath in Compiler.importPaths)
+				{
+					absolutePath = $"{importPath}/{modulePath}";
+					if (File.Exists(absolutePath))
+					{
+						fileExists = true;
+						break;
+					}
+				}
+			}
+
+			if (!fileExists)
+			{
+				throw new Exception($"Failed to parse module `{absolutePath}`: File doesn't exist");
+			}
+
+			// First try to find a module with the same path.
+			foreach (var module in all)
+			{
+				if (module.path == absolutePath)
+				{
+					Console.WriteLine($"-- old module: {absolutePath}");
+					return module;
+				}
+			}
+
+			// Otherwise we should parse the module and add it.
+			var newModule = new Module(absolutePath);
+			Console.WriteLine($"-- NEW MODULE: {absolutePath}");
+			return newModule;
 		}
 	}
 }

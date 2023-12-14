@@ -7,10 +7,24 @@
     <Nullable>enable</Nullable>
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <PackageIcon>Assets\Ez.png</PackageIcon>
+    <AssemblyName>Ez</AssemblyName>
+    <ApplicationIcon>Assets\Ez.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Include="Assets\Ez.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Ez.Compiler\Ez.Compiler.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Assets\Ez.png">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
   </ItemGroup>
 
 </Project>

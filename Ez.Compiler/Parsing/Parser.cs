@@ -10,62 +10,86 @@ namespace Ez.Compiler.Parsing
 		public int lineIndex { get; private set; } // TODO: Index of line start.
 		public int lineOffset { get; private set; } // TODO: Offset of index relative to line.
 
+		public Module module { get; private set; }
 		public Token token { get; private set; }
 
-		public bool IsComplete(in string text)
+		public Parser(Module module)
 		{
-			return (index < 0) || (index >= text.Length);
+			this.index = 0;
+			this.line = 0;
+			this.lineIndex = 0;
+			this.lineOffset = 0;
+
+			this.module = module;
+			this.token = new Token(TokenKind.Invalid);
 		}
 
-		public void ReadNextToken(in string code)
+		public bool isComplete()
 		{
-			if (index < 0 || index >= code.Length)
+			return (index < 0) || (index >= module.code.Length);
+		}
+
+		public string getText()
+		{
+			return token.getText(module.code);
+		}
+
+		public void readNextToken()
+		{
+			// Return if invlid index.
+			if (index < 0 || index >= module.code.Length)
 			{
-				throw new Exception("Failed to read next token: Invalid index");
+				return;
 			}
 
 			// Skip blank space.
-			char charAtIndex = code[index];
-			while (index < code.Length)
+			char charAtIndex = module.code[index];
+			while (index < module.code.Length)
 			{
-				charAtIndex = code[index];
-				if (IsWhitespaceCharacter(charAtIndex)) SkipWhitespace(code);
-				else if (IsCommentCharacter(charAtIndex)) SkipComment(code);
+				charAtIndex = module.code[index];
+				if (isWhitespaceCharacter(charAtIndex)) skipWhitespace();
+				else if (isCommentCharacter(charAtIndex)) skipComment();
 				else break;
 			}
 
-			// Read token.
-			if (IsWordCharacter(charAtIndex))
+			// Return if end.
+			if (isComplete())
 			{
-				token = ReadWord(code);
-				return;
-			}
-			else if (IsNumericCharacter(charAtIndex))
-			{
-				token = ReadNumeric(code);
-				return;
-			}
-			else if (IsTextCharacter(charAtIndex))
-			{
-				token = ReadText(code);
-				return;
-			}
-			else if (IsOperatorCharacter(charAtIndex))
-			{
-				token = ReadOperator(code);
-				return;
-			}
-			else if (IsBlockCharacter(charAtIndex))
-			{
-				token = ReadBlock(code);
 				return;
 			}
 
-			throw new Exception($"Failed to read next token: '{charAtIndex}' : {(int)charAtIndex}");
+			// Read token.
+			if (isWordCharacter(charAtIndex))
+			{
+				token = readWord();
+				return;
+			}
+			else if (isNumericCharacter(charAtIndex))
+			{
+				token = readNumeric();
+				return;
+			}
+			else if (isTextCharacter(charAtIndex))
+			{
+				token = readText();
+				return;
+			}
+			else if (isOperatorCharacter(charAtIndex))
+			{
+				token = readOperator();
+				return;
+			}
+			else if (isBlockCharacter(charAtIndex))
+			{
+				token = readBlock();
+				return;
+			}
+
+			throw new Exception($"Failed to read next token: '{charAtIndex}' - Line: {line}");
 		}
 
 		#region Character Checks
-		private bool IsWhitespaceCharacter(char character)
+		private bool isWhitespaceCharacter(char character)
 		{
 			switch (character)
 			{
@@ -77,7 +101,7 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private bool IsNewLineCharacter(char character)
+		private bool isNewLineCharacter(char character)
 		{
 			switch (character)
 			{
@@ -87,7 +111,7 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private bool IsCommentCharacter(char character)
+		private bool isCommentCharacter(char character)
 		{
 			switch (character)
 			{
@@ -96,12 +120,12 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private bool IsWordCharacter(char character)
+		private bool isWordCharacter(char character)
 		{
-			return IsWordLowerCharacter(character) || IsWordUpperCharacter(character);
+			return isWordLowerCharacter(character) || isWordUpperCharacter(character);
 		}
 
-		private bool IsWordLowerCharacter(char character)
+		private bool isWordLowerCharacter(char character)
 		{
 			switch (character)
 			{
@@ -135,7 +159,7 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private bool IsWordUpperCharacter(char character)
+		private bool isWordUpperCharacter(char character)
 		{
 			switch (character)
 			{
@@ -169,7 +193,7 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private bool IsNumericCharacter(char character)
+		private bool isNumericCharacter(char character)
 		{
 			switch (character)
 			{
@@ -187,7 +211,7 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private bool IsTextCharacter(char character)
+		private bool isTextCharacter(char character)
 		{
 			switch (character)
 			{
@@ -196,7 +220,7 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private bool IsOperatorCharacter(char character)
+		private bool isOperatorCharacter(char character)
 		{
 			switch (character)
 			{
@@ -222,7 +246,7 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private bool IsBlockCharacter(char character)
+		private bool isBlockCharacter(char character)
 		{
 			switch (character)
 			{
@@ -239,28 +263,28 @@ namespace Ez.Compiler.Parsing
 		#endregion
 
 		#region Reading
-		private void SkipWhitespace(in string code)
+		private void skipWhitespace()
 		{
-			while (IsWhitespaceCharacter(code[index]))
+			while (!isComplete() && isWhitespaceCharacter(module.code[index]))
 			{
-				if (IsNewLineCharacter(code[index])) line++;
+				if (isNewLineCharacter(module.code[index])) line++;
 				index++;
 			}
 		}
 
-		private void SkipComment(in string code)
+		private void skipComment()
 		{
-			while (!IsNewLineCharacter(code[index])) index++;
+			while (!isComplete() && !isNewLineCharacter(module.code[index])) index++;
 			index++;
 			line++;
 		}
 
-		private Token ReadWord(in string code)
+		private Token readWord()
 		{
-			var isTypeName = IsWordUpperCharacter(code[index]);
+			var isTypeName = isWordUpperCharacter(module.code[index]);
 
 			var wordStartIndex = index;
-			while (IsWordCharacter(code[index])) index++;
+			while (!isComplete() && isWordCharacter(module.code[index])) index++;
 			var wordStopIndex = index;
 
 			if (isTypeName)
@@ -269,7 +293,7 @@ namespace Ez.Compiler.Parsing
 			}
 			else
 			{
-				var word = code.Substring(wordStartIndex, wordStopIndex - wordStartIndex);
+				var word = module.code.Substring(wordStartIndex, wordStopIndex - wordStartIndex);
 				switch (word)
 				{
 					case "me": return new Token(TokenKind.MeKeyword, line, 0, wordStartIndex, wordStopIndex);
@@ -294,13 +318,13 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private Token ReadOperator(in string code)
+		private Token readOperator()
 		{
 			var opStartIndex = index;
-			while (IsOperatorCharacter(code[index])) index++;
+			while (!isComplete() && isOperatorCharacter(module.code[index])) index++;
 			var opStopIndex = index;
 
-			var op = code.Substring(opStartIndex, opStopIndex - opStartIndex);
+			var op = module.code.Substring(opStartIndex, opStopIndex - opStartIndex);
 			switch (op)
 			{
 				case ".": return new Token(TokenKind.DotOperator, line, 0, opStartIndex, opStopIndex);
@@ -336,10 +360,10 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private Token ReadBlock(in string code)
+		private Token readBlock()
 		{
 			var blockStartIndex = index;
-			var charAtIndex = code[index];
+			var charAtIndex = module.code[index];
 			index++;
 			var blockStopIndex = index;
 
@@ -360,20 +384,20 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private Token ReadNumeric(in string code)
+		private Token readNumeric()
 		{
 			var numStartIndex = index;
-			while (IsNumericCharacter(code[index])) index++;
+			while (!isComplete() && isNumericCharacter(module.code[index])) index++;
 			var numStopIndex = index;
 
 			return new Token(TokenKind.IntLiteral, line, 0, numStartIndex, numStopIndex);
 		}
 
-		private Token ReadText(in string code)
+		private Token readText()
 		{
 			index++; // Starting '"' character.
 			var textStartIndex = index;
-			while (!IsTextCharacter(code[index])) index++;
+			while (!isComplete() && !isTextCharacter(module.code[index])) index++;
 			var textStopIndex = index;
 			index++; // Ending '"' character.
 

@@ -16,14 +16,14 @@ namespace Ez.Compiler.Syntax
 			this.pathNames = pathNames;
 		}
 
-		public override void Parse(in string code, ref Parser parser)
+		public override void parse(ref Parser parser)
 		{
-			pathNames = ParseWordPath(code, ref parser);
+			pathNames = parseWordPath(ref parser);
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
-			pathNames.Print();
+			pathNames.print();
 			//Console.WriteLine();
 		}
 	}

@@ -13,10 +13,10 @@ namespace Ez.Compiler.Syntax
 			scope = new Scope(this);
 		}
 
-		public override void Parse(in string code, ref Parser parser)
+		public override void parse(ref Parser parser)
 		{
-			parser.ReadNextToken(code);
-			while (!parser.IsComplete(code))
+			parser.readNextToken();
+			while (!parser.isComplete())
 			{
 				switch (parser.token.kind)
 				{
@@ -24,22 +24,22 @@ namespace Ez.Compiler.Syntax
 						throw new Exception("TODO: Parse block");
 
 					case TokenKind.BraceStart:
-						parser.ReadNextToken(code);
-						scope.Parse(code, ref parser);
+						parser.readNextToken();
+						scope.parse(ref parser);
 						return;
 
 					default:
-						condition = ParseExpression(code, ref parser);
+						condition = parseExpression(ref parser);
 						break;
 				}
 			}
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
 			Console.Write("else ");
-			if (condition != null) condition.Print(0);
-			scope.Print(indentation);
+			if (condition != null) condition.print(0);
+			scope.print(indentation);
 		}
 	}
 }

@@ -22,42 +22,42 @@ namespace Ez.Compiler.Syntax
 			this.funcPath = funcPath;
 		}
 
-		public override void Parse(in string code, ref Parser parser)
+		public override void parse(ref Parser parser)
 		{
-			parser.ReadNextToken(code);
+			parser.readNextToken();
 			//funcPath = ParseWordPath(code, ref parser);
-			ParseArguments(code, ref parser);
+			parseArguments(ref parser);
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
-			funcPath.Print();
+			funcPath.print();
 			Console.Write("(");
 			var lastIndex = arguments.Count - 1;
 			for (int i = 0; i < arguments.Count; ++i)
 			{
-				arguments[i].Print(0);
+				arguments[i].print(0);
 				if (i < lastIndex) Console.Write(", ");
 			}
 			Console.Write(")");
 		}
 
-		private void ParseArguments(in string code, ref Parser parser)
+		private void parseArguments(ref Parser parser)
 		{
-			while (!parser.IsComplete(code))
+			while (!parser.isComplete())
 			{
 				switch (parser.token.kind)
 				{
 					case TokenKind.CommaOperator:
-						parser.ReadNextToken(code);
+						parser.readNextToken();
 						break;
 
 					case TokenKind.ParameterEnd:
-						parser.ReadNextToken(code);
+						parser.readNextToken();
 						return;
 
 					default:
-						var argument = ParseExpression(code, ref parser);
+						var argument = parseExpression(ref parser);
 						arguments.Add(argument);
 						break;
 				}

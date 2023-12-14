@@ -16,14 +16,14 @@ namespace Ez.Compiler.Syntax
 			this.rightHand = rightHand;
 		}
 
-		public override void Parse(in string code, ref Parser parser)
+		public override void parse(ref Parser parser)
 		{
-			parser.ReadNextToken(code);
+			parser.readNextToken();
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
-			leftHand.Print(indentation);
+			leftHand.print(indentation);
 
 			switch (token.kind)
 			{
@@ -47,7 +47,7 @@ namespace Ez.Compiler.Syntax
 				case TokenKind.GreaterThanOrEqualOperator: Console.Write(" >= "); break;
 			}
 
-			rightHand.Print(0);
+			rightHand.print(0);
 		}
 	}
 }

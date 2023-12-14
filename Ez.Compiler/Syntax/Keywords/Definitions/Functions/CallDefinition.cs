@@ -14,39 +14,39 @@ namespace Ez.Compiler.Syntax
 		public TypeDefinition typeDefinition;
 		public Scope scope { get; private set; }
 
-		public CallDefinition(Node context, int index, Node me) : base(context, index)
+		public CallDefinition(Node context, Node me) : base(context)
 		{
 			this.me = me;
 			this.parameters = new List<ParamDefinition>();
 			this.scope = new Scope(this);
 		}
 
-		public override void Parse(in string code, ref Parser parser)
+		public override void parse(ref Parser parser)
 		{
-			parser.ReadNextToken(code);
-			ParseName(code, ref parser);
-			ParseParamsAndBody(code, ref parser);
+			parser.readNextToken();
+			parseName(ref parser);
+			parseParamsAndBody(ref parser);
 		}
 
-		private void ParseName(in string code, ref Parser parser)
+		private void parseName(ref Parser parser)
 		{
-			while (!parser.IsComplete(code))
+			while (!parser.isComplete())
 			{
 				switch (parser.token.kind)
 				{
 					case TokenKind.MeKeyword:
 						if (meWord.token.kind != TokenKind.Invalid) throw new Exception("Unexpected keyword `me` in call definition");
-						meWord = new Word(parser.token.GetText(code), parser.token);
+						meWord = new Word(parser.getText(), parser.token);
 
-						parser.ReadNextToken(code);
+						parser.readNextToken();
 						if (parser.token.kind != TokenKind.DotOperator) throw new Exception($"Expected `.` operator after `me` but found: {parser.token.kind}");
 
-						parser.ReadNextToken(code);
+						parser.readNextToken();
 						break;
 
 					case TokenKind.Name:
-						SetName(parser.token.GetText(code), parser.token);
-						parser.ReadNextToken(code);
+						setName(parser.getText(), parser.token);
+						parser.readNextToken();
 						return;
 
 					case TokenKind.ParameterStart:
@@ -59,30 +59,30 @@ namespace Ez.Compiler.Syntax
 			}
 		}
 
-		private void ParseParamsAndBody(in string code, ref Parser parser)
+		private void parseParamsAndBody(ref Parser parser)
 		{
-			while (!parser.IsComplete(code))
+			while (!parser.isComplete())
 			{
 				switch (parser.token.kind)
 				{
 					case TokenKind.ParameterStart:
-						parser.ReadNextToken(code);
-						ParseParameters(code, ref parser);
+						parser.readNextToken();
+						parseParameters(ref parser);
 						break;
 
 					case TokenKind.ReturnTypeOpeartor:
-						parser.ReadNextToken(code);
-						typeName = new Word(parser.token.GetText(code), parser.token);
-						parser.ReadNextToken(code);
+						parser.readNextToken();
+						typeName = new Word(parser.getText(), parser.token);
+						parser.readNextToken();
 						break;
 
 					case TokenKind.BlockStart:
-						parser.ReadNextToken(code);
+						parser.readNextToken();
 						throw new Exception("TODO: Parse block");
 
 					case TokenKind.BraceStart:
-						parser.ReadNextToken(code);
-						scope.Parse(code, ref parser);
+						parser.readNextToken();
+						scope.parse(ref parser);
 						return;
 
 					default:
@@ -91,61 +91,69 @@ namespace Ez.Compiler.Syntax
 			}
 		}
 
-		private void ParseParameters(in string code, ref Parser parser)
+		private void parseParameters(ref Parser parser)
 		{
-			while (!parser.IsComplete(code))
+			while (!parser.isComplete())
 			{
 				switch (parser.token.kind)
 				{
 					case TokenKind.CommaOperator:
-						parser.ReadNextToken(code);
+						parser.readNextToken();
 						break;
 
 					case TokenKind.ParameterEnd:
-						parser.ReadNextToken(code);
+						parser.readNextToken();
 						return;
 
 					default:
-						var param = new ParamDefinition(context, parameters.Count);
-						param.Parse(code, ref parser);
+						var param = new ParamDefinition(context);
+						param.parse(ref parser);
 						parameters.Add(param);
 						break;
 				}
 			}
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
-			if (meWord.token.kind != TokenKind.Invalid)
+			var hasMe = (meWord.token.kind != TokenKind.Invalid);
+			var hasName = (name.token.kind != TokenKind.Invalid);
+			var hasType = (typeName.token.kind != TokenKind.Invalid);
+			var hasParams = (parameters.Count > 0);
+
+			// Me
+			if (hasMe) Console.Write(" me.");
+
+			// Name
+			if (hasName)
 			{
-				Console.Write(" me.");
+				if (hasMe) Console.Write(name);
+				else Console.Write($" {name}");
+			}
+			
+			// Parameters
+			if (hasParams)
+			{
+				Console.Write("(");
+				var paramLastIndex = parameters.Count - 1;
+				for (int i = 0; i < parameters.Count; ++i)
+				{
+					parameters[i].print(0);
+
+					if (i < paramLastIndex) Console.Write(", ");
+				}
+				Console.Write(") ");
 			}
 			else
 			{
-				Console.Write(" ");
+				Console.Write("() ");
 			}
 
-			if (name.token.kind != TokenKind.Invalid)
-			{
-				Console.Write(name);
-			}
-			
-			Console.Write("(");
-			var paramLastIndex = parameters.Count - 1;
-			for (int i = 0; i < parameters.Count; ++i)
-			{
-				parameters[i].Print(0);
+			// Return Type
+			if (hasType) Console.Write($"-> {typeName} ");
 
-				if (i < paramLastIndex) Console.Write(", ");
-			}
-			Console.Write(") ");
-
-			if (typeName.token.kind != TokenKind.Invalid)
-			{
-				Console.Write($"-> {typeName} ");
-			}
-
-			scope.Print(indentation);
+			// Scope
+			scope.print(indentation);
 		}
 	}
 }

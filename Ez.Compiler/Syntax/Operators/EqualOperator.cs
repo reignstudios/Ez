@@ -9,7 +9,7 @@ namespace Ez.Compiler.Syntax
 		{
 		}
 
-		public override void Print(int indentation)
+		public override void print(int indentation)
 		{
 			Console.Write($" = ");
 		}

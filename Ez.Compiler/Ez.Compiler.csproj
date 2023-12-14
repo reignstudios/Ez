@@ -44,7 +44,9 @@
     <Compile Include="Compiler.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Parsing\Parser.cs" />
-    <Compile Include="Syntax\Base\IParsable.cs" />
+    <Compile Include="Syntax\Traits\CanBuild.cs" />
+    <Compile Include="Syntax\Traits\HasScope.cs" />
+    <Compile Include="Syntax\Traits\CanParse.cs" />
     <Compile Include="Syntax\Core\Statement.cs" />
     <Compile Include="Syntax\Keywords\Definitions\Variables\BaseDefinition.cs" />
     <Compile Include="Syntax\Keywords\Statements\ElseStatement.cs" />
