@@ -49,5 +49,10 @@ namespace Ez.Compiler.Syntax
 
 			rightHand.print(0);
 		}
+
+		public override void resolve()
+		{
+			throw new NotImplementedException();
+		}
 	}
 }

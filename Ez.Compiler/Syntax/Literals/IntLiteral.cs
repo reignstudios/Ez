@@ -28,5 +28,10 @@ namespace Ez.Compiler.Syntax
 		{
 			Console.Write(value);
 		}
+
+		public override void resolve()
+		{
+			throw new NotImplementedException();
+		}
 	}
 }

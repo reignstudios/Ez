@@ -122,7 +122,10 @@ namespace Ez.Compiler.Parsing
 
 		private bool isWordCharacter(char character)
 		{
-			return isWordLowerCharacter(character) || isWordUpperCharacter(character);
+			return
+				character == '_' ||
+				isWordLowerCharacter(character) ||
+				isWordUpperCharacter(character);
 		}
 
 		private bool isWordLowerCharacter(char character)
@@ -284,7 +287,7 @@ namespace Ez.Compiler.Parsing
 			var isTypeName = isWordUpperCharacter(module.code[index]);
 
 			var wordStartIndex = index;
-			while (!isComplete() && isWordCharacter(module.code[index])) index++;
+			while (!isComplete() && (isWordCharacter(module.code[index]) || isNumericCharacter(module.code[index]))) index++;
 			var wordStopIndex = index;
 
 			if (isTypeName)

@@ -26,5 +26,10 @@ namespace Ez.Compiler.Syntax
 		{
 			Console.WriteLine($"use {path}");
 		}
+
+		public override void resolve()
+		{
+			throw new NotImplementedException();
+		}
 	}
 }

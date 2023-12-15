@@ -23,5 +23,10 @@ namespace Ez.Compiler.Syntax
 			expression.print(0);
 			Console.WriteLine();
 		}
+
+		public override void resolve()
+		{
+			throw new NotImplementedException();
+		}
 	}
 }

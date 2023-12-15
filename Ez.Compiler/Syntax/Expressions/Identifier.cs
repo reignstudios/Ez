@@ -26,5 +26,10 @@ namespace Ez.Compiler.Syntax
 			pathNames.print();
 			//Console.WriteLine();
 		}
+
+		public override void resolve()
+		{
+			throw new NotImplementedException();
+		}
 	}
 }

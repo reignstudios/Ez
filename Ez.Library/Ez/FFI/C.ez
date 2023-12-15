@@ -1,0 +1,17 @@
+# C Foreign Function Interface.
+
+# Types
+struct Void {}
+struct Pointer {}
+
+struct Int {}
+struct Long {}
+
+struct Float {}
+struct Double {}
+
+struct String {}
+
+# Functions
+func malloc(byteCount Count) -> Pointer {}
+func free(Pointer pointer) {}

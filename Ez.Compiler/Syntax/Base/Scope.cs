@@ -85,25 +85,7 @@ namespace Ez.Compiler.Syntax
 			}
 		}
 
-		public void print(int indentation)
-		{
-			Console.WriteLine("{");
-
-			var subIndentation = indentation + 1;
-			foreach (var node in nodes)
-			{
-				for (int i = 0; i < subIndentation; ++i) Console.Write("  ");
-
-				node.print(subIndentation);
-
-				if (node is FuncCall || node is Identifier || node is Operator) Console.WriteLine();
-			}
-
-			for (int i = 0; i < indentation; ++i) Console.Write("  ");
-			Console.WriteLine("}");
-		}
-
-		// ---
+		// --- Declarations --- //
 
 		private void parseUseDefinition(ref Parser parser)
 		{
@@ -128,6 +110,8 @@ namespace Ez.Compiler.Syntax
 			varDefinitions.Add(varDefinition);
 			nodes.Add(varDefinition);
 		}
+
+		// --- Definitions --- //
 
 		private void parseInitDefinition(ref Parser parser)
 		{
@@ -161,7 +145,7 @@ namespace Ez.Compiler.Syntax
 			nodes.Add(objectDefinition);
 		}
 
-		// ---
+		// --- Statements --- //
 
 		private void parseIfStatement(ref Parser parser)
 		{
@@ -189,6 +173,47 @@ namespace Ez.Compiler.Syntax
 			var returnAction = new ReturnStatement(context);
 			returnAction.parse(ref parser);
 			nodes.Add(returnAction);
+		}
+
+		// ---
+
+		public void print(int indentation)
+		{
+			Console.WriteLine("{");
+
+			var subIndentation = indentation + 1;
+			foreach (var node in nodes)
+			{
+				for (int i = 0; i < subIndentation; ++i) Console.Write("  ");
+
+				node.print(subIndentation);
+
+				if (node is FuncCall || node is Identifier || node is Operator) Console.WriteLine();
+			}
+
+			for (int i = 0; i < indentation; ++i) Console.Write("  ");
+			Console.WriteLine("}");
+		}
+
+		// ---
+
+		public void resolve()
+		{
+			// Definitions
+			foreach (var structDef in structDefinitions) structDef.resolve();
+			foreach (var objectDef in objectDefinitions) objectDef.resolve();
+			foreach (var initDef in initDefinitions) initDef.resolve();
+			foreach (var funcDef in funcDefinitions) funcDef.resolve();
+
+			// Declarations
+			foreach (var defDef in defDefinitions) defDef.resolve();
+			foreach (var varDef in varDefinitions) varDef.resolve();
+
+			// Expressions
+			foreach (var node in nodes)
+			{
+				if (!(node is Definition)) node.resolve();
+			}
 		}
 	}
 }

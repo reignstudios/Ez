@@ -49,6 +49,11 @@ namespace Ez.Compiler.Syntax
 			}
 		}
 
+		public override void resolve()
+		{
+			throw new NotImplementedException();
+		}
+
 		private void parseName(ref Parser parser)
 		{
 			while (!parser.isComplete())

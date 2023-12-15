@@ -18,10 +18,11 @@ namespace Ez.Compiler
 			var moduleDir = Path.GetDirectoryName(modulePath);
 			if (string.IsNullOrEmpty(moduleDir)) throw new Exception("Failed to get main module director");
 
-			importPaths.Add(librariesDirectory); // Include Ez Libraries at top level.
-			importPaths.Add(moduleDir); // Include main module directory after that.
+			importPaths.Add(moduleDir); // Include main module directory first.
+			importPaths.Add(librariesDirectory); // Include Ez Libraries second.
 
 			mainModule = new Module(modulePath);
+			mainModule.resolve();
 		}
 
 		public static void printMainModule()

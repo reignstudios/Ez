@@ -59,16 +59,22 @@ namespace Ez.Compiler.Syntax
 			scope.print(indentation);
 		}
 
-		//public override void Resolve()
-		//{
-		//	scope.Resolve();
-		//}
+		public override void resolve()
+		{
+			scope.resolve();
+		}
 
 		// ---
 
 		private void parseCode()
 		{
 			var parser = new Parser(this);
+
+			// Add implicit use statements.
+			var ezUseDefinition = new UseDefinition(this);
+			ezUseDefinition.path = new WordPath("Ez");
+			scope.useDefinitions.Add(ezUseDefinition);
+
 			parse(ref parser);
 		}
 
@@ -123,7 +129,6 @@ namespace Ez.Compiler.Syntax
 			{
 				if (module.path == absolutePath)
 				{
-					Console.WriteLine($"-- old module: {absolutePath}");
 					return module;
 				}
 			}

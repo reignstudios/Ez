@@ -41,5 +41,10 @@ namespace Ez.Compiler.Syntax
 			if (condition != null) condition.print(0);
 			scope.print(indentation);
 		}
+
+		public override void resolve()
+		{
+			throw new NotImplementedException();
+		}
 	}
 }

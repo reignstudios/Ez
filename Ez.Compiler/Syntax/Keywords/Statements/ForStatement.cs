@@ -19,5 +19,10 @@ namespace Ez.Compiler.Syntax
 		{
 			Console.Write("for ");
 		}
+
+		public override void resolve()
+		{
+			throw new NotImplementedException();
+		}
 	}
 }

@@ -15,7 +15,7 @@ namespace Ez.Compiler.Syntax
 
 		public abstract void parse(ref Parser parser);
 		public abstract void print(int indentation);
-		//public abstract void Resolve();
+		public abstract void resolve();
 
 		public WordPath parseWordPath(ref Parser parser)
 		{

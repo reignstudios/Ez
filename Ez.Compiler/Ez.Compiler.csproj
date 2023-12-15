@@ -72,7 +72,6 @@
     <Compile Include="Syntax\Literals\TextLiteral.cs" />
     <Compile Include="Syntax\Core\Module.cs" />
     <Compile Include="Syntax\Base\Node.cs" />
-    <Compile Include="Syntax\Operators\EqualOperator.cs" />
     <Compile Include="Syntax\Keywords\Definitions\Variables\ParamDefinition.cs" />
     <Compile Include="Parsing\Token.cs" />
     <Compile Include="Syntax\Base\Word.cs" />

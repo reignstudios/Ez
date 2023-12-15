@@ -10,6 +10,12 @@ namespace Ez.Compiler.Syntax
 		public string text { get; private set; }
 		public Token token { get; private set; }
 
+		public Word(string text)
+		{
+			this.text = text;
+			this.token = new Token();
+		}
+
 		public Word(string text, Token token)
 		{
 			//this.hash = module.text.hash(token.slice.a, token.slice.b);
@@ -26,6 +32,11 @@ namespace Ez.Compiler.Syntax
 	public struct WordPath
 	{
 		public List<Word> words;
+
+		public WordPath(string text)
+		{
+			words = new List<Word> { new Word(text) };
+		}
 
 		public WordPath(in string code, List<Token> tokens)
 		{

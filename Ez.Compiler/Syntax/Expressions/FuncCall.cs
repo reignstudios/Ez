@@ -42,6 +42,11 @@ namespace Ez.Compiler.Syntax
 			Console.Write(")");
 		}
 
+		public override void resolve()
+		{
+			throw new NotImplementedException();
+		}
+
 		private void parseArguments(ref Parser parser)
 		{
 			while (!parser.isComplete())

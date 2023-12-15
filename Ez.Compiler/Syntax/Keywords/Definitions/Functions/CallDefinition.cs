@@ -155,5 +155,19 @@ namespace Ez.Compiler.Syntax
 			// Scope
 			scope.print(indentation);
 		}
+
+		public override void resolve()
+		{
+			if (typeName.token.kind != TokenKind.Invalid)
+			{
+				// TODO: Look for explicit type definition.
+				throw new NotImplementedException();
+			}
+			else
+			{
+				// TODO: Analyse assignment for type definition.
+				throw new NotImplementedException();
+			}
+		}
 	}
 }

@@ -52,5 +52,10 @@ namespace Ez.Compiler.Syntax
 			Console.Write($"{name} ");
 			scope.print(indentation);
 		}
+
+		public override void resolve()
+		{
+			scope.resolve();
+		}
 	}
 }

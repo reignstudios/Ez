@@ -1,6 +1,6 @@
 # Example Ez code.
 use Ez.IO
-use Ez.Math
+use Ez.Logs
 
 struct Point
 {

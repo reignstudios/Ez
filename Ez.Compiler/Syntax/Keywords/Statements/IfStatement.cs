@@ -42,5 +42,10 @@ namespace Ez.Compiler.Syntax
 			Console.Write(" ");
 			scope.print(indentation);
 		}
+
+		public override void resolve()
+		{
+			throw new NotImplementedException();
+		}
 	}
 }
