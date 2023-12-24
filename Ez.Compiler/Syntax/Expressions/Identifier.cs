@@ -11,15 +11,21 @@ namespace Ez.Compiler.Syntax
 
 		public bool IsResolved => (pathNodes != null);
 
-		public Identifier(Node context, WordPath pathNames) : base(context)
+		// ---
+
+		public Identifier(HasScope context, WordPath pathNames) : base(context)
 		{
 			this.pathNames = pathNames;
 		}
 
+		// ---
+
 		public override void parse(ref Parser parser)
 		{
-			pathNames = parseWordPath(ref parser);
+			pathNames = parser.parseWordPath();
 		}
+
+		// ---
 
 		public override void print(int indentation)
 		{
@@ -27,9 +33,17 @@ namespace Ez.Compiler.Syntax
 			//Console.WriteLine();
 		}
 
-		public override void resolve()
+		// ---
+
+		public override void resolveExpressions()
 		{
-			throw new NotImplementedException();
+		}
+
+		// ---
+
+		public override TypeDefinition getTypeDefinition()
+		{
+			return null; // TODO: Return variable's type definition.
 		}
 	}
 }

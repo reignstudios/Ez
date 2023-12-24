@@ -7,7 +7,7 @@ namespace Ez.Compiler.Syntax
 	{
 		public Word name;
 
-		public Definition(Node context) : base(context)
+		public Definition(HasScope context) : base(context)
 		{
 		}
 

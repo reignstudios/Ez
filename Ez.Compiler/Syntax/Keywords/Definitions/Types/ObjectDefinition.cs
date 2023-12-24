@@ -5,7 +5,7 @@ namespace Ez.Compiler.Syntax
 {
 	public class ObjectDefinition : TypeDefinition
 	{
-		public ObjectDefinition(Node context) : base(context)
+		public ObjectDefinition(HasScope context) : base(context)
 		{
 		}
 

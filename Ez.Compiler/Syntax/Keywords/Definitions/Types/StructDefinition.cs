@@ -5,7 +5,7 @@ namespace Ez.Compiler.Syntax
 {
 	public class StructDefinition : TypeDefinition
 	{
-		public StructDefinition(Node context) : base(context)
+		public StructDefinition(HasScope context) : base(context)
 		{
 		}
 

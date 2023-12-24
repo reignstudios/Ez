@@ -5,7 +5,7 @@ namespace Ez.Compiler.Syntax
 {
 	public class ParamDefinition : BaseDefinition
 	{
-		public ParamDefinition(Node context) : base(context)
+		public ParamDefinition(HasScope context) : base(context)
 		{
 		}
 	}

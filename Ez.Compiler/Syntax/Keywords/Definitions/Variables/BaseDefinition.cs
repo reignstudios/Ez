@@ -15,43 +15,19 @@ namespace Ez.Compiler.Syntax
 
 		public bool IsResolved => (typeDefinition != null);
 
-		public BaseDefinition(Node context) : base(context)
+		// ---
+
+		public BaseDefinition(HasScope context) : base(context)
 		{
 			typeMarks = new List<TypeMark>();
 		}
+
+		// ---
 
 		public override void parse(ref Parser parser)
 		{
 			parseName(ref parser);
 			parseTypeAndAssignment(ref parser);
-		}
-
-		public override void print(int indentation)
-		{
-			var hasMe = (meWord.token.kind != TokenKind.Invalid);
-			var hasType = (typeName.token.kind != TokenKind.Invalid);
-			var hasAssignment = (assignment != null);
-
-			// Me
-			if (hasMe) Console.Write("me.");
-
-			// Name
-			Console.Write($"{name}");
-
-			// Type
-			if (hasType) Console.Write($" {typeName}");
-
-			// Assignment
-			if (hasAssignment)
-			{
-				Console.Write(" = ");
-				assignment.print(0);
-			}
-		}
-
-		public override void resolve()
-		{
-			throw new NotImplementedException();
 		}
 
 		private void parseName(ref Parser parser)
@@ -63,7 +39,7 @@ namespace Ez.Compiler.Syntax
 					case TokenKind.MeKeyword:
 						if (meWord.token.kind != TokenKind.Invalid) throw new Exception("Unexpected keyword `me` in base definition");
 						meWord = new Word(parser.getText(), parser.token);
-						
+
 						parser.readNextToken();
 						if (parser.token.kind != TokenKind.DotOperator) throw new Exception($"Expected `.` operator after `me` but found: {parser.token.kind}");
 
@@ -94,12 +70,56 @@ namespace Ez.Compiler.Syntax
 
 					case TokenKind.EqualOperator:
 						parser.readNextToken();
-						assignment = parseExpression(ref parser);
+						assignment = parser.parseExpression(context);
 						return;
 
 					default:
 						return;
 				}
+			}
+		}
+
+		// ---
+
+		public override void print(int indentation)
+		{
+			var hasMe = (meWord.token.kind != TokenKind.Invalid);
+			var hasType = (typeName.token.kind != TokenKind.Invalid);
+			var hasAssignment = (assignment != null);
+
+			// Me
+			if (hasMe) Console.Write("me.");
+
+			// Name
+			Console.Write($"{name}");
+
+			// Type
+			if (hasType) Console.Write($" {typeName}");
+
+			// Assignment
+			if (hasAssignment)
+			{
+				Console.Write(" = ");
+				assignment.print(0);
+			}
+		}
+
+		// ---
+
+		public override void resolveVarDefinitions()
+		{
+			if (typeName.token.kind == TokenKind.Invalid)
+			{
+				typeDefinition = context.scope.findTypeDefinition(typeName);
+			}
+			else if (assignment != null)
+			{
+				assignment.resolveExpressions();
+				typeDefinition = assignment.getTypeDefinition();
+			}
+			else
+			{
+				throw new Exception($"Failed to resolve definition `{name}`");
 			}
 		}
 	}

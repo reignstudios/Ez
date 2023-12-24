@@ -3,15 +3,19 @@ using Ez.Compiler.Parsing;
 
 namespace Ez.Compiler.Syntax
 {
-	public class IfStatement : Statement
+	public class IfStatement : Statement, HasScope
 	{
 		public Node condition;
-		public Scope scope;
+		public Scope scope { get; private set; }
 
-		public IfStatement(Node context) : base(context)
+		// ---
+
+		public IfStatement(HasScope context) : base(context)
 		{
 			scope = new Scope(this);
 		}
+
+		// ---
 
 		public override void parse(ref Parser parser)
 		{
@@ -29,11 +33,13 @@ namespace Ez.Compiler.Syntax
 						return;
 
 					default:
-						condition = parseExpression(ref parser);
+						condition = parser.parseExpression(this);
 						break;
 				}
 			}
 		}
+
+		// ---
 
 		public override void print(int indentation)
 		{
@@ -41,11 +47,6 @@ namespace Ez.Compiler.Syntax
 			condition.print(0);
 			Console.Write(" ");
 			scope.print(indentation);
-		}
-
-		public override void resolve()
-		{
-			throw new NotImplementedException();
 		}
 	}
 }

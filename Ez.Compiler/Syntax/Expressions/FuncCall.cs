@@ -14,7 +14,9 @@ namespace Ez.Compiler.Syntax
 
 		public bool IsResolved => (funcDef != null);
 
-		public FuncCall(Node context, Node me, WordPath funcPath) : base(context)
+		// ---
+
+		public FuncCall(HasScope context, Node me, WordPath funcPath) : base(context)
 		{
 			this.me = me;
 			this.arguments = new List<Node>();
@@ -22,29 +24,13 @@ namespace Ez.Compiler.Syntax
 			this.funcPath = funcPath;
 		}
 
+		// ---
+
 		public override void parse(ref Parser parser)
 		{
 			parser.readNextToken();
 			//funcPath = ParseWordPath(code, ref parser);
 			parseArguments(ref parser);
-		}
-
-		public override void print(int indentation)
-		{
-			funcPath.print();
-			Console.Write("(");
-			var lastIndex = arguments.Count - 1;
-			for (int i = 0; i < arguments.Count; ++i)
-			{
-				arguments[i].print(0);
-				if (i < lastIndex) Console.Write(", ");
-			}
-			Console.Write(")");
-		}
-
-		public override void resolve()
-		{
-			throw new NotImplementedException();
 		}
 
 		private void parseArguments(ref Parser parser)
@@ -62,11 +48,40 @@ namespace Ez.Compiler.Syntax
 						return;
 
 					default:
-						var argument = parseExpression(ref parser);
+						var argument = parser.parseExpression(context);
 						arguments.Add(argument);
 						break;
 				}
 			}
+		}
+
+		// ---
+
+		public override void print(int indentation)
+		{
+			funcPath.print();
+			Console.Write("(");
+			var lastIndex = arguments.Count - 1;
+			for (int i = 0; i < arguments.Count; ++i)
+			{
+				arguments[i].print(0);
+				if (i < lastIndex) Console.Write(", ");
+			}
+			Console.Write(")");
+		}
+
+		// ---
+
+		public override void resolveExpressions()
+		{
+			funcDef = context.scope.findFuncDefinition(funcPath);
+		}
+
+		// ---
+
+		public override TypeDefinition getTypeDefinition()
+		{
+			return funcDef.typeDefinition;
 		}
 	}
 }

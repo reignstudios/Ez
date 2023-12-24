@@ -4,7 +4,7 @@ using Ez.Compiler.Parsing;
 
 namespace Ez.Compiler.Syntax
 {
-	public abstract class CallDefinition : Definition
+	public abstract class CallDefinition : Definition, HasScope
 	{
 		public Word meWord;
 		public Node me;
@@ -12,14 +12,19 @@ namespace Ez.Compiler.Syntax
 
 		public Word typeName;
 		public TypeDefinition typeDefinition;
+
 		public Scope scope { get; private set; }
 
-		public CallDefinition(Node context, Node me) : base(context)
+		// ---
+
+		public CallDefinition(HasScope context, Node me) : base(context)
 		{
 			this.me = me;
 			this.parameters = new List<ParamDefinition>();
 			this.scope = new Scope(this);
 		}
+
+		// ---
 
 		public override void parse(ref Parser parser)
 		{
@@ -114,6 +119,8 @@ namespace Ez.Compiler.Syntax
 			}
 		}
 
+		// ---
+
 		public override void print(int indentation)
 		{
 			var hasMe = (meWord.token.kind != TokenKind.Invalid);
@@ -156,18 +163,11 @@ namespace Ez.Compiler.Syntax
 			scope.print(indentation);
 		}
 
-		public override void resolve()
+		// ---
+
+		public override void resolveFuncDefinitions()
 		{
-			if (typeName.token.kind != TokenKind.Invalid)
-			{
-				// TODO: Look for explicit type definition.
-				throw new NotImplementedException();
-			}
-			else
-			{
-				// TODO: Analyse assignment for type definition.
-				throw new NotImplementedException();
-			}
+			typeDefinition = context.scope.findTypeDefinition(typeName);
 		}
 	}
 }

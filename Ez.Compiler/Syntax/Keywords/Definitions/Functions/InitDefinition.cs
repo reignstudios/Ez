@@ -5,7 +5,7 @@ namespace Ez.Compiler.Syntax
 {
 	public class InitDefinition : CallDefinition
 	{
-		public InitDefinition(Node context, Node me) : base(context, me)
+		public InitDefinition(HasScope context, Node me) : base(context, me)
 		{
 		}
 

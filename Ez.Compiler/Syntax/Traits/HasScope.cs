@@ -2,6 +2,7 @@
 {
 	public interface HasScope
 	{
+		HasScope context { get; }
 		Scope scope { get; }
 	}
 }

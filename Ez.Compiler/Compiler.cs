@@ -10,19 +10,23 @@ namespace Ez.Compiler
 	{
 		public static Module mainModule { get; private set; }
 
+		public static List<Package> packages { get; private set; } = new List<Package>();
 		public static List<string> importPaths { get; private set; } = new List<string>();
-		public const string librariesDirectory = "C:/Users/witte/Work/ReignStudios/Ez/Ez.Library"; // TODO: Get from configuration.
+		public const string ezLibraryDirectory = "C:/Users/witte/Work/ReignStudios/Ez/Ez.Library"; // TODO: Get from configuration.
 
 		public static void parseMainModule(string modulePath)
 		{
-			var moduleDir = Path.GetDirectoryName(modulePath);
-			if (string.IsNullOrEmpty(moduleDir)) throw new Exception("Failed to get main module director");
+			var moduleDirectory = Path.GetDirectoryName(modulePath);
+			if (string.IsNullOrEmpty(moduleDirectory)) throw new Exception("Failed to get main module director");
 
-			importPaths.Add(moduleDir); // Include main module directory first.
-			importPaths.Add(librariesDirectory); // Include Ez Libraries second.
+			importPaths.Add(moduleDirectory); // Include main module directory first.
+			importPaths.Add(ezLibraryDirectory); // Include Ez Libraries second.
 
 			mainModule = new Module(modulePath);
-			mainModule.resolve();
+			mainModule.resolveTypeDefinitions();
+			mainModule.resolveFuncDefinitions();
+			mainModule.resolveVarDefinitions();
+			mainModule.resolveExpressions();
 		}
 
 		public static void printMainModule()

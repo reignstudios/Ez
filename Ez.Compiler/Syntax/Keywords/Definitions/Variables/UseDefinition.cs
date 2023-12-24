@@ -9,27 +9,28 @@ namespace Ez.Compiler.Syntax
 		public Module pathModule;
 
 		public bool IsResolved => (pathModule != null);
+		
+		// ---
 
-		public UseDefinition(Node context) : base(context)
+		public UseDefinition(HasScope context) : base(context)
 		{
 		}
+
+		// ---
 
 		public override void parse(ref Parser parser)
 		{
 			parser.readNextToken();
-			path = parseWordPath(ref parser);
+			path = parser.parseWordPath();
 			//parser.ReadNextToken();
 			//SetName(parser.token.GetText(), parser.token);
 		}
 
+		// ---
+
 		public override void print(int indentation)
 		{
 			Console.WriteLine($"use {path}");
-		}
-
-		public override void resolve()
-		{
-			throw new NotImplementedException();
 		}
 	}
 }

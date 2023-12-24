@@ -5,15 +5,19 @@ namespace Ez.Compiler.Syntax
 {
 	public class DefDefinition : BaseDefinition
 	{
-		public DefDefinition(Node context) : base(context)
+		public DefDefinition(HasScope context) : base(context)
 		{
 		}
+
+		// ---
 
 		public override void parse(ref Parser parser)
 		{
 			parser.readNextToken();
 			base.parse(ref parser);
 		}
+
+		// ---
 
 		public override void print(int indentation)
 		{

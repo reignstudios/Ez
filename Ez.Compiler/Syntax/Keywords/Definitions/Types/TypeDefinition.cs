@@ -11,17 +11,21 @@ namespace Ez.Compiler.Syntax
 		// DynamicList
 	}
 
-	public abstract class TypeDefinition : Definition
+	public abstract class TypeDefinition : Definition, HasScope
 	{
 		//public TypeDef baseDef;
 		//public TypeName baseName;
 
 		public Scope scope { get; private set; }
 
-		public TypeDefinition(Node context) : base(context)
+		// ---
+
+		public TypeDefinition(HasScope context) : base(context)
 		{
 			scope = new Scope(this);
 		}
+
+		// ---
 
 		public override void parse(ref Parser parser)
 		{
@@ -53,9 +57,11 @@ namespace Ez.Compiler.Syntax
 			scope.print(indentation);
 		}
 
-		public override void resolve()
+		// ---
+
+		public override void resolveTypeDefinitions()
 		{
-			scope.resolve();
+			scope.resolveTypeDefinitions();
 		}
 	}
 }

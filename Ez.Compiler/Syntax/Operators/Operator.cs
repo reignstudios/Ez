@@ -9,17 +9,23 @@ namespace Ez.Compiler.Syntax
 		public Node leftHand;
 		public Node rightHand;
 
-		public Operator(Node context, Token token, Node leftHand, Node rightHand) : base(context)
+		// ---
+
+		public Operator(HasScope context, Token token, Node leftHand, Node rightHand) : base(context)
 		{
 			this.token = token;
 			this.leftHand = leftHand;
 			this.rightHand = rightHand;
 		}
 
+		// ---
+
 		public override void parse(ref Parser parser)
 		{
 			parser.readNextToken();
 		}
+
+		// ---
 
 		public override void print(int indentation)
 		{
@@ -48,11 +54,6 @@ namespace Ez.Compiler.Syntax
 			}
 
 			rightHand.print(0);
-		}
-
-		public override void resolve()
-		{
-			throw new NotImplementedException();
 		}
 	}
 }

@@ -2,10 +2,11 @@
 using System.IO;
 using System.Collections.Generic;
 using Ez.Compiler.Parsing;
+using Ez.Compiler.Syntax;
 
-namespace Ez.Compiler.Syntax
+namespace Ez.Compiler
 {
-	public class Module : Node
+	public class Module : Node, HasScope
 	{
 		public string directory { get; private set; }
 		public string path { get; private set; }
@@ -19,6 +20,8 @@ namespace Ez.Compiler.Syntax
 
 		// List of all modules used during compilation.
 		public static List<Module> all { get; private set; } = new List<Module>();
+
+		// ---
 
 		public Module(string modulePath) : base(null)
 		{
@@ -53,19 +56,6 @@ namespace Ez.Compiler.Syntax
 			scope.parse(ref parser);
 		}
 
-		public override void print(int indentation)
-		{
-			Console.Write($"module {name} ");
-			scope.print(indentation);
-		}
-
-		public override void resolve()
-		{
-			scope.resolve();
-		}
-
-		// ---
-
 		private void parseCode()
 		{
 			var parser = new Parser(this);
@@ -86,6 +76,21 @@ namespace Ez.Compiler.Syntax
 				childModules.Add(childModule);
 			}
 		}
+
+		// ---
+
+		public override void print(int indentation)
+		{
+			Console.Write($"module {name} ");
+			scope.print(indentation);
+		}
+
+		// ---
+
+		public override void resolveTypeDefinitions() => scope.resolveTypeDefinitions();
+		public override void resolveFuncDefinitions() => scope.resolveFuncDefinitions();
+		public override void resolveVarDefinitions() => scope.resolveVarDefinitions();
+		public override void resolveExpressions() => scope.resolveAllStatements();
 
 		// ---
 

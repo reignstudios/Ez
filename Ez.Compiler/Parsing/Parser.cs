@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using Ez.Compiler.Syntax;
 
 namespace Ez.Compiler.Parsing
@@ -407,5 +408,131 @@ namespace Ez.Compiler.Parsing
 			return new Token(TokenKind.TextLiteral, line, 0, textStartIndex, textStopIndex);
 		}
 		#endregion
+
+		// ---
+
+		public Node parseExpression(HasScope context)
+		{
+			Node exprNode;
+			WordPath wordPath;
+			switch (token.kind)
+			{
+				case TokenKind.Name:
+				case TokenKind.TypeName:
+				case TokenKind.MeKeyword:
+					wordPath = parseWordPath();
+					if (token.kind == TokenKind.ParameterStart)
+					{
+						var funcCall = new FuncCall(context, null, wordPath); // TODO: Parse `me` node.
+						funcCall.parse(ref this);
+						exprNode = funcCall;
+						//parser.ReadNextToken(code);
+					}
+					else
+					{
+						var identifier = new Identifier(context, wordPath);
+						exprNode = identifier;
+						//parser.ReadNextToken(code);
+					}
+					break;
+
+				case TokenKind.IntLiteral:
+					var intToken = token;
+					var intText = getText();
+					var intValue = int.Parse(intText);
+					readNextToken();
+					return new IntLiteral(context, intToken, intValue);
+
+				case TokenKind.NumLiteral:
+					var numToken = token;
+					var numText = getText();
+					var numValue = double.Parse(numText);
+					readNextToken();
+					return new NumLiteral(context, numToken, numValue);
+
+				case TokenKind.TextLiteral:
+					var textToken = token;
+					var textValue = getText();
+					readNextToken();
+					return new TextLiteral(context, textToken, textValue);
+
+				default:
+					throw new Exception($"Unexpected syntax token in expression: {token.kind}");
+			}
+
+			switch (token.kind)
+			{
+				case TokenKind.EqualOperator:
+				case TokenKind.NotEqualOperator:
+
+				case TokenKind.PlusOperator:
+				case TokenKind.MinusOperator:
+				case TokenKind.MultiplyOperator:
+				case TokenKind.DivideOperator:
+
+				case TokenKind.PlusEqualOperator:
+				case TokenKind.MinusEqualOperator:
+				case TokenKind.MultiplyEqualOperator:
+				case TokenKind.DivideEqualOperator:
+
+				case TokenKind.LessThanOperator:
+				case TokenKind.GreaterThanOperator:
+
+				case TokenKind.LessThanOrEqualOperator:
+				case TokenKind.GreaterThanOrEqualOperator:
+					return parseOperator(context, exprNode);
+
+				default:
+					return exprNode;
+			}
+		}
+
+		public WordPath parseWordPath()
+		{
+			var path = new WordPath();
+			path.words = new List<Word>();
+
+			//Console.Write("... ");
+			while (!isComplete())
+			{
+				switch (token.kind)
+				{
+					case TokenKind.Name:
+					case TokenKind.TypeName:
+					case TokenKind.MeKeyword:
+						var tokenText = getText();
+						path.words.Add(new Word(tokenText, token));
+
+						readNextToken();
+						if (token.kind == TokenKind.DotOperator)
+						{
+							readNextToken();
+						}
+						else
+						{
+							return path;
+						}
+						break;
+
+					default:
+						throw new Exception($"Unexpected syntax token in word path: {token.kind}");
+				}
+			}
+
+			throw new Exception("Unexpected end of word path");
+		}
+
+		private Node parseOperator(HasScope context, Node leftHand)
+		{
+			var operatorToken = token;
+
+			readNextToken();
+
+			var rightHand = parseExpression(context);
+
+			//parser.ReadNextToken(code);
+
+			return new Operator(context, operatorToken, leftHand, rightHand);
+		}
 	}
 }

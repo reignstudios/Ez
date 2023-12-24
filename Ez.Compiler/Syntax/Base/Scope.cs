@@ -1,12 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using Ez.Compiler.Parsing;
 
 namespace Ez.Compiler.Syntax
 {
 	public class Scope
 	{
-		public Node context;
+		public HasScope context;
 		public List<Node> nodes;
 		public List<UseDefinition> useDefinitions;
 		public List<DefDefinition> defDefinitions;
@@ -16,7 +17,7 @@ namespace Ez.Compiler.Syntax
 		public List<StructDefinition> structDefinitions;
 		public List<ObjectDefinition> objectDefinitions;
 
-		public Scope(Node context)
+		public Scope(HasScope context)
 		{
 			this.context = context;
 			this.nodes = new List<Node>();
@@ -70,7 +71,7 @@ namespace Ez.Compiler.Syntax
 					case TokenKind.Name:
 					case TokenKind.TypeName:
 					case TokenKind.MeKeyword:
-						nodes.Add(context.parseExpression(ref parser));
+						nodes.Add(parser.parseExpression(context));
 						break;
 
 					case TokenKind.BraceEnd:
@@ -197,22 +198,114 @@ namespace Ez.Compiler.Syntax
 
 		// ---
 
-		public void resolve()
+		public void resolveTypeDefinitions()
 		{
-			// Definitions
-			foreach (var structDef in structDefinitions) structDef.resolve();
-			foreach (var objectDef in objectDefinitions) objectDef.resolve();
-			foreach (var initDef in initDefinitions) initDef.resolve();
-			foreach (var funcDef in funcDefinitions) funcDef.resolve();
+			foreach (var structDef in structDefinitions) structDef.resolveTypeDefinitions();
+			foreach (var objectDef in objectDefinitions) objectDef.resolveTypeDefinitions();
+		}
 
-			// Declarations
-			foreach (var defDef in defDefinitions) defDef.resolve();
-			foreach (var varDef in varDefinitions) varDef.resolve();
+		public void resolveFuncDefinitions()
+		{
+			foreach (var initDef in initDefinitions) initDef.resolveFuncDefinitions();
+			foreach (var funcDef in funcDefinitions) funcDef.resolveFuncDefinitions();
+		}
 
-			// Expressions
+		public void resolveVarDefinitions()
+		{
+			foreach (var defDef in defDefinitions) defDef.resolveVarDefinitions();
+			foreach (var varDef in varDefinitions) varDef.resolveVarDefinitions();
+		}
+
+		public void resolveAllStatements()
+		{
 			foreach (var node in nodes)
 			{
-				if (!(node is Definition)) node.resolve();
+				if (!(node is Definition)) node.resolveExpressions();
+			}
+		}
+
+		// ---
+
+		public Module findModule()
+		{
+			var c = context;
+			while (c != null)
+			{
+				if (c is Module m) return m;
+
+				c = context.context;
+			}
+
+			throw new Exception("Failed to find module");
+		}
+
+		public TypeDefinition findTypeDefinition(Word typeName)//, bool lookInOtherModules = true)
+		{
+			if (typeName.token.kind == TokenKind.Invalid)
+			{
+				return null;
+			}
+
+			var typeDef = findTypeDefinition(typeName, context);
+			if (typeDef != null)
+			{
+				return typeDef;
+			}
+			else
+			{
+				var typeModule = findModule();
+				foreach (var module in Module.all)
+				{
+					if (module == typeModule) continue;
+
+					typeDef = findTypeDefinition(typeName, module);
+					if (typeDef != null) return typeDef;
+				}
+			}
+			
+			throw new Exception($"Failed to find type `{typeName}`");
+		}
+
+		private TypeDefinition findTypeDefinition(Word typeName, HasScope context)
+		{
+			var c = context;
+			while (c != null)
+			{
+				// Look through structs.
+				foreach (var structDef in c.scope.structDefinitions)
+				{
+					if (structDef.name.text == typeName.text)
+					{
+						return structDef;
+					}
+				}
+
+				// Look through objects.
+				foreach (var objectDef in c.scope.objectDefinitions)
+				{
+					if (objectDef.name.text == typeName.text)
+					{
+						return objectDef;
+					}
+				}
+
+				// Otherwise go up a context.
+				c = context.context;
+			}
+
+			return null;
+		}
+
+		public FuncDefinition findFuncDefinition(WordPath funcPath)
+		{
+			return null; // TODO
+
+			foreach (var word in funcPath.words)
+			{
+				if (word.token.kind == TokenKind.Invalid)
+				{
+					return null;
+				}
 			}
 		}
 	}

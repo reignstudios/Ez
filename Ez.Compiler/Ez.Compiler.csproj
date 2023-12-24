@@ -44,10 +44,11 @@
     <Compile Include="Compiler.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Parsing\Parser.cs" />
+    <Compile Include="Core\Package.cs" />
     <Compile Include="Syntax\Traits\CanBuild.cs" />
     <Compile Include="Syntax\Traits\HasScope.cs" />
     <Compile Include="Syntax\Traits\CanParse.cs" />
-    <Compile Include="Syntax\Core\Statement.cs" />
+    <Compile Include="Syntax\Keywords\Statement.cs" />
     <Compile Include="Syntax\Keywords\Definitions\Variables\BaseDefinition.cs" />
     <Compile Include="Syntax\Keywords\Statements\ElseStatement.cs" />
     <Compile Include="Syntax\Keywords\Statements\ForStatement.cs" />
@@ -60,7 +61,7 @@
     <Compile Include="Syntax\Keywords\Definitions\Types\StructDefinition.cs" />
     <Compile Include="Syntax\Base\BuiltIn.cs" />
     <Compile Include="Syntax\Base\Scope.cs" />
-    <Compile Include="Syntax\Core\Definition.cs" />
+    <Compile Include="Syntax\Keywords\Definition.cs" />
     <Compile Include="Syntax\Keywords\Definitions\Functions\FuncDefinition.cs" />
     <Compile Include="Syntax\Keywords\Definitions\Types\TypeDefinition.cs" />
     <Compile Include="Syntax\Keywords\Definitions\Variables\UseDefinition.cs" />
@@ -70,7 +71,7 @@
     <Compile Include="Syntax\Literals\IntLiteral.cs" />
     <Compile Include="Syntax\Literals\NumLiteral.cs" />
     <Compile Include="Syntax\Literals\TextLiteral.cs" />
-    <Compile Include="Syntax\Core\Module.cs" />
+    <Compile Include="Core\Module.cs" />
     <Compile Include="Syntax\Base\Node.cs" />
     <Compile Include="Syntax\Keywords\Definitions\Variables\ParamDefinition.cs" />
     <Compile Include="Parsing\Token.cs" />
