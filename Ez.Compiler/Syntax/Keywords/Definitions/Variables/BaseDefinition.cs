@@ -19,15 +19,15 @@ namespace Ez.Compiler.Syntax
 
 		public BaseDefinition(HasScope context) : base(context)
 		{
-			typeMarks = new List<TypeMark>();
+			this.typeMarks = new List<TypeMark>();
 		}
 
 		// ---
 
 		public override void parse(ref Parser parser)
 		{
-			parseName(ref parser);
-			parseTypeAndAssignment(ref parser);
+			this.parseName(ref parser);
+			this.parseTypeAndAssignment(ref parser);
 		}
 
 		private void parseName(ref Parser parser)
@@ -37,8 +37,8 @@ namespace Ez.Compiler.Syntax
 				switch (parser.token.kind)
 				{
 					case TokenKind.MeKeyword:
-						if (meWord.token.kind != TokenKind.Invalid) throw new Exception("Unexpected keyword `me` in base definition");
-						meWord = new Word(parser.getText(), parser.token);
+						if (this.meWord.token.kind != TokenKind.Invalid) throw new Exception("Unexpected keyword `me` in base definition");
+						this.meWord = new Word(parser.getText(), parser.token);
 
 						parser.readNextToken();
 						if (parser.token.kind != TokenKind.DotOperator) throw new Exception($"Expected `.` operator after `me` but found: {parser.token.kind}");
@@ -47,7 +47,7 @@ namespace Ez.Compiler.Syntax
 						break;
 
 					case TokenKind.Name:
-						setName(parser.getText(), parser.token);
+						this.setName(parser.getText(), parser.token);
 						return;
 
 					default:
@@ -64,13 +64,13 @@ namespace Ez.Compiler.Syntax
 				switch (parser.token.kind)
 				{
 					case TokenKind.TypeName:
-						if (typeName.token.kind != TokenKind.Invalid) throw new Exception("Unexpected type name in base definition");
-						typeName = new Word(parser.getText(), parser.token);
+						if (this.typeName.token.kind != TokenKind.Invalid) throw new Exception("Unexpected type name in base definition");
+						this.typeName = new Word(parser.getText(), parser.token);
 						break;
 
 					case TokenKind.EqualOperator:
 						parser.readNextToken();
-						assignment = parser.parseExpression(context);
+						this.assignment = parser.parseExpression(context);
 						return;
 
 					default:
@@ -83,24 +83,24 @@ namespace Ez.Compiler.Syntax
 
 		public override void print(int indentation)
 		{
-			var hasMe = (meWord.token.kind != TokenKind.Invalid);
-			var hasType = (typeName.token.kind != TokenKind.Invalid);
-			var hasAssignment = (assignment != null);
+			var hasMe = (this.meWord.token.kind != TokenKind.Invalid);
+			var hasType = (this.typeName.token.kind != TokenKind.Invalid);
+			var hasAssignment = (this.assignment != null);
 
 			// Me
 			if (hasMe) Console.Write("me.");
 
 			// Name
-			Console.Write($"{name}");
+			Console.Write($"{this.name}");
 
 			// Type
-			if (hasType) Console.Write($" {typeName}");
+			if (hasType) Console.Write($" {this.typeName}");
 
 			// Assignment
 			if (hasAssignment)
 			{
 				Console.Write(" = ");
-				assignment.print(0);
+				this.assignment.print(0);
 			}
 		}
 
@@ -108,18 +108,18 @@ namespace Ez.Compiler.Syntax
 
 		public override void resolveVarDefinitions()
 		{
-			if (typeName.token.kind == TokenKind.Invalid)
+			if (this.typeName.token.kind == TokenKind.Invalid)
 			{
-				typeDefinition = context.scope.findTypeDefinition(typeName);
+				this.typeDefinition = this.context.scope.findTypeDefinition(this.typeName);
 			}
-			else if (assignment != null)
+			else if (this.assignment != null)
 			{
-				assignment.resolveExpressions();
-				typeDefinition = assignment.getTypeDefinition();
+				this.assignment.resolveExpressions();
+				this.typeDefinition = this.assignment.getTypeDefinition();
 			}
 			else
 			{
-				throw new Exception($"Failed to resolve definition `{name}`");
+				throw new Exception($"Failed to resolve definition `{this.name}`");
 			}
 		}
 	}

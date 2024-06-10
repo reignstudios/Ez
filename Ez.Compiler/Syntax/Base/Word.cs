@@ -35,17 +35,17 @@ namespace Ez.Compiler.Syntax
 
 		public WordPath(string text)
 		{
-			words = new List<Word> { new Word(text) };
+			this.words = new List<Word> { new Word(text) };
 		}
 
 		public WordPath(in string code, List<Token> tokens)
 		{
-			words = new List<Word>(tokens.Count);
+			this.words = new List<Word>(tokens.Count);
 			for (int i = 0; i < tokens.Count; ++i)
 			{
 				var wordToken = tokens[i];
 				var wordText = code.Substring(wordToken.textStartIndex, wordToken.textStopIndex - wordToken.textStartIndex);
-				words[i] = new Word(wordText, wordToken);
+				this.words[i] = new Word(wordText, wordToken);
 			}
 		}
 
@@ -53,10 +53,10 @@ namespace Ez.Compiler.Syntax
 		{
 			string result = "";
 
-			var lastIndex = words.Count - 1;
-			for (int i = 0; i < words.Count; ++i)
+			var lastIndex = this.words.Count - 1;
+			for (int i = 0; i < this.words.Count; ++i)
 			{
-				result += words[i].text;
+				result += this.words[i].text;
 				if (i < lastIndex) result += '.';
 			}
 
@@ -67,10 +67,10 @@ namespace Ez.Compiler.Syntax
 		{
 			string result = "";
 
-			var lastIndex = words.Count - 1;
-			for (int i = 0; i < words.Count; ++i)
+			var lastIndex = this.words.Count - 1;
+			for (int i = 0; i < this.words.Count; ++i)
 			{
-				result += words[i].text;
+				result += this.words[i].text;
 				if (i < lastIndex) result += '/';
 			}
 
@@ -79,10 +79,10 @@ namespace Ez.Compiler.Syntax
 
 		public void print()
 		{
-			var lastIndex = words.Count - 1;
-			for (int i = 0; i < words.Count; ++i)
+			var lastIndex = this.words.Count - 1;
+			for (int i = 0; i < this.words.Count; ++i)
 			{
-				Console.Write(words[i].text);
+				Console.Write(this.words[i].text);
 				if (i < lastIndex) Console.Write('.');
 			}
 		}

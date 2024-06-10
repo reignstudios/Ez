@@ -1,8 +1,6 @@
 ﻿using System;
 using System.IO;
 using System.Collections.Generic;
-using Ez.Compiler.Parsing;
-using Ez.Compiler.Syntax;
 
 namespace Ez.Compiler
 {

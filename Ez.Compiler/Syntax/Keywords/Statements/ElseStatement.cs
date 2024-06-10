@@ -29,11 +29,11 @@ namespace Ez.Compiler.Syntax
 
 					case TokenKind.BraceStart:
 						parser.readNextToken();
-						scope.parse(ref parser);
+						this.scope.parse(ref parser);
 						return;
 
 					default:
-						condition = parser.parseExpression(this);
+						this.condition = parser.parseExpression(this);
 						break;
 				}
 			}
@@ -44,8 +44,8 @@ namespace Ez.Compiler.Syntax
 		public override void print(int indentation)
 		{
 			Console.Write("else ");
-			if (condition != null) condition.print(0);
-			scope.print(indentation);
+			if (this.condition != null) this.condition.print(0);
+			this.scope.print(indentation);
 		}
 	}
 }

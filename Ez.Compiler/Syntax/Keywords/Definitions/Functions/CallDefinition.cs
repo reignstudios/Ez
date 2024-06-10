@@ -7,7 +7,7 @@ namespace Ez.Compiler.Syntax
 	public abstract class CallDefinition : Definition, HasScope
 	{
 		public Word meWord;
-		public Node me;
+		public Node meNode;
 		public List<ParamDefinition> parameters;
 
 		public Word typeName;
@@ -17,9 +17,9 @@ namespace Ez.Compiler.Syntax
 
 		// ---
 
-		public CallDefinition(HasScope context, Node me) : base(context)
+		public CallDefinition(HasScope context, Node meNode) : base(context)
 		{
-			this.me = me;
+			this.meNode = meNode;
 			this.parameters = new List<ParamDefinition>();
 			this.scope = new Scope(this);
 		}
@@ -29,8 +29,8 @@ namespace Ez.Compiler.Syntax
 		public override void parse(ref Parser parser)
 		{
 			parser.readNextToken();
-			parseName(ref parser);
-			parseParamsAndBody(ref parser);
+			this.parseName(ref parser);
+			this.parseParamsAndBody(ref parser);
 		}
 
 		private void parseName(ref Parser parser)
@@ -40,8 +40,8 @@ namespace Ez.Compiler.Syntax
 				switch (parser.token.kind)
 				{
 					case TokenKind.MeKeyword:
-						if (meWord.token.kind != TokenKind.Invalid) throw new Exception("Unexpected keyword `me` in call definition");
-						meWord = new Word(parser.getText(), parser.token);
+						if (this.meWord.token.kind != TokenKind.Invalid) throw new Exception("Unexpected keyword `me` in call definition");
+						this.meWord = new Word(parser.getText(), parser.token);
 
 						parser.readNextToken();
 						if (parser.token.kind != TokenKind.DotOperator) throw new Exception($"Expected `.` operator after `me` but found: {parser.token.kind}");
@@ -50,7 +50,7 @@ namespace Ez.Compiler.Syntax
 						break;
 
 					case TokenKind.Name:
-						setName(parser.getText(), parser.token);
+						this.setName(parser.getText(), parser.token);
 						parser.readNextToken();
 						return;
 
@@ -72,12 +72,12 @@ namespace Ez.Compiler.Syntax
 				{
 					case TokenKind.ParameterStart:
 						parser.readNextToken();
-						parseParameters(ref parser);
+						this.parseParameters(ref parser);
 						break;
 
 					case TokenKind.ReturnTypeOpeartor:
 						parser.readNextToken();
-						typeName = new Word(parser.getText(), parser.token);
+						this.typeName = new Word(parser.getText(), parser.token);
 						parser.readNextToken();
 						break;
 
@@ -87,7 +87,7 @@ namespace Ez.Compiler.Syntax
 
 					case TokenKind.BraceStart:
 						parser.readNextToken();
-						scope.parse(ref parser);
+						this.scope.parse(ref parser);
 						return;
 
 					default:
@@ -113,7 +113,7 @@ namespace Ez.Compiler.Syntax
 					default:
 						var param = new ParamDefinition(context);
 						param.parse(ref parser);
-						parameters.Add(param);
+						this.parameters.Add(param);
 						break;
 				}
 			}
@@ -123,10 +123,10 @@ namespace Ez.Compiler.Syntax
 
 		public override void print(int indentation)
 		{
-			var hasMe = (meWord.token.kind != TokenKind.Invalid);
-			var hasName = (name.token.kind != TokenKind.Invalid);
-			var hasType = (typeName.token.kind != TokenKind.Invalid);
-			var hasParams = (parameters.Count > 0);
+			var hasMe = (this.meWord.token.kind != TokenKind.Invalid);
+			var hasName = (this.name.token.kind != TokenKind.Invalid);
+			var hasType = (this.typeName.token.kind != TokenKind.Invalid);
+			var hasParams = (this.parameters.Count > 0);
 
 			// Me
 			if (hasMe) Console.Write(" me.");
@@ -134,18 +134,18 @@ namespace Ez.Compiler.Syntax
 			// Name
 			if (hasName)
 			{
-				if (hasMe) Console.Write(name);
-				else Console.Write($" {name}");
+				if (hasMe) Console.Write(this.name);
+				else Console.Write($" {this.name}");
 			}
 			
 			// Parameters
 			if (hasParams)
 			{
 				Console.Write("(");
-				var paramLastIndex = parameters.Count - 1;
-				for (int i = 0; i < parameters.Count; ++i)
+				var paramLastIndex = this.parameters.Count - 1;
+				for (int i = 0; i < this.parameters.Count; ++i)
 				{
-					parameters[i].print(0);
+					this.parameters[i].print(0);
 
 					if (i < paramLastIndex) Console.Write(", ");
 				}
@@ -157,17 +157,15 @@ namespace Ez.Compiler.Syntax
 			}
 
 			// Return Type
-			if (hasType) Console.Write($"-> {typeName} ");
+			if (hasType) Console.Write($"-> {this.typeName} ");
 
 			// Scope
-			scope.print(indentation);
+			this.scope.print(indentation);
 		}
 
 		// ---
 
-		public override void resolveFuncDefinitions()
-		{
-			typeDefinition = context.scope.findTypeDefinition(typeName);
-		}
+		public override void resolveFuncDefinitions() => this.typeDefinition = this.context.scope.findTypeDefinition(this.typeName);
+		public override void resolveExpressions() => this.scope.resolveAllStatements();
 	}
 }

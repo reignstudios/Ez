@@ -8,7 +8,9 @@ namespace Ez.Compiler
 {
 	public class Module : Node, HasScope
 	{
-		public string directory { get; private set; }
+		//public Package package { get; private set; }
+
+		//public string directory { get; private set; }
 		public string path { get; private set; }
 		public string name { get; private set; }
 		public string code { get; private set; }
@@ -16,7 +18,7 @@ namespace Ez.Compiler
 		public Scope scope { get; private set; }
 
 		public Module parentModule { get; private set; }
-		public List<Module> childModules { get; private set; } = new List<Module>();
+		public Dictionary<string, Module> childModules { get; private set; } = new Dictionary<string, Module>();
 
 		// List of all modules used during compilation.
 		public static List<Module> all { get; private set; } = new List<Module>();
@@ -26,26 +28,26 @@ namespace Ez.Compiler
 		public Module(string modulePath) : base(null)
 		{
 			// Set file info.
-			path = modulePath;
-			name = Path.GetFileNameWithoutExtension(modulePath);
-			directory = Path.GetDirectoryName(modulePath);
+			this.path = modulePath;
+			this.name = Path.GetFileNameWithoutExtension(modulePath);
+			//this.directory = Path.GetDirectoryName(modulePath);
 
-			//if (context != null)
+			//if (this.context != null)
 			//{
-			//	parentModule = context;
-			//	parentModule.childModules.Add(this);
+			//	this.parentModule = context;
+			//	this.parentModule.childModules.Add(this);
 			//}
 
 			// Load text from file.
-			code = File.ReadAllText(path);
-			scope = new Scope(this);
+			this.code = File.ReadAllText(this.path);
+			this.scope = new Scope(this);
 
 			// Add modules to all modules list.
 			all.Add(this);
 
 			// Parse code and child modules.
-			parseCode();
-			parseChildren();
+			this.parseCode();
+			this.parseUseStatements();
 		}
 
 		// ---
@@ -53,7 +55,7 @@ namespace Ez.Compiler
 		public override void parse(ref Parser parser)
 		{
 			parser.readNextToken();
-			scope.parse(ref parser);
+			this.scope.parse(ref parser);
 		}
 
 		private void parseCode()
@@ -63,17 +65,19 @@ namespace Ez.Compiler
 			// Add implicit use statements.
 			var ezUseDefinition = new UseDefinition(this);
 			ezUseDefinition.path = new WordPath("Ez");
-			scope.useDefinitions.Add(ezUseDefinition);
+			this.scope.useDefinitions.Add(ezUseDefinition);
 
-			parse(ref parser);
+			this.parse(ref parser);
 		}
 
-		private void parseChildren()
+		private void parseUseStatements()
 		{
-			foreach (var useDef in scope.useDefinitions)
+			foreach (var useDef in this.scope.useDefinitions)
 			{
-				var childModule = findOrParseModule(useDef.path.asEzFilePath());
-				childModules.Add(childModule);
+				useDef.pathModule = findOrParseModule(useDef.path.asEzFilePath());
+				if (useDef.pathModule == null) throw new Exception($"Failed to find or parse module ${useDef.path}");
+
+				this.childModules[useDef.pathModule.name] = useDef.pathModule;
 			}
 		}
 
@@ -81,16 +85,16 @@ namespace Ez.Compiler
 
 		public override void print(int indentation)
 		{
-			Console.Write($"module {name} ");
+			Console.Write($"module {this.name} ");
 			scope.print(indentation);
 		}
 
 		// ---
 
-		public override void resolveTypeDefinitions() => scope.resolveTypeDefinitions();
-		public override void resolveFuncDefinitions() => scope.resolveFuncDefinitions();
-		public override void resolveVarDefinitions() => scope.resolveVarDefinitions();
-		public override void resolveExpressions() => scope.resolveAllStatements();
+		public override void resolveTypeDefinitions() => this.scope.resolveTypeDefinitions();
+		public override void resolveFuncDefinitions() => this.scope.resolveFuncDefinitions();
+		public override void resolveVarDefinitions() => this.scope.resolveVarDefinitions();
+		public override void resolveExpressions() => this.scope.resolveAllStatements();
 
 		// ---
 

@@ -22,7 +22,7 @@ namespace Ez.Compiler.Syntax
 
 		public TypeDefinition(HasScope context) : base(context)
 		{
-			scope = new Scope(this);
+			this.scope = new Scope(this);
 		}
 
 		// ---
@@ -31,7 +31,7 @@ namespace Ez.Compiler.Syntax
 		{
 			parser.readNextToken();
 			if (parser.token.kind != TokenKind.TypeName) throw new Exception($"Expected type name but found: {parser.token.kind}");
-			setName(parser.getText(), parser.token);
+			this.setName(parser.getText(), parser.token);
 
 			parser.readNextToken();
 			switch (parser.token.kind)
@@ -43,7 +43,7 @@ namespace Ez.Compiler.Syntax
 
 				case TokenKind.BraceStart:
 					parser.readNextToken();
-					scope.parse(ref parser);
+					this.scope.parse(ref parser);
 					break;
 
 				default:
@@ -54,14 +54,12 @@ namespace Ez.Compiler.Syntax
 		public override void print(int indentation)
 		{
 			Console.Write($"{name} ");
-			scope.print(indentation);
+			this.scope.print(indentation);
 		}
 
 		// ---
 
-		public override void resolveTypeDefinitions()
-		{
-			scope.resolveTypeDefinitions();
-		}
+		public override void resolveTypeDefinitions() => this.scope.resolveTypeDefinitions();
+		public override void resolveExpressions() => this.scope.resolveAllStatements();
 	}
 }

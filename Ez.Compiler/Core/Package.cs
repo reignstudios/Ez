@@ -4,7 +4,7 @@ namespace Ez.Compiler
 {
 	public class Package
 	{
-		public string directory;
+		public string path;
 		public List<Module> modules;
 	}
 }

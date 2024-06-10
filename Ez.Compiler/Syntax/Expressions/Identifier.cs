@@ -22,14 +22,14 @@ namespace Ez.Compiler.Syntax
 
 		public override void parse(ref Parser parser)
 		{
-			pathNames = parser.parseWordPath();
+			this.pathNames = parser.parseWordPath();
 		}
 
 		// ---
 
 		public override void print(int indentation)
 		{
-			pathNames.print();
+			this.pathNames.print();
 			//Console.WriteLine();
 		}
 

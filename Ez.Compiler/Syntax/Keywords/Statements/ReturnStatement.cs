@@ -18,7 +18,7 @@ namespace Ez.Compiler.Syntax
 		public override void parse(ref Parser parser)
 		{
 			parser.readNextToken();
-			expression = parser.parseExpression(context);
+			this.expression = parser.parseExpression(this.context);
 		}
 
 		// ---
@@ -26,7 +26,7 @@ namespace Ez.Compiler.Syntax
 		public override void print(int indentation)
 		{
 			Console.Write("return ");
-			expression.print(0);
+			this.expression.print(0);
 			Console.WriteLine();
 		}
 	}

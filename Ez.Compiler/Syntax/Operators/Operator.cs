@@ -29,9 +29,9 @@ namespace Ez.Compiler.Syntax
 
 		public override void print(int indentation)
 		{
-			leftHand.print(indentation);
+			this.leftHand.print(indentation);
 
-			switch (token.kind)
+			switch (this.token.kind)
 			{
 				case TokenKind.EqualOperator: Console.Write($" = "); break;
 				case TokenKind.NotEqualOperator: Console.Write(" != "); break;
@@ -53,7 +53,7 @@ namespace Ez.Compiler.Syntax
 				case TokenKind.GreaterThanOrEqualOperator: Console.Write(" >= "); break;
 			}
 
-			rightHand.print(0);
+			this.rightHand.print(0);
 		}
 	}
 }

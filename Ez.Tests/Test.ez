@@ -1,6 +1,9 @@
 # Example Ez code.
+
 use Ez.IO
 use Ez.Logs
+
+# ---
 
 struct Point
 {
@@ -13,11 +16,25 @@ struct Point
 	}
 }
 
-object Person # Can put comments anywhere.
+aspect Life
+{
+	var me.age Years
+	var me.health Number
+}
+
+object Apple
+{
+	var me.color Color
+	var me.size Number
+}
+
+entity Person
 {
 	var me.name Text
-	var me.age Years
-	var me.friend Person
+	var me.life Life
+	var me.apple Apple
+	var me.origin Point
+	var me.friend Person!
 	
 	init(name Text, age Years = 0) {
 		me.name = name
@@ -31,11 +48,26 @@ object Person # Can put comments anywhere.
 	}
 }
 
-func example(a Int, b Num) -> Int {
+module World
+{
+	var points List[Point]
+	var people Heap[Person]
+	
+	func update(delta Time) {
+		# ...
+	}
+}
+
+# ---
+
+func example(a Int, b Num) -> Int
+{
 	# This test function does something.
-	if a = 123 { foo() }
+	if a = 123 { World.update(0.1) }
 	return a + b + 456
 }
+
+# ---
 
 init()
 {

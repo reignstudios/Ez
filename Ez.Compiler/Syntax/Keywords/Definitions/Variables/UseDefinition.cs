@@ -21,16 +21,30 @@ namespace Ez.Compiler.Syntax
 		public override void parse(ref Parser parser)
 		{
 			parser.readNextToken();
-			path = parser.parseWordPath();
+			this.path = parser.parseWordPath();
 			//parser.ReadNextToken();
-			//SetName(parser.token.GetText(), parser.token);
+			//setName(parser.token.GetText(), parser.token);
 		}
 
 		// ---
 
 		public override void print(int indentation)
 		{
-			Console.WriteLine($"use {path}");
+			Console.WriteLine($"use {this.path}");
 		}
+
+		// ---
+
+		//public void resolveModule()
+		//{
+		//	foreach (var module in Module.all)
+		//	{
+		//		if (string.Equals(module.path, this.path.ToString()))
+		//		{
+		//			pathModule = module;
+		//			return;
+		//		}
+		//	}
+		//}
 	}
 }

@@ -124,7 +124,7 @@ namespace Ez.Compiler.Parsing
 
 		public string getText(in string text)
 		{
-			return text.Substring(textStartIndex, textStopIndex - textStartIndex);
+			return text.Substring(this.textStartIndex, this.textStopIndex - this.textStartIndex);
 		}
 	}
 }

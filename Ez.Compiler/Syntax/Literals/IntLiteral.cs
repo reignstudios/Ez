@@ -32,7 +32,7 @@ namespace Ez.Compiler.Syntax
 
 		public override void print(int indentation)
 		{
-			Console.Write(value);
+			Console.Write(this.value);
 		}
 	}
 }

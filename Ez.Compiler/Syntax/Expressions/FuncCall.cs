@@ -49,7 +49,7 @@ namespace Ez.Compiler.Syntax
 
 					default:
 						var argument = parser.parseExpression(context);
-						arguments.Add(argument);
+						this.arguments.Add(argument);
 						break;
 				}
 			}
@@ -59,12 +59,12 @@ namespace Ez.Compiler.Syntax
 
 		public override void print(int indentation)
 		{
-			funcPath.print();
+			this.funcPath.print();
 			Console.Write("(");
-			var lastIndex = arguments.Count - 1;
-			for (int i = 0; i < arguments.Count; ++i)
+			var lastIndex = this.arguments.Count - 1;
+			for (int i = 0; i < this.arguments.Count; ++i)
 			{
-				arguments[i].print(0);
+				this.arguments[i].print(0);
 				if (i < lastIndex) Console.Write(", ");
 			}
 			Console.Write(")");
@@ -74,14 +74,15 @@ namespace Ez.Compiler.Syntax
 
 		public override void resolveExpressions()
 		{
-			funcDef = context.scope.findFuncDefinition(funcPath);
+			Console.Write("---------------------------->>>>");
+			this.funcDef = this.context.scope.findFuncDefinition(this.funcPath);
 		}
 
 		// ---
 
 		public override TypeDefinition getTypeDefinition()
 		{
-			return funcDef.typeDefinition;
+			return this.funcDef.typeDefinition;
 		}
 	}
 }

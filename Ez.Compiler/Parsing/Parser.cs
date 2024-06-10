@@ -27,62 +27,62 @@ namespace Ez.Compiler.Parsing
 
 		public bool isComplete()
 		{
-			return (index < 0) || (index >= module.code.Length);
+			return (this.index < 0) || (this.index >= this.module.code.Length);
 		}
 
 		public string getText()
 		{
-			return token.getText(module.code);
+			return this.token.getText(this.module.code);
 		}
 
 		public void readNextToken()
 		{
 			// Return if invlid index.
-			if (index < 0 || index >= module.code.Length)
+			if (this.index < 0 || this.index >= this.module.code.Length)
 			{
 				return;
 			}
 
 			// Skip blank space.
-			char charAtIndex = module.code[index];
-			while (index < module.code.Length)
+			char charAtIndex = this.module.code[index];
+			while (this.index < this.module.code.Length)
 			{
-				charAtIndex = module.code[index];
-				if (isWhitespaceCharacter(charAtIndex)) skipWhitespace();
-				else if (isCommentCharacter(charAtIndex)) skipComment();
+				charAtIndex = this.module.code[index];
+				if (this.isWhitespaceCharacter(charAtIndex)) this.skipWhitespace();
+				else if (this.isCommentCharacter(charAtIndex)) this.skipComment();
 				else break;
 			}
 
 			// Return if end.
-			if (isComplete())
+			if (this.isComplete())
 			{
 				return;
 			}
 
 			// Read token.
-			if (isWordCharacter(charAtIndex))
+			if (this.isWordCharacter(charAtIndex))
 			{
-				token = readWord();
+				this.token = this.readWord();
 				return;
 			}
 			else if (isNumericCharacter(charAtIndex))
 			{
-				token = readNumeric();
+				this.token = this.readNumeric();
 				return;
 			}
 			else if (isTextCharacter(charAtIndex))
 			{
-				token = readText();
+				this.token = this.readText();
 				return;
 			}
 			else if (isOperatorCharacter(charAtIndex))
 			{
-				token = readOperator();
+				this.token = this.readOperator();
 				return;
 			}
 			else if (isBlockCharacter(charAtIndex))
 			{
-				token = readBlock();
+				this.token = this.readBlock();
 				return;
 			}
 
@@ -129,7 +129,7 @@ namespace Ez.Compiler.Parsing
 				isWordUpperCharacter(character);
 		}
 
-		private bool isWordLowerCharacter(char character)
+		private static bool isWordLowerCharacter(char character)
 		{
 			switch (character)
 			{
@@ -163,7 +163,7 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private bool isWordUpperCharacter(char character)
+		private static bool isWordUpperCharacter(char character)
 		{
 			switch (character)
 			{
@@ -197,7 +197,7 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private bool isNumericCharacter(char character)
+		private static bool isNumericCharacter(char character)
 		{
 			switch (character)
 			{
@@ -215,7 +215,7 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private bool isTextCharacter(char character)
+		private static bool isTextCharacter(char character)
 		{
 			switch (character)
 			{
@@ -224,7 +224,7 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private bool isOperatorCharacter(char character)
+		private static bool isOperatorCharacter(char character)
 		{
 			switch (character)
 			{
@@ -250,7 +250,7 @@ namespace Ez.Compiler.Parsing
 			}
 		}
 
-		private bool isBlockCharacter(char character)
+		private static bool isBlockCharacter(char character)
 		{
 			switch (character)
 			{
@@ -269,96 +269,96 @@ namespace Ez.Compiler.Parsing
 		#region Reading
 		private void skipWhitespace()
 		{
-			while (!isComplete() && isWhitespaceCharacter(module.code[index]))
+			while (!this.isComplete() && isWhitespaceCharacter(this.module.code[this.index]))
 			{
-				if (isNewLineCharacter(module.code[index])) line++;
-				index++;
+				if (isNewLineCharacter(this.module.code[index])) this.line++;
+				this.index++;
 			}
 		}
 
 		private void skipComment()
 		{
-			while (!isComplete() && !isNewLineCharacter(module.code[index])) index++;
-			index++;
-			line++;
+			while (!this.isComplete() && !isNewLineCharacter(this.module.code[this.index])) this.index++;
+			this.index++;
+			this.line++;
 		}
 
 		private Token readWord()
 		{
-			var isTypeName = isWordUpperCharacter(module.code[index]);
+			var isTypeName = isWordUpperCharacter(this.module.code[this.index]);
 
-			var wordStartIndex = index;
-			while (!isComplete() && (isWordCharacter(module.code[index]) || isNumericCharacter(module.code[index]))) index++;
-			var wordStopIndex = index;
+			var wordStartIndex = this.index;
+			while (!isComplete() && (isWordCharacter(this.module.code[this.index]) || isNumericCharacter(this.module.code[this.index]))) this.index++;
+			var wordStopIndex = this.index;
 
 			if (isTypeName)
 			{
-				return new Token(TokenKind.TypeName, line, 0, wordStartIndex, wordStopIndex);
+				return new Token(TokenKind.TypeName, this.line, 0, wordStartIndex, wordStopIndex);
 			}
 			else
 			{
-				var word = module.code.Substring(wordStartIndex, wordStopIndex - wordStartIndex);
+				var word = this.module.code.Substring(wordStartIndex, wordStopIndex - wordStartIndex);
 				switch (word)
 				{
-					case "me": return new Token(TokenKind.MeKeyword, line, 0, wordStartIndex, wordStopIndex);
+					case "me": return new Token(TokenKind.MeKeyword, this.line, 0, wordStartIndex, wordStopIndex);
 
-					case "use": return new Token(TokenKind.UseKeyword, line, 0, wordStartIndex, wordStopIndex);
-					case "def": return new Token(TokenKind.DefKeyword, line, 0, wordStartIndex, wordStopIndex);
-					case "var": return new Token(TokenKind.VarKeyword, line, 0, wordStartIndex, wordStopIndex);
+					case "use": return new Token(TokenKind.UseKeyword, this.line, 0, wordStartIndex, wordStopIndex);
+					case "def": return new Token(TokenKind.DefKeyword, this.line, 0, wordStartIndex, wordStopIndex);
+					case "var": return new Token(TokenKind.VarKeyword, this.line, 0, wordStartIndex, wordStopIndex);
 					
-					case "init": return new Token(TokenKind.InitKeyword, line, 0, wordStartIndex, wordStopIndex);
-					case "func": return new Token(TokenKind.FuncKeyword, line, 0, wordStartIndex, wordStopIndex);
+					case "init": return new Token(TokenKind.InitKeyword, this.line, 0, wordStartIndex, wordStopIndex);
+					case "func": return new Token(TokenKind.FuncKeyword, this.line, 0, wordStartIndex, wordStopIndex);
 					
-					case "struct": return new Token(TokenKind.StructKeyword, line, 0, wordStartIndex, wordStopIndex);
-					case "object": return new Token(TokenKind.ObjectKeyword, line, 0, wordStartIndex, wordStopIndex);
+					case "struct": return new Token(TokenKind.StructKeyword, this.line, 0, wordStartIndex, wordStopIndex);
+					case "object": return new Token(TokenKind.ObjectKeyword, this.line, 0, wordStartIndex, wordStopIndex);
 
-					case "if": return new Token(TokenKind.IfStatement, line, 0, wordStartIndex, wordStopIndex);
-					case "else": return new Token(TokenKind.ElseStatement, line, 0, wordStartIndex, wordStopIndex);
-					case "for": return new Token(TokenKind.ForStatement, line, 0, wordStartIndex, wordStopIndex);
-					case "return": return new Token(TokenKind.ReturnStatement, line, 0, wordStartIndex, wordStopIndex);
+					case "if": return new Token(TokenKind.IfStatement, this.line, 0, wordStartIndex, wordStopIndex);
+					case "else": return new Token(TokenKind.ElseStatement, this.line, 0, wordStartIndex, wordStopIndex);
+					case "for": return new Token(TokenKind.ForStatement, this.line, 0, wordStartIndex, wordStopIndex);
+					case "return": return new Token(TokenKind.ReturnStatement, this.line, 0, wordStartIndex, wordStopIndex);
 
-					default: return new Token(TokenKind.Name, line, 0, wordStartIndex, wordStopIndex);
+					default: return new Token(TokenKind.Name, this.line, 0, wordStartIndex, wordStopIndex);
 				}
 			}
 		}
 
 		private Token readOperator()
 		{
-			var opStartIndex = index;
-			while (!isComplete() && isOperatorCharacter(module.code[index])) index++;
-			var opStopIndex = index;
+			var opStartIndex = this.index;
+			while (!this.isComplete() && isOperatorCharacter(this.module.code[this.index])) this.index++;
+			var opStopIndex = this.index;
 
-			var op = module.code.Substring(opStartIndex, opStopIndex - opStartIndex);
+			var op = this.module.code.Substring(opStartIndex, opStopIndex - opStartIndex);
 			switch (op)
 			{
-				case ".": return new Token(TokenKind.DotOperator, line, 0, opStartIndex, opStopIndex);
-				case ",": return new Token(TokenKind.CommaOperator, line, 0, opStartIndex, opStopIndex);
+				case ".": return new Token(TokenKind.DotOperator, this.line, 0, opStartIndex, opStopIndex);
+				case ",": return new Token(TokenKind.CommaOperator, this.line, 0, opStartIndex, opStopIndex);
 
-				case "!": return new Token(TokenKind.ExclamationMark, line, 0, opStartIndex, opStopIndex);
-				case "?": return new Token(TokenKind.QuestionMark, line, 0, opStartIndex, opStopIndex);
+				case "!": return new Token(TokenKind.ExclamationMark, this.line, 0, opStartIndex, opStopIndex);
+				case "?": return new Token(TokenKind.QuestionMark, this.line, 0, opStartIndex, opStopIndex);
 
-				case "+": return new Token(TokenKind.PlusOperator, line, 0, opStartIndex, opStopIndex);
-				case "-": return new Token(TokenKind.MinusOperator, line, 0, opStartIndex, opStopIndex);
-				case "*": return new Token(TokenKind.MultiplyOperator, line, 0, opStartIndex, opStopIndex);
-				case "/": return new Token(TokenKind.DivideOperator, line, 0, opStartIndex, opStopIndex);
+				case "+": return new Token(TokenKind.PlusOperator, this.line, 0, opStartIndex, opStopIndex);
+				case "-": return new Token(TokenKind.MinusOperator, this.line, 0, opStartIndex, opStopIndex);
+				case "*": return new Token(TokenKind.MultiplyOperator, this.line, 0, opStartIndex, opStopIndex);
+				case "/": return new Token(TokenKind.DivideOperator, this.line, 0, opStartIndex, opStopIndex);
 
 				//case "%": return new Token(TokenKind.ModuloOperator, line, 0, opStartIndex, opStopIndex);
 				//case "^": return new Token(TokenKind.PowerOperator, line, 0, opStartIndex, opStopIndex);
 
-				case "=": return new Token(TokenKind.EqualOperator, line, 0, opStartIndex, opStopIndex);
-				case "!=": return new Token(TokenKind.NotEqualOperator, line, 0, opStartIndex, opStopIndex);
-				case "+=": return new Token(TokenKind.PlusEqualOperator, line, 0, opStartIndex, opStopIndex);
-				case "-=": return new Token(TokenKind.MinusEqualOperator, line, 0, opStartIndex, opStopIndex);
-				case "*=": return new Token(TokenKind.MultiplyEqualOperator, line, 0, opStartIndex, opStopIndex);
-				case "/=": return new Token(TokenKind.DivideEqualOperator, line, 0, opStartIndex, opStopIndex);
+				case "=": return new Token(TokenKind.EqualOperator, this.line, 0, opStartIndex, opStopIndex);
+				case "!=": return new Token(TokenKind.NotEqualOperator, this.line, 0, opStartIndex, opStopIndex);
+				case "+=": return new Token(TokenKind.PlusEqualOperator, this.line, 0, opStartIndex, opStopIndex);
+				case "-=": return new Token(TokenKind.MinusEqualOperator, this.line, 0, opStartIndex, opStopIndex);
+				case "*=": return new Token(TokenKind.MultiplyEqualOperator, this.line, 0, opStartIndex, opStopIndex);
+				case "/=": return new Token(TokenKind.DivideEqualOperator, this.line, 0, opStartIndex, opStopIndex);
 
-				case "<": return new Token(TokenKind.LessThanOperator, line, 0, opStartIndex, opStopIndex);
-				case ">": return new Token(TokenKind.GreaterThanOperator, line, 0, opStartIndex, opStopIndex);
+				case "<": return new Token(TokenKind.LessThanOperator, this.line, 0, opStartIndex, opStopIndex);
+				case ">": return new Token(TokenKind.GreaterThanOperator, this.line, 0, opStartIndex, opStopIndex);
 
-				case "<=": return new Token(TokenKind.LessThanOrEqualOperator, line, 0, opStartIndex, opStopIndex);
-				case ">=": return new Token(TokenKind.GreaterThanOrEqualOperator, line, 0, opStartIndex, opStopIndex);
+				case "<=": return new Token(TokenKind.LessThanOrEqualOperator, this.line, 0, opStartIndex, opStopIndex);
+				case ">=": return new Token(TokenKind.GreaterThanOrEqualOperator, this.line, 0, opStartIndex, opStopIndex);
 
-				case "->": return new Token(TokenKind.ReturnTypeOpeartor, line, 0, opStartIndex, opStopIndex);
+				case "->": return new Token(TokenKind.ReturnTypeOpeartor, this.line, 0, opStartIndex, opStopIndex);
 
 				default: throw new Exception("Invalid operator character");
 			}
@@ -366,23 +366,23 @@ namespace Ez.Compiler.Parsing
 
 		private Token readBlock()
 		{
-			var blockStartIndex = index;
-			var charAtIndex = module.code[index];
-			index++;
-			var blockStopIndex = index;
+			var blockStartIndex = this.index;
+			var charAtIndex = this.module.code[this.index];
+			this.index++;
+			var blockStopIndex = this.index;
 
 			switch (charAtIndex)
 			{
-				case '(': return new Token(TokenKind.ParameterStart, line, 0, blockStartIndex, blockStopIndex);
-				case ')': return new Token(TokenKind.ParameterEnd, line, 0, blockStartIndex, blockStopIndex);
+				case '(': return new Token(TokenKind.ParameterStart, this.line, 0, blockStartIndex, blockStopIndex);
+				case ')': return new Token(TokenKind.ParameterEnd, this.line, 0, blockStartIndex, blockStopIndex);
 
-				case '[': return new Token(TokenKind.BracketStart, line, 0, blockStartIndex, blockStopIndex);
-				case ']': return new Token(TokenKind.BracketEnd, line, 0, blockStartIndex, blockStopIndex);
+				case '[': return new Token(TokenKind.BracketStart, this.line, 0, blockStartIndex, blockStopIndex);
+				case ']': return new Token(TokenKind.BracketEnd, this.line, 0, blockStartIndex, blockStopIndex);
 
-				case '{': return new Token(TokenKind.BraceStart, line, 0, blockStartIndex, blockStopIndex);
-				case '}': return new Token(TokenKind.BraceEnd, line, 0, blockStartIndex, blockStopIndex);
+				case '{': return new Token(TokenKind.BraceStart, this.line, 0, blockStartIndex, blockStopIndex);
+				case '}': return new Token(TokenKind.BraceEnd, this.line, 0, blockStartIndex, blockStopIndex);
 
-				case ':': return new Token(TokenKind.BlockStart, line, 0, blockStartIndex, blockStopIndex);
+				case ':': return new Token(TokenKind.BlockStart, this.line, 0, blockStartIndex, blockStopIndex);
 
 				default: throw new Exception("Invalid block character");
 			}
@@ -390,22 +390,22 @@ namespace Ez.Compiler.Parsing
 
 		private Token readNumeric()
 		{
-			var numStartIndex = index;
-			while (!isComplete() && isNumericCharacter(module.code[index])) index++;
-			var numStopIndex = index;
+			var numStartIndex = this.index;
+			while (!this.isComplete() && isNumericCharacter(this.module.code[this.index])) this.index++;
+			var numStopIndex = this.index;
 
-			return new Token(TokenKind.IntLiteral, line, 0, numStartIndex, numStopIndex);
+			return new Token(TokenKind.IntLiteral, this.line, 0, numStartIndex, numStopIndex);
 		}
 
 		private Token readText()
 		{
-			index++; // Starting '"' character.
-			var textStartIndex = index;
-			while (!isComplete() && !isTextCharacter(module.code[index])) index++;
-			var textStopIndex = index;
-			index++; // Ending '"' character.
+			this.index++; // Starting '"' character.
+			var textStartIndex = this.index;
+			while (!this.isComplete() && !isTextCharacter(this.module.code[this.index])) this.index++;
+			var textStopIndex = this.index;
+			this.index++; // Ending '"' character.
 
-			return new Token(TokenKind.TextLiteral, line, 0, textStartIndex, textStopIndex);
+			return new Token(TokenKind.TextLiteral, this.line, 0, textStartIndex, textStopIndex);
 		}
 		#endregion
 
@@ -415,13 +415,13 @@ namespace Ez.Compiler.Parsing
 		{
 			Node exprNode;
 			WordPath wordPath;
-			switch (token.kind)
+			switch (this.token.kind)
 			{
 				case TokenKind.Name:
 				case TokenKind.TypeName:
 				case TokenKind.MeKeyword:
 					wordPath = parseWordPath();
-					if (token.kind == TokenKind.ParameterStart)
+					if (this.token.kind == TokenKind.ParameterStart)
 					{
 						var funcCall = new FuncCall(context, null, wordPath); // TODO: Parse `me` node.
 						funcCall.parse(ref this);
@@ -437,30 +437,30 @@ namespace Ez.Compiler.Parsing
 					break;
 
 				case TokenKind.IntLiteral:
-					var intToken = token;
-					var intText = getText();
+					var intToken = this.token;
+					var intText = this.getText();
 					var intValue = int.Parse(intText);
-					readNextToken();
+					this.readNextToken();
 					return new IntLiteral(context, intToken, intValue);
 
 				case TokenKind.NumLiteral:
-					var numToken = token;
-					var numText = getText();
+					var numToken = this.token;
+					var numText = this.getText();
 					var numValue = double.Parse(numText);
-					readNextToken();
+					this.readNextToken();
 					return new NumLiteral(context, numToken, numValue);
 
 				case TokenKind.TextLiteral:
-					var textToken = token;
-					var textValue = getText();
-					readNextToken();
+					var textToken = this.token;
+					var textValue = this.getText();
+					this.readNextToken();
 					return new TextLiteral(context, textToken, textValue);
 
 				default:
-					throw new Exception($"Unexpected syntax token in expression: {token.kind}");
+					throw new Exception($"Unexpected syntax token in expression: {this.token.kind}");
 			}
 
-			switch (token.kind)
+			switch (this.token.kind)
 			{
 				case TokenKind.EqualOperator:
 				case TokenKind.NotEqualOperator:
@@ -480,7 +480,7 @@ namespace Ez.Compiler.Parsing
 
 				case TokenKind.LessThanOrEqualOperator:
 				case TokenKind.GreaterThanOrEqualOperator:
-					return parseOperator(context, exprNode);
+					return this.parseOperator(context, exprNode);
 
 				default:
 					return exprNode;
@@ -495,18 +495,18 @@ namespace Ez.Compiler.Parsing
 			//Console.Write("... ");
 			while (!isComplete())
 			{
-				switch (token.kind)
+				switch (this.token.kind)
 				{
 					case TokenKind.Name:
 					case TokenKind.TypeName:
 					case TokenKind.MeKeyword:
 						var tokenText = getText();
-						path.words.Add(new Word(tokenText, token));
+						path.words.Add(new Word(tokenText, this.token));
 
-						readNextToken();
-						if (token.kind == TokenKind.DotOperator)
+						this.readNextToken();
+						if (this.token.kind == TokenKind.DotOperator)
 						{
-							readNextToken();
+							this.readNextToken();
 						}
 						else
 						{
@@ -515,7 +515,7 @@ namespace Ez.Compiler.Parsing
 						break;
 
 					default:
-						throw new Exception($"Unexpected syntax token in word path: {token.kind}");
+						throw new Exception($"Unexpected syntax token in word path: {this.token.kind}");
 				}
 			}
 
@@ -524,11 +524,11 @@ namespace Ez.Compiler.Parsing
 
 		private Node parseOperator(HasScope context, Node leftHand)
 		{
-			var operatorToken = token;
+			var operatorToken = this.token;
 
-			readNextToken();
+			this.readNextToken();
 
-			var rightHand = parseExpression(context);
+			var rightHand = this.parseExpression(context);
 
 			//parser.ReadNextToken(code);
 

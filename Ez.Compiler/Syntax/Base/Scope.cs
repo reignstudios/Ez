@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using Ez.Compiler.Parsing;
 
 namespace Ez.Compiler.Syntax
@@ -90,90 +89,90 @@ namespace Ez.Compiler.Syntax
 
 		private void parseUseDefinition(ref Parser parser)
 		{
-			var useDefinition = new UseDefinition(context);
+			var useDefinition = new UseDefinition(this.context);
 			useDefinition.parse(ref parser);
-			useDefinitions.Add(useDefinition);
-			nodes.Add(useDefinition);
+			this.useDefinitions.Add(useDefinition);
+			this.nodes.Add(useDefinition);
 		}
 
 		private void parseDefDefinition(ref Parser parser)
 		{
-			var defDefinition = new DefDefinition(context);
+			var defDefinition = new DefDefinition(this.context);
 			defDefinition.parse(ref parser);
-			defDefinitions.Add(defDefinition);
-			nodes.Add(defDefinition);
+			this.defDefinitions.Add(defDefinition);
+			this.nodes.Add(defDefinition);
 		}
 
 		private void parseVarDefinition(ref Parser parser)
 		{
-			var varDefinition = new VarDefinition(context);
+			var varDefinition = new VarDefinition(this.context);
 			varDefinition.parse(ref parser);
-			varDefinitions.Add(varDefinition);
-			nodes.Add(varDefinition);
+			this.varDefinitions.Add(varDefinition);
+			this.nodes.Add(varDefinition);
 		}
 
 		// --- Definitions --- //
 
 		private void parseInitDefinition(ref Parser parser)
 		{
-			var initDefinition = new InitDefinition(context, null); // TODO: Pass `me` node.
+			var initDefinition = new InitDefinition(this.context, null); // TODO: Pass `me` node.
 			initDefinition.parse(ref parser);
-			initDefinitions.Add(initDefinition);
-			nodes.Add(initDefinition);
+			this.initDefinitions.Add(initDefinition);
+			this.nodes.Add(initDefinition);
 		}
 
 		private void parseFuncDefinition(ref Parser parser)
 		{
-			var funcDefinition = new FuncDefinition(context, null); // TODO: Pass `me` node.
+			var funcDefinition = new FuncDefinition(this.context, null); // TODO: Pass `me` node.
 			funcDefinition.parse(ref parser);
-			funcDefinitions.Add(funcDefinition);
-			nodes.Add(funcDefinition);
+			this.funcDefinitions.Add(funcDefinition);
+			this.nodes.Add(funcDefinition);
 		}
 
 		private void parseStructDefinition(ref Parser parser)
 		{
-			var structDefinition = new StructDefinition(context);
+			var structDefinition = new StructDefinition(this.context);
 			structDefinition.parse(ref parser);
-			structDefinitions.Add(structDefinition);
-			nodes.Add(structDefinition);
+			this.structDefinitions.Add(structDefinition);
+			this.nodes.Add(structDefinition);
 		}
 
 		private void parseObjectDefinition(ref Parser parser)
 		{
-			var objectDefinition = new ObjectDefinition(context);
+			var objectDefinition = new ObjectDefinition(this.context);
 			objectDefinition.parse(ref parser);
-			objectDefinitions.Add(objectDefinition);
-			nodes.Add(objectDefinition);
+			this.objectDefinitions.Add(objectDefinition);
+			this.nodes.Add(objectDefinition);
 		}
 
 		// --- Statements --- //
 
 		private void parseIfStatement(ref Parser parser)
 		{
-			var ifAction = new IfStatement(context);
+			var ifAction = new IfStatement(this.context);
 			ifAction.parse(ref parser);
-			nodes.Add(ifAction);
+			this.nodes.Add(ifAction);
 		}
 
 		private void parseElseStatement(ref Parser parser)
 		{
-			var elseAction = new ElseStatement(context);
+			var elseAction = new ElseStatement(this.context);
 			elseAction.parse(ref parser);
-			nodes.Add(elseAction);
+			this.nodes.Add(elseAction);
 		}
 
 		private void parseForStatement(ref Parser parser)
 		{
-			var forAction = new ForStatement(context);
+			var forAction = new ForStatement(this.context);
 			forAction.parse(ref parser);
-			nodes.Add(forAction);
+			this.nodes.Add(forAction);
 		}
 
 		private void parseReturnStatement(ref Parser parser)
 		{
-			var returnAction = new ReturnStatement(context);
+			var returnAction = new ReturnStatement(this.context);
 			returnAction.parse(ref parser);
-			nodes.Add(returnAction);
+			this.nodes.Add(returnAction);
 		}
 
 		// ---
@@ -183,7 +182,7 @@ namespace Ez.Compiler.Syntax
 			Console.WriteLine("{");
 
 			var subIndentation = indentation + 1;
-			foreach (var node in nodes)
+			foreach (var node in this.nodes)
 			{
 				for (int i = 0; i < subIndentation; ++i) Console.Write("  ");
 
@@ -200,27 +199,28 @@ namespace Ez.Compiler.Syntax
 
 		public void resolveTypeDefinitions()
 		{
-			foreach (var structDef in structDefinitions) structDef.resolveTypeDefinitions();
-			foreach (var objectDef in objectDefinitions) objectDef.resolveTypeDefinitions();
+			foreach (var structDef in this.structDefinitions) structDef.resolveTypeDefinitions();
+			foreach (var objectDef in this.objectDefinitions) objectDef.resolveTypeDefinitions();
 		}
 
 		public void resolveFuncDefinitions()
 		{
-			foreach (var initDef in initDefinitions) initDef.resolveFuncDefinitions();
-			foreach (var funcDef in funcDefinitions) funcDef.resolveFuncDefinitions();
+			foreach (var initDef in this.initDefinitions) initDef.resolveFuncDefinitions();
+			foreach (var funcDef in this.funcDefinitions) funcDef.resolveFuncDefinitions();
 		}
 
 		public void resolveVarDefinitions()
 		{
-			foreach (var defDef in defDefinitions) defDef.resolveVarDefinitions();
-			foreach (var varDef in varDefinitions) varDef.resolveVarDefinitions();
+			foreach (var defDef in this.defDefinitions) defDef.resolveVarDefinitions();
+			foreach (var varDef in this.varDefinitions) varDef.resolveVarDefinitions();
 		}
 
 		public void resolveAllStatements()
 		{
 			foreach (var node in nodes)
 			{
-				if (!(node is Definition)) node.resolveExpressions();
+				//if (!(node is Definition))
+				node.resolveExpressions();
 			}
 		}
 
@@ -239,34 +239,99 @@ namespace Ez.Compiler.Syntax
 			throw new Exception("Failed to find module");
 		}
 
-		public TypeDefinition findTypeDefinition(Word typeName)//, bool lookInOtherModules = true)
-		{
-			if (typeName.token.kind == TokenKind.Invalid)
-			{
-				return null;
-			}
+		//public TypeDefinition findTypeDefinition(Word typeName)//, bool lookInOtherModules = true)
+		//{
+		//	if (typeName.token.kind == TokenKind.Invalid)
+		//	{
+		//		return null;
+		//	}
 
-			var typeDef = findTypeDefinition(typeName, context);
-			if (typeDef != null)
-			{
-				return typeDef;
-			}
-			else
-			{
-				var typeModule = findModule();
-				foreach (var module in Module.all)
-				{
-					if (module == typeModule) continue;
+		//	var typeDef = this.findTypeDefinition(typeName);
+		//	if (typeDef != null)
+		//	{
+		//		return typeDef;
+		//	}
+		//	else
+		//	{
+		//		//var typeModule = this.findModule();
+		//		//foreach (var module in Module.all)
+		//		//{
+		//		//	if (module == typeModule) continue;
 
-					typeDef = findTypeDefinition(typeName, module);
-					if (typeDef != null) return typeDef;
-				}
-			}
+		//		//	typeDef = module.scope.findTypeDefinition(typeName);
+		//		//	if (typeDef != null) return typeDef;
+		//		//}
+		//	}
 			
-			throw new Exception($"Failed to find type `{typeName}`");
+		//	throw new Exception($"Failed to find type `{typeName}`");
+		//}
+
+		public Definition findDefinition(Word word, bool seachUseDefs = true)
+		{
+			var c = context;
+			while (c != null)
+			{
+				if (word.token.kind == TokenKind.TypeName)
+				{
+
+					// Look through structs.
+					foreach (var structDef in c.scope.structDefinitions)
+					{
+						if (structDef.name.text == word.text)
+						{
+							return structDef;
+						}
+					}
+
+					// Look through objects.
+					foreach (var objectDef in c.scope.objectDefinitions)
+					{
+						if (objectDef.name.text == word.text)
+						{
+							return objectDef;
+						}
+					}
+				}
+				else if (word.token.kind == TokenKind.TypeName)
+				{
+					// Look through variables.
+					foreach (var varDef in c.scope.varDefinitions)
+					{
+						if (varDef.name.text == word.text)
+						{
+							return varDef;
+						}
+					}
+
+					// Look through functions.
+					foreach (var funcDef in c.scope.funcDefinitions)
+					{
+						if (funcDef.name.text == word.text)
+						{
+							return funcDef;
+						}
+					}
+				}
+
+				// Look through used modules.
+				if (seachUseDefs)
+				{
+					foreach (var useDef in c.scope.useDefinitions)
+					{
+						var defNode = useDef.pathModule.scope.findDefinition(word, false);
+						if (defNode != null) return defNode;
+					}
+				}
+
+				// Otherwise go up a context.
+				c = c.context;
+			}
+
+			return null;
+			//throw new Exception($"Failed to find defintion: {word}");
 		}
 
-		private TypeDefinition findTypeDefinition(Word typeName, HasScope context)
+		public TypeDefinition findTypeDefinition(Word typeName, bool seachUseDefs = true)
 		{
 			var c = context;
 			while (c != null)
@@ -289,8 +354,31 @@ namespace Ez.Compiler.Syntax
 					}
 				}
 
+				// Look through used modules.
+				if (seachUseDefs)
+				{
+					foreach (var useDef in c.scope.useDefinitions)
+					{
+						var typeDef = useDef.pathModule.scope.findTypeDefinition(typeName, false);
+						if (typeDef != null) return typeDef;
+					}
+				}
+
 				// Otherwise go up a context.
-				c = context.context;
+				c = c.context;
+			}
+
+			throw new Exception($"Failed to find type defintion: {typeName}");
+		}
+
+		public FuncDefinition findFuncDefinition(Word word)
+		{
+			foreach (var funcDef in funcDefinitions)
+			{
+				if (string.Equals(funcDef.name.text, word.text))
+				{
+					return funcDef;
+				}
 			}
 
 			return null;
@@ -298,15 +386,25 @@ namespace Ez.Compiler.Syntax
 
 		public FuncDefinition findFuncDefinition(WordPath funcPath)
 		{
-			return null; // TODO
+			Word firstWord = funcPath.words[0];
+			Node firstNode = findNodeInContext(firstWord, this.context);
+			
+			throw new Exception($"Failed to find function definition: {funcPath}");
+		}
 
-			foreach (var word in funcPath.words)
+		private static Node findNodeInContext(Word word, HasScope context)
+		{
+			Node result = null;
+			if (word.token.kind == TokenKind.TypeName)
 			{
-				if (word.token.kind == TokenKind.Invalid)
-				{
-					return null;
-				}
+				result = context.scope.findTypeDefinition(word);
 			}
+			else if (word.token.kind == TokenKind.Name)
+			{
+				result = context.scope.findFuncDefinition(word);
+			}
+
+			return result;
 		}
 	}
 }

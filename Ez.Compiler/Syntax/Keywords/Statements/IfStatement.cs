@@ -12,7 +12,7 @@ namespace Ez.Compiler.Syntax
 
 		public IfStatement(HasScope context) : base(context)
 		{
-			scope = new Scope(this);
+			this.scope = new Scope(this);
 		}
 
 		// ---
@@ -29,11 +29,11 @@ namespace Ez.Compiler.Syntax
 
 					case TokenKind.BraceStart:
 						parser.readNextToken();
-						scope.parse(ref parser);
+						this.scope.parse(ref parser);
 						return;
 
 					default:
-						condition = parser.parseExpression(this);
+						this.condition = parser.parseExpression(this);
 						break;
 				}
 			}
@@ -44,9 +44,9 @@ namespace Ez.Compiler.Syntax
 		public override void print(int indentation)
 		{
 			Console.Write("if ");
-			condition.print(0);
+			this.condition.print(0);
 			Console.Write(" ");
-			scope.print(indentation);
+			this.scope.print(indentation);
 		}
 	}
 }

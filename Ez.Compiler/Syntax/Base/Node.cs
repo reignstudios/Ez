@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using Ez.Compiler.Parsing;
+﻿using Ez.Compiler.Parsing;
 
 namespace Ez.Compiler.Syntax
 {
@@ -16,6 +14,7 @@ namespace Ez.Compiler.Syntax
 		public abstract void parse(ref Parser parser);
 		public abstract void print(int indentation);
 
+		// NOTE: These execute in the order they are declare here.
 		public virtual void resolveTypeDefinitions() { }
 		public virtual void resolveFuncDefinitions() { }
 		public virtual void resolveVarDefinitions() { }
