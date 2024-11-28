@@ -1,0 +1,38 @@
+def driverName = "MyDriver"
+
+var running Boolean
+var registered Boolean
+
+var hidDevices List[HID.Device*]
+var mainDevice HID.Device*
+
+# ---
+
+def(deviceID GUID)
+{
+	try: OS.registerDriver(driverName, process)
+	
+	registered = true
+	
+	for device in OS.kernel.hidDevices {
+		if device.id = deviceID {
+			hidDevices.add(device)
+		}
+	}
+	
+	running = true
+	
+	for is running {
+		for device in hidDevices {
+			if device.isRunning = false {
+				hidDevices.remove(device)
+			}
+		}
+		
+		if hidDevices.count = 0 {
+			running = false
+		}
+	}
+	
+	try: OS.unregisterDriver(driverName)
+}

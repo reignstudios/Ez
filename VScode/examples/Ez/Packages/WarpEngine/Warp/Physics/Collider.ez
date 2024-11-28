@@ -1,0 +1,7 @@
+Aspect ~Template
+
+var me.bounds AABB
+var me.material Physics.Material!
+
+def me.isWithin(point Point) -> Boolean ~Required
+def me.isWithin(bounds AABB) -> Boolean ~Required

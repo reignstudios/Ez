@@ -1,0 +1,14 @@
+Characters.Fighter
+
+var me.jetpackFuel Percent
+var me.jetpackForce Newtons
+
+def me.findFuel(amount Percent)
+{
+	...
+}
+
+def me.useJetpack(value Scalar)
+{
+	...
+}

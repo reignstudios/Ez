@@ -1,0 +1,26 @@
+use Ez.JSON
+use Ez.Files
+
+var done Boolean
+
+var meshes Heap[Mesh]
+var models Heap[Model]
+var sounds Heap[Sound]
+
+def setup(settingsPath Path)
+{
+	var settingsJSON = JSON.load(settingsPath)
+	meshes = settingsJSON.get[Heap[Mesh]]("Meshes")
+	models = settingsJSON.get[Heap[Model]]("Models")
+	sounds = settingsJSON.get[Heap[Sound]]("Sounds")
+}
+
+def update()
+{
+	...
+}
+
+def render()
+{
+	...
+}

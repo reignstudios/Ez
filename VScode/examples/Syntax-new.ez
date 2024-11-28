@@ -1,0 +1,149 @@
+use Ez.Random
+use Ez.Streams
+
+# ---
+
+Point {
+	me.x Number
+	me.y Number
+	
+	new(x, y Number) => me {
+		me.x = x
+		me.y = y
+	}
+
+	new(value Number) => me {
+		me.x = value
+		me.y = value
+	}
+
+	me + (value Number) {
+		me.x += value
+		me.y += value
+	}
+	
+	me - (value Number) {
+		me.x -= value
+		me.y -= value
+	}
+
+	me.random(range Number) {
+		x = Number.random(range)
+		y = Number.random(range)
+	}
+}
+
+# ---
+
+Person Object {
+	# Components
+	me.Health
+	me.Place3D
+	me.Motion3D
+
+	# Members
+	me.name Text
+	me.place Point
+	me.target Point*
+	me.child Person?
+	me.friend Person!
+	
+	# Statics
+	center Point(0, 0)
+	unknown Person("Unknown")
+
+	# Functions
+	new(name Text) => me {
+		me.name = name
+		me.place.random(500)
+	}
+	
+	me.setup() {
+		center .= World.centerPoint
+		unkown .= World.defaultPerson
+
+		me.place = somePoint()
+		me.target = somePoint()
+		me.child = somePerson()
+		me.friend = somePerson()
+		me.place = findPoint(1, 2) ?? center
+		me.target = findPoint(3, 4) ?? center
+		me.child = findPerson("Bob") ?? unknown
+		me.friend = findPerson("Sue") ?? unknown
+
+		me.place = grabPoint(5, 6)
+		me.child = grabPerson("Joe")
+
+		me.place = randomPoint() ?? center
+		me.child = randomPerson() ?? unknown
+	}
+}
+
+# ---
+
+points List[Point]
+people List[Person]
+
+# ---
+
+somePoint() -> Point { return points[Count.random % points.count] ?? Person.center }
+somePerson() -> Person { return people[Count.random % people.count] ?? Person.unknown }
+
+# ---
+
+findPoint(x, y Number) -> Point? {
+	for p .= points[>] {
+		if p.x = x and p.y = y {
+			return p
+		}
+	}
+}
+
+findPerson(name Text) -> Person? {
+	for p .= people[>] {
+		if p.name = name {
+			return p
+		}
+	}
+}
+
+# ---
+
+grabPoint(x, y Number) => Point {
+	for p .= points[>] {
+		if p.x = x and p.y = y {
+			return copy p
+		}
+	}
+	return Point(x, y)
+}
+
+grabPerson(name Text) => Person {
+	for p .= people[>] {
+		if p.name = name {
+			return take p
+		}
+	}
+	return Person(name)
+}
+
+# ---
+
+randomPoint() => Point? { return copy points[Count.random % points.count] ?? nil }
+randomPerson() => Person? { return take people[Count.random % people.count] ?? nil }
+
+# ---
+
+main() {
+	# Construct lists.
+	points = [ Point(1), Point(2), Point(3) ]
+	people = [ Person("Bob"), Person("Sue") ]
+	
+	test()
+	me.test()
+
+	# Setup objects.
+	for p .= people[>] {
+		p.setup()
+	}
+}

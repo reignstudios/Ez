@@ -1,0 +1,34 @@
+    "editor.tokenColorCustomizations": {
+        "textMateRules": [
+            {
+                "scope": "support.type.ez",
+                "settings": {
+                    "foreground": "#27e78d" // #4ec9b0
+                }
+            },
+            {
+                "scope": "entity.name.type.attribute.ez",
+                "settings": {
+                    "foreground": "#4eacc9" // 4ec9b0
+                }
+            },
+            {
+                "scope": "support.function.ez",
+                "settings": {
+                    "foreground": "#e7c870" // #dddca9
+                }
+            },
+            {
+                "scope": "string.interpolated.ez",
+                "settings": {
+                    "foreground": "#cf7063" // #d09277
+                }
+            },
+            {
+                "scope": "constant.language.ez",
+                "settings": {
+                    "foreground": "#b6cfa8"
+                }
+            }
+        ]
+    }

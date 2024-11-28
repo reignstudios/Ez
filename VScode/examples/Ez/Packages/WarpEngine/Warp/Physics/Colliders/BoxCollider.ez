@@ -1,0 +1,13 @@
+Collider
+
+var me.size Vector3[Meters]
+
+def me.isWithin(point Point) -> Boolean
+{
+	...
+}
+
+def me.isWithin(bounds AABB) -> Boolean
+{
+	...
+}

@@ -16,16 +16,14 @@ bld/
 .vs/
 
 # Visual Studio cache files
-# files ending in .cache can be ignored
 *.[Cc]ache
-# but keep track of directories ending in .cache
 !*.[Cc]ache/
 
-# Visual Studio 6 build log
-*.plg
+## Visual Studio 6 build log
+#*.plg
 
-# Visual Studio 6 workspace options file
-*.opt
+## Visual Studio 6 workspace options file
+#*.opt
 
 # MSTest test Results
 [Tt]est[Rr]esult*/
@@ -60,30 +58,37 @@ artifacts/
 *.svclog
 *.scc
 
-# Visual C++ cache files
-ipch/
-*.aps
-*.ncb
-*.opendb
-*.opensdf
-*.sdf
-*.cachefile
-*.VC.db
+## Visual C++ cache files
+#ipch/
+#*.aps
+#*.ncb
+#*.opendb
+#*.opensdf
+#*.sdf
+#*.cachefile
+#*.VC.db
 
-# Visual Studio profiler
-*.psess
-*.vsp
-*.vspx
-*.sap
+## Visual Studio profiler
+#*.psess
+#*.vsp
+#*.vspx
+#*.sap
 
-# NuGet Packages
-*.nupkg
-# The packages folder can be ignored because of Package Restore
-**/packages/*
-# except build/, which is used as an MSBuild target.
-!**/packages/build/
-# Uncomment if necessary however generally it will be regenerated when needed
-#!**/packages/repositories.config
-# NuGet v3's project.json files produces more ignoreable files
-*.nuget.props
-*.nuget.targets
+# VSCode
+VSCode/out
+VSCode/*.vsix
+VSCode/node_modules
+VSCode/.vscode-test/
+VSCode/package-lock.json
+
+## NuGet Packages
+#*.nupkg
+## The packages folder can be ignored because of Package Restore
+#**/packages/*
+## except build/, which is used as an MSBuild target.
+#!**/packages/build/
+## Uncomment if necessary however generally it will be regenerated when needed
+##!**/packages/repositories.config
+## NuGet v3's project.json files produces more ignoreable files
+#*.nuget.props
+#*.nuget.targets
