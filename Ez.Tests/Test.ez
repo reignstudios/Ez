@@ -7,19 +7,19 @@ use Ez.Logs
 
 struct Point
 {
-	var me.x Num
-	var me.y Num
+	var me.x Number
+	var me.y Number
 	
-	init(x Num, y Num) {
+	init(x Number, y Number) {
 		me.x = x
 		me.y = y
 	}
 }
 
-aspect Life
+aspect Place
 {
-	var me.age Years
-	var me.health Number
+	var me.position Point
+	var me.rotation Number
 }
 
 object Apple
@@ -31,9 +31,9 @@ object Apple
 entity Person
 {
 	var me.name Text
-	var me.life Life
-	var me.apple Apple
-	var me.origin Point
+	var me.start Point
+	var me.place Place
+	var me.apple Apple?
 	var me.friend Person!
 	
 	init(name Text, age Years = 0) {
@@ -60,9 +60,9 @@ module World
 
 # ---
 
-func example(a Int, b Num) -> Int
+func example(a Integer, b Number) -> Integer
 {
-	# This test function does something.
+	# This example function does something.
 	if a = 123 { World.update(0.1) }
 	return a + b + 456
 }
@@ -71,9 +71,9 @@ func example(a Int, b Num) -> Int
 
 init()
 {
-	def x = 123
-	var y = 456
-	var z Num = example(x + y, 808)
+	def x Integer = 123
+	var y Integer = 456
+	var z Number = example(x + y, 808)
 	
 	if example(y, z) > 606 {
 		y += 1

@@ -38,8 +38,10 @@ namespace Ez.Compiler.Syntax
 					case TokenKind.UseKeyword: parseUseDefinition(ref parser); break;
 					case TokenKind.DefKeyword: parseDefDefinition(ref parser); break;
 					case TokenKind.VarKeyword: parseVarDefinition(ref parser); break;
+					
 					case TokenKind.InitKeyword: parseInitDefinition(ref parser); break;
 					case TokenKind.FuncKeyword: parseFuncDefinition(ref parser); break;
+
 					case TokenKind.StructKeyword: parseStructDefinition(ref parser); break;
 					case TokenKind.ObjectKeyword: parseObjectDefinition(ref parser); break;
 
