@@ -1,16 +1,16 @@
 {
     "editor.fontSize": 13,
     "editor.bracketPairColorization.enabled": false,
-    "nim.nimprettyIndent": 2,
     "editor.acceptSuggestionOnEnter": "off",
-    "workbench.editor.tabCloseButton": "off",
-    "security.workspace.trust.untrustedFiles": "open",
-    "workbench.startupEditor": "none",
     "editor.codeLens": false,
+
+    "workbench.startupEditor": "none",
+    "workbench.activityBar.location": "top",
     "workbench.editor.tabSizing": "shrink",
     "workbench.editor.showTabs": "single",
-    "workbench.activityBar.location": "top",
     "workbench.editor.tabActionCloseVisibility": false,
+    
+    "security.workspace.trust.untrustedFiles": "open",
 
     "editor.tokenColorCustomizations": {
         "textMateRules": [
