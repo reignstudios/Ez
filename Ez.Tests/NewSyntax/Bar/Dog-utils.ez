@@ -1,0 +1,10 @@
+isFast: YES
+isSuperFast: NO
+
+canRun: TRUE
+canSwim: FALSE
+
+collar: ON
+leash: OFF
+
+owner: Person! = NONE

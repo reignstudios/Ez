@@ -1,0 +1,6 @@
+Color: Enum
+Point: Data
+Pencil: Owned
+Person: Thing
+Laptop: Mutual
+World: Common

@@ -132,7 +132,7 @@ func randomPerson() => Person? { return take people[Count.random % people.count]
 
 # ---
 
-init main() {
+init() {
 	# Construct lists.
 	points = [ Point(1), Point(2), Point(3) ]
 	people = [ Person("Bob"), Person("Sue") ]

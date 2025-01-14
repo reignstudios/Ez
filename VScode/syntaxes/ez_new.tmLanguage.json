@@ -11,12 +11,14 @@
 			"patterns": [
 				{
 					"comment": "File Type Definition.",
-					"match": "^(?<!\n)([A-Z]\\w*)(?:(\\.)([A-Z]\\w*))*",
+					"match": "^(?<!\n)(\\s*\\.\\.\\s*)([A-Z]\\w*\\s*)(?:(\\.)(\\s*[A-Z]\\w*\\s*))*(\\s*\\.\\.)",
 					"name": "entity.name.type.typedef.ez",
 					"captures": {
-						"1": { "name": "entity.name.type.typedef.ez" },
-						"2": { "name": "keyword.operator.typedef.ez" },
-						"3": { "name": "entity.name.type.typedef.ez" }
+						"1": { "name": "keyword.other.ez" },
+						"2": { "name": "entity.name.type.typedef.ez" },
+						"3": { "name": "keyword.operator.typedef.ez" },
+						"4": { "name": "entity.name.type.typedef.ez" },
+						"5": { "name": "keyword.other.ez" }
 					}
 				},
 				{
@@ -38,6 +40,7 @@
 				{ "include": "#Keywords_Other" },
 		
 				{ "include": "#FuncDefs_Key" },
+				{ "include": "#InitDefs" },
 				{ "include": "#FuncDefs" },
 
 				{ "include": "#VarDefs_Key_Components" },
@@ -193,7 +196,7 @@
 
 		"FuncDefs_Key": {
 			"comment": "Function Definitions.",
-			"begin": "^\\s*(def|fini|func|init|meta)\\b\\s*(me|it\\s*)?(\\.\\s*)?(?:([a-z]\\w*|-|\\+|\\*|/)\\s*)?(?=\\()",
+			"begin": "^\\s*(def|fini|func|init|meta)\\b\\s*(me\\s*|it\\s*)?(\\.\\s*)?(?:([a-z]\\w*|-|\\+|\\*|/)\\s*)?(?=\\()",
 			"end": "^(?!\\s*(?:\\(|\\{|\\n))",
 			"beginCaptures": {
 				"1": { "name": "keyword.other.ez" },
@@ -210,9 +213,27 @@
 				{ "include": "#FuncBody" }
 			]
 		},
+		"InitDefs": {
+			"comment": "Initilizer Definitions.",
+			"begin": "^\\s*(me|it)?\\s*(?=\\()",
+			"end": "^(?!\\s*(?:\\(|\\{|\\n))",
+			"beginCaptures": {
+				"1": { "name": "keyword.operator.funcdef.ez" },
+				"2": { "name": "keyword.operator.funcdef.ez" },
+				"3": { "name": "support.variable.funcdef.ez" }
+			},
+			"patterns": [
+				{ "include": "#FuncParameters" },
+				{ "include": "#FuncOperators" },
+				{ "include": "#Typename_Special" },
+				{ "include": "#TypeNames_Generic" },
+				{ "include": "#TypeNames_Normal" },
+				{ "include": "#FuncBody" }
+			]
+		},
 		"FuncDefs": {
 			"comment": "Function Definitions.",
-			"begin": "^\\s*(me|it\\s*)?(\\.\\s*)?([a-z]\\w*|-|\\+|\\*|/)\\s*(?=\\()",
+			"begin": "^\\s*(me\\s*|it\\s*)?(\\.\\s*)?([a-z]\\w*|-|\\+|\\*|/)\\s*(?=\\()",
 			"end": "^(?!\\s*(?:\\(|\\{|\\n))",
 			"beginCaptures": {
 				"1": { "name": "keyword.operator.funcdef.ez" },
@@ -258,10 +279,11 @@
 		},
 		"FuncOperators": {
 			"comment": "Function Operators.",
-			"match": "(:|->|=>)(?:\\s*\\b(me|it|out|ref|var)\\b)?",
+			"match": "(\\s|:|->|=>)(?:\\s*\\b(?:(me|it)|(out|ref|var))\\b)?",
 			"captures": {
 				"1": { "name": "keyword.operator.funcdef.ez" },
-				"2": { "name": "keyword.other.ez" }
+				"2": { "name": "entity.name.type.ez" },
+				"3": { "name": "keyword.other.ez" }
 			}
 		},
 		"FuncBody": {
@@ -297,7 +319,7 @@
 
 		"VarDefs_Key_Members": {
 			"comment": "Variable Definitions (Members).",
-			"match": "^\\s*(def|out|ref|var)\\s+(me|it\\s*)?(\\.\\s*)?([a-z]\\w*)\\b(\\s*(,)\\s*[a-z]\\w*\\b)*(?:\\s*(\\*|\\?|!|:=|:|->|=>))?",
+			"match": "^\\s*(def|out|ref|var)\\s+(me\\s*|it\\s*)?(\\.\\s*)?([a-z]\\w*)\\b(\\s*(,)\\s*[a-z]\\w*\\b)*(?:\\s*(\\*|\\?|!|:\\s*=|:|->|=>))?",
 			"captures": {
 				"1": { "name": "keyword.other.ez" },
 				"2": { "name": "source.builtin.ez" },
@@ -310,7 +332,7 @@
 		},
 		"VarDefs_Key_Components": {
 			"comment": "Variable Definitions (Components).",
-			"match": "^\\s*(def|out|type|ref|var)\\s+(me|it\\s*)?(\\.\\s*)?([A-Z]\\w*)\\b",
+			"match": "^\\s*(def|out|type|ref|var)\\s+(me\\s*|it\\s*)?(\\.\\s*)?([A-Z]\\w*)\\b",
 			"captures": {
 				"1": { "name": "keyword.other.ez" },
 				"2": { "name": "source.builtin.ez" },
@@ -333,7 +355,7 @@
 
 		"VarDefs_Members": {
 			"comment": "Variable Definitions (Members).",
-			"match": "^\\s*(me|it\\s*)?(\\.\\s*)?([a-z]\\w*)\\b(\\s*(,)\\s*[a-z]\\w*\\b)*(?:\\s*(\\?|!|\\.=|:=|:|->|=>))?",
+			"match": "^\\s*(me\\s*|it\\s*)?(\\.\\s*)?([a-z]\\w*)\\b(\\s*(,)\\s*[a-z]\\w*\\b)*(?:\\s*(\\?|!|\\.\\s*=|:\\s*=|:|->|=>))?",
 			"captures": {
 				"1": { "name": "source.builtin.ez" },
 				"2": { "name": "storage.type.ez" },
@@ -345,7 +367,7 @@
 		},
 		"VarDefs_Components": {
 			"comment": "Variable Definitions (Components).",
-			"match": "^\\s*(me|it\\s*)?(\\.\\s*)?([A-Z]\\w*)\\b",
+			"match": "^\\s*(me\\s*|it\\s*)?(\\.\\s*)?([A-Z]\\w*)\\b",
 			"captures": {
 				"1": { "name": "source.builtin.ez" },
 				"2": { "name": "storage.type.ez" },
@@ -354,7 +376,7 @@
 		},
 		"VarDefs_Locals": {
 			"comment": "Variable Definitions (Locals).",
-			"match": "\\b([a-z]\\w*)\\b(\\s*(,)\\s*[a-z]\\w*\\b)*(?:\\s*(:|!|\\?|\\s))?(?=\\s*(?:[A-Z]|\\.=|:=|->|=>))",
+			"match": "\\b([a-z]\\w*)\\b(\\s*(,)\\s*[a-z]\\w*\\b)*(?:\\s*(:|!|\\?|\\s))?(?=\\s*(?:[A-Z]|\\.\\s*=|:\\s*=|->|=>))",
 			"captures": {
 				"1": { "name": "entity.name.variable.ez" },
 				"2": { "name": "entity.name.variable.ez" },
@@ -391,7 +413,7 @@
 		},
 		"Keywords_Other": {
 			"comment": "Other Keywords.",
-			"match": "\\b(out)\\b|\\.=|:=|->|=>",
+			"match": "\\b(out)\\b|\\.\\s*=|:\\s*=|->|=>",
 			"name": "keyword.other.ez"
 		},
 

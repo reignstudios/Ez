@@ -1,0 +1,9 @@
+myVariable: Number
+myCounter: Integer
+myName: Text
+myAge: Years
+
+myValue: 123
+MyConstant: 456
+
+MyType: Data {}

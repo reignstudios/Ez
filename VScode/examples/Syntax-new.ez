@@ -3,16 +3,16 @@ use Ez.Streams
 
 # ---
 
-Point {
+Point Struct {
 	me.x Number
 	me.y Number
 	
-	new(x, y Number) => me {
+	(x, y Number) -> me {
 		me.x = x
 		me.y = y
 	}
 
-	new(value Number) => me {
+	(value Number) -> me {
 		me.x = value
 		me.y = value
 	}
@@ -53,14 +53,14 @@ Person Object {
 	unknown Person("Unknown")
 
 	# Functions
-	new(name Text) => me {
+	(name Text) -> me {
 		me.name = name
 		me.place.random(500)
 	}
 	
 	me.setup() {
-		center .= World.centerPoint
-		unkown .= World.defaultPerson
+		center Point = World.centerPoint
+		unkown Person = World.defaultPerson
 
 		me.place = somePoint()
 		me.target = somePoint()
@@ -92,7 +92,7 @@ somePerson() -> Person { return people[Count.random % people.count] ?? Person.un
 # ---
 
 findPoint(x, y Number) -> Point? {
-	for p .= points[>] {
+	for p Point = points[>] {
 		if p.x = x and p.y = y {
 			return p
 		}
@@ -100,7 +100,7 @@ findPoint(x, y Number) -> Point? {
 }
 
 findPerson(name Text) -> Person? {
-	for p .= people[>] {
+	for p Person = people[>] {
 		if p.name = name {
 			return p
 		}
@@ -109,8 +109,8 @@ findPerson(name Text) -> Person? {
 
 # ---
 
-grabPoint(x, y Number) => Point {
-	for p .= points[>] {
+grabPoint(x, y Number) -> Point {
+	for p Point = points[>] {
 		if p.x = x and p.y = y {
 			return copy p
 		}
@@ -118,8 +118,8 @@ grabPoint(x, y Number) => Point {
 	return Point(x, y)
 }
 
-grabPerson(name Text) => Person {
-	for p .= people[>] {
+grabPerson(name Text) -> Person {
+	for p Person = people[>] {
 		if p.name = name {
 			return take p
 		}
@@ -129,12 +129,12 @@ grabPerson(name Text) => Person {
 
 # ---
 
-randomPoint() => Point? { return copy points[Count.random % points.count] ?? nil }
-randomPerson() => Person? { return take people[Count.random % people.count] ?? nil }
+randomPoint() -> Point? { return copy points[Count.random % points.count] ?? nil }
+randomPerson() -> Person? { return take people[Count.random % people.count] ?? nil }
 
 # ---
 
-main() {
+() {
 	# Construct lists.
 	points = [ Point(1), Point(2), Point(3) ]
 	people = [ Person("Bob"), Person("Sue") ]
@@ -143,7 +143,7 @@ main() {
 	me.test()
 
 	# Setup objects.
-	for p .= people[>] {
+	for p Person = people[>] {
 		p.setup()
 	}
 }

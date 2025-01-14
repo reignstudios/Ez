@@ -1,4 +1,4 @@
-Warp.Entity
+.. Warp.Entity ..
 
 me.Health
 me.Magic
@@ -26,11 +26,11 @@ me.reset()
 	me.moveDir = Direction2D.front
 }
 
-me.update(delta: Seconds, foo: Foo) -> Integer
+me.update(delta: Seconds, foo: Foo): Integer
 {
 	# Apply input as aim and movement.
-	moveSpeed := me.moveSpeed * delta
-	turnSpeed := me.turnSpeed * delta
+	moveSpeed: = me.moveSpeed * delta
+	turnSpeed: = me.turnSpeed * delta
 	
 	me.aimDir = Vector2D(Input.getNumber("Aim X"), Input.getNumber("Aim Y")).direction
 	me.moveDir = Vector2D(Input.getNumber("Move X"), Input.getNumber("Move Y")).direction
@@ -63,7 +63,7 @@ me.update(delta: Seconds, foo: Foo) -> Integer
 	return 123
 }
 
-findPlayer(name: Text) -> Player?
+findPlayer(name: Text): Player?
 {
 	# Look through all players by name.
 	for p: Player = all[>] {
@@ -72,7 +72,7 @@ findPlayer(name: Text) -> Player?
 
 	# Iterate over all place and motion components.
 	each p: Place3D, m: Motion3D {
-		dt := Time.delta
+		dt: = Time.delta
 		m.linearVelocity += World.gravity * dt
 		p.position += m.linearVelocity * dt
 		p.rotation += m.angularVelocity * dt
@@ -80,7 +80,7 @@ findPlayer(name: Text) -> Player?
 
 	# Check things about the components of an entity.
 	bob: World.getSomeEntity("Bob Dole")
-	if p := bob.Place3D and m := bob.Motion3D {
+	if p: = bob.Place3D and m: = bob.Motion3D {
 		# Great, bob has a place and a motion!
 		IO.print("`bob.name` has Place: `p`")
 		IO.print("`bob.name` has Motion: `m`")
