@@ -1,4 +1,5 @@
-Person: Thing {
+Person: Thing
+{
 	me.name: Text = "Unknown"
 	me.age: Years = 0.0
 	
@@ -9,7 +10,7 @@ Person: Thing {
 	
 	me.greet() {
 		IO.print("Hi, I'm `me.name`. I'm `me.age` years old.")
-		if (child) { IO.print("I have a child `me.child.name`.") }
-		if (friend) { IO.print("I'm friends with `me.friend.name`.") }
+		if child { IO.print("I have a child `me.child.name`.") }
+		if friend { IO.print("I'm friends with `me.friend.name`.") }
 	}
 }
