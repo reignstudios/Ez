@@ -4,3 +4,13 @@ Pencil: Owned
 Person: Thing
 Laptop: Mutual
 World: Common
+
+body {
+	pos: Point
+	size: Number
+}
+
+Math {
+	min() { }
+	max() { }
+}

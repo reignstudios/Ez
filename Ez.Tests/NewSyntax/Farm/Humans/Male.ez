@@ -1,0 +1,15 @@
+Person: Thing {
+	me.name: Text = "Unknown"
+	me.age: Years = 0.0
+	
+	me.child: Person?
+	me.friend: Person!
+	
+	all: List[Person!]
+	
+	me.greet() {
+		IO.print("Hi, I'm `me.name`. I'm `me.age` years old.")
+		if (child) { IO.print("I have a child `me.child.name`.") }
+		if (friend) { IO.print("I'm friends with `me.friend.name`.") }
+	}
+}
