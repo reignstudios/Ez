@@ -1,8 +1,8 @@
 # Example of an Ez file.
-myVariable: Number
-myCounter: Integer
-myName: Text
-myAge: Years
+var myVariable Number
+var myCounter Integer
+var myName Text
+var myAge Years
 
-myValue: 123
-MyConstant: 456
+var myValue Number = 123
+var myConstant Number = 456

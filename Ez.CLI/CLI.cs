@@ -32,7 +32,7 @@ static class CLI
 	//	//EzCompiler.PrintMainModule();
 	//	EzCompiler.printAllModules();
 	//}
-
+	
 	static void Main(string[] args)
 	{
 		// Get command-line arguments for Ez source name.
@@ -104,12 +104,15 @@ public static class Compiler
 			packages.Add(package);
 
 			// Find main module.
-			foreach (var module in package.modules)
+			if (package.modules != null)
 			{
-				if (module.nameToken.isText(mainName))
+				foreach (var module in package.modules)
 				{
-					mainModule = module;
-					break;
+					if (module.nameToken.isText(mainName))
+					{
+						mainModule = module;
+						break;
+					}
 				}
 			}
 		}
@@ -125,22 +128,21 @@ public static class Compiler
 
 		// Find or create the module for this segment.
 		var moduleName = pathSegments[pathSegmentIndex].Split('-')[0]; // Namespace by filename text BEFORE hypen.
-		var module = context.modules.FirstOrDefault(m => m.nameToken.isText(moduleName));
+		var module = context.modules?.FirstOrDefault(m => m.nameToken.isText(moduleName));
 		if (module == null)
 		{
-			Console.WriteLine($"NEW MODULE -----------------------------------------> {moduleName}");
 			var moduleNameSource = new NameSource(moduleName);
 			var moduleNameToken = new Token(moduleNameSource);
 			moduleNameToken.kind = Token.Kind.UpperCaseWord; // TODO: Detect lower-case/upper-case.
 			moduleNameToken.last = moduleName.Length;
-			module = new Module(null, moduleNameToken);
+			module = new Module(null, null, moduleNameToken);
 			context.add(module);
 		}
 
 		var nextSegmentIndex = pathSegmentIndex + 1;
 		if (nextSegmentIndex >= pathSegments.Length)
 		{
-			var source = new CodeSource(filePath, File.ReadAllText(filePath));
+			var source = new CodeSource(filePath, File.ReadAllText(filePath), module);
 			module.addSource(source);
 		}
 		else
@@ -158,10 +160,13 @@ public static class Compiler
 
 		foreach (var package in packages)
 		{
-			Console.WriteLine($"Parse Package: {package.name}");
-			foreach (var module in package.modules)
+			Console.WriteLine(package.name);
+			if (package.modules != null)
 			{
-				parseDefineSources(module);
+				foreach (var module in package.modules)
+				{
+					parseDefineSources(module);
+				}
 			}
 		}
 
@@ -170,106 +175,527 @@ public static class Compiler
 
 	private static void parseDefineSources(SourceDefine define)
 	{
-		Console.WriteLine($"\n - Module: {define.nameToken}");
+		Console.Write("  ");
+		define.nameToken.write();
+		Console.WriteLine();
 
 		// Parse all sources.
 		foreach (var source in define.sources)
 		{
-			Console.WriteLine($"   - {source.path}");
+			Console.WriteLine($"    `{source.path}`");
 			
 			var parser = new Parser(source);
+			//var statements = new List<Statement>();
 			while (!parser.isDone)
 			{
-				var statement = parseNext(source, ref parser);
+				var statement = parseStatement(ref parser);
 				if (statement != null) { define.add(statement); }
 			}
+			//define.setStatements(statements);
 		}
 
 		// Recursively parse sub modules.
-		foreach (var module in define.modules)
+		if (define.modules != null)
 		{
-			parseDefineSources(module);
+			foreach (var module in define.modules)
+			{
+				parseDefineSources(module);
+			}
 		}
-	}
-
-	private static Statement? parseNext(CodeSource source, ref Parser parser)
-	{
-		switch (parser.token.kind)
-		{
-			case Token.Kind.MeKeyword: return parseMeKeyword(source, ref parser);
-
-			case Token.Kind.IfKeyword: return parseIfAction(source, ref parser);
-			case Token.Kind.ElseKeyword: return parseElseAction(source, ref parser);
-
-			case Token.Kind.LowerCaseWord: return parseLowerCaseWord(source, ref parser, null);
-			case Token.Kind.UpperCaseWord: return parseUpperCaseWord(source, ref parser, null);
-			//case Token.Kind.LowerCaseWord:
-			//case Token.Kind.UpperCaseWord:
-			//	return parseWord(source, ref parser, null);
-
-			//case Token.Kind.OpenBrace: return parseBraces(source, ref parser);
-			//case Token.Kind.OpenBracket: return parseBrackets(source, ref parser);
-			//case Token.Kind.OpenParameter: return parseParameters(source, ref parser);
-
-			default:
-				parser.readNextToken(source);
-				return null;
-		}
-	}
-
-	private static void parseUntil(Context context, CodeSource source, ref Parser parser, Token.Kind breakKind)
-	{
-		while (!parser.isDone && parser.token.kind != breakKind)
-		{
-			var statement = parseNext(source, ref parser);
-			if (statement != null) { context.add(statement); }
-		}
-	}
-
-	private static Statement? parseExpression(CodeSource source, ref Parser parser)
-	{
-		var statement = parseNext(source, ref parser); // <------------------------------------------------------------------------------------------------------------------------------------------------------------------------ TODO
-		return statement;
-	}
-
-	private static void parseBraces(Context context, CodeSource source, ref Parser parser)
-	{
-		//Assert(parser.token.kind == Token.Kind.OpenBrace);
-		parser.readNextToken(source);
-		parseUntil(context, source, ref parser, Token.Kind.CloseBrace);
-		parser.readNextToken(source);
-	}
-
-	private static void parseBrackets(Context context, CodeSource source, ref Parser parser)
-	{
-		//Assert(parser.token.kind == Token.Kind.OpenBracket);
-		parser.readNextToken(source);
-		parseUntil(context, source, ref parser, Token.Kind.CloseBracket);
-		parser.readNextToken(source);
-	}
-
-	private static List<Statement> parseParameters(CodeSource source, ref Parser parser)
-	{
-		var parameters = new List<Statement>();
-		//Assert(parser.token.kind == Token.Kind.OpenParameter);
-		parser.readNextToken(source);
-		//parseUntil(context, source, ref parser, Token.Kind.CloseParameter, isCondition);
-		parser.readNextToken(source);
-		return parameters;
 	}
 
 	// ---
 
-	private static Statement? parseIfAction(CodeSource source, ref Parser parser)
+	private static void parseDebug(ref Parser parser)
+	{
+		parseError(ref parser, "<--------------------------------- DEBUG", false);
+	}
+
+	private static void parseError(ref Parser parser, string message, bool skipToken = true)
+	{
+		Console.Write($"ERROR - '{parser.source.name}' line {parser.line} - `");
+		parser.token.write();
+		Console.WriteLine($"`: {message}");
+
+		if (skipToken) parser.readNextToken();
+	}
+
+	// ---
+
+	private static Statement? parseStatement(ref Parser parser, bool inSequence = false)
+	{
+		Statement? statement;
+
+		switch (parser.token.kind)
+		{
+			//case Token.Kind.MeKeyword: statement = parseMeKeyword(ref parser); break;
+
+			case Token.Kind.DefKeyword: statement = parseDefKeyword(ref parser); break;
+			case Token.Kind.VarKeyword: statement = parseVarKeyword(ref parser); break;
+			case Token.Kind.TypeKeyword: statement = parseTypeKeyword(ref parser); break;
+			//case Token.Kind.EnumKeyword: statement = parseEnumKeyword(ref parser); break;
+			case Token.Kind.FuncKeyword: statement = parseFuncKeyword(ref parser); break;
+
+			case Token.Kind.IfKeyword: statement = parseIfAction(ref parser); break;
+			case Token.Kind.ElseKeyword: statement = parseElseAction(ref parser); break;
+
+			case Token.Kind.LowerCaseWord:
+			case Token.Kind.UpperCaseWord:
+				statement = parseWordOrSequence(ref parser, null, inSequence);
+				break;
+
+			//case Token.Kind.OpenBrace:
+			//case Token.Kind.OpenBracket:
+			//case Token.Kind.OpenParameter:
+			//	return parseParameters(ref parser);
+
+			case Token.Kind.NoneLiteral:
+			case Token.Kind.TrueLiteral:
+			case Token.Kind.FalseLiteral:
+			case Token.Kind.NumberLiteral:
+			case Token.Kind.TextLiteral:
+				statement = parseLiteral(ref parser);
+				break;
+
+			default:
+				parser.readNextToken();
+				statement = null;
+				break;
+		}
+
+		if (!inSequence && statement != null)
+		{
+			switch (parser.token.kind)
+			{
+				case Token.Kind.EqualOperator:
+				case Token.Kind.PlusOperator:
+				case Token.Kind.MinusOperator:
+				case Token.Kind.MultiplyOperator:
+				case Token.Kind.DivideOperator:
+					var operation = parseOperator(ref parser, statement);
+					if (operation != null) { statement = operation; }
+					break;
+			}
+		}
+
+		return statement;
+	}
+
+	private static Statement? parseSequence(ref Parser parser, Statement firstStatement)
+	{
+		var sequence = new Sequence()
+		{
+			items = {
+				new Sequence.Item { statement = firstStatement }
+			}
+		};
+
+		while (!parser.isDone && parser.token.kind == Token.Kind.DotOperator)
+		{
+			var separatorToken = parser.token;
+
+			parser.readNextToken();
+
+			var nextStatement = parseStatement(ref parser, true);
+			if (nextStatement == null) break;
+
+			sequence.items.Add(new Sequence.Item
+			{
+				token = separatorToken,
+				statement = nextStatement
+			});
+		}
+
+		return sequence;
+	}
+
+	private static void parseEnclosure(Context context, ref Parser parser)
+	{
+		if (parser.token.kind != Token.Kind.OpenBrace)
+		{
+			//parseError(ref parser, "ICE - Invalid enclosure token.");
+			return;
+		}
+
+		parser.readNextToken();
+
+		while (!parser.isDone && parser.token.kind != Token.Kind.CloseBrace)
+		{
+			var statement = parseStatement(ref parser);
+			if (statement != null) { context.add(statement); }
+		}
+
+		parser.readNextToken();
+	}
+
+	private static void parseTypeNameParameters(TypeName typeName, ref Parser parser)
+	{
+		if (parser.token.kind != Token.Kind.OpenBracket)
+		{
+			//parseError(ref parser, "ICE - Invalid enclosure token.");
+			return;
+		}
+
+		parser.readNextToken();
+
+		while (!parser.isDone && parser.token.kind != Token.Kind.CloseBracket)
+		{
+			var parameter = parseTypeNameParameter(ref parser);
+			if (parameter != null) { typeName.addParameter(parameter); }
+		}
+
+		parser.readNextToken();
+	}
+
+	private static void parseFuncDefParameters(FuncDef funcDef, ref Parser parser)
+	{
+		if (parser.token.kind != Token.Kind.OpenParameter)
+		{
+			//parseError(ref parser, "ICE - Invalid enclosure token.");
+			return;
+		}
+
+		parser.readNextToken();
+
+		while (!parser.isDone && parser.token.kind != Token.Kind.CloseParameter)
+		{
+			var parameter = parseParameter(ref parser);
+			if (parameter != null) { funcDef.addParameter(parameter); }
+		}
+
+		parser.readNextToken();
+	}
+
+	private static void parseFuncCallParameters(FuncCall funcCall, ref Parser parser)
+	{
+		if (parser.token.kind != Token.Kind.OpenParameter)
+		{
+			//parseError(ref parser, "ICE - Invalid enclosure token.");
+			return;
+		}
+
+		parser.readNextToken();
+
+		while (!parser.isDone && parser.token.kind != Token.Kind.CloseParameter)
+		{
+			var statement = parseStatement(ref parser);
+			if (statement != null) { funcCall.addParameter(statement); }
+		}
+
+		parser.readNextToken();
+	}
+
+	// ---
+
+	private static ParamDef? parseParameter(ref Parser parser)
+	{
+		switch (parser.token.kind)
+		{
+			case Token.Kind.LowerCaseWord:
+			case Token.Kind.UpperCaseWord:
+				break;
+
+			default:
+				parseError(ref parser, "ICE - Unexpected parameter token.");
+				return null;
+		}
+
+		var nameToken = parser.token;
+
+		parser.readNextToken();
+
+		var typeName = parseTypeName(ref parser);
+		var parameter = new ParamDef(nameToken, typeName);
+
+		if (parser.token.kind == Token.Kind.CommaOpeartor)
+		{
+			parser.readNextToken(); // Skip `,` operator for next parameter.
+		}
+
+		return parameter;
+	}
+
+	private static TypeName? parseTypeNameParameter(ref Parser parser)
+	{
+		if (parser.token.kind != Token.Kind.UpperCaseWord)
+		{
+			parseError(ref parser, "ICE - Unexpected parameter token.");
+			return null;
+		}
+
+		var parameter = parseTypeName(ref parser);
+
+		if (parser.token.kind == Token.Kind.CommaOpeartor)
+		{
+			parser.readNextToken(); // Skip `,` operator for next parameter.
+		}
+
+		return parameter;
+	}
+
+	// ---
+
+	private static Statement? parseWordOrSequence(ref Parser parser, Token? meToken, bool inSequence)
+	{
+		Statement? statement;
+		switch (parser.token.kind)
+		{
+			case Token.Kind.LowerCaseWord: statement = parseNameOrCall(ref parser); break;
+			case Token.Kind.UpperCaseWord: statement = parseTypeName(ref parser); break;
+			default: statement = null; break;
+		}
+
+		if (statement == null)
+		{
+			parseError(ref parser, "ICE - Unexpected word kind.");
+			return null;
+		}
+
+		if (!inSequence && parser.token.kind == Token.Kind.DotOperator)
+		{
+			var sequence = parseSequence(ref parser, statement);
+			if (sequence != null) { statement = sequence; }
+		}
+
+		return statement;
+	}
+
+	private static Token? parseDefMeToken(ref Parser parser)
+	{
+		if (parser.token.kind != Token.Kind.MeKeyword)
+		{
+			//parseError(ref parser, "ICE - Expected `me` keyword.");
+			return null;
+		}
+
+		var meToken = parser.token;
+		
+		parser.readNextToken();
+
+		if (parser.token.kind == Token.Kind.DotOperator)
+		{
+			parser.readNextToken();
+		}
+		else
+		{
+			parseError(ref parser, "Expected `.` after `me` keyword.");
+		}
+
+		return meToken;
+	}
+
+	private static Statement? parseAssignment(ref Parser parser)
+	{
+		if (parser.token.kind == Token.Kind.EqualOperator)
+		{
+			parser.readNextToken();
+			return parseStatement(ref parser);
+		}
+		
+		return null;
+	}
+
+	// ---
+
+	private static Module? parseDefKeyword(ref Parser parser)
+	{
+		var keyToken = parser.token;
+		if (keyToken.kind != Token.Kind.DefKeyword)
+		{
+			parseError(ref parser, "ICE - Invalid keyword token.");
+			return null;
+		}
+
+		parser.readNextToken();
+
+		var meToken = parseDefMeToken(ref parser);
+		var nameToken = parser.token;
+
+		switch (nameToken.kind)
+		{
+			case Token.Kind.LowerCaseWord:
+			case Token.Kind.UpperCaseWord:
+				break;
+
+			default:
+				parseError(ref parser, "Unexpected token after definition.");
+				return null;
+		}
+
+		//var existingModule = parser.source.context.modules?.FirstOrDefault(m => m.nameToken.isToken(nameToken));
+		//var module = (existingModule != null) ? existingModule : new Module(keyToken, meToken, nameToken);
+		var module = new Module(keyToken, meToken, nameToken);
+
+		//var typeName = (parser.token.kind == Token.Kind.UpperCaseWord) ? parseTypeName(ref parser) : null;
+		//var assignment = (parser.token.kind == Token.Kind.EqualOperator) ? parseAssignment(ref parser) : null;
+
+		parser.readNextToken();
+
+		switch (parser.token.kind)
+		{
+			case Token.Kind.OpenBrace: parseEnclosure(module, ref parser); break;
+			//case Token.Kind.EqualOperator: parseAssignment(module, ref parser); break;
+		}
+
+		return module;
+	}
+
+	private static VarDef? parseVarKeyword(ref Parser parser)
+	{
+		var keyToken = parser.token;
+		if (keyToken.kind != Token.Kind.VarKeyword)
+		{
+			parseError(ref parser, "ICE - Invalid keyword token.");
+			return null;
+		}
+
+		parser.readNextToken();
+
+		var meToken = parseDefMeToken(ref parser);
+		var nameToken = parser.token;
+
+		if (nameToken.kind != Token.Kind.LowerCaseWord)
+		{
+			parseError(ref parser, "Expected type name after variable definition.");
+			return null;
+		}
+
+		parser.readNextToken();
+
+		var typeName = parseTypeName(ref parser);
+		var assignment = parseAssignment(ref parser);
+
+		return new VarDef(keyToken, meToken, nameToken, typeName, assignment);
+	}
+
+	private static TypeDef? parseTypeKeyword(ref Parser parser)
+	{
+		var keyToken = parser.token;
+		if (keyToken.kind != Token.Kind.TypeKeyword)
+		{
+			parseError(ref parser, "ICE - Invalid keyword token.");
+			return null;
+		}
+
+		parser.readNextToken();
+
+		var nameToken = parser.token;
+		if (nameToken.kind != Token.Kind.UpperCaseWord)
+		{
+			parseError(ref parser, "Expected type name after type definition.");
+			return null;
+		}
+
+		parser.readNextToken();
+
+		var typeName = parseTypeName(ref parser);
+		var typeDef = new TypeDef(keyToken, null, nameToken, typeName);
+
+		switch (parser.token.kind)
+		{
+			case Token.Kind.OpenBrace: parseEnclosure(typeDef, ref parser); break;
+			//case Token.Kind.OpenBracket: parseEnclosure(typeDef, ref parser); break;
+		}
+
+		return typeDef;
+	}
+
+	private static Statement? parseFuncKeyword(ref Parser parser)
+	{
+		var keyToken = parser.token;
+		if (keyToken.kind != Token.Kind.FuncKeyword)
+		{
+			parseError(ref parser, "ICE - Invalid keyword token.");
+			return null;
+		}
+
+		parser.readNextToken();
+
+		var meToken = parseDefMeToken(ref parser);
+		var nameToken = parser.token;
+
+		if (nameToken.kind != Token.Kind.LowerCaseWord)
+		{
+			parseError(ref parser, "Expected type name after variable definition.");
+			return null;
+		}
+
+		parser.readNextToken();
+
+		var funcDef = new FuncDef(keyToken, meToken, nameToken);
+
+		parseFuncDefParameters(funcDef, ref parser);
+		funcDef.typeName = parseTypeName(ref parser);
+		parseEnclosure(funcDef, ref parser);
+
+		return funcDef;
+	}
+
+	private static Statement? parseNameOrCall(ref Parser parser)
+	{
+		switch (parser.token.kind)
+		{
+			case Token.Kind.LowerCaseWord:
+			case Token.Kind.UpperCaseWord:
+				break;
+
+			default:
+				parseError(ref parser, "ICE - Invalid call.");
+				return null;
+		}
+
+		var wordToken = parser.token;
+
+		parser.readNextToken();
+
+		if (parser.token.kind == Token.Kind.OpenParameter)
+		{
+			var funcCall = new FuncCall(wordToken);
+			parseFuncCallParameters(funcCall, ref parser);
+			return funcCall;
+		}
+		else
+		{
+			var name = new Name(wordToken);
+			return name;
+		}
+	}
+
+	private static TypeName? parseTypeName(ref Parser parser)
+	{
+		if (parser.token.kind != Token.Kind.UpperCaseWord)
+		{
+			//parseError(ref parser, "Expected type name after variable definition.");
+			return null;
+		}
+
+		var typeName = new TypeName(parser.token);
+
+		parser.readNextToken();
+		parseTypeNameParameters(typeName, ref parser);
+		
+		switch (parser.token.kind)
+		{
+			case Token.Kind.MultiplyOperator:
+			case Token.Kind.QuestionMark:
+			case Token.Kind.ExclamationMark:
+				typeName.typeMarkToken = parser.token;
+				parser.readNextToken();
+				break;
+		}
+
+		return typeName;
+	}
+
+	// ---
+
+	private static Statement? parseIfAction(ref Parser parser)
 	{
 		var ifAction = new IfAction(parser.token);
 
-		parser.readNextToken(source);
+		parser.readNextToken();
 
-		var prevMode = parser.mode;
-		parser.mode = Parser.Mode.Condition;
-
-		var condition = parseExpression(source, ref parser);
+		var condition = parseStatement(ref parser);
 		if (condition != null)
 		{
 			condition.context = ifAction;
@@ -277,28 +703,24 @@ public static class Compiler
 		}
 		else
 		{
-			Console.WriteLine($"ERROR - Expected condition after `if` keyword (line {parser.line})");
+			parseError(ref parser, "Expected condition after `if` keyword.");
 		}
 
 		if (parser.token.kind == Token.Kind.OpenBrace)
 		{
-			parseBraces(ifAction, source, ref parser);
+			parseEnclosure(ifAction, ref parser);
 		}
 
-		parser.mode = prevMode;
 		return ifAction;
 	}
 
-	private static Statement? parseElseAction(CodeSource source, ref Parser parser)
+	private static Statement? parseElseAction(ref Parser parser)
 	{
 		var elseAction = new ElseAction(parser.token);
 
-		parser.readNextToken(source);
+		parser.readNextToken();
 
-		var prevMode = parser.mode;
-		parser.mode = Parser.Mode.Condition;
-		
-		var condition = parseExpression(source, ref parser);
+		var condition = parseStatement(ref parser);
 		if (condition != null)
 		{
 			condition.context = elseAction;
@@ -307,270 +729,35 @@ public static class Compiler
 
 		if (parser.token.kind == Token.Kind.OpenBrace)
 		{
-			parseBraces(elseAction, source, ref parser);
+			parseEnclosure(elseAction, ref parser);
 		}
 
-		parser.mode = prevMode;
 		return elseAction;
 	}
 
 	// ---
 
-	private static Statement? parseMeKeyword(CodeSource source, ref Parser parser)
+	private static Operator? parseOperator(ref Parser parser, Statement statementA)
 	{
-		var meToken = parser.token;
+		var operatorToken = parser.token;
 
-		parser.readNextToken(source);
-		if (parser.token.kind == Token.Kind.DotOperator)
+		parser.readNextToken();
+
+		var statementB = parseStatement(ref parser);
+		if (statementB == null)
 		{
-			parser.readNextToken(source);
-			switch (parser.token.kind)
-			{
-				case Token.Kind.LowerCaseWord: return parseLowerCaseWord(source, ref parser, meToken);
-				case Token.Kind.UpperCaseWord: return parseUpperCaseWord(source, ref parser, meToken);
-				//case Token.Kind.LowerCaseWord:
-				//case Token.Kind.UpperCaseWord:
-				//	return parseWord(source, ref parser, meToken);
-
-				default:
-					Console.WriteLine($"ERROR: Expected identifier after `me.` (line {parser.line})");
-					return null;
-			}
+			parseError(ref parser, "Invalid statement after operator.");
+			return null;
 		}
 
-		var meIdent = new Identifier(meToken);
-		return meIdent;
+		return new Operator(operatorToken, statementA, statementB);
 	}
 
-	//private static Statement? parseWord(CodeSource source, ref Parser parser, Token? meToken)
-	//{
-	//	var wordToken = parser.token;
-	//	//var wordText = source.getTokenText(wordToken);
-
-	//	parser.readNextToken(source);
-	//	switch (parser.token.kind)
-	//	{
-	//		case Token.Kind.ColonOperator:
-	//			parser.readNextToken(source);
-	//			switch (wordToken.kind)
-	//			{
-	//				case Token.Kind.LowerCaseWord: break; // VarDef
-	//				case Token.Kind.UpperCaseWord: break; // TypeDef 
-	//			}
-	//			break;
-
-	//		case Token.Kind.OpenParameter: break; // FuncDef or FuncCall
-	//		case Token.Kind.DotOperator:
-	//			return parseIdentifier(source, ref parser, wordToken, meToken);
-			
-	//		case Token.Kind.OpenBrace:
-	//			switch (parser.mode)
-	//			{
-	//				case Parser.Mode.Condition:
-	//					// NOTE: For now we're just handling a single word as a FuncCall for `if thing { ... }` syntax.
-	//					return new FuncCall(wordToken);
-
-	//				default: return parseModule(source, ref parser, wordToken, meToken);
-	//			}
-	//	}
-
-	//	return null;
-	//}
-
-	//private static Module? parseModule(CodeSource source, ref Parser parser, Token nameToken, Token? meToken)
-	//{
-	//	var module = new Module(meToken, nameToken);
-
-	//	parseBraces(module, source, ref parser);
-
-	//	return module;
-	//}
-
-	//private static Identifier? parseIdentifier(CodeSource source, ref Parser parser, Token nameToken, Token? meToken)
-	//{
-	//	throw new Exception("TODO - parseIdentifier");
-	//}
-
-	//private static VarDef? parseVarDef(CodeSource source, ref Parser parser, Token nameToken, Token? meToken)
-	//{
-	//	parser.readNextToken(source);
-	//	if (parser.token.kind == Token.Kind.UpperCaseWord)
-	//	{
-	//		var varDef = new VarDef(meToken, nameToken, parser.token);
-
-	//		parser.readNextToken(source);
-	//		switch (parser.token.kind)
-	//		{
-	//			case Token.Kind.MultiplyOperator:
-	//			case Token.Kind.QuestionMark:
-	//			case Token.Kind.ExclamationMark:
-	//				parseVarDefTypeMark(varDef, source, ref parser);
-	//				break;
-	//		}
-
-	//		return varDef;
-	//	}
-
-	//	Console.WriteLine("ERROR - Expected type name after variable definition.");
-	//	return null;
-	//}
-
-	//private static TypeDef? parseTypeDef(CodeSource source, ref Parser parser, Token nameToken, Token? meToken)
-	//{
-	//	parser.readNextToken(source);
-	//	if (parser.token.kind == Token.Kind.UpperCaseWord)
-	//	{
-	//		var typeDef = new TypeDef(meToken, nameToken, parser.token);
-
-	//		parser.readNextToken(source);
-	//		switch (parser.token.kind)
-	//		{
-	//			case Token.Kind.OpenBrace: parseBraces(typeDef, source, ref parser); break;
-	//			case Token.Kind.OpenBracket: parseBrackets(typeDef, source, ref parser); break;
-	//		}
-
-	//		return typeDef;
-	//	}
-
-	//	Console.WriteLine("ERROR - Expected type name after variable definition.");
-	//	return null;
-	//}
-
-	//private static FuncDef? parseFuncDef(CodeSource source, ref Parser parser, Token nameToken, Token? meToken)
-	//{
-	//	var funcDef = new FuncDef(meToken, nameToken, new Token());
-
-	//	parseBraces(funcDef, source, ref parser);
-
-	//	return funcDef;
-	//}
-
-	//private static FuncCall? parseFuncCall(CodeSource source, ref Parser parser, Token token)
-	//{
-	//	return new FuncCall(token);
-	//}
-
-	private static Statement? parseLowerCaseWord(CodeSource source, ref Parser parser, Token? meToken)
+	private static Literal parseLiteral(ref Parser parser)
 	{
-		var wordToken = parser.token;
-		//var wordText = source.getTokenText(wordToken);
-
-		parser.readNextToken(source);
-		if (parser.token.kind == Token.Kind.ColonOperator)
-		{
-			parser.readNextToken(source);
-			if (parser.token.kind == Token.Kind.UpperCaseWord)
-			{
-				var varTypeToken = parser.token;
-				//var varTypeName = source.getTokenText(parser.token);
-				var varDef = new VarDef(meToken, wordToken, varTypeToken);
-
-				parser.readNextToken(source);
-				switch (parser.token.kind)
-				{
-					case Token.Kind.MultiplyOperator: parseVarDefTypeMark(varDef, source, ref parser); break;
-					case Token.Kind.QuestionMark: parseVarDefTypeMark(varDef, source, ref parser); break;
-					case Token.Kind.ExclamationMark: parseVarDefTypeMark(varDef, source, ref parser); break;
-				}
-
-				return varDef;
-			}
-			else
-			{
-				Console.WriteLine("ERROR - Expected type name after variable definition.");
-				return null;
-			}
-		}
-		else if (parser.token.kind == Token.Kind.OpenParameter)
-		{
-			var funcParams = parseParameters(source, ref parser);
-
-			if (parser.token.kind == Token.Kind.OpenBrace)
-			{
-				//var funcTypeToken = parser.token;
-				//var funcTypeName = source.getTokenText(parser.token);
-				var funcDef = new FuncDef(meToken, wordToken, new Token());
-
-				parseBraces(funcDef, source, ref parser);
-
-				return funcDef;
-			}
-			else
-			{
-				var funcCall = new FuncCall(wordToken);
-				return funcCall;
-			}
-
-			//return funcDef;
-		}
-		else
-		{
-			if (parser.mode == Parser.Mode.Condition)
-			{
-				// TODO: Parse condition expression.
-				// NOTE: For now we're just handling a single word as a FuncCall for `if thing { ... }` syntax.
-				return new FuncCall(wordToken);
-			}
-			else if (parser.token.kind == Token.Kind.OpenBrace)
-			{
-				var module = new Module(meToken, wordToken);
-
-				parseBraces(module, source, ref parser);
-
-				return module;
-			}
-		}
-
-		return null;
-	}
-
-	private static Statement? parseUpperCaseWord(CodeSource source, ref Parser parser, Token? meToken)
-	{
-		var wordToken = parser.token;
-		//var wordText = source.getTokenText(wordToken);
-
-		parser.readNextToken(source);
-		if (parser.token.kind == Token.Kind.ColonOperator)
-		{
-			parser.readNextToken(source);
-			if (parser.token.kind == Token.Kind.UpperCaseWord)
-			{
-				var baseTypeToken = parser.token;
-				//var baseTypeName = source.getTokenText(parser.token);
-				var typeDef = new TypeDef(meToken, wordToken, baseTypeToken);
-
-				parser.readNextToken(source);
-				switch (parser.token.kind)
-				{
-					case Token.Kind.OpenBrace: parseBraces(typeDef, source, ref parser); break;
-					case Token.Kind.OpenBracket: parseBrackets(typeDef, source, ref parser); break;
-					//case Token.Kind.OpenParameter: parseParameters(typeDef, source, ref parser); break; // TODO: This condition means it's NOT a Type definition but a Const definition who's assignment is an instance of this type.
-				}
-
-				return typeDef;
-			}
-			else
-			{
-				Console.WriteLine("ERROR - Expected type name after variable definition.");
-				return null;
-			}
-		}
-		else if (parser.token.kind == Token.Kind.OpenBrace && parser.mode != Parser.Mode.Condition)
-		{
-			var module = new Module(meToken, wordToken);
-			
-			parseBraces(module, source, ref parser);
-
-			return module;
-		}
-
-		return null;
-	}
-
-	private static void parseVarDefTypeMark(VarDef varDef, CodeSource source, ref Parser parser)
-	{
-		varDef.typeMarkToken = parser.token;
-		parser.readNextToken(source);
+		var literal = new Literal(parser.token);
+		parser.readNextToken();
+		return literal;
 	}
 
 	// ---
@@ -589,6 +776,15 @@ public static class Compiler
 			Console.WriteLine();
 		}
 	}
+
+	public static void printTabs(int tabCount)
+	{
+		for (int i = 0; i < tabCount; i++)
+		{
+			//Console.Write('\t');
+			Console.Write("    ");
+		}
+	}
 }
 
 // ---
@@ -599,12 +795,10 @@ public struct Token
 	{
 		Invalid,
 		
-		// Comments
-		CommentOperator,
-
 		// Literals
 		NoneLiteral,
-		BooleanLiteral,
+		TrueLiteral,
+		FalseLiteral,
 		
 		IntegerLiteral,
 		NumberLiteral,
@@ -614,6 +808,12 @@ public struct Token
 
 		// Keywords
 		MeKeyword,
+
+		DefKeyword,
+		VarKeyword,
+		TypeKeyword,
+		EnumKeyword,
+		FuncKeyword,
 
 		InKeyword,
 		OutKeyword,
@@ -685,6 +885,18 @@ public struct Token
 
 	public static readonly Kind[] AllWords = { 
 		// Keywords
+		Kind.MeKeyword,
+
+		Kind.DefKeyword,
+		Kind.VarKeyword,
+		Kind.TypeKeyword,
+		Kind.EnumKeyword,
+		Kind.FuncKeyword,
+		//Kind.procKeyword,
+
+		Kind.InKeyword,
+		Kind.OutKeyword,
+
 		Kind.AsKeyword,
 		Kind.IsKeyword,
 		Kind.IfKeyword,
@@ -787,6 +999,23 @@ public struct Token
 		return true;
 	}
 
+	public bool isToken(Token token)
+	{
+		//if (this.source != token.source) { return false; }
+		//if (this.index != token.index) { return false; }
+		//if (this.last != token.last) { return false; }
+		if (this.length != token.length) { return false; }
+
+		var thisSpan = this.source.text.AsSpan(this.index, this.length);
+		var tokenSpan = token.source.text.AsSpan(token.index, token.length);
+		for (int i = 0; i < tokenSpan.Length; ++i)
+		{
+			if (thisSpan[i] != tokenSpan[i]) { return false; }
+		}
+
+		return true;
+	}
+
 	public void write()
 	{
 		var tokenSpan = this.source.text.AsSpan(this.index, this.length);
@@ -799,27 +1028,18 @@ public struct Token
 
 public struct Parser
 {
+	public CodeSource source; // !
 	public Token token;
 	public int index;
 	public int line;
-
-	// ---
-
-	public Mode mode;
-
-	public enum Mode
-	{
-		Definition,
-		Expression,
-		Condition
-	}
 
 	public bool isDone { get; private set; }
 
 	// ---
 
-	public Parser(TokenSource source)
+	public Parser(CodeSource source)
 	{
+		this.source = source;
 		this.token = new Token(source);
 		this.line = 1;
 	}
@@ -855,7 +1075,7 @@ public struct Parser
 
 	// ---
 
-	public void readNextToken(CodeSource source)
+	public void readNextToken()
 	{
 		if (string.IsNullOrWhiteSpace(source.text))
 		{
@@ -874,27 +1094,27 @@ public struct Parser
 			}
 
 			var currentChar = source.text[this.index];
-			if (currentChar == '#') this.skipComment(source);
-			else if (inCharacterSet(currentChar, NewLineChars)) this.readNewLine(source, currentChar);
-			else if (inCharacterSet(currentChar, WhiteSpaceChars)) this.readWhitespace(source);
-			else if (inCharacterSet(currentChar, NumberStartChars)) this.readNumberLiteral(source);
-			else if (inCharacterSet(currentChar, TextLiteralChars)) this.readTextLiteral(source, currentChar);
-			else if (inCharacterSet(currentChar, OperatorChars)) this.readOperator(source, currentChar);
-			else if (inCharacterSet(currentChar, LowerCaseWordChars)) this.readLowerCaseWord(source);
-			else if (inCharacterSet(currentChar, UpperCaseWordChars)) this.readUpperCaseWord(source);
-			else if (inCharacterSet(currentChar, ScopeChars)) this.readScope(source, currentChar);
-			else this.readUnknownCharacter(source);
+			if (currentChar == '#') this.skipComment();
+			else if (inCharacterSet(currentChar, NewLineChars)) this.readNewLine(currentChar);
+			else if (inCharacterSet(currentChar, WhiteSpaceChars)) this.readWhitespace();
+			else if (inCharacterSet(currentChar, NumberStartChars)) this.readNumberLiteral();
+			else if (inCharacterSet(currentChar, TextLiteralChars)) this.readTextLiteral(currentChar);
+			else if (inCharacterSet(currentChar, OperatorChars)) this.readOperator(currentChar);
+			else if (inCharacterSet(currentChar, LowerCaseWordChars)) this.readLowerCaseWord();
+			else if (inCharacterSet(currentChar, UpperCaseWordChars)) this.readUpperCaseWord();
+			else if (inCharacterSet(currentChar, ScopeChars)) this.readScope(currentChar);
+			else this.readUnknownCharacter();
 
 		} while (this.token.kind == Token.Kind.Invalid);
 	}
 
 	// ---
 
-	private bool incrementIndex(CodeSource source)
+	private bool incrementIndex()
 	{
 		this.index++;
 		
-		if (this.index >= source.text.Length)
+		if (this.index >= this.source.text.Length)
 		{
 			this.isDone = true;
 			return false;
@@ -905,140 +1125,140 @@ public struct Parser
 
 	// ---
 
-	private void skipWhile(CodeSource source, char[] characterSet)
+	private void skipWhile(char[] characterSet)
 	{
-		var currentChar = source.text[this.index];
+		var currentChar = this.source.text[this.index];
 		while (inCharacterSet(currentChar, characterSet))
 		{
-			if (!this.incrementIndex(source)) { return; }
-			currentChar = source.text[this.index];
+			if (!this.incrementIndex()) { return; }
+			currentChar = this.source.text[this.index];
 		}
 	}
 
-	private void skipUntil(CodeSource source, char character)
+	private void skipUntil(char character)
 	{
-		var currentChar = source.text[this.index];
+		var currentChar = this.source.text[this.index];
 		while (currentChar != character)
 		{
-			if (!this.incrementIndex(source)) { return; }
-			currentChar = source.text[this.index];
+			if (!this.incrementIndex()) { return; }
+			currentChar = this.source.text[this.index];
 		}
 	}
 
-	private void skipUntil(CodeSource source, char[] characterSet)
+	private void skipUntil(char[] characterSet)
 	{
-		var currentChar = source.text[this.index];
+		var currentChar = this.source.text[this.index];
 		while (!inCharacterSet(currentChar, characterSet))
 		{
-			if (!this.incrementIndex(source)) { return; }
-			currentChar = source.text[this.index];
+			if (!this.incrementIndex()) { return; }
+			currentChar = this.source.text[this.index];
 		}
 	}
 
-	private void readWhile(CodeSource source, char[] characterSet)
+	private void readWhile(char[] characterSet)
 	{
 		this.token.index = this.index;
 
-		var currentChar = source.text[this.index];
+		var currentChar = this.source.text[this.index];
 		while (inCharacterSet(currentChar, characterSet))
 		{
-			if (!this.incrementIndex(source))
+			if (!this.incrementIndex())
 			{
 				this.token.last = this.index;
 				return;
 			}
 
-			currentChar = source.text[this.index];
+			currentChar = this.source.text[this.index];
 		}
 
 		this.token.last = this.index;
 	}
 
-	private void readUntil(CodeSource source, char character, bool includeChar = false)
+	private void readUntil(char character, bool includeChar = false)
 	{
 		this.token.index = this.index;
 
-		var currentChar = source.text[this.index];
+		var currentChar = this.source.text[this.index];
 		while (currentChar != character)
 		{
-			if (!this.incrementIndex(source))
+			if (!this.incrementIndex())
 			{
 				this.token.last = this.index;
 				return;
 			}
 
-			currentChar = source.text[this.index];
+			currentChar = this.source.text[this.index];
 		}
 
-		if (includeChar) { this.incrementIndex(source); }
+		if (includeChar) { this.incrementIndex(); }
 		this.token.last = this.index;
 	}
 
-	private void readUntil(CodeSource source, char[] characterSet)
+	private void readUntil(char[] characterSet)
 	{
 		this.token.index = this.index;
 
-		var currentChar = source.text[this.index];
+		var currentChar = this.source.text[this.index];
 		while (!inCharacterSet(currentChar, characterSet))
 		{
-			if (!this.incrementIndex(source))
+			if (!this.incrementIndex())
 			{
 				this.token.last = this.index;
 				return;
 			}
 
-			currentChar = source.text[this.index];
+			currentChar = this.source.text[this.index];
 		}
 
 		this.token.last = this.index;
 	}
 
-	private void readSingle(CodeSource source)
+	private void readSingle()
 	{
 		this.token.index = this.index;
 		this.token.last = this.index + 1;
 
-		this.incrementIndex(source);
+		this.incrementIndex();
 	}
 
 	// ---
 
-	private void skipComment(CodeSource source)
+	private void skipComment()
 	{
-		this.skipUntil(source, NewLineChars);
+		this.skipUntil(NewLineChars);
 		this.token.kind = Token.Kind.Invalid;
 	}
 
-	private void readNewLine(CodeSource source, char currentChar)
+	private void readNewLine(char currentChar)
 	{
 		this.token.kind = Token.Kind.Invalid;
 
 		if (currentChar == '\r')
 		{
 			this.line++;
-			if (this.incrementIndex(source))
+			if (this.incrementIndex())
 			{
 				// Handle Windows line format "\r\n" correctly.
-				if (source.text[this.index] == '\n')
+				if (this.source.text[this.index] == '\n')
 				{
-					this.incrementIndex(source); // Skip extra `\n` character.
+					this.incrementIndex(); // Skip extra `\n` character.
 				}
 			}
 		}
 		else if (currentChar == '\n')
 		{
 			this.line++;
-			this.incrementIndex(source);
+			this.incrementIndex();
 		}
 	}
 
-	private void readWhitespace(CodeSource source)
+	private void readWhitespace()
 	{
 		this.token.kind = Token.Kind.Invalid;
-		this.skipWhile(source, WhiteSpaceChars);
+		this.skipWhile(WhiteSpaceChars);
 	}
 
-	private void readOperator(CodeSource source, char currentChar)
+	private void readOperator(char currentChar)
 	{
 		switch (currentChar)
 		{
@@ -1059,10 +1279,10 @@ public struct Parser
 			default: this.token.kind = Token.Kind.Invalid; break;
 		}
 
-		this.readSingle(source);
+		this.readSingle();
 	}
 
-	private void readScope(CodeSource source, char currentChar)
+	private void readScope(char currentChar)
 	{
 		switch (currentChar)
 		{
@@ -1078,42 +1298,48 @@ public struct Parser
 			default: this.token.kind = Token.Kind.Invalid; break;
 		}
 
-		this.readSingle(source);
+		this.readSingle();
 	}
 
-	private void readNumberLiteral(CodeSource source)
+	private void readNumberLiteral()
 	{
-		this.readWhile(source, NumberChars);
+		this.readWhile(NumberChars);
 		this.token.kind = Token.Kind.NumberLiteral; // TODO: Detect if number literal is Integer or Floating-Point.
 	}
 
-	private void readTextLiteral(CodeSource source, char currentChar)
+	private void readTextLiteral(char currentChar)
 	{
-		this.incrementIndex(source); // Skip open quote.
+		this.incrementIndex(); // Skip open quote.
 
 		switch (currentChar)
 		{
 			case '\'':
 				this.token.kind = Token.Kind.CharLiteral;
-				this.readUntil(source, '\'', true);
+				this.readUntil('\'', true);
 				break;
 
 			case '\"':
 				this.token.kind = Token.Kind.TextLiteral;
-				this.readUntil(source, '\"', true);
+				this.readUntil('\"', true);
 				break;
 		}
 
 		this.token.index--; // Decrement to include open quote (skipped above).
 	}
 
-	private void readLowerCaseWord(CodeSource source)
+	private void readLowerCaseWord()
 	{
-		this.readWhile(source, WordChars);
+		this.readWhile(WordChars);
 
-		//var word = source.getTokenSpan(this.token);
+		//var word = this.source.getTokenSpan(this.token);
 
 		if (this.token.isText("me")) { this.token.kind = Token.Kind.MeKeyword; }
+
+		else if (this.token.isText("def")) { this.token.kind = Token.Kind.DefKeyword; }
+		else if (this.token.isText("var")) { this.token.kind = Token.Kind.VarKeyword; }
+		else if (this.token.isText("type")) { this.token.kind = Token.Kind.TypeKeyword; }
+		else if (this.token.isText("enum")) { this.token.kind = Token.Kind.EnumKeyword; }
+		else if (this.token.isText("func")) { this.token.kind = Token.Kind.FuncKeyword; }
 
 		else if (this.token.isText("in")) { this.token.kind = Token.Kind.InKeyword; }
 		else if (this.token.isText("out")) { this.token.kind = Token.Kind.OutKeyword; }
@@ -1128,21 +1354,28 @@ public struct Parser
 		
 		else if (this.token.isText("return")) { this.token.kind = Token.Kind.ReturnKeyword; }
 		else if (this.token.isText("yield")) { this.token.kind = Token.Kind.YieldKeyword; }
-		
+
+		else if (this.token.isText("nil")) { this.token.kind = Token.Kind.NoneLiteral; }
+		else if (this.token.isText("none")) { this.token.kind = Token.Kind.NoneLiteral; }
+		else if (this.token.isText("yes")) { this.token.kind = Token.Kind.TrueLiteral; }
+		else if (this.token.isText("true")) { this.token.kind = Token.Kind.TrueLiteral; }
+		else if (this.token.isText("no")) { this.token.kind = Token.Kind.FalseLiteral; }
+		else if (this.token.isText("false")) { this.token.kind = Token.Kind.FalseLiteral; }
+
 		else { this.token.kind = Token.Kind.LowerCaseWord; }
 	}
 
-	private void readUpperCaseWord(CodeSource source)
+	private void readUpperCaseWord()
 	{
-		this.readWhile(source, WordChars);
+		this.readWhile(WordChars);
 		this.token.kind = Token.Kind.UpperCaseWord;
 	}
 
-	private void readUnknownCharacter(CodeSource source)
+	private void readUnknownCharacter()
 	{
-		Console.WriteLine($"ERROR - Unknown character on line {this.line}: `{source.text[this.index]}`");
+		Console.WriteLine($"ERROR - Unknown character on line {this.line}: `{this.source.text[this.index]}`");
 		this.token.kind = Token.Kind.Invalid;
-		this.incrementIndex(source);
+		this.incrementIndex();
 	}
 }
 
@@ -1187,11 +1420,14 @@ public class CodeSource : TokenSource
 	public string path;
 	public string name;
 
-	public CodeSource(string path, string text) : base(text)
+	public SourceContext context;
+
+	public CodeSource(string path, string text, SourceContext context) : base(text)
 	{
 		this.path = path;
 		this.name = Path.GetFileName(path);
 		//this.text = File.ReadAllText(path);
+		this.context = context;
 	}
 }
 
@@ -1199,20 +1435,8 @@ public class CodeSource : TokenSource
 
 public interface HasModules
 {
-	public List<Module> modules { get; } // !
+	public List<Module>? modules { get; } // !
 
-	public void add(Module module);
-}
-
-public interface IContext
-{
-	public List<Statement> statements { get; }
-	public List<Module> modules { get; } // !
-	public List<TypeDef> typeDefs { get; } // !
-	public List<FuncDef> funcDefs { get; } // !
-	public List<VarDef> varDefs { get; } // !
-
-	public void add(Module module);
 	public void add(Statement statement);
 }
 
@@ -1226,73 +1450,74 @@ public abstract class Statement
 	}
 
 	public abstract void print(int tabCount = 0);
-
-	protected void printTabs(int tabCount)
-	{
-		for (int i = 0; i < tabCount; i++)
-		{
-			Console.Write('\t');
-		}
-	}
 }
 
-public abstract class Context : Statement, IContext, HasModules
+public abstract class Context : Statement, HasModules
 {
-	public List<Statement> statements { get; private set; }
-	public List<Module> modules { get; private set; } // !
-	public List<TypeDef> typeDefs { get; private set; } // !
-	public List<FuncDef> funcDefs { get; private set; } // !
-	public List<VarDef> varDefs { get; private set; } // !
+	public List<Statement>? statements { get; private set; }
+	public List<Module>? modules { get; private set; } // !
+	public List<TypeDef>? typeDefs { get; private set; } // !
+	public List<FuncDef>? funcDefs { get; private set; } // !
+	public List<VarDef>? varDefs { get; private set; } // !
 
 	public Context() : base()
 	{
-		this.statements = new List<Statement>();
-		this.modules = new List<Module>();
-		this.typeDefs = new List<TypeDef>();
-		this.funcDefs = new List<FuncDef>();
-		this.varDefs = new List<VarDef>();
-	}
-
-	public void add(Module module)
-	{
-		this.addStatement(module);
-		this.modules.Add(module);
 	}
 
 	public void add(Statement statement)
 	{
 		this.addStatement(statement);
 
-		if (statement is Module module) { this.modules.Add(module); }
-		else if (statement is TypeDef typeDef) { this.typeDefs.Add(typeDef); }
-		else if (statement is FuncDef funcDef) { this.funcDefs.Add(funcDef); }
-		else if (statement is VarDef varDef) { this.varDefs.Add(varDef); }
+		if (statement is Module module) { this.addModule(module); }
+		else if (statement is TypeDef typeDef) { this.addTypeDef(typeDef); }
+		else if (statement is FuncDef funcDef) { this.addFuncDef(funcDef); }
+		else if (statement is VarDef varDef) { this.addVarDef(varDef); }
 	}
 
 	private void addStatement(Statement statement)
 	{
+		if (this.statements == null) this.statements = new List<Statement>();
+
 		statement.index = this.statements.Count;
 		statement.context = this;
+
 		this.statements.Add(statement);
 	}
 
-	//public override void print(int tabCount = 0)
-	//{
-	//	tabCount++;
-	//	foreach (var statement in this.statements)
-	//	{
-	//		statement.print(tabCount);
-	//		Console.WriteLine();
-	//	}
-	//}
+	private void addModule(Module module)
+	{
+		if (this.modules == null) this.modules = new List<Module>();
+		this.modules.Add(module);
+	}
+
+	private void addTypeDef(TypeDef typeDef)
+	{
+		if (this.typeDefs == null) this.typeDefs = new List<TypeDef>();
+		this.typeDefs.Add(typeDef);
+	}
+
+	private void addFuncDef(FuncDef funcDef)
+	{
+		if (this.funcDefs == null) this.funcDefs = new List<FuncDef>();
+		this.funcDefs.Add(funcDef);
+	}
+	private void addVarDef(VarDef varDef)
+	{
+		if (this.varDefs == null) this.varDefs = new List<VarDef>();
+		this.varDefs.Add(varDef);
+	}
 
 	public override void print(int tabCount = 0)
 	{
-		tabCount++;
-		foreach (var statement in this.statements)
+		if (this.statements != null)
 		{
-			statement.print(tabCount);
-			Console.WriteLine();
+			tabCount++;
+			foreach (var statement in this.statements)
+			{
+				Compiler.printTabs(tabCount);
+				statement.print(tabCount);
+				Console.WriteLine();
+			}
 		}
 	}
 }
@@ -1316,17 +1541,20 @@ public abstract class SourceContext : Context
 
 interface IDefine
 {
+	public Token? keyToken { get; }
 	public Token? meToken { get; }
 	public Token nameToken { get; }
 }
 
 public abstract class Define : Statement, IDefine
 {
+	public Token? keyToken { get; private set; }
 	public Token? meToken { get; private set; }
 	public Token nameToken { get; private set; }
 
-	public Define(Token? meToken, Token nameToken) : base()
+	public Define(Token? keyToken, Token? meToken, Token nameToken) : base()
 	{
+		this.keyToken = keyToken;
 		this.meToken = meToken;
 		this.nameToken = nameToken;
 	}
@@ -1334,11 +1562,13 @@ public abstract class Define : Statement, IDefine
 
 public abstract class ContextDefine : Context, IDefine
 {
+	public Token? keyToken { get; private set; }
 	public Token? meToken { get; private set; }
 	public Token nameToken { get; private set; }
 
-	public ContextDefine(Token? meToken, Token nameToken) : base()
+	public ContextDefine(Token? keyToken, Token? meToken, Token nameToken) : base()
 	{
+		this.keyToken = keyToken;
 		this.meToken = meToken;
 		this.nameToken = nameToken;
 	}
@@ -1346,11 +1576,13 @@ public abstract class ContextDefine : Context, IDefine
 
 public abstract class SourceDefine : SourceContext, IDefine
 {
+	public Token? keyToken { get; private set; }
 	public Token? meToken { get; private set; }
 	public Token nameToken { get; private set; }
 
-	public SourceDefine(Token? meToken, Token nameToken) : base()
+	public SourceDefine(Token? keyToken, Token? meToken, Token nameToken) : base()
 	{
+		this.keyToken = keyToken;
 		this.meToken = meToken;
 		this.nameToken = nameToken;
 	}
@@ -1361,10 +1593,9 @@ public abstract class SourceDefine : SourceContext, IDefine
 		{
 			foreach (var s in this.sources)
 			{
-				printTabs(tabCount);
-				Console.WriteLine($"\t# {s.name}");
-				//Console.WriteLine(source.text);
-				//Console.WriteLine("---");
+				Compiler.printTabs(tabCount + 1);
+				Console.Write("# ");
+				Console.WriteLine(s.name);
 			}
 		}
 		
@@ -1389,20 +1620,31 @@ public class Package : HasModules
 	{
 		Console.Write(this.name);
 		Console.WriteLine(" {");
-		foreach (var module in this.modules)
+
+		if (this.modules != null)
 		{
-			module.print();
-			//foreach (var source in module.sources)
-			//{
-			//	module.print(source);
-			//}
+			tabCount++;
+			foreach (var module in this.modules)
+			{
+				Compiler.printTabs(tabCount);
+				module.print(tabCount);
+				Console.WriteLine();
+			}
 		}
-		Console.Write('}');
+
+		Console.WriteLine('}');
 	}
 
-	public void add(Module module)
+	public void add(Statement statement)
 	{
-		this.modules.Add(module);
+		if (statement is Module module)
+		{
+			this.modules.Add(module);
+		}
+		else
+		{
+			Console.WriteLine("ERROR - Can only add Modules to a Package!");
+		}
 	}
 }
 
@@ -1410,91 +1652,204 @@ public class Package : HasModules
 
 public class Module : SourceDefine
 {
-	public Module(Token? meToken, Token nameToken) : base(meToken, nameToken)
+	public Module(Token? keyToken, Token? meToken, Token nameToken) : base(keyToken, meToken, nameToken)
 	{ }
 
 	public override void print(int tabCount = 0)
 	{
-		printTabs(tabCount);
+		Console.Write("def ");
 		if (this.meToken != null) Console.Write("me.");
 		this.nameToken.write();
 		Console.WriteLine(" {");
 		
 		base.print(tabCount);
 
-		printTabs(tabCount);
+		Compiler.printTabs(tabCount);
 		Console.Write('}');
 	}
 }
 
 public class TypeDef : SourceDefine
 {
-	public Token typeToken { get; }
+	public TypeName? typeName;
 
-	public TypeDef(Token? meToken, Token nameToken, Token typeToken) : base(meToken, nameToken)
+	public TypeDef(Token? keyToken, Token? meToken, Token nameToken, TypeName? TypeName) : base(keyToken, meToken, nameToken)
 	{
-		this.typeToken = typeToken;
+		this.typeName = TypeName;
 	}
 
 	public override void print(int tabCount = 0)
 	{
-		printTabs(tabCount);
+		Console.Write("type ");
 		if (this.meToken != null) Console.Write("me.");
 		this.nameToken.write();
-		Console.Write(": ");
-		this.typeToken.write();
+		if (this.typeName != null)
+		{
+			//Console.Write(' ');
+			Console.Write(": ");
+			this.typeName?.print();
+		}
 		Console.WriteLine(" {");
 
 		base.print(tabCount);
 
-		printTabs(tabCount);
+		Compiler.printTabs(tabCount);
 		Console.Write('}');
 	}
 }
 
 public class FuncDef : ContextDefine
 {
-	public List<Statement> parameters;
+	public List<ParamDef>? parameters;
+	public TypeName? typeName;
 
-	public Token typeToken { get; }
-
-	public FuncDef(Token? meToken, Token nameToken, Token typeToken) : base(meToken, nameToken)
+	public FuncDef(Token? keyToken, Token? meToken, Token nameToken) : base(keyToken, meToken, nameToken)
 	{
-		this.parameters = new List<Statement>();
-		this.typeToken = typeToken;
+	}
+
+	public void addParameter(ParamDef statement)
+	{
+		if (this.parameters == null) this.parameters = new List<ParamDef>();
+
+		statement.context = this;
+		statement.index = parameters.Count;
+
+		this.parameters.Add(statement);
 	}
 
 	public override void print(int tabCount = 0)
 	{
-		printTabs(tabCount);
+		Console.Write("func ");
 		if (this.meToken != null) Console.Write("me.");
 		this.nameToken.write();
-		Console.WriteLine("() {");
+		Console.Write('(');
+		if (this.parameters != null)
+		{
+			for (int i = 0; i < this.parameters.Count; ++i)
+			{
+				if (i != 0) Console.Write(", ");
+				this.parameters[i].print();
+			}
+		}
+		Console.Write(')');
+		if (this.typeName != null)
+		{
+			//Console.Write(' ');
+			Console.Write(": ");
+			this.typeName.print();
+		}
+		Console.WriteLine(" {");
 
 		base.print(tabCount);
 
-		printTabs(tabCount);
+		Compiler.printTabs(tabCount);
 		Console.Write('}');
 	}
 }
 
 public class VarDef : Define
 {
-	public Token typeToken { get; }
-	public Token? typeMarkToken;
+	public TypeName? typeName;
+	public Statement? assignment; // TODO: Make all Definitions have an `assignment` Statement which replaces the current `statements` design.
 
-	public VarDef(Token? meToken, Token nameToken, Token typeToken) : base(meToken, nameToken)
+	public VarDef(Token? keyToken, Token? meToken, Token nameToken, TypeName? TypeName, Statement? assignment) : base(keyToken, meToken, nameToken)
 	{
-		this.typeToken = typeToken;
+		this.typeName = TypeName;
+		this.assignment = assignment;
 	}
 
 	public override void print(int tabCount = 0)
 	{
-		printTabs(tabCount);
+		Console.Write("var ");
+		
 		if (this.meToken != null) Console.Write("me.");
 		this.nameToken.write();
+
+		//Console.Write(' ');
 		Console.Write(": ");
-		this.typeToken.write();
+		this.typeName?.print();
+		
+		if (this.assignment != null)
+		{
+			Console.Write(" = ");
+			this.assignment.print();
+		}
+	}
+}
+
+// ---
+
+public class Name : Statement
+{
+	public Token token;
+
+	public Name(Token token) : base()
+	{
+		this.token = token;
+	}
+	
+	public override void print(int tabCount = 0)
+	{
+		this.token.write();
+	}
+}
+
+public class ParamDef : Name
+{
+	public TypeName? typeName;
+	//public Statement? assignment; // TODO: Default assignments.
+
+	public ParamDef(Token nameToken, TypeName? typeName) : base(nameToken)
+	{
+		this.typeName = typeName;
+	}
+
+	public override void print(int tabCount = 0)
+	{
+		base.print(tabCount);
+
+		if (this.typeName != null)
+		{
+			//Console.Write(' ');
+			Console.Write(": ");
+			this.typeName.print();
+		}
+	}
+}
+
+public class TypeName : Name
+{
+	public List<TypeName>? parameters;
+	public Token? typeMarkToken;
+
+	public TypeName(Token token) : base(token)
+	{
+	}
+
+	public void addParameter(TypeName parameter)
+	{
+		if (this.parameters == null) this.parameters = new List<TypeName>();
+
+		//parameter.context = null;
+		parameter.index = this.parameters.Count;
+		this.parameters.Add(parameter);
+	}
+
+	public override void print(int tabCount = 0)
+	{
+		base.print(tabCount);
+
+		if (this.parameters != null)
+		{
+			Console.Write('[');
+			for (int i = 0; i < this.parameters.Count; ++i)
+			{
+				if (i != 0) Console.Write(", ");
+				this.parameters[i].print();
+			}
+			Console.Write(']');
+		}
+
 		if (this.typeMarkToken != null)
 		{
 			switch (this.typeMarkToken?.kind)
@@ -1507,39 +1862,146 @@ public class VarDef : Define
 	}
 }
 
-// ---
-
-public class Identifier : Statement
-{
-	public Token token;
-
-	public Identifier(Token token) : base()
-	{
-		this.token = token;
-	}
-	
-	public override void print(int tabCount = 0)
-	{
-		Console.WriteLine("TODO - Identifier.print()");
-	}
-}
-
-public class FuncCall : Identifier//, INamed
+public class FuncCall : Name//, INamed
 {
 	//public Word name { get; private set; }
+	public List<Statement>? parameters;
 
 	public FuncCall(Token token) : base(token)
 	{
 		//this.name = new Word(name, nameToken);
 	}
 
+	public void addParameter(Statement statement)
+	{
+		if (this.parameters == null) this.parameters = new List<Statement>();
+
+		//statement.context = this;
+		//statement.index = this.parameters.Count;
+
+		this.parameters.Add(statement);
+	}
+
 	public override void print(int tabCount = 0)
 	{
-		printTabs(tabCount);
-		this.token.write();
-		Console.Write("()");
+		base.print(tabCount);
+		Console.Write('(');
+		if (this.parameters != null)
+		{
+			for (int i = 0; i < this.parameters.Count; ++i)
+			{
+				if (i != 0) Console.Write(", ");
+				this.parameters[i].print();
+			}
+		}
+		Console.Write(')');
 	}
 }
+
+// ---
+
+public class Operator : Statement
+{
+	public Token token;
+	public Statement statementA;
+	public Statement statementB;
+
+	public Operator(Token token, Statement statementA, Statement statementB) : base()
+	{
+		this.token = token;
+		this.statementA = statementA;
+		this.statementB = statementB;
+	}
+
+	public override void print(int tabCount = 0)
+	{
+		this.statementA.print();
+		Console.Write(' ');
+		this.token.write();
+		Console.Write(' ');
+		this.statementB.print();
+	}
+}
+
+public class Literal : Statement
+{
+	public Token token;
+
+	public Literal(Token token) : base()
+	{
+		this.token = token;
+	}
+
+	public override void print(int tabCount = 0)
+	{
+		this.token.write();
+	}
+}
+
+// ---
+
+public class Sequence : Statement
+{
+	public struct Item
+	{
+		public Token? token;
+		public Statement statement;
+	}
+
+	public List<Item> items;
+
+	public Sequence() : base()
+	{
+		this.items = new List<Item>();
+	}
+
+	public override void print(int tabCount = 0)
+	{
+		//Console.Write('`');
+		foreach (var item in this.items)
+		{
+			if (item.token != null)
+			{
+				switch (item.token?.kind)
+				{
+					case Token.Kind.DotOperator: Console.Write('.'); break;
+					case Token.Kind.CommaOpeartor: Console.Write(','); break;
+				}
+			}
+			item.statement.print();
+		}
+		//Console.Write('`');
+	}
+}
+
+//public class Enclosure : Sequence
+//{
+//	public Token openToken;
+//	public Token closeToken;
+
+//	public Enclosure() : base()
+//	{
+//	}
+
+//	public override void print(int tabCount = 0)
+//	{
+//		switch (this.openToken.kind)
+//		{
+//			case Token.Kind.OpenBrace: Console.Write('{'); break;
+//			case Token.Kind.OpenBracket: Console.Write('['); break;
+//			case Token.Kind.OpenParameter: Console.Write('('); break;
+//		}
+
+//		base.print(tabCount);
+
+//		switch (this.closeToken.kind)
+//		{
+//			case Token.Kind.OpenBrace: Console.Write('}'); break;
+//			case Token.Kind.OpenBracket: Console.Write(']'); break;
+//			case Token.Kind.OpenParameter: Console.Write(')'); break;
+//		}
+//	}
+//}
 
 // ---
 
@@ -1548,17 +2010,17 @@ public interface IConditionAction
 	public Statement? condition { get; }
 }
 
-public abstract class Action : Context
+public abstract class Keyword : Context
 {
-	public Token keywordToken { get; private set; }
+	public Token token { get; private set; }
 
-	public Action(Token keywordToken) : base()
+	public Keyword(Token token) : base()
 	{
-		this.keywordToken = keywordToken;
+		this.token = token;
 	}
 }
 
-public class IfAction : Action, IConditionAction
+public class IfAction : Keyword, IConditionAction
 {
 	public Statement? condition { get; set; }
 
@@ -1568,23 +2030,22 @@ public class IfAction : Action, IConditionAction
 
 	public override void print(int tabCount = 0)
 	{
-		printTabs(tabCount);
 		Console.Write("if ");
 		if (condition != null)
 		{
-			condition.print(0);
+			condition.print();
 			Console.Write(' ');
 		}
 		Console.WriteLine('{');
 		
 		base.print(tabCount);
 
-		printTabs(tabCount);
+		Compiler.printTabs(tabCount);
 		Console.Write('}');
 	}
 }
 
-public class ElseAction : Action, IConditionAction
+public class ElseAction : Keyword, IConditionAction
 {
 	public Statement? condition { get; set; }
 
@@ -1594,18 +2055,17 @@ public class ElseAction : Action, IConditionAction
 
 	public override void print(int tabCount = 0)
 	{
-		printTabs(tabCount);
 		Console.Write("else ");
 		if (condition != null)
 		{
-			condition.print(0);
+			condition.print();
 			Console.Write(' ');
 		}
 		Console.WriteLine('{');
 
 		base.print(tabCount);
 
-		printTabs(tabCount);
+		Compiler.printTabs(tabCount);
 		Console.Write('}');
 	}
 }

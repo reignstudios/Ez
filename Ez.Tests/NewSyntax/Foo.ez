@@ -1,16 +1,16 @@
-Color: Enum
-Point: Data
-Pencil: Owned
-Person: Thing
-Laptop: Mutual
-World: Common
-
-body {
-	pos: Point
-	size: Number
+def Math {
+	func min() { }
+	func max() { }
 }
 
-Math {
-	min() { }
-	max() { }
+type Color Enum { }
+type Point Data { }
+type Pencil Owned { }
+type Person Thing { }
+type Laptop Mutual { }
+type World Common { }
+
+var me.body {
+	var me.pos Point
+	var me.size Number
 }

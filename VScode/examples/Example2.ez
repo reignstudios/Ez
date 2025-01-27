@@ -48,11 +48,11 @@ me.update(delta Seconds, foo Foo) -> Integer
 	grabDir Direction3D
 	match XR.handed {
 		Left:
-			grabPos = leftHand.grabPoint
-			grabDir = leftHand.Place3D.front
+			grabPos = me.leftHand.grabPoint
+			grabDir = me.leftHand.Place3D.front
 		Right:
-			grabPos = rightHand.grabPoint
-			grabDir = rightHand.Place3D.front
+			grabPos = me.rightHand.grabPoint
+			grabDir = me.rightHand.Place3D.front
 	}
 	
 	if doHit and hit RayHit = Physics.raycast(grabPos, grabDir) {

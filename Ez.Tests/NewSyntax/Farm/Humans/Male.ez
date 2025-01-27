@@ -1,16 +1,27 @@
-Person: Thing
+type Person Thing
 {
-	me.name: Text = "Unknown"
-	me.age: Years = 0.0
+	var me.name Text = "Unknown"
+	var me.age Years = 0
 	
-	me.child: Person?
-	me.friend: Person!
+	var me.child Person?
+	var me.friend Person!
 	
-	all: List[Person!]
+	var all List[Person!]
 	
-	me.greet() {
+	func me.greet()
+	{
 		IO.print("Hi, I'm `me.name`. I'm `me.age` years old.")
 		if child { IO.print("I have a child `me.child.name`.") }
 		if friend { IO.print("I'm friends with `me.friend.name`.") }
+	}
+	
+	func me.test(foo Bar, cat Dog?)
+	{
+		Foo.bar.cat().dog()
+		if foo.bar() { bar().Foo.blah("bob") }
+		if dog.name = "Oscar" {
+			a = foo.bar(yes, "no", bob.dole).cat + 123
+			b = 456 + 789
+		}
 	}
 }
