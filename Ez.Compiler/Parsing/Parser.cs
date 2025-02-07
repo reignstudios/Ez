@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using Ez.Compiler.Syntax;
+using Ez.Compiler_OLD.Syntax;
 
-namespace Ez.Compiler.Parsing
+namespace Ez.Compiler_OLD.Parsing
 {
 	public struct Parser
 	{

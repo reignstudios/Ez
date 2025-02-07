@@ -1,7 +1,7 @@
 ﻿using System;
-using Ez.Compiler.Parsing;
+using Ez.Compiler_OLD.Parsing;
 
-namespace Ez.Compiler.Syntax
+namespace Ez.Compiler_OLD.Syntax
 {
 	public class ForStatement : Statement
 	{

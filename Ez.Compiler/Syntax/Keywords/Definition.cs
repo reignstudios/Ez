@@ -1,7 +1,7 @@
-﻿using Ez.Compiler.Parsing;
+﻿using Ez.Compiler_OLD.Parsing;
 using System;
 
-namespace Ez.Compiler.Syntax
+namespace Ez.Compiler_OLD.Syntax
 {
 	public abstract class Definition : Node
 	{

@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 
-namespace Ez.Compiler.Parsing
+namespace Ez.Compiler_OLD.Parsing
 {
 	public enum TokenKind
 	{

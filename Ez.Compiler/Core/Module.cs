@@ -1,10 +1,10 @@
 ﻿using System;
 using System.IO;
 using System.Collections.Generic;
-using Ez.Compiler.Parsing;
-using Ez.Compiler.Syntax;
+using Ez.Compiler_OLD.Parsing;
+using Ez.Compiler_OLD.Syntax;
 
-namespace Ez.Compiler
+namespace Ez.Compiler_OLD
 {
 	public class Module : Node, HasScope
 	{

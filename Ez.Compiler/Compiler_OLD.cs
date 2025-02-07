@@ -2,7 +2,7 @@
 using System.IO;
 using System.Collections.Generic;
 
-namespace Ez.Compiler
+namespace Ez.Compiler_OLD
 {
 	public static class Compiler
 	{

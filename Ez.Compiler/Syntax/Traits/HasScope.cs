@@ -1,4 +1,4 @@
-﻿namespace Ez.Compiler.Syntax
+﻿namespace Ez.Compiler_OLD.Syntax
 {
 	public interface HasScope
 	{

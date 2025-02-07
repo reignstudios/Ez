@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 
-namespace Ez.Compiler
+namespace Ez.Compiler_OLD
 {
 	public class Package
 	{
