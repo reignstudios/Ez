@@ -5,7 +5,7 @@ VisualStudioVersion = 17.8.34309.116
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ez.CLI", "Ez.CLI\Ez.CLI.csproj", "{CEE8ACD5-8695-4E40-9925-448B63642A34}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ez.Compiler", "Ez.Compiler\Ez.Compiler.csproj", "{9D0C34F7-03D7-414E-BC9E-3080578E9917}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ez.Compiler", "Ez.Compiler\Ez.Compiler.csproj", "{32E95088-DB5A-49B2-B78C-FA10A5BFBA2F}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -17,10 +17,10 @@ Global
 		{CEE8ACD5-8695-4E40-9925-448B63642A34}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{CEE8ACD5-8695-4E40-9925-448B63642A34}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{CEE8ACD5-8695-4E40-9925-448B63642A34}.Release|Any CPU.Build.0 = Release|Any CPU
-		{9D0C34F7-03D7-414E-BC9E-3080578E9917}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{9D0C34F7-03D7-414E-BC9E-3080578E9917}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{9D0C34F7-03D7-414E-BC9E-3080578E9917}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{9D0C34F7-03D7-414E-BC9E-3080578E9917}.Release|Any CPU.Build.0 = Release|Any CPU
+		{32E95088-DB5A-49B2-B78C-FA10A5BFBA2F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{32E95088-DB5A-49B2-B78C-FA10A5BFBA2F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{32E95088-DB5A-49B2-B78C-FA10A5BFBA2F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{32E95088-DB5A-49B2-B78C-FA10A5BFBA2F}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

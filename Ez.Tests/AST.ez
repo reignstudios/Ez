@@ -1,0 +1,215 @@
+
+trait Node of Morph
+{
+	proc resolve()
+	proc compile()
+	
+	proc print(tabCount Count = 0)
+}
+
+trait Line of Node
+{
+	var me.scope Scope!
+	var me.index Index
+}
+
+# ---
+
+trait Scope of Node
+{
+	var me.nodes Node[]
+}
+
+trait DefineScope of Scope
+{
+	var me.theDefines TheDefine![]
+	var me.typeDefines TypeDefine![]
+	var me.funcDefines FuncDefine![]
+	var me.varDefines VarDefine![]
+}
+
+type SourceScope of DefineScope
+{
+	var me.sourceFiles SourceFile[]
+}
+
+type LocalScope of DefineScope
+{
+	var me.openToken Token
+	var me.closeToken Token
+}
+
+# ---
+
+trait Define of Line
+{
+	var me.keyToken Token
+	var me.meToken Token?
+	var me.name Name? # NOTE: Optional because `var x type { ... }` syntax doesn't have a type name.
+	#var me.ofToken Token?
+	var me.typeNode Node?
+	var me.assignment Node?
+
+	type Name
+	{
+		var me.token Token
+		var me.parameters Parameters?
+	}
+}
+
+type TheDefine of Define
+{
+}
+
+type TypeDefine of Define
+{
+}
+
+type FuncDefine of Define
+{
+	var me.parameters Parameters? # NOTE: Optional because some operators might not need parameter definitions.
+	var me.returnType Node?
+}
+
+type VarDefine of Define
+{
+}
+
+# ---
+
+type Literal of Node
+{
+	var me.token Token
+}
+
+# ---
+
+type Name of Node
+{
+	var me.token Token
+}
+
+type TypeName of Name
+{
+	var me.parameters Parameters?
+}
+
+# ---
+
+trait Action of Line
+{
+	var me.token Token
+	var me.define Define!
+}
+
+type FuncCall of Action
+{
+	var me.parameters Parameters
+}
+
+type Operator of Action
+{
+	var me.parameterA Node
+	var me.parameterB Node?
+}
+
+# ---
+
+type Parameter of Node
+{
+	var me.nameToken Token
+	var me.typeName TypeName?
+	var me.assignment Node? # NOTE: For "default" parameters and generics.
+}
+
+type Parameters of Scope
+{
+	var me.openToken Token
+	var me.closeToken Token
+	#var me.parameters Node[]
+}
+
+type Sequence of Scope
+{
+	#var me.dotTokens Token[]
+}
+
+# --- --- --- #
+
+
+type Source
+{
+	var me.text Text
+}
+
+type SourceFile of Source
+{
+	var me.path Path
+}
+
+
+# --- --- --- #
+
+
+type Token
+{
+	var me.source Source!
+	var me.index Index
+	var me.count Count
+	var me.kind enum {
+		...
+	}
+}
+
+type Parser
+{
+	var me.source Source!
+	var me.token Token
+	var me.index Index
+	var me.line Count
+
+	func me.tryParseTypeDefine() -> out TypeDefine?
+	{
+		if me.token.kind != TypeKeyword {
+			return none
+		}
+		
+		out = TypeDefine()
+		out.keyToken = me.parseKeyToken()
+		out.meToken = me.tryParseMeToken()
+		out.nameToken = me.tryParseNameToken()
+		
+		out.typeName = me.tryParseTypeName()
+		out.assignment = me.tryParseAssignment()
+	}
+	
+	func me.parseKeyToken() -> out Token
+	{
+		# Ensure we're on a keyword.
+		assert me.token.inSet(Keywords)
+		
+		# Capture result and move on.
+		out = copy me.token
+		me.readNextToken()
+	}
+	
+	func me.tryParseAssignment() -> out Statement?
+	{
+		return match me.token.kind {
+			EqualOperator: me.parseStatement()
+			BraceOperator: me.parseEnclosure()
+			else: none
+		}
+	}
+}
+
+
+# --- --- --- #
+
+
+the Compiler
+{
+	func compile(path Path) {
+		...
+	}
+}

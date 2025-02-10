@@ -18,19 +18,19 @@ me.leftHand => me.body.leftArm.leftHand
 me.rightHand => me.body.rightArm.rightHand
 ~
 
-all: List[Player!]
+all: List<Player!>
 
-me.reset()
+fn me.reset()
 {
 	me.aimDir = Direction2D.front
 	me.moveDir = Direction2D.front
 }
 
-me.update(delta: Seconds, foo: Foo): Integer
+fn me.update(delta: Seconds, foo: Foo): Integer
 {
 	# Apply input as aim and movement.
-	moveSpeed: = me.moveSpeed * delta
-	turnSpeed: = me.turnSpeed * delta
+	moveSpeed := me.moveSpeed * delta
+	turnSpeed := me.turnSpeed * delta
 	
 	me.aimDir = Vector2D(Input.getNumber("Aim X"), Input.getNumber("Aim Y")).direction
 	me.moveDir = Vector2D(Input.getNumber("Move X"), Input.getNumber("Move Y")).direction
@@ -39,7 +39,7 @@ me.update(delta: Seconds, foo: Foo): Integer
 	me.Motion3D.spin += turnSpeed * Radians.between(me.aimDir, me.Place3D.front)
 	
 	# Detect looking at object.
-	if hit: Physics.raycast(me.head.cameraPoint, me.head.Place3D.front) {
+	if hit := Physics.raycast(me.head.cameraPoint, me.head.Place3D.front) {
 		Log.print("Looking at: `hit.collider.owner.name`")
 	}
 	
@@ -55,7 +55,7 @@ me.update(delta: Seconds, foo: Foo): Integer
 			grabDir = me.rightHand.Place3D.front
 	}
 	
-	if doHit and hit: Physics.raycast(grabPos, grabDir) {
+	if doHit and hit := Physics.raycast(grabPos, grabDir) {
 		# TODO: How do we do this sort of `.owner.name` thing?
 		Log.print("Grabbed: `hit.collider.owner.name`")
 	}
@@ -63,24 +63,24 @@ me.update(delta: Seconds, foo: Foo): Integer
 	return 123
 }
 
-findPlayer(name: Text): Player?
+fn findPlayer(name: Text): Player?
 {
 	# Look through all players by name.
-	for p: Player = all[>] {
+	for p := all[>] {
 		if p.name = name { return p }
 	}
 
 	# Iterate over all place and motion components.
 	each p: Place3D, m: Motion3D {
-		dt: = Time.delta
+		dt := Time.delta
 		m.linearVelocity += World.gravity * dt
 		p.position += m.linearVelocity * dt
 		p.rotation += m.angularVelocity * dt
 	}
 
 	# Check things about the components of an entity.
-	bob: World.getSomeEntity("Bob Dole")
-	if p: = bob.Place3D and m: = bob.Motion3D {
+	bob := World.getSomeEntity("Bob Dole")
+	if p := bob.Place3D and m := bob.Motion3D {
 		# Great, bob has a place and a motion!
 		IO.print("`bob.name` has Place: `p`")
 		IO.print("`bob.name` has Motion: `m`")

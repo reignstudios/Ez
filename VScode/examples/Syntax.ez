@@ -79,8 +79,8 @@ type Person Object {
 
 # ---
 
-var points List[Point]
-var people List[Person]
+var points List<Point>
+var people List<Person>
 
 # ---
 

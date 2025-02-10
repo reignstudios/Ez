@@ -23,12 +23,12 @@ public struct Builder
 		Console.WriteLine('}');
 	}
 
-	public void printContext(Context context, int tabCount)
+	public void printContext(Scope scope, int tabCount)
 	{
-		if (context.statements != null)
+		if (scope.nodes != null)
 		{
 			tabCount++;
-			foreach (var statement in context.statements)
+			foreach (var statement in scope.nodes)
 			{
 				Compiler.printTabs(tabCount);
 				this.printStatement(statement, tabCount);
@@ -53,7 +53,7 @@ public struct Builder
 
 	public void printSourceDefine(SourceDefine define, int tabCount)
 	{
-		if (define.sources.Count > 0 || define.statements?.Count > 0)
+		if (define.sources.Count > 0 || define.nodes?.Count > 0)
 		{
 			Console.WriteLine(" {");
 
@@ -78,7 +78,7 @@ public struct Builder
 		this.printSourceDefine(module, tabCount);
 	}
 
-	public void printTypeDef(TypeDef typeDef, int tabCount)
+	public void printTypeDef(TypeDefine typeDef, int tabCount)
 	{
 		Console.Write("type ");
 		if (typeDef.meToken != null) Console.Write("me.");
@@ -93,7 +93,7 @@ public struct Builder
 		this.printSourceDefine(typeDef, tabCount);
 	}
 
-	public void printFuncDef(FuncDef funcDef, int tabCount)
+	public void printFuncDef(FuncDefine funcDef, int tabCount)
 	{
 		Console.Write("func ");
 		if (funcDef.meToken != null) Console.Write("me.");
@@ -122,7 +122,7 @@ public struct Builder
 		Console.Write('}');
 	}
 
-	public void printVarDef(VarDef varDef)
+	public void printVarDef(VarDefine varDef)
 	{
 		Console.Write("var ");
 
@@ -174,7 +174,7 @@ public struct Builder
 		}
 	}
 
-	public void printParamDef(ParamDef paramDef)
+	public void printParamDef(Parammeter paramDef)
 	{
 		this.printName(paramDef);
 
@@ -203,11 +203,11 @@ public struct Builder
 
 	public void printOperator(Operator oper)
 	{
-		this.printStatement(oper.statementA);
+		this.printStatement(oper.nodeA);
 		Console.Write(' ');
 		oper.token.write();
 		Console.Write(' ');
-		this.printStatement(oper.statementB);
+		this.printStatement(oper.nodeB);
 	}
 
 	public void printLiteral(Literal literal)
@@ -228,7 +228,7 @@ public struct Builder
 					case Token.Kind.CommaOpeartor: Console.Write(','); break;
 				}
 			}
-			this.printStatement(item.statement);
+			this.printStatement(item.node);
 		}
 		//Console.Write('`');
 	}
@@ -265,14 +265,14 @@ public struct Builder
 		Console.Write('}');
 	}
 
-	public void printStatement(Statement statement, int tabCount = 0)
+	public void printStatement(Node statement, int tabCount = 0)
 	{
 		if (statement is Module module) this.printModule(module, tabCount);
-		else if (statement is TypeDef typeDef) this.printTypeDef(typeDef, tabCount);
-		else if (statement is FuncDef funcDef) this.printFuncDef(funcDef, tabCount);
-		else if (statement is VarDef varDef) this.printVarDef(varDef);
+		else if (statement is TypeDefine typeDef) this.printTypeDef(typeDef, tabCount);
+		else if (statement is FuncDefine funcDef) this.printFuncDef(funcDef, tabCount);
+		else if (statement is VarDefine varDef) this.printVarDef(varDef);
 
-		else if (statement is ParamDef paramDef) this.printParamDef(paramDef);
+		else if (statement is Parammeter paramDef) this.printParamDef(paramDef);
 		else if (statement is FuncCall funcCall) this.printFuncCall(funcCall);
 		else if (statement is TypeName typeName) this.printTypeName(typeName);
 		else if (statement is Name name) this.printName(name);

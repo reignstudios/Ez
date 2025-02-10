@@ -19,14 +19,26 @@ public class SourceFile : Source
 	public readonly string path;
 	public readonly string name;
 
-	public readonly SourceContext context;
+	public readonly SourceScope scope; // !
 
-	public SourceFile(string path, string text, SourceContext context) : base(text)
+	public SourceFile(string path, string text, SourceScope scope) : base(text)
 	{
 		this.path = path;
 		this.name = Path.GetFileName(path);
 		//this.text = File.ReadAllText(path);
-		this.context = context;
+		this.scope = scope;
+	}
+}
+
+// ---
+
+public abstract class Node
+{
+	public Scope? scope; // !
+	public int index = -1;
+
+	public Node()
+	{
 	}
 }
 
@@ -36,49 +48,39 @@ public interface HasModules
 {
 	public List<Module>? modules { get; } // !
 
-	public void add(Statement statement);
+	public void add(Node statement);
 }
 
-public abstract class Statement
+public abstract class Scope : Node, HasModules
 {
-	public Context? context; // !
-	public int index = -1;
-
-	public Statement()
-	{
-	}
-}
-
-public abstract class Context : Statement, HasModules
-{
-	public List<Statement>? statements { get; private set; }
+	public List<Node>? nodes { get; private set; }
 	public List<Module>? modules { get; private set; } // !
-	public List<TypeDef>? typeDefs { get; private set; } // !
-	public List<FuncDef>? funcDefs { get; private set; } // !
-	public List<VarDef>? varDefs { get; private set; } // !
+	public List<TypeDefine>? typeDefines { get; private set; } // !
+	public List<FuncDefine>? funcDefines { get; private set; } // !
+	public List<VarDefine>? varDefines { get; private set; } // !
 
-	public Context() : base()
+	public Scope() : base()
 	{
 	}
 
-	public void add(Statement statement)
+	public void add(Node node)
 	{
-		this.addStatement(statement);
+		this.addNode(node);
 
-		if (statement is Module module) { this.addModule(module); }
-		else if (statement is TypeDef typeDef) { this.addTypeDef(typeDef); }
-		else if (statement is FuncDef funcDef) { this.addFuncDef(funcDef); }
-		else if (statement is VarDef varDef) { this.addVarDef(varDef); }
+		if (node is Module module) { this.addModule(module); }
+		else if (node is TypeDefine typeDef) { this.addTypeDef(typeDef); }
+		else if (node is FuncDefine funcDef) { this.addFuncDef(funcDef); }
+		else if (node is VarDefine varDef) { this.addVarDef(varDef); }
 	}
 
-	private void addStatement(Statement statement)
+	private void addNode(Node node)
 	{
-		if (this.statements == null) this.statements = new List<Statement>();
+		if (this.nodes == null) this.nodes = new List<Node>();
 
-		statement.index = this.statements.Count;
-		statement.context = this;
+		node.index = this.nodes.Count;
+		node.scope = this;
 
-		this.statements.Add(statement);
+		this.nodes.Add(node);
 	}
 
 	private void addModule(Module module)
@@ -87,29 +89,40 @@ public abstract class Context : Statement, HasModules
 		this.modules.Add(module);
 	}
 
-	private void addTypeDef(TypeDef typeDef)
+	private void addTypeDef(TypeDefine typeDef)
 	{
-		if (this.typeDefs == null) this.typeDefs = new List<TypeDef>();
-		this.typeDefs.Add(typeDef);
+		if (this.typeDefines == null) this.typeDefines = new List<TypeDefine>();
+		this.typeDefines.Add(typeDef);
 	}
 
-	private void addFuncDef(FuncDef funcDef)
+	private void addFuncDef(FuncDefine funcDef)
 	{
-		if (this.funcDefs == null) this.funcDefs = new List<FuncDef>();
-		this.funcDefs.Add(funcDef);
+		if (this.funcDefines == null) this.funcDefines = new List<FuncDefine>();
+		this.funcDefines.Add(funcDef);
 	}
-	private void addVarDef(VarDef varDef)
+	private void addVarDef(VarDefine varDef)
 	{
-		if (this.varDefs == null) this.varDefs = new List<VarDef>();
-		this.varDefs.Add(varDef);
+		if (this.varDefines == null) this.varDefines = new List<VarDefine>();
+		this.varDefines.Add(varDef);
 	}
 }
 
-public abstract class SourceContext : Context
+//public class SourceScope : Scope
+//{
+//	public List<SourceFile> sourceFiles;
+//}
+
+//public class LocalScope : Scope
+//{
+//	public Token openToken;
+//	public Token closeToken;
+//}
+
+public abstract class SourceScope : Scope
 {
 	public List<SourceFile> sources { get; private set; }
 
-	public SourceContext() : base()
+	public SourceScope() : base()
 	{
 		this.sources = new List<SourceFile>();
 	}
@@ -122,16 +135,13 @@ public abstract class SourceContext : Context
 
 // ---
 
-public abstract class Define : Statement
+public abstract class ScopeDefine : Scope
 {
 	public Token? keyToken { get; private set; }
 	public Token? meToken { get; private set; }
 	public Token nameToken { get; private set; }
 
-	public TypeName? typeName;
-	public Statement? assignment;
-
-	public Define(Token? keyToken, Token? meToken, Token nameToken) : base()
+	public ScopeDefine(Token? keyToken, Token? meToken, Token nameToken) : base()
 	{
 		this.keyToken = keyToken;
 		this.meToken = meToken;
@@ -139,21 +149,7 @@ public abstract class Define : Statement
 	}
 }
 
-public abstract class ContextDefine : Context
-{
-	public Token? keyToken { get; private set; }
-	public Token? meToken { get; private set; }
-	public Token nameToken { get; private set; }
-
-	public ContextDefine(Token? keyToken, Token? meToken, Token nameToken) : base()
-	{
-		this.keyToken = keyToken;
-		this.meToken = meToken;
-		this.nameToken = nameToken;
-	}
-}
-
-public abstract class SourceDefine : SourceContext
+public abstract class SourceDefine : SourceScope
 {
 	public Token? keyToken { get; private set; }
 	public Token? meToken { get; private set; }
@@ -180,7 +176,7 @@ public class Package : HasModules
 		this.modules = new List<Module>();
 	}
 
-	public void add(Statement statement)
+	public void add(Node statement)
 	{
 		if (statement is Module module)
 		{
@@ -195,48 +191,79 @@ public class Package : HasModules
 
 // ---
 
+public abstract class Define : Node
+{
+	public Token? keyToken;
+	public Token? meToken;
+	public Token nameToken;
+	public TypeName? typeName;
+	public Node? assignment;
+
+	public Define(Token? keyToken, Token? meToken, Token nameToken) : base()
+	{
+		this.keyToken = keyToken;
+		this.meToken = meToken;
+		this.nameToken = nameToken;
+	}
+}
+
+//public class KeyDefine : Node
+//{
+//	public Token? keyToken;
+//	public Token? meToken;
+//	public Name? name;
+//	public Node? typeNode;
+//	public Node? assignment;
+
+//	public struct Name
+//	{
+//		public Token token;
+//		//public Parameters parameters;
+//	}
+//}
+
 public class Module : SourceDefine
 {
 	public Module(Token? keyToken, Token? meToken, Token nameToken) : base(keyToken, meToken, nameToken)
 	{ }
 }
 
-public class TypeDef : SourceDefine
+public class TypeDefine : SourceDefine
 {
 	public TypeName? typeName;
 
-	public TypeDef(Token? keyToken, Token? meToken, Token nameToken, TypeName? TypeName) : base(keyToken, meToken, nameToken)
+	public TypeDefine(Token? keyToken, Token? meToken, Token nameToken, TypeName? TypeName) : base(keyToken, meToken, nameToken)
 	{
 		this.typeName = TypeName;
 	}
 }
 
-public class FuncDef : ContextDefine
+public class FuncDefine : ScopeDefine
 {
-	public List<ParamDef>? parameters;
+	public List<Parammeter>? parameters;
 	public TypeName? typeName;
 
-	public FuncDef(Token? keyToken, Token? meToken, Token nameToken) : base(keyToken, meToken, nameToken)
+	public FuncDefine(Token? keyToken, Token? meToken, Token nameToken) : base(keyToken, meToken, nameToken)
 	{
 	}
 
-	public void addParameter(ParamDef statement)
+	public void addParameter(Parammeter statement)
 	{
-		if (this.parameters == null) this.parameters = new List<ParamDef>();
+		if (this.parameters == null) this.parameters = new List<Parammeter>();
 
-		statement.context = this;
+		statement.scope = this;
 		statement.index = parameters.Count;
 
 		this.parameters.Add(statement);
 	}
 }
 
-public class VarDef : Define
+public class VarDefine : Define
 {
-	public TypeName? typeName;
-	public Statement? assignment; // TODO: Make all Definitions have an `assignment` Statement which replaces the current `statements` design.
+	//public TypeName? typeName;
+	//public Node? assignment; // TODO: Make all Definitions have an `assignment` Statement which replaces the current `statements` design.
 
-	public VarDef(Token? keyToken, Token? meToken, Token nameToken, TypeName? TypeName, Statement? assignment) : base(keyToken, meToken, nameToken)
+	public VarDefine(Token? keyToken, Token? meToken, Token nameToken, TypeName? TypeName, Node? assignment) : base(keyToken, meToken, nameToken)
 	{
 		this.typeName = TypeName;
 		this.assignment = assignment;
@@ -245,7 +272,7 @@ public class VarDef : Define
 
 // ---
 
-public class Name : Statement
+public class Name : Node
 {
 	public Token token;
 
@@ -255,12 +282,12 @@ public class Name : Statement
 	}
 }
 
-public class ParamDef : Name
+public class Parammeter : Name
 {
 	public TypeName? typeName;
-	//public Statement? assignment; // TODO: Default assignments.
+	//public Node? assignment; // TODO: Default assignments.
 
-	public ParamDef(Token nameToken, TypeName? typeName) : base(nameToken)
+	public Parammeter(Token nameToken, TypeName? typeName) : base(nameToken)
 	{
 		this.typeName = typeName;
 	}
@@ -288,41 +315,41 @@ public class TypeName : Name
 public class FuncCall : Name//, INamed
 {
 	//public Word name { get; private set; }
-	public List<Statement>? parameters;
+	public List<Node>? parameters;
 
 	public FuncCall(Token token) : base(token)
 	{
 		//this.name = new Word(name, nameToken);
 	}
 
-	public void addParameter(Statement statement)
+	public void addParameter(Node node)
 	{
-		if (this.parameters == null) this.parameters = new List<Statement>();
+		if (this.parameters == null) this.parameters = new List<Node>();
 
-		//statement.context = this;
-		//statement.index = this.parameters.Count;
+		//node.context = this;
+		//node.index = this.parameters.Count;
 
-		this.parameters.Add(statement);
+		this.parameters.Add(node);
 	}
 }
 
 // ---
 
-public class Operator : Statement
+public class Operator : Node
 {
 	public Token token;
-	public Statement statementA;
-	public Statement statementB;
+	public Node nodeA;
+	public Node nodeB;
 
-	public Operator(Token token, Statement statementA, Statement statementB) : base()
+	public Operator(Token token, Node nodeA, Node nodeB) : base()
 	{
 		this.token = token;
-		this.statementA = statementA;
-		this.statementB = statementB;
+		this.nodeA = nodeA;
+		this.nodeB = nodeB;
 	}
 }
 
-public class Literal : Statement
+public class Literal : Node
 {
 	public Token token;
 
@@ -334,12 +361,12 @@ public class Literal : Statement
 
 // ---
 
-public class Sequence : Statement
+public class Sequence : Node
 {
 	public struct Item
 	{
 		public Token? token;
-		public Statement statement;
+		public Node node;
 	}
 
 	public List<Item> items;
@@ -354,10 +381,10 @@ public class Sequence : Statement
 
 public interface IConditionAction
 {
-	public Statement? condition { get; }
+	public Node? condition { get; }
 }
 
-public abstract class Keyword : Context
+public abstract class Keyword : Scope
 {
 	public Token token { get; private set; }
 
@@ -369,7 +396,7 @@ public abstract class Keyword : Context
 
 public class IfAction : Keyword, IConditionAction
 {
-	public Statement? condition { get; set; }
+	public Node? condition { get; set; }
 
 	public IfAction(Token keywordToken) : base(keywordToken)
 	{
@@ -378,7 +405,7 @@ public class IfAction : Keyword, IConditionAction
 
 public class ElseAction : Keyword, IConditionAction
 {
-	public Statement? condition { get; set; }
+	public Node? condition { get; set; }
 
 	public ElseAction(Token keywordToken) : base(keywordToken)
 	{

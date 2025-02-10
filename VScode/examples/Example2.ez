@@ -18,15 +18,15 @@ me.leftHand => me.body.leftArm.leftHand
 me.rightHand => me.body.rightArm.rightHand
 ~
 
-all List[Player!]
+all List<Player!>
 
-me.reset()
+fn me.reset()
 {
 	me.aimDir = Direction2D.front
 	me.moveDir = Direction2D.front
 }
 
-me.update(delta Seconds, foo Foo) -> Integer
+fn me.update(delta Seconds, foo Foo) -> Integer
 {
 	# Apply input as aim and movement.
 	moveSpeed Number = me.moveSpeed * delta
@@ -63,7 +63,7 @@ me.update(delta Seconds, foo Foo) -> Integer
 	return 123
 }
 
-findPlayer(name Text) -> Player?
+fn findPlayer(name Text) -> Player?
 {
 	# Look through all players by name.
 	for p Player = all[>] {

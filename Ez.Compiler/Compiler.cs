@@ -174,27 +174,27 @@ public static class Compiler
 
 	// ---
 
-	private static Statement? parseStatement(ref Parser parser, bool inSequence = false)
+	private static Node? parseStatement(ref Parser parser, bool inSequence = false)
 	{
-		Statement? statement;
+		Node? node;
 
 		switch (parser.token.kind)
 		{
 			//case Token.Kind.MeKeyword: statement = parseMeKeyword(ref parser); break;
 
-			case Token.Kind.DefKeyword: statement = parseDefKeyword(ref parser); break;
-			case Token.Kind.VarKeyword: statement = parseVarKeyword(ref parser); break;
-			case Token.Kind.TheKeyword: statement = parseTheKeyword(ref parser); break;
-			case Token.Kind.TypeKeyword: statement = parseTypeKeyword(ref parser); break;
+			case Token.Kind.DefKeyword: node = parseDefKeyword(ref parser); break;
+			case Token.Kind.VarKeyword: node = parseVarKeyword(ref parser); break;
+			case Token.Kind.TheKeyword: node = parseTheKeyword(ref parser); break;
+			case Token.Kind.TypeKeyword: node = parseTypeKeyword(ref parser); break;
 			//case Token.Kind.EnumKeyword: statement = parseEnumKeyword(ref parser); break;
-			case Token.Kind.FuncKeyword: statement = parseFuncKeyword(ref parser); break;
+			case Token.Kind.FuncKeyword: node = parseFuncKeyword(ref parser); break;
 
-			case Token.Kind.IfKeyword: statement = parseIfAction(ref parser); break;
-			case Token.Kind.ElseKeyword: statement = parseElseAction(ref parser); break;
+			case Token.Kind.IfKeyword: node = parseIfAction(ref parser); break;
+			case Token.Kind.ElseKeyword: node = parseElseAction(ref parser); break;
 
 			case Token.Kind.LowerCaseWord:
 			case Token.Kind.UpperCaseWord:
-				statement = parseWordOrSequence(ref parser, null, inSequence);
+				node = parseWordOrSequence(ref parser, null, inSequence);
 				break;
 
 			//case Token.Kind.OpenBrace:
@@ -207,16 +207,16 @@ public static class Compiler
 			case Token.Kind.FalseLiteral:
 			case Token.Kind.NumberLiteral:
 			case Token.Kind.TextLiteral:
-				statement = parseLiteral(ref parser);
+				node = parseLiteral(ref parser);
 				break;
 
 			default:
 				parser.readNextToken();
-				statement = null;
+				node = null;
 				break;
 		}
 
-		if (!inSequence && statement != null)
+		if (!inSequence && node != null)
 		{
 			switch (parser.token.kind)
 			{
@@ -225,21 +225,21 @@ public static class Compiler
 				case Token.Kind.MinusOperator:
 				case Token.Kind.MultiplyOperator:
 				case Token.Kind.DivideOperator:
-					var operation = parseOperator(ref parser, statement);
-					if (operation != null) { statement = operation; }
+					var operation = parseOperator(ref parser, node);
+					if (operation != null) { node = operation; }
 					break;
 			}
 		}
 
-		return statement;
+		return node;
 	}
 
-	private static Statement? parseSequence(ref Parser parser, Statement firstStatement)
+	private static Node? parseSequence(ref Parser parser, Node firstNode)
 	{
 		var sequence = new Sequence()
 		{
 			items = {
-				new Sequence.Item { statement = firstStatement }
+				new Sequence.Item { node = firstNode }
 			}
 		};
 
@@ -255,14 +255,14 @@ public static class Compiler
 			sequence.items.Add(new Sequence.Item
 			{
 				token = separatorToken,
-				statement = nextStatement
+				node = nextStatement
 			});
 		}
 
 		return sequence;
 	}
 
-	private static void parseEnclosure(Context context, ref Parser parser)
+	private static void parseEnclosure(Scope scope, ref Parser parser)
 	{
 		if (parser.token.kind != Token.Kind.OpenBrace)
 		{
@@ -275,7 +275,7 @@ public static class Compiler
 		while (!parser.isDone && parser.token.kind != Token.Kind.CloseBrace)
 		{
 			var statement = parseStatement(ref parser);
-			if (statement != null) { context.add(statement); }
+			if (statement != null) { scope.add(statement); }
 		}
 
 		parser.readNextToken();
@@ -300,7 +300,7 @@ public static class Compiler
 		parser.readNextToken();
 	}
 
-	private static void parseFuncDefParameters(FuncDef funcDef, ref Parser parser)
+	private static void parseFuncDefParameters(FuncDefine funcDef, ref Parser parser)
 	{
 		if (parser.token.kind != Token.Kind.OpenParameter)
 		{
@@ -340,7 +340,7 @@ public static class Compiler
 
 	// ---
 
-	private static ParamDef? parseParameter(ref Parser parser)
+	private static Parammeter? parseParameter(ref Parser parser)
 	{
 		switch (parser.token.kind)
 		{
@@ -358,7 +358,7 @@ public static class Compiler
 		parser.readNextToken();
 
 		var typeName = parseTypeName(ref parser);
-		var parameter = new ParamDef(nameToken, typeName);
+		var parameter = new Parammeter(nameToken, typeName);
 
 		if (parser.token.kind == Token.Kind.CommaOpeartor)
 		{
@@ -388,17 +388,17 @@ public static class Compiler
 
 	// ---
 
-	private static Statement? parseWordOrSequence(ref Parser parser, Token? meToken, bool inSequence)
+	private static Node? parseWordOrSequence(ref Parser parser, Token? meToken, bool inSequence)
 	{
-		Statement? statement;
+		Node? node;
 		switch (parser.token.kind)
 		{
-			case Token.Kind.LowerCaseWord: statement = parseNameOrCall(ref parser); break;
-			case Token.Kind.UpperCaseWord: statement = parseTypeName(ref parser); break;
-			default: statement = null; break;
+			case Token.Kind.LowerCaseWord: node = parseNameOrCall(ref parser); break;
+			case Token.Kind.UpperCaseWord: node = parseTypeName(ref parser); break;
+			default: node = null; break;
 		}
 
-		if (statement == null)
+		if (node == null)
 		{
 			parseError(ref parser, "ICE - Unexpected word kind.");
 			return null;
@@ -406,11 +406,11 @@ public static class Compiler
 
 		if (!inSequence && parser.token.kind == Token.Kind.DotOperator)
 		{
-			var sequence = parseSequence(ref parser, statement);
-			if (sequence != null) { statement = sequence; }
+			var sequence = parseSequence(ref parser, node);
+			if (sequence != null) { node = sequence; }
 		}
 
-		return statement;
+		return node;
 	}
 
 	private static Token? parseDefMeToken(ref Parser parser)
@@ -437,7 +437,7 @@ public static class Compiler
 		return meToken;
 	}
 
-	private static Statement? parseAssignment(ref Parser parser)
+	private static Node? parseAssignment(ref Parser parser)
 	{
 		if (parser.token.kind == Token.Kind.EqualOperator)
 		{
@@ -450,12 +450,12 @@ public static class Compiler
 
 	// ---
 
-	private static VarDef? parseDefKeyword(ref Parser parser)
+	private static VarDefine? parseDefKeyword(ref Parser parser)
 	{
 		return parseVarKeyword(ref parser);
 	}
 
-	private static VarDef? parseVarKeyword(ref Parser parser)
+	private static VarDefine? parseVarKeyword(ref Parser parser)
 	{
 		var keyToken = parser.token;
 		if (keyToken.kind != Token.Kind.VarKeyword)
@@ -480,7 +480,7 @@ public static class Compiler
 		var typeName = parseTypeName(ref parser);
 		var assignment = parseAssignment(ref parser);
 
-		return new VarDef(keyToken, meToken, nameToken, typeName, assignment);
+		return new VarDefine(keyToken, meToken, nameToken, typeName, assignment);
 	}
 
 	private static Module? parseTheKeyword(ref Parser parser)
@@ -508,7 +508,7 @@ public static class Compiler
 				return null;
 		}
 
-		var existingModule = parser.source.context.modules?.FirstOrDefault(m => m.nameToken.isToken(nameToken));
+		var existingModule = parser.source.scope.modules?.FirstOrDefault(m => m.nameToken.isToken(nameToken));
 		if (existingModule != null)
 		{
 			parseError(ref parser, $"A definition of `{parser.token.toText()}` already exists.");
@@ -531,7 +531,7 @@ public static class Compiler
 		return module;
 	}
 
-	private static TypeDef? parseTypeKeyword(ref Parser parser)
+	private static TypeDefine? parseTypeKeyword(ref Parser parser)
 	{
 		var keyToken = parser.token;
 		if (keyToken.kind != Token.Kind.TypeKeyword)
@@ -552,7 +552,7 @@ public static class Compiler
 		parser.readNextToken();
 
 		var typeName = parseTypeName(ref parser);
-		var typeDef = new TypeDef(keyToken, null, nameToken, typeName);
+		var typeDef = new TypeDefine(keyToken, null, nameToken, typeName);
 
 		switch (parser.token.kind)
 		{
@@ -563,7 +563,7 @@ public static class Compiler
 		return typeDef;
 	}
 
-	private static Statement? parseFuncKeyword(ref Parser parser)
+	private static Node? parseFuncKeyword(ref Parser parser)
 	{
 		var keyToken = parser.token;
 		if (keyToken.kind != Token.Kind.FuncKeyword)
@@ -585,7 +585,7 @@ public static class Compiler
 
 		parser.readNextToken();
 
-		var funcDef = new FuncDef(keyToken, meToken, nameToken);
+		var funcDef = new FuncDefine(keyToken, meToken, nameToken);
 
 		parseFuncDefParameters(funcDef, ref parser);
 		funcDef.typeName = parseTypeName(ref parser);
@@ -594,7 +594,7 @@ public static class Compiler
 		return funcDef;
 	}
 
-	private static Statement? parseNameOrCall(ref Parser parser)
+	private static Node? parseNameOrCall(ref Parser parser)
 	{
 		switch (parser.token.kind)
 		{
@@ -652,7 +652,7 @@ public static class Compiler
 
 	// ---
 
-	private static Statement? parseIfAction(ref Parser parser)
+	private static Node? parseIfAction(ref Parser parser)
 	{
 		var ifAction = new IfAction(parser.token);
 
@@ -661,7 +661,7 @@ public static class Compiler
 		var condition = parseStatement(ref parser);
 		if (condition != null)
 		{
-			condition.context = ifAction;
+			condition.scope = ifAction;
 			ifAction.condition = condition;
 		}
 		else
@@ -677,7 +677,7 @@ public static class Compiler
 		return ifAction;
 	}
 
-	private static Statement? parseElseAction(ref Parser parser)
+	private static Node? parseElseAction(ref Parser parser)
 	{
 		var elseAction = new ElseAction(parser.token);
 
@@ -686,7 +686,7 @@ public static class Compiler
 		var condition = parseStatement(ref parser);
 		if (condition != null)
 		{
-			condition.context = elseAction;
+			condition.scope = elseAction;
 			elseAction.condition = condition;
 		}
 
@@ -700,20 +700,20 @@ public static class Compiler
 
 	// ---
 
-	private static Operator? parseOperator(ref Parser parser, Statement statementA)
+	private static Operator? parseOperator(ref Parser parser, Node nodeA)
 	{
 		var operatorToken = parser.token;
 
 		parser.readNextToken();
 
-		var statementB = parseStatement(ref parser);
-		if (statementB == null)
+		var nodeB = parseStatement(ref parser);
+		if (nodeB == null)
 		{
 			parseError(ref parser, "Invalid statement after operator.");
 			return null;
 		}
 
-		return new Operator(operatorToken, statementA, statementB);
+		return new Operator(operatorToken, nodeA, nodeB);
 	}
 
 	private static Literal parseLiteral(ref Parser parser)

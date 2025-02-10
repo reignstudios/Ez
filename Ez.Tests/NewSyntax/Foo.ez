@@ -1,4 +1,4 @@
-def Math {
+the Math {
 	func min() { }
 	func max() { }
 }
