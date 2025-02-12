@@ -225,7 +225,7 @@ public struct Builder
 				switch (item.token?.kind)
 				{
 					case Token.Kind.DotOperator: Console.Write('.'); break;
-					case Token.Kind.CommaOpeartor: Console.Write(','); break;
+					case Token.Kind.CommaOperator: Console.Write(','); break;
 				}
 			}
 			this.printStatement(item.node);

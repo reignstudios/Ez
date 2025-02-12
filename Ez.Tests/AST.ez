@@ -109,8 +109,8 @@ type FuncCall of Action
 
 type Operator of Action
 {
-	var me.parameterA Node
-	var me.parameterB Node?
+	var me.nodeLeft Node
+	var me.nodeRight Node?
 }
 
 # ---

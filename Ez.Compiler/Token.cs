@@ -47,7 +47,7 @@ public struct Token
 
 		// Operators
 		DotOperator,
-		CommaOpeartor,
+		CommaOperator,
 
 		ColonOperator,
 		EqualOperator,

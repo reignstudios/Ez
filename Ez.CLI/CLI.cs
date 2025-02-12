@@ -8,7 +8,7 @@ static class CLI
 {
 	static void Main(string[] args)
 	{
-		// Get command-line arguments for Ez source name.
+		// Print help if there's no arguments.
 		if (args.Length == 0)
 		{
 			Console.WriteLine("Ez Compiler - v0.1");
@@ -25,11 +25,14 @@ static class CLI
 			return;
 		}
 
-		var argPath = args[0];
-		Console.WriteLine($"Name - {argPath}");
-		Compiler.compile(argPath);
+		// Get command-line arguments for Ez source name.
+		var mainModuleName = args[0];
+		Console.WriteLine($"Main Module Name: '{mainModuleName}'");
+
+		// Compile from current direction with main-module name.
+		Compiler.compile(mainModuleName);
 		Compiler.parse();
-		Compiler.print();
+		Compiler.print(); // TEST
 	}
 
 	//static void Main(string[] args)
