@@ -1,4 +1,6 @@
-﻿namespace Ez.Compiler;
+﻿namespace Ez;
+
+using System;
 
 public struct Token
 {

@@ -1,7 +1,6 @@
-﻿namespace Ez.CLI;
+﻿namespace Ez;
 
 using System;
-using Ez.Compiler;
 //using Ez.Compiler_OLD.Compiler;
 
 static class CLI

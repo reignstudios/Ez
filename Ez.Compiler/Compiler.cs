@@ -1,7 +1,8 @@
-﻿namespace Ez.Compiler;
+﻿namespace Ez;
 
 using System;
 using System.IO;
+using System.Linq;
 using System.Collections.Generic;
 
 public static class Compiler
@@ -74,13 +75,13 @@ public static class Compiler
 		}
 	}
 
-	private static void loadSourceFile(HasModules context, string filePath, string[] pathSegments, int pathSegmentIndex)
+	private static void loadSourceFile(HasModules scope, string filePath, string[] pathSegments, int pathSegmentIndex)
 	{
 		// Recursively find and create Module definitions per filepath.
 
 		// Find or create the module for this segment.
 		var moduleName = pathSegments[pathSegmentIndex].Split('-')[0]; // Namespace by filename text BEFORE hypen.
-		var module = context.modules?.FirstOrDefault(m => m.nameToken.isText(moduleName));
+		var module = scope.modules?.FirstOrDefault(m => m.nameToken.isText(moduleName));
 		if (module == null)
 		{
 			var moduleNameSource = new Source(moduleName);
@@ -88,19 +89,51 @@ public static class Compiler
 			moduleNameToken.kind = Token.Kind.UpperCaseWord; // TODO: Detect lower-case/upper-case.
 			moduleNameToken.last = moduleName.Length;
 			module = new Module(null, null, moduleNameToken);
-			context.add(module);
+			scope.addNode(module);
 		}
 
 		var nextSegmentIndex = pathSegmentIndex + 1;
 		if (nextSegmentIndex >= pathSegments.Length)
 		{
-			var source = new SourceFile(filePath, File.ReadAllText(filePath), module);
-			module.addSource(source);
+			SourceScope moduleScope;
+			if (module.definition == null)
+			{
+				moduleScope = new SourceScope();
+				module.definition = moduleScope;
+			}
+			else if (module.definition is SourceScope ms)
+			{
+				moduleScope = ms;
+			}
+			else
+			{
+				Console.WriteLine("ERROR - loadSourceFile: Found module who's definition is NOT a ScourceScope.");
+				return;
+			}
+
+			var moduleSource = new SourceFile(filePath, File.ReadAllText(filePath), moduleScope);
+			moduleScope.addSource(moduleSource);
 		}
 		else
 		{
+			Scope moduleScope;
+			if (module.definition == null)
+			{
+				moduleScope = new Scope();
+				module.definition = moduleScope;
+			}
+			else if (module.definition is Scope ms)
+			{
+				moduleScope = ms;
+			}
+			else
+			{
+				Console.WriteLine("ERROR - loadSourceFile: Invalid module definition.");
+				return;
+			}
+
 			// Recursively process the next segment.
-			loadSourceFile(module, filePath, pathSegments, nextSegmentIndex);
+			loadSourceFile(moduleScope, filePath, pathSegments, nextSegmentIndex);
 		}
 	}
 
@@ -117,7 +150,7 @@ public static class Compiler
 			{
 				foreach (var module in package.modules)
 				{
-					parseDefineSources(module);
+					parseModule(module);
 				}
 			}
 		}
@@ -125,34 +158,47 @@ public static class Compiler
 		Console.WriteLine("!!!");
 	}
 
-	private static void parseDefineSources(SourceDefine define)
+	private static void parseModule(Module module)
 	{
 		Console.Write("  ");
-		define.nameToken.write();
+		module.nameToken.write();
 		Console.WriteLine();
 
 		// Parse all sources.
-		foreach (var source in define.sources)
+		if (module.definition is Scope moduleScope)
 		{
-			Console.WriteLine($"    `{source.path}`");
-
-			var parser = new Parser(source);
-			//var statements = new List<Statement>();
-			while (!parser.isDone)
+			if (module.definition is SourceScope moduleSourceScope)
 			{
-				var statement = parser.parseStatement();
-				if (statement != null) { define.add(statement); }
+				foreach (var source in moduleSourceScope.sourceFiles)
+				{
+					Console.WriteLine($"    `{source.path}`");
+
+					var parser = new Parser(source);
+					while (!parser.isDone)
+					{
+						var node = parser.parseNode();
+						if (node != null)
+						{
+							moduleSourceScope.addNode(node);
+						}
+					}
+				}
 			}
-			//define.setStatements(statements);
+
+			// Recursively parse sub modules.
+			if (moduleScope.modules != null)
+			{
+				foreach (var m in moduleScope.modules)
+				{
+					parseModule(m);
+				}
+			}
 		}
-
-		// Recursively parse sub modules.
-		if (define.modules != null)
+		else
 		{
-			foreach (var module in define.modules)
-			{
-				parseDefineSources(module);
-			}
+			Console.Write("ERROR - Failed to parse Module '");
+			module.nameToken.write();
+			Console.WriteLine("': Invalid definition.");
 		}
 	}
 
@@ -175,7 +221,7 @@ public static class Compiler
 		}
 	}
 
-	public static void printTabs(int tabCount)
+	internal static void printTabs(int tabCount)
 	{
 		for (int i = 0; i < tabCount; i++)
 		{

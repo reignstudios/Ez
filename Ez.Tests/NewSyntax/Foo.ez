@@ -10,7 +10,7 @@ type Person Thing { }
 type Laptop Mutual { }
 type World Common { }
 
-var me.body {
-	var me.pos Point
-	var me.size Number
-}
+# var me.body {
+	# var me.pos Point
+	# var me.size Number
+# }
