@@ -3,7 +3,7 @@
 using System;
 //using Ez.Compiler_OLD.Compiler;
 
-static class CLI
+static class Program
 {
 	static void Main(string[] args)
 	{
@@ -31,6 +31,7 @@ static class CLI
 		// Compile from current direction with main-module name.
 		Compiler.compile(mainModuleName);
 		Compiler.parse();
+		Compiler.resolve();
 		Compiler.print(); // TEST
 	}
 
@@ -40,7 +41,7 @@ static class CLI
 
 	//	if (args.Length == 0)
 	//	{
-	//		Console.WriteLine("Ez Compiler CLI - v1.0");
+	//		Console.WriteLine("Ez Compiler - v0.1");
 	//		Console.WriteLine("");
 	//		Console.WriteLine("Usage Example:");
 	//		Console.WriteLine(" $ Ez <Module> <Arguments>");

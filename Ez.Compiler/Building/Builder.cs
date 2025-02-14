@@ -4,6 +4,17 @@ using System;
 
 public struct Builder
 {
+	internal static void printTabs(int tabCount)
+	{
+		for (int i = 0; i < tabCount; i++)
+		{
+			//Console.Write('\t');
+			Console.Write("    ");
+		}
+	}
+
+	// ---
+
 	public void printPackage(Package package, int tabCount = 0)
 	{
 		Console.Write(package.name);
@@ -14,7 +25,7 @@ public struct Builder
 			tabCount++;
 			foreach (var module in package.modules)
 			{
-				Compiler.printTabs(tabCount);
+				printTabs(tabCount);
 				this.printModule(module, tabCount);
 				Console.WriteLine();
 			}
@@ -24,6 +35,28 @@ public struct Builder
 	}
 
 	// ---
+
+	public void printNode(Node node, int tabCount = 0)
+	{
+		if (node is Module module) this.printModule(module, tabCount);
+		else if (node is VarDefine varDef) this.printVarDef(varDef, tabCount);
+		else if (node is TypeDefine typeDef) this.printTypeDef(typeDef, tabCount);
+		else if (node is FuncDefine funcDef) this.printFuncDef(funcDef, tabCount);
+		else if (node is Parameter param) this.printFuncDefParameter(param);
+
+		else if (node is Call call) this.printCall(call);
+		else if (node is TypeName typeName) this.printTypeName(typeName);
+		else if (node is Name name) this.printName(name);
+
+		else if (node is Operator oper) this.printOperator(oper);
+
+		else if (node is Literal literal) this.printLiteral(literal);
+
+		else if (node is Sequence sequence) this.printSequence(sequence);
+
+		else if (node is IfAction ifAction) this.printIfAction(ifAction, tabCount);
+		else if (node is ElseAction elseAction) this.printElseAction(elseAction, tabCount);
+	}
 
 	public void printDefinition(Definition definition, int tabCount)
 	{
@@ -45,7 +78,7 @@ public struct Builder
 
 			this.printScope(scope, tabCount);
 
-			Compiler.printTabs(tabCount);
+			printTabs(tabCount);
 			Console.Write('}');
 		}
 	}
@@ -59,23 +92,23 @@ public struct Builder
 	public void printScope(Scope scope, int tabCount)
 	{
 		tabCount++;
-		foreach (var line in scope.lines)
+		foreach (var node in scope.nodes)
 		{
-			Compiler.printTabs(tabCount);
-			this.printNode(line.node, tabCount);
+			printTabs(tabCount);
+			this.printNode(node, tabCount);
 			Console.WriteLine();
 		}
 	}
 
 	public void printLocalScope(LocalScope scope, int tabCount)
 	{
-		if (scope.lines.Count > 0)
+		if (scope.nodes.Count > 0)
 		{
 			Console.WriteLine(" {");
 
 			this.printScope(scope, tabCount);
 
-			Compiler.printTabs(tabCount);
+			printTabs(tabCount);
 			Console.Write('}');
 		}
 		else
@@ -91,7 +124,7 @@ public struct Builder
 			tabCount++;
 			foreach (var source in scope.sourceFiles)
 			{
-				Compiler.printTabs(tabCount);
+				printTabs(tabCount);
 				Console.Write("# ");
 				Console.WriteLine(source.name);
 			}
@@ -100,14 +133,14 @@ public struct Builder
 
 	public void printSourceScope(SourceScope scope, int tabCount)
 	{
-		if (scope.lines.Count > 0 || scope.sourceFiles.Count > 0)
+		if (scope.nodes.Count > 0 || scope.sourceFiles.Count > 0)
 		{
 			Console.WriteLine(" {");
 
 			this.printSources(scope, tabCount);
 			this.printScope(scope, tabCount);
 
-			Compiler.printTabs(tabCount);
+			printTabs(tabCount);
 			Console.Write('}');
 		}
 		else
@@ -121,7 +154,8 @@ public struct Builder
 	public void printModule(Module module, int tabCount)
 	{
 		Console.Write("the ");
-		if (module.meToken != null) Console.Write("me.");
+
+		//if (module.meToken != null) Console.Write("me.");
 		module.nameToken.write();
 
 		if (module.definition != null)
@@ -133,8 +167,10 @@ public struct Builder
 	public void printTypeDef(TypeDefine typeDef, int tabCount)
 	{
 		Console.Write("type ");
+
 		if (typeDef.meToken != null) Console.Write("me.");
 		typeDef.nameToken.write();
+
 		if (typeDef.typeName != null)
 		{
 			Console.Write(' ');
@@ -151,8 +187,10 @@ public struct Builder
 	public void printFuncDef(FuncDefine funcDef, int tabCount)
 	{
 		Console.Write("func ");
+
 		if (funcDef.meToken != null) Console.Write("me.");
 		funcDef.nameToken.write();
+		
 		Console.Write('(');
 		if (funcDef.parameters != null)
 		{
@@ -163,21 +201,18 @@ public struct Builder
 			}
 		}
 		Console.Write(')');
+
 		if (funcDef.typeName != null)
 		{
 			Console.Write(' ');
 			//Console.Write(": ");
 			this.printTypeName(funcDef.typeName);
 		}
-		//Console.WriteLine(" {");
 
 		if (funcDef.definition != null)
 		{
 			this.printDefinition(funcDef.definition, tabCount);
 		}
-
-		//Compiler.printTabs(tabCount);
-		//Console.Write('}');
 	}
 
 	public void printVarDef(VarDefine varDef, int tabCount)
@@ -231,7 +266,7 @@ public struct Builder
 		}
 	}
 
-	public void printFuncDefParameter(FuncDefine.Parammeter parameter)
+	public void printFuncDefParameter(Parameter parameter)
 	{
 		parameter.nameToken.write();
 
@@ -246,13 +281,14 @@ public struct Builder
 	public void printCall(Call call)
 	{
 		this.printName(call);
+
 		Console.Write('(');
-		if (call.parameters != null)
+		if (call.arguments != null)
 		{
-			for (int i = 0; i < call.parameters.Count; ++i)
+			for (int i = 0; i < call.arguments.Count; ++i)
 			{
 				if (i != 0) Console.Write(", ");
-				this.printNode(call.parameters[i]);
+				this.printNode(call.arguments[i]);
 			}
 		}
 		Console.Write(')');
@@ -261,9 +297,11 @@ public struct Builder
 	public void printOperator(Operator oper)
 	{
 		this.printNode(oper.nodeA);
+		
 		Console.Write(' ');
 		oper.token.write();
 		Console.Write(' ');
+
 		this.printNode(oper.nodeB);
 	}
 
@@ -293,10 +331,10 @@ public struct Builder
 	public void printIfAction(IfAction ifAction, int tabCount)
 	{
 		Console.Write("if ");
+
 		if (ifAction.condition != null)
 		{
 			this.printNode(ifAction.condition);
-			Console.Write(' ');
 		}
 		
 		this.printLocalScope(ifAction.scope, tabCount);
@@ -305,34 +343,12 @@ public struct Builder
 	public void printElseAction(ElseAction elseAction, int tabCount)
 	{
 		Console.Write("else ");
+
 		if (elseAction.condition != null)
 		{
 			this.printNode(elseAction.condition);
-			Console.Write(' ');
 		}
 
 		this.printLocalScope(elseAction.scope, tabCount);
-	}
-
-	public void printNode(Node node, int tabCount = 0)
-	{
-		if (node is Module module) this.printModule(module, tabCount);
-		else if (node is VarDefine varDef) this.printVarDef(varDef, tabCount);
-		else if (node is TypeDefine typeDef) this.printTypeDef(typeDef, tabCount);
-		else if (node is FuncDefine funcDef) this.printFuncDef(funcDef, tabCount);
-		else if (node is FuncDefine.Parammeter param) this.printFuncDefParameter(param);
-
-		else if (node is Call call) this.printCall(call);
-		else if (node is TypeName typeName) this.printTypeName(typeName);
-		else if (node is Name name) this.printName(name);
-
-		else if (node is Operator oper) this.printOperator(oper);
-
-		else if (node is Literal literal) this.printLiteral(literal);
-
-		else if (node is Sequence sequence) this.printSequence(sequence);
-
-		else if (node is IfAction ifAction) this.printIfAction(ifAction, tabCount);
-		else if (node is ElseAction elseAction) this.printElseAction(elseAction, tabCount);
 	}
 }

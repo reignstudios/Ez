@@ -24,4 +24,11 @@ type Person Thing
 			b = 456 + 789
 		}
 	}
+	
+	func me.test()
+	{
+		var x Number
+		x.foo = 123
+		all.foo = 123
+	}
 }

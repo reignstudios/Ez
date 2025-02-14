@@ -51,7 +51,7 @@ public static class Compiler
 			for (int i = 0; i < packageFileNames.Length; i++)
 			{
 				var pathSegments = packageModuleNames[i].Split(Path.DirectorySeparatorChar);
-				loadSourceFile(package, packageFileNames[i], pathSegments, 0);
+				loadSourceFilesRecursive(package, packageFileNames[i], pathSegments, 0);
 			}
 
 			packages.Add(package);
@@ -75,21 +75,23 @@ public static class Compiler
 		}
 	}
 
-	private static void loadSourceFile(HasModules scope, string filePath, string[] pathSegments, int pathSegmentIndex)
+	private static void loadSourceFilesRecursive(HasModules hasModules, string filePath, string[] pathSegments, int pathSegmentIndex)
 	{
 		// Recursively find and create Module definitions per filepath.
 
+		var scope = (hasModules is Scope s) ? s : null;
+
 		// Find or create the module for this segment.
 		var moduleName = pathSegments[pathSegmentIndex].Split('-')[0]; // Namespace by filename text BEFORE hypen.
-		var module = scope.modules?.FirstOrDefault(m => m.nameToken.isText(moduleName));
+		var module = hasModules.modules?.FirstOrDefault(m => m.nameToken.isText(moduleName));
 		if (module == null)
 		{
 			var moduleNameSource = new Source(moduleName);
 			var moduleNameToken = new Token(moduleNameSource);
 			moduleNameToken.kind = Token.Kind.UpperCaseWord; // TODO: Detect lower-case/upper-case.
 			moduleNameToken.last = moduleName.Length;
-			module = new Module(null, null, moduleNameToken);
-			scope.addNode(module);
+			module = new Module(null, moduleNameToken, null);
+			hasModules.addNode(module);
 		}
 
 		var nextSegmentIndex = pathSegmentIndex + 1;
@@ -98,7 +100,7 @@ public static class Compiler
 			SourceScope moduleScope;
 			if (module.definition == null)
 			{
-				moduleScope = new SourceScope();
+				moduleScope = new SourceScope(scope);
 				module.definition = moduleScope;
 			}
 			else if (module.definition is SourceScope ms)
@@ -119,7 +121,7 @@ public static class Compiler
 			Scope moduleScope;
 			if (module.definition == null)
 			{
-				moduleScope = new Scope();
+				moduleScope = new Scope(scope);
 				module.definition = moduleScope;
 			}
 			else if (module.definition is Scope ms)
@@ -133,7 +135,7 @@ public static class Compiler
 			}
 
 			// Recursively process the next segment.
-			loadSourceFile(moduleScope, filePath, pathSegments, nextSegmentIndex);
+			loadSourceFilesRecursive(moduleScope, filePath, pathSegments, nextSegmentIndex);
 		}
 	}
 
@@ -141,7 +143,7 @@ public static class Compiler
 
 	public static void parse()
 	{
-		Console.WriteLine("...");
+		Console.WriteLine("...PARSING...");
 
 		foreach (var package in packages)
 		{
@@ -150,15 +152,15 @@ public static class Compiler
 			{
 				foreach (var module in package.modules)
 				{
-					parseModule(module);
+					parseModulesRecursive(module);
 				}
 			}
 		}
 
-		Console.WriteLine("!!!");
+		Console.WriteLine("---");
 	}
 
-	private static void parseModule(Module module)
+	private static void parseModulesRecursive(Module module)
 	{
 		Console.Write("  ");
 		module.nameToken.write();
@@ -176,11 +178,8 @@ public static class Compiler
 					var parser = new Parser(source);
 					while (!parser.isDone)
 					{
-						var node = parser.parseNode();
-						if (node != null)
-						{
-							moduleSourceScope.addNode(node);
-						}
+						var node = parser.parseNode(moduleScope);
+						if (node != null) moduleSourceScope.addNode(node);
 					}
 				}
 			}
@@ -190,7 +189,7 @@ public static class Compiler
 			{
 				foreach (var m in moduleScope.modules)
 				{
-					parseModule(m);
+					parseModulesRecursive(m);
 				}
 			}
 		}
@@ -200,6 +199,27 @@ public static class Compiler
 			module.nameToken.write();
 			Console.WriteLine("': Invalid definition.");
 		}
+	}
+
+	// ---
+
+	public static void resolve()
+	{
+		Console.WriteLine("...RESOLVING...");
+
+		foreach (var package in packages)
+		{
+			Console.WriteLine(package.name);
+			if (package.modules != null)
+			{
+				foreach (var module in package.modules)
+				{
+					module.resolve(null);
+				}
+			}
+		}
+
+		Console.WriteLine("---");
 	}
 
 	// ---
@@ -218,15 +238,6 @@ public static class Compiler
 			Console.Write("MainModule is ");
 			mainModule.nameToken.write();
 			Console.WriteLine();
-		}
-	}
-
-	internal static void printTabs(int tabCount)
-	{
-		for (int i = 0; i < tabCount; i++)
-		{
-			//Console.Write('\t');
-			Console.Write("    ");
 		}
 	}
 }

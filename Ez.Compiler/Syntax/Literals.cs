@@ -11,7 +11,7 @@ public class Literal : Node
 		this.token = token;
 	}
 
-	public override void resolve(Node? context)
+	public override void resolve(Scope? scope, bool lookUp = true)
 	{
 		Console.WriteLine("Resolve Literal");
 	}

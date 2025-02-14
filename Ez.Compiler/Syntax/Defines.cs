@@ -8,7 +8,7 @@ using System.Collections.Generic;
 
 public abstract class Definition
 {
-	public abstract void resolve(Node? context);
+	public abstract void resolve(Scope? scope);
 
 	public abstract Module? resolveModule(Token nameToken);
 	public abstract TypeDefine? resolveTypeDefine(Token nameToken);
@@ -27,9 +27,10 @@ public class Assignment : Definition
 		this.node = node;
 	}
 
-	public override void resolve(Node? context)
+	public override void resolve(Scope? scope)
 	{
-		Console.WriteLine("Resolve Assignment");
+		//Console.WriteLine("Resolve Assignment");
+		node.resolve(scope);
 	}
 
 	public override Module? resolveModule(Token nameToken)
@@ -55,44 +56,30 @@ public class Assignment : Definition
 
 public class Scope : Definition, HasModules
 {
-	public List<Line> lines;
+	public Scope? scope;
+
+	public List<Node> nodes;
 	public List<Module>? modules { get; private set; } // !
 	public List<TypeDefine>? typeDefines { get; private set; } // !
 	public List<FuncDefine>? funcDefines { get; private set; } // !
 	public List<VarDefine>? varDefines { get; private set; } // !
 
-	public struct Line
+	public Scope(Scope? scope)
 	{
-		public Node node;
-		public int index;
-	}
-
-	public Scope()
-	{
-		this.lines = new List<Line>();
+		this.scope = scope;
+		this.nodes = new List<Node>();
 	}
 
 	// ---
 
 	public void addNode(Node node)
 	{
-		this.addLine(node);
+		this.nodes.Add(node);
 
 		if (node is Module module) { this.addModule(module); }
 		else if (node is TypeDefine typeDef) { this.addTypeDef(typeDef); }
 		else if (node is FuncDefine funcDef) { this.addFuncDef(funcDef); }
 		else if (node is VarDefine varDef) { this.addVarDef(varDef); }
-	}
-
-	private void addLine(Node node)
-	{
-		if (this.lines == null) this.lines = new List<Line>();
-
-		var line = new Line();
-		line.node = node;
-		line.index = this.lines.Count;
-
-		this.lines.Add(line);
 	}
 
 	private void addModule(Module module)
@@ -120,6 +107,74 @@ public class Scope : Definition, HasModules
 	}
 
 	// ---
+
+	public KeyType? resolveName(Name name, bool lookUp = false)
+	{
+		KeyType? result = null;
+
+		if (this.modules != null)
+		{
+			foreach (var module in this.modules)
+			{
+				if (module.nameToken.isToken(name.token))
+				{
+					result = module;
+					break;
+				}
+			}
+		}
+
+		if (result == null && this.typeDefines != null)
+		{
+			foreach (var typeDefine in this.typeDefines)
+			{
+				if (typeDefine.nameToken.isToken(name.token))
+				{
+					result = typeDefine;
+					break;
+				}
+			}
+		}
+
+		if (result == null && this.funcDefines != null)
+		{
+			foreach (var funcDefine in this.funcDefines)
+			{
+				if (funcDefine.nameToken.isToken(name.token))
+				{
+					result = funcDefine;
+					break;
+				}
+			}
+		}
+
+		if (result == null && this.varDefines != null)
+		{
+			foreach (var varDefine in this.varDefines)
+			{
+				//Console.WriteLine();
+				//Console.Write(" > ");
+				//varDefine.nameToken.write();
+				//Console.Write(' ');
+				//name.token.write();
+				//Console.WriteLine();
+
+				if (varDefine.nameToken.isToken(name.token))
+				{
+					result = varDefine;
+					break;
+				}
+			}
+		}
+
+		if (result != null) return result;
+		else if (lookUp && this.scope != null)
+		{
+			//Console.WriteLine("^");
+			return this.scope.resolveName(name, lookUp);
+		}
+		else return null;
+	}
 
 	public override Module? resolveModule(Token nameToken)
 	{
@@ -151,9 +206,13 @@ public class Scope : Definition, HasModules
 
 	// ---
 
-	public override void resolve(Node? context)
+	public override void resolve(Scope? scope)
 	{
-		Console.WriteLine("Resolve Scope");
+		//Console.WriteLine("Resolve Scope");
+		foreach (var node in this.nodes)
+		{
+			node.resolve(this); // NOTE: Pass in self as scope instead of incoming parameter.
+		}
 	}
 }
 
@@ -162,23 +221,23 @@ public class LocalScope : Scope
 	public Token openToken;
 	public Token closeToken;
 
-	public LocalScope(/*Token openToken, Token closeToken*/) : base()
+	public LocalScope(Scope? scope/*Token openToken, Token closeToken*/) : base(scope)
 	{
 		//this.openToken = openToken;
 		//this.closeToken = closeToken;
 	}
 
-	public override void resolve(Node? context)
-	{
-		Console.WriteLine("Resolve LocalScope");
-	}
+	//public override void resolve(Scope? scope)
+	//{
+	//	Console.WriteLine("Resolve LocalScope");
+	//}
 }
 
 public class SourceScope : Scope
 {
 	public List<SourceFile> sourceFiles;
 
-	public SourceScope() : base()
+	public SourceScope(Scope? scope) : base(scope)
 	{
 		this.sourceFiles = new List<SourceFile>();
 	}
@@ -188,161 +247,135 @@ public class SourceScope : Scope
 		this.sourceFiles.Add(source);
 	}
 
-	public override void resolve(Node? context)
-	{
-		Console.WriteLine("Resolve SourceScope");
-	}
+	//public override void resolve(Scope? scope)
+	//{
+	//	Console.WriteLine("Resolve SourceScope");
+	//}
 }
 
 // ---
 
-public abstract class KeyDefine : Node
+public abstract class KeyType : Node
 {
 	public Token? keyToken;
-	public Token? meToken;
 	public Token nameToken;
-	public TypeName? typeName;
 	public Definition? definition;
 
-	public KeyDefine(Token? keyToken, Token? meToken, Token nameToken) : base()
+	public KeyType(Token? keyToken, Token nameToken, Definition? definition) : base()
 	{
 		this.keyToken = keyToken;
-		this.meToken = meToken;
 		this.nameToken = nameToken;
+		this.definition = definition;
+	}
+
+	public override void resolve(Scope? scope, bool lookUp = true)
+	{
+		if (definition != null)
+		{
+			definition.resolve(scope);
+		}
 	}
 }
 
-//public class KeyDefine : Node
-//{
-//	public Token? keyToken;
-//	public Token? meToken;
-//	public Name? name;
-//	public Node? typeNode;
-//	public Node? assignment;
-
-//	public struct Name
-//	{
-//		public Token token;
-//		//public Parameters parameters;
-//	}
-//}
-
-// ---
-
-//public abstract class ScopeDefine : Scope
-//{
-//	public Token? keyToken { get; private set; }
-//	public Token? meToken { get; private set; }
-//	public Token nameToken { get; private set; }
-
-//	public ScopeDefine(Token? keyToken, Token? meToken, Token nameToken) : base()
-//	{
-//		this.keyToken = keyToken;
-//		this.meToken = meToken;
-//		this.nameToken = nameToken;
-//	}
-//}
-
-//public abstract class SourceDefine : SourceScope
-//{
-//	public Token? keyToken { get; private set; }
-//	public Token? meToken { get; private set; }
-//	public Token nameToken { get; private set; }
-
-//	public SourceDefine(Token? keyToken, Token? meToken, Token nameToken) : base()
-//	{
-//		this.keyToken = keyToken;
-//		this.meToken = meToken;
-//		this.nameToken = nameToken;
-//	}
-//}
-
-// ---
-
-public class Module : KeyDefine//SourceDefine
+public abstract class KeyDefine : KeyType
 {
-	public Module(Token? keyToken, Token? meToken, Token nameToken) : base(keyToken, meToken, nameToken)
-	{ }
+	public Token? meToken;
+	public TypeName? typeName;
 
-	public override void resolve(Node? context)
+	public KeyDefine(Token? keyToken, Token? meToken, Token nameToken, TypeName? TypeName, Definition? definition) : base(keyToken, nameToken, definition)
 	{
-		Console.WriteLine("Resolve Module");
-	}
-}
-
-public class TypeDefine : KeyDefine//SourceDefine
-{
-	//public TypeName? typeName;
-
-	public TypeDefine(Token? keyToken, Token? meToken, Token nameToken, TypeName? TypeName) : base(keyToken, meToken, nameToken)
-	{
+		this.meToken = meToken;
 		this.typeName = TypeName;
 	}
 
-	public override void resolve(Node? context)
+	public override void resolve(Scope? scope, bool lookUp = true)
 	{
-		Console.WriteLine("Resolve TypeDefine");
+		if (this.typeName != null)
+		{
+			this.typeName.resolve(scope);
+		}
+
+		base.resolve(scope);
 	}
 }
 
-public class FuncDefine : KeyDefine//ScopeDefine
+public class Module : KeyType
 {
-	public List<Parammeter>? parameters;
-	//public TypeName? typeName;
+	public Module(Token? keyToken, Token nameToken, Definition? definition) : base(keyToken, nameToken, definition)
+	{ }
 
-	public FuncDefine(Token? keyToken, Token? meToken, Token nameToken) : base(keyToken, meToken, nameToken)
+	public override void resolve(Scope? scope, bool lookUp = true)
 	{
+		//Console.WriteLine("Resolve Module");
+		base.resolve(scope);
+	}
+}
+
+public class TypeDefine : KeyDefine
+{
+	public TypeDefine(Token? keyToken, Token? meToken, Token nameToken, TypeName? typeName, Definition? definition) : base(keyToken, meToken, nameToken, typeName, definition)
+	{
+		
 	}
 
-	public void addParameter(Parammeter parameter)
+	public override void resolve(Scope? scope, bool lookUp = true)
 	{
-		if (this.parameters == null) this.parameters = new List<Parammeter>();
+		//Console.WriteLine("Resolve TypeDefine");
+		base.resolve(scope);
+	}
+}
 
-		//parameter.scope = this;
-		//parameter.index = parameters.Count;
+public class FuncDefine : KeyDefine
+{
+	public List<Parameter>? parameters;
 
-		this.parameters.Add(parameter);
+	public FuncDefine(Token? keyToken, Token? meToken, Token nameToken, TypeName? typeName, List<Parameter>? parameters, Definition? definition) : base(keyToken, meToken, nameToken, typeName, definition)
+	{
+		this.parameters = parameters;
 	}
 
-	public override void resolve(Node? context)
+	public override void resolve(Scope? scope, bool lookUp = true)
 	{
-		Console.WriteLine("Resolve FuncDefine");
-	}
+		//Console.WriteLine("Resolve FuncDefine");
 
-	// ---
-
-	public class Parammeter : Node
-	{
-		public Token nameToken;
-		public TypeName? typeName;
-		//public Node? assignment; // TODO: Default assignments.
-
-		public Parammeter(Token nameToken, TypeName? typeName)
+		if (this.parameters != null)
 		{
-			this.nameToken = nameToken;
-			this.typeName = typeName;
+			foreach (var param in this.parameters)
+			{
+				param.resolve(scope);
+			}
 		}
 
-		public override void resolve(Node? context)
-		{
-			Console.WriteLine("Resolve Parameter");
-		}
+		base.resolve(scope);
 	}
 }
 
 public class VarDefine : KeyDefine
 {
-	//public TypeName? typeName;
-	//public Node? assignment; // TODO: Make all Definitions have an `assignment` Statement which replaces the current `statements` design.
-
-	public VarDefine(Token? keyToken, Token? meToken, Token nameToken, TypeName? TypeName, Definition? definition) : base(keyToken, meToken, nameToken)
+	public VarDefine(Token? keyToken, Token? meToken, Token nameToken, TypeName? typeName, Definition? definition) : base(keyToken, meToken, nameToken, typeName, definition)
 	{
-		this.typeName = TypeName;
-		this.definition = definition;
 	}
 
-	public override void resolve(Node? context)
+	public override void resolve(Scope? scope, bool lookUp = true)
 	{
-		Console.WriteLine("Resolve VarDefine");
+		//Console.WriteLine("Resolve VarDefine");
+		base.resolve(scope);
+	}
+}
+
+public class Parameter : Node
+{
+	public Token nameToken;
+	public TypeName? typeName;
+
+	public Parameter(Token nameToken, TypeName? typeName)
+	{
+		this.nameToken = nameToken;
+		this.typeName = typeName;
+	}
+
+	public override void resolve(Scope? scope, bool lookUp = true)
+	{
+		Console.WriteLine("Resolve Parameter");
 	}
 }
