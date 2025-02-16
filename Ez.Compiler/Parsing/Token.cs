@@ -193,39 +193,42 @@ public struct Token
 	{
 		foreach (var k in kindSet)
 		{
-			if (k == this.kind)
-			{
-				return true;
-			}
+			if (k == this.kind) return true;
 		}
 		return false;
 	}
 
-	public bool isText(string word)
-	{
-		if (this.length != word.Length) { return false; }
-
-		var tokenSpan = this.source.text.AsSpan(this.index, this.length);
-		for (int i = 0; i < tokenSpan.Length; ++i)
-		{
-			if (tokenSpan[i] != word[i]) { return false; }
-		}
-
-		return true;
-	}
-
 	public bool isToken(Token token)
 	{
-		//if (this.source != token.source) { return false; }
-		//if (this.index != token.index) { return false; }
-		//if (this.last != token.last) { return false; }
-		if (this.length != token.length) { return false; }
+		if (this.kind != token.kind) return false;
+		if (this.index != token.index) return false;
+		if (this.last != token.last) return false;
+		if (this.source != token.source) return false;
+		return this.isText(token);
+	}
+
+	public bool isText(Token token)
+	{
+		if (this.length != token.length) return false;
 
 		var thisSpan = this.source.text.AsSpan(this.index, this.length);
 		var tokenSpan = token.source.text.AsSpan(token.index, token.length);
 		for (int i = 0; i < tokenSpan.Length; ++i)
 		{
-			if (thisSpan[i] != tokenSpan[i]) { return false; }
+			if (thisSpan[i] != tokenSpan[i]) return false;
+		}
+
+		return true;
+	}
+
+	public bool isText(string word)
+	{
+		if (this.length != word.Length) return false;
+
+		var tokenSpan = this.source.text.AsSpan(this.index, this.length);
+		for (int i = 0; i < tokenSpan.Length; ++i)
+		{
+			if (tokenSpan[i] != word[i]) return false;
 		}
 
 		return true;
@@ -235,6 +238,8 @@ public struct Token
 	{
 		return this.source.text.Substring(this.index, this.length);
 	}
+
+	// ---
 
 	public void write()
 	{

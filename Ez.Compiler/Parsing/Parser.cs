@@ -393,8 +393,6 @@ public struct Parser
 
 		switch (this.token.kind)
 		{
-			//case Token.Kind.MeKeyword: statement = this.parseMeKeyword(); break;
-
 			case Token.Kind.DefKeyword: node = this.parseDefKeyword(scope); break;
 			case Token.Kind.VarKeyword: node = this.parseVarKeyword(scope); break;
 			case Token.Kind.TheKeyword: node = this.parseTheKeyword(scope); break;
@@ -405,6 +403,7 @@ public struct Parser
 			case Token.Kind.IfKeyword: node = this.parseIfAction(scope); break;
 			case Token.Kind.ElseKeyword: node = this.parseElseAction(scope); break;
 
+			case Token.Kind.MeKeyword:
 			case Token.Kind.LowerCaseWord:
 			case Token.Kind.UpperCaseWord:
 				node = this.parseWordOrSequence(scope, null, inSequence);
@@ -447,6 +446,7 @@ public struct Parser
 		Node? node;
 		switch (this.token.kind)
 		{
+			case Token.Kind.MeKeyword:
 			case Token.Kind.LowerCaseWord: node = this.parseNameOrCall(scope); break;
 			case Token.Kind.UpperCaseWord: node = this.parseTypeName(); break;
 			default: node = null; break;
@@ -584,7 +584,7 @@ public struct Parser
 		return arguments;
 	}
 
-	private List<Parameter>? parseFuncParameters()
+	private List<Parameter>? parseFuncParameters(Scope? scope)
 	{
 		if (this.token.kind != Token.Kind.OpenParameter) return null;
 
@@ -593,7 +593,7 @@ public struct Parser
 		var parameters = new List<Parameter>();
 		while (!this.isDone && this.token.kind != Token.Kind.CloseParameter)
 		{
-			var parameter = this.parseFuncParameter();
+			var parameter = this.parseFuncParameter(scope);
 			if (parameter != null) { parameters.Add(parameter); }
 		}
 
@@ -604,7 +604,7 @@ public struct Parser
 
 	// ---
 
-	private Parameter? parseFuncParameter()
+	private Parameter? parseFuncParameter(Scope? scope)
 	{
 		switch (this.token.kind)
 		{
@@ -622,7 +622,7 @@ public struct Parser
 		this.readNextToken();
 
 		var typeName = this.parseTypeName();
-		var parameter = new Parameter(nameToken, typeName);
+		var parameter = new Parameter(scope, nameToken, typeName);
 
 		if (this.token.kind == Token.Kind.CommaOperator)
 		{
@@ -702,7 +702,10 @@ public struct Parser
 		var typeName = this.parseTypeName();
 		var definition = this.parseDefinition(scope);
 
-		return new VarDefine(keyToken, meToken, nameToken, typeName, definition);
+		var varDefine = new VarDefine(scope, keyToken, meToken, nameToken, typeName, definition);
+		if (definition != null && definition is Scope defScope) defScope.owner = varDefine;
+
+		return varDefine;
 	}
 
 	private Module? parseTheKeyword(Scope? scope)
@@ -728,7 +731,7 @@ public struct Parser
 				return null;
 		}
 
-		var existingModule = this.source.scope.modules?.FirstOrDefault(m => m.nameToken.isToken(nameToken));
+		var existingModule = this.source.scope.modules?.FirstOrDefault(m => m.nameToken.isText(nameToken));
 		if (existingModule != null)
 		{
 			this.printError($"A definition of `{this.token.toText()}` already exists.");
@@ -736,10 +739,14 @@ public struct Parser
 
 		this.readNextToken();
 
+		var typeName = this.parseTypeName();
 		var definition = this.parseDefinition(scope);
 
-		return new Module(keyToken, nameToken, definition);
-		//return (existingModule != null) ? existingModule : new Module(keyToken, nameToken, definition);
+		var module = new Module(scope, keyToken, null, nameToken, typeName, definition);
+		//var module = (existingModule != null) ? existingModule : new Module(keyToken, nameToken, definition);
+		if (definition != null && definition is Scope defScope) defScope.owner = module;
+
+		return module;
 	}
 
 	private TypeDefine? parseTypeKeyword(Scope? scope)
@@ -765,7 +772,10 @@ public struct Parser
 		var typeName = this.parseTypeName();
 		var definition = this.parseDefinition(scope);
 
-		return new TypeDefine(keyToken, null, nameToken, typeName, definition);
+		var typeDefine = new TypeDefine(scope, keyToken, null, nameToken, typeName, definition);
+		if (definition != null && definition is Scope defScope) defScope.owner = typeDefine;
+
+		return typeDefine;
 	}
 
 	private Node? parseFuncKeyword(Scope? scope)
@@ -790,11 +800,14 @@ public struct Parser
 
 		this.readNextToken();
 
-		var parameters = this.parseFuncParameters();
+		var parameters = this.parseFuncParameters(scope);
 		var typeName = this.parseTypeName();
 		var definition = this.parseDefinition(scope);
 
-		return new FuncDefine(keyToken, meToken, nameToken, typeName, parameters, definition);
+		var funcDefine = new FuncDefine(scope, keyToken, meToken, nameToken, typeName, parameters, definition);
+		if (definition != null && definition is Scope defScope) defScope.owner = funcDefine;
+
+		return funcDefine;
 	}
 
 	// ---
@@ -803,6 +816,7 @@ public struct Parser
 	{
 		switch (this.token.kind)
 		{
+			case Token.Kind.MeKeyword:
 			case Token.Kind.LowerCaseWord:
 			case Token.Kind.UpperCaseWord:
 				break;
@@ -877,7 +891,10 @@ public struct Parser
 			return null;
 		}
 
-		return new IfAction(keyToken, condition, localScope);
+		var ifAction = new IfAction(keyToken, condition, localScope);
+		if (localScope != null) localScope.owner = ifAction;
+
+		return ifAction;
 	}
 
 	private ElseAction? parseElseAction(Scope? scope)
@@ -896,7 +913,10 @@ public struct Parser
 			return null;
 		}
 
-		return new ElseAction(keyToken, condition, localScope);
+		var elseAction = new ElseAction(keyToken, condition, localScope);
+		if (localScope != null) localScope.owner = elseAction;
+
+		return elseAction;
 	}
 
 	// ---

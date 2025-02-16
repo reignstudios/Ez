@@ -2,11 +2,6 @@
 
 using System;
 
-public interface IConditionAction
-{
-	public Node? condition { get; }
-}
-
 public abstract class KeyAction : Node
 {
 	public Token token;
@@ -18,13 +13,13 @@ public abstract class KeyAction : Node
 		this.scope = scope;
 	}
 
-	public override void resolve(Scope? scope, bool lookUp = true)
+	public override void resolve(Scope? scope, Scope? subScope)
 	{
-		this.scope.resolve(scope);
+		this.scope.resolve(scope, null);
 	}
 }
 
-public class IfAction : KeyAction, IConditionAction
+public class IfAction : KeyAction
 {
 	public Node? condition { get; set; }
 
@@ -33,14 +28,14 @@ public class IfAction : KeyAction, IConditionAction
 		this.condition = condition;
 	}
 
-	public override void resolve(Scope? scope, bool lookUp = true)
+	public override void resolve(Scope? scope, Scope? subScope)
 	{
-		Console.WriteLine("Resolve IfAction");
-		base.resolve(scope);
+		this.condition?.resolve(scope, null);
+		base.resolve(scope, null);
 	}
 }
 
-public class ElseAction : KeyAction, IConditionAction
+public class ElseAction : KeyAction
 {
 	public Node? condition { get; set; }
 
@@ -49,9 +44,9 @@ public class ElseAction : KeyAction, IConditionAction
 		this.condition = condition;
 	}
 
-	public override void resolve(Scope? scope, bool lookUp = true)
+	public override void resolve(Scope? scope, Scope? subScope)
 	{
-		Console.WriteLine("Resolve ElseAction");
-		base.resolve(scope);
+		this.condition?.resolve(scope, null);
+		base.resolve(scope, null);
 	}
 }

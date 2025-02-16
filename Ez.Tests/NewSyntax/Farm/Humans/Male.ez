@@ -1,4 +1,13 @@
-type Person Thing
+the IO {
+	func print(message Text) {}
+}
+
+type Text {}
+type Years {}
+type Number {}
+type List {}
+
+type Person
 {
 	var me.name Text = "Unknown"
 	var me.age Years = 0
@@ -11,24 +20,30 @@ type Person Thing
 	func me.greet()
 	{
 		IO.print("Hi, I'm `me.name`. I'm `me.age` years old.")
-		if child { IO.print("I have a child `me.child.name`.") }
-		if friend { IO.print("I'm friends with `me.friend.name`.") }
+		if me.child { IO.print("I have a child `me.child.name`.") }
+		if me.friend { IO.print("I'm friends with `me.friend.name`.") }
 	}
 	
-	func me.test(foo Bar, cat Dog?)
-	{
-		Foo.bar.cat().dog()
-		if foo.bar() { bar().Foo.blah("bob") }
-		if dog.name = "Oscar" {
-			a = foo.bar(yes, "no", bob.dole).cat + 123
-			b = 456 + 789
-		}
-	}
+	#func me.test(foo Bar, cat Dog?)
+	#{
+	#	Foo.bar.cat().dog()
+	#	if foo.bar() { bar().Foo.blah("bob") }
+	#	if dog.name = "Oscar" {
+	#		a = foo.bar(yes, "no", bob.dole).cat + 123
+	#		b = 456 + 789
+	#	}
+	#}
 	
-	func me.test()
-	{
-		var x Number
-		x.foo = 123
-		all.foo = 123
+	#func me.test()
+	#{
+	#	all.foo = 123
+	#}
+}
+
+type Foo {
+	var me.bob Person
+	func me.blah() {
+		me.bob.friend.name = "bob"
+		IO.print(me.bob.friend.name)
 	}
 }

@@ -3,14 +3,16 @@ the Math {
 	func max() { }
 }
 
-type Color Enum { }
-type Point Data { }
-type Pencil Owned { }
-type Person Thing { }
-type Laptop Mutual { }
-type World Common { }
+type Color {}
+type Point {}
+type Pencil {}
+type Person {}
+type Laptop {}
+type World {}
 
-# var me.body {
-	# var me.pos Point
-	# var me.size Number
-# }
+type Number {}
+
+var me.body {
+	var me.pos Point
+	var me.size Number
+}

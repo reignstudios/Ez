@@ -39,10 +39,10 @@ public struct Builder
 	public void printNode(Node node, int tabCount = 0)
 	{
 		if (node is Module module) this.printModule(module, tabCount);
-		else if (node is VarDefine varDef) this.printVarDef(varDef, tabCount);
-		else if (node is TypeDefine typeDef) this.printTypeDef(typeDef, tabCount);
-		else if (node is FuncDefine funcDef) this.printFuncDef(funcDef, tabCount);
-		else if (node is Parameter param) this.printFuncDefParameter(param);
+		else if (node is VarDefine varDef) this.printVarDefine(varDef, tabCount);
+		else if (node is TypeDefine typeDef) this.printTypeDefine(typeDef, tabCount);
+		else if (node is FuncDefine funcDef) this.printFuncDefine(funcDef, tabCount);
+		else if (node is Parameter param) this.printParameter(param);
 
 		else if (node is Call call) this.printCall(call);
 		else if (node is TypeName typeName) this.printTypeName(typeName);
@@ -164,7 +164,7 @@ public struct Builder
 		}
 	}
 
-	public void printTypeDef(TypeDefine typeDef, int tabCount)
+	public void printTypeDefine(TypeDefine typeDef, int tabCount)
 	{
 		Console.Write("type ");
 
@@ -184,7 +184,7 @@ public struct Builder
 		}
 	}
 
-	public void printFuncDef(FuncDefine funcDef, int tabCount)
+	public void printFuncDefine(FuncDefine funcDef, int tabCount)
 	{
 		Console.Write("func ");
 
@@ -197,7 +197,7 @@ public struct Builder
 			for (int i = 0; i < funcDef.parameters.Count; ++i)
 			{
 				if (i != 0) Console.Write(", ");
-				this.printFuncDefParameter(funcDef.parameters[i]);
+				this.printParameter(funcDef.parameters[i]);
 			}
 		}
 		Console.Write(')');
@@ -215,7 +215,7 @@ public struct Builder
 		}
 	}
 
-	public void printVarDef(VarDefine varDef, int tabCount)
+	public void printVarDefine(VarDefine varDef, int tabCount)
 	{
 		Console.Write("var ");
 
@@ -235,9 +235,37 @@ public struct Builder
 		}
 	}
 
+	public void printParameter(Parameter parameter)
+	{
+		parameter.nameToken.write();
+
+		if (parameter.typeName != null)
+		{
+			Console.Write(' ');
+			//Console.Write(": ");
+			this.printTypeName(parameter.typeName);
+		}
+	}
+
 	public void printName(Name name)
 	{
-		name.token.write();
+		if (name.define != null)
+		{
+			if (name is TypeName)
+			{
+				name.define.writePath('_');
+			}
+			else
+			{
+				name.define.nameToken.write();
+			}
+		}
+		else
+		{
+			Console.Write('`');
+			name.token.write();
+			Console.Write('`');
+		}
 	}
 
 	public void printTypeName(TypeName typeName)
@@ -263,18 +291,6 @@ public struct Builder
 				case Token.Kind.QuestionMark: Console.Write("?"); break;
 				case Token.Kind.ExclamationMark: Console.Write("!"); break;
 			}
-		}
-	}
-
-	public void printFuncDefParameter(Parameter parameter)
-	{
-		parameter.nameToken.write();
-
-		if (parameter.typeName != null)
-		{
-			Console.Write(' ');
-			//Console.Write(": ");
-			this.printTypeName(parameter.typeName);
 		}
 	}
 

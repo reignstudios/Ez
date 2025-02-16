@@ -1,10 +1,10 @@
-var isFast Bool = YES
-var isSuperFast Bool = NO
+var isFast Bool = true
+var isSuperFast Bool = false
 
-var canRun Bool = TRUE
-var canSwim Bool = FALSE
+var canRun Bool = true
+var canSwim Bool = false
 
-var collar Bool = ON
-var leash Bool = OFF
+var collar Bool = true
+var leash Bool = false
 
-var owner Person! = NONE
+var owner Bool! = none

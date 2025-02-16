@@ -90,7 +90,7 @@ public static class Compiler
 			var moduleNameToken = new Token(moduleNameSource);
 			moduleNameToken.kind = Token.Kind.UpperCaseWord; // TODO: Detect lower-case/upper-case.
 			moduleNameToken.last = moduleName.Length;
-			module = new Module(null, moduleNameToken, null);
+			module = new Module(scope, null, null, moduleNameToken, null, null);
 			hasModules.addNode(module);
 		}
 
@@ -101,6 +101,7 @@ public static class Compiler
 			if (module.definition == null)
 			{
 				moduleScope = new SourceScope(scope);
+				moduleScope.owner = module;
 				module.definition = moduleScope;
 			}
 			else if (module.definition is SourceScope ms)
@@ -121,7 +122,8 @@ public static class Compiler
 			Scope moduleScope;
 			if (module.definition == null)
 			{
-				moduleScope = new Scope(scope);
+				moduleScope = new Scope();//(scope);
+				moduleScope.owner = module;
 				module.definition = moduleScope;
 			}
 			else if (module.definition is Scope ms)
@@ -214,7 +216,7 @@ public static class Compiler
 			{
 				foreach (var module in package.modules)
 				{
-					module.resolve(null);
+					module.resolve(null, null);
 				}
 			}
 		}

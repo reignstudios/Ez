@@ -7,14 +7,11 @@ using System.Collections.Generic;
 
 public abstract class Node
 {
-	//public Scope? scope; // !
-	//public int index = -1;
-
 	public Node()
 	{
 	}
 
-	public abstract void resolve(Scope? scope, bool lookUp = true);
+	public abstract void resolve(Scope? scope, Scope? subScope);
 }
 
 // ---
@@ -22,23 +19,34 @@ public abstract class Node
 public class Name : Node
 {
 	public Token token;
-	public KeyType? define;
+	public NamedDefine? define;
 
 	public Name(Token token) : base()
 	{
 		this.token = token;
 	}
 
-	public override void resolve(Scope? scope, bool lookUp = true)
+	public override void resolve(Scope? scope, Scope? subScope)
 	{
-		Console.Write("'");
 		this.token.write();
-		Console.Write("'");
 
-		if (scope != null)
+		var s = (subScope == null) ? scope : subScope;
+
+		if (s != null)
 		{
-			this.define = scope.resolveName(this, lookUp);
-			if (this.define != null) Console.Write(" - FOUND!");
+			switch (this.token.kind)
+			{
+				case Token.Kind.MeKeyword:
+					this.define = s.findMeDefine();
+					break;
+
+				case Token.Kind.LowerCaseWord:
+				case Token.Kind.UpperCaseWord:
+					this.define = s.findNameDefine(this, subScope == null);
+					break;
+			}
+
+			if (this.define == null) Console.Write("!");
 		}
 
 		Console.WriteLine();
@@ -54,15 +62,15 @@ public abstract class GenericName : Name
 		this.generics = generics;
 	}
 
-	public override void resolve(Scope? scope, bool lookUp = true)
+	public override void resolve(Scope? scope, Scope? subScope)
 	{
-		base.resolve(scope, lookUp);
+		base.resolve(scope, subScope);
 
 		if (this.generics != null)
 		{
 			foreach (var generic in this.generics)
 			{
-				generic.resolve(scope);
+				generic.resolve(scope, subScope);
 			}
 		}
 	}
@@ -76,12 +84,6 @@ public class TypeName : GenericName
 	{
 		this.typeMarkToken = typeMarkToken;
 	}
-
-	public override void resolve(Scope? scope, bool lookUp = true)
-	{
-		//Console.Write("Type ");
-		base.resolve(scope, lookUp);
-	}
 }
 
 public class Call : GenericName
@@ -93,9 +95,16 @@ public class Call : GenericName
 		this.arguments = arguments;
 	}
 
-	public override void resolve(Scope? scope, bool lookUp = true)
+	public override void resolve(Scope? scope, Scope? subScope)
 	{
-		//Console.Write("Call ");
-		base.resolve(scope, lookUp);
+		base.resolve(scope, subScope);
+
+		if (this.arguments != null)
+		{
+			foreach (var argument in this.arguments)
+			{
+				argument.resolve(scope, null);
+			}
+		}
 	}
 }

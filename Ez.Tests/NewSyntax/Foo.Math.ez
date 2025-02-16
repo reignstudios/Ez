@@ -1,4 +1,4 @@
-type Point Data { }
-type Vector Data { }
-type Matrix Data { }
-type Quaternion Data { }
+type Point { }
+type Vector { }
+type Matrix { }
+type Quaternion { }

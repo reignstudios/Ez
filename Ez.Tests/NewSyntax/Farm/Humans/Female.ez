@@ -1,14 +1,19 @@
+type Number {}
+
 type Point
 {
 	var me.x Number
 	var me.y Number
 	
 	func dot() Number {
-		result = x + y
+		var result Number = me.x + me.y
+		#return result
 	}
 	
 	func cross(a Point, b Point) Point {
+		var result Point
 		result.x = a.x * b.x
 		result.y = a.y * b.y
+		#return result
 	}
 }

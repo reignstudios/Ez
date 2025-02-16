@@ -15,10 +15,9 @@ public class Operator : Node
 		this.nodeB = nodeB;
 	}
 
-	public override void resolve(Scope? scope, bool lookUp = true)
+	public override void resolve(Scope? scope, Scope? subScope = null)
 	{
-		//Console.WriteLine("Resolve Operator");
-		this.nodeA.resolve(scope);
-		this.nodeB.resolve(scope);
+		this.nodeA.resolve(scope, null);
+		this.nodeB.resolve(scope, null);
 	}
 }

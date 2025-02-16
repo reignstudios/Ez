@@ -18,27 +18,53 @@ public class Sequence : Node
 		this.items = new List<Item>();
 	}
 
-	public override void resolve(Scope? scope, bool lookUp = true)
+	public override void resolve(Scope? scope, Scope? subScope = null)
 	{
-		//Console.WriteLine("Resolve Sequence");
+		var firstNode = this.items[0].node;
+		firstNode.resolve(scope, subScope);
+		subScope = getNodeScope(firstNode);
+		if (scope == null) return;
 
-		this.items[0].node.resolve(scope);
-		scope = tryGetNodeScope(scope, this.items[0].node);
-		
 		for (int i = 1; i < this.items.Count; ++i)
 		{
-			this.items[i].node.resolve(scope, false);
-			scope = tryGetNodeScope(scope, this.items[i].node);
+			Console.Write(".");
+			var nextNode = this.items[i].node;
+			nextNode.resolve(scope, subScope);
+			subScope = getNodeScope(nextNode);
+			if (scope == null) break;
 		}
 	}
 
-	private static Scope? tryGetNodeScope(Scope? scope, Node node)
+	private static Scope? getNodeScope(Node node)
 	{
-		if (node is KeyType keyType && keyType.definition is Scope nodeScope)
+		if (node is Name name)
 		{
-			return nodeScope;
-		}
+			if (name.define == null)
+			{
+				Console.Write("ERROR: Node in sequence has null define '");
+				name.token.write();
+				Console.WriteLine("'");
+				return null;
+			}
 
-		return scope;
+			if (name.define is KeyDefine keyDefine && keyDefine.definition is Scope keyScope)
+			{
+				return keyScope;
+			}
+			else if (name.define is TypedDefine typedDefine && typedDefine.typeName?.define is KeyDefine typedTypeDefine && typedTypeDefine.definition is Scope typedTypeScope)
+			{
+				return typedTypeScope;
+			}
+			else
+			{
+				Console.WriteLine("ERROR: Node in sequence has no definition scope.");
+				return null;
+			}
+		}
+		else
+		{
+			Console.WriteLine("ERROR: Node in sequence is invalid type.");
+			return null;
+		}
 	}
 }
