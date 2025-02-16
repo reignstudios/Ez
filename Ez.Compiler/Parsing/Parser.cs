@@ -703,7 +703,7 @@ public struct Parser
 		var definition = this.parseDefinition(scope);
 
 		var varDefine = new VarDefine(scope, keyToken, meToken, nameToken, typeName, definition);
-		if (definition != null && definition is Scope defScope) defScope.owner = varDefine;
+		if (definition is Scope defScope) defScope.owner = varDefine;
 
 		return varDefine;
 	}
@@ -744,7 +744,7 @@ public struct Parser
 
 		var module = new Module(scope, keyToken, null, nameToken, typeName, definition);
 		//var module = (existingModule != null) ? existingModule : new Module(keyToken, nameToken, definition);
-		if (definition != null && definition is Scope defScope) defScope.owner = module;
+		if (definition is Scope defScope) defScope.owner = module;
 
 		return module;
 	}
@@ -773,7 +773,7 @@ public struct Parser
 		var definition = this.parseDefinition(scope);
 
 		var typeDefine = new TypeDefine(scope, keyToken, null, nameToken, typeName, definition);
-		if (definition != null && definition is Scope defScope) defScope.owner = typeDefine;
+		if (definition is Scope defScope) defScope.owner = typeDefine;
 
 		return typeDefine;
 	}
@@ -805,7 +805,7 @@ public struct Parser
 		var definition = this.parseDefinition(scope);
 
 		var funcDefine = new FuncDefine(scope, keyToken, meToken, nameToken, typeName, parameters, definition);
-		if (definition != null && definition is Scope defScope) defScope.owner = funcDefine;
+		if (definition is Scope defScope) defScope.owner = funcDefine;
 
 		return funcDefine;
 	}
@@ -884,15 +884,15 @@ public struct Parser
 			return null;
 		}
 
-		var localScope = this.parseLocalScope(scope);
-		if (localScope == null)
+		var definition = this.parseLocalScope(scope);
+		if (definition == null)
 		{
 			this.printError("Expected local scope after `if` keyword.");
 			return null;
 		}
 
-		var ifAction = new IfAction(keyToken, condition, localScope);
-		if (localScope != null) localScope.owner = ifAction;
+		var ifAction = new IfAction(scope, keyToken, condition, definition);
+		if (definition != null) definition.owner = ifAction;
 
 		return ifAction;
 	}
@@ -906,15 +906,15 @@ public struct Parser
 		if (this.token.kind == Token.Kind.OpenBrace) condition = null;
 		else condition = this.parseNode(scope);
 
-		var localScope = this.parseLocalScope(scope);
-		if (localScope == null)
+		var definition = this.parseLocalScope(scope);
+		if (definition == null)
 		{
 			this.printError("Expected local scope after `else` keyword.");
 			return null;
 		}
 
-		var elseAction = new ElseAction(keyToken, condition, localScope);
-		if (localScope != null) localScope.owner = elseAction;
+		var elseAction = new ElseAction(scope, keyToken, condition, definition);
+		if (definition != null) definition.owner = elseAction;
 
 		return elseAction;
 	}

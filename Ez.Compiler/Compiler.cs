@@ -10,7 +10,7 @@ public static class Compiler
 	public static List<Package> packages = new List<Package>();
 	public static Module? mainModule;
 
-	public static void compile(string mainName)
+	public static void read(string mainName)
 	{
 		try
 		{
@@ -122,7 +122,7 @@ public static class Compiler
 			Scope moduleScope;
 			if (module.definition == null)
 			{
-				moduleScope = new Scope();//(scope);
+				moduleScope = new Scope();
 				moduleScope.owner = module;
 				module.definition = moduleScope;
 			}
@@ -226,11 +226,10 @@ public static class Compiler
 
 	// ---
 
-	public static void print()
+	public static void build(Builder builder)
 	{
 		foreach (var package in packages)
 		{
-			var builder = new Builder();
 			builder.printPackage(package);
 			//package.print();
 		}

@@ -17,20 +17,20 @@ trait Line of Node
 
 trait Scope of Node
 {
-	var me.nodes Node[]
+	var me.nodes List[Node]
 }
 
 trait DefineScope of Scope
 {
-	var me.theDefines TheDefine![]
-	var me.typeDefines TypeDefine![]
-	var me.funcDefines FuncDefine![]
-	var me.varDefines VarDefine![]
+	var me.theDefines List[TheDefine!]
+	var me.typeDefines List[TypeDefine!]
+	var me.funcDefines List[FuncDefine!]
+	var me.varDefines List[VarDefine!]
 }
 
 type SourceScope of DefineScope
 {
-	var me.sourceFiles SourceFile[]
+	var me.sourceFiles List[SourceFile]
 }
 
 type LocalScope of DefineScope
@@ -126,12 +126,12 @@ type Parameters of Scope
 {
 	var me.openToken Token
 	var me.closeToken Token
-	#var me.parameters Node[]
+	#var me.parameters List[Node]
 }
 
 type Sequence of Scope
 {
-	#var me.dotTokens Token[]
+	#var me.dotTokens List[Token]
 }
 
 # --- --- --- #

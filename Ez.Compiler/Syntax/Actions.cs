@@ -2,20 +2,20 @@
 
 using System;
 
-public abstract class KeyAction : Node
+public abstract class KeyAction : ScopedNode
 {
 	public Token token;
-	public LocalScope scope;
+	public LocalScope definition;
 
-	public KeyAction(Token token, LocalScope scope) : base()
+	public KeyAction(Scope? scope, Token token, LocalScope definition) : base(scope)
 	{
 		this.token = token;
-		this.scope = scope;
+		this.definition = definition;
 	}
 
 	public override void resolve(Scope? scope, Scope? subScope)
 	{
-		this.scope.resolve(scope, null);
+		this.definition.resolve(scope, null);
 	}
 }
 
@@ -23,7 +23,7 @@ public class IfAction : KeyAction
 {
 	public Node? condition { get; set; }
 
-	public IfAction(Token keyToken, Node? condition, LocalScope scope) : base(keyToken, scope)
+	public IfAction(Scope? scope, Token keyToken, Node? condition, LocalScope definition) : base(scope, keyToken, definition)
 	{
 		this.condition = condition;
 	}
@@ -39,7 +39,7 @@ public class ElseAction : KeyAction
 {
 	public Node? condition { get; set; }
 
-	public ElseAction(Token keyToken, Node? condition, LocalScope scope) : base(keyToken, scope)
+	public ElseAction(Scope? scope, Token keyToken, Node? condition, LocalScope definition) : base(scope, keyToken, definition)
 	{
 		this.condition = condition;
 	}

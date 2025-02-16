@@ -12,7 +12,7 @@ type World {}
 
 type Number {}
 
-var me.body {
-	var me.pos Point
-	var me.size Number
-}
+#var me.body {
+#	var me.pos Point
+#	var me.size Number
+#}

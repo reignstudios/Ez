@@ -2,7 +2,7 @@
 
 using System;
 
-public struct Builder
+public abstract class Builder
 {
 	internal static void printTabs(int tabCount)
 	{
@@ -58,272 +58,41 @@ public struct Builder
 		else if (node is ElseAction elseAction) this.printElseAction(elseAction, tabCount);
 	}
 
-	public void printDefinition(Definition definition, int tabCount)
-	{
-		if (definition is Assignment assignment)
-		{
-			this.printAssignment(assignment);
-		}
-		else if (definition is LocalScope localScope)
-		{
-			this.printLocalScope(localScope, tabCount);
-		}
-		else if (definition is SourceScope sourceScope)
-		{
-			this.printSourceScope(sourceScope, tabCount);
-		}
-		else if (definition is Scope scope)
-		{
-			Console.WriteLine(" {");
-
-			this.printScope(scope, tabCount);
-
-			printTabs(tabCount);
-			Console.Write('}');
-		}
-	}
-
-	public void printAssignment(Assignment assignment)
-	{
-		Console.Write(" = ");
-		this.printNode(assignment.node);
-	}
-
-	public void printScope(Scope scope, int tabCount)
+	public void printScopeNodes(Scope scope, int tabCount)
 	{
 		tabCount++;
 		foreach (var node in scope.nodes)
 		{
 			printTabs(tabCount);
 			this.printNode(node, tabCount);
+			this.printEndLine();
+		}
+	}
+
+	public void printScopeTypeDefines(Scope scope, int tabCount)
+	{
+		if (scope.typeDefines == null) return;
+
+		//tabCount++;
+		foreach (var typeDefine in scope.typeDefines)
+		{
+			printTabs(tabCount);
+			this.printNode(typeDefine, tabCount);
 			Console.WriteLine();
 		}
 	}
 
-	public void printLocalScope(LocalScope scope, int tabCount)
+	public void printScopeFuncDefines(Scope scope, int tabCount)
 	{
-		if (scope.nodes.Count > 0)
+		if (scope.funcDefines == null) return;
+
+		//tabCount++;
+		foreach (var funcDefine in scope.funcDefines)
 		{
-			Console.WriteLine(" {");
-
-			this.printScope(scope, tabCount);
-
 			printTabs(tabCount);
-			Console.Write('}');
+			this.printNode(funcDefine, tabCount);
+			Console.WriteLine();
 		}
-		else
-		{
-			Console.Write(" {}");
-		}
-	}
-
-	private void printSources(SourceScope scope, int tabCount)
-	{
-		if (scope.sourceFiles.Count > 0)
-		{
-			tabCount++;
-			foreach (var source in scope.sourceFiles)
-			{
-				printTabs(tabCount);
-				Console.Write("# ");
-				Console.WriteLine(source.name);
-			}
-		}
-	}
-
-	public void printSourceScope(SourceScope scope, int tabCount)
-	{
-		if (scope.nodes.Count > 0 || scope.sourceFiles.Count > 0)
-		{
-			Console.WriteLine(" {");
-
-			this.printSources(scope, tabCount);
-			this.printScope(scope, tabCount);
-
-			printTabs(tabCount);
-			Console.Write('}');
-		}
-		else
-		{
-			Console.Write(" {}");
-		}
-	}
-
-	// ---
-
-	public void printModule(Module module, int tabCount)
-	{
-		Console.Write("the ");
-
-		//if (module.meToken != null) Console.Write("me.");
-		module.nameToken.write();
-
-		if (module.definition != null)
-		{
-			this.printDefinition(module.definition, tabCount);
-		}
-	}
-
-	public void printTypeDefine(TypeDefine typeDef, int tabCount)
-	{
-		Console.Write("type ");
-
-		if (typeDef.meToken != null) Console.Write("me.");
-		typeDef.nameToken.write();
-
-		if (typeDef.typeName != null)
-		{
-			Console.Write(' ');
-			//Console.Write(": ");
-			this.printTypeName(typeDef.typeName);
-		}
-
-		if (typeDef.definition != null)
-		{
-			this.printDefinition(typeDef.definition, tabCount);
-		}
-	}
-
-	public void printFuncDefine(FuncDefine funcDef, int tabCount)
-	{
-		Console.Write("func ");
-
-		if (funcDef.meToken != null) Console.Write("me.");
-		funcDef.nameToken.write();
-		
-		Console.Write('(');
-		if (funcDef.parameters != null)
-		{
-			for (int i = 0; i < funcDef.parameters.Count; ++i)
-			{
-				if (i != 0) Console.Write(", ");
-				this.printParameter(funcDef.parameters[i]);
-			}
-		}
-		Console.Write(')');
-
-		if (funcDef.typeName != null)
-		{
-			Console.Write(' ');
-			//Console.Write(": ");
-			this.printTypeName(funcDef.typeName);
-		}
-
-		if (funcDef.definition != null)
-		{
-			this.printDefinition(funcDef.definition, tabCount);
-		}
-	}
-
-	public void printVarDefine(VarDefine varDef, int tabCount)
-	{
-		Console.Write("var ");
-
-		if (varDef.meToken != null) Console.Write("me.");
-		varDef.nameToken.write();
-
-		if (varDef.typeName != null)
-		{
-			Console.Write(' ');
-			//Console.Write(": ");
-			this.printTypeName(varDef.typeName);
-		}
-
-		if (varDef.definition != null)
-		{
-			this.printDefinition(varDef.definition, tabCount);
-		}
-	}
-
-	public void printParameter(Parameter parameter)
-	{
-		parameter.nameToken.write();
-
-		if (parameter.typeName != null)
-		{
-			Console.Write(' ');
-			//Console.Write(": ");
-			this.printTypeName(parameter.typeName);
-		}
-	}
-
-	public void printName(Name name)
-	{
-		if (name.define != null)
-		{
-			if (name is TypeName)
-			{
-				name.define.writePath('_');
-			}
-			else
-			{
-				name.define.nameToken.write();
-			}
-		}
-		else
-		{
-			Console.Write('`');
-			name.token.write();
-			Console.Write('`');
-		}
-	}
-
-	public void printTypeName(TypeName typeName)
-	{
-		this.printName(typeName);
-
-		if (typeName.generics != null)
-		{
-			Console.Write('[');
-			for (int i = 0; i < typeName.generics.Count; ++i)
-			{
-				if (i != 0) Console.Write(", ");
-				this.printTypeName(typeName.generics[i]);
-			}
-			Console.Write(']');
-		}
-
-		if (typeName.typeMarkToken != null)
-		{
-			switch (typeName.typeMarkToken?.kind)
-			{
-				case Token.Kind.MultiplyOperator: Console.Write("*"); break;
-				case Token.Kind.QuestionMark: Console.Write("?"); break;
-				case Token.Kind.ExclamationMark: Console.Write("!"); break;
-			}
-		}
-	}
-
-	public void printCall(Call call)
-	{
-		this.printName(call);
-
-		Console.Write('(');
-		if (call.arguments != null)
-		{
-			for (int i = 0; i < call.arguments.Count; ++i)
-			{
-				if (i != 0) Console.Write(", ");
-				this.printNode(call.arguments[i]);
-			}
-		}
-		Console.Write(')');
-	}
-
-	public void printOperator(Operator oper)
-	{
-		this.printNode(oper.nodeA);
-		
-		Console.Write(' ');
-		oper.token.write();
-		Console.Write(' ');
-
-		this.printNode(oper.nodeB);
-	}
-
-	public void printLiteral(Literal literal)
-	{
-		literal.token.write();
 	}
 
 	public void printSequence(Sequence sequence)
@@ -344,27 +113,32 @@ public struct Builder
 		//Console.Write('`');
 	}
 
-	public void printIfAction(IfAction ifAction, int tabCount)
-	{
-		Console.Write("if ");
+	// ---
 
-		if (ifAction.condition != null)
-		{
-			this.printNode(ifAction.condition);
-		}
-		
-		this.printLocalScope(ifAction.scope, tabCount);
+	public virtual void printEndLine()
+	{
+		Console.WriteLine();
 	}
 
-	public void printElseAction(ElseAction elseAction, int tabCount)
-	{
-		Console.Write("else ");
+	public abstract void printComment(string comment);
 
-		if (elseAction.condition != null)
-		{
-			this.printNode(elseAction.condition);
-		}
+	public abstract void printDefinition(Definition definition, int tabCount);
+	public abstract void printAssignment(Assignment assignment);
+	public abstract void printScope(Scope scope, int tabCount);
 
-		this.printLocalScope(elseAction.scope, tabCount);
-	}
+	public abstract void printModule(Module module, int tabCount);
+	public abstract void printTypeDefine(TypeDefine typeDef, int tabCount);
+	public abstract void printFuncDefine(FuncDefine funcDef, int tabCount);
+	public abstract void printVarDefine(VarDefine varDef, int tabCount);
+	public abstract void printParameter(Parameter parameter);
+
+	public abstract void printName(Name name);
+	public abstract void printTypeName(TypeName typeName);
+	public abstract void printCall(Call call);
+
+	public abstract void printOperator(Operator oper);
+	public abstract void printLiteral(Literal literal);
+
+	public abstract void printIfAction(IfAction ifAction, int tabCount);
+	public abstract void printElseAction(ElseAction elseAction, int tabCount);
 }

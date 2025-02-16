@@ -31,7 +31,7 @@ public class Sequence : Node
 			var nextNode = this.items[i].node;
 			nextNode.resolve(scope, subScope);
 			subScope = getNodeScope(nextNode);
-			if (scope == null) break;
+			if (scope == null) return;
 		}
 	}
 
@@ -51,9 +51,9 @@ public class Sequence : Node
 			{
 				return keyScope;
 			}
-			else if (name.define is TypedDefine typedDefine && typedDefine.typeName?.define is KeyDefine typedTypeDefine && typedTypeDefine.definition is Scope typedTypeScope)
+			else if (name.define is TypedNode typedNode && typedNode.typeName?.define is KeyDefine keyTypedDefine && keyTypedDefine.definition is Scope keyTypedScope)
 			{
-				return typedTypeScope;
+				return keyTypedScope;
 			}
 			else
 			{

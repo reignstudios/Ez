@@ -19,7 +19,7 @@ public abstract class Node
 public class Name : Node
 {
 	public Token token;
-	public NamedDefine? define;
+	public NamedNode? define;
 
 	public Name(Token token) : base()
 	{
@@ -106,5 +106,71 @@ public class Call : GenericName
 				argument.resolve(scope, null);
 			}
 		}
+	}
+}
+
+// ---
+
+public abstract class ScopedNode : Node
+{
+	public Scope? scope; // !
+
+	public ScopedNode(Scope? scope) : base()
+	{
+		this.scope = scope;
+	}
+}
+
+public abstract class NamedNode : ScopedNode
+{
+	public Token nameToken;
+
+	public NamedNode(Scope? scope, Token nameToken) : base(scope)
+	{
+		this.nameToken = nameToken;
+	}
+
+	public void writePath(char separator = '.')
+	{
+		void printFrom(Scope scope)
+		{
+			var scopeOwnerScope = scope.owner?.scope;
+			var scopeOwnerNamed = scope.ownerNamed();
+
+			if (scopeOwnerScope != null)
+			{
+				printFrom(scopeOwnerScope);
+				Console.Write(separator);
+			}
+
+			if (scopeOwnerNamed != null)
+			{
+				scopeOwnerNamed.nameToken.write();
+			}
+		}
+
+		if (this.scope != null)
+		{
+			printFrom(this.scope);
+			Console.Write(separator);
+		}
+
+		this.nameToken.write();
+	}
+}
+
+public abstract class TypedNode : NamedNode
+{
+	public TypeName? typeName;
+
+	public TypedNode(Scope? scope, Token nameToken, TypeName? typeName) : base(scope, nameToken)
+	{
+		this.nameToken = nameToken;
+		this.typeName = typeName;
+	}
+
+	public override void resolve(Scope? scope, Scope? subScope)
+	{
+		this.typeName?.resolve(scope, null);
 	}
 }

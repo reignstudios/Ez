@@ -55,8 +55,7 @@ public class Assignment : Definition
 
 public class Scope : Definition, HasModules
 {
-	public Node? owner; // !
-	//public Scope? scope; // !
+	public ScopedNode? owner; // !
 
 	public List<Node> nodes;
 	public List<Module>? modules { get; private set; } // !
@@ -64,9 +63,8 @@ public class Scope : Definition, HasModules
 	public List<FuncDefine>? funcDefines { get; private set; } // !
 	public List<VarDefine>? varDefines { get; private set; } // !
 
-	public Scope()//(Scope? scope)
+	public Scope()
 	{
-		//this.scope = scope;
 		this.nodes = new List<Node>();
 	}
 
@@ -108,24 +106,15 @@ public class Scope : Definition, HasModules
 
 	// ---
 
-	public NamedDefine? ownerNamed()
+	public NamedNode? ownerNamed()
 	{
-		if (this.owner is NamedDefine namedDefine) return namedDefine;
-		return null;
-	}
-
-	public Scope? ownerScope()
-	{
-		if (this.owner is Module module) return module.scope;
-		if (this.owner is TypeDefine typeDefine) return typeDefine.scope;
-		if (this.owner is FuncDefine funcDefine) return funcDefine.scope;
-		if (this.owner is VarDefine varDefine) return varDefine.scope;
+		if (this.owner is NamedNode namedDefine) return namedDefine;
 		return null;
 	}
 
 	// ---
 
-	public NamedDefine? findMeDefine()
+	public NamedNode? findMeDefine()
 	{
 		if (this.owner is TypeDefine typeDefine)
 		{
@@ -139,12 +128,12 @@ public class Scope : Definition, HasModules
 
 		// Recurse upward if not found here.
 		//return this.scope?.findMeDefine();
-		return this.ownerScope()?.findMeDefine();
+		return this.owner?.scope?.findMeDefine();
 	}
 
-	public NamedDefine? findNameDefine(Name name, bool lookUp = false)
+	public NamedNode? findNameDefine(Name name, bool lookUp = false)
 	{
-		NamedDefine? result = null;
+		NamedNode? result = null;
 
 		// Modules
 		if (this.modules != null)
@@ -215,7 +204,7 @@ public class Scope : Definition, HasModules
 		if (lookUp && result == null)
 		{
 			//return this.scope?.findNameDefine(name, lookUp);
-			return this.ownerScope()?.findNameDefine(name, lookUp);
+			return this.owner?.scope?.findNameDefine(name, lookUp);
 		}
 		
 		return result;
@@ -253,7 +242,6 @@ public class Scope : Definition, HasModules
 
 	public override void resolve(Scope? scope, Scope? subScope)
 	{
-		//Console.WriteLine("Resolve Scope");
 		foreach (var node in this.nodes)
 		{
 			node.resolve(this, null); // NOTE: Pass in self as scope instead of incoming parameter.
@@ -266,7 +254,7 @@ public class LocalScope : Scope
 	public Token openToken;
 	public Token closeToken;
 
-	public LocalScope(Scope? scope/*Token openToken, Token closeToken*/) : base()//(scope)
+	public LocalScope(Scope? scope/*Token openToken, Token closeToken*/) : base()
 	{
 		//this.openToken = openToken;
 		//this.closeToken = closeToken;
@@ -277,7 +265,7 @@ public class SourceScope : Scope
 {
 	public List<SourceFile> sourceFiles;
 
-	public SourceScope(Scope? scope) : base()//(scope)
+	public SourceScope(Scope? scope) : base()
 	{
 		this.sourceFiles = new List<SourceFile>();
 	}
@@ -290,61 +278,7 @@ public class SourceScope : Scope
 
 // ---
 
-public abstract class NamedDefine : Node
-{
-	public Scope? scope; // !
-	public Token nameToken;
-
-	public NamedDefine(Scope? scope, Token nameToken) : base()
-	{
-		this.scope = scope;
-		this.nameToken = nameToken;
-	}
-
-	public void writePath(char separator = '.')
-	{
-		void printFrom(Scope scope)
-		{
-			var scopeOwnerScope = scope.ownerScope();
-			var scopeOwnerNamed = scope.ownerNamed();
-			if (scopeOwnerScope != null)
-			{
-				printFrom(scopeOwnerScope);
-				Console.Write(separator);
-			}
-			if (scopeOwnerNamed != null)
-			{
-				scopeOwnerNamed.nameToken.write();
-			}
-		}
-
-		if (this.scope != null)
-		{
-			printFrom(this.scope);
-			Console.Write(separator);
-		}
-
-		this.nameToken.write();
-	}
-}
-
-public abstract class TypedDefine : NamedDefine
-{
-	public TypeName? typeName;
-
-	public TypedDefine(Scope? scope, Token nameToken, TypeName? typeName) : base(scope, nameToken)
-	{
-		this.nameToken = nameToken;
-		this.typeName = typeName;
-	}
-
-	public override void resolve(Scope? scope, Scope? subScope)
-	{
-		this.typeName?.resolve(scope, null);
-	}
-}
-
-public abstract class KeyDefine : TypedDefine
+public abstract class KeyDefine : TypedNode
 {
 	public Token? keyToken;
 	public Token? meToken;
@@ -407,7 +341,7 @@ public class VarDefine : KeyDefine
 
 // ---
 
-public class Parameter : TypedDefine
+public class Parameter : TypedNode
 {
 	public Parameter(Scope? scope, Token nameToken, TypeName? typeName) : base(scope, nameToken, typeName)
 	{ }
