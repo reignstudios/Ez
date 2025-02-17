@@ -1,40 +1,65 @@
 ﻿namespace Ez;
 
 using System;
+using System.IO;
 
 public abstract class Builder
 {
-	internal static void printTabs(int tabCount)
+	internal StreamWriter writer;
+
+	public Builder(StreamWriter writer)
+	{
+		this.writer = writer;
+	}
+
+	// ---
+
+	internal void printTabs(int tabCount)
 	{
 		for (int i = 0; i < tabCount; i++)
 		{
-			//Console.Write('\t');
-			Console.Write("    ");
+			this.writer.Write('\t');
+			//this.writer.Write("    ");
 		}
 	}
 
 	// ---
 
-	public void printPackage(Package package, int tabCount = 0)
+	public void writePath(NamedNode named, char separator = '_')
 	{
-		Console.Write(package.name);
-		Console.WriteLine(" {");
-
-		if (package.modules != null)
+		void writeFrom(Scope scope)
 		{
-			tabCount++;
-			foreach (var module in package.modules)
+			var scopeOwnerScope = scope.owner?.scope;
+			var scopeOwnerNamed = scope.ownerNamed();
+
+			if (scopeOwnerScope != null)
 			{
-				printTabs(tabCount);
-				this.printModule(module, tabCount);
-				Console.WriteLine();
+				writeFrom(scopeOwnerScope);
+				this.writer.Write(separator);
+			}
+
+			if (scopeOwnerNamed != null)
+			{
+				this.printToken(scopeOwnerNamed.nameToken);
 			}
 		}
 
-		Console.WriteLine('}');
+		if (named.scope != null)
+		{
+			writeFrom(named.scope);
+			this.writer.Write(separator);
+		}
+
+		this.printToken(named.nameToken);
 	}
 
 	// ---
+
+	protected void printToken(Token token)
+	{
+		var tokenSpan = token.source.text.AsSpan(token.index, token.length);
+		foreach (var c in tokenSpan) this.writer.Write(c);
+	}
 
 	public void printNode(Node node, int tabCount = 0)
 	{
@@ -63,9 +88,13 @@ public abstract class Builder
 		tabCount++;
 		foreach (var node in scope.nodes)
 		{
-			printTabs(tabCount);
+			if (node is Module) continue; // Skip modules as they are recursively written to individual files.
+
+			this.writer.WriteLine();
+			this.printTabs(tabCount);
+			
 			this.printNode(node, tabCount);
-			this.printEndLine();
+			this.printEndLine(node);
 		}
 	}
 
@@ -73,12 +102,11 @@ public abstract class Builder
 	{
 		if (scope.typeDefines == null) return;
 
-		//tabCount++;
 		foreach (var typeDefine in scope.typeDefines)
 		{
-			printTabs(tabCount);
+			this.writer.WriteLine();
+			this.printTabs(tabCount);
 			this.printNode(typeDefine, tabCount);
-			Console.WriteLine();
 		}
 	}
 
@@ -86,41 +114,28 @@ public abstract class Builder
 	{
 		if (scope.funcDefines == null) return;
 
-		//tabCount++;
 		foreach (var funcDefine in scope.funcDefines)
 		{
-			printTabs(tabCount);
+			this.writer.WriteLine();
+			this.printTabs(tabCount);
 			this.printNode(funcDefine, tabCount);
-			Console.WriteLine();
 		}
 	}
 
 	public void printSequence(Sequence sequence)
 	{
-		//Console.Write('`');
 		foreach (var item in sequence.items)
 		{
-			if (item.token != null)
-			{
-				switch (item.token?.kind)
-				{
-					case Token.Kind.DotOperator: Console.Write('.'); break;
-					case Token.Kind.CommaOperator: Console.Write(','); break;
-				}
-			}
+			if (item.token != null) this.writer.Write('.');
 			this.printNode(item.node);
 		}
-		//Console.Write('`');
 	}
 
 	// ---
 
-	public virtual void printEndLine()
-	{
-		Console.WriteLine();
-	}
+	public virtual void printEndLine(Node node) {} // Do nothing by default.
 
-	public abstract void printComment(string comment);
+	public abstract void printComment(string comment, int tabCount);
 
 	public abstract void printDefinition(Definition definition, int tabCount);
 	public abstract void printAssignment(Assignment assignment);

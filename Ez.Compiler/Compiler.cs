@@ -5,17 +5,42 @@ using System.IO;
 using System.Linq;
 using System.Collections.Generic;
 
-public static class Compiler
+public class Compiler
 {
-	public static List<Package> packages = new List<Package>();
-	public static Module? mainModule;
+	public List<Package> packages = new List<Package>();
+	public Module? mainModule; // !
+	private string workingDir;
+	private string workingCacheDir;
 
-	public static void read(string mainName)
+	public Compiler(string directory)
+	{
+		this.workingDir = directory;
+
+		// Ensure we have a cache directory.
+		workingCacheDir = Path.Combine(directory, ".ez");
+		if (!Directory.Exists(workingCacheDir))
+		{
+			Directory.CreateDirectory(workingCacheDir);
+		}
+
+		// TODO: Load "last run" configuration and use it to avoid re-compiling unchanged files.
+	}
+
+	public void compile(string mainName)
+	{
+		this.read(mainName);
+		this.parse();
+		this.resolve();
+	}
+
+	// ---
+
+	private void read(string mainName)
 	{
 		try
 		{
-			var workingDir = Directory.GetCurrentDirectory();
-			var workingMainPath = Path.Combine(workingDir, mainName);
+			//var workingDir = Directory.GetCurrentDirectory();
+			var workingMainPath = Path.Combine(this.workingDir, mainName);
 			var workingMainName = workingMainPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 			var workingMainFile = $"{workingMainName}.ez";
 
@@ -63,7 +88,7 @@ public static class Compiler
 				{
 					if (module.nameToken.isText(mainName))
 					{
-						mainModule = module;
+						this.mainModule = module;
 						break;
 					}
 				}
@@ -75,7 +100,7 @@ public static class Compiler
 		}
 	}
 
-	private static void loadSourceFilesRecursive(HasModules hasModules, string filePath, string[] pathSegments, int pathSegmentIndex)
+	private void loadSourceFilesRecursive(HasModules hasModules, string filePath, string[] pathSegments, int pathSegmentIndex)
 	{
 		// Recursively find and create Module definitions per filepath.
 
@@ -143,11 +168,11 @@ public static class Compiler
 
 	// ---
 
-	public static void parse()
+	private void parse()
 	{
 		Console.WriteLine("...PARSING...");
 
-		foreach (var package in packages)
+		foreach (var package in this.packages)
 		{
 			Console.WriteLine(package.name);
 			if (package.modules != null)
@@ -162,7 +187,7 @@ public static class Compiler
 		Console.WriteLine("---");
 	}
 
-	private static void parseModulesRecursive(Module module)
+	private void parseModulesRecursive(Module module)
 	{
 		Console.Write("  ");
 		module.nameToken.write();
@@ -205,11 +230,11 @@ public static class Compiler
 
 	// ---
 
-	public static void resolve()
+	private void resolve()
 	{
 		Console.WriteLine("...RESOLVING...");
 
-		foreach (var package in packages)
+		foreach (var package in this.packages)
 		{
 			Console.WriteLine(package.name);
 			if (package.modules != null)
@@ -226,19 +251,76 @@ public static class Compiler
 
 	// ---
 
-	public static void build(Builder builder)
+	public void build()
 	{
-		foreach (var package in packages)
+		foreach (var package in this.packages)
 		{
-			builder.printPackage(package);
-			//package.print();
+			this.printPackage(workingCacheDir, package);
 		}
 
-		if (mainModule != null)
+		if (this.mainModule != null)
 		{
+			Console.WriteLine("---");
 			Console.Write("MainModule is ");
-			mainModule.nameToken.write();
+			this.mainModule.nameToken.write();
 			Console.WriteLine();
+		}
+	}
+
+	private void printPackage(string cacheDir, Package package)
+	{
+		Console.WriteLine($"--- {package.name} ---");
+		//Console.Write(" {");
+
+		Console.WriteLine($"Cache Directory: {cacheDir}");
+
+		if (package.modules != null)
+		{
+			foreach (var module in package.modules)
+			{
+				this.printModule(cacheDir, package, module);
+			}
+		}
+
+		Console.WriteLine();
+		//Console.WriteLine('}');
+	}
+
+	private void printModule(string cacheDir, Package package, Module module)
+	{
+		if (module.definition is Scope moduleScope)
+		{
+			// NOTE: Only write module if it has MORE than just interenal modules (which will be output to their own files).
+			if (moduleScope.nodes.Count > 0 && (
+				moduleScope.modules == null ?
+					(moduleScope.nodes.Count != 0) :
+					(moduleScope.nodes.Count != moduleScope.modules.Count)
+				))
+			{
+				// Write module to output file.
+				var outputFileName = package.name + '_' + module.textPath() + ".c";
+				var outputFilePath = Path.Combine(cacheDir, outputFileName);
+		
+				Console.WriteLine(outputFileName);
+
+				using (var fileStream = new FileStream(outputFilePath, FileMode.Create, FileAccess.Write))
+				{
+					using (StreamWriter writer = new StreamWriter(fileStream))
+					{
+						var builder = new Builder_C(writer);
+						builder.printModule(module, 0);
+					}
+				}
+			}
+
+			// Recursively write all sub-modules.
+			if (moduleScope.modules != null)
+			{
+				foreach (var m in moduleScope.modules)
+				{
+					this.printModule(cacheDir, package, m);
+				}
+			}
 		}
 	}
 }

@@ -1,6 +1,7 @@
 ﻿namespace Ez;
 
 using System;
+using System.IO;
 using System.Collections.Generic;
 
 // ---
@@ -130,32 +131,68 @@ public abstract class NamedNode : ScopedNode
 		this.nameToken = nameToken;
 	}
 
-	public void writePath(char separator = '.')
+	//public void printPath(char separator = '_')
+	//{
+	//	void printFrom(Scope scope)
+	//	{
+	//		var scopeOwnerScope = scope.owner?.scope;
+	//		var scopeOwnerNamed = scope.ownerNamed();
+
+	//		if (scopeOwnerScope != null)
+	//		{
+	//			printFrom(scopeOwnerScope);
+	//			Console.Write(separator);
+	//		}
+
+	//		if (scopeOwnerNamed != null)
+	//		{
+	//			scopeOwnerNamed.nameToken.write();
+	//		}
+	//	}
+
+	//	if (this.scope != null)
+	//	{
+	//		printFrom(this.scope);
+	//		Console.Write(separator);
+	//	}
+
+	//	this.nameToken.write();
+	//}
+
+	public string textPath(char separator = '_')
 	{
-		void printFrom(Scope scope)
+		var result = "";
+
+		string printFrom(Scope scope)
 		{
+			var result = "";
+
 			var scopeOwnerScope = scope.owner?.scope;
 			var scopeOwnerNamed = scope.ownerNamed();
 
 			if (scopeOwnerScope != null)
 			{
-				printFrom(scopeOwnerScope);
-				Console.Write(separator);
+				result += printFrom(scopeOwnerScope);
+				result += separator;
 			}
 
 			if (scopeOwnerNamed != null)
 			{
-				scopeOwnerNamed.nameToken.write();
+				result += scopeOwnerNamed.nameToken.toText();
 			}
+
+			return result;
 		}
 
 		if (this.scope != null)
 		{
-			printFrom(this.scope);
-			Console.Write(separator);
+			result += printFrom(this.scope);
+			result += separator;
 		}
 
-		this.nameToken.write();
+		result += this.nameToken.toText();
+
+		return result;
 	}
 }
 

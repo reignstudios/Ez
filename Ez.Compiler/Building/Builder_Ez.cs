@@ -1,13 +1,21 @@
 ﻿namespace Ez;
 
 using System;
+using System.IO;
 
 public class Builder_Ez : Builder
 {
-	public override void printComment(string comment)
+	public Builder_Ez(StreamWriter writer) : base(writer)
+	{ }
+
+	// ---
+
+	public override void printComment(string comment, int tabCount)
 	{
+		Console.WriteLine();
+		this.printTabs(tabCount);
 		Console.Write("# ");
-		Console.WriteLine(comment);
+		Console.Write(comment);
 	}
 
 	// ---
@@ -30,11 +38,10 @@ public class Builder_Ez : Builder
 	{
 		if (scope.nodes.Count > 0)
 		{
-			Console.WriteLine(" {");
-
+			Console.Write(" {");
 			this.printScopeNodes(scope, tabCount);
-
-			printTabs(tabCount);
+			Console.WriteLine();
+			this.printTabs(tabCount);
 			Console.Write('}');
 		}
 		else
@@ -52,13 +59,13 @@ public class Builder_Ez : Builder
 			//this.printSources(scope, tabCount);
 			foreach (var source in scope.sourceFiles)
 			{
-				this.printComment(source.name);
-				printTabs(tabCount);
+				this.printComment(source.name, tabCount);
 			}
 		}
 
+		Console.WriteLine();
+		this.printTabs(tabCount);
 		Console.Write("the ");
-
 		//if (module.meToken != null) Console.Write("me.");
 		module.nameToken.write();
 

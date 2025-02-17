@@ -1,6 +1,7 @@
 ﻿namespace Ez;
 
 using System;
+using System.IO;
 //using Ez.Compiler_OLD.Compiler;
 
 static class Program
@@ -36,13 +37,13 @@ static class Program
 
 		// Get backend from first argument.
 		int mainModuleIndex = 0;
-		Builder builder;
+		//Builder builder;
 		if (args.Length > 1)
 		{
 			switch (args[0])
 			{
 				case "c":
-					builder = new Builder_C();
+					//builder = new Builder_C();
 					mainModuleIndex++;
 					break;
 
@@ -54,18 +55,18 @@ static class Program
 				//	break;
 
 				case "ez":
-					builder = new Builder_Ez();
+					//builder = new Builder_Ez();
 					mainModuleIndex++;
 					break;
 
 				default:
-					builder = new Builder_Ez();
+					//builder = new Builder_Ez();
 					break;
 			}
 		}
 		else
 		{
-			builder = new Builder_Ez();
+			//builder = new Builder_Ez();
 		}
 
 		// Get command-line arguments for Ez source name.
@@ -76,14 +77,16 @@ static class Program
 			return;
 		}
 
+		var workingDir = Directory.GetCurrentDirectory();
+		//Console.WriteLine($"Working directory: '{workingDir}'");
+
 		var mainModuleName = args[mainModuleIndex];
 		Console.WriteLine($"Main Module Name: '{mainModuleName}'");
 
 		// Compile from current direction with main-module name.
-		Compiler.read(mainModuleName);
-		Compiler.parse();
-		Compiler.resolve();
-		Compiler.build(builder);
+		var compiler = new Compiler(workingDir);
+		compiler.compile(mainModuleName);
+		compiler.build();
 	}
 
 	//static void Main(string[] args)

@@ -3,6 +3,16 @@
 using System;
 using System.Collections.Generic;
 
+// TODO: Remodel the Package structure so we don't need this `HasModules` interface.
+// IDEA: Just make the Package a Node or a Scope and make the recursive source load function work on those.
+
+public interface HasModules
+{
+	public List<Module>? modules { get; } // !
+
+	public void addNode(Node node);
+}
+
 // ---
 
 public class Package : HasModules
@@ -27,16 +37,4 @@ public class Package : HasModules
 			Console.WriteLine("ERROR - Failed to add node to Package: Must be a Module.");
 		}
 	}
-}
-
-// ---
-
-// TODO: Remodel the Package structure so we don't need this `HasModules` interface.
-// IDEA: Just make the Package a Node or a Scope and make the recursive source load function work on those.
-
-public interface HasModules
-{
-	public List<Module>? modules { get; } // !
-
-	public void addNode(Node node);
 }

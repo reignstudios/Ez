@@ -24,6 +24,8 @@ type Person
 		if me.friend { IO.print("I'm friends with `me.friend.name`.") }
 	}
 	
+	func test() {}
+	
 	#func me.test(foo Bar, cat Dog?)
 	#{
 	#	Foo.bar.cat().dog()
@@ -46,4 +48,8 @@ type Foo {
 		me.bob.friend.name = "bob"
 		IO.print(me.bob.friend.name)
 	}
+}
+
+the Test {
+	func test() {}
 }

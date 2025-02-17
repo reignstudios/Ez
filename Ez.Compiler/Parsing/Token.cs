@@ -244,9 +244,6 @@ public struct Token
 	public void write()
 	{
 		var tokenSpan = this.source.text.AsSpan(this.index, this.length);
-		foreach (var c in tokenSpan)
-		{
-			Console.Write(c);
-		}
+		foreach (var c in tokenSpan) Console.Write(c);
 	}
 }

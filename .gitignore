@@ -1,3 +1,6 @@
+# Ez cache files.
+*.ez/
+
 # Build results
 [Dd]ebug/
 [Dd]ebugPublic/
@@ -12,24 +15,24 @@ bld/
 [Bb]uilds/
 [Bb]uild/
 
-# Visual Studio 2015 cache/options directory
+# Visual Studio 2015 cache/options directory.
 .vs/
 
-# Visual Studio cache files
+# Visual Studio cache files.
 *.[Cc]ache
 !*.[Cc]ache/
 
-## Visual Studio 6 build log
+## Visual Studio 6 build log.
 #*.plg
 
-## Visual Studio 6 workspace options file
+## Visual Studio 6 workspace options file.
 #*.opt
 
-# MSTest test Results
+# MSTest test Results.
 [Tt]est[Rr]esult*/
 [Bb]uild[Ll]og.*
 
-# DNX
+# DNX.
 project.lock.json
 artifacts/
 
@@ -58,7 +61,7 @@ artifacts/
 *.svclog
 *.scc
 
-## Visual C++ cache files
+## Visual C++ cache files.
 #ipch/
 #*.aps
 #*.ncb
@@ -68,20 +71,20 @@ artifacts/
 #*.cachefile
 #*.VC.db
 
-## Visual Studio profiler
+## Visual Studio profiler.
 #*.psess
 #*.vsp
 #*.vspx
 #*.sap
 
-# VSCode
+# VSCode.
 VSCode/out
 VSCode/*.vsix
 VSCode/node_modules
 VSCode/.vscode-test/
 VSCode/package-lock.json
 
-## NuGet Packages
+## NuGet Packages.
 #*.nupkg
 ## The packages folder can be ignored because of Package Restore
 #**/packages/*
