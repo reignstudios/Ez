@@ -9,18 +9,21 @@ public class Compiler
 {
 	public List<Package> packages = new List<Package>();
 	public Module? mainModule; // !
-	private string workingDir;
-	private string workingCacheDir;
 
-	public Compiler(string directory)
+	private string workingPath;
+	private string workingCachePath;
+
+	// ---
+
+	public Compiler(string path)
 	{
-		this.workingDir = directory;
+		this.workingPath = path;
 
 		// Ensure we have a cache directory.
-		workingCacheDir = Path.Combine(directory, ".ez");
-		if (!Directory.Exists(workingCacheDir))
+		workingCachePath = Path.Combine(path, ".ez");
+		if (!Directory.Exists(workingCachePath))
 		{
-			Directory.CreateDirectory(workingCacheDir);
+			Directory.CreateDirectory(workingCachePath);
 		}
 
 		// TODO: Load "last run" configuration and use it to avoid re-compiling unchanged files.
@@ -40,7 +43,7 @@ public class Compiler
 		try
 		{
 			//var workingDir = Directory.GetCurrentDirectory();
-			var workingMainPath = Path.Combine(this.workingDir, mainName);
+			var workingMainPath = Path.Combine(this.workingPath, mainName);
 			var workingMainName = workingMainPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 			var workingMainFile = $"{workingMainName}.ez";
 
@@ -60,13 +63,13 @@ public class Compiler
 
 			Console.WriteLine("----------");
 
-			var package = new Package(Path.GetFileName(workingDir));
-			var packageFileNames = Directory.GetFiles(workingDir, "*.ez", SearchOption.AllDirectories);
+			var package = new Package(Path.GetFileName(workingPath));
+			var packageFileNames = Directory.GetFiles(workingPath, "*.ez", SearchOption.AllDirectories);
 			var packageModuleNames = new List<string>(packageFileNames);
 
 			for (int i = 0; i < packageFileNames.Length; i++)
 			{
-				var relativePath = Path.GetRelativePath(workingDir, packageFileNames[i]);
+				var relativePath = Path.GetRelativePath(workingPath, packageFileNames[i]);
 				packageModuleNames[i] = Path.ChangeExtension(relativePath, null).Replace('.', Path.DirectorySeparatorChar); // Remove `.ez`	but keep full path.
 				Console.WriteLine($">> {packageModuleNames[i]}");
 				Console.WriteLine($":: {relativePath}");
@@ -251,76 +254,93 @@ public class Compiler
 
 	// ---
 
-	public void build()
+	public void build(string language)
 	{
+		Console.WriteLine($"--- Build to {language} ---");
+		Console.WriteLine($"--- Cache at '{workingCachePath}' ---");
+
 		foreach (var package in this.packages)
 		{
-			this.printPackage(workingCacheDir, package);
+			this.buildPackage(language, package);
 		}
+		
+		Console.WriteLine("---");
 
 		if (this.mainModule != null)
 		{
-			Console.WriteLine("---");
 			Console.Write("MainModule is ");
 			this.mainModule.nameToken.write();
 			Console.WriteLine();
 		}
 	}
 
-	private void printPackage(string cacheDir, Package package)
+	private void buildPackage(string language, Package package)
 	{
-		Console.WriteLine($"--- {package.name} ---");
-		//Console.Write(" {");
-
-		Console.WriteLine($"Cache Directory: {cacheDir}");
+		Console.WriteLine($"{package.name}:");
 
 		if (package.modules != null)
 		{
 			foreach (var module in package.modules)
 			{
-				this.printModule(cacheDir, package, module);
+				this.buildModule(language, package, module);
 			}
 		}
-
-		Console.WriteLine();
-		//Console.WriteLine('}');
 	}
 
-	private void printModule(string cacheDir, Package package, Module module)
+	private void buildModule(string language, Package package, Module module)
 	{
-		if (module.definition is Scope moduleScope)
+		var moduleScope = module.definition as Scope;
+		if (moduleScope == null) return;
+
+		// NOTE: Only write module if it has MORE than ZERO nodes.
+		// NOTE: Only write module if it has MORE than just interenal modules (which will be output to their own files).
+		if (moduleScope.nodes.Count > 0 && (
+			moduleScope.modules == null ?
+				(moduleScope.nodes.Count != 0) :
+				(moduleScope.nodes.Count != moduleScope.modules.Count)
+			))
 		{
-			// NOTE: Only write module if it has MORE than just interenal modules (which will be output to their own files).
-			if (moduleScope.nodes.Count > 0 && (
-				moduleScope.modules == null ?
-					(moduleScope.nodes.Count != 0) :
-					(moduleScope.nodes.Count != moduleScope.modules.Count)
-				))
+			// Find cache directory path for language.
+			var cachePath = Path.Combine(workingCachePath, language);
+			if (!Directory.Exists(cachePath))
 			{
-				// Write module to output file.
-				var outputFileName = package.name + '_' + module.textPath() + ".c";
-				var outputFilePath = Path.Combine(cacheDir, outputFileName);
-		
-				Console.WriteLine(outputFileName);
-
-				using (var fileStream = new FileStream(outputFilePath, FileMode.Create, FileAccess.Write))
-				{
-					using (StreamWriter writer = new StreamWriter(fileStream))
-					{
-						var builder = new Builder_C(writer);
-						builder.printModule(module, 0);
-					}
-				}
+				Console.WriteLine($"Creating cache directory: '{cachePath}'");
+				Directory.CreateDirectory(cachePath);
 			}
 
-			// Recursively write all sub-modules.
-			if (moduleScope.modules != null)
+			this.writeModule(language, cachePath, package, module);
+		}
+
+		// Recursively write all sub-modules.
+		if (moduleScope.modules != null)
+		{
+			foreach (var m in moduleScope.modules)
 			{
-				foreach (var m in moduleScope.modules)
-				{
-					this.printModule(cacheDir, package, m);
-				}
+				this.buildModule(language, package, m);
 			}
+		}
+	}
+
+	private void writeModule(string language, string cachePath, Package package, Module module)
+	{
+		switch (language)
+		{
+			case "c": new Builder_C(cachePath, package, module); break;
+			//case "cs": new Builder_Cs(cachePath, package, module); break;
+			//case "cc": new Builder_Cpp(cachePath, package, module); break;
+
+			case "ez": new Builder_Ez(cachePath, package, module); break;
+
+			//case "js":  new Builder_Javascript(cachePath, package, module); break;
+			//case "wasm": new Builder_WASM(cachePath, package, module); break;
+
+			//case "glsl": new Builder_GLSL(cachePath, package, module); break;
+			//case "hlsl": new Builder_HLSL(cachePath, package, module); break;
+
+			default:
+				var moduleName = module.nameToken.toText();
+				Console.WriteLine($"ERROR - Failed to compile module `{moduleName}`: Invalid language option: '{language}'");
+				return;
 		}
 	}
 }

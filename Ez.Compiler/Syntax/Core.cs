@@ -159,7 +159,7 @@ public abstract class NamedNode : ScopedNode
 	//	this.nameToken.write();
 	//}
 
-	public string textPath(char separator = '_')
+	public string textPath(char separator = '.')
 	{
 		var result = "";
 

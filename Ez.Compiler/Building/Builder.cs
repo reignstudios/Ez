@@ -7,14 +7,16 @@ public abstract class Builder
 {
 	internal StreamWriter writer;
 
-	public Builder(StreamWriter writer)
+	public Builder(string cachePath, Package package, Module module)
 	{
-		this.writer = writer;
+		this.writeFile(cachePath, package, module);
 	}
+
+	protected abstract void writeFile(string cachePath, Package package, Module module);
 
 	// ---
 
-	internal void printTabs(int tabCount)
+	internal void writeTabs(int tabCount)
 	{
 		for (int i = 0; i < tabCount; i++)
 		{
@@ -25,7 +27,7 @@ public abstract class Builder
 
 	// ---
 
-	public void writePath(NamedNode named, char separator = '_')
+	public void writePath(NamedNode named, char separator = '.')
 	{
 		void writeFrom(Scope scope)
 		{
@@ -40,7 +42,7 @@ public abstract class Builder
 
 			if (scopeOwnerNamed != null)
 			{
-				this.printToken(scopeOwnerNamed.nameToken);
+				this.writeToken(scopeOwnerNamed.nameToken);
 			}
 		}
 
@@ -50,40 +52,40 @@ public abstract class Builder
 			this.writer.Write(separator);
 		}
 
-		this.printToken(named.nameToken);
+		this.writeToken(named.nameToken);
 	}
 
 	// ---
 
-	protected void printToken(Token token)
+	protected void writeToken(Token token)
 	{
 		var tokenSpan = token.source.text.AsSpan(token.index, token.length);
 		foreach (var c in tokenSpan) this.writer.Write(c);
 	}
 
-	public void printNode(Node node, int tabCount = 0)
+	public void writeNode(Node node, int tabCount = 0)
 	{
-		if (node is Module module) this.printModule(module, tabCount);
-		else if (node is VarDefine varDef) this.printVarDefine(varDef, tabCount);
-		else if (node is TypeDefine typeDef) this.printTypeDefine(typeDef, tabCount);
-		else if (node is FuncDefine funcDef) this.printFuncDefine(funcDef, tabCount);
-		else if (node is Parameter param) this.printParameter(param);
+		if (node is Module module) this.writeModule(module, tabCount);
+		else if (node is VarDefine varDef) this.writeVarDefine(varDef, tabCount);
+		else if (node is TypeDefine typeDef) this.writeTypeDefine(typeDef, tabCount);
+		else if (node is FuncDefine funcDef) this.writeFuncDefine(funcDef, tabCount);
+		else if (node is Parameter param) this.writeParameter(param);
 
-		else if (node is Call call) this.printCall(call);
-		else if (node is TypeName typeName) this.printTypeName(typeName);
-		else if (node is Name name) this.printName(name);
+		else if (node is Call call) this.writeCall(call);
+		else if (node is TypeName typeName) this.writeTypeName(typeName);
+		else if (node is Name name) this.writeName(name);
 
-		else if (node is Operator oper) this.printOperator(oper);
+		else if (node is Operator oper) this.writeOperator(oper);
 
-		else if (node is Literal literal) this.printLiteral(literal);
+		else if (node is Literal literal) this.writeLiteral(literal);
 
-		else if (node is Sequence sequence) this.printSequence(sequence);
+		else if (node is Sequence sequence) this.writeSequence(sequence);
 
-		else if (node is IfAction ifAction) this.printIfAction(ifAction, tabCount);
-		else if (node is ElseAction elseAction) this.printElseAction(elseAction, tabCount);
+		else if (node is IfAction ifAction) this.writeIfAction(ifAction, tabCount);
+		else if (node is ElseAction elseAction) this.writeElseAction(elseAction, tabCount);
 	}
 
-	public void printScopeNodes(Scope scope, int tabCount)
+	public void writeScopeNodes(Scope scope, int tabCount)
 	{
 		tabCount++;
 		foreach (var node in scope.nodes)
@@ -91,69 +93,69 @@ public abstract class Builder
 			if (node is Module) continue; // Skip modules as they are recursively written to individual files.
 
 			this.writer.WriteLine();
-			this.printTabs(tabCount);
+			this.writeTabs(tabCount);
 			
-			this.printNode(node, tabCount);
-			this.printEndLine(node);
+			this.writeNode(node, tabCount);
+			this.writeEndLine(node);
 		}
 	}
 
-	public void printScopeTypeDefines(Scope scope, int tabCount)
+	public void writeScopeTypeDefines(Scope scope, int tabCount)
 	{
 		if (scope.typeDefines == null) return;
 
 		foreach (var typeDefine in scope.typeDefines)
 		{
 			this.writer.WriteLine();
-			this.printTabs(tabCount);
-			this.printNode(typeDefine, tabCount);
+			this.writeTabs(tabCount);
+			this.writeNode(typeDefine, tabCount);
 		}
 	}
 
-	public void printScopeFuncDefines(Scope scope, int tabCount)
+	public void writeScopeFuncDefines(Scope scope, int tabCount)
 	{
 		if (scope.funcDefines == null) return;
 
 		foreach (var funcDefine in scope.funcDefines)
 		{
 			this.writer.WriteLine();
-			this.printTabs(tabCount);
-			this.printNode(funcDefine, tabCount);
+			this.writeTabs(tabCount);
+			this.writeNode(funcDefine, tabCount);
 		}
 	}
 
-	public void printSequence(Sequence sequence)
+	public void writeSequence(Sequence sequence)
 	{
 		foreach (var item in sequence.items)
 		{
 			if (item.token != null) this.writer.Write('.');
-			this.printNode(item.node);
+			this.writeNode(item.node);
 		}
 	}
 
 	// ---
 
-	public virtual void printEndLine(Node node) {} // Do nothing by default.
+	public virtual void writeEndLine(Node node) {} // Do nothing by default.
 
-	public abstract void printComment(string comment, int tabCount);
+	public abstract void writeComment(string comment, int tabCount);
 
-	public abstract void printDefinition(Definition definition, int tabCount);
-	public abstract void printAssignment(Assignment assignment);
-	public abstract void printScope(Scope scope, int tabCount);
+	public abstract void writeDefinition(Definition definition, int tabCount);
+	public abstract void writeAssignment(Assignment assignment);
+	public abstract void writeScope(Scope scope, int tabCount);
 
-	public abstract void printModule(Module module, int tabCount);
-	public abstract void printTypeDefine(TypeDefine typeDef, int tabCount);
-	public abstract void printFuncDefine(FuncDefine funcDef, int tabCount);
-	public abstract void printVarDefine(VarDefine varDef, int tabCount);
-	public abstract void printParameter(Parameter parameter);
+	public abstract void writeModule(Module module, int tabCount);
+	public abstract void writeTypeDefine(TypeDefine typeDef, int tabCount);
+	public abstract void writeFuncDefine(FuncDefine funcDef, int tabCount);
+	public abstract void writeVarDefine(VarDefine varDef, int tabCount);
+	public abstract void writeParameter(Parameter parameter);
 
-	public abstract void printName(Name name);
-	public abstract void printTypeName(TypeName typeName);
-	public abstract void printCall(Call call);
+	public abstract void writeName(Name name);
+	public abstract void writeTypeName(TypeName typeName);
+	public abstract void writeCall(Call call);
 
-	public abstract void printOperator(Operator oper);
-	public abstract void printLiteral(Literal literal);
+	public abstract void writeOperator(Operator oper);
+	public abstract void writeLiteral(Literal literal);
 
-	public abstract void printIfAction(IfAction ifAction, int tabCount);
-	public abstract void printElseAction(ElseAction elseAction, int tabCount);
+	public abstract void writeIfAction(IfAction ifAction, int tabCount);
+	public abstract void writeElseAction(ElseAction elseAction, int tabCount);
 }

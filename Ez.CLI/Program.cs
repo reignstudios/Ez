@@ -38,35 +38,28 @@ static class Program
 		// Get backend from first argument.
 		int mainModuleIndex = 0;
 		//Builder builder;
+		var language = "c";
 		if (args.Length > 1)
 		{
 			switch (args[0])
 			{
 				case "c":
-					//builder = new Builder_C();
 					mainModuleIndex++;
+					//language = "c";
 					break;
 
 				//case "cc":
 				//case "cpp":
 				//case "c++":
-				//	backend = new Backend_Cpp();
 				//	mainModuleIndex++;
+				//	language = "cc";
 				//	break;
 
 				case "ez":
-					//builder = new Builder_Ez();
 					mainModuleIndex++;
-					break;
-
-				default:
-					//builder = new Builder_Ez();
+					language = "ez";
 					break;
 			}
-		}
-		else
-		{
-			//builder = new Builder_Ez();
 		}
 
 		// Get command-line arguments for Ez source name.
@@ -86,7 +79,7 @@ static class Program
 		// Compile from current direction with main-module name.
 		var compiler = new Compiler(workingDir);
 		compiler.compile(mainModuleName);
-		compiler.build();
+		compiler.build(language);
 	}
 
 	//static void Main(string[] args)

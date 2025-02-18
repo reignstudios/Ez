@@ -5,164 +5,181 @@ using System.IO;
 
 public class Builder_Ez : Builder
 {
-	public Builder_Ez(StreamWriter writer) : base(writer)
+	public Builder_Ez(string cachePath, Package package, Module module) : base(cachePath, package, module)
 	{ }
 
-	// ---
-
-	public override void printComment(string comment, int tabCount)
+	protected override void writeFile(string cachePath, Package package, Module module)
 	{
-		Console.WriteLine();
-		this.printTabs(tabCount);
-		Console.Write("# ");
-		Console.Write(comment);
+		var outputFileName = package.name + '.' + module.textPath() + ".ez";
+		var outputFilePath = Path.Combine(cachePath, outputFileName);
+
+		Console.WriteLine(outputFileName);
+		//Console.WriteLine(outputFilePath);
+
+		// Write module to output file.
+		using (var fileStream = new FileStream(outputFilePath, FileMode.Create, FileAccess.Write))
+		{
+			using (var writer = new StreamWriter(fileStream))
+			{
+				this.writer = writer;
+				this.writeModule(module, 0);
+			}
+		}
 	}
 
 	// ---
 
-	public override void printDefinition(Definition definition, int tabCount)
+	public override void writeComment(string comment, int tabCount)
 	{
-		if (definition is Assignment assignment) this.printAssignment(assignment);
-		//else if (definition is LocalScope localScope) this.printLocalScope(localScope, tabCount);
-		//else if (definition is SourceScope sourceScope) this.printSourceScope(sourceScope, tabCount);
-		else if (definition is Scope scope) this.printScope(scope, tabCount);
+		this.writer.WriteLine();
+		this.writeTabs(tabCount);
+		this.writer.Write("# ");
+		this.writer.Write(comment);
 	}
 
-	public override void printAssignment(Assignment assignment)
+	// ---
+
+	public override void writeDefinition(Definition definition, int tabCount)
 	{
-		Console.Write(" = ");
-		this.printNode(assignment.node);
+		if (definition is Assignment assignment) this.writeAssignment(assignment);
+		else if (definition is Scope scope) this.writeScope(scope, tabCount);
 	}
 
-	public override void printScope(Scope scope, int tabCount)
+	public override void writeAssignment(Assignment assignment)
+	{
+		this.writer.Write(" = ");
+		this.writeNode(assignment.node);
+	}
+
+	public override void writeScope(Scope scope, int tabCount)
 	{
 		if (scope.nodes.Count > 0)
 		{
-			Console.Write(" {");
-			this.printScopeNodes(scope, tabCount);
-			Console.WriteLine();
-			this.printTabs(tabCount);
-			Console.Write('}');
+			this.writer.Write(" {");
+			this.writeScopeNodes(scope, tabCount);
+			this.writer.WriteLine();
+			this.writeTabs(tabCount);
+			this.writer.Write('}');
 		}
 		else
 		{
-			Console.Write(" {}");
+			this.writer.Write(" {}");
 		}
 	}
 
 	// ---
 
-	public override void printModule(Module module, int tabCount)
+	public override void writeModule(Module module, int tabCount)
 	{
 		if (module.definition is SourceScope scope && scope.sourceFiles.Count > 0)
 		{
-			//this.printSources(scope, tabCount);
+			//this.writeSources(scope, tabCount);
 			foreach (var source in scope.sourceFiles)
 			{
-				this.printComment(source.name, tabCount);
+				this.writeComment(source.name, tabCount);
 			}
 		}
 
-		Console.WriteLine();
-		this.printTabs(tabCount);
-		Console.Write("the ");
-		//if (module.meToken != null) Console.Write("me.");
-		module.nameToken.write();
+		this.writer.WriteLine();
+		this.writeTabs(tabCount);
+		this.writer.Write("the ");
+		//if (module.meToken != null) this.writer.Write("me.");
+		this.writeToken(module.nameToken);
 
 		if (module.definition != null)
 		{
-			this.printDefinition(module.definition, tabCount);
+			this.writeDefinition(module.definition, tabCount);
 		}
 	}
 
-	public override void printTypeDefine(TypeDefine typeDef, int tabCount)
+	public override void writeTypeDefine(TypeDefine typeDef, int tabCount)
 	{
-		Console.Write("type ");
+		this.writer.Write("type ");
 
-		if (typeDef.meToken != null) Console.Write("me.");
-		typeDef.nameToken.write();
+		if (typeDef.meToken != null) this.writer.Write("me.");
+		this.writeToken(typeDef.nameToken);
 
 		if (typeDef.typeName != null)
 		{
-			Console.Write(' ');
-			//Console.Write(": ");
-			this.printTypeName(typeDef.typeName);
+			this.writer.Write(' ');
+			//this.writer.Write(": ");
+			this.writeTypeName(typeDef.typeName);
 		}
 
 		if (typeDef.definition != null)
 		{
-			this.printDefinition(typeDef.definition, tabCount);
+			this.writeDefinition(typeDef.definition, tabCount);
 		}
 	}
 
-	public override void printFuncDefine(FuncDefine funcDef, int tabCount)
+	public override void writeFuncDefine(FuncDefine funcDef, int tabCount)
 	{
-		Console.Write("func ");
+		this.writer.Write("func ");
 
-		if (funcDef.meToken != null) Console.Write("me.");
-		funcDef.nameToken.write();
+		if (funcDef.meToken != null) this.writer.Write("me.");
+		this.writeToken(funcDef.nameToken);
 
-		Console.Write('(');
+		this.writer.Write('(');
 		if (funcDef.parameters != null)
 		{
 			for (int i = 0; i < funcDef.parameters.Count; ++i)
 			{
-				if (i != 0) Console.Write(", ");
-				this.printParameter(funcDef.parameters[i]);
+				if (i != 0) this.writer.Write(", ");
+				this.writeParameter(funcDef.parameters[i]);
 			}
 		}
-		Console.Write(')');
+		this.writer.Write(')');
 
 		if (funcDef.typeName != null)
 		{
-			Console.Write(' ');
-			//Console.Write(": ");
-			this.printTypeName(funcDef.typeName);
+			this.writer.Write(' ');
+			//this.writer.Write(": ");
+			this.writeTypeName(funcDef.typeName);
 		}
 
 		if (funcDef.definition != null)
 		{
-			this.printDefinition(funcDef.definition, tabCount);
+			this.writeDefinition(funcDef.definition, tabCount);
 		}
 	}
 
-	public override void printVarDefine(VarDefine varDef, int tabCount)
+	public override void writeVarDefine(VarDefine varDef, int tabCount)
 	{
-		Console.Write("var ");
+		this.writer.Write("var ");
 
-		if (varDef.meToken != null) Console.Write("me.");
-		varDef.nameToken.write();
+		if (varDef.meToken != null) this.writer.Write("me.");
+		this.writeToken(varDef.nameToken);
 
 		if (varDef.typeName != null)
 		{
-			Console.Write(' ');
-			//Console.Write(": ");
-			this.printTypeName(varDef.typeName);
+			this.writer.Write(' ');
+			//this.writer.Write(": ");
+			this.writeTypeName(varDef.typeName);
 		}
 
 		if (varDef.definition != null)
 		{
-			this.printDefinition(varDef.definition, tabCount);
+			this.writeDefinition(varDef.definition, tabCount);
 		}
 	}
 
-	public override void printParameter(Parameter parameter)
+	public override void writeParameter(Parameter parameter)
 	{
-		parameter.nameToken.write();
+		this.writeToken(parameter.nameToken);
 
 		if (parameter.typeName != null)
 		{
-			Console.Write(' ');
-			//Console.Write(": ");
-			this.printTypeName(parameter.typeName);
+			this.writer.Write(' ');
+			//this.writer.Write(": ");
+			this.writeTypeName(parameter.typeName);
 		}
 	}
 
-	public override void printName(Name name)
+	public override void writeName(Name name)
 	{
 		if (name.token.kind == Token.Kind.MeKeyword)
 		{
-			Console.Write("me");
+			this.writer.Write("me");
 			return;
 		}
 
@@ -174,98 +191,96 @@ public class Builder_Ez : Builder
 			//}
 			//else
 			{
-				name.define.nameToken.write();
+				this.writeToken(name.define.nameToken);
 			}
 		}
 		else
 		{
-			Console.Write('`');
-			name.token.write();
-			Console.Write('`');
+			this.writer.Write('`');
+			this.writeToken(name.token);
+			this.writer.Write('`');
 		}
 	}
 
-	public override void printTypeName(TypeName typeName)
+	public override void writeTypeName(TypeName typeName)
 	{
-		this.printName(typeName);
+		this.writeName(typeName);
 
 		if (typeName.generics != null)
 		{
-			Console.Write('[');
+			this.writer.Write('[');
 			for (int i = 0; i < typeName.generics.Count; ++i)
 			{
-				if (i != 0) Console.Write(", ");
-				this.printTypeName(typeName.generics[i]);
+				if (i != 0) this.writer.Write(", ");
+				this.writeTypeName(typeName.generics[i]);
 			}
-			Console.Write(']');
+			this.writer.Write(']');
 		}
 
 		if (typeName.typeMarkToken != null)
 		{
 			switch (typeName.typeMarkToken?.kind)
 			{
-				case Token.Kind.MultiplyOperator: Console.Write("*"); break;
-				case Token.Kind.QuestionMark: Console.Write("?"); break;
-				case Token.Kind.ExclamationMark: Console.Write("!"); break;
+				case Token.Kind.MultiplyOperator: this.writer.Write("*"); break;
+				case Token.Kind.QuestionMark: this.writer.Write("?"); break;
+				case Token.Kind.ExclamationMark: this.writer.Write("!"); break;
 			}
 		}
 	}
 
-	public override void printCall(Call call)
+	public override void writeCall(Call call)
 	{
-		this.printName(call);
+		this.writeName(call);
 
-		Console.Write('(');
+		this.writer.Write('(');
 		if (call.arguments != null)
 		{
 			for (int i = 0; i < call.arguments.Count; ++i)
 			{
-				if (i != 0) Console.Write(", ");
-				this.printNode(call.arguments[i]);
+				if (i != 0) this.writer.Write(", ");
+				this.writeNode(call.arguments[i]);
 			}
 		}
-		Console.Write(')');
+		this.writer.Write(')');
 	}
 
-	public override void printOperator(Operator oper)
+	public override void writeOperator(Operator oper)
 	{
-		this.printNode(oper.nodeA);
+		this.writeNode(oper.nodeA);
 
-		Console.Write(' ');
-		oper.token.write();
-		Console.Write(' ');
+		this.writer.Write(' ');
+		this.writeToken(oper.token);
+		this.writer.Write(' ');
 
-		this.printNode(oper.nodeB);
+		this.writeNode(oper.nodeB);
 	}
 
-	public override void printLiteral(Literal literal)
+	public override void writeLiteral(Literal literal)
 	{
-		literal.token.write();
+		this.writeToken(literal.token);
 	}
 
-	public override void printIfAction(IfAction ifAction, int tabCount)
+	public override void writeIfAction(IfAction ifAction, int tabCount)
 	{
-		Console.Write("if ");
+		this.writer.Write("if ");
 
 		if (ifAction.condition != null)
 		{
-			this.printNode(ifAction.condition);
+			this.writeNode(ifAction.condition);
 		}
 
-		//this.printLocalScope(ifAction.definition, tabCount);
-		this.printScope(ifAction.definition, tabCount);
+		this.writeScope(ifAction.definition, tabCount);
 	}
 
-	public override void printElseAction(ElseAction elseAction, int tabCount)
+	public override void writeElseAction(ElseAction elseAction, int tabCount)
 	{
-		Console.Write("else ");
+		this.writer.Write("else ");
 
 		if (elseAction.condition != null)
 		{
-			this.printNode(elseAction.condition);
+			this.writeNode(elseAction.condition);
 		}
 
-		//this.printLocalScope(elseAction.definition, tabCount);
-		this.printScope(elseAction.definition, tabCount);
+		this.writeScope(elseAction.definition, tabCount);
 	}
 }
