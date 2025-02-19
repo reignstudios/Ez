@@ -283,12 +283,31 @@ public abstract class KeyDefine : TypedNode
 	public Token? keyToken;
 	public Token? meToken;
 	public Definition? definition;
+	public KeyDefine? parentDefine;
 
-	public KeyDefine(Scope? scope, Token? keyToken, Token? meToken, Token nameToken, TypeName? typeName, Definition? definition) : base(scope, nameToken, typeName)
-	{
+	public KeyDefine(
+		Scope? scope,
+		Token? keyToken,
+		Token? meToken,
+		Token nameToken,
+		TypeName? typeName,
+		//Definition? definition,
+		KeyDefine? parentDefine
+	) : base(
+		scope,
+		nameToken,
+		typeName
+	) {
 		this.keyToken = keyToken;
 		this.meToken = meToken;
+		//this.definition = definition;
+		this.parentDefine = parentDefine;
+	}
+
+	public void setDefinition(Definition? definition)
+	{
 		this.definition = definition;
+		if (definition is Scope defScope) defScope.owner = this;
 	}
 
 	public override void resolve(Scope? scope, Scope? subScope)
@@ -300,22 +319,68 @@ public abstract class KeyDefine : TypedNode
 
 public class Module : KeyDefine
 {
-	public Module(Scope? scope, Token? keyToken, Token? meToken, Token nameToken, TypeName? typeName, Definition? definition) : base(scope, keyToken, meToken, nameToken, typeName, definition)
-	{ }
+	public Module(
+		Scope? scope,
+		Token? keyToken,
+		Token? meToken,
+		Token nameToken,
+		TypeName? typeName,
+		//Definition? definition,
+		KeyDefine? parentDefine
+	) : base(
+		scope,
+		keyToken,
+		meToken,
+		nameToken,
+		typeName,
+		//definition,
+		parentDefine
+	) {}
 }
 
 public class TypeDefine : KeyDefine
 {
-	public TypeDefine(Scope? scope, Token? keyToken, Token? meToken, Token nameToken, TypeName? typeName, Definition? definition) : base(scope, keyToken, meToken, nameToken, typeName, definition)
-	{ }
+	public TypeDefine(
+		Scope? scope,
+		Token? keyToken,
+		Token? meToken,
+		Token nameToken,
+		TypeName? typeName,
+		//Definition? definition,
+		KeyDefine? parentDefine
+	) : base(
+		scope,
+		keyToken,
+		meToken,
+		nameToken,
+		typeName,
+		//definition,
+		parentDefine
+	) {}
 }
 
 public class FuncDefine : KeyDefine
 {
 	public List<Parameter>? parameters;
 
-	public FuncDefine(Scope? scope, Token? keyToken, Token? meToken, Token nameToken, TypeName? typeName, List<Parameter>? parameters, Definition? definition) : base(scope, keyToken, meToken, nameToken, typeName, definition)
-	{
+	public FuncDefine(
+		Scope? scope,
+		Token? keyToken,
+		Token? meToken,
+		Token nameToken,
+		TypeName? typeName,
+		List<Parameter>? parameters,
+		//Definition? definition,
+		KeyDefine? parentDefine
+	) : base(
+		scope,
+		keyToken,
+		meToken,
+		nameToken,
+		typeName,
+		//definition,
+		parentDefine
+	) {
 		this.parameters = parameters;
 	}
 
@@ -335,14 +400,36 @@ public class FuncDefine : KeyDefine
 
 public class VarDefine : KeyDefine
 {
-	public VarDefine(Scope? scope, Token? keyToken, Token? meToken, Token nameToken, TypeName? typeName, Definition? definition) : base(scope, keyToken, meToken, nameToken, typeName, definition)
-	{ }
+	public VarDefine(
+		Scope? scope,
+		Token? keyToken,
+		Token? meToken,
+		Token nameToken,
+		TypeName? typeName,
+		//Definition? definition,
+		KeyDefine? parentDefine
+	) : base(
+		scope,
+		keyToken,
+		meToken,
+		nameToken,
+		typeName,
+		//definition,
+		parentDefine
+	) {}
 }
 
 // ---
 
 public class Parameter : TypedNode
 {
-	public Parameter(Scope? scope, Token nameToken, TypeName? typeName) : base(scope, nameToken, typeName)
-	{ }
+	public Parameter(
+		Scope? scope,
+		Token nameToken,
+		TypeName? typeName
+	) : base(
+		scope,
+		nameToken,
+		typeName
+	) {}
 }

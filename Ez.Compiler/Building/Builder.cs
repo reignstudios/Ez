@@ -10,9 +10,11 @@ public abstract class Builder
 	public Builder(string cachePath, Package package, Module module)
 	{
 		this.writeFile(cachePath, package, module);
+		this.buildFile(cachePath, package, module);
 	}
 
 	protected abstract void writeFile(string cachePath, Package package, Module module);
+	protected abstract void buildFile(string cachePath, Package package, Module module);
 
 	// ---
 
@@ -124,7 +126,9 @@ public abstract class Builder
 		}
 	}
 
-	public void writeSequence(Sequence sequence)
+	// ---
+
+	public virtual void writeSequence(Sequence sequence)
 	{
 		foreach (var item in sequence.items)
 		{

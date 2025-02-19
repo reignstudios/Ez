@@ -387,26 +387,26 @@ public struct Parser
 
 	// ---
 
-	public Node? parseNode(Scope? scope, bool inSequence = false)
+	public Node? parseNode(Scope? scope, KeyDefine? parentDefine, bool inSequence = false)
 	{
 		Node? node;
 
 		switch (this.token.kind)
 		{
-			case Token.Kind.DefKeyword: node = this.parseDefKeyword(scope); break;
-			case Token.Kind.VarKeyword: node = this.parseVarKeyword(scope); break;
-			case Token.Kind.TheKeyword: node = this.parseTheKeyword(scope); break;
-			case Token.Kind.TypeKeyword: node = this.parseTypeKeyword(scope); break;
-			//case Token.Kind.EnumKeyword: statement = this.parseEnumKeyword(scope); break;
-			case Token.Kind.FuncKeyword: node = this.parseFuncKeyword(scope); break;
+			case Token.Kind.DefKeyword: node = this.parseDefKeyword(scope, parentDefine); break;
+			case Token.Kind.VarKeyword: node = this.parseVarKeyword(scope, parentDefine); break;
+			case Token.Kind.TheKeyword: node = this.parseTheKeyword(scope, parentDefine); break;
+			case Token.Kind.TypeKeyword: node = this.parseTypeKeyword(scope, parentDefine); break;
+			//case Token.Kind.EnumKeyword: statement = this.parseEnumKeyword(scope, parentDefine); break;
+			case Token.Kind.FuncKeyword: node = this.parseFuncKeyword(scope, parentDefine); break;
 
-			case Token.Kind.IfKeyword: node = this.parseIfAction(scope); break;
-			case Token.Kind.ElseKeyword: node = this.parseElseAction(scope); break;
+			case Token.Kind.IfKeyword: node = this.parseIfAction(scope, parentDefine); break;
+			case Token.Kind.ElseKeyword: node = this.parseElseAction(scope, parentDefine); break;
 
 			case Token.Kind.MeKeyword:
 			case Token.Kind.LowerCaseWord:
 			case Token.Kind.UpperCaseWord:
-				node = this.parseWordOrSequence(scope, null, inSequence);
+				node = this.parseWordOrSequence(scope, parentDefine, null, inSequence);
 				break;
 
 			case Token.Kind.NoneLiteral:
@@ -432,7 +432,7 @@ public struct Parser
 				case Token.Kind.MinusOperator:
 				case Token.Kind.MultiplyOperator:
 				case Token.Kind.DivideOperator:
-					var operation = this.parseOperator(scope, node);
+					var operation = this.parseOperator(scope, parentDefine, node);
 					if (operation != null) { node = operation; }
 					break;
 			}
@@ -441,13 +441,13 @@ public struct Parser
 		return node;
 	}
 
-	private Node? parseWordOrSequence(Scope? scope, Token? meToken, bool inSequence)
+	private Node? parseWordOrSequence(Scope? scope, KeyDefine? parentDefine, Token? meToken, bool inSequence)
 	{
 		Node? node;
 		switch (this.token.kind)
 		{
 			case Token.Kind.MeKeyword:
-			case Token.Kind.LowerCaseWord: node = this.parseNameOrCall(scope); break;
+			case Token.Kind.LowerCaseWord: node = this.parseNameOrCall(scope, parentDefine); break;
 			case Token.Kind.UpperCaseWord: node = this.parseTypeName(); break;
 			default: node = null; break;
 		}
@@ -460,14 +460,14 @@ public struct Parser
 
 		if (!inSequence && this.token.kind == Token.Kind.DotOperator)
 		{
-			var sequence = this.parseSequence(scope, node);
+			var sequence = this.parseSequence(scope, parentDefine, node);
 			if (sequence != null) { node = sequence; }
 		}
 
 		return node;
 	}
 
-	private Sequence? parseSequence(Scope? scope, Node firstNode)
+	private Sequence? parseSequence(Scope? scope, KeyDefine? parentDefine, Node firstNode)
 	{
 		var sequence = new Sequence()
 		{
@@ -482,7 +482,7 @@ public struct Parser
 
 			this.readNextToken();
 
-			var nextStatement = this.parseNode(scope, true);
+			var nextStatement = this.parseNode(scope, parentDefine, true);
 			if (nextStatement == null) break;
 
 			sequence.items.Add(new Sequence.Item
@@ -497,7 +497,7 @@ public struct Parser
 
 	// ---
 
-	private Definition? parseDefinition(Scope? scope)
+	private Definition? parseDefinition(Scope? scope, KeyDefine? parentDefine)
 	{
 		if (this.token.kind == Token.Kind.EqualOperator)
 		{
@@ -505,7 +505,7 @@ public struct Parser
 
 			this.readNextToken();
 
-			var node = this.parseNode(scope);
+			var node = this.parseNode(scope, parentDefine);
 			if (node == null)
 			{
 				this.printError("");
@@ -516,13 +516,13 @@ public struct Parser
 		}
 		else if (this.token.kind == Token.Kind.OpenBrace)
 		{
-			return this.parseLocalScope(scope);
+			return this.parseLocalScope(scope, parentDefine);
 		}
 
 		return null;
 	}
 
-	private LocalScope? parseLocalScope(Scope? scope)
+	private LocalScope? parseLocalScope(Scope? scope, KeyDefine? parentDefine)
 	{
 		if (this.token.kind != Token.Kind.OpenBrace) return null;
 
@@ -533,7 +533,7 @@ public struct Parser
 
 		while (!this.isDone && this.token.kind != Token.Kind.CloseBrace)
 		{
-			var node = this.parseNode(localScope);
+			var node = this.parseNode(localScope, parentDefine);
 			if (node != null) { localScope.addNode(node); }
 		}
 
@@ -566,7 +566,7 @@ public struct Parser
 		return generics;
 	}
 
-	private List<Node>? parseCallArguments(Scope? scope)
+	private List<Node>? parseCallArguments(Scope? scope, KeyDefine? parentDefine)
 	{
 		if (this.token.kind != Token.Kind.OpenParameter) return null;
 
@@ -575,7 +575,7 @@ public struct Parser
 		var arguments = new List<Node>();
 		while (!this.isDone && this.token.kind != Token.Kind.CloseParameter)
 		{
-			var node = this.parseNode(scope);
+			var node = this.parseNode(scope, parentDefine);
 			if (node != null) { arguments.Add(node); }
 		}
 
@@ -672,12 +672,12 @@ public struct Parser
 
 	// ---
 
-	private VarDefine? parseDefKeyword(Scope? scope)
+	private VarDefine? parseDefKeyword(Scope? scope, KeyDefine? parentDefine)
 	{
-		return this.parseVarKeyword(scope);
+		return this.parseVarKeyword(scope, parentDefine);
 	}
 
-	private VarDefine? parseVarKeyword(Scope? scope)
+	private VarDefine? parseVarKeyword(Scope? scope, KeyDefine? parentDefine)
 	{
 		var keyToken = this.token;
 		if (keyToken.kind != Token.Kind.VarKeyword)
@@ -700,15 +700,13 @@ public struct Parser
 		this.readNextToken();
 
 		var typeName = this.parseTypeName();
-		var definition = this.parseDefinition(scope);
-
-		var varDefine = new VarDefine(scope, keyToken, meToken, nameToken, typeName, definition);
-		if (definition is Scope defScope) defScope.owner = varDefine;
+		var varDefine = new VarDefine(scope, keyToken, meToken, nameToken, typeName, parentDefine);
+		varDefine.setDefinition(this.parseDefinition(scope, varDefine));
 
 		return varDefine;
 	}
 
-	private Module? parseTheKeyword(Scope? scope)
+	private Module? parseTheKeyword(Scope? scope, KeyDefine? parentDefine)
 	{
 		var keyToken = this.token;
 		if (keyToken.kind != Token.Kind.TheKeyword)
@@ -740,16 +738,14 @@ public struct Parser
 		this.readNextToken();
 
 		var typeName = this.parseTypeName();
-		var definition = this.parseDefinition(scope);
-
-		var module = new Module(scope, keyToken, null, nameToken, typeName, definition);
+		var module = new Module(scope, keyToken, null, nameToken, typeName, parentDefine);
 		//var module = (existingModule != null) ? existingModule : new Module(keyToken, nameToken, definition);
-		if (definition is Scope defScope) defScope.owner = module;
+		module.setDefinition(this.parseDefinition(scope, module));
 
 		return module;
 	}
 
-	private TypeDefine? parseTypeKeyword(Scope? scope)
+	private TypeDefine? parseTypeKeyword(Scope? scope, KeyDefine? parentDefine)
 	{
 		var keyToken = this.token;
 		if (keyToken.kind != Token.Kind.TypeKeyword)
@@ -770,15 +766,13 @@ public struct Parser
 		this.readNextToken();
 
 		var typeName = this.parseTypeName();
-		var definition = this.parseDefinition(scope);
-
-		var typeDefine = new TypeDefine(scope, keyToken, null, nameToken, typeName, definition);
-		if (definition is Scope defScope) defScope.owner = typeDefine;
+		var typeDefine = new TypeDefine(scope, keyToken, null, nameToken, typeName, parentDefine);
+		typeDefine.setDefinition(this.parseDefinition(scope, typeDefine));
 
 		return typeDefine;
 	}
 
-	private Node? parseFuncKeyword(Scope? scope)
+	private Node? parseFuncKeyword(Scope? scope, KeyDefine? parentDefine)
 	{
 		var keyToken = this.token;
 		if (keyToken.kind != Token.Kind.FuncKeyword)
@@ -802,17 +796,15 @@ public struct Parser
 
 		var parameters = this.parseFuncParameters(scope);
 		var typeName = this.parseTypeName();
-		var definition = this.parseDefinition(scope);
-
-		var funcDefine = new FuncDefine(scope, keyToken, meToken, nameToken, typeName, parameters, definition);
-		if (definition is Scope defScope) defScope.owner = funcDefine;
+		var funcDefine = new FuncDefine(scope, keyToken, meToken, nameToken, typeName, parameters, parentDefine);
+		funcDefine.setDefinition(this.parseDefinition(scope, funcDefine));
 
 		return funcDefine;
 	}
 
 	// ---
 
-	private Node? parseNameOrCall(Scope? scope)
+	private Node? parseNameOrCall(Scope? scope, KeyDefine? parentDefine)
 	{
 		switch (this.token.kind)
 		{
@@ -833,7 +825,7 @@ public struct Parser
 		if (this.token.kind == Token.Kind.OpenParameter)
 		{
 			var generics = this.parseGenerics();
-			var arguments = this.parseCallArguments(scope);
+			var arguments = this.parseCallArguments(scope, parentDefine);
 			return new Call(wordToken, generics, arguments);
 		}
 		else
@@ -872,19 +864,19 @@ public struct Parser
 
 	// ---
 
-	private IfAction? parseIfAction(Scope? scope)
+	private IfAction? parseIfAction(Scope? scope, KeyDefine? parentDefine)
 	{
 		var keyToken = this.token;
 		this.readNextToken();
 
-		var condition = this.parseNode(scope);
+		var condition = this.parseNode(scope, parentDefine);
 		if (condition == null)
 		{
 			this.printError("Expected condition after `if` keyword.");
 			return null;
 		}
 
-		var definition = this.parseLocalScope(scope);
+		var definition = this.parseLocalScope(scope, parentDefine);
 		if (definition == null)
 		{
 			this.printError("Expected local scope after `if` keyword.");
@@ -897,16 +889,16 @@ public struct Parser
 		return ifAction;
 	}
 
-	private ElseAction? parseElseAction(Scope? scope)
+	private ElseAction? parseElseAction(Scope? scope, KeyDefine? parentDefine)
 	{
 		var keyToken = this.token;
 		this.readNextToken();
 
 		Node? condition; // Optional condition - will be null when `{` here.
 		if (this.token.kind == Token.Kind.OpenBrace) condition = null;
-		else condition = this.parseNode(scope);
+		else condition = this.parseNode(scope, parentDefine);
 
-		var definition = this.parseLocalScope(scope);
+		var definition = this.parseLocalScope(scope, parentDefine);
 		if (definition == null)
 		{
 			this.printError("Expected local scope after `else` keyword.");
@@ -921,13 +913,13 @@ public struct Parser
 
 	// ---
 
-	private Operator? parseOperator(Scope? scope, Node nodeA)
+	private Operator? parseOperator(Scope? scope, KeyDefine? parentDefine, Node nodeA)
 	{
 		var operatorToken = this.token;
 
 		this.readNextToken();
 
-		var nodeB = this.parseNode(scope);
+		var nodeB = this.parseNode(scope, parentDefine);
 		if (nodeB == null)
 		{
 			this.printError("Invalid statement after operator.");

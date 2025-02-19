@@ -13,7 +13,7 @@ public class Builder_C : Builder
 		var outputFileName = package.name + '_' + module.textPath('_') + ".c";
 		var outputFilePath = Path.Combine(cachePath, outputFileName);
 
-		Console.WriteLine(outputFileName);
+		//Console.WriteLine(outputFileName);
 		//Console.WriteLine(outputFilePath);
 
 		// Write module to output file.
@@ -24,6 +24,32 @@ public class Builder_C : Builder
 				this.writer = writer;
 				this.writeModule(module, 0);
 			}
+		}
+	}
+
+	protected override void buildFile(string cachePath, Package package, Module module)
+	{
+		// TODO: Use the `External_GCC` type to process generated language file into
+	}
+
+	// ---
+
+	public override void writeSequence(Sequence sequence)
+	{
+		foreach (var item in sequence.items)
+		{
+			if (item.token != null)
+			{
+				var isItemStatic = (
+					item.node is Name name &&
+					name.define is KeyDefine keyDefine &&
+					keyDefine.meToken == null
+				);
+
+				this.writer.Write(isItemStatic ? '_' : '.');
+			}
+
+			this.writeNode(item.node);
 		}
 	}
 
@@ -213,7 +239,14 @@ public class Builder_C : Builder
 		}
 		else
 		{
-			this.writePath(varDef, '_');
+			if (varDef.parentDefine is FuncDefine)
+			{
+				this.writeToken(varDef.nameToken);
+			}
+			else
+			{
+				this.writePath(varDef, '_');
+			}
 
 			if (varDef.definition != null)
 			{

@@ -27,6 +27,11 @@ public class Builder_Ez : Builder
 		}
 	}
 
+	protected override void buildFile(string cachePath, Package package, Module module)
+	{
+		// Nothing to do.
+	}
+
 	// ---
 
 	public override void writeComment(string comment, int tabCount)
