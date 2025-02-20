@@ -8,7 +8,7 @@ public class Builder_Ez : Builder
 	public Builder_Ez(string cachePath, Package package, Module module) : base(cachePath, package, module)
 	{ }
 
-	protected override void writeFile(string cachePath, Package package, Module module)
+	protected override void writeFile(string cachePath, Package package, Module module, Mode mode)
 	{
 		var outputFileName = package.name + '.' + module.textPath() + ".ez";
 		var outputFilePath = Path.Combine(cachePath, outputFileName);
@@ -27,7 +27,7 @@ public class Builder_Ez : Builder
 		}
 	}
 
-	protected override void buildFile(string cachePath, Package package, Module module)
+	protected override void buildFile(string cachePath, Package package, Module module, Mode mode)
 	{
 		// Nothing to do.
 	}

@@ -262,7 +262,7 @@ public class Compiler
 			{
 				foreach (var module in package.modules)
 				{
-					module.resolve(null, null);
+					module.resolve(null, null, null);
 				}
 			}
 		}

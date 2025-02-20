@@ -13,9 +13,9 @@ public abstract class KeyAction : ScopedNode
 		this.definition = definition;
 	}
 
-	public override void resolve(Scope? scope, Scope? subScope)
+	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
 	{
-		this.definition.resolve(scope, null);
+		this.definition.resolve(ownModule, scope, null);
 	}
 }
 
@@ -28,10 +28,10 @@ public class IfAction : KeyAction
 		this.condition = condition;
 	}
 
-	public override void resolve(Scope? scope, Scope? subScope)
+	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
 	{
-		this.condition?.resolve(scope, null);
-		base.resolve(scope, null);
+		this.condition?.resolve(ownModule, scope, null);
+		base.resolve(ownModule, scope, null);
 	}
 }
 
@@ -44,9 +44,9 @@ public class ElseAction : KeyAction
 		this.condition = condition;
 	}
 
-	public override void resolve(Scope? scope, Scope? subScope)
+	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
 	{
-		this.condition?.resolve(scope, null);
-		base.resolve(scope, null);
+		this.condition?.resolve(ownModule, scope, null);
+		base.resolve(ownModule, scope, null);
 	}
 }

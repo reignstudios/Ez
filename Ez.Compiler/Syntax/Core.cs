@@ -12,7 +12,7 @@ public abstract class Node
 	{
 	}
 
-	public abstract void resolve(Scope? scope, Scope? subScope);
+	public abstract void resolve(Module? ownModule, Scope? scope, Scope? subScope);
 }
 
 // ---
@@ -27,7 +27,7 @@ public class Name : Node
 		this.token = token;
 	}
 
-	public override void resolve(Scope? scope, Scope? subScope)
+	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
 	{
 		this.token.write();
 
@@ -47,7 +47,12 @@ public class Name : Node
 					break;
 			}
 
-			if (this.define == null) Console.Write("!");
+			if (this.define != null)
+			{
+				if (this.define is TypeDefine typeDefine) ownModule?.addUsedTypeDefine(typeDefine);
+				else if (this.define is FuncDefine funcDefine) ownModule?.addUsedFuncDefine(funcDefine);
+			}
+			else Console.Write('!');
 		}
 
 		Console.WriteLine();
@@ -63,15 +68,15 @@ public abstract class GenericName : Name
 		this.generics = generics;
 	}
 
-	public override void resolve(Scope? scope, Scope? subScope)
+	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
 	{
-		base.resolve(scope, subScope);
+		base.resolve(ownModule, scope, subScope);
 
 		if (this.generics != null)
 		{
 			foreach (var generic in this.generics)
 			{
-				generic.resolve(scope, subScope);
+				generic.resolve(ownModule, scope, subScope);
 			}
 		}
 	}
@@ -96,15 +101,15 @@ public class Call : GenericName
 		this.arguments = arguments;
 	}
 
-	public override void resolve(Scope? scope, Scope? subScope)
+	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
 	{
-		base.resolve(scope, subScope);
+		base.resolve(ownModule, scope, subScope);
 
 		if (this.arguments != null)
 		{
 			foreach (var argument in this.arguments)
 			{
-				argument.resolve(scope, null);
+				argument.resolve(ownModule, scope, null);
 			}
 		}
 	}
@@ -206,8 +211,8 @@ public abstract class TypedNode : NamedNode
 		this.typeName = typeName;
 	}
 
-	public override void resolve(Scope? scope, Scope? subScope)
+	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
 	{
-		this.typeName?.resolve(scope, null);
+		this.typeName?.resolve(ownModule, scope, null);
 	}
 }

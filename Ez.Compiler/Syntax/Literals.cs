@@ -11,7 +11,7 @@ public class Literal : Node
 		this.token = token;
 	}
 
-	public override void resolve(Scope? scope, Scope? subScope = null)
+	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope = null)
 	{
 		Console.Write("--");
 		this.token.write();

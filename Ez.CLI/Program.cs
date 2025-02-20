@@ -79,7 +79,7 @@ static class Program
 		// Compile from current direction with main-module name.
 		var compiler = new Compiler(workingDir);
 		compiler.compile(mainModuleName);
-		compiler.build(language);
+		compiler.build(language, false);
 	}
 
 	//static void Main(string[] args)

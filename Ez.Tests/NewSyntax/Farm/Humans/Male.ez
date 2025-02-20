@@ -47,6 +47,7 @@ type Foo {
 	func me.blah() {
 		me.bob.friend.name = "bob"
 		IO.print(me.bob.friend.name)
+		Test.test()
 	}
 }
 

@@ -15,9 +15,9 @@ public class Operator : Node
 		this.nodeB = nodeB;
 	}
 
-	public override void resolve(Scope? scope, Scope? subScope = null)
+	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope = null)
 	{
-		this.nodeA.resolve(scope, null);
-		this.nodeB.resolve(scope, null);
+		this.nodeA.resolve(ownModule, scope, null);
+		this.nodeB.resolve(ownModule, scope, null);
 	}
 }

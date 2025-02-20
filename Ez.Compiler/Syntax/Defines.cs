@@ -8,7 +8,7 @@ using System.Collections.Generic;
 
 public abstract class Definition
 {
-	public abstract void resolve(Scope? scope, Scope? subScope);
+	public abstract void resolve(Module? ownModule, Scope? scope, Scope? subScope);
 
 	public abstract Module? resolveModule(Token nameToken);
 	public abstract TypeDefine? resolveTypeDefine(Token nameToken);
@@ -27,9 +27,9 @@ public class Assignment : Definition
 		this.node = node;
 	}
 
-	public override void resolve(Scope? scope, Scope? subScope)
+	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
 	{
-		node.resolve(scope, null);
+		node.resolve(ownModule, scope, null);
 	}
 
 	public override Module? resolveModule(Token nameToken)
@@ -240,11 +240,11 @@ public class Scope : Definition, HasModules
 
 	// ---
 
-	public override void resolve(Scope? scope, Scope? subScope)
+	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
 	{
 		foreach (var node in this.nodes)
 		{
-			node.resolve(this, null); // NOTE: Pass in self as scope instead of incoming parameter.
+			node.resolve(ownModule, this, null); // NOTE: Pass in self as scope instead of incoming parameter.
 		}
 	}
 }
@@ -310,15 +310,18 @@ public abstract class KeyDefine : TypedNode
 		if (definition is Scope defScope) defScope.owner = this;
 	}
 
-	public override void resolve(Scope? scope, Scope? subScope)
+	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
 	{
-		base.resolve(scope, null);
-		this.definition?.resolve(scope, null);
+		base.resolve(ownModule, scope, null);
+		this.definition?.resolve(ownModule, scope, null);
 	}
 }
 
 public class Module : KeyDefine
 {
+	public List<TypeDefine>? usedTypeDefines;
+	public List<FuncDefine>? usedFuncDefines;
+
 	public Module(
 		Scope? scope,
 		Token? keyToken,
@@ -336,6 +339,23 @@ public class Module : KeyDefine
 		//definition,
 		parentDefine
 	) {}
+
+	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
+	{
+		base.resolve(this, scope, null);
+	}
+
+	public void addUsedTypeDefine(TypeDefine typeDefine)
+	{
+		if (this.usedTypeDefines == null) this.usedTypeDefines = new List<TypeDefine>();
+		if (!this.usedTypeDefines.Contains(typeDefine)) this.usedTypeDefines.Add(typeDefine);
+	}
+
+	public void addUsedFuncDefine(FuncDefine funcDefine)
+	{
+		if (this.usedFuncDefines == null) this.usedFuncDefines = new List<FuncDefine>();
+		if (!this.usedFuncDefines.Contains(funcDefine)) this.usedFuncDefines.Add(funcDefine);
+	}
 }
 
 public class TypeDefine : KeyDefine
@@ -384,17 +404,17 @@ public class FuncDefine : KeyDefine
 		this.parameters = parameters;
 	}
 
-	public override void resolve(Scope? scope, Scope? subScope)
+	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
 	{
 		if (this.parameters != null)
 		{
 			foreach (var param in this.parameters)
 			{
-				param.resolve(scope, null);
+				param.resolve(ownModule, scope, null);
 			}
 		}
 
-		base.resolve(scope, null);
+		base.resolve(ownModule, scope, null);
 	}
 }
 

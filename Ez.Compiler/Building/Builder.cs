@@ -5,16 +5,22 @@ using System.IO;
 
 public abstract class Builder
 {
-	internal StreamWriter writer;
-
-	public Builder(string cachePath, Package package, Module module)
+	public enum Mode
 	{
-		this.writeFile(cachePath, package, module);
-		this.buildFile(cachePath, package, module);
+		Compile,
+		Console
 	}
 
-	protected abstract void writeFile(string cachePath, Package package, Module module);
-	protected abstract void buildFile(string cachePath, Package package, Module module);
+	internal StreamWriter writer;
+
+	public Builder(string cachePath, Package package, Module module, Mode mode = Mode.Compile)
+	{
+		this.writeFile(cachePath, package, module, mode);
+		this.buildFile(cachePath, package, module, mode);
+	}
+
+	protected abstract void writeFile(string cachePath, Package package, Module module, Mode mode);
+	protected abstract void buildFile(string cachePath, Package package, Module module, Mode mode);
 
 	// ---
 

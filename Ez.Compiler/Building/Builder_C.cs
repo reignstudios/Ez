@@ -5,29 +5,145 @@ using System.IO;
 
 public class Builder_C : Builder
 {
+	private bool isHeader = true;
+
 	public Builder_C(string cachePath, Package package, Module module) : base(cachePath, package, module)
-	{ }
+	{}
 
-	protected override void writeFile(string cachePath, Package package, Module module)
+	// ---
+
+	protected override void writeFile(string cachePath, Package package, Module module, Mode mode)
 	{
-		var outputFileName = package.name + '_' + module.textPath('_') + ".c";
-		var outputFilePath = Path.Combine(cachePath, outputFileName);
-
-		//Console.WriteLine(outputFileName);
-		//Console.WriteLine(outputFilePath);
+		var outputFileName = $"{package.name}_{module.textPath('_')}";
+		var outputFilePathH = Path.Combine(cachePath, outputFileName + ".h");
+		var outputFilePathC = Path.Combine(cachePath, outputFileName + ".c");
 
 		// Write module to output file.
-		using (var fileStream = new FileStream(outputFilePath, FileMode.Create, FileAccess.Write))
+		//using (var stream = new MemoryStream())
+		using (var stream = new FileStream(outputFilePathC, FileMode.Create, FileAccess.Write))
 		{
-			using (var writer = new StreamWriter(fileStream))
+			//int headerStreamPosition = 0;
+			//int headerStreamLength = 0;
+
+			//int forwardDeclareStreamPosition = 0;
+			//int forwardDeclareStreamLength = 0;
+
+			using (var writer = new StreamWriter(stream, leaveOpen: true))
 			{
 				this.writer = writer;
+
+				// Write header includes in forward-declares.
+				//this.writer.WriteLine();
+				//this.writer.Write("#include \"");
+				//this.writer.Write(outputFilePathH);
+				//this.writer.Write('\"');
+
+				//this.writer.WriteLine();
+
+				if (module.usedTypeDefines != null)
+				{
+					// Write used types as C typedefs.
+					foreach (var typeDefine in module.usedTypeDefines)
+					{
+						this.writer.WriteLine();
+						this.writer.Write("typedef ");
+						this.writePath(typeDefine, '_');
+						this.writer.Write(' ');
+						this.writePath(typeDefine, '_');
+						this.writer.Write(';');
+					}
+
+					this.writer.WriteLine();
+
+					//foreach (var typeDefine in module.usedTypeDefines)
+					//{
+					//	this.writer.WriteLine();
+					//	this.writer.Write("#include \"");
+					//	this.writePath(typeDefine, '_');
+					//	this.writer.Write(".h\"");
+					//}
+
+					//this.writer.WriteLine();
+
+					// Write used type as C structures.
+					foreach (var typeDefine in module.usedTypeDefines)
+					{
+						this.writer.WriteLine();
+						this.writeTypeDefine(typeDefine, 0);
+					}
+
+					this.writer.WriteLine();
+				}
+
+				if (module.usedFuncDefines != null)
+				{
+					// Write used funcs as C forward - declares.
+					foreach (var funcDefine in module.usedFuncDefines)
+					{
+						this.writer.WriteLine();
+						this.writeFuncDefine(funcDefine, 0);
+					}
+
+					this.writer.WriteLine();
+				}
+
+				this.isHeader = false;
 				this.writeModule(module, 0);
+
+				this.writer.WriteLine();
+
+				// Mark as not gather used BEFORE writing headers.
+				//this.gatherUsed = false;
+
+				//// Capture beginning of header section.
+				//this.writer.Flush();
+				//headerStreamPosition = (int)stream.Position;
+
+				//this.writer.WriteLine();
+				//this.writer.Flush();
+				//headerStreamLength = (int)stream.Position - headerStreamPosition;
+
+				//// Capture beginning of forward-declare section.
+				//this.writer.Flush();
+				//forwardDeclareStreamPosition = (int)stream.Position;
+
+				//this.writer.Flush();
+				//forwardDeclareStreamLength = (int)stream.Position - forwardDeclareStreamPosition;
 			}
+
+			//switch (mode)
+			//{
+			//	case Mode.Compile:
+			//		// Write out memory stream to C header.
+			//		using (var fileStream = new FileStream(outputFilePathH, FileMode.Create, FileAccess.Write))
+			//		{
+			//			var buffer = stream.GetBuffer();
+			//			fileStream.Write(buffer, headerStreamPosition, headerStreamLength);
+			//		}
+
+			//		// Write out memory stream to C source.
+			//		using (var fileStream = new FileStream(outputFilePathC, FileMode.Create, FileAccess.Write))
+			//		{
+			//			var buffer = stream.GetBuffer();
+			//			fileStream.Write(buffer, forwardDeclareStreamPosition, forwardDeclareStreamLength);
+			//			fileStream.Write(buffer, 0, headerStreamPosition);
+			//		}
+			//		break;
+
+			//	case Mode.Console:
+			//		// Write out memory stream to Console.
+			//		using (var ioStream = Console.OpenStandardOutput())
+			//		{
+			//			var buffer = stream.GetBuffer();
+			//			ioStream.Write(buffer, forwardDeclareStreamPosition, forwardDeclareStreamLength);
+			//			ioStream.Write(buffer, 0, forwardDeclareStreamPosition);
+			//		}
+			//		break;
+			//}
 		}
 	}
 
-	protected override void buildFile(string cachePath, Package package, Module module)
+	protected override void buildFile(string cachePath, Package package, Module module, Mode mode)
 	{
 		// TODO: Use the `External_GCC` type to process generated language file into
 	}
@@ -36,17 +152,23 @@ public class Builder_C : Builder
 
 	public override void writeSequence(Sequence sequence)
 	{
+		Name? prevName = null; // <--------------------------------- HACK: Used to detect `me` keyword and put `->` marks after it as a test. TODO: Get type of previous node and see if it's a pointer type.
 		foreach (var item in sequence.items)
 		{
-			if (item.token != null)
+			if (item.node is Name name)
 			{
-				var isItemStatic = (
-					item.node is Name name &&
-					name.define is KeyDefine keyDefine &&
-					keyDefine.meToken == null
-				);
+				if (item.token != null)
+				{
+					if (name.define is KeyDefine keyDefine && keyDefine.meToken == null) this.writer.Write('_');
+					else if (prevName?.token.kind == Token.Kind.MeKeyword) this.writer.Write("->"); // <--------------------------------- HACK - TODO: Detect if define is derived of Root or on Heap or other conditions like parameters.
+					else this.writer.Write('.');
+				}
 
-				this.writer.Write(isItemStatic ? '_' : '.');
+				prevName = name;
+			}
+			else
+			{
+				prevName = null;
 			}
 
 			this.writeNode(item.node);
@@ -138,22 +260,27 @@ public class Builder_C : Builder
 
 	public override void writeTypeDefine(TypeDefine typeDef, int tabCount)
 	{
-		this.writer.Write("struct ");
-
-		//if (typeDef.meToken != null) this.writer.Write("me.");
-		this.writePath(typeDef, '_');
-
-		if (typeDef.typeName != null)
+		if (typeDef.definition is Scope scope)
 		{
-			this.writer.Write(' ');
-			this.writeTypeName(typeDef.typeName);
-		}
+			if (!this.isHeader)
+			{
+				this.writeScopeFuncDefines(scope, tabCount); // NOTE: We'll only write types into headers.
+				return;
+			}
 
-		if (typeDef.definition != null && typeDef.definition is Scope scope)
-		{
+			this.writer.Write("struct ");
+
+			//if (typeDef.meToken != null) this.writer.Write("me.");
+			this.writePath(typeDef, '_');
+
+			if (typeDef.typeName != null)
+			{
+				this.writer.Write(' ');
+				this.writeTypeName(typeDef.typeName);
+			}
+
 			this.writeTypeDefineVars(scope, tabCount);
 			this.writeTypeDefineGlobalVars(scope, tabCount);
-			this.writeScopeFuncDefines(scope, tabCount);
 		}
 	}
 
@@ -178,7 +305,7 @@ public class Builder_C : Builder
 			this.writeTabs(tabCount - 1);
 		}
 
-		this.writer.Write("};");
+		this.writer.WriteLine("};");
 	}
 
 	private void writeTypeDefineGlobalVars(Scope scope, int tabCount)
@@ -189,10 +316,10 @@ public class Builder_C : Builder
 		{
 			if (varDefine.meToken != null) continue;
 
-			this.writer.WriteLine();
+			//this.writer.WriteLine();
 			this.writeTabs(tabCount);
 			this.writeNode(varDefine, tabCount);
-			this.writer.Write(';');
+			this.writer.WriteLine(';');
 		}
 	}
 
@@ -208,17 +335,28 @@ public class Builder_C : Builder
 		this.writePath(funcDef, '_');
 
 		this.writer.Write('(');
+		var wroteMe = false;
+		if (funcDef.meToken != null && funcDef.parentDefine != null)
+		{
+			this.writePath(funcDef.parentDefine, '_');
+			this.writer.Write("* me");
+			wroteMe = true;
+		}
 		if (funcDef.parameters != null)
 		{
 			for (int i = 0; i < funcDef.parameters.Count; ++i)
 			{
-				if (i != 0) this.writer.Write(", ");
+				if (i != 0 || wroteMe) this.writer.Write(", ");
 				this.writeParameter(funcDef.parameters[i]);
 			}
 		}
 		this.writer.Write(')');
 
-		if (funcDef.definition != null)
+		if (this.isHeader)
+		{
+			this.writer.Write(';'); // NOTE: Don't write definition in header.
+		}
+		else if (funcDef.definition != null)
 		{
 			this.writeDefinition(funcDef.definition, tabCount);
 		}

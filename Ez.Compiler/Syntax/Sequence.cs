@@ -18,10 +18,10 @@ public class Sequence : Node
 		this.items = new List<Item>();
 	}
 
-	public override void resolve(Scope? scope, Scope? subScope = null)
+	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope = null)
 	{
 		var firstNode = this.items[0].node;
-		firstNode.resolve(scope, subScope);
+		firstNode.resolve(ownModule, scope, subScope);
 		subScope = getNodeScope(firstNode);
 		if (scope == null) return;
 
@@ -29,7 +29,7 @@ public class Sequence : Node
 		{
 			Console.Write(".");
 			var nextNode = this.items[i].node;
-			nextNode.resolve(scope, subScope);
+			nextNode.resolve(ownModule, scope, subScope);
 			subScope = getNodeScope(nextNode);
 			if (scope == null) return;
 		}
