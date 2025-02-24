@@ -4,16 +4,21 @@ using System;
 
 public abstract class KeyAction : ScopedNode
 {
-	public Token token;
+	public Token keyToken;
 	public LocalScope definition;
 
-	public KeyAction(Scope? scope, Token token, LocalScope definition) : base(scope)
+	public KeyAction(Scope? scope, Token keyToken, LocalScope definition) : base(scope)
 	{
-		this.token = token;
+		this.keyToken = keyToken;
 		this.definition = definition;
 	}
 
-	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = true)
+	{
+		this.definition.resolveStructure(ownModule, scope);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
 	{
 		this.definition.resolve(ownModule, scope, null);
 	}
@@ -28,10 +33,10 @@ public class IfAction : KeyAction
 		this.condition = condition;
 	}
 
-	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
 	{
-		this.condition?.resolve(ownModule, scope, null);
-		base.resolve(ownModule, scope, null);
+		this.condition?.resolveStatements(ownModule, scope, null);
+		base.resolveStatements(ownModule, scope, null);
 	}
 }
 
@@ -44,9 +49,9 @@ public class ElseAction : KeyAction
 		this.condition = condition;
 	}
 
-	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
 	{
-		this.condition?.resolve(ownModule, scope, null);
-		base.resolve(ownModule, scope, null);
+		this.condition?.resolveStatements(ownModule, scope, null);
+		base.resolveStatements(ownModule, scope, null);
 	}
 }

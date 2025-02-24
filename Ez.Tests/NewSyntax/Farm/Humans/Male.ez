@@ -1,14 +1,9 @@
-the IO {
-	func print(message Text) {}
-}
-
-type Text {}
-type Years {}
-type Number {}
-type List {}
+use Ez
 
 type Person
 {
+	#var me.foo Foo!
+	
 	var me.name Text = "Unknown"
 	var me.age Years = 0
 	
@@ -42,15 +37,29 @@ type Person
 	#}
 }
 
-type Foo {
-	var me.bob Person
-	func me.blah() {
-		me.bob.friend.name = "bob"
-		IO.print(me.bob.friend.name)
-		Test.test()
-	}
+type Bar {
+	var me.boo Foo
+	var me.child Person
 }
 
 the Test {
-	func test() {}
+	var f Foo
+	var b Bar
+	func test(stuff Text) {
+		IO.print("TEST")
+		IO.print(stuff)
+		#IO.print(f.name)
+		#IO.print(b.boo.name)
+	}
+}
+
+type Foo {
+	var me.name Text
+	var me.bob Person
+	func me.blah(name Text) {
+		me.bob.friend.name = name
+		IO.print(me.bob.friend.name)
+		IO.print(Test.f.name)
+		Test.test()
+	}
 }

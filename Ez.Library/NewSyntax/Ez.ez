@@ -1,0 +1,15 @@
+type Bool {}
+type Number {}
+type Integer {}
+
+type Text {}
+#type Char {}
+
+type Years {}
+#type Seconds {}
+#type Minutes {}
+#type Hours {}
+#type Days {}
+
+type List {}
+#type Chain {}

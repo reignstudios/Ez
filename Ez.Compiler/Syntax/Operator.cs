@@ -15,9 +15,15 @@ public class Operator : Node
 		this.nodeB = nodeB;
 	}
 
-	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope = null)
+	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
 	{
-		this.nodeA.resolve(ownModule, scope, null);
-		this.nodeB.resolve(ownModule, scope, null);
+		this.nodeA.resolveStructure(ownModule, scope);
+		this.nodeB.resolveStructure(ownModule, scope);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope = null)
+	{
+		this.nodeA.resolveStatements(ownModule, scope, null);
+		this.nodeB.resolveStatements(ownModule, scope, null);
 	}
 }

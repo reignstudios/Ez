@@ -1,0 +1,5 @@
+use Ez
+
+func read() Text {}
+func write(text Text) {}
+func print(text Text) {}

@@ -7,16 +7,37 @@ public class Builder_C : Builder
 {
 	private bool isHeader = true;
 
-	public Builder_C(string cachePath, Package package, Module module) : base(cachePath, package, module)
+	public Builder_C(string cachePath/*, Package package*/, Module module) : base(cachePath/*, package*/, module)
 	{}
 
 	// ---
 
-	protected override void writeFile(string cachePath, Package package, Module module, Mode mode)
+	protected override void writeFile(string cachePath/*, Package package*/, Module module, Mode mode)
 	{
-		var outputFileName = $"{package.name}_{module.textPath('_')}";
-		var outputFilePathH = Path.Combine(cachePath, outputFileName + ".h");
-		var outputFilePathC = Path.Combine(cachePath, outputFileName + ".c");
+		var outputFileName = module.textPath('_');
+		//var outputFileName = $"{package.name}_{module.textPath('_')}";
+		var outputFilePathH = Path.Combine(cachePath, $"{outputFileName}.h");
+		var outputFilePathC = Path.Combine(cachePath, $"{outputFileName}.c");
+
+		// Write module type header files.
+		if (module.definition is Scope moduleScope && moduleScope.typeDefines != null)
+		{
+			foreach (var typeDefine in moduleScope.typeDefines)
+			{
+				var outputTypeName = typeDefine.nameToken.toText();
+				var outputTypePath = Path.Combine(cachePath, $"{outputFileName}_{outputTypeName}.h");
+				using (var stream = new FileStream(outputTypePath, FileMode.Create, FileAccess.Write))
+				{
+					using (var writer = new StreamWriter(stream))
+					{
+						this.writer = writer;
+						this.writeTypeDefine(typeDefine, 0);
+					}
+				}
+			}
+		}
+
+		this.writer = null;
 
 		// Write module to output file.
 		//using (var stream = new MemoryStream())
@@ -28,7 +49,7 @@ public class Builder_C : Builder
 			//int forwardDeclareStreamPosition = 0;
 			//int forwardDeclareStreamLength = 0;
 
-			using (var writer = new StreamWriter(stream, leaveOpen: true))
+			using (var writer = new StreamWriter(stream))//leaveOpen: true
 			{
 				this.writer = writer;
 
@@ -46,7 +67,7 @@ public class Builder_C : Builder
 					foreach (var typeDefine in module.usedTypeDefines)
 					{
 						this.writer.WriteLine();
-						this.writer.Write("typedef ");
+						this.writer.Write("typedef struct ");
 						this.writePath(typeDefine, '_');
 						this.writer.Write(' ');
 						this.writePath(typeDefine, '_');
@@ -68,16 +89,24 @@ public class Builder_C : Builder
 					// Write used type as C structures.
 					foreach (var typeDefine in module.usedTypeDefines)
 					{
+						//this.writer.WriteLine();
+						//this.writeTypeDefine(typeDefine, 0);
+
 						this.writer.WriteLine();
-						this.writeTypeDefine(typeDefine, 0);
+						this.writer.Write("#include \"");
+						//this.writer.Write(outputFileName);
+						//this.writer.Write('_');
+						//this.writeToken(typeDefine.nameToken);
+						this.writePath(typeDefine, '_');
+						this.writer.Write(".h\"");
 					}
 
 					this.writer.WriteLine();
 				}
 
+				// Write used funcs as C forward - declares.
 				if (module.usedFuncDefines != null)
 				{
-					// Write used funcs as C forward - declares.
 					foreach (var funcDefine in module.usedFuncDefines)
 					{
 						this.writer.WriteLine();
@@ -85,6 +114,21 @@ public class Builder_C : Builder
 					}
 
 					this.writer.WriteLine();
+				}
+
+				// Write extern variables not from this module.
+				if (module.usedVarDefines != null)
+				{
+					foreach (var varDefine in module.usedVarDefines)
+					{
+						if (varDefine.meToken != null) continue;
+						if (varDefine.ownModule != module) continue;
+
+						this.writer.WriteLine();
+						this.writer.Write("extern ");
+						this.writeNode(varDefine, 0);
+						this.writer.WriteLine(';');
+					}
 				}
 
 				this.isHeader = false;
@@ -143,36 +187,9 @@ public class Builder_C : Builder
 		}
 	}
 
-	protected override void buildFile(string cachePath, Package package, Module module, Mode mode)
+	protected override void buildFile(string cachePath/*, Package package*/, Module module, Mode mode)
 	{
 		// TODO: Use the `External_GCC` type to process generated language file into
-	}
-
-	// ---
-
-	public override void writeSequence(Sequence sequence)
-	{
-		Name? prevName = null; // <--------------------------------- HACK: Used to detect `me` keyword and put `->` marks after it as a test. TODO: Get type of previous node and see if it's a pointer type.
-		foreach (var item in sequence.items)
-		{
-			if (item.node is Name name)
-			{
-				if (item.token != null)
-				{
-					if (name.define is KeyDefine keyDefine && keyDefine.meToken == null) this.writer.Write('_');
-					else if (prevName?.token.kind == Token.Kind.MeKeyword) this.writer.Write("->"); // <--------------------------------- HACK - TODO: Detect if define is derived of Root or on Heap or other conditions like parameters.
-					else this.writer.Write('.');
-				}
-
-				prevName = name;
-			}
-			else
-			{
-				prevName = null;
-			}
-
-			this.writeNode(item.node);
-		}
 	}
 
 	// ---
@@ -264,6 +281,7 @@ public class Builder_C : Builder
 		{
 			if (!this.isHeader)
 			{
+				this.writeTypeDefineGlobalVars(scope, tabCount);
 				this.writeScopeFuncDefines(scope, tabCount); // NOTE: We'll only write types into headers.
 				return;
 			}
@@ -280,7 +298,7 @@ public class Builder_C : Builder
 			}
 
 			this.writeTypeDefineVars(scope, tabCount);
-			this.writeTypeDefineGlobalVars(scope, tabCount);
+			//this.writeTypeDefineGlobalVars(scope, tabCount);
 		}
 	}
 
@@ -302,7 +320,7 @@ public class Builder_C : Builder
 			}
 
 			this.writer.WriteLine();
-			this.writeTabs(tabCount - 1);
+			//this.writeTabs(tabCount - 1);
 		}
 
 		this.writer.WriteLine("};");
@@ -316,8 +334,9 @@ public class Builder_C : Builder
 		{
 			if (varDefine.meToken != null) continue;
 
-			//this.writer.WriteLine();
-			this.writeTabs(tabCount);
+			this.writer.WriteLine();
+			//this.writeTabs(tabCount);
+			//this.writer.Write("extern ");
 			this.writeNode(varDefine, tabCount);
 			this.writer.WriteLine(';');
 		}
@@ -336,9 +355,9 @@ public class Builder_C : Builder
 
 		this.writer.Write('(');
 		var wroteMe = false;
-		if (funcDef.meToken != null && funcDef.parentDefine != null)
+		if (funcDef.meToken != null && funcDef.ownDefine != null)
 		{
-			this.writePath(funcDef.parentDefine, '_');
+			this.writePath(funcDef.ownDefine, '_');
 			this.writer.Write("* me");
 			wroteMe = true;
 		}
@@ -377,7 +396,7 @@ public class Builder_C : Builder
 		}
 		else
 		{
-			if (varDef.parentDefine is FuncDefine)
+			if (varDef.ownDefine is FuncDefine)
 			{
 				this.writeToken(varDef.nameToken);
 			}
@@ -406,6 +425,40 @@ public class Builder_C : Builder
 		this.writeToken(parameter.nameToken);
 	}
 
+	// ---
+
+	public override void writeSequence(Sequence sequence)
+	{
+		Name? prevName = null; // <--------------------------------- HACK: Used to detect `me` keyword and put `->` marks after it as a test. TODO: Get type of previous node and see if it's a pointer type.
+		foreach (var item in sequence.items)
+		{
+			if (item.node is Name name)
+			{
+				if (name.define is Module module)
+				{
+					continue; // NOTE: Don't print modules as the `writeName` function prints the full path names.
+				}
+
+				if (prevName != null)//(item.token != null)
+				{
+					//if (name.define is KeyDefine keyDefine && keyDefine.meToken == null) this.writer.Write('_');
+					if (prevName.token.kind == Token.Kind.MeKeyword) this.writer.Write("->"); // <--------------------------------- HACK - TODO: Detect if define is derived of Root or on Heap or other conditions like parameters.
+					else this.writer.Write('.');
+				}
+
+				prevName = name;
+			}
+			else
+			{
+				prevName = null;
+			}
+
+			this.writeNode(item.node);
+		}
+	}
+
+	// ---
+
 	public override void writeName(Name name)
 	{
 		if (name.token.kind == Token.Kind.MeKeyword)
@@ -416,9 +469,10 @@ public class Builder_C : Builder
 
 		if (name.define != null)
 		{
-			if (name is TypeName)
+			if (name.define is KeyDefine nameKeyDefine && nameKeyDefine.meToken == null)
+			//if (name is TypeName && name.define is KeyDefine nameKeyDefine)
 			{
-				this.writePath(name.define, '_');
+				this.writePath(nameKeyDefine, '_');
 			}
 			else
 			{

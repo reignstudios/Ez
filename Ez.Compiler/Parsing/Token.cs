@@ -22,6 +22,7 @@ public struct Token
 		// Keywords
 		MeKeyword,
 
+		UseKeyword,
 		DefKeyword,
 		VarKeyword,
 		TheKeyword,

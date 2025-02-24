@@ -1,4 +1,2 @@
-type Point { }
-type Vector { }
-type Matrix { }
-type Quaternion { }
+type Place { }
+type Motion { }

@@ -13,14 +13,14 @@ public abstract class Builder
 
 	internal StreamWriter writer;
 
-	public Builder(string cachePath, Package package, Module module, Mode mode = Mode.Compile)
+	public Builder(string cachePath/*, Package package*/, Module module, Mode mode = Mode.Compile)
 	{
-		this.writeFile(cachePath, package, module, mode);
-		this.buildFile(cachePath, package, module, mode);
+		this.writeFile(cachePath/*, package*/, module, mode);
+		this.buildFile(cachePath/*, package*/, module, mode);
 	}
 
-	protected abstract void writeFile(string cachePath, Package package, Module module, Mode mode);
-	protected abstract void buildFile(string cachePath, Package package, Module module, Mode mode);
+	protected abstract void writeFile(string cachePath/*, Package package*/, Module module, Mode mode);
+	protected abstract void buildFile(string cachePath/*, Package package*/, Module module, Mode mode);
 
 	// ---
 
@@ -35,33 +35,63 @@ public abstract class Builder
 
 	// ---
 
-	public void writePath(NamedNode named, char separator = '.')
+	public void writePath(KeyDefine define, char separator = '.')
 	{
-		void writeFrom(Scope scope)
+		void writeMe()
 		{
-			var scopeOwnerScope = scope.owner?.scope;
-			var scopeOwnerNamed = scope.ownerNamed();
-
-			if (scopeOwnerScope != null)
-			{
-				writeFrom(scopeOwnerScope);
-				this.writer.Write(separator);
-			}
-
-			if (scopeOwnerNamed != null)
-			{
-				this.writeToken(scopeOwnerNamed.nameToken);
-			}
-		}
-
-		if (named.scope != null)
-		{
-			writeFrom(named.scope);
+			this.writer.Write("me");
 			this.writer.Write(separator);
 		}
 
-		this.writeToken(named.nameToken);
+		void writeFrom(KeyDefine def)
+		{
+			if (def.ownDefine != null)
+			{
+				writeFrom(def.ownDefine);
+				this.writer.Write(separator);
+			}
+
+			if (def.meToken != null) writeMe();
+			this.writeToken(def.nameToken);
+		}
+
+		if (define.ownDefine != null)
+		{
+			writeFrom(define.ownDefine);
+			this.writer.Write(separator);
+		}
+
+		if (define.meToken != null) writeMe();
+		this.writeToken(define.nameToken);
 	}
+
+	//public void writePath(NamedNode named, char separator = '.')
+	//{
+	//	void writeFrom(Scope scope)
+	//	{
+	//		var scopeOwnerScope = scope.owner?.scope;
+	//		var scopeOwnerNamed = scope.ownerNamed();
+
+	//		if (scopeOwnerScope != null)
+	//		{
+	//			writeFrom(scopeOwnerScope);
+	//			this.writer.Write(separator);
+	//		}
+
+	//		if (scopeOwnerNamed != null)
+	//		{
+	//			this.writeToken(scopeOwnerNamed.nameToken);
+	//		}
+	//	}
+
+	//	if (named.scope != null)
+	//	{
+	//		writeFrom(named.scope);
+	//		this.writer.Write(separator);
+	//	}
+
+	//	this.writeToken(named.nameToken);
+	//}
 
 	// ---
 

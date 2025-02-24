@@ -1,7 +1,4 @@
-the Math2 {
-	func min() { }
-	func max() { }
-}
+use Ez
 
 type Color {}
 type Point {}
@@ -10,7 +7,7 @@ type Person {}
 type Laptop {}
 type World {}
 
-type Number {}
+#type Number {}
 
 #var me.body {
 #	var me.pos Point

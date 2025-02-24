@@ -1,0 +1,27 @@
+use Ez
+
+#type Point { }
+type Vector { }
+type Matrix { }
+type Quaternion { }
+
+type Point
+{
+	var me.x Number
+	var me.y Number
+	
+	func dot() Number {
+		var result Number = me.x + me.y
+		#return result
+	}
+	
+	func cross(a Point, b Point) Point {
+		var result Point
+		result.x = a.x * b.x
+		result.y = a.y * b.y
+		#return result
+	}
+}
+
+func min(a Number, b Number) {}
+func max(a Number, b Number) {}

@@ -1,3 +1,5 @@
+use Ez
+
 var isFast Bool = true
 var isSuperFast Bool = false
 

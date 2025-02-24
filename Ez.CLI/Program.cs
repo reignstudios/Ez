@@ -71,15 +71,19 @@ static class Program
 		}
 
 		var workingDir = Directory.GetCurrentDirectory();
-		//Console.WriteLine($"Working directory: '{workingDir}'");
+		var testEzDir = Path.Combine(workingDir, "..", "..", "Ez.Library", "NewSyntax", "Ez.ez");
+		Console.WriteLine($"Ez directory: '{testEzDir}'");
+		Console.WriteLine($"Working directory: '{workingDir}'");
 
 		var mainModuleName = args[mainModuleIndex];
 		Console.WriteLine($"Main Module Name: '{mainModuleName}'");
 
 		// Compile from current direction with main-module name.
-		var compiler = new Compiler(workingDir);
-		compiler.compile(mainModuleName);
-		compiler.build(language, false);
+		Compiler.setDirectory(workingDir);
+		Compiler.addPackage(testEzDir, "Ez"); // <---------------------------------------------------------------------------- HACK TODO: Add paths from .ini files.
+		Compiler.addPackage(workingDir, mainModuleName);
+		Compiler.compile();
+		Compiler.build(language, false);
 	}
 
 	//static void Main(string[] args)

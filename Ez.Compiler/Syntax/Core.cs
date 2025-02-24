@@ -12,7 +12,8 @@ public abstract class Node
 	{
 	}
 
-	public abstract void resolve(Module? ownModule, Scope? scope, Scope? subScope);
+	public abstract void resolveStructure(Module? ownModule, Scope? scope, bool findName = false);
+	public abstract void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope);
 }
 
 // ---
@@ -27,7 +28,12 @@ public class Name : Node
 		this.token = token;
 	}
 
-	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
+	{
+		if (findName) this.resolveStatements(ownModule, scope, null);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
 	{
 		this.token.write();
 
@@ -49,8 +55,16 @@ public class Name : Node
 
 			if (this.define != null)
 			{
-				if (this.define is TypeDefine typeDefine) ownModule?.addUsedTypeDefine(typeDefine);
-				else if (this.define is FuncDefine funcDefine) ownModule?.addUsedFuncDefine(funcDefine);
+				if (ownModule == null)
+				{
+					Console.Write("<!!!>");
+				}
+				else
+				{
+					if (this.define is TypeDefine typeDefine) ownModule.addUsedTypeDefine(typeDefine);
+					else if (this.define is FuncDefine funcDefine) ownModule.addUsedFuncDefine(funcDefine);
+					else if (this.define is VarDefine varDefine && varDefine.meToken == null) ownModule.addUsedVarDefine(varDefine); // NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
+				}
 			}
 			else Console.Write('!');
 		}
@@ -68,15 +82,28 @@ public abstract class GenericName : Name
 		this.generics = generics;
 	}
 
-	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
 	{
-		base.resolve(ownModule, scope, subScope);
+		base.resolveStructure(ownModule, scope, findName);
 
 		if (this.generics != null)
 		{
 			foreach (var generic in this.generics)
 			{
-				generic.resolve(ownModule, scope, subScope);
+				generic.resolveStructure(ownModule, scope, true);
+			}
+		}
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	{
+		base.resolveStatements(ownModule, scope, subScope);
+
+		if (this.generics != null)
+		{
+			foreach (var generic in this.generics)
+			{
+				generic.resolveStatements(ownModule, scope, subScope);
 			}
 		}
 	}
@@ -101,15 +128,29 @@ public class Call : GenericName
 		this.arguments = arguments;
 	}
 
-	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
 	{
-		base.resolve(ownModule, scope, subScope);
+		// NOTE: We EXPLICITLY IGNORE calling `base.resolveStructure()` here BECAUSE calls aren't evaluated during structure resovle.
+		//base.resolveStructure(ownModule, scope);
 
 		if (this.arguments != null)
 		{
 			foreach (var argument in this.arguments)
 			{
-				argument.resolve(ownModule, scope, null);
+				argument.resolveStructure(ownModule, scope);
+			}
+		}
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	{
+		base.resolveStatements(ownModule, scope, subScope);
+
+		if (this.arguments != null)
+		{
+			foreach (var argument in this.arguments)
+			{
+				argument.resolveStatements(ownModule, scope, null);
 			}
 		}
 	}
@@ -211,8 +252,13 @@ public abstract class TypedNode : NamedNode
 		this.typeName = typeName;
 	}
 
-	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
 	{
-		this.typeName?.resolve(ownModule, scope, null);
+		this.typeName?.resolveStructure(ownModule, scope, true);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	{
+		this.typeName?.resolveStatements(ownModule, scope, null);
 	}
 }

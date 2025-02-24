@@ -1,9 +1,10 @@
 # Example of an Ez file.
-type Bool {}
-type Number {}
-type Integer {}
-type Text {}
-type Years {}
+use Ez
+#type Bool {}
+#type Number {}
+#type Integer {}
+#type Text {}
+#type Years {}
 
 # ---
 

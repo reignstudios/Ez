@@ -18,10 +18,23 @@ public class Sequence : Node
 		this.items = new List<Item>();
 	}
 
-	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope = null)
+	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
 	{
 		var firstNode = this.items[0].node;
-		firstNode.resolve(ownModule, scope, subScope);
+		firstNode.resolveStructure(ownModule, scope);
+
+		for (int i = 1; i < this.items.Count; ++i)
+		{
+			Console.Write(".");
+			var nextNode = this.items[i].node;
+			nextNode.resolveStructure(ownModule, scope);
+		}
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope = null)
+	{
+		var firstNode = this.items[0].node;
+		firstNode.resolveStatements(ownModule, scope, subScope);
 		subScope = getNodeScope(firstNode);
 		if (scope == null) return;
 
@@ -29,7 +42,7 @@ public class Sequence : Node
 		{
 			Console.Write(".");
 			var nextNode = this.items[i].node;
-			nextNode.resolve(ownModule, scope, subScope);
+			nextNode.resolveStatements(ownModule, scope, subScope);
 			subScope = getNodeScope(nextNode);
 			if (scope == null) return;
 		}
@@ -41,29 +54,67 @@ public class Sequence : Node
 		{
 			if (name.define == null)
 			{
-				Console.Write("ERROR: Node in sequence has null define '");
+				Console.Write("ERROR - Node in sequence has null define: '");
 				name.token.write();
 				Console.WriteLine("'");
 				return null;
 			}
 
-			if (name.define is KeyDefine keyDefine && keyDefine.definition is Scope keyScope)
+			if (name.define is KeyDefine nameKeyDefine && nameKeyDefine.definition is Scope nameKeyScope)
 			{
-				return keyScope;
+				return nameKeyScope;
 			}
-			else if (name.define is TypedNode typedNode && typedNode.typeName?.define is KeyDefine keyTypedDefine && keyTypedDefine.definition is Scope keyTypedScope)
+			else if (name.define is TypedNode nameTypedDefine)
 			{
-				return keyTypedScope;
+				if (nameTypedDefine.typeName == null)
+				{
+					Console.Write("ERROR - TypedNode in sequence has no typeName: '");
+					name.token.write();
+					Console.WriteLine("'");
+					return null;
+				}
+
+				if (nameTypedDefine.typeName.define == null)
+				{
+					Console.Write("ERROR - TypedNode in sequence has no typeName define: '");
+					name.token.write();
+					Console.WriteLine("'");
+					return null;
+				}
+
+				if (nameTypedDefine.typeName.define is KeyDefine keyTypedDefine)
+				{
+					if (keyTypedDefine.definition is Scope keyTypedScope)
+					{
+						return keyTypedScope;
+					}
+					else
+					{
+						Console.Write("ERROR - TypedNode in sequence has invalid typeName definition scope '");
+						name.token.write();
+						Console.WriteLine("'");
+						return null;
+					}
+				}
+				else
+				{
+					Console.Write("ERROR - TypedNode in sequence has invalid typeName define '");
+					name.token.write();
+					Console.WriteLine("'");
+					return null;
+				}
 			}
 			else
 			{
-				Console.WriteLine("ERROR: Node in sequence has no definition scope.");
+				Console.Write("ERROR - Node in sequence has no definition scope: '");
+				name.token.write();
+				Console.WriteLine("'");
 				return null;
 			}
 		}
 		else
 		{
-			Console.WriteLine("ERROR: Node in sequence is invalid type.");
+			Console.WriteLine("ERROR - Node in sequence is invalid type.");
 			return null;
 		}
 	}

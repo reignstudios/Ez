@@ -1,2 +1,4 @@
+use Ez
+
 var hasTail Bool
 var hasNose Bool
