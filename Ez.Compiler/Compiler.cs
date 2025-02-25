@@ -57,7 +57,7 @@ public class Compiler
 		}
 	}
 
-	public static void addPackage(string path, string mainName)
+	public static void addPackage(string path)
 	{
 		try
 		{
@@ -101,7 +101,7 @@ public class Compiler
 			Console.WriteLine($"?????????????????????????> {pathName}");
 			var pathToken = stringAsNameSourceToken(pathName ?? "");
 			
-			var module = new Module(null, null, null, null, null, pathToken, null);
+			var module = new Module(null, null, null, null, null, pathToken, null, null);
 
 			var packageFileNames = getEzFiles(pathDirectory);
 			Console.WriteLine("????????????> !!");
@@ -135,23 +135,32 @@ public class Compiler
 
 			packages.Add(new Package(path, module));
 			//packages.Add(package);
-
-			//// Find main module.
-			//if (package.modules != null)
-			//{
-			//	foreach (var module in package.modules)
-			//	{
-			//		if (module.nameToken.isText(mainName))
-			//		{
-			//			this.mainModule = module;
-			//			break;
-			//		}
-			//	}
-			//}
 		}
 		catch (Exception ex)
 		{
 			Console.WriteLine($"ERROR - Exception: {ex.Message}");
+		}
+	}
+
+	public static void findMain(string mainName)
+	{
+		var workingModule = packages[packages.Count - 1].module;
+		if (workingModule.definition is Scope moduleScope && moduleScope.modules != null)
+		{
+			foreach (var module in moduleScope.modules)
+			{
+				//Console.Write("FIND MAIN: '");
+				//module.nameToken.write();
+				//Console.Write("' - '");
+				//Console.Write(mainName);
+				//Console.WriteLine("'");
+
+				if (module.nameToken.isText(mainName))
+				{
+					//Console.WriteLine("FOUND!");
+					mainModule = module;
+				}
+			}
 		}
 	}
 
@@ -185,7 +194,7 @@ public class Compiler
 			var ownDefine = topScope.owner as KeyDefine;
 
 			var moduleNameToken = stringAsNameSourceToken(moduleName);
-			module = new Module(ownModule, ownDefine, topScope, null, null, moduleNameToken, null);
+			module = new Module(ownModule, ownDefine, topScope, null, null, moduleNameToken, null, null);
 			topScope.addNode(module);
 		}
 

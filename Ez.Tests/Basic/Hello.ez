@@ -1,0 +1,4 @@
+use Ez
+func main() {
+	IO.print("Hello, Ez World!")
+}

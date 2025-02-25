@@ -1,0 +1,14 @@
+use Ez
+
+func fibonacci(n Integer) Integer {
+    if n <= 1 { return n }
+    return fibonacci(n-1) + fibonacci(n-2)
+}
+
+func main() Integer {
+    var n Integer = 10
+    for var i Integer = 0 >> n {
+        IO.print("%d, ", fibonacci(i))
+    }
+    return 0
+}

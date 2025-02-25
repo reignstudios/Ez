@@ -289,4 +289,15 @@ public class Builder_Ez : Builder
 
 		this.writeScope(elseAction.definition, tabCount);
 	}
+
+	public override void writeReturnAction(ReturnAction returnAction, int tabCount)
+	{
+		this.writer.Write("return");
+
+		if (returnAction.result != null)
+		{
+			this.writer.Write(' ');
+			this.writeNode(returnAction.result);
+		}
+	}
 }

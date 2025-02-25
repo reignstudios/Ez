@@ -101,6 +101,17 @@ public abstract class Builder
 		foreach (var c in tokenSpan) this.writer.Write(c);
 	}
 
+	protected void writeExportToken(Token token)
+	{
+		//if (token.kind != Token.Kind.TextLiteral) return;
+		var insideToken = token;
+		insideToken.index += 1;
+		insideToken.last -= 1;
+		this.writeToken(insideToken);
+	}
+
+	// ---
+
 	public void writeNode(Node node, int tabCount = 0)
 	{
 		if (node is Module module) this.writeModule(module, tabCount);
@@ -121,6 +132,7 @@ public abstract class Builder
 
 		else if (node is IfAction ifAction) this.writeIfAction(ifAction, tabCount);
 		else if (node is ElseAction elseAction) this.writeElseAction(elseAction, tabCount);
+		else if (node is ReturnAction returnAction) this.writeReturnAction(returnAction, tabCount);
 	}
 
 	public void writeScopeNodes(Scope scope, int tabCount)
@@ -198,4 +210,5 @@ public abstract class Builder
 
 	public abstract void writeIfAction(IfAction ifAction, int tabCount);
 	public abstract void writeElseAction(ElseAction elseAction, int tabCount);
+	public abstract void writeReturnAction(ReturnAction returnAction, int tabCount);
 }

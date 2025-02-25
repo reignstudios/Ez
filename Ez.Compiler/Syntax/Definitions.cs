@@ -8,7 +8,7 @@ using System.Collections.Generic;
 public abstract class Definition
 {
 	public abstract void resolveStructure(Module? ownModule, Scope? scope, bool findName = true);
-	public abstract void resolve(Module? ownModule, Scope? scope, Scope? subScope);
+	public abstract void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope);
 }
 
 public class Assignment : Definition
@@ -27,7 +27,7 @@ public class Assignment : Definition
 		node.resolveStructure(ownModule, scope);
 	}
 
-	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
 	{
 		node.resolveStatements(ownModule, scope, null);
 	}
@@ -253,7 +253,7 @@ public class Scope : Definition
 		foreach (var node in this.nodes) node.resolveStructure(ownModule, this);
 	}
 
-	public override void resolve(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
 	{
 		// NOTE: Pass in self as scope instead of incoming parameter.
 		foreach (var node in this.nodes) node.resolveStatements(ownModule, this, null);

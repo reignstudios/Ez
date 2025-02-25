@@ -85,12 +85,14 @@ public abstract class KeyDefine : TypedNode
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
-		TypeName? typeName
+		TypeName? typeName,
+		List<Attribute>? attributes
 		//Definition? definition
 	) : base(
 		scope,
 		nameToken,
-		typeName
+		typeName,
+		attributes
 	) {
 		this.ownModule = ownModule;
 		this.ownDefine = ownDefine;
@@ -106,6 +108,12 @@ public abstract class KeyDefine : TypedNode
 		if (definition is Scope defScope) defScope.owner = this;
 	}
 
+	//public void addAttribute(Attribute attribute)
+	//{
+	//	if (this.attributes == null) this.attributes = new List<Attribute>();
+	//	this.attributes.Add(attribute);
+	//}
+
 	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
 	{
 		base.resolveStructure(ownModule, scope);
@@ -115,7 +123,7 @@ public abstract class KeyDefine : TypedNode
 	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
 	{
 		base.resolveStatements(ownModule, scope, null);
-		this.definition?.resolve(ownModule, scope, null);
+		this.definition?.resolveStatements(ownModule, scope, null);
 	}
 }
 
@@ -128,7 +136,8 @@ public class Module : KeyDefine
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
-		TypeName? typeName
+		TypeName? typeName,
+		List<Attribute>? attributes
 		//Definition? definition
 	) : base(
 		ownModule,
@@ -137,7 +146,8 @@ public class Module : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		typeName
+		typeName,
+		attributes
 		//definition
 	) {}
 
@@ -252,7 +262,8 @@ public class TypeDefine : KeyDefine
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
-		TypeName? typeName
+		TypeName? typeName,
+		List<Attribute>? attributes
 		//Definition? definition
 	) : base(
 		ownModule,
@@ -261,8 +272,9 @@ public class TypeDefine : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		typeName
-		//definition
+		typeName,
+		//definition,
+		attributes
 	) {}
 }
 
@@ -278,6 +290,7 @@ public class FuncDefine : KeyDefine
 		Token? meToken,
 		Token nameToken,
 		TypeName? typeName,
+		List<Attribute>? attributes,
 		List<Parameter>? parameters
 		//Definition? definition
 	) : base(
@@ -287,7 +300,8 @@ public class FuncDefine : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		typeName
+		typeName,
+		attributes
 		//definition
 	) {
 		this.parameters = parameters;
@@ -329,7 +343,8 @@ public class VarDefine : KeyDefine
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
-		TypeName? typeName
+		TypeName? typeName,
+		List<Attribute>? attributes
 		//Definition? definition
 	) : base(
 		ownModule,
@@ -338,9 +353,17 @@ public class VarDefine : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		typeName
+		typeName,
+		attributes
 		//definition
 	) {}
+
+	public bool isGlobal()
+	{
+		return
+			(this.meToken == null) &&
+			(this.ownDefine is not FuncDefine);
+	}
 }
 
 // ---
@@ -350,10 +373,12 @@ public class Parameter : TypedNode
 	public Parameter(
 		Scope? scope,
 		Token nameToken,
-		TypeName? typeName
+		TypeName? typeName,
+		List<Attribute>? attributes
 	) : base(
 		scope,
 		nameToken,
-		typeName
+		typeName,
+		attributes
 	) {}
 }

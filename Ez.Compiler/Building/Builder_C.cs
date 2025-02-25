@@ -53,11 +53,9 @@ public class Builder_C : Builder
 			{
 				this.writer = writer;
 
-				// Write header includes in forward-declares.
-				//this.writer.WriteLine();
-				//this.writer.Write("#include \"");
-				//this.writer.Write(outputFilePathH);
-				//this.writer.Write('\"');
+				// HACK TEST: Write C standard headers for testing.
+				this.writer.WriteLine("#include <stdio.h>");
+				this.writer.WriteLine("#include <stdlib.h>");
 
 				//this.writer.WriteLine();
 
@@ -136,6 +134,34 @@ public class Builder_C : Builder
 
 				this.writer.WriteLine();
 
+				// HACK TEST: Write C main function which calls Ez main function.
+				if (module == Compiler.mainModule)
+				{
+					if (module.definition is Scope mScope && mScope.funcDefines != null)
+					{
+						FuncDefine? mainFunc = null;
+						foreach (var funcDef in mScope.funcDefines)
+						{
+							if (funcDef.nameToken.isText("main"))
+							{
+								mainFunc = funcDef;
+								break;
+							}
+						}
+
+						if (mainFunc != null)
+						{
+							this.writer.WriteLine("int main(void) {");
+							this.writeTabs(1);
+							this.writePath(mainFunc, '_');
+							this.writer.WriteLine("();");
+							this.writeTabs(1);
+							this.writer.WriteLine("return 0;");
+							this.writer.WriteLine("}");
+						}
+					}
+				}
+
 				// Mark as not gather used BEFORE writing headers.
 				//this.gatherUsed = false;
 
@@ -199,7 +225,7 @@ public class Builder_C : Builder
 		if (node is not Module &&
 			node is not TypeDefine &&
 			node is not FuncDefine &&
-			node is not KeyAction) // TODO: Only KeyAction's which have scope.
+			node is not BranchAction) // TODO: Only KeyAction's which have scope.
 		{
 			this.writer.Write(';');
 		}
@@ -469,8 +495,22 @@ public class Builder_C : Builder
 
 		if (name.define != null)
 		{
-			if (name.define is KeyDefine nameKeyDefine && nameKeyDefine.meToken == null)
-			//if (name is TypeName && name.define is KeyDefine nameKeyDefine)
+			if (name.define is TypedNode typed)
+			{
+				var externAttr = typed.externAttribute();
+				if (externAttr != null)
+				{
+					this.writeExportToken(externAttr.nameLiteral.token);
+					return;
+				}
+			}
+
+			if (name.define is VarDefine nameVarDefine && !nameVarDefine.isGlobal())
+			{
+				this.writeToken(name.define.nameToken);
+			}
+			else if (name.define is KeyDefine nameKeyDefine && nameKeyDefine.meToken == null)
+			//else if (name is TypeName && name.define is KeyDefine nameKeyDefine)
 			{
 				this.writePath(nameKeyDefine, '_');
 			}
@@ -530,6 +570,8 @@ public class Builder_C : Builder
 		this.writer.Write(')');
 	}
 
+	// ---
+
 	public override void writeOperator(Operator oper)
 	{
 		this.writeNode(oper.nodeA);
@@ -541,10 +583,14 @@ public class Builder_C : Builder
 		this.writeNode(oper.nodeB);
 	}
 
+	// ---
+
 	public override void writeLiteral(Literal literal)
 	{
 		this.writeToken(literal.token);
 	}
+
+	// ---
 
 	public override void writeIfAction(IfAction ifAction, int tabCount)
 	{
@@ -572,5 +618,16 @@ public class Builder_C : Builder
 		}
 
 		this.writeScope(elseAction.definition, tabCount);
+	}
+
+	public override void writeReturnAction(ReturnAction returnAction, int tabCount)
+	{
+		this.writer.Write("return");
+
+		if (returnAction.result != null)
+		{
+			this.writer.Write(' ');
+			this.writeNode(returnAction.result);
+		}
 	}
 }

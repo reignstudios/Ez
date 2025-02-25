@@ -61,5 +61,6 @@ type Foo {
 		IO.print(me.bob.friend.name)
 		IO.print(Test.f.name)
 		Test.test()
+		return me.bob.friend.name
 	}
 }

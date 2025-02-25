@@ -10,7 +10,7 @@ type Point
 	var me.x Number
 	var me.y Number
 	
-	func dot() Number {
+	func me.dot() Number {
 		var result Number = me.x + me.y
 		#return result
 	}

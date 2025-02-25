@@ -74,6 +74,8 @@ public struct Token
 		QuestionMark,
 		ExclamationMark,
 
+		AttributeOperator,
+
 		// Scopes
 		OpenBrace, CloseBrace,
 		OpenBracket, CloseBracket,

@@ -1,9 +1,9 @@
-type Bool {}
-type Number {}
-type Integer {}
+type Bool @extern("char") {}
+type Number @extern("float") {}
+type Integer @extern("int") {}
 
-type Text {}
-#type Char {}
+type Text @extern("char*") {}
+#type Char @extern("char") {}
 
 type Years {}
 #type Seconds {}

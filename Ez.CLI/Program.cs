@@ -80,9 +80,10 @@ static class Program
 
 		// Compile from current direction with main-module name.
 		Compiler.setDirectory(workingDir);
-		Compiler.addPackage(testEzDir, "Ez"); // <---------------------------------------------------------------------------- HACK TODO: Add paths from .ini files.
-		Compiler.addPackage(workingDir, mainModuleName);
+		Compiler.addPackage(testEzDir); // <---------------------------------------------------------------------------- HACK TODO: Add paths from .ini files.
+		Compiler.addPackage(workingDir);
 		Compiler.compile();
+		Compiler.findMain(mainModuleName);
 		Compiler.build(language, false);
 	}
 

@@ -63,7 +63,7 @@ public class Name : Node
 				{
 					if (this.define is TypeDefine typeDefine) ownModule.addUsedTypeDefine(typeDefine);
 					else if (this.define is FuncDefine funcDefine) ownModule.addUsedFuncDefine(funcDefine);
-					else if (this.define is VarDefine varDefine && varDefine.meToken == null) ownModule.addUsedVarDefine(varDefine); // NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
+					else if (this.define is VarDefine varDefine && varDefine.isGlobal()) ownModule.addUsedVarDefine(varDefine); // NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
 				}
 			}
 			else Console.Write('!');
@@ -245,11 +245,13 @@ public abstract class NamedNode : ScopedNode
 public abstract class TypedNode : NamedNode
 {
 	public TypeName? typeName;
+	public List<Attribute>? attributes;
 
-	public TypedNode(Scope? scope, Token nameToken, TypeName? typeName) : base(scope, nameToken)
+	public TypedNode(Scope? scope, Token nameToken, TypeName? typeName, List<Attribute>? attributes) : base(scope, nameToken)
 	{
 		this.nameToken = nameToken;
 		this.typeName = typeName;
+		this.attributes = attributes;
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
@@ -260,5 +262,17 @@ public abstract class TypedNode : NamedNode
 	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
 	{
 		this.typeName?.resolveStatements(ownModule, scope, null);
+	}
+
+	public ExternAttribute? externAttribute()
+	{
+		if (this.attributes == null) return null;
+
+		foreach (var attribute in this.attributes)
+		{
+			if (attribute is ExternAttribute externAttr) return externAttr;
+		}
+
+		return null;
 	}
 }
