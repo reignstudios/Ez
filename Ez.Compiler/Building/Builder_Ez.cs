@@ -28,10 +28,10 @@ public class Builder_Ez : Builder
 		}
 	}
 
-	protected override void buildFile(string cachePath/*, Package package*/, Module module, Mode mode)
-	{
-		// Nothing to do.
-	}
+	// protected override void buildFile(string cachePath/*, Package package*/, Module module, Mode mode)
+	// {
+	// 	// Nothing to do.
+	// }
 
 	// ---
 

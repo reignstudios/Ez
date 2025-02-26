@@ -31,16 +31,7 @@ public class UseDefine : Node//ScopedNode
 
 		if (this.definition is Name nameDefinition)
 		{
-			foreach (var package in Compiler.packages)
-			{
-				var module = package.module;
-				if (module.nameToken.isText(nameDefinition.token))
-				{
-					this.define = module;
-					break;
-				}
-			}
-
+			this.define = this.resolveTopName(nameDefinition);
 			if (this.define == null)
 			{
 				Console.Write("ERROR - Failed to resolve use statement '");
@@ -50,12 +41,87 @@ public class UseDefine : Node//ScopedNode
 		}
 		else if (this.definition is Sequence seqDefinition)
 		{
-			Console.WriteLine("TODO: Resolve `use` define with a sequence definition.");
+			if (seqDefinition.items.Count == 0)
+			{
+				Console.WriteLine("ERROR - Failed to resolve use statement: Empy sequence.");
+				return;
+			}
+
+			var firstName = seqDefinition.items[0].node as Name;
+			if (firstName == null)
+			{
+				Console.WriteLine("ERROR - Failed to resolve use statement: First sequence item MUST be a Name.");
+				return;
+			}
+
+			var firstDefine = this.resolveTopName(firstName);
+			if (firstDefine == null)
+			{
+				Console.Write("ERROR - Failed to resolve use statement: First sequence item '");
+				firstName.token.write();
+				Console.WriteLine("' was not found.");
+				return;
+			}
+			
+			this.define = this.resolveSequenceName(firstDefine, seqDefinition);
+			if (this.define == null)
+			{
+				Console.Write("ERROR - Failed to resolve use statement sequence.");
+			}
 		}
 		else
 		{
 			Console.WriteLine("ERROR - Failed to resolve use statement: Invalid definition type.");
 		}
+	}
+
+	private KeyDefine? resolveTopName(Name name)
+	{
+		foreach (var package in Compiler.packages)
+		{
+			var module = package.module;
+			if (module.nameToken.isText(name.token))
+			{
+				return module;
+			}
+		}
+
+		return null;
+	}
+
+	private KeyDefine? resolveSequenceName(KeyDefine firstDefine, Sequence sequence)
+	{
+		KeyDefine? foundDefine = firstDefine;
+
+		for (int i = 1; i < sequence.items.Count; ++i)
+		{
+			var seqName = sequence.items[i].node as Name;
+			if (seqName == null)
+			{
+				Console.WriteLine("ERROR - Failed to resolve sequence name: Invalid node item.");
+				return null;
+			}
+
+			if (foundDefine.definition is Scope foundScope)
+			{
+				if (foundScope.modules == null)
+				{
+					Console.WriteLine("ERROR - Failed to resolve sequence name: Module has no child modules.");
+					return null;
+				}
+
+				foreach (var m in foundScope.modules)
+				{
+					if (m.nameToken.isText(seqName.token))
+					{
+						foundDefine = m;
+						break;
+					}
+				}
+			}
+		}
+
+		return foundDefine;
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)

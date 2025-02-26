@@ -1,4 +1,5 @@
 use Ez
+use Farm.Humans.Male
 
 type Color {}
 type Point {}
@@ -13,3 +14,8 @@ type World {}
 #	var me.pos Point
 #	var me.size Number
 #}
+
+func main() {
+	IO.print("FooBar!")
+	Test.test()
+}

@@ -1,0 +1,4 @@
+use Ez
+func test() {
+	IO.print("Enemy")
+}

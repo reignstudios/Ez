@@ -1,0 +1,8 @@
+use Ez
+use Modules.Game
+
+func main() {
+	IO.print("Main")
+	Player.test()
+	Enemy.test()
+}

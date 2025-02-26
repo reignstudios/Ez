@@ -316,14 +316,6 @@ public class Compiler
 		Console.WriteLine("---");
 	}
 
-	//private static void sortUsed()
-	//{
-	//	foreach (var package in packages)
-	//	{
-	//		package.module.sortUsed();
-	//	}
-	//}
-
 	// ---
 
 	public static void build(string language, bool useParallel = true)
@@ -355,11 +347,7 @@ public class Compiler
 			}
 
 			// Sort used modules.
-			//Console.WriteLine("^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^");
-			//foreach (var module in modulesList) module.printUsed();
-			//Console.WriteLine("^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^");
 			foreach (var module in modulesList) module.sortUsed();
-			//Console.WriteLine("^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^");
 
 			// Print out all modules being built.
 			foreach (var module in modulesList)
@@ -373,7 +361,8 @@ public class Compiler
 			{
 				// Build all modules in list (single-threaded).
 				Console.WriteLine($"Building - Single-Threaded.");
-				foreach (var module in modulesList) buildModule(language, cachePath/*, package*/, module);
+				foreach (var module in modulesList) writeModule(language, cachePath, module);
+				foreach (var module in modulesList) buildModule(language, cachePath, module);
 			}
 			else
 			{
@@ -382,8 +371,12 @@ public class Compiler
 				var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = maxThreads };
 
 				Console.WriteLine($"Building - Multi-Threaded ({maxThreads} max threads)");
-				Parallel.ForEach(modulesList, parallelOptions, m => buildModule(language, cachePath/*, package*/, m));
+				Parallel.ForEach(modulesList, parallelOptions, m => writeModule(language, cachePath, m));
+				Parallel.ForEach(modulesList, parallelOptions, m => buildModule(language, cachePath, m));
 			}
+
+			// Link all built modules into final executable.
+			linkModules(language, cachePath, modulesList);
 		}
 
 		Console.WriteLine("Building - Complete!");
@@ -427,57 +420,78 @@ public class Compiler
 		return modules;
 	}
 
-	private static void buildModule(string language, string cachePath/*, Package package*/, Module module)
+	private static bool isModuleBuildable(Scope moduleScope)
+	{
+		// NOTE: Only write module if it has MORE than ZERO nodes.
+		// NOTE: Only write module if it has MORE than just interenal modules (which will be output to their own files).
+		return moduleScope.nodes.Count > 0 && (
+			moduleScope.modules == null ?
+				(moduleScope.nodes.Count != 0) :
+				(moduleScope.nodes.Count != moduleScope.modules.Count)
+		);
+	}
+
+	private static void writeModule(string language, string cachePath, Module module)
 	{
 		var moduleScope = module.definition as Scope;
 		if (moduleScope == null) return;
 
-		// NOTE: Only write module if it has MORE than ZERO nodes.
-		// NOTE: Only write module if it has MORE than just interenal modules (which will be output to their own files).
-		if (moduleScope.nodes.Count > 0 && (
-			moduleScope.modules == null ?
-				(moduleScope.nodes.Count != 0) :
-				(moduleScope.nodes.Count != moduleScope.modules.Count)
-			))
+		if (isModuleBuildable(moduleScope))
 		{
-			writeModule(language, cachePath/*, package*/, module);
+			switch (language)
+			{
+				case "c": new Builder_C(cachePath, module); break;
+				case "ez": new Builder_Ez(cachePath, module); break;
+				default:
+					var moduleName = module.nameToken.toText();
+					Console.WriteLine($"ERROR - Failed to write module `{moduleName}`: Invalid language option: '{language}'");
+					return;
+			}
 		}
-
-		//// Recursively write all sub-modules.
-		//if (moduleScope.modules != null)
-		//{
-		//	foreach (var m in moduleScope.modules)
-		//	{
-		//		this.buildModule(language, package, m);
-		//	}
-		//}
 	}
 
-	private static void writeModule(string language, string cachePath/*, Package package*/, Module module)
+	private static void buildModule(string language, string cachePath, Module module)
 	{
+		var moduleScope = module.definition as Scope;
+		if (moduleScope == null) return;
+
+		if (isModuleBuildable(moduleScope))
+		{
+			switch (language)
+			{
+				case "c": External_GCC.buildModuleLibrary(cachePath, module); break;
+				default:
+					var moduleName = module.nameToken.toText();
+					Console.WriteLine($"ERROR - Failed to build module `{moduleName}`: Invalid language option: '{language}'");
+					return;
+			}
+		}
+	}
+
+	private static void linkModules(string language, string cachePath, List<Module> modules)
+	{
+		if (mainModule == null)
+		{
+			Console.WriteLine("ERROR - Failed to link: No main module.");
+			return;
+		}
+
+		var outputPath = Path.Combine(workingPath, mainModule.nameToken.toText());
+
+		var linkModules = new List<Module>();
+		foreach (var module in modules)
+		{
+			var moduleScope = module.definition as Scope;
+			if (moduleScope == null) continue;
+			
+			if (isModuleBuildable(moduleScope)) linkModules.Add(module);
+		}
+
 		switch (language)
 		{
-			// Native output.
-			//case "llvm": new Builder_LLVM(cachePath, package, module); break;
-			//case "wasm": new Builder_WASM(cachePath, package, module); break;
-
-			// Low-level languages.
-			case "c": new Builder_C(cachePath/*, package*/, module); break;
-			//case "cc": new Builder_Cpp(cachePath, package, module); break;
-
-			// High-level langauges.
-			case "ez": new Builder_Ez(cachePath/*, package*/, module); break;
-			//case "cs": new Builder_Cs(cachePath, package, module); break;
-			//case "js":  new Builder_Javascript(cachePath, package, module); break;
-
-			// Shader langauges.
-			//case "glsl": new Builder_GLSL(cachePath, package, module); break;
-			//case "hlsl": new Builder_HLSL(cachePath, package, module); break;
-			//case "spirv": new Builder_SPIRV(cachePath, package, module); break;
-
+			case "c": External_GCC.linkModulesToExecutable(cachePath, outputPath, linkModules); break;
 			default:
-				var moduleName = module.nameToken.toText();
-				Console.WriteLine($"ERROR - Failed to compile module `{moduleName}`: Invalid language option: '{language}'");
+				Console.WriteLine($"ERROR - Failed to link executable: Invalid language option: '{language}'");
 				return;
 		}
 	}

@@ -7,16 +7,14 @@ public class Builder_C : Builder
 {
 	private bool isHeader = true;
 
-	public Builder_C(string cachePath/*, Package package*/, Module module) : base(cachePath/*, package*/, module)
+	public Builder_C(string cachePath, Module module) : base(cachePath, module)
 	{}
 
 	// ---
 
-	protected override void writeFile(string cachePath/*, Package package*/, Module module, Mode mode)
+	protected override void writeFile(string cachePath, Module module, Mode mode)
 	{
 		var outputFileName = module.textPath('_');
-		//var outputFileName = $"{package.name}_{module.textPath('_')}";
-		var outputFilePathH = Path.Combine(cachePath, $"{outputFileName}.h");
 		var outputFilePathC = Path.Combine(cachePath, $"{outputFileName}.c");
 
 		// Write module type header files.
@@ -213,10 +211,10 @@ public class Builder_C : Builder
 		}
 	}
 
-	protected override void buildFile(string cachePath/*, Package package*/, Module module, Mode mode)
-	{
-		// TODO: Use the `External_GCC` type to process generated language file into
-	}
+	// protected override void buildFile(string cachePath/*, Package package*/, Module module, Mode mode)
+	// {
+	// 	// TODO: Use the `External_GCC` type to process generated language file into
+	// }
 
 	// ---
 

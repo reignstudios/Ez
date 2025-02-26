@@ -13,14 +13,14 @@ public abstract class Builder
 
 	internal StreamWriter writer;
 
-	public Builder(string cachePath/*, Package package*/, Module module, Mode mode = Mode.Compile)
+	public Builder(string cachePath, Module module, Mode mode = Mode.Compile)
 	{
-		this.writeFile(cachePath/*, package*/, module, mode);
-		this.buildFile(cachePath/*, package*/, module, mode);
+		this.writeFile(cachePath, module, mode);
+		//this.buildFile(cachePath, module, mode);
 	}
 
-	protected abstract void writeFile(string cachePath/*, Package package*/, Module module, Mode mode);
-	protected abstract void buildFile(string cachePath/*, Package package*/, Module module, Mode mode);
+	protected abstract void writeFile(string cachePath, Module module, Mode mode);
+	//protected abstract void buildFile(string cachePath, Module module, Mode mode);
 
 	// ---
 
