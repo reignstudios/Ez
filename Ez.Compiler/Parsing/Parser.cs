@@ -393,13 +393,23 @@ public struct Parser
 
 	// ---
 
-	public Node? parseNode(Module? ownModule, KeyDefine? ownDefine, Scope? scope/*, bool inSequence = false*/)
+	public Node? parseNode(Module? ownModule, KeyDefine? ownDefine, Scope? scope)
 	{
 		var node = this.parseSingleNode(ownModule, ownDefine, scope);
+
+		if (node != null && this.isTokenAnOpenCall())
+		{
+			node = parseCall(ownModule, ownDefine, scope, node);
+		}
 
 		while (node != null && this.isTokenAnOperator())
 		{
 			node = this.parseOperator(ownModule, ownDefine, scope, node);
+
+			if (node != null && this.isTokenAnOpenCall())
+			{
+				node = parseCall(ownModule, ownDefine, scope, node);
+			}
 		}
 
 		return node;
@@ -407,33 +417,63 @@ public struct Parser
 
 	private Node? parseSingleNode(Module? ownModule, KeyDefine? ownDefine, Scope? scope)
 	{
+		Node? node;
+
 		switch (this.token.kind)
 		{
-			case Token.Kind.UseKeyword: return this.parseUseKeyword(ownModule, ownDefine, scope);
-			case Token.Kind.DefKeyword: return this.parseDefKeyword(ownModule, ownDefine, scope);
-			case Token.Kind.VarKeyword: return this.parseVarKeyword(ownModule, ownDefine, scope);
-			case Token.Kind.TheKeyword: return this.parseTheKeyword(ownModule, ownDefine, scope);
-			case Token.Kind.TypeKeyword: return this.parseTypeKeyword(ownModule, ownDefine, scope);
-			case Token.Kind.FuncKeyword: return this.parseFuncKeyword(ownModule, ownDefine, scope);
+			case Token.Kind.UseKeyword: node = this.parseUseKeyword(ownModule, ownDefine, scope); break;
+			case Token.Kind.DefKeyword: node = this.parseDefKeyword(ownModule, ownDefine, scope); break;
+			case Token.Kind.VarKeyword: node = this.parseVarKeyword(ownModule, ownDefine, scope); break;
+			case Token.Kind.TheKeyword: node = this.parseTheKeyword(ownModule, ownDefine, scope); break;
+			case Token.Kind.TypeKeyword: node = this.parseTypeKeyword(ownModule, ownDefine, scope); break;
+			case Token.Kind.FuncKeyword: node = this.parseFuncKeyword(ownModule, ownDefine, scope); break;
 
-			case Token.Kind.IfKeyword: return this.parseIfAction(ownModule, ownDefine, scope);
-			case Token.Kind.ElseKeyword: return this.parseElseAction(ownModule, ownDefine, scope);
-			case Token.Kind.ReturnKeyword: return this.parseReturnAction(ownModule, ownDefine, scope);
+			case Token.Kind.IfKeyword: node = this.parseIfAction(ownModule, ownDefine, scope); break;
+			case Token.Kind.ElseKeyword: node = this.parseElseAction(ownModule, ownDefine, scope); break;
+			case Token.Kind.ReturnKeyword: node = this.parseReturnAction(ownModule, ownDefine, scope); break;
 
 			case Token.Kind.MeKeyword:
-			case Token.Kind.LowerCaseWord: return this.parseNameOrCall(ownModule, ownDefine, scope);
-			case Token.Kind.UpperCaseWord: return this.parseTypeName();
+			case Token.Kind.LowerCaseWord: node = this.parseNameOrCall(ownModule, ownDefine, scope); break;
+			case Token.Kind.UpperCaseWord: node = this.parseTypeName(); break;
 
 			case Token.Kind.NoneLiteral:
 			case Token.Kind.TrueLiteral:
 			case Token.Kind.FalseLiteral:
 			case Token.Kind.NumberLiteral:
-			case Token.Kind.TextLiteral: return this.parseLiteral();
+			case Token.Kind.TextLiteral: node = this.parseLiteral(); break;
 
 			default:
 				this.readNextToken();
-				return null;
+				node = null;
+				break;
 		}
+
+		//if (node != null && this.isTokenAnOpenCall())
+		//{
+		//	//var generics = this.parseGenerics();
+		//	var arguments = this.parseCallArguments(ownModule, ownDefine, scope);
+		//	node = new Call(node, arguments);
+		//}
+
+		return node;
+	}
+
+	private Call parseCall(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Node node)
+	{
+		//var generics = this.parseGenerics();
+		var arguments = this.parseCallArguments(ownModule, ownDefine, scope);
+		return new Call(node, arguments);
+	}
+
+	private bool isTokenAnOpenCall()
+	{
+		switch (this.token.kind)
+		{
+			//case Token.Kind.OpenBracket:
+			case Token.Kind.OpenParameter: return true;
+		}
+
+		return false;
 	}
 
 	private bool isTokenAnOperator()
@@ -853,16 +893,18 @@ public struct Parser
 
 		this.readNextToken();
 
-		if (this.token.kind == Token.Kind.OpenParameter)
-		{
-			var generics = this.parseGenerics();
-			var arguments = this.parseCallArguments(ownModule, ownDefine, scope);
-			return new Call(wordToken, generics, arguments);
-		}
-		else
-		{
-			return new Name(wordToken);
-		}
+		return new Name(wordToken);
+
+		//if (this.token.kind == Token.Kind.OpenParameter)
+		//{
+		//	var generics = this.parseGenerics();
+		//	var arguments = this.parseCallArguments(ownModule, ownDefine, scope);
+		//	return new Call(wordToken, generics, arguments);
+		//}
+		//else
+		//{
+		//	return new Name(wordToken);
+		//}
 	}
 
 	private TypeName? parseTypeName()

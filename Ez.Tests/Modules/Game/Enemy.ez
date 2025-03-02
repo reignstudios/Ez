@@ -2,7 +2,7 @@ use Ez
 use Game
 
 func test() {
-	IO.print("Enemy")
+	IO.print("Enemy TEST")
 }
 
 func getValue() Number {

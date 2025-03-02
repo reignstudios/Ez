@@ -230,7 +230,8 @@ public class Builder_Ez : Builder
 
 	public override void writeCall(Call call)
 	{
-		this.writeName(call);
+		//this.writeName(call);
+		this.writeNode(call.node);
 
 		this.writer.Write('(');
 		if (call.arguments != null)

@@ -458,29 +458,47 @@ public class Builder_C : Builder
 
 	public override void writeCall(Call call)
 	{
-		//this.writeNode(call.node);
-		if (call.define is KeyDefine callDefine)
-		{
-			var defineExtern = callDefine.externAttribute();
-			if (defineExtern != null) this.writeExtern(defineExtern);
-			else this.writePath(callDefine);
-		}
-		else
-		{
-			this.writer.Write('`');
-			this.writeToken(call.token);
-			this.writer.Write('`');
-		}
+		//if (call.define is KeyDefine callDefine)
+		//{
+		//	var defineExtern = callDefine.externAttribute();
+		//	if (defineExtern != null) this.writeExtern(defineExtern);
+		//	else this.writePath(callDefine);
+		//}
+		//else
+		//{
+		//	this.writer.Write('`');
+		//	this.writeToken(call.token);
+		//	this.writer.Write('`');
+		//}
+
+		var oper = call.node as Operator;
+		if (oper != null) this.writeNode(oper.nodeB);
+		else this.writeNode(call.node);
+
+		var isOperAMember = (
+			oper != null &&
+			oper.nodeA is Name operNameA &&
+			operNameA.define is not Module &&
+			operNameA.define is not TypeDefine
+		);
 
 		this.writer.Write('(');
+		
+		if (isOperAMember)
+		{
+			this.writer.Write('&'); // HACK: Since `me` is always a pointer right now.. TODO: Detect parameter is pointer and write accordingly.
+			this.writeNode(oper.nodeA);
+		}
+
 		if (call.arguments != null)
 		{
 			for (int i = 0; i < call.arguments.Count; ++i)
 			{
-				if (i != 0) this.writer.Write(", ");
+				if (isOperAMember || i != 0) this.writer.Write(", ");
 				this.writeNode(call.arguments[i]);
 			}
 		}
+		
 		this.writer.Write(')');
 	}
 

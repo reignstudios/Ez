@@ -1,7 +1,7 @@
 use Ez
 
 func test() {
-	IO.print("Player")
+	IO.print("Player TEST")
 }
 
 func getValue() Number {

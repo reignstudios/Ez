@@ -8,9 +8,7 @@ using System.Collections.Generic;
 
 public abstract class Node
 {
-	public Node()
-	{
-	}
+	public Node() {}
 
 	public abstract void resolveStructure(Module? ownModule, Scope? scope, bool findName = false);
 	public abstract void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope);
@@ -127,19 +125,23 @@ public class TypeName : GenericName
 	}
 }
 
-public class Call : GenericName
+// ---
+
+public class Call : Node
 {
+	public Node node;
 	public List<Node>? arguments;
 
-	public Call(Token token, List<TypeName>? generics, List<Node>? arguments) : base(token, generics)
+	public Call(Node node, List<Node>? arguments) : base()
 	{
+		this.node = node;
 		this.arguments = arguments;
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
 	{
 		// NOTE: We EXPLICITLY IGNORE calling `base.resolveStructure()` here BECAUSE calls aren't evaluated during structure resovle.
-		//base.resolveStructure(ownModule, scope);
+		//this.node.resolveStructure(ownModule, scope);
 
 		if (this.arguments != null)
 		{
@@ -152,7 +154,7 @@ public class Call : GenericName
 
 	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
 	{
-		base.resolveStatements(ownModule, scope, subScope);
+		this.node.resolveStatements(ownModule, scope, subScope);
 
 		if (this.arguments != null)
 		{
@@ -163,6 +165,43 @@ public class Call : GenericName
 		}
 	}
 }
+
+//public class Call : GenericName
+//{
+//	public List<Node>? arguments;
+
+//	public Call(Token token, List<TypeName>? generics, List<Node>? arguments) : base(token, generics)
+//	{
+//		this.arguments = arguments;
+//	}
+
+//	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
+//	{
+//		// NOTE: We EXPLICITLY IGNORE calling `base.resolveStructure()` here BECAUSE calls aren't evaluated during structure resovle.
+//		//base.resolveStructure(ownModule, scope);
+
+//		if (this.arguments != null)
+//		{
+//			foreach (var argument in this.arguments)
+//			{
+//				argument.resolveStructure(ownModule, scope);
+//			}
+//		}
+//	}
+
+//	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+//	{
+//		base.resolveStatements(ownModule, scope, subScope);
+
+//		if (this.arguments != null)
+//		{
+//			foreach (var argument in this.arguments)
+//			{
+//				argument.resolveStatements(ownModule, scope, null);
+//			}
+//		}
+//	}
+//}
 
 // ---
 

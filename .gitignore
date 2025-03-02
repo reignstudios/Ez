@@ -1,5 +1,6 @@
 # Ez cache files.
 *.ez/
+*.exe
 
 # Build results
 [Dd]ebug/

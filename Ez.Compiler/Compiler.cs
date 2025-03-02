@@ -360,7 +360,7 @@ public class Compiler
 				// Build all modules in list (single-threaded).
 				Console.WriteLine($"Building - Single-Threaded.");
 				foreach (var module in modulesList) writeModule(language, cachePath, module);
-				//foreach (var module in modulesList) buildModule(language, cachePath, module);
+				foreach (var module in modulesList) buildModule(language, cachePath, module);
 			}
 			else
 			{
@@ -370,11 +370,11 @@ public class Compiler
 
 				Console.WriteLine($"Building - Multi-Threaded ({maxThreads} max threads)");
 				Parallel.ForEach(modulesList, parallelOptions, m => writeModule(language, cachePath, m));
-				//Parallel.ForEach(modulesList, parallelOptions, m => buildModule(language, cachePath, m));
+				Parallel.ForEach(modulesList, parallelOptions, m => buildModule(language, cachePath, m));
 			}
 
 			// Link all built modules into final executable.
-			//linkModules(language, cachePath, modulesList);
+			linkModules(language, cachePath, modulesList);
 		}
 
 		Console.WriteLine("Building - Complete!");

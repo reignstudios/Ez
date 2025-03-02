@@ -4,19 +4,22 @@ use Game.Enemy
 
 func main()
 {
-	IO.print("Main")
-	
+	Main.test()
 	Player.test()
 	Enemy.test()
 	
-	var playerValue Number
-	playerValue = Player.getValue()
+	var playerValue Number = Player.getValue()
 	var finalValue Number = Enemy.getValue() - playerValue
 	IO.write("Final value: %f\n", finalValue)
 	
 	var packet Packet
 	packet.value = finalValue + 3.0
 	printPacket(packet)
+}
+
+func test()
+{
+	IO.print("Main TEST")
 }
 
 func printPacket(p Packet)
