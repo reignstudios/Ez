@@ -1,8 +1,25 @@
 use Ez
-use Modules.Game
+use Game
+use Game.Enemy
 
-func main() {
+func main()
+{
 	IO.print("Main")
+	
 	Player.test()
 	Enemy.test()
+	
+	var playerValue Number
+	playerValue = Player.getValue()
+	var finalValue Number = Enemy.getValue() - playerValue
+	IO.write("Final value: %f\n", finalValue)
+	
+	var packet Packet
+	packet.value = finalValue + 3.0
+	printPacket(packet)
+}
+
+func printPacket(p Packet)
+{
+	IO.write("Packet value: %f\n", p.calculate(3.0))
 }

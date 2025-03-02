@@ -134,6 +134,7 @@ public struct Parser
 
 	private void readWhile(char[] characterSet)
 	{
+		this.token.line = this.line;
 		this.token.index = this.index;
 
 		var currentChar = this.source.text[this.index];
@@ -153,6 +154,7 @@ public struct Parser
 
 	private void readUntil(char character, bool includeChar = false)
 	{
+		this.token.line = this.line;
 		this.token.index = this.index;
 
 		var currentChar = this.source.text[this.index];
@@ -173,6 +175,7 @@ public struct Parser
 
 	private void readUntil(char[] characterSet)
 	{
+		this.token.line = this.line;
 		this.token.index = this.index;
 
 		var currentChar = this.source.text[this.index];
@@ -192,6 +195,7 @@ public struct Parser
 
 	private void readSingle()
 	{
+		this.token.line = this.line;
 		this.token.index = this.index;
 		this.token.last = this.index + 1;
 
@@ -389,114 +393,62 @@ public struct Parser
 
 	// ---
 
-	public Node? parseNode(Module? ownModule, KeyDefine? ownDefine, Scope? scope, bool inSequence = false)
+	public Node? parseNode(Module? ownModule, KeyDefine? ownDefine, Scope? scope/*, bool inSequence = false*/)
 	{
-		Node? node;
+		var node = this.parseSingleNode(ownModule, ownDefine, scope);
 
+		while (node != null && this.isTokenAnOperator())
+		{
+			node = this.parseOperator(ownModule, ownDefine, scope, node);
+		}
+
+		return node;
+	}
+
+	private Node? parseSingleNode(Module? ownModule, KeyDefine? ownDefine, Scope? scope)
+	{
 		switch (this.token.kind)
 		{
-			case Token.Kind.UseKeyword: node = this.parseUseKeyword(ownModule, ownDefine, scope); break;
-			case Token.Kind.DefKeyword: node = this.parseDefKeyword(ownModule, ownDefine, scope); break;
-			case Token.Kind.VarKeyword: node = this.parseVarKeyword(ownModule, ownDefine, scope); break;
-			case Token.Kind.TheKeyword: node = this.parseTheKeyword(ownModule, ownDefine, scope); break;
-			case Token.Kind.TypeKeyword: node = this.parseTypeKeyword(ownModule, ownDefine, scope); break;
-			//case Token.Kind.EnumKeyword: statement = this.parseEnumKeyword(ownModule, ownDefine, scope); break;
-			case Token.Kind.FuncKeyword: node = this.parseFuncKeyword(ownModule, ownDefine, scope); break;
+			case Token.Kind.UseKeyword: return this.parseUseKeyword(ownModule, ownDefine, scope);
+			case Token.Kind.DefKeyword: return this.parseDefKeyword(ownModule, ownDefine, scope);
+			case Token.Kind.VarKeyword: return this.parseVarKeyword(ownModule, ownDefine, scope);
+			case Token.Kind.TheKeyword: return this.parseTheKeyword(ownModule, ownDefine, scope);
+			case Token.Kind.TypeKeyword: return this.parseTypeKeyword(ownModule, ownDefine, scope);
+			case Token.Kind.FuncKeyword: return this.parseFuncKeyword(ownModule, ownDefine, scope);
 
-			case Token.Kind.IfKeyword: node = this.parseIfAction(ownModule, ownDefine, scope); break;
-			case Token.Kind.ElseKeyword: node = this.parseElseAction(ownModule, ownDefine, scope); break;
-			case Token.Kind.ReturnKeyword: node = this.parseReturnAction(ownModule, ownDefine, scope); break;
+			case Token.Kind.IfKeyword: return this.parseIfAction(ownModule, ownDefine, scope);
+			case Token.Kind.ElseKeyword: return this.parseElseAction(ownModule, ownDefine, scope);
+			case Token.Kind.ReturnKeyword: return this.parseReturnAction(ownModule, ownDefine, scope);
 
 			case Token.Kind.MeKeyword:
-			case Token.Kind.LowerCaseWord:
-			case Token.Kind.UpperCaseWord:
-				node = this.parseWordOrSequence(ownModule, ownDefine, scope, null, inSequence);
-				break;
+			case Token.Kind.LowerCaseWord: return this.parseNameOrCall(ownModule, ownDefine, scope);
+			case Token.Kind.UpperCaseWord: return this.parseTypeName();
 
 			case Token.Kind.NoneLiteral:
 			case Token.Kind.TrueLiteral:
 			case Token.Kind.FalseLiteral:
 			case Token.Kind.NumberLiteral:
-			case Token.Kind.TextLiteral:
-				node = this.parseLiteral();
-				break;
+			case Token.Kind.TextLiteral: return this.parseLiteral();
 
 			default:
 				this.readNextToken();
-				node = null;
-				break;
+				return null;
 		}
-
-		if (!inSequence && node != null)
-		{
-			switch (this.token.kind)
-			{
-				case Token.Kind.EqualOperator:
-				case Token.Kind.PlusOperator:
-				case Token.Kind.MinusOperator:
-				case Token.Kind.MultiplyOperator:
-				case Token.Kind.DivideOperator:
-					var operation = this.parseOperator(ownModule, ownDefine, scope, node);
-					if (operation != null) { node = operation; }
-					break;
-			}
-		}
-
-		return node;
 	}
 
-	private Node? parseWordOrSequence(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Token? meToken, bool inSequence)
+	private bool isTokenAnOperator()
 	{
-		Node? node;
 		switch (this.token.kind)
 		{
-			case Token.Kind.MeKeyword:
-			case Token.Kind.LowerCaseWord: node = this.parseNameOrCall(ownModule, ownDefine, scope); break;
-			case Token.Kind.UpperCaseWord: node = this.parseTypeName(); break;
-			default: node = null; break;
+			case Token.Kind.DotOperator:
+			case Token.Kind.EqualOperator:
+			case Token.Kind.PlusOperator:
+			case Token.Kind.MinusOperator:
+			case Token.Kind.MultiplyOperator:
+			case Token.Kind.DivideOperator: return true;
 		}
 
-		if (node == null)
-		{
-			this.printError("Unexpected word kind.");
-			return null;
-		}
-
-		if (!inSequence && this.token.kind == Token.Kind.DotOperator)
-		{
-			var sequence = this.parseSequence(ownModule, ownDefine, scope, node);
-			if (sequence != null) { node = sequence; }
-		}
-
-		return node;
-	}
-
-	private Sequence? parseSequence(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Node firstNode)
-	{
-		var sequence = new Sequence()
-		{
-			items = {
-				new Sequence.Item { node = firstNode }
-			}
-		};
-
-		while (!this.isDone && this.token.kind == Token.Kind.DotOperator)
-		{
-			var separatorToken = this.token;
-
-			this.readNextToken();
-
-			var nextStatement = this.parseNode(ownModule, ownDefine, scope, true);
-			if (nextStatement == null) break;
-
-			sequence.items.Add(new Sequence.Item
-			{
-				token = separatorToken,
-				node = nextStatement
-			});
-		}
-
-		return sequence;
+		return false;
 	}
 
 	// ---
@@ -512,7 +464,7 @@ public struct Parser
 			var node = this.parseNode(ownModule, ownDefine, scope);
 			if (node == null)
 			{
-				this.printError("");
+				this.printError("Failed to parse assignment definition");
 				return null;
 			}
 
@@ -688,7 +640,8 @@ public struct Parser
 
 		this.readNextToken();
 
-		var definition = this.parseWordOrSequence(ownModule, ownDefine, scope, null, false);
+		//var definition = this.parseWordOrSequence(ownModule, ownDefine, scope, null, false);
+		var definition = this.parseNode(ownModule, ownDefine, scope);
 		var useDefine = new UseDefine(keyToken, definition);
 
 		return useDefine;
@@ -1012,7 +965,10 @@ public struct Parser
 
 		this.readNextToken();
 
-		var nodeB = this.parseNode(ownModule, ownDefine, scope);
+		var nodeB = (operatorToken.kind == Token.Kind.DotOperator) ?
+			this.parseSingleNode(ownModule, ownDefine, scope) :
+			this.parseNode(ownModule, ownDefine, scope);
+		
 		if (nodeB == null)
 		{
 			this.printError("Invalid statement after operator.");
@@ -1021,6 +977,8 @@ public struct Parser
 
 		return new Operator(operatorToken, nodeA, nodeB);
 	}
+
+	// ---
 
 	private Literal parseLiteral()
 	{

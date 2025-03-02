@@ -1,0 +1,12 @@
+use Ez
+
+type Void @extern("void") {}
+type Char @extern("char") {}
+type Int @extern("int") {}
+type Long @extern("long") {}
+type Short @extern("short") {}
+type Float @extern("float") {}
+type Double @extern("double") {}
+
+func malloc(size Integer) Pointer @extern("malloc") {}
+func free(ptr Pointer) @extern("free") {}

@@ -1,4 +1,9 @@
 use Ez
+
 func test() {
 	IO.print("Player")
+}
+
+func getValue() Number {
+	return 10
 }

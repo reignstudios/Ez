@@ -38,35 +38,43 @@ public class Name : Node
 		this.token.write();
 
 		var s = (subScope == null) ? scope : subScope;
-
-		if (s != null)
+		if (s == null)
 		{
-			switch (this.token.kind)
-			{
-				case Token.Kind.MeKeyword:
-					this.define = s.findMeDefine();
-					break;
+			Console.Write(" <-- FAIL: Scope is null. Line ");
+			Console.WriteLine(this.token.line);
+			return;
+		}
 
-				case Token.Kind.LowerCaseWord:
-				case Token.Kind.UpperCaseWord:
-					this.define = s.findNameDefine(this, subScope == null);
-					break;
-			}
+		switch (this.token.kind)
+		{
+			case Token.Kind.MeKeyword:
+				this.define = s.findMeDefine();
+				break;
 
-			if (this.define != null)
+			case Token.Kind.LowerCaseWord:
+			case Token.Kind.UpperCaseWord:
+				this.define = s.findNameDefine(this, subScope == null);
+				break;
+		}
+
+		if (this.define != null)
+		{
+			if (ownModule == null)
 			{
-				if (ownModule == null)
-				{
-					Console.Write("<!!!>");
-				}
-				else
-				{
-					if (this.define is TypeDefine typeDefine) ownModule.addUsedTypeDefine(typeDefine);
-					else if (this.define is FuncDefine funcDefine) ownModule.addUsedFuncDefine(funcDefine);
-					else if (this.define is VarDefine varDefine && varDefine.isGlobal()) ownModule.addUsedVarDefine(varDefine); // NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
-				}
+				Console.Write(" <-- FAIL: No owning module. Line ");
+				Console.Write(this.token.line);
 			}
-			else Console.Write('!');
+			else
+			{
+				if (this.define is TypeDefine typeDefine) ownModule.addUsedTypeDefine(typeDefine);
+				else if (this.define is FuncDefine funcDefine) ownModule.addUsedFuncDefine(funcDefine);
+				else if (this.define is VarDefine varDefine && varDefine.isGlobal()) ownModule.addUsedVarDefine(varDefine); // NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
+			}
+		}
+		else
+		{
+			Console.Write(" <-- FAIL: Line ");
+			Console.Write(this.token.line);
 		}
 
 		Console.WriteLine();
@@ -205,41 +213,41 @@ public abstract class NamedNode : ScopedNode
 	//	this.nameToken.write();
 	//}
 
-	public string textPath(char separator = '.')
-	{
-		var result = "";
+	//public string textPath(char separator = '.')
+	//{
+	//	var result = "";
 
-		string printFrom(Scope scope)
-		{
-			var result = "";
+	//	string printFrom(Scope scope)
+	//	{
+	//		var result = "";
 
-			var scopeOwnerScope = scope.owner?.scope;
-			var scopeOwnerNamed = scope.ownerNamed();
+	//		var scopeOwnerScope = scope.owner?.scope;
+	//		var scopeOwnerNamed = scope.ownerNamed();
 
-			if (scopeOwnerScope != null)
-			{
-				result += printFrom(scopeOwnerScope);
-				result += separator;
-			}
+	//		if (scopeOwnerScope != null)
+	//		{
+	//			result += printFrom(scopeOwnerScope);
+	//			result += separator;
+	//		}
 
-			if (scopeOwnerNamed != null)
-			{
-				result += scopeOwnerNamed.nameToken.toText();
-			}
+	//		if (scopeOwnerNamed != null)
+	//		{
+	//			result += scopeOwnerNamed.nameToken.toText();
+	//		}
 
-			return result;
-		}
+	//		return result;
+	//	}
 
-		if (this.scope != null)
-		{
-			result += printFrom(this.scope);
-			result += separator;
-		}
+	//	if (this.scope != null)
+	//	{
+	//		result += printFrom(this.scope);
+	//		result += separator;
+	//	}
 
-		result += this.nameToken.toText();
+	//	result += this.nameToken.toText();
 
-		return result;
-	}
+	//	return result;
+	//}
 }
 
 public abstract class TypedNode : NamedNode

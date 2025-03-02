@@ -16,11 +16,9 @@ public abstract class Builder
 	public Builder(string cachePath, Module module, Mode mode = Mode.Compile)
 	{
 		this.writeFile(cachePath, module, mode);
-		//this.buildFile(cachePath, module, mode);
 	}
 
 	protected abstract void writeFile(string cachePath, Module module, Mode mode);
-	//protected abstract void buildFile(string cachePath, Module module, Mode mode);
 
 	// ---
 
@@ -35,7 +33,7 @@ public abstract class Builder
 
 	// ---
 
-	public void writePath(KeyDefine define, char separator = '.')
+	public void writePath(KeyDefine define, char separator = '_')
 	{
 		void writeMe()
 		{
@@ -43,19 +41,19 @@ public abstract class Builder
 			this.writer.Write(separator);
 		}
 
-		void writeFrom(KeyDefine def)
+		void writeFrom(KeyDefine d)
 		{
-			if (def.ownDefine != null)
+			if (d.ownDefine != null && d.ownDefine is not Package)
 			{
-				writeFrom(def.ownDefine);
+				writeFrom(d.ownDefine);
 				this.writer.Write(separator);
 			}
 
-			if (def.meToken != null) writeMe();
-			this.writeToken(def.nameToken);
+			if (d.meToken != null) writeMe();
+			this.writeToken(d.nameToken);
 		}
 
-		if (define.ownDefine != null)
+		if (define.ownDefine != null && define.ownDefine is not Package)
 		{
 			writeFrom(define.ownDefine);
 			this.writer.Write(separator);
@@ -101,10 +99,10 @@ public abstract class Builder
 		foreach (var c in tokenSpan) this.writer.Write(c);
 	}
 
-	protected void writeExportToken(Token token)
+	protected void writeExtern(ExternAttribute externAttr)
 	{
 		//if (token.kind != Token.Kind.TextLiteral) return;
-		var insideToken = token;
+		var insideToken = externAttr.nameLiteral.token;
 		insideToken.index += 1;
 		insideToken.last -= 1;
 		this.writeToken(insideToken);
@@ -128,7 +126,7 @@ public abstract class Builder
 
 		else if (node is Literal literal) this.writeLiteral(literal);
 
-		else if (node is Sequence sequence) this.writeSequence(sequence);
+		//else if (node is Sequence sequence) this.writeSequence(sequence);
 
 		else if (node is IfAction ifAction) this.writeIfAction(ifAction, tabCount);
 		else if (node is ElseAction elseAction) this.writeElseAction(elseAction, tabCount);
@@ -171,17 +169,6 @@ public abstract class Builder
 			this.writer.WriteLine();
 			this.writeTabs(tabCount);
 			this.writeNode(funcDefine, tabCount);
-		}
-	}
-
-	// ---
-
-	public virtual void writeSequence(Sequence sequence)
-	{
-		foreach (var item in sequence.items)
-		{
-			if (item.token != null) this.writer.Write('.');
-			this.writeNode(item.node);
 		}
 	}
 

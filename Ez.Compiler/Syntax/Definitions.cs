@@ -2,6 +2,7 @@
 
 using System.Linq;
 using System.Collections.Generic;
+using System;
 
 // ---
 
@@ -204,8 +205,11 @@ public class Scope : Definition
 		// Recurse upward if not found here.
 		if (lookUp && result == null)
 		{
-			//return this.scope?.findNameDefine(name, lookUp);
-			return this.owner?.scope?.findNameDefine(name, lookUp);
+			if (this.owner == null) return result;
+			if (this.owner is Package) return result;
+			if (this.owner.scope == null) return result;
+			//return this.scope.findNameDefine(name, lookUp);
+			return this.owner.scope.findNameDefine(name, lookUp);
 		}
 
 		return result;

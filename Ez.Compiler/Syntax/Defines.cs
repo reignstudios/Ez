@@ -29,108 +29,189 @@ public class UseDefine : Node//ScopedNode
 			return;
 		}
 
-		if (this.definition is Name nameDefinition)
-		{
-			this.define = this.resolveTopName(nameDefinition);
-			if (this.define == null)
-			{
-				Console.Write("ERROR - Failed to resolve use statement '");
-				nameDefinition.token.write();
-				Console.WriteLine("': Was not found.");
-			}
-		}
-		else if (this.definition is Sequence seqDefinition)
-		{
-			if (seqDefinition.items.Count == 0)
-			{
-				Console.WriteLine("ERROR - Failed to resolve use statement: Empy sequence.");
-				return;
-			}
+		this.define = this.resolveDefinitionNode(this.definition, null);
 
-			var firstName = seqDefinition.items[0].node as Name;
-			if (firstName == null)
-			{
-				Console.WriteLine("ERROR - Failed to resolve use statement: First sequence item MUST be a Name.");
-				return;
-			}
+		//if (this.definition is Name nameDefinition)
+		//{
+		//	this.define = this.resolveTopName(nameDefinition);
+		//	if (this.define == null)
+		//	{
+		//		Console.Write("ERROR - Failed to resolve use statement '");
+		//		nameDefinition.token.write();
+		//		Console.WriteLine("': Was not found.");
+		//	}
+		//}
+		//else if (this.definition is Operator operDefinition)
+		//{
+		//	this.define = this.resolveUseOperator(operDefinition);
+		//	if (this.define == null)
+		//	{
+		//		Console.Write("ERROR - Failed to resolve use statement operator: Was not found.");
+		//	}
+		//}
+		////else if (this.definition is Sequence seqDefinition)
+		////{
+		////	if (seqDefinition.items.Count == 0)
+		////	{
+		////		Console.WriteLine("ERROR - Failed to resolve use statement: Empy sequence.");
+		////		return;
+		////	}
 
-			var firstDefine = this.resolveTopName(firstName);
-			if (firstDefine == null)
-			{
-				Console.Write("ERROR - Failed to resolve use statement: First sequence item '");
-				firstName.token.write();
-				Console.WriteLine("' was not found.");
-				return;
-			}
+		////	var firstName = seqDefinition.items[0].node as Name;
+		////	if (firstName == null)
+		////	{
+		////		Console.WriteLine("ERROR - Failed to resolve use statement: First sequence item MUST be a Name.");
+		////		return;
+		////	}
+
+		////	var firstDefine = this.resolveTopName(firstName);
+		////	if (firstDefine == null)
+		////	{
+		////		Console.Write("ERROR - Failed to resolve use statement: First sequence item '");
+		////		firstName.token.write();
+		////		Console.WriteLine("' was not found.");
+		////		return;
+		////	}
 			
-			this.define = this.resolveSequenceName(firstDefine, seqDefinition);
-			if (this.define == null)
-			{
-				Console.Write("ERROR - Failed to resolve use statement sequence.");
-			}
+		////	this.define = this.resolveSequenceName(firstDefine, seqDefinition);
+		////	if (this.define == null)
+		////	{
+		////		Console.Write("ERROR - Failed to resolve use statement sequence.");
+		////	}
+		////}
+		//else
+		//{
+		//	Console.WriteLine("ERROR - Failed to resolve use statement: Invalid definition type.");
+		//}
+	}
+
+	private KeyDefine? resolveDefinitionNode(Node node, KeyDefine? ownDefine)
+	{
+		KeyDefine? define;
+
+		if (node is Name nameDefinition)
+		{
+			if (ownDefine != null) define = this.resolveName(nameDefinition, ownDefine);
+			else define = this.resolveTopName(nameDefinition);
+		}
+		else if (node is Operator operDefinition)
+		{
+			define = this.resolveOperator(operDefinition, ownDefine);
 		}
 		else
 		{
 			Console.WriteLine("ERROR - Failed to resolve use statement: Invalid definition type.");
+			define = null;
 		}
+
+		return define;
 	}
 
 	private KeyDefine? resolveTopName(Name name)
 	{
 		foreach (var package in Compiler.packages)
 		{
-			var module = package.module;
-			if (module.nameToken.isText(name.token))
+			if (package.definition is Scope packageScope && packageScope.modules != null)
 			{
-				return module;
-			}
-		}
-
-		return null;
-	}
-
-	private KeyDefine? resolveSequenceName(KeyDefine firstDefine, Sequence sequence)
-	{
-		KeyDefine? foundDefine = firstDefine;
-
-		for (int i = 1; i < sequence.items.Count; ++i)
-		{
-			var seqName = sequence.items[i].node as Name;
-			if (seqName == null)
-			{
-				Console.WriteLine("ERROR - Failed to resolve sequence name: Invalid node item.");
-				return null;
-			}
-
-			if (foundDefine.definition is Scope foundScope)
-			{
-				if (foundScope.modules == null)
+				foreach (var module in packageScope.modules)
 				{
-					Console.WriteLine("ERROR - Failed to resolve sequence name: Module has no child modules.");
-					return null;
-				}
-
-				foreach (var m in foundScope.modules)
-				{
-					if (m.nameToken.isText(seqName.token))
+					if (module.nameToken.isText(name.token))
 					{
-						foundDefine = m;
-						break;
+						return module;
 					}
 				}
 			}
 		}
 
-		return foundDefine;
+		Console.Write("ERROR - Failed to resolve use statement top '");
+		name.token.write();
+		Console.WriteLine("': Was not found.");
+
+		return null;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
+	private KeyDefine? resolveName(Name name, KeyDefine ownDefine)
 	{
+		if (ownDefine.definition is Scope ownScope && ownScope.modules != null)
+		{
+			foreach (var module in ownScope.modules)
+			{
+				if (module.nameToken.isText(name.token))
+				{
+					return module;
+				}
+			}
+		}
+
+		Console.Write("ERROR - Failed to resolve use statement '");
+		name.token.write();
+		Console.WriteLine("': Was not found.");
+
+		return null;
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	private KeyDefine? resolveOperator(Operator oper, KeyDefine? ownDefine)
 	{
+		if (oper.token.kind != Token.Kind.DotOperator)
+		{
+			Console.WriteLine("ERROR - Failed to resolve statement operator: Invalid operator.");
+			return null;
+		}
+
+		var defineA = this.resolveDefinitionNode(oper.nodeA, ownDefine);
+		if (defineA == null)
+		{
+			Console.Write("ERROR - Failed to resolve use statement operator: Node A not found.");
+			return null;
+		}
+
+		var defineB = this.resolveDefinitionNode(oper.nodeB, defineA);
+		if (defineB == null)
+		{
+			Console.Write("ERROR - Failed to resolve use statement operator: Node B not found.");
+			return null;
+		}
+
+		return defineB;
 	}
+
+	//private KeyDefine? resolveSequenceName(KeyDefine firstDefine, Sequence sequence)
+	//{
+	//	KeyDefine? foundDefine = firstDefine;
+
+	//	for (int i = 1; i < sequence.items.Count; ++i)
+	//	{
+	//		var seqName = sequence.items[i].node as Name;
+	//		if (seqName == null)
+	//		{
+	//			Console.WriteLine("ERROR - Failed to resolve sequence name: Invalid node item.");
+	//			return null;
+	//		}
+
+	//		if (foundDefine.definition is Scope foundScope)
+	//		{
+	//			if (foundScope.modules == null)
+	//			{
+	//				Console.WriteLine("ERROR - Failed to resolve sequence name: Module has no child modules.");
+	//				return null;
+	//			}
+
+	//			foreach (var m in foundScope.modules)
+	//			{
+	//				if (m.nameToken.isText(seqName.token))
+	//				{
+	//					foundDefine = m;
+	//					break;
+	//				}
+	//			}
+	//		}
+	//	}
+
+	//	return foundDefine;
+	//}
+
+	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false) {}
+	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope) {}
 }
 
 // ---
@@ -219,11 +300,19 @@ public class Module : KeyDefine
 
 	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
 	{
+		Console.Write(".. RESOLVE MODULE STRUCTURE: ");
+		this.nameToken.write();
+		Console.WriteLine(" ..");
+
 		base.resolveStructure(this, scope);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
 	{
+		Console.Write(".. RESOLVE MODULE STATEMENTS: ");
+		this.nameToken.write();
+		Console.WriteLine(" ..");
+
 		base.resolveStatements(this, scope, null);
 	}
 
@@ -316,6 +405,31 @@ public class Module : KeyDefine
 
 			//Console.WriteLine();
 		}
+	}
+
+	public string textPath(char separator = '.')
+	{
+		var result = "";
+
+		void writeFrom(ref string result, KeyDefine d)
+		{
+			if (d.ownDefine != null && d.ownDefine is not Package)
+			{
+				writeFrom(ref result, d.ownDefine);
+				result += separator;
+			}
+
+			result += d.nameToken.toText();
+		}
+
+		if (this.ownDefine != null && this.ownDefine is not Package)
+		{
+			writeFrom(ref result, this.ownDefine);
+			result += separator;
+		}
+
+		result += this.nameToken.toText();
+		return result;
 	}
 }
 

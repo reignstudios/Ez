@@ -71,7 +71,7 @@ static class Program
 		}
 
 		var workingDir = Directory.GetCurrentDirectory();
-		var testEzDir = Path.Combine(workingDir, "..", "..", "Ez.Library", "NewSyntax", "Ez.ez");
+		var testEzDir = Path.Combine(workingDir, "..", "..", "Ez.Library", "NewSyntax");
 		Console.WriteLine($"Ez directory: '{testEzDir}'");
 		Console.WriteLine($"Working directory: '{workingDir}'");
 

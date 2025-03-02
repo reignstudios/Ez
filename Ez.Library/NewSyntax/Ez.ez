@@ -1,3 +1,5 @@
+type Pointer @extern("void*") {}
+
 type Bool @extern("char") {}
 type Number @extern("float") {}
 type Integer @extern("int") {}

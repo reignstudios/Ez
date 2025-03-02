@@ -1,4 +1,17 @@
 use Ez
+use Game
+
 func test() {
 	IO.print("Enemy")
+}
+
+func getValue() Number {
+	return Player.getValue() + 1
+}
+
+type Packet {
+	var me.value Number
+	func me.calculate(x Number) Number {
+		return me.value * x
+	}
 }
