@@ -1,6 +1,6 @@
 use Ez
 use Game
-use Game.Enemy
+#use Game.Enemy
 
 func main()
 {
@@ -12,7 +12,7 @@ func main()
 	var finalValue Number = Enemy.getValue() - playerValue
 	IO.write("Final value: %f\n", finalValue)
 	
-	var packet Packet
+	var packet Enemy.Packet
 	packet.value = finalValue + 3.0
 	printPacket(packet)
 }
@@ -22,7 +22,10 @@ func test()
 	IO.print("Main TEST")
 }
 
-func printPacket(p Packet)
+func printPacket(p Enemy.Packet)
 {
-	IO.write("Packet value: %f\n", p.calculate(3.0))
+	var point Math.Point
+	point.x = 2.0
+	point.y = 3.0
+	IO.write("Packet value: %f\n", p.calculate(point.x + point.y))
 }

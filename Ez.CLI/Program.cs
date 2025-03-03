@@ -36,82 +36,110 @@ static class Program
 		}
 
 		// Get backend from first argument.
-		int mainModuleIndex = 0;
-		//Builder builder;
-		var language = "c";
-		if (args.Length > 1)
+		//int mainModuleIndex = 0;
+		//var language = "c";
+
+		//if (args.Length > 1)
+		//{
+		//	switch (args[0])
+		//	{
+		//		case "c":
+		//			mainModuleIndex++;
+		//			//language = "c";
+		//			break;
+
+		//		case "ez":
+		//			mainModuleIndex++;
+		//			language = "ez";
+		//			break;
+		//	}
+		//}
+
+		//// Get command-line arguments for Ez source name.
+		//if (mainModuleIndex >= args.Length)
+		//{
+		//	Console.WriteLine("ERROR - No main module name specified.");
+		//	printHelp();
+		//	return;
+		//}
+
+		string? mainModuleName = null;
+		string? mainModuleLang = null;
+
+		bool writeFiles = true;
+		bool buildFiles = true;
+		bool useParallel = false;
+
+		var buildMode = BuildMode.Default;
+
+		// Parse arguments for language, main, etc..
+		foreach (var arg in args)
 		{
-			switch (args[0])
+			switch (arg)
 			{
-				case "c":
-					mainModuleIndex++;
-					//language = "c";
+				case "-c": mainModuleLang = "c"; break;
+				case "-ez": mainModuleLang = "ez"; break;
+
+				case "-noWrite": writeFiles = false; break;
+				case "-noBuild": buildFiles = false; break;
+				case "-parallel": useParallel = true; break;
+
+				case "-O1": buildMode = BuildMode.Optimize1; break;
+				case "-O2": buildMode = BuildMode.Optimize2; break;
+				case "-O3": buildMode = BuildMode.Optimize3; break;
+				case "-release": buildMode = BuildMode.Release; break;
+
+				case "check":
+					writeFiles = false;
+					buildFiles = false;
 					break;
 
-				//case "cc":
-				//case "cpp":
-				//case "c++":
-				//	mainModuleIndex++;
-				//	language = "cc";
-				//	break;
-
-				case "ez":
-					mainModuleIndex++;
-					language = "ez";
-					break;
+				default: mainModuleName = arg; break;
 			}
 		}
 
-		// Get command-line arguments for Ez source name.
-		if (mainModuleIndex >= args.Length)
+		// Ensure we have a main module name.
+		if (mainModuleName == null)
 		{
-			Console.WriteLine("ERROR - No main module name specified.");
-			printHelp();
+			Console.WriteLine("ERROR - No main module specified.");
 			return;
 		}
 
-		var workingDir = Directory.GetCurrentDirectory();
-		var testEzDir = Path.Combine(workingDir, "..", "..", "Ez.Library", "NewSyntax");
-		Console.WriteLine($"Ez directory: '{testEzDir}'");
-		Console.WriteLine($"Working directory: '{workingDir}'");
+		// Default to C if no language specified.
+		if (mainModuleLang == null) mainModuleLang = "c";
 
-		var mainModuleName = args[mainModuleIndex];
-		Console.WriteLine($"Main Module Name: '{mainModuleName}'");
+		var workingDir = Directory.GetCurrentDirectory();
+		if (workingDir == null)
+		{
+			Console.WriteLine("ERROR - Failed to get working directory.");
+			return;
+		}
+
+		// HACK TODO: Add paths Envronment Vars and .ini Ez files.
+		var ezLibraryDir = Path.Combine(workingDir, "..", "..", "Ez.Library", "NewSyntax");
+		if (ezLibraryDir == null)
+		{
+			Console.WriteLine("ERROR - Failed to get Ez library directory.");
+			return;
+		}
+
+		// Print directories we're working from.
+		Console.WriteLine($"Ez directory: '{ezLibraryDir}'");
+		Console.WriteLine($"Working directory: '{workingDir}'");
 
 		// Compile from current direction with main-module name.
 		Compiler.setDirectory(workingDir);
-		Compiler.addPackage(testEzDir); // <---------------------------------------------------------------------------- HACK TODO: Add paths from .ini files.
+		
+		Compiler.addPackage(ezLibraryDir);
 		Compiler.addPackage(workingDir);
+		
 		Compiler.compile();
-		Compiler.findMain(mainModuleName);
-		Compiler.build(language, false);
+
+		if (mainModuleName != null)
+		{
+			Compiler.findMain(mainModuleName);
+		}
+
+		Compiler.build(mainModuleLang, buildMode, writeFiles, buildFiles, useParallel);
 	}
-
-	//static void Main(string[] args)
-	//{
-	//	foreach (var arg in args) Console.WriteLine(arg);
-
-	//	if (args.Length == 0)
-	//	{
-	//		Console.WriteLine("Ez Compiler - v0.1");
-	//		Console.WriteLine("");
-	//		Console.WriteLine("Usage Example:");
-	//		Console.WriteLine(" $ Ez <Module> <Arguments>");
-	//		Console.WriteLine("");
-	//		Console.WriteLine("Available Arguments:");
-	//		Console.WriteLine(" -Run			Run after compile");
-	//		Console.WriteLine(" -Debug		Compile for debugging");
-	//		Console.WriteLine(" -Publish		Compile for release");
-	//		Console.WriteLine(" -Optimize	Optimize build (default on publish)");
-	//		Console.WriteLine("");
-	//		return;
-	//	}
-
-	//	var mainModulePath = args[0];
-	//	Console.WriteLine($"Compile: {mainModulePath}");
-
-	//	Compiler.parseMainModule(mainModulePath);
-	//	//Compiler.PrintMainModule();
-	//	Compiler.printAllModules();
-	//}
 }

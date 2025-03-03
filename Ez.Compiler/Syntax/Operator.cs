@@ -47,9 +47,10 @@ public class Operator : Node
 		{
 			return nameKeyScope;
 		}
-		else if (name.define is TypedNode nameTypedDefine)
+		else if (name.define is TypedNode nameTypedDefine && nameTypedDefine.typeNode != null)
 		{
-			if (nameTypedDefine.typeName == null)
+			var typeName = TypeName.fromTypeNode(nameTypedDefine.typeNode);
+			if (typeName == null)
 			{
 				Console.Write("ERROR - TypedNode in sequence has no typeName: '");
 				name.token.write();
@@ -57,7 +58,7 @@ public class Operator : Node
 				return null;
 			}
 
-			if (nameTypedDefine.typeName.define == null)
+			if (typeName.define == null)
 			{
 				Console.Write("ERROR - TypedNode in sequence has no typeName define: '");
 				name.token.write();
@@ -65,7 +66,7 @@ public class Operator : Node
 				return null;
 			}
 
-			if (nameTypedDefine.typeName.define is KeyDefine keyTypedDefine)
+			if (typeName.define is KeyDefine keyTypedDefine)
 			{
 				if (keyTypedDefine.definition is Scope keyTypedScope)
 				{

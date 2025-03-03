@@ -316,11 +316,9 @@ public class Compiler
 
 	// ---
 
-	public static void build(string language, bool useParallel = true)
+	public static void build(string language, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel = true)
 	{
 		Console.WriteLine($"--- Build to {language} ---");
-
-		foreach (var package in packages) Console.WriteLine($"-- Root Module '{package.nameToken.toText()}'"); // <---------------------------------------------------------- TEST
 
 		// Find cache directory path for language.
 		var cachePath = Path.Combine(workingCachePath, language);
@@ -345,7 +343,10 @@ public class Compiler
 			}
 
 			// Sort used modules.
-			foreach (var module in modulesList) module.sortUsed();
+			foreach (var module in modulesList)
+			{
+				module.sortUsed();
+			}
 
 			// Print out all modules being built.
 			foreach (var module in modulesList)
@@ -359,8 +360,8 @@ public class Compiler
 			{
 				// Build all modules in list (single-threaded).
 				Console.WriteLine($"Building - Single-Threaded.");
-				foreach (var module in modulesList) writeModule(language, cachePath, module);
-				foreach (var module in modulesList) buildModule(language, cachePath, module);
+				if (writeFiles) foreach (var module in modulesList) writeModule(language, cachePath, module);
+				if (buildFiles) foreach (var module in modulesList) buildModule(language, cachePath, module, mode);
 			}
 			else
 			{
@@ -369,12 +370,12 @@ public class Compiler
 				var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = maxThreads };
 
 				Console.WriteLine($"Building - Multi-Threaded ({maxThreads} max threads)");
-				Parallel.ForEach(modulesList, parallelOptions, m => writeModule(language, cachePath, m));
-				Parallel.ForEach(modulesList, parallelOptions, m => buildModule(language, cachePath, m));
+				if (writeFiles) Parallel.ForEach(modulesList, parallelOptions, m => writeModule(language, cachePath, m));
+				if (buildFiles) Parallel.ForEach(modulesList, parallelOptions, m => buildModule(language, cachePath, m, mode));
 			}
 
 			// Link all built modules into final executable.
-			linkModules(language, cachePath, modulesList);
+			if (buildFiles) linkModules(language, cachePath, modulesList, mode);
 		}
 
 		Console.WriteLine("Building - Complete!");
@@ -448,7 +449,7 @@ public class Compiler
 		}
 	}
 
-	private static void buildModule(string language, string cachePath, Module module)
+	private static void buildModule(string language, string cachePath, Module module, BuildMode mode)
 	{
 		var moduleScope = module.definition as Scope;
 		if (moduleScope == null) return;
@@ -457,7 +458,7 @@ public class Compiler
 		{
 			switch (language)
 			{
-				case "c": External_GCC.buildModuleLibrary(cachePath, module); break;
+				case "c": External_GCC.buildModuleLibrary(cachePath, module, mode); break;
 				default:
 					var moduleName = module.nameToken.toText();
 					Console.WriteLine($"ERROR - Failed to build module `{moduleName}`: Invalid language option: '{language}'");
@@ -466,7 +467,7 @@ public class Compiler
 		}
 	}
 
-	private static void linkModules(string language, string cachePath, List<Module> modules)
+	private static void linkModules(string language, string cachePath, List<Module> modules, BuildMode mode)
 	{
 		if (mainModule == null)
 		{
@@ -487,7 +488,7 @@ public class Compiler
 
 		switch (language)
 		{
-			case "c": External_GCC.linkModulesToExecutable(cachePath, outputPath, linkModules); break;
+			case "c": External_GCC.linkModulesToExecutable(cachePath, outputPath, linkModules, mode); break;
 			default:
 				Console.WriteLine($"ERROR - Failed to link executable: Invalid language option: '{language}'");
 				return;

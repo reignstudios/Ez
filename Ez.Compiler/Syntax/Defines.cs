@@ -232,13 +232,13 @@ public abstract class KeyDefine : TypedNode
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
-		TypeName? typeName,
+		Node? typeNode,
 		List<Attribute>? attributes
 		//Definition? definition
 	) : base(
 		scope,
 		nameToken,
-		typeName,
+		typeNode,
 		attributes
 	) {
 		this.ownModule = ownModule;
@@ -283,7 +283,7 @@ public class Module : KeyDefine
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
-		TypeName? typeName,
+		Node? typeNode,
 		List<Attribute>? attributes
 		//Definition? definition
 	) : base(
@@ -293,7 +293,7 @@ public class Module : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		typeName,
+		typeNode,
 		attributes
 		//definition
 	) {}
@@ -363,13 +363,18 @@ public class Module : KeyDefine
 	{
 		static bool sortVars(VarDefine v, TypeDefine t)
 		{
-			var res =
-				v.meToken != null &&
-				v.typeName != null &&
-				v.typeName.define == t &&
-				v.typeName.typeMarkToken == null;
-			//Console.WriteLine($"   a-b.. {v.nameToken.toText()} = {res}");
-			return res;
+			if (v.meToken == null) return false;
+			if (t.typeNode == null) return false;
+
+			var typeName = TypeName.fromTypeNode(t.typeNode);
+
+			return
+				typeName != null &&
+				typeName.define == t &&
+				typeName.typeMarkToken == null;
+
+			//Console.WriteLine($"   a-b.. {v.nameToken.toText()} = {result}");
+			//return result;
 		}
 
 		if (this.usedTypeDefines != null)
@@ -442,7 +447,7 @@ public class TypeDefine : KeyDefine
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
-		TypeName? typeName,
+		Node? typeNode,
 		List<Attribute>? attributes
 		//Definition? definition
 	) : base(
@@ -452,7 +457,7 @@ public class TypeDefine : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		typeName,
+		typeNode,
 		//definition,
 		attributes
 	) {}
@@ -469,7 +474,7 @@ public class FuncDefine : KeyDefine
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
-		TypeName? typeName,
+		Node? typeNode,
 		List<Attribute>? attributes,
 		List<Parameter>? parameters
 		//Definition? definition
@@ -480,7 +485,7 @@ public class FuncDefine : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		typeName,
+		typeNode,
 		attributes
 		//definition
 	) {
@@ -523,7 +528,7 @@ public class VarDefine : KeyDefine
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
-		TypeName? typeName,
+		Node? typeNode,
 		List<Attribute>? attributes
 		//Definition? definition
 	) : base(
@@ -533,7 +538,7 @@ public class VarDefine : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		typeName,
+		typeNode,
 		attributes
 		//definition
 	) {}
@@ -553,12 +558,12 @@ public class Parameter : TypedNode
 	public Parameter(
 		Scope? scope,
 		Token nameToken,
-		TypeName? typeName,
+		Node? typeNode,
 		List<Attribute>? attributes
 	) : base(
 		scope,
 		nameToken,
-		typeName,
+		typeNode,
 		attributes
 	) {}
 }

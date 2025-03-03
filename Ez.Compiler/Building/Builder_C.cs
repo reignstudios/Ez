@@ -204,6 +204,8 @@ public class Builder_C : Builder
 		}
 	}
 
+	// ---
+
 	public override void writeModule(Module module, int tabCount)
 	{
 		if (module.definition is SourceScope scope && scope.sourceFiles.Count > 0)
@@ -244,10 +246,10 @@ public class Builder_C : Builder
 			//if (typeDef.meToken != null) this.writer.Write("me.");
 			this.writePath(typeDef);
 
-			if (typeDef.typeName != null)
+			if (typeDef.typeNode != null)
 			{
 				this.writer.Write(' ');
-				this.writeTypeName(typeDef.typeName);
+				this.writeTypeNode(typeDef.typeNode);
 			}
 
 			this.writeTypeDefineVars(scope, tabCount);
@@ -300,9 +302,9 @@ public class Builder_C : Builder
 		var defineExtern = funcDef.externAttribute();
 		if (defineExtern != null) return;
 
-		if (funcDef.typeName != null)
+		if (funcDef.typeNode != null)
 		{
-			this.writeTypeName(funcDef.typeName);
+			this.writeTypeNode(funcDef.typeNode);
 			this.writer.Write(' ');
 		}
 		else this.writer.Write("void ");
@@ -339,9 +341,9 @@ public class Builder_C : Builder
 
 	public override void writeVarDefine(VarDefine varDef, int tabCount)
 	{
-		if (varDef.typeName != null)
+		if (varDef.typeNode != null)
 		{
-			this.writeTypeName(varDef.typeName);
+			this.writeTypeNode(varDef.typeNode);
 			this.writer.Write(' ');
 		}
 		else this.writer.Write("ERROR ");
@@ -372,9 +374,9 @@ public class Builder_C : Builder
 
 	public override void writeParameter(Parameter parameter)
 	{
-		if (parameter.typeName != null)
+		if (parameter.typeNode != null)
 		{
-			this.writeTypeName(parameter.typeName);
+			this.writeTypeNode(parameter.typeNode);
 			this.writer.Write(' ');
 		}
 
@@ -440,7 +442,7 @@ public class Builder_C : Builder
 			for (int i = 0; i < typeName.generics.Count; ++i)
 			{
 				if (i != 0) this.writer.Write("__");
-				this.writeTypeName(typeName.generics[i]);
+				this.writeTypeNode(typeName.generics[i]);
 			}
 			//this.writer.Write(']');
 		}

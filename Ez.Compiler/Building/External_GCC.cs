@@ -5,20 +5,43 @@ using System.IO;
 using System.Diagnostics;
 using System.Collections.Generic;
 
+public enum BuildMode
+{
+	Default,
+	
+	Optimize1,
+	Optimize2,
+	Optimize3,
+
+	Release,
+	//Debugger
+}
+
 public static class External_GCC
 {
-	public static void buildModuleLibrary(string cachePath, Module module)
+	public static void buildModuleLibrary(string cachePath, Module module, BuildMode mode)
 	{
+		string arguments;
+		switch (mode)
+		{
+			//case BuildMode.Default: arguments = ""; break;
+			case BuildMode.Optimize1: arguments = "-O1 "; break;
+			case BuildMode.Optimize2: arguments = "-O2 "; break;
+			case BuildMode.Optimize3: arguments = "-O3 "; break;
+			case BuildMode.Release: arguments = "-O3 -s "; break;
+			default: arguments = ""; break;
+		}
+
 		try
 		{
 			var outputFileName = module.textPath('_');
 			var outputFilePathC = Path.Combine(cachePath, outputFileName);
-			
+
 			// Create process start info.
 			var processInfo = new ProcessStartInfo
 			{
 				FileName = "gcc",
-				Arguments = $"{outputFilePathC}.c -c -o {outputFilePathC}.o",
+				Arguments = $"{arguments}{outputFilePathC}.c -c -o {outputFilePathC}.o",
 				UseShellExecute = false, // Required for redirecting output.
 				RedirectStandardOutput = true, // Capture the output.
 				RedirectStandardError = true,  // Capture errors.
@@ -58,7 +81,7 @@ public static class External_GCC
 		}
 	}
 
-	public static void linkModulesToExecutable(string cachePath, string outputPath, List<Module> modules)
+	public static void linkModulesToExecutable(string cachePath, string outputPath, List<Module> modules, BuildMode mode)
 	{
 		var linkPaths = "";
 		foreach (var module in modules)
@@ -68,13 +91,24 @@ public static class External_GCC
 			linkPaths += $" {outputFilePathO}";
 		}
 
+		string arguments;
+		switch (mode)
+		{
+			//case BuildMode.Default: arguments = ""; break;
+			case BuildMode.Optimize1: arguments = "-O1 "; break;
+			case BuildMode.Optimize2: arguments = "-O2 "; break;
+			case BuildMode.Optimize3: arguments = "-O3 "; break;
+			case BuildMode.Release: arguments = "-O3 -flto -s "; break;
+			default: arguments = ""; break;
+		}
+
 		try
 		{
 			// Create process start info.
 			var processInfo = new ProcessStartInfo
 			{
 				FileName = "gcc",
-				Arguments = $"{linkPaths} -o {outputPath}",
+				Arguments = $"{arguments}{linkPaths} -o {outputPath}",
 				UseShellExecute = false, // Required for redirecting output.
 				RedirectStandardOutput = true, // Capture the output.
 				RedirectStandardError = true,  // Capture errors.

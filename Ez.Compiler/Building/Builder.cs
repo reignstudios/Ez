@@ -174,6 +174,14 @@ public abstract class Builder
 
 	// ---
 
+	public void writeTypeNode(Node typeNode)
+	{
+		var typeName = TypeName.fromTypeNode(typeNode);
+		if (typeName != null) this.writeTypeName(typeName);
+	}
+
+	// ---
+
 	public virtual void writeEndLine(Node node) {} // Do nothing by default.
 
 	public abstract void writeComment(string comment, int tabCount);

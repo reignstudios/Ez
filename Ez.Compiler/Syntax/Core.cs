@@ -81,9 +81,9 @@ public class Name : Node
 
 public abstract class GenericName : Name
 {
-	public List<TypeName>? generics;
+	public List<Node>? generics;
 
-	public GenericName(Token token, List<TypeName>? generics) : base(token)
+	public GenericName(Token token, List<Node>? generics) : base(token)
 	{
 		this.generics = generics;
 	}
@@ -119,9 +119,29 @@ public class TypeName : GenericName
 {
 	public Token? typeMarkToken;
 
-	public TypeName(Token token, List<TypeName>? generics, Token? typeMarkToken) : base(token, generics)
+	public TypeName(Token token, List<Node>? generics, Token? typeMarkToken) : base(token, generics)
 	{
 		this.typeMarkToken = typeMarkToken;
+	}
+
+	public static TypeName? fromTypeNode(Node typeNode)
+	{
+		if (typeNode is TypeName tn)
+		{
+			return tn;
+		}
+		else if (typeNode is Operator o)
+		{
+			if (o.token.kind != Token.Kind.DotOperator)
+			{
+				Console.WriteLine("ERROR - Failed to get TypedNode's typeName: Invalid operator.");
+				return null;
+			}
+
+			if (o.nodeB is TypeName otn) return otn;
+		}
+
+		return null;
 	}
 }
 
@@ -291,24 +311,25 @@ public abstract class NamedNode : ScopedNode
 
 public abstract class TypedNode : NamedNode
 {
-	public TypeName? typeName;
+	//public TypeName? typeName;
+	public Node? typeNode; // TODO: Rename to `typeNode`
 	public List<Attribute>? attributes;
 
-	public TypedNode(Scope? scope, Token nameToken, TypeName? typeName, List<Attribute>? attributes) : base(scope, nameToken)
+	public TypedNode(Scope? scope, Token nameToken, Node? typeName, List<Attribute>? attributes) : base(scope, nameToken)
 	{
 		this.nameToken = nameToken;
-		this.typeName = typeName;
+		this.typeNode = typeName;
 		this.attributes = attributes;
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
 	{
-		this.typeName?.resolveStructure(ownModule, scope, true);
+		this.typeNode?.resolveStructure(ownModule, scope, true);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
 	{
-		this.typeName?.resolveStatements(ownModule, scope, null);
+		this.typeNode?.resolveStatements(ownModule, scope, null);
 	}
 
 	public ExternAttribute? externAttribute()

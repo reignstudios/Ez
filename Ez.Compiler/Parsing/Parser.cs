@@ -406,10 +406,7 @@ public struct Parser
 		{
 			node = this.parseOperator(ownModule, ownDefine, scope, node);
 
-			if (node != null && this.isTokenAnOpenCall())
-			{
-				node = parseCall(ownModule, ownDefine, scope, node);
-			}
+			if (node != null && this.isTokenAnOpenCall()) node = parseCall(ownModule, ownDefine, scope, node);
 		}
 
 		return node;
@@ -544,13 +541,13 @@ public struct Parser
 
 	// ---
 
-	private List<TypeName>? parseGenerics()
+	private List<Node>? parseGenerics()
 	{
 		if (this.token.kind != Token.Kind.OpenBracket) return null;
 
 		this.readNextToken();
 
-		var generics = new List<TypeName>();
+		var generics = new List<Node>();
 		while (!this.isDone && this.token.kind != Token.Kind.CloseBracket)
 		{
 			var parameter = this.parseGeneric();
@@ -617,7 +614,7 @@ public struct Parser
 
 		this.readNextToken();
 
-		var typeName = this.parseTypeName();
+		var typeName = this.parseTypeNode();
 		var typeAttrs = this.parseAttributes();
 		var parameter = new Parameter(scope, nameToken, typeName, typeAttrs);
 
@@ -629,9 +626,9 @@ public struct Parser
 		return parameter;
 	}
 
-	private TypeName? parseGeneric()
+	private Node? parseGeneric()
 	{
-		var parameter = this.parseTypeName();
+		var parameter = this.parseTypeNode();
 
 		if (this.token.kind == Token.Kind.CommaOperator)
 		{
@@ -714,7 +711,7 @@ public struct Parser
 
 		this.readNextToken();
 
-		var typeName = this.parseTypeName();
+		var typeName = this.parseTypeNode();
 		var typeAttrs = this.parseAttributes();
 		var varDefine = new VarDefine(ownModule, ownDefine, scope, keyToken, meToken, nameToken, typeName, typeAttrs);
 		varDefine.setDefinition(this.parseDefinition(ownModule, varDefine, scope));
@@ -753,7 +750,7 @@ public struct Parser
 
 		this.readNextToken();
 
-		var typeName = this.parseTypeName();
+		var typeName = this.parseTypeNode();
 		var typeAttrs = this.parseAttributes();
 		var module = new Module(ownModule, ownDefine, scope, keyToken, null, nameToken, typeName, typeAttrs);
 		//var module = (existingModule != null) ? existingModule : new Module(ownModule, ownDefine, scope, keyToken, null, nameToken, typeName, typeAttrs);
@@ -782,7 +779,7 @@ public struct Parser
 
 		this.readNextToken();
 
-		var typeName = this.parseTypeName();
+		var typeName = this.parseTypeNode();
 		var typeAttrs = this.parseAttributes();
 		var typeDefine = new TypeDefine(ownModule, ownDefine, scope, keyToken, null, nameToken, typeName, typeAttrs);
 		typeDefine.setDefinition(this.parseDefinition(ownModule, typeDefine, scope));
@@ -813,7 +810,7 @@ public struct Parser
 		this.readNextToken();
 
 		var parameters = this.parseFuncParameters(scope);
-		var typeName = this.parseTypeName();
+		var typeName = this.parseTypeNode();
 		var typeAttrs = this.parseAttributes();
 		var funcDefine = new FuncDefine(ownModule, ownDefine, scope, keyToken, meToken, nameToken, typeName, typeAttrs, parameters);
 		funcDefine.setDefinition(this.parseDefinition(ownModule, funcDefine, scope));
@@ -905,6 +902,18 @@ public struct Parser
 		//{
 		//	return new Name(wordToken);
 		//}
+	}
+
+	private Node? parseTypeNode()
+	{
+		Node? typeNode = this.parseTypeName();
+
+		while (typeNode != null && this.token.kind == Token.Kind.DotOperator)
+		{
+			typeNode = this.parseTypeNodeOpeartor(typeNode);
+		}
+
+		return typeNode;
 	}
 
 	private TypeName? parseTypeName()
@@ -1014,6 +1023,27 @@ public struct Parser
 		if (nodeB == null)
 		{
 			this.printError("Invalid statement after operator.");
+			return null;
+		}
+
+		return new Operator(operatorToken, nodeA, nodeB);
+	}
+
+	private Operator? parseTypeNodeOpeartor(Node nodeA)//(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Node nodeA)
+	{
+		var operatorToken = this.token;
+		if (operatorToken.kind != Token.Kind.DotOperator)
+		{
+			this.printError("Invalid type node operator.");
+			return null;
+		}
+
+		this.readNextToken();
+
+		var nodeB = this.parseTypeName();//(ownModule, ownDefine, scope);
+		if (nodeB == null)
+		{
+			this.printError("Invalid statement after type node operator.");
 			return null;
 		}
 
