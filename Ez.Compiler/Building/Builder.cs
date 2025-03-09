@@ -174,10 +174,23 @@ public abstract class Builder
 
 	// ---
 
-	public void writeTypeNode(Node typeNode)
+	public void writeTypeNode(Node typeNode, bool forcePointer = false)
 	{
 		var typeName = TypeName.fromTypeNode(typeNode);
-		if (typeName != null) this.writeTypeName(typeName);
+		if (typeName != null)
+		{
+			this.writeTypeName(typeName);
+
+			if (typeName.define is TypedNode typeDefineTyped && typeDefineTyped.getExternAttribute() != null)
+			{
+				forcePointer = false; // Override force-pointer if we're dealing with an extern definition.
+			}
+
+			if (forcePointer || typeName.typeMarkToken != null)
+			{
+				this.writer.Write("*");
+			}
+		}
 	}
 
 	// ---

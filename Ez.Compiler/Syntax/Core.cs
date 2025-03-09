@@ -19,7 +19,7 @@ public abstract class Node
 public class Name : Node
 {
 	public Token token;
-	public NamedNode? define;
+	public TypedNode? define;
 
 	public Name(Token token) : base()
 	{
@@ -77,6 +77,105 @@ public class Name : Node
 
 		Console.WriteLine();
 	}
+
+	// ---
+
+	public TypeName? getDefineTypeName()
+	{
+		if (this.define == null)
+		{
+			Console.Write("ERROR - Failed to get Name define's TypeName: Define is null - '");
+			this.token.write();
+			Console.WriteLine("'");
+			return null;
+		}
+
+		var typeNode = this.define.typeNode;
+		if (typeNode == null)
+		{
+			Console.Write("ERROR - Failed to get Name define's TypeName: Define's typeNode is null - '");
+			this.token.write();
+			Console.WriteLine("'");
+			return null;
+		}
+
+		var typeName = TypeName.fromTypeNode(typeNode);
+		if (typeName == null)
+		{
+			Console.Write("ERROR - Failed to get Name define's TypeName: TypeName is null - '");
+			this.token.write();
+			Console.WriteLine("'");
+			return null;
+		}
+
+		return typeName;
+	}
+
+	public KeyDefine? getKeyDefine()
+	{
+		// Modules and Types.
+		if (this.define is KeyDefine nameKeyDefine)
+		{
+			return nameKeyDefine;
+		}
+
+		// Variables and Parameters.
+		var typeName = this.getDefineTypeName();
+		if (typeName == null)
+		{
+			Console.Write("ERROR - Failed to get Name's key define: Typename is null - '");
+			this.token.write();
+			Console.WriteLine("'");
+			return null;
+		}
+
+		if (typeName.define is not KeyDefine keyTypedDefine)
+		{
+			Console.Write("ERROR - Failed to get Name's key define: TypeName define is not KeyDefine - '");
+			this.token.write();
+			Console.WriteLine("'");
+			return null;
+		}
+
+		return keyTypedDefine;
+	}
+
+	public Scope? getDefineScope()
+	{
+		// Modules and Types.
+		if (this.define is KeyDefine nameKeyDefine && nameKeyDefine.definition is Scope nameKeyScope)
+		{
+			return nameKeyScope;
+		}
+
+		// Variables and Parameters.
+		var typeName = this.getDefineTypeName();
+		if (typeName == null)
+		{
+			Console.Write("ERROR - Failed to get Name define's scope: Typename is null - '");
+			this.token.write();
+			Console.WriteLine("'");
+			return null;
+		}
+
+		if (typeName.define is not KeyDefine keyTypedDefine)
+		{
+			Console.Write("ERROR - Failed to get Name define's scope: TypeName define is not KeyDefine - '");
+			this.token.write();
+			Console.WriteLine("'");
+			return null;
+		}
+
+		if (keyTypedDefine.definition is not Scope keyTypedScope)
+		{
+			Console.Write("ERROR - Failed to get Name define's scope: TypeName define is not KeyDefine - '");
+			this.token.write();
+			Console.WriteLine("'");
+			return null;
+		}
+
+		return keyTypedScope;
+	}
 }
 
 public abstract class GenericName : Name
@@ -126,21 +225,27 @@ public class TypeName : GenericName
 
 	public static TypeName? fromTypeNode(Node typeNode)
 	{
-		if (typeNode is TypeName tn)
+		if (typeNode is TypeName typeName)
 		{
-			return tn;
+			return typeName;
 		}
-		else if (typeNode is Operator o)
+		
+		if (typeNode is Operator typeOper)
 		{
-			if (o.token.kind != Token.Kind.DotOperator)
+			if (typeOper.token.kind != Token.Kind.DotOperator)
 			{
 				Console.WriteLine("ERROR - Failed to get TypedNode's typeName: Invalid operator.");
 				return null;
 			}
 
-			if (o.nodeB is TypeName otn) return otn;
+			if (typeOper.nodeB is TypeName operNodeBTypeName)
+			{
+				return operNodeBTypeName;
+			}
 		}
 
+
+		Console.WriteLine("ERROR - Failed to get TypedNode's typeName.");
 		return null;
 	}
 }
@@ -186,43 +291,6 @@ public class Call : Node
 	}
 }
 
-//public class Call : GenericName
-//{
-//	public List<Node>? arguments;
-
-//	public Call(Token token, List<TypeName>? generics, List<Node>? arguments) : base(token, generics)
-//	{
-//		this.arguments = arguments;
-//	}
-
-//	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
-//	{
-//		// NOTE: We EXPLICITLY IGNORE calling `base.resolveStructure()` here BECAUSE calls aren't evaluated during structure resovle.
-//		//base.resolveStructure(ownModule, scope);
-
-//		if (this.arguments != null)
-//		{
-//			foreach (var argument in this.arguments)
-//			{
-//				argument.resolveStructure(ownModule, scope);
-//			}
-//		}
-//	}
-
-//	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
-//	{
-//		base.resolveStatements(ownModule, scope, subScope);
-
-//		if (this.arguments != null)
-//		{
-//			foreach (var argument in this.arguments)
-//			{
-//				argument.resolveStatements(ownModule, scope, null);
-//			}
-//		}
-//	}
-//}
-
 // ---
 
 public abstract class ScopedNode : Node
@@ -243,76 +311,11 @@ public abstract class NamedNode : ScopedNode
 	{
 		this.nameToken = nameToken;
 	}
-
-	//public void printPath(char separator = '_')
-	//{
-	//	void printFrom(Scope scope)
-	//	{
-	//		var scopeOwnerScope = scope.owner?.scope;
-	//		var scopeOwnerNamed = scope.ownerNamed();
-
-	//		if (scopeOwnerScope != null)
-	//		{
-	//			printFrom(scopeOwnerScope);
-	//			Console.Write(separator);
-	//		}
-
-	//		if (scopeOwnerNamed != null)
-	//		{
-	//			scopeOwnerNamed.nameToken.write();
-	//		}
-	//	}
-
-	//	if (this.scope != null)
-	//	{
-	//		printFrom(this.scope);
-	//		Console.Write(separator);
-	//	}
-
-	//	this.nameToken.write();
-	//}
-
-	//public string textPath(char separator = '.')
-	//{
-	//	var result = "";
-
-	//	string printFrom(Scope scope)
-	//	{
-	//		var result = "";
-
-	//		var scopeOwnerScope = scope.owner?.scope;
-	//		var scopeOwnerNamed = scope.ownerNamed();
-
-	//		if (scopeOwnerScope != null)
-	//		{
-	//			result += printFrom(scopeOwnerScope);
-	//			result += separator;
-	//		}
-
-	//		if (scopeOwnerNamed != null)
-	//		{
-	//			result += scopeOwnerNamed.nameToken.toText();
-	//		}
-
-	//		return result;
-	//	}
-
-	//	if (this.scope != null)
-	//	{
-	//		result += printFrom(this.scope);
-	//		result += separator;
-	//	}
-
-	//	result += this.nameToken.toText();
-
-	//	return result;
-	//}
 }
 
 public abstract class TypedNode : NamedNode
 {
-	//public TypeName? typeName;
-	public Node? typeNode; // TODO: Rename to `typeNode`
+	public Node? typeNode;
 	public List<Attribute>? attributes;
 
 	public TypedNode(Scope? scope, Token nameToken, Node? typeName, List<Attribute>? attributes) : base(scope, nameToken)
@@ -332,7 +335,7 @@ public abstract class TypedNode : NamedNode
 		this.typeNode?.resolveStatements(ownModule, scope, null);
 	}
 
-	public ExternAttribute? externAttribute()
+	public ExternAttribute? getExternAttribute()
 	{
 		if (this.attributes == null) return null;
 

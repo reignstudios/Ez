@@ -53,7 +53,7 @@ public class Builder_C : Builder
 					// Write used types as C typedefs.
 					foreach (var typeDefine in module.usedTypeDefines)
 					{
-						if (typeDefine.externAttribute() != null) continue;
+						if (typeDefine.getExternAttribute() != null) continue;
 
 						this.writer.WriteLine();
 						this.writer.Write("typedef struct ");
@@ -68,7 +68,7 @@ public class Builder_C : Builder
 					// Write used type as C structures.
 					foreach (var typeDefine in module.usedTypeDefines)
 					{
-						if (typeDefine.externAttribute() != null) continue;
+						if (typeDefine.getExternAttribute() != null) continue;
 
 						this.writer.WriteLine();
 						this.writer.Write("#include \"");
@@ -84,7 +84,7 @@ public class Builder_C : Builder
 				{
 					foreach (var funcDefine in module.usedFuncDefines)
 					{
-						if (funcDefine.externAttribute() != null) continue;
+						if (funcDefine.getExternAttribute() != null) continue;
 
 						this.writer.WriteLine();
 						this.writeFuncDefine(funcDefine, 0);
@@ -100,7 +100,7 @@ public class Builder_C : Builder
 					{
 						if (varDefine.meToken != null) continue;
 						if (varDefine.ownModule != module) continue;
-						if (varDefine.externAttribute() != null) continue;
+						if (varDefine.getExternAttribute() != null) continue;
 
 						this.writer.WriteLine();
 						this.writer.Write("extern ");
@@ -210,7 +210,6 @@ public class Builder_C : Builder
 	{
 		if (module.definition is SourceScope scope && scope.sourceFiles.Count > 0)
 		{
-			//this.printSources(scope, tabCount);
 			foreach (var source in scope.sourceFiles)
 			{
 				this.writeComment(source.name, tabCount);
@@ -220,7 +219,6 @@ public class Builder_C : Builder
 		this.writer.WriteLine();
 		this.writeTabs(tabCount);
 		this.writer.Write("/* the ");
-		//if (module.meToken != null) this.writer.Write("me.");
 		this.writePath(module);
 		this.writer.Write(" */");
 
@@ -242,18 +240,15 @@ public class Builder_C : Builder
 			}
 
 			this.writer.Write("struct ");
-
-			//if (typeDef.meToken != null) this.writer.Write("me.");
 			this.writePath(typeDef);
 
-			if (typeDef.typeNode != null)
-			{
-				this.writer.Write(' ');
-				this.writeTypeNode(typeDef.typeNode);
-			}
+			//if (typeDef.typeNode != null)
+			//{
+			//	this.writer.Write(' ');
+			//	this.writeTypeNode(typeDef.typeNode);
+			//}
 
 			this.writeTypeDefineVars(scope, tabCount);
-			//this.writeTypeDefineGlobalVars(scope, tabCount);
 		}
 	}
 
@@ -275,7 +270,6 @@ public class Builder_C : Builder
 			}
 
 			this.writer.WriteLine();
-			//this.writeTabs(tabCount - 1);
 		}
 
 		this.writer.WriteLine("};");
@@ -290,8 +284,6 @@ public class Builder_C : Builder
 			if (varDefine.meToken != null) continue;
 
 			this.writer.WriteLine();
-			//this.writeTabs(tabCount);
-			//this.writer.Write("extern ");
 			this.writeNode(varDefine, tabCount);
 			this.writer.WriteLine(';');
 		}
@@ -299,36 +291,48 @@ public class Builder_C : Builder
 
 	public override void writeFuncDefine(FuncDefine funcDef, int tabCount)
 	{
-		var defineExtern = funcDef.externAttribute();
+		var defineExtern = funcDef.getExternAttribute();
 		if (defineExtern != null) return;
 
-		if (funcDef.typeNode != null)
-		{
-			this.writeTypeNode(funcDef.typeNode);
-			this.writer.Write(' ');
-		}
-		else this.writer.Write("void ");
+		// Type
+		if (funcDef.typeNode != null) this.writeTypeNode(funcDef.typeNode);
+		else this.writer.Write("void");
 
+		// Name
+		this.writer.Write(' ');
 		this.writePath(funcDef);
 
+		// Parameters
 		this.writer.Write('(');
+		
 		var wroteMe = false;
+		var wroteParams = false;
+		
 		if (funcDef.meToken != null && funcDef.ownDefine != null)
 		{
 			this.writePath(funcDef.ownDefine);
 			this.writer.Write("* me");
 			wroteMe = true;
 		}
+		
 		if (funcDef.parameters != null)
 		{
+			wroteParams = funcDef.parameters.Count > 0;
 			for (int i = 0; i < funcDef.parameters.Count; ++i)
 			{
 				if (i != 0 || wroteMe) this.writer.Write(", ");
 				this.writeParameter(funcDef.parameters[i]);
 			}
 		}
+		
+		if (!wroteMe && !wroteParams)
+		{
+			this.writer.Write("void"); // Write `void` when empty parameters.
+		}
+
 		this.writer.Write(')');
 
+		// Definition
 		if (this.isHeader)
 		{
 			this.writer.Write(';'); // NOTE: Don't write definition in header.
@@ -346,7 +350,6 @@ public class Builder_C : Builder
 			this.writeTypeNode(varDef.typeNode);
 			this.writer.Write(' ');
 		}
-		else this.writer.Write("ERROR ");
 
 		if (varDef.meToken != null)
 		{
@@ -368,16 +371,15 @@ public class Builder_C : Builder
 				this.writeDefinition(varDef.definition, tabCount);
 			}
 		}
-
-		//this.writer.Write(';');
 	}
 
 	public override void writeParameter(Parameter parameter)
 	{
 		if (parameter.typeNode != null)
 		{
-			this.writeTypeNode(parameter.typeNode);
+			this.writeTypeNode(parameter.typeNode, true);
 			this.writer.Write(' ');
+			//this.writer.Write("* "); // NOTE: Assume ALL parameters are passed via pointer rn.
 		}
 
 		this.writeToken(parameter.nameToken);
@@ -397,7 +399,7 @@ public class Builder_C : Builder
 		{
 			if (name.define is TypedNode typed)
 			{
-				var externAttr = typed.externAttribute();
+				var externAttr = typed.getExternAttribute();
 				if (externAttr != null)
 				{
 					this.writeExtern(externAttr);
@@ -414,7 +416,6 @@ public class Builder_C : Builder
 				this.writePath(nameFuncDefine);
 			}
 			else if (name.define is KeyDefine nameKeyDefine && nameKeyDefine.meToken == null)
-			//else if (name is TypeName && name.define is KeyDefine nameKeyDefine)
 			{
 				this.writePath(nameKeyDefine);
 			}
@@ -460,35 +461,42 @@ public class Builder_C : Builder
 
 	public override void writeCall(Call call)
 	{
-		//if (call.define is KeyDefine callDefine)
-		//{
-		//	var defineExtern = callDefine.externAttribute();
-		//	if (defineExtern != null) this.writeExtern(defineExtern);
-		//	else this.writePath(callDefine);
-		//}
-		//else
-		//{
-		//	this.writer.Write('`');
-		//	this.writeToken(call.token);
-		//	this.writer.Write('`');
-		//}
+		// Node
+		bool isOperAMember;
+		bool isOperAVariable;
+		bool isOperAParameter;
 
 		var oper = call.node as Operator;
-		if (oper != null) this.writeNode(oper.nodeB);
-		else this.writeNode(call.node);
+		if (oper != null)
+		{
+			this.writeNode(oper.nodeB);
+			if (oper.nodeA is Name operNameA)
+			{
+				isOperAVariable = operNameA.define is VarDefine;
+				isOperAParameter = operNameA.define is Parameter;
+				isOperAMember = isOperAVariable || isOperAParameter;
+			}
+			else
+			{
+				isOperAVariable = false;
+				isOperAParameter = false;
+				isOperAMember = false;
+			}
+		}
+		else
+		{
+			this.writeNode(call.node);
+			isOperAVariable = false;
+			isOperAParameter = false;
+			isOperAMember = false;
+		}
 
-		var isOperAMember = (
-			oper != null &&
-			oper.nodeA is Name operNameA &&
-			operNameA.define is not Module &&
-			operNameA.define is not TypeDefine
-		);
-
+		// Arguments
 		this.writer.Write('(');
 		
 		if (isOperAMember)
 		{
-			this.writer.Write('&'); // HACK: Since `me` is always a pointer right now.. TODO: Detect parameter is pointer and write accordingly.
+			if (isOperAVariable) this.writer.Write('&'); // HACK: Since `me` is always a pointer right now.. TODO: Detect parameter is pointer and write accordingly.
 			this.writeNode(oper.nodeA);
 		}
 
@@ -497,7 +505,10 @@ public class Builder_C : Builder
 			for (int i = 0; i < call.arguments.Count; ++i)
 			{
 				if (isOperAMember || i != 0) this.writer.Write(", ");
-				this.writeNode(call.arguments[i]);
+
+				var argument = call.arguments[i];
+				if (argument is Name argName && argName.define is VarDefine) this.writer.Write('&'); // NOTE: Assume all parameters are passed as pointer rn.
+				this.writeNode(argument);
 			}
 		}
 		
@@ -508,22 +519,9 @@ public class Builder_C : Builder
 
 	public override void writeOperator(Operator oper)
 	{
-		if (oper.token.kind == Token.Kind.DotOperator && oper.nodeA is Name nameA)
+		if (oper.token.kind == Token.Kind.DotOperator)
 		{
-			if (nameA.token.kind == Token.Kind.MeKeyword)
-			{
-				this.writeNode(oper.nodeA);
-				this.writer.Write("->"); // HACK
-			}
-			else
-			{
-				var defineA = nameA.define;
-				if (defineA is not Module && defineA is not TypeDefine)
-				{
-					this.writeNode(oper.nodeA);
-					this.writer.Write('.'); // TODO: Get if we need to write `->` instead.
-				}
-			}
+			this.writeDotOperator(oper);
 		}
 		else
 		{
@@ -535,6 +533,45 @@ public class Builder_C : Builder
 		}
 
 		this.writeNode(oper.nodeB);
+	}
+
+	private void writeDotOperator(Operator oper)
+	{
+		if (oper.nodeA is Name nameA)
+		{
+			if (nameA.token.kind == Token.Kind.MeKeyword)
+			{
+				this.writeNode(oper.nodeA);
+				this.writer.Write("->"); // HACK: Assume `me` will always be a pointer rn.
+			}
+			else
+			{
+				var defineA = nameA.define;
+				//if (defineA is TypedNode typedNodeA)
+				//if (defineA is not Module && defineA is not TypeDefine)
+				if (defineA is Parameter parameterA)
+				{
+					// NOTE: For now we assume ALL parameters are passed as pointers.
+					// TODO: Support Copy types in parameters.
+					this.writeNode(oper.nodeA);
+					this.writer.Write("->");
+				}
+				else if (defineA is VarDefine varDefineA && varDefineA.typeNode != null)
+				{
+					var typeNameA = TypeName.fromTypeNode(varDefineA.typeNode);
+					if (typeNameA != null)
+					{
+						this.writeNode(oper.nodeA);
+
+						// TODO: Detect the type itself is a "Heap Object" in addition to type marks.
+						if (typeNameA.typeMarkToken != null) this.writer.Write("->");
+						else this.writer.Write('.');
+					}
+				}
+			}
+		}
+
+		// TODO: Support other node types here?
 	}
 
 	// ---

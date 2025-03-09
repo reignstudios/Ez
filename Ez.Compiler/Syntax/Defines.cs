@@ -5,17 +5,13 @@ using System.Collections.Generic;
 
 // ---
 
-public class UseDefine : Node//ScopedNode
+public class UseDefine : Node
 {
 	public Token keyToken;
 	public Node? definition;
 	public KeyDefine? define;
 
-	public UseDefine(
-		//Scope? scope,
-		Token keyToken,
-		Node? definition
-	) : base()//(scope)
+	public UseDefine(Token keyToken, Node? definition) : base()
 	{
 		this.keyToken = keyToken;
 		this.definition = definition;
@@ -30,59 +26,6 @@ public class UseDefine : Node//ScopedNode
 		}
 
 		this.define = this.resolveDefinitionNode(this.definition, null);
-
-		//if (this.definition is Name nameDefinition)
-		//{
-		//	this.define = this.resolveTopName(nameDefinition);
-		//	if (this.define == null)
-		//	{
-		//		Console.Write("ERROR - Failed to resolve use statement '");
-		//		nameDefinition.token.write();
-		//		Console.WriteLine("': Was not found.");
-		//	}
-		//}
-		//else if (this.definition is Operator operDefinition)
-		//{
-		//	this.define = this.resolveUseOperator(operDefinition);
-		//	if (this.define == null)
-		//	{
-		//		Console.Write("ERROR - Failed to resolve use statement operator: Was not found.");
-		//	}
-		//}
-		////else if (this.definition is Sequence seqDefinition)
-		////{
-		////	if (seqDefinition.items.Count == 0)
-		////	{
-		////		Console.WriteLine("ERROR - Failed to resolve use statement: Empy sequence.");
-		////		return;
-		////	}
-
-		////	var firstName = seqDefinition.items[0].node as Name;
-		////	if (firstName == null)
-		////	{
-		////		Console.WriteLine("ERROR - Failed to resolve use statement: First sequence item MUST be a Name.");
-		////		return;
-		////	}
-
-		////	var firstDefine = this.resolveTopName(firstName);
-		////	if (firstDefine == null)
-		////	{
-		////		Console.Write("ERROR - Failed to resolve use statement: First sequence item '");
-		////		firstName.token.write();
-		////		Console.WriteLine("' was not found.");
-		////		return;
-		////	}
-			
-		////	this.define = this.resolveSequenceName(firstDefine, seqDefinition);
-		////	if (this.define == null)
-		////	{
-		////		Console.Write("ERROR - Failed to resolve use statement sequence.");
-		////	}
-		////}
-		//else
-		//{
-		//	Console.WriteLine("ERROR - Failed to resolve use statement: Invalid definition type.");
-		//}
 	}
 
 	private KeyDefine? resolveDefinitionNode(Node node, KeyDefine? ownDefine)
@@ -175,41 +118,6 @@ public class UseDefine : Node//ScopedNode
 		return defineB;
 	}
 
-	//private KeyDefine? resolveSequenceName(KeyDefine firstDefine, Sequence sequence)
-	//{
-	//	KeyDefine? foundDefine = firstDefine;
-
-	//	for (int i = 1; i < sequence.items.Count; ++i)
-	//	{
-	//		var seqName = sequence.items[i].node as Name;
-	//		if (seqName == null)
-	//		{
-	//			Console.WriteLine("ERROR - Failed to resolve sequence name: Invalid node item.");
-	//			return null;
-	//		}
-
-	//		if (foundDefine.definition is Scope foundScope)
-	//		{
-	//			if (foundScope.modules == null)
-	//			{
-	//				Console.WriteLine("ERROR - Failed to resolve sequence name: Module has no child modules.");
-	//				return null;
-	//			}
-
-	//			foreach (var m in foundScope.modules)
-	//			{
-	//				if (m.nameToken.isText(seqName.token))
-	//				{
-	//					foundDefine = m;
-	//					break;
-	//				}
-	//			}
-	//		}
-	//	}
-
-	//	return foundDefine;
-	//}
-
 	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false) {}
 	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope) {}
 }
@@ -234,7 +142,6 @@ public abstract class KeyDefine : TypedNode
 		Token nameToken,
 		Node? typeNode,
 		List<Attribute>? attributes
-		//Definition? definition
 	) : base(
 		scope,
 		nameToken,
@@ -246,7 +153,6 @@ public abstract class KeyDefine : TypedNode
 
 		this.keyToken = keyToken;
 		this.meToken = meToken;
-		//this.definition = definition;
 	}
 
 	public void setDefinition(Definition? definition)
@@ -285,7 +191,6 @@ public class Module : KeyDefine
 		Token nameToken,
 		Node? typeNode,
 		List<Attribute>? attributes
-		//Definition? definition
 	) : base(
 		ownModule,
 		ownDefine,
@@ -295,7 +200,6 @@ public class Module : KeyDefine
 		nameToken,
 		typeNode,
 		attributes
-		//definition
 	) {}
 
 	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
@@ -341,24 +245,6 @@ public class Module : KeyDefine
 		if (!this.usedVarDefines.Contains(varDefine)) this.usedVarDefines.Add(varDefine);
 	}
 
-	//public void printUsed()
-	//{
-	//	if (this.usedTypeDefines != null)
-	//	{
-	//		Console.Write("USED ");
-	//		this.nameToken.write();
-	//		Console.WriteLine();
-
-	//		foreach (var typeDefine in this.usedTypeDefines)
-	//		{
-	//			Console.Write(" > ");
-	//			typeDefine.nameToken.write();
-	//			Console.WriteLine();
-	//		}
-	//		Console.WriteLine();
-	//	}
-	//}
-
 	public void sortUsed()
 	{
 		static bool sortVars(VarDefine v, TypeDefine t)
@@ -372,43 +258,22 @@ public class Module : KeyDefine
 				typeName != null &&
 				typeName.define == t &&
 				typeName.typeMarkToken == null;
-
-			//Console.WriteLine($"   a-b.. {v.nameToken.toText()} = {result}");
-			//return result;
 		}
 
 		if (this.usedTypeDefines != null)
 		{
-			//Console.Write("SORT ");
-			//this.nameToken.write();
-			//Console.WriteLine();
-
 			this.usedTypeDefines.Sort((a, b) =>
 			{
-				//Console.Write(" > ");
-				//a.nameToken.write();
-				//Console.Write(" in ");
-				//b.nameToken.write();
-				//Console.WriteLine("?");
-
 				var aScope = a.definition as Scope;
 				var bScope = b.definition as Scope;
 
 				var isAInB = bScope?.varDefines?.Find(v => sortVars(v, a));
 				var isBInA = aScope?.varDefines?.Find(v => sortVars(v, b));
 
-				//Console.Write("   == ");
-				//a.nameToken.write();
-				//Console.Write(" - ");
-				//b.nameToken.write();
-				//Console.WriteLine($" :: {isAInB != null} - {isBInA != null}");
-
 				if (isAInB != null && isBInA == null) return -1;
 				if (isAInB == null && isBInA != null) return 1;
 				return 0;
 			});
-
-			//Console.WriteLine();
 		}
 	}
 
@@ -449,7 +314,6 @@ public class TypeDefine : KeyDefine
 		Token nameToken,
 		Node? typeNode,
 		List<Attribute>? attributes
-		//Definition? definition
 	) : base(
 		ownModule,
 		ownDefine,
@@ -458,7 +322,6 @@ public class TypeDefine : KeyDefine
 		meToken,
 		nameToken,
 		typeNode,
-		//definition,
 		attributes
 	) {}
 }
@@ -477,7 +340,6 @@ public class FuncDefine : KeyDefine
 		Node? typeNode,
 		List<Attribute>? attributes,
 		List<Parameter>? parameters
-		//Definition? definition
 	) : base(
 		ownModule,
 		ownDefine,
@@ -487,7 +349,6 @@ public class FuncDefine : KeyDefine
 		nameToken,
 		typeNode,
 		attributes
-		//definition
 	) {
 		this.parameters = parameters;
 	}
@@ -530,7 +391,6 @@ public class VarDefine : KeyDefine
 		Token nameToken,
 		Node? typeNode,
 		List<Attribute>? attributes
-		//Definition? definition
 	) : base(
 		ownModule,
 		ownDefine,
@@ -540,7 +400,6 @@ public class VarDefine : KeyDefine
 		nameToken,
 		typeNode,
 		attributes
-		//definition
 	) {}
 
 	public bool isGlobal()

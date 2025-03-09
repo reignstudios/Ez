@@ -24,15 +24,24 @@ public class Operator : Node
 	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope = null)
 	{
 		this.nodeA.resolveStatements(ownModule, scope, null);
-		this.nodeB.resolveStatements(ownModule, scope, (this.token.kind == Token.Kind.DotOperator) ? getNodeScope(this.nodeA) : null);
+
+		if (this.token.kind == Token.Kind.DotOperator)
+		{
+			this.resolveStatementsAfterDot(ownModule, scope);
+		}
+		else
+		{
+			this.nodeB.resolveStatements(ownModule, scope, null);
+		}
 	}
 
-	private static Scope? getNodeScope(Node node)
+	private void resolveStatementsAfterDot(Module? ownModule, Scope? scope)
 	{
-		if (node is not Name name)
+		var name = this.nodeA as Name;
+		if (name == null)
 		{
 			Console.WriteLine("ERROR - Node in sequence is invalid type.");
-			return null;
+			return;
 		}
 
 		if (name.define == null)
@@ -40,60 +49,9 @@ public class Operator : Node
 			Console.Write("ERROR - Node in sequence has null define: '");
 			name.token.write();
 			Console.WriteLine("'");
-			return null;
+			return;
 		}
 
-		if (name.define is KeyDefine nameKeyDefine && nameKeyDefine.definition is Scope nameKeyScope)
-		{
-			return nameKeyScope;
-		}
-		else if (name.define is TypedNode nameTypedDefine && nameTypedDefine.typeNode != null)
-		{
-			var typeName = TypeName.fromTypeNode(nameTypedDefine.typeNode);
-			if (typeName == null)
-			{
-				Console.Write("ERROR - TypedNode in sequence has no typeName: '");
-				name.token.write();
-				Console.WriteLine("'");
-				return null;
-			}
-
-			if (typeName.define == null)
-			{
-				Console.Write("ERROR - TypedNode in sequence has no typeName define: '");
-				name.token.write();
-				Console.WriteLine("'");
-				return null;
-			}
-
-			if (typeName.define is KeyDefine keyTypedDefine)
-			{
-				if (keyTypedDefine.definition is Scope keyTypedScope)
-				{
-					return keyTypedScope;
-				}
-				else
-				{
-					Console.Write("ERROR - TypedNode in sequence has invalid typeName definition scope '");
-					name.token.write();
-					Console.WriteLine("'");
-					return null;
-				}
-			}
-			else
-			{
-				Console.Write("ERROR - TypedNode in sequence has invalid typeName define '");
-				name.token.write();
-				Console.WriteLine("'");
-				return null;
-			}
-		}
-		else
-		{
-			Console.Write("ERROR - Node in sequence has no definition scope: '");
-			name.token.write();
-			Console.WriteLine("'");
-			return null;
-		}
+		this.nodeB.resolveStatements(ownModule, scope, name.getDefineScope());
 	}
 }

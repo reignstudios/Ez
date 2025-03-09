@@ -316,43 +316,45 @@ public struct Parser
 
 		//var word = this.source.getTokenSpan(this.token);
 
-		if (this.token.isText("me")) { this.token.kind = Token.Kind.MeKeyword; }
+		if (this.token.isText("me")) this.token.kind = Token.Kind.MeKeyword;
 
-		else if (this.token.isText("use")) { this.token.kind = Token.Kind.UseKeyword; }
-		else if (this.token.isText("def")) { this.token.kind = Token.Kind.DefKeyword; }
-		else if (this.token.isText("var")) { this.token.kind = Token.Kind.VarKeyword; }
-		else if (this.token.isText("the")) { this.token.kind = Token.Kind.TheKeyword; }
-		else if (this.token.isText("type")) { this.token.kind = Token.Kind.TypeKeyword; }
-		else if (this.token.isText("enum")) { this.token.kind = Token.Kind.EnumKeyword; }
-		else if (this.token.isText("func")) { this.token.kind = Token.Kind.FuncKeyword; }
+		else if (this.token.isText("use")) this.token.kind = Token.Kind.UseKeyword;
+		else if (this.token.isText("def")) this.token.kind = Token.Kind.DefKeyword;
+		else if (this.token.isText("var")) this.token.kind = Token.Kind.VarKeyword;
+		else if (this.token.isText("the")) this.token.kind = Token.Kind.TheKeyword;
+		else if (this.token.isText("type")) this.token.kind = Token.Kind.TypeKeyword;
+		else if (this.token.isText("enum")) this.token.kind = Token.Kind.EnumKeyword;
+		else if (this.token.isText("func")) this.token.kind = Token.Kind.FuncKeyword;
 
-		else if (this.token.isText("in")) { this.token.kind = Token.Kind.InKeyword; }
-		else if (this.token.isText("out")) { this.token.kind = Token.Kind.OutKeyword; }
+		else if (this.token.isText("as")) this.token.kind = Token.Kind.AsKeyword;
+		else if (this.token.isText("of")) this.token.kind = Token.Kind.OfKeyword;
 
-		else if (this.token.isText("as")) { this.token.kind = Token.Kind.AsKeyword; }
-		else if (this.token.isText("is")) { this.token.kind = Token.Kind.IsKeyword; }
-		else if (this.token.isText("if")) { this.token.kind = Token.Kind.IfKeyword; }
-		else if (this.token.isText("else")) { this.token.kind = Token.Kind.ElseKeyword; }
-		else if (this.token.isText("for")) { this.token.kind = Token.Kind.ForKeyword; }
-		else if (this.token.isText("and")) { this.token.kind = Token.Kind.AndKeyword; }
-		else if (this.token.isText("or")) { this.token.kind = Token.Kind.OrKeyword; }
+		else if (this.token.isText("in")) this.token.kind = Token.Kind.InKeyword;
+		else if (this.token.isText("out")) this.token.kind = Token.Kind.OutKeyword;
 
-		else if (this.token.isText("return")) { this.token.kind = Token.Kind.ReturnKeyword; }
-		else if (this.token.isText("yield")) { this.token.kind = Token.Kind.YieldKeyword; }
+		else if (this.token.isText("is")) this.token.kind = Token.Kind.IsKeyword;
+		else if (this.token.isText("if")) this.token.kind = Token.Kind.IfKeyword;
+		else if (this.token.isText("else")) this.token.kind = Token.Kind.ElseKeyword;
+		else if (this.token.isText("for")) this.token.kind = Token.Kind.ForKeyword;
+		else if (this.token.isText("and")) this.token.kind = Token.Kind.AndKeyword;
+		else if (this.token.isText("or")) this.token.kind = Token.Kind.OrKeyword;
+
+		else if (this.token.isText("return")) this.token.kind = Token.Kind.ReturnKeyword;
+		else if (this.token.isText("yield")) this.token.kind = Token.Kind.YieldKeyword;
 
 		// TODO: Choose a `null` keyword.
-		else if (this.token.isText("nil")) { this.token.kind = Token.Kind.NoneLiteral; }
-		else if (this.token.isText("none")) { this.token.kind = Token.Kind.NoneLiteral; }
-		else if (this.token.isText("null")) { this.token.kind = Token.Kind.NoneLiteral; }
+		else if (this.token.isText("nil")) this.token.kind = Token.Kind.NoneLiteral;
+		else if (this.token.isText("none")) this.token.kind = Token.Kind.NoneLiteral;
+		else if (this.token.isText("null")) this.token.kind = Token.Kind.NoneLiteral;
 
 		// TODO: Should we support both of these options? What about `on`/`off`?
-		else if (this.token.isText("yes")) { this.token.kind = Token.Kind.TrueLiteral; }
-		else if (this.token.isText("true")) { this.token.kind = Token.Kind.TrueLiteral; }
+		else if (this.token.isText("yes")) this.token.kind = Token.Kind.TrueLiteral;
+		else if (this.token.isText("true")) this.token.kind = Token.Kind.TrueLiteral;
 
-		else if (this.token.isText("no")) { this.token.kind = Token.Kind.FalseLiteral; }
-		else if (this.token.isText("false")) { this.token.kind = Token.Kind.FalseLiteral; }
+		else if (this.token.isText("no")) this.token.kind = Token.Kind.FalseLiteral;
+		else if (this.token.isText("false")) this.token.kind = Token.Kind.FalseLiteral;
 
-		else { this.token.kind = Token.Kind.LowerCaseWord; }
+		else this.token.kind = Token.Kind.LowerCaseWord;
 	}
 
 	private void readUpperCaseWord()
@@ -396,17 +398,22 @@ public struct Parser
 	public Node? parseNode(Module? ownModule, KeyDefine? ownDefine, Scope? scope)
 	{
 		var node = this.parseSingleNode(ownModule, ownDefine, scope);
-
-		if (node != null && this.isTokenAnOpenCall())
-		{
-			node = parseCall(ownModule, ownDefine, scope, node);
-		}
+		node = this.parseCallNode(ownModule, ownDefine, scope, node);
 
 		while (node != null && this.isTokenAnOperator())
 		{
 			node = this.parseOperator(ownModule, ownDefine, scope, node);
+			node = this.parseCallNode(ownModule, ownDefine, scope, node);
+		}
 
-			if (node != null && this.isTokenAnOpenCall()) node = parseCall(ownModule, ownDefine, scope, node);
+		return node;
+	}
+
+	private Node? parseCallNode(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Node? node)
+	{
+		if (node != null && this.isTokenAnOpenCall())
+		{
+			return parseCall(ownModule, ownDefine, scope, node);
 		}
 
 		return node;
@@ -430,7 +437,7 @@ public struct Parser
 			case Token.Kind.ReturnKeyword: node = this.parseReturnAction(ownModule, ownDefine, scope); break;
 
 			case Token.Kind.MeKeyword:
-			case Token.Kind.LowerCaseWord: node = this.parseNameOrCall(ownModule, ownDefine, scope); break;
+			case Token.Kind.LowerCaseWord: node = this.parseName(ownModule, ownDefine, scope); break;
 			case Token.Kind.UpperCaseWord: node = this.parseTypeName(); break;
 
 			case Token.Kind.NoneLiteral:
@@ -444,13 +451,6 @@ public struct Parser
 				node = null;
 				break;
 		}
-
-		//if (node != null && this.isTokenAnOpenCall())
-		//{
-		//	//var generics = this.parseGenerics();
-		//	var arguments = this.parseCallArguments(ownModule, ownDefine, scope);
-		//	node = new Call(node, arguments);
-		//}
 
 		return node;
 	}
@@ -872,7 +872,7 @@ public struct Parser
 
 	// ---
 
-	private Node? parseNameOrCall(Module? ownModule, KeyDefine? ownDefine, Scope? scope)
+	private Node? parseName(Module? ownModule, KeyDefine? ownDefine, Scope? scope)
 	{
 		switch (this.token.kind)
 		{
@@ -891,18 +891,9 @@ public struct Parser
 		this.readNextToken();
 
 		return new Name(wordToken);
-
-		//if (this.token.kind == Token.Kind.OpenParameter)
-		//{
-		//	var generics = this.parseGenerics();
-		//	var arguments = this.parseCallArguments(ownModule, ownDefine, scope);
-		//	return new Call(wordToken, generics, arguments);
-		//}
-		//else
-		//{
-		//	return new Name(wordToken);
-		//}
 	}
+
+	// ---
 
 	private Node? parseTypeNode()
 	{
@@ -1029,7 +1020,7 @@ public struct Parser
 		return new Operator(operatorToken, nodeA, nodeB);
 	}
 
-	private Operator? parseTypeNodeOpeartor(Node nodeA)//(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Node nodeA)
+	private Operator? parseTypeNodeOpeartor(Node nodeA)
 	{
 		var operatorToken = this.token;
 		if (operatorToken.kind != Token.Kind.DotOperator)
@@ -1040,7 +1031,7 @@ public struct Parser
 
 		this.readNextToken();
 
-		var nodeB = this.parseTypeName();//(ownModule, ownDefine, scope);
+		var nodeB = this.parseTypeName();
 		if (nodeB == null)
 		{
 			this.printError("Invalid statement after type node operator.");

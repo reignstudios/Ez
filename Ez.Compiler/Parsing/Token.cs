@@ -30,10 +30,12 @@ public struct Token
 		EnumKeyword,
 		FuncKeyword,
 
+		AsKeyword,
+		OfKeyword,
+
 		InKeyword,
 		OutKeyword,
 
-		AsKeyword,
 		IsKeyword,
 		IfKeyword,
 		ElseKeyword,

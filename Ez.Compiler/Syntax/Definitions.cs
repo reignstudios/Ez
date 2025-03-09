@@ -103,7 +103,7 @@ public class Scope : Definition
 
 	// ---
 
-	public NamedNode? findMeDefine()
+	public TypedNode? findMeDefine()
 	{
 		if (this.owner is TypeDefine typeDefine)
 		{
@@ -120,9 +120,9 @@ public class Scope : Definition
 		return this.owner?.scope?.findMeDefine();
 	}
 
-	public NamedNode? findNameDefine(Name name, bool lookUp = false)
+	public TypedNode? findNameDefine(Name name, bool lookUp = false)
 	{
-		NamedNode? result = null;
+		TypedNode? result = null;
 
 		// Modules
 		if (this.modules != null)

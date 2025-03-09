@@ -16,6 +16,10 @@ public class Compiler
 
 	// ---
 
+	public enum Language { C, Ez }
+
+	// ---
+
 	private static string[] getEzFiles(string path)
 	{
 		if (string.IsNullOrEmpty(workingCachePath))
@@ -316,12 +320,12 @@ public class Compiler
 
 	// ---
 
-	public static void build(string language, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel = true)
+	public static void build(Language language, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel = true)
 	{
 		Console.WriteLine($"--- Build to {language} ---");
 
 		// Find cache directory path for language.
-		var cachePath = Path.Combine(workingCachePath, language);
+		var cachePath = Path.Combine(workingCachePath, language.ToString());
 		if (!Directory.Exists(cachePath))
 		{
 			Console.WriteLine($"Creating cache directory: '{cachePath}'");
@@ -430,7 +434,7 @@ public class Compiler
 		);
 	}
 
-	private static void writeModule(string language, string cachePath, Module module)
+	private static void writeModule(Language language, string cachePath, Module module)
 	{
 		var moduleScope = module.definition as Scope;
 		if (moduleScope == null) return;
@@ -439,8 +443,8 @@ public class Compiler
 		{
 			switch (language)
 			{
-				case "c": new Builder_C(cachePath, module); break;
-				case "ez": new Builder_Ez(cachePath, module); break;
+				case Language.C: new Builder_C(cachePath, module); break;
+				case Language.Ez: new Builder_Ez(cachePath, module); break;
 				default:
 					var moduleName = module.nameToken.toText();
 					Console.WriteLine($"ERROR - Failed to write module `{moduleName}`: Invalid language option: '{language}'");
@@ -449,7 +453,7 @@ public class Compiler
 		}
 	}
 
-	private static void buildModule(string language, string cachePath, Module module, BuildMode mode)
+	private static void buildModule(Language language, string cachePath, Module module, BuildMode mode)
 	{
 		var moduleScope = module.definition as Scope;
 		if (moduleScope == null) return;
@@ -458,7 +462,7 @@ public class Compiler
 		{
 			switch (language)
 			{
-				case "c": External_GCC.buildModuleLibrary(cachePath, module, mode); break;
+				case Language.C: External_GCC.buildModuleLibrary(cachePath, module, mode); break;
 				default:
 					var moduleName = module.nameToken.toText();
 					Console.WriteLine($"ERROR - Failed to build module `{moduleName}`: Invalid language option: '{language}'");
@@ -467,7 +471,7 @@ public class Compiler
 		}
 	}
 
-	private static void linkModules(string language, string cachePath, List<Module> modules, BuildMode mode)
+	private static void linkModules(Language language, string cachePath, List<Module> modules, BuildMode mode)
 	{
 		if (mainModule == null)
 		{
@@ -488,7 +492,7 @@ public class Compiler
 
 		switch (language)
 		{
-			case "c": External_GCC.linkModulesToExecutable(cachePath, outputPath, linkModules, mode); break;
+			case Language.C: External_GCC.linkModulesToExecutable(cachePath, outputPath, linkModules, mode); break;
 			default:
 				Console.WriteLine($"ERROR - Failed to link executable: Invalid language option: '{language}'");
 				return;

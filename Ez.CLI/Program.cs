@@ -64,7 +64,7 @@ static class Program
 		//}
 
 		string? mainModuleName = null;
-		string? mainModuleLang = null;
+		var mainModuleLang = Compiler.Language.C;
 
 		bool writeFiles = true;
 		bool buildFiles = true;
@@ -77,24 +77,27 @@ static class Program
 		{
 			switch (arg)
 			{
-				case "-c": mainModuleLang = "c"; break;
-				case "-ez": mainModuleLang = "ez"; break;
-
-				case "-noWrite": writeFiles = false; break;
-				case "-noBuild": buildFiles = false; break;
-				case "-parallel": useParallel = true; break;
+				case "-C": mainModuleLang = Compiler.Language.C; break;
+				case "-Ez": mainModuleLang = Compiler.Language.Ez; break;
 
 				case "-O1": buildMode = BuildMode.Optimize1; break;
 				case "-O2": buildMode = BuildMode.Optimize2; break;
 				case "-O3": buildMode = BuildMode.Optimize3; break;
-				case "-release": buildMode = BuildMode.Release; break;
+				case "-Release": buildMode = BuildMode.Release; break;
+				//case "-Debugger": buildMode = BuildMode.Debugger; break;
 
-				case "check":
+				case "-NoWrite": writeFiles = false; break;
+				case "-NoBuild": buildFiles = false; break;
+				case "-Parallel": useParallel = true; break;
+
+				case "-Check":
 					writeFiles = false;
 					buildFiles = false;
 					break;
 
-				default: mainModuleName = arg; break;
+				default:
+					mainModuleName = arg;
+					break;
 			}
 		}
 
@@ -104,9 +107,6 @@ static class Program
 			Console.WriteLine("ERROR - No main module specified.");
 			return;
 		}
-
-		// Default to C if no language specified.
-		if (mainModuleLang == null) mainModuleLang = "c";
 
 		var workingDir = Directory.GetCurrentDirectory();
 		if (workingDir == null)
