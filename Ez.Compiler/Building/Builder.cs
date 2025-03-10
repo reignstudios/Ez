@@ -33,7 +33,7 @@ public abstract class Builder
 
 	// ---
 
-	public void writePath(KeyDefine define, char separator = '_')
+	public void writePath(NamedNode named, char separator = '_')
 	{
 		void writeMe()
 		{
@@ -41,26 +41,26 @@ public abstract class Builder
 			this.writer.Write(separator);
 		}
 
-		void writeFrom(KeyDefine d)
+		void writeFrom(NamedNode n)
 		{
-			if (d.ownDefine != null && d.ownDefine is not Package)
+			if (n.ownDefine != null && n.ownDefine is not Package)
 			{
-				writeFrom(d.ownDefine);
+				writeFrom(n.ownDefine);
 				this.writer.Write(separator);
 			}
 
-			if (d.meToken != null) writeMe();
-			this.writeToken(d.nameToken);
+			if (n.meToken != null) writeMe();
+			this.writeToken(n.nameToken);
 		}
 
-		if (define.ownDefine != null && define.ownDefine is not Package)
+		if (named.ownDefine != null && named.ownDefine is not Package)
 		{
-			writeFrom(define.ownDefine);
+			writeFrom(named.ownDefine);
 			this.writer.Write(separator);
 		}
 
-		if (define.meToken != null) writeMe();
-		this.writeToken(define.nameToken);
+		if (named.meToken != null) writeMe();
+		this.writeToken(named.nameToken);
 	}
 
 	//public void writePath(NamedNode named, char separator = '.')
@@ -113,9 +113,10 @@ public abstract class Builder
 	public void writeNode(Node node, int tabCount = 0)
 	{
 		if (node is Module module) this.writeModule(module, tabCount);
-		else if (node is VarDefine varDef) this.writeVarDefine(varDef, tabCount);
 		else if (node is TypeDefine typeDef) this.writeTypeDefine(typeDef, tabCount);
 		else if (node is FuncDefine funcDef) this.writeFuncDefine(funcDef, tabCount);
+
+		else if (node is VarDefine varDef) this.writeVarDefine(varDef, tabCount);
 		else if (node is Parameter param) this.writeParameter(param);
 
 		else if (node is Call call) this.writeCall(call);
@@ -181,10 +182,12 @@ public abstract class Builder
 		{
 			this.writeTypeName(typeName);
 
-			if (typeName.define is TypedNode typeDefineTyped && typeDefineTyped.getExternAttribute() != null)
+			// HACK: Override force-pointer if we're dealing with an extern definition. ------------------------------------ //
+			if (typeName.define is NamedNode typeDefineNamed && typeDefineNamed.getExternAttribute() != null)
 			{
-				forcePointer = false; // Override force-pointer if we're dealing with an extern definition.
+				forcePointer = false;
 			}
+			// ------------------------------------------------------------------------------------------------------------- //
 
 			if (forcePointer || typeName.typeMarkToken != null)
 			{

@@ -22,6 +22,8 @@ public class Builder_C : Builder
 		{
 			foreach (var typeDefine in moduleScope.typeDefines)
 			{
+				if (typeDefine.getExternAttribute() != null) continue;
+
 				var outputTypeName = typeDefine.nameToken.toText();
 				var outputTypePath = Path.Combine(cachePath, $"{outputFileName}_{outputTypeName}.h");
 				using (var stream = new FileStream(outputTypePath, FileMode.Create, FileAccess.Write))
@@ -366,9 +368,9 @@ public class Builder_C : Builder
 				this.writePath(varDef);
 			}
 
-			if (varDef.definition != null)
+			if (varDef.assignment != null)
 			{
-				this.writeDefinition(varDef.definition, tabCount);
+				this.writeAssignment(varDef.assignment);
 			}
 		}
 	}
@@ -395,40 +397,39 @@ public class Builder_C : Builder
 			return;
 		}
 
-		if (name.define != null)
-		{
-			if (name.define is TypedNode typed)
-			{
-				var externAttr = typed.getExternAttribute();
-				if (externAttr != null)
-				{
-					this.writeExtern(externAttr);
-					return;
-				}
-			}
-
-			if (name.define is VarDefine nameVarDefine && !nameVarDefine.isGlobal())
-			{
-				this.writeToken(name.define.nameToken);
-			}
-			else if (name.define is FuncDefine nameFuncDefine)
-			{
-				this.writePath(nameFuncDefine);
-			}
-			else if (name.define is KeyDefine nameKeyDefine && nameKeyDefine.meToken == null)
-			{
-				this.writePath(nameKeyDefine);
-			}
-			else
-			{
-				this.writeToken(name.define.nameToken);
-			}
-		}
-		else
+		if (name.define == null)
 		{
 			this.writer.Write('`');
 			this.writeToken(name.token);
 			this.writer.Write('`');
+			return;
+		}
+
+		if (name.define is NamedNode named)
+		{
+			var externAttr = named.getExternAttribute();
+			if (externAttr != null)
+			{
+				this.writeExtern(externAttr);
+				return;
+			}
+		}
+
+		if (name.define is VarDefine nameVarDefine && !nameVarDefine.isGlobal())
+		{
+			this.writeToken(name.define.nameToken);
+		}
+		else if (name.define is FuncDefine nameFuncDefine)
+		{
+			this.writePath(nameFuncDefine);
+		}
+		else if (name.define is KeyDefine nameKeyDefine && nameKeyDefine.meToken == null)
+		{
+			this.writePath(nameKeyDefine);
+		}
+		else
+		{
+			this.writeToken(name.define.nameToken);
 		}
 	}
 

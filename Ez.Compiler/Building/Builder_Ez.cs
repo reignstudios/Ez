@@ -99,12 +99,12 @@ public class Builder_Ez : Builder
 		if (typeDef.meToken != null) this.writer.Write("me.");
 		this.writeToken(typeDef.nameToken);
 
-		if (typeDef.typeNode != null)
-		{
-			this.writer.Write(' ');
-			//this.writer.Write(": ");
-			this.writeTypeNode(typeDef.typeNode);
-		}
+		//if (typeDef.typeNode != null)
+		//{
+		//	this.writer.Write(' ');
+		//	//this.writer.Write(": ");
+		//	this.writeTypeNode(typeDef.typeNode);
+		//}
 
 		if (typeDef.definition != null)
 		{
@@ -157,9 +157,9 @@ public class Builder_Ez : Builder
 			this.writeTypeNode(varDef.typeNode);
 		}
 
-		if (varDef.definition != null)
+		if (varDef.assignment != null)
 		{
-			this.writeDefinition(varDef.definition, tabCount);
+			this.writeAssignment(varDef.assignment);
 		}
 	}
 

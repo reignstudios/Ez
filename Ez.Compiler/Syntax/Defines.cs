@@ -124,13 +124,9 @@ public class UseDefine : Node
 
 // ---
 
-public abstract class KeyDefine : TypedNode
+public abstract class KeyDefine : NamedNode
 {
-	public Module? ownModule;
-	public KeyDefine? ownDefine;
-
 	public Token? keyToken;
-	public Token? meToken;
 	public Definition? definition;
 
 	public KeyDefine(
@@ -140,19 +136,16 @@ public abstract class KeyDefine : TypedNode
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
-		Node? typeNode,
 		List<Attribute>? attributes
 	) : base(
+		ownModule,
+		ownDefine,
 		scope,
+		meToken,
 		nameToken,
-		typeNode,
 		attributes
 	) {
-		this.ownModule = ownModule;
-		this.ownDefine = ownDefine;
-
 		this.keyToken = keyToken;
-		this.meToken = meToken;
 	}
 
 	public void setDefinition(Definition? definition)
@@ -161,21 +154,15 @@ public abstract class KeyDefine : TypedNode
 		if (definition is Scope defScope) defScope.owner = this;
 	}
 
-	//public void addAttribute(Attribute attribute)
-	//{
-	//	if (this.attributes == null) this.attributes = new List<Attribute>();
-	//	this.attributes.Add(attribute);
-	//}
-
 	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
 	{
-		base.resolveStructure(ownModule, scope);
+		//base.resolveStructure(ownModule, scope);
 		this.definition?.resolveStructure(ownModule, scope);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
 	{
-		base.resolveStatements(ownModule, scope, null);
+		//base.resolveStatements(ownModule, scope, null);
 		this.definition?.resolveStatements(ownModule, scope, null);
 	}
 }
@@ -189,7 +176,6 @@ public class Module : KeyDefine
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
-		Node? typeNode,
 		List<Attribute>? attributes
 	) : base(
 		ownModule,
@@ -198,7 +184,6 @@ public class Module : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		typeNode,
 		attributes
 	) {}
 
@@ -250,9 +235,9 @@ public class Module : KeyDefine
 		static bool sortVars(VarDefine v, TypeDefine t)
 		{
 			if (v.meToken == null) return false;
-			if (t.typeNode == null) return false;
+			if (v.typeNode == null) return false;
 
-			var typeName = TypeName.fromTypeNode(t.typeNode);
+			var typeName = TypeName.fromTypeNode(v.typeNode);
 
 			return
 				typeName != null &&
@@ -312,7 +297,6 @@ public class TypeDefine : KeyDefine
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
-		Node? typeNode,
 		List<Attribute>? attributes
 	) : base(
 		ownModule,
@@ -321,7 +305,6 @@ public class TypeDefine : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		typeNode,
 		attributes
 	) {}
 }
@@ -329,6 +312,7 @@ public class TypeDefine : KeyDefine
 public class FuncDefine : KeyDefine
 {
 	public List<Parameter>? parameters;
+	public Node? typeNode;
 
 	public FuncDefine(
 		Module? ownModule,
@@ -337,9 +321,9 @@ public class FuncDefine : KeyDefine
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
-		Node? typeNode,
 		List<Attribute>? attributes,
-		List<Parameter>? parameters
+		List<Parameter>? parameters,
+		Node? typeNode
 	) : base(
 		ownModule,
 		ownDefine,
@@ -347,10 +331,10 @@ public class FuncDefine : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		typeNode,
 		attributes
 	) {
 		this.parameters = parameters;
+		this.typeNode = typeNode;
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = true)
@@ -362,6 +346,8 @@ public class FuncDefine : KeyDefine
 				param.resolveStructure(ownModule, scope);
 			}
 		}
+
+		this.typeNode?.resolveStructure(ownModule, scope, true);
 
 		base.resolveStructure(ownModule, scope);
 	}
@@ -376,12 +362,18 @@ public class FuncDefine : KeyDefine
 			}
 		}
 
+		this.typeNode?.resolveStatements(ownModule, scope, null);
+
 		base.resolveStatements(ownModule, scope, null);
 	}
 }
 
-public class VarDefine : KeyDefine
+// ---
+
+public class VarDefine : TypedNode
 {
+	public Token? keyToken;
+
 	public VarDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
@@ -390,39 +382,41 @@ public class VarDefine : KeyDefine
 		Token? meToken,
 		Token nameToken,
 		Node? typeNode,
-		List<Attribute>? attributes
+		List<Attribute>? attributes,
+		Assignment? assignment
 	) : base(
 		ownModule,
 		ownDefine,
 		scope,
-		keyToken,
 		meToken,
 		nameToken,
 		typeNode,
-		attributes
-	) {}
-
-	public bool isGlobal()
-	{
-		return
-			(this.meToken == null) &&
-			(this.ownDefine is not FuncDefine);
+		attributes,
+		assignment
+	) {
+		this.keyToken = keyToken;
 	}
 }
-
-// ---
 
 public class Parameter : TypedNode
 {
 	public Parameter(
+		Module? ownModule,
+		KeyDefine? ownDefine,
 		Scope? scope,
+		Token? meToken,
 		Token nameToken,
 		Node? typeNode,
-		List<Attribute>? attributes
+		List<Attribute>? attributes,
+		Assignment? assignment
 	) : base(
+		ownModule,
+		ownDefine,
 		scope,
+		meToken,
 		nameToken,
 		typeNode,
-		attributes
+		attributes,
+		assignment
 	) {}
 }

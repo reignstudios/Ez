@@ -7,7 +7,7 @@ type Integer @extern("int") {}
 type Text @extern("char*") {}
 #type Char @extern("char") {}
 
-type Years {}
+type Years @extern("float") {}
 #type Seconds {}
 #type Minutes {}
 #type Hours {}

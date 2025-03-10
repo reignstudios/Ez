@@ -19,7 +19,7 @@ public abstract class Node
 public class Name : Node
 {
 	public Token token;
-	public TypedNode? define;
+	public NamedNode? define;
 
 	public Name(Token token) : base()
 	{
@@ -28,7 +28,7 @@ public class Name : Node
 
 	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
 	{
-		if (findName) this.resolveStatements(ownModule, scope, null);
+		//if (findName) this.resolveStatements(ownModule, scope, null);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
@@ -52,6 +52,12 @@ public class Name : Node
 			case Token.Kind.LowerCaseWord:
 			case Token.Kind.UpperCaseWord:
 				this.define = s.findNameDefine(this, subScope == null);
+				break;
+
+			default:
+				Console.Write("ERROR - Failed ot resolve Name: Invalid name token `");
+				this.token.write();
+				Console.WriteLine("`");
 				break;
 		}
 
@@ -90,7 +96,16 @@ public class Name : Node
 			return null;
 		}
 
-		var typeNode = this.define.typeNode;
+		var typedNode = this.define as TypedNode;
+		if (typedNode == null)
+		{
+			Console.Write("ERROR - Failed to get Name define's TypeName: Define is not TypedNode - '");
+			this.token.write();
+			Console.WriteLine("'");
+			return null;
+		}
+
+		var typeNode = typedNode.typeNode;
 		if (typeNode == null)
 		{
 			Console.Write("ERROR - Failed to get Name define's TypeName: Define's typeNode is null - '");
@@ -109,35 +124,6 @@ public class Name : Node
 		}
 
 		return typeName;
-	}
-
-	public KeyDefine? getKeyDefine()
-	{
-		// Modules and Types.
-		if (this.define is KeyDefine nameKeyDefine)
-		{
-			return nameKeyDefine;
-		}
-
-		// Variables and Parameters.
-		var typeName = this.getDefineTypeName();
-		if (typeName == null)
-		{
-			Console.Write("ERROR - Failed to get Name's key define: Typename is null - '");
-			this.token.write();
-			Console.WriteLine("'");
-			return null;
-		}
-
-		if (typeName.define is not KeyDefine keyTypedDefine)
-		{
-			Console.Write("ERROR - Failed to get Name's key define: TypeName define is not KeyDefine - '");
-			this.token.write();
-			Console.WriteLine("'");
-			return null;
-		}
-
-		return keyTypedDefine;
 	}
 
 	public Scope? getDefineScope()
@@ -295,44 +281,36 @@ public class Call : Node
 
 public abstract class ScopedNode : Node
 {
+	public Module? ownModule;
+	public KeyDefine? ownDefine;
 	public Scope? scope; // !
 
-	public ScopedNode(Scope? scope) : base()
+	public ScopedNode(Module? ownModule, KeyDefine? ownDefine, Scope? scope) : base()
 	{
+		this.ownModule = ownModule;
+		this.ownDefine = ownDefine;
 		this.scope = scope;
 	}
 }
 
 public abstract class NamedNode : ScopedNode
 {
+	public Token? meToken;
 	public Token nameToken;
-
-	public NamedNode(Scope? scope, Token nameToken) : base(scope)
-	{
-		this.nameToken = nameToken;
-	}
-}
-
-public abstract class TypedNode : NamedNode
-{
-	public Node? typeNode;
 	public List<Attribute>? attributes;
 
-	public TypedNode(Scope? scope, Token nameToken, Node? typeName, List<Attribute>? attributes) : base(scope, nameToken)
+	public NamedNode(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Token? meToken, Token nameToken, List<Attribute>? attributes) : base(ownModule, ownDefine, scope)
 	{
+		this.meToken = meToken;
 		this.nameToken = nameToken;
-		this.typeNode = typeName;
 		this.attributes = attributes;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
+	public bool isGlobal()
 	{
-		this.typeNode?.resolveStructure(ownModule, scope, true);
-	}
-
-	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
-	{
-		this.typeNode?.resolveStatements(ownModule, scope, null);
+		return
+			(this.meToken == null) &&
+			(this.ownDefine is not FuncDefine);
 	}
 
 	public ExternAttribute? getExternAttribute()
@@ -345,5 +323,47 @@ public abstract class TypedNode : NamedNode
 		}
 
 		return null;
+	}
+
+	// TODO: Need to resolve `attributes` here in the future (when Custom Attributes are a thing).
+}
+
+public abstract class TypedNode : NamedNode
+{
+	public Node? typeNode;
+	public Assignment? assignment;
+
+	public TypedNode(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? scope,
+		Token? meToken,
+		Token nameToken,
+		Node? typeNode,
+		List<Attribute>? attributes,
+		Assignment? assignment
+	) : base(
+		ownModule,
+		ownDefine,
+		scope,
+		meToken,
+		nameToken,
+		attributes)
+	{
+		this.nameToken = nameToken;
+		this.typeNode = typeNode;
+		this.assignment = assignment;
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
+	{
+		this.typeNode?.resolveStructure(ownModule, scope, true);
+		this.assignment?.resolveStructure(ownModule, scope);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	{
+		this.typeNode?.resolveStatements(ownModule, scope, null);
+		this.assignment?.resolveStatements(ownModule, scope, null);
 	}
 }

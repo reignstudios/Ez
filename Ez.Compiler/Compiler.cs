@@ -65,7 +65,9 @@ public class Compiler
 	{
 		try
 		{
-			Console.WriteLine($"Add Package - {path}");
+			Console.WriteLine();
+			Console.WriteLine("...PACKAGE...");
+			Console.WriteLine(path);
 
 			//bool isPathDirectory;
 			//string pathDirectory;
@@ -193,7 +195,7 @@ public class Compiler
 		if (module == null)
 		{
 			var moduleNameToken = newNameSourceToken(moduleName);
-			module = new Module(ownModule, ownModule, ownScope, null, null, moduleNameToken, null, null);
+			module = new Module(ownModule, ownModule, ownScope, null, null, moduleNameToken, null);
 			module.setDefinition(new SourceScope());
 			ownScope.addNode(module);
 		}

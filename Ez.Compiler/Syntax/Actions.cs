@@ -6,7 +6,7 @@ public abstract class KeyAction : ScopedNode
 {
 	public Token keyToken;
 
-	public KeyAction(Scope? scope, Token keyToken) : base(scope)
+	public KeyAction(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Token keyToken) : base(ownModule, ownDefine, scope)
 	{
 		this.keyToken = keyToken;
 	}
@@ -18,7 +18,7 @@ public class ReturnAction : KeyAction
 {
 	public Node? result;
 
-	public ReturnAction(Scope? scope, Token keyToken, Node? result) : base(scope, keyToken)
+	public ReturnAction(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Token keyToken, Node? result) : base(ownModule, ownDefine, scope, keyToken)
 	{
 		this.result = result;
 	}
@@ -41,7 +41,7 @@ public abstract class BranchAction : KeyAction
 	public Node? condition;
 	public LocalScope definition;
 
-	public BranchAction(Scope? scope, Token keyToken, Node? condition, LocalScope definition) : base(scope, keyToken)
+	public BranchAction(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Token keyToken, Node? condition, LocalScope definition) : base(ownModule, ownDefine, scope, keyToken)
 	{
 		this.condition = condition;
 		this.definition = definition;
@@ -62,12 +62,12 @@ public abstract class BranchAction : KeyAction
 
 public class IfAction : BranchAction
 {
-	public IfAction(Scope? scope, Token keyToken, Node? condition, LocalScope definition) : base(scope, keyToken, condition, definition)
+	public IfAction(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Token keyToken, Node? condition, LocalScope definition) : base(ownModule, ownDefine, scope, keyToken, condition, definition)
 	{}
 }
 
 public class ElseAction : BranchAction
 {
-	public ElseAction(Scope? scope, Token keyToken, Node? condition, LocalScope definition) : base(scope, keyToken, condition, definition)
+	public ElseAction(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Token keyToken, Node? condition, LocalScope definition) : base(ownModule, ownDefine, scope, keyToken, condition, definition)
 	{}
 }

@@ -1,10 +1,5 @@
 use Ez
 
-#type Point { }
-type Vector { }
-type Matrix { }
-type Quaternion { }
-
 type Point
 {
 	var me.x Number
@@ -21,6 +16,36 @@ type Point
 		r.y = a.y * b.y
 		return r
 	}
+}
+
+type Vector
+{
+	var me.x Number
+	var me.y Number
+	var me.z Number
+}
+
+type Quaternion
+{
+	var me.w Number
+	var me.x Number
+	var me.y Number
+	var me.z Number
+}
+
+type Basis
+{
+	var me.x Vector
+	var me.y Vector
+	var me.z Vector
+}
+
+type Matrix
+{
+	var me.x Vector
+	var me.y Vector
+	var me.z Vector
+	var me.w Vector
 }
 
 func min(a Number, b Number) {}
