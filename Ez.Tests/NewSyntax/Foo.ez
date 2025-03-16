@@ -1,14 +1,14 @@
 use Ez
 use Farm.Humans.Male
 
-type Color {}
-type Point {}
-type Pencil {}
-type Person {}
-type Laptop {}
-type World {}
+struct Color {}
+struct Point {}
+object Pencil {}
+object Person {}
+object Laptop {}
+module World {}
 
-#type Number {}
+#struct Number {}
 
 #var me.body {
 #	var me.pos Point

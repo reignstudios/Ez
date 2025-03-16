@@ -9,7 +9,7 @@ func getValue() Number {
 	return Player.getValue() + 1
 }
 
-type Packet {
+struct Packet {
 	var me.value Number
 	func me.calculate(x Number) Number {
 		return me.value * x

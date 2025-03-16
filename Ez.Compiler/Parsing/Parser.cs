@@ -321,8 +321,12 @@ public struct Parser
 		else if (this.token.isText("use")) this.token.kind = Token.Kind.UseKeyword;
 		else if (this.token.isText("def")) this.token.kind = Token.Kind.DefKeyword;
 		else if (this.token.isText("var")) this.token.kind = Token.Kind.VarKeyword;
-		else if (this.token.isText("the")) this.token.kind = Token.Kind.TheKeyword;
-		else if (this.token.isText("type")) this.token.kind = Token.Kind.TypeKeyword;
+		else if (this.token.isText("module")) this.token.kind = Token.Kind.ModuleKeyword;
+		//else if (this.token.isText("type")) this.token.kind = Token.Kind.TypeKeyword;
+		else if (this.token.isText("struct")) this.token.kind = Token.Kind.StructKeyword;
+		else if (this.token.isText("aspect")) this.token.kind = Token.Kind.AspectKeyword;
+		else if (this.token.isText("object")) this.token.kind = Token.Kind.ObjectKeyword;
+		else if (this.token.isText("trait")) this.token.kind = Token.Kind.TraitKeyword;
 		else if (this.token.isText("enum")) this.token.kind = Token.Kind.EnumKeyword;
 		else if (this.token.isText("func")) this.token.kind = Token.Kind.FuncKeyword;
 
@@ -428,8 +432,15 @@ public struct Parser
 			case Token.Kind.UseKeyword: node = this.parseUseKeyword(ownModule, ownDefine, scope); break;
 			case Token.Kind.DefKeyword: node = this.parseDefKeyword(ownModule, ownDefine, scope); break;
 			case Token.Kind.VarKeyword: node = this.parseVarKeyword(ownModule, ownDefine, scope); break;
-			case Token.Kind.TheKeyword: node = this.parseTheKeyword(ownModule, ownDefine, scope); break;
-			case Token.Kind.TypeKeyword: node = this.parseTypeKeyword(ownModule, ownDefine, scope); break;
+			case Token.Kind.ModuleKeyword: node = this.parseModuleKeyword(ownModule, ownDefine, scope); break;
+			//case Token.Kind.TypeKeyword: node = this.parseTypeKeyword(ownModule, ownDefine, scope); break;
+			case Token.Kind.StructKeyword:
+			case Token.Kind.AspectKeyword:
+			case Token.Kind.ObjectKeyword:
+			case Token.Kind.TraitKeyword:
+				node = this.parseTypeKeyword(ownModule, ownDefine, scope);
+				break;
+			//case Token.Kind.EnumKeyword: node = this.parseEnumKeyword(ownModule, ownDefine, scope); break;
 			case Token.Kind.FuncKeyword: node = this.parseFuncKeyword(ownModule, ownDefine, scope); break;
 
 			case Token.Kind.IfKeyword: node = this.parseIfAction(ownModule, ownDefine, scope); break;
@@ -718,10 +729,10 @@ public struct Parser
 		return varDefine;
 	}
 
-	private Module? parseTheKeyword(Module? ownModule, KeyDefine? ownDefine, Scope? scope)
+	private Module? parseModuleKeyword(Module? ownModule, KeyDefine? ownDefine, Scope? scope)
 	{
 		var keyToken = this.token;
-		if (keyToken.kind != Token.Kind.TheKeyword)
+		if (keyToken.kind != Token.Kind.ModuleKeyword)
 		{
 			this.printError("Invalid `the` keyword token.");
 			return null;
@@ -760,10 +771,17 @@ public struct Parser
 	private TypeDefine? parseTypeKeyword(Module? ownModule, KeyDefine? ownDefine, Scope? scope)
 	{
 		var keyToken = this.token;
-		if (keyToken.kind != Token.Kind.TypeKeyword)
+		switch (keyToken.kind)
 		{
-			this.printError("Invalid `type` keyword token.");
-			return null;
+			case Token.Kind.StructKeyword:
+			case Token.Kind.AspectKeyword:
+			case Token.Kind.ObjectKeyword:
+			case Token.Kind.TraitKeyword:
+				break; // Allow
+
+			default:
+				this.printError("Invalid `type` keyword token.");
+				return null;
 		}
 
 		this.readNextToken();

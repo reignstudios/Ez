@@ -1,2 +1,2 @@
-type Place { }
-type Motion { }
+struct Place { }
+struct Motion { }

@@ -419,4 +419,42 @@ public class Parameter : TypedNode
 		attributes,
 		assignment
 	) {}
+
+	public bool isPointerParameter()
+	{
+		if (this.typeNode == null)
+		{
+			Console.WriteLine("ERROR - Failed to check pointer parameter: TypeNode is null.");
+			return false;
+		}
+
+		if (this.typeDefine == null)
+		{
+			Console.WriteLine("ERROR - Failed to check pointer parameter: TypedNode's define is null.");
+			return false;
+		}
+
+		// Handle based on type definition.
+		switch (this.typeDefine.keyToken?.kind)
+		{
+			case Token.Kind.AspectKeyword:
+			case Token.Kind.ObjectKeyword:
+				return true;
+		}
+
+		// Check if type name has pointer marks.
+		var paramTypeName = TypeName.fromTypeNode(this.typeNode);
+		if (paramTypeName == null)
+		{
+			Console.WriteLine("ERROR - Failed to check pointer parameter: TypeName is null.");
+			return false;
+		}
+
+		if (paramTypeName.typeMarkToken != null)
+		{
+			return true;
+		}
+
+		return false;
+	}
 }

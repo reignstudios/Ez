@@ -1,12 +1,12 @@
 use Ez
 
-type Void @extern("void") {}
-type Char @extern("char") {}
-type Int @extern("int") {}
-type Long @extern("long") {}
-type Short @extern("short") {}
-type Float @extern("float") {}
-type Double @extern("double") {}
+struct Void @extern("void")
+struct Char @extern("char")
+struct Int @extern("int")
+struct Long @extern("long")
+struct Short @extern("short")
+struct Float @extern("float")
+struct Double @extern("double")
 
-func malloc(size Integer) Pointer @extern("malloc") {}
-func free(ptr Pointer) @extern("free") {}
+func malloc(size Integer) Pointer @extern("malloc")
+func free(ptr Pointer) @extern("free")

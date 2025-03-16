@@ -5,6 +5,7 @@ use Game
 func main()
 {
 	Main.test()
+	Test.test()
 	Player.test()
 	Enemy.test()
 	
@@ -12,20 +13,40 @@ func main()
 	var finalValue Number = Enemy.getValue() - playerValue
 	IO.write("Final value: %f\n", finalValue)
 	
+	var thing Test.Thing
 	var packet Enemy.Packet
 	packet.value = finalValue + 3.0
-	printPacket(packet)
+	Test.printPacket(packet)
 }
 
 func test()
 {
-	IO.print("Main TEST")
+	IO.print("Main TEST!")
 }
 
-func printPacket(p Enemy.Packet)
+module Test
 {
-	var point Math.Point
-	point.x = 2.0
-	point.y = 3.0
-	IO.write("Packet value: %f\n", p.calculate(point.x + point.y))
+	object Thing
+	{
+		var me.name Text
+		var me.packet Enemy.Packet
+	}
+	
+	object Thing2
+	{
+		var me.value Number
+		var me.thing Thing
+	}
+	
+	func test() { IO.print("Test TEST") }
+	func test2(t Thing, t2 Thing2) { }
+	
+	func printPacket(p Enemy.Packet*)
+	{
+		var point Math.Point
+		point.x = 2.0
+		point.y = 3.0
+		IO.write("Packet value: %f\n", p.calculate(point.x + point.y))
+	}
 }
+

@@ -1,5 +1,5 @@
 use Ez
 
 func read() Text {}
-func write(text Text) @extern("printf") {}
-func print(text Text) @extern("puts") {}
+func write(text Text, value Number) @extern("printf")
+func print(text Text) @extern("puts")

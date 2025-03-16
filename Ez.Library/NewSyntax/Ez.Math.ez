@@ -1,6 +1,6 @@
 use Ez
 
-type Point
+struct Point
 {
 	var me.x Number
 	var me.y Number
@@ -18,14 +18,14 @@ type Point
 	}
 }
 
-type Vector
+struct Vector
 {
 	var me.x Number
 	var me.y Number
 	var me.z Number
 }
 
-type Quaternion
+struct Quaternion
 {
 	var me.w Number
 	var me.x Number
@@ -33,14 +33,14 @@ type Quaternion
 	var me.z Number
 }
 
-type Basis
+struct Basis
 {
 	var me.x Vector
 	var me.y Vector
 	var me.z Vector
 }
 
-type Matrix
+struct Matrix
 {
 	var me.x Vector
 	var me.y Vector
@@ -48,5 +48,16 @@ type Matrix
 	var me.w Vector
 }
 
-func min(a Number, b Number) {}
-func max(a Number, b Number) {}
+# ---
+
+func min(a Number, b Number) Number
+{
+	#if b < a { return b }
+	return a
+}
+
+func max(a Number, b Number) Number
+{
+	#if b > a { return b }
+	return a
+}

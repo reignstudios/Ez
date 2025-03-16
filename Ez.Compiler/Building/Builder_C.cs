@@ -55,7 +55,7 @@ public class Builder_C : Builder
 					// Write used types as C typedefs.
 					foreach (var typeDefine in module.usedTypeDefines)
 					{
-						if (typeDefine.getExternAttribute() != null) continue;
+						if (typeDefine.getExternAttribute() != null) continue; // Skip externs.
 
 						this.writer.WriteLine();
 						this.writer.Write("typedef struct ");
@@ -70,7 +70,7 @@ public class Builder_C : Builder
 					// Write used type as C structures.
 					foreach (var typeDefine in module.usedTypeDefines)
 					{
-						if (typeDefine.getExternAttribute() != null) continue;
+						if (typeDefine.getExternAttribute() != null) continue; // Skip externs.
 
 						this.writer.WriteLine();
 						this.writer.Write("#include \"");
@@ -86,7 +86,7 @@ public class Builder_C : Builder
 				{
 					foreach (var funcDefine in module.usedFuncDefines)
 					{
-						if (funcDefine.getExternAttribute() != null) continue;
+						if (funcDefine.getExternAttribute() != null) continue; // Skip externs.
 
 						this.writer.WriteLine();
 						this.writeFuncDefine(funcDefine, 0);
@@ -102,7 +102,7 @@ public class Builder_C : Builder
 					{
 						if (varDefine.meToken != null) continue;
 						if (varDefine.ownModule != module) continue;
-						if (varDefine.getExternAttribute() != null) continue;
+						if (varDefine.getExternAttribute() != null) continue; // Skip externs.
 
 						this.writer.WriteLine();
 						this.writer.Write("extern ");
@@ -379,9 +379,8 @@ public class Builder_C : Builder
 	{
 		if (parameter.typeNode != null)
 		{
-			this.writeTypeNode(parameter.typeNode, true);
+			this.writeTypeNode(parameter.typeNode);
 			this.writer.Write(' ');
-			//this.writer.Write("* "); // NOTE: Assume ALL parameters are passed via pointer rn.
 		}
 
 		this.writeToken(parameter.nameToken);
@@ -449,16 +448,30 @@ public class Builder_C : Builder
 			//this.writer.Write(']');
 		}
 
-		if (typeName.typeMarkToken != null)
+		switch (typeName.typeMarkToken?.kind)
 		{
-			switch (typeName.typeMarkToken?.kind)
-			{
-				case Token.Kind.MultiplyOperator: this.writer.Write("*"); break;
-				case Token.Kind.QuestionMark: this.writer.Write("*"); break;
-				case Token.Kind.ExclamationMark: this.writer.Write("*"); break;
-			}
+			case Token.Kind.MultiplyOperator:
+			case Token.Kind.QuestionMark:
+			case Token.Kind.ExclamationMark:
+				this.writer.Write("*");
+				break;
+
+			default:
+				if (typeName.define is TypeDefine typeDefine)
+				{
+					switch (typeDefine.keyToken?.kind)
+					{
+						case Token.Kind.AspectKeyword:
+						case Token.Kind.ObjectKeyword:
+							this.writer.Write("*");
+							break;
+					}
+				}
+				break;
 		}
 	}
+
+
 
 	public override void writeCall(Call call)
 	{
@@ -501,15 +514,28 @@ public class Builder_C : Builder
 			this.writeNode(oper.nodeA);
 		}
 
-		if (call.arguments != null)
+		if (call.arguments != null && call.funcDefine != null && call.funcDefine.parameters != null)
 		{
-			for (int i = 0; i < call.arguments.Count; ++i)
+			if (call.arguments.Count == call.funcDefine.parameters.Count)
 			{
-				if (isOperAMember || i != 0) this.writer.Write(", ");
+				for (int i = 0; i < call.arguments.Count; ++i)
+				{
+					if (isOperAMember || i != 0) this.writer.Write(", ");
 
-				var argument = call.arguments[i];
-				if (argument is Name argName && argName.define is VarDefine) this.writer.Write('&'); // NOTE: Assume all parameters are passed as pointer rn.
-				this.writeNode(argument);
+					var argument = call.arguments[i];
+					var parameter = call.funcDefine.parameters[i];
+
+					if (argument.isTypedArgument())
+					{
+						var isArgPointer = argument.isPointerArgument();
+						var isParamPointer = parameter.isPointerParameter();
+
+						if (!isArgPointer && isParamPointer) this.writer.Write('&');
+						else if (isArgPointer && !isParamPointer) this.writer.Write('*');
+					}
+
+					this.writeNode(argument);
+				}
 			}
 		}
 		
@@ -547,28 +573,48 @@ public class Builder_C : Builder
 			}
 			else
 			{
-				var defineA = nameA.define;
-				//if (defineA is TypedNode typedNodeA)
-				//if (defineA is not Module && defineA is not TypeDefine)
-				if (defineA is Parameter parameterA)
-				{
-					// NOTE: For now we assume ALL parameters are passed as pointers.
-					// TODO: Support Copy types in parameters.
-					this.writeNode(oper.nodeA);
-					this.writer.Write("->");
-				}
-				else if (defineA is VarDefine varDefineA && varDefineA.typeNode != null)
-				{
-					var typeNameA = TypeName.fromTypeNode(varDefineA.typeNode);
-					if (typeNameA != null)
-					{
-						this.writeNode(oper.nodeA);
+				this.writeNode(oper.nodeA);
 
-						// TODO: Detect the type itself is a "Heap Object" in addition to type marks.
-						if (typeNameA.typeMarkToken != null) this.writer.Write("->");
-						else this.writer.Write('.');
+				var defineA = nameA.define;
+				if (defineA is TypedNode typedNodeA && typedNodeA.typeDefine != null)
+				{
+					switch (typedNodeA.typeDefine.keyToken?.kind)
+					{
+						case Token.Kind.AspectKeyword:
+						case Token.Kind.ObjectKeyword:
+							this.writer.Write("->");
+							break;
+
+						default:
+							this.writer.Write('.');
+							break;
 					}
 				}
+				else
+				{
+					this.writer.Write('.');
+				}
+
+				//if (defineA is not Module && defineA is not TypeDefine)
+				//if (defineA is Parameter parameterA)
+				//{
+				//	// NOTE: For now we assume ALL parameters are passed as pointers.
+				//	// TODO: Support Copy types in parameters.
+				//	this.writeNode(oper.nodeA);
+				//	this.writer.Write("->");
+				//}
+				//else if (defineA is VarDefine varDefineA && varDefineA.typeNode != null)
+				//{
+				//	var typeNameA = TypeName.fromTypeNode(varDefineA.typeNode);
+				//	if (typeNameA != null)
+				//	{
+				//		this.writeNode(oper.nodeA);
+
+				//		// TODO: Detect the type itself is a "Heap Object" in addition to type marks.
+				//		if (typeNameA.typeMarkToken != null) this.writer.Write("->");
+				//		else this.writer.Write('.');
+				//	}
+				//}
 			}
 		}
 

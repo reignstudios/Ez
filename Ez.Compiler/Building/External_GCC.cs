@@ -28,7 +28,7 @@ public static class External_GCC
 			case BuildMode.Optimize1: arguments = "-O1 "; break;
 			case BuildMode.Optimize2: arguments = "-O2 "; break;
 			case BuildMode.Optimize3: arguments = "-O3 "; break;
-			case BuildMode.Release: arguments = "-O3 -s "; break;
+			case BuildMode.Release: arguments = "-O3 -flto -s "; break;
 			default: arguments = ""; break;
 		}
 

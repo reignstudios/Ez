@@ -1,17 +1,17 @@
-type Pointer @extern("void*") {}
+struct Pointer @extern("void*")
 
-type Bool @extern("char") {}
-type Number @extern("float") {}
-type Integer @extern("int") {}
+struct Bool @extern("char")
+struct Number @extern("float")
+struct Integer @extern("int")
 
-type Text @extern("char*") {}
-#type Char @extern("char") {}
+struct Text @extern("char*")
+#struct Char @extern("char")
 
-type Years @extern("float") {}
-#type Seconds {}
-#type Minutes {}
-#type Hours {}
-#type Days {}
+struct Years @extern("float")
+#struct Seconds {}
+#struct Minutes {}
+#struct Hours {}
+#struct Days {}
 
-type List {}
-#type Chain {}
+struct List {}
+#struct Chain {}

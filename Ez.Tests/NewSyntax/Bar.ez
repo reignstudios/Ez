@@ -1,12 +1,5 @@
 # Example of an Ez file.
 use Ez
-#type Bool {}
-#type Number {}
-#type Integer {}
-#type Text {}
-#type Years {}
-
-# ---
 
 var myVariable Number
 var myCounter Integer

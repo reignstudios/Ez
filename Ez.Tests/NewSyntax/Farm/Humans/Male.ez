@@ -1,6 +1,6 @@
 use Ez
 
-type Person
+object Person
 {
 	#var me.foo Foo!
 	
@@ -37,14 +37,16 @@ type Person
 	#}
 }
 
-type Bar {
+struct Bar {
 	var me.boo Foo
 	var me.child Person
 }
 
-the Test {
+module Test
+{
 	var f Foo
 	var b Bar
+	
 	func test(stuff Text) {
 		IO.print("TEST")
 		IO.print(stuff)
@@ -53,9 +55,11 @@ the Test {
 	}
 }
 
-type Foo {
+struct Foo
+{
 	var me.name Text
 	var me.bob Person
+	
 	func me.blah(name Text) {
 		me.bob.friend.name = name
 		IO.print(me.bob.friend.name)
