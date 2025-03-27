@@ -66,6 +66,7 @@ static class Program
 		string? mainModuleName = null;
 		var mainModuleLang = Compiler.Language.C;
 
+		var parseOnly = false;
 		bool writeFiles = true;
 		bool buildFiles = true;
 		bool useParallel = false;
@@ -80,15 +81,19 @@ static class Program
 				case "-C": mainModuleLang = Compiler.Language.C; break;
 				case "-Ez": mainModuleLang = Compiler.Language.Ez; break;
 
-				case "-O1": buildMode = BuildMode.Optimize1; break;
-				case "-O2": buildMode = BuildMode.Optimize2; break;
-				case "-O3": buildMode = BuildMode.Optimize3; break;
-				case "-Release": buildMode = BuildMode.Release; break;
-				//case "-Debugger": buildMode = BuildMode.Debugger; break;
+				case "-O1": buildMode = BuildMode.O1; break;
+				case "-O2": buildMode = BuildMode.O2; break;
+				case "-O3": buildMode = BuildMode.O3; break;
+				case "-Fast": buildMode = BuildMode.Fast; break;
+				case "-Debug": buildMode = BuildMode.Debug; break;
 
 				case "-NoWrite": writeFiles = false; break;
 				case "-NoBuild": buildFiles = false; break;
 				case "-Parallel": useParallel = true; break;
+
+				case "-Parse":
+					parseOnly = true;
+					break;
 
 				case "-Check":
 					writeFiles = false;
@@ -132,14 +137,19 @@ static class Program
 		
 		Compiler.addPackage(ezLibraryDir);
 		Compiler.addPackage(workingDir);
-		
-		Compiler.compile();
 
-		if (mainModuleName != null)
+		//Compiler.compile();
+		Compiler.parse();
+
+		if (!parseOnly)
 		{
-			Compiler.findMain(mainModuleName);
-		}
+			Compiler.resolve();
 
-		Compiler.build(mainModuleLang, buildMode, writeFiles, buildFiles, useParallel);
+			if (mainModuleName != null)
+			{
+				Compiler.findMain(mainModuleName);
+				Compiler.build(mainModuleLang, buildMode, writeFiles, buildFiles, useParallel);
+			}
+		}
 	}
 }

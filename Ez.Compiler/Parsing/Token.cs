@@ -25,14 +25,17 @@ public struct Token
 		UseKeyword,
 		DefKeyword,
 		VarKeyword,
+
 		ModuleKeyword,
-		//TypeKeyword,
 		StructKeyword,
 		AspectKeyword,
 		ObjectKeyword,
 		TraitKeyword,
 		EnumKeyword,
+		
+		InitKeyword,
 		FuncKeyword,
+		//ProcKeyword,
 
 		AsKeyword,
 		OfKeyword,
@@ -46,6 +49,10 @@ public struct Token
 		ForKeyword,
 		AndKeyword,
 		OrKeyword,
+
+		CopyKeyword,
+		TakeKeyword,
+		SwapKeyword,
 
 		ReturnKeyword,
 		YieldKeyword,
@@ -103,102 +110,6 @@ public struct Token
 	{
 		this.source = source;
 	}
-
-	// ---
-
-	public static readonly Kind[] AllWords = { 
-		// Keywords
-		Kind.MeKeyword,
-
-		Kind.DefKeyword,
-		Kind.VarKeyword,
-		Kind.ModuleKeyword,
-		//Kind.TypeKeyword,
-		Kind.StructKeyword,
-		Kind.AspectKeyword,
-		Kind.ObjectKeyword,
-		Kind.TraitKeyword,
-		Kind.EnumKeyword,
-		Kind.FuncKeyword,
-		//Kind.procKeyword,
-
-		Kind.InKeyword,
-		Kind.OutKeyword,
-
-		Kind.AsKeyword,
-		Kind.IsKeyword,
-		Kind.IfKeyword,
-		Kind.ElseKeyword,
-		Kind.ForKeyword,
-		Kind.AndKeyword,
-		Kind.OrKeyword,
-
-		// Identifiers
-		Kind.LowerCaseWord,
-		Kind.UpperCaseWord,
-	};
-
-	public static readonly Kind[] ActionKeywords = {
-		Kind.AsKeyword,
-		Kind.IsKeyword,
-		Kind.IfKeyword,
-		Kind.ElseKeyword,
-		Kind.ForKeyword,
-		Kind.AndKeyword,
-		Kind.OrKeyword,
-	};
-
-	public static readonly Kind[] IdentifierWords = {
-		Kind.LowerCaseWord,
-		Kind.UpperCaseWord,
-	};
-
-	// ---
-
-	public static readonly Kind[] TypeMarks = {
-		Kind.MultiplyOperator,
-		Kind.QuestionMark,
-		Kind.ExclamationMark,
-	};
-
-	// ---
-
-	public static readonly Kind[] ConditionOperators = {
-		Kind.EqualOperator,
-		Kind.NotEqualOperator,
-
-		Kind.GreaterThanOperator,
-		Kind.GreaterThanOrEqualsOperator,
-		Kind.LessThanOperator,
-		Kind.LessThanOrEqualsOperator,
-	};
-
-	public static readonly Kind[] ActionOperators = {
-		Kind.EqualOperator,
-
-		Kind.PlusOperator,
-		Kind.MinusOperator,
-		Kind.MultiplyOperator,
-		Kind.DivideOperator,
-
-		Kind.PlusEqualsOperator,
-		Kind.MinusEqualsOperator,
-		Kind.MultiplyEqualsOperator,
-		Kind.DivideEqualsOperator,
-	};
-
-	// ---
-
-	public static readonly Kind[] ScopeOperators = {
-		Kind.OpenBrace,
-		Kind.CloseBrace,
-
-		Kind.OpenBracket,
-		Kind.CloseBracket,
-
-		Kind.OpenParameter,
-		Kind.CloseParameter,
-	};
 
 	// ---
 

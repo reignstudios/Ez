@@ -40,12 +40,11 @@ public class Compiler
 
 	// ---
 
-	public static void compile()
-	{
-		//read(mainName);
-		parse();
-		resolve();
-	}
+	//public static void compile()
+	//{
+	//	parse();
+	//	resolve();
+	//}
 
 	// ---
 
@@ -244,7 +243,7 @@ public class Compiler
 
 	// ---
 
-	private static void parse()
+	public static void parse()
 	{
 		Console.WriteLine();
 		Console.WriteLine("...PARSING...");
@@ -259,9 +258,9 @@ public class Compiler
 
 	private static void parseModulesRecursive(Module module)
 	{
-		Console.Write("  ");
-		module.nameToken.write();
-		Console.WriteLine();
+		// Write module names.
+		if (module is Package) Console.Write(".. PACKAGE ");
+		Console.WriteLine(module.textPath());
 
 		// Parse all sources.
 		if (module.definition is Scope moduleScope)
@@ -270,7 +269,8 @@ public class Compiler
 			{
 				foreach (var source in moduleSourceScope.sourceFiles)
 				{
-					Console.WriteLine($"    `{source.path}`");
+					Console.Write("- ");
+					Console.WriteLine(source.path);
 
 					var parser = new Parser(source);
 					while (!parser.isDone)
@@ -300,7 +300,7 @@ public class Compiler
 
 	// ---
 
-	private static void resolve()
+	public static void resolve()
 	{
 		Console.WriteLine();
 		Console.WriteLine("...RESOLVING (STRUCTURE)...");
@@ -324,6 +324,12 @@ public class Compiler
 
 	public static void build(Language language, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel = true)
 	{
+		//if (!writeFiles && !buildFiles)
+		//{
+		//	Console.WriteLine("--- Build skipped ---");
+		//	return;
+		//}
+
 		Console.WriteLine($"--- Build to {language} ---");
 
 		// Find cache directory path for language.
@@ -351,7 +357,13 @@ public class Compiler
 			// Sort used modules.
 			foreach (var module in modulesList)
 			{
-				module.sortUsed();
+				Console.Write("--- SORT ");
+				module.nameToken.write();
+				Console.WriteLine(" ---");
+
+				//module.sortUsed_Quick();
+				module.sortUsed_Insertion();
+				//module.sortUsed_Bubble();
 			}
 
 			// Print out all modules being built.

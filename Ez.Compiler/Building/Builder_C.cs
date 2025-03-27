@@ -22,7 +22,7 @@ public class Builder_C : Builder
 		{
 			foreach (var typeDefine in moduleScope.typeDefines)
 			{
-				if (typeDefine.getExternAttribute() != null) continue;
+				if (typeDefine.getAttribute<ExternAttribute>() != null) continue;
 
 				var outputTypeName = typeDefine.nameToken.toText();
 				var outputTypePath = Path.Combine(cachePath, $"{outputFileName}_{outputTypeName}.h");
@@ -55,7 +55,7 @@ public class Builder_C : Builder
 					// Write used types as C typedefs.
 					foreach (var typeDefine in module.usedTypeDefines)
 					{
-						if (typeDefine.getExternAttribute() != null) continue; // Skip externs.
+						if (typeDefine.getAttribute<ExternAttribute>() != null) continue; // Skip externs.
 
 						this.writer.WriteLine();
 						this.writer.Write("typedef struct ");
@@ -70,7 +70,7 @@ public class Builder_C : Builder
 					// Write used type as C structures.
 					foreach (var typeDefine in module.usedTypeDefines)
 					{
-						if (typeDefine.getExternAttribute() != null) continue; // Skip externs.
+						if (typeDefine.getAttribute<ExternAttribute>() != null) continue; // Skip externs.
 
 						this.writer.WriteLine();
 						this.writer.Write("#include \"");
@@ -86,7 +86,7 @@ public class Builder_C : Builder
 				{
 					foreach (var funcDefine in module.usedFuncDefines)
 					{
-						if (funcDefine.getExternAttribute() != null) continue; // Skip externs.
+						if (funcDefine.getAttribute<ExternAttribute>() != null) continue; // Skip externs.
 
 						this.writer.WriteLine();
 						this.writeFuncDefine(funcDefine, 0);
@@ -102,7 +102,7 @@ public class Builder_C : Builder
 					{
 						if (varDefine.meToken != null) continue;
 						if (varDefine.ownModule != module) continue;
-						if (varDefine.getExternAttribute() != null) continue; // Skip externs.
+						if (varDefine.getAttribute<ExternAttribute>() != null) continue; // Skip externs.
 
 						this.writer.WriteLine();
 						this.writer.Write("extern ");
@@ -191,18 +191,35 @@ public class Builder_C : Builder
 		}
 		else
 		{
-			if (scope.nodes.Count > 0)
+			//if (scope.nodes.Count <= 0) this.writer.Write(" {}");
+
+			this.writer.Write(" {");
+
+			// Special constructor injection ---------------------------------------------------------------- //
+			if (scope.owner is FuncDefine funcDefine && funcDefine.keyToken?.kind == Token.Kind.InitKeyword && funcDefine.typeNode != null)
 			{
-				this.writer.Write(" {");
-				this.writeScopeNodes(scope, tabCount);
 				this.writer.WriteLine();
-				this.writeTabs(tabCount);
-				this.writer.Write('}');
+				this.writeTabs(tabCount + 1);
+				this.writeTypeNode(funcDefine.typeNode);
+				this.writer.Write(" me = malloc(sizeof(");
+				this.writeTypeNode(funcDefine.typeNode);
+				this.writer.Write("));");
+
+				this.writeScopeNodes(scope, tabCount);
+
+				this.writer.WriteLine();
+				this.writeTabs(tabCount + 1);
+				this.writer.Write("return me;");
 			}
+			// ---------------------------------------------------------------------------------------------- //
 			else
 			{
-				this.writer.Write(" {}");
+				this.writeScopeNodes(scope, tabCount);
 			}
+
+			this.writer.WriteLine();
+			this.writeTabs(tabCount);
+			this.writer.Write('}');
 		}
 	}
 
@@ -293,7 +310,7 @@ public class Builder_C : Builder
 
 	public override void writeFuncDefine(FuncDefine funcDef, int tabCount)
 	{
-		var defineExtern = funcDef.getExternAttribute();
+		var defineExtern = funcDef.getAttribute<ExternAttribute>();
 		if (defineExtern != null) return;
 
 		// Type
@@ -404,19 +421,17 @@ public class Builder_C : Builder
 			return;
 		}
 
-		if (name.define is NamedNode named)
+		var externAttr = name.define.getAttribute<ExternAttribute>();
+		if (externAttr != null)
 		{
-			var externAttr = named.getExternAttribute();
-			if (externAttr != null)
-			{
-				this.writeExtern(externAttr);
-				return;
-			}
+			this.writeExtern(externAttr);
+			return;
 		}
 
-		if (name.define is VarDefine nameVarDefine && !nameVarDefine.isGlobal())
+		if (name.define is VarDefine nameVarDefine)
 		{
-			this.writeToken(name.define.nameToken);
+			if (!nameVarDefine.isGlobal()) this.writeToken(name.define.nameToken);
+			else this.writePath(nameVarDefine);
 		}
 		else if (name.define is FuncDefine nameFuncDefine)
 		{
@@ -471,38 +486,60 @@ public class Builder_C : Builder
 		}
 	}
 
-
-
 	public override void writeCall(Call call)
 	{
-		// Node
+		if (call.funcDefine == null)
+		{
+			this.writer.Write("`ERROR()`");
+			return;
+		}
+
+		var funcExtern = call.funcDefine.getAttribute<ExternAttribute>();
+		if (funcExtern != null)
+		{
+			this.writeExtern(funcExtern);
+		}
+		else
+		{
+			this.writePath(call.funcDefine);
+		}
+
+		// Me Node
+		Node? operNodeA;
 		bool isOperAMember;
 		bool isOperAVariable;
 		bool isOperAParameter;
 
-		var oper = call.node as Operator;
-		if (oper != null)
+		if (call.node is TypeName typeName)
 		{
-			this.writeNode(oper.nodeB);
+			isOperAVariable = false;
+			isOperAParameter = false;
+			isOperAMember = false;
+			operNodeA = null;
+		}
+		else if (call.node is Operator oper)
+		{
 			if (oper.nodeA is Name operNameA)
 			{
 				isOperAVariable = operNameA.define is VarDefine;
 				isOperAParameter = operNameA.define is Parameter;
 				isOperAMember = isOperAVariable || isOperAParameter;
+				operNodeA = oper.nodeA;
 			}
 			else
 			{
 				isOperAVariable = false;
 				isOperAParameter = false;
 				isOperAMember = false;
+				operNodeA = null;
 			}
 		}
 		else
 		{
-			this.writeNode(call.node);
 			isOperAVariable = false;
 			isOperAParameter = false;
 			isOperAMember = false;
+			operNodeA = null;
 		}
 
 		// Arguments
@@ -511,7 +548,7 @@ public class Builder_C : Builder
 		if (isOperAMember)
 		{
 			if (isOperAVariable) this.writer.Write('&'); // HACK: Since `me` is always a pointer right now.. TODO: Detect parameter is pointer and write accordingly.
-			this.writeNode(oper.nodeA);
+			if (operNodeA != null) this.writeNode(operNodeA);
 		}
 
 		if (call.arguments != null && call.funcDefine != null && call.funcDefine.parameters != null)

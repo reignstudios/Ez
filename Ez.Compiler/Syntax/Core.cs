@@ -10,8 +10,8 @@ public abstract class Node
 {
 	public Node() {}
 
-	public abstract void resolveStructure(Module? ownModule, Scope? scope, bool findName = false);
-	public abstract void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope);
+	public abstract void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false);
+	public abstract void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope);
 
 	public Name? asName()
 	{
@@ -77,19 +77,26 @@ public class Name : Node
 		this.token = token;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false)
 	{
-		//if (findName) this.resolveStatements(ownModule, scope, null);
+		//if (findName) this.resolveStatements(ownModule, ownScope, null);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
 		this.token.write();
 
-		var s = (subScope == null) ? scope : subScope;
+		if (ownModule == null)
+		{
+			Console.Write(" <-- FAIL: No owning Module. Line ");
+			Console.WriteLine(this.token.line);
+			return;
+		}
+
+		var s = (subScope == null) ? ownScope : subScope;
 		if (s == null)
 		{
-			Console.Write(" <-- FAIL: Scope is null. Line ");
+			Console.Write(" <-- FAIL: No owning Scope. Line ");
 			Console.WriteLine(this.token.line);
 			return;
 		}
@@ -98,39 +105,33 @@ public class Name : Node
 		{
 			case Token.Kind.MeKeyword:
 				this.define = s.findMeDefine();
+				if (this.define == null) Console.Write(" <-- ERROR - Failed to resolve Name: Can't find me token");
 				break;
 
 			case Token.Kind.LowerCaseWord:
 			case Token.Kind.UpperCaseWord:
 				this.define = s.findNameDefine(this, subScope == null);
+				if (this.define == null) Console.Write(" <-- ERROR - Failed to resolve Name: Can't find name token");
 				break;
 
 			default:
-				Console.Write("ERROR - Failed ot resolve Name: Invalid name token `");
+				Console.Write(" <-- ERROR - Failed ot resolve Name: Invalid name token `");
 				this.token.write();
-				Console.WriteLine("`");
+				Console.Write("`");
 				break;
 		}
 
-		if (this.define != null)
-		{
-			if (ownModule == null)
-			{
-				Console.Write(" <-- FAIL: No owning module. Line ");
-				Console.Write(this.token.line);
-			}
-			else
-			{
-				if (this.define is TypeDefine typeDefine) ownModule.addUsedTypeDefine(typeDefine);
-				else if (this.define is FuncDefine funcDefine) ownModule.addUsedFuncDefine(funcDefine);
-				else if (this.define is VarDefine varDefine && varDefine.isGlobal()) ownModule.addUsedVarDefine(varDefine); // NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
-			}
-		}
-		else
+		if (this.define == null)
 		{
 			Console.Write(" <-- FAIL: Line ");
-			Console.Write(this.token.line);
+			Console.WriteLine(this.token.line);
+			return;
 		}
+
+		// Add to used types.
+		if (this.define is TypeDefine typeDefine) ownModule.addUsedTypeDefine(typeDefine);
+		else if (this.define is FuncDefine funcDefine) ownModule.addUsedFuncDefine(funcDefine);
+		else if (this.define is VarDefine varDefine && varDefine.isGlobal()) ownModule.addUsedVarDefine(varDefine); // NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
 
 		Console.WriteLine();
 	}
@@ -224,28 +225,28 @@ public abstract class GenericName : Name
 		this.generics = generics;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false)
 	{
-		base.resolveStructure(ownModule, scope, findName);
+		base.resolveStructure(ownModule, ownScope, findName);
 
 		if (this.generics != null)
 		{
 			foreach (var generic in this.generics)
 			{
-				generic.resolveStructure(ownModule, scope, true);
+				generic.resolveStructure(ownModule, ownScope, true);
 			}
 		}
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
-		base.resolveStatements(ownModule, scope, subScope);
+		base.resolveStatements(ownModule, ownScope, subScope);
 
 		if (this.generics != null)
 		{
 			foreach (var generic in this.generics)
 			{
-				generic.resolveStatements(ownModule, scope, subScope);
+				generic.resolveStatements(ownModule, ownScope, subScope);
 			}
 		}
 	}
@@ -300,7 +301,7 @@ public class Call : Node
 		this.arguments = arguments;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false)
 	{
 		// NOTE: We EXPLICITLY IGNORE calling `base.resolveStructure()` here BECAUSE calls aren't evaluated during structure resovle.
 		// TODO: In the future we WILL need to detect if the node is a `func` lambda parameter.
@@ -310,42 +311,53 @@ public class Call : Node
 		{
 			foreach (var argument in this.arguments)
 			{
-				argument.resolveStructure(ownModule, scope);
+				argument.resolveStructure(ownModule, ownScope);
 			}
 		}
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
-		this.node.resolveStatements(ownModule, scope, subScope);
-		this.funcDefine = this.nodeAsFuncDefine();
+		this.node.resolveStatements(ownModule, ownScope, subScope);
+		this.resolveFuncDefine(ownModule);
 
 		if (this.arguments != null)
 		{
 			foreach (var argument in this.arguments)
 			{
-				argument.resolveStatements(ownModule, scope, null);
+				argument.resolveStatements(ownModule, ownScope, null);
 			}
 		}
 	}
 
-	private FuncDefine? nodeAsFuncDefine()
+	private void resolveFuncDefine(Module? ownModule)
 	{
 		var name = this.node.asName();
 		if (name == null)
 		{
 			Console.WriteLine("ERROR - Failed to get FuncDefine from Call node: Node is not Name.");
-			return null;
+			return;
 		}
 
-		var funcDefine = name.define as FuncDefine;
-		if (funcDefine == null)
+		if (name.define == null)
 		{
-			Console.WriteLine("ERROR - Failed to get FuncDefine from Call node: Func is null.");
-			return null;
+			Console.WriteLine($"ERROR - Failed to get FuncDefine from Call node: Name define is null.'");
+			return;
 		}
 
-		return funcDefine;
+		if (name.define is FuncDefine funcDefine)
+		{
+			this.funcDefine = funcDefine;
+		}
+		else if (name.define is TypeDefine typeDefine)
+		{
+			this.funcDefine = typeDefine.findFuncDefine(this, true);
+			if (this.funcDefine != null) ownModule?.addUsedFuncDefine(this.funcDefine);
+		}
+		else
+		{
+			Console.WriteLine($"ERROR - Failed to get FuncDefine from Call node: Func is unexpected name define - '{name.define.GetType()}'");
+		}
 	}
 }
 
@@ -353,51 +365,69 @@ public class Call : Node
 
 public abstract class ScopedNode : Node
 {
-	public Module? ownModule;
-	public KeyDefine? ownDefine;
-	public Scope? scope; // !
+	public Module? ownModule; // !
+	public KeyDefine? ownDefine; // !
+	public Scope? ownScope; // !
 
-	public ScopedNode(Module? ownModule, KeyDefine? ownDefine, Scope? scope) : base()
+	public ScopedNode(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope) : base()
 	{
 		this.ownModule = ownModule;
 		this.ownDefine = ownDefine;
-		this.scope = scope;
+		this.ownScope = ownScope;
 	}
 }
 
-public abstract class NamedNode : ScopedNode
+public abstract class AttributedNode : ScopedNode
 {
-	public Token? meToken;
-	public Token nameToken;
 	public List<Attribute>? attributes;
 
-	public NamedNode(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Token? meToken, Token nameToken, List<Attribute>? attributes) : base(ownModule, ownDefine, scope)
+	public AttributedNode(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, List<Attribute>? attributes) : base(ownModule, ownDefine, ownScope)
 	{
-		this.meToken = meToken;
-		this.nameToken = nameToken;
 		this.attributes = attributes;
 	}
 
-	public bool isGlobal()
-	{
-		return
-			(this.meToken == null) &&
-			(this.ownDefine is not FuncDefine);
-	}
-
-	public ExternAttribute? getExternAttribute()
+	public T? getAttribute<T>() where T : Attribute
 	{
 		if (this.attributes == null) return null;
 
 		foreach (var attribute in this.attributes)
 		{
-			if (attribute is ExternAttribute externAttr) return externAttr;
+			if (attribute is T externAttr) return externAttr;
 		}
 
 		return null;
 	}
 
 	// TODO: Need to resolve `attributes` here in the future (when Custom Attributes are a thing).
+}
+
+public abstract class NamedNode : AttributedNode
+{
+	public Token? meToken;
+	public Token nameToken;
+
+	public NamedNode(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token? meToken,
+		Token nameToken,
+		List<Attribute>?
+		attributes
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		attributes
+	) {
+		this.meToken = meToken;
+		this.nameToken = nameToken;
+	}
+
+	public bool isGlobal()
+	{
+		return (this.meToken == null) && (this.ownDefine is not FuncDefine);
+	}
 }
 
 public abstract class TypedNode : NamedNode
@@ -409,7 +439,7 @@ public abstract class TypedNode : NamedNode
 	public TypedNode(
 		Module? ownModule,
 		KeyDefine? ownDefine,
-		Scope? scope,
+		Scope? ownScope,
 		Token? meToken,
 		Token nameToken,
 		Node? typeNode,
@@ -418,7 +448,7 @@ public abstract class TypedNode : NamedNode
 	) : base(
 		ownModule,
 		ownDefine,
-		scope,
+		ownScope,
 		meToken,
 		nameToken,
 		attributes)
@@ -427,17 +457,17 @@ public abstract class TypedNode : NamedNode
 		this.assignment = assignment;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false)
 	{
-		this.typeNode?.resolveStructure(ownModule, scope, true);
-		this.assignment?.resolveStructure(ownModule, scope);
+		this.typeNode?.resolveStructure(ownModule, ownScope, true);
+		this.assignment?.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
-		this.typeNode?.resolveStatements(ownModule, scope, null);
+		this.typeNode?.resolveStatements(ownModule, ownScope, null);
 		this.typeDefine = this.typeNodeAsTypeDefine();
-		this.assignment?.resolveStatements(ownModule, scope, null);
+		this.assignment?.resolveStatements(ownModule, ownScope, null);
 	}
 
 	private TypeDefine? typeNodeAsTypeDefine()

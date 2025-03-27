@@ -15,43 +15,43 @@ public class Operator : Node
 		this.nodeB = nodeB;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false)
 	{
-		this.nodeA.resolveStructure(ownModule, scope);
-		this.nodeB.resolveStructure(ownModule, scope);
+		this.nodeA.resolveStructure(ownModule, ownScope);
+		this.nodeB.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope = null)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope = null)
 	{
-		this.nodeA.resolveStatements(ownModule, scope, null);
+		this.nodeA.resolveStatements(ownModule, ownScope, null);
 
 		if (this.token.kind == Token.Kind.DotOperator)
 		{
-			this.resolveStatementsAfterDot(ownModule, scope);
+			this.resolveStatementsAfterDot(ownModule, ownScope);
 		}
 		else
 		{
-			this.nodeB.resolveStatements(ownModule, scope, null);
+			this.nodeB.resolveStatements(ownModule, ownScope, null);
 		}
 	}
 
-	private void resolveStatementsAfterDot(Module? ownModule, Scope? scope)
+	private void resolveStatementsAfterDot(Module? ownModule, Scope? ownScope)
 	{
-		var name = this.nodeA as Name;
+		var name = this.nodeA.asName();
 		if (name == null)
 		{
-			Console.WriteLine("ERROR - Node in sequence is invalid type.");
+			Console.WriteLine("ERROR - Node after dot operator is invalid type.");
 			return;
 		}
 
 		if (name.define == null)
 		{
-			Console.Write("ERROR - Node in sequence has null define: '");
+			Console.Write("ERROR - Node after dot operator has null define: '");
 			name.token.write();
 			Console.WriteLine("'");
 			return;
 		}
 
-		this.nodeB.resolveStatements(ownModule, scope, name.getDefineScope());
+		this.nodeB.resolveStatements(ownModule, ownScope, name.getDefineScope());
 	}
 }

@@ -13,10 +13,18 @@ func main()
 	var finalValue Number = Enemy.getValue() - playerValue
 	IO.write("Final value: %f\n", finalValue)
 	
-	var thing Test.Thing
 	var packet Enemy.Packet
 	packet.value = finalValue + 3.0
+	
+	Test.Thing.setBlah("Blah blah")
+	IO.print(Test.Thing.blah)
+	
+	var thingName Text = "THING"
+	var thing Test.Thing = Test.Thing(thingName, packet)
+	IO.print(thing.name)
+	
 	Test.printPacket(packet)
+	Test.printPacket(thing.packet)
 }
 
 func test()
@@ -26,10 +34,23 @@ func test()
 
 module Test
 {
+	func test() { IO.print("Test TEST") }
+	func test2(t Thing, t2 Thing2) { }
+	
 	object Thing
 	{
+		var blah Text
 		var me.name Text
 		var me.packet Enemy.Packet
+		
+		init(name Text, packet Enemy.Packet) {
+			me.name = name
+			me.packet = packet
+		}
+		
+		func setBlah(b Text) {
+			blah = b
+		}
 	}
 	
 	object Thing2
@@ -37,9 +58,6 @@ module Test
 		var me.value Number
 		var me.thing Thing
 	}
-	
-	func test() { IO.print("Test TEST") }
-	func test2(t Thing, t2 Thing2) { }
 	
 	func printPacket(p Enemy.Packet*)
 	{

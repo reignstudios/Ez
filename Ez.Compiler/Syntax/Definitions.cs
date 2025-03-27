@@ -1,15 +1,15 @@
 ﻿namespace Ez;
 
+using System;
 using System.Linq;
 using System.Collections.Generic;
-using System;
 
 // ---
 
 public abstract class Definition
 {
-	public abstract void resolveStructure(Module? ownModule, Scope? scope, bool findName = true);
-	public abstract void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope);
+	public abstract void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = true);
+	public abstract void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope);
 }
 
 public class Assignment : Definition
@@ -23,14 +23,14 @@ public class Assignment : Definition
 		this.node = node;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = true)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = true)
 	{
-		node.resolveStructure(ownModule, scope);
+		node.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
-		node.resolveStatements(ownModule, scope, null);
+		node.resolveStatements(ownModule, ownScope, null);
 	}
 }
 
@@ -95,11 +95,11 @@ public class Scope : Definition
 
 	// ---
 
-	public NamedNode? ownerNamed()
-	{
-		if (this.owner is NamedNode namedDefine) return namedDefine;
-		return null;
-	}
+	//public NamedNode? ownerNamed()
+	//{
+	//	if (this.owner is NamedNode namedDefine) return namedDefine;
+	//	return null;
+	//}
 
 	// ---
 
@@ -109,15 +109,15 @@ public class Scope : Definition
 		{
 			return typeDefine;
 		}
-		//else// if (this.scope == null)
+		//else// if (this.ownScope == null)
 		//{
 		//	Console.WriteLine(" <--- WTF");
 		//	if (this.owner is NamedDefine nd) nd.nameToken.write();
 		//}
 
 		// Recurse upward if not found here.
-		//return this.scope?.findMeDefine();
-		return this.owner?.scope?.findMeDefine();
+		//return this.ownScope?.findMeDefine();
+		return this.owner?.ownScope?.findMeDefine();
 	}
 
 	public NamedNode? findNameDefine(Name name, bool lookUp = false)
@@ -207,9 +207,9 @@ public class Scope : Definition
 		{
 			if (this.owner == null) return result;
 			if (this.owner is Package) return result;
-			if (this.owner.scope == null) return result;
+			if (this.owner.ownScope == null) return result;
 			//return this.scope.findNameDefine(name, lookUp);
-			return this.owner.scope.findNameDefine(name, lookUp);
+			return this.owner.ownScope.findNameDefine(name, lookUp);
 		}
 
 		return result;
@@ -245,7 +245,7 @@ public class Scope : Definition
 
 	// ---
 
-	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = true)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = true)
 	{
 		// Resolve use defines first so all other nodes can search through them.
 		if (this.useDefines != null)
@@ -257,7 +257,7 @@ public class Scope : Definition
 		foreach (var node in this.nodes) node.resolveStructure(ownModule, this);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
 		// NOTE: Pass in self as scope instead of incoming parameter.
 		foreach (var node in this.nodes) node.resolveStatements(ownModule, this, null);

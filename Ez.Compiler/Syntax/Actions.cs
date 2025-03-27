@@ -6,8 +6,16 @@ public abstract class KeyAction : ScopedNode
 {
 	public Token keyToken;
 
-	public KeyAction(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Token keyToken) : base(ownModule, ownDefine, scope)
-	{
+	public KeyAction(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token keyToken
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope
+	) {
 		this.keyToken = keyToken;
 	}
 }
@@ -18,19 +26,29 @@ public class ReturnAction : KeyAction
 {
 	public Node? result;
 
-	public ReturnAction(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Token keyToken, Node? result) : base(ownModule, ownDefine, scope, keyToken)
-	{
+	public ReturnAction(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token keyToken,
+		Node? result
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		keyToken
+	) {
 		this.result = result;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = true)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = true)
 	{
-		this.result?.resolveStructure(ownModule, scope);
+		this.result?.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
-		this.result?.resolveStatements(ownModule, scope, null);
+		this.result?.resolveStatements(ownModule, ownScope, null);
 	}
 }
 
@@ -41,33 +59,70 @@ public abstract class BranchAction : KeyAction
 	public Node? condition;
 	public LocalScope definition;
 
-	public BranchAction(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Token keyToken, Node? condition, LocalScope definition) : base(ownModule, ownDefine, scope, keyToken)
-	{
+	public BranchAction(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token keyToken,
+		Node? condition,
+		LocalScope definition
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		keyToken
+	) {
 		this.condition = condition;
 		this.definition = definition;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = true)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = true)
 	{
-		this.condition?.resolveStructure(ownModule, scope);
-		this.definition.resolveStructure(ownModule, scope);
+		this.condition?.resolveStructure(ownModule, ownScope);
+		this.definition.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
-		this.condition?.resolveStatements(ownModule, scope, null);
-		this.definition.resolveStatements(ownModule, scope, null);
+		this.condition?.resolveStatements(ownModule, ownScope, null);
+		this.definition.resolveStatements(ownModule, ownScope, null);
 	}
 }
 
 public class IfAction : BranchAction
 {
-	public IfAction(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Token keyToken, Node? condition, LocalScope definition) : base(ownModule, ownDefine, scope, keyToken, condition, definition)
-	{}
+	public IfAction(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token keyToken,
+		Node? condition,
+		LocalScope definition
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		keyToken,
+		condition,
+		definition
+	) {}
 }
 
 public class ElseAction : BranchAction
 {
-	public ElseAction(Module? ownModule, KeyDefine? ownDefine, Scope? scope, Token keyToken, Node? condition, LocalScope definition) : base(ownModule, ownDefine, scope, keyToken, condition, definition)
-	{}
+	public ElseAction(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token keyToken,
+		Node? condition,
+		LocalScope definition
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		keyToken,
+		condition,
+		definition
+	) {}
 }

@@ -118,21 +118,49 @@ public class UseDefine : Node
 		return defineB;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false) {}
-	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope) {}
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false) {}
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope) {}
 }
 
 // ---
 
-public abstract class KeyDefine : NamedNode
+public abstract class DefDefine : NamedNode
+{
+	public Definition? definition;
+
+	public DefDefine(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token? meToken,
+		Token nameToken,
+		List<Attribute>? attributes
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		meToken,
+		nameToken,
+		attributes
+	) {}
+
+	public void setDefinition(Definition? definition)
+	{
+		this.definition = definition;
+		if (definition is Scope defScope) defScope.owner = this;
+	}
+}
+
+// ---
+
+public abstract class KeyDefine : DefDefine
 {
 	public Token? keyToken;
-	public Definition? definition;
 
 	public KeyDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
-		Scope? scope,
+		Scope? ownScope,
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
@@ -140,7 +168,7 @@ public abstract class KeyDefine : NamedNode
 	) : base(
 		ownModule,
 		ownDefine,
-		scope,
+		ownScope,
 		meToken,
 		nameToken,
 		attributes
@@ -148,22 +176,16 @@ public abstract class KeyDefine : NamedNode
 		this.keyToken = keyToken;
 	}
 
-	public void setDefinition(Definition? definition)
-	{
-		this.definition = definition;
-		if (definition is Scope defScope) defScope.owner = this;
-	}
-
-	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false)
 	{
 		//base.resolveStructure(ownModule, scope);
-		this.definition?.resolveStructure(ownModule, scope);
+		this.definition?.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
 		//base.resolveStatements(ownModule, scope, null);
-		this.definition?.resolveStatements(ownModule, scope, null);
+		this.definition?.resolveStatements(ownModule, ownScope, null);
 	}
 }
 
@@ -172,7 +194,7 @@ public class Module : KeyDefine
 	public Module(
 		Module? ownModule,
 		KeyDefine? ownDefine,
-		Scope? scope,
+		Scope? ownScope,
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
@@ -180,29 +202,29 @@ public class Module : KeyDefine
 	) : base(
 		ownModule,
 		ownDefine,
-		scope,
+		ownScope,
 		keyToken,
 		meToken,
 		nameToken,
 		attributes
 	) {}
 
-	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = false)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false)
 	{
 		Console.Write(".. RESOLVE MODULE STRUCTURE: ");
 		this.nameToken.write();
 		Console.WriteLine(" ..");
 
-		base.resolveStructure(this, scope);
+		base.resolveStructure(this, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
 		Console.Write(".. RESOLVE MODULE STATEMENTS: ");
 		this.nameToken.write();
 		Console.WriteLine(" ..");
 
-		base.resolveStatements(this, scope, null);
+		base.resolveStatements(this, ownScope, null);
 	}
 
 	// ---
@@ -230,37 +252,7 @@ public class Module : KeyDefine
 		if (!this.usedVarDefines.Contains(varDefine)) this.usedVarDefines.Add(varDefine);
 	}
 
-	public void sortUsed()
-	{
-		static bool sortVars(VarDefine v, TypeDefine t)
-		{
-			if (v.meToken == null) return false;
-			if (v.typeNode == null) return false;
-
-			var typeName = TypeName.fromTypeNode(v.typeNode);
-
-			return
-				typeName != null &&
-				typeName.define == t &&
-				typeName.typeMarkToken == null;
-		}
-
-		if (this.usedTypeDefines != null)
-		{
-			this.usedTypeDefines.Sort((a, b) =>
-			{
-				var aScope = a.definition as Scope;
-				var bScope = b.definition as Scope;
-
-				var isAInB = bScope?.varDefines?.Find(v => sortVars(v, a));
-				var isBInA = aScope?.varDefines?.Find(v => sortVars(v, b));
-
-				if (isAInB != null && isBInA == null) return -1;
-				if (isAInB == null && isBInA != null) return 1;
-				return 0;
-			});
-		}
-	}
+	// ---
 
 	public string textPath(char separator = '.')
 	{
@@ -286,6 +278,139 @@ public class Module : KeyDefine
 		result += this.nameToken.toText();
 		return result;
 	}
+
+	// ---
+
+	private static void printSortComparison(TypeDefine a, TypeDefine b, VarDefine? bInA, VarDefine? aInB)
+	{
+		Console.Write("SORT - ");
+		a.nameToken.write();
+		Console.Write(" vs ");
+		b.nameToken.write();
+		Console.Write(" -- ");
+		Console.Write(bInA != null);
+		Console.Write(" : ");
+		Console.Write(aInB != null);
+		Console.WriteLine();
+	}
+
+	private static bool varIsLocalOfType(VarDefine v, TypeDefine t)
+	{
+		if (v.meToken == null) return false;
+		if (v.typeNode == null) return false;
+
+		var typeName = TypeName.fromTypeNode(v.typeNode);
+
+		return
+			typeName != null &&
+			typeName.define == t &&
+			typeName.typeMarkToken == null;
+	}
+
+	public void sortUsed_Quick()
+	{
+		if (this.usedTypeDefines == null) return;
+
+		// NOTE: This version has a BUG because List.Sort() is a QuickSort algo and
+		// therefor will NOT always compare every item in the list to every other (instead
+		// assuming that `C < A` if `B < A` and `C < B` which allows it to skip numeric items).
+
+		this.usedTypeDefines.Sort((a, b) =>
+		{
+			var aScope = a.definition as Scope;
+			var bScope = b.definition as Scope;
+
+			var bInA = aScope?.varDefines?.Find(v => varIsLocalOfType(v, b));
+			var aInB = bScope?.varDefines?.Find(v => varIsLocalOfType(v, a));
+
+			printSortComparison(a, b, bInA, aInB);
+
+			//if (aInB == null && bInA != null) return 1;
+			//if (aInB != null && bInA == null) return -1;
+			//return 0;
+
+			if (bInA != null) return 1;
+			if (aInB != null) return -1;
+			return 0;
+		});
+	}
+
+	public void sortUsed_Insertion()
+	{
+		if (this.usedTypeDefines == null) return;
+
+		for (int i = 1; i < this.usedTypeDefines.Count; i++)
+		{
+			int j = i - 1;
+
+			var a = this.usedTypeDefines[i];
+			var aScope = a.definition as Scope;
+
+			while (j >= 0)
+			{
+				var b = this.usedTypeDefines[j];
+				var bScope = b.definition as Scope;
+
+				var bInA = aScope?.varDefines?.Find(v => varIsLocalOfType(v, b));
+				var aInB = bScope?.varDefines?.Find(v => varIsLocalOfType(v, a));
+
+				printSortComparison(a, b, bInA, aInB);
+
+				if (bInA != null) break;
+				//if (aInB != null) break;
+
+				this.usedTypeDefines[j + 1] = b;
+				j--;
+			}
+
+			this.usedTypeDefines[j + 1] = a;
+		}
+	}
+
+	public void sortUsed_Bubble()
+	{
+		if (this.usedTypeDefines == null) return;
+
+		int n = this.usedTypeDefines.Count;
+
+		for (int i = 0; i < n; i++)
+		{
+			for (int j = 0; j < n; j++)
+			{
+				if (i == j) continue; // Skip self-comparison.
+
+				var a = this.usedTypeDefines[i];
+				var b = this.usedTypeDefines[j];
+
+				var aScope = a.definition as Scope;
+				var bScope = b.definition as Scope;
+
+				var bInA = aScope?.varDefines?.Find(v => varIsLocalOfType(v, b));
+				var aInB = bScope?.varDefines?.Find(v => varIsLocalOfType(v, a));
+
+				printSortComparison(a, b, bInA, aInB);
+
+				if (bInA != null) // B in A
+				{
+					if (j > i) // Swap B is after A (j > i).
+					{
+						this.usedTypeDefines[i] = b;
+						this.usedTypeDefines[j] = a;
+						break;
+					}
+				}
+				else if (aInB != null) // A in B
+				{
+					if (j < i) // Swap if A is after B (j < i).
+					{
+						this.usedTypeDefines[i] = b;
+						this.usedTypeDefines[j] = a;
+						break;
+					}
+				}
+			}
+		}
+	}
 }
 
 public class TypeDefine : KeyDefine
@@ -293,7 +418,7 @@ public class TypeDefine : KeyDefine
 	public TypeDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
-		Scope? scope,
+		Scope? ownScope,
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
@@ -301,12 +426,30 @@ public class TypeDefine : KeyDefine
 	) : base(
 		ownModule,
 		ownDefine,
-		scope,
+		ownScope,
 		keyToken,
 		meToken,
 		nameToken,
 		attributes
 	) {}
+
+	public FuncDefine? findFuncDefine(Call call, bool isInit = false)
+	{
+		if (this.definition is Scope scope && scope.funcDefines != null)
+		{
+			foreach (var funcDefine in scope.funcDefines)
+			{
+				if (isInit && funcDefine.keyToken?.kind != Token.Kind.InitKeyword) continue;
+				//if (funcDefine.nameToken.kind != Token.Kind.MeKeyword) continue;
+				//if (funcDefine.nameToken.kind != Token.Kind.UpperCaseWord) continue;
+				if (funcDefine.hasMatchingParameters(call)) return funcDefine;
+				//return funcDefine;
+			}
+		}
+
+		Console.WriteLine("ERROR - Failed to find function.");
+		return null;
+	}
 }
 
 public class FuncDefine : KeyDefine
@@ -317,7 +460,7 @@ public class FuncDefine : KeyDefine
 	public FuncDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
-		Scope? scope,
+		Scope? ownScope,
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
@@ -327,44 +470,81 @@ public class FuncDefine : KeyDefine
 	) : base(
 		ownModule,
 		ownDefine,
-		scope,
+		ownScope,
 		keyToken,
 		meToken,
 		nameToken,
 		attributes
 	) {
+		this.keyToken = keyToken;
 		this.parameters = parameters;
 		this.typeNode = typeNode;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? scope, bool findName = true)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = true)
 	{
 		if (this.parameters != null)
 		{
 			foreach (var param in this.parameters)
 			{
-				param.resolveStructure(ownModule, scope);
+				param.resolveStructure(ownModule, ownScope);
 			}
 		}
 
-		this.typeNode?.resolveStructure(ownModule, scope, true);
+		this.typeNode?.resolveStructure(ownModule, ownScope, true);
 
-		base.resolveStructure(ownModule, scope);
+		base.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? scope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
 		if (this.parameters != null)
 		{
 			foreach (var param in this.parameters)
 			{
-				param.resolveStatements(ownModule, scope, null);
+				param.resolveStatements(ownModule, ownScope, null);
 			}
 		}
 
-		this.typeNode?.resolveStatements(ownModule, scope, null);
+		this.typeNode?.resolveStatements(ownModule, ownScope, null);
 
-		base.resolveStatements(ownModule, scope, null);
+		base.resolveStatements(ownModule, ownScope, null);
+	}
+
+	public bool hasMatchingParameters(Call call)
+	{
+		Console.WriteLine("MATCHING ..");
+		if (this.parameters == null && call.arguments != null) return false;
+		if (this.parameters != null && call.arguments == null) return false;
+
+		if (this.parameters == null && call.arguments == null)
+		{
+			Console.WriteLine("MATCHING PARMS: NONE");
+			return true; // Match!
+		}
+
+		if (this.parameters != null && call.arguments != null)
+		{
+			if (this.parameters.Count != call.arguments.Count) return false;
+
+			for (int i = 0; i < this.parameters.Count; ++i)
+			{
+				var arg = call.arguments[i].asName();
+				var param = this.parameters[i];
+
+				if (arg == null) return false;
+				Console.Write("MATCHING TEST: ");
+				arg.define?.nameToken.write();
+				Console.Write(" : ");
+				param.typeDefine?.nameToken.write();
+				Console.Write(" ");
+				Console.WriteLine(arg.define == param.typeDefine);
+				if (arg.define != param.typeDefine) return false;
+			}
+		}
+
+		Console.WriteLine("MATCHING PARMS: SAME ARGS");
+		return true; // Match!
 	}
 }
 
@@ -377,7 +557,7 @@ public class VarDefine : TypedNode
 	public VarDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
-		Scope? scope,
+		Scope? ownScope,
 		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
@@ -387,7 +567,7 @@ public class VarDefine : TypedNode
 	) : base(
 		ownModule,
 		ownDefine,
-		scope,
+		ownScope,
 		meToken,
 		nameToken,
 		typeNode,
@@ -403,7 +583,7 @@ public class Parameter : TypedNode
 	public Parameter(
 		Module? ownModule,
 		KeyDefine? ownDefine,
-		Scope? scope,
+		Scope? ownScope,
 		Token? meToken,
 		Token nameToken,
 		Node? typeNode,
@@ -412,7 +592,7 @@ public class Parameter : TypedNode
 	) : base(
 		ownModule,
 		ownDefine,
-		scope,
+		ownScope,
 		meToken,
 		nameToken,
 		typeNode,

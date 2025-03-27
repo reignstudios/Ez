@@ -53,6 +53,8 @@ public abstract class Builder
 			this.writeToken(n.nameToken);
 		}
 
+		//var isConstructor = (named.nameToken.kind == Token.Kind.MeKeyword);
+
 		if (named.ownDefine != null && named.ownDefine is not Package)
 		{
 			writeFrom(named.ownDefine);
@@ -60,6 +62,8 @@ public abstract class Builder
 		}
 
 		if (named.meToken != null) writeMe();
+		//if (!isConstructor && named.meToken != null) writeMe(); // NOTE: Skip `me` keywords on constructors.
+
 		this.writeToken(named.nameToken);
 	}
 
@@ -134,10 +138,10 @@ public abstract class Builder
 		else if (node is ReturnAction returnAction) this.writeReturnAction(returnAction, tabCount);
 	}
 
-	public void writeScopeNodes(Scope scope, int tabCount)
+	public void writeScopeNodes(Scope ownScope, int tabCount)
 	{
 		tabCount++;
-		foreach (var node in scope.nodes)
+		foreach (var node in ownScope.nodes)
 		{
 			if (node is Module) continue; // Skip modules as they are recursively written to individual files.
 
@@ -149,11 +153,11 @@ public abstract class Builder
 		}
 	}
 
-	public void writeScopeTypeDefines(Scope scope, int tabCount)
+	public void writeScopeTypeDefines(Scope ownScope, int tabCount)
 	{
-		if (scope.typeDefines == null) return;
+		if (ownScope.typeDefines == null) return;
 
-		foreach (var typeDefine in scope.typeDefines)
+		foreach (var typeDefine in ownScope.typeDefines)
 		{
 			this.writer.WriteLine();
 			this.writeTabs(tabCount);
@@ -161,11 +165,11 @@ public abstract class Builder
 		}
 	}
 
-	public void writeScopeFuncDefines(Scope scope, int tabCount)
+	public void writeScopeFuncDefines(Scope ownScope, int tabCount)
 	{
-		if (scope.funcDefines == null) return;
+		if (ownScope.funcDefines == null) return;
 
-		foreach (var funcDefine in scope.funcDefines)
+		foreach (var funcDefine in ownScope.funcDefines)
 		{
 			this.writer.WriteLine();
 			this.writeTabs(tabCount);

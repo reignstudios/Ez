@@ -9,26 +9,45 @@ public enum BuildMode
 {
 	Default,
 	
-	Optimize1,
-	Optimize2,
-	Optimize3,
+	O1,
+	O2,
+	O3,
 
-	Release,
-	//Debugger
+	Fast,
+	Debug
 }
 
 public static class External_GCC
 {
+	private static readonly string C89 = "--std=c89";
+	private static readonly string C11 = "--std=c11";
+	private static readonly string C17 = "--std=c17";
+
+	private static readonly string O1Args = " -O1 -flto";
+	private static readonly string O2Args = " -O2 -flto";
+	private static readonly string O3Args = " -O3 -flto";
+	private static readonly string FastArgs = " -Ofast -flto -march=native -s";
+	private static readonly string DebugArgs = " -Og";
+
+	// NOTE - Look into the follow GCC args for Fast mode:
+	// -faggressive-loop-optimizations
+	// -favoid-store-forwarding
+	// -fearly-inlining
+	// -fmodulo-sched
+	// -fmodulo-sched-allow-regmoves
+	// -march=native
+
 	public static void buildModuleLibrary(string cachePath, Module module, BuildMode mode)
 	{
 		string arguments;
 		switch (mode)
 		{
 			//case BuildMode.Default: arguments = ""; break;
-			case BuildMode.Optimize1: arguments = "-O1 "; break;
-			case BuildMode.Optimize2: arguments = "-O2 "; break;
-			case BuildMode.Optimize3: arguments = "-O3 "; break;
-			case BuildMode.Release: arguments = "-O3 -flto -s "; break;
+			case BuildMode.O1: arguments = O1Args; break;
+			case BuildMode.O2: arguments = O2Args; break;
+			case BuildMode.O3: arguments = O3Args; break;
+			case BuildMode.Fast: arguments = FastArgs; break;
+			case BuildMode.Debug: arguments = DebugArgs; break;
 			default: arguments = ""; break;
 		}
 
@@ -41,7 +60,7 @@ public static class External_GCC
 			var processInfo = new ProcessStartInfo
 			{
 				FileName = "gcc",
-				Arguments = $"{arguments}{outputFilePathC}.c -c -o {outputFilePathC}.o",
+				Arguments = $"{C17}{arguments} {outputFilePathC}.c -c -o {outputFilePathC}.o",
 				UseShellExecute = false, // Required for redirecting output.
 				RedirectStandardOutput = true, // Capture the output.
 				RedirectStandardError = true,  // Capture errors.
@@ -95,10 +114,11 @@ public static class External_GCC
 		switch (mode)
 		{
 			//case BuildMode.Default: arguments = ""; break;
-			case BuildMode.Optimize1: arguments = "-O1 "; break;
-			case BuildMode.Optimize2: arguments = "-O2 "; break;
-			case BuildMode.Optimize3: arguments = "-O3 "; break;
-			case BuildMode.Release: arguments = "-O3 -flto -s "; break;
+			case BuildMode.O1: arguments = O1Args; break;
+			case BuildMode.O2: arguments = O2Args; break;
+			case BuildMode.O3: arguments = O3Args; break;
+			case BuildMode.Fast: arguments = FastArgs; break;
+			case BuildMode.Debug: arguments = DebugArgs; break;
 			default: arguments = ""; break;
 		}
 
@@ -108,7 +128,7 @@ public static class External_GCC
 			var processInfo = new ProcessStartInfo
 			{
 				FileName = "gcc",
-				Arguments = $"{arguments}{linkPaths} -o {outputPath}",
+				Arguments = $"{C17}{arguments} {linkPaths} -o {outputPath}",
 				UseShellExecute = false, // Required for redirecting output.
 				RedirectStandardOutput = true, // Capture the output.
 				RedirectStandardError = true,  // Capture errors.
