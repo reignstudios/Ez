@@ -8,7 +8,7 @@ using System.Collections.Generic;
 
 public abstract class Definition
 {
-	public abstract void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = true);
+	public abstract void resolveStructure(Module? ownModule, Scope? ownScope);
 	public abstract void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope);
 }
 
@@ -23,7 +23,7 @@ public class Assignment : Definition
 		this.node = node;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = true)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
 		node.resolveStructure(ownModule, ownScope);
 	}
@@ -120,7 +120,95 @@ public class Scope : Definition
 		return this.owner?.ownScope?.findMeDefine();
 	}
 
-	public NamedNode? findNameDefine(Name name, bool lookUp = false)
+	public Module? findModule(string moduleName)
+	{
+		if (this.modules == null)
+		{
+			Console.Write("ERROR - Failed to find Module: None - ");
+			Console.WriteLine(moduleName);
+			return null;
+		}
+
+		foreach (var module in this.modules)
+		{
+			if (module.nameToken.isText(moduleName))
+			{
+				return module;
+			}
+		}
+
+		Console.Write("ERROR - Failed to find Module: ");
+		Console.WriteLine(moduleName);
+		return null;
+	}
+
+	public TypeDefine? findTypeDefine(string typeName)
+	{
+		if (this.typeDefines == null)
+		{
+			Console.Write("ERROR - Failed to find TypeDefine: None - ");
+			Console.WriteLine(typeName);
+			return null;
+		}
+
+		foreach (var typeDefine in this.typeDefines)
+		{
+			if (typeDefine.nameToken.isText(typeName))
+			{
+				return typeDefine;
+			}
+		}
+
+		Console.Write("ERROR - Failed to find TypeDefine: ");
+		Console.WriteLine(typeName);
+		return null;
+	}
+
+	public FuncDefine? findFuncDefine(string funcName)
+	{
+		if (this.funcDefines == null)
+		{
+			Console.Write("ERROR - Failed to find FuncDefine: None - ");
+			Console.WriteLine(funcName);
+			return null;
+		}
+
+		foreach (var funcDefine in this.funcDefines)
+		{
+			if (funcDefine.nameToken.isText(funcName))
+			{
+				return funcDefine;
+			}
+		}
+
+		Console.Write("ERROR - Failed to find FuncDefine: ");
+		Console.WriteLine(funcName);
+		return null;
+	}
+
+	public VarDefine? findVarDefine(string varName)
+	{
+		if (this.varDefines == null)
+		{
+			Console.Write("ERROR - Failed to find VarDefine: None - ");
+			Console.WriteLine(varName);
+			return null;
+		}
+
+		foreach (var varDefine in this.varDefines)
+		{
+			if (varDefine.nameToken.isText(varName))
+			{
+				return varDefine;
+			}
+		}
+
+		Console.Write("ERROR - Failed to find VarDefine: ");
+		Console.WriteLine(varName);
+		return null;
+	}
+
+	public NamedNode? findNamedDefine(Name name, bool lookUp = false)
 	{
 		NamedNode? result = null;
 
@@ -196,7 +284,7 @@ public class Scope : Definition
 			{
 				if (useDefine.define != null && useDefine.define.definition is Scope useScope)
 				{
-					result = useScope.findNameDefine(name);
+					result = useScope.findNamedDefine(name);
 					if (result != null) break;
 				}
 			}
@@ -209,7 +297,7 @@ public class Scope : Definition
 			if (this.owner is Package) return result;
 			if (this.owner.ownScope == null) return result;
 			//return this.scope.findNameDefine(name, lookUp);
-			return this.owner.ownScope.findNameDefine(name, lookUp);
+			return this.owner.ownScope.findNamedDefine(name, lookUp);
 		}
 
 		return result;
@@ -245,22 +333,31 @@ public class Scope : Definition
 
 	// ---
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = true)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
 		// Resolve use defines first so all other nodes can search through them.
 		if (this.useDefines != null)
 		{
-			foreach (var useDefine in this.useDefines) useDefine.resolveDefinition();
+			foreach (var useDefine in this.useDefines)
+			{
+				useDefine.resolveDefinition();
+			}
 		}
 
 		// NOTE: Pass in self as scope instead of incoming parameter.
-		foreach (var node in this.nodes) node.resolveStructure(ownModule, this);
+		foreach (var node in this.nodes)
+		{
+			node.resolveStructure(ownModule, this);
+		}
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
 		// NOTE: Pass in self as scope instead of incoming parameter.
-		foreach (var node in this.nodes) node.resolveStatements(ownModule, this, null);
+		foreach (var node in this.nodes)
+		{
+			node.resolveStatements(ownModule, this, null);
+		}
 	}
 }
 

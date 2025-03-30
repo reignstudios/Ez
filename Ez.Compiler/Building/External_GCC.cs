@@ -23,9 +23,9 @@ public static class External_GCC
 	private static readonly string C11 = "--std=c11";
 	private static readonly string C17 = "--std=c17";
 
-	private static readonly string O1Args = " -O1 -flto";
-	private static readonly string O2Args = " -O2 -flto";
-	private static readonly string O3Args = " -O3 -flto";
+	private static readonly string O1Args = " -O1 -flto -s";
+	private static readonly string O2Args = " -O2 -flto -s";
+	private static readonly string O3Args = " -O3 -flto -s";
 	private static readonly string FastArgs = " -Ofast -flto -march=native -s";
 	private static readonly string DebugArgs = " -Og";
 
@@ -75,7 +75,11 @@ public static class External_GCC
 				// Event handlers for output (async reading).
 				process.OutputDataReceived += (sender, e) =>
 				{
-					if (e.Data != null) Console.WriteLine("Output: " + e.Data);
+					if (e.Data != null)
+					{
+						Console.Write("GCC Build - Output: ");
+						Console.WriteLine(e.Data);
+					}
 				};
 				process.ErrorDataReceived += (sender, e) =>
 				{
@@ -86,17 +90,17 @@ public static class External_GCC
 				process.Start();
 				process.BeginOutputReadLine();
 				process.BeginErrorReadLine();
-
-				// Wait for the process to exit.
 				process.WaitForExit();
 
 				// Check exit code (0 typically means success).
-				Console.WriteLine($"\nProcess exited with code: {process.ExitCode}");
+				Console.Write("GCC - Build Process: ");
+				Console.WriteLine((process.ExitCode != 0) ? "FAILURE" : "SUCCESS");
+				//Console.WriteLine(processInfo.Arguments);
 			}
 		}
 		catch (Exception ex)
 		{
-			Console.WriteLine($"Error GCC build process: {ex.Message}");
+			Console.Write($"ERROR - GCC build process: {ex.Message}");
 		}
 	}
 
@@ -108,6 +112,10 @@ public static class External_GCC
 			var outputFileName = module.textPath('_');
 			var outputFilePathO = Path.Combine(cachePath, $"{outputFileName}.o");
 			linkPaths += $" {outputFilePathO}";
+
+			Console.Write("GCC - Link Module: ");
+			module.nameToken.write();
+			Console.WriteLine();
 		}
 
 		string arguments;
@@ -143,28 +151,36 @@ public static class External_GCC
 				// Event handlers for output (async reading).
 				process.OutputDataReceived += (sender, e) =>
 				{
-					if (e.Data != null) Console.WriteLine("Output: " + e.Data);
+					if (e.Data != null)
+					{
+						Console.Write("GCC - Link Output: ");
+						Console.WriteLine(e.Data);
+					}
 				};
 				process.ErrorDataReceived += (sender, e) =>
 				{
-					if (e.Data != null) Console.WriteLine("Error: " + e.Data);
+					if (e.Data != null)
+					{
+						Console.Write("GCC - Link Error: ");
+						Console.WriteLine(e.Data);
+					}
 				};
 
 				// Start process and begin reading output.
 				process.Start();
 				process.BeginOutputReadLine();
 				process.BeginErrorReadLine();
-
-				// Wait for the process to exit.
 				process.WaitForExit();
 
 				// Check exit code (0 typically means success).
-				Console.WriteLine($"\nProcess exited with code: {process.ExitCode}");
+				Console.Write("GCC - Link Process: ");
+				Console.WriteLine((process.ExitCode != 0) ? "FAILURE" : "SUCCESS");
+				//Console.WriteLine(processInfo.Arguments);
 			}
 		}
 		catch (Exception ex)
 		{
-			Console.WriteLine($"Error GCC link process: {ex.Message}");
+			Console.WriteLine($"ERROR - GCC link process: {ex.Message}");
 		}
 	}
 }

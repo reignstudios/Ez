@@ -5,16 +5,34 @@ struct Point
 	var me.x Number
 	var me.y Number
 	
-	func me.dot() Number {
-		var r Number = me.x + me.y
-		return r
+	#init()
+	#{
+	#	me.x = 0.0
+	#	me.y = 0.0
+	#}
+	#
+	#init(value Number)
+	#{
+	#	me.x = value
+	#	me.y = value
+	#}
+	
+	init(x Number, y Number)
+	{
+		me.x = x
+		me.y = y
 	}
 	
-	func cross(a Point, b Point) Point {
-		var r Point
-		r.x = a.x * b.x
-		r.y = a.y * b.y
-		return r
+	func me.dot() Number
+	{
+		return me.x + me.y
+	}
+	
+	func cross(a Point, b Point) Point
+	{
+		var x Number = a.x * b.x
+		var y Number = a.y * b.y
+		return Point(x, y)
 	}
 }
 

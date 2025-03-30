@@ -118,7 +118,7 @@ public class UseDefine : Node
 		return defineB;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false) {}
+	public override void resolveStructure(Module? ownModule, Scope? ownScope) {}
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope) {}
 }
 
@@ -144,10 +144,77 @@ public abstract class DefDefine : NamedNode
 		attributes
 	) {}
 
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	{
+		//base.resolveStructure(ownModule, scope);
+		this.definition?.resolveStructure(ownModule, ownScope);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
+	{
+		//base.resolveStatements(ownModule, scope, null);
+		this.definition?.resolveStatements(ownModule, ownScope, null);
+	}
+
 	public void setDefinition(Definition? definition)
 	{
 		this.definition = definition;
-		if (definition is Scope defScope) defScope.owner = this;
+
+		if (definition is Scope defScope)
+		{
+			defScope.owner = this;
+		}
+	}
+
+	public Module? findModule(string name)
+	{
+		if (this.definition is Scope defScope)
+		{
+			return defScope.findModule(name);
+		}
+
+		Console.Write("ERROR - Failed to find Module by name: ");
+		Console.WriteLine(name);
+		return null;
+	}
+
+	public TypeDefine? findTypeDefine(string name)
+	{
+		if (this.definition is Scope defScope)
+		{
+			return defScope.findTypeDefine(name);
+		}
+
+		Console.Write("ERROR - Failed to find TypeDefine by name: ");
+		Console.WriteLine(name);
+		return null;
+	}
+
+	public FuncDefine? findFuncDefine(string name)
+	{
+		if (this.definition is Scope defScope)
+		{
+			return defScope.findFuncDefine(name);
+		}
+
+		Console.Write("ERROR - Failed to find FuncDefine by name: ");
+		Console.WriteLine(name);
+		return null;
+	}
+
+	public FuncDefine? findFuncDefine(Call call, bool isInit = false)
+	{
+		if (this.definition is Scope scope && scope.funcDefines != null)
+		{
+			foreach (var funcDefine in scope.funcDefines)
+			{
+				if (isInit && funcDefine.keyToken?.kind != Token.Kind.InitKeyword) continue;
+				if (funcDefine.hasMatchingParameters(call)) return funcDefine;
+			}
+		}
+
+		Console.WriteLine("ERROR - Failed to find FuncDefine of Call.");
+		return null;
 	}
 }
 
@@ -175,18 +242,6 @@ public abstract class KeyDefine : DefDefine
 	) {
 		this.keyToken = keyToken;
 	}
-
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false)
-	{
-		//base.resolveStructure(ownModule, scope);
-		this.definition?.resolveStructure(ownModule, ownScope);
-	}
-
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
-	{
-		//base.resolveStatements(ownModule, scope, null);
-		this.definition?.resolveStatements(ownModule, ownScope, null);
-	}
 }
 
 public class Module : KeyDefine
@@ -209,7 +264,7 @@ public class Module : KeyDefine
 		attributes
 	) {}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
 		Console.Write(".. RESOLVE MODULE STRUCTURE: ");
 		this.nameToken.write();
@@ -433,22 +488,36 @@ public class TypeDefine : KeyDefine
 		attributes
 	) {}
 
-	public FuncDefine? findFuncDefine(Call call, bool isInit = false)
+	public override TypeDefine? getTypeDefine()
 	{
-		if (this.definition is Scope scope && scope.funcDefines != null)
+		return this;
+	}
+
+	public static TypeDefine? fromTypeNode(Node? typeNode)
+	{
+		if (typeNode == null) return null;
+
+		var typeName = typeNode.getAs<Name>();
+		if (typeName == null)
 		{
-			foreach (var funcDefine in scope.funcDefines)
-			{
-				if (isInit && funcDefine.keyToken?.kind != Token.Kind.InitKeyword) continue;
-				//if (funcDefine.nameToken.kind != Token.Kind.MeKeyword) continue;
-				//if (funcDefine.nameToken.kind != Token.Kind.UpperCaseWord) continue;
-				if (funcDefine.hasMatchingParameters(call)) return funcDefine;
-				//return funcDefine;
-			}
+			Console.WriteLine("ERROR - Failed to make TypeDefine from TypeNode: Name expected.");
+			return null;
 		}
 
-		Console.WriteLine("ERROR - Failed to find function.");
-		return null;
+		if (typeName.define == null)
+		{
+			Console.WriteLine("ERROR - Failed to make TypeDefine from TypeNode: Define is null.");
+			return null;
+		}
+
+		var typeDefine = typeName.define as TypeDefine;
+		if (typeDefine == null)
+		{
+			Console.WriteLine("ERROR - Failed to make TypeDefine from TypeNode.");
+			return null;
+		}
+
+		return typeDefine;
 	}
 }
 
@@ -456,6 +525,9 @@ public class FuncDefine : KeyDefine
 {
 	public List<Parameter>? parameters;
 	public Node? typeNode;
+	public TypeDefine? typeDefine;
+
+	internal bool isUsedByOtherModules;
 
 	public FuncDefine(
 		Module? ownModule,
@@ -481,7 +553,7 @@ public class FuncDefine : KeyDefine
 		this.typeNode = typeNode;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = true)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
 		if (this.parameters != null)
 		{
@@ -491,7 +563,8 @@ public class FuncDefine : KeyDefine
 			}
 		}
 
-		this.typeNode?.resolveStructure(ownModule, ownScope, true);
+		this.typeNode?.resolveStructure(ownModule, ownScope);
+		this.typeDefine = TypeDefine.fromTypeNode(this.typeNode);
 
 		base.resolveStructure(ownModule, ownScope);
 	}
@@ -511,15 +584,20 @@ public class FuncDefine : KeyDefine
 		base.resolveStatements(ownModule, ownScope, null);
 	}
 
+	public override TypeDefine? getTypeDefine()
+	{
+		return this.typeDefine;
+	}
+
 	public bool hasMatchingParameters(Call call)
 	{
-		Console.WriteLine("MATCHING ..");
+		Console.WriteLine("> MATCHING ..");
 		if (this.parameters == null && call.arguments != null) return false;
 		if (this.parameters != null && call.arguments == null) return false;
 
 		if (this.parameters == null && call.arguments == null)
 		{
-			Console.WriteLine("MATCHING PARMS: NONE");
+			Console.WriteLine("> MATCHING PARMS: NONE");
 			return true; // Match!
 		}
 
@@ -529,21 +607,51 @@ public class FuncDefine : KeyDefine
 
 			for (int i = 0; i < this.parameters.Count; ++i)
 			{
-				var arg = call.arguments[i].asName();
-				var param = this.parameters[i];
+				var paramType = this.parameters[i].typeDefine;
+				if (paramType == null) { Console.WriteLine($"> MATCH FAIL: PARAM TYPE NULL [{i}]"); return false; }
 
-				if (arg == null) return false;
-				Console.Write("MATCHING TEST: ");
-				arg.define?.nameToken.write();
-				Console.Write(" : ");
-				param.typeDefine?.nameToken.write();
-				Console.Write(" ");
-				Console.WriteLine(arg.define == param.typeDefine);
-				if (arg.define != param.typeDefine) return false;
+				//var arg = call.arguments[i];
+				//var litArg = arg.getAs<Literal>();
+				//if (litArg != null)
+				//{
+				//	var litType = litArg.getTypeDefine();
+				//	if (litType == null) { Console.WriteLine($"> MATCH FAIL: LIT TYPE NULL [{i}]"); return false; }
+				//	if (!match(litType, paramType)) return false;
+				//	continue;
+				//}
+
+				//var nameArg = arg.getAs<Name>();
+				//if (nameArg != null)
+				//{
+				//	var nameType = nameArg.getTypeDefine();
+				//	if (nameType == null) { Console.WriteLine($"> MATCH FAIL: NAME TYPE NULL [{i}]"); return false; }
+				//	if (!match(nameType, paramType)) return false;
+				//	continue;
+				//}
+
+				//return false;
+				
+				var argType = call.arguments[i].getTypeDefine();
+				if (argType == null) { Console.WriteLine($"> MATCH FAIL: ARG TYPE NULL [{i}]"); return false; }
+				if (!match(argType, paramType)) return false;
 			}
 		}
 
-		Console.WriteLine("MATCHING PARMS: SAME ARGS");
+		static bool match(TypeDefine argType, TypeDefine paramType)
+		{
+			Console.Write("> MATCHING TEST: ");
+			argType.nameToken.write();
+			Console.Write(" : ");
+			paramType.nameToken.write();
+			Console.Write(" ");
+			Console.WriteLine(argType == paramType);
+
+			if (argType != paramType) return false;
+
+			return true;
+		}
+
+		Console.WriteLine(">> MATCHING PARMS: SAME ARGS <<");
 		return true; // Match!
 	}
 }

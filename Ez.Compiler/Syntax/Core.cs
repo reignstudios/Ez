@@ -8,18 +8,20 @@ using System.Collections.Generic;
 
 public abstract class Node
 {
-	public Node() {}
+	//public Node() {}
 
-	public abstract void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false);
+	public abstract void resolveStructure(Module? ownModule, Scope? ownScope);
 	public abstract void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope);
 
-	public Name? asName()
+	public virtual TypeDefine? getTypeDefine() { return null; }
+
+	public T? getAs<T>() where T : Node
 	{
-		if (this is Name name) return name;
+		if (this is T name) return name;
 		if (this is Operator oper)
 		{
 			if (oper.token.kind != Token.Kind.DotOperator) return null;
-			if (oper.nodeB is Name operName) return operName;
+			if (oper.nodeB is T operName) return operName;
 		}
 
 		return null;
@@ -72,17 +74,21 @@ public class Name : Node
 	public Token token;
 	public NamedNode? define;
 
+	public bool isMe => (this.token.kind == Token.Kind.MeKeyword);
+
 	public Name(Token token) : base()
 	{
 		this.token = token;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false)
-	{
-		//if (findName) this.resolveStatements(ownModule, ownScope, null);
-	}
+	public override void resolveStructure(Module? ownModule, Scope? ownScope) { /* Do Nothing */ }
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
+	{
+		this.resolveDefine(ownModule, ownScope, subScope);
+	}
+
+	protected void resolveDefine(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
 		this.token.write();
 
@@ -93,8 +99,9 @@ public class Name : Node
 			return;
 		}
 
-		var s = (subScope == null) ? ownScope : subScope;
-		if (s == null)
+		var noSubScope = (subScope == null);
+		var searchScope = (noSubScope) ? ownScope : subScope;
+		if (searchScope == null)
 		{
 			Console.Write(" <-- FAIL: No owning Scope. Line ");
 			Console.WriteLine(this.token.line);
@@ -104,13 +111,13 @@ public class Name : Node
 		switch (this.token.kind)
 		{
 			case Token.Kind.MeKeyword:
-				this.define = s.findMeDefine();
+				this.define = searchScope.findMeDefine();
 				if (this.define == null) Console.Write(" <-- ERROR - Failed to resolve Name: Can't find me token");
 				break;
 
 			case Token.Kind.LowerCaseWord:
 			case Token.Kind.UpperCaseWord:
-				this.define = s.findNameDefine(this, subScope == null);
+				this.define = searchScope.findNamedDefine(this, noSubScope);
 				if (this.define == null) Console.Write(" <-- ERROR - Failed to resolve Name: Can't find name token");
 				break;
 
@@ -138,11 +145,11 @@ public class Name : Node
 
 	// ---
 
-	public TypeName? getDefineTypeName()
+	public override TypeDefine? getTypeDefine()
 	{
 		if (this.define == null)
 		{
-			Console.Write("ERROR - Failed to get Name define's TypeName: Define is null - '");
+			Console.Write("ERROR - Failed to get Name's TypeDefine: Define is null - '");
 			this.token.write();
 			Console.WriteLine("'");
 			return null;
@@ -151,7 +158,29 @@ public class Name : Node
 		var typedNode = this.define as TypedNode;
 		if (typedNode == null)
 		{
-			Console.Write("ERROR - Failed to get Name define's TypeName: Define is not TypedNode - '");
+			Console.Write("ERROR - Failed to get Name's TypeDefine: Define is not TypedNode - '");
+			this.token.write();
+			Console.WriteLine("'");
+			return null;
+		}
+
+		return typedNode.typeDefine;
+	}
+
+	public TypeName? getTypeName()
+	{
+		if (this.define == null)
+		{
+			Console.Write("ERROR - Failed to get Name's TypeName: Define is null - '");
+			this.token.write();
+			Console.WriteLine("'");
+			return null;
+		}
+
+		var typedNode = this.define as TypedNode;
+		if (typedNode == null)
+		{
+			Console.Write("ERROR - Failed to get Name's TypeName: Define not TypedNode - '");
 			this.token.write();
 			Console.WriteLine("'");
 			return null;
@@ -160,7 +189,7 @@ public class Name : Node
 		var typeNode = typedNode.typeNode;
 		if (typeNode == null)
 		{
-			Console.Write("ERROR - Failed to get Name define's TypeName: Define's typeNode is null - '");
+			Console.Write("ERROR - Failed to get Name's TypeName: TypeNode is null - '");
 			this.token.write();
 			Console.WriteLine("'");
 			return null;
@@ -169,7 +198,7 @@ public class Name : Node
 		var typeName = TypeName.fromTypeNode(typeNode);
 		if (typeName == null)
 		{
-			Console.Write("ERROR - Failed to get Name define's TypeName: TypeName is null - '");
+			Console.Write("ERROR - Failed to get Name's TypeName: TypeName is null - '");
 			this.token.write();
 			Console.WriteLine("'");
 			return null;
@@ -177,6 +206,35 @@ public class Name : Node
 
 		return typeName;
 	}
+
+	//public TypeDefine? getDefineType()
+	//{
+	//	// Types.
+	//	if (this.define is TypeDefine defineTypeDefine)
+	//	{
+	//		return defineTypeDefine;
+	//	}
+
+	//	// Variables and Parameters.
+	//	var typeName = this.getDefineTypeName();
+	//	if (typeName == null)
+	//	{
+	//		Console.Write("ERROR - Failed to get Name define's TypeDefine: TypeName is null - '");
+	//		this.token.write();
+	//		Console.WriteLine("'");
+	//		return null;
+	//	}
+
+	//	if (typeName.define is not TypeDefine keyTypedDefine)
+	//	{
+	//		Console.Write("ERROR - Failed to get Name define's TypeDefine: TypeName define is not TypeDefine - '");
+	//		this.token.write();
+	//		Console.WriteLine("'");
+	//		return null;
+	//	}
+
+	//	return keyTypedDefine;
+	//}
 
 	public Scope? getDefineScope()
 	{
@@ -187,7 +245,7 @@ public class Name : Node
 		}
 
 		// Variables and Parameters.
-		var typeName = this.getDefineTypeName();
+		var typeName = this.getTypeName();
 		if (typeName == null)
 		{
 			Console.Write("ERROR - Failed to get Name define's scope: Typename is null - '");
@@ -225,15 +283,15 @@ public abstract class GenericName : Name
 		this.generics = generics;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
-		base.resolveStructure(ownModule, ownScope, findName);
+		base.resolveStructure(ownModule, ownScope);
 
 		if (this.generics != null)
 		{
 			foreach (var generic in this.generics)
 			{
-				generic.resolveStructure(ownModule, ownScope, true);
+				generic.resolveStructure(ownModule, ownScope);
 			}
 		}
 	}
@@ -259,6 +317,12 @@ public class TypeName : GenericName
 	public TypeName(Token token, List<Node>? generics, Token? typeMarkToken) : base(token, generics)
 	{
 		this.typeMarkToken = typeMarkToken;
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	{
+		this.resolveDefine(ownModule, ownScope, null);
+		base.resolveStructure(ownModule, ownScope);
 	}
 
 	public static TypeName? fromTypeNode(Node typeNode)
@@ -301,12 +365,8 @@ public class Call : Node
 		this.arguments = arguments;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
-		// NOTE: We EXPLICITLY IGNORE calling `base.resolveStructure()` here BECAUSE calls aren't evaluated during structure resovle.
-		// TODO: In the future we WILL need to detect if the node is a `func` lambda parameter.
-		//this.node.resolveStructure(ownModule, scope);
-
 		if (this.arguments != null)
 		{
 			foreach (var argument in this.arguments)
@@ -314,13 +374,17 @@ public class Call : Node
 				argument.resolveStructure(ownModule, ownScope);
 			}
 		}
+
+		// NOTE: We EXPLICITLY IGNORE calling `base.resolveStructure()` here BECAUSE calls aren't evaluated during structure resovle.
+		// TODO: In the future we WILL need to detect if the node is a `func` lambda parameter.
+		//
+		// this.node.resolveStructure(ownModule, ownScope); // DONT DO!
+		//
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
-		this.node.resolveStatements(ownModule, ownScope, subScope);
-		this.resolveFuncDefine(ownModule);
-
+		// NOTE: Resolve arguments BEFORE name (for parameter matching).
 		if (this.arguments != null)
 		{
 			foreach (var argument in this.arguments)
@@ -328,11 +392,15 @@ public class Call : Node
 				argument.resolveStatements(ownModule, ownScope, null);
 			}
 		}
+
+		this.node.resolveStatements(ownModule, ownScope, subScope);
+		this.resolveFuncDefine(ownModule);
 	}
 
 	private void resolveFuncDefine(Module? ownModule)
 	{
-		var name = this.node.asName();
+		// Get name from node.
+		var name = this.node.getAs<Name>();
 		if (name == null)
 		{
 			Console.WriteLine("ERROR - Failed to get FuncDefine from Call node: Node is not Name.");
@@ -345,6 +413,7 @@ public class Call : Node
 			return;
 		}
 
+		// Assign func define.
 		if (name.define is FuncDefine funcDefine)
 		{
 			this.funcDefine = funcDefine;
@@ -358,6 +427,17 @@ public class Call : Node
 		{
 			Console.WriteLine($"ERROR - Failed to get FuncDefine from Call node: Func is unexpected name define - '{name.define.GetType()}'");
 		}
+
+		// Handle external use flag.
+		if (this.funcDefine != null && this.funcDefine.ownModule != ownModule)
+		{
+			this.funcDefine.isUsedByOtherModules = true;
+		}
+	}
+
+	public override TypeDefine? getTypeDefine()
+	{
+		return this.funcDefine?.getTypeDefine();
 	}
 }
 
@@ -457,54 +537,42 @@ public abstract class TypedNode : NamedNode
 		this.assignment = assignment;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = false)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
-		this.typeNode?.resolveStructure(ownModule, ownScope, true);
+		this.typeNode?.resolveStructure(ownModule, ownScope);
+		this.typeDefine = TypeDefine.fromTypeNode(this.typeNode);
+
 		this.assignment?.resolveStructure(ownModule, ownScope);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
 		this.typeNode?.resolveStatements(ownModule, ownScope, null);
-		this.typeDefine = this.typeNodeAsTypeDefine();
+		this.typeDefine = TypeDefine.fromTypeNode(this.typeNode);
+
 		this.assignment?.resolveStatements(ownModule, ownScope, null);
 	}
 
-	private TypeDefine? typeNodeAsTypeDefine()
+	public override TypeDefine? getTypeDefine()
 	{
-		if (this.typeNode == null)
-		{
-			return null;
-		}
-
-		var typeName = this.typeNode.asName();
-		if (typeName == null)
-		{
-			Console.WriteLine("ERROR - Failed to get TypeDefine from TypedNode node: TypeNode is not Name.");
-			return null;
-		}
-
-		var typeDefine = typeName.define as TypeDefine;
-		if (typeDefine == null)
-		{
-			Console.WriteLine("ERROR - Failed to get TypeDefine from TypedNode node: Type is null.");
-			return null;
-		}
-
-		return typeDefine;
+		return this.typeDefine;
 	}
 
 	public bool isPointerDefine()
 	{
 		if (this.typeNode == null)
 		{
-			Console.WriteLine("ERROR - Failed to check pointer argument: TypeNode is null.");
+			Console.Write("ERROR - Failed to check pointer argument: TypeNode is null - ");
+			this.nameToken.write();
+			Console.WriteLine();
 			return false;
 		}
 
 		if (this.typeDefine == null)
 		{
-			Console.WriteLine("ERROR - Failed to check pointer parameter: TypedNode's define is null.");
+			Console.Write("ERROR - Failed to check pointer parameter: TypedNode's define is null - ");
+			this.nameToken.write();
+			Console.WriteLine();
 			return false;
 		}
 
@@ -520,7 +588,9 @@ public abstract class TypedNode : NamedNode
 		var argTypeName = TypeName.fromTypeNode(this.typeNode);
 		if (argTypeName == null)
 		{
-			Console.WriteLine("ERROR - Failed to check pointer argument: TypeName is null.");
+			Console.Write("ERROR - Failed to check pointer argument: TypeName is null - ");
+			this.nameToken.write();
+			Console.WriteLine();
 			return false;
 		}
 

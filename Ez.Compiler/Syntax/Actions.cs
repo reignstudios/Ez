@@ -41,7 +41,7 @@ public class ReturnAction : KeyAction
 		this.result = result;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = true)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
 		this.result?.resolveStructure(ownModule, ownScope);
 	}
@@ -76,7 +76,7 @@ public abstract class BranchAction : KeyAction
 		this.definition = definition;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, bool findName = true)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
 		this.condition?.resolveStructure(ownModule, ownScope);
 		this.definition.resolveStructure(ownModule, ownScope);

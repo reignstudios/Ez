@@ -14,6 +14,10 @@ public class Compiler
 	private static string workingPath = "";
 	private static string workingCachePath = "";
 
+	internal static TypeDefine? literalType_Integer;
+	internal static TypeDefine? literalType_Number;
+	internal static TypeDefine? literalType_Text;
+
 	// ---
 
 	public enum Language { C, Ez }
@@ -35,7 +39,8 @@ public class Compiler
 		//var cachePath = Path.Combine(path, ".ez");
 		return Directory
 			.EnumerateFiles(path, "*.ez", SearchOption.AllDirectories)
-			.Where(path => !path.StartsWith(workingCachePath)).ToArray(); // Exclude `.ez` cache path.
+			.Where(path => !path.StartsWith(workingCachePath)) // Exclude `.ez` cache path.
+			.ToArray();
 	}
 
 	// ---
@@ -143,6 +148,17 @@ public class Compiler
 		catch (Exception ex)
 		{
 			Console.WriteLine($"ERROR - Exception: {ex.Message}");
+		}
+	}
+
+	public static void findEzTypes(Package package)
+	{
+		var ezModule = package.findModule("Ez");
+		if (ezModule != null)
+		{
+			literalType_Integer = ezModule.findTypeDefine("Integer");
+			literalType_Number = ezModule.findTypeDefine("Number");
+			literalType_Text = ezModule.findTypeDefine("Text");
 		}
 	}
 
@@ -303,26 +319,52 @@ public class Compiler
 	public static void resolve()
 	{
 		Console.WriteLine();
+
+		resolveStructure();
+		resolveStatements();
+		
+		Console.WriteLine("---");
+	}
+
+	private static void resolveStructure()
+	{
 		Console.WriteLine("...RESOLVING (STRUCTURE)...");
 
 		foreach (var package in packages)
 		{
-			package.resolveStructure(package, package.definition as Scope);
-		}
+			if (package.definition is not Scope packageScope)
+			{
+				Console.Write("ERROR - Failed to resolve Package structure: scope is not Scope - ");
+				package.nameToken.write();
+				Console.WriteLine();
+				continue;
+			}
 
+			package.resolveStructure(package, packageScope);
+		}
+	}
+
+	private static void resolveStatements()
+	{
 		Console.WriteLine("...RESOLVING (FUNCTIONS)...");
 
 		foreach (var package in packages)
 		{
-			package.resolveStatements(package, package.definition as Scope, null);
-		}
+			if (package.definition is not Scope packageScope)
+			{
+				Console.Write("ERROR - Failed to resolve Package statements: scope is not Scope - ");
+				package.nameToken.write();
+				Console.WriteLine();
+				continue;
+			}
 
-		Console.WriteLine("---");
+			package.resolveStatements(package, packageScope, null);
+		}
 	}
 
 	// ---
 
-	public static void build(Language language, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel = true)
+	public static void build(Language language, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel)
 	{
 		//if (!writeFiles && !buildFiles)
 		//{
@@ -341,21 +383,22 @@ public class Compiler
 		}
 
 		// Gather all modules in a flat list.
+		var buildModules = new List<Module>();
 		foreach (var package in packages)
 		{
 			Console.Write("--- Package '");
 			package.nameToken.write();
 			Console.WriteLine("' ---");
 
-			var modulesList = buildModulesList(package);
-			if (modulesList == null)
+			var packagesModules = buildModulesList(package);
+			if (packagesModules == null)
 			{
 				Console.WriteLine("ERROR - Failed to build package: No modules.");
 				continue;
 			}
 
 			// Sort used modules.
-			foreach (var module in modulesList)
+			foreach (var module in packagesModules)
 			{
 				Console.Write("--- SORT ");
 				module.nameToken.write();
@@ -367,7 +410,7 @@ public class Compiler
 			}
 
 			// Print out all modules being built.
-			foreach (var module in modulesList)
+			foreach (var module in packagesModules)
 			{
 				Console.Write("Building - Module '");
 				Console.Write(module.textPath());
@@ -378,8 +421,8 @@ public class Compiler
 			{
 				// Build all modules in list (single-threaded).
 				Console.WriteLine($"Building - Single-Threaded.");
-				if (writeFiles) foreach (var module in modulesList) writeModule(language, cachePath, module);
-				if (buildFiles) foreach (var module in modulesList) buildModule(language, cachePath, module, mode);
+				if (writeFiles) foreach (var module in packagesModules) writeModule(language, cachePath, module);
+				if (buildFiles) foreach (var module in packagesModules) buildModule(language, cachePath, module, mode);
 			}
 			else
 			{
@@ -388,13 +431,15 @@ public class Compiler
 				var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = maxThreads };
 
 				Console.WriteLine($"Building - Multi-Threaded ({maxThreads} max threads)");
-				if (writeFiles) Parallel.ForEach(modulesList, parallelOptions, m => writeModule(language, cachePath, m));
-				if (buildFiles) Parallel.ForEach(modulesList, parallelOptions, m => buildModule(language, cachePath, m, mode));
+				if (writeFiles) Parallel.ForEach(packagesModules, parallelOptions, m => writeModule(language, cachePath, m));
+				if (buildFiles) Parallel.ForEach(packagesModules, parallelOptions, m => buildModule(language, cachePath, m, mode));
 			}
 
-			// Link all built modules into final executable.
-			if (buildFiles) linkModules(language, cachePath, modulesList, mode);
+			buildModules.AddRange(packagesModules);
 		}
+
+		// Link all built modules into final executable.
+		if (buildFiles) linkModules(language, cachePath, buildModules, mode);
 
 		Console.WriteLine("Building - Complete!");
 

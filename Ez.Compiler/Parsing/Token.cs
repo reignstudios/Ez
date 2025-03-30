@@ -127,7 +127,7 @@ public struct Token
 		if (this.kind != token.kind) return false;
 		if (this.index != token.index) return false;
 		if (this.last != token.last) return false;
-		if (this.source != token.source) return false;
+		//if (this.source != token.source) return false; // NOTE: Don't check this because "hidden tokens" use their own Sources.
 		return this.isText(token);
 	}
 

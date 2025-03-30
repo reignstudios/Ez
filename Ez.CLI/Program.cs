@@ -134,7 +134,6 @@ static class Program
 
 		// Compile from current direction with main-module name.
 		Compiler.setDirectory(workingDir);
-		
 		Compiler.addPackage(ezLibraryDir);
 		Compiler.addPackage(workingDir);
 
@@ -143,6 +142,7 @@ static class Program
 
 		if (!parseOnly)
 		{
+			Compiler.findEzTypes(Compiler.packages[0]); // NOTE: Assume Ez if first package for now.
 			Compiler.resolve();
 
 			if (mainModuleName != null)

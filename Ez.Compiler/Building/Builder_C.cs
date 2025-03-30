@@ -101,7 +101,7 @@ public class Builder_C : Builder
 					foreach (var varDefine in module.usedVarDefines)
 					{
 						if (varDefine.meToken != null) continue;
-						if (varDefine.ownModule != module) continue;
+						if (varDefine.ownModule == module) continue;
 						if (varDefine.getAttribute<ExternAttribute>() != null) continue; // Skip externs.
 
 						this.writer.WriteLine();
@@ -198,18 +198,42 @@ public class Builder_C : Builder
 			// Special constructor injection ---------------------------------------------------------------- //
 			if (scope.owner is FuncDefine funcDefine && funcDefine.keyToken?.kind == Token.Kind.InitKeyword && funcDefine.typeNode != null)
 			{
-				this.writer.WriteLine();
-				this.writeTabs(tabCount + 1);
-				this.writeTypeNode(funcDefine.typeNode);
-				this.writer.Write(" me = malloc(sizeof(");
-				this.writeTypeNode(funcDefine.typeNode);
-				this.writer.Write("));");
+				var funcTypeName = TypeName.fromTypeNode(funcDefine.typeNode);
+				if (funcTypeName != null && funcTypeName.define is TypeDefine funcTypeDefine)
+				{
+					this.writer.WriteLine();
+					this.writeTabs(tabCount + 1);
+					this.writeTypeName(funcTypeName);
 
-				this.writeScopeNodes(scope, tabCount);
+					switch (funcTypeDefine.keyToken?.kind)
+					{
+						case Token.Kind.ObjectKeyword:
+							this.writer.Write(" me = malloc(sizeof(");
+							this.writePath(funcTypeDefine);
+							this.writer.Write("));");
+							break;
 
-				this.writer.WriteLine();
-				this.writeTabs(tabCount + 1);
-				this.writer.Write("return me;");
+						default: // HACK: Since `me` always assumes `->` right now we just "wrap" the return-type in a pointer.
+							this.writer.WriteLine(" _me;");
+							this.writeTabs(tabCount + 1);
+							this.writeTypeName(funcTypeName);
+							this.writer.Write("* me = &_me;");
+							break;
+					}
+					this.writeScopeNodes(scope, tabCount);
+
+					this.writer.WriteLine();
+					this.writeTabs(tabCount + 1);
+					switch (funcTypeDefine.keyToken?.kind)
+					{
+						case Token.Kind.ObjectKeyword: this.writer.Write("return me;"); break;
+						default: this.writer.Write("return _me;"); break;
+					}
+				}
+				else
+				{
+					this.writeScopeNodes(scope, tabCount);
+				}
 			}
 			// ---------------------------------------------------------------------------------------------- //
 			else
@@ -313,6 +337,9 @@ public class Builder_C : Builder
 		var defineExtern = funcDef.getAttribute<ExternAttribute>();
 		if (defineExtern != null) return;
 
+		// Static (C term - file local)
+		//if (!funcDef.isUsedByOtherModules) this.writer.Write("static ");
+
 		// Type
 		if (funcDef.typeNode != null) this.writeTypeNode(funcDef.typeNode);
 		else this.writer.Write("void");
@@ -407,7 +434,7 @@ public class Builder_C : Builder
 
 	public override void writeName(Name name)
 	{
-		if (name.token.kind == Token.Kind.MeKeyword)
+		if (name.isMe)
 		{
 			this.writer.Write("me");
 			return;
@@ -504,75 +531,44 @@ public class Builder_C : Builder
 			this.writePath(call.funcDefine);
 		}
 
-		// Me Node
-		Node? operNodeA;
-		bool isOperAMember;
-		bool isOperAVariable;
-		bool isOperAParameter;
-
-		if (call.node is TypeName typeName)
-		{
-			isOperAVariable = false;
-			isOperAParameter = false;
-			isOperAMember = false;
-			operNodeA = null;
-		}
-		else if (call.node is Operator oper)
-		{
-			if (oper.nodeA is Name operNameA)
-			{
-				isOperAVariable = operNameA.define is VarDefine;
-				isOperAParameter = operNameA.define is Parameter;
-				isOperAMember = isOperAVariable || isOperAParameter;
-				operNodeA = oper.nodeA;
-			}
-			else
-			{
-				isOperAVariable = false;
-				isOperAParameter = false;
-				isOperAMember = false;
-				operNodeA = null;
-			}
-		}
-		else
-		{
-			isOperAVariable = false;
-			isOperAParameter = false;
-			isOperAMember = false;
-			operNodeA = null;
-		}
-
-		// Arguments
 		this.writer.Write('(');
-		
-		if (isOperAMember)
+
+		// Me argument.
+		var hasMe = false;
+		if (call.node is Operator callOper)
 		{
-			if (isOperAVariable) this.writer.Write('&'); // HACK: Since `me` is always a pointer right now.. TODO: Detect parameter is pointer and write accordingly.
-			if (operNodeA != null) this.writeNode(operNodeA);
+			var callNameA = callOper.nodeA.getAs<Name>();
+			if (callNameA != null && callNameA.define is TypedNode)
+			{
+				hasMe = true;
+				if (!callNameA.isPointerArgument()) this.writer.Write('&');
+				this.writeNode(callOper.nodeA);
+			}
 		}
 
-		if (call.arguments != null && call.funcDefine != null && call.funcDefine.parameters != null)
+		// Func arguments.
+		if (call.arguments != null &&
+			call.funcDefine != null &&
+			call.funcDefine.parameters != null &&
+			call.funcDefine.parameters.Count == call.arguments.Count)
 		{
-			if (call.arguments.Count == call.funcDefine.parameters.Count)
+			for (int i = 0; i < call.arguments.Count; ++i)
 			{
-				for (int i = 0; i < call.arguments.Count; ++i)
+				if (hasMe || i != 0) this.writer.Write(", ");
+
+				var argument = call.arguments[i];
+				var parameter = call.funcDefine.parameters[i];
+
+				if (argument.isTypedArgument())
 				{
-					if (isOperAMember || i != 0) this.writer.Write(", ");
+					var isArgPointer = argument.isPointerArgument();
+					var isParamPointer = parameter.isPointerParameter();
 
-					var argument = call.arguments[i];
-					var parameter = call.funcDefine.parameters[i];
-
-					if (argument.isTypedArgument())
-					{
-						var isArgPointer = argument.isPointerArgument();
-						var isParamPointer = parameter.isPointerParameter();
-
-						if (!isArgPointer && isParamPointer) this.writer.Write('&');
-						else if (isArgPointer && !isParamPointer) this.writer.Write('*');
-					}
-
-					this.writeNode(argument);
+					if (!isArgPointer && isParamPointer) this.writer.Write('&');
+					else if (isArgPointer && !isParamPointer) this.writer.Write('*');
 				}
+
+				this.writeNode(argument);
 			}
 		}
 		
@@ -601,62 +597,65 @@ public class Builder_C : Builder
 
 	private void writeDotOperator(Operator oper)
 	{
-		if (oper.nodeA is Name nameA)
+		if (oper.nodeA is not Name nodeAName)
 		{
-			if (nameA.token.kind == Token.Kind.MeKeyword)
-			{
-				this.writeNode(oper.nodeA);
-				this.writer.Write("->"); // HACK: Assume `me` will always be a pointer rn.
-			}
-			else
-			{
-				this.writeNode(oper.nodeA);
+			//this.writer.Write("`.`");
+			return;
+		}
 
-				var defineA = nameA.define;
-				if (defineA is TypedNode typedNodeA && typedNodeA.typeDefine != null)
-				{
-					switch (typedNodeA.typeDefine.keyToken?.kind)
-					{
-						case Token.Kind.AspectKeyword:
-						case Token.Kind.ObjectKeyword:
-							this.writer.Write("->");
-							break;
+		this.writeName(nodeAName);
 
-						default:
-							this.writer.Write('.');
-							break;
-					}
-				}
-				else
-				{
-					this.writer.Write('.');
-				}
-
-				//if (defineA is not Module && defineA is not TypeDefine)
-				//if (defineA is Parameter parameterA)
-				//{
-				//	// NOTE: For now we assume ALL parameters are passed as pointers.
-				//	// TODO: Support Copy types in parameters.
-				//	this.writeNode(oper.nodeA);
-				//	this.writer.Write("->");
-				//}
-				//else if (defineA is VarDefine varDefineA && varDefineA.typeNode != null)
-				//{
-				//	var typeNameA = TypeName.fromTypeNode(varDefineA.typeNode);
-				//	if (typeNameA != null)
-				//	{
-				//		this.writeNode(oper.nodeA);
-
-				//		// TODO: Detect the type itself is a "Heap Object" in addition to type marks.
-				//		if (typeNameA.typeMarkToken != null) this.writer.Write("->");
-				//		else this.writer.Write('.');
-				//	}
-				//}
-			}
+		if (nodeAName.isMe)
+		{
+			this.writer.Write("->");
+		}
+		else if (nodeAName.define is TypedNode nodeATyped && nodeATyped.isPointerDefine())
+		{
+			this.writer.Write("->");
+		}
+		else
+		{
+			this.writer.Write('.');
 		}
 
 		// TODO: Support other node types here?
 	}
+
+	//private void writeDotOperatorToken(TypeDefine typeDefine)
+	//{
+	//	switch (typeDefine.keyToken?.kind)
+	//	{
+	//		case Token.Kind.AspectKeyword:
+	//		case Token.Kind.ObjectKeyword:
+	//			this.writer.Write("->");
+	//			break;
+
+	//		default:
+	//			this.writer.Write('.');
+	//			break;
+	//	}
+
+	//	//if (defineA is not Module && defineA is not TypeDefine)
+	//	//if (defineA is Parameter parameterA)
+	//	//{
+	//	//	// NOTE: For now we assume ALL parameters are passed as pointers.
+	//	//	// TODO: Support Copy types in parameters.
+	//	//	this.writeNode(oper.nodeA);
+	//	//	this.writer.Write("->");
+	//	//}
+	//	//else if (defineA is VarDefine varDefineA && varDefineA.typeNode != null)
+	//	//{
+	//	//	var typeNameA = TypeName.fromTypeNode(varDefineA.typeNode);
+	//	//	if (typeNameA != null)
+	//	//	{
+	//	//		this.writeNode(oper.nodeA);
+
+	//	//		// TODO: Detect the type itself is a "Heap Object" in addition to type marks.
+	//	//		if (typeNameA.typeMarkToken != null) this.writer.Write("->");
+	//	//		else this.writer.Write('.');
+	//	//	}
+	//	//}
+	//}
 
 	// ---
 

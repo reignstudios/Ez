@@ -4,27 +4,37 @@ use Game
 
 func main()
 {
+	# Call functions from other modules.
 	Main.test()
 	Test.test()
 	Player.test()
-	Enemy.test()
+	Enemy.test(456.7)
 	
+	# Test folding function calls and locals with operators.
 	var playerValue Number = Player.getValue()
 	var finalValue Number = Enemy.getValue() - playerValue
 	IO.write("Final value: %f\n", finalValue)
 	
-	var packet Enemy.Packet
-	packet.value = finalValue + 3.0
+	# Create type from external module.
+	var backpack Enemy.Backpack
+	backpack.value = finalValue + 3.0
 	
+	# Set and use static data from the Test.Thing type.
 	Test.Thing.setBlah("Blah blah")
+	Test.Thing.testBlah()
 	IO.print(Test.Thing.blah)
 	
-	var thingName Text = "THING"
-	var thing Test.Thing = Test.Thing(thingName, packet)
+	# Create Thing and Data from local Test module.
+	var thing Test.Thing = Test.Thing("THING", backpack)
+	var data Test.Data = Test.Data(10.0, thing)
+	
 	IO.print(thing.name)
 	
-	Test.printPacket(packet)
-	Test.printPacket(thing.packet)
+	# Use the Thing and Data from local Test module.
+	Test.printBackpack(backpack, 1.5)
+	Test.printBackpack(thing.backpack, 2.5)
+	thing.printDetails(5.0)
+	Test.printData(data)
 }
 
 func test()
@@ -35,36 +45,53 @@ func test()
 module Test
 {
 	func test() { IO.print("Test TEST") }
-	func test2(t Thing, t2 Thing2) { }
+	
+	func printData(d Data) { d.printDetails() }
+	func calculateY(f Number) Number { return 3.0 * f }
+	
+	func printBackpack(bp Enemy.Backpack*, f Number)
+	{
+		var point Math.Point = Math.Point(2.0 * f, calculateY(f))
+		IO.write("Backpack value: %f\n", bp.calculate(point.x + point.y))
+	}
+	
+	struct Data
+	{
+		var me.value Number
+		var me.thing Thing
+		
+		init(value Number, thing Thing)
+		{
+			me.value = value
+			me.thing = thing
+		}
+		
+		func me.printDetails()
+		{
+			me.thing.printDetails(me.value)
+		}
+	}
 	
 	object Thing
 	{
 		var blah Text
+		
 		var me.name Text
-		var me.packet Enemy.Packet
+		var me.backpack Enemy.Backpack
 		
-		init(name Text, packet Enemy.Packet) {
+		init(name Text, backpack Enemy.Backpack)
+		{
 			me.name = name
-			me.packet = packet
+			me.backpack = backpack
 		}
 		
-		func setBlah(b Text) {
-			blah = b
+		func setBlah(b Text) { blah = b }
+		func testBlah() { IO.print(blah) }
+		
+		func me.printDetails(f Number)
+		{
+			printBackpack(me.backpack, f)
 		}
-	}
-	
-	object Thing2
-	{
-		var me.value Number
-		var me.thing Thing
-	}
-	
-	func printPacket(p Enemy.Packet*)
-	{
-		var point Math.Point
-		point.x = 2.0
-		point.y = 3.0
-		IO.write("Packet value: %f\n", p.calculate(point.x + point.y))
 	}
 }
 

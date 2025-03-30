@@ -177,7 +177,7 @@ public class Builder_Ez : Builder
 
 	public override void writeName(Name name)
 	{
-		if (name.token.kind == Token.Kind.MeKeyword)
+		if (name.isMe)
 		{
 			this.writer.Write("me");
 			return;

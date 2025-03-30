@@ -462,6 +462,7 @@ public struct Parser
 			case Token.Kind.NoneLiteral:
 			case Token.Kind.TrueLiteral:
 			case Token.Kind.FalseLiteral:
+			case Token.Kind.IntegerLiteral:
 			case Token.Kind.NumberLiteral:
 			case Token.Kind.TextLiteral: node = this.parseLiteral(); break;
 
@@ -771,7 +772,7 @@ public struct Parser
 		var typeAttrs = this.parseAttributes();
 		var module = new Module(ownModule, ownDefine, ownScope, keyToken, null, nameToken, typeAttrs);
 		//var module = (existingModule != null) ? existingModule : new Module(ownModule, ownDefine, scope, keyToken, null, nameToken, typeAttrs);
-		var moduleDefinition = this.parseDefinition(ownModule, module, ownScope);
+		var moduleDefinition = this.parseDefinition(module, module, ownScope); // NOTE: Pass `module` instead of `ownModule` so Definition points to new Module NOT it's parent.
 		module.setDefinition(moduleDefinition);
 
 		return module;
