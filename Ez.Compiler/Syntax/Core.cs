@@ -558,7 +558,7 @@ public abstract class TypedNode : NamedNode
 		return this.typeDefine;
 	}
 
-	public bool isPointerDefine()
+	public bool isPointerDefine() // TODO: Make different functions for "OnStack" and "OnHeap" (or parameter here).
 	{
 		if (this.typeNode == null)
 		{
@@ -581,6 +581,7 @@ public abstract class TypedNode : NamedNode
 		{
 			case Token.Kind.AspectKeyword:
 			case Token.Kind.ObjectKeyword:
+			case Token.Kind.EntityKeyword:
 				return true;
 		}
 

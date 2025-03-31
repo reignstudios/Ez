@@ -6,11 +6,13 @@ func test(n Number) {
 }
 
 func getValue() Number {
-	return Player.getValue() + 1
+	return Player.getValue() + 1 + 100
 }
 
-struct Backpack {
+struct Backpack
+{
 	var me.value Number
+	
 	func me.calculate(x Number) Number {
 		return me.value * x
 	}

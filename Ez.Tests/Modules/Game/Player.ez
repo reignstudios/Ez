@@ -1,9 +1,4 @@
 use Ez
 
-func test() {
-	IO.print("Player TEST")
-}
-
-func getValue() Number {
-	return 10
-}
+func test() { IO.print("Player TEST") }
+func getValue() Number { return 10 }

@@ -30,6 +30,7 @@ public struct Token
 		StructKeyword,
 		AspectKeyword,
 		ObjectKeyword,
+		EntityKeyword,
 		TraitKeyword,
 		EnumKeyword,
 		

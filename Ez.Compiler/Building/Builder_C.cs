@@ -208,6 +208,7 @@ public class Builder_C : Builder
 					switch (funcTypeDefine.keyToken?.kind)
 					{
 						case Token.Kind.ObjectKeyword:
+						case Token.Kind.EntityKeyword:
 							this.writer.Write(" me = malloc(sizeof(");
 							this.writePath(funcTypeDefine);
 							this.writer.Write("));");
@@ -226,8 +227,14 @@ public class Builder_C : Builder
 					this.writeTabs(tabCount + 1);
 					switch (funcTypeDefine.keyToken?.kind)
 					{
-						case Token.Kind.ObjectKeyword: this.writer.Write("return me;"); break;
-						default: this.writer.Write("return _me;"); break;
+						case Token.Kind.ObjectKeyword:
+						case Token.Kind.EntityKeyword: 
+							this.writer.Write("return me;");
+							break;
+
+						default:
+							this.writer.Write("return _me;");
+							break;
 					}
 				}
 				else
@@ -338,7 +345,7 @@ public class Builder_C : Builder
 		if (defineExtern != null) return;
 
 		// Static (C term - file local)
-		//if (!funcDef.isUsedByOtherModules) this.writer.Write("static ");
+		if (!funcDef.isUsedByOtherModules) this.writer.Write("static ");
 
 		// Type
 		if (funcDef.typeNode != null) this.writeTypeNode(funcDef.typeNode);
@@ -505,6 +512,7 @@ public class Builder_C : Builder
 					{
 						case Token.Kind.AspectKeyword:
 						case Token.Kind.ObjectKeyword:
+						case Token.Kind.EntityKeyword:
 							this.writer.Write("*");
 							break;
 					}

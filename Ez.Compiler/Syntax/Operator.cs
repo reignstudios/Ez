@@ -34,14 +34,6 @@ public class Operator : Node
 				return;
 			}
 
-			if (name.define == null)
-			{
-				Console.Write("ERROR - Failed to resolve structure: NodeA's define is null - '");
-				name.token.write();
-				Console.WriteLine("'");
-				return;
-			}
-
 			this.nodeB.resolveStructure(ownModule, name.getDefineScope());
 		}
 	}
@@ -60,14 +52,6 @@ public class Operator : Node
 			if (name == null)
 			{
 				Console.WriteLine("ERROR - Failed to resolve statement: NodeA not Name");
-				return;
-			}
-
-			if (name.define == null)
-			{
-				Console.Write("ERROR - Failed to resolve structure: NodeA's define is null - '");
-				name.token.write();
-				Console.WriteLine("'");
 				return;
 			}
 

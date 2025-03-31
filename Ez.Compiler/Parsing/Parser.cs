@@ -326,6 +326,7 @@ public struct Parser
 		else if (this.token.isText("struct")) this.token.kind = Token.Kind.StructKeyword;
 		else if (this.token.isText("aspect")) this.token.kind = Token.Kind.AspectKeyword;
 		else if (this.token.isText("object")) this.token.kind = Token.Kind.ObjectKeyword;
+		else if (this.token.isText("entity")) this.token.kind = Token.Kind.EntityKeyword;
 		else if (this.token.isText("trait")) this.token.kind = Token.Kind.TraitKeyword;
 		else if (this.token.isText("enum")) this.token.kind = Token.Kind.EnumKeyword;
 
@@ -444,6 +445,7 @@ public struct Parser
 			case Token.Kind.StructKeyword:
 			case Token.Kind.AspectKeyword:
 			case Token.Kind.ObjectKeyword:
+			case Token.Kind.EntityKeyword:
 			case Token.Kind.TraitKeyword: node = this.parseTypeKeyword(ownModule, ownDefine, ownScope); break;
 			//case Token.Kind.EnumKeyword: node = this.parseEnumKeyword(ownModule, ownDefine, ownScope); break;
 
@@ -786,6 +788,7 @@ public struct Parser
 			case Token.Kind.StructKeyword:
 			case Token.Kind.AspectKeyword:
 			case Token.Kind.ObjectKeyword:
+			case Token.Kind.EntityKeyword:
 			case Token.Kind.TraitKeyword:
 				break; // Allow
 

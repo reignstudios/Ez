@@ -246,6 +246,11 @@ public abstract class KeyDefine : DefDefine
 
 public class Module : KeyDefine
 {
+	// These are accumulated defines used by this module which are needed for C output.
+	public List<TypeDefine>? usedTypeDefines;
+	public List<FuncDefine>? usedFuncDefines;
+	public List<VarDefine>? usedVarDefines;
+
 	public Module(
 		Module? ownModule,
 		KeyDefine? ownDefine,
@@ -283,11 +288,6 @@ public class Module : KeyDefine
 	}
 
 	// ---
-
-	// These are accumulated defines used by this module which are needed for C output.
-	public List<TypeDefine>? usedTypeDefines;
-	public List<FuncDefine>? usedFuncDefines;
-	public List<VarDefine>? usedVarDefines;
 
 	public void addUsedTypeDefine(TypeDefine typeDefine)
 	{
@@ -548,7 +548,6 @@ public class FuncDefine : KeyDefine
 		nameToken,
 		attributes
 	) {
-		this.keyToken = keyToken;
 		this.parameters = parameters;
 		this.typeNode = typeNode;
 	}
@@ -727,6 +726,7 @@ public class Parameter : TypedNode
 		{
 			case Token.Kind.AspectKeyword:
 			case Token.Kind.ObjectKeyword:
+			case Token.Kind.EntityKeyword:
 				return true;
 		}
 
