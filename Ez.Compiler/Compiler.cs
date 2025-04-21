@@ -358,7 +358,7 @@ public class Compiler
 				continue;
 			}
 
-			package.resolveStatements(package, packageScope, null);
+			package.resolveStatements(package, packageScope, null, null);
 		}
 	}
 
@@ -366,11 +366,11 @@ public class Compiler
 
 	public static void build(Language language, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel)
 	{
-		//if (!writeFiles && !buildFiles)
-		//{
-		//	Console.WriteLine("--- Build skipped ---");
-		//	return;
-		//}
+		if (!writeFiles && !buildFiles)
+		{
+			Console.WriteLine("--- Build Skipped ---");
+			return;
+		}
 
 		Console.WriteLine($"--- Build to {language} ---");
 

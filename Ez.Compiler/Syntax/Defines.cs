@@ -119,7 +119,7 @@ public class UseDefine : Node
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope) {}
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope) {}
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller) {}
 }
 
 // ---
@@ -150,7 +150,7 @@ public abstract class DefDefine : NamedNode
 		this.definition?.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
 	{
 		//base.resolveStatements(ownModule, scope, null);
 		this.definition?.resolveStatements(ownModule, ownScope, null);
@@ -278,13 +278,13 @@ public class Module : KeyDefine
 		base.resolveStructure(this, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
 	{
 		Console.Write(".. RESOLVE MODULE STATEMENTS: ");
 		this.nameToken.write();
 		Console.WriteLine(" ..");
 
-		base.resolveStatements(this, ownScope, null);
+		base.resolveStatements(this, ownScope, null, caller);
 	}
 
 	// ---
@@ -568,19 +568,19 @@ public class FuncDefine : KeyDefine
 		base.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
 	{
 		if (this.parameters != null)
 		{
 			foreach (var param in this.parameters)
 			{
-				param.resolveStatements(ownModule, ownScope, null);
+				param.resolveStatements(ownModule, ownScope, null, caller);
 			}
 		}
 
-		this.typeNode?.resolveStatements(ownModule, ownScope, null);
+		this.typeNode?.resolveStatements(ownModule, ownScope, null, caller);
 
-		base.resolveStatements(ownModule, ownScope, null);
+		base.resolveStatements(ownModule, ownScope, null, caller);
 	}
 
 	public override TypeDefine? getTypeDefine()
@@ -596,7 +596,7 @@ public class FuncDefine : KeyDefine
 
 		if (this.parameters == null && call.arguments == null)
 		{
-			Console.WriteLine("> MATCHING PARMS: NONE");
+			Console.WriteLine("> MATCHED! - EMPTY");
 			return true; // Match!
 		}
 
@@ -608,27 +608,6 @@ public class FuncDefine : KeyDefine
 			{
 				var paramType = this.parameters[i].typeDefine;
 				if (paramType == null) { Console.WriteLine($"> MATCH FAIL: PARAM TYPE NULL [{i}]"); return false; }
-
-				//var arg = call.arguments[i];
-				//var litArg = arg.getAs<Literal>();
-				//if (litArg != null)
-				//{
-				//	var litType = litArg.getTypeDefine();
-				//	if (litType == null) { Console.WriteLine($"> MATCH FAIL: LIT TYPE NULL [{i}]"); return false; }
-				//	if (!match(litType, paramType)) return false;
-				//	continue;
-				//}
-
-				//var nameArg = arg.getAs<Name>();
-				//if (nameArg != null)
-				//{
-				//	var nameType = nameArg.getTypeDefine();
-				//	if (nameType == null) { Console.WriteLine($"> MATCH FAIL: NAME TYPE NULL [{i}]"); return false; }
-				//	if (!match(nameType, paramType)) return false;
-				//	continue;
-				//}
-
-				//return false;
 				
 				var argType = call.arguments[i].getTypeDefine();
 				if (argType == null) { Console.WriteLine($"> MATCH FAIL: ARG TYPE NULL [{i}]"); return false; }
@@ -638,11 +617,11 @@ public class FuncDefine : KeyDefine
 
 		static bool match(TypeDefine argType, TypeDefine paramType)
 		{
-			Console.Write("> MATCHING TEST: ");
+			Console.Write("> MATCH (arg: ");
 			argType.nameToken.write();
-			Console.Write(" : ");
+			Console.Write(") is (param: ");
 			paramType.nameToken.write();
-			Console.Write(" ");
+			Console.Write(") == ");
 			Console.WriteLine(argType == paramType);
 
 			if (argType != paramType) return false;
@@ -650,7 +629,7 @@ public class FuncDefine : KeyDefine
 			return true;
 		}
 
-		Console.WriteLine(">> MATCHING PARMS: SAME ARGS <<");
+		Console.WriteLine("> MATCHED!");
 		return true; // Match!
 	}
 }

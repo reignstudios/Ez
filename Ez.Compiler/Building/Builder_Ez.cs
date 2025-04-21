@@ -37,6 +37,11 @@ public class Builder_Ez : Builder
 		this.writer.Write(comment);
 	}
 
+	public override void writeStatement(Node node, int tabCount)
+	{
+		this.writeNode(node, tabCount);
+	}
+
 	// ---
 
 	public override void writeDefinition(Definition definition, int tabCount)
@@ -141,6 +146,12 @@ public class Builder_Ez : Builder
 		{
 			this.writeDefinition(funcDef.definition, tabCount);
 		}
+	}
+
+	public override void writeUseDefine(UseDefine useDef, int tabCount)
+	{
+		this.writer.Write("use ");
+		if (useDef.definition != null) this.writeNode(useDef.definition);
 	}
 
 	public override void writeVarDefine(VarDefine varDef, int tabCount)

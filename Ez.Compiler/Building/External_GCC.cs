@@ -19,9 +19,9 @@ public enum BuildMode
 
 public static class External_GCC
 {
-	private static readonly string C89 = "--std=c89";
-	private static readonly string C11 = "--std=c11";
-	private static readonly string C17 = "--std=c17";
+	private static readonly string C89 = "--std=c89 -pedantic";
+	private static readonly string C11 = "--std=c11 -pedantic";
+	private static readonly string C17 = "--std=c17 -pedantic";
 
 	private static readonly string O1Args = " -O1 -flto -s";
 	private static readonly string O2Args = " -O2 -flto -s";

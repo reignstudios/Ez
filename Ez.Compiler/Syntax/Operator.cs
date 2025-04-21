@@ -38,13 +38,13 @@ public class Operator : Node
 		}
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
 	{
-		this.nodeA.resolveStatements(ownModule, ownScope, null);
+		this.nodeA.resolveStatements(ownModule, ownScope, null, caller);
 
 		if (this.token.kind != Token.Kind.DotOperator)
 		{
-			this.nodeB.resolveStatements(ownModule, ownScope, null);
+			this.nodeB.resolveStatements(ownModule, ownScope, null, caller);
 		}
 		else
 		{
@@ -55,7 +55,7 @@ public class Operator : Node
 				return;
 			}
 
-			this.nodeB.resolveStatements(ownModule, ownScope, name.getDefineScope());
+			this.nodeB.resolveStatements(ownModule, ownScope, name.getDefineScope(), caller);
 		}
 	}
 

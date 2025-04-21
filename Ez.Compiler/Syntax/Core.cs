@@ -11,7 +11,7 @@ public abstract class Node
 	//public Node() {}
 
 	public abstract void resolveStructure(Module? ownModule, Scope? ownScope);
-	public abstract void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope);
+	public abstract void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller);
 
 	public virtual TypeDefine? getTypeDefine() { return null; }
 
@@ -81,14 +81,15 @@ public class Name : Node
 		this.token = token;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope) { /* Do Nothing */ }
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	{ /* Do Nothing */ }
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
 	{
-		this.resolveDefine(ownModule, ownScope, subScope);
+		this.resolveDefine(ownModule, ownScope, subScope, caller);
 	}
 
-	protected void resolveDefine(Module? ownModule, Scope? ownScope, Scope? subScope)
+	protected void resolveDefine(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
 	{
 		this.token.write();
 
@@ -117,12 +118,12 @@ public class Name : Node
 
 			case Token.Kind.LowerCaseWord:
 			case Token.Kind.UpperCaseWord:
-				this.define = searchScope.findNamedDefine(this, noSubScope);
+				this.define = searchScope.findNamedDefine(this, caller, noSubScope);
 				if (this.define == null) Console.Write(" <-- ERROR - Failed to resolve Name: Can't find name token");
 				break;
 
 			default:
-				Console.Write(" <-- ERROR - Failed ot resolve Name: Invalid name token `");
+				Console.Write(" <-- ERROR - Failed to resolve Name: Invalid name token `");
 				this.token.write();
 				Console.Write("`");
 				break;
@@ -296,15 +297,15 @@ public abstract class GenericName : Name
 		}
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
 	{
-		base.resolveStatements(ownModule, ownScope, subScope);
+		base.resolveStatements(ownModule, ownScope, subScope, caller);
 
 		if (this.generics != null)
 		{
 			foreach (var generic in this.generics)
 			{
-				generic.resolveStatements(ownModule, ownScope, subScope);
+				generic.resolveStatements(ownModule, ownScope, subScope, caller);
 			}
 		}
 	}
@@ -321,7 +322,7 @@ public class TypeName : GenericName
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
-		this.resolveDefine(ownModule, ownScope, null);
+		this.resolveDefine(ownModule, ownScope, null, null); // Resolve type-name defines during structure pass.
 		base.resolveStructure(ownModule, ownScope);
 	}
 
@@ -382,18 +383,18 @@ public class Call : Node
 		//
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
 	{
 		// NOTE: Resolve arguments BEFORE name (for parameter matching).
 		if (this.arguments != null)
 		{
 			foreach (var argument in this.arguments)
 			{
-				argument.resolveStatements(ownModule, ownScope, null);
+				argument.resolveStatements(ownModule, ownScope, null, null);
 			}
 		}
 
-		this.node.resolveStatements(ownModule, ownScope, subScope);
+		this.node.resolveStatements(ownModule, ownScope, subScope, this);
 		this.resolveFuncDefine(ownModule);
 	}
 
@@ -545,10 +546,10 @@ public abstract class TypedNode : NamedNode
 		this.assignment?.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
 	{
-		this.typeNode?.resolveStatements(ownModule, ownScope, null);
-		this.typeDefine = TypeDefine.fromTypeNode(this.typeNode);
+		this.typeNode?.resolveStatements(ownModule, ownScope, null, caller);
+		//this.typeDefine = TypeDefine.fromTypeNode(this.typeNode);
 
 		this.assignment?.resolveStatements(ownModule, ownScope, null);
 	}

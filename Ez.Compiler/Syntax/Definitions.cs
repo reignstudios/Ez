@@ -30,7 +30,7 @@ public class Assignment : Definition
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
 	{
-		node.resolveStatements(ownModule, ownScope, null);
+		node.resolveStatements(ownModule, ownScope, null, null);
 	}
 }
 
@@ -208,7 +208,7 @@ public class Scope : Definition
 		return null;
 	}
 
-	public NamedNode? findNamedDefine(Name name, bool lookUp = false)
+	public NamedNode? findNamedDefine(Name name, Call? caller, bool lookUp = false)
 	{
 		NamedNode? result = null;
 
@@ -245,6 +245,33 @@ public class Scope : Definition
 			{
 				if (funcDefine.nameToken.isText(name.token))
 				{
+					// Check parameters against caller arguments.
+					if (caller != null)
+					{
+						var parameters = funcDefine.parameters;
+						var arguments = caller.arguments;
+						if (parameters == null && arguments != null) continue;
+						if (parameters != null && arguments == null) continue;
+						if (parameters != null && arguments != null)
+						{
+							if (parameters.Count != arguments.Count) continue;
+
+							for (int i = 0; i < parameters.Count; ++i)
+							{
+								var param = parameters[i];
+								var arg = arguments[i];
+
+								if (param == null || arg == null) continue;
+
+								var paramType = param.typeDefine;
+								var argType = arg.getTypeDefine();
+
+								if (paramType == null || argType == null) continue;
+								if (paramType != argType) continue; // Make sure types match!
+							}
+						}
+					}
+
 					result = funcDefine;
 					break;
 				}
@@ -284,7 +311,7 @@ public class Scope : Definition
 			{
 				if (useDefine.define != null && useDefine.define.definition is Scope useScope)
 				{
-					result = useScope.findNamedDefine(name);
+					result = useScope.findNamedDefine(name, caller);
 					if (result != null) break;
 				}
 			}
@@ -297,7 +324,7 @@ public class Scope : Definition
 			if (this.owner is Package) return result;
 			if (this.owner.ownScope == null) return result;
 			//return this.scope.findNameDefine(name, lookUp);
-			return this.owner.ownScope.findNamedDefine(name, lookUp);
+			return this.owner.ownScope.findNamedDefine(name, caller, lookUp);
 		}
 
 		return result;
@@ -356,7 +383,7 @@ public class Scope : Definition
 		// NOTE: Pass in self as scope instead of incoming parameter.
 		foreach (var node in this.nodes)
 		{
-			node.resolveStatements(ownModule, this, null);
+			node.resolveStatements(ownModule, this, null, null);
 		}
 	}
 }

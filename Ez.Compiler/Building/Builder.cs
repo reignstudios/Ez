@@ -33,7 +33,7 @@ public abstract class Builder
 
 	// ---
 
-	public void writePath(NamedNode named, char separator = '_')
+	public void writePath(NamedNode named, char? separator = '_')
 	{
 		void writeMe()
 		{
@@ -46,7 +46,7 @@ public abstract class Builder
 			if (n.ownDefine != null && n.ownDefine is not Package)
 			{
 				writeFrom(n.ownDefine);
-				this.writer.Write(separator);
+				//this.writer.Write(separator);
 			}
 
 			if (n.meToken != null) writeMe();
@@ -120,6 +120,7 @@ public abstract class Builder
 		else if (node is TypeDefine typeDef) this.writeTypeDefine(typeDef, tabCount);
 		else if (node is FuncDefine funcDef) this.writeFuncDefine(funcDef, tabCount);
 
+		else if (node is UseDefine useDef) this.writeUseDefine(useDef, tabCount);
 		else if (node is VarDefine varDef) this.writeVarDefine(varDef, tabCount);
 		else if (node is Parameter param) this.writeParameter(param);
 
@@ -147,9 +148,7 @@ public abstract class Builder
 
 			this.writer.WriteLine();
 			this.writeTabs(tabCount);
-			
-			this.writeNode(node, tabCount);
-			this.writeEndLine(node);
+			this.writeStatement(node, tabCount);
 		}
 	}
 
@@ -187,9 +186,8 @@ public abstract class Builder
 
 	// ---
 
-	public virtual void writeEndLine(Node node) {} // Do nothing by default.
-
 	public abstract void writeComment(string comment, int tabCount);
+	public abstract void writeStatement(Node node, int tabCount);
 
 	public abstract void writeDefinition(Definition definition, int tabCount);
 	public abstract void writeAssignment(Assignment assignment);
@@ -198,6 +196,8 @@ public abstract class Builder
 	public abstract void writeModule(Module module, int tabCount);
 	public abstract void writeTypeDefine(TypeDefine typeDef, int tabCount);
 	public abstract void writeFuncDefine(FuncDefine funcDef, int tabCount);
+
+	public abstract void writeUseDefine(UseDefine useDef, int tabCount);
 	public abstract void writeVarDefine(VarDefine varDef, int tabCount);
 	public abstract void writeParameter(Parameter parameter);
 

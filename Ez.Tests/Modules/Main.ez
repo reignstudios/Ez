@@ -5,7 +5,8 @@ use Game
 func main()
 {
 	# Call functions from other modules.
-	Main.test()
+	test()
+	Main.test(99)
 	Test.test()
 	Player.test()
 	Enemy.test(123)
@@ -40,9 +41,12 @@ func main()
 	foo.printDetails(20)
 }
 
-func test()
-{
+func test() {
 	IO.print("Main TEST!")
+}
+
+func test(n Number) {
+	IO.write("Main TEST: %f\n", n)
 }
 
 module Test
@@ -75,11 +79,18 @@ module Test
 		}
 	}
 	
+	aspect Health
+	{
+		var me.hp Number
+		var me.mp Number
+	}
+	
 	object Thing
 	{
 		var blah Text
 		
 		var me.name Text
+		var me.health Health
 		var me.backpack Enemy.Backpack
 		
 		init(name Text, backpack Enemy.Backpack)

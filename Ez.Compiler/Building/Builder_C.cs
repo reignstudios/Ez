@@ -17,28 +17,6 @@ public class Builder_C : Builder
 		var outputFileName = module.textPath('_');
 		var outputFilePathC = Path.Combine(cachePath, $"{outputFileName}.c");
 
-		// Write module type header files.
-		if (module.definition is Scope moduleScope && moduleScope.typeDefines != null)
-		{
-			foreach (var typeDefine in moduleScope.typeDefines)
-			{
-				if (typeDefine.getAttribute<ExternAttribute>() != null) continue;
-
-				var outputTypeName = typeDefine.nameToken.toText();
-				var outputTypePath = Path.Combine(cachePath, $"{outputFileName}_{outputTypeName}.h");
-				using (var stream = new FileStream(outputTypePath, FileMode.Create, FileAccess.Write))
-				{
-					using (var writer = new StreamWriter(stream))
-					{
-						this.writer = writer;
-						this.writeTypeDefine(typeDefine, 0);
-					}
-				}
-			}
-		}
-
-		this.writer = null;
-
 		// Write module to output file.
 		using (var stream = new FileStream(outputFilePathC, FileMode.Create, FileAccess.Write))
 		{
@@ -46,39 +24,19 @@ public class Builder_C : Builder
 			{
 				this.writer = writer;
 
-				// HACK TEST: Write C standard headers for testing.
+				// HACK: Write C standard headers for testing.
 				this.writer.WriteLine("#include <stdio.h>");
 				this.writer.WriteLine("#include <stdlib.h>");
 
+				// Write type definitions.
 				if (module.usedTypeDefines != null)
 				{
-					// Write used types as C typedefs.
 					foreach (var typeDefine in module.usedTypeDefines)
 					{
 						if (typeDefine.getAttribute<ExternAttribute>() != null) continue; // Skip externs.
 
-						this.writer.WriteLine();
-						this.writer.Write("typedef struct ");
-						this.writePath(typeDefine);
-						this.writer.Write(' ');
-						this.writePath(typeDefine);
-						this.writer.Write(';');
+						this.writeTypeDefine(typeDefine, 0);
 					}
-
-					this.writer.WriteLine();
-
-					// Write used type as C structures.
-					foreach (var typeDefine in module.usedTypeDefines)
-					{
-						if (typeDefine.getAttribute<ExternAttribute>() != null) continue; // Skip externs.
-
-						this.writer.WriteLine();
-						this.writer.Write("#include \"");
-						this.writePath(typeDefine);
-						this.writer.Write(".h\"");
-					}
-
-					this.writer.WriteLine();
 				}
 
 				// Write used funcs as C forward - declares.
@@ -92,7 +50,7 @@ public class Builder_C : Builder
 						this.writeFuncDefine(funcDefine, 0);
 					}
 
-					this.writer.WriteLine();
+					this.writer.WriteLine(); // Spacer.
 				}
 
 				// Write extern variables not from this module.
@@ -107,16 +65,17 @@ public class Builder_C : Builder
 						this.writer.WriteLine();
 						this.writer.Write("extern ");
 						this.writeNode(varDefine, 0);
-						this.writer.WriteLine(';');
+						this.writer.Write(';');
 					}
+
+					this.writer.WriteLine(); // Spacer.
 				}
 
+				// Write the module contents.
 				this.isHeader = false;
 				this.writeModule(module, 0);
 
-				this.writer.WriteLine();
-
-				// HACK TEST: Write C main function which calls Ez main function.
+				// Write C main function.
 				if (module == Compiler.mainModule)
 				{
 					if (module.definition is Scope mScope && mScope.funcDefines != null)
@@ -124,6 +83,8 @@ public class Builder_C : Builder
 						FuncDefine? mainFunc = null;
 						foreach (var funcDef in mScope.funcDefines)
 						{
+							// HACK: Just check for Ez `main` by name for now.
+							// TODO: Use Ez `init` keyword on Modules to defines main.
 							if (funcDef.nameToken.isText("main"))
 							{
 								mainFunc = funcDef;
@@ -133,10 +94,13 @@ public class Builder_C : Builder
 
 						if (mainFunc != null)
 						{
+							this.writer.WriteLine();
 							this.writer.WriteLine("int main(void) {");
+							
 							this.writeTabs(1);
-							this.writePath(mainFunc);
+							this.writeFuncName(mainFunc);
 							this.writer.WriteLine("();");
+
 							this.writeTabs(1);
 							this.writer.WriteLine("return 0;");
 							this.writer.WriteLine("}");
@@ -149,17 +113,6 @@ public class Builder_C : Builder
 
 	// ---
 
-	public override void writeEndLine(Node node)
-	{
-		if (node is not Module &&
-			node is not TypeDefine &&
-			node is not FuncDefine &&
-			node is not BranchAction) // TODO: Only KeyAction's which have scope.
-		{
-			this.writer.Write(';');
-		}
-	}
-
 	public override void writeComment(string comment, int tabCount)
 	{
 		this.writer.WriteLine();
@@ -167,6 +120,20 @@ public class Builder_C : Builder
 		this.writer.Write("/* ");
 		this.writer.Write(comment);
 		this.writer.Write(" */");
+	}
+
+	public override void writeStatement(Node node, int tabCount)
+	{
+		this.writeNode(node, tabCount);
+
+		if (node is not Module &&
+			node is not UseDefine &&
+			node is not TypeDefine &&
+			node is not FuncDefine &&
+			node is not BranchAction)
+		{
+			this.writer.Write(';');
+		}
 	}
 
 	// ---
@@ -209,7 +176,7 @@ public class Builder_C : Builder
 					{
 						case Token.Kind.ObjectKeyword:
 						case Token.Kind.EntityKeyword:
-							this.writer.Write(" me = malloc(sizeof(");
+							this.writer.Write(" me = malloc(sizeof(struct ");
 							this.writePath(funcTypeDefine);
 							this.writer.Write("));");
 							break;
@@ -258,19 +225,13 @@ public class Builder_C : Builder
 
 	public override void writeModule(Module module, int tabCount)
 	{
-		if (module.definition is SourceScope scope && scope.sourceFiles.Count > 0)
-		{
-			foreach (var source in scope.sourceFiles)
-			{
-				this.writeComment(source.name, tabCount);
-			}
-		}
-
-		this.writer.WriteLine();
-		this.writeTabs(tabCount);
-		this.writer.Write("/* the ");
-		this.writePath(module);
-		this.writer.Write(" */");
+		//if (module.definition is SourceScope scope && scope.sourceFiles.Count > 0)
+		//{
+		//	foreach (var source in scope.sourceFiles)
+		//	{
+		//		this.writeComment(source.name, tabCount);
+		//	}
+		//}
 
 		if (module.definition != null)
 		{
@@ -339,6 +300,26 @@ public class Builder_C : Builder
 		}
 	}
 
+	private void writeFuncName(FuncDefine funcDef)
+	{
+		this.writePath(funcDef);
+
+		if (funcDef.parameters != null)
+		{
+			this.writer.Write("__");
+
+			for (int i = 0; i < funcDef.parameters.Count; ++i)
+			{
+				var paramType = funcDef.parameters[i].typeDefine;
+				if (paramType != null)
+				{
+					this.writer.Write("_");
+					this.writePath(paramType, null);
+				}
+			}
+		}
+	}
+
 	public override void writeFuncDefine(FuncDefine funcDef, int tabCount)
 	{
 		var defineExtern = funcDef.getAttribute<ExternAttribute>();
@@ -353,7 +334,7 @@ public class Builder_C : Builder
 
 		// Name
 		this.writer.Write(' ');
-		this.writePath(funcDef);
+		this.writeFuncName(funcDef);
 
 		// Parameters
 		this.writer.Write('(');
@@ -363,6 +344,7 @@ public class Builder_C : Builder
 		
 		if (funcDef.meToken != null && funcDef.ownDefine != null)
 		{
+			this.writer.Write("struct ");
 			this.writePath(funcDef.ownDefine);
 			this.writer.Write("* me");
 			wroteMe = true;
@@ -394,6 +376,13 @@ public class Builder_C : Builder
 		{
 			this.writeDefinition(funcDef.definition, tabCount);
 		}
+	}
+
+	public override void writeUseDefine(UseDefine useDef, int tabCount)
+	{
+		this.writer.Write("/* use ");
+		if (useDef.definition != null) this.writeNode(useDef.definition);
+		this.writer.Write(" */");
 	}
 
 	public override void writeVarDefine(VarDefine varDef, int tabCount)
@@ -464,8 +453,14 @@ public class Builder_C : Builder
 
 		if (name.define is VarDefine nameVarDefine)
 		{
-			if (!nameVarDefine.isGlobal()) this.writeToken(name.define.nameToken);
-			else this.writePath(nameVarDefine);
+			if (!nameVarDefine.isGlobal())
+			{
+				this.writeToken(name.define.nameToken);
+			}
+			else
+			{
+				this.writePath(nameVarDefine);
+			}
 		}
 		else if (name.define is FuncDefine nameFuncDefine)
 		{
@@ -473,6 +468,11 @@ public class Builder_C : Builder
 		}
 		else if (name.define is KeyDefine nameKeyDefine && nameKeyDefine.meToken == null)
 		{
+			if (name.define is TypeDefine)
+			{
+				this.writer.Write("struct ");
+			}
+
 			this.writePath(nameKeyDefine);
 		}
 		else
@@ -536,7 +536,7 @@ public class Builder_C : Builder
 		}
 		else
 		{
-			this.writePath(call.funcDefine);
+			this.writeFuncName(call.funcDefine);
 		}
 
 		this.writer.Write('(');

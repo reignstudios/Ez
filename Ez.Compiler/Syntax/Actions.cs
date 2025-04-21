@@ -46,9 +46,9 @@ public class ReturnAction : KeyAction
 		this.result?.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
 	{
-		this.result?.resolveStatements(ownModule, ownScope, null);
+		this.result?.resolveStatements(ownModule, ownScope, null, caller);
 	}
 }
 
@@ -82,9 +82,9 @@ public abstract class BranchAction : KeyAction
 		this.definition.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
 	{
-		this.condition?.resolveStatements(ownModule, ownScope, null);
+		this.condition?.resolveStatements(ownModule, ownScope, null, caller);
 		this.definition.resolveStatements(ownModule, ownScope, null);
 	}
 }
