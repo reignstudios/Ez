@@ -6,7 +6,7 @@ func main()
 {
 	# Call functions from other modules.
 	test()
-	Main.test(99)
+	Main.test(32)
 	Test.test()
 	Player.test()
 	Enemy.test(123)
@@ -58,7 +58,7 @@ module Test
 	
 	func printBackpack(bp Enemy.Backpack*, f Number)
 	{
-		var point Math.Point = Math.Point(2.0 * f, calculateY(f))
+		var point Math.Point2D = Math.Point2D(2.0 * f, calculateY(f))
 		IO.write("Backpack value: %f\n", bp.calculate(point.x + point.y))
 	}
 	

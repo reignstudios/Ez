@@ -35,11 +35,11 @@ public class Literal : Node
 
 		if (litType == null)
 		{
-			Console.Write("ERROR - Failed to get Literal type: ");
-			this.token.write();
-			Console.Write(" - ");
-			Console.Write(this.token.kind);
-			Console.WriteLine();
+			Compiler.startError();
+			Compiler.writeError("Failed to get Literal type: ");
+			Compiler.writeError(this.token);
+			Compiler.writeError(" - ");
+			Compiler.writeErrorLine(this.token.kind.ToString());
 			return null;
 		}
 

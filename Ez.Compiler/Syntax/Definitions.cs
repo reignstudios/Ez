@@ -124,8 +124,9 @@ public class Scope : Definition
 	{
 		if (this.modules == null)
 		{
-			Console.Write("ERROR - Failed to find Module: None - ");
-			Console.WriteLine(moduleName);
+			Compiler.startError();
+			Compiler.writeError("ERROR - Failed to find Module: None - ");
+			Compiler.writeErrorLine(moduleName);
 			return null;
 		}
 
@@ -137,8 +138,9 @@ public class Scope : Definition
 			}
 		}
 
-		Console.Write("ERROR - Failed to find Module: ");
-		Console.WriteLine(moduleName);
+		Compiler.startError();
+		Compiler.writeError("Failed to find Module: ");
+		Compiler.writeErrorLine(moduleName);
 		return null;
 	}
 
@@ -146,8 +148,9 @@ public class Scope : Definition
 	{
 		if (this.typeDefines == null)
 		{
-			Console.Write("ERROR - Failed to find TypeDefine: None - ");
-			Console.WriteLine(typeName);
+			Compiler.startError();
+			Compiler.writeError("Failed to find TypeDefine: None - ");
+			Compiler.writeErrorLine(typeName);
 			return null;
 		}
 
@@ -159,8 +162,9 @@ public class Scope : Definition
 			}
 		}
 
-		Console.Write("ERROR - Failed to find TypeDefine: ");
-		Console.WriteLine(typeName);
+		Compiler.startError();
+		Compiler.writeError("Failed to find TypeDefine: ");
+		Compiler.writeErrorLine(typeName);
 		return null;
 	}
 
@@ -168,8 +172,9 @@ public class Scope : Definition
 	{
 		if (this.funcDefines == null)
 		{
-			Console.Write("ERROR - Failed to find FuncDefine: None - ");
-			Console.WriteLine(funcName);
+			Compiler.startError();
+			Compiler.writeError("Failed to find FuncDefine: None - ");
+			Compiler.writeErrorLine(funcName);
 			return null;
 		}
 
@@ -181,8 +186,9 @@ public class Scope : Definition
 			}
 		}
 
-		Console.Write("ERROR - Failed to find FuncDefine: ");
-		Console.WriteLine(funcName);
+		Compiler.startError();
+		Compiler.writeError("Failed to find FuncDefine: ");
+		Compiler.writeErrorLine(funcName);
 		return null;
 	}
 
@@ -190,8 +196,9 @@ public class Scope : Definition
 	{
 		if (this.varDefines == null)
 		{
-			Console.Write("ERROR - Failed to find VarDefine: None - ");
-			Console.WriteLine(varName);
+			Compiler.startError();
+			Compiler.writeError("Failed to find VarDefine: None - ");
+			Compiler.writeErrorLine(varName);
 			return null;
 		}
 
@@ -203,8 +210,9 @@ public class Scope : Definition
 			}
 		}
 
-		Console.Write("ERROR - Failed to find VarDefine: ");
-		Console.WriteLine(varName);
+		Compiler.startError();
+		Compiler.writeError("Failed to find VarDefine: ");
+		Compiler.writeErrorLine(varName);
 		return null;
 	}
 

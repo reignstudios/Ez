@@ -1,10 +1,17 @@
 struct Pointer @extern("void*")
 
 struct Bool @extern("char")
-struct Number @extern("float")
-struct Integer @extern("int")
+struct Byte @extern("unsigned char")
 
-struct Text @extern("char*")
+struct Num @extern("float")
+struct Number @extern("double")
+
+struct Int @extern("int")
+struct Integer @extern("long")
+
+struct Count @extern("size_t")
+
+object Text @extern("char")
 #struct Char @extern("char")
 
 struct Years @extern("float")
@@ -13,5 +20,18 @@ struct Years @extern("float")
 #struct Hours {}
 #struct Days {}
 
-struct List {}
-#struct Chain {}
+object List#[T]
+{
+	var me.data Pointer
+}
+
+#object Chain
+#{
+#	object Link {
+#		var me.prev Link!
+#		var me.next Link
+#	}
+#
+#	var me.root Link
+#	var me.count Integer
+#}

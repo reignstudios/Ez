@@ -1,21 +1,35 @@
 use Ez
 
-struct Point
+struct Point2D
 {
 	var me.x Number
 	var me.y Number
 	
-	#init()
-	#{
-	#	me.x = 0.0
-	#	me.y = 0.0
-	#}
-	#
-	#init(value Number)
-	#{
-	#	me.x = value
-	#	me.y = value
-	#}
+	init()
+	{
+		me.x = 0.0
+		me.y = 0.0
+	}
+	
+	init(value Number)
+	{
+		me.x = value
+		me.y = value
+	}
+	
+	init(x Number, y Number)
+	{
+		me.x = x
+		me.y = y
+	}
+}
+
+# ---
+
+struct Vector2D
+{
+	var me.x Number
+	var me.y Number
 	
 	init(x Number, y Number)
 	{
@@ -25,46 +39,227 @@ struct Point
 	
 	func me.dot() Number
 	{
-		return me.x + me.y
+		return
+			me.x * me.x +
+			me.y * me.y
 	}
 	
-	func cross(a Point, b Point) Point
+	func me.dot(vector Vector3D) Number
 	{
-		var x Number = a.x * b.x
-		var y Number = a.y * b.y
-		return Point(x, y)
+		return
+			me.x * vector.x +
+			me.y * vector.y
+	}
+	
+	func me.cross(vector Vector2D) Number
+	{
+		return
+			me.x * vector.y -
+			me.y * vector.x
 	}
 }
 
-struct Vector
+struct Vector3D
 {
 	var me.x Number
 	var me.y Number
 	var me.z Number
+	
+	init(x Number, y Number, z Number)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+	}
+	
+	func me.dot() Number
+	{
+		return
+			me.x * me.x +
+			me.y * me.y +
+			me.z * me.z
+	}
+	
+	func me.dot(vector Vector3D) Number
+	{
+		return
+			me.x * vector.x +
+			me.y * vector.y +
+			me.z * vector.z
+	}
+	
+	func me.cross(vector Vector3D) Vector3D
+	{
+		return Vector3D
+		(
+			me.y * vector.z - me.z * vector.y,
+			me.z * vector.x - me.x * vector.z,
+			me.x * vector.y - me.y * vector.x
+		)
+	}
 }
+
+struct Vector4D
+{
+	var me.x Number
+	var me.y Number
+	var me.z Number
+	var me.w Number
+	
+	init(x Number, y Number, z Number, w Number)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+		me.w = w
+	}
+}
+
+# ---
 
 struct Quaternion
 {
-	var me.w Number
 	var me.x Number
 	var me.y Number
 	var me.z Number
+	var me.w Number
+	
+	#func fromEuler(x Number, y Number, z Number)
+	#{
+	#	var hx Number = x * 0.5
+	#	var hy Number = y * 0.5
+	#	var hz Number = z * 0.5
+	#	
+	#	var cx Number = cos(hx);
+	#	var sx Number = sin(hx);
+	#	
+	#	var cy Number = cos(hy);
+	#	var sy Number = sin(hy);
+	#	
+	#	var cz Number = cos(hz);
+	#	var sz Number = sin(hz);
+	#
+	#	var q Quaternion
+	#	q.x = sx * cy * cz - cx * sy * sz
+	#	q.y = cx * sy * cz + sx * cy * sz
+	#	q.z = cx * cy * sz - sx * sy * cz
+	#	q.w = cx * cy * cz + sx * sy * sz
+	#	return q
+	#}
 }
 
-struct Basis
+# ---
+
+struct Basis2D
 {
-	var me.x Vector
-	var me.y Vector
-	var me.z Vector
+	var me.x Vector2D
+	var me.y Vector2D
+	
+	init(x Vector2D, y Vector2D)
+	{
+		me.x = x
+		me.y = y
+	}
 }
 
-struct Matrix
+struct Basis3D
 {
-	var me.x Vector
-	var me.y Vector
-	var me.z Vector
-	var me.w Vector
+	var me.x Vector3D
+	var me.y Vector3D
+	var me.z Vector3D
+	
+	init(x Vector3D, y Vector3D, z Vector3D)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+	}
 }
+
+# ---
+
+struct Matrix2x2
+{
+	var me.x Vector2D
+	var me.y Vector2D
+	
+	init(x Vector2D, y Vector2D)
+	{
+		me.x = x
+		me.y = y
+	}
+}
+
+struct Matrix2x3
+{
+	var me.x Vector3D
+	var me.y Vector3D
+	
+	init(x Vector3D, y Vector3D)
+	{
+		me.x = x
+		me.y = y
+	}
+}
+
+struct Matrix3x3
+{
+	var me.x Vector3D
+	var me.y Vector3D
+	var me.z Vector3D
+	
+	init(x Vector3D, y Vector3D, z Vector3D)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+	}
+}
+
+struct Matrix3x4
+{
+	var me.x Vector4D
+	var me.y Vector4D
+	var me.z Vector4D
+	
+	init(x Vector4D, y Vector4D, z Vector4D)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+	}
+}
+
+struct Matrix4x4
+{
+	var me.x Vector4D
+	var me.y Vector4D
+	var me.z Vector4D
+	var me.w Vector4D
+	
+	init(x Vector4D, y Vector4D, z Vector4D, w Vector4D)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+		me.w = w
+	}
+}
+
+# ---
+
+#def pi     = 3.141592653589793
+#def pih    = 1.570796326794896 # pi * 0.5
+#def tau    = 6.283185307179586 # pi * 2.0
+
+#def e      = 2.718281828459045 # Eulers number.
+#def log2e  = 0.693147180559945 # Log base 2
+#def log10e = 2.302585092994046 # Log base 10
+
+#def golden = 1.618033988749895 # Golden ratio.
+
+#def sqrt2  = 1.4142135623730951 # Square-root of 2
+#def sqrt3  = 1.7320508075688772 # Square-root of 3
 
 # ---
 

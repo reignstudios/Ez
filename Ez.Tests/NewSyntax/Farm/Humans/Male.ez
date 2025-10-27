@@ -10,7 +10,7 @@ object Person
 	var me.child Person?
 	var me.friend Person!
 	
-	var all List[Person!]
+	#var all List[Person!]
 	
 	func me.greet()
 	{
@@ -21,19 +21,17 @@ object Person
 	
 	func test() {}
 	
-	#func me.test(foo Bar, cat Dog?)
-	#{
+	#func me.test() {
+	#	all.foo = 123
+	#}
+	
+	#func me.test(foo Bar, cat Dog?) {
 	#	Foo.bar.cat().dog()
 	#	if foo.bar() { bar().Foo.blah("bob") }
 	#	if dog.name = "Oscar" {
 	#		a = foo.bar(yes, "no", bob.dole).cat + 123
 	#		b = 456 + 789
 	#	}
-	#}
-	
-	#func me.test()
-	#{
-	#	all.foo = 123
 	#}
 }
 
@@ -47,8 +45,9 @@ module Test
 	var f Foo
 	var b Bar
 	
-	func test(stuff Text) {
-		IO.print("TEST")
+	func test(stuff Text)
+	{
+		IO.print("Test.test() in Farm.Humans.Male.ez!")
 		IO.print(stuff)
 		#IO.print(f.name)
 		#IO.print(b.boo.name)
@@ -60,11 +59,20 @@ struct Foo
 	var me.name Text
 	var me.bob Person
 	
-	func me.blah(name Text) {
+	func me.blah(name Text)
+	{
+		me.bob.friend.greet()
 		me.bob.friend.name = name
 		IO.print(me.bob.friend.name)
+		
+		var f Person = me.bob.friend
+		IO.print(f.name)
+
+		f = Test.f.bob
+		IO.print(f.name)
 		IO.print(Test.f.name)
-		Test.test()
-		return me.bob.friend.name
+
+		Test.test(name)
+		#return me.bob.friend.name
 	}
 }

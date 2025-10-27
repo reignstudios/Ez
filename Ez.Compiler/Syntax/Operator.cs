@@ -23,18 +23,27 @@ public class Operator : Node
 		{
 			//this.nodeB.resolveStructure(ownModule, ownScope);
 		}
-		else if (this.nodeA is TypeName || this.nodeA is Operator)
+		else if (this.nodeA is TypeName/* || this.nodeA is Operator*/)
 		{
 			this.nodeA.resolveStructure(ownModule, ownScope);
 
-			var name = this.nodeA.getAs<Name>();
-			if (name == null)
+			var nameA = this.nodeA.getAs<Name>();
+			if (nameA == null)
 			{
-				Console.WriteLine("ERROR - Failed to resolve structure: NodeA not Name");
+				Compiler.startError();
+				Compiler.writeErrorLine("Failed to resolve structure: NodeA not Name");
 				return;
 			}
 
-			this.nodeB.resolveStructure(ownModule, name.getDefineScope());
+			var nameAScope = nameA.getDefineScope();
+			if (nameAScope == null)
+			{
+				Compiler.startError();
+				Compiler.writeErrorLine("Failed to resolve structure: NameA has no Scope");
+				return;
+			}
+
+			this.nodeB.resolveStructure(ownModule, nameAScope);
 		}
 	}
 
@@ -48,14 +57,23 @@ public class Operator : Node
 		}
 		else
 		{
-			var name = this.nodeA.getAs<Name>();
-			if (name == null)
+			var nameA = this.nodeA.getAs<Name>();
+			if (nameA == null)
 			{
-				Console.WriteLine("ERROR - Failed to resolve statement: NodeA not Name");
+				Compiler.startError();
+				Compiler.writeErrorLine("Failed to resolve statement: NodeA not Name");
 				return;
 			}
 
-			this.nodeB.resolveStatements(ownModule, ownScope, name.getDefineScope(), caller);
+			var nameAScope = nameA.getDefineScope();
+			if (nameAScope == null)
+			{
+				Compiler.startError();
+				Compiler.writeErrorLine("Failed to resolve statement: NameA has no Scope");
+				return;
+			}
+
+			this.nodeB.resolveStatements(ownModule, ownScope, nameAScope, caller);
 		}
 	}
 

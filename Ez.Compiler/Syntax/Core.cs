@@ -51,7 +51,7 @@ public abstract class Node
 				return false;
 			}
 
-			return argTyped.isPointerDefine();
+			return argTyped.isPointerLocalVariable();
 		}
 		else if (this is Operator argOper)
 		{
@@ -81,12 +81,25 @@ public class Name : Node
 		this.token = token;
 	}
 
+	public bool isGlobal()
+	{
+		return (this is TypeName) || (this.define is NamedNode namedDefine && namedDefine.isGlobal());
+	}
+
 	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{ /* Do Nothing */ }
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
 	{
 		this.resolveDefine(ownModule, ownScope, subScope, caller);
+
+		// Add to used types.
+		if (ownModule != null)
+		{
+			if (this.define is TypeDefine typeDefine) ownModule.addUsedTypeDefine(typeDefine);
+			else if (this.define is FuncDefine funcDefine) ownModule.addUsedFuncDefine(funcDefine);
+			else if (this.define is VarDefine varDefine && varDefine.isGlobal()) ownModule.addUsedVarDefine(varDefine); // NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
+		}
 	}
 
 	protected void resolveDefine(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
@@ -136,10 +149,10 @@ public class Name : Node
 			return;
 		}
 
-		// Add to used types.
-		if (this.define is TypeDefine typeDefine) ownModule.addUsedTypeDefine(typeDefine);
-		else if (this.define is FuncDefine funcDefine) ownModule.addUsedFuncDefine(funcDefine);
-		else if (this.define is VarDefine varDefine && varDefine.isGlobal()) ownModule.addUsedVarDefine(varDefine); // NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
+		//// Add to used types.
+		//if (this.define is TypeDefine typeDefine) ownModule.addUsedTypeDefine(typeDefine);
+		//else if (this.define is FuncDefine funcDefine) ownModule.addUsedFuncDefine(funcDefine);
+		//else if (this.define is VarDefine varDefine && varDefine.isGlobal()) ownModule.addUsedVarDefine(varDefine); // NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
 
 		Console.WriteLine();
 	}
@@ -150,18 +163,20 @@ public class Name : Node
 	{
 		if (this.define == null)
 		{
-			Console.Write("ERROR - Failed to get Name's TypeDefine: Define is null - '");
-			this.token.write();
-			Console.WriteLine("'");
+			Compiler.startError();
+			Compiler.writeError("Failed to get Name's TypeDefine: Define is null - '");
+			Compiler.writeError(this.token);
+			Compiler.writeErrorLine("'");
 			return null;
 		}
 
 		var typedNode = this.define as TypedNode;
 		if (typedNode == null)
 		{
-			Console.Write("ERROR - Failed to get Name's TypeDefine: Define is not TypedNode - '");
-			this.token.write();
-			Console.WriteLine("'");
+			Compiler.startError();
+			Compiler.writeError("Failed to get Name's TypeDefine: Define is not TypedNode - '");
+			Compiler.writeError(this.token);
+			Compiler.writeErrorLine("'");
 			return null;
 		}
 
@@ -172,36 +187,40 @@ public class Name : Node
 	{
 		if (this.define == null)
 		{
-			Console.Write("ERROR - Failed to get Name's TypeName: Define is null - '");
-			this.token.write();
-			Console.WriteLine("'");
+			Compiler.startError();
+			Compiler.writeError("Failed to get Name's TypeName: Define is null - '");
+			Compiler.writeError(this.token);
+			Compiler.writeErrorLine("'");
 			return null;
 		}
 
 		var typedNode = this.define as TypedNode;
 		if (typedNode == null)
 		{
-			Console.Write("ERROR - Failed to get Name's TypeName: Define not TypedNode - '");
-			this.token.write();
-			Console.WriteLine("'");
+			Compiler.startError();
+			Compiler.writeError("Failed to get Name's TypeName: Define not TypedNode - '");
+			Compiler.writeError(this.token);
+			Compiler.writeErrorLine("'");
 			return null;
 		}
 
 		var typeNode = typedNode.typeNode;
 		if (typeNode == null)
 		{
-			Console.Write("ERROR - Failed to get Name's TypeName: TypeNode is null - '");
-			this.token.write();
-			Console.WriteLine("'");
+			Compiler.startError();
+			Compiler.writeError("Failed to get Name's TypeName: TypeNode is null - '");
+			Compiler.writeError(this.token);
+			Compiler.writeErrorLine("'");
 			return null;
 		}
 
 		var typeName = TypeName.fromTypeNode(typeNode);
 		if (typeName == null)
 		{
-			Console.Write("ERROR - Failed to get Name's TypeName: TypeName is null - '");
-			this.token.write();
-			Console.WriteLine("'");
+			Compiler.startError();
+			Compiler.writeError("Failed to get Name's TypeName: TypeName is null - '");
+			Compiler.writeError(this.token);
+			Compiler.writeErrorLine("'");
 			return null;
 		}
 
@@ -249,25 +268,28 @@ public class Name : Node
 		var typeName = this.getTypeName();
 		if (typeName == null)
 		{
-			Console.Write("ERROR - Failed to get Name define's scope: Typename is null - '");
-			this.token.write();
-			Console.WriteLine("'");
+			Compiler.startError();
+			Compiler.writeError("Failed to get Name define's scope: Typename is null - '");
+			Compiler.writeError(this.token);
+			Compiler.writeErrorLine("'");
 			return null;
 		}
 
 		if (typeName.define is not KeyDefine keyTypedDefine)
 		{
-			Console.Write("ERROR - Failed to get Name define's scope: TypeName define is not KeyDefine - '");
-			this.token.write();
-			Console.WriteLine("'");
+			Compiler.startError();
+			Compiler.writeError("Failed to get Name define's scope: TypeName define is not KeyDefine - '");
+			Compiler.writeError(this.token);
+			Compiler.writeErrorLine("'");
 			return null;
 		}
 
 		if (keyTypedDefine.definition is not Scope keyTypedScope)
 		{
-			Console.Write("ERROR - Failed to get Name define's scope: TypeName define is not KeyDefine - '");
-			this.token.write();
-			Console.WriteLine("'");
+			Compiler.startError();
+			Compiler.writeError("Failed to get Name define's scope: TypeName define is not KeyDefine - '");
+			Compiler.writeError(this.token);
+			Compiler.writeErrorLine("'");
 			return null;
 		}
 
@@ -337,7 +359,8 @@ public class TypeName : GenericName
 		{
 			if (typeOper.token.kind != Token.Kind.DotOperator)
 			{
-				Console.WriteLine("ERROR - Failed to get TypedNode's typeName: Invalid operator.");
+				Compiler.startError();
+				Compiler.writeErrorLine("Failed to get TypedNode's typeName: Invalid operator.");
 				return null;
 			}
 
@@ -347,7 +370,8 @@ public class TypeName : GenericName
 			}
 		}
 
-		Console.WriteLine("ERROR - Failed to get TypedNode's typeName.");
+		Compiler.startError();
+		Compiler.writeErrorLine("Failed to get TypedNode's typeName.");
 		return null;
 	}
 }
@@ -404,13 +428,15 @@ public class Call : Node
 		var name = this.node.getAs<Name>();
 		if (name == null)
 		{
-			Console.WriteLine("ERROR - Failed to get FuncDefine from Call node: Node is not Name.");
+			Compiler.startError();
+			Compiler.writeErrorLine("Failed to get FuncDefine from Call node: Node is not Name.");
 			return;
 		}
 
 		if (name.define == null)
 		{
-			Console.WriteLine($"ERROR - Failed to get FuncDefine from Call node: Name define is null.'");
+			Compiler.startError();
+			Compiler.writeErrorLine("Failed to get FuncDefine from Call node: Name define is null.'");
 			return;
 		}
 
@@ -426,7 +452,10 @@ public class Call : Node
 		}
 		else
 		{
-			Console.WriteLine($"ERROR - Failed to get FuncDefine from Call node: Func is unexpected name define - '{name.define.GetType()}'");
+			Compiler.startError();
+			Compiler.writeError("Failed to get FuncDefine from Call node: Func is unexpected name define - ");
+			Compiler.writeErrorLine(name.define.GetType().Name);
+			return;
 		}
 
 		// Handle external use flag.
@@ -559,26 +588,26 @@ public abstract class TypedNode : NamedNode
 		return this.typeDefine;
 	}
 
-	public bool isPointerDefine() // TODO: Make different functions for "OnStack" and "OnHeap" (or parameter here).
+	public bool isPointerLocalVariable()
 	{
 		if (this.typeNode == null)
 		{
-			Console.Write("ERROR - Failed to check pointer argument: TypeNode is null - ");
-			this.nameToken.write();
-			Console.WriteLine();
+			Compiler.startError();
+			Compiler.writeError("Failed to check pointer argument: TypeNode is null - ");
+			Compiler.writeErrorLine(this.nameToken);
 			return false;
 		}
 
 		if (this.typeDefine == null)
 		{
-			Console.Write("ERROR - Failed to check pointer parameter: TypedNode's define is null - ");
-			this.nameToken.write();
-			Console.WriteLine();
+			Compiler.startError();
+			Compiler.writeError("Failed to check pointer parameter: TypedNode's define is null - ");
+			Compiler.writeErrorLine(this.nameToken);
 			return false;
 		}
 
 		// Handle based on type definition.
-		switch (this.typeDefine.keyToken?.kind)
+		switch (this.typeDefine.keyToken.kind)
 		{
 			case Token.Kind.AspectKeyword:
 			case Token.Kind.ObjectKeyword:
@@ -590,9 +619,9 @@ public abstract class TypedNode : NamedNode
 		var argTypeName = TypeName.fromTypeNode(this.typeNode);
 		if (argTypeName == null)
 		{
-			Console.Write("ERROR - Failed to check pointer argument: TypeName is null - ");
-			this.nameToken.write();
-			Console.WriteLine();
+			Compiler.startError();
+			Compiler.writeError("Failed to check pointer argument: TypeName is null - ");
+			Compiler.writeErrorLine(this.nameToken);
 			return false;
 		}
 

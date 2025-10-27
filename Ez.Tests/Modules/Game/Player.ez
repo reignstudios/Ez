@@ -1,4 +1,6 @@
 use Ez
 
+struct Blah { var me.value Number }
+
 func test() { IO.print("Player TEST") }
 func getValue() Number { return 10 }

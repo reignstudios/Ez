@@ -8,22 +8,38 @@ static class Program
 {
 	static void printHelp()
 	{
-		Console.WriteLine("");
+		Console.WriteLine();
 		Console.WriteLine("Ez Compiler - v0.1");
-		Console.WriteLine("");
+		Console.WriteLine();
 		Console.WriteLine("  Usage:");
-		Console.WriteLine("   $ Ez <Backend> <Module> <Arguments>");
-		Console.WriteLine("");
+		Console.WriteLine("   $ Ez <Module> [Arguments..]");
+		Console.WriteLine();
 		Console.WriteLine("  Backends:");
-		Console.WriteLine("   c          Build to C");
-		Console.WriteLine("   ez         Build to Ez");
-		Console.WriteLine("");
-		Console.WriteLine("  Arguments:");
-		Console.WriteLine("   -Run       Run after compile.");
-		Console.WriteLine("   -Debug     Compile for debug.");
-		Console.WriteLine("   -Publish   Compile for release.");
-		Console.WriteLine("   -Optimize  Optimize build (default on publish).");
-		Console.WriteLine("");
+		Console.WriteLine("   -C         Build to C");
+		Console.WriteLine("   -Ez        Build to Ez");
+		Console.WriteLine();
+		Console.WriteLine("   -GCC       Build via GCC.");
+		Console.WriteLine("   -MSVC      Build via MSVC.");
+		Console.WriteLine("   -Clang     Build via Clang.");
+		Console.WriteLine("   -LLVM      Build via LLVM.");
+		Console.WriteLine();
+		Console.WriteLine("  Building:");
+		Console.WriteLine("   -O1        Compile with -O1 flag.");
+		Console.WriteLine("   -O2        Compile with -O2 flag.");
+		Console.WriteLine("   -O3        Compile with -O3 flag.");
+		Console.WriteLine();
+		Console.WriteLine("   -Run       Run program after.");
+		Console.WriteLine("   -Fast      Compile for benchmark.");
+		Console.WriteLine("   -Debug     Compile for debugging.");
+		Console.WriteLine("   -Parallel  Compile via multi-threading.");
+		Console.WriteLine();
+		Console.WriteLine("  Debugging:");
+		Console.WriteLine("   -Parse     Parse ONLY (no symbol resolve).");
+		Console.WriteLine("   -Check     Check ONLY (no write or build).");
+		Console.WriteLine();
+		Console.WriteLine("   -NoWrite   Do NOT write output files.");
+		Console.WriteLine("   -NoBuild   Do NOT build output files.");
+		Console.WriteLine();
 	}
 
 	static void Main(string[] args)
@@ -71,6 +87,8 @@ static class Program
 		bool buildFiles = true;
 		bool useParallel = false;
 
+		var runProgram = false;
+
 		var buildMode = BuildMode.Default;
 
 		// Parse arguments for language, main, etc..
@@ -100,6 +118,10 @@ static class Program
 					buildFiles = false;
 					break;
 
+				case "-Run":
+					runProgram = true;
+					break;
+
 				default:
 					mainModuleName = arg;
 					break;
@@ -109,14 +131,14 @@ static class Program
 		// Ensure we have a main module name.
 		if (mainModuleName == null)
 		{
-			Console.WriteLine("ERROR - No main module specified.");
+			Console.WriteLine("EZ ERROR - No main module specified.");
 			return;
 		}
 
 		var workingDir = Directory.GetCurrentDirectory();
 		if (workingDir == null)
 		{
-			Console.WriteLine("ERROR - Failed to get working directory.");
+			Console.WriteLine("EZ ERROR - Failed to get working directory.");
 			return;
 		}
 
@@ -124,7 +146,7 @@ static class Program
 		var ezLibraryDir = Path.Combine(workingDir, "..", "..", "Ez.Library", "NewSyntax");
 		if (ezLibraryDir == null)
 		{
-			Console.WriteLine("ERROR - Failed to get Ez library directory.");
+			Console.WriteLine("EZ ERROR - Failed to get Ez library directory.");
 			return;
 		}
 
@@ -138,17 +160,18 @@ static class Program
 		Compiler.addPackage(workingDir);
 
 		//Compiler.compile();
-		Compiler.parse();
+		if (!Compiler.parse()) return;
 
 		if (!parseOnly)
 		{
 			Compiler.findEzTypes(Compiler.packages[0]); // NOTE: Assume Ez if first package for now.
-			Compiler.resolve();
+			if (!Compiler.resolve()) return;
 
 			if (mainModuleName != null)
 			{
 				Compiler.findMain(mainModuleName);
-				Compiler.build(mainModuleLang, buildMode, writeFiles, buildFiles, useParallel);
+				if (!Compiler.build(mainModuleLang, buildMode, writeFiles, buildFiles, useParallel)) return;
+				if (runProgram) Compiler.run();
 			}
 		}
 	}

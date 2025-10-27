@@ -11,6 +11,13 @@ public abstract class Builder
 		Console
 	}
 
+	public enum Context
+	{
+		Definition,
+		Parameter,
+		Function,
+	}
+
 	internal StreamWriter writer;
 
 	public Builder(string cachePath, Module module, Mode mode = Mode.Compile)
@@ -38,7 +45,7 @@ public abstract class Builder
 		void writeMe()
 		{
 			this.writer.Write("me");
-			this.writer.Write(separator);
+			//this.writer.Write(separator);
 		}
 
 		void writeFrom(NamedNode n)
@@ -58,7 +65,7 @@ public abstract class Builder
 		if (named.ownDefine != null && named.ownDefine is not Package)
 		{
 			writeFrom(named.ownDefine);
-			this.writer.Write(separator);
+			//this.writer.Write(separator);
 		}
 
 		if (named.meToken != null) writeMe();
@@ -114,21 +121,21 @@ public abstract class Builder
 
 	// ---
 
-	public void writeNode(Node node, int tabCount = 0)
+	public void writeNode(Node node, Context context, int tabCount = 0)
 	{
 		if (node is Module module) this.writeModule(module, tabCount);
 		else if (node is TypeDefine typeDef) this.writeTypeDefine(typeDef, tabCount);
 		else if (node is FuncDefine funcDef) this.writeFuncDefine(funcDef, tabCount);
 
 		else if (node is UseDefine useDef) this.writeUseDefine(useDef, tabCount);
-		else if (node is VarDefine varDef) this.writeVarDefine(varDef, tabCount);
+		else if (node is VarDefine varDef) this.writeVarDefine(varDef, context, tabCount);
 		else if (node is Parameter param) this.writeParameter(param);
 
 		else if (node is Call call) this.writeCall(call);
-		else if (node is TypeName typeName) this.writeTypeName(typeName);
+		else if (node is TypeName typeName) this.writeTypeName(typeName, context);
 		else if (node is Name name) this.writeName(name);
 
-		else if (node is Operator oper) this.writeOperator(oper);
+		else if (node is Operator oper) this.writeOperator(oper, context);
 
 		else if (node is Literal literal) this.writeLiteral(literal);
 
@@ -139,7 +146,7 @@ public abstract class Builder
 		else if (node is ReturnAction returnAction) this.writeReturnAction(returnAction, tabCount);
 	}
 
-	public void writeScopeNodes(Scope ownScope, int tabCount)
+	public void writeScopeNodes(Scope ownScope, Context context, int tabCount)
 	{
 		tabCount++;
 		foreach (var node in ownScope.nodes)
@@ -148,7 +155,7 @@ public abstract class Builder
 
 			this.writer.WriteLine();
 			this.writeTabs(tabCount);
-			this.writeStatement(node, tabCount);
+			this.writeStatement(node, context, tabCount);
 		}
 	}
 
@@ -160,7 +167,7 @@ public abstract class Builder
 		{
 			this.writer.WriteLine();
 			this.writeTabs(tabCount);
-			this.writeNode(typeDefine, tabCount);
+			this.writeNode(typeDefine, default, tabCount);
 		}
 	}
 
@@ -172,40 +179,40 @@ public abstract class Builder
 		{
 			this.writer.WriteLine();
 			this.writeTabs(tabCount);
-			this.writeNode(funcDefine, tabCount);
+			this.writeNode(funcDefine, default, tabCount);
 		}
 	}
 
 	// ---
 
-	public void writeTypeNode(Node typeNode)
+	public void writeTypeNode(Node typeNode, Context context)
 	{
 		var typeName = TypeName.fromTypeNode(typeNode);
-		if (typeName != null) this.writeTypeName(typeName);
+		if (typeName != null) this.writeTypeName(typeName, context);
 	}
 
 	// ---
 
 	public abstract void writeComment(string comment, int tabCount);
-	public abstract void writeStatement(Node node, int tabCount);
+	public abstract void writeStatement(Node node, Context context, int tabCount);
 
-	public abstract void writeDefinition(Definition definition, int tabCount);
+	public abstract void writeDefinition(Definition definition, Context context, int tabCount);
 	public abstract void writeAssignment(Assignment assignment);
-	public abstract void writeScope(Scope scope, int tabCount);
+	public abstract void writeScope(Scope scope, Context context, int tabCount);
 
 	public abstract void writeModule(Module module, int tabCount);
 	public abstract void writeTypeDefine(TypeDefine typeDef, int tabCount);
 	public abstract void writeFuncDefine(FuncDefine funcDef, int tabCount);
 
 	public abstract void writeUseDefine(UseDefine useDef, int tabCount);
-	public abstract void writeVarDefine(VarDefine varDef, int tabCount);
+	public abstract void writeVarDefine(VarDefine varDef, Context context, int tabCount);
 	public abstract void writeParameter(Parameter parameter);
 
 	public abstract void writeName(Name name);
-	public abstract void writeTypeName(TypeName typeName);
+	public abstract void writeTypeName(TypeName typeName, Context context);
 	public abstract void writeCall(Call call);
 
-	public abstract void writeOperator(Operator oper);
+	public abstract void writeOperator(Operator oper, Context context);
 	public abstract void writeLiteral(Literal literal);
 
 	public abstract void writeIfAction(IfAction ifAction, int tabCount);

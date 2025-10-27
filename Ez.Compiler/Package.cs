@@ -4,7 +4,7 @@ public class Package : Module
 {
 	public string path;
 
-	public Package(Token nameToken, string path) : base(null, null, null, null, null, nameToken, null)
+	public Package(Token keyToken, Token nameToken, string path) : base(null, null, null, keyToken, null, nameToken, null)
 	{
 		this.path = path;
 	}

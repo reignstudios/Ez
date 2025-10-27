@@ -21,7 +21,8 @@ public class UseDefine : Node
 	{
 		if (this.definition == null)
 		{
-			Console.WriteLine("ERROR - Failed to resolve use statement: Null definition.");
+			Compiler.startError();
+			Compiler.writeErrorLine("Failed to resolve use statement: Null definition.");
 			return;
 		}
 
@@ -43,8 +44,9 @@ public class UseDefine : Node
 		}
 		else
 		{
-			Console.WriteLine("ERROR - Failed to resolve use statement: Invalid definition type.");
-			define = null;
+			Compiler.startError();
+			Compiler.writeErrorLine("Failed to resolve use statement: Invalid definition type.");
+			return null;
 		}
 
 		return define;
@@ -66,10 +68,10 @@ public class UseDefine : Node
 			}
 		}
 
-		Console.Write("ERROR - Failed to resolve use statement top '");
-		name.token.write();
-		Console.WriteLine("': Was not found.");
-
+		Compiler.startError();
+		Compiler.writeError("Failed to resolve use statement top '");
+		Compiler.writeError(name.token);
+		Compiler.writeErrorLine("': Was not found.");
 		return null;
 	}
 
@@ -86,10 +88,10 @@ public class UseDefine : Node
 			}
 		}
 
-		Console.Write("ERROR - Failed to resolve use statement '");
-		name.token.write();
-		Console.WriteLine("': Was not found.");
-
+		Compiler.startError();
+		Compiler.writeError("Failed to resolve use statement '");
+		Compiler.writeError(name.token);
+		Compiler.writeErrorLine("': Was not found.");
 		return null;
 	}
 
@@ -97,21 +99,24 @@ public class UseDefine : Node
 	{
 		if (oper.token.kind != Token.Kind.DotOperator)
 		{
-			Console.WriteLine("ERROR - Failed to resolve statement operator: Invalid operator.");
+			Compiler.startError();
+			Compiler.writeErrorLine("Failed to resolve statement operator: Invalid operator.");
 			return null;
 		}
 
 		var defineA = this.resolveDefinitionNode(oper.nodeA, ownDefine);
 		if (defineA == null)
 		{
-			Console.Write("ERROR - Failed to resolve use statement operator: Node A not found.");
+			Compiler.startError();
+			Compiler.writeErrorLine("Failed to resolve use statement operator: Node A not found.");
 			return null;
 		}
 
 		var defineB = this.resolveDefinitionNode(oper.nodeB, defineA);
 		if (defineB == null)
 		{
-			Console.Write("ERROR - Failed to resolve use statement operator: Node B not found.");
+			Compiler.startError();
+			Compiler.writeErrorLine("Failed to resolve use statement operator: Node B not found.");
 			return null;
 		}
 
@@ -146,12 +151,16 @@ public abstract class DefDefine : NamedNode
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
+		if (Compiler.hasError) return;
+
 		//base.resolveStructure(ownModule, scope);
 		this.definition?.resolveStructure(ownModule, ownScope);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
 	{
+		if (Compiler.hasError) return;
+
 		//base.resolveStatements(ownModule, scope, null);
 		this.definition?.resolveStatements(ownModule, ownScope, null);
 	}
@@ -173,8 +182,9 @@ public abstract class DefDefine : NamedNode
 			return defScope.findModule(name);
 		}
 
-		Console.Write("ERROR - Failed to find Module by name: ");
-		Console.WriteLine(name);
+		Compiler.startError();
+		Compiler.writeError("Failed to find Module by name: ");
+		Compiler.writeErrorLine(name);
 		return null;
 	}
 
@@ -185,8 +195,9 @@ public abstract class DefDefine : NamedNode
 			return defScope.findTypeDefine(name);
 		}
 
-		Console.Write("ERROR - Failed to find TypeDefine by name: ");
-		Console.WriteLine(name);
+		Compiler.startError();
+		Compiler.writeError("Failed to find TypeDefine by name: ");
+		Compiler.writeErrorLine(name);
 		return null;
 	}
 
@@ -197,8 +208,9 @@ public abstract class DefDefine : NamedNode
 			return defScope.findFuncDefine(name);
 		}
 
-		Console.Write("ERROR - Failed to find FuncDefine by name: ");
-		Console.WriteLine(name);
+		Compiler.startError();
+		Compiler.writeError("Failed to find FuncDefine by name: ");
+		Compiler.writeErrorLine(name);
 		return null;
 	}
 
@@ -208,12 +220,13 @@ public abstract class DefDefine : NamedNode
 		{
 			foreach (var funcDefine in scope.funcDefines)
 			{
-				if (isInit && funcDefine.keyToken?.kind != Token.Kind.InitKeyword) continue;
+				if (isInit && funcDefine.keyToken.kind != Token.Kind.InitKeyword) continue;
 				if (funcDefine.hasMatchingParameters(call)) return funcDefine;
 			}
 		}
 
-		Console.WriteLine("ERROR - Failed to find FuncDefine of Call.");
+		Compiler.startError();
+		Compiler.writeErrorLine("Failed to find FuncDefine of Call.");
 		return null;
 	}
 }
@@ -222,13 +235,13 @@ public abstract class DefDefine : NamedNode
 
 public abstract class KeyDefine : DefDefine
 {
-	public Token? keyToken;
+	public Token keyToken;
 
 	public KeyDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
 		Scope? ownScope,
-		Token? keyToken,
+		Token keyToken,
 		Token? meToken,
 		Token nameToken,
 		List<Attribute>? attributes
@@ -255,7 +268,7 @@ public class Module : KeyDefine
 		Module? ownModule,
 		KeyDefine? ownDefine,
 		Scope? ownScope,
-		Token? keyToken,
+		Token keyToken,
 		Token? meToken,
 		Token nameToken,
 		List<Attribute>? attributes
@@ -292,19 +305,53 @@ public class Module : KeyDefine
 	public void addUsedTypeDefine(TypeDefine typeDefine)
 	{
 		if (this.usedTypeDefines == null) this.usedTypeDefines = new List<TypeDefine>();
-		if (!this.usedTypeDefines.Contains(typeDefine)) this.usedTypeDefines.Add(typeDefine);
+		if (!this.usedTypeDefines.Contains(typeDefine))
+		{
+			this.usedTypeDefines.Add(typeDefine);
+
+			// Recursively add all type-define's member types.
+			if (typeDefine.definition is Scope typeScope && typeScope.varDefines != null)
+			{
+				foreach (var memberVar in typeScope.varDefines)
+				{
+					if (memberVar.isGlobal()) continue; // Skip globals.
+
+					var memberType = memberVar.typeDefine;
+					if (memberType == null)
+					{
+						Compiler.startError();
+						Compiler.writeError("Failed to add used type define: Member has no type - ");
+						Compiler.writeErrorLine(memberVar.nameToken);
+						return;
+					}
+
+					this.addUsedTypeDefine(memberType);
+				}
+			}
+		}
 	}
 
 	public void addUsedFuncDefine(FuncDefine funcDefine)
 	{
 		if (this.usedFuncDefines == null) this.usedFuncDefines = new List<FuncDefine>();
-		if (!this.usedFuncDefines.Contains(funcDefine)) this.usedFuncDefines.Add(funcDefine);
+		if (!this.usedFuncDefines.Contains(funcDefine))
+		{
+			this.usedFuncDefines.Add(funcDefine);
+
+			// TODO: Iterate through all function parameters and add used types?
+		}
 	}
 
 	public void addUsedVarDefine(VarDefine varDefine)
 	{
 		if (this.usedVarDefines == null) this.usedVarDefines = new List<VarDefine>();
-		if (!this.usedVarDefines.Contains(varDefine)) this.usedVarDefines.Add(varDefine);
+		if (!this.usedVarDefines.Contains(varDefine))
+		{
+			this.usedVarDefines.Add(varDefine);
+
+			var varTypeDefine = varDefine.getTypeDefine();
+			if (varTypeDefine != null) this.addUsedTypeDefine(varTypeDefine);
+		}
 	}
 
 	// ---
@@ -354,12 +401,18 @@ public class Module : KeyDefine
 		if (v.meToken == null) return false;
 		if (v.typeNode == null) return false;
 
+		// Check type define and pointer marks.
 		var typeName = TypeName.fromTypeNode(v.typeNode);
+		if (typeName == null) return false;
+		if (typeName.define != t) return false;
+		if (typeName.typeMarkToken != null) return false;
+		
+		// Check type define's for pointers types.
+		var typeDefine = TypeDefine.fromTypeNode(v.typeNode);
+		if (typeDefine == null) return false;
+		if (typeDefine.isEmbedAsPointer()) return false;
 
-		return
-			typeName != null &&
-			typeName.define == t &&
-			typeName.typeMarkToken == null;
+		return true;
 	}
 
 	public void sortUsed_Quick()
@@ -400,14 +453,16 @@ public class Module : KeyDefine
 
 			var a = this.usedTypeDefines[i];
 			var aScope = a.definition as Scope;
+			if (aScope == null) continue; // TODO: Report error.
 
 			while (j >= 0)
 			{
 				var b = this.usedTypeDefines[j];
 				var bScope = b.definition as Scope;
+				if (bScope == null) continue; // TODO: Report error.
 
-				var bInA = aScope?.varDefines?.Find(v => varIsLocalOfType(v, b));
-				var aInB = bScope?.varDefines?.Find(v => varIsLocalOfType(v, a));
+				var bInA = aScope.varDefines?.Find(v => varIsLocalOfType(v, b));
+				var aInB = bScope.varDefines?.Find(v => varIsLocalOfType(v, a));
 
 				printSortComparison(a, b, bInA, aInB);
 
@@ -440,8 +495,11 @@ public class Module : KeyDefine
 				var aScope = a.definition as Scope;
 				var bScope = b.definition as Scope;
 
-				var bInA = aScope?.varDefines?.Find(v => varIsLocalOfType(v, b));
-				var aInB = bScope?.varDefines?.Find(v => varIsLocalOfType(v, a));
+				if (aScope == null) continue; // TODO: Report error.
+				if (bScope == null) continue; // TODO: Report error.
+
+				var bInA = aScope.varDefines?.Find(v => varIsLocalOfType(v, b));
+				var aInB = bScope.varDefines?.Find(v => varIsLocalOfType(v, a));
 
 				printSortComparison(a, b, bInA, aInB);
 
@@ -451,18 +509,18 @@ public class Module : KeyDefine
 					{
 						this.usedTypeDefines[i] = b;
 						this.usedTypeDefines[j] = a;
-						break;
+						//break;
 					}
 				}
-				else if (aInB != null) // A in B
-				{
-					if (j < i) // Swap if A is after B (j < i).
-					{
-						this.usedTypeDefines[i] = b;
-						this.usedTypeDefines[j] = a;
-						break;
-					}
-				}
+				//else if (aInB != null) // A in B
+				//{
+				//	if (j < i) // Swap if A is after B (j < i).
+				//	{
+				//		this.usedTypeDefines[i] = b;
+				//		this.usedTypeDefines[j] = a;
+				//		//break;
+				//	}
+				//}
 			}
 		}
 	}
@@ -474,7 +532,7 @@ public class TypeDefine : KeyDefine
 		Module? ownModule,
 		KeyDefine? ownDefine,
 		Scope? ownScope,
-		Token? keyToken,
+		Token keyToken,
 		Token? meToken,
 		Token nameToken,
 		List<Attribute>? attributes
@@ -500,24 +558,50 @@ public class TypeDefine : KeyDefine
 		var typeName = typeNode.getAs<Name>();
 		if (typeName == null)
 		{
-			Console.WriteLine("ERROR - Failed to make TypeDefine from TypeNode: Name expected.");
+			Compiler.startError();
+			Compiler.writeErrorLine("Failed to make TypeDefine from TypeNode: Name expected.");
 			return null;
 		}
 
 		if (typeName.define == null)
 		{
-			Console.WriteLine("ERROR - Failed to make TypeDefine from TypeNode: Define is null.");
+			Compiler.startError();
+			Compiler.writeErrorLine("Failed to make TypeDefine from TypeNode: Define is null.");
 			return null;
 		}
 
 		var typeDefine = typeName.define as TypeDefine;
 		if (typeDefine == null)
 		{
-			Console.WriteLine("ERROR - Failed to make TypeDefine from TypeNode.");
+			Compiler.startError();
+			Compiler.writeErrorLine("Failed to make TypeDefine from TypeNode.");
 			return null;
 		}
 
 		return typeDefine;
+	}
+
+	public bool isPassByPointer()
+	{
+		switch (this.keyToken.kind)
+		{
+			case Token.Kind.AspectKeyword:
+			case Token.Kind.ObjectKeyword:
+			case Token.Kind.EntityKeyword: return true;
+		}
+
+		return false;
+	}
+
+	public bool isEmbedAsPointer()
+	{
+		switch (this.keyToken.kind)
+		{
+			case Token.Kind.ObjectKeyword:
+			case Token.Kind.EntityKeyword: return true;
+		}
+
+		return false;
 	}
 }
 
@@ -533,7 +617,7 @@ public class FuncDefine : KeyDefine
 		Module? ownModule,
 		KeyDefine? ownDefine,
 		Scope? ownScope,
-		Token? keyToken,
+		Token keyToken,
 		Token? meToken,
 		Token nameToken,
 		List<Attribute>? attributes,
@@ -607,11 +691,23 @@ public class FuncDefine : KeyDefine
 			for (int i = 0; i < this.parameters.Count; ++i)
 			{
 				var paramType = this.parameters[i].typeDefine;
-				if (paramType == null) { Console.WriteLine($"> MATCH FAIL: PARAM TYPE NULL [{i}]"); return false; }
+				if (paramType == null)
+				{
+					Console.WriteLine($"> MATCH FAIL: PARAM TYPE NULL [{i}]");
+					return false;
+				}
 				
 				var argType = call.arguments[i].getTypeDefine();
-				if (argType == null) { Console.WriteLine($"> MATCH FAIL: ARG TYPE NULL [{i}]"); return false; }
-				if (!match(argType, paramType)) return false;
+				if (argType == null)
+				{
+					Console.WriteLine($"> MATCH FAIL: ARG TYPE NULL [{i}]");
+					return false;
+				}
+
+				if (!match(argType, paramType))
+				{
+					return false;
+				}
 			}
 		}
 
@@ -690,18 +786,20 @@ public class Parameter : TypedNode
 	{
 		if (this.typeNode == null)
 		{
-			Console.WriteLine("ERROR - Failed to check pointer parameter: TypeNode is null.");
+			Compiler.startError();
+			Compiler.writeErrorLine("Failed to check pointer parameter: TypeNode is null.");
 			return false;
 		}
 
 		if (this.typeDefine == null)
 		{
-			Console.WriteLine("ERROR - Failed to check pointer parameter: TypedNode's define is null.");
+			Compiler.startError();
+			Compiler.writeErrorLine("Failed to check pointer parameter: TypedNode's define is null.");
 			return false;
 		}
 
 		// Handle based on type definition.
-		switch (this.typeDefine.keyToken?.kind)
+		switch (this.typeDefine.keyToken.kind)
 		{
 			case Token.Kind.AspectKeyword:
 			case Token.Kind.ObjectKeyword:
@@ -713,7 +811,8 @@ public class Parameter : TypedNode
 		var paramTypeName = TypeName.fromTypeNode(this.typeNode);
 		if (paramTypeName == null)
 		{
-			Console.WriteLine("ERROR - Failed to check pointer parameter: TypeName is null.");
+			Compiler.startError();
+			Compiler.writeErrorLine("Failed to check pointer parameter: TypeName is null.");
 			return false;
 		}
 

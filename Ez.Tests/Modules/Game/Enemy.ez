@@ -1,5 +1,5 @@
 use Ez
-use Game
+#use Game
 
 func test(n Number) {
 	IO.write("Enemy TEST: %f\n", n)
@@ -12,6 +12,7 @@ func getValue() Number {
 struct Backpack
 {
 	var me.value Number
+	var me.blah Player.Blah
 	
 	func me.calculate(x Number) Number {
 		return me.value * x

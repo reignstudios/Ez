@@ -37,31 +37,31 @@ public class Builder_Ez : Builder
 		this.writer.Write(comment);
 	}
 
-	public override void writeStatement(Node node, int tabCount)
+	public override void writeStatement(Node node, Context context, int tabCount)
 	{
-		this.writeNode(node, tabCount);
+		this.writeNode(node, context, tabCount);
 	}
 
 	// ---
 
-	public override void writeDefinition(Definition definition, int tabCount)
+	public override void writeDefinition(Definition definition, Context context, int tabCount)
 	{
 		if (definition is Assignment assignment) this.writeAssignment(assignment);
-		else if (definition is Scope scope) this.writeScope(scope, tabCount);
+		else if (definition is Scope scope) this.writeScope(scope, context, tabCount);
 	}
 
 	public override void writeAssignment(Assignment assignment)
 	{
 		this.writer.Write(" = ");
-		this.writeNode(assignment.node);
+		this.writeNode(assignment.node, Context.Definition);
 	}
 
-	public override void writeScope(Scope scope, int tabCount)
+	public override void writeScope(Scope scope, Context context, int tabCount)
 	{
 		if (scope.nodes.Count > 0)
 		{
 			this.writer.Write(" {");
-			this.writeScopeNodes(scope, tabCount);
+			this.writeScopeNodes(scope, context, tabCount);
 			this.writer.WriteLine();
 			this.writeTabs(tabCount);
 			this.writer.Write('}');
@@ -93,7 +93,7 @@ public class Builder_Ez : Builder
 
 		if (module.definition != null)
 		{
-			this.writeDefinition(module.definition, tabCount);
+			this.writeDefinition(module.definition, Context.Definition, tabCount);
 		}
 	}
 
@@ -113,7 +113,7 @@ public class Builder_Ez : Builder
 
 		if (typeDef.definition != null)
 		{
-			this.writeDefinition(typeDef.definition, tabCount);
+			this.writeDefinition(typeDef.definition, Context.Definition, tabCount);
 		}
 	}
 
@@ -139,22 +139,22 @@ public class Builder_Ez : Builder
 		{
 			this.writer.Write(' ');
 			//this.writer.Write(": ");
-			this.writeTypeNode(funcDef.typeNode);
+			this.writeTypeNode(funcDef.typeNode, Context.Function);
 		}
 
 		if (funcDef.definition != null)
 		{
-			this.writeDefinition(funcDef.definition, tabCount);
+			this.writeDefinition(funcDef.definition, Context.Function, tabCount);
 		}
 	}
 
 	public override void writeUseDefine(UseDefine useDef, int tabCount)
 	{
 		this.writer.Write("use ");
-		if (useDef.definition != null) this.writeNode(useDef.definition);
+		if (useDef.definition != null) this.writeNode(useDef.definition, Context.Definition);
 	}
 
-	public override void writeVarDefine(VarDefine varDef, int tabCount)
+	public override void writeVarDefine(VarDefine varDef, Context context, int tabCount)
 	{
 		this.writer.Write("var ");
 
@@ -165,7 +165,7 @@ public class Builder_Ez : Builder
 		{
 			this.writer.Write(' ');
 			//this.writer.Write(": ");
-			this.writeTypeNode(varDef.typeNode);
+			this.writeTypeNode(varDef.typeNode, context);
 		}
 
 		if (varDef.assignment != null)
@@ -182,7 +182,7 @@ public class Builder_Ez : Builder
 		{
 			this.writer.Write(' ');
 			//this.writer.Write(": ");
-			this.writeTypeNode(parameter.typeNode);
+			this.writeTypeNode(parameter.typeNode, Context.Parameter);
 		}
 	}
 
@@ -213,7 +213,7 @@ public class Builder_Ez : Builder
 		}
 	}
 
-	public override void writeTypeName(TypeName typeName)
+	public override void writeTypeName(TypeName typeName, Context context)
 	{
 		this.writeName(typeName);
 
@@ -223,7 +223,7 @@ public class Builder_Ez : Builder
 			for (int i = 0; i < typeName.generics.Count; ++i)
 			{
 				if (i != 0) this.writer.Write(", ");
-				this.writeTypeNode(typeName.generics[i]);
+				this.writeTypeNode(typeName.generics[i], context);
 			}
 			this.writer.Write(']');
 		}
@@ -242,7 +242,7 @@ public class Builder_Ez : Builder
 	public override void writeCall(Call call)
 	{
 		//this.writeName(call);
-		this.writeNode(call.node);
+		this.writeNode(call.node, Context.Function);
 
 		this.writer.Write('(');
 		if (call.arguments != null)
@@ -250,21 +250,21 @@ public class Builder_Ez : Builder
 			for (int i = 0; i < call.arguments.Count; ++i)
 			{
 				if (i != 0) this.writer.Write(", ");
-				this.writeNode(call.arguments[i]);
+				this.writeNode(call.arguments[i], Context.Function);
 			}
 		}
 		this.writer.Write(')');
 	}
 
-	public override void writeOperator(Operator oper)
+	public override void writeOperator(Operator oper, Context context)
 	{
-		this.writeNode(oper.nodeA);
+		this.writeNode(oper.nodeA, context);
 
 		this.writer.Write(' ');
 		this.writeToken(oper.token);
 		this.writer.Write(' ');
 
-		this.writeNode(oper.nodeB);
+		this.writeNode(oper.nodeB, context);
 	}
 
 	public override void writeLiteral(Literal literal)
@@ -278,10 +278,10 @@ public class Builder_Ez : Builder
 
 		if (ifAction.condition != null)
 		{
-			this.writeNode(ifAction.condition);
+			this.writeNode(ifAction.condition, Context.Function);
 		}
 
-		this.writeScope(ifAction.definition, tabCount);
+		this.writeScope(ifAction.definition, Context.Function, tabCount);
 	}
 
 	public override void writeElseAction(ElseAction elseAction, int tabCount)
@@ -290,10 +290,10 @@ public class Builder_Ez : Builder
 
 		if (elseAction.condition != null)
 		{
-			this.writeNode(elseAction.condition);
+			this.writeNode(elseAction.condition, Context.Function);
 		}
 
-		this.writeScope(elseAction.definition, tabCount);
+		this.writeScope(elseAction.definition, Context.Function, tabCount);
 	}
 
 	public override void writeReturnAction(ReturnAction returnAction, int tabCount)
@@ -303,7 +303,7 @@ public class Builder_Ez : Builder
 		if (returnAction.result != null)
 		{
 			this.writer.Write(' ');
-			this.writeNode(returnAction.result);
+			this.writeNode(returnAction.result, Context.Function);
 		}
 	}
 }

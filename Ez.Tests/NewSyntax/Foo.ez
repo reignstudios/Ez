@@ -3,19 +3,31 @@ use Farm.Humans.Male
 
 struct Color {}
 struct Point {}
+
 object Pencil {}
 object Person {}
 object Laptop {}
-module World {}
 
-#struct Number {}
+module World
+{
+	var a Num
+	var b Int
 
-#var me.body {
-#	var me.pos Point
-#	var me.size Number
-#}
+	var c Number
+	var d Integer
 
-func main() {
-	IO.print("FooBar!")
-	Test.test()
+	func update(dt Num) {
+		a = dt
+	}
+}
+
+func main()
+{
+	IO.print("Foo Bar!")
+	Test.test("Some cool stuff!")
+
+	Test.f.name = "FUUUUu- YEAH!"
+	IO.print(Test.f.name)
+
+	World.update(123.4)
 }

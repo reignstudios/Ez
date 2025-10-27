@@ -377,7 +377,13 @@ public struct Parser
 
 	private void readUnknownCharacter()
 	{
-		Console.WriteLine($"ERROR - Unknown character on line {this.line}: `{this.source.text[this.index]}`");
+		Compiler.startError();
+		Compiler.writeError("Unknown character on line ");
+		Compiler.writeError(this.line);
+		Compiler.writeError(": `");
+		Compiler.writeError(this.source.text[this.index]);
+		Compiler.writeErrorLine("`");
+
 		this.token.kind = Token.Kind.Invalid;
 		this.incrementIndex();
 	}
@@ -391,17 +397,20 @@ public struct Parser
 
 	private void printError(string message)
 	{
-		Console.Write($"ERROR - '{this.source.name}' line {this.line} - `");
-		this.token.write();
-		Console.WriteLine($"`: {message}");
+		Compiler.startError();
+		Compiler.writeError("'");
+		Compiler.writeError(this.source.name);
+		Compiler.writeError("' line ");
+		Compiler.writeError(this.line);
+		Compiler.writeError(" - `");
+		Compiler.writeError(this.token);
+		Compiler.writeError("`: ");
+		Compiler.writeErrorLine(message);
 	}
 
 	private void printErrorAndSkip(string message)
 	{
-		Console.Write($"ERROR - '{this.source.name}' line {this.line} - `");
-		this.token.write();
-		Console.WriteLine($"`: {message}");
-
+		this.printError(message);
 		this.readNextToken();
 	}
 

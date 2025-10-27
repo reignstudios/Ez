@@ -56,21 +56,18 @@ public static class External_GCC
 			var outputFileName = module.textPath('_');
 			var outputFilePathC = Path.Combine(cachePath, outputFileName);
 
-			// Create process start info.
-			var processInfo = new ProcessStartInfo
-			{
-				FileName = "gcc",
-				Arguments = $"{C17}{arguments} {outputFilePathC}.c -c -o {outputFilePathC}.o",
-				UseShellExecute = false, // Required for redirecting output.
-				RedirectStandardOutput = true, // Capture the output.
-				RedirectStandardError = true,  // Capture errors.
-				CreateNoWindow = true // Don't show command window.
-			};
-
 			// Start the process.
 			using (var process = new Process())
 			{
-				process.StartInfo = processInfo;
+				process.StartInfo = new ProcessStartInfo
+				{
+					FileName = "gcc",
+					Arguments = $"{C17}{arguments} {outputFilePathC}.c -c -o {outputFilePathC}.o",
+					UseShellExecute = false, // Required for redirecting output.
+					RedirectStandardOutput = true, // Capture the output.
+					RedirectStandardError = true,  // Capture errors.
+					CreateNoWindow = true // Don't show command window.
+				};
 
 				// Event handlers for output (async reading).
 				process.OutputDataReceived += (sender, e) =>
@@ -83,7 +80,11 @@ public static class External_GCC
 				};
 				process.ErrorDataReceived += (sender, e) =>
 				{
-					if (e.Data != null) Console.WriteLine("Error: " + e.Data);
+					if (e.Data != null)
+					{
+						Compiler.startError();
+						Compiler.writeErrorLine(e.Data);
+					}
 				};
 
 				// Start process and begin reading output.
@@ -100,7 +101,9 @@ public static class External_GCC
 		}
 		catch (Exception ex)
 		{
-			Console.Write($"ERROR - GCC build process: {ex.Message}");
+			Compiler.startError();
+			Compiler.writeError("GCC build process: ");
+			Compiler.writeErrorLine(ex.Message);
 		}
 	}
 
@@ -132,21 +135,18 @@ public static class External_GCC
 
 		try
 		{
-			// Create process start info.
-			var processInfo = new ProcessStartInfo
-			{
-				FileName = "gcc",
-				Arguments = $"{C17}{arguments} {linkPaths} -o {outputPath}",
-				UseShellExecute = false, // Required for redirecting output.
-				RedirectStandardOutput = true, // Capture the output.
-				RedirectStandardError = true,  // Capture errors.
-				CreateNoWindow = true // Don't show command window.
-			};
-
 			// Start the process.
 			using (var process = new Process())
 			{
-				process.StartInfo = processInfo;
+				process.StartInfo = new ProcessStartInfo
+				{
+					FileName = "gcc",
+					Arguments = $"{C17}{arguments} {linkPaths} -o {outputPath}",
+					UseShellExecute = false, // Required for redirecting output.
+					RedirectStandardOutput = true, // Capture the output.
+					RedirectStandardError = true,  // Capture errors.
+					CreateNoWindow = true // Don't show command window.
+				};
 
 				// Event handlers for output (async reading).
 				process.OutputDataReceived += (sender, e) =>
@@ -180,7 +180,9 @@ public static class External_GCC
 		}
 		catch (Exception ex)
 		{
-			Console.WriteLine($"ERROR - GCC link process: {ex.Message}");
+			Compiler.startError();
+			Compiler.writeError("GCC link process: ");
+			Compiler.writeErrorLine(ex.Message);
 		}
 	}
 }

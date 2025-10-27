@@ -1,10 +1,11 @@
 ﻿namespace Ez;
 
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Collections.Generic;
 
 public class Compiler
 {
@@ -24,11 +25,47 @@ public class Compiler
 
 	// ---
 
+	private enum Stage { Load, Parse, Resolve, Build, Link, Run }
+	private static Stage stage;
+	internal static bool hasError;
+
+	internal static void startError()
+	{
+		hasError = true;
+
+		switch (stage)
+		{
+			case Stage.Load: Console.Write("LOAD"); break;
+			case Stage.Parse: Console.Write("PARSE"); break;
+			case Stage.Resolve: Console.Write("RESOLVE"); break;
+			case Stage.Build: Console.Write("BUILD"); break;
+			case Stage.Link: Console.Write("LINK"); break;
+			case Stage.Run: Console.Write("RUN"); break;
+		}
+
+		Console.Write(" ERROR: ");
+	}
+
+	internal static void writeError(int number) { Console.Write(number); }
+	internal static void writeError(float number) { Console.Write(number); }
+	internal static void writeError(char character) { Console.Write(character); }
+	internal static void writeError(string message) { Console.Write(message); }
+	internal static void writeError(in Token token) { token.write(); }
+
+	internal static void writeErrorLine(int number) { Console.WriteLine(number); }
+	internal static void writeErrorLine(float number) { Console.WriteLine(number); }
+	internal static void writeErrorLine(char character) { Console.WriteLine(character); }
+	internal static void writeErrorLine(string message) { Console.WriteLine(message); }
+	internal static void writeErrorLine(in Token token) { token.write(); Console.WriteLine(); }
+
+	// ---
+
 	private static string[] getEzFiles(string path)
 	{
 		if (string.IsNullOrEmpty(workingCachePath))
 		{
-			Console.WriteLine("ERORR - Failed to get Ez Files: Empty working cache path.");
+			startError();
+			writeErrorLine("Failed to get Ez Files: Empty working cache path.");
 			return new string[0];
 		}
 
@@ -102,7 +139,8 @@ public class Compiler
 
 			if (!Directory.Exists(path))
 			{
-				Console.WriteLine("ERROR - Failed to add package: Path must be a directory.");
+				startError();
+				writeErrorLine("Failed to add package: Path must be a directory.");
 				return;
 			}
 
@@ -110,9 +148,17 @@ public class Compiler
 			Console.WriteLine("----------");
 
 			var pathName = Path.GetFileNameWithoutExtension(path);
-			var pathToken = newNameSourceToken(pathName ?? "");
-			
-			var package = new Package(pathToken, path);
+			if (string.IsNullOrEmpty(pathName))
+			{
+				startError();
+				writeErrorLine("Failed to add package: Path name is invalid.");
+				return;
+			}
+
+			var packageNameToken = newNameSourceToken(pathName);
+			var packageKeyToken = newNameSourceToken("package");
+
+			var package = new Package(packageKeyToken, packageNameToken, path);
 			package.setDefinition(new Scope());
 
 			var packageFileNames = getEzFiles(pathDirectory);
@@ -147,7 +193,8 @@ public class Compiler
 		}
 		catch (Exception ex)
 		{
-			Console.WriteLine($"ERROR - Exception: {ex.Message}");
+			startError();
+			writeError($"Exception: {ex.Message}");
 		}
 	}
 
@@ -200,7 +247,8 @@ public class Compiler
 		var ownScope = ownModule.definition as Scope;
 		if (ownScope == null)
 		{
-			Console.WriteLine("ERROR - loadSourceFilesRecursive: Definition is NOT a scope.");
+			startError();
+			writeErrorLine("loadSourceFilesRecursive: Definition is NOT a scope.");
 			return;
 		}
 
@@ -210,7 +258,8 @@ public class Compiler
 		if (module == null)
 		{
 			var moduleNameToken = newNameSourceToken(moduleName);
-			module = new Module(ownModule, ownModule, ownScope, null, null, moduleNameToken, null);
+			var moduleKeyToken = newNameSourceToken("module");
+			module = new Module(ownModule, ownModule, ownScope, moduleKeyToken, null, moduleNameToken, null);
 			module.setDefinition(new SourceScope());
 			ownScope.addNode(module);
 		}
@@ -242,14 +291,16 @@ public class Compiler
 		//}
 		//else
 		//{
-		//	Console.WriteLine("ERROR - loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
+		//	startError();
+		//	writeErrorLine("loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
 		//	return;
 		//}
 
 		var moduleScope = module.definition as SourceScope;
 		if (moduleScope == null)
 		{
-			Console.WriteLine("ERROR - loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
+			startError();
+			writeErrorLine("loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
 			return;
 		}
 
@@ -259,20 +310,24 @@ public class Compiler
 
 	// ---
 
-	public static void parse()
+	public static bool parse()
 	{
+		stage = Stage.Parse;
+
 		Console.WriteLine();
 		Console.WriteLine("...PARSING...");
 
 		foreach (var package in packages)
 		{
-			parseModulesRecursive(package);
+			if (!parseModulesRecursive(package)) return false;
 		}
 
 		Console.WriteLine("---");
+
+		return true;
 	}
 
-	private static void parseModulesRecursive(Module module)
+	private static bool parseModulesRecursive(Module module)
 	{
 		// Write module names.
 		if (module is Package) Console.Write(".. PACKAGE ");
@@ -293,7 +348,11 @@ public class Compiler
 					{
 						var node = parser.parseNode(module, module, moduleScope);
 						if (node != null) moduleSourceScope.addNode(node);
+
+						if (hasError) return false;
 					}
+
+					if (hasError) return false;
 				}
 			}
 
@@ -303,30 +362,40 @@ public class Compiler
 				foreach (var m in moduleScope.modules)
 				{
 					parseModulesRecursive(m);
+
+					if (hasError) return false;
 				}
 			}
 		}
 		else
 		{
-			Console.Write("ERROR - Failed to parse Module '");
-			module.nameToken.write();
-			Console.WriteLine("': Invalid definition.");
+			startError();
+			writeError("Failed to parse Module '");
+			writeError(module.nameToken);
+			writeErrorLine("': Invalid definition.");
+			return false;
 		}
+
+		return true;
 	}
 
 	// ---
 
-	public static void resolve()
+	public static bool resolve()
 	{
+		stage = Stage.Resolve;
+
 		Console.WriteLine();
 
-		resolveStructure();
-		resolveStatements();
+		if (!resolveStructure()) return false;
+		if (!resolveStatements()) return false;
 		
 		Console.WriteLine("---");
+
+		return true;
 	}
 
-	private static void resolveStructure()
+	private static bool resolveStructure()
 	{
 		Console.WriteLine("...RESOLVING (STRUCTURE)...");
 
@@ -334,17 +403,21 @@ public class Compiler
 		{
 			if (package.definition is not Scope packageScope)
 			{
-				Console.Write("ERROR - Failed to resolve Package structure: scope is not Scope - ");
-				package.nameToken.write();
-				Console.WriteLine();
-				continue;
+				startError();
+				writeError("Failed to resolve Package structure: scope is not Scope - ");
+				writeErrorLine(package.nameToken);
+				return false;
 			}
 
 			package.resolveStructure(package, packageScope);
+
+			if (hasError) return false;
 		}
+
+		return true;
 	}
 
-	private static void resolveStatements()
+	private static bool resolveStatements()
 	{
 		Console.WriteLine("...RESOLVING (FUNCTIONS)...");
 
@@ -352,24 +425,30 @@ public class Compiler
 		{
 			if (package.definition is not Scope packageScope)
 			{
-				Console.Write("ERROR - Failed to resolve Package statements: scope is not Scope - ");
-				package.nameToken.write();
-				Console.WriteLine();
-				continue;
+				startError();
+				writeError("Failed to resolve Package statements: scope is not Scope - ");
+				writeErrorLine(package.nameToken);
+				return false;
 			}
 
 			package.resolveStatements(package, packageScope, null, null);
+
+			if (hasError) return false;
 		}
+
+		return true;
 	}
 
 	// ---
 
-	public static void build(Language language, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel)
+	public static bool build(Language language, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel)
 	{
+		stage = Stage.Build;
+
 		if (!writeFiles && !buildFiles)
 		{
 			Console.WriteLine("--- Build Skipped ---");
-			return;
+			return true;
 		}
 
 		Console.WriteLine($"--- Build to {language} ---");
@@ -393,8 +472,9 @@ public class Compiler
 			var packagesModules = buildModulesList(package);
 			if (packagesModules == null)
 			{
-				Console.WriteLine("ERROR - Failed to build package: No modules.");
-				continue;
+				startError();
+				writeErrorLine("Failed to build package: No modules.");
+				return false;
 			}
 
 			// Sort used modules.
@@ -405,8 +485,10 @@ public class Compiler
 				Console.WriteLine(" ---");
 
 				//module.sortUsed_Quick();
-				module.sortUsed_Insertion();
-				//module.sortUsed_Bubble();
+				//module.sortUsed_Insertion();
+				module.sortUsed_Bubble();
+
+				if (hasError) return false;
 			}
 
 			// Print out all modules being built.
@@ -449,6 +531,8 @@ public class Compiler
 			mainModule.nameToken.write();
 			Console.WriteLine();
 		}
+
+		return true;
 	}
 
 	private static List<Module>? buildModulesList(Module module)
@@ -506,7 +590,13 @@ public class Compiler
 				case Language.Ez: new Builder_Ez(cachePath, module); break;
 				default:
 					var moduleName = module.nameToken.toText();
-					Console.WriteLine($"ERROR - Failed to write module `{moduleName}`: Invalid language option: '{language}'");
+					var languageName = language.ToString();
+					startError();
+					writeError("Failed to write module `");
+					writeError(moduleName);
+					writeError("`: Invalid language option: '");
+					writeError(languageName);
+					writeErrorLine("'");
 					return;
 			}
 		}
@@ -524,7 +614,13 @@ public class Compiler
 				case Language.C: External_GCC.buildModuleLibrary(cachePath, module, mode); break;
 				default:
 					var moduleName = module.nameToken.toText();
-					Console.WriteLine($"ERROR - Failed to build module `{moduleName}`: Invalid language option: '{language}'");
+					var langaugeName = language.ToString();
+					startError();
+					writeError("Failed to build module `");
+					writeError(moduleName);
+					writeError("`: Invalid language option: '");
+					writeError(langaugeName);
+					writeErrorLine("'");
 					return;
 			}
 		}
@@ -532,13 +628,16 @@ public class Compiler
 
 	private static void linkModules(Language language, string cachePath, List<Module> modules, BuildMode mode)
 	{
+		stage = Stage.Link;
+
 		if (mainModule == null)
 		{
-			Console.WriteLine("ERROR - Failed to link: No main module.");
+			startError();
+			writeErrorLine("Failed to link: No main module.");
 			return;
 		}
 
-		var outputPath = Path.Combine(workingPath, mainModule.nameToken.toText());
+		var outputPath = Path.Combine(workingPath, mainModulePath());
 
 		var linkModules = new List<Module>();
 		foreach (var module in modules)
@@ -553,8 +652,76 @@ public class Compiler
 		{
 			case Language.C: External_GCC.linkModulesToExecutable(cachePath, outputPath, linkModules, mode); break;
 			default:
-				Console.WriteLine($"ERROR - Failed to link executable: Invalid language option: '{language}'");
+				var languageName = language.ToString();
+				startError();
+				writeError("Failed to link executable: Invalid language option: '");
+				writeError(languageName);
+				writeErrorLine("'");
 				return;
+		}
+	}
+
+	private static string mainModulePath()
+	{
+		var path = mainModule!.nameToken.toText();
+		if (OperatingSystem.IsWindows()) path += ".exe";
+		return path;
+	}
+
+	// ---
+
+	public static void run()
+	{
+		try
+		{
+			using (var process = new Process())
+			{
+				// Get program path.
+				var buildPath = mainModulePath();
+				Console.Write("--- Running: ");
+				Console.Write(buildPath);
+				Console.WriteLine(" ---");
+
+				// Set process info.
+				process.StartInfo = new ProcessStartInfo
+				{
+					FileName = buildPath,
+					Arguments = "",
+					UseShellExecute = false, // Required for redirecting output.
+					RedirectStandardOutput = true, // Capture the output.
+					RedirectStandardError = true,  // Capture errors.
+					CreateNoWindow = true // Don't show command window.
+				};
+
+				// Event handlers for output (async reading).
+				process.OutputDataReceived += (sender, e) =>
+				{
+					if (e.Data != null)
+					{
+						Console.WriteLine(e.Data);
+					}
+				};
+				process.ErrorDataReceived += (sender, e) =>
+				{
+					if (e.Data != null)
+					{
+						startError();
+						writeErrorLine(e.Data);
+					}
+				};
+
+				// Start process.
+				process.Start();
+				process.BeginOutputReadLine();
+				process.BeginErrorReadLine();
+				process.WaitForExit();
+			}
+		}
+		catch (Exception ex)
+		{
+			startError();
+			writeError("Failed to run build: ");
+			writeErrorLine(ex.Message);
 		}
 	}
 }
