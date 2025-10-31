@@ -522,8 +522,7 @@ public abstract class NamedNode : AttributedNode
 		Scope? ownScope,
 		Token? meToken,
 		Token nameToken,
-		List<Attribute>?
-		attributes
+		List<Attribute>? attributes
 	) : base(
 		ownModule,
 		ownDefine,

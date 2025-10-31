@@ -781,7 +781,7 @@ public struct Parser
 		this.readNextToken();
 
 		var typeAttrs = this.parseAttributes();
-		var module = new Module(ownModule, ownDefine, ownScope, keyToken, null, nameToken, typeAttrs);
+		var module = new Module(ownModule, ownDefine, ownScope, keyToken, null, nameToken, null, typeAttrs);
 		//var module = (existingModule != null) ? existingModule : new Module(ownModule, ownDefine, scope, keyToken, null, nameToken, typeAttrs);
 		var moduleDefinition = this.parseDefinition(module, module, ownScope); // NOTE: Pass `module` instead of `ownModule` so Definition points to new Module NOT it's parent.
 		module.setDefinition(moduleDefinition);
@@ -818,7 +818,7 @@ public struct Parser
 		this.readNextToken();
 
 		var typeAttrs = this.parseAttributes();
-		var typeDefine = new TypeDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, typeAttrs);
+		var typeDefine = new TypeDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, null, typeAttrs);
 		var typeDefinition = this.parseDefinition(ownModule, typeDefine, ownScope);
 		typeDefine.setDefinition(typeDefinition);
 
@@ -840,7 +840,7 @@ public struct Parser
 		var parameters = this.parseFuncParameters(ownModule, ownDefine, ownScope);
 		var typeNode = this.makeHiddenTypeName(ownDefine);
 		var typeAttrs = this.parseAttributes();
-		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, typeAttrs, parameters, typeNode);
+		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, null, parameters, typeAttrs, typeNode);
 		var funcDefinition = this.parseDefinition(ownModule, funcDefine, ownScope);
 		funcDefine.setDefinition(funcDefinition);
 
@@ -877,7 +877,7 @@ public struct Parser
 		var parameters = this.parseFuncParameters(ownModule, ownDefine, ownScope);
 		var typeNode = this.parseTypeNode();
 		var typeAttrs = this.parseAttributes();
-		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, typeAttrs, parameters, typeNode);
+		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, null, parameters, typeAttrs, typeNode);
 		var funcDefinition = this.parseDefinition(ownModule, funcDefine, ownScope);
 		funcDefine.setDefinition(funcDefinition);
 

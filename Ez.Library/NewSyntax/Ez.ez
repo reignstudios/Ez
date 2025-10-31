@@ -9,7 +9,8 @@ struct Number @extern("double")
 struct Int @extern("int")
 struct Integer @extern("long")
 
-struct Count @extern("size_t")
+#struct Count @extern("size_t")
+#struct Index @extern("size_t")
 
 object Text @extern("char")
 #struct Char @extern("char")

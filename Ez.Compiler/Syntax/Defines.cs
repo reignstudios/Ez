@@ -201,18 +201,18 @@ public abstract class DefDefine : NamedNode
 		return null;
 	}
 
-	public FuncDefine? findFuncDefine(string name)
-	{
-		if (this.definition is Scope defScope)
-		{
-			return defScope.findFuncDefine(name);
-		}
-
-		Compiler.startError();
-		Compiler.writeError("Failed to find FuncDefine by name: ");
-		Compiler.writeErrorLine(name);
-		return null;
-	}
+	//public FuncDefine? findFuncDefine(string name, List<Parameter> parameters)
+	//{
+	//	if (this.definition is Scope defScope)
+	//	{
+	//		return defScope.findFuncDefine(name, parameters);
+	//	}
+	//	
+	//	Compiler.startError();
+	//	Compiler.writeError("Failed to find FuncDefine by name: ");
+	//	Compiler.writeErrorLine(name);
+	//	return null;
+	//}
 
 	public FuncDefine? findFuncDefine(Call call, bool isInit = false)
 	{
@@ -236,6 +236,7 @@ public abstract class DefDefine : NamedNode
 public abstract class KeyDefine : DefDefine
 {
 	public Token keyToken;
+	public List<Generic>? generics;
 
 	public KeyDefine(
 		Module? ownModule,
@@ -244,6 +245,7 @@ public abstract class KeyDefine : DefDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
+		List<Generic>? generics,
 		List<Attribute>? attributes
 	) : base(
 		ownModule,
@@ -254,6 +256,7 @@ public abstract class KeyDefine : DefDefine
 		attributes
 	) {
 		this.keyToken = keyToken;
+		this.generics = generics;
 	}
 }
 
@@ -271,6 +274,7 @@ public class Module : KeyDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
+		List<Generic>? generics,
 		List<Attribute>? attributes
 	) : base(
 		ownModule,
@@ -279,6 +283,7 @@ public class Module : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
+		generics,
 		attributes
 	) {}
 
@@ -535,6 +540,7 @@ public class TypeDefine : KeyDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
+		List<Generic>? generics,
 		List<Attribute>? attributes
 	) : base(
 		ownModule,
@@ -543,6 +549,7 @@ public class TypeDefine : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
+		generics,
 		attributes
 	) {}
 
@@ -620,8 +627,9 @@ public class FuncDefine : KeyDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
-		List<Attribute>? attributes,
+		List<Generic>? generics,
 		List<Parameter>? parameters,
+		List<Attribute>? attributes,
 		Node? typeNode
 	) : base(
 		ownModule,
@@ -630,6 +638,7 @@ public class FuncDefine : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
+		generics,
 		attributes
 	) {
 		this.parameters = parameters;
@@ -822,5 +831,34 @@ public class Parameter : TypedNode
 		}
 
 		return false;
+	}
+}
+
+public class Generic : NamedNode
+{
+	public Generic(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token? meToken,
+		Token nameToken,
+		List<Attribute>? attributes
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		meToken,
+		nameToken,
+		attributes
+	) {}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
+	{
+		// TODO
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	{
+		// TODO
 	}
 }

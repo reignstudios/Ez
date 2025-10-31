@@ -168,29 +168,29 @@ public class Scope : Definition
 		return null;
 	}
 
-	public FuncDefine? findFuncDefine(string funcName)
-	{
-		if (this.funcDefines == null)
-		{
-			Compiler.startError();
-			Compiler.writeError("Failed to find FuncDefine: None - ");
-			Compiler.writeErrorLine(funcName);
-			return null;
-		}
-
-		foreach (var funcDefine in this.funcDefines)
-		{
-			if (funcDefine.nameToken.isText(funcName))
-			{
-				return funcDefine;
-			}
-		}
-
-		Compiler.startError();
-		Compiler.writeError("Failed to find FuncDefine: ");
-		Compiler.writeErrorLine(funcName);
-		return null;
-	}
+	//public FuncDefine? findFuncDefine(string funcName, List<Parameter> parameters)
+	//{
+	//	if (this.funcDefines == null)
+	//	{
+	//		Compiler.startError();
+	//		Compiler.writeError("Failed to find FuncDefine: None - ");
+	//		Compiler.writeErrorLine(funcName);
+	//		return null;
+	//	}
+	//	
+	//	foreach (var funcDefine in this.funcDefines)
+	//	{
+	//		if (funcDefine.nameToken.isText(funcName))
+	//		{
+	//			return funcDefine;
+	//		}
+	//	}
+	//	
+	//	Compiler.startError();
+	//	Compiler.writeError("Failed to find FuncDefine: ");
+	//	Compiler.writeErrorLine(funcName);
+	//	return null;
+	//}
 
 	public VarDefine? findVarDefine(string varName)
 	{
@@ -254,33 +254,64 @@ public class Scope : Definition
 				if (funcDefine.nameToken.isText(name.token))
 				{
 					// Check parameters against caller arguments.
-					if (caller != null)
+					if (caller == null) continue;
+
+					var parameters = funcDefine.parameters;
+					var arguments = caller.arguments;
+
+					if (parameters == null && arguments != null) continue; // Not a match.
+					if (parameters != null && arguments == null) continue; // Not a match.
+
+					if (parameters != null && arguments != null)
 					{
-						var parameters = funcDefine.parameters;
-						var arguments = caller.arguments;
-						if (parameters == null && arguments != null) continue;
-						if (parameters != null && arguments == null) continue;
-						if (parameters != null && arguments != null)
+						if (parameters.Count != arguments.Count) continue; // Not a match.
+
+						var hasMatchingParameters = true;
+						for (int i = 0; i < parameters.Count; ++i)
 						{
-							if (parameters.Count != arguments.Count) continue;
-
-							for (int i = 0; i < parameters.Count; ++i)
+							var param = parameters[i];
+							if (param == null)
 							{
-								var param = parameters[i];
-								var arg = arguments[i];
+								Compiler.startError();
+								Compiler.writeErrorLine("Failed to match call parameters: Parameter is null.");
+								return null;
+							}
 
-								if (param == null || arg == null) continue;
+							var paramType = param.typeDefine;
+							if (paramType == null)
+							{
+								Compiler.startError();
+								Compiler.writeErrorLine("Failed to match call parameters: Parameter type define is null.");
+								return null;
+							}
 
-								var paramType = param.typeDefine;
-								var argType = arg.getTypeDefine();
+							var arg = arguments[i];
+							if (arg == null)
+							{
+								Compiler.startError();
+								Compiler.writeErrorLine("Failed to match call parameters: Argument is null.");
+								return null;
+							}
 
-								if (paramType == null || argType == null) continue;
-								if (paramType != argType) continue; // Make sure types match!
+							var argType = arg.getTypeDefine();
+							if (argType == null)
+							{
+								Compiler.startError();
+								Compiler.writeErrorLine("Failed to match call parameters: Argument type define is null.");
+								return null;
+							}
+
+							if (paramType != argType)
+							{
+								hasMatchingParameters = false;
+								break;
 							}
 						}
+
+						if (!hasMatchingParameters) continue; // Not a match.
 					}
 
-					result = funcDefine;
+					result = funcDefine; // Match found!
 					break;
 				}
 			}

@@ -1,4 +1,5 @@
 use Ez
+use Ez.Math
 use Farm.Humans.Male
 
 struct Color {}
@@ -10,24 +11,44 @@ object Laptop {}
 
 module World
 {
-	var a Num
-	var b Int
+	var a Number
+	var b Text
+	var c Vector3D
 
-	var c Number
-	var d Integer
-
-	func update(dt Num) {
+	func update(dt Number) {
 		a = dt
+		IO.write("World.update(Number): %f\n", a)
+	}
+
+	func update(t Text) {
+		b = t
+		IO.print("World.update(Text):")
+		IO.print(b)
+	}
+
+	func update(v Vector3D) {
+		c = v
+		IO.print("World.update(Vector3D):")
+		IO.write("X: %f\n", c.x)
+		IO.write("Y: %f\n", c.y)
+		IO.write("Z: %f\n", c.z)
 	}
 }
 
 func main()
 {
-	IO.print("Foo Bar!")
-	Test.test("Some cool stuff!")
+	IO.print("Hello, World!")
 
-	Test.f.name = "FUUUUu- YEAH!"
+	# Stuff from other modules!
+	Test.test("Some cool stuff!")
+	Test.f.name = "It's a go!"
 	IO.print(Test.f.name)
 
+	# Function overloads work!
 	World.update(123.4)
+	World.update("ABC")
+
+	var v Vector3D = Vector3D(0, 1, 2)
+	World.update(v)
+	World.update(Vector3D(2, 4, 8))
 }
