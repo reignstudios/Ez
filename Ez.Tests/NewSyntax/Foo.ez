@@ -6,8 +6,14 @@ struct Color {}
 struct Point {}
 
 object Pencil {}
-object Person {}
-object Laptop {}
+object Person {
+	var me.name Text
+	init(name Text) { me.name = name }
+}
+object Laptop {
+	var me.weight Number
+	init(weight Number) { me.weight = weight }
+}
 
 module World
 {
@@ -33,10 +39,17 @@ module World
 		IO.write("Y: %f\n", c.y)
 		IO.write("Z: %f\n", c.z)
 	}
+
+	func update(l Laptop) Person {
+		IO.write("Laptop: %f\n", l.weight)
+		return Person("Unknown")
+	}
 }
 
 func main()
 {
+	#var list List[Int]
+
 	IO.print("Hello, World!")
 
 	# Stuff from other modules!
@@ -46,9 +59,18 @@ func main()
 
 	# Function overloads work!
 	World.update(123.4)
-	World.update("ABC")
+	World.update("WORLD UPDATE")
 
 	var v Vector3D = Vector3D(0, 1, 2)
 	World.update(v)
 	World.update(Vector3D(2, 4, 8))
+
+	var l Laptop = Laptop(100)
+	IO.write("Laptop from world: %f\n", l.weight)
+	
+	var p Person = World.update(l)
+	IO.print("Person from world:")
+	IO.print(p.name)
+
+	IO.print("!!! BUILD_CODE_HERE !!!")
 }

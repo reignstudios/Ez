@@ -1,7 +1,5 @@
 ﻿namespace Ez;
 
-using System;
-
 public class Operator : Node
 {
 	public Token token;
@@ -47,7 +45,7 @@ public class Operator : Node
 		}
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
 	{
 		this.nodeA.resolveStatements(ownModule, ownScope, null, caller);
 
@@ -65,15 +63,16 @@ public class Operator : Node
 				return;
 			}
 
-			var nameAScope = nameA.getDefineScope();
-			if (nameAScope == null)
-			{
-				Compiler.startError();
-				Compiler.writeErrorLine("Failed to resolve statement: NameA has no Scope");
-				return;
-			}
+			//var nameAScope = nameA.getDefineScope();
+			//if (nameAScope == null)
+			//{
+			//	Compiler.startError();
+			//	Compiler.writeErrorLine("Failed to resolve statement: NameA has no Scope");
+			//	return;
+			//}
 
-			this.nodeB.resolveStatements(ownModule, ownScope, nameAScope, caller);
+			this.nodeB.resolveStatements(ownModule, ownScope, nameA, caller);
+			//this.nodeB.resolveStatements(ownModule, ownScope, nameAScope, caller);
 		}
 	}
 

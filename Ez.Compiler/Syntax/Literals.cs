@@ -15,7 +15,7 @@ public class Literal : Node
 	{
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
 	{
 		Console.Write("--");
 		this.token.write();

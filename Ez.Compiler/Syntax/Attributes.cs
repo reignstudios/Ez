@@ -2,6 +2,7 @@
 
 public abstract class Attribute
 {
+	// Base type for all Attributes.
 }
 
 public class ExternAttribute : Attribute

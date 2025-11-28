@@ -50,13 +50,30 @@ public class Compiler
 	internal static void writeError(float number) { Console.Write(number); }
 	internal static void writeError(char character) { Console.Write(character); }
 	internal static void writeError(string message) { Console.Write(message); }
-	internal static void writeError(in Token token) { token.write(); }
+	internal static void writeError(in Token token)
+	{
+		Console.Write('`');
+		token.write();
+		Console.Write("` (line ");
+		Console.Write(token.line);
+		if (token.source is SourceFile sourceFile)
+		{
+			Console.Write(" - '");
+			Console.Write(sourceFile.name);
+			Console.Write('\'');
+		}
+		Console.Write(')');
+	}
 
 	internal static void writeErrorLine(int number) { Console.WriteLine(number); }
 	internal static void writeErrorLine(float number) { Console.WriteLine(number); }
 	internal static void writeErrorLine(char character) { Console.WriteLine(character); }
 	internal static void writeErrorLine(string message) { Console.WriteLine(message); }
-	internal static void writeErrorLine(in Token token) { token.write(); Console.WriteLine(); }
+	internal static void writeErrorLine(in Token token)
+	{
+		writeError(token);
+		Console.WriteLine();
+	}
 
 	// ---
 
@@ -491,20 +508,36 @@ public class Compiler
 				if (hasError) return false;
 			}
 
-			// Print out all modules being built.
-			foreach (var module in packagesModules)
-			{
-				Console.Write("Building - Module '");
-				Console.Write(module.textPath());
-				Console.WriteLine("'");
-			}
+			//// Print out all modules being built.
+			//foreach (var module in packagesModules)
+			//{
+			//	Console.Write("Building - Module '");
+			//	Console.Write(module.textPath());
+			//	Console.WriteLine("'");
+			//}
 
 			if (!useParallel)
 			{
 				// Build all modules in list (single-threaded).
-				Console.WriteLine($"Building - Single-Threaded.");
-				if (writeFiles) foreach (var module in packagesModules) writeModule(language, cachePath, module);
-				if (buildFiles) foreach (var module in packagesModules) buildModule(language, cachePath, module, mode);
+				Console.WriteLine($"--- Building: Single-Threaded ---");
+				
+				if (writeFiles)
+				{
+					foreach (var module in packagesModules)
+					{
+						if (!hasError) writeModule(language, cachePath, module);
+						else return false;
+					}
+				}
+
+				if (buildFiles)
+				{
+					foreach (var module in packagesModules)
+					{
+						if (!hasError) buildModule(language, cachePath, module, mode);
+						else return false;
+					}
+				}
 			}
 			else
 			{
@@ -512,18 +545,50 @@ public class Compiler
 				var maxThreads = Environment.ProcessorCount;
 				var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = maxThreads };
 
-				Console.WriteLine($"Building - Multi-Threaded ({maxThreads} max threads)");
-				if (writeFiles) Parallel.ForEach(packagesModules, parallelOptions, m => writeModule(language, cachePath, m));
-				if (buildFiles) Parallel.ForEach(packagesModules, parallelOptions, m => buildModule(language, cachePath, m, mode));
+				Console.WriteLine($"--- Building: Multi-Threaded ({maxThreads} max threads) ---");
+				if (writeFiles)
+				{
+					Parallel.ForEach(packagesModules, parallelOptions, m => writeModule(language, cachePath, m));
+
+					if (hasError)
+					{
+						startError();
+						writeErrorLine("--- Building: WRITE FAILED ---");
+						return false;
+					}
+				}
+
+				if (buildFiles)
+				{
+					Parallel.ForEach(packagesModules, parallelOptions, m => buildModule(language, cachePath, m, mode));
+
+					if (hasError)
+					{
+						startError();
+						writeErrorLine("--- Building: BUILD FAILED ---");
+						return false;
+					}
+				}
 			}
 
 			buildModules.AddRange(packagesModules);
 		}
 
-		// Link all built modules into final executable.
-		if (buildFiles) linkModules(language, cachePath, buildModules, mode);
+		if (hasError)
+		{
+			startError();
+			writeErrorLine("--- Building: FAILED ---");
+			return false;
+		}
 
-		Console.WriteLine("Building - Complete!");
+		// Link all built modules into final executable.
+		if (buildFiles)
+		{
+			Console.WriteLine("--- Building: Linking ---");
+			linkModules(language, cachePath, buildModules, mode);
+		}
+
+		Console.WriteLine("--- Building: Complete! ---");
 
 		if (mainModule != null)
 		{
@@ -589,13 +654,11 @@ public class Compiler
 				case Language.C: new Builder_C(cachePath, module); break;
 				case Language.Ez: new Builder_Ez(cachePath, module); break;
 				default:
-					var moduleName = module.nameToken.toText();
-					var languageName = language.ToString();
 					startError();
 					writeError("Failed to write module `");
-					writeError(moduleName);
-					writeError("`: Invalid language option: '");
-					writeError(languageName);
+					writeError(module.nameToken);
+					writeError("`: Invalid language option '");
+					writeError(language.ToString());
 					writeErrorLine("'");
 					return;
 			}
@@ -613,13 +676,11 @@ public class Compiler
 			{
 				case Language.C: External_GCC.buildModuleLibrary(cachePath, module, mode); break;
 				default:
-					var moduleName = module.nameToken.toText();
-					var langaugeName = language.ToString();
 					startError();
 					writeError("Failed to build module `");
-					writeError(moduleName);
-					writeError("`: Invalid language option: '");
-					writeError(langaugeName);
+					writeError(module.nameToken);
+					writeError("`: Invalid language option '");
+					writeError(language.ToString());
 					writeErrorLine("'");
 					return;
 			}
@@ -652,10 +713,9 @@ public class Compiler
 		{
 			case Language.C: External_GCC.linkModulesToExecutable(cachePath, outputPath, linkModules, mode); break;
 			default:
-				var languageName = language.ToString();
 				startError();
-				writeError("Failed to link executable: Invalid language option: '");
-				writeError(languageName);
+				writeError("Failed to link executable: Invalid language option '");
+				writeError(language.ToString());
 				writeErrorLine("'");
 				return;
 		}
@@ -720,7 +780,7 @@ public class Compiler
 		catch (Exception ex)
 		{
 			startError();
-			writeError("Failed to run build: ");
+			writeError("Failed to Run build: ");
 			writeErrorLine(ex.Message);
 		}
 	}

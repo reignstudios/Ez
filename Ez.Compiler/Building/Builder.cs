@@ -40,15 +40,21 @@ public abstract class Builder
 
 	// ---
 
-	public void writePath(NamedNode named, char? separator = '_')
+	public void writePath(NamedDefine named, char? separator = '_')
 	{
+		static bool isVarOrFunc(NamedDefine n)
+		{
+			return n is VarDefine || (n is FuncDefine fd && fd.keyToken.kind != Token.Kind.InitKeyword);
+		}
+
 		void writeMe()
 		{
+			this.writer.Write(separator);
 			this.writer.Write("me");
 			//this.writer.Write(separator);
 		}
 
-		void writeFrom(NamedNode n)
+		void writeFrom(NamedDefine n)
 		{
 			if (n.ownDefine != null && n.ownDefine is not Package)
 			{
@@ -57,6 +63,7 @@ public abstract class Builder
 			}
 
 			if (n.meToken != null) writeMe();
+			if (isVarOrFunc(n)) this.writer.Write(separator);
 			this.writeToken(n.nameToken);
 		}
 
@@ -71,6 +78,7 @@ public abstract class Builder
 		if (named.meToken != null) writeMe();
 		//if (!isConstructor && named.meToken != null) writeMe(); // NOTE: Skip `me` keywords on constructors.
 
+		if (isVarOrFunc(named)) this.writer.Write(separator);
 		this.writeToken(named.nameToken);
 	}
 

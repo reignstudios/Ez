@@ -5,140 +5,93 @@ using System.Collections.Generic;
 
 // ---
 
-public class UseDefine : Node
+//public class GenericParams
+//{
+//	// TODO: GenericsType
+//	public List<TypeName> typeNames;
+
+//	public GenericParams(List<TypeName> typeNames)
+//	{
+//		this.typeNames = typeNames;
+//	}
+//}
+
+public struct Generics
 {
-	public Token keyToken;
-	public Node? definition;
-	public KeyDefine? define;
+	public List<Token>? tokens;
+	//public List<GenericParams>? parameters;
 
-	public UseDefine(Token keyToken, Node? definition) : base()
-	{
-		this.keyToken = keyToken;
-		this.definition = definition;
-	}
+	//public GenericParams? findGenericParams(List<TypeName> parameters)
+	//{
+	//	if (tokens == null) return null;
+	//	if (tokens.Count != parameters.Count) return null;
 
-	public void resolveDefinition()
-	{
-		if (this.definition == null)
-		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to resolve use statement: Null definition.");
-			return;
-		}
+	//	// Look through existing parameters and see if we already have a match.
+	//	for (int i = 0; i < tokens.Count; ++i)
+	//	{
+	//		if ()
+	//	}
 
-		this.define = this.resolveDefinitionNode(this.definition, null);
-	}
+	//	// If we couldn't find it, then add a new one and return that.
+	//	var genericParams = new GenericParams(parameters);
 
-	private KeyDefine? resolveDefinitionNode(Node node, KeyDefine? ownDefine)
-	{
-		KeyDefine? define;
-
-		if (node is Name nameDefinition)
-		{
-			if (ownDefine != null) define = this.resolveName(nameDefinition, ownDefine);
-			else define = this.resolveTopName(nameDefinition);
-		}
-		else if (node is Operator operDefinition)
-		{
-			define = this.resolveOperator(operDefinition, ownDefine);
-		}
-		else
-		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to resolve use statement: Invalid definition type.");
-			return null;
-		}
-
-		return define;
-	}
-
-	private KeyDefine? resolveTopName(Name name)
-	{
-		foreach (var package in Compiler.packages)
-		{
-			if (package.definition is Scope packageScope && packageScope.modules != null)
-			{
-				foreach (var module in packageScope.modules)
-				{
-					if (module.nameToken.isText(name.token))
-					{
-						return module;
-					}
-				}
-			}
-		}
-
-		Compiler.startError();
-		Compiler.writeError("Failed to resolve use statement top '");
-		Compiler.writeError(name.token);
-		Compiler.writeErrorLine("': Was not found.");
-		return null;
-	}
-
-	private KeyDefine? resolveName(Name name, KeyDefine ownDefine)
-	{
-		if (ownDefine.definition is Scope ownScope && ownScope.modules != null)
-		{
-			foreach (var module in ownScope.modules)
-			{
-				if (module.nameToken.isText(name.token))
-				{
-					return module;
-				}
-			}
-		}
-
-		Compiler.startError();
-		Compiler.writeError("Failed to resolve use statement '");
-		Compiler.writeError(name.token);
-		Compiler.writeErrorLine("': Was not found.");
-		return null;
-	}
-
-	private KeyDefine? resolveOperator(Operator oper, KeyDefine? ownDefine)
-	{
-		if (oper.token.kind != Token.Kind.DotOperator)
-		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to resolve statement operator: Invalid operator.");
-			return null;
-		}
-
-		var defineA = this.resolveDefinitionNode(oper.nodeA, ownDefine);
-		if (defineA == null)
-		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to resolve use statement operator: Node A not found.");
-			return null;
-		}
-
-		var defineB = this.resolveDefinitionNode(oper.nodeB, defineA);
-		if (defineB == null)
-		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to resolve use statement operator: Node B not found.");
-			return null;
-		}
-
-		return defineB;
-	}
-
-	public override void resolveStructure(Module? ownModule, Scope? ownScope) {}
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller) {}
+	//	if (this.parameters == null)
+	//	{
+	//		this.parameters = new List<GenericParams>() { genericParams };
+	//	}
+	//	else
+	//	{
+	//		this.parameters.Add(genericParams);
+	//	}
+			
+	//	return genericParams;
+	//}
 }
 
 // ---
 
-public abstract class DefDefine : NamedNode
+public abstract class NamedDefine : AttributedNode
 {
-	public Definition? definition;
+	public Token? meToken;
+	public Token nameToken;
+	public Generics generics;
 
-	public DefDefine(
+	public NamedDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
 		Scope? ownScope,
 		Token? meToken,
 		Token nameToken,
+		List<Token>? genericTokens,
+		List<Attribute>? attributes
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		attributes)
+	{
+		this.meToken = meToken;
+		this.nameToken = nameToken;
+		this.generics.tokens = genericTokens;
+	}
+
+	public bool isMember() => (this.meToken != null);
+	public bool isGlobal() => (this.meToken == null) && (this.ownDefine is not FuncDefine);
+}
+
+public abstract class TypedDefine : NamedDefine
+{
+	public Node? typeNode;
+	public TypeDefine? typeDefine;
+
+	public TypedDefine(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token? meToken,
+		Token nameToken,
+		Node? typeNode,
+		List<Token>? genericTokens,
 		List<Attribute>? attributes
 	) : base(
 		ownModule,
@@ -146,6 +99,134 @@ public abstract class DefDefine : NamedNode
 		ownScope,
 		meToken,
 		nameToken,
+		genericTokens,
+		attributes)
+	{
+		this.typeNode = typeNode;
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	{
+		this.typeNode?.resolveStructure(ownModule, ownScope);
+		this.typeDefine = TypeDefine.fromTypeNode(this.typeNode);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	{
+		this.typeNode?.resolveStatements(ownModule, ownScope, null, caller);
+		//this.typeDefine = TypeDefine.fromTypeNode(this.typeNode);
+	}
+
+	public override TypeDefine? getTypeDefine()
+	{
+		return this.typeDefine;
+	}
+
+	public bool isPointerLocalVariable()
+	{
+		if (this.typeNode == null)
+		{
+			Compiler.startError();
+			Compiler.writeError("Failed to check pointer argument: TypeNode is null - ");
+			Compiler.writeErrorLine(this.nameToken);
+			return false;
+		}
+
+		if (this.typeDefine == null)
+		{
+			Compiler.startError();
+			Compiler.writeError("Failed to check pointer parameter: TypedNode's define is null - ");
+			Compiler.writeErrorLine(this.nameToken);
+			return false;
+		}
+
+		// Handle based on type definition.
+		switch (this.typeDefine.keyToken.kind)
+		{
+			case Token.Kind.AspectKeyword:
+			case Token.Kind.ObjectKeyword:
+			case Token.Kind.EntityKeyword:
+				return true;
+		}
+
+		// Check if type name has pointer marks.
+		var argTypeName = TypeName.fromTypeNode(this.typeNode);
+		if (argTypeName == null)
+		{
+			Compiler.startError();
+			Compiler.writeError("Failed to check pointer argument: TypeName is null - ");
+			Compiler.writeErrorLine(this.nameToken);
+			return false;
+		}
+
+		if (argTypeName.typeMarkToken != null)
+		{
+			return true;
+		}
+
+		return false;
+	}
+}
+
+public abstract class AssignedDefine : TypedDefine
+{
+	public Assignment? assignment;
+
+	public AssignedDefine(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token? meToken,
+		Token nameToken,
+		Node? typeNode,
+		List<Token>? genericTokens,
+		List<Attribute>? attributes,
+		Assignment? assignment
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		meToken,
+		nameToken,
+		typeNode,
+		genericTokens,
+		attributes)
+	{
+		this.assignment = assignment;
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	{
+		base.resolveStructure(ownModule, ownScope);
+		this.assignment?.resolveStructure(ownModule, ownScope);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	{
+		base.resolveStatements(ownModule, ownScope, null, caller);
+		this.assignment?.resolveStatements(ownModule, ownScope);
+	}
+}
+
+public abstract class DefinedDefine : NamedDefine
+{
+	public Definition? definition;
+
+	public DefinedDefine(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token? meToken,
+		Token nameToken,
+		List<Token>? genericTokens,
+		List<Attribute>? attributes
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		meToken,
+		nameToken,
+		genericTokens,
 		attributes
 	) {}
 
@@ -157,12 +238,12 @@ public abstract class DefDefine : NamedNode
 		this.definition?.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
 	{
 		if (Compiler.hasError) return;
 
 		//base.resolveStatements(ownModule, scope, null);
-		this.definition?.resolveStatements(ownModule, ownScope, null);
+		this.definition?.resolveStatements(ownModule, ownScope);
 	}
 
 	public void setDefinition(Definition? definition)
@@ -216,9 +297,9 @@ public abstract class DefDefine : NamedNode
 
 	public FuncDefine? findFuncDefine(Call call, bool isInit = false)
 	{
-		if (this.definition is Scope scope && scope.funcDefines != null)
+		if (this.definition is Scope defScope && defScope.funcDefines != null)
 		{
-			foreach (var funcDefine in scope.funcDefines)
+			foreach (var funcDefine in defScope.funcDefines)
 			{
 				if (isInit && funcDefine.keyToken.kind != Token.Kind.InitKeyword) continue;
 				if (funcDefine.hasMatchingParameters(call)) return funcDefine;
@@ -233,10 +314,9 @@ public abstract class DefDefine : NamedNode
 
 // ---
 
-public abstract class KeyDefine : DefDefine
+public abstract class KeyDefine : DefinedDefine
 {
 	public Token keyToken;
-	public List<Generic>? generics;
 
 	public KeyDefine(
 		Module? ownModule,
@@ -245,7 +325,7 @@ public abstract class KeyDefine : DefDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
-		List<Generic>? generics,
+		List<Token>? genericTokens,
 		List<Attribute>? attributes
 	) : base(
 		ownModule,
@@ -253,10 +333,10 @@ public abstract class KeyDefine : DefDefine
 		ownScope,
 		meToken,
 		nameToken,
+		genericTokens,
 		attributes
 	) {
 		this.keyToken = keyToken;
-		this.generics = generics;
 	}
 }
 
@@ -274,7 +354,7 @@ public class Module : KeyDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
-		List<Generic>? generics,
+		List<Token>? genericTokens,
 		List<Attribute>? attributes
 	) : base(
 		ownModule,
@@ -283,7 +363,7 @@ public class Module : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		generics,
+		genericTokens,
 		attributes
 	) {}
 
@@ -296,7 +376,7 @@ public class Module : KeyDefine
 		base.resolveStructure(this, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
 	{
 		Console.Write(".. RESOLVE MODULE STATEMENTS: ");
 		this.nameToken.write();
@@ -310,28 +390,27 @@ public class Module : KeyDefine
 	public void addUsedTypeDefine(TypeDefine typeDefine)
 	{
 		if (this.usedTypeDefines == null) this.usedTypeDefines = new List<TypeDefine>();
-		if (!this.usedTypeDefines.Contains(typeDefine))
+		if (this.usedTypeDefines.Contains(typeDefine)) return; // Already have it.
+
+		this.usedTypeDefines.Add(typeDefine);
+
+		// Recursively add all type-define's member types.
+		if (typeDefine.definition is Scope typeScope && typeScope.varDefines != null)
 		{
-			this.usedTypeDefines.Add(typeDefine);
-
-			// Recursively add all type-define's member types.
-			if (typeDefine.definition is Scope typeScope && typeScope.varDefines != null)
+			foreach (var memberVar in typeScope.varDefines)
 			{
-				foreach (var memberVar in typeScope.varDefines)
+				if (memberVar.isGlobal()) continue; // Skip globals.
+
+				var memberType = memberVar.typeDefine;
+				if (memberType == null)
 				{
-					if (memberVar.isGlobal()) continue; // Skip globals.
-
-					var memberType = memberVar.typeDefine;
-					if (memberType == null)
-					{
-						Compiler.startError();
-						Compiler.writeError("Failed to add used type define: Member has no type - ");
-						Compiler.writeErrorLine(memberVar.nameToken);
-						return;
-					}
-
-					this.addUsedTypeDefine(memberType);
+					Compiler.startError();
+					Compiler.writeError("Failed to add used type define: Member has no type - ");
+					Compiler.writeErrorLine(memberVar.nameToken);
+					return;
 				}
+
+				this.addUsedTypeDefine(memberType);
 			}
 		}
 	}
@@ -339,24 +418,20 @@ public class Module : KeyDefine
 	public void addUsedFuncDefine(FuncDefine funcDefine)
 	{
 		if (this.usedFuncDefines == null) this.usedFuncDefines = new List<FuncDefine>();
-		if (!this.usedFuncDefines.Contains(funcDefine))
-		{
-			this.usedFuncDefines.Add(funcDefine);
+		if (this.usedFuncDefines.Contains(funcDefine)) return; // Already have it.
 
-			// TODO: Iterate through all function parameters and add used types?
-		}
+		this.usedFuncDefines.Add(funcDefine); // NOTE: Parameters and return-types are added in `resolveStatements` pass.
 	}
 
 	public void addUsedVarDefine(VarDefine varDefine)
 	{
 		if (this.usedVarDefines == null) this.usedVarDefines = new List<VarDefine>();
-		if (!this.usedVarDefines.Contains(varDefine))
-		{
-			this.usedVarDefines.Add(varDefine);
+		if (this.usedVarDefines.Contains(varDefine)) return; // Already have it.
 
-			var varTypeDefine = varDefine.getTypeDefine();
-			if (varTypeDefine != null) this.addUsedTypeDefine(varTypeDefine);
-		}
+		this.usedVarDefines.Add(varDefine);
+
+		var varTypeDefine = varDefine.getTypeDefine();
+		if (varTypeDefine != null) this.addUsedTypeDefine(varTypeDefine);
 	}
 
 	// ---
@@ -540,7 +615,7 @@ public class TypeDefine : KeyDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
-		List<Generic>? generics,
+		List<Token>? genericTokens,
 		List<Attribute>? attributes
 	) : base(
 		ownModule,
@@ -549,7 +624,7 @@ public class TypeDefine : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		generics,
+		genericTokens,
 		attributes
 	) {}
 
@@ -627,7 +702,7 @@ public class FuncDefine : KeyDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
-		List<Generic>? generics,
+		List<Token>? genericTokens,
 		List<Parameter>? parameters,
 		List<Attribute>? attributes,
 		Node? typeNode
@@ -638,7 +713,7 @@ public class FuncDefine : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		generics,
+		genericTokens,
 		attributes
 	) {
 		this.parameters = parameters;
@@ -661,7 +736,7 @@ public class FuncDefine : KeyDefine
 		base.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
 	{
 		if (this.parameters != null)
 		{
@@ -722,16 +797,16 @@ public class FuncDefine : KeyDefine
 
 		static bool match(TypeDefine argType, TypeDefine paramType)
 		{
+			var isMatch = (argType == paramType);
+
 			Console.Write("> MATCH (arg: ");
 			argType.nameToken.write();
 			Console.Write(") is (param: ");
 			paramType.nameToken.write();
 			Console.Write(") == ");
-			Console.WriteLine(argType == paramType);
+			Console.WriteLine(isMatch);
 
-			if (argType != paramType) return false;
-
-			return true;
+			return isMatch;
 		}
 
 		Console.WriteLine("> MATCHED!");
@@ -741,7 +816,7 @@ public class FuncDefine : KeyDefine
 
 // ---
 
-public class VarDefine : TypedNode
+public class VarDefine : AssignedDefine
 {
 	public Token? keyToken;
 
@@ -753,6 +828,7 @@ public class VarDefine : TypedNode
 		Token? meToken,
 		Token nameToken,
 		Node? typeNode,
+		List<Token>? genericTokens,
 		List<Attribute>? attributes,
 		Assignment? assignment
 	) : base(
@@ -762,6 +838,7 @@ public class VarDefine : TypedNode
 		meToken,
 		nameToken,
 		typeNode,
+		genericTokens,
 		attributes,
 		assignment
 	) {
@@ -769,7 +846,7 @@ public class VarDefine : TypedNode
 	}
 }
 
-public class Parameter : TypedNode
+public class Parameter : AssignedDefine
 {
 	public Parameter(
 		Module? ownModule,
@@ -778,6 +855,7 @@ public class Parameter : TypedNode
 		Token? meToken,
 		Token nameToken,
 		Node? typeNode,
+		List<Token>? genericTokens,
 		List<Attribute>? attributes,
 		Assignment? assignment
 	) : base(
@@ -787,6 +865,7 @@ public class Parameter : TypedNode
 		meToken,
 		nameToken,
 		typeNode,
+		genericTokens,
 		attributes,
 		assignment
 	) {}
@@ -831,34 +910,5 @@ public class Parameter : TypedNode
 		}
 
 		return false;
-	}
-}
-
-public class Generic : NamedNode
-{
-	public Generic(
-		Module? ownModule,
-		KeyDefine? ownDefine,
-		Scope? ownScope,
-		Token? meToken,
-		Token nameToken,
-		List<Attribute>? attributes
-	) : base(
-		ownModule,
-		ownDefine,
-		ownScope,
-		meToken,
-		nameToken,
-		attributes
-	) {}
-
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope, Call? caller)
-	{
-		// TODO
-	}
-
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
-	{
-		// TODO
 	}
 }

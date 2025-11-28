@@ -19,9 +19,10 @@ public enum BuildMode
 
 public static class External_GCC
 {
-	private static readonly string C89 = "--std=c89 -pedantic";
-	private static readonly string C11 = "--std=c11 -pedantic";
-	private static readonly string C17 = "--std=c17 -pedantic";
+	private static readonly string C89 = "-std=c89 -pedantic";
+	private static readonly string C11 = "-std=c11 -pedantic";
+	private static readonly string C17 = "-std=c17 -pedantic";
+	private static readonly string C23 = "-std=c23 -pedantic";
 
 	private static readonly string O1Args = " -O1 -flto -s";
 	private static readonly string O2Args = " -O2 -flto -s";
@@ -51,18 +52,18 @@ public static class External_GCC
 			default: arguments = ""; break;
 		}
 
+		var outputFileName = module.textPath('_');
+		var outputFilePath = Path.Combine(cachePath, outputFileName);
+
 		try
 		{
-			var outputFileName = module.textPath('_');
-			var outputFilePathC = Path.Combine(cachePath, outputFileName);
-
 			// Start the process.
 			using (var process = new Process())
 			{
 				process.StartInfo = new ProcessStartInfo
 				{
 					FileName = "gcc",
-					Arguments = $"{C17}{arguments} {outputFilePathC}.c -c -o {outputFilePathC}.o",
+					Arguments = $"{C23}{arguments} {outputFilePath}.c -c -o {outputFilePath}.o",
 					UseShellExecute = false, // Required for redirecting output.
 					RedirectStandardOutput = true, // Capture the output.
 					RedirectStandardError = true,  // Capture errors.
@@ -74,7 +75,9 @@ public static class External_GCC
 				{
 					if (e.Data != null)
 					{
-						Console.Write("GCC Build - Output: ");
+						//Console.Write("GCC - Build Output \"");
+						//Console.Write(outputFilePath);
+						//Console.WriteLine(".c\":");
 						Console.WriteLine(e.Data);
 					}
 				};
@@ -83,6 +86,7 @@ public static class External_GCC
 					if (e.Data != null)
 					{
 						Compiler.startError();
+						//Compiler.writeErrorLine("GCC - Build Error:");
 						Compiler.writeErrorLine(e.Data);
 					}
 				};
@@ -94,15 +98,26 @@ public static class External_GCC
 				process.WaitForExit();
 
 				// Check exit code (0 typically means success).
-				Console.Write("GCC - Build Process: ");
-				Console.WriteLine((process.ExitCode != 0) ? "FAILURE" : "SUCCESS");
-				//Console.WriteLine(processInfo.Arguments);
+				if (process.ExitCode != 0)
+				{
+					Compiler.startError();
+					Compiler.writeError("GCC - Build \"");
+					Compiler.writeError(outputFilePath);
+					Compiler.writeErrorLine(".c\": FAILURE");
+					return;
+				}
+
+				Console.Write("GCC - Build SUCCESS: \"");
+				Console.Write(outputFilePath);
+				Console.WriteLine(".c\"");
 			}
 		}
 		catch (Exception ex)
 		{
 			Compiler.startError();
-			Compiler.writeError("GCC build process: ");
+			Compiler.writeError("GCC - Build \"");
+			Compiler.writeError(outputFilePath);
+			Compiler.writeError(".c\": ");
 			Compiler.writeErrorLine(ex.Message);
 		}
 	}
@@ -116,9 +131,9 @@ public static class External_GCC
 			var outputFilePathO = Path.Combine(cachePath, $"{outputFileName}.o");
 			linkPaths += $" {outputFilePathO}";
 
-			Console.Write("GCC - Link Module: ");
-			module.nameToken.write();
-			Console.WriteLine();
+			Console.Write("GCC - Link \"");
+			Console.Write(outputFilePathO);
+			Console.WriteLine('\"');
 		}
 
 		string arguments;
@@ -141,7 +156,7 @@ public static class External_GCC
 				process.StartInfo = new ProcessStartInfo
 				{
 					FileName = "gcc",
-					Arguments = $"{C17}{arguments} {linkPaths} -o {outputPath}",
+					Arguments = $"{C23}{arguments} {linkPaths} -o {outputPath}",
 					UseShellExecute = false, // Required for redirecting output.
 					RedirectStandardOutput = true, // Capture the output.
 					RedirectStandardError = true,  // Capture errors.
@@ -153,7 +168,7 @@ public static class External_GCC
 				{
 					if (e.Data != null)
 					{
-						Console.Write("GCC - Link Output: ");
+						//Console.WriteLine("GCC - Link Output:");
 						Console.WriteLine(e.Data);
 					}
 				};
@@ -161,8 +176,9 @@ public static class External_GCC
 				{
 					if (e.Data != null)
 					{
-						Console.Write("GCC - Link Error: ");
-						Console.WriteLine(e.Data);
+						Compiler.startError();
+						//Compiler.writeErrorLine("GCC - Link Error:");
+						Compiler.writeErrorLine(e.Data);
 					}
 				};
 
@@ -173,15 +189,20 @@ public static class External_GCC
 				process.WaitForExit();
 
 				// Check exit code (0 typically means success).
-				Console.Write("GCC - Link Process: ");
-				Console.WriteLine((process.ExitCode != 0) ? "FAILURE" : "SUCCESS");
-				//Console.WriteLine(processInfo.Arguments);
+				if (process.ExitCode != 0)
+				{
+					Compiler.startError();
+					Compiler.writeErrorLine("GCC - Link FAILURE");
+					return;
+				}
+
+				Console.WriteLine("GCC - Link SUCCESS");
 			}
 		}
 		catch (Exception ex)
 		{
 			Compiler.startError();
-			Compiler.writeError("GCC link process: ");
+			Compiler.writeError("GCC - Link: ");
 			Compiler.writeErrorLine(ex.Message);
 		}
 	}

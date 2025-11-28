@@ -1,15 +1,15 @@
 ﻿namespace Ez;
 
-using System;
 using System.Linq;
 using System.Collections.Generic;
+using System;
 
 // ---
 
 public abstract class Definition
 {
 	public abstract void resolveStructure(Module? ownModule, Scope? ownScope);
-	public abstract void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope);
+	public abstract void resolveStatements(Module? ownModule, Scope? ownScope);
 }
 
 public class Assignment : Definition
@@ -28,7 +28,7 @@ public class Assignment : Definition
 		node.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope)
 	{
 		node.resolveStatements(ownModule, ownScope, null, null);
 	}
@@ -103,7 +103,7 @@ public class Scope : Definition
 
 	// ---
 
-	public NamedNode? findMeDefine()
+	public NamedDefine? findMeDefine()
 	{
 		if (this.owner is TypeDefine typeDefine)
 		{
@@ -216,9 +216,10 @@ public class Scope : Definition
 		return null;
 	}
 
-	public NamedNode? findNamedDefine(Name name, Call? caller, bool lookUp = false)
+	public NamedDefine? findNameDefine(Name name, Name? context, Call? caller)
 	{
-		NamedNode? result = null;
+		NamedDefine? result = null;
+		bool lookUp = (context == null);
 
 		// Modules
 		if (this.modules != null)
@@ -247,71 +248,23 @@ public class Scope : Definition
 		}
 
 		// Functions
-		if (result == null && this.funcDefines != null)
+		if (result == null && this.funcDefines != null && caller != null)
 		{
 			foreach (var funcDefine in this.funcDefines)
 			{
-				if (funcDefine.nameToken.isText(name.token))
+				// Skip function if name does not match.
+				if (!funcDefine.nameToken.isText(name.token)) continue;
+
+				// Don't match static and member functions.
+				if (context != null)
 				{
-					// Check parameters against caller arguments.
-					if (caller == null) continue;
+					if (funcDefine.isGlobal() != context.isGlobal()) continue;
+				}
 
-					var parameters = funcDefine.parameters;
-					var arguments = caller.arguments;
-
-					if (parameters == null && arguments != null) continue; // Not a match.
-					if (parameters != null && arguments == null) continue; // Not a match.
-
-					if (parameters != null && arguments != null)
-					{
-						if (parameters.Count != arguments.Count) continue; // Not a match.
-
-						var hasMatchingParameters = true;
-						for (int i = 0; i < parameters.Count; ++i)
-						{
-							var param = parameters[i];
-							if (param == null)
-							{
-								Compiler.startError();
-								Compiler.writeErrorLine("Failed to match call parameters: Parameter is null.");
-								return null;
-							}
-
-							var paramType = param.typeDefine;
-							if (paramType == null)
-							{
-								Compiler.startError();
-								Compiler.writeErrorLine("Failed to match call parameters: Parameter type define is null.");
-								return null;
-							}
-
-							var arg = arguments[i];
-							if (arg == null)
-							{
-								Compiler.startError();
-								Compiler.writeErrorLine("Failed to match call parameters: Argument is null.");
-								return null;
-							}
-
-							var argType = arg.getTypeDefine();
-							if (argType == null)
-							{
-								Compiler.startError();
-								Compiler.writeErrorLine("Failed to match call parameters: Argument type define is null.");
-								return null;
-							}
-
-							if (paramType != argType)
-							{
-								hasMatchingParameters = false;
-								break;
-							}
-						}
-
-						if (!hasMatchingParameters) continue; // Not a match.
-					}
-
-					result = funcDefine; // Match found!
+				// Ensure function and call have matching parameters.
+				if (funcDefine.hasMatchingParameters(caller))
+				{
+					result = funcDefine;
 					break;
 				}
 			}
@@ -350,7 +303,7 @@ public class Scope : Definition
 			{
 				if (useDefine.define != null && useDefine.define.definition is Scope useScope)
 				{
-					result = useScope.findNamedDefine(name, caller);
+					result = useScope.findNameDefine(name, context, caller);
 					if (result != null) break;
 				}
 			}
@@ -363,11 +316,13 @@ public class Scope : Definition
 			if (this.owner is Package) return result;
 			if (this.owner.ownScope == null) return result;
 			//return this.scope.findNameDefine(name, lookUp);
-			return this.owner.ownScope.findNamedDefine(name, caller, lookUp);
+			return this.owner.ownScope.findNameDefine(name, context, caller);
 		}
 
 		return result;
 	}
+
+	// ---
 
 	public Module? resolveModule(Token nameToken)
 	{
@@ -417,7 +372,7 @@ public class Scope : Definition
 		}
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Scope? subScope)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope)
 	{
 		// NOTE: Pass in self as scope instead of incoming parameter.
 		foreach (var node in this.nodes)

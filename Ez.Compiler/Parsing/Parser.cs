@@ -1,6 +1,5 @@
 ﻿namespace Ez;
 
-using System;
 using System.Linq;
 using System.Collections.Generic;
 
@@ -652,7 +651,7 @@ public struct Parser
 		var typeNode = this.parseTypeNode();
 		var typeAttrs = this.parseAttributes();
 		var typeAssgn = this.parseAssignment(ownModule, ownDefine, ownScope);
-		var parameter = new Parameter(ownModule, ownDefine, ownScope, null, nameToken, typeNode, typeAttrs, typeAssgn);
+		var parameter = new Parameter(ownModule, ownDefine, ownScope, null, nameToken, typeNode, null, typeAttrs, typeAssgn);
 
 		if (this.token.kind == Token.Kind.CommaOperator)
 		{
@@ -744,7 +743,7 @@ public struct Parser
 		var typeName = this.parseTypeNode();
 		var typeAttrs = this.parseAttributes();
 		var typeAssgn = this.parseAssignment(ownModule, ownDefine, ownScope);
-		var varDefine = new VarDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, typeName, typeAttrs, typeAssgn);
+		var varDefine = new VarDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, typeName, null, typeAttrs, typeAssgn);
 
 		return varDefine;
 	}
@@ -818,6 +817,7 @@ public struct Parser
 		this.readNextToken();
 
 		var typeAttrs = this.parseAttributes();
+		//var typeGenerics = this.parseTypeGenerics(); <---------------------------------------------------------------------- TODO!
 		var typeDefine = new TypeDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, null, typeAttrs);
 		var typeDefinition = this.parseDefinition(ownModule, typeDefine, ownScope);
 		typeDefine.setDefinition(typeDefinition);

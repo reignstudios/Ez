@@ -3,14 +3,17 @@ struct Pointer @extern("void*")
 struct Bool @extern("char")
 struct Byte @extern("unsigned char")
 
-struct Num @extern("float")
-struct Number @extern("double")
-
-struct Int @extern("int")
-struct Integer @extern("long")
+struct Int32 @extern("int32_t")
+struct Int64 @extern("int64_t")
+# TODO: This should MAP to explicit 32/64bit types.
+struct Int @extern("int32_t")
+struct Integer @extern("int64_t")
 
 #struct Count @extern("size_t")
 #struct Index @extern("size_t")
+
+struct Num @extern("float")
+struct Number @extern("double")
 
 object Text @extern("char")
 #struct Char @extern("char")

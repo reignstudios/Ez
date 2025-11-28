@@ -123,7 +123,40 @@ static class Program
 					break;
 
 				default:
-					mainModuleName = arg;
+					switch (arg[0])
+					{
+						case 'A':
+						case 'B':
+						case 'C':
+						case 'D':
+						case 'E':
+						case 'F':
+						case 'G':
+						case 'H':
+						case 'I':
+						case 'J':
+						case 'K':
+						case 'L':
+						case 'M':
+						case 'N':
+						case 'O':
+						case 'P':
+						case 'Q':
+						case 'R':
+						case 'S':
+						case 'T':
+						case 'U':
+						case 'V':
+						case 'W':
+						case 'X':
+						case 'Y':
+						case 'Z':
+							mainModuleName = arg;
+							break;
+
+						default:
+							throw new Exception($"Invalid Argument `{arg}`");
+					}
 					break;
 			}
 		}
@@ -131,23 +164,20 @@ static class Program
 		// Ensure we have a main module name.
 		if (mainModuleName == null)
 		{
-			Console.WriteLine("EZ ERROR - No main module specified.");
-			return;
+			throw new Exception("ERROR - No main module specified.");
 		}
 
 		var workingDir = Directory.GetCurrentDirectory();
 		if (workingDir == null)
 		{
-			Console.WriteLine("EZ ERROR - Failed to get working directory.");
-			return;
+			throw new Exception("ERROR - Failed to get working directory.");
 		}
 
 		// HACK TODO: Add paths Envronment Vars and .ini Ez files.
 		var ezLibraryDir = Path.Combine(workingDir, "..", "..", "Ez.Library", "NewSyntax");
 		if (ezLibraryDir == null)
 		{
-			Console.WriteLine("EZ ERROR - Failed to get Ez library directory.");
-			return;
+			throw new Exception("ERROR - Failed to get Ez library directory.");
 		}
 
 		// Print directories we're working from.

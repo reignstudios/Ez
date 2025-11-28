@@ -26,6 +26,7 @@ public class Builder_C : Builder
 
 				// HACK: Write C standard headers for testing.
 				this.writer.WriteLine("#include <stdlib.h>");
+				this.writer.WriteLine("#include <stdint.h>");
 				this.writer.WriteLine("#include <stdio.h>");
 
 				// Write the module header.
@@ -643,7 +644,7 @@ public class Builder_C : Builder
 		if (call.node is Operator callOper)
 		{
 			var callNameA = callOper.nodeA.getAs<Name>();
-			if (callNameA != null && callNameA.define is TypedNode)
+			if (callNameA != null && callNameA.define is TypedDefine)
 			{
 				hasMe = true;
 				if (!callNameA.isPointerArgument()) this.writer.Write('&');
@@ -708,7 +709,7 @@ public class Builder_C : Builder
 
 		if (oper.nodeA is Name nodeAName)
 		{
-			if (nodeAName.isGlobal())
+			if (!nodeAName.isTypeOrField())
 			//if (nodeAName is not TypeName)
 			{
 				this.writeName(nodeAName);
@@ -721,7 +722,7 @@ public class Builder_C : Builder
 		{
 			if (nodeAOper.nodeB is Name nodeAOperNameB)
 			{
-				if (nodeAOperNameB.isGlobal())
+				if (!nodeAOperNameB.isTypeOrField())
 				{
 					this.writeNode(nodeAOperNameB, context);
 					this.writeDotSymbol(nodeAOperNameB);
@@ -753,7 +754,7 @@ public class Builder_C : Builder
 		{
 			this.writer.Write("->");
 		}
-		else if (nodeAName.define is TypedNode nodeATyped && nodeATyped.isPointerLocalVariable())
+		else if (nodeAName.define is TypedDefine nodeATyped && nodeATyped.isPointerLocalVariable())
 		{
 			this.writer.Write("->");
 		}
