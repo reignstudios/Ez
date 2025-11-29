@@ -1,20 +1,41 @@
-# Memory Types
-struct Byte {}
+struct Pointer @extern("void*")
 
-# Boolean Types
-struct Bool {}
+struct Bool @extern("char")
+struct Byte @extern("unsigned char")
 
-# Numeric Types
-struct Int {}
-struct Integer {}
+struct Int32 @extern("int32_t")
+struct Int64 @extern("int64_t")
+# TODO: This should MAP to explicit 32/64bit types.
+struct Int @extern("int32_t")
+struct Integer @extern("int64_t")
 
-struct Num {}
-struct Number {}
+#struct Count @extern("size_t")
+#struct Index @extern("size_t")
 
-# Character Types
-struct Char {}
-struct Text {}
+struct Num @extern("float")
+struct Number @extern("double")
 
-# Specialized Types
-struct Index {}
-struct Count {}
+object Text @extern("char")
+#struct Char @extern("char")
+
+struct Years @extern("float")
+#struct Seconds {}
+#struct Minutes {}
+#struct Hours {}
+#struct Days {}
+
+object List#[T]
+{
+	var me.data Pointer
+}
+
+#object Chain
+#{
+#	object Link {
+#		var me.prev Link!
+#		var me.next Link
+#	}
+#
+#	var me.root Link
+#	var me.count Integer
+#}

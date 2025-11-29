@@ -1,0 +1,196 @@
+{
+	"name": "ez",
+	"fileTypes": ["ez"],
+	"scopeName": "source.ez",
+	"patterns": [
+		{ "include": "#Code_Definition" }
+	],
+	"repository": {
+		"Code_Definition": {
+			"comment": "Code in Definitions.",
+			"patterns": [
+				{ "include": "#Lits_Constant" },
+				{ "include": "#Lits_Number" },
+				{ "include": "#Lits_Text" },
+
+				{ "include": "#Keywords_Action" },
+				{ "include": "#Keywords_Statement" },
+				{ "include": "#Keywords_Condition" },
+				{ "include": "#Keywords_Other" },
+		
+				{ "include": "#InitDefs" },
+				{ "include": "#FuncDefs" },
+				{ "include": "#TypeDefs" },
+				{ "include": "#VarDefs" },
+				{ "include": "#ParamDefs" },
+				
+				{ "include": "#FuncCalls" },
+				{ "include": "#TypeNames" },
+				{ "include": "#TypeMarks" },
+		
+				{ "include": "#BuiltIns" },
+
+				{ "include": "#Brackets" },
+				{ "include": "#Parameters" },
+				{ "include": "#Operators" },
+				{ "include": "#Periods" },
+				{ "include": "#Comments" },
+				{ "include": "#Documention" }
+			]
+		},
+
+		"InitDefs": {
+			"comment": "Initilizer Definitions.",
+			"match": "\\b(fini|init)\\b\\s*([a-z]\\w*\\b)?",
+			"captures": {
+				"1": { "name": "keyword.other.ez" },
+				"2": { "name": "support.variable.ez" }
+			}
+		},
+
+		"FuncDefs": {
+			"comment": "Function Definitions.",
+			"match": "\\b(func|iter|meta|proc)\\s+(me\\s*|it\\s*)?(\\.\\s*)?([a-z]\\w*|-|\\+|\\*|/)\\b",
+			"captures": {
+				"1": { "name": "keyword.other.ez" },
+				"2": { "name": "support.variable.ez" },
+				"3": { "name": "source.builtin.ez" },
+				"4": { "name": "entity.name.function.define.ez" }
+			}
+		},
+
+		"TypeDefs": {
+			"comment": "Type Definitions.",
+			"match": "\\b(aspect|enum|entity|inline|module|object|record|struct)\\s+(me\\s*|it\\s*)?(\\.\\s*)?([A-Z]\\w*)\\b",
+			"captures": {
+				"1": { "name": "keyword.other.ez" },
+				"2": { "name": "support.variable.ez" },
+				"3": { "name": "keyword.operator.ez" },
+				"4": { "name": "entity.name.type.define.ez" }
+			}
+		},
+
+		"VarDefs": {
+			"comment": "Variable Definitions.",
+			"match": "\\b(def|val|var)\\s+(me\\s*|it\\s*)?(\\.\\s*)?([a-z]\\w*)\\b",
+			"captures": {
+				"1": { "name": "keyword.other.ez" },
+				"2": { "name": "support.variable.ez" },
+				"3": { "name": "keyword.operator.ez" },
+				"4": { "name": "support.variable.ez" }
+			}
+		},
+
+		"ParamDefs": {
+			"comment": "Parameter Definitions.",
+			"match": "\\b([a-z]\\w*)\\s+(?=[A-Z])",
+			"name": "support.variable.e"
+		},
+
+		"FuncCalls": {
+			"comment": "Function Calls.",
+			"match": "\\b([a-z]\\w*(?:\\s|\\n)*)(?=\\()",
+			"name": "entity.name.function.ez"
+		},
+		
+		"TypeNames": {
+			"comment": "Type Names.",
+			"match": "\\b([A-Z]\\w*)\\b",
+			"name": "entity.name.type.ez"
+		},
+
+		"TypeMarks": {
+			"comment": "Type Marks.",
+			"match": "(\\b|(?!\\]))(\\*|\\!|\\?)+",
+			"name": "keyword.other.ez"
+		},
+
+		"BuiltIns": {
+			"comment": "Built-in Names.",
+			"match": "\\b(me|it)\\b",
+			"name": "support.variable.ez"
+		},
+
+		"Keywords_Action": {
+			"comment": "Action Keywords.",
+			"match": "\\b(all|each|else|for|if|match)\\b",
+			"name": "keyword.control.ez"
+		},
+		"Keywords_Statement": {
+			"comment": "Statement Keywords.",
+			"match": "\\b(assert|break|continue|copy|error|fatal|free|is|return|swap|take|try|yield)\\b",
+			"name": "keyword.control.ez"
+		},
+		"Keywords_Condition": {
+			"comment": "Condition Keywords.",
+			"match": "\\b(and|or)\\b",
+			"name": "keyword.control.ez"
+		},
+		"Keywords_Other": {
+			"comment": "Other Keywords.",
+			"match": "\\b(export|import|include|in|out|use)\\b",
+			"name": "keyword.other.ez"
+		},
+
+		"Lits_Constant": {
+			"comment": "Constant Literals.",
+			"match": "\\b(false|FALSE|nil|NIL|no|NO|none|NONE|true|TRUE|yes|YES)\\b",
+			"name": "constant.numeric.ez"
+		},
+		"Lits_Number": {
+			"comment": "Number Literals.",
+			"match": "\\b[0-9][_0-9]*(\\.[0-9][_0-9]*)?\\b",
+			"name": "constant.numeric.ez"
+		},
+		"Lits_Text": {
+			"comment": "Text Literals.",
+			"name": "string.quoted.double.ez",
+			"begin": "\"", "end": "\"",
+			"patterns": [
+				{
+					"begin": "(`)", "end": "(`)",
+					"name": "string.quoted.double.variable.ez",
+					"beginCaptures": { "1": { "name": "string.quoted.double.ez" } },
+					"endCaptures": { "1": { "name": "string.quoted.double.ez" } },
+					"patterns": [{ "match": "\\.", "name": "string.quoted.double.ez" }]
+				}
+			]
+		},
+
+		"Brackets": {
+			"comment": "Brackets.",
+			"match": "\\{|\\}|\\:",
+			"name": "keyword.operator.brackets.ez"
+		},
+
+		"Parameters": {
+			"comment": "Parameters.",
+			"match": "\\(|\\)|\\[|\\]",
+			"name": "keyword.operator.parameters.ez"
+		},
+
+		"Operators": {
+			"comment": "Operators.",
+			"match": "(=|\\+|-|\\*|/|<|>|&|%|!|\\?|\\^|,|\\\\)+",
+			"name": "keyword.operator.ez"
+		},
+
+		"Periods": {
+			"comment": "Operators.",
+			"match": "\\.",
+			"name": "source.builtin.ez"
+		},
+
+		"Comments": {
+			"comment": "Comments.",
+			"match": "#.*",
+			"name": "comment.line"
+		},
+
+		"Documention": {
+			"comment": "Documention Comments.",
+			"match": "@.*",
+			"name": "comment.block.documentation"
+		}
+	}
+}

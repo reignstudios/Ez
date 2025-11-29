@@ -1,0 +1,29 @@
+{
+	"name": "ez",
+	"version": "0.0.1",
+	"displayName": "Ez",
+	"description": "Ez language support for VS Code",
+	"publisher": "reign-studios",
+	"engines": { "vscode": "^1.30.0" },
+	"author": { "name": "Philip J. Witte" },
+	"icon": "./images/icon.png",
+	"repository": "https://github.com/reignstudios/Ez",
+	"categories": ["Programming Languages"],
+	"contributes": {
+		"languages": [
+			{
+				"id": "ez",
+				"aliases": ["Ez", "EZ", "ez"],
+				"extensions": [".ez"],
+				"configuration": "./ez.config.json"
+			}
+		],
+		"grammars": [
+			{
+				"language": "ez",
+				"scopeName": "source.ez",
+				"path": "./syntaxes/ez.tmLanguage.json"
+			}
+		]
+	}
+}

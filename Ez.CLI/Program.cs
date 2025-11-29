@@ -174,7 +174,7 @@ static class Program
 		}
 
 		// HACK TODO: Add paths Envronment Vars and .ini Ez files.
-		var ezLibraryDir = Path.Combine(workingDir, "..", "..", "Ez.Library", "NewSyntax");
+		var ezLibraryDir = Path.Combine(workingDir, "..", "Ez.Library");
 		if (ezLibraryDir == null)
 		{
 			throw new Exception("ERROR - Failed to get Ez library directory.");
