@@ -1,3 +1,8 @@
+# Ez VSCode Project.
+#Ez.VSCode/backup/out
+#Ez.VSCode/backup/node_modules
+#Ez.VSCode/backup/.vscode/
+
 # Ez cache files.
 *.ez/
 *.exe
@@ -16,51 +21,27 @@ bld/
 [Bb]uilds/
 [Bb]uild/
 
-# Visual Studio 2015 cache/options directory.
-.vs/
-
 # Visual Studio cache files.
 *.[Cc]ache
 !*.[Cc]ache/
-
-## Visual Studio 6 build log.
-#*.plg
-
-## Visual Studio 6 workspace options file.
-#*.opt
 
 # MSTest test Results.
 [Tt]est[Rr]esult*/
 [Bb]uild[Ll]og.*
 
-# DNX.
-project.lock.json
-artifacts/
+##Rider IDE
+#*.idea/
 
-*_i.c
-*_p.c
-*_i.h
-*.ilk
-*.meta
-*.obj
-*.pch
-*.pdb
-*.pgc
-*.pgd
-*.rsp
-*.sbr
-*.tlb
-*.tli
-*.tlh
-*.tmp
-*.tmp_proj
-*.log
-*.vspscc
-*.vssscc
-.builds
-*.pidb
-*.svclog
-*.scc
+# Visual Studio cache.
+.vs/
+#*.plg
+#*.opt
+
+## Visual Studio profiler.
+#*.psess
+#*.vsp
+#*.vspx
+#*.sap
 
 ## Visual C++ cache files.
 #ipch/
@@ -72,30 +53,30 @@ artifacts/
 #*.cachefile
 #*.VC.db
 
-## Visual Studio profiler.
-#*.psess
-#*.vsp
-#*.vspx
-#*.sap
-
-# VSCode.
-VSCode/out
-VSCode/*.vsix
-VSCode/node_modules
-VSCode/.vscode-test/
-VSCode/package-lock.json
-
-#Rider IDE
-*.idea/
-
-## NuGet Packages.
-#*.nupkg
-## The packages folder can be ignored because of Package Restore
-#**/packages/*
-## except build/, which is used as an MSBuild target.
-#!**/packages/build/
-## Uncomment if necessary however generally it will be regenerated when needed
-##!**/packages/repositories.config
-## NuGet v3's project.json files produces more ignoreable files
-#*.nuget.props
-#*.nuget.targets
+## DNX.
+#project.lock.json
+#artifacts/
+#*_i.c
+#*_p.c
+#*_i.h
+#*.ilk
+#*.meta
+#*.obj
+#*.pch
+#*.pdb
+#*.pgc
+#*.pgd
+#*.rsp
+#*.sbr
+#*.tlb
+#*.tli
+#*.tlh
+#*.tmp
+#*.tmp_proj
+#*.log
+#*.vspscc
+#*.vssscc
+#.builds
+#*.pidb
+#*.svclog
+#*.scc

@@ -8,16 +8,35 @@ public class Builder_Ez : Builder
 	public Builder_Ez(string cachePath, Module module) : base(cachePath, module)
 	{ }
 
+	// ---
+
+	internal static string setupPaths(string workingCachePath)
+	{
+		var cachePath = Path.Combine(workingCachePath, "Ez");
+		if (!Directory.Exists(cachePath))
+		{
+			Console.WriteLine($"Creating cache directory: '{cachePath}'");
+			Directory.CreateDirectory(cachePath);
+		}
+
+		return cachePath;
+	}
+
+	internal static string pathToSource(string cachePath, Module module)
+	{
+		var fileName = module.textPath('_');
+		var filePath = Path.Combine(cachePath, $"{fileName}.ez");
+		return filePath;
+	}
+
+	// ---
+
 	protected override void writeFile(string cachePath, Module module, Mode mode)
 	{
-		var outputFileName = $"{module.textPath()}.ez";
-		var outputFilePath = Path.Combine(cachePath, outputFileName);
-
-		Console.WriteLine(outputFileName);
-		//Console.WriteLine(outputFilePath);
+		var sourcePath = pathToSource(cachePath, module);
 
 		// Write module to output file.
-		using (var fileStream = new FileStream(outputFilePath, FileMode.Create, FileAccess.Write))
+		using (var fileStream = new FileStream(sourcePath, FileMode.Create, FileAccess.Write))
 		{
 			using (var writer = new StreamWriter(fileStream))
 			{
@@ -87,7 +106,7 @@ public class Builder_Ez : Builder
 
 		this.writer.WriteLine();
 		this.writeTabs(tabCount);
-		this.writer.Write("the ");
+		this.writer.Write("module ");
 		//if (module.meToken != null) this.writer.Write("me.");
 		this.writeToken(module.nameToken);
 
@@ -99,7 +118,7 @@ public class Builder_Ez : Builder
 
 	public override void writeTypeDefine(TypeDefine typeDef, int tabCount)
 	{
-		this.writer.Write("type ");
+		this.writer.Write("type "); // TODO - Handle different tokens.
 
 		if (typeDef.meToken != null) this.writer.Write("me.");
 		this.writeToken(typeDef.nameToken);
@@ -119,7 +138,7 @@ public class Builder_Ez : Builder
 
 	public override void writeFuncDefine(FuncDefine funcDef, int tabCount)
 	{
-		this.writer.Write("func ");
+		this.writer.Write("func "); // TODO - Handle different tokens.
 
 		if (funcDef.meToken != null) this.writer.Write("me.");
 		this.writeToken(funcDef.nameToken);

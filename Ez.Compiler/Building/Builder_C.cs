@@ -2,6 +2,7 @@
 
 using System;
 using System.IO;
+using static Ez.Compiler;
 
 public class Builder_C : Builder
 {
@@ -12,13 +13,57 @@ public class Builder_C : Builder
 
 	// ---
 
+	private const string sourcePathName = "src";
+	private const string libraryPathName = "lib";
+
+	internal static string setupPaths(string workingCachePath)
+	{
+		var cachePath = Path.Combine(workingCachePath, "C");
+		if (!Directory.Exists(cachePath))
+		{
+			Console.WriteLine($"Creating cache directory: '{cachePath}'");
+			Directory.CreateDirectory(cachePath);
+		}
+
+		var cacheSourcePath = Path.Combine(cachePath, sourcePathName);
+		if (!Directory.Exists(cacheSourcePath))
+		{
+			Console.WriteLine($"Creating cache directory - Source: '{cacheSourcePath}'");
+			Directory.CreateDirectory(cacheSourcePath);
+		}
+
+		var cacheLibraryPath = Path.Combine(cachePath, libraryPathName);
+		if (!Directory.Exists(cacheLibraryPath))
+		{
+			Console.WriteLine($"Creating cache directory - Library: '{cacheLibraryPath}'");
+			Directory.CreateDirectory(cacheLibraryPath);
+		}
+
+		return cachePath;
+	}
+
+	internal static string pathToSource(string cachePath, Module module)
+	{
+		var fileName = module.textPath('_');
+		var filePath = Path.Combine(cachePath, sourcePathName, $"{fileName}.c");
+		return filePath;
+	}
+
+	internal static string pathToObject(string cachePath, Module module)
+	{
+		var libName = module.textPath('_');
+		var libPath = Path.Combine(cachePath, libraryPathName, $"{libName}.o");
+		return libPath;
+	}
+
+	// ---
+
 	protected override void writeFile(string cachePath, Module module, Mode mode)
 	{
-		var outputFileName = module.textPath('_');
-		var outputFilePathC = Path.Combine(cachePath, $"{outputFileName}.c");
+		var sourcePath = pathToSource(cachePath, module);
 
 		// Write module to output file.
-		using (var stream = new FileStream(outputFilePathC, FileMode.Create, FileAccess.Write))
+		using (var stream = new FileStream(sourcePath, FileMode.Create, FileAccess.Write))
 		{
 			using (var writer = new StreamWriter(stream))//leaveOpen: true
 			{

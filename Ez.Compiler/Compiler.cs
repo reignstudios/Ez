@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using static Ez.Compiler;
 
 public class Compiler
 {
@@ -14,6 +15,7 @@ public class Compiler
 
 	private static string workingPath = "";
 	private static string workingCachePath = "";
+	private static string workingBuildPath = "";
 
 	internal static TypeDefine? literalType_Integer;
 	internal static TypeDefine? literalType_Number;
@@ -111,13 +113,44 @@ public class Compiler
 	{
 		workingPath = path;
 		workingCachePath = Path.Combine(path, ".ez");
-		
+		workingBuildPath = Path.Combine(workingCachePath, "bin");
+
 		// Ensure we have a cache directory.
 		if (!Directory.Exists(workingCachePath))
 		{
+			Console.WriteLine($"Creating cache directory: '{workingCachePath}'");
 			Directory.CreateDirectory(workingCachePath);
 		}
+
+		// Ensure we have a build directory.
+		if (!Directory.Exists(workingBuildPath))
+		{
+			Console.WriteLine($"Creating build directory: '{workingBuildPath}'");
+			Directory.CreateDirectory(workingBuildPath);
+		}
 	}
+
+	private static string setupLanguageCachePath(Language language)
+	{
+		string cachePath;
+		switch (language)
+		{
+			case Language.C: cachePath = Builder_C.setupPaths(workingCachePath); break;
+			case Language.Ez: cachePath = Builder_Ez.setupPaths(workingCachePath); break;
+			default: throw new Exception($"Failed to build: Invalid language - ${language.ToString()}");
+		}
+		return cachePath;
+	}
+
+	private static string executableBuildPath()
+	{
+		var mainModuleName = mainModule!.nameToken.toText();
+		if (OperatingSystem.IsWindows()) mainModuleName += ".exe";
+
+		return Path.Combine(workingBuildPath, mainModuleName);
+	}
+
+	// ---
 
 	public static void addPackage(string path)
 	{
@@ -470,13 +503,8 @@ public class Compiler
 
 		Console.WriteLine($"--- Build to {language} ---");
 
-		// Find cache directory path for language.
-		var cachePath = Path.Combine(workingCachePath, language.ToString());
-		if (!Directory.Exists(cachePath))
-		{
-			Console.WriteLine($"Creating cache directory: '{cachePath}'");
-			Directory.CreateDirectory(cachePath);
-		}
+		// Setup cache directory path for language.
+		var cachePath = setupLanguageCachePath(language); // TODO: Handle per-module in the future.
 
 		// Gather all modules in a flat list.
 		var buildModules = new List<Module>();
@@ -674,7 +702,7 @@ public class Compiler
 		{
 			switch (language)
 			{
-				case Language.C: External_GCC.buildModuleLibrary(cachePath, module, mode); break;
+				case Language.C: Builder_C_GCC.buildModuleLibrary(cachePath, module, mode); break;
 				default:
 					startError();
 					writeError("Failed to build module `");
@@ -698,7 +726,7 @@ public class Compiler
 			return;
 		}
 
-		var outputPath = Path.Combine(workingPath, mainModulePath());
+		var buildPath = executableBuildPath();
 
 		var linkModules = new List<Module>();
 		foreach (var module in modules)
@@ -711,7 +739,7 @@ public class Compiler
 
 		switch (language)
 		{
-			case Language.C: External_GCC.linkModulesToExecutable(cachePath, outputPath, linkModules, mode); break;
+			case Language.C: Builder_C_GCC.linkModulesToExecutable(cachePath, buildPath, linkModules, mode); break;
 			default:
 				startError();
 				writeError("Failed to link executable: Invalid language option '");
@@ -719,13 +747,6 @@ public class Compiler
 				writeErrorLine("'");
 				return;
 		}
-	}
-
-	private static string mainModulePath()
-	{
-		var path = mainModule!.nameToken.toText();
-		if (OperatingSystem.IsWindows()) path += ".exe";
-		return path;
 	}
 
 	// ---
@@ -737,7 +758,7 @@ public class Compiler
 			using (var process = new Process())
 			{
 				// Get program path.
-				var buildPath = mainModulePath();
+				var buildPath = executableBuildPath();
 				Console.Write("--- Running: ");
 				Console.Write(buildPath);
 				Console.WriteLine(" ---");
