@@ -1,0 +1,42 @@
+use Ez.C
+use @extern("float.h")
+
+# Library Macros
+#def FLT_ROUNDS Float @extern("FLT_ROUNDS")
+#def FLT_RADIX Float @extern("FLT_RADIX")
+
+#def FLT_MANT_DIG Float @extern("FLT_MANT_DIG")
+#def DBL_MANT_DIG Double @extern("DBL_MANT_DIG")
+#def LDBL_MANT_DIG LDouble @extern("LDBL_MANT_DIG")
+
+#def FLT_DIG Float @extern("FLT_DIG")
+#def DBL_DIG Double @extern("DBL_DIG")
+#def LDBL_DIG LDouble @extern("LDBL_DIG")
+
+#def FLT_MIN_EXP Float @extern("FLT_MIN_EXP")
+#def DBL_MIN_EXP Double @extern("DBL_MIN_EXP")
+#def LDBL_MIN_EXP LDouble @extern("LDBL_MIN_EXP")
+
+#def FLT_MIN_10_EXP Float @extern("FLT_MIN_10_EXP")
+#def DBL_MIN_10_EXP Double @extern("DBL_MIN_10_EXP")
+#def LDBL_MIN_10_EXP LDouble @extern("LDBL_MIN_10_EXP")
+
+#def FLT_MAX_EXP Float @extern("FLT_MAX_EXP")
+#def DBL_MAX_EXP Double @extern("DBL_MAX_EXP")
+#def LDBL_MAX_EXP LDouble @extern("LDBL_MAX_EXP")
+
+#def FLT_MAX_10_EXP Float @extern("FLT_MAX_10_EXP")
+#def DBL_MAX_10_EXP Double @extern("DBL_MAX_10_EXP")
+#def LDBL_MAX_10_EXP LDouble @extern("LDBL_MAX_10_EXP")
+
+#def FLT_MAX Float @extern("FLT_MAX")
+#def DBL_MAX Double @extern("DBL_MAX")
+#def LDBL_MAX LDouble @extern("LDBL_MAX")
+
+#def FLT_MIN Float @extern("FLT_MIN")
+#def DBL_MIN Double @extern("DBL_MIN")
+#def LDBL_MIN LDouble @extern("LDBL_MIN")
+
+#def FLT_EPSILON Float @extern("FLT_EPSILON")
+#def DBL_EPSILON Double @extern("DBL_EPSILON")
+#def LDBL_EPSILON LDouble @extern("LDBL_EPSILON")

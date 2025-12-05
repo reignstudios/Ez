@@ -1,0 +1,43 @@
+use Ez.C
+use @extern("complex.h")
+
+#def imaginary @extern("imaginary")
+#def complex @extern("complex")
+
+struct DoubleComplex @extern("double complex")
+struct DoubleImaginary @extern("double imaginary")
+
+# Manipulation Functions
+func cmplx(real Double, imag Double) DoubleComplex @extern("cmplx")
+
+func creal(z DoubleComplex) Double @extern("creal")
+func cimag(z DoubleComplex) Double @extern("cimag")
+func cabs(z DoubleComplex) Double @extern("cabs")
+func carg(z DoubleComplex) Double @extern("carg")
+
+func conj(z DoubleComplex) DoubleComplex @extern("conj")
+func cproj(z DoubleComplex) DoubleComplex @extern("cproj")
+
+# Power Functions
+func cpow(x DoubleComplex, y DoubleComplex) DoubleComplex @extern("cpow")
+func csqrt(z DoubleComplex) DoubleComplex @extern("csqrt")
+
+# Exponential Functions
+func cexp(z DoubleComplex) DoubleComplex @extern("cexp")
+func clog(z DoubleComplex) DoubleComplex @extern("clog")
+
+# Trigonometric Functions
+func csin(z DoubleComplex) DoubleComplex @extern("csin")
+func ccos(z DoubleComplex) DoubleComplex @extern("ccos")
+func ctan(z DoubleComplex) DoubleComplex @extern("ctan")
+func casin(z DoubleComplex) DoubleComplex @extern("casin")
+func cacos(z DoubleComplex) DoubleComplex @extern("cacos")
+func catan(z DoubleComplex) DoubleComplex @extern("catan")
+
+# Hyperbolic Functions
+func csinh(z DoubleComplex) DoubleComplex @extern("csinh")
+func ccosh(z DoubleComplex) DoubleComplex @extern("ccosh")
+func ctanh(z DoubleComplex) DoubleComplex @extern("ctanh")
+func casinh(z DoubleComplex) DoubleComplex @extern("casinh")
+func cacosh(z DoubleComplex) DoubleComplex @extern("cacosh")
+func catanh(z DoubleComplex) DoubleComplex @extern("catanh")

@@ -1,24 +1,35 @@
-struct Pointer @extern("void*")
+# TODO: Remove these after type aliases.
+use @extern("stdlib.h")
+use @extern("stdint.h")
 
-struct Bool @extern("char")
-struct Byte @extern("unsigned char")
+struct Pointer @extern("void*") # TODO: Alias of `C.Void*`
 
-struct Int32 @extern("int32_t")
-struct Int64 @extern("int64_t")
-# TODO: This should MAP to explicit 32/64bit types.
-struct Int @extern("int32_t")
-struct Integer @extern("int64_t")
+struct Bool @extern("char") # TODO: Alias of `C.Char`
+struct Byte @extern("uint8_t") # TODO: Alias of `C.StdInt.UInt8`
+
+struct UInt8 @extern("uint8_t") # TODO: Alias of `C.StdInt.UInt8`
+struct UInt16 @extern("uint16_t") # TODO: Alias of `C.StdInt.UInt8`
+struct UInt32 @extern("uint32_t") # TODO: Alias of `C.StdInt.UInt8`
+struct UInt64 @extern("uint64_t") # TODO: Alias of `C.StdInt.UInt8`
+
+struct Int8 @extern("int8_t") # TODO: Alias of `C.StdInt.Int8`
+struct Int16 @extern("int16_t") # TODO: Alias of `C.StdInt.Int16`
+struct Int32 @extern("int32_t") # TODO: Alias of `C.StdInt.Int32`
+struct Int64 @extern("int64_t") # TODO: Alias of `C.StdInt.Int64`
+
+struct Int @extern("int32_t") # TODO: Alias of `Int32`
+struct Integer @extern("int64_t") # TODO: Alias of `Int64`
 
 #struct Count @extern("size_t")
 #struct Index @extern("size_t")
 
-struct Num @extern("float")
-struct Number @extern("double")
+struct Num @extern("float") # TODO: Alias of `C.Float`
+struct Number @extern("double") # TODO: Alias of `C.Double`
 
 object Text @extern("char")
 #struct Char @extern("char")
 
-struct Years @extern("float")
+struct Years @extern("float") # TODO: Alias of `Num`
 #struct Seconds {}
 #struct Minutes {}
 #struct Hours {}
@@ -26,7 +37,9 @@ struct Years @extern("float")
 
 object List#[T]
 {
-	var me.data Pointer
+	var me.count Int
+	var me.capacity Int
+	var me.items Pointer
 }
 
 #object Chain

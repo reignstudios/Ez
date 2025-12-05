@@ -193,11 +193,11 @@ public abstract class Builder
 
 	// ---
 
-	public void writeTypeNode(Node typeNode, Context context)
-	{
-		var typeName = TypeName.fromTypeNode(typeNode);
-		if (typeName != null) this.writeTypeName(typeName, context);
-	}
+	//public void writeTypeNode(Node typeNode, Context context)
+	//{
+	//	var typeName = TypeName.fromTypeNode(typeNode);
+	//	if (typeName != null) this.writeTypeName(typeName, context);
+	//}
 
 	// ---
 

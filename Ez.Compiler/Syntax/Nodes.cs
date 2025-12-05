@@ -90,6 +90,11 @@ public abstract class AttributedNode : ScopedNode
 		this.attributes = attributes;
 	}
 
+	public bool hasAttribute<T>() where T : Attribute
+	{
+		return this.getAttribute<T>() != null;
+	}
+
 	public T? getAttribute<T>() where T : Attribute
 	{
 		if (this.attributes == null) return null;

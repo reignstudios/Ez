@@ -1,0 +1,36 @@
+use Ez.C
+use @extern("math.h")
+
+# Library Macros
+#def HUGE_VAL Double @extern("HUGE_VAL")
+
+# Library Functions
+func acos(x Double) Double @extern("acos")
+func asin(x Double) Double @extern("asin")
+func atan(x Double) Double @extern("atan")
+func atan2(x Double, y Double) Double @extern("atan2")
+
+func cos(x Double) Double @extern("cos")
+func cosh(x Double) Double @extern("cosh")
+
+func sin(x Double) Double @extern("sin")
+func sinh(x Double) Double @extern("sinh")
+
+func tan(x Double) Double @extern("tan")
+func tanh(x Double) Double @extern("tanh")
+
+func exp(x Double) Double @extern("exp")
+func frexp(x Double, exponent Int*) Double @extern("frexp")
+func ldexp(x Double, exponent Int) Double @extern("ldexp")
+
+func log(x Double) Double @extern("log")
+func log10(x Double) Double @extern("log10")
+
+func modf(x Double, integer Int*) Double @extern("modf")
+func fmod(x Double, y Double) Double @extern("fmod")
+func pow(x Double, y Double) Double @extern("pow")
+func sqrt(x Double) Double @extern("sqrt")
+func ceil(x Double) Double @extern("ceil")
+func fabs(x Double) Double @extern("fabs")
+func floor(x Double) Double @extern("floor")
+func round(x Double) Double @extern("round")

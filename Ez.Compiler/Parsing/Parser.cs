@@ -55,7 +55,7 @@ public struct Parser
 		if (string.IsNullOrWhiteSpace(source.text))
 		{
 			//Console.WriteLine("INFO: Empty source file.");
-			this.token.kind = Token.Kind.Invalid;
+			this.token.kind = Token.Kind.None;
 			this.isDone = true;
 			return;
 		}
@@ -64,7 +64,7 @@ public struct Parser
 		{
 			if (this.isDone || this.index >= source.text.Length)
 			{
-				this.token.kind = Token.Kind.Invalid;
+				this.token.kind = Token.Kind.None;
 				this.isDone = true;
 				return;
 			}
@@ -81,7 +81,7 @@ public struct Parser
 			else if (inCharacterSet(currentChar, ScopeChars)) this.readScope(currentChar);
 			else this.readUnknownCharacter();
 		}
-		while (this.token.kind == Token.Kind.Invalid);
+		while (this.token.kind == Token.Kind.None);
 	}
 
 	// ---
@@ -206,12 +206,12 @@ public struct Parser
 	private void skipComment()
 	{
 		this.skipUntil(NewLineChars);
-		this.token.kind = Token.Kind.Invalid;
+		this.token.kind = Token.Kind.None;
 	}
 
 	private void readNewLine(char currentChar)
 	{
-		this.token.kind = Token.Kind.Invalid;
+		this.token.kind = Token.Kind.None;
 
 		if (currentChar == '\r')
 		{
@@ -234,7 +234,7 @@ public struct Parser
 
 	private void readWhitespace()
 	{
-		this.token.kind = Token.Kind.Invalid;
+		this.token.kind = Token.Kind.None;
 		this.skipWhile(WhiteSpaceChars);
 	}
 
@@ -258,7 +258,7 @@ public struct Parser
 
 			case '@': this.token.kind = Token.Kind.AttributeOperator; break;
 
-			default: this.token.kind = Token.Kind.Invalid; break;
+			default: this.token.kind = Token.Kind.None; break;
 		}
 
 		this.readSingle();
@@ -277,7 +277,7 @@ public struct Parser
 			case '(': this.token.kind = Token.Kind.OpenParameter; break;
 			case ')': this.token.kind = Token.Kind.CloseParameter; break;
 
-			default: this.token.kind = Token.Kind.Invalid; break;
+			default: this.token.kind = Token.Kind.None; break;
 		}
 
 		this.readSingle();
@@ -376,15 +376,10 @@ public struct Parser
 
 	private void readUnknownCharacter()
 	{
-		Compiler.startError();
-		Compiler.writeError("Unknown character on line ");
-		Compiler.writeError(this.line);
-		Compiler.writeError(": `");
-		Compiler.writeError(this.source.text[this.index]);
-		Compiler.writeErrorLine("`");
+		throw new Compiler.Error($"Unknown character on line {this.line}: `{this.source.text[this.index]}`");
 
-		this.token.kind = Token.Kind.Invalid;
-		this.incrementIndex();
+		//this.token.kind = Token.Kind.None;
+		//this.incrementIndex();
 	}
 	#endregion
 
@@ -396,15 +391,7 @@ public struct Parser
 
 	private void printError(string message)
 	{
-		Compiler.startError();
-		Compiler.writeError("'");
-		Compiler.writeError(this.source.name);
-		Compiler.writeError("' line ");
-		Compiler.writeError(this.line);
-		Compiler.writeError(" - `");
-		Compiler.writeError(this.token);
-		Compiler.writeError("`: ");
-		Compiler.writeErrorLine(message);
+		throw new Compiler.Error($"{message} -- {this.token.toError()}");
 	}
 
 	private void printErrorAndSkip(string message)
@@ -418,12 +405,24 @@ public struct Parser
 	public Node? parseNode(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
 	{
 		var node = this.parseSingleNode(ownModule, ownDefine, ownScope);
+		//node = this.parseBracketNode(ownModule, ownDefine, ownScope, node);
 		node = this.parseCallNode(ownModule, ownDefine, ownScope, node);
 
 		while (node != null && this.isTokenAnOperator())
 		{
 			node = this.parseOperator(ownModule, ownDefine, ownScope, node);
+			//node = this.parseBracketNode(ownModule, ownDefine, ownScope, node);
 			node = this.parseCallNode(ownModule, ownDefine, ownScope, node);
+		}
+
+		return node;
+	}
+
+	private Node? parseBracketNode(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Node? node)
+	{
+		if (node != null && this.token.kind == Token.Kind.OpenBracket)
+		{
+			return parseBracket(ownModule, ownDefine, ownScope, node);
 		}
 
 		return node;
@@ -431,7 +430,7 @@ public struct Parser
 
 	private Node? parseCallNode(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Node? node)
 	{
-		if (node != null && this.isTokenAnOpenCall())
+		if (node != null && this.token.kind == Token.Kind.OpenParameter)
 		{
 			return parseCall(ownModule, ownDefine, ownScope, node);
 		}
@@ -445,6 +444,12 @@ public struct Parser
 
 		switch (this.token.kind)
 		{
+			case Token.Kind.None:
+			case Token.Kind.CommaOperator:
+				this.readNextToken();
+				node = null;
+				break;
+
 			case Token.Kind.UseKeyword: node = this.parseUseKeyword(ownModule, ownDefine, ownScope); break;
 			case Token.Kind.DefKeyword: node = this.parseDefKeyword(ownModule, ownDefine, ownScope); break;
 			case Token.Kind.VarKeyword: node = this.parseVarKeyword(ownModule, ownDefine, ownScope); break;
@@ -477,31 +482,25 @@ public struct Parser
 			case Token.Kind.TextLiteral: node = this.parseLiteral(); break;
 
 			default:
-				this.readNextToken();
-				node = null;
-				break;
+				throw new Compiler.Error($"Unexpected token - {this.token.kind} :: {this.token.toError()}");
 		}
 
 		return node;
 	}
 
+	private Bracket parseBracket(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Node node)
+	{
+		var arguments = this.parseCallArguments(ownModule, ownDefine, ownScope, Token.Kind.OpenBracket, Token.Kind.OpenBracket);
+		return new Bracket(node, arguments);
+	}
+
 	private Call parseCall(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Node node)
 	{
-		//var generics = this.parseGenerics();
-		var arguments = this.parseCallArguments(ownModule, ownDefine, ownScope);
+		var arguments = this.parseCallArguments(ownModule, ownDefine, ownScope, Token.Kind.OpenParameter, Token.Kind.CloseParameter);
 		return new Call(node, arguments);
 	}
 
-	private bool isTokenAnOpenCall()
-	{
-		switch (this.token.kind)
-		{
-			//case Token.Kind.OpenBracket:
-			case Token.Kind.OpenParameter: return true;
-		}
-
-		return false;
-	}
+	// ---
 
 	private bool isTokenAnOperator()
 	{
@@ -575,17 +574,17 @@ public struct Parser
 
 	// ---
 
-	private List<Node>? parseGenerics()
+	private GenericArg[]? parseGenericArgs()
 	{
 		if (this.token.kind != Token.Kind.OpenBracket) return null;
 
 		this.readNextToken();
 
-		var generics = new List<Node>();
+		var generics = new GenericArg[0];
 		while (!this.isDone && this.token.kind != Token.Kind.CloseBracket)
 		{
 			var parameter = this.parseGeneric();
-			if (parameter != null) { generics.Add(parameter); }
+			if (parameter != null) { generics = generics.Add(new GenericArg(parameter)); }
 		}
 
 		this.readNextToken();
@@ -593,14 +592,28 @@ public struct Parser
 		return generics;
 	}
 
-	private List<Node>? parseCallArguments(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private Node? parseGeneric()
 	{
-		if (this.token.kind != Token.Kind.OpenParameter) return null;
+		var parameter = this.parseTypeNode();
+
+		if (this.token.kind == Token.Kind.CommaOperator)
+		{
+			this.readNextToken(); // Skip `,` operator for next parameter.
+		}
+
+		return parameter;
+	}
+
+	// ---
+
+	private List<Node>? parseCallArguments(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Token.Kind openKind, Token.Kind closeKind)
+	{
+		if (this.token.kind != openKind) return null;
 
 		this.readNextToken();
 
 		var arguments = new List<Node>();
-		while (!this.isDone && this.token.kind != Token.Kind.CloseParameter)
+		while (!this.isDone && this.token.kind != closeKind)
 		{
 			var node = this.parseNode(ownModule, ownDefine, ownScope);
 			if (node != null) { arguments.Add(node); }
@@ -661,18 +674,6 @@ public struct Parser
 		return parameter;
 	}
 
-	private Node? parseGeneric()
-	{
-		var parameter = this.parseTypeNode();
-
-		if (this.token.kind == Token.Kind.CommaOperator)
-		{
-			this.readNextToken(); // Skip `,` operator for next parameter.
-		}
-
-		return parameter;
-	}
-
 	// ---
 
 	private Token? parseDefineMeToken(bool needsDot = false)
@@ -707,9 +708,14 @@ public struct Parser
 
 		this.readNextToken();
 
-		//var definition = this.parseWordOrSequence(ownModule, ownDefine, scope, null, false);
-		var definition = this.parseNode(ownModule, ownDefine, ownScope);
-		var useDefine = new UseDefine(keyToken, definition);
+		Node? definition = null;
+		if (this.token.kind != Token.Kind.AttributeOperator)
+		{
+			definition = this.parseNode(ownModule, ownDefine, ownScope);
+		}
+
+		var attributes = this.parseAttributes();
+		var useDefine = new UseDefine(ownModule, ownDefine, ownScope, keyToken, definition, attributes);
 
 		return useDefine;
 	}
@@ -876,8 +882,8 @@ public struct Parser
 
 		var parameters = this.parseFuncParameters(ownModule, ownDefine, ownScope);
 		var typeNode = this.parseTypeNode();
-		var typeAttrs = this.parseAttributes();
-		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, null, parameters, typeAttrs, typeNode);
+		var funcAttrs = this.parseAttributes();
+		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, null, parameters, funcAttrs, typeNode);
 		var funcDefinition = this.parseDefinition(ownModule, funcDefine, ownScope);
 		funcDefine.setDefinition(funcDefinition);
 
@@ -889,7 +895,7 @@ public struct Parser
 	private Token makeHiddenInvalidToken()
 	{
 		var hiddenToken = this.token;
-		hiddenToken.kind = Token.Kind.Invalid;
+		hiddenToken.kind = Token.Kind.None;
 		hiddenToken.last = hiddenToken.index;
 		return hiddenToken;
 	}
@@ -926,42 +932,71 @@ public struct Parser
 		while (this.token.kind == Token.Kind.AttributeOperator)
 		{
 			this.readNextToken();
-
-			switch (this.token.kind)
-			{
-				case Token.Kind.LowerCaseWord:
-					if (this.token.isText("extern"))
-					{
-						this.readNextToken();
-						if (this.token.kind != Token.Kind.OpenParameter)
-						{
-							this.printErrorAndSkip("Expected '(' after ExportC attribute");
-							return attributes;
-						}
-
-						this.readNextToken();
-						if (this.token.kind != Token.Kind.TextLiteral)
-						{
-							this.printError("Expected Text ExportC parameter");
-							return attributes;
-						}
-
-						var externName = this.parseLiteral();
-						var externAttr = new ExternAttribute(externName);
-
-						if (this.token.kind != Token.Kind.CloseParameter)
-						{
-							this.printError("Expected ')' closing ExportC attribute");
-						}
-						else this.readNextToken();
-
-						attributes.Add(externAttr);
-					}
-					break;
-			}
+			attributes.Add(parseAttribute());
 		}
 
 		return attributes;
+	}
+
+	private Attribute parseAttribute()
+	{
+		switch (this.token.kind)
+		{
+			case Token.Kind.LowerCaseWord:
+				if (this.token.isText("include")) return parseIncludeAttribute();
+				else if (this.token.isText("extern")) return parseExternAttribute();
+				break;
+		}
+
+		throw new Compiler.Error($"Unknown Attribute - {this.token.toError()}"); ;
+	}
+
+	private void readAttributeStart()
+	{
+		this.readNextToken();
+		if (this.token.kind != Token.Kind.OpenParameter)
+		{
+			throw new Compiler.Error("Expected '(' after Attribute");
+		}
+
+		this.readNextToken();
+		if (this.token.kind != Token.Kind.TextLiteral)
+		{
+			throw new Compiler.Error("Expected Text parameter in Attribute");
+		}
+	}
+
+	private void readAtrributeStop()
+	{
+		if (this.token.kind != Token.Kind.CloseParameter)
+		{
+			this.printError("Expected ')' closing Attribute");
+		}
+		else this.readNextToken();
+	}
+
+	private Attribute parseIncludeAttribute()
+	{
+		this.readAttributeStart();
+
+		var externName = this.parseLiteral();
+		var externAttr = new ExternAttribute(externName);
+
+		this.readAtrributeStop();
+
+		return externAttr;
+	}
+
+	private Attribute parseExternAttribute()
+	{
+		this.readAttributeStart();
+
+		var externName = this.parseLiteral();
+		var externAttr = new ExternAttribute(externName);
+
+		this.readAtrributeStop();
+
+		return externAttr;
 	}
 
 	// ---
@@ -1008,10 +1043,10 @@ public struct Parser
 		var nameToken = this.token;
 		this.readNextToken();
 
-		var generics = this.parseGenerics();
+		var genericArgs = this.parseGenericArgs();
 		var typeMarktoken = this.parseTypeMarkToken();
 
-		return new TypeName(nameToken, generics, typeMarktoken);
+		return new TypeName(nameToken, genericArgs, typeMarktoken);
 	}
 
 	private Token? parseTypeMarkToken()

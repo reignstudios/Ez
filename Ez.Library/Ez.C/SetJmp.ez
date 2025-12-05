@@ -1,0 +1,9 @@
+use Ez.C
+use @extern("setjmp.h")
+
+# Library Types
+struct JmpBuf @extern("jmp_buf")
+
+# Library Functions
+func setJmp(environment JmpBuf) Int @extern("setjmp")
+func longJmp(environment JmpBuf value Int) @extern("longjmp")

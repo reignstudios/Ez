@@ -31,6 +31,12 @@ struct Vector2D
 	var me.x Number
 	var me.y Number
 	
+	init()
+	{
+		me.x = 0.0
+		me.y = 0.0
+	}
+
 	init(x Number, y Number)
 	{
 		me.x = x
@@ -65,6 +71,13 @@ struct Vector3D
 	var me.y Number
 	var me.z Number
 	
+	init()
+	{
+		me.x = 0.0
+		me.y = 0.0
+		me.z = 0.0
+	}
+
 	init(x Number, y Number, z Number)
 	{
 		me.x = x
@@ -106,6 +119,14 @@ struct Vector4D
 	var me.z Number
 	var me.w Number
 	
+	init()
+	{
+		me.x = 0.0
+		me.y = 0.0
+		me.z = 0.0
+		me.w = 0.0
+	}
+
 	init(x Number, y Number, z Number, w Number)
 	{
 		me.x = x
@@ -124,6 +145,14 @@ struct Quaternion
 	var me.z Number
 	var me.w Number
 	
+	init()
+	{
+		me.x = 0.0
+		me.y = 0.0
+		me.z = 0.0
+		me.w = 1.0
+	}
+
 	#func fromEuler(x Number, y Number, z Number)
 	#{
 	#	var hx Number = x * 0.5
@@ -155,6 +184,12 @@ struct Basis2D
 	var me.x Vector2D
 	var me.y Vector2D
 	
+	init()
+	{
+		me.x = Vector2D(1, 0)
+		me.y = Vector2D(0, 1)
+	}
+
 	init(x Vector2D, y Vector2D)
 	{
 		me.x = x
@@ -168,6 +203,13 @@ struct Basis3D
 	var me.y Vector3D
 	var me.z Vector3D
 	
+	init()
+	{
+		me.x = Vector3D(1, 0, 0)
+		me.y = Vector3D(0, 1, 0)
+		me.z = Vector3D(0, 0, 1)
+	}
+
 	init(x Vector3D, y Vector3D, z Vector3D)
 	{
 		me.x = x

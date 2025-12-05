@@ -1,0 +1,89 @@
+use Ez.C
+use @extern("stdio.h")
+
+# Library Types
+struct Size @extern("size_t")
+struct File @extern("FILE")
+struct FPos @extern("fpos_t")
+
+# Library Macros
+#def NULL @extern("NULL")
+
+#def IOFBF @extern("IOFBF")
+#def IOLBF @extern("IOLBF")
+#def IONBF @extern("IONBF")
+
+#def BUFSIZ @extern("BUFSIZ")
+#def EOF @extern("EOF")
+
+#def FOPEN_MAX @extern("IONBF")
+#def FILENAME_MAX @extern("FILENAME_MAX")
+
+#def L_tmpnam @extern("L_tmpnam")
+
+#def SEEK_CUR @extern("SEEK_CUR")
+#def SEEK_END @extern("SEEK_END")
+#def SEEK_SET @extern("SEEK_SET")
+
+#def TMP_MAX @extern("TMP_MAX")
+
+#def stdin File* @extern("stdin")
+#def stdout File* @extern("stdout")
+#def stderr File* @extern("stderr")
+
+# Library Functions
+func feof(stream File*) Int @extern("feof")
+func fflush(stream File*) Int @extern("fflush")
+func ferror(stream File*) Int @extern("ferror")
+func clearerr(stream File*) @extern("clearerr")
+
+func fgetpos(stream File*, pos FPos*) Int @extern("fgetpos")
+func fsetpos(stream File*, pos FPos*) Int @extern("fsetpos")
+
+func fclose(stream File*) Int @extern("fclose")
+func fopen(filename Char*, mode Char*) File* @extern("fopen")
+func freopen(filename Char*, mode Char*, stream File*) File* @extern("freopen")
+
+func fread(ptr Void*, size Size, nmemb Size, stream File*) Size @extern("fread")
+func fwrite(ptr Void*, size Size, nmemb Size, stream File*) Size @extern("fwrite")
+
+func fseek(stream File*, offset LInt, whence Int) Int @extern("fseek")
+func ftell(stream File*) LInt @extern("ftell")
+
+func rename(old_filename Char*, new_filename Char*) Int @extern("rename")
+func remove(stream File*) Int @extern("remove")
+func frewind(stream File*) @extern("frewind")
+
+func setbuf(stream File*, buffer Char*) @extern("setbuf")
+func setvbuf(stream File*, buffer Char*, mode Int, size Size) Int @extern("setvbuf")
+
+func tmpfile() File* @extern("tmpfile")
+func tmpnam(str Char*) Char* @extern("tmpnam")
+
+#func fprintf(stream File*, format Char*, ...) Int @extern("fprintf")
+#func vfprintf(stream File*, format Char* arg VAList) Int @extern("vfprintf")
+#func fscanf(stream File*, format Char*, ...) Int @extern("fscanf")
+
+#func printf(format Char*, ...) Int @extern("printf")
+#func sprintf(str Char*, stream File*, ...) Int @extern("sprintf")
+#func vprintf(str Char*, arg VAList) Int @extern("vprintf")
+#func vsprintf(str Char*, format Char*, arg VAList) Int @extern("vsprintf")
+#func scanf(format Char*, ...) Int @extern("scanf")
+#func sscanf(str Char*, format Char*, ...) Int @extern("sscanf")
+
+func fgetc(stream File*) Int @extern("fgetc")
+func fgets(str Char*, n Int, stream File*) Char* @extern("fgets")
+
+func fputc(char Int, stream File*) Int @extern("fputc")
+func fputs(str Char*, stream File*) Int @extern("fputs")
+
+func getc() Int @extern("getc")
+func gets(str Char*) Char* @extern("gets")
+
+func putc(char Int, stream File*) Int @extern("putc")
+func puts(str Char*) Int @extern("puts")
+func putchar(char Int) Int @extern("putchar")
+
+func ungetc(char Int, stream File*) Int @extern("ungetc")
+
+func perror(str Char*) @extern("perror")

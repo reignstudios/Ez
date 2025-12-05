@@ -1,12 +1,25 @@
 ﻿namespace Ez;
 
-public class UseDefine : Node
+using System.Collections.Generic;
+
+public class UseDefine : AttributedNode
 {
 	public Token keyToken;
 	public Node? definition;
 	public KeyDefine? define;
 
-	public UseDefine(Token keyToken, Node? definition) : base()
+	public UseDefine(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token keyToken,
+		Node? definition,
+		List<Attribute>? attributes
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		attributes)
 	{
 		this.keyToken = keyToken;
 		this.definition = definition;
@@ -14,11 +27,19 @@ public class UseDefine : Node
 
 	public void resolveDefinition()
 	{
+		// Find and add to used extern attributes.
+		var externAttr = this.getAttribute<ExternAttribute>();
+		if (externAttr != null)
+		{
+			if (ownModule == null) throw new Compiler.Error("Owner module required.");
+
+			ownModule.addUsedUseExtern(externAttr);
+			return; // Externs don't have a define to resolve.
+		}
+
 		if (this.definition == null)
 		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to resolve use statement: Null definition.");
-			return;
+			throw new Compiler.Error("Failed to resolve use statement: Null definition.");
 		}
 
 		this.define = this.resolveDefinitionNode(this.definition, null);
@@ -39,9 +60,7 @@ public class UseDefine : Node
 		}
 		else
 		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to resolve use statement: Invalid definition type.");
-			return null;
+			throw new Compiler.Error("Failed to resolve use statement: Invalid definition type.");
 		}
 
 		return define;
@@ -63,11 +82,7 @@ public class UseDefine : Node
 			}
 		}
 
-		Compiler.startError();
-		Compiler.writeError("Failed to resolve use statement top '");
-		Compiler.writeError(name.token);
-		Compiler.writeErrorLine("': Was not found.");
-		return null;
+		throw new Compiler.Error($"Failed to resolve use statement top '{name.token.toError()}': Was not found.");
 	}
 
 	private KeyDefine? resolveName(Name name, KeyDefine ownDefine)
@@ -83,37 +98,21 @@ public class UseDefine : Node
 			}
 		}
 
-		Compiler.startError();
-		Compiler.writeError("Failed to resolve use statement '");
-		Compiler.writeError(name.token);
-		Compiler.writeErrorLine("': Was not found.");
-		return null;
+		throw new Compiler.Error($"Failed to resolve use statement '{name.token.toError()}': Was not found.");
 	}
 
 	private KeyDefine? resolveOperator(Operator oper, KeyDefine? ownDefine)
 	{
 		if (oper.token.kind != Token.Kind.DotOperator)
 		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to resolve statement operator: Invalid operator.");
-			return null;
+			throw new Compiler.Error("Failed to resolve statement operator: Invalid operator.");
 		}
 
 		var defineA = this.resolveDefinitionNode(oper.nodeA, ownDefine);
-		if (defineA == null)
-		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to resolve use statement operator: Node A not found.");
-			return null;
-		}
+		if (defineA == null) throw new Compiler.Error("Failed to resolve use statement operator: Node A not found.");
 
 		var defineB = this.resolveDefinitionNode(oper.nodeB, defineA);
-		if (defineB == null)
-		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to resolve use statement operator: Node B not found.");
-			return null;
-		}
+		if (defineB == null) throw new Compiler.Error("Failed to resolve use statement operator: Node B not found.");
 
 		return defineB;
 	}

@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 // ---
 
@@ -82,6 +83,7 @@ public abstract class NamedDefine : AttributedNode
 public abstract class TypedDefine : NamedDefine
 {
 	public Node? typeNode;
+	public TypeName? typeName;
 	public TypeDefine? typeDefine;
 
 	public TypedDefine(
@@ -108,7 +110,8 @@ public abstract class TypedDefine : NamedDefine
 	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
 		this.typeNode?.resolveStructure(ownModule, ownScope);
-		this.typeDefine = TypeDefine.fromTypeNode(this.typeNode);
+		this.typeName = TypeName.fromTypeNode(this.typeNode);
+		this.typeDefine = TypeDefine.fromTypeName(this.typeName);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
@@ -124,21 +127,8 @@ public abstract class TypedDefine : NamedDefine
 
 	public bool isPointerLocalVariable()
 	{
-		if (this.typeNode == null)
-		{
-			Compiler.startError();
-			Compiler.writeError("Failed to check pointer argument: TypeNode is null - ");
-			Compiler.writeErrorLine(this.nameToken);
-			return false;
-		}
-
-		if (this.typeDefine == null)
-		{
-			Compiler.startError();
-			Compiler.writeError("Failed to check pointer parameter: TypedNode's define is null - ");
-			Compiler.writeErrorLine(this.nameToken);
-			return false;
-		}
+		if (this.typeNode == null) throw new Compiler.Error($"Failed to check pointer argument: TypeNode is null - {this.nameToken.toError()}");
+		if (this.typeDefine == null) throw new Compiler.Error($"Failed to check pointer parameter: TypedNode's define is null - {this.nameToken.toError()}");
 
 		// Handle based on type definition.
 		switch (this.typeDefine.keyToken.kind)
@@ -150,21 +140,10 @@ public abstract class TypedDefine : NamedDefine
 		}
 
 		// Check if type name has pointer marks.
-		var argTypeName = TypeName.fromTypeNode(this.typeNode);
-		if (argTypeName == null)
-		{
-			Compiler.startError();
-			Compiler.writeError("Failed to check pointer argument: TypeName is null - ");
-			Compiler.writeErrorLine(this.nameToken);
-			return false;
-		}
+		var argTypeName = this.typeName;//TypeName.fromTypeNode(this.typeNode);
+		if (argTypeName == null) throw new Compiler.Error($"Failed to check pointer argument: TypeName is null - {this.nameToken.toError()}");
 
-		if (argTypeName.typeMarkToken != null)
-		{
-			return true;
-		}
-
-		return false;
+		return (argTypeName.typeMarkToken != null);
 	}
 }
 
@@ -232,16 +211,12 @@ public abstract class DefinedDefine : NamedDefine
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
-		if (Compiler.hasError) return;
-
 		//base.resolveStructure(ownModule, scope);
 		this.definition?.resolveStructure(ownModule, ownScope);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
 	{
-		if (Compiler.hasError) return;
-
 		//base.resolveStatements(ownModule, scope, null);
 		this.definition?.resolveStatements(ownModule, ownScope);
 	}
@@ -256,46 +231,37 @@ public abstract class DefinedDefine : NamedDefine
 		}
 	}
 
-	public Module? findModule(string name)
+	public Module findModule(string name)
 	{
 		if (this.definition is Scope defScope)
 		{
 			return defScope.findModule(name);
 		}
 
-		Compiler.startError();
-		Compiler.writeError("Failed to find Module by name: ");
-		Compiler.writeErrorLine(name);
-		return null;
+		throw new Compiler.Error($"Failed to find Module by name: {name}");
 	}
 
-	public TypeDefine? findTypeDefine(string name)
+	public TypeDefine findTypeDefine(string name)
 	{
 		if (this.definition is Scope defScope)
 		{
 			return defScope.findTypeDefine(name);
 		}
 
-		Compiler.startError();
-		Compiler.writeError("Failed to find TypeDefine by name: ");
-		Compiler.writeErrorLine(name);
-		return null;
+		throw new Compiler.Error($"Failed to find TypeDefine by name: {name}");
 	}
 
-	//public FuncDefine? findFuncDefine(string name, List<Parameter> parameters)
+	//public FuncDefine findFuncDefine(string name, List<Parameter> parameters)
 	//{
 	//	if (this.definition is Scope defScope)
 	//	{
 	//		return defScope.findFuncDefine(name, parameters);
 	//	}
 	//	
-	//	Compiler.startError();
-	//	Compiler.writeError("Failed to find FuncDefine by name: ");
-	//	Compiler.writeErrorLine(name);
-	//	return null;
+	//	throw new Compiler.Error($"Failed to find FuncDefine by name: {name}");
 	//}
 
-	public FuncDefine? findFuncDefine(Call call, bool isInit = false)
+	public FuncDefine findFuncDefine(Call call, bool isInit = false)
 	{
 		if (this.definition is Scope defScope && defScope.funcDefines != null)
 		{
@@ -306,9 +272,100 @@ public abstract class DefinedDefine : NamedDefine
 			}
 		}
 
-		Compiler.startError();
-		Compiler.writeErrorLine("Failed to find FuncDefine of Call.");
-		return null;
+		throw new Compiler.Error("Failed to find FuncDefine of Call.");
+	}
+}
+
+// ---
+
+public class UsedGenerics
+{
+	public List<TypeDefine> typeDefines;
+
+	public UsedGenerics(List<TypeDefine> typeDefines)
+	{
+		this.typeDefines = typeDefines;
+	}
+}
+
+public class UsedDefine<T> where T : NamedDefine
+{
+	public T define;
+	public List<UsedGenerics>? generics;
+
+	public UsedDefine(T define, List<UsedGenerics>? generics)
+	{
+		this.define = define;
+		this.generics = generics;
+	}
+
+	public UsedGenerics? findOrAddGenerics(TypeName typeName)
+	{
+		if (typeName.genericArgs == null) return null;
+
+		// Look for existing used generics which match TypeName's set.
+		UsedGenerics? foundGenerics = null;
+		if (generics != null)
+		{
+			var typeNameGenericsCount = typeName.genericArgs.Length;
+
+			foreach (var usedGenerics in generics)
+			{
+				// Skip if TypeName generics counts don't match UsedGeneric.
+				if (typeNameGenericsCount != usedGenerics.typeDefines.Count)
+				{
+					continue;
+				}
+
+				var isMatch = true;
+
+				// Check each type in generics against the other for match.
+				for (int i = 0; i < typeNameGenericsCount; ++i)
+				{
+					var genericTypeName = typeName.genericArgs[i].typeName;
+					if (genericTypeName == null)
+					{
+						isMatch = false;
+						break;
+					}
+
+					if (genericTypeName.define != usedGenerics.typeDefines[i])
+					{
+						isMatch = false;
+						break;
+					}
+				}
+			
+				if (isMatch)
+				{
+					foundGenerics = usedGenerics;
+					break;
+				}
+			}
+		}
+
+		// If we didn't find a match, add the generics to used as new.
+		if (foundGenerics == null)
+		{
+			var usedGenericTypes = new List<TypeDefine>();
+			foreach (var typeGeneric in typeName.genericArgs)
+			{
+				var genTypeName = typeGeneric.typeName;
+				if (genTypeName == null) throw new Exception($"Expected TypeName - {typeName.token.toText()}");
+
+				var genTypeDef = genTypeName.typeDefine;
+				if (genTypeDef == null) throw new Exception($"Expected TypeDefine - {typeName.token.toText()}");
+
+				usedGenericTypes.Add(genTypeDef);
+			}
+			foundGenerics = new UsedGenerics(usedGenericTypes);
+
+			// Add to used generics list.
+			if (generics == null) generics = new List<UsedGenerics>() { foundGenerics };
+			else generics.Add(foundGenerics);
+		}
+
+		return foundGenerics;
 	}
 }
 
@@ -343,7 +400,10 @@ public abstract class KeyDefine : DefinedDefine
 public class Module : KeyDefine
 {
 	// These are accumulated defines used by this module which are needed for C output.
-	public List<TypeDefine>? usedTypeDefines;
+	public bool needsBuild;
+	public List<ExternAttribute>? usedUseExtern;
+	public List<UsedDefine<TypeDefine>>? usedTypeDefines;
+	//public List<TypeDefine>? usedTypeDefines;
 	public List<FuncDefine>? usedFuncDefines;
 	public List<VarDefine>? usedVarDefines;
 
@@ -387,12 +447,24 @@ public class Module : KeyDefine
 
 	// ---
 
-	public void addUsedTypeDefine(TypeDefine typeDefine)
+	public void addUsedUseExtern(ExternAttribute externAttr)
 	{
-		if (this.usedTypeDefines == null) this.usedTypeDefines = new List<TypeDefine>();
-		if (this.usedTypeDefines.Contains(typeDefine)) return; // Already have it.
+		if (this.usedUseExtern == null) this.usedUseExtern = new List<ExternAttribute>();
+		//if (this.usedUseExtern.Contains(externAttr)) throw new Compiler.Error("Already have Use extern.");
+		if (this.usedUseExtern.Any(e => e.nameLiteral.token.isText(externAttr.nameLiteral.token))) throw new Compiler.Error("Already have Use extern.");
 
-		this.usedTypeDefines.Add(typeDefine);
+		this.usedUseExtern.Add(externAttr);
+	}
+
+	public UsedDefine<TypeDefine>? addUsedTypeDefine(TypeDefine typeDefine)
+	{
+		if (this.usedTypeDefines == null) this.usedTypeDefines = new List<UsedDefine<TypeDefine>>();
+
+		var foundTypeDefine = this.usedTypeDefines.Find(x => x.define == typeDefine);
+		if (foundTypeDefine != null) return foundTypeDefine; // Already have it.
+
+		var usedTypeDefine = new UsedDefine<TypeDefine>(typeDefine, null);
+		this.usedTypeDefines.Add(usedTypeDefine);
 
 		// Recursively add all type-define's member types.
 		if (typeDefine.definition is Scope typeScope && typeScope.varDefines != null)
@@ -404,15 +476,14 @@ public class Module : KeyDefine
 				var memberType = memberVar.typeDefine;
 				if (memberType == null)
 				{
-					Compiler.startError();
-					Compiler.writeError("Failed to add used type define: Member has no type - ");
-					Compiler.writeErrorLine(memberVar.nameToken);
-					return;
+					throw new Compiler.Error($"Failed to add used type define: Member has no type - {memberVar.nameToken.toError()}");
 				}
 
 				this.addUsedTypeDefine(memberType);
 			}
 		}
+
+		return usedTypeDefine;
 	}
 
 	public void addUsedFuncDefine(FuncDefine funcDefine)
@@ -421,6 +492,7 @@ public class Module : KeyDefine
 		if (this.usedFuncDefines.Contains(funcDefine)) return; // Already have it.
 
 		this.usedFuncDefines.Add(funcDefine); // NOTE: Parameters and return-types are added in `resolveStatements` pass.
+		this.checkIfNeedsBuild(funcDefine);
 	}
 
 	public void addUsedVarDefine(VarDefine varDefine)
@@ -431,7 +503,21 @@ public class Module : KeyDefine
 		this.usedVarDefines.Add(varDefine);
 
 		var varTypeDefine = varDefine.getTypeDefine();
-		if (varTypeDefine != null) this.addUsedTypeDefine(varTypeDefine);
+		if (varTypeDefine == null) throw new Compiler.Error("Failed to get var's Type Define.");
+		
+		this.addUsedTypeDefine(varTypeDefine);
+		this.checkIfNeedsBuild(varTypeDefine);
+	}
+
+	private void checkIfNeedsBuild(AttributedNode attrNode)
+	{
+		var attrModule = attrNode.ownModule;
+		if (attrModule == null) return;
+		if (attrModule.needsBuild) return;
+		if (!attrNode.hasAttribute<ExternAttribute>())
+		{
+			attrModule.needsBuild = true;
+		}
 	}
 
 	// ---
@@ -482,13 +568,13 @@ public class Module : KeyDefine
 		if (v.typeNode == null) return false;
 
 		// Check type define and pointer marks.
-		var typeName = TypeName.fromTypeNode(v.typeNode);
+		var typeName = v.typeName;//TypeName.fromTypeNode(v.typeNode);
 		if (typeName == null) return false;
 		if (typeName.define != t) return false;
 		if (typeName.typeMarkToken != null) return false;
 		
 		// Check type define's for pointers types.
-		var typeDefine = TypeDefine.fromTypeNode(v.typeNode);
+		var typeDefine = TypeDefine.fromTypeName(v.typeName);
 		if (typeDefine == null) return false;
 		if (typeDefine.isEmbedAsPointer()) return false;
 
@@ -505,13 +591,16 @@ public class Module : KeyDefine
 
 		this.usedTypeDefines.Sort((a, b) =>
 		{
-			var aScope = a.definition as Scope;
-			var bScope = b.definition as Scope;
+			var aType = a.define;
+			var bType = b.define;
 
-			var bInA = aScope?.varDefines?.Find(v => varIsLocalOfType(v, b));
-			var aInB = bScope?.varDefines?.Find(v => varIsLocalOfType(v, a));
+			var aScope = aType.definition as Scope;
+			var bScope = bType.definition as Scope;
 
-			printSortComparison(a, b, bInA, aInB);
+			var bInA = aScope?.varDefines?.Find(v => varIsLocalOfType(v, bType));
+			var aInB = bScope?.varDefines?.Find(v => varIsLocalOfType(v, aType));
+
+			printSortComparison(aType, bType, bInA, aInB);
 
 			//if (aInB == null && bInA != null) return 1;
 			//if (aInB != null && bInA == null) return -1;
@@ -532,19 +621,21 @@ public class Module : KeyDefine
 			int j = i - 1;
 
 			var a = this.usedTypeDefines[i];
-			var aScope = a.definition as Scope;
+			var aType = a.define;
+			var aScope = aType.definition as Scope;
 			if (aScope == null) continue; // TODO: Report error.
 
 			while (j >= 0)
 			{
 				var b = this.usedTypeDefines[j];
-				var bScope = b.definition as Scope;
+				var bType = b.define;
+				var bScope = bType.definition as Scope;
 				if (bScope == null) continue; // TODO: Report error.
 
-				var bInA = aScope.varDefines?.Find(v => varIsLocalOfType(v, b));
-				var aInB = bScope.varDefines?.Find(v => varIsLocalOfType(v, a));
+				var bInA = aScope.varDefines?.Find(v => varIsLocalOfType(v, bType));
+				var aInB = bScope.varDefines?.Find(v => varIsLocalOfType(v, aType));
 
-				printSortComparison(a, b, bInA, aInB);
+				printSortComparison(aType, bType, bInA, aInB);
 
 				if (bInA != null) break;
 				//if (aInB != null) break;
@@ -572,16 +663,19 @@ public class Module : KeyDefine
 				var a = this.usedTypeDefines[i];
 				var b = this.usedTypeDefines[j];
 
-				var aScope = a.definition as Scope;
-				var bScope = b.definition as Scope;
+				var aType = a.define;
+				var bType = b.define;
+
+				var aScope = aType.definition as Scope;
+				var bScope = bType.definition as Scope;
 
 				if (aScope == null) continue; // TODO: Report error.
 				if (bScope == null) continue; // TODO: Report error.
 
-				var bInA = aScope.varDefines?.Find(v => varIsLocalOfType(v, b));
-				var aInB = bScope.varDefines?.Find(v => varIsLocalOfType(v, a));
+				var bInA = aScope.varDefines?.Find(v => varIsLocalOfType(v, bType));
+				var aInB = bScope.varDefines?.Find(v => varIsLocalOfType(v, aType));
 
-				printSortComparison(a, b, bInA, aInB);
+				printSortComparison(aType, bType, bInA, aInB);
 
 				if (bInA != null) // B in A
 				{
@@ -637,28 +731,29 @@ public class TypeDefine : KeyDefine
 	{
 		if (typeNode == null) return null;
 
-		var typeName = typeNode.getAs<Name>();
+		var typeName = typeNode.getAs<TypeName>();
 		if (typeName == null)
 		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to make TypeDefine from TypeNode: Name expected.");
-			return null;
+			throw new Compiler.Error("Failed to make TypeDefine from TypeNode: Name expected.");
 		}
+
+		return fromTypeName(typeName);
+	}
+
+	public static TypeDefine? fromTypeName(TypeName? typeName)
+	{
+		if (typeName == null) return null;
 
 		if (typeName.define == null)
 		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to make TypeDefine from TypeNode: Define is null.");
-			return null;
+			throw new Compiler.Error("Failed to make TypeDefine from TypeNode: Define is null.");
 		}
 
 		var typeDefine = typeName.define as TypeDefine;
-		if (typeDefine == null)
-		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to make TypeDefine from TypeNode.");
-			return null;
-		}
+		//if (typeDefine == null)
+		//{
+		//	throw new Compiler.Error($"Failed to make TypeDefine from TypeNode - {typeName.define.nameToken}");
+		//}
 
 		return typeDefine;
 	}
@@ -691,6 +786,7 @@ public class FuncDefine : KeyDefine
 {
 	public List<Parameter>? parameters;
 	public Node? typeNode;
+	public TypeName? typeName;
 	public TypeDefine? typeDefine;
 
 	internal bool isUsedByOtherModules;
@@ -731,7 +827,8 @@ public class FuncDefine : KeyDefine
 		}
 
 		this.typeNode?.resolveStructure(ownModule, ownScope);
-		this.typeDefine = TypeDefine.fromTypeNode(this.typeNode);
+		this.typeName = TypeName.fromTypeNode(this.typeNode);
+		this.typeDefine = TypeDefine.fromTypeName(this.typeName);
 
 		base.resolveStructure(ownModule, ownScope);
 	}
@@ -874,16 +971,12 @@ public class Parameter : AssignedDefine
 	{
 		if (this.typeNode == null)
 		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to check pointer parameter: TypeNode is null.");
-			return false;
+			throw new Compiler.Error("Failed to check pointer parameter: TypeNode is null.");
 		}
 
 		if (this.typeDefine == null)
 		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to check pointer parameter: TypedNode's define is null.");
-			return false;
+			throw new Compiler.Error("Failed to check pointer parameter: TypedNode's define is null.");
 		}
 
 		// Handle based on type definition.
@@ -896,12 +989,10 @@ public class Parameter : AssignedDefine
 		}
 
 		// Check if type name has pointer marks.
-		var paramTypeName = TypeName.fromTypeNode(this.typeNode);
+		var paramTypeName = this.typeName;//TypeName.fromTypeNode(this.typeNode);
 		if (paramTypeName == null)
 		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to check pointer parameter: TypeName is null.");
-			return false;
+			throw new Compiler.Error("Failed to check pointer parameter: TypeName is null.");
 		}
 
 		if (paramTypeName.typeMarkToken != null)

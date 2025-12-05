@@ -1,0 +1,19 @@
+use Ez.C
+use @extern("fenv.h")
+
+# Library Types
+struct FEnv @extern("fenv_t")
+struct FExcept @extern("fexcept_t")
+
+# Library Functions
+func clearExcept(excepts Int) Int @extern("feclearexcept")
+func testExcept(excepts Int) Int @extern("fetestexcept")
+func raiseExcept(excepts Int) Int @extern("feraiseexcept")
+func getExceptFlag(flagp FExcept*, excepts Int) Int @extern("fegetexceptflag")
+func setExceptFlag(flagp FExcept*, excepts Int) Int @extern("fesetexceptflag")
+func getRound() Int @extern("fegetround")
+func setRound(round Int) Int @extern("fesetround")
+func getEnv(envp FEnv*) Int @extern("fegetenv")
+func setEnv(envp FEnv*) Int @extern("fesetenv")
+func holdExcept(envp FEnv*) Int @extern("feholdexcept")
+func updateEnv(envp FEnv*) Int @extern("feupdateenv")

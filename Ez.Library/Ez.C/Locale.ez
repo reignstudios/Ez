@@ -1,0 +1,17 @@
+use Ez.C
+use @extern("locale.h")
+
+# Library Types
+struct LConv @extern("lconv")
+
+# Library Macros
+#def LC_ALL Size @extern("LC_ALL")
+#def LC_COLLATE Size @extern("LC_COLLATE")
+#def LC_CTYPE Size @extern("LC_CTYPE")
+#def LC_MONETARY Size @extern("LC_MONETARY")
+#def LC_NUMERIC Size @extern("LC_NUMERIC")
+#def LC_TIME Size @extern("LC_TIME")
+
+# Library Functions
+func setLocale(category Int, locale Char*) Char* @extern("setlocale")
+func localeConv() LConv* @extern("localeconv")

@@ -2,7 +2,8 @@
 
 using System;
 using System.IO;
-using static Ez.Compiler;
+using System.Linq;
+using System.Collections.Generic;
 
 public class Builder_C : Builder
 {
@@ -14,7 +15,7 @@ public class Builder_C : Builder
 	// ---
 
 	private const string sourcePathName = "src";
-	private const string libraryPathName = "lib";
+	private const string objectPathName = "obj";
 
 	internal static string setupPaths(string workingCachePath)
 	{
@@ -32,7 +33,7 @@ public class Builder_C : Builder
 			Directory.CreateDirectory(cacheSourcePath);
 		}
 
-		var cacheLibraryPath = Path.Combine(cachePath, libraryPathName);
+		var cacheLibraryPath = Path.Combine(cachePath, objectPathName);
 		if (!Directory.Exists(cacheLibraryPath))
 		{
 			Console.WriteLine($"Creating cache directory - Library: '{cacheLibraryPath}'");
@@ -52,7 +53,7 @@ public class Builder_C : Builder
 	internal static string pathToObject(string cachePath, Module module)
 	{
 		var libName = module.textPath('_');
-		var libPath = Path.Combine(cachePath, libraryPathName, $"{libName}.o");
+		var libPath = Path.Combine(cachePath, objectPathName, $"{libName}.o");
 		return libPath;
 	}
 
@@ -69,12 +70,13 @@ public class Builder_C : Builder
 			{
 				this.writer = writer;
 
-				// HACK: Write C standard headers for testing.
-				this.writer.WriteLine("#include <stdlib.h>");
-				this.writer.WriteLine("#include <stdint.h>");
-				this.writer.WriteLine("#include <stdio.h>");
+				//// HACK: Write C standard headers for testing.
+				//this.writer.WriteLine("#include <stdlib.h>");
+				//this.writer.WriteLine("#include <stdint.h>");
+				//this.writer.WriteLine("#include <stdio.h>");
 
 				// Write the module header.
+				this.writeUseExterns(module);
 				this.writeModuleUsedTypes(module); // Write type definitions.
 				this.writeModuleUsedFunctions(module); // Write function forward-declares.
 				this.writeModuleUsedExternalGlobalVars(module); // Write extern variables not from this module.
@@ -149,6 +151,16 @@ public class Builder_C : Builder
 
 	// ---
 
+	private void writeGenericsPath(UsedGenerics usedGenerics)
+	{
+		//this.writer.Write('_');
+		foreach (var typeDef in usedGenerics.typeDefines)
+		{
+			this.writer.Write('_');
+			this.writePath(typeDef);
+		}
+	}
+
 	private void writeModuleUsedTypes(Module module)
 	{
 		if (module.usedTypeDefines == null) return;
@@ -156,9 +168,9 @@ public class Builder_C : Builder
 		var hasUsedTypes = false;
 
 		// Write struct forward-declares.
-		foreach (var typeDefine in module.usedTypeDefines)
+		foreach (var usedType in module.usedTypeDefines)
 		{
-			if (typeDefine.getAttribute<ExternAttribute>() != null) continue; // Skip externs.
+			if (usedType.define.hasAttribute<ExternAttribute>()) continue; // Skip externs.
 
 			if (!hasUsedTypes)
 			{
@@ -167,9 +179,20 @@ public class Builder_C : Builder
 				this.writer.WriteLine();
 			}
 
-			this.writer.Write("struct ");
-			this.writePath(typeDefine);
-			this.writer.WriteLine(";");
+			if (usedType.generics == null)
+			{
+				this.writeTypeStart(usedType.define);
+				this.writer.WriteLine(";");
+			}
+			else
+			{
+				foreach (var generic in usedType.generics)
+				{
+					this.writeTypeStart(usedType.define);
+					this.writeGenericsPath(generic);
+					this.writer.WriteLine(";");
+				}
+			}
 		}
 
 		if (hasUsedTypes)
@@ -177,11 +200,21 @@ public class Builder_C : Builder
 			this.writer.WriteLine();
 
 			// Write struct definitions.
-			foreach (var typeDefine in module.usedTypeDefines)
+			foreach (var usedType in module.usedTypeDefines)
 			{
-				if (typeDefine.getAttribute<ExternAttribute>() != null) continue; // Skip externs.
+				if (usedType.define.hasAttribute<ExternAttribute>()) continue; // Skip externs.
 
-				this.writeTypeDefinition(typeDefine);
+				if (usedType.generics == null)
+				{
+					this.writeTypeDefinition(usedType, null);
+				}
+				else
+				{
+					foreach (var usedGeneric in usedType.generics)
+					{
+						this.writeTypeDefinition(usedType, usedGeneric);
+					}
+				}
 			}
 		}
 	}
@@ -194,7 +227,7 @@ public class Builder_C : Builder
 
 		foreach (var funcDefine in module.usedFuncDefines)
 		{
-			if (funcDefine.getAttribute<ExternAttribute>() != null) continue; // Skip externs.
+			if (funcDefine.hasAttribute<ExternAttribute>()) continue; // Skip externs.
 
 			if (!hasUsedFunctions)
 			{
@@ -222,7 +255,7 @@ public class Builder_C : Builder
 		{
 			if (varDefine.meToken != null) continue;
 			if (varDefine.ownModule == module) continue;
-			if (varDefine.getAttribute<ExternAttribute>() != null) continue; // Skip externs.
+			if (varDefine.hasAttribute<ExternAttribute>()) continue; // Skip externs.
 
 			if (!hasUsedExternGlobalVars)
 			{
@@ -271,7 +304,7 @@ public class Builder_C : Builder
 			// Special constructor injection ---------------------------------------------------------------- //
 			if (scope.owner is FuncDefine funcDefine && funcDefine.keyToken.kind == Token.Kind.InitKeyword && funcDefine.typeNode != null)
 			{
-				var funcTypeName = TypeName.fromTypeNode(funcDefine.typeNode);
+				var funcTypeName = funcDefine.typeName;//TypeName.fromTypeNode(funcDefine.typeNode);
 				if (funcTypeName != null && funcTypeName.define is TypeDefine funcTypeDefine)
 				{
 					this.writer.WriteLine();
@@ -356,30 +389,37 @@ public class Builder_C : Builder
 		}
 	}
 
-	private void writeTypeDefinition(TypeDefine typeDef)
+	private void writeTypeStart(TypeDefine typeDefine)
 	{
-		if (typeDef.definition is Scope scope)
-		{
-			this.writer.Write("struct ");
-			this.writePath(typeDef);
+		this.writer.Write("struct ");
+		this.writePath(typeDefine);
+	}
 
-			//if (typeDef.typeNode != null)
+	private void writeTypeDefinition(UsedDefine<TypeDefine> usedType, UsedGenerics? usedGenerics)
+	{
+		var typeDefine = usedType.define;
+		if (typeDefine.definition is Scope typeScope)
+		{
+			this.writeTypeStart(typeDefine);
+			if (usedGenerics != null) this.writeGenericsPath(usedGenerics);
+
+			//if (typeDefine.typeNode != null)
 			//{
 			//	this.writer.Write(' ');
 			//	this.writeTypeNode(typeDef.typeNode);
 			//}
 
-			this.writeTypeDefineVars(scope, 0);
+			this.writeTypeDefineVars(typeScope, 0);
 		}
 	}
 
-	public override void writeTypeDefine(TypeDefine typeDef, int tabCount)
+	public override void writeTypeDefine(TypeDefine typeDefine, int tabCount)
 	{
-		if (typeDef.definition is Scope scope)
+		if (typeDefine.definition is Scope typeScope)
 		{
-			this.writeKeyDefineComment(typeDef); // Header comment.
-			this.writeTypeDefineGlobalVars(scope, tabCount);
-			this.writeScopeFuncDefines(scope, tabCount); // NOTE: We'll only write types into headers.
+			this.writeKeyDefineComment(typeDefine); // Header comment.
+			this.writeTypeDefineGlobalVars(typeScope, tabCount);
+			this.writeScopeFuncDefines(typeScope, tabCount); // NOTE: We'll only write types into headers.
 		}
 	}
 
@@ -442,14 +482,15 @@ public class Builder_C : Builder
 
 	public override void writeFuncDefine(FuncDefine funcDef, int tabCount)
 	{
-		var defineExtern = funcDef.getAttribute<ExternAttribute>();
-		if (defineExtern != null) return;
+		// Skip if function is extern.
+		if (funcDef.hasAttribute<ExternAttribute>()) return;
 
 		// Static (C term - file local)
 		if (!funcDef.isUsedByOtherModules) this.writer.Write("static ");
 
 		// Type
-		if (funcDef.typeNode != null) this.writeTypeNode(funcDef.typeNode, Context.Function);
+		//if (funcDef.typeNode != null) this.writeTypeNode(funcDef.typeNode, Context.Function);
+		if (funcDef.typeName != null) this.writeTypeName(funcDef.typeName, Context.Function);
 		else this.writer.Write("void");
 
 		// Name
@@ -498,25 +539,125 @@ public class Builder_C : Builder
 		}
 	}
 
+	private void writeUseExterns(Module module)
+	{
+		//if (module.usedUseExtern == null) return;
+
+		//this.writeComment("Used Headers", 0);
+		//this.writer.WriteLine();
+
+		//foreach (var externAttr in module.usedUseExtern)
+		//{
+		//	this.writeUseExtern(externAttr);
+		//}
+
+		var usedExterns = new List<ExternAttribute>();
+
+		// Add externs from used types.
+		if (module.usedTypeDefines != null)
+		{
+			foreach (var usedType in module.usedTypeDefines)
+			{
+				var typeOwnModule = usedType.define.ownModule;
+
+				if (typeOwnModule == null) continue;
+				if (typeOwnModule.usedUseExtern == null) continue;
+
+				foreach (var typeOwnModuleExtern in typeOwnModule.usedUseExtern)
+				{
+					var typeOwnModuleExternToken = typeOwnModuleExtern.nameLiteral.token;
+					if (!usedExterns.Any(e => e.nameLiteral.token.isText(typeOwnModuleExternToken)))
+					{
+						usedExterns.Add(typeOwnModuleExtern);
+					}
+				}
+			}
+		}
+
+		// Add externs from used funcs.
+		if (module.usedFuncDefines != null)
+		{
+			foreach (var usedFunc in module.usedFuncDefines)
+			{
+				var funcOwnModule = usedFunc.ownModule;
+
+				if (funcOwnModule == null) continue;
+				if (funcOwnModule.usedUseExtern == null) continue;
+
+				foreach (var typeOwnModuleExtern in funcOwnModule.usedUseExtern)
+				{
+					var funcOwnModuleExternToken = typeOwnModuleExtern.nameLiteral.token;
+					if (!usedExterns.Any(e => e.nameLiteral.token.isText(funcOwnModuleExternToken)))
+					{
+						usedExterns.Add(typeOwnModuleExtern);
+					}
+				}
+			}
+		}
+
+		// Add externs from used vars.
+		if (module.usedVarDefines != null)
+		{
+			foreach (var usedVar in module.usedVarDefines)
+			{
+				var varOwnModule = usedVar.ownModule;
+
+				if (varOwnModule == null) continue;
+				if (varOwnModule.usedUseExtern == null) continue;
+
+				foreach (var varOwnModuleExtern in varOwnModule.usedUseExtern)
+				{
+					var funcOwnModuleExternToken = varOwnModuleExtern.nameLiteral.token;
+					if (!usedExterns.Any(e => e.nameLiteral.token.isText(funcOwnModuleExternToken)))
+					{
+						usedExterns.Add(varOwnModuleExtern);
+					}
+				}
+			}
+		}
+
+		// Write the externs as #includes.
+		foreach (var externAttr in usedExterns)
+		{
+			this.writeUseExtern(externAttr);
+		}
+	}
+
+	private void writeUseExtern(ExternAttribute externAttr)
+	{
+		this.writer.Write("#include ");
+		this.writeLiteral(externAttr.nameLiteral);
+		this.writer.WriteLine();
+	}
+
 	public override void writeUseDefine(UseDefine useDef, int tabCount)
 	{
-		if (useDef.definition != null)
-		{
-			this.writer.Write("/* use ");
-			this.writeNode(useDef.definition, Context.Definition);
-			this.writer.Write(" */");
-		}
-		else
-		{
-			this.writer.Write("/* use `ERROR` */");
-		}
+		//var externAttr = useDef.getAttribute<ExternAttribute>();
+		//if (externAttr != null)
+		//{
+		//	this.writer.Write("#include ");
+		//	this.writeLiteral(externAttr.nameLiteral);
+		//}
+		//else
+		//{
+		//	if (useDef.definition == null)
+		//	{
+		//		throw new Compiler.Error($"Use definition is null: {useDef.keyToken.toError()}");
+		//	}
+
+		//	this.writer.Write("/* use ");
+		//	this.writeNode(useDef.definition, Context.Definition);
+		//	this.writer.WriteLine(" */");
+		//}
 	}
 
 	public override void writeVarDefine(VarDefine varDef, Context context, int tabCount)
 	{
-		if (varDef.typeNode != null)
+		//if (varDef.typeNode != null)
+		if (varDef.typeName != null)
 		{
-			this.writeTypeNode(varDef.typeNode, context);
+			//this.writeTypeNode(varDef.typeNode, context);
+			this.writeTypeName(varDef.typeName, context);
 			this.writer.Write(' ');
 		}
 
@@ -544,9 +685,11 @@ public class Builder_C : Builder
 
 	public override void writeParameter(Parameter parameter)
 	{
-		if (parameter.typeNode != null)
+		//if (parameter.typeNode != null)
+		if (parameter.typeName != null)
 		{
-			this.writeTypeNode(parameter.typeNode, Context.Parameter);
+			//this.writeTypeNode(parameter.typeNode, Context.Parameter);
+			this.writeTypeName(parameter.typeName, Context.Parameter);
 			this.writer.Write(' ');
 		}
 
@@ -576,11 +719,14 @@ public class Builder_C : Builder
 			return;
 		}
 
-		var externAttr = name.define.getAttribute<ExternAttribute>();
-		if (externAttr != null)
+		if (!nameOnly)
 		{
-			this.writeExtern(externAttr);
-			return;
+			var externAttr = name.define.getAttribute<ExternAttribute>();
+			if (externAttr != null)
+			{
+				this.writeExtern(externAttr);
+				return;
+			}
 		}
 
 		if (name.define is VarDefine nameVarDefine)
@@ -617,17 +763,17 @@ public class Builder_C : Builder
 	{
 		this.writeName(typeName);
 
-		if (typeName.generics != null)
+		if (typeName.genericArgs != null)
 		{
 			//this.writer.Write('[');
 			//this.writer.Write("__");
-			for (int i = 0; i < typeName.generics.Count; ++i)
+			for (int i = 0; i < typeName.genericArgs.Length; ++i)
 			{
-				var generic = typeName.generics[i];
-				if (generic is TypeName genericTypeName)
+				var genericTypeName = typeName.genericArgs[i].typeName;
+				//if (genericTypeName != null)
 				{
-					this.writer.Write("__");
-					this.writeNameImpl(genericTypeName, true);
+					this.writer.Write('_');
+					if (genericTypeName != null) this.writeNameImpl(genericTypeName, true);
 				}
 				//this.writeTypeNode(typeName.generics[i], context);
 			}

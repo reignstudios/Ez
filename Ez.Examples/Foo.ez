@@ -48,7 +48,8 @@ module World
 
 func main()
 {
-	#var list List[Int]
+	var nums List[Int]
+	var names List[Text]
 
 	IO.print("Hello, World!")
 
@@ -72,5 +73,5 @@ func main()
 	IO.print("Person from world:")
 	IO.print(p.name)
 
-	IO.print("!!! BUILD_CODE_HERE !!!")
+	IO.print("!!! Use Extern C Files !!!")
 }

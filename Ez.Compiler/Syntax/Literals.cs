@@ -30,17 +30,7 @@ public class Literal : Node
 			case Token.Kind.IntegerLiteral: litType = Compiler.literalType_Integer; break;
 			case Token.Kind.NumberLiteral: litType = Compiler.literalType_Number; break;
 			case Token.Kind.TextLiteral: litType = Compiler.literalType_Text; break;
-			default: litType = null; break;
-		}
-
-		if (litType == null)
-		{
-			Compiler.startError();
-			Compiler.writeError("Failed to get Literal type: ");
-			Compiler.writeError(this.token);
-			Compiler.writeError(" - ");
-			Compiler.writeErrorLine(this.token.kind.ToString());
-			return null;
+			default: throw new Compiler.Error($"Failed to get Literal type: {this.token.toError()} - {this.token.kind.ToString()}");
 		}
 
 		return litType;

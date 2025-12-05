@@ -1,12 +1,20 @@
-use Ez
-
 struct Void @extern("void")
+
 struct Char @extern("char")
+struct Short @extern("short")
 struct Int @extern("int")
 struct Long @extern("long")
-struct Short @extern("short")
+struct LInt @extern("long int")
+
+struct SChar @extern("signed char")
+struct UChar @extern("unsigned char")
+struct UShort @extern("unsigned short")
+struct UInt @extern("unsigned int")
+struct ULong @extern("unsigned long")
+struct ULInt @extern("unsigned long int")
+
 struct Float @extern("float")
 struct Double @extern("double")
+struct LDouble @extern("long double")
 
-func malloc(size Integer) Pointer @extern("malloc")
-func free(ptr Pointer) @extern("free")
+func test() {}

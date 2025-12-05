@@ -24,10 +24,10 @@ public static class Builder_C_GCC
 	private static readonly string C17 = "-std=c17 -pedantic";
 	private static readonly string C23 = "-std=c23 -pedantic";
 
-	private static readonly string O1Args = " -O1 -flto -s";
-	private static readonly string O2Args = " -O2 -flto -s";
-	private static readonly string O3Args = " -O3 -flto -s";
-	private static readonly string FastArgs = " -Ofast -flto -march=native -s";
+	private static readonly string O1Args = " -s -O1 -flto";
+	private static readonly string O2Args = " -s -O2 -flto";
+	private static readonly string O3Args = " -s -O3 -flto";
+	private static readonly string FastArgs = " -s -Ofast -flto -march=native -fomit-frame-pointer -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables";
 	private static readonly string DebugArgs = " -Og";
 
 	// NOTE - Look into the follow GCC args for Fast mode:
@@ -75,9 +75,6 @@ public static class Builder_C_GCC
 				{
 					if (e.Data != null)
 					{
-						//Console.Write("GCC - Build Output \"");
-						//Console.Write(outputFilePath);
-						//Console.WriteLine(".c\":");
 						Console.WriteLine(e.Data);
 					}
 				};
@@ -85,9 +82,7 @@ public static class Builder_C_GCC
 				{
 					if (e.Data != null)
 					{
-						Compiler.startError();
-						//Compiler.writeErrorLine("GCC - Build Error:");
-						Compiler.writeErrorLine(e.Data);
+						throw new Compiler.Error(e.Data);
 					}
 				};
 
@@ -100,11 +95,7 @@ public static class Builder_C_GCC
 				// Check exit code (0 typically means success).
 				if (process.ExitCode != 0)
 				{
-					Compiler.startError();
-					Compiler.writeError("GCC - Build \"");
-					Compiler.writeError(sourcePath);
-					Compiler.writeErrorLine("\": FAILURE");
-					return;
+					throw new Compiler.Error($"GCC - Build \"{sourcePath}\": FAILURE");
 				}
 
 				Console.Write("GCC - Build SUCCESS: \"");
@@ -114,11 +105,7 @@ public static class Builder_C_GCC
 		}
 		catch (Exception ex)
 		{
-			Compiler.startError();
-			Compiler.writeError("GCC - Build \"");
-			Compiler.writeError(sourcePath);
-			Compiler.writeError("\": ");
-			Compiler.writeErrorLine(ex.Message);
+			throw new Compiler.Error($"GCC - Build \"{sourcePath}\": {ex.Message}");
 		}
 	}
 
@@ -175,9 +162,7 @@ public static class Builder_C_GCC
 				{
 					if (e.Data != null)
 					{
-						Compiler.startError();
-						//Compiler.writeErrorLine("GCC - Link Error:");
-						Compiler.writeErrorLine(e.Data);
+						throw new Compiler.Error(e.Data);
 					}
 				};
 
@@ -190,9 +175,7 @@ public static class Builder_C_GCC
 				// Check exit code (0 typically means success).
 				if (process.ExitCode != 0)
 				{
-					Compiler.startError();
-					Compiler.writeErrorLine("GCC - Link FAILURE");
-					return;
+					throw new Compiler.Error("GCC - Link FAILURE");
 				}
 
 				Console.WriteLine("GCC - Link SUCCESS");
@@ -200,9 +183,7 @@ public static class Builder_C_GCC
 		}
 		catch (Exception ex)
 		{
-			Compiler.startError();
-			Compiler.writeError("GCC - Link: ");
-			Compiler.writeErrorLine(ex.Message);
+			throw new Compiler.Error($"GCC - Link: {ex.Message}");
 		}
 	}
 }

@@ -28,17 +28,13 @@ public class Operator : Node
 			var nameA = this.nodeA.getAs<Name>();
 			if (nameA == null)
 			{
-				Compiler.startError();
-				Compiler.writeErrorLine("Failed to resolve structure: NodeA not Name");
-				return;
+				throw new Compiler.Error("Failed to resolve structure: NodeA not Name");
 			}
 
 			var nameAScope = nameA.getDefineScope();
 			if (nameAScope == null)
 			{
-				Compiler.startError();
-				Compiler.writeErrorLine("Failed to resolve structure: NameA has no Scope");
-				return;
+				throw new Compiler.Error("Failed to resolve structure: NameA has no Scope");
 			}
 
 			this.nodeB.resolveStructure(ownModule, nameAScope);
@@ -58,17 +54,13 @@ public class Operator : Node
 			var nameA = this.nodeA.getAs<Name>();
 			if (nameA == null)
 			{
-				Compiler.startError();
-				Compiler.writeErrorLine("Failed to resolve statement: NodeA not Name");
-				return;
+				throw new Compiler.Error("Failed to resolve statement: NodeA not Name");
 			}
 
 			//var nameAScope = nameA.getDefineScope();
 			//if (nameAScope == null)
 			//{
-			//	Compiler.startError();
-			//	Compiler.writeErrorLine("Failed to resolve statement: NameA has no Scope");
-			//	return;
+			//	throw new Compiler.Error("Failed to resolve statement: NameA has no Scope");
 			//}
 
 			this.nodeB.resolveStatements(ownModule, ownScope, nameA, caller);

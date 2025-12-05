@@ -6,7 +6,7 @@ public struct Token
 {
 	public enum Kind
 	{
-		Invalid,
+		None,
 
 		// Literals
 		NoneLiteral,
@@ -162,6 +162,12 @@ public struct Token
 	public string toText()
 	{
 		return this.source.text.Substring(this.index, this.length);
+	}
+
+	public string toError()
+	{
+		var sourceText = (source is SourceFile sourceFile) ? $" in '{sourceFile.name}'" : "";
+		return $"`{toText()}` (line {line}{sourceText})";
 	}
 
 	// ---

@@ -1,0 +1,21 @@
+use Ez.C
+use @extern("signal.h")
+
+# Library Types
+#struct SigAtomic @exter("sig_atomic_t")
+
+# Library Macros
+#def SIG_DFL SigAtomic* @exter("SIG_DFL")
+#def SIG_ERR SigAtomic* @exter("SIG_ERR")
+#def SIG_IGN SigAtomic* @exter("SIG_IGN")
+
+#def SIGABRT SigAtomic* @exter("SIGABRT")
+#def SIGFPE SigAtomic* @exter("SIGFPE")
+#def SIGILL SigAtomic* @exter("SIGILL")
+#def SIGINT SigAtomic* @exter("SIGINT")
+#def SIGSEGV SigAtomic* @exter("SIGSEGV")
+#def SIGTERM SigAtomic* @exter("SIGTERM")
+
+# Library Functions
+#func signal(sig Int*, fun SignalFunc*) Int @extern("signal")
+func raise(sig Int) Int

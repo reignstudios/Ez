@@ -154,11 +154,11 @@ public class Builder_Ez : Builder
 		}
 		this.writer.Write(')');
 
-		if (funcDef.typeNode != null)
+		if (funcDef.typeName != null)
 		{
 			this.writer.Write(' ');
 			//this.writer.Write(": ");
-			this.writeTypeNode(funcDef.typeNode, Context.Function);
+			this.writeTypeName(funcDef.typeName, Context.Function);
 		}
 
 		if (funcDef.definition != null)
@@ -180,11 +180,11 @@ public class Builder_Ez : Builder
 		if (varDef.meToken != null) this.writer.Write("me.");
 		this.writeToken(varDef.nameToken);
 
-		if (varDef.typeNode != null)
+		if (varDef.typeName != null)
 		{
 			this.writer.Write(' ');
 			//this.writer.Write(": ");
-			this.writeTypeNode(varDef.typeNode, context);
+			this.writeTypeName(varDef.typeName, context);
 		}
 
 		if (varDef.assignment != null)
@@ -197,11 +197,11 @@ public class Builder_Ez : Builder
 	{
 		this.writeToken(parameter.nameToken);
 
-		if (parameter.typeNode != null)
+		if (parameter.typeName != null)
 		{
 			this.writer.Write(' ');
 			//this.writer.Write(": ");
-			this.writeTypeNode(parameter.typeNode, Context.Parameter);
+			this.writeTypeName(parameter.typeName, Context.Parameter);
 		}
 	}
 
@@ -236,13 +236,14 @@ public class Builder_Ez : Builder
 	{
 		this.writeName(typeName);
 
-		if (typeName.generics != null)
+		if (typeName.genericArgs != null)
 		{
 			this.writer.Write('[');
-			for (int i = 0; i < typeName.generics.Count; ++i)
+			for (int i = 0; i < typeName.genericArgs.Length; ++i)
 			{
 				if (i != 0) this.writer.Write(", ");
-				this.writeTypeNode(typeName.generics[i], context);
+				var genericTypeName = typeName.genericArgs[i].typeName;
+				if (genericTypeName != null) this.writeTypeName(genericTypeName, context);
 			}
 			this.writer.Write(']');
 		}

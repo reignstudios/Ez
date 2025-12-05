@@ -1,0 +1,17 @@
+use Ez.C
+use @extern("inttypes.h")
+
+# Library Macros
+#def PRIxMAX
+#def PRIiMAX
+#def PRIuLEAST32
+
+#def SCNxMAX
+#def SCNiMAX
+#def SCNuLEAST32
+
+# Library Functions
+#func strtoimax(str Text, endPtr Void*, base IntMax) @extern("strtoimax")
+#func strtoumax(str Text, endPtr Void*, base UIntMax) @extern("strtoumax")
+#func wcstoimax(wcs Text, endPtr Void*, base IntMax) @extern("wcstoimax")
+#func wcstoumax(wcs Text, endPtr Void*, base UIntMax) @extern("wcstoumax")

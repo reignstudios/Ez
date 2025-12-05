@@ -9,37 +9,48 @@
 		"Code_Definition": {
 			"comment": "Code in Definitions.",
 			"patterns": [
+				{ "include": "#Comments" },
+				{ "include": "#Attributes" },
+
 				{ "include": "#Lits_Constant" },
 				{ "include": "#Lits_Number" },
 				{ "include": "#Lits_Text" },
+				{ "include": "#Lits_Char" },
 
 				{ "include": "#Keywords_Action" },
 				{ "include": "#Keywords_Statement" },
 				{ "include": "#Keywords_Condition" },
 				{ "include": "#Keywords_Other" },
-		
-				{ "include": "#InitDefs" },
-				{ "include": "#FuncDefs" },
+				
+				{ "include": "#InitDefs_Normal" },
+				{ "include": "#InitDefs_Extensions" },
+				{ "include": "#FuncDefs_Normal" },
+				{ "include": "#FuncDefs_Extensions" },
+				
 				{ "include": "#TypeDefs" },
+				{ "include": "#TypeMods" },
+				
 				{ "include": "#VarDefs" },
 				{ "include": "#ParamDefs" },
 				
 				{ "include": "#FuncCalls" },
+				
 				{ "include": "#TypeNames" },
 				{ "include": "#TypeMarks" },
 		
 				{ "include": "#BuiltIns" },
 
+				{ "include": "#Braces" },
 				{ "include": "#Brackets" },
 				{ "include": "#Parameters" },
-				{ "include": "#Operators" },
-				{ "include": "#Periods" },
-				{ "include": "#Comments" },
-				{ "include": "#Documention" }
+
+				{ "include": "#Operators_Actions" },
+				{ "include": "#Operators_Conditions" },
+				{ "include": "#Operators_Other" }
 			]
 		},
 
-		"InitDefs": {
+		"InitDefs_Normal": {
 			"comment": "Initilizer Definitions.",
 			"match": "\\b(fini|init)\\b\\s*([a-z]\\w*\\b)?",
 			"captures": {
@@ -48,20 +59,33 @@
 			}
 		},
 
-		"FuncDefs": {
+		"InitDefs_Extensions": {
+			"comment": "Initilizer Definitions - Extensions.",
+			"match": "\\b(fini|init)\\s+(?=[A-Z])",
+			"name": "keyword.other.ez"
+		},
+
+		"FuncDefs_Normal": {
 			"comment": "Function Definitions.",
-			"match": "\\b(func|iter|meta|proc)\\s+(me\\s*|it\\s*)?(\\.\\s*)?([a-z]\\w*|-|\\+|\\*|/)\\b",
+			"match": "\\b(func|iter|meta|proc)\\s+(\\*)?(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([a-z]\\w*|-|\\+|\\*|/)\\b",
 			"captures": {
 				"1": { "name": "keyword.other.ez" },
-				"2": { "name": "support.variable.ez" },
-				"3": { "name": "source.builtin.ez" },
-				"4": { "name": "entity.name.function.define.ez" }
+				"2": { "name": "keyword.other.ez" },
+				"3": { "name": "support.variable.ez" },
+				"4": { "name": "source.builtin.ez" },
+				"5": { "name": "entity.name.function.define.ez" }
 			}
+		},
+		
+		"FuncDefs_Extensions": {
+			"comment": "Function Definitions - Extensions.",
+			"match": "\\b(func|iter|meta|proc)\\s+(?=[A-Z])",
+			"name": "keyword.other.ez"
 		},
 
 		"TypeDefs": {
 			"comment": "Type Definitions.",
-			"match": "\\b(aspect|enum|entity|inline|module|object|record|struct)\\s+(me\\s*|it\\s*)?(\\.\\s*)?([A-Z]\\w*)\\b",
+			"match": "\\b(aspect|enum|entity|inline|module|object|record|struct)\\s+(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([A-Z]\\w*)\\b",
 			"captures": {
 				"1": { "name": "keyword.other.ez" },
 				"2": { "name": "support.variable.ez" },
@@ -69,10 +93,10 @@
 				"4": { "name": "entity.name.type.define.ez" }
 			}
 		},
-
+		
 		"VarDefs": {
 			"comment": "Variable Definitions.",
-			"match": "\\b(def|val|var)\\s+(me\\s*|it\\s*)?(\\.\\s*)?([a-z]\\w*)\\b",
+			"match": "\\b(def|val|var)\\s+(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([a-z]\\w*)\\b",
 			"captures": {
 				"1": { "name": "keyword.other.ez" },
 				"2": { "name": "support.variable.ez" },
@@ -80,17 +104,23 @@
 				"4": { "name": "support.variable.ez" }
 			}
 		},
-
+		
 		"ParamDefs": {
 			"comment": "Parameter Definitions.",
-			"match": "\\b([a-z]\\w*)\\s+(?=[A-Z])",
-			"name": "support.variable.e"
+			"match": "\\b([a-z]\\w*)\\s+(?=[A-Z]|const|own|ref)",
+			"name": "support.variable.ez"
 		},
-
+		
 		"FuncCalls": {
 			"comment": "Function Calls.",
 			"match": "\\b([a-z]\\w*(?:\\s|\\n)*)(?=\\()",
 			"name": "entity.name.function.ez"
+		},
+
+		"TypeMods": {
+			"comment": "Variable Definitions.",
+			"match": "\\b(const|own|ref)\\b",
+			"name": "entity.name.type.ez"
 		},
 		
 		"TypeNames": {
@@ -101,7 +131,7 @@
 
 		"TypeMarks": {
 			"comment": "Type Marks.",
-			"match": "(\\b|(?!\\]))(\\*|\\!|\\?)+",
+			"match": "(?:\\b|\\])(\\*|\\!|\\?)+",
 			"name": "keyword.other.ez"
 		},
 
@@ -156,29 +186,46 @@
 				}
 			]
 		},
+		"Lits_Char": {
+			"comment": "Text Literals.",
+			"name": "string.quoted.single.ez",
+			"match": "'\\\\?\\w'"
+		},
+
+		"Braces": {
+			"comment": "Braces.",
+			"match": "\\{|\\}",
+			"name": "keyword.operator.ez"
+		},
 
 		"Brackets": {
 			"comment": "Brackets.",
-			"match": "\\{|\\}|\\:",
-			"name": "keyword.operator.brackets.ez"
+			"match": "\\[|\\]|\\:",
+			"name": "keyword.other.ez"
 		},
 
 		"Parameters": {
 			"comment": "Parameters.",
-			"match": "\\(|\\)|\\[|\\]",
-			"name": "keyword.operator.parameters.ez"
-		},
-
-		"Operators": {
-			"comment": "Operators.",
-			"match": "(=|\\+|-|\\*|/|<|>|&|%|!|\\?|\\^|,|\\\\)+",
+			"match": "\\(|\\)",
 			"name": "keyword.operator.ez"
 		},
 
-		"Periods": {
-			"comment": "Operators.",
-			"match": "\\.",
-			"name": "source.builtin.ez"
+		"Operators_Actions": {
+			"comment": "Operators - Actions.",
+			"match": "=|\\+=|-=|\\*=|/=|\\+|-|\\*|/",
+			"name": "keyword.other.ez"
+		},
+
+		"Operators_Conditions": {
+			"comment": "Operators - Conditions.",
+			"match": "==|!=|<=|>=|<|>",
+			"name": "keyword.control.ez"
+		},
+
+		"Operators_Other": {
+			"comment": "Operators - Other.",
+			"match": "\\.|,|&|%|\\^|\\\\",
+			"name": "keyword.operator.ez"
 		},
 
 		"Comments": {
@@ -187,10 +234,10 @@
 			"name": "comment.line"
 		},
 
-		"Documention": {
-			"comment": "Documention Comments.",
-			"match": "@.*",
-			"name": "comment.block.documentation"
+		"Attributes": {
+			"comment": "Attributes.",
+			"match": "@\\w+",
+			"name": "constant.numeric.ez"
 		}
 	}
 }

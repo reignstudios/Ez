@@ -99,19 +99,8 @@ public class Call : Bracket
 		//{
 		// Get name from node.
 		var name = this.node.getAs<Name>();
-		if (name == null)
-		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to get FuncDefine from Call node: Node is not Name.");
-			return;
-		}
-
-		if (name.define == null)
-		{
-			Compiler.startError();
-			Compiler.writeErrorLine("Failed to get FuncDefine from Call node: Name define is null.'");
-			return;
-		}
+		if (name == null) throw new Compiler.Error("Failed to get FuncDefine from Call node: Node is not Name.");
+		if (name.define == null) throw new Compiler.Error("Failed to get FuncDefine from Call node: Name define is null.'");
 
 		// Assign func define.
 		if (name.define is FuncDefine funcDefine)
@@ -121,14 +110,11 @@ public class Call : Bracket
 		else if (name.define is DefinedDefine defDefine)
 		{
 			this.funcDefine = defDefine.findFuncDefine(this, true);
-			if (this.funcDefine != null) ownModule?.addUsedFuncDefine(this.funcDefine);
+			ownModule?.addUsedFuncDefine(this.funcDefine);
 		}
 		else
 		{
-			Compiler.startError();
-			Compiler.writeError("Failed to get FuncDefine from Call node: Func is unexpected name define - ");
-			Compiler.writeErrorLine(name.define.GetType().Name);
-			return;
+			throw new Compiler.Error($"Failed to get FuncDefine from Call node: Func is unexpected name define - {name.define.GetType().Name}");
 		}
 
 		// Handle external use flag.

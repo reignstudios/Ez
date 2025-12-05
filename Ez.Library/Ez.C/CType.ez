@@ -1,0 +1,19 @@
+use Ez.C
+use @extern("ctype.h")
+
+# Library Functions
+func isAlnum(c Int) Int @extern("isalnum")
+func isAlpha(c Int) Int @extern("isalpha")
+func isCntrl(c Int) Int @extern("iscntrl")
+func isDigit(c Int) Int @extern("isdigit")
+func isGraph(c Int) Int @extern("isgraph")
+func isLower(c Int) Int @extern("islower")
+func isPrint(c Int) Int @extern("isprint")
+func isPunct(c Int) Int @extern("ispunct")
+func isSpace(c Int) Int @extern("isspace")
+func isUpper(c Int) Int @extern("isupper")
+func isXDigit(c Int) Int @extern("isxdigit")
+func isBlank(c Int) Int @extern("isblank")
+
+func toLower(c Int) Int @extern("tolower")
+func toUpper(c Int) Int @extern("toupper")

@@ -120,14 +120,11 @@ public class Scope : Definition
 		return this.owner?.ownScope?.findMeDefine();
 	}
 
-	public Module? findModule(string moduleName)
+	public Module findModule(string moduleName)
 	{
 		if (this.modules == null)
 		{
-			Compiler.startError();
-			Compiler.writeError("ERROR - Failed to find Module: None - ");
-			Compiler.writeErrorLine(moduleName);
-			return null;
+			throw new Compiler.Error($"ERROR - Failed to find Module: None - {moduleName}");
 		}
 
 		foreach (var module in this.modules)
@@ -138,20 +135,14 @@ public class Scope : Definition
 			}
 		}
 
-		Compiler.startError();
-		Compiler.writeError("Failed to find Module: ");
-		Compiler.writeErrorLine(moduleName);
-		return null;
+		throw new Compiler.Error($"Failed to find Module: {moduleName}");
 	}
 
-	public TypeDefine? findTypeDefine(string typeName)
+	public TypeDefine findTypeDefine(string typeName)
 	{
 		if (this.typeDefines == null)
 		{
-			Compiler.startError();
-			Compiler.writeError("Failed to find TypeDefine: None - ");
-			Compiler.writeErrorLine(typeName);
-			return null;
+			throw new Compiler.Error($"Failed to find TypeDefine: None - {typeName}");
 		}
 
 		foreach (var typeDefine in this.typeDefines)
@@ -162,20 +153,14 @@ public class Scope : Definition
 			}
 		}
 
-		Compiler.startError();
-		Compiler.writeError("Failed to find TypeDefine: ");
-		Compiler.writeErrorLine(typeName);
-		return null;
+		throw new Compiler.Error($"Failed to find TypeDefine: {typeName}");
 	}
 
-	//public FuncDefine? findFuncDefine(string funcName, List<Parameter> parameters)
+	//public FuncDefine findFuncDefine(string funcName, List<Parameter> parameters)
 	//{
 	//	if (this.funcDefines == null)
 	//	{
-	//		Compiler.startError();
-	//		Compiler.writeError("Failed to find FuncDefine: None - ");
-	//		Compiler.writeErrorLine(funcName);
-	//		return null;
+	//		throw new Compiler.Error($"Failed to find FuncDefine: None - {funcName}");
 	//	}
 	//	
 	//	foreach (var funcDefine in this.funcDefines)
@@ -186,20 +171,14 @@ public class Scope : Definition
 	//		}
 	//	}
 	//	
-	//	Compiler.startError();
-	//	Compiler.writeError("Failed to find FuncDefine: ");
-	//	Compiler.writeErrorLine(funcName);
-	//	return null;
+	//	throw new Compiler.Error($"Failed to find FuncDefine: {funcName}");
 	//}
 
-	public VarDefine? findVarDefine(string varName)
+	public VarDefine findVarDefine(string varName)
 	{
 		if (this.varDefines == null)
 		{
-			Compiler.startError();
-			Compiler.writeError("Failed to find VarDefine: None - ");
-			Compiler.writeErrorLine(varName);
-			return null;
+			throw new Compiler.Error($"Failed to find VarDefine: None - {varName}");
 		}
 
 		foreach (var varDefine in this.varDefines)
@@ -210,10 +189,7 @@ public class Scope : Definition
 			}
 		}
 
-		Compiler.startError();
-		Compiler.writeError("Failed to find VarDefine: ");
-		Compiler.writeErrorLine(varName);
-		return null;
+		throw new Compiler.Error($"Failed to find VarDefine: {varName}");
 	}
 
 	public NamedDefine? findNameDefine(Name name, Name? context, Call? caller)

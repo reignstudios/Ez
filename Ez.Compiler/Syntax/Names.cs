@@ -1,7 +1,6 @@
 ﻿namespace Ez;
 
 using System;
-using System.Collections.Generic;
 
 public class Name : Node
 {
@@ -31,14 +30,7 @@ public class Name : Node
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
 	{
 		this.resolveDefine(ownModule, ownScope, context, caller);
-
-		// Add to used types.
-		if (ownModule != null)
-		{
-			if (this.define is TypeDefine typeDefine) ownModule.addUsedTypeDefine(typeDefine);
-			else if (this.define is FuncDefine funcDefine) ownModule.addUsedFuncDefine(funcDefine);
-			else if (this.define is VarDefine varDefine && varDefine.isGlobal()) ownModule.addUsedVarDefine(varDefine); // NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
-		}
+		this.addToUsedDefines(ownModule);
 	}
 
 	protected void resolveDefine(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
@@ -48,10 +40,7 @@ public class Name : Node
 
 		if (ownModule == null)
 		{
-			Compiler.startError();
-			Compiler.writeError("No owning Module. Token ");
-			Compiler.writeErrorLine(this.token);
-			return;
+			throw new Compiler.Error($"No owning Module. Token {this.token.toError()}");
 		}
 
 		Scope? contextScope = null;
@@ -59,48 +48,28 @@ public class Name : Node
 
 		var noSubScope = (contextScope == null);
 		var searchScope = (noSubScope) ? ownScope : contextScope;
-		if (searchScope == null)
-		{
-			Compiler.startError();
-			Compiler.writeError("No owning Scope. Token ");
-			Compiler.writeErrorLine(this.token);
-			return;
-		}
+		if (searchScope == null) throw new Compiler.Error($"No owning Scope. Token {this.token.toError()}");
 
 		switch (this.token.kind)
 		{
 			case Token.Kind.MeKeyword:
 				this.define = searchScope.findMeDefine();
-				if (this.define == null)
-				{
-					Compiler.startError();
-					Compiler.writeErrorLine("Failed to resolve Name: Can't find me token");
-				}
+				if (this.define == null) throw new Compiler.Error("Failed to resolve Name: Can't find me token");
 				break;
 
 			case Token.Kind.LowerCaseWord:
 			case Token.Kind.UpperCaseWord:
 				this.define = searchScope.findNameDefine(this, context, caller);
-				if (this.define == null)
-				{
-					Compiler.startError();
-					Compiler.writeErrorLine("Failed to resolve Name: Can't find name token");
-				}
+				if (this.define == null) throw new Compiler.Error("Failed to resolve Name: Can't find name token");
 				break;
 
 			default:
-				Compiler.startError();
-				Compiler.writeError("Failed to resolve Name: Invalid name token ");
-				Compiler.writeErrorLine(this.token);
-				break;
+				throw new Compiler.Error($"Failed to resolve Name: Invalid name token {this.token.toError()}");
 		}
 
 		if (this.define == null)
 		{
-			Compiler.startError();
-			Compiler.writeError("Define is null. Token ");
-			Compiler.writeErrorLine(this.token);
-			return;
+			throw new Compiler.Error($"Define is null. Token {this.token.toError()}");
 		}
 
 		//// Add to used types.
@@ -109,72 +78,77 @@ public class Name : Node
 		//else if (this.define is VarDefine varDefine && varDefine.isGlobal()) ownModule.addUsedVarDefine(varDefine); // NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
 	}
 
+	protected void addToUsedDefines(Module? ownModule)
+	{
+		// Add to used types.
+		if (ownModule == null)
+		{
+			throw new Compiler.Error("Failed to add Used Define: Owner module is null");
+		}
+
+		if (this.define is Module module)
+		{
+			// Skip.
+		}
+		else if (this.define is TypeDefine typeDefine)
+		{
+			var usedTypeDefine = ownModule.addUsedTypeDefine(typeDefine);
+			if (usedTypeDefine == null) throw new Compiler.Error($"Failed to add Used TypeDefine - {typeDefine.nameToken.toError()}");
+
+			if (this is TypeName typeName)
+			{
+				if (typeName.genericArgs != null)
+				{
+					var usedGenerics = usedTypeDefine.findOrAddGenerics(typeName);
+					if (usedGenerics == null) throw new Compiler.Error($"Failed to find or add Used Generics - {typeName.token}");
+				}
+			}
+		}
+		else if (this.define is FuncDefine funcDefine)
+		{
+			ownModule.addUsedFuncDefine(funcDefine);
+		}
+		else if (this.define is VarDefine varDefine)
+		{
+			// NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
+			if (varDefine.isGlobal()) ownModule.addUsedVarDefine(varDefine);
+		}
+		else if (this.define is Parameter parameter)
+		{
+			// Skip.
+		}
+		else
+		{
+			var errorMessage = (define == null) ? "" : $"{define.nameToken} - {define.GetType().Name}";
+			throw new Compiler.Error($"Failed to add Used Define - {errorMessage}");
+		}
+	}
+
 	// ---
 
 	public override TypeDefine? getTypeDefine()
 	{
-		if (this.define == null)
-		{
-			Compiler.startError();
-			Compiler.writeError("Failed to get Name's TypeDefine: Define is null - '");
-			Compiler.writeError(this.token);
-			Compiler.writeErrorLine("'");
-			return null;
-		}
+		if (this.define == null) throw new Compiler.Error($"Failed to get Name's TypeDefine: Define is null - '{this.token.toError()}'");
 
 		var typedNode = this.define as TypedDefine;
-		if (typedNode == null)
-		{
-			Compiler.startError();
-			Compiler.writeError("Failed to get Name's TypeDefine: Define is not TypedNode - '");
-			Compiler.writeError(this.token);
-			Compiler.writeErrorLine("'");
-			return null;
-		}
+		if (typedNode == null) throw new Compiler.Error($"Failed to get Name's TypeDefine: Define is not TypedNode - '{this.token.toError()}'");
 
 		return typedNode.typeDefine;
 	}
 
 	public TypeName? getTypeName()
 	{
-		if (this.define == null)
-		{
-			Compiler.startError();
-			Compiler.writeError("Failed to get Name's TypeName: Define is null - '");
-			Compiler.writeError(this.token);
-			Compiler.writeErrorLine("'");
-			return null;
-		}
+		if (this.define == null) throw new Compiler.Error($"Failed to get Name's TypeName: Define is null - '{this.token.toError()}'");
 
 		var typedNode = this.define as TypedDefine;
-		if (typedNode == null)
-		{
-			Compiler.startError();
-			Compiler.writeError("Failed to get Name's TypeName: Define not TypedNode - '");
-			Compiler.writeError(this.token);
-			Compiler.writeErrorLine("'");
-			return null;
-		}
+		if (typedNode == null) throw new Compiler.Error($"Failed to get Name's TypeName: Define not TypedNode - '{this.token.toError()}'");
 
-		var typeNode = typedNode.typeNode;
-		if (typeNode == null)
-		{
-			Compiler.startError();
-			Compiler.writeError("Failed to get Name's TypeName: TypeNode is null - '");
-			Compiler.writeError(this.token);
-			Compiler.writeErrorLine("'");
-			return null;
-		}
+		//var typeNode = typedNode.typeNode;
+		//if (typeNode == null) throw new Compiler.Error($"Failed to get Name's TypeName: TypeNode is null - '{this.token.toError()}'");
 
-		var typeName = TypeName.fromTypeNode(typeNode);
-		if (typeName == null)
-		{
-			Compiler.startError();
-			Compiler.writeError("Failed to get Name's TypeName: TypeName is null - '");
-			Compiler.writeError(this.token);
-			Compiler.writeErrorLine("'");
-			return null;
-		}
+		//var typeName = TypeName.fromTypeNode(typeNode);
+		var typeName = typedNode.typeName;
+		if (typeName == null) throw new Compiler.Error($"Failed to get Name's TypeName: TypeName is null - '{this.token.toError()}'");
 
 		return typeName;
 	}
@@ -218,90 +192,105 @@ public class Name : Node
 
 		// Variables and Parameters.
 		var typeName = this.getTypeName();
-		if (typeName == null)
-		{
-			Compiler.startError();
-			Compiler.writeError("Failed to get Name define's scope: Typename is null - '");
-			Compiler.writeError(this.token);
-			Compiler.writeErrorLine("'");
-			return null;
-		}
+		if (typeName == null) throw new Compiler.Error($"Failed to get Name define's scope: Typename is null - '{this.token.toError()}'");
 
 		if (typeName.define is not KeyDefine keyTypedDefine)
 		{
-			Compiler.startError();
-			Compiler.writeError("Failed to get Name define's scope: TypeName define is not KeyDefine - '");
-			Compiler.writeError(this.token);
-			Compiler.writeErrorLine("'");
-			return null;
+			throw new Compiler.Error($"Failed to get Name define's scope: TypeName define is not KeyDefine - '{this.token.toError()}'");
 		}
 
 		if (keyTypedDefine.definition is not Scope keyTypedScope)
 		{
-			Compiler.startError();
-			Compiler.writeError("Failed to get Name define's scope: TypeName define is not KeyDefine - '");
-			Compiler.writeError(this.token);
-			Compiler.writeErrorLine("'");
-			return null;
+			throw new Compiler.Error($"Failed to get Name define's scope: TypeName define is not KeyDefine - '{this.token.toError()}'");
 		}
 
 		return keyTypedScope;
 	}
 }
 
-public abstract class GenericName : Name
-{
-	public List<Node>? generics;
+// ---
 
-	public GenericName(Token token, List<Node>? generics) : base(token)
+public class GenericArg
+{
+	public Node typeNode;
+	public TypeName? typeName;
+
+	public GenericArg(Node typeNode)
 	{
-		this.generics = generics;
+		this.typeNode = typeNode;
+	}
+
+	public void resolveStructure(Module? ownModule, Scope? ownScope)
+	{
+		this.typeNode.resolveStructure(ownModule, ownScope);
+		//this.typeName = TypeName.fromTypeNode(this.typeNode);
+	}
+
+	public void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	{
+		this.typeNode.resolveStatements(ownModule, ownScope, context, caller);
+		this.typeName = TypeName.fromTypeNode(this.typeNode);
+	}
+}
+
+// ---
+
+public class TypeName : Name
+{
+	public Token? typeMarkToken;
+	public TypeDefine? typeDefine;
+	public GenericArg[]? genericArgs;
+
+	public TypeName(Token token, GenericArg[]? genericArgs, Token? typeMarkToken) : base(token)
+	{
+		this.typeMarkToken = typeMarkToken;
+		this.genericArgs = genericArgs;
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
-		base.resolveStructure(ownModule, ownScope);
-
-		if (this.generics != null)
+		// Resolve generic arguments.
+		if (this.genericArgs != null)
 		{
-			foreach (var generic in this.generics)
+			foreach (var generic in this.genericArgs)
 			{
 				generic.resolveStructure(ownModule, ownScope);
 			}
 		}
+
+		// Resolve type-name defines during structure pass.
+		this.resolveDefine(ownModule, ownScope, null, null);
+		this.typeDefine = TypeDefine.fromTypeName(this);
+
+		// Resolve name structure.
+		base.resolveStructure(ownModule, ownScope);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
 	{
-		base.resolveStatements(ownModule, ownScope, context, caller);
-
-		if (this.generics != null)
+		// Resolve generic arguments.
+		if (this.genericArgs != null)
 		{
-			foreach (var generic in this.generics)
+			foreach (var generic in this.genericArgs)
 			{
 				generic.resolveStatements(ownModule, ownScope, context, caller);
 			}
 		}
-	}
-}
 
-public class TypeName : GenericName
-{
-	public Token? typeMarkToken;
+		// Resolve name statements.
+		base.resolveStatements(ownModule, ownScope, context, caller);
 
-	public TypeName(Token token, List<Node>? generics, Token? typeMarkToken) : base(token, generics)
-	{
-		this.typeMarkToken = typeMarkToken;
+		//this.typeDefine = TypeDefine.fromTypeName(this);
+		//this.addToUsedDefines(ownModule);
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	public static TypeName? fromTypeNode(Node? typeNode)
 	{
-		this.resolveDefine(ownModule, ownScope, null, null); // Resolve type-name defines during structure pass.
-		base.resolveStructure(ownModule, ownScope);
-	}
+		if (typeNode == null)
+		{
+			return null;
+		}
 
-	public static TypeName? fromTypeNode(Node typeNode)
-	{
 		if (typeNode is TypeName typeName)
 		{
 			return typeName;
@@ -311,19 +300,17 @@ public class TypeName : GenericName
 		{
 			if (typeOper.token.kind != Token.Kind.DotOperator)
 			{
-				Compiler.startError();
-				Compiler.writeErrorLine("Failed to get TypedNode's typeName: Invalid operator.");
-				return null;
+				throw new Compiler.Error("Failed to get TypedNode's typeName: Invalid operator.");
 			}
 
 			if (typeOper.nodeB is TypeName operNodeBTypeName)
 			{
 				return operNodeBTypeName;
 			}
+
+			return null;
 		}
 
-		Compiler.startError();
-		Compiler.writeErrorLine("Failed to get TypedNode's typeName.");
-		return null;
+		throw new Compiler.Error("Failed to get TypedNode's typeName.");
 	}
 }

@@ -1,1 +1,1 @@
-New-Item -ItemType SymbolicLink -Path "$env:USERPROFILE\.vscode\extensions\reign-studios.ez-0.0.1" -Target "D:\Projects\Ez\Ez.VSCode\extensions\reign-studios.ez-0.0.1"
+New-Item -ItemType SymbolicLink -Path "$env:USERPROFILE\.vscode\extensions\reign-studios.ez-0.0.1" -Target ".\extensions\reign-studios.ez-0.0.1"
