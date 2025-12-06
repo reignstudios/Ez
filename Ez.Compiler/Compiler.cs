@@ -232,8 +232,8 @@ public class Compiler
 			{
 				var relativePath = Path.GetRelativePath(pathDirectory, packageFileNames[i]);
 				packageModuleNames[i] = Path.ChangeExtension(relativePath, null).Replace('.', Path.DirectorySeparatorChar); // Remove `.ez`	but keep full path.
-				Console.WriteLine($">> {packageModuleNames[i]}");
-				Console.WriteLine($":: {relativePath}");
+				Console.WriteLine($":: {packageModuleNames[i]}");
+				Console.WriteLine($".. {relativePath}");
 				Console.WriteLine("----------");
 			}
 
@@ -353,10 +353,7 @@ public class Compiler
 		//}
 
 		var moduleScope = module.definition as SourceScope;
-		if (moduleScope == null)
-		{
-			throw new Error("loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
-		}
+		if (moduleScope == null) throw new Error("loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
 
 		var moduleSource = new SourceFile(path, File.ReadAllText(path), moduleScope);
 		moduleScope.addSource(moduleSource);
@@ -376,7 +373,7 @@ public class Compiler
 			if (!parseModulesRecursive(package)) return false;
 		}
 
-		Console.WriteLine("---");
+		//Console.WriteLine("---");
 
 		return true;
 	}
@@ -384,8 +381,17 @@ public class Compiler
 	private static bool parseModulesRecursive(Module module)
 	{
 		// Write module names.
-		if (module is Package) Console.Write(".. PACKAGE ");
-		Console.WriteLine(module.textPath());
+		if (module is Package)
+		{
+			Console.WriteLine();
+			Console.Write("Package: ");
+			Console.WriteLine(module.textPath());
+		}
+		else
+		{
+			Console.Write("  ");
+			Console.WriteLine(module.textPath());
+		}
 
 		// Parse all sources.
 		if (module.definition is Scope moduleScope)
@@ -394,8 +400,8 @@ public class Compiler
 			{
 				foreach (var source in moduleSourceScope.sourceFiles)
 				{
-					Console.Write("- ");
-					Console.WriteLine(source.path);
+					//Console.Write("- ");
+					//Console.WriteLine(source.path);
 
 					var parser = new Parser(source);
 					while (!parser.isDone)
@@ -434,14 +440,14 @@ public class Compiler
 		if (!resolveStructure()) return false;
 		if (!resolveStatements()) return false;
 		
-		Console.WriteLine("---");
+		//Console.WriteLine("---");
 
 		return true;
 	}
 
 	private static bool resolveStructure()
 	{
-		Console.WriteLine("...RESOLVING (STRUCTURE)...");
+		Console.WriteLine("...RESOLVING - Structure...");
 
 		foreach (var package in packages)
 		{
@@ -458,7 +464,8 @@ public class Compiler
 
 	private static bool resolveStatements()
 	{
-		Console.WriteLine("...RESOLVING (FUNCTIONS)...");
+		Console.WriteLine();
+		Console.WriteLine("...RESOLVING - Statements...");
 
 		foreach (var package in packages)
 		{
@@ -494,9 +501,9 @@ public class Compiler
 		var buildModules = new List<Module>();
 		foreach (var package in packages)
 		{
-			Console.Write("--- Package '");
+			Console.Write("--- Build Package: ");
 			package.nameToken.write();
-			Console.WriteLine("' ---");
+			//Console.WriteLine("' ---");
 
 			var packagesModules = buildModulesList(package);
 			if (packagesModules == null || packagesModules.Count == 0)
@@ -507,9 +514,10 @@ public class Compiler
 			// Sort used modules.
 			foreach (var module in packagesModules)
 			{
-				Console.Write("--- SORT ");
+				Console.WriteLine();
+				Console.Write("--- Sort Type: ");
 				module.nameToken.write();
-				Console.WriteLine(" ---");
+				//Console.WriteLine(" ---");
 
 				//module.sortUsed_Quick();
 				//module.sortUsed_Insertion();
@@ -527,6 +535,7 @@ public class Compiler
 			if (!useParallel)
 			{
 				// Build all modules in list (single-threaded).
+				Console.WriteLine();
 				Console.WriteLine($"--- Building: Single-Threaded ---");
 				
 				if (writeFiles)
@@ -575,11 +584,12 @@ public class Compiler
 
 		Console.WriteLine("--- Building: Complete! ---");
 
-		if (mainModule != null)
+		if (mainModule == null)
 		{
-			Console.Write("MainModule is ");
-			mainModule.nameToken.write();
-			Console.WriteLine();
+			throw new Error("MainModule is null.");
+			//Console.Write("MainModule is ");
+			//mainModule.nameToken.write();
+			//Console.WriteLine();
 		}
 
 		return true;

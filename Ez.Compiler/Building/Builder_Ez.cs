@@ -3,7 +3,7 @@
 using System;
 using System.IO;
 
-public class Builder_Ez : Builder
+public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBuilder` interface.
 {
 	public Builder_Ez(string cachePath, Module module) : base(cachePath, module)
 	{ }
@@ -40,176 +40,175 @@ public class Builder_Ez : Builder
 		{
 			using (var writer = new StreamWriter(fileStream))
 			{
-				this.writer = writer;
-				this.writeModule(module, 0);
+				this.writeModule(writer, module, 0);
 			}
 		}
 	}
 
 	// ---
 
-	public override void writeComment(string comment, int tabCount)
+	public override void writeComment(StreamWriter writer, string comment, int tabCount)
 	{
-		this.writer.WriteLine();
-		this.writeTabs(tabCount);
-		this.writer.Write("# ");
-		this.writer.Write(comment);
+		writer.WriteLine();
+		this.writeTabs(writer, tabCount);
+		writer.Write("# ");
+		writer.Write(comment);
 	}
 
-	public override void writeStatement(Node node, Context context, int tabCount)
+	public override void writeStatement(StreamWriter writer, Node node, Context context, int tabCount)
 	{
-		this.writeNode(node, context, tabCount);
+		this.writeNode(writer, node, context, tabCount);
 	}
 
 	// ---
 
-	public override void writeDefinition(Definition definition, Context context, int tabCount)
+	public override void writeDefinition(StreamWriter writer, Definition definition, Context context, int tabCount)
 	{
-		if (definition is Assignment assignment) this.writeAssignment(assignment);
-		else if (definition is Scope scope) this.writeScope(scope, context, tabCount);
+		if (definition is Assignment assignment) this.writeAssignment(writer, assignment);
+		else if (definition is Scope scope) this.writeScope(writer, scope, context, tabCount);
 	}
 
-	public override void writeAssignment(Assignment assignment)
+	public override void writeAssignment(StreamWriter writer, Assignment assignment)
 	{
-		this.writer.Write(" = ");
-		this.writeNode(assignment.node, Context.Definition);
+		writer.Write(" = ");
+		this.writeNode(writer, assignment.node, Context.Definition);
 	}
 
-	public override void writeScope(Scope scope, Context context, int tabCount)
+	public override void writeScope(StreamWriter writer, Scope scope, Context context, int tabCount)
 	{
 		if (scope.nodes.Count > 0)
 		{
-			this.writer.Write(" {");
-			this.writeScopeNodes(scope, context, tabCount);
-			this.writer.WriteLine();
-			this.writeTabs(tabCount);
-			this.writer.Write('}');
+			writer.Write(" {");
+			this.writeScopeNodes(writer, scope, context, tabCount);
+			writer.WriteLine();
+			this.writeTabs(writer, tabCount);
+			writer.Write('}');
 		}
 		else
 		{
-			this.writer.Write(" {}");
+			writer.Write(" {}");
 		}
 	}
 
 	// ---
 
-	public override void writeModule(Module module, int tabCount)
+	public override void writeModule(StreamWriter writer, Module module, int tabCount)
 	{
 		if (module.definition is SourceScope scope && scope.sourceFiles.Count > 0)
 		{
 			//this.writeSources(scope, tabCount);
 			foreach (var source in scope.sourceFiles)
 			{
-				this.writeComment(source.name, tabCount);
+				this.writeComment(writer, source.name, tabCount);
 			}
 		}
 
-		this.writer.WriteLine();
-		this.writeTabs(tabCount);
-		this.writer.Write("module ");
-		//if (module.meToken != null) this.writer.Write("me.");
-		this.writeToken(module.nameToken);
+		writer.WriteLine();
+		this.writeTabs(writer, tabCount);
+		writer.Write("module ");
+		//if (module.meToken != null) writer.Write("me.");
+		this.writeToken(writer, module.nameToken);
 
 		if (module.definition != null)
 		{
-			this.writeDefinition(module.definition, Context.Definition, tabCount);
+			this.writeDefinition(writer, module.definition, Context.Definition, tabCount);
 		}
 	}
 
-	public override void writeTypeDefine(TypeDefine typeDef, int tabCount)
+	public override void writeTypeDefine(StreamWriter writer, TypeDefine typeDef, int tabCount)
 	{
-		this.writer.Write("type "); // TODO - Handle different tokens.
+		writer.Write("type "); // TODO - Handle different tokens.
 
-		if (typeDef.meToken != null) this.writer.Write("me.");
-		this.writeToken(typeDef.nameToken);
+		if (typeDef.meToken != null) writer.Write("me.");
+		this.writeToken(writer, typeDef.nameToken);
 
 		//if (typeDef.typeNode != null)
 		//{
-		//	this.writer.Write(' ');
-		//	//this.writer.Write(": ");
+		//	writer.Write(' ');
+		//	//writer.Write(": ");
 		//	this.writeTypeNode(typeDef.typeNode);
 		//}
 
 		if (typeDef.definition != null)
 		{
-			this.writeDefinition(typeDef.definition, Context.Definition, tabCount);
+			this.writeDefinition(writer, typeDef.definition, Context.Definition, tabCount);
 		}
 	}
 
-	public override void writeFuncDefine(FuncDefine funcDef, int tabCount)
+	public override void writeFuncDefine(StreamWriter writer, FuncDefine funcDef, int tabCount)
 	{
-		this.writer.Write("func "); // TODO - Handle different tokens.
+		writer.Write("func "); // TODO - Handle different tokens.
 
-		if (funcDef.meToken != null) this.writer.Write("me.");
-		this.writeToken(funcDef.nameToken);
+		if (funcDef.meToken != null) writer.Write("me.");
+		this.writeToken(writer, funcDef.nameToken);
 
-		this.writer.Write('(');
+		writer.Write('(');
 		if (funcDef.parameters != null)
 		{
 			for (int i = 0; i < funcDef.parameters.Count; ++i)
 			{
-				if (i != 0) this.writer.Write(", ");
-				this.writeParameter(funcDef.parameters[i]);
+				if (i != 0) writer.Write(", ");
+				this.writeParameter(writer, funcDef.parameters[i]);
 			}
 		}
-		this.writer.Write(')');
+		writer.Write(')');
 
 		if (funcDef.typeName != null)
 		{
-			this.writer.Write(' ');
-			//this.writer.Write(": ");
-			this.writeTypeName(funcDef.typeName, Context.Function);
+			writer.Write(' ');
+			//writer.Write(": ");
+			this.writeTypeName(writer, funcDef.typeName, Context.Function);
 		}
 
 		if (funcDef.definition != null)
 		{
-			this.writeDefinition(funcDef.definition, Context.Function, tabCount);
+			this.writeDefinition(writer, funcDef.definition, Context.Function, tabCount);
 		}
 	}
 
-	public override void writeUseDefine(UseDefine useDef, int tabCount)
+	public override void writeUseDefine(StreamWriter writer, UseDefine useDef, int tabCount)
 	{
-		this.writer.Write("use ");
-		if (useDef.definition != null) this.writeNode(useDef.definition, Context.Definition);
+		writer.Write("use ");
+		if (useDef.definition != null) this.writeNode(writer, useDef.definition, Context.Definition);
 	}
 
-	public override void writeVarDefine(VarDefine varDef, Context context, int tabCount)
+	public override void writeVarDefine(StreamWriter writer, VarDefine varDef, Context context, int tabCount)
 	{
-		this.writer.Write("var ");
+		writer.Write("var ");
 
-		if (varDef.meToken != null) this.writer.Write("me.");
-		this.writeToken(varDef.nameToken);
+		if (varDef.meToken != null) writer.Write("me.");
+		this.writeToken(writer, varDef.nameToken);
 
 		if (varDef.typeName != null)
 		{
-			this.writer.Write(' ');
-			//this.writer.Write(": ");
-			this.writeTypeName(varDef.typeName, context);
+			writer.Write(' ');
+			//writer.Write(": ");
+			this.writeTypeName(writer, varDef.typeName, context);
 		}
 
 		if (varDef.assignment != null)
 		{
-			this.writeAssignment(varDef.assignment);
+			this.writeAssignment(writer, varDef.assignment);
 		}
 	}
 
-	public override void writeParameter(Parameter parameter)
+	public override void writeParameter(StreamWriter writer, Parameter parameter)
 	{
-		this.writeToken(parameter.nameToken);
+		this.writeToken(writer, parameter.nameToken);
 
 		if (parameter.typeName != null)
 		{
-			this.writer.Write(' ');
-			//this.writer.Write(": ");
-			this.writeTypeName(parameter.typeName, Context.Parameter);
+			writer.Write(' ');
+			//writer.Write(": ");
+			this.writeTypeName(writer, parameter.typeName, Context.Parameter);
 		}
 	}
 
-	public override void writeName(Name name)
+	public override void writeName(StreamWriter writer, Name name)
 	{
 		if (name.isMe)
 		{
-			this.writer.Write("me");
+			writer.Write("me");
 			return;
 		}
 
@@ -221,109 +220,109 @@ public class Builder_Ez : Builder
 			//}
 			//else
 			{
-				this.writeToken(name.define.nameToken);
+				this.writeToken(writer, name.define.nameToken);
 			}
 		}
 		else
 		{
-			this.writer.Write('`');
-			this.writeToken(name.token);
-			this.writer.Write('`');
+			writer.Write('`');
+			this.writeToken(writer, name.token);
+			writer.Write('`');
 		}
 	}
 
-	public override void writeTypeName(TypeName typeName, Context context)
+	public override void writeTypeName(StreamWriter writer, TypeName typeName, Context context)
 	{
-		this.writeName(typeName);
+		this.writeName(writer, typeName);
 
 		if (typeName.genericArgs != null)
 		{
-			this.writer.Write('[');
+			writer.Write('[');
 			for (int i = 0; i < typeName.genericArgs.Length; ++i)
 			{
-				if (i != 0) this.writer.Write(", ");
+				if (i != 0) writer.Write(", ");
 				var genericTypeName = typeName.genericArgs[i].typeName;
-				if (genericTypeName != null) this.writeTypeName(genericTypeName, context);
+				if (genericTypeName != null) this.writeTypeName(writer, genericTypeName, context);
 			}
-			this.writer.Write(']');
+			writer.Write(']');
 		}
 
 		if (typeName.typeMarkToken != null)
 		{
 			switch (typeName.typeMarkToken?.kind)
 			{
-				case Token.Kind.MultiplyOperator: this.writer.Write("*"); break;
-				case Token.Kind.QuestionMark: this.writer.Write("?"); break;
-				case Token.Kind.ExclamationMark: this.writer.Write("!"); break;
+				case Token.Kind.MultiplyOperator: writer.Write("*"); break;
+				case Token.Kind.QuestionMark: writer.Write("?"); break;
+				case Token.Kind.ExclamationMark: writer.Write("!"); break;
 			}
 		}
 	}
 
-	public override void writeCall(Call call)
+	public override void writeCall(StreamWriter writer, Call call)
 	{
 		//this.writeName(call);
-		this.writeNode(call.node, Context.Function);
+		this.writeNode(writer, call.node, Context.Function);
 
-		this.writer.Write('(');
+		writer.Write('(');
 		if (call.arguments != null)
 		{
 			for (int i = 0; i < call.arguments.Count; ++i)
 			{
-				if (i != 0) this.writer.Write(", ");
-				this.writeNode(call.arguments[i], Context.Function);
+				if (i != 0) writer.Write(", ");
+				this.writeNode(writer, call.arguments[i], Context.Function);
 			}
 		}
-		this.writer.Write(')');
+		writer.Write(')');
 	}
 
-	public override void writeOperator(Operator oper, Context context)
+	public override void writeOperator(StreamWriter writer, Operator oper, Context context)
 	{
-		this.writeNode(oper.nodeA, context);
+		this.writeNode(writer, oper.nodeA, context);
 
-		this.writer.Write(' ');
-		this.writeToken(oper.token);
-		this.writer.Write(' ');
+		writer.Write(' ');
+		this.writeToken(writer, oper.token);
+		writer.Write(' ');
 
-		this.writeNode(oper.nodeB, context);
+		this.writeNode(writer, oper.nodeB, context);
 	}
 
-	public override void writeLiteral(Literal literal)
+	public override void writeLiteral(StreamWriter writer, Literal literal)
 	{
-		this.writeToken(literal.token);
+		this.writeToken(writer, literal.token);
 	}
 
-	public override void writeIfAction(IfAction ifAction, int tabCount)
+	public override void writeIfAction(StreamWriter writer, IfAction ifAction, int tabCount)
 	{
-		this.writer.Write("if ");
+		writer.Write("if ");
 
 		if (ifAction.condition != null)
 		{
-			this.writeNode(ifAction.condition, Context.Function);
+			this.writeNode(writer, ifAction.condition, Context.Function);
 		}
 
-		this.writeScope(ifAction.definition, Context.Function, tabCount);
+		this.writeScope(writer, ifAction.definition, Context.Function, tabCount);
 	}
 
-	public override void writeElseAction(ElseAction elseAction, int tabCount)
+	public override void writeElseAction(StreamWriter writer, ElseAction elseAction, int tabCount)
 	{
-		this.writer.Write("else ");
+		writer.Write("else ");
 
 		if (elseAction.condition != null)
 		{
-			this.writeNode(elseAction.condition, Context.Function);
+			this.writeNode(writer, elseAction.condition, Context.Function);
 		}
 
-		this.writeScope(elseAction.definition, Context.Function, tabCount);
+		this.writeScope(writer, elseAction.definition, Context.Function, tabCount);
 	}
 
-	public override void writeReturnAction(ReturnAction returnAction, int tabCount)
+	public override void writeReturnAction(StreamWriter writer, ReturnAction returnAction, int tabCount)
 	{
-		this.writer.Write("return");
+		writer.Write("return");
 
 		if (returnAction.result != null)
 		{
-			this.writer.Write(' ');
-			this.writeNode(returnAction.result, Context.Function);
+			writer.Write(' ');
+			this.writeNode(writer, returnAction.result, Context.Function);
 		}
 	}
 }

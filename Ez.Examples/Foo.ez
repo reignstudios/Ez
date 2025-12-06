@@ -62,7 +62,7 @@ func main()
 	World.update(123.4)
 	World.update("WORLD UPDATE")
 
-	var v Vector3D = Vector3D(0, 1, 2)
+	var v = Vector3D(0, 1, 2)
 	World.update(v)
 	World.update(Vector3D(2, 4, 8))
 
@@ -73,5 +73,5 @@ func main()
 	IO.print("Person from world:")
 	IO.print(p.name)
 
-	IO.print("!!! Use Extern C Files !!!")
+	IO.print("!!! 7UP !!!")
 }

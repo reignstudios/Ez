@@ -55,58 +55,58 @@ public static class Builder_C_GCC
 		var sourcePath = Builder_C.pathToSource(cachePath, module);
 		var objectPath = Builder_C.pathToObject(cachePath, module);
 
-		try
+		//try
+		//{
+		// Start the process.
+		using (var process = new Process())
 		{
-			// Start the process.
-			using (var process = new Process())
+			process.StartInfo = new ProcessStartInfo
 			{
-				process.StartInfo = new ProcessStartInfo
-				{
-					FileName = "gcc",
-					Arguments = $"{C23}{arguments} {sourcePath} -c -o {objectPath}",
-					UseShellExecute = false, // Required for redirecting output.
-					RedirectStandardOutput = true, // Capture the output.
-					RedirectStandardError = true,  // Capture errors.
-					CreateNoWindow = true // Don't show command window.
-				};
+				FileName = "gcc",
+				Arguments = $"{C23}{arguments} {sourcePath} -c -o {objectPath}",
+				UseShellExecute = false, // Required for redirecting output.
+				RedirectStandardOutput = true, // Capture the output.
+				RedirectStandardError = true,  // Capture errors.
+				CreateNoWindow = true // Don't show command window.
+			};
 
-				// Event handlers for output (async reading).
-				process.OutputDataReceived += (sender, e) =>
+			// Event handlers for output (async reading).
+			process.OutputDataReceived += (sender, e) =>
+			{
+				if (e.Data != null)
 				{
-					if (e.Data != null)
-					{
-						Console.WriteLine(e.Data);
-					}
-				};
-				process.ErrorDataReceived += (sender, e) =>
-				{
-					if (e.Data != null)
-					{
-						throw new Compiler.Error(e.Data);
-					}
-				};
-
-				// Start process and begin reading output.
-				process.Start();
-				process.BeginOutputReadLine();
-				process.BeginErrorReadLine();
-				process.WaitForExit();
-
-				// Check exit code (0 typically means success).
-				if (process.ExitCode != 0)
-				{
-					throw new Compiler.Error($"GCC - Build \"{sourcePath}\": FAILURE");
+					Console.WriteLine(e.Data);
 				}
+			};
+			//process.ErrorDataReceived += (sender, e) =>
+			//{
+			//	if (e.Data != null)
+			//	{
+			//		throw new Compiler.Error(e.Data);
+			//	}
+			//};
 
-				Console.Write("GCC - Build SUCCESS: \"");
-				Console.Write(sourcePath);
-				Console.WriteLine("\"");
+			// Start process and begin reading output.
+			process.Start();
+			process.BeginOutputReadLine();
+			process.BeginErrorReadLine();
+			process.WaitForExit();
+
+			// Check exit code (0 typically means success).
+			if (process.ExitCode != 0)
+			{
+				throw new Compiler.Error($"GCC - Build \"{sourcePath}\": FAILURE");
 			}
+
+			Console.Write("GCC - Build SUCCESS: \"");
+			Console.Write(sourcePath);
+			Console.WriteLine("\"");
 		}
-		catch (Exception ex)
-		{
-			throw new Compiler.Error($"GCC - Build \"{sourcePath}\": {ex.Message}");
-		}
+		//}
+		//catch (Exception ex)
+		//{
+		//	throw new Compiler.Error($"GCC - Build \"{sourcePath}\":\n {ex.Message}");
+		//}
 	}
 
 	public static void linkModulesToExecutable(string cachePath, string outputPath, List<Module> modules, BuildMode mode)
@@ -134,56 +134,56 @@ public static class Builder_C_GCC
 			default: arguments = ""; break;
 		}
 
-		try
+		//try
+		//{
+		// Start the process.
+		using (var process = new Process())
 		{
-			// Start the process.
-			using (var process = new Process())
+			process.StartInfo = new ProcessStartInfo
 			{
-				process.StartInfo = new ProcessStartInfo
-				{
-					FileName = "gcc",
-					Arguments = $"{C23}{arguments} {linkPaths} -o {outputPath}",
-					UseShellExecute = false, // Required for redirecting output.
-					RedirectStandardOutput = true, // Capture the output.
-					RedirectStandardError = true,  // Capture errors.
-					CreateNoWindow = true // Don't show command window.
-				};
+				FileName = "gcc",
+				Arguments = $"{C23}{arguments} {linkPaths} -o {outputPath}",
+				UseShellExecute = false, // Required for redirecting output.
+				RedirectStandardOutput = true, // Capture the output.
+				RedirectStandardError = true,  // Capture errors.
+				CreateNoWindow = true // Don't show command window.
+			};
 
-				// Event handlers for output (async reading).
-				process.OutputDataReceived += (sender, e) =>
+			// Event handlers for output (async reading).
+			process.OutputDataReceived += (sender, e) =>
+			{
+				if (e.Data != null)
 				{
-					if (e.Data != null)
-					{
-						//Console.WriteLine("GCC - Link Output:");
-						Console.WriteLine(e.Data);
-					}
-				};
-				process.ErrorDataReceived += (sender, e) =>
-				{
-					if (e.Data != null)
-					{
-						throw new Compiler.Error(e.Data);
-					}
-				};
-
-				// Start process and begin reading output.
-				process.Start();
-				process.BeginOutputReadLine();
-				process.BeginErrorReadLine();
-				process.WaitForExit();
-
-				// Check exit code (0 typically means success).
-				if (process.ExitCode != 0)
-				{
-					throw new Compiler.Error("GCC - Link FAILURE");
+					//Console.WriteLine("GCC - Link Output:");
+					Console.WriteLine(e.Data);
 				}
+			};
+			//process.ErrorDataReceived += (sender, e) =>
+			//{
+			//	if (e.Data != null)
+			//	{
+			//		throw new Compiler.Error(e.Data);
+			//	}
+			//};
 
-				Console.WriteLine("GCC - Link SUCCESS");
+			// Start process and begin reading output.
+			process.Start();
+			process.BeginOutputReadLine();
+			process.BeginErrorReadLine();
+			process.WaitForExit();
+
+			// Check exit code (0 typically means success).
+			if (process.ExitCode != 0)
+			{
+				throw new Compiler.Error("GCC - Link FAILURE");
 			}
+
+			Console.WriteLine("GCC - Link SUCCESS");
 		}
-		catch (Exception ex)
-		{
-			throw new Compiler.Error($"GCC - Link: {ex.Message}");
-		}
+		//}
+		//catch (Exception ex)
+		//{
+		//	throw new Compiler.Error($"GCC - Link:\n {ex.Message}");
+		//}
 	}
 }

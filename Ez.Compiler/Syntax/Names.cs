@@ -35,8 +35,8 @@ public class Name : Node
 
 	protected void resolveDefine(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
 	{
-		this.token.write();
-		Console.WriteLine();
+		//this.token.write();
+		//Console.WriteLine();
 
 		if (ownModule == null)
 		{
@@ -286,21 +286,14 @@ public class TypeName : Name
 
 	public static TypeName? fromTypeNode(Node? typeNode)
 	{
-		if (typeNode == null)
-		{
-			return null;
-		}
-
-		if (typeNode is TypeName typeName)
-		{
-			return typeName;
-		}
+		if (typeNode == null) return null;
+		if (typeNode is TypeName typeName) return typeName;
 
 		if (typeNode is Operator typeOper)
 		{
 			if (typeOper.token.kind != Token.Kind.DotOperator)
 			{
-				throw new Compiler.Error("Failed to get TypedNode's typeName: Invalid operator.");
+				throw new Compiler.Error("Failed to get TypeName from TypeNode: Invalid operator.");
 			}
 
 			if (typeOper.nodeB is TypeName operNodeBTypeName)
@@ -309,6 +302,20 @@ public class TypeName : Name
 			}
 
 			return null;
+		}
+
+		throw new Compiler.Error("Failed to get TypeName from TypeNode.");
+	}
+
+	public static TypeName? fromAssignment(Node? assignment)
+	{
+		if (assignment == null) return null;
+		if (assignment is TypeName typeName) return typeName;
+		if (assignment is Operator oper) return fromAssignment(oper.nodeB); // TODO: Treat operator as Call once operator overloading works.
+		if (assignment is Call call)
+		{
+			if (call.funcDefine == null) return null;
+			return call.funcDefine.typeName;
 		}
 
 		throw new Compiler.Error("Failed to get TypedNode's typeName.");
