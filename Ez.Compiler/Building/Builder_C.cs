@@ -528,8 +528,13 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			writer.Write(';'); // NOTE: Don't write definition in header.
 		}
-		else if (funcDef.definition != null)
+		else
 		{
+			if (funcDef.definition == null)
+			{
+				throw new Compiler.Error($"Function has no definition: {funcDef.nameToken.toError()}");
+			}
+
 			this.writeDefinition(writer, funcDef.definition, Context.Function, tabCount);
 		}
 	}
@@ -637,12 +642,14 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 		if (varDef.meToken != null)
 		{
+			writer.Write('_');
 			this.writeToken(writer, varDef.nameToken);
 		}
 		else
 		{
 			if (varDef.ownDefine is FuncDefine)
 			{
+				writer.Write('_');
 				this.writeToken(writer, varDef.nameToken);
 			}
 			else
@@ -667,6 +674,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			writer.Write(' ');
 		}
 
+		writer.Write('_');
 		this.writeToken(writer, parameter.nameToken);
 	}
 
@@ -687,10 +695,11 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 		if (name.define == null)
 		{
-			writer.Write('`');
-			this.writeToken(writer, name.token);
-			writer.Write('`');
-			return;
+			throw new Compiler.Error($"Name's define is null: {name.token.toError()}");
+			//writer.Write('`');
+			//this.writeToken(writer, name.token);
+			//writer.Write('`');
+			//return;
 		}
 
 		if (!nameOnly)
@@ -707,12 +716,18 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			if (!nameVarDefine.isGlobal())
 			{
+				writer.Write('_');
 				this.writeToken(writer, name.define.nameToken);
 			}
 			else
 			{
 				this.writePath(writer, nameVarDefine);
 			}
+		}
+		else if (name.define is Parameter nameParamDefine)
+		{
+			writer.Write('_');
+			this.writeToken(writer, name.define.nameToken);
 		}
 		else if (name.define is FuncDefine nameFuncDefine)
 		{
@@ -729,7 +744,9 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 		else
 		{
-			this.writeToken(writer, name.define.nameToken);
+			//writer.Write('_');
+			//this.writeToken(writer, name.define.nameToken);
+			throw new Compiler.Error($"Name's define is unknown: {name.token.toError()}");
 		}
 	}
 

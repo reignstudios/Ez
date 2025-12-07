@@ -35,11 +35,12 @@ struct Years @extern("float") # TODO: Alias of `Num`
 #struct Hours {}
 #struct Days {}
 
-object List#[T]
+object List#[Item]
 {
 	var me.count Int
 	var me.capacity Int
 	var me.items Pointer
+	#var me.items[] Item
 }
 
 #object Chain

@@ -48,6 +48,10 @@ module World
 
 func main()
 {
+	var int C.Int
+	var flt C.Float
+	var dbl C.Double
+
 	var nums List[Int]
 	var names List[Text]
 
@@ -66,12 +70,12 @@ func main()
 	World.update(v)
 	World.update(Vector3D(2, 4, 8))
 
-	var l Laptop = Laptop(100)
+	var l = Laptop(100)
 	IO.write("Laptop from world: %f\n", l.weight)
 	
-	var p Person = World.update(l)
+	var p = World.update(l)
 	IO.print("Person from world:")
 	IO.print(p.name)
 
-	IO.print("!!! 7UP !!!")
+	IO.print("!!! ENCODED !!!")
 }

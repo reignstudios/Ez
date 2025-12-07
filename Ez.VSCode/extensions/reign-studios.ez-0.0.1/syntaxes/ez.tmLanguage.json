@@ -85,7 +85,7 @@
 
 		"TypeDefs": {
 			"comment": "Type Definitions.",
-			"match": "\\b(aspect|enum|entity|inline|module|object|record|struct)\\s+(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([A-Z]\\w*)\\b",
+			"match": "\\b(aspect|enum|entity|inline|module|object|record|struct|trait)\\s+(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([A-Z]\\w*)\\b",
 			"captures": {
 				"1": { "name": "keyword.other.ez" },
 				"2": { "name": "support.variable.ez" },

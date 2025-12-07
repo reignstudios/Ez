@@ -54,13 +54,13 @@ public class Name : Node
 		{
 			case Token.Kind.MeKeyword:
 				this.define = searchScope.findMeDefine();
-				if (this.define == null) throw new Compiler.Error("Failed to resolve Name: Can't find me token");
+				//if (this.define == null) throw new Compiler.Error($"Failed to resolve Name: Can't find me token  {this.token.toError()}");
 				break;
 
 			case Token.Kind.LowerCaseWord:
 			case Token.Kind.UpperCaseWord:
 				this.define = searchScope.findNameDefine(this, context, caller);
-				if (this.define == null) throw new Compiler.Error("Failed to resolve Name: Can't find name token");
+				//if (this.define == null) throw new Compiler.Error($"Failed to resolve Name: Can't find name token {this.token.toError()}");
 				break;
 
 			default:
@@ -262,8 +262,8 @@ public class TypeName : Name
 		this.resolveDefine(ownModule, ownScope, null, null);
 		this.typeDefine = TypeDefine.fromTypeName(this);
 
-		// Resolve name structure.
-		base.resolveStructure(ownModule, ownScope);
+		//// Resolve name structure.
+		//base.resolveStructure(ownModule, ownScope);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)

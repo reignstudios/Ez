@@ -16,5 +16,3 @@ struct ULInt @extern("unsigned long int")
 struct Float @extern("float")
 struct Double @extern("double")
 struct LDouble @extern("long double")
-
-func test() {}

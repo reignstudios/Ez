@@ -10,6 +10,7 @@ using System.Collections.Generic;
 public class Compiler
 {
 	public static List<Package> packages = new List<Package>();
+	public static Package? mainPackage; // !
 	public static Module? mainModule; // !
 
 	private static string workingPath = "";
@@ -172,143 +173,103 @@ public class Compiler
 
 	public static void addPackage(string path)
 	{
-		try
+		//try
+		//{
+
+		Console.WriteLine();
+		Console.WriteLine("...PACKAGE...");
+		Console.WriteLine(path);
+
+		//bool isPathDirectory;
+		//string pathDirectory;
+		//if (Directory.Exists(path))
+		//{
+		//	isPathDirectory = true;
+		//	pathDirectory = path;
+		//	Console.WriteLine("Path is a directory.");
+		//}
+		//else if (File.Exists(path))
+		//{
+		//	var directory = Path.GetDirectoryName(path);
+		//	if (directory == null)
+		//	{
+		//		Console.WriteLine("ERROR - Invalid path directory.");
+		//		return;
+		//	}
+
+		//	isPathDirectory = false;
+		//	pathDirectory = directory;
+		//	Console.WriteLine("Path is a file.");
+		//}
+		//else
+		//{
+		//	Console.WriteLine($"ERROR - Path does not exist.");
+		//	return; // End compilation.
+		//}
+
+		if (!Directory.Exists(path))
 		{
-			Console.WriteLine();
-			Console.WriteLine("...PACKAGE...");
-			Console.WriteLine(path);
+			throw new Error("Failed to add package: Path must be a directory.");
+		}
 
-			//bool isPathDirectory;
-			//string pathDirectory;
-			//if (Directory.Exists(path))
-			//{
-			//	isPathDirectory = true;
-			//	pathDirectory = path;
-			//	Console.WriteLine("Path is a directory.");
-			//}
-			//else if (File.Exists(path))
-			//{
-			//	var directory = Path.GetDirectoryName(path);
-			//	if (directory == null)
-			//	{
-			//		Console.WriteLine("ERROR - Invalid path directory.");
-			//		return;
-			//	}
+		var pathDirectory = path; // HACK TODO: Remove once we know this is the right direction!
+		Console.WriteLine("----------");
 
-			//	isPathDirectory = false;
-			//	pathDirectory = directory;
-			//	Console.WriteLine("Path is a file.");
-			//}
-			//else
-			//{
-			//	Console.WriteLine($"ERROR - Path does not exist.");
-			//	return; // End compilation.
-			//}
+		var pathName = Path.GetFileNameWithoutExtension(path);
+		if (string.IsNullOrEmpty(pathName))
+		{
+			throw new Error("Failed to add package: Path name is invalid.");
+		}
 
-			if (!Directory.Exists(path))
-			{
-				throw new Error("Failed to add package: Path must be a directory.");
-			}
+		var packageNameToken = newNameSourceToken(pathName);
+		var packageKeyToken = newNameSourceToken("package");
 
-			var pathDirectory = path; // HACK TODO: Remove once we know this is the right direction!
+		var package = new Package(packageKeyToken, packageNameToken, path);
+		package.setDefinition(new Scope());
+
+		var packageFileNames = getEzFiles(pathDirectory);
+		var packageModuleNames = new List<string>(packageFileNames);
+
+		for (int i = 0; i < packageFileNames.Length; i++)
+		{
+			var relativePath = Path.GetRelativePath(pathDirectory, packageFileNames[i]);
+			packageModuleNames[i] = Path.ChangeExtension(relativePath, null).Replace('.', Path.DirectorySeparatorChar); // Remove `.ez`	but keep full path.
+			Console.WriteLine($":: {packageModuleNames[i]}");
+			Console.WriteLine($".. {relativePath}");
 			Console.WriteLine("----------");
-
-			var pathName = Path.GetFileNameWithoutExtension(path);
-			if (string.IsNullOrEmpty(pathName))
-			{
-				throw new Error("Failed to add package: Path name is invalid.");
-			}
-
-			var packageNameToken = newNameSourceToken(pathName);
-			var packageKeyToken = newNameSourceToken("package");
-
-			var package = new Package(packageKeyToken, packageNameToken, path);
-			package.setDefinition(new Scope());
-
-			var packageFileNames = getEzFiles(pathDirectory);
-			var packageModuleNames = new List<string>(packageFileNames);
-
-			for (int i = 0; i < packageFileNames.Length; i++)
-			{
-				var relativePath = Path.GetRelativePath(pathDirectory, packageFileNames[i]);
-				packageModuleNames[i] = Path.ChangeExtension(relativePath, null).Replace('.', Path.DirectorySeparatorChar); // Remove `.ez`	but keep full path.
-				Console.WriteLine($":: {packageModuleNames[i]}");
-				Console.WriteLine($".. {relativePath}");
-				Console.WriteLine("----------");
-			}
-
-			//if (isPathDirectory)
-			//{
-			//	package.setDefinition(new Scope());
-			//}
-			//else
-			//{
-			//	package.setDefinition(new SourceScope());
-			//	//loadModuleSourceFiles(module, path);
-			//}
-
-			for (int i = 0; i < packageFileNames.Length; i++)
-			{
-				var pathSegments = packageModuleNames[i].Split(Path.DirectorySeparatorChar);
-				loadSourceFilesRecursive(package, packageFileNames[i], pathSegments, 0);
-			}
-
-			packages.Add(package);
 		}
-		catch (Exception ex)
+
+		//if (isPathDirectory)
+		//{
+		//	package.setDefinition(new Scope());
+		//}
+		//else
+		//{
+		//	package.setDefinition(new SourceScope());
+		//	//loadModuleSourceFiles(module, path);
+		//}
+
+		for (int i = 0; i < packageFileNames.Length; i++)
 		{
-			throw new Error($"Exception: {ex.Message}");
+			var pathSegments = packageModuleNames[i].Split(Path.DirectorySeparatorChar);
+			loadSourceFilesRecursive(package, package, packageFileNames[i], pathSegments, 0);
 		}
+
+		packages.Add(package);
+
+		//}
+		//catch (Exception ex)
+		//{
+		//	throw new Error(ex.Message);
+		//}
 	}
 
-	public static void findEzTypes(Package package)
-	{
-		var ezModule = package.findModule("Ez");
-		literalType_Integer = ezModule.findTypeDefine("Integer");
-		literalType_Number = ezModule.findTypeDefine("Number");
-		literalType_Text = ezModule.findTypeDefine("Text");
-	}
-
-	public static void findMain(string mainName)
-	{
-		var workingPackage = packages[packages.Count - 1];
-		if (workingPackage.definition is Scope moduleScope && moduleScope.modules != null)
-		{
-			foreach (var module in moduleScope.modules)
-			{
-				//Console.Write("FIND MAIN: '");
-				//module.nameToken.write();
-				//Console.Write("' - '");
-				//Console.Write(mainName);
-				//Console.WriteLine("'");
-
-				if (module.nameToken.isText(mainName))
-				{
-					//Console.WriteLine("FOUND!");
-					mainModule = module;
-				}
-			}
-		}
-	}
-
-	private static Token newNameSourceToken(string name)
-	{
-		var moduleNameSource = new Source(name);
-		var moduleNameToken = new Token(moduleNameSource);
-		moduleNameToken.kind = Token.Kind.UpperCaseWord; // TODO: Detect lower-case/upper-case.
-		moduleNameToken.last = name.Length;
-		return moduleNameToken;
-	}
-
-	private static void loadSourceFilesRecursive(Module ownModule, string path, string[] pathSegments, int pathSegmentIndex)
+	private static void loadSourceFilesRecursive(Package ownPackage, Module ownModule, string path, string[] pathSegments, int pathSegmentIndex)
 	{
 		// Recursively find and create Module definitions per path.
 
 		var ownScope = ownModule.definition as Scope;
-		if (ownScope == null)
-		{
-			throw new Error("loadSourceFilesRecursive: Definition is NOT a scope.");
-		}
+		if (ownScope == null) throw new Error("loadSourceFilesRecursive: Definition is NOT a scope.");
 
 		// Find or create the module for this segment.
 		var moduleName = pathSegments[pathSegmentIndex].Split('-')[0]; // Namespace by filename text BEFORE hypen.
@@ -317,7 +278,7 @@ public class Compiler
 		{
 			var moduleNameToken = newNameSourceToken(moduleName);
 			var moduleKeyToken = newNameSourceToken("module");
-			module = new Module(ownModule, ownModule, ownScope, moduleKeyToken, null, moduleNameToken, null, null);
+			module = new Module(ownPackage, ownModule, ownModule, ownScope, moduleKeyToken, null, moduleNameToken, null, null);
 			module.setDefinition(new SourceScope());
 			ownScope.addNode(module);
 		}
@@ -331,7 +292,7 @@ public class Compiler
 		else
 		{
 			// Recursively process the next segment.
-			loadSourceFilesRecursive(module, path, pathSegments, nextSegmentIndex);
+			loadSourceFilesRecursive(ownPackage, module, path, pathSegments, nextSegmentIndex);
 		}
 	}
 
@@ -359,9 +320,50 @@ public class Compiler
 		moduleScope.addSource(moduleSource);
 	}
 
+	public static void findEzTypes(Package package)
+	{
+		var ezModule = package.findModule("Ez");
+		literalType_Integer = ezModule.findTypeDefine("Integer");
+		literalType_Number = ezModule.findTypeDefine("Number");
+		literalType_Text = ezModule.findTypeDefine("Text");
+	}
+
+	public static void findMain(string mainName)
+	{
+		var workingPackage = packages[packages.Count - 1];
+		if (workingPackage.definition is Scope packageScope && packageScope.modules != null)
+		{
+			foreach (var module in packageScope.modules)
+			{
+				//Console.Write("FIND MAIN: '");
+				//module.nameToken.write();
+				//Console.Write("' - '");
+				//Console.Write(mainName);
+				//Console.WriteLine("'");
+
+				if (module.nameToken.isText(mainName))
+				{
+					//Console.WriteLine("FOUND!");
+					mainModule = module;
+					mainPackage = module.ownPackage;
+					return;
+				}
+			}
+		}
+	}
+
+	private static Token newNameSourceToken(string name)
+	{
+		var moduleNameSource = new Source(name);
+		var moduleNameToken = new Token(moduleNameSource);
+		moduleNameToken.kind = Token.Kind.UpperCaseWord; // TODO: Detect lower-case/upper-case.
+		moduleNameToken.last = name.Length;
+		return moduleNameToken;
+	}
+
 	// ---
 
-	public static bool parse()
+	public static void parse()
 	{
 		stage = Stage.Parse;
 
@@ -370,15 +372,13 @@ public class Compiler
 
 		foreach (var package in packages)
 		{
-			if (!parseModulesRecursive(package)) return false;
+			parseModulesRecursive(package, package);
 		}
 
 		//Console.WriteLine("---");
-
-		return true;
 	}
 
-	private static bool parseModulesRecursive(Module module)
+	private static void parseModulesRecursive(Module module, Package package)
 	{
 		// Write module names.
 		if (module is Package)
@@ -389,7 +389,7 @@ public class Compiler
 		}
 		else
 		{
-			Console.Write("  ");
+			Console.Write("  Module: ");
 			Console.WriteLine(module.textPath());
 		}
 
@@ -403,7 +403,7 @@ public class Compiler
 					//Console.Write("- ");
 					//Console.WriteLine(source.path);
 
-					var parser = new Parser(source);
+					var parser = new Parser(package, source);
 					while (!parser.isDone)
 					{
 						var node = parser.parseNode(module, module, moduleScope);
@@ -417,7 +417,7 @@ public class Compiler
 			{
 				foreach (var m in moduleScope.modules)
 				{
-					parseModulesRecursive(m);
+					parseModulesRecursive(m, package);
 				}
 			}
 		}
@@ -425,28 +425,25 @@ public class Compiler
 		{
 			throw new Error($"Failed to parse Module '{module.nameToken.toError()}': Invalid definition.");
 		}
-
-		return true;
 	}
 
 	// ---
 
-	public static bool resolve()
+	//public static void resolve()
+	//{
+	//	stage = Stage.Resolve;
+
+	//	resolveStructure();
+	//	resolveStatements();
+		
+	//	//Console.WriteLine("---");
+	//}
+
+	public static void resolveStructure()
 	{
 		stage = Stage.Resolve;
 
 		Console.WriteLine();
-
-		if (!resolveStructure()) return false;
-		if (!resolveStatements()) return false;
-		
-		//Console.WriteLine("---");
-
-		return true;
-	}
-
-	private static bool resolveStructure()
-	{
 		Console.WriteLine("...RESOLVING - Structure...");
 
 		foreach (var package in packages)
@@ -458,12 +455,12 @@ public class Compiler
 
 			package.resolveStructure(package, packageScope);
 		}
-
-		return true;
 	}
 
-	private static bool resolveStatements()
+	public static void resolveStatements()
 	{
+		stage = Stage.Resolve;
+
 		Console.WriteLine();
 		Console.WriteLine("...RESOLVING - Statements...");
 
@@ -476,23 +473,29 @@ public class Compiler
 
 			package.resolveStatements(package, packageScope, null, null);
 		}
-
-		return true;
 	}
 
 	// ---
 
-	public static bool build(Language language, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel)
+	public static void build(Language language, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel)
 	{
 		stage = Stage.Build;
+
+		if (mainModule == null)
+		{
+			throw new Error("MainModule is null.");
+		}
 
 		if (!writeFiles && !buildFiles)
 		{
 			Console.WriteLine("--- Build Skipped ---");
-			return true;
+			return;
 		}
 
 		Console.WriteLine($"--- Build to {language} ---");
+
+		// Force main module to compile.
+		mainModule.needsBuild = true;
 
 		// Setup cache directory path for language.
 		var cachePath = setupLanguageCachePath(language); // TODO: Handle per-module in the future.
@@ -508,14 +511,15 @@ public class Compiler
 			var packagesModules = buildModulesList(package);
 			if (packagesModules == null || packagesModules.Count == 0)
 			{
-				throw new Error("Failed to build package: No modules.");
+				continue;
+				//throw new Error("Failed to build package: No modules.");
 			}
 
 			// Sort used modules.
 			foreach (var module in packagesModules)
 			{
 				Console.WriteLine();
-				Console.Write("--- Sort Type: ");
+				Console.Write("--- Sort Module: ");
 				module.nameToken.write();
 				//Console.WriteLine(" ---");
 
@@ -583,16 +587,6 @@ public class Compiler
 		}
 
 		Console.WriteLine("--- Building: Complete! ---");
-
-		if (mainModule == null)
-		{
-			throw new Error("MainModule is null.");
-			//Console.Write("MainModule is ");
-			//mainModule.nameToken.write();
-			//Console.WriteLine();
-		}
-
-		return true;
 	}
 
 	private static List<Module>? buildModulesList(Module module)
@@ -604,11 +598,11 @@ public class Compiler
 
 		// NOTE: Only write module if it has MORE than ZERO nodes.
 		// NOTE: Only write module if it has MORE than just interenal modules (which will be output to their own files).
-		if (moduleScope.nodes.Count > 0 && (
-			moduleScope.modules == null ?
-				(moduleScope.nodes.Count != 0) :
-				(moduleScope.nodes.Count != moduleScope.modules.Count)
-			))
+		//if (moduleScope.nodes.Count > 0 && (
+		//	moduleScope.modules == null ?
+		//		(moduleScope.nodes.Count != 0) :
+		//		(moduleScope.nodes.Count != moduleScope.modules.Count)
+		//	))
 		{
 			if (module.needsBuild) modules.Add(module);
 		}

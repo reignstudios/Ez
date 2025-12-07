@@ -24,13 +24,16 @@ static class Program
 		Console.WriteLine("   -LLVM      Build via LLVM.");
 		Console.WriteLine();
 		Console.WriteLine("  Building:");
+		Console.WriteLine("   -O0        Compile with -O0 flag.");
 		Console.WriteLine("   -O1        Compile with -O1 flag.");
 		Console.WriteLine("   -O2        Compile with -O2 flag.");
 		Console.WriteLine("   -O3        Compile with -O3 flag.");
+		Console.WriteLine("   -OF        Compile with -Ofast flag.");
+		Console.WriteLine();
+		Console.WriteLine("   -Debug     Compile for debugging.");
+		Console.WriteLine("   -Bench     Compile for benchmarking -- TODO!");
 		Console.WriteLine();
 		Console.WriteLine("   -Run       Run program after.");
-		Console.WriteLine("   -Fast      Compile for benchmark.");
-		Console.WriteLine("   -Debug     Compile for debugging.");
 		Console.WriteLine("   -Parallel  Compile via multi-threading.");
 		Console.WriteLine();
 		Console.WriteLine("  Debugging:");
@@ -99,10 +102,11 @@ static class Program
 				case "-C": mainModuleLang = Compiler.Language.C; break;
 				case "-Ez": mainModuleLang = Compiler.Language.Ez; break;
 
+				case "-O0": buildMode = BuildMode.O0; break;
 				case "-O1": buildMode = BuildMode.O1; break;
 				case "-O2": buildMode = BuildMode.O2; break;
 				case "-O3": buildMode = BuildMode.O3; break;
-				case "-Fast": buildMode = BuildMode.Fast; break;
+				case "-OF": buildMode = BuildMode.OF; break;
 				case "-Debug": buildMode = BuildMode.Debug; break;
 
 				case "-NoWrite": writeFiles = false; break;
@@ -174,7 +178,8 @@ static class Program
 		}
 
 		// HACK TODO: Add paths Envronment Vars and .ini Ez files.
-		var ezLibraryDir = Path.Combine(workingDir, "..", "Ez.Library");
+		//var ezLibraryDir = Path.Combine(workingDir, "..", "..", "Ez.Library");
+		var ezLibraryDir = Environment.GetEnvironmentVariable("EZLIB", EnvironmentVariableTarget.User);
 		if (ezLibraryDir == null)
 		{
 			throw new Exception("ERROR - Failed to get Ez library directory.");
@@ -190,18 +195,21 @@ static class Program
 		Compiler.addPackage(workingDir);
 
 		//Compiler.compile();
-		if (!Compiler.parse()) return;
+		Compiler.parse();
 
 		if (!parseOnly)
 		{
 			Compiler.findEzTypes(Compiler.packages[0]); // NOTE: Assume Ez if first package for now.
-			if (!Compiler.resolve()) return;
+			Compiler.findMain(mainModuleName);
 
-			if (mainModuleName != null)
+			Compiler.resolveStructure();
+			Compiler.resolveStatements();
+
+			Compiler.build(mainModuleLang, buildMode, writeFiles, buildFiles, useParallel);
+
+			if (runProgram)
 			{
-				Compiler.findMain(mainModuleName);
-				if (!Compiler.build(mainModuleLang, buildMode, writeFiles, buildFiles, useParallel)) return;
-				if (runProgram) Compiler.run();
+				Compiler.run();
 			}
 		}
 	}

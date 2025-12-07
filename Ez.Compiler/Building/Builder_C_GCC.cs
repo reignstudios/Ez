@@ -8,12 +8,10 @@ using System.Collections.Generic;
 public enum BuildMode
 {
 	Default,
-	
-	O1,
-	O2,
-	O3,
-
-	Fast,
+	O0, O1, O2, O3, OF,
+	//Native,
+	//NoFrame
+	//NoExcept
 	Debug
 }
 
@@ -24,10 +22,11 @@ public static class Builder_C_GCC
 	private static readonly string C17 = "-std=c17 -pedantic";
 	private static readonly string C23 = "-std=c23 -pedantic";
 
+	private static readonly string O0Args = " -s -O0 -flto";
 	private static readonly string O1Args = " -s -O1 -flto";
 	private static readonly string O2Args = " -s -O2 -flto";
 	private static readonly string O3Args = " -s -O3 -flto";
-	private static readonly string FastArgs = " -s -Ofast -flto -march=native -fomit-frame-pointer -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables";
+	private static readonly string OFArgs = " -s -Ofast -flto -march=native -fomit-frame-pointer -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables";
 	private static readonly string DebugArgs = " -Og";
 
 	// NOTE - Look into the follow GCC args for Fast mode:
@@ -44,10 +43,11 @@ public static class Builder_C_GCC
 		switch (mode)
 		{
 			//case BuildMode.Default: arguments = ""; break;
+			case BuildMode.O0: arguments = O0Args; break;
 			case BuildMode.O1: arguments = O1Args; break;
 			case BuildMode.O2: arguments = O2Args; break;
 			case BuildMode.O3: arguments = O3Args; break;
-			case BuildMode.Fast: arguments = FastArgs; break;
+			case BuildMode.OF: arguments = OFArgs; break;
 			case BuildMode.Debug: arguments = DebugArgs; break;
 			default: arguments = ""; break;
 		}
@@ -78,13 +78,13 @@ public static class Builder_C_GCC
 					Console.WriteLine(e.Data);
 				}
 			};
-			//process.ErrorDataReceived += (sender, e) =>
-			//{
-			//	if (e.Data != null)
-			//	{
-			//		throw new Compiler.Error(e.Data);
-			//	}
-			//};
+			process.ErrorDataReceived += (sender, e) =>
+			{
+				if (e.Data != null)
+				{
+					throw new Compiler.Error(e.Data);
+				}
+			};
 
 			// Start process and begin reading output.
 			process.Start();
@@ -126,10 +126,11 @@ public static class Builder_C_GCC
 		switch (mode)
 		{
 			//case BuildMode.Default: arguments = ""; break;
+			case BuildMode.O0: arguments = O0Args; break;
 			case BuildMode.O1: arguments = O1Args; break;
 			case BuildMode.O2: arguments = O2Args; break;
 			case BuildMode.O3: arguments = O3Args; break;
-			case BuildMode.Fast: arguments = FastArgs; break;
+			case BuildMode.OF: arguments = OFArgs; break;
 			case BuildMode.Debug: arguments = DebugArgs; break;
 			default: arguments = ""; break;
 		}
@@ -158,13 +159,13 @@ public static class Builder_C_GCC
 					Console.WriteLine(e.Data);
 				}
 			};
-			//process.ErrorDataReceived += (sender, e) =>
-			//{
-			//	if (e.Data != null)
-			//	{
-			//		throw new Compiler.Error(e.Data);
-			//	}
-			//};
+			process.ErrorDataReceived += (sender, e) =>
+			{
+				if (e.Data != null)
+				{
+					throw new Compiler.Error(e.Data);
+				}
+			};
 
 			// Start process and begin reading output.
 			process.Start();

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 
 public struct Parser
 {
+	public Package package;
 	public SourceFile source; // !
 	public Token token;
 
@@ -13,8 +14,9 @@ public struct Parser
 
 	public bool isDone { get; private set; }
 	
-	public Parser(SourceFile source)
+	public Parser(Package package, SourceFile source)
 	{
+		this.package = package;
 		this.source = source;
 		this.token = new Token(source);
 		this.line = 1;
@@ -786,7 +788,7 @@ public struct Parser
 		this.readNextToken();
 
 		var typeAttrs = this.parseAttributes();
-		var module = new Module(ownModule, ownDefine, ownScope, keyToken, null, nameToken, null, typeAttrs);
+		var module = new Module(this.package, ownModule, ownDefine, ownScope, keyToken, null, nameToken, null, typeAttrs);
 		//var module = (existingModule != null) ? existingModule : new Module(ownModule, ownDefine, scope, keyToken, null, nameToken, typeAttrs);
 		var moduleDefinition = this.parseDefinition(module, module, ownScope); // NOTE: Pass `module` instead of `ownModule` so Definition points to new Module NOT it's parent.
 		module.setDefinition(moduleDefinition);

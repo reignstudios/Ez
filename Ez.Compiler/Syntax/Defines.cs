@@ -1,8 +1,8 @@
 ﻿namespace Ez;
 
 using System;
-using System.Collections.Generic;
 using System.Linq;
+using System.Collections.Generic;
 
 // ---
 
@@ -78,6 +78,7 @@ public abstract class NamedDefine : AttributedNode
 
 	public bool isMember() => (this.meToken != null);
 	public bool isGlobal() => (this.meToken == null) && (this.ownDefine is not FuncDefine);
+	public bool isLocal() => (this.ownDefine is FuncDefine);
 }
 
 public abstract class TypedDefine : NamedDefine
@@ -112,9 +113,16 @@ public abstract class TypedDefine : NamedDefine
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
-		this.typeNode?.resolveStructure(ownModule, ownScope);
-		this.typeName = TypeName.fromTypeNode(this.typeNode);
-		this.typeDefine = TypeDefine.fromTypeName(this.typeName);
+		if (this.typeNode != null)
+		{
+			this.typeNode.resolveStructure(ownModule, ownScope);
+
+			this.typeName = TypeName.fromTypeNode(this.typeNode);
+			if (this.typeName == null) throw new Compiler.Error($"Failed to get TypeName: {this.nameToken.toError()}");
+			
+			this.typeDefine = TypeDefine.fromTypeName(this.typeName);
+			if (this.typeName == null) throw new Compiler.Error($"Failed to get TypeDefine: {this.nameToken.toError()}");
+		}
 
 		if (this.assignment != null)
 		{
@@ -124,9 +132,12 @@ public abstract class TypedDefine : NamedDefine
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
 	{
-		this.typeNode?.resolveStatements(ownModule, ownScope, null, caller);
-		//this.typeDefine = TypeDefine.fromTypeNode(this.typeNode);
-		//this.typeDefine = TypeDefine.fromTypeName(this.typeName);
+		if (this.typeNode != null)
+		{
+			this.typeNode.resolveStatements(ownModule, ownScope, null, caller);
+			//this.typeDefine = TypeDefine.fromTypeNode(this.typeNode);
+			//this.typeDefine = TypeDefine.fromTypeName(this.typeName);
+		}
 
 		if (this.assignment != null)
 		{
@@ -136,7 +147,11 @@ public abstract class TypedDefine : NamedDefine
 			if (this.typeDefine == null && this.assignment != null)
 			{
 				this.typeDefine = this.assignment.node.getTypeDefine();
-				if (this.typeName == null) this.typeName = TypeName.fromAssignment(this.assignment.node);
+
+				if (this.typeName == null)
+				{
+					this.typeName = TypeName.fromAssignment(this.assignment.node);
+				}
 			}
 		}
 	}
@@ -399,6 +414,7 @@ public class Module : KeyDefine
 {
 	// These are accumulated defines used by this module which are needed for C output.
 	public bool needsBuild;
+	public Package? ownPackage;
 	public List<ExternAttribute>? usedUseExtern;
 	public List<UsedDefine<TypeDefine>>? usedTypeDefines;
 	//public List<TypeDefine>? usedTypeDefines;
@@ -406,6 +422,7 @@ public class Module : KeyDefine
 	public List<VarDefine>? usedVarDefines;
 
 	public Module(
+		Package? ownPackage,
 		Module? ownModule,
 		KeyDefine? ownDefine,
 		Scope? ownScope,
@@ -423,7 +440,9 @@ public class Module : KeyDefine
 		nameToken,
 		genericTokens,
 		attributes
-	) {}
+	) {
+		this.ownPackage = ownPackage;
+	}
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
@@ -508,8 +527,13 @@ public class Module : KeyDefine
 	private void checkIfNeedsBuild(AttributedNode attrNode)
 	{
 		var attrModule = attrNode.ownModule;
-		if (attrModule == null) return;
-		if (attrModule.needsBuild) return;
+		if (attrModule == null) return; // Package level.
+		if (attrModule.needsBuild) return; // Already flagged.
+
+		// Only flag from main package.
+		if (this.ownPackage != Compiler.mainPackage) return;
+
+		// Only flag if node isn't an extern.
 		if (!attrNode.hasAttribute<ExternAttribute>())
 		{
 			attrModule.needsBuild = true;

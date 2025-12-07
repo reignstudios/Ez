@@ -12,8 +12,7 @@ public class Literal : Node
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope)
-	{
-	}
+	{ }
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
 	{

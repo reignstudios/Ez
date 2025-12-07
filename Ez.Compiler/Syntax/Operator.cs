@@ -16,28 +16,29 @@ public class Operator : Node
 	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
 		//this.nodeA.resolveStructure(ownModule, ownScope);
-		
+
 		if (this.token.kind != Token.Kind.DotOperator)
 		{
 			//this.nodeB.resolveStructure(ownModule, ownScope);
 		}
-		else if (this.nodeA is TypeName/* || this.nodeA is Operator*/)
+		else
 		{
-			this.nodeA.resolveStructure(ownModule, ownScope);
-
-			var nameA = this.nodeA.getAs<Name>();
-			if (nameA == null)
+			if (this.nodeA is TypeName nameA/* || this.nodeA is Operator*/)
 			{
-				throw new Compiler.Error("Failed to resolve structure: NodeA not Name");
-			}
+				this.nodeA.resolveStructure(ownModule, ownScope);
 
-			var nameAScope = nameA.getDefineScope();
-			if (nameAScope == null)
-			{
-				throw new Compiler.Error("Failed to resolve structure: NameA has no Scope");
-			}
+				//var nameA = this.nodeA.getAs<Name>();
+				//if (nameA == null) throw new Compiler.Error("Failed to resolve structure: NodeA not Name");
 
-			this.nodeB.resolveStructure(ownModule, nameAScope);
+				var nameAScope = nameA.getDefineScope();
+				if (nameAScope == null) throw new Compiler.Error($"Failed to resolve structure: NameA has no Scope: {this.token.toError()}");
+
+				this.nodeB.resolveStructure(ownModule, nameAScope);
+			}
+			//else
+			//{
+			//	throw new Compiler.Error($"Expected TypeName on left-hand side of operator: {this.token.toError()}");
+			//}
 		}
 	}
 
@@ -52,16 +53,10 @@ public class Operator : Node
 		else
 		{
 			var nameA = this.nodeA.getAs<Name>();
-			if (nameA == null)
-			{
-				throw new Compiler.Error("Failed to resolve statement: NodeA not Name");
-			}
+			if (nameA == null) throw new Compiler.Error($"Operator NodeA is not Name: {this.token.toError()}");
 
 			//var nameAScope = nameA.getDefineScope();
-			//if (nameAScope == null)
-			//{
-			//	throw new Compiler.Error("Failed to resolve statement: NameA has no Scope");
-			//}
+			//if (nameAScope == null) throw new Compiler.Error("Failed to resolve statement: NameA has no Scope");
 
 			this.nodeB.resolveStatements(ownModule, ownScope, nameA, caller);
 			//this.nodeB.resolveStatements(ownModule, ownScope, nameAScope, caller);
