@@ -77,5 +77,5 @@ func main()
 	IO.print("Person from world:")
 	IO.print(p.name)
 
-	IO.print("!!! ENCODED !!!")
+	IO.print("!!! Yaa2 !!!")
 }

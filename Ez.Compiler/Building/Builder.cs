@@ -137,6 +137,8 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		else if (node is VarDefine varDef) this.writeVarDefine(writer, varDef, context, tabCount);
 		else if (node is Parameter param) this.writeParameter(writer, param);
 
+		else if (node is Parentheses paren) this.writeParentheses(writer, paren, context);
+
 		else if (node is Call call) this.writeCall(writer, call);
 		else if (node is TypeName typeName) this.writeTypeName(writer, typeName, context);
 		else if (node is Name name) this.writeName(writer, name);
@@ -149,7 +151,12 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 
 		else if (node is IfAction ifAction) this.writeIfAction(writer, ifAction, tabCount);
 		else if (node is ElseAction elseAction) this.writeElseAction(writer, elseAction, tabCount);
+		else if (node is ForAction forAction) this.writeForAction(writer, forAction, tabCount);
+
+		else if (node is BreakAction breakAction) this.writeBreakAction(writer, breakAction, tabCount);
 		else if (node is ReturnAction returnAction) this.writeReturnAction(writer, returnAction, tabCount);
+
+		else throw new Compiler.Error($"Unhandled node type: {node.GetType().Name}");
 	}
 
 	public void writeScopeNodes(StreamWriter writer, Scope ownScope, Context context, int tabCount)
@@ -214,6 +221,8 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 	public abstract void writeVarDefine(StreamWriter writer, VarDefine varDef, Context context, int tabCount);
 	public abstract void writeParameter(StreamWriter writer, Parameter parameter);
 
+	public abstract void writeParentheses(StreamWriter writer, Parentheses parentheses, Context context);
+
 	public abstract void writeName(StreamWriter writer, Name name);
 	public abstract void writeTypeName(StreamWriter writer, TypeName typeName, Context context);
 	public abstract void writeCall(StreamWriter writer, Call call);
@@ -223,5 +232,8 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 
 	public abstract void writeIfAction(StreamWriter writer, IfAction ifAction, int tabCount);
 	public abstract void writeElseAction(StreamWriter writer, ElseAction elseAction, int tabCount);
+	public abstract void writeForAction(StreamWriter writer, ForAction elseAction, int tabCount);
+
+	public abstract void writeBreakAction(StreamWriter writer, BreakAction breakAction, int tabCount);
 	public abstract void writeReturnAction(StreamWriter writer, ReturnAction returnAction, int tabCount);
 }

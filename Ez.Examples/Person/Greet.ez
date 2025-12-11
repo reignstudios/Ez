@@ -1,0 +1,32 @@
+use Ez
+
+object Person
+{
+	var me.name Text
+	var me.age Number
+
+	init(name Text, age Number) {
+		me.name = name
+		me.age = age
+	}
+
+	func me.birthday() {
+		me.age = (me.age + 1)
+	}
+
+	func me.greeting() {
+		IO.write("Hello, I am %s.\n", me.name)
+		IO.write("I'm %f years old.\n", me.age)
+	}
+}
+
+func main()
+{
+	var bob = Person("Bob", 45)
+	var sue = Person("Sue", 36)
+
+	bob.birthday()
+
+	bob.greeting()
+	sue.greeting()
+}

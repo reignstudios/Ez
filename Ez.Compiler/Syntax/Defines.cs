@@ -116,12 +116,8 @@ public abstract class TypedDefine : NamedDefine
 		if (this.typeNode != null)
 		{
 			this.typeNode.resolveStructure(ownModule, ownScope);
-
 			this.typeName = TypeName.fromTypeNode(this.typeNode);
-			if (this.typeName == null) throw new Compiler.Error($"Failed to get TypeName: {this.nameToken.toError()}");
-			
 			this.typeDefine = TypeDefine.fromTypeName(this.typeName);
-			if (this.typeName == null) throw new Compiler.Error($"Failed to get TypeDefine: {this.nameToken.toError()}");
 		}
 
 		if (this.assignment != null)
@@ -594,7 +590,7 @@ public class Module : KeyDefine
 		if (typeName.typeMarkToken != null) return false;
 		
 		// Check type define's for pointers types.
-		var typeDefine = TypeDefine.fromTypeName(v.typeName);
+		var typeDefine = TypeDefine.fromTypeName(typeName);
 		if (typeDefine == null) return false;
 		if (typeDefine.isEmbedAsPointer()) return false;
 
@@ -747,33 +743,21 @@ public class TypeDefine : KeyDefine
 		return this;
 	}
 
-	public static TypeDefine? fromTypeNode(Node? typeNode)
+	//public static TypeDefine? fromTypeNode(Node? typeNode)
+	//{
+	//	if (typeNode == null) return null;
+	//	var typeName = typeNode.getAs<TypeName>();
+	//	if (typeName == null) throw new Compiler.Error("Failed to get TypeDefine from TypeNode: Name expected.");
+	//	return fromTypeName(typeName);
+	//}
+
+	public static TypeDefine fromTypeName(TypeName typeName)
 	{
-		if (typeNode == null) return null;
-
-		var typeName = typeNode.getAs<TypeName>();
-		if (typeName == null)
-		{
-			throw new Compiler.Error("Failed to make TypeDefine from TypeNode: Name expected.");
-		}
-
-		return fromTypeName(typeName);
-	}
-
-	public static TypeDefine? fromTypeName(TypeName? typeName)
-	{
-		if (typeName == null) return null;
-
-		if (typeName.define == null)
-		{
-			throw new Compiler.Error("Failed to make TypeDefine from TypeNode: Define is null.");
-		}
+		//if (typeName == null) return null;
+		if (typeName.define == null) throw new Compiler.Error($"Failed to get TypeDefine from TypeNode: Define is null. {typeName.token.toError()}");
 
 		var typeDefine = typeName.define as TypeDefine;
-		//if (typeDefine == null)
-		//{
-		//	throw new Compiler.Error($"Failed to make TypeDefine from TypeNode - {typeName.define.nameToken}");
-		//}
+		if (typeDefine == null) throw new Compiler.Error($"Failed to get TypeDefine from TypeNode: Define is not a Type. {typeName.define.nameToken.toError()}");
 
 		return typeDefine;
 	}
@@ -846,9 +830,12 @@ public class FuncDefine : KeyDefine
 			}
 		}
 
-		this.typeNode?.resolveStructure(ownModule, ownScope);
-		this.typeName = TypeName.fromTypeNode(this.typeNode);
-		this.typeDefine = TypeDefine.fromTypeName(this.typeName);
+		if (this.typeNode != null)
+		{
+			this.typeNode.resolveStructure(ownModule, ownScope);
+			this.typeName = TypeName.fromTypeNode(this.typeNode);
+			this.typeDefine = TypeDefine.fromTypeName(this.typeName);
+		}
 
 		base.resolveStructure(ownModule, ownScope);
 	}

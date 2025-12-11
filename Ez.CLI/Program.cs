@@ -18,23 +18,23 @@ static class Program
 		Console.WriteLine("   -C         Build to C");
 		Console.WriteLine("   -Ez        Build to Ez");
 		Console.WriteLine();
-		Console.WriteLine("   -GCC       Build via GCC.");
-		Console.WriteLine("   -MSVC      Build via MSVC.");
-		Console.WriteLine("   -Clang     Build via Clang.");
-		Console.WriteLine("   -LLVM      Build via LLVM.");
+		Console.WriteLine("   -GCC       Build via GCC -- TODO!");
+		Console.WriteLine("   -MSVC      Build via MSVC -- TODO!");
+		Console.WriteLine("   -Clang     Build via Clang -- TODO!");
+		Console.WriteLine("   -LLVM      Build via LLVM -- TODO!");
 		Console.WriteLine();
 		Console.WriteLine("  Building:");
-		Console.WriteLine("   -O0        Compile with -O0 flag.");
-		Console.WriteLine("   -O1        Compile with -O1 flag.");
-		Console.WriteLine("   -O2        Compile with -O2 flag.");
-		Console.WriteLine("   -O3        Compile with -O3 flag.");
-		Console.WriteLine("   -OF        Compile with -Ofast flag.");
+		Console.WriteLine("   -Og        Compile with -Og debugging.");
+		Console.WriteLine("   -O0        Compile with -O0 optimization.");
+		Console.WriteLine("   -O1        Compile with -O1 optimization.");
+		Console.WriteLine("   -O2        Compile with -O2 optimization.");
+		Console.WriteLine("   -O3        Compile with -O3 optimization.");
+		Console.WriteLine("   -Of        Compile with -Ofast optimization.");
+		Console.WriteLine("   -On        Compile for native arcitecture -- TODO!");
+		Console.WriteLine("   -Ob        Compile for native benchmarking -- TODO!");
 		Console.WriteLine();
-		Console.WriteLine("   -Debug     Compile for debugging.");
-		Console.WriteLine("   -Bench     Compile for benchmarking -- TODO!");
-		Console.WriteLine();
-		Console.WriteLine("   -Run       Run program after.");
 		Console.WriteLine("   -Parallel  Compile via multi-threading.");
+		Console.WriteLine("   -Run       Run program after.");
 		Console.WriteLine();
 		Console.WriteLine("  Debugging:");
 		Console.WriteLine("   -Parse     Parse ONLY (no symbol resolve).");
@@ -106,8 +106,10 @@ static class Program
 				case "-O1": buildMode = BuildMode.O1; break;
 				case "-O2": buildMode = BuildMode.O2; break;
 				case "-O3": buildMode = BuildMode.O3; break;
-				case "-OF": buildMode = BuildMode.OF; break;
-				case "-Debug": buildMode = BuildMode.Debug; break;
+				case "-Of": buildMode = BuildMode.Of; break;
+
+				//cast "-Native": buildMode = BuildMode.Native; break;
+				case "-Debug": buildMode = BuildMode.Og; break;
 
 				case "-NoWrite": writeFiles = false; break;
 				case "-NoBuild": buildFiles = false; break;
@@ -190,7 +192,7 @@ static class Program
 		Console.WriteLine($"Working directory: '{workingDir}'");
 
 		// Compile from current direction with main-module name.
-		Compiler.setDirectory(workingDir);
+		Compiler.setDirectory(workingDir, buildFiles);
 		Compiler.addPackage(ezLibraryDir);
 		Compiler.addPackage(workingDir);
 

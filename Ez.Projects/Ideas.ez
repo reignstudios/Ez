@@ -1,0 +1,1071 @@
+inside Warp.Engine
+
+import Warp.Core
+import Warp.Graphics
+import Warp.Rendering
+
+# ---
+
+inline Point3D { var me.x,y,z Num ... }
+
+aspect Position3D = SIMD.Num128 { ... }
+aspect Rotation3D = SIMD.Num128 { ... }
+
+aspect LinearVelocity3D = SIMD.Num128 { ... }
+aspect AngularVelocity3D = SIMD.Num128 { ... }
+
+aspect PositionVelocity3D = SIMD.Num256 { ... }
+aspect RotationVelocity3D = SIMD.Num256 { ... }
+
+# ---
+
+module World
+{
+	var weapons List[Weapon!]
+	var weaponKinds List[WeaponKind]
+	var weaponSpawns List[WeaponSpawn]
+}
+
+object WeaponKind
+{
+	var me.name Text
+	var me.mesh VisualMesh3D
+
+	var me.bulletCount Count
+	var me.barrelLength Meters
+
+	var me.opticPoint Point3D
+	var me.muzzlePoint Point3D
+}
+
+object WeaponSpawn
+{
+	var me.kind WeaponKind
+	var me.platform Platform
+	
+	var me.position Position3D
+	var me.collider BoxCollider3D
+	
+	func me.render(time Time, canvas Canvas)
+	{
+		var rotation = new Rotation3D(0, 100 * time.elapsed, 0)
+		canvas.currentFrame.addMesh(me.kind.mesh, me.position, own rotation)
+	}
+}
+
+object Weapon
+{
+	var me.kind WeaponKind
+	var me.spawn WeaponSpawn
+
+	var me.collider BoxCollider3D
+	var me.linearVelocity LinearVelocity3D
+	var me.angularVelocity AngularVelocity3D
+
+	func me.update(time Time) {
+		...
+	}
+}
+
+object Laptop
+{
+	...
+}
+
+struct Health
+{
+	...
+}
+
+entity Player
+{
+	var me.name Text
+	var me.points Count
+	var me.health Health
+	var me.laptop Laptop
+	var me.weapon Weapon?
+	var me.target Player!
+
+	var me.collider CapsuleCollider3D
+	var me.linearVelocity LinearVelocity3D
+	var me.angularVelocity AngularVelocity3D
+
+	func update(time Time) {
+		each p Player {
+			p.update(time)
+		}
+	}
+
+	func me.update(time Time) {
+		...
+	}
+}
+
+
+
+
+
+
+
+
+using Ez.IO
+using Ez.Math
+
+struct Point { ... }
+aspect Health { ... }
+object Weapon { ... }
+
+object Player
+{
+	var me.name: Text
+	var me.health: Health
+	var me.target: Player
+	var me.weapon: Weapon?
+
+	init(name: Text, target: Player, weapon: Weapon?)
+	{
+		me.name = name
+		me.target = target
+		me.weapon = weapon
+	}
+
+	func me.update(world: World, i: Index)
+	{
+		var x: Player = world.players[i]
+		var y: Weapon = world.weapons[i]
+		var z: own Weapon = copy y
+		var w: own Weapon
+
+		if someCondition {
+			w = copy y
+			free z
+		} else {
+			w = take z
+		}
+
+		me.weapon = take w
+	}
+}
+
+object World
+{
+	def flipDuration: Seconds = 1
+	def resetDuration: Seconds = 5
+
+	var me.timer: Timer
+	var me.items: bucket
+	{
+		var it.players: List[Player, 8]
+		var it.weapons: List[Weapon, 16]
+
+		init(names: const List[Text])
+		{
+			for p: Player = it.players.all() {
+				var name: Text = names.random()
+				var target: Player = it.players.random()
+				var weapon: Weapon = it.weapons.random()
+				p(name, target, weapon)
+			}
+		}
+
+		func it.update(i: Index, flip: Bool)
+		{
+			each p: Player {
+				p.update(me, i)
+				if flip { p.target = it.players.random() }
+			}
+		}
+	}
+
+	var names: const List[Text] = [
+		"Andrew",
+		"Philip",
+		"Sarah"
+	]
+
+	init {
+		me.timer.start()
+		me.items(names)
+	}
+
+	func me.reset()
+	{
+		me.timer.reset()
+		me.items.clear()
+	}
+
+	func me.update(t: Time, i: Index)
+	{
+		var flip = is me.timer.hasElapsed(flipDuration)
+
+		me.timer.update(t)
+		me.items.update(i, flip)
+
+		if me.timer.hasElapsed(resetDuration) { me.reset() }
+	}
+}
+
+
+
+
+
+entity Player is RefCounted
+{
+	var me.name: Text
+	var me.age: Years
+	var me.health: Health
+	var me.target: Player!
+	var me.weapon: Weapon?
+	var me.gernades: List[Gernade]
+
+	func me.example(i: index, f1: Foo?, f2: own Foo?)
+	{
+		var name: Text = me.name
+		var age: Years = me.age
+		var health: Health = me.health
+		var target: Player? = me.target
+		var weapon: Weapon? = me.weapon
+		var gernades: List[Gernade] = me.gernades
+
+		var x: Foo = me.randomFoo()
+		var y: Foo = new me.randomFoo()
+		var z: Gernade = own gernades.remove(i)
+
+		if i >= 10 {
+			me.example(i - 1, x, own y)
+		}
+
+		free z
+	}
+}
+
+
+
+entity Player is RefCounted
+{
+	var me.name: own Text
+	var me.age: Years
+	var me.health: Health
+	var me.target: Player!
+	var me.weapon: own Weapon?
+	var me.gernades: own List[own Gernade]
+
+	func me.example(i: Index, f1: Foo?, f2: own Foo?)
+	{
+		var name: Text = me.name
+		var age: Years = me.age
+		var health: Health = me.health
+		var target: Player? = me.target
+		var weapon: Weapon? = me.weapon
+		var gernades: List[own Gernade] = me.gernades
+
+		var x: Foo = me.randomFoo()
+		var y: own Foo = new me.randomFoo()
+		var z: own Gernade = own gernades.remove(i)
+
+		if i >= 10 {
+			me.example(i - 1, x, own y)
+		}
+
+		free z
+	}
+}
+
+
+
+entity Player is RefCounted as GameObject
+{
+	var me.name: own Text
+	var me.age: Years
+	var me.health: Health
+	var me.target: ref Player!
+	var me.weapon: own Weapon?
+	var me.gernades: own List[own Gernade]
+
+	func me.example(i: Index, f1: ptr Foo?, f2: own Foo?)
+	{
+		var name: ptr Text = me.name
+		var age: ptr Years = me.age
+		var health: ptr Health = me.health
+		var target: ptr Player? = me.target
+		var weapon: ptr Weapon? = me.weapon
+		var gernades: ptr List[own Gernade] = me.gernades
+
+		var x: ptr Foo = me.randomFoo()
+		var y: own Foo = new me.randomFoo()
+		var z: own Gernade = own gernades.remove(i)
+
+		if i >= 10 {
+			me.example(i - 1, x, own y)
+		}
+
+		free z
+	}
+}
+
+
+entity ..
+
+is RefCounted
+as GameObject
+
+var me.name: own Text
+var me.age: Years
+var me.health: Health
+var me.target: ref Player!
+var me.weapon: own Weapon?
+var me.gernades: own List[own Gernade]
+
+func me.example(i: Index, f1: ptr Foo?, f2: own Foo?)
+{
+	var name: ptr Text = me.name
+	var age: ptr Years = me.age
+	var health: ptr Health = me.health
+	var target: ptr Player? = me.target
+	var weapon: ptr Weapon? = me.weapon
+	var gernades: ptr List[own Gernade] = me.gernades
+
+	var x: ptr Foo = me.randomFoo()
+	var y: own Foo = new me.randomFoo()
+	var z: own Gernade = own gernades.remove(i)
+
+	if i >= 10 {
+		me.example(i - 1, x, own y)
+	}
+
+	free z
+}
+
+
+
+entity ..
+
+is RefCounted
+as GameObject
+
+me.name: own Text
+me.age: Years
+me.health: Health
+me.target: ref Player!
+me.weapon: own Weapon?
+me.gernades: own List[own Gernade]
+
+me.example(i: Index, f1: ptr Foo?, f2: own Foo?)
+{
+	name: ptr Text = me.name
+	age: ptr Years = me.age
+	health: ptr Health = me.health
+	target: ptr Player? = me.target
+	weapon: ptr Weapon? = me.weapon
+	gernades: ptr List[own Gernade] = me.gernades
+
+	x: ptr Foo = me.randomFoo()
+	y: own Foo = new me.randomFoo()
+	z: own Gernade = own gernades.remove(i)
+
+	if i >= 10 {
+		me.example(i - 1, x, own y)
+	}
+
+	free z
+}
+
+
+
+entity ..
+
+is UniqueNode
+as SkinnedMesh3D
+
+var me.name: Text
+var me.age: years
+var me.health: Health
+var me.target: Player!
+var me.weapon: Weapon?
+var me.gernades: List[Gernade]
+
+func me.example(i: index, f1: Foo?, f2: Foo?)
+{
+	var name: Text = me.name
+	var age: years = me.age
+	var health: Health = me.health
+	var target: Player? = me.target
+	var weapon: Weapon? = me.weapon
+	var gernades: List[Gernade] = me.gernades
+
+	var x: Foo = me.randomFoo()
+	var y: Foo = me.randomFoo().clone()
+	var z: Gernade? = gernades.remove(i)
+
+	if i >= 10 {
+		me.example(i - 1, x, y)
+	}
+
+	if useZ {
+		weapon?.gernade = z
+	} else {
+		weapon?.gernade = gernades[0]
+	}
+
+	#if _y.owner = NONE { free _y }
+	#if _z.owner = NONE { free _z }
+
+	#if f1.owner = NONE { free f1 }
+	#if f2.owner = NONE { free f2 }
+}
+
+
+
+
+
+
+entity Player in World
+{
+	var me.name: Text
+	var me.age: Years
+
+	var me.world: World
+	var me.config: Config
+	var me.target: Player!
+	var me.garage: Garage?
+
+	var me.knife: Knife
+	var me.weapon: Weapon?
+	var me.gernades: List[Gernade]
+
+	var me.properties: HashMap[Int, Text]
+
+	init(world: World)
+	{
+		var name: Text = world.names.random()
+		var config: Config = world.loadConfig(name)
+		var years: Years = Years.random(config.ageRange)
+
+		me.name = name
+		me.age = years
+		
+		me.world = world
+		me.config = config
+		
+		me.knife = PocketKnife()
+		me.weapon = AssaultRifle()
+		me.gernades = List[Gernade](5)
+
+		me.properties = config.properties
+
+		free config
+	}
+
+	func me.printInfo() {
+		...
+	}
+}
+
+func update(delta: Seconds, thing: in Thing) -> out Person?
+{
+	var today: Day = Date.today
+	var someone: Person = Person("Jack")
+	var citizen: Person! = world.findPerson("Bob")
+	var prisoner: Person? = prison.takePerson("Joe")
+
+	world.scanPerson(someone)
+	world.scanPerson(citizen)
+	world.scanPerson(prisoner)
+
+	world.killPerson(take citizen, today) # ERROR: Can't take pointer!
+	world.killPerson(take prisoner, today)
+	world.killPerson(take prison.takePerson("Sue"), today)
+
+	if delta > 0.2:
+		return take someone
+	else delta > 0.1:
+		free someone
+		return NULL
+	else:
+		World.king = take someone
+		return NULL
+}
+
+
+
+struct Text { ... }
+record Number { ... }
+record Integer { ... }
+record Vector3D { ... }
+
+aspect Health { ... }
+aspect Magic { ... }
+
+aspect LinearMotion3D = Vector3D
+aspect AngularMotion3D = Vector4D
+aspect GlobalPosition3D = Vector3D
+aspect GlobalRotation3D = Quaternion
+
+object Weapon: Typed
+{
+	var me.kind: enum { Pistol, Rifle, Sniper }
+	var me.weight: Number
+	var me.bullets: Array[Bullet, 32]
+
+	var me.linearMotion: LinearMotion3D
+	var me.angularMotion: AngularMotion3D
+	var me.globalPosition: GlobalPosition3D
+	var me.globalRotation: GlobalRotation3D
+
+	struct Bullet
+	{
+		it.linearMotion: LinearMotion3D
+		it.globalPosition: GlobalPosition3D
+	}
+
+	func me.getWeight(): ref Number {
+		return me.weight
+	}
+
+	func me.getBullet(i: Index): Bullet {
+		assert i < bullets.count
+		return bullets[i]
+	}
+
+	proc me.shoot() { ... }
+	proc me.reload() { ... }
+}
+
+entity Player
+{
+	var me.name: Text
+	var me.weapon: Weapon
+	var me.friend: Player!
+	var me.target: Point3D
+
+	var me.health: Health
+	var me.magic: Magic
+
+	var me.linearMotion: LinearMotion3D
+	var me.angularMotion: AngularMotion3D
+	var me.globalPosition: GlobalPosition3D
+	var me.globalRotation: GlobalRotation3D
+
+	var me.chest
+	{
+		var it.head
+		{
+			var it.dizzy: Number
+			var it.camera: Camera3D
+
+			var it.collider: SphereCollider3D
+			var it.linearMotion: LinearMotion3D
+			var it.angularMotion: AngularMotion3D
+			var it.globalPosition: GlobalPosition3D
+			var it.globalRotation: GlobalRotation3D
+		}
+		
+		var it.leftArm
+		{
+			var it.collider: CapsuleCollider3D
+			var it.linearMotion: LinearMotion3D
+			var it.angularMotion: AngularMotion3D
+			var it.globalPosition: GlobalPosition3D
+			var it.globalRotation: GlobalRotation3D
+		}
+
+		var it.rightArm
+		{
+			var it.collider: CapsuleCollider3D
+			var it.linearMotion: LinearMotion3D
+			var it.angularMotion: AngularMotion3D
+			var it.globalPosition: GlobalPosition3D
+			var it.globalRotation: GlobalRotation3D
+		}
+	}
+
+	func me.update(dt: Seconds)
+	{
+		if var f = try me.friend {
+			IO.write("I'm friends with `f.name`.")
+		}
+	}
+
+	func me.pickupWeapon(w: in Weapon): out Effect
+	{
+		me.weapon = take w
+		IO.write("I picked up a `w.kind`!")
+		return Explosion(100)
+	}
+
+	func deletePlayers()
+	{
+		each p: Player { free p }
+	}
+}
+
+
+entity Player
+{
+	var me.name Text
+	var me.gun Gun?
+}
+
+func example(i Int, g Gun)
+{
+	var w = people[i].gun
+	# Inject: w.refCount_strong()
+
+	if i % 2 = 0: people.clear()
+	
+	IO.print(g)
+	
+	if i > 0: example(i-1, g)
+	
+	IO.print(w)
+	# Inject: w.derefCount_strong()
+}
+
+func test()
+{
+	var g = Gun("AR15")
+	# Inject: g.refCount_strong()
+
+	example(g)
+	
+	# Inject: g.derefCount_strong()
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+func gameLoop(logEntries Count)
+{
+	var fixedDelta = 1.0 / Physics.fixedTimeStep
+	var prevTime = Time.now - fixedDelta
+
+	for i = while(Game.isRunning)
+	{
+		var curTime = Time.now
+		var deltaTime = curTime - prevTime
+
+		step @Pure {
+			Game.prepareFrame()
+		}
+
+		step @Defer {
+			Game.callUpdates(deltaTime)
+			Game.callLateUpdates(deltaTime)
+		}
+	}
+
+	for i = range(0, logEntries) {
+		...
+	}
+}
+
+
+
+
+
+
+
+
+# Ez.ez
+iter while(condition Bool) { yield condition }
+iter until(condition Bool) { yield condition != TRUE }
+# ---
+iter range[T Ordinal](start T, end T, Dir Direction1D = Forward) T { ... }
+iter Int.range(start Int, end Int, Dir Direction1D = Forward) Int = range[Int]
+iter Index.range(start Index, end Index, Dir Direction1D = Forward) Index = range[Index]
+iter Count.range(start Count, end Count, Dir Direction1D = Forward) Index = range[Count]
+# ---
+iter List[T].each() T { ... }
+
+
+
+
+
+
+
+
+func Logs.write[T](data T) {
+	match T {
+		Int { ... }
+		Num { ... }
+		Bool { ... }
+		Text { ... }
+	}
+}
+
+
+func Library[A].findBook(name Text, C Category) Book?
+{
+	if A != America { 
+		return
+	}
+
+	var book Book?
+
+	match C {
+		Fiction { book = ... }
+		Fantasy { book = ... }
+		...
+	}
+
+	return book
+}
+
+if book = Library[Europe].findBook("Mistborn", Fantasy) {
+	book.open(Start)
+	for page = book.read(Page) {
+		IO.print(page.text)
+	}
+	book.close()
+}
+
+if i == 123 {
+	...
+}
+
+
+
+
+module World { ... }
+
+record Point { ... }
+struct Engine { ... }
+
+object Laptop { ... }
+object Weapon { ... }
+
+entity Player { ... }
+aspect Motion { ... }
+aspect Health { ... }
+
+object Cache[T]
+{
+	var root[U] Cache[U]?
+	var me.next Cache[T]?
+
+	var me.count Count
+	var me.capacity Count
+	var me.values[] T
+
+	init(capacity Count = 0) @NoAlloc
+	{
+		def infoSize =
+			C.sizeOf(Pointer) + # next
+			C.sizeOf(Count  ) + # count
+			C.sizeOf(Count  )   # capacity
+		
+		var arraySize =
+			C.sizeOf(T) * capacity # values
+
+		# Allocate memory for cache.
+		me = C.malloc(infoSize + arraySize)
+		
+		# Extend root chain.
+		me.next = root[T]
+		root[T] = me
+
+		# Setup header values.
+		me.count = 0
+		me.capacity = capacity
+	}
+
+	func me.add[T](value T)
+	{
+		me.values[me.count] = value
+		me.count += 1
+	}
+}
+
+
+
+# ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- #
+# General ideas on syntax on iteration and condition variable declartion.
+# ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- #
+
+
+for { ... } # Infinate loop.
+for true { ... } # While statement.
+
+for i = Int.countTo(128) { ... }
+for i = Int.countFor(129) { ... }
+for i = Int.countFrom(1, 32) { ... }
+for i = Int.countDown(32, 1) { ... }
+for i = Int.countWhile(true) { ... }
+for i = Int.countUntil(true) { ... }
+
+for t = Num.stepsBetween(0, 1.5, 0.01) { ... }
+for t = Num.stepsWhile(true, 0.01) { ... }
+
+var names = List[Text](...)
+for n = names.items() { ... }
+for n = names.itemsTo(128) { ... }
+for n = names.itemsFrom(1, 32) { ... }
+for n = names.itemsDown(32, 1) { ... }
+for i = names.indices() { ... }
+
+
+
+module World
+{
+	var players List[Player]
+	...
+}
+
+iter playerNames() Text
+{
+	for player = World.players.items() {
+		yield player.name
+	}
+}
+
+init()
+{
+	for name = playerNames() {
+		IO.print("Player: `name`")
+	}
+
+	all p Position3D, r Rotation3D, vel LinearVelocity3D {
+		p += vel * Physics.deltaTime
+		r += spin * Physics.deltaTime
+	}
+}
+
+
+object Weapon
+{ ... }
+
+entity Person
+{
+	var me.name Text
+	var me.weapon Weapon?
+	var me.friend Person!
+}
+
+init()
+{
+	var bob = Person("Bob", ...)
+	
+	IO.print("Hi, I'm `bob.name`.")
+
+	if w = bob.weapon? { IO.print("I own a `w.kind`.") }
+	if f = bob.friend? { IO.print("I'm friends with `f.name`.") }
+
+	if hit = Physics.raycast(pos, vec, mask) {
+		...
+	}
+
+	for col = Physics.collisionsOf(rigidbody) {
+		...
+	}
+}
+
+
+
+# ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- #
+# Example of Array access in Parameters
+# ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- #
+
+object List[Item]
+{
+	var me.count Count
+	var me.capacity Count
+	var me.items[] Item
+
+	# NOTE: The `*me` signals we pass pointer to `me` var itself for reassignment.
+	func *me.add(item Item) { ... }
+	func *me.insert(item Item, index Index) { ... }
+
+	# These don't need `*me` because they do NOT reassign the `me` pointer itself.
+	func me.removeLast() { ... }
+	func me.removeItem(item Item) { ... }
+	func me.removeSwap(index Index) { ... }
+	func me.removeShift(index Index) { ... }
+}
+
+func example(name Text, nums List[Int])
+{
+	# How are `name` and `nums` passed here?
+	# What can we do with either of them?
+
+	# Reassignment works? YES
+	name = "ABC"
+	nums = [1, 2, 3]
+
+	# Array item mutation works? YES
+	name[0] = 'A'
+	nums[0] = 123
+
+	# Array concat works? NO - Requires `*` pointer parameters.
+	name.add('X')
+	nums.add(456)
+
+	# Array shrink works? YES
+	name.removeAt()
+	nums.removeAt()
+}
+
+
+# Normally not an issue because this is common practice:
+
+object Stuff
+{
+	var me.name Text
+	var me.nums List[Int]
+}
+
+func example(stuff Stuff)
+{
+	# These work!
+	stuff.name.add('X')
+	stuff.nums.add(456)
+}
+
+
+
+# ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- #
+# Example of Iterators
+# ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- #
+
+iter playerNames() Text
+{
+	# Start!
+	IO.print("START")
+
+	# Step 1
+	yield "Bob"
+	
+	# Step 2
+	yield "Joe"
+	
+	# Step 3
+	yield "Sue"
+	
+	# Finish!
+	IO.print("END")
+}
+
+init()
+{
+	# Calling this:
+	for n = playerNames() {
+		IO.print(n)
+	}
+
+	# Compiles to:
+	{
+		var n Text
+		# Start!
+		IO.print("START")
+
+		# Step 1
+		n = "Bob"
+		IO.print(n)
+		
+		# Step 2
+		n = "Joe"
+		IO.print(n)
+		
+		# Step 3
+		n = "Sue"
+		IO.print(n)
+		
+		# Finish!
+		IO.print("END")
+	}
+}
+
+
+# ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- #
+
+
+iter countTo(amount Count) Count
+{
+	var i Count = 1			# Start count.
+	for i <= amount {		# Loop while.
+		yield i				# Yield count (1).
+		i += 1				# Increment count (2).
+	}
+}
+
+init()
+{
+	# Calling this:
+	for n = countTo(10) {	# Loop count (3).
+		IO.print(n)			# Print count (4).
+	}
+
+	# Compiles to:
+	{
+		var n Count			# Loop count (3).
+		var i Count = 1		# Start count.
+		for i <= 10 {		# Loop while.
+			n = i			# Yield count (1 / 3).
+			IO.print(n)		# Print count (4).
+			i += 1			# Increment count (2).
+		}
+	}
+}
+
+
+# ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- ---------- #
+
+
+var players List[Player]
+
+iter indexOf[T](list List[T]) Index
+{
+	var x Index = 0							# Step 1
+	for {									# Step 2
+		if x >= list.count { break }		# Step 3
+		yield x								# Step 4
+		x += 1								# Step 5
+	}
+}
+
+iter itemsOf[T](list List[T]) T
+{
+	for i = indexOf(list) {					# Step 6
+		yield list[i]						# Step 7
+	}
+}
+
+iter playerNames() Text
+{
+	for p = itemsOf(players) {				# Step 8
+		yield p.name						# Step 9
+	}
+}
+
+init()
+{
+	# Calling this:
+	for n = playerNames() {					# Step 10
+		IO.print(n)							# Step 11
+	}
+
+	# Compiles to:
+	{
+		var n Text							# Step 10
+		var p Person						# Step 8
+		var i Index							# Step 6
+		var x Index = 0						# Step 1
+		for {								# Step 2
+			if x >= players.count { break }	# Step 3
+			i = x							# Step 4 / 6
+			p = players[i]					# Step 7 / 8
+			n = p.name						# Step 9 / 10
+			IO.print(n)						# Step 11
+			x += 1							# Step 5
+		}
+	}
+}

@@ -25,6 +25,7 @@ public struct Token
 		UseKeyword,
 		DefKeyword,
 		VarKeyword,
+		//ValKeyword,
 
 		ModuleKeyword,
 		StructKeyword,
@@ -37,9 +38,11 @@ public struct Token
 		InitKeyword,
 		FuncKeyword,
 		//ProcKeyword,
+		//IterKeyword,
+		//MetaKeyword,
 
-		AsKeyword,
-		OfKeyword,
+		//AsKeyword,
+		//OfKeyword,
 
 		InKeyword,
 		OutKeyword,
@@ -51,12 +54,13 @@ public struct Token
 		AndKeyword,
 		OrKeyword,
 
+		BreakKeyword,
+		ReturnKeyword,
+		YieldKeyword,
+
 		CopyKeyword,
 		TakeKeyword,
 		SwapKeyword,
-
-		ReturnKeyword,
-		YieldKeyword,
 
 		// Identifiers
 		LowerCaseWord,
@@ -70,10 +74,10 @@ public struct Token
 		EqualOperator,
 		NotEqualOperator,
 
-		GreaterThanOperator,
-		GreaterThanOrEqualsOperator,
 		LessThanOperator,
 		LessThanOrEqualsOperator,
+		GreaterThanOperator,
+		GreaterThanOrEqualsOperator,
 
 		PlusOperator,
 		MinusOperator,

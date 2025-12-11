@@ -1,4 +1,6 @@
-﻿namespace Ez;
+﻿using System;
+
+namespace Ez;
 
 // ---
 
@@ -17,6 +19,31 @@ public abstract class KeyAction : ScopedNode
 		ownScope
 	) {
 		this.keyToken = keyToken;
+	}
+}
+
+// ---
+
+public class BreakAction : KeyAction
+{
+	public BreakAction(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token keyToken
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		keyToken
+	) { }
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	{
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	{
 	}
 }
 
@@ -125,4 +152,42 @@ public class ElseAction : BranchAction
 		condition,
 		definition
 	) {}
+}
+
+// ---
+
+public class ForAction : KeyAction
+{
+	public Node? condition;
+	public LocalScope definition;
+
+	public ForAction(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token keyToken,
+		Node? condition,
+		LocalScope definition
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		keyToken
+	)
+	{
+		this.condition = condition;
+		this.definition = definition;
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	{
+		this.condition?.resolveStructure(ownModule, ownScope);
+		this.definition.resolveStructure(ownModule, ownScope);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	{
+		this.condition?.resolveStatements(ownModule, ownScope, null, caller);
+		this.definition.resolveStatements(ownModule, ownScope);
+	}
 }

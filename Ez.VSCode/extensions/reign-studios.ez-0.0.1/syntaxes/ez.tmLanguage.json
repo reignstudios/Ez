@@ -24,13 +24,16 @@
 				
 				{ "include": "#InitDefs_Normal" },
 				{ "include": "#InitDefs_Extensions" },
-				{ "include": "#FuncDefs_Normal" },
 				{ "include": "#FuncDefs_Extensions" },
+				{ "include": "#FuncDefs_Operators" },
+				{ "include": "#FuncDefs_Inverter" },
+				{ "include": "#FuncDefs_Normal" },
 				
 				{ "include": "#TypeDefs" },
 				{ "include": "#TypeMods" },
 				
 				{ "include": "#VarDefs" },
+				{ "include": "#LetDefs" },
 				{ "include": "#ParamDefs" },
 				
 				{ "include": "#FuncCalls" },
@@ -44,8 +47,9 @@
 				{ "include": "#Brackets" },
 				{ "include": "#Parameters" },
 
-				{ "include": "#Operators_Actions" },
 				{ "include": "#Operators_Conditions" },
+				{ "include": "#Operators_Asignments" },
+				{ "include": "#Operators_Actions" },
 				{ "include": "#Operators_Other" }
 			]
 		},
@@ -67,13 +71,35 @@
 
 		"FuncDefs_Normal": {
 			"comment": "Function Definitions.",
-			"match": "\\b(func|iter|meta|proc)\\s+(\\*)?(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([a-z]\\w*|-|\\+|\\*|/)\\b",
+			"match": "\\b(func|iter|meta|proc)\\b\\s*(\\*)?(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([a-z]\\w*)",
 			"captures": {
 				"1": { "name": "keyword.other.ez" },
 				"2": { "name": "keyword.other.ez" },
 				"3": { "name": "support.variable.ez" },
-				"4": { "name": "source.builtin.ez" },
+				"4": { "name": "constant.numeric.ez" },
 				"5": { "name": "entity.name.function.define.ez" }
+			}
+		},
+
+		"FuncDefs_Inverter": {
+			"comment": "Function Definitions.",
+			"match": "\\b(func|iter|meta|proc)\\b\\s*(-)(\\*)?(me|it)\\b",
+			"captures": {
+				"1": { "name": "keyword.other.ez" },
+				"2": { "name": "keyword.other.ez" },
+				"3": { "name": "keyword.other.ez" },
+				"4": { "name": "constant.numeric.ez" }
+			}
+		},
+
+		"FuncDefs_Operators": {
+			"comment": "Function Definitions - Operators.",
+			"match": "\\b(func|iter|meta|proc)\\b\\s*(\\*)?(me|it)\\b\\s*(-|\\+|\\*|/)",
+			"captures": {
+				"1": { "name": "keyword.other.ez" },
+				"2": { "name": "keyword.other.ez" },
+				"3": { "name": "support.variable.ez" },
+				"4": { "name": "entity.name.function.define.ez" }
 			}
 		},
 		
@@ -85,11 +111,11 @@
 
 		"TypeDefs": {
 			"comment": "Type Definitions.",
-			"match": "\\b(aspect|enum|entity|inline|module|object|record|struct|trait)\\s+(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([A-Z]\\w*)\\b",
+			"match": "\\b(aspect|def|enum|entity|inline|mod|module|object|packet|record|struct|trait)\\s+(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([A-Z]\\w*)\\b",
 			"captures": {
 				"1": { "name": "keyword.other.ez" },
 				"2": { "name": "support.variable.ez" },
-				"3": { "name": "keyword.operator.ez" },
+				"3": { "name": "constant.numeric.ez" },
 				"4": { "name": "entity.name.type.define.ez" }
 			}
 		},
@@ -100,9 +126,15 @@
 			"captures": {
 				"1": { "name": "keyword.other.ez" },
 				"2": { "name": "support.variable.ez" },
-				"3": { "name": "keyword.operator.ez" },
+				"3": { "name": "constant.numeric.ez" },
 				"4": { "name": "support.variable.ez" }
 			}
+		},
+
+		"LetDefs": {
+			"comment": "Temporary Definitions.",
+			"match": "(?:\\b\\s+)([a-z]\\w*)(?=\\s*=[^=])",
+			"name": "support.variable.ez"
 		},
 		
 		"ParamDefs": {
@@ -210,22 +242,28 @@
 			"name": "keyword.operator.ez"
 		},
 
-		"Operators_Actions": {
-			"comment": "Operators - Actions.",
-			"match": "=|\\+=|-=|\\*=|/=|\\+|-|\\*|/",
-			"name": "keyword.other.ez"
-		},
-
 		"Operators_Conditions": {
 			"comment": "Operators - Conditions.",
 			"match": "==|!=|<=|>=|<|>",
 			"name": "keyword.control.ez"
 		},
 
+		"Operators_Asignments": {
+			"comment": "Operators - Assignment.",
+			"match": "=|\\+=|-=|\\*=|/=",
+			"name": "keyword.other.ez"
+		},
+
+		"Operators_Actions": {
+			"comment": "Operators - Actions.",
+			"match": "\\+|-|\\*|/",
+			"name": "entity.name.function.ez"
+		},
+
 		"Operators_Other": {
 			"comment": "Operators - Other.",
 			"match": "\\.|,|&|%|\\^|\\\\",
-			"name": "keyword.operator.ez"
+			"name": "constant.numeric.ez"
 		},
 
 		"Comments": {

@@ -1,0 +1,11 @@
+use Ez
+
+func main()
+{
+	var count Int = 0
+	for {
+		count = count + 1
+		if count > 10 { break }
+		IO.write("Count %i\n", count)
+	}
+}

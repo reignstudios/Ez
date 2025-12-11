@@ -128,24 +128,27 @@ public class Compiler
 
 	// ---
 
-	public static void setDirectory(string path)
+	public static void setDirectory(string path, bool createDirectory)
 	{
 		workingPath = path;
 		workingCachePath = Path.Combine(path, ".ez");
 		workingBuildPath = Path.Combine(workingCachePath, "bin");
 
-		// Ensure we have a cache directory.
-		if (!Directory.Exists(workingCachePath))
+		if (createDirectory)
 		{
-			Console.WriteLine($"Creating cache directory: '{workingCachePath}'");
-			Directory.CreateDirectory(workingCachePath);
-		}
+			// Ensure we have a cache directory.
+			if (!Directory.Exists(workingCachePath))
+			{
+				Console.WriteLine($"Creating cache directory: '{workingCachePath}'");
+				Directory.CreateDirectory(workingCachePath);
+			}
 
-		// Ensure we have a build directory.
-		if (!Directory.Exists(workingBuildPath))
-		{
-			Console.WriteLine($"Creating build directory: '{workingBuildPath}'");
-			Directory.CreateDirectory(workingBuildPath);
+			// Ensure we have a build directory.
+			if (!Directory.Exists(workingBuildPath))
+			{
+				Console.WriteLine($"Creating build directory: '{workingBuildPath}'");
+				Directory.CreateDirectory(workingBuildPath);
+			}
 		}
 	}
 
@@ -404,10 +407,12 @@ public class Compiler
 					//Console.WriteLine(source.path);
 
 					var parser = new Parser(package, source);
+					parser.readNextToken(); // Read first token.
+
 					while (!parser.isDone)
 					{
 						var node = parser.parseNode(module, module, moduleScope);
-						if (node != null) moduleSourceScope.addNode(node);
+						moduleSourceScope.addNode(node);
 					}
 				}
 			}

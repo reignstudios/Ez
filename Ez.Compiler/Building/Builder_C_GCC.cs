@@ -8,11 +8,11 @@ using System.Collections.Generic;
 public enum BuildMode
 {
 	Default,
-	O0, O1, O2, O3, OF,
+	O0, O1, O2, O3, Of,
 	//Native,
 	//NoFrame
 	//NoExcept
-	Debug
+	Og
 }
 
 public static class Builder_C_GCC
@@ -26,8 +26,10 @@ public static class Builder_C_GCC
 	private static readonly string O1Args = " -s -O1 -flto";
 	private static readonly string O2Args = " -s -O2 -flto";
 	private static readonly string O3Args = " -s -O3 -flto";
-	private static readonly string OFArgs = " -s -Ofast -flto -march=native -fomit-frame-pointer -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables";
-	private static readonly string DebugArgs = " -Og";
+	private static readonly string OfArgs = " -s -Ofast -flto";
+	private static readonly string OnArgs = " -s -Ofast -flto -march=native";
+	private static readonly string ObArgs = " -s -Ofast -flto -march=native -fomit-frame-pointer -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables -finline-aggressive";
+	private static readonly string OgArgs = " -Og";
 
 	// NOTE - Look into the follow GCC args for Fast mode:
 	// -faggressive-loop-optimizations
@@ -47,8 +49,8 @@ public static class Builder_C_GCC
 			case BuildMode.O1: arguments = O1Args; break;
 			case BuildMode.O2: arguments = O2Args; break;
 			case BuildMode.O3: arguments = O3Args; break;
-			case BuildMode.OF: arguments = OFArgs; break;
-			case BuildMode.Debug: arguments = DebugArgs; break;
+			case BuildMode.Of: arguments = OfArgs; break;
+			case BuildMode.Og: arguments = OgArgs; break;
 			default: arguments = ""; break;
 		}
 
@@ -130,8 +132,8 @@ public static class Builder_C_GCC
 			case BuildMode.O1: arguments = O1Args; break;
 			case BuildMode.O2: arguments = O2Args; break;
 			case BuildMode.O3: arguments = O3Args; break;
-			case BuildMode.OF: arguments = OFArgs; break;
-			case BuildMode.Debug: arguments = DebugArgs; break;
+			case BuildMode.Of: arguments = OfArgs; break;
+			case BuildMode.Og: arguments = OgArgs; break;
 			default: arguments = ""; break;
 		}
 

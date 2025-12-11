@@ -9,4 +9,4 @@ var canSwim Bool = false
 var collar Bool = true
 var leash Bool = false
 
-var owner Bool! = none
+var owner Bool! = nil

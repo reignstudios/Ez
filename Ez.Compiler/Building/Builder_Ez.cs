@@ -204,6 +204,13 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		}
 	}
 
+	public override void writeParentheses(StreamWriter writer, Parentheses parentheses, Context context)
+	{
+		writer.Write('(');
+		this.writeNode(writer, parentheses.node, context);
+		writer.Write(')');
+	}
+
 	public override void writeName(StreamWriter writer, Name name)
 	{
 		if (name.isMe)
@@ -313,6 +320,23 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		}
 
 		this.writeScope(writer, elseAction.definition, Context.Function, tabCount);
+	}
+
+	public override void writeForAction(StreamWriter writer, ForAction forAction, int tabCount)
+	{
+		writer.Write("for ");
+
+		if (forAction.condition != null)
+		{
+			this.writeNode(writer, forAction.condition, Context.Function);
+		}
+
+		this.writeScope(writer, forAction.definition, Context.Function, tabCount);
+	}
+
+	public override void writeBreakAction(StreamWriter writer, BreakAction returnAction, int tabCount)
+	{
+		writer.Write("break");
 	}
 
 	public override void writeReturnAction(StreamWriter writer, ReturnAction returnAction, int tabCount)

@@ -680,6 +680,15 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	// ---
 
+	public override void writeParentheses(StreamWriter writer, Parentheses parentheses, Context context)
+	{
+		writer.Write('(');
+		this.writeNode(writer, parentheses.node, context);
+		writer.Write(')');
+	}
+
+	// ---
+
 	public override void writeName(StreamWriter writer, Name name)
 	{
 		this.writeNameImpl(writer, name, false);
@@ -1028,6 +1037,27 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 
 		this.writeScope(writer, elseAction.definition, Context.Function, tabCount);
+	}
+
+	public override void writeForAction(StreamWriter writer, ForAction forAction, int tabCount)
+	{
+		writer.Write("while (");
+		if (forAction.condition != null)
+		{
+			this.writeNode(writer, forAction.condition, Context.Function);
+		}
+		else
+		{
+			writer.Write('1');
+		}
+		writer.Write(')');
+
+		this.writeScope(writer, forAction.definition, Context.Function, tabCount);
+	}
+
+	public override void writeBreakAction(StreamWriter writer, BreakAction returnAction, int tabCount)
+	{
+		writer.Write("break");
 	}
 
 	public override void writeReturnAction(StreamWriter writer, ReturnAction returnAction, int tabCount)

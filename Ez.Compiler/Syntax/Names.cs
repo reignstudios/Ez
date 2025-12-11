@@ -260,7 +260,11 @@ public class TypeName : Name
 
 		// Resolve type-name defines during structure pass.
 		this.resolveDefine(ownModule, ownScope, null, null);
-		this.typeDefine = TypeDefine.fromTypeName(this);
+
+		if (this.define is TypeDefine typeDefine)
+		{
+			this.typeDefine = typeDefine;//TypeDefine.fromTypeName(this);
+		}
 
 		//// Resolve name structure.
 		//base.resolveStructure(ownModule, ownScope);
@@ -284,16 +288,16 @@ public class TypeName : Name
 		//this.addToUsedDefines(ownModule);
 	}
 
-	public static TypeName? fromTypeNode(Node? typeNode)
+	public static TypeName fromTypeNode(Node typeNode)
 	{
-		if (typeNode == null) return null;
+		//if (typeNode == null) return null;
 		if (typeNode is TypeName typeName) return typeName;
 
 		if (typeNode is Operator typeOper)
 		{
 			if (typeOper.token.kind != Token.Kind.DotOperator)
 			{
-				throw new Compiler.Error("Failed to get TypeName from TypeNode: Invalid operator.");
+				throw new Compiler.Error("Failed to get TypeName from TypeNode: Invalid operator kind.");
 			}
 
 			if (typeOper.nodeB is TypeName operNodeBTypeName)
@@ -301,7 +305,8 @@ public class TypeName : Name
 				return operNodeBTypeName;
 			}
 
-			return null;
+			//return null;
+			throw new Compiler.Error("Failed to get TypeName from TypeNode: Invalid operator.");
 		}
 
 		throw new Compiler.Error("Failed to get TypeName from TypeNode.");

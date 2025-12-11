@@ -1,7 +1,6 @@
 {
-	"comments": {
-		"lineComment": "#"
-	},
+	"folding": { "offSide": true },
+	"comments": { "lineComment": "#" },
 	"brackets": [
 		["[", "]"],
 		["(", ")"]
@@ -19,8 +18,5 @@
 		["`", "`"],
 		["'", "'"],
 		["\"", "\""]
-	],
-	"folding": {
-		"offSide": true
-	}
+	]
 }
