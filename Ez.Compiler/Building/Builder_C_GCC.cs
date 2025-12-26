@@ -5,22 +5,25 @@ using System.IO;
 using System.Diagnostics;
 using System.Collections.Generic;
 
+public enum CStandard
+{
+	Default, C90, C99, C11, C17, C23
+}
+
 public enum BuildMode
 {
-	Default,
-	O0, O1, O2, O3, Of,
-	//Native,
-	//NoFrame
-	//NoExcept
-	Og
+	Default, O0, O1, O2, O3, Of, On, Ob, Og
 }
 
 public static class Builder_C_GCC
 {
-	private static readonly string C89 = "-std=c89 -pedantic";
-	private static readonly string C11 = "-std=c11 -pedantic";
-	private static readonly string C17 = "-std=c17 -pedantic";
-	private static readonly string C23 = "-std=c23 -pedantic";
+	private static readonly object ConsoleLock = new object();
+
+	private static readonly string C90Arg = "-std=c90 -pedantic";
+	private static readonly string C99Arg = "-std=c99 -pedantic";
+	private static readonly string C11Arg = "-std=c11 -pedantic";
+	private static readonly string C17Arg = "-std=c17 -pedantic";
+	private static readonly string C23Arg = "-std=c23 -pedantic";
 
 	private static readonly string O0Args = " -s -O0 -flto";
 	private static readonly string O1Args = " -s -O1 -flto";
@@ -39,154 +42,167 @@ public static class Builder_C_GCC
 	// -fmodulo-sched-allow-regmoves
 	// -march=native
 
-	public static void buildModuleLibrary(string cachePath, Module module, BuildMode mode)
+	private static string getStdCArgument(CStandard cstd)
 	{
-		string arguments;
+		switch (cstd)
+		{
+			case CStandard.C90: return C90Arg;
+			case CStandard.C99: return C99Arg;
+			case CStandard.C11: return C11Arg;
+			case CStandard.C17: return C17Arg;
+			case CStandard.C23: return C23Arg;
+			default: return C99Arg; // Default to C99
+		}
+	}
+
+	private static string getBuildArguments(BuildMode mode)
+	{
 		switch (mode)
 		{
 			//case BuildMode.Default: arguments = ""; break;
-			case BuildMode.O0: arguments = O0Args; break;
-			case BuildMode.O1: arguments = O1Args; break;
-			case BuildMode.O2: arguments = O2Args; break;
-			case BuildMode.O3: arguments = O3Args; break;
-			case BuildMode.Of: arguments = OfArgs; break;
-			case BuildMode.Og: arguments = OgArgs; break;
-			default: arguments = ""; break;
+			case BuildMode.O0: return O0Args;
+			case BuildMode.O1: return O1Args;
+			case BuildMode.O2: return O2Args;
+			case BuildMode.O3: return O3Args;
+			case BuildMode.Of: return OfArgs;
+			case BuildMode.On: return OnArgs;
+			case BuildMode.Ob: return ObArgs;
+			case BuildMode.Og: return OgArgs;
+			default: return "";
 		}
-
-		var sourcePath = Builder_C.pathToSource(cachePath, module);
-		var objectPath = Builder_C.pathToObject(cachePath, module);
-
-		//try
-		//{
-		// Start the process.
-		using (var process = new Process())
-		{
-			process.StartInfo = new ProcessStartInfo
-			{
-				FileName = "gcc",
-				Arguments = $"{C23}{arguments} {sourcePath} -c -o {objectPath}",
-				UseShellExecute = false, // Required for redirecting output.
-				RedirectStandardOutput = true, // Capture the output.
-				RedirectStandardError = true,  // Capture errors.
-				CreateNoWindow = true // Don't show command window.
-			};
-
-			// Event handlers for output (async reading).
-			process.OutputDataReceived += (sender, e) =>
-			{
-				if (e.Data != null)
-				{
-					Console.WriteLine(e.Data);
-				}
-			};
-			process.ErrorDataReceived += (sender, e) =>
-			{
-				if (e.Data != null)
-				{
-					throw new Compiler.Error(e.Data);
-				}
-			};
-
-			// Start process and begin reading output.
-			process.Start();
-			process.BeginOutputReadLine();
-			process.BeginErrorReadLine();
-			process.WaitForExit();
-
-			// Check exit code (0 typically means success).
-			if (process.ExitCode != 0)
-			{
-				throw new Compiler.Error($"GCC - Build \"{sourcePath}\": FAILURE");
-			}
-
-			Console.Write("GCC - Build SUCCESS: \"");
-			Console.Write(sourcePath);
-			Console.WriteLine("\"");
-		}
-		//}
-		//catch (Exception ex)
-		//{
-		//	throw new Compiler.Error($"GCC - Build \"{sourcePath}\":\n {ex.Message}");
-		//}
 	}
 
-	public static void linkModulesToExecutable(string cachePath, string outputPath, List<Module> modules, BuildMode mode)
+	private static string getLinkPaths(string cachePath, List<Module> modules)
 	{
-		var linkPaths = "";
+		var paths = "";
+
 		foreach (var module in modules)
 		{
 			var objectPath = Builder_C.pathToObject(cachePath, module);
-			linkPaths += $" {objectPath}";
+			paths += $" {objectPath}";
 
-			Console.Write("GCC - Link \"");
-			Console.Write(objectPath);
-			Console.WriteLine('\"');
+			lock (ConsoleLock) Console.WriteLine($"GCC - Link: {Path.GetFileName(objectPath)}");
 		}
 
-		string arguments;
-		switch (mode)
+		return paths;
+	}
+
+	public static void buildModuleLibrary(string cachePath, Module module, CStandard cstd, BuildMode mode)
+	{
+		var cStandard = getStdCArgument(cstd);
+		var buildArgs = getBuildArguments(mode);
+		var sourcePath = Builder_C.pathToSource(cachePath, module);
+		var objectPath = Builder_C.pathToObject(cachePath, module);
+
+		try
 		{
-			//case BuildMode.Default: arguments = ""; break;
-			case BuildMode.O0: arguments = O0Args; break;
-			case BuildMode.O1: arguments = O1Args; break;
-			case BuildMode.O2: arguments = O2Args; break;
-			case BuildMode.O3: arguments = O3Args; break;
-			case BuildMode.Of: arguments = OfArgs; break;
-			case BuildMode.Og: arguments = OgArgs; break;
-			default: arguments = ""; break;
-		}
-
-		//try
-		//{
-		// Start the process.
-		using (var process = new Process())
-		{
-			process.StartInfo = new ProcessStartInfo
+			// Start the process.
+			using (var process = new Process())
 			{
-				FileName = "gcc",
-				Arguments = $"{C23}{arguments} {linkPaths} -o {outputPath}",
-				UseShellExecute = false, // Required for redirecting output.
-				RedirectStandardOutput = true, // Capture the output.
-				RedirectStandardError = true,  // Capture errors.
-				CreateNoWindow = true // Don't show command window.
-			};
-
-			// Event handlers for output (async reading).
-			process.OutputDataReceived += (sender, e) =>
-			{
-				if (e.Data != null)
+				process.StartInfo = new ProcessStartInfo
 				{
-					//Console.WriteLine("GCC - Link Output:");
-					Console.WriteLine(e.Data);
-				}
-			};
-			process.ErrorDataReceived += (sender, e) =>
-			{
-				if (e.Data != null)
+					FileName = "gcc",
+					Arguments = $"{cStandard}{buildArgs} {sourcePath} -c -o {objectPath}",
+					UseShellExecute = false, // Required for redirecting output.
+					RedirectStandardOutput = true, // Capture the output.
+					RedirectStandardError = true,  // Capture errors.
+					CreateNoWindow = true // Don't show command window.
+				};
+
+				// Event handlers for output (async reading).
+				process.OutputDataReceived += (sender, e) =>
 				{
-					throw new Compiler.Error(e.Data);
+					if (e.Data != null)
+					{
+						lock (ConsoleLock) Console.WriteLine(e.Data);
+					}
+				};
+				process.ErrorDataReceived += (sender, e) =>
+				{
+					if (e.Data != null)
+					{
+						//throw new Compiler.Error(e.Data);
+						lock (ConsoleLock) Console.WriteLine(e.Data);
+					}
+				};
+
+				// Start process and begin reading output.
+				process.Start();
+				process.BeginOutputReadLine();
+				process.BeginErrorReadLine();
+				process.WaitForExit();
+
+				// Check exit code (0 typically means success).
+				if (process.ExitCode != 0)
+				{
+					throw new Compiler.Error($"GCC - Build FAILURE: {Path.GetFileName(sourcePath)}");
 				}
-			};
 
-			// Start process and begin reading output.
-			process.Start();
-			process.BeginOutputReadLine();
-			process.BeginErrorReadLine();
-			process.WaitForExit();
-
-			// Check exit code (0 typically means success).
-			if (process.ExitCode != 0)
-			{
-				throw new Compiler.Error("GCC - Link FAILURE");
+				lock (ConsoleLock) Console.WriteLine($"GCC - Build SUCCESS: {Path.GetFileName(sourcePath)}");
 			}
-
-			Console.WriteLine("GCC - Link SUCCESS");
 		}
-		//}
-		//catch (Exception ex)
-		//{
-		//	throw new Compiler.Error($"GCC - Link:\n {ex.Message}");
-		//}
+		catch (Exception ex)
+		{
+			throw new Compiler.Error($"GCC - Build FAILURE:\n {ex.Message}");
+		}
+	}
+
+	public static void linkModulesToExecutable(string cachePath, string outputPath, List<Module> modules, CStandard cstd, BuildMode mode)
+	{
+		var cStandard = getStdCArgument(cstd);
+		var buildArgs = getBuildArguments(mode);
+		var linkPaths = getLinkPaths(cachePath, modules);
+
+		try
+		{
+			// Start the process.
+			using (var process = new Process())
+			{
+				process.StartInfo = new ProcessStartInfo
+				{
+					FileName = "gcc",
+					Arguments = $"{cStandard}{buildArgs} {linkPaths} -o {outputPath}",
+					UseShellExecute = false, // Required for redirecting output.
+					RedirectStandardOutput = true, // Capture the output.
+					RedirectStandardError = true,  // Capture errors.
+					CreateNoWindow = true // Don't show command window.
+				};
+
+				// Event handlers for output (async reading).
+				process.OutputDataReceived += (sender, e) =>
+				{
+					if (e.Data != null)
+					{
+						lock (ConsoleLock) Console.WriteLine(e.Data);
+					}
+				};
+				process.ErrorDataReceived += (sender, e) =>
+				{
+					if (e.Data != null)
+					{
+						//throw new Compiler.Error(e.Data);
+						lock (ConsoleLock) Console.WriteLine(e.Data);
+					}
+				};
+
+				// Start process and begin reading output.
+				process.Start();
+				process.BeginOutputReadLine();
+				process.BeginErrorReadLine();
+				process.WaitForExit();
+
+				// Check exit code (0 typically means success).
+				if (process.ExitCode != 0)
+				{
+					throw new Compiler.Error("GCC - Link FAILURE");
+				}
+
+				lock (ConsoleLock) Console.WriteLine($"GCC - Link SUCCESS: {Path.GetFileName(outputPath)}");
+			}
+		}
+		catch (Exception ex)
+		{
+			throw new Compiler.Error($"GCC - Link FAILURE:\n {ex.Message}");
+		}
 	}
 }

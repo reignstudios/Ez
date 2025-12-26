@@ -1,10 +1,62 @@
-﻿namespace Ez;
+﻿using System;
 
-public class Operator : Node
+namespace Ez;
+
+public class UniaryOperator : Node
+{
+	public Token token;
+	public Node node;
+	public FuncDefine? funcDefine; // Operator Overloading
+
+	public UniaryOperator(Token token, Node node) : base()
+	{
+		this.token = token;
+		this.node = node;
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{
+		this.node.resolveStructure(ownModule, ownScope, null);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		this.node.resolveStatements(ownModule, ownScope, null, caller);
+	}
+
+	public override TypeDefine? getTypeDefine()
+	{
+		return this.node.getTypeDefine(); // TODO: Get from Unary function definition if applicable.
+	}
+}
+
+// ---
+
+//public class DotOperator : Node
+//{
+//	public Token token;
+//	public Node nodeA;
+//	public Node nodeB;
+
+//	public DotOperator(Token token, Node nodeA, Node nodeB) : base()
+//	{
+//		this.token = token;
+//		this.nodeA = nodeA;
+//		this.nodeB = nodeB;
+//	}
+
+//	public override void resolveStructure(Module? ownModule, Scope? ownScope, TypeName? context) { } // TODO
+//	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller) { } // TODO
+//}
+
+// ---
+
+public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit from `DotOperator`?
 {
 	public Token token;
 	public Node nodeA;
 	public Node nodeB;
+	public FuncDefine? funcDefine; // Operator Overloading
 
 	public Operator(Token token, Node nodeA, Node nodeB) : base()
 	{
@@ -13,7 +65,7 @@ public class Operator : Node
 		this.nodeB = nodeB;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		//this.nodeA.resolveStructure(ownModule, ownScope);
 
@@ -23,50 +75,118 @@ public class Operator : Node
 		}
 		else
 		{
-			if (this.nodeA is TypeName nameA/* || this.nodeA is Operator*/)
-			{
-				this.nodeA.resolveStructure(ownModule, ownScope);
+			this.nodeA.resolveStructure(ownModule, ownScope, null);
+			this.nodeB.resolveStructure(ownModule, null, this.nodeA);
 
-				//var nameA = this.nodeA.getAs<Name>();
-				//if (nameA == null) throw new Compiler.Error("Failed to resolve structure: NodeA not Name");
-
-				var nameAScope = nameA.getDefineScope();
-				if (nameAScope == null) throw new Compiler.Error($"Failed to resolve structure: NameA has no Scope: {this.token.toError()}");
-
-				this.nodeB.resolveStructure(ownModule, nameAScope);
-			}
-			//else
+			//if (this.nodeA is TypeName typeNameA)
 			//{
-			//	throw new Compiler.Error($"Expected TypeName on left-hand side of operator: {this.token.toError()}");
+			//	this.nodeA.resolveStructure(ownModule, ownScope, null);
+
+			//	//var typeNameAScope = typeNameA.getDefineScope();
+			//	//if (typeNameAScope == null) throw new Compiler.Error($"Failed to resolve structure: TypeNameA has no Scope: {this.token.toError()}");
+
+			//	this.nodeB.resolveStructure(ownModule, null, typeNameA);
 			//}
+			//else if (this.nodeA is Operator operA)
+			//{
+			//	this.nodeA.resolveStructure(ownModule, ownScope, null);
+
+			//	//var operATypeNameB = operA.nodeB.findContext<TypeName>();
+			//	//if (operATypeNameB == null) return; // Skip if not TypeName.
+
+			//	//var operATypeNameBScope = operATypeNameB.getDefineScope();
+			//	//if (operATypeNameBScope == null) throw new Compiler.Error($"Failed to resolve structure: OperTypeNameA has no Scope: {this.token.toError()}");
+
+			//	this.nodeB.resolveStructure(ownModule, operATypeNameBScope, operATypeNameBScope);
+			//}
+			////else
+			////{
+			////	throw new Compiler.Error($"Unexpected type on left-hand side of operator: {this.token.toError()}");
+			////}
 		}
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		this.nodeA.resolveStatements(ownModule, ownScope, null, caller);
 
 		if (this.token.kind != Token.Kind.DotOperator)
 		{
 			this.nodeB.resolveStatements(ownModule, ownScope, null, caller);
+
+			var isMathOp = false;
+			switch (this.token.kind)
+			{
+				case Token.Kind.PlusOperator:
+				case Token.Kind.MinusOperator:
+				case Token.Kind.MultiplyOperator:
+				case Token.Kind.DivideOperator:
+
+				//case Token.Kind.PlusEqualOperator:
+				//case Token.Kind.MinusEqualOperator:
+				//case Token.Kind.MultiplyEqualOperator:
+				//case Token.Kind.DivideEqualOperator:
+					isMathOp = true;
+					break;
+			}
+
+			if (isMathOp)
+			{
+				var nodeATypeDef = this.nodeA.getTypeDefine();
+				if (nodeATypeDef == null) throw new Compiler.Error($"Failed to resolve operator: Node A has no type definition - {token.toError()}");
+				
+				var nodeBTypeDef = this.nodeB.getTypeDefine();
+				if (nodeBTypeDef == null) throw new Compiler.Error($"Failed to resolve operator: Node B has no type definition - {token.toError()}");
+				
+				if (nodeATypeDef.isNumeric)
+				{
+					if (!nodeBTypeDef.isNumeric) throw new Compiler.Error($"Failed to resolve operator: Node A is numeric but B is not - {token.toError()}");
+				}
+				else
+				{
+					// Look for operator functions.
+					var nodeAScope = nodeATypeDef.definition as Scope;
+					if (nodeAScope != null)
+					{
+						var operDefine = nodeAScope.findOperDefine(this.token, nodeATypeDef, nodeBTypeDef);
+						if (operDefine == null) throw new Compiler.Error($"Failed to find operator function: Define is null - {token.toError()}");
+						if (operDefine is not FuncDefine) throw new Compiler.Error($"Failed to find operator function: Define isn't function - {token.toError()}");
+
+						this.funcDefine = operDefine;
+					}
+				}
+			}
+			else
+			{
+				// TODO: Check for condition operators (<, >, <=, >=, !=, ==) and assignment operator (=) are matching types.
+			}
+
 		}
 		else
 		{
-			var nameA = this.nodeA.getAs<Name>();
-			if (nameA == null) throw new Compiler.Error($"Operator NodeA is not Name: {this.token.toError()}");
+			//var nameA = this.nodeA.findContext<Name>();
+			////var nameA = TypeName.fromAssignment(this.nodeA);
+			//if (nameA == null) throw new Compiler.Error($"Operator NodeA is not Name: {this.token.toError()}");
 
 			//var nameAScope = nameA.getDefineScope();
 			//if (nameAScope == null) throw new Compiler.Error("Failed to resolve statement: NameA has no Scope");
 
-			this.nodeB.resolveStatements(ownModule, ownScope, nameA, caller);
-			//this.nodeB.resolveStatements(ownModule, ownScope, nameAScope, caller);
+			this.nodeB.resolveStatements(ownModule, null, this.nodeA, caller);
 		}
 	}
 
 	public override TypeDefine? getTypeDefine()
 	{
-		// HACK: Assume the return type is that of the second node in operation.
-		// TODO: Operators are function calls and should be treated as such. Separate Dot operator from others and map syntax to Calls.
-		return this.nodeB.getTypeDefine();
+		if (this.token.kind != Token.Kind.DotOperator)
+		{
+			return this.nodeA.getTypeDefine();
+		}
+
+		if (this.funcDefine != null)
+		{
+			return this.funcDefine.typeDefine;
+		}
+
+		return this.nodeB.getTypeDefine(); // HACK: Assume the return type is that of the second node in operation.
 	}
 }

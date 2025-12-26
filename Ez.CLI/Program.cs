@@ -33,15 +33,15 @@ static class Program
 		Console.WriteLine("   -On        Compile for native arcitecture -- TODO!");
 		Console.WriteLine("   -Ob        Compile for native benchmarking -- TODO!");
 		Console.WriteLine();
-		Console.WriteLine("   -Parallel  Compile via multi-threading.");
-		Console.WriteLine("   -Run       Run program after.");
+		Console.WriteLine("   -run       Run program after.");
+		Console.WriteLine("   -single    Build without multi-threading.");
 		Console.WriteLine();
 		Console.WriteLine("  Debugging:");
-		Console.WriteLine("   -Parse     Parse ONLY (no symbol resolve).");
-		Console.WriteLine("   -Check     Check ONLY (no write or build).");
+		Console.WriteLine("   -parse     Parse ONLY (no symbol resolve).");
+		Console.WriteLine("   -check     Check ONLY (no write or build).");
 		Console.WriteLine();
-		Console.WriteLine("   -NoWrite   Do NOT write output files.");
-		Console.WriteLine("   -NoBuild   Do NOT build output files.");
+		Console.WriteLine("   -noWrite   Do NOT write output files.");
+		Console.WriteLine("   -noBuild   Do NOT build output files.");
 		Console.WriteLine();
 	}
 
@@ -88,10 +88,11 @@ static class Program
 		var parseOnly = false;
 		bool writeFiles = true;
 		bool buildFiles = true;
-		bool useParallel = false;
+		bool useParallel = true;
 
 		var runProgram = false;
 
+		var cStandard = CStandard.Default;
 		var buildMode = BuildMode.Default;
 
 		// Parse arguments for language, main, etc..
@@ -102,30 +103,31 @@ static class Program
 				case "-C": mainModuleLang = Compiler.Language.C; break;
 				case "-Ez": mainModuleLang = Compiler.Language.Ez; break;
 
+				case "-c90": cStandard = CStandard.C90; break;
+				case "-c99": cStandard = CStandard.C99; break;
+				case "-c11": cStandard = CStandard.C11; break;
+				case "-c17": cStandard = CStandard.C17; break;
+				case "-c23": cStandard = CStandard.C23; break;
+
 				case "-O0": buildMode = BuildMode.O0; break;
 				case "-O1": buildMode = BuildMode.O1; break;
 				case "-O2": buildMode = BuildMode.O2; break;
 				case "-O3": buildMode = BuildMode.O3; break;
 				case "-Of": buildMode = BuildMode.Of; break;
+				case "-On": buildMode = BuildMode.On; break;
+				case "-Ob": buildMode = BuildMode.Ob; break;
+				case "-Og": buildMode = BuildMode.Og; break;
 
-				//cast "-Native": buildMode = BuildMode.Native; break;
-				case "-Debug": buildMode = BuildMode.Og; break;
+				case "-run": runProgram = true; break;
+				case "-single": useParallel = false; break;
 
-				case "-NoWrite": writeFiles = false; break;
-				case "-NoBuild": buildFiles = false; break;
-				case "-Parallel": useParallel = true; break;
+				case "-parse": parseOnly = true; break;
+				case "-noWrite": writeFiles = false; break;
+				case "-noBuild": buildFiles = false; break;
 
-				case "-Parse":
-					parseOnly = true;
-					break;
-
-				case "-Check":
+				case "-check":
 					writeFiles = false;
 					buildFiles = false;
-					break;
-
-				case "-Run":
-					runProgram = true;
 					break;
 
 				default:
@@ -207,7 +209,7 @@ static class Program
 			Compiler.resolveStructure();
 			Compiler.resolveStatements();
 
-			Compiler.build(mainModuleLang, buildMode, writeFiles, buildFiles, useParallel);
+			Compiler.build(mainModuleLang, cStandard, buildMode, writeFiles, buildFiles, useParallel);
 
 			if (runProgram)
 			{

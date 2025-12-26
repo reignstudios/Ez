@@ -52,6 +52,27 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 			//writer.Write(separator);
 		}
 
+		void writeNameOrOper(Token nameToken)
+		{
+			switch (nameToken.kind)
+			{
+				case Token.Kind.None: break; // Constructor.
+
+				case Token.Kind.LowerCaseWord:
+				case Token.Kind.UpperCaseWord:
+					this.writeToken(writer, nameToken);
+					break;
+
+				case Token.Kind.PlusOperator: writer.Write("_add"); break;
+				case Token.Kind.MinusOperator: writer.Write("_sub"); break;
+				case Token.Kind.MultiplyOperator: writer.Write("_mul"); break;
+				case Token.Kind.DivideOperator: writer.Write("_div"); break;
+
+				default:
+					throw new Compiler.Error($"Invalid name token '{nameToken.kind}' - {nameToken.toError()}");
+			}
+		}
+
 		void writeFrom(NamedDefine n)
 		{
 			if (n.ownDefine != null && n.ownDefine is not Package)
@@ -62,7 +83,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 
 			if (n.meToken != null) writeMe();
 			if (isVarOrFunc(n)) writer.Write(separator);
-			this.writeToken(writer, n.nameToken);
+			writeNameOrOper(n.nameToken);
 		}
 
 		//var isConstructor = (named.nameToken.kind == Token.Kind.MeKeyword);
@@ -77,7 +98,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		//if (!isConstructor && named.meToken != null) writeMe(); // NOTE: Skip `me` keywords on constructors.
 
 		if (isVarOrFunc(named)) writer.Write(separator);
-		this.writeToken(writer, named.nameToken);
+		writeNameOrOper(named.nameToken);
 	}
 
 	//public void writePath(NamedNode named, char separator = '.')
@@ -137,13 +158,15 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		else if (node is VarDefine varDef) this.writeVarDefine(writer, varDef, context, tabCount);
 		else if (node is Parameter param) this.writeParameter(writer, param);
 
+		else if (node is Call call) this.writeCall(writer, call);
+		else if (node is Bracket bracket) this.writeBracket(writer, bracket);
 		else if (node is Parentheses paren) this.writeParentheses(writer, paren, context);
 
-		else if (node is Call call) this.writeCall(writer, call);
-		else if (node is TypeName typeName) this.writeTypeName(writer, typeName, context);
+		else if (node is TypeName typeName) this.writeTypeName(writer, typeName, null, context);
 		else if (node is Name name) this.writeName(writer, name);
 
-		else if (node is Operator oper) this.writeOperator(writer, oper, context);
+		else if (node is UniaryOperator uniOper) this.writeUniaryOperator(writer, uniOper, context);
+		else if (node is Operator biOper) this.writeOperator(writer, biOper, context);
 
 		else if (node is Literal literal) this.writeLiteral(writer, literal);
 
@@ -198,19 +221,33 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 
 	// ---
 
-	//public void writeTypeNode(Node typeNode, Context context)
-	//{
-	//	var typeName = TypeName.fromTypeNode(typeNode);
-	//	if (typeName != null) this.writeTypeName(typeName, context);
-	//}
+	public virtual void writeBracket(StreamWriter writer, Bracket bracket)
+	{
+		this.writeNode(writer, bracket.node, Context.Function);
+
+		writer.Write('[');
+
+		if (bracket.arguments != null)
+		{
+			for (int i = 0; i < bracket.arguments.Count; ++i)
+			{
+				if (i != 0) writer.Write(", ");
+
+				var argument = bracket.arguments[i];
+				this.writeNode(writer, argument, Context.Function);
+			}
+		}
+
+		writer.Write(']');
+	}
 
 	// ---
 
 	public abstract void writeComment(StreamWriter writer, string comment, int tabCount);
 	public abstract void writeStatement(StreamWriter writer, Node node, Context context, int tabCount);
 
-	public abstract void writeDefinition(StreamWriter writer, Definition definition, Context context, int tabCount);
-	public abstract void writeAssignment(StreamWriter writer, Assignment assignment);
+	public abstract void writeDefinition(StreamWriter writer, Definition definition, NamedDefine namedDefine, Context context, int tabCount);
+	public abstract void writeAssignment(StreamWriter writer, Assignment assignment, NamedDefine namedDefine);
 	public abstract void writeScope(StreamWriter writer, Scope scope, Context context, int tabCount);
 
 	public abstract void writeModule(StreamWriter writer, Module module, int tabCount);
@@ -221,12 +258,14 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 	public abstract void writeVarDefine(StreamWriter writer, VarDefine varDef, Context context, int tabCount);
 	public abstract void writeParameter(StreamWriter writer, Parameter parameter);
 
+	public abstract void writeCall(StreamWriter writer, Call call);
+	//public abstract void writeBracket(StreamWriter writer, Bracket bracket);
 	public abstract void writeParentheses(StreamWriter writer, Parentheses parentheses, Context context);
 
 	public abstract void writeName(StreamWriter writer, Name name);
-	public abstract void writeTypeName(StreamWriter writer, TypeName typeName, Context context);
-	public abstract void writeCall(StreamWriter writer, Call call);
+	public abstract void writeTypeName(StreamWriter writer, TypeName typeName, TypeMark? typeMark, Context context);
 
+	public abstract void writeUniaryOperator(StreamWriter writer, UniaryOperator uniOper, Context context);
 	public abstract void writeOperator(StreamWriter writer, Operator oper, Context context);
 	public abstract void writeLiteral(StreamWriter writer, Literal literal);
 

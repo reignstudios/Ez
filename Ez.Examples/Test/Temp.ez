@@ -1,0 +1,54 @@
+use Ez
+
+struct Vec
+{
+	var me.x Num
+	var me.y Num
+
+	init(x Num, y Num) {
+		me.x = x
+		me.y = y
+	}
+
+	func me + (n Num) Vec { return Vec(me.x + n, me.y + n) }
+	func me + (v Vec) Vec { return Vec(me.x + v.x, me.y + v.y) }
+}
+
+object Foo
+{
+	var me.i Int
+	var me.v Vec
+
+	init() {
+		me.i = 456
+		me.i = me.i + 10
+		
+		me.v = Vec(1, 2)
+		me.v = me.v + 10
+		me.v = me.v + Vec(5, 5)
+		me.v = (me.v + 5) + Vec(1, 1)
+	}
+
+	func me.blah1() { me.blah2() }
+	func me.blah2() {
+		IO.write("Yep: %i\n", me.i)
+		IO.write("Vec.x: %f\n", me.v.x)
+		IO.write("Vec.y: %f\n", me.v.y)
+	}
+
+	func me + (n Num) Num { return 123 }
+}
+
+func main()
+{
+	var f = Foo()
+	f.blah1()
+	
+	var z Num = 99
+	var n Num = f + z
+	IO.write("Confirm: %f\n", n)
+
+	var x Int* = f.i
+	x = f.i
+	f.i = x
+}

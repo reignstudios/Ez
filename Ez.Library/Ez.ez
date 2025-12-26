@@ -1,55 +1,65 @@
-# TODO: Remove these after type aliases.
+# TODO: Remove these after C type aliases.
 use @extern("stdlib.h")
 use @extern("stdint.h")
 
-struct Pointer @extern("void*") # TODO: Alias of `C.Void*`
-
 struct Bool @extern("char") # TODO: Alias of `C.Char`
-struct Byte @extern("uint8_t") # TODO: Alias of `C.StdInt.UInt8`
 
-struct UInt8 @extern("uint8_t") # TODO: Alias of `C.StdInt.UInt8`
-struct UInt16 @extern("uint16_t") # TODO: Alias of `C.StdInt.UInt8`
-struct UInt32 @extern("uint32_t") # TODO: Alias of `C.StdInt.UInt8`
-struct UInt64 @extern("uint64_t") # TODO: Alias of `C.StdInt.UInt8`
+struct Byte    @numeric @extern("uint8_t") # TODO: Alias of `Ez.UInt8`
+struct Int     @numeric @extern("int32_t") # TODO: Alias of `Ez.Int32`
+struct Integer @numeric @extern("int64_t") # TODO: Alias of `Ez.Int64`
 
-struct Int8 @extern("int8_t") # TODO: Alias of `C.StdInt.Int8`
-struct Int16 @extern("int16_t") # TODO: Alias of `C.StdInt.Int16`
-struct Int32 @extern("int32_t") # TODO: Alias of `C.StdInt.Int32`
-struct Int64 @extern("int64_t") # TODO: Alias of `C.StdInt.Int64`
+struct Int8    @numeric @extern("int8_t" ) # TODO: Alias of `C.Ints.Int8`
+struct Int16   @numeric @extern("int16_t") # TODO: Alias of `C.Ints.Int16`
+struct Int32   @numeric @extern("int32_t") # TODO: Alias of `C.Ints.Int32`
+struct Int64   @numeric @extern("int64_t") # TODO: Alias of `C.Ints.Int64`
 
-struct Int @extern("int32_t") # TODO: Alias of `Int32`
-struct Integer @extern("int64_t") # TODO: Alias of `Int64`
+struct UInt8   @numeric @extern("uint8_t"  ) # TODO: Alias of `C.Ints.UInt8`
+struct UInt16  @numeric @extern("uint16_t" ) # TODO: Alias of `C.Ints.UInt8`
+struct UInt32  @numeric @extern("uint32_t" ) # TODO: Alias of `C.Ints.UInt8`
+struct UInt64  @numeric @extern("uint64_t" ) # TODO: Alias of `C.Ints.UInt8`
+struct UIntPtr @numeric @extern("uintptr_t") # TODO: Alias of `C.Ints.UIntPtr`
 
-#struct Count @extern("size_t")
-#struct Index @extern("size_t")
+#struct Count @extern("size_t") # TODO: Alias of `C.Size`
+#struct Index @extern("size_t") # TODO: Alias of `C.Size`
 
-struct Num @extern("float") # TODO: Alias of `C.Float`
-struct Number @extern("double") # TODO: Alias of `C.Double`
+struct Num    @numeric @extern("float" ) # TODO: Alias of `C.Float`
+struct Number @numeric @extern("double") # TODO: Alias of `C.Double`
 
-object Text @extern("char")
-#struct Char @extern("char")
+struct Char @extern("char") # TODO: Alias of `C.Char`? Unicode?
+object Text @extern("char") # TODO: Make actual `Text` object type.
 
-struct Years @extern("float") # TODO: Alias of `Num`
-#struct Seconds {}
-#struct Minutes {}
-#struct Hours {}
-#struct Days {}
+struct Years @extern("float") # TODO: Alias of `Number`
+#struct Seconds @extern("float") # TODO: Alias of `Number`
+#struct Minutes @extern("float") # TODO: Alias of `Number`
+#struct Hours @extern("float") # TODO: Alias of `Number`
+#struct Days @extern("float") # TODO: Alias of `Number`
 
 object List#[Item]
 {
 	var me.count Int
 	var me.capacity Int
-	var me.items Pointer
 	#var me.items[] Item
 }
 
-#object Chain
+#object Stack[Item]
+#{
+#	object Link {
+#		var me.next Link
+#		var me.item Item
+#	}
+#
+#	var me.link Link
+#	var me.count Count
+#}
+
+#object Chain[Item]
 #{
 #	object Link {
 #		var me.prev Link!
 #		var me.next Link
+#		var me.item Item
 #	}
 #
-#	var me.root Link
-#	var me.count Integer
+#	var me.link Link
+#	var me.count Count
 #}

@@ -7,6 +7,7 @@ func read() Text {} # TODO: Alias `StdIO.fread`
 func print(text Text) @extern("puts")
 
 # TODO: Alias these to `StdIO.printf`?
+func write(text Text, value Char) @extern("printf")
 func write(text Text, value Text) @extern("printf")
 
 func write(text Text, value Int) @extern("printf")

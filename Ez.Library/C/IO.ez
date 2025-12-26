@@ -1,0 +1,124 @@
+use C
+use @extern("stdio.h")
+
+# Library Types
+struct File @extern("FILE")
+struct FPos @extern("fpos_t")
+
+# Library Macros
+#def NULL @extern("NULL")
+
+#def IOFBF @extern("IOFBF")
+#def IOLBF @extern("IOLBF")
+#def IONBF @extern("IONBF")
+
+#def BUFSIZ @extern("BUFSIZ")
+#def EOF @extern("EOF")
+
+#def FOPEN_MAX @extern("IONBF")
+#def FILENAME_MAX @extern("FILENAME_MAX")
+
+#def L_tmpnam @extern("L_tmpnam")
+
+#def SEEK_CUR @extern("SEEK_CUR")
+#def SEEK_END @extern("SEEK_END")
+#def SEEK_SET @extern("SEEK_SET")
+
+#def TMP_MAX @extern("TMP_MAX")
+
+#def stdin File* @extern("stdin")
+#def stdout File* @extern("stdout")
+#def stderr File* @extern("stderr")
+
+# Library Functions
+func tmpfile() File* @extern("tmpfile")
+func tmpnam(str Char*) Char* @extern("tmpnam")
+
+func rewind(stream File*) @extern("rewind")
+func remove(stream File*) Int @extern("remove")
+func rename(old_filename Char*, new_filename Char*) Int @extern("rename")
+
+func fclose(stream File*) Int @extern("fclose")
+func fflush(stream File*) Int @extern("fflush")
+func fopen(filename Char*, mode Char*) File* @extern("fopen")
+func freopen(filename Char*, mode Char*, stream File*) File* @extern("freopen")
+
+func setbuf(stream File*, buffer Char*) @extern("setbuf")
+func setvbuf(stream File*, buffer Char*, mode Int, size Size) Int @extern("setvbuf")
+
+func feof(stream File*) Int @extern("feof")
+func ferror(stream File*) Int @extern("ferror")
+func clearErr(stream File*) @extern("clearerr")
+func perror(str Char*) @extern("perror")
+
+func fgetpos(stream File*, pos FPos*) Int @extern("fgetpos")
+func fsetpos(stream File*, pos FPos*) Int @extern("fsetpos")
+
+func fseek(stream File*, offset LInt, whence Int) Int @extern("fseek")
+func ftell(stream File*) LInt @extern("ftell")
+func frewind(stream File*) @extern("frewind")
+
+func fread(ptr Void*, size Size, nmemb Size, stream File*) Size @extern("fread")
+func fwrite(ptr Void*, size Size, nmemb Size, stream File*) Size @extern("fwrite")
+
+func fgetc(stream File*) Int @extern("fgetc")
+func fgets(str Char*, n Int, stream File*) Char* @extern("fgets")
+
+func fputc(char Int, stream File*) Int @extern("fputc")
+func fputs(str Char*, stream File*) Int @extern("fputs")
+
+func getc() Int @extern("getc")
+func gets(str Char*) Char* @extern("gets")
+func getChar() Int @extern("getchar")
+
+func putc(char Int, stream File*) Int @extern("putc")
+func puts(str Char*) Int @extern("puts")
+func putChar(char Int) Int @extern("putchar")
+
+func ungetc(char Int, stream File*) Int @extern("ungetc")
+
+#func printf(format Char*, ...) Int @extern("printf")
+#func sprintf(str Char*, stream File*, ...) Int @extern("sprintf")
+#func snprintf(s restrict Char*, n Size, format restrict const char*, ...) Int @extern("snprintf")
+#func vprintf(str Char*, arg VAList) Int @extern("vprintf")
+#func vsprintf(str Char*, format Char*, arg VAList) Int @extern("vsprintf")
+#func scanf(format Char*, ...) Int @extern("scanf")
+#func sscanf(str Char*, format Char*, ...) Int @extern("sscanf")
+
+#func fprintf(stream File*, format Char*, ...) Int @extern("fprintf")
+#func fscanf(stream File*, format Char*, ...) Int @extern("fscanf")
+
+#func vfprintf(stream File*, format Char* arg VAList) Int @extern("vfprintf")
+#func vfscanf(stream restrict File*, format restrict const Char*, arg VAList) Int @extern("vfscanf")
+
+#func vscanf(format restrict const Char*, arg VAList) Int @extern("vscanf")
+#func vsnprintf(s restrict const Char*, n Size, format restrict const Char*, arg VAList) Int @extern("vsnprintf")
+#func vsscanf(s restrict const Char*, format restrict const Char*, arg VAList) Int @extern("vsscanf")
+
+# --- TODO: --- #
+
+# typedef /* see description */ errno_t;
+# typedef /* see description */ rsize_t;
+ 
+# errno_t tmpfile_s(FILE* restrict* restrict streamptr);
+# errno_t tmpnam_s(char* s, rsize_t maxsize);
+# errno_t fopen_s(FILE* restrict* restrict streamptr,
+# const char* restrict filename, const char* restrict mode);
+# errno_t freopen_s(FILE* restrict* restrict newstreamptr,
+# const char* restrict filename, const char* restrict mode,
+# FILE* restrict stream);
+# int fprintf_s(FILE* restrict stream, const char* restrict format, ...);
+# int fscanf_s(FILE* restrict stream, const char* restrict format, ...);
+# int printf_s(const char* restrict format, ...);
+# int scanf_s(const char* restrict format, ...);
+# int snprintf_s(char* restrict s, rsize_t n, const char* restrict format, ...);
+# int sprintf_s(char* restrict s, rsize_t n, const char* restrict format, ...);
+# int sscanf_s(const char* restrict s, const char* restrict format, ...);
+# int vfprintf_s(FILE* restrict stream, const char* restrict format, va_list arg);
+# int vfscanf_s(FILE* restrict stream, const char* restrict format, va_list arg);
+# int vprintf_s(const char* restrict format, va_list arg);
+# int vscanf_s(const char* restrict format, va_list arg);
+# int vsnprintf_s(char* restrict s, rsize_t n, const char* restrict format, va_list arg);
+# int vsprintf_s(char* restrict s, rsize_t n, const char* restrict format, va_list arg);
+# int vsscanf_s(const char* restrict s, const char* restrict format, va_list arg);
+# char* gets_s(char* s, rsize_t n);

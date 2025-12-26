@@ -118,6 +118,6 @@ public class UseDefine : AttributedNode
 		return defineB;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope) { }
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller) { }
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context) { }
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller) { }
 }

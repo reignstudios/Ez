@@ -10,14 +10,14 @@ public class Parentheses : Node
 		this.node = node;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
-		this.node.resolveStructure(ownModule, ownScope);
+		this.node.resolveStructure(ownModule, ownScope, null);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
-		this.node.resolveStatements(ownModule, ownScope, context, caller);
+		this.node.resolveStatements(ownModule, ownScope, null, caller);
 	}
 
 	public override TypeDefine? getTypeDefine()

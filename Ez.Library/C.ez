@@ -1,18 +1,41 @@
+use @extern("stddef.h")
+
 struct Void @extern("void")
 
-struct Char @extern("char")
-struct Short @extern("short")
-struct Int @extern("int")
-struct Long @extern("long")
-struct LInt @extern("long int")
+struct Size  @numeric @extern("size_t")
+struct WChar @numeric @extern("wchar_t")
 
-struct SChar @extern("signed char")
-struct UChar @extern("unsigned char")
-struct UShort @extern("unsigned short")
-struct UInt @extern("unsigned int")
-struct ULong @extern("unsigned long")
-struct ULInt @extern("unsigned long int")
+struct PtrDiff  @numeric @extern("ptrdiff_t")
+struct NullPtr  @numeric @extern("nullptr_t")
+struct MaxAlign @numeric @extern("max_align_t")
 
-struct Float @extern("float")
-struct Double @extern("double")
-struct LDouble @extern("long double")
+struct Char  @numeric @extern("char")
+struct SChar @numeric @extern("signed char")
+struct UChar @numeric @extern("unsigned char")
+
+struct Short  @numeric @extern("short")
+struct UShort @numeric @extern("unsigned short")
+
+struct Int   @numeric @extern("int")
+struct LInt  @numeric @extern("long int")
+struct LLInt @numeric @extern("long long int")
+
+struct Long  @numeric @extern("long")
+struct LLong @numeric @extern("long long")
+
+struct UInt  @numeric @extern("unsigned int")
+struct ULInt @numeric @extern("unsigned long int")
+
+struct ULong  @numeric @extern("unsigned long")
+struct ULLong @numeric @extern("unsigned long long")
+
+struct Float   @numeric @extern("float")
+struct Double  @numeric @extern("double")
+struct LDouble @numeric @extern("long double")
+
+#struct Decimal32  @extern("_Decimal32") # C23
+#struct Decimal64  @extern("_Decimal64") # C23
+#struct Decimal128 @extern("_Decimal128") # C23
+
+#meta sizeOf(Type) Size @extern("sizeof")
+#meta offsetOf(Type, memberDesignator Int) Size @extern("offsetof")

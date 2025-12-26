@@ -38,13 +38,11 @@ public class BreakAction : KeyAction
 		keyToken
 	) { }
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
-	{
-	}
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{ }
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
-	{
-	}
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{ }
 }
 
 // ---
@@ -68,12 +66,12 @@ public class ReturnAction : KeyAction
 		this.result = result;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
-		this.result?.resolveStructure(ownModule, ownScope);
+		this.result?.resolveStructure(ownModule, ownScope, null);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		this.result?.resolveStatements(ownModule, ownScope, null, caller);
 	}
@@ -103,13 +101,13 @@ public abstract class BranchAction : KeyAction
 		this.definition = definition;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
-		this.condition?.resolveStructure(ownModule, ownScope);
+		this.condition?.resolveStructure(ownModule, ownScope, null);
 		this.definition.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		this.condition?.resolveStatements(ownModule, ownScope, null, caller);
 		this.definition.resolveStatements(ownModule, ownScope);
@@ -179,13 +177,13 @@ public class ForAction : KeyAction
 		this.definition = definition;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
-		this.condition?.resolveStructure(ownModule, ownScope);
+		this.condition?.resolveStructure(ownModule, ownScope, null);
 		this.definition.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		this.condition?.resolveStatements(ownModule, ownScope, null, caller);
 		this.definition.resolveStatements(ownModule, ownScope);

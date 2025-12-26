@@ -1,8 +1,9 @@
 ﻿namespace Ez;
 
-using System.Linq;
-using System.Collections.Generic;
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using static Ez.Builder;
 
 // ---
 
@@ -25,7 +26,7 @@ public class Assignment : Definition
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
-		node.resolveStructure(ownModule, ownScope);
+		node.resolveStructure(ownModule, ownScope, null);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope)
@@ -192,17 +193,59 @@ public class Scope : Definition
 		throw new Compiler.Error($"Failed to find VarDefine: {varName}");
 	}
 
-	public NamedDefine? findNameDefine(Name name, Name? context, Call? caller)
+	public FuncDefine? findOperDefine(Token operToken, TypeDefine typeDef)
+	{
+		// Functions
+		if (this.funcDefines != null)
+		{
+			foreach (var funcDefine in this.funcDefines)
+			{
+				// Skip function if name does not match.
+				if (!funcDefine.nameToken.isText(operToken)) continue;
+
+				// Ensure function and call have matching parameters.
+				if (funcDefine.hasMatchingMeParameter(typeDef))
+				{
+					return funcDefine;
+				}
+			}
+		}
+
+		return null;
+	}
+
+	public FuncDefine? findOperDefine(Token operToken, TypeDefine typeDefA, TypeDefine typeDefB)
+	{
+		// Functions
+		if (this.funcDefines != null)
+		{
+			foreach (var funcDefine in this.funcDefines)
+			{
+				// Skip function if name does not match.
+				if (!funcDefine.nameToken.isText(operToken)) continue;
+
+				// Ensure function and call have matching parameters.
+				if (funcDefine.hasMatchingMeParameters(typeDefA, typeDefB))
+				{
+					return funcDefine;
+				}
+			}
+		}
+
+		return null;
+	}
+
+	public NamedDefine? findNameDefine(Token nameToken, bool isGlobal, Call? caller)
 	{
 		NamedDefine? result = null;
-		bool lookUp = (context == null);
+		//var isGlobal = (context == null || context is TypeName);
 
 		// Modules
 		if (this.modules != null)
 		{
 			foreach (var module in this.modules)
 			{
-				if (module.nameToken.isText(name.token))
+				if (module.nameToken.isText(nameToken))
 				{
 					result = module;
 					break;
@@ -215,7 +258,7 @@ public class Scope : Definition
 		{
 			foreach (var typeDefine in this.typeDefines)
 			{
-				if (typeDefine.nameToken.isText(name.token))
+				if (typeDefine.nameToken.isText(nameToken))
 				{
 					result = typeDefine;
 					break;
@@ -229,13 +272,10 @@ public class Scope : Definition
 			foreach (var funcDefine in this.funcDefines)
 			{
 				// Skip function if name does not match.
-				if (!funcDefine.nameToken.isText(name.token)) continue;
+				if (!funcDefine.nameToken.isText(nameToken)) continue;
 
 				// Don't match static and member functions.
-				if (context != null)
-				{
-					if (funcDefine.isGlobal() != context.isGlobal()) continue;
-				}
+				if (funcDefine.isGlobal() != isGlobal) continue;
 
 				// Ensure function and call have matching parameters.
 				if (funcDefine.hasMatchingParameters(caller))
@@ -251,7 +291,7 @@ public class Scope : Definition
 		{
 			foreach (var varDefine in this.varDefines)
 			{
-				if (varDefine.nameToken.isText(name.token))
+				if (varDefine.nameToken.isText(nameToken))
 				{
 					result = varDefine;
 					break;
@@ -264,7 +304,7 @@ public class Scope : Definition
 		{
 			foreach (var parameter in funcOwner.parameters)
 			{
-				if (parameter.nameToken.isText(name.token))
+				if (parameter.nameToken.isText(nameToken))
 				{
 					result = parameter;
 					break;
@@ -279,20 +319,20 @@ public class Scope : Definition
 			{
 				if (useDefine.define != null && useDefine.define.definition is Scope useScope)
 				{
-					result = useScope.findNameDefine(name, context, caller);
+					result = useScope.findNameDefine(nameToken, isGlobal, caller);
 					if (result != null) break;
 				}
 			}
 		}
 
 		// Recurse upward if not found here.
-		if (lookUp && result == null)
+		if (result == null && isGlobal)
 		{
 			if (this.owner == null) return result;
 			if (this.owner is Package) return result;
 			if (this.owner.ownScope == null) return result;
 			//return this.scope.findNameDefine(name, lookUp);
-			return this.owner.ownScope.findNameDefine(name, context, caller);
+			return this.owner.ownScope.findNameDefine(nameToken, isGlobal, caller);
 		}
 
 		return result;
@@ -344,7 +384,7 @@ public class Scope : Definition
 		// NOTE: Pass in self as scope instead of incoming parameter.
 		foreach (var node in this.nodes)
 		{
-			node.resolveStructure(ownModule, this);
+			node.resolveStructure(ownModule, this, null);
 		}
 	}
 

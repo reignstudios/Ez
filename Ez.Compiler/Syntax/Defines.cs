@@ -57,6 +57,9 @@ public abstract class NamedDefine : AttributedNode
 	public Token nameToken;
 	public Generics generics;
 
+	public TypeMark? typeMark;
+	public TypeDefine? typeDefine;
+
 	public NamedDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
@@ -79,88 +82,11 @@ public abstract class NamedDefine : AttributedNode
 	public bool isMember() => (this.meToken != null);
 	public bool isGlobal() => (this.meToken == null) && (this.ownDefine is not FuncDefine);
 	public bool isLocal() => (this.ownDefine is FuncDefine);
-}
 
-public abstract class TypedDefine : NamedDefine
-{
-	public Node? typeNode;
-	public TypeName? typeName;
-	public TypeDefine? typeDefine;
-	public Assignment? assignment;
-
-	public TypedDefine(
-		Module? ownModule,
-		KeyDefine? ownDefine,
-		Scope? ownScope,
-		Token? meToken,
-		Token nameToken,
-		Node? typeNode,
-		List<Token>? genericTokens,
-		List<Attribute>? attributes,
-		Assignment? assignment
-	) : base(
-		ownModule,
-		ownDefine,
-		ownScope,
-		meToken,
-		nameToken,
-		genericTokens,
-		attributes)
-	{
-		this.typeNode = typeNode;
-		this.assignment = assignment;
-	}
-
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
-	{
-		if (this.typeNode != null)
-		{
-			this.typeNode.resolveStructure(ownModule, ownScope);
-			this.typeName = TypeName.fromTypeNode(this.typeNode);
-			this.typeDefine = TypeDefine.fromTypeName(this.typeName);
-		}
-
-		if (this.assignment != null)
-		{
-			this.assignment.resolveStructure(ownModule, ownScope);
-		}
-	}
-
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
-	{
-		if (this.typeNode != null)
-		{
-			this.typeNode.resolveStatements(ownModule, ownScope, null, caller);
-			//this.typeDefine = TypeDefine.fromTypeNode(this.typeNode);
-			//this.typeDefine = TypeDefine.fromTypeName(this.typeName);
-		}
-
-		if (this.assignment != null)
-		{
-			this.assignment.resolveStatements(ownModule, ownScope);
-
-			// Lookup type name and define from assignment if it's not explictly provided.
-			if (this.typeDefine == null && this.assignment != null)
-			{
-				this.typeDefine = this.assignment.node.getTypeDefine();
-
-				if (this.typeName == null)
-				{
-					this.typeName = TypeName.fromAssignment(this.assignment.node);
-				}
-			}
-		}
-	}
-
-	public override TypeDefine? getTypeDefine()
-	{
-		return this.typeDefine;
-	}
-
-	public bool isPointerLocalVariable()
+	public bool isPointerType()
 	{
 		//if (this.typeNode == null) throw new Compiler.Error($"Failed to check pointer argument: TypeNode is null - {this.nameToken.toError()}");
-		if (this.typeDefine == null) throw new Compiler.Error($"Failed to check pointer parameter: TypedNode's define is null - {this.nameToken.toError()}");
+		if (this.typeDefine == null) throw new Compiler.Error($"Failed to check pointer type: TypeDefine is null - {this.nameToken.toError()}");
 
 		// Handle based on type definition.
 		switch (this.typeDefine.keyToken.kind)
@@ -171,118 +97,36 @@ public abstract class TypedDefine : NamedDefine
 				return true;
 		}
 
-		// Check if type name has pointer marks.
-		TypeName typeName;
-		if (this.typeName != null)
-		{
-			typeName = this.typeName;
-		}
-		else if (this.assignment != null)
-		{
-			var assignTypeName = TypeName.fromAssignment(this.assignment.node);
-			if (assignTypeName == null) throw new Compiler.Error($"Failed to check pointer type: Assignment has no type - {this.nameToken.toError()}");
+		//// Check if type name has pointer marks.
+		//if (this.typeDefine.typeName == null) throw new Compiler.Error($"Failed to check pointer type: Can't get TypeName - {this.nameToken.toError()}");
+		//return (this.typeDefine.typeName.typeMarkToken != null);
 
-			typeName = assignTypeName;
-		}
-		else
-		{
-			throw new Compiler.Error($"Failed to check pointer type: Can't get TypeName - {this.nameToken.toError()}");
-		}
-
-		//var typeName = this.typeName;
-		//if (typeName == null) throw new Compiler.Error($"Failed to check pointer argument: TypeName is null - {this.nameToken.toError()}");
-
-		return (typeName.typeMarkToken != null);
-	}
-}
-
-public abstract class DefinedDefine : NamedDefine
-{
-	public Definition? definition;
-
-	public DefinedDefine(
-		Module? ownModule,
-		KeyDefine? ownDefine,
-		Scope? ownScope,
-		Token? meToken,
-		Token nameToken,
-		List<Token>? genericTokens,
-		List<Attribute>? attributes
-	) : base(
-		ownModule,
-		ownDefine,
-		ownScope,
-		meToken,
-		nameToken,
-		genericTokens,
-		attributes
-	) {}
-
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
-	{
-		//base.resolveStructure(ownModule, scope);
-		this.definition?.resolveStructure(ownModule, ownScope);
+		return this.typeMark != null;
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
-	{
-		//base.resolveStatements(ownModule, scope, null);
-		this.definition?.resolveStatements(ownModule, ownScope);
-	}
-
-	public void setDefinition(Definition? definition)
-	{
-		this.definition = definition;
-
-		if (definition is Scope defScope)
-		{
-			defScope.owner = this;
-		}
-	}
-
-	public Module findModule(string name)
-	{
-		if (this.definition is Scope defScope)
-		{
-			return defScope.findModule(name);
-		}
-
-		throw new Compiler.Error($"Failed to find Module by name: {name}");
-	}
-
-	public TypeDefine findTypeDefine(string name)
-	{
-		if (this.definition is Scope defScope)
-		{
-			return defScope.findTypeDefine(name);
-		}
-
-		throw new Compiler.Error($"Failed to find TypeDefine by name: {name}");
-	}
-
-	//public FuncDefine findFuncDefine(string name, List<Parameter> parameters)
+	//public bool isPointerParameter()
 	//{
-	//	if (this.definition is Scope defScope)
+	//	if (this.typeDefine == null)
 	//	{
-	//		return defScope.findFuncDefine(name, parameters);
+	//		throw new Compiler.Error("Failed to check pointer parameter: TypedNode's define is null.");
 	//	}
-	//	
-	//	throw new Compiler.Error($"Failed to find FuncDefine by name: {name}");
+
+	//	// Handle based on type definition.
+	//	switch (this.typeDefine.keyToken.kind)
+	//	{
+	//		case Token.Kind.AspectKeyword:
+	//		case Token.Kind.ObjectKeyword:
+	//		case Token.Kind.EntityKeyword:
+	//			return true;
+	//	}
+
+	//	//// Check if type name has pointer marks.
+	//	//var paramTypeName = this.typeDefine?.typeName;
+	//	//if (paramTypeName == null) throw new Compiler.Error("Failed to check pointer parameter: TypeName is null.");
+	//	//return (paramTypeName.typeMarkToken != null);
+
+	//	return this.typeMark != null;
 	//}
-
-	public FuncDefine findFuncDefine(Call call, bool isInit = false)
-	{
-		if (this.definition is Scope defScope && defScope.funcDefines != null)
-		{
-			foreach (var funcDefine in defScope.funcDefines)
-			{
-				if (isInit && funcDefine.keyToken.kind != Token.Kind.InitKeyword) continue;
-				if (funcDefine.hasMatchingParameters(call)) return funcDefine;
-			}
-		}
-
-		throw new Compiler.Error("Failed to find FuncDefine of Call.");
-	}
 }
 
 // ---
@@ -380,9 +224,10 @@ public class UsedDefine<T> where T : NamedDefine
 
 // ---
 
-public abstract class KeyDefine : DefinedDefine
+public abstract class KeyDefine : NamedDefine
 {
 	public Token keyToken;
+	public Definition? definition;
 
 	public KeyDefine(
 		Module? ownModule,
@@ -403,6 +248,72 @@ public abstract class KeyDefine : DefinedDefine
 		attributes
 	) {
 		this.keyToken = keyToken;
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{
+		//base.resolveStructure(ownModule, scope);
+		this.definition?.resolveStructure(ownModule, ownScope);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		//base.resolveStatements(ownModule, scope, null);
+		this.definition?.resolveStatements(ownModule, ownScope);
+	}
+
+	public void setDefinition(Definition? definition)
+	{
+		this.definition = definition;
+
+		if (definition is Scope defScope)
+		{
+			defScope.owner = this;
+		}
+	}
+
+	public Module findModule(string name)
+	{
+		if (this.definition is Scope defScope)
+		{
+			return defScope.findModule(name);
+		}
+
+		throw new Compiler.Error($"Failed to find Module by name: {name}");
+	}
+
+	public TypeDefine findTypeDefine(string name)
+	{
+		if (this.definition is Scope defScope)
+		{
+			return defScope.findTypeDefine(name);
+		}
+
+		throw new Compiler.Error($"Failed to find TypeDefine by name: {name}");
+	}
+
+	//public FuncDefine findFuncDefine(string name, List<Parameter> parameters)
+	//{
+	//	if (this.definition is Scope defScope)
+	//	{
+	//		return defScope.findFuncDefine(name, parameters);
+	//	}
+	//	
+	//	throw new Compiler.Error($"Failed to find FuncDefine by name: {name}");
+	//}
+
+	public FuncDefine findFuncDefine(Call call, bool isInit = false)
+	{
+		if (this.definition is Scope defScope && defScope.funcDefines != null)
+		{
+			foreach (var funcDefine in defScope.funcDefines)
+			{
+				if (isInit && funcDefine.keyToken.kind != Token.Kind.InitKeyword) continue;
+				if (funcDefine.hasMatchingParameters(call)) return funcDefine;
+			}
+		}
+
+		throw new Compiler.Error($"Failed to find FuncDefine of Call {call.openToken.toError()}");
 	}
 }
 
@@ -440,18 +351,18 @@ public class Module : KeyDefine
 		this.ownPackage = ownPackage;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
-		Console.Write("  ");
-		Console.WriteLine(this.textPath());
+		//Console.Write("  ");
+		//Console.WriteLine(this.textPath());
 
-		base.resolveStructure(this, ownScope);
+		base.resolveStructure(this, ownScope, null);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
-		Console.Write("  ");
-		Console.WriteLine(this.textPath());
+		//Console.Write("  ");
+		//Console.WriteLine(this.textPath());
 
 		base.resolveStatements(this, ownScope, null, caller);
 	}
@@ -513,7 +424,7 @@ public class Module : KeyDefine
 
 		this.usedVarDefines.Add(varDefine);
 
-		var varTypeDefine = varDefine.getTypeDefine();
+		var varTypeDefine = varDefine.typeDefine;
 		if (varTypeDefine == null) throw new Compiler.Error("Failed to get var's Type Define.");
 		
 		this.addUsedTypeDefine(varTypeDefine);
@@ -581,18 +492,18 @@ public class Module : KeyDefine
 	private static bool varIsLocalOfType(VarDefine v, TypeDefine t)
 	{
 		if (v.meToken == null) return false;
-		if (v.typeNode == null) return false;
+		
+		//if (v.typeNode == null) return false;
+		if (v.typeMark != null) return false;
 
 		// Check type define and pointer marks.
-		var typeName = v.typeName;//TypeName.fromTypeNode(v.typeNode);
-		if (typeName == null) return false;
+		var typeDefine = v.typeDefine;
+		if (typeDefine == null) throw new Compiler.Error($"Failed to check VarDefine is local type: TypeName is null - {v.nameToken.toError()}");
+		if (typeDefine.isPointerWhenMember()) return false;
+
+		var typeName = typeDefine.typeName;
 		if (typeName.define != t) return false;
-		if (typeName.typeMarkToken != null) return false;
-		
-		// Check type define's for pointers types.
-		var typeDefine = TypeDefine.fromTypeName(typeName);
-		if (typeDefine == null) return false;
-		if (typeDefine.isEmbedAsPointer()) return false;
+		//if (typeName.typeMarkToken != null) return false;
 
 		return true;
 	}
@@ -718,6 +629,9 @@ public class Module : KeyDefine
 
 public class TypeDefine : KeyDefine
 {
+	public TypeName typeName;
+	public bool isNumeric;
+
 	public TypeDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
@@ -736,33 +650,24 @@ public class TypeDefine : KeyDefine
 		nameToken,
 		genericTokens,
 		attributes
-	) {}
+	) {
+		// Create a new TypeName associated with TypeDefine.
+		this.typeName = new TypeName(nameToken, null/*, null*/); // TODO: How to handle generics?
+		this.typeName.define = this;
+		this.typeName.typeDefine = this;
+
+		if (this.hasAttribute<NumericAttribute>())
+		{
+			this.isNumeric = true;
+		}
+	}
 
 	public override TypeDefine? getTypeDefine()
 	{
 		return this;
 	}
 
-	//public static TypeDefine? fromTypeNode(Node? typeNode)
-	//{
-	//	if (typeNode == null) return null;
-	//	var typeName = typeNode.getAs<TypeName>();
-	//	if (typeName == null) throw new Compiler.Error("Failed to get TypeDefine from TypeNode: Name expected.");
-	//	return fromTypeName(typeName);
-	//}
-
-	public static TypeDefine fromTypeName(TypeName typeName)
-	{
-		//if (typeName == null) return null;
-		if (typeName.define == null) throw new Compiler.Error($"Failed to get TypeDefine from TypeNode: Define is null. {typeName.token.toError()}");
-
-		var typeDefine = typeName.define as TypeDefine;
-		if (typeDefine == null) throw new Compiler.Error($"Failed to get TypeDefine from TypeNode: Define is not a Type. {typeName.define.nameToken.toError()}");
-
-		return typeDefine;
-	}
-
-	public bool isPassByPointer()
+	public bool isPointerWhenPassed()
 	{
 		switch (this.keyToken.kind)
 		{
@@ -774,7 +679,7 @@ public class TypeDefine : KeyDefine
 		return false;
 	}
 
-	public bool isEmbedAsPointer()
+	public bool isPointerWhenMember()
 	{
 		switch (this.keyToken.kind)
 		{
@@ -790,8 +695,8 @@ public class FuncDefine : KeyDefine
 {
 	public List<Parameter>? parameters;
 	public Node? typeNode;
-	public TypeName? typeName;
-	public TypeDefine? typeDefine;
+	//public TypeMark? typeMark;
+	//public TypeDefine? typeDefine;
 
 	internal bool isUsedByOtherModules;
 
@@ -820,27 +725,29 @@ public class FuncDefine : KeyDefine
 		this.typeNode = typeNode;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		if (this.parameters != null)
 		{
 			foreach (var param in this.parameters)
 			{
-				param.resolveStructure(ownModule, ownScope);
+				param.resolveStructure(ownModule, ownScope, null);
 			}
 		}
 
 		if (this.typeNode != null)
 		{
-			this.typeNode.resolveStructure(ownModule, ownScope);
-			this.typeName = TypeName.fromTypeNode(this.typeNode);
-			this.typeDefine = TypeDefine.fromTypeName(this.typeName);
+			this.typeNode.resolveStructure(ownModule, ownScope, null);
+			this.typeMark = this.typeNode.findTail<TypeMark>();
+
+			var typeName = this.typeNode.findTypeName();
+			this.typeDefine = typeName.getTypeDefine();
 		}
 
-		base.resolveStructure(ownModule, ownScope);
+		base.resolveStructure(ownModule, ownScope, null);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		if (this.parameters != null)
 		{
@@ -860,17 +767,51 @@ public class FuncDefine : KeyDefine
 		return this.typeDefine;
 	}
 
+	// ---
+
+	public bool hasMatchingMeParameter(TypeDefine typeDef)
+	{
+		if (this.meToken == null) return false;
+		if (this.ownDefine == null) return false;
+		if (this.ownDefine is not TypeDefine ownTypeDef) return false;
+
+		if (ownTypeDef.isNumeric && typeDef.isNumeric) return true; // NOTE: Special exception - We ALWAYS match Numeric types (regardless of Int or Num).
+		if (ownTypeDef != typeDef) return false;
+
+		return true; // Match!
+	}
+
+	public bool hasMatchingParameter(int index, TypeDefine typeDef)
+	{
+		if (this.parameters == null) return false;
+		if (this.parameters.Count != 1) return false;
+
+		var param = this.parameters[index];
+		var paramType = param.typeDefine;
+		if (paramType == null) return false;
+
+		if (paramType.isNumeric && typeDef.isNumeric) return true; // NOTE: Special exception - We ALWAYS match Numeric types (regardless of Int or Num).
+		if (paramType != typeDef) return false;
+
+		return true; // Match!
+	}
+
+	public bool hasMatchingMeParameters(TypeDefine typeDefA, TypeDefine typeDefB)
+	{
+		if (!this.hasMatchingMeParameter(typeDefA)) return false;
+		if (!this.hasMatchingParameter(0, typeDefB)) return false;
+
+		return true; // Match!
+	}
+
 	public bool hasMatchingParameters(Call call)
 	{
-		//Console.WriteLine("> MATCHING ..");
+		//Console.WriteLine($"> MATCHING: {call.openToken.toError()}");
+
 		if (this.parameters == null && call.arguments != null) return false;
 		if (this.parameters != null && call.arguments == null) return false;
 
-		if (this.parameters == null && call.arguments == null)
-		{
-			//Console.WriteLine("> MATCHED! - EMPTY");
-			return true; // Match!
-		}
+		if (this.parameters == null && call.arguments == null) return true; // Match!
 
 		if (this.parameters != null && call.arguments != null)
 		{
@@ -884,7 +825,12 @@ public class FuncDefine : KeyDefine
 					//Console.WriteLine($"> MATCH FAIL: PARAM TYPE NULL [{i}]");
 					return false;
 				}
-				
+
+				if (paramType == Compiler.literalType_Void)
+				{
+					continue; // NOTE: Special exception - We ALWAYS match Void parameters to ANY argument.
+				}
+
 				var argType = call.arguments[i].getTypeDefine();
 				if (argType == null)
 				{
@@ -892,43 +838,111 @@ public class FuncDefine : KeyDefine
 					return false;
 				}
 
-				if (!match(argType, paramType))
+				if (paramType.isNumeric && argType.isNumeric)
+				{
+					continue; // NOTE: Special exception - We ALWAYS match Numeric types (regardless of Int or Num).
+				}
+
+				if (argType != paramType)
 				{
 					return false;
 				}
 			}
 		}
 
-		static bool match(TypeDefine argType, TypeDefine paramType)
-		{
-			var isMatch = (argType == paramType);
-
-			//Console.Write("> MATCH (arg: ");
-			//argType.nameToken.write();
-			//Console.Write(") is (param: ");
-			//paramType.nameToken.write();
-			//Console.Write(") == ");
-			//Console.WriteLine(isMatch);
-
-			return isMatch;
-		}
-
-		//Console.WriteLine("> MATCHED!");
 		return true; // Match!
 	}
 }
 
 // ---
 
-public class VarDefine : TypedDefine
+public abstract class DataDefine : NamedDefine
 {
-	public Token? keyToken;
+	public Node? typeNode;
+	//public TypeMark? typeMark;
+	//public TypeDefine? typeDefine;
+	public Assignment? assignment;
+
+	public DataDefine(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token? meToken,
+		Token nameToken,
+		Node? typeNode,
+		List<Token>? genericTokens,
+		List<Attribute>? attributes,
+		Assignment? assignment
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		meToken,
+		nameToken,
+		genericTokens,
+		attributes)
+	{
+		this.typeNode = typeNode;
+		this.assignment = assignment;
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{
+		if (this.typeNode != null)
+		{
+			this.typeNode.resolveStructure(ownModule, ownScope, null);
+			this.typeMark = this.typeNode.findTail<TypeMark>();
+
+			var typeName = this.typeNode.findTypeName();
+			this.typeDefine = typeName.getTypeDefine();
+		}
+
+		if (this.assignment != null)
+		{
+			this.assignment.resolveStructure(ownModule, ownScope);
+		}
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		if (this.typeNode != null)
+		{
+			this.typeNode.resolveStatements(ownModule, ownScope, null, caller);
+		}
+
+		if (this.assignment != null)
+		{
+			this.assignment.resolveStatements(ownModule, ownScope);
+
+			// Lookup type name and define from assignment if it's not explictly provided.
+			if (this.typeDefine == null && this.assignment != null)
+			{
+				this.typeDefine = this.assignment.node.getTypeDefine();
+				if (this.typeDefine == null) throw new Compiler.Error("Failed to get TypeDefine of TypedDefine.");
+
+				//if (this.typeName == null)
+				//{
+				//	this.typeName = TypeName.fromAssignment(this.assignment.node);
+				//}
+			}
+		}
+	}
+
+	public override TypeDefine? getTypeDefine()
+	{
+		return this.typeDefine;
+	}
+}
+
+public class VarDefine : DataDefine
+{
+	public Token keyToken;
 
 	public VarDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
 		Scope? ownScope,
-		Token? keyToken,
+		Token keyToken,
 		Token? meToken,
 		Token nameToken,
 		Node? typeNode,
@@ -950,7 +964,7 @@ public class VarDefine : TypedDefine
 	}
 }
 
-public class Parameter : TypedDefine
+public class Parameter : DataDefine
 {
 	public Parameter(
 		Module? ownModule,
@@ -973,40 +987,4 @@ public class Parameter : TypedDefine
 		attributes,
 		assignment
 	) {}
-
-	public bool isPointerParameter()
-	{
-		if (this.typeNode == null)
-		{
-			throw new Compiler.Error("Failed to check pointer parameter: TypeNode is null.");
-		}
-
-		if (this.typeDefine == null)
-		{
-			throw new Compiler.Error("Failed to check pointer parameter: TypedNode's define is null.");
-		}
-
-		// Handle based on type definition.
-		switch (this.typeDefine.keyToken.kind)
-		{
-			case Token.Kind.AspectKeyword:
-			case Token.Kind.ObjectKeyword:
-			case Token.Kind.EntityKeyword:
-				return true;
-		}
-
-		// Check if type name has pointer marks.
-		var paramTypeName = this.typeName;//TypeName.fromTypeNode(this.typeNode);
-		if (paramTypeName == null)
-		{
-			throw new Compiler.Error("Failed to check pointer parameter: TypeName is null.");
-		}
-
-		if (paramTypeName.typeMarkToken != null)
-		{
-			return true;
-		}
-
-		return false;
-	}
 }

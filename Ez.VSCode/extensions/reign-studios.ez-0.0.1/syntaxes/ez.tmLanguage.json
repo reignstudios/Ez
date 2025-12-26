@@ -26,7 +26,6 @@
 				{ "include": "#InitDefs_Extensions" },
 				{ "include": "#FuncDefs_Extensions" },
 				{ "include": "#FuncDefs_Operators" },
-				{ "include": "#FuncDefs_Inverter" },
 				{ "include": "#FuncDefs_Normal" },
 				
 				{ "include": "#TypeDefs" },
@@ -78,17 +77,6 @@
 				"3": { "name": "support.variable.ez" },
 				"4": { "name": "constant.numeric.ez" },
 				"5": { "name": "entity.name.function.define.ez" }
-			}
-		},
-
-		"FuncDefs_Inverter": {
-			"comment": "Function Definitions.",
-			"match": "\\b(func|iter|meta|proc)\\b\\s*(-)(\\*)?(me|it)\\b",
-			"captures": {
-				"1": { "name": "keyword.other.ez" },
-				"2": { "name": "keyword.other.ez" },
-				"3": { "name": "keyword.other.ez" },
-				"4": { "name": "constant.numeric.ez" }
 			}
 		},
 
@@ -170,7 +158,7 @@
 		"BuiltIns": {
 			"comment": "Built-in Names.",
 			"match": "\\b(me|it)\\b",
-			"name": "support.variable.ez"
+			"name": "constant.numeric.ez"
 		},
 
 		"Keywords_Action": {

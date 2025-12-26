@@ -1,0 +1,24 @@
+use Ez
+
+func main()
+{
+	var size C.Size = 3
+	var data Char* = C.Lib.malloc(size)
+
+	# Write
+	data[0] = 'A'
+	data[1] = 'B'
+	data[2] = 'C'
+
+	# Read
+	var a Char = data[0]
+	var b Char = data[1]
+	var c = data[2]
+
+	# Print
+	IO.write("%c\n", a)
+	IO.write("%c\n", b)
+	IO.write("%c\n", c)
+
+	C.Lib.mfree(data)
+}

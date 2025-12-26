@@ -1,70 +1,89 @@
-﻿namespace Ez;
+﻿using System;
 
-using System;
+namespace Ez;
+
+//using System;
 
 public class Name : Node
 {
 	public Token token;
 	public NamedDefine? define;
 
-	public bool isMe => (this.token.kind == Token.Kind.MeKeyword);
-
 	public Name(Token token) : base()
 	{
 		this.token = token;
 	}
 
-	public bool isTypeOrField()
+	public bool isMe => (this.token.kind == Token.Kind.MeKeyword);
+
+	public bool isMember()
 	{
-		return (this is TypeName) || (this.define is NamedDefine namedDefine && namedDefine.isMember());
+		return (this.token.kind == Token.Kind.MeKeyword) || ((this is not TypeName) && (this.define is NamedDefine namedDefine && namedDefine.isMember()));
 	}
 
 	public bool isGlobal()
 	{
-		return (this is TypeName) || (this.define is NamedDefine namedDefine && namedDefine.isGlobal());
+		return (this.token.kind != Token.Kind.MeKeyword) && ((this is TypeName) || (this.define is NamedDefine namedDefine && namedDefine.isGlobal()));
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{ /* Do Nothing */ }
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		this.resolveDefine(ownModule, ownScope, context, caller);
 		this.addToUsedDefines(ownModule);
 	}
 
-	protected void resolveDefine(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	protected void resolveDefine(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		//this.token.write();
 		//Console.WriteLine();
 
-		if (ownModule == null)
+		//if (ownModule == null)
+		//{
+		//	throw new Compiler.Error($"No owning Module. Token {this.token.toError()}");
+		//}
+
+		Scope? searchScope;
+
+		if (context == null)
 		{
-			throw new Compiler.Error($"No owning Module. Token {this.token.toError()}");
+			searchScope = ownScope;
+		}
+		else
+		{
+			searchScope = context.findScope();
+			//searchScope = contextName.getDefineScope();
 		}
 
-		Scope? contextScope = null;
-		if (context != null) contextScope = context.getDefineScope();
-
-		var noSubScope = (contextScope == null);
-		var searchScope = (noSubScope) ? ownScope : contextScope;
-		if (searchScope == null) throw new Compiler.Error($"No owning Scope. Token {this.token.toError()}");
+		//var searchScope = hasContext ? ownScope : context.getDefineScope();
+		if (searchScope == null) throw new Compiler.Error($"Failed to resolve define: No owning Scope - {this.token.toError()}");
 
 		switch (this.token.kind)
 		{
 			case Token.Kind.MeKeyword:
 				this.define = searchScope.findMeDefine();
-				//if (this.define == null) throw new Compiler.Error($"Failed to resolve Name: Can't find me token  {this.token.toError()}");
+				if (this.define == null) throw new Compiler.Error($"Failed to resolve Name: Can't find me token - {this.token.toError()}");
 				break;
 
 			case Token.Kind.LowerCaseWord:
 			case Token.Kind.UpperCaseWord:
-				this.define = searchScope.findNameDefine(this, context, caller);
-				//if (this.define == null) throw new Compiler.Error($"Failed to resolve Name: Can't find name token {this.token.toError()}");
+				if (context == null)
+				{
+					this.define = searchScope.findNameDefine(this.token, true, caller);
+				}
+				else
+				{
+					var contextName = context.findTail<Name>();
+					var isGlobal = (contextName != null && contextName is TypeName);
+					this.define = searchScope.findNameDefine(this.token, isGlobal, caller);
+				}
+				if (this.define == null) throw new Compiler.Error($"Failed to resolve Name: Can't find name token - {this.token.toError()}");
 				break;
 
 			default:
-				throw new Compiler.Error($"Failed to resolve Name: Invalid name token {this.token.toError()}");
+				throw new Compiler.Error($"Failed to resolve Name: Invalid name token - {this.token.toError()}");
 		}
 
 		if (this.define == null)
@@ -115,7 +134,7 @@ public class Name : Node
 		}
 		else if (this.define is Parameter parameter)
 		{
-			// Skip.
+			// SKIP: We do NOT need to add parameters to used defines.
 		}
 		else
 		{
@@ -128,61 +147,49 @@ public class Name : Node
 
 	public override TypeDefine? getTypeDefine()
 	{
-		if (this.define == null) throw new Compiler.Error($"Failed to get Name's TypeDefine: Define is null - '{this.token.toError()}'");
+		if (this.define == null) throw new Compiler.Error($"Failed to get Name's TypeDefine: Define is null - {this.token.toError()}");
 
-		var typedNode = this.define as TypedDefine;
-		if (typedNode == null) throw new Compiler.Error($"Failed to get Name's TypeDefine: Define is not TypedNode - '{this.token.toError()}'");
+		if (this.define is TypeDefine typeDef)
+		{
+			return typeDef;
+		}
 
-		return typedNode.typeDefine;
+		var dataDef = this.define as DataDefine;
+		if (dataDef == null) throw new Compiler.Error($"Failed to get Name's TypeDefine: Define is not DataDefine - {this.token.toError()}");
+
+		return dataDef.typeDefine;
+
+		//if (this.token.kind == Token.Kind.MeKeyword)
+		//{
+		//	var meTypeDef = this.define as TypeDefine;
+		//	if (meTypeDef == null) throw new Compiler.Error($"Failed to get Me's TypeDefine: Define is not DataDefine - {this.token.toError()}");
+
+		//	return meTypeDef;
+		//}
+		//else
+		//{
+		//	var dataDef = this.define as TypedDefine;
+		//	if (dataDef == null) throw new Compiler.Error($"Failed to get Name's TypeDefine: Define is not DataDefine - {this.token.toError()}");
+
+		//	return dataDef.typeDefine;
+		//}
 	}
 
-	public TypeName? getTypeName()
+	public TypeName getTypeName()
 	{
-		if (this.define == null) throw new Compiler.Error($"Failed to get Name's TypeName: Define is null - '{this.token.toError()}'");
+		if (this.define == null) throw new Compiler.Error($"Failed to get Name's TypeName: Define is null - {this.token.toError()}");
+		if (this.define is TypeDefine typeDef) return typeDef.typeName;
 
-		var typedNode = this.define as TypedDefine;
-		if (typedNode == null) throw new Compiler.Error($"Failed to get Name's TypeName: Define not TypedNode - '{this.token.toError()}'");
+		var dataDef = this.define as DataDefine;
+		if (dataDef == null) throw new Compiler.Error($"Failed to get Name's TypeName: Define not DataDefine - {this.token.toError()}");
 
-		//var typeNode = typedNode.typeNode;
-		//if (typeNode == null) throw new Compiler.Error($"Failed to get Name's TypeName: TypeNode is null - '{this.token.toError()}'");
-
-		//var typeName = TypeName.fromTypeNode(typeNode);
-		var typeName = typedNode.typeName;
-		if (typeName == null) throw new Compiler.Error($"Failed to get Name's TypeName: TypeName is null - '{this.token.toError()}'");
+		var typeName = dataDef.typeDefine?.typeName;
+		if (typeName == null) throw new Compiler.Error($"Failed to get Name's TypeName: TypeName is null - {this.token.toError()}");
 
 		return typeName;
 	}
 
-	//public TypeDefine? getDefineType()
-	//{
-	//	// Types.
-	//	if (this.define is TypeDefine defineTypeDefine)
-	//	{
-	//		return defineTypeDefine;
-	//	}
-
-	//	// Variables and Parameters.
-	//	var typeName = this.getDefineTypeName();
-	//	if (typeName == null)
-	//	{
-	//		Console.Write("ERROR - Failed to get Name define's TypeDefine: TypeName is null - '");
-	//		this.token.write();
-	//		Console.WriteLine("'");
-	//		return null;
-	//	}
-
-	//	if (typeName.define is not TypeDefine keyTypedDefine)
-	//	{
-	//		Console.Write("ERROR - Failed to get Name define's TypeDefine: TypeName define is not TypeDefine - '");
-	//		this.token.write();
-	//		Console.WriteLine("'");
-	//		return null;
-	//	}
-
-	//	return keyTypedDefine;
-	//}
-
-	public Scope? getDefineScope()
+	public Scope getDefineScope()
 	{
 		// Modules and Types.
 		if (this.define is KeyDefine nameKeyDefine && nameKeyDefine.definition is Scope nameKeyScope)
@@ -192,16 +199,14 @@ public class Name : Node
 
 		// Variables and Parameters.
 		var typeName = this.getTypeName();
-		if (typeName == null) throw new Compiler.Error($"Failed to get Name define's scope: Typename is null - '{this.token.toError()}'");
-
 		if (typeName.define is not KeyDefine keyTypedDefine)
 		{
-			throw new Compiler.Error($"Failed to get Name define's scope: TypeName define is not KeyDefine - '{this.token.toError()}'");
+			throw new Compiler.Error($"Failed to get Name define's scope: TypeName define is not KeyDefine - {this.token.toError()}");
 		}
 
 		if (keyTypedDefine.definition is not Scope keyTypedScope)
 		{
-			throw new Compiler.Error($"Failed to get Name define's scope: TypeName define is not KeyDefine - '{this.token.toError()}'");
+			throw new Compiler.Error($"Failed to get Name define's scope: TypeName define has no Scope - {this.token.toError()}");
 		}
 
 		return keyTypedScope;
@@ -222,14 +227,13 @@ public class GenericArg
 
 	public void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
-		this.typeNode.resolveStructure(ownModule, ownScope);
-		//this.typeName = TypeName.fromTypeNode(this.typeNode);
+		this.typeNode.resolveStructure(ownModule, ownScope, null);
 	}
 
-	public void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	public void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
-		this.typeNode.resolveStatements(ownModule, ownScope, context, caller);
-		this.typeName = TypeName.fromTypeNode(this.typeNode);
+		this.typeNode.resolveStatements(ownModule, ownScope, null, caller);
+		this.typeName = this.typeNode.findTypeName();
 	}
 }
 
@@ -237,17 +241,17 @@ public class GenericArg
 
 public class TypeName : Name
 {
-	public Token? typeMarkToken;
+	//public Token? typeMarkToken;
 	public TypeDefine? typeDefine;
 	public GenericArg[]? genericArgs;
 
-	public TypeName(Token token, GenericArg[]? genericArgs, Token? typeMarkToken) : base(token)
+	public TypeName(Token token, GenericArg[]? genericArgs/*, Token? typeMarkToken*/) : base(token)
 	{
-		this.typeMarkToken = typeMarkToken;
+		//this.typeMarkToken = typeMarkToken;
 		this.genericArgs = genericArgs;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		// Resolve generic arguments.
 		if (this.genericArgs != null)
@@ -258,19 +262,19 @@ public class TypeName : Name
 			}
 		}
 
+		//// Resolve name structure.
+		//base.resolveStructure(ownModule, ownScope);
+
 		// Resolve type-name defines during structure pass.
-		this.resolveDefine(ownModule, ownScope, null, null);
+		this.resolveDefine(ownModule, ownScope, context, null);
 
 		if (this.define is TypeDefine typeDefine)
 		{
-			this.typeDefine = typeDefine;//TypeDefine.fromTypeName(this);
+			this.typeDefine = typeDefine;
 		}
-
-		//// Resolve name structure.
-		//base.resolveStructure(ownModule, ownScope);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		// Resolve generic arguments.
 		if (this.genericArgs != null)
@@ -283,46 +287,147 @@ public class TypeName : Name
 
 		// Resolve name statements.
 		base.resolveStatements(ownModule, ownScope, context, caller);
-
-		//this.typeDefine = TypeDefine.fromTypeName(this);
-		//this.addToUsedDefines(ownModule);
 	}
 
-	public static TypeName fromTypeNode(Node typeNode)
+	public static TypeName fromAssignment(Node assignment)
 	{
-		//if (typeNode == null) return null;
-		if (typeNode is TypeName typeName) return typeName;
+		if (assignment is TypeName assignTypeName) return assignTypeName;
+		if (assignment is Name assignName) return assignName.getTypeName(); // NOTE: Put Bracket AFTER TypeName since it's inherited.
 
-		if (typeNode is Operator typeOper)
+		if (assignment is Operator assignOper)
 		{
-			if (typeOper.token.kind != Token.Kind.DotOperator)
+			if (assignOper.funcDefine != null)
 			{
-				throw new Compiler.Error("Failed to get TypeName from TypeNode: Invalid operator kind.");
+				var assignOperTypeName = assignOper.funcDefine.typeDefine?.typeName;
+				if (assignOperTypeName == null) throw new Compiler.Error($"Failed to get TypedName from assignment: Operator FuncDefine's TypeName is null - {assignOper.token.toError()}.");
+
+				return assignOperTypeName;
 			}
 
-			if (typeOper.nodeB is TypeName operNodeBTypeName)
-			{
-				return operNodeBTypeName;
-			}
-
-			//return null;
-			throw new Compiler.Error("Failed to get TypeName from TypeNode: Invalid operator.");
+			return fromAssignment(assignOper.nodeB);
 		}
 
-		throw new Compiler.Error("Failed to get TypeName from TypeNode.");
-	}
-
-	public static TypeName? fromAssignment(Node? assignment)
-	{
-		if (assignment == null) return null;
-		if (assignment is TypeName typeName) return typeName;
-		if (assignment is Operator oper) return fromAssignment(oper.nodeB); // TODO: Treat operator as Call once operator overloading works.
 		if (assignment is Call call)
 		{
-			if (call.funcDefine == null) return null;
-			return call.funcDefine.typeName;
+			if (call.funcDefine == null) throw new Compiler.Error($"Failed to get TypedName from assignment: Call's FuncDefine is null - {call.openToken.toError()}.");
+
+			var callTypeName = call.funcDefine.typeDefine?.typeName;
+			if (callTypeName == null) throw new Compiler.Error($"Failed to get TypedName from assignment: Call FuncDefine's TypeName is null - {call.openToken.toError()}.");
+
+			return callTypeName;
+		}
+		
+		if (assignment is Bracket bracket) // NOTE: Put Bracket AFTER Call since it's inherited.
+		{
+			return fromAssignment(bracket.node);
+			//if (bracket.node is TypeName bracketTypeName) return bracketTypeName;
+			
+			//if (bracket.node is Name bracketName)
+			//{
+			//	var bracketNameTypeName = bracketName.getTypeName();
+			//	if (bracketNameTypeName == null) throw new Compiler.Error($"Failed to get assignement Bracket as Name: {bracketName.token.toError()}.");
+
+			//	// NOTE: We must make a DUPLICATE of the TypeName here to strip-off the Pointer Marks.
+			//	return bracketNameTypeName.getOrCopyWithoutPointerMark();
+			//}
+			
+			//if (bracket.node is Operator bracketOper)
+			//{
+			//	var bracketOperTypeName = bracketOper.findLast<TypeName>();
+			//	if (bracketOperTypeName == null) throw new Compiler.Error($"Failed to get assignement Bracket operator as TypeName: {bracketOper.token.toError()}.");
+
+			//	return bracketOperTypeName;
+			//}
+
+			//throw new Compiler.Error($"Failed to handle TypedNode of Bracket Assignment: {bracket.node.GetType().Name}.");
 		}
 
-		throw new Compiler.Error("Failed to get TypedNode's typeName.");
+		if (assignment is Parentheses paren)
+		{
+			return fromAssignment(paren.node);
+		}
+
+		if (assignment is Literal assignLit)
+		{
+			switch (assignLit.token.kind)
+			{
+				case Token.Kind.TrueLiteral:
+				case Token.Kind.FalseLiteral: return Compiler.literalType_Bool!.typeName;
+
+				case Token.Kind.IntLiteral: return Compiler.literalType_Int!.typeName;
+				case Token.Kind.IntegerLiteral: return Compiler.literalType_Integer!.typeName;
+
+				case Token.Kind.NumLiteral: return Compiler.literalType_Num!.typeName;
+				case Token.Kind.NumberLiteral: return Compiler.literalType_Number!.typeName;
+
+				case Token.Kind.TextLiteral: return Compiler.literalType_Text!.typeName;
+				case Token.Kind.CharLiteral: return Compiler.literalType_Char!.typeName;
+			}
+		}
+
+		throw new Compiler.Error($"Failed to get TypedName from assignment: {assignment.GetType().Name}.");
+	}
+
+	//private TypeName getOrCopyWithoutPointerMark()
+	//{
+	//	if (this.typeMarkToken == null) return this;
+	//	if (this.typeMarkToken?.kind != Token.Kind.MultiplyOperator) return this;
+
+	//	var typeName = new TypeName(this.token, this.genericArgs, null);
+	//	typeName.define = this.define;
+
+	//	return typeName;
+	//}
+
+	//public bool isPointerType()
+	//{
+	//	if (this.typeDefine == null)
+	//	{
+	//		throw new Compiler.Error($"Failed to check TypeName's pointer: TypeDefine is null - {token.toError()}");
+	//	}
+
+	//	switch (this.typeDefine.keyToken.kind)
+	//	{
+	//		case Token.Kind.ObjectKeyword:
+	//		case Token.Kind.EntityKeyword:
+	//			return true;
+	//	}
+
+	//	//return (this.typeMarkToken != null);
+	//	return false;
+	//}
+}
+
+// ---
+
+public class TypeMark : Node
+{
+	public Token token;
+	public Node node;
+
+	public TypeMark(Token token, Node node) : base()
+	{
+		if (node is not TypeName && node is not TypeMark)
+		{
+			throw new Compiler.Error("Failed to create TypeMark: Invalid node");
+		}
+
+		this.token = token;
+		this.node = node;
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{
+		this.node.resolveStructure(ownModule, ownScope, context);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		this.node.resolveStatements(ownModule, ownScope, context, caller);
+	}
+
+	public override TypeDefine? getTypeDefine()
+	{
+		return this.node.getTypeDefine();
 	}
 }

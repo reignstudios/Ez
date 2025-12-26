@@ -17,8 +17,16 @@ public class Compiler
 	private static string workingCachePath = "";
 	private static string workingBuildPath = "";
 
+	internal static TypeDefine? literalType_Void;
+	internal static TypeDefine? literalType_Bool;
+
+	internal static TypeDefine? literalType_Int;
 	internal static TypeDefine? literalType_Integer;
+
+	internal static TypeDefine? literalType_Num;
 	internal static TypeDefine? literalType_Number;
+
+	internal static TypeDefine? literalType_Char;
 	internal static TypeDefine? literalType_Text;
 
 	// ---
@@ -326,9 +334,19 @@ public class Compiler
 	public static void findEzTypes(Package package)
 	{
 		var ezModule = package.findModule("Ez");
+		literalType_Bool = ezModule.findTypeDefine("Bool");
+
+		literalType_Int = ezModule.findTypeDefine("Int");
 		literalType_Integer = ezModule.findTypeDefine("Integer");
+
+		literalType_Num = ezModule.findTypeDefine("Num");
 		literalType_Number = ezModule.findTypeDefine("Number");
+
+		literalType_Char = ezModule.findTypeDefine("Char");
 		literalType_Text = ezModule.findTypeDefine("Text");
+
+		var cModule = package.findModule("C");
+		literalType_Void = cModule.findTypeDefine("Void");
 	}
 
 	public static void findMain(string mainName)
@@ -458,7 +476,7 @@ public class Compiler
 				throw new Error($"Failed to resolve Package structure: scope is not Scope - {package.nameToken.toError()}");
 			}
 
-			package.resolveStructure(package, packageScope);
+			package.resolveStructure(package, packageScope, null);
 		}
 	}
 
@@ -482,7 +500,7 @@ public class Compiler
 
 	// ---
 
-	public static void build(Language language, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel)
+	public static void build(Language language, CStandard cstd, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel)
 	{
 		stage = Stage.Build;
 
@@ -493,11 +511,13 @@ public class Compiler
 
 		if (!writeFiles && !buildFiles)
 		{
-			Console.WriteLine("--- Build Skipped ---");
+			Console.WriteLine();
+			Console.WriteLine("... BUILDING Skipped ...");
 			return;
 		}
 
-		Console.WriteLine($"--- Build to {language} ---");
+		Console.WriteLine();
+		Console.WriteLine($"... BUILDING to {language} ...");
 
 		// Force main module to compile.
 		mainModule.needsBuild = true;
@@ -505,11 +525,16 @@ public class Compiler
 		// Setup cache directory path for language.
 		var cachePath = setupLanguageCachePath(language); // TODO: Handle per-module in the future.
 
+		// Setup multi-threading options.
+		var maxThreads = Environment.ProcessorCount;
+		var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = maxThreads };
+
 		// Gather all modules in a flat list.
 		var buildModules = new List<Module>();
 		foreach (var package in packages)
 		{
-			Console.Write("--- Build Package: ");
+			Console.WriteLine();
+			Console.Write("--- Building: ");
 			package.nameToken.write();
 			//Console.WriteLine("' ---");
 
@@ -523,8 +548,8 @@ public class Compiler
 			// Sort used modules.
 			foreach (var module in packagesModules)
 			{
-				Console.WriteLine();
-				Console.Write("--- Sort Module: ");
+				//Console.WriteLine();
+				//Console.Write("--- Sort Module: ");
 				module.nameToken.write();
 				//Console.WriteLine(" ---");
 
@@ -536,7 +561,7 @@ public class Compiler
 			//// Print out all modules being built.
 			//foreach (var module in packagesModules)
 			//{
-			//	Console.Write("Building - Module '");
+			//	Console.Write("--- Building - Module '");
 			//	Console.Write(module.textPath());
 			//	Console.WriteLine("'");
 			//}
@@ -544,41 +569,16 @@ public class Compiler
 			if (!useParallel)
 			{
 				// Build all modules in list (single-threaded).
-				Console.WriteLine();
-				Console.WriteLine($"--- Building: Single-Threaded ---");
-				
-				if (writeFiles)
-				{
-					foreach (var module in packagesModules)
-					{
-						writeModule(language, cachePath, module);
-					}
-				}
-
-				if (buildFiles)
-				{
-					foreach (var module in packagesModules)
-					{
-						buildModule(language, cachePath, module, mode);
-					}
-				}
+				Console.WriteLine($" (single thread) ---");
+				if (writeFiles) { foreach (var module in packagesModules) writeModule(language, cachePath, module); }
+				if (buildFiles) { foreach (var module in packagesModules) buildModule(language, cachePath, module, cstd, mode); }
 			}
 			else
 			{
 				// Build all modules in list (multi-threaded).
-				var maxThreads = Environment.ProcessorCount;
-				var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = maxThreads };
-
-				Console.WriteLine($"--- Building: Multi-Threaded ({maxThreads} max threads) ---");
-				if (writeFiles)
-				{
-					Parallel.ForEach(packagesModules, parallelOptions, m => writeModule(language, cachePath, m));
-				}
-
-				if (buildFiles)
-				{
-					Parallel.ForEach(packagesModules, parallelOptions, m => buildModule(language, cachePath, m, mode));
-				}
+				Console.WriteLine($" ({maxThreads} threads) ---");
+				if (writeFiles) { Parallel.ForEach(packagesModules, parallelOptions, m => writeModule(language, cachePath, m)); }
+				if (buildFiles) { Parallel.ForEach(packagesModules, parallelOptions, m => buildModule(language, cachePath, m, cstd, mode)); }
 			}
 
 			buildModules.AddRange(packagesModules);
@@ -587,11 +587,13 @@ public class Compiler
 		// Link all built modules into final executable.
 		if (buildFiles)
 		{
-			Console.WriteLine("--- Building: Linking ---");
-			linkModules(language, cachePath, buildModules, mode);
+			Console.WriteLine();
+			Console.WriteLine("--- Linking ---");
+			linkModules(language, cachePath, buildModules, cstd, mode);
 		}
 
-		Console.WriteLine("--- Building: Complete! ---");
+		Console.WriteLine();
+		Console.WriteLine("... BUILDING: Complete!");
 	}
 
 	private static List<Module>? buildModulesList(Module module)
@@ -652,7 +654,7 @@ public class Compiler
 		}
 	}
 
-	private static void buildModule(Language language, string cachePath, Module module, BuildMode mode)
+	private static void buildModule(Language language, string cachePath, Module module, CStandard cstd, BuildMode mode)
 	{
 		var moduleScope = module.definition as Scope;
 		if (moduleScope == null) return;
@@ -661,13 +663,13 @@ public class Compiler
 		{
 			switch (language)
 			{
-				case Language.C: Builder_C_GCC.buildModuleLibrary(cachePath, module, mode); break;
+				case Language.C: Builder_C_GCC.buildModuleLibrary(cachePath, module, cstd, mode); break;
 				default: throw new Error($"Failed to build module `{module.nameToken.toError()}`: Invalid language option '{language.ToString()}'");
 			}
 		}
 	}
 
-	private static void linkModules(Language language, string cachePath, List<Module> modules, BuildMode mode)
+	private static void linkModules(Language language, string cachePath, List<Module> modules, CStandard cstd, BuildMode mode)
 	{
 		stage = Stage.Link;
 
@@ -689,7 +691,7 @@ public class Compiler
 
 		switch (language)
 		{
-			case Language.C: Builder_C_GCC.linkModulesToExecutable(cachePath, buildPath, linkModules, mode); break;
+			case Language.C: Builder_C_GCC.linkModulesToExecutable(cachePath, buildPath, linkModules, cstd, mode); break;
 			default: throw new Error($"Failed to link executable: Invalid language option '{language.ToString()}'");
 		}
 	}
@@ -704,9 +706,9 @@ public class Compiler
 			{
 				// Get program path.
 				var buildPath = executableBuildPath();
-				Console.Write("--- Running: ");
-				Console.Write(buildPath);
-				Console.WriteLine(" ---");
+
+				Console.WriteLine();
+				Console.WriteLine($"... RUNNING: \"{Path.GetRelativePath(workingPath, buildPath)}\" ...");
 
 				// Set process info.
 				process.StartInfo = new ProcessStartInfo

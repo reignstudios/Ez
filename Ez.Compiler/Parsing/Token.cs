@@ -13,7 +13,10 @@ public struct Token
 		TrueLiteral,
 		FalseLiteral,
 
+		IntLiteral,
 		IntegerLiteral,
+
+		NumLiteral,
 		NumberLiteral,
 
 		CharLiteral,
@@ -38,7 +41,7 @@ public struct Token
 		InitKeyword,
 		FuncKeyword,
 		//ProcKeyword,
-		//IterKeyword,
+		IterKeyword,
 		//MetaKeyword,
 
 		//AsKeyword,
@@ -72,22 +75,24 @@ public struct Token
 
 		ColonOperator,
 		EqualOperator,
+
+		IsEqualOperator,
 		NotEqualOperator,
 
 		LessThanOperator,
-		LessThanOrEqualsOperator,
+		LessThanOrEqualOperator,
 		GreaterThanOperator,
-		GreaterThanOrEqualsOperator,
+		GreaterThanOrEqualOperator,
 
 		PlusOperator,
 		MinusOperator,
 		MultiplyOperator,
 		DivideOperator,
 
-		PlusEqualsOperator,
-		MinusEqualsOperator,
-		MultiplyEqualsOperator,
-		DivideEqualsOperator,
+		PlusEqualOperator,
+		MinusEqualOperator,
+		MultiplyEqualOperator,
+		DivideEqualOperator,
 
 		QuestionMark,
 		ExclamationMark,

@@ -1,0 +1,43 @@
+use @extern("stdint.h") # C99
+
+struct Int8  @extern("int8_t" )
+struct Int16 @extern("int16_t")
+struct Int32 @extern("int32_t")
+struct Int64 @extern("int64_t")
+#struct IntN  @extern("int128_t") # Optional
+
+struct IntFast8  @extern("int_fast8_t" )
+struct IntFast16 @extern("int_fast16_t")
+struct IntFast32 @extern("int_fast32_t")
+struct IntFast64 @extern("int_fast64_t")
+#struct IntFastN  @extern("int_fast128_t") # Optional
+
+struct IntLeast8  @extern("int_least8_t" )
+struct IntLeast16 @extern("int_least16_t")
+struct IntLeast32 @extern("int_least32_t")
+struct IntLeast64 @extern("int_least64_t")
+#struct IntLeastN  @extern("int_least128_t") # Optional
+
+struct IntMax @extern("intmax_t")
+struct IntPtr @extern("intptr_t")
+
+struct UInt8  @extern("uint8_t" )
+struct UInt16 @extern("uint16_t")
+struct UInt32 @extern("uint32_t")
+struct UInt64 @extern("uint64_t")
+#struct UIntN  @extern("uint128_t") # Optional
+
+struct UIntFast8  @extern("uint_fast8_t" )
+struct UIntFast16 @extern("uint_fast16_t")
+struct UIntFast32 @extern("uint_fast32_t")
+struct UIntFast64 @extern("uint_fast64_t")
+#struct UIntFastN  @extern("uint_fast128_t") # Optional
+
+struct UIntLeast8  @extern("uint_least8_t" )
+struct UIntLeast16 @extern("uint_least16_t")
+struct UIntLeast32 @extern("uint_least32_t")
+struct UIntLeast64 @extern("uint_least64_t")
+#struct UIntLeastN  @extern("uint_least128_t") # Optional
+
+struct IntMax @extern("uintmax_t")
+struct IntPtr @extern("uintptr_t")

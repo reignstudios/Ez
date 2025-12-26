@@ -29,6 +29,8 @@ use @extern("float.h")
 #def DBL_MAX_10_EXP Double @extern("DBL_MAX_10_EXP")
 #def LDBL_MAX_10_EXP LDouble @extern("LDBL_MAX_10_EXP")
 
+var flt_max Float @extern("FLT_MAX")
+var dbl_max Double @extern("DBL_MAX")
 #def FLT_MAX Float @extern("FLT_MAX")
 #def DBL_MAX Double @extern("DBL_MAX")
 #def LDBL_MAX LDouble @extern("LDBL_MAX")

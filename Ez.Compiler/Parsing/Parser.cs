@@ -2,6 +2,7 @@
 
 using System.Linq;
 using System.Collections.Generic;
+using System;
 
 public struct Parser
 {
@@ -29,7 +30,7 @@ public struct Parser
 	public static readonly char[] ScopeChars = { '{', '}', '[', ']', '(', ')' };
 	public static readonly char[] TextLiteralChars = { '\'', '\"' };
 	public static readonly char[] NumberStartChars = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' };
-	public static readonly char[] NumberChars = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '_', '.' };
+	public static readonly char[] NumberChars = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '_' }; //, '.' 
 	public static readonly char[] LowerCaseWordChars = { 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z' };
 	public static readonly char[] UpperCaseWordChars = { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z' };
 	public static readonly char[] WordChars = {
@@ -86,14 +87,16 @@ public struct Parser
 		while (this.token.kind == Token.Kind.None);
 	}
 
-	private void readNextExpectedToken(Token.Kind kind)
+	private Token readNextExpectedToken(Token.Kind kind)
 	{
 		if (this.token.kind != kind)
 		{
 			throw new Compiler.Error($"Expected token {kind}: {this.token.toError()}");
 		}
 
+		var token = this.token;
 		this.readNextToken();
+		return token;
 	}
 
 	// ---
@@ -147,7 +150,11 @@ public struct Parser
 	{
 		this.token.line = this.line;
 		this.token.index = this.index;
+		this.readMoreWhile(characterSet);
+	}
 
+	private void readMoreWhile(char[] characterSet)
+	{
 		var currentChar = this.source.text[this.index];
 		while (inCharacterSet(currentChar, characterSet))
 		{
@@ -252,31 +259,74 @@ public struct Parser
 
 	private void readOperator(char currentChar)
 	{
+		var operKind = Token.Kind.None;
+
+		// Single-character operators.
 		switch (currentChar)
 		{
-			case '.': this.token.kind = Token.Kind.DotOperator; break;
-			case ',': this.token.kind = Token.Kind.CommaOperator; break;
-
-			case ':': this.token.kind = Token.Kind.ColonOperator; break;
-			case '=': this.token.kind = Token.Kind.EqualOperator; break;
-
-			case '+': this.token.kind = Token.Kind.PlusOperator; break;
-			case '-': this.token.kind = Token.Kind.MinusOperator; break;
-			case '*': this.token.kind = Token.Kind.MultiplyOperator; break;
-			case '/': this.token.kind = Token.Kind.DivideOperator; break;
-
-			case '?': this.token.kind = Token.Kind.QuestionMark; break;
-			case '!': this.token.kind = Token.Kind.ExclamationMark; break;
-
-			case '<': this.token.kind = Token.Kind.LessThanOperator; break;
-			case '>': this.token.kind = Token.Kind.GreaterThanOperator; break;
-
-			case '@': this.token.kind = Token.Kind.AttributeOperator; break;
-
-			default: this.token.kind = Token.Kind.None; break;
+			case '.': operKind = Token.Kind.DotOperator; break;
+			case ',': operKind = Token.Kind.CommaOperator; break;
+			case ':': operKind = Token.Kind.ColonOperator; break;
+			case '?': operKind = Token.Kind.QuestionMark; break;
+			case '@': operKind = Token.Kind.AttributeOperator; break;
 		}
 
+		if (operKind != Token.Kind.None)
+		{
+			this.token.kind = operKind;
+			this.readSingle();
+			return;
+		}
+
+		// Multi-character possible operators.
+		switch (currentChar)
+		{
+			case '=': operKind = Token.Kind.EqualOperator; break;
+			case '!': operKind = Token.Kind.ExclamationMark; break;
+
+			case '+': operKind = Token.Kind.PlusOperator; break;
+			case '-': operKind = Token.Kind.MinusOperator; break;
+			case '*': operKind = Token.Kind.MultiplyOperator; break;
+			case '/': operKind = Token.Kind.DivideOperator; break;
+
+			case '<': operKind = Token.Kind.LessThanOperator; break;
+			case '>': operKind = Token.Kind.GreaterThanOperator; break;
+		}
+
+		this.token.kind = operKind;
 		this.readSingle();
+
+		// Check if next character changes the operator.
+		var nextChar = this.source.text[this.index];
+		if (nextChar == '=')
+		{
+			switch (currentChar)
+			{
+				case '=': operKind = Token.Kind.IsEqualOperator; break;
+				case '!': operKind = Token.Kind.NotEqualOperator; break;
+
+				case '+': operKind = Token.Kind.PlusEqualOperator; break;
+				case '-': operKind = Token.Kind.MinusEqualOperator; break;
+				case '*': operKind = Token.Kind.MultiplyEqualOperator; break;
+				case '/': operKind = Token.Kind.DivideEqualOperator; break;
+
+				case '<': operKind = Token.Kind.LessThanOrEqualOperator; break;
+				case '>': operKind = Token.Kind.GreaterThanOrEqualOperator; break;
+
+				default: throw new Compiler.Error($"Invalid multi-character operator token `{currentChar}`: {this.token.toError()}");
+			}
+
+			// Multi-character operator.
+			this.token.kind = operKind;
+			this.readSingle();
+			return;
+		}
+
+		// Single-character operator after all.
+		if (operKind == Token.Kind.None)
+		{
+			throw new Compiler.Error($"Expected operator token but found `{currentChar}`: {this.token.toError()}");
+		}
 	}
 
 	private void readScope(char currentChar)
@@ -292,7 +342,7 @@ public struct Parser
 			case '(': this.token.kind = Token.Kind.OpenParameter; break;
 			case ')': this.token.kind = Token.Kind.CloseParameter; break;
 
-			default: this.token.kind = Token.Kind.None; break;
+			default: throw new Compiler.Error($"Expected scope token but found `{currentChar}`: {this.token.toError()}");
 		}
 
 		this.readSingle();
@@ -301,7 +351,50 @@ public struct Parser
 	private void readNumberLiteral()
 	{
 		this.readWhile(NumberChars);
-		this.token.kind = Token.Kind.NumberLiteral; // TODO: Detect if number literal is Integer or Floating-Point.
+
+		var hasDecimal = false;
+
+		var currentChar = this.source.text[this.index];
+		if (currentChar == '.')
+		{
+			var nextIndex = this.index + 1; // Skip decimal.
+
+			currentChar = this.source.text[nextIndex];
+			if (inCharacterSet(currentChar, NumberStartChars))
+			{
+				hasDecimal = true;
+
+				this.index = nextIndex; // Update index to after decimal.
+				this.readMoreWhile(NumberChars);
+			}
+		}
+
+		var literalText = this.source.text.Substring(this.token.index, this.token.last - this.token.index);
+
+		if (!hasDecimal)
+		{
+			if (long.TryParse(literalText, out long intValue))
+			{
+				if (intValue > int.MaxValue) this.token.kind = Token.Kind.IntegerLiteral;
+				else this.token.kind = Token.Kind.IntLiteral;
+			}
+			else
+			{
+				throw new Compiler.Error($"Failed to parse ingeter literal: '{literalText}' - {this.token.toError()}");
+			}
+		}
+		else
+		{
+			if (double.TryParse(literalText, out double numValue))
+			{
+				if (numValue > float.MaxValue) this.token.kind = Token.Kind.NumberLiteral;
+				else this.token.kind = Token.Kind.NumLiteral;
+			}
+			else
+			{
+				throw new Compiler.Error($"Failed to parse number literal: '{literalText}' - {this.token.toError()}");
+			}
+		}
 	}
 
 	private void readTextLiteral(char currentChar)
@@ -349,7 +442,7 @@ public struct Parser
 		else if (this.token.isText("init")) this.token.kind = Token.Kind.InitKeyword;
 		else if (this.token.isText("func")) this.token.kind = Token.Kind.FuncKeyword;
 		//else if (this.token.isText("proc")) this.token.kind = Token.Kind.ProcKeyword;
-		//else if (this.token.isText("iter")) this.token.kind = Token.Kind.IterKeyword;
+		else if (this.token.isText("iter")) this.token.kind = Token.Kind.IterKeyword;
 		//else if (this.token.isText("meta")) this.token.kind = Token.Kind.MetaKeyword;
 
 		else if (this.token.isText("in")) this.token.kind = Token.Kind.InKeyword;
@@ -392,13 +485,13 @@ public struct Parser
 	public Node parseNode(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
 	{
 		var node = this.parseSingleNode(ownModule, ownDefine, ownScope);
-		//node = this.parseBracketNode(ownModule, ownDefine, ownScope, node);
+		node = this.tryParseBracketNode(ownModule, ownDefine, ownScope, node);
 		node = this.tryParseCallNode(ownModule, ownDefine, ownScope, node);
 
 		while (this.isTokenAnOperator())
 		{
 			node = this.parseOperator(ownModule, ownDefine, ownScope, node);
-			//node = this.parseBracketNode(ownModule, ownDefine, ownScope, node);
+			node = this.tryParseBracketNode(ownModule, ownDefine, ownScope, node);
 			node = this.tryParseCallNode(ownModule, ownDefine, ownScope, node);
 		}
 
@@ -409,7 +502,7 @@ public struct Parser
 	{
 		switch (this.token.kind)
 		{
-			//case Token.Kind.OpenBracket: return this.parseArray(ownModule, ownDefine, ownScope);
+			//case Token.Kind.OpenBracket: return this.parseBracket(ownModule, ownDefine, ownScope);
 			case Token.Kind.OpenParameter: return this.parseParentheses(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.UseKeyword: return this.parseUseKeyword(ownModule, ownDefine, ownScope);
@@ -425,8 +518,8 @@ public struct Parser
 			//case Token.Kind.EnumKeyword: return this.parseEnumKeyword(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.InitKeyword: return this.parseInitKeyword(ownModule, ownDefine, ownScope);
-			case Token.Kind.FuncKeyword: return this.parseFuncKeyword(ownModule, ownDefine, ownScope);
-			//case Token.Kind.ProcKeyword: return this.parseFuncKeyword(ownModule, ownDefine, ownScope);
+			case Token.Kind.FuncKeyword:
+			case Token.Kind.IterKeyword: return this.parseFuncKeyword(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.IfKeyword: return this.parseIfAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.ElseKeyword: return this.parseElseAction(ownModule, ownDefine, ownScope);
@@ -436,14 +529,25 @@ public struct Parser
 
 			case Token.Kind.MeKeyword:
 			case Token.Kind.LowerCaseWord: return this.parseName(ownModule, ownDefine, ownScope);
-			case Token.Kind.UpperCaseWord: return this.parseTypeName();
+			//case Token.Kind.UpperCaseWord: return this.parseTypeName();
+			case Token.Kind.UpperCaseWord: return this.parseTypeNode();
 
 			case Token.Kind.NoneLiteral:
+
 			case Token.Kind.TrueLiteral:
 			case Token.Kind.FalseLiteral:
+
+			case Token.Kind.IntLiteral:
 			case Token.Kind.IntegerLiteral:
+
+			case Token.Kind.NumLiteral:
 			case Token.Kind.NumberLiteral:
+
+			case Token.Kind.CharLiteral:
 			case Token.Kind.TextLiteral: return this.parseLiteral();
+
+			case Token.Kind.ExclamationMark:
+			case Token.Kind.MinusOperator: return this.parseUniaryOperator(ownModule, ownDefine, ownScope);
 
 			default:
 				throw new Compiler.Error($"Unexpected token - {this.token.kind}: {this.token.toError()}");
@@ -452,7 +556,7 @@ public struct Parser
 
 	// ---
 
-	private Node parseBracketNode(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Node node)
+	private Node tryParseBracketNode(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Node node)
 	{
 		if (this.token.kind == Token.Kind.OpenBracket)
 		{
@@ -474,14 +578,14 @@ public struct Parser
 
 	private Bracket parseBracket(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Node node)
 	{
-		var arguments = this.parseCallArguments(ownModule, ownDefine, ownScope, Token.Kind.OpenBracket, Token.Kind.OpenBracket);
-		return new Bracket(node, arguments);
+		var arguments = this.parseCallArguments(ownModule, ownDefine, ownScope, out var openToken, out var closeToken, Token.Kind.OpenBracket, Token.Kind.CloseBracket);
+		return new Bracket(node, openToken, closeToken, arguments);
 	}
 
 	private Call parseCall(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Node node)
 	{
-		var arguments = this.parseCallArguments(ownModule, ownDefine, ownScope, Token.Kind.OpenParameter, Token.Kind.CloseParameter);
-		return new Call(node, arguments);
+		var arguments = this.parseCallArguments(ownModule, ownDefine, ownScope, out var openToken, out var closeToken, Token.Kind.OpenParameter, Token.Kind.CloseParameter);
+		return new Call(node, openToken, closeToken, arguments);
 	}
 
 	// ---
@@ -503,16 +607,31 @@ public struct Parser
 	{
 		switch (this.token.kind)
 		{
+			case Token.Kind.AndKeyword:
+			case Token.Kind.OrKeyword:
+
 			case Token.Kind.DotOperator:
 
 			case Token.Kind.EqualOperator:
+
+			case Token.Kind.IsEqualOperator:
+			case Token.Kind.NotEqualOperator:
+
 			case Token.Kind.PlusOperator:
 			case Token.Kind.MinusOperator:
 			case Token.Kind.MultiplyOperator:
 			case Token.Kind.DivideOperator:
 
+			case Token.Kind.PlusEqualOperator:
+			case Token.Kind.MinusEqualOperator:
+			case Token.Kind.MultiplyEqualOperator:
+			case Token.Kind.DivideEqualOperator:
+
 			case Token.Kind.LessThanOperator:
 			case Token.Kind.GreaterThanOperator:
+
+			case Token.Kind.LessThanOrEqualOperator:
+			case Token.Kind.GreaterThanOrEqualOperator:
 				return true;
 		}
 
@@ -598,9 +717,9 @@ public struct Parser
 
 	// ---
 
-	private List<Node> parseCallArguments(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Token.Kind openKind, Token.Kind closeKind)
+	private List<Node> parseCallArguments(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, out Token openToken, out Token closeToken, Token.Kind openKind, Token.Kind closeKind)
 	{
-		this.readNextExpectedToken(openKind);
+		openToken = this.readNextExpectedToken(openKind);
 
 		var arguments = new List<Node>();
 		while (!this.isDone && this.token.kind != closeKind)
@@ -614,7 +733,7 @@ public struct Parser
 			}
 		}
 
-		this.readNextExpectedToken(closeKind);
+		closeToken = this.readNextExpectedToken(closeKind);
 
 		return arguments;
 	}
@@ -692,11 +811,6 @@ public struct Parser
 	private UseDefine parseUseKeyword(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
 	{
 		var keyToken = this.token;
-		if (keyToken.kind != Token.Kind.UseKeyword)
-		{
-			throw new Compiler.Error($"Invalid `use` keyword token: {this.token.toError()}");
-		}
-
 		this.readNextToken();
 
 		Node? definition = null;
@@ -719,11 +833,6 @@ public struct Parser
 	private VarDefine parseVarKeyword(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
 	{
 		var keyToken = this.token;
-		if (keyToken.kind != Token.Kind.VarKeyword)
-		{
-			throw new Compiler.Error($"Invalid `var` keyword token: {this.token.toError()}");
-		}
-
 		this.readNextToken();
 
 		var meToken = this.tryParseDefineMeToken();
@@ -746,11 +855,6 @@ public struct Parser
 	private Module parseModuleKeyword(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
 	{
 		var keyToken = this.token;
-		if (keyToken.kind != Token.Kind.ModuleKeyword)
-		{
-			throw new Compiler.Error($"Invalid `module` keyword token: {this.token.toError()}");
-		}
-
 		this.readNextToken();
 
 		var nameToken = this.token;
@@ -820,11 +924,6 @@ public struct Parser
 	private FuncDefine parseInitKeyword(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
 	{
 		var keyToken = this.token;
-		if (keyToken.kind != Token.Kind.InitKeyword)
-		{
-			throw new Compiler.Error($"Invalid `init` keyword token: {this.token.toError()}");
-		}
-
 		this.readNextToken();
 
 		var nameToken = this.makeHiddenInvalidToken();
@@ -841,27 +940,39 @@ public struct Parser
 	private FuncDefine parseFuncKeyword(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
 	{
 		var keyToken = this.token;
-		if (keyToken.kind != Token.Kind.FuncKeyword)
-		{
-			throw new Compiler.Error($"Invalid `func` keyword token: {this.token.toError()}");
-		}
-
 		this.readNextToken();
 
 		var meToken = this.tryParseDefineMeToken(false);
-		var nameToken = this.token;
-		if (nameToken.kind != Token.Kind.LowerCaseWord)
-		{
-			//if (ownDefine == null)
-			if (meToken == null)
-			{
-				throw new Compiler.Error($"Expected lower-case name after function definition: {this.token.toError()}");
-			}
 
-			//nameToken = ownDefine.nameToken;
-			nameToken = (Token)meToken; // NOTE: Name token IS the Me token if no name. Allowing us to check for Me to detect constructors. TODO: Maybe support optional nameToken in the future.
+		var nameToken = this.token;
+		switch (nameToken.kind)
+		{
+			case Token.Kind.LowerCaseWord:
+				this.readNextToken();
+				break;
+
+			case Token.Kind.PlusOperator:
+			case Token.Kind.MinusOperator:
+			case Token.Kind.MultiplyOperator:
+			case Token.Kind.DivideOperator:
+				this.readNextToken();
+				break;
+
+			default:
+				throw new Compiler.Error($"Unexpected token in function definition: {this.token.toError()}");
 		}
-		else this.readNextToken();
+		//if (nameToken.kind != Token.Kind.LowerCaseWord)
+		//{
+		//	//if (ownDefine == null)
+		//	if (meToken == null)
+		//	{
+		//		throw new Compiler.Error($"Expected lower-case name after function definition: {this.token.toError()}");
+		//	}
+
+		//	//nameToken = ownDefine.nameToken;
+		//	nameToken = (Token)meToken; // NOTE: Name token IS the Me token if no name. Allowing us to check for Me to detect constructors. TODO: Maybe support optional nameToken in the future.
+		//}
+		//else this.readNextToken();
 
 		var parameters = this.parseFuncParameters(ownModule, ownDefine, ownScope);
 		var typeNode = this.tryParseTypeNode();
@@ -896,7 +1007,7 @@ public struct Parser
 		typeNameToken.kind = Token.Kind.UpperCaseWord;
 		typeNameToken.last = typeNameText.Length;
 
-		var typeName = new TypeName(typeNameToken, null, null);
+		var typeName = new TypeName(typeNameToken, null/*, null*/);
 		return typeName;
 	}
 
@@ -925,8 +1036,8 @@ public struct Parser
 		switch (this.token.kind)
 		{
 			case Token.Kind.LowerCaseWord:
-				if (this.token.isText("include")) return parseIncludeAttribute();
-				else if (this.token.isText("extern")) return parseExternAttribute();
+				if (this.token.isText("extern")) return parseExternAttribute();
+				else if (this.token.isText("numeric")) return parseNumericAttribute();
 				break;
 		}
 
@@ -957,7 +1068,7 @@ public struct Parser
 		else this.readNextToken();
 	}
 
-	private Attribute parseIncludeAttribute()
+	private ExternAttribute parseExternAttribute()
 	{
 		this.readAttributeStart();
 
@@ -969,16 +1080,10 @@ public struct Parser
 		return externAttr;
 	}
 
-	private Attribute parseExternAttribute()
+	private NumericAttribute parseNumericAttribute()
 	{
-		this.readAttributeStart();
-
-		var externName = this.parseLiteral();
-		var externAttr = new ExternAttribute(externName);
-
-		this.readAtrributeStop();
-
-		return externAttr;
+		this.readNextToken();
+		return new NumericAttribute();
 	}
 
 	// ---
@@ -1012,9 +1117,10 @@ public struct Parser
 			return null;
 		}
 
-		Node? typeNode = this.parseTypeName();
+		//Node typeNode = this.parseTypeName();
+		Node typeNode = this.parseTypeNode();
 
-		while (typeNode != null && this.token.kind == Token.Kind.DotOperator)
+		while (this.token.kind == Token.Kind.DotOperator)
 		{
 			typeNode = this.parseTypeNodeOpeartor(typeNode);
 		}
@@ -1022,7 +1128,7 @@ public struct Parser
 		return typeNode;
 	}
 
-	private TypeName parseTypeName()
+	private Node parseTypeNode()
 	{
 		if (this.token.kind != Token.Kind.UpperCaseWord)
 		{
@@ -1033,13 +1139,8 @@ public struct Parser
 		this.readNextToken();
 
 		var genericArgs = this.tryParseGenericArgs();
-		var typeMarktoken = this.tryParseTypeMarkToken();
+		var typeName = new TypeName(nameToken, genericArgs);
 
-		return new TypeName(nameToken, genericArgs, typeMarktoken);
-	}
-
-	private Token? tryParseTypeMarkToken()
-	{
 		switch (this.token.kind)
 		{
 			case Token.Kind.MultiplyOperator:
@@ -1047,11 +1148,42 @@ public struct Parser
 			case Token.Kind.ExclamationMark:
 				var typeMarkToken = this.token;
 				this.readNextToken();
-				return typeMarkToken;
+				return new TypeMark(typeMarkToken, typeName);
 		}
 
-		return null;
+		return typeName;
 	}
+
+	//private TypeName parseTypeName()
+	//{
+	//	if (this.token.kind != Token.Kind.UpperCaseWord)
+	//	{
+	//		throw new Compiler.Error($"Expected upper-case word: {this.token.toError()}");
+	//	}
+
+	//	var nameToken = this.token;
+	//	this.readNextToken();
+
+	//	var genericArgs = this.tryParseGenericArgs();
+	//	var typeMarktoken = this.tryParseTypeMarkToken();
+
+	//	return new TypeName(nameToken, genericArgs, typeMarktoken);
+	//}
+
+	//private Token? tryParseTypeMarkToken()
+	//{
+	//	switch (this.token.kind)
+	//	{
+	//		case Token.Kind.MultiplyOperator:
+	//		case Token.Kind.QuestionMark:
+	//		case Token.Kind.ExclamationMark:
+	//			var typeMarkToken = this.token;
+	//			this.readNextToken();
+	//			return typeMarkToken;
+	//	}
+
+	//	return null;
+	//}
 
 	// ---
 
@@ -1119,17 +1251,27 @@ public struct Parser
 
 	// ---
 
-	private Operator parseOperator(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Node nodeA)
+	private UniaryOperator parseUniaryOperator(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
 	{
-		var operatorToken = this.token;
+		var operToken = this.token;
 
 		this.readNextToken();
 
-		var nodeB = (operatorToken.kind == Token.Kind.DotOperator) ?
+		var node = this.parseNode(ownModule, ownDefine, ownScope);
+		return new UniaryOperator(operToken, node);
+	}
+
+	private Operator parseOperator(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Node nodeA)
+	{
+		var operToken = this.token;
+
+		this.readNextToken();
+
+		var nodeB = (operToken.kind == Token.Kind.DotOperator) ?
 			this.parseSingleNode(ownModule, ownDefine, ownScope) :
 			this.parseNode(ownModule, ownDefine, ownScope);
 
-		return new Operator(operatorToken, nodeA, nodeB);
+		return new Operator(operToken, nodeA, nodeB);
 	}
 
 	private Operator parseTypeNodeOpeartor(Node nodeA)
@@ -1142,7 +1284,8 @@ public struct Parser
 
 		this.readNextToken();
 
-		var nodeB = this.parseTypeName();
+		//var nodeB = this.parseTypeName();
+		var nodeB = this.parseTypeNode();
 		if (nodeB == null) throw new Compiler.Error($"Invalid statement after type node operator: {this.token.toError()}");
 
 		return new Operator(operatorToken, nodeA, nodeB);

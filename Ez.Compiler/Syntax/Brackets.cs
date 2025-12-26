@@ -5,21 +5,25 @@ using System.Collections.Generic;
 public class Bracket : Node
 {
 	public Node node;
+	public Token openToken;
+	public Token closeToken;
 	public List<Node>? arguments;
 
-	public Bracket(Node node, List<Node>? arguments)
+	public Bracket(Node node, Token openToken, Token closeToken, List<Node>? arguments)
 	{
 		this.node = node;
+		this.openToken = openToken;
+		this.closeToken = closeToken;
 		this.arguments = arguments;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		if (this.arguments != null)
 		{
 			foreach (var argument in this.arguments)
 			{
-				argument.resolveStructure(ownModule, ownScope);
+				argument.resolveStructure(ownModule, ownScope, null);
 			}
 		}
 
@@ -30,7 +34,7 @@ public class Bracket : Node
 		//
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		// NOTE: Resolve arguments BEFORE name (for parameter matching).
 		if (this.arguments != null)
@@ -41,7 +45,7 @@ public class Bracket : Node
 			}
 		}
 
-		this.node.resolveStatements(ownModule, ownScope, context, caller);
+		this.node.resolveStatements(ownModule, ownScope, null, caller);
 	}
 
 	public override TypeDefine? getTypeDefine()
@@ -56,7 +60,7 @@ public class Call : Bracket
 	//public List<Node>? arguments;
 	public FuncDefine? funcDefine;
 
-	public Call(Node node, List<Node>? arguments) : base(node, arguments)
+	public Call(Node node, Token openToken, Token closeToken, List<Node>? arguments) : base(node, openToken, closeToken, arguments)
 	{
 		//this.node = node;
 		//this.arguments = arguments;
@@ -79,9 +83,9 @@ public class Call : Bracket
 	//	//
 	//}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Name? context, Call? caller)
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
-		base.resolveStatements(ownModule, ownScope, context, this);
+		base.resolveStatements(ownModule, ownScope, null, this);
 		//// NOTE: Resolve arguments BEFORE name (for parameter matching).
 		//if (this.arguments != null)
 		//{
@@ -98,7 +102,7 @@ public class Call : Bracket
 		//private void resolveFuncDefine(Module? ownModule)
 		//{
 		// Get name from node.
-		var name = this.node.getAs<Name>();
+		var name = this.node.findTail<Name>();
 		if (name == null) throw new Compiler.Error("Failed to get FuncDefine from Call node: Node is not Name.");
 		if (name.define == null) throw new Compiler.Error("Failed to get FuncDefine from Call node: Name define is null.'");
 
@@ -107,18 +111,24 @@ public class Call : Bracket
 		{
 			this.funcDefine = funcDefine;
 		}
-		else if (name.define is DefinedDefine defDefine)
+		else if (name.define is KeyDefine keyDefine)
 		{
-			this.funcDefine = defDefine.findFuncDefine(this, true);
-			ownModule?.addUsedFuncDefine(this.funcDefine);
+			this.funcDefine = keyDefine.findFuncDefine(this, true);
+			
+			if (ownModule != null) ownModule.addUsedFuncDefine(this.funcDefine); // XXX: Should this be moved to the bottom as a "catch all"?
 		}
 		else
 		{
 			throw new Compiler.Error($"Failed to get FuncDefine from Call node: Func is unexpected name define - {name.define.GetType().Name}");
 		}
 
+		if (this.funcDefine == null)
+		{
+			throw new Compiler.Error("Failed to get FuncDefine from Defined node.");
+		}
+
 		// Handle external use flag.
-		if (this.funcDefine != null && this.funcDefine.ownModule != ownModule)
+		if (this.funcDefine.ownModule != ownModule)
 		{
 			this.funcDefine.isUsedByOtherModules = true;
 		}
