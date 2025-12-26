@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection.Metadata;
 using System.Xml.Linq;
+using static Ez.Builder;
 
 public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuilder` interface.
 {
@@ -280,10 +281,14 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		else if (definition is Scope scope) this.writeScope(writer, scope, context, tabCount);
 	}
 
-	public override void writeAssignment(StreamWriter writer, Assignment assignment, NamedDefine namedDefine)
+	public override void writeAssignment(StreamWriter writer, Assignment assignment, NamedDefine define)
 	{
 		writer.Write(" = ");
-		this.writeCallArgument(writer, assignment.node, namedDefine);
+
+		var assignTypeName = assignment.node.getTypeName();
+		var defineTypeName = define.getTypeName();
+		this.writeNodePointerMarks(writer, assignTypeName!, defineTypeName!, Context.Function);
+		this.writeNode(writer, assignment.node, Context.Function);
 		//this.writeNode(writer, assignment.node, Context.Definition);
 	}
 
@@ -302,12 +307,13 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			// Special constructor injection ---------------------------------------------------------------- //
 			if (scope.owner is FuncDefine funcDef && funcDef.keyToken.kind == Token.Kind.InitKeyword && funcDef.typeNode != null)
 			{
-				var funcTypeName = funcDef.typeDefine?.typeName;
-				if (funcTypeName != null && funcTypeName.define is TypeDefine funcTypeDefine)
+				var funcTypeName = funcDef.typeName;
+				var funcTypeDefine = funcDef.typeDefine;
+				if (funcTypeName != null && funcTypeDefine != null)
 				{
 					writer.WriteLine();
 					this.writeTabs(writer, tabCount + 1);
-					this.writeTypeName(writer, funcTypeName, funcDef.typeMark, context);
+					this.writeTypeName(writer, funcTypeName, context);
 
 					switch (funcTypeDefine.keyToken.kind)
 					{
@@ -385,7 +391,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		if (module.definition != null)
 		{
 			//this.writeKeyDefineComment(writer, module); // Header comment.
-			this.writeDefinition(writer, module.definition, module, Context.Definition, -1);
+			this.writeDefinition(writer, module.definition, module, Context.Member, -1);
 		}
 	}
 
@@ -436,7 +442,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 				writer.WriteLine();
 				this.writeTabs(writer, tabCount);
-				this.writeNode(writer, varDefine, Context.Definition, tabCount);
+				this.writeNode(writer, varDefine, Context.Member, tabCount);
 				writer.Write(';');
 			}
 
@@ -455,7 +461,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			if (varDefine.meToken != null) continue;
 
 			writer.WriteLine();
-			this.writeNode(writer, varDefine, Context.Definition, tabCount);
+			this.writeNode(writer, varDefine, Context.Member, tabCount);
 			writer.WriteLine(';');
 		}
 	}
@@ -489,8 +495,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		if (!funcDef.isUsedByOtherModules) writer.Write("static ");
 
 		// Type
-		var funcTypeName = funcDef.typeDefine?.typeName;
-		if (funcTypeName != null) this.writeTypeName(writer, funcTypeName, funcDef.typeMark, Context.Function);
+		if (funcDef.typeName != null) this.writeTypeName(writer, funcDef.typeName, Context.Function);
 		else writer.Write("void");
 
 		// Name
@@ -631,10 +636,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeVarDefine(StreamWriter writer, VarDefine varDef, Context context, int tabCount)
 	{
-		var varTypeName = varDef.typeDefine?.typeName;
-		if (varTypeName == null) throw new Compiler.Error("Var has no TypeName");
-
-		this.writeTypeName(writer, varTypeName, varDef.typeMark, context);
+		this.writeTypeName(writer, varDef.typeName!, context);
 		writer.Write(' ');
 
 		if (varDef.meToken != null)
@@ -663,10 +665,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeParameter(StreamWriter writer, Parameter parameter)
 	{
-		var paramTypeName = parameter.typeDefine?.typeName;
-		if (paramTypeName == null) throw new Compiler.Error("Failed to write Parameter: TypeName is null.");
-
-		this.writeTypeName(writer, paramTypeName, parameter.typeMark, Context.Parameter);
+		this.writeTypeName(writer, parameter.typeName!, Context.Parameter);
 		writer.Write(' ');
 
 		writer.Write('_');
@@ -750,7 +749,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 	}
 
-	public override void writeTypeName(StreamWriter writer, TypeName typeName, TypeMark? typeMark, Context context)
+	public override void writeTypeName(StreamWriter writer, TypeName typeName, Context context)
 	{
 		this.writeName(writer, typeName);
 
@@ -771,62 +770,18 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			//writer.Write(']');
 		}
 
-
-		if (typeName.define is TypeDefine typeDefine)
+		var typeDefine = typeName.typeDefine;
+		if (typeDefine != null)
 		{
-			switch (context)
+			if (this.isTypeDefinePointer(typeDefine, context)) writer.Write('*');
+		}
+
+		if (typeName.typeMarks != null)
+		{
+			foreach (var typeMark in typeName.typeMarks)
 			{
-				case Context.Definition: if (typeDefine.isPointerWhenMember()) writer.Write("*"); break;
-				case Context.Function: if (typeDefine.isPointerWhenPassed()) writer.Write("*"); break;
-				case Context.Parameter: if (typeDefine.isPointerWhenPassed()) writer.Write("*"); break;
+				if (typeMark.pointerToken != null) writer.Write("*");
 			}
-		}
-
-		if (typeMark != null)
-		{
-			this.writeTypeMark(writer, typeMark);
-		}
-		//switch (typeName.typeMarkToken?.kind)
-		//{
-		//	case Token.Kind.MultiplyOperator:
-		//	case Token.Kind.QuestionMark:
-		//	case Token.Kind.ExclamationMark:
-		//		writer.Write("*");
-		//		break;
-		//	default:
-		//		if (typeName.define is TypeDefine typeDefine)
-		//		{
-		//			switch (context)
-		//			{
-		//				case Context.Definition: if (typeDefine.isPointerWhenMember()) writer.Write("*"); break;
-		//				case Context.Function: if (typeDefine.isPointerWhenPassed()) writer.Write("*"); break;
-		//				case Context.Parameter: if (typeDefine.isPointerWhenPassed()) writer.Write("*"); break;
-		//			}
-		//			//switch (typeDefine.keyToken?.kind)
-		//			//{
-		//			//	case Token.Kind.AspectKeyword:
-		//			//	case Token.Kind.ObjectKeyword:
-		//			//	case Token.Kind.EntityKeyword:
-		//			//		writer.Write("*");
-		//			//		break;
-		//			//}
-		//		}
-		//		break;
-		//}
-	}
-
-	private void writeTypeMark(StreamWriter writer, TypeMark typeMark)
-	{
-		// Recurse to sub-marks first.
-		if (typeMark.node is TypeMark subTypeMark)
-		{
-			this.writeTypeMark(writer, subTypeMark);
-		}
-
-		// Write explicit pointer marks.
-		if (typeMark.token.kind == Token.Kind.MultiplyOperator)
-		{
-			writer.Write('*');
 		}
 	}
 
@@ -843,24 +798,59 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 	}
 
-	private void writeCallArgument(StreamWriter writer, Node argument, NamedDefine paramDefine)
+	private void writeNodePointerMarks(StreamWriter writer, TypeName argTypeName, TypeName paramTypeName, Context context)
 	{
-		//if (argument.isTypedArgument())
-		//var argTypeName = argument.findTypeName();
-		//if (argTypeName == null) throw new Compiler.Error("Failed to write Call argument: No TypeName.");
+		var argPointerCount = this.getTypeNamePointerCount(argTypeName!, context);
+		var paramPointerCount = this.getTypeNamePointerCount(paramTypeName, context);
+		var pointerCountDiff = paramPointerCount - argPointerCount;
 
-		//var argDefine = argument.findNamedDefine();
-		//if (argDefine != null)
-		//{
-		//	//var isArgPointer = argument.isPointerArgument();
-		//	var isArgPointer = argDefine.isPointerType();
-		//	var isParamPointer = paramDefine.isPointerType();
+		if (pointerCountDiff > 0)
+		{
+			//for (int i = 0; i < pointerCountDiff; ++i) writer.Write('&');
+			if (pointerCountDiff > 1) throw new Compiler.Error("Failed to write pointer address: Too much depth");
+			writer.Write('&');
+		}
+		else if (pointerCountDiff < 0)
+		{
+			for (int i = 0; i > pointerCountDiff; --i) writer.Write('*');
+		}
+	}
 
-		//	if (!isArgPointer && isParamPointer) writer.Write('&');
-		//	else if (isArgPointer && !isParamPointer) writer.Write('*');
-		//}
+	private bool isTypeNamePointer(TypeName typeName, Context context)
+	{
+		switch (context)
+		{
+			case Context.Member:
+				return typeName.isPointerWhenMember();
 
-		this.writeNode(writer, argument, Context.Function);
+			case Context.Function:
+			case Context.Parameter:
+				return typeName.isPointerWhenPassed();
+		}
+
+		return false;
+	}
+
+	private bool isTypeDefinePointer(TypeDefine typeDef, Context context)
+	{
+		switch (context)
+		{
+			case Context.Member:
+				return typeDef.isPointerWhenMember();
+
+			case Context.Function:
+			case Context.Parameter:
+				return typeDef.isPointerWhenPassed();
+		}
+
+		return false;
+	}
+
+	private int getTypeNamePointerCount(TypeName typeName, Context context)
+	{
+		var defaultCount = (this.isTypeDefinePointer(typeName.typeDefine!, context)) ? 1 : 0;
+		var typeMarksCount = (typeName.typeMarks != null) ? typeName.typeMarks.Length : 0;
+		return defaultCount + typeMarksCount;
 	}
 
 	public override void writeCall(StreamWriter writer, Call call)
@@ -892,7 +882,11 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				var argument = call.arguments[i];
 				var parameter = call.funcDefine.parameters[i];
 
-				this.writeCallArgument(writer, argument, parameter);
+				var argTypeName = argument.getTypeName();
+				var paramTypeName = parameter.getTypeName();
+
+				this.writeNodePointerMarks(writer, argTypeName!, paramTypeName!, Context.Function);
+				this.writeNode(writer, argument, Context.Function);
 			}
 		}
 		
@@ -920,7 +914,12 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		// Func argument (operator NodeB).
 		var argument = oper.nodeB;
 		var parameter = oper.funcDefine.parameters[0];
-		this.writeCallArgument(writer, argument, parameter);
+
+		var argTypeName = argument.getTypeName();
+		var paramTypeName = parameter.getTypeName();
+		
+		this.writeNodePointerMarks(writer, argTypeName!, paramTypeName!, Context.Function);
+		this.writeNode(writer, argument, Context.Function);
 
 		writer.Write(')');
 	}
@@ -939,6 +938,21 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			this.writeDotOperator(writer, oper, context);
 		}
+		else if (oper.token.kind == Token.Kind.EqualOperator)
+		{
+			var nodeATypeName = oper.nodeA.getTypeName();
+			var nodeBTypeName = oper.nodeB.getTypeName();
+
+			//this.writeNodePointerMarks(writer, nodeATypeName!, nodeBTypeName!, Context.Function);
+			this.writeNode(writer, oper.nodeA, context);
+
+			writer.Write(' ');
+			this.writeToken(writer, oper.token);
+			writer.Write(' ');
+
+			this.writeNodePointerMarks(writer, nodeBTypeName!, nodeATypeName!, Context.Function);
+			this.writeNode(writer, oper.nodeB, context);
+		}
 		else
 		{
 			if (oper.funcDefine != null)
@@ -953,9 +967,6 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				this.writeToken(writer, oper.token);
 				writer.Write(' ');
 
-				//var nodeANamedDef = oper.nodeA.findNamedDefine();
-				//if (nodeANamedDef != null) this.writeCallArgument(writer, oper.nodeB, nodeANamedDef);
-				//else this.writeNode(writer, oper.nodeB, context);
 				this.writeNode(writer, oper.nodeB, context);
 			}
 
@@ -974,7 +985,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			if (nodeAName is not TypeName)
 			{
 				this.writeName(writer, nodeAName);
-				this.writeDotSymbol(writer, nodeAName);
+				this.writeDotSymbol(writer, nodeAName, context);
 			}
 
 			//this.writeNode(writer, oper.nodeB, context);
@@ -1015,7 +1026,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			//this.writeNode(writer, oper.nodeB, context);
 			this.writeName(writer, nodeBName);
-			if (writeDot) this.writeDotSymbol(writer, nodeBName);
+			if (writeDot) this.writeDotSymbol(writer, nodeBName, context);
 		}
 		else
 		{
@@ -1023,7 +1034,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 	}
 
-	private void writeDotSymbol(StreamWriter writer, Node nodeA)
+	private void writeDotSymbol(StreamWriter writer, Node nodeA, Context context)
 	{
 		//var nodeATypeName = nodeA.findTypeName();
 		//if (nodeATypeName == null) throw new Compiler.Error("Failed to write `.` operator: Node has no type name.");
@@ -1033,7 +1044,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		//	writer.Write(nodeATypeName.isPointerType() ? "->" : '.');
 		//}
 
-		writer.Write(nodeA.isPointerArgument() ? "->" : '.');
+		var nodeATypeName = nodeA.getTypeName();
+		writer.Write(this.isTypeNamePointer(nodeATypeName!, context) ? "->" : '.');
 
 		//var nodeAName = nodeA.findTail<Name>();
 		//if (nodeAName == null) throw new Compiler.Error("Failed to write `.` operator: Node is not Name.");

@@ -14,20 +14,12 @@ public class UniaryOperator : Node
 		this.node = node;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
-	{
-		this.node.resolveStructure(ownModule, ownScope, null);
-	}
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context) { this.node.resolveStructure(ownModule, ownScope, null); }
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller) { this.node.resolveStatements(ownModule, ownScope, null, caller); }
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
-	{
-		this.node.resolveStatements(ownModule, ownScope, null, caller);
-	}
-
-	public override TypeDefine? getTypeDefine()
-	{
-		return this.node.getTypeDefine(); // TODO: Get from Unary function definition if applicable.
-	}
+	// TODO: Get from Unary function definition if applicable.
+	public override TypeName? getTypeName() { return this.node.getTypeName(); }
+	public override TypeDefine? getTypeDefine() { return this.node.getTypeDefine(); }
 }
 
 // ---
@@ -77,32 +69,6 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 		{
 			this.nodeA.resolveStructure(ownModule, ownScope, null);
 			this.nodeB.resolveStructure(ownModule, null, this.nodeA);
-
-			//if (this.nodeA is TypeName typeNameA)
-			//{
-			//	this.nodeA.resolveStructure(ownModule, ownScope, null);
-
-			//	//var typeNameAScope = typeNameA.getDefineScope();
-			//	//if (typeNameAScope == null) throw new Compiler.Error($"Failed to resolve structure: TypeNameA has no Scope: {this.token.toError()}");
-
-			//	this.nodeB.resolveStructure(ownModule, null, typeNameA);
-			//}
-			//else if (this.nodeA is Operator operA)
-			//{
-			//	this.nodeA.resolveStructure(ownModule, ownScope, null);
-
-			//	//var operATypeNameB = operA.nodeB.findContext<TypeName>();
-			//	//if (operATypeNameB == null) return; // Skip if not TypeName.
-
-			//	//var operATypeNameBScope = operATypeNameB.getDefineScope();
-			//	//if (operATypeNameBScope == null) throw new Compiler.Error($"Failed to resolve structure: OperTypeNameA has no Scope: {this.token.toError()}");
-
-			//	this.nodeB.resolveStructure(ownModule, operATypeNameBScope, operATypeNameBScope);
-			//}
-			////else
-			////{
-			////	throw new Compiler.Error($"Unexpected type on left-hand side of operator: {this.token.toError()}");
-			////}
 		}
 	}
 
@@ -175,18 +141,33 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 		}
 	}
 
-	public override TypeDefine? getTypeDefine()
+	public override TypeName? getTypeName()
 	{
-		if (this.token.kind != Token.Kind.DotOperator)
+		if (this.token.kind == Token.Kind.DotOperator)
 		{
-			return this.nodeA.getTypeDefine();
+			return this.nodeB.getTypeName(); // HACK: Assume the return type is that of the Node B in operation.
 		}
 
 		if (this.funcDefine != null)
 		{
-			return this.funcDefine.typeDefine;
+			return this.funcDefine.getTypeName();
 		}
 
-		return this.nodeB.getTypeDefine(); // HACK: Assume the return type is that of the second node in operation.
+		return this.nodeA.getTypeName(); // HACK: Assume the return type is that of the Node A in dot operation.
+	}
+
+	public override TypeDefine? getTypeDefine()
+	{
+		if (this.token.kind == Token.Kind.DotOperator)
+		{
+			return this.nodeB.getTypeDefine(); // HACK: Assume the return type is that of the Node B in operation.
+		}
+
+		if (this.funcDefine != null)
+		{
+			return this.funcDefine.getTypeDefine();
+		}
+
+		return this.nodeA.getTypeDefine(); // HACK: Assume the return type is that of the Node A in dot operation.
 	}
 }

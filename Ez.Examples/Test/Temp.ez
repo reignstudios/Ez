@@ -36,7 +36,7 @@ object Foo
 		IO.write("Vec.y: %f\n", me.v.y)
 	}
 
-	func me + (n Num) Num { return 123 }
+	func me + (n Num) Num { return 123 + n }
 }
 
 func main()
@@ -48,7 +48,18 @@ func main()
 	var n Num = f + z
 	IO.write("Confirm: %f\n", n)
 
-	var x Int* = f.i
-	x = f.i
-	f.i = x
+	var a Int = 123
+	var b Int = 999
+
+	IO.write("Value a: %i\n", a)
+	IO.write("Value b: %i\n", b)
+
+	var x Int* = a
+	var y Int** = x
+
+	a = (x + 10) # <--- ERROR HERE: Incorrect `*` use in output!
+	b = (y + 10) # <--- ERROR HERE: Incorrect `*` use in output!
+
+	IO.write("Pointer x: %i\n", x)
+	IO.write("Pointer y: %i\n", y)
 }

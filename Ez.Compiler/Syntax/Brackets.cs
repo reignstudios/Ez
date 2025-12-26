@@ -48,10 +48,8 @@ public class Bracket : Node
 		this.node.resolveStatements(ownModule, ownScope, null, caller);
 	}
 
-	public override TypeDefine? getTypeDefine()
-	{
-		return this.node.getTypeDefine();
-	}
+	public override TypeName? getTypeName() { return this.node.getTypeName(); }
+	public override TypeDefine? getTypeDefine() { return this.node.getTypeDefine(); }
 }
 
 public class Call : Bracket
@@ -134,8 +132,6 @@ public class Call : Bracket
 		}
 	}
 
-	public override TypeDefine? getTypeDefine()
-	{
-		return this.funcDefine?.getTypeDefine();
-	}
+	public override TypeName? getTypeName() { return this.funcDefine?.getTypeName(); }
+	public override TypeDefine? getTypeDefine() { return this.funcDefine?.getTypeDefine(); }
 }

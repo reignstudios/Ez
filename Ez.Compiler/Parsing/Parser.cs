@@ -1007,7 +1007,7 @@ public struct Parser
 		typeNameToken.kind = Token.Kind.UpperCaseWord;
 		typeNameToken.last = typeNameText.Length;
 
-		var typeName = new TypeName(typeNameToken, null/*, null*/);
+		var typeName = new TypeName(typeNameToken, null, null, null);
 		return typeName;
 	}
 
@@ -1128,7 +1128,7 @@ public struct Parser
 		return typeNode;
 	}
 
-	private Node parseTypeNode()
+	private TypeName parseTypeNode()
 	{
 		if (this.token.kind != Token.Kind.UpperCaseWord)
 		{
@@ -1139,19 +1139,42 @@ public struct Parser
 		this.readNextToken();
 
 		var genericArgs = this.tryParseGenericArgs();
-		var typeName = new TypeName(nameToken, genericArgs);
+		var optionToken = this.tryParseTypeOptionToken();
+		var typeMarks = this.tryParseTypeMarks();
 
+		return new TypeName(nameToken, genericArgs, optionToken, typeMarks);
+	}
+
+	private Token? tryParseTypeOptionToken()
+	{
 		switch (this.token.kind)
 		{
-			case Token.Kind.MultiplyOperator:
 			case Token.Kind.QuestionMark:
 			case Token.Kind.ExclamationMark:
-				var typeMarkToken = this.token;
+				var optionToken = this.token;
 				this.readNextToken();
-				return new TypeMark(typeMarkToken, typeName);
+				return optionToken;
 		}
 
-		return typeName;
+		return null;
+	}
+
+	private TypeMark[]? tryParseTypeMarks()
+	{
+		TypeMark[]? typeMarks = null;
+
+		while (this.token.kind == Token.Kind.MultiplyOperator)
+		{
+			var pointerToken = this.token;
+			this.readNextToken();
+
+			var optionToken = this.tryParseTypeOptionToken();
+			var typeMark = new TypeMark(pointerToken, optionToken);
+
+			typeMarks = (typeMarks == null) ? [typeMark] : typeMarks.Add(typeMark);
+		}
+
+		return typeMarks;
 	}
 
 	//private TypeName parseTypeName()

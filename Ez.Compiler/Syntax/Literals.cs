@@ -1,7 +1,5 @@
 ﻿namespace Ez;
 
-using System;
-
 public class Literal : Node
 {
 	public Token token;
@@ -11,14 +9,12 @@ public class Literal : Node
 		this.token = token;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
-	{ }
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context) { }
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller) { }
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	public override TypeName? getTypeName()
 	{
-		//Console.Write("--");
-		//this.token.write();
-		//Console.WriteLine();
+		return this.getTypeDefine()!.getTypeName();
 	}
 
 	public override TypeDefine? getTypeDefine()

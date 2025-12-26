@@ -71,7 +71,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 	public override void writeAssignment(StreamWriter writer, Assignment assignment, NamedDefine namedDefine)
 	{
 		writer.Write(" = ");
-		this.writeNode(writer, assignment.node, Context.Definition);
+		this.writeNode(writer, assignment.node, Context.Member);
 	}
 
 	public override void writeScope(StreamWriter writer, Scope scope, Context context, int tabCount)
@@ -111,7 +111,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 		if (module.definition != null)
 		{
-			this.writeDefinition(writer, module.definition, module, Context.Definition, tabCount);
+			this.writeDefinition(writer, module.definition, module, Context.Member, tabCount);
 		}
 	}
 
@@ -131,7 +131,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 		if (typeDef.definition != null)
 		{
-			this.writeDefinition(writer, typeDef.definition, typeDef, Context.Definition, tabCount);
+			this.writeDefinition(writer, typeDef.definition, typeDef, Context.Member, tabCount);
 		}
 	}
 
@@ -153,12 +153,11 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		}
 		writer.Write(')');
 
-		var funcTypeName = funcDef.typeDefine?.typeName;
-		if (funcTypeName != null)
+		if (funcDef.typeName != null)
 		{
 			writer.Write(' ');
 			//writer.Write(": ");
-			this.writeTypeName(writer, funcTypeName, funcDef.typeMark, Context.Function);
+			this.writeTypeName(writer, funcDef.typeName, Context.Function);
 		}
 
 		if (funcDef.definition != null)
@@ -170,7 +169,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 	public override void writeUseDefine(StreamWriter writer, UseDefine useDef, int tabCount)
 	{
 		writer.Write("use ");
-		if (useDef.definition != null) this.writeNode(writer, useDef.definition, Context.Definition);
+		if (useDef.definition != null) this.writeNode(writer, useDef.definition, Context.Member);
 	}
 
 	public override void writeVarDefine(StreamWriter writer, VarDefine varDef, Context context, int tabCount)
@@ -180,12 +179,9 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		if (varDef.meToken != null) writer.Write("me.");
 		this.writeToken(writer, varDef.nameToken);
 
-		var varTypeName = varDef.typeDefine?.typeName;
-		if (varTypeName == null) throw new Compiler.Error("Failed to write VarDefine: TypeName is null.");
-
 		writer.Write(' ');
 		//writer.Write(": ");
-		this.writeTypeName(writer, varTypeName, varDef.typeMark, context);
+		this.writeTypeName(writer, varDef.typeName!, context);
 
 		if (varDef.assignment != null)
 		{
@@ -197,12 +193,9 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 	{
 		this.writeToken(writer, parameter.nameToken);
 
-		var paramTypeName = parameter.typeDefine?.typeName;
-		if (paramTypeName == null) throw new Compiler.Error("Failed to write Parameter: TypeName is null.");
-
 		writer.Write(' ');
 		//writer.Write(": ");
-		this.writeTypeName(writer, paramTypeName, parameter.typeMark, Context.Parameter);
+		this.writeTypeName(writer, parameter.typeName!, Context.Parameter);
 	}
 
 	public override void writeParentheses(StreamWriter writer, Parentheses parentheses, Context context)
@@ -239,7 +232,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		}
 	}
 
-	public override void writeTypeName(StreamWriter writer, TypeName typeName, TypeMark? typeMark, Context context)
+	public override void writeTypeName(StreamWriter writer, TypeName typeName, Context context)
 	{
 		this.writeName(writer, typeName);
 
@@ -250,15 +243,11 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 			{
 				if (i != 0) writer.Write(", ");
 				var genericTypeName = typeName.genericArgs[i].typeName;
-				if (genericTypeName != null) this.writeTypeName(writer, genericTypeName, null, context);
+				if (genericTypeName != null) this.writeTypeName(writer, genericTypeName, context);
 			}
 			writer.Write(']');
 		}
 
-		if (typeMark != null)
-		{
-			this.writeTypeMark(writer, typeMark);
-		}
 		//if (typeName.typeMarkToken != null)
 		//{
 		//	switch (typeName.typeMarkToken?.kind)
@@ -268,23 +257,6 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		//		case Token.Kind.ExclamationMark: writer.Write("!"); break;
 		//	}
 		//}
-	}
-
-	private void writeTypeMark(StreamWriter writer, TypeMark typeMark)
-	{
-		// Recurse to sub-marks first.
-		if (typeMark.node is TypeMark subTypeMark)
-		{
-			this.writeTypeMark(writer, subTypeMark);
-		}
-
-		// Write explicit pointer marks.
-		switch (typeMark.token.kind)
-		{
-			case Token.Kind.QuestionMark: writer.Write('?'); break;
-			case Token.Kind.ExclamationMark: writer.Write('!'); break;
-			case Token.Kind.MultiplyOperator: writer.Write('*'); break;
-		}
 	}
 
 	public override void writeCall(StreamWriter writer, Call call)

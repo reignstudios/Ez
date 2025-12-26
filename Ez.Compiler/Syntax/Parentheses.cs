@@ -2,26 +2,13 @@
 
 public class Parentheses : Node
 {
-
 	public Node node;
 
-	public Parentheses(Node node)
-	{
-		this.node = node;
-	}
+	public Parentheses(Node node) { this.node = node; }
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
-	{
-		this.node.resolveStructure(ownModule, ownScope, null);
-	}
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context) { this.node.resolveStructure(ownModule, ownScope, null); }
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller) { this.node.resolveStatements(ownModule, ownScope, null, caller); }
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
-	{
-		this.node.resolveStatements(ownModule, ownScope, null, caller);
-	}
-
-	public override TypeDefine? getTypeDefine()
-	{
-		return this.node.getTypeDefine();
-	}
+	public override TypeName? getTypeName() { return this.node.getTypeName(); }
+	public override TypeDefine? getTypeDefine() { return this.node.getTypeDefine(); }
 }

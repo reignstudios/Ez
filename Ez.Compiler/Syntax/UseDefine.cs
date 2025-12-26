@@ -1,6 +1,5 @@
 ﻿namespace Ez;
 
-using System;
 using System.Collections.Generic;
 
 public class UseDefine : AttributedNode

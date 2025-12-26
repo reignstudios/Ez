@@ -1,8 +1,6 @@
 ﻿namespace Ez;
 
-using System;
 using System.Collections.Generic;
-using System.Xml.Linq;
 
 // ---
 
@@ -13,6 +11,7 @@ public abstract class Node
 	public abstract void resolveStructure(Module? ownModule, Scope? ownScope, Node? context);
 	public abstract void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller);
 
+	public virtual TypeName? getTypeName() { return null; }
 	public virtual TypeDefine? getTypeDefine() { return null; }
 
 	// ---
@@ -69,51 +68,27 @@ public abstract class Node
 		return null;
 	}
 
-	public TypeName findTypeName()
-	{
-		// NOTE: Put Name AFTER TypeName as it's inherited.
-		if (this is TypeName typeName) { return typeName; }
-		if (this is Name name) { return name.getTypeName(); }
-
-		if (this is TypeMark typeMark) { return typeMark.node.findTypeName(); }
-		if (this is Bracket bracket) { return bracket.node.findTypeName(); }
-		if (this is Parentheses paren) { return paren.node.findTypeName(); }
-		if (this is UniaryOperator uoper) { return uoper.node.findTypeName(); }
-
-		//if (this is DefinedDefine keyDef)
-		//{
-		//	return keyDef.typeName;
-		//}
-
-		if (this is DataDefine dataDef)
-		{
-			var varTypeName = dataDef.typeDefine?.typeName;
-			if (varTypeName == null) throw new Compiler.Error("Failed to find TypeName of TypedDefine.");
-
-			return varTypeName;
-		}
-
-		if (this is Operator oper)
-		{
-			if (oper.token.kind == Token.Kind.DotOperator)
-			{
-				return oper.nodeB.findTypeName();
-			}
-			else
-			{
-				var operTypeName = oper.funcDefine?.typeDefine?.typeName;
-				if (operTypeName == null) throw new Compiler.Error("Failed to find node scope - Func Definition doesn't return a type.");
-
-				return operTypeName;
-			}
-		}
-
-		throw new Compiler.Error("Failed to find TypeName of Node.");
-	}
-
 	public Scope findScope()
 	{
-		if (this is Name name) { return name.getDefineScope(); }
+		if (this is Name name)
+		{
+			//return name.getDefineScope();
+
+			// Modules and Types.
+			if (name.define is KeyDefine nameKeyDefine)
+			{
+				if (nameKeyDefine.definition is Scope nameKeyScope) return nameKeyScope;
+				throw new Compiler.Error($"Failed to get Name define's scope: KeyDefine has no Scope - {name.token.toError()}");
+			}
+
+			// Variables and Parameters.
+			var typeName = name.getTypeName();
+			if (typeName == null) throw new Compiler.Error($"Failed to get Name define's scope: TypeName is null - {name.token.toError()}");
+			if (typeName.define is not KeyDefine keyTypedDefine) throw new Compiler.Error($"Failed to get Name define's scope: TypeName define is not KeyDefine - {name.token.toError()}");
+			if (keyTypedDefine.definition is not Scope keyTypedScope) throw new Compiler.Error($"Failed to get Name define's scope: TypeName define has no Scope - {name.token.toError()}");
+
+			return keyTypedScope;
+		}
 
 		if (this is Bracket bracket) { return bracket.node.findScope(); }
 		if (this is Parentheses paren) { return paren.node.findScope(); }
@@ -128,10 +103,7 @@ public abstract class Node
 
 		if (this is DataDefine dataDef)
 		{
-			//var typeDef = dataDef.typeDefine;
-			//if (typeDef == null) throw new Compiler.Error("Failed to find node scope - Type Definition is null.");
-
-			if (dataDef.typeDefine?.definition is Scope typeScope) return typeScope;
+			if (dataDef.typeDefine!.definition is Scope typeScope) return typeScope;
 
 			throw new Compiler.Error("Failed to find node scope - TypeDefine's definition is not a Scope.");
 		}
@@ -142,132 +114,11 @@ public abstract class Node
 			{
 				return oper.nodeB.findScope();
 			}
-			else
-			{
-				var funcDef = oper.funcDefine;
-				if (funcDef == null) throw new Compiler.Error("Failed to find node scope - Func Definition is null.");
-				if (funcDef.typeDefine == null) throw new Compiler.Error("Failed to find node scope - Func Definition doesn't return a type.");
 
-				return funcDef.typeDefine.findScope();
-			}
+			return oper.funcDefine!.typeDefine!.findScope();
 		}
 
 		throw new Compiler.Error("Failed to find node scope.");
-	}
-
-	//public NamedDefine? findNamedDefine()
-	//{
-	//	//var namedDefine = this as NamedDefine;
-	//	//if (namedDefine != null) return namedDefine;
-
-	//	var name = this as Name;
-	//	if (name != null) { return name.getTypeDefine(); }
-
-	//	if (this is TypeMark typeMark) { return typeMark.node.findNamedDefine(); }
-	//	if (this is Bracket bracket) { return bracket.node.findNamedDefine(); }
-	//	if (this is Parentheses paren) { return paren.node.findNamedDefine(); }
-	//	if (this is UniaryOperator uoper) { return uoper.node.findNamedDefine(); }
-
-	//	if (this is Operator oper)
-	//	{
-	//		if (oper.token.kind == Token.Kind.DotOperator)
-	//		{
-	//			return oper.nodeB.findNamedDefine();
-	//		}
-	//		else
-	//		{
-	//			if (oper.funcDefine != null) return oper.funcDefine.typeDefine;
-
-	//			return oper.nodeA.findNamedDefine();
-	//		}
-	//	}
-
-	//	return null;
-	//}
-
-	// ---
-
-	//public bool isTypedArgument()
-	//{
-	//	if (this is Name) return true;
-
-	//	if (this is Operator oper)
-	//	{
-	//		if (oper.token.kind != Token.Kind.DotOperator)
-	//		{
-	//			return false; // TODO: Get from operator function reference.
-	//		}
-
-	//		return oper.nodeB.isTypedArgument();
-	//	}
-
-	//	return false;
-	//}
-
-	public bool isPointerArgument()
-	{
-		//if (this is Bracket bracket) { return bracket.node.isPointerArgument(); }
-		//if (this is Parentheses paren) { return paren.node.isPointerArgument(); }
-		//if (this is UniaryOperator uoper) { return uoper.node.isPointerArgument(); }
-
-		var namedDef = this as NamedDefine;
-		if (namedDef != null)
-		{
-			//throw new Exception("TEST");
-			if (namedDef.typeDefine != null) return namedDef.isPointerType();
-		}
-
-		if (this is Name name)
-		{
-			if (name.define == null) throw new Compiler.Error($"Failed to check PointerArgument: Name's define is null - {name.token.toError()}");
-			return name.define.isPointerArgument();
-		}
-
-		if (this is Operator oper)
-		{
-			if (oper.funcDefine != null)
-			{
-				return oper.funcDefine.isPointerArgument();
-				//if (oper.funcDefine.typeNode == null) throw new Compiler.Error($"Failed to check PointerArgument: Func has no TypeNode - {oper.token.toError()}");
-				//return oper.funcDefine.typeNode.isPointerArgument();
-			}
-
-			return oper.nodeB.isPointerArgument();
-		}
-
-		var nameTypeDef = this.getTypeDefine();
-		if (nameTypeDef == null) throw new Compiler.Error($"Failed to check PointerArgument.");
-		return nameTypeDef.isPointerWhenPassed();
-		//throw new Compiler.Error($"Failed to check PointerArgument - {this.GetType().Name}");
-
-
-
-
-		//if (this is Name name)
-		//{
-		//	if (name.isMe)
-		//	{
-		//		var meTypeDef = name.getTypeDefine();
-		//		if (meTypeDef == null) throw new Compiler.Error($"Failed to check PointerArgument: Name has no TypeNode - {name.token.toError()}");
-		//		return meTypeDef.isPointerWhenPassed();
-		//	}
-
-		//	if (name.define is not DataDefine dataDef) return false;
-
-		//	return dataDef.isPointerType();
-		//}
-		//else if (this is Operator oper)
-		//{
-		//	if (oper.funcDefine != null)
-		//	{
-		//		if (oper.funcDefine.typeNode == null) throw new Compiler.Error($"Failed to check PointerArgument: Func has no TypeNode - {oper.token.toError()}");
-		//		return oper.funcDefine.typeNode.isPointerArgument();
-		//	}
-
-		//	return oper.nodeB.isPointerArgument();
-		//}
-
-		//return false;
 	}
 }
 

@@ -38,11 +38,8 @@ public class BreakAction : KeyAction
 		keyToken
 	) { }
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
-	{ }
-
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
-	{ }
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context) { }
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller) { }
 }
 
 // ---

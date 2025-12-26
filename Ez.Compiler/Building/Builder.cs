@@ -13,7 +13,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 
 	public enum Context
 	{
-		Definition,
+		Member,
 		Parameter,
 		Function,
 	}
@@ -162,7 +162,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		else if (node is Bracket bracket) this.writeBracket(writer, bracket);
 		else if (node is Parentheses paren) this.writeParentheses(writer, paren, context);
 
-		else if (node is TypeName typeName) this.writeTypeName(writer, typeName, null, context);
+		else if (node is TypeName typeName) this.writeTypeName(writer, typeName, context);
 		else if (node is Name name) this.writeName(writer, name);
 
 		else if (node is UniaryOperator uniOper) this.writeUniaryOperator(writer, uniOper, context);
@@ -263,7 +263,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 	public abstract void writeParentheses(StreamWriter writer, Parentheses parentheses, Context context);
 
 	public abstract void writeName(StreamWriter writer, Name name);
-	public abstract void writeTypeName(StreamWriter writer, TypeName typeName, TypeMark? typeMark, Context context);
+	public abstract void writeTypeName(StreamWriter writer, TypeName typeName, Context context);
 
 	public abstract void writeUniaryOperator(StreamWriter writer, UniaryOperator uniOper, Context context);
 	public abstract void writeOperator(StreamWriter writer, Operator oper, Context context);
