@@ -6,9 +6,9 @@ struct Time  @numeric @extern("time_t")
 
 var clocksPerSec Double @extern("CLOCKS_PER_SEC") # TODO: Make `def`
 
-func clock() Clock @extern("time")
+func clock() Clock @extern("clock")
 
-func time(t Time) Time @extern("time")
+func time(t Time*) Time @extern("time")
 func diffTime(a Time, b Time) Double @extern("difftime")
 
 # TODO: Add other functions.

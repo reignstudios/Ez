@@ -9,6 +9,7 @@ public class Parentheses : Node
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context) { this.node.resolveStructure(ownModule, ownScope, null); }
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller) { this.node.resolveStatements(ownModule, ownScope, null, caller); }
 
+	public override bool hasMemoryAddress() { return node.hasMemoryAddress(); }
 	public override TypeName? getTypeName() { return this.node.getTypeName(); }
 	public override TypeDefine? getTypeDefine() { return this.node.getTypeDefine(); }
 }

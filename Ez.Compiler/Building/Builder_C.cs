@@ -285,11 +285,16 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 	{
 		writer.Write(" = ");
 
-		var assignTypeName = assignment.node.getTypeName();
-		var defineTypeName = define.getTypeName();
-		this.writeNodePointerMarks(writer, assignTypeName!, defineTypeName!, Context.Function);
-		this.writeNode(writer, assignment.node, Context.Function);
-		//this.writeNode(writer, assignment.node, Context.Definition);
+		var assignNode = assignment.node;
+		var assignTypeName = assignNode.getTypeName();
+		if (assignTypeName != null && assignNode.hasMemoryAddress())
+		{
+			var defineTypeName = define.getTypeName();
+			this.writeNodePointerMarks(writer, assignTypeName, defineTypeName!, Context.Function);
+		}
+
+		this.writeNode(writer, assignNode, Context.Function);
+		//this.writeNode(writer, assignNode, Context.Definition);
 	}
 
 	public override void writeScope(StreamWriter writer, Scope scope, Context context, int tabCount)
@@ -883,9 +888,11 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				var parameter = call.funcDefine.parameters[i];
 
 				var argTypeName = argument.getTypeName();
-				var paramTypeName = parameter.getTypeName();
-
-				this.writeNodePointerMarks(writer, argTypeName!, paramTypeName!, Context.Function);
+				if (argTypeName != null && argument.hasMemoryAddress())
+				{
+					var paramTypeName = parameter.getTypeName();
+					this.writeNodePointerMarks(writer, argTypeName, paramTypeName!, Context.Function);
+				}
 				this.writeNode(writer, argument, Context.Function);
 			}
 		}
@@ -893,20 +900,34 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		writer.Write(')');
 	}
 
-	public void writeOperatorCall(StreamWriter writer, Operator oper)
+	private void writeUniaryOperatorCall(StreamWriter writer, UniaryOperator oper)
 	{
 		if (oper.funcDefine == null) throw new Compiler.Error($"Call operator has no function definition: {oper.token.toError()}");
-		if (oper.funcDefine.parameters == null) throw new Compiler.Error($"Call operator function has not parameters: {oper.token.toError()}");
-		if (oper.funcDefine.parameters.Count != 1) throw new Compiler.Error($"Call operator function incorrect parameters: {oper.token.toError()}");
+		//if (oper.funcDefine.parameters != null) throw new Compiler.Error($"Call operator function has parameters: {oper.token.toError()}");
 
-		var meNode = oper.nodeA;//.findMeNode();
-		//if (meNode == null) throw new Compiler.Error($"Call operator has no me node: {oper.token.toError()}");
+		var meNode = oper.node;
 
 		this.writeCallFuncName(writer, oper.funcDefine);
 		writer.Write('(');
 
 		// Me argument (operator NodeA).
-		//if (!meNode.isPointerArgument()) writer.Write('&');
+		this.writeNode(writer, meNode, Context.Function);
+
+		writer.Write(')');
+	}
+
+	private void writeOperatorCall(StreamWriter writer, Operator oper)
+	{
+		if (oper.funcDefine == null) throw new Compiler.Error($"Call operator has no function definition: {oper.token.toError()}");
+		if (oper.funcDefine.parameters == null) throw new Compiler.Error($"Call operator function has not parameters: {oper.token.toError()}");
+		if (oper.funcDefine.parameters.Count != 1) throw new Compiler.Error($"Call operator function incorrect parameters: {oper.token.toError()}");
+
+		var meNode = oper.nodeA;
+
+		this.writeCallFuncName(writer, oper.funcDefine);
+		writer.Write('(');
+
+		// Me argument (operator NodeA).
 		this.writeNode(writer, meNode, Context.Function);
 
 		writer.Write(", ");
@@ -916,9 +937,11 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		var parameter = oper.funcDefine.parameters[0];
 
 		var argTypeName = argument.getTypeName();
-		var paramTypeName = parameter.getTypeName();
-		
-		this.writeNodePointerMarks(writer, argTypeName!, paramTypeName!, Context.Function);
+		if (argTypeName != null&& argument.hasMemoryAddress())
+		{
+			var paramTypeName = parameter.getTypeName();
+			this.writeNodePointerMarks(writer, argTypeName, paramTypeName!, Context.Function);
+		}
 		this.writeNode(writer, argument, Context.Function);
 
 		writer.Write(')');
@@ -928,8 +951,15 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeUniaryOperator(StreamWriter writer, UniaryOperator uniOper, Context context)
 	{
-		this.writeToken(writer, uniOper.token);
-		this.writeNode(writer, uniOper.node, context);
+		if (uniOper.funcDefine != null)
+		{
+			this.writeUniaryOperatorCall(writer, uniOper);
+		}
+		else
+		{
+			this.writeToken(writer, uniOper.token);
+			this.writeNode(writer, uniOper.node, context);
+		}
 	}
 
 	public override void writeOperator(StreamWriter writer, Operator oper, Context context)
@@ -938,39 +968,57 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			this.writeDotOperator(writer, oper, context);
 		}
-		else if (oper.token.kind == Token.Kind.EqualOperator)
+		else if (oper.funcDefine != null)
 		{
-			var nodeATypeName = oper.nodeA.getTypeName();
-			var nodeBTypeName = oper.nodeB.getTypeName();
-
-			//this.writeNodePointerMarks(writer, nodeATypeName!, nodeBTypeName!, Context.Function);
-			this.writeNode(writer, oper.nodeA, context);
-
-			writer.Write(' ');
-			this.writeToken(writer, oper.token);
-			writer.Write(' ');
-
-			this.writeNodePointerMarks(writer, nodeBTypeName!, nodeATypeName!, Context.Function);
-			this.writeNode(writer, oper.nodeB, context);
+			this.writeOperatorCall(writer, oper);
 		}
 		else
 		{
-			if (oper.funcDefine != null)
+			//var notEqualOper = (oper.token.kind != Token.Kind.EqualOperator);
+			//if (notEqualOper && oper.nodeA.hasMemoryAddress())
+			//{
+			//	this.writeNodePointerMarks(writer, nodeATypeName!, nodeBTypeName!, Context.Function);
+			//}
+			this.writeNode(writer, oper.nodeA, context);
+
+			writer.Write(' ');
+			switch (oper.token.kind)
 			{
-				this.writeOperatorCall(writer, oper);
+				case Token.Kind.AndKeyword: writer.Write("&&"); break;
+				case Token.Kind.OrKeyword: writer.Write("||"); break;
+
+				default:
+					this.writeToken(writer, oper.token);
+					break;
 			}
-			else
+			writer.Write(' ');
+
+			var nodeBTypeName = oper.nodeB.getTypeName();
+			if (nodeBTypeName != null && oper.nodeB.hasMemoryAddress())
 			{
-				this.writeNode(writer, oper.nodeA, context);
-
-				writer.Write(' ');
-				this.writeToken(writer, oper.token);
-				writer.Write(' ');
-
-				this.writeNode(writer, oper.nodeB, context);
+				var nodeATypeName = oper.nodeA.getTypeName();
+				this.writeNodePointerMarks(writer, nodeBTypeName, nodeATypeName!, Context.Function);
 			}
-
+			this.writeNode(writer, oper.nodeB, context);
 		}
+		//else
+		//{
+		//	if (oper.funcDefine != null)
+		//	{
+		//		this.writeOperatorCall(writer, oper);
+		//	}
+		//	else
+		//	{
+		//		this.writeNode(writer, oper.nodeA, context);
+
+		//		writer.Write(' ');
+		//		this.writeToken(writer, oper.token);
+		//		writer.Write(' ');
+
+		//		this.writeNode(writer, oper.nodeB, context);
+		//	}
+
+		//}
 	}
 
 	private void writeDotOperator(StreamWriter writer, Operator oper, Context context, bool writeDot = false)

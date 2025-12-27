@@ -214,7 +214,28 @@ public class Scope : Definition
 		return null;
 	}
 
-	public FuncDefine? findOperDefine(Token operToken, TypeDefine typeDefA, TypeDefine typeDefB)
+	public FuncDefine? findUniaryOperatorFunDefine(Token operToken, TypeDefine typeDef)
+	{
+		// Functions
+		if (this.funcDefines != null)
+		{
+			foreach (var funcDefine in this.funcDefines)
+			{
+				// Skip function if name does not match.
+				if (!funcDefine.nameToken.isText(operToken)) continue;
+
+				// Ensure function and call have matching parameters.
+				if (funcDefine.hasMatchingMeParameter(typeDef))
+				{
+					return funcDefine;
+				}
+			}
+		}
+
+		return null;
+	}
+
+	public FuncDefine? findOperatorFuncDefine(Token operToken, TypeDefine typeDefA, TypeDefine typeDefB)
 	{
 		// Functions
 		if (this.funcDefines != null)

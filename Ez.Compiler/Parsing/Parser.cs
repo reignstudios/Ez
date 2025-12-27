@@ -293,8 +293,11 @@ public struct Parser
 			case '>': operKind = Token.Kind.GreaterThanOperator; break;
 		}
 
+
 		this.token.kind = operKind;
 		this.readSingle();
+
+		var prevToken = this.token;
 
 		// Check if next character changes the operator.
 		var nextChar = this.source.text[this.index];
@@ -319,6 +322,8 @@ public struct Parser
 			// Multi-character operator.
 			this.token.kind = operKind;
 			this.readSingle();
+			this.token.index = prevToken.index;
+			//throw new Exception(this.token.toError());
 			return;
 		}
 

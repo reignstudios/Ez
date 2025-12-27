@@ -93,6 +93,7 @@ public class Name : Node
 		//else if (this.define is VarDefine varDefine && varDefine.isGlobal()) ownModule.addUsedVarDefine(varDefine); // NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
 	}
 
+	public override bool hasMemoryAddress() { return define!.hasMemoryAddress(); }
 	public override TypeName? getTypeName() { return this.define!.getTypeName(); }
 	public override TypeDefine? getTypeDefine() { return this.define!.getTypeDefine(); }
 
@@ -235,6 +236,7 @@ public class TypeName : Name
 		base.resolveStatements(ownModule, ownScope, context, caller);
 	}
 
+	public override bool hasMemoryAddress() { return false; } // Override Name's virtual cause TypeNames never hold Memory.
 	public override TypeName? getTypeName() { return this; }
 
 	public bool isPointerWhenMember()

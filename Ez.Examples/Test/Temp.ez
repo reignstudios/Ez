@@ -45,7 +45,8 @@ func main()
 	f.blah1()
 	
 	var z Num = 99
-	var n Num = f + z
+	var o Num* = z
+	var n Num = f + o
 	IO.write("Confirm: %f\n", n)
 
 	var a Int = 123
@@ -57,8 +58,8 @@ func main()
 	var x Int* = a
 	var y Int** = x
 
-	a = (x + 10) # <--- ERROR HERE: Incorrect `*` use in output!
-	b = (y + 10) # <--- ERROR HERE: Incorrect `*` use in output!
+	#a = (x + 10) # <--- ERROR HERE: Incorrect `*` use in output!
+	#b = (y + 10) # <--- ERROR HERE: Incorrect `*` use in output!
 
 	IO.write("Pointer x: %i\n", x)
 	IO.write("Pointer y: %i\n", y)

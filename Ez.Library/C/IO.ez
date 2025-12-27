@@ -86,6 +86,8 @@ func ungetc(char Int, stream File*) Int @extern("ungetc")
 #func sscanf(str Char*, format Char*, ...) Int @extern("sscanf")
 
 #func fprintf(stream File*, format Char*, ...) Int @extern("fprintf")
+func fprintf(stream File*, format Char*) Int @extern("fprintf")
+func fprintf(stream File*, format Char*, value Int) Int @extern("fprintf")
 #func fscanf(stream File*, format Char*, ...) Int @extern("fscanf")
 
 #func vfprintf(stream File*, format Char* arg VAList) Int @extern("vfprintf")

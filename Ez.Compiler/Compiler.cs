@@ -17,7 +17,9 @@ public class Compiler
 	private static string workingCachePath = "";
 	private static string workingBuildPath = "";
 
-	internal static TypeDefine? literalType_Void;
+	internal static TypeDefine? literalType_C_Void;
+	internal static TypeDefine? literalType_C_Char;
+
 	internal static TypeDefine? literalType_Bool;
 
 	internal static TypeDefine? literalType_Int;
@@ -346,7 +348,8 @@ public class Compiler
 		literalType_Text = ezModule.findTypeDefine("Text");
 
 		var cModule = package.findModule("C");
-		literalType_Void = cModule.findTypeDefine("Void");
+		literalType_C_Void = cModule.findTypeDefine("Void");
+		literalType_C_Char = cModule.findTypeDefine("Char");
 	}
 
 	public static void findMain(string mainName)

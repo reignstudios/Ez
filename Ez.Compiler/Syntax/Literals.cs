@@ -14,7 +14,7 @@ public class Literal : Node
 
 	public override TypeName? getTypeName()
 	{
-		return this.getTypeDefine()!.getTypeName();
+		return this.getTypeDefine()?.getTypeName();
 	}
 
 	public override TypeDefine? getTypeDefine()
@@ -22,6 +22,8 @@ public class Literal : Node
 		TypeDefine? litType;
 		switch (this.token.kind)
 		{
+			case Token.Kind.NoneLiteral: return null;
+
 			case Token.Kind.TrueLiteral:
 			case Token.Kind.FalseLiteral: litType = Compiler.literalType_Bool; break;
 

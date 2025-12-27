@@ -14,8 +14,40 @@ public class UniaryOperator : Node
 		this.node = node;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context) { this.node.resolveStructure(ownModule, ownScope, null); }
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller) { this.node.resolveStatements(ownModule, ownScope, null, caller); }
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{
+		//this.node.resolveStructure(ownModule, ownScope, null);
+	}
+	
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		this.node.resolveStatements(ownModule, ownScope, null, caller);
+
+		var isMathOp = false;
+		switch (this.token.kind)
+		{
+			case Token.Kind.MinusOperator:
+				isMathOp = true;
+				break;
+		}
+
+		if (isMathOp)
+		{
+			var nodeTypeDef = this.node.getTypeDefine();
+			if (nodeTypeDef == null) throw new Compiler.Error($"Failed to resolve operator: Node A has no type definition - {token.toError()}");
+
+			// Look for operator functions.
+			var nodeScope = nodeTypeDef.definition as Scope;
+			if (nodeScope != null)
+			{
+				var operDefine = nodeScope.findUniaryOperatorFunDefine(this.token, nodeTypeDef);
+				if (operDefine == null) throw new Compiler.Error($"Failed to find operator function: Define is null - {token.toError()}");
+				if (operDefine is not FuncDefine) throw new Compiler.Error($"Failed to find operator function: Define isn't function - {token.toError()}");
+
+				this.funcDefine = operDefine;
+			}
+		}
+	}
 
 	// TODO: Get from Unary function definition if applicable.
 	public override TypeName? getTypeName() { return this.node.getTypeName(); }
@@ -114,7 +146,7 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 					var nodeAScope = nodeATypeDef.definition as Scope;
 					if (nodeAScope != null)
 					{
-						var operDefine = nodeAScope.findOperDefine(this.token, nodeATypeDef, nodeBTypeDef);
+						var operDefine = nodeAScope.findOperatorFuncDefine(this.token, nodeATypeDef, nodeBTypeDef);
 						if (operDefine == null) throw new Compiler.Error($"Failed to find operator function: Define is null - {token.toError()}");
 						if (operDefine is not FuncDefine) throw new Compiler.Error($"Failed to find operator function: Define isn't function - {token.toError()}");
 
@@ -126,7 +158,6 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 			{
 				// TODO: Check for condition operators (<, >, <=, >=, !=, ==) and assignment operator (=) are matching types.
 			}
-
 		}
 		else
 		{

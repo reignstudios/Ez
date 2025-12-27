@@ -1,9 +1,9 @@
 # RayTrace Benchmark #
 use Ez
 
-var fov C.Double = 45 / 360
-var width C.Double = 1280 * 16
-var height C.Double = 720 * 16
+var fov C.Double = 0.125 # 45 / 360
+var width C.Int = 1280# * 16
+var height C.Int = 720# * 16
 
 var pi C.Double = 3.141592
 var tau C.Double = 6.283184
@@ -30,7 +30,7 @@ struct Vec
 		me.z = z
 	}
 
-	# func me - () Vec { return Vec(-me.x, -me.y, -me.z) }
+	func me - () Vec { return Vec(-me.x, -me.y, -me.z) }
 
 	func me + (n C.Double) Vec { return Vec(me.x + n, me.y + n, me.z + n) }
 	func me - (n C.Double) Vec { return Vec(me.x - n, me.y - n, me.z - n) }
@@ -179,9 +179,10 @@ struct Ray
 			if blocked != true
 			{
 				var diffuse = C.Math.fmax(0, hitNormal.dot(ray.direction))
-				rayColor +=
+				rayColor = rayColor + ( # TODO: Make `+=` work!
 					(light.color * diffuse) *
 					(sphere.color * reflRatioInv)
+				)
 			}
 		}
 
@@ -195,7 +196,7 @@ struct Ray
 			var reflDir Vec = me.direction + (hitNormal * 2 * albedo * -1)
 			var reflRay = Ray(hitPoint + (hitNormal * 0.00001), reflDir)
 			var reflColor = reflRay.trace(scene, depth + 1)
-			rayColor += reflColor * fresnel
+			rayColor = rayColor + (reflColor * fresnel) # TODO: Make `+=` work!
 		}
 
 		# Compute refraction.
@@ -206,7 +207,7 @@ struct Ray
 			var eta C.Double = 1 / ior
 
 			var ce C.Double = me.direction.dot(hitNormal) * -1
-			var gf Vec = (me.direction + hitNormal * ce) * eta
+			var gf Vec = (me.direction + (hitNormal * ce)) * eta
 
 			var sin_t1_2 C.Double = 1 - (ce * ce)
 			var sin_t2_2 C.Double = sin_t1_2 * (eta * eta)
@@ -217,7 +218,7 @@ struct Ray
 				var refrDir Vec = gf - gc
 				var refrRay = Ray(hitPoint - (hitNormal * 0.0001), refrDir)
 				var refrColor Vec = refrRay.trace(scene, depth + 1)
-				rayColor += refrColor * (1 - fresnel) * sphere.transparency
+				rayColor = rayColor + (refrColor * (1 - fresnel) * sphere.transparency) # TODO: Make `+=` work!
 			}
 		}
 
@@ -274,8 +275,8 @@ object Scene
 	var me.lightCount C.Size
 	var me.sphereCount C.Size
 
-	var me.lights Light**#List[Light]
-	var me.spheres Sphere**#List[Sphere]
+	var me.lights Light*#List[Light]
+	var me.spheres Sphere*#List[Sphere]
 	
 	init(lightCount C.Size, sphereCount C.Size)#lights List[Light], spheres List[Sphere])
 	{
@@ -322,10 +323,10 @@ object Scene
 				var ray = Ray(eye, vec.normal())
 
 				var pixel Vec = ray.trace(me, 0)
-				var index C.Double = (x * 3) + (y * width * 3)
-				pixels[index    ] = C.Math.fmin(pixel.x * 255, 255)
-				pixels[index + 1] = C.Math.fmin(pixel.y * 255, 255)
-				pixels[index + 2] = C.Math.fmin(pixel.z * 255, 255)
+				var index Int = (x * 3) + (y * width * 3)
+				pixels[index    ] = C.Math.fmin(pixel.x * 255, 255) # Red
+				pixels[index + 1] = C.Math.fmin(pixel.y * 255, 255) # Green
+				pixels[index + 2] = C.Math.fmin(pixel.z * 255, 255) # Blue
 
 				x = x + 1
 			}
@@ -401,8 +402,9 @@ func main()
 
 	# Create image.
 	var pixelCount = width * height
-	#var pixelData = List[Char](pixelCount * 3) # RGB
-	var pixelData Char* = C.Lib.malloc(pixelCount * 3) # RGB
+	var imageSize = pixelCount * 3 # RGB
+	#var imageData = List[Char](imageSize)
+	var imageData Char* = C.Lib.malloc(imageSize)
 
 	## Give the system a little time.
 	#IO.print("Give the system a little time...")
@@ -410,16 +412,22 @@ func main()
 	#IO.print("Starting test...")
 
 	# Ray-trace and benchmark.
-	var start = C.Time.clock()
-	scene.render(pixelData)
-	var stop = C.Time.clock()
+	var start C.Double = C.Time.clock()
+	scene.render(imageData)
+	var stop C.Double = C.Time.clock()
+	var cps C.Double = C.Time.clocksPerSec
 	
-	IO.write("Elapsed: %f Seconds\n", (stop - start) / C.Time.clocksPerSec)
+	IO.write("Elapsed: %f Seconds\n", (stop - start) / cps)
 
-	# Save image.
-	#var imageFile = C.IO.open("Image.rgb", ofstream.binary)
-	#imageFile.write(pixelData, pixelCount)
-	#imageFile.close()
+	# Save PPM image.
+	var imageFile = C.IO.fopen("Image.ppm", "wb")
+	C.IO.fprintf(imageFile, "P6\n") # PPM Header.
+	C.IO.fprintf(imageFile, "%d ", width) # PPM Width.
+	C.IO.fprintf(imageFile, "%d\n", height) # PPM Height.
+	C.IO.fprintf(imageFile, "255\n") # PPM Max Value.
+	C.IO.fwrite(imageData, 1, imageSize, imageFile)
+	C.IO.fclose(imageFile)
 
-	C.Lib.mfree(pixelData)
+	# Free image memory.
+	C.Lib.mfree(imageData)
 }

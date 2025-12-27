@@ -11,6 +11,7 @@ public abstract class Node
 	public abstract void resolveStructure(Module? ownModule, Scope? ownScope, Node? context);
 	public abstract void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller);
 
+	public virtual bool hasMemoryAddress() { return false; }
 	public virtual TypeName? getTypeName() { return null; }
 	public virtual TypeDefine? getTypeDefine() { return null; }
 

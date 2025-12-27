@@ -635,9 +635,8 @@ public class TypeDefine : KeyDefine
 		}
 	}
 
-	// Override NamedDefine's function to get this Type directly!
 	//public override TypeName? getTypeName() { return this.typeName; }
-	public override TypeDefine? getTypeDefine() { return this; }
+	public override TypeDefine? getTypeDefine() { return this; } // Override NamedDefine's function to get this Type directly!
 
 	public bool isPointerWhenMember()
 	{
@@ -790,7 +789,7 @@ public class FuncDefine : KeyDefine
 					return false;
 				}
 
-				if (paramType == Compiler.literalType_Void)
+				if (paramType == Compiler.literalType_C_Void)
 				{
 					continue; // NOTE: Special exception - We ALWAYS match Void parameters to ANY argument.
 				}
@@ -800,6 +799,16 @@ public class FuncDefine : KeyDefine
 				{
 					//Console.WriteLine($"> MATCH FAIL: ARG TYPE NULL [{i}]");
 					return false;
+				}
+
+				if (paramType == Compiler.literalType_C_Char)
+				{
+					// NOTE: Special exception - We Make a special exception for matching Ez Text to C Char*.
+					var paramTypeName = this.parameters[i].typeName;
+					if (paramTypeName!.typeMarks != null)
+					{
+						continue;
+					}
 				}
 
 				if (paramType.isNumeric && argType.isNumeric)
@@ -889,6 +898,8 @@ public abstract class DataDefine : NamedDefine
 			}
 		}
 	}
+
+	public override bool hasMemoryAddress() { return true; }
 }
 
 public class VarDefine : DataDefine

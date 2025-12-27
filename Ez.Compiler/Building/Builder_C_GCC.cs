@@ -31,7 +31,7 @@ public static class Builder_C_GCC
 	private static readonly string O3Args = " -s -O3 -flto";
 	private static readonly string OfArgs = " -s -Ofast -flto";
 	private static readonly string OnArgs = " -s -Ofast -flto -march=native";
-	private static readonly string ObArgs = " -s -Ofast -flto -march=native -fomit-frame-pointer -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables -finline-aggressive";
+	private static readonly string ObArgs = " -s -Ofast -flto -fomit-frame-pointer -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables"; // -finline-aggressive
 	private static readonly string OgArgs = " -Og";
 
 	// NOTE - Look into the follow GCC args for Fast mode:
