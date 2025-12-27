@@ -144,8 +144,8 @@ struct Ray
 
 		# Gather color from all lights.
 		var rayColor = Vec()
-		var reflRatio = sphere.reflection
-		var reflRatioInv = 1 - reflRatio
+		var reflRatio C.Double = sphere.reflection
+		var reflRatioInv C.Double = 1.0 - reflRatio
 
 		#for light = scene.lights.items()
 		var li Int = 0
@@ -160,7 +160,7 @@ struct Ray
 				(light.position - hitPoint).normal())
 
 			# Check if we're blocked from any lights.
-			var blocked = false
+			var blocked Bool = false
 			#for s = scene.spheres.items()
 			si = 0
 			for
@@ -183,6 +183,11 @@ struct Ray
 					(light.color * diffuse) *
 					(sphere.color * reflRatioInv)
 				)
+
+				# color += l.Color
+				# 	* MATH.Max(0, Vec3.Dot(normal, light_direction))
+				# 	* obj.Color
+				# 	* (1.0f - reflection_ratio);
 			}
 		}
 
@@ -313,8 +318,8 @@ object Scene
 				var xx C.Double = x
 				var yy C.Double = y
 
-				var ww = width
-				var hh = height
+				var ww C.Double = width
+				var hh C.Double = height
 
 				var vec = Vec(
 					((xx - (ww / 2)) / ww) * w,
