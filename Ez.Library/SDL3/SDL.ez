@@ -1,0 +1,3 @@
+use C
+use Ez
+use @extern("SDL3/SDL.h")

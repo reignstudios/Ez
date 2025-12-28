@@ -304,6 +304,8 @@ public class Module : KeyDefine
 	// These are accumulated defines used by this module which are needed for C output.
 	public bool needsBuild;
 	public Package? ownPackage;
+	public ConfigFile[]? configFiles;
+
 	public List<ExternAttribute>? usedUseExtern;
 	public List<UsedDefine<TypeDefine>>? usedTypeDefines;
 	//public List<TypeDefine>? usedTypeDefines;
@@ -331,6 +333,11 @@ public class Module : KeyDefine
 		attributes
 	) {
 		this.ownPackage = ownPackage;
+	}
+
+	public void addConfig(ConfigFile configFile)
+	{
+		this.configFiles = (this.configFiles == null) ? [configFile] : this.configFiles.Add(configFile);
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)

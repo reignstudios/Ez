@@ -265,9 +265,10 @@ public class Compiler
 		for (int i = 0; i < packageFileNames.Length; i++)
 		{
 			var pathSegments = packageModuleNames[i].Split(Path.DirectorySeparatorChar);
-			loadSourceFilesRecursive(package, package, packageFileNames[i], pathSegments, 0);
+			loadSourceFiles(package, package, packageFileNames[i], pathSegments, 0);
 		}
 
+		loadConfigFiles(package);
 		packages.Add(package);
 
 		//}
@@ -277,7 +278,7 @@ public class Compiler
 		//}
 	}
 
-	private static void loadSourceFilesRecursive(Package ownPackage, Module ownModule, string path, string[] pathSegments, int pathSegmentIndex)
+	private static void loadSourceFiles(Package ownPackage, Module ownModule, string path, string[] pathSegments, int pathSegmentIndex)
 	{
 		// Recursively find and create Module definitions per path.
 
@@ -300,16 +301,16 @@ public class Compiler
 		var nextSegmentIndex = pathSegmentIndex + 1;
 		if (nextSegmentIndex >= pathSegments.Length)
 		{
-			loadModuleSourceFiles(module, path);
+			loadModuleSourceFile(module, path);
 		}
 		else
 		{
 			// Recursively process the next segment.
-			loadSourceFilesRecursive(ownPackage, module, path, pathSegments, nextSegmentIndex);
+			loadSourceFiles(ownPackage, module, path, pathSegments, nextSegmentIndex);
 		}
 	}
 
-	private static void loadModuleSourceFiles(Module module, string path)
+	private static void loadModuleSourceFile(Module module, string sourcePath)
 	{
 		//SourceScope moduleScope;
 		//if (module.definition == null)
@@ -329,8 +330,49 @@ public class Compiler
 		var moduleScope = module.definition as SourceScope;
 		if (moduleScope == null) throw new Error("loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
 
-		var moduleSource = new SourceFile(path, File.ReadAllText(path), moduleScope);
+		var moduleSource = new SourceFile(sourcePath, File.ReadAllText(sourcePath), moduleScope);
 		moduleScope.addSource(moduleSource);
+	}
+
+	private static void loadConfigFiles(Package package)
+	{
+		var packageScope = package.definition as Scope;
+		if (packageScope == null) throw new Error("loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
+		if (packageScope.modules == null) return; // Skip empty package.
+
+		foreach (var module in packageScope.modules)
+		{
+			loadModuleConfigFile(module);
+		}
+	}
+
+	private static void loadModuleConfigFile(Module module)
+	{
+		var moduleScope = module.definition as SourceScope;
+		if (moduleScope == null) throw new Error("loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
+
+		foreach (var sourceFile in moduleScope.sourceFiles)
+		{
+			var configPath = Path.ChangeExtension(sourceFile.path, ".ini");
+			if (!File.Exists(configPath)) continue;
+
+			var configLines = File.ReadAllLines(configPath);
+			if (configLines.Length == 0) return; // Ignore empty config files.
+
+			//Console.WriteLine($"TEST ---------------> {configPath}");
+			//foreach (var line in configLines) Console.WriteLine($" >> {line}");
+
+			var moduleConfig = new ConfigFile(configLines);
+			module.addConfig(moduleConfig);
+		}
+
+		if (moduleScope.modules != null)
+		{
+			foreach (var subModule in moduleScope.modules)
+			{
+				loadModuleConfigFile(subModule);
+			}
+		}
 	}
 
 	public static void findEzTypes(Package package)

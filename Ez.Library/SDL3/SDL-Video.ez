@@ -1,0 +1,140 @@
+#use C
+
+struct Window @extern("SDL_Window")
+# {
+# 	var me.id SDL_WindowID
+# 	var me.title Char*
+# 	var me.icon SDL_Surface*
+# 	var me.x Int
+# 	var me.y Int
+# 	var me.w Int
+# 	var me.h Int
+# 	var me.min_w Int
+# 	var me.min_h Int
+# 	var me.max_w Int
+# 	var me.max_h Int
+# 	var me.min_aspect Float
+# 	var me.max_aspect Float
+# 	var me.last_pixel_w Int
+# 	var me.last_pixel_h Int
+# 	var me.flags SDL_WindowFlags
+# 	var me.pending_flags SDL_WindowFlags
+# 	var me.display_scale Float
+# 	var me.external_graphics_context Bool
+# 	var me.fullscreen_exclusive Bool # The window is currently fullscreen exclusive
+# 	var me.last_fullscreen_exclusive_display SDL_DisplayID # The last fullscreen_exclusive display
+# 	var me.displayID SDL_DisplayID
+# 	var me.pending_displayID SDL_DisplayID
+
+# 	# Stored position and size for the window in the non-fullscreen state,
+# 	# including when the window is maximized or tiled.
+# 	#
+# 	# This is the size and position to which the window should return when
+# 	# leaving the fullscreen state.
+# 	var me.windowed SDL_Rect
+
+# 	# Stored position and size for the window in the base 'floating' state;
+# 	# when not fullscreen, nor in a state such as maximized or tiled.
+# 	#
+# 	# This is the size and position to which the window should return when
+# 	# it's maximized and SDL_RestoreWindow() is called.
+# 	var me.floating SDL_Rect
+
+# 	# The last client requested size and position for the window.
+# 	var mepending SDL_Rect
+
+# 	# Toggle for drivers to indicate that the current window state is tiled,
+# 	# and sizes set non-programmatically shouldn't be cached.
+# 	var me.tiled Bool
+
+# 	# Whether or not the initial position was defined
+# 	var me.undefined_x Bool
+# 	var me.undefined_y Bool
+
+# 	var me.requested_fullscreen_mode SDL_DisplayMode
+# 	var me.current_fullscreen_mode SDL_DisplayMode
+# 	var me.hdr SDL_HDROutputProperties
+
+# 	var me.opacity Float
+
+# 	var me.surface SDL_Surface*
+# 	var me.surface_valid Bool
+
+# 	var me.is_hiding Bool
+# 	var me.restore_on_show Bool # Child was hidden recursively by the parent, restore when shown.
+# 	var me.last_position_pending Bool # This should NOT be cleared by the backend, as it is used for fullscreen positioning.
+# 	var me.last_size_pending Bool # This should be cleared by the backend if the new size cannot be applied.
+# 	var me.update_fullscreen_on_display_changed Bool
+# 	var me.constrain_popup Bool
+# 	var me.is_destroying Bool
+# 	var me.is_dropping Bool # drag/drop in progress, expecting SDL_SendDropComplete().
+
+# 	var me.safe_inset_left Int
+# 	var me.safe_inset_right Int
+# 	var me.safe_inset_top Int
+# 	var me.safe_inset_bottom Int
+# 	var me.safe_rect SDL_Rect
+
+# 	var me.text_input_props SDL_PropertiesID
+# 	var me.text_input_active Bool
+# 	var me.text_input_rect SDL_Rect
+# 	var me.text_input_cursor Int
+
+# 	var me.mouse_rect SDL_Rect
+
+# 	var me.hit_test SDL_HitTest
+# 	var hit_test_data Void*
+
+# 	var me.progress_state SDL_ProgressState
+# 	var me.progress_value Float
+
+# 	var me.props SDL_PropertiesID
+
+# 	var me.num_renderers Int
+# 	var me.renderers SDL_Renderer**
+
+# 	var me.internal SDL_WindowData*
+
+# 	# If a toplevel window, holds the current keyboard focus for grabbing popups.
+# 	var me.keyboard_focus SDL_Window*
+
+# 	var me.prev SDL_Window*
+# 	var me.next SDL_Window*
+
+# 	var me.parent SDL_Window*
+# 	var me.first_child SDL_Window*
+# 	var me.prev_sibling SDL_Window*
+# 	var me.next_sibling SDL_Window*
+# }
+
+struct WindowFlags @numeric @extern("SDL_WindowFlags")
+
+var wINDOW_FULLSCREEN          WindowFlags @extern("SDL_WINDOW_FULLSCREEN")          #SDL_UINT64_C(0x0000000000000001) # < window is in fullscreen mode
+var wINDOW_OPENGL              WindowFlags @extern("SDL_WINDOW_OPENGL")              #SDL_UINT64_C(0x0000000000000002) # < window usable with OpenGL context
+var wINDOW_OCCLUDED            WindowFlags @extern("SDL_WINDOW_OCCLUDED")            #SDL_UINT64_C(0x0000000000000004) # < window is occluded
+var wINDOW_HIDDEN              WindowFlags @extern("SDL_WINDOW_HIDDEN")              #SDL_UINT64_C(0x0000000000000008) # < window is neither mapped onto the desktop nor shown in the taskbar/dock/window list; SDL_ShowWindow() is required for it to become visible
+var wINDOW_BORDERLESS          WindowFlags @extern("SDL_WINDOW_BORDERLESS")          #SDL_UINT64_C(0x0000000000000010) # < no window decoration
+var wINDOW_RESIZABLE           WindowFlags @extern("SDL_WINDOW_RESIZABLE")           #SDL_UINT64_C(0x0000000000000020) # < window can be resized
+var wINDOW_MINIMIZED           WindowFlags @extern("SDL_WINDOW_MINIMIZED")           #SDL_UINT64_C(0x0000000000000040) # < window is minimized
+var wINDOW_MAXIMIZED           WindowFlags @extern("SDL_WINDOW_MAXIMIZED")           #SDL_UINT64_C(0x0000000000000080) # < window is maximized
+var wINDOW_MOUSE_GRABBED       WindowFlags @extern("SDL_WINDOW_MOUSE_GRABBED")       #SDL_UINT64_C(0x0000000000000100) # < window has grabbed mouse input
+var wINDOW_INPUT_FOCUS         WindowFlags @extern("SDL_WINDOW_INPUT_FOCUS")         #SDL_UINT64_C(0x0000000000000200) # < window has input focus
+var wINDOW_MOUSE_FOCUS         WindowFlags @extern("SDL_WINDOW_MOUSE_FOCUS")         #SDL_UINT64_C(0x0000000000000400) # < window has mouse focus
+var wINDOW_EXTERNAL            WindowFlags @extern("SDL_WINDOW_EXTERNAL")            #SDL_UINT64_C(0x0000000000000800) # < window not created by SDL
+var wINDOW_MODAL               WindowFlags @extern("SDL_WINDOW_MODAL")               #SDL_UINT64_C(0x0000000000001000) # < window is modal
+var wINDOW_HIGH_PIXEL_DENSITY  WindowFlags @extern("SDL_WINDOW_HIGH_PIXEL_DENSITY")  #SDL_UINT64_C(0x0000000000002000) # < window uses high pixel density back buffer if possible
+var wINDOW_MOUSE_CAPTURE       WindowFlags @extern("SDL_WINDOW_MOUSE_CAPTURE")       #SDL_UINT64_C(0x0000000000004000) # < window has mouse captured (unrelated to MOUSE_GRABBED)
+var wINDOW_MOUSE_RELATIVE_MODE WindowFlags @extern("SDL_WINDOW_MOUSE_RELATIVE_MODE") #SDL_UINT64_C(0x0000000000008000) # < window has relative mode enabled
+var wINDOW_ALWAYS_ON_TOP       WindowFlags @extern("SDL_WINDOW_ALWAYS_ON_TOP")       #SDL_UINT64_C(0x0000000000010000) # < window should always be above others
+var wINDOW_UTILITY             WindowFlags @extern("SDL_WINDOW_UTILITY")             #SDL_UINT64_C(0x0000000000020000) # < window should be treated as a utility window, not showing in the task bar and window list
+var wINDOW_TOOLTIP             WindowFlags @extern("SDL_WINDOW_TOOLTIP")             #SDL_UINT64_C(0x0000000000040000) # < window should be treated as a tooltip and does not get mouse or keyboard focus, requires a parent window
+var wINDOW_POPUP_MENU          WindowFlags @extern("SDL_WINDOW_POPUP_MENU")          #SDL_UINT64_C(0x0000000000080000) # < window should be treated as a popup menu, requires a parent window
+var wINDOW_KEYBOARD_GRABBED    WindowFlags @extern("SDL_WINDOW_KEYBOARD_GRABBED")    #SDL_UINT64_C(0x0000000000100000) # < window has grabbed keyboard input
+var wINDOW_FILL_DOCUMENT       WindowFlags @extern("SDL_WINDOW_FILL_DOCUMENT")       #SDL_UINT64_C(0x0000000000200000) # < window is in fill-document mode (Emscripten only), since SDL 3.4.0
+var wINDOW_VULKAN              WindowFlags @extern("SDL_WINDOW_VULKAN")              #SDL_UINT64_C(0x0000000010000000) # < window usable for Vulkan surface
+var wINDOW_METAL               WindowFlags @extern("SDL_WINDOW_METAL")               #SDL_UINT64_C(0x0000000020000000) # < window usable for Metal view
+var wINDOW_TRANSPARENT         WindowFlags @extern("SDL_WINDOW_TRANSPARENT")         #SDL_UINT64_C(0x0000000040000000) # < window with transparent buffer
+var wINDOW_NOT_FOCUSABLE       WindowFlags @extern("SDL_WINDOW_NOT_FOCUSABLE")       #SDL_UINT64_C(0x0000000080000000) # < window should not be focusable
+
+func createWindow(title Char*, w Int, h Int, flags WindowFlags) Window* @extern("SDL_CreateWindow")
+func destroyWindow(window Window*) @extern("SDL_DestroyWindow")

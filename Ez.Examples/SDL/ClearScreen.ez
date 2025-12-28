@@ -1,0 +1,116 @@
+use Ez
+use SDL3
+
+struct Context
+{
+	var me.name C.Char*
+	var me.window SDL.Window*
+	var me.device SDL.GPUDevice*
+
+	init(name C.Char*)
+	{
+		me.name = name
+		me.window = nil
+		me.device = nil
+	}
+}
+
+# ---
+
+func setup(context Context*, windowFlags SDL.WindowFlags) Bool
+{
+	if SDL.initialize(SDL.iNIT_VIDEO) == false {
+		#SDL.log("Failed to initialize SDL: %s", SDL.getError())
+		return false
+	}
+
+	context.window = SDL.createWindow(context.name, 640, 480, windowFlags)
+	if context.window == nil {
+		#SDL.log("CreateWindow failed: %s", SDL.getError())
+		return false
+	}
+
+	# var deviceFlags = SDL.GPU_SHADERFORMAT_SPIRV | SDL.GPU_SHADERFORMAT_DXIL | SDL.GPU_SHADERFORMAT_MSL
+	# context.device = SDL.createGPUDevice(deviceFlags, true, nil)
+	# if context.device == nil {
+	# 	SDL.log("GPUCreateDevice failed")
+	# 	return false
+	# }
+
+	# if SDL.claimWindowForGPUDevice(context.device, context.window) != true {
+	# 	SDL.log("GPUClaimWindow failed")
+	# 	return false
+	# }
+
+	return true
+}
+
+func cleanup(context Context*)
+{
+	# SDL.releaseWindowFromGPUDevice(context.device, context.window)
+	# SDL.destroyGPUDevice(context.device)
+	SDL.destroyWindow(context.window)
+	SDL.quit()
+}
+
+# # ---
+
+# func render(context Context*) Bool
+# {
+#     var cmdbuf SDL.GPUCommandBuffer* = SDL.acquireGPUCommandBuffer(context.device)
+#     if cmdbuf == nil {
+#         SDL.log("AcquireGPUCommandBuffer failed: %s", SDL.getError())
+#         return false
+#     }
+
+#     var swapchainTexture SDL.GPUTexture*
+#     if SDL.waitAndAcquireGPUSwapchainTexture(cmdbuf, context.window, swapchainTexture, nil, nil) != true {
+#         SDL.log("WaitAndAcquireGPUSwapchainTexture failed: %s", SDL.getError())
+#         return false
+#     }
+
+# 	if swapchainTexture != nil {
+# 		var colorTargetInfo SDL.GPUColorTargetInfo = { 0 }
+# 		colorTargetInfo.texture = swapchainTexture
+# 		colorTargetInfo.load_op = SDL.GPU_LOADOP_CLEAR
+# 		colorTargetInfo.store_op = SDL.GPU_STOREOP_STORE
+# 		colorTargetInfo.clear_color = SDL.FColor(0.3, 0.4, 0.5, 1.0)
+
+# 		var renderPass SDL.GPURenderPass* = SDL.beginGPURenderPass(cmdbuf, colorTargetInfo, 1, nil)
+# 		SDL.endGPURenderPass(renderPass)
+# 	}
+
+# 	SDL.submitGPUCommandBuffer(cmdbuf)
+# 	return true
+# }
+
+# ---
+
+func main() 
+{
+	var context = Context("ClearScreen")
+	if setup(context, SDL.wINDOW_RESIZABLE) != true {
+		IO.print("Setup failed.")
+		#return
+	}
+
+	SDL.log("SDL3 Starting!")
+
+	# var quit Bool = false
+	# for {
+	# 	var evt SDL.Event
+	# 	for SDL.pollEvent(evt) {
+	# 		if evt.type == SDL.EVENT_QUIT {
+	# 			quit = true
+	# 		}
+	# 	}
+
+	# 	if quit != false {
+	# 		break
+	# 	}
+
+	# 	render(context)
+	# }
+	
+	cleanup(context)
+}

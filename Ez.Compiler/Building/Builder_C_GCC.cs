@@ -31,7 +31,7 @@ public static class Builder_C_GCC
 	private static readonly string O3Args = " -s -O3 -flto";
 	private static readonly string OfArgs = " -s -Ofast -flto";
 	private static readonly string OnArgs = " -s -Ofast -flto -march=native";
-	private static readonly string ObArgs = " -s -Ofast -flto -fomit-frame-pointer -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables"; // -finline-aggressive
+	private static readonly string ObArgs = " -s -Ofast -flto -fomit-frame-pointer -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables";
 	private static readonly string OgArgs = " -Og";
 
 	// NOTE - Look into the follow GCC args for Fast mode:
@@ -72,6 +72,87 @@ public static class Builder_C_GCC
 		}
 	}
 
+	private static string getBuildConfigArguments(Module module)
+	{
+		if (module.configFiles == null) return "";
+
+		var configArgs = "";
+
+		foreach (var configFile in module.configFiles)
+		{
+			var moduleCIncludePaths = configFile.getValueList("C", "IncludePaths");
+			if (moduleCIncludePaths != null)
+			{
+				foreach (var includePath in moduleCIncludePaths)
+				{
+					configArgs += $" -I{includePath}";
+				}
+			}
+		}
+
+		foreach (var configFile in module.configFiles)
+		{
+			var moduleCIncludeExtras = configFile.getValueList("C", "IncludeExtras");
+			if (moduleCIncludeExtras != null)
+			{
+				foreach (var includeExtra in moduleCIncludeExtras)
+				{
+					configArgs += $" {includeExtra}";
+				}
+			}
+		}
+
+		return configArgs;
+	}
+
+	private static string getLinkConfigArguments(List<Module> modules)
+	{
+		var configArgs = "";
+
+		foreach (var module in modules)
+		{
+			if (module.configFiles == null) continue;
+
+			foreach (var configFile in module.configFiles)
+			{
+				var moduleCLibraryPaths = configFile.getValueList("C", "LibraryPaths");
+				if (moduleCLibraryPaths != null)
+				{
+					foreach (var libraryPath in moduleCLibraryPaths)
+					{
+						configArgs += $" -L{libraryPath}";
+					}
+				}
+			}
+
+			foreach (var configFile in module.configFiles)
+			{
+				var moduleCLibraryNames = configFile.getValueList("C", "LibraryNames");
+				if (moduleCLibraryNames != null)
+				{
+					foreach (var libraryName in moduleCLibraryNames)
+					{
+						configArgs += $" -l{libraryName}";
+					}
+				}
+			}
+
+			foreach (var configFile in module.configFiles)
+			{
+				var moduleCLibraryExtras = configFile.getValueList("C", "LibraryExtras");
+				if (moduleCLibraryExtras != null)
+				{
+					foreach (var libraryExtra in moduleCLibraryExtras)
+					{
+						configArgs += $" {libraryExtra}";
+					}
+				}
+			}
+		}
+
+		return configArgs;
+	}
+
 	private static string getLinkPaths(string cachePath, List<Module> modules)
 	{
 		var paths = "";
@@ -91,6 +172,7 @@ public static class Builder_C_GCC
 	{
 		var cStandard = getStdCArgument(cstd);
 		var buildArgs = getBuildArguments(mode);
+		var configArgs = getBuildConfigArguments(module);
 		var sourcePath = Builder_C.pathToSource(cachePath, module);
 		var objectPath = Builder_C.pathToObject(cachePath, module);
 
@@ -102,12 +184,14 @@ public static class Builder_C_GCC
 				process.StartInfo = new ProcessStartInfo
 				{
 					FileName = "gcc",
-					Arguments = $"{cStandard}{buildArgs} {sourcePath} -c -o {objectPath}",
+					Arguments = $"{sourcePath} {cStandard}{buildArgs}{configArgs} -c -o {objectPath}",
 					UseShellExecute = false, // Required for redirecting output.
 					RedirectStandardOutput = true, // Capture the output.
 					RedirectStandardError = true,  // Capture errors.
 					CreateNoWindow = true // Don't show command window.
 				};
+
+				Console.WriteLine($"GCC BUILD ARGUMENTS: {process.StartInfo.Arguments}");
 
 				// Event handlers for output (async reading).
 				process.OutputDataReceived += (sender, e) =>
@@ -151,6 +235,7 @@ public static class Builder_C_GCC
 	{
 		var cStandard = getStdCArgument(cstd);
 		var buildArgs = getBuildArguments(mode);
+		var configArgs = getLinkConfigArguments(modules);
 		var linkPaths = getLinkPaths(cachePath, modules);
 
 		try
@@ -161,12 +246,14 @@ public static class Builder_C_GCC
 				process.StartInfo = new ProcessStartInfo
 				{
 					FileName = "gcc",
-					Arguments = $"{cStandard}{buildArgs} {linkPaths} -o {outputPath}",
+					Arguments = $"{linkPaths} {cStandard}{buildArgs}{configArgs} -o {outputPath}",
 					UseShellExecute = false, // Required for redirecting output.
 					RedirectStandardOutput = true, // Capture the output.
 					RedirectStandardError = true,  // Capture errors.
 					CreateNoWindow = true // Don't show command window.
 				};
+
+				Console.WriteLine($"GCC LINK ARGUMENTS: {process.StartInfo.Arguments}");
 
 				// Event handlers for output (async reading).
 				process.OutputDataReceived += (sender, e) =>

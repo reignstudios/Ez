@@ -198,7 +198,7 @@ struct Ray
 		# Compute reflection.
 		if depth < maxDepth and reflRatio > 0
 		{
-			var reflDir Vec = me.direction + (hitNormal * 2 * albedo * -1)
+			var reflDir Vec = me.direction + (hitNormal * 2.0 * albedo * -1.0)
 			var reflRay = Ray(hitPoint + (hitNormal * 0.00001), reflDir)
 			var reflColor = reflRay.trace(scene, depth + 1)
 			rayColor = rayColor + (reflColor * fresnel) # TODO: Make `+=` work!
@@ -208,18 +208,18 @@ struct Ray
 		if depth < maxDepth and sphere.transparency > 0
 		{
 			var ior C.Double = 1.5
-			if hitInside { ior = 1 / ior }
-			var eta C.Double = 1 / ior
+			if hitInside { ior = 1.0 / ior }
+			var eta C.Double = 1.0 / ior
 
-			var ce C.Double = me.direction.dot(hitNormal) * -1
+			var ce C.Double = me.direction.dot(hitNormal) * -1.0
 			var gf Vec = (me.direction + (hitNormal * ce)) * eta
 
-			var sin_t1_2 C.Double = 1 - (ce * ce)
+			var sin_t1_2 C.Double = 1.0 - (ce * ce)
 			var sin_t2_2 C.Double = sin_t1_2 * (eta * eta)
 
 			if sin_t2_2 < 1
 			{
-				var gc Vec = hitNormal * C.Math.sqrt(1 - sin_t2_2)
+				var gc Vec = hitNormal * C.Math.sqrt(1.0 - sin_t2_2)
 				var refrDir Vec = gf - gc
 				var refrRay = Ray(hitPoint - (hitNormal * 0.0001), refrDir)
 				var refrColor Vec = refrRay.trace(scene, depth + 1)
@@ -290,10 +290,8 @@ object Scene
 
 		me.lightCount = lightCount
 		me.sphereCount = sphereCount
-		me.lights = C.Lib.malloc(lightCount * 8) # Pointer.byteCount
-		me.spheres = C.Lib.malloc(sphereCount * 8) # Pointer.byteCount
-		#me.lights = C.Lib.malloc(lightCount * Light.byteCount)
-		#me.spheres = C.Lib.malloc(sphereCount * Sphere.byteCount)
+		me.lights = C.Lib.malloc(lightCount * Light.byteCount)
+		me.spheres = C.Lib.malloc(sphereCount * Sphere.byteCount)
 	}
 
 	#func me.render(pixels List[Char])
@@ -346,6 +344,7 @@ object Light
 	var me.color Vec
 	var me.position Vec
 
+	var byteCount C.Size = 8 # Pointer Size.
 	#var byteCount C.Size = 48 # TODO: Inject for each TypeDefine in Ez!
 
 	init(position Vec, color Vec)
@@ -363,6 +362,7 @@ object Sphere
 	var me.reflection C.Double
 	var me.transparency C.Double
 
+	var byteCount C.Size = 8 # Pointer Size.
 	#var byteCount C.Size = 72 # TODO: Inject for each TypeDefine in Ez!
 
 	init(c Vec, r C.Double, clr Vec, refl C.Double, trans C.Double)
