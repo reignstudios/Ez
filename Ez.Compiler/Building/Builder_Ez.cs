@@ -65,7 +65,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 	public override void writeDefinition(StreamWriter writer, Definition definition, NamedDefine namedDefine, Context context, int tabCount)
 	{
 		if (definition is Assignment assignment) this.writeAssignment(writer, assignment, namedDefine);
-		else if (definition is Scope scope) this.writeScope(writer, scope, context, tabCount);
+		else if (definition is CodeScope scope) this.writeScope(writer, scope, context, tabCount);
 	}
 
 	public override void writeAssignment(StreamWriter writer, Assignment assignment, NamedDefine namedDefine)

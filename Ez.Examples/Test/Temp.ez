@@ -1,5 +1,11 @@
 use Ez
 
+enum Kind
+{
+	normal
+	special
+}
+
 struct Vec
 {
 	var me.x Num
@@ -41,6 +47,8 @@ object Foo
 
 func main()
 {
+	var k = Kind.normal
+
 	var f = Foo()
 	f.blah1()
 	

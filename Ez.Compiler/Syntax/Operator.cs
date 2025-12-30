@@ -37,7 +37,7 @@ public class UniaryOperator : Node
 			if (nodeTypeDef == null) throw new Compiler.Error($"Failed to resolve operator: Node A has no type definition - {token.toError()}");
 
 			// Look for operator functions.
-			var nodeScope = nodeTypeDef.definition as Scope;
+			var nodeScope = nodeTypeDef.definition as CodeScope;
 			if (nodeScope != null)
 			{
 				var operDefine = nodeScope.findUniaryOperatorFunDefine(this.token, nodeTypeDef);
@@ -143,7 +143,7 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 				else
 				{
 					// Look for operator functions.
-					var nodeAScope = nodeATypeDef.definition as Scope;
+					var nodeAScope = nodeATypeDef.definition as CodeScope;
 					if (nodeAScope != null)
 					{
 						var operDefine = nodeAScope.findOperatorFuncDefine(this.token, nodeATypeDef, nodeBTypeDef);

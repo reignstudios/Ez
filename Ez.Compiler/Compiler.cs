@@ -238,7 +238,7 @@ public class Compiler
 		var packageKeyToken = newNameSourceToken("package");
 
 		var package = new Package(packageKeyToken, packageNameToken, path);
-		package.setDefinition(new Scope());
+		package.setDefinition(new CodeScope());
 
 		var packageFileNames = getEzFiles(pathDirectory);
 		var packageModuleNames = new List<string>(packageFileNames);
@@ -282,7 +282,7 @@ public class Compiler
 	{
 		// Recursively find and create Module definitions per path.
 
-		var ownScope = ownModule.definition as Scope;
+		var ownScope = ownModule.definition as CodeScope;
 		if (ownScope == null) throw new Error("loadSourceFilesRecursive: Definition is NOT a scope.");
 
 		// Find or create the module for this segment.
@@ -336,7 +336,7 @@ public class Compiler
 
 	private static void loadConfigFiles(Package package)
 	{
-		var packageScope = package.definition as Scope;
+		var packageScope = package.definition as CodeScope;
 		if (packageScope == null) throw new Error("loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
 		if (packageScope.modules == null) return; // Skip empty package.
 
@@ -397,7 +397,7 @@ public class Compiler
 	public static void findMain(string mainName)
 	{
 		var workingPackage = packages[packages.Count - 1];
-		if (workingPackage.definition is Scope packageScope && packageScope.modules != null)
+		if (workingPackage.definition is CodeScope packageScope && packageScope.modules != null)
 		{
 			foreach (var module in packageScope.modules)
 			{
@@ -460,7 +460,7 @@ public class Compiler
 		}
 
 		// Parse all sources.
-		if (module.definition is Scope moduleScope)
+		if (module.definition is CodeScope moduleScope)
 		{
 			if (module.definition is SourceScope moduleSourceScope)
 			{
@@ -516,7 +516,7 @@ public class Compiler
 
 		foreach (var package in packages)
 		{
-			if (package.definition is not Scope packageScope)
+			if (package.definition is not CodeScope packageScope)
 			{
 				throw new Error($"Failed to resolve Package structure: scope is not Scope - {package.nameToken.toError()}");
 			}
@@ -534,7 +534,7 @@ public class Compiler
 
 		foreach (var package in packages)
 		{
-			if (package.definition is not Scope packageScope)
+			if (package.definition is not CodeScope packageScope)
 			{
 				throw new Error($"Failed to resolve Package statements: scope is not Scope - {package.nameToken.toError()}");
 			}
@@ -643,7 +643,7 @@ public class Compiler
 
 	private static List<Module>? buildModulesList(Module module)
 	{
-		var moduleScope = module.definition as Scope;
+		var moduleScope = module.definition as CodeScope;
 		if (moduleScope == null) return null;
 
 		var modules = new List<Module>();
@@ -672,20 +672,20 @@ public class Compiler
 		return modules;
 	}
 
-	private static bool isModuleBuildable(Scope moduleScope)
+	private static bool isModuleBuildable(CodeScope moduleScope)
 	{
 		// NOTE: Only write module if it has MORE than ZERO nodes.
 		// NOTE: Only write module if it has MORE than just interenal modules (which will be output to their own files).
 		return moduleScope.nodes.Count > 0 && (
 			moduleScope.modules == null ?
 				(moduleScope.nodes.Count != 0) :
-				(moduleScope.nodes.Count != moduleScope.modules.Count)
+				(moduleScope.nodes.Count != moduleScope.modules.Length)
 		);
 	}
 
 	private static void writeModule(Language language, string cachePath, Module module)
 	{
-		var moduleScope = module.definition as Scope;
+		var moduleScope = module.definition as CodeScope;
 		if (moduleScope == null) return;
 
 		if (isModuleBuildable(moduleScope))
@@ -701,7 +701,7 @@ public class Compiler
 
 	private static void buildModule(Language language, string cachePath, Module module, CStandard cstd, BuildMode mode)
 	{
-		var moduleScope = module.definition as Scope;
+		var moduleScope = module.definition as CodeScope;
 		if (moduleScope == null) return;
 
 		if (isModuleBuildable(moduleScope))
@@ -728,7 +728,7 @@ public class Compiler
 		var linkModules = new List<Module>();
 		foreach (var module in modules)
 		{
-			var moduleScope = module.definition as Scope;
+			var moduleScope = module.definition as CodeScope;
 			if (moduleScope == null) continue;
 			
 			if (isModuleBuildable(moduleScope)) linkModules.Add(module);
@@ -796,6 +796,8 @@ public class Compiler
 	}
 }
 
+// ---
+
 public static class ArrayExtensions
 {
 	public static T[] Add<T>(this T[] array, T item)
@@ -812,5 +814,16 @@ public static class ArrayExtensions
 		Array.Copy(array, 0, newArray, 0, index);
 		Array.Copy(array, index + 1, newArray, index, array.Length - index - 1);
 		return newArray;
+	}
+
+	public static T? Find<T>(this T[] array, Predicate<T> match)
+	{
+		if (array == null) throw new ArgumentNullException(nameof(array));
+		if (match == null) throw new ArgumentNullException(nameof(match));
+
+		//var item = Array.Find(array, match);
+		//if (item == null) throw new ArgumentNullException(nameof(item));
+
+		return Array.Find(array, match);
 	}
 }

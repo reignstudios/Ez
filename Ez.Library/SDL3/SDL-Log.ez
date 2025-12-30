@@ -1,5 +1,3 @@
-#use C
-
 #extern SDL_DECLSPEC void SDLCALL SDL_Log(SDL_PRINTF_FORMAT_STRING const char *fmt, ...) SDL_PRINTF_VARARG_FUNC(1);
 func log(fmt Char*) @extern("SDL_Log")
 func log(fmt Char*, arg Int) @extern("SDL_Log")

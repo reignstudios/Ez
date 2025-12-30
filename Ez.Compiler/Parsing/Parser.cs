@@ -487,7 +487,7 @@ public struct Parser
 	#endregion
 
 	#region Parsing
-	public Node parseNode(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	public Node parseNode(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var node = this.parseSingleNode(ownModule, ownDefine, ownScope);
 		node = this.tryParseBracketNode(ownModule, ownDefine, ownScope, node);
@@ -503,7 +503,7 @@ public struct Parser
 		return node;
 	}
 
-	private Node parseSingleNode(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private Node parseSingleNode(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		switch (this.token.kind)
 		{
@@ -519,8 +519,8 @@ public struct Parser
 			case Token.Kind.AspectKeyword:
 			case Token.Kind.ObjectKeyword:
 			case Token.Kind.EntityKeyword:
-			case Token.Kind.TraitKeyword: return this.parseTypeKeyword(ownModule, ownDefine, ownScope);
-			//case Token.Kind.EnumKeyword: return this.parseEnumKeyword(ownModule, ownDefine, ownScope);
+			case Token.Kind.TraitKeyword:
+			case Token.Kind.EnumKeyword: return this.parseTypeKeyword(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.InitKeyword: return this.parseInitKeyword(ownModule, ownDefine, ownScope);
 			case Token.Kind.FuncKeyword:
@@ -561,7 +561,7 @@ public struct Parser
 
 	// ---
 
-	private Node tryParseBracketNode(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Node node)
+	private Node tryParseBracketNode(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node node)
 	{
 		if (this.token.kind == Token.Kind.OpenBracket)
 		{
@@ -571,7 +571,7 @@ public struct Parser
 		return node;
 	}
 
-	private Node tryParseCallNode(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Node node)
+	private Node tryParseCallNode(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node node)
 	{
 		if (this.token.kind == Token.Kind.OpenParameter)
 		{
@@ -581,13 +581,13 @@ public struct Parser
 		return node;
 	}
 
-	private Bracket parseBracket(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Node node)
+	private Bracket parseBracket(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node node)
 	{
 		var arguments = this.parseCallArguments(ownModule, ownDefine, ownScope, out var openToken, out var closeToken, Token.Kind.OpenBracket, Token.Kind.CloseBracket);
 		return new Bracket(node, openToken, closeToken, arguments);
 	}
 
-	private Call parseCall(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Node node)
+	private Call parseCall(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node node)
 	{
 		var arguments = this.parseCallArguments(ownModule, ownDefine, ownScope, out var openToken, out var closeToken, Token.Kind.OpenParameter, Token.Kind.CloseParameter);
 		return new Call(node, openToken, closeToken, arguments);
@@ -595,7 +595,7 @@ public struct Parser
 
 	// ---
 
-	private Parentheses parseParentheses(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private Parentheses parseParentheses(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		this.readNextExpectedToken(Token.Kind.OpenParameter);
 
@@ -645,7 +645,7 @@ public struct Parser
 
 	// ---
 
-	private Definition? tryParseDefinition(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private Definition? tryParseDefinition(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		switch (this.token.kind)
 		{
@@ -656,7 +656,7 @@ public struct Parser
 		return null;
 	}
 
-	private Assignment? tryParseAssignment(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private Assignment? tryParseAssignment(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		if (this.token.kind != Token.Kind.EqualOperator) return null;
 
@@ -686,6 +686,66 @@ public struct Parser
 
 		return localScope;
 	}
+
+	// ---
+
+	private Definition? tryParseEnumDefinition(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		switch (this.token.kind)
+		{
+			case Token.Kind.EqualOperator: return this.tryParseAssignment(ownModule, ownDefine, ownScope);
+			case Token.Kind.OpenBrace: return this.parseEnumScope(ownModule, ownDefine);
+		}
+
+		return null;
+	}
+
+	private EnumScope parseEnumScope(Module? ownModule, KeyDefine? ownDefine)
+	{
+		var enumScope = new EnumScope();
+
+		enumScope.openToken = this.token;
+		this.readNextExpectedToken(Token.Kind.OpenBrace);
+
+		while (!this.isDone && this.token.kind != Token.Kind.CloseBrace)
+		{
+			var enumNameToken = this.token;
+			switch (enumNameToken.kind)
+			{
+				case Token.Kind.LowerCaseWord:
+				//case Token.Kind.UpperCaseWord:
+					break;
+
+				default:
+					throw new Compiler.Error($"Failed to parse Enum scope: Invalid token - {enumNameToken.toError()}");
+			}
+
+			this.readNextToken();
+
+			var enumAttributes = this.tryParseAttributes();
+			//var enumAssignment = this.tryParseEnumAssignment(ownModule, ownDefine, enumScope);
+			var enumField = new EnumValueDefine(ownModule, ownDefine, enumScope, enumNameToken, enumAttributes);
+
+			enumScope.addValueDefine(enumField);
+		}
+
+		enumScope.closeToken = this.token;
+		this.readNextExpectedToken(Token.Kind.CloseBrace);
+
+		return enumScope;
+	}
+
+	//private Assignment? tryParseEnumAssignment(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	//{
+	//	if (this.token.kind != Token.Kind.EqualOperator) return null;
+
+	//	var equalToken = this.token;
+
+	//	this.readNextToken();
+
+	//	var literal = this.parseLiteral();
+	//	return new Assignment(equalToken, literal);
+	//}
 
 	// ---
 
@@ -722,7 +782,7 @@ public struct Parser
 
 	// ---
 
-	private List<Node> parseCallArguments(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, out Token openToken, out Token closeToken, Token.Kind openKind, Token.Kind closeKind)
+	private List<Node> parseCallArguments(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, out Token openToken, out Token closeToken, Token.Kind openKind, Token.Kind closeKind)
 	{
 		openToken = this.readNextExpectedToken(openKind);
 
@@ -743,7 +803,7 @@ public struct Parser
 		return arguments;
 	}
 
-	private List<Parameter> parseFuncParameters(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private List<Parameter> parseFuncParameters(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		this.readNextExpectedToken(Token.Kind.OpenParameter);
 
@@ -761,7 +821,7 @@ public struct Parser
 
 	// ---
 
-	private Parameter parseFuncParameter(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private Parameter parseFuncParameter(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		switch (this.token.kind)
 		{
@@ -813,7 +873,7 @@ public struct Parser
 
 	// ---
 
-	private UseDefine parseUseKeyword(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private UseDefine parseUseKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
 		this.readNextToken();
@@ -830,12 +890,12 @@ public struct Parser
 		return useDefine;
 	}
 
-	private VarDefine parseDefKeyword(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private VarDefine parseDefKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		throw new Compiler.Error($"TODO - Impliment `def` keyword: {this.token.toError()}");
 	}
 
-	private VarDefine parseVarKeyword(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private VarDefine parseVarKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
 		this.readNextToken();
@@ -857,21 +917,18 @@ public struct Parser
 		return varDefine;
 	}
 
-	private Module parseModuleKeyword(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private Module parseModuleKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
 		this.readNextToken();
 
 		var nameToken = this.token;
-		switch (nameToken.kind)
-		{
-			case Token.Kind.LowerCaseWord:
-			case Token.Kind.UpperCaseWord:
-				break;
-
-			default:
-				throw new Compiler.Error($"Unexpected token after definition: {this.token.toError()}");
-		}
+		//switch (nameToken.kind)
+		//{
+		//	case Token.Kind.LowerCaseWord:
+		//	case Token.Kind.UpperCaseWord: break; // Allow
+		//	default: throw new Compiler.Error($"Unexpected token after definition: {this.token.toError()}");
+		//}
 
 		var existingModule = this.source.scope.modules?.FirstOrDefault(m => m.nameToken.isText(nameToken));
 		if (existingModule != null)
@@ -891,21 +948,19 @@ public struct Parser
 		return module;
 	}
 
-	private TypeDefine parseTypeKeyword(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private TypeDefine parseTypeKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
-		switch (keyToken.kind)
-		{
-			case Token.Kind.StructKeyword:
-			case Token.Kind.AspectKeyword:
-			case Token.Kind.ObjectKeyword:
-			case Token.Kind.EntityKeyword:
-			case Token.Kind.TraitKeyword:
-				break; // Allow
-
-			default:
-				throw new Compiler.Error($"Invalid `type` keyword token: {this.token.toError()}");
-		}
+		//switch (keyToken.kind)
+		//{
+		//	case Token.Kind.StructKeyword:
+		//	case Token.Kind.AspectKeyword:
+		//	case Token.Kind.ObjectKeyword:
+		//	case Token.Kind.EntityKeyword:
+		//	case Token.Kind.TraitKeyword:
+		//	case Token.Kind.EnumKeyword: break; // Allow
+		//	default: throw new Compiler.Error($"Invalid `type` keyword token: {this.token.toError()}");
+		//}
 
 		this.readNextToken();
 
@@ -920,13 +975,16 @@ public struct Parser
 		var typeAttrs = this.tryParseAttributes();
 		//var typeGenerics = this.parseTypeGenerics(); <---------------------------------------------------------------------- TODO!
 		var typeDefine = new TypeDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, null, typeAttrs);
-		var typeDefinition = this.tryParseDefinition(ownModule, typeDefine, ownScope);
+		var typeDefinition = (keyToken.kind == Token.Kind.EnumKeyword) ?
+			this.tryParseEnumDefinition(ownModule, typeDefine, ownScope) :
+			this.tryParseDefinition(ownModule, typeDefine, ownScope);
+		
 		typeDefine.setDefinition(typeDefinition);
 
 		return typeDefine;
 	}
 
-	private FuncDefine parseInitKeyword(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private FuncDefine parseInitKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
 		this.readNextToken();
@@ -942,7 +1000,7 @@ public struct Parser
 		return funcDefine;
 	}
 
-	private FuncDefine parseFuncKeyword(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private FuncDefine parseFuncKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
 		this.readNextToken();
@@ -1093,7 +1151,7 @@ public struct Parser
 
 	// ---
 
-	private Node parseName(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private Node parseName(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		switch (this.token.kind)
 		{
@@ -1215,7 +1273,7 @@ public struct Parser
 
 	// ---
 
-	private IfAction parseIfAction(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private IfAction parseIfAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
 		this.readNextToken();
@@ -1228,7 +1286,7 @@ public struct Parser
 		return ifAction;
 	}
 
-	private ElseAction parseElseAction(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private ElseAction parseElseAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
 		this.readNextToken();
@@ -1244,7 +1302,7 @@ public struct Parser
 		return elseAction;
 	}
 
-	private ForAction parseForAction(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private ForAction parseForAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
 		this.readNextToken();
@@ -1260,7 +1318,7 @@ public struct Parser
 		return forAction;
 	}
 
-	private BreakAction parseBreakAction(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private BreakAction parseBreakAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
 		this.readNextToken();
@@ -1268,7 +1326,7 @@ public struct Parser
 		return new BreakAction(ownModule, ownDefine, ownScope, keyToken);
 	}
 
-	private ReturnAction parseReturnAction(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private ReturnAction parseReturnAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
 		this.readNextToken();
@@ -1279,7 +1337,7 @@ public struct Parser
 
 	// ---
 
-	private UniaryOperator parseUniaryOperator(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope)
+	private UniaryOperator parseUniaryOperator(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var operToken = this.token;
 
@@ -1289,7 +1347,7 @@ public struct Parser
 		return new UniaryOperator(operToken, node);
 	}
 
-	private Operator parseOperator(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Node nodeA)
+	private Operator parseOperator(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node nodeA)
 	{
 		var operToken = this.token;
 

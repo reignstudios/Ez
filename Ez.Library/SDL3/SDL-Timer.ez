@@ -1,0 +1,1 @@
+func delay(ms UInt32) @extern("SDL_Delay")

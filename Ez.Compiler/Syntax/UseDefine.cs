@@ -11,7 +11,7 @@ public class UseDefine : AttributedNode
 	public UseDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
-		Scope? ownScope,
+		CodeScope? ownScope,
 		Token keyToken,
 		Node? definition,
 		List<Attribute>? attributes
@@ -70,7 +70,7 @@ public class UseDefine : AttributedNode
 	{
 		foreach (var package in Compiler.packages)
 		{
-			if (package.definition is Scope packageScope && packageScope.modules != null)
+			if (package.definition is CodeScope packageScope && packageScope.modules != null)
 			{
 				foreach (var module in packageScope.modules)
 				{
@@ -87,7 +87,7 @@ public class UseDefine : AttributedNode
 
 	private KeyDefine? resolveName(Name name, KeyDefine ownDefine)
 	{
-		if (ownDefine.definition is Scope ownScope && ownScope.modules != null)
+		if (ownDefine.definition is CodeScope ownScope && ownScope.modules != null)
 		{
 			foreach (var module in ownScope.modules)
 			{

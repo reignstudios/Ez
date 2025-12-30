@@ -1,0 +1,325 @@
+﻿namespace Ez;
+
+using System;
+using System.Linq;
+using System.Collections.Generic;
+
+public class Module : KeyDefine
+{
+	// These are accumulated defines used by this module which are needed for C output.
+	public bool needsBuild;
+	public Package? ownPackage;
+	public ConfigFile[]? configFiles;
+
+	public List<ExternAttribute>? usedUseExtern;
+	public List<UsedDefine<TypeDefine>>? usedTypeDefines;
+	//public List<TypeDefine>? usedTypeDefines;
+	public List<FuncDefine>? usedFuncDefines;
+	public List<VarDefine>? usedVarDefines;
+
+	public Module(
+		Package? ownPackage,
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		CodeScope? ownScope,
+		Token keyToken,
+		Token? meToken,
+		Token nameToken,
+		List<Token>? genericTokens,
+		List<Attribute>? attributes
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		keyToken,
+		meToken,
+		nameToken,
+		genericTokens,
+		attributes
+	)
+	{
+		this.ownPackage = ownPackage;
+	}
+
+	public void addConfig(ConfigFile configFile)
+	{
+		this.configFiles = (this.configFiles == null) ? [configFile] : this.configFiles.Add(configFile);
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{
+		//Console.Write("  ");
+		//Console.WriteLine(this.textPath());
+
+		base.resolveStructure(this, ownScope, null);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		//Console.Write("  ");
+		//Console.WriteLine(this.textPath());
+
+		base.resolveStatements(this, ownScope, null, caller);
+	}
+
+	// ---
+
+	public void addUsedUseExtern(ExternAttribute externAttr)
+	{
+		if (this.usedUseExtern == null) this.usedUseExtern = new List<ExternAttribute>();
+		//if (this.usedUseExtern.Contains(externAttr)) throw new Compiler.Error("Already have Use extern.");
+		if (this.usedUseExtern.Any(e => e.nameLiteral.token.isText(externAttr.nameLiteral.token))) throw new Compiler.Error("Already have Use extern.");
+
+		this.usedUseExtern.Add(externAttr);
+	}
+
+	public UsedDefine<TypeDefine>? addUsedTypeDefine(TypeDefine typeDefine)
+	{
+		if (this.usedTypeDefines == null) this.usedTypeDefines = new List<UsedDefine<TypeDefine>>();
+
+		var foundTypeDefine = this.usedTypeDefines.Find(x => x.define == typeDefine);
+		if (foundTypeDefine != null) return foundTypeDefine; // Already have it.
+
+		var usedTypeDefine = new UsedDefine<TypeDefine>(typeDefine, null);
+		this.usedTypeDefines.Add(usedTypeDefine);
+
+		// Recursively add all type-define's member types.
+		if (typeDefine.definition is CodeScope typeScope && typeScope.varDefines != null)
+		{
+			foreach (var memberVar in typeScope.varDefines)
+			{
+				if (memberVar.isGlobal()) continue; // Skip globals.
+
+				this.addUsedTypeDefine(memberVar.typeDefine!);
+			}
+		}
+
+		return usedTypeDefine;
+	}
+
+	public void addUsedFuncDefine(FuncDefine funcDefine)
+	{
+		if (this.usedFuncDefines == null) this.usedFuncDefines = new List<FuncDefine>();
+		if (this.usedFuncDefines.Contains(funcDefine)) return; // Already have it.
+
+		this.usedFuncDefines.Add(funcDefine); // NOTE: Parameters and return-types are added in `resolveStatements` pass.
+		this.checkIfNeedsBuild(funcDefine);
+	}
+
+	public void addUsedVarDefine(VarDefine varDefine)
+	{
+		if (this.usedVarDefines == null) this.usedVarDefines = new List<VarDefine>();
+		if (this.usedVarDefines.Contains(varDefine)) return; // Already have it.
+
+		this.usedVarDefines.Add(varDefine);
+
+		this.addUsedTypeDefine(varDefine.typeDefine!);
+		this.checkIfNeedsBuild(varDefine.typeDefine!);
+	}
+
+	private void checkIfNeedsBuild(AttributedNode attrNode)
+	{
+		var attrModule = attrNode.ownModule;
+		if (attrModule == null) return; // Package level.
+		if (attrModule.needsBuild) return; // Already flagged.
+
+		// Only flag from main package.
+		if (this.ownPackage != Compiler.mainPackage) return;
+
+		// Only flag if node isn't an extern.
+		if (!attrNode.hasAttribute<ExternAttribute>())
+		{
+			attrModule.needsBuild = true;
+		}
+	}
+
+	// ---
+
+	public string textPath(char separator = '.')
+	{
+		var result = "";
+
+		void writeFrom(ref string result, KeyDefine d)
+		{
+			if (d.ownDefine != null && d.ownDefine is not Package)
+			{
+				writeFrom(ref result, d.ownDefine);
+				result += separator;
+			}
+
+			result += d.nameToken.toText();
+		}
+
+		if (this.ownDefine != null && this.ownDefine is not Package)
+		{
+			writeFrom(ref result, this.ownDefine);
+			result += separator;
+		}
+
+		result += this.nameToken.toText();
+		return result;
+	}
+
+	// ---
+
+	private static void printSortComparison(TypeDefine a, TypeDefine b, VarDefine? bInA, VarDefine? aInB)
+	{
+		Console.Write("SORT - ");
+		a.nameToken.write();
+		Console.Write(" vs ");
+		b.nameToken.write();
+		Console.Write(" -- ");
+		Console.Write(bInA != null);
+		Console.Write(" : ");
+		Console.Write(aInB != null);
+		Console.WriteLine();
+	}
+
+	private static bool varIsLocalOfType(VarDefine v, TypeDefine t)
+	{
+		if (v.meToken == null) return false;
+
+		//if (v.typeNode == null) return false;
+		if (v.typeName!.isPointerWhenMember()) return false;
+
+		// Check type define and pointer marks.
+		var typeDefine = v.typeDefine;
+		if (typeDefine == null) throw new Compiler.Error($"Failed to check VarDefine is local type: TypeName is null - {v.nameToken.toError()}");
+		if (typeDefine.isPointerWhenMember()) return false;
+
+		var typeName = typeDefine.typeName;
+		if (typeName!.define != t) return false;
+		//if (typeName.typeMarkToken != null) return false;
+
+		return true;
+	}
+
+	public void sortUsed_Quick()
+	{
+		if (this.usedTypeDefines == null) return;
+
+		// NOTE: This version has a BUG because List.Sort() is a QuickSort algo and
+		// therefor will NOT always compare every item in the list to every other (instead
+		// assuming that `C < A` if `B < A` and `C < B` which allows it to skip numeric items).
+
+		this.usedTypeDefines.Sort((a, b) =>
+		{
+			var aType = a.define;
+			var bType = b.define;
+
+			var aScope = aType.definition as CodeScope;
+			var bScope = bType.definition as CodeScope;
+
+			if (aScope == null) return 0; // TODO: Report error.
+			if (bScope == null) return 0; // TODO: Report error.
+
+			if (aScope.varDefines == null) return 0;
+			if (bScope.varDefines == null) return 0;
+
+			var bInA = aScope.varDefines.Find(v => varIsLocalOfType(v, bType));
+			var aInB = bScope.varDefines.Find(v => varIsLocalOfType(v, aType));
+
+			//printSortComparison(aType, bType, bInA, aInB);
+
+			//if (aInB == null && bInA != null) return 1;
+			//if (aInB != null && bInA == null) return -1;
+			//return 0;
+
+			if (bInA != null) return 1;
+			if (aInB != null) return -1;
+			return 0;
+		});
+	}
+
+	public void sortUsed_Insertion()
+	{
+		if (this.usedTypeDefines == null) return;
+
+		for (int i = 1; i < this.usedTypeDefines.Count; i++)
+		{
+			int j = i - 1;
+
+			var a = this.usedTypeDefines[i];
+			var aType = a.define;
+			var aScope = aType.definition as CodeScope;
+			if (aScope == null) continue; // TODO: Report error.
+			if (aScope.varDefines == null) continue;
+
+			while (j >= 0)
+			{
+				var b = this.usedTypeDefines[j];
+				var bType = b.define;
+				var bScope = bType.definition as CodeScope;
+				if (bScope == null) continue; // TODO: Report error.
+				if (bScope.varDefines == null) continue;
+
+				var bInA = aScope.varDefines.Find(v => varIsLocalOfType(v, bType));
+				var aInB = bScope.varDefines.Find(v => varIsLocalOfType(v, aType));
+
+				//printSortComparison(aType, bType, bInA, aInB);
+
+				if (bInA != null) break;
+				//if (aInB != null) break;
+
+				this.usedTypeDefines[j + 1] = b;
+				j--;
+			}
+
+			this.usedTypeDefines[j + 1] = a;
+		}
+	}
+
+	public void sortUsed_Bubble()
+	{
+		if (this.usedTypeDefines == null) return;
+
+		int n = this.usedTypeDefines.Count;
+
+		for (int i = 0; i < n; i++)
+		{
+			for (int j = 0; j < n; j++)
+			{
+				if (i == j) continue; // Skip self-comparison.
+
+				var a = this.usedTypeDefines[i];
+				var b = this.usedTypeDefines[j];
+
+				var aType = a.define;
+				var bType = b.define;
+
+				var aScope = aType.definition as CodeScope;
+				var bScope = bType.definition as CodeScope;
+
+				if (aScope == null) continue; // TODO: Report error.
+				if (bScope == null) continue; // TODO: Report error.
+
+				if (aScope.varDefines == null) continue;
+				if (bScope.varDefines == null) continue;
+
+				var bInA = aScope.varDefines.Find(v => varIsLocalOfType(v, bType));
+				var aInB = bScope.varDefines.Find(v => varIsLocalOfType(v, aType));
+
+				//printSortComparison(aType, bType, bInA, aInB);
+
+				if (bInA != null) // B in A
+				{
+					if (j > i) // Swap B is after A (j > i).
+					{
+						this.usedTypeDefines[i] = b;
+						this.usedTypeDefines[j] = a;
+						//break;
+					}
+				}
+				//else if (aInB != null) // A in B
+				//{
+				//	if (j < i) // Swap if A is after B (j < i).
+				//	{
+				//		this.usedTypeDefines[i] = b;
+				//		this.usedTypeDefines[j] = a;
+				//		//break;
+				//	}
+				//}
+			}
+		}
+	}
+}

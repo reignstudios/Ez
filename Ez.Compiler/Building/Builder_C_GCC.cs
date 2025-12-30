@@ -80,24 +80,24 @@ public static class Builder_C_GCC
 
 		foreach (var configFile in module.configFiles)
 		{
-			var moduleCIncludePaths = configFile.getValueList("C", "IncludePaths");
-			if (moduleCIncludePaths != null)
-			{
-				foreach (var includePath in moduleCIncludePaths)
-				{
-					configArgs += $" -I{includePath}";
-				}
-			}
-		}
-
-		foreach (var configFile in module.configFiles)
-		{
 			var moduleCIncludeExtras = configFile.getValueList("C", "IncludeExtras");
 			if (moduleCIncludeExtras != null)
 			{
 				foreach (var includeExtra in moduleCIncludeExtras)
 				{
 					configArgs += $" {includeExtra}";
+				}
+			}
+		}
+
+		foreach (var configFile in module.configFiles)
+		{
+			var moduleCIncludePaths = configFile.getValueList("C", "IncludePaths");
+			if (moduleCIncludePaths != null)
+			{
+				foreach (var includePath in moduleCIncludePaths)
+				{
+					configArgs += $" -I{includePath}";
 				}
 			}
 		}
@@ -112,6 +112,18 @@ public static class Builder_C_GCC
 		foreach (var module in modules)
 		{
 			if (module.configFiles == null) continue;
+
+			foreach (var configFile in module.configFiles)
+			{
+				var moduleCLibraryExtras = configFile.getValueList("C", "LibraryExtras");
+				if (moduleCLibraryExtras != null)
+				{
+					foreach (var libraryExtra in moduleCLibraryExtras)
+					{
+						configArgs += $" {libraryExtra}";
+					}
+				}
+			}
 
 			foreach (var configFile in module.configFiles)
 			{
@@ -133,18 +145,6 @@ public static class Builder_C_GCC
 					foreach (var libraryName in moduleCLibraryNames)
 					{
 						configArgs += $" -l{libraryName}";
-					}
-				}
-			}
-
-			foreach (var configFile in module.configFiles)
-			{
-				var moduleCLibraryExtras = configFile.getValueList("C", "LibraryExtras");
-				if (moduleCLibraryExtras != null)
-				{
-					foreach (var libraryExtra in moduleCLibraryExtras)
-					{
-						configArgs += $" {libraryExtra}";
 					}
 				}
 			}
@@ -191,7 +191,7 @@ public static class Builder_C_GCC
 					CreateNoWindow = true // Don't show command window.
 				};
 
-				Console.WriteLine($"GCC BUILD ARGUMENTS: {process.StartInfo.Arguments}");
+				//lock (ConsoleLock) Console.WriteLine($"GCC BUILD ARGUMENTS: {process.StartInfo.Arguments}");
 
 				// Event handlers for output (async reading).
 				process.OutputDataReceived += (sender, e) =>
@@ -253,7 +253,7 @@ public static class Builder_C_GCC
 					CreateNoWindow = true // Don't show command window.
 				};
 
-				Console.WriteLine($"GCC LINK ARGUMENTS: {process.StartInfo.Arguments}");
+				//lock (ConsoleLock) Console.WriteLine($"GCC LINK ARGUMENTS: {process.StartInfo.Arguments}");
 
 				// Event handlers for output (async reading).
 				process.OutputDataReceived += (sender, e) =>

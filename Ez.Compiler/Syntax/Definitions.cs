@@ -1,9 +1,8 @@
 ﻿namespace Ez;
 
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using static Ez.Builder;
+using System.Reflection.Metadata;
 
 // ---
 
@@ -35,21 +34,32 @@ public class Assignment : Definition
 	}
 }
 
-public class Scope : Definition
+public abstract class Scope : Definition
 {
 	public ScopedNode? owner; // !
-
 	public List<Node> nodes;
-	public List<Module>? modules; // [!]
-	public List<TypeDefine>? typeDefines; // [!]
-	public List<FuncDefine>? funcDefines; // [!]
-	public List<VarDefine>? varDefines; // [!]
-	public List<UseDefine>? useDefines; // [!]
 
 	public Scope()
 	{
 		this.nodes = new List<Node>();
 	}
+}
+
+public class CodeScope : Scope
+{
+	public Module[]? modules; // [!]
+	public TypeDefine[]? typeDefines; // [!]
+	public FuncDefine[]? funcDefines; // [!]
+	public VarDefine[]? varDefines; // [!]
+	public UseDefine[]? useDefines; // [!]
+	//public List<Module>? modules; // [!]
+	//public List<TypeDefine>? typeDefines; // [!]
+	//public List<FuncDefine>? funcDefines; // [!]
+	//public List<VarDefine>? varDefines; // [!]
+	//public List<UseDefine>? useDefines; // [!]
+
+	public CodeScope() : base()
+	{ }
 
 	// ---
 
@@ -58,40 +68,50 @@ public class Scope : Definition
 		this.nodes.Add(node);
 
 		if (node is Module module) this.addModule(module);
-		else if (node is TypeDefine typeDefine) this.addTypeDefine(typeDefine);
-		else if (node is FuncDefine funcDefine) this.addFuncDefine(funcDefine);
-		else if (node is VarDefine varDefine) this.addVarDefine(varDefine);
-		else if (node is UseDefine useDefine) this.addUseDefine(useDefine);
+		else if (node is TypeDefine typeDef) this.addTypeDefine(typeDef);
+		else if (node is FuncDefine funcDef) this.addFuncDefine(funcDef);
+		else if (node is VarDefine varDef) this.addVarDefine(varDef);
+		else if (node is UseDefine useDef) this.addUseDefine(useDef);
+		//if (node is Module module) this.addModule(module);
+		//else if (node is TypeDefine typeDefine) this.addTypeDefine(typeDefine);
+		//else if (node is FuncDefine funcDefine) this.addFuncDefine(funcDefine);
+		//else if (node is VarDefine varDefine) this.addVarDefine(varDefine);
+		//else if (node is UseDefine useDefine) this.addUseDefine(useDefine);
 	}
 
 	private void addModule(Module module)
 	{
-		if (this.modules == null) this.modules = new List<Module>();
-		this.modules.Add(module);
+		//if (this.modules == null) this.modules = new List<Module>();
+		//this.modules.Add(module);
+		this.modules = (this.modules == null) ? [module] : this.modules.Add(module);
 	}
 
 	private void addTypeDefine(TypeDefine typeDef)
 	{
-		if (this.typeDefines == null) this.typeDefines = new List<TypeDefine>();
-		this.typeDefines.Add(typeDef);
+		//if (this.typeDefines == null) this.typeDefines = new List<TypeDefine>();
+		//this.typeDefines.Add(typeDef);
+		this.typeDefines = (this.typeDefines == null) ? [typeDef] : this.typeDefines.Add(typeDef);
 	}
 
 	private void addFuncDefine(FuncDefine funcDef)
 	{
-		if (this.funcDefines == null) this.funcDefines = new List<FuncDefine>();
-		this.funcDefines.Add(funcDef);
+		//if (this.funcDefines == null) this.funcDefines = new List<FuncDefine>();
+		//this.funcDefines.Add(funcDef);
+		this.funcDefines = (this.funcDefines == null) ? [funcDef] : this.funcDefines.Add(funcDef);
 	}
 
 	private void addVarDefine(VarDefine varDef)
 	{
-		if (this.varDefines == null) this.varDefines = new List<VarDefine>();
-		this.varDefines.Add(varDef);
+		//if (this.varDefines == null) this.varDefines = new List<VarDefine>();
+		//this.varDefines.Add(varDef);
+		this.varDefines = (this.varDefines == null) ? [varDef] : this.varDefines.Add(varDef);
 	}
 
 	private void addUseDefine(UseDefine useDef)
 	{
-		if (this.useDefines == null) this.useDefines = new List<UseDefine>();
-		this.useDefines.Add(useDef);
+		//if (this.useDefines == null) this.useDefines = new List<UseDefine>();
+		//this.useDefines.Add(useDef);
+		this.useDefines = (this.useDefines == null) ? [useDef] : this.useDefines.Add(useDef);
 	}
 
 	// ---
@@ -110,15 +130,16 @@ public class Scope : Definition
 		{
 			return typeDefine;
 		}
-		//else// if (this.ownScope == null)
-		//{
-		//	Console.WriteLine(" <--- WTF");
-		//	if (this.owner is NamedDefine nd) nd.nameToken.write();
-		//}
 
-		// Recurse upward if not found here.
-		//return this.ownScope?.findMeDefine();
-		return this.owner?.ownScope?.findMeDefine();
+		var ownerScope = this.owner?.ownScope;
+		if (ownerScope == null) return null;
+
+		if (ownerScope is CodeScope ownerCodeScope)
+		{
+			return ownerCodeScope.findMeDefine();
+		}
+
+		return null;
 	}
 
 	public Module findModule(string moduleName)
@@ -258,9 +279,6 @@ public class Scope : Definition
 
 	public NamedDefine? findNameDefine(Token nameToken, bool isGlobal, Call? caller)
 	{
-		NamedDefine? result = null;
-		//var isGlobal = (context == null || context is TypeName);
-
 		// Modules
 		if (this.modules != null)
 		{
@@ -268,27 +286,40 @@ public class Scope : Definition
 			{
 				if (module.nameToken.isText(nameToken))
 				{
-					result = module;
-					break;
+					return module;
 				}
 			}
 		}
 
 		// Types
-		if (result == null && this.typeDefines != null)
+		if (this.typeDefines != null)
 		{
 			foreach (var typeDefine in this.typeDefines)
 			{
 				if (typeDefine.nameToken.isText(nameToken))
 				{
-					result = typeDefine;
-					break;
+					return typeDefine;
+				}
+
+				// Enums
+				if (typeDefine.keyToken.kind == Token.Kind.EnumKeyword)
+				{
+					var enumScope = typeDefine.definition as EnumScope;
+					var enumValues = enumScope!.valueDefines;
+					foreach (var valueDef in enumValues!)
+					{
+						if (valueDef.nameToken.isText(nameToken))
+						{
+							throw new System.Exception(valueDef.nameToken.toError());
+							return valueDef;
+						}
+					}
 				}
 			}
 		}
 
 		// Functions
-		if (result == null && this.funcDefines != null && caller != null)
+		if (this.funcDefines != null && caller != null)
 		{
 			foreach (var funcDefine in this.funcDefines)
 			{
@@ -301,62 +332,62 @@ public class Scope : Definition
 				// Ensure function and call have matching parameters.
 				if (funcDefine.hasMatchingParameters(caller))
 				{
-					result = funcDefine;
-					break;
+					return funcDefine;
 				}
 			}
 		}
 
 		// Variables
-		if (result == null && this.varDefines != null)
+		if (this.varDefines != null)
 		{
 			foreach (var varDefine in this.varDefines)
 			{
 				if (varDefine.nameToken.isText(nameToken))
 				{
-					result = varDefine;
-					break;
+					return varDefine;
 				}
 			}
 		}
 
 		// Parameters
-		if (result == null && this.owner is FuncDefine funcOwner && funcOwner.parameters != null)
+		if (this.owner is FuncDefine funcOwner && funcOwner.parameters != null)
 		{
 			foreach (var parameter in funcOwner.parameters)
 			{
 				if (parameter.nameToken.isText(nameToken))
 				{
-					result = parameter;
-					break;
+					return parameter;
 				}
 			}
 		}
 
 		// Used Defines
-		if (result == null && this.useDefines != null)
+		if (this.useDefines != null)
 		{
 			foreach (var useDefine in this.useDefines)
 			{
-				if (useDefine.define != null && useDefine.define.definition is Scope useScope)
+				if (useDefine.define != null && useDefine.define.definition is CodeScope useScope)
 				{
-					result = useScope.findNameDefine(nameToken, isGlobal, caller);
-					if (result != null) break;
+					var result = useScope.findNameDefine(nameToken, isGlobal, caller);
+					if (result != null) return result;
 				}
 			}
 		}
 
 		// Recurse upward if not found here.
-		if (result == null && isGlobal)
+		if (isGlobal)
 		{
-			if (this.owner == null) return result;
-			if (this.owner is Package) return result;
-			if (this.owner.ownScope == null) return result;
-			//return this.scope.findNameDefine(name, lookUp);
-			return this.owner.ownScope.findNameDefine(nameToken, isGlobal, caller);
+			if (this.owner == null) return null;
+			if (this.owner is Package) return null;
+
+			var ownerScope = this.owner.ownScope;
+			if (ownerScope == null) return null;
+
+			if (ownerScope is EnumScope ownerEnumScope) return ownerEnumScope.findNameDefine(nameToken);
+			if (ownerScope is CodeScope ownerCodeScope) return ownerCodeScope.findNameDefine(nameToken, isGlobal, caller);
 		}
 
-		return result;
+		return null;
 	}
 
 	// ---
@@ -419,7 +450,57 @@ public class Scope : Definition
 	}
 }
 
-public class LocalScope : Scope
+public class EnumScope : Scope
+{
+	public Token openToken;
+	public Token closeToken;
+	public EnumValueDefine[]? valueDefines;
+
+	public EnumScope() : base()
+	{ }
+
+	public void addValueDefine(EnumValueDefine valueDef)
+	{
+		this.nodes.Add(valueDef);
+		this.valueDefines = (this.valueDefines == null) ? [valueDef] : this.valueDefines.Add(valueDef);
+	}
+
+	public NamedDefine? findNameDefine(Token nameToken)
+	{
+		if (this.valueDefines != null)
+		{
+			foreach (var value in this.valueDefines)
+			{
+				if (value.nameToken.isText(nameToken))
+				{
+					return value;
+				}
+			}
+		}
+
+		return null;
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope)
+	{
+		// NOTE: Pass in self as scope instead of incoming parameter.
+		foreach (var node in this.nodes)
+		{
+			node.resolveStructure(ownModule, this, null);
+		}
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope)
+	{
+		// NOTE: Pass in self as scope instead of incoming parameter.
+		foreach (var node in this.nodes)
+		{
+			node.resolveStatements(ownModule, this, null, null);
+		}
+	}
+}
+
+public class LocalScope : CodeScope
 {
 	public Token openToken;
 	public Token closeToken;
@@ -431,7 +512,7 @@ public class LocalScope : Scope
 	}
 }
 
-public class SourceScope : Scope
+public class SourceScope : CodeScope
 {
 	public List<SourceFile> sourceFiles;
 

@@ -1,0 +1,170 @@
+﻿namespace Ez;
+
+using System.Collections.Generic;
+
+public abstract class DataDefine : NamedDefine
+{
+	public Node? typeNode;
+	public Assignment? assignment;
+
+	public DataDefine(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token? meToken,
+		Token nameToken,
+		Node? typeNode,
+		List<Token>? genericTokens,
+		List<Attribute>? attributes,
+		Assignment? assignment
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		meToken,
+		nameToken,
+		genericTokens,
+		attributes)
+	{
+		this.typeNode = typeNode;
+		this.assignment = assignment;
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{
+		if (this.typeNode != null)
+		{
+			this.typeNode.resolveStructure(ownModule, ownScope, null);
+
+			this.typeName = this.typeNode.getTypeName();
+			this.typeDefine = this.typeName!.getTypeDefine();
+		}
+
+		if (this.assignment != null)
+		{
+			this.assignment.resolveStructure(ownModule, ownScope);
+		}
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		if (this.typeNode != null)
+		{
+			this.typeNode.resolveStatements(ownModule, ownScope, null, caller);
+		}
+
+		if (this.assignment != null)
+		{
+			this.assignment.resolveStatements(ownModule, ownScope);
+
+			// Lookup type name and define from assignment if it's not explictly provided.
+			if (this.typeName == null)
+			{
+				this.typeName = this.assignment.node.getTypeName();
+				if (this.typeName == null) throw new Compiler.Error("Failed to get TypeName of DataDefine assignment.");
+			}
+
+			if (this.typeDefine == null)
+			{
+				this.typeDefine = this.assignment.node.getTypeDefine();
+				if (this.typeDefine == null) throw new Compiler.Error("Failed to get TypeDefine of DataDefine assignment.");
+			}
+		}
+	}
+
+	public override bool hasMemoryAddress() { return true; }
+}
+
+public class VarDefine : DataDefine
+{
+	public Token keyToken;
+
+	public VarDefine(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token keyToken,
+		Token? meToken,
+		Token nameToken,
+		Node? typeNode,
+		List<Token>? genericTokens,
+		List<Attribute>? attributes,
+		Assignment? assignment
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		meToken,
+		nameToken,
+		typeNode,
+		genericTokens,
+		attributes,
+		assignment
+	)
+	{
+		this.keyToken = keyToken;
+	}
+}
+
+public class Parameter : DataDefine
+{
+	public Parameter(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token? meToken,
+		Token nameToken,
+		Node? typeNode,
+		List<Token>? genericTokens,
+		List<Attribute>? attributes,
+		Assignment? assignment
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		meToken,
+		nameToken,
+		typeNode,
+		genericTokens,
+		attributes,
+		assignment
+	)
+	{ }
+}
+
+// ---
+
+public class EnumValueDefine : VarDefine
+{
+	public EnumValueDefine(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token nameToken,
+		List<Attribute>? attributes
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		new Token(),
+		null,
+		nameToken,
+		null,
+		null,
+		attributes,
+		null
+	)
+	{ }
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{
+		this.typeDefine = this.ownDefine as TypeDefine;
+		if (this.typeDefine == null) throw new Compiler.Error($"Failed to resolve EnumValueDefine: Onwer is not a TypeDefine - {this.nameToken.toError()}");
+
+		this.typeName = this.typeDefine.getTypeName();
+		if (this.typeName == null) throw new Compiler.Error($"Failed to resolve EnumValueDefine: TypeName is null - {this.nameToken.toError()}");
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{ }
+}

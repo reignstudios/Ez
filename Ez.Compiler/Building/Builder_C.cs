@@ -86,7 +86,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				// Write C main function.
 				if (module == Compiler.mainModule)
 				{
-					if (module.definition is Scope mScope && mScope.funcDefines != null)
+					if (module.definition is CodeScope mScope && mScope.funcDefines != null)
 					{
 						FuncDefine? mainFunc = null;
 						foreach (var funcDef in mScope.funcDefines)
@@ -149,8 +149,10 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	// ---
 
-	private void writeGenericsPath(StreamWriter writer, UsedGenerics usedGenerics)
+	private void writeGenericsPath(StreamWriter writer, UsedGenerics? usedGenerics)
 	{
+		if (usedGenerics == null) return;
+
 		//writer.Write('_');
 		foreach (var typeDef in usedGenerics.typeDefines)
 		{
@@ -278,7 +280,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 	public override void writeDefinition(StreamWriter writer, Definition definition, NamedDefine namedDefine, Context context, int tabCount)
 	{
 		if (definition is Assignment assignment) this.writeAssignment(writer, assignment, namedDefine);
-		else if (definition is Scope scope) this.writeScope(writer, scope, context, tabCount);
+		else if (definition is EnumScope enumScope) this.writeScope(writer, enumScope, context, tabCount);
+		else if (definition is CodeScope codeScope) this.writeScope(writer, codeScope, context, tabCount);
 	}
 
 	public override void writeAssignment(StreamWriter writer, Assignment assignment, NamedDefine define)
@@ -402,66 +405,93 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	private void writeTypeStart(StreamWriter writer, TypeDefine typeDefine)
 	{
-		writer.Write("struct ");
+		if (typeDefine.keyToken.kind == Token.Kind.EnumKeyword)
+		{
+			writer.Write("enum ");
+		}
+		else
+		{
+			writer.Write("struct ");
+		}
+
 		this.writePath(writer, typeDefine);
 	}
 
 	private void writeTypeDefinition(StreamWriter writer, UsedDefine<TypeDefine> usedType, UsedGenerics? usedGenerics)
 	{
 		var typeDefine = usedType.define;
-		if (typeDefine.definition is Scope typeScope)
+		if (typeDefine.definition is EnumScope enumScope)
 		{
 			this.writeTypeStart(writer, typeDefine);
-			if (usedGenerics != null) this.writeGenericsPath(writer, usedGenerics);
-
-			//if (typeDefine.typeNode != null)
-			//{
-			//	writer.Write(' ');
-			//	this.writeTypeNode(writer, typeDef.typeNode);
-			//}
-
-			this.writeTypeDefineVars(writer, typeScope, 0);
+			this.writeEnumDefineValues(writer, enumScope, 0);
+		}
+		else if (typeDefine.definition is CodeScope codeScope)
+		{
+			this.writeTypeStart(writer, typeDefine);
+			this.writeGenericsPath(writer, usedGenerics);
+			this.writeTypeDefineVars(writer, codeScope, 0);
 		}
 	}
 
 	public override void writeTypeDefine(StreamWriter writer, TypeDefine typeDefine, int tabCount)
 	{
-		if (typeDefine.definition is Scope typeScope)
+		if (typeDefine.definition is EnumScope enumScope)
+		{
+			// TODO: Hand extention function declarations here eventually..
+		}
+		else if (typeDefine.definition is CodeScope codeScope)
 		{
 			this.writeKeyDefineComment(writer, typeDefine); // Header comment.
-			this.writeTypeDefineGlobalVars(writer, typeScope, tabCount);
-			this.writeScopeFuncDefines(writer, typeScope, tabCount); // NOTE: We'll only write types into headers.
+			this.writeTypeDefineGlobalVars(writer, codeScope, tabCount);
+			this.writeScopeFuncDefines(writer, codeScope, tabCount); // NOTE: We'll only write types into headers.
 		}
 	}
 
-	private void writeTypeDefineVars(StreamWriter writer, Scope scope, int tabCount)
+	private void writeEnumDefineValues(StreamWriter writer, EnumScope enumScope, int tabCount)
 	{
+		if (enumScope.valueDefines == null) throw new Compiler.Error($"Failed to write EnumDefine values: No values");
+
 		writer.Write(" {");
-		
-		if (scope.varDefines != null)
+
+		tabCount++;
+		foreach (var valueDefine in enumScope.valueDefines)
 		{
-			tabCount++;
-			foreach (var varDefine in scope.varDefines)
-			{
-				if (varDefine.meToken == null) continue;
-
-				writer.WriteLine();
-				this.writeTabs(writer, tabCount);
-				this.writeNode(writer, varDefine, Context.Member, tabCount);
-				writer.Write(';');
-			}
-
 			writer.WriteLine();
+			this.writeTabs(writer, tabCount);
+			this.writePath(writer, valueDefine);
+			writer.Write(',');
 		}
 
+		writer.WriteLine();
 		writer.WriteLine("};");
 	}
 
-	private void writeTypeDefineGlobalVars(StreamWriter writer, Scope scope, int tabCount)
+	private void writeTypeDefineVars(StreamWriter writer, CodeScope codeScope, int tabCount)
 	{
-		if (scope.varDefines == null) return;
+		if (codeScope.varDefines == null) throw new Compiler.Error($"Failed to write TypeDefine variables: No variables");
 
-		foreach (var varDefine in scope.varDefines)
+		writer.Write(" {");
+		
+		tabCount++;
+		foreach (var varDefine in codeScope.varDefines)
+		{
+			if (varDefine.meToken == null) continue;
+
+			writer.WriteLine();
+			this.writeTabs(writer, tabCount);
+			this.writeNode(writer, varDefine, Context.Member, tabCount);
+			writer.Write(';');
+		}
+
+		writer.WriteLine();
+		writer.WriteLine("};");
+	}
+
+	private void writeTypeDefineGlobalVars(StreamWriter writer, CodeScope codeScope, int tabCount)
+	{
+		if (codeScope.varDefines == null) return;
+
+		foreach (var varDefine in codeScope.varDefines)
 		{
 			if (varDefine.meToken != null) continue;
 
@@ -733,18 +763,25 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			writer.Write('_');
 			this.writeToken(writer, name.define.nameToken);
 		}
+		else if (name.define is EnumValueDefine enumValueDef)
+		{
+			throw new Exception(enumValueDef.nameToken.toError());
+			this.writePath(writer, enumValueDef);
+		}
 		else if (name.define is FuncDefine nameFuncDefine)
 		{
 			this.writePath(writer, nameFuncDefine);
 		}
 		else if (name.define is KeyDefine nameKeyDefine && nameKeyDefine.meToken == null)
 		{
-			if (!nameOnly && name.define is TypeDefine)
+			if (!nameOnly && name.define is TypeDefine nameTypeDef)
 			{
-				writer.Write("struct ");
+				this.writeTypeStart(writer, nameTypeDef);
 			}
-
-			this.writePath(writer, nameKeyDefine);
+			else
+			{
+				this.writePath(writer, nameKeyDefine);
+			}
 		}
 		else
 		{

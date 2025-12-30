@@ -195,7 +195,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		}
 	}
 
-	public void writeScopeTypeDefines(StreamWriter writer, Scope ownScope, int tabCount)
+	public void writeScopeTypeDefines(StreamWriter writer, CodeScope ownScope, int tabCount)
 	{
 		if (ownScope.typeDefines == null) return;
 
@@ -207,7 +207,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		}
 	}
 
-	public void writeScopeFuncDefines(StreamWriter writer, Scope ownScope, int tabCount)
+	public void writeScopeFuncDefines(StreamWriter writer, CodeScope ownScope, int tabCount)
 	{
 		if (ownScope.funcDefines == null) return;
 

@@ -78,7 +78,9 @@ public abstract class Node
 			// Modules and Types.
 			if (name.define is KeyDefine nameKeyDefine)
 			{
-				if (nameKeyDefine.definition is Scope nameKeyScope) return nameKeyScope;
+				if (nameKeyDefine.definition is EnumScope nameKeyEnumScope) return nameKeyEnumScope;
+				if (nameKeyDefine.definition is CodeScope nameKeyCodeScope) return nameKeyCodeScope;
+
 				throw new Compiler.Error($"Failed to get Name define's scope: KeyDefine has no Scope - {name.token.toError()}");
 			}
 
@@ -86,25 +88,25 @@ public abstract class Node
 			var typeName = name.getTypeName();
 			if (typeName == null) throw new Compiler.Error($"Failed to get Name define's scope: TypeName is null - {name.token.toError()}");
 			if (typeName.define is not KeyDefine keyTypedDefine) throw new Compiler.Error($"Failed to get Name define's scope: TypeName define is not KeyDefine - {name.token.toError()}");
-			if (keyTypedDefine.definition is not Scope keyTypedScope) throw new Compiler.Error($"Failed to get Name define's scope: TypeName define has no Scope - {name.token.toError()}");
 
-			return keyTypedScope;
+			if (keyTypedDefine.definition is EnumScope keyTypedEnumScope) return keyTypedEnumScope;
+			if (keyTypedDefine.definition is CodeScope keyTypedCodeScope) return keyTypedCodeScope;
+
+			throw new Compiler.Error($"Failed to get Name define's scope: TypeName define has no Scope - {name.token.toError()}");
 		}
-
-		if (this is Bracket bracket) { return bracket.node.findScope(); }
-		if (this is Parentheses paren) { return paren.node.findScope(); }
-		if (this is UniaryOperator uoper) { return uoper.node.findScope(); }
 
 		if (this is KeyDefine keyDef)
 		{
-			if (keyDef.definition is Scope keyScope) return keyScope;
+			if (keyDef.definition is EnumScope keyEnumScope) return keyEnumScope;
+			if (keyDef.definition is CodeScope keyCodeScope) return keyCodeScope;
 
 			throw new Compiler.Error("Failed to find node scope - KeyDefine's definition is not a Scope.");
 		}
 
 		if (this is DataDefine dataDef)
 		{
-			if (dataDef.typeDefine!.definition is Scope typeScope) return typeScope;
+			if (dataDef.typeDefine!.definition is EnumScope typeEnumScope) return typeEnumScope;
+			if (dataDef.typeDefine!.definition is CodeScope typeCodeScope) return typeCodeScope;
 
 			throw new Compiler.Error("Failed to find node scope - TypeDefine's definition is not a Scope.");
 		}
@@ -118,6 +120,10 @@ public abstract class Node
 
 			return oper.funcDefine!.typeDefine!.findScope();
 		}
+
+		if (this is Bracket bracket) { return bracket.node.findScope(); }
+		if (this is Parentheses paren) { return paren.node.findScope(); }
+		if (this is UniaryOperator uoper) { return uoper.node.findScope(); }
 
 		throw new Compiler.Error("Failed to find node scope.");
 	}

@@ -17,14 +17,14 @@ struct Context
 
 # ---
 
-func setup(context Context*, windowFlags SDL.WindowFlags) Bool
+func setup(context Context*, w Int, h Int, flags SDL.WindowFlags) Bool
 {
 	if SDL.initialize(SDL.iNIT_VIDEO) == false {
 		#SDL.log("Failed to initialize SDL: %s", SDL.getError())
 		return false
 	}
 
-	context.window = SDL.createWindow(context.name, 640, 480, windowFlags)
+	context.window = SDL.createWindow(context.name, w, h, flags)
 	if context.window == nil {
 		#SDL.log("CreateWindow failed: %s", SDL.getError())
 		return false
@@ -89,28 +89,29 @@ func cleanup(context Context*)
 func main() 
 {
 	var context = Context("ClearScreen")
-	if setup(context, SDL.wINDOW_RESIZABLE) != true {
+	if setup(context, 1280, 720, SDL.wINDOW_RESIZABLE) != true {
 		IO.print("Setup failed.")
 		#return
 	}
 
-	SDL.log("SDL3 Starting!")
+	#SDL.log("SDL3 Starting!")
+	#SDL.delay(3000)
 
-	# var quit Bool = false
-	# for {
-	# 	var evt SDL.Event
-	# 	for SDL.pollEvent(evt) {
-	# 		if evt.type == SDL.EVENT_QUIT {
-	# 			quit = true
-	# 		}
-	# 	}
+	var quit Bool = false
+	for {
+		var evt SDL.Event
+		for SDL.pollEvent(evt) {
+			if evt.type == SDL.EventType.qUIT {
+				quit = true
+			}
+		}
 
-	# 	if quit != false {
-	# 		break
-	# 	}
+		if quit != false {
+			break
+		}
 
-	# 	render(context)
-	# }
+		#render(context)
+	}
 	
 	cleanup(context)
 }

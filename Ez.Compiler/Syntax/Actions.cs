@@ -11,7 +11,7 @@ public abstract class KeyAction : ScopedNode
 	public KeyAction(
 		Module? ownModule,
 		KeyDefine? ownDefine,
-		Scope? ownScope,
+		CodeScope? ownScope,
 		Token keyToken
 	) : base(
 		ownModule,
@@ -29,7 +29,7 @@ public class BreakAction : KeyAction
 	public BreakAction(
 		Module? ownModule,
 		KeyDefine? ownDefine,
-		Scope? ownScope,
+		CodeScope? ownScope,
 		Token keyToken
 	) : base(
 		ownModule,
@@ -51,7 +51,7 @@ public class ReturnAction : KeyAction
 	public ReturnAction(
 		Module? ownModule,
 		KeyDefine? ownDefine,
-		Scope? ownScope,
+		CodeScope? ownScope,
 		Token keyToken,
 		Node? result
 	) : base(
@@ -84,7 +84,7 @@ public abstract class BranchAction : KeyAction
 	public BranchAction(
 		Module? ownModule,
 		KeyDefine? ownDefine,
-		Scope? ownScope,
+		CodeScope? ownScope,
 		Token keyToken,
 		Node? condition,
 		LocalScope definition
@@ -116,7 +116,7 @@ public class IfAction : BranchAction
 	public IfAction(
 		Module? ownModule,
 		KeyDefine? ownDefine,
-		Scope? ownScope,
+		CodeScope? ownScope,
 		Token keyToken,
 		Node? condition,
 		LocalScope definition
@@ -135,7 +135,7 @@ public class ElseAction : BranchAction
 	public ElseAction(
 		Module? ownModule,
 		KeyDefine? ownDefine,
-		Scope? ownScope,
+		CodeScope? ownScope,
 		Token keyToken,
 		Node? condition,
 		LocalScope definition
@@ -159,7 +159,7 @@ public class ForAction : KeyAction
 	public ForAction(
 		Module? ownModule,
 		KeyDefine? ownDefine,
-		Scope? ownScope,
+		CodeScope? ownScope,
 		Token keyToken,
 		Node? condition,
 		LocalScope definition

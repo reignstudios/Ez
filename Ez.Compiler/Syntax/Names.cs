@@ -33,64 +33,57 @@ public class Name : Node
 
 	protected void resolveDefine(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
-		//this.token.write();
-		//Console.WriteLine();
-
-		//if (ownModule == null)
-		//{
-		//	throw new Compiler.Error($"No owning Module. Token {this.token.toError()}");
-		//}
-
-		Scope? searchScope;
-
-		if (context == null)
-		{
-			searchScope = ownScope;
-		}
-		else
-		{
-			searchScope = context.findScope();
-			//searchScope = contextName.getDefineScope();
-		}
-
-		//var searchScope = hasContext ? ownScope : context.getDefineScope();
+		var searchScope = (context == null) ? ownScope : context.findScope();
 		if (searchScope == null) throw new Compiler.Error($"Failed to resolve define: No owning Scope - {this.token.toError()}");
 
-		switch (this.token.kind)
+		if (searchScope is EnumScope searchEnumScope)
 		{
-			case Token.Kind.MeKeyword:
-				this.define = searchScope.findMeDefine();
-				if (this.define == null) throw new Compiler.Error($"Failed to resolve Name: Can't find me token - {this.token.toError()}");
-				break;
+			switch (this.token.kind)
+			{
+				case Token.Kind.LowerCaseWord:
+				case Token.Kind.UpperCaseWord:
+					this.define = searchEnumScope.findNameDefine(this.token);
+					if (this.define == null) throw new Compiler.Error($"Failed to resolve Name: Can't find enum name token - {this.token.toError()}");
+					break;
 
-			case Token.Kind.LowerCaseWord:
-			case Token.Kind.UpperCaseWord:
-				if (context == null)
-				{
-					this.define = searchScope.findNameDefine(this.token, true, caller);
-				}
-				else
-				{
-					var contextName = context.findTail<Name>();
-					var isGlobal = (contextName != null && contextName is TypeName);
-					this.define = searchScope.findNameDefine(this.token, isGlobal, caller);
-				}
-				if (this.define == null) throw new Compiler.Error($"Failed to resolve Name: Can't find name token - {this.token.toError()}");
-				break;
+				default:
+					throw new Compiler.Error($"Failed to resolve Name: Invalid enum name token - {this.token.toError()}");
+			}
+		}
+		else if (searchScope is CodeScope searchCodeScope)
+		{
+			switch (this.token.kind)
+			{
+				case Token.Kind.MeKeyword:
+					this.define = searchCodeScope.findMeDefine();
+					if (this.define == null) throw new Compiler.Error($"Failed to resolve Name: Can't find me token - {this.token.toError()}");
+					break;
 
-			default:
-				throw new Compiler.Error($"Failed to resolve Name: Invalid name token - {this.token.toError()}");
+				case Token.Kind.LowerCaseWord:
+				case Token.Kind.UpperCaseWord:
+					if (context == null)
+					{
+						this.define = searchCodeScope.findNameDefine(this.token, true, caller);
+					}
+					else
+					{
+						var contextName = context.findTail<Name>();
+						var isGlobal = (contextName != null && contextName is TypeName);
+						this.define = searchCodeScope.findNameDefine(this.token, isGlobal, caller);
+					}
+
+					if (this.define == null) throw new Compiler.Error($"Failed to resolve Name: Can't find name token - {this.token.toError()}");
+					break;
+
+				default:
+					throw new Compiler.Error($"Failed to resolve Name: Invalid name token - {this.token.toError()}");
+			}
 		}
 
 		if (this.define == null)
 		{
 			throw new Compiler.Error($"Define is null. Token {this.token.toError()}");
 		}
-
-		//// Add to used types.
-		//if (this.define is TypeDefine typeDefine) ownModule.addUsedTypeDefine(typeDefine);
-		//else if (this.define is FuncDefine funcDefine) ownModule.addUsedFuncDefine(funcDefine);
-		//else if (this.define is VarDefine varDefine && varDefine.isGlobal()) ownModule.addUsedVarDefine(varDefine); // NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
 	}
 
 	public override bool hasMemoryAddress() { return define!.hasMemoryAddress(); }
