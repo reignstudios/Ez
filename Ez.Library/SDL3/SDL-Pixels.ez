@@ -1,0 +1,28 @@
+struct FColor @extern("SDL_FColor")
+{
+	var me.r Float @extern("r")
+	var me.g Float @extern("g")
+	var me.b Float @extern("b")
+	var me.a Float @extern("a")
+
+	init() {
+		me.r = 0.0
+		me.g = 0.0
+		me.b = 0.0
+		me.a = 0.0
+	}
+
+	init(r Float, g Float, b Float) {
+		me.r = r
+		me.g = g
+		me.b = b
+		me.a = 1.0
+	}
+
+	init(r Float, g Float, b Float, a Float) {
+		me.r = r
+		me.g = g
+		me.b = b
+		me.a = a
+	}
+}

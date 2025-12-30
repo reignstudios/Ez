@@ -76,6 +76,9 @@ public struct Token
 		ColonOperator,
 		EqualOperator,
 
+		BitOrOperator,
+		BitAndOperator,
+
 		IsEqualOperator,
 		NotEqualOperator,
 

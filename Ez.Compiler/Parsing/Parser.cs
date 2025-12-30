@@ -26,7 +26,7 @@ public struct Parser
 	#region Reading
 	public static readonly char[] NewLineChars = { '\n', '\r' };
 	public static readonly char[] WhiteSpaceChars = { ' ', '\t' };
-	public static readonly char[] OperatorChars = { '.', ',', ':', '=', '+', '-', '*', '/', '?', '!', '<', '>', '@' };
+	public static readonly char[] OperatorChars = { '.', ',', ':', '=', '+', '-', '*', '/', '|', '&', '?', '!', '<', '>', '@' };
 	public static readonly char[] ScopeChars = { '{', '}', '[', ']', '(', ')' };
 	public static readonly char[] TextLiteralChars = { '\'', '\"' };
 	public static readonly char[] NumberStartChars = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' };
@@ -269,6 +269,8 @@ public struct Parser
 			case ':': operKind = Token.Kind.ColonOperator; break;
 			case '?': operKind = Token.Kind.QuestionMark; break;
 			case '@': operKind = Token.Kind.AttributeOperator; break;
+			case '|': operKind = Token.Kind.BitOrOperator; break;
+			case '&': operKind = Token.Kind.BitAndOperator; break;
 		}
 
 		if (operKind != Token.Kind.None)
@@ -631,6 +633,9 @@ public struct Parser
 			case Token.Kind.MinusEqualOperator:
 			case Token.Kind.MultiplyEqualOperator:
 			case Token.Kind.DivideEqualOperator:
+
+			case Token.Kind.BitOrOperator:
+			case Token.Kind.BitAndOperator:
 
 			case Token.Kind.LessThanOperator:
 			case Token.Kind.GreaterThanOperator:

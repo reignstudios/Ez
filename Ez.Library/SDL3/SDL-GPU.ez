@@ -1,1 +1,102 @@
 struct GPUDevice @extern("SDL_GPUDevice")
+struct GPUCommandBuffer @extern("SDL_GPUCommandBuffer")
+struct GPUTexture @extern("SDL_GPUTexture")
+struct GPURenderPass @extern("SDL_GPURenderPass")
+struct GPUShaderFormat @extern("SDL_GPUShaderFormat") @numeric #@sizeof(UInt32)
+
+struct GPUColorTargetInfo @extern("SDL_GPUColorTargetInfo")
+{
+	var me.texture GPUTexture*          @extern("texture")
+	
+	var me.mip_level UInt32             @extern("mip_level")
+	var me.layer_or_depth_plane UInt32  @extern("layer_or_depth_plane")
+	var me.clear_color FColor           @extern("clear_color")
+	
+	var me.load_op GPULoadOp            @extern("load_op")
+	var me.store_op GPUStoreOp          @extern("store_op")
+	
+	var me.resolve_texture GPUTexture*  @extern("resolve_texture")
+	var me.resolve_mip_level UInt32     @extern("resolve_mip_level")
+	var me.resolve_layer UInt32         @extern("resolve_layer")
+
+	var me.cycle Bool                   @extern("cycle")
+	var me.cycle_resolve_texture Bool   @extern("cycle_resolve_texture")
+
+	var me.padding1 UInt8               @extern("padding1")
+	var me.padding2 UInt8               @extern("padding2")
+
+	init() {
+		me.texture = nil
+		
+		me.mip_level = 0
+		me.layer_or_depth_plane = 0
+		me.clear_color = FColor()
+		
+		me.load_op = GPULoadOp.lOAD
+		me.store_op = GPUStoreOp.sTORE
+		
+		me.resolve_texture = nil
+		me.resolve_mip_level = 0
+		me.resolve_layer = 0
+		
+		me.cycle = false
+		me.cycle_resolve_texture = false
+
+		me.padding1 = 0
+		me.padding2 = 0
+	}
+}
+
+struct GPUDepthStencilTargetInfo @extern("SDL_GPUDepthStencilTargetInfo")
+{
+    var me.texture GPUTexture*         @extern("REPLACEME")
+    var me.clear_depth Float           @extern("REPLACEME")
+
+    var me.load_op GPULoadOp           @extern("REPLACEME")
+    var me.store_op GPUStoreOp         @extern("REPLACEME")
+    
+	var me.stencil_load_op GPULoadOp   @extern("REPLACEME")
+    var me.stencil_store_op GPUStoreOp @extern("REPLACEME")
+    
+	var me.cycle Bool                  @extern("REPLACEME")
+
+    var me.clear_stencil UInt8         @extern("REPLACEME")
+    var me.mip_level UInt8             @extern("REPLACEME")
+    var me.layer UInt8                 @extern("REPLACEME")
+}
+
+enum GPULoadOp @extern("SDL_GPULoadOp")
+{
+	lOAD      @extern("SDL_GPU_LOADOP_LOAD")
+	cLEAR     @extern("SDL_GPU_LOADOP_CLEAR")
+	dONT_CARE @extern("SDL_GPU_LOADOP_DONT_CARE")
+}
+
+enum GPUStoreOp @extern("SDL_GPUStoreOp")
+{
+	sTORE             @extern("SDL_GPU_STOREOP_STORE")
+	dONT_CARE         @extern("SDL_GPU_STOREOP_DONT_CARE")
+	rESOLVE           @extern("SDL_GPU_STOREOP_RESOLVE")
+	rESOLVE_AND_STORE @extern("SDL_GPU_STOREOP_RESOLVE_AND_STORE")
+}
+
+var gPU_SHADERFORMAT_INVALID  GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_INVALID" ) # 0
+var gPU_SHADERFORMAT_PRIVATE  GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_PRIVATE" ) # 1u << 0
+var gPU_SHADERFORMAT_SPIRV    GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_SPIRV"   ) # 1u << 1
+var gPU_SHADERFORMAT_DXBC     GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_DXBC"    ) # 1u << 2
+var gPU_SHADERFORMAT_DXIL     GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_DXIL"    ) # 1u << 3
+var gPU_SHADERFORMAT_MSL      GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_MSL"     ) # 1u << 4
+var gPU_SHADERFORMAT_METALLIB GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_METALLIB") # 1u << 5
+
+func createGPUDevice(format GPUShaderFormat, debug_mode Bool, name Char*) GPUDevice* @extern("SDL_CreateGPUDevice")
+func destroyGPUDevice(device GPUDevice*) @extern("SDL_DestroyGPUDevice")
+
+func claimWindowForGPUDevice(device GPUDevice*, window Window*) @extern("SDL_ClaimWindowForGPUDevice")
+func releaseWindowFromGPUDevice(device GPUDevice*, window Window*) @extern("SDL_ReleaseWindowFromGPUDevice")
+
+func acquireGPUCommandBuffer(device GPUDevice*) GPUCommandBuffer* @extern("SDL_AcquireGPUCommandBuffer")
+
+func waitAndAcquireGPUSwapchainTexture(command_buffer GPUCommandBuffer*, window Window*, swapchain_texture GPUTexture**, swapchain_texture_width UInt32*, swapchain_texture_height UInt32*) Bool @extern("SDL_WaitAndAcquireGPUSwapchainTexture")
+func beginGPURenderPass(command_buffer GPUCommandBuffer*, color_target_infos GPUColorTargetInfo*, num_color_targets UInt32, depth_stencil_target_info GPUDepthStencilTargetInfo*) GPURenderPass* @extern("SDL_BeginGPURenderPass")
+func endGPURenderPass(render_pass GPURenderPass*) @extern("SDL_EndGPURenderPass")
+func submitGPUCommandBuffer(command_buffer GPUCommandBuffer*) Bool @extern("SDL_SubmitGPUCommandBuffer")

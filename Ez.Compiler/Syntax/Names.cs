@@ -243,4 +243,18 @@ public class TypeName : Name
 		if (this.typeDefine!.isPointerWhenPassed()) return true;
 		return (this.typeMarks != null);
 	}
+
+	public bool isTextual()
+	{
+		if (this.typeDefine == Compiler.literalType_Text) return true;
+		if (this.typeDefine == Compiler.literalType_C_Char && this.typeMarks != null) return true;
+		return false;
+	}
+
+	public bool isNilable()
+	{
+		if (this.typeDefine == Compiler.literalType_C_Void) return true; // NOTE: `nil` literal sets TypeDefine as `void`.. might want to make a special `Nil` type for this in the future.
+		if (this.optionToken != null || this.typeMarks != null) return true;
+		return false;
+	}
 }

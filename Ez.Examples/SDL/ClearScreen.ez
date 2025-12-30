@@ -20,69 +20,69 @@ struct Context
 func setup(context Context*, w Int, h Int, flags SDL.WindowFlags) Bool
 {
 	if SDL.initialize(SDL.iNIT_VIDEO) == false {
-		#SDL.log("Failed to initialize SDL: %s", SDL.getError())
+		SDL.log("Failed to initialize SDL: %s", SDL.getError())
 		return false
 	}
 
 	context.window = SDL.createWindow(context.name, w, h, flags)
 	if context.window == nil {
-		#SDL.log("CreateWindow failed: %s", SDL.getError())
+		SDL.log("CreateWindow failed: %s", SDL.getError())
 		return false
 	}
 
-	# var deviceFlags = SDL.GPU_SHADERFORMAT_SPIRV | SDL.GPU_SHADERFORMAT_DXIL | SDL.GPU_SHADERFORMAT_MSL
-	# context.device = SDL.createGPUDevice(deviceFlags, true, nil)
-	# if context.device == nil {
-	# 	SDL.log("GPUCreateDevice failed")
-	# 	return false
-	# }
+	var gpuFormat = SDL.gPU_SHADERFORMAT_SPIRV | SDL.gPU_SHADERFORMAT_DXIL | SDL.gPU_SHADERFORMAT_MSL
+	context.device = SDL.createGPUDevice(gpuFormat, true, nil)
+	if context.device == nil {
+		SDL.log("GPUCreateDevice failed: %s", SDL.getError())
+		return false
+	}
 
-	# if SDL.claimWindowForGPUDevice(context.device, context.window) != true {
-	# 	SDL.log("GPUClaimWindow failed")
-	# 	return false
-	# }
+	if SDL.claimWindowForGPUDevice(context.device, context.window) != true {
+		SDL.log("GPUClaimWindow failed: %s", SDL.getError())
+		return false
+	}
 
 	return true
 }
 
 func cleanup(context Context*)
 {
-	# SDL.releaseWindowFromGPUDevice(context.device, context.window)
-	# SDL.destroyGPUDevice(context.device)
+	SDL.releaseWindowFromGPUDevice(context.device, context.window)
+	SDL.destroyGPUDevice(context.device)
 	SDL.destroyWindow(context.window)
 	SDL.quit()
 }
 
 # # ---
 
-# func render(context Context*) Bool
-# {
-#     var cmdbuf SDL.GPUCommandBuffer* = SDL.acquireGPUCommandBuffer(context.device)
-#     if cmdbuf == nil {
-#         SDL.log("AcquireGPUCommandBuffer failed: %s", SDL.getError())
-#         return false
-#     }
+func render(context Context*) Bool
+{
+    var commandBuffer SDL.GPUCommandBuffer* = SDL.acquireGPUCommandBuffer(context.device)
+    if commandBuffer == nil {
+        SDL.log("AcquireGPUCommandBuffer failed: %s", SDL.getError())
+        return false
+    }
 
-#     var swapchainTexture SDL.GPUTexture*
-#     if SDL.waitAndAcquireGPUSwapchainTexture(cmdbuf, context.window, swapchainTexture, nil, nil) != true {
-#         SDL.log("WaitAndAcquireGPUSwapchainTexture failed: %s", SDL.getError())
-#         return false
-#     }
+    var swapchainTexture SDL.GPUTexture*
+    if SDL.waitAndAcquireGPUSwapchainTexture(commandBuffer, context.window, swapchainTexture, nil, nil) != true {
+        SDL.log("WaitAndAcquireGPUSwapchainTexture failed: %s", SDL.getError())
+        return false
+    }
 
-# 	if swapchainTexture != nil {
-# 		var colorTargetInfo SDL.GPUColorTargetInfo = { 0 }
-# 		colorTargetInfo.texture = swapchainTexture
-# 		colorTargetInfo.load_op = SDL.GPU_LOADOP_CLEAR
-# 		colorTargetInfo.store_op = SDL.GPU_STOREOP_STORE
-# 		colorTargetInfo.clear_color = SDL.FColor(0.3, 0.4, 0.5, 1.0)
+	if swapchainTexture != nil {
+		var colorTargetInfo = SDL.GPUColorTargetInfo()
+		colorTargetInfo.texture = swapchainTexture
+		colorTargetInfo.load_op = SDL.GPULoadOp.cLEAR
+		colorTargetInfo.store_op = SDL.GPUStoreOp.sTORE
+		colorTargetInfo.clear_color = SDL.FColor(0.3, 0.4, 0.5)
 
-# 		var renderPass SDL.GPURenderPass* = SDL.beginGPURenderPass(cmdbuf, colorTargetInfo, 1, nil)
-# 		SDL.endGPURenderPass(renderPass)
-# 	}
+		var renderPass SDL.GPURenderPass* = SDL.beginGPURenderPass(commandBuffer, colorTargetInfo, 1, nil)
+		SDL.endGPURenderPass(renderPass)
+	}
 
-# 	SDL.submitGPUCommandBuffer(cmdbuf)
-# 	return true
-# }
+	SDL.submitGPUCommandBuffer(commandBuffer)
+	return true
+}
 
 # ---
 
@@ -91,26 +91,17 @@ func main()
 	var context = Context("ClearScreen")
 	if setup(context, 1280, 720, SDL.wINDOW_RESIZABLE) != true {
 		IO.print("Setup failed.")
-		#return
+		#return # <-------------------------------------------------------- MAKE THIS WORK!
 	}
 
 	#SDL.log("SDL3 Starting!")
 	#SDL.delay(3000)
 
-	var quit Bool = false
+	var event SDL.Event
 	for {
-		var evt SDL.Event
-		for SDL.pollEvent(evt) {
-			if evt.type == SDL.EventType.qUIT {
-				quit = true
-			}
-		}
-
-		if quit != false {
-			break
-		}
-
-		#render(context)
+		SDL.pollEvent(event)
+		if event.type == SDL.EventType.qUIT { break }
+		if render(context) != true { break }
 	}
 	
 	cleanup(context)

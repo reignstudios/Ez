@@ -186,41 +186,67 @@ public class FuncDefine : KeyDefine
 
 			for (int i = 0; i < this.parameters.Count; ++i)
 			{
-				var paramType = this.parameters[i].typeDefine;
-				if (paramType == null)
+				var param = this.parameters[i];
+				var paramTypeDef = param.typeDefine;
+				if (paramTypeDef == null)
 				{
 					//Console.WriteLine($"> MATCH FAIL: PARAM TYPE NULL [{i}]");
-					return false;
+					throw new Compiler.Error("Failed to Match parameters: Parameter TypeDefine is null.");
 				}
 
-				if (paramType == Compiler.literalType_C_Void)
+				// NOTE: Special Exception - We ALWAYS match Void parameters to ANY argument.
+				if (paramTypeDef == Compiler.literalType_C_Void)
 				{
-					continue; // NOTE: Special exception - We ALWAYS match Void parameters to ANY argument.
+					continue;
 				}
 
-				var argType = call.arguments[i].getTypeDefine();
-				if (argType == null)
+				var arg = call.arguments[i];
+				var argTypeDef = arg.getTypeDefine();
+
+				var paramTypeName = param.typeName;
+
+				if (argTypeDef == null)
 				{
 					//Console.WriteLine($"> MATCH FAIL: ARG TYPE NULL [{i}]");
-					return false;
+					throw new Compiler.Error("Failed to Match parameters: Argument TypeDefine is null.");
 				}
 
-				if (paramType == Compiler.literalType_C_Char)
+				// NOTE: Special exception - We ALWAYS match Numeric types (regardless of Int or Num).
+				if (paramTypeDef.isNumeric && argTypeDef.isNumeric)
 				{
-					// NOTE: Special exception - We Make a special exception for matching Ez Text to C Char*.
-					var paramTypeName = this.parameters[i].typeName;
-					if (paramTypeName!.typeMarks != null)
-					{
-						continue;
-					}
+					continue;
 				}
 
-				if (paramType.isNumeric && argType.isNumeric)
+				var argTypeName = argTypeDef.typeName;
+
+				// NOTE: Special Exception - We Make a special exception for matching Ez Text to C Char*.
+				if (paramTypeName!.isTextual() && argTypeName!.isTextual())
 				{
-					continue; // NOTE: Special exception - We ALWAYS match Numeric types (regardless of Int or Num).
+					continue;
 				}
+				//if (paramType == Compiler.literalType_C_Char)
+				//{
+				//	var paramTypeName = this.parameters[i].typeName;
+				//	if (paramTypeName!.typeMarks != null)
+				//	{
+				//		continue;
+				//	}
+				//}
 
-				if (argType != paramType)
+				// NOTE: Special Exception - We allow `nil` to be passed to any
+				if (paramTypeName!.isNilable() && argTypeName!.isNilable())
+				{
+					continue;
+				}
+				//if (paramType.typeName!.optionToken != null || paramType.typeName!.typeMarks != null)
+				//{
+				//	if (arg is Literal argLit && argLit.token.kind == Token.Kind.NoneLiteral)
+				//	{
+				//		continue;
+				//	}
+				//}
+
+				if (argTypeDef != paramTypeDef)
 				{
 					return false;
 				}
