@@ -1,4 +1,5 @@
-﻿using static Ez.Builder;
+﻿using System;
+using static Ez.Builder;
 
 namespace Ez;
 
@@ -73,9 +74,9 @@ public class TypeName : Name
 		// Resolve type-name defines during structure pass.
 		this.resolveDefine(ownModule, ownScope, context, null);
 
-		if (this.define is TypeDefine typeDefine)
+		if (this.define is TypeDefine typeDef)
 		{
-			this.typeDefine = typeDefine;
+			this.typeDefine = typeDef;
 		}
 	}
 
@@ -94,12 +95,21 @@ public class TypeName : Name
 		base.resolveStatements(ownModule, ownScope, context, caller);
 	}
 
-	public override bool hasMemoryAddress() { return false; } // Override Name's virtual cause TypeNames never hold Memory.
-	public override TypeName? getTypeName() { return this; }
+	public override bool hasMemoryAddress()
+	{
+		if (this.isEnum()) return base.hasMemoryAddress();
+		return false; // Override Name's virtual cause TypeNames never hold Memory.
+	}
+
+	public override TypeName? getTypeName()
+	{
+		if (this.isEnum()) return base.getTypeName();
+		return this; // Return this TypeName directly.
+	}
 
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
-		var defaultCount = (this.typeDefine!.isPointer(context)) ? 1 : 0;
+		var defaultCount = (this.typeDefine != null && this.typeDefine.isPointer(context)) ? 1 : 0;
 		var typeMarksCount = (this.typeMarks != null) ? this.typeMarks.Length : 0;
 		return depth + defaultCount + typeMarksCount;
 	}
@@ -114,6 +124,11 @@ public class TypeName : Name
 	{
 		if (this.typeDefine!.isPointerWhenPassed()) return true;
 		return (this.typeMarks != null);
+	}
+
+	public bool isEnum()
+	{
+		return (this.define is TypeDefine typeDef && typeDef.isEnum());
 	}
 
 	public bool isTextual()

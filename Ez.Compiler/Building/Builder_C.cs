@@ -170,6 +170,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		// Write struct forward-declares.
 		foreach (var usedType in module.usedTypeDefines)
 		{
+			if (usedType.define.isEnum()) continue; // Skip enums.
 			if (usedType.define.hasAttribute<ExternAttribute>()) continue; // Skip externs.
 
 			if (!hasUsedTypes)
@@ -407,13 +408,11 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	private void writeTypeStart(StreamWriter writer, TypeDefine typeDefine)
 	{
-		if (typeDefine.keyToken.kind == Token.Kind.EnumKeyword)
+		switch (typeDefine.keyToken.kind)
 		{
-			writer.Write("enum ");
-		}
-		else
-		{
-			writer.Write("struct ");
+			case Token.Kind.EnumKeyword: writer.Write("enum "); break;
+			case Token.Kind.UnionKeyword: writer.Write("union "); break;
+			default: writer.Write("struct "); break;
 		}
 
 		this.writePath(writer, typeDefine);
@@ -549,8 +548,10 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			writer.Write("struct ");
 			this.writePath(writer, funcDef.ownDefine);
-			if (funcDef.ownDefine.keyToken.kind != Token.Kind.StructKeyword) writer.Write('*');
-			//writer.Write("* me");
+			if (funcDef.ownDefine is TypeDefine funcOwnTypeDef)
+			{
+				if (funcOwnTypeDef.isPointerWhenPassed()) writer.Write('*');
+			}
 			writer.Write(" me");
 			wroteMe = true;
 		}
@@ -1060,7 +1061,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			throw new Compiler.Error($"Failed to write DotOperator - {oper.token.toError()}");
 		}
 
-		if (oper.nodeB is Name nodeBName && nodeBName is not TypeName)
+		if (oper.nodeB is Name nodeBName && (nodeBName is not TypeName nodeBTypeName || !nodeBTypeName.isEnum()))
 		{
 			//this.writeNode(writer, oper.nodeB, context);
 			this.writeName(writer, nodeBName);

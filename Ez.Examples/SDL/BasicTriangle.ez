@@ -30,8 +30,8 @@ func loadShader(
 ) SDL.GPUShader* {
 	# Auto-detect the shader stage from the file name for convenience
 	var stage SDL.GPUShaderStage
-	if SDL.strstr(shaderFilename, ".vert") { stage = SDL.GPUShaderStage.vERTEX }
-	else SDL.strstr(shaderFilename, ".frag") { stage = SDL.GPUShaderStage.fRAGMENT }
+	if SDL.strstr(shaderFilename, ".vert") { stage = SDL.GPUShaderStage.VERTEX }
+	else SDL.strstr(shaderFilename, ".frag") { stage = SDL.GPUShaderStage.FRAGMENT }
 	else { SDL.log("Invalid shader stage!") return nil }
 
 	var backendFormats = SDL.getGPUShaderFormats(device)
@@ -153,16 +153,15 @@ func setupGraphics(context Context*) Bool
 
 	var pipelineTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipelineColorTargetCount, pipelineTargetDescs)
 	var pipelineCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertexShader, fragmentShader, pipelineTargetInfo)
-	pipelineCreateInfo.primitive_type = SDL.GPUPrimitiveType.tRIANGLELIST
 
-	pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.fILL
+	pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.FILL
 	fillPipeline = SDL.createGPUGraphicsPipeline(context.device, pipelineCreateInfo)
 	if fillPipeline == nil {
 		SDL.log("Failed to create fill pipeline!")
 		return false
 	}
 
-	pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.lINE
+	pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.LINE
 	linePipeline = SDL.createGPUGraphicsPipeline(context.device, pipelineCreateInfo)
 	if linePipeline == nil {
 		SDL.log("Failed to create line pipeline!")
@@ -206,8 +205,8 @@ func render(context Context*) Bool
 	if swapchainTexture != nil {
 		var colorTargetInfo = SDL.GPUColorTargetInfo()
 		colorTargetInfo.texture = swapchainTexture
-		colorTargetInfo.load_op = SDL.GPULoadOp.cLEAR
-		colorTargetInfo.store_op = SDL.GPUStoreOp.sTORE
+		colorTargetInfo.load_op = SDL.GPULoadOp.CLEAR
+		colorTargetInfo.store_op = SDL.GPUStoreOp.STORE
 		colorTargetInfo.clear_color = SDL.FColor(0, 0, 0)
 
 		var renderPass = SDL.beginGPURenderPass(commandBuffer, colorTargetInfo, 1, nil)
@@ -226,21 +225,19 @@ func render(context Context*) Bool
 func main()
 {
 	var context = Context("ClearScreen")
-	if setupPlatform(context, 1280, 720, SDL.wINDOW_RESIZABLE) != true {
-		#return # <-------------------------------------------------------- MAKE THIS WORK!
-	}
-
-	if setupGraphics(context) != true {
-		#return # <-------------------------------------------------------- MAKE THIS WORK!
-	}
+	if setupPlatform(context, 1280, 720, SDL.wINDOW_RESIZABLE) != true { return }
+	if setupGraphics(context) != true { return }
 
 	#SDL.log("SDL3 Starting!")
 	#SDL.delay(3000)
 
-	var event SDL.Event
-	for {
-		SDL.pollEvent(event)
-		if event.type == SDL.EventType.qUIT { break }
+	var running = true
+	for running {
+		var event SDL.Event
+		for SDL.pollEvent(event) {
+			if event.type == SDL.EventType.QUIT { running = false }
+		}
+		if running != true { break }
 		if render(context) != true { break }
 	}
 

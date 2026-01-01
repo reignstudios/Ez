@@ -444,6 +444,7 @@ public struct Parser
 		else if (this.token.isText("object")) this.token.kind = Token.Kind.ObjectKeyword;
 		else if (this.token.isText("entity")) this.token.kind = Token.Kind.EntityKeyword;
 		else if (this.token.isText("trait")) this.token.kind = Token.Kind.TraitKeyword;
+		else if (this.token.isText("union")) this.token.kind = Token.Kind.UnionKeyword;
 		else if (this.token.isText("enum")) this.token.kind = Token.Kind.EnumKeyword;
 
 		else if (this.token.isText("init")) this.token.kind = Token.Kind.InitKeyword;
@@ -522,6 +523,7 @@ public struct Parser
 			case Token.Kind.ObjectKeyword:
 			case Token.Kind.EntityKeyword:
 			case Token.Kind.TraitKeyword:
+			case Token.Kind.UnionKeyword:
 			case Token.Kind.EnumKeyword: return this.parseTypeKeyword(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.InitKeyword: return this.parseInitKeyword(ownModule, ownDefine, ownScope);
@@ -558,6 +560,28 @@ public struct Parser
 
 			default:
 				throw new Compiler.Error($"Unexpected token - {this.token.kind}: {this.token.toError()}");
+		}
+	}
+
+	public Node? tryParseOptionalNode(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		switch (this.token.kind)
+		{
+			case Token.Kind.OpenBrace:
+			case Token.Kind.CloseBrace:
+
+			case Token.Kind.OpenBracket:
+			case Token.Kind.CloseBracket:
+
+			//case Token.Kind.OpenParameter: // NOTE: Don't exclude open-params as they are allowed to start a Parenthesis.
+			case Token.Kind.CloseParameter:
+
+			case Token.Kind.CommaOperator:
+			case Token.Kind.ColonOperator:
+				return null;
+
+			default:
+				return this.parseNode(ownModule, ownDefine, ownScope);
 		}
 	}
 
@@ -718,7 +742,7 @@ public struct Parser
 			switch (enumNameToken.kind)
 			{
 				case Token.Kind.LowerCaseWord:
-				//case Token.Kind.UpperCaseWord:
+				case Token.Kind.UpperCaseWord:
 					break;
 
 				default:
@@ -1312,10 +1336,7 @@ public struct Parser
 		var keyToken = this.token;
 		this.readNextToken();
 
-		Node? condition; // Optional condition - will be null when `{` here.
-		if (this.token.kind == Token.Kind.OpenBrace) condition = null;
-		else condition = this.parseNode(ownModule, ownDefine, ownScope);
-
+		var condition = this.tryParseOptionalNode(ownModule, ownDefine, ownScope);
 		var definition = this.parseLocalScope(ownModule, ownDefine);
 		var forAction = new ForAction(ownModule, ownDefine, ownScope, keyToken, condition, definition);
 		if (definition != null) definition.owner = forAction;
@@ -1336,7 +1357,7 @@ public struct Parser
 		var keyToken = this.token;
 		this.readNextToken();
 
-		var result = this.parseNode(ownModule, ownDefine, ownScope);
+		var result = this.tryParseOptionalNode(ownModule, ownDefine, ownScope);
 		return new ReturnAction(ownModule, ownDefine, ownScope, keyToken, result);
 	}
 

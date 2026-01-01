@@ -41,6 +41,11 @@ public class TypeDefine : KeyDefine
 	//public override TypeName? getTypeName() { return this.typeName; }
 	public override TypeDefine? getTypeDefine() { return this; } // Override NamedDefine's function to get this Type directly!
 	
+	public bool isEnum()
+	{
+		return (this.keyToken.kind == Token.Kind.EnumKeyword);
+	}
+
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
 		return this.isPointer(context) ? depth + 1 : depth;

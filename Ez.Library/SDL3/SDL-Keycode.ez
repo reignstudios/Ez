@@ -1,0 +1,2 @@
+struct Keycode @extern("SDL_Keycode") @numeric #@sizeOf(UInt32)
+struct Keymod  @extern("SDL_Keymod") @numeric #@sizeOf(UInt16)

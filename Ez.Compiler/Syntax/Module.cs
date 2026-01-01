@@ -287,6 +287,20 @@ public class Module : KeyDefine
 				var aType = a.define;
 				var bType = b.define;
 
+				if (aType.isEnum()) // Push enums to the top.
+				{
+					this.usedTypeDefines[i] = b;
+					this.usedTypeDefines[j] = a;
+					continue;
+				}
+
+				if (bType.isEnum()) // Push enums to the top.
+				{
+					this.usedTypeDefines[i] = a;
+					this.usedTypeDefines[j] = b;
+					continue;
+				}
+
 				var aScope = aType.definition as CodeScope;
 				var bScope = bType.definition as CodeScope;
 

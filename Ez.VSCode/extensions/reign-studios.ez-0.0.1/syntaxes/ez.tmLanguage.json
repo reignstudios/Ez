@@ -21,25 +21,25 @@
 				{ "include": "#Keywords_Statement" },
 				{ "include": "#Keywords_Condition" },
 				{ "include": "#Keywords_Other" },
-				
+
 				{ "include": "#InitDefs_Normal" },
 				{ "include": "#InitDefs_Extensions" },
 				{ "include": "#FuncDefs_Extensions" },
 				{ "include": "#FuncDefs_Operators" },
 				{ "include": "#FuncDefs_Normal" },
-				
+
 				{ "include": "#TypeDefs" },
 				{ "include": "#TypeMods" },
-				
+
 				{ "include": "#VarDefs" },
 				{ "include": "#LetDefs" },
 				{ "include": "#ParamDefs" },
-				
+
 				{ "include": "#FuncCalls" },
-				
+
 				{ "include": "#TypeNames" },
 				{ "include": "#TypeMarks" },
-		
+
 				{ "include": "#BuiltIns" },
 
 				{ "include": "#Braces" },
@@ -90,7 +90,7 @@
 				"4": { "name": "entity.name.function.define.ez" }
 			}
 		},
-		
+
 		"FuncDefs_Extensions": {
 			"comment": "Function Definitions - Extensions.",
 			"match": "\\b(func|iter|meta|proc)\\s+(?=[A-Z])",
@@ -99,7 +99,7 @@
 
 		"TypeDefs": {
 			"comment": "Type Definitions.",
-			"match": "\\b(aspect|def|enum|entity|inline|mod|module|object|packet|record|struct|trait|union)\\s+(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([A-Z]\\w*)\\b",
+			"match": "\\b(aspect|def|enum|entity|inline|module|object|packet|struct|trait|union)\\s+(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([A-Z]\\w*)\\b",
 			"captures": {
 				"1": { "name": "keyword.other.ez" },
 				"2": { "name": "support.variable.ez" },
@@ -107,7 +107,7 @@
 				"4": { "name": "entity.name.type.define.ez" }
 			}
 		},
-		
+
 		"VarDefs": {
 			"comment": "Variable Definitions.",
 			"match": "\\b(def|val|var)\\s+(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([a-z]\\w*)\\b",
@@ -124,13 +124,13 @@
 			"match": "(?:\\b\\s+)([a-z]\\w*)(?=\\s*=[^=])",
 			"name": "support.variable.ez"
 		},
-		
+
 		"ParamDefs": {
 			"comment": "Parameter Definitions.",
 			"match": "\\b([a-z]\\w*)\\s+(?=[A-Z]|const|own|ref)",
 			"name": "support.variable.ez"
 		},
-		
+
 		"FuncCalls": {
 			"comment": "Function Calls.",
 			"match": "\\b([a-z]\\w*(?:\\s|\\n)*)(?=\\()",
@@ -142,7 +142,7 @@
 			"match": "\\b(const|own|ref)\\b",
 			"name": "entity.name.type.ez"
 		},
-		
+
 		"TypeNames": {
 			"comment": "Type Names.",
 			"match": "\\b([A-Z]\\w*)\\b",
@@ -184,7 +184,7 @@
 
 		"Lits_Constant": {
 			"comment": "Constant Literals.",
-			"match": "\\b(false|FALSE|nil|NIL|no|NO|none|NONE|true|TRUE|yes|YES)\\b",
+			"match": "\\b(false|nil|true)\\b",
 			"name": "constant.numeric.ez"
 		},
 		"Lits_Number": {

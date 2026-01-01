@@ -72,8 +72,8 @@ func render(context Context*) Bool
 	if swapchainTexture != nil {
 		var colorTargetInfo = SDL.GPUColorTargetInfo()
 		colorTargetInfo.texture = swapchainTexture
-		colorTargetInfo.load_op = SDL.GPULoadOp.cLEAR
-		colorTargetInfo.store_op = SDL.GPUStoreOp.sTORE
+		colorTargetInfo.load_op = SDL.GPULoadOp.CLEAR
+		colorTargetInfo.store_op = SDL.GPUStoreOp.STORE
 		colorTargetInfo.clear_color = SDL.FColor(0.3, 0.4, 0.5)
 
 		var renderPass = SDL.beginGPURenderPass(commandBuffer, colorTargetInfo, 1, nil)
@@ -86,23 +86,23 @@ func render(context Context*) Bool
 
 # ---
 
-func main() 
+func main()
 {
 	var context = Context("ClearScreen")
-	if setup(context, 1280, 720, SDL.wINDOW_RESIZABLE) != true {
-		IO.print("Setup failed.")
-		#return # <-------------------------------------------------------- MAKE THIS WORK!
-	}
+	if setup(context, 1280, 720, SDL.wINDOW_RESIZABLE) != true { return }
 
 	#SDL.log("SDL3 Starting!")
 	#SDL.delay(3000)
 
-	var event SDL.Event
-	for {
-		SDL.pollEvent(event)
-		if event.type == SDL.EventType.qUIT { break }
+	var running = true
+	for running {
+		var event SDL.Event
+		for SDL.pollEvent(event) {
+			if event.type == SDL.EventType.QUIT { running = false }
+		}
+		if running != true { break }
 		if render(context) != true { break }
 	}
-	
+
 	cleanup(context)
 }

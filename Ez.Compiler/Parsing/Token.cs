@@ -36,6 +36,7 @@ public struct Token
 		ObjectKeyword,
 		EntityKeyword,
 		TraitKeyword,
+		UnionKeyword,
 		EnumKeyword,
 		
 		InitKeyword,
