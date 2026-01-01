@@ -1,7 +1,4 @@
-﻿using System;
-using static Ez.Builder;
-
-namespace Ez;
+﻿namespace Ez;
 
 // ---
 

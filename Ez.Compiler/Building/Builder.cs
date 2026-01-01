@@ -222,7 +222,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 
 		if (bracket.arguments != null)
 		{
-			for (int i = 0; i < bracket.arguments.Count; ++i)
+			for (int i = 0; i < bracket.arguments.Length; ++i)
 			{
 				if (i != 0) writer.Write(", ");
 

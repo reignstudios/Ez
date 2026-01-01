@@ -1,8 +1,6 @@
 ﻿namespace Ez;
 
-using System.Collections.Generic;
 using System.Linq;
-using System.Reflection.Metadata;
 
 // ---
 
@@ -37,11 +35,11 @@ public class Assignment : Definition
 public abstract class Scope : Definition
 {
 	public ScopedNode? owner; // !
-	public List<Node> nodes;
+	public Node[] nodes;
 
 	public Scope()
 	{
-		this.nodes = new List<Node>();
+		this.nodes = new Node[0];
 	}
 }
 
@@ -52,11 +50,6 @@ public class CodeScope : Scope
 	public FuncDefine[]? funcDefines; // [!]
 	public VarDefine[]? varDefines; // [!]
 	public UseDefine[]? useDefines; // [!]
-	//public List<Module>? modules; // [!]
-	//public List<TypeDefine>? typeDefines; // [!]
-	//public List<FuncDefine>? funcDefines; // [!]
-	//public List<VarDefine>? varDefines; // [!]
-	//public List<UseDefine>? useDefines; // [!]
 
 	public CodeScope() : base()
 	{ }
@@ -65,54 +58,20 @@ public class CodeScope : Scope
 
 	public void addNode(Node node)
 	{
-		this.nodes.Add(node);
+		this.nodes = this.nodes.Add(node);
 
 		if (node is Module module) this.addModule(module);
 		else if (node is TypeDefine typeDef) this.addTypeDefine(typeDef);
 		else if (node is FuncDefine funcDef) this.addFuncDefine(funcDef);
 		else if (node is VarDefine varDef) this.addVarDefine(varDef);
 		else if (node is UseDefine useDef) this.addUseDefine(useDef);
-		//if (node is Module module) this.addModule(module);
-		//else if (node is TypeDefine typeDefine) this.addTypeDefine(typeDefine);
-		//else if (node is FuncDefine funcDefine) this.addFuncDefine(funcDefine);
-		//else if (node is VarDefine varDefine) this.addVarDefine(varDefine);
-		//else if (node is UseDefine useDefine) this.addUseDefine(useDefine);
 	}
 
-	private void addModule(Module module)
-	{
-		//if (this.modules == null) this.modules = new List<Module>();
-		//this.modules.Add(module);
-		this.modules = (this.modules == null) ? [module] : this.modules.Add(module);
-	}
-
-	private void addTypeDefine(TypeDefine typeDef)
-	{
-		//if (this.typeDefines == null) this.typeDefines = new List<TypeDefine>();
-		//this.typeDefines.Add(typeDef);
-		this.typeDefines = (this.typeDefines == null) ? [typeDef] : this.typeDefines.Add(typeDef);
-	}
-
-	private void addFuncDefine(FuncDefine funcDef)
-	{
-		//if (this.funcDefines == null) this.funcDefines = new List<FuncDefine>();
-		//this.funcDefines.Add(funcDef);
-		this.funcDefines = (this.funcDefines == null) ? [funcDef] : this.funcDefines.Add(funcDef);
-	}
-
-	private void addVarDefine(VarDefine varDef)
-	{
-		//if (this.varDefines == null) this.varDefines = new List<VarDefine>();
-		//this.varDefines.Add(varDef);
-		this.varDefines = (this.varDefines == null) ? [varDef] : this.varDefines.Add(varDef);
-	}
-
-	private void addUseDefine(UseDefine useDef)
-	{
-		//if (this.useDefines == null) this.useDefines = new List<UseDefine>();
-		//this.useDefines.Add(useDef);
-		this.useDefines = (this.useDefines == null) ? [useDef] : this.useDefines.Add(useDef);
-	}
+	private void addModule(Module module) { this.modules = (this.modules == null) ? [module] : this.modules.Add(module); }
+	private void addTypeDefine(TypeDefine typeDef) { this.typeDefines = (this.typeDefines == null) ? [typeDef] : this.typeDefines.Add(typeDef); }
+	private void addFuncDefine(FuncDefine funcDef) { this.funcDefines = (this.funcDefines == null) ? [funcDef] : this.funcDefines.Add(funcDef); }
+	private void addVarDefine(VarDefine varDef) { this.varDefines = (this.varDefines == null) ? [varDef] : this.varDefines.Add(varDef); }
+	private void addUseDefine(UseDefine useDef) { this.useDefines = (this.useDefines == null) ? [useDef] : this.useDefines.Add(useDef); }
 
 	// ---
 
@@ -461,7 +420,7 @@ public class EnumScope : Scope
 
 	public void addValueDefine(EnumValueDefine valueDef)
 	{
-		this.nodes.Add(valueDef);
+		this.nodes = this.nodes.Add(valueDef);
 		this.valueDefines = (this.valueDefines == null) ? [valueDef] : this.valueDefines.Add(valueDef);
 	}
 
@@ -514,15 +473,15 @@ public class LocalScope : CodeScope
 
 public class SourceScope : CodeScope
 {
-	public List<SourceFile> sourceFiles;
+	public SourceFile[] sourceFiles;
 
 	public SourceScope() : base()
 	{
-		this.sourceFiles = new List<SourceFile>();
+		this.sourceFiles = new SourceFile[0];
 	}
 
 	public void addSource(SourceFile source)
 	{
-		this.sourceFiles.Add(source);
+		this.sourceFiles = this.sourceFiles.Add(source);
 	}
 }

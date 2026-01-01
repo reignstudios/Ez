@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace Ez;
+﻿namespace Ez;
 
 public class UniaryOperator : Node
 {

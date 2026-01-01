@@ -1,7 +1,5 @@
 ﻿namespace Ez;
 
-using System.Collections.Generic;
-
 public abstract class DataDefine : NamedDefine
 {
 	public Node? typeNode;
@@ -14,8 +12,8 @@ public abstract class DataDefine : NamedDefine
 		Token? meToken,
 		Token nameToken,
 		Node? typeNode,
-		List<Token>? genericTokens,
-		List<Attribute>? attributes,
+		Token[]? genericTokens,
+		Attribute[]? attributes,
 		Assignment? assignment
 	) : base(
 		ownModule,
@@ -87,8 +85,8 @@ public class VarDefine : DataDefine
 		Token? meToken,
 		Token nameToken,
 		Node? typeNode,
-		List<Token>? genericTokens,
-		List<Attribute>? attributes,
+		Token[]? genericTokens,
+		Attribute[]? attributes,
 		Assignment? assignment
 	) : base(
 		ownModule,
@@ -115,8 +113,8 @@ public class Parameter : DataDefine
 		Token? meToken,
 		Token nameToken,
 		Node? typeNode,
-		List<Token>? genericTokens,
-		List<Attribute>? attributes,
+		Token[]? genericTokens,
+		Attribute[]? attributes,
 		Assignment? assignment
 	) : base(
 		ownModule,
@@ -141,7 +139,7 @@ public class EnumValueDefine : VarDefine
 		KeyDefine? ownDefine,
 		Scope? ownScope,
 		Token nameToken,
-		List<Attribute>? attributes
+		Attribute[]? attributes
 	) : base(
 		ownModule,
 		ownDefine,

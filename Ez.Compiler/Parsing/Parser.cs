@@ -1,8 +1,6 @@
 ﻿namespace Ez;
 
 using System.Linq;
-using System.Collections.Generic;
-using System;
 
 public struct Parser
 {
@@ -811,15 +809,15 @@ public struct Parser
 
 	// ---
 
-	private List<Node> parseCallArguments(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, out Token openToken, out Token closeToken, Token.Kind openKind, Token.Kind closeKind)
+	private Node[] parseCallArguments(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, out Token openToken, out Token closeToken, Token.Kind openKind, Token.Kind closeKind)
 	{
 		openToken = this.readNextExpectedToken(openKind);
 
-		var arguments = new List<Node>();
+		var arguments = new Node[0];
 		while (!this.isDone && this.token.kind != closeKind)
 		{
 			var argument = this.parseNode(ownModule, ownDefine, ownScope);
-			arguments.Add(argument);
+			arguments = arguments.Add(argument);
 
 			if (this.token.kind == Token.Kind.CommaOperator)
 			{
@@ -832,15 +830,15 @@ public struct Parser
 		return arguments;
 	}
 
-	private List<Parameter> parseFuncParameters(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	private Parameter[] parseFuncParameters(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		this.readNextExpectedToken(Token.Kind.OpenParameter);
 
-		var parameters = new List<Parameter>();
+		var parameters = new Parameter[0];
 		while (!this.isDone && this.token.kind != Token.Kind.CloseParameter)
 		{
 			var parameter = this.parseFuncParameter(ownModule, ownDefine, ownScope);
-			parameters.Add(parameter);
+			parameters = parameters.Add(parameter);
 		}
 
 		this.readNextExpectedToken(Token.Kind.CloseParameter);
@@ -1105,19 +1103,19 @@ public struct Parser
 
 	// ---
 
-	private List<Attribute>? tryParseAttributes()
+	private Attribute[]? tryParseAttributes()
 	{
 		if (this.token.kind != Token.Kind.AttributeOperator)
 		{
 			return null;
 		}
 
-		var attributes = new List<Attribute>();
+		var attributes = new Attribute[0];
 
 		while (this.token.kind == Token.Kind.AttributeOperator)
 		{
 			this.readNextToken();
-			attributes.Add(parseAttribute());
+			attributes = attributes.Add(parseAttribute());
 		}
 
 		return attributes;

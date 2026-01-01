@@ -1,15 +1,13 @@
 ﻿namespace Ez;
 
-using System.Collections.Generic;
-
 public class Bracket : Node
 {
 	public Node node;
 	public Token openToken;
 	public Token closeToken;
-	public List<Node>? arguments;
+	public Node[]? arguments;
 
-	public Bracket(Node node, Token openToken, Token closeToken, List<Node>? arguments)
+	public Bracket(Node node, Token openToken, Token closeToken, Node[]? arguments)
 	{
 		this.node = node;
 		this.openToken = openToken;

@@ -72,10 +72,10 @@ func main()
 
 	var l = Laptop(100)
 	IO.write("Laptop from world: %f\n", l.weight)
-	
+
 	var p = World.update(l)
 	IO.print("Person from world:")
 	IO.print(p.name)
 
-	IO.print("!!! DOES !!!")
+	IO.print("!!! 7 !!!")
 }

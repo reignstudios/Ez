@@ -510,7 +510,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			//writer.Write("__");
 
-			for (int i = 0; i < funcDef.parameters.Count; ++i)
+			for (int i = 0; i < funcDef.parameters.Length; ++i)
 			{
 				var paramType = funcDef.parameters[i].typeDefine;
 				if (paramType != null)
@@ -558,8 +558,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		
 		if (funcDef.parameters != null)
 		{
-			wroteParams = funcDef.parameters.Count > 0;
-			for (int i = 0; i < funcDef.parameters.Count; ++i)
+			wroteParams = funcDef.parameters.Length > 0;
+			for (int i = 0; i < funcDef.parameters.Length; ++i)
 			{
 				if (i != 0 || wroteMe) writer.Write(", ");
 				this.writeParameter(writer, funcDef.parameters[i]);
@@ -895,9 +895,9 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		if (call.arguments != null)
 		{
 			if (call.funcDefine.parameters == null) throw new Compiler.Error($"Call's arguments do not match Functions - {call.openToken.toError()}");
-			if (call.funcDefine.parameters.Count != call.arguments.Count) throw new Compiler.Error($"Call's arguments do not match Functions - {call.openToken.toError()}");
+			if (call.funcDefine.parameters.Length != call.arguments.Length) throw new Compiler.Error($"Call's arguments do not match Functions - {call.openToken.toError()}");
 
-			for (int i = 0; i < call.arguments.Count; ++i)
+			for (int i = 0; i < call.arguments.Length; ++i)
 			{
 				if (i != 0 || meNode != null) writer.Write(", ");
 
@@ -949,7 +949,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 	{
 		if (oper.funcDefine == null) throw new Compiler.Error($"Call operator has no function definition: {oper.token.toError()}");
 		if (oper.funcDefine.parameters == null) throw new Compiler.Error($"Call operator function has not parameters: {oper.token.toError()}");
-		if (oper.funcDefine.parameters.Count != 1) throw new Compiler.Error($"Call operator function incorrect parameters: {oper.token.toError()}");
+		if (oper.funcDefine.parameters.Length != 1) throw new Compiler.Error($"Call operator function incorrect parameters: {oper.token.toError()}");
 
 		var meNode = oper.nodeA;
 

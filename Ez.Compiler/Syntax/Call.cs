@@ -1,14 +1,10 @@
 ﻿namespace Ez;
 
-using System.Collections.Generic;
-
 public class Call : Bracket
 {
-	//public Node node;
-	//public List<Node>? arguments;
 	public FuncDefine? funcDefine;
 
-	public Call(Node node, Token openToken, Token closeToken, List<Node>? arguments) : base(node, openToken, closeToken, arguments)
+	public Call(Node node, Token openToken, Token closeToken, Node[]? arguments) : base(node, openToken, closeToken, arguments)
 	{
 		//this.node = node;
 		//this.arguments = arguments;

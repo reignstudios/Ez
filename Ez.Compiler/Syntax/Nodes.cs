@@ -1,9 +1,5 @@
 ﻿namespace Ez;
 
-using System.Collections.Generic;
-
-// ---
-
 public abstract class Node
 {
 	//public Node() {}
@@ -148,9 +144,9 @@ public abstract class ScopedNode : Node
 
 public abstract class AttributedNode : ScopedNode
 {
-	public List<Attribute>? attributes;
+	public Attribute[]? attributes;
 
-	public AttributedNode(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, List<Attribute>? attributes) : base(ownModule, ownDefine, ownScope)
+	public AttributedNode(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Attribute[]? attributes) : base(ownModule, ownDefine, ownScope)
 	{
 		this.attributes = attributes;
 	}

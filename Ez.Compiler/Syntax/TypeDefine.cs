@@ -1,7 +1,5 @@
 ﻿namespace Ez;
 
-using System.Collections.Generic;
-
 public class TypeDefine : KeyDefine
 {
 	//public TypeName typeName;
@@ -14,8 +12,8 @@ public class TypeDefine : KeyDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
-		List<Token>? genericTokens,
-		List<Attribute>? attributes
+		Token[]? genericTokens,
+		Attribute[]? attributes
 	) : base(
 		ownModule,
 		ownDefine,

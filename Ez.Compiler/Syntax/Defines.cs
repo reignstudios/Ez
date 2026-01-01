@@ -1,10 +1,5 @@
 ﻿namespace Ez;
 
-using System;
-using System.Collections.Generic;
-
-// ---
-
 public enum DefineContext
 {
 	Member,
@@ -27,7 +22,7 @@ public enum DefineContext
 
 public struct Generics
 {
-	public List<Token>? tokens;
+	public Token[]? tokens;
 	//public List<GenericParams>? parameters;
 
 	//public GenericParams? findGenericParams(List<TypeName> parameters)
@@ -74,8 +69,8 @@ public abstract class NamedDefine : AttributedNode
 		Scope? ownScope,
 		Token? meToken,
 		Token nameToken,
-		List<Token>? genericTokens,
-		List<Attribute>? attributes
+		Token[]? genericTokens,
+		Attribute[]? attributes
 	) : base(
 		ownModule,
 		ownDefine,
@@ -130,9 +125,9 @@ public abstract class NamedDefine : AttributedNode
 
 public class UsedGenerics
 {
-	public List<TypeDefine> typeDefines;
+	public TypeDefine[] typeDefines;
 
-	public UsedGenerics(List<TypeDefine> typeDefines)
+	public UsedGenerics(TypeDefine[] typeDefines)
 	{
 		this.typeDefines = typeDefines;
 	}
@@ -141,9 +136,9 @@ public class UsedGenerics
 public class UsedDefine<T> where T : NamedDefine
 {
 	public T define;
-	public List<UsedGenerics>? generics;
+	public UsedGenerics[]? generics;
 
-	public UsedDefine(T define, List<UsedGenerics>? generics)
+	public UsedDefine(T define, UsedGenerics[]? generics)
 	{
 		this.define = define;
 		this.generics = generics;
@@ -162,7 +157,7 @@ public class UsedDefine<T> where T : NamedDefine
 			foreach (var usedGenerics in generics)
 			{
 				// Skip if TypeName generics counts don't match UsedGeneric.
-				if (typeNameGenericsCount != usedGenerics.typeDefines.Count)
+				if (typeNameGenericsCount != usedGenerics.typeDefines.Length)
 				{
 					continue;
 				}
@@ -197,22 +192,21 @@ public class UsedDefine<T> where T : NamedDefine
 		// If we didn't find a match, add the generics to used as new.
 		if (foundGenerics == null)
 		{
-			var usedGenericTypes = new List<TypeDefine>();
+			var usedGenericTypes = new TypeDefine[0];
 			foreach (var typeGeneric in typeName.genericArgs)
 			{
 				var genTypeName = typeGeneric.typeName;
-				if (genTypeName == null) throw new Exception($"Expected TypeName - {typeName.token.toText()}");
+				if (genTypeName == null) throw new Compiler.Error($"Expected TypeName - {typeName.token.toText()}");
 
 				var genTypeDef = genTypeName.typeDefine;
-				if (genTypeDef == null) throw new Exception($"Expected TypeDefine - {typeName.token.toText()}");
+				if (genTypeDef == null) throw new Compiler.Error($"Expected TypeDefine - {typeName.token.toText()}");
 
-				usedGenericTypes.Add(genTypeDef);
+				usedGenericTypes = usedGenericTypes.Add(genTypeDef);
 			}
 			foundGenerics = new UsedGenerics(usedGenericTypes);
 
 			// Add to used generics list.
-			if (generics == null) generics = new List<UsedGenerics>() { foundGenerics };
-			else generics.Add(foundGenerics);
+			generics = (generics == null) ? [foundGenerics] : generics.Add(foundGenerics);
 		}
 
 		return foundGenerics;
@@ -233,8 +227,8 @@ public abstract class KeyDefine : NamedDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
-		List<Token>? genericTokens,
-		List<Attribute>? attributes
+		Token[]? genericTokens,
+		Attribute[]? attributes
 	) : base(
 		ownModule,
 		ownDefine,

@@ -76,7 +76,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 	public override void writeScope(StreamWriter writer, Scope scope, DefineContext context, int tabCount)
 	{
-		if (scope.nodes.Count > 0)
+		if (scope.nodes.Length > 0)
 		{
 			writer.Write(" {");
 			this.writeScopeNodes(writer, scope, context, tabCount);
@@ -94,7 +94,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 	public override void writeModule(StreamWriter writer, Module module, int tabCount)
 	{
-		if (module.definition is SourceScope scope && scope.sourceFiles.Count > 0)
+		if (module.definition is SourceScope scope && scope.sourceFiles.Length > 0)
 		{
 			//this.writeSources(scope, tabCount);
 			foreach (var source in scope.sourceFiles)
@@ -145,7 +145,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		writer.Write('(');
 		if (funcDef.parameters != null)
 		{
-			for (int i = 0; i < funcDef.parameters.Count; ++i)
+			for (int i = 0; i < funcDef.parameters.Length; ++i)
 			{
 				if (i != 0) writer.Write(", ");
 				this.writeParameter(writer, funcDef.parameters[i]);
@@ -267,7 +267,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		writer.Write('(');
 		if (call.arguments != null)
 		{
-			for (int i = 0; i < call.arguments.Count; ++i)
+			for (int i = 0; i < call.arguments.Length; ++i)
 			{
 				if (i != 0) writer.Write(", ");
 				this.writeNode(writer, call.arguments[i], DefineContext.Function);

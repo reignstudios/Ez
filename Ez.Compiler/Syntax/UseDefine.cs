@@ -1,7 +1,5 @@
 ﻿namespace Ez;
 
-using System.Collections.Generic;
-
 public class UseDefine : AttributedNode
 {
 	public Token keyToken;
@@ -14,7 +12,7 @@ public class UseDefine : AttributedNode
 		CodeScope? ownScope,
 		Token keyToken,
 		Node? definition,
-		List<Attribute>? attributes
+		Attribute[]? attributes
 	) : base(
 		ownModule,
 		ownDefine,

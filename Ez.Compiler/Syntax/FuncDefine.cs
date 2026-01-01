@@ -1,10 +1,8 @@
 ﻿namespace Ez;
 
-using System.Collections.Generic;
-
 public class FuncDefine : KeyDefine
 {
-	public List<Parameter>? parameters;
+	public Parameter[]? parameters;
 	public Node? typeNode;
 
 	internal bool isUsedByOtherModules;
@@ -16,9 +14,9 @@ public class FuncDefine : KeyDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
-		List<Token>? genericTokens,
-		List<Parameter>? parameters,
-		List<Attribute>? attributes,
+		Token[]? genericTokens,
+		Parameter[]? parameters,
+		Attribute[]? attributes,
 		Node? typeNode
 	) : base(
 		ownModule,
@@ -88,7 +86,7 @@ public class FuncDefine : KeyDefine
 	public bool hasMatchingParameter(int index, TypeDefine typeDef)
 	{
 		if (this.parameters == null) return false;
-		if (this.parameters.Count != 1) return false;
+		if (this.parameters.Length != 1) return false;
 
 		var param = this.parameters[index];
 		var paramType = param.typeDefine;
@@ -119,9 +117,9 @@ public class FuncDefine : KeyDefine
 
 		if (this.parameters != null && call.arguments != null)
 		{
-			if (this.parameters.Count != call.arguments.Count) return false;
+			if (this.parameters.Length != call.arguments.Length) return false;
 
-			for (int i = 0; i < this.parameters.Count; ++i)
+			for (int i = 0; i < this.parameters.Length; ++i)
 			{
 				var param = this.parameters[i];
 				var paramTypeDef = param.typeDefine;

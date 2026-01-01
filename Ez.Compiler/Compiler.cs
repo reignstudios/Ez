@@ -9,7 +9,7 @@ using System.Collections.Generic;
 
 public class Compiler
 {
-	public static List<Package> packages = new List<Package>();
+	public static Package[] packages = new Package[0];
 	public static Package? mainPackage; // !
 	public static Module? mainModule; // !
 
@@ -269,7 +269,7 @@ public class Compiler
 		}
 
 		loadConfigFiles(package);
-		packages.Add(package);
+		packages = packages.Add(package);
 
 		//}
 		//catch (Exception ex)
@@ -396,7 +396,7 @@ public class Compiler
 
 	public static void findMain(string mainName)
 	{
-		var workingPackage = packages[packages.Count - 1];
+		var workingPackage = packages[packages.Length - 1];
 		if (workingPackage.definition is CodeScope packageScope && packageScope.modules != null)
 		{
 			foreach (var module in packageScope.modules)
@@ -676,10 +676,10 @@ public class Compiler
 	{
 		// NOTE: Only write module if it has MORE than ZERO nodes.
 		// NOTE: Only write module if it has MORE than just interenal modules (which will be output to their own files).
-		return moduleScope.nodes.Count > 0 && (
+		return moduleScope.nodes.Length > 0 && (
 			moduleScope.modules == null ?
-				(moduleScope.nodes.Count != 0) :
-				(moduleScope.nodes.Count != moduleScope.modules.Length)
+				(moduleScope.nodes.Length != 0) :
+				(moduleScope.nodes.Length != moduleScope.modules.Length)
 		);
 	}
 
