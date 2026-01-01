@@ -12,4 +12,5 @@ public class Parentheses : Node
 	public override bool hasMemoryAddress() { return node.hasMemoryAddress(); }
 	public override TypeName? getTypeName() { return this.node.getTypeName(); }
 	public override TypeDefine? getTypeDefine() { return this.node.getTypeDefine(); }
+	public override int getPointerDepth(DefineContext context, int depth) { return this.node.getPointerDepth(context, depth); }
 }

@@ -11,13 +11,6 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		Console
 	}
 
-	public enum Context
-	{
-		Member,
-		Parameter,
-		Function,
-	}
-
 	public Builder(string cachePath, Module module, Mode mode = Mode.Compile)
 	{
 		this.writeFile(cachePath, module, mode);
@@ -148,7 +141,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 
 	// ---
 
-	public void writeNode(StreamWriter writer, Node node, Context context, int tabCount = 0)
+	public void writeNode(StreamWriter writer, Node node, DefineContext context, int tabCount = 0)
 	{
 		if (node is Module module) this.writeModule(writer, module, tabCount);
 		else if (node is TypeDefine typeDef) this.writeTypeDefine(writer, typeDef, tabCount);
@@ -158,7 +151,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		else if (node is VarDefine varDef) this.writeVarDefine(writer, varDef, context, tabCount);
 		else if (node is Parameter param) this.writeParameter(writer, param);
 
-		else if (node is Call call) this.writeCall(writer, call);
+		else if (node is Call call) this.writeCall(writer, call, context);
 		else if (node is Bracket bracket) this.writeBracket(writer, bracket);
 		else if (node is Parentheses paren) this.writeParentheses(writer, paren, context);
 
@@ -182,7 +175,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		else throw new Compiler.Error($"Unhandled node type: {node.GetType().Name}");
 	}
 
-	public void writeScopeNodes(StreamWriter writer, Scope ownScope, Context context, int tabCount)
+	public void writeScopeNodes(StreamWriter writer, Scope ownScope, DefineContext context, int tabCount)
 	{
 		tabCount++;
 		foreach (var node in ownScope.nodes)
@@ -223,7 +216,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 
 	public virtual void writeBracket(StreamWriter writer, Bracket bracket)
 	{
-		this.writeNode(writer, bracket.node, Context.Function);
+		this.writeNode(writer, bracket.node, DefineContext.Function);
 
 		writer.Write('[');
 
@@ -234,7 +227,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 				if (i != 0) writer.Write(", ");
 
 				var argument = bracket.arguments[i];
-				this.writeNode(writer, argument, Context.Function);
+				this.writeNode(writer, argument, DefineContext.Function);
 			}
 		}
 
@@ -244,29 +237,29 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 	// ---
 
 	public abstract void writeComment(StreamWriter writer, string comment, int tabCount);
-	public abstract void writeStatement(StreamWriter writer, Node node, Context context, int tabCount);
+	public abstract void writeStatement(StreamWriter writer, Node node, DefineContext context, int tabCount);
 
-	public abstract void writeDefinition(StreamWriter writer, Definition definition, NamedDefine namedDefine, Context context, int tabCount);
-	public abstract void writeAssignment(StreamWriter writer, Assignment assignment, NamedDefine namedDefine);
-	public abstract void writeScope(StreamWriter writer, Scope scope, Context context, int tabCount);
+	public abstract void writeDefinition(StreamWriter writer, Definition definition, NamedDefine namedDefine, DefineContext context, int tabCount);
+	public abstract void writeAssignment(StreamWriter writer, Assignment assignment, NamedDefine namedDefine, DefineContext context);
+	public abstract void writeScope(StreamWriter writer, Scope scope, DefineContext context, int tabCount);
 
 	public abstract void writeModule(StreamWriter writer, Module module, int tabCount);
 	public abstract void writeTypeDefine(StreamWriter writer, TypeDefine typeDef, int tabCount);
 	public abstract void writeFuncDefine(StreamWriter writer, FuncDefine funcDef, int tabCount);
 
 	public abstract void writeUseDefine(StreamWriter writer, UseDefine useDef, int tabCount);
-	public abstract void writeVarDefine(StreamWriter writer, VarDefine varDef, Context context, int tabCount);
+	public abstract void writeVarDefine(StreamWriter writer, VarDefine varDef, DefineContext context, int tabCount);
 	public abstract void writeParameter(StreamWriter writer, Parameter parameter);
 
-	public abstract void writeCall(StreamWriter writer, Call call);
+	public abstract void writeCall(StreamWriter writer, Call call, DefineContext context);
 	//public abstract void writeBracket(StreamWriter writer, Bracket bracket);
-	public abstract void writeParentheses(StreamWriter writer, Parentheses parentheses, Context context);
+	public abstract void writeParentheses(StreamWriter writer, Parentheses parentheses, DefineContext context);
 
 	public abstract void writeName(StreamWriter writer, Name name);
-	public abstract void writeTypeName(StreamWriter writer, TypeName typeName, Context context);
+	public abstract void writeTypeName(StreamWriter writer, TypeName typeName, DefineContext context);
 
-	public abstract void writeUniaryOperator(StreamWriter writer, UniaryOperator uniOper, Context context);
-	public abstract void writeOperator(StreamWriter writer, Operator oper, Context context);
+	public abstract void writeUniaryOperator(StreamWriter writer, UniaryOperator uniOper, DefineContext context);
+	public abstract void writeOperator(StreamWriter writer, Operator oper, DefineContext context);
 	public abstract void writeLiteral(StreamWriter writer, Literal literal);
 
 	public abstract void writeIfAction(StreamWriter writer, IfAction ifAction, int tabCount);

@@ -5,6 +5,15 @@ using System.Collections.Generic;
 
 // ---
 
+public enum DefineContext
+{
+	Member,
+	Parameter,
+	Function,
+}
+
+// ---
+
 //public class GenericParams
 //{
 //	// TODO: GenericsType
@@ -84,6 +93,13 @@ public abstract class NamedDefine : AttributedNode
 
 	public override TypeName? getTypeName() { return this.typeName; }
 	public override TypeDefine? getTypeDefine() { return this.typeDefine; }
+
+	public override int getPointerDepth(DefineContext context, int depth)
+	{
+		if (this.typeName != null) return this.typeName.getPointerDepth(context, depth);
+		if (this.typeDefine != null) return this.typeDefine.getPointerDepth(context, depth);
+		return depth;
+	}
 
 	//public bool isPointerParameter()
 	//{

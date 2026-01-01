@@ -55,26 +55,26 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		writer.Write(comment);
 	}
 
-	public override void writeStatement(StreamWriter writer, Node node, Context context, int tabCount)
+	public override void writeStatement(StreamWriter writer, Node node, DefineContext context, int tabCount)
 	{
 		this.writeNode(writer, node, context, tabCount);
 	}
 
 	// ---
 
-	public override void writeDefinition(StreamWriter writer, Definition definition, NamedDefine namedDefine, Context context, int tabCount)
+	public override void writeDefinition(StreamWriter writer, Definition definition, NamedDefine namedDefine, DefineContext context, int tabCount)
 	{
-		if (definition is Assignment assignment) this.writeAssignment(writer, assignment, namedDefine);
+		if (definition is Assignment assignment) this.writeAssignment(writer, assignment, namedDefine, context);
 		else if (definition is CodeScope scope) this.writeScope(writer, scope, context, tabCount);
 	}
 
-	public override void writeAssignment(StreamWriter writer, Assignment assignment, NamedDefine namedDefine)
+	public override void writeAssignment(StreamWriter writer, Assignment assignment, NamedDefine namedDefine, DefineContext context)
 	{
 		writer.Write(" = ");
-		this.writeNode(writer, assignment.node, Context.Member);
+		this.writeNode(writer, assignment.node, DefineContext.Member);
 	}
 
-	public override void writeScope(StreamWriter writer, Scope scope, Context context, int tabCount)
+	public override void writeScope(StreamWriter writer, Scope scope, DefineContext context, int tabCount)
 	{
 		if (scope.nodes.Count > 0)
 		{
@@ -111,7 +111,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 		if (module.definition != null)
 		{
-			this.writeDefinition(writer, module.definition, module, Context.Member, tabCount);
+			this.writeDefinition(writer, module.definition, module, DefineContext.Member, tabCount);
 		}
 	}
 
@@ -131,7 +131,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 		if (typeDef.definition != null)
 		{
-			this.writeDefinition(writer, typeDef.definition, typeDef, Context.Member, tabCount);
+			this.writeDefinition(writer, typeDef.definition, typeDef, DefineContext.Member, tabCount);
 		}
 	}
 
@@ -157,22 +157,22 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		{
 			writer.Write(' ');
 			//writer.Write(": ");
-			this.writeTypeName(writer, funcDef.typeName, Context.Function);
+			this.writeTypeName(writer, funcDef.typeName, DefineContext.Function);
 		}
 
 		if (funcDef.definition != null)
 		{
-			this.writeDefinition(writer, funcDef.definition, funcDef, Context.Function, tabCount);
+			this.writeDefinition(writer, funcDef.definition, funcDef, DefineContext.Function, tabCount);
 		}
 	}
 
 	public override void writeUseDefine(StreamWriter writer, UseDefine useDef, int tabCount)
 	{
 		writer.Write("use ");
-		if (useDef.definition != null) this.writeNode(writer, useDef.definition, Context.Member);
+		if (useDef.definition != null) this.writeNode(writer, useDef.definition, DefineContext.Member);
 	}
 
-	public override void writeVarDefine(StreamWriter writer, VarDefine varDef, Context context, int tabCount)
+	public override void writeVarDefine(StreamWriter writer, VarDefine varDef, DefineContext context, int tabCount)
 	{
 		writer.Write("var ");
 
@@ -185,7 +185,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 		if (varDef.assignment != null)
 		{
-			this.writeAssignment(writer, varDef.assignment, varDef);
+			this.writeAssignment(writer, varDef.assignment, varDef, context);
 		}
 	}
 
@@ -195,10 +195,10 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 		writer.Write(' ');
 		//writer.Write(": ");
-		this.writeTypeName(writer, parameter.typeName!, Context.Parameter);
+		this.writeTypeName(writer, parameter.typeName!, DefineContext.Parameter);
 	}
 
-	public override void writeParentheses(StreamWriter writer, Parentheses parentheses, Context context)
+	public override void writeParentheses(StreamWriter writer, Parentheses parentheses, DefineContext context)
 	{
 		writer.Write('(');
 		this.writeNode(writer, parentheses.node, context);
@@ -232,7 +232,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		}
 	}
 
-	public override void writeTypeName(StreamWriter writer, TypeName typeName, Context context)
+	public override void writeTypeName(StreamWriter writer, TypeName typeName, DefineContext context)
 	{
 		this.writeName(writer, typeName);
 
@@ -259,10 +259,10 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		//}
 	}
 
-	public override void writeCall(StreamWriter writer, Call call)
+	public override void writeCall(StreamWriter writer, Call call, DefineContext context)
 	{
 		//this.writeName(call);
-		this.writeNode(writer, call.node, Context.Function);
+		this.writeNode(writer, call.node, DefineContext.Function);
 
 		writer.Write('(');
 		if (call.arguments != null)
@@ -270,19 +270,19 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 			for (int i = 0; i < call.arguments.Count; ++i)
 			{
 				if (i != 0) writer.Write(", ");
-				this.writeNode(writer, call.arguments[i], Context.Function);
+				this.writeNode(writer, call.arguments[i], DefineContext.Function);
 			}
 		}
 		writer.Write(')');
 	}
 
-	public override void writeUniaryOperator(StreamWriter writer, UniaryOperator uniOper, Context context)
+	public override void writeUniaryOperator(StreamWriter writer, UniaryOperator uniOper, DefineContext context)
 	{
 		this.writeToken(writer, uniOper.token);
 		this.writeNode(writer, uniOper.node, context);
 	}
 
-	public override void writeOperator(StreamWriter writer, Operator oper, Context context)
+	public override void writeOperator(StreamWriter writer, Operator oper, DefineContext context)
 	{
 		this.writeNode(writer, oper.nodeA, context);
 
@@ -304,10 +304,10 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 		if (ifAction.condition != null)
 		{
-			this.writeNode(writer, ifAction.condition, Context.Function);
+			this.writeNode(writer, ifAction.condition, DefineContext.Function);
 		}
 
-		this.writeScope(writer, ifAction.definition, Context.Function, tabCount);
+		this.writeScope(writer, ifAction.definition, DefineContext.Function, tabCount);
 	}
 
 	public override void writeElseAction(StreamWriter writer, ElseAction elseAction, int tabCount)
@@ -316,10 +316,10 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 		if (elseAction.condition != null)
 		{
-			this.writeNode(writer, elseAction.condition, Context.Function);
+			this.writeNode(writer, elseAction.condition, DefineContext.Function);
 		}
 
-		this.writeScope(writer, elseAction.definition, Context.Function, tabCount);
+		this.writeScope(writer, elseAction.definition, DefineContext.Function, tabCount);
 	}
 
 	public override void writeForAction(StreamWriter writer, ForAction forAction, int tabCount)
@@ -328,10 +328,10 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 		if (forAction.condition != null)
 		{
-			this.writeNode(writer, forAction.condition, Context.Function);
+			this.writeNode(writer, forAction.condition, DefineContext.Function);
 		}
 
-		this.writeScope(writer, forAction.definition, Context.Function, tabCount);
+		this.writeScope(writer, forAction.definition, DefineContext.Function, tabCount);
 	}
 
 	public override void writeBreakAction(StreamWriter writer, BreakAction returnAction, int tabCount)
@@ -346,7 +346,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		if (returnAction.result != null)
 		{
 			writer.Write(' ');
-			this.writeNode(writer, returnAction.result, Context.Function);
+			this.writeNode(writer, returnAction.result, DefineContext.Function);
 		}
 	}
 }

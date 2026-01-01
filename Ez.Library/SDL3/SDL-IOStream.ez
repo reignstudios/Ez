@@ -1,0 +1,1 @@
+func loadFile(file Char*, datasize Size*) Void* @extern("SDL_LoadFile")

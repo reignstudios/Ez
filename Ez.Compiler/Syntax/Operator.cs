@@ -52,6 +52,7 @@ public class UniaryOperator : Node
 	// TODO: Get from Unary function definition if applicable.
 	public override TypeName? getTypeName() { return this.node.getTypeName(); }
 	public override TypeDefine? getTypeDefine() { return this.node.getTypeDefine(); }
+	public override int getPointerDepth(DefineContext context, int depth) { return this.node.getPointerDepth(context, depth); }
 }
 
 // ---
@@ -200,5 +201,20 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 		}
 
 		return this.nodeA.getTypeDefine(); // HACK: Assume the return type is that of the Node A in dot operation.
+	}
+
+	public override int getPointerDepth(DefineContext context, int depth)
+	{
+		if (this.token.kind == Token.Kind.DotOperator)
+		{
+			return this.nodeB.getPointerDepth(context, depth);
+		}
+
+		if (this.funcDefine != null)
+		{
+			return this.funcDefine.getPointerDepth(context, depth);
+		}
+
+		return this.nodeA.getPointerDepth(context, depth);
 	}
 }

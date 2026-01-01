@@ -1,4 +1,5 @@
 use @extern("stddef.h")
+use @extern("stdalign.h") # TODO: Don't inlucde in C23.
 
 struct Void @extern("void")
 
@@ -37,5 +38,8 @@ struct LDouble @numeric @extern("long double")
 #struct Decimal64  @extern("_Decimal64") # C23
 #struct Decimal128 @extern("_Decimal128") # C23
 
-#meta sizeOf(Type) Size @extern("sizeof")
-#meta offsetOf(Type, memberDesignator Int) Size @extern("offsetof")
+# NOTE: Currently these work because `Void` matches ANYTHING.
+# TODO: In the future these need to take in a `Type` kind explicitly.
+func sizeOf(type Void) Size @extern("sizeof")
+func alignOf(type Void) Size @extern("alignof") # TODO: Make `@alignAs(...)` operator.
+func offsetOf(type Void, memberDesignator Int) Size @extern("offsetof")

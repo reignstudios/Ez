@@ -57,7 +57,7 @@ func cleanup(context Context*)
 
 func render(context Context*) Bool
 {
-    var commandBuffer SDL.GPUCommandBuffer* = SDL.acquireGPUCommandBuffer(context.device)
+    var commandBuffer = SDL.acquireGPUCommandBuffer(context.device)
     if commandBuffer == nil {
         SDL.log("AcquireGPUCommandBuffer failed: %s", SDL.getError())
         return false
@@ -76,7 +76,7 @@ func render(context Context*) Bool
 		colorTargetInfo.store_op = SDL.GPUStoreOp.sTORE
 		colorTargetInfo.clear_color = SDL.FColor(0.3, 0.4, 0.5)
 
-		var renderPass SDL.GPURenderPass* = SDL.beginGPURenderPass(commandBuffer, colorTargetInfo, 1, nil)
+		var renderPass = SDL.beginGPURenderPass(commandBuffer, colorTargetInfo, 1, nil)
 		SDL.endGPURenderPass(renderPass)
 	}
 

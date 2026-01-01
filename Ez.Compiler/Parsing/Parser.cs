@@ -794,8 +794,8 @@ public struct Parser
 		var arguments = new List<Node>();
 		while (!this.isDone && this.token.kind != closeKind)
 		{
-			var node = this.parseNode(ownModule, ownDefine, ownScope);
-			arguments.Add(node);
+			var argument = this.parseNode(ownModule, ownDefine, ownScope);
+			arguments.Add(argument);
 
 			if (this.token.kind == Token.Kind.CommaOperator)
 			{
@@ -816,7 +816,7 @@ public struct Parser
 		while (!this.isDone && this.token.kind != Token.Kind.CloseParameter)
 		{
 			var parameter = this.parseFuncParameter(ownModule, ownDefine, ownScope);
-			if (parameter != null) { parameters.Add(parameter); }
+			parameters.Add(parameter);
 		}
 
 		this.readNextExpectedToken(Token.Kind.CloseParameter);

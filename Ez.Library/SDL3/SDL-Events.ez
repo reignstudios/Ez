@@ -175,46 +175,46 @@ enum EventType @extern("SDL_EventType")
 #union Event @extern("SDL_Event")
 struct Event @extern("SDL_Event")
 {
-    var me.type UInt32 @extern("type")
-    #var me.common CommonEvent
-    #var me.display DisplayEvent
-    #var me.window WindowEvent
-    #var me.kdevice KeyboardDeviceEvent
-    #var me.key KeyboardEvent
-    #var me.edit TextEditingEvent
-    #var me.edit_candidates TextEditingCandidatesEvent
-    #var me.text TextInputEvent
-    #var me.mdevice MouseDeviceEvent
-    #var me.motion MouseMotionEvent
-    #var me.button MouseButtonEvent
-    #var me.wheel MouseWheelEvent
-    #var me.jdevice JoyDeviceEvent
-    #var me.jaxis JoyAxisEvent
-    #var me.jball JoyBallEvent
-    #var me.jhat JoyHatEvent
-    #var me.jbutton JoyButtonEvent
-    #var me.jbattery JoyBatteryEvent
-    #var me.gdevice GamepadDeviceEvent
-    #var me.gaxis GamepadAxisEvent
-    #var me.gbutton GamepadButtonEvent
-    #var me.gtouchpad GamepadTouchpadEvent
-    #var me.gsensor GamepadSensorEvent
-    #var me.adevice AudioDeviceEvent
-    #var me.cdevice CameraDeviceEvent
-    #var me.sensor SensorEvent
-    #var me.quit QuitEvent
-    #var me.user UserEvent
-    #var me.tfinger TouchFingerEvent
-    #var me.pinch PinchFingerEvent
-    #var me.pproximity PenProximityEvent
-    #var me.ptouch PenTouchEvent
-    #var me.pmotion PenMotionEvent
-    #var me.pbutton PenButtonEvent
-    #var me.paxis PenAxisEvent
-    #var me.render RenderEvent
-    #var me.drop DropEvent
-    #var me.clipboard ClipboardEvent
-    #var me.padding[128] UInt8
+	var me.type UInt32 @extern("type")
+	#var me.common CommonEvent
+	#var me.display DisplayEvent
+	#var me.window WindowEvent
+	#var me.kdevice KeyboardDeviceEvent
+	#var me.key KeyboardEvent
+	#var me.edit TextEditingEvent
+	#var me.edit_candidates TextEditingCandidatesEvent
+	#var me.text TextInputEvent
+	#var me.mdevice MouseDeviceEvent
+	#var me.motion MouseMotionEvent
+	#var me.button MouseButtonEvent
+	#var me.wheel MouseWheelEvent
+	#var me.jdevice JoyDeviceEvent
+	#var me.jaxis JoyAxisEvent
+	#var me.jball JoyBallEvent
+	#var me.jhat JoyHatEvent
+	#var me.jbutton JoyButtonEvent
+	#var me.jbattery JoyBatteryEvent
+	#var me.gdevice GamepadDeviceEvent
+	#var me.gaxis GamepadAxisEvent
+	#var me.gbutton GamepadButtonEvent
+	#var me.gtouchpad GamepadTouchpadEvent
+	#var me.gsensor GamepadSensorEvent
+	#var me.adevice AudioDeviceEvent
+	#var me.cdevice CameraDeviceEvent
+	#var me.sensor SensorEvent
+	#var me.quit QuitEvent
+	#var me.user UserEvent
+	#var me.tfinger TouchFingerEvent
+	#var me.pinch PinchFingerEvent
+	#var me.pproximity PenProximityEvent
+	#var me.ptouch PenTouchEvent
+	#var me.pmotion PenMotionEvent
+	#var me.pbutton PenButtonEvent
+	#var me.paxis PenAxisEvent
+	#var me.render RenderEvent
+	#var me.drop DropEvent
+	#var me.clipboard ClipboardEvent
+	#var me.padding[128] UInt8
 }
 
 func pollEvent(event Event*) Bool @extern("SDL_PollEvent")

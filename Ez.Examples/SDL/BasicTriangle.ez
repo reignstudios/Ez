@@ -1,0 +1,249 @@
+use Ez
+use SDL3
+
+struct Context
+{
+	var me.name C.Char*
+	var me.window SDL.Window*
+	var me.device SDL.GPUDevice*
+
+	init(name C.Char*)
+	{
+		me.name = name
+		me.window = nil
+		me.device = nil
+	}
+}
+
+# ---
+
+var fillPipeline SDL.GPUGraphicsPipeline*
+var linePipeline SDL.GPUGraphicsPipeline*
+
+func loadShader(
+	device SDL.GPUDevice*,
+	shaderFilename C.Char*,
+	samplerCount UInt32,
+	uniformBufferCount UInt32,
+	storageBufferCount UInt32,
+	storageTextureCount UInt32
+) SDL.GPUShader* {
+	# Auto-detect the shader stage from the file name for convenience
+	var stage SDL.GPUShaderStage
+	if SDL.strstr(shaderFilename, ".vert") { stage = SDL.GPUShaderStage.vERTEX }
+	else SDL.strstr(shaderFilename, ".frag") { stage = SDL.GPUShaderStage.fRAGMENT }
+	else { SDL.log("Invalid shader stage!") return nil }
+
+	var backendFormats = SDL.getGPUShaderFormats(device)
+	var format = SDL.gPU_SHADERFORMAT_INVALID
+	var entrypoint C.Char*
+	#var fullPath[256] C.Char
+	var fullPath C.Char* = SDL.malloc(256)
+
+	if backendFormats & SDL.gPU_SHADERFORMAT_SPIRV {
+		format = SDL.gPU_SHADERFORMAT_SPIRV
+		entrypoint = "main"
+		SDL.snprintf(fullPath, 256, "./Shaders/Compiled/SPIRV/%s.spv", shaderFilename)
+	}
+	else backendFormats & SDL.gPU_SHADERFORMAT_MSL {
+		format = SDL.gPU_SHADERFORMAT_MSL
+		entrypoint = "main0"
+		SDL.snprintf(fullPath, 256, "./Shaders/Compiled/MSL/%s.msl", shaderFilename)
+	}
+	else backendFormats & SDL.gPU_SHADERFORMAT_DXIL {
+		format = SDL.gPU_SHADERFORMAT_DXIL
+		entrypoint = "main"
+		SDL.snprintf(fullPath, 256, "./Shaders/Compiled/DXIL/%s.dxil", shaderFilename)
+	}
+	else {
+		SDL.log("Unrecognized backend shader format!")
+		return nil
+	}
+
+	var codeSize C.Size
+	var code = SDL.loadFile(fullPath, codeSize)
+	if code == nil {
+		SDL.log("Failed to load shader from disk! %s", fullPath)
+		return nil
+	}
+
+	var shaderInfo SDL.GPUShaderCreateInfo
+	shaderInfo.code = code
+	shaderInfo.code_size = codeSize
+	shaderInfo.entrypoint = entrypoint
+	shaderInfo.format = format
+	shaderInfo.stage = stage
+	shaderInfo.num_samplers = samplerCount
+	shaderInfo.num_uniform_buffers = uniformBufferCount
+	shaderInfo.num_storage_buffers = storageBufferCount
+	shaderInfo.num_storage_textures = storageTextureCount
+
+	var shader = SDL.createGPUShader(device, shaderInfo)
+	if shader == nil {
+		SDL.log("Failed to create shader!")
+		SDL.mfree(code)
+		return nil
+	}
+
+	SDL.mfree(fullPath)
+	SDL.mfree(code)
+
+	return shader
+}
+
+# ---
+
+func setupPlatform(context Context*, w Int, h Int, flags SDL.WindowFlags) Bool
+{
+	if SDL.initialize(SDL.iNIT_VIDEO) == false {
+		SDL.log("Failed to initialize SDL: %s", SDL.getError())
+		return false
+	}
+
+	context.window = SDL.createWindow(context.name, w, h, flags)
+	if context.window == nil {
+		SDL.log("CreateWindow failed: %s", SDL.getError())
+		return false
+	}
+
+	var gpuFormat = SDL.gPU_SHADERFORMAT_SPIRV | SDL.gPU_SHADERFORMAT_DXIL | SDL.gPU_SHADERFORMAT_MSL
+	context.device = SDL.createGPUDevice(gpuFormat, true, nil)
+	if context.device == nil {
+		SDL.log("GPUCreateDevice failed: %s", SDL.getError())
+		return false
+	}
+
+	if SDL.claimWindowForGPUDevice(context.device, context.window) != true {
+		SDL.log("GPUClaimWindow failed: %s", SDL.getError())
+		return false
+	}
+
+	return true
+}
+
+func cleanupPlatform(context Context*)
+{
+	SDL.releaseWindowFromGPUDevice(context.device, context.window)
+	SDL.destroyGPUDevice(context.device)
+	SDL.destroyWindow(context.window)
+	SDL.quit()
+}
+
+# ---
+
+func setupGraphics(context Context*) Bool
+{
+	# Create the shaders
+	var vertexShader = loadShader(context.device, "RawTriangle.vert", 0, 0, 0, 0)
+	if vertexShader == nil {
+		SDL.log("Failed to create vertex shader!")
+		return false
+	}
+
+	var fragmentShader = loadShader(context.device, "SolidColor.frag", 0, 0, 0, 0)
+	if fragmentShader == nil {
+		SDL.log("Failed to create fragment shader!")
+		return false
+	}
+
+	# Create the pipelines
+	var pipelineColorTargetCount = 1
+	var pipelineTargetDescs SDL.GPUColorTargetDescription* = SDL.malloc(pipelineColorTargetCount * C.sizeOf(SDL.GPUColorTargetDescription))
+	pipelineTargetDescs[0] = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(context.device, context.window))
+
+	var pipelineTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipelineColorTargetCount, pipelineTargetDescs)
+	var pipelineCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertexShader, fragmentShader, pipelineTargetInfo)
+	pipelineCreateInfo.primitive_type = SDL.GPUPrimitiveType.tRIANGLELIST
+
+	pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.fILL
+	fillPipeline = SDL.createGPUGraphicsPipeline(context.device, pipelineCreateInfo)
+	if fillPipeline == nil {
+		SDL.log("Failed to create fill pipeline!")
+		return false
+	}
+
+	pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.lINE
+	linePipeline = SDL.createGPUGraphicsPipeline(context.device, pipelineCreateInfo)
+	if linePipeline == nil {
+		SDL.log("Failed to create line pipeline!")
+		return false
+	}
+
+	# Clean up shader resources
+	SDL.releaseGPUShader(context.device, vertexShader)
+	SDL.releaseGPUShader(context.device, fragmentShader)
+
+	# # Finally, print instructions!
+	# SDL.log("Press Left to toggle wireframe mode")
+	# SDL.log("Press Down to toggle small viewport")
+	# SDL.log("Press Right to toggle scissor rect")
+
+	return true
+}
+
+func cleanupGraphics(context Context*)
+{
+	SDL.releaseGPUGraphicsPipeline(context.device, fillPipeline)
+	SDL.releaseGPUGraphicsPipeline(context.device, linePipeline)
+}
+
+# ---
+
+func render(context Context*) Bool
+{
+    var commandBuffer = SDL.acquireGPUCommandBuffer(context.device)
+    if commandBuffer == nil {
+        SDL.log("AcquireGPUCommandBuffer failed: %s", SDL.getError())
+        return false
+    }
+
+    var swapchainTexture SDL.GPUTexture*
+    if SDL.waitAndAcquireGPUSwapchainTexture(commandBuffer, context.window, swapchainTexture, nil, nil) != true {
+        SDL.log("WaitAndAcquireGPUSwapchainTexture failed: %s", SDL.getError())
+        return false
+    }
+
+	if swapchainTexture != nil {
+		var colorTargetInfo = SDL.GPUColorTargetInfo()
+		colorTargetInfo.texture = swapchainTexture
+		colorTargetInfo.load_op = SDL.GPULoadOp.cLEAR
+		colorTargetInfo.store_op = SDL.GPUStoreOp.sTORE
+		colorTargetInfo.clear_color = SDL.FColor(0, 0, 0)
+
+		var renderPass = SDL.beginGPURenderPass(commandBuffer, colorTargetInfo, 1, nil)
+		SDL.bindGPUGraphicsPipeline(renderPass, fillPipeline)
+		#SDL.bindGPUGraphicsPipeline(renderPass, linePipeline)
+		SDL.drawGPUPrimitives(renderPass, 3, 1, 0, 0)
+		SDL.endGPURenderPass(renderPass)
+	}
+
+	SDL.submitGPUCommandBuffer(commandBuffer)
+	return true
+}
+
+# ---
+
+func main()
+{
+	var context = Context("ClearScreen")
+	if setupPlatform(context, 1280, 720, SDL.wINDOW_RESIZABLE) != true {
+		#return # <-------------------------------------------------------- MAKE THIS WORK!
+	}
+
+	if setupGraphics(context) != true {
+		#return # <-------------------------------------------------------- MAKE THIS WORK!
+	}
+
+	#SDL.log("SDL3 Starting!")
+	#SDL.delay(3000)
+
+	var event SDL.Event
+	for {
+		SDL.pollEvent(event)
+		if event.type == SDL.EventType.qUIT { break }
+		if render(context) != true { break }
+	}
+
+	cleanupGraphics(context)
+	cleanupPlatform(context)
+}

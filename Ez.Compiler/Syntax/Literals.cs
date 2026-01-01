@@ -41,4 +41,18 @@ public class Literal : Node
 
 		return litType;
 	}
+
+	public override int getPointerDepth(DefineContext context, int depth)
+	{
+		switch (this.token.kind)
+		{
+			case Token.Kind.NoneLiteral:
+				return depth + 1; // Increment as `nil` is a pointer.
+
+			default:
+				var typeDef = this.getTypeDefine();
+				if (typeDef == null) return depth;
+				return typeDef.isPointer(context) ? depth + 1 : depth;
+		}
+	}
 }

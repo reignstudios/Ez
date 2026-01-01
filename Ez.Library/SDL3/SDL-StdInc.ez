@@ -1,0 +1,8 @@
+func mfree(mem Void*) @extern("SDL_free")
+func malloc(size Size) Void* @extern("SDL_malloc")
+func calloc(nmemb Size, size Size) Void* @extern("SDL_calloc")
+func ralloc(mem Void*, size Size) Void* @extern("SDL_ralloc")
+
+func strstr(haystack Char*, needle Char*) Char* @extern("SDL_strstr")
+#func snprintf(text Char*, maxlen Size, fmt Char*, ...) Int @extern("SDL_snprintf")
+func snprintf(text Char*, maxlen Size, fmt Char*, str Char*) Int @extern("SDL_snprintf")
