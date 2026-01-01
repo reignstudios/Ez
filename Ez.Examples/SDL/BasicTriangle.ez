@@ -28,7 +28,7 @@ func loadShader(
 	storageBufferCount UInt32,
 	storageTextureCount UInt32
 ) SDL.GPUShader* {
-	# Auto-detect the shader stage from the file name for convenience
+	# Auto-detect the shader stage from the file name for convenience.
 	var stage SDL.GPUShaderStage
 	if SDL.strstr(shaderFilename, ".vert") { stage = SDL.GPUShaderStage.VERTEX }
 	else SDL.strstr(shaderFilename, ".frag") { stage = SDL.GPUShaderStage.FRAGMENT }
@@ -133,7 +133,7 @@ func cleanupPlatform(context Context*)
 
 func setupGraphics(context Context*) Bool
 {
-	# Create the shaders
+	# Create the shaders.
 	var vertexShader = loadShader(context.device, "RawTriangle.vert", 0, 0, 0, 0)
 	if vertexShader == nil {
 		SDL.log("Failed to create vertex shader!")
@@ -146,7 +146,7 @@ func setupGraphics(context Context*) Bool
 		return false
 	}
 
-	# Create the pipelines
+	# Create the pipelines.
 	var pipelineColorTargetCount = 1
 	var pipelineTargetDescs SDL.GPUColorTargetDescription* = SDL.malloc(pipelineColorTargetCount * C.sizeOf(SDL.GPUColorTargetDescription))
 	pipelineTargetDescs[0] = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(context.device, context.window))
@@ -168,14 +168,9 @@ func setupGraphics(context Context*) Bool
 		return false
 	}
 
-	# Clean up shader resources
+	# Clean up shader resources.
 	SDL.releaseGPUShader(context.device, vertexShader)
 	SDL.releaseGPUShader(context.device, fragmentShader)
-
-	# # Finally, print instructions!
-	# SDL.log("Press Left to toggle wireframe mode")
-	# SDL.log("Press Down to toggle small viewport")
-	# SDL.log("Press Right to toggle scissor rect")
 
 	return true
 }

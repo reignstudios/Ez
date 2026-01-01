@@ -6,6 +6,13 @@ var gPU_SHADERFORMAT_DXIL     GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_DXIL
 var gPU_SHADERFORMAT_MSL      GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_MSL"     ) # 1u << 4
 var gPU_SHADERFORMAT_METALLIB GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_METALLIB") # 1u << 5
 
+var gPU_BUFFERUSAGE_VERTEX                GPUTransferBufferUsage @extern("SDL_GPU_BUFFERUSAGE_VERTEX"               ) # 1u << 0
+var gPU_BUFFERUSAGE_INDEX                 GPUTransferBufferUsage @extern("SDL_GPU_BUFFERUSAGE_INDEX"                ) # 1u << 1
+var gPU_BUFFERUSAGE_INDIRECT              GPUTransferBufferUsage @extern("SDL_GPU_BUFFERUSAGE_INDIRECT"             ) # 1u << 2
+var gPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ GPUTransferBufferUsage @extern("SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ") # 1u << 3
+var gPU_BUFFERUSAGE_COMPUTE_STORAGE_READ  GPUTransferBufferUsage @extern("SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ" ) # 1u << 4
+var gPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE GPUTransferBufferUsage @extern("SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE") # 1u << 5
+
 enum GPULoadOp @extern("SDL_GPULoadOp")
 {
 	LOAD      @extern("SDL_GPU_LOADOP_LOAD")
@@ -321,15 +328,30 @@ enum GPUShaderStage @extern("SDL_GPUShaderStage")
 	FRAGMENT @extern("SDL_GPU_SHADERSTAGE_FRAGMENT")
 }
 
-struct GPUDevice @extern("SDL_GPUDevice")
-struct GPUTexture @extern("SDL_GPUTexture")
-struct GPURenderPass @extern("SDL_GPURenderPass")
-struct GPUShader @extern("SDL_GPUShader")
-struct GPUShaderFormat @extern("SDL_GPUShaderFormat") @numeric #@sizeof(UInt32)
-struct GPUCommandBuffer @extern("SDL_GPUCommandBuffer")
-struct GPUGraphicsPipeline @extern("SDL_GPUGraphicsPipeline")
-struct GPUColorComponentFlags @extern("SDL_GPUColorComponentFlags") @numeric #@sizeof(UInt8)
+enum GPUVertexInputRate @extern("SDL_GPUVertexInputRate")
+{
+	VERTEX   @extern("SDL_GPU_VERTEXINPUTRATE_VERTEX")
+	INSTANCE @extern("SDL_GPU_VERTEXINPUTRATE_INSTANCE")
+}
 
+enum GPUTransferBufferUsage @extern("SDL_GPUTransferBufferUsage")
+{
+	UPLOAD   @extern("SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD")
+	DOWNLOAD @extern("SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD")
+}
+
+struct GPUDevice @extern("SDL_GPUDevice")
+struct GPUBuffer @extern("SDL_GPUBuffer")
+struct GPUShader @extern("SDL_GPUShader")
+struct GPUTexture @extern("SDL_GPUTexture")
+struct GPUCopyPass @extern("SDL_GPUCopyPass")
+struct GPURenderPass @extern("SDL_GPURenderPass")
+struct GPUShaderFormat @extern("SDL_GPUShaderFormat") @numeric #@sizeOf(UInt32)
+struct GPUCommandBuffer @extern("SDL_GPUCommandBuffer")
+struct GPUTransferBuffer @extern("SDL_GPUTransferBuffer")
+struct GPUBufferUsageFlags @extern("SDL_GPUBufferUsageFlags") @numeric #@sizeOf(UInt32)
+struct GPUGraphicsPipeline @extern("SDL_GPUGraphicsPipeline")
+struct GPUColorComponentFlags @extern("SDL_GPUColorComponentFlags") @numeric #@sizeOf(UInt8)
 
 struct GPUColorTargetInfo @extern("SDL_GPUColorTargetInfo")
 {
@@ -667,12 +689,81 @@ struct GPUShaderCreateInfo @extern("SDL_GPUShaderCreateInfo")
 	}
 }
 
+struct GPUBufferCreateInfo @extern("SDL_GPUBufferCreateInfo")
+{
+	var me.usage GPUBufferUsageFlags @extern("usage")
+	var me.size UInt32               @extern("size")
+	var me.props PropertiesID        @extern("props")
+
+	init() {
+		me.usage = 0
+		me.size = 0
+		me.props = 0
+	}
+}
+
+struct GPUTransferBufferCreateInfo @extern("SDL_GPUTransferBufferCreateInfo")
+{
+	var me.usage GPUTransferBufferUsage @extern("usage")
+	var me.size UInt32                  @extern("size")
+	var me.props PropertiesID           @extern("props")
+
+	init() {
+		me.usage = 0
+		me.size = 0
+		me.props = 0
+	}
+}
+
+struct GPUTransferBufferLocation @extern("SDL_GPUTransferBufferLocation")
+{
+	var me.transfer_buffer GPUTransferBuffer* @extern("transfer_buffer")
+	var me.offset UInt32                      @extern("offset")
+
+	init(buffer GPUTransferBuffer*, offset UInt32) {
+		me.transfer_buffer = buffer
+		me.offset = offset
+	}
+}
+
+struct GPUBufferRegion @extern("SDL_GPUBufferRegion")
+{
+	var me.buffer GPUBuffer* @extern("buffer")
+	var me.offset UInt32     @extern("offset")
+	var me.size UInt32       @extern("size")
+
+	init(buffer GPUBuffer*, offset UInt32, size UInt32) {
+		me.buffer = buffer
+		me.offset = offset
+		me.size = size
+	}
+}
+
+struct GPUBufferBinding @extern("SDL_GPUBufferBinding")
+{
+	var me.buffer GPUBuffer* @extern("buffer")
+	var me.offset UInt32     @extern("offset")
+
+	init(buffer GPUBuffer*, offset UInt32) {
+		me.buffer = buffer
+		me.offset = offset
+	}
+}
+
 func createGPUDevice(format GPUShaderFormat, debug_mode Bool, name Char*) GPUDevice* @extern("SDL_CreateGPUDevice")
 func destroyGPUDevice(device GPUDevice*) @extern("SDL_DestroyGPUDevice")
 
 func claimWindowForGPUDevice(device GPUDevice*, window Window*) @extern("SDL_ClaimWindowForGPUDevice")
 func releaseWindowFromGPUDevice(device GPUDevice*, window Window*) @extern("SDL_ReleaseWindowFromGPUDevice")
 func getGPUSwapchainTextureFormat(device GPUDevice*, window Window*) GPUTextureFormat @extern("SDL_GetGPUSwapchainTextureFormat")
+
+func createGPUBuffer(device GPUDevice*, createinfo GPUBufferCreateInfo*) GPUBuffer* @extern("SDL_CreateGPUBuffer")
+func releaseGPUBuffer(device GPUDevice*, buffer GPUBuffer*) @extern("SDL_ReleaseGPUBuffer")
+
+func createGPUTransferBuffer(device GPUDevice*, createinfo GPUTransferBufferCreateInfo*) GPUTransferBuffer* @extern("SDL_CreateGPUTransferBuffer")
+func releaseGPUTransferBuffer(device GPUDevice*, transfer_buffer GPUTransferBuffer*) @extern("SDL_ReleaseGPUTransferBuffer")
+func mapGPUTransferBuffer(device GPUDevice*, transfer_buffer GPUTransferBuffer*, cycle Bool) Void* @extern("SDL_MapGPUTransferBuffer")
+func unmapGPUTransferBuffer(device GPUDevice*, transfer_buffer GPUTransferBuffer*) @extern("SDL_UnmapGPUTransferBuffer")
 
 func createGPUShader(device GPUDevice*, createinfo GPUShaderCreateInfo*) GPUShader* @extern("SDL_CreateGPUShader")
 func releaseGPUShader(device GPUDevice*, shader GPUShader*) @extern("SDL_ReleaseGPUShader")
@@ -681,10 +772,16 @@ func getGPUShaderFormats(device GPUDevice*) GPUShaderFormat @extern("SDL_GetGPUS
 func createGPUGraphicsPipeline(device GPUDevice*, createinfo GPUGraphicsPipelineCreateInfo*) GPUGraphicsPipeline* @extern("SDL_CreateGPUGraphicsPipeline")
 func releaseGPUGraphicsPipeline(device GPUDevice*, graphics_pipeline GPUGraphicsPipeline*) @extern("SDL_ReleaseGPUGraphicsPipeline")
 
+func bindGPUGraphicsPipeline(render_pass GPURenderPass*, graphics_pipeline GPUGraphicsPipeline*) @extern("SDL_BindGPUGraphicsPipeline")
+func bindGPUVertexBuffers(render_pass GPURenderPass*, first_slot UInt32, bindings GPUBufferBinding*, num_bindings UInt32) @extern("SDL_BindGPUVertexBuffers")
+func drawGPUPrimitives(render_pass GPURenderPass*, num_vertices UInt32, num_instances UInt32, first_vertex UInt32, first_instance UInt32) @extern("SDL_DrawGPUPrimitives")
+
 func acquireGPUCommandBuffer(device GPUDevice*) GPUCommandBuffer* @extern("SDL_AcquireGPUCommandBuffer")
 
-func bindGPUGraphicsPipeline(render_pass GPURenderPass*, graphics_pipeline GPUGraphicsPipeline*) @extern("SDL_BindGPUGraphicsPipeline")
-func drawGPUPrimitives(render_pass GPURenderPass*, num_vertices UInt32, num_instances UInt32, first_vertex UInt32, first_instance UInt32) @extern("SDL_DrawGPUPrimitives")
+func beginGPUCopyPass(command_buffer GPUCommandBuffer*) GPUCopyPass* @extern("SDL_BeginGPUCopyPass")
+func uploadToGPUBuffer(copy_pass GPUCopyPass*, source GPUTransferBufferLocation*, destination GPUBufferRegion*, cycle Bool) @extern("SDL_UploadToGPUBuffer")
+
+func endGPUCopyPass(copy_pass GPUCopyPass*) @extern("SDL_EndGPUCopyPass")
 
 func waitAndAcquireGPUSwapchainTexture(
 	command_buffer GPUCommandBuffer*,
