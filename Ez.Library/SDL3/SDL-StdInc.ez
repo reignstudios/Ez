@@ -1,3 +1,6 @@
+var pI_D Double @extern("SDL_PI_D")
+var pI_F Float @extern("SDL_PI_F")
+
 func mfree(mem Void*) @extern("SDL_free")
 func malloc(size Size) Void* @extern("SDL_malloc")
 func calloc(nmemb Size, size Size) Void* @extern("SDL_calloc")
@@ -6,3 +9,9 @@ func ralloc(mem Void*, size Size) Void* @extern("SDL_ralloc")
 func strstr(haystack Char*, needle Char*) Char* @extern("SDL_strstr")
 #func snprintf(text Char*, maxlen Size, fmt Char*, ...) Int @extern("SDL_snprintf")
 func snprintf(text Char*, maxlen Size, fmt Char*, str Char*) Int @extern("SDL_snprintf")
+
+func sin(x Double) Double @extern("SDL_sin")
+func cos(x Double) Double @extern("SDL_cos")
+
+func sinf(x Float) Float @extern("SDL_sinf")
+func cosf(x Float) Float @extern("SDL_cosf")

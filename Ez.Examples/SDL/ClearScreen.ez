@@ -70,8 +70,7 @@ func render(context Context*) Bool
     }
 
 	if swapchainTexture != nil {
-		var colorTargetInfo = SDL.GPUColorTargetInfo()
-		colorTargetInfo.texture = swapchainTexture
+		var colorTargetInfo = SDL.GPUColorTargetInfo(swapchainTexture)
 		colorTargetInfo.load_op = SDL.GPULoadOp.CLEAR
 		colorTargetInfo.store_op = SDL.GPUStoreOp.STORE
 		colorTargetInfo.clear_color = SDL.FColor(0.3, 0.4, 0.5)

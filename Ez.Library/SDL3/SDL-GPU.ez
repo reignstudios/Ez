@@ -249,12 +249,12 @@ enum GPUBlendFactor @extern("SDL_GPUBlendFactor")
 
 enum GPUBlendOp @extern("SDL_GPUBlendOp")
 {
-	INVALID           @extern("SDL_GPU_BLENDOP_INVALID")
-	ADD               @extern("SDL_GPU_BLENDOP_ADD")
-	SUBTRACT          @extern("SDL_GPU_BLENDOP_SUBTRACT")
-	REVERSE_SUBTRACT  @extern("SDL_GPU_BLENDOP_REVERSE_SUBTRACT")
-	MIN               @extern("SDL_GPU_BLENDOP_MIN")
-	MAX               @extern("SDL_GPU_BLENDOP_MAX")
+	INVALID          @extern("SDL_GPU_BLENDOP_INVALID")
+	ADD              @extern("SDL_GPU_BLENDOP_ADD")
+	SUBTRACT         @extern("SDL_GPU_BLENDOP_SUBTRACT")
+	REVERSE_SUBTRACT @extern("SDL_GPU_BLENDOP_REVERSE_SUBTRACT")
+	MIN              @extern("SDL_GPU_BLENDOP_MIN")
+	MAX              @extern("SDL_GPU_BLENDOP_MAX")
 }
 
 enum GPUVertexInputRate @extern("SDL_GPUVertexInputRate")
@@ -355,27 +355,27 @@ struct GPUColorComponentFlags @extern("SDL_GPUColorComponentFlags") @numeric #@s
 
 struct GPUColorTargetInfo @extern("SDL_GPUColorTargetInfo")
 {
-	var me.texture GPUTexture*          @extern("texture")
+	var me.texture GPUTexture*         @extern("texture")
 
-	var me.mip_level UInt32             @extern("mip_level")
-	var me.layer_or_depth_plane UInt32  @extern("layer_or_depth_plane")
-	var me.clear_color FColor           @extern("clear_color")
+	var me.mip_level UInt32            @extern("mip_level")
+	var me.layer_or_depth_plane UInt32 @extern("layer_or_depth_plane")
+	var me.clear_color FColor          @extern("clear_color")
 
-	var me.load_op GPULoadOp            @extern("load_op")
-	var me.store_op GPUStoreOp          @extern("store_op")
+	var me.load_op GPULoadOp           @extern("load_op")
+	var me.store_op GPUStoreOp         @extern("store_op")
 
-	var me.resolve_texture GPUTexture*  @extern("resolve_texture")
-	var me.resolve_mip_level UInt32     @extern("resolve_mip_level")
-	var me.resolve_layer UInt32         @extern("resolve_layer")
+	var me.resolve_texture GPUTexture* @extern("resolve_texture")
+	var me.resolve_mip_level UInt32    @extern("resolve_mip_level")
+	var me.resolve_layer UInt32        @extern("resolve_layer")
 
-	var me.cycle Bool                   @extern("cycle")
-	var me.cycle_resolve_texture Bool   @extern("cycle_resolve_texture")
+	var me.cycle Bool                  @extern("cycle")
+	var me.cycle_resolve_texture Bool  @extern("cycle_resolve_texture")
 
 	var me.padding1 UInt8 @extern("padding1")
 	var me.padding2 UInt8 @extern("padding2")
 
-	init() {
-		me.texture = nil
+	init(texture GPUTexture*) {
+		me.texture = texture
 
 		me.mip_level = 0
 		me.layer_or_depth_plane = 0
@@ -435,11 +435,11 @@ struct GPUVertexBufferDescription @extern("SDL_GPUVertexBufferDescription")
 	var me.input_rate GPUVertexInputRate @extern("input_rate")
 	var me.instance_step_rate UInt32     @extern("instance_step_rate")
 
-	init() {
-		me.slot = 0
-		me.pitch = 0
-		me.input_rate = GPUVertexInputRate.VERTEX
-		me.instance_step_rate = 0
+	init(slot UInt32, pitch UInt32, input_rate GPUVertexInputRate, step_rate UInt32) {
+		me.slot = slot
+		me.pitch = pitch
+		me.input_rate = input_rate
+		me.instance_step_rate = step_rate
 	}
 }
 
@@ -450,11 +450,11 @@ struct GPUVertexAttribute @extern("SDL_GPUVertexAttribute")
 	var me.format GPUVertexElementFormat @extern("format")
 	var me.offset UInt32                 @extern("offset")
 
-	init() {
-		me.location = 0
-		me.buffer_slot = 0
-		me.format = GPUVertexElementFormat.INVALID
-		me.offset = 0
+	init(location UInt32, slot UInt32, format GPUVertexElementFormat, offset UInt32) {
+		me.location = location
+		me.buffer_slot = slot
+		me.format = format
+		me.offset = offset
 	}
 }
 
@@ -465,11 +465,11 @@ struct GPUVertexInputState @extern("SDL_GPUVertexInputState")
 	var me.vertex_attributes GPUVertexAttribute*                  @extern("vertex_attributes")
 	var me.num_vertex_attributes UInt32                           @extern("num_vertex_attributes")
 
-	init() {
-		me.vertex_buffer_descriptions = nil
-		me.num_vertex_buffers = 0
-		me.vertex_attributes = nil
-		me.num_vertex_attributes = 0
+	init(buffer_descriptions GPUVertexBufferDescription*, num_vertex_buffers UInt32, vertex_attributes GPUVertexAttribute*, num_vertex_attributes UInt32) {
+		me.vertex_buffer_descriptions = buffer_descriptions
+		me.num_vertex_buffers = num_vertex_buffers
+		me.vertex_attributes = vertex_attributes
+		me.num_vertex_attributes = num_vertex_attributes
 	}
 }
 
@@ -645,7 +645,7 @@ struct GPUGraphicsPipelineCreateInfo @extern("SDL_GPUGraphicsPipelineCreateInfo"
 		me.vertex_shader = vertex_shader
 		me.fragment_shader = fragment_shader
 
-		me.vertex_input_state = GPUVertexInputState()
+		me.vertex_input_state = GPUVertexInputState(nil, 0, nil, 0)
 		me.primitive_type = GPUPrimitiveType.TRIANGLELIST
 		me.rasterizer_state = GPURasterizerState()
 		me.multisample_state = GPUMultisampleState()
@@ -798,3 +798,6 @@ func beginGPURenderPass(
 
 func endGPURenderPass(render_pass GPURenderPass*) @extern("SDL_EndGPURenderPass")
 func submitGPUCommandBuffer(command_buffer GPUCommandBuffer*) Bool @extern("SDL_SubmitGPUCommandBuffer")
+
+func pushGPUVertexUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data Void*, length UInt32) @extern("SDL_PushGPUVertexUniformData")
+func pushGPUFragmentUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data Void*, length UInt32) @extern("SDL_PushGPUFragmentUniformData")

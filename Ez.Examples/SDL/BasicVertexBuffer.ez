@@ -26,7 +26,7 @@ struct PositionColorVertex
 	var me.b UInt8
 	var me.a UInt8
 
-	init(x C.Float, y C.Float, z C.Float, r UInt8, g UInt8, b UInt8, a UInt8) {
+	init(x C.Float, y C.Float, z C.Float, r UInt8, g UInt8, b UInt8) {
 		me.x = x
 		me.y = y
 		me.z = z
@@ -34,15 +34,32 @@ struct PositionColorVertex
 		me.r = r
 		me.g = g
 		me.b = b
-		me.a = a
+		me.a = 255
+	}
+}
+
+struct ViewPlanes
+{
+	var me.near C.Float # = 20
+	var me.far C.Float # = 60
+
+	init(near C.Float, far C.Float) {
+		me.near = near
+		me.far = far
 	}
 }
 
 # ---
 
 var fillPipeline SDL.GPUGraphicsPipeline*
-var linePipeline SDL.GPUGraphicsPipeline*
 var vertexBuffer SDL.GPUBuffer*
+var viewPlanes ViewPlanes
+
+var width C.Float = 1280
+var height C.Float = 720
+
+var rotation C.Float = 1
+var distance C.Float = 3
 
 func loadShader(
 	device SDL.GPUDevice*,
@@ -158,72 +175,42 @@ func cleanupPlatform(context Context*)
 func setupGraphics(context Context*) Bool
 {
 	# Create the shaders.
-	var vertexShader = loadShader(context.device, "PositionColor.vert", 0, 0, 0, 0)
+	var vertexShader = loadShader(context.device, "PositionColorTransform.vert", 0, 1, 0, 0)
 	if vertexShader == nil {
 		SDL.log("Failed to create vertex shader!")
 		return false
 	}
 
-	var fragmentShader = loadShader(context.device, "SolidColor.frag", 0, 0, 0, 0)
+	var fragmentShader = loadShader(context.device, "SolidColor.frag", 0, 1, 0, 0)
 	if fragmentShader == nil {
 		SDL.log("Failed to create fragment shader!")
 		return false
 	}
 
 	# Setup vertex buffer layout.
-	var vertex_buffer_desc = SDL.GPUVertexBufferDescription()
-	vertex_buffer_desc.slot = 0
-	vertex_buffer_desc.pitch = C.sizeOf(PositionColorVertex)
-	vertex_buffer_desc.input_rate = SDL.GPUVertexInputRate.VERTEX
-	vertex_buffer_desc.instance_step_rate = 0
-
-	var vertex_attr_0 = SDL.GPUVertexAttribute()
-	vertex_attr_0.format = SDL.GPUVertexElementFormat.FLOAT3
-	vertex_attr_0.buffer_slot = 0
-	vertex_attr_0.location = 0
-	vertex_attr_0.offset = 0
-
-	var vertex_attr_1 = SDL.GPUVertexAttribute()
-	vertex_attr_1.format = SDL.GPUVertexElementFormat.UBYTE4_NORM
-	vertex_attr_1.buffer_slot = 0
-	vertex_attr_1.location = 1
-	vertex_attr_1.offset = 3 * C.sizeOf(C.Float)
-
 	var vertex_buffer_count = 1
 	var vertex_buffer_descs SDL.GPUVertexBufferDescription* = SDL.malloc(vertex_buffer_count * C.sizeOf(SDL.GPUVertexBufferDescription))
-	vertex_buffer_descs[0] = vertex_buffer_desc
+	vertex_buffer_descs[0] = SDL.GPUVertexBufferDescription(0, C.sizeOf(PositionColorVertex), SDL.GPUVertexInputRate.VERTEX, 0)
 
 	var vertex_attr_count = 2
 	var vertex_attrs SDL.GPUVertexAttribute* = SDL.malloc(vertex_attr_count * C.sizeOf(SDL.GPUVertexAttribute))
-	vertex_attrs[0] = vertex_attr_0
-	vertex_attrs[1] = vertex_attr_1
+	vertex_attrs[0] = SDL.GPUVertexAttribute(0, 0, SDL.GPUVertexElementFormat.FLOAT3, 0)
+	vertex_attrs[1] = SDL.GPUVertexAttribute(1, 0, SDL.GPUVertexElementFormat.UBYTE4_NORM, C.sizeOf(C.Float) * 3)
 
-	var vertex_state = SDL.GPUVertexInputState()
-	vertex_state.num_vertex_buffers = vertex_buffer_count
-	vertex_state.vertex_buffer_descriptions = vertex_buffer_descs
-	vertex_state.num_vertex_attributes = vertex_attr_count
-	vertex_state.vertex_attributes = vertex_attrs
 
 	# Create the pipelines.
 	var pipelineColorTargetCount = 1
+	var swapchainTextureFormat = SDL.getGPUSwapchainTextureFormat(context.device, context.window)
 	var pipelineTargetDescs SDL.GPUColorTargetDescription* = SDL.malloc(pipelineColorTargetCount * C.sizeOf(SDL.GPUColorTargetDescription))
-	pipelineTargetDescs[0] = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(context.device, context.window))
+	pipelineTargetDescs[0] = SDL.GPUColorTargetDescription(swapchainTextureFormat)
 
 	var pipelineTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipelineColorTargetCount, pipelineTargetDescs)
 	var pipelineCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertexShader, fragmentShader, pipelineTargetInfo)
-	pipelineCreateInfo.vertex_input_state = vertex_state
+	pipelineCreateInfo.vertex_input_state = SDL.GPUVertexInputState(vertex_buffer_descs, vertex_buffer_count, vertex_attrs, vertex_attr_count)
 
-	pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.FILL
 	fillPipeline = SDL.createGPUGraphicsPipeline(context.device, pipelineCreateInfo)
 	if fillPipeline == nil {
 		SDL.log("Failed to create fill pipeline!")
-		return false
-	}
-
-	pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.LINE
-	linePipeline = SDL.createGPUGraphicsPipeline(context.device, pipelineCreateInfo)
-	if linePipeline == nil {
-		SDL.log("Failed to create line pipeline!")
 		return false
 	}
 
@@ -237,13 +224,14 @@ func setupGraphics(context Context*) Bool
 func cleanupGraphics(context Context*)
 {
 	SDL.releaseGPUGraphicsPipeline(context.device, fillPipeline)
-	SDL.releaseGPUGraphicsPipeline(context.device, linePipeline)
 }
 
 # ---
 
 func setupVertexBuffer(context Context*) Bool
 {
+	viewPlanes = ViewPlanes(1, 100)
+
 	# Create the vertex buffer.
 	var vertexBuffer_info = SDL.GPUBufferCreateInfo()
 	vertexBuffer_info.usage = SDL.gPU_BUFFERUSAGE_VERTEX
@@ -257,9 +245,9 @@ func setupVertexBuffer(context Context*) Bool
 	var transferBuffer SDL.GPUTransferBuffer* = SDL.createGPUTransferBuffer(context.device, transferBuffer_info)
 
 	var transferData PositionColorVertex* = SDL.mapGPUTransferBuffer(context.device, transferBuffer, false)
-	transferData[0] = PositionColorVertex(-1, -0.5, 0, 255,   0,   0, 255)
-	transferData[1] = PositionColorVertex( 1, -1, 0,   0, 255,   0, 255)
-	transferData[2] = PositionColorVertex( 0,  1, 0,   0,   0, 255, 255)
+	transferData[0] = PositionColorVertex(-1, -1, 0, 255,   0,   0)
+	transferData[1] = PositionColorVertex( 1, -1, 0,   0, 255,   0)
+	transferData[2] = PositionColorVertex( 0,  1, 0,   0,   0, 255)
 
 	SDL.unmapGPUTransferBuffer(context.device, transferBuffer)
 
@@ -285,21 +273,44 @@ func cleanupVertexBuffer(context Context*)
 
 func render(context Context*) Bool
 {
-    var commandBuffer = SDL.acquireGPUCommandBuffer(context.device)
-    if commandBuffer == nil {
-        SDL.log("AcquireGPUCommandBuffer failed: %s", SDL.getError())
-        return false
-    }
+	var commandBuffer = SDL.acquireGPUCommandBuffer(context.device)
+	if commandBuffer == nil {
+		SDL.log("AcquireGPUCommandBuffer failed: %s", SDL.getError())
+		return false
+	}
 
-    var swapchainTexture SDL.GPUTexture*
-    if SDL.waitAndAcquireGPUSwapchainTexture(commandBuffer, context.window, swapchainTexture, nil, nil) != true {
-        SDL.log("WaitAndAcquireGPUSwapchainTexture failed: %s", SDL.getError())
-        return false
-    }
+	var swapchainTexture SDL.GPUTexture*
+	if SDL.waitAndAcquireGPUSwapchainTexture(commandBuffer, context.window, swapchainTexture, nil, nil) != true {
+		SDL.log("WaitAndAcquireGPUSwapchainTexture failed: %s", SDL.getError())
+		return false
+	}
 
 	if swapchainTexture != nil {
-		var colorTargetInfo = SDL.GPUColorTargetInfo()
-		colorTargetInfo.texture = swapchainTexture
+		# Update transform.
+		#time = time + 0.01 # TODO: Increment by deltaTime.
+		#var dis C.Float = 3
+		var pos_x = distance * SDL.cosf(rotation)
+		var pos_z = distance * SDL.sinf(rotation)
+
+		var proj = Math.Mat4x4.perspective(
+			0.5 * SDL.pI_F,#75.0 * SDL.pI_F / 180.0,
+			width / height,
+			viewPlanes.near,
+			viewPlanes.far
+		)
+
+		var view = Math.Mat4x4.lookAt(
+			Math.Vec3D(pos_x, 0, pos_z),
+			Math.Vec3D(0, 0, 0),
+			Math.Vec3D(0, 1, 0)
+		)
+
+		var viewproj = proj.transform(view)
+		SDL.pushGPUVertexUniformData(commandBuffer, 0, viewproj, C.sizeOf(Math.Mat4x4))
+		SDL.pushGPUFragmentUniformData(commandBuffer, 0, viewPlanes, C.sizeOf(ViewPlanes))
+
+		# Render pass.
+		var colorTargetInfo = SDL.GPUColorTargetInfo(swapchainTexture)
 		colorTargetInfo.load_op = SDL.GPULoadOp.CLEAR
 		colorTargetInfo.store_op = SDL.GPUStoreOp.STORE
 		colorTargetInfo.clear_color = SDL.FColor(0, 0, 0)
@@ -307,11 +318,9 @@ func render(context Context*) Bool
 		var renderPass = SDL.beginGPURenderPass(commandBuffer, colorTargetInfo, 1, nil)
 		var vertexBinding = SDL.GPUBufferBinding(vertexBuffer, 0)
 		SDL.bindGPUGraphicsPipeline(renderPass, fillPipeline)
-		#SDL.bindGPUGraphicsPipeline(renderPass, linePipeline)
 		SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
 		SDL.drawGPUPrimitives(renderPass, 3, 1, 0, 0)
 		SDL.endGPURenderPass(renderPass)
-
 	}
 
 	SDL.submitGPUCommandBuffer(commandBuffer)
@@ -320,22 +329,47 @@ func render(context Context*) Bool
 
 # ---
 
+var w_on Bool
+var s_on Bool
+var a_on Bool
+var d_on Bool
+
 func main()
 {
 	var context = Context("ClearScreen")
-	if setupPlatform(context, 1280, 720, SDL.wINDOW_RESIZABLE) != true { return }
+	if setupPlatform(context, width, height, SDL.wINDOW_RESIZABLE) != true { return }
 	if setupGraphics(context) != true { return }
 	if setupVertexBuffer(context) != true { return }
-
-	#SDL.log("SDL3 Starting!")
-	#SDL.delay(3000)
 
 	var running = true
 	for running {
 		var event SDL.Event
 		for SDL.pollEvent(event) {
 			if event.type == SDL.EventType.QUIT { running = false }
+			else event.type == SDL.EventType.KEY_DOWN {
+				if event.key.scancode == SDL.Scancode.W { w_on = true }
+				else event.key.scancode == SDL.Scancode.S { s_on = true }
+				else event.key.scancode == SDL.Scancode.A { a_on = true }
+				else event.key.scancode == SDL.Scancode.D { d_on = true }
+			}
+			else event.type == SDL.EventType.KEY_UP {
+				if event.key.scancode == SDL.Scancode.W { w_on = false }
+				else event.key.scancode == SDL.Scancode.S { s_on = false }
+				else event.key.scancode == SDL.Scancode.A { a_on = false }
+				else event.key.scancode == SDL.Scancode.D { d_on = false }
+			}
 		}
+
+		var speed C.Float = 0.05
+		var rot_vel C.Float = 0
+		var dis_vel C.Float = 0
+		if w_on { dis_vel = dis_vel - speed }
+		if s_on { dis_vel = dis_vel + speed }
+		if a_on { rot_vel = rot_vel + speed }
+		if d_on { rot_vel = rot_vel - speed }
+		rotation = rotation + rot_vel
+		distance = distance + dis_vel
+
 		if running != true { break }
 		if render(context) != true { break }
 	}
