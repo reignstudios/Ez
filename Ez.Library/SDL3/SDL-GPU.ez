@@ -6,12 +6,20 @@ var gPU_SHADERFORMAT_DXIL     GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_DXIL
 var gPU_SHADERFORMAT_MSL      GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_MSL"     ) # 1u << 4
 var gPU_SHADERFORMAT_METALLIB GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_METALLIB") # 1u << 5
 
-var gPU_BUFFERUSAGE_VERTEX                GPUTransferBufferUsage @extern("SDL_GPU_BUFFERUSAGE_VERTEX"               ) # 1u << 0
-var gPU_BUFFERUSAGE_INDEX                 GPUTransferBufferUsage @extern("SDL_GPU_BUFFERUSAGE_INDEX"                ) # 1u << 1
-var gPU_BUFFERUSAGE_INDIRECT              GPUTransferBufferUsage @extern("SDL_GPU_BUFFERUSAGE_INDIRECT"             ) # 1u << 2
-var gPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ GPUTransferBufferUsage @extern("SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ") # 1u << 3
-var gPU_BUFFERUSAGE_COMPUTE_STORAGE_READ  GPUTransferBufferUsage @extern("SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ" ) # 1u << 4
-var gPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE GPUTransferBufferUsage @extern("SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE") # 1u << 5
+var gPU_BUFFERUSAGE_VERTEX                GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_VERTEX"               ) # 1u << 0
+var gPU_BUFFERUSAGE_INDEX                 GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_INDEX"                ) # 1u << 1
+var gPU_BUFFERUSAGE_INDIRECT              GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_INDIRECT"             ) # 1u << 2
+var gPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ") # 1u << 3
+var gPU_BUFFERUSAGE_COMPUTE_STORAGE_READ  GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ" ) # 1u << 4
+var gPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE") # 1u << 5
+
+var gPU_TEXTUREUSAGE_SAMPLER                                 GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_SAMPLER")                                 # 1u << 0
+var gPU_TEXTUREUSAGE_COLOR_TARGET                            GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COLOR_TARGET")                            # 1u << 1
+var gPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET                    GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET")                    # 1u << 2
+var gPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ                   GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ")                   # 1u << 3
+var gPU_TEXTUREUSAGE_COMPUTE_STORAGE_READ                    GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_READ")                    # 1u << 4
+var gPU_TEXTUREUSAGE_COMPUTE_STORAGE_WRITE                   GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_WRITE")                   # 1u << 5
+var gPU_TEXTUREUSAGE_COMPUTE_STORAGE_SIMULTANEOUS_READ_WRITE GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_SIMULTANEOUS_READ_WRITE") # 1u << 6
 
 enum GPULoadOp @extern("SDL_GPULoadOp")
 {
@@ -340,6 +348,12 @@ enum GPUTransferBufferUsage @extern("SDL_GPUTransferBufferUsage")
 	DOWNLOAD @extern("SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD")
 }
 
+enum GPUIndexElementSize @extern("SDL_GPUIndexElementSize")
+{
+	x16BIT @extern("SDL_GPU_INDEXELEMENTSIZE_16BIT")
+	x32BIT @extern("SDL_GPU_INDEXELEMENTSIZE_32BIT")
+}
+
 struct GPUDevice @extern("SDL_GPUDevice")
 struct GPUBuffer @extern("SDL_GPUBuffer")
 struct GPUShader @extern("SDL_GPUShader")
@@ -350,6 +364,7 @@ struct GPUShaderFormat @extern("SDL_GPUShaderFormat") @numeric #@sizeOf(UInt32)
 struct GPUCommandBuffer @extern("SDL_GPUCommandBuffer")
 struct GPUTransferBuffer @extern("SDL_GPUTransferBuffer")
 struct GPUBufferUsageFlags @extern("SDL_GPUBufferUsageFlags") @numeric #@sizeOf(UInt32)
+struct GPUTextureUsageFlags @extern("SDL_GPUTextureUsageFlags") @numeric #@sizeOf(UInt32)
 struct GPUGraphicsPipeline @extern("SDL_GPUGraphicsPipeline")
 struct GPUColorComponentFlags @extern("SDL_GPUColorComponentFlags") @numeric #@sizeOf(UInt8)
 
@@ -374,7 +389,8 @@ struct GPUColorTargetInfo @extern("SDL_GPUColorTargetInfo")
 	var me.padding1 UInt8 @extern("padding1")
 	var me.padding2 UInt8 @extern("padding2")
 
-	init(texture GPUTexture*) {
+	init(texture GPUTexture*)
+	{
 		me.texture = texture
 
 		me.mip_level = 0
@@ -407,11 +423,12 @@ struct GPUDepthStencilTargetInfo @extern("SDL_GPUDepthStencilTargetInfo")
 	var me.cycle Bool                  @extern("cycle")
 
 	var me.clear_stencil UInt8         @extern("clear_stencil")
-	var me.mip_level UInt8             @extern("mip_level")
-	var me.layer UInt8                 @extern("layer")
+	#var me.mip_level UInt8             @extern("mip_level")
+	#var me.layer UInt8                 @extern("layer")
 
-	init() {
-		me.texture = nil
+	init(texture GPUTexture*)
+	{
+		me.texture = texture
 		me.clear_depth = 0
 
 		me.load_op = GPULoadOp.LOAD
@@ -435,7 +452,8 @@ struct GPUVertexBufferDescription @extern("SDL_GPUVertexBufferDescription")
 	var me.input_rate GPUVertexInputRate @extern("input_rate")
 	var me.instance_step_rate UInt32     @extern("instance_step_rate")
 
-	init(slot UInt32, pitch UInt32, input_rate GPUVertexInputRate, step_rate UInt32) {
+	init(slot UInt32, pitch UInt32, input_rate GPUVertexInputRate, step_rate UInt32)
+	{
 		me.slot = slot
 		me.pitch = pitch
 		me.input_rate = input_rate
@@ -450,7 +468,8 @@ struct GPUVertexAttribute @extern("SDL_GPUVertexAttribute")
 	var me.format GPUVertexElementFormat @extern("format")
 	var me.offset UInt32                 @extern("offset")
 
-	init(location UInt32, slot UInt32, format GPUVertexElementFormat, offset UInt32) {
+	init(location UInt32, slot UInt32, format GPUVertexElementFormat, offset UInt32)
+	{
 		me.location = location
 		me.buffer_slot = slot
 		me.format = format
@@ -465,7 +484,8 @@ struct GPUVertexInputState @extern("SDL_GPUVertexInputState")
 	var me.vertex_attributes GPUVertexAttribute*                  @extern("vertex_attributes")
 	var me.num_vertex_attributes UInt32                           @extern("num_vertex_attributes")
 
-	init(buffer_descriptions GPUVertexBufferDescription*, num_vertex_buffers UInt32, vertex_attributes GPUVertexAttribute*, num_vertex_attributes UInt32) {
+	init(buffer_descriptions GPUVertexBufferDescription*, num_vertex_buffers UInt32, vertex_attributes GPUVertexAttribute*, num_vertex_attributes UInt32)
+	{
 		me.vertex_buffer_descriptions = buffer_descriptions
 		me.num_vertex_buffers = num_vertex_buffers
 		me.vertex_attributes = vertex_attributes
@@ -487,9 +507,10 @@ struct GPURasterizerState @extern("SDL_GPURasterizerState")
 	var me.padding1 UInt8 @extern("padding1")
 	var me.padding2 UInt8 @extern("padding2")
 
-	init() {
-		me.fill_mode = GPUFillMode.FILL
-		me.cull_mode = GPUCullMode.NONE
+	init(fill_mode GPUFillMode, cull_mode GPUCullMode)
+	{
+		me.fill_mode = fill_mode
+		me.cull_mode = cull_mode
 		me.front_face = GPUFrontFace.COUNTER_CLOCKWISE
 		me.depth_bias_constant_factor = 0
 		me.depth_bias_clamp = 0
@@ -535,6 +556,7 @@ struct GPUStencilOpState @extern("SDL_GPUStencilOpState")
 struct GPUDepthStencilState @extern("SDL_GPUDepthStencilState")
 {
 	var me.compare_op GPUCompareOp               @extern("compare_op")
+
 	var me.back_stencil_state GPUStencilOpState  @extern("back_stencil_state")
 	var me.front_stencil_state GPUStencilOpState @extern("front_stencil_state")
 
@@ -549,17 +571,19 @@ struct GPUDepthStencilState @extern("SDL_GPUDepthStencilState")
 	var me.padding2 UInt8 @extern("padding2")
 	var me.padding3 UInt8 @extern("padding3")
 
-	init() {
-		me.compare_op = GPUCompareOp.INVALID
+	init(compare_op GPUCompareOp, depth_test Bool, depth_write Bool, stencil_test Bool)
+	{
+		me.compare_op = compare_op
+
 		me.back_stencil_state = GPUStencilOpState()
 		me.front_stencil_state = GPUStencilOpState()
 
 		me.compare_mask = 0
 		me.write_mask = 0
 
-		me.enable_depth_test = false
-		me.enable_depth_write = false
-		me.enable_stencil_test = false
+		me.enable_depth_test = depth_test
+		me.enable_depth_write = depth_write
+		me.enable_stencil_test = stencil_test
 	}
 }
 
@@ -619,10 +643,11 @@ struct GPUGraphicsPipelineTargetInfo @extern("SDL_GPUGraphicsPipelineTargetInfo"
 	var me.padding2 UInt8 @extern("padding2")
 	var me.padding3 UInt8 @extern("padding3")
 
-	init(num_color_targets UInt32, color_target_descriptions GPUColorTargetDescription*) {
+	init(num_color_targets UInt32, color_target_descriptions GPUColorTargetDescription*, depth_stencil_format GPUTextureFormat)
+	{
 		me.color_target_descriptions = color_target_descriptions
 		me.num_color_targets = num_color_targets
-		me.depth_stencil_format = GPUTextureFormat.INVALID
+		me.depth_stencil_format = depth_stencil_format
 		me.has_depth_stencil_target = false
 	}
 }
@@ -641,15 +666,16 @@ struct GPUGraphicsPipelineCreateInfo @extern("SDL_GPUGraphicsPipelineCreateInfo"
 	var me.target_info GPUGraphicsPipelineTargetInfo @extern("target_info")
 	var me.props PropertiesID                        @extern("props")
 
-	init(vertex_shader GPUShader*, fragment_shader GPUShader*, target_info GPUGraphicsPipelineTargetInfo) {
+	init(vertex_shader GPUShader*, fragment_shader GPUShader*, target_info GPUGraphicsPipelineTargetInfo, depth_stencil_state GPUDepthStencilState)
+	{
 		me.vertex_shader = vertex_shader
 		me.fragment_shader = fragment_shader
 
 		me.vertex_input_state = GPUVertexInputState(nil, 0, nil, 0)
 		me.primitive_type = GPUPrimitiveType.TRIANGLELIST
-		me.rasterizer_state = GPURasterizerState()
+		me.rasterizer_state = GPURasterizerState(GPUFillMode.FILL, GPUCullMode.NONE)
 		me.multisample_state = GPUMultisampleState()
-		me.depth_stencil_state = GPUDepthStencilState()
+		me.depth_stencil_state = depth_stencil_state
 
 		me.target_info = target_info
 		me.props = 0
@@ -695,9 +721,10 @@ struct GPUBufferCreateInfo @extern("SDL_GPUBufferCreateInfo")
 	var me.size UInt32               @extern("size")
 	var me.props PropertiesID        @extern("props")
 
-	init() {
-		me.usage = 0
-		me.size = 0
+	init(usage GPUBufferUsageFlags, size UInt32)
+	{
+		me.usage = usage
+		me.size = size
 		me.props = 0
 	}
 }
@@ -708,9 +735,10 @@ struct GPUTransferBufferCreateInfo @extern("SDL_GPUTransferBufferCreateInfo")
 	var me.size UInt32                  @extern("size")
 	var me.props PropertiesID           @extern("props")
 
-	init() {
-		me.usage = 0
-		me.size = 0
+	init(usage GPUTransferBufferUsage, size UInt32)
+	{
+		me.usage = usage
+		me.size = size
 		me.props = 0
 	}
 }
@@ -720,7 +748,8 @@ struct GPUTransferBufferLocation @extern("SDL_GPUTransferBufferLocation")
 	var me.transfer_buffer GPUTransferBuffer* @extern("transfer_buffer")
 	var me.offset UInt32                      @extern("offset")
 
-	init(buffer GPUTransferBuffer*, offset UInt32) {
+	init(buffer GPUTransferBuffer*, offset UInt32)
+	{
 		me.transfer_buffer = buffer
 		me.offset = offset
 	}
@@ -732,7 +761,8 @@ struct GPUBufferRegion @extern("SDL_GPUBufferRegion")
 	var me.offset UInt32     @extern("offset")
 	var me.size UInt32       @extern("size")
 
-	init(buffer GPUBuffer*, offset UInt32, size UInt32) {
+	init(buffer GPUBuffer*, offset UInt32, size UInt32)
+	{
 		me.buffer = buffer
 		me.offset = offset
 		me.size = size
@@ -744,10 +774,33 @@ struct GPUBufferBinding @extern("SDL_GPUBufferBinding")
 	var me.buffer GPUBuffer* @extern("buffer")
 	var me.offset UInt32     @extern("offset")
 
-	init(buffer GPUBuffer*, offset UInt32) {
+	init(buffer GPUBuffer*, offset UInt32)
+	{
 		me.buffer = buffer
 		me.offset = offset
 	}
+}
+
+enum GPUTextureType @extern("SDL_GPUTextureType")
+{
+	TYPE_2D        @extern("SDL_GPU_TEXTURETYPE_2D")
+	TYPE_2D_ARRAY  @extern("SDL_GPU_TEXTURETYPE_2D_ARRAY")
+	TYPE_3D        @extern("SDL_GPU_TEXTURETYPE_3D")
+	CUBE           @extern("SDL_GPU_TEXTURETYPE_CUBE")
+	CUBE_ARRAY     @extern("SDL_GPU_TEXTURETYPE_CUBE_ARRAY")
+}
+
+struct GPUTextureCreateInfo @extern("SDL_GPUTextureCreateInfo")
+{
+	var me.type GPUTextureType         @extern("type")
+	var me.format GPUTextureFormat     @extern("format")
+	var me.usage GPUTextureUsageFlags  @extern("usage")
+	var me.width UInt32                @extern("width")
+	var me.height UInt32               @extern("height")
+	var me.layer_count_or_depth UInt32 @extern("layer_count_or_depth")
+	var me.num_levels UInt32           @extern("num_levels")
+	var me.sample_count GPUSampleCount @extern("sample_count")
+	var me.props PropertiesID          @extern("props")
 }
 
 func createGPUDevice(format GPUShaderFormat, debug_mode Bool, name Char*) GPUDevice* @extern("SDL_CreateGPUDevice")
@@ -759,6 +812,9 @@ func getGPUSwapchainTextureFormat(device GPUDevice*, window Window*) GPUTextureF
 
 func createGPUBuffer(device GPUDevice*, createinfo GPUBufferCreateInfo*) GPUBuffer* @extern("SDL_CreateGPUBuffer")
 func releaseGPUBuffer(device GPUDevice*, buffer GPUBuffer*) @extern("SDL_ReleaseGPUBuffer")
+
+func createGPUTexture(device GPUDevice*, createinfo GPUTextureCreateInfo*) GPUTexture* @extern("SDL_CreateGPUTexture")
+func releaseGPUTexture(device GPUDevice*, texture GPUTexture*) @extern("SDL_ReleaseGPUTexture")
 
 func createGPUTransferBuffer(device GPUDevice*, createinfo GPUTransferBufferCreateInfo*) GPUTransferBuffer* @extern("SDL_CreateGPUTransferBuffer")
 func releaseGPUTransferBuffer(device GPUDevice*, transfer_buffer GPUTransferBuffer*) @extern("SDL_ReleaseGPUTransferBuffer")
@@ -774,7 +830,9 @@ func releaseGPUGraphicsPipeline(device GPUDevice*, graphics_pipeline GPUGraphics
 
 func bindGPUGraphicsPipeline(render_pass GPURenderPass*, graphics_pipeline GPUGraphicsPipeline*) @extern("SDL_BindGPUGraphicsPipeline")
 func bindGPUVertexBuffers(render_pass GPURenderPass*, first_slot UInt32, bindings GPUBufferBinding*, num_bindings UInt32) @extern("SDL_BindGPUVertexBuffers")
+func bindGPUIndexBuffer(render_pass GPURenderPass*, binding GPUBufferBinding*, index_element_size GPUIndexElementSize) @extern("SDL_BindGPUIndexBuffer")
 func drawGPUPrimitives(render_pass GPURenderPass*, num_vertices UInt32, num_instances UInt32, first_vertex UInt32, first_instance UInt32) @extern("SDL_DrawGPUPrimitives")
+func drawGPUIndexedPrimitives(render_pass GPURenderPass*, num_indices UInt32, num_instances UInt32, first_index UInt32, vertex_offset Int32, first_instance UInt32) @extern("SDL_DrawGPUIndexedPrimitives")
 
 func acquireGPUCommandBuffer(device GPUDevice*) GPUCommandBuffer* @extern("SDL_AcquireGPUCommandBuffer")
 
@@ -790,12 +848,7 @@ func waitAndAcquireGPUSwapchainTexture(
 	swapchain_texture_width UInt32*,
 	swapchain_texture_height UInt32*) Bool @extern("SDL_WaitAndAcquireGPUSwapchainTexture")
 
-func beginGPURenderPass(
-	command_buffer GPUCommandBuffer*,
-	color_target_infos GPUColorTargetInfo*,
-	num_color_targets UInt32,
-	depth_stencil_target_info GPUDepthStencilTargetInfo*) GPURenderPass* @extern("SDL_BeginGPURenderPass")
-
+func beginGPURenderPass(command_buffer GPUCommandBuffer*, color_target_infos GPUColorTargetInfo*, num_color_targets UInt32, depth_stencil_target_info GPUDepthStencilTargetInfo*) GPURenderPass* @extern("SDL_BeginGPURenderPass")
 func endGPURenderPass(render_pass GPURenderPass*) @extern("SDL_EndGPURenderPass")
 func submitGPUCommandBuffer(command_buffer GPUCommandBuffer*) Bool @extern("SDL_SubmitGPUCommandBuffer")
 

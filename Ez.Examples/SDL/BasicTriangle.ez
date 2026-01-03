@@ -136,13 +136,13 @@ func setupGraphics(context Context*) Bool
 	# Create the shaders.
 	var vertexShader = loadShader(context.device, "RawTriangle.vert", 0, 0, 0, 0)
 	if vertexShader == nil {
-		SDL.log("Failed to create vertex shader!")
+		SDL.log("Failed to create vertex shader: %s", SDL.getError())
 		return false
 	}
 
 	var fragmentShader = loadShader(context.device, "SolidColor.frag", 0, 0, 0, 0)
 	if fragmentShader == nil {
-		SDL.log("Failed to create fragment shader!")
+		SDL.log("Failed to create fragment shader: %s", SDL.getError())
 		return false
 	}
 
@@ -151,8 +151,9 @@ func setupGraphics(context Context*) Bool
 	var pipelineTargetDescs SDL.GPUColorTargetDescription* = SDL.malloc(pipelineColorTargetCount * C.sizeOf(SDL.GPUColorTargetDescription))
 	pipelineTargetDescs[0] = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(context.device, context.window))
 
-	var pipelineTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipelineColorTargetCount, pipelineTargetDescs)
-	var pipelineCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertexShader, fragmentShader, pipelineTargetInfo)
+	var pipelineDepthState = SDL.GPUDepthStencilState(SDL.GPUCompareOp.INVALID, false, false, false)
+	var pipelineTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipelineColorTargetCount, pipelineTargetDescs, SDL.GPUTextureFormat.INVALID)
+	var pipelineCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertexShader, fragmentShader, pipelineTargetInfo, pipelineDepthState)
 
 	pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.FILL
 	fillPipeline = SDL.createGPUGraphicsPipeline(context.device, pipelineCreateInfo)
