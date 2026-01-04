@@ -152,7 +152,7 @@ func setupGraphics(context Context*) Bool
 	pipelineTargetDescs[0] = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(context.device, context.window))
 
 	var pipelineDepthState = SDL.GPUDepthStencilState(SDL.GPUCompareOp.INVALID, false, false, false)
-	var pipelineTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipelineColorTargetCount, pipelineTargetDescs, SDL.GPUTextureFormat.INVALID)
+	var pipelineTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipelineColorTargetCount, pipelineTargetDescs, SDL.GPUTextureFormat.INVALID, false)
 	var pipelineCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertexShader, fragmentShader, pipelineTargetInfo, pipelineDepthState)
 
 	pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.FILL

@@ -187,7 +187,7 @@ func setupGraphics(context Context*) Bool
 		return false
 	}
 
-	var fragmentShader = loadShader(context.device, "SolidColorDepth.frag", 0, 1, 0, 0)
+	var fragmentShader = loadShader(context.device, "SolidColor.frag", 0, 1, 0, 0)
 	if fragmentShader == nil {
 		SDL.log("Failed to create fragment shader: %s", SDL.getError())
 		return false
@@ -230,7 +230,7 @@ func setupGraphics(context Context*) Bool
 
 	#var pipelineVertexState = SDL.GPUVertexInputState(vertex_buffer_descs, vertex_buffer_count, vertex_attrs, vertex_attr_count)
 	var pipelineDepthState = SDL.GPUDepthStencilState(SDL.GPUCompareOp.LESS, true, true, false)
-	var pipelineTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipelineColorTargetCount, pipelineTargetDescs, depth_info.format)
+	var pipelineTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipelineColorTargetCount, pipelineTargetDescs, depth_info.format, true)
 	var pipelineCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertexShader, fragmentShader, pipelineTargetInfo, pipelineDepthState)
 	pipelineCreateInfo.vertex_input_state = SDL.GPUVertexInputState(vertex_buffer_descs, vertex_buffer_count, vertex_attrs, vertex_attr_count)
 	#pipelineCreateInfo.write_mask = 0xFF

@@ -643,12 +643,12 @@ struct GPUGraphicsPipelineTargetInfo @extern("SDL_GPUGraphicsPipelineTargetInfo"
 	var me.padding2 UInt8 @extern("padding2")
 	var me.padding3 UInt8 @extern("padding3")
 
-	init(num_color_targets UInt32, color_target_descriptions GPUColorTargetDescription*, depth_stencil_format GPUTextureFormat)
+	init(num_color_targets UInt32, color_target_descriptions GPUColorTargetDescription*, depth_stencil_format GPUTextureFormat, has_depth_stencil_target Bool)
 	{
 		me.color_target_descriptions = color_target_descriptions
 		me.num_color_targets = num_color_targets
 		me.depth_stencil_format = depth_stencil_format
-		me.has_depth_stencil_target = false
+		me.has_depth_stencil_target = has_depth_stencil_target
 	}
 }
 
