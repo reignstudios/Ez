@@ -195,18 +195,19 @@ static class Program
 
 		// Compile from current direction with main-module name.
 		Compiler.setDirectory(workingDir, buildFiles);
-		Compiler.addPackage(ezLibraryDir);
-		Compiler.addPackage(workingDir);
+		var libPackage = Compiler.addPackage(ezLibraryDir);
+		var mainPackage = Compiler.addPackage(workingDir);
 
-		//Compiler.compile();
 		Compiler.parse();
 
 		if (!parseOnly)
 		{
-			Compiler.findEzTypes(Compiler.packages[0]); // NOTE: Assume Ez if first package for now.
-			Compiler.findMain(mainModuleName);
+			Compiler.findEzTypes(libPackage);
+			Compiler.findMain(mainPackage, mainModuleName);
 
+			Compiler.injectPreResolve();
 			Compiler.resolveStructure();
+			Compiler.injectPostResolve();
 			Compiler.resolveStatements();
 
 			Compiler.build(mainModuleLang, cStandard, buildMode, writeFiles, buildFiles, useParallel);

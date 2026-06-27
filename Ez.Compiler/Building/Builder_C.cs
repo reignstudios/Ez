@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection.Metadata;
+using System.Security.Principal;
 using System.Xml.Linq;
 using static Ez.Builder;
 
@@ -77,7 +78,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				this.writeUseExterns(writer, module);
 				this.writeModuleUsedTypes(writer, module); // Write type definitions.
 				this.writeModuleUsedFunctions(writer, module); // Write function forward-declares.
-				this.writeModuleUsedExternalGlobalVars(writer, module); // Write extern variables not from this module.
+				this.writeModuleUsedGlobalVars(writer, module); // Write local variables from this module.
+				this.writeModuleUsedExternalGlobalVars(writer, module); // Write extern variables NOT from this module.
 
 				// Write the module contents.
 				this.isHeader = false;
@@ -126,7 +128,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeComment(StreamWriter writer, string comment, int tabCount)
 	{
-		writer.WriteLine();
+		//writer.WriteLine();
 		this.writeTabs(writer, tabCount);
 		writer.Write("/* ");
 		writer.Write(comment);
@@ -135,6 +137,13 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeStatement(StreamWriter writer, Node node, DefineContext context, int tabCount)
 	{
+		if (node is not UseDefine && 
+			node is not TypeDefine)
+		{
+			writer.WriteLine();
+			this.writeTabs(writer, tabCount);
+		}
+
 		this.writeNode(writer, node, context, tabCount);
 
 		if (node is not Module &&
@@ -198,8 +207,6 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 		if (hasUsedTypes)
 		{
-			//writer.WriteLine();
-
 			// Write struct definitions.
 			foreach (var usedType in module.usedTypeDefines)
 			{
@@ -244,6 +251,23 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		//{
 		//	writer.WriteLine(); // Spacer.
 		//}
+	}
+
+	private void writeModuleUsedGlobalVars(StreamWriter writer, Module module)
+	{
+		if (module.usedTypeDefines == null) return;
+
+		// Write type global vars.
+		writer.WriteLine();
+		this.writeComment(writer, "Local Globals", 0);
+
+		foreach (var usedType in module.usedTypeDefines)
+		{
+			if (usedType.define.definition is CodeScope codeScope)
+			{
+				this.writeTypeDefineGlobalVars(writer, codeScope, 0);
+			}
+		}
 	}
 
 	private void writeModuleUsedExternalGlobalVars(StreamWriter writer, Module module)
@@ -294,9 +318,9 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		if (assignTypeName != null && assignNode.hasMemoryAddress())
 		{
 			var defineTypeName = define.getTypeName();
-			var defineBracketDepth = define.getPointerDepth(context, 0);
-			var assignBracketDepth = assignNode.getPointerDepth(context, 0);
-			this.writeNodePointerMarks(writer, assignTypeName, assignBracketDepth, defineTypeName!, defineBracketDepth, DefineContext.Function);
+			var definePointerDepth = define.getPointerDepth(context, 0);
+			var assignPointerDepth = assignNode.getPointerDepth(context, 0);
+			this.writePointerMarks(writer, assignTypeName, assignPointerDepth, defineTypeName!, definePointerDepth);
 		}
 
 		this.writeNode(writer, assignNode, DefineContext.Function);
@@ -335,30 +359,23 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 							writer.Write("));");
 							break;
 
-						default: // HACK: Since `me` always assumes `->` right now we just "wrap" the return-type in a pointer.
+						default:
 							writer.Write(" me;");
-							//writer.WriteLine(" _me;");
-							//this.writeTabs(writer, tabCount + 1);
-							//this.writeTypeName(writer, funcTypeName, context);
-							//writer.Write("* me = &_me;");
 							break;
 					}
+
+					if (funcTypeDefine.keyToken.kind == Token.Kind.EntityKeyword)
+					{
+						writer.WriteLine();
+						this.writeTabs(writer, tabCount + 1);
+						writer.Write("// TODO: Add entity to entity list.");
+					}
+
 					this.writeScopeNodes(writer, scope, context, tabCount);
 
 					writer.WriteLine();
 					this.writeTabs(writer, tabCount + 1);
 					writer.Write("return me;");
-					//switch (funcTypeDefine.keyToken.kind)
-					//{
-					//	case Token.Kind.ObjectKeyword:
-					//	case Token.Kind.EntityKeyword: 
-					//		writer.Write("return me;");
-					//		break;
-
-					//	default:
-					//		writer.Write("return me;");
-					//		break;
-					//}
 				}
 				else
 				{
@@ -442,9 +459,11 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 		else if (typeDefine.definition is CodeScope codeScope)
 		{
-			this.writeKeyDefineComment(writer, typeDefine); // Header comment.
-			this.writeTypeDefineGlobalVars(writer, codeScope, tabCount);
-			this.writeScopeFuncDefines(writer, codeScope, tabCount); // NOTE: We'll only write types into headers.
+			if (codeScope.funcDefines != null) // Skip writing comments for types with no functions.
+			{
+				this.writeKeyDefineComment(writer, typeDefine); // Header comment.
+				this.writeScopeFuncDefines(writer, codeScope, tabCount); // NOTE: We'll only write types into headers.
+			}
 		}
 	}
 
@@ -498,7 +517,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 			writer.WriteLine();
 			this.writeNode(writer, varDefine, DefineContext.Member, tabCount);
-			writer.WriteLine(';');
+			writer.Write(';');
 		}
 	}
 
@@ -586,6 +605,30 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			}
 
 			this.writeDefinition(writer, funcDef.definition, funcDef, DefineContext.Function, tabCount);
+		}
+	}
+
+	private void writeScopeTypeDefines(StreamWriter writer, CodeScope ownScope, int tabCount)
+	{
+		if (ownScope.typeDefines == null) return;
+
+		foreach (var typeDefine in ownScope.typeDefines)
+		{
+			writer.WriteLine();
+			this.writeTabs(writer, tabCount);
+			this.writeNode(writer, typeDefine, default, tabCount);
+		}
+	}
+
+	private void writeScopeFuncDefines(StreamWriter writer, CodeScope ownScope, int tabCount)
+	{
+		if (ownScope.funcDefines == null) return;
+
+		foreach (var funcDefine in ownScope.funcDefines)
+		{
+			writer.WriteLine();
+			this.writeTabs(writer, tabCount);
+			this.writeNode(writer, funcDefine, default, tabCount);
 		}
 	}
 
@@ -768,8 +811,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 		else if (name.define is EnumValueDefine enumValueDef)
 		{
-			throw new Exception(enumValueDef.nameToken.toError());
-			this.writePath(writer, enumValueDef);
+			throw new Exception($"Name's define is enum: {enumValueDef.nameToken.toError()}");
+			//this.writePath(writer, enumValueDef);
 		}
 		else if (name.define is FuncDefine nameFuncDefine)
 		{
@@ -843,7 +886,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 	}
 
-	private void writeNodePointerMarks(StreamWriter writer, TypeName argTypeName, int argPointerDepth, TypeName paramTypeName, int paramPointerDepth, DefineContext context)
+	private void writePointerMarks(StreamWriter writer, TypeName argTypeName, int argPointerDepth, TypeName paramTypeName, int paramPointerDepth, bool allowDeref = true)
 	{
 		var argPointerCount = argPointerDepth;
 		var paramPointerCount = paramPointerDepth;
@@ -854,7 +897,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			if (pointerCountDiff > 1) throw new Compiler.Error("Failed to write pointer address: Too much depth");
 			writer.Write('&');
 		}
-		else if (pointerCountDiff < 0)
+		else if (pointerCountDiff < 0 && allowDeref)
 		{
 			for (int i = 0; i > pointerCountDiff; --i) writer.Write('*');
 		}
@@ -919,7 +962,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 					{
 						var argBracketDepth = argument.getPointerDepth(context, 0);
 						var paramBracketDepth = parameter.getPointerDepth(context, 0);
-						this.writeNodePointerMarks(writer, argTypeName, argBracketDepth, paramTypeName!, paramBracketDepth, DefineContext.Function);
+						this.writePointerMarks(writer, argTypeName, argBracketDepth, paramTypeName!, paramBracketDepth);
 					}
 					this.writeNode(writer, argument, DefineContext.Function);
 				}
@@ -966,14 +1009,14 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		var parameter = oper.funcDefine.parameters[0];
 
 		var argTypeName = argument.getTypeName();
-		if (argTypeName != null&& argument.hasMemoryAddress())
+		if (argTypeName != null && argument.hasMemoryAddress())
 		{
 			var argBracketDepth = argument.getPointerDepth(context, 0);
 
 			var paramTypeName = parameter.getTypeName();
 			var paramBracketDepth = parameter.getPointerDepth(context, 0);
 			
-			this.writeNodePointerMarks(writer, argTypeName, argBracketDepth, paramTypeName!, paramBracketDepth, DefineContext.Function);
+			this.writePointerMarks(writer, argTypeName, argBracketDepth, paramTypeName!, paramBracketDepth);
 		}
 		this.writeNode(writer, argument, DefineContext.Function);
 
@@ -1007,6 +1050,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 		else
 		{
+			var isEqualOp = oper.token.kind == Token.Kind.EqualOperator;
+
 			var nodeATypeName = oper.nodeA.getTypeName();
 			var nodeBTypeName = oper.nodeB.getTypeName();
 			var nodeAPointerDepth = oper.nodeA.getPointerDepth(context, 0);
@@ -1014,7 +1059,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 			if (nodeATypeName != null && oper.nodeA.hasMemoryAddress())
 			{
-				this.writeNodePointerMarks(writer, nodeATypeName!, nodeAPointerDepth, nodeBTypeName!, nodeBPointerDepth, DefineContext.Function);
+				this.writePointerMarks(writer, nodeATypeName!, nodeAPointerDepth, nodeBTypeName!, nodeBPointerDepth, !isEqualOp);
 			}
 			this.writeNode(writer, oper.nodeA, context);
 
@@ -1032,7 +1077,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 			if (nodeBTypeName != null && oper.nodeB.hasMemoryAddress())
 			{
-				this.writeNodePointerMarks(writer, nodeBTypeName, nodeBPointerDepth, nodeATypeName!, nodeAPointerDepth, DefineContext.Function);
+				this.writePointerMarks(writer, nodeBTypeName, nodeBPointerDepth, nodeATypeName!, nodeAPointerDepth, !isEqualOp);
 			}
 			this.writeNode(writer, oper.nodeB, context);
 		}
@@ -1048,6 +1093,12 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				this.writeName(writer, nodeAName);
 				this.writeDotSymbol(writer, nodeAName, context);
 			}
+		}
+		else if (oper.nodeA is Bracket nodeABracket)
+		{
+			this.writeNode(writer, nodeABracket, context);
+			writer.Write('.'); // <----------------------------------------------------------------- HACK: Assume everything after a [] is NOT a pointer. TODO: Use "pointer depth" similar to the assingment to determine how dots should be written.
+			//this.writeDotSymbol(writer, nodeABracket, context);
 		}
 		else if (oper.nodeA is Operator nodeAOper)
 		{

@@ -6,6 +6,9 @@ using System.Linq;
 
 public abstract class Definition
 {
+	public abstract void injectPreResolve(Module? ownModule, CodeScope? ownScope);
+	public abstract void injectPostResolve(Module? ownModule, CodeScope? ownScope);
+
 	public abstract void resolveStructure(Module? ownModule, Scope? ownScope);
 	public abstract void resolveStatements(Module? ownModule, Scope? ownScope);
 }
@@ -21,15 +24,11 @@ public class Assignment : Definition
 		this.node = node;
 	}
 
-	public override void resolveStructure(Module? ownModule, Scope? ownScope)
-	{
-		node.resolveStructure(ownModule, ownScope, null);
-	}
+	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope) { node.injectPreResolve(ownModule, ownScope, null); }
+	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope) { node.injectPostResolve(ownModule, ownScope, null); }
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope)
-	{
-		node.resolveStatements(ownModule, ownScope, null, null);
-	}
+	public override void resolveStructure(Module? ownModule, Scope? ownScope) { node.resolveStructure(ownModule, ownScope, null); }
+	public override void resolveStatements(Module? ownModule, Scope? ownScope) { node.resolveStatements(ownModule, ownScope, null, null); }
 }
 
 public abstract class Scope : Definition
@@ -59,7 +58,27 @@ public class CodeScope : Scope
 	public void addNode(Node node)
 	{
 		this.nodes = this.nodes.Add(node);
+		this.tryAddDefine(node);
+	}
 
+	public void insertNode(Node node)
+	{
+		this.nodes = this.nodes.Insert(node);
+		this.tryAddDefine(node);
+	}
+
+	public void insertNodes(Node[] nodes)
+	{
+		for (int i = nodes.Length - 1; i >= 0; i--)
+		{
+			var node = nodes[i];
+			this.nodes = this.nodes.Insert(node);
+			this.tryAddDefine(node);
+		}
+	}
+
+	private void tryAddDefine(Node node)
+	{
 		if (node is Module module) this.addModule(module);
 		else if (node is TypeDefine typeDef) this.addTypeDefine(typeDef);
 		else if (node is FuncDefine funcDef) this.addFuncDefine(funcDef);
@@ -75,11 +94,72 @@ public class CodeScope : Scope
 
 	// ---
 
-	//public NamedNode? ownerNamed()
-	//{
-	//	if (this.owner is NamedNode namedDefine) return namedDefine;
-	//	return null;
-	//}
+	public VarDefine injectVarDefine(string name, Token typeNameToken, Token? optionToken, TypeMark[]? typeMarks, Module ownModule, KeyDefine ownDefine, bool isGlobal)
+	{
+		// TODO: Ensure name string is LowerCase!
+
+		var keyToken = new Token();
+		keyToken.kind = Token.Kind.VarKeyword;
+
+		var meToken = new Token();
+		meToken.kind = Token.Kind.MeKeyword;
+
+		var nameSource = new Source(name);
+		var nameToken = new Token(nameSource, Token.Kind.LowerCaseWord);
+		nameToken.last = name.Length; // Need to set last so we can output name.
+
+		var typeNode = new TypeName(typeNameToken, null, optionToken, typeMarks);
+
+		var varDefine = new VarDefine(ownModule, ownDefine, this, keyToken, (isGlobal ? null : meToken), nameToken, typeNode, null, null, null);
+		this.addNode(varDefine);
+
+		//System.Console.WriteLine($"INJECTED: `{name}` of type `{typeNameToken.toText()}` -- GLOBAL: {isGlobal}");
+
+		return varDefine;
+	}
+
+	public Call injectCall(string name, Node[] args, Token? returnTypeNameToken, Token? returnOptionToken, TypeMark[]? returnTypeMarks, bool isGlobal)
+	{
+		var nameSource = new Source(name);
+		var nameToken = new Token(nameSource, Token.Kind.LowerCaseWord); // TODO: Detect if name is upper or lower case.
+		nameToken.last = name.Length; // Need to set last so we can output name.
+
+		//TypeName? typeName = null;
+		//if (returnTypeNameToken != null)
+		//{
+		//	typeName = new TypeName((Token)returnTypeNameToken, null, returnOptionToken, returnTypeMarks);
+		//}
+
+		var openSource = new Source("(");
+		var closeSource = new Source(")");
+		var openToken = new Token(openSource, Token.Kind.OpenParameter);
+		var closeToken = new Token(closeSource, Token.Kind.CloseParameter);
+		openToken.last = 1;
+		closeToken.last = 1;
+
+		var nameNode = new Name(nameToken);
+		Node callNode = nameNode;
+
+		if (!isGlobal)
+		{
+			var dotSource = new Source(".");
+			var dotToken = new Token(dotSource, Token.Kind.DotOperator);
+			dotToken.last = 1;
+
+			var meSource = new Source("me");
+			var meToken = new Token(meSource, Token.Kind.MeKeyword);
+			meToken.last = 2;
+
+			var meNode = new Name(meToken);
+			var dotNode = new Operator(dotToken, meNode, nameNode);
+			callNode = dotNode;
+		}
+
+		var call = new Call(callNode, openToken, closeToken, args);
+		this.insertNode(call);
+
+		return call;
+	}
 
 	// ---
 
@@ -259,21 +339,6 @@ public class CodeScope : Scope
 				{
 					return typeDefine;
 				}
-
-				// Enums
-				if (typeDefine.keyToken.kind == Token.Kind.EnumKeyword)
-				{
-					var enumScope = typeDefine.definition as EnumScope;
-					var enumValues = enumScope!.valueDefines;
-					foreach (var valueDef in enumValues!)
-					{
-						if (valueDef.nameToken.isText(nameToken))
-						{
-							throw new System.Exception(valueDef.nameToken.toError());
-							return valueDef;
-						}
-					}
-				}
 			}
 		}
 
@@ -381,6 +446,24 @@ public class CodeScope : Scope
 
 	// ---
 
+	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope)
+	{
+		// NOTE: Pass in self as scope instead of incoming parameter.
+		foreach (var node in this.nodes)
+		{
+			node.injectPreResolve(ownModule, this, null);
+		}
+	}
+
+	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope)
+	{
+		// NOTE: Pass in self as scope instead of incoming parameter.
+		foreach (var node in this.nodes)
+		{
+			node.injectPostResolve(ownModule, this, null);
+		}
+	}
+
 	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
 		// Resolve use defines first so all other nodes can search through them.
@@ -438,6 +521,16 @@ public class EnumScope : Scope
 		}
 
 		return null;
+	}
+
+	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope)
+	{
+		// NOTE: Enum's can't have structure injection.
+	}
+
+	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope)
+	{
+		// NOTE: Enum's can't have structure injection.
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope)

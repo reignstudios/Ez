@@ -19,25 +19,16 @@ struct UInt32  @numeric @extern("uint32_t" ) # TODO: Alias of `C.Ints.UInt8`
 struct UInt64  @numeric @extern("uint64_t" ) # TODO: Alias of `C.Ints.UInt8`
 struct UIntPtr @numeric @extern("uintptr_t") # TODO: Alias of `C.Ints.UIntPtr`
 
-#struct Count @extern("size_t") # TODO: Alias of `C.Size`
-#struct Index @extern("size_t") # TODO: Alias of `C.Size`
-
 struct Num    @numeric @extern("float" ) # TODO: Alias of `C.Float`
 struct Number @numeric @extern("double") # TODO: Alias of `C.Double`
 
 struct Char @extern("char") # TODO: Alias of `C.Char`? Unicode?
 object Text @extern("char") # TODO: Make actual `Text` object type.
 
-struct Years @extern("float") # TODO: Alias of `Number`
-#struct Seconds @extern("float") # TODO: Alias of `Number`
-#struct Minutes @extern("float") # TODO: Alias of `Number`
-#struct Hours @extern("float") # TODO: Alias of `Number`
-#struct Days @extern("float") # TODO: Alias of `Number`
-
 object List#[Item]
 {
-	var me.count Int
-	var me.capacity Int
+	var me.count C.Size
+	var me.capacity C.Size
 	#var me.items[] Item
 }
 
@@ -63,3 +54,43 @@ object List#[Item]
 #	var me.link Link
 #	var me.count Count
 #}
+
+
+# ---
+
+
+# struct Entity*
+# {
+# 	@hidden:
+
+# 	var me.index UInt32
+# 	var me.refCount UInt32
+
+# 	func addEntity(list Entity[]*, listCount UInt32*, listCapacity UInt32*, item Entity)
+# 	{
+# 		var newCount = count + 1
+# 		if newCount > listCapacity {
+# 			list[] = C.Lib.realloc(list, newCount * C.sizeOf(Entity))
+# 			listCapacity[] = newCount
+# 		}
+
+# 		item.index = listCount
+# 		list[listCount] = item
+# 		listCount[] = newCount
+# 	}
+
+# 	func removeEntity(list Entity[], listCount UInt32*, item Entity)
+# 	{
+# 		var lastIndex = listCount - 1
+# 		var lastItem = list[lastIndex]
+# 		list[item.index] = lastItem
+# 		listCount[] = lastIndex
+# 	}
+# }
+
+# struct EntityInfo
+# {
+# 	#var me.next C.Void*
+# 	var me.index UInt32
+# 	var me.refCount UInt32
+# }

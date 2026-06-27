@@ -57,6 +57,9 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 	public override void writeStatement(StreamWriter writer, Node node, DefineContext context, int tabCount)
 	{
+		writer.WriteLine();
+		this.writeTabs(writer, tabCount);
+
 		this.writeNode(writer, node, context, tabCount);
 	}
 

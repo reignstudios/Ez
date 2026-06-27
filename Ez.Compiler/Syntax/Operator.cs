@@ -1,4 +1,6 @@
-﻿namespace Ez;
+﻿using System;
+
+namespace Ez;
 
 public class UniaryOperator : Node
 {
@@ -43,6 +45,7 @@ public class UniaryOperator : Node
 				if (operDefine is not FuncDefine) throw new Compiler.Error($"Failed to find operator function: Define isn't function - {token.toError()}");
 
 				this.funcDefine = operDefine;
+				ownModule!.addUsedFuncDefine(this.funcDefine);
 			}
 		}
 	}
@@ -50,6 +53,8 @@ public class UniaryOperator : Node
 	// TODO: Get from Unary function definition if applicable.
 	public override TypeName? getTypeName() { return this.node.getTypeName(); }
 	public override TypeDefine? getTypeDefine() { return this.node.getTypeDefine(); }
+
+	public override bool hasMemoryAddress() { return this.node.hasMemoryAddress(); }
 	public override int getPointerDepth(DefineContext context, int depth) { return this.node.getPointerDepth(context, depth); }
 }
 
@@ -150,6 +155,7 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 						if (operDefine is not FuncDefine) throw new Compiler.Error($"Failed to find operator function: Define isn't function - {token.toError()}");
 
 						this.funcDefine = operDefine;
+						ownModule!.addUsedFuncDefine(this.funcDefine);
 					}
 				}
 			}
@@ -199,6 +205,16 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 		}
 
 		return this.nodeA.getTypeDefine(); // HACK: Assume the return type is that of the Node A in dot operation.
+	}
+
+	public override bool hasMemoryAddress()
+	{
+		if (this.token.kind == Token.Kind.DotOperator)
+		{
+			return this.nodeB.hasMemoryAddress();
+		}
+
+		return false;
 	}
 
 	public override int getPointerDepth(DefineContext context, int depth)

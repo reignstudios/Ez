@@ -1,0 +1,291 @@
+use Ez.Math
+
+aspect Life { var me.health Num }
+aspect Place2D { var me.position Vec2D }
+aspect Motion2D { var me.velocity Vec2D }
+
+entity Spaceship
+{
+	var me.name Text
+	var me.points Int
+
+	var me.life Life
+	var me.place Place2D
+	var me.motion Motion2D
+
+	init(name Text)
+	{
+		me.name = name
+		me.points = 0
+
+		me.life.health = 100
+		me.place.position = Vec2D(1, 2)
+		me.motion.velocity = Vec2D(3, 3)
+	}
+
+	func me.update() { } # TODO
+
+	func me.fire() { Missile(me) }
+
+	# func me.entitySetup()
+	# {
+	# 	entityArray = C.Lib.realloc(Spaceship.entityArray, entityCount * C.Lib.sizeOf(Spaceship))
+	# 	entityArray[me.entityIndex] = me
+	# }
+}
+
+entity Missile
+{
+	var me.ship Spaceship
+
+	var me.place Place2D
+	var me.motion Motion2D
+
+	init(ship Spaceship)
+	{
+		me.ship = ship
+
+		me.place.position = Vec2D(4, 5)
+		me.motion.velocity = Vec2D(6, 6)
+	}
+
+	func me.update() { } # TODO
+
+	func me.hit()
+	{
+		me.ship.points = me.ship.points + 100
+		#me.destroy() # TODO: Make entity destroy function!
+	}
+
+	# func me.entitySetup()
+	# {
+	# 	entityArray = C.Lib.realloc(entityArray, entityCount * C.Lib.sizeOf(Missile))
+	# 	entityArray[me.entityIndex] = me
+	# }
+}
+
+# ---
+
+func spaceship_system()
+{
+	IO.print("-- Spaceship System --")
+
+	var i Int = 0
+	for i < Spaceship.entityCount
+	{
+		var life = Spaceship.lifeAspects[i]
+		var place = Spaceship.placeAspects[i]
+		var motion = Spaceship.motionAspects[i]
+
+		IO.write("Spaceship %i\n", i)
+
+		IO.write("Spaceship.life.health: %.1f\n", life.health)
+
+		IO.write("Spaceship.place.position.x: %.1f\n", place.position.x)
+		IO.write("Spaceship.place.position.y: %.1f\n", place.position.y)
+
+		IO.write("Spaceship.motion.velocity.x: %.1f\n", motion.velocity.x)
+		IO.write("Spaceship.motion.velocity.y: %.1f\n", motion.velocity.y)
+
+		var x Num = i + 1
+		life.health = life.health - (25 * x)
+		place.position.x = place.position.x + (10 * x)
+		motion.velocity.x = motion.velocity.x + (100 * x)
+
+		i = i + 1
+	}
+}
+
+func missile_system()
+{
+	IO.print("-- Missile System --")
+
+	var i Int = 0
+	for i < Missile.entityCount
+	{
+		var place = Missile.placeAspects[i]
+		var motion = Missile.motionAspects[i]
+
+		IO.write("Missile %i\n", i)
+
+		IO.write("Missile.place.position.x: %.1f\n", place.position.x)
+		IO.write("Missile.place.position.y: %.1f\n", place.position.y)
+
+		IO.write("Missile.motion.velocity.x: %.1f\n", motion.velocity.x)
+		IO.write("Missile.motion.velocity.y: %.1f\n", motion.velocity.y)
+
+		i = i + 1
+	}
+}
+
+# ---
+
+struct AllPlaceMotion
+{
+	var me.entityCount Int*
+	var me.placeAspects Place2D*
+	var me.motionAspects Motion2D*
+
+	var list AllPlaceMotion*
+	var count Int
+
+	func setup()
+	{
+		count = 2 # Spaceship, Missile.
+		list = C.Lib.malloc(count * C.Lib.sizeOf(AllPlaceMotion))
+
+		# Spaceship
+		var spaceshipRow AllPlaceMotion* = list[0]
+		spaceshipRow.entityCount = Spaceship.entityCount
+		spaceshipRow.placeAspects = Spaceship.placeAspects
+		spaceshipRow.motionAspects = Spaceship.motionAspects
+
+		# Missile
+		var missileRow AllPlaceMotion* = list[1]
+		missileRow.entityCount = Missile.entityCount
+		missileRow.placeAspects = Missile.placeAspects
+		missileRow.motionAspects = Missile.motionAspects
+	}
+
+	func update()
+	{
+		IO.print("-- all Place, Motion --")
+
+		var entityType Int = 0
+		for entityType < count
+		{
+			var entityGroup AllPlaceMotion* = list[entityType]
+
+			var placeAspects Place2D = entityGroup.placeAspects
+			var motionAspects Motion2D = entityGroup.motionAspects
+
+			var entityCount Int = entityGroup.entityCount
+			var entityIndex Int = 0
+			for entityIndex < entityCount
+			{
+				var place Place2D = placeAspects[entityIndex]
+				var motion Motion2D = motionAspects[entityIndex]
+
+				#var place Place2D = entityGroup.placeAspects[entityIndex]
+				#var motion Motion2D = entityGroup.motionAspects[entityIndex]
+
+				IO.write("Entity Type %i\n", entityType)
+				IO.write("Entity Index %i\n", entityIndex)
+
+				IO.write("Entity.place.position.x: %.1f\n", place.position.x)
+				IO.write("Entity.place.position.y: %.1f\n", place.position.y)
+
+				IO.write("Entity.motion.velocity.x: %.1f\n", motion.velocity.x)
+				IO.write("Entity.motion.velocity.y: %.1f\n", motion.velocity.y)
+
+				entityIndex = entityIndex + 1
+			}
+
+			entityType = entityType + 1
+		}
+	}
+}
+
+# ---
+
+struct AllLifePlace
+{
+	var me.entityCount Int*
+	var me.lifeAspects Life*
+	var me.placeAspects Place2D*
+
+	var list AllLifePlace*
+	var count Int
+
+	func setup()
+	{
+		count = 1 # Spaceship.
+		list = C.Lib.malloc(count * C.Lib.sizeOf(AllLifePlace))
+
+		# Spaceship
+		var spaceshipRow AllLifePlace* = list[0]
+		spaceshipRow.entityCount = Spaceship.entityCount
+		spaceshipRow.lifeAspects = Spaceship.lifeAspects
+		spaceshipRow.placeAspects = Spaceship.placeAspects
+	}
+
+	func update()
+	{
+		IO.print("-- all Life, Place --")
+
+		var entityType Int = 0
+		for entityType < count
+		{
+			var entityGroup AllLifePlace* = list[entityType]
+
+			var lifeAspects Life = entityGroup.lifeAspects
+			var placeAspects Place2D = entityGroup.placeAspects
+
+			var entityCount Int = entityGroup.entityCount
+			var entityIndex Int = 0
+			for entityIndex < entityCount
+			{
+				var life Life = lifeAspects[entityIndex]
+				var place Place2D = placeAspects[entityIndex]
+
+				#var life Life = entityGroup.lifeAspects[entityIndex]
+				#var place Place2D = entityGroup.placeAspects[entityIndex]
+
+				IO.write("Entity Type %i\n", entityType)
+				IO.write("Entity Index %i\n", entityIndex)
+
+				if life.health <= 0.0 {
+					life.health = 100.0
+					place.position = Vec2D(0, 0)
+					IO.print("<<::: RESET :::>>")
+				}
+
+				#IO.write("Entity.life.health: %.1f\n", life.health)
+
+				#IO.write("Entity.place.position.x: %.1f\n", place.position.x)
+				#IO.write("Entity.place.position.y: %.1f\n", place.position.y)
+
+				entityIndex = entityIndex + 1
+			}
+
+			entityType = entityType + 1
+		}
+	}
+}
+
+# ---
+
+func main()
+{
+	# ECS iteration setup happens on program start.
+	AllPlaceMotion.setup()
+	AllLifePlace.setup()
+
+	# We can spawn entities after iteration setup.
+	var ship1 = Spaceship("XWing")
+	var ship2 = Spaceship("TieFighter")
+	var rocket = Missile(ship1)
+
+	#spaceship_setup(ship1)
+	#spaceship_setup(ship2)
+	#missile_setup(rocket)
+
+	var i = 0
+	for i < 5 {
+		i = i + 1
+
+		IO.print("\n===== ===== ===== ===== =====\n")
+
+		#all s Spaceship { ... }
+		spaceship_system()
+
+		#all m Missile { ... }
+		missile_system()
+
+		#all p Place, m Motion { ... }
+		AllPlaceMotion.update()
+
+		#all l Life, p Place { ... }
+		AllLifePlace.update()
+	}
+}

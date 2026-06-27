@@ -68,7 +68,10 @@ public class Name : Node
 					else
 					{
 						var contextName = context.findTail<Name>();
-						var isGlobal = (contextName != null && contextName is TypeName);
+						if (contextName == null) throw new Compiler.Error($"Failed to resolve Name: Can't find context name - {this.token.toError()}");
+
+						var isGlobal = contextName is TypeName;
+						//var isGlobal = (contextName != null && contextName is TypeName);
 						this.define = searchCodeScope.findNameDefine(this.token, isGlobal, caller);
 					}
 
@@ -86,9 +89,10 @@ public class Name : Node
 		}
 	}
 
-	public override bool hasMemoryAddress() { return define!.hasMemoryAddress(); }
 	public override TypeName? getTypeName() { return this.define!.getTypeName(); }
 	public override TypeDefine? getTypeDefine() { return this.define!.getTypeDefine(); }
+
+	public override bool hasMemoryAddress() { return this.define!.hasMemoryAddress(); }
 	public override int getPointerDepth(DefineContext context, int depth) { return this.define!.getPointerDepth(context, depth); }
 
 	protected void addToUsedDefines(Module? ownModule)

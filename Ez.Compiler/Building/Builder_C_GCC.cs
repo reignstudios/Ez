@@ -19,6 +19,7 @@ public static class Builder_C_GCC
 {
 	private static readonly object ConsoleLock = new object();
 
+	// NOTE: We can use `-Wno-incompatible-pointer-types` and/or `-fpermissive` to avoid C pointer conflicts entirely.
 	private static readonly string C90Arg = "-std=c90 -pedantic";
 	private static readonly string C99Arg = "-std=c99 -pedantic";
 	private static readonly string C11Arg = "-std=c11 -pedantic";

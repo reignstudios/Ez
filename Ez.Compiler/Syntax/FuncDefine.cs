@@ -33,6 +33,202 @@ public class FuncDefine : KeyDefine
 		this.typeNode = typeNode;
 	}
 
+	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)
+	{
+		//if (this.ownModule == null) return;
+		//if (this.ownDefine == null) return;
+
+		if (this.keyToken.kind == Token.Kind.InitKeyword)
+		{
+			// Inject entity specifics into type definition.
+			if (this.ownDefine != null && this.ownDefine.keyToken.kind == Token.Kind.EntityKeyword)
+			{
+				if (this.definition is CodeScope codeDef)
+				{
+					var entityIndexSource = new Source("entityIndex");
+					var entityIndexToken = new Token(entityIndexSource)
+					{
+						kind = Token.Kind.LowerCaseWord,
+						last = entityIndexSource.text.Length
+					};
+
+					var entityCountSource = new Source("entityCount");
+					var entityCountToken = new Token(entityCountSource)
+					{
+						kind = Token.Kind.LowerCaseWord,
+						last = entityCountSource.text.Length
+					};
+
+					var meSource = new Source("me");
+					var dotOpSource = new Source(".");
+					var mulOpSource = new Source("*");
+					var plusOpSource = new Source("+");
+					var equalOpSource = new Source("=");
+					var oneLitSource = new Source("1");
+
+					var meToken = new Token(meSource) { kind = Token.Kind.MeKeyword, last = 2 };
+					var dotOpToken = new Token(dotOpSource) { kind = Token.Kind.DotOperator, last = 1 };
+					var mulOpToken = new Token(mulOpSource) { kind = Token.Kind.MultiplyOperator, last = 1 };
+					var plusOpToken = new Token(plusOpSource) { kind = Token.Kind.PlusOperator, last = 1 };
+					var equalOpToken = new Token(equalOpSource) { kind = Token.Kind.EqualOperator, last = 1 };
+					var oneLitToken = new Token(oneLitSource) { kind = Token.Kind.IntLiteral, last = 1 };
+
+					var nodes = new Node[]
+					{
+						// Ez: `me.entityIndex = entityCount`
+						new Operator(
+							equalOpToken,
+							new Operator(
+								dotOpToken,
+								new Name(meToken),
+								new Name(entityIndexToken)
+							),
+							new Name(entityCountToken)
+						),
+						// Ez: `entityCount = entityCount + 1`
+						new Operator(
+							equalOpToken,
+							new Name(entityCountToken),
+							new Operator(
+								plusOpToken,
+								new Name(entityCountToken),
+								new Literal(oneLitToken)
+							)
+						)
+					};
+
+					if (this.ownDefine!.definition is CodeScope typeCodeDef && typeCodeDef.varDefines != null)
+					{
+						var cNameSource = new Source("C");
+						var cNameToken = new Token(cNameSource)
+						{
+							kind = Token.Kind.UpperCaseWord,
+							last = cNameSource.text.Length
+						};
+
+						var libNameSource = new Source("Lib");
+						var libNameToken = new Token(libNameSource)
+						{
+							kind = Token.Kind.UpperCaseWord,
+							last = libNameSource.text.Length
+						};
+
+						var reallocNameSource = new Source("realloc");
+						var reallocNameToken = new Token(reallocNameSource)
+						{
+							kind = Token.Kind.LowerCaseWord,
+							last = reallocNameSource.text.Length
+						};
+
+						var sizeOfNameSource = new Source("sizeOf");
+						var sizeOfNameToken = new Token(sizeOfNameSource)
+						{
+							kind = Token.Kind.LowerCaseWord,
+							last = sizeOfNameSource.text.Length
+						};
+
+						//var fooNameSource = new Source("foo");
+						//var fooNameToken = new Token(fooNameSource)
+						//{
+						//	kind = Token.Kind.LowerCaseWord,
+						//	last = fooNameSource.text.Length
+						//};
+
+						foreach (var varDef in typeCodeDef.varDefines)
+						{
+							if (varDef.meToken != null && varDef.typeDefine!.keyToken.kind == Token.Kind.AspectKeyword)
+							{
+								var aspectNameSource = new Source(varDef.nameToken.toText() + "Aspects"); // TODO: Use the same function which generates the name in TypeDefine!
+								var aspectNameToken = new Token(aspectNameSource)
+								{
+									kind = Token.Kind.LowerCaseWord,
+									last = aspectNameSource.text.Length
+								};
+
+								var varNameToken = varDef.nameToken;
+								var varTypeToken = varDef.typeName!.token;
+
+								// Ez: `varAspects = C.Lib.realloc(varAspects, entityCount * C.Lib.sizeOf(VarType))`
+								nodes = nodes.Add(
+									new Operator(
+										equalOpToken,
+										new Name(aspectNameToken),
+										new Call(
+											new Operator(
+												dotOpToken,
+												new Operator(
+													dotOpToken,
+													new TypeName(cNameToken, null, null, null),
+													new TypeName(libNameToken, null, null, null)
+												),
+												new Name(reallocNameToken)
+											),
+											new Token { kind = Token.Kind.OpenParameter },
+											new Token { kind = Token.Kind.CloseParameter },
+											new Node[]
+											{
+												new Name(aspectNameToken),
+												new Operator(
+													mulOpToken,
+													new Name(entityCountToken),
+													new Call(
+														new Operator(
+															dotOpToken,
+															new Operator(
+																dotOpToken,
+																new TypeName(cNameToken, null, null, null),
+																new TypeName(libNameToken, null, null, null)
+															),
+															new Name(sizeOfNameToken)
+														),
+														new Token { kind = Token.Kind.OpenParameter },
+														new Token { kind = Token.Kind.CloseParameter },
+														new Node[] { new TypeName(varTypeToken, null, null, null) }
+													)
+												)
+											}
+										)
+									)
+								);
+
+								// Ez: `me.var = varAspects[me.entityIndex]`
+								nodes = nodes.Add(
+									new Operator(
+										equalOpToken,
+										new Operator(
+											dotOpToken,
+											new Name(meToken),
+											new Name(varNameToken)
+										),
+										new Bracket(
+											new Name(aspectNameToken),
+											new Token { kind = Token.Kind.OpenBracket },
+											new Token { kind = Token.Kind.CloseBracket },
+											new Node[]
+											{
+												new Operator(
+													dotOpToken,
+													new Name(meToken),
+													new Name(entityIndexToken)
+												)
+											}
+										)
+									)
+								);
+							}
+						}
+					}
+
+					//codeDef.injectCall("entitySetup", new Node[0], null, null, null, false);
+
+					codeDef.insertNodes(nodes);
+				}
+			}
+		}
+
+		base.injectPostResolve(ownModule, ownScope, context);
+	}
+
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		if (this.parameters != null)

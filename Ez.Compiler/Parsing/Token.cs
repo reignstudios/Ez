@@ -125,6 +125,12 @@ public struct Token
 		this.source = source;
 	}
 
+	public Token(Source source, Kind kind)
+	{
+		this.source = source;
+		this.kind = kind;
+	}
+
 	// ---
 
 	public bool isKindOf(Kind[] kindSet)

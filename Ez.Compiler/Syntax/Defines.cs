@@ -82,12 +82,14 @@ public abstract class NamedDefine : AttributedNode
 		this.generics.tokens = genericTokens;
 	}
 
-	public bool isMember() => (this.meToken != null);
-	public bool isGlobal() => (this.meToken == null) && (this.ownDefine is not FuncDefine);
-	public bool isLocal() => (this.ownDefine is FuncDefine);
+	public bool isLocal() { return this.ownDefine is FuncDefine; }
+	public bool isMember() { return this.meToken != null; }
+	public bool isGlobal() { return !this.isMember() && !this.isLocal(); }
 
 	public override TypeName? getTypeName() { return this.typeName; }
 	public override TypeDefine? getTypeDefine() { return this.typeDefine; }
+
+	//public override bool hasMemoryAddress() { return true; }
 
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
@@ -239,6 +241,18 @@ public abstract class KeyDefine : NamedDefine
 		attributes
 	) {
 		this.keyToken = keyToken;
+	}
+
+	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope, Node? context)
+	{
+		//base.injectPreResolve(ownModule, scope);
+		this.definition?.injectPreResolve(ownModule, ownScope);
+	}
+
+	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)
+	{
+		//base.injectPostResolve(ownModule, scope);
+		this.definition?.injectPostResolve(ownModule, ownScope);
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)

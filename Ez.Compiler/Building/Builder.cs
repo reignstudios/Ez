@@ -182,33 +182,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		{
 			if (node is Module) continue; // Skip modules as they are recursively written to individual files.
 
-			writer.WriteLine();
-			this.writeTabs(writer, tabCount);
 			this.writeStatement(writer, node, context, tabCount);
-		}
-	}
-
-	public void writeScopeTypeDefines(StreamWriter writer, CodeScope ownScope, int tabCount)
-	{
-		if (ownScope.typeDefines == null) return;
-
-		foreach (var typeDefine in ownScope.typeDefines)
-		{
-			writer.WriteLine();
-			this.writeTabs(writer, tabCount);
-			this.writeNode(writer, typeDefine, default, tabCount);
-		}
-	}
-
-	public void writeScopeFuncDefines(StreamWriter writer, CodeScope ownScope, int tabCount)
-	{
-		if (ownScope.funcDefines == null) return;
-
-		foreach (var funcDefine in ownScope.funcDefines)
-		{
-			writer.WriteLine();
-			this.writeTabs(writer, tabCount);
-			this.writeNode(writer, funcDefine, default, tabCount);
 		}
 	}
 

@@ -184,7 +184,7 @@ public class Compiler
 
 	// ---
 
-	public static void addPackage(string path)
+	public static Package addPackage(string path)
 	{
 		//try
 		//{
@@ -276,6 +276,8 @@ public class Compiler
 		//{
 		//	throw new Error(ex.Message);
 		//}
+
+		return package;
 	}
 
 	private static void loadSourceFiles(Package ownPackage, Module ownModule, string path, string[] pathSegments, int pathSegmentIndex)
@@ -394,9 +396,9 @@ public class Compiler
 		literalType_C_Char = cModule.findTypeDefine("Char");
 	}
 
-	public static void findMain(string mainName)
+	public static void findMain(Package package, string mainName)
 	{
-		var workingPackage = packages[packages.Length - 1];
+		var workingPackage = package;//packages[packages.Length - 1];
 		if (workingPackage.definition is CodeScope packageScope && packageScope.modules != null)
 		{
 			foreach (var module in packageScope.modules)
@@ -506,6 +508,42 @@ public class Compiler
 		
 	//	//Console.WriteLine("---");
 	//}
+
+	public static void injectPreResolve()
+	{
+		stage = Stage.Resolve; // TODO: Make 'Inject' stage?
+
+		Console.WriteLine();
+		Console.WriteLine("...INJECTING - Pre-Resolve...");
+
+		foreach (var package in packages)
+		{
+			if (package.definition is not CodeScope packageScope)
+			{
+				throw new Error($"Failed to inject: scope is not Scope - {package.nameToken.toError()}");
+			}
+
+			package.injectPreResolve(package, packageScope, null);
+		}
+	}
+
+	public static void injectPostResolve()
+	{
+		stage = Stage.Resolve; // TODO: Make 'Inject' stage?
+
+		Console.WriteLine();
+		Console.WriteLine("...INJECTING - Post-Resolve...");
+
+		foreach (var package in packages)
+		{
+			if (package.definition is not CodeScope packageScope)
+			{
+				throw new Error($"Failed to inject: scope is not Scope - {package.nameToken.toError()}");
+			}
+
+			package.injectPostResolve(package, packageScope, null);
+		}
+	}
 
 	public static void resolveStructure()
 	{
@@ -805,6 +843,14 @@ public static class ArrayExtensions
 		var newArray = new T[array.Length + 1];
 		array.CopyTo(newArray, 0);
 		newArray[array.Length] = item;
+		return newArray;
+	}
+
+	public static T[] Insert<T>(this T[] array, T item)
+	{
+		var newArray = new T[array.Length + 1];
+		newArray[0] = item;
+		array.CopyTo(newArray, 1);
 		return newArray;
 	}
 

@@ -92,16 +92,16 @@ public class TypeName : Name
 		base.resolveStatements(ownModule, ownScope, context, caller);
 	}
 
-	public override bool hasMemoryAddress()
-	{
-		if (this.isEnum()) return base.hasMemoryAddress();
-		return false; // Override Name's virtual cause TypeNames never hold Memory.
-	}
-
 	public override TypeName? getTypeName()
 	{
 		if (this.isEnum()) return base.getTypeName();
 		return this; // Return this TypeName directly.
+	}
+
+	public override bool hasMemoryAddress()
+	{
+		if (this.isEnum()) return base.hasMemoryAddress();
+		return false; // Override Name's virtual cause TypeNames never hold Memory.
 	}
 
 	public override int getPointerDepth(DefineContext context, int depth)

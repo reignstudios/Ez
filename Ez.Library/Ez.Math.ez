@@ -26,6 +26,45 @@ struct Point2D
 
 # ---
 
+struct Vec2D
+{
+	var me.x Num
+	var me.y Num
+
+	init()
+	{
+		me.x = 0.0
+		me.y = 0.0
+	}
+
+	init(x Num, y Num)
+	{
+		me.x = x
+		me.y = y
+	}
+
+	func me.dot() Num
+	{
+		return
+			(me.x * me.x) +
+			(me.y * me.y)
+	}
+
+	func me.dot(vector Vec2D) Num
+	{
+		return
+			(me.x * vector.x) +
+			(me.y * vector.y)
+	}
+
+	func me.cross(vector Vec2D) Num
+	{
+		return
+			(me.x * vector.y) -
+			(me.y * vector.x)
+	}
+}
+
 struct Vector2D
 {
 	var me.x Number
@@ -50,7 +89,7 @@ struct Vector2D
 			(me.y * me.y)
 	}
 
-	func me.dot(vector Vector3D) Number
+	func me.dot(vector Vector2D) Number
 	{
 		return
 			(me.x * vector.x) +
