@@ -34,6 +34,12 @@ public class TypeDefine : KeyDefine
 		{
 			this.isNumeric = true;
 		}
+
+		// Add `entity` types to global static list for `all` statements.
+		if (keyToken.kind == Token.Kind.EntityKeyword)
+		{
+			Compiler.addEntityDefine(this);
+		}
 	}
 
 	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope, Node? context)
@@ -51,7 +57,7 @@ public class TypeDefine : KeyDefine
 				codeDef.injectVarDefine("entityIndex", indexTypeNameToken, null, null, this.ownModule, this, false);
 
 				// Inject `entityArray` and `entityCount` as global variables.
-				var ptrToken = new Token(nameToken.source, Token.Kind.MultiplyOperator);
+				var ptrToken = new Token(nameToken.source) { kind = Token.Kind.MultiplyOperator };
 				var typeMarks = new TypeMark[] { new TypeMark(ptrToken, null) };
 				codeDef.injectVarDefine("entityArray", this.nameToken, null, typeMarks, this.ownModule, this, true);
 				codeDef.injectVarDefine("entityCount", sizeTypeNameToken, null, null, this.ownModule, this, true);
@@ -80,7 +86,7 @@ public class TypeDefine : KeyDefine
 							//var ptrToken = new Token(nameToken.source, Token.Kind.MultiplyOperator);
 							//var typeMarks = new TypeMark[] { new TypeMark(ptrToken, null) };
 
-							var aspectsVarName = varDef.nameToken.toText() + "Aspects";
+							var aspectsVarName = varDef.getAspectsName();
 							var aspectsVarDef = codeDef.injectVarDefine(aspectsVarName, varDef.typeDefine.nameToken, null, null, this.ownModule, this, true);
 							aspectsVarDef.resolveStructure(this.ownModule, codeDef, null);
 						}

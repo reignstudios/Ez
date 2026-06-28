@@ -461,6 +461,8 @@ public struct Parser
 		else if (this.token.isText("if")) this.token.kind = Token.Kind.IfKeyword;
 		else if (this.token.isText("else")) this.token.kind = Token.Kind.ElseKeyword;
 		else if (this.token.isText("for")) this.token.kind = Token.Kind.ForKeyword;
+		else if (this.token.isText("all")) this.token.kind = Token.Kind.AllKeyword;
+
 		else if (this.token.isText("and")) this.token.kind = Token.Kind.AndKeyword;
 		else if (this.token.isText("or")) this.token.kind = Token.Kind.OrKeyword;
 
@@ -531,6 +533,8 @@ public struct Parser
 			case Token.Kind.IfKeyword: return this.parseIfAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.ElseKeyword: return this.parseElseAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.ForKeyword: return this.parseForAction(ownModule, ownDefine, ownScope);
+			case Token.Kind.AllKeyword: return this.parseAllAction(ownModule, ownDefine, ownScope);
+
 			case Token.Kind.BreakKeyword: return this.parseBreakAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.ReturnKeyword: return this.parseReturnAction(ownModule, ownDefine, ownScope);
 
@@ -1340,6 +1344,31 @@ public struct Parser
 		if (definition != null) definition.owner = forAction;
 
 		return forAction;
+	}
+
+	private AllAction parseAllAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var keyToken = this.token;
+		this.readNextToken();
+
+		var parameters = this.parseAllParameters(ownModule, ownDefine, ownScope);
+		var definition = this.parseLocalScope(ownModule, ownDefine);
+		var allAction = new AllAction(ownModule, ownDefine, ownScope, keyToken, parameters, definition);
+		if (definition != null) definition.owner = allAction;
+
+		return allAction;
+	}
+
+	private Parameter[] parseAllParameters(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var parameters = new Parameter[0];
+		while (!this.isDone && this.token.kind != Token.Kind.OpenBrace)
+		{
+			var parameter = this.parseFuncParameter(ownModule, ownDefine, ownScope);
+			parameters = parameters.Add(parameter);
+		}
+
+		return parameters;
 	}
 
 	private BreakAction parseBreakAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)

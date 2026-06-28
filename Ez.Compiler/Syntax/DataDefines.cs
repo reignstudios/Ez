@@ -71,6 +71,11 @@ public abstract class DataDefine : NamedDefine
 	}
 
 	public override bool hasMemoryAddress() { return true; }
+
+	public string getAspectsName()
+	{
+		return this.nameToken.toText() + "Aspects";
+	}
 }
 
 public class VarDefine : DataDefine

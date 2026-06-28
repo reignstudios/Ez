@@ -55,6 +55,8 @@ public struct Token
 		IfKeyword,
 		ElseKeyword,
 		ForKeyword,
+		AllKeyword,
+
 		AndKeyword,
 		OrKeyword,
 
@@ -123,12 +125,6 @@ public struct Token
 	public Token(Source source)
 	{
 		this.source = source;
-	}
-
-	public Token(Source source, Kind kind)
-	{
-		this.source = source;
-		this.kind = kind;
 	}
 
 	// ---

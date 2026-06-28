@@ -33,6 +33,10 @@ public class Compiler
 
 	// ---
 
+	internal static TypeDefine[] entityDefines = [];
+
+	// ---
+
 	public enum Language { C, Ez }
 
 	// ---
@@ -831,6 +835,13 @@ public class Compiler
 		{
 			throw new Error($"Failed to Run build: {ex.Message}");
 		}
+	}
+
+	// ---
+
+	internal static void addEntityDefine(TypeDefine entityDefine)
+	{
+		entityDefines = entityDefines.Add(entityDefine);
 	}
 }
 

@@ -64,6 +64,18 @@ entity Missile
 	# }
 }
 
+entity Turret
+{
+	var me.life Life
+	var me.place Place2D
+
+	init()
+	{
+		me.life.health = 100
+		me.place.position = Vec2D(4, 5)
+	}
+}
+
 # ---
 
 func spaceship_system()
@@ -257,6 +269,8 @@ struct AllLifePlace
 
 func main()
 {
+	#All.setup() # TODO: Make compiler inject this call.
+
 	# ECS iteration setup happens on program start.
 	AllPlaceMotion.setup()
 	AllLifePlace.setup()
@@ -282,10 +296,20 @@ func main()
 		#all m Missile { ... }
 		missile_system()
 
-		#all p Place, m Motion { ... }
+		#all p Place2D, m Motion2D { ... }
 		AllPlaceMotion.update()
 
-		#all l Life, p Place { ... }
+		#all l Life, p Place2D { ... }
 		AllLifePlace.update()
+	}
+
+	all l Life {}
+	all p Place2D, l Life {}
+	all p Place2D, m Motion2D {
+		#IO.write("All - Life.health: %f\n", l.health)
+		IO.write("All - Place2D.position.x: %f\n", p.position.x)
+		IO.write("All - Place2D.position.y: %f\n", p.position.y)
+		IO.write("All - Motion2D.velocity.x: %f\n", m.velocity.x)
+		IO.write("All - Motion2D.velocity.y: %f\n", m.velocity.y)
 	}
 }

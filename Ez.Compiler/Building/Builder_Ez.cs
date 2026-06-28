@@ -337,6 +337,18 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		this.writeScope(writer, forAction.definition, DefineContext.Function, tabCount);
 	}
 
+	public override void writeAllAction(StreamWriter writer, AllAction allAction, int tabCount)
+	{
+		writer.Write("all ");
+
+		foreach (var param in allAction.parameters)
+		{
+			this.writeParameter(writer, param);
+		}
+
+		this.writeScope(writer, allAction.definition, DefineContext.Function, tabCount);
+	}
+
 	public override void writeBreakAction(StreamWriter writer, BreakAction returnAction, int tabCount)
 	{
 		writer.Write("break");

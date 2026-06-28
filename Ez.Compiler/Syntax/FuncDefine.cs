@@ -59,19 +59,14 @@ public class FuncDefine : KeyDefine
 						last = entityCountSource.text.Length
 					};
 
-					var meSource = new Source("me");
-					var dotOpSource = new Source(".");
-					var mulOpSource = new Source("*");
-					var plusOpSource = new Source("+");
-					var equalOpSource = new Source("=");
-					var oneLitSource = new Source("1");
+					var meToken = new Token { kind = Token.Kind.MeKeyword };
+					var dotOpToken = new Token { kind = Token.Kind.DotOperator };
 
-					var meToken = new Token(meSource) { kind = Token.Kind.MeKeyword, last = 2 };
-					var dotOpToken = new Token(dotOpSource) { kind = Token.Kind.DotOperator, last = 1 };
-					var mulOpToken = new Token(mulOpSource) { kind = Token.Kind.MultiplyOperator, last = 1 };
-					var plusOpToken = new Token(plusOpSource) { kind = Token.Kind.PlusOperator, last = 1 };
-					var equalOpToken = new Token(equalOpSource) { kind = Token.Kind.EqualOperator, last = 1 };
-					var oneLitToken = new Token(oneLitSource) { kind = Token.Kind.IntLiteral, last = 1 };
+					var mulOpToken = new Token(new Source("*")) { kind = Token.Kind.MultiplyOperator, last = 1 };
+					var plusOpToken = new Token(new Source("+")) { kind = Token.Kind.PlusOperator, last = 1 };
+					var equalOpToken = new Token(new Source("=")) { kind = Token.Kind.EqualOperator, last = 1 };
+
+					var oneLitToken = new Token(new Source("1")) { kind = Token.Kind.IntLiteral, last = 1 };
 
 					var nodes = new Node[]
 					{
@@ -127,18 +122,11 @@ public class FuncDefine : KeyDefine
 							last = sizeOfNameSource.text.Length
 						};
 
-						//var fooNameSource = new Source("foo");
-						//var fooNameToken = new Token(fooNameSource)
-						//{
-						//	kind = Token.Kind.LowerCaseWord,
-						//	last = fooNameSource.text.Length
-						//};
-
 						foreach (var varDef in typeCodeDef.varDefines)
 						{
 							if (varDef.meToken != null && varDef.typeDefine!.keyToken.kind == Token.Kind.AspectKeyword)
 							{
-								var aspectNameSource = new Source(varDef.nameToken.toText() + "Aspects"); // TODO: Use the same function which generates the name in TypeDefine!
+								var aspectNameSource = new Source(varDef.getAspectsName());
 								var aspectNameToken = new Token(aspectNameSource)
 								{
 									kind = Token.Kind.LowerCaseWord,
@@ -219,9 +207,9 @@ public class FuncDefine : KeyDefine
 						}
 					}
 
-					//codeDef.injectCall("entitySetup", new Node[0], null, null, null, false);
-
 					codeDef.insertNodes(nodes);
+
+					//codeDef.injectCall("entitySetup", new Node[0], null, null, null, false);
 				}
 			}
 		}

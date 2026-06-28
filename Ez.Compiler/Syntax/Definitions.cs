@@ -98,22 +98,19 @@ public class CodeScope : Scope
 	{
 		// TODO: Ensure name string is LowerCase!
 
-		var keyToken = new Token();
-		keyToken.kind = Token.Kind.VarKeyword;
-
-		var meToken = new Token();
-		meToken.kind = Token.Kind.MeKeyword;
+		var keyToken = new Token { kind = Token.Kind.VarKeyword };
+		var meToken = new Token { kind = Token.Kind.MeKeyword };
 
 		var nameSource = new Source(name);
-		var nameToken = new Token(nameSource, Token.Kind.LowerCaseWord);
-		nameToken.last = name.Length; // Need to set last so we can output name.
+		var nameToken = new Token(nameSource)
+		{
+			kind = Token.Kind.LowerCaseWord,
+			last = name.Length // Need to set last so we can output name.
+		};
 
 		var typeNode = new TypeName(typeNameToken, null, optionToken, typeMarks);
-
 		var varDefine = new VarDefine(ownModule, ownDefine, this, keyToken, (isGlobal ? null : meToken), nameToken, typeNode, null, null, null);
 		this.addNode(varDefine);
-
-		//System.Console.WriteLine($"INJECTED: `{name}` of type `{typeNameToken.toText()}` -- GLOBAL: {isGlobal}");
 
 		return varDefine;
 	}
@@ -121,8 +118,11 @@ public class CodeScope : Scope
 	public Call injectCall(string name, Node[] args, Token? returnTypeNameToken, Token? returnOptionToken, TypeMark[]? returnTypeMarks, bool isGlobal)
 	{
 		var nameSource = new Source(name);
-		var nameToken = new Token(nameSource, Token.Kind.LowerCaseWord); // TODO: Detect if name is upper or lower case.
-		nameToken.last = name.Length; // Need to set last so we can output name.
+		var nameToken = new Token(nameSource)
+		{
+			kind = Token.Kind.LowerCaseWord, // TODO: Detect if name is upper or lower case.
+			last = name.Length // Need to set last so we can output name.
+		};
 
 		//TypeName? typeName = null;
 		//if (returnTypeNameToken != null)
@@ -130,25 +130,16 @@ public class CodeScope : Scope
 		//	typeName = new TypeName((Token)returnTypeNameToken, null, returnOptionToken, returnTypeMarks);
 		//}
 
-		var openSource = new Source("(");
-		var closeSource = new Source(")");
-		var openToken = new Token(openSource, Token.Kind.OpenParameter);
-		var closeToken = new Token(closeSource, Token.Kind.CloseParameter);
-		openToken.last = 1;
-		closeToken.last = 1;
+		var openToken = new Token { kind = Token.Kind.OpenParameter };
+		var closeToken = new Token { kind = Token.Kind.CloseParameter };
 
 		var nameNode = new Name(nameToken);
 		Node callNode = nameNode;
 
 		if (!isGlobal)
 		{
-			var dotSource = new Source(".");
-			var dotToken = new Token(dotSource, Token.Kind.DotOperator);
-			dotToken.last = 1;
-
-			var meSource = new Source("me");
-			var meToken = new Token(meSource, Token.Kind.MeKeyword);
-			meToken.last = 2;
+			var dotToken = new Token { kind = Token.Kind.DotOperator };
+			var meToken = new Token { kind = Token.Kind.MeKeyword };
 
 			var meNode = new Name(meToken);
 			var dotNode = new Operator(dotToken, meNode, nameNode);
