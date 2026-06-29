@@ -219,6 +219,7 @@ public class AllAction : KeyAction
 	public LocalScope definition;
 
 	private static int id;
+	private static TypeDefine[] allStructs = [];
 
 	public AllAction(
 		Module? ownModule,
@@ -238,6 +239,44 @@ public class AllAction : KeyAction
 		this.definition = definition;
 	}
 
+	public static void injectAllSetup()
+	{
+		var mainFunc = Compiler.findMainFunc();
+		if (mainFunc.definition is not CodeScope mainCode) throw new Compiler.Error("Failed to inject All setup: Invalid main function");
+		
+		var setupCallSource = new Source("setup");
+		var setupCallToken = new Token(setupCallSource)
+		{
+			kind = Token.Kind.LowerCaseWord,
+			last = setupCallSource.text.Length
+		};
+
+		var dotToken = new Token { kind = Token.Kind.DotOperator };
+
+		foreach (var allStruct in allStructs)
+		{
+			//var libModuleSource = new Source("Lib");
+			//var libModuleToken = new Token(libModuleSource)
+			//{
+			//	kind = Token.Kind.UpperCaseWord,
+			//	last = libModuleSource.text.Length
+			//};
+
+			mainCode.insertNode(
+				new Call(
+					new Operator(
+						dotToken,
+						allStruct.typeName!,
+						new Name(setupCallToken)
+					),
+					new Token { kind = Token.Kind.OpenParameter },
+					new Token { kind = Token.Kind.CloseParameter },
+					new Node[] {}
+				)
+			);
+		}
+	}
+
 	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
 		this.definition.injectPreResolve(ownModule, ownScope);
@@ -246,6 +285,349 @@ public class AllAction : KeyAction
 
 	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
+		var allStruct = this.findOrMakeAllStruct();
+
+		var varKeySource = new Source("var");
+		var varKeyToken = new Token(varKeySource)
+		{
+			kind = Token.Kind.VarKeyword,
+			last = varKeySource.text.Length
+		};
+
+		var forKeySource = new Source("for");
+		var forKeyToken = new Token(forKeySource)
+		{
+			kind = Token.Kind.ForKeyword,
+			last = forKeySource.text.Length
+		};
+
+		var intTypeSource = new Source("Int");
+		var intTypeToken = new Token(intTypeSource)
+		{
+			kind = Token.Kind.UpperCaseWord,
+			last = intTypeSource.text.Length
+		};
+
+		var countSource = new Source("count");
+		var countToken = new Token(countSource)
+		{
+			kind = Token.Kind.LowerCaseWord,
+			last = countSource.text.Length
+		};
+
+		var listSource = new Source("list");
+		var listToken = new Token(listSource)
+		{
+			kind = Token.Kind.LowerCaseWord,
+			last = listSource.text.Length
+		};
+
+		var entityTypeSource = new Source("_entityType");
+		var entityTypeToken = new Token(entityTypeSource)
+		{
+			kind = Token.Kind.LowerCaseWord,
+			last = entityTypeSource.text.Length
+		};
+
+		var entityGroupSource = new Source("_entityGroup");
+		var entityGroupToken = new Token(entityGroupSource)
+		{
+			kind = Token.Kind.LowerCaseWord,
+			last = entityGroupSource.text.Length
+		};
+
+		var entityCountSource = new Source("_entityCount");
+		var entityCountToken = new Token(entityCountSource)
+		{
+			kind = Token.Kind.LowerCaseWord,
+			last = entityCountSource.text.Length
+		};
+
+		var entityCountMemberSource = new Source("entityCount");
+		var entityCountMemberToken = new Token(entityCountMemberSource)
+		{
+			kind = Token.Kind.LowerCaseWord,
+			last = entityCountMemberSource.text.Length
+		};
+
+		var entityIndexSource = new Source("_entityIndex");
+		var entityIndexToken = new Token(entityIndexSource)
+		{
+			kind = Token.Kind.LowerCaseWord,
+			last = entityIndexSource.text.Length
+		};
+
+		var meToken = new Token { kind = Token.Kind.MeKeyword };
+		var dotToken = new Token { kind = Token.Kind.DotOperator };
+
+		var mulOpToken = new Token(new Source("*")) { kind = Token.Kind.MultiplyOperator, last = 1 };
+		var plusOpToken = new Token(new Source("+")) { kind = Token.Kind.PlusOperator, last = 1 };
+
+		var equalToken = new Token(new Source("=")) { kind = Token.Kind.EqualOperator, last = 1 };
+		var lessThanToken = new Token(new Source("<")) { kind = Token.Kind.LessThanOperator, last = 1 };
+
+		var zeroLitToken = new Token(new Source("0")) { kind = Token.Kind.IntLiteral, last = 1 };
+		var oneLitToken = new Token(new Source("1")) { kind = Token.Kind.IntLiteral, last = 1 };
+
+		var ptrToken = new Token { kind = Token.Kind.MultiplyOperator };
+		var ptrTypeMarks = new TypeMark[] { new TypeMark(ptrToken, null) };
+
+		var nodes = new Node[] {};
+
+		// Ez: `var entityType Int = 0`
+		var entityTypeVarDef = new VarDefine(
+			this.ownModule,
+			this.ownDefine,
+			this.definition,
+			varKeyToken,
+			null,
+			entityTypeToken,
+			new TypeName(intTypeToken, null, null, null),
+			null, null,
+			new Assignment(
+				equalToken,
+				new Literal(zeroLitToken)
+			)
+		);
+
+		nodes = nodes.Add(entityTypeVarDef);
+
+		// Ez: `for entityType < All.count`
+		var entityTypeForScope = new LocalScope();
+		var entityTypeForAciton = new ForAction(
+			this.ownModule,
+			this.ownDefine,
+			this.definition,
+			forKeyToken,
+			new Operator(
+				lessThanToken,
+				new Name(entityTypeToken),
+				new Operator(
+					dotToken,
+					allStruct.typeName!,
+					new Name(countToken)
+				)
+			),
+			entityTypeForScope
+		);
+
+		entityTypeForScope.owner = entityTypeForAciton;
+		nodes = nodes.Add(entityTypeForAciton);
+
+		// Ez: `var entityGroup All* = All.list[entityType]`
+		var entityGroupVarDef = new VarDefine(
+			this.ownModule,
+			this.ownDefine,
+			entityTypeForScope,
+			varKeyToken,
+			null,
+			entityGroupToken,
+			allStruct.typeName!,//new TypeName(allStruct.typeName!.token, null, null, ptrTypeMarks), // NOTE: Technically we could do a local copy instead of poointer here.. which might be more effecient.
+			null, null,
+			new Assignment(
+				equalToken,
+				new Bracket(
+					new Operator(
+						dotToken,
+						allStruct.typeName!,
+						new Name(listToken)
+					),
+					new Token { kind = Token.Kind.OpenBracket },
+					new Token { kind = Token.Kind.CloseBracket },
+					new Node[] { new Name(entityTypeToken) }
+				)
+			)
+		);
+
+		// Ez: `var entityCount Int = entityGroup.entityCount`
+		var entityCountVarDef = new VarDefine(
+			this.ownModule,
+			this.ownDefine,
+			entityTypeForScope,
+			varKeyToken,
+			null,
+			entityCountToken,
+			new TypeName(intTypeToken, null, null, null),
+			null, null,
+			new Assignment(
+				equalToken,
+				new Operator(
+					dotToken,
+					new Name(entityGroupToken),
+					new Name(entityCountMemberToken)
+				)
+			)
+		);
+
+		// Ez: `var entityIndex Int = 0`
+		var entityIndexVarDef = new VarDefine(
+			this.ownModule,
+			this.ownDefine,
+			entityTypeForScope,
+			varKeyToken,
+			null,
+			entityIndexToken,
+			new TypeName(intTypeToken, null, null, null),
+			null, null,
+			new Assignment(
+				equalToken,
+				new Literal(zeroLitToken)
+			)
+		);
+
+		entityTypeForScope.addNode(entityGroupVarDef);
+		entityTypeForScope.addNode(entityCountVarDef);
+		entityTypeForScope.addNode(entityIndexVarDef);
+
+		// Ez: `var paramAspects Aspect = entityGroup.paramAspects`
+		foreach (var param in this.parameters)
+		{
+			var paramAspectSource = new Source(param.getAspectsName());
+			var paramAspectToken = new Token(paramAspectSource)
+			{
+				kind = Token.Kind.LowerCaseWord,
+				last = paramAspectSource.text.Length
+			};
+
+			var paramTypeVarDef = findMatchingEntityVarDef(param, allStruct);
+			if (paramTypeVarDef == null) throw new Compiler.Error($"Failed to find matching aspects for all parameter: {param.nameToken.toText()}");
+
+			var paramAspectVarDef = new VarDefine(
+				this.ownModule,
+				this.ownDefine,
+				entityTypeForScope,
+				varKeyToken,
+				null,
+				paramAspectToken,
+				param.typeName, //new TypeName(param.typeName!.token, null, null, null),
+				null, null,
+				new Assignment(
+					equalToken,
+					new Operator(
+						dotToken,
+						new Name(entityGroupToken),
+						new Name(paramTypeVarDef.nameToken)
+					)
+				)
+			);
+
+			entityTypeForScope.addNode(paramAspectVarDef);
+		}
+
+		// Ez: `for entityIndex < entityCount`
+		var entityIndexForScope = new LocalScope();
+		var entityIndexForAciton = new ForAction(
+			this.ownModule,
+			this.ownDefine,
+			entityTypeForScope,
+			forKeyToken,
+			new Operator(
+				lessThanToken,
+				new Name(entityIndexToken),
+				new Name(entityCountToken)
+			),
+			entityIndexForScope
+		);
+
+		entityIndexForScope.owner = entityIndexForAciton;
+		entityTypeForScope.addNode(entityIndexForAciton);
+
+		// Ez: `var aspect Aspect = paramAspects[entityIndex]`
+		foreach (var param in this.parameters)
+		{
+			var paramAspectSource = new Source(param.getAspectsName());
+			var paramAspectToken = new Token(paramAspectSource)
+			{
+				kind = Token.Kind.LowerCaseWord,
+				last = paramAspectSource.text.Length
+			};
+
+			var paramVarDef = new VarDefine(
+				this.ownModule,
+				this.ownDefine,
+				entityIndexForScope,
+				varKeyToken,
+				null,
+				param.nameToken,
+				param.typeNode,
+				null, null,
+				new Assignment(
+					equalToken,
+					new Bracket(
+						new Name(paramAspectToken),
+						new Token { kind = Token.Kind.OpenBracket },
+						new Token { kind = Token.Kind.CloseBracket },
+						new Node[] { new Name(entityIndexToken) }
+					)
+				)
+			);
+
+			// Add local vars to loop scope.
+			entityIndexForScope.addNode(paramVarDef);
+		}
+
+		// Move defintion nodes to inner for loop, and replace definition with nodes.
+		foreach (var allNode in this.definition.nodes)
+		{
+			entityIndexForScope.addNode(allNode);
+
+			if (allNode is ScopedNode scopedNode)
+			{
+				scopedNode.ownScope = entityIndexForScope;
+			}
+		}
+
+		this.definition.nodes = [];
+		this.definition.insertNodes(nodes);
+
+		// Ez: `entityIndex = entityIndex + 1`
+		entityIndexForScope.addNode(
+			new Operator(
+				equalToken,
+				new Name(entityIndexToken),
+				new Operator(
+					plusOpToken,
+					new Name(entityIndexToken),
+					new Literal(oneLitToken)
+				)
+			)
+		);
+
+		// Ez: `entityType = entityType + 1`
+		entityTypeForScope.addNode(
+			new Operator(
+				equalToken,
+				new Name(entityTypeToken),
+				new Operator(
+					plusOpToken,
+					new Name(entityTypeToken),
+					new Literal(oneLitToken)
+				)
+			)
+		);
+
+		// Resolve structure here AFTER injection instead of the normal resolve structure step.
+		this.definition.resolveStructure(ownModule, ownScope);
+
+		this.definition.injectPostResolve(ownModule, ownScope);
+		//base.injectPostResolve(ownModule, ownScope, context);
+	}
+
+	private TypeDefine findOrMakeAllStruct()
+	{
+		if (this.ownModule == null) throw new Compiler.Error("FAiled to find All struct: Module is null");
+		if (this.ownModule.definition is not CodeScope moduleCode) throw new Compiler.Error("FAiled to find All struct: Module definition is not CodeScope");
+
+		// Look through existing all struct defines for a match.
+		foreach (var existingAllStruct in allStructs)
+		{
+			if (this.hasMatchingAspects(existingAllStruct))
+			{
+				return existingAllStruct;
+			}
+		}
+
+		// Otherwise, we generate a new all struct and return it.
 		var structKeySource = new Source("struct");
 		var structKeyToken = new Token(structKeySource)
 		{
@@ -341,310 +723,287 @@ public class AllAction : KeyAction
 
 		// Inject generated "all type" into module.
 		// TODO: Inject into `Ez` module instead.
-		if (this.ownModule != null && this.ownModule.definition is CodeScope moduleCode)
-		{
-			id++; // Increment ID so each struct is unique.
+		id++; // Increment ID so each struct is unique.
 
-			var allStructSource = new Source($"All{id}"); // TODO: Make unique name.
-			var allStructToken = new Token(allStructSource)
+		var allStructSource = new Source($"_All{id}"); // TODO: Make unique name.
+		var allStructToken = new Token(allStructSource)
+		{
+			kind = Token.Kind.UpperCaseWord,
+			last = allStructSource.text.Length
+		};
+
+		var allStruct = new TypeDefine(
+			this.ownModule,
+			this.ownModule,
+			moduleCode,
+			structKeyToken,
+			null,
+			allStructToken,
+			null,
+			null
+		);
+
+		var allStructCode = new CodeScope();
+		allStruct.setDefinition(allStructCode);
+
+		// Ez: `var list AllStruct*`
+		var listVarDef = new VarDefine(
+			this.ownModule,
+			allStruct,
+			allStructCode,
+			varKeyToken,
+			null,
+			listToken,
+			new TypeName(allStructToken, null, null, ptrTypeMarks),
+			null, null, null
+		);
+
+		// Ez: `var list AllStruct*`
+		var countVarDef = new VarDefine(
+			this.ownModule,
+			allStruct,
+			allStructCode,
+			varKeyToken,
+			null,
+			countToken,
+			new TypeName(intTypeToken, null, null, null),
+			null, null, null
+		);
+
+		// Ez: `var me.entityCount Int*`
+		var entityCountVarDef = new VarDefine(
+			this.ownModule,
+			allStruct,
+			allStructCode,
+			varKeyToken,
+			meToken,
+			entityCountToken,
+			new TypeName(intTypeToken, null, null, ptrTypeMarks),
+			null, null, null
+		);
+
+		allStructCode.addNode(listVarDef);
+		allStructCode.addNode(countVarDef);
+		allStructCode.addNode(entityCountVarDef);
+
+		// Ez: `var me.paramAspects AspectType*`
+		foreach (var param in this.parameters)
+		{
+			var paramTypeName = (param.typeNode as TypeName)!;
+
+			var paramVarNameSource = new Source(param.getAspectsName());
+			var paramVarNameToken = new Token(paramVarNameSource)
 			{
-				kind = Token.Kind.UpperCaseWord,
-				last = allStructSource.text.Length
+				kind = Token.Kind.LowerCaseWord,
+				last = paramVarNameSource.text.Length
 			};
 
-			var allStruct = new TypeDefine(
-				this.ownModule,
-				this.ownModule,
-				moduleCode,
-				structKeyToken,
-				null,
-				allStructToken,
-				null,
-				null
-			);
-
-			var allStructCode = new CodeScope();
-			allStruct.setDefinition(allStructCode);
-
-			// Ez: `var list AllStruct*`
-			var listVarDef = new VarDefine(
-				this.ownModule,
-				allStruct,
-				allStructCode,
-				varKeyToken,
-				null,
-				listToken,
-				new TypeName(allStructToken, null, null, ptrTypeMarks),
-				null, null, null
-			);
-
-			// Ez: `var list AllStruct*`
-			var countVarDef = new VarDefine(
-				this.ownModule,
-				allStruct,
-				allStructCode,
-				varKeyToken,
-				null,
-				countToken,
-				new TypeName(intTypeToken, null, null, null),
-				null, null, null
-			);
-
-			// Ez: `var me.entityCount Int*`
-			var entityCountVarDef = new VarDefine(
+			var paramVarDef = new VarDefine(
 				this.ownModule,
 				allStruct,
 				allStructCode,
 				varKeyToken,
 				meToken,
-				entityCountToken,
-				new TypeName(intTypeToken, null, null, ptrTypeMarks),
+				paramVarNameToken,
+				new TypeName(paramTypeName.token, null, null, ptrTypeMarks), // <---------------- TODO: use `param.typeName!.token` in `injectPostResolve` instead!
 				null, null, null
 			);
 
-			allStructCode.addNode(listVarDef);
-			allStructCode.addNode(countVarDef);
-			allStructCode.addNode(entityCountVarDef);
+			allStructCode.addNode(paramVarDef);
+		}
 
-			// Ez: `var me.paramAspects AspectType*`
-			foreach (var param in this.parameters)
-			{
-				var paramTypeName = (param.typeNode as TypeName)!;
+		// Ez: `func setup() {}`
+		var setupFuncDef = new FuncDefine(
+			this.ownModule,
+			allStruct,
+			allStructCode,
+			funcKeyToken,
+			null,
+			setupToken,
+			null,
+			new Parameter[] { },
+			null, null
+		);
 
-				var paramVarNameSource = new Source(param.getAspectsName());
-				var paramVarNameToken = new Token(paramVarNameSource)
-				{
-					kind = Token.Kind.LowerCaseWord,
-					last = paramVarNameSource.text.Length
-				};
+		var setupFuncCode = new CodeScope();
+		setupFuncDef.setDefinition(setupFuncCode);
+		allStructCode.addNode(setupFuncDef);
 
-				var paramVarDef = new VarDefine(
-					this.ownModule,
-					allStruct,
-					allStructCode,
-					varKeyToken,
-					meToken,
-					paramVarNameToken,
-					new TypeName(paramTypeName.token, null, null, ptrTypeMarks), // <---------------- TODO: use `param.typeName!.token` in `injectPostResolve` instead!
-					null, null, null
-				);
+		// Build list of entity types which match aspect parameters.
+		var entityDefs = this.findMatchingEntityTypes();
+		if (entityDefs.Length == 0)
+		{
+			// TODO: Don't throw error here.. instead make a warning and avoid generating anything.
+			throw new Compiler.Error("No entities match `all` statement parameters.");
+		}
 
-				allStructCode.addNode(paramVarDef);
-			}
-
-			// Ez: `func setup() {}`
-			var setupFuncDef = new FuncDefine(
-				this.ownModule,
-				allStruct,
-				allStructCode,
-				funcKeyToken,
-				null,
-				setupToken,
-				null,
-				new Parameter[] {},
-				null, null
-			);
-
-			var setupFuncCode = new CodeScope();
-			setupFuncDef.setDefinition(setupFuncCode);
-			allStructCode.addNode(setupFuncDef);
-
-			// Build list of entity types which match aspect parameters.
-			var entityDefs = this.findMatchingEntityTypes();
-			if (entityDefs.Length == 0)
-			{
-				// TODO: Don't throw error here.. instead make a warning and avoid generating anything.
-				throw new Compiler.Error("No entities match `all` statement parameters.");
-			}
-
-			// Ez: `count = 1`
-			var countLenSource = new Source(entityDefs.Length.ToString());
-			setupFuncCode.addNode(
-				new Operator(
-					equalToken,
-					new Name(countToken),
-					new Literal(new Token(countLenSource)
-					{
-						kind = Token.Kind.IntLiteral,
-						last = countLenSource.text.Length
-					})
-				)
-			);
-
-			// Ez: `list = C.Lib.malloc(count * C.Lib.sizeOf(All))`
-			setupFuncCode.addNode(
-				new Operator(
-					equalToken,
-					new Name(listToken),
-					new Call(
-						new Operator(
-							dotToken,
-							new Operator(
-								dotToken,
-								new TypeName(cModuleToken, null, null, null),
-								new TypeName(libModuleToken, null, null, null)
-							),
-							new Name(mallocCallToken)
-						),
-						new Token { kind = Token.Kind.OpenParameter },
-						new Token { kind = Token.Kind.CloseParameter },
-						new Node[]
-						{
-							new Operator(
-								mulOpToken,
-								new Name(countToken),
-								new Call(
-									new Operator(
-										dotToken,
-										new Operator(
-											dotToken,
-											new TypeName(cModuleToken, null, null, null),
-											new TypeName(libModuleToken, null, null, null)
-										),
-										new Name(sizeOfCallToken)
-									),
-									new Token { kind = Token.Kind.OpenParameter },
-									new Token { kind = Token.Kind.CloseParameter },
-									new Node[]
-									{
-										new TypeName(allStructToken, null, null, null)
-									}
-								)
-							)
-						}
-					)
-				)
-			);
-
-			for (int i = 0; i < entityDefs.Length; i++)
-			{
-				var entityDef = entityDefs[i];
-
-				var rowIndexString = i.ToString();
-				var rowIndexSource = new Source(rowIndexString);
-				var rowIndexToken = new Token(rowIndexSource)
+		// Ez: `count = 1`
+		var countLenSource = new Source(entityDefs.Length.ToString());
+		setupFuncCode.addNode(
+			new Operator(
+				equalToken,
+				new Name(countToken),
+				new Literal(new Token(countLenSource)
 				{
 					kind = Token.Kind.IntLiteral,
-					last = rowIndexSource.text.Length
-				};
+					last = countLenSource.text.Length
+				})
+			)
+		);
 
-				var rowVarSource = new Source($"row{rowIndexString}");
-				var rowVarToken = new Token(rowVarSource)
+		// Ez: `list = C.Lib.malloc(count * C.Lib.sizeOf(All))`
+		setupFuncCode.addNode(
+			new Operator(
+				equalToken,
+				new Name(listToken),
+				new Call(
+					new Operator(
+						dotToken,
+						new Operator(
+							dotToken,
+							new TypeName(cModuleToken, null, null, null),
+							new TypeName(libModuleToken, null, null, null)
+						),
+						new Name(mallocCallToken)
+					),
+					new Token { kind = Token.Kind.OpenParameter },
+					new Token { kind = Token.Kind.CloseParameter },
+					new Node[]
+					{
+						new Operator(
+							mulOpToken,
+							new Name(countToken),
+							new Call(
+								new Operator(
+									dotToken,
+									new Operator(
+										dotToken,
+										new TypeName(cModuleToken, null, null, null),
+										new TypeName(libModuleToken, null, null, null)
+									),
+									new Name(sizeOfCallToken)
+								),
+								new Token { kind = Token.Kind.OpenParameter },
+								new Token { kind = Token.Kind.CloseParameter },
+								new Node[]
+								{
+									new TypeName(allStructToken, null, null, null)
+								}
+							)
+						)
+					}
+				)
+			)
+		);
+
+		for (int i = 0; i < entityDefs.Length; i++)
+		{
+			var entityDef = entityDefs[i];
+
+			var rowIndexString = i.ToString();
+			var rowIndexSource = new Source(rowIndexString);
+			var rowIndexToken = new Token(rowIndexSource)
+			{
+				kind = Token.Kind.IntLiteral,
+				last = rowIndexSource.text.Length
+			};
+
+			var rowVarSource = new Source($"row{rowIndexString}");
+			var rowVarToken = new Token(rowVarSource)
+			{
+				kind = Token.Kind.LowerCaseWord,
+				last = rowVarSource.text.Length
+			};
+
+			// Ez: `var row All* = list[i]`
+			var rowVarDef = new VarDefine(
+				this.ownModule,
+				setupFuncDef,
+				setupFuncCode,
+				varKeyToken,
+				null,
+				rowVarToken,
+				new TypeName(allStructToken, null, null, ptrTypeMarks),
+				null, null,
+				new Assignment(
+					equalToken,
+					new Bracket(
+						new Name(listToken),
+						new Token { kind = Token.Kind.OpenBracket },
+						new Token { kind = Token.Kind.CloseBracket },
+						new Node[] { new Literal(rowIndexToken) }
+					)
+				)
+			);
+
+			setupFuncCode.addNode(rowVarDef);
+
+			// Ez: `row.entityCount = EntityType.entityCount`
+			setupFuncCode.addNode(
+				new Operator(
+					equalToken,
+					new Operator(
+						dotToken,
+						new Name(rowVarDef.nameToken),
+						new Name(entityCountToken)
+					),
+					new Operator(
+						dotToken,
+						new TypeName(entityDef.typeName!.token, null, null, null),
+						new Name(entityCountToken)
+					)
+				)
+			);
+
+			// Ez: `row.aspectsType = EntityType.aspectsType`
+			foreach (var param in this.parameters)
+			{
+				var aspectsNameSource = new Source(param.getAspectsName());
+				var aspectsNameToken = new Token(aspectsNameSource)
 				{
 					kind = Token.Kind.LowerCaseWord,
-					last = rowVarSource.text.Length
+					last = aspectsNameSource.text.Length
 				};
 
-				// Ez: `var row All* = list[i]`
-				var rowVarDef = new VarDefine(
-					this.ownModule,
-					setupFuncDef,
-					setupFuncCode,
-					varKeyToken,
-					null,
-					rowVarToken,
-					new TypeName(allStructToken, null, null, ptrTypeMarks),
-					null, null,
-					new Assignment(
-						equalToken,
-						new Bracket(
-							new Name(listToken),
-							new Token { kind = Token.Kind.OpenBracket },
-							new Token { kind = Token.Kind.CloseBracket },
-							new Node[] { new Literal(rowIndexToken) }
-						)
-					)
-				);
+				var entityVarDef = findMatchingEntityVarDef(param, entityDef);
+				if (entityVarDef == null) throw new Compiler.Error("Failed to find aspect var define in entity definition.");
 
-				setupFuncCode.addNode(rowVarDef);
+				var entityVarSource = new Source(entityVarDef.getAspectsName());
+				var entityVarToken = new Token(entityVarSource)
+				{
+					kind = Token.Kind.LowerCaseWord,
+					last = entityVarSource.text.Length
+				};
 
-				// Ez: `row.entityCount = EntityType.entityCount`
 				setupFuncCode.addNode(
 					new Operator(
 						equalToken,
 						new Operator(
 							dotToken,
 							new Name(rowVarDef.nameToken),
-							new Name(entityCountToken)
+							new Name(aspectsNameToken)
 						),
 						new Operator(
 							dotToken,
 							new TypeName(entityDef.typeName!.token, null, null, null),
-							new Name(entityCountToken)
+							new Name(entityVarToken)
 						)
 					)
 				);
-
-				// Ez: `row.aspectsType = EntityType.aspectsType`
-				foreach (var param in this.parameters)
-				{
-					var aspectsNameSource = new Source(param.getAspectsName());
-					var aspectsNameToken = new Token(aspectsNameSource)
-					{
-						kind = Token.Kind.LowerCaseWord,
-						last = aspectsNameSource.text.Length
-					};
-
-					var entityVarDef = findMatchingEntityVarDef(param, entityDef);
-					var entityVarSource = new Source(entityVarDef.getAspectsName());
-					var entityVarToken = new Token(entityVarSource)
-					{
-						kind = Token.Kind.LowerCaseWord,
-						last = entityVarSource.text.Length
-					};
-
-					setupFuncCode.addNode(
-						new Operator(
-							equalToken,
-							new Operator(
-								dotToken,
-								new Name(rowVarDef.nameToken),
-								new Name(aspectsNameToken)
-							),
-							new Operator(
-								dotToken,
-								new TypeName(entityDef.typeName!.token, null, null, null),
-								new Name(entityVarToken)
-							)
-						)
-					);
-				}
-			}
-
-			// Add struct to module.
-			// TODO: Add to `Ez` module instead so entire program can reference it.
-			moduleCode.addNode(allStruct);
-
-			// Need to resolve the new All struct.
-			allStruct.resolveStructure(this.ownModule, moduleCode, null);
-
-			// ---
-
-			// Ez: `var param1 Param1Type = ...`
-			foreach (var param in this.parameters)
-			{
-				var paramVarDef = new VarDefine(
-					this.ownModule,
-					this.ownDefine,
-					this.definition,
-					varKeyToken,
-					null,
-					param.nameToken,
-					param.typeNode,
-					null, null,
-					null // TODO: Assign to aspects instance!
-				);
-
-				// Add local vars to loop scope.
-				this.definition.insertNode(paramVarDef);
-			
-				// Need to resovle each var added.
-				paramVarDef.resolveStructure(this.ownModule, this.definition, null);
 			}
 		}
 
-		this.definition.injectPostResolve(ownModule, ownScope);
-		//base.injectPostResolve(ownModule, ownScope, context);
+		// Add struct to module.
+		// TODO: Add to `Ez` module instead so entire program can reference it.
+		moduleCode.addNode(allStruct);
+
+		// Need to resolve the new All struct.
+		allStruct.resolveStructure(this.ownModule, moduleCode, null);
+
+		// Add new struct to global list for reuse.
+		allStructs = allStructs.Add(allStruct);
+
+		return allStruct;
 	}
 
 	private TypeDefine[] findMatchingEntityTypes()
@@ -685,7 +1044,7 @@ public class AllAction : KeyAction
 		return entityDefs;
 	}
 
-	private static VarDefine findMatchingEntityVarDef(Parameter parameter, TypeDefine entityDef)
+	private static VarDefine? findMatchingEntityVarDef(Parameter parameter, TypeDefine entityDef)
 	{
 		if (entityDef.definition is not CodeScope entityCode)
 		{
@@ -705,8 +1064,53 @@ public class AllAction : KeyAction
 			}
 		}
 
-		throw new Compiler.Error("Failed to find aspect var define in entity definition.");
+		return null;
 	}
+
+	private bool hasMatchingAspectCount(TypeDefine allStruct)
+	{
+		if (allStruct.definition is not CodeScope allCode)
+		{
+			throw new Compiler.Error("Entity define must have CodeScope definition.");
+		}
+
+		if (allCode.varDefines == null)
+		{
+			throw new Compiler.Error("Entity define must have variable definitions.");
+		}
+
+		var memberCount = 0;
+		foreach (var varDef in allCode.varDefines)
+		{
+			if (varDef.typeDefine!.keyToken.kind == Token.Kind.AspectKeyword)
+			{
+				memberCount++;
+			}
+		}
+
+		return this.parameters.Length == memberCount;
+	}
+
+	private bool hasMatchingAspects(TypeDefine allStruct)
+	{
+		// NOTE: It's important to check matching counts first.
+		// Otherwise we will match with existing all-structs which contain MORE aspects then we're looking for and
+		// they will not match every entity type with ONLY the aspects we're currently trying to match.
+		if (!this.hasMatchingAspectCount(allStruct))
+		{
+			return false;
+		}
+
+		foreach (var param in this.parameters)
+		{
+			var varDef = findMatchingEntityVarDef(param, allStruct);
+			if (varDef == null) return false;
+		}
+
+		return true;
+	}
+
+	// ---
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
@@ -715,7 +1119,8 @@ public class AllAction : KeyAction
 			param.resolveStructure(ownModule, ownScope, null);
 		}
 
-		this.definition.resolveStructure(ownModule, ownScope);
+		// NOTE: Do NOT resolve definition here as it gets resolved AFTER the injection process!
+		//this.definition.resolveStructure(ownModule, ownScope);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)

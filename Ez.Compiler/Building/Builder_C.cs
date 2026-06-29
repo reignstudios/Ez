@@ -88,37 +88,21 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				// Write C main function.
 				if (module == Compiler.mainModule)
 				{
-					if (module.definition is CodeScope mScope && mScope.funcDefines != null)
-					{
-						FuncDefine? mainFunc = null;
-						foreach (var funcDef in mScope.funcDefines)
-						{
-							// HACK: Just check for Ez `main` by name for now.
-							// TODO: Use Ez `init` keyword on Modules to defines main.
-							if (funcDef.nameToken.isText("main"))
-							{
-								mainFunc = funcDef;
-								break;
-							}
-						}
+					var mainFunc = Compiler.findMainFunc();
 
-						if (mainFunc != null)
-						{
-							writer.WriteLine();
-							this.writeComment(writer, "Application Entry", 0);
+					writer.WriteLine();
+					this.writeComment(writer, "Application Entry", 0);
 
-							writer.WriteLine();
-							writer.WriteLine("int main(void) {");
+					writer.WriteLine();
+					writer.WriteLine("int main(void) {");
 							
-							this.writeTabs(writer, 1);
-							this.writeFuncName(writer, mainFunc);
-							writer.WriteLine("();");
+					this.writeTabs(writer, 1);
+					this.writeFuncName(writer, mainFunc);
+					writer.WriteLine("();");
 
-							this.writeTabs(writer, 1);
-							writer.WriteLine("return 0;");
-							writer.WriteLine("}");
-						}
-					}
+					this.writeTabs(writer, 1);
+					writer.WriteLine("return 0;");
+					writer.WriteLine("}");
 				}
 			}
 		}
@@ -1192,7 +1176,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeAllAction(StreamWriter writer, AllAction allAction, int tabCount)
 	{
-		writer.Write("while (0)"); // TODO
+		this.writeComment(writer, "all", 0);
+		//writer.Write("while (0)"); // TODO
 
 		//foreach (var param in allAction.parameters)
 		//{

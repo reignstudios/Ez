@@ -1,11 +1,12 @@
 ﻿namespace Ez;
 
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Diagnostics;
 using System.Threading.Tasks;
-using System.Collections.Generic;
+using static System.Formats.Asn1.AsnWriter;
 
 public class Compiler
 {
@@ -512,6 +513,35 @@ public class Compiler
 		
 	//	//Console.WriteLine("---");
 	//}
+
+	public static FuncDefine findMainFunc()
+	{
+		if (mainModule == null) throw new Error("Failed to find main function: MainModule is null");
+		if (mainModule.definition is not CodeScope mainCode) throw new Error("Failed to find main function: MainModule's definition is not CodeScope");
+		if (mainCode.funcDefines == null) throw new Error("Failed to find main function: MainModule has no functions");
+
+		foreach (var funcDef in mainCode.funcDefines)
+		{
+			// HACK: Just check for Ez `main` by name for now.
+			// TODO: Use Ez `init` keyword on Modules to defines main.
+			if (funcDef.nameToken.isText("main"))
+			{
+				return funcDef;
+			}
+		}
+
+		throw new Error("Failed to find main function: MainModule has no function named 'main'");
+	}
+
+	public static void injectAllSetup()
+	{
+		stage = Stage.Resolve; // TODO: Make 'Inject' stage?
+
+		Console.WriteLine();
+		Console.WriteLine("...INJECTING - All-Setup...");
+
+		AllAction.injectAllSetup();
+	}
 
 	public static void injectPreResolve()
 	{

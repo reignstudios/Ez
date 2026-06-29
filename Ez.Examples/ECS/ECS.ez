@@ -71,8 +71,8 @@ entity Turret
 
 	init()
 	{
-		me.life.health = 100
-		me.place.position = Vec2D(4, 5)
+		me.life.health = 1000
+		me.place.position = Vec2D(999, 666)
 	}
 }
 
@@ -132,157 +132,151 @@ func missile_system()
 
 # ---
 
-struct AllPlaceMotion
-{
-	var me.entityCount Int*
-	var me.placeAspects Place2D*
-	var me.motionAspects Motion2D*
+# struct AllPlaceMotion
+# {
+# 	var me.entityCount Int*
+# 	var me.placeAspects Place2D*
+# 	var me.motionAspects Motion2D*
 
-	var list AllPlaceMotion*
-	var count Int
+# 	var list AllPlaceMotion*
+# 	var count Int
 
-	func setup()
-	{
-		count = 2 # Spaceship, Missile.
-		list = C.Lib.malloc(count * C.Lib.sizeOf(AllPlaceMotion))
+# 	func setup()
+# 	{
+# 		count = 2 # Spaceship, Missile.
+# 		list = C.Lib.malloc(count * C.Lib.sizeOf(AllPlaceMotion))
 
-		# Spaceship
-		var spaceshipRow AllPlaceMotion* = list[0]
-		spaceshipRow.entityCount = Spaceship.entityCount
-		spaceshipRow.placeAspects = Spaceship.placeAspects
-		spaceshipRow.motionAspects = Spaceship.motionAspects
+# 		# Spaceship
+# 		var spaceshipRow AllPlaceMotion* = list[0]
+# 		spaceshipRow.entityCount = Spaceship.entityCount
+# 		spaceshipRow.placeAspects = Spaceship.placeAspects
+# 		spaceshipRow.motionAspects = Spaceship.motionAspects
 
-		# Missile
-		var missileRow AllPlaceMotion* = list[1]
-		missileRow.entityCount = Missile.entityCount
-		missileRow.placeAspects = Missile.placeAspects
-		missileRow.motionAspects = Missile.motionAspects
-	}
+# 		# Missile
+# 		var missileRow AllPlaceMotion* = list[1]
+# 		missileRow.entityCount = Missile.entityCount
+# 		missileRow.placeAspects = Missile.placeAspects
+# 		missileRow.motionAspects = Missile.motionAspects
+# 	}
 
-	func update()
-	{
-		IO.print("-- all Place, Motion --")
+# 	func update()
+# 	{
+# 		IO.print("-- all Place, Motion --")
 
-		var entityType Int = 0
-		for entityType < count
-		{
-			var entityGroup AllPlaceMotion* = list[entityType]
+# 		var entityType Int = 0
+# 		for entityType < count
+# 		{
+# 			var entityGroup AllPlaceMotion* = list[entityType]
 
-			var placeAspects Place2D = entityGroup.placeAspects
-			var motionAspects Motion2D = entityGroup.motionAspects
+# 			var placeAspects Place2D = entityGroup.placeAspects
+# 			var motionAspects Motion2D = entityGroup.motionAspects
 
-			var entityCount Int = entityGroup.entityCount
-			var entityIndex Int = 0
-			for entityIndex < entityCount
-			{
-				var place Place2D = placeAspects[entityIndex]
-				var motion Motion2D = motionAspects[entityIndex]
+# 			var entityCount Int = entityGroup.entityCount
+# 			var entityIndex Int = 0
+# 			for entityIndex < entityCount
+# 			{
+# 				var place Place2D = placeAspects[entityIndex]
+# 				var motion Motion2D = motionAspects[entityIndex]
 
-				#var place Place2D = entityGroup.placeAspects[entityIndex]
-				#var motion Motion2D = entityGroup.motionAspects[entityIndex]
+# 				#var place Place2D = entityGroup.placeAspects[entityIndex]
+# 				#var motion Motion2D = entityGroup.motionAspects[entityIndex]
 
-				IO.write("Entity Type %i\n", entityType)
-				IO.write("Entity Index %i\n", entityIndex)
+# 				IO.write("Entity Type %i\n", entityType)
+# 				IO.write("Entity Index %i\n", entityIndex)
 
-				IO.write("Entity.place.position.x: %.1f\n", place.position.x)
-				IO.write("Entity.place.position.y: %.1f\n", place.position.y)
+# 				IO.write("Entity.place.position.x: %.1f\n", place.position.x)
+# 				IO.write("Entity.place.position.y: %.1f\n", place.position.y)
 
-				IO.write("Entity.motion.velocity.x: %.1f\n", motion.velocity.x)
-				IO.write("Entity.motion.velocity.y: %.1f\n", motion.velocity.y)
+# 				IO.write("Entity.motion.velocity.x: %.1f\n", motion.velocity.x)
+# 				IO.write("Entity.motion.velocity.y: %.1f\n", motion.velocity.y)
 
-				entityIndex = entityIndex + 1
-			}
+# 				entityIndex = entityIndex + 1
+# 			}
 
-			entityType = entityType + 1
-		}
-	}
-}
+# 			entityType = entityType + 1
+# 		}
+# 	}
+# }
 
 # ---
 
-struct AllLifePlace
-{
-	var me.entityCount Int*
-	var me.lifeAspects Life*
-	var me.placeAspects Place2D*
+# struct AllLifePlace
+# {
+# 	var me.entityCount Int*
+# 	var me.lifeAspects Life*
+# 	var me.placeAspects Place2D*
 
-	var list AllLifePlace*
-	var count Int
+# 	var list AllLifePlace*
+# 	var count Int
 
-	func setup()
-	{
-		count = 1 # Spaceship.
-		list = C.Lib.malloc(count * C.Lib.sizeOf(AllLifePlace))
+# 	func setup()
+# 	{
+# 		count = 1 # Spaceship.
+# 		list = C.Lib.malloc(count * C.Lib.sizeOf(AllLifePlace))
 
-		# Spaceship
-		var spaceshipRow AllLifePlace* = list[0]
-		spaceshipRow.entityCount = Spaceship.entityCount
-		spaceshipRow.lifeAspects = Spaceship.lifeAspects
-		spaceshipRow.placeAspects = Spaceship.placeAspects
-	}
+# 		# Spaceship
+# 		var spaceshipRow AllLifePlace* = list[0]
+# 		spaceshipRow.entityCount = Spaceship.entityCount
+# 		spaceshipRow.lifeAspects = Spaceship.lifeAspects
+# 		spaceshipRow.placeAspects = Spaceship.placeAspects
+# 	}
 
-	func update()
-	{
-		IO.print("-- all Life, Place --")
+# 	func update()
+# 	{
+# 		IO.print("-- all Life, Place --")
 
-		var entityType Int = 0
-		for entityType < count
-		{
-			var entityGroup AllLifePlace* = list[entityType]
+# 		var entityType Int = 0
+# 		for entityType < count
+# 		{
+# 			var entityGroup AllLifePlace* = list[entityType]
 
-			var lifeAspects Life = entityGroup.lifeAspects
-			var placeAspects Place2D = entityGroup.placeAspects
+# 			var lifeAspects Life = entityGroup.lifeAspects
+# 			var placeAspects Place2D = entityGroup.placeAspects
 
-			var entityCount Int = entityGroup.entityCount
-			var entityIndex Int = 0
-			for entityIndex < entityCount
-			{
-				var life Life = lifeAspects[entityIndex]
-				var place Place2D = placeAspects[entityIndex]
+# 			var entityCount Int = entityGroup.entityCount
+# 			var entityIndex Int = 0
+# 			for entityIndex < entityCount
+# 			{
+# 				var life Life = lifeAspects[entityIndex]
+# 				var place Place2D = placeAspects[entityIndex]
 
-				#var life Life = entityGroup.lifeAspects[entityIndex]
-				#var place Place2D = entityGroup.placeAspects[entityIndex]
+# 				#var life Life = entityGroup.lifeAspects[entityIndex]
+# 				#var place Place2D = entityGroup.placeAspects[entityIndex]
 
-				IO.write("Entity Type %i\n", entityType)
-				IO.write("Entity Index %i\n", entityIndex)
+# 				IO.write("Entity Type %i\n", entityType)
+# 				IO.write("Entity Index %i\n", entityIndex)
 
-				if life.health <= 0.0 {
-					life.health = 100.0
-					place.position = Vec2D(0, 0)
-					IO.print("<<::: RESET :::>>")
-				}
+# 				if life.health <= 0.0 {
+# 					life.health = 100.0
+# 					place.position = Vec2D(0, 0)
+# 					IO.print("<<::: RESET :::>>")
+# 				}
 
-				#IO.write("Entity.life.health: %.1f\n", life.health)
+# 				#IO.write("Entity.life.health: %.1f\n", life.health)
 
-				#IO.write("Entity.place.position.x: %.1f\n", place.position.x)
-				#IO.write("Entity.place.position.y: %.1f\n", place.position.y)
+# 				#IO.write("Entity.place.position.x: %.1f\n", place.position.x)
+# 				#IO.write("Entity.place.position.y: %.1f\n", place.position.y)
 
-				entityIndex = entityIndex + 1
-			}
+# 				entityIndex = entityIndex + 1
+# 			}
 
-			entityType = entityType + 1
-		}
-	}
-}
+# 			entityType = entityType + 1
+# 		}
+# 	}
+# }
 
 # ---
 
 func main()
 {
-	#All.setup() # TODO: Make compiler inject this call.
-
-	# ECS iteration setup happens on program start.
-	AllPlaceMotion.setup()
-	AllLifePlace.setup()
+	#AllPlaceMotion.setup()
+	#AllLifePlace.setup()
 
 	# We can spawn entities after iteration setup.
 	var ship1 = Spaceship("XWing")
 	var ship2 = Spaceship("TieFighter")
 	var rocket = Missile(ship1)
-
-	#spaceship_setup(ship1)
-	#spaceship_setup(ship2)
-	#missile_setup(rocket)
+	var turret = Turret()
 
 	var i = 0
 	for i < 5 {
@@ -290,26 +284,62 @@ func main()
 
 		IO.print("\n===== ===== ===== ===== =====\n")
 
+		# Simulate adding a missile.
+		if i > 3 { ship1.fire() }
+
 		#all s Spaceship { ... }
 		spaceship_system()
 
 		#all m Missile { ... }
 		missile_system()
 
-		#all p Place2D, m Motion2D { ... }
-		AllPlaceMotion.update()
+		IO.print("-- all Life --")
+		all l Life {
+			IO.write("<<< LIFE: %.1f >>>\n", l.health)
+		}
 
-		#all l Life, p Place2D { ... }
-		AllLifePlace.update()
+		#AllPlaceMotion.update()
+		IO.print("-- all Place, Motion --")
+		all p Place2D, m Motion2D {
+			IO.print("---")
+
+			IO.write("Entity.place.position.x: %.1f\n", p.position.x)
+			IO.write("Entity.place.position.y: %.1f\n", p.position.y)
+
+			IO.write("Entity.motion.velocity.x: %.1f\n", m.velocity.x)
+			IO.write("Entity.motion.velocity.y: %.1f\n", m.velocity.y)
+		}
+
+		#AllLifePlace.update()
+		IO.print("-- all Life, Place --")
+		all l Life, p Place2D {
+			if l.health <= 0.0 {
+				l.health = 100.0
+				p.position = Vec2D(0, 0)
+				IO.print("<<::: RESET :::>>")
+			}
+		}
+
+		all p Place2D, l Life {
+			IO.write(">>> Life: %.1f\n", l.health)
+			IO.write(">>> Pos: %.1f\n", p.position.y)
+		}
 	}
 
-	all l Life {}
-	all p Place2D, l Life {}
-	all p Place2D, m Motion2D {
-		#IO.write("All - Life.health: %f\n", l.health)
-		IO.write("All - Place2D.position.x: %f\n", p.position.x)
-		IO.write("All - Place2D.position.y: %f\n", p.position.y)
-		IO.write("All - Motion2D.velocity.x: %f\n", m.velocity.x)
-		IO.write("All - Motion2D.velocity.y: %f\n", m.velocity.y)
+	IO.print("\n..... ..... ..... ..... .....\n")
+
+	IO.print("-- all Place --")
+	all p Place2D {
+		IO.write(">>> Pos(x: %.1f, ", p.position.x)
+		IO.write("y: %.1f)\n", p.position.y)
+	}
+
+	IO.print("-- all Life, Place, Motion --")
+	all l Life, p Place2D, m Motion2D {
+		IO.write("Life.health: %.1f\n", l.health)
+		IO.write("Place2D.position.x: %.1f\n", p.position.x)
+		IO.write("Place2D.position.y: %.1f\n", p.position.y)
+		IO.write("Motion2D.velocity.x: %.1f\n", m.velocity.x)
+		IO.write("Motion2D.velocity.y: %.1f\n", m.velocity.y)
 	}
 }

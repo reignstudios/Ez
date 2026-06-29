@@ -207,7 +207,10 @@ static class Program
 
 			Compiler.injectPreResolve();
 			Compiler.resolveStructure();
+
 			Compiler.injectPostResolve();
+			Compiler.injectAllSetup();
+
 			Compiler.resolveStatements();
 
 			Compiler.build(mainModuleLang, cStandard, buildMode, writeFiles, buildFiles, useParallel);
