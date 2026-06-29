@@ -300,7 +300,8 @@ func main()
 
 		#AllPlaceMotion.update()
 		IO.print("-- all Place, Motion --")
-		all p Place2D, m Motion2D {
+		all p Place2D, m Motion2D
+		{
 			IO.print("---")
 
 			IO.write("Entity.place.position.x: %.1f\n", p.position.x)
@@ -312,15 +313,19 @@ func main()
 
 		#AllLifePlace.update()
 		IO.print("-- all Life, Place --")
-		all l Life, p Place2D {
-			if l.health <= 0.0 {
+		all l Life, p Place2D
+		{
+			if l.health <= 0.0
+			{
 				l.health = 100.0
 				p.position = Vec2D(0, 0)
 				IO.print("<<::: RESET :::>>")
 			}
 		}
 
-		all p Place2D, l Life {
+		IO.print("-- all Place, Life --")
+		all p Place2D, l Life
+		{
 			IO.write(">>> Life: %.1f\n", l.health)
 			IO.write(">>> Pos: %.1f\n", p.position.y)
 		}
@@ -329,13 +334,15 @@ func main()
 	IO.print("\n..... ..... ..... ..... .....\n")
 
 	IO.print("-- all Place --")
-	all p Place2D {
+	all p Place2D
+	{
 		IO.write(">>> Pos(x: %.1f, ", p.position.x)
 		IO.write("y: %.1f)\n", p.position.y)
 	}
 
 	IO.print("-- all Life, Place, Motion --")
-	all l Life, p Place2D, m Motion2D {
+	all l Life, p Place2D, m Motion2D
+	{
 		IO.write("Life.health: %.1f\n", l.health)
 		IO.write("Place2D.position.x: %.1f\n", p.position.x)
 		IO.write("Place2D.position.y: %.1f\n", p.position.y)
