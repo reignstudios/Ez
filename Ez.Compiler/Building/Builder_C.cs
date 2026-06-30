@@ -96,11 +96,11 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 					writer.WriteLine();
 					writer.WriteLine("int main(void) {");
 							
-					this.writeTabs(writer, 1);
+					writeTabs(writer, 1);
 					this.writeFuncName(writer, mainFunc);
 					writer.WriteLine("();");
 
-					this.writeTabs(writer, 1);
+					writeTabs(writer, 1);
 					writer.WriteLine("return 0;");
 					writer.WriteLine("}");
 				}
@@ -113,7 +113,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 	public override void writeComment(StreamWriter writer, string comment, int tabCount)
 	{
 		//writer.WriteLine();
-		this.writeTabs(writer, tabCount);
+		writeTabs(writer, tabCount);
 		writer.Write("/* ");
 		writer.Write(comment);
 		writer.Write(" */");
@@ -125,7 +125,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			node is not TypeDefine)
 		{
 			writer.WriteLine();
-			this.writeTabs(writer, tabCount);
+			writeTabs(writer, tabCount);
 		}
 
 		this.writeNode(writer, node, context, tabCount);
@@ -331,7 +331,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				if (funcTypeName != null && funcTypeDefine != null)
 				{
 					writer.WriteLine();
-					this.writeTabs(writer, tabCount + 1);
+					writeTabs(writer, tabCount + 1);
 					this.writeTypeName(writer, funcTypeName, context);
 
 					switch (funcTypeDefine.keyToken.kind)
@@ -351,14 +351,14 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 					if (funcTypeDefine.keyToken.kind == Token.Kind.EntityKeyword)
 					{
 						writer.WriteLine();
-						this.writeTabs(writer, tabCount + 1);
+						writeTabs(writer, tabCount + 1);
 						writer.Write("// TODO: Add entity to entity list.");
 					}
 
 					this.writeScopeNodes(writer, scope, context, tabCount);
 
 					writer.WriteLine();
-					this.writeTabs(writer, tabCount + 1);
+					writeTabs(writer, tabCount + 1);
 					writer.Write("return me;");
 				}
 				else
@@ -373,7 +373,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			}
 
 			writer.WriteLine();
-			this.writeTabs(writer, tabCount);
+			writeTabs(writer, tabCount);
 			writer.Write('}');
 		}
 	}
@@ -461,7 +461,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		foreach (var valueDefine in enumScope.valueDefines)
 		{
 			writer.WriteLine();
-			this.writeTabs(writer, tabCount);
+			writeTabs(writer, tabCount);
 			this.writePath(writer, valueDefine);
 			writer.Write(',');
 		}
@@ -482,7 +482,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			if (varDefine.meToken == null) continue;
 
 			writer.WriteLine();
-			this.writeTabs(writer, tabCount);
+			writeTabs(writer, tabCount);
 			this.writeNode(writer, varDefine, DefineContext.Member, tabCount);
 			writer.Write(';');
 		}
@@ -599,7 +599,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		foreach (var typeDefine in ownScope.typeDefines)
 		{
 			writer.WriteLine();
-			this.writeTabs(writer, tabCount);
+			writeTabs(writer, tabCount);
 			this.writeNode(writer, typeDefine, default, tabCount);
 		}
 	}
@@ -611,7 +611,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		foreach (var funcDefine in ownScope.funcDefines)
 		{
 			writer.WriteLine();
-			this.writeTabs(writer, tabCount);
+			writeTabs(writer, tabCount);
 			this.writeNode(writer, funcDefine, default, tabCount);
 		}
 	}

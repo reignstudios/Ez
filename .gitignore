@@ -29,8 +29,8 @@ bld/
 [Tt]est[Rr]esult*/
 [Bb]uild[Ll]og.*
 
-##Rider IDE
-#*.idea/
+#Rider IDE
+*.idea/
 
 # Visual Studio cache.
 .vs/

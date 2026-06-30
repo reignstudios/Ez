@@ -110,6 +110,11 @@ public static class Builder_C_GCC
 	{
 		var configArgs = "";
 
+		if (OperatingSystem.IsOSPlatform("Linux"))
+		{
+			configArgs += $" -lm"; // HACK: Include linking to Math lib for Linux.
+		}
+
 		foreach (var module in modules)
 		{
 			if (module.configFiles == null) continue;

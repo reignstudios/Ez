@@ -20,7 +20,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 
 	// ---
 
-	internal void writeTabs(StreamWriter writer, int tabCount)
+	internal static void writeTabs(StreamWriter writer, int tabCount)
 	{
 		for (int i = 0; i < tabCount; i++)
 		{

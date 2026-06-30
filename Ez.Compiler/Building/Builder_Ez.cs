@@ -50,7 +50,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 	public override void writeComment(StreamWriter writer, string comment, int tabCount)
 	{
 		writer.WriteLine();
-		this.writeTabs(writer, tabCount);
+		writeTabs(writer, tabCount);
 		writer.Write("# ");
 		writer.Write(comment);
 	}
@@ -58,7 +58,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 	public override void writeStatement(StreamWriter writer, Node node, DefineContext context, int tabCount)
 	{
 		writer.WriteLine();
-		this.writeTabs(writer, tabCount);
+		writeTabs(writer, tabCount);
 
 		this.writeNode(writer, node, context, tabCount);
 	}
@@ -84,7 +84,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 			writer.Write(" {");
 			this.writeScopeNodes(writer, scope, context, tabCount);
 			writer.WriteLine();
-			this.writeTabs(writer, tabCount);
+			writeTabs(writer, tabCount);
 			writer.Write('}');
 		}
 		else
@@ -107,7 +107,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		}
 
 		writer.WriteLine();
-		this.writeTabs(writer, tabCount);
+		writeTabs(writer, tabCount);
 		writer.Write("module ");
 		//if (module.meToken != null) writer.Write("me.");
 		this.writeToken(writer, module.nameToken);
