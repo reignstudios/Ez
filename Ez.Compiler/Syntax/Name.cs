@@ -68,10 +68,8 @@ public class Name : Node
 					else
 					{
 						var contextName = context.findTail<Name>();
-						if (contextName == null) throw new Compiler.Error($"Failed to resolve Name: Can't find context name - {this.token.toError()}");
+						var isGlobal = (contextName != null) && (contextName is TypeName);
 
-						var isGlobal = contextName is TypeName;
-						//var isGlobal = (contextName != null && contextName is TypeName);
 						this.define = searchCodeScope.findNameDefine(this.token, isGlobal, caller);
 					}
 

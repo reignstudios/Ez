@@ -1,5 +1,3 @@
-use Ez
-
 func main()
 {
 	var size C.Size = 3

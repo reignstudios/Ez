@@ -1,5 +1,5 @@
 # TODO: Remove these after C type aliases.
-use @extern("stdlib.h")
+use @extern("stdlib.h") # NOTE: Needed  because `object` injects `malloc` currently. TOOD: Replace injection.
 use @extern("stdint.h")
 
 struct Bool @extern("char") # TODO: Alias of `C.Char`
@@ -25,6 +25,11 @@ struct Number @numeric @extern("double") # TODO: Alias of `C.Double`
 struct Char @extern("char") # TODO: Alias of `C.Char`? Unicode?
 object Text @extern("char") # TODO: Make actual `Text` object type.
 
+# ---
+
+# TODO: Improve generic support for collection types.
+# TODO: Add support for flexible array members for List and Text.
+
 object List#[Item]
 {
 	var me.count C.Size
@@ -34,63 +39,38 @@ object List#[Item]
 
 #object Stack[Item]
 #{
-#	object Link {
-#		var me.next Link
+#	object Link
+#	{
+#		var me.next Link?
 #		var me.item Item
 #	}
 #
-#	var me.link Link
+#	var me.link Link?
 #	var me.count Count
 #}
 
 #object Chain[Item]
 #{
-#	object Link {
+#	object Link
+#	{
 #		var me.prev Link!
-#		var me.next Link
+#		var me.next Link?
 #		var me.item Item
 #	}
 #
-#	var me.link Link
+#	var me.link Link?
 #	var me.count Count
 #}
 
-
 # ---
 
-
-# struct Entity*
+# struct Morphic
 # {
-# 	@hidden:
-
-# 	var me.index UInt32
-# 	var me.refCount UInt32
-
-# 	func addEntity(list Entity[]*, listCount UInt32*, listCapacity UInt32*, item Entity)
-# 	{
-# 		var newCount = count + 1
-# 		if newCount > listCapacity {
-# 			list[] = C.Lib.realloc(list, newCount * C.sizeOf(Entity))
-# 			listCapacity[] = newCount
-# 		}
-
-# 		item.index = listCount
-# 		list[listCount] = item
-# 		listCount[] = newCount
-# 	}
-
-# 	func removeEntity(list Entity[], listCount UInt32*, item Entity)
-# 	{
-# 		var lastIndex = listCount - 1
-# 		var lastItem = list[lastIndex]
-# 		list[item.index] = lastItem
-# 		listCount[] = lastIndex
-# 	}
+# 	var me.typeInfo C.Void* # Doubles as `nextDead` pointer?
+# 	var me.refCount C.Size
 # }
 
-# struct EntityInfo
+# struct Entity #Morphic
 # {
-# 	#var me.next C.Void*
-# 	var me.index UInt32
-# 	var me.refCount UInt32
+# 	var me.index UInt32 # Should be `C.Size` instead?
 # }

@@ -64,9 +64,9 @@ public struct Token
 		ReturnKeyword,
 		YieldKeyword,
 
-		CopyKeyword,
-		TakeKeyword,
-		SwapKeyword,
+		//CopyKeyword,
+		//TakeKeyword,
+		//SwapKeyword,
 
 		// Identifiers
 		LowerCaseWord,

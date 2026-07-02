@@ -1,5 +1,3 @@
-use Ez
-
 enum Kind
 {
 	normal
@@ -51,37 +49,6 @@ struct Vec
 	var tty Num
 }
 
-aspect Place
-{
-	var me.position Vec
-	var me.rotation Num
-}
-
-aspect Motion
-{
-	var me.linearVelocity Vec
-	var me.angularVelocity Num
-}
-
-entity Person
-{
-	var me.name Text
-	var me.age Int
-
-	var me.place Place
-	var me.motion Motion
-
-	init(name Text, age Int) {
-		me.name = name
-		me.age = age
-	}
-
-	func me.greet() {
-		IO.write("Hello I am %s.\n", me.name)
-		IO.write("I'm %i years old.\n", me.age)
-	}
-}
-
 func main()
 {
 	var k = Kind.normal
@@ -109,100 +76,4 @@ func main()
 
 	IO.write("Pointer x: %i\n", x)
 	IO.write("Pointer y: %i\n", y)
-
-	IO.print("---")
-	var bob = Person("Bob", 45)
-	var sue = Person("Sue", 32)
-	bob.greet()
-	sue.greet()
-
-	person_init(bob)
-	person_init(sue)
-
-	IO.print("---")
-
-	## Test of injected global variable.
-	#Person.testInstance = bob
-	#IO.write("Person.testInstance: %s\n", Person.testInstance.name)
-
-	# Test of injected member variable.
-	bob.entityIndex = 123
-	IO.write("Bob.entityIndex: %i\n", bob.entityIndex)
-
-	# Test of injected aspect global variables.
-	fillEntityData()
-	printEntityData()
 }
-
-# ---
-
-func person_init(person Person)
-{
-	var entityIndex = Person.entityCount
-	Person.entityCount = Person.entityCount + 1
-	Person.placeAspects = C.Lib.realloc(Person.placeAspects, C.Lib.sizeOf(Place) * Person.entityCount)
-	Person.motionAspects = C.Lib.realloc(Person.motionAspects, C.Lib.sizeOf(Motion) * Person.entityCount)
-
-	person.place = Person.placeAspects[entityIndex]
-	person.motion = Person.motionAspects[entityIndex]
-	person.entityIndex = entityIndex
-}
-
-func fillEntityData()
-{
-	#Person.placeAspects = entity_addAspect(Person.placeAspects, C.Lib.sizeOf(Place) * 1, entityCount)
-	#Person.motionAspects = entity_addAspect(Person.motionAspects, C.Lib.sizeOf(Motion) * 1, entityCount)
-
-	#entity_addAspect(Person.placeAspects, C.Lib.sizeOf(Place) * 1, entityCount)
-	#entity_addAspect(Person.motionAspects, C.Lib.sizeOf(Motion) * 1, entityCount)
-
-	#Person.placeAspects = C.Lib.malloc(C.Lib.sizeOf(Place) * entityCount)
-	#Person.motionAspects = C.Lib.malloc(C.Lib.sizeOf(Motion) * entityCount)
-
-	var i Int = 0
-	for i < Person.entityCount {
-		var place = Person.placeAspects[i]
-		var motion = Person.motionAspects[i]
-
-		var n Num = i + 1
-
-		place.position.x = n
-		place.position.y = n + 10
-
-		motion.linearVelocity.x = n * 2
-		motion.linearVelocity.y = n + 100
-
-		i = i + 1
-	}
-}
-
-func printEntityData()
-{
-	var i Int = 0
-	for i < Person.entityCount {
-		var place = Person.placeAspects[i]
-		var motion = Person.motionAspects[i]
-
-		IO.write("Person %i\n", i)
-
-		IO.write("Person.place.position.x: %f\n", place.position.x)
-		IO.write("Person.place.position.y: %f\n", place.position.y)
-
-		IO.write("Person.motion.linearVelocity.x: %f\n", motion.linearVelocity.x)
-		IO.write("Person.motion.linearVelocity.y: %f\n", motion.linearVelocity.y)
-
-		i = i + 1
-	}
-}
-
-# ---
-
-# func entity_addAspect(aspects C.Void*, aspectSize C.Size, entityCount C.Size) C.Void*
-# {
-# 	return C.Lib.realloc(aspects, aspectSize * entityCount)
-# }
-
-# func entity_addAspect(aspects C.Void**, aspectSize C.Size, entityCount C.Size)
-# {
-# 	aspects = C.Lib.realloc(aspects, aspectSize * entityCount)
-# }

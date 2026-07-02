@@ -1,4 +1,3 @@
-use Ez
 use SDL3
 
 struct Context

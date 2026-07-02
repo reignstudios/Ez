@@ -12,7 +12,7 @@ public enum CStandard
 
 public enum BuildMode
 {
-	Default, O0, O1, O2, O3, Of, On, Ob, Og
+	Default, O0, O1, O2, O3, O4, Of, On, Ob, Og
 }
 
 public static class Builder_C_GCC
@@ -30,18 +30,31 @@ public static class Builder_C_GCC
 	private static readonly string O1Args = " -s -O1 -flto";
 	private static readonly string O2Args = " -s -O2 -flto";
 	private static readonly string O3Args = " -s -O3 -flto";
+	private static readonly string O4Args = " -s -O3 -flto -ffast-math -fallow-store-data-races";
 	private static readonly string OfArgs = " -s -Ofast -flto";
 	private static readonly string OnArgs = " -s -Ofast -flto -march=native";
 	private static readonly string ObArgs = " -s -Ofast -flto -fomit-frame-pointer -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables";
 	private static readonly string OgArgs = " -Og";
 
+	private static readonly string SIMD_SSE2   = " -msse2";
+	private static readonly string SIMD_AVX2   = " -mavx2";
+	private static readonly string SIMD_AVX512 = " -mavx512";
+
 	// NOTE - Look into the follow GCC args for Fast mode:
 	// -faggressive-loop-optimizations
+	// -fno-allow-store-data-races
 	// -favoid-store-forwarding
+	// -fno-protect-parens
 	// -fearly-inlining
 	// -fmodulo-sched
 	// -fmodulo-sched-allow-regmoves
 	// -march=native
+
+	// NOTE: -Ofast enables `-ffast-math` but also enables `-fno-protect-parens` which allows re-ordering of floating-pointer parenthesis!
+	// This effectively means that many programs wont run correctly with `-Ofast` but we can probably get the benefits of it with just:
+	// 
+	// -O3 -ffast-math -fallow-store-data-races
+	// 
 
 	private static string getStdCArgument(CStandard cstd)
 	{
@@ -65,6 +78,7 @@ public static class Builder_C_GCC
 			case BuildMode.O1: return O1Args;
 			case BuildMode.O2: return O2Args;
 			case BuildMode.O3: return O3Args;
+			case BuildMode.O4: return O4Args;
 			case BuildMode.Of: return OfArgs;
 			case BuildMode.On: return OnArgs;
 			case BuildMode.Ob: return ObArgs;
@@ -109,11 +123,6 @@ public static class Builder_C_GCC
 	private static string getLinkConfigArguments(List<Module> modules)
 	{
 		var configArgs = "";
-
-		if (OperatingSystem.IsOSPlatform("Linux"))
-		{
-			configArgs += $" -lm"; // HACK: Include linking to Math lib for Linux.
-		}
 
 		foreach (var module in modules)
 		{

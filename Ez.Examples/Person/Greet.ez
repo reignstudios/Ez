@@ -1,22 +1,35 @@
-use Ez
+# Example of a OOP in Ez.
+
+object Fruit
+{
+	var me.kind Text
+	init(kind Text) { me.kind = kind }
+}
 
 object Person
 {
 	var me.name Text
 	var me.age Number
+	var me.fruit Fruit?
+	var me.friend Person!
 
 	init(name Text, age Number) {
 		me.name = name
 		me.age = age
+		me.fruit = nil
+		me.friend = nil
 	}
 
-	func me.birthday() {
-		me.age = (me.age + 1)
-	}
+	func me.pickup(f Fruit) { me.fruit = f }
+	func me.befriend(p Person) { me.friend = p }
+	
+	func me.birthday() { me.age = me.age + 1 }
 
 	func me.greeting() {
 		IO.write("Hello, I am %s.\n", me.name)
 		IO.write("I'm %f years old.\n", me.age)
+		if me.fruit != nil { IO.write("I have a tasty %s.\n", me.fruit.kind) }
+		if me.friend != nil { IO.write("I'm friends with %s.\n", me.friend.name) }
 	}
 }
 
@@ -25,7 +38,14 @@ func main()
 	var bob = Person("Bob", 45)
 	var sue = Person("Sue", 36)
 
+	var apple = Fruit("apple")
+	var orange = Fruit("orange")
+
+	bob.pickup(apple)
+	sue.pickup(orange)
+	
 	bob.birthday()
+	bob.befriend(sue)
 
 	bob.greeting()
 	sue.greeting()

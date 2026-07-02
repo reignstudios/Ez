@@ -13,6 +13,9 @@ public class Compiler
 	public static Package[] packages = new Package[0];
 	public static Package? mainPackage; // !
 	public static Module? mainModule; // !
+	public static Package? ezPackage; // !
+	public static Module? ezModule; // !
+	public static Module? cModule; // !
 
 	private static string workingPath = "";
 	private static string workingCachePath = "";
@@ -382,9 +385,16 @@ public class Compiler
 		}
 	}
 
-	public static void findEzTypes(Package package)
+	public static void setupLibraryPackage(Package package)
 	{
-		var ezModule = package.findModule("Ez");
+		ezPackage = package;
+		ezModule = package.findModule("Ez");
+		cModule = package.findModule("C");
+
+		if (ezModule == null) throw new Error("Failed to find Ez module.");
+		if (ezModule == null) throw new Error("Failed to find C module.");
+
+		// Ez types.
 		literalType_Bool = ezModule.findTypeDefine("Bool");
 
 		literalType_Int = ezModule.findTypeDefine("Int");
@@ -396,33 +406,17 @@ public class Compiler
 		literalType_Char = ezModule.findTypeDefine("Char");
 		literalType_Text = ezModule.findTypeDefine("Text");
 
-		var cModule = package.findModule("C");
+		// C types.
 		literalType_C_Void = cModule.findTypeDefine("Void");
 		literalType_C_Char = cModule.findTypeDefine("Char");
 	}
 
-	public static void findMain(Package package, string mainName)
+	public static void setupMainPackage(Package package, string mainName)
 	{
-		var workingPackage = package;//packages[packages.Length - 1];
-		if (workingPackage.definition is CodeScope packageScope && packageScope.modules != null)
-		{
-			foreach (var module in packageScope.modules)
-			{
-				//Console.Write("FIND MAIN: '");
-				//module.nameToken.write();
-				//Console.Write("' - '");
-				//Console.Write(mainName);
-				//Console.WriteLine("'");
+		mainPackage = package;
+		mainModule = package.findModule(mainName);
 
-				if (module.nameToken.isText(mainName))
-				{
-					//Console.WriteLine("FOUND!");
-					mainModule = module;
-					mainPackage = module.ownPackage;
-					return;
-				}
-			}
-		}
+		if (mainModule == null) throw new Error("Failed to find Main module.");
 	}
 
 	private static Token newNameSourceToken(string name)

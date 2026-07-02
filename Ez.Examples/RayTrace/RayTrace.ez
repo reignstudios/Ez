@@ -1,5 +1,4 @@
-# RayTrace Benchmark #
-use Ez
+# --- RayTrace Benchmark --- #
 
 var fov C.Double = 0.125 # 45 / 360
 var width C.Int = 1280# * 16
@@ -17,31 +16,31 @@ struct Vec
 	var me.x C.Double
 	var me.y C.Double
 	var me.z C.Double
-
+	
 	init() {
 		me.x = 0
 		me.y = 0
 		me.z = 0
 	}
-
+	
 	init(x C.Double, y C.Double, z C.Double) {
 		me.x = x
 		me.y = y
 		me.z = z
 	}
-
+	
 	func me - () Vec { return Vec(-me.x, -me.y, -me.z) }
-
+	
 	func me + (n C.Double) Vec { return Vec(me.x + n, me.y + n, me.z + n) }
 	func me - (n C.Double) Vec { return Vec(me.x - n, me.y - n, me.z - n) }
 	func me * (n C.Double) Vec { return Vec(me.x * n, me.y * n, me.z * n) }
 	func me / (n C.Double) Vec { return Vec(me.x / n, me.y / n, me.z / n) }
-
+	
 	func me + (v Vec) Vec { return Vec(me.x + v.x, me.y + v.y, me.z + v.z) }
 	func me - (v Vec) Vec { return Vec(me.x - v.x, me.y - v.y, me.z - v.z) }
 	func me * (v Vec) Vec { return Vec(me.x * v.x, me.y * v.y, me.z * v.z) }
 	func me / (v Vec) Vec { return Vec(me.x / v.x, me.y / v.y, me.z / v.z) }
-
+	
 	func me.dot() C.Double
 	{
 		return
@@ -49,7 +48,7 @@ struct Vec
 			(me.y * me.y) +
 			(me.z * me.z)
 	}
-
+	
 	func me.dot(v Vec) C.Double
 	{
 		return
@@ -57,7 +56,7 @@ struct Vec
 			(me.y * v.y) +
 			(me.z * v.z)
 	}
-
+	
 	func me.length() C.Double
 	{
 		return C.Math.sqrt(
@@ -66,7 +65,7 @@ struct Vec
 			(me.z * me.z)
 		)
 	}
-
+	
 	func me.normal() Vec
 	{
 		return me / C.Math.sqrt(
@@ -79,43 +78,43 @@ struct Vec
 
 # ---
 
-struct Hit
-{
-	var me.isTouch Bool
-	var me.distance C.Double
-
-	init(isTouch Bool, distance C.Double)
-	{
-		me.isTouch = isTouch
-		me.distance = distance
-	}
-}
-
 struct Ray
 {
 	var me.position Vec
 	var me.direction Vec
+	
+	struct Hit
+	{
+		var me.isTouch Bool
+		var me.distance C.Double
 
+		init(isTouch Bool, distance C.Double)
+		{
+			me.isTouch = isTouch
+			me.distance = distance
+		}
+	}
+	
 	init(pos Vec, dir Vec)
 	{
 		me.position = pos
 		me.direction = dir
 	}
-
+	
 	func me.trace(scene Scene, depth Int) Vec
 	{
 		var nearest C.Double = C.Floats.dbl_max
 		var sphere Sphere? = nil
-
+		
 		# Search for nearest intersection.
-		#for s = scene.spheres.items()
 		var si Int = 0
-		for
+		for si < scene.sphereCount
+		#for s = scene.spheres.items()
 		{
-			if si >= scene.sphereCount { break }
+			#if si >= scene.sphereCount { break }
 			var s Sphere = scene.spheres[si]
 			si = si + 1
-
+			
 			var dis C.Double = C.Floats.dbl_max
 			var hit Hit = me.intersectHit(s)
 			if hit.isTouch
@@ -127,55 +126,55 @@ struct Ray
 				}
 			}
 		}
-
+		
 		# Return black if no hit.
 		if sphere == nil { return Vec() }
-
+		
 		# Otherwise, get hit point and normal.
 		var hitPoint Vec = me.position + (me.direction * nearest)
 		var hitNormal Vec = sphere.normalTowards(hitPoint)
 		var hitInside Bool = false
-
+		
 		if hitNormal.dot(me.direction) > 0
 		{
 			hitNormal = -hitNormal
 			hitInside = true
 		}
-
+		
 		# Gather color from all lights.
 		var rayColor = Vec()
 		var reflRatio C.Double = sphere.reflection
 		var reflRatioInv C.Double = 1.0 - reflRatio
-
-		#for light = scene.lights.items()
+		
 		var li Int = 0
-		for
+		for li < scene.lightCount
+		#for light = scene.lights.items()
 		{
-			if li >= scene.lightCount { break }
+			#if li >= scene.lightCount { break }
 			var light Light = scene.lights[li]
 			li = li + 1
-
+			
 			var ray = Ray(
 				hitPoint + (hitNormal * 0.00001),
 				(light.position - hitPoint).normal())
-
+			
 			# Check if we're blocked from any lights.
 			var blocked Bool = false
-			#for s = scene.spheres.items()
 			si = 0
-			for
+			for si < scene.sphereCount
+			#for s = scene.spheres.items()
 			{
-				if si >= scene.sphereCount { break }
+				#if si >= scene.sphereCount { break }
 				var s Sphere = scene.spheres[si]
 				si = si + 1
-
+				
 				if ray.intersect(s)
 				{
 					blocked = true
 					break
 				}
 			}
-
+			
 			if blocked != true
 			{
 				var diffuse = C.Math.fmax(0, hitNormal.dot(ray.direction))
@@ -183,18 +182,18 @@ struct Ray
 					(light.color * diffuse) *
 					(sphere.color * reflRatioInv)
 				)
-
+				
 				# color += l.Color
 				# 	* MATH.Max(0, Vec3.Dot(normal, light_direction))
 				# 	* obj.Color
 				# 	* (1.0f - reflection_ratio);
 			}
 		}
-
+		
 		var albedo C.Double = me.direction.dot(hitNormal)
 		var facing C.Double = 1 - C.Math.fmax(0, -albedo)
 		var fresnel C.Double = reflRatio + (reflRatioInv * C.Math.pow(facing, 5))
-
+		
 		# Compute reflection.
 		if depth < maxDepth and reflRatio > 0
 		{
@@ -203,20 +202,20 @@ struct Ray
 			var reflColor = reflRay.trace(scene, depth + 1)
 			rayColor = rayColor + (reflColor * fresnel) # TODO: Make `+=` work!
 		}
-
+		
 		# Compute refraction.
 		if depth < maxDepth and sphere.transparency > 0
 		{
 			var ior C.Double = 1.5
 			if hitInside { ior = 1.0 / ior }
 			var eta C.Double = 1.0 / ior
-
+			
 			var ce C.Double = me.direction.dot(hitNormal) * -1.0
 			var gf Vec = (me.direction + (hitNormal * ce)) * eta
-
+			
 			var sin_t1_2 C.Double = 1.0 - (ce * ce)
 			var sin_t2_2 C.Double = sin_t1_2 * (eta * eta)
-
+			
 			if sin_t2_2 < 1
 			{
 				var gc Vec = hitNormal * C.Math.sqrt(1.0 - sin_t2_2)
@@ -226,23 +225,23 @@ struct Ray
 				rayColor = rayColor + (refrColor * (1 - fresnel) * sphere.transparency) # TODO: Make `+=` work!
 			}
 		}
-
+		
 		return rayColor
 	}
-
+	
 	func me.intersect(sphere Sphere) Bool
 	{
 		var l = sphere.center - me.position
 		var a = l.dot(me.direction)
 		if a < 0 { return false } # Opposite direction.
-
+		
 		var b2 = l.dot() - (a * a)
 		var r2 = sphere.radius * sphere.radius
 		if b2 > r2 { return false } # Perpendicular.
-
+		
 		return true
 	}
-
+	
 	func me.intersectHit(sphere Sphere) Hit
 	{
 		var l = sphere.center - me.position
@@ -251,7 +250,7 @@ struct Ray
 			# Opposite direction.
 			return Hit(false, 0)
 		}
-
+		
 		var sr C.Double = sphere.radius
 		var b2 C.Double = l.dot() - (a * a)
 		var r2 C.Double = sr * sr
@@ -259,14 +258,15 @@ struct Ray
 			# Perpendicular.
 			return Hit(false, 0)
 		}
-
+		
 		var c C.Double = C.Math.sqrt(r2 - b2)
 		var near C.Double = a - c
 		if near < 0 {
 			# Ray starts inside.
 			var far C.Double = a + c
 			return Hit(true, far)
-		} else {
+		}
+		else {
 			# Ray starts outside.
 			return Hit(true, near)
 		}
@@ -279,7 +279,7 @@ object Scene
 {
 	var me.lightCount C.Size
 	var me.sphereCount C.Size
-
+	
 	var me.lights Light*#List[Light]
 	var me.spheres Sphere*#List[Sphere]
 	
@@ -293,47 +293,47 @@ object Scene
 		me.lights = C.Lib.malloc(lightCount * Light.byteCount)
 		me.spheres = C.Lib.malloc(sphereCount * Sphere.byteCount)
 	}
-
+	
 	#func me.render(pixels List[Char])
 	func me.render(pixels Char*)
 	{
 		var eye = Vec()
 		var h C.Double = C.Math.tan((fov * tau) / 2) * 2
 		var w C.Double = (h * width) / height
-
-		#for y = Int.countTo(height - 1)
+		
 		var y Int = 0
-		for
+		for y < height
+		#for y = Int.countTo(height - 1)
 		{
-			if y >= height { break }
-
-			#for x = Int.countTo(width - 1)
+			#if y >= height { break }
+			
 			var x Int = 0
-			for
+			for x < width
+			#for x = Int.countTo(width - 1)
 			{
-				if x >= width { break }
-
+				#if x >= width { break }
+				
 				var xx C.Double = x
 				var yy C.Double = y
-
+				
 				var ww C.Double = width
 				var hh C.Double = height
-
+				
 				var vec = Vec(
 					((xx - (ww / 2)) / ww) * w,
 					(((hh / 2) - yy) / hh) * h, -1)
 				
 				var ray = Ray(eye, vec.normal())
-
+				
 				var pixel Vec = ray.trace(me, 0)
 				var index Int = (x * 3) + (y * width * 3)
 				pixels[index    ] = C.Math.fmin(pixel.x * 255, 255) # Red
 				pixels[index + 1] = C.Math.fmin(pixel.y * 255, 255) # Green
 				pixels[index + 2] = C.Math.fmin(pixel.z * 255, 255) # Blue
-
+				
 				x = x + 1
 			}
-
+			
 			y = y + 1
 		}
 	}
@@ -343,10 +343,10 @@ object Light
 {
 	var me.color Vec
 	var me.position Vec
-
+	
 	var byteCount C.Size = 8 # Pointer Size.
 	#var byteCount C.Size = 48 # TODO: Inject for each TypeDefine in Ez!
-
+	
 	init(position Vec, color Vec)
 	{
 		me.position = position
@@ -361,10 +361,10 @@ object Sphere
 	var me.radius C.Double
 	var me.reflection C.Double
 	var me.transparency C.Double
-
+	
 	var byteCount C.Size = 8 # Pointer Size.
 	#var byteCount C.Size = 72 # TODO: Inject for each TypeDefine in Ez!
-
+	
 	init(c Vec, r C.Double, clr Vec, refl C.Double, trans C.Double)
 	{
 		me.center = c
@@ -373,7 +373,7 @@ object Sphere
 		me.reflection = refl
 		me.transparency = trans
 	}
-
+	
 	func me.normalTowards(pos Vec) Vec
 	{
 		return (pos - me.center).normal()
@@ -404,18 +404,18 @@ func main()
 	# 		Sphere(Vec(-2, -1, -10), 1, Vec(0.1, 0.1, 0.1), 0.1, 0.8)
 	# 	])
 	# )
-
+	
 	# Create image.
 	var pixelCount = width * height
 	var imageSize = pixelCount * 3 # RGB
 	#var imageData = List[Char](imageSize)
 	var imageData Char* = C.Lib.malloc(imageSize)
-
+	
 	## Give the system a little time.
 	#IO.print("Give the system a little time...")
 	#C.Time.usleep(2000 * 1000)
 	#IO.print("Starting test...")
-
+	
 	# Ray-trace and benchmark.
 	var start C.Double = C.Time.clock()
 	scene.render(imageData)
@@ -423,7 +423,7 @@ func main()
 	var cps C.Double = C.Time.clocksPerSec
 	
 	IO.write("Elapsed: %f Seconds\n", (stop - start) / cps)
-
+	
 	# Save PPM image.
 	var imageFile = C.IO.fopen("Image.ppm", "wb")
 	C.IO.fprintf(imageFile, "P6\n") # PPM Header.
@@ -432,7 +432,7 @@ func main()
 	C.IO.fprintf(imageFile, "255\n") # PPM Max Value.
 	C.IO.fwrite(imageData, 1, imageSize, imageFile)
 	C.IO.fclose(imageFile)
-
+	
 	# Free image memory.
 	C.Lib.mfree(imageData)
 }

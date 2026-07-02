@@ -46,6 +46,7 @@ public class Bracket : Node
 		this.node.resolveStatements(ownModule, ownScope, null, caller);
 	}
 
+	public override bool isTypeName() { return this.node.isTypeName(); }
 	public override bool hasMemoryAddress() { return this.node.hasMemoryAddress(); }
 	public override TypeName? getTypeName() { return this.node.getTypeName();}
 	public override TypeDefine? getTypeDefine() { return this.node.getTypeDefine(); }

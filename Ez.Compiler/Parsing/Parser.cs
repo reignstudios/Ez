@@ -470,9 +470,9 @@ public struct Parser
 		else if (this.token.isText("return")) this.token.kind = Token.Kind.ReturnKeyword;
 		else if (this.token.isText("yield")) this.token.kind = Token.Kind.YieldKeyword;
 
-		else if (this.token.isText("copy")) this.token.kind = Token.Kind.CopyKeyword;
-		else if (this.token.isText("take")) this.token.kind = Token.Kind.TakeKeyword;
-		else if (this.token.isText("swap")) this.token.kind = Token.Kind.SwapKeyword;
+		//else if (this.token.isText("copy")) this.token.kind = Token.Kind.CopyKeyword;
+		//else if (this.token.isText("take")) this.token.kind = Token.Kind.TakeKeyword;
+		//else if (this.token.isText("swap")) this.token.kind = Token.Kind.SwapKeyword;
 
 		// TODO: Choose a `null` keyword.
 		else if (this.token.isText("nil")) this.token.kind = Token.Kind.NoneLiteral;

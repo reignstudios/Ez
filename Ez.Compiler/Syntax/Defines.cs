@@ -5,6 +5,7 @@ public enum DefineContext
 	Member,
 	Parameter,
 	Function,
+	Generic
 }
 
 // ---

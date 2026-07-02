@@ -482,6 +482,11 @@ public class AllAction : KeyAction
 		// Ez: `var paramAspects Aspect = entityGroup.paramAspects`
 		foreach (var param in this.parameters)
 		{
+			//if (param.typeDefine!.keyToken.kind != Token.Kind.AspectKeyword)
+			//{
+			//	continue; // Don't generate variable for entity type params.
+			//}
+
 			var paramAspectSource = new Source(param.getAspectsName());
 			var paramAspectToken = new Token(paramAspectSource)
 			{
@@ -535,6 +540,11 @@ public class AllAction : KeyAction
 		// Ez: `var aspect Aspect = paramAspects[entityIndex]`
 		foreach (var param in this.parameters)
 		{
+			//if (param.typeDefine!.keyToken.kind != Token.Kind.AspectKeyword)
+			//{
+			//	continue; // Don't generate variable for entity type params.
+			//}
+
 			var paramAspectSource = new Source(param.getAspectsName());
 			var paramAspectToken = new Token(paramAspectSource)
 			{
@@ -789,6 +799,11 @@ public class AllAction : KeyAction
 		// Ez: `var me.paramAspects AspectType*`
 		foreach (var param in this.parameters)
 		{
+			//if (param.typeDefine!.keyToken.kind != Token.Kind.AspectKeyword)
+			//{
+			//	continue; // Don't generate variable for entity type params.
+			//}
+
 			var paramTypeName = (param.typeNode as TypeName)!;
 
 			var paramVarNameSource = new Source(param.getAspectsName());
@@ -958,6 +973,11 @@ public class AllAction : KeyAction
 			// Ez: `row.aspectsType = EntityType.aspectsType`
 			foreach (var param in this.parameters)
 			{
+				//if (param.typeDefine!.keyToken.kind != Token.Kind.AspectKeyword)
+				//{
+				//	continue; // Don't generate variable for entity type params.
+				//}
+
 				var aspectsNameSource = new Source(param.getAspectsName());
 				var aspectsNameToken = new Token(aspectsNameSource)
 				{
@@ -1112,11 +1132,29 @@ public class AllAction : KeyAction
 
 	// ---
 
+	private static bool isParamEntityOrAspect(Parameter param)
+	{
+		switch (param.typeDefine!.keyToken.kind)
+		{
+			//case Token.Kind.EntityKeyword:
+			case Token.Kind.AspectKeyword:
+				return true;
+		}
+
+		return false;
+	}
+
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		foreach (var param in this.parameters)
 		{
 			param.resolveStructure(ownModule, ownScope, null);
+
+			if (!isParamEntityOrAspect(param))
+			{
+				throw new Compiler.Error($"All statement parameter must be Aspect type: {param.nameToken.toText()}");
+				//throw new Compiler.Error($"All statement parameter must be Aspect or Entity type: {param.nameToken.toText()}");
+			}
 		}
 
 		// NOTE: Do NOT resolve definition here as it gets resolved AFTER the injection process!

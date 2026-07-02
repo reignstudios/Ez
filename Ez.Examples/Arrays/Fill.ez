@@ -1,23 +1,19 @@
-use Ez
-
 func main()
 {
 	var count Int = 16
-	var size C.Size = count * 4 # TODO: C.sizeOf(Int)
+	var size C.Size = C.sizeOf(Int) * count
 	var data Int* = C.Lib.malloc(size)
 
 	# Write
 	var i Int = 0
-	for {
-		if i > count { break }
+	for i < count {
 		data[i] = i * 2
 		i = i + 1
 	}
 
 	# Print
 	i = 0
-	for {
-		if i > count { break }
+	for i < count {
 		IO.write("Index %i - ", i)
 		IO.write("Data %i\n", data[i])
 		i = i + 1

@@ -98,6 +98,13 @@ public class TypeName : Name
 		return this; // Return this TypeName directly.
 	}
 
+	public override bool isTypeName()
+	{
+		//if (this.isEnum()) return false;
+		//if (this.isModule()) return false;
+		return true;
+	}
+
 	public override bool hasMemoryAddress()
 	{
 		if (this.isEnum()) return base.hasMemoryAddress();
@@ -113,13 +120,15 @@ public class TypeName : Name
 
 	public bool isPointerWhenMember()
 	{
-		if (this.typeDefine!.isPointerWhenMember()) return true;
+		if (this.typeDefine == null) return false;
+		if (this.typeDefine.isPointerWhenMember()) return true;
 		return (this.typeMarks != null);
 	}
 
 	public bool isPointerWhenPassed()
 	{
-		if (this.typeDefine!.isPointerWhenPassed()) return true;
+		if (this.typeDefine == null) return false;
+		if (this.typeDefine.isPointerWhenPassed()) return true;
 		return (this.typeMarks != null);
 	}
 

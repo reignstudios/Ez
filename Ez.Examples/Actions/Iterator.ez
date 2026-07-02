@@ -1,17 +1,11 @@
-use Ez
-
 iter countTo(max Int) Int
 {
 	IO.print("Count Begin.")
+	
 	var count Int = 0
-
-	for {
-		# Increment and break.
+	for count > max {
+		yield count
 		count = count + 1
-		if count > max { break }
-		
-		# Yield count each time.
-		#yield count
 	}
 
 	IO.print("Count Complete!")
@@ -20,8 +14,5 @@ iter countTo(max Int) Int
 func main()
 {
 	# Count to 10.
-	#for num = countTo(10) {
-	#	# Print number to terminal.
-	#	IO.write("Count %i\n", num)
-	#}
+	for i = countTo(10) { IO.write("Count %i\n", i) }
 }

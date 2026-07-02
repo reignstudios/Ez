@@ -58,8 +58,8 @@ public class TypeDefine : KeyDefine
 
 				// Inject `entityArray` and `entityCount` as global variables.
 				var ptrToken = new Token(nameToken.source) { kind = Token.Kind.MultiplyOperator };
-				var typeMarks = new TypeMark[] { new TypeMark(ptrToken, null) };
-				codeDef.injectVarDefine("entityArray", this.nameToken, null, typeMarks, this.ownModule, this, true);
+				var ptrMarks = new TypeMark[] { new TypeMark(ptrToken, null) };
+				codeDef.injectVarDefine("entityArray", this.nameToken, null, ptrMarks, this.ownModule, this, true);
 				codeDef.injectVarDefine("entityCount", sizeTypeNameToken, null, null, this.ownModule, this, true);
 			}
 		}

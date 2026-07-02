@@ -29,6 +29,7 @@ static class Program
 		Console.WriteLine("   -O1        Compile with -O1 optimization.");
 		Console.WriteLine("   -O2        Compile with -O2 optimization.");
 		Console.WriteLine("   -O3        Compile with -O3 optimization.");
+		Console.WriteLine("   -O4        Compile with -O3 optimization and -ffast-math.");
 		Console.WriteLine("   -Of        Compile with -Ofast optimization.");
 		Console.WriteLine("   -On        Compile for native arcitecture -- TODO!");
 		Console.WriteLine("   -Ob        Compile for native benchmarking -- TODO!");
@@ -113,6 +114,7 @@ static class Program
 				case "-O1": buildMode = BuildMode.O1; break;
 				case "-O2": buildMode = BuildMode.O2; break;
 				case "-O3": buildMode = BuildMode.O3; break;
+				case "-O4": buildMode = BuildMode.O4; break;
 				case "-Of": buildMode = BuildMode.Of; break;
 				case "-On": buildMode = BuildMode.On; break;
 				case "-Ob": buildMode = BuildMode.Ob; break;
@@ -170,24 +172,15 @@ static class Program
 		}
 
 		// Ensure we have a main module name.
-		if (mainModuleName == null)
-		{
-			throw new Exception("ERROR - No main module specified.");
-		}
+		if (mainModuleName == null) throw new Exception("ERROR - No main module specified.");
 
+		// Get the working directory.
 		var workingDir = Directory.GetCurrentDirectory();
-		if (workingDir == null)
-		{
-			throw new Exception("ERROR - Failed to get working directory.");
-		}
+		if (workingDir == null) throw new Exception("ERROR - Failed to get working directory.");
 
-		// HACK TODO: Add paths Envronment Vars and .ini Ez files.
-		//var ezLibraryDir = Path.Combine(workingDir, "..", "..", "Ez.Library");
+		// Get the library directory.
 		var ezLibraryDir = Environment.GetEnvironmentVariable("EZLIB", EnvironmentVariableTarget.Process);
-		if (ezLibraryDir == null)
-		{
-			throw new Exception("ERROR - Failed to get Ez library directory.");
-		}
+		if (ezLibraryDir == null) throw new Exception("ERROR - Failed to get Ez library directory.");
 
 		// Print directories we're working from.
 		Console.WriteLine($"Ez directory: '{ezLibraryDir}'");
@@ -202,8 +195,8 @@ static class Program
 
 		if (!parseOnly)
 		{
-			Compiler.findEzTypes(libPackage);
-			Compiler.findMain(mainPackage, mainModuleName);
+			Compiler.setupLibraryPackage(libPackage);
+			Compiler.setupMainPackage(mainPackage, mainModuleName);
 
 			Compiler.injectPreResolve();
 			Compiler.resolveStructure();

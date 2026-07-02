@@ -1,23 +1,14 @@
-use Ez
-
-#func foo(max Int) { IO.print("FOO") }
-
 func main()
 {
-	# Count to 10.
 	IO.print("Count Begin.")
+	
+	# Count to 10.
 	var max Int = 10
 	var count Int = 0
-
-	for {
-		# Increment and break.
-		count = count + 1
-		if count > max { break }
-		
-		# Print number to terminal.
+	for count < max {
+		count = count + 1 # Increment.
 		IO.write("Count %i\n", count)
 	}
 
 	IO.print("Count Complete!")
-	#foo(10)
 }

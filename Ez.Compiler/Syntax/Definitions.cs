@@ -393,7 +393,20 @@ public class CodeScope : Scope
 		if (isGlobal)
 		{
 			if (this.owner == null) return null;
-			if (this.owner is Package) return null;
+			if (this.owner is Package package)
+			{
+				// NOTE: Modules outside of the Ez Library will automatically search the Ez module as a final source.
+				// This is semantically identical to `use Ez` in every module, but wont conflict with that explicit definition.
+				if (package != Compiler.ezPackage)
+				{
+					if (Compiler.ezModule!.definition is CodeScope ezCode)
+					{
+						return ezCode.findNameDefine(nameToken, isGlobal, caller);
+					}
+				}
+
+				return null;
+			}
 
 			var ownerScope = this.owner.ownScope;
 			if (ownerScope == null) return null;
