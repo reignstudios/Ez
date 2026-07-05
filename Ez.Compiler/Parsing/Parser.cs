@@ -426,6 +426,13 @@ public struct Parser
 	{
 		this.readWhile(WordChars);
 
+		// Any word following a dot can NOT be a keyword.
+		if (this.token.kind == Token.Kind.DotOperator)
+		{
+			this.token.kind = Token.Kind.LowerCaseWord;
+			return;
+		}
+
 		//var word = this.source.getTokenSpan(this.token);
 
 		if (this.token.isText("me")) this.token.kind = Token.Kind.MeKeyword;

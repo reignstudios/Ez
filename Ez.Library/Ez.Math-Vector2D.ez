@@ -1,0 +1,38 @@
+struct Vector2D
+{
+	var me.x Number
+	var me.y Number
+
+	init()
+	{
+		me.x = 0.0
+		me.y = 0.0
+	}
+
+	init(x Number, y Number)
+	{
+		me.x = x
+		me.y = y
+	}
+
+	func me.dot() Number
+	{
+		return
+			(me.x * me.x) +
+			(me.y * me.y)
+	}
+
+	func me.dot(vector Vector2D) Number
+	{
+		return
+			(me.x * vector.x) +
+			(me.y * vector.y)
+	}
+
+	func me.cross(vector Vector2D) Number
+	{
+		return
+			(me.x * vector.y) -
+			(me.y * vector.x)
+	}
+}

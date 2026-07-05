@@ -1,0 +1,41 @@
+struct Vec4D
+{
+	var me.x Num
+	var me.y Num
+	var me.z Num
+	var me.w Num
+
+	init()
+	{
+		me.x = 0.0
+		me.y = 0.0
+		me.z = 0.0
+		me.w = 0.0
+	}
+
+	init(x Num, y Num, z Num, w Num)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+		me.w = w
+	}
+
+	func me.dot() Num
+	{
+		return
+			(me.x * me.x) +
+			(me.y * me.y) +
+			(me.z * me.z) +
+			(me.w * me.w)
+	}
+
+	func me.dot(vector Vec4D) Num
+	{
+		return
+			(me.x * vector.x) +
+			(me.y * vector.y) +
+			(me.z * vector.z) +
+			(me.w * vector.w)
+	}
+}

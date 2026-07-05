@@ -1,0 +1,85 @@
+struct Matrix4x4
+{
+	var me.x Vector4D
+	var me.y Vector4D
+	var me.z Vector4D
+	var me.w Vector4D
+
+	init(x Vector4D, y Vector4D, z Vector4D, w Vector4D)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+		me.w = w
+	}
+
+	func identity() Matrix4x4
+	{
+		return Matrix4x4(
+			Vector4D(1, 0, 0, 0),
+			Vector4D(0, 1, 0, 0),
+			Vector4D(0, 0, 1, 0),
+			Vector4D(0, 0, 0, 1)
+		)
+	}
+
+	func orthographic(left Number, right Number, bottom Number, top Number, near Number, far Number) Matrix4x4
+	{
+		var dis Number = near - far
+
+		return Matrix4x4(
+			Vector4D(2.0 / (right - left), 0, 0, 0),
+			Vector4D(0, 2.0 / (top - bottom), 0, 0),
+			Vector4D(0, 0, 1.0 / dis, 0),
+			Vector4D(
+				(left + right) / (left - right),
+				(top + bottom) / (bottom - top),
+				near / dis, 1)
+		)
+	}
+
+	func perspective(fieldOfView Number, aspectRatio Number, near Number, far Number) Matrix4x4
+	{
+		var num Number = 1.0 / C.Math.tanf(fieldOfView * 0.5)
+		var dis Number = near - far
+
+		return Matrix4x4(
+			Vector4D(num / aspectRatio, 0, 0, 0),
+			Vector4D(0, num, 0, 0),
+			Vector4D(0, 0, far / dis, -1),
+			Vector4D(0, 0, (near * far) / dis, 0)
+		)
+	}
+
+	func lookAt(position Vector3D, target Vector3D, upNormal Vector3D) Matrix4x4
+	{
+		var towardPos = Vector3D(
+			position.x - target.x,
+			position.y - target.y,
+			position.z - target.z)
+
+		var vectorA = towardPos.normalize()
+		var vectorB = upNormal.cross(vectorA)#.normalize()
+		var vectorC = vectorA.cross(vectorB)
+
+		return Matrix4x4(
+			Vector4D(vectorB.x, vectorC.x, vectorA.x, 0),
+			Vector4D(vectorB.y, vectorC.y, vectorA.y, 0),
+			Vector4D(vectorB.z, vectorC.z, vectorA.z, 0),
+			Vector4D(
+				-vectorB.dot(position),
+				-vectorC.dot(position),
+				-vectorA.dot(position), 1)
+		)
+	}
+
+	func me.transform(matrix Matrix4x4) Matrix4x4
+	{
+		return Matrix4x4(
+			Vector4D(me.x.dot(matrix.x), me.y.dot(matrix.x), me.z.dot(matrix.x), me.w.dot(matrix.x)),
+			Vector4D(me.x.dot(matrix.y), me.y.dot(matrix.y), me.z.dot(matrix.y), me.w.dot(matrix.y)),
+			Vector4D(me.x.dot(matrix.z), me.y.dot(matrix.z), me.z.dot(matrix.z), me.w.dot(matrix.z)),
+			Vector4D(me.x.dot(matrix.w), me.y.dot(matrix.w), me.z.dot(matrix.w), me.w.dot(matrix.w))
+		)
+	}
+}

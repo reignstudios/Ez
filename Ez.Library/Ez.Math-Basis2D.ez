@@ -1,0 +1,17 @@
+struct Basis2D
+{
+	var me.x Vector2D
+	var me.y Vector2D
+
+	init()
+	{
+		me.x = Vector2D(1, 0)
+		me.y = Vector2D(0, 1)
+	}
+
+	init(x Vector2D, y Vector2D)
+	{
+		me.x = x
+		me.y = y
+	}
+}

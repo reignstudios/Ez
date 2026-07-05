@@ -127,12 +127,12 @@ func loadShader(
 	var shader = SDL.createGPUShader(device, shaderInfo)
 	if shader == nil {
 		SDL.log("Failed to create shader%s", SDL.getError())
-		SDL.mfree(code)
+		SDL.free(code)
 		return nil
 	}
 
-	SDL.mfree(fullPath)
-	SDL.mfree(code)
+	SDL.free(fullPath)
+	SDL.free(code)
 
 	return shader
 }

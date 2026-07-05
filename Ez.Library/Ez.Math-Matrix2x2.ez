@@ -1,0 +1,11 @@
+struct Matrix2x2
+{
+	var me.x Vector2D
+	var me.y Vector2D
+
+	init(x Vector2D, y Vector2D)
+	{
+		me.x = x
+		me.y = y
+	}
+}

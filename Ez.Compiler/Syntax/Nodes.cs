@@ -4,8 +4,8 @@ public abstract class Node
 {
 	//public Node() {}
 
-	public virtual void injectPreResolve(Module? ownModule, CodeScope? ownScope, Node? context) { }
-	public virtual void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context) { }
+	public virtual void injectPreResolve(Module? ownModule, CodeScope? ownScope, Node? context) { } // TODO: Remove parameters they're unsued.
+	public virtual void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context) { } // TODO: Remove parameters they're unsued.
 
 	public abstract void resolveStructure(Module? ownModule, Scope? ownScope, Node? context);
 	public abstract void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller);

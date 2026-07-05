@@ -323,51 +323,51 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 			writer.Write(" {");
 
-			// Special constructor injection ---------------------------------------------------------------- //
-			if (scope.owner is FuncDefine funcDef && funcDef.keyToken.kind == Token.Kind.InitKeyword && funcDef.typeNode != null)
-			{
-				var funcTypeName = funcDef.typeName;
-				var funcTypeDefine = funcDef.typeDefine;
-				if (funcTypeName != null && funcTypeDefine != null)
-				{
-					writer.WriteLine();
-					writeTabs(writer, tabCount + 1);
-					this.writeTypeName(writer, funcTypeName, context);
+			//// Special constructor injection ---------------------------------------------------------------- //
+			//if (scope.owner is FuncDefine funcDef && funcDef.keyToken.kind == Token.Kind.InitKeyword && funcDef.typeNode != null)
+			//{
+			//	var funcTypeName = funcDef.typeName;
+			//	var funcTypeDefine = funcDef.typeDefine;
+			//	if (funcTypeName != null && funcTypeDefine != null)
+			//	{
+			//		writer.WriteLine();
+			//		writeTabs(writer, tabCount + 1);
+			//		this.writeTypeName(writer, funcTypeName, context);
 
-					switch (funcTypeDefine.keyToken.kind)
-					{
-						case Token.Kind.ObjectKeyword:
-						case Token.Kind.EntityKeyword:
-							writer.Write(" me = malloc(sizeof(struct ");
-							this.writePath(writer, funcTypeDefine);
-							writer.Write("));");
-							break;
+			//		switch (funcTypeDefine.keyToken.kind)
+			//		{
+			//			case Token.Kind.ObjectKeyword:
+			//			case Token.Kind.EntityKeyword:
+			//				writer.Write(" me = malloc(sizeof(struct ");
+			//				this.writePath(writer, funcTypeDefine);
+			//				writer.Write("));");
+			//				break;
 
-						default:
-							writer.Write(" me;");
-							break;
-					}
+			//			default:
+			//				writer.Write(" me;");
+			//				break;
+			//		}
 
-					if (funcTypeDefine.keyToken.kind == Token.Kind.EntityKeyword)
-					{
-						writer.WriteLine();
-						writeTabs(writer, tabCount + 1);
-						writer.Write("// TODO: Add entity to entity list.");
-					}
+			//		if (funcTypeDefine.keyToken.kind == Token.Kind.EntityKeyword)
+			//		{
+			//			writer.WriteLine();
+			//			writeTabs(writer, tabCount + 1);
+			//			writer.Write("// TODO: Add entity to entity list.");
+			//		}
 
-					this.writeScopeNodes(writer, scope, context, tabCount);
+			//		this.writeScopeNodes(writer, scope, context, tabCount);
 
-					writer.WriteLine();
-					writeTabs(writer, tabCount + 1);
-					writer.Write("return me;");
-				}
-				else
-				{
-					this.writeScopeNodes(writer, scope, context, tabCount);
-				}
-			}
-			// ---------------------------------------------------------------------------------------------- //
-			else
+			//		writer.WriteLine();
+			//		writeTabs(writer, tabCount + 1);
+			//		writer.Write("return me;");
+			//	}
+			//	else
+			//	{
+			//		this.writeScopeNodes(writer, scope, context, tabCount);
+			//	}
+			//}
+			//// ---------------------------------------------------------------------------------------------- //
+			//else
 			{
 				this.writeScopeNodes(writer, scope, context, tabCount);
 			}
@@ -592,17 +592,17 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 	}
 
-	private void writeScopeTypeDefines(StreamWriter writer, CodeScope ownScope, int tabCount)
-	{
-		if (ownScope.typeDefines == null) return;
-
-		foreach (var typeDefine in ownScope.typeDefines)
-		{
-			writer.WriteLine();
-			writeTabs(writer, tabCount);
-			this.writeNode(writer, typeDefine, default, tabCount);
-		}
-	}
+	//private void writeScopeTypeDefines(StreamWriter writer, CodeScope ownScope, int tabCount)
+	//{
+	//	if (ownScope.typeDefines == null) return;
+	//	
+	//	foreach (var typeDefine in ownScope.typeDefines)
+	//	{
+	//		writer.WriteLine();
+	//		writeTabs(writer, tabCount);
+	//		this.writeNode(writer, typeDefine, default, tabCount);
+	//	}
+	//}
 
 	private void writeScopeFuncDefines(StreamWriter writer, CodeScope ownScope, int tabCount)
 	{
@@ -711,10 +711,16 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeVarDefine(StreamWriter writer, VarDefine varDef, DefineContext context, int tabCount)
 	{
-		this.writeTypeName(writer, varDef.typeName!, context);
+		if (varDef.typeName == null) throw new Compiler.Error($"VarDefine's TypeName is null: {varDef.nameToken.toError()}");
+
+		this.writeTypeName(writer, varDef.typeName, context);
 		writer.Write(' ');
 
-		if (varDef.meToken != null)
+		if (varDef.nameToken.kind == Token.Kind.MeKeyword)
+		{
+			writer.Write("me"); // Special case for injected `me` vars in `init` functions.
+		}
+		else if (varDef.meToken != null)
 		{
 			writer.Write('_');
 			this.writeToken(writer, varDef.nameToken);
@@ -730,17 +736,19 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			{
 				this.writePath(writer, varDef);
 			}
+		}
 
-			if (varDef.assignment != null)
-			{
-				this.writeAssignment(writer, varDef.assignment, varDef, context);
-			}
+		if (varDef.assignment != null)
+		{
+			this.writeAssignment(writer, varDef.assignment, varDef, context);
 		}
 	}
 
 	public override void writeParameter(StreamWriter writer, Parameter parameter)
 	{
-		this.writeTypeName(writer, parameter.typeName!, DefineContext.Parameter);
+		if (parameter.typeName == null) throw new Compiler.Error($"Parameter's TypeName is null: {parameter.nameToken.toError()}");
+
+		this.writeTypeName(writer, parameter.typeName, DefineContext.Parameter);
 		writer.Write(' ');
 
 		writer.Write('_');

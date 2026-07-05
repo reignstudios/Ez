@@ -37,7 +37,7 @@ func calloc(nitems Size, size Size) Void* @extern("calloc")
 func realloc(ptr Void*, size Size) Void* @extern("realloc")
 func alignedAlloc(alignment Size, size Size) Void* @extern("aligned_alloc")
 
-func mfree(ptr Void*) @extern("free")
+func free(ptr Void*) @extern("free")
 func freeSized(ptr Void*, size Size) @extern("free_sized")
 func freeAlignedSized(ptr Void*, alignment Size, size Size) @extern("free_aligned_sized")
 

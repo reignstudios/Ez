@@ -1,5 +1,5 @@
 # TODO: Remove these after C type aliases.
-use @extern("stdlib.h") # NOTE: Needed  because `object` injects `malloc` currently. TOOD: Replace injection.
+#use @extern("stdlib.h") # NOTE: Needed  because `object` injects `malloc` currently. TOOD: Replace injection.
 use @extern("stdint.h")
 
 struct Bool @extern("char") # TODO: Alias of `C.Char`

@@ -1,0 +1,20 @@
+struct Basis3D
+{
+	var me.x Vector3D
+	var me.y Vector3D
+	var me.z Vector3D
+
+	init()
+	{
+		me.x = Vector3D(1, 0, 0)
+		me.y = Vector3D(0, 1, 0)
+		me.z = Vector3D(0, 0, 1)
+	}
+
+	init(x Vector3D, y Vector3D, z Vector3D)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+	}
+}

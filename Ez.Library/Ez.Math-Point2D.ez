@@ -1,0 +1,23 @@
+struct Point2D
+{
+	var me.x Number
+	var me.y Number
+
+	init()
+	{
+		me.x = 0.0
+		me.y = 0.0
+	}
+
+	init(value Number)
+	{
+		me.x = value
+		me.y = value
+	}
+
+	init(x Number, y Number)
+	{
+		me.x = x
+		me.y = y
+	}
+}

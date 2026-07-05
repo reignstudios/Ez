@@ -1,7 +1,7 @@
 var pI_D Double @extern("SDL_PI_D")
 var pI_F Float @extern("SDL_PI_F")
 
-func mfree(mem Void*) @extern("SDL_free")
+func free(mem Void*) @extern("SDL_free")
 func malloc(size Size) Void* @extern("SDL_malloc")
 func calloc(nmemb Size, size Size) Void* @extern("SDL_calloc")
 func ralloc(mem Void*, size Size) Void* @extern("SDL_ralloc")

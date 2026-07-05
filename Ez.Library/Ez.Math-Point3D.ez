@@ -1,0 +1,27 @@
+struct Point3D
+{
+	var me.x Number
+	var me.y Number
+	var me.z Number
+
+	init()
+	{
+		me.x = 0.0
+		me.y = 0.0
+		me.z = 0.0
+	}
+
+	init(value Number)
+	{
+		me.x = value
+		me.y = value
+		me.z = value
+	}
+
+	init(x Number, y Number, z Number)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+	}
+}

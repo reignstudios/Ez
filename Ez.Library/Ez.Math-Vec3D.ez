@@ -1,0 +1,59 @@
+struct Vec3D
+{
+	var me.x Num
+	var me.y Num
+	var me.z Num
+
+	init()
+	{
+		me.x = 0.0
+		me.y = 0.0
+		me.z = 0.0
+	}
+
+	init(x Num, y Num, z Num)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+	}
+
+	func me.dot() Num
+	{
+		return
+			(me.x * me.x) +
+			(me.y * me.y) +
+			(me.z * me.z)
+	}
+
+	func me.dot(vector Vec3D) Num
+	{
+		return
+			(me.x * vector.x) +
+			(me.y * vector.y) +
+			(me.z * vector.z)
+	}
+
+	func me.cross(vector Vec3D) Vec3D
+	{
+		return Vec3D(
+			(me.y * vector.z) - (me.z * vector.y),
+			(me.z * vector.x) - (me.x * vector.z),
+			(me.x * vector.y) - (me.y * vector.x)
+		)
+	}
+
+	func me.normalize() Vec3D
+	{
+		var length = C.Math.sqrtf(
+			(me.x * me.x) +
+			(me.y * me.y) +
+			(me.z * me.z)
+		)
+		return Vec3D(
+			me.x / length,
+			me.y / length,
+			me.z / length
+		)
+	}
+}

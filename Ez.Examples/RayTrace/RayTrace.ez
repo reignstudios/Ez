@@ -408,8 +408,8 @@ func main()
 	# Create image.
 	var pixelCount = width * height
 	var imageSize = pixelCount * 3 # RGB
-	#var imageData = List[Char](imageSize)
 	var imageData Char* = C.Lib.malloc(imageSize)
+	#var imageData = List[Char](imageSize)
 	
 	## Give the system a little time.
 	#IO.print("Give the system a little time...")
@@ -434,5 +434,5 @@ func main()
 	C.IO.fclose(imageFile)
 	
 	# Free image memory.
-	C.Lib.mfree(imageData)
+	C.Lib.free(imageData)
 }

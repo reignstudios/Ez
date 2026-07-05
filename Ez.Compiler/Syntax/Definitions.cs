@@ -115,42 +115,42 @@ public class CodeScope : Scope
 		return varDefine;
 	}
 
-	public Call injectCall(string name, Node[] args, Token? returnTypeNameToken, Token? returnOptionToken, TypeMark[]? returnTypeMarks, bool isGlobal)
-	{
-		var nameSource = new Source(name);
-		var nameToken = new Token(nameSource)
-		{
-			kind = Token.Kind.LowerCaseWord, // TODO: Detect if name is upper or lower case.
-			last = name.Length // Need to set last so we can output name.
-		};
-
-		//TypeName? typeName = null;
-		//if (returnTypeNameToken != null)
-		//{
-		//	typeName = new TypeName((Token)returnTypeNameToken, null, returnOptionToken, returnTypeMarks);
-		//}
-
-		var openToken = new Token { kind = Token.Kind.OpenParameter };
-		var closeToken = new Token { kind = Token.Kind.CloseParameter };
-
-		var nameNode = new Name(nameToken);
-		Node callNode = nameNode;
-
-		if (!isGlobal)
-		{
-			var dotToken = new Token { kind = Token.Kind.DotOperator };
-			var meToken = new Token { kind = Token.Kind.MeKeyword };
-
-			var meNode = new Name(meToken);
-			var dotNode = new Operator(dotToken, meNode, nameNode);
-			callNode = dotNode;
-		}
-
-		var call = new Call(callNode, openToken, closeToken, args);
-		this.insertNode(call);
-
-		return call;
-	}
+	//public Call injectCall(string name, Node[] args, Token? returnTypeNameToken, Token? returnOptionToken, TypeMark[]? returnTypeMarks, bool isGlobal)
+	//{
+	//	var nameSource = new Source(name);
+	//	var nameToken = new Token(nameSource)
+	//	{
+	//		kind = Token.Kind.LowerCaseWord, // TODO: Detect if name is upper or lower case.
+	//		last = name.Length // Need to set last so we can output name.
+	//	};
+	//	
+	//	//TypeName? typeName = null;
+	//	//if (returnTypeNameToken != null)
+	//	//{
+	//	//	typeName = new TypeName((Token)returnTypeNameToken, null, returnOptionToken, returnTypeMarks);
+	//	//}
+	//	
+	//	var openToken = new Token { kind = Token.Kind.OpenParameter };
+	//	var closeToken = new Token { kind = Token.Kind.CloseParameter };
+	//	
+	//	var nameNode = new Name(nameToken);
+	//	Node callNode = nameNode;
+	//	
+	//	if (!isGlobal)
+	//	{
+	//		var dotToken = new Token { kind = Token.Kind.DotOperator };
+	//		var meToken = new Token { kind = Token.Kind.MeKeyword };
+	//		
+	//		var meNode = new Name(meToken);
+	//		var dotNode = new Operator(dotToken, meNode, nameNode);
+	//		callNode = dotNode;
+	//	}
+	//	
+	//	var call = new Call(callNode, openToken, closeToken, args);
+	//	this.insertNode(call);
+	//	
+	//	return call;
+	//}
 
 	// ---
 

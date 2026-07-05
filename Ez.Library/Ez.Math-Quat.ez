@@ -1,0 +1,15 @@
+struct Quat
+{
+	var me.x Num
+	var me.y Num
+	var me.z Num
+	var me.w Num
+
+	init()
+	{
+		me.x = 0.0
+		me.y = 0.0
+		me.z = 0.0
+		me.w = 1.0
+	}
+}

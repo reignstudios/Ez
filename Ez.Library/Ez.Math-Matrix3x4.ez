@@ -1,0 +1,13 @@
+struct Matrix3x4
+{
+	var me.x Vector4D
+	var me.y Vector4D
+	var me.z Vector4D
+
+	init(x Vector4D, y Vector4D, z Vector4D)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+	}
+}

@@ -1,0 +1,38 @@
+struct Quaternion
+{
+	var me.x Number
+	var me.y Number
+	var me.z Number
+	var me.w Number
+
+	init()
+	{
+		me.x = 0.0
+		me.y = 0.0
+		me.z = 0.0
+		me.w = 1.0
+	}
+
+	#func fromEuler(x Number, y Number, z Number)
+	#{
+	#	var hx Number = x * 0.5
+	#	var hy Number = y * 0.5
+	#	var hz Number = z * 0.5
+	#
+	#	var cx Number = cos(hx);
+	#	var sx Number = sin(hx);
+	#
+	#	var cy Number = cos(hy);
+	#	var sy Number = sin(hy);
+	#
+	#	var cz Number = cos(hz);
+	#	var sz Number = sin(hz);
+	#
+	#	var q Quaternion
+	#	q.x = (sx * cy * cz) - (cx * sy * sz)
+	#	q.y = (cx * sy * cz) + (sx * cy * sz)
+	#	q.z = (cx * cy * sz) - (sx * sy * cz)
+	#	q.w = (cx * cy * cz) + (sx * sy * sz)
+	#	return q
+	#}
+}
