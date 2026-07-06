@@ -4,12 +4,23 @@ enum Kind
 	special
 }
 
-object Weapon
+object Foo
+{
+	var me.bar Int
+	var baz Int
+	
+	func me.foobar() { IO.write("FOOBAR %i\n", me.bar) }
+	func barfoo() { IO.write("BARFOO %i\n", baz) }
+}
+
+object Weapon Foo
 {
 	var me.id Int
 	var me.pos Vec
 
 	init() {
+		me.bar = 1337
+		
 		me.id = 456
 		me.id = me.id + 10
 
@@ -30,6 +41,9 @@ object Weapon
 		IO.write("Weapon.pos.x: %f\n", me.pos.x)
 		IO.write("Weapon.pos.y: %f\n", me.pos.y)
 	}
+	
+	func test() { Foo.barfoo() }
+	func me.test() { me.foobar() }
 }
 
 struct Vec
@@ -58,12 +72,36 @@ struct Vec
 	}
 }
 
+# struct A {
+# 	var me.x Int
+# 	init(x Int) { me.x = x }
+# 	func me.stuff() { me.x = 1008 }
+# }
+# struct B A {
+# 	var me.y Num
+# 	init(x Int, y Num) { me.x = x me.y = y }
+# 	func me.blah() { me.stuff() }
+# }
+
 func main()
 {
 	var k = Kind.normal
 
 	var w = Weapon()
 	w.fire()
+	w.test()
+	w.foobar()
+	
+	# Object inheritance.
+	Foo.baz = 666
+	Foo.barfoo()
+	Weapon.test()
+	
+	# Struct inheritance -- TODO: Make struct functions pass by * except operators?
+	#var aa = A(33)
+	#var bb = B(44, 55)
+	#aa.stuff()
+	#bb.blah()
 
 	var z Num = 99
 	var o Num* = z

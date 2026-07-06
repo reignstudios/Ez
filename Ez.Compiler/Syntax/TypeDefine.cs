@@ -2,7 +2,9 @@
 
 public class TypeDefine : KeyDefine
 {
-	//public TypeName typeName;
+	public Node? baseNode;
+	public TypeDefine? baseDefine;
+
 	public bool isNumeric;
 
 	public TypeDefine(
@@ -13,6 +15,7 @@ public class TypeDefine : KeyDefine
 		Token? meToken,
 		Token nameToken,
 		Token[]? genericTokens,
+		Node? baseNode,
 		Attribute[]? attributes
 	) : base(
 		ownModule,
@@ -29,7 +32,12 @@ public class TypeDefine : KeyDefine
 		this.typeName = new TypeName(nameToken, null, null, null); // TODO: How to handle generics?
 		this.typeName.define = this;
 		this.typeName.typeDefine = this;
+		this.typeDefine = this;
 
+		// Assign base type token.
+		this.baseNode = baseNode;
+
+		// Flag as numeric if marked.
 		if (this.hasAttribute<NumericAttribute>())
 		{
 			this.isNumeric = true;
@@ -98,22 +106,18 @@ public class TypeDefine : KeyDefine
 		base.injectPostResolve(ownModule, ownScope, context);
 	}
 
-	//public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
-	//{
-	//	// Inject entity specifics into type definition.
-	//	if (this.keyToken.kind == Token.Kind.EntityKeyword)
-	//	{
-	//		//var ptrToken = new Token(nameToken.source, Token.Kind.MultiplyOperator);
-	//		//var typeMarks = new TypeMark[] { new TypeMark(ptrToken, null) };
-	//		//ownScope!.injectVarDefine("all", nameToken, null, typeMarks, ownModule!, this);
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		if (this.baseNode != null)
+		{
+			this.baseNode.resolveStructure(ownModule, ownScope, null);
 
-	//		var codeScope = this.definition as CodeScope;
-	//		var intTypeToken = Compiler.literalType_Int!.nameToken;
-	//		codeScope!.injectVarDefine("test", intTypeToken, null, null, ownModule!, this);
-	//	}
+			var baseName = this.baseNode.getTypeName();
+			this.baseDefine = baseName!.getTypeDefine();
+		}
 
-	//	base.resolveStructure(ownModule, ownScope, context);
-	//}
+		base.resolveStatements(ownModule, ownScope, context, caller);
+	}
 
 	//public override TypeName? getTypeName() { return this.typeName; }
 	public override TypeDefine? getTypeDefine() { return this; } // Override NamedDefine's function to get this Type directly!

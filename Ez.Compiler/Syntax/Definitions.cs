@@ -357,7 +357,7 @@ public class CodeScope : Scope
 		{
 			foreach (var varDefine in this.varDefines)
 			{
-				if (varDefine.nameToken.isText(nameToken))
+				if (varDefine.nameToken.isText(nameToken) && varDefine.isMember() != isGlobal)
 				{
 					return varDefine;
 				}
@@ -387,6 +387,13 @@ public class CodeScope : Scope
 					if (result != null) return result;
 				}
 			}
+		}
+
+		// Look through base type.
+		if (this.owner is TypeDefine typeDef && typeDef.baseDefine != null && typeDef.baseDefine.definition is CodeScope baseScope)
+		{
+			var result = baseScope.findNameDefine(nameToken, false, caller);
+			if (result != null) return result;
 		}
 
 		// Recurse upward if not found here.

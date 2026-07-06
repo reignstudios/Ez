@@ -1,15 +1,15 @@
 # Example of a OOP in Ez.
 
-object Fruit
-{
-	var me.kind Text
-	init(kind Text) { me.kind = kind }
-}
-
-object Person
+object Animal
 {
 	var me.name Text
 	var me.age Number
+	
+	func me.birthday() { me.age = me.age + 1 }
+}
+
+object Person Animal
+{
 	var me.fruit Fruit?
 	var me.friend Person!
 
@@ -22,15 +22,20 @@ object Person
 
 	func me.pickup(f Fruit) { me.fruit = f }
 	func me.befriend(p Person) { me.friend = p }
-	
-	func me.birthday() { me.age = me.age + 1 }
 
 	func me.greeting() {
+		IO.print("---")
 		IO.write("Hello, I am %s.\n", me.name)
-		IO.write("I'm %f years old.\n", me.age)
-		if me.fruit != nil { IO.write("I have a tasty %s.\n", me.fruit.kind) }
-		if me.friend != nil { IO.write("I'm friends with %s.\n", me.friend.name) }
+		IO.write("I'm %.0f years old.\n", me.age)
+		if me.fruit { IO.write("I have a tasty %s.\n", me.fruit.kind) }
+		if me.friend { IO.write("I'm friends with %s.\n", me.friend.name) }
 	}
+}
+
+object Fruit
+{
+	var me.kind Text
+	init(kind Text) { me.kind = kind }
 }
 
 func main()

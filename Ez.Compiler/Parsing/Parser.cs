@@ -1010,9 +1010,10 @@ public struct Parser
 
 		this.readNextToken();
 
+		var baseNode = this.tryParseTypeNode();
 		var typeAttrs = this.tryParseAttributes();
 		//var typeGenerics = this.parseTypeGenerics(); <---------------------------------------------------------------------- TODO!
-		var typeDefine = new TypeDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, null, typeAttrs);
+		var typeDefine = new TypeDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, null, baseNode, typeAttrs);
 		var typeDefinition = (keyToken.kind == Token.Kind.EnumKeyword) ?
 			this.tryParseEnumDefinition(ownModule, typeDefine, ownScope) :
 			this.tryParseDefinition(ownModule, typeDefine, ownScope);

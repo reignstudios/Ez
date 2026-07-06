@@ -7,38 +7,62 @@ using System.Collections.Generic;
 
 public enum CStandard
 {
-	Default, C90, C99, C11, C17, C23
+	Default,
+	C90, C99, C11, C17, C23
 }
 
 public enum BuildMode
 {
-	Default, O0, O1, O2, O3, O4, Of, On, Ob, Og
+	Default,
+	O0, O1, O2, O3, O4,
+	fast,
+	safe,
+	debug,
+}
+
+public enum ArchMode
+{
+	Default,
+	Native,
+	MMX,
+	SSE2,
+	AVX,
+	AVX2,
+	AVX512,
 }
 
 public static class Builder_C_GCC
 {
 	private static readonly object ConsoleLock = new object();
 
-	// NOTE: We can use `-Wno-incompatible-pointer-types` and/or `-fpermissive` to avoid C pointer conflicts entirely.
+	// NOTE: We can use `-Wno-incompatible-pointer-types` and/or `-fpermissive` to avoid C pointer conflicts entirely. Currently we do this for object inheritance using base-functions without explicit casting.
+	private static readonly string commonArgs = " -Wno-incompatible-pointer-types";
+
 	private static readonly string C90Arg = "-std=c90 -pedantic";
 	private static readonly string C99Arg = "-std=c99 -pedantic";
 	private static readonly string C11Arg = "-std=c11 -pedantic";
 	private static readonly string C17Arg = "-std=c17 -pedantic";
 	private static readonly string C23Arg = "-std=c23 -pedantic";
 
-	private static readonly string O0Args = " -s -O0 -flto";
-	private static readonly string O1Args = " -s -O1 -flto";
-	private static readonly string O2Args = " -s -O2 -flto";
-	private static readonly string O3Args = " -s -O3 -flto";
-	private static readonly string O4Args = " -s -O3 -flto -ffast-math -fallow-store-data-races";
-	private static readonly string OfArgs = " -s -Ofast -flto";
-	private static readonly string OnArgs = " -s -Ofast -flto -march=native";
-	private static readonly string ObArgs = " -s -Ofast -flto -fomit-frame-pointer -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables";
-	private static readonly string OgArgs = " -Og";
+	private static readonly string O0Args     = " -s -flto -O0";
+	private static readonly string O1Args     = " -s -flto -O1";
+	private static readonly string O2Args     = " -s -flto -O2";
+	private static readonly string O3Args     = " -s -flto -O3";
+	private static readonly string O4Args     = " -s -flto -O3 -ffast-math"; // -fallow-store-data-races
+	private static readonly string fastArgs   = " -s -flto -Ofast";
+	private static readonly string safeArgs   = " -fno-strict-aliasing";
+	private static readonly string debugArgs  = " -Og";
 
-	private static readonly string SIMD_SSE2   = " -msse2";
-	private static readonly string SIMD_AVX2   = " -mavx2";
-	private static readonly string SIMD_AVX512 = " -mavx512";
+	//private static readonly string noExceptArgs  = " -fomit-frame-pointer -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables";
+
+	private static readonly string Native   = " -march=native";
+	private static readonly string MMX      = " -mmmx";
+	private static readonly string SSE2     = " -msse2";
+	private static readonly string AVX      = " -mavx";
+	private static readonly string AVX2     = " -mavx2";
+	private static readonly string AVX512   = " -mavx512";
+	private static readonly string AVX512f  = " -mavx512f";
+	private static readonly string AVX512bw = " -mavx512bw";
 
 	// NOTE - Look into the follow GCC args for Fast mode:
 	// -faggressive-loop-optimizations
@@ -73,16 +97,14 @@ public static class Builder_C_GCC
 	{
 		switch (mode)
 		{
-			//case BuildMode.Default: arguments = ""; break;
-			case BuildMode.O0: return O0Args;
-			case BuildMode.O1: return O1Args;
-			case BuildMode.O2: return O2Args;
-			case BuildMode.O3: return O3Args;
-			case BuildMode.O4: return O4Args;
-			case BuildMode.Of: return OfArgs;
-			case BuildMode.On: return OnArgs;
-			case BuildMode.Ob: return ObArgs;
-			case BuildMode.Og: return OgArgs;
+			case BuildMode.O0:    return O0Args;
+			case BuildMode.O1:    return O1Args;
+			case BuildMode.O2:    return O2Args;
+			case BuildMode.O3:    return O3Args;
+			case BuildMode.O4:    return O4Args;
+			case BuildMode.fast:  return fastArgs;
+			case BuildMode.safe:  return safeArgs;
+			case BuildMode.debug: return debugArgs;
 			default: return "";
 		}
 	}
@@ -199,7 +221,7 @@ public static class Builder_C_GCC
 				process.StartInfo = new ProcessStartInfo
 				{
 					FileName = "gcc",
-					Arguments = $"{sourcePath} {cStandard}{buildArgs}{configArgs} -c -o {objectPath}",
+					Arguments = $"{sourcePath} {cStandard}{buildArgs}{configArgs}{commonArgs} -c -o {objectPath}",
 					UseShellExecute = false, // Required for redirecting output.
 					RedirectStandardOutput = true, // Capture the output.
 					RedirectStandardError = true,  // Capture errors.
@@ -261,7 +283,7 @@ public static class Builder_C_GCC
 				process.StartInfo = new ProcessStartInfo
 				{
 					FileName = "gcc",
-					Arguments = $"{linkPaths} {cStandard}{buildArgs}{configArgs} -o {outputPath}",
+					Arguments = $"{linkPaths} {cStandard}{buildArgs}{configArgs}{commonArgs} -o {outputPath}",
 					UseShellExecute = false, // Required for redirecting output.
 					RedirectStandardOutput = true, // Capture the output.
 					RedirectStandardError = true,  // Capture errors.

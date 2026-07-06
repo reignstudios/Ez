@@ -431,12 +431,15 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			this.writeTypeStart(writer, typeDefine);
 			this.writeGenericsPath(writer, usedGenerics);
-			this.writeTypeDefineVars(writer, codeScope, 0);
+			this.writeTypeDefineVars(writer, typeDefine, codeScope, 0);
 		}
 	}
 
 	public override void writeTypeDefine(StreamWriter writer, TypeDefine typeDefine, int tabCount)
 	{
+		writer.WriteLine();
+		this.writeComment(writer, typeDefine.baseDefine == null ? $"{typeDefine.nameToken.toText()} of NONE" : $"{typeDefine.nameToken.toText()} of {typeDefine.baseDefine.nameToken.toText()}", 0);
+
 		if (typeDefine.definition is EnumScope enumScope)
 		{
 			// TODO: Hand extention function declarations here eventually..
@@ -470,25 +473,49 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		writer.WriteLine("};");
 	}
 
-	private void writeTypeDefineVars(StreamWriter writer, CodeScope codeScope, int tabCount)
+	private void writeTypeDefineVars(StreamWriter writer, TypeDefine typeDef, CodeScope codeScope, int tabCount)
 	{
 		if (codeScope.varDefines == null) throw new Compiler.Error($"Failed to write TypeDefine variables: No variables");
 
 		writer.Write(" {");
 		
 		tabCount++;
+
+		// Write members of base type.
+		if (typeDef.baseDefine != null)
+		{
+			if (typeDef.baseDefine.definition is not CodeScope baseScope)
+			{
+				throw new Compiler.Error($"Failed to write TypeDefine's base has no code");
+			}
+
+			if (baseScope.varDefines != null)
+			{
+				foreach (var varDefine in baseScope.varDefines)
+				{
+					if (varDefine.meToken == null) continue;
+					this.writeTypeDefineMemberVar(writer, varDefine, tabCount);
+				}
+			}
+		}
+
+		// Write members of type.
 		foreach (var varDefine in codeScope.varDefines)
 		{
 			if (varDefine.meToken == null) continue;
-
-			writer.WriteLine();
-			writeTabs(writer, tabCount);
-			this.writeNode(writer, varDefine, DefineContext.Member, tabCount);
-			writer.Write(';');
+			this.writeTypeDefineMemberVar(writer, varDefine, tabCount);
 		}
 
 		writer.WriteLine();
 		writer.WriteLine("};");
+	}
+
+	private void writeTypeDefineMemberVar(StreamWriter writer, VarDefine varDefine, int tabCount)
+	{
+		writer.WriteLine();
+		writeTabs(writer, tabCount);
+		this.writeNode(writer, varDefine, DefineContext.Member, tabCount);
+		writer.Write(';');
 	}
 
 	private void writeTypeDefineGlobalVars(StreamWriter writer, CodeScope codeScope, int tabCount)

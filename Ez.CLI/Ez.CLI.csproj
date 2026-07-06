@@ -8,7 +8,7 @@
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
     <PackageIcon>Assets\Ez.png</PackageIcon>
-    <AssemblyName>Ez</AssemblyName>
+    <AssemblyName>ez</AssemblyName>
     <ApplicationIcon>Assets\Ez.ico</ApplicationIcon>
   </PropertyGroup>
 

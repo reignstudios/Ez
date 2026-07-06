@@ -1,6 +1,10 @@
 use C
 use @extern("stdlib.h")
 
+# Library Defines
+#def EXIT_SUCCESS Int @extern("EXIT_SUCCESS") = 0
+#def EXIT_FAILUTE Int @extern("EXIT_FAILUTE") = 1
+
 # Library Types
 struct Div @extern("div_t")
 struct LDiv @extern("ldiv_t")
@@ -9,6 +13,12 @@ struct LLDiv @extern("lldiv_t") # C99
 #struct OnceFlag @extern("once_flag")
 
 # Library Functions
+func abort() @extern("abort")
+func exit(exit_code Int) @extern("exit")
+func quick_exit(exit_code Int) @extern("quick_exit")
+#func at_exit(func_ptr Func*) @extern("atexit")
+#func at_quick_exit(func_ptr Func*) @extern("at_quick_exit")
+
 #func callOnce(flag OnceFlag*, func Function*) @extern("call_once")
 
 func abs(n Int) Int @extern("abs")

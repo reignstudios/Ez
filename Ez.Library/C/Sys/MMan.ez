@@ -1,0 +1,21 @@
+struct Offset @extern("off_t")
+
+#func mlock(addr const Void*, len Size) Int @extern("mlock")
+#func mlockall(flags Int) Int @extern("mlockall")
+
+func mmap(addr Void*, len Size, prot Int, flags Int, fildes Int, off Offset) Void* @extern("mmap")
+func munmap(addr Void*, len Size) Int @extern("munmap")
+
+func mprotect(addr Void*, len Size, prot Int) Int @extern("mprotect")
+func msync(addr Void*, len Size, flags Int) Int @extern("msync")
+
+#func munlock(addr const Void*, len Size) Int @extern("munlock")
+#func munlockall() Int @extern("munlockall")
+
+#func posix_madvise(addr Void*, len Size, advise Int) Int @extern("posix_madvise")
+#func posix_mem_offset(addr const Void* @restrict, len Size, off Offset* @restrict, contig_len Size* @restrict, fildes Int* @restrict) Int @extern("posix_mem_offset")
+#func posix_typed_mem_get_info(fildes Int, info PosixTypedMemInfo*) Int @extern("posix_typed_mem_get_info")
+#func posix_typed_mem_open(name const Char*, oflag Int, tflag Int) Int @extern("posix_typed_mem_open")
+
+#func shm_open(name const Char*, oflag Int, mode Mode) Int @extern("shm_open")
+#func shm_unlink(name const Char*) Int @extern("shm_unlink")
