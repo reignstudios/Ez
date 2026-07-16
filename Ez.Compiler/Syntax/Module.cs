@@ -34,6 +34,7 @@ public class Module : KeyDefine
 		meToken,
 		nameToken,
 		genericTokens,
+		null,
 		attributes
 	)
 	{
@@ -89,7 +90,8 @@ public class Module : KeyDefine
 			{
 				if (memberVar.isGlobal()) continue; // Skip globals.
 
-				this.addUsedTypeDefine(memberVar.typeDefine!);
+				var memberTypeDef = memberVar.getTypeDefine()!;
+				this.addUsedTypeDefine(memberTypeDef);
 			}
 		}
 
@@ -112,8 +114,9 @@ public class Module : KeyDefine
 
 		this.usedVarDefines = this.usedVarDefines.Add(varDefine);
 
-		this.addUsedTypeDefine(varDefine.typeDefine!);
-		this.checkIfNeedsBuild(varDefine.typeDefine!);
+		var varTypeDef = varDefine.getTypeDefine()!;
+		this.addUsedTypeDefine(varTypeDef);
+		this.checkIfNeedsBuild(varTypeDef);
 	}
 
 	private void checkIfNeedsBuild(AttributedNode attrNode)
@@ -174,21 +177,19 @@ public class Module : KeyDefine
 	//	Console.WriteLine();
 	//}
 
-	private static bool varIsLocalOfType(VarDefine v, TypeDefine t)
+	private static bool varIsLocalOfType(VarDefine varDef, TypeDefine typeDef)
 	{
-		if (v.meToken == null) return false;
+		if (varDef.meToken == null) return false;
 
-		//if (v.typeNode == null) return false;
-		if (v.typeName!.isPointerWhenMember()) return false;
+		var varTypeName = varDef.getTypeName()!;
+		if (varTypeName.isPointerWhenMember()) return false;
 
 		// Check type define and pointer marks.
-		var typeDefine = v.typeDefine;
-		if (typeDefine == null) throw new Compiler.Error($"Failed to check VarDefine is local type: TypeName is null - {v.nameToken.toError()}");
-		if (typeDefine.isPointerWhenMember()) return false;
+		var varTypeDef = varDef.getTypeDefine();
+		if (varTypeDef == null) throw new Compiler.Error($"Failed to check VarDefine is local type: TypeName is null - {varDef.nameToken.toError()}");
 
-		var typeName = typeDefine.typeName;
-		if (typeName!.define != t) return false;
-		//if (typeName.typeMarkToken != null) return false;
+		if (varTypeDef.isPointerWhenMember()) return false;
+		if (varTypeDef != typeDef) return false;
 
 		return true;
 	}

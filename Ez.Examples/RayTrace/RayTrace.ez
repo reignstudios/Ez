@@ -1,21 +1,18 @@
 # --- RayTrace Benchmark --- #
 
-var fov C.Double = 0.125 # 45 / 360
-var width C.Int = 1280# * 16
-var height C.Int = 720# * 16
+var fov Number = 0.125 # 45 / 360
+var pi Number = 3.141592
+var tau Number = 6.283184
 
-var pi C.Double = 3.141592
-var tau C.Double = 6.283184
-
-var maxDepth C.Int = 6
+var maxDepth Integer = 6
 
 # ---
 
-struct Vec
+struct Vector
 {
-	var me.x C.Double
-	var me.y C.Double
-	var me.z C.Double
+	var me.x Number
+	var me.y Number
+	var me.z Number
 	
 	init() {
 		me.x = 0
@@ -23,25 +20,25 @@ struct Vec
 		me.z = 0
 	}
 	
-	init(x C.Double, y C.Double, z C.Double) {
+	init(x Number, y Number, z Number) {
 		me.x = x
 		me.y = y
 		me.z = z
 	}
 	
-	func me - () Vec { return Vec(-me.x, -me.y, -me.z) }
+	func me - () Vector { return Vector(-me.x, -me.y, -me.z) }
 	
-	func me + (n C.Double) Vec { return Vec(me.x + n, me.y + n, me.z + n) }
-	func me - (n C.Double) Vec { return Vec(me.x - n, me.y - n, me.z - n) }
-	func me * (n C.Double) Vec { return Vec(me.x * n, me.y * n, me.z * n) }
-	func me / (n C.Double) Vec { return Vec(me.x / n, me.y / n, me.z / n) }
+	func me + (n Number) Vector { return Vector(me.x + n, me.y + n, me.z + n) }
+	func me - (n Number) Vector { return Vector(me.x - n, me.y - n, me.z - n) }
+	func me * (n Number) Vector { return Vector(me.x * n, me.y * n, me.z * n) }
+	func me / (n Number) Vector { return Vector(me.x / n, me.y / n, me.z / n) }
 	
-	func me + (v Vec) Vec { return Vec(me.x + v.x, me.y + v.y, me.z + v.z) }
-	func me - (v Vec) Vec { return Vec(me.x - v.x, me.y - v.y, me.z - v.z) }
-	func me * (v Vec) Vec { return Vec(me.x * v.x, me.y * v.y, me.z * v.z) }
-	func me / (v Vec) Vec { return Vec(me.x / v.x, me.y / v.y, me.z / v.z) }
+	func me + (v Vector) Vector { return Vector(me.x + v.x, me.y + v.y, me.z + v.z) }
+	func me - (v Vector) Vector { return Vector(me.x - v.x, me.y - v.y, me.z - v.z) }
+	func me * (v Vector) Vector { return Vector(me.x * v.x, me.y * v.y, me.z * v.z) }
+	func me / (v Vector) Vector { return Vector(me.x / v.x, me.y / v.y, me.z / v.z) }
 	
-	func me.dot() C.Double
+	func me.dot() Number
 	{
 		return
 			(me.x * me.x) +
@@ -49,7 +46,7 @@ struct Vec
 			(me.z * me.z)
 	}
 	
-	func me.dot(v Vec) C.Double
+	func me.dot(v Vector) Number
 	{
 		return
 			(me.x * v.x) +
@@ -57,7 +54,7 @@ struct Vec
 			(me.z * v.z)
 	}
 	
-	func me.length() C.Double
+	func me.length() Number
 	{
 		return C.Math.sqrt(
 			(me.x * me.x) +
@@ -66,7 +63,7 @@ struct Vec
 		)
 	}
 	
-	func me.normal() Vec
+	func me.normalize() Vector
 	{
 		return me / C.Math.sqrt(
 			(me.x * me.x) +
@@ -80,34 +77,34 @@ struct Vec
 
 struct Ray
 {
-	var me.position Vec
-	var me.direction Vec
+	var me.position Vector
+	var me.direction Vector
 	
 	struct Hit
 	{
 		var me.isTouch Bool
-		var me.distance C.Double
+		var me.distance Number
 
-		init(isTouch Bool, distance C.Double)
+		init(isTouch Bool, distance Number)
 		{
 			me.isTouch = isTouch
 			me.distance = distance
 		}
 	}
 	
-	init(pos Vec, dir Vec)
+	init(pos Vector, dir Vector)
 	{
 		me.position = pos
 		me.direction = dir
 	}
 	
-	func me.trace(scene Scene, depth Int) Vec
+	func me.trace(scene Scene, depth Integer) Vector
 	{
-		var nearest C.Double = C.Floats.dbl_max
+		var nearest Number = C.Floats.dbl_max
 		var sphere Sphere? = nil
 		
 		# Search for nearest intersection.
-		var si Int = 0
+		var si Integer = 0
 		for si < scene.sphereCount
 		#for s = scene.spheres.items()
 		{
@@ -115,38 +112,35 @@ struct Ray
 			var s Sphere = scene.spheres[si]
 			si = si + 1
 			
-			var dis C.Double = C.Floats.dbl_max
-			var hit Hit = me.intersectHit(s)
-			if hit.isTouch
+			#var dis Number = C.Floats.dbl_max
+			var hit = me.intersectHit(s)
+			if hit.isTouch and hit.distance < nearest
 			{
-				if hit.distance < nearest
-				{
-					nearest = hit.distance
-					sphere = s
-				}
+				nearest = hit.distance
+				sphere = s
 			}
 		}
 		
 		# Return black if no hit.
-		if sphere == nil { return Vec() }
+		if sphere == nil { return Vector() }
 		
 		# Otherwise, get hit point and normal.
-		var hitPoint Vec = me.position + (me.direction * nearest)
-		var hitNormal Vec = sphere.normalTowards(hitPoint)
-		var hitInside Bool = false
+		var hitPoint = me.position + (me.direction * nearest)
+		var hitNormal = sphere.normalTowards(hitPoint)
+		var hitInside = false
 		
-		if hitNormal.dot(me.direction) > 0
+		if hitNormal.dot(me.direction) > 0.0
 		{
 			hitNormal = -hitNormal
 			hitInside = true
 		}
 		
 		# Gather color from all lights.
-		var rayColor = Vec()
-		var reflRatio C.Double = sphere.reflection
-		var reflRatioInv C.Double = 1.0 - reflRatio
+		var rayColor = Vector()
+		var reflRatio = sphere.reflection
+		var reflRatioInv = 1.0 - reflRatio
 		
-		var li Int = 0
+		var li Integer = 0
 		for li < scene.lightCount
 		#for light = scene.lights.items()
 		{
@@ -156,10 +150,10 @@ struct Ray
 			
 			var ray = Ray(
 				hitPoint + (hitNormal * 0.00001),
-				(light.position - hitPoint).normal())
+				(light.position - hitPoint).normalize())
 			
 			# Check if we're blocked from any lights.
-			var blocked Bool = false
+			var blocked = false
 			si = 0
 			for si < scene.sphereCount
 			#for s = scene.spheres.items()
@@ -180,49 +174,45 @@ struct Ray
 				var diffuse = C.Math.fmax(0, hitNormal.dot(ray.direction))
 				rayColor = rayColor + ( # TODO: Make `+=` work!
 					(light.color * diffuse) *
-					(sphere.color * reflRatioInv)
-				)
+					(sphere.color * reflRatioInv))
 				
-				# color += l.Color
-				# 	* MATH.Max(0, Vec3.Dot(normal, light_direction))
-				# 	* obj.Color
-				# 	* (1.0f - reflection_ratio);
+				#color += l.Color * C.Math.fmax(0, Vec3.Dot(normal, light_direction)) * obj.Color * (1.0f - reflection_ratio)
 			}
 		}
 		
-		var albedo C.Double = me.direction.dot(hitNormal)
-		var facing C.Double = 1 - C.Math.fmax(0, -albedo)
-		var fresnel C.Double = reflRatio + (reflRatioInv * C.Math.pow(facing, 5))
+		var albedo = me.direction.dot(hitNormal)
+		var facing = 1.0 - C.Math.fmax(0.0, -albedo)
+		var fresnel = reflRatio + (reflRatioInv * C.Math.pow(facing, 5.0))
 		
 		# Compute reflection.
-		if depth < maxDepth and reflRatio > 0
+		if depth < maxDepth and reflRatio > 0.0
 		{
-			var reflDir Vec = me.direction + (hitNormal * 2.0 * albedo * -1.0)
+			var reflDir = me.direction + (hitNormal * 2.0 * albedo * -1.0)
 			var reflRay = Ray(hitPoint + (hitNormal * 0.00001), reflDir)
-			var reflColor = reflRay.trace(scene, depth + 1)
+			var reflColor = reflRay.trace(scene, depth + 1.0)
 			rayColor = rayColor + (reflColor * fresnel) # TODO: Make `+=` work!
 		}
 		
 		# Compute refraction.
 		if depth < maxDepth and sphere.transparency > 0
 		{
-			var ior C.Double = 1.5
+			var ior = 1.5
 			if hitInside { ior = 1.0 / ior }
-			var eta C.Double = 1.0 / ior
+			var eta = 1.0 / ior
 			
-			var ce C.Double = me.direction.dot(hitNormal) * -1.0
-			var gf Vec = (me.direction + (hitNormal * ce)) * eta
+			var ce = me.direction.dot(hitNormal) * -1.0
+			var gf = (me.direction + (hitNormal * ce)) * eta
 			
-			var sin_t1_2 C.Double = 1.0 - (ce * ce)
-			var sin_t2_2 C.Double = sin_t1_2 * (eta * eta)
+			var sin_t1_2 = 1.0 - (ce * ce)
+			var sin_t2_2 = sin_t1_2 * (eta * eta)
 			
-			if sin_t2_2 < 1
+			if sin_t2_2 < 1.0
 			{
-				var gc Vec = hitNormal * C.Math.sqrt(1.0 - sin_t2_2)
-				var refrDir Vec = gf - gc
+				var gc = hitNormal * C.Math.sqrt(1 - sin_t2_2)
+				var refrDir = gf - gc
 				var refrRay = Ray(hitPoint - (hitNormal * 0.0001), refrDir)
-				var refrColor Vec = refrRay.trace(scene, depth + 1)
-				rayColor = rayColor + (refrColor * (1 - fresnel) * sphere.transparency) # TODO: Make `+=` work!
+				var refrColor = refrRay.trace(scene, depth + 1.0)
+				rayColor = rayColor + (refrColor * (1.0 - fresnel) * sphere.transparency) # TODO: Make `+=` work!
 			}
 		}
 		
@@ -233,7 +223,7 @@ struct Ray
 	{
 		var l = sphere.center - me.position
 		var a = l.dot(me.direction)
-		if a < 0 { return false } # Opposite direction.
+		if a < 0.0 { return false } # Opposite direction.
 		
 		var b2 = l.dot() - (a * a)
 		var r2 = sphere.radius * sphere.radius
@@ -246,24 +236,24 @@ struct Ray
 	{
 		var l = sphere.center - me.position
 		var a = l.dot(me.direction)
-		if a < 0 {
+		if a < 0.0 {
 			# Opposite direction.
-			return Hit(false, 0)
+			return Hit(false, 0.0)
 		}
 		
-		var sr C.Double = sphere.radius
-		var b2 C.Double = l.dot() - (a * a)
-		var r2 C.Double = sr * sr
+		var sr = sphere.radius
+		var b2 = l.dot() - (a * a)
+		var r2 = sr * sr
 		if b2 > r2 {
 			# Perpendicular.
-			return Hit(false, 0)
+			return Hit(false, 0.0)
 		}
 		
-		var c C.Double = C.Math.sqrt(r2 - b2)
-		var near C.Double = a - c
-		if near < 0 {
+		var c = C.Math.sqrt(r2 - b2)
+		var near = a - c
+		if near < 0.0 {
 			# Ray starts inside.
-			var far C.Double = a + c
+			var far = a + c
 			return Hit(true, far)
 		}
 		else {
@@ -275,61 +265,111 @@ struct Ray
 
 # ---
 
+
+object Image
+{
+	struct Pixel
+	{
+		var me.r Byte
+		var me.g Byte
+		var me.b Byte
+	}
+	
+	var me.width Integer
+	var me.height Integer
+	var me.pixels Pixel*
+	
+	init(width Integer, height Integer)
+	{
+		me.width = width
+		me.height = height
+		me.pixels = C.Lib.malloc(me.memorySize())
+	}
+	
+	func me.destroy()
+	{
+		C.Lib.free(me.pixels)
+	}
+	
+	func me.memorySize() Count
+	{
+		var pixelCount = me.width * me.height
+		return pixelCount * C.sizeof(Pixel)
+	}
+	
+	func me.saveToFile(path Text)
+	{
+		var file = C.IO.fopen(path, "wb")
+		var size = me.memorySize()
+		C.IO.fprintf(file, "P6\n") # PPM Header.
+		C.IO.fprintf(file, "%d ", me.width) # PPM Width.
+		C.IO.fprintf(file, "%d\n", me.height) # PPM Height.
+		C.IO.fprintf(file, "255\n") # PPM Max Value.
+		C.IO.fwrite(me.pixels, 1, size, file)
+		C.IO.fclose(file)
+	}
+}
+
+# ---
+
 object Scene
 {
-	var me.lightCount C.Size
-	var me.sphereCount C.Size
+	var me.lights Light* #List[Light]
+	var me.spheres Sphere* #List[Sphere]
 	
-	var me.lights Light*#List[Light]
-	var me.spheres Sphere*#List[Sphere]
+	var me.lightCount Count
+	var me.sphereCount Count
 	
-	init(lightCount C.Size, sphereCount C.Size)#lights List[Light], spheres List[Sphere])
+	init(lightCount Count, sphereCount Count) #(lights List[Light], spheres List[Sphere])
 	{
-		#me.lights = List[Light]()#lights
-		#me.spheres = List[Sphere]()#spheres
+		#me.lights = lights
+		#me.spheres = spheres
 
 		me.lightCount = lightCount
 		me.sphereCount = sphereCount
-		me.lights = C.Lib.malloc(lightCount * Light.byteCount)
-		me.spheres = C.Lib.malloc(sphereCount * Sphere.byteCount)
+		
+		# NOTE: Objects are pointers.. and right now `sizeof` will calculate struct bytes (avoids pointers).
+		# TODO: Make `sizeof` work like normal C sizeof, and instead have a `byteCount` function.
+		var ptrSize = C.sizeof(Pointer)
+		me.lights = C.Lib.malloc(lightCount * ptrSize)
+		me.spheres = C.Lib.malloc(sphereCount * ptrSize)
+		#me.lights = C.Lib.malloc(lightCount * C.sizeof(Light))
+		#me.spheres = C.Lib.malloc(sphereCount * C.sizeof(Sphere))
 	}
 	
-	#func me.render(pixels List[Char])
-	func me.render(pixels Char*)
+	func me.render(image Image)
 	{
-		var eye = Vec()
-		var h C.Double = C.Math.tan((fov * tau) / 2) * 2
-		var w C.Double = (h * width) / height
+		var eye = Vector()
 		
-		var y Int = 0
-		for y < height
-		#for y = Int.countTo(height - 1)
+		var widthf Number = image.width
+		var heightf Number = image.height
+		var widthf_half Number = widthf / 2.0
+		var heightf_half Number = heightf / 2.0
+		
+		var h Number = C.Math.tan((fov * tau) / 2.0) * 2.0
+		var w Number = (h * widthf) / heightf
+		
+		var y Integer = 0
+		for y < image.height
+		#for y = Integer.countTo(height - 1)
 		{
-			#if y >= height { break }
+			var y_index = y * image.width
+			var y_dir Number = ((heightf_half - y) / heightf) * h
 			
-			var x Int = 0
-			for x < width
-			#for x = Int.countTo(width - 1)
+			var x Integer = 0
+			for x < image.width
+			#for x = Integer.countTo(width - 1)
 			{
-				#if x >= width { break }
+				var x_dir Number = ((x - widthf_half) / widthf) * w
 				
-				var xx C.Double = x
-				var yy C.Double = y
+				var dir = Vector(x_dir, y_dir, -1.0)
+				var ray = Ray(eye, dir.normalize())
+				var color = ray.trace(me, 0.0)
 				
-				var ww C.Double = width
-				var hh C.Double = height
-				
-				var vec = Vec(
-					((xx - (ww / 2)) / ww) * w,
-					(((hh / 2) - yy) / hh) * h, -1)
-				
-				var ray = Ray(eye, vec.normal())
-				
-				var pixel Vec = ray.trace(me, 0)
-				var index Int = (x * 3) + (y * width * 3)
-				pixels[index    ] = C.Math.fmin(pixel.x * 255, 255) # Red
-				pixels[index + 1] = C.Math.fmin(pixel.y * 255, 255) # Green
-				pixels[index + 2] = C.Math.fmin(pixel.z * 255, 255) # Blue
+				var index = y_index + x
+				image.pixels[index].r = C.Math.fmin(color.x * 255, 255)
+				image.pixels[index].g = C.Math.fmin(color.y * 255, 255)
+				image.pixels[index].b = C.Math.fmin(color.z * 255, 255)
 				
 				x = x + 1
 			}
@@ -341,13 +381,10 @@ object Scene
 
 object Light
 {
-	var me.color Vec
-	var me.position Vec
+	var me.color Vector
+	var me.position Vector
 	
-	var byteCount C.Size = 8 # Pointer Size.
-	#var byteCount C.Size = 48 # TODO: Inject for each TypeDefine in Ez!
-	
-	init(position Vec, color Vec)
+	init(position Vector, color Vector)
 	{
 		me.position = position
 		me.color = color
@@ -356,16 +393,13 @@ object Light
 
 object Sphere
 {
-	var me.color Vec
-	var me.center Vec
-	var me.radius C.Double
-	var me.reflection C.Double
-	var me.transparency C.Double
+	var me.color Vector
+	var me.center Vector
+	var me.radius Number
+	var me.reflection Number
+	var me.transparency Number
 	
-	var byteCount C.Size = 8 # Pointer Size.
-	#var byteCount C.Size = 72 # TODO: Inject for each TypeDefine in Ez!
-	
-	init(c Vec, r C.Double, clr Vec, refl C.Double, trans C.Double)
+	init(c Vector, r Number, clr Vector, refl Number, trans Number)
 	{
 		me.center = c
 		me.radius = r
@@ -374,9 +408,9 @@ object Sphere
 		me.transparency = trans
 	}
 	
-	func me.normalTowards(pos Vec) Vec
+	func me.normalTowards(pos Vector) Vector
 	{
-		return (pos - me.center).normal()
+		return (pos - me.center).normalize()
 	}
 }
 
@@ -385,54 +419,38 @@ object Sphere
 func main()
 {
 	# Create scene.
-	var scene = Scene(1, 5)
-	scene.lights[0] = Light(Vec(-10, 20, 30), Vec(2, 2, 2))
-	scene.spheres[0] = Sphere(Vec(0, -10002, -20), 10000, Vec(0.8, 0.8, 0.8), 0, 0)
-	scene.spheres[1] = Sphere(Vec(0, 2, -20), 4, Vec(0.8, 0.5, 0.5), 0.5, 0)
-	scene.spheres[2] = Sphere(Vec(5, 0, -15), 2, Vec(0.3, 0.8, 0.8), 0.2, 0)
-	scene.spheres[3] = Sphere(Vec(-5, 0, -15), 2, Vec(0.3, 0.5, 0.8), 0.2, 0)
-	scene.spheres[4] = Sphere(Vec(-2, -1, -10), 1, Vec(0.1, 0.1, 0.1), 0.1, 0.8)
-	# var scene = Scene(
+	var world = Scene(1, 5)
+	world.lights[0] = Light(Vector(-10, 20, 30), Vector(2, 2, 2))
+	world.spheres[0] = Sphere(Vector(0, -10002, -20), 10000, Vector(0.8, 0.8, 0.8), 0, 0)
+	world.spheres[1] = Sphere(Vector(0, 2, -20), 4, Vector(0.8, 0.5, 0.5), 0.5, 0)
+	world.spheres[2] = Sphere(Vector(5, 0, -15), 2, Vector(0.3, 0.8, 0.8), 0.2, 0)
+	world.spheres[3] = Sphere(Vector(-5, 0, -15), 2, Vector(0.3, 0.5, 0.8), 0.2, 0)
+	world.spheres[4] = Sphere(Vector(-2, -1, -10), 1, Vector(0.1, 0.1, 0.1), 0.1, 0.8)
+	# var world = Scene(
 	# 	List[Light]([
-	# 		Light(Vec(-10, 20, 30), Vec(2, 2, 2))
-	# 	]},
+	# 		Light(Vector(-10, 20, 30), Vector(2, 2, 2))
+	# 	]),
 	# 	List[Sphere]([
-	# 		Sphere(Vec(0, -10002, -20), 10000, Vec(0.8, 0.8, 0.8)),
-	# 		Sphere(Vec(0, 2, -20), 4, Vec(0.8, 0.5, 0.5), 0.5),
-	# 		Sphere(Vec(5, 0, -15), 2, Vec(0.3, 0.8, 0.8), 0.2),
-	# 		Sphere(Vec(-5, 0, -15), 2, Vec(0.3, 0.5, 0.8), 0.2),
-	# 		Sphere(Vec(-2, -1, -10), 1, Vec(0.1, 0.1, 0.1), 0.1, 0.8)
+	# 		Sphere(Vector(0, -10002, -20), 10000, Vector(0.8, 0.8, 0.8)),
+	# 		Sphere(Vector(0, 2, -20), 4, Vector(0.8, 0.5, 0.5), 0.5),
+	# 		Sphere(Vector(5, 0, -15), 2, Vector(0.3, 0.8, 0.8), 0.2),
+	# 		Sphere(Vector(-5, 0, -15), 2, Vector(0.3, 0.5, 0.8), 0.2),
+	# 		Sphere(Vector(-2, -1, -10), 1, Vector(0.1, 0.1, 0.1), 0.1, 0.8)
 	# 	])
 	# )
 	
-	# Create image.
-	var pixelCount = width * height
-	var imageSize = pixelCount * 3 # RGB
-	var imageData Char* = C.Lib.malloc(imageSize)
-	#var imageData = List[Char](imageSize)
-	
-	## Give the system a little time.
-	#IO.print("Give the system a little time...")
-	#C.Time.usleep(2000 * 1000)
-	#IO.print("Starting test...")
+	# Create image buffer.
+	var image = Image(1280, 720)
 	
 	# Ray-trace and benchmark.
-	var start C.Double = C.Time.clock()
-	scene.render(imageData)
-	var stop C.Double = C.Time.clock()
-	var cps C.Double = C.Time.clocksPerSec
+	var start Number = C.Time.clock()
+	world.render(image)
 	
+	var stop Number = C.Time.clock()
+	var cps Number = C.Time.clocksPerSec
 	IO.write("Elapsed: %f Seconds\n", (stop - start) / cps)
 	
 	# Save PPM image.
-	var imageFile = C.IO.fopen("Image.ppm", "wb")
-	C.IO.fprintf(imageFile, "P6\n") # PPM Header.
-	C.IO.fprintf(imageFile, "%d ", width) # PPM Width.
-	C.IO.fprintf(imageFile, "%d\n", height) # PPM Height.
-	C.IO.fprintf(imageFile, "255\n") # PPM Max Value.
-	C.IO.fwrite(imageData, 1, imageSize, imageFile)
-	C.IO.fclose(imageFile)
-	
-	# Free image memory.
-	C.Lib.free(imageData)
+	image.saveToFile("Image.ppm")
+	image.destroy()
 }

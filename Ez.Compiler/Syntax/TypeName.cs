@@ -2,6 +2,18 @@
 
 // ---
 
+public class TypeMarks
+{
+	public Token? optionToken;
+	public TypeMark[]? marks;
+
+	public TypeMarks(Token? optionToken, TypeMark[]? marks)
+	{
+		this.optionToken = optionToken;
+		this.marks = marks;
+	}
+}
+
 public struct TypeMark
 {
 	public Token? pointerToken;
@@ -42,14 +54,12 @@ public class GenericArg
 
 public class TypeName : Name
 {
-	public Token? optionToken;
-	public TypeMark[]? typeMarks;
-	public TypeDefine? typeDefine;
 	public GenericArg[]? genericArgs;
+	public TypeMarks? typeMarks;
+	public TypeDefine? typeDefine;
 
-	public TypeName(Token token, GenericArg[]? genericArgs, Token? optionToken, TypeMark[]? typeMarks) : base(token)
+	public TypeName(Token token, GenericArg[]? genericArgs, TypeMarks? typeMarks) : base(token)
 	{
-		this.optionToken = optionToken;
 		this.typeMarks = typeMarks;
 		this.genericArgs = genericArgs;
 	}
@@ -114,20 +124,20 @@ public class TypeName : Name
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
 		var defaultCount = (this.typeDefine != null && this.typeDefine.isPointer(context)) ? 1 : 0;
-		var typeMarksCount = (this.typeMarks != null) ? this.typeMarks.Length : 0;
+		var typeMarksCount = (this.typeMarks != null && this.typeMarks.marks != null) ? this.typeMarks.marks.Length : 0;
 		return depth + defaultCount + typeMarksCount;
 	}
 
 	public bool isPointerWhenMember()
 	{
-		if (this.typeDefine == null) return false;
+		if (this.typeDefine == null) throw new Compiler.Error($"TypeName's TypeDefine is null: {this.token.toText()}");
 		if (this.typeDefine.isPointerWhenMember()) return true;
 		return (this.typeMarks != null);
 	}
 
 	public bool isPointerWhenPassed()
 	{
-		if (this.typeDefine == null) return false;
+		if (this.typeDefine == null) throw new Compiler.Error($"TypeName's TypeDefine is null: {this.token.toText()}");
 		if (this.typeDefine.isPointerWhenPassed()) return true;
 		return (this.typeMarks != null);
 	}
@@ -135,6 +145,8 @@ public class TypeName : Name
 	public bool isEnum()
 	{
 		return (this.define is TypeDefine typeDef && typeDef.isEnum());
+		//if (this.typeDefine == null) throw new Compiler.Error($"TypeName's TypeDefine is null: {this.token.toText()}");
+		//return this.typeDefine.isEnum();
 	}
 
 	public bool isTextual()
@@ -147,7 +159,7 @@ public class TypeName : Name
 	public bool isNilable()
 	{
 		if (this.typeDefine == Compiler.literalType_C_Void) return true; // NOTE: `nil` literal sets TypeDefine as `void`.. might want to make a special `Nil` type for this in the future.
-		if (this.optionToken != null || this.typeMarks != null) return true;
+		if (this.typeMarks != null) return true;
 		return false;
 	}
 }

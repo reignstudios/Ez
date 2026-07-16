@@ -3,7 +3,7 @@
 public class FuncDefine : KeyDefine
 {
 	public Parameter[]? parameters;
-	public Node? typeNode;
+	//public Node? typeNode;
 
 	internal bool isUsedByOtherModules;
 
@@ -26,11 +26,12 @@ public class FuncDefine : KeyDefine
 		meToken,
 		nameToken,
 		genericTokens,
+		typeNode,
 		attributes
 	)
 	{
 		this.parameters = parameters;
-		this.typeNode = typeNode;
+		//this.typeNode = typeNode;
 	}
 
 	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)
@@ -82,8 +83,8 @@ public class FuncDefine : KeyDefine
 			last = meSource.text.Length
 		};
 
-		var typeNode = this.typeDefine!.typeName!;
-		if (typeNode == null) throw new Compiler.Error("Failed to inject init setup code: Type node is null.");
+		var tyepName = this.getTypeName();
+		if (tyepName == null) throw new Compiler.Error("Failed to inject init setup code: Type node is null.");
 
 		// Ez: `var me Type`
 		var meVarDef = new VarDefine(
@@ -93,7 +94,7 @@ public class FuncDefine : KeyDefine
 			varToken,
 			null,
 			meToken,
-			typeNode,
+			tyepName,
 			null, null, null
 		);
 
@@ -131,11 +132,11 @@ public class FuncDefine : KeyDefine
 			last = mallocSource.text.Length
 		};
 
-		var sizeOfSource = new Source("sizeOf");
-		var sizeOfToken = new Token(sizeOfSource)
+		var sizeofSource = new Source("sizeof");
+		var sizeofToken = new Token(sizeofSource)
 		{
 			kind = Token.Kind.LowerCaseWord,
-			last = sizeOfSource.text.Length
+			last = sizeofSource.text.Length
 		};
 
 		var meSource = new Source("me");
@@ -150,10 +151,11 @@ public class FuncDefine : KeyDefine
 
 		var equalOpToken = new Token(new Source("=")) { kind = Token.Kind.EqualOperator, last = 1 };
 
-		var typeNode = this.typeDefine!.typeName!;
-		if (typeNode == null) throw new Compiler.Error("Failed to inject init setup code: Type node is null.");
+		var meTypeName = this.getTypeName(); // NOTE: We depend on `init` overload to get TypeName here?
+		//var meTypeName = this.ownDefine.getTypeName();
+		if (meTypeName == null) throw new Compiler.Error("Failed to inject init setup code: Type node is null.");
 
-		// Ez: `var me Type = C.Lib.malloc(C.Lib.sizeOf(Type))`
+		// Ez: `var me Type = C.Lib.malloc(C.Lib.sizeof(Type))`
 		var meVarDef = new VarDefine(
 			this.ownModule,
 			this,
@@ -161,7 +163,7 @@ public class FuncDefine : KeyDefine
 			varToken,
 			null,
 			meToken,
-			this.typeDefine!.typeName,
+			meTypeName,//this.typeDefine!.typeName,
 			null, null,
 			new Assignment(
 				equalOpToken,
@@ -170,8 +172,8 @@ public class FuncDefine : KeyDefine
 						dotOpToken,
 						new Operator(
 							dotOpToken,
-							new TypeName(cModuleToken, null, null, null),
-							new TypeName(libModuleToken, null, null, null)
+							new TypeName(cModuleToken, null, null),
+							new TypeName(libModuleToken, null, null)
 						),
 						new Name(mallocToken)
 					),
@@ -184,14 +186,14 @@ public class FuncDefine : KeyDefine
 								dotOpToken,
 								new Operator(
 									dotOpToken,
-									new TypeName(cModuleToken, null, null, null),
-									new TypeName(libModuleToken, null, null, null)
+									new TypeName(cModuleToken, null, null),
+									new TypeName(libModuleToken, null, null)
 								),
-								new Name(sizeOfToken)
+								new Name(sizeofToken)
 							),
 							new Token { kind = Token.Kind.OpenParameter },
 							new Token { kind = Token.Kind.CloseParameter },
-							new Node[] { typeNode }
+							new Node[] { meTypeName }
 						)
 					}
 				)
@@ -312,11 +314,11 @@ public class FuncDefine : KeyDefine
 				last = reallocSource.text.Length
 			};
 
-			var sizeOfSource = new Source("sizeOf");
-			var sizeOfToken = new Token(sizeOfSource)
+			var sizeofSource = new Source("sizeof");
+			var sizeofToken = new Token(sizeofSource)
 			{
 				kind = Token.Kind.LowerCaseWord,
-				last = sizeOfSource.text.Length
+				last = sizeofSource.text.Length
 			};
 
 			var toVoidPtrSource = new Source("toVoidPtr");
@@ -330,10 +332,10 @@ public class FuncDefine : KeyDefine
 			//	```
 			//	entityArray = C.Lib.realloc(
 			//		C.toVoidPtr(EntityType.entityArray),
-			//		entityCount * C.Lib.sizeOf(EntityType)
+			//		entityCount * C.Lib.sizeof(EntityType)
 			//	)
 			//	```
-			var entityTypeName = new TypeName(this.ownDefine.nameToken, null, null, null);
+			var entityTypeName = new TypeName(this.ownDefine.nameToken, null, null);
 			nodes = nodes.Add(
 				new Operator(
 					equalOpToken,
@@ -343,8 +345,8 @@ public class FuncDefine : KeyDefine
 							dotOpToken,
 							new Operator(
 								dotOpToken,
-								new TypeName(cModuleToken, null, null, null),
-								new TypeName(libModuleToken, null, null, null)
+								new TypeName(cModuleToken, null, null),
+								new TypeName(libModuleToken, null, null)
 							),
 							new Name(reallocToken)
 						),
@@ -355,7 +357,7 @@ public class FuncDefine : KeyDefine
 							new Call(
 								new Operator(
 									dotOpToken,
-									new TypeName(cModuleToken, null, null, null),
+									new TypeName(cModuleToken, null, null),
 									new Name(toVoidPtrToken)
 								),
 								new Token { kind = Token.Kind.OpenParameter },
@@ -377,10 +379,10 @@ public class FuncDefine : KeyDefine
 										dotOpToken,
 										new Operator(
 											dotOpToken,
-											new TypeName(cModuleToken, null, null, null),
-											new TypeName(libModuleToken, null, null, null)
+											new TypeName(cModuleToken, null, null),
+											new TypeName(libModuleToken, null, null)
 										),
-										new Name(sizeOfToken)
+										new Name(sizeofToken)
 									),
 									new Token { kind = Token.Kind.OpenParameter },
 									new Token { kind = Token.Kind.CloseParameter },
@@ -415,7 +417,8 @@ public class FuncDefine : KeyDefine
 
 			foreach (var varDef in typeCodeDef.varDefines)
 			{
-				if (varDef.meToken != null && varDef.typeDefine!.keyToken.kind == Token.Kind.AspectKeyword)
+				var varTypeDef = varDef.getTypeDefine()!;
+				if (varDef.meToken != null && varTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
 				{
 					var aspectNameSource = new Source(varDef.getAspectsName());
 					var aspectNameToken = new Token(aspectNameSource)
@@ -425,9 +428,9 @@ public class FuncDefine : KeyDefine
 					};
 
 					var varNameToken = varDef.nameToken;
-					var varTypeToken = varDef.typeName!.token;
+					var varTypeToken = varTypeDef.nameToken;
 
-					// Ez: `varAspects = C.Lib.realloc(varAspects, entityCount * C.Lib.sizeOf(VarType))`
+					// Ez: `varAspects = C.Lib.realloc(varAspects, entityCount * C.Lib.sizeof(VarType))`
 					nodes = nodes.Add(
 						new Operator(
 							equalOpToken,
@@ -437,8 +440,8 @@ public class FuncDefine : KeyDefine
 									dotOpToken,
 									new Operator(
 										dotOpToken,
-										new TypeName(cModuleToken, null, null, null),
-										new TypeName(libModuleToken, null, null, null)
+										new TypeName(cModuleToken, null, null),
+										new TypeName(libModuleToken, null, null)
 									),
 									new Name(reallocToken)
 								),
@@ -455,14 +458,14 @@ public class FuncDefine : KeyDefine
 												dotOpToken,
 												new Operator(
 													dotOpToken,
-													new TypeName(cModuleToken, null, null, null),
-													new TypeName(libModuleToken, null, null, null)
+													new TypeName(cModuleToken, null, null),
+													new TypeName(libModuleToken, null, null)
 												),
-												new Name(sizeOfToken)
+												new Name(sizeofToken)
 											),
 											new Token { kind = Token.Kind.OpenParameter },
 											new Token { kind = Token.Kind.CloseParameter },
-											new Node[] { new TypeName(varTypeToken, null, null, null) }
+											new Node[] { new TypeName(varTypeToken, null, null) }
 										)
 									)
 								}
@@ -511,14 +514,6 @@ public class FuncDefine : KeyDefine
 			}
 		}
 
-		if (this.typeNode != null)
-		{
-			this.typeNode.resolveStructure(ownModule, ownScope, null);
-
-			this.typeName = this.typeNode.getTypeName();
-			this.typeDefine = this.typeName!.getTypeDefine();
-		}
-
 		base.resolveStructure(ownModule, ownScope, null);
 	}
 
@@ -531,8 +526,6 @@ public class FuncDefine : KeyDefine
 				param.resolveStatements(ownModule, ownScope, null, caller);
 			}
 		}
-
-		this.typeNode?.resolveStatements(ownModule, ownScope, null, caller);
 
 		base.resolveStatements(ownModule, ownScope, null, caller);
 	}
@@ -557,19 +550,25 @@ public class FuncDefine : KeyDefine
 		if (this.parameters.Length != 1) return false;
 
 		var param = this.parameters[index];
-		var paramType = param.typeDefine;
-		if (paramType == null) return false;
+		var paramTypeDef = param.getTypeDefine();
+		if (paramTypeDef == null) throw new Compiler.Error($"Parameter TypeDefine is null: {param.nameToken.toText()}");
 
-		if (paramType.isNumeric && typeDef.isNumeric) return true; // NOTE: Special exception - We ALWAYS match Numeric types (regardless of Int or Num).
-		if (paramType != typeDef) return false;
+		if (paramTypeDef.isNumeric && typeDef.isNumeric) return true; // NOTE: Special exception - We ALWAYS match Numeric types (regardless of Int or Num).
+		if (paramTypeDef != typeDef) return false;
 
 		return true; // Match!
 	}
 
 	public bool hasMatchingMeParameters(TypeDefine typeDefA, TypeDefine typeDefB)
 	{
-		if (!this.hasMatchingMeParameter(typeDefA)) return false;
-		if (!this.hasMatchingParameter(0, typeDefB)) return false;
+		var typeADefine = typeDefA.getTypeDefine();
+		var typeBDefine = typeDefB.getTypeDefine();
+
+		if (typeADefine == null) throw new Compiler.Error($"A TypeDefine is null: {typeDefA.nameToken.toText()}");
+		if (typeBDefine == null) throw new Compiler.Error($"B TypeDefine is null: {typeDefB.nameToken.toText()}");
+
+		if (!this.hasMatchingMeParameter(typeADefine)) return false;
+		if (!this.hasMatchingParameter(0, typeBDefine)) return false;
 
 		return true; // Match!
 	}
@@ -590,21 +589,21 @@ public class FuncDefine : KeyDefine
 			for (int i = 0; i < this.parameters.Length; ++i)
 			{
 				var param = this.parameters[i];
-				var paramTypeDef = param.typeDefine;
-				if (paramTypeDef == null) throw new Compiler.Error("Failed to Match parameters: Parameter TypeDefine is null.");
+				var paramTypeDef = param.getTypeDefine()!.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
+				if (paramTypeDef == null) throw new Compiler.Error("Parameter TypeDefine is null.");
 
 				// NOTE: Special Exception - We ALWAYS match Void parameters to ANY argument.
 				if (paramTypeDef == Compiler.literalType_C_Void) continue;
 
 				var arg = call.arguments[i];
-				var argTypeDef = arg.getTypeDefine();
-				if (argTypeDef == null) throw new Compiler.Error("Failed to Match parameters: Argument TypeDefine is null.");
+				var argTypeDef = arg.getTypeDefine()!.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
+				if (argTypeDef == null) throw new Compiler.Error("Argument TypeDefine is null.");
 
 				// Special Exception: All all numeric types to pass to each-other.
 				if (paramTypeDef.isNumeric && argTypeDef.isNumeric) continue;
 
-				var argTypeName = argTypeDef.typeName;
-				var paramTypeName = param.typeName;
+				var argTypeName = argTypeDef.getTypeName();
+				var paramTypeName = param.getTypeName();
 
 				// Special Exception: Match Ez Text to C Char* and visa-versa.
 				if (paramTypeName!.isTextual() && argTypeName!.isTextual()) continue;
@@ -613,10 +612,7 @@ public class FuncDefine : KeyDefine
 				if (paramTypeName!.isNilable() && argTypeName!.isNilable()) continue;
 
 				// Otherwise.. check if types match!
-				if (argTypeDef != paramTypeDef)
-				{
-					return false;
-				}
+				if (argTypeDef != paramTypeDef) return false;
 			}
 		}
 

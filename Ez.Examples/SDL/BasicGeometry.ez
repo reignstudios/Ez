@@ -212,17 +212,17 @@ func setupGraphics(context Context*) Bool
 
 	# Setup vertex buffer layout.
 	var vertex_buffer_count = 1
-	var vertex_buffer_descs SDL.GPUVertexBufferDescription* = SDL.malloc(vertex_buffer_count * C.sizeOf(SDL.GPUVertexBufferDescription))
-	vertex_buffer_descs[0] = SDL.GPUVertexBufferDescription(0, C.sizeOf(PositionColorVertex), SDL.GPUVertexInputRate.VERTEX, 0)
+	var vertex_buffer_descs SDL.GPUVertexBufferDescription* = SDL.malloc(vertex_buffer_count * C.sizeof(SDL.GPUVertexBufferDescription))
+	vertex_buffer_descs[0] = SDL.GPUVertexBufferDescription(0, C.sizeof(PositionColorVertex), SDL.GPUVertexInputRate.VERTEX, 0)
 
 	var vertex_attr_count = 2
-	var vertex_attrs SDL.GPUVertexAttribute* = SDL.malloc(vertex_attr_count * C.sizeOf(SDL.GPUVertexAttribute))
+	var vertex_attrs SDL.GPUVertexAttribute* = SDL.malloc(vertex_attr_count * C.sizeof(SDL.GPUVertexAttribute))
 	vertex_attrs[0] = SDL.GPUVertexAttribute(0, 0, SDL.GPUVertexElementFormat.FLOAT3, 0)
-	vertex_attrs[1] = SDL.GPUVertexAttribute(1, 0, SDL.GPUVertexElementFormat.UBYTE4_NORM, C.sizeOf(C.Float) * 3)
+	vertex_attrs[1] = SDL.GPUVertexAttribute(1, 0, SDL.GPUVertexElementFormat.UBYTE4_NORM, C.sizeof(C.Float) * 3)
 
 	# Create the pipelines.
 	var pipelineColorTargetCount = 1
-	var pipelineColorTargetSize = C.sizeOf(SDL.GPUColorTargetDescription) * pipelineColorTargetCount
+	var pipelineColorTargetSize = C.sizeof(SDL.GPUColorTargetDescription) * pipelineColorTargetCount
 	var swapchainTextureFormat = SDL.getGPUSwapchainTextureFormat(context.device, context.window)
 	var pipelineTargetDescs SDL.GPUColorTargetDescription* = SDL.malloc(pipelineColorTargetSize)
 	pipelineTargetDescs[0] = SDL.GPUColorTargetDescription(swapchainTextureFormat)
@@ -260,7 +260,7 @@ func setupGeometry(context Context*) Bool
 	viewPlanes = ViewPlanes(1, 100)
 
 	# # Create single triangle vertex buffer.
-	# var vertexBuffer_size = C.sizeOf(PositionColorVertex) * 3
+	# var vertexBuffer_size = C.sizeof(PositionColorVertex) * 3
 	# var vertexBuffer_info = SDL.GPUBufferCreateInfo(SDL.gPU_BUFFERUSAGE_VERTEX, vertexBuffer_size)
 	# vertexBuffer = SDL.createGPUBuffer(context.device, vertexBuffer_info)
 
@@ -275,8 +275,8 @@ func setupGeometry(context Context*) Bool
 	# transferVerts[2] = PositionColorVertex( 0,  1, 0,   0,   0, 255)
 
 	# Create Indexed Cube vertex and index buffers.
-	var vertexBuffer_size = C.sizeOf(PositionColorVertex) * 8
-	var indexBuffer_size = C.sizeOf(UInt16) * 36
+	var vertexBuffer_size = C.sizeof(PositionColorVertex) * 8
+	var indexBuffer_size = C.sizeof(UInt16) * 36
 	var vertexBuffer_info = SDL.GPUBufferCreateInfo(SDL.gPU_BUFFERUSAGE_VERTEX, vertexBuffer_size)
 	var indexBuffer_info = SDL.GPUBufferCreateInfo(SDL.gPU_BUFFERUSAGE_INDEX, indexBuffer_size)
 	vertexBuffer = SDL.createGPUBuffer(context.device, vertexBuffer_info)
@@ -419,8 +419,8 @@ func render(context Context*) Bool
 		)
 
 		var viewProj = proj.transform(view)
-		SDL.pushGPUVertexUniformData(commandBuffer, 0, viewProj, C.sizeOf(Math.Mat4x4))
-		SDL.pushGPUFragmentUniformData(commandBuffer, 0, viewPlanes, C.sizeOf(ViewPlanes))
+		SDL.pushGPUVertexUniformData(commandBuffer, 0, viewProj, C.sizeof(Math.Mat4x4))
+		SDL.pushGPUFragmentUniformData(commandBuffer, 0, viewPlanes, C.sizeof(ViewPlanes))
 
 		# Render pass.
 		var colorTargetInfo = SDL.GPUColorTargetInfo(swapchainTexture)

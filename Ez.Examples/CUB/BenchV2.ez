@@ -1,0 +1,151 @@
+object Node
+{
+	var me.x Int
+	var me.y Int
+	var me.left Node?
+	var me.right Node?
+	
+	init(x Int) {
+		me.x = x
+		me.y = C.Lib.rand()
+	}
+}
+
+func merge(in lower Node?, in greater Node?) out Node?
+{
+	if lower == nil {
+		return take greater
+	}
+	else greater == nil {
+		return take lower
+	}
+	else lower.y < greater.y {
+		lower.right = merge(take lower.right, take greater)
+		return take lower
+	}
+	else {
+		greater.left = merge(take lower, take greater.left)
+		return take greater
+	}
+}
+
+func merge(in lower Node?, in equal Node?, in greater Node?) out Node?
+{
+	merge(merge(take lower, take equal), take greater)
+}
+
+# ---
+
+packet Split
+{
+	var me.lower Node?
+	var me.equal Node?
+	var me.greater Node?
+	
+	init(in lower Node?, in equal Node?, in greater Node?) {
+		me.lower = take lower
+		me.equal = take equal
+		me.greater = take greater
+	}
+}
+
+packet SplitPair
+{
+	var me.lower Node?
+	var me.greater Node?
+	
+	init(in lower Node?, in greater Node?) {
+		me.lower = take lower
+		me.greater = take greater
+	}
+}
+
+func splitBinary(in node Node?, value Int) out SplitPair
+{
+	if node == nil {
+		return SplitPair(nil, nil)
+	}
+	else node.x < value {
+		var pair = splitBinary(take node.right, value)
+		node.right = take pair.lower
+		return SplitPair(
+			take node,
+			take pair.greater)
+	}
+	else {
+		var pair = splitBinary(take node.left, value)
+		node.left = take pair.greater
+		return SplitPair(
+			take pair.lower,
+			take node)
+	}
+}
+
+func split(in node Node?, value Int) out Split
+{
+	var pair1 = splitBinary(take node, value)
+	var pair2 = splitBinary(take pair1.greater, value + 1)
+	return Split(
+		take pair1.lower, 
+		take pair2.equal, 
+		take pair2.greater
+	)
+}
+
+# ---
+
+object Tree
+{
+	var me.root Node?
+	
+	func me.hasValue(x Int) Bool
+	{
+		var splited = split(take me.root, x)
+		var result = is splited.equal != nil
+		
+		me.root = merge(
+			take splited.lower,
+			take splited.equal,
+			take splited.greater)
+		
+		return result
+	}
+
+	func me.insert(x Int)
+	{
+		var splited = split(take me.root, x)
+		if splited.equal == nil { splited.equal = Node(x) }
+		
+		me.root = merge(
+			take splited.lower,
+			take splited.equal,
+			take splited.greater)
+	}
+
+	func me.erase(x Int)
+	{
+		var splited = split(take me.root, x)
+		me.root = merge(
+			take splited.lower,
+			take splited.greater)
+	}
+}
+
+func main()
+{
+	var tree = Tree()
+	var cur Int = 5
+	var res Int = 0
+
+	for i = Int.countUp(1, 1_000_000) {
+		var a = i % 3
+		cur = (cur * 57 + 43) % 10007
+		match a {
+			0 { tree.insert(cur) }
+			1 { tree.erase(cur) }
+			2 { if tree.hasValue(cur) { res += 1 } }
+		}
+	}
+	
+	IO.print(res)
+}

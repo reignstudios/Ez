@@ -1109,7 +1109,7 @@ public struct Parser
 		typeNameToken.kind = Token.Kind.UpperCaseWord;
 		typeNameToken.last = typeNameText.Length;
 
-		var typeName = new TypeName(typeNameToken, null, null, null);
+		var typeName = new TypeName(typeNameToken, null, null);
 		return typeName;
 	}
 
@@ -1241,10 +1241,22 @@ public struct Parser
 		this.readNextToken();
 
 		var genericArgs = this.tryParseGenericArgs();
-		var optionToken = this.tryParseTypeOptionToken();
 		var typeMarks = this.tryParseTypeMarks();
 
-		return new TypeName(nameToken, genericArgs, optionToken, typeMarks);
+		return new TypeName(nameToken, genericArgs, typeMarks);
+	}
+
+	private TypeMarks? tryParseTypeMarks()
+	{
+		var optionToken = this.tryParseTypeOptionToken();
+		var marks = this.tryParseTypeMarkList();
+
+		if (optionToken != null || marks != null)
+		{
+			return new TypeMarks(optionToken, marks);
+		}
+
+		return null;
 	}
 
 	private Token? tryParseTypeOptionToken()
@@ -1261,7 +1273,7 @@ public struct Parser
 		return null;
 	}
 
-	private TypeMark[]? tryParseTypeMarks()
+	private TypeMark[]? tryParseTypeMarkList()
 	{
 		TypeMark[]? typeMarks = null;
 

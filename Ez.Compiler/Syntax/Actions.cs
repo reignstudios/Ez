@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace Ez;
+﻿namespace Ez;
 
 // ---
 
@@ -262,11 +260,14 @@ public class AllAction : KeyAction
 			//	last = libModuleSource.text.Length
 			//};
 
+			var allStructTypeName = allStruct.getTypeName();
+			if (allStructTypeName == null) throw new Compiler.Error($"Failed to inject All setup: TypeName is null - {allStruct.nameToken.toText()}");
+
 			mainCode.insertNode(
 				new Call(
 					new Operator(
 						dotToken,
-						allStruct.typeName!,
+						allStructTypeName,
 						new Name(setupCallToken)
 					),
 					new Token { kind = Token.Kind.OpenParameter },
@@ -370,7 +371,7 @@ public class AllAction : KeyAction
 		var oneLitToken = new Token(new Source("1")) { kind = Token.Kind.IntLiteral, last = 1 };
 
 		var ptrToken = new Token { kind = Token.Kind.MultiplyOperator };
-		var ptrTypeMarks = new TypeMark[] { new TypeMark(ptrToken, null) };
+		//var ptrTypeMarks = new TypeMarks(null, [new TypeMark(ptrToken, null)]);
 
 		var nodes = new Node[] {};
 
@@ -382,7 +383,7 @@ public class AllAction : KeyAction
 			varKeyToken,
 			null,
 			entityTypeToken,
-			new TypeName(intTypeToken, null, null, null),
+			new TypeName(intTypeToken, null, null),
 			null, null,
 			new Assignment(
 				equalToken,
@@ -391,6 +392,9 @@ public class AllAction : KeyAction
 		);
 
 		nodes = nodes.Add(entityTypeVarDef);
+
+		var allStructTypeName = allStruct.getTypeName();
+		if (allStructTypeName == null) throw new Compiler.Error($"Failed to inject All setup: TypeName is null - {allStruct.nameToken.toText()}");
 
 		// Ez: `for entityType < All.count`
 		var entityTypeForScope = new LocalScope();
@@ -404,7 +408,7 @@ public class AllAction : KeyAction
 				new Name(entityTypeToken),
 				new Operator(
 					dotToken,
-					allStruct.typeName!,
+					allStructTypeName,
 					new Name(countToken)
 				)
 			),
@@ -422,14 +426,14 @@ public class AllAction : KeyAction
 			varKeyToken,
 			null,
 			entityGroupToken,
-			allStruct.typeName!,//new TypeName(allStruct.typeName!.token, null, null, ptrTypeMarks), // NOTE: Technically we could do a local copy instead of poointer here.. which might be more effecient.
+			allStructTypeName,//new TypeName(allStructTypeName.token, null, ptrTypeMarks), // NOTE: Technically we could do a local copy instead of poointer here.. which might be more effecient.
 			null, null,
 			new Assignment(
 				equalToken,
 				new Bracket(
 					new Operator(
 						dotToken,
-						allStruct.typeName!,
+						allStructTypeName,
 						new Name(listToken)
 					),
 					new Token { kind = Token.Kind.OpenBracket },
@@ -447,7 +451,7 @@ public class AllAction : KeyAction
 			varKeyToken,
 			null,
 			entityCountToken,
-			new TypeName(intTypeToken, null, null, null),
+			new TypeName(intTypeToken, null, null),
 			null, null,
 			new Assignment(
 				equalToken,
@@ -467,7 +471,7 @@ public class AllAction : KeyAction
 			varKeyToken,
 			null,
 			entityIndexToken,
-			new TypeName(intTypeToken, null, null, null),
+			new TypeName(intTypeToken, null, null),
 			null, null,
 			new Assignment(
 				equalToken,
@@ -487,6 +491,9 @@ public class AllAction : KeyAction
 			//	continue; // Don't generate variable for entity type params.
 			//}
 
+			var paramTypeName = param.getTypeName();
+			if (paramTypeName == null) throw new Compiler.Error($"Failed to get All action parameter TypeName: {param.nameToken.toText()}");
+
 			var paramAspectSource = new Source(param.getAspectsName());
 			var paramAspectToken = new Token(paramAspectSource)
 			{
@@ -504,7 +511,7 @@ public class AllAction : KeyAction
 				varKeyToken,
 				null,
 				paramAspectToken,
-				param.typeName, //new TypeName(param.typeName!.token, null, null, null),
+				paramTypeName, //new TypeName(paramTypeName.token, null, null, null),
 				null, null,
 				new Assignment(
 					equalToken,
@@ -552,6 +559,7 @@ public class AllAction : KeyAction
 				last = paramAspectSource.text.Length
 			};
 
+			var paramTypeName = param.getTypeName();
 			var paramVarDef = new VarDefine(
 				this.ownModule,
 				this.ownDefine,
@@ -559,7 +567,7 @@ public class AllAction : KeyAction
 				varKeyToken,
 				null,
 				param.nameToken,
-				param.typeNode,
+				paramTypeName,
 				null, null,
 				new Assignment(
 					equalToken,
@@ -680,11 +688,11 @@ public class AllAction : KeyAction
 			last = mallocCallSource.text.Length
 		};
 
-		var sizeOfCallSource = new Source("sizeOf");
-		var sizeOfCallToken = new Token(sizeOfCallSource)
+		var sizeofCallSource = new Source("sizeof");
+		var sizeofCallToken = new Token(sizeofCallSource)
 		{
 			kind = Token.Kind.LowerCaseWord,
-			last = sizeOfCallSource.text.Length
+			last = sizeofCallSource.text.Length
 		};
 
 		var listSource = new Source("list");
@@ -729,7 +737,7 @@ public class AllAction : KeyAction
 		var equalToken = new Token(new Source("=")) { kind = Token.Kind.EqualOperator, last = 1 };
 
 		var ptrToken = new Token { kind = Token.Kind.MultiplyOperator };
-		var ptrTypeMarks = new TypeMark[] { new TypeMark(ptrToken, null) };
+		var ptrTypeMarks = new TypeMarks(null, [new TypeMark(ptrToken, null)]);
 
 		// Inject generated "all type" into module.
 		// TODO: Inject into `Ez` module instead.
@@ -765,7 +773,7 @@ public class AllAction : KeyAction
 			varKeyToken,
 			null,
 			listToken,
-			new TypeName(allStructToken, null, null, ptrTypeMarks),
+			new TypeName(allStructToken, null, ptrTypeMarks),
 			null, null, null
 		);
 
@@ -777,7 +785,7 @@ public class AllAction : KeyAction
 			varKeyToken,
 			null,
 			countToken,
-			new TypeName(intTypeToken, null, null, null),
+			new TypeName(intTypeToken, null, null),
 			null, null, null
 		);
 
@@ -789,7 +797,7 @@ public class AllAction : KeyAction
 			varKeyToken,
 			meToken,
 			entityCountToken,
-			new TypeName(intTypeToken, null, null, ptrTypeMarks),
+			new TypeName(intTypeToken, null, ptrTypeMarks),
 			null, null, null
 		);
 
@@ -805,7 +813,7 @@ public class AllAction : KeyAction
 			//	continue; // Don't generate variable for entity type params.
 			//}
 
-			var paramTypeName = (param.typeNode as TypeName)!;
+			var paramTypeName = param.getTypeName()!;
 
 			var paramVarNameSource = new Source(param.getAspectsName());
 			var paramVarNameToken = new Token(paramVarNameSource)
@@ -821,7 +829,7 @@ public class AllAction : KeyAction
 				varKeyToken,
 				meToken,
 				paramVarNameToken,
-				new TypeName(paramTypeName.token, null, null, ptrTypeMarks), // <---------------- TODO: use `param.typeName!.token` in `injectPostResolve` instead!
+				new TypeName(paramTypeName.token, null, ptrTypeMarks), // <---------------- TODO: use `param.typeName!.token` in `injectPostResolve` instead!
 				null, null, null
 			);
 
@@ -867,7 +875,7 @@ public class AllAction : KeyAction
 			)
 		);
 
-		// Ez: `list = C.Lib.malloc(count * C.Lib.sizeOf(All))`
+		// Ez: `list = C.Lib.malloc(count * C.Lib.sizeof(All))`
 		setupFuncCode.addNode(
 			new Operator(
 				equalToken,
@@ -877,8 +885,8 @@ public class AllAction : KeyAction
 						dotToken,
 						new Operator(
 							dotToken,
-							new TypeName(cModuleToken, null, null, null),
-							new TypeName(libModuleToken, null, null, null)
+							new TypeName(cModuleToken, null, null),
+							new TypeName(libModuleToken, null, null)
 						),
 						new Name(mallocCallToken)
 					),
@@ -894,16 +902,16 @@ public class AllAction : KeyAction
 									dotToken,
 									new Operator(
 										dotToken,
-										new TypeName(cModuleToken, null, null, null),
-										new TypeName(libModuleToken, null, null, null)
+										new TypeName(cModuleToken, null, null),
+										new TypeName(libModuleToken, null, null)
 									),
-									new Name(sizeOfCallToken)
+									new Name(sizeofCallToken)
 								),
 								new Token { kind = Token.Kind.OpenParameter },
 								new Token { kind = Token.Kind.CloseParameter },
 								new Node[]
 								{
-									new TypeName(allStructToken, null, null, null)
+									new TypeName(allStructToken, null, null)
 								}
 							)
 						)
@@ -915,6 +923,8 @@ public class AllAction : KeyAction
 		for (int i = 0; i < entityDefs.Length; i++)
 		{
 			var entityDef = entityDefs[i];
+			var entityTypeName = entityDef.getTypeName();
+			if (entityTypeName == null) throw new Compiler.Error($"Failed to generate All action: Entity's type name is null - {entityDef.nameToken.toText()}");
 
 			var rowIndexString = i.ToString();
 			var rowIndexSource = new Source(rowIndexString);
@@ -939,7 +949,7 @@ public class AllAction : KeyAction
 				varKeyToken,
 				null,
 				rowVarToken,
-				new TypeName(allStructToken, null, null, ptrTypeMarks),
+				new TypeName(allStructToken, null, ptrTypeMarks),
 				null, null,
 				new Assignment(
 					equalToken,
@@ -965,7 +975,7 @@ public class AllAction : KeyAction
 					),
 					new Operator(
 						dotToken,
-						new TypeName(entityDef.typeName!.token, null, null, null),
+						entityTypeName,//new TypeName(entityTypeName.token, null, null),
 						new Name(entityCountToken)
 					)
 				)
@@ -1006,7 +1016,7 @@ public class AllAction : KeyAction
 						),
 						new Operator(
 							dotToken,
-							new TypeName(entityDef.typeName!.token, null, null, null),
+							entityTypeName,//new TypeName(entityTypeName.token, null, null),
 							new Name(entityVarToken)
 						)
 					)
@@ -1040,9 +1050,11 @@ public class AllAction : KeyAction
 			foreach (var param in this.parameters)
 			{
 				var hasParam = false;
+				var paramTypeDef = param.getTypeDefine();
 				foreach (var entityVarDef in entityCode.varDefines)
 				{
-					if (param.typeDefine == entityVarDef.typeDefine)
+					var entityVarTypeDef = entityVarDef.getTypeDefine();
+					if (entityVarTypeDef == paramTypeDef)
 					{
 						hasParam = true;
 						break;
@@ -1077,9 +1089,11 @@ public class AllAction : KeyAction
 			throw new Compiler.Error("Entity define must have variable definitions.");
 		}
 
+		var paramTypeDef = parameter.getTypeDefine();
 		foreach (var varDef in entityCode.varDefines)
 		{
-			if (varDef.typeDefine == parameter.typeDefine)
+			var varTypeDef = varDef.getTypeDefine();
+			if (varTypeDef == paramTypeDef)
 			{
 				return varDef; // TODO: Check for `me` here.
 			}
@@ -1103,7 +1117,8 @@ public class AllAction : KeyAction
 		var memberCount = 0;
 		foreach (var varDef in allCode.varDefines)
 		{
-			if (varDef.typeDefine!.keyToken.kind == Token.Kind.AspectKeyword)
+			var varTypeDef = varDef.getTypeDefine()!;
+			if (varTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
 			{
 				memberCount++;
 			}
@@ -1135,7 +1150,8 @@ public class AllAction : KeyAction
 
 	private static bool isParamEntityOrAspect(Parameter param)
 	{
-		switch (param.typeDefine!.keyToken.kind)
+		var paramTypeDef = param.getTypeDefine()!;
+		switch (paramTypeDef.keyToken.kind)
 		{
 			//case Token.Kind.EntityKeyword:
 			case Token.Kind.AspectKeyword:

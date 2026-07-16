@@ -1,29 +1,38 @@
-# TODO: Remove these after C type aliases.
-#use @extern("stdlib.h") # NOTE: Needed  because `object` injects `malloc` currently. TOOD: Replace injection.
+# TODO: Remove these after C type aliases works.
+#use @extern("stdlib.h")
 use @extern("stdint.h")
 
-struct Bool @extern("char") # TODO: Alias of `C.Char`
+struct Pointer @extern("void*")
 
-struct Byte    @numeric @extern("uint8_t") # TODO: Alias of `Ez.UInt8`
-struct Int     @numeric @extern("int32_t") # TODO: Alias of `Ez.Int32`
-struct Integer @numeric @extern("int64_t") # TODO: Alias of `Ez.Int64`
+struct Bool    = C.Char
+struct Count   = C.Size
 
-struct Int8    @numeric @extern("int8_t" ) # TODO: Alias of `C.Ints.Int8`
-struct Int16   @numeric @extern("int16_t") # TODO: Alias of `C.Ints.Int16`
-struct Int32   @numeric @extern("int32_t") # TODO: Alias of `C.Ints.Int32`
-struct Int64   @numeric @extern("int64_t") # TODO: Alias of `C.Ints.Int64`
+struct Byte    = C.Ints.Int8
+struct Int     = C.Ints.Int32
+struct Integer = C.Ints.Int64
 
-struct UInt8   @numeric @extern("uint8_t"  ) # TODO: Alias of `C.Ints.UInt8`
-struct UInt16  @numeric @extern("uint16_t" ) # TODO: Alias of `C.Ints.UInt8`
-struct UInt32  @numeric @extern("uint32_t" ) # TODO: Alias of `C.Ints.UInt8`
-struct UInt64  @numeric @extern("uint64_t" ) # TODO: Alias of `C.Ints.UInt8`
-struct UIntPtr @numeric @extern("uintptr_t") # TODO: Alias of `C.Ints.UIntPtr`
+struct Int8    = C.Ints.Int8
+struct Int16   = C.Ints.Int16
+struct Int32   = C.Ints.Int32
+struct Int64   = C.Ints.Int64
 
-struct Num    @numeric @extern("float" ) # TODO: Alias of `C.Float`
-struct Number @numeric @extern("double") # TODO: Alias of `C.Double`
+struct UInt8   = C.Ints.UInt8
+struct UInt16  = C.Ints.UInt16
+struct UInt32  = C.Ints.UInt32
+struct UInt64  = C.Ints.UInt64
+struct UIntPtr = C.Ints.UIntPtr
 
-struct Char @extern("char") # TODO: Alias of `C.Char`? Unicode?
-object Text @extern("char") # TODO: Make actual `Text` object type.
+struct Num     = C.Float
+struct Number  = C.Double
+
+struct Char = C.Char # TODO: Don't just alias C and handle unicode?
+object Text @extern("char") # TODO: Make actual `Text` object type..
+#object Text
+#{
+#	var me.count Count
+#	var me.characters[] Char
+#	init(str const Char*) { ... }
+#}
 
 # ---
 
@@ -32,8 +41,8 @@ object Text @extern("char") # TODO: Make actual `Text` object type.
 
 object List#[Item]
 {
-	var me.count C.Size
-	var me.capacity C.Size
+	var me.count Count
+	var me.capacity Count
 	#var me.items[] Item
 }
 

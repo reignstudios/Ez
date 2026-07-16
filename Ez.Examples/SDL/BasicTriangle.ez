@@ -147,7 +147,7 @@ func setupGraphics(context Context*) Bool
 
 	# Create the pipelines.
 	var pipelineColorTargetCount = 1
-	var pipelineTargetDescs SDL.GPUColorTargetDescription* = SDL.malloc(pipelineColorTargetCount * C.sizeOf(SDL.GPUColorTargetDescription))
+	var pipelineTargetDescs SDL.GPUColorTargetDescription* = SDL.malloc(pipelineColorTargetCount * C.sizeof(SDL.GPUColorTargetDescription))
 	pipelineTargetDescs[0] = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(context.device, context.window))
 
 	var pipelineDepthState = SDL.GPUDepthStencilState(SDL.GPUCompareOp.INVALID, false, false, false)

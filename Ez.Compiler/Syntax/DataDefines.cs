@@ -2,7 +2,6 @@
 
 public abstract class DataDefine : NamedDefine
 {
-	public Node? typeNode;
 	public Assignment? assignment;
 
 	public DataDefine(
@@ -22,21 +21,15 @@ public abstract class DataDefine : NamedDefine
 		meToken,
 		nameToken,
 		genericTokens,
+		typeNode,
 		attributes)
 	{
-		this.typeNode = typeNode;
 		this.assignment = assignment;
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
-		if (this.typeNode != null)
-		{
-			this.typeNode.resolveStructure(ownModule, ownScope, null);
-
-			this.typeName = this.typeNode.getTypeName();
-			this.typeDefine = this.typeName!.getTypeDefine();
-		}
+		base.resolveStructure(ownModule, ownScope, context);
 
 		if (this.assignment != null)
 		{
@@ -46,10 +39,7 @@ public abstract class DataDefine : NamedDefine
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
-		if (this.typeNode != null)
-		{
-			this.typeNode.resolveStatements(ownModule, ownScope, null, caller);
-		}
+		base.resolveStatements(ownModule, ownScope, context, caller);
 
 		if (this.assignment != null)
 		{

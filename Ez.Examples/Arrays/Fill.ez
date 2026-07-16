@@ -1,7 +1,7 @@
 func main()
 {
 	var count Int = 16
-	var size C.Size = C.sizeOf(Int) * count
+	var size C.Size = C.sizeof(Int) * count
 	var data Int* = C.Lib.malloc(size)
 
 	# Write

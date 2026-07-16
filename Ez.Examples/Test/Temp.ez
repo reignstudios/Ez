@@ -83,6 +83,15 @@ struct Vec
 # 	func me.blah() { me.stuff() }
 # }
 
+struct AA {
+	var me.aaa Int
+	init(aaa Int) { me.aaa = aaa }
+	func me.stuff() { IO.write("A.aaa = %i\n", me.aaa) }
+}
+
+struct BB = AA
+struct CC = BB
+
 func main()
 {
 	var k = Kind.normal
@@ -97,12 +106,21 @@ func main()
 	Foo.barfoo()
 	Weapon.test()
 	
-	# Struct inheritance -- TODO: Make struct functions pass by * except operators?
-	#var aa = A(33)
-	#var bb = B(44, 55)
-	#aa.stuff()
-	#bb.blah()
+	# # Struct inheritance -- TODO: Make struct functions pass by * except operators?
+	# var aa = A(33)
+	# var bb = B(44, 55)
+	# aa.stuff()
+	# bb.blah()
+	
+	# Struct alias test.
+	var aa AA = AA(1337)
+	var bb BB = AA(7331) # <----- ERROR: Need to be able to use `B()` here as constructor alias.
+	var cc CC = AA(3333) # <----- ERROR: Need to be able to use `C()` here as constructor alias.
+	aa.stuff()
+	bb.stuff()
+	cc.stuff()
 
+	# Test pointer output.
 	var z Num = 99
 	var o Num* = z
 	var n Num = w + o

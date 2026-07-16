@@ -87,12 +87,16 @@ public abstract class Node
 			}
 
 			// Variables and Parameters.
-			var typeName = name.getTypeName();
-			if (typeName == null) throw new Compiler.Error($"Failed to get Name define's scope: TypeName is null - {name.token.toError()}");
-			if (typeName.define is not KeyDefine keyTypedDefine) throw new Compiler.Error($"Failed to get Name define's scope: TypeName define is not KeyDefine - {name.token.toError()}");
+			var typeDefine = name.getTypeDefine();
+			if (typeDefine == null) throw new Compiler.Error($"Failed to get Name define's scope: TypeDefine is null - {name.token.toError()}");
+			if (typeDefine is not KeyDefine keyTypedDefine) throw new Compiler.Error($"Failed to get Name define's scope: TypeDefine is not KeyDefine - {name.token.toError()}");
+			//var typeName = name.getTypeName();
+			//if (typeName == null) throw new Compiler.Error($"Failed to get Name define's scope: TypeName is null - {name.token.toError()}");
+			//if (typeName.define is not KeyDefine keyTypedDefine) throw new Compiler.Error($"Failed to get Name define's scope: TypeName define is not KeyDefine - {name.token.toError()}");
 
 			if (keyTypedDefine.definition is EnumScope keyTypedEnumScope) return keyTypedEnumScope;
 			if (keyTypedDefine.definition is CodeScope keyTypedCodeScope) return keyTypedCodeScope;
+			if (keyTypedDefine.definition is Assignment keyTypedAssign) return keyTypedAssign.node.findScope();
 
 			throw new Compiler.Error($"Failed to get Name define's scope: TypeName define has no Scope - {name.token.toError()}");
 		}
@@ -107,8 +111,9 @@ public abstract class Node
 
 		if (this is DataDefine dataDef)
 		{
-			if (dataDef.typeDefine!.definition is EnumScope typeEnumScope) return typeEnumScope;
-			if (dataDef.typeDefine!.definition is CodeScope typeCodeScope) return typeCodeScope;
+			var dataTypeDef = dataDef.getTypeDefine()!;
+			if (dataTypeDef.definition is EnumScope typeEnumScope) return typeEnumScope;
+			if (dataTypeDef.definition is CodeScope typeCodeScope) return typeCodeScope;
 
 			throw new Compiler.Error("Failed to find node scope - TypeDefine's definition is not a Scope.");
 		}
@@ -120,7 +125,8 @@ public abstract class Node
 				return oper.nodeB.findScope();
 			}
 
-			return oper.funcDefine!.typeDefine!.findScope();
+			var operFuncTypeDef = oper.funcDefine!.getTypeDefine()!;
+			return operFuncTypeDef.findScope();
 		}
 
 		if (this is Bracket bracket) { return bracket.node.findScope(); }

@@ -164,6 +164,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		foreach (var usedType in module.usedTypeDefines)
 		{
 			if (usedType.define.isEnum()) continue; // Skip enums.
+			if (usedType.define.isAlias()) continue; // Skip aliases.
 			if (usedType.define.hasAttribute<ExternAttribute>()) continue; // Skip externs.
 
 			if (!hasUsedTypes)
@@ -194,6 +195,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			// Write struct definitions.
 			foreach (var usedType in module.usedTypeDefines)
 			{
+				if (usedType.define.isAlias()) continue; // Skip aliases.
 				if (usedType.define.hasAttribute<ExternAttribute>()) continue; // Skip externs.
 
 				if (usedType.generics == null)
@@ -438,7 +440,9 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 	public override void writeTypeDefine(StreamWriter writer, TypeDefine typeDefine, int tabCount)
 	{
 		writer.WriteLine();
-		this.writeComment(writer, typeDefine.baseDefine == null ? $"{typeDefine.nameToken.toText()} of NONE" : $"{typeDefine.nameToken.toText()} of {typeDefine.baseDefine.nameToken.toText()}", 0);
+
+		var typeBaseDefine = typeDefine.getBaseDefine();
+		this.writeComment(writer, (typeBaseDefine == null) ? $"{typeDefine.nameToken.toText()} of NONE" : $"{typeDefine.nameToken.toText()} of {typeBaseDefine.nameToken.toText()}", 0);
 
 		if (typeDefine.definition is EnumScope enumScope)
 		{
@@ -482,16 +486,17 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		tabCount++;
 
 		// Write members of base type.
-		if (typeDef.baseDefine != null)
+		var typeBaseDefine = typeDef.getBaseDefine();
+		if (typeBaseDefine != null)
 		{
-			if (typeDef.baseDefine.definition is not CodeScope baseScope)
+			if (typeBaseDefine.definition is not CodeScope typeBaseScope)
 			{
 				throw new Compiler.Error($"Failed to write TypeDefine's base has no code");
 			}
 
-			if (baseScope.varDefines != null)
+			if (typeBaseScope.varDefines != null)
 			{
-				foreach (var varDefine in baseScope.varDefines)
+				foreach (var varDefine in typeBaseScope.varDefines)
 				{
 					if (varDefine.meToken == null) continue;
 					this.writeTypeDefineMemberVar(writer, varDefine, tabCount);
@@ -542,11 +547,11 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 			for (int i = 0; i < funcDef.parameters.Length; ++i)
 			{
-				var paramType = funcDef.parameters[i].typeDefine;
-				if (paramType != null)
+				var paramTypeDef = funcDef.parameters[i].getTypeDefine();
+				if (paramTypeDef != null)
 				{
 					writer.Write("_");
-					this.writePath(writer, paramType, null);
+					this.writePath(writer, paramTypeDef, null);
 				}
 			}
 		}
@@ -561,8 +566,9 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		if (!funcDef.isUsedByOtherModules) writer.Write("static ");
 
 		// Type
-		if (funcDef.typeName != null) this.writeTypeName(writer, funcDef.typeName, DefineContext.Function);
-		else writer.Write("void");
+		var funcTypeName = funcDef.getTypeName();
+		if (funcTypeName == null) writer.Write("void");
+		else this.writeTypeName(writer, funcTypeName, DefineContext.Function);
 
 		// Name
 		writer.Write(' ');
@@ -738,9 +744,10 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeVarDefine(StreamWriter writer, VarDefine varDef, DefineContext context, int tabCount)
 	{
-		if (varDef.typeName == null) throw new Compiler.Error($"VarDefine's TypeName is null: {varDef.nameToken.toError()}");
+		var varTypeName = varDef.getTypeName();
+		if (varTypeName == null) throw new Compiler.Error($"VarDefine's TypeName is null: {varDef.nameToken.toError()}");
 
-		this.writeTypeName(writer, varDef.typeName, context);
+		this.writeTypeName(writer, varTypeName, context);
 		writer.Write(' ');
 
 		if (varDef.nameToken.kind == Token.Kind.MeKeyword)
@@ -773,9 +780,10 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeParameter(StreamWriter writer, Parameter parameter)
 	{
-		if (parameter.typeName == null) throw new Compiler.Error($"Parameter's TypeName is null: {parameter.nameToken.toError()}");
+		var paramTypeName = parameter.getTypeName();
+		if (paramTypeName == null) throw new Compiler.Error($"Parameter's TypeName is null: {parameter.nameToken.toError()}");
 
-		this.writeTypeName(writer, parameter.typeName, DefineContext.Parameter);
+		this.writeTypeName(writer, paramTypeName, DefineContext.Parameter);
 		writer.Write(' ');
 
 		writer.Write('_');
@@ -868,7 +876,11 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeTypeName(StreamWriter writer, TypeName typeName, DefineContext context)
 	{
-		this.writeName(writer, typeName);
+		var typeDefine = typeName.getTypeDefine(); // Get the actual type define (ie, handle aliases).
+		if (typeDefine == null) throw new Compiler.Error($"TypeName's type define is null: {typeName.token.toError()}");
+
+		this.writeName(writer, typeDefine.name!);
+		//this.writeName(writer, typeName);
 
 		if (typeName.genericArgs != null)
 		{
@@ -889,15 +901,12 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 		if (context != DefineContext.Generic)
 		{
-			var typeDefine = typeName.typeDefine;
-			if (typeDefine != null)
-			{
-				if (typeDefine.isPointer(context)) writer.Write('*');
-			}
+			if (typeDefine.isPointer(context)) writer.Write('*');
 
-			if (typeName.typeMarks != null)
+			var typeMarks = typeName.typeMarks;
+			if (typeMarks != null && typeMarks.marks != null)
 			{
-				foreach (var typeMark in typeName.typeMarks)
+				foreach (var typeMark in typeMarks.marks)
 				{
 					if (typeMark.pointerToken != null) writer.Write('*');
 				}

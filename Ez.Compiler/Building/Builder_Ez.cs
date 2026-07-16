@@ -156,11 +156,12 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		}
 		writer.Write(')');
 
-		if (funcDef.typeName != null)
+		var funcTypeName = funcDef.getTypeName();
+		if (funcTypeName != null)
 		{
 			writer.Write(' ');
 			//writer.Write(": ");
-			this.writeTypeName(writer, funcDef.typeName, DefineContext.Function);
+			this.writeTypeName(writer, funcTypeName, DefineContext.Function);
 		}
 
 		if (funcDef.definition != null)
@@ -184,7 +185,9 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 		writer.Write(' ');
 		//writer.Write(": ");
-		this.writeTypeName(writer, varDef.typeName!, context);
+
+		var varTypeName = varDef.getTypeName()!;
+		this.writeTypeName(writer, varTypeName, context);
 
 		if (varDef.assignment != null)
 		{
@@ -198,7 +201,9 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 		writer.Write(' ');
 		//writer.Write(": ");
-		this.writeTypeName(writer, parameter.typeName!, DefineContext.Parameter);
+
+		var paramTypeName = parameter.getTypeName()!;
+		this.writeTypeName(writer, paramTypeName, DefineContext.Parameter);
 	}
 
 	public override void writeParentheses(StreamWriter writer, Parentheses parentheses, DefineContext context)

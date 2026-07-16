@@ -2,8 +2,8 @@
 
 public class TypeDefine : KeyDefine
 {
-	public Node? baseNode;
-	public TypeDefine? baseDefine;
+	public TypeName? name;
+	private TypeDefine? aliasTypeDefine;
 
 	public bool isNumeric;
 
@@ -15,7 +15,7 @@ public class TypeDefine : KeyDefine
 		Token? meToken,
 		Token nameToken,
 		Token[]? genericTokens,
-		Node? baseNode,
+		Node? typeNode,
 		Attribute[]? attributes
 	) : base(
 		ownModule,
@@ -25,17 +25,17 @@ public class TypeDefine : KeyDefine
 		meToken,
 		nameToken,
 		genericTokens,
+		typeNode,
 		attributes
-	)
-	{
+	) {
 		// Create a new TypeName associated with TypeDefine.
-		this.typeName = new TypeName(nameToken, null, null, null); // TODO: How to handle generics?
-		this.typeName.define = this;
-		this.typeName.typeDefine = this;
-		this.typeDefine = this;
+		this.name = new TypeName(nameToken, null, null); // TODO: How to handle generics?
+		this.name.define = this;
+		this.name.typeDefine = this;
+		//this.typeDefine = this;
 
-		// Assign base type token.
-		this.baseNode = baseNode;
+		//// Assign base type token.
+		//this.baseNode = baseNode;
 
 		// Flag as numeric if marked.
 		if (this.hasAttribute<NumericAttribute>())
@@ -62,13 +62,13 @@ public class TypeDefine : KeyDefine
 				var indexTypeNameToken = Compiler.literalType_Int!.nameToken;
 
 				// Inject `entityIndex` as member variable.
-				codeDef.injectVarDefine("entityIndex", indexTypeNameToken, null, null, this.ownModule, this, false);
+				codeDef.injectVarDefine("entityIndex", indexTypeNameToken, null, this.ownModule, this, false);
 
 				// Inject `entityArray` and `entityCount` as global variables.
 				var ptrToken = new Token(nameToken.source) { kind = Token.Kind.MultiplyOperator };
-				var ptrMarks = new TypeMark[] { new TypeMark(ptrToken, null) };
-				codeDef.injectVarDefine("entityArray", this.nameToken, null, ptrMarks, this.ownModule, this, true);
-				codeDef.injectVarDefine("entityCount", sizeTypeNameToken, null, null, this.ownModule, this, true);
+				var ptrMarks = new TypeMarks(null, [new TypeMark(ptrToken, null)]);
+				codeDef.injectVarDefine("entityArray", this.nameToken, ptrMarks, this.ownModule, this, true);
+				codeDef.injectVarDefine("entityCount", sizeTypeNameToken, null, this.ownModule, this, true);
 			}
 		}
 
@@ -88,14 +88,15 @@ public class TypeDefine : KeyDefine
 					// This list is where the actual `aspect` instance will be allocated.
 					foreach (var varDef in codeDef.varDefines)
 					{
-						if (varDef.typeDefine == null) continue;
-						if (varDef.typeDefine.keyToken.kind == Token.Kind.AspectKeyword)
+						var varTypeDef = varDef.getTypeDefine();
+						if (varTypeDef == null) continue;
+						if (varTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
 						{
 							//var ptrToken = new Token(nameToken.source, Token.Kind.MultiplyOperator);
 							//var typeMarks = new TypeMark[] { new TypeMark(ptrToken, null) };
 
 							var aspectsVarName = varDef.getAspectsName();
-							var aspectsVarDef = codeDef.injectVarDefine(aspectsVarName, varDef.typeDefine.nameToken, null, null, this.ownModule, this, true);
+							var aspectsVarDef = codeDef.injectVarDefine(aspectsVarName, varTypeDef.nameToken, null, this.ownModule, this, true);
 							aspectsVarDef.resolveStructure(this.ownModule, codeDef, null);
 						}
 					}
@@ -106,21 +107,27 @@ public class TypeDefine : KeyDefine
 		base.injectPostResolve(ownModule, ownScope, context);
 	}
 
-	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
-		if (this.baseNode != null)
+		base.resolveStructure(ownModule, ownScope, context);
+
+		// Handle type aliases.
+		if (this.definition is Assignment assignDef)
 		{
-			this.baseNode.resolveStructure(ownModule, ownScope, null);
+			this.aliasTypeDefine = assignDef.node.getTypeDefine();
+			if (this.aliasTypeDefine == null) throw new Compiler.Error($"Failed to resolve type alias: Assignment is not a TypeDefine {this.nameToken.toText()}");
 
-			var baseName = this.baseNode.getTypeName();
-			this.baseDefine = baseName!.getTypeDefine();
+			//throw new Compiler.Error($"----> {this.assignTypeDefine.nameToken.toText()}");
 		}
-
-		base.resolveStatements(ownModule, ownScope, context, caller);
 	}
 
-	//public override TypeName? getTypeName() { return this.typeName; }
-	public override TypeDefine? getTypeDefine() { return this; } // Override NamedDefine's function to get this Type directly!
+	public bool isAlias() { return this.definition is Assignment; }
+
+	//public override TypeName? getTypeName() { return this.name; }
+	//public override TypeDefine? getTypeDefine() { return this; } // Override NamedDefine's function to get this Type directly!
+	public override TypeName? getTypeName() { return (this.aliasTypeDefine != null) ? this.aliasTypeDefine.getTypeName() : this.name; }
+	public override TypeDefine? getTypeDefine() { return (this.aliasTypeDefine != null) ? this.aliasTypeDefine.getTypeDefine() : this; }
+	public TypeDefine? getBaseDefine() { return this.typeDefine; }
 	
 	public bool isEnum()
 	{

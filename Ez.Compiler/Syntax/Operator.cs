@@ -135,15 +135,15 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 
 			if (isMathOp)
 			{
-				var nodeATypeDef = this.nodeA.getTypeDefine();
-				if (nodeATypeDef == null) throw new Compiler.Error($"Failed to resolve operator: Node A has no type definition - {token.toError()}");
+				var nodeATypeDef = this.nodeA.getTypeDefine()!.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
+				if (nodeATypeDef == null) throw new Compiler.Error($"Node A has no type definition - {token.toError()}");
 				
-				var nodeBTypeDef = this.nodeB.getTypeDefine();
-				if (nodeBTypeDef == null) throw new Compiler.Error($"Failed to resolve operator: Node B has no type definition - {token.toError()}");
+				var nodeBTypeDef = this.nodeB.getTypeDefine()!.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
+				if (nodeBTypeDef == null) throw new Compiler.Error($"Node B has no type definition - {token.toError()}");
 				
 				if (nodeATypeDef.isNumeric)
 				{
-					if (!nodeBTypeDef.isNumeric) throw new Compiler.Error($"Failed to resolve operator: Node A is numeric but B is not - {token.toError()}");
+					if (!nodeBTypeDef.isNumeric) throw new Compiler.Error($"Node A is numeric but B is not - {token.toError()}");
 				}
 				else
 				{
@@ -152,8 +152,8 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 					if (nodeAScope != null)
 					{
 						var operDefine = nodeAScope.findOperatorFuncDefine(this.token, nodeATypeDef, nodeBTypeDef);
-						if (operDefine == null) throw new Compiler.Error($"Failed to find operator function: Define is null - {token.toError()}");
-						if (operDefine is not FuncDefine) throw new Compiler.Error($"Failed to find operator function: Define isn't function - {token.toError()}");
+						if (operDefine == null) throw new Compiler.Error($"Define is null - {token.toError()}");
+						if (operDefine is not FuncDefine) throw new Compiler.Error($"Define isn't function - {token.toError()}");
 
 						this.funcDefine = operDefine;
 						ownModule!.addUsedFuncDefine(this.funcDefine);

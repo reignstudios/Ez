@@ -94,7 +94,7 @@ public class CodeScope : Scope
 
 	// ---
 
-	public VarDefine injectVarDefine(string name, Token typeNameToken, Token? optionToken, TypeMark[]? typeMarks, Module ownModule, KeyDefine ownDefine, bool isGlobal)
+	public VarDefine injectVarDefine(string name, Token typeNameToken, TypeMarks? typeMarks, Module ownModule, KeyDefine ownDefine, bool isGlobal)
 	{
 		// TODO: Ensure name string is LowerCase!
 
@@ -108,7 +108,7 @@ public class CodeScope : Scope
 			last = name.Length // Need to set last so we can output name.
 		};
 
-		var typeNode = new TypeName(typeNameToken, null, optionToken, typeMarks);
+		var typeNode = new TypeName(typeNameToken, null, typeMarks);
 		var varDefine = new VarDefine(ownModule, ownDefine, this, keyToken, (isGlobal ? null : meToken), nameToken, typeNode, null, null, null);
 		this.addNode(varDefine);
 
@@ -390,10 +390,14 @@ public class CodeScope : Scope
 		}
 
 		// Look through base type.
-		if (this.owner is TypeDefine typeDef && typeDef.baseDefine != null && typeDef.baseDefine.definition is CodeScope baseScope)
+		if (this.owner is TypeDefine typeDef)
 		{
-			var result = baseScope.findNameDefine(nameToken, false, caller);
-			if (result != null) return result;
+			var typeBaseDef = typeDef.getBaseDefine();
+			if (typeBaseDef != null && typeBaseDef.definition is CodeScope typeBaseScope)
+			{
+				var result = typeBaseScope.findNameDefine(nameToken, false, caller);
+				if (result != null) return result;
+			}
 		}
 
 		// Recurse upward if not found here.

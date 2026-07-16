@@ -61,8 +61,10 @@ public abstract class NamedDefine : AttributedNode
 	public Token nameToken;
 	public Generics generics;
 
-	public TypeName? typeName;
-	public TypeDefine? typeDefine;
+	protected Node? typeNode;
+	protected TypeName? typeName;
+	//protected TypeMarks? typeMarks; // TODO: This will be used for implied type-names but explicit marks. Eg: `var foo* = ...`, `var bar? = ...`, etc.
+	protected TypeDefine? typeDefine;
 
 	public NamedDefine(
 		Module? ownModule,
@@ -71,6 +73,7 @@ public abstract class NamedDefine : AttributedNode
 		Token? meToken,
 		Token nameToken,
 		Token[]? genericTokens,
+		Node? typeNode,
 		Attribute[]? attributes
 	) : base(
 		ownModule,
@@ -81,6 +84,8 @@ public abstract class NamedDefine : AttributedNode
 		this.meToken = meToken;
 		this.nameToken = nameToken;
 		this.generics.tokens = genericTokens;
+
+		this.typeNode = typeNode;
 	}
 
 	public bool isLocal() { return this.ownDefine is FuncDefine; }
@@ -95,8 +100,26 @@ public abstract class NamedDefine : AttributedNode
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
 		if (this.typeName != null) return this.typeName.getPointerDepth(context, depth);
-		if (this.typeDefine != null) return this.typeDefine.getPointerDepth(context, depth);
+		//if (this.typeDefine != null) return this.typeDefine.getPointerDepth(context, depth);
 		return depth;
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{
+		if (this.typeNode != null)
+		{
+			this.typeNode.resolveStructure(ownModule, ownScope, null);
+			this.typeName = this.typeNode.getTypeName();
+			this.typeDefine = this.typeName!.getTypeDefine();
+		}
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		if (this.typeNode != null)
+		{
+			this.typeNode.resolveStatements(ownModule, ownScope, null, caller);
+		}
 	}
 
 	//public bool isPointerParameter()
@@ -231,6 +254,7 @@ public abstract class KeyDefine : NamedDefine
 		Token? meToken,
 		Token nameToken,
 		Token[]? genericTokens,
+		Node? typeNode,
 		Attribute[]? attributes
 	) : base(
 		ownModule,
@@ -239,6 +263,7 @@ public abstract class KeyDefine : NamedDefine
 		meToken,
 		nameToken,
 		genericTokens,
+		typeNode,
 		attributes
 	) {
 		this.keyToken = keyToken;
@@ -258,13 +283,15 @@ public abstract class KeyDefine : NamedDefine
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
-		//base.resolveStructure(ownModule, scope);
+		base.resolveStructure(ownModule, ownScope, context);
+
 		this.definition?.resolveStructure(ownModule, ownScope);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
-		//base.resolveStatements(ownModule, scope, null);
+		base.resolveStatements(ownModule, ownScope, context, caller);
+
 		this.definition?.resolveStatements(ownModule, ownScope);
 	}
 
@@ -310,13 +337,13 @@ public abstract class KeyDefine : NamedDefine
 
 	public FuncDefine findFuncDefine(Call call, bool isInit = false)
 	{
-		if (this.definition is CodeScope defScope && defScope.funcDefines != null)
+		if (this.definition is not CodeScope defScope) throw new Compiler.Error($"Definition is not CodeScope: {nameToken.toText()}");
+		if (defScope.funcDefines == null) throw new Compiler.Error($"Definition scope has no functions: {nameToken.toText()}");
+
+		foreach (var funcDefine in defScope.funcDefines)
 		{
-			foreach (var funcDefine in defScope.funcDefines)
-			{
-				if (isInit && funcDefine.keyToken.kind != Token.Kind.InitKeyword) continue;
-				if (funcDefine.hasMatchingParameters(call)) return funcDefine;
-			}
+			if (isInit && funcDefine.keyToken.kind != Token.Kind.InitKeyword) continue;
+			if (funcDefine.hasMatchingParameters(call)) return funcDefine;
 		}
 
 		throw new Compiler.Error($"Failed to find FuncDefine of Call {call.openToken.toError()}");

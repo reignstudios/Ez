@@ -40,9 +40,9 @@ struct LDouble @numeric @extern("long double")
 
 # NOTE: Currently these work because `Void` matches ANYTHING.
 # TODO: In the future these need to take in a `Type` kind explicitly.
-func sizeOf(type Void) Size @extern("sizeof")
-func alignOf(type Void) Size @extern("alignof") # TODO: Make `@alignAs(...)` operator.
-func offsetOf(type Void, memberDesignator Int) Size @extern("offsetof")
+func sizeof(type Void) Size @extern("sizeof")
+func alignof(type Void) Size @extern("alignof") # TODO: Make `@alignAs(...)` operator.
+func offsetof(type Void, memberDesignator Int) Size @extern("offsetof")
 
 # HACK: Use this to cast anything to a `Void*` until a `cast` operation is written.
 func toVoidPtr(ptr C.Void) C.Void* @extern("(void*)")
