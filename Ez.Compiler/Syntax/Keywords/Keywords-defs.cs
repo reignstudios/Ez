@@ -61,6 +61,7 @@ public abstract class NamedDefine : AttributedNode
 	public Token nameToken;
 	public Generics generics;
 
+	internal Node nameNode;
 	protected Node? typeNode;
 	protected TypeName? typeName;
 	//protected TypeMarks? typeMarks; // TODO: This will be used for implied type-names but explicit marks. Eg: `var foo* = ...`, `var bar? = ...`, etc.
@@ -85,6 +86,7 @@ public abstract class NamedDefine : AttributedNode
 		this.nameToken = nameToken;
 		this.generics.tokens = genericTokens;
 
+		this.nameNode = new Name(this.nameToken);
 		this.typeNode = typeNode;
 	}
 
@@ -297,6 +299,17 @@ public abstract class KeyDefine : NamedDefine
 
 	public void setDefinition(Definition? definition)
 	{
+		if (definition == null)
+		{
+			// Allocate a empty scope to generated syntax can be injected anywhere.
+			definition = new LocalScope()
+			{
+				openToken = Token.OpenBrace,
+				closeToken = Token.CloseBrace,
+				nodes = new Node[] { }
+			};
+		}
+
 		this.definition = definition;
 
 		if (definition is CodeScope defScope)

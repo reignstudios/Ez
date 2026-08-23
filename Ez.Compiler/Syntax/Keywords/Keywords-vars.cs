@@ -62,6 +62,18 @@ public abstract class DataDefine : NamedDefine
 
 	public override bool hasMemoryAddress() { return true; }
 
+	public bool isAspect()
+	{
+		if (this.typeDefine == null) throw new Compiler.Error("DataDefine must have typeDefine to check if Aspect.");
+		return this.typeDefine.isAspect();
+	}
+
+	public bool isOptional()
+	{
+		if (this.typeName == null) throw new Compiler.Error("DataDefine must have TypeName to check if Optional.");
+		return this.typeName.isOptional();
+	}
+
 	public string getAspectsName()
 	{
 		return this.nameToken.toText() + "Aspects";

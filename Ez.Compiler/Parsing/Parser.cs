@@ -21,7 +21,7 @@ public struct Parser
 	}
 
 	#region Reading
-	public void readNextToken()
+	public void readNextToken(bool isDefinition = false)
 	{
 		if (string.IsNullOrWhiteSpace(source.text))
 		{
@@ -47,7 +47,7 @@ public struct Parser
 			else if (Lexer.inCharacterSet(currentChar, Lexer.NumberStartChars)) this.readNumberLiteral();
 			else if (Lexer.inCharacterSet(currentChar, Lexer.TextLiteralChars)) this.readTextLiteral(currentChar);
 			else if (Lexer.inCharacterSet(currentChar, Lexer.OperatorChars)) this.readOperator(currentChar);
-			else if (Lexer.inCharacterSet(currentChar, Lexer.LowerCaseWordChars)) this.readLowerCaseWord();
+			else if (Lexer.inCharacterSet(currentChar, Lexer.LowerCaseWordChars)) this.readLowerCaseWord(isDefinition);
 			else if (Lexer.inCharacterSet(currentChar, Lexer.UpperCaseWordChars)) this.readUpperCaseWord();
 			else if (Lexer.inCharacterSet(currentChar, Lexer.ScopeChars)) this.readScope(currentChar);
 			else throw new Compiler.Error($"Unknown character on line {this.line}: `{this.source.text[this.index]}`");
@@ -394,7 +394,7 @@ public struct Parser
 		this.token.index--; // Decrement to include open quote (skipped above).
 	}
 
-	private void readLowerCaseWord()
+	private void readLowerCaseWord(bool isDefinition = false)
 	{
 		this.readWhile(Lexer.WordChars);
 
@@ -408,6 +408,14 @@ public struct Parser
 		//var word = this.source.getTokenSpan(this.token);
 
 		if (this.token.isText(Lexer.meKeyword)) this.token.kind = Token.Kind.MeKeyword;
+
+		else if (isDefinition)
+		{
+			// If definition, we assume lower-case word to prevent keyword conflict.
+			// NOTE: The `me` keyword is excempt from this and can never conflict with names.
+			this.token.kind = Token.Kind.LowerCaseWord;
+			return;
+		}
 
 		else if (this.token.isText(Lexer.useKeyword)) this.token.kind = Token.Kind.UseKeyword;
 		else if (this.token.isText(Lexer.defKeyword)) this.token.kind = Token.Kind.DefKeyword;
@@ -453,7 +461,7 @@ public struct Parser
 		//else if (this.token.isText(Lexer.copyKeyword)) this.token.kind = Token.Kind.CopyKeyword;
 		//else if (this.token.isText(Lexer.takeKeyword)) this.token.kind = Token.Kind.TakeKeyword;
 		//else if (this.token.isText(Lexer.swapKeyword)) this.token.kind = Token.Kind.SwapKeyword;
-		//else if (this.token.isText(Lexer.freeKeyword)) this.token.kind = Token.Kind.FreeKeyword;
+		else if (this.token.isText(Lexer.freeKeyword)) this.token.kind = Token.Kind.FreeKeyword;
 
 		// TODO: Choose a `null` keyword.
 		else if (this.token.isText(Lexer.noneLiteral)) this.token.kind = Token.Kind.NoneLiteral;
@@ -520,6 +528,11 @@ public struct Parser
 			case Token.Kind.BreakKeyword: return this.parseBreakAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.ReturnKeyword: return this.parseReturnAction(ownModule, ownDefine, ownScope);
 			//case Token.Kind.YieldKeyword: return this.parseYieldAction(ownModule, ownDefine, ownScope);
+
+			//case Token.Kind.CopyKeyword: return this.parseCopyAction(ownModule, ownDefine, ownScope);
+			//case Token.Kind.TakeKeyword: return this.parseTakeAction(ownModule, ownDefine, ownScope);
+			//case Token.Kind.SwapKeyword: return this.parseSwapAction(ownModule, ownDefine, ownScope);
+			case Token.Kind.FreeKeyword: return this.parseFreeAction(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.MeKeyword:
 			case Token.Kind.LowerCaseWord: return this.parseName(ownModule, ownDefine, ownScope);
@@ -736,7 +749,7 @@ public struct Parser
 					throw new Compiler.Error($"Failed to parse Enum scope: Invalid token - {enumNameToken.toError()}");
 			}
 
-			this.readNextToken();
+			this.readNextToken(true);
 
 			var enumAttributes = this.tryParseAttributes();
 			//var enumAssignment = this.tryParseEnumAssignment(ownModule, ownDefine, enumScope);
@@ -873,7 +886,7 @@ public struct Parser
 		var meToken = this.token;
 		if (meToken.kind != Token.Kind.MeKeyword) return null;
 
-		this.readNextToken();
+		this.readNextToken(true);
 
 		if (this.token.kind == Token.Kind.DotOperator)
 		{
@@ -914,7 +927,7 @@ public struct Parser
 	private VarDefine parseVarKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
-		this.readNextToken();
+		this.readNextToken(true);
 
 		var meToken = this.tryParseDefineMeToken();
 		var nameToken = this.token;
@@ -936,7 +949,7 @@ public struct Parser
 	private Module parseModuleKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
-		this.readNextToken();
+		this.readNextToken(true);
 
 		var nameToken = this.token;
 		//switch (nameToken.kind)
@@ -978,7 +991,7 @@ public struct Parser
 		//	default: throw new Compiler.Error($"Invalid `type` keyword token: {this.token.toError()}");
 		//}
 
-		this.readNextToken();
+		this.readNextToken(true);
 
 		var nameToken = this.token;
 		if (nameToken.kind != Token.Kind.UpperCaseWord)
@@ -1004,7 +1017,7 @@ public struct Parser
 	private FuncDefine parseInitKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
-		this.readNextToken();
+		this.readNextToken(true);
 
 		var nameToken = this.makeHiddenInvalidToken();
 		var parameters = this.parseFuncParameters(ownModule, ownDefine, ownScope);
@@ -1020,7 +1033,7 @@ public struct Parser
 	private FuncDefine parseFuncKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
-		this.readNextToken();
+		this.readNextToken(true);
 
 		var meToken = this.tryParseDefineMeToken(false);
 
@@ -1028,7 +1041,7 @@ public struct Parser
 		switch (nameToken.kind)
 		{
 			case Token.Kind.LowerCaseWord:
-				this.readNextToken();
+				this.readNextToken(true);
 				break;
 
 			case Token.Kind.PlusOperator:
@@ -1317,7 +1330,7 @@ public struct Parser
 		var condition = this.parseNode(ownModule, ownDefine, ownScope);
 		var definition = this.parseLocalScope(ownModule, ownDefine);
 		var ifAction = new IfAction(ownModule, ownDefine, ownScope, keyToken, condition, definition);
-		if (definition != null) definition.owner = ifAction;
+		//if (definition != null) definition.owner = ifAction;
 
 		return ifAction;
 	}
@@ -1333,7 +1346,7 @@ public struct Parser
 
 		var definition = this.parseLocalScope(ownModule, ownDefine);
 		var elseAction = new ElseAction(ownModule, ownDefine, ownScope, keyToken, condition, definition);
-		if (definition != null) definition.owner = elseAction;
+		//if (definition != null) definition.owner = elseAction;
 
 		return elseAction;
 	}
@@ -1346,7 +1359,7 @@ public struct Parser
 		var condition = this.tryParseOptionalNode(ownModule, ownDefine, ownScope);
 		var definition = this.parseLocalScope(ownModule, ownDefine);
 		var forAction = new ForAction(ownModule, ownDefine, ownScope, keyToken, condition, definition);
-		if (definition != null) definition.owner = forAction;
+		//if (definition != null) definition.owner = forAction;
 
 		return forAction;
 	}
@@ -1359,7 +1372,7 @@ public struct Parser
 		var parameters = this.parseAllParameters(ownModule, ownDefine, ownScope);
 		var definition = this.parseLocalScope(ownModule, ownDefine);
 		var allAction = new AllAction(ownModule, ownDefine, ownScope, keyToken, parameters, definition);
-		if (definition != null) definition.owner = allAction;
+		//if (definition != null) definition.owner = allAction;
 
 		return allAction;
 	}
@@ -1391,6 +1404,17 @@ public struct Parser
 
 		var result = this.tryParseOptionalNode(ownModule, ownDefine, ownScope);
 		return new ReturnAction(ownModule, ownDefine, ownScope, keyToken, result);
+	}
+
+	// ---
+
+	private FreeAction parseFreeAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var keyToken = this.token;
+		this.readNextToken();
+
+		var node = this.parseNode(ownModule, ownDefine, ownScope);
+		return new FreeAction(ownModule, ownDefine, ownScope, keyToken, node);
 	}
 
 	// ---

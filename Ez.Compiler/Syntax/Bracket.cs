@@ -7,7 +7,7 @@ public class Bracket : Node
 	public Token closeToken;
 	public Node[]? arguments;
 
-	public Bracket(Node node, Token openToken, Token closeToken, Node[]? arguments)
+	public Bracket(Node node, Token openToken, Token closeToken, Node[]? arguments = null)
 	{
 		this.node = node;
 		this.openToken = openToken;

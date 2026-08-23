@@ -128,18 +128,23 @@ public class TypeName : Name
 		return depth + defaultCount + typeMarksCount;
 	}
 
+	public bool isOptional()
+	{
+		return (this.typeMarks != null);
+	}
+
 	public bool isPointerWhenMember()
 	{
 		if (this.typeDefine == null) throw new Compiler.Error($"TypeName's TypeDefine is null: {this.token.toText()}");
 		if (this.typeDefine.isPointerWhenMember()) return true;
-		return (this.typeMarks != null);
+		return this.isOptional();
 	}
 
 	public bool isPointerWhenPassed()
 	{
 		if (this.typeDefine == null) throw new Compiler.Error($"TypeName's TypeDefine is null: {this.token.toText()}");
 		if (this.typeDefine.isPointerWhenPassed()) return true;
-		return (this.typeMarks != null);
+		return this.isOptional();
 	}
 
 	public bool isEnum()
@@ -159,7 +164,6 @@ public class TypeName : Name
 	public bool isNilable()
 	{
 		if (this.typeDefine == Compiler.literalType_C_Void) return true; // NOTE: `nil` literal sets TypeDefine as `void`.. might want to make a special `Nil` type for this in the future.
-		if (this.typeMarks != null) return true;
-		return false;
+		return this.isOptional();
 	}
 }

@@ -13,10 +13,21 @@ object Foo
 	func barfoo() { IO.write("BARFOO %i\n", baz) }
 }
 
+object ABC { var me.a Int }
+object XYZ {
+	var me.x Int
+	var me.abc ABC!
+	var me.tag Text
+}
+
 object Weapon Foo
 {
 	var me.id Int
 	var me.pos Vec
+	
+	# Destructor testing:
+	var me.abc ABC
+	var me.xyz XYZ?
 
 	init() {
 		me.bar = 1337

@@ -75,11 +75,8 @@ public class FuncDefine : KeyDefine
 		base.injectPostResolve(ownModule, ownScope, context);
 	}
 
-	private void injectMeStackVariable(CodeScope codeDef, int line = 0)
+	private void injectMeStackVariable(CodeScope codeDef)
 	{
-		var varToken = Token.VarKeyword(line);
-		var meToken = Token.MeKeyword(line);
-
 		var tyepName = this.getTypeName();
 		if (tyepName == null) throw new Compiler.Error("Failed to inject init setup code: Type node is null.");
 
@@ -88,9 +85,9 @@ public class FuncDefine : KeyDefine
 			this.ownModule,
 			this,
 			codeDef,
-			varToken,
+			Token.VarKeyword,
 			null,
-			meToken,
+			Token.MeKeyword,
 			tyepName,
 			null, null, null
 		);
@@ -99,23 +96,10 @@ public class FuncDefine : KeyDefine
 		meVarDef.resolveStructure(this.ownModule, codeDef, null);
 	}
 
-	private void injectMeHeapVariable(CodeScope codeDef, int line = 0)
+	private void injectMeHeapVariable(CodeScope codeDef)
 	{
-		var varToken = Token.VarKeyword(line);
-		var cModuleToken = Token.C(line);
-		var sizeofToken = Token.C_sizeof(line);
-		var libModuleToken = Token.C_Lib(line);
-		var mallocToken = Token.C_Lib_malloc(line);
-
-		var meToken = Token.MeKeyword(line);
-		var dotOpToken = Token.DotOperator(line);
-		var equalOpToken = Token.EqualOperator(line);
-
-		var openParamToken = Token.OpenParameter(line);
-		var closeParamToken = Token.CloseParameter(line);
-
-		var meTypeName = this.getTypeName(); // NOTE: We depend on `init` overload to get TypeName here?
 		//var meTypeName = this.ownDefine.getTypeName();
+		var meTypeName = this.getTypeName(); // NOTE: We depend on `init` overload to get TypeName here?
 		if (meTypeName == null) throw new Compiler.Error("Failed to inject init setup code: Type node is null.");
 
 		// Ez: `var me Type = C.Lib.malloc(C.Lib.sizeof(Type))`
@@ -123,39 +107,39 @@ public class FuncDefine : KeyDefine
 			this.ownModule,
 			this,
 			codeDef,
-			varToken,
+			Token.VarKeyword,
 			null,
-			meToken,
+			Token.MeKeyword,
 			meTypeName,//this.typeDefine!.typeName,
 			null, null,
 			new Assignment(
-				equalOpToken,
+				Token.EqualOperator,
 				new Call(
 					new Operator(
-						dotOpToken,
+						Token.DotOperator,
 						new Operator(
-							dotOpToken,
-							new TypeName(cModuleToken, null, null),
-							new TypeName(libModuleToken, null, null)
+							Token.DotOperator,
+							new TypeName(Token.C, null, null),
+							new TypeName(Token.C_Lib, null, null)
 						),
-						new Name(mallocToken)
+						new Name(Token.C_Lib_malloc)
 					),
-					openParamToken,
-					closeParamToken,
+					Token.OpenParameter,
+					Token.CloseParameter,
 					new Node[]
 					{
 						new Call(
 							new Operator(
-								dotOpToken,
+								Token.DotOperator,
 								new Operator(
-									dotOpToken,
-									new TypeName(cModuleToken, null, null),
-									new TypeName(libModuleToken, null, null)
+									Token.DotOperator,
+									new TypeName(Token.C, null, null),
+									new TypeName(Token.C_Lib, null, null)
 								),
-								new Name(sizeofToken)
+								new Name(Token.C_sizeof)
 							),
-							openParamToken,
-							closeParamToken,
+							Token.OpenParameter,
+							Token.CloseParameter,
 							new Node[] { meTypeName }
 						)
 					}
@@ -167,17 +151,11 @@ public class FuncDefine : KeyDefine
 		meVarDef.resolveStructure(this.ownModule, codeDef, null);
 	}
 
-	private void injectUnsetMemberDefaults(CodeScope codeDef, int line = 0)
+	private void injectUnsetMemberDefaults(CodeScope codeDef)
 	{
 		var typeScope = this.ownDefine!.definition as CodeScope;
 		if (typeScope == null) throw new Compiler.Error($"Failed to inject unset member defaults for {this.ownDefine!.nameToken.toText()}: Invalid definition scope.");
 		if (typeScope.varDefines.IsNullOrEmpty()) return;
-
-		var meToken = Token.MeKeyword(line);
-		var eqOpToken = Token.EqualOperator(line);
-		var nilToken = Token.NoneLiteral(line);
-		var zeroToken = Token.ZeroLiteral(line);
-		var dotOpToken = Token.DotOperator(line);
 
 		// Go through all the variables of the type.
 		var missingAssignmentNodes = new Node[] { };
@@ -220,12 +198,12 @@ public class FuncDefine : KeyDefine
 			{
 				System.Console.WriteLine($"----------->> var {varDef.nameToken.toText()} {varTypeName.token.toText()} ---- {this.ownDefine!.nameToken.toText()}");
 
-				var assignToken = varTypeDef.isPointerWhenMember() ? nilToken : zeroToken;
+				var assignToken = varTypeDef.isPointerWhenMember() ? Token.NoneLiteral : Token.ZeroLiteral;
 				var assignNode = new Operator(
-					eqOpToken,
+					Token.EqualOperator,
 					new Operator(
-						dotOpToken,
-						new Name(meToken),
+						Token.DotOperator,
+						new Name(Token.MeKeyword),
 						new Name(varDef.nameToken)
 					),
 					new Literal(assignToken)
@@ -243,10 +221,9 @@ public class FuncDefine : KeyDefine
 		}
 	}
 
-	private void injectMeReturn(CodeScope codeDef, int line = 0)
+	private void injectMeReturn(CodeScope codeDef)
 	{
-		var returnToken = Token.ReturnKeyword(line);
-		var meToken = Token.MeKeyword(line);
+		var returnToken = Token.ReturnKeyword;
 
 		// Ez: `return me`
 		codeDef.addNode(
@@ -255,63 +232,39 @@ public class FuncDefine : KeyDefine
 				this,
 				codeDef,
 				returnToken,
-				new Name(meToken)
+				new Name(Token.MeKeyword)
 			)
 		);
 	}
 
-	private void injectEntitySetup(CodeScope codeDef, int line = 0)
+	private void injectEntitySetup(CodeScope codeDef)
 	{
-		var entityArrayToken = Token.Name("entityArray", line);
-		var entityIndexToken = Token.Name("entityIndex", line);
-		var entityCountToken = Token.Name("entityCount", line);
-
-		var meToken = Token.MeKeyword(line);
-		var dotOpToken = Token.DotOperator(line);
-		
-		var mulOpToken = Token.MultiplyOperator(line);
-		var plusOpToken = Token.PlusOperator(line);
-		var equalOpToken = Token.EqualOperator(line);
-
-		var openBracketToken = Token.OpenBracket(line);
-		var closeBracketToken = Token.CloseBracket(line);
-		var openParamToken = Token.OpenParameter(line);
-		var closeParamToken = Token.CloseParameter(line);
-
-		var oneLitToken = Token.OneLiteral(line);
-
 		var nodes = new Node[]
 		{
 			// Ez: `me.entityIndex = entityCount`
 			new Operator(
-				equalOpToken,
+				Token.EqualOperator,
 				new Operator(
-					dotOpToken,
-					new Name(meToken),
-					new Name(entityIndexToken)
+					Token.DotOperator,
+					new Name(Token.MeKeyword),
+					new Name(TypeDefine.entityIndex_NameToken)
 				),
-				new Name(entityCountToken)
+				new Name(TypeDefine.entityCount_NameToken)
 			),
 			// Ez: `entityCount = entityCount + 1`
 			new Operator(
-				equalOpToken,
-				new Name(entityCountToken),
+				Token.EqualOperator,
+				new Name(TypeDefine.entityCount_NameToken),
 				new Operator(
-					plusOpToken,
-					new Name(entityCountToken),
-					new Literal(oneLitToken)
+					Token.PlusOperator,
+					new Name(TypeDefine.entityCount_NameToken),
+					new Literal(Token.OneLiteral)
 				)
 			)
 		};
 
 		if (this.ownDefine!.definition is CodeScope typeCodeDef && typeCodeDef.varDefines != null)
 		{
-			var cModuleToken = Token.C(line);
-			var libModuleToken = Token.C_Lib(line);
-			var reallocToken = Token.C_Lib_realloc(line);
-			var sizeofToken = Token.C_sizeof(line);
-			var toVoidPtrToken = Token.Name("toVoidPtr", line);
-
 			// Ez:
 			//	```
 			//	entityArray = C.Lib.realloc(
@@ -322,54 +275,54 @@ public class FuncDefine : KeyDefine
 			var entityTypeName = new TypeName(this.ownDefine.nameToken, null, null);
 			nodes = nodes.Add(
 				new Operator(
-					equalOpToken,
-					new Name(entityArrayToken),
+					Token.EqualOperator,
+					new Name(TypeDefine.entityArray_NameToken),
 					new Call(
 						new Operator(
-							dotOpToken,
+							Token.DotOperator,
 							new Operator(
-								dotOpToken,
-								new TypeName(cModuleToken, null, null),
-								new TypeName(libModuleToken, null, null)
+								Token.DotOperator,
+								new TypeName(Token.C, null, null),
+								new TypeName(Token.C_Lib, null, null)
 							),
-							new Name(reallocToken)
+							new Name(Token.C_Lib_realloc)
 						),
-						openParamToken,
-						closeParamToken,
+						Token.OpenParameter,
+						Token.CloseParameter,
 						new Node[]
 						{
 							new Call(
 								new Operator(
-									dotOpToken,
-									new TypeName(cModuleToken, null, null),
-									new Name(toVoidPtrToken)
+									Token.DotOperator,
+									new TypeName(Token.C, null, null),
+									new Name(Token.C_toVoidPtr)
 								),
-								openParamToken,
-								closeParamToken,
+								Token.OpenParameter,
+								Token.CloseParameter,
 								new Node[]
 								{
 									new Operator(
-										dotOpToken,
+										Token.DotOperator,
 										entityTypeName,
-										new Name(entityArrayToken)
+										new Name(TypeDefine.entityArray_NameToken)
 									)
 								}
 							),
 							new Operator(
-								mulOpToken,
-								new Name(entityCountToken),
+								Token.MultiplyOperator,
+								new Name(TypeDefine.entityCount_NameToken),
 								new Call(
 									new Operator(
-										dotOpToken,
+										Token.DotOperator,
 										new Operator(
-											dotOpToken,
-											new TypeName(cModuleToken, null, null),
-											new TypeName(libModuleToken, null, null)
+											Token.DotOperator,
+											new TypeName(Token.C, null, null),
+											new TypeName(Token.C_Lib, null, null)
 										),
-										new Name(sizeofToken)
+										new Name(Token.C_sizeof)
 									),
-									openParamToken,
-									closeParamToken,
+									Token.OpenParameter,
+									Token.CloseParameter,
 									new Node[] { entityTypeName }
 								)
 							)
@@ -381,21 +334,21 @@ public class FuncDefine : KeyDefine
 			// Ez: `entityArray[me.entityIndex] = me`
 			nodes = nodes.Add(
 				new Operator(
-					equalOpToken,
+					Token.EqualOperator,
 					new Bracket(
-						new Name(entityArrayToken),
-						openBracketToken,
-						closeBracketToken,
+						new Name(TypeDefine.entityArray_NameToken),
+						Token.OpenBracket,
+						Token.CloseBracket,
 						new Node[]
 						{
 							new Operator(
-								dotOpToken,
-								new Name(meToken),
-								new Name(entityIndexToken)
+								Token.DotOperator,
+								new Name(Token.MeKeyword),
+								new Name(TypeDefine.entityIndex_NameToken)
 							)
 						}
 					),
-					new Name(meToken)
+					new Name(Token.MeKeyword)
 				)
 			);
 
@@ -404,7 +357,7 @@ public class FuncDefine : KeyDefine
 				var varTypeDef = varDef.getTypeDefine()!;
 				if (varDef.meToken != null && varTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
 				{
-					var aspectNameToken = Token.Name(varDef.getAspectsName(), line);
+					var aspectNameToken = Token.Name(varDef.getAspectsName());
 
 					var varNameToken = varDef.nameToken;
 					var varTypeToken = varTypeDef.nameToken;
@@ -412,38 +365,38 @@ public class FuncDefine : KeyDefine
 					// Ez: `varAspects = C.Lib.realloc(varAspects, entityCount * C.Lib.sizeof(VarType))`
 					nodes = nodes.Add(
 						new Operator(
-							equalOpToken,
+							Token.EqualOperator,
 							new Name(aspectNameToken),
 							new Call(
 								new Operator(
-									dotOpToken,
+									Token.DotOperator,
 									new Operator(
-										dotOpToken,
-										new TypeName(cModuleToken, null, null),
-										new TypeName(libModuleToken, null, null)
+										Token.DotOperator,
+										new TypeName(Token.C, null, null),
+										new TypeName(Token.C_Lib, null, null)
 									),
-									new Name(reallocToken)
+									new Name(Token.C_Lib_realloc)
 								),
-								openParamToken,
-								closeParamToken,
+								Token.OpenParameter,
+								Token.CloseParameter,
 								new Node[]
 								{
 									new Name(aspectNameToken),
 									new Operator(
-										mulOpToken,
-										new Name(entityCountToken),
+										Token.MultiplyOperator,
+										new Name(TypeDefine.entityCount_NameToken),
 										new Call(
 											new Operator(
-												dotOpToken,
+												Token.DotOperator,
 												new Operator(
-													dotOpToken,
-													new TypeName(cModuleToken, null, null),
-													new TypeName(libModuleToken, null, null)
+													Token.DotOperator,
+													new TypeName(Token.C, null, null),
+													new TypeName(Token.C_Lib, null, null)
 												),
-												new Name(sizeofToken)
+												new Name(Token.C_sizeof)
 											),
-											openParamToken,
-											closeParamToken,
+											Token.OpenParameter,
+											Token.CloseParameter,
 											new Node[] { new TypeName(varTypeToken, null, null) }
 										)
 									)
@@ -455,22 +408,22 @@ public class FuncDefine : KeyDefine
 					// Ez: `me.var = varAspects[me.entityIndex]`
 					nodes = nodes.Add(
 						new Operator(
-							equalOpToken,
+							Token.EqualOperator,
 							new Operator(
-								dotOpToken,
-								new Name(meToken),
+								Token.DotOperator,
+								new Name(Token.MeKeyword),
 								new Name(varNameToken)
 							),
 							new Bracket(
 								new Name(aspectNameToken),
-								openBracketToken,
-								closeBracketToken,
+								Token.OpenBracket,
+								Token.CloseBracket,
 								new Node[]
 								{
 									new Operator(
-										dotOpToken,
-										new Name(meToken),
-										new Name(entityIndexToken)
+										Token.DotOperator,
+										new Name(Token.MeKeyword),
+										new Name(TypeDefine.entityIndex_NameToken)
 									)
 								}
 							)

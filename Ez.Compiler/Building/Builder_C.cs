@@ -382,13 +382,22 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	// ---
 
-	private void writeKeyDefineComment(StreamWriter writer, KeyDefine keyDefine)
+	private void writeTypeDefineComment(StreamWriter writer, TypeDefine typeDefine)
 	{
 		writer.WriteLine();
 		writer.Write("/* ");
-		this.writeToken(writer, keyDefine.keyToken);
+		this.writeToken(writer, typeDefine.keyToken);
 		writer.Write(' ');
-		this.writeToken(writer, keyDefine.nameToken);
+		this.writeToken(writer, typeDefine.nameToken);
+
+		var typeBaseDefine = typeDefine.getBaseDefine();
+		if (typeBaseDefine != null)
+		{
+			writer.Write(' ');
+			//writer.Write(" of ");
+			this.writeToken(writer, typeBaseDefine.nameToken);
+		}
+
 		writer.Write(" */");
 	}
 
@@ -404,7 +413,6 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 		if (module.definition != null)
 		{
-			//this.writeKeyDefineComment(writer, module); // Header comment.
 			this.writeDefinition(writer, module.definition, module, DefineContext.Member, -1);
 		}
 	}
@@ -439,22 +447,21 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeTypeDefine(StreamWriter writer, TypeDefine typeDefine, int tabCount)
 	{
-		writer.WriteLine();
-
-		var typeBaseDefine = typeDefine.getBaseDefine();
-		this.writeComment(writer, (typeBaseDefine == null) ? $"{typeDefine.nameToken.toText()} of NONE" : $"{typeDefine.nameToken.toText()} of {typeBaseDefine.nameToken.toText()}", 0);
-
 		if (typeDefine.definition is EnumScope enumScope)
 		{
-			// TODO: Hand extention function declarations here eventually..
+			// TODO: Handle extention function declarations here eventually..
 		}
 		else if (typeDefine.definition is CodeScope codeScope)
 		{
-			if (codeScope.funcDefines != null) // Skip writing comments for types with no functions.
-			{
-				this.writeKeyDefineComment(writer, typeDefine); // Header comment.
-				this.writeScopeFuncDefines(writer, codeScope, tabCount); // NOTE: We'll only write types into headers.
-			}
+			if (codeScope.funcDefines == null) return; // Don't write comments for types with no functions.
+
+			//writer.WriteLine();
+			this.writeTypeDefineComment(writer, typeDefine); // Header comment.
+
+			//var typeBaseDefine = typeDefine.getBaseDefine();
+			//this.writeComment(writer, (typeBaseDefine == null) ? $"{typeDefine.nameToken.toText()}" : $"{typeDefine.nameToken.toText()} of {typeBaseDefine.nameToken.toText()}", 0);
+
+			this.writeScopeFuncDefines(writer, codeScope, tabCount); // NOTE: We'll only write types into headers.
 		}
 	}
 
@@ -1266,5 +1273,25 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			writer.Write(' ');
 			this.writeNode(writer, returnAction.result, DefineContext.Function);
 		}
+	}
+
+	// ---
+
+	public override void writeFreeAction(StreamWriter writer, FreeAction freeAction, int tabCount)
+	{
+		if (freeAction.node == null) throw new Compiler.Error("FreeAction's node is null");
+		if (freeAction.call == null) throw new Compiler.Error("FreeAction's call is null");
+
+		var nodeTypeName = freeAction.node.getTypeName();
+		if (nodeTypeName == null) throw new Compiler.Error("FreeAction's node has no TypeName");
+
+		if (nodeTypeName.isOptional())
+		{
+			writer.Write("if (");
+			this.writeNode(writer, freeAction.node, DefineContext.Function);
+			writer.Write(" != 0) ");
+		}
+
+		this.writeCall(writer, freeAction.call, DefineContext.Function);
 	}
 }

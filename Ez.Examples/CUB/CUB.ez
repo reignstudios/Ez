@@ -112,9 +112,7 @@ object Tree
 	{
 		var s = SplitTrio(me.root, x)
 		me.root = merge(s.lower, s.upper)
-		
-		# Manual memory management.
-		if s.equal != nil { C.Lib.free(s.equal) }
+		free s.equal # Required to free `equal` here.
 	}
 }
 

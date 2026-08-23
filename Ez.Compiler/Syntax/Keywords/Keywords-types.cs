@@ -7,6 +7,16 @@ public class TypeDefine : KeyDefine
 
 	public bool isNumeric;
 
+	internal FuncDefine? freeFuncDefine;
+	//internal FuncDefine? dropFuncDefine;
+
+	internal static readonly Token _free_NameToken = Token.Name("_free");
+	internal static readonly Token _drop_NameToken = Token.Name("_drop");
+
+	internal static readonly Token entityIndex_NameToken = Token.Name("entityIndex");
+	internal static readonly Token entityArray_NameToken = Token.Name("entityArray");
+	internal static readonly Token entityCount_NameToken = Token.Name("entityCount");
+
 	public TypeDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
@@ -52,24 +62,14 @@ public class TypeDefine : KeyDefine
 
 	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
-		// Inject entity specifics into type definition.
+		if (this.keyToken.kind == Token.Kind.ObjectKeyword || this.keyToken.kind == Token.Kind.EntityKeyword)
+		{
+			this.injectFreeFuncDefs();
+		}
+
 		if (this.keyToken.kind == Token.Kind.EntityKeyword)
 		{
-			if (this.ownModule != null && this.definition is CodeScope codeDef)
-			{
-				// TODO: Use `Compiler.literalType_Size` once it's available.
-				var sizeTypeNameToken = Compiler.literalType_Int!.nameToken;
-				var indexTypeNameToken = Compiler.literalType_Int!.nameToken;
-
-				// Inject `entityIndex` as member variable.
-				codeDef.injectVarDefine("entityIndex", indexTypeNameToken, null, this.ownModule, this, false);
-
-				// Inject `entityArray` and `entityCount` as global variables.
-				var ptrToken = new Token(nameToken.source) { kind = Token.Kind.MultiplyOperator };
-				var ptrMarks = new TypeMarks(null, [new TypeMark(ptrToken, null)]);
-				codeDef.injectVarDefine("entityArray", this.nameToken, ptrMarks, this.ownModule, this, true);
-				codeDef.injectVarDefine("entityCount", sizeTypeNameToken, null, this.ownModule, this, true);
-			}
+			this.injectEntityVars();
 		}
 
 		base.injectPreResolve(ownModule, ownScope, context);
@@ -77,31 +77,14 @@ public class TypeDefine : KeyDefine
 
 	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
-		// Inject entity specifics into type definition.
+		if (this.keyToken.kind == Token.Kind.ObjectKeyword || this.keyToken.kind == Token.Kind.EntityKeyword)
+		{
+			this.injectFreeFuncCode();
+		}
+
 		if (this.keyToken.kind == Token.Kind.EntityKeyword)
 		{
-			if (this.ownModule != null && this.definition is CodeScope codeDef)
-			{
-				if (codeDef.varDefines != null)
-				{
-					// Inject a "global list" reference for every `aspect` member.
-					// This list is where the actual `aspect` instance will be allocated.
-					foreach (var varDef in codeDef.varDefines)
-					{
-						var varTypeDef = varDef.getTypeDefine();
-						if (varTypeDef == null) continue;
-						if (varTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
-						{
-							//var ptrToken = new Token(nameToken.source, Token.Kind.MultiplyOperator);
-							//var typeMarks = new TypeMark[] { new TypeMark(ptrToken, null) };
-
-							var aspectsVarName = varDef.getAspectsName();
-							var aspectsVarDef = codeDef.injectVarDefine(aspectsVarName, varTypeDef.nameToken, null, this.ownModule, this, true);
-							aspectsVarDef.resolveStructure(this.ownModule, codeDef, null);
-						}
-					}
-				}
-			}
+			this.injectEntityAspectVars();
 		}
 
 		base.injectPostResolve(ownModule, ownScope, context);
@@ -121,7 +104,173 @@ public class TypeDefine : KeyDefine
 		}
 	}
 
-	public bool isAlias() { return this.definition is Assignment; }
+	// ---
+
+	private void injectFreeFuncDefs()
+	{
+		if (this.ownModule == null) return; // TODO: Throw error?
+		if (this.definition is not CodeScope codeDef) return; // TODO: Throw error?
+
+		// Inject `free` and `drop` destructor functions.
+		freeFuncDefine = new FuncDefine(
+			this.ownModule,
+			this,
+			codeDef,
+			Token.FuncKeyword,
+			Token.MeKeyword,
+			_free_NameToken,
+			null, null, null, null
+		);
+
+		var _free_CodeScope = new CodeScope();
+		freeFuncDefine.setDefinition(_free_CodeScope);
+
+		codeDef.addNode(freeFuncDefine);
+
+		//System.Console.WriteLine($"!!!! --------->>> {this.nameToken.toText()}");
+	}
+
+	private void injectFreeFuncCode()
+	{
+		if (this.ownModule == null) return; // TODO: Throw error?
+		if (this.definition is not CodeScope codeDef) return; // TODO: Throw error?
+
+		if (this.freeFuncDefine == null) return;
+		if (this.freeFuncDefine.definition is not CodeScope funcCodeDef) return;
+
+		if (codeDef.varDefines != null)
+		{
+			// Add a destructor call for each owned member.
+			foreach (var varDef in codeDef.varDefines)
+			{
+				if (!varDef.isMember()) continue;
+				
+				if (varDef.isAspect())
+				{
+					// TODO: Handle Aspect items removal.
+				}
+
+				var varTypeDef = varDef.getTypeDefine();
+				if (varTypeDef == null) continue;
+
+				if (varTypeDef.isHeapType())
+				{
+					// Ez: `me.member._free()`
+					var memberFreeCall = new Call(
+						new Operator(
+							Token.DotOperator,
+							new Operator(
+								Token.DotOperator,
+								new Name(Token.MeKeyword),
+								new Name(varDef.nameToken)
+							),
+							new Name(_free_NameToken)
+						),
+						Token.OpenParameter,
+						Token.CloseParameter
+					);
+
+					if (!varDef.isOptional())
+					{
+						// Ez: `<memberFreeCall>`
+						funcCodeDef.addNode(memberFreeCall);
+					}
+					else
+					{
+						// Ez: `if me.member == nil { <memberFreeCall> }`
+						var memberFreeIfAction = new IfAction(
+							this.ownModule,
+							this.freeFuncDefine,
+							funcCodeDef,
+							Token.IfKeyword,
+							new Operator(
+								Token.NotEqualOperator,
+								new Operator(
+									Token.DotOperator,
+									new Name(Token.MeKeyword),
+									new Name(varDef.nameToken)
+								),
+								new Literal(Token.NoneLiteral)
+							),
+							new LocalScope() {
+								openToken = Token.OpenBrace,
+								closeToken = Token.CloseBrace,
+								nodes = new Node[] { memberFreeCall }
+							}
+						);
+
+						funcCodeDef.addNode(memberFreeIfAction);
+						//memberFreeIfAction.resolveStructure(this.ownModule, codeDef, null);
+					}
+				}
+			}
+
+			// At the end of function call allocator free.
+
+			// Ez: `C.Lib.free(me)`
+			funcCodeDef.addNode(
+				new Call(
+					new Operator(
+						Token.DotOperator,
+						new Operator(
+							Token.DotOperator,
+							new TypeName(Token.C, null, null),
+							new TypeName(Token.C_Lib, null, null)
+						),
+						new Name(Token.C_Lib_free)
+					),
+					Token.OpenParameter,
+					Token.CloseParameter,
+					new Node[] { new Name(Token.MeKeyword) }
+				)
+			);
+		}
+	}
+
+	// ---
+
+	private void injectEntityVars()
+	{
+		if (this.ownModule == null) return; // TODO: Throw error?
+		if (this.definition is not CodeScope codeDef) return; // TODO: Throw error?
+
+		// TODO: Use `Compiler.literalType_Size` once it's available.
+		var sizeTypeNameToken = Compiler.literalType_Int!.nameToken;
+		var indexTypeNameToken = Compiler.literalType_Int!.nameToken;
+
+		// Inject `entityIndex` as member variable.
+		codeDef.injectVarDefine(entityIndex_NameToken, indexTypeNameToken, null, this.ownModule, this, false);
+
+		// Inject `entityArray` and `entityCount` as global variables.
+		var ptrMarks = new TypeMarks(null, [new TypeMark(Token.MultiplyOperator, null)]);
+		codeDef.injectVarDefine(entityArray_NameToken, this.nameToken, ptrMarks, this.ownModule, this, true);
+		codeDef.injectVarDefine(entityCount_NameToken, sizeTypeNameToken, null, this.ownModule, this, true);
+	}
+
+	private void injectEntityAspectVars()
+	{
+		if (this.ownModule == null) return; // TODO: Throw error?
+		if (this.definition is not CodeScope codeDef || codeDef.varDefines == null) return; // TODO: Throw error?
+
+		// Inject a "global list" reference for every `aspect` member.
+		// This list is where the actual `aspect` instance will be allocated.
+		foreach (var varDef in codeDef.varDefines)
+		{
+			var varTypeDef = varDef.getTypeDefine();
+			if (varTypeDef == null) continue;
+			if (varTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
+			{
+				//var ptrToken = new Token(nameToken.source, Token.Kind.MultiplyOperator);
+				//var typeMarks = new TypeMark[] { new TypeMark(ptrToken, null) };
+
+				var aspectsVarName = Token.Name(varDef.getAspectsName());
+				var aspectsVarDef = codeDef.injectVarDefine(aspectsVarName, varTypeDef.nameToken, null, this.ownModule, this, true);
+				aspectsVarDef.resolveStructure(this.ownModule, codeDef, null);
+			}
+		}
+	}
+
+	// ---
 
 	//public override TypeName? getTypeName() { return this.name; }
 	//public override TypeDefine? getTypeDefine() { return this; } // Override NamedDefine's function to get this Type directly!
@@ -129,10 +278,25 @@ public class TypeDefine : KeyDefine
 	public override TypeDefine? getTypeDefine() { return (this.aliasTypeDefine != null) ? this.aliasTypeDefine.getTypeDefine() : this; }
 	public TypeDefine? getBaseDefine() { return this.typeDefine; }
 	
-	public bool isEnum()
+	// ---
+
+	public bool isAlias() { return this.definition is Assignment; }
+	public bool isEnum() { return (this.keyToken.kind == Token.Kind.EnumKeyword); }
+	public bool isAspect() { return this.nameToken.kind == Token.Kind.AspectKeyword; }
+
+	public bool isHeapType()
 	{
-		return (this.keyToken.kind == Token.Kind.EnumKeyword);
+		switch (this.keyToken.kind)
+		{
+			case Token.Kind.ObjectKeyword:
+			case Token.Kind.EntityKeyword:
+				return true;
+		}
+
+		return false;
 	}
+
+	// ---
 
 	public override int getPointerDepth(DefineContext context, int depth)
 	{

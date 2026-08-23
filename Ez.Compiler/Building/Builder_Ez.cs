@@ -369,4 +369,14 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 			this.writeNode(writer, returnAction.result, DefineContext.Function);
 		}
 	}
+
+	// ---
+
+	public override void writeFreeAction(StreamWriter writer, FreeAction freeAction, int tabCount)
+	{
+		if (freeAction.node == null) throw new Compiler.Error("FreeAction's node is null");
+
+		writer.Write("free ");
+		this.writeNode(writer, freeAction.node, DefineContext.Function);
+	}
 }

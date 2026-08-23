@@ -208,6 +208,8 @@ public struct Token
 
 	// ---
 
+	private const int noLine = -1; // Tokens with this line value are generated.
+
 	// Literals
 	private static readonly Source source_NoneLiteral = new Source(Lexer.noneLiteral);
 	private static readonly Source source_TrueLiteral = new Source(Lexer.trueLiteral);
@@ -336,6 +338,7 @@ public struct Token
 	// C Library
 	private static readonly Source source_C = new Source("C");
 	private static readonly Source source_C_sizeof = new Source("sizeof");
+	private static readonly Source source_C_toVoidPtr = new Source("toVoidPtr"); // HACK: Used to cast to `void*` until we have actual casting in place.
 
 	private static readonly Source source_C_void = new Source("void");
 	private static readonly Source source_C_char = new Source("char");
@@ -352,165 +355,162 @@ public struct Token
 	private static readonly Source source_C_Lib_size_t = new Source("size_t");
 
 	// Literals
-	public static Token NoneLiteral(int line) => new Token(source_NoneLiteral) { kind = Kind.NoneLiteral, last = source_NoneLiteral.text.Length, line = line };
-	public static Token TrueLiteral(int line) => new Token(source_TrueLiteral) { kind = Kind.TrueLiteral, last = source_TrueLiteral.text.Length, line = line };
-	public static Token FalseLiteral(int line) => new Token(source_FalseLiteral) { kind = Kind.FalseLiteral, last = source_FalseLiteral.text.Length, line = line };
+	public static Token NoneLiteral => new Token(source_NoneLiteral) { kind = Kind.NoneLiteral, last = source_NoneLiteral.text.Length, line = noLine };
+	public static Token TrueLiteral => new Token(source_TrueLiteral) { kind = Kind.TrueLiteral, last = source_TrueLiteral.text.Length, line = noLine };
+	public static Token FalseLiteral => new Token(source_FalseLiteral) { kind = Kind.FalseLiteral, last = source_FalseLiteral.text.Length, line = noLine };
 
-	public static Token ZeroLiteral(int line) => new Token(source_ZeroLiteral) { kind = Kind.IntLiteral, last = source_ZeroLiteral.text.Length, line = line };
-	public static Token OneLiteral(int line) => new Token(source_OneLiteral) { kind = Kind.IntLiteral, last = source_OneLiteral.text.Length, line = line };
-	public static Token TwoLiteral(int line) => new Token(source_TwoLiteral) { kind = Kind.IntLiteral, last = source_TwoLiteral.text.Length, line = line };
+	public static Token ZeroLiteral => new Token(source_ZeroLiteral) { kind = Kind.IntLiteral, last = source_ZeroLiteral.text.Length, line = noLine };
+	public static Token OneLiteral => new Token(source_OneLiteral) { kind = Kind.IntLiteral, last = source_OneLiteral.text.Length, line = noLine };
+	public static Token TwoLiteral => new Token(source_TwoLiteral) { kind = Kind.IntLiteral, last = source_TwoLiteral.text.Length, line = noLine };
 
 	// Type Keywords
-	public static Token MeKeyword(int line) => new Token(source_MeKeyword) { kind = Kind.MeKeyword, last = source_MeKeyword.text.Length, line = line };
+	public static Token MeKeyword => new Token(source_MeKeyword) { kind = Kind.MeKeyword, last = source_MeKeyword.text.Length, line = noLine };
 
-	public static Token ModuleKeyword(int line) => new Token(source_ModuleKeyword) { kind = Kind.ModuleKeyword, last = source_ModuleKeyword.text.Length, line = line };
-	public static Token RegionKeyword(int line) => new Token(source_RegionKeyword) { kind = Kind.RegionKeyword, last = source_RegionKeyword.text.Length, line = line };
-	public static Token StructKeyword(int line) => new Token(source_StructKeyword) { kind = Kind.StructKeyword, last = source_StructKeyword.text.Length, line = line };
-	public static Token ObjectKeyword(int line) => new Token(source_ObjectKeyword) { kind = Kind.ObjectKeyword, last = source_ObjectKeyword.text.Length, line = line };
-	public static Token EntityKeyword(int line) => new Token(source_EntityKeyword) { kind = Kind.EntityKeyword, last = source_EntityKeyword.text.Length, line = line };
-	public static Token AspectKeyword(int line) => new Token(source_AspectKeyword) { kind = Kind.AspectKeyword, last = source_AspectKeyword.text.Length, line = line };
+	public static Token ModuleKeyword => new Token(source_ModuleKeyword) { kind = Kind.ModuleKeyword, last = source_ModuleKeyword.text.Length, line = noLine };
+	public static Token RegionKeyword => new Token(source_RegionKeyword) { kind = Kind.RegionKeyword, last = source_RegionKeyword.text.Length, line = noLine };
+	public static Token StructKeyword => new Token(source_StructKeyword) { kind = Kind.StructKeyword, last = source_StructKeyword.text.Length, line = noLine };
+	public static Token ObjectKeyword => new Token(source_ObjectKeyword) { kind = Kind.ObjectKeyword, last = source_ObjectKeyword.text.Length, line = noLine };
+	public static Token EntityKeyword => new Token(source_EntityKeyword) { kind = Kind.EntityKeyword, last = source_EntityKeyword.text.Length, line = noLine };
+	public static Token AspectKeyword => new Token(source_AspectKeyword) { kind = Kind.AspectKeyword, last = source_AspectKeyword.text.Length, line = noLine };
 
-	public static Token PieceKeyword(int line) => new Token(source_PieceKeyword) { kind = Kind.PieceKeyword, last = source_PieceKeyword.text.Length, line = line };
-	public static Token TupleKeyword(int line) => new Token(source_TupleKeyword) { kind = Kind.TupleKeyword, last = source_TupleKeyword.text.Length, line = line };
-	public static Token TraitKeyword(int line) => new Token(source_TraitKeyword) { kind = Kind.TraitKeyword, last = source_TraitKeyword.text.Length, line = line };
+	public static Token PieceKeyword => new Token(source_PieceKeyword) { kind = Kind.PieceKeyword, last = source_PieceKeyword.text.Length, line = noLine };
+	public static Token TupleKeyword => new Token(source_TupleKeyword) { kind = Kind.TupleKeyword, last = source_TupleKeyword.text.Length, line = noLine };
+	public static Token TraitKeyword => new Token(source_TraitKeyword) { kind = Kind.TraitKeyword, last = source_TraitKeyword.text.Length, line = noLine };
 
-	public static Token UnionKeyword(int line) => new Token(source_UnionKeyword) { kind = Kind.UnionKeyword, last = source_UnionKeyword.text.Length, line = line };
-	public static Token EnumKeyword(int line) => new Token(source_EnumKeyword) { kind = Kind.EnumKeyword, last = source_EnumKeyword.text.Length, line = line };
+	public static Token UnionKeyword => new Token(source_UnionKeyword) { kind = Kind.UnionKeyword, last = source_UnionKeyword.text.Length, line = noLine };
+	public static Token EnumKeyword => new Token(source_EnumKeyword) { kind = Kind.EnumKeyword, last = source_EnumKeyword.text.Length, line = noLine };
 
 	// Def Keywords
-	public static Token UseKeyword(int line) => new Token(source_UseKeyword) { kind = Kind.UseKeyword, last = source_UseKeyword.text.Length, line = line };
-	public static Token DefKeyword(int line) => new Token(source_DefKeyword) { kind = Kind.DefKeyword, last = source_DefKeyword.text.Length, line = line };
-	public static Token VarKeyword(int line) => new Token(source_VarKeyword) { kind = Kind.VarKeyword, last = source_VarKeyword.text.Length, line = line };
-	public static Token OutKeyword(int line) => new Token(source_OutKeyword) { kind = Kind.OutKeyword, last = source_OutKeyword.text.Length, line = line };
-	public static Token InKeyword(int line) => new Token(source_InKeyword) { kind = Kind.InKeyword, last = source_InKeyword.text.Length, line = line };
+	public static Token UseKeyword => new Token(source_UseKeyword) { kind = Kind.UseKeyword, last = source_UseKeyword.text.Length, line = noLine };
+	public static Token DefKeyword => new Token(source_DefKeyword) { kind = Kind.DefKeyword, last = source_DefKeyword.text.Length, line = noLine };
+	public static Token VarKeyword => new Token(source_VarKeyword) { kind = Kind.VarKeyword, last = source_VarKeyword.text.Length, line = noLine };
+	public static Token OutKeyword => new Token(source_OutKeyword) { kind = Kind.OutKeyword, last = source_OutKeyword.text.Length, line = noLine };
+	public static Token InKeyword => new Token(source_InKeyword) { kind = Kind.InKeyword, last = source_InKeyword.text.Length, line = noLine };
 
 	// Func Keywords
-	public static Token InitKeyword(int line) => new Token(source_InitKeyword) { kind = Kind.InitKeyword, last = source_InitKeyword.text.Length, line = line };
-	//public static Token FiniKeyword(int line) => new Token(finiSource) { kind = Kind.FiniKeyword, last = source_FiniKeyword.text.Length, line = line };
-	public static Token FuncKeyword(int line) => new Token(source_FuncKeyword) { kind = Kind.FuncKeyword, last = source_FuncKeyword.text.Length, line = line };
-	public static Token ProcKeyword(int line) => new Token(source_ProcKeyword) { kind = Kind.ProcKeyword, last = source_ProcKeyword.text.Length, line = line };
-	public static Token IterKeyword(int line) => new Token(source_IterKeyword) { kind = Kind.IterKeyword, last = source_IterKeyword.text.Length, line = line };
+	public static Token InitKeyword => new Token(source_InitKeyword) { kind = Kind.InitKeyword, last = source_InitKeyword.text.Length, line = noLine };
+	//public static Token FiniKeyword => new Token(finiSource) { kind = Kind.FiniKeyword, last = source_FiniKeyword.text.Length, line = noLine };
+	public static Token FuncKeyword => new Token(source_FuncKeyword) { kind = Kind.FuncKeyword, last = source_FuncKeyword.text.Length, line = noLine };
+	public static Token ProcKeyword => new Token(source_ProcKeyword) { kind = Kind.ProcKeyword, last = source_ProcKeyword.text.Length, line = noLine };
+	public static Token IterKeyword => new Token(source_IterKeyword) { kind = Kind.IterKeyword, last = source_IterKeyword.text.Length, line = noLine };
 
 	// Action Keywords
-	public static Token IsKeyword(int line) => new Token(source_IsKeyword) { kind = Kind.IsKeyword, last = source_IsKeyword.text.Length, line = line };
-	public static Token IfKeyword(int line) => new Token(source_IfKeyword) { kind = Kind.IfKeyword, last = source_IfKeyword.text.Length, line = line };
-	public static Token ElseKeyword(int line) => new Token(source_ElseKeyword) { kind = Kind.ElseKeyword, last = source_ElseKeyword.text.Length, line = line };
-	public static Token AndKeyword(int line) => new Token(source_AndKeyword) { kind = Kind.AndKeyword, last = source_AndKeyword.text.Length, line = line };
-	public static Token OrKeyword(int line) => new Token(source_OrKeyword) { kind = Kind.OrKeyword, last = source_OrKeyword.text.Length, line = line };
+	public static Token IsKeyword => new Token(source_IsKeyword) { kind = Kind.IsKeyword, last = source_IsKeyword.text.Length, line = noLine };
+	public static Token IfKeyword => new Token(source_IfKeyword) { kind = Kind.IfKeyword, last = source_IfKeyword.text.Length, line = noLine };
+	public static Token ElseKeyword => new Token(source_ElseKeyword) { kind = Kind.ElseKeyword, last = source_ElseKeyword.text.Length, line = noLine };
+	public static Token AndKeyword => new Token(source_AndKeyword) { kind = Kind.AndKeyword, last = source_AndKeyword.text.Length, line = noLine };
+	public static Token OrKeyword => new Token(source_OrKeyword) { kind = Kind.OrKeyword, last = source_OrKeyword.text.Length, line = noLine };
 
-	public static Token MatchKeyword(int line) => new Token(source_MatchKeyword) { kind = Kind.MatchKeyword, last = source_MatchKeyword.text.Length, line = line };
+	public static Token MatchKeyword => new Token(source_MatchKeyword) { kind = Kind.MatchKeyword, last = source_MatchKeyword.text.Length, line = noLine };
 
-	public static Token ForKeyword(int line) => new Token(source_ForKeyword) { kind = Kind.ForKeyword, last = source_ForKeyword.text.Length, line = line };
-	public static Token AllKeyword(int line) => new Token(source_AllKeyword) { kind = Kind.AllKeyword, last = source_AllKeyword.text.Length, line = line };
+	public static Token ForKeyword => new Token(source_ForKeyword) { kind = Kind.ForKeyword, last = source_ForKeyword.text.Length, line = noLine };
+	public static Token AllKeyword => new Token(source_AllKeyword) { kind = Kind.AllKeyword, last = source_AllKeyword.text.Length, line = noLine };
 
-	public static Token BreakKeyword(int line) => new Token(source_BreakKeyword) { kind = Kind.BreakKeyword, last = source_BreakKeyword.text.Length, line = line };
-	public static Token ContinueKeyword(int line) => new Token(source_ContinueKeyword) { kind = Kind.ContinueKeyword, last = source_ContinueKeyword.text.Length, line = line };
-	public static Token ReturnKeyword(int line) => new Token(source_ReturnKeyword) { kind = Kind.ReturnKeyword, last = source_ReturnKeyword.text.Length, line = line };
-	public static Token YieldKeyword(int line) => new Token(source_YieldKeyword) { kind = Kind.YieldKeyword, last = source_YieldKeyword.text.Length, line = line };
+	public static Token BreakKeyword => new Token(source_BreakKeyword) { kind = Kind.BreakKeyword, last = source_BreakKeyword.text.Length, line = noLine };
+	public static Token ContinueKeyword => new Token(source_ContinueKeyword) { kind = Kind.ContinueKeyword, last = source_ContinueKeyword.text.Length, line = noLine };
+	public static Token ReturnKeyword => new Token(source_ReturnKeyword) { kind = Kind.ReturnKeyword, last = source_ReturnKeyword.text.Length, line = noLine };
+	public static Token YieldKeyword => new Token(source_YieldKeyword) { kind = Kind.YieldKeyword, last = source_YieldKeyword.text.Length, line = noLine };
 
-	public static Token CopyKeyword(int line) => new Token(source_CopyKeyword) { kind = Kind.CopyKeyword, last = source_CopyKeyword.text.Length, line = line };
-	public static Token TakeKeyword(int line) => new Token(source_TakeKeyword) { kind = Kind.TakeKeyword, last = source_TakeKeyword.text.Length, line = line };
-	public static Token SwapKeyword(int line) => new Token(source_SwapKeyword) { kind = Kind.SwapKeyword, last = source_SwapKeyword.text.Length, line = line };
-	public static Token FreeKeyword(int line) => new Token(source_FreeKeyword) { kind = Kind.FreeKeyword, last = source_FreeKeyword.text.Length, line = line };
+	public static Token CopyKeyword => new Token(source_CopyKeyword) { kind = Kind.CopyKeyword, last = source_CopyKeyword.text.Length, line = noLine };
+	public static Token TakeKeyword => new Token(source_TakeKeyword) { kind = Kind.TakeKeyword, last = source_TakeKeyword.text.Length, line = noLine };
+	public static Token SwapKeyword => new Token(source_SwapKeyword) { kind = Kind.SwapKeyword, last = source_SwapKeyword.text.Length, line = noLine };
+	public static Token FreeKeyword => new Token(source_FreeKeyword) { kind = Kind.FreeKeyword, last = source_FreeKeyword.text.Length, line = noLine };
 
 	// Operators
-	public static Token DotOperator(int line) => new Token(source_DotOperator) { kind = Kind.DotOperator, last = source_DotOperator.text.Length, line = line };
-	public static Token CommaOperator(int line) => new Token(source_CommaOperator) { kind = Kind.CommaOperator, last = source_CommaOperator.text.Length, line = line };
+	public static Token DotOperator => new Token(source_DotOperator) { kind = Kind.DotOperator, last = source_DotOperator.text.Length, line = noLine };
+	public static Token CommaOperator => new Token(source_CommaOperator) { kind = Kind.CommaOperator, last = source_CommaOperator.text.Length, line = noLine };
 
-	public static Token ColonOperator(int line) => new Token(source_ColonOperator) { kind = Kind.ColonOperator, last = source_ColonOperator.text.Length, line = line };
-	public static Token EqualOperator(int line) => new Token(source_EqualOperator) { kind = Kind.EqualOperator, last = source_EqualOperator.text.Length, line = line };
+	public static Token ColonOperator => new Token(source_ColonOperator) { kind = Kind.ColonOperator, last = source_ColonOperator.text.Length, line = noLine };
+	public static Token EqualOperator => new Token(source_EqualOperator) { kind = Kind.EqualOperator, last = source_EqualOperator.text.Length, line = noLine };
 	
-	public static Token BitOrOperator(int line) => new Token(source_BitOrOperator) { kind = Kind.BitOrOperator, last = source_BitOrOperator.text.Length, line = line };
-	public static Token BitAndOperator(int line) => new Token(source_BitAndOperator) { kind = Kind.BitAndOperator, last = source_BitAndOperator.text.Length, line = line };
+	public static Token BitOrOperator => new Token(source_BitOrOperator) { kind = Kind.BitOrOperator, last = source_BitOrOperator.text.Length, line = noLine };
+	public static Token BitAndOperator => new Token(source_BitAndOperator) { kind = Kind.BitAndOperator, last = source_BitAndOperator.text.Length, line = noLine };
 	
-	public static Token IsEqualOperator(int line) => new Token(source_IsEqualOperator) { kind = Kind.IsEqualOperator, last = source_IsEqualOperator.text.Length, line = line };
-	public static Token NotEqualOperator(int line) => new Token(source_NotEqualOperator) { kind = Kind.NotEqualOperator, last = source_NotEqualOperator.text.Length, line = line };
-	public static Token LessThanOperator(int line) => new Token(source_LessThanOperator) { kind = Kind.LessThanOperator, last = source_LessThanOperator.text.Length, line = line };
-	public static Token LessThanOrEqualOperator(int line) => new Token(source_LessThanOrEqualOperator) { kind = Kind.LessThanOrEqualOperator, last = source_LessThanOrEqualOperator.text.Length, line = line };
-	public static Token GreaterThanOperator(int line) => new Token(source_GreaterThanOperator) { kind = Kind.GreaterThanOperator, last = source_GreaterThanOperator.text.Length, line = line };
-	public static Token GreaterThanOrEqualOperator(int line) => new Token(source_GreaterThanOrEqualOperator) { kind = Kind.GreaterThanOrEqualOperator, last = source_GreaterThanOrEqualOperator.text.Length, line = line };
+	public static Token IsEqualOperator => new Token(source_IsEqualOperator) { kind = Kind.IsEqualOperator, last = source_IsEqualOperator.text.Length, line = noLine };
+	public static Token NotEqualOperator => new Token(source_NotEqualOperator) { kind = Kind.NotEqualOperator, last = source_NotEqualOperator.text.Length, line = noLine };
+	public static Token LessThanOperator => new Token(source_LessThanOperator) { kind = Kind.LessThanOperator, last = source_LessThanOperator.text.Length, line = noLine };
+	public static Token LessThanOrEqualOperator => new Token(source_LessThanOrEqualOperator) { kind = Kind.LessThanOrEqualOperator, last = source_LessThanOrEqualOperator.text.Length, line = noLine };
+	public static Token GreaterThanOperator => new Token(source_GreaterThanOperator) { kind = Kind.GreaterThanOperator, last = source_GreaterThanOperator.text.Length, line = noLine };
+	public static Token GreaterThanOrEqualOperator => new Token(source_GreaterThanOrEqualOperator) { kind = Kind.GreaterThanOrEqualOperator, last = source_GreaterThanOrEqualOperator.text.Length, line = noLine };
 	
-	public static Token PlusOperator(int line) => new Token(source_PlusOperator) { kind = Kind.PlusOperator, last = source_PlusOperator.text.Length, line = line };
-	public static Token MinusOperator(int line) => new Token(source_MinusOperator) { kind = Kind.MinusOperator, last = source_MinusOperator.text.Length, line = line };
-	public static Token MultiplyOperator(int line) => new Token(source_MultiplyOperator) { kind = Kind.MultiplyOperator, last = source_MultiplyOperator.text.Length, line = line };
-	public static Token DivideOperator(int line) => new Token(source_DivideOperator) { kind = Kind.DivideOperator, last = source_DivideOperator.text.Length, line = line };
-	public static Token ModuloOperator(int line) => new Token(source_ModuloOperator) { kind = Kind.ModuloOperator, last = source_ModuloOperator.text.Length, line = line };
+	public static Token PlusOperator => new Token(source_PlusOperator) { kind = Kind.PlusOperator, last = source_PlusOperator.text.Length, line = noLine };
+	public static Token MinusOperator => new Token(source_MinusOperator) { kind = Kind.MinusOperator, last = source_MinusOperator.text.Length, line = noLine };
+	public static Token MultiplyOperator => new Token(source_MultiplyOperator) { kind = Kind.MultiplyOperator, last = source_MultiplyOperator.text.Length, line = noLine };
+	public static Token DivideOperator => new Token(source_DivideOperator) { kind = Kind.DivideOperator, last = source_DivideOperator.text.Length, line = noLine };
+	public static Token ModuloOperator => new Token(source_ModuloOperator) { kind = Kind.ModuloOperator, last = source_ModuloOperator.text.Length, line = noLine };
 	
-	public static Token PlusEqualOperator(int line) => new Token(source_PlusEqualOperator) { kind = Kind.PlusEqualOperator, last = source_PlusEqualOperator.text.Length, line = line };
-	public static Token MinusEqualOperator(int line) => new Token(source_MinusEqualOperator) { kind = Kind.MinusEqualOperator, last = source_MinusEqualOperator.text.Length, line = line };
-	public static Token MultiplyEqualOperator(int line) => new Token(source_MultiplyEqualOperator) { kind = Kind.MultiplyEqualOperator, last = source_MultiplyEqualOperator.text.Length, line = line };
-	public static Token DivideEqualOperator(int line) => new Token(source_DivideEqualOperator) { kind = Kind.DivideEqualOperator, last = source_DivideEqualOperator.text.Length, line = line };
-	public static Token ModuloEqualOperator(int line) => new Token(source_ModuloEqualOperator) { kind = Kind.ModuloEqualOperator, last = source_ModuloEqualOperator.text.Length, line = line };
+	public static Token PlusEqualOperator => new Token(source_PlusEqualOperator) { kind = Kind.PlusEqualOperator, last = source_PlusEqualOperator.text.Length, line = noLine };
+	public static Token MinusEqualOperator => new Token(source_MinusEqualOperator) { kind = Kind.MinusEqualOperator, last = source_MinusEqualOperator.text.Length, line = noLine };
+	public static Token MultiplyEqualOperator => new Token(source_MultiplyEqualOperator) { kind = Kind.MultiplyEqualOperator, last = source_MultiplyEqualOperator.text.Length, line = noLine };
+	public static Token DivideEqualOperator => new Token(source_DivideEqualOperator) { kind = Kind.DivideEqualOperator, last = source_DivideEqualOperator.text.Length, line = noLine };
+	public static Token ModuloEqualOperator => new Token(source_ModuloEqualOperator) { kind = Kind.ModuloEqualOperator, last = source_ModuloEqualOperator.text.Length, line = noLine };
 	
-	public static Token QuestionMark(int line) => new Token(source_QuestionMark) { kind = Kind.QuestionMark, last = source_QuestionMark.text.Length, line = line };
-	public static Token ExclamationMark(int line) => new Token(source_ExclamationMark) { kind = Kind.ExclamationMark, last = source_ExclamationMark.text.Length, line = line };
+	public static Token QuestionMark => new Token(source_QuestionMark) { kind = Kind.QuestionMark, last = source_QuestionMark.text.Length, line = noLine };
+	public static Token ExclamationMark => new Token(source_ExclamationMark) { kind = Kind.ExclamationMark, last = source_ExclamationMark.text.Length, line = noLine };
 
 	// Scopes
-	public static Token OpenBrace(int line) => new Token(source_OpenBrace) { kind = Kind.OpenBrace, last = source_OpenBrace.text.Length, line = line };
-	public static Token CloseBrace(int line) => new Token(source_CloseBrace) { kind = Kind.CloseBrace, last = source_CloseBrace.text.Length, line = line };
-	public static Token OpenBracket(int line) => new Token(source_OpenBracket) { kind = Kind.OpenBracket, last = source_OpenBracket.text.Length, line = line };
-	public static Token CloseBracket(int line) => new Token(source_CloseBracket) { kind = Kind.CloseBracket, last = source_CloseBracket.text.Length, line = line };
-	public static Token OpenParameter(int line) => new Token(source_OpenParameter) { kind = Kind.OpenParameter, last = source_OpenParameter.text.Length, line = line };
-	public static Token CloseParameter(int line) => new Token(source_CloseParameter) {kind = Kind.CloseParameter, last = source_CloseParameter.text.Length, line = line };
+	public static Token OpenBrace => new Token(source_OpenBrace) { kind = Kind.OpenBrace, last = source_OpenBrace.text.Length, line = noLine };
+	public static Token CloseBrace => new Token(source_CloseBrace) { kind = Kind.CloseBrace, last = source_CloseBrace.text.Length, line = noLine };
+	public static Token OpenBracket => new Token(source_OpenBracket) { kind = Kind.OpenBracket, last = source_OpenBracket.text.Length, line = noLine };
+	public static Token CloseBracket => new Token(source_CloseBracket) { kind = Kind.CloseBracket, last = source_CloseBracket.text.Length, line = noLine };
+	public static Token OpenParameter => new Token(source_OpenParameter) { kind = Kind.OpenParameter, last = source_OpenParameter.text.Length, line = noLine };
+	public static Token CloseParameter => new Token(source_CloseParameter) {kind = Kind.CloseParameter, last = source_CloseParameter.text.Length, line = noLine };
 
 	// Ez Library
-	public static Token Ez(int line) => new Token(source_Ez) { kind = Kind.UpperCaseWord, last = source_Ez.text.Length, line = line };
+	public static Token Ez => new Token(source_Ez) { kind = Kind.UpperCaseWord, last = source_Ez.text.Length, line = noLine };
 
-	public static Token Ez_Pointer(int line) => new Token(source_Ez_Pointer) { kind = Kind.UpperCaseWord, last = source_Ez_Pointer.text.Length, line = line };
+	public static Token Ez_Pointer => new Token(source_Ez_Pointer) { kind = Kind.UpperCaseWord, last = source_Ez_Pointer.text.Length, line = noLine };
 
-	public static Token Ez_Bool(int line) => new Token(source_Ez_Bool) { kind = Kind.UpperCaseWord, last = source_Ez_Bool.text.Length, line = line };
-	public static Token Ez_Count(int line) => new Token(source_Ez_Count) { kind = Kind.UpperCaseWord, last = source_Ez_Count.text.Length, line = line };
-	public static Token Ez_Unit(int line) => new Token(source_Ez_Unit) { kind = Kind.UpperCaseWord, last = source_Ez_Unit.text.Length, line = line };
-	public static Token Ez_Byte(int line) => new Token(source_Ez_Byte) { kind = Kind.UpperCaseWord, last = source_Ez_Byte.text.Length, line = line };
-	public static Token Ez_Int(int line) => new Token(source_Ez_Int) { kind = Kind.UpperCaseWord, last = source_Ez_Int.text.Length, line = line };
-	public static Token Ez_Integer(int line) => new Token(source_Ez_Integer) { kind = Kind.UpperCaseWord, last = source_Ez_Integer.text.Length, line = line };
+	public static Token Ez_Bool => new Token(source_Ez_Bool) { kind = Kind.UpperCaseWord, last = source_Ez_Bool.text.Length, line = noLine };
+	public static Token Ez_Count => new Token(source_Ez_Count) { kind = Kind.UpperCaseWord, last = source_Ez_Count.text.Length, line = noLine };
+	public static Token Ez_Unit => new Token(source_Ez_Unit) { kind = Kind.UpperCaseWord, last = source_Ez_Unit.text.Length, line = noLine };
+	public static Token Ez_Byte => new Token(source_Ez_Byte) { kind = Kind.UpperCaseWord, last = source_Ez_Byte.text.Length, line = noLine };
+	public static Token Ez_Int => new Token(source_Ez_Int) { kind = Kind.UpperCaseWord, last = source_Ez_Int.text.Length, line = noLine };
+	public static Token Ez_Integer => new Token(source_Ez_Integer) { kind = Kind.UpperCaseWord, last = source_Ez_Integer.text.Length, line = noLine };
 
-	public static Token Ez_Num(int line) => new Token(source_Ez_Num) { kind = Kind.UpperCaseWord, last = source_Ez_Num.text.Length, line = line };
-	public static Token Ez_Number(int line) => new Token(source_Ez_Number) { kind = Kind.UpperCaseWord, last = source_Ez_Number.text.Length, line = line };
+	public static Token Ez_Num => new Token(source_Ez_Num) { kind = Kind.UpperCaseWord, last = source_Ez_Num.text.Length, line = noLine };
+	public static Token Ez_Number => new Token(source_Ez_Number) { kind = Kind.UpperCaseWord, last = source_Ez_Number.text.Length, line = noLine };
 	
-	public static Token Ez_Char(int line) => new Token(source_Ez_Char) { kind = Kind.UpperCaseWord, last = source_Ez_Char.text.Length, line = line };
-	public static Token Ez_Text(int line) => new Token(source_Ez_Text) { kind = Kind.UpperCaseWord, last = source_Ez_Text.text.Length, line = line };
+	public static Token Ez_Char => new Token(source_Ez_Char) { kind = Kind.UpperCaseWord, last = source_Ez_Char.text.Length, line = noLine };
+	public static Token Ez_Text => new Token(source_Ez_Text) { kind = Kind.UpperCaseWord, last = source_Ez_Text.text.Length, line = noLine };
 	
-	public static Token Ez_IO(int line) => new Token(source_Ez_IO) { kind = Kind.UpperCaseWord, last = source_Ez_IO.text.Length, line = line };
-	public static Token Ez_IO_write(int line) => new Token(source_Ez_IO_write) { kind = Kind.LowerCaseWord, last = source_Ez_IO_write.text.Length, line = line };
-	public static Token Ez_IO_print(int line) => new Token(source_Ez_IO_print) { kind = Kind.LowerCaseWord, last = source_Ez_IO_print.text.Length, line = line };
+	public static Token Ez_IO => new Token(source_Ez_IO) { kind = Kind.UpperCaseWord, last = source_Ez_IO.text.Length, line = noLine };
+	public static Token Ez_IO_write => new Token(source_Ez_IO_write) { kind = Kind.LowerCaseWord, last = source_Ez_IO_write.text.Length, line = noLine };
+	public static Token Ez_IO_print => new Token(source_Ez_IO_print) { kind = Kind.LowerCaseWord, last = source_Ez_IO_print.text.Length, line = noLine };
 
 	// C Library
-	public static Token C(int line) => new Token(source_C) { kind = Kind.UpperCaseWord, last = source_C.text.Length, line = line };
-	public static Token C_sizeof(int line) => new Token(source_C_sizeof) { kind = Kind.LowerCaseWord, last = source_C_sizeof.text.Length, line = line };
+	public static Token C => new Token(source_C) { kind = Kind.UpperCaseWord, last = source_C.text.Length, line = noLine };
+	public static Token C_sizeof => new Token(source_C_sizeof) { kind = Kind.LowerCaseWord, last = source_C_sizeof.text.Length, line = noLine };
+	public static Token C_toVoidPtr => new Token(source_C_toVoidPtr) { kind = Kind.LowerCaseWord, last = source_C_toVoidPtr.text.Length, line = noLine };
 
-	public static Token C_void(int line) => new Token(source_C_void) { kind = Kind.LowerCaseWord, last = source_C_void.text.Length, line = line };
-	public static Token C_char(int line) => new Token(source_C_char) { kind = Kind.LowerCaseWord, last = source_C_char.text.Length, line = line };
-	public static Token C_int(int line) => new Token(source_C_int) { kind = Kind.LowerCaseWord, last = source_C_int.text.Length, line = line };
-	public static Token C_long(int line) => new Token(source_C_long) { kind = Kind.LowerCaseWord, last = source_C_long.text.Length, line = line };
-	public static Token C_float(int line) => new Token(source_C_float) { kind = Kind.LowerCaseWord, last = source_C_float.text.Length, line = line };
-	public static Token C_double(int line) => new Token(source_C_double) { kind = Kind.LowerCaseWord, last = source_C_double.text.Length, line = line };
+	public static Token C_void => new Token(source_C_void) { kind = Kind.LowerCaseWord, last = source_C_void.text.Length, line = noLine };
+	public static Token C_char => new Token(source_C_char) { kind = Kind.LowerCaseWord, last = source_C_char.text.Length, line = noLine };
+	public static Token C_int => new Token(source_C_int) { kind = Kind.LowerCaseWord, last = source_C_int.text.Length, line = noLine };
+	public static Token C_long => new Token(source_C_long) { kind = Kind.LowerCaseWord, last = source_C_long.text.Length, line = noLine };
+	public static Token C_float => new Token(source_C_float) { kind = Kind.LowerCaseWord, last = source_C_float.text.Length, line = noLine };
+	public static Token C_double => new Token(source_C_double) { kind = Kind.LowerCaseWord, last = source_C_double.text.Length, line = noLine };
 
-	public static Token C_Lib(int line) => new Token(source_C_Lib) { kind = Kind.UpperCaseWord, last = source_C_Lib.text.Length, line = line };
-	public static Token C_Lib_malloc(int line) => new Token(source_C_Lib_malloc) { kind = Kind.LowerCaseWord, last = source_C_Lib_malloc.text.Length, line = line };
-	public static Token C_Lib_realloc(int line) => new Token(source_C_Lib_realloc) { kind = Kind.LowerCaseWord, last = source_C_Lib_realloc.text.Length, line = line };
-	public static Token C_Lib_free(int line) => new Token(source_C_Lib_free) { kind = Kind.LowerCaseWord, last = source_C_Lib_free.text.Length, line = line };
+	public static Token C_Lib => new Token(source_C_Lib) { kind = Kind.UpperCaseWord, last = source_C_Lib.text.Length, line = noLine };
+	public static Token C_Lib_malloc => new Token(source_C_Lib_malloc) { kind = Kind.LowerCaseWord, last = source_C_Lib_malloc.text.Length, line = noLine };
+	public static Token C_Lib_realloc => new Token(source_C_Lib_realloc) { kind = Kind.LowerCaseWord, last = source_C_Lib_realloc.text.Length, line = noLine };
+	public static Token C_Lib_free => new Token(source_C_Lib_free) { kind = Kind.LowerCaseWord, last = source_C_Lib_free.text.Length, line = noLine };
 	
-	public static Token C_Lib_size_t(int line) => new Token(source_C_Lib_size_t) {kind = Kind.LowerCaseWord, last = source_C_Lib_size_t.text.Length, line = line };
+	public static Token C_Lib_size_t => new Token(source_C_Lib_size_t) {kind = Kind.LowerCaseWord, last = source_C_Lib_size_t.text.Length, line = noLine };
 
-	// Names
-	public static Token Name(string name, int line)
-	{
-		var nameSource = new Source(name);
-		return new Token(nameSource) { kind = Kind.LowerCaseWord, last = nameSource.text.Length, line = line };
-	}
+	// Dynamic Generation
+	public static Token Name(Source source) => new Token(source) { kind = Kind.LowerCaseWord, last = source.text.Length, line = noLine };
+	public static Token TypeName(Source source) => new Token(source) { kind = Kind.UpperCaseWord, last = source.text.Length, line = noLine };
+	public static Token IntLiteral(Source source) => new Token(source) { kind = Kind.IntLiteral, last = source.text.Length, line = noLine };
+	public static Token IntegerLiteral(Source source) => new Token(source) { kind = Kind.IntegerLiteral, last = source.text.Length, line = noLine };
+	public static Token NumLiteral(Source source) => new Token(source) { kind = Kind.NumLiteral, last = source.text.Length, line = noLine };
+	public static Token NumberLiteral(Source source) => new Token(source) { kind = Kind.NumberLiteral, last = source.text.Length, line = noLine };
+	public static Token TextLiteral(Source source) => new Token(source) { kind = Kind.TextLiteral, last = source.text.Length, line = noLine };
 
-	public static Token TypeName(string name, int line)
-	{
-		var nameSource = new Source(name);
-		return new Token(nameSource) { kind = Kind.UpperCaseWord, last = nameSource.text.Length, line = line };
-	}
-
-	public static Token IntLiteral(string lit, int line) { var litSource = new Source(lit); return new Token(litSource) { kind = Kind.IntLiteral, last = litSource.text.Length, line = line }; }
-	public static Token IntegerLiteral(string lit, int line) { var litSource = new Source(lit); return new Token(litSource) { kind = Kind.IntegerLiteral, last = litSource.text.Length, line = line }; }
-
-	public static Token NumLiteral(string lit, int line) { var litSource = new Source(lit); return new Token(litSource) { kind = Kind.NumLiteral, last = litSource.text.Length, line = line }; }
-	public static Token NumberLiteral(string lit, int line) { var litSource = new Source(lit); return new Token(litSource) { kind = Kind.NumberLiteral, last = litSource.text.Length, line = line }; }
-
-	public static Token TextLiteral(string lit, int line) { var litSource = new Source(lit); return new Token(litSource) { kind = Kind.TextLiteral, last = litSource.text.Length, line = line }; }
+	public static Token Name(string name) => Name(new Source(name));
+	public static Token TypeName(string name) => TypeName(new Source(name));
+	public static Token IntLiteral(string lit) => IntLiteral(new Source(lit));
+	public static Token IntegerLiteral(string lit) => IntegerLiteral(new Source(lit));
+	public static Token NumLiteral(string lit) => NumLiteral(new Source(lit));
+	public static Token NumberLiteral(string lit) => NumberLiteral(new Source(lit));
+	public static Token TextLiteral(string lit) => TextLiteral(new Source(lit));
 }

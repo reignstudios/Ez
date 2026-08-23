@@ -5,8 +5,18 @@ public class AllAction : KeyAction
 	public Parameter[] parameters;
 	public LocalScope definition;
 
-	private static int id;
-	private static TypeDefine[] allStructs = [];
+	private static int id; // Increments with each `all` action found.
+	private static TypeDefine[] allStructs = []; // Contains every `All` type generated.
+
+	internal static readonly Token setup_NameToken = Token.Name("setup");
+	internal static readonly Token count_NameToken = Token.Name("count");
+	internal static readonly Token list_NameToken = Token.Name("list");
+
+	internal static readonly Token _entityType_NameToken = Token.Name("_entityType");
+	internal static readonly Token _entityGroup_NameToken = Token.Name("_entityGroup");
+	internal static readonly Token _entityCount_NameToken = Token.Name("_entityCount");
+	internal static readonly Token _entityIndex_NameToken = Token.Name("_entityIndex");
+	//internal static readonly Token entityCount_NameToken = Token.Name("entityCount");
 
 	public AllAction(
 		Module? ownModule,
@@ -24,18 +34,13 @@ public class AllAction : KeyAction
 	{
 		this.parameters = parameters;
 		this.definition = definition;
+		definition.owner = this;
 	}
 
-	public static void injectAllSetup(int line = 0)
+	public static void injectAllSetup()
 	{
 		var mainFunc = Compiler.findMainFunc();
 		if (mainFunc.definition is not CodeScope mainCode) throw new Compiler.Error("Failed to inject All setup: Invalid main function");
-
-		var setupCallToken = Token.Name("setup", line);
-
-		var dotToken = Token.DotOperator(line);
-		var openParamToken = Token.OpenParameter(line);
-		var closeParamToken = Token.CloseParameter(line);
 
 		foreach (var allStruct in allStructs)
 		{
@@ -45,12 +50,12 @@ public class AllAction : KeyAction
 			mainCode.insertNode(
 				new Call(
 					new Operator(
-						dotToken,
+						Token.DotOperator,
 						allStructTypeName,
-						new Name(setupCallToken)
+						new Name(setup_NameToken)
 					),
-					openParamToken,
-					closeParamToken,
+					Token.OpenParameter,
+					Token.CloseParameter,
 					new Node[] { }
 				)
 			);
@@ -65,40 +70,7 @@ public class AllAction : KeyAction
 
 	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
-		var line = 0; // TODO: pass to function.
-
 		var allStruct = this.findOrMakeAllStruct();
-
-		var varKeyToken = Token.VarKeyword(line);
-		var forKeyToken = Token.ForKeyword(line);
-
-		var intTypeToken = Token.Ez_Int(line);
-
-		var countToken = Token.Name("count", line);
-		var listToken = Token.Name("list", line);
-
-		var entityTypeToken = Token.Name("_entityType", line);
-		var entityGroupToken = Token.Name("_entityGroup", line);
-		var entityCountToken = Token.Name("_entityCount", line);
-		var entityIndexToken = Token.Name("_entityIndex", line);
-		var entityCountMemberToken = Token.Name("entityCount", line);
-
-		var meToken = Token.MeKeyword(line);
-		var dotToken = Token.DotOperator(line);
-		
-		var mulOpToken = Token.MultiplyOperator(line);
-		var plusOpToken = Token.PlusOperator(line);
-		var equalToken = Token.EqualOperator(line);
-		var lessThanToken = Token.LessThanOperator(line);
-
-		var zeroLitToken = Token.ZeroLiteral(line);
-		var oneLitToken = Token.OneLiteral(line);
-
-		var ptrToken = Token.MultiplyOperator(line);
-		//var ptrTypeMarks = new TypeMarks(null, [new TypeMark(ptrToken, null)]);
-
-		var openBracketToken = Token.OpenBracket(line);
-		var closeBracketToken = Token.CloseBracket(line);
 
 		var nodes = new Node[] { };
 
@@ -107,14 +79,14 @@ public class AllAction : KeyAction
 			this.ownModule,
 			this.ownDefine,
 			this.definition,
-			varKeyToken,
+			Token.VarKeyword,
 			null,
-			entityTypeToken,
-			new TypeName(intTypeToken, null, null),
+			_entityType_NameToken,
+			new TypeName(Token.Ez_Int, null, null),
 			null, null,
 			new Assignment(
-				equalToken,
-				new Literal(zeroLitToken)
+				Token.EqualOperator,
+				new Literal(Token.ZeroLiteral)
 			)
 		);
 
@@ -129,14 +101,14 @@ public class AllAction : KeyAction
 			this.ownModule,
 			this.ownDefine,
 			this.definition,
-			forKeyToken,
+			Token.ForKeyword,
 			new Operator(
-				lessThanToken,
-				new Name(entityTypeToken),
+				Token.LessThanOperator,
+				new Name(_entityType_NameToken),
 				new Operator(
-					dotToken,
+					Token.DotOperator,
 					allStructTypeName,
-					new Name(countToken)
+					new Name(count_NameToken)
 				)
 			),
 			entityTypeForScope
@@ -150,22 +122,22 @@ public class AllAction : KeyAction
 			this.ownModule,
 			this.ownDefine,
 			entityTypeForScope,
-			varKeyToken,
+			Token.VarKeyword,
 			null,
-			entityGroupToken,
+			_entityGroup_NameToken,
 			allStructTypeName,//new TypeName(allStructTypeName.token, null, ptrTypeMarks), // NOTE: Technically we could do a local copy instead of poointer here.. which might be more effecient.
 			null, null,
 			new Assignment(
-				equalToken,
+				Token.EqualOperator,
 				new Bracket(
 					new Operator(
-						dotToken,
+						Token.DotOperator,
 						allStructTypeName,
-						new Name(listToken)
+						new Name(list_NameToken)
 					),
-					openBracketToken,
-					closeBracketToken,
-					new Node[] { new Name(entityTypeToken) }
+					Token.OpenBracket,
+					Token.CloseBracket,
+					new Node[] { new Name(_entityType_NameToken) }
 				)
 			)
 		);
@@ -175,17 +147,17 @@ public class AllAction : KeyAction
 			this.ownModule,
 			this.ownDefine,
 			entityTypeForScope,
-			varKeyToken,
+			Token.VarKeyword,
 			null,
-			entityCountToken,
-			new TypeName(intTypeToken, null, null),
+			_entityCount_NameToken,
+			new TypeName(Token.Ez_Int, null, null),
 			null, null,
 			new Assignment(
-				equalToken,
+				Token.EqualOperator,
 				new Operator(
-					dotToken,
-					new Name(entityGroupToken),
-					new Name(entityCountMemberToken)
+					Token.DotOperator,
+					new Name(_entityGroup_NameToken),
+					new Name(TypeDefine.entityCount_NameToken)
 				)
 			)
 		);
@@ -195,14 +167,14 @@ public class AllAction : KeyAction
 			this.ownModule,
 			this.ownDefine,
 			entityTypeForScope,
-			varKeyToken,
+			Token.VarKeyword,
 			null,
-			entityIndexToken,
-			new TypeName(intTypeToken, null, null),
+			_entityIndex_NameToken,
+			new TypeName(Token.Ez_Int, null, null),
 			null, null,
 			new Assignment(
-				equalToken,
-				new Literal(zeroLitToken)
+				Token.EqualOperator,
+				new Literal(Token.ZeroLiteral)
 			)
 		);
 
@@ -221,7 +193,7 @@ public class AllAction : KeyAction
 			var paramTypeName = param.getTypeName();
 			if (paramTypeName == null) throw new Compiler.Error($"Failed to get All action parameter TypeName: {param.nameToken.toText()}");
 
-			var paramAspectToken = Token.Name(param.getAspectsName(), line);
+			var paramAspectToken = Token.Name(param.getAspectsName());
 
 			var paramTypeVarDef = findMatchingEntityVarDef(param, allStruct);
 			if (paramTypeVarDef == null) throw new Compiler.Error($"Failed to find matching aspects for all parameter: {param.nameToken.toText()}");
@@ -230,16 +202,16 @@ public class AllAction : KeyAction
 				this.ownModule,
 				this.ownDefine,
 				entityTypeForScope,
-				varKeyToken,
+				Token.VarKeyword,
 				null,
 				paramAspectToken,
 				paramTypeName, //new TypeName(paramTypeName.token, null, null, null),
 				null, null,
 				new Assignment(
-					equalToken,
+					Token.EqualOperator,
 					new Operator(
-						dotToken,
-						new Name(entityGroupToken),
+						Token.DotOperator,
+						new Name(_entityGroup_NameToken),
 						new Name(paramTypeVarDef.nameToken)
 					)
 				)
@@ -254,11 +226,11 @@ public class AllAction : KeyAction
 			this.ownModule,
 			this.ownDefine,
 			entityTypeForScope,
-			forKeyToken,
+			Token.ForKeyword,
 			new Operator(
-				lessThanToken,
-				new Name(entityIndexToken),
-				new Name(entityCountToken)
+				Token.LessThanOperator,
+				new Name(_entityIndex_NameToken),
+				new Name(_entityCount_NameToken)
 			),
 			entityIndexForScope
 		);
@@ -286,18 +258,18 @@ public class AllAction : KeyAction
 				this.ownModule,
 				this.ownDefine,
 				entityIndexForScope,
-				varKeyToken,
+				Token.VarKeyword,
 				null,
 				param.nameToken,
 				paramTypeName,
 				null, null,
 				new Assignment(
-					equalToken,
+					Token.EqualOperator,
 					new Bracket(
 						new Name(paramAspectToken),
-						openBracketToken,
-						closeBracketToken,
-						new Node[] { new Name(entityIndexToken) }
+						Token.OpenBracket,
+						Token.CloseBracket,
+						new Node[] { new Name(_entityIndex_NameToken) }
 					)
 				)
 			);
@@ -323,12 +295,12 @@ public class AllAction : KeyAction
 		// Ez: `entityIndex = entityIndex + 1`
 		entityIndexForScope.addNode(
 			new Operator(
-				equalToken,
-				new Name(entityIndexToken),
+				Token.EqualOperator,
+				new Name(_entityIndex_NameToken),
 				new Operator(
-					plusOpToken,
-					new Name(entityIndexToken),
-					new Literal(oneLitToken)
+					Token.PlusOperator,
+					new Name(_entityIndex_NameToken),
+					new Literal(Token.OneLiteral)
 				)
 			)
 		);
@@ -336,12 +308,12 @@ public class AllAction : KeyAction
 		// Ez: `entityType = entityType + 1`
 		entityTypeForScope.addNode(
 			new Operator(
-				equalToken,
-				new Name(entityTypeToken),
+				Token.EqualOperator,
+				new Name(_entityType_NameToken),
 				new Operator(
-					plusOpToken,
-					new Name(entityTypeToken),
-					new Literal(oneLitToken)
+					Token.PlusOperator,
+					new Name(_entityType_NameToken),
+					new Literal(Token.OneLiteral)
 				)
 			)
 		);
@@ -353,7 +325,7 @@ public class AllAction : KeyAction
 		//base.injectPostResolve(ownModule, ownScope, context);
 	}
 
-	private TypeDefine findOrMakeAllStruct(int line = 0)
+	private TypeDefine findOrMakeAllStruct()
 	{
 		if (this.ownModule == null) throw new Compiler.Error("FAiled to find All struct: Module is null");
 		if (this.ownModule.definition is not CodeScope moduleCode) throw new Compiler.Error("FAiled to find All struct: Module definition is not CodeScope");
@@ -367,47 +339,19 @@ public class AllAction : KeyAction
 			}
 		}
 
-		var structKeyToken = Token.StructKeyword(line);
-		var funcKeyToken = Token.FuncKeyword(line);
-		var varKeyToken = Token.VarKeyword(line);
-
-		var cModuleToken = Token.C(line);
-		var libModuleToken = Token.C_Lib(line);
-		var mallocCallToken = Token.C_Lib_malloc(line);
-		var sizeofCallToken = Token.C_sizeof(line);
-
-		var setupToken = Token.Name("setup", line);
-		var listToken = Token.Name("list", line);
-		var countToken = Token.Name("count", line);
-		var entityCountToken = Token.Name("entityCount", line);
-
-		var intTypeToken = Token.Ez_Int(line);
-
-		var meToken = Token.MeKeyword(line);
-		var dotToken = Token.DotOperator(line);
-
-		var mulOpToken = Token.MultiplyOperator(line);
-		var equalToken = Token.EqualOperator(line);
-
-		var ptrToken = Token.MultiplyOperator(line);
-		var ptrTypeMarks = new TypeMarks(null, [new TypeMark(ptrToken, null)]);
-
-		var openParamToken = Token.OpenParameter(line);
-		var closeParamToken = Token.CloseParameter(line);
-		var openBracketToken = Token.OpenBracket(line);
-		var closeBracketToken = Token.CloseBracket(line);
+		var ptrTypeMarks = new TypeMarks(null, [new TypeMark(Token.MultiplyOperator, null)]);
 
 		// Inject generated "all type" into module.
 		// TODO: Inject into `Ez` module instead.
 		id++; // Increment ID so each struct is unique.
 
-		var allStructToken = Token.TypeName($"_All{id}", line);
+		var allStructToken = Token.TypeName($"_All{id}");
 
 		var allStruct = new TypeDefine(
 			this.ownModule,
 			this.ownModule,
 			moduleCode,
-			structKeyToken,
+			Token.StructKeyword,
 			null,
 			allStructToken,
 			null,
@@ -423,9 +367,9 @@ public class AllAction : KeyAction
 			this.ownModule,
 			allStruct,
 			allStructCode,
-			varKeyToken,
+			Token.VarKeyword,
 			null,
-			listToken,
+			list_NameToken,
 			new TypeName(allStructToken, null, ptrTypeMarks),
 			null, null, null
 		);
@@ -435,10 +379,10 @@ public class AllAction : KeyAction
 			this.ownModule,
 			allStruct,
 			allStructCode,
-			varKeyToken,
+			Token.VarKeyword,
 			null,
-			countToken,
-			new TypeName(intTypeToken, null, null),
+			count_NameToken,
+			new TypeName(Token.Ez_Int, null, null),
 			null, null, null
 		);
 
@@ -447,10 +391,10 @@ public class AllAction : KeyAction
 			this.ownModule,
 			allStruct,
 			allStructCode,
-			varKeyToken,
-			meToken,
-			entityCountToken,
-			new TypeName(intTypeToken, null, ptrTypeMarks),
+			Token.VarKeyword,
+			Token.MeKeyword,
+			TypeDefine.entityCount_NameToken,
+			new TypeName(Token.Ez_Int, null, ptrTypeMarks),
 			null, null, null
 		);
 
@@ -479,8 +423,8 @@ public class AllAction : KeyAction
 				this.ownModule,
 				allStruct,
 				allStructCode,
-				varKeyToken,
-				meToken,
+				Token.VarKeyword,
+				Token.MeKeyword,
 				paramVarNameToken,
 				new TypeName(paramTypeName.token, null, ptrTypeMarks), // <---------------- TODO: use `param.typeName!.token` in `injectPostResolve` instead!
 				null, null, null
@@ -494,9 +438,9 @@ public class AllAction : KeyAction
 			this.ownModule,
 			allStruct,
 			allStructCode,
-			funcKeyToken,
+			Token.FuncKeyword,
 			null,
-			setupToken,
+			setup_NameToken,
 			null,
 			new Parameter[] { },
 			null, null
@@ -518,46 +462,46 @@ public class AllAction : KeyAction
 		var countLenText = entityDefs.Length.ToString();
 		setupFuncCode.addNode(
 			new Operator(
-				equalToken,
-				new Name(countToken),
-				new Literal(Token.IntLiteral(countLenText, line))
+				Token.EqualOperator,
+				new Name(count_NameToken),
+				new Literal(Token.IntLiteral(countLenText))
 			)
 		);
 
 		// Ez: `list = C.Lib.malloc(count * C.Lib.sizeof(All))`
 		setupFuncCode.addNode(
 			new Operator(
-				equalToken,
-				new Name(listToken),
+				Token.EqualOperator,
+				new Name(list_NameToken),
 				new Call(
 					new Operator(
-						dotToken,
+						Token.DotOperator,
 						new Operator(
-							dotToken,
-							new TypeName(cModuleToken, null, null),
-							new TypeName(libModuleToken, null, null)
+							Token.DotOperator,
+							new TypeName(Token.C, null, null),
+							new TypeName(Token.C_Lib, null, null)
 						),
-						new Name(mallocCallToken)
+						new Name(Token.C_Lib_malloc)
 					),
-					openParamToken,
-					closeParamToken,
+					Token.OpenParameter,
+					Token.CloseParameter,
 					new Node[]
 					{
 						new Operator(
-							mulOpToken,
-							new Name(countToken),
+							Token.MultiplyOperator,
+							new Name(count_NameToken),
 							new Call(
 								new Operator(
-									dotToken,
+									Token.DotOperator,
 									new Operator(
-										dotToken,
-										new TypeName(cModuleToken, null, null),
-										new TypeName(libModuleToken, null, null)
+										Token.DotOperator,
+										new TypeName(Token.C, null, null),
+										new TypeName(Token.C_Lib, null, null)
 									),
-									new Name(sizeofCallToken)
+									new Name(Token.C_sizeof)
 								),
-								openParamToken,
-								closeParamToken,
+								Token.OpenParameter,
+								Token.CloseParameter,
 								new Node[]
 								{
 									new TypeName(allStructToken, null, null)
@@ -576,25 +520,25 @@ public class AllAction : KeyAction
 			if (entityTypeName == null) throw new Compiler.Error($"Failed to generate All action: Entity's type name is null - {entityDef.nameToken.toText()}");
 
 			var rowIndexString = i.ToString();
-			var rowIndexToken = Token.IntLiteral(rowIndexString, line);
-			var rowVarToken = Token.Name($"row{rowIndexString}", line);
+			var rowIndexToken = Token.IntLiteral(rowIndexString);
+			var rowVarToken = Token.Name($"row{rowIndexString}");
 
 			// Ez: `var row All* = list[i]`
 			var rowVarDef = new VarDefine(
 				this.ownModule,
 				setupFuncDef,
 				setupFuncCode,
-				varKeyToken,
+				Token.VarKeyword,
 				null,
 				rowVarToken,
 				new TypeName(allStructToken, null, ptrTypeMarks),
 				null, null,
 				new Assignment(
-					equalToken,
+					Token.EqualOperator,
 					new Bracket(
-						new Name(listToken),
-						openBracketToken,
-						closeBracketToken,
+						new Name(list_NameToken),
+						Token.OpenBracket,
+						Token.CloseBracket,
 						new Node[] { new Literal(rowIndexToken) }
 					)
 				)
@@ -605,16 +549,16 @@ public class AllAction : KeyAction
 			// Ez: `row.entityCount = EntityType.entityCount`
 			setupFuncCode.addNode(
 				new Operator(
-					equalToken,
+					Token.EqualOperator,
 					new Operator(
-						dotToken,
+						Token.DotOperator,
 						new Name(rowVarDef.nameToken),
-						new Name(entityCountToken)
+						new Name(TypeDefine.entityCount_NameToken)
 					),
 					new Operator(
-						dotToken,
+						Token.DotOperator,
 						entityTypeName,//new TypeName(entityTypeName.token, null, null),
-						new Name(entityCountToken)
+						new Name(TypeDefine.entityCount_NameToken)
 					)
 				)
 			);
@@ -630,19 +574,19 @@ public class AllAction : KeyAction
 				var entityVarDef = findMatchingEntityVarDef(param, entityDef);
 				if (entityVarDef == null) throw new Compiler.Error("Failed to find aspect var define in entity definition.");
 
-				var aspectsNameToken = Token.Name(param.getAspectsName(), line);
-				var entityVarToken = Token.Name(entityVarDef.getAspectsName(), line);
+				var aspectsNameToken = Token.Name(param.getAspectsName());
+				var entityVarToken = Token.Name(entityVarDef.getAspectsName());
 
 				setupFuncCode.addNode(
 					new Operator(
-						equalToken,
+						Token.EqualOperator,
 						new Operator(
-							dotToken,
+							Token.DotOperator,
 							new Name(rowVarDef.nameToken),
 							new Name(aspectsNameToken)
 						),
 						new Operator(
-							dotToken,
+							Token.DotOperator,
 							entityTypeName,//new TypeName(entityTypeName.token, null, null),
 							new Name(entityVarToken)
 						)

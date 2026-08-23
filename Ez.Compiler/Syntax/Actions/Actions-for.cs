@@ -21,6 +21,7 @@ public class ForAction : KeyAction
 	{
 		this.condition = condition;
 		this.definition = definition;
+		definition.owner = this;
 	}
 
 	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope, Node? context)
