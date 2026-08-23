@@ -386,8 +386,8 @@ struct GPUColorTargetInfo @extern("SDL_GPUColorTargetInfo")
 	var me.cycle Bool                  @extern("cycle")
 	var me.cycle_resolve_texture Bool  @extern("cycle_resolve_texture")
 
-	var me.padding1 UInt8 @extern("padding1")
-	var me.padding2 UInt8 @extern("padding2")
+	var me.padding1 UInt8 @unset @extern("padding1")
+	var me.padding2 UInt8 @unset @extern("padding2")
 
 	init(texture GPUTexture*)
 	{
@@ -504,8 +504,8 @@ struct GPURasterizerState @extern("SDL_GPURasterizerState")
 	var me.enable_depth_bias Bool           @extern("enable_depth_bias")
 	var me.enable_depth_clip Bool           @extern("enable_depth_clip")
 
-	var me.padding1 UInt8 @extern("padding1")
-	var me.padding2 UInt8 @extern("padding2")
+	var me.padding1 UInt8 @unset @extern("padding1")
+	var me.padding2 UInt8 @unset @extern("padding2")
 
 	init(fill_mode GPUFillMode, cull_mode GPUCullMode)
 	{
@@ -527,14 +527,14 @@ struct GPUMultisampleState @extern("SDL_GPUMultisampleState")
 	var me.enable_mask Bool              @extern("enable_mask")
 	var me.enable_alpha_to_coverage Bool @extern("enable_alpha_to_coverage")
 
-	var me.padding2 UInt8 @extern("padding2")
-	var me.padding3 UInt8 @extern("padding3")
+	var me.padding2 UInt8 @unset @extern("padding2")
+	var me.padding3 UInt8 @unset @extern("padding3")
 
 	init() {
 		me.sample_count = GPUSampleCount.x1
 		me.sample_mask = 0
 		me.enable_mask = false
-		#me.enable_alpha_to_coverage = false
+		me.enable_alpha_to_coverage = false
 	}
 }
 
@@ -567,9 +567,9 @@ struct GPUDepthStencilState @extern("SDL_GPUDepthStencilState")
 	var me.enable_depth_write Bool               @extern("enable_depth_write")
 	var me.enable_stencil_test Bool              @extern("enable_stencil_test")
 
-	var me.padding1 UInt8 @extern("padding1")
-	var me.padding2 UInt8 @extern("padding2")
-	var me.padding3 UInt8 @extern("padding3")
+	var me.padding1 UInt8 @unset @extern("padding1")
+	var me.padding2 UInt8 @unset @extern("padding2")
+	var me.padding3 UInt8 @unset @extern("padding3")
 
 	init(compare_op GPUCompareOp, depth_test Bool, depth_write Bool, stencil_test Bool)
 	{
@@ -602,8 +602,8 @@ struct GPUColorTargetBlendState @extern("SDL_GPUColorTargetBlendState")
 	var me.enable_blend Bool                       @extern("enable_blend")
 	var me.enable_color_write_mask Bool            @extern("enable_color_write_mask")
 
-	var me.padding1 UInt8 @extern("padding1")
-	var me.padding2 UInt8 @extern("padding2")
+	var me.padding1 UInt8 @unset @extern("padding1")
+	var me.padding2 UInt8 @unset @extern("padding2")
 
 	init() {
 		me.src_color_blendfactor = GPUBlendFactor.INVALID
@@ -639,9 +639,9 @@ struct GPUGraphicsPipelineTargetInfo @extern("SDL_GPUGraphicsPipelineTargetInfo"
 	var me.depth_stencil_format GPUTextureFormat                @extern("depth_stencil_format")
 	var me.has_depth_stencil_target Bool                        @extern("has_depth_stencil_target")
 
-	var me.padding1 UInt8 @extern("padding1")
-	var me.padding2 UInt8 @extern("padding2")
-	var me.padding3 UInt8 @extern("padding3")
+	var me.padding1 UInt8 @unset @extern("padding1")
+	var me.padding2 UInt8 @unset @extern("padding2")
+	var me.padding3 UInt8 @unset @extern("padding3")
 
 	init(num_color_targets UInt32, color_target_descriptions GPUColorTargetDescription*, depth_stencil_format GPUTextureFormat, has_depth_stencil_target Bool)
 	{

@@ -94,19 +94,13 @@ public class CodeScope : Scope
 
 	// ---
 
-	public VarDefine injectVarDefine(string name, Token typeNameToken, TypeMarks? typeMarks, Module ownModule, KeyDefine ownDefine, bool isGlobal)
+	public VarDefine injectVarDefine(string name, Token typeNameToken, TypeMarks? typeMarks, Module ownModule, KeyDefine ownDefine, bool isGlobal, int line = 0)
 	{
 		// TODO: Ensure name string is LowerCase!
 
-		var keyToken = new Token { kind = Token.Kind.VarKeyword };
-		var meToken = new Token { kind = Token.Kind.MeKeyword };
-
-		var nameSource = new Source(name);
-		var nameToken = new Token(nameSource)
-		{
-			kind = Token.Kind.LowerCaseWord,
-			last = name.Length // Need to set last so we can output name.
-		};
+		var keyToken = Token.VarKeyword(line);
+		var meToken = Token.MeKeyword(line);
+		var nameToken = Token.Name(name, line);
 
 		var typeNode = new TypeName(typeNameToken, null, typeMarks);
 		var varDefine = new VarDefine(ownModule, ownDefine, this, keyToken, (isGlobal ? null : meToken), nameToken, typeNode, null, null, null);

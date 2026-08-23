@@ -44,20 +44,28 @@ public class FuncDefine : KeyDefine
 			switch (this.ownDefine.keyToken.kind)
 			{
 				case Token.Kind.StructKeyword:
+					//this.injectUnsetMemberDefaults(codeDef);
 					this.injectMeStackVariable(codeDef);
 					this.injectMeReturn(codeDef);
 					break;
 
 				case Token.Kind.ObjectKeyword:
+					//this.injectUnsetMemberDefaults(codeDef);
 					this.injectMeHeapVariable(codeDef);
 					this.injectMeReturn(codeDef);
 					break;
 
 				case Token.Kind.EntityKeyword:
 					this.injectEntitySetup(codeDef);
-					this.injectMeHeapVariable(codeDef); // HACK NOTE: This injects BEFORE the `entitySetup` because it injects AT THE TOP (and is called after).
+					this.injectMeHeapVariable(codeDef);
+					//this.injectUnsetMemberDefaults(codeDef);
 					this.injectMeReturn(codeDef);
 					break;
+
+				//case Token.Kind.PieceKeyword:
+				//case Token.Kind.TupleKeyword:
+				//	this.injectUnsetMemberDefaults(codeDef);
+				//	break;
 
 				default:
 					throw new Compiler.Error("Failed to inject init setup code: Invalid type kind.");
@@ -67,21 +75,10 @@ public class FuncDefine : KeyDefine
 		base.injectPostResolve(ownModule, ownScope, context);
 	}
 
-	private void injectMeStackVariable(CodeScope codeDef)
+	private void injectMeStackVariable(CodeScope codeDef, int line = 0)
 	{
-		var varSource = new Source("var");
-		var varToken = new Token(varSource)
-		{
-			kind = Token.Kind.VarKeyword,
-			last = varSource.text.Length
-		};
-
-		var meSource = new Source("me");
-		var meToken = new Token(meSource)
-		{
-			kind = Token.Kind.MeKeyword,
-			last = meSource.text.Length
-		};
+		var varToken = Token.VarKeyword(line);
+		var meToken = Token.MeKeyword(line);
 
 		var tyepName = this.getTypeName();
 		if (tyepName == null) throw new Compiler.Error("Failed to inject init setup code: Type node is null.");
@@ -102,54 +99,20 @@ public class FuncDefine : KeyDefine
 		meVarDef.resolveStructure(this.ownModule, codeDef, null);
 	}
 
-	private void injectMeHeapVariable(CodeScope codeDef)
+	private void injectMeHeapVariable(CodeScope codeDef, int line = 0)
 	{
-		var varSource = new Source("var");
-		var varToken = new Token(varSource)
-		{
-			kind = Token.Kind.VarKeyword,
-			last = varSource.text.Length
-		};
+		var varToken = Token.VarKeyword(line);
+		var cModuleToken = Token.C(line);
+		var sizeofToken = Token.C_sizeof(line);
+		var libModuleToken = Token.C_Lib(line);
+		var mallocToken = Token.C_Lib_malloc(line);
 
-		var cModuleSource = new Source("C");
-		var cModuleToken = new Token(cModuleSource)
-		{
-			kind = Token.Kind.UpperCaseWord,
-			last = cModuleSource.text.Length
-		};
+		var meToken = Token.MeKeyword(line);
+		var dotOpToken = Token.DotOperator(line);
+		var equalOpToken = Token.EqualOperator(line);
 
-		var libModuleSource = new Source("Lib");
-		var libModuleToken = new Token(libModuleSource)
-		{
-			kind = Token.Kind.UpperCaseWord,
-			last = libModuleSource.text.Length
-		};
-
-		var mallocSource = new Source("malloc");
-		var mallocToken = new Token(mallocSource)
-		{
-			kind = Token.Kind.LowerCaseWord,
-			last = mallocSource.text.Length
-		};
-
-		var sizeofSource = new Source("sizeof");
-		var sizeofToken = new Token(sizeofSource)
-		{
-			kind = Token.Kind.LowerCaseWord,
-			last = sizeofSource.text.Length
-		};
-
-		var meSource = new Source("me");
-		var meToken = new Token(meSource)
-		{
-			kind = Token.Kind.MeKeyword,
-			last = meSource.text.Length
-		};
-
-		//var meToken = new Token { kind = Token.Kind.MeKeyword };
-		var dotOpToken = new Token { kind = Token.Kind.DotOperator };
-
-		var equalOpToken = new Token(new Source("=")) { kind = Token.Kind.EqualOperator, last = 1 };
+		var openParamToken = Token.OpenParameter(line);
+		var closeParamToken = Token.CloseParameter(line);
 
 		var meTypeName = this.getTypeName(); // NOTE: We depend on `init` overload to get TypeName here?
 		//var meTypeName = this.ownDefine.getTypeName();
@@ -177,8 +140,8 @@ public class FuncDefine : KeyDefine
 						),
 						new Name(mallocToken)
 					),
-					new Token { kind = Token.Kind.OpenParameter },
-					new Token { kind = Token.Kind.CloseParameter },
+					openParamToken,
+					closeParamToken,
 					new Node[]
 					{
 						new Call(
@@ -191,8 +154,8 @@ public class FuncDefine : KeyDefine
 								),
 								new Name(sizeofToken)
 							),
-							new Token { kind = Token.Kind.OpenParameter },
-							new Token { kind = Token.Kind.CloseParameter },
+							openParamToken,
+							closeParamToken,
 							new Node[] { meTypeName }
 						)
 					}
@@ -204,24 +167,86 @@ public class FuncDefine : KeyDefine
 		meVarDef.resolveStructure(this.ownModule, codeDef, null);
 	}
 
-	private void injectMeReturn(CodeScope codeDef)
+	private void injectUnsetMemberDefaults(CodeScope codeDef, int line = 0)
 	{
-		var returnSource = new Source("return");
-		var returnToken = new Token(returnSource)
-		{
-			kind = Token.Kind.ReturnKeyword,
-			last = returnSource.text.Length
-		};
+		var typeScope = this.ownDefine!.definition as CodeScope;
+		if (typeScope == null) throw new Compiler.Error($"Failed to inject unset member defaults for {this.ownDefine!.nameToken.toText()}: Invalid definition scope.");
+		if (typeScope.varDefines.IsNullOrEmpty()) return;
 
-		var meSource = new Source("me");
-		var meToken = new Token(meSource)
-		{
-			kind = Token.Kind.MeKeyword,
-			last = meSource.text.Length
-		};
+		var meToken = Token.MeKeyword(line);
+		var eqOpToken = Token.EqualOperator(line);
+		var nilToken = Token.NoneLiteral(line);
+		var zeroToken = Token.ZeroLiteral(line);
+		var dotOpToken = Token.DotOperator(line);
 
-		//var meToken = new Token { kind = Token.Kind.MeKeyword };
-		var dotOpToken = new Token { kind = Token.Kind.DotOperator };
+		// Go through all the variables of the type.
+		var missingAssignmentNodes = new Node[] { };
+		foreach (var varDef in typeScope.varDefines!)
+		{
+			if (!varDef.isMember()) continue;
+			if (varDef.hasAttribute<UnsetAttribute>()) continue; // Explicitly skip `@unset` definitions.
+
+			var varTypeName = varDef.getTypeName()!;
+			var varTypeDef = varDef.getTypeDefine();
+			if (varTypeName == null) throw new Compiler.Error($"Failed to get varDef's TypeName: {varDef.nameToken.toText()}");
+			if (varTypeDef == null) throw new Compiler.Error($"Failed to get varDef's TypeDefine: {varDef.nameToken.toText()}");
+
+			//System.Console.WriteLine($"??--------->> var {varDef.nameToken.toText()} {varTypeName.token.toText()} ---- {this.ownDefine!.nameToken.toText()}");
+
+			// See if the init function has explictly assigned them or not.
+			var hasAssignedVarDef = false;
+			foreach (var node in codeDef.nodes)
+			{
+				if (node is Operator eqEper && eqEper.token.kind == Token.Kind.EqualOperator)
+				{
+					if (eqEper.nodeA is not Operator dotOper || dotOper.token.kind != Token.Kind.DotOperator) continue;
+					if (dotOper.nodeA is not Name meName || meName.token.kind != Token.Kind.MeKeyword) continue;
+					//if (dotOper.nodeB is not Name memberNode || memberNode.token.kind != Token.Kind.LowerCaseWord) continue;
+					if (dotOper.nodeB is not Name memberName) continue;
+
+					//var memberTypeDef = memberName.getTypeDefine();
+					//if (memberTypeDef == null) throw new Compiler.Error($"Failed to get varDef's TypeDefine: {varDef.nameToken.toText()}");
+
+					if (varDef.nameToken.isText(memberName.token))
+					{
+						//System.Console.WriteLine($"----------->> ?? >>> {varTypeName.token.toText()}");
+						hasAssignedVarDef = true;
+						//break; // HACK: For now just assume a simple flat assignment with no branches or loops.
+					}
+				}
+			}
+
+			if (!hasAssignedVarDef)
+			{
+				System.Console.WriteLine($"----------->> var {varDef.nameToken.toText()} {varTypeName.token.toText()} ---- {this.ownDefine!.nameToken.toText()}");
+
+				var assignToken = varTypeDef.isPointerWhenMember() ? nilToken : zeroToken;
+				var assignNode = new Operator(
+					eqOpToken,
+					new Operator(
+						dotOpToken,
+						new Name(meToken),
+						new Name(varDef.nameToken)
+					),
+					new Literal(assignToken)
+				);
+
+				// Ez: `me.member = <default>`
+				missingAssignmentNodes = missingAssignmentNodes.Add(assignNode);
+				//codeDef.insertNode(assignNode);
+			}
+		}
+
+		if (missingAssignmentNodes.Length > 0)
+		{
+			codeDef.insertNodes(missingAssignmentNodes);
+		}
+	}
+
+	private void injectMeReturn(CodeScope codeDef, int line = 0)
+	{
+		var returnToken = Token.ReturnKeyword(line);
+		var meToken = Token.MeKeyword(line);
 
 		// Ez: `return me`
 		codeDef.addNode(
@@ -235,37 +260,25 @@ public class FuncDefine : KeyDefine
 		);
 	}
 
-	private void injectEntitySetup(CodeScope codeDef)
+	private void injectEntitySetup(CodeScope codeDef, int line = 0)
 	{
-		var entityArraySource = new Source("entityArray");
-		var entityArrayToken = new Token(entityArraySource)
-		{
-			kind = Token.Kind.LowerCaseWord,
-			last = entityArraySource.text.Length
-		};
+		var entityArrayToken = Token.Name("entityArray", line);
+		var entityIndexToken = Token.Name("entityIndex", line);
+		var entityCountToken = Token.Name("entityCount", line);
 
-		var entityIndexSource = new Source("entityIndex");
-		var entityIndexToken = new Token(entityIndexSource)
-		{
-			kind = Token.Kind.LowerCaseWord,
-			last = entityIndexSource.text.Length
-		};
+		var meToken = Token.MeKeyword(line);
+		var dotOpToken = Token.DotOperator(line);
+		
+		var mulOpToken = Token.MultiplyOperator(line);
+		var plusOpToken = Token.PlusOperator(line);
+		var equalOpToken = Token.EqualOperator(line);
 
-		var entityCountSource = new Source("entityCount");
-		var entityCountToken = new Token(entityCountSource)
-		{
-			kind = Token.Kind.LowerCaseWord,
-			last = entityCountSource.text.Length
-		};
+		var openBracketToken = Token.OpenBracket(line);
+		var closeBracketToken = Token.CloseBracket(line);
+		var openParamToken = Token.OpenParameter(line);
+		var closeParamToken = Token.CloseParameter(line);
 
-		var meToken = new Token { kind = Token.Kind.MeKeyword };
-		var dotOpToken = new Token { kind = Token.Kind.DotOperator };
-
-		var mulOpToken = new Token(new Source("*")) { kind = Token.Kind.MultiplyOperator, last = 1 };
-		var plusOpToken = new Token(new Source("+")) { kind = Token.Kind.PlusOperator, last = 1 };
-		var equalOpToken = new Token(new Source("=")) { kind = Token.Kind.EqualOperator, last = 1 };
-
-		var oneLitToken = new Token(new Source("1")) { kind = Token.Kind.IntLiteral, last = 1 };
+		var oneLitToken = Token.OneLiteral(line);
 
 		var nodes = new Node[]
 		{
@@ -293,40 +306,11 @@ public class FuncDefine : KeyDefine
 
 		if (this.ownDefine!.definition is CodeScope typeCodeDef && typeCodeDef.varDefines != null)
 		{
-			var cModuleSource = new Source("C");
-			var cModuleToken = new Token(cModuleSource)
-			{
-				kind = Token.Kind.UpperCaseWord,
-				last = cModuleSource.text.Length
-			};
-
-			var libModuleSource = new Source("Lib");
-			var libModuleToken = new Token(libModuleSource)
-			{
-				kind = Token.Kind.UpperCaseWord,
-				last = libModuleSource.text.Length
-			};
-
-			var reallocSource = new Source("realloc");
-			var reallocToken = new Token(reallocSource)
-			{
-				kind = Token.Kind.LowerCaseWord,
-				last = reallocSource.text.Length
-			};
-
-			var sizeofSource = new Source("sizeof");
-			var sizeofToken = new Token(sizeofSource)
-			{
-				kind = Token.Kind.LowerCaseWord,
-				last = sizeofSource.text.Length
-			};
-
-			var toVoidPtrSource = new Source("toVoidPtr");
-			var toVoidPtrToken = new Token(toVoidPtrSource)
-			{
-				kind = Token.Kind.LowerCaseWord,
-				last = toVoidPtrSource.text.Length
-			};
+			var cModuleToken = Token.C(line);
+			var libModuleToken = Token.C_Lib(line);
+			var reallocToken = Token.C_Lib_realloc(line);
+			var sizeofToken = Token.C_sizeof(line);
+			var toVoidPtrToken = Token.Name("toVoidPtr", line);
 
 			// Ez:
 			//	```
@@ -350,8 +334,8 @@ public class FuncDefine : KeyDefine
 							),
 							new Name(reallocToken)
 						),
-						new Token { kind = Token.Kind.OpenParameter },
-						new Token { kind = Token.Kind.CloseParameter },
+						openParamToken,
+						closeParamToken,
 						new Node[]
 						{
 							new Call(
@@ -360,8 +344,8 @@ public class FuncDefine : KeyDefine
 									new TypeName(cModuleToken, null, null),
 									new Name(toVoidPtrToken)
 								),
-								new Token { kind = Token.Kind.OpenParameter },
-								new Token { kind = Token.Kind.CloseParameter },
+								openParamToken,
+								closeParamToken,
 								new Node[]
 								{
 									new Operator(
@@ -384,8 +368,8 @@ public class FuncDefine : KeyDefine
 										),
 										new Name(sizeofToken)
 									),
-									new Token { kind = Token.Kind.OpenParameter },
-									new Token { kind = Token.Kind.CloseParameter },
+									openParamToken,
+									closeParamToken,
 									new Node[] { entityTypeName }
 								)
 							)
@@ -400,8 +384,8 @@ public class FuncDefine : KeyDefine
 					equalOpToken,
 					new Bracket(
 						new Name(entityArrayToken),
-						new Token { kind = Token.Kind.OpenBracket },
-						new Token { kind = Token.Kind.CloseBracket },
+						openBracketToken,
+						closeBracketToken,
 						new Node[]
 						{
 							new Operator(
@@ -420,12 +404,7 @@ public class FuncDefine : KeyDefine
 				var varTypeDef = varDef.getTypeDefine()!;
 				if (varDef.meToken != null && varTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
 				{
-					var aspectNameSource = new Source(varDef.getAspectsName());
-					var aspectNameToken = new Token(aspectNameSource)
-					{
-						kind = Token.Kind.LowerCaseWord,
-						last = aspectNameSource.text.Length
-					};
+					var aspectNameToken = Token.Name(varDef.getAspectsName(), line);
 
 					var varNameToken = varDef.nameToken;
 					var varTypeToken = varTypeDef.nameToken;
@@ -445,8 +424,8 @@ public class FuncDefine : KeyDefine
 									),
 									new Name(reallocToken)
 								),
-								new Token { kind = Token.Kind.OpenParameter },
-								new Token { kind = Token.Kind.CloseParameter },
+								openParamToken,
+								closeParamToken,
 								new Node[]
 								{
 									new Name(aspectNameToken),
@@ -463,8 +442,8 @@ public class FuncDefine : KeyDefine
 												),
 												new Name(sizeofToken)
 											),
-											new Token { kind = Token.Kind.OpenParameter },
-											new Token { kind = Token.Kind.CloseParameter },
+											openParamToken,
+											closeParamToken,
 											new Node[] { new TypeName(varTypeToken, null, null) }
 										)
 									)
@@ -484,8 +463,8 @@ public class FuncDefine : KeyDefine
 							),
 							new Bracket(
 								new Name(aspectNameToken),
-								new Token { kind = Token.Kind.OpenBracket },
-								new Token { kind = Token.Kind.CloseBracket },
+								openBracketToken,
+								closeBracketToken,
 								new Node[]
 								{
 									new Operator(

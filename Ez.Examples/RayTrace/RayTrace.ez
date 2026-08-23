@@ -265,7 +265,6 @@ struct Ray
 
 # ---
 
-
 object Image
 {
 	struct Pixel

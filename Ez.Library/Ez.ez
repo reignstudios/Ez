@@ -5,9 +5,10 @@ use @extern("stdint.h")
 struct Pointer @extern("void*")
 
 struct Bool    = C.Char
+struct Unit    = C.Char
 struct Count   = C.Size
 
-struct Byte    = C.Ints.Int8
+struct Byte    = C.Ints.UInt8
 struct Int     = C.Ints.Int32
 struct Integer = C.Ints.Int64
 
@@ -15,19 +16,23 @@ struct Int8    = C.Ints.Int8
 struct Int16   = C.Ints.Int16
 struct Int32   = C.Ints.Int32
 struct Int64   = C.Ints.Int64
+struct IntPtr  = C.Ints.IntPtr
+struct IntMax  = C.Ints.IntMax
 
 struct UInt8   = C.Ints.UInt8
 struct UInt16  = C.Ints.UInt16
 struct UInt32  = C.Ints.UInt32
 struct UInt64  = C.Ints.UInt64
 struct UIntPtr = C.Ints.UIntPtr
+struct UIntMax = C.Ints.UIntMax
 
 struct Num     = C.Float
 struct Number  = C.Double
+#struct Decimal = C.LDouble
 
-struct Char = C.Char # TODO: Don't just alias C and handle unicode?
+struct Char = C.Char # TODO: Map this to `C.UChar.Char8` instead.
 object Text @extern("char") # TODO: Make actual `Text` object type..
-#object Text
+#object Text @noReference
 #{
 #	var me.count Count
 #	var me.characters[] Char
@@ -39,14 +44,14 @@ object Text @extern("char") # TODO: Make actual `Text` object type..
 # TODO: Improve generic support for collection types.
 # TODO: Add support for flexible array members for List and Text.
 
-object List#[Item]
+object List#<Item>
 {
 	var me.count Count
 	var me.capacity Count
 	#var me.items[] Item
 }
 
-#object Stack[Item]
+#object Stack<Item>
 #{
 #	object Link
 #	{
@@ -58,7 +63,7 @@ object List#[Item]
 #	var me.count Count
 #}
 
-#object Chain[Item]
+#object Chain<Item>
 #{
 #	object Link
 #	{
@@ -70,16 +75,3 @@ object List#[Item]
 #	var me.link Link?
 #	var me.count Count
 #}
-
-# ---
-
-# struct Morphic
-# {
-# 	var me.typeInfo C.Void* # Doubles as `nextDead` pointer?
-# 	var me.refCount C.Size
-# }
-
-# struct Entity #Morphic
-# {
-# 	var me.index UInt32 # Should be `C.Size` instead?
-# }

@@ -92,6 +92,14 @@ struct AA {
 struct BB = AA
 struct CC = BB
 
+struct Thing
+{
+	var me.id Int
+	var me.data Int*
+	
+	init() {}
+}
+
 func main()
 {
 	var k = Kind.normal
@@ -151,4 +159,10 @@ func main()
 	var yy Number = 3.3
 	var blah = Math.min(xx, yy) # <------- OUTPUT BUG: This selects the (Int, Int) overload due to `@numeric` always matching.
 	IO.write("Blah: %f\n", blah) # <------ ERROR: This prints wrong because expected Number result is actually a Int!
+	
+	# ---
+	
+	var thing = Thing()
+	IO.write("THING: %d\n", thing.id)
+	#IO.write("THING: %d\n", thing.data)
 }

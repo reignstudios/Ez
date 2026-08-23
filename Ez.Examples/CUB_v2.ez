@@ -1,0 +1,138 @@
+object Node
+{
+	var me.x Int
+	var me.y Int
+	var me.left Node?
+	var me.right Node?
+	
+	init(x Int) {
+		me.x = x
+		me.y = C.Lib.rand()
+		#me.left = nil
+		#me.right = nil
+	}
+}
+
+func merge(in lower Node?, in upper Node?) out Node?
+{
+	if lower == nil { return upper }
+	if upper == nil { return lower }
+	
+	if lower.y < upper.y
+	{
+		lower.right = merge(take lower.right, upper) # NOTE: The `take` is unnessisary because `lower.right` is re-assigned directly after.
+		return lower
+	}
+	else
+	{
+		upper.left = merge(lower, take upper.left) # NOTE: The `take` is unnessisary because `upper.left` is re-assigned directly after.
+		return upper
+	}
+}
+
+func merge(in lower Node?, in equal Node?, in upper Node?) out Node?
+{
+	return merge(merge(lower, equal), upper)
+}
+
+# ---
+
+tuple SplitPair
+{
+	out me.lower Node?
+	out me.upper Node?
+	
+	init(in node Node?, value Int)
+	{
+		if node == nil
+		{
+			me.lower = nil
+			me.upper = nil
+		}
+		else node.x < value
+		{
+			out p = SplitPair(take node.right, value) # NOTE: The `take` is unnessisary because `node.right` is re-assigned directly after.
+			node.right = p.lower
+			me.lower = node
+			me.upper = p.upper
+		}
+		else
+		{
+			out p = SplitPair(take node.left, value) # NOTE: The `take` is unnessisary because `node.left` is re-assigned directly after.
+			node.left = p.upper
+			me.lower = p.lower
+			me.upper = node
+		}
+	}
+}
+
+tuple SplitTrio
+{
+	out me.lower Node?
+	out me.equal Node?
+	out me.upper Node?
+	
+	init(in node Node?, value Int)
+	{
+		out p1 = SplitPair(node, value)
+		out p2 = SplitPair(p1.upper, value + 1)
+		me.lower = p1.lower
+		me.equal = p2.lower
+		me.upper = p2.upper
+	}
+}
+
+# ---
+
+object Tree
+{
+	var me.root Node?
+	
+	func me.hasValue(x Int) Bool
+	{
+		out s = SplitTrio(take me.root, x) # NOTE: The `take` is unnessisary because `me.root` is re-assigned directly after.
+		me.root = merge(s.lower, s.equal, s.upper)
+		return is s.equal != nil
+	}
+
+	func me.insert(x Int)
+	{
+		out s = SplitTrio(take me.root, x) # NOTE: The `take` is unnessisary because `me.root` is re-assigned directly after.
+		if s.equal == nil { s.equal = Node(x) }
+		me.root = merge(s.lower, s.equal, s.upper)
+	}
+
+	func me.erase(x Int)
+	{
+		out s = SplitTrio(take me.root, x) # NOTE: The `take` is unnessisary because `me.root` is re-assigned directly after.
+		me.root = merge(s.lower, s.upper)
+		free s.equal
+	}
+}
+
+func main()
+{
+	C.Lib.srand(C.Time.time(0))
+	
+	var tree = Tree()
+	var cur Int = 5
+	var res Int = 0
+
+	var start Number = C.Time.clock()
+	
+	for i = Int.countUp(1, 1_000_000)
+	{
+		cur = (cur * 57 + 43) % 10007
+		
+		match i % 3 {
+			0 { tree.insert(cur) }
+			1 { tree.erase(cur) }
+			2 { if tree.hasValue(cur) { res += 1 } }
+		}
+	}
+	
+	var stop Number = C.Time.clock()
+	var cps Number = C.Time.clocksPerSec
+	IO.write("Elapsed: %.3f\n", (stop - start) / cps)
+	IO.write("Result: %i\n", res)
+}

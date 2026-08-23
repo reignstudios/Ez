@@ -15,4 +15,8 @@ public class ExternAttribute : Attribute
 	}
 }
 
+public class UnsetAttribute : Attribute { }
+
 public class NumericAttribute : Attribute {}
+//public class IntegerAttribute : Attribute {}
+//public class DecimalAttribute : Attribute {}

@@ -68,6 +68,8 @@ public abstract class DataDefine : NamedDefine
 	}
 }
 
+// ---
+
 public class VarDefine : DataDefine
 {
 	public Token keyToken;

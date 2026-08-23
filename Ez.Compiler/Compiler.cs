@@ -873,6 +873,11 @@ public class Compiler
 
 public static class ArrayExtensions
 {
+	public static bool IsNullOrEmpty<T>(this T[]? array)
+	{
+		return (array == null) || (array.Length == 0);
+	}
+
 	public static T[] Add<T>(this T[] array, T item)
 	{
 		var newArray = new T[array.Length + 1];

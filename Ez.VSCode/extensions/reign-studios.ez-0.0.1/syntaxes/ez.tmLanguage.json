@@ -23,14 +23,14 @@
 		{ "include": "#FuncDefs_Operators" },
 		{ "include": "#FuncDefs_Normal" },
 
+		{ "include": "#VarDefs" },
+		
 		{ "include": "#TypeDefs" },
 		{ "include": "#TypeMods" },
-
-		{ "include": "#VarDefs" },
-		{ "include": "#LetDefs" },
-		{ "include": "#ParamDefs" },
-
 		{ "include": "#FuncCalls" },
+		
+		{ "include": "#TempDefs" },
+		{ "include": "#ParamDefs" },
 
 		{ "include": "#TypeNames" },
 		{ "include": "#TypeMarks" },
@@ -76,7 +76,7 @@
 
 		"FuncDefs_Normal": {
 			"comment": "Function Definitions.",
-			"match": "\\b(func|iter|meta|proc)\\b\\s*(\\*)?(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([a-z]\\w*)",
+			"match": "\\b(func|iter|proc)\\b\\s*(\\*)?(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([a-z]\\w*|\\()",
 			"captures": {
 				"1": { "name": "keyword.other.ez" },
 				"2": { "name": "keyword.other.ez" },
@@ -88,7 +88,7 @@
 
 		"FuncDefs_Operators": {
 			"comment": "Function Definitions - Operators.",
-			"match": "\\b(func|iter|meta|proc)\\b\\s*(\\*)?(me|it)\\b\\s*(-|\\+|\\*|/)",
+			"match": "\\b(func|iter|proc)\\b\\s*(\\*)?(me|it)\\b\\s*(-|\\+|\\*|/)",
 			"captures": {
 				"1": { "name": "keyword.other.ez" },
 				"2": { "name": "keyword.other.ez" },
@@ -99,13 +99,25 @@
 
 		"FuncDefs_Extensions": {
 			"comment": "Function Definitions - Extensions.",
-			"match": "\\b(func|iter|meta|proc)\\s+(?=[A-Z])",
+			"match": "\\b(func|iter|proc)\\s+(?=[A-Z])",
 			"name": "keyword.other.ez"
 		},
 
+		"VarDefs": {
+			"comment": "Variable Definitions.",
+			"match": "\\b(def|out|val|var|use)\\s+(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([a-z]\\w*)\\b(\\*|\\?|\\!)?",
+			"captures": {
+				"1": { "name": "keyword.other.ez" },
+				"2": { "name": "support.variable.ez" },
+				"3": { "name": "constant.numeric.ez" },
+				"4": { "name": "support.variable.ez" },
+				"5": { "name": "keyword.other.ez" }
+			}
+		},
+		
 		"TypeDefs": {
 			"comment": "Type Definitions.",
-			"match": "\\b(aspect|def|enum|entity|module|object|packet|struct|trait|tuple|union)\\s+(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([A-Z]\\w*)\\b",
+			"match": "\\b(aspect|def|enum|entity|module|object|piece|region|struct|trait|tuple|union)\\s+(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([A-Z]\\w*\\b)?",
 			"captures": {
 				"1": { "name": "keyword.other.ez" },
 				"2": { "name": "support.variable.ez" },
@@ -114,18 +126,7 @@
 			}
 		},
 
-		"VarDefs": {
-			"comment": "Variable Definitions.",
-			"match": "\\b(def|let|own|out|ref|val|var)\\s+(me\\b\\s*|it\\b\\s*)?(\\.\\s*)?([a-z]\\w*)\\b",
-			"captures": {
-				"1": { "name": "keyword.other.ez" },
-				"2": { "name": "support.variable.ez" },
-				"3": { "name": "constant.numeric.ez" },
-				"4": { "name": "support.variable.ez" }
-			}
-		},
-
-		"LetDefs": {
+		"TempDefs": {
 			"comment": "Temporary Definitions.",
 			"match": "(?:\\b\\s+)([a-z]\\w*)(?=\\s*=[^=])",
 			"name": "support.variable.ez"
@@ -157,7 +158,7 @@
 
 		"TypeMarks": {
 			"comment": "Type Marks.",
-			"match": "(?:\\b|\\])(\\*|\\!|\\?)+",
+			"match": "(?<=[A-Z]\\w*|\\]|<|>)(\\.|\\*|\\!|\\?|<|>)+",
 			"name": "keyword.other.ez"
 		},
 
@@ -169,12 +170,12 @@
 
 		"Keywords_Action": {
 			"comment": "Action Keywords.",
-			"match": "\\b(all|each|else|for|if|is|match)\\b",
+			"match": "\\b(all|else|for|if|is|match)\\b",
 			"name": "keyword.control.ez"
 		},
 		"Keywords_Command": {
 			"comment": "Command Keywords.",
-			"match": "\\b(assert|copy|error|fatal|free|swap|take)\\b(?=\\s+\\b)",
+			"match": "\\b(assert|copy|error|fatal|free|swap|take)\\b(?=\\s+(\\b|\"|\\{))",
 			"name": "keyword.control.ez"
 		},
 		"Keywords_Statement": {
@@ -189,7 +190,7 @@
 		},
 		"Keywords_Other": {
 			"comment": "Other Keywords.",
-			"match": "\\b(in|out|use|using)\\b",
+			"match": "\\b(in|use|using)\\b",
 			"name": "keyword.other.ez"
 		},
 

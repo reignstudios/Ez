@@ -49,7 +49,7 @@ public static class Builder_C_GCC
 	private static readonly string O2Args     = " -s -flto -O2";
 	private static readonly string O3Args     = " -s -flto -O3";
 	private static readonly string O4Args     = " -s -flto -O3 -ffast-math"; // -fallow-store-data-races
-	private static readonly string fastArgs   = " -s -flto -Ofast";
+	private static readonly string fastArgs   = " -s -flto -Ofast"; // -fno-stack-protector
 	private static readonly string safeArgs   = " -fno-strict-aliasing";
 	private static readonly string debugArgs  = " -Og";
 
@@ -65,6 +65,7 @@ public static class Builder_C_GCC
 	private static readonly string AVX512bw = " -mavx512bw";
 
 	// NOTE - Look into the follow GCC args for Fast mode:
+	// -fno-stack-protector
 	// -faggressive-loop-optimizations
 	// -fno-allow-store-data-races
 	// -favoid-store-forwarding
@@ -73,6 +74,9 @@ public static class Builder_C_GCC
 	// -fmodulo-sched
 	// -fmodulo-sched-allow-regmoves
 	// -march=native
+
+	// NOTE - These will allow GCC to strip more used things away:
+	// -ffunction-sections -fdata-sections -Wl,--gc-sections
 
 	// NOTE: -Ofast enables `-ffast-math` but also enables `-fno-protect-parens` which allows re-ordering of floating-pointer parenthesis!
 	// This effectively means that many programs wont run correctly with `-Ofast` but we can probably get the benefits of it with just:

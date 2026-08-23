@@ -1,0 +1,32 @@
+﻿using Ez;
+
+public class ReturnAction : KeyAction
+{
+	public Node? result;
+
+	public ReturnAction(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		CodeScope? ownScope,
+		Token keyToken,
+		Node? result
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		keyToken
+	)
+	{
+		this.result = result;
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{
+		this.result?.resolveStructure(ownModule, ownScope, null);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		this.result?.resolveStatements(ownModule, ownScope, null, caller);
+	}
+}

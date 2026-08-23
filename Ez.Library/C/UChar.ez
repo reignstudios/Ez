@@ -1,0 +1,14 @@
+use @extern("uchar.h") # C11
+
+struct MBState @extern("mbstate_t")
+struct Char8   @extern("char8_t")
+struct Char16  @extern("char16_t")
+struct Char32  @extern("char32_t")
+
+#func mbrtoc8(pc8 restrict Char8*, s const restrict C.Char*, n C.Size, ps restrict MBState*) C.Size
+#func mbrtoc16(pc16 restrict Char16*, s const restrict C.Char*, n C.Size, ps restrict MBState*) C.Size
+#func mbrtoc32(pc32 restrict Char32*, s const restrict C.Char*, n C.Size, ps restrict MBState*) C.Size
+
+#func c8rtomb(s restrict C.Char*, c8 Char8, ps restrict MBState*) C.Size
+#func c16rtomb(s restrict C.Char*, c16 Char16, ps restrict MBState*) C.Size
+#func c32rtomb(s restrict C.Char*, c32 Char32, ps restrict MBState*) C.Size

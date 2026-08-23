@@ -1,5 +1,4 @@
 ﻿namespace Ez;
-
 using System.Linq;
 
 public struct Parser
@@ -22,35 +21,6 @@ public struct Parser
 	}
 
 	#region Reading
-	public static readonly char[] NewLineChars = { '\n', '\r' };
-	public static readonly char[] WhiteSpaceChars = { ' ', '\t' };
-	public static readonly char[] OperatorChars = { '.', ',', ':', '=', '+', '-', '*', '/', '|', '&', '?', '!', '<', '>', '@' };
-	public static readonly char[] ScopeChars = { '{', '}', '[', ']', '(', ')' };
-	public static readonly char[] TextLiteralChars = { '\'', '\"' };
-	public static readonly char[] NumberStartChars = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' };
-	public static readonly char[] NumberChars = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '_' }; //, '.' 
-	public static readonly char[] LowerCaseWordChars = { 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z' };
-	public static readonly char[] UpperCaseWordChars = { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z' };
-	public static readonly char[] WordChars = {
-		'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z',
-		'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
-		'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '_'
-	};
-
-	private static bool inCharacterSet(char character, char[] characterSet)
-	{
-		foreach (var c in characterSet)
-		{
-			if (c == character)
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
-	// ---
-
 	public void readNextToken()
 	{
 		if (string.IsNullOrWhiteSpace(source.text))
@@ -71,15 +41,15 @@ public struct Parser
 			}
 
 			var currentChar = source.text[this.index];
-			if (currentChar == '#') this.skipComment();
-			else if (inCharacterSet(currentChar, NewLineChars)) this.readNewLine(currentChar);
-			else if (inCharacterSet(currentChar, WhiteSpaceChars)) this.readWhitespace();
-			else if (inCharacterSet(currentChar, NumberStartChars)) this.readNumberLiteral();
-			else if (inCharacterSet(currentChar, TextLiteralChars)) this.readTextLiteral(currentChar);
-			else if (inCharacterSet(currentChar, OperatorChars)) this.readOperator(currentChar);
-			else if (inCharacterSet(currentChar, LowerCaseWordChars)) this.readLowerCaseWord();
-			else if (inCharacterSet(currentChar, UpperCaseWordChars)) this.readUpperCaseWord();
-			else if (inCharacterSet(currentChar, ScopeChars)) this.readScope(currentChar);
+			if (currentChar == Lexer.Comment) this.skipComment();
+			else if (Lexer.inCharacterSet(currentChar, Lexer.NewLineChars)) this.readNewLine(currentChar);
+			else if (Lexer.inCharacterSet(currentChar, Lexer.WhiteSpaceChars)) this.readWhitespace();
+			else if (Lexer.inCharacterSet(currentChar, Lexer.NumberStartChars)) this.readNumberLiteral();
+			else if (Lexer.inCharacterSet(currentChar, Lexer.TextLiteralChars)) this.readTextLiteral(currentChar);
+			else if (Lexer.inCharacterSet(currentChar, Lexer.OperatorChars)) this.readOperator(currentChar);
+			else if (Lexer.inCharacterSet(currentChar, Lexer.LowerCaseWordChars)) this.readLowerCaseWord();
+			else if (Lexer.inCharacterSet(currentChar, Lexer.UpperCaseWordChars)) this.readUpperCaseWord();
+			else if (Lexer.inCharacterSet(currentChar, Lexer.ScopeChars)) this.readScope(currentChar);
 			else throw new Compiler.Error($"Unknown character on line {this.line}: `{this.source.text[this.index]}`");
 		}
 		while (this.token.kind == Token.Kind.None);
@@ -117,7 +87,7 @@ public struct Parser
 	private void skipWhile(char[] characterSet)
 	{
 		var currentChar = this.source.text[this.index];
-		while (inCharacterSet(currentChar, characterSet))
+		while (Lexer.inCharacterSet(currentChar, characterSet))
 		{
 			if (!this.incrementIndex()) { return; }
 			currentChar = this.source.text[this.index];
@@ -137,7 +107,7 @@ public struct Parser
 	private void skipUntil(char[] characterSet)
 	{
 		var currentChar = this.source.text[this.index];
-		while (!inCharacterSet(currentChar, characterSet))
+		while (!Lexer.inCharacterSet(currentChar, characterSet))
 		{
 			if (!this.incrementIndex()) { return; }
 			currentChar = this.source.text[this.index];
@@ -154,7 +124,7 @@ public struct Parser
 	private void readMoreWhile(char[] characterSet)
 	{
 		var currentChar = this.source.text[this.index];
-		while (inCharacterSet(currentChar, characterSet))
+		while (Lexer.inCharacterSet(currentChar, characterSet))
 		{
 			if (!this.incrementIndex())
 			{
@@ -195,7 +165,7 @@ public struct Parser
 		this.token.index = this.index;
 
 		var currentChar = this.source.text[this.index];
-		while (!inCharacterSet(currentChar, characterSet))
+		while (!Lexer.inCharacterSet(currentChar, characterSet))
 		{
 			if (!this.incrementIndex())
 			{
@@ -222,7 +192,7 @@ public struct Parser
 
 	private void skipComment()
 	{
-		this.skipUntil(NewLineChars);
+		this.skipUntil(Lexer.NewLineChars);
 		this.token.kind = Token.Kind.None;
 	}
 
@@ -252,7 +222,7 @@ public struct Parser
 	private void readWhitespace()
 	{
 		this.token.kind = Token.Kind.None;
-		this.skipWhile(WhiteSpaceChars);
+		this.skipWhile(Lexer.WhiteSpaceChars);
 	}
 
 	private void readOperator(char currentChar)
@@ -262,13 +232,13 @@ public struct Parser
 		// Single-character operators.
 		switch (currentChar)
 		{
-			case '.': operKind = Token.Kind.DotOperator; break;
-			case ',': operKind = Token.Kind.CommaOperator; break;
-			case ':': operKind = Token.Kind.ColonOperator; break;
-			case '?': operKind = Token.Kind.QuestionMark; break;
-			case '@': operKind = Token.Kind.AttributeOperator; break;
-			case '|': operKind = Token.Kind.BitOrOperator; break;
-			case '&': operKind = Token.Kind.BitAndOperator; break;
+			case Lexer.DotOperator: operKind = Token.Kind.DotOperator; break;
+			case Lexer.CommaOperator: operKind = Token.Kind.CommaOperator; break;
+			case Lexer.ColonOperator: operKind = Token.Kind.ColonOperator; break;
+			case Lexer.QuestionMark: operKind = Token.Kind.QuestionMark; break;
+			case Lexer.AttributeOperator: operKind = Token.Kind.AttributeOperator; break;
+			case Lexer.BitOrOperator: operKind = Token.Kind.BitOrOperator; break;
+			case Lexer.BitAndOperator: operKind = Token.Kind.BitAndOperator; break;
 		}
 
 		if (operKind != Token.Kind.None)
@@ -281,16 +251,17 @@ public struct Parser
 		// Multi-character possible operators.
 		switch (currentChar)
 		{
-			case '=': operKind = Token.Kind.EqualOperator; break;
-			case '!': operKind = Token.Kind.ExclamationMark; break;
+			case Lexer.EqualOperator: operKind = Token.Kind.EqualOperator; break;
+			case Lexer.ExclamationMark: operKind = Token.Kind.ExclamationMark; break;
 
-			case '+': operKind = Token.Kind.PlusOperator; break;
-			case '-': operKind = Token.Kind.MinusOperator; break;
-			case '*': operKind = Token.Kind.MultiplyOperator; break;
-			case '/': operKind = Token.Kind.DivideOperator; break;
+			case Lexer.PlusOperator: operKind = Token.Kind.PlusOperator; break;
+			case Lexer.MinusOperator: operKind = Token.Kind.MinusOperator; break;
+			case Lexer.MultiplyOperator: operKind = Token.Kind.MultiplyOperator; break;
+			case Lexer.DivideOperator: operKind = Token.Kind.DivideOperator; break;
+			case Lexer.ModuloOperator: operKind = Token.Kind.ModuloOperator; break;
 
-			case '<': operKind = Token.Kind.LessThanOperator; break;
-			case '>': operKind = Token.Kind.GreaterThanOperator; break;
+			case Lexer.LessThanOperator: operKind = Token.Kind.LessThanOperator; break;
+			case Lexer.GreaterThanOperator: operKind = Token.Kind.GreaterThanOperator; break;
 		}
 
 
@@ -301,20 +272,21 @@ public struct Parser
 
 		// Check if next character changes the operator.
 		var nextChar = this.source.text[this.index];
-		if (nextChar == '=')
+		if (nextChar == Lexer.EqualOperator)
 		{
 			switch (currentChar)
 			{
-				case '=': operKind = Token.Kind.IsEqualOperator; break;
-				case '!': operKind = Token.Kind.NotEqualOperator; break;
+				case Lexer.EqualOperator: operKind = Token.Kind.IsEqualOperator; break;
+				case Lexer.ExclamationMark: operKind = Token.Kind.NotEqualOperator; break;
 
-				case '+': operKind = Token.Kind.PlusEqualOperator; break;
-				case '-': operKind = Token.Kind.MinusEqualOperator; break;
-				case '*': operKind = Token.Kind.MultiplyEqualOperator; break;
-				case '/': operKind = Token.Kind.DivideEqualOperator; break;
+				case Lexer.PlusOperator: operKind = Token.Kind.PlusEqualOperator; break;
+				case Lexer.MinusOperator: operKind = Token.Kind.MinusEqualOperator; break;
+				case Lexer.MultiplyOperator: operKind = Token.Kind.MultiplyEqualOperator; break;
+				case Lexer.DivideOperator: operKind = Token.Kind.DivideEqualOperator; break;
+				case Lexer.ModuloOperator: operKind = Token.Kind.ModuloEqualOperator; break;
 
-				case '<': operKind = Token.Kind.LessThanOrEqualOperator; break;
-				case '>': operKind = Token.Kind.GreaterThanOrEqualOperator; break;
+				case Lexer.LessThanOperator: operKind = Token.Kind.LessThanOrEqualOperator; break;
+				case Lexer.GreaterThanOperator: operKind = Token.Kind.GreaterThanOrEqualOperator; break;
 
 				default: throw new Compiler.Error($"Invalid multi-character operator token `{currentChar}`: {this.token.toError()}");
 			}
@@ -338,14 +310,14 @@ public struct Parser
 	{
 		switch (currentChar)
 		{
-			case '{': this.token.kind = Token.Kind.OpenBrace; break;
-			case '}': this.token.kind = Token.Kind.CloseBrace; break;
+			case Lexer.OpenBrace: this.token.kind = Token.Kind.OpenBrace; break;
+			case Lexer.CloseBrace: this.token.kind = Token.Kind.CloseBrace; break;
 
-			case '[': this.token.kind = Token.Kind.OpenBracket; break;
-			case ']': this.token.kind = Token.Kind.CloseBracket; break;
+			case Lexer.OpenBracket: this.token.kind = Token.Kind.OpenBracket; break;
+			case Lexer.CloseBracket: this.token.kind = Token.Kind.CloseBracket; break;
 
-			case '(': this.token.kind = Token.Kind.OpenParameter; break;
-			case ')': this.token.kind = Token.Kind.CloseParameter; break;
+			case Lexer.OpenParameter: this.token.kind = Token.Kind.OpenParameter; break;
+			case Lexer.CloseParameter: this.token.kind = Token.Kind.CloseParameter; break;
 
 			default: throw new Compiler.Error($"Expected scope token but found `{currentChar}`: {this.token.toError()}");
 		}
@@ -355,22 +327,22 @@ public struct Parser
 
 	private void readNumberLiteral()
 	{
-		this.readWhile(NumberChars);
+		this.readWhile(Lexer.NumberChars);
 
 		var hasDecimal = false;
 
 		var currentChar = this.source.text[this.index];
-		if (currentChar == '.')
+		if (currentChar == Lexer.DotOperator)
 		{
 			var nextIndex = this.index + 1; // Skip decimal.
 
 			currentChar = this.source.text[nextIndex];
-			if (inCharacterSet(currentChar, NumberStartChars))
+			if (Lexer.inCharacterSet(currentChar, Lexer.NumberStartChars))
 			{
 				hasDecimal = true;
 
 				this.index = nextIndex; // Update index to after decimal.
-				this.readMoreWhile(NumberChars);
+				this.readMoreWhile(Lexer.NumberChars);
 			}
 		}
 
@@ -408,14 +380,14 @@ public struct Parser
 
 		switch (currentChar)
 		{
-			case '\'':
+			case Lexer.CharMark:
 				this.token.kind = Token.Kind.CharLiteral;
-				this.readUntil('\'', true);
+				this.readUntil(Lexer.CharMark, true);
 				break;
 
-			case '\"':
+			case Lexer.TextMark:
 				this.token.kind = Token.Kind.TextLiteral;
-				this.readUntil('\"', true);
+				this.readUntil(Lexer.TextMark, true);
 				break;
 		}
 
@@ -424,7 +396,7 @@ public struct Parser
 
 	private void readLowerCaseWord()
 	{
-		this.readWhile(WordChars);
+		this.readWhile(Lexer.WordChars);
 
 		// Any word following a dot can NOT be a keyword.
 		if (this.token.kind == Token.Kind.DotOperator)
@@ -435,63 +407,65 @@ public struct Parser
 
 		//var word = this.source.getTokenSpan(this.token);
 
-		if (this.token.isText("me")) this.token.kind = Token.Kind.MeKeyword;
+		if (this.token.isText(Lexer.meKeyword)) this.token.kind = Token.Kind.MeKeyword;
 
-		else if (this.token.isText("use")) this.token.kind = Token.Kind.UseKeyword;
-		else if (this.token.isText("def")) this.token.kind = Token.Kind.DefKeyword;
-		else if (this.token.isText("var")) this.token.kind = Token.Kind.VarKeyword;
-		//else if (this.token.isText("val")) this.token.kind = Token.Kind.ValKeyword;
+		else if (this.token.isText(Lexer.useKeyword)) this.token.kind = Token.Kind.UseKeyword;
+		else if (this.token.isText(Lexer.defKeyword)) this.token.kind = Token.Kind.DefKeyword;
+		else if (this.token.isText(Lexer.varKeyword)) this.token.kind = Token.Kind.VarKeyword;
+		else if (this.token.isText(Lexer.outKeyword)) this.token.kind = Token.Kind.OutKeyword;
+		else if (this.token.isText(Lexer.inKeyword)) this.token.kind = Token.Kind.InKeyword;
 
-		else if (this.token.isText("module")) this.token.kind = Token.Kind.ModuleKeyword;
-		else if (this.token.isText("struct")) this.token.kind = Token.Kind.StructKeyword;
-		//else if (this.token.isText("packet")) this.token.kind = Token.Kind.PacketKeyword;
-		else if (this.token.isText("aspect")) this.token.kind = Token.Kind.AspectKeyword;
-		else if (this.token.isText("object")) this.token.kind = Token.Kind.ObjectKeyword;
-		else if (this.token.isText("entity")) this.token.kind = Token.Kind.EntityKeyword;
-		else if (this.token.isText("trait")) this.token.kind = Token.Kind.TraitKeyword;
-		else if (this.token.isText("union")) this.token.kind = Token.Kind.UnionKeyword;
-		else if (this.token.isText("enum")) this.token.kind = Token.Kind.EnumKeyword;
+		else if (this.token.isText(Lexer.moduleKeyword)) this.token.kind = Token.Kind.ModuleKeyword;
+		//else if (this.token.isText(Lexer.regionKeyword)) this.token.kind = Token.Kind.RegionKeyword;
+		else if (this.token.isText(Lexer.structKeyword)) this.token.kind = Token.Kind.StructKeyword;
+		else if (this.token.isText(Lexer.objectKeyword)) this.token.kind = Token.Kind.ObjectKeyword;
+		else if (this.token.isText(Lexer.entityKeyword)) this.token.kind = Token.Kind.EntityKeyword;
+		else if (this.token.isText(Lexer.aspectKeyword)) this.token.kind = Token.Kind.AspectKeyword;
 
-		else if (this.token.isText("init")) this.token.kind = Token.Kind.InitKeyword;
-		else if (this.token.isText("func")) this.token.kind = Token.Kind.FuncKeyword;
-		//else if (this.token.isText("proc")) this.token.kind = Token.Kind.ProcKeyword;
-		else if (this.token.isText("iter")) this.token.kind = Token.Kind.IterKeyword;
-		//else if (this.token.isText("meta")) this.token.kind = Token.Kind.MetaKeyword;
+		//else if (this.token.isText(Lexer.pieceKeyword)) this.token.kind = Token.Kind.PieceKeyword;
+		//else if (this.token.isText(Lexer.tupleKeyword)) this.token.kind = Token.Kind.TupleKeyword;
+		else if (this.token.isText(Lexer.traitKeyword)) this.token.kind = Token.Kind.TraitKeyword;
+		else if (this.token.isText(Lexer.unionKeyword)) this.token.kind = Token.Kind.UnionKeyword;
+		else if (this.token.isText(Lexer.enumKeyword)) this.token.kind = Token.Kind.EnumKeyword;
 
-		else if (this.token.isText("in")) this.token.kind = Token.Kind.InKeyword;
-		else if (this.token.isText("out")) this.token.kind = Token.Kind.OutKeyword;
+		else if (this.token.isText(Lexer.initKeyword)) this.token.kind = Token.Kind.InitKeyword;
+		else if (this.token.isText(Lexer.funcKeyword)) this.token.kind = Token.Kind.FuncKeyword;
+		else if (this.token.isText(Lexer.procKeyword)) this.token.kind = Token.Kind.ProcKeyword;
+		else if (this.token.isText(Lexer.iterKeyword)) this.token.kind = Token.Kind.IterKeyword;
 
-		//else if (this.token.isText("as")) this.token.kind = Token.Kind.AsKeyword;
-		//else if (this.token.isText("of")) this.token.kind = Token.Kind.OfKeyword;
+		//else if (this.token.isText(Lexer.asKeyword)) this.token.kind = Token.Kind.AsKeyword;
+		//else if (this.token.isText(Lexer.ofKeyword)) this.token.kind = Token.Kind.OfKeyword;
 
-		else if (this.token.isText("is")) this.token.kind = Token.Kind.IsKeyword;
-		else if (this.token.isText("if")) this.token.kind = Token.Kind.IfKeyword;
-		else if (this.token.isText("else")) this.token.kind = Token.Kind.ElseKeyword;
-		else if (this.token.isText("for")) this.token.kind = Token.Kind.ForKeyword;
-		else if (this.token.isText("all")) this.token.kind = Token.Kind.AllKeyword;
+		else if (this.token.isText(Lexer.isKeyword)) this.token.kind = Token.Kind.IsKeyword;
+		else if (this.token.isText(Lexer.ifKeyword)) this.token.kind = Token.Kind.IfKeyword;
+		else if (this.token.isText(Lexer.elseKeyword)) this.token.kind = Token.Kind.ElseKeyword;
+		else if (this.token.isText(Lexer.andKeyword)) this.token.kind = Token.Kind.AndKeyword;
+		else if (this.token.isText(Lexer.orKeyword)) this.token.kind = Token.Kind.OrKeyword;
 
-		else if (this.token.isText("and")) this.token.kind = Token.Kind.AndKeyword;
-		else if (this.token.isText("or")) this.token.kind = Token.Kind.OrKeyword;
+		else if (this.token.isText(Lexer.forKeyword)) this.token.kind = Token.Kind.ForKeyword;
+		else if (this.token.isText(Lexer.allKeyword)) this.token.kind = Token.Kind.AllKeyword;
 
-		else if (this.token.isText("break")) this.token.kind = Token.Kind.BreakKeyword;
-		else if (this.token.isText("return")) this.token.kind = Token.Kind.ReturnKeyword;
-		else if (this.token.isText("yield")) this.token.kind = Token.Kind.YieldKeyword;
+		else if (this.token.isText(Lexer.breakKeyword)) this.token.kind = Token.Kind.BreakKeyword;
+		else if (this.token.isText(Lexer.continueKeyword)) this.token.kind = Token.Kind.ContinueKeyword;
+		else if (this.token.isText(Lexer.returnKeyword)) this.token.kind = Token.Kind.ReturnKeyword;
+		else if (this.token.isText(Lexer.yieldKeyword)) this.token.kind = Token.Kind.YieldKeyword;
 
-		//else if (this.token.isText("copy")) this.token.kind = Token.Kind.CopyKeyword;
-		//else if (this.token.isText("take")) this.token.kind = Token.Kind.TakeKeyword;
-		//else if (this.token.isText("swap")) this.token.kind = Token.Kind.SwapKeyword;
+		//else if (this.token.isText(Lexer.copyKeyword)) this.token.kind = Token.Kind.CopyKeyword;
+		//else if (this.token.isText(Lexer.takeKeyword)) this.token.kind = Token.Kind.TakeKeyword;
+		//else if (this.token.isText(Lexer.swapKeyword)) this.token.kind = Token.Kind.SwapKeyword;
+		//else if (this.token.isText(Lexer.freeKeyword)) this.token.kind = Token.Kind.FreeKeyword;
 
 		// TODO: Choose a `null` keyword.
-		else if (this.token.isText("nil")) this.token.kind = Token.Kind.NoneLiteral;
-		else if (this.token.isText("true")) this.token.kind = Token.Kind.TrueLiteral;
-		else if (this.token.isText("false")) this.token.kind = Token.Kind.FalseLiteral;
+		else if (this.token.isText(Lexer.noneLiteral)) this.token.kind = Token.Kind.NoneLiteral;
+		else if (this.token.isText(Lexer.trueLiteral)) this.token.kind = Token.Kind.TrueLiteral;
+		else if (this.token.isText(Lexer.falseLiteral)) this.token.kind = Token.Kind.FalseLiteral;
 
 		else this.token.kind = Token.Kind.LowerCaseWord;
 	}
 
 	private void readUpperCaseWord()
 	{
-		this.readWhile(WordChars);
+		this.readWhile(Lexer.WordChars);
 		this.token.kind = Token.Kind.UpperCaseWord;
 	}
 	#endregion
@@ -520,15 +494,11 @@ public struct Parser
 			//case Token.Kind.OpenBracket: return this.parseBracket(ownModule, ownDefine, ownScope);
 			case Token.Kind.OpenParameter: return this.parseParentheses(ownModule, ownDefine, ownScope);
 
-			case Token.Kind.UseKeyword: return this.parseUseKeyword(ownModule, ownDefine, ownScope);
-			case Token.Kind.DefKeyword: return this.parseDefKeyword(ownModule, ownDefine, ownScope); 
-			case Token.Kind.VarKeyword: return this.parseVarKeyword(ownModule, ownDefine, ownScope);
-
 			case Token.Kind.ModuleKeyword: return this.parseModuleKeyword(ownModule, ownDefine, ownScope);
 			case Token.Kind.StructKeyword:
-			case Token.Kind.AspectKeyword:
 			case Token.Kind.ObjectKeyword:
 			case Token.Kind.EntityKeyword:
+			case Token.Kind.AspectKeyword:
 			case Token.Kind.TraitKeyword:
 			case Token.Kind.UnionKeyword:
 			case Token.Kind.EnumKeyword: return this.parseTypeKeyword(ownModule, ownDefine, ownScope);
@@ -537,13 +507,19 @@ public struct Parser
 			case Token.Kind.FuncKeyword:
 			case Token.Kind.IterKeyword: return this.parseFuncKeyword(ownModule, ownDefine, ownScope);
 
+			case Token.Kind.UseKeyword: return this.parseUseKeyword(ownModule, ownDefine, ownScope);
+			case Token.Kind.DefKeyword: return this.parseDefKeyword(ownModule, ownDefine, ownScope); 
+			case Token.Kind.VarKeyword: return this.parseVarKeyword(ownModule, ownDefine, ownScope);
+
 			case Token.Kind.IfKeyword: return this.parseIfAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.ElseKeyword: return this.parseElseAction(ownModule, ownDefine, ownScope);
+
 			case Token.Kind.ForKeyword: return this.parseForAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.AllKeyword: return this.parseAllAction(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.BreakKeyword: return this.parseBreakAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.ReturnKeyword: return this.parseReturnAction(ownModule, ownDefine, ownScope);
+			//case Token.Kind.YieldKeyword: return this.parseYieldAction(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.MeKeyword:
 			case Token.Kind.LowerCaseWord: return this.parseName(ownModule, ownDefine, ownScope);
@@ -661,11 +637,13 @@ public struct Parser
 			case Token.Kind.MinusOperator:
 			case Token.Kind.MultiplyOperator:
 			case Token.Kind.DivideOperator:
+			case Token.Kind.ModuloOperator:
 
 			case Token.Kind.PlusEqualOperator:
 			case Token.Kind.MinusEqualOperator:
 			case Token.Kind.MultiplyEqualOperator:
 			case Token.Kind.DivideEqualOperator:
+			case Token.Kind.ModuloEqualOperator:
 
 			case Token.Kind.BitOrOperator:
 			case Token.Kind.BitAndOperator:
@@ -903,7 +881,7 @@ public struct Parser
 		}
 		else if (needsDot)
 		{
-			throw new Compiler.Error($"Expected `.` after `me` keyword: {this.token.toError()}");
+			throw new Compiler.Error($"Expected `{Lexer.DotOperator}` after `me` keyword: {this.token.toError()}");
 		}
 
 		return meToken;
@@ -1138,8 +1116,9 @@ public struct Parser
 		switch (this.token.kind)
 		{
 			case Token.Kind.LowerCaseWord:
-				if (this.token.isText("extern")) return parseExternAttribute();
-				else if (this.token.isText("numeric")) return parseNumericAttribute();
+				if (this.token.isText(Lexer.externAttribute)) return parseExternAttribute();
+				else if (this.token.isText(Lexer.unsetAttribute)) return parseUnsetAttribute();
+				else if (this.token.isText(Lexer.numericAttribute)) return parseNumericAttribute();
 				break;
 		}
 
@@ -1151,7 +1130,7 @@ public struct Parser
 		this.readNextToken();
 		if (this.token.kind != Token.Kind.OpenParameter)
 		{
-			throw new Compiler.Error("Expected '(' after Attribute");
+			throw new Compiler.Error($"Expected '{Lexer.OpenParameter}' after Attribute");
 		}
 
 		this.readNextToken();
@@ -1165,7 +1144,7 @@ public struct Parser
 	{
 		if (this.token.kind != Token.Kind.CloseParameter)
 		{
-			throw new Compiler.Error($"Expected ')' closing Attribute: {this.token.toError()}");
+			throw new Compiler.Error($"Expected '{Lexer.CloseParameter}' closing Attribute: {this.token.toError()}");
 		}
 		else this.readNextToken();
 	}
@@ -1186,6 +1165,12 @@ public struct Parser
 	{
 		this.readNextToken();
 		return new NumericAttribute();
+	}
+
+	private UnsetAttribute parseUnsetAttribute()
+	{
+		this.readNextToken();
+		return new UnsetAttribute();
 	}
 
 	// ---
