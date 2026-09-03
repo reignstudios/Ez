@@ -8,8 +8,6 @@ object Node
 	init(x Int) {
 		me.x = x
 		me.y = C.Lib.rand()
-		#me.left = nil
-		#me.right = nil
 	}
 }
 
@@ -51,14 +49,14 @@ tuple SplitPair
 		}
 		else node.x < value
 		{
-			out p = SplitPair(take node.right, value) # NOTE: The `take` is unnessisary because `node.right` is re-assigned directly after.
+			var p = SplitPair(take node.right, value) # NOTE: The `take` is unnessisary because `node.right` is re-assigned directly after.
 			node.right = p.lower
 			me.lower = node
 			me.upper = p.upper
 		}
 		else
 		{
-			out p = SplitPair(take node.left, value) # NOTE: The `take` is unnessisary because `node.left` is re-assigned directly after.
+			var p = SplitPair(take node.left, value) # NOTE: The `take` is unnessisary because `node.left` is re-assigned directly after.
 			node.left = p.upper
 			me.lower = p.lower
 			me.upper = node
@@ -74,8 +72,8 @@ tuple SplitTrio
 	
 	init(in node Node?, value Int)
 	{
-		out p1 = SplitPair(node, value)
-		out p2 = SplitPair(p1.upper, value + 1)
+		var p1 = SplitPair(node, value)
+		var p2 = SplitPair(p1.upper, value + 1)
 		me.lower = p1.lower
 		me.equal = p2.lower
 		me.upper = p2.upper
@@ -90,21 +88,21 @@ object Tree
 	
 	func me.hasValue(x Int) Bool
 	{
-		out s = SplitTrio(take me.root, x) # NOTE: The `take` is unnessisary because `me.root` is re-assigned directly after.
+		var s = SplitTrio(take me.root, x) # NOTE: The `take` is unnessisary because `me.root` is re-assigned directly after.
 		me.root = merge(s.lower, s.equal, s.upper)
-		return is s.equal != nil
+		return s.equal != nil
 	}
 
 	func me.insert(x Int)
 	{
-		out s = SplitTrio(take me.root, x) # NOTE: The `take` is unnessisary because `me.root` is re-assigned directly after.
+		var s = SplitTrio(take me.root, x) # NOTE: The `take` is unnessisary because `me.root` is re-assigned directly after.
 		if s.equal == nil { s.equal = Node(x) }
 		me.root = merge(s.lower, s.equal, s.upper)
 	}
 
 	func me.erase(x Int)
 	{
-		out s = SplitTrio(take me.root, x) # NOTE: The `take` is unnessisary because `me.root` is re-assigned directly after.
+		var s = SplitTrio(take me.root, x) # NOTE: The `take` is unnessisary because `me.root` is re-assigned directly after.
 		me.root = merge(s.lower, s.upper)
 		free s.equal
 	}

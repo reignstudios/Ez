@@ -75,6 +75,19 @@ public static class Builder_C_GCC
 	// -fmodulo-sched-allow-regmoves
 	// -march=native
 
+	// -ffast-math
+	// ├── -fno-math-errno
+	// ├── -funsafe-math-optimizations
+	// │   ├── -fno-signed-zeros        ← No -0.0 floats.
+	// │   ├── -fno-trapping-math
+	// │   ├── -fassociative-math
+	// │   └── -freciprocal-math
+	// ├── -ffinite-math-only           ← No NaN floats.
+	// ├── -fno-rounding-math
+	// ├── -fno-signaling-nans
+	// ├── -fcx-limited-range
+	// └── -fexcess-precision=fast
+
 	// NOTE - These will allow GCC to strip more used things away:
 	// -ffunction-sections -fdata-sections -Wl,--gc-sections
 
