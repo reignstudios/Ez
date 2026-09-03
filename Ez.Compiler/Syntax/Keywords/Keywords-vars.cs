@@ -111,6 +111,20 @@ public class VarDefine : DataDefine
 	{
 		this.keyToken = keyToken;
 	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{
+		if (this.keyToken.kind == Token.Kind.DefKeyword)
+		{
+			// Defines MUST have either an assignment or extern attribute.
+			if (this.assignment == null && !this.hasAttribute<ExternAttribute>())
+			{
+				throw new Compiler.Error($"Expected assignment or `extern` attribute for `def` define: {this.nameToken.toError()}");
+			}
+		}
+
+		base.resolveStructure(ownModule, ownScope, context);
+	}
 }
 
 public class Parameter : DataDefine

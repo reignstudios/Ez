@@ -894,7 +894,7 @@ public struct Parser
 		}
 		else if (needsDot)
 		{
-			throw new Compiler.Error($"Expected `{Lexer.DotOperator}` after `me` keyword: {this.token.toError()}");
+			throw new Compiler.Error($"Expected `{Lexer.DotOperator}` after `me` keyword: {meToken.toError()}");
 		}
 
 		return meToken;
@@ -921,7 +921,26 @@ public struct Parser
 
 	private VarDefine parseDefKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
-		throw new Compiler.Error($"TODO - Impliment `def` keyword: {this.token.toError()}");
+		var keyToken = this.token;
+		this.readNextToken(true);
+
+		var nameToken = this.token;
+		switch (nameToken.kind)
+		{
+			case Token.Kind.LowerCaseWord:
+			case Token.Kind.UpperCaseWord: break; // Allow
+
+			default: throw new Compiler.Error($"Expected name after `def` define: {nameToken.toError()}");
+		}
+
+		this.readNextToken();
+
+		var typeName = this.tryParseTypeNode();
+		var typeAttrs = this.tryParseAttributes();
+		var typeAssgn = this.tryParseAssignment(ownModule, ownDefine, ownScope);
+		var defDefine = new VarDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, typeName, null, typeAttrs, typeAssgn);
+
+		return defDefine;
 	}
 
 	private VarDefine parseVarKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
@@ -933,7 +952,7 @@ public struct Parser
 		var nameToken = this.token;
 		if (nameToken.kind != Token.Kind.LowerCaseWord)
 		{
-			throw new Compiler.Error($"Expected lower-case name after keyword: {this.token.toError()}");
+			throw new Compiler.Error($"Expected lower-case name after `var` define: {nameToken.toError()}");
 		}
 
 		this.readNextToken();
@@ -956,13 +975,13 @@ public struct Parser
 		//{
 		//	case Token.Kind.LowerCaseWord:
 		//	case Token.Kind.UpperCaseWord: break; // Allow
-		//	default: throw new Compiler.Error($"Unexpected token after definition: {this.token.toError()}");
+		//	default: throw new Compiler.Error($"Unexpected token after definition: {nameToken.toError()}");
 		//}
 
 		var existingModule = this.source.scope.modules?.FirstOrDefault(m => m.nameToken.isText(nameToken));
 		if (existingModule != null)
 		{
-			throw new Compiler.Error($"Duplicate module definition: {this.token.toError()}");
+			throw new Compiler.Error($"Duplicate module definition: {nameToken.toError()}");
 		}
 
 		this.readNextToken();
@@ -971,7 +990,7 @@ public struct Parser
 		var module = new Module(this.package, ownModule, ownDefine, ownScope, keyToken, null, nameToken, null, typeAttrs);
 		//var module = (existingModule != null) ? existingModule : new Module(ownModule, ownDefine, scope, keyToken, null, nameToken, typeAttrs);
 		var moduleDefinition = this.tryParseDefinition(module, module, ownScope); // NOTE: Pass `module` instead of `ownModule` so Definition points to new Module NOT it's parent.
-		if (moduleDefinition == null) throw new Compiler.Error($"Expected `module` definition: {this.token.toError()}");
+		if (moduleDefinition == null) throw new Compiler.Error($"Expected module definition: {nameToken.toError()}");
 		module.setDefinition(moduleDefinition);
 
 		return module;
@@ -996,7 +1015,7 @@ public struct Parser
 		var nameToken = this.token;
 		if (nameToken.kind != Token.Kind.UpperCaseWord)
 		{
-			throw new Compiler.Error($"Expected type name after keyword: {this.token.toError()}");
+			throw new Compiler.Error($"Expected type name after type definition: {nameToken.toError()}");
 		}
 
 		this.readNextToken();
@@ -1052,14 +1071,14 @@ public struct Parser
 				break;
 
 			default:
-				throw new Compiler.Error($"Unexpected token in function definition: {this.token.toError()}");
+				throw new Compiler.Error($"Unexpected token in function definition: {nameToken.toError()}");
 		}
 		//if (nameToken.kind != Token.Kind.LowerCaseWord)
 		//{
 		//	//if (ownDefine == null)
 		//	if (meToken == null)
 		//	{
-		//		throw new Compiler.Error($"Expected lower-case name after function definition: {this.token.toError()}");
+		//		throw new Compiler.Error($"Expected lower-case name after function definition: {nameToken.toError()}");
 		//	}
 
 		//	//nameToken = ownDefine.nameToken;

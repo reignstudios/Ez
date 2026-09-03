@@ -34,23 +34,23 @@ func loadShader(
 	else { SDL.log("Invalid shader stage!") return nil }
 
 	var backendFormats = SDL.getGPUShaderFormats(device)
-	var format = SDL.gPU_SHADERFORMAT_INVALID
+	var format = SDL.GPU_SHADERFORMAT_INVALID
 	var entrypoint C.Char*
 	#var fullPath[256] C.Char
 	var fullPath C.Char* = SDL.malloc(256)
 
-	if backendFormats & SDL.gPU_SHADERFORMAT_SPIRV {
-		format = SDL.gPU_SHADERFORMAT_SPIRV
+	if backendFormats & SDL.GPU_SHADERFORMAT_SPIRV {
+		format = SDL.GPU_SHADERFORMAT_SPIRV
 		entrypoint = "main"
 		SDL.snprintf(fullPath, 256, "./Shaders/Compiled/SPIRV/%s.spv", shaderFilename)
 	}
-	else backendFormats & SDL.gPU_SHADERFORMAT_MSL {
-		format = SDL.gPU_SHADERFORMAT_MSL
+	else backendFormats & SDL.GPU_SHADERFORMAT_MSL {
+		format = SDL.GPU_SHADERFORMAT_MSL
 		entrypoint = "main0"
 		SDL.snprintf(fullPath, 256, "./Shaders/Compiled/MSL/%s.msl", shaderFilename)
 	}
-	else backendFormats & SDL.gPU_SHADERFORMAT_DXIL {
-		format = SDL.gPU_SHADERFORMAT_DXIL
+	else backendFormats & SDL.GPU_SHADERFORMAT_DXIL {
+		format = SDL.GPU_SHADERFORMAT_DXIL
 		entrypoint = "main"
 		SDL.snprintf(fullPath, 256, "./Shaders/Compiled/DXIL/%s.dxil", shaderFilename)
 	}
@@ -94,7 +94,7 @@ func loadShader(
 
 func setupPlatform(context Context*, w Int, h Int, flags SDL.WindowFlags) Bool
 {
-	if SDL.initialize(SDL.iNIT_VIDEO) == false {
+	if SDL.initialize(SDL.INIT_VIDEO) == false {
 		SDL.log("Failed to initialize SDL: %s", SDL.getError())
 		return false
 	}
@@ -105,7 +105,7 @@ func setupPlatform(context Context*, w Int, h Int, flags SDL.WindowFlags) Bool
 		return false
 	}
 
-	var gpuFormat = SDL.gPU_SHADERFORMAT_SPIRV | SDL.gPU_SHADERFORMAT_DXIL | SDL.gPU_SHADERFORMAT_MSL
+	var gpuFormat = SDL.GPU_SHADERFORMAT_SPIRV | SDL.GPU_SHADERFORMAT_DXIL | SDL.GPU_SHADERFORMAT_MSL
 	context.device = SDL.createGPUDevice(gpuFormat, true, nil)
 	if context.device == nil {
 		SDL.log("GPUCreateDevice failed: %s", SDL.getError())
@@ -146,13 +146,16 @@ func setupGraphics(context Context*) Bool
 	}
 
 	# Create the pipelines.
-	var pipelineColorTargetCount = 1
-	var pipelineTargetDescs SDL.GPUColorTargetDescription* = SDL.malloc(pipelineColorTargetCount * C.sizeof(SDL.GPUColorTargetDescription))
-	pipelineTargetDescs[0] = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(context.device, context.window))
+	var pipelineTargetCount = 1
+	var pipelineTargetSize = C.sizeof(SDL.GPUColorTargetDescription) * pipelineTargetCount
+	var pipelineTargetFormat = SDL.getGPUSwapchainTextureFormat(context.device, context.window)
+	var pipelineTargetDescs SDL.GPUColorTargetDescription* = SDL.malloc(pipelineTargetSize)
+	pipelineTargetDescs[0] = SDL.GPUColorTargetDescription(pipelineTargetFormat)
 
+	var pipelineDrawState = SDL.GPURasterizerState(SDL.GPUFillMode.FILL, SDL.GPUCullMode.NONE)
 	var pipelineDepthState = SDL.GPUDepthStencilState(SDL.GPUCompareOp.INVALID, false, false, false)
-	var pipelineTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipelineColorTargetCount, pipelineTargetDescs, SDL.GPUTextureFormat.INVALID, false)
-	var pipelineCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertexShader, fragmentShader, pipelineTargetInfo, pipelineDepthState)
+	var pipelineTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipelineTargetCount, pipelineTargetDescs, SDL.GPUTextureFormat.INVALID, false)
+	var pipelineCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertexShader, fragmentShader, pipelineDrawState, pipelineDepthState, pipelineTargetInfo)
 
 	pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.FILL
 	fillPipeline = SDL.createGPUGraphicsPipeline(context.device, pipelineCreateInfo)
@@ -219,7 +222,7 @@ func render(context Context*) Bool
 func main()
 {
 	var context = Context("ClearScreen")
-	if setupPlatform(context, 1280, 720, SDL.wINDOW_RESIZABLE) != true { return }
+	if setupPlatform(context, 1280, 720, SDL.WINDOW_RESIZABLE) != true { return }
 	if setupGraphics(context) != true { return }
 
 	#SDL.log("SDL3 Starting!")

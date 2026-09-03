@@ -1,25 +1,25 @@
-var gPU_SHADERFORMAT_INVALID  GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_INVALID" ) # 0
-var gPU_SHADERFORMAT_PRIVATE  GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_PRIVATE" ) # 1u << 0
-var gPU_SHADERFORMAT_SPIRV    GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_SPIRV"   ) # 1u << 1
-var gPU_SHADERFORMAT_DXBC     GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_DXBC"    ) # 1u << 2
-var gPU_SHADERFORMAT_DXIL     GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_DXIL"    ) # 1u << 3
-var gPU_SHADERFORMAT_MSL      GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_MSL"     ) # 1u << 4
-var gPU_SHADERFORMAT_METALLIB GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_METALLIB") # 1u << 5
+def GPU_SHADERFORMAT_INVALID  GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_INVALID" ) # 0
+def GPU_SHADERFORMAT_PRIVATE  GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_PRIVATE" ) # 1u << 0
+def GPU_SHADERFORMAT_SPIRV    GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_SPIRV"   ) # 1u << 1
+def GPU_SHADERFORMAT_DXBC     GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_DXBC"    ) # 1u << 2
+def GPU_SHADERFORMAT_DXIL     GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_DXIL"    ) # 1u << 3
+def GPU_SHADERFORMAT_MSL      GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_MSL"     ) # 1u << 4
+def GPU_SHADERFORMAT_METALLIB GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_METALLIB") # 1u << 5
 
-var gPU_BUFFERUSAGE_VERTEX                GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_VERTEX"               ) # 1u << 0
-var gPU_BUFFERUSAGE_INDEX                 GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_INDEX"                ) # 1u << 1
-var gPU_BUFFERUSAGE_INDIRECT              GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_INDIRECT"             ) # 1u << 2
-var gPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ") # 1u << 3
-var gPU_BUFFERUSAGE_COMPUTE_STORAGE_READ  GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ" ) # 1u << 4
-var gPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE") # 1u << 5
+def GPU_BUFFERUSAGE_VERTEX                GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_VERTEX"               ) # 1u << 0
+def GPU_BUFFERUSAGE_INDEX                 GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_INDEX"                ) # 1u << 1
+def GPU_BUFFERUSAGE_INDIRECT              GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_INDIRECT"             ) # 1u << 2
+def GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ") # 1u << 3
+def GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ  GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ" ) # 1u << 4
+def GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE") # 1u << 5
 
-var gPU_TEXTUREUSAGE_SAMPLER                                 GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_SAMPLER")                                 # 1u << 0
-var gPU_TEXTUREUSAGE_COLOR_TARGET                            GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COLOR_TARGET")                            # 1u << 1
-var gPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET                    GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET")                    # 1u << 2
-var gPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ                   GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ")                   # 1u << 3
-var gPU_TEXTUREUSAGE_COMPUTE_STORAGE_READ                    GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_READ")                    # 1u << 4
-var gPU_TEXTUREUSAGE_COMPUTE_STORAGE_WRITE                   GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_WRITE")                   # 1u << 5
-var gPU_TEXTUREUSAGE_COMPUTE_STORAGE_SIMULTANEOUS_READ_WRITE GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_SIMULTANEOUS_READ_WRITE") # 1u << 6
+def GPU_TEXTUREUSAGE_SAMPLER                                 GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_SAMPLER")                                 # 1u << 0
+def GPU_TEXTUREUSAGE_COLOR_TARGET                            GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COLOR_TARGET")                            # 1u << 1
+def GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET                    GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET")                    # 1u << 2
+def GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ                   GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ")                   # 1u << 3
+def GPU_TEXTUREUSAGE_COMPUTE_STORAGE_READ                    GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_READ")                    # 1u << 4
+def GPU_TEXTUREUSAGE_COMPUTE_STORAGE_WRITE                   GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_WRITE")                   # 1u << 5
+def GPU_TEXTUREUSAGE_COMPUTE_STORAGE_SIMULTANEOUS_READ_WRITE GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_SIMULTANEOUS_READ_WRITE") # 1u << 6
 
 enum GPULoadOp @extern("SDL_GPULoadOp")
 {
@@ -66,10 +66,10 @@ enum GPUFrontFace @extern("SDL_GPUFrontFace")
 
 enum GPUSampleCount @extern("SDL_GPUSampleCount")
 {
-	x1 @extern("SDL_GPU_SAMPLECOUNT_1")
-	x2 @extern("SDL_GPU_SAMPLECOUNT_2")
-	x4 @extern("SDL_GPU_SAMPLECOUNT_4")
-	x8 @extern("SDL_GPU_SAMPLECOUNT_8")
+	X1 @extern("SDL_GPU_SAMPLECOUNT_1")
+	X2 @extern("SDL_GPU_SAMPLECOUNT_2")
+	X4 @extern("SDL_GPU_SAMPLECOUNT_4")
+	X8 @extern("SDL_GPU_SAMPLECOUNT_8")
 }
 
 enum GPUCompareOp @extern("SDL_GPUCompareOp")
@@ -350,8 +350,8 @@ enum GPUTransferBufferUsage @extern("SDL_GPUTransferBufferUsage")
 
 enum GPUIndexElementSize @extern("SDL_GPUIndexElementSize")
 {
-	x16BIT @extern("SDL_GPU_INDEXELEMENTSIZE_16BIT")
-	x32BIT @extern("SDL_GPU_INDEXELEMENTSIZE_32BIT")
+	U16BIT @extern("SDL_GPU_INDEXELEMENTSIZE_16BIT")
+	U32BIT @extern("SDL_GPU_INDEXELEMENTSIZE_32BIT")
 }
 
 struct GPUDevice @extern("SDL_GPUDevice")
@@ -516,7 +516,7 @@ struct GPURasterizerState @extern("SDL_GPURasterizerState")
 		me.depth_bias_clamp = 0
 		me.depth_bias_slope_factor = 0
 		me.enable_depth_bias = false
-		me.enable_depth_clip = false
+		me.enable_depth_clip = true # Use near/far clipping.
 	}
 }
 
@@ -531,7 +531,7 @@ struct GPUMultisampleState @extern("SDL_GPUMultisampleState")
 	var me.padding3 UInt8 @unset @extern("padding3")
 
 	init() {
-		me.sample_count = GPUSampleCount.x1
+		me.sample_count = GPUSampleCount.X1
 		me.sample_mask = 0
 		me.enable_mask = false
 		me.enable_alpha_to_coverage = false
@@ -666,14 +666,14 @@ struct GPUGraphicsPipelineCreateInfo @extern("SDL_GPUGraphicsPipelineCreateInfo"
 	var me.target_info GPUGraphicsPipelineTargetInfo @extern("target_info")
 	var me.props PropertiesID                        @extern("props")
 
-	init(vertex_shader GPUShader*, fragment_shader GPUShader*, target_info GPUGraphicsPipelineTargetInfo, depth_stencil_state GPUDepthStencilState)
+	init(vertex_shader GPUShader*, fragment_shader GPUShader*, rasterizer_state GPURasterizerState, depth_stencil_state GPUDepthStencilState, target_info GPUGraphicsPipelineTargetInfo)
 	{
 		me.vertex_shader = vertex_shader
 		me.fragment_shader = fragment_shader
 
 		me.vertex_input_state = GPUVertexInputState(nil, 0, nil, 0)
 		me.primitive_type = GPUPrimitiveType.TRIANGLELIST
-		me.rasterizer_state = GPURasterizerState(GPUFillMode.FILL, GPUCullMode.NONE)
+		me.rasterizer_state = rasterizer_state
 		me.multisample_state = GPUMultisampleState()
 		me.depth_stencil_state = depth_stencil_state
 
