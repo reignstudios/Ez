@@ -93,6 +93,7 @@ public abstract class NamedDefine : AttributedNode
 	public bool isLocal() { return this.ownDefine is FuncDefine; }
 	public bool isMember() { return this.meToken != null; }
 	public bool isGlobal() { return !this.isMember() && !this.isLocal(); }
+	public bool isUnowned() { return this.typeName!.isUnowned();  }
 
 	public override TypeName? getTypeName() { return this.typeName; }
 	public override TypeDefine? getTypeDefine() { return this.typeDefine; }

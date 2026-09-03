@@ -1094,14 +1094,15 @@ public struct Parser
 			throw new Compiler.Error($"Invalid hidden type node define: {this.token.toError()}");
 		}
 
-		var typeNameText = typeDefine.nameToken.toText();
-		var typeNameSource = new Source(typeNameText);
-		var typeNameToken = new Token(typeNameSource);
-		typeNameToken.kind = Token.Kind.UpperCaseWord;
-		typeNameToken.last = typeNameText.Length;
+		//var typeNameText = typeDefine.nameToken.toText();
+		//var typeNameSource = new Source(typeNameText);
+		//var typeNameToken = new Token(typeNameSource);
+		//typeNameToken.kind = Token.Kind.UpperCaseWord;
+		//typeNameToken.last = typeNameText.Length;
 
-		var typeName = new TypeName(typeNameToken, null, null);
-		return typeName;
+		//var typeName = new TypeName(typeNameToken, null, null);
+		//return typeName;
+		return new TypeName(typeDefine.nameToken, null, null);
 	}
 
 	// ---

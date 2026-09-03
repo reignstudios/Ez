@@ -166,4 +166,13 @@ public class TypeName : Name
 		if (this.typeDefine == Compiler.literalType_C_Void) return true; // NOTE: `nil` literal sets TypeDefine as `void`.. might want to make a special `Nil` type for this in the future.
 		return this.isOptional();
 	}
+
+	public bool isUnowned()
+	{
+		if (this.typeMarks == null) return false;
+		if (this.typeMarks.optionToken == null) return false;
+
+		var optionToken = (Token)this.typeMarks.optionToken;
+		return (optionToken.kind == Token.Kind.ExclamationMark);
+	}
 }

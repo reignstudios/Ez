@@ -143,11 +143,16 @@ public class TypeDefine : KeyDefine
 			// Add a destructor call for each owned member.
 			foreach (var varDef in codeDef.varDefines)
 			{
-				if (!varDef.isMember()) continue;
+				if (!varDef.isMember()) continue; // Skip globals.
+
+				if (varDef.isUnowned())
+				{
+					continue; // TODO: Deref unowned members.
+				}
 				
 				if (varDef.isAspect())
 				{
-					// TODO: Handle Aspect items removal.
+					continue; // TODO: Handle Aspect items removal.
 				}
 
 				var varTypeDef = varDef.getTypeDefine();
