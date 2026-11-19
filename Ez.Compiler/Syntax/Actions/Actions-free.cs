@@ -35,7 +35,7 @@ public class FreeAction : KeyAction
 		if (nodeTypeDef.freeFuncDefine == null) throw new Compiler.Error("Free action's node has no free function");
 
 		this.call = new Call(
-			new Operator(
+			new BinaryOperator(
 				Token.DotOperator,
 				this.node,
 				nodeTypeDef.freeFuncDefine.nameNode

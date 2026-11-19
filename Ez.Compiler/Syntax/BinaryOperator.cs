@@ -1,15 +1,25 @@
 ﻿namespace Ez;
 
-public class UniaryOperator : Node
+public abstract class Operator : Node
 {
 	public Token token;
+
+	public Operator(Token token) : base()
+	{
+		this.token = token;
+	}
+}
+
+// ---
+
+public class UnaryOperator : Operator
+{
 	public Node node;
 
 	public FuncDefine? funcDefine; // Operator Overloading
 
-	public UniaryOperator(Token token, Node node) : base()
+	public UnaryOperator(Token token, Node node) : base(token)
 	{
-		this.token = token;
 		this.node = node;
 	}
 
@@ -107,18 +117,16 @@ public class UniaryOperator : Node
 
 // ---
 
-public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit from `DotOperator`?
+public class BinaryOperator : Operator
 {
-	public Token token;
 	public Node nodeA;
 	public Node nodeB;
 
 	public FuncDefine? funcDefine; // Operator Overloading
 	private TypeName? resolvedTypeName; // Generics.
 
-	public Operator(Token token, Node nodeA, Node nodeB) : base()
+	public BinaryOperator(Token token, Node nodeA, Node nodeB) : base(token)
 	{
-		this.token = token;
 		this.nodeA = nodeA;
 		this.nodeB = nodeB;
 	}
@@ -282,5 +290,14 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 		}
 
 		return this.nodeA.getPointerDepth(context, depth);
+	}
+}
+
+// ---
+
+public class DotOperator : BinaryOperator
+{
+	public DotOperator(Token token, Node nodeA, Node nodeB) : base(token, nodeA, nodeB)
+	{
 	}
 }

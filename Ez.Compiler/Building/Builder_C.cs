@@ -1274,7 +1274,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		writer.Write(')');
 	}
 
-	private void writeUniaryOperatorCall(StreamWriter writer, UniaryOperator oper)
+	private void writeUniaryOperatorCall(StreamWriter writer, UnaryOperator oper)
 	{
 		if (oper.funcDefine == null) throw new Compiler.Error($"Call operator has no function definition: {oper.token.toError()}");
 		//if (oper.funcDefine.parameters != null) throw new Compiler.Error($"Call operator function has parameters: {oper.token.toError()}");
@@ -1290,7 +1290,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		writer.Write(')');
 	}
 
-	private void writeOperatorCall(StreamWriter writer, Operator oper, DefineContext context)
+	private void writeOperatorCall(StreamWriter writer, BinaryOperator oper, DefineContext context)
 	{
 		if (oper.funcDefine == null) throw new Compiler.Error($"Call operator has no function definition: {oper.token.toError()}");
 		if (oper.funcDefine.parameters == null) throw new Compiler.Error($"Call operator function has not parameters: {oper.token.toError()}");
@@ -1327,7 +1327,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	// ---
 
-	public override void writeUniaryOperator(StreamWriter writer, UniaryOperator uniOper, DefineContext context)
+	public override void writeUniaryOperator(StreamWriter writer, UnaryOperator uniOper, DefineContext context)
 	{
 		if (uniOper.funcDefine != null)
 		{
@@ -1340,7 +1340,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 	}
 
-	public override void writeOperator(StreamWriter writer, Operator oper, DefineContext context)
+	public override void writeOperator(StreamWriter writer, BinaryOperator oper, DefineContext context)
 	{
 		if (oper.token.kind == Token.Kind.DotOperator)
 		{
@@ -1385,7 +1385,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 	}
 
-	private void writeDotOperator(StreamWriter writer, Operator oper, DefineContext context, bool writeDot = false)
+	private void writeDotOperator(StreamWriter writer, BinaryOperator oper, DefineContext context, bool writeDot = false)
 	{
 		if (!oper.nodeA.isTypeName())
 		{
@@ -1405,7 +1405,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				writer.Write('.'); // <----------------------------------------------------------------- HACK: Assume everything after a [] is NOT a pointer. TODO: Use "pointer depth" similar to the assingment to determine how dots should be written.
 				//this.writeDotSymbol(writer, nodeABracket, context);
 			}
-			else if (oper.nodeA is Operator nodeAOper)
+			else if (oper.nodeA is BinaryOperator nodeAOper)
 			{
 				if (nodeAOper.token.kind == Token.Kind.DotOperator)
 				{

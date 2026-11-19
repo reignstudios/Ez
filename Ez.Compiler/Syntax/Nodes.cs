@@ -27,9 +27,9 @@ public abstract class Node
 
 		if (this is Bracket bracket) return bracket.node.findTail<T>();
 		if (this is Parentheses paren) return paren.node.findTail<T>();
-		if (this is UniaryOperator uoper) return uoper.node.findTail<T>();
+		if (this is UnaryOperator uoper) return uoper.node.findTail<T>();
 
-		if (this is Operator oper)
+		if (this is BinaryOperator oper)
 		{
 			if (oper.token.kind != Token.Kind.DotOperator) return null;
 			return oper.nodeB.findTail<T>();
@@ -45,9 +45,9 @@ public abstract class Node
 
 		if (this is Bracket bracket) return bracket.node.findMeNode();
 		if (this is Parentheses paren) return paren.node.findMeNode();
-		if (this is UniaryOperator uoper) return uoper.node.findMeNode();
+		if (this is UnaryOperator uoper) return uoper.node.findMeNode();
 
-		if (this is Operator oper)
+		if (this is BinaryOperator oper)
 		{
 			if (oper.token.kind == Token.Kind.DotOperator)
 			{
@@ -118,7 +118,7 @@ public abstract class Node
 			throw new Compiler.Error("Failed to find node scope - TypeDefine's definition is not a Scope.");
 		}
 
-		if (this is Operator oper)
+		if (this is BinaryOperator oper)
 		{
 			if (oper.token.kind == Token.Kind.DotOperator)
 			{
@@ -138,7 +138,7 @@ public abstract class Node
 
 		if (this is Bracket bracket) { return bracket.node.findScope(); }
 		if (this is Parentheses paren) { return paren.node.findScope(); }
-		if (this is UniaryOperator uoper) { return uoper.node.findScope(); }
+		if (this is UnaryOperator uoper) { return uoper.node.findScope(); }
 
 		throw new Compiler.Error("Failed to find node scope.");
 	}

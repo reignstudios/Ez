@@ -113,9 +113,9 @@ public class FuncDefine : KeyDefine
 			new Assignment(
 				Token.EqualOperator,
 				new Call(
-					new Operator(
+					new BinaryOperator(
 						Token.DotOperator,
-						new Operator(
+						new BinaryOperator(
 							Token.DotOperator,
 							new TypeName(Token.C, null, null),
 							new TypeName(Token.C_Lib, null, null)
@@ -127,9 +127,9 @@ public class FuncDefine : KeyDefine
 					new Node[]
 					{
 						new Call(
-							new Operator(
+							new BinaryOperator(
 								Token.DotOperator,
-								new Operator(
+								new BinaryOperator(
 									Token.DotOperator,
 									new TypeName(Token.C, null, null),
 									new TypeName(Token.C_Lib, null, null)
@@ -173,9 +173,9 @@ public class FuncDefine : KeyDefine
 			var hasAssignedVarDef = false;
 			foreach (var node in codeDef.nodes)
 			{
-				if (node is Operator eqEper && eqEper.token.kind == Token.Kind.EqualOperator)
+				if (node is BinaryOperator eqEper && eqEper.token.kind == Token.Kind.EqualOperator)
 				{
-					if (eqEper.nodeA is not Operator dotOper || dotOper.token.kind != Token.Kind.DotOperator) continue;
+					if (eqEper.nodeA is not BinaryOperator dotOper || dotOper.token.kind != Token.Kind.DotOperator) continue;
 					if (dotOper.nodeA is not Name meName || meName.token.kind != Token.Kind.MeKeyword) continue;
 					//if (dotOper.nodeB is not Name memberNode || memberNode.token.kind != Token.Kind.LowerCaseWord) continue;
 					if (dotOper.nodeB is not Name memberName) continue;
@@ -197,9 +197,9 @@ public class FuncDefine : KeyDefine
 				System.Console.WriteLine($"----------->> var {varDef.nameToken.toText()} {varTypeName.token.toText()} ---- {this.ownDefine!.nameToken.toText()}");
 
 				var assignToken = varTypeDef.isPointerWhenMember() ? Token.NoneLiteral : Token.ZeroLiteral;
-				var assignNode = new Operator(
+				var assignNode = new BinaryOperator(
 					Token.EqualOperator,
-					new Operator(
+					new BinaryOperator(
 						Token.DotOperator,
 						new Name(Token.MeKeyword),
 						new Name(varDef.nameToken)
@@ -240,9 +240,9 @@ public class FuncDefine : KeyDefine
 		var nodes = new Node[]
 		{
 			// Ez: `me.entityIndex = entityCount`
-			new Operator(
+			new BinaryOperator(
 				Token.EqualOperator,
-				new Operator(
+				new BinaryOperator(
 					Token.DotOperator,
 					new Name(Token.MeKeyword),
 					new Name(TypeDefine.entityIndex_NameToken)
@@ -250,10 +250,10 @@ public class FuncDefine : KeyDefine
 				new Name(TypeDefine.entityCount_NameToken)
 			),
 			// Ez: `entityCount = entityCount + 1`
-			new Operator(
+			new BinaryOperator(
 				Token.EqualOperator,
 				new Name(TypeDefine.entityCount_NameToken),
-				new Operator(
+				new BinaryOperator(
 					Token.PlusOperator,
 					new Name(TypeDefine.entityCount_NameToken),
 					new Literal(Token.OneLiteral)
@@ -272,13 +272,13 @@ public class FuncDefine : KeyDefine
 			//	```
 			var entityTypeName = new TypeName(this.ownDefine.nameToken, null, null);
 			nodes = nodes.Add(
-				new Operator(
+				new BinaryOperator(
 					Token.EqualOperator,
 					new Name(TypeDefine.entityArray_NameToken),
 					new Call(
-						new Operator(
+						new BinaryOperator(
 							Token.DotOperator,
-							new Operator(
+							new BinaryOperator(
 								Token.DotOperator,
 								new TypeName(Token.C, null, null),
 								new TypeName(Token.C_Lib, null, null)
@@ -290,7 +290,7 @@ public class FuncDefine : KeyDefine
 						new Node[]
 						{
 							new Call(
-								new Operator(
+								new BinaryOperator(
 									Token.DotOperator,
 									new TypeName(Token.C, null, null),
 									new Name(Token.C_toVoidPtr)
@@ -299,20 +299,20 @@ public class FuncDefine : KeyDefine
 								Token.CloseParameter,
 								new Node[]
 								{
-									new Operator(
+									new BinaryOperator(
 										Token.DotOperator,
 										entityTypeName,
 										new Name(TypeDefine.entityArray_NameToken)
 									)
 								}
 							),
-							new Operator(
+							new BinaryOperator(
 								Token.MultiplyOperator,
 								new Name(TypeDefine.entityCount_NameToken),
 								new Call(
-									new Operator(
+									new BinaryOperator(
 										Token.DotOperator,
-										new Operator(
+										new BinaryOperator(
 											Token.DotOperator,
 											new TypeName(Token.C, null, null),
 											new TypeName(Token.C_Lib, null, null)
@@ -331,7 +331,7 @@ public class FuncDefine : KeyDefine
 
 			// Ez: `entityArray[me.entityIndex] = me`
 			nodes = nodes.Add(
-				new Operator(
+				new BinaryOperator(
 					Token.EqualOperator,
 					new Bracket(
 						new Name(TypeDefine.entityArray_NameToken),
@@ -339,7 +339,7 @@ public class FuncDefine : KeyDefine
 						Token.CloseBracket,
 						new Node[]
 						{
-							new Operator(
+							new BinaryOperator(
 								Token.DotOperator,
 								new Name(Token.MeKeyword),
 								new Name(TypeDefine.entityIndex_NameToken)
@@ -362,13 +362,13 @@ public class FuncDefine : KeyDefine
 
 					// Ez: `varAspects = C.Lib.realloc(varAspects, entityCount * C.Lib.sizeof(VarType))`
 					nodes = nodes.Add(
-						new Operator(
+						new BinaryOperator(
 							Token.EqualOperator,
 							new Name(aspectNameToken),
 							new Call(
-								new Operator(
+								new BinaryOperator(
 									Token.DotOperator,
-									new Operator(
+									new BinaryOperator(
 										Token.DotOperator,
 										new TypeName(Token.C, null, null),
 										new TypeName(Token.C_Lib, null, null)
@@ -380,13 +380,13 @@ public class FuncDefine : KeyDefine
 								new Node[]
 								{
 									new Name(aspectNameToken),
-									new Operator(
+									new BinaryOperator(
 										Token.MultiplyOperator,
 										new Name(TypeDefine.entityCount_NameToken),
 										new Call(
-											new Operator(
+											new BinaryOperator(
 												Token.DotOperator,
-												new Operator(
+												new BinaryOperator(
 													Token.DotOperator,
 													new TypeName(Token.C, null, null),
 													new TypeName(Token.C_Lib, null, null)
@@ -405,9 +405,9 @@ public class FuncDefine : KeyDefine
 
 					// Ez: `me.var = varAspects[me.entityIndex]`
 					nodes = nodes.Add(
-						new Operator(
+						new BinaryOperator(
 							Token.EqualOperator,
-							new Operator(
+							new BinaryOperator(
 								Token.DotOperator,
 								new Name(Token.MeKeyword),
 								new Name(varNameToken)
@@ -418,7 +418,7 @@ public class FuncDefine : KeyDefine
 								Token.CloseBracket,
 								new Node[]
 								{
-									new Operator(
+									new BinaryOperator(
 										Token.DotOperator,
 										new Name(Token.MeKeyword),
 										new Name(TypeDefine.entityIndex_NameToken)

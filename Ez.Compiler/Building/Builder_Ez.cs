@@ -316,13 +316,13 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		writer.Write(')');
 	}
 
-	public override void writeUniaryOperator(StreamWriter writer, UniaryOperator uniOper, DefineContext context)
+	public override void writeUniaryOperator(StreamWriter writer, UnaryOperator uniOper, DefineContext context)
 	{
 		this.writeToken(writer, uniOper.token);
 		this.writeNode(writer, uniOper.node, context);
 	}
 
-	public override void writeOperator(StreamWriter writer, Operator oper, DefineContext context)
+	public override void writeOperator(StreamWriter writer, BinaryOperator oper, DefineContext context)
 	{
 		this.writeNode(writer, oper.nodeA, context);
 

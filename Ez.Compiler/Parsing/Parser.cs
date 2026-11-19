@@ -1434,17 +1434,17 @@ public struct Parser
 
 	// ---
 
-	private UniaryOperator parseUniaryOperator(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	private UnaryOperator parseUniaryOperator(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var operToken = this.token;
 
 		this.readNextToken();
 
 		var node = this.parseNode(ownModule, ownDefine, ownScope);
-		return new UniaryOperator(operToken, node);
+		return new UnaryOperator(operToken, node);
 	}
 
-	private Operator parseOperator(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node nodeA)
+	private BinaryOperator parseOperator(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node nodeA)
 	{
 		var operToken = this.token;
 
@@ -1454,10 +1454,10 @@ public struct Parser
 			this.parseSingleNode(ownModule, ownDefine, ownScope) :
 			this.parseNode(ownModule, ownDefine, ownScope);
 
-		return new Operator(operToken, nodeA, nodeB);
+		return new BinaryOperator(operToken, nodeA, nodeB);
 	}
 
-	private Operator parseTypeNodeOpeartor(Node nodeA)
+	private BinaryOperator parseTypeNodeOpeartor(Node nodeA)
 	{
 		var operatorToken = this.token;
 		if (operatorToken.kind != Token.Kind.DotOperator)
@@ -1471,7 +1471,7 @@ public struct Parser
 		var nodeB = this.parseTypeName();
 		if (nodeB == null) throw new Compiler.Error($"Invalid statement after type node operator: {this.token.toError()}");
 
-		return new Operator(operatorToken, nodeA, nodeB);
+		return new BinaryOperator(operatorToken, nodeA, nodeB);
 	}
 
 	// ---

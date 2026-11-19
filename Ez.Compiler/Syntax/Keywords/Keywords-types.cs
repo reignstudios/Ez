@@ -207,9 +207,9 @@ public class TypeDefine : KeyDefine
 				{
 					// Ez: `me.member._free()`
 					var memberFreeCall = new Call(
-						new Operator(
+						new BinaryOperator(
 							Token.DotOperator,
-							new Operator(
+							new BinaryOperator(
 								Token.DotOperator,
 								new Name(Token.MeKeyword),
 								new Name(varDef.nameToken)
@@ -233,9 +233,9 @@ public class TypeDefine : KeyDefine
 							this.freeFuncDefine,
 							funcCodeDef,
 							Token.IfKeyword,
-							new Operator(
+							new BinaryOperator(
 								Token.NotEqualOperator,
-								new Operator(
+								new BinaryOperator(
 									Token.DotOperator,
 									new Name(Token.MeKeyword),
 									new Name(varDef.nameToken)
@@ -260,9 +260,9 @@ public class TypeDefine : KeyDefine
 			// Ez: `C.Lib.free(me)`
 			funcCodeDef.addNode(
 				new Call(
-					new Operator(
+					new BinaryOperator(
 						Token.DotOperator,
-						new Operator(
+						new BinaryOperator(
 							Token.DotOperator,
 							new TypeName(Token.C, null, null),
 							new TypeName(Token.C_Lib, null, null)

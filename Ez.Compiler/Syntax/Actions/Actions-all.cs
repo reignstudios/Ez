@@ -49,7 +49,7 @@ public class AllAction : KeyAction
 
 			mainCode.insertNode(
 				new Call(
-					new Operator(
+					new BinaryOperator(
 						Token.DotOperator,
 						allStructTypeName,
 						new Name(setup_NameToken)
@@ -102,10 +102,10 @@ public class AllAction : KeyAction
 			this.ownDefine,
 			this.definition,
 			Token.ForKeyword,
-			new Operator(
+			new BinaryOperator(
 				Token.LessThanOperator,
 				new Name(_entityType_NameToken),
-				new Operator(
+				new BinaryOperator(
 					Token.DotOperator,
 					allStructTypeName,
 					new Name(count_NameToken)
@@ -130,7 +130,7 @@ public class AllAction : KeyAction
 			new Assignment(
 				Token.EqualOperator,
 				new Bracket(
-					new Operator(
+					new BinaryOperator(
 						Token.DotOperator,
 						allStructTypeName,
 						new Name(list_NameToken)
@@ -154,7 +154,7 @@ public class AllAction : KeyAction
 			null,
 			new Assignment(
 				Token.EqualOperator,
-				new Operator(
+				new BinaryOperator(
 					Token.DotOperator,
 					new Name(_entityGroup_NameToken),
 					new Name(TypeDefine.entityCount_NameToken)
@@ -209,7 +209,7 @@ public class AllAction : KeyAction
 				null,
 				new Assignment(
 					Token.EqualOperator,
-					new Operator(
+					new BinaryOperator(
 						Token.DotOperator,
 						new Name(_entityGroup_NameToken),
 						new Name(paramTypeVarDef.nameToken)
@@ -227,7 +227,7 @@ public class AllAction : KeyAction
 			this.ownDefine,
 			entityTypeForScope,
 			Token.ForKeyword,
-			new Operator(
+			new BinaryOperator(
 				Token.LessThanOperator,
 				new Name(_entityIndex_NameToken),
 				new Name(_entityCount_NameToken)
@@ -294,10 +294,10 @@ public class AllAction : KeyAction
 
 		// Ez: `entityIndex = entityIndex + 1`
 		entityIndexForScope.addNode(
-			new Operator(
+			new BinaryOperator(
 				Token.EqualOperator,
 				new Name(_entityIndex_NameToken),
-				new Operator(
+				new BinaryOperator(
 					Token.PlusOperator,
 					new Name(_entityIndex_NameToken),
 					new Literal(Token.OneLiteral)
@@ -307,10 +307,10 @@ public class AllAction : KeyAction
 
 		// Ez: `entityType = entityType + 1`
 		entityTypeForScope.addNode(
-			new Operator(
+			new BinaryOperator(
 				Token.EqualOperator,
 				new Name(_entityType_NameToken),
-				new Operator(
+				new BinaryOperator(
 					Token.PlusOperator,
 					new Name(_entityType_NameToken),
 					new Literal(Token.OneLiteral)
@@ -459,7 +459,7 @@ public class AllAction : KeyAction
 		// Ez: `count = 1`
 		var countLenText = entityDefs.Length.ToString();
 		setupFuncCode.addNode(
-			new Operator(
+			new BinaryOperator(
 				Token.EqualOperator,
 				new Name(count_NameToken),
 				new Literal(Token.IntLiteral(countLenText))
@@ -468,13 +468,13 @@ public class AllAction : KeyAction
 
 		// Ez: `list = C.Lib.malloc(count * C.Lib.sizeof(All))`
 		setupFuncCode.addNode(
-			new Operator(
+			new BinaryOperator(
 				Token.EqualOperator,
 				new Name(list_NameToken),
 				new Call(
-					new Operator(
+					new BinaryOperator(
 						Token.DotOperator,
-						new Operator(
+						new BinaryOperator(
 							Token.DotOperator,
 							new TypeName(Token.C, null, null),
 							new TypeName(Token.C_Lib, null, null)
@@ -485,13 +485,13 @@ public class AllAction : KeyAction
 					Token.CloseParameter,
 					new Node[]
 					{
-						new Operator(
+						new BinaryOperator(
 							Token.MultiplyOperator,
 							new Name(count_NameToken),
 							new Call(
-								new Operator(
+								new BinaryOperator(
 									Token.DotOperator,
-									new Operator(
+									new BinaryOperator(
 										Token.DotOperator,
 										new TypeName(Token.C, null, null),
 										new TypeName(Token.C_Lib, null, null)
@@ -546,14 +546,14 @@ public class AllAction : KeyAction
 
 			// Ez: `row.entityCount = EntityType.entityCount`
 			setupFuncCode.addNode(
-				new Operator(
+				new BinaryOperator(
 					Token.EqualOperator,
-					new Operator(
+					new BinaryOperator(
 						Token.DotOperator,
 						new Name(rowVarDef.nameToken),
 						new Name(TypeDefine.entityCount_NameToken)
 					),
-					new Operator(
+					new BinaryOperator(
 						Token.DotOperator,
 						entityTypeName,//new TypeName(entityTypeName.token, null, null),
 						new Name(TypeDefine.entityCount_NameToken)
@@ -576,14 +576,14 @@ public class AllAction : KeyAction
 				var entityVarToken = Token.Name(entityVarDef.getAspectsName());
 
 				setupFuncCode.addNode(
-					new Operator(
+					new BinaryOperator(
 						Token.EqualOperator,
-						new Operator(
+						new BinaryOperator(
 							Token.DotOperator,
 							new Name(rowVarDef.nameToken),
 							new Name(aspectsNameToken)
 						),
-						new Operator(
+						new BinaryOperator(
 							Token.DotOperator,
 							entityTypeName,//new TypeName(entityTypeName.token, null, null),
 							new Name(entityVarToken)

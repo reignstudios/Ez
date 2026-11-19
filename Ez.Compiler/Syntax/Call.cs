@@ -6,7 +6,7 @@ public class Call : Bracket
 
 	private bool hasGenericContext;
 	private TypeName? genericContextTypeName;
-	private TypeName? resolvedTypeName;
+	private TypeName? genericReturnTypeName;
 
 	public Call(Node node, Token openToken, Token closeToken, Node[]? arguments = null) : base(node, openToken, closeToken, arguments)
 	{
@@ -91,7 +91,7 @@ public class Call : Bracket
 		}
 
 		// Cache concrete return TypeName once after resolution.
-		this.resolvedTypeName = this.funcDefine.getTypeName()?.substituteGenerics(this.getGenericContextTypeName());
+		this.genericReturnTypeName = this.funcDefine.getTypeName()?.substituteGenerics(this.getGenericContextTypeName());
 	}
 
 	public TypeName? getGenericContextTypeName()
@@ -111,7 +111,7 @@ public class Call : Bracket
 			{
 				context = meNode.getTypeName();
 			}
-			else if (this.node is Operator dotOp && dotOp.token.kind == Token.Kind.DotOperator)
+			else if (this.node is BinaryOperator dotOp && dotOp.token.kind == Token.Kind.DotOperator)
 			{
 				context = dotOp.nodeA.getTypeName();
 			}
@@ -124,11 +124,11 @@ public class Call : Bracket
 	}
 
 	public override bool hasMemoryAddress() { return this.funcDefine!.hasMemoryAddress(); }
-	public override TypeName? getTypeName() { return this.resolvedTypeName; }
-	public override TypeDefine? getTypeDefine() { return this.resolvedTypeName?.getTypeDefine() ?? this.funcDefine!.getTypeDefine(); }
+	public override TypeName? getTypeName() { return this.genericReturnTypeName; }
+	public override TypeDefine? getTypeDefine() { return this.genericReturnTypeName?.getTypeDefine() ?? this.funcDefine!.getTypeDefine(); }
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
-		if (this.resolvedTypeName != null) return this.resolvedTypeName.getPointerDepth(context, depth);
+		if (this.genericReturnTypeName != null) return this.genericReturnTypeName.getPointerDepth(context, depth);
 		return this.funcDefine!.getPointerDepth(context, depth); // NOTE: Override Bracket's virutal to PREVENT depth decrement!
 	}
 }
