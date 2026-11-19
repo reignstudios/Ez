@@ -1,30 +1,34 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
+	
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net11.0</TargetFramework>
+		<!--<ImplicitUsings>enable</ImplicitUsings>-->
+		<Nullable>enable</Nullable>
+		<PublishAot>true</PublishAot>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<PackageIcon>Assets\Ez.png</PackageIcon>
+		<AssemblyName>ez</AssemblyName>
+		<ApplicationIcon>Assets\Ez.ico</ApplicationIcon>
+	</PropertyGroup>
+  
+	<ItemGroup>
+		<PackageReference Include="Microsoft.DotNet.ILCompiler" Version="11.0.0" />
+	</ItemGroup>
 
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
-    <!--<ImplicitUsings>enable</ImplicitUsings>-->
-    <Nullable>enable</Nullable>
-    <PublishAot>true</PublishAot>
-    <InvariantGlobalization>true</InvariantGlobalization>
-    <PackageIcon>Assets\Ez.png</PackageIcon>
-    <AssemblyName>ez</AssemblyName>
-    <ApplicationIcon>Assets\Ez.ico</ApplicationIcon>
-  </PropertyGroup>
+	<ItemGroup>
+		<Content Include="Assets\Ez.ico" />
+	</ItemGroup>
 
-  <ItemGroup>
-    <Content Include="Assets\Ez.ico" />
-  </ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\Ez.Compiler\Ez.Compiler.csproj" />
+	</ItemGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\Ez.Compiler\Ez.Compiler.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Update="Assets\Ez.png">
-      <Pack>True</Pack>
-      <PackagePath>\</PackagePath>
-    </None>
-  </ItemGroup>
-
+	<ItemGroup>
+		<None Update="Assets\Ez.png">
+			<Pack>True</Pack>
+			<PackagePath>\</PackagePath>
+		</None>
+	</ItemGroup>
+	
 </Project>

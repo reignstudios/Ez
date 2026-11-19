@@ -48,7 +48,6 @@ public static class Builder_C_GCC
 	private static readonly string O1Args     = " -s -flto -O1";
 	private static readonly string O2Args     = " -s -flto -O2";
 	private static readonly string O3Args     = " -s -flto -O3";
-	private static readonly string O4Args     = " -s -flto -O3 -ffast-math"; // -fallow-store-data-races
 	private static readonly string fastArgs   = " -s -flto -Ofast"; // -fno-stack-protector
 	private static readonly string safeArgs   = " -fno-strict-aliasing";
 	private static readonly string debugArgs  = " -Og";
