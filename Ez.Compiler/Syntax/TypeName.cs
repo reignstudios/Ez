@@ -28,12 +28,12 @@ public struct TypeMark
 
 // ---
 
-public class GenericArg
+public class Generic
 {
 	public Node typeNode;
 	public TypeName? typeName;
 
-	public GenericArg(Node typeNode)
+	public Generic(Node typeNode)
 	{
 		this.typeNode = typeNode;
 	}
@@ -54,11 +54,11 @@ public class GenericArg
 
 public class TypeName : Name
 {
-	public GenericArg[]? genericArgs;
+	public Generic[]? genericArgs;
 	public TypeMarks? typeMarks;
 	public TypeDefine? typeDefine;
 
-	public TypeName(Token token, GenericArg[]? genericArgs, TypeMarks? typeMarks) : base(token)
+	public TypeName(Token token, Generic[]? genericArgs, TypeMarks? typeMarks) : base(token)
 	{
 		this.typeMarks = typeMarks;
 		this.genericArgs = genericArgs;
@@ -84,6 +84,14 @@ public class TypeName : Name
 		if (this.define is TypeDefine typeDef)
 		{
 			this.typeDefine = typeDef;
+		}
+		else if (this.define is DefDefine defDef && defDef.isTypeAlias)
+		{
+			if (defDef.getTypeDefine() == null)
+			{
+				defDef.resolveStructure(defDef.ownModule, defDef.ownScope, null);
+			}
+			this.typeDefine = defDef.getTypeDefine();
 		}
 	}
 
@@ -149,9 +157,7 @@ public class TypeName : Name
 
 	public bool isEnum()
 	{
-		return (this.define is TypeDefine typeDef && typeDef.isEnum());
-		//if (this.typeDefine == null) throw new Compiler.Error($"TypeName's TypeDefine is null: {this.token.toText()}");
-		//return this.typeDefine.isEnum();
+		return (this.typeDefine != null && this.typeDefine.isEnum());
 	}
 
 	public bool isTextual()

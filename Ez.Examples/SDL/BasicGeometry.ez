@@ -81,23 +81,23 @@ func loadShader(
 	else { SDL.log("Invalid shader stage!") return nil }
 	
 	var backendFormats = SDL.getGPUShaderFormats(device)
-	var format = SDL.GPU_SHADERFORMAT_INVALID
+	var format = SDL.gpu_shaderformat_invalid
 	var entrypoint C.Char*
 	#var fullPath[256] C.Char
 	var fullPath C.Char* = SDL.malloc(256)
 	
-	if backendFormats & SDL.GPU_SHADERFORMAT_SPIRV {
-		format = SDL.GPU_SHADERFORMAT_SPIRV
+	if backendFormats & SDL.gpu_shaderformat_spirv {
+		format = SDL.gpu_shaderformat_spirv
 		entrypoint = "main"
 		SDL.snprintf(fullPath, 256, "./Shaders/Compiled/SPIRV/%s.spv", shaderFilename)
 	}
-	else backendFormats & SDL.GPU_SHADERFORMAT_MSL {
-		format = SDL.GPU_SHADERFORMAT_MSL
+	else backendFormats & SDL.gpu_shaderformat_msl {
+		format = SDL.gpu_shaderformat_msl
 		entrypoint = "main0"
 		SDL.snprintf(fullPath, 256, "./Shaders/Compiled/MSL/%s.msl", shaderFilename)
 	}
-	else backendFormats & SDL.GPU_SHADERFORMAT_DXIL {
-		format = SDL.GPU_SHADERFORMAT_DXIL
+	else backendFormats & SDL.gpu_shaderformat_dxil {
+		format = SDL.gpu_shaderformat_dxil
 		entrypoint = "main"
 		SDL.snprintf(fullPath, 256, "./Shaders/Compiled/DXIL/%s.dxil", shaderFilename)
 	}
@@ -141,7 +141,7 @@ func loadShader(
 
 func setupPlatform(context Context*, w Int, h Int, flags SDL.WindowFlags) Bool
 {
-	if SDL.initialize(SDL.INIT_VIDEO) == false {
+	if SDL.initialize(SDL.init_video) == false {
 		SDL.log("Failed to initialize SDL: %s", SDL.getError())
 		return false
 	}
@@ -152,7 +152,7 @@ func setupPlatform(context Context*, w Int, h Int, flags SDL.WindowFlags) Bool
 		return false
 	}
 	
-	var gpuFormat = SDL.GPU_SHADERFORMAT_SPIRV | SDL.GPU_SHADERFORMAT_DXIL | SDL.GPU_SHADERFORMAT_MSL
+	var gpuFormat = SDL.gpu_shaderformat_spirv | SDL.gpu_shaderformat_dxil | SDL.gpu_shaderformat_msl
 	context.device = SDL.createGPUDevice(gpuFormat, true, nil)
 	if context.device == nil {
 		SDL.log("GPUCreateDevice failed: %s", SDL.getError())
@@ -196,7 +196,7 @@ func setupGraphics(context Context*) Bool
 	var depth_info SDL.GPUTextureCreateInfo
 	depth_info.type = SDL.GPUTextureType.TYPE_2D
 	depth_info.format = SDL.GPUTextureFormat.D16_UNORM
-	depth_info.usage = SDL.GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET
+	depth_info.usage = SDL.gpu_textureusage_depth_stencil_target
 	depth_info.width = viewWidth
 	depth_info.height = viewHeight
 	depth_info.layer_count_or_depth = 1
@@ -262,7 +262,7 @@ func setupGeometry(context Context*) Bool
 	
 	# # Create single triangle vertex buffer.
 	# var vertexBuffer_size = C.sizeof(PositionColorVertex) * 3
-	# var vertexBuffer_info = SDL.GPUBufferCreateInfo(SDL.GPU_BUFFERUSAGE_VERTEX, vertexBuffer_size)
+	# var vertexBuffer_info = SDL.GPUBufferCreateInfo(SDL.gpu_bufferusage_vertex, vertexBuffer_size)
 	# vertexBuffer = SDL.createGPUBuffer(context.device, vertexBuffer_info)
 	
 	# # Transfer single triangle to GPU buffer.
@@ -278,8 +278,8 @@ func setupGeometry(context Context*) Bool
 	# Create Indexed Cube vertex and index buffers.
 	var vertexBuffer_size = C.sizeof(PositionColorVertex) * 8
 	var indexBuffer_size = C.sizeof(UInt16) * 36
-	var vertexBuffer_info = SDL.GPUBufferCreateInfo(SDL.GPU_BUFFERUSAGE_VERTEX, vertexBuffer_size)
-	var indexBuffer_info = SDL.GPUBufferCreateInfo(SDL.GPU_BUFFERUSAGE_INDEX, indexBuffer_size)
+	var vertexBuffer_info = SDL.GPUBufferCreateInfo(SDL.gpu_bufferusage_vertex, vertexBuffer_size)
+	var indexBuffer_info = SDL.GPUBufferCreateInfo(SDL.gpu_bufferusage_index, indexBuffer_size)
 	vertexBuffer = SDL.createGPUBuffer(context.device, vertexBuffer_info)
 	indexBuffer = SDL.createGPUBuffer(context.device, indexBuffer_info)
 	
@@ -407,7 +407,7 @@ func render(context Context*) Bool
 		var pos_z = distance * SDL.sinf(rotation)
 		
 		var proj = Math.Mat4x4.perspective(
-			0.35 * SDL.PI_F,#75.0 * SDL.PI_F / 180.0,
+			0.35 * SDL.pi_f,#75.0 * SDL.pi_f / 180.0,
 			viewWidth / viewHeight,
 			viewPlanes.near,
 			viewPlanes.far
@@ -473,7 +473,7 @@ var is_f_pressed Bool
 func main()
 {
 	var context = Context("BasicGeometry")
-	if setupPlatform(context, viewWidth, viewHeight, SDL.WINDOW_RESIZABLE) != true { return }
+	if setupPlatform(context, viewWidth, viewHeight, SDL.window_resizable) != true { return }
 	if setupGraphics(context) != true { return }
 	if setupGeometry(context) != true { return }
 	

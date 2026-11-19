@@ -121,7 +121,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeStatement(StreamWriter writer, Node node, DefineContext context, int tabCount)
 	{
-		if (node is not UseDefine && 
+		if (node is not UseDefine &&
+			node is not DefDefine &&
 			node is not TypeDefine)
 		{
 			writer.WriteLine();
@@ -132,6 +133,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 		if (node is not Module &&
 			node is not UseDefine &&
+			node is not DefDefine &&
 			node is not TypeDefine &&
 			node is not FuncDefine &&
 			node is not BranchAction)
@@ -688,6 +690,15 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			}
 		}
 
+		// Add externs from used defs.
+		if (module.usedDefDefines != null)
+		{
+			foreach (var usedDef in module.usedDefDefines)
+			{
+				this.addModuleUseExterns(usedExterns, usedDef);
+			}
+		}
+
 		// Add externs from used vars.
 		if (module.usedVarDefines != null)
 		{
@@ -747,6 +758,11 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		//	this.writeNode(writer, useDef.definition, Context.Definition);
 		//	writer.WriteLine(" */");
 		//}
+	}
+
+	public override void writeDefDefine(StreamWriter writer, DefDefine defDef, DefineContext context, int tabCount)
+	{
+		// NOTE: Value constants are inlined at use sites and type aliases emit no C statement.
 	}
 
 	public override void writeVarDefine(StreamWriter writer, VarDefine varDef, DefineContext context, int tabCount)
@@ -836,7 +852,26 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			}
 		}
 
-		if (name.define is VarDefine nameVarDefine)
+		if (name.define is DefDefine nameDefDefine)
+		{
+			if (nameDefDefine.isTypeAlias)
+			{
+				var aliasTypeDef = nameDefDefine.getTypeDefine();
+				if (aliasTypeDef == null) throw new Compiler.Error($"DefDefine type alias's TypeDefine is null: {name.token.toError()}");
+
+				if (!nameOnly) this.writeTypeStart(writer, aliasTypeDef);
+				else this.writePath(writer, aliasTypeDef);
+			}
+			else if (nameDefDefine.assignment != null)
+			{
+				this.writeNode(writer, nameDefDefine.assignment.node, DefineContext.Function);
+			}
+			else
+			{
+				throw new Compiler.Error($"DefDefine constant has no assignment or extern: {name.token.toError()}");
+			}
+		}
+		else if (name.define is VarDefine nameVarDefine)
 		{
 			if (!nameVarDefine.isGlobal())
 			{

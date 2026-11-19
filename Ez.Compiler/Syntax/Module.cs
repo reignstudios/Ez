@@ -14,6 +14,7 @@ public class Module : KeyDefine
 	public UsedDefine<TypeDefine>[]? usedTypeDefines;
 	//public TypeDefine[]? usedTypeDefines;
 	public FuncDefine[]? usedFuncDefines;
+	public DefDefine[]? usedDefDefines;
 	public VarDefine[]? usedVarDefines;
 
 	public Module(
@@ -24,7 +25,6 @@ public class Module : KeyDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
-		Token[]? genericTokens,
 		Attribute[]? attributes
 	) : base(
 		ownModule,
@@ -33,7 +33,6 @@ public class Module : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		genericTokens,
 		null,
 		attributes
 	)
@@ -105,6 +104,21 @@ public class Module : KeyDefine
 
 		this.usedFuncDefines = this.usedFuncDefines.Add(funcDefine); // NOTE: Parameters and return-types are added in `resolveStatements` pass.
 		this.checkIfNeedsBuild(funcDefine);
+	}
+
+	public void addUsedDefDefine(DefDefine defDefine)
+	{
+		if (this.usedDefDefines == null) this.usedDefDefines = new DefDefine[0];
+		if (this.usedDefDefines.Contains(defDefine)) return; // Already have it.
+
+		this.usedDefDefines = this.usedDefDefines.Add(defDefine);
+
+		var defTypeDef = defDefine.getTypeDefine();
+		if (defTypeDef != null)
+		{
+			this.addUsedTypeDefine(defTypeDef);
+			this.checkIfNeedsBuild(defTypeDef);
+		}
 	}
 
 	public void addUsedVarDefine(VarDefine varDefine)

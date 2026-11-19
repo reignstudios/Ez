@@ -537,7 +537,7 @@ public struct Parser
 			case Token.Kind.MeKeyword:
 			case Token.Kind.LowerCaseWord: return this.parseName(ownModule, ownDefine, ownScope);
 			//case Token.Kind.UpperCaseWord: return this.parseTypeName();
-			case Token.Kind.UpperCaseWord: return this.parseTypeNode();
+			case Token.Kind.UpperCaseWord: return this.parseTypeName();
 
 			case Token.Kind.NoneLiteral:
 
@@ -778,17 +778,17 @@ public struct Parser
 
 	// ---
 
-	private GenericArg[]? tryParseGenericArgs()
+	private Generic[]? tryParseGenericArgs()
 	{
 		if (this.token.kind != Token.Kind.OpenBracket) return null;
 
 		this.readNextToken();
 
-		var generics = new GenericArg[0];
+		var generics = new Generic[0];
 		while (!this.isDone && this.token.kind != Token.Kind.CloseBracket)
 		{
 			var parameter = this.parseGeneric();
-			generics = generics.Add(new GenericArg(parameter));
+			generics = generics.Add(new Generic(parameter));
 		}
 
 		this.readNextToken();
@@ -869,7 +869,7 @@ public struct Parser
 		var typeNode = this.tryParseTypeNode();
 		var typeAttrs = this.tryParseAttributes();
 		var typeAssgn = this.tryParseAssignment(ownModule, ownDefine, ownScope);
-		var parameter = new Parameter(ownModule, ownDefine, ownScope, null, nameToken, typeNode, null, typeAttrs, typeAssgn);
+		var parameter = new Parameter(ownModule, ownDefine, ownScope, null, nameToken, typeNode, typeAttrs, typeAssgn);
 
 		if (this.token.kind == Token.Kind.CommaOperator)
 		{
@@ -919,7 +919,7 @@ public struct Parser
 		return useDefine;
 	}
 
-	private VarDefine parseDefKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	private DefDefine parseDefKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
 		this.readNextToken(true);
@@ -935,10 +935,10 @@ public struct Parser
 
 		this.readNextToken();
 
-		var typeName = this.tryParseTypeNode();
+		var typeName = (nameToken.kind == Token.Kind.LowerCaseWord) ? this.tryParseTypeNode() : null;
 		var typeAttrs = this.tryParseAttributes();
 		var typeAssgn = this.tryParseAssignment(ownModule, ownDefine, ownScope);
-		var defDefine = new VarDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, typeName, null, typeAttrs, typeAssgn);
+		var defDefine = new DefDefine(ownModule, ownDefine, ownScope, keyToken, nameToken, typeName, typeAttrs, typeAssgn);
 
 		return defDefine;
 	}
@@ -960,7 +960,7 @@ public struct Parser
 		var typeName = this.tryParseTypeNode();
 		var typeAttrs = this.tryParseAttributes();
 		var typeAssgn = this.tryParseAssignment(ownModule, ownDefine, ownScope);
-		var varDefine = new VarDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, typeName, null, typeAttrs, typeAssgn);
+		var varDefine = new VarDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, typeName, typeAttrs, typeAssgn);
 
 		return varDefine;
 	}
@@ -987,7 +987,7 @@ public struct Parser
 		this.readNextToken();
 
 		var typeAttrs = this.tryParseAttributes();
-		var module = new Module(this.package, ownModule, ownDefine, ownScope, keyToken, null, nameToken, null, typeAttrs);
+		var module = new Module(this.package, ownModule, ownDefine, ownScope, keyToken, null, nameToken, typeAttrs);
 		//var module = (existingModule != null) ? existingModule : new Module(ownModule, ownDefine, scope, keyToken, null, nameToken, typeAttrs);
 		var moduleDefinition = this.tryParseDefinition(module, module, ownScope); // NOTE: Pass `module` instead of `ownModule` so Definition points to new Module NOT it's parent.
 		if (moduleDefinition == null) throw new Compiler.Error($"Expected module definition: {nameToken.toError()}");
@@ -1012,18 +1012,10 @@ public struct Parser
 
 		this.readNextToken(true);
 
-		var nameToken = this.token;
-		if (nameToken.kind != Token.Kind.UpperCaseWord)
-		{
-			throw new Compiler.Error($"Expected type name after type definition: {nameToken.toError()}");
-		}
-
-		this.readNextToken();
-
+		var name = this.parseTypeName();
 		var baseNode = this.tryParseTypeNode();
 		var typeAttrs = this.tryParseAttributes();
-		//var typeGenerics = this.parseTypeGenerics(); <---------------------------------------------------------------------- TODO!
-		var typeDefine = new TypeDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, null, baseNode, typeAttrs);
+		var typeDefine = new TypeDefine(ownModule, ownDefine, ownScope, keyToken, null, name, baseNode, typeAttrs);
 		var typeDefinition = (keyToken.kind == Token.Kind.EnumKeyword) ?
 			this.tryParseEnumDefinition(ownModule, typeDefine, ownScope) :
 			this.tryParseDefinition(ownModule, typeDefine, ownScope);
@@ -1042,7 +1034,7 @@ public struct Parser
 		var parameters = this.parseFuncParameters(ownModule, ownDefine, ownScope);
 		var typeNode = this.makeHiddenTypeName(ownDefine);
 		var typeAttrs = this.tryParseAttributes();
-		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, null, parameters, typeAttrs, typeNode);
+		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, parameters, typeAttrs, typeNode);
 		var funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);
 		funcDefine.setDefinition(funcDefinition);
 
@@ -1089,7 +1081,7 @@ public struct Parser
 		var parameters = this.parseFuncParameters(ownModule, ownDefine, ownScope);
 		var typeNode = this.tryParseTypeNode();
 		var funcAttrs = this.tryParseAttributes();
-		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, null, parameters, funcAttrs, typeNode);
+		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, parameters, funcAttrs, typeNode);
 		var funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);
 		funcDefine.setDefinition(funcDefinition);
 
@@ -1238,7 +1230,7 @@ public struct Parser
 		}
 
 		//Node typeNode = this.parseTypeName();
-		Node typeNode = this.parseTypeNode();
+		Node typeNode = this.parseTypeName();
 
 		while (this.token.kind == Token.Kind.DotOperator)
 		{
@@ -1248,7 +1240,7 @@ public struct Parser
 		return typeNode;
 	}
 
-	private TypeName parseTypeNode()
+	private TypeName parseTypeName()
 	{
 		if (this.token.kind != Token.Kind.UpperCaseWord)
 		{
@@ -1473,7 +1465,7 @@ public struct Parser
 		this.readNextToken();
 
 		//var nodeB = this.parseTypeName();
-		var nodeB = this.parseTypeNode();
+		var nodeB = this.parseTypeName();
 		if (nodeB == null) throw new Compiler.Error($"Invalid statement after type node operator: {this.token.toError()}");
 
 		return new Operator(operatorToken, nodeA, nodeB);

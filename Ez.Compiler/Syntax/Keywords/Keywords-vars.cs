@@ -11,7 +11,6 @@ public abstract class DataDefine : NamedDefine
 		Token? meToken,
 		Token nameToken,
 		Node? typeNode,
-		Token[]? genericTokens,
 		Attribute[]? attributes,
 		Assignment? assignment
 	) : base(
@@ -20,7 +19,6 @@ public abstract class DataDefine : NamedDefine
 		ownScope,
 		meToken,
 		nameToken,
-		genericTokens,
 		typeNode,
 		attributes)
 	{
@@ -82,6 +80,109 @@ public abstract class DataDefine : NamedDefine
 
 // ---
 
+public class DefDefine : DataDefine
+{
+	public Token keyToken;
+	private TypeDefine? externTypeDefine;
+
+	public bool isTypeAlias => (this.nameToken.kind == Token.Kind.UpperCaseWord);
+	public bool isValueConstant => (this.nameToken.kind == Token.Kind.LowerCaseWord);
+
+	public DefDefine(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		CodeScope? ownScope,
+		Token keyToken,
+		Token nameToken,
+		Node? typeNode,
+		Attribute[]? attributes,
+		Assignment? assignment
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		null,
+		nameToken,
+		typeNode,
+		attributes,
+		assignment
+	)
+	{
+		this.keyToken = keyToken;
+
+		// For UpperCase `@extern` type defines without an assignment (e.g. `def Size @extern("size_t")`),
+		// synthesize an underlying TypeDefine so C type resolution and pointer semantics work seamlessly.
+		if (this.isTypeAlias && this.assignment == null && this.hasAttribute<ExternAttribute>())
+		{
+			var defTypeName = new TypeName(this.nameToken, null, null);
+			this.externTypeDefine = new TypeDefine(
+				ownModule,
+				ownDefine,
+				ownScope,
+				Token.StructKeyword,
+				null,
+				defTypeName,
+				null,
+				attributes
+			);
+		}
+	}
+
+	public override bool hasMemoryAddress() { return false; }
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{
+		if (this.assignment == null && !this.hasAttribute<ExternAttribute>())
+		{
+			throw new Compiler.Error($"Expected assignment or `extern` attribute for `def` define: {this.nameToken.toError()}");
+		}
+
+		if (this.isTypeAlias)
+		{
+			if (this.typeNode != null)
+			{
+				throw new Compiler.Error($"Unexpected type annotation on UpperCase `def` type alias: {this.nameToken.toError()}");
+			}
+
+			if (this.assignment != null)
+			{
+				this.assignment.resolveStructure(ownModule, ownScope);
+
+				this.typeName = this.assignment.node.getTypeName();
+				if (this.typeName == null) throw new Compiler.Error($"Failed to resolve `def` type alias: Assignment has no TypeName - {this.nameToken.toError()}");
+
+				this.typeDefine = this.assignment.node.getTypeDefine();
+				if (this.typeDefine == null) throw new Compiler.Error($"Failed to resolve `def` type alias: Assignment is not a TypeDefine - {this.nameToken.toError()}");
+			}
+			else if (this.externTypeDefine != null)
+			{
+				this.externTypeDefine.resolveStructure(ownModule, ownScope, context);
+				this.typeName = this.externTypeDefine.getTypeName();
+				this.typeDefine = this.externTypeDefine;
+			}
+		}
+		else
+		{
+			base.resolveStructure(ownModule, ownScope, context);
+		}
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		if (this.isTypeAlias)
+		{
+			if (this.assignment != null)
+			{
+				this.assignment.resolveStatements(ownModule, ownScope);
+			}
+		}
+		else
+		{
+			base.resolveStatements(ownModule, ownScope, context, caller);
+		}
+	}
+}
+
 public class VarDefine : DataDefine
 {
 	public Token keyToken;
@@ -94,7 +195,6 @@ public class VarDefine : DataDefine
 		Token? meToken,
 		Token nameToken,
 		Node? typeNode,
-		Token[]? genericTokens,
 		Attribute[]? attributes,
 		Assignment? assignment
 	) : base(
@@ -104,26 +204,11 @@ public class VarDefine : DataDefine
 		meToken,
 		nameToken,
 		typeNode,
-		genericTokens,
 		attributes,
 		assignment
 	)
 	{
 		this.keyToken = keyToken;
-	}
-
-	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
-	{
-		if (this.keyToken.kind == Token.Kind.DefKeyword)
-		{
-			// Defines MUST have either an assignment or extern attribute.
-			if (this.assignment == null && !this.hasAttribute<ExternAttribute>())
-			{
-				throw new Compiler.Error($"Expected assignment or `extern` attribute for `def` define: {this.nameToken.toError()}");
-			}
-		}
-
-		base.resolveStructure(ownModule, ownScope, context);
 	}
 }
 
@@ -136,7 +221,6 @@ public class Parameter : DataDefine
 		Token? meToken,
 		Token nameToken,
 		Node? typeNode,
-		Token[]? genericTokens,
 		Attribute[]? attributes,
 		Assignment? assignment
 	) : base(
@@ -146,7 +230,6 @@ public class Parameter : DataDefine
 		meToken,
 		nameToken,
 		typeNode,
-		genericTokens,
 		attributes,
 		assignment
 	)
@@ -170,7 +253,6 @@ public class EnumValueDefine : VarDefine
 		new Token(),
 		null,
 		nameToken,
-		null,
 		null,
 		attributes,
 		null

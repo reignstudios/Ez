@@ -302,7 +302,7 @@ public class Compiler
 		{
 			var moduleNameToken = newNameSourceToken(moduleName);
 			var moduleKeyToken = newNameSourceToken("module");
-			module = new Module(ownPackage, ownModule, ownModule, ownScope, moduleKeyToken, null, moduleNameToken, null, null);
+			module = new Module(ownPackage, ownModule, ownModule, ownScope, moduleKeyToken, null, moduleNameToken, null);
 			module.setDefinition(new SourceScope());
 			ownScope.addNode(module);
 		}

@@ -1,0 +1,38 @@
+
+object List[T]
+{
+	var me.items T*
+	var me.count Integer
+	
+	init()
+	{
+		me.items = nil
+		me.count = 0
+	}
+	
+	init(count Integer)
+	{
+		me.items = C.malloc(C.sizeof(T) * count)
+		me.count = count
+	}
+}
+
+func main()
+{
+	var nums = List<Int>(3)
+	var names = List<Text>(3)
+	
+	nums.items[0] = 1
+	nums.items[1] = 2
+	nums.items[2] = 3
+	
+	names.items[0] = "Bob"
+	names.items[1] = "Joe"
+	names.items[2] = "Sue"
+	
+	var i Integer = 0
+	for i <= nums.count { IO.write("%i\n", nums.items[i]) }
+	
+	i = 0
+	for i <= names.count { IO.write("%s\n", names.items[i]) }
+}

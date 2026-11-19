@@ -14,7 +14,7 @@ public enum CStandard
 public enum BuildMode
 {
 	Default,
-	O0, O1, O2, O3, O4,
+	O0, O1, O2, O3,
 	fast,
 	safe,
 	debug,
@@ -118,7 +118,6 @@ public static class Builder_C_GCC
 			case BuildMode.O1:    return O1Args;
 			case BuildMode.O2:    return O2Args;
 			case BuildMode.O3:    return O3Args;
-			case BuildMode.O4:    return O4Args;
 			case BuildMode.fast:  return fastArgs;
 			case BuildMode.safe:  return safeArgs;
 			case BuildMode.debug: return debugArgs;

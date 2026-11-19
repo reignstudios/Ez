@@ -83,7 +83,7 @@ public class AllAction : KeyAction
 			null,
 			_entityType_NameToken,
 			new TypeName(Token.Ez_Int, null, null),
-			null, null,
+			null,
 			new Assignment(
 				Token.EqualOperator,
 				new Literal(Token.ZeroLiteral)
@@ -126,7 +126,7 @@ public class AllAction : KeyAction
 			null,
 			_entityGroup_NameToken,
 			allStructTypeName,//new TypeName(allStructTypeName.token, null, ptrTypeMarks), // NOTE: Technically we could do a local copy instead of poointer here.. which might be more effecient.
-			null, null,
+			null,
 			new Assignment(
 				Token.EqualOperator,
 				new Bracket(
@@ -151,7 +151,7 @@ public class AllAction : KeyAction
 			null,
 			_entityCount_NameToken,
 			new TypeName(Token.Ez_Int, null, null),
-			null, null,
+			null,
 			new Assignment(
 				Token.EqualOperator,
 				new Operator(
@@ -171,7 +171,7 @@ public class AllAction : KeyAction
 			null,
 			_entityIndex_NameToken,
 			new TypeName(Token.Ez_Int, null, null),
-			null, null,
+			null,
 			new Assignment(
 				Token.EqualOperator,
 				new Literal(Token.ZeroLiteral)
@@ -206,7 +206,7 @@ public class AllAction : KeyAction
 				null,
 				paramAspectToken,
 				paramTypeName, //new TypeName(paramTypeName.token, null, null, null),
-				null, null,
+				null,
 				new Assignment(
 					Token.EqualOperator,
 					new Operator(
@@ -262,7 +262,7 @@ public class AllAction : KeyAction
 				null,
 				param.nameToken,
 				paramTypeName,
-				null, null,
+				null,
 				new Assignment(
 					Token.EqualOperator,
 					new Bracket(
@@ -353,8 +353,7 @@ public class AllAction : KeyAction
 			moduleCode,
 			Token.StructKeyword,
 			null,
-			allStructToken,
-			null,
+			new TypeName(allStructToken, null, null),
 			null,
 			null
 		);
@@ -371,7 +370,7 @@ public class AllAction : KeyAction
 			null,
 			list_NameToken,
 			new TypeName(allStructToken, null, ptrTypeMarks),
-			null, null, null
+			null, null
 		);
 
 		// Ez: `var list AllStruct*`
@@ -383,7 +382,7 @@ public class AllAction : KeyAction
 			null,
 			count_NameToken,
 			new TypeName(Token.Ez_Int, null, null),
-			null, null, null
+			null, null
 		);
 
 		// Ez: `var me.entityCount Int*`
@@ -395,7 +394,7 @@ public class AllAction : KeyAction
 			Token.MeKeyword,
 			TypeDefine.entityCount_NameToken,
 			new TypeName(Token.Ez_Int, null, ptrTypeMarks),
-			null, null, null
+			null, null
 		);
 
 		allStructCode.addNode(listVarDef);
@@ -427,7 +426,7 @@ public class AllAction : KeyAction
 				Token.MeKeyword,
 				paramVarNameToken,
 				new TypeName(paramTypeName.token, null, ptrTypeMarks), // <---------------- TODO: use `param.typeName!.token` in `injectPostResolve` instead!
-				null, null, null
+				null, null
 			);
 
 			allStructCode.addNode(paramVarDef);
@@ -441,7 +440,6 @@ public class AllAction : KeyAction
 			Token.FuncKeyword,
 			null,
 			setup_NameToken,
-			null,
 			new Parameter[] { },
 			null, null
 		);
@@ -532,7 +530,7 @@ public class AllAction : KeyAction
 				null,
 				rowVarToken,
 				new TypeName(allStructToken, null, ptrTypeMarks),
-				null, null,
+				null,
 				new Assignment(
 					Token.EqualOperator,
 					new Bracket(

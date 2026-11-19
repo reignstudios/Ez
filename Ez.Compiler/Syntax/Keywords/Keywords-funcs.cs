@@ -14,7 +14,6 @@ public class FuncDefine : KeyDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
-		Token[]? genericTokens,
 		Parameter[]? parameters,
 		Attribute[]? attributes,
 		Node? typeNode
@@ -25,7 +24,6 @@ public class FuncDefine : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		genericTokens,
 		typeNode,
 		attributes
 	)
@@ -89,7 +87,7 @@ public class FuncDefine : KeyDefine
 			null,
 			Token.MeKeyword,
 			tyepName,
-			null, null, null
+			null, null
 		);
 
 		codeDef.insertNode(meVarDef);
@@ -111,7 +109,7 @@ public class FuncDefine : KeyDefine
 			null,
 			Token.MeKeyword,
 			meTypeName,//this.typeDefine!.typeName,
-			null, null,
+			null,
 			new Assignment(
 				Token.EqualOperator,
 				new Call(

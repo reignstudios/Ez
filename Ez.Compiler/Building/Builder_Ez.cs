@@ -176,6 +176,27 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		if (useDef.definition != null) this.writeNode(writer, useDef.definition, DefineContext.Member);
 	}
 
+	public override void writeDefDefine(StreamWriter writer, DefDefine defDef, DefineContext context, int tabCount)
+	{
+		writer.Write("def ");
+		this.writeToken(writer, defDef.nameToken);
+
+		if (defDef.isValueConstant)
+		{
+			var defTypeName = defDef.getTypeName();
+			if (defTypeName != null)
+			{
+				writer.Write(' ');
+				this.writeTypeName(writer, defTypeName, context);
+			}
+		}
+
+		if (defDef.assignment != null)
+		{
+			this.writeAssignment(writer, defDef.assignment, defDef, context);
+		}
+	}
+
 	public override void writeVarDefine(StreamWriter writer, VarDefine varDef, DefineContext context, int tabCount)
 	{
 		writer.Write("var ");

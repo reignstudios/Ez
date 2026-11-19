@@ -18,7 +18,7 @@ struct Context
 
 func setup(context Context*, w Int, h Int, flags SDL.WindowFlags) Bool
 {
-	if SDL.initialize(SDL.INIT_VIDEO) == false {
+	if SDL.initialize(SDL.init_video) == false {
 		SDL.log("Failed to initialize SDL: %s", SDL.getError())
 		return false
 	}
@@ -29,7 +29,7 @@ func setup(context Context*, w Int, h Int, flags SDL.WindowFlags) Bool
 		return false
 	}
 
-	var gpuFormat = SDL.GPU_SHADERFORMAT_SPIRV | SDL.GPU_SHADERFORMAT_DXIL | SDL.GPU_SHADERFORMAT_MSL
+	var gpuFormat = SDL.gpu_shaderformat_spirv | SDL.gpu_shaderformat_dxil | SDL.gpu_shaderformat_msl
 	context.device = SDL.createGPUDevice(gpuFormat, true, nil)
 	if context.device == nil {
 		SDL.log("GPUCreateDevice failed: %s", SDL.getError())
@@ -87,7 +87,7 @@ func render(context Context*) Bool
 func main()
 {
 	var context = Context("ClearScreen")
-	if setup(context, 1280, 720, SDL.WINDOW_RESIZABLE) != true { return }
+	if setup(context, 1280, 720, SDL.window_resizable) != true { return }
 
 	#SDL.log("SDL3 Starting!")
 	#SDL.delay(3000)

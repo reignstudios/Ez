@@ -1,5 +1,5 @@
-def PI_D Double @extern("SDL_PI_D")
-def PI_F Float @extern("SDL_PI_F")
+def pi_d Double @extern("SDL_PI_D")
+def pi_f Float @extern("SDL_PI_F")
 
 func free(mem Void*) @extern("SDL_free")
 func malloc(size Size) Void* @extern("SDL_malloc")

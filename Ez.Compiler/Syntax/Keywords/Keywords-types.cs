@@ -2,7 +2,7 @@
 
 public class TypeDefine : KeyDefine
 {
-	public TypeName? name;
+	public TypeName name;
 	private TypeDefine? aliasTypeDefine;
 
 	public bool isNumeric;
@@ -23,8 +23,7 @@ public class TypeDefine : KeyDefine
 		CodeScope? ownScope,
 		Token keyToken,
 		Token? meToken,
-		Token nameToken,
-		Token[]? genericTokens,
+		TypeName name,
 		Node? typeNode,
 		Attribute[]? attributes
 	) : base(
@@ -33,13 +32,13 @@ public class TypeDefine : KeyDefine
 		ownScope,
 		keyToken,
 		meToken,
-		nameToken,
-		genericTokens,
+		name.token,
 		typeNode,
 		attributes
 	) {
-		// Create a new TypeName associated with TypeDefine.
-		this.name = new TypeName(nameToken, null, null); // TODO: How to handle generics?
+		//// Create a new TypeName associated with TypeDefine.
+		//this.name = new TypeName(nameToken, null, null); // TODO: How to handle generics?
+		this.name = name;
 		this.name.define = this;
 		this.name.typeDefine = this;
 		//this.typeDefine = this;
@@ -119,7 +118,7 @@ public class TypeDefine : KeyDefine
 			Token.FuncKeyword,
 			Token.MeKeyword,
 			_free_NameToken,
-			null, null, null, null
+			null, null, null
 		);
 
 		var _free_CodeScope = new CodeScope();

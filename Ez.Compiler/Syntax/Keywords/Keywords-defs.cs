@@ -10,56 +10,10 @@ public enum DefineContext
 
 // ---
 
-//public class GenericParams
-//{
-//	// TODO: GenericsType
-//	public List<TypeName> typeNames;
-
-//	public GenericParams(List<TypeName> typeNames)
-//	{
-//		this.typeNames = typeNames;
-//	}
-//}
-
-public struct Generics
-{
-	public Token[]? tokens;
-	//public List<GenericParams>? parameters;
-
-	//public GenericParams? findGenericParams(List<TypeName> parameters)
-	//{
-	//	if (tokens == null) return null;
-	//	if (tokens.Count != parameters.Count) return null;
-
-	//	// Look through existing parameters and see if we already have a match.
-	//	for (int i = 0; i < tokens.Count; ++i)
-	//	{
-	//		if ()
-	//	}
-
-	//	// If we couldn't find it, then add a new one and return that.
-	//	var genericParams = new GenericParams(parameters);
-
-	//	if (this.parameters == null)
-	//	{
-	//		this.parameters = new List<GenericParams>() { genericParams };
-	//	}
-	//	else
-	//	{
-	//		this.parameters.Add(genericParams);
-	//	}
-			
-	//	return genericParams;
-	//}
-}
-
-// ---
-
 public abstract class NamedDefine : AttributedNode
 {
 	public Token? meToken;
 	public Token nameToken;
-	public Generics generics;
 
 	internal Node nameNode;
 	protected Node? typeNode;
@@ -73,7 +27,6 @@ public abstract class NamedDefine : AttributedNode
 		Scope? ownScope,
 		Token? meToken,
 		Token nameToken,
-		Token[]? genericTokens,
 		Node? typeNode,
 		Attribute[]? attributes
 	) : base(
@@ -84,7 +37,6 @@ public abstract class NamedDefine : AttributedNode
 	{
 		this.meToken = meToken;
 		this.nameToken = nameToken;
-		this.generics.tokens = genericTokens;
 
 		this.nameNode = new Name(this.nameToken);
 		this.typeNode = typeNode;
@@ -256,7 +208,6 @@ public abstract class KeyDefine : NamedDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
-		Token[]? genericTokens,
 		Node? typeNode,
 		Attribute[]? attributes
 	) : base(
@@ -265,7 +216,6 @@ public abstract class KeyDefine : NamedDefine
 		ownScope,
 		meToken,
 		nameToken,
-		genericTokens,
 		typeNode,
 		attributes
 	) {

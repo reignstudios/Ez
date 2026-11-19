@@ -29,7 +29,6 @@ static class Program
 		Console.WriteLine("   -O1       Compile with -O1 optimization.");
 		Console.WriteLine("   -O2       Compile with -O2 optimization.");
 		Console.WriteLine("   -O3       Compile with -O3 optimization.");
-		Console.WriteLine("   -O4       Compile with -O3 and -ffast-math.");
 		Console.WriteLine("   -fast     Compile with -Ofast optimization.");
 		Console.WriteLine("   -safe     Compile for sanity checking.");
 		Console.WriteLine("   -debug    Compile for debugging.");
@@ -114,7 +113,6 @@ static class Program
 				case "-O1": buildMode = BuildMode.O1; break;
 				case "-O2": buildMode = BuildMode.O2; break;
 				case "-O3": buildMode = BuildMode.O3; break;
-				case "-O4": buildMode = BuildMode.O4; break;
 				case "-fast": buildMode = BuildMode.fast; break;
 				case "-safe": buildMode = BuildMode.safe; break;
 				case "-debug": buildMode = BuildMode.debug; break;
