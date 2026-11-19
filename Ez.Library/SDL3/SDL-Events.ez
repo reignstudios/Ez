@@ -1,176 +1,176 @@
 enum EventType @extern("SDL_EventType")
 {
-	FIRST @extern("SDL_EVENT_FIRST") # = 0
+	first @extern("SDL_EVENT_FIRST") # = 0
 
 	# Application events.
-	QUIT @extern("SDL_EVENT_QUIT") # = 0x100
+	quit @extern("SDL_EVENT_QUIT") # = 0x100
 
 	# These application events have special meaning on iOS and Android, see README-ios.md and README-android.md for details.
-	TERMINATING @extern("SDL_EVENT_TERMINATING")
-	LOW_MEMORY  @extern("SDL_EVENT_LOW_MEMORY")
+	terminating @extern("SDL_EVENT_TERMINATING")
+	low_memory  @extern("SDL_EVENT_LOW_MEMORY")
 
-	WILL_ENTER_BACKGROUND @extern("SDL_EVENT_WILL_ENTER_BACKGROUND")
-	DID_ENTER_BACKGROUND  @extern("SDL_EVENT_DID_ENTER_BACKGROUND")
-	WILL_ENTER_FOREGROUND @extern("SDL_EVENT_WILL_ENTER_FOREGROUND")
-	DID_ENTER_FOREGROUND  @extern("SDL_EVENT_DID_ENTER_FOREGROUND")
+	will_enter_background @extern("SDL_EVENT_WILL_ENTER_BACKGROUND")
+	did_enter_background  @extern("SDL_EVENT_DID_ENTER_BACKGROUND")
+	will_enter_foreground @extern("SDL_EVENT_WILL_ENTER_FOREGROUND")
+	did_enter_foreground  @extern("SDL_EVENT_DID_ENTER_FOREGROUND")
 
-	LOCALE_CHANGED        @extern("SDL_EVENT_LOCALE_CHANGED")
+	locale_changed        @extern("SDL_EVENT_LOCALE_CHANGED")
 
-	SYSTEM_THEME_CHANGED  @extern("SDL_EVENT_SYSTEM_THEME_CHANGED")
+	system_theme_changed  @extern("SDL_EVENT_SYSTEM_THEME_CHANGED")
 
 	# Display events.
-	DISPLAY_ORIENTATION           @extern("SDL_EVENT_DISPLAY_ORIENTATION") # = 0x151
-	DISPLAY_ADDED                 @extern("SDL_EVENT_DISPLAY_ADDED")
-	DISPLAY_REMOVED               @extern("SDL_EVENT_DISPLAY_REMOVED")
-	DISPLAY_MOVED                 @extern("SDL_EVENT_DISPLAY_MOVED")
-	DISPLAY_DESKTOP_MODE_CHANGED  @extern("SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED")
-	DISPLAY_CURRENT_MODE_CHANGED  @extern("SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED")
-	DISPLAY_CONTENT_SCALE_CHANGED @extern("SDL_EVENT_DISPLAY_CONTENT_SCALE_CHANGED")
-	DISPLAY_USABLE_BOUNDS_CHANGED @extern("SDL_EVENT_DISPLAY_USABLE_BOUNDS_CHANGED")
-	DISPLAY_FIRST                 @extern("SDL_EVENT_DISPLAY_FIRST") # = DISPLAY_ORIENTATION
-	DISPLAY_LAST                  @extern("SDL_EVENT_DISPLAY_LAST" ) # = DISPLAY_USABLE_BOUNDS_CHANGED
+	display_orientation           @extern("SDL_EVENT_DISPLAY_ORIENTATION") # = 0x151
+	display_added                 @extern("SDL_EVENT_DISPLAY_ADDED")
+	display_removed               @extern("SDL_EVENT_DISPLAY_REMOVED")
+	display_moved                 @extern("SDL_EVENT_DISPLAY_MOVED")
+	display_desktop_mode_changed  @extern("SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED")
+	display_current_mode_changed  @extern("SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED")
+	display_content_scale_changed @extern("SDL_EVENT_DISPLAY_CONTENT_SCALE_CHANGED")
+	display_usable_bounds_changed @extern("SDL_EVENT_DISPLAY_USABLE_BOUNDS_CHANGED")
+	display_first                 @extern("SDL_EVENT_DISPLAY_FIRST")
+	display_last                  @extern("SDL_EVENT_DISPLAY_LAST" )
 
 	# Window events.
-	WINDOW_SHOWN                 @extern("SDL_EVENT_WINDOW_SHOWN") # = 0x202
-	WINDOW_HIDDEN                @extern("SDL_EVENT_WINDOW_HIDDEN")
-	WINDOW_EXPOSED               @extern("SDL_EVENT_WINDOW_EXPOSED")
-	WINDOW_MOVED                 @extern("SDL_EVENT_WINDOW_MOVED")
-	WINDOW_RESIZED               @extern("SDL_EVENT_WINDOW_RESIZED")
-	WINDOW_PIXEL_SIZE_CHANGED    @extern("SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED")
-	WINDOW_METAL_VIEW_RESIZED    @extern("SDL_EVENT_WINDOW_METAL_VIEW_RESIZED")
-	WINDOW_MINIMIZED             @extern("SDL_EVENT_WINDOW_MINIMIZED")
-	WINDOW_MAXIMIZED             @extern("SDL_EVENT_WINDOW_MAXIMIZED")
-	WINDOW_RESTORED              @extern("SDL_EVENT_WINDOW_RESTORED")
-	WINDOW_MOUSE_ENTER           @extern("SDL_EVENT_WINDOW_MOUSE_ENTER")
-	WINDOW_MOUSE_LEAVE           @extern("SDL_EVENT_WINDOW_MOUSE_LEAVE")
-	WINDOW_FOCUS_GAINED          @extern("SDL_EVENT_WINDOW_FOCUS_GAINED")
-	WINDOW_FOCUS_LOST            @extern("SDL_EVENT_WINDOW_FOCUS_LOST")
-	WINDOW_CLOSE_REQUESTED       @extern("SDL_EVENT_WINDOW_CLOSE_REQUESTED")
-	WINDOW_HIT_TEST              @extern("SDL_EVENT_WINDOW_HIT_TEST")
-	WINDOW_ICCPROF_CHANGED       @extern("SDL_EVENT_WINDOW_ICCPROF_CHANGED")
-	WINDOW_DISPLAY_CHANGED       @extern("SDL_EVENT_WINDOW_DISPLAY_CHANGED")
-	WINDOW_DISPLAY_SCALE_CHANGED @extern("SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED")
-	WINDOW_SAFE_AREA_CHANGED     @extern("SDL_EVENT_WINDOW_SAFE_AREA_CHANGED")
-	WINDOW_OCCLUDED              @extern("SDL_EVENT_WINDOW_OCCLUDED")
-	WINDOW_ENTER_FULLSCREEN      @extern("SDL_EVENT_WINDOW_ENTER_FULLSCREEN")
-	WINDOW_LEAVE_FULLSCREEN      @extern("SDL_EVENT_WINDOW_LEAVE_FULLSCREEN")
-	WINDOW_DESTROYED             @extern("SDL_EVENT_WINDOW_DESTROYED")
-	WINDOW_HDR_STATE_CHANGED     @extern("SDL_EVENT_WINDOW_HDR_STATE_CHANGED")
-	WINDOW_FIRST                 @extern("SDL_EVENT_WINDOW_FIRST") # = WINDOW_SHOWN
-	WINDOW_LAST                  @extern("SDL_EVENT_WINDOW_LAST" ) # = WINDOW_HDR_STATE_CHANGED
+	window_shown                 @extern("SDL_EVENT_WINDOW_SHOWN") # = 0x202
+	window_hidden                @extern("SDL_EVENT_WINDOW_HIDDEN")
+	window_exposed               @extern("SDL_EVENT_WINDOW_EXPOSED")
+	window_moved                 @extern("SDL_EVENT_WINDOW_MOVED")
+	window_resized               @extern("SDL_EVENT_WINDOW_RESIZED")
+	window_pixel_size_changed    @extern("SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED")
+	window_metal_view_resized    @extern("SDL_EVENT_WINDOW_METAL_VIEW_RESIZED")
+	window_minimized             @extern("SDL_EVENT_WINDOW_MINIMIZED")
+	window_maximized             @extern("SDL_EVENT_WINDOW_MAXIMIZED")
+	window_restored              @extern("SDL_EVENT_WINDOW_RESTORED")
+	window_mouse_enter           @extern("SDL_EVENT_WINDOW_MOUSE_ENTER")
+	window_mouse_leave           @extern("SDL_EVENT_WINDOW_MOUSE_LEAVE")
+	window_focus_gained          @extern("SDL_EVENT_WINDOW_FOCUS_GAINED")
+	window_focus_lost            @extern("SDL_EVENT_WINDOW_FOCUS_LOST")
+	window_close_requested       @extern("SDL_EVENT_WINDOW_CLOSE_REQUESTED")
+	window_hit_test              @extern("SDL_EVENT_WINDOW_HIT_TEST")
+	window_iccprof_changed       @extern("SDL_EVENT_WINDOW_ICCPROF_CHANGED")
+	window_display_changed       @extern("SDL_EVENT_WINDOW_DISPLAY_CHANGED")
+	window_display_scale_changed @extern("SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED")
+	window_safe_area_changed     @extern("SDL_EVENT_WINDOW_SAFE_AREA_CHANGED")
+	window_occluded              @extern("SDL_EVENT_WINDOW_OCCLUDED")
+	window_enter_fullscreen      @extern("SDL_EVENT_WINDOW_ENTER_FULLSCREEN")
+	window_leave_fullscreen      @extern("SDL_EVENT_WINDOW_LEAVE_FULLSCREEN")
+	window_destroyed             @extern("SDL_EVENT_WINDOW_DESTROYED")
+	window_hdr_state_changed     @extern("SDL_EVENT_WINDOW_HDR_STATE_CHANGED")
+	window_first                 @extern("SDL_EVENT_WINDOW_FIRST")
+	window_last                  @extern("SDL_EVENT_WINDOW_LAST" )
 
 	# Keyboard events.
-	KEY_DOWN                @extern("SDL_EVENT_KEY_DOWN") # = 0x300
-	KEY_UP                  @extern("SDL_EVENT_KEY_UP")
-	TEXT_EDITING            @extern("SDL_EVENT_TEXT_EDITING")
-	TEXT_INPUT              @extern("SDL_EVENT_TEXT_INPUT")
-	KEYMAP_CHANGED          @extern("SDL_EVENT_KEYMAP_CHANGED")
-	KEYBOARD_ADDED          @extern("SDL_EVENT_KEYBOARD_ADDED")
-	KEYBOARD_REMOVED        @extern("SDL_EVENT_KEYBOARD_REMOVED")
-	TEXT_EDITING_CANDIDATES @extern("SDL_EVENT_TEXT_EDITING_CANDIDATES")
-	SCREEN_KEYBOARD_SHOWN   @extern("SDL_EVENT_SCREEN_KEYBOARD_SHOWN")
-	SCREEN_KEYBOARD_HIDDEN  @extern("SDL_EVENT_SCREEN_KEYBOARD_HIDDEN")
+	key_down                @extern("SDL_EVENT_KEY_DOWN") # = 0x300
+	key_up                  @extern("SDL_EVENT_KEY_UP")
+	text_editing            @extern("SDL_EVENT_TEXT_EDITING")
+	text_input              @extern("SDL_EVENT_TEXT_INPUT")
+	keymap_changed          @extern("SDL_EVENT_KEYMAP_CHANGED")
+	keyboard_added          @extern("SDL_EVENT_KEYBOARD_ADDED")
+	keyboard_removed        @extern("SDL_EVENT_KEYBOARD_REMOVED")
+	text_editing_candidates @extern("SDL_EVENT_TEXT_EDITING_CANDIDATES")
+	screen_keyboard_shown   @extern("SDL_EVENT_SCREEN_KEYBOARD_SHOWN")
+	screen_keyboard_hidden  @extern("SDL_EVENT_SCREEN_KEYBOARD_HIDDEN")
 
 	# Mouse events.
-	MOUSE_MOTION      @extern("SDL_EVENT_MOUSE_MOTION") # = 0x400
-	MOUSE_BUTTON_DOWN @extern("SDL_EVENT_MOUSE_BUTTON_DOWN")
-	MOUSE_BUTTON_UP   @extern("SDL_EVENT_MOUSE_BUTTON_UP")
-	MOUSE_WHEEL       @extern("SDL_EVENT_MOUSE_WHEEL")
-	MOUSE_ADDED       @extern("SDL_EVENT_MOUSE_ADDED")
-	MOUSE_REMOVED     @extern("SDL_EVENT_MOUSE_REMOVED")
+	mouse_motion      @extern("SDL_EVENT_MOUSE_MOTION") # = 0x400
+	mouse_button_down @extern("SDL_EVENT_MOUSE_BUTTON_DOWN")
+	mouse_button_up   @extern("SDL_EVENT_MOUSE_BUTTON_UP")
+	mouse_wheel       @extern("SDL_EVENT_MOUSE_WHEEL")
+	mouse_added       @extern("SDL_EVENT_MOUSE_ADDED")
+	mouse_removed     @extern("SDL_EVENT_MOUSE_REMOVED")
 
 	# Joystick events.
-	JOYSTICK_AXIS_MOTION     @extern("SDL_EVENT_JOYSTICK_AXIS_MOTION") # = 0x600
-	JOYSTICK_BALL_MOTION     @extern("SDL_EVENT_JOYSTICK_BALL_MOTION")
-	JOYSTICK_HAT_MOTION      @extern("SDL_EVENT_JOYSTICK_HAT_MOTION")
-	JOYSTICK_BUTTON_DOWN     @extern("SDL_EVENT_JOYSTICK_BUTTON_DOWN")
-	JOYSTICK_BUTTON_UP       @extern("SDL_EVENT_JOYSTICK_BUTTON_UP")
-	JOYSTICK_ADDED           @extern("SDL_EVENT_JOYSTICK_ADDED")
-	JOYSTICK_REMOVED         @extern("SDL_EVENT_JOYSTICK_REMOVED")
-	JOYSTICK_BATTERY_UPDATED @extern("SDL_EVENT_JOYSTICK_BATTERY_UPDATED")
-	JOYSTICK_UPDATE_COMPLETE @extern("SDL_EVENT_JOYSTICK_UPDATE_COMPLETE")
+	joystick_axis_motion     @extern("SDL_EVENT_JOYSTICK_AXIS_MOTION") # = 0x600
+	joystick_ball_motion     @extern("SDL_EVENT_JOYSTICK_BALL_MOTION")
+	joystick_hat_motion      @extern("SDL_EVENT_JOYSTICK_HAT_MOTION")
+	joystick_button_down     @extern("SDL_EVENT_JOYSTICK_BUTTON_DOWN")
+	joystick_button_up       @extern("SDL_EVENT_JOYSTICK_BUTTON_UP")
+	joystick_added           @extern("SDL_EVENT_JOYSTICK_ADDED")
+	joystick_removed         @extern("SDL_EVENT_JOYSTICK_REMOVED")
+	joystick_battery_updated @extern("SDL_EVENT_JOYSTICK_BATTERY_UPDATED")
+	joystick_update_complete @extern("SDL_EVENT_JOYSTICK_UPDATE_COMPLETE")
 
 	# Gamepad events.
-	GAMEPAD_AXIS_MOTION          @extern("SDL_EVENT_GAMEPAD_AXIS_MOTION") # = 0x650
-	GAMEPAD_BUTTON_DOWN          @extern("SDL_EVENT_GAMEPAD_BUTTON_DOWN")
-	GAMEPAD_BUTTON_UP            @extern("SDL_EVENT_GAMEPAD_BUTTON_UP")
-	GAMEPAD_ADDED                @extern("SDL_EVENT_GAMEPAD_ADDED")
-	GAMEPAD_REMOVED              @extern("SDL_EVENT_GAMEPAD_REMOVED")
-	GAMEPAD_REMAPPED             @extern("SDL_EVENT_GAMEPAD_REMAPPED")
-	GAMEPAD_TOUCHPAD_DOWN        @extern("SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN")
-	GAMEPAD_TOUCHPAD_MOTION      @extern("SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION")
-	GAMEPAD_TOUCHPAD_UP          @extern("SDL_EVENT_GAMEPAD_TOUCHPAD_UP")
-	GAMEPAD_SENSOR_UPDATE        @extern("SDL_EVENT_GAMEPAD_SENSOR_UPDATE")
-	GAMEPAD_UPDATE_COMPLETE      @extern("SDL_EVENT_GAMEPAD_UPDATE_COMPLETE")
-	GAMEPAD_STEAM_HANDLE_UPDATED @extern("SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED")
+	gamepad_axis_motion          @extern("SDL_EVENT_GAMEPAD_AXIS_MOTION") # = 0x650
+	gamepad_button_down          @extern("SDL_EVENT_GAMEPAD_BUTTON_DOWN")
+	gamepad_button_up            @extern("SDL_EVENT_GAMEPAD_BUTTON_UP")
+	gamepad_added                @extern("SDL_EVENT_GAMEPAD_ADDED")
+	gamepad_removed              @extern("SDL_EVENT_GAMEPAD_REMOVED")
+	gamepad_remapped             @extern("SDL_EVENT_GAMEPAD_REMAPPED")
+	gamepad_touchpad_down        @extern("SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN")
+	gamepad_touchpad_motion      @extern("SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION")
+	gamepad_touchpad_up          @extern("SDL_EVENT_GAMEPAD_TOUCHPAD_UP")
+	gamepad_sensor_update        @extern("SDL_EVENT_GAMEPAD_SENSOR_UPDATE")
+	gamepad_update_complete      @extern("SDL_EVENT_GAMEPAD_UPDATE_COMPLETE")
+	gamepad_steam_handle_updated @extern("SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED")
 
 	# Touch events.
-	FINGER_DOWN     @extern("SDL_EVENT_FINGER_DOWN") # = 0x700
-	FINGER_UP       @extern("SDL_EVENT_FINGER_UP")
-	FINGER_MOTION   @extern("SDL_EVENT_FINGER_MOTION")
-	FINGER_CANCELED @extern("SDL_EVENT_FINGER_CANCELED")
+	finger_down     @extern("SDL_EVENT_FINGER_DOWN") # = 0x700
+	finger_up       @extern("SDL_EVENT_FINGER_UP")
+	finger_motion   @extern("SDL_EVENT_FINGER_MOTION")
+	finger_canceled @extern("SDL_EVENT_FINGER_CANCELED")
 
 	# Pinch events.
-	PINCH_BEGIN  @extern("SDL_EVENT_PINCH_BEGIN") # = 0x710
-	PINCH_UPDATE @extern("SDL_EVENT_PINCH_UPDATE")
-	PINCH_END    @extern("SDL_EVENT_PINCH_END")
+	pinch_begin  @extern("SDL_EVENT_PINCH_BEGIN") # = 0x710
+	pinch_update @extern("SDL_EVENT_PINCH_UPDATE")
+	pinch_end    @extern("SDL_EVENT_PINCH_END")
 
 	# Clipboard events.
-	CLIPBOARD_UPDATE @extern("SDL_EVENT_CLIPBOARD_UPDATE") # = 0x900
+	clipboard_update @extern("SDL_EVENT_CLIPBOARD_UPDATE") # = 0x900
 
 	# Drag and drop events.
-	DROP_FILE     @extern("SDL_EVENT_DROP_FILE") # = 0x1000
-	DROP_TEXT     @extern("SDL_EVENT_DROP_TEXT")
-	DROP_BEGIN    @extern("SDL_EVENT_DROP_BEGIN")
-	DROP_COMPLETE @extern("SDL_EVENT_DROP_COMPLETE")
-	DROP_POSITION @extern("SDL_EVENT_DROP_POSITION")
+	drop_file     @extern("SDL_EVENT_DROP_FILE") # = 0x1000
+	drop_text     @extern("SDL_EVENT_DROP_TEXT")
+	drop_begin    @extern("SDL_EVENT_DROP_BEGIN")
+	drop_complete @extern("SDL_EVENT_DROP_COMPLETE")
+	drop_position @extern("SDL_EVENT_DROP_POSITION")
 
 	# Audio hotplug events.
-	AUDIO_DEVICE_ADDED          @extern("SDL_EVENT_AUDIO_DEVICE_ADDED") # = 0x1100
-	AUDIO_DEVICE_REMOVED        @extern("SDL_EVENT_AUDIO_DEVICE_REMOVED")
-	AUDIO_DEVICE_FORMAT_CHANGED @extern("SDL_EVENT_AUDIO_DEVICE_FORMAT_CHANGED")
+	audio_device_added          @extern("SDL_EVENT_AUDIO_DEVICE_ADDED") # = 0x1100
+	audio_device_removed        @extern("SDL_EVENT_AUDIO_DEVICE_REMOVED")
+	audio_device_format_changed @extern("SDL_EVENT_AUDIO_DEVICE_FORMAT_CHANGED")
 
 	# Sensor events.
-	SENSOR_UPDATE @extern("SDL_EVENT_SENSOR_UPDATE") # = 0x1200
+	sensor_update @extern("SDL_EVENT_SENSOR_UPDATE") # = 0x1200
 
 	# Pressure-sensitive pen events.
-	PEN_PROXIMITY_IN  @extern("SDL_EVENT_PEN_PROXIMITY_IN") # = 0x1300
-	PEN_PROXIMITY_OUT @extern("SDL_EVENT_PEN_PROXIMITY_OUT")
-	PEN_DOWN          @extern("SDL_EVENT_PEN_DOWN")
-	PEN_UP            @extern("SDL_EVENT_PEN_UP")
-	PEN_BUTTON_DOWN   @extern("SDL_EVENT_PEN_BUTTON_DOWN")
-	PEN_BUTTON_UP     @extern("SDL_EVENT_PEN_BUTTON_UP")
-	PEN_MOTION        @extern("SDL_EVENT_PEN_MOTION")
-	PEN_AXIS          @extern("SDL_EVENT_PEN_AXIS")
+	pen_proximity_in  @extern("SDL_EVENT_PEN_PROXIMITY_IN") # = 0x1300
+	pen_proximity_out @extern("SDL_EVENT_PEN_PROXIMITY_OUT")
+	pen_down          @extern("SDL_EVENT_PEN_DOWN")
+	pen_up            @extern("SDL_EVENT_PEN_UP")
+	pen_button_down   @extern("SDL_EVENT_PEN_BUTTON_DOWN")
+	pen_button_up     @extern("SDL_EVENT_PEN_BUTTON_UP")
+	pen_motion        @extern("SDL_EVENT_PEN_MOTION")
+	pen_axis          @extern("SDL_EVENT_PEN_AXIS")
 
 	# Camera hotplug events.
-	CAMERA_DEVICE_ADDED    @extern("SDL_EVENT_CAMERA_DEVICE_ADDED") # = 0x1400
-	CAMERA_DEVICE_REMOVED  @extern("SDL_EVENT_CAMERA_DEVICE_REMOVED")
-	CAMERA_DEVICE_APPROVED @extern("SDL_EVENT_CAMERA_DEVICE_APPROVED")
-	CAMERA_DEVICE_DENIED   @extern("SDL_EVENT_CAMERA_DEVICE_DENIED")
+	camera_device_added    @extern("SDL_EVENT_CAMERA_DEVICE_ADDED") # = 0x1400
+	camera_device_removed  @extern("SDL_EVENT_CAMERA_DEVICE_REMOVED")
+	camera_device_approved @extern("SDL_EVENT_CAMERA_DEVICE_APPROVED")
+	camera_device_denied   @extern("SDL_EVENT_CAMERA_DEVICE_DENIED")
 
 	# Render events.
-	RENDER_TARGETS_RESET @extern("SDL_EVENT_RENDER_TARGETS_RESET") # = 0x2000
-	RENDER_DEVICE_RESET  @extern("SDL_EVENT_RENDER_DEVICE_RESET")
-	RENDER_DEVICE_LOST   @extern("SDL_EVENT_RENDER_DEVICE_LOST")
+	render_targets_reset @extern("SDL_EVENT_RENDER_TARGETS_RESET") # = 0x2000
+	render_device_reset  @extern("SDL_EVENT_RENDER_DEVICE_RESET")
+	render_device_lost   @extern("SDL_EVENT_RENDER_DEVICE_LOST")
 
 	# Reserved events for private platforms.
-	PRIVATE0 @extern("SDL_EVENT_PRIVATE0") # = 0x4000
-	PRIVATE1 @extern("SDL_EVENT_PRIVATE1")
-	PRIVATE2 @extern("SDL_EVENT_PRIVATE2")
-	PRIVATE3 @extern("SDL_EVENT_PRIVATE3")
+	private0 @extern("SDL_EVENT_PRIVATE0") # = 0x4000
+	private1 @extern("SDL_EVENT_PRIVATE1")
+	private2 @extern("SDL_EVENT_PRIVATE2")
+	private3 @extern("SDL_EVENT_PRIVATE3")
 
 	# Internal events
-	POLL_SENTINEL @extern("SDL_EVENT_POLL_SENTINEL") # = 0x7F00
+	poll_sentinel @extern("SDL_EVENT_POLL_SENTINEL") # = 0x7F00
 
 	#  Events USER through LAST are for your use, and should be allocated with SDL_RegisterEvents().
-	USER @extern("SDL_EVENT_USER") # = 0x8000
+	user @extern("SDL_EVENT_USER") # = 0x8000
 
 	#  This last event is only for bounding internal arrays.
-	LAST @extern("SDL_EVENT_LAST") # = 0xFFFF
+	last @extern("SDL_EVENT_LAST") # = 0xFFFF
 
 	# This just makes sure the enum is the size of Uint32.
-	#ENUM_PADDING @extern("SDL_EVENT_ENUM_PADDING") # = 0x7FFFFFFF
+	#enum_padding @extern("SDL_EVENT_ENUM_PADDING") # = 0x7FFFFFFF
 }
 
 struct WindowID   @extern("SDL_WindowID") @numeric #@sizeOf(UInt32)

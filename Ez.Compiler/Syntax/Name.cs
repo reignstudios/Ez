@@ -38,17 +38,13 @@ public class Name : Node
 
 		if (searchScope is EnumScope searchEnumScope)
 		{
-			switch (this.token.kind)
+			if (this.token.kind != Token.Kind.LowerCaseWord)
 			{
-				case Token.Kind.LowerCaseWord:
-				case Token.Kind.UpperCaseWord:
-					this.define = searchEnumScope.findNameDefine(this.token);
-					if (this.define == null) throw new Compiler.Error($"Failed to resolve Name: Can't find enum name token - {this.token.toError()}");
-					break;
-
-				default:
-					throw new Compiler.Error($"Failed to resolve Name: Invalid enum name token - {this.token.toError()}");
+				throw new Compiler.Error($"Failed to resolve Name: Expected lower-case enum value token - {this.token.toError()}");
 			}
+
+			this.define = searchEnumScope.findNameDefine(this.token);
+			if (this.define == null) throw new Compiler.Error($"Failed to resolve Name: Can't find enum name token - {this.token.toError()}");
 		}
 		else if (searchScope is CodeScope searchCodeScope)
 		{

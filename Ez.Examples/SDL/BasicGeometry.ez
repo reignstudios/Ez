@@ -76,8 +76,8 @@ func loadShader(
 ) SDL.GPUShader* {
 	# Auto-detect the shader stage from the file name for convenience.
 	var stage SDL.GPUShaderStage
-	if SDL.strstr(shaderFilename, ".vert") { stage = SDL.GPUShaderStage.VERTEX }
-	else SDL.strstr(shaderFilename, ".frag") { stage = SDL.GPUShaderStage.FRAGMENT }
+	if SDL.strstr(shaderFilename, ".vert") { stage = SDL.GPUShaderStage.vertex }
+	else SDL.strstr(shaderFilename, ".frag") { stage = SDL.GPUShaderStage.fragment }
 	else { SDL.log("Invalid shader stage!") return nil }
 	
 	var backendFormats = SDL.getGPUShaderFormats(device)
@@ -194,14 +194,14 @@ func setupGraphics(context Context*) Bool
 	
 	# Create depth-buffer texture.
 	var depth_info SDL.GPUTextureCreateInfo
-	depth_info.type = SDL.GPUTextureType.TYPE_2D
-	depth_info.format = SDL.GPUTextureFormat.D16_UNORM
+	depth_info.type = SDL.GPUTextureType.type_2d
+	depth_info.format = SDL.GPUTextureFormat.d16_unorm
 	depth_info.usage = SDL.gpu_textureusage_depth_stencil_target
 	depth_info.width = viewWidth
 	depth_info.height = viewHeight
 	depth_info.layer_count_or_depth = 1
 	depth_info.num_levels = 1
-	depth_info.sample_count = SDL.GPUSampleCount.X1
+	depth_info.sample_count = SDL.GPUSampleCount.x1
 	depth_info.props = 0
 	
 	depthTexture = SDL.createGPUTexture(context.device, depth_info)
@@ -213,12 +213,12 @@ func setupGraphics(context Context*) Bool
 	# Setup vertex buffer layout.
 	var vertex_buffer_count = 1
 	var vertex_buffer_descs SDL.GPUVertexBufferDescription* = SDL.malloc(vertex_buffer_count * C.sizeof(SDL.GPUVertexBufferDescription))
-	vertex_buffer_descs[0] = SDL.GPUVertexBufferDescription(0, C.sizeof(PositionColorVertex), SDL.GPUVertexInputRate.VERTEX, 0)
+	vertex_buffer_descs[0] = SDL.GPUVertexBufferDescription(0, C.sizeof(PositionColorVertex), SDL.GPUVertexInputRate.vertex, 0)
 	
 	var vertex_attr_count = 2
 	var vertex_attrs SDL.GPUVertexAttribute* = SDL.malloc(vertex_attr_count * C.sizeof(SDL.GPUVertexAttribute))
-	vertex_attrs[0] = SDL.GPUVertexAttribute(0, 0, SDL.GPUVertexElementFormat.FLOAT3, 0)
-	vertex_attrs[1] = SDL.GPUVertexAttribute(1, 0, SDL.GPUVertexElementFormat.UBYTE4_NORM, C.sizeof(C.Float) * 3)
+	vertex_attrs[0] = SDL.GPUVertexAttribute(0, 0, SDL.GPUVertexElementFormat.float3, 0)
+	vertex_attrs[1] = SDL.GPUVertexAttribute(1, 0, SDL.GPUVertexElementFormat.ubyte4_norm, C.sizeof(C.Float) * 3)
 	
 	# Create the pipelines.
 	var pipelineTargetCount = 1
@@ -228,8 +228,8 @@ func setupGraphics(context Context*) Bool
 	pipelineTargetDescs[0] = SDL.GPUColorTargetDescription(pipelineTargetFormat)
 	
 	#var pipelineVertexState = SDL.GPUVertexInputState(vertex_buffer_descs, vertex_buffer_count, vertex_attrs, vertex_attr_count)
-	var pipelineDrawState = SDL.GPURasterizerState(SDL.GPUFillMode.FILL, SDL.GPUCullMode.BACK)
-	var pipelineDepthState = SDL.GPUDepthStencilState(SDL.GPUCompareOp.LESS, true, true, false)
+	var pipelineDrawState = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.back)
+	var pipelineDepthState = SDL.GPUDepthStencilState(SDL.GPUCompareOp.less, true, true, false)
 	var pipelineTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipelineTargetCount, pipelineTargetDescs, depth_info.format, true)
 	var pipelineCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertexShader, fragmentShader, pipelineDrawState, pipelineDepthState, pipelineTargetInfo)
 	pipelineCreateInfo.vertex_input_state = SDL.GPUVertexInputState(vertex_buffer_descs, vertex_buffer_count, vertex_attrs, vertex_attr_count)
@@ -266,7 +266,7 @@ func setupGeometry(context Context*) Bool
 	# vertexBuffer = SDL.createGPUBuffer(context.device, vertexBuffer_info)
 	
 	# # Transfer single triangle to GPU buffer.
-	# var transferBuffer_info = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.UPLOAD, vertexBuffer_size)
+	# var transferBuffer_info = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, vertexBuffer_size)
 	# var transferBuffer = SDL.createGPUTransferBuffer(context.device, transferBuffer_info)
 	# var transferData = SDL.mapGPUTransferBuffer(context.device, transferBuffer, false)
 	
@@ -285,7 +285,7 @@ func setupGeometry(context Context*) Bool
 	
 	# Transfer indexed cube to GPU buffer.
 	var transferBuffer_size = vertexBuffer_size + indexBuffer_size
-	var transferBuffer_info = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.UPLOAD, transferBuffer_size)
+	var transferBuffer_info = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, transferBuffer_size)
 	var transferBuffer = SDL.createGPUTransferBuffer(context.device, transferBuffer_info)
 	var transferData = SDL.mapGPUTransferBuffer(context.device, transferBuffer, false)
 	
@@ -425,13 +425,13 @@ func render(context Context*) Bool
 		
 		# Render pass.
 		var colorTargetInfo = SDL.GPUColorTargetInfo(swapchainTexture)
-		colorTargetInfo.load_op = SDL.GPULoadOp.CLEAR
+		colorTargetInfo.load_op = SDL.GPULoadOp.clear
 		colorTargetInfo.clear_color = SDL.FColor(0, 0, 0, 0)
 		
 		var depthTargetInfo = SDL.GPUDepthStencilTargetInfo(depthTexture)
 		depthTargetInfo.clear_depth = 1.0
-		depthTargetInfo.load_op = SDL.GPULoadOp.CLEAR
-		#depthTargetInfo.stencil_load_op = SDL.GPULoadOp.CLEAR
+		depthTargetInfo.load_op = SDL.GPULoadOp.clear
+		#depthTargetInfo.stencil_load_op = SDL.GPULoadOp.clear
 		#depthTargetInfo.cycle = true
 		
 		var renderPass = SDL.beginGPURenderPass(commandBuffer, colorTargetInfo, 1, depthTargetInfo)
@@ -446,7 +446,7 @@ func render(context Context*) Bool
 		var vertexBinding = SDL.GPUBufferBinding(vertexBuffer, 0)
 		var indexBinding = SDL.GPUBufferBinding(indexBuffer, 0)
 		SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
-		SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.U16BIT)
+		SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
 		SDL.drawGPUIndexedPrimitives(renderPass, 36, 1, 0, 0, 0)
 		
 		SDL.endGPURenderPass(renderPass)
@@ -481,22 +481,22 @@ func main()
 	for running {
 		var event SDL.Event
 		for SDL.pollEvent(event) {
-			if event.type == SDL.EventType.QUIT { running = false }
-			else event.type == SDL.EventType.KEY_DOWN {
-				if event.key.scancode == SDL.Scancode.W { is_w_pressed = true }
-				else event.key.scancode == SDL.Scancode.S { is_s_pressed = true }
-				else event.key.scancode == SDL.Scancode.A { is_a_pressed = true }
-				else event.key.scancode == SDL.Scancode.D { is_d_pressed = true }
-				else event.key.scancode == SDL.Scancode.R { is_r_pressed = true }
-				else event.key.scancode == SDL.Scancode.F { is_f_pressed = true }
+			if event.type == SDL.EventType.quit { running = false }
+			else event.type == SDL.EventType.key_down {
+				if event.key.scancode == SDL.scancode_w { is_w_pressed = true }
+				else event.key.scancode == SDL.scancode_s { is_s_pressed = true }
+				else event.key.scancode == SDL.scancode_a { is_a_pressed = true }
+				else event.key.scancode == SDL.scancode_d { is_d_pressed = true }
+				else event.key.scancode == SDL.scancode_r { is_r_pressed = true }
+				else event.key.scancode == SDL.scancode_f { is_f_pressed = true }
 			}
-			else event.type == SDL.EventType.KEY_UP {
-				if event.key.scancode == SDL.Scancode.W { is_w_pressed = false }
-				else event.key.scancode == SDL.Scancode.S { is_s_pressed = false }
-				else event.key.scancode == SDL.Scancode.A { is_a_pressed = false }
-				else event.key.scancode == SDL.Scancode.D { is_d_pressed = false }
-				else event.key.scancode == SDL.Scancode.R { is_r_pressed = false }
-				else event.key.scancode == SDL.Scancode.F { is_f_pressed = false }
+			else event.type == SDL.EventType.key_up {
+				if event.key.scancode == SDL.scancode_w { is_w_pressed = false }
+				else event.key.scancode == SDL.scancode_s { is_s_pressed = false }
+				else event.key.scancode == SDL.scancode_a { is_a_pressed = false }
+				else event.key.scancode == SDL.scancode_d { is_d_pressed = false }
+				else event.key.scancode == SDL.scancode_r { is_r_pressed = false }
+				else event.key.scancode == SDL.scancode_f { is_f_pressed = false }
 			}
 		}
 		

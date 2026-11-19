@@ -275,21 +275,17 @@ public class TypeName : Name
 
 	public override TypeName? getTypeName()
 	{
-		if (this.define is EnumValueDefine || this.isEnum()) return base.getTypeName();
 		return this; // Return this TypeName directly.
 	}
 
 	public override bool isTypeName()
 	{
-		if (this.define is EnumValueDefine) return false;
-		//if (this.isEnum()) return false;
-		//if (this.isModule()) return false;
 		return true;
 	}
 
 	public override bool hasMemoryAddress()
 	{
-		return false; // Override Name's virtual cause TypeNames and enum constants never hold Memory.
+		return false; // Override Name's virtual cause TypeNames never hold Memory.
 	}
 
 	public override int getPointerDepth(DefineContext context, int depth)
@@ -320,7 +316,6 @@ public class TypeName : Name
 
 	public bool isEnum()
 	{
-		if (this.define is EnumValueDefine) return false;
 		return (this.typeDefine != null && this.typeDefine.isEnum());
 	}
 

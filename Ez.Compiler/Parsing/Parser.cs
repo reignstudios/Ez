@@ -742,14 +742,9 @@ public struct Parser
 		while (!this.isDone && this.token.kind != Token.Kind.CloseBrace)
 		{
 			var enumNameToken = this.token;
-			switch (enumNameToken.kind)
+			if (enumNameToken.kind != Token.Kind.LowerCaseWord)
 			{
-				case Token.Kind.LowerCaseWord:
-				case Token.Kind.UpperCaseWord:
-					break;
-
-				default:
-					throw new Compiler.Error($"Failed to parse Enum scope: Invalid token - {enumNameToken.toError()}");
+				throw new Compiler.Error($"Failed to parse Enum scope: Expected lower-case enum value name - {enumNameToken.toError()}");
 			}
 
 			this.readNextToken(true);

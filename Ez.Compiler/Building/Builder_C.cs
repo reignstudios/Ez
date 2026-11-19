@@ -1421,9 +1421,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			}
 		}
 
-		if (oper.nodeB is Name nodeBName && (nodeBName is not TypeName nodeBTypeName || !nodeBTypeName.isEnum()))
+		if (oper.nodeB is Name nodeBName && nodeBName is not TypeName)
 		{
-			//this.writeNode(writer, oper.nodeB, context);
 			this.writeName(writer, nodeBName);
 			if (writeDot) this.writeDotSymbol(writer, nodeBName, context);
 		}

@@ -32,7 +32,7 @@ struct Number  = C.Double
 
 struct Char = C.Char # TODO: Map this to `C.UChar.Char8` instead.
 object Text @extern("char") # TODO: Make actual `Text` object type..
-#object Text @noReference
+#object Text @unique
 #{
 #	var me.count Count
 #	var me.characters[] Char
@@ -41,14 +41,11 @@ object Text @extern("char") # TODO: Make actual `Text` object type..
 
 # ---
 
-# TODO: Improve generic support for collection types.
-# TODO: Add support for flexible array members for List and Text.
-
-object List#<Item>
+object List<Item>
 {
 	var me.count Count
 	var me.capacity Count
-	#var me.items[] Item
+	#var me.items[] Item # TODO: Add support for flexible array members for List and Text.
 }
 
 #object Stack<Item>

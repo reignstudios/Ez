@@ -29,8 +29,8 @@ func loadShader(
 ) SDL.GPUShader* {
 	# Auto-detect the shader stage from the file name for convenience.
 	var stage SDL.GPUShaderStage
-	if SDL.strstr(shaderFilename, ".vert") { stage = SDL.GPUShaderStage.VERTEX }
-	else SDL.strstr(shaderFilename, ".frag") { stage = SDL.GPUShaderStage.FRAGMENT }
+	if SDL.strstr(shaderFilename, ".vert") { stage = SDL.GPUShaderStage.vertex }
+	else SDL.strstr(shaderFilename, ".frag") { stage = SDL.GPUShaderStage.fragment }
 	else { SDL.log("Invalid shader stage!") return nil }
 
 	var backendFormats = SDL.getGPUShaderFormats(device)
@@ -152,19 +152,19 @@ func setupGraphics(context Context*) Bool
 	var pipelineTargetDescs SDL.GPUColorTargetDescription* = SDL.malloc(pipelineTargetSize)
 	pipelineTargetDescs[0] = SDL.GPUColorTargetDescription(pipelineTargetFormat)
 
-	var pipelineDrawState = SDL.GPURasterizerState(SDL.GPUFillMode.FILL, SDL.GPUCullMode.NONE)
-	var pipelineDepthState = SDL.GPUDepthStencilState(SDL.GPUCompareOp.INVALID, false, false, false)
-	var pipelineTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipelineTargetCount, pipelineTargetDescs, SDL.GPUTextureFormat.INVALID, false)
+	var pipelineDrawState = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.none)
+	var pipelineDepthState = SDL.GPUDepthStencilState(SDL.GPUCompareOp.invalid, false, false, false)
+	var pipelineTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipelineTargetCount, pipelineTargetDescs, SDL.GPUTextureFormat.invalid, false)
 	var pipelineCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertexShader, fragmentShader, pipelineDrawState, pipelineDepthState, pipelineTargetInfo)
 
-	pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.FILL
+	pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.fill
 	fillPipeline = SDL.createGPUGraphicsPipeline(context.device, pipelineCreateInfo)
 	if fillPipeline == nil {
 		SDL.log("Failed to create fill pipeline!")
 		return false
 	}
 
-	pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.LINE
+	pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.line
 	linePipeline = SDL.createGPUGraphicsPipeline(context.device, pipelineCreateInfo)
 	if linePipeline == nil {
 		SDL.log("Failed to create line pipeline!")
@@ -202,8 +202,8 @@ func render(context Context*) Bool
 
 	if swapchainTexture != nil {
 		var colorTargetInfo = SDL.GPUColorTargetInfo(swapchainTexture)
-		colorTargetInfo.load_op = SDL.GPULoadOp.CLEAR
-		colorTargetInfo.store_op = SDL.GPUStoreOp.STORE
+		colorTargetInfo.load_op = SDL.GPULoadOp.clear
+		colorTargetInfo.store_op = SDL.GPUStoreOp.store
 		colorTargetInfo.clear_color = SDL.FColor(0, 0, 0)
 
 		var renderPass = SDL.beginGPURenderPass(commandBuffer, colorTargetInfo, 1, nil)
@@ -232,7 +232,7 @@ func main()
 	for running {
 		var event SDL.Event
 		for SDL.pollEvent(event) {
-			if event.type == SDL.EventType.QUIT { running = false }
+			if event.type == SDL.EventType.quit { running = false }
 		}
 		if running != true { break }
 		if render(context) != true { break }

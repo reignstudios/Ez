@@ -70,8 +70,8 @@ func render(context Context*) Bool
 
 	if swapchainTexture != nil {
 		var colorTargetInfo = SDL.GPUColorTargetInfo(swapchainTexture)
-		colorTargetInfo.load_op = SDL.GPULoadOp.CLEAR
-		colorTargetInfo.store_op = SDL.GPUStoreOp.STORE
+		colorTargetInfo.load_op = SDL.GPULoadOp.clear
+		colorTargetInfo.store_op = SDL.GPUStoreOp.store
 		colorTargetInfo.clear_color = SDL.FColor(0.3, 0.4, 0.5)
 
 		var renderPass = SDL.beginGPURenderPass(commandBuffer, colorTargetInfo, 1, nil)
@@ -96,13 +96,13 @@ func main()
 	for running {
 		var event SDL.Event
 		for SDL.pollEvent(event) {
-			if event.type == SDL.EventType.QUIT { running = false }
-			else event.type == SDL.EventType.KEY_UP {
-				if event.key.scancode == SDL.Scancode.W { SDL.log("Up") }
-				else event.key.scancode == SDL.Scancode.S { SDL.log("Down") }
-				else event.key.scancode == SDL.Scancode.A { SDL.log("Left") }
-				else event.key.scancode == SDL.Scancode.D { SDL.log("Right") }
-				else event.key.scancode == SDL.Scancode.SPACE { SDL.log("Jump!") }
+			if event.type == SDL.EventType.quit { running = false }
+			else event.type == SDL.EventType.key_up {
+				if event.key.scancode == SDL.scancode_w { SDL.log("Up") }
+				else event.key.scancode == SDL.scancode_s { SDL.log("Down") }
+				else event.key.scancode == SDL.scancode_a { SDL.log("Left") }
+				else event.key.scancode == SDL.scancode_d { SDL.log("Right") }
+				else event.key.scancode == SDL.scancode_space { SDL.log("Jump!") }
 			}
 		}
 		if running != true { break }
