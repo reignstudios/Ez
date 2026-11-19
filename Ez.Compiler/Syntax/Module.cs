@@ -74,6 +74,8 @@ public class Module : KeyDefine
 
 	public UsedDefine<TypeDefine>? addUsedTypeDefine(TypeDefine typeDefine)
 	{
+		if (typeDefine is GenericDefine) return null;
+
 		if (this.usedTypeDefines == null) this.usedTypeDefines = new UsedDefine<TypeDefine>[0];
 
 		var foundTypeDefine = this.usedTypeDefines.Find(x => x.define == typeDefine);
@@ -90,7 +92,15 @@ public class Module : KeyDefine
 				if (memberVar.isGlobal()) continue; // Skip globals.
 
 				var memberTypeDef = memberVar.getTypeDefine()!;
-				this.addUsedTypeDefine(memberTypeDef);
+				if (memberTypeDef is GenericDefine) continue;
+
+				var usedMemberType = this.addUsedTypeDefine(memberTypeDef);
+				var memberTypeName = memberVar.getTypeName();
+				if (usedMemberType != null && memberTypeName != null && memberTypeName.hasConcreteGenericArgs())
+				{
+					usedMemberType.findOrAddGenerics(memberTypeName);
+					memberTypeDef.findOrAddGenerics(memberTypeName);
+				}
 			}
 		}
 
@@ -191,7 +201,7 @@ public class Module : KeyDefine
 	//	Console.WriteLine();
 	//}
 
-	private static bool varIsLocalOfType(VarDefine varDef, TypeDefine typeDef)
+	private static bool varIsLocalOfType(UsedDefine<TypeDefine> ownerUsedType, VarDefine varDef, TypeDefine typeDef)
 	{
 		if (varDef.meToken == null) return false;
 
@@ -201,6 +211,22 @@ public class Module : KeyDefine
 		// Check type define and pointer marks.
 		var varTypeDef = varDef.getTypeDefine();
 		if (varTypeDef == null) throw new Compiler.Error($"Failed to check VarDefine is local type: TypeName is null - {varDef.nameToken.toError()}");
+
+		if (varTypeDef is GenericDefine genDef)
+		{
+			if (typeDef.isPointerWhenMember()) return false;
+			if (ownerUsedType.generics != null)
+			{
+				foreach (var usedGen in ownerUsedType.generics)
+				{
+					if (genDef.index < usedGen.typeDefines.Length && usedGen.typeDefines[genDef.index] == typeDef)
+					{
+						return true;
+					}
+				}
+			}
+			return false;
+		}
 
 		if (varTypeDef.isPointerWhenMember()) return false;
 		if (varTypeDef != typeDef) return false;
@@ -324,8 +350,8 @@ public class Module : KeyDefine
 				if (aScope.varDefines == null) continue;
 				if (bScope.varDefines == null) continue;
 
-				var bInA = aScope.varDefines.Find(v => varIsLocalOfType(v, bType));
-				var aInB = bScope.varDefines.Find(v => varIsLocalOfType(v, aType));
+				var bInA = aScope.varDefines.Find(v => varIsLocalOfType(a, v, bType));
+				var aInB = bScope.varDefines.Find(v => varIsLocalOfType(b, v, aType));
 
 				//printSortComparison(aType, bType, bInA, aInB);
 

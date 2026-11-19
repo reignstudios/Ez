@@ -125,6 +125,17 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		if (typeDef.meToken != null) writer.Write("me.");
 		this.writeToken(writer, typeDef.nameToken);
 
+		if (typeDef.genericDefines != null)
+		{
+			writer.Write('<');
+			for (int i = 0; i < typeDef.genericDefines.Length; ++i)
+			{
+				if (i != 0) writer.Write(", ");
+				this.writeToken(writer, typeDef.genericDefines[i].nameToken);
+			}
+			writer.Write('>');
+		}
+
 		//if (typeDef.typeNode != null)
 		//{
 		//	writer.Write(' ');
@@ -267,14 +278,14 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 		if (typeName.genericArgs != null)
 		{
-			writer.Write('[');
+			writer.Write('<');
 			for (int i = 0; i < typeName.genericArgs.Length; ++i)
 			{
 				if (i != 0) writer.Write(", ");
 				var genericTypeName = typeName.genericArgs[i].typeName;
 				if (genericTypeName != null) this.writeTypeName(writer, genericTypeName, context);
 			}
-			writer.Write(']');
+			writer.Write('>');
 		}
 
 		//if (typeName.typeMarkToken != null)

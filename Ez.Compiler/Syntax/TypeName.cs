@@ -41,6 +41,7 @@ public class Generic
 	public void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
 		this.typeNode.resolveStructure(ownModule, ownScope, null);
+		this.typeName = this.typeNode.getTypeName();
 	}
 
 	public void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
@@ -93,6 +94,8 @@ public class TypeName : Name
 			}
 			this.typeDefine = defDef.getTypeDefine();
 		}
+
+		this.validateGenericArity();
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
@@ -108,6 +111,121 @@ public class TypeName : Name
 
 		// Resolve name statements.
 		base.resolveStatements(ownModule, ownScope, context, caller);
+
+		if (this.typeDefine == null)
+		{
+			this.typeDefine = this.define?.getTypeDefine();
+		}
+
+		this.validateGenericArity();
+	}
+
+	private void validateGenericArity()
+	{
+		var actualTypeDef = this.getTypeDefine();
+		if (actualTypeDef == null || actualTypeDef is GenericDefine) return;
+
+		if (actualTypeDef.isGeneric())
+		{
+			var expectedCount = actualTypeDef.genericDefines!.Length;
+			var actualCount = (this.genericArgs != null) ? this.genericArgs.Length : 0;
+			if (actualCount != expectedCount)
+			{
+				throw new Compiler.Error($"Expected {expectedCount} generic argument(s) for `{actualTypeDef.nameToken.toText()}`, got {actualCount}: {this.token.toError()}");
+			}
+		}
+		else if (this.genericArgs != null && this.genericArgs.Length > 0)
+		{
+			throw new Compiler.Error($"Type `{actualTypeDef.nameToken.toText()}` is not generic: {this.token.toError()}");
+		}
+	}
+
+	public bool hasConcreteGenericArgs()
+	{
+		if (this.genericArgs == null || this.genericArgs.Length == 0) return false;
+
+		foreach (var arg in this.genericArgs)
+		{
+			if (arg.typeName == null) return false;
+			if (arg.typeName.getTypeDefine() is GenericDefine) return false;
+			if (arg.typeName.genericArgs != null && !arg.typeName.hasConcreteGenericArgs()) return false;
+		}
+
+		return true;
+	}
+
+	public TypeName substituteGenerics(TypeName? contextTypeName)
+	{
+		if (contextTypeName == null || contextTypeName.genericArgs == null) return this;
+
+		if (this.define is GenericDefine genDef)
+		{
+			if (genDef.index < contextTypeName.genericArgs.Length)
+			{
+				var argTypeName = contextTypeName.genericArgs[genDef.index].typeName;
+				if (argTypeName != null)
+				{
+					if (this.typeMarks == null) return argTypeName;
+
+					var combinedMarks = combineTypeMarks(argTypeName.typeMarks, this.typeMarks);
+					return new TypeName(argTypeName.token, argTypeName.genericArgs, combinedMarks)
+					{
+						define = argTypeName.define,
+						typeDefine = argTypeName.typeDefine
+					};
+				}
+			}
+			return this;
+		}
+
+		if (this.genericArgs != null)
+		{
+			var changed = false;
+			var newArgs = new Generic[this.genericArgs.Length];
+			for (int i = 0; i < this.genericArgs.Length; ++i)
+			{
+				var origArgName = this.genericArgs[i].typeName;
+				var subArgName = origArgName?.substituteGenerics(contextTypeName);
+				if (subArgName != null && subArgName != origArgName)
+				{
+					changed = true;
+					newArgs[i] = new Generic(subArgName) { typeName = subArgName };
+				}
+				else
+				{
+					newArgs[i] = this.genericArgs[i];
+				}
+			}
+
+			if (changed)
+			{
+				return new TypeName(this.token, newArgs, this.typeMarks)
+				{
+					define = this.define,
+					typeDefine = this.typeDefine
+				};
+			}
+		}
+
+		return this;
+	}
+
+	internal static TypeMarks? combineTypeMarks(TypeMarks? innerMarks, TypeMarks? outerMarks)
+	{
+		if (innerMarks == null) return outerMarks;
+		if (outerMarks == null) return innerMarks;
+
+		var optionToken = outerMarks.optionToken ?? innerMarks.optionToken;
+		TypeMark[]? marks = innerMarks.marks;
+		if (outerMarks.marks != null)
+		{
+			if (marks == null) marks = outerMarks.marks;
+			else
+			{
+				foreach (var m in outerMarks.marks) marks = marks.Add(m);
+			}
+		}
+		return new TypeMarks(optionToken, marks);
 	}
 
 	public override TypeName? getTypeName()

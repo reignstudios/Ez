@@ -1,8 +1,35 @@
 ﻿namespace Ez;
 
+public class GenericDefine : TypeDefine
+{
+	public int index;
+
+	public GenericDefine(
+		Module? ownModule,
+		TypeDefine ownTypeDefine,
+		CodeScope? ownScope,
+		TypeName name,
+		int index
+	) : base(
+		ownModule,
+		ownTypeDefine,
+		ownScope,
+		Token.StructKeyword,
+		null,
+		name,
+		null,
+		null
+	)
+	{
+		this.index = index;
+	}
+}
+
 public class TypeDefine : KeyDefine
 {
 	public TypeName name;
+	public GenericDefine[]? genericDefines;
+	public UsedGenerics[]? usedGenerics;
 	private TypeDefine? aliasTypeDefine;
 
 	public bool isNumeric;
@@ -42,6 +69,25 @@ public class TypeDefine : KeyDefine
 		this.name.define = this;
 		this.name.typeDefine = this;
 		//this.typeDefine = this;
+
+		// Setup generic parameter defines if declared on type name (e.g. `object Box<T>`).
+		if (this is not GenericDefine && name.genericArgs != null && name.genericArgs.Length > 0)
+		{
+			this.genericDefines = new GenericDefine[name.genericArgs.Length];
+			for (int i = 0; i < name.genericArgs.Length; ++i)
+			{
+				if (name.genericArgs[i].typeNode is not TypeName paramTypeName ||
+					paramTypeName.genericArgs != null ||
+					paramTypeName.typeMarks != null)
+				{
+					throw new Compiler.Error($"Invalid generic parameter on type definition: {this.nameToken.toError()}");
+				}
+
+				var genericDef = new GenericDefine(ownModule, this, ownScope, paramTypeName, i);
+				this.genericDefines[i] = genericDef;
+				name.genericArgs[i].typeName = paramTypeName;
+			}
+		}
 
 		//// Assign base type token.
 		//this.baseNode = baseNode;
@@ -284,9 +330,15 @@ public class TypeDefine : KeyDefine
 	
 	// ---
 
+	public bool isGeneric() { return (this.genericDefines != null && this.genericDefines.Length > 0); }
 	public bool isAlias() { return this.definition is Assignment; }
 	public bool isEnum() { return (this.keyToken.kind == Token.Kind.EnumKeyword); }
 	public bool isAspect() { return this.nameToken.kind == Token.Kind.AspectKeyword; }
+
+	public UsedGenerics? findOrAddGenerics(TypeName typeName)
+	{
+		return UsedGenerics.findOrAdd(ref this.usedGenerics, typeName);
+	}
 
 	public bool isHeapType()
 	{

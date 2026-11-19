@@ -12,6 +12,9 @@ using static Ez.Builder;
 public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuilder` interface.
 {
 	private bool isHeader = true; // HACK: This is used to write out forward-declarations. TODO: Make a `writeFuncDefinition` function explicitly or something.
+	private TypeDefine? activeGenericTypeDefine;
+	private UsedGenerics? activeGenerics;
+	private bool suppressGenericPathSuffix;
 
 	public Builder_C(string cachePath, Module module) : base(cachePath, module)
 	{}
@@ -144,15 +147,114 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	// ---
 
+	protected override void writeGenericPathSuffix(StreamWriter writer, NamedDefine named)
+	{
+		if (this.suppressGenericPathSuffix) return;
+		if (this.activeGenericTypeDefine != null && named == this.activeGenericTypeDefine && this.activeGenerics != null)
+		{
+			this.writeGenericsPath(writer, this.activeGenerics);
+		}
+	}
+
+	private TypeName? resolveActiveTypeName(TypeName? typeName)
+	{
+		if (typeName == null) return null;
+
+		if (this.activeGenericTypeDefine != null && this.activeGenerics != null)
+		{
+			if (typeName.define is GenericDefine genDef &&
+				genDef.ownDefine == this.activeGenericTypeDefine &&
+				genDef.index < this.activeGenerics.typeNames.Length)
+			{
+				var argTypeName = this.activeGenerics.typeNames[genDef.index];
+				if (typeName.typeMarks == null) return argTypeName;
+
+				var combinedMarks = TypeName.combineTypeMarks(argTypeName.typeMarks, typeName.typeMarks);
+				return new TypeName(argTypeName.token, argTypeName.genericArgs, combinedMarks)
+				{
+					define = argTypeName.define,
+					typeDefine = argTypeName.typeDefine
+				};
+			}
+
+			if (typeName.genericArgs != null)
+			{
+				var changed = false;
+				var newArgs = new Generic[typeName.genericArgs.Length];
+				for (int i = 0; i < typeName.genericArgs.Length; ++i)
+				{
+					var origArgName = typeName.genericArgs[i].typeName;
+					var subArgName = this.resolveActiveTypeName(origArgName);
+					if (subArgName != null && subArgName != origArgName)
+					{
+						changed = true;
+						newArgs[i] = new Generic(subArgName) { typeName = subArgName };
+					}
+					else
+					{
+						newArgs[i] = typeName.genericArgs[i];
+					}
+				}
+
+				if (changed)
+				{
+					return new TypeName(typeName.token, newArgs, typeName.typeMarks)
+					{
+						define = typeName.define,
+						typeDefine = typeName.typeDefine
+					};
+				}
+			}
+		}
+
+		return typeName;
+	}
+
+	private int getResolvedPointerDepth(Node node, DefineContext context)
+	{
+		var resolvedTypeName = this.resolveActiveTypeName(node.getTypeName());
+		if (resolvedTypeName != null && node.getTypeDefine() is GenericDefine)
+		{
+			var baseDepth = node.getPointerDepth(context, 0);
+			var rawTypeDepth = node.getTypeName()!.getPointerDepth(context, 0);
+			var bracketAdjustment = baseDepth - rawTypeDepth;
+			return resolvedTypeName.getPointerDepth(context, bracketAdjustment);
+		}
+		return node.getPointerDepth(context, 0);
+	}
+
+	private void writeMangledTypePath(StreamWriter writer, TypeName typeName)
+	{
+		var resolved = this.resolveActiveTypeName(typeName)!;
+		var typeDef = resolved.getTypeDefine();
+		if (typeDef == null) throw new Compiler.Error($"Failed to resolve TypeDefine for mangled path: {typeName.token.toError()}");
+
+		var prevSuppress = this.suppressGenericPathSuffix;
+		this.suppressGenericPathSuffix = true;
+		this.writePath(writer, typeDef);
+		this.suppressGenericPathSuffix = prevSuppress;
+
+		if (resolved.genericArgs != null)
+		{
+			foreach (var arg in resolved.genericArgs)
+			{
+				if (arg.typeName != null)
+				{
+					writer.Write('_');
+					this.writeMangledTypePath(writer, arg.typeName);
+				}
+			}
+		}
+	}
+
 	private void writeGenericsPath(StreamWriter writer, UsedGenerics? usedGenerics)
 	{
 		if (usedGenerics == null) return;
 
-		//writer.Write('_');
-		foreach (var typeDef in usedGenerics.typeDefines)
+		foreach (var argTypeName in usedGenerics.typeNames)
 		{
 			writer.Write('_');
-			this.writePath(writer, typeDef);
+			this.writeMangledTypePath(writer, argTypeName);
 		}
 	}
 
@@ -168,6 +270,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			if (usedType.define.isEnum()) continue; // Skip enums.
 			if (usedType.define.isAlias()) continue; // Skip aliases.
 			if (usedType.define.hasAttribute<ExternAttribute>()) continue; // Skip externs.
+			if (usedType.define.isGeneric() && usedType.generics == null) continue; // Skip uninstantiated generics.
 
 			if (!hasUsedTypes)
 			{
@@ -185,9 +288,16 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			{
 				foreach (var generic in usedType.generics)
 				{
+					var prevTypeDef = this.activeGenericTypeDefine;
+					var prevGenerics = this.activeGenerics;
+					this.activeGenericTypeDefine = usedType.define;
+					this.activeGenerics = generic;
+
 					this.writeTypeStart(writer, usedType.define);
-					this.writeGenericsPath(writer, generic);
 					writer.WriteLine(";");
+
+					this.activeGenericTypeDefine = prevTypeDef;
+					this.activeGenerics = prevGenerics;
 				}
 			}
 		}
@@ -199,6 +309,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			{
 				if (usedType.define.isAlias()) continue; // Skip aliases.
 				if (usedType.define.hasAttribute<ExternAttribute>()) continue; // Skip externs.
+				if (usedType.define.isGeneric() && usedType.generics == null) continue; // Skip uninstantiated generics.
 
 				if (usedType.generics == null)
 				{
@@ -208,7 +319,15 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				{
 					foreach (var usedGeneric in usedType.generics)
 					{
+						var prevTypeDef = this.activeGenericTypeDefine;
+						var prevGenerics = this.activeGenerics;
+						this.activeGenericTypeDefine = usedType.define;
+						this.activeGenerics = usedGeneric;
+
 						this.writeTypeDefinition(writer, usedType, usedGeneric);
+
+						this.activeGenericTypeDefine = prevTypeDef;
+						this.activeGenerics = prevGenerics;
 					}
 				}
 			}
@@ -225,6 +344,34 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			if (funcDefine.hasAttribute<ExternAttribute>()) continue; // Skip externs.
 
+			if (funcDefine.ownDefine is TypeDefine ownerTypeDef && ownerTypeDef.isGeneric())
+			{
+				var usedType = module.usedTypeDefines?.Find(u => u.define == ownerTypeDef);
+				var genericsList = usedType?.generics ?? ownerTypeDef.usedGenerics;
+				if (genericsList == null) continue;
+
+				foreach (var usedGeneric in genericsList)
+				{
+					if (!hasUsedFunctions)
+					{
+						hasUsedFunctions = true;
+						this.writeComment(writer, "Used Functions", 0);
+					}
+
+					var prevTypeDef = this.activeGenericTypeDefine;
+					var prevGenerics = this.activeGenerics;
+					this.activeGenericTypeDefine = ownerTypeDef;
+					this.activeGenerics = usedGeneric;
+
+					writer.WriteLine();
+					this.writeFuncDefine(writer, funcDefine, 0);
+
+					this.activeGenericTypeDefine = prevTypeDef;
+					this.activeGenerics = prevGenerics;
+				}
+				continue;
+			}
+
 			if (!hasUsedFunctions)
 			{
 				hasUsedFunctions = true;
@@ -234,11 +381,6 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			writer.WriteLine();
 			this.writeFuncDefine(writer, funcDefine, 0);
 		}
-
-		//if (hasUsedFunctions)
-		//{
-		//	writer.WriteLine(); // Spacer.
-		//}
 	}
 
 	private void writeModuleUsedGlobalVars(StreamWriter writer, Module module)
@@ -302,12 +444,12 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		writer.Write(" = ");
 
 		var assignNode = assignment.node;
-		var assignTypeName = assignNode.getTypeName();
+		var assignTypeName = this.resolveActiveTypeName(assignNode.getTypeName());
 		if (assignTypeName != null && assignNode.hasMemoryAddress() && context != DefineContext.Generic)
 		{
-			var defineTypeName = define.getTypeName();
-			var definePointerDepth = define.getPointerDepth(context, 0);
-			var assignPointerDepth = assignNode.getPointerDepth(context, 0);
+			var defineTypeName = this.resolveActiveTypeName(define.getTypeName());
+			var definePointerDepth = this.getResolvedPointerDepth(define, context);
+			var assignPointerDepth = this.getResolvedPointerDepth(assignNode, context);
 			this.writePointerMarks(writer, assignTypeName, assignPointerDepth, defineTypeName!, definePointerDepth);
 		}
 
@@ -442,7 +584,6 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		else if (typeDefine.definition is CodeScope codeScope)
 		{
 			this.writeTypeStart(writer, typeDefine);
-			this.writeGenericsPath(writer, usedGenerics);
 			this.writeTypeDefineVars(writer, typeDefine, codeScope, 0);
 		}
 	}
@@ -456,6 +597,26 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		else if (typeDefine.definition is CodeScope codeScope)
 		{
 			if (codeScope.funcDefines == null) return; // Don't write comments for types with no functions.
+
+			if (typeDefine.isGeneric())
+			{
+				if (typeDefine.usedGenerics == null) return; // Don't emit uninstantiated generic type functions.
+
+				foreach (var usedGeneric in typeDefine.usedGenerics)
+				{
+					var prevTypeDef = this.activeGenericTypeDefine;
+					var prevGenerics = this.activeGenerics;
+					this.activeGenericTypeDefine = typeDefine;
+					this.activeGenerics = usedGeneric;
+
+					this.writeTypeDefineComment(writer, typeDefine); // Header comment.
+					this.writeScopeFuncDefines(writer, codeScope, tabCount);
+
+					this.activeGenericTypeDefine = prevTypeDef;
+					this.activeGenerics = prevGenerics;
+				}
+				return;
+			}
 
 			//writer.WriteLine();
 			this.writeTypeDefineComment(writer, typeDefine); // Header comment.
@@ -556,11 +717,11 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 			for (int i = 0; i < funcDef.parameters.Length; ++i)
 			{
-				var paramTypeDef = funcDef.parameters[i].getTypeDefine();
-				if (paramTypeDef != null)
+				var paramTypeName = this.resolveActiveTypeName(funcDef.parameters[i].getTypeName());
+				if (paramTypeName != null)
 				{
 					writer.Write("_");
-					this.writePath(writer, paramTypeDef, null);
+					this.writeMangledTypePath(writer, paramTypeName);
 				}
 			}
 		}
@@ -918,34 +1079,37 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeTypeName(StreamWriter writer, TypeName typeName, DefineContext context)
 	{
-		var typeDefine = typeName.getTypeDefine(); // Get the actual type define (ie, handle aliases).
+		var resolvedTypeName = this.resolveActiveTypeName(typeName)!;
+		var typeDefine = resolvedTypeName.getTypeDefine(); // Get the actual type define (ie, handle aliases).
 		if (typeDefine == null) throw new Compiler.Error($"TypeName's type define is null: {typeName.token.toError()}");
 
-		this.writeName(writer, typeDefine.name!);
-		//this.writeName(writer, typeName);
-
-		if (typeName.genericArgs != null)
+		if (resolvedTypeName.genericArgs != null)
 		{
-			//writer.Write('[');
-			//writer.Write("__");
-			for (int i = 0; i < typeName.genericArgs.Length; ++i)
+			var prevSuppress = this.suppressGenericPathSuffix;
+			this.suppressGenericPathSuffix = true;
+			this.writeName(writer, typeDefine.name!);
+			this.suppressGenericPathSuffix = prevSuppress;
+
+			for (int i = 0; i < resolvedTypeName.genericArgs.Length; ++i)
 			{
-				var genericTypeName = typeName.genericArgs[i].typeName;
-				//if (genericTypeName != null)
+				var genericTypeName = resolvedTypeName.genericArgs[i].typeName;
+				if (genericTypeName != null)
 				{
 					writer.Write('_');
-					if (genericTypeName != null) this.writeNameImpl(writer, genericTypeName, true);
+					this.writeMangledTypePath(writer, genericTypeName);
 				}
-				//this.writeTypeNode(writer, typeName.generics[i], context);
 			}
-			//writer.Write(']');
+		}
+		else
+		{
+			this.writeName(writer, typeDefine.name!);
 		}
 
 		if (context != DefineContext.Generic)
 		{
 			if (typeDefine.isPointer(context)) writer.Write('*');
 
-			var typeMarks = typeName.typeMarks;
+			var typeMarks = resolvedTypeName.typeMarks;
 			if (typeMarks != null && typeMarks.marks != null)
 			{
 				foreach (var typeMark in typeMarks.marks)
@@ -1005,7 +1169,36 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 	{
 		if (call.funcDefine == null) throw new Compiler.Error($"Call has no function definition.");
 
-		this.writeCallFuncName(writer, call.funcDefine);
+		var callGenericContext = this.resolveActiveTypeName(call.getGenericContextTypeName());
+
+		if (call.funcDefine.ownDefine is TypeDefine calleeOwnerTypeDef &&
+			calleeOwnerTypeDef.isGeneric() &&
+			callGenericContext != null &&
+			callGenericContext.genericArgs != null)
+		{
+			var calleeTypeNames = new TypeName[callGenericContext.genericArgs.Length];
+			var calleeTypeDefs = new TypeDefine[callGenericContext.genericArgs.Length];
+			for (int i = 0; i < callGenericContext.genericArgs.Length; ++i)
+			{
+				var argName = this.resolveActiveTypeName(callGenericContext.genericArgs[i].typeName)!;
+				calleeTypeNames[i] = argName;
+				calleeTypeDefs[i] = argName.getTypeDefine()!;
+			}
+
+			var prevTypeDef = this.activeGenericTypeDefine;
+			var prevGenerics = this.activeGenerics;
+			this.activeGenericTypeDefine = calleeOwnerTypeDef;
+			this.activeGenerics = new UsedGenerics(calleeTypeNames, calleeTypeDefs);
+
+			this.writeCallFuncName(writer, call.funcDefine);
+
+			this.activeGenericTypeDefine = prevTypeDef;
+			this.activeGenerics = prevGenerics;
+		}
+		else
+		{
+			this.writeCallFuncName(writer, call.funcDefine);
+		}
 		writer.Write('(');
 
 		// Me argument.
@@ -1029,7 +1222,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 				var argument = call.arguments[i];
 				var parameter = call.funcDefine.parameters[i];
-				var paramTypeName = parameter.getTypeName();
+				var paramTypeName = this.resolveActiveTypeName(parameter.getTypeName()?.substituteGenerics(callGenericContext));
 
 				if (paramTypeName!.define == Compiler.literalType_C_Void && paramTypeName!.typeMarks == null)
 				{
@@ -1046,11 +1239,11 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				else
 				{
 					// Otherwise, we write pointer marks, then node like normal.
-					var argTypeName = argument.getTypeName();
+					var argTypeName = this.resolveActiveTypeName(argument.getTypeName());
 					if (argTypeName != null && argument.hasMemoryAddress() && context != DefineContext.Generic)
 					{
-						var argBracketDepth = argument.getPointerDepth(context, 0);
-						var paramBracketDepth = parameter.getPointerDepth(context, 0);
+						var argBracketDepth = this.getResolvedPointerDepth(argument, context);
+						var paramBracketDepth = paramTypeName.getPointerDepth(context, 0);
 						this.writePointerMarks(writer, argTypeName, argBracketDepth, paramTypeName!, paramBracketDepth);
 					}
 					this.writeNode(writer, argument, DefineContext.Function);
@@ -1141,10 +1334,10 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			var isEqualOp = oper.token.kind == Token.Kind.EqualOperator;
 
-			var nodeATypeName = oper.nodeA.getTypeName();
-			var nodeBTypeName = oper.nodeB.getTypeName();
-			var nodeAPointerDepth = oper.nodeA.getPointerDepth(context, 0);
-			var nodeBPointerDepth = oper.nodeB.getPointerDepth(context, 0);
+			var nodeATypeName = this.resolveActiveTypeName(oper.nodeA.getTypeName());
+			var nodeBTypeName = this.resolveActiveTypeName(oper.nodeB.getTypeName());
+			var nodeAPointerDepth = this.getResolvedPointerDepth(oper.nodeA, context);
+			var nodeBPointerDepth = this.getResolvedPointerDepth(oper.nodeB, context);
 
 			if (nodeATypeName != null && oper.nodeA.hasMemoryAddress())
 			{
@@ -1181,6 +1374,11 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				this.writeName(writer, nodeAName);
 				this.writeDotSymbol(writer, nodeAName, context);
 			}
+			else if (oper.nodeA is Call nodeACall)
+			{
+				this.writeCall(writer, nodeACall, context);
+				this.writeDotSymbol(writer, nodeACall, context);
+			}
 			else if (oper.nodeA is Bracket nodeABracket)
 			{
 				this.writeNode(writer, nodeABracket, context);
@@ -1210,7 +1408,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	private void writeDotSymbol(StreamWriter writer, Node nodeA, DefineContext context)
 	{
-		var nodeATypeName = nodeA.getTypeName();
+		var nodeATypeName = this.resolveActiveTypeName(nodeA.getTypeName());
 		if (nodeATypeName == null) throw new Compiler.Error($"Node A has no TypeName.");
 
 		var nodeAIsPointer = this.isTypeNamePointer(nodeATypeName, context);

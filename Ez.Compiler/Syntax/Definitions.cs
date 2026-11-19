@@ -324,6 +324,18 @@ public class CodeScope : Scope
 			}
 		}
 
+		// Generic parameters on enclosing TypeDefine
+		if (isGlobal && this.owner is TypeDefine ownerTypeDef && ownerTypeDef.genericDefines != null)
+		{
+			foreach (var genericDefine in ownerTypeDef.genericDefines)
+			{
+				if (genericDefine.nameToken.isText(nameToken))
+				{
+					return genericDefine;
+				}
+			}
+		}
+
 		// Types
 		if (this.typeDefines != null)
 		{

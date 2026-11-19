@@ -780,12 +780,12 @@ public struct Parser
 
 	private Generic[]? tryParseGenericArgs()
 	{
-		if (this.token.kind != Token.Kind.OpenBracket) return null;
+		if (this.token.kind != Token.Kind.LessThanOperator) return null;
 
 		this.readNextToken();
 
 		var generics = new Generic[0];
-		while (!this.isDone && this.token.kind != Token.Kind.CloseBracket)
+		while (!this.isDone && this.token.kind != Token.Kind.GreaterThanOperator)
 		{
 			var parameter = this.parseGeneric();
 			generics = generics.Add(new Generic(parameter));
@@ -1105,15 +1105,18 @@ public struct Parser
 			throw new Compiler.Error($"Invalid hidden type node define: {this.token.toError()}");
 		}
 
-		//var typeNameText = typeDefine.nameToken.toText();
-		//var typeNameSource = new Source(typeNameText);
-		//var typeNameToken = new Token(typeNameSource);
-		//typeNameToken.kind = Token.Kind.UpperCaseWord;
-		//typeNameToken.last = typeNameText.Length;
+		Generic[]? genericArgs = null;
+		if (typeDefine.genericDefines != null)
+		{
+			genericArgs = new Generic[typeDefine.genericDefines.Length];
+			for (int i = 0; i < typeDefine.genericDefines.Length; ++i)
+			{
+				var genParamName = new TypeName(typeDefine.genericDefines[i].nameToken, null, null);
+				genericArgs[i] = new Generic(genParamName);
+			}
+		}
 
-		//var typeName = new TypeName(typeNameToken, null, null);
-		//return typeName;
-		return new TypeName(typeDefine.nameToken, null, null);
+		return new TypeName(typeDefine.nameToken, genericArgs, null);
 	}
 
 	// ---

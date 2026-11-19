@@ -210,7 +210,7 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 	{
 		if (this.token.kind == Token.Kind.DotOperator)
 		{
-			return this.nodeB.getTypeName(); // HACK: Assume the return type is that of the Node B in operation.
+			return this.nodeB.getTypeName()?.substituteGenerics(this.nodeA.getTypeName()); // HACK: Assume the return type is that of the Node B in operation.
 		}
 
 		if (this.funcDefine != null)
@@ -225,7 +225,7 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 	{
 		if (this.token.kind == Token.Kind.DotOperator)
 		{
-			return this.nodeB.getTypeDefine(); // HACK: Assume the return type is that of the Node B in operation.
+			return this.getTypeName()?.getTypeDefine() ?? this.nodeB.getTypeDefine(); // HACK: Assume the return type is that of the Node B in operation.
 		}
 
 		if (this.funcDefine != null)
@@ -260,6 +260,11 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 	{
 		if (this.token.kind == Token.Kind.DotOperator)
 		{
+			var resolvedTypeName = this.getTypeName();
+			if (resolvedTypeName != null)
+			{
+				return resolvedTypeName.getPointerDepth(context, depth);
+			}
 			return this.nodeB.getPointerDepth(context, depth);
 		}
 

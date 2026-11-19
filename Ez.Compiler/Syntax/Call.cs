@@ -87,8 +87,35 @@ public class Call : Bracket
 		}
 	}
 
+	public TypeName? getGenericContextTypeName()
+	{
+		var tailName = this.node.findTail<Name>();
+		if (tailName is TypeName tailTypeName && tailTypeName.genericArgs != null)
+		{
+			return tailTypeName;
+		}
+
+		var meNode = this.node.findMeNode();
+		if (meNode != null)
+		{
+			return meNode.getTypeName();
+		}
+
+		if (this.node is Operator dotOp && dotOp.token.kind == Token.Kind.DotOperator)
+		{
+			return dotOp.nodeA.getTypeName();
+		}
+
+		return null;
+	}
+
 	public override bool hasMemoryAddress() { return this.funcDefine!.hasMemoryAddress(); }
-	public override TypeName? getTypeName() { return this.funcDefine!.getTypeName(); }
-	public override TypeDefine? getTypeDefine() { return this.funcDefine!.getTypeDefine(); }
-	public override int getPointerDepth(DefineContext context, int depth) { return this.funcDefine!.getPointerDepth(context, depth); } // NOTE: Override Bracket's virutal to PREVENT depth decrement!
+	public override TypeName? getTypeName() { return this.funcDefine!.getTypeName()?.substituteGenerics(this.getGenericContextTypeName()); }
+	public override TypeDefine? getTypeDefine() { return this.getTypeName()?.getTypeDefine() ?? this.funcDefine!.getTypeDefine(); }
+	public override int getPointerDepth(DefineContext context, int depth)
+	{
+		var resolvedTypeName = this.getTypeName();
+		if (resolvedTypeName != null) return resolvedTypeName.getPointerDepth(context, depth);
+		return this.funcDefine!.getPointerDepth(context, depth); // NOTE: Override Bracket's virutal to PREVENT depth decrement!
+	}
 }

@@ -1,38 +1,40 @@
 
-object List[T]
+object Box<T>
 {
-	var me.items T*
-	var me.count Integer
+	var me.value T
 	
-	init()
+	init(value T)
 	{
-		me.items = nil
-		me.count = 0
+		me.value = value
 	}
+}
+
+struct Data<I, T>
+{
+	var me.index I
+	var me.value T
 	
-	init(count Integer)
+	init(index I, value T)
 	{
-		me.items = C.malloc(C.sizeof(T) * count)
-		me.count = count
+		me.index = index
+		me.value = value
 	}
 }
 
 func main()
 {
-	var nums = List<Int>(3)
-	var names = List<Text>(3)
+	var intBox = Box<Int>(123)
+	var textBox = Box<Text>("ABC")
 	
-	nums.items[0] = 1
-	nums.items[1] = 2
-	nums.items[2] = 3
+	IO.write("%i\n", intBox.value)
+	IO.write("%s\n", textBox.value)
 	
-	names.items[0] = "Bob"
-	names.items[1] = "Joe"
-	names.items[2] = "Sue"
+	var numData = Data<Int,Num>(0, 456.7)
+	var textData = Data<Int,Text>(1, "XYZ")
 	
-	var i Integer = 0
-	for i <= nums.count { IO.write("%i\n", nums.items[i]) }
+	IO.write("%i: ", numData.index)
+	IO.write("%f\n", numData.value)
 	
-	i = 0
-	for i <= names.count { IO.write("%s\n", names.items[i]) }
+	IO.write("%i: ", textData.index)
+	IO.write("%s\n", textData.value)
 }

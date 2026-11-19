@@ -129,6 +129,13 @@ public abstract class Node
 			return operFuncTypeDef.findScope();
 		}
 
+		if (this is Call call)
+		{
+			var callTypeDef = call.getTypeDefine();
+			if (callTypeDef == null) throw new Compiler.Error("Failed to find node scope - Call has no return TypeDefine.");
+			return callTypeDef.findScope();
+		}
+
 		if (this is Bracket bracket) { return bracket.node.findScope(); }
 		if (this is Parentheses paren) { return paren.node.findScope(); }
 		if (this is UniaryOperator uoper) { return uoper.node.findScope(); }

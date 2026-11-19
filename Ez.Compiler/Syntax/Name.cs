@@ -105,18 +105,21 @@ public class Name : Node
 		{
 			// Skip.
 		}
+		else if (this.define is GenericDefine)
+		{
+			// Skip placeholder generic parameter defines.
+		}
 		else if (this.define is TypeDefine typeDefine)
 		{
-			var usedTypeDefine = ownModule.addUsedTypeDefine(typeDefine);
+			var actualTypeDef = typeDefine.getTypeDefine() ?? typeDefine;
+			var usedTypeDefine = ownModule.addUsedTypeDefine(actualTypeDef);
 			if (usedTypeDefine == null) throw new Compiler.Error($"Failed to add Used TypeDefine - {typeDefine.nameToken.toError()}");
 
-			if (this is TypeName typeName)
+			if (this is TypeName typeName && typeName.hasConcreteGenericArgs())
 			{
-				if (typeName.genericArgs != null)
-				{
-					var usedGenerics = usedTypeDefine.findOrAddGenerics(typeName);
-					if (usedGenerics == null) throw new Compiler.Error($"Failed to find or add Used Generics - {typeName.token}");
-				}
+				var usedGenerics = usedTypeDefine.findOrAddGenerics(typeName);
+				if (usedGenerics == null) throw new Compiler.Error($"Failed to find or add Used Generics - {typeName.token}");
+				actualTypeDef.findOrAddGenerics(typeName);
 			}
 		}
 		else if (this.define is FuncDefine funcDefine)
@@ -127,7 +130,7 @@ public class Name : Node
 		{
 			ownModule.addUsedDefDefine(defDefine);
 
-			if (defDefine.isTypeAlias && this is TypeName typeName && typeName.genericArgs != null)
+			if (defDefine.isTypeAlias && this is TypeName typeName && typeName.hasConcreteGenericArgs())
 			{
 				var aliasTypeDef = defDefine.getTypeDefine();
 				if (aliasTypeDef != null)
@@ -137,6 +140,7 @@ public class Name : Node
 					{
 						var usedGenerics = usedTypeDefine.findOrAddGenerics(typeName);
 						if (usedGenerics == null) throw new Compiler.Error($"Failed to find or add Used Generics - {typeName.token}");
+						aliasTypeDef.findOrAddGenerics(typeName);
 					}
 				}
 			}

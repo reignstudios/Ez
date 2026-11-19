@@ -77,6 +77,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 			if (n.meToken != null) writeMe();
 			if (isVarOrFunc(n)) writer.Write(separator);
 			writeNameOrOper(n.nameToken);
+			this.writeGenericPathSuffix(writer, n);
 		}
 
 		//var isConstructor = (named.nameToken.kind == Token.Kind.MeKeyword);
@@ -92,7 +93,10 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 
 		if (isVarOrFunc(named)) writer.Write(separator);
 		writeNameOrOper(named.nameToken);
+		this.writeGenericPathSuffix(writer, named);
 	}
+
+	protected virtual void writeGenericPathSuffix(StreamWriter writer, NamedDefine named) { }
 
 	//public void writePath(NamedNode named, char separator = '.')
 	//{

@@ -516,10 +516,13 @@ public class FuncDefine : KeyDefine
 		{
 			if (this.parameters.Length != call.arguments.Length) return false;
 
+			var genericContextTypeName = call.getGenericContextTypeName();
+
 			for (int i = 0; i < this.parameters.Length; ++i)
 			{
 				var param = this.parameters[i];
-				var paramTypeDef = param.getTypeDefine()!.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
+				var paramTypeName = param.getTypeName()?.substituteGenerics(genericContextTypeName);
+				var paramTypeDef = paramTypeName?.getTypeDefine()?.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
 				if (paramTypeDef == null) throw new Compiler.Error("Parameter TypeDefine is null.");
 
 				// NOTE: Special Exception - We ALWAYS match Void parameters to ANY argument.
@@ -533,7 +536,6 @@ public class FuncDefine : KeyDefine
 				if (paramTypeDef.isNumeric && argTypeDef.isNumeric) continue;
 
 				var argTypeName = argTypeDef.getTypeName();
-				var paramTypeName = param.getTypeName();
 
 				// Special Exception: Match Ez Text to C Char* and visa-versa.
 				if (paramTypeName!.isTextual() && argTypeName!.isTextual()) continue;
