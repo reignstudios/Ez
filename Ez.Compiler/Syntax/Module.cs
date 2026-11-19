@@ -98,8 +98,8 @@ public class Module : KeyDefine
 				var memberTypeName = memberVar.getTypeName();
 				if (usedMemberType != null && memberTypeName != null && memberTypeName.hasConcreteGenericArgs())
 				{
-					usedMemberType.findOrAddGenerics(memberTypeName);
 					memberTypeDef.findOrAddGenerics(memberTypeName);
+					usedMemberType.findOrAddGenerics(memberTypeName);
 				}
 			}
 		}

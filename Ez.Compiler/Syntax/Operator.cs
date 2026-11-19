@@ -1,11 +1,10 @@
-﻿using System;
-
-namespace Ez;
+﻿namespace Ez;
 
 public class UniaryOperator : Node
 {
 	public Token token;
 	public Node node;
+
 	public FuncDefine? funcDefine; // Operator Overloading
 
 	public UniaryOperator(Token token, Node node) : base()
@@ -113,7 +112,9 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 	public Token token;
 	public Node nodeA;
 	public Node nodeB;
+
 	public FuncDefine? funcDefine; // Operator Overloading
+	private TypeName? resolvedTypeName; // Generics.
 
 	public Operator(Token token, Node nodeA, Node nodeB) : base()
 	{
@@ -134,6 +135,12 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 		{
 			this.nodeA.resolveStructure(ownModule, ownScope, null);
 			this.nodeB.resolveStructure(ownModule, null, this.nodeA);
+			if (this.nodeB is TypeName nodeBTypeName)
+			{
+				this.resolvedTypeName = this.nodeA.isTypeName()
+					? nodeBTypeName.substituteGenerics(this.nodeA.getTypeName())
+					: nodeBTypeName;
+			}
 		}
 	}
 
@@ -203,6 +210,7 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 			//if (nameAScope == null) throw new Compiler.Error("Failed to resolve statement: NameA has no Scope");
 
 			this.nodeB.resolveStatements(ownModule, null, this.nodeA, caller);
+			this.resolvedTypeName = this.nodeB.getTypeName()?.substituteGenerics(this.nodeA.getTypeName());
 		}
 	}
 
@@ -210,7 +218,7 @@ public class Operator : Node // TODO: Rename to `BinaryOperator` and inherit fro
 	{
 		if (this.token.kind == Token.Kind.DotOperator)
 		{
-			return this.nodeB.getTypeName()?.substituteGenerics(this.nodeA.getTypeName()); // HACK: Assume the return type is that of the Node B in operation.
+			return this.resolvedTypeName; // HACK: Assume the return type is that of the Node B in operation.
 		}
 
 		if (this.funcDefine != null)

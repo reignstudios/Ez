@@ -117,9 +117,13 @@ public class UsedGenerics
 
 	public static bool typeNamesMatch(TypeName a, TypeName b)
 	{
+		if (a == b) return true;
+
 		var aDef = a.getTypeDefine();
 		var bDef = b.getTypeDefine();
 		if (aDef == null || bDef == null || aDef != bDef) return false;
+
+		if (a.usedGenerics != null && a.usedGenerics == b.usedGenerics) return true;
 
 		var aHasGen = (a.genericArgs != null && a.genericArgs.Length > 0);
 		var bHasGen = (b.genericArgs != null && b.genericArgs.Length > 0);
@@ -142,6 +146,20 @@ public class UsedGenerics
 
 	public static UsedGenerics? findOrAdd(ref UsedGenerics[]? generics, TypeName typeName)
 	{
+		if (typeName.usedGenerics != null)
+		{
+			var cached = typeName.usedGenerics;
+			if (generics == null)
+			{
+				generics = [cached];
+			}
+			else if (generics.Find(g => g == cached) == null)
+			{
+				generics = generics.Add(cached);
+			}
+			return cached;
+		}
+
 		if (typeName.genericArgs == null || !typeName.hasConcreteGenericArgs()) return null;
 
 		// Look for existing used generics which match TypeName's set.
@@ -201,6 +219,7 @@ public class UsedGenerics
 			generics = (generics == null) ? [foundGenerics] : generics.Add(foundGenerics);
 		}
 
+		typeName.usedGenerics = foundGenerics;
 		return foundGenerics;
 	}
 }

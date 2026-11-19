@@ -58,6 +58,7 @@ public class TypeName : Name
 	public Generic[]? genericArgs;
 	public TypeMarks? typeMarks;
 	public TypeDefine? typeDefine;
+	public UsedGenerics? usedGenerics;
 
 	public TypeName(Token token, Generic[]? genericArgs, TypeMarks? typeMarks) : base(token)
 	{
@@ -160,28 +161,56 @@ public class TypeName : Name
 
 		if (this.define is GenericDefine genDef)
 		{
-			if (genDef.index < contextTypeName.genericArgs.Length)
+			TypeName? argTypeName = null;
+			if (contextTypeName.usedGenerics != null && genDef.index < contextTypeName.usedGenerics.typeNames.Length)
 			{
-				var argTypeName = contextTypeName.genericArgs[genDef.index].typeName;
-				if (argTypeName != null)
-				{
-					if (this.typeMarks == null) return argTypeName;
-
-					var combinedMarks = combineTypeMarks(argTypeName.typeMarks, this.typeMarks);
-					return new TypeName(argTypeName.token, argTypeName.genericArgs, combinedMarks)
-					{
-						define = argTypeName.define,
-						typeDefine = argTypeName.typeDefine
-					};
-				}
+				argTypeName = contextTypeName.usedGenerics.typeNames[genDef.index];
 			}
+			else if (genDef.index < contextTypeName.genericArgs.Length)
+			{
+				argTypeName = contextTypeName.genericArgs[genDef.index].typeName;
+			}
+
+			if (argTypeName != null)
+			{
+				if (this.typeMarks == null) return argTypeName;
+
+				var combinedMarks = combineTypeMarks(argTypeName.typeMarks, this.typeMarks);
+				return new TypeName(argTypeName.token, argTypeName.genericArgs, combinedMarks)
+				{
+					define = argTypeName.define,
+					typeDefine = argTypeName.typeDefine,
+					usedGenerics = argTypeName.usedGenerics
+				};
+			}
+
 			return this;
 		}
 
 		if (this.genericArgs != null)
 		{
+			// Fast-path: when substituting a type's own self TypeName (e.g. `init` returning `Box<T>`)
+			// with a concrete context TypeName of the same type (`Box<Int>`) and no extra marks, reuse `contextTypeName` directly!
+			if (this.typeMarks == null &&
+				contextTypeName.typeMarks == null &&
+				this.getTypeDefine() == contextTypeName.getTypeDefine() &&
+				this.genericArgs.Length == contextTypeName.genericArgs.Length)
+			{
+				var isDirectIdentityMap = true;
+				for (int i = 0; i < this.genericArgs.Length; ++i)
+				{
+					if (this.genericArgs[i].typeName?.define is not GenericDefine gd || gd.index != i)
+					{
+						isDirectIdentityMap = false;
+						break;
+					}
+				}
+				if (isDirectIdentityMap) return contextTypeName;
+			}
+
 			var changed = false;
 			var newArgs = new Generic[this.genericArgs.Length];
+
 			for (int i = 0; i < this.genericArgs.Length; ++i)
 			{
 				var origArgName = this.genericArgs[i].typeName;
@@ -199,11 +228,19 @@ public class TypeName : Name
 
 			if (changed)
 			{
-				return new TypeName(this.token, newArgs, this.typeMarks)
+				var substituted = new TypeName(this.token, newArgs, this.typeMarks)
 				{
 					define = this.define,
 					typeDefine = this.typeDefine
 				};
+
+				var actualTypeDef = substituted.getTypeDefine();
+				if (actualTypeDef != null && substituted.hasConcreteGenericArgs())
+				{
+					actualTypeDef.findOrAddGenerics(substituted);
+				}
+
+				return substituted;
 			}
 		}
 
@@ -216,15 +253,23 @@ public class TypeName : Name
 		if (outerMarks == null) return innerMarks;
 
 		var optionToken = outerMarks.optionToken ?? innerMarks.optionToken;
-		TypeMark[]? marks = innerMarks.marks;
+		var marks = innerMarks.marks;
+
 		if (outerMarks.marks != null)
 		{
-			if (marks == null) marks = outerMarks.marks;
+			if (marks == null)
+			{
+				marks = outerMarks.marks;
+			}
 			else
 			{
-				foreach (var m in outerMarks.marks) marks = marks.Add(m);
+				foreach (var m in outerMarks.marks)
+				{
+					marks = marks.Add(m);
+				}
 			}
 		}
+
 		return new TypeMarks(optionToken, marks);
 	}
 

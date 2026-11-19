@@ -198,11 +198,19 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 				if (changed)
 				{
-					return new TypeName(typeName.token, newArgs, typeName.typeMarks)
+					var substituted = new TypeName(typeName.token, newArgs, typeName.typeMarks)
 					{
 						define = typeName.define,
 						typeDefine = typeName.typeDefine
 					};
+
+					var actualTypeDef = substituted.getTypeDefine();
+					if (actualTypeDef != null && substituted.hasConcreteGenericArgs())
+					{
+						actualTypeDef.findOrAddGenerics(substituted);
+					}
+
+					return substituted;
 				}
 			}
 		}
@@ -1090,13 +1098,20 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			this.writeName(writer, typeDefine.name!);
 			this.suppressGenericPathSuffix = prevSuppress;
 
-			for (int i = 0; i < resolvedTypeName.genericArgs.Length; ++i)
+			if (resolvedTypeName.usedGenerics != null)
 			{
-				var genericTypeName = resolvedTypeName.genericArgs[i].typeName;
-				if (genericTypeName != null)
+				this.writeGenericsPath(writer, resolvedTypeName.usedGenerics);
+			}
+			else
+			{
+				for (int i = 0; i < resolvedTypeName.genericArgs.Length; ++i)
 				{
-					writer.Write('_');
-					this.writeMangledTypePath(writer, genericTypeName);
+					var genericTypeName = resolvedTypeName.genericArgs[i].typeName;
+					if (genericTypeName != null)
+					{
+						writer.Write('_');
+						this.writeMangledTypePath(writer, genericTypeName);
+					}
 				}
 			}
 		}
@@ -1176,19 +1191,24 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			callGenericContext != null &&
 			callGenericContext.genericArgs != null)
 		{
-			var calleeTypeNames = new TypeName[callGenericContext.genericArgs.Length];
-			var calleeTypeDefs = new TypeDefine[callGenericContext.genericArgs.Length];
-			for (int i = 0; i < callGenericContext.genericArgs.Length; ++i)
+			var calleeGenerics = callGenericContext.usedGenerics;
+			if (calleeGenerics == null)
 			{
-				var argName = this.resolveActiveTypeName(callGenericContext.genericArgs[i].typeName)!;
-				calleeTypeNames[i] = argName;
-				calleeTypeDefs[i] = argName.getTypeDefine()!;
+				var calleeTypeNames = new TypeName[callGenericContext.genericArgs.Length];
+				var calleeTypeDefs = new TypeDefine[callGenericContext.genericArgs.Length];
+				for (int i = 0; i < callGenericContext.genericArgs.Length; ++i)
+				{
+					var argName = this.resolveActiveTypeName(callGenericContext.genericArgs[i].typeName)!;
+					calleeTypeNames[i] = argName;
+					calleeTypeDefs[i] = argName.getTypeDefine()!;
+				}
+				calleeGenerics = new UsedGenerics(calleeTypeNames, calleeTypeDefs);
 			}
 
 			var prevTypeDef = this.activeGenericTypeDefine;
 			var prevGenerics = this.activeGenerics;
 			this.activeGenericTypeDefine = calleeOwnerTypeDef;
-			this.activeGenerics = new UsedGenerics(calleeTypeNames, calleeTypeDefs);
+			this.activeGenerics = calleeGenerics;
 
 			this.writeCallFuncName(writer, call.funcDefine);
 

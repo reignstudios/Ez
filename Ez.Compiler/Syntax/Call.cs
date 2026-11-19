@@ -4,6 +4,10 @@ public class Call : Bracket
 {
 	public FuncDefine? funcDefine;
 
+	private bool hasGenericContext;
+	private TypeName? genericContextTypeName;
+	private TypeName? resolvedTypeName;
+
 	public Call(Node node, Token openToken, Token closeToken, Node[]? arguments = null) : base(node, openToken, closeToken, arguments)
 	{
 		//this.node = node;
@@ -85,37 +89,46 @@ public class Call : Bracket
 		{
 			this.funcDefine.isUsedByOtherModules = true;
 		}
+
+		// Cache concrete return TypeName once after resolution.
+		this.resolvedTypeName = this.funcDefine.getTypeName()?.substituteGenerics(this.getGenericContextTypeName());
 	}
 
 	public TypeName? getGenericContextTypeName()
 	{
+		if (this.hasGenericContext) return this.genericContextTypeName;
+
+		TypeName? context = null;
 		var tailName = this.node.findTail<Name>();
 		if (tailName is TypeName tailTypeName && tailTypeName.genericArgs != null)
 		{
-			return tailTypeName;
+			context = tailTypeName;
 		}
-
-		var meNode = this.node.findMeNode();
-		if (meNode != null)
+		else
 		{
-			return meNode.getTypeName();
+			var meNode = this.node.findMeNode();
+			if (meNode != null)
+			{
+				context = meNode.getTypeName();
+			}
+			else if (this.node is Operator dotOp && dotOp.token.kind == Token.Kind.DotOperator)
+			{
+				context = dotOp.nodeA.getTypeName();
+			}
 		}
 
-		if (this.node is Operator dotOp && dotOp.token.kind == Token.Kind.DotOperator)
-		{
-			return dotOp.nodeA.getTypeName();
-		}
+		this.hasGenericContext = true;
+		this.genericContextTypeName = context;
 
-		return null;
+		return context;
 	}
 
 	public override bool hasMemoryAddress() { return this.funcDefine!.hasMemoryAddress(); }
-	public override TypeName? getTypeName() { return this.funcDefine!.getTypeName()?.substituteGenerics(this.getGenericContextTypeName()); }
-	public override TypeDefine? getTypeDefine() { return this.getTypeName()?.getTypeDefine() ?? this.funcDefine!.getTypeDefine(); }
+	public override TypeName? getTypeName() { return this.resolvedTypeName; }
+	public override TypeDefine? getTypeDefine() { return this.resolvedTypeName?.getTypeDefine() ?? this.funcDefine!.getTypeDefine(); }
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
-		var resolvedTypeName = this.getTypeName();
-		if (resolvedTypeName != null) return resolvedTypeName.getPointerDepth(context, depth);
+		if (this.resolvedTypeName != null) return this.resolvedTypeName.getPointerDepth(context, depth);
 		return this.funcDefine!.getPointerDepth(context, depth); // NOTE: Override Bracket's virutal to PREVENT depth decrement!
 	}
 }

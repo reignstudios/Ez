@@ -117,9 +117,9 @@ public class Name : Node
 
 			if (this is TypeName typeName && typeName.hasConcreteGenericArgs())
 			{
-				var usedGenerics = usedTypeDefine.findOrAddGenerics(typeName);
+				var usedGenerics = actualTypeDef.findOrAddGenerics(typeName);
 				if (usedGenerics == null) throw new Compiler.Error($"Failed to find or add Used Generics - {typeName.token}");
-				actualTypeDef.findOrAddGenerics(typeName);
+				usedTypeDefine.findOrAddGenerics(typeName);
 			}
 		}
 		else if (this.define is FuncDefine funcDefine)
@@ -138,9 +138,9 @@ public class Name : Node
 					var usedTypeDefine = ownModule.addUsedTypeDefine(aliasTypeDef);
 					if (usedTypeDefine != null)
 					{
-						var usedGenerics = usedTypeDefine.findOrAddGenerics(typeName);
+						var usedGenerics = aliasTypeDef.findOrAddGenerics(typeName);
 						if (usedGenerics == null) throw new Compiler.Error($"Failed to find or add Used Generics - {typeName.token}");
-						aliasTypeDef.findOrAddGenerics(typeName);
+						usedTypeDefine.findOrAddGenerics(typeName);
 					}
 				}
 			}
