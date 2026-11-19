@@ -28,12 +28,7 @@ public abstract class Node
 		if (this is Bracket bracket) return bracket.node.findTail<T>();
 		if (this is Parentheses paren) return paren.node.findTail<T>();
 		if (this is UnaryOperator uoper) return uoper.node.findTail<T>();
-
-		if (this is BinaryOperator oper)
-		{
-			if (oper.token.kind != Token.Kind.DotOperator) return null;
-			return oper.nodeB.findTail<T>();
-		}
+		if (this is DotOperator dotOper) return dotOper.nodeB.findTail<T>();
 
 		return null;
 	}
@@ -47,25 +42,12 @@ public abstract class Node
 		if (this is Parentheses paren) return paren.node.findMeNode();
 		if (this is UnaryOperator uoper) return uoper.node.findMeNode();
 
-		if (this is BinaryOperator oper)
+		if (this is DotOperator dotOper)
 		{
-			if (oper.token.kind == Token.Kind.DotOperator)
-			{
-				var x = oper.nodeA.findTail<TypeName>();
-				if (x != null) return null;
-				//if (oper.nodeA is TypeName) return null;
-				return oper.nodeA; // NOTE: Me of Call is Node A!
-			}
-			//else
-			//{
-			//	oper.nodeB.findMeNode();
-
-			//	//var meName = oper.nodeA.findTail<Name>();
-			//	//if (meName == null) return null;//throw new Compiler.Error($"Failed to get call's Me name: {oper.token.toError()}");
-
-			//	//if (meName.isMe) return oper.nodeA;
-			//	//if (meName.define is TypedDefine) return oper.nodeA;
-			//}
+			var x = dotOper.nodeA.findTail<TypeName>();
+			if (x != null) return null;
+			//if (dotOper.nodeA is TypeName) return null;
+			return dotOper.nodeA; // NOTE: Me of Call is Node A!
 		}
 
 		return null;
@@ -118,14 +100,14 @@ public abstract class Node
 			throw new Compiler.Error("Failed to find node scope - TypeDefine's definition is not a Scope.");
 		}
 
-		if (this is BinaryOperator oper)
+		if (this is DotOperator dotOper)
 		{
-			if (oper.token.kind == Token.Kind.DotOperator)
-			{
-				return oper.nodeB.findScope();
-			}
+			return dotOper.nodeB.findScope();
+		}
 
-			var operFuncTypeDef = oper.funcDefine!.getTypeDefine()!;
+		if (this is BinaryOperator biOper)
+		{
+			var operFuncTypeDef = biOper.funcDefine!.getTypeDefine()!;
 			return operFuncTypeDef.findScope();
 		}
 

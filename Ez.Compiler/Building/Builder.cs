@@ -163,8 +163,9 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		else if (node is TypeName typeName) this.writeTypeName(writer, typeName, context);
 		else if (node is Name name) this.writeName(writer, name);
 
-		else if (node is UnaryOperator uniOper) this.writeUniaryOperator(writer, uniOper, context);
-		else if (node is BinaryOperator biOper) this.writeOperator(writer, biOper, context);
+		else if (node is DotOperator dotOper) this.writeDotOperator(writer, dotOper, context);
+		else if (node is UnaryOperator uniOper) this.writeUnaryOperator(writer, uniOper, context);
+		else if (node is BinaryOperator biOper) this.writeBinaryOperator(writer, biOper, context);
 
 		else if (node is Literal literal) this.writeLiteral(writer, literal);
 
@@ -241,8 +242,9 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 	public abstract void writeName(StreamWriter writer, Name name);
 	public abstract void writeTypeName(StreamWriter writer, TypeName typeName, DefineContext context);
 
-	public abstract void writeUniaryOperator(StreamWriter writer, UnaryOperator uniOper, DefineContext context);
-	public abstract void writeOperator(StreamWriter writer, BinaryOperator oper, DefineContext context);
+	public abstract void writeDotOperator(StreamWriter writer, DotOperator dotOper, DefineContext context);
+	public abstract void writeUnaryOperator(StreamWriter writer, UnaryOperator uniOper, DefineContext context);
+	public abstract void writeBinaryOperator(StreamWriter writer, BinaryOperator biOper, DefineContext context);
 	public abstract void writeLiteral(StreamWriter writer, Literal literal);
 
 	public abstract void writeIfAction(StreamWriter writer, IfAction ifAction, int tabCount);

@@ -111,7 +111,7 @@ public class Call : Bracket
 			{
 				context = meNode.getTypeName();
 			}
-			else if (this.node is BinaryOperator dotOp && dotOp.token.kind == Token.Kind.DotOperator)
+			else if (this.node is DotOperator dotOp)
 			{
 				context = dotOp.nodeA.getTypeName();
 			}

@@ -49,7 +49,7 @@ public class AllAction : KeyAction
 
 			mainCode.insertNode(
 				new Call(
-					new BinaryOperator(
+					new DotOperator(
 						Token.DotOperator,
 						allStructTypeName,
 						new Name(setup_NameToken)
@@ -105,7 +105,7 @@ public class AllAction : KeyAction
 			new BinaryOperator(
 				Token.LessThanOperator,
 				new Name(_entityType_NameToken),
-				new BinaryOperator(
+				new DotOperator(
 					Token.DotOperator,
 					allStructTypeName,
 					new Name(count_NameToken)
@@ -130,7 +130,7 @@ public class AllAction : KeyAction
 			new Assignment(
 				Token.EqualOperator,
 				new Bracket(
-					new BinaryOperator(
+					new DotOperator(
 						Token.DotOperator,
 						allStructTypeName,
 						new Name(list_NameToken)
@@ -154,7 +154,7 @@ public class AllAction : KeyAction
 			null,
 			new Assignment(
 				Token.EqualOperator,
-				new BinaryOperator(
+				new DotOperator(
 					Token.DotOperator,
 					new Name(_entityGroup_NameToken),
 					new Name(TypeDefine.entityCount_NameToken)
@@ -209,7 +209,7 @@ public class AllAction : KeyAction
 				null,
 				new Assignment(
 					Token.EqualOperator,
-					new BinaryOperator(
+					new DotOperator(
 						Token.DotOperator,
 						new Name(_entityGroup_NameToken),
 						new Name(paramTypeVarDef.nameToken)
@@ -472,9 +472,9 @@ public class AllAction : KeyAction
 				Token.EqualOperator,
 				new Name(list_NameToken),
 				new Call(
-					new BinaryOperator(
+					new DotOperator(
 						Token.DotOperator,
-						new BinaryOperator(
+						new DotOperator(
 							Token.DotOperator,
 							new TypeName(Token.C, null, null),
 							new TypeName(Token.C_Lib, null, null)
@@ -489,9 +489,9 @@ public class AllAction : KeyAction
 							Token.MultiplyOperator,
 							new Name(count_NameToken),
 							new Call(
-								new BinaryOperator(
+								new DotOperator(
 									Token.DotOperator,
-									new BinaryOperator(
+									new DotOperator(
 										Token.DotOperator,
 										new TypeName(Token.C, null, null),
 										new TypeName(Token.C_Lib, null, null)
@@ -548,12 +548,12 @@ public class AllAction : KeyAction
 			setupFuncCode.addNode(
 				new BinaryOperator(
 					Token.EqualOperator,
-					new BinaryOperator(
+					new DotOperator(
 						Token.DotOperator,
 						new Name(rowVarDef.nameToken),
 						new Name(TypeDefine.entityCount_NameToken)
 					),
-					new BinaryOperator(
+					new DotOperator(
 						Token.DotOperator,
 						entityTypeName,//new TypeName(entityTypeName.token, null, null),
 						new Name(TypeDefine.entityCount_NameToken)
@@ -578,12 +578,12 @@ public class AllAction : KeyAction
 				setupFuncCode.addNode(
 					new BinaryOperator(
 						Token.EqualOperator,
-						new BinaryOperator(
+						new DotOperator(
 							Token.DotOperator,
 							new Name(rowVarDef.nameToken),
 							new Name(aspectsNameToken)
 						),
-						new BinaryOperator(
+						new DotOperator(
 							Token.DotOperator,
 							entityTypeName,//new TypeName(entityTypeName.token, null, null),
 							new Name(entityVarToken)

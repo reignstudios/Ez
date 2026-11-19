@@ -1327,7 +1327,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	// ---
 
-	public override void writeUniaryOperator(StreamWriter writer, UnaryOperator uniOper, DefineContext context)
+	public override void writeUnaryOperator(StreamWriter writer, UnaryOperator uniOper, DefineContext context)
 	{
 		if (uniOper.funcDefine != null)
 		{
@@ -1340,13 +1340,9 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 	}
 
-	public override void writeOperator(StreamWriter writer, BinaryOperator oper, DefineContext context)
+	public override void writeBinaryOperator(StreamWriter writer, BinaryOperator oper, DefineContext context)
 	{
-		if (oper.token.kind == Token.Kind.DotOperator)
-		{
-			this.writeDotOperator(writer, oper, context);
-		}
-		else if (oper.funcDefine != null)
+		if (oper.funcDefine != null)
 		{
 			this.writeOperatorCall(writer, oper, context);
 		}
@@ -1385,7 +1381,12 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 	}
 
-	private void writeDotOperator(StreamWriter writer, BinaryOperator oper, DefineContext context, bool writeDot = false)
+	public override void writeDotOperator(StreamWriter writer, DotOperator oper, DefineContext context)
+	{
+		this.writeDotOperator(writer, oper, context, false);
+	}
+
+	private void writeDotOperator(StreamWriter writer, DotOperator oper, DefineContext context, bool writeDot)
 	{
 		if (!oper.nodeA.isTypeName())
 		{
@@ -1405,12 +1406,14 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				writer.Write('.'); // <----------------------------------------------------------------- HACK: Assume everything after a [] is NOT a pointer. TODO: Use "pointer depth" similar to the assingment to determine how dots should be written.
 				//this.writeDotSymbol(writer, nodeABracket, context);
 			}
-			else if (oper.nodeA is BinaryOperator nodeAOper)
+			else if (oper.nodeA is Parentheses nodeAParen)
 			{
-				if (nodeAOper.token.kind == Token.Kind.DotOperator)
-				{
-					this.writeDotOperator(writer, nodeAOper, context, true);
-				}
+				this.writeParentheses(writer, nodeAParen, context);
+				this.writeDotSymbol(writer, nodeAParen, context);
+			}
+			else if (oper.nodeA is DotOperator nodeADotOper)
+			{
+				this.writeDotOperator(writer, nodeADotOper, context, true);
 			}
 			else
 			{

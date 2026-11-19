@@ -259,6 +259,8 @@ public class EnumValueDefine : VarDefine
 	)
 	{ }
 
+	public override bool hasMemoryAddress() { return false; }
+
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		this.typeDefine = this.ownDefine as TypeDefine;

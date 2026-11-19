@@ -52,9 +52,9 @@ public class UseDefine : AttributedNode
 			if (ownDefine != null) define = this.resolveName(nameDefinition, ownDefine);
 			else define = this.resolveTopName(nameDefinition);
 		}
-		else if (node is BinaryOperator operDefinition)
+		else if (node is DotOperator dotDefinition)
 		{
-			define = this.resolveOperator(operDefinition, ownDefine);
+			define = this.resolveDotOperator(dotDefinition, ownDefine);
 		}
 		else
 		{
@@ -99,13 +99,8 @@ public class UseDefine : AttributedNode
 		throw new Compiler.Error($"Failed to resolve use statement '{name.token.toError()}': Was not found.");
 	}
 
-	private KeyDefine? resolveOperator(BinaryOperator oper, KeyDefine? ownDefine)
+	private KeyDefine? resolveDotOperator(DotOperator oper, KeyDefine? ownDefine)
 	{
-		if (oper.token.kind != Token.Kind.DotOperator)
-		{
-			throw new Compiler.Error("Failed to resolve statement operator: Invalid operator.");
-		}
-
 		var defineA = this.resolveDefinitionNode(oper.nodeA, ownDefine);
 		if (defineA == null) throw new Compiler.Error("Failed to resolve use statement operator: Node A not found.");
 

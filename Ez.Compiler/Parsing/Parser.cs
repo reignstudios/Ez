@@ -485,11 +485,16 @@ public struct Parser
 		node = this.tryParseBracketNode(ownModule, ownDefine, ownScope, node);
 		node = this.tryParseCallNode(ownModule, ownDefine, ownScope, node);
 
-		while (this.isTokenAnOperator())
+		while (this.token.kind == Token.Kind.DotOperator)
 		{
-			node = this.parseOperator(ownModule, ownDefine, ownScope, node);
+			node = this.parseDotOperator(ownModule, ownDefine, ownScope, node);
 			node = this.tryParseBracketNode(ownModule, ownDefine, ownScope, node);
 			node = this.tryParseCallNode(ownModule, ownDefine, ownScope, node);
+		}
+
+		while (this.isTokenABinaryOperator())
+		{
+			node = this.parseBinaryOperator(ownModule, ownDefine, ownScope, node);
 		}
 
 		return node;
@@ -632,14 +637,12 @@ public struct Parser
 
 	// ---
 
-	private bool isTokenAnOperator()
+	private bool isTokenABinaryOperator()
 	{
 		switch (this.token.kind)
 		{
 			case Token.Kind.AndKeyword:
 			case Token.Kind.OrKeyword:
-
-			case Token.Kind.DotOperator:
 
 			case Token.Kind.EqualOperator:
 
@@ -1237,7 +1240,7 @@ public struct Parser
 
 		while (this.token.kind == Token.Kind.DotOperator)
 		{
-			typeNode = this.parseTypeNodeOpeartor(typeNode);
+			typeNode = this.parseTypeDotOperator(typeNode);
 		}
 
 		return typeNode;
@@ -1444,20 +1447,27 @@ public struct Parser
 		return new UnaryOperator(operToken, node);
 	}
 
-	private BinaryOperator parseOperator(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node nodeA)
+	private DotOperator parseDotOperator(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node nodeA)
 	{
 		var operToken = this.token;
 
 		this.readNextToken();
 
-		var nodeB = (operToken.kind == Token.Kind.DotOperator) ?
-			this.parseSingleNode(ownModule, ownDefine, ownScope) :
-			this.parseNode(ownModule, ownDefine, ownScope);
+		var nodeB = this.parseSingleNode(ownModule, ownDefine, ownScope);
+		return new DotOperator(operToken, nodeA, nodeB);
+	}
 
+	private BinaryOperator parseBinaryOperator(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node nodeA)
+	{
+		var operToken = this.token;
+
+		this.readNextToken();
+
+		var nodeB = this.parseNode(ownModule, ownDefine, ownScope);
 		return new BinaryOperator(operToken, nodeA, nodeB);
 	}
 
-	private BinaryOperator parseTypeNodeOpeartor(Node nodeA)
+	private DotOperator parseTypeDotOperator(Node nodeA)
 	{
 		var operatorToken = this.token;
 		if (operatorToken.kind != Token.Kind.DotOperator)
@@ -1467,11 +1477,10 @@ public struct Parser
 
 		this.readNextToken();
 
-		//var nodeB = this.parseTypeName();
 		var nodeB = this.parseTypeName();
 		if (nodeB == null) throw new Compiler.Error($"Invalid statement after type node operator: {this.token.toError()}");
 
-		return new BinaryOperator(operatorToken, nodeA, nodeB);
+		return new DotOperator(operatorToken, nodeA, nodeB);
 	}
 
 	// ---
