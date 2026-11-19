@@ -275,6 +275,9 @@ public class CodeScope : Scope
 				// Skip function if name does not match.
 				if (!funcDefine.nameToken.isText(operToken)) continue;
 
+				// Unary operators have no parameters beyond `me`.
+				if (funcDefine.parameters != null && funcDefine.parameters.Length > 0) continue;
+
 				// Ensure function and call have matching parameters.
 				if (funcDefine.hasMatchingMeParameter(typeDef))
 				{

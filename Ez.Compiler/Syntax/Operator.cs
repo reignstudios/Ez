@@ -33,30 +33,58 @@ public class UniaryOperator : Node
 
 		if (isMathOp)
 		{
-			var nodeTypeDef = this.node.getTypeDefine();
-			if (nodeTypeDef == null) throw new Compiler.Error($"Failed to resolve operator: Node A has no type definition - {token.toError()}");
+			var nodeTypeDef = this.node.getTypeDefine()?.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
+			if (nodeTypeDef == null) throw new Compiler.Error($"Failed to resolve operator: Node has no type definition - {token.toError()}");
 
-			// Look for operator functions.
-			var nodeScope = nodeTypeDef.definition as CodeScope;
-			if (nodeScope != null)
+			if (!nodeTypeDef.isNumeric)
 			{
-				var operDefine = nodeScope.findUniaryOperatorFunDefine(this.token, nodeTypeDef);
-				if (operDefine == null) throw new Compiler.Error($"Failed to find operator function: Define is null - {token.toError()}");
-				if (operDefine is not FuncDefine) throw new Compiler.Error($"Failed to find operator function: Define isn't function - {token.toError()}");
+				// Look for operator functions.
+				var nodeScope = nodeTypeDef.definition as CodeScope;
+				if (nodeScope != null)
+				{
+					var operDefine = nodeScope.findUniaryOperatorFunDefine(this.token, nodeTypeDef);
+					if (operDefine == null) throw new Compiler.Error($"Failed to find operator function: Define is null - {token.toError()}");
+					if (operDefine is not FuncDefine) throw new Compiler.Error($"Failed to find operator function: Define isn't function - {token.toError()}");
 
-				this.funcDefine = operDefine;
-				ownModule!.addUsedFuncDefine(this.funcDefine);
+					this.funcDefine = operDefine;
+					ownModule!.addUsedFuncDefine(this.funcDefine);
+				}
 			}
 		}
 	}
 
-	// TODO: Get from Unary function definition if applicable.
-	public override TypeName? getTypeName() { return this.node.getTypeName(); }
-	public override TypeDefine? getTypeDefine() { return this.node.getTypeDefine(); }
+	public override TypeName? getTypeName()
+	{
+		if (this.funcDefine != null)
+		{
+			return this.funcDefine.getTypeName();
+		}
 
-	public override bool isTypeName() { return this.node.isTypeName(); }
-	public override bool hasMemoryAddress() { return this.node.hasMemoryAddress(); }
-	public override int getPointerDepth(DefineContext context, int depth) { return this.node.getPointerDepth(context, depth); }
+		return this.node.getTypeName();
+	}
+
+	public override TypeDefine? getTypeDefine()
+	{
+		if (this.funcDefine != null)
+		{
+			return this.funcDefine.getTypeDefine();
+		}
+
+		return this.node.getTypeDefine();
+	}
+
+	public override bool isTypeName() { return false; }
+	public override bool hasMemoryAddress() { return false; }
+
+	public override int getPointerDepth(DefineContext context, int depth)
+	{
+		if (this.funcDefine != null)
+		{
+			return this.funcDefine.getPointerDepth(context, depth);
+		}
+
+		return this.node.getPointerDepth(context, depth);
+	}
 }
 
 // ---
