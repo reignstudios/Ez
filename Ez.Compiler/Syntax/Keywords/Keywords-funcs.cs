@@ -469,7 +469,7 @@ public class FuncDefine : KeyDefine
 		if (this.ownDefine is not TypeDefine ownTypeDef) return false;
 
 		if (ownTypeDef.isNumeric && typeDef.isNumeric) return true; // NOTE: Special exception - We ALWAYS match Numeric types (regardless of Int or Num).
-		if (ownTypeDef != typeDef) return false;
+		if (!typeDef.isSameOrDerivedFrom(ownTypeDef)) return false;
 
 		return true; // Match!
 	}
@@ -484,7 +484,7 @@ public class FuncDefine : KeyDefine
 		if (paramTypeDef == null) throw new Compiler.Error($"Parameter TypeDefine is null: {param.nameToken.toText()}");
 
 		if (paramTypeDef.isNumeric && typeDef.isNumeric) return true; // NOTE: Special exception - We ALWAYS match Numeric types (regardless of Int or Num).
-		if (paramTypeDef != typeDef) return false;
+		if (!typeDef.isSameOrDerivedFrom(paramTypeDef)) return false;
 
 		return true; // Match!
 	}
@@ -543,8 +543,8 @@ public class FuncDefine : KeyDefine
 				// Special Exception: We allow `nil` to be passed to any nilable parameter.
 				if (paramTypeName!.isNilable() && argTypeName!.isNilable()) continue;
 
-				// Otherwise.. check if types match!
-				if (argTypeDef != paramTypeDef) return false;
+				// Otherwise.. check if types match (including base-type inheritance)!
+				if (!argTypeDef.isSameOrDerivedFrom(paramTypeDef)) return false;
 			}
 		}
 

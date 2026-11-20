@@ -47,17 +47,22 @@ public class UnaryOperator : Operator
 
 			if (!nodeTypeDef.isNumeric)
 			{
-				// Look for operator functions.
-				var nodeScope = nodeTypeDef.definition as CodeScope;
-				if (nodeScope != null)
+				// Look for operator functions on this type or its base types.
+				FuncDefine? operDefine = null;
+				var searchTypeDef = nodeTypeDef;
+				while (searchTypeDef != null && operDefine == null)
 				{
-					var operDefine = nodeScope.findUniaryOperatorFunDefine(this.token, nodeTypeDef);
-					if (operDefine == null) throw new Compiler.Error($"Failed to find operator function: Define is null - {token.toError()}");
-					if (operDefine is not FuncDefine) throw new Compiler.Error($"Failed to find operator function: Define isn't function - {token.toError()}");
-
-					this.funcDefine = operDefine;
-					ownModule!.addUsedFuncDefine(this.funcDefine);
+					if (searchTypeDef.definition is CodeScope nodeScope)
+					{
+						operDefine = nodeScope.findUniaryOperatorFunDefine(this.token, nodeTypeDef);
+					}
+					searchTypeDef = searchTypeDef.getBaseDefine();
 				}
+
+				if (operDefine == null) throw new Compiler.Error($"Failed to find operator function: Define is null - {token.toError()}");
+
+				this.funcDefine = operDefine;
+				ownModule!.addUsedFuncDefine(this.funcDefine);
 			}
 		}
 	}
@@ -217,17 +222,22 @@ public class BinaryOperator : Operator
 			}
 			else
 			{
-				// Look for operator functions.
-				var nodeAScope = nodeATypeDef.definition as CodeScope;
-				if (nodeAScope != null)
+				// Look for operator functions on this type or its base types.
+				FuncDefine? operDefine = null;
+				var searchTypeDef = nodeATypeDef;
+				while (searchTypeDef != null && operDefine == null)
 				{
-					var operDefine = nodeAScope.findOperatorFuncDefine(this.token, nodeATypeDef, nodeBTypeDef);
-					if (operDefine == null) throw new Compiler.Error($"Define is null - {token.toError()}");
-					if (operDefine is not FuncDefine) throw new Compiler.Error($"Define isn't function - {token.toError()}");
-
-					this.funcDefine = operDefine;
-					ownModule!.addUsedFuncDefine(this.funcDefine);
+					if (searchTypeDef.definition is CodeScope nodeAScope)
+					{
+						operDefine = nodeAScope.findOperatorFuncDefine(this.token, nodeATypeDef, nodeBTypeDef);
+					}
+					searchTypeDef = searchTypeDef.getBaseDefine();
 				}
+
+				if (operDefine == null) throw new Compiler.Error($"Define is null - {token.toError()}");
+
+				this.funcDefine = operDefine;
+				ownModule!.addUsedFuncDefine(this.funcDefine);
 			}
 		}
 		else

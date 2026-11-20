@@ -1,0 +1,68 @@
+object Animal
+{
+	var me.name Text
+	var me.age Num
+	
+	init(name Text, age Num)
+	{
+		me.name = name
+		me.age = age
+	}
+}
+
+object Person Animal
+{
+	var me.salary Num
+	
+	init(name Text, age Num, salary Num)
+	{
+		me.name = name
+		me.age = age
+		me.salary = salary
+	}
+	
+	func me.greet()
+	{
+		IO.print("---")
+		IO.write("Hello, I am %s.\n", me.name)
+		IO.write("I am %.0f years old.\n", me.age)
+		IO.write("I make $%.0fk a year.\n", me.salary)
+	}
+}
+
+object President Person
+{
+	var me.rating Int
+	var me.assistant Person!
+	
+	init(name Text, age Num, rating Int, assistant Person?)
+	{
+		me.name = name
+		me.age = age
+		me.salary = 500
+		me.rating = rating
+		me.assistant = assistant
+	}
+	
+	func me.meeting()
+	{
+		IO.print("Lets begin the meeting.")
+		
+		if me.assistant {
+			IO.write("This is my assistant, %s.\n", me.assistant.name)
+			IO.print("They are the best assistant. The very best.")
+		}
+	}
+}
+
+func main()
+{
+	var bob = Person("Bob", 39, 150.0)
+	var sue = Person("Sue", 27, 60.0)
+	bob.greet()
+	sue.greet()
+	
+	var jim = President("Jim", 78, 99, sue)
+	jim.greet()
+	jim.meeting()
+}

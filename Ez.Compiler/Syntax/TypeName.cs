@@ -300,6 +300,11 @@ public class TypeName : Name
 		return (this.typeMarks != null);
 	}
 
+	public bool hasPointerMarks()
+	{
+		return (this.typeMarks != null && this.typeMarks.marks != null && this.typeMarks.marks.Length > 0);
+	}
+
 	public bool isPointerWhenMember()
 	{
 		if (this.typeDefine == null) throw new Compiler.Error($"TypeName's TypeDefine is null: {this.token.toText()}");

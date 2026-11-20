@@ -9,7 +9,7 @@ object Box<T>
 	}
 }
 
-struct Data<I, T>
+struct Data<I,T>
 {
 	var me.index I
 	var me.value T

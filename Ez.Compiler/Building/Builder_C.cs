@@ -452,11 +452,20 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		writer.Write(" = ");
 
 		var assignNode = assignment.node;
+		var defineTypeName = this.resolveActiveTypeName(define.getTypeName());
+		var defineTypeDef = defineTypeName?.getTypeDefine();
+		var definePointerDepth = this.getResolvedPointerDepth(define, context);
+
+		if (context != DefineContext.Generic &&
+			defineTypeDef != null &&
+			this.writeUpcastNode(writer, assignNode, defineTypeDef, definePointerDepth))
+		{
+			return;
+		}
+
 		var assignTypeName = this.resolveActiveTypeName(assignNode.getTypeName());
 		if (assignTypeName != null && assignNode.hasMemoryAddress() && context != DefineContext.Generic)
 		{
-			var defineTypeName = this.resolveActiveTypeName(define.getTypeName());
-			var definePointerDepth = this.getResolvedPointerDepth(define, context);
 			var assignPointerDepth = this.getResolvedPointerDepth(assignNode, context);
 			this.writePointerMarks(writer, assignTypeName, assignPointerDepth, defineTypeName!, definePointerDepth);
 		}
@@ -657,36 +666,34 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	private void writeTypeDefineVars(StreamWriter writer, TypeDefine typeDef, CodeScope codeScope, int tabCount)
 	{
-		if (codeScope.varDefines == null) throw new Compiler.Error($"Failed to write TypeDefine variables: No variables");
+		var baseTypeName = typeDef.getBaseTypeName();
+		var typeBaseDefine = typeDef.getBaseDefine();
+		if (codeScope.varDefines == null && typeBaseDefine == null)
+		{
+			throw new Compiler.Error($"Failed to write TypeDefine variables: No variables");
+		}
 
 		writer.Write(" {");
 		
 		tabCount++;
 
-		// Write members of base type.
-		var typeBaseDefine = typeDef.getBaseDefine();
-		if (typeBaseDefine != null)
+		// Write inline base struct as first member.
+		if (typeBaseDefine != null && baseTypeName != null)
 		{
-			if (typeBaseDefine.definition is not CodeScope typeBaseScope)
-			{
-				throw new Compiler.Error($"Failed to write TypeDefine's base has no code");
-			}
-
-			if (typeBaseScope.varDefines != null)
-			{
-				foreach (var varDefine in typeBaseScope.varDefines)
-				{
-					if (varDefine.meToken == null) continue;
-					this.writeTypeDefineMemberVar(writer, varDefine, tabCount);
-				}
-			}
+			writer.WriteLine();
+			writeTabs(writer, tabCount);
+			this.writeTypeName(writer, baseTypeName, DefineContext.Generic);
+			writer.Write(" base;");
 		}
 
 		// Write members of type.
-		foreach (var varDefine in codeScope.varDefines)
+		if (codeScope.varDefines != null)
 		{
-			if (varDefine.meToken == null) continue;
-			this.writeTypeDefineMemberVar(writer, varDefine, tabCount);
+			foreach (var varDefine in codeScope.varDefines)
+			{
+				if (varDefine.meToken == null) continue;
+				this.writeTypeDefineMemberVar(writer, varDefine, tabCount);
+			}
 		}
 
 		writer.WriteLine();
@@ -760,11 +767,24 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 		if (funcDef.meToken != null && funcDef.ownDefine != null)
 		{
-			writer.Write("struct ");
-			this.writePath(writer, funcDef.ownDefine);
 			if (funcDef.ownDefine is TypeDefine funcOwnTypeDef)
 			{
+				var ownExternAttr = funcOwnTypeDef.getAttribute<ExternAttribute>();
+				if (ownExternAttr != null)
+				{
+					this.writeExtern(writer, ownExternAttr);
+				}
+				else
+				{
+					this.writeTypeStart(writer, funcOwnTypeDef);
+				}
+
 				if (funcOwnTypeDef.isPointerWhenPassed()) writer.Write('*');
+			}
+			else
+			{
+				writer.Write("struct ");
+				this.writePath(writer, funcDef.ownDefine);
 			}
 			writer.Write(" me");
 			wroteMe = true;
@@ -1225,9 +1245,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		var meNode = call.node.findMeNode();
 		if (meNode != null)
 		{
-			//hasMe = true;
-			//if (!meNode.isPointerArgument()) writer.Write('&');
-			this.writeNode(writer, meNode, DefineContext.Function);
+			this.writeMeArgument(writer, meNode, call.funcDefine);
 		}
 
 		// Func arguments.
@@ -1258,12 +1276,21 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				}
 				else
 				{
+					var paramTypeDef = paramTypeName.getTypeDefine();
+					var paramBracketDepth = paramTypeName.getPointerDepth(context, 0);
+
+					if (context != DefineContext.Generic &&
+						paramTypeDef != null &&
+						this.writeUpcastNode(writer, argument, paramTypeDef, paramBracketDepth))
+					{
+						continue;
+					}
+
 					// Otherwise, we write pointer marks, then node like normal.
 					var argTypeName = this.resolveActiveTypeName(argument.getTypeName());
 					if (argTypeName != null && argument.hasMemoryAddress() && context != DefineContext.Generic)
 					{
 						var argBracketDepth = this.getResolvedPointerDepth(argument, context);
-						var paramBracketDepth = paramTypeName.getPointerDepth(context, 0);
 						this.writePointerMarks(writer, argTypeName, argBracketDepth, paramTypeName!, paramBracketDepth);
 					}
 					this.writeNode(writer, argument, DefineContext.Function);
@@ -1272,6 +1299,64 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 		
 		writer.Write(')');
+	}
+
+	private void writeMeArgument(StreamWriter writer, Node meNode, FuncDefine funcDefine)
+	{
+		if (funcDefine.ownDefine is TypeDefine ownerTypeDef)
+		{
+			var expectedPtrDepth = ownerTypeDef.isPointerWhenPassed() ? 1 : 0;
+			if (this.writeUpcastNode(writer, meNode, ownerTypeDef, expectedPtrDepth))
+			{
+				return;
+			}
+		}
+
+		this.writeNode(writer, meNode, DefineContext.Function);
+	}
+
+	private bool writeUpcastNode(StreamWriter writer, Node expr, TypeDefine targetTypeDef, int targetPointerDepth)
+	{
+		var exprTypeName = this.resolveActiveTypeName(expr.getTypeName());
+		var exprTypeDef = exprTypeName?.getTypeDefine() ?? expr.getTypeDefine();
+		if (exprTypeDef == null || exprTypeDef.isNumeric || targetTypeDef.isNumeric) return false;
+
+		var baseDepth = exprTypeDef.getBaseDepth(targetTypeDef);
+		if (baseDepth <= 0) return false;
+
+		var exprPointerDepth = this.getResolvedPointerDepth(expr, DefineContext.Function);
+		if (targetPointerDepth > 1) return false;
+
+		if (targetPointerDepth == 1)
+		{
+			writer.Write('&');
+		}
+
+		if (exprPointerDepth > 1)
+		{
+			writer.Write('(');
+			for (int i = 1; i < exprPointerDepth; ++i) writer.Write('*');
+			this.writeNode(writer, expr, DefineContext.Function);
+			writer.Write(')');
+		}
+		else if (expr is UnaryOperator || expr is BinaryOperator)
+		{
+			writer.Write('(');
+			this.writeNode(writer, expr, DefineContext.Function);
+			writer.Write(')');
+		}
+		else
+		{
+			this.writeNode(writer, expr, DefineContext.Function);
+		}
+
+		writer.Write((exprPointerDepth >= 1) ? "->base" : ".base");
+		for (int d = 1; d < baseDepth; ++d)
+		{
+			writer.Write(".base");
+		}
+
+		return true;
 	}
 
 	private void writeUniaryOperatorCall(StreamWriter writer, UnaryOperator oper)
@@ -1285,7 +1370,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		writer.Write('(');
 
 		// Me argument (operator NodeA).
-		this.writeNode(writer, meNode, DefineContext.Function);
+		this.writeMeArgument(writer, meNode, oper.funcDefine);
 
 		writer.Write(')');
 	}
@@ -1302,22 +1387,29 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		writer.Write('(');
 
 		// Me argument (operator NodeA).
-		this.writeNode(writer, meNode, DefineContext.Function);
+		this.writeMeArgument(writer, meNode, oper.funcDefine);
 
 		writer.Write(", ");
 
 		// Func argument (operator NodeB).
 		var argument = oper.nodeB;
 		var parameter = oper.funcDefine.parameters[0];
+		var paramTypeName = this.resolveActiveTypeName(parameter.getTypeName());
+		var paramTypeDef = paramTypeName?.getTypeDefine();
+		var paramBracketDepth = parameter.getPointerDepth(context, 0);
 
-		var argTypeName = argument.getTypeName();
+		if (context != DefineContext.Generic &&
+			paramTypeDef != null &&
+			this.writeUpcastNode(writer, argument, paramTypeDef, paramBracketDepth))
+		{
+			writer.Write(')');
+			return;
+		}
+
+		var argTypeName = this.resolveActiveTypeName(argument.getTypeName());
 		if (argTypeName != null && argument.hasMemoryAddress() && context != DefineContext.Generic)
 		{
-			var argBracketDepth = argument.getPointerDepth(context, 0);
-
-			var paramTypeName = parameter.getTypeName();
-			var paramBracketDepth = parameter.getPointerDepth(context, 0);
-			
+			var argBracketDepth = this.getResolvedPointerDepth(argument, context);
 			this.writePointerMarks(writer, argTypeName, argBracketDepth, paramTypeName!, paramBracketDepth);
 		}
 		this.writeNode(writer, argument, DefineContext.Function);
@@ -1349,17 +1441,23 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		else
 		{
 			var isEqualOp = oper.token.kind == Token.Kind.EqualOperator;
+			var isCompareOp = oper.token.kind == Token.Kind.IsEqualOperator || oper.token.kind == Token.Kind.NotEqualOperator;
 
 			var nodeATypeName = this.resolveActiveTypeName(oper.nodeA.getTypeName());
 			var nodeBTypeName = this.resolveActiveTypeName(oper.nodeB.getTypeName());
+			var nodeATypeDef = nodeATypeName?.getTypeDefine();
+			var nodeBTypeDef = nodeBTypeName?.getTypeDefine();
 			var nodeAPointerDepth = this.getResolvedPointerDepth(oper.nodeA, context);
 			var nodeBPointerDepth = this.getResolvedPointerDepth(oper.nodeB, context);
 
-			if (nodeATypeName != null && oper.nodeA.hasMemoryAddress())
+			if (!isCompareOp || nodeBTypeDef == null || context == DefineContext.Generic || !this.writeUpcastNode(writer, oper.nodeA, nodeBTypeDef, nodeBPointerDepth))
 			{
-				this.writePointerMarks(writer, nodeATypeName!, nodeAPointerDepth, nodeBTypeName!, nodeBPointerDepth, !isEqualOp);
+				if (nodeATypeName != null && oper.nodeA.hasMemoryAddress())
+				{
+					this.writePointerMarks(writer, nodeATypeName!, nodeAPointerDepth, nodeBTypeName!, nodeBPointerDepth, !isEqualOp);
+				}
+				this.writeNode(writer, oper.nodeA, context);
 			}
-			this.writeNode(writer, oper.nodeA, context);
 
 			writer.Write(' ');
 			switch (oper.token.kind)
@@ -1373,11 +1471,14 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			}
 			writer.Write(' ');
 
-			if (nodeBTypeName != null && oper.nodeB.hasMemoryAddress() && context != DefineContext.Generic)
+			if ((!isEqualOp && !isCompareOp) || nodeATypeDef == null || context == DefineContext.Generic || !this.writeUpcastNode(writer, oper.nodeB, nodeATypeDef, nodeAPointerDepth))
 			{
-				this.writePointerMarks(writer, nodeBTypeName, nodeBPointerDepth, nodeATypeName!, nodeAPointerDepth, !isEqualOp);
+				if (nodeBTypeName != null && oper.nodeB.hasMemoryAddress() && context != DefineContext.Generic)
+				{
+					this.writePointerMarks(writer, nodeBTypeName, nodeBPointerDepth, nodeATypeName!, nodeAPointerDepth, !isEqualOp);
+				}
+				this.writeNode(writer, oper.nodeB, context);
 			}
-			this.writeNode(writer, oper.nodeB, context);
 		}
 	}
 
@@ -1423,6 +1524,22 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 		if (oper.nodeB is Name nodeBName && nodeBName is not TypeName)
 		{
+			if (!oper.nodeA.isTypeName() &&
+				nodeBName.define is VarDefine memberVar &&
+				memberVar.isMember() &&
+				memberVar.ownDefine is TypeDefine memberOwnerTypeDef)
+			{
+				var nodeATypeDef = this.resolveActiveTypeName(oper.nodeA.getTypeName())?.getTypeDefine() ?? oper.nodeA.getTypeDefine();
+				if (nodeATypeDef != null)
+				{
+					var baseDepth = nodeATypeDef.getBaseDepth(memberOwnerTypeDef);
+					for (int d = 0; d < baseDepth; ++d)
+					{
+						writer.Write("base.");
+					}
+				}
+			}
+
 			this.writeName(writer, nodeBName);
 			if (writeDot) this.writeDotSymbol(writer, nodeBName, context);
 		}
@@ -1526,6 +1643,21 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		if (returnAction.result != null)
 		{
 			writer.Write(' ');
+
+			if (returnAction.ownDefine is FuncDefine retFuncDef)
+			{
+				var retTypeName = this.resolveActiveTypeName(retFuncDef.getTypeName());
+				var retTypeDef = retTypeName?.getTypeDefine();
+				if (retTypeDef != null)
+				{
+					var retPtrDepth = retTypeName!.getPointerDepth(DefineContext.Function, 0);
+					if (this.writeUpcastNode(writer, returnAction.result, retTypeDef, retPtrDepth))
+					{
+						return;
+					}
+				}
+			}
+
 			this.writeNode(writer, returnAction.result, DefineContext.Function);
 		}
 	}

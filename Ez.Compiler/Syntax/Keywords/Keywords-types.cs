@@ -137,7 +137,15 @@ public class TypeDefine : KeyDefine
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
-		base.resolveStructure(ownModule, ownScope, context);
+		if (this.typeNode != null)
+		{
+			var baseResolveScope = (this.definition is CodeScope selfTypeScope) ? selfTypeScope : ownScope;
+			this.typeNode.resolveStructure(ownModule, baseResolveScope, null);
+			this.typeName = this.typeNode.getTypeName();
+			this.typeDefine = this.typeName!.getTypeDefine();
+		}
+
+		this.definition?.resolveStructure(ownModule, ownScope);
 
 		// Handle type aliases.
 		if (this.definition is Assignment assignDef)
@@ -147,6 +155,17 @@ public class TypeDefine : KeyDefine
 
 			//throw new Compiler.Error($"----> {this.assignTypeDefine.nameToken.toText()}");
 		}
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		if (this.typeNode != null)
+		{
+			var baseResolveScope = (this.definition is CodeScope selfTypeScope) ? selfTypeScope : ownScope;
+			this.typeNode.resolveStatements(ownModule, baseResolveScope, null, caller);
+		}
+
+		this.definition?.resolveStatements(ownModule, ownScope);
 	}
 
 	// ---
@@ -178,103 +197,113 @@ public class TypeDefine : KeyDefine
 	private void injectFreeFuncCode()
 	{
 		if (this.ownModule == null) return; // TODO: Throw error?
-		if (this.definition is not CodeScope codeDef) return; // TODO: Throw error?
+		if (this.definition is not CodeScope) return; // TODO: Throw error?
 
 		if (this.freeFuncDefine == null) return;
 		if (this.freeFuncDefine.definition is not CodeScope funcCodeDef) return;
 
-		if (codeDef.varDefines != null)
+		// Walk this type and any base types to add destructor calls for each owned heap member.
+		TypeDefine? currentType = this;
+		while (currentType != null)
 		{
-			// Add a destructor call for each owned member.
-			foreach (var varDef in codeDef.varDefines)
+			if (currentType.definition is CodeScope currentCodeDef && currentCodeDef.varDefines != null)
 			{
-				if (!varDef.isMember()) continue; // Skip globals.
-
-				if (varDef.isUnowned())
+				foreach (var varDef in currentCodeDef.varDefines)
 				{
-					continue; // TODO: Deref unowned members.
-				}
-				
-				if (varDef.isAspect())
-				{
-					continue; // TODO: Handle Aspect items removal.
-				}
+					if (!varDef.isMember()) continue; // Skip globals.
 
-				var varTypeDef = varDef.getTypeDefine();
-				if (varTypeDef == null) continue;
+					if (varDef.isUnowned())
+					{
+						continue; // TODO: Deref unowned members.
+					}
 
-				if (varTypeDef.isHeapType())
-				{
-					// Ez: `me.member._free()`
-					var memberFreeCall = new Call(
-						new DotOperator(
-							Token.DotOperator,
+					if (varDef.isAspect())
+					{
+						continue; // TODO: Handle Aspect items removal.
+					}
+
+					var varTypeName = varDef.getTypeName();
+					if (varTypeName != null && varTypeName.hasPointerMarks())
+					{
+						continue; // Skip raw C pointer buffers (e.g. `Light*`).
+					}
+
+					var varTypeDef = varDef.getTypeDefine();
+					if (varTypeDef == null) continue;
+
+					if (varTypeDef.isHeapType())
+					{
+						// Ez: `me.member._free()`
+						var memberFreeCall = new Call(
 							new DotOperator(
 								Token.DotOperator,
-								new Name(Token.MeKeyword),
-								new Name(varDef.nameToken)
-							),
-							new Name(_free_NameToken)
-						),
-						Token.OpenParameter,
-						Token.CloseParameter
-					);
-
-					if (!varDef.isOptional())
-					{
-						// Ez: `<memberFreeCall>`
-						funcCodeDef.addNode(memberFreeCall);
-					}
-					else
-					{
-						// Ez: `if me.member == nil { <memberFreeCall> }`
-						var memberFreeIfAction = new IfAction(
-							this.ownModule,
-							this.freeFuncDefine,
-							funcCodeDef,
-							Token.IfKeyword,
-							new BinaryOperator(
-								Token.NotEqualOperator,
 								new DotOperator(
 									Token.DotOperator,
 									new Name(Token.MeKeyword),
 									new Name(varDef.nameToken)
 								),
-								new Literal(Token.NoneLiteral)
+								new Name(_free_NameToken)
 							),
-							new LocalScope() {
-								openToken = Token.OpenBrace,
-								closeToken = Token.CloseBrace,
-								nodes = new Node[] { memberFreeCall }
-							}
+							Token.OpenParameter,
+							Token.CloseParameter
 						);
 
-						funcCodeDef.addNode(memberFreeIfAction);
-						//memberFreeIfAction.resolveStructure(this.ownModule, codeDef, null);
+						if (!varDef.isOptional())
+						{
+							// Ez: `<memberFreeCall>`
+							funcCodeDef.addNode(memberFreeCall);
+						}
+						else
+						{
+							// Ez: `if me.member != nil { <memberFreeCall> }`
+							var memberFreeIfAction = new IfAction(
+								this.ownModule,
+								this.freeFuncDefine,
+								funcCodeDef,
+								Token.IfKeyword,
+								new BinaryOperator(
+									Token.NotEqualOperator,
+									new DotOperator(
+										Token.DotOperator,
+										new Name(Token.MeKeyword),
+										new Name(varDef.nameToken)
+									),
+									new Literal(Token.NoneLiteral)
+								),
+								new LocalScope() {
+									openToken = Token.OpenBrace,
+									closeToken = Token.CloseBrace,
+									nodes = new Node[] { memberFreeCall }
+								}
+							);
+
+							funcCodeDef.addNode(memberFreeIfAction);
+						}
 					}
 				}
 			}
 
-			// At the end of function call allocator free.
+			currentType = currentType.getBaseDefine();
+		}
 
-			// Ez: `C.Lib.free(me)`
-			funcCodeDef.addNode(
-				new Call(
+		// At the end of function call allocator free.
+		// Ez: `C.Lib.free(me)`
+		funcCodeDef.addNode(
+			new Call(
+				new DotOperator(
+					Token.DotOperator,
 					new DotOperator(
 						Token.DotOperator,
-						new DotOperator(
-							Token.DotOperator,
-							new TypeName(Token.C, null, null),
-							new TypeName(Token.C_Lib, null, null)
-						),
-						new Name(Token.C_Lib_free)
+						new TypeName(Token.C, null, null),
+						new TypeName(Token.C_Lib, null, null)
 					),
-					Token.OpenParameter,
-					Token.CloseParameter,
-					new Node[] { new Name(Token.MeKeyword) }
-				)
-			);
-		}
+					new Name(Token.C_Lib_free)
+				),
+				Token.OpenParameter,
+				Token.CloseParameter,
+				new Node[] { new Name(Token.MeKeyword) }
+			)
+		);
 	}
 
 	// ---
@@ -326,7 +355,29 @@ public class TypeDefine : KeyDefine
 	//public override TypeDefine? getTypeDefine() { return this; } // Override NamedDefine's function to get this Type directly!
 	public override TypeName? getTypeName() { return (this.aliasTypeDefine != null) ? this.aliasTypeDefine.getTypeName() : this.name; }
 	public override TypeDefine? getTypeDefine() { return (this.aliasTypeDefine != null) ? this.aliasTypeDefine.getTypeDefine() : this; }
-	public TypeDefine? getBaseDefine() { return this.typeDefine; }
+	public TypeName? getBaseTypeName() { return this.typeName; }
+	public TypeDefine? getBaseDefine() { return this.typeDefine?.getTypeDefine(); }
+
+	public int getBaseDepth(TypeDefine? ancestor)
+	{
+		if (ancestor == null) return -1;
+
+		var target = ancestor.getTypeDefine() ?? ancestor;
+		var current = this.getTypeDefine() ?? this;
+		var depth = 0;
+
+		while (current != null)
+		{
+			if (current == target) return depth;
+			current = current.getBaseDefine();
+			depth++;
+		}
+
+		return -1;
+	}
+
+	public bool isDerivedFrom(TypeDefine? ancestor) { return this.getBaseDepth(ancestor) > 0; }
+	public bool isSameOrDerivedFrom(TypeDefine? ancestor) { return this.getBaseDepth(ancestor) >= 0; }
 	
 	// ---
 

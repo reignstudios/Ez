@@ -84,6 +84,19 @@ public class Module : KeyDefine
 		var usedTypeDefine = new UsedDefine<TypeDefine>(typeDefine, null);
 		this.usedTypeDefines = this.usedTypeDefines.Add(usedTypeDefine);
 
+		// Recursively add base type-define if present.
+		var baseTypeDef = typeDefine.getBaseDefine();
+		if (baseTypeDef != null && baseTypeDef is not GenericDefine)
+		{
+			var usedBaseType = this.addUsedTypeDefine(baseTypeDef);
+			var baseTypeName = typeDefine.getBaseTypeName();
+			if (usedBaseType != null && baseTypeName != null && baseTypeName.hasConcreteGenericArgs())
+			{
+				baseTypeDef.findOrAddGenerics(baseTypeName);
+				usedBaseType.findOrAddGenerics(baseTypeName);
+			}
+		}
+
 		// Recursively add all type-define's member types.
 		if (typeDefine.definition is CodeScope typeScope && typeScope.varDefines != null)
 		{
@@ -347,32 +360,27 @@ public class Module : KeyDefine
 				if (aScope == null) continue; // TODO: Report error.
 				if (bScope == null) continue; // TODO: Report error.
 
-				if (aScope.varDefines == null) continue;
-				if (bScope.varDefines == null) continue;
-
-				var bInA = aScope.varDefines.Find(v => varIsLocalOfType(a, v, bType));
-				var aInB = bScope.varDefines.Find(v => varIsLocalOfType(b, v, aType));
+				var bInA = aType.isDerivedFrom(bType) || (aScope.varDefines != null && aScope.varDefines.Find(v => varIsLocalOfType(a, v, bType)) != null);
+				var aInB = bType.isDerivedFrom(aType) || (bScope.varDefines != null && bScope.varDefines.Find(v => varIsLocalOfType(b, v, aType)) != null);
 
 				//printSortComparison(aType, bType, bInA, aInB);
 
-				if (bInA != null) // B in A
+				if (bInA && !aInB) // B in A
 				{
-					if (j > i) // Swap B is after A (j > i).
+					if (j > i) // Swap if B is after A (j > i).
 					{
 						this.usedTypeDefines[i] = b;
 						this.usedTypeDefines[j] = a;
-						//break;
 					}
 				}
-				//else if (aInB != null) // A in B
-				//{
-				//	if (j < i) // Swap if A is after B (j < i).
-				//	{
-				//		this.usedTypeDefines[i] = b;
-				//		this.usedTypeDefines[j] = a;
-				//		//break;
-				//	}
-				//}
+				else if (aInB && !bInA) // A in B
+				{
+					if (j < i) // Swap if A is after B (j < i).
+					{
+						this.usedTypeDefines[i] = b;
+						this.usedTypeDefines[j] = a;
+					}
+				}
 			}
 		}
 	}
