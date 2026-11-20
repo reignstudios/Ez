@@ -420,6 +420,7 @@ public struct Parser
 		else if (this.token.isText(Lexer.useKeyword)) this.token.kind = Token.Kind.UseKeyword;
 		else if (this.token.isText(Lexer.defKeyword)) this.token.kind = Token.Kind.DefKeyword;
 		else if (this.token.isText(Lexer.varKeyword)) this.token.kind = Token.Kind.VarKeyword;
+		else if (this.token.isText(Lexer.refKeyword)) this.token.kind = Token.Kind.RefKeyword;
 		else if (this.token.isText(Lexer.outKeyword)) this.token.kind = Token.Kind.OutKeyword;
 		else if (this.token.isText(Lexer.inKeyword)) this.token.kind = Token.Kind.InKeyword;
 
@@ -521,8 +522,11 @@ public struct Parser
 			case Token.Kind.IterKeyword: return this.parseFuncKeyword(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.UseKeyword: return this.parseUseKeyword(ownModule, ownDefine, ownScope);
-			case Token.Kind.DefKeyword: return this.parseDefKeyword(ownModule, ownDefine, ownScope); 
-			case Token.Kind.VarKeyword: return this.parseVarKeyword(ownModule, ownDefine, ownScope);
+			case Token.Kind.DefKeyword: return this.parseDefKeyword(ownModule, ownDefine, ownScope);
+			case Token.Kind.VarKeyword: //return this.parseVarKeyword(ownModule, ownDefine, ownScope);
+			case Token.Kind.RefKeyword: //return this.parseVarKeyword(ownModule, ownDefine, ownScope);
+			case Token.Kind.OutKeyword: return this.parseVarKeyword(ownModule, ownDefine, ownScope);
+			//case Token.Kind.InKeyword: return this.parseVarKeyword(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.IfKeyword: return this.parseIfAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.ElseKeyword: return this.parseElseAction(ownModule, ownDefine, ownScope);

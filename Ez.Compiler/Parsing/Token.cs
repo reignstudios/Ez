@@ -43,6 +43,7 @@ public struct Token
 		UseKeyword,
 		DefKeyword,
 		VarKeyword,
+		RefKeyword,
 		OutKeyword,
 		InKeyword,
 		
@@ -240,6 +241,7 @@ public struct Token
 	private static readonly Source source_UseKeyword = new Source(Lexer.useKeyword);
 	private static readonly Source source_DefKeyword = new Source(Lexer.defKeyword);
 	private static readonly Source source_VarKeyword = new Source(Lexer.varKeyword);
+	private static readonly Source source_RefKeyword = new Source(Lexer.refKeyword);
 	private static readonly Source source_OutKeyword = new Source(Lexer.outKeyword);
 	private static readonly Source source_InKeyword = new Source(Lexer.inKeyword);
 
@@ -383,6 +385,7 @@ public struct Token
 	public static Token UseKeyword => new Token(source_UseKeyword) { kind = Kind.UseKeyword, last = source_UseKeyword.text.Length, line = noLine };
 	public static Token DefKeyword => new Token(source_DefKeyword) { kind = Kind.DefKeyword, last = source_DefKeyword.text.Length, line = noLine };
 	public static Token VarKeyword => new Token(source_VarKeyword) { kind = Kind.VarKeyword, last = source_VarKeyword.text.Length, line = noLine };
+	public static Token RefKeyword => new Token(source_RefKeyword) { kind = Kind.RefKeyword, last = source_RefKeyword.text.Length, line = noLine };
 	public static Token OutKeyword => new Token(source_OutKeyword) { kind = Kind.OutKeyword, last = source_OutKeyword.text.Length, line = noLine };
 	public static Token InKeyword => new Token(source_InKeyword) { kind = Kind.InKeyword, last = source_InKeyword.text.Length, line = noLine };
 

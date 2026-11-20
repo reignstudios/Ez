@@ -32,6 +32,7 @@ public static class Lexer
 	public const string useKeyword = "use";
 	public const string defKeyword = "def";
 	public const string varKeyword = "var";
+	public const string refKeyword = "ref";
 	public const string outKeyword = "out";
 	public const string inKeyword = "in";
 

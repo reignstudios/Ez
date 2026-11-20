@@ -16,6 +16,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 	private UsedGenerics? activeGenerics;
 	private bool suppressGenericPathSuffix;
 
+	private const string baseName = "base";
+
 	public Builder_C(string cachePath, Module module) : base(cachePath, module)
 	{}
 
@@ -683,7 +685,9 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			writer.WriteLine();
 			writeTabs(writer, tabCount);
 			this.writeTypeName(writer, baseTypeName, DefineContext.Generic);
-			writer.Write(" base;");
+			writer.Write(' ');
+			writer.Write(baseName);
+			writer.Write(';');
 		}
 
 		// Write members of type.
@@ -1350,10 +1354,12 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			this.writeNode(writer, expr, DefineContext.Function);
 		}
 
-		writer.Write((exprPointerDepth >= 1) ? "->base" : ".base");
+		const string baseDot = "." + baseName;
+		const string basePtr = "->" + baseName;
+		writer.Write((exprPointerDepth >= 1) ? basePtr : baseDot);
 		for (int d = 1; d < baseDepth; ++d)
 		{
-			writer.Write(".base");
+			writer.Write(baseDot);
 		}
 
 		return true;
@@ -1535,7 +1541,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 					var baseDepth = nodeATypeDef.getBaseDepth(memberOwnerTypeDef);
 					for (int d = 0; d < baseDepth; ++d)
 					{
-						writer.Write("base.");
+						writer.Write(baseName);
+						writer.Write('.');
 					}
 				}
 			}
