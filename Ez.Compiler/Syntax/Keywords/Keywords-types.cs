@@ -38,9 +38,15 @@ public class TypeDefine : KeyDefine
 	public bool isNumeric;
 
 	internal FuncDefine? freeFuncDefine;
+	internal FuncDefine? copyFuncDefine;
+	internal bool usesMemberTake;
+	internal CopyAction[]? genericCopyActions;
+	internal TakeAction[]? genericTakeActions;
 	//internal FuncDefine? dropFuncDefine;
 
 	internal static readonly Token _free_NameToken = Token.Name("_free");
+	internal static readonly Token _copy_NameToken = Token.Name("_copy");
+	internal static readonly Token _clone_NameToken = Token.Name("_clone");
 	internal static readonly Token _drop_NameToken = Token.Name("_drop");
 
 	internal static readonly Token entityIndex_NameToken = Token.Name("entityIndex");
@@ -125,6 +131,11 @@ public class TypeDefine : KeyDefine
 		if (this.keyToken.kind == Token.Kind.ObjectKeyword || this.keyToken.kind == Token.Kind.EntityKeyword)
 		{
 			this.injectFreeFuncCode();
+		}
+
+		if (this.needsCopyFunc())
+		{
+			this.injectCopyFuncDefAndCode();
 		}
 
 		if (this.keyToken.kind == Token.Kind.EntityKeyword)
@@ -313,6 +324,276 @@ public class TypeDefine : KeyDefine
 		);
 	}
 
+	public TypeName makeSelfTypeName()
+	{
+		Generic[]? genericArgs = null;
+		if (this.genericDefines != null)
+		{
+			genericArgs = new Generic[this.genericDefines.Length];
+			for (int i = 0; i < this.genericDefines.Length; ++i)
+			{
+				var genParamName = new TypeName(this.genericDefines[i].nameToken, null, null);
+				genericArgs[i] = new Generic(genParamName);
+			}
+		}
+
+		return new TypeName(this.nameToken, genericArgs, null);
+	}
+
+	public bool hasOwnedCopyMembers()
+	{
+		TypeDefine? currentType = this;
+		while (currentType != null)
+		{
+			if (currentType.definition is CodeScope currentCodeDef && currentCodeDef.varDefines != null)
+			{
+				foreach (var varDef in currentCodeDef.varDefines)
+				{
+					if (!varDef.isMember() || !varDef.isVar()) continue;
+					if (varDef.isUnowned()) continue;
+
+					var varTypeName = varDef.getTypeName();
+					if (varTypeName == null || varTypeName.hasPointerMarks()) continue;
+
+					var varTypeDef = varDef.getTypeDefine();
+					if (varTypeDef == null) continue;
+
+					var actualVarTypeDef = varTypeDef.getTypeDefine() ?? varTypeDef;
+					if (actualVarTypeDef is GenericDefine) return true;
+					if (actualVarTypeDef.keyToken.kind == Token.Kind.ObjectKeyword &&
+						actualVarTypeDef.definition is CodeScope &&
+						!actualVarTypeDef.hasAttribute<ExternAttribute>())
+					{
+						return true;
+					}
+					if (actualVarTypeDef.keyToken.kind == Token.Kind.StructKeyword &&
+						actualVarTypeDef != this &&
+						actualVarTypeDef.hasOwnedCopyMembers())
+					{
+						return true;
+					}
+				}
+			}
+
+			currentType = currentType.getBaseDefine();
+		}
+
+		return false;
+	}
+
+	private bool needsCopyFunc()
+	{
+		if (this is GenericDefine) return false;
+		if (this.hasAttribute<ExternAttribute>()) return false;
+		if (this.definition is not CodeScope) return false;
+
+		if (this.keyToken.kind == Token.Kind.ObjectKeyword) return true;
+		if (this.keyToken.kind == Token.Kind.StructKeyword) return this.hasOwnedCopyMembers();
+
+		return false;
+	}
+
+	private void injectCopyFuncDefAndCode()
+	{
+		if (this.ownModule == null) return;
+		if (this.definition is not CodeScope codeDef) return;
+
+		var isObject = (this.keyToken.kind == Token.Kind.ObjectKeyword);
+		Token? returnKeyToken = isObject ? Token.OutKeyword : null;
+		var returnDefine = new ReturnDefine(
+			this.ownModule,
+			this,
+			codeDef,
+			returnKeyToken,
+			_copy_NameToken,
+			this.makeSelfTypeName()
+		);
+
+		this.copyFuncDefine = new FuncDefine(
+			this.ownModule,
+			this,
+			codeDef,
+			Token.FuncKeyword,
+			Token.MeKeyword,
+			_copy_NameToken,
+			null,
+			returnDefine,
+			null
+		);
+
+		var funcCodeDef = new CodeScope();
+		this.copyFuncDefine.setDefinition(funcCodeDef);
+		codeDef.addNode(this.copyFuncDefine);
+
+		if (isObject)
+		{
+			// Ez: `if me == nil { return nil }`
+			funcCodeDef.addNode(
+				new IfAction(
+					this.ownModule,
+					this.copyFuncDefine,
+					funcCodeDef,
+					Token.IfKeyword,
+					new BinaryOperator(
+						Token.IsEqualOperator,
+						new Name(Token.MeKeyword),
+						new Literal(Token.NoneLiteral)
+					),
+					new LocalScope()
+					{
+						openToken = Token.OpenBrace,
+						closeToken = Token.CloseBrace,
+						nodes = new Node[]
+						{
+							new ReturnAction(
+								this.ownModule,
+								this.copyFuncDefine,
+								funcCodeDef,
+								Token.ReturnKeyword,
+								new Literal(Token.NoneLiteral)
+							)
+						}
+					}
+				)
+			);
+
+			// Ez: `out _clone SelfType = C.Lib.malloc(C.Lib.sizeof(SelfType))`
+			var cloneVarDef = new VarDefine(
+				this.ownModule,
+				this.copyFuncDefine,
+				funcCodeDef,
+				Token.OutKeyword,
+				null,
+				_clone_NameToken,
+				this.makeSelfTypeName(),
+				null,
+				new Assignment(
+					Token.EqualOperator,
+					new Call(
+						new DotOperator(
+							Token.DotOperator,
+							new DotOperator(
+								Token.DotOperator,
+								new TypeName(Token.C, null, null),
+								new TypeName(Token.C_Lib, null, null)
+							),
+							new Name(Token.C_Lib_malloc)
+						),
+						Token.OpenParameter,
+						Token.CloseParameter,
+						new Node[]
+						{
+							new Call(
+								new DotOperator(
+									Token.DotOperator,
+									new DotOperator(
+										Token.DotOperator,
+										new TypeName(Token.C, null, null),
+										new TypeName(Token.C_Lib, null, null)
+									),
+									new Name(Token.C_sizeof)
+								),
+								Token.OpenParameter,
+								Token.CloseParameter,
+								new Node[] { this.makeSelfTypeName() }
+							)
+						}
+					)
+				)
+			)
+			{
+				isCompilerGenerated = true
+			};
+
+			funcCodeDef.addNode(cloneVarDef);
+		}
+		else
+		{
+			// Ez: `var _clone SelfType`
+			var cloneVarDef = new VarDefine(
+				this.ownModule,
+				this.copyFuncDefine,
+				funcCodeDef,
+				Token.VarKeyword,
+				null,
+				_clone_NameToken,
+				this.makeSelfTypeName(),
+				null,
+				null
+			)
+			{
+				isCompilerGenerated = true
+			};
+
+			funcCodeDef.addNode(cloneVarDef);
+		}
+
+		// Copy members from this type and any base types.
+		TypeDefine? currentType = this;
+		while (currentType != null)
+		{
+			if (currentType.definition is CodeScope currentCodeDef && currentCodeDef.varDefines != null)
+			{
+				foreach (var varDef in currentCodeDef.varDefines)
+				{
+					if (!varDef.isMember()) continue;
+
+					var varTypeName = varDef.getTypeName();
+					if (varTypeName == null) continue;
+
+					Node memberSourceExpr = new DotOperator(
+						Token.DotOperator,
+						new Name(Token.MeKeyword),
+						new Name(varDef.nameToken)
+					);
+
+					var shouldDeepCopy = varDef.isVar() &&
+						!varDef.isUnowned() &&
+						!varTypeName.hasPointerMarks();
+
+					if (shouldDeepCopy)
+					{
+						memberSourceExpr = new CopyAction(
+							this.ownModule,
+							this.copyFuncDefine,
+							funcCodeDef,
+							Token.CopyKeyword,
+							memberSourceExpr,
+							true
+						);
+					}
+
+					funcCodeDef.addNode(
+						new BinaryOperator(
+							Token.EqualOperator,
+							new DotOperator(
+								Token.DotOperator,
+								new Name(_clone_NameToken),
+								new Name(varDef.nameToken)
+							),
+							memberSourceExpr
+						)
+					);
+				}
+			}
+
+			currentType = currentType.getBaseDefine();
+		}
+
+		// Ez: `return _clone`
+		funcCodeDef.addNode(
+			new ReturnAction(
+				this.ownModule,
+				this.copyFuncDefine,
+				funcCodeDef,
+				Token.ReturnKeyword,
+				new Name(_clone_NameToken)
+			)
+		);
+
+		this.copyFuncDefine.resolveStructure(this.ownModule, codeDef, null);
+	}
+
 	// ---
 
 	private void injectEntityVars()
@@ -444,8 +725,113 @@ public class TypeDefine : KeyDefine
 					}
 				}
 			}
+
+			if (this.genericCopyActions != null)
+			{
+				foreach (var copyAction in this.genericCopyActions)
+				{
+					this.validateGenericCopyAction(copyAction, typeName);
+				}
+			}
+
+			if (this.genericTakeActions != null)
+			{
+				foreach (var takeAction in this.genericTakeActions)
+				{
+					this.validateGenericTakeAction(takeAction, typeName);
+				}
+			}
 		}
 		return usedGen;
+	}
+
+	internal void registerGenericCopyAction(CopyAction copyAction)
+	{
+		this.genericCopyActions = (this.genericCopyActions == null)
+			? [copyAction]
+			: this.genericCopyActions.Add(copyAction);
+
+		if (this.usedGenerics != null)
+		{
+			foreach (var usedGen in this.usedGenerics)
+			{
+				var contextTypeName = this.makeInstantiatedTypeName(usedGen);
+				this.validateGenericCopyAction(copyAction, contextTypeName);
+			}
+		}
+	}
+
+	internal void registerGenericTakeAction(TakeAction takeAction)
+	{
+		this.genericTakeActions = (this.genericTakeActions == null)
+			? [takeAction]
+			: this.genericTakeActions.Add(takeAction);
+
+		if (this.usedGenerics != null)
+		{
+			foreach (var usedGen in this.usedGenerics)
+			{
+				var contextTypeName = this.makeInstantiatedTypeName(usedGen);
+				this.validateGenericTakeAction(takeAction, contextTypeName);
+			}
+		}
+	}
+
+	private TypeName makeInstantiatedTypeName(UsedGenerics usedGen)
+	{
+		var args = new Generic[usedGen.typeNames.Length];
+		for (int i = 0; i < usedGen.typeNames.Length; ++i)
+		{
+			args[i] = new Generic(usedGen.typeNames[i]) { typeName = usedGen.typeNames[i] };
+		}
+
+		return new TypeName(this.nameToken, args, null)
+		{
+			define = this,
+			typeDefine = this,
+			usedGenerics = usedGen
+		};
+	}
+
+	private void validateGenericCopyAction(CopyAction copyAction, TypeName contextTypeName)
+	{
+		var subTypeName = copyAction.node.getTypeName()?.substituteGenerics(contextTypeName);
+		var subTypeDef = subTypeName?.getTypeDefine();
+		if (subTypeName != null && subTypeDef != null)
+		{
+			subTypeName.validateTypeMarks();
+			CopyAction.validateTargetType(subTypeName, subTypeDef, copyAction.isMemberCopy, copyAction.keyToken);
+
+			var actualSubTypeDef = subTypeDef.getTypeDefine() ?? subTypeDef;
+			if (!subTypeName.isUnowned() &&
+				!subTypeName.hasPointerMarks() &&
+				actualSubTypeDef.copyFuncDefine != null)
+			{
+				this.ownModule?.addUsedFuncDefine(actualSubTypeDef.copyFuncDefine);
+				if (actualSubTypeDef.copyFuncDefine.ownModule != this.ownModule)
+				{
+					actualSubTypeDef.copyFuncDefine.isUsedByOtherModules = true;
+				}
+			}
+		}
+	}
+
+	private void validateGenericTakeAction(TakeAction takeAction, TypeName contextTypeName)
+	{
+		var subTypeName = takeAction.node.getTypeName()?.substituteGenerics(contextTypeName);
+		var subTypeDef = subTypeName?.getTypeDefine();
+		if (subTypeName != null && subTypeDef != null)
+		{
+			subTypeName.validateTypeMarks();
+			TakeAction.validateFieldType(subTypeName, subTypeDef, takeAction.keyToken);
+
+			var actualSubTypeDef = subTypeDef.getTypeDefine() ?? subTypeDef;
+			if (actualSubTypeDef is not GenericDefine)
+			{
+				actualSubTypeDef.usesMemberTake = true;
+				this.ownModule?.addUsedTypeDefine(actualSubTypeDef);
+			}
+		}
 	}
 
 	public bool isHeapType()

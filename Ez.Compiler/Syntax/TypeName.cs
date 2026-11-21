@@ -311,6 +311,11 @@ public class TypeName : Name
 		return (this.typeMarks != null);
 	}
 
+	public bool hasQuestionMark()
+	{
+		return (this.typeMarks != null && this.typeMarks.optionToken?.kind == Token.Kind.QuestionMark);
+	}
+
 	public bool hasPointerMarks()
 	{
 		return (this.typeMarks != null && this.typeMarks.marks != null && this.typeMarks.marks.Length > 0);

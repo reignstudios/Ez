@@ -1,0 +1,25 @@
+object Node
+{
+	var me.val Int
+
+	init(val Int)
+	{
+		me.val = val
+	}
+}
+
+object Parent
+{
+	var me.child Node
+
+	init(val Int)
+	{
+		me.child = Node(val)
+	}
+}
+
+func main()
+{
+	var p = Parent(5)
+	out c = take p.child
+}

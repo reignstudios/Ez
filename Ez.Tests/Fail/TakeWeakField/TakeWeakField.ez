@@ -1,0 +1,19 @@
+object Node
+{
+	var me.val Int
+	var me.peer Node!
+
+	init(val Int)
+	{
+		me.val = val
+		me.peer = nil
+	}
+}
+
+func main()
+{
+	var a = Node(1)
+	var b = Node(2)
+	a.peer = b
+	out bad = take a.peer
+}

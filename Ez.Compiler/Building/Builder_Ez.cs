@@ -404,6 +404,22 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 	// ---
 
+	public override void writeCopyAction(StreamWriter writer, CopyAction copyAction, DefineContext context)
+	{
+		if (copyAction.node == null) throw new Compiler.Error("CopyAction's node is null");
+
+		writer.Write("copy ");
+		this.writeNode(writer, copyAction.node, DefineContext.Function);
+	}
+
+	public override void writeTakeAction(StreamWriter writer, TakeAction takeAction, DefineContext context)
+	{
+		if (takeAction.node == null) throw new Compiler.Error("TakeAction's node is null");
+
+		writer.Write("take ");
+		this.writeNode(writer, takeAction.node, DefineContext.Function);
+	}
+
 	public override void writeFreeAction(StreamWriter writer, FreeAction freeAction, int tabCount)
 	{
 		if (freeAction.node == null) throw new Compiler.Error("FreeAction's node is null");

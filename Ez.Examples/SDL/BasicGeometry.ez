@@ -67,7 +67,7 @@ var distance C.Float = 3
 # ---
 
 func loadShader(
-	device SDL.GPUDevice*,
+	ref device SDL.GPUDevice,
 	shaderFilename C.Char*,
 	samplerCount UInt32,
 	uniformBufferCount UInt32,
@@ -139,7 +139,7 @@ func loadShader(
 
 # ---
 
-func setupPlatform(context Context*, w Int, h Int, flags SDL.WindowFlags) Bool
+func setupPlatform(ref context Context, w Int, h Int, flags SDL.WindowFlags) Bool
 {
 	if SDL.initialize(SDL.init_video) == false {
 		SDL.log("Failed to initialize SDL: %s", SDL.getError())
@@ -167,7 +167,7 @@ func setupPlatform(context Context*, w Int, h Int, flags SDL.WindowFlags) Bool
 	return true
 }
 
-func cleanupPlatform(context Context*)
+func cleanupPlatform(ref context Context)
 {
 	SDL.releaseWindowFromGPUDevice(context.device, context.window)
 	SDL.destroyGPUDevice(context.device)
@@ -177,7 +177,7 @@ func cleanupPlatform(context Context*)
 
 # ---
 
-func setupGraphics(context Context*) Bool
+func setupGraphics(ref context Context) Bool
 {
 	# Create the shaders.
 	var vertexShader = loadShader(context.device, "PositionColorTransform.vert", 0, 1, 0, 0)
@@ -248,7 +248,7 @@ func setupGraphics(context Context*) Bool
 	return true
 }
 
-func cleanupGraphics(context Context*)
+func cleanupGraphics(ref context Context)
 {
 	SDL.releaseGPUGraphicsPipeline(context.device, fillPipeline)
 	SDL.releaseGPUTexture(context.device, depthTexture)
@@ -256,7 +256,7 @@ func cleanupGraphics(context Context*)
 
 # ---
 
-func setupGeometry(context Context*) Bool
+func setupGeometry(ref context Context) Bool
 {
 	viewPlanes = ViewPlanes(1, 100)
 	
@@ -379,7 +379,7 @@ func setupGeometry(context Context*) Bool
 	return true
 }
 
-func cleanupGeometry(context Context*)
+func cleanupGeometry(ref context Context)
 {
 	SDL.releaseGPUBuffer(context.device, vertexBuffer)
 	SDL.releaseGPUBuffer(context.device, indexBuffer)
@@ -387,7 +387,7 @@ func cleanupGeometry(context Context*)
 
 # ---
 
-func render(context Context*) Bool
+func render(ref context Context) Bool
 {
 	var commandBuffer = SDL.acquireGPUCommandBuffer(context.device)
 	if commandBuffer == nil {

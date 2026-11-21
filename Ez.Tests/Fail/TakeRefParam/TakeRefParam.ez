@@ -1,0 +1,20 @@
+object Node
+{
+	var me.val Int
+
+	init(val Int)
+	{
+		me.val = val
+	}
+}
+
+func badTake(ref paramNode Node) out Node
+{
+	return take paramNode
+}
+
+func main()
+{
+	var n = Node(1)
+	out m = badTake(n)
+}

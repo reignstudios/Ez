@@ -15,7 +15,7 @@ object Node
 	}
 }
 
-func merge(lower Node?, upper Node?) Node?
+func merge(in lower Node?, in upper Node?) out Node?
 {
 	if lower == nil { return upper }
 	if upper == nil { return lower }
@@ -32,7 +32,7 @@ func merge(lower Node?, upper Node?) Node?
 	}
 }
 
-func merge(lower Node?, equal Node?, upper Node?) Node?
+func merge(in lower Node?, in equal Node?, in upper Node?) out Node?
 {
 	return merge(merge(lower, equal), upper)
 }
@@ -44,7 +44,7 @@ struct SplitPair
 	var me.lower Node?
 	var me.upper Node?
 	
-	init(node Node?, value Int)
+	init(in node Node?, value Int)
 	{
 		if node == nil
 		{
@@ -74,7 +74,7 @@ struct SplitTrio
 	var me.equal Node?
 	var me.upper Node?
 	
-	init(node Node?, value Int)
+	init(in node Node?, value Int)
 	{
 		var p1 = SplitPair(node, value)
 		var p2 = SplitPair(p1.upper, value + 1)

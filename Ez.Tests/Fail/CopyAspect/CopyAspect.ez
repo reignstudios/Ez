@@ -1,0 +1,20 @@
+aspect Health
+{
+	var me.hp Int
+}
+
+entity Unit
+{
+	var me.health Health
+
+	init(hp Int)
+	{
+		me.health.hp = hp
+	}
+}
+
+func main()
+{
+	ref u = Unit(100)
+	var h = copy u.health
+}

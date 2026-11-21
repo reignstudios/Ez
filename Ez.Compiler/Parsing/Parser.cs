@@ -459,8 +459,8 @@ public struct Parser
 		else if (this.token.isText(Lexer.returnKeyword)) this.token.kind = Token.Kind.ReturnKeyword;
 		else if (this.token.isText(Lexer.yieldKeyword)) this.token.kind = Token.Kind.YieldKeyword;
 
-		//else if (this.token.isText(Lexer.copyKeyword)) this.token.kind = Token.Kind.CopyKeyword;
-		//else if (this.token.isText(Lexer.takeKeyword)) this.token.kind = Token.Kind.TakeKeyword;
+		else if (this.token.isText(Lexer.copyKeyword)) this.token.kind = Token.Kind.CopyKeyword;
+		else if (this.token.isText(Lexer.takeKeyword)) this.token.kind = Token.Kind.TakeKeyword;
 		//else if (this.token.isText(Lexer.swapKeyword)) this.token.kind = Token.Kind.SwapKeyword;
 		else if (this.token.isText(Lexer.freeKeyword)) this.token.kind = Token.Kind.FreeKeyword;
 
@@ -482,6 +482,18 @@ public struct Parser
 	#region Parsing
 	public Node parseNode(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
+		var node = this.parsePostfixNode(ownModule, ownDefine, ownScope);
+
+		while (this.isTokenABinaryOperator())
+		{
+			node = this.parseBinaryOperator(ownModule, ownDefine, ownScope, node);
+		}
+
+		return node;
+	}
+
+	private Node parsePostfixNode(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
 		var node = this.parseSingleNode(ownModule, ownDefine, ownScope);
 		node = this.tryParseBracketNode(ownModule, ownDefine, ownScope, node);
 		node = this.tryParseCallNode(ownModule, ownDefine, ownScope, node);
@@ -491,11 +503,6 @@ public struct Parser
 			node = this.parseDotOperator(ownModule, ownDefine, ownScope, node);
 			node = this.tryParseBracketNode(ownModule, ownDefine, ownScope, node);
 			node = this.tryParseCallNode(ownModule, ownDefine, ownScope, node);
-		}
-
-		while (this.isTokenABinaryOperator())
-		{
-			node = this.parseBinaryOperator(ownModule, ownDefine, ownScope, node);
 		}
 
 		return node;
@@ -538,8 +545,8 @@ public struct Parser
 			case Token.Kind.ReturnKeyword: return this.parseReturnAction(ownModule, ownDefine, ownScope);
 			//case Token.Kind.YieldKeyword: return this.parseYieldAction(ownModule, ownDefine, ownScope);
 
-			//case Token.Kind.CopyKeyword: return this.parseCopyAction(ownModule, ownDefine, ownScope);
-			//case Token.Kind.TakeKeyword: return this.parseTakeAction(ownModule, ownDefine, ownScope);
+			case Token.Kind.CopyKeyword: return this.parseCopyAction(ownModule, ownDefine, ownScope);
+			case Token.Kind.TakeKeyword: return this.parseTakeAction(ownModule, ownDefine, ownScope);
 			//case Token.Kind.SwapKeyword: return this.parseSwapAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.FreeKeyword: return this.parseFreeAction(ownModule, ownDefine, ownScope);
 
@@ -1444,6 +1451,24 @@ public struct Parser
 	}
 
 	// ---
+
+	private CopyAction parseCopyAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var keyToken = this.token;
+		this.readNextToken();
+
+		var node = this.parsePostfixNode(ownModule, ownDefine, ownScope);
+		return new CopyAction(ownModule, ownDefine, ownScope, keyToken, node);
+	}
+
+	private TakeAction parseTakeAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var keyToken = this.token;
+		this.readNextToken();
+
+		var node = this.parsePostfixNode(ownModule, ownDefine, ownScope);
+		return new TakeAction(ownModule, ownDefine, ownScope, keyToken, node);
+	}
 
 	private FreeAction parseFreeAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{

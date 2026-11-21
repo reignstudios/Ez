@@ -1,0 +1,21 @@
+object Node
+{
+	var me.val Int
+
+	init(val Int)
+	{
+		me.val = val
+	}
+}
+
+func consume(in item Node) out Node
+{
+	out moved = take item
+	out movedAgain = take item
+	return take movedAgain
+}
+
+func main()
+{
+	out result = consume(Node(5))
+}

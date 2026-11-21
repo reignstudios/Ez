@@ -1,0 +1,15 @@
+entity Ship
+{
+	var me.id Int
+
+	init(id Int)
+	{
+		me.id = id
+	}
+}
+
+func main()
+{
+	ref s = Ship(1)
+	ref s2 = copy s
+}

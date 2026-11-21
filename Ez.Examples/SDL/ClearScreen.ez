@@ -16,7 +16,7 @@ struct Context
 
 # ---
 
-func setup(context Context*, w Int, h Int, flags SDL.WindowFlags) Bool
+func setup(ref context Context, w Int, h Int, flags SDL.WindowFlags) Bool
 {
 	if SDL.initialize(SDL.init_video) == false {
 		SDL.log("Failed to initialize SDL: %s", SDL.getError())
@@ -44,7 +44,7 @@ func setup(context Context*, w Int, h Int, flags SDL.WindowFlags) Bool
 	return true
 }
 
-func cleanup(context Context*)
+func cleanup(ref context Context)
 {
 	SDL.releaseWindowFromGPUDevice(context.device, context.window)
 	SDL.destroyGPUDevice(context.device)
@@ -54,7 +54,7 @@ func cleanup(context Context*)
 
 # # ---
 
-func render(context Context*) Bool
+func render(ref context Context) Bool
 {
     var commandBuffer = SDL.acquireGPUCommandBuffer(context.device)
     if commandBuffer == nil {

@@ -87,6 +87,7 @@ public abstract class Node
 		{
 			if (keyDef.definition is EnumScope keyEnumScope) return keyEnumScope;
 			if (keyDef.definition is CodeScope keyCodeScope) return keyCodeScope;
+			if (keyDef.definition is Assignment keyDefAssign) return keyDefAssign.node.findScope();
 
 			throw new Compiler.Error("Failed to find node scope - KeyDefine's definition is not a Scope.");
 		}
@@ -102,6 +103,15 @@ public abstract class Node
 
 		if (this is DotOperator dotOper)
 		{
+			var dotTypeName = dotOper.getTypeName();
+			if (!dotOper.isTypeName() && dotTypeName != null)
+			{
+				var dotTypeDef = dotTypeName.getTypeDefine();
+				if (dotTypeDef != null && dotTypeDef is not GenericDefine)
+				{
+					return dotTypeDef.findScope();
+				}
+			}
 			return dotOper.nodeB.findScope();
 		}
 
@@ -121,6 +131,8 @@ public abstract class Node
 		if (this is Bracket bracket) { return bracket.node.findScope(); }
 		if (this is Parentheses paren) { return paren.node.findScope(); }
 		if (this is UnaryOperator uoper) { return uoper.node.findScope(); }
+		if (this is CopyAction copyAction) { return copyAction.node.findScope(); }
+		if (this is TakeAction takeAction) { return takeAction.node.findScope(); }
 
 		throw new Compiler.Error("Failed to find node scope.");
 	}

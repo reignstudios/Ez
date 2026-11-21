@@ -344,6 +344,15 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				}
 			}
 		}
+
+		// Write member-take helpers for any extern object types (e.g. `Text`).
+		foreach (var usedType in module.usedTypeDefines)
+		{
+			if (!usedType.define.usesMemberTake) continue;
+			if (!usedType.define.hasAttribute<ExternAttribute>()) continue;
+
+			this.writeMemberTakeHelper(writer, usedType.define);
+		}
 	}
 
 	private void writeModuleUsedFunctions(StreamWriter writer, Module module)
@@ -608,7 +617,45 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			this.writeTypeStart(writer, typeDefine);
 			this.writeTypeDefineVars(writer, typeDefine, codeScope, 0);
+
+			if (typeDefine.usesMemberTake)
+			{
+				this.writeMemberTakeHelper(writer, typeDefine);
+			}
 		}
+	}
+
+	private void writeMemberTakeHelper(StreamWriter writer, TypeDefine typeDefine)
+	{
+		void writeSlotPtrType()
+		{
+			var externAttr = typeDefine.getAttribute<ExternAttribute>();
+			if (externAttr != null)
+			{
+				this.writeExtern(writer, externAttr);
+			}
+			else
+			{
+				this.writeTypeStart(writer, typeDefine);
+			}
+			writer.Write('*');
+		}
+
+		writer.Write("static ");
+		writeSlotPtrType();
+		writer.Write(' ');
+		this.writePath(writer, typeDefine);
+		writer.Write("__take(");
+		writeSlotPtrType();
+		writer.WriteLine("* slot) {");
+		writeTabs(writer, 1);
+		writeSlotPtrType();
+		writer.WriteLine(" value = *slot;");
+		writeTabs(writer, 1);
+		writer.WriteLine("*slot = 0;");
+		writeTabs(writer, 1);
+		writer.WriteLine("return value;");
+		writer.WriteLine("}");
 	}
 
 	public override void writeTypeDefine(StreamWriter writer, TypeDefine typeDefine, int tabCount)
@@ -1534,6 +1581,16 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			{
 				this.writeDotOperator(writer, nodeADotOper, context, true);
 			}
+			else if (oper.nodeA is CopyAction nodeACopy)
+			{
+				this.writeCopyAction(writer, nodeACopy, context);
+				this.writeDotSymbol(writer, nodeACopy, context);
+			}
+			else if (oper.nodeA is TakeAction nodeATake)
+			{
+				this.writeTakeAction(writer, nodeATake, context);
+				this.writeDotSymbol(writer, nodeATake, context);
+			}
 			else
 			{
 				throw new Compiler.Error($"Failed to write DotOperator - {oper.token.toError()}");
@@ -1560,7 +1617,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			}
 
 			this.writeName(writer, nodeBName);
-			if (writeDot) this.writeDotSymbol(writer, nodeBName, context);
+			if (writeDot) this.writeDotSymbol(writer, oper, context);
 		}
 	}
 
@@ -1569,9 +1626,10 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		var nodeATypeName = this.resolveActiveTypeName(nodeA.getTypeName());
 		if (nodeATypeName == null) throw new Compiler.Error($"Node A has no TypeName.");
 
+		var leafNode = (nodeA is DotOperator dotA) ? dotA.nodeB : nodeA;
 		var nodeAIsPointer = this.isTypeNamePointer(nodeATypeName, context) ||
-			(nodeA is Name nodeAName && nodeAName.define is DataDefine nodeAData && nodeAData.isIndirectRef()) ||
-			(nodeA is Call nodeACall && nodeACall.funcDefine?.returnDefine != null && nodeACall.funcDefine.returnDefine.isIndirectRef(nodeATypeName));
+			(leafNode is Name nodeAName && nodeAName.define is DataDefine nodeAData && nodeAData.isIndirectRef()) ||
+			(leafNode is Call nodeACall && nodeACall.funcDefine?.returnDefine != null && nodeACall.funcDefine.returnDefine.isIndirectRef(nodeATypeName));
 		writer.Write(nodeAIsPointer ? "->" : '.');
 	}
 
@@ -1692,6 +1750,99 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 	}
 
 	// ---
+
+	public override void writeCopyAction(StreamWriter writer, CopyAction copyAction, DefineContext context)
+	{
+		if (copyAction.call != null)
+		{
+			this.writeCall(writer, copyAction.call, context);
+			return;
+		}
+
+		var resolvedTypeName = this.resolveActiveTypeName(copyAction.node.getTypeName());
+		var actualTypeDef = resolvedTypeName?.getTypeDefine();
+		if (actualTypeDef != null)
+		{
+			actualTypeDef = actualTypeDef.getTypeDefine() ?? actualTypeDef;
+		}
+
+		if (resolvedTypeName != null &&
+			!resolvedTypeName.isUnowned() &&
+			!resolvedTypeName.hasPointerMarks() &&
+			actualTypeDef != null &&
+			actualTypeDef.copyFuncDefine != null)
+		{
+			var copyFunc = actualTypeDef.copyFuncDefine;
+			if (actualTypeDef.isGeneric() && resolvedTypeName.genericArgs != null)
+			{
+				var calleeGenerics = resolvedTypeName.usedGenerics;
+				if (calleeGenerics == null)
+				{
+					var calleeTypeNames = new TypeName[resolvedTypeName.genericArgs.Length];
+					var calleeTypeDefs = new TypeDefine[resolvedTypeName.genericArgs.Length];
+					for (int i = 0; i < resolvedTypeName.genericArgs.Length; ++i)
+					{
+						var argName = this.resolveActiveTypeName(resolvedTypeName.genericArgs[i].typeName)!;
+						calleeTypeNames[i] = argName;
+						calleeTypeDefs[i] = argName.getTypeDefine()!;
+					}
+					calleeGenerics = new UsedGenerics(calleeTypeNames, calleeTypeDefs);
+				}
+
+				var prevTypeDef = this.activeGenericTypeDefine;
+				var prevGenerics = this.activeGenerics;
+				this.activeGenericTypeDefine = actualTypeDef;
+				this.activeGenerics = calleeGenerics;
+
+				this.writeCallFuncName(writer, copyFunc);
+
+				this.activeGenericTypeDefine = prevTypeDef;
+				this.activeGenerics = prevGenerics;
+			}
+			else
+			{
+				this.writeCallFuncName(writer, copyFunc);
+			}
+
+			writer.Write('(');
+			this.writeMeArgument(writer, copyAction.node, copyFunc);
+			writer.Write(')');
+			return;
+		}
+
+		if (copyAction.node is Name copyName &&
+			copyName.define is DataDefine copyData &&
+			copyData.isIndirectRef(resolvedTypeName))
+		{
+			writer.Write("(*");
+			this.writeNode(writer, copyAction.node, DefineContext.Function);
+			writer.Write(')');
+		}
+		else
+		{
+			this.writeNode(writer, copyAction.node, DefineContext.Function);
+		}
+	}
+
+	public override void writeTakeAction(StreamWriter writer, TakeAction takeAction, DefineContext context)
+	{
+		if (!takeAction.isNullingField)
+		{
+			this.writeNode(writer, takeAction.node, DefineContext.Function);
+			return;
+		}
+
+		var resolvedTypeName = this.resolveActiveTypeName(takeAction.node.getTypeName());
+		if (resolvedTypeName == null)
+		{
+			throw new Compiler.Error($"TakeAction's node has no TypeName: {takeAction.keyToken.toError()}");
+		}
+
+		this.writeMangledTypePath(writer, resolvedTypeName);
+		writer.Write("__take(&");
+		this.writeNode(writer, takeAction.node, DefineContext.Function);
+		writer.Write(')');
+	}
 
 	public override void writeFreeAction(StreamWriter writer, FreeAction freeAction, int tabCount)
 	{

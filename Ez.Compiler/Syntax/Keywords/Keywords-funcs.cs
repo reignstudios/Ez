@@ -482,6 +482,8 @@ public class FuncDefine : KeyDefine
 		this.returnDefine?.resolveStatements(ownModule, ownScope, null, caller);
 
 		base.resolveStatements(ownModule, ownScope, null, caller);
+
+		TakeAction.validateFunctionInvalidation(this);
 	}
 
 	// ---

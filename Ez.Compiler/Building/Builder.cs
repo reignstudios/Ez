@@ -178,6 +178,8 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		else if (node is BreakAction breakAction) this.writeBreakAction(writer, breakAction, tabCount);
 		else if (node is ReturnAction returnAction) this.writeReturnAction(writer, returnAction, tabCount);
 
+		else if (node is CopyAction copyAction) this.writeCopyAction(writer, copyAction, context);
+		else if (node is TakeAction takeAction) this.writeTakeAction(writer, takeAction, context);
 		else if (node is FreeAction freeAction) this.writeFreeAction(writer, freeAction, tabCount);
 
 		else throw new Compiler.Error($"Unhandled node type: {node.GetType().Name}");
@@ -253,5 +255,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 	public abstract void writeBreakAction(StreamWriter writer, BreakAction breakAction, int tabCount);
 	public abstract void writeReturnAction(StreamWriter writer, ReturnAction returnAction, int tabCount);
 
+	public abstract void writeCopyAction(StreamWriter writer, CopyAction copyAction, DefineContext context);
+	public abstract void writeTakeAction(StreamWriter writer, TakeAction takeAction, DefineContext context);
 	public abstract void writeFreeAction(StreamWriter writer, FreeAction freeAction, int tabCount);
 }

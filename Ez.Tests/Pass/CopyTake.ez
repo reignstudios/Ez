@@ -1,0 +1,257 @@
+enum Color
+{
+	red
+	blue
+}
+
+struct Vec2
+{
+	var me.x Int
+	var me.y Int
+
+	init(x Int, y Int)
+	{
+		me.x = x
+		me.y = y
+	}
+}
+
+object Tag
+{
+	var me.code Int
+
+	init(code Int)
+	{
+		me.code = code
+	}
+}
+
+struct HolderStruct
+{
+	var me.tag Tag
+	var me.scale Int
+
+	init(in tag Tag, scale Int)
+	{
+		me.tag = take tag
+		me.scale = scale
+	}
+}
+
+object BaseItem
+{
+	var me.baseVal Int
+	var me.tag Tag
+
+	init(baseVal Int, code Int)
+	{
+		me.baseVal = baseVal
+		me.tag = Tag(code)
+	}
+}
+
+object DerivedItem BaseItem
+{
+	var me.extraVal Int
+
+	init(baseVal Int, code Int, extraVal Int)
+	{
+		me.baseVal = baseVal
+		me.tag = Tag(code)
+		me.extraVal = extraVal
+	}
+}
+
+object TreeNode
+{
+	var me.value Int
+	var me.left TreeNode?
+	var me.right TreeNode?
+	var me.peer TreeNode!
+
+	init(value Int)
+	{
+		me.value = value
+		me.left = nil
+		me.right = nil
+		me.peer = nil
+	}
+}
+
+object Box<T>
+{
+	var me.value T
+
+	init(in value T)
+	{
+		me.value = take value
+	}
+}
+
+object OptionalSlot<T>
+{
+	var me.item T?
+
+	init(in item T?)
+	{
+		me.item = take item
+	}
+
+	func me.extract() out T?
+	{
+		return take me.item
+	}
+}
+
+entity DummyEntity
+{
+	var me.id Int
+
+	init(id Int)
+	{
+		me.id = id
+	}
+}
+
+func forwardNode(in incoming TreeNode) out TreeNode
+{
+	out staged = take incoming
+	staged.value = staged.value + 1
+	return take staged
+}
+
+func earlyOrReassign(in incoming Tag, early Bool) out Tag
+{
+	if early
+	{
+		return take incoming
+	}
+
+	out reusable = take incoming
+	out oldTag = take reusable
+	free oldTag
+	reusable = Tag(909)
+	return take reusable
+}
+
+func main()
+{
+	# 1. `take` on `in` param, `out` local, and optional `?` object fields
+	out root = forwardNode(TreeNode(9))
+	if root.value != 10 { C.Lib.exit(1) }
+
+	var sharedPeer = TreeNode(999)
+	root.peer = sharedPeer
+	root.left = TreeNode(20)
+	root.left.left = TreeNode(30)
+	root.right = TreeNode(40)
+
+	# 2. Deep `copy` of recursive object tree + shallow weak `!` field
+	out cloned = copy root
+	if cloned.value != 10 { C.Lib.exit(2) }
+	if cloned.left == nil { C.Lib.exit(3) }
+	if cloned.left.value != 20 { C.Lib.exit(4) }
+	if cloned.left.left == nil { C.Lib.exit(5) }
+	if cloned.left.left.value != 30 { C.Lib.exit(6) }
+	if cloned.right == nil { C.Lib.exit(7) }
+	if cloned.right.value != 40 { C.Lib.exit(8) }
+	if cloned.peer != sharedPeer { C.Lib.exit(9) }
+
+	# Mutating clone must not affect original (deep copy)
+	cloned.value = 111
+	cloned.left.value = 222
+	cloned.left.left.value = 333
+	if root.value != 10 { C.Lib.exit(10) }
+	if root.left.value != 20 { C.Lib.exit(11) }
+	if root.left.left.value != 30 { C.Lib.exit(12) }
+
+	# Mutating shared weak target must be visible through both weak references
+	sharedPeer.value = 777
+	if cloned.peer.value != 777 { C.Lib.exit(13) }
+
+	# Freeing clone must not free `sharedPeer` or `root`
+	free cloned
+	if sharedPeer.value != 777 { C.Lib.exit(14) }
+	if root.left.value != 20 { C.Lib.exit(15) }
+
+	# 3. `take` on optional `?` member field nulls out the field
+	out detachedLeft = take root.left
+	if root.left != nil { C.Lib.exit(16) }
+	if detachedLeft == nil { C.Lib.exit(17) }
+	if detachedLeft.value != 20 { C.Lib.exit(18) }
+	if detachedLeft.left.value != 30 { C.Lib.exit(19) }
+
+	# `copy` on nil optional object returns nil
+	out copyOfNil = copy root.left
+	if copyOfNil != nil { C.Lib.exit(20) }
+
+	free detachedLeft
+	free root
+	free sharedPeer
+
+	# 4. Derived object `copy` copies both base and derived owned members
+	var d1 = DerivedItem(5, 50, 500)
+	out d2 = copy d1
+	d2.baseVal = 6
+	d2.tag.code = 60
+	d2.extraVal = 600
+	if d1.baseVal != 5 { C.Lib.exit(21) }
+	if d1.tag.code != 50 { C.Lib.exit(22) }
+	if d1.extraVal != 500 { C.Lib.exit(23) }
+	if d2.baseVal != 6 { C.Lib.exit(24) }
+	if d2.tag.code != 60 { C.Lib.exit(25) }
+	if d2.extraVal != 600 { C.Lib.exit(26) }
+	free d1
+	free d2
+
+	# 5. Value type `copy` (enum, struct, indirect ref struct, struct with owned object)
+	var c1 = Color.blue
+	var c2 = copy c1
+	if c2 != Color.blue { C.Lib.exit(27) }
+
+	var v1 = Vec2(7, 8)
+	ref vRef = v1
+	var v2 = copy vRef
+	v2.x = 70
+	if v1.x != 7 { C.Lib.exit(28) }
+	if v2.x != 70 { C.Lib.exit(29) }
+	if v2.y != 8 { C.Lib.exit(30) }
+
+	var hs1 = HolderStruct(Tag(42), 3)
+	var hs2 = copy hs1
+	hs2.tag.code = 84
+	hs2.scale = 9
+	if hs1.tag.code != 42 { C.Lib.exit(31) }
+	if hs1.scale != 3 { C.Lib.exit(32) }
+	if hs2.tag.code != 84 { C.Lib.exit(33) }
+	free hs1.tag
+	free hs2.tag
+
+	# 6. Generic `Box<T>` deep copy and `OptionalSlot<T>` member `take`
+	var box1 = Box<Tag>(Tag(123))
+	out box2 = copy box1
+	box2.value.code = 456
+	if box1.value.code != 123 { C.Lib.exit(34) }
+	if box2.value.code != 456 { C.Lib.exit(35) }
+	free box1.value
+	free box1
+	free box2.value
+	free box2
+
+	var slot = OptionalSlot<Tag>(Tag(321))
+	out extracted = slot.extract()
+	if slot.item != nil { C.Lib.exit(36) }
+	if extracted == nil { C.Lib.exit(37) }
+	if extracted.code != 321 { C.Lib.exit(38) }
+	free extracted
+	free slot
+
+	# 7. Early-return `take` and re-assignment restoring invalidated `out` local
+	out keptEarly = earlyOrReassign(Tag(707), true)
+	if keptEarly.code != 707 { C.Lib.exit(39) }
+	free keptEarly
+
+	out replacedLate = earlyOrReassign(Tag(707), false)
+	if replacedLate.code != 909 { C.Lib.exit(40) }
+	free replacedLate
+}

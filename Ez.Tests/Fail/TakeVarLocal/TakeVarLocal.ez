@@ -1,0 +1,15 @@
+object Node
+{
+	var me.val Int
+
+	init(val Int)
+	{
+		me.val = val
+	}
+}
+
+func main()
+{
+	var localNode = Node(10)
+	out moved = take localNode
+}

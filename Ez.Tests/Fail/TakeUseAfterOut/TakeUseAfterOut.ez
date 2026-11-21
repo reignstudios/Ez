@@ -1,0 +1,16 @@
+object Node
+{
+	var me.val Int
+
+	init(val Int)
+	{
+		me.val = val
+	}
+}
+
+func main()
+{
+	out first = Node(10)
+	out second = take first
+	var leakedVal = first.val
+}

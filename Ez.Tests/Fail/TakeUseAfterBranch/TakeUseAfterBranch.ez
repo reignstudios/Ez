@@ -1,0 +1,29 @@
+object Node
+{
+	var me.val Int
+
+	init(val Int)
+	{
+		me.val = val
+	}
+}
+
+func sink(in n Node)
+{
+	free n
+}
+
+func testBranch(flag Bool)
+{
+	out item = Node(1)
+	if flag
+	{
+		sink(take item)
+	}
+	var x = item.val
+}
+
+func main()
+{
+	testBranch(true)
+}

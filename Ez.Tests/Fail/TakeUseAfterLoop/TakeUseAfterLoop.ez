@@ -1,0 +1,25 @@
+object Node
+{
+	var me.val Int
+
+	init(val Int)
+	{
+		me.val = val
+	}
+}
+
+func sink(in n Node)
+{
+	free n
+}
+
+func main()
+{
+	out item = Node(1)
+	var i = 0
+	for i < 2
+	{
+		sink(take item)
+		i = i + 1
+	}
+}
