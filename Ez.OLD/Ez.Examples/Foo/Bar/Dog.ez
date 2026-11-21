@@ -1,5 +1,0 @@
-object Dog
-{
-	var me.name Text
-	var me.age Years
-}

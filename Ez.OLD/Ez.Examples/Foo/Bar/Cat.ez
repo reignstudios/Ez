@@ -1,5 +1,0 @@
-
-object Cat
-{
-	var me.lives Count
-}

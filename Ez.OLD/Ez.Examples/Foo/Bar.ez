@@ -1,5 +1,0 @@
-use Ez.IO
-use Ez.Math
-
-func doBarThing() -> Int { return 123 }
-func doBazThing() -> Num { return 456 }
