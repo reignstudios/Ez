@@ -28,5 +28,13 @@ public class ReturnAction : KeyAction
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		this.result?.resolveStatements(ownModule, ownScope, null, caller);
+
+		if (this.result != null &&
+			this.ownDefine is FuncDefine funcDef &&
+			funcDef.isIndirectRefReturn() &&
+			!this.result.hasMemoryAddress())
+		{
+			throw new Compiler.Error($"`ref` return of a value type requires an addressable target: {this.keyToken.toError()}");
+		}
 	}
 }

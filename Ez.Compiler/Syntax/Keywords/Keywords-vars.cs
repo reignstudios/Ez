@@ -60,6 +60,8 @@ public abstract class DataDefine : NamedDefine
 
 	public override bool hasMemoryAddress() { return true; }
 
+	public virtual bool isIndirectRef() { return false; }
+
 	public bool isAspect()
 	{
 		if (this.typeDefine == null) throw new Compiler.Error("DataDefine must have typeDefine to check if Aspect.");
@@ -120,7 +122,7 @@ public class VarDefine : DataDefine
 		return !this.isDef();
 	}
 
-	public bool isIndirectRef()
+	public override bool isIndirectRef()
 	{
 		if (!this.isRef() || this.typeName == null) return false;
 		if (this.typeName.isPointerWhenPassed() || this.typeName.hasPointerMarks()) return false;
@@ -286,10 +288,16 @@ public class VarDefine : DataDefine
 
 public class Parameter : DataDefine
 {
+	public Token? keyToken;
+
+	public bool isRef() { return this.keyToken?.kind == Token.Kind.RefKeyword; }
+	public bool isIn() { return this.keyToken?.kind == Token.Kind.InKeyword; }
+
 	public Parameter(
 		Module? ownModule,
 		KeyDefine? ownDefine,
 		Scope? ownScope,
+		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
 		Node? typeNode,
@@ -305,7 +313,58 @@ public class Parameter : DataDefine
 		attributes,
 		assignment
 	)
-	{ }
+	{
+		this.keyToken = keyToken;
+	}
+
+	public override bool isIndirectRef()
+	{
+		if (!this.isRef() || this.typeName == null) return false;
+		if (this.typeName.isPointerWhenPassed() || this.typeName.hasPointerMarks()) return false;
+		return true;
+	}
+
+	public static bool isIndirectRefType(bool isRefModifier, TypeName? resolvedTypeName)
+	{
+		if (!isRefModifier || resolvedTypeName == null) return false;
+		if (resolvedTypeName.isPointerWhenPassed() || resolvedTypeName.hasPointerMarks()) return false;
+		return true;
+	}
+
+	public override int getPointerDepth(DefineContext context, int depth)
+	{
+		return base.getPointerDepth(context, depth) + (this.isIndirectRef() ? 1 : 0);
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{
+		base.resolveStructure(ownModule, ownScope, context);
+		validateParameterType(this, this.typeName, this.typeDefine);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		base.resolveStatements(ownModule, ownScope, context, caller);
+		validateParameterType(this, this.typeName, this.typeDefine);
+	}
+
+	internal static void validateParameterType(Parameter param, TypeName? resolvedTypeName, TypeDefine? resolvedTypeDef)
+	{
+		if (resolvedTypeName == null || resolvedTypeDef == null || resolvedTypeDef is GenericDefine) return;
+
+		var actualTypeDef = resolvedTypeDef.getTypeDefine() ?? resolvedTypeDef;
+
+		if (param.isRef() && resolvedTypeName.isUnowned())
+		{
+			throw new Compiler.Error($"`ref` parameter cannot be combined with weak `!` mark: {param.nameToken.toError()}");
+		}
+
+		if (param.isIn() &&
+			(resolvedTypeName.isUnowned() || resolvedTypeName.hasPointerMarks() || actualTypeDef.keyToken.kind != Token.Kind.ObjectKeyword))
+		{
+			throw new Compiler.Error($"`in` parameter can only be used with owned `object` types: {param.nameToken.toError()}");
+		}
+	}
 }
 
 // ---

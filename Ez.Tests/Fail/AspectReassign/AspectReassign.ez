@@ -1,0 +1,21 @@
+aspect Life
+{
+	var me.hp Int
+}
+
+entity Unit
+{
+	var me.life Life
+
+	init(hp Int)
+	{
+		me.life.hp = hp
+	}
+}
+
+func main()
+{
+	ref u1 = Unit(10)
+	ref u2 = Unit(20)
+	u1.life = u2.life
+}

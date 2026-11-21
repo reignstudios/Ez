@@ -46,6 +46,30 @@ entity UnitEntity
 	}
 }
 
+func addToInt(ref target Int, delta Int)
+{
+	target = target + delta
+}
+
+func movePoint(ref pt Point, dx Int, dy Int) ref Point
+{
+	pt.x = pt.x + dx
+	pt.y = pt.y + dy
+	return pt
+}
+
+func relabelNode(in item NodeItem, nextValue Int) out NodeItem
+{
+	item.value = nextValue
+	return item
+}
+
+func healAspect(h Health, amount Int) ref Health
+{
+	h.hp = h.hp + amount
+	return h
+}
+
 func main()
 {
 	# ref on primitive and struct
@@ -53,36 +77,41 @@ func main()
 	ref countRef = count
 	countRef = countRef + 5
 	if count != 15 { C.Lib.exit(1) }
+	addToInt(count, 7)
+	if count != 22 { C.Lib.exit(2) }
 
 	var pt = Point(3, 4)
 	ref ptRef = pt
 	ptRef.x = 20
-	if pt.x != 20 { C.Lib.exit(2) }
-	if ptRef.sum() != 24 { C.Lib.exit(3) }
+	if pt.x != 20 { C.Lib.exit(3) }
+	if ptRef.sum() != 24 { C.Lib.exit(4) }
+	ref movedPt = movePoint(pt, 2, 6)
+	if movedPt.sum() != 32 { C.Lib.exit(5) }
 
-	# out, ref, and weak (!) on object
-	out first = NodeItem(100)
+	# out, in, ref, and weak (!) on object
+	out first = relabelNode(NodeItem(100), 150)
 	var second = NodeItem(200)
 	ref firstRef = first
 	firstRef.peer = second
-	if first.peer.value != 200 { C.Lib.exit(4) }
+	if first.value != 150 { C.Lib.exit(6) }
+	if first.peer.value != 200 { C.Lib.exit(7) }
 
 	# ref and weak (!) on entity + aspect
 	ref u1 = UnitEntity(7, 50)
 	ref u2 = UnitEntity(9, 80)
 	u1.target = u2
 	var weakUnit UnitEntity! = u1
-	if weakUnit.target.tag != 9 { C.Lib.exit(5) }
+	if weakUnit.target.tag != 9 { C.Lib.exit(8) }
 
-	ref hpRef = UnitEntity.healthAspects[0]
-	hpRef.hp = hpRef.hp + 25
+	ref hpRef = healAspect(UnitEntity.healthAspects[0], 25)
+	if hpRef.hp != 75 { C.Lib.exit(9) }
 
 	var totalHp = 0
-	all h Health
+	all ref h Health
 	{
 		totalHp = totalHp + h.hp
 	}
-	if totalHp != 155 { C.Lib.exit(6) }
+	if totalHp != 155 { C.Lib.exit(10) }
 
 	free first
 	free second

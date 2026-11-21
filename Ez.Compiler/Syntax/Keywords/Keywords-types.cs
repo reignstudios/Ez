@@ -143,6 +143,13 @@ public class TypeDefine : KeyDefine
 			this.typeNode.resolveStructure(ownModule, baseResolveScope, null);
 			this.typeName = this.typeNode.getTypeName();
 			this.typeDefine = this.typeName!.getTypeDefine();
+
+			var baseActualType = this.typeDefine?.getTypeDefine();
+			if (baseActualType != null &&
+				(this.keyToken.kind == Token.Kind.AspectKeyword) != (baseActualType.keyToken.kind == Token.Kind.AspectKeyword))
+			{
+				throw new Compiler.Error($"`aspect` types cannot inherit from or serve as base for non-`aspect` types: {this.nameToken.toError()}");
+			}
 		}
 
 		this.definition?.resolveStructure(ownModule, ownScope);
@@ -183,6 +190,7 @@ public class TypeDefine : KeyDefine
 			Token.FuncKeyword,
 			Token.MeKeyword,
 			_free_NameToken,
+			null,
 			null, null, null
 		);
 
@@ -392,17 +400,48 @@ public class TypeDefine : KeyDefine
 	public UsedGenerics? findOrAddGenerics(TypeName typeName)
 	{
 		var usedGen = UsedGenerics.findOrAdd(ref this.usedGenerics, typeName);
-		if (usedGen != null && this.definition is CodeScope codeScope && codeScope.varDefines != null)
+		if (usedGen != null && this.definition is CodeScope codeScope)
 		{
-			foreach (var memberVar in codeScope.varDefines)
+			if (codeScope.varDefines != null)
 			{
-				if (!memberVar.isMember()) continue;
-				var subTypeName = memberVar.getTypeName()?.substituteGenerics(typeName);
-				var subTypeDef = subTypeName?.getTypeDefine();
-				if (subTypeName != null && subTypeDef != null)
+				foreach (var memberVar in codeScope.varDefines)
 				{
-					subTypeName.validateTypeMarks();
-					VarDefine.validateBindingType(memberVar, subTypeName, subTypeDef);
+					if (!memberVar.isMember()) continue;
+					var subTypeName = memberVar.getTypeName()?.substituteGenerics(typeName);
+					var subTypeDef = subTypeName?.getTypeDefine();
+					if (subTypeName != null && subTypeDef != null)
+					{
+						subTypeName.validateTypeMarks();
+						VarDefine.validateBindingType(memberVar, subTypeName, subTypeDef);
+					}
+				}
+			}
+
+			if (codeScope.funcDefines != null)
+			{
+				foreach (var funcDef in codeScope.funcDefines)
+				{
+					if (funcDef.parameters != null)
+					{
+						foreach (var param in funcDef.parameters)
+						{
+							var subParamTypeName = param.getTypeName()?.substituteGenerics(typeName);
+							var subParamTypeDef = subParamTypeName?.getTypeDefine();
+							if (subParamTypeName != null && subParamTypeDef != null)
+							{
+								subParamTypeName.validateTypeMarks();
+								Parameter.validateParameterType(param, subParamTypeName, subParamTypeDef);
+							}
+						}
+					}
+
+					var subRetTypeName = funcDef.getTypeName()?.substituteGenerics(typeName);
+					var subRetTypeDef = subRetTypeName?.getTypeDefine();
+					if (subRetTypeName != null && subRetTypeDef != null)
+					{
+						subRetTypeName.validateTypeMarks();
+						FuncDefine.validateReturnType(funcDef, subRetTypeName, subRetTypeDef);
+					}
 				}
 			}
 		}

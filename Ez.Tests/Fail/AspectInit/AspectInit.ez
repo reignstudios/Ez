@@ -1,0 +1,13 @@
+aspect Life
+{
+	var me.hp Int
+
+	init(hp Int)
+	{
+		me.hp = hp
+	}
+}
+
+func main()
+{
+}

@@ -32,6 +32,14 @@ public class AllAction : KeyAction
 		keyToken
 	)
 	{
+		foreach (var param in parameters)
+		{
+			if (param.isIn())
+			{
+				throw new Compiler.Error($"`in` modifier is not valid on `all` loop parameters: {param.nameToken.toError()}");
+			}
+		}
+
 		this.parameters = parameters;
 		this.definition = definition;
 		definition.owner = this;
@@ -438,6 +446,7 @@ public class AllAction : KeyAction
 				new TypeName(paramTypeName.token, null, ptrTypeMarks), // <---------------- TODO: use `param.typeName!.token` in `injectPostResolve` instead!
 				null, null
 			);
+			paramVarDef.isCompilerGenerated = true;
 
 			allStructCode.addNode(paramVarDef);
 		}
@@ -451,7 +460,7 @@ public class AllAction : KeyAction
 			null,
 			setup_NameToken,
 			new Parameter[] { },
-			null, null
+			null, null, null
 		);
 
 		var setupFuncCode = new CodeScope();

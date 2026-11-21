@@ -1,0 +1,12 @@
+aspect Life
+{
+	var me.hp Int
+}
+
+func bad(in l Life)
+{
+}
+
+func main()
+{
+}

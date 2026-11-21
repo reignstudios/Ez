@@ -3,9 +3,13 @@
 public class FuncDefine : KeyDefine
 {
 	public Parameter[]? parameters;
+	public Token? returnKeyToken;
 	//public Node? typeNode;
 
 	internal bool isUsedByOtherModules;
+
+	public bool isRefReturn() { return this.returnKeyToken?.kind == Token.Kind.RefKeyword; }
+	public bool isOutReturn() { return this.returnKeyToken?.kind == Token.Kind.OutKeyword; }
 
 	public FuncDefine(
 		Module? ownModule,
@@ -16,6 +20,7 @@ public class FuncDefine : KeyDefine
 		Token nameToken,
 		Parameter[]? parameters,
 		Attribute[]? attributes,
+		Token? returnKeyToken,
 		Node? typeNode
 	) : base(
 		ownModule,
@@ -29,7 +34,24 @@ public class FuncDefine : KeyDefine
 	)
 	{
 		this.parameters = parameters;
+		this.returnKeyToken = returnKeyToken;
 		//this.typeNode = typeNode;
+	}
+
+	public bool isIndirectRefReturn(TypeName? resolvedTypeName = null)
+	{
+		var checkTypeName = resolvedTypeName ?? this.typeName;
+		return Parameter.isIndirectRefType(this.isRefReturn(), checkTypeName);
+	}
+
+	public override bool hasMemoryAddress()
+	{
+		return this.isIndirectRefReturn();
+	}
+
+	public override int getPointerDepth(DefineContext context, int depth)
+	{
+		return base.getPointerDepth(context, depth) + (this.isIndirectRefReturn() ? 1 : 0);
 	}
 
 	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)
@@ -449,6 +471,7 @@ public class FuncDefine : KeyDefine
 		}
 
 		base.resolveStructure(ownModule, ownScope, null);
+		validateReturnType(this, this.typeName, this.typeDefine);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
@@ -462,6 +485,25 @@ public class FuncDefine : KeyDefine
 		}
 
 		base.resolveStatements(ownModule, ownScope, null, caller);
+		validateReturnType(this, this.typeName, this.typeDefine);
+	}
+
+	internal static void validateReturnType(FuncDefine funcDef, TypeName? resolvedTypeName, TypeDefine? resolvedTypeDef)
+	{
+		if (resolvedTypeName == null || resolvedTypeDef == null || resolvedTypeDef is GenericDefine) return;
+
+		var actualTypeDef = resolvedTypeDef.getTypeDefine() ?? resolvedTypeDef;
+
+		if (funcDef.isRefReturn() && resolvedTypeName.isUnowned())
+		{
+			throw new Compiler.Error($"`ref` return cannot be combined with weak `!` mark: {funcDef.nameToken.toError()}");
+		}
+
+		if (funcDef.isOutReturn() &&
+			(resolvedTypeName.isUnowned() || resolvedTypeName.hasPointerMarks() || actualTypeDef.keyToken.kind != Token.Kind.ObjectKeyword))
+		{
+			throw new Compiler.Error($"`out` return can only be used with owned `object` types: {funcDef.nameToken.toError()}");
+		}
 	}
 
 	// ---
@@ -535,6 +577,11 @@ public class FuncDefine : KeyDefine
 				var arg = call.arguments[i];
 				var argTypeDef = arg.getTypeDefine()!.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
 				if (argTypeDef == null) throw new Compiler.Error("Argument TypeDefine is null.");
+
+				if (Parameter.isIndirectRefType(param.isRef(), paramTypeName) && !arg.hasMemoryAddress())
+				{
+					return false;
+				}
 
 				// Special Exception: All all numeric types to pass to each-other.
 				if (paramTypeDef.isNumeric && argTypeDef.isNumeric) continue;

@@ -852,8 +852,38 @@ public struct Parser
 
 	// ---
 
+	private Token? tryParseParamKeyToken()
+	{
+		switch (this.token.kind)
+		{
+			case Token.Kind.RefKeyword:
+			case Token.Kind.InKeyword:
+				var keyToken = this.token;
+				this.readNextToken(true);
+				return keyToken;
+		}
+
+		return null;
+	}
+
+	private Token? tryParseReturnKeyToken()
+	{
+		switch (this.token.kind)
+		{
+			case Token.Kind.RefKeyword:
+			case Token.Kind.OutKeyword:
+				var keyToken = this.token;
+				this.readNextToken(true);
+				return keyToken;
+		}
+
+		return null;
+	}
+
 	private Parameter parseFuncParameter(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
+		var keyToken = this.tryParseParamKeyToken();
+
 		switch (this.token.kind)
 		{
 			case Token.Kind.LowerCaseWord:
@@ -871,7 +901,7 @@ public struct Parser
 		var typeNode = this.tryParseTypeNode();
 		var typeAttrs = this.tryParseAttributes();
 		var typeAssgn = this.tryParseAssignment(ownModule, ownDefine, ownScope);
-		var parameter = new Parameter(ownModule, ownDefine, ownScope, null, nameToken, typeNode, typeAttrs, typeAssgn);
+		var parameter = new Parameter(ownModule, ownDefine, ownScope, keyToken, null, nameToken, typeNode, typeAttrs, typeAssgn);
 
 		if (this.token.kind == Token.Kind.CommaOperator)
 		{
@@ -1006,13 +1036,24 @@ public struct Parser
 	private FuncDefine parseInitKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
+		if (ownDefine is TypeDefine ownTypeDef && ownTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
+		{
+			throw new Compiler.Error($"`aspect` types cannot define `init` constructors; aspects can only be defined inside `entity` types: {keyToken.toError()}");
+		}
+
 		this.readNextToken(true);
 
 		var nameToken = this.makeHiddenInvalidToken();
 		var parameters = this.parseFuncParameters(ownModule, ownDefine, ownScope);
 		var typeNode = this.makeHiddenTypeName(ownDefine);
 		var typeAttrs = this.tryParseAttributes();
-		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, parameters, typeAttrs, typeNode);
+		Token? returnKeyToken = null;
+		if (ownDefine is TypeDefine initOwnerType)
+		{
+			if (initOwnerType.keyToken.kind == Token.Kind.ObjectKeyword) returnKeyToken = Token.OutKeyword;
+			else if (initOwnerType.keyToken.kind == Token.Kind.EntityKeyword) returnKeyToken = Token.RefKeyword;
+		}
+		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, parameters, typeAttrs, returnKeyToken, typeNode);
 		var funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);
 		funcDefine.setDefinition(funcDefinition);
 
@@ -1057,9 +1098,14 @@ public struct Parser
 		//else this.readNextToken();
 
 		var parameters = this.parseFuncParameters(ownModule, ownDefine, ownScope);
+		var returnKeyToken = this.tryParseReturnKeyToken();
 		var typeNode = this.tryParseTypeNode();
+		if (returnKeyToken != null && typeNode == null)
+		{
+			throw new Compiler.Error($"Expected return type after `{returnKeyToken.Value}`: {this.token.toError()}");
+		}
 		var funcAttrs = this.tryParseAttributes();
-		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, parameters, funcAttrs, typeNode);
+		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, parameters, funcAttrs, returnKeyToken, typeNode);
 		var funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);
 		funcDefine.setDefinition(funcDefinition);
 

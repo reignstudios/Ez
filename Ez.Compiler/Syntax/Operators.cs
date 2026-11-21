@@ -98,7 +98,7 @@ public class UnaryOperator : Operator
 		}
 
 		var nodeDepth = this.node.getPointerDepth(context, depth);
-		if (this.node is Name uniName && uniName.define is VarDefine uniVar && uniVar.isIndirectRef())
+		if (this.node is Name uniName && uniName.define is DataDefine uniData && uniData.isIndirectRef())
 		{
 			return nodeDepth - 1;
 		}
@@ -247,11 +247,20 @@ public class BinaryOperator : Operator
 		}
 		else
 		{
-			if (this.token.kind == Token.Kind.EqualOperator &&
-				this.nodeA.findTail<Name>()?.define is VarDefine targetVar &&
-				targetVar.isDef())
+			if (this.token.kind == Token.Kind.EqualOperator)
 			{
-				throw new Compiler.Error($"Cannot assign to `def` constant: {this.token.toError()}");
+				if (this.nodeA.findTail<Name>()?.define is VarDefine targetVar)
+				{
+					if (targetVar.isDef())
+					{
+						throw new Compiler.Error($"Cannot assign to `def` constant: {this.token.toError()}");
+					}
+
+					if (this.token.line >= 0 && !targetVar.isCompilerGenerated && targetVar.isMember() && targetVar.isAspect())
+					{
+						throw new Compiler.Error($"Cannot overwrite an `entity`'s owned `aspect` member directly; mutate its fields instead: {this.token.toError()}");
+					}
+				}
 			}
 
 			// TODO: Check for condition operators (<, >, <=, >=, !=, ==) and assignment operator (=) are matching types.
@@ -289,7 +298,7 @@ public class BinaryOperator : Operator
 		}
 
 		var nodeADepth = this.nodeA.getPointerDepth(context, depth);
-		if (this.nodeA is Name nameA && nameA.define is VarDefine varA && varA.isIndirectRef())
+		if (this.nodeA is Name nameA && nameA.define is DataDefine dataA && dataA.isIndirectRef())
 		{
 			return nodeADepth - 1;
 		}

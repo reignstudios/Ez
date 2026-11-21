@@ -83,7 +83,24 @@ public class Call : Bracket
 		}
 
 		// Cache concrete return TypeName once after resolution.
-		this.genericReturnTypeName = this.funcDefine.getTypeName()?.substituteGenerics(this.getGenericContextTypeName());
+		var callGenericContext = this.getGenericContextTypeName();
+		this.genericReturnTypeName = this.funcDefine.getTypeName()?.substituteGenerics(callGenericContext);
+
+		if (this.arguments != null && this.funcDefine.parameters != null)
+		{
+			var count = System.Math.Min(this.arguments.Length, this.funcDefine.parameters.Length);
+			for (int i = 0; i < count; ++i)
+			{
+				var param = this.funcDefine.parameters[i];
+				if (!param.isRef()) continue;
+
+				var paramTypeName = param.getTypeName()?.substituteGenerics(callGenericContext);
+				if (Parameter.isIndirectRefType(true, paramTypeName) && !this.arguments[i].hasMemoryAddress())
+				{
+					throw new Compiler.Error($"`ref` parameter of a value type requires an addressable argument: {this.openToken.toError()}");
+				}
+			}
+		}
 	}
 
 	public TypeName? getGenericContextTypeName()
@@ -115,12 +132,19 @@ public class Call : Bracket
 		return context;
 	}
 
-	public override bool hasMemoryAddress() { return this.funcDefine!.hasMemoryAddress(); }
+	public override bool hasMemoryAddress()
+	{
+		if (this.genericReturnTypeName != null) return this.funcDefine!.isIndirectRefReturn(this.genericReturnTypeName);
+		return this.funcDefine!.hasMemoryAddress();
+	}
 	public override TypeName? getTypeName() { return this.genericReturnTypeName; }
 	public override TypeDefine? getTypeDefine() { return this.genericReturnTypeName?.getTypeDefine() ?? this.funcDefine!.getTypeDefine(); }
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
-		if (this.genericReturnTypeName != null) return this.genericReturnTypeName.getPointerDepth(context, depth);
+		if (this.genericReturnTypeName != null)
+		{
+			return this.genericReturnTypeName.getPointerDepth(context, depth) + (this.funcDefine!.isIndirectRefReturn(this.genericReturnTypeName) ? 1 : 0);
+		}
 		return this.funcDefine!.getPointerDepth(context, depth); // NOTE: Override Bracket's virutal to PREVENT depth decrement!
 	}
 }

@@ -171,6 +171,11 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		if (funcTypeName != null)
 		{
 			writer.Write(' ');
+			if (funcDef.returnKeyToken != null && funcDef.keyToken.kind != Token.Kind.InitKeyword)
+			{
+				this.writeToken(writer, funcDef.returnKeyToken.Value);
+				writer.Write(' ');
+			}
 			//writer.Write(": ");
 			this.writeTypeName(writer, funcTypeName, DefineContext.Function);
 		}
@@ -210,6 +215,11 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 	public override void writeParameter(StreamWriter writer, Parameter parameter)
 	{
+		if (parameter.keyToken != null)
+		{
+			this.writeToken(writer, parameter.keyToken.Value);
+			writer.Write(' ');
+		}
 		this.writeToken(writer, parameter.nameToken);
 
 		writer.Write(' ');
