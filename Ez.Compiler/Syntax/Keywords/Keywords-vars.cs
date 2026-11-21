@@ -324,9 +324,9 @@ public class VarDefine : DataDefine
 	}
 }
 
-public class Parameter : DataDefine
+public class ParamDefine : DataDefine
 {
-	public Parameter(
+	public ParamDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
 		Scope? ownScope,

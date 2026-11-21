@@ -162,7 +162,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 			for (int i = 0; i < funcDef.parameters.Length; ++i)
 			{
 				if (i != 0) writer.Write(", ");
-				this.writeParameter(writer, funcDef.parameters[i]);
+				this.writeParamDefine(writer, funcDef.parameters[i]);
 			}
 		}
 		writer.Write(')');
@@ -215,7 +215,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		}
 	}
 
-	public override void writeParameter(StreamWriter writer, Parameter parameter)
+	public override void writeParamDefine(StreamWriter writer, ParamDefine parameter)
 	{
 		if (parameter.hasKeyToken())
 		{
@@ -380,7 +380,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 		foreach (var param in allAction.parameters)
 		{
-			this.writeParameter(writer, param);
+			this.writeParamDefine(writer, param);
 		}
 
 		this.writeScope(writer, allAction.definition, DefineContext.Function, tabCount);

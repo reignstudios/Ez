@@ -132,7 +132,7 @@ public class Name : Node
 			var enumTypeDef = enumValueDefine.getTypeDefine();
 			if (enumTypeDef != null) ownModule.addUsedTypeDefine(enumTypeDef);
 		}
-		else if (this.define is Parameter parameter)
+		else if (this.define is ParamDefine parameter)
 		{
 			// SKIP: We do NOT need to add parameters to used defines.
 		}

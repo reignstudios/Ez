@@ -834,11 +834,11 @@ public struct Parser
 		return arguments;
 	}
 
-	private Parameter[] parseFuncParameters(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	private ParamDefine[] parseFuncParameters(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		this.readNextExpectedToken(Token.Kind.OpenParameter);
 
-		var parameters = new Parameter[0];
+		var parameters = new ParamDefine[0];
 		while (!this.isDone && this.token.kind != Token.Kind.CloseParameter)
 		{
 			var parameter = this.parseFuncParameter(ownModule, ownDefine, ownScope);
@@ -880,7 +880,7 @@ public struct Parser
 		return null;
 	}
 
-	private Parameter parseFuncParameter(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	private ParamDefine parseFuncParameter(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.tryParseParamKeyToken();
 
@@ -901,7 +901,7 @@ public struct Parser
 		var typeNode = this.tryParseTypeNode();
 		var typeAttrs = this.tryParseAttributes();
 		var typeAssgn = this.tryParseAssignment(ownModule, ownDefine, ownScope);
-		var parameter = new Parameter(ownModule, ownDefine, ownScope, keyToken, null, nameToken, typeNode, typeAttrs, typeAssgn);
+		var parameter = new ParamDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, typeNode, typeAttrs, typeAssgn);
 
 		if (this.token.kind == Token.Kind.CommaOperator)
 		{
@@ -1414,9 +1414,9 @@ public struct Parser
 		return allAction;
 	}
 
-	private Parameter[] parseAllParameters(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	private ParamDefine[] parseAllParameters(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
-		var parameters = new Parameter[0];
+		var parameters = new ParamDefine[0];
 		while (!this.isDone && this.token.kind != Token.Kind.OpenBrace)
 		{
 			var parameter = this.parseFuncParameter(ownModule, ownDefine, ownScope);

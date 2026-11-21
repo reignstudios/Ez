@@ -2,7 +2,7 @@
 
 public class AllAction : KeyAction
 {
-	public Parameter[] parameters;
+	public ParamDefine[] parameters;
 	public LocalScope definition;
 
 	private static int id; // Increments with each `all` action found.
@@ -23,7 +23,7 @@ public class AllAction : KeyAction
 		KeyDefine? ownDefine,
 		CodeScope? ownScope,
 		Token keyToken,
-		Parameter[] parameters,
+		ParamDefine[] parameters,
 		LocalScope definition
 	) : base(
 		ownModule,
@@ -459,7 +459,7 @@ public class AllAction : KeyAction
 			Token.FuncKeyword,
 			null,
 			setup_NameToken,
-			new Parameter[] { },
+			new ParamDefine[] { },
 			null,
 			null
 		);
@@ -666,7 +666,7 @@ public class AllAction : KeyAction
 		return entityDefs;
 	}
 
-	private static VarDefine? findMatchingEntityVarDef(Parameter parameter, TypeDefine entityDef)
+	private static VarDefine? findMatchingEntityVarDef(ParamDefine parameter, TypeDefine entityDef)
 	{
 		if (entityDef.definition is not CodeScope entityCode)
 		{
@@ -737,7 +737,7 @@ public class AllAction : KeyAction
 
 	// ---
 
-	private static bool isParamEntityOrAspect(Parameter param)
+	private static bool isParamEntityOrAspect(ParamDefine param)
 	{
 		var paramTypeDef = param.getTypeDefine()!;
 		switch (paramTypeDef.keyToken.kind)

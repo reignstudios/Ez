@@ -2,7 +2,7 @@
 
 public class FuncDefine : KeyDefine
 {
-	public Parameter[]? parameters;
+	public ParamDefine[]? parameters;
 	public ReturnDefine? returnDefine;
 
 	internal bool isUsedByOtherModules;
@@ -14,7 +14,7 @@ public class FuncDefine : KeyDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
-		Parameter[]? parameters,
+		ParamDefine[]? parameters,
 		ReturnDefine? returnDefine,
 		Attribute[]? attributes
 	) : base(

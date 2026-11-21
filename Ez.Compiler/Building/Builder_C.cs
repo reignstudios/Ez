@@ -809,7 +809,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			for (int i = 0; i < funcDef.parameters.Length; ++i)
 			{
 				if (i != 0 || wroteMe) writer.Write(", ");
-				this.writeParameter(writer, funcDef.parameters[i]);
+				this.writeParamDefine(writer, funcDef.parameters[i]);
 			}
 		}
 
@@ -992,7 +992,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 	}
 
-	public override void writeParameter(StreamWriter writer, Parameter parameter)
+	public override void writeParamDefine(StreamWriter writer, ParamDefine parameter)
 	{
 		var paramTypeName = this.resolveActiveTypeName(parameter.getTypeName());
 		if (paramTypeName == null) throw new Compiler.Error($"Parameter's TypeName is null: {parameter.nameToken.toError()}");
@@ -1067,7 +1067,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				this.writePath(writer, nameVarDefine);
 			}
 		}
-		else if (name.define is Parameter nameParamDefine)
+		else if (name.define is ParamDefine nameParamDefine)
 		{
 			writer.Write('_');
 			this.writeToken(writer, name.define.nameToken);

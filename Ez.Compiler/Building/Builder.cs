@@ -153,7 +153,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 
 		else if (node is UseDefine useDef) this.writeUseDefine(writer, useDef, tabCount);
 		else if (node is VarDefine varDef) this.writeVarDefine(writer, varDef, context, tabCount);
-		else if (node is Parameter param) this.writeParameter(writer, param);
+		else if (node is ParamDefine param) this.writeParamDefine(writer, param);
 
 		else if (node is Call call) this.writeCall(writer, call, context);
 		else if (node is Bracket bracket) this.writeBracket(writer, bracket);
@@ -231,7 +231,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 
 	public abstract void writeUseDefine(StreamWriter writer, UseDefine useDef, int tabCount);
 	public abstract void writeVarDefine(StreamWriter writer, VarDefine varDef, DefineContext context, int tabCount);
-	public abstract void writeParameter(StreamWriter writer, Parameter parameter);
+	public abstract void writeParamDefine(StreamWriter writer, ParamDefine parameter);
 
 	public abstract void writeCall(StreamWriter writer, Call call, DefineContext context);
 	//public abstract void writeBracket(StreamWriter writer, Bracket bracket);
