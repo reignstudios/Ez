@@ -1,0 +1,10 @@
+struct Vec2
+{
+	var me.x Num
+	var me.y Num
+}
+
+func main()
+{
+	var v Vec2! = nil
+}

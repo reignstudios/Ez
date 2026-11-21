@@ -97,7 +97,12 @@ public class UnaryOperator : Operator
 			return this.funcDefine.getPointerDepth(context, depth);
 		}
 
-		return this.node.getPointerDepth(context, depth);
+		var nodeDepth = this.node.getPointerDepth(context, depth);
+		if (this.node is Name uniName && uniName.define is VarDefine uniVar && uniVar.isIndirectRef())
+		{
+			return nodeDepth - 1;
+		}
+		return nodeDepth;
 	}
 }
 
@@ -242,6 +247,13 @@ public class BinaryOperator : Operator
 		}
 		else
 		{
+			if (this.token.kind == Token.Kind.EqualOperator &&
+				this.nodeA.findTail<Name>()?.define is VarDefine targetVar &&
+				targetVar.isDef())
+			{
+				throw new Compiler.Error($"Cannot assign to `def` constant: {this.token.toError()}");
+			}
+
 			// TODO: Check for condition operators (<, >, <=, >=, !=, ==) and assignment operator (=) are matching types.
 		}
 	}
@@ -276,6 +288,11 @@ public class BinaryOperator : Operator
 			return this.funcDefine.getPointerDepth(context, depth);
 		}
 
-		return this.nodeA.getPointerDepth(context, depth);
+		var nodeADepth = this.nodeA.getPointerDepth(context, depth);
+		if (this.nodeA is Name nameA && nameA.define is VarDefine varA && varA.isIndirectRef())
+		{
+			return nodeADepth - 1;
+		}
+		return nodeADepth;
 	}
 }

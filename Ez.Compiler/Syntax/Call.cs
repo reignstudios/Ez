@@ -61,18 +61,10 @@ public class Call : Bracket
 		}
 		else if (name.define is KeyDefine keyDefine)
 		{
-			this.funcDefine = keyDefine.findFuncDefine(this, true);
+			var targetKeyDefine = (keyDefine is TypeDefine td) ? (td.getTypeDefine() ?? td) : keyDefine;
+			this.funcDefine = targetKeyDefine.findFuncDefine(this, true);
 
 			if (ownModule != null) ownModule.addUsedFuncDefine(this.funcDefine); // XXX: Should this be moved to the bottom as a "catch all"?
-		}
-		else if (name.define is DefDefine defDefine && defDefine.isTypeAlias)
-		{
-			var aliasTypeDefine = defDefine.getTypeDefine();
-			if (aliasTypeDefine == null) throw new Compiler.Error($"Failed to get TypeDefine from type alias in Call: {defDefine.nameToken.toError()}");
-
-			this.funcDefine = aliasTypeDefine.findFuncDefine(this, true);
-
-			if (ownModule != null) ownModule.addUsedFuncDefine(this.funcDefine);
 		}
 		else
 		{

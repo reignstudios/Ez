@@ -1,0 +1,14 @@
+entity Ship
+{
+	var me.id Int
+
+	init(id Int)
+	{
+		me.id = id
+	}
+}
+
+func main()
+{
+	var s = Ship(1)
+}

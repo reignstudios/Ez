@@ -1,8 +1,10 @@
 def answer = 42
-def Score = Int
+def bonus Int = 8
+struct Score = Int
 
 struct Counter
 {
+	def step = 5
 	var me.total Score
 
 	init(start Score)
@@ -13,7 +15,8 @@ struct Counter
 
 func main()
 {
+	def localExtra = 10
 	var s Score = answer
-	var c = Counter(s + 8)
-	if c.total != 50 { C.Lib.exit(1) }
+	var c = Counter(s + bonus + Counter.step + localExtra)
+	if c.total != 65 { C.Lib.exit(1) }
 }

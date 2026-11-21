@@ -29,7 +29,7 @@ entity Spaceship
 
 entity Missile
 {
-	var me.ship Spaceship
+	var me.ship Spaceship!
 	var me.place Place2D
 	var me.motion Motion2D
 
@@ -68,10 +68,10 @@ func spaceship_system()
 	var i Int = 0
 	for i < Spaceship.entityCount
 	{
-		var ship Spaceship = Spaceship.entityArray[i]
-		var life = Spaceship.lifeAspects[i]
-		var place = Spaceship.placeAspects[i]
-		var motion = Spaceship.motionAspects[i]
+		ref ship Spaceship = Spaceship.entityArray[i]
+		ref life = Spaceship.lifeAspects[i]
+		ref place = Spaceship.placeAspects[i]
+		ref motion = Spaceship.motionAspects[i]
 
 		IO.write("Spaceship %s\n", ship.name)
 
@@ -99,9 +99,9 @@ func missile_system()
 	var i Int = 0
 	for i < Missile.entityCount
 	{
-		var missile Missile = Missile.entityArray[i]
-		var place = Missile.placeAspects[i]
-		var motion = Missile.motionAspects[i]
+		ref missile Missile = Missile.entityArray[i]
+		ref place = Missile.placeAspects[i]
+		ref motion = Missile.motionAspects[i]
 
 		IO.write("Missile of %s\n", missile.ship.name)
 
@@ -123,10 +123,10 @@ func main()
 	#AllLifePlace.setup()
 
 	# We can spawn entities after iteration setup.
-	var ship1 = Spaceship("XWing")
-	var ship2 = Spaceship("TieFighter")
-	var rocket = Missile(ship1)
-	var turret = Turret()
+	ref ship1 = Spaceship("XWing")
+	ref ship2 = Spaceship("TieFighter")
+	ref rocket = Missile(ship1)
+	ref turret = Turret()
 
 	#Spaceship.entityTest()
 

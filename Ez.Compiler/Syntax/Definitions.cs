@@ -47,7 +47,6 @@ public class CodeScope : Scope
 	public Module[]? modules; // [!]
 	public TypeDefine[]? typeDefines; // [!]
 	public FuncDefine[]? funcDefines; // [!]
-	public DefDefine[]? defDefines; // [!]
 	public VarDefine[]? varDefines; // [!]
 	public UseDefine[]? useDefines; // [!]
 
@@ -83,7 +82,6 @@ public class CodeScope : Scope
 		if (node is Module module) this.addModule(module);
 		else if (node is TypeDefine typeDef) this.addTypeDefine(typeDef);
 		else if (node is FuncDefine funcDef) this.addFuncDefine(funcDef);
-		else if (node is DefDefine defDef) this.addDefDefine(defDef);
 		else if (node is VarDefine varDef) this.addVarDefine(varDef);
 		else if (node is UseDefine useDef) this.addUseDefine(useDef);
 	}
@@ -91,7 +89,6 @@ public class CodeScope : Scope
 	private void addModule(Module module) { this.modules = (this.modules == null) ? [module] : this.modules.Add(module); }
 	private void addTypeDefine(TypeDefine typeDef) { this.typeDefines = (this.typeDefines == null) ? [typeDef] : this.typeDefines.Add(typeDef); }
 	private void addFuncDefine(FuncDefine funcDef) { this.funcDefines = (this.funcDefines == null) ? [funcDef] : this.funcDefines.Add(funcDef); }
-	private void addDefDefine(DefDefine defDef) { this.defDefines = (this.defDefines == null) ? [defDef] : this.defDefines.Add(defDef); }
 	private void addVarDefine(VarDefine varDef) { this.varDefines = (this.varDefines == null) ? [varDef] : this.varDefines.Add(varDef); }
 	private void addUseDefine(UseDefine useDef) { this.useDefines = (this.useDefines == null) ? [useDef] : this.useDefines.Add(useDef); }
 
@@ -189,18 +186,6 @@ public class CodeScope : Scope
 				if (typeDefine.nameToken.isText(typeName))
 				{
 					return typeDefine;
-				}
-			}
-		}
-
-		if (this.defDefines != null)
-		{
-			foreach (var defDefine in this.defDefines)
-			{
-				if (defDefine.isTypeAlias && defDefine.nameToken.isText(typeName))
-				{
-					var aliasTypeDef = defDefine.getTypeDefine();
-					if (aliasTypeDef != null) return aliasTypeDef;
 				}
 			}
 		}
@@ -363,18 +348,6 @@ public class CodeScope : Scope
 				if (funcDefine.hasMatchingParameters(caller))
 				{
 					return funcDefine;
-				}
-			}
-		}
-
-		// Defines
-		if (this.defDefines != null && isGlobal)
-		{
-			foreach (var defDefine in this.defDefines)
-			{
-				if (defDefine.nameToken.isText(nameToken))
-				{
-					return defDefine;
 				}
 			}
 		}

@@ -100,12 +100,16 @@ public class FuncDefine : KeyDefine
 		var meTypeName = this.getTypeName(); // NOTE: We depend on `init` overload to get TypeName here?
 		if (meTypeName == null) throw new Compiler.Error("Failed to inject init setup code: Type node is null.");
 
-		// Ez: `var me Type = C.Lib.malloc(C.Lib.sizeof(Type))`
+		var meKeyToken = (this.ownDefine?.keyToken.kind == Token.Kind.EntityKeyword)
+			? Token.RefKeyword
+			: Token.OutKeyword;
+
+		// Ez: `out/ref me Type = C.Lib.malloc(C.Lib.sizeof(Type))`
 		var meVarDef = new VarDefine(
 			this.ownModule,
 			this,
 			codeDef,
-			Token.VarKeyword,
+			meKeyToken,
 			null,
 			Token.MeKeyword,
 			meTypeName,//this.typeDefine!.typeName,

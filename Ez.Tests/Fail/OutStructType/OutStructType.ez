@@ -1,0 +1,16 @@
+struct Vec2
+{
+	var me.x Int
+	var me.y Int
+
+	init(x Int, y Int)
+	{
+		me.x = x
+		me.y = y
+	}
+}
+
+func main()
+{
+	out v = Vec2(1, 2)
+}

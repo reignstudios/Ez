@@ -1,0 +1,20 @@
+aspect Life
+{
+	var me.hp Int
+}
+
+entity Ship
+{
+	var me.life Life
+
+	init()
+	{
+		me.life.hp = 100
+	}
+}
+
+func main()
+{
+	ref s = Ship()
+	var l Life = Ship.lifeAspects[0]
+}

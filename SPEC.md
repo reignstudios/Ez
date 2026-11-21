@@ -28,7 +28,7 @@
 ## Variable & Field Bindings
 - **`def`**: Compile-time constant (`lowerCase`, inlined at use sites).
 - **`var`**: Owning binding (unless marked `!`). Allowed for locals, globals, and type fields (`var me.field`). Local owning `var` bindings cannot transfer ownership and **always** invoke destruction at every scope exit (end of block, `return`, `break`).
-- **`ref`**: Non-owning stack borrow. Zero runtime overhead (no Generation ID check). Valid **only** on the stack (never on type fields except `tuple`). Never transfers ownership and **never** auto-frees at scope exit.
+- **`ref`**: Non-owning stack borrow. Can be used with **all** types (including `struct`, `object`, `entity`, `aspect`, and `enum`). Zero runtime overhead (no Generation ID check). Valid **only** on the stack (never on type fields except `tuple`). Never transfers ownership and **never** auto-frees at scope exit.
 - **`out`**: Strict owning stack binding. Valid **only** on the stack (never on type fields except `tuple`). Can **only** be used with `object` types. Never auto-frees at scope exit; ownership must be explicitly transferred (`take`) or destroyed (`free`) before scope exit.
 
 ## Ownership Operations

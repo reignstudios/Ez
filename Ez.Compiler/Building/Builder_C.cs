@@ -126,8 +126,10 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeStatement(StreamWriter writer, Node node, DefineContext context, int tabCount)
 	{
-		if (node is not UseDefine &&
-			node is not DefDefine &&
+		var isDefConstant = (node is VarDefine varDef && varDef.isDef());
+
+		if (!isDefConstant && 
+			node is not UseDefine &&
 			node is not TypeDefine)
 		{
 			writer.WriteLine();
@@ -136,9 +138,9 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 		this.writeNode(writer, node, context, tabCount);
 
-		if (node is not Module &&
+		if (!isDefConstant &&
+			node is not Module &&
 			node is not UseDefine &&
-			node is not DefDefine &&
 			node is not TypeDefine &&
 			node is not FuncDefine &&
 			node is not BranchAction)
@@ -403,6 +405,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 		foreach (var usedType in module.usedTypeDefines)
 		{
+			if (usedType.define.ownModule != module) continue;
 			if (usedType.define.definition is CodeScope codeScope)
 			{
 				this.writeTypeDefineGlobalVars(writer, codeScope, 0);
@@ -419,6 +422,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		foreach (var varDefine in module.usedVarDefines)
 		{
 			if (varDefine.meToken != null) continue;
+			if (varDefine.isDef()) continue;
 			if (varDefine.ownModule == module) continue;
 			if (varDefine.hasAttribute<ExternAttribute>()) continue; // Skip externs.
 
@@ -719,6 +723,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		foreach (var varDefine in codeScope.varDefines)
 		{
 			if (varDefine.meToken != null) continue;
+			if (varDefine.isDef()) continue;
 
 			writer.WriteLine();
 			this.writeNode(writer, varDefine, DefineContext.Member, tabCount);
@@ -883,15 +888,6 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			}
 		}
 
-		// Add externs from used defs.
-		if (module.usedDefDefines != null)
-		{
-			foreach (var usedDef in module.usedDefDefines)
-			{
-				this.addModuleUseExterns(usedExterns, usedDef);
-			}
-		}
-
 		// Add externs from used vars.
 		if (module.usedVarDefines != null)
 		{
@@ -953,17 +949,15 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		//}
 	}
 
-	public override void writeDefDefine(StreamWriter writer, DefDefine defDef, DefineContext context, int tabCount)
-	{
-		// NOTE: Value constants are inlined at use sites and type aliases emit no C statement.
-	}
-
 	public override void writeVarDefine(StreamWriter writer, VarDefine varDef, DefineContext context, int tabCount)
 	{
+		if (varDef.isDef()) return;
+
 		var varTypeName = varDef.getTypeName();
 		if (varTypeName == null) throw new Compiler.Error($"VarDefine's TypeName is null: {varDef.nameToken.toError()}");
 
 		this.writeTypeName(writer, varTypeName, context);
+		if (varDef.isIndirectRef()) writer.Write('*');
 		writer.Write(' ');
 
 		if (varDef.nameToken.kind == Token.Kind.MeKeyword)
@@ -1045,28 +1039,20 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			}
 		}
 
-		if (name.define is DefDefine nameDefDefine)
+		if (name.define is VarDefine nameVarDefine)
 		{
-			if (nameDefDefine.isTypeAlias)
+			if (nameVarDefine.isDef())
 			{
-				var aliasTypeDef = nameDefDefine.getTypeDefine();
-				if (aliasTypeDef == null) throw new Compiler.Error($"DefDefine type alias's TypeDefine is null: {name.token.toError()}");
-
-				if (!nameOnly) this.writeTypeStart(writer, aliasTypeDef);
-				else this.writePath(writer, aliasTypeDef);
+				if (nameVarDefine.assignment != null)
+				{
+					this.writeNode(writer, nameVarDefine.assignment.node, DefineContext.Function);
+				}
+				else
+				{
+					throw new Compiler.Error($"Def constant has no assignment or extern: {name.token.toError()}");
+				}
 			}
-			else if (nameDefDefine.assignment != null)
-			{
-				this.writeNode(writer, nameDefDefine.assignment.node, DefineContext.Function);
-			}
-			else
-			{
-				throw new Compiler.Error($"DefDefine constant has no assignment or extern: {name.token.toError()}");
-			}
-		}
-		else if (name.define is VarDefine nameVarDefine)
-		{
-			if (!nameVarDefine.isGlobal())
+			else if (!nameVarDefine.isGlobal())
 			{
 				writer.Write('_');
 				this.writeToken(writer, name.define.nameToken);
@@ -1314,6 +1300,13 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			{
 				return;
 			}
+
+			var meTypeName = this.resolveActiveTypeName(meNode.getTypeName());
+			if (meTypeName != null && meNode.hasMemoryAddress())
+			{
+				var mePtrDepth = this.getResolvedPointerDepth(meNode, DefineContext.Function);
+				this.writePointerMarks(writer, meTypeName, mePtrDepth, meTypeName, expectedPtrDepth);
+			}
 		}
 
 		this.writeNode(writer, meNode, DefineContext.Function);
@@ -1434,7 +1427,16 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		else
 		{
 			this.writeToken(writer, uniOper.token);
-			this.writeNode(writer, uniOper.node, context);
+			if (uniOper.node is Name uniName && uniName.define is VarDefine uniVar && uniVar.isIndirectRef())
+			{
+				writer.Write("(*");
+				this.writeNode(writer, uniOper.node, context);
+				writer.Write(')');
+			}
+			else
+			{
+				this.writeNode(writer, uniOper.node, context);
+			}
 		}
 	}
 
@@ -1449,12 +1451,15 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			var isEqualOp = oper.token.kind == Token.Kind.EqualOperator;
 			var isCompareOp = oper.token.kind == Token.Kind.IsEqualOperator || oper.token.kind == Token.Kind.NotEqualOperator;
 
+			var nodeAIsIndirectRef = (oper.nodeA is Name nameA && nameA.define is VarDefine varA && varA.isIndirectRef());
+			var nodeBIsIndirectRef = (oper.nodeB is Name nameB && nameB.define is VarDefine varB && varB.isIndirectRef());
+
 			var nodeATypeName = this.resolveActiveTypeName(oper.nodeA.getTypeName());
 			var nodeBTypeName = this.resolveActiveTypeName(oper.nodeB.getTypeName());
 			var nodeATypeDef = nodeATypeName?.getTypeDefine();
 			var nodeBTypeDef = nodeBTypeName?.getTypeDefine();
-			var nodeAPointerDepth = this.getResolvedPointerDepth(oper.nodeA, context);
-			var nodeBPointerDepth = this.getResolvedPointerDepth(oper.nodeB, context);
+			var nodeAPointerDepth = this.getResolvedPointerDepth(oper.nodeA, context) - (nodeAIsIndirectRef ? 1 : 0);
+			var nodeBPointerDepth = this.getResolvedPointerDepth(oper.nodeB, context) - (nodeBIsIndirectRef ? 1 : 0);
 
 			if (!isCompareOp || nodeBTypeDef == null || context == DefineContext.Generic || !this.writeUpcastNode(writer, oper.nodeA, nodeBTypeDef, nodeBPointerDepth))
 			{
@@ -1462,6 +1467,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				{
 					this.writePointerMarks(writer, nodeATypeName!, nodeAPointerDepth, nodeBTypeName!, nodeBPointerDepth, !isEqualOp);
 				}
+				if (nodeAIsIndirectRef) writer.Write('*');
 				this.writeNode(writer, oper.nodeA, context);
 			}
 
@@ -1483,6 +1489,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				{
 					this.writePointerMarks(writer, nodeBTypeName, nodeBPointerDepth, nodeATypeName!, nodeAPointerDepth, !isEqualOp);
 				}
+				if (nodeBIsIndirectRef) writer.Write('*');
 				this.writeNode(writer, oper.nodeB, context);
 			}
 		}
@@ -1557,7 +1564,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		var nodeATypeName = this.resolveActiveTypeName(nodeA.getTypeName());
 		if (nodeATypeName == null) throw new Compiler.Error($"Node A has no TypeName.");
 
-		var nodeAIsPointer = this.isTypeNamePointer(nodeATypeName, context);
+		var nodeAIsPointer = this.isTypeNamePointer(nodeATypeName, context) ||
+			(nodeA is Name nodeAName && nodeAName.define is VarDefine nodeAVar && nodeAVar.isIndirectRef());
 		writer.Write(nodeAIsPointer ? "->" : '.');
 	}
 

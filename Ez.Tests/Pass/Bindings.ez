@@ -1,0 +1,89 @@
+struct Point
+{
+	var me.x Int
+	var me.y Int
+
+	init(x Int, y Int)
+	{
+		me.x = x
+		me.y = y
+	}
+
+	func me.sum() Int
+	{
+		return me.x + me.y
+	}
+}
+
+object NodeItem
+{
+	var me.value Int
+	var me.peer NodeItem!
+
+	init(value Int)
+	{
+		me.value = value
+		me.peer = nil
+	}
+}
+
+aspect Health
+{
+	var me.hp Int
+}
+
+entity UnitEntity
+{
+	var me.tag Int
+	var me.target UnitEntity!
+	var me.health Health
+
+	init(tag Int, hp Int)
+	{
+		me.tag = tag
+		me.target = nil
+		me.health.hp = hp
+	}
+}
+
+func main()
+{
+	# ref on primitive and struct
+	var count = 10
+	ref countRef = count
+	countRef = countRef + 5
+	if count != 15 { C.Lib.exit(1) }
+
+	var pt = Point(3, 4)
+	ref ptRef = pt
+	ptRef.x = 20
+	if pt.x != 20 { C.Lib.exit(2) }
+	if ptRef.sum() != 24 { C.Lib.exit(3) }
+
+	# out, ref, and weak (!) on object
+	out first = NodeItem(100)
+	var second = NodeItem(200)
+	ref firstRef = first
+	firstRef.peer = second
+	if first.peer.value != 200 { C.Lib.exit(4) }
+
+	# ref and weak (!) on entity + aspect
+	ref u1 = UnitEntity(7, 50)
+	ref u2 = UnitEntity(9, 80)
+	u1.target = u2
+	var weakUnit UnitEntity! = u1
+	if weakUnit.target.tag != 9 { C.Lib.exit(5) }
+
+	ref hpRef = UnitEntity.healthAspects[0]
+	hpRef.hp = hpRef.hp + 25
+
+	var totalHp = 0
+	all h Health
+	{
+		totalHp = totalHp + h.hp
+	}
+	if totalHp != 155 { C.Lib.exit(6) }
+
+	free first
+	free second
+}

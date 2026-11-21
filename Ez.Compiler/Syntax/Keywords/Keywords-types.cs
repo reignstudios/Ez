@@ -320,10 +320,12 @@ public class TypeDefine : KeyDefine
 		// Inject `entityIndex` as member variable.
 		codeDef.injectVarDefine(entityIndex_NameToken, indexTypeNameToken, null, this.ownModule, this, false);
 
-		// Inject `entityArray` and `entityCount` as global variables.
+		// Inject `global` ECS backing arrays (`entityArray` and `entityCount`).
 		var ptrMarks = new TypeMarks(null, [new TypeMark(Token.MultiplyOperator, null)]);
-		codeDef.injectVarDefine(entityArray_NameToken, this.nameToken, ptrMarks, this.ownModule, this, true);
-		codeDef.injectVarDefine(entityCount_NameToken, sizeTypeNameToken, null, this.ownModule, this, true);
+		var entityArrayVar = codeDef.injectVarDefine(entityArray_NameToken, this.nameToken, ptrMarks, this.ownModule, this, true);
+		entityArrayVar.isCompilerGenerated = true;
+		var entityCountVar = codeDef.injectVarDefine(entityCount_NameToken, sizeTypeNameToken, null, this.ownModule, this, true);
+		entityCountVar.isCompilerGenerated = true;
 	}
 
 	private void injectEntityAspectVars()
@@ -344,6 +346,7 @@ public class TypeDefine : KeyDefine
 
 				var aspectsVarName = Token.Name(varDef.getAspectsName());
 				var aspectsVarDef = codeDef.injectVarDefine(aspectsVarName, varTypeDef.nameToken, null, this.ownModule, this, true);
+				aspectsVarDef.isCompilerGenerated = true;
 				aspectsVarDef.resolveStructure(this.ownModule, codeDef, null);
 			}
 		}
@@ -384,11 +387,26 @@ public class TypeDefine : KeyDefine
 	public bool isGeneric() { return (this.genericDefines != null && this.genericDefines.Length > 0); }
 	public bool isAlias() { return this.definition is Assignment; }
 	public bool isEnum() { return (this.keyToken.kind == Token.Kind.EnumKeyword); }
-	public bool isAspect() { return this.nameToken.kind == Token.Kind.AspectKeyword; }
+	public bool isAspect() { return (this.keyToken.kind == Token.Kind.AspectKeyword); }
 
 	public UsedGenerics? findOrAddGenerics(TypeName typeName)
 	{
-		return UsedGenerics.findOrAdd(ref this.usedGenerics, typeName);
+		var usedGen = UsedGenerics.findOrAdd(ref this.usedGenerics, typeName);
+		if (usedGen != null && this.definition is CodeScope codeScope && codeScope.varDefines != null)
+		{
+			foreach (var memberVar in codeScope.varDefines)
+			{
+				if (!memberVar.isMember()) continue;
+				var subTypeName = memberVar.getTypeName()?.substituteGenerics(typeName);
+				var subTypeDef = subTypeName?.getTypeDefine();
+				if (subTypeName != null && subTypeDef != null)
+				{
+					subTypeName.validateTypeMarks();
+					VarDefine.validateBindingType(memberVar, subTypeName, subTypeDef);
+				}
+			}
+		}
+		return usedGen;
 	}
 
 	public bool isHeapType()

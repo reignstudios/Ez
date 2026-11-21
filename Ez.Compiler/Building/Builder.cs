@@ -152,7 +152,6 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		else if (node is FuncDefine funcDef) this.writeFuncDefine(writer, funcDef, tabCount);
 
 		else if (node is UseDefine useDef) this.writeUseDefine(writer, useDef, tabCount);
-		else if (node is DefDefine defDef) this.writeDefDefine(writer, defDef, context, tabCount);
 		else if (node is VarDefine varDef) this.writeVarDefine(writer, varDef, context, tabCount);
 		else if (node is Parameter param) this.writeParameter(writer, param);
 
@@ -231,7 +230,6 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 	public abstract void writeFuncDefine(StreamWriter writer, FuncDefine funcDef, int tabCount);
 
 	public abstract void writeUseDefine(StreamWriter writer, UseDefine useDef, int tabCount);
-	public abstract void writeDefDefine(StreamWriter writer, DefDefine defDef, DefineContext context, int tabCount);
 	public abstract void writeVarDefine(StreamWriter writer, VarDefine varDef, DefineContext context, int tabCount);
 	public abstract void writeParameter(StreamWriter writer, Parameter parameter);
 

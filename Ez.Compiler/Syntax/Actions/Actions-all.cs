@@ -47,11 +47,21 @@ public class AllAction : KeyAction
 			var allStructTypeName = allStruct.getTypeName();
 			if (allStructTypeName == null) throw new Compiler.Error($"Failed to inject All setup: TypeName is null - {allStruct.nameToken.toText()}");
 
+			Node targetTypeNode = allStructTypeName;
+			if (allStruct.ownModule != null && allStruct.ownModule != mainFunc.ownModule)
+			{
+				targetTypeNode = new DotOperator(
+					Token.DotOperator,
+					new TypeName(allStruct.ownModule.nameToken, null, null),
+					allStructTypeName
+				);
+			}
+
 			mainCode.insertNode(
 				new Call(
 					new DotOperator(
 						Token.DotOperator,
-						allStructTypeName,
+						targetTypeNode,
 						new Name(setup_NameToken)
 					),
 					Token.OpenParameter,
@@ -202,7 +212,7 @@ public class AllAction : KeyAction
 				this.ownModule,
 				this.ownDefine,
 				entityTypeForScope,
-				Token.VarKeyword,
+				Token.RefKeyword,
 				null,
 				paramAspectToken,
 				paramTypeName, //new TypeName(paramTypeName.token, null, null, null),
@@ -258,7 +268,7 @@ public class AllAction : KeyAction
 				this.ownModule,
 				this.ownDefine,
 				entityIndexForScope,
-				Token.VarKeyword,
+				Token.RefKeyword,
 				null,
 				param.nameToken,
 				paramTypeName,

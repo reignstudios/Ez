@@ -122,25 +122,6 @@ public class Name : Node
 		{
 			ownModule.addUsedFuncDefine(funcDefine);
 		}
-		else if (this.define is DefDefine defDefine)
-		{
-			ownModule.addUsedDefDefine(defDefine);
-
-			if (defDefine.isTypeAlias && this is TypeName typeName && typeName.hasConcreteGenericArgs())
-			{
-				var aliasTypeDef = defDefine.getTypeDefine();
-				if (aliasTypeDef != null)
-				{
-					var usedTypeDefine = ownModule.addUsedTypeDefine(aliasTypeDef);
-					if (usedTypeDefine != null)
-					{
-						var usedGenerics = aliasTypeDef.findOrAddGenerics(typeName);
-						if (usedGenerics == null) throw new Compiler.Error($"Failed to find or add Used Generics - {typeName.token}");
-						usedTypeDefine.findOrAddGenerics(typeName);
-					}
-				}
-			}
-		}
 		else if (this.define is VarDefine varDefine)
 		{
 			// NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.

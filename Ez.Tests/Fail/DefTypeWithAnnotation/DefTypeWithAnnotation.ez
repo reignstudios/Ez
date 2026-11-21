@@ -1,5 +1,0 @@
-def BadAlias Int = Int
-
-func main()
-{
-}

@@ -1,0 +1,6 @@
+def limit = 10
+
+func main()
+{
+	limit = 20
+}

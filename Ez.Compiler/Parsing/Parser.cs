@@ -522,9 +522,9 @@ public struct Parser
 			case Token.Kind.IterKeyword: return this.parseFuncKeyword(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.UseKeyword: return this.parseUseKeyword(ownModule, ownDefine, ownScope);
-			case Token.Kind.DefKeyword: return this.parseDefKeyword(ownModule, ownDefine, ownScope);
-			case Token.Kind.VarKeyword: //return this.parseVarKeyword(ownModule, ownDefine, ownScope);
-			case Token.Kind.RefKeyword: //return this.parseVarKeyword(ownModule, ownDefine, ownScope);
+			case Token.Kind.DefKeyword:
+			case Token.Kind.VarKeyword:
+			case Token.Kind.RefKeyword:
 			case Token.Kind.OutKeyword: return this.parseVarKeyword(ownModule, ownDefine, ownScope);
 			//case Token.Kind.InKeyword: return this.parseVarKeyword(ownModule, ownDefine, ownScope);
 
@@ -921,30 +921,6 @@ public struct Parser
 		return useDefine;
 	}
 
-	private DefDefine parseDefKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
-	{
-		var keyToken = this.token;
-		this.readNextToken(true);
-
-		var nameToken = this.token;
-		switch (nameToken.kind)
-		{
-			case Token.Kind.LowerCaseWord:
-			case Token.Kind.UpperCaseWord: break; // Allow
-
-			default: throw new Compiler.Error($"Expected name after `def` define: {nameToken.toError()}");
-		}
-
-		this.readNextToken();
-
-		var typeName = (nameToken.kind == Token.Kind.LowerCaseWord) ? this.tryParseTypeNode() : null;
-		var typeAttrs = this.tryParseAttributes();
-		var typeAssgn = this.tryParseAssignment(ownModule, ownDefine, ownScope);
-		var defDefine = new DefDefine(ownModule, ownDefine, ownScope, keyToken, nameToken, typeName, typeAttrs, typeAssgn);
-
-		return defDefine;
-	}
-
 	private VarDefine parseVarKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
@@ -954,7 +930,7 @@ public struct Parser
 		var nameToken = this.token;
 		if (nameToken.kind != Token.Kind.LowerCaseWord)
 		{
-			throw new Compiler.Error($"Expected lower-case name after `var` define: {nameToken.toError()}");
+			throw new Compiler.Error($"Expected lower-case name after `{keyToken.toText()}` define: {nameToken.toError()}");
 		}
 
 		this.readNextToken();

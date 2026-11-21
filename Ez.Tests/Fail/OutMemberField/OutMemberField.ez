@@ -1,0 +1,13 @@
+object Item
+{
+	var me.x Int
+}
+
+object Holder
+{
+	out me.item Item
+}
+
+func main()
+{
+}

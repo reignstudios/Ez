@@ -87,16 +87,9 @@ public class TypeName : Name
 		{
 			this.typeDefine = typeDef;
 		}
-		else if (this.define is DefDefine defDef && defDef.isTypeAlias)
-		{
-			if (defDef.getTypeDefine() == null)
-			{
-				defDef.resolveStructure(defDef.ownModule, defDef.ownScope, null);
-			}
-			this.typeDefine = defDef.getTypeDefine();
-		}
 
 		this.validateGenericArity();
+		this.validateTypeMarks();
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
@@ -119,6 +112,22 @@ public class TypeName : Name
 		}
 
 		this.validateGenericArity();
+		this.validateTypeMarks();
+	}
+
+	internal void validateTypeMarks()
+	{
+		if (!this.isUnowned()) return;
+
+		var actualTypeDef = this.getTypeDefine();
+		if (actualTypeDef == null || actualTypeDef is GenericDefine) return;
+
+		actualTypeDef = actualTypeDef.getTypeDefine() ?? actualTypeDef;
+		if (this.hasPointerMarks() ||
+			(actualTypeDef.keyToken.kind != Token.Kind.ObjectKeyword && actualTypeDef.keyToken.kind != Token.Kind.EntityKeyword))
+		{
+			throw new Compiler.Error($"Weak `!` binding is only valid on `object` and `entity` types: {this.token.toError()}");
+		}
 	}
 
 	private void validateGenericArity()
@@ -176,12 +185,14 @@ public class TypeName : Name
 				if (this.typeMarks == null) return argTypeName;
 
 				var combinedMarks = combineTypeMarks(argTypeName.typeMarks, this.typeMarks);
-				return new TypeName(argTypeName.token, argTypeName.genericArgs, combinedMarks)
+				var combinedTypeName = new TypeName(argTypeName.token, argTypeName.genericArgs, combinedMarks)
 				{
 					define = argTypeName.define,
 					typeDefine = argTypeName.typeDefine,
 					usedGenerics = argTypeName.usedGenerics
 				};
+				combinedTypeName.validateTypeMarks();
+				return combinedTypeName;
 			}
 
 			return this;

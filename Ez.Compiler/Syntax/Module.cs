@@ -14,7 +14,6 @@ public class Module : KeyDefine
 	public UsedDefine<TypeDefine>[]? usedTypeDefines;
 	//public TypeDefine[]? usedTypeDefines;
 	public FuncDefine[]? usedFuncDefines;
-	public DefDefine[]? usedDefDefines;
 	public VarDefine[]? usedVarDefines;
 
 	public Module(
@@ -129,21 +128,6 @@ public class Module : KeyDefine
 		this.checkIfNeedsBuild(funcDefine);
 	}
 
-	public void addUsedDefDefine(DefDefine defDefine)
-	{
-		if (this.usedDefDefines == null) this.usedDefDefines = new DefDefine[0];
-		if (this.usedDefDefines.Contains(defDefine)) return; // Already have it.
-
-		this.usedDefDefines = this.usedDefDefines.Add(defDefine);
-
-		var defTypeDef = defDefine.getTypeDefine();
-		if (defTypeDef != null)
-		{
-			this.addUsedTypeDefine(defTypeDef);
-			this.checkIfNeedsBuild(defTypeDef);
-		}
-	}
-
 	public void addUsedVarDefine(VarDefine varDefine)
 	{
 		if (this.usedVarDefines == null) this.usedVarDefines = new VarDefine[0];
@@ -151,9 +135,12 @@ public class Module : KeyDefine
 
 		this.usedVarDefines = this.usedVarDefines.Add(varDefine);
 
-		var varTypeDef = varDefine.getTypeDefine()!;
-		this.addUsedTypeDefine(varTypeDef);
-		this.checkIfNeedsBuild(varTypeDef);
+		var varTypeDef = varDefine.getTypeDefine();
+		if (varTypeDef != null)
+		{
+			this.addUsedTypeDefine(varTypeDef);
+			this.checkIfNeedsBuild(varTypeDef);
+		}
 	}
 
 	private void checkIfNeedsBuild(AttributedNode attrNode)
