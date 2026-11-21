@@ -2,12 +2,16 @@
 
 public abstract class DataDefine : NamedDefine
 {
+	protected Node? typeNode;
+	protected TypeName? typeName;
+	protected TypeDefine? typeDefine;
 	public Assignment? assignment;
 
 	public DataDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
 		Scope? ownScope,
+		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
 		Node? typeNode,
@@ -17,17 +21,65 @@ public abstract class DataDefine : NamedDefine
 		ownModule,
 		ownDefine,
 		ownScope,
+		keyToken,
 		meToken,
 		nameToken,
-		typeNode,
 		attributes)
 	{
+		this.typeNode = typeNode;
 		this.assignment = assignment;
+	}
+
+	public bool isDef() { return this.keyToken.kind == Token.Kind.DefKeyword; }
+	public bool isVar() { return this.keyToken.kind == Token.Kind.VarKeyword; }
+	public bool isRef() { return this.keyToken.kind == Token.Kind.RefKeyword; }
+	public bool isIn() { return this.keyToken.kind == Token.Kind.InKeyword; }
+	public bool isOut() { return this.keyToken.kind == Token.Kind.OutKeyword; }
+
+	public Token.Kind getEffectiveKeyKind(TypeDefine? resolvedTypeDef = null)
+	{
+		if (this.hasKeyToken()) return this.keyToken.kind;
+
+		var checkTypeDef = (resolvedTypeDef ?? this.typeDefine)?.getTypeDefine() ?? (resolvedTypeDef ?? this.typeDefine);
+		if (checkTypeDef != null && checkTypeDef.isPointerWhenPassed())
+		{
+			return Token.Kind.RefKeyword;
+		}
+
+		return Token.Kind.VarKeyword;
+	}
+
+	public override TypeName? getTypeName() { return this.typeName; }
+	public override TypeDefine? getTypeDefine() { return this.typeDefine; }
+
+	public bool isUnowned() { return this.typeName!.isUnowned(); }
+
+	public override bool hasMemoryAddress() { return true; }
+
+	public bool isIndirectRef(TypeName? resolvedTypeName = null)
+	{
+		var checkTypeName = resolvedTypeName ?? this.typeName;
+		if (!this.isRef() || checkTypeName == null) return false;
+		if (checkTypeName.isPointerWhenPassed() || checkTypeName.hasPointerMarks()) return false;
+		return true;
+	}
+
+	public override int getPointerDepth(DefineContext context, int depth)
+	{
+		var baseDepth = (this.typeName != null) ? this.typeName.getPointerDepth(context, depth) : depth;
+		return baseDepth + (this.isIndirectRef() ? 1 : 0);
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		base.resolveStructure(ownModule, ownScope, context);
+
+		if (this.typeNode != null)
+		{
+			this.typeNode.resolveStructure(ownModule, ownScope, null);
+			this.typeName = this.typeNode.getTypeName();
+			this.typeDefine = this.typeName!.getTypeDefine();
+		}
 
 		if (this.assignment != null)
 		{
@@ -39,11 +91,16 @@ public abstract class DataDefine : NamedDefine
 	{
 		base.resolveStatements(ownModule, ownScope, context, caller);
 
+		if (this.typeNode != null)
+		{
+			this.typeNode.resolveStatements(ownModule, ownScope, null, caller);
+		}
+
 		if (this.assignment != null)
 		{
 			this.assignment.resolveStatements(ownModule, ownScope);
 
-			// Lookup type name and define from assignment if it's not explictly provided.
+			// Lookup type name and define from assignment if it's not explicitly provided.
 			if (this.typeName == null)
 			{
 				this.typeName = this.assignment.node.getTypeName();
@@ -58,9 +115,25 @@ public abstract class DataDefine : NamedDefine
 		}
 	}
 
-	public override bool hasMemoryAddress() { return true; }
+	internal virtual void validateResolvedType(TypeName? resolvedTypeName, TypeDefine? resolvedTypeDef)
+	{ }
 
-	public virtual bool isIndirectRef() { return false; }
+	protected void validateRefUnownedMark(TypeName resolvedTypeName, string kindLabel, Token errorToken)
+	{
+		if (this.isRef() && resolvedTypeName.isUnowned())
+		{
+			throw new Compiler.Error($"`ref` {kindLabel} cannot be combined with weak `!` mark: {errorToken.toError()}");
+		}
+	}
+
+	protected void validateOwnedObjectModifier(Token.Kind modifierKind, string modifierText, string kindLabel, TypeName resolvedTypeName, TypeDefine actualTypeDef, Token errorToken)
+	{
+		if (this.keyToken.kind == modifierKind &&
+			(resolvedTypeName.isUnowned() || resolvedTypeName.hasPointerMarks() || actualTypeDef.keyToken.kind != Token.Kind.ObjectKeyword))
+		{
+			throw new Compiler.Error($"`{modifierText}` {kindLabel} can only be used with owned `object` types: {errorToken.toError()}");
+		}
+	}
 
 	public bool isAspect()
 	{
@@ -84,14 +157,8 @@ public abstract class DataDefine : NamedDefine
 
 public class VarDefine : DataDefine
 {
-	public Token keyToken;
 	internal bool isCompilerGenerated;
 	private bool isResolvingDefAssignment;
-
-	public bool isDef() { return this.keyToken.kind == Token.Kind.DefKeyword; }
-	public bool isVar() { return this.keyToken.kind == Token.Kind.VarKeyword; }
-	public bool isRef() { return this.keyToken.kind == Token.Kind.RefKeyword; }
-	public bool isOut() { return this.keyToken.kind == Token.Kind.OutKeyword; }
 
 	public VarDefine(
 		Module? ownModule,
@@ -107,31 +174,17 @@ public class VarDefine : DataDefine
 		ownModule,
 		ownDefine,
 		ownScope,
+		keyToken,
 		meToken,
 		nameToken,
 		typeNode,
 		attributes,
 		assignment
-	)
-	{
-		this.keyToken = keyToken;
-	}
+	) { }
 
 	public override bool hasMemoryAddress()
 	{
 		return !this.isDef();
-	}
-
-	public override bool isIndirectRef()
-	{
-		if (!this.isRef() || this.typeName == null) return false;
-		if (this.typeName.isPointerWhenPassed() || this.typeName.hasPointerMarks()) return false;
-		return true;
-	}
-
-	public override int getPointerDepth(DefineContext context, int depth)
-	{
-		return base.getPointerDepth(context, depth) + (this.isIndirectRef() ? 1 : 0);
 	}
 
 	private void ensureDefTypeResolved()
@@ -169,10 +222,7 @@ public class VarDefine : DataDefine
 
 		base.resolveStructure(ownModule, ownScope, context);
 
-		if (this.typeName != null && this.typeDefine != null)
-		{
-			validateBindingType(this, this.typeName, this.typeDefine);
-		}
+		this.validateResolvedType(this.typeName, this.typeDefine);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
@@ -184,7 +234,7 @@ public class VarDefine : DataDefine
 			throw new Compiler.Error($"Failed to resolve type of `{this.keyToken.toText()}` define: {this.nameToken.toError()}");
 		}
 
-		validateBindingType(this, this.typeName, this.typeDefine);
+		this.validateResolvedType(this.typeName, this.typeDefine);
 
 		if (this.isIndirectRef() && this.assignment != null && !this.assignment.node.hasMemoryAddress())
 		{
@@ -218,69 +268,57 @@ public class VarDefine : DataDefine
 		}
 	}
 
-	internal static void validateBindingType(VarDefine varDef, TypeName resolvedTypeName, TypeDefine resolvedTypeDefine)
+	internal override void validateResolvedType(TypeName? resolvedTypeName, TypeDefine? resolvedTypeDefine)
 	{
-		if (varDef.isCompilerGenerated) return;
+		if (this.isCompilerGenerated || resolvedTypeName == null || resolvedTypeDefine == null) return;
 
 		var actualTypeDef = resolvedTypeDefine.getTypeDefine() ?? resolvedTypeDefine;
 		if (actualTypeDef is GenericDefine) return;
 
-		if (varDef.isDef())
+		if (this.isDef())
 		{
 			if (resolvedTypeName.isUnowned())
 			{
-				throw new Compiler.Error($"`def` constant cannot use weak `!` binding: {varDef.nameToken.toError()}");
+				throw new Compiler.Error($"`def` constant cannot use weak `!` binding: {this.nameToken.toError()}");
 			}
 			return;
 		}
 
-		if (varDef.isRef() && resolvedTypeName.isUnowned())
-		{
-			throw new Compiler.Error($"`ref` binding cannot be combined with weak `!` mark: {varDef.nameToken.toError()}");
-		}
-
-		if (varDef.isOut())
-		{
-			if (actualTypeDef.keyToken.kind != Token.Kind.ObjectKeyword ||
-				resolvedTypeName.isUnowned() ||
-				resolvedTypeName.hasPointerMarks())
-			{
-				throw new Compiler.Error($"`out` binding can only be used with owned `object` types: {varDef.nameToken.toError()}");
-			}
-		}
+		this.validateRefUnownedMark(resolvedTypeName, "binding", this.nameToken);
+		this.validateOwnedObjectModifier(Token.Kind.OutKeyword, "out", "binding", resolvedTypeName, actualTypeDef, this.nameToken);
 
 		// Raw C pointer (`T*`) bindings bypass managed entity/aspect ownership restrictions.
 		if (resolvedTypeName.hasPointerMarks()) return;
 
 		if (actualTypeDef.keyToken.kind == Token.Kind.EntityKeyword)
 		{
-			var isValidEntityBinding = varDef.isRef() || (varDef.isVar() && resolvedTypeName.isUnowned());
+			var isValidEntityBinding = this.isRef() || (this.isVar() && resolvedTypeName.isUnowned());
 			if (!isValidEntityBinding)
 			{
-				throw new Compiler.Error($"`entity` types cannot be strongly owned; use `ref` on the stack or weak `!` binding: {varDef.nameToken.toError()}");
+				throw new Compiler.Error($"`entity` types cannot be strongly owned; use `ref` on the stack or weak `!` binding: {this.nameToken.toError()}");
 			}
 		}
 		else if (actualTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
 		{
-			if (varDef.isLocal())
+			if (this.isLocal())
 			{
-				if (!varDef.isRef())
+				if (!this.isRef())
 				{
-					throw new Compiler.Error($"`aspect` types on the stack can only be borrowed via `ref`: {varDef.nameToken.toError()}");
+					throw new Compiler.Error($"`aspect` types on the stack can only be borrowed via `ref`: {this.nameToken.toError()}");
 				}
 			}
-			else if (varDef.isMember())
+			else if (this.isMember())
 			{
-				var isEntityOwner = varDef.isVar() && varDef.ownDefine is TypeDefine ownerType && ownerType.keyToken.kind == Token.Kind.EntityKeyword;
-				var isTupleRef = varDef.isRef() && varDef.ownDefine is TypeDefine tupleType && tupleType.keyToken.kind == Token.Kind.TupleKeyword;
+				var isEntityOwner = this.isVar() && this.ownDefine is TypeDefine ownerType && ownerType.keyToken.kind == Token.Kind.EntityKeyword;
+				var isTupleRef = this.isRef() && this.ownDefine is TypeDefine tupleType && tupleType.keyToken.kind == Token.Kind.TupleKeyword;
 				if (!isEntityOwner && !isTupleRef)
 				{
-					throw new Compiler.Error($"`aspect` member fields can only be owned by `entity` types: {varDef.nameToken.toError()}");
+					throw new Compiler.Error($"`aspect` member fields can only be owned by `entity` types: {this.nameToken.toError()}");
 				}
 			}
 			else
 			{
-				throw new Compiler.Error($"`aspect` types cannot be bound as global variables: {varDef.nameToken.toError()}");
+				throw new Compiler.Error($"`aspect` types cannot be bound as global variables: {this.nameToken.toError()}");
 			}
 		}
 	}
@@ -288,11 +326,6 @@ public class VarDefine : DataDefine
 
 public class Parameter : DataDefine
 {
-	public Token? keyToken;
-
-	public bool isRef() { return this.keyToken?.kind == Token.Kind.RefKeyword; }
-	public bool isIn() { return this.keyToken?.kind == Token.Kind.InKeyword; }
-
 	public Parameter(
 		Module? ownModule,
 		KeyDefine? ownDefine,
@@ -307,69 +340,95 @@ public class Parameter : DataDefine
 		ownModule,
 		ownDefine,
 		ownScope,
+		keyToken,
 		meToken,
 		nameToken,
 		typeNode,
 		attributes,
 		assignment
-	)
-	{
-		this.keyToken = keyToken;
-	}
-
-	public override bool isIndirectRef()
-	{
-		if (!this.isRef() || this.typeName == null) return false;
-		if (this.typeName.isPointerWhenPassed() || this.typeName.hasPointerMarks()) return false;
-		return true;
-	}
-
-	public static bool isIndirectRefType(bool isRefModifier, TypeName? resolvedTypeName)
-	{
-		if (!isRefModifier || resolvedTypeName == null) return false;
-		if (resolvedTypeName.isPointerWhenPassed() || resolvedTypeName.hasPointerMarks()) return false;
-		return true;
-	}
-
-	public override int getPointerDepth(DefineContext context, int depth)
-	{
-		return base.getPointerDepth(context, depth) + (this.isIndirectRef() ? 1 : 0);
-	}
+	) { }
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		base.resolveStructure(ownModule, ownScope, context);
-		validateParameterType(this, this.typeName, this.typeDefine);
+		this.validateResolvedType(this.typeName, this.typeDefine);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		base.resolveStatements(ownModule, ownScope, context, caller);
-		validateParameterType(this, this.typeName, this.typeDefine);
+		this.validateResolvedType(this.typeName, this.typeDefine);
 	}
 
-	internal static void validateParameterType(Parameter param, TypeName? resolvedTypeName, TypeDefine? resolvedTypeDef)
+	internal override void validateResolvedType(TypeName? resolvedTypeName, TypeDefine? resolvedTypeDef)
 	{
-		if (resolvedTypeName == null || resolvedTypeDef == null || resolvedTypeDef is GenericDefine) return;
+		if (resolvedTypeName == null || resolvedTypeDef == null) return;
 
 		var actualTypeDef = resolvedTypeDef.getTypeDefine() ?? resolvedTypeDef;
+		if (actualTypeDef is GenericDefine) return;
 
-		if (param.isRef() && resolvedTypeName.isUnowned())
-		{
-			throw new Compiler.Error($"`ref` parameter cannot be combined with weak `!` mark: {param.nameToken.toError()}");
-		}
+		this.validateRefUnownedMark(resolvedTypeName, "parameter", this.nameToken);
+		this.validateOwnedObjectModifier(Token.Kind.InKeyword, "in", "parameter", resolvedTypeName, actualTypeDef, this.nameToken);
+	}
+}
 
-		if (param.isIn() &&
-			(resolvedTypeName.isUnowned() || resolvedTypeName.hasPointerMarks() || actualTypeDef.keyToken.kind != Token.Kind.ObjectKeyword))
-		{
-			throw new Compiler.Error($"`in` parameter can only be used with owned `object` types: {param.nameToken.toError()}");
-		}
+public class ReturnDefine : DataDefine
+{
+	public ReturnDefine(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token? keyToken,
+		Token nameToken,
+		Node typeNode
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		keyToken,
+		null,
+		nameToken,
+		typeNode,
+		null,
+		null
+	) { }
+
+	public override bool hasMemoryAddress()
+	{
+		return this.isIndirectRef();
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{
+		base.resolveStructure(ownModule, ownScope, context);
+		this.validateResolvedType(this.typeName, this.typeDefine);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		base.resolveStatements(ownModule, ownScope, context, caller);
+		this.validateResolvedType(this.typeName, this.typeDefine);
+	}
+
+	internal override void validateResolvedType(TypeName? resolvedTypeName, TypeDefine? resolvedTypeDef)
+	{
+		if (resolvedTypeName == null || resolvedTypeDef == null) return;
+
+		var actualTypeDef = resolvedTypeDef.getTypeDefine() ?? resolvedTypeDef;
+		if (actualTypeDef is GenericDefine) return;
+
+		var errToken = (this.ownDefine != null && this.ownDefine.nameToken.kind != Token.Kind.None)
+			? this.ownDefine.nameToken
+			: this.nameToken;
+
+		this.validateRefUnownedMark(resolvedTypeName, "return", errToken);
+		this.validateOwnedObjectModifier(Token.Kind.OutKeyword, "out", "return", resolvedTypeName, actualTypeDef, errToken);
 	}
 }
 
 // ---
 
-public class EnumValueDefine : VarDefine
+public class EnumValueDefine : DataDefine
 {
 	public EnumValueDefine(
 		Module? ownModule,
@@ -381,16 +440,13 @@ public class EnumValueDefine : VarDefine
 		ownModule,
 		ownDefine,
 		ownScope,
-		new Token(),
+		null,
 		null,
 		nameToken,
 		null,
 		attributes,
 		null
-	)
-	{
-		this.isCompilerGenerated = true;
-	}
+	) { }
 
 	public override bool hasMemoryAddress() { return false; }
 

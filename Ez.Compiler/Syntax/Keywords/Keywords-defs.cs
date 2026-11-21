@@ -12,22 +12,19 @@ public enum DefineContext
 
 public abstract class NamedDefine : AttributedNode
 {
+	public Token keyToken;
 	public Token? meToken;
 	public Token nameToken;
 
 	internal Node nameNode;
-	protected Node? typeNode;
-	protected TypeName? typeName;
-	//protected TypeMarks? typeMarks; // TODO: This will be used for implied type-names but explicit marks. Eg: `var foo* = ...`, `var bar? = ...`, etc.
-	protected TypeDefine? typeDefine;
 
 	public NamedDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
 		Scope? ownScope,
+		Token? keyToken,
 		Token? meToken,
 		Token nameToken,
-		Node? typeNode,
 		Attribute[]? attributes
 	) : base(
 		ownModule,
@@ -35,71 +32,23 @@ public abstract class NamedDefine : AttributedNode
 		ownScope,
 		attributes)
 	{
+		this.keyToken = keyToken ?? default;
 		this.meToken = meToken;
 		this.nameToken = nameToken;
 
 		this.nameNode = new Name(this.nameToken);
-		this.typeNode = typeNode;
 	}
 
+	public bool hasKeyToken() { return this.keyToken.kind != Token.Kind.None; }
 	public bool isLocal() { return this.ownDefine is FuncDefine; }
 	public bool isMember() { return this.meToken != null; }
 	public bool isGlobal() { return !this.isMember() && !this.isLocal(); }
-	public bool isUnowned() { return this.typeName!.isUnowned();  }
-
-	public override TypeName? getTypeName() { return this.typeName; }
-	public override TypeDefine? getTypeDefine() { return this.typeDefine; }
-
-	//public override bool hasMemoryAddress() { return true; }
-
-	public override int getPointerDepth(DefineContext context, int depth)
-	{
-		if (this.typeName != null) return this.typeName.getPointerDepth(context, depth);
-		//if (this.typeDefine != null) return this.typeDefine.getPointerDepth(context, depth);
-		return depth;
-	}
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
-	{
-		if (this.typeNode != null)
-		{
-			this.typeNode.resolveStructure(ownModule, ownScope, null);
-			this.typeName = this.typeNode.getTypeName();
-			this.typeDefine = this.typeName!.getTypeDefine();
-		}
-	}
+	{ }
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
-	{
-		if (this.typeNode != null)
-		{
-			this.typeNode.resolveStatements(ownModule, ownScope, null, caller);
-		}
-	}
-
-	//public bool isPointerParameter()
-	//{
-	//	if (this.typeDefine == null)
-	//	{
-	//		throw new Compiler.Error("Failed to check pointer parameter: TypedNode's define is null.");
-	//	}
-
-	//	// Handle based on type definition.
-	//	switch (this.typeDefine.keyToken.kind)
-	//	{
-	//		case Token.Kind.AspectKeyword:
-	//		case Token.Kind.ObjectKeyword:
-	//		case Token.Kind.EntityKeyword:
-	//			return true;
-	//	}
-
-	//	//// Check if type name has pointer marks.
-	//	//var paramTypeName = this.typeDefine?.typeName;
-	//	//if (paramTypeName == null) throw new Compiler.Error("Failed to check pointer parameter: TypeName is null.");
-	//	//return (paramTypeName.typeMarkToken != null);
-
-	//	return this.typeMark != null;
-	//}
+	{ }
 }
 
 // ---
@@ -245,7 +194,6 @@ public class UsedDefine<T> where T : NamedDefine
 
 public abstract class KeyDefine : NamedDefine
 {
-	public Token keyToken;
 	public Definition? definition;
 
 	public KeyDefine(
@@ -255,19 +203,16 @@ public abstract class KeyDefine : NamedDefine
 		Token keyToken,
 		Token? meToken,
 		Token nameToken,
-		Node? typeNode,
 		Attribute[]? attributes
 	) : base(
 		ownModule,
 		ownDefine,
 		ownScope,
+		keyToken,
 		meToken,
 		nameToken,
-		typeNode,
 		attributes
-	) {
-		this.keyToken = keyToken;
-	}
+	) { }
 
 	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{

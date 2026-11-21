@@ -1033,6 +1033,20 @@ public struct Parser
 		return typeDefine;
 	}
 
+	private ReturnDefine? tryParseFuncReturnDefine(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Token funcNameToken)
+	{
+		var returnKeyToken = this.tryParseReturnKeyToken();
+		var typeNode = this.tryParseTypeNode();
+		if (returnKeyToken != null && typeNode == null)
+		{
+			throw new Compiler.Error($"Expected return type after `{returnKeyToken.Value}`: {this.token.toError()}");
+		}
+
+		if (typeNode == null) return null;
+
+		return new ReturnDefine(ownModule, ownDefine, ownScope, returnKeyToken, funcNameToken, typeNode);
+	}
+
 	private FuncDefine parseInitKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
@@ -1053,7 +1067,8 @@ public struct Parser
 			if (initOwnerType.keyToken.kind == Token.Kind.ObjectKeyword) returnKeyToken = Token.OutKeyword;
 			else if (initOwnerType.keyToken.kind == Token.Kind.EntityKeyword) returnKeyToken = Token.RefKeyword;
 		}
-		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, parameters, typeAttrs, returnKeyToken, typeNode);
+		var returnDefine = new ReturnDefine(ownModule, ownDefine, ownScope, returnKeyToken, keyToken, typeNode);
+		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, parameters, returnDefine, typeAttrs);
 		var funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);
 		funcDefine.setDefinition(funcDefinition);
 
@@ -1084,28 +1099,11 @@ public struct Parser
 			default:
 				throw new Compiler.Error($"Unexpected token in function definition: {nameToken.toError()}");
 		}
-		//if (nameToken.kind != Token.Kind.LowerCaseWord)
-		//{
-		//	//if (ownDefine == null)
-		//	if (meToken == null)
-		//	{
-		//		throw new Compiler.Error($"Expected lower-case name after function definition: {nameToken.toError()}");
-		//	}
-
-		//	//nameToken = ownDefine.nameToken;
-		//	nameToken = (Token)meToken; // NOTE: Name token IS the Me token if no name. Allowing us to check for Me to detect constructors. TODO: Maybe support optional nameToken in the future.
-		//}
-		//else this.readNextToken();
 
 		var parameters = this.parseFuncParameters(ownModule, ownDefine, ownScope);
-		var returnKeyToken = this.tryParseReturnKeyToken();
-		var typeNode = this.tryParseTypeNode();
-		if (returnKeyToken != null && typeNode == null)
-		{
-			throw new Compiler.Error($"Expected return type after `{returnKeyToken.Value}`: {this.token.toError()}");
-		}
+		var returnDefine = this.tryParseFuncReturnDefine(ownModule, ownDefine, ownScope, nameToken);
 		var funcAttrs = this.tryParseAttributes();
-		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, parameters, funcAttrs, returnKeyToken, typeNode);
+		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, parameters, returnDefine, funcAttrs);
 		var funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);
 		funcDefine.setDefinition(funcDefinition);
 

@@ -127,6 +127,11 @@ public class Name : Node
 			// NOTE: We only add "global vars" to used var defines since that's what's needed for C extern output rn.
 			if (varDefine.isGlobal()) ownModule.addUsedVarDefine(varDefine);
 		}
+		else if (this.define is EnumValueDefine enumValueDefine)
+		{
+			var enumTypeDef = enumValueDefine.getTypeDefine();
+			if (enumTypeDef != null) ownModule.addUsedTypeDefine(enumTypeDef);
+		}
 		else if (this.define is Parameter parameter)
 		{
 			// SKIP: We do NOT need to add parameters to used defines.

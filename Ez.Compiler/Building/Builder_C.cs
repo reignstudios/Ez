@@ -765,7 +765,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		else
 		{
 			this.writeTypeName(writer, funcTypeName, DefineContext.Function);
-			if (funcDef.isIndirectRefReturn(funcTypeName)) writer.Write('*');
+			if (funcDef.returnDefine != null && funcDef.returnDefine.isIndirectRef(funcTypeName)) writer.Write('*');
 		}
 
 		// Name
@@ -998,7 +998,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		if (paramTypeName == null) throw new Compiler.Error($"Parameter's TypeName is null: {parameter.nameToken.toError()}");
 
 		this.writeTypeName(writer, paramTypeName, DefineContext.Parameter);
-		if (Parameter.isIndirectRefType(parameter.isRef(), paramTypeName)) writer.Write('*');
+		if (parameter.isIndirectRef(paramTypeName)) writer.Write('*');
 		writer.Write(' ');
 
 		writer.Write('_');
@@ -1074,8 +1074,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 		else if (name.define is EnumValueDefine enumValueDef)
 		{
-			throw new Exception($"Name's define is enum: {enumValueDef.nameToken.toError()}");
-			//this.writePath(writer, enumValueDef);
+			this.writePath(writer, enumValueDef);
 		}
 		else if (name.define is FuncDefine nameFuncDefine)
 		{
@@ -1273,7 +1272,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				{
 					var paramTypeDef = paramTypeName.getTypeDefine();
 					var paramBracketDepth = paramTypeName.getPointerDepth(DefineContext.Parameter, 0) +
-						(Parameter.isIndirectRefType(parameter.isRef(), paramTypeName) ? 1 : 0);
+						(parameter.isIndirectRef(paramTypeName) ? 1 : 0);
 
 					if (context != DefineContext.Generic &&
 						paramTypeDef != null &&
@@ -1572,7 +1571,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 		var nodeAIsPointer = this.isTypeNamePointer(nodeATypeName, context) ||
 			(nodeA is Name nodeAName && nodeAName.define is DataDefine nodeAData && nodeAData.isIndirectRef()) ||
-			(nodeA is Call nodeACall && nodeACall.funcDefine != null && nodeACall.funcDefine.isIndirectRefReturn(nodeATypeName));
+			(nodeA is Call nodeACall && nodeACall.funcDefine?.returnDefine != null && nodeACall.funcDefine.returnDefine.isIndirectRef(nodeATypeName));
 		writer.Write(nodeAIsPointer ? "->" : '.');
 	}
 
@@ -1673,7 +1672,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				if (retTypeDef != null)
 				{
 					var retPtrDepth = retTypeName!.getPointerDepth(DefineContext.Function, 0) +
-						(retFuncDef.isIndirectRefReturn(retTypeName) ? 1 : 0);
+						((retFuncDef.returnDefine != null && retFuncDef.returnDefine.isIndirectRef(retTypeName)) ? 1 : 0);
 					if (this.writeUpcastNode(writer, returnAction.result, retTypeDef, retPtrDepth))
 					{
 						return;

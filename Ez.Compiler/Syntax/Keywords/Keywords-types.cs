@@ -30,6 +30,9 @@ public class TypeDefine : KeyDefine
 	public TypeName name;
 	public GenericDefine[]? genericDefines;
 	public UsedGenerics[]? usedGenerics;
+	protected Node? baseTypeNode;
+	protected TypeName? baseTypeName;
+	protected TypeDefine? baseTypeDefine;
 	private TypeDefine? aliasTypeDefine;
 
 	public bool isNumeric;
@@ -51,7 +54,7 @@ public class TypeDefine : KeyDefine
 		Token keyToken,
 		Token? meToken,
 		TypeName name,
-		Node? typeNode,
+		Node? baseTypeNode,
 		Attribute[]? attributes
 	) : base(
 		ownModule,
@@ -60,15 +63,12 @@ public class TypeDefine : KeyDefine
 		keyToken,
 		meToken,
 		name.token,
-		typeNode,
 		attributes
 	) {
-		//// Create a new TypeName associated with TypeDefine.
-		//this.name = new TypeName(nameToken, null, null); // TODO: How to handle generics?
 		this.name = name;
 		this.name.define = this;
 		this.name.typeDefine = this;
-		//this.typeDefine = this;
+		this.baseTypeNode = baseTypeNode;
 
 		// Setup generic parameter defines if declared on type name (e.g. `object Box<T>`).
 		if (this is not GenericDefine && name.genericArgs != null && name.genericArgs.Length > 0)
@@ -137,14 +137,14 @@ public class TypeDefine : KeyDefine
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
-		if (this.typeNode != null)
+		if (this.baseTypeNode != null)
 		{
 			var baseResolveScope = (this.definition is CodeScope selfTypeScope) ? selfTypeScope : ownScope;
-			this.typeNode.resolveStructure(ownModule, baseResolveScope, null);
-			this.typeName = this.typeNode.getTypeName();
-			this.typeDefine = this.typeName!.getTypeDefine();
+			this.baseTypeNode.resolveStructure(ownModule, baseResolveScope, null);
+			this.baseTypeName = this.baseTypeNode.getTypeName();
+			this.baseTypeDefine = this.baseTypeName!.getTypeDefine();
 
-			var baseActualType = this.typeDefine?.getTypeDefine();
+			var baseActualType = this.baseTypeDefine?.getTypeDefine();
 			if (baseActualType != null &&
 				(this.keyToken.kind == Token.Kind.AspectKeyword) != (baseActualType.keyToken.kind == Token.Kind.AspectKeyword))
 			{
@@ -159,17 +159,15 @@ public class TypeDefine : KeyDefine
 		{
 			this.aliasTypeDefine = assignDef.node.getTypeDefine();
 			if (this.aliasTypeDefine == null) throw new Compiler.Error($"Failed to resolve type alias: Assignment is not a TypeDefine {this.nameToken.toText()}");
-
-			//throw new Compiler.Error($"----> {this.assignTypeDefine.nameToken.toText()}");
 		}
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
-		if (this.typeNode != null)
+		if (this.baseTypeNode != null)
 		{
 			var baseResolveScope = (this.definition is CodeScope selfTypeScope) ? selfTypeScope : ownScope;
-			this.typeNode.resolveStatements(ownModule, baseResolveScope, null, caller);
+			this.baseTypeNode.resolveStatements(ownModule, baseResolveScope, null, caller);
 		}
 
 		this.definition?.resolveStatements(ownModule, ownScope);
@@ -191,7 +189,8 @@ public class TypeDefine : KeyDefine
 			Token.MeKeyword,
 			_free_NameToken,
 			null,
-			null, null, null
+			null,
+			null
 		);
 
 		var _free_CodeScope = new CodeScope();
@@ -362,12 +361,10 @@ public class TypeDefine : KeyDefine
 
 	// ---
 
-	//public override TypeName? getTypeName() { return this.name; }
-	//public override TypeDefine? getTypeDefine() { return this; } // Override NamedDefine's function to get this Type directly!
 	public override TypeName? getTypeName() { return (this.aliasTypeDefine != null) ? this.aliasTypeDefine.getTypeName() : this.name; }
 	public override TypeDefine? getTypeDefine() { return (this.aliasTypeDefine != null) ? this.aliasTypeDefine.getTypeDefine() : this; }
-	public TypeName? getBaseTypeName() { return this.typeName; }
-	public TypeDefine? getBaseDefine() { return this.typeDefine?.getTypeDefine(); }
+	public TypeName? getBaseTypeName() { return this.baseTypeName; }
+	public TypeDefine? getBaseDefine() { return this.baseTypeDefine?.getTypeDefine(); }
 
 	public int getBaseDepth(TypeDefine? ancestor)
 	{
@@ -412,7 +409,7 @@ public class TypeDefine : KeyDefine
 					if (subTypeName != null && subTypeDef != null)
 					{
 						subTypeName.validateTypeMarks();
-						VarDefine.validateBindingType(memberVar, subTypeName, subTypeDef);
+						memberVar.validateResolvedType(subTypeName, subTypeDef);
 					}
 				}
 			}
@@ -430,17 +427,20 @@ public class TypeDefine : KeyDefine
 							if (subParamTypeName != null && subParamTypeDef != null)
 							{
 								subParamTypeName.validateTypeMarks();
-								Parameter.validateParameterType(param, subParamTypeName, subParamTypeDef);
+								param.validateResolvedType(subParamTypeName, subParamTypeDef);
 							}
 						}
 					}
 
-					var subRetTypeName = funcDef.getTypeName()?.substituteGenerics(typeName);
-					var subRetTypeDef = subRetTypeName?.getTypeDefine();
-					if (subRetTypeName != null && subRetTypeDef != null)
+					if (funcDef.returnDefine != null)
 					{
-						subRetTypeName.validateTypeMarks();
-						FuncDefine.validateReturnType(funcDef, subRetTypeName, subRetTypeDef);
+						var subRetTypeName = funcDef.returnDefine.getTypeName()?.substituteGenerics(typeName);
+						var subRetTypeDef = subRetTypeName?.getTypeDefine();
+						if (subRetTypeName != null && subRetTypeDef != null)
+						{
+							subRetTypeName.validateTypeMarks();
+							funcDef.returnDefine.validateResolvedType(subRetTypeName, subRetTypeDef);
+						}
 					}
 				}
 			}

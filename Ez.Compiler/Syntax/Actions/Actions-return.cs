@@ -31,7 +31,8 @@ public class ReturnAction : KeyAction
 
 		if (this.result != null &&
 			this.ownDefine is FuncDefine funcDef &&
-			funcDef.isIndirectRefReturn() &&
+			funcDef.returnDefine != null &&
+			funcDef.returnDefine.isIndirectRef() &&
 			!this.result.hasMemoryAddress())
 		{
 			throw new Compiler.Error($"`ref` return of a value type requires an addressable target: {this.keyToken.toError()}");

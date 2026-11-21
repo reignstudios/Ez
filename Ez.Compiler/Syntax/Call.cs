@@ -95,7 +95,7 @@ public class Call : Bracket
 				if (!param.isRef()) continue;
 
 				var paramTypeName = param.getTypeName()?.substituteGenerics(callGenericContext);
-				if (Parameter.isIndirectRefType(true, paramTypeName) && !this.arguments[i].hasMemoryAddress())
+				if (param.isIndirectRef(paramTypeName) && !this.arguments[i].hasMemoryAddress())
 				{
 					throw new Compiler.Error($"`ref` parameter of a value type requires an addressable argument: {this.openToken.toError()}");
 				}
@@ -134,7 +134,10 @@ public class Call : Bracket
 
 	public override bool hasMemoryAddress()
 	{
-		if (this.genericReturnTypeName != null) return this.funcDefine!.isIndirectRefReturn(this.genericReturnTypeName);
+		if (this.genericReturnTypeName != null)
+		{
+			return this.funcDefine!.returnDefine?.isIndirectRef(this.genericReturnTypeName) ?? false;
+		}
 		return this.funcDefine!.hasMemoryAddress();
 	}
 	public override TypeName? getTypeName() { return this.genericReturnTypeName; }
@@ -143,7 +146,8 @@ public class Call : Bracket
 	{
 		if (this.genericReturnTypeName != null)
 		{
-			return this.genericReturnTypeName.getPointerDepth(context, depth) + (this.funcDefine!.isIndirectRefReturn(this.genericReturnTypeName) ? 1 : 0);
+			var isIndirect = this.funcDefine!.returnDefine?.isIndirectRef(this.genericReturnTypeName) ?? false;
+			return this.genericReturnTypeName.getPointerDepth(context, depth) + (isIndirect ? 1 : 0);
 		}
 		return this.funcDefine!.getPointerDepth(context, depth); // NOTE: Override Bracket's virutal to PREVENT depth decrement!
 	}

@@ -460,7 +460,8 @@ public class AllAction : KeyAction
 			null,
 			setup_NameToken,
 			new Parameter[] { },
-			null, null, null
+			null,
+			null
 		);
 
 		var setupFuncCode = new CodeScope();

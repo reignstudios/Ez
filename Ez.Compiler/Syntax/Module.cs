@@ -32,7 +32,6 @@ public class Module : KeyDefine
 		keyToken,
 		meToken,
 		nameToken,
-		null,
 		attributes
 	)
 	{

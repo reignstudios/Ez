@@ -35,7 +35,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 	{
 		static bool isVarOrFunc(NamedDefine n)
 		{
-			return n is VarDefine || (n is FuncDefine fd && fd.keyToken.kind != Token.Kind.InitKeyword);
+			return n is VarDefine || n is EnumValueDefine || (n is FuncDefine fd && fd.keyToken.kind != Token.Kind.InitKeyword);
 		}
 
 		void writeMe()
