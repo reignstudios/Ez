@@ -1,0 +1,8 @@
+enum BadEnum
+{
+	InvalidUpperCase
+}
+
+func main()
+{
+}

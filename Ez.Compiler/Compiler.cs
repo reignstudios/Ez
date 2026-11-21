@@ -853,6 +853,11 @@ public class Compiler
 				process.BeginOutputReadLine();
 				process.BeginErrorReadLine();
 				process.WaitForExit();
+
+				if (process.ExitCode != 0)
+				{
+					throw new Error($"Program exited with non-zero code: {process.ExitCode}");
+				}
 			}
 		}
 		catch (Exception ex)

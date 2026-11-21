@@ -1,0 +1,40 @@
+struct Pair<First, Second>
+{
+	var me.first First
+	var me.second Second
+
+	init(first First, second Second)
+	{
+		me.first = first
+		me.second = second
+	}
+}
+
+object Box<Item>
+{
+	var me.value Item
+
+	init(value Item)
+	{
+		me.value = value
+	}
+
+	func me.unwrap() Item
+	{
+		return me.value
+	}
+}
+
+func main()
+{
+	var b1 = Box<Int>(123)
+	var b2 = Box<Pair<Int, Int>>(Pair<Int, Int>(10, 32))
+
+	if b1.unwrap() != 123 { C.Lib.exit(1) }
+
+	var p = b2.unwrap()
+	if (p.first + p.second) != 42 { C.Lib.exit(2) }
+
+	free b1
+	free b2
+}

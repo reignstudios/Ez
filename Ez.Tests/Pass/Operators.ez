@@ -1,0 +1,31 @@
+struct Vec2
+{
+	var me.x Num
+	var me.y Num
+
+	init(x Num, y Num)
+	{
+		me.x = x
+		me.y = y
+	}
+
+	func me - () Vec2
+	{
+		return Vec2(-me.x, -me.y)
+	}
+
+	func me + (other Vec2) Vec2
+	{
+		return Vec2(me.x + other.x, me.y + other.y)
+	}
+}
+
+func main()
+{
+	var a = Vec2(3.0, 4.0)
+	var b = Vec2(10.0, 20.0)
+	var sum = a + (-b)
+
+	if sum.x != -7.0 { C.Lib.exit(1) }
+	if sum.y != -16.0 { C.Lib.exit(2) }
+}

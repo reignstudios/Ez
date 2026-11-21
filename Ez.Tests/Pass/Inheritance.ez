@@ -1,0 +1,74 @@
+object Foo
+{
+	var me.a Int
+
+	init(a Int)
+	{
+		me.a = a
+	}
+
+	func me.bumpA(delta Int)
+	{
+		me.a = me.a + delta
+	}
+
+	func me + (n Int) Int
+	{
+		return me.a + n
+	}
+}
+
+object Bar Foo
+{
+	var me.b Int
+
+	init(a Int, b Int)
+	{
+		me.a = a
+		me.b = b
+	}
+
+	func me.sumAB() Int
+	{
+		return me.a + me.b
+	}
+}
+
+object Cat Bar
+{
+	var me.c Int
+
+	init(a Int, b Int, c Int)
+	{
+		me.a = a
+		me.b = b
+		me.c = c
+	}
+}
+
+func readFooA(f Foo) Int
+{
+	return f.a
+}
+
+func main()
+{
+	var x = Foo(10)
+	var y = Bar(1, 2)
+	y.bumpA(100)
+
+	var z = Cat(30, 40, 50)
+	z.bumpA(5)
+
+	if x.a != 10 { C.Lib.exit(1) }
+	if y.sumAB() != 103 { C.Lib.exit(2) }
+	if z.a != 35 { C.Lib.exit(3) }
+	if z.b != 40 { C.Lib.exit(4) }
+	if z.c != 50 { C.Lib.exit(5) }
+	if readFooA(z) != 35 { C.Lib.exit(6) }
+	if (z + 7) != 42 { C.Lib.exit(7) }
+
+	free x
+	free y
+	free z
+}

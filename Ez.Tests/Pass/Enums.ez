@@ -1,0 +1,24 @@
+enum Direction
+{
+	north
+	south
+	east
+	west
+}
+
+struct Mover
+{
+	var me.dir Direction
+
+	init(dir Direction)
+	{
+		me.dir = dir
+	}
+}
+
+func main()
+{
+	var m = Mover(Direction.east)
+	if m.dir != Direction.east { C.Lib.exit(1) }
+	if m.dir == Direction.north { C.Lib.exit(2) }
+}

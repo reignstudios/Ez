@@ -1,0 +1,19 @@
+def answer = 42
+def Score = Int
+
+struct Counter
+{
+	var me.total Score
+
+	init(start Score)
+	{
+		me.total = start
+	}
+}
+
+func main()
+{
+	var s Score = answer
+	var c = Counter(s + 8)
+	if c.total != 50 { C.Lib.exit(1) }
+}

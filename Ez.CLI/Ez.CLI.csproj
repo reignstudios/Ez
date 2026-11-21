@@ -1,14 +1,17 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 	
 	<PropertyGroup>
+		<AssemblyName>ez</AssemblyName>
 		<OutputType>Exe</OutputType>
+		<OutputPath>bin\</OutputPath>
+		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
 		<TargetFramework>net11.0</TargetFramework>
 		<!--<ImplicitUsings>enable</ImplicitUsings>-->
 		<Nullable>enable</Nullable>
 		<PublishAot>true</PublishAot>
 		<InvariantGlobalization>true</InvariantGlobalization>
 		<PackageIcon>Assets\Ez.png</PackageIcon>
-		<AssemblyName>ez</AssemblyName>
 		<ApplicationIcon>Assets\Ez.ico</ApplicationIcon>
 	</PropertyGroup>
   
