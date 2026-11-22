@@ -558,7 +558,8 @@ public class FuncDefine : KeyDefine
 				var argTypeDef = arg.getTypeDefine()!.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
 				if (argTypeDef == null) throw new Compiler.Error("Argument TypeDefine is null.");
 
-				if (param.isIndirectRef(paramTypeName) && !arg.hasMemoryAddress())
+				var isNilArg = arg is Literal argLit && argLit.token.kind == Token.Kind.NoneLiteral;
+				if (param.isIndirectRef(paramTypeName) && !(isNilArg && paramTypeName != null && paramTypeName.hasQuestionMark()) && !arg.hasMemoryAddress())
 				{
 					return false;
 				}

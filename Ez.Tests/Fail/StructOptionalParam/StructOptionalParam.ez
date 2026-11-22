@@ -1,0 +1,13 @@
+struct Point
+{
+	var me.x Int
+	var me.y Int
+}
+
+func badTake(pt Point?)
+{
+}
+
+func main()
+{
+}

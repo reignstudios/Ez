@@ -95,7 +95,9 @@ public class Call : Bracket
 				if (!param.isRef()) continue;
 
 				var paramTypeName = param.getTypeName()?.substituteGenerics(callGenericContext);
-				if (param.isIndirectRef(paramTypeName) && !this.arguments[i].hasMemoryAddress())
+				var arg = this.arguments[i];
+				var isNilArg = arg is Literal argLit && argLit.token.kind == Token.Kind.NoneLiteral;
+				if (param.isIndirectRef(paramTypeName) && !(isNilArg && paramTypeName != null && paramTypeName.hasQuestionMark()) && !arg.hasMemoryAddress())
 				{
 					throw new Compiler.Error($"`ref` parameter of a value type requires an addressable argument: {this.openToken.toError()}");
 				}

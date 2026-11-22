@@ -1,0 +1,10 @@
+struct Point
+{
+	var me.x Int
+	var me.y Int
+}
+
+func main()
+{
+	var pt Point? = nil
+}

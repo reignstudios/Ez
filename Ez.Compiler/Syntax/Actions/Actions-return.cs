@@ -29,10 +29,12 @@ public class ReturnAction : KeyAction
 	{
 		this.result?.resolveStatements(ownModule, ownScope, null, caller);
 
+		var isNilResult = this.result is Literal resLit && resLit.token.kind == Token.Kind.NoneLiteral;
 		if (this.result != null &&
 			this.ownDefine is FuncDefine funcDef &&
 			funcDef.returnDefine != null &&
 			funcDef.returnDefine.isIndirectRef() &&
+			!(isNilResult && (funcDef.returnDefine.getTypeName()?.hasQuestionMark() ?? false)) &&
 			!this.result.hasMemoryAddress())
 		{
 			throw new Compiler.Error($"`ref` return of a value type requires an addressable target: {this.keyToken.toError()}");

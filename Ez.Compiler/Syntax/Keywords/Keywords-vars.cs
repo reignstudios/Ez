@@ -60,7 +60,11 @@ public abstract class DataDefine : NamedDefine
 	{
 		var checkTypeName = resolvedTypeName ?? this.typeName;
 		if (!this.isRef() || checkTypeName == null) return false;
-		if (checkTypeName.isPointerWhenPassed() || checkTypeName.hasPointerMarks()) return false;
+		if (checkTypeName.hasPointerMarks()) return false;
+
+		var checkTypeDef = checkTypeName.getTypeDefine() ?? this.typeDefine;
+		if (checkTypeDef != null && checkTypeDef.isPointerWhenPassed()) return false;
+
 		return true;
 	}
 
@@ -123,6 +127,27 @@ public abstract class DataDefine : NamedDefine
 		if (this.isRef() && resolvedTypeName.isUnowned())
 		{
 			throw new Compiler.Error($"`ref` {kindLabel} cannot be combined with weak `!` mark: {errorToken.toError()}");
+		}
+	}
+
+	protected void validateQuestionMark(TypeName resolvedTypeName, TypeDefine actualTypeDef, string kindLabel, Token errorToken)
+	{
+		if (!resolvedTypeName.hasQuestionMark()) return;
+
+		if (resolvedTypeName.hasPointerMarks())
+		{
+			throw new Compiler.Error($"Optional `?` mark cannot be combined with raw pointer `*`: {errorToken.toError()}");
+		}
+
+		var isPassByRefType = actualTypeDef.keyToken.kind == Token.Kind.ObjectKeyword ||
+			actualTypeDef.keyToken.kind == Token.Kind.EntityKeyword ||
+			actualTypeDef.keyToken.kind == Token.Kind.AspectKeyword ||
+			actualTypeDef.keyToken.kind == Token.Kind.PieceKeyword ||
+			actualTypeDef.keyToken.kind == Token.Kind.TupleKeyword;
+
+		if (!isPassByRefType && !this.isRef())
+		{
+			throw new Compiler.Error($"Optional `?` {kindLabel} on value type `{actualTypeDef.nameToken.toText()}` requires `ref` binding: {errorToken.toError()}");
 		}
 	}
 
@@ -239,7 +264,11 @@ public class VarDefine : DataDefine
 
 		this.validateResolvedType(this.typeName, this.typeDefine);
 
-		if (this.isIndirectRef() && this.assignment != null && !this.assignment.node.hasMemoryAddress())
+		var isNilAssignment = this.assignment != null &&
+			this.assignment.node is Literal assignLit &&
+			assignLit.token.kind == Token.Kind.NoneLiteral;
+
+		if (this.isIndirectRef() && this.assignment != null && !(isNilAssignment && this.typeName.hasQuestionMark()) && !this.assignment.node.hasMemoryAddress())
 		{
 			throw new Compiler.Error($"`ref` binding to a value type requires an addressable target: {this.nameToken.toError()}");
 		}
@@ -284,10 +313,15 @@ public class VarDefine : DataDefine
 			{
 				throw new Compiler.Error($"`def` constant cannot use weak `!` binding: {this.nameToken.toError()}");
 			}
+			if (resolvedTypeName.hasQuestionMark())
+			{
+				throw new Compiler.Error($"`def` constant cannot use optional `?` binding: {this.nameToken.toError()}");
+			}
 			return;
 		}
 
 		this.validateRefUnownedMark(resolvedTypeName, "binding", this.nameToken);
+		this.validateQuestionMark(resolvedTypeName, actualTypeDef, "binding", this.nameToken);
 		this.validateOwnedObjectModifier(Token.Kind.OutKeyword, "out", "binding", resolvedTypeName, actualTypeDef, this.nameToken);
 
 		// Raw C pointer (`T*`) bindings bypass managed entity/aspect ownership restrictions.
@@ -438,6 +472,7 @@ public class ParamDefine : DataDefine
 		if (actualTypeDef is GenericDefine) return;
 
 		this.validateRefUnownedMark(resolvedTypeName, "parameter", this.nameToken);
+		this.validateQuestionMark(resolvedTypeName, actualTypeDef, "parameter", this.nameToken);
 		this.validateOwnedObjectModifier(Token.Kind.InKeyword, "in", "parameter", resolvedTypeName, actualTypeDef, this.nameToken);
 	}
 }
@@ -492,6 +527,7 @@ public class ReturnDefine : DataDefine
 			: this.nameToken;
 
 		this.validateRefUnownedMark(resolvedTypeName, "return", errToken);
+		this.validateQuestionMark(resolvedTypeName, actualTypeDef, "return", errToken);
 		this.validateOwnedObjectModifier(Token.Kind.OutKeyword, "out", "return", resolvedTypeName, actualTypeDef, errToken);
 	}
 }

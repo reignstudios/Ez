@@ -70,6 +70,16 @@ func healAspect(h Health, amount Int) ref Health
 	return h
 }
 
+func maybeBumpPoint(ref pt Point?, dx Int) ref Point?
+{
+	if pt == nil
+	{
+		return nil
+	}
+	pt.x = pt.x + dx
+	return pt
+}
+
 func main()
 {
 	# ref on primitive and struct
@@ -112,6 +122,18 @@ func main()
 		totalHp = totalHp + h.hp
 	}
 	if totalHp != 155 { C.Lib.exit(10) }
+
+	# Optional `ref T?` on value type (local, parameter, and return)
+	ref optPtNone Point? = nil
+	if optPtNone != nil { C.Lib.exit(11) }
+	ref resNone Point? = maybeBumpPoint(nil, 10)
+	if resNone != nil { C.Lib.exit(12) }
+
+	ref optPtSome Point? = pt
+	if optPtSome == nil { C.Lib.exit(13) }
+	ref resSome Point? = maybeBumpPoint(optPtSome, 5)
+	if resSome == nil { C.Lib.exit(14) }
+	if pt.x != 27 { C.Lib.exit(15) }
 
 	free first
 	free second

@@ -1502,9 +1502,12 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			var isEqualOp = oper.token.kind == Token.Kind.EqualOperator;
 			var isCompareOp = oper.token.kind == Token.Kind.IsEqualOperator || oper.token.kind == Token.Kind.NotEqualOperator;
+			var isNilComparison = isCompareOp &&
+				((oper.nodeA is Literal litA && litA.token.kind == Token.Kind.NoneLiteral) ||
+				 (oper.nodeB is Literal litB && litB.token.kind == Token.Kind.NoneLiteral));
 
-			var nodeAIsIndirectRef = (oper.nodeA is Name nameA && nameA.define is DataDefine dataA && dataA.isIndirectRef());
-			var nodeBIsIndirectRef = (oper.nodeB is Name nameB && nameB.define is DataDefine dataB && dataB.isIndirectRef());
+			var nodeAIsIndirectRef = !isNilComparison && (oper.nodeA is Name nameA && nameA.define is DataDefine dataA && dataA.isIndirectRef());
+			var nodeBIsIndirectRef = !isNilComparison && (oper.nodeB is Name nameB && nameB.define is DataDefine dataB && dataB.isIndirectRef());
 
 			var nodeATypeName = this.resolveActiveTypeName(oper.nodeA.getTypeName());
 			var nodeBTypeName = this.resolveActiveTypeName(oper.nodeB.getTypeName());
