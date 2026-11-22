@@ -39,10 +39,10 @@ func merge(in lower Node?, in equal Node?, in upper Node?) out Node?
 
 # ---
 
-struct SplitPair
+tuple SplitPair
 {
-	var me.lower Node?
-	var me.upper Node?
+	out me.lower Node?
+	out me.upper Node?
 	
 	init(in node Node?, value Int)
 	{
@@ -68,11 +68,11 @@ struct SplitPair
 	}
 }
 
-struct SplitTrio
+tuple SplitTrio
 {
-	var me.lower Node?
-	var me.equal Node?
-	var me.upper Node?
+	out me.lower Node?
+	out me.equal Node?
+	out me.upper Node?
 	
 	init(in node Node?, value Int)
 	{

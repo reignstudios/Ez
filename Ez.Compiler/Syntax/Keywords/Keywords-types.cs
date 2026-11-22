@@ -139,14 +139,14 @@ public class TypeDefine : KeyDefine
 			this.injectFreeFuncCode();
 		}
 
-		if (this.needsCopyFunc())
-		{
-			this.injectCopyFuncDefAndCode();
-		}
-
 		if (this.keyToken.kind == Token.Kind.EntityKeyword)
 		{
 			this.injectEntityAspectVars();
+		}
+
+		if (this.needsCopyFunc())
+		{
+			this.injectCopyFuncDefAndCode();
 		}
 
 		base.injectPostResolve(ownModule, ownScope, context);
@@ -564,7 +564,10 @@ public class TypeDefine : KeyDefine
 		if (this.hasAttribute<ExternAttribute>()) return false;
 		if (this.definition is not CodeScope) return false;
 
-		return (this.keyToken.kind == Token.Kind.ObjectKeyword);
+		return this.keyToken.kind == Token.Kind.ObjectKeyword ||
+			this.keyToken.kind == Token.Kind.EntityKeyword ||
+			this.keyToken.kind == Token.Kind.TupleKeyword ||
+			this.keyToken.kind == Token.Kind.PieceKeyword;
 	}
 
 	private void injectCopyFuncDefAndCode()
@@ -573,7 +576,11 @@ public class TypeDefine : KeyDefine
 		if (this.definition is not CodeScope codeDef) return;
 
 		var isObject = (this.keyToken.kind == Token.Kind.ObjectKeyword);
-		Token? returnKeyToken = isObject ? Token.OutKeyword : null;
+		var isEntity = (this.keyToken.kind == Token.Kind.EntityKeyword);
+		var isTuple = (this.keyToken.kind == Token.Kind.TupleKeyword);
+		Token? returnKeyToken = (isObject || isTuple)
+			? Token.OutKeyword
+			: (isEntity ? Token.RefKeyword : null);
 		var returnDefine = new ReturnDefine(
 			this.ownModule,
 			this,
@@ -599,7 +606,7 @@ public class TypeDefine : KeyDefine
 		this.copyFuncDefine.setDefinition(funcCodeDef);
 		codeDef.addNode(this.copyFuncDefine);
 
-		if (isObject)
+		if (isObject || isEntity)
 		{
 			// Ez: `if me == nil { return nil }`
 			funcCodeDef.addNode(
@@ -631,12 +638,12 @@ public class TypeDefine : KeyDefine
 				)
 			);
 
-			// Ez: `out _clone SelfType = C.Lib.malloc(C.Lib.sizeof(SelfType))`
+			// Ez: `out/ref _clone SelfType = C.Lib.malloc(C.Lib.sizeof(SelfType))`
 			var cloneVarDef = new VarDefine(
 				this.ownModule,
 				this.copyFuncDefine,
 				funcCodeDef,
-				Token.OutKeyword,
+				isEntity ? Token.RefKeyword : Token.OutKeyword,
 				null,
 				_clone_NameToken,
 				this.makeSelfTypeName(),
@@ -680,15 +687,208 @@ public class TypeDefine : KeyDefine
 			};
 
 			funcCodeDef.addNode(cloneVarDef);
+
+			if (isEntity)
+			{
+				var entityTypeName = this.makeSelfTypeName();
+
+				// Ez: `_clone.entityIndex = entityCount`
+				funcCodeDef.addNode(
+					new BinaryOperator(
+						Token.EqualOperator,
+						new DotOperator(
+							Token.DotOperator,
+							new Name(_clone_NameToken),
+							new Name(entityIndex_NameToken)
+						),
+						new Name(entityCount_NameToken)
+					)
+				);
+
+				// Ez: `entityCount = entityCount + 1`
+				funcCodeDef.addNode(
+					new BinaryOperator(
+						Token.EqualOperator,
+						new Name(entityCount_NameToken),
+						new BinaryOperator(
+							Token.PlusOperator,
+							new Name(entityCount_NameToken),
+							new Literal(Token.OneLiteral)
+						)
+					)
+				);
+
+				// Ez: `entityArray = C.Lib.realloc(C.toVoidPtr(EntityType.entityArray), entityCount * C.Lib.sizeof(EntityType))`
+				funcCodeDef.addNode(
+					new BinaryOperator(
+						Token.EqualOperator,
+						new Name(entityArray_NameToken),
+						new Call(
+							new DotOperator(
+								Token.DotOperator,
+								new DotOperator(
+									Token.DotOperator,
+									new TypeName(Token.C, null, null),
+									new TypeName(Token.C_Lib, null, null)
+								),
+								new Name(Token.C_Lib_realloc)
+							),
+							Token.OpenParameter,
+							Token.CloseParameter,
+							new Node[]
+							{
+								new Call(
+									new DotOperator(
+										Token.DotOperator,
+										new TypeName(Token.C, null, null),
+										new Name(Token.C_toVoidPtr)
+									),
+									Token.OpenParameter,
+									Token.CloseParameter,
+									new Node[]
+									{
+										new DotOperator(
+											Token.DotOperator,
+											entityTypeName,
+											new Name(entityArray_NameToken)
+										)
+									}
+								),
+								new BinaryOperator(
+									Token.MultiplyOperator,
+									new Name(entityCount_NameToken),
+									new Call(
+										new DotOperator(
+											Token.DotOperator,
+											new DotOperator(
+												Token.DotOperator,
+												new TypeName(Token.C, null, null),
+												new TypeName(Token.C_Lib, null, null)
+											),
+											new Name(Token.C_sizeof)
+										),
+										Token.OpenParameter,
+										Token.CloseParameter,
+										new Node[] { entityTypeName }
+									)
+								)
+							}
+						)
+					)
+				);
+
+				// Ez: `entityArray[_clone.entityIndex] = _clone`
+				funcCodeDef.addNode(
+					new BinaryOperator(
+						Token.EqualOperator,
+						new Bracket(
+							new Name(entityArray_NameToken),
+							Token.OpenBracket,
+							Token.CloseBracket,
+							new Node[]
+							{
+								new DotOperator(
+									Token.DotOperator,
+									new Name(_clone_NameToken),
+									new Name(entityIndex_NameToken)
+								)
+							}
+						),
+						new Name(_clone_NameToken)
+					)
+				);
+
+				if (codeDef.varDefines != null)
+				{
+					foreach (var varDef in codeDef.varDefines)
+					{
+						var varTypeDef = varDef.getTypeDefine();
+						if (varDef.meToken != null && varTypeDef != null && varTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
+						{
+							var aspectNameToken = Token.Name(varDef.getAspectsName());
+							var varNameToken = varDef.nameToken;
+							var varTypeToken = varTypeDef.nameToken;
+
+							// Ez: `varAspects = C.Lib.realloc(varAspects, entityCount * C.Lib.sizeof(VarType))`
+							funcCodeDef.addNode(
+								new BinaryOperator(
+									Token.EqualOperator,
+									new Name(aspectNameToken),
+									new Call(
+										new DotOperator(
+											Token.DotOperator,
+											new DotOperator(
+												Token.DotOperator,
+												new TypeName(Token.C, null, null),
+												new TypeName(Token.C_Lib, null, null)
+											),
+											new Name(Token.C_Lib_realloc)
+										),
+										Token.OpenParameter,
+										Token.CloseParameter,
+										new Node[]
+										{
+											new Name(aspectNameToken),
+											new BinaryOperator(
+												Token.MultiplyOperator,
+												new Name(entityCount_NameToken),
+												new Call(
+													new DotOperator(
+														Token.DotOperator,
+														new DotOperator(
+															Token.DotOperator,
+															new TypeName(Token.C, null, null),
+															new TypeName(Token.C_Lib, null, null)
+														),
+														new Name(Token.C_sizeof)
+													),
+													Token.OpenParameter,
+													Token.CloseParameter,
+													new Node[] { new TypeName(varTypeToken, null, null) }
+												)
+											)
+										}
+									)
+								)
+							);
+
+							// Ez: `_clone.var = varAspects[_clone.entityIndex]`
+							funcCodeDef.addNode(
+								new BinaryOperator(
+									Token.EqualOperator,
+									new DotOperator(
+										Token.DotOperator,
+										new Name(_clone_NameToken),
+										new Name(varNameToken)
+									),
+									new Bracket(
+										new Name(aspectNameToken),
+										Token.OpenBracket,
+										Token.CloseBracket,
+										new Node[]
+										{
+											new DotOperator(
+												Token.DotOperator,
+												new Name(_clone_NameToken),
+												new Name(entityIndex_NameToken)
+											)
+										}
+									)
+								)
+							);
+						}
+					}
+				}
+			}
 		}
 		else
 		{
-			// Ez: `var _clone SelfType`
+			// Ez: `var/out _clone SelfType`
 			var cloneVarDef = new VarDefine(
 				this.ownModule,
 				this.copyFuncDefine,
 				funcCodeDef,
-				Token.VarKeyword,
+				isTuple ? Token.OutKeyword : Token.VarKeyword,
 				null,
 				_clone_NameToken,
 				this.makeSelfTypeName(),
@@ -703,7 +903,47 @@ public class TypeDefine : KeyDefine
 		}
 
 		// Copy members from this type and any base types.
-		TypeDefine? currentType = this;
+		this.injectCopyMemberAssignments(
+			funcCodeDef,
+			this,
+			new Name(Token.MeKeyword),
+			new Name(_clone_NameToken),
+			isEntity
+		);
+
+		// Ez: `return take _clone` (or `return _clone` for non-`out` return)
+		Node returnResult = (returnKeyToken != null && returnKeyToken.Value.kind == Token.Kind.OutKeyword)
+			? new TakeAction(
+				this.ownModule,
+				this.copyFuncDefine,
+				funcCodeDef,
+				Token.TakeKeyword,
+				new Name(_clone_NameToken)
+			)
+			: new Name(_clone_NameToken);
+
+		funcCodeDef.addNode(
+			new ReturnAction(
+				this.ownModule,
+				this.copyFuncDefine,
+				funcCodeDef,
+				Token.ReturnKeyword,
+				returnResult
+			)
+		);
+
+		this.copyFuncDefine.resolveStructure(this.ownModule, codeDef, null);
+	}
+
+	private void injectCopyMemberAssignments(
+		CodeScope funcCodeDef,
+		TypeDefine ownerType,
+		Node sourceRootExpr,
+		Node targetRootExpr,
+		bool isEntityRoot
+	)
+	{
+		TypeDefine? currentType = ownerType;
 		while (currentType != null)
 		{
 			if (currentType.definition is CodeScope currentCodeDef && currentCodeDef.varDefines != null)
@@ -711,17 +951,40 @@ public class TypeDefine : KeyDefine
 				foreach (var varDef in currentCodeDef.varDefines)
 				{
 					if (!varDef.isMember()) continue;
+					if (isEntityRoot && varDef.nameToken.isText(entityIndex_NameToken)) continue;
 
 					var varTypeName = varDef.getTypeName();
 					if (varTypeName == null) continue;
 
+					var varTypeDef = varDef.getTypeDefine();
+					var actualVarTypeDef = varTypeDef?.getTypeDefine() ?? varTypeDef;
+					var isAspectMember = actualVarTypeDef != null && actualVarTypeDef.keyToken.kind == Token.Kind.AspectKeyword;
+
 					Node memberSourceExpr = new DotOperator(
 						Token.DotOperator,
-						new Name(Token.MeKeyword),
+						sourceRootExpr,
 						new Name(varDef.nameToken)
 					);
 
-					var shouldDeepCopy = varDef.isVar() &&
+					Node memberTargetExpr = new DotOperator(
+						Token.DotOperator,
+						targetRootExpr,
+						new Name(varDef.nameToken)
+					);
+
+					if (isAspectMember && !varDef.isUnowned() && !varTypeName.hasPointerMarks())
+					{
+						this.injectCopyMemberAssignments(
+							funcCodeDef,
+							actualVarTypeDef!,
+							memberSourceExpr,
+							memberTargetExpr,
+							false
+						);
+						continue;
+					}
+
+					var shouldDeepCopy = (varDef.isVar() || varDef.isOut()) &&
 						!varDef.isUnowned() &&
 						!varTypeName.hasPointerMarks();
 
@@ -740,11 +1003,7 @@ public class TypeDefine : KeyDefine
 					funcCodeDef.addNode(
 						new BinaryOperator(
 							Token.EqualOperator,
-							new DotOperator(
-								Token.DotOperator,
-								new Name(_clone_NameToken),
-								new Name(varDef.nameToken)
-							),
+							memberTargetExpr,
 							memberSourceExpr
 						)
 					);
@@ -753,19 +1012,6 @@ public class TypeDefine : KeyDefine
 
 			currentType = currentType.getBaseDefine();
 		}
-
-		// Ez: `return _clone`
-		funcCodeDef.addNode(
-			new ReturnAction(
-				this.ownModule,
-				this.copyFuncDefine,
-				funcCodeDef,
-				Token.ReturnKeyword,
-				new Name(_clone_NameToken)
-			)
-		);
-
-		this.copyFuncDefine.resolveStructure(this.ownModule, codeDef, null);
 	}
 
 	// ---
@@ -980,6 +1226,10 @@ public class TypeDefine : KeyDefine
 		{
 			subTypeName.validateTypeMarks();
 			CopyAction.validateTargetType(subTypeName, subTypeDef, copyAction.isMemberCopy, copyAction.keyToken);
+			if (copyAction.hasValidatedBindingKind)
+			{
+				CopyAction.validateOwningTargetForType(copyAction, subTypeName, subTypeDef, copyAction.validatedBindingKind);
+			}
 
 			var actualSubTypeDef = subTypeDef.getTypeDefine() ?? subTypeDef;
 			if (!subTypeName.isUnowned() &&

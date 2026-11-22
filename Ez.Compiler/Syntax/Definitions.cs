@@ -503,6 +503,7 @@ public class CodeScope : Scope
 		foreach (var node in this.nodes)
 		{
 			node.resolveStatements(ownModule, this, null, null);
+			CopyAction.validateOwningTarget(node, Token.Kind.None);
 		}
 	}
 }

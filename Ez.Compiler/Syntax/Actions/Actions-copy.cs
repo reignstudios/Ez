@@ -5,6 +5,8 @@ public class CopyAction : KeyAction
 	public Node node;
 	internal Call? call;
 	internal bool isMemberCopy;
+	internal bool hasValidatedBindingKind;
+	internal Token.Kind validatedBindingKind = Token.Kind.None;
 
 	public CopyAction(
 		Module? ownModule,
@@ -35,7 +37,7 @@ public class CopyAction : KeyAction
 
 		if (this.node.isTypeName() || (this.node is Literal lit && lit.token.kind == Token.Kind.NoneLiteral))
 		{
-			throw new Compiler.Error($"`copy` requires a value or `object` instance target: {this.keyToken.toError()}");
+			throw new Compiler.Error($"`copy` requires a value, `object`, `entity`, or `tuple` instance target: {this.keyToken.toError()}");
 		}
 
 		var nodeTypeName = this.node.getTypeName();
@@ -164,10 +166,14 @@ public class CopyAction : KeyAction
 		switch (actualTypeDef.keyToken.kind)
 		{
 			case Token.Kind.ObjectKeyword:
+			case Token.Kind.EntityKeyword:
+			case Token.Kind.TupleKeyword:
 				break;
 
-			case Token.Kind.StructKeyword:
 			case Token.Kind.EnumKeyword:
+			case Token.Kind.UnionKeyword:
+			case Token.Kind.StructKeyword:
+			case Token.Kind.TraitKeyword:
 				if (resolvedTypeName.hasQuestionMark())
 				{
 					throw new Compiler.Error($"`copy` is not supported on optional (`?`) value types: {errorToken.toError()}");
@@ -175,7 +181,51 @@ public class CopyAction : KeyAction
 				break;
 
 			default:
-				throw new Compiler.Error($"`copy` is only valid on `object` and value types: {errorToken.toError()}");
+				throw new Compiler.Error($"`copy` is only valid on `object`, `entity`, `tuple`, and value types: {errorToken.toError()}");
+		}
+	}
+
+	internal static Node unwrapParentheses(Node expr)
+	{
+		while (expr is Parentheses paren)
+		{
+			expr = paren.node;
+		}
+		return expr;
+	}
+
+	internal static void validateOwningTarget(Node? expr, Token.Kind targetBindingKind)
+	{
+		if (expr == null) return;
+		var unwrapped = unwrapParentheses(expr);
+		if (unwrapped is not CopyAction copyAction) return;
+
+		if (targetBindingKind != Token.Kind.None || !copyAction.hasValidatedBindingKind)
+		{
+			copyAction.hasValidatedBindingKind = true;
+			copyAction.validatedBindingKind = targetBindingKind;
+		}
+
+		validateOwningTargetForType(copyAction, copyAction.getTypeName(), copyAction.getTypeDefine(), copyAction.validatedBindingKind);
+	}
+
+	internal static void validateOwningTargetForType(CopyAction copyAction, TypeName? typeName, TypeDefine? typeDef, Token.Kind targetBindingKind)
+	{
+		if (typeName == null || typeDef == null || typeName.isUnowned() || typeName.hasPointerMarks()) return;
+
+		var actualTypeDef = typeDef.getTypeDefine() ?? typeDef;
+		if (actualTypeDef is GenericDefine) return;
+
+		if (actualTypeDef.keyToken.kind == Token.Kind.ObjectKeyword ||
+			actualTypeDef.keyToken.kind == Token.Kind.TupleKeyword)
+		{
+			var isOwning = targetBindingKind == Token.Kind.VarKeyword ||
+				targetBindingKind == Token.Kind.OutKeyword ||
+				targetBindingKind == Token.Kind.InKeyword;
+			if (!isOwning)
+			{
+				throw new Compiler.Error($"`copy` of `{actualTypeDef.keyToken.toText()}` produces an owned instance and must be bound to an owning target (`var`, `out`, or `in`), not `ref`: {copyAction.keyToken.toError()}");
+			}
 		}
 	}
 

@@ -92,10 +92,14 @@ public class Call : Bracket
 			for (int i = 0; i < count; ++i)
 			{
 				var param = this.funcDefine.parameters[i];
+				var paramTypeName = param.getTypeName()?.substituteGenerics(callGenericContext);
+				var paramTypeDef = paramTypeName?.getTypeDefine();
+				var arg = this.arguments[i];
+
+				CopyAction.validateOwningTarget(arg, param.getEffectiveKeyKind(paramTypeDef));
+
 				if (!param.isRef()) continue;
 
-				var paramTypeName = param.getTypeName()?.substituteGenerics(callGenericContext);
-				var arg = this.arguments[i];
 				var isNilArg = arg is Literal argLit && argLit.token.kind == Token.Kind.NoneLiteral;
 				if (param.isIndirectRef(paramTypeName) && !(isNilArg && paramTypeName != null && paramTypeName.hasQuestionMark()) && !arg.hasMemoryAddress())
 				{

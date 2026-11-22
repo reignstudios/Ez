@@ -272,6 +272,11 @@ public class VarDefine : DataDefine
 		{
 			throw new Compiler.Error($"`ref` binding to a value type requires an addressable target: {this.nameToken.toError()}");
 		}
+
+		if (this.assignment != null)
+		{
+			CopyAction.validateOwningTarget(this.assignment.node, this.getEffectiveKeyKind(this.typeDefine));
+		}
 	}
 
 	private void validatePlacement()
@@ -462,6 +467,11 @@ public class ParamDefine : DataDefine
 	{
 		base.resolveStatements(ownModule, ownScope, context, caller);
 		this.validateResolvedType(this.typeName, this.typeDefine);
+
+		if (this.assignment != null)
+		{
+			CopyAction.validateOwningTarget(this.assignment.node, this.getEffectiveKeyKind(this.typeDefine));
+		}
 	}
 
 	internal override void validateResolvedType(TypeName? resolvedTypeName, TypeDefine? resolvedTypeDef)

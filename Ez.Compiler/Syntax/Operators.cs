@@ -249,16 +249,21 @@ public class BinaryOperator : Operator
 		{
 			if (this.token.kind == Token.Kind.EqualOperator)
 			{
-				if (this.nodeA.findTail<Name>()?.define is VarDefine targetVar)
+				if (this.nodeA.findTail<Name>()?.define is DataDefine targetData)
 				{
-					if (targetVar.isDef())
-					{
-						throw new Compiler.Error($"Cannot assign to `def` constant: {this.token.toError()}");
-					}
+					CopyAction.validateOwningTarget(this.nodeB, targetData.getEffectiveKeyKind());
 
-					if (this.token.line >= 0 && !targetVar.isCompilerGenerated && targetVar.isMember() && targetVar.isAspect())
+					if (targetData is VarDefine targetVar)
 					{
-						throw new Compiler.Error($"Cannot overwrite an `entity`'s owned `aspect` member directly; mutate its fields instead: {this.token.toError()}");
+						if (targetVar.isDef())
+						{
+							throw new Compiler.Error($"Cannot assign to `def` constant: {this.token.toError()}");
+						}
+
+						if (this.token.line >= 0 && !targetVar.isCompilerGenerated && targetVar.isMember() && targetVar.isAspect())
+						{
+							throw new Compiler.Error($"Cannot overwrite an `entity`'s owned `aspect` member directly; mutate its fields instead: {this.token.toError()}");
+						}
 					}
 				}
 			}

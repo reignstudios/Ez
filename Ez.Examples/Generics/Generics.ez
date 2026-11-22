@@ -30,11 +30,11 @@ func main()
 	IO.write("%s\n", textBox.value)
 	
 	var numData = Data<Int,Num>(0, 456.7)
-	var textData = Data<Int,Text>(1, "XYZ")
+	var textData = Data<Int,Integer>(1, 1337)
 	
 	IO.write("%i: ", numData.index)
 	IO.write("%f\n", numData.value)
 	
 	IO.write("%i: ", textData.index)
-	IO.write("%s\n", textData.value)
+	IO.write("%i\n", textData.value)
 }

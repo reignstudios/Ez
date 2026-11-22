@@ -11,5 +11,5 @@ entity Ship
 func main()
 {
 	ref s = Ship(1)
-	ref s2 = copy s
+	var s2 = copy s
 }

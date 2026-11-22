@@ -103,13 +103,22 @@ object OptionalSlot<T>
 	}
 }
 
-entity DummyEntity
+aspect StatsAspect
+{
+	var me.hp Int
+	var me.badge Tag
+}
+
+entity UnitEntity
 {
 	var me.id Int
+	var me.stats StatsAspect
 
-	init(id Int)
+	init(id Int, hp Int, code Int)
 	{
 		me.id = id
+		me.stats.hp = hp
+		me.stats.badge = Tag(code)
 	}
 }
 
@@ -252,4 +261,19 @@ func main()
 	out replacedLate = earlyOrReassign(Tag(707), false)
 	if replacedLate.code != 909 { C.Lib.exit(40) }
 	free replacedLate
+
+	# 8. `entity` deep `copy` (including owned `aspect` fields and nested owned `object`s)
+	ref u1 = UnitEntity(1, 100, 55)
+	ref u2 = copy u1
+	u2.id = 2
+	u2.stats.hp = 200
+	u2.stats.badge.code = 66
+	if u1.id != 1 { C.Lib.exit(41) }
+	if u1.stats.hp != 100 { C.Lib.exit(42) }
+	if u1.stats.badge.code != 55 { C.Lib.exit(43) }
+	if u2.id != 2 { C.Lib.exit(44) }
+	if u2.stats.hp != 200 { C.Lib.exit(45) }
+	if u2.stats.badge.code != 66 { C.Lib.exit(46) }
+	free u1
+	free u2
 }

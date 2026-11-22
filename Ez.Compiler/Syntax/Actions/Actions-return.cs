@@ -32,12 +32,16 @@ public class ReturnAction : KeyAction
 		var isNilResult = this.result is Literal resLit && resLit.token.kind == Token.Kind.NoneLiteral;
 		if (this.result != null &&
 			this.ownDefine is FuncDefine funcDef &&
-			funcDef.returnDefine != null &&
-			funcDef.returnDefine.isIndirectRef() &&
-			!(isNilResult && (funcDef.returnDefine.getTypeName()?.hasQuestionMark() ?? false)) &&
-			!this.result.hasMemoryAddress())
+			funcDef.returnDefine != null)
 		{
-			throw new Compiler.Error($"`ref` return of a value type requires an addressable target: {this.keyToken.toError()}");
+			CopyAction.validateOwningTarget(this.result, funcDef.returnDefine.getEffectiveKeyKind());
+
+			if (funcDef.returnDefine.isIndirectRef() &&
+				!(isNilResult && (funcDef.returnDefine.getTypeName()?.hasQuestionMark() ?? false)) &&
+				!this.result.hasMemoryAddress())
+			{
+				throw new Compiler.Error($"`ref` return of a value type requires an addressable target: {this.keyToken.toError()}");
+			}
 		}
 	}
 }
