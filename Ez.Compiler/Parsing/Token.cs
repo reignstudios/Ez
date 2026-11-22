@@ -28,16 +28,15 @@ public struct Token
 		ModuleKeyword,
 		RegionKeyword,
 
+		EnumKeyword,
+		UnionKeyword,
 		StructKeyword,
 		ObjectKeyword,
 		EntityKeyword,
 		AspectKeyword,
-
 		PieceKeyword,
 		TupleKeyword,
 		TraitKeyword,
-		UnionKeyword,
-		EnumKeyword,
 
 		// Def Keywords
 		UseKeyword,

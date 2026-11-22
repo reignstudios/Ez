@@ -426,16 +426,16 @@ public struct Parser
 
 		else if (this.token.isText(Lexer.moduleKeyword)) this.token.kind = Token.Kind.ModuleKeyword;
 		//else if (this.token.isText(Lexer.regionKeyword)) this.token.kind = Token.Kind.RegionKeyword;
+
+		else if (this.token.isText(Lexer.enumKeyword)) this.token.kind = Token.Kind.EnumKeyword;
+		else if (this.token.isText(Lexer.unionKeyword)) this.token.kind = Token.Kind.UnionKeyword;
 		else if (this.token.isText(Lexer.structKeyword)) this.token.kind = Token.Kind.StructKeyword;
 		else if (this.token.isText(Lexer.objectKeyword)) this.token.kind = Token.Kind.ObjectKeyword;
 		else if (this.token.isText(Lexer.entityKeyword)) this.token.kind = Token.Kind.EntityKeyword;
 		else if (this.token.isText(Lexer.aspectKeyword)) this.token.kind = Token.Kind.AspectKeyword;
-
-		//else if (this.token.isText(Lexer.pieceKeyword)) this.token.kind = Token.Kind.PieceKeyword;
-		//else if (this.token.isText(Lexer.tupleKeyword)) this.token.kind = Token.Kind.TupleKeyword;
+		else if (this.token.isText(Lexer.pieceKeyword)) this.token.kind = Token.Kind.PieceKeyword;
+		else if (this.token.isText(Lexer.tupleKeyword)) this.token.kind = Token.Kind.TupleKeyword;
 		else if (this.token.isText(Lexer.traitKeyword)) this.token.kind = Token.Kind.TraitKeyword;
-		else if (this.token.isText(Lexer.unionKeyword)) this.token.kind = Token.Kind.UnionKeyword;
-		else if (this.token.isText(Lexer.enumKeyword)) this.token.kind = Token.Kind.EnumKeyword;
 
 		else if (this.token.isText(Lexer.initKeyword)) this.token.kind = Token.Kind.InitKeyword;
 		else if (this.token.isText(Lexer.funcKeyword)) this.token.kind = Token.Kind.FuncKeyword;
@@ -515,13 +515,18 @@ public struct Parser
 			case Token.Kind.OpenParameter: return this.parseParentheses(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.ModuleKeyword: return this.parseModuleKeyword(ownModule, ownDefine, ownScope);
+			//case Token.Kind.RegionKeyword: return this.parseRegionKeyword(ownModule, ownDefine, ownScope);
+
+			case Token.Kind.EnumKeyword:
+			case Token.Kind.UnionKeyword:
 			case Token.Kind.StructKeyword:
 			case Token.Kind.ObjectKeyword:
 			case Token.Kind.EntityKeyword:
 			case Token.Kind.AspectKeyword:
+			case Token.Kind.PieceKeyword:
+			case Token.Kind.TupleKeyword:
 			case Token.Kind.TraitKeyword:
-			case Token.Kind.UnionKeyword:
-			case Token.Kind.EnumKeyword: return this.parseTypeKeyword(ownModule, ownDefine, ownScope);
+				return this.parseTypeKeyword(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.InitKeyword: return this.parseInitKeyword(ownModule, ownDefine, ownScope);
 			case Token.Kind.FuncKeyword:

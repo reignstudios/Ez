@@ -76,10 +76,12 @@ public class FuncDefine : KeyDefine
 					this.injectMeReturn(codeDef);
 					break;
 
-				//case Token.Kind.PieceKeyword:
-				//case Token.Kind.TupleKeyword:
-				//	this.injectUnsetMemberDefaults(codeDef);
-				//	break;
+				case Token.Kind.PieceKeyword:
+				case Token.Kind.TupleKeyword:
+					//this.injectUnsetMemberDefaults(codeDef);
+					this.injectMeStackVariable(codeDef);
+					this.injectMeReturn(codeDef);
+					break;
 
 				default:
 					throw new Compiler.Error("Failed to inject init setup code: Invalid type kind.");
