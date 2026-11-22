@@ -1,0 +1,9 @@
+object Node
+{
+	var me.value Int
+	var me.next Node
+}
+
+func main()
+{
+}

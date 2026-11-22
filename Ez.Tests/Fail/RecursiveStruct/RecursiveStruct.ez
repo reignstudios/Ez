@@ -1,0 +1,13 @@
+struct NodeA
+{
+	var me.b NodeB
+}
+
+struct NodeB
+{
+	var me.a NodeA
+}
+
+func main()
+{
+}

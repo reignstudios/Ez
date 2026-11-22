@@ -42,6 +42,9 @@ public class TypeDefine : KeyDefine
 	internal bool usesMemberTake;
 	internal CopyAction[]? genericCopyActions;
 	internal TakeAction[]? genericTakeActions;
+	private bool isCheckingCopyMembers;
+	private bool isCheckingRecursion;
+	private bool isVerifiedAcyclic;
 	//internal FuncDefine? dropFuncDefine;
 
 	internal static readonly Token _free_NameToken = Token.Name("_free");
@@ -128,6 +131,9 @@ public class TypeDefine : KeyDefine
 
 	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
+		this.validateBaseHierarchy();
+		this.validateTypeRecursion();
+
 		if (this.keyToken.kind == Token.Kind.ObjectKeyword || this.keyToken.kind == Token.Kind.EntityKeyword)
 		{
 			this.injectFreeFuncCode();
@@ -161,6 +167,8 @@ public class TypeDefine : KeyDefine
 			{
 				throw new Compiler.Error($"`aspect` types cannot inherit from or serve as base for non-`aspect` types: {this.nameToken.toError()}");
 			}
+
+			this.validateBaseHierarchy();
 		}
 
 		this.definition?.resolveStructure(ownModule, ownScope);
@@ -168,8 +176,10 @@ public class TypeDefine : KeyDefine
 		// Handle type aliases.
 		if (this.definition is Assignment assignDef)
 		{
-			this.aliasTypeDefine = assignDef.node.getTypeDefine();
-			if (this.aliasTypeDefine == null) throw new Compiler.Error($"Failed to resolve type alias: Assignment is not a TypeDefine {this.nameToken.toText()}");
+			var targetTypeDef = assignDef.node.getTypeDefine();
+			if (targetTypeDef == null) throw new Compiler.Error($"Failed to resolve type alias: Assignment is not a TypeDefine {this.nameToken.toText()}");
+			if (targetTypeDef == this) throw new Compiler.Error($"Cyclic type alias definition detected on `{this.nameToken.toText()}`: {this.nameToken.toError()}");
+			this.aliasTypeDefine = targetTypeDef;
 		}
 	}
 
@@ -342,43 +352,214 @@ public class TypeDefine : KeyDefine
 
 	public bool hasOwnedCopyMembers()
 	{
-		TypeDefine? currentType = this;
-		while (currentType != null)
+		if (this.isCheckingCopyMembers) return false;
+		this.isCheckingCopyMembers = true;
+
+		try
 		{
-			if (currentType.definition is CodeScope currentCodeDef && currentCodeDef.varDefines != null)
+			TypeDefine? currentType = this;
+			while (currentType != null)
 			{
-				foreach (var varDef in currentCodeDef.varDefines)
+				if (currentType.definition is CodeScope currentCodeDef && currentCodeDef.varDefines != null)
 				{
-					if (!varDef.isMember() || !varDef.isVar()) continue;
-					if (varDef.isUnowned()) continue;
-
-					var varTypeName = varDef.getTypeName();
-					if (varTypeName == null || varTypeName.hasPointerMarks()) continue;
-
-					var varTypeDef = varDef.getTypeDefine();
-					if (varTypeDef == null) continue;
-
-					var actualVarTypeDef = varTypeDef.getTypeDefine() ?? varTypeDef;
-					if (actualVarTypeDef is GenericDefine) return true;
-					if (actualVarTypeDef.keyToken.kind == Token.Kind.ObjectKeyword &&
-						actualVarTypeDef.definition is CodeScope &&
-						!actualVarTypeDef.hasAttribute<ExternAttribute>())
+					foreach (var varDef in currentCodeDef.varDefines)
 					{
-						return true;
-					}
-					if (actualVarTypeDef.keyToken.kind == Token.Kind.StructKeyword &&
-						actualVarTypeDef != this &&
-						actualVarTypeDef.hasOwnedCopyMembers())
-					{
-						return true;
+						if (!varDef.isMember() || !varDef.isVar()) continue;
+						if (varDef.isUnowned()) continue;
+
+						var varTypeName = varDef.getTypeName();
+						if (varTypeName == null || varTypeName.hasPointerMarks()) continue;
+
+						var varTypeDef = varDef.getTypeDefine();
+						if (varTypeDef == null) continue;
+
+						var actualVarTypeDef = varTypeDef.getTypeDefine() ?? varTypeDef;
+						if (actualVarTypeDef is GenericDefine) return true;
+						if (actualVarTypeDef.keyToken.kind == Token.Kind.ObjectKeyword &&
+							actualVarTypeDef.definition is CodeScope &&
+							!actualVarTypeDef.hasAttribute<ExternAttribute>())
+						{
+							return true;
+						}
+						if (actualVarTypeDef.keyToken.kind == Token.Kind.StructKeyword &&
+							actualVarTypeDef != this &&
+							actualVarTypeDef.hasOwnedCopyMembers())
+						{
+							return true;
+						}
 					}
 				}
+
+				currentType = currentType.getBaseDefine();
 			}
 
-			currentType = currentType.getBaseDefine();
+			return false;
+		}
+		finally
+		{
+			this.isCheckingCopyMembers = false;
+		}
+	}
+
+	public void validateBaseHierarchy()
+	{
+		var slow = this.getBaseDefine();
+		var fast = slow?.getBaseDefine();
+		while (slow != null)
+		{
+			if (slow == this || slow == fast)
+			{
+				throw new Compiler.Error($"Cyclic base type inheritance detected on `{this.nameToken.toText()}`: {this.nameToken.toError()}");
+			}
+			slow = slow.getBaseDefine();
+			fast = fast?.getBaseDefine()?.getBaseDefine();
+		}
+	}
+
+	public void validateTypeRecursion(TypeName? instantiatedSelfTypeName = null)
+	{
+		if (this is GenericDefine || this.isAlias() || this.isEnum() || this.hasAttribute<ExternAttribute>())
+		{
+			return;
 		}
 
-		return false;
+		this.validateTypeRecursionStep(this, instantiatedSelfTypeName, null, 0);
+	}
+
+	private void validateTypeRecursionStep(
+		TypeDefine currentTypeDef,
+		TypeName? currentContextTypeName,
+		VarDefine? viaField,
+		int depth
+	)
+	{
+		var actualTypeDef = currentTypeDef.getTypeDefine() ?? currentTypeDef;
+		if (actualTypeDef is GenericDefine ||
+			actualTypeDef.isAlias() ||
+			actualTypeDef.isEnum() ||
+			actualTypeDef.hasAttribute<ExternAttribute>() ||
+			actualTypeDef.definition is not CodeScope)
+		{
+			return;
+		}
+
+		actualTypeDef.validateBaseHierarchy();
+
+		var isConcreteGenericInstance = currentContextTypeName != null &&
+			currentContextTypeName.genericArgs != null &&
+			currentContextTypeName.genericArgs.Length > 0 &&
+			currentContextTypeName.hasConcreteGenericArgs();
+
+		if (actualTypeDef.isCheckingRecursion || depth > 64)
+		{
+			var fieldInfo = (viaField != null)
+				? $" via field `me.{viaField.nameToken.toText()}` ({viaField.nameToken.toError()})"
+				: $" ({this.nameToken.toError()})";
+			throw new Compiler.Error($"Infinite type recursion detected in `{this.nameToken.toText()}`{fieldInfo}: recursive type cycles must be broken with `?`, `!`, or `*`");
+		}
+
+		if (!isConcreteGenericInstance && actualTypeDef.isVerifiedAcyclic)
+		{
+			return;
+		}
+
+		if (!isConcreteGenericInstance)
+		{
+			actualTypeDef.isCheckingRecursion = true;
+		}
+
+		var allFieldsResolved = true;
+		try
+		{
+			var hierarchyType = actualTypeDef;
+			var hierarchyContext = currentContextTypeName;
+			while (hierarchyType != null)
+			{
+				if (hierarchyType.definition is CodeScope currentCodeDef && currentCodeDef.varDefines != null)
+				{
+					foreach (var varDef in currentCodeDef.varDefines)
+					{
+						if (!varDef.isMember() || varDef.isCompilerGenerated) continue;
+						if (varDef.isRef()) continue;
+
+						var fieldTypeName = varDef.getTypeName();
+						if (fieldTypeName == null)
+						{
+							allFieldsResolved = false;
+							continue;
+						}
+
+						if (hierarchyContext != null &&
+							hierarchyContext.genericArgs != null &&
+							hierarchyContext.genericArgs.Length > 0)
+						{
+							fieldTypeName = fieldTypeName.substituteGenerics(hierarchyContext);
+						}
+
+						if (fieldTypeName.hasPointerMarks()) continue;
+
+						var fieldTypeDef = fieldTypeName.getTypeDefine();
+						if (fieldTypeDef == null)
+						{
+							allFieldsResolved = false;
+							continue;
+						}
+
+						var actualFieldTypeDef = fieldTypeDef.getTypeDefine() ?? fieldTypeDef;
+						if (actualFieldTypeDef is GenericDefine) continue;
+
+						if (actualFieldTypeDef.isHeapType() &&
+							(fieldTypeName.hasQuestionMark() || fieldTypeName.isUnowned()))
+						{
+							continue;
+						}
+
+						switch (actualFieldTypeDef.keyToken.kind)
+						{
+							case Token.Kind.StructKeyword:
+							case Token.Kind.UnionKeyword:
+							case Token.Kind.PieceKeyword:
+							case Token.Kind.TupleKeyword:
+							case Token.Kind.ObjectKeyword:
+								this.validateTypeRecursionStep(
+									actualFieldTypeDef,
+									fieldTypeName,
+									varDef,
+									depth + 1
+								);
+								break;
+						}
+					}
+				}
+
+				var baseTypeName = hierarchyType.getBaseTypeName();
+				if (baseTypeName != null &&
+					hierarchyContext != null &&
+					hierarchyContext.genericArgs != null &&
+					hierarchyContext.genericArgs.Length > 0)
+				{
+					hierarchyContext = baseTypeName.substituteGenerics(hierarchyContext);
+				}
+				else
+				{
+					hierarchyContext = baseTypeName;
+				}
+
+				hierarchyType = hierarchyType.getBaseDefine();
+			}
+
+			if (!isConcreteGenericInstance && allFieldsResolved)
+			{
+				actualTypeDef.isVerifiedAcyclic = true;
+			}
+		}
+		finally
+		{
+			if (!isConcreteGenericInstance)
+			{
+				actualTypeDef.isCheckingRecursion = false;
+			}
+		}
 	}
 
 	private bool needsCopyFunc()
@@ -680,6 +861,9 @@ public class TypeDefine : KeyDefine
 		var usedGen = UsedGenerics.findOrAdd(ref this.usedGenerics, typeName);
 		if (usedGen != null && this.definition is CodeScope codeScope)
 		{
+			this.validateBaseHierarchy();
+			this.validateTypeRecursion();
+
 			if (codeScope.varDefines != null)
 			{
 				foreach (var memberVar in codeScope.varDefines)
@@ -694,6 +878,8 @@ public class TypeDefine : KeyDefine
 					}
 				}
 			}
+
+			this.validateTypeRecursion(typeName);
 
 			if (codeScope.funcDefines != null)
 			{

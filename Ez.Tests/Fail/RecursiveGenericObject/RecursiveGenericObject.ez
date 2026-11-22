@@ -1,0 +1,13 @@
+object Box<T>
+{
+	var me.item T
+}
+
+object Node
+{
+	var me.box Box<Node>
+}
+
+func main()
+{
+}
