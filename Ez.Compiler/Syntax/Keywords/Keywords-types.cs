@@ -350,7 +350,7 @@ public class TypeDefine : KeyDefine
 		return new TypeName(this.nameToken, genericArgs, null);
 	}
 
-	public bool hasOwnedCopyMembers()
+	public bool hasAspectMembers()
 	{
 		if (this.isCheckingCopyMembers) return false;
 		this.isCheckingCopyMembers = true;
@@ -364,8 +364,7 @@ public class TypeDefine : KeyDefine
 				{
 					foreach (var varDef in currentCodeDef.varDefines)
 					{
-						if (!varDef.isMember() || !varDef.isVar()) continue;
-						if (varDef.isUnowned()) continue;
+						if (!varDef.isMember() || varDef.isCompilerGenerated) continue;
 
 						var varTypeName = varDef.getTypeName();
 						if (varTypeName == null || varTypeName.hasPointerMarks()) continue;
@@ -374,16 +373,13 @@ public class TypeDefine : KeyDefine
 						if (varTypeDef == null) continue;
 
 						var actualVarTypeDef = varTypeDef.getTypeDefine() ?? varTypeDef;
-						if (actualVarTypeDef is GenericDefine) return true;
-						if (actualVarTypeDef.keyToken.kind == Token.Kind.ObjectKeyword &&
-							actualVarTypeDef.definition is CodeScope &&
-							!actualVarTypeDef.hasAttribute<ExternAttribute>())
+						if (actualVarTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
 						{
 							return true;
 						}
-						if (actualVarTypeDef.keyToken.kind == Token.Kind.StructKeyword &&
+						if (actualVarTypeDef.keyToken.kind == Token.Kind.PieceKeyword &&
 							actualVarTypeDef != this &&
-							actualVarTypeDef.hasOwnedCopyMembers())
+							actualVarTypeDef.hasAspectMembers())
 						{
 							return true;
 						}
@@ -568,10 +564,7 @@ public class TypeDefine : KeyDefine
 		if (this.hasAttribute<ExternAttribute>()) return false;
 		if (this.definition is not CodeScope) return false;
 
-		if (this.keyToken.kind == Token.Kind.ObjectKeyword) return true;
-		if (this.keyToken.kind == Token.Kind.StructKeyword) return this.hasOwnedCopyMembers();
-
-		return false;
+		return (this.keyToken.kind == Token.Kind.ObjectKeyword);
 	}
 
 	private void injectCopyFuncDefAndCode()

@@ -1,0 +1,13 @@
+object Item
+{
+	var me.id Int
+}
+
+struct BadHolder
+{
+	var me.item Item
+}
+
+func main()
+{
+}

@@ -28,12 +28,12 @@ object Tag
 
 struct HolderStruct
 {
-	var me.tag Tag
+	var me.vec Vec2
 	var me.scale Int
 
-	init(in tag Tag, scale Int)
+	init(vec Vec2, scale Int)
 	{
-		me.tag = take tag
+		me.vec = vec
 		me.scale = scale
 	}
 }
@@ -204,7 +204,7 @@ func main()
 	free d1
 	free d2
 
-	# 5. Value type `copy` (enum, struct, indirect ref struct, struct with owned object)
+	# 5. Value type `copy` (enum, struct, indirect ref struct, nested struct)
 	var c1 = Color.blue
 	var c2 = copy c1
 	if c2 != Color.blue { C.Lib.exit(27) }
@@ -217,15 +217,13 @@ func main()
 	if v2.x != 70 { C.Lib.exit(29) }
 	if v2.y != 8 { C.Lib.exit(30) }
 
-	var hs1 = HolderStruct(Tag(42), 3)
+	var hs1 = HolderStruct(Vec2(42, 10), 3)
 	var hs2 = copy hs1
-	hs2.tag.code = 84
+	hs2.vec.x = 84
 	hs2.scale = 9
-	if hs1.tag.code != 42 { C.Lib.exit(31) }
+	if hs1.vec.x != 42 { C.Lib.exit(31) }
 	if hs1.scale != 3 { C.Lib.exit(32) }
-	if hs2.tag.code != 84 { C.Lib.exit(33) }
-	free hs1.tag
-	free hs2.tag
+	if hs2.vec.x != 84 { C.Lib.exit(33) }
 
 	# 6. Generic `Box<T>` deep copy and `OptionalSlot<T>` member `take`
 	var box1 = Box<Tag>(Tag(123))

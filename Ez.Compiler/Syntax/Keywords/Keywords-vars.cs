@@ -128,10 +128,13 @@ public abstract class DataDefine : NamedDefine
 
 	protected void validateOwnedObjectModifier(Token.Kind modifierKind, string modifierText, string kindLabel, TypeName resolvedTypeName, TypeDefine actualTypeDef, Token errorToken)
 	{
+		var isAllowedOwnedType = actualTypeDef.keyToken.kind == Token.Kind.ObjectKeyword ||
+			actualTypeDef.keyToken.kind == Token.Kind.TupleKeyword;
+
 		if (this.keyToken.kind == modifierKind &&
-			(resolvedTypeName.isUnowned() || resolvedTypeName.hasPointerMarks() || actualTypeDef.keyToken.kind != Token.Kind.ObjectKeyword))
+			(resolvedTypeName.isUnowned() || resolvedTypeName.hasPointerMarks() || !isAllowedOwnedType))
 		{
-			throw new Compiler.Error($"`{modifierText}` {kindLabel} can only be used with owned `object` types: {errorToken.toError()}");
+			throw new Compiler.Error($"`{modifierText}` {kindLabel} can only be used with owned `object` or `tuple` types: {errorToken.toError()}");
 		}
 	}
 
@@ -290,7 +293,72 @@ public class VarDefine : DataDefine
 		// Raw C pointer (`T*`) bindings bypass managed entity/aspect ownership restrictions.
 		if (resolvedTypeName.hasPointerMarks()) return;
 
-		if (actualTypeDef.keyToken.kind == Token.Kind.EntityKeyword)
+		if (this.isMember() && this.ownDefine is TypeDefine memberOwnerType)
+		{
+			var actualOwnerType = memberOwnerType.getTypeDefine() ?? memberOwnerType;
+			switch (actualOwnerType.keyToken.kind)
+			{
+				case Token.Kind.StructKeyword:
+					if (actualTypeDef.keyToken.kind != Token.Kind.EnumKeyword &&
+						actualTypeDef.keyToken.kind != Token.Kind.UnionKeyword &&
+						actualTypeDef.keyToken.kind != Token.Kind.StructKeyword)
+					{
+						throw new Compiler.Error($"`struct` types can only contain `enum`, `union`, or `struct` member fields: {this.nameToken.toError()}");
+					}
+					break;
+
+				case Token.Kind.UnionKeyword:
+					if (actualTypeDef.keyToken.kind != Token.Kind.EnumKeyword &&
+						actualTypeDef.keyToken.kind != Token.Kind.UnionKeyword &&
+						actualTypeDef.keyToken.kind != Token.Kind.StructKeyword &&
+						actualTypeDef.keyToken.kind != Token.Kind.ObjectKeyword &&
+						actualTypeDef.keyToken.kind != Token.Kind.TraitKeyword)
+					{
+						throw new Compiler.Error($"`union` types can only contain `enum`, `union`, `struct`, `object`, or `trait` member fields: {this.nameToken.toError()}");
+					}
+					break;
+
+				case Token.Kind.TraitKeyword:
+					throw new Compiler.Error($"`trait` types cannot declare member fields: {this.nameToken.toError()}");
+			}
+		}
+
+		if (actualTypeDef.keyToken.kind == Token.Kind.TupleKeyword)
+		{
+			if (this.isMember())
+			{
+				throw new Compiler.Error($"`tuple` types cannot be used as member fields: {this.nameToken.toError()}");
+			}
+			if (!this.isLocal())
+			{
+				throw new Compiler.Error($"`tuple` types can only be bound on the stack: {this.nameToken.toError()}");
+			}
+		}
+		else if (actualTypeDef.keyToken.kind == Token.Kind.PieceKeyword)
+		{
+			if (this.isLocal())
+			{
+				if (!this.isRef())
+				{
+					throw new Compiler.Error($"`piece` types on the stack can only be borrowed via `ref`: {this.nameToken.toError()}");
+				}
+			}
+			else if (this.isMember())
+			{
+				if (actualTypeDef.hasAspectMembers() &&
+					this.ownDefine is TypeDefine ownerType &&
+					ownerType.keyToken.kind != Token.Kind.EntityKeyword &&
+					ownerType.keyToken.kind != Token.Kind.PieceKeyword)
+				{
+					throw new Compiler.Error($"`piece` types containing `aspect` fields can only be used within `entity` types: {this.nameToken.toError()}");
+				}
+			}
+			else
+			{
+				throw new Compiler.Error($"`piece` types cannot be bound as global variables: {this.nameToken.toError()}");
+			}
+		}
+		else if (actualTypeDef.keyToken.kind == Token.Kind.EntityKeyword)
 		{
 			var isValidEntityBinding = this.isRef() || (this.isVar() && resolvedTypeName.isUnowned());
 			if (!isValidEntityBinding)
@@ -309,9 +377,11 @@ public class VarDefine : DataDefine
 			}
 			else if (this.isMember())
 			{
-				var isEntityOwner = this.isVar() && this.ownDefine is TypeDefine ownerType && ownerType.keyToken.kind == Token.Kind.EntityKeyword;
+				var isEntityOrPieceOwner = this.isVar() &&
+					this.ownDefine is TypeDefine ownerType &&
+					(ownerType.keyToken.kind == Token.Kind.EntityKeyword || ownerType.keyToken.kind == Token.Kind.PieceKeyword);
 				var isTupleRef = this.isRef() && this.ownDefine is TypeDefine tupleType && tupleType.keyToken.kind == Token.Kind.TupleKeyword;
-				if (!isEntityOwner && !isTupleRef)
+				if (!isEntityOrPieceOwner && !isTupleRef)
 				{
 					throw new Compiler.Error($"`aspect` member fields can only be owned by `entity` types: {this.nameToken.toError()}");
 				}
