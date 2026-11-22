@@ -4,41 +4,214 @@
 - **UpperCase** identifiers denote types and modules.
 - **lowerCase** identifiers denote variables, fields, parameters, functions, enum values, and value constants.
 - Each `.ez` source file defines a module matching its file name; sibling files in a directory share a package/namespace hierarchy.
+- Each `.ini` config file which corresponds to an adjacent `.ez` file provides additional configuration for the source (and it's namespace).
 
 ## Type Categories
-- **`enum`**: Named integer constants (must use `lowerCase` member names).
-- **`struct`**: Inline value type. Zero runtime overhead. Stored by value unless marked as pointer (`*`). Passed by copy unless marked as pointer (`*`) or optional (`?`). Compiler may optimize into pass-by-reference for large structs (above cache line) if not mutated within function. Cannot be used with weak (`!`) bindings.
-- **`object`**: Heap-allocated single-owner reference type. Passed and stored by pointer. Supports runtime-checked weak (`!`) bindings. Automatically destructed (`_free`) when its owning `var` exits scope.
-- **`entity`**: Heap-allocated ECS instance with **zero** user ownership (owned by the ECS runtime). Supports runtime-checked weak (`!`) bindings. Cannot be bound strongly via `var` or `out`; may only be referenced (`ref`) on stack or weak (`!`) bindings.
-- **`aspect`**: ECS component data stored in contiguous SoA arrays. Cannot define `init` constructors or be instantiated/copied outside of an `entity` (which is the only place allowed to define owning `aspect` members). Everywhere else (stack variables, function parameters, `all` loops, return values) `aspect` works exclusively via zero-overhead `ref` borrows. Cannot be bound with `var`, `out`, `in`, or `!` outside an `entity`.
-- **`tuple`**: Stack-bound aggregate intended for multi-value ownership transfer (planned). Is the only type which can hold `ref` and `out` member bindings as the instance itself is bound by the same rules which those bindings use for safety.
-- **`trait`**: Defines a set of functions used for polymorphism (planned). Instance of a trait are a fat-pointer to the instance and it's vtable implimentation.
+
+### `enum`
+- **Model intent**: Named integer constants.
+- **Memory storage**: inline (local, global, field)
+- **Memory management**: Never destructs. Forgotten when it's owning `var` exits scope.
+- **Parameter type**: copy (`in`/`out` **banned**)
+- **Allowed members**: enum values
+- **Additional notes**:
+	- Lowers directly to C enum.
+	- Must use `lowerCase` member names.
+
+### `union`
+- **Model intent**: Small "copy by default" data structures and GPU programming.
+- **Memory storage**: inline (local, global, field)
+- **Memory management**: Never destructs. Forgotten when it's owning `var` exits scope. Inheritly **unsafe**!
+- **Parameter type**: copy (`in`/`out` **banned**)
+- **Allowed members**: `init`, `func`, `def`, `var`
+- **Allowed field types**: `enum`, `union`, `struct`, `object`, `trait`
+- **Additional notes**: Lowers directly to C union.
+
+### `struct`
+- **Model intent**: Small "copy by default" data structures and GPU programming.
+- **Memory storage**: inline (local, global, field)
+- **Memory management**: Never destructs. Forgotten when it's owning `var` exits scope.
+- **Parameter type**: copy (`in`/`out` **banned**)
+- **Allowed members**: `init`, `func`, `def`, `var`
+- **Allowed field types**: `enum`, `union`, `struct`
+- **Additional rules**: Only type which allows mathmatical operators (`+`, `-`, etc) -- planned.
+- **Additional notes**: Compiler may optimize into pass-by-reference for large structs (above cache line) **only** if not mutated within function.
+
+### `object`
+- **Model intent**: Single-owner, multi-weak-ref complex structures.
+- **Memory storage**: heap instance (local, global, field)
+- **Memory management**: Automatically destructed (`_free`) when its owning `var` exits scope or via `free` command (through owning binding).
+- **Parameter type**: reference (`ref` default, `in`/`out` allowed)
+- **Allowed members**: `init`, `func`, `def`, `var`
+- **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`
+
+### `entity`
+- **Model intent**: ECS-owned, multi-weak-ref complex structures and `aspect` owners.
+- **Memory storage**: heap instance (ECS SoA planned)
+- **Memory management**: Never automatically destructed. Must be explicity destructed (`_free`) via `free` command (through **any** binding).
+- **Parameter type**: reference (`ref` default, `in`/`out` **banned**)
+- **Allowed members**: `init`, `func`, `def`, `var`
+- **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`, `aspect`
+- **Additional rules**:
+	- Cannot be bound strongly via `var` or `out`.
+	- May only be referenced (`ref`) on stack or weak (`!`) bindings.
+
+### `aspect`
+- **Model intent**: ECS-component stored in effecient SoA lists directly tied to an `entity` type.
+- **Memory storage**: inline (ECS SoA **only**)
+- **Memory management**: Automatically destructed (`_free`) along with the `entity` which owns it.
+- **Parameter type**: reference (`ref` default, `in`/`out` **banned**)
+- **Allowed members**: `func`, `def`, `var`
+- **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`
+- **Additional rules**:
+	- Cannot be bound strongly via `var` or `out`.
+	- May only be referenced (`ref`) on stack.
+
+### `piece`
+- **Model intent**: Inline substructure of another type which can be passed arround effeciently via zero-overhead references (`ref`).
+- **Memory storage**: inline (field **only**)
+- **Memory management**: Automatically destructued (`_free`) along with the type which owns it.
+- **Parameter type**: reference (`ref` default, `in`/`out` **banned**)
+- **Allowed members**: `init`, `func`, `def`, `var`
+- **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`, `aspect` (**only** when `piece` used within `entity`)
+- **Additional rules**:
+	- Can **not** have copies on stack.
+	- Can **only** have borrow (`ref`) on stack.
+
+### `tuple`
+- **Model intent**: Stack-only transient type used to transfer ownership, references, and data as a unit.
+- **Memory storage**: inline (local **only**)
+- **Memory management**: Never destructs. Forgotten when it's owning `var` exits scope. Any `out` fields are **required** to be explicitly handled beforehand.
+- **Parameter type**: reference (`ref` default, `in`/`out` allowed)
+- **Allowed members**: `init`, `func`, `def`, `var`, `out`, `ref`
+- **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`
+- **Additional rules**:
+	- Can **not** appear as type fields.
+	- Can **only** be on stack.
+
+### `trait`
+- **Model intent**: Used to model polymorphism. Defines vtable to be used with `object` or `entity` via the `impl` command.
+- **Memory storage**: inline
+- **Memory management**: Never destructs. Forgotten when it's owning `var` exits scope.
+- **Parameter type**: copy (`in`/`out` **banned**)
+- **Allowed members**: `func`
+
+## Type Marks
+
+- **`T*`**:
+	- Raw pointer (for C interop / manual buffers).
+	- Inherently **unsafe**!
+
+- **`T?`**:
+	- Optional binding (nullable).
+	- Requires validity check before access.
+	- Valid on locals with reference binding (`ref`).
+	- Valid on parameters passed as reference (`ref`).
+	- Valid on pass-by-reference types.
+	- Null used for validity.
+
+- **`T!`**:
+	- Weak binding (nullable).
+	- Requires validity check before access.
+	- Valid on `object` and `entity` types **only**.
+	- Null and **Generation ID** used for validity.
+	- **NOTE**: Implimented as a "fat-pointer" which has a **Generation ID** value.
+
+## Type Recursion
+- Direct or indirect self-containment across inline types (`struct`, `union`, `piece`) or non-marked strong `object` fields (`var me.field T`) is **banned** to prevent infinite layout or ownership recursion.
+- Recursive type graphs must break cycles using a nullable or raw type mark (`?`, `!`, or `*`).
 
 ## Inheritance
 - Declared as `<kind> Derived Base { ... }`.
 - Lowered in C by embedding `Base base;` as the **first** field of `Derived` (preserving layout across arbitrary inheritance depths without pointer-cast UB).
 - Derived instances inherit base fields, methods, and operators, and implicitly upcast where a base type is expected.
-- Downcast is not supported by design.
+- Downcast is **not** supported by design. Use `trait` for polymorphism.
 
-## Type Marks
-- **`T?`**: Optional (nullable) binding.
-- **`T!`**: Weak binding checked via Generation ID at runtime. Valid **only** on `object` and `entity` types. Requires validity check before member access.
-- **`T*`**: Raw C pointer (for C interop / manual buffers; not managed by automatic destructors).
+## Heap Management (`object` and `entity`)
+- Heap types have two freelist roots each:
+	- `lost`: A list of heap instances which are deferred to end of `free { ... }` scopes.
+	- `dead`: A list of heap instances which are available to be reclaimed on allocation.
+- Heap istances have a header (as inheritance root) with the following fields:
+	- `next`: A **Next Pointer** ("freelist") to the next `lost` or `dead` item.
+	- `genID`: A **Generation ID** used for weak (`!`) binding validity checks.
+- When a heap instance is destructed, two things happen:
+	- The `genID` increments, invalidating weak (`!`) bindings (which hold their own copy).
+	- The instance is placed on either the `lost` or `dead` list (depending on weather or not inside a `free { ... }` scope).
 
 ## Variable & Field Bindings
-- **`def`**: Compile-time constant (`lowerCase`, inlined at use sites).
-- **`var`**: Owning binding (unless marked `!`). Allowed for locals, globals, and type fields (`var me.field`). Local owning `var` bindings cannot transfer ownership and **always** invoke destruction at every scope exit (end of block, `return`, `break`).
-- **`ref`**: Non-owning stack borrow. Can be used with **all** types (including `struct`, `object`, `entity`, `aspect`, and `enum`). Zero runtime overhead (no Generation ID check). Valid **only** on the stack (never on type fields except `tuple`). Never transfers ownership and **never** auto-frees at scope exit.
-- **`out`**: Strict owning stack binding. Valid **only** on the stack (never on type fields except `tuple`). Can **only** be used with `object` types. Never auto-frees at scope exit; ownership must be explicitly transferred (`take`) or destroyed (`free`) before scope exit.
+
+### `def`
+- **Model intent**: Compile-time constant values.
+- **Allowed types**: `struct` (with `@numeric` attribute), `enum` values
+
+### `var`
+- **Model intent**: Owning binding (unless marked `!`).
+- **Allowed types**: `enum`, `union`, `struct`, `object`, `entity` (weak `!` **only**), `aspect`, `piece` (field **only**), `tuple`, `trait`
+- **Additional Notes**: 
+	- Allowed for locals, globals, and type fields (`var me.field`).
+	- Local owning `var` bindings cannot transfer ownership and **always** invoke destruction at every scope exit (end of block, `return`, `break`).
+
+### `ref`
+- **Model intent**: Non-owning stack borrow.
+- **Allowed types**: `enum`, `union`, `struct`, `object`, `entity`, `aspect`, `piece`, `tuple`, `trait`
+- Can be used with **all** types (including `struct`, `object`, `entity`, `aspect`, and `enum`).
+- **Additional Notes**: 
+	- Zero runtime overhead (no Generation ID check).
+	- Valid **only** on the stack (never on type fields except `tuple`).
+	- Never transfers ownership and **never** auto-frees at scope exit.
+
+### `out`
+- **Model intent**: Strict owning stack binding.
+- **Allowed types**: `object`, `tuple`
+- **Additional Notes**: 
+	- Valid **only** on the stack (never on type fields except `tuple`).
+	- Never auto-frees at scope exit.
+	- Ownership must be explicitly transferred (`take`) or destroyed (`free`) before scope exit.
 
 ## Function Parameters & Return Bindings
-- **Default parameter (`x T`)**: Non-owning borrow (`ref`) for reference types (`object`, `entity`, `aspect`); pass-by-value for value types (`struct`, `enum`, `tuple`).
-- **`ref` parameter (`ref x T`)**: Explicit non-owning borrow. Valid with **all** types (passes value types by reference; allowed as redundant explicit syntax on `object`, `entity`, and `aspect`).
-- **`in` parameter (`in x T`)**: Incoming strict owning parameter (the parameter equivalent of `out`). Valid **only** with `object` types.
-- **Return types (`T`, `ref T`, `out T`)**: Unmodified `T` returns by value for value types or as a non-owning borrow (`ref`) for `object`, `entity`, and `aspect`. `ref T` explicitly returns a non-owning borrow. `out T` transfers ownership of a returned `object` instance to the caller (valid **only** with `object` types).
+
+- **Default parameter (`x T`)**:
+	- Non-owning borrow (`ref`) for pass-by-reference types: `object`, `entity`, `aspect`, `piece`, `tuple`
+	- Data-copy for pass-by-value types: `enum`, `union`, `struct`, `trait`
+
+- **`ref` parameter (`ref x T`)**: Explicit non-owning borrow.
+	- **Allowed types**: **all** types.
+	- Allowed as redundant explicit syntax on pass-by-reference types.
+
+- **`in` parameter (`in x T`)**:
+	- **Allowed types**: `object`, `tuple`
+	- Incoming strict owning parameter (the parameter equivalent of `out`).
+
+- **Return types (`T`, `ref T`, `out T`)**:
+	- Unmodified `T` returns by value for value types or as a non-owning borrow (`ref`) for `object`, `entity`, and `aspect`.
+	- `ref T` explicitly returns a non-owning borrow.
+	- `out T` explicitly returns a owning binding.
+		- **Allowed types**: `object`, `tuple`
 
 ## Ownership Operations
-- **`copy <target>`**: Produces a deep copy of `<target>` without transferring ownership of the source. Valid on `object` and value (`struct`, `enum`) types: recursively deep-copies owned `object` fields (preserving `nil` on optional `?` fields) while shallow-copying value fields, weak (`!`) bindings, and raw (`*`) pointers.
-- **`take <target>`**: Transfers ownership out of `<target>` into another binding, call, or return. Valid on `out` locals, `in` parameters, and optional (`?`) strong-owned `object` member fields (`var me.field T?`). Invalidates `in`/`out` locals at compile time with zero runtime overhead, and nulls out (`nil`) optional member fields at runtime.
-- **`free <target>`**: Explicitly runs the destructor and releases heap memory. On local bindings, valid only on `out` bindings (for `object` types) **or** any `entity` reference.
-- **`free { ... }`**: Defines a scope inside which other `free <target>` calls will be delayed to the end it's scope. Works by having two static "free list" roots for each heap type: one for 'LOST' and one for 'DEAD'. Heap types have a header with `next` pointer and Generation ID. When an object is lost (by 'drop' or explict `free` call) it is placed on either the LOST-list (when inside a 'free-scope') or DEAD-list (when outside). At free-scope end LOST-list is destructued (Generation IDs incremented) then appened to DEAD-list (available for reuse on next allocation).
+
+- **`copy <target>`**:
+	- Produces a fresh owned instance (for `object` and `tuple`) that **must** be bound to an owning target (`var`, `out`, `in` parameter, or `out` return).
+	- Binding `copy` to a `ref` borrow is a compile-time error (for `entity`, which is ECS-owned, `copy` returns an ECS-managed `ref`).
+	- **Deep-copy types**: `object`, `entity`, `tuple`
+		- Recursively deep-copies owned `object` fields (preserving `nil` on optional `?` fields).
+		- Shallow-copying value fields, weak (`!`) bindings, and raw (`*`) pointers.
+	- **Shallow-copy types**: `enum`, `union`, `struct`, `trait`
+
+- **`take <target>`**:
+	- Transfers ownership out of `<target>` into another binding, call, or return.
+	- Valid on `out` locals, `in` parameters, and optional (`?`) strong-owned `object`/`tuple` member fields (`var me.field T?`).
+	- Invalidates `in`/`out` locals at compile time with zero runtime overhead, and nulls out (`nil`) optional member fields at runtime.
+
+- **`free <target>`**:
+	- Explicitly runs the destructor and releases heap memory.
+	- On local bindings, valid only on `out` bindings (for `object`/`tuple` types) **or** any `entity` reference.
+	- When used on a `tuple`, destroys all owning (`var` and remaining `out`) fields and invalidates the local `tuple` binding at compile time.
+
+- **`free { ... }`**:
+	- Defines a scope where embedded `free <target>` calls will be deferred to the end it's scope.
+	- **NOTE**: Heap types have two global "freelist" roots each: `lost`, `dead`
+	- **NOTE**: Heap types have a header with **Next Pointer** (`next`) and **Generation ID** (`genID`).
+	- When an object is "lost" (by 'drop' or explict `free` call) it is placed on either the `lost`-list (when inside a 'free-scope') or `dead`-list (when outside).
+	- At free-scope end `lost`-list is destructued (Generation IDs incremented) then appened to `dead`-list (available for reuse on next allocation).
+

@@ -439,7 +439,6 @@ public struct Parser
 
 		else if (this.token.isText(Lexer.initKeyword)) this.token.kind = Token.Kind.InitKeyword;
 		else if (this.token.isText(Lexer.funcKeyword)) this.token.kind = Token.Kind.FuncKeyword;
-		else if (this.token.isText(Lexer.procKeyword)) this.token.kind = Token.Kind.ProcKeyword;
 		else if (this.token.isText(Lexer.iterKeyword)) this.token.kind = Token.Kind.IterKeyword;
 
 		//else if (this.token.isText(Lexer.asKeyword)) this.token.kind = Token.Kind.AsKeyword;

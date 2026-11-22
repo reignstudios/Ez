@@ -40,7 +40,6 @@ public static class Lexer
 	public const string initKeyword = "init";
 	public const string finiKeyword = "fini";
 	public const string funcKeyword = "func";
-	public const string procKeyword = "proc";
 	public const string iterKeyword = "iter";
 
 	// Action Keywords
