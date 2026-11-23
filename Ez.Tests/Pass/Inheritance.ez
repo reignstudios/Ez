@@ -51,6 +51,26 @@ func readFooA(f Foo) Int
 	return f.a
 }
 
+entity Entry
+{
+	var me.value Int
+}
+
+entity DerivedEntry Entry
+{
+	var me.extra Int
+
+	init(value Int)
+	{
+		me.value = value
+	}
+}
+
+func readEntityIndex(entry Entity) UInt32
+{
+	return entry.index
+}
+
 func main()
 {
 	var x = Foo(10)
@@ -68,4 +88,9 @@ func main()
 	if readFooA(z) != 35 { C.Lib.exit(6) }
 	if (z + 7) != 42 { C.Lib.exit(7) }
 
+	ref first = DerivedEntry(10)
+	ref second = DerivedEntry(20)
+	if readEntityIndex(first) != 0 { C.Lib.exit(8) }
+	if readEntityIndex(second) != 1 { C.Lib.exit(9) }
+	if second.value != 20 { C.Lib.exit(10) }
 }

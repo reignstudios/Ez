@@ -52,7 +52,7 @@ public class TypeDefine : KeyDefine
 	internal static readonly Token _clone_NameToken = Token.Name("_clone");
 	internal static readonly Token _drop_NameToken = Token.Name("_drop");
 
-	internal static readonly Token entityIndex_NameToken = Token.Name("entityIndex");
+	internal static readonly Token entityIndex_NameToken = Token.Name("index");
 	internal static readonly Token entityArray_NameToken = Token.Name("entityArray");
 	internal static readonly Token entityCount_NameToken = Token.Name("entityCount");
 
@@ -169,6 +169,25 @@ public class TypeDefine : KeyDefine
 			}
 
 			this.validateBaseHierarchy();
+		}
+		else if (this.definition is CodeScope && !this.hasAttribute<ExternAttribute>())
+		{
+			var header = this.keyToken.kind switch
+			{
+				Token.Kind.ObjectKeyword => Compiler.objectHeaderType,
+				Token.Kind.EntityKeyword => Compiler.entityHeaderType,
+				_ => null
+			};
+
+			if (header != null && header != this)
+			{
+				this.baseTypeDefine = header;
+				this.baseTypeName = new TypeName(header.nameToken, null, null)
+				{
+					define = header,
+					typeDefine = header
+				};
+			}
 		}
 
 		this.definition?.resolveStructure(ownModule, ownScope);
@@ -743,8 +762,7 @@ public class TypeDefine : KeyDefine
 			funcCodeDef,
 			this,
 			new Name(Token.MeKeyword),
-			new Name(_clone_NameToken),
-			isEntity
+			new Name(_clone_NameToken)
 		);
 
 		// Ez: `return take _clone` (or `return _clone` for non-`out` return)
@@ -775,19 +793,18 @@ public class TypeDefine : KeyDefine
 		CodeScope funcCodeDef,
 		TypeDefine ownerType,
 		Node sourceRootExpr,
-		Node targetRootExpr,
-		bool isEntityRoot
+		Node targetRootExpr
 	)
 	{
 		TypeDefine? currentType = ownerType;
 		while (currentType != null)
 		{
+			if (currentType == Compiler.objectHeaderType || currentType == Compiler.entityHeaderType) break;
 			if (currentType.definition is CodeScope currentCodeDef && currentCodeDef.varDefines != null)
 			{
 				foreach (var varDef in currentCodeDef.varDefines)
 				{
 					if (!varDef.isMember()) continue;
-					if (isEntityRoot && varDef.nameToken.isText(entityIndex_NameToken)) continue;
 
 					var varTypeName = varDef.getTypeName();
 					if (varTypeName == null) continue;
@@ -814,8 +831,7 @@ public class TypeDefine : KeyDefine
 							funcCodeDef,
 							actualVarTypeDef!,
 							memberSourceExpr,
-							memberTargetExpr,
-							false
+							memberTargetExpr
 						);
 						continue;
 					}
@@ -859,10 +875,6 @@ public class TypeDefine : KeyDefine
 
 		// TODO: Use `Compiler.literalType_Size` once it's available.
 		var sizeTypeNameToken = Compiler.literalType_Int!.nameToken;
-		var indexTypeNameToken = Compiler.literalType_Int!.nameToken;
-
-		// Inject `entityIndex` as member variable.
-		codeDef.injectVarDefine(entityIndex_NameToken, indexTypeNameToken, null, this.ownModule, this, false);
 
 		// Inject `global` ECS backing arrays (`entityArray` and `entityCount`).
 		var ptrMarks = new TypeMarks(null, [new TypeMark(Token.MultiplyOperator, null)]);

@@ -131,9 +131,10 @@
 - Heap types have two freelist roots each:
 	- `lost`: A list of heap instances which are deferred to end of `free { ... }` scopes.
 	- `dead`: A list of heap instances which are available to be reclaimed on allocation.
-- Heap istances have a header (as inheritance root) with the following fields:
+- Heap instances have a standard-library header as their inheritance root: `Object` for `object` and `Entity` for `entity`. Native heap types without an explicit base inherit the corresponding header implicitly.
 	- `next`: A **Next Pointer** ("freelist") to the next `lost` or `dead` item.
-	- `genID`: A **Generation ID** used for weak (`!`) binding validity checks.
+	- `genID`: A pointer-sized unsigned **Generation ID** used for weak (`!`) binding validity checks.
+	- `index` (`Entity` only): The `UInt32` index in the concrete entity type's backing storage.
 - When a heap instance is destructed, two things happen:
 	- The `genID` increments, invalidating weak (`!`) bindings (which hold their own copy).
 	- The instance is placed on either the `lost` or `dead` list (depending on weather or not inside a `free { ... }` scope).

@@ -35,6 +35,9 @@ public class Compiler
 	internal static TypeDefine? literalType_Char;
 	internal static TypeDefine? literalType_Text;
 
+	internal static TypeDefine? objectHeaderType;
+	internal static TypeDefine? entityHeaderType;
+
 	// ---
 
 	internal static TypeDefine[] entityDefines = [];
@@ -405,6 +408,9 @@ public class Compiler
 
 		literalType_Char = ezModule.findTypeDefine("Char");
 		literalType_Text = ezModule.findTypeDefine("Text");
+
+		objectHeaderType = ezModule.findTypeDefine("Object");
+		entityHeaderType = ezModule.findTypeDefine("Entity");
 
 		// C types.
 		literalType_C_Void = cModule.findTypeDefine("Void");
