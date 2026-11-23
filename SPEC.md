@@ -136,6 +136,7 @@
 	- `genID`: A pointer-sized unsigned **Generation ID** used for weak (`!`) binding validity checks.
 	- `index` (`Entity` only): The `UInt32` index in the concrete entity type's backing storage.
 - Drop points call the compiler-generated `_free`. If the shared `Ez._free_depth` is nonzero, `_free` links the instance into its type's lost list; otherwise it calls `_destroy` directly.
+- `free { ... }` defers destruction until the outermost free scope exits. Local cleanup runs before the scope decrements the depth, including on `return` or a `break` that leaves the scope. At depth zero, the scope drains the lost lists for the types its body and reachable calls can drop.
 - `_destroy` releases owned members, increments `genID`, and links the instance into the dead list. The generation change lets weak (`!`) bindings detect destruction.
 - Heap allocation takes an instance from the type's dead list when available, preserving its generation. When the list is empty, allocation uses `malloc` and initializes `genID` to zero. Reused entities keep their existing backing-storage index.
 

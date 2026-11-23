@@ -1,8 +1,10 @@
 ﻿using Ez;
+using System.Collections.Generic;
 
 public class BreakAction : KeyAction
 {
 	internal VarDefine[]? scopeExitFrees;
+	internal readonly List<(int, FreeScope)> freeScopeExits = new();
 
 	public BreakAction(
 		Module? ownModule,

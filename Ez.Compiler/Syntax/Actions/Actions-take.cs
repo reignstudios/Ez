@@ -188,13 +188,13 @@ public class TakeAction : KeyAction
 		}
 	}
 
-	private sealed class ExitFrame(ExitFrame? outerFrame, bool isLoop)
+	private sealed class ExitFrame(ExitFrame? outerFrame, bool isLoop, FreeScope? freeScope = null)
 	{
 		private readonly ExitFrame? parent = outerFrame;
 		private readonly bool loop = isLoop;
 		public readonly List<DataDefine> bindings = new();
 
-		public VarDefine[] collect(OwnershipState state, bool unwind, bool stopAtLoop)
+		public VarDefine[] collect(OwnershipState state, bool unwind, bool stopAtLoop, List<(int, FreeScope)>? freeExits = null)
 		{
 			var frees = new List<VarDefine>();
 			for (ExitFrame? frame = this; frame != null; frame = frame.parent)
@@ -220,10 +220,12 @@ public class TakeAction : KeyAction
 						}
 					}
 				}
+				if (frame.freeScopeNode is { } exit) freeExits?.Add((frees.Count, exit));
 				if (!unwind || (stopAtLoop && frame.loop)) break;
 			}
 			return frees.ToArray();
 		}
+		private readonly FreeScope? freeScopeNode = freeScope;
 	}
 
 	private static bool analyzeScope(
@@ -245,15 +247,23 @@ public class TakeAction : KeyAction
 				{
 					analyzeExpr(returnAction.result, invalidated);
 				}
-				returnAction.scopeExitFrees = frame.collect(invalidated, true, false);
+				returnAction.freeScopeExits.Clear();
+				returnAction.scopeExitFrees = frame.collect(invalidated, true, false, returnAction.freeScopeExits);
 				return false;
 			}
 
 			if (node is BreakAction breakAction)
 			{
-				breakAction.scopeExitFrees = frame.collect(invalidated, true, true);
+				breakAction.freeScopeExits.Clear();
+				breakAction.scopeExitFrees = frame.collect(invalidated, true, true, breakAction.freeScopeExits);
 				loopBreakStates?.Add(new OwnershipState(invalidated));
 				return false;
+			}
+
+			if (node is FreeScope freeScope)
+			{
+				if (!analyzeScope(freeScope.definition, invalidated, loopBreakStates, new ExitFrame(frame, false, freeScope))) return false;
+				continue;
 			}
 
 			if (node is IfAction ifAction)

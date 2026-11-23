@@ -38,8 +38,8 @@ public class TypeDefine : KeyDefine
 	public bool isNumeric;
 
 	internal FuncDefine? freeFuncDefine;
-	private FuncDefine? destroyFuncDefine;
-	private VarDefine? lostRoot;
+	internal FuncDefine? destroyFuncDefine;
+	internal VarDefine? lostRoot;
 	private VarDefine? deadRoot;
 	internal FuncDefine? copyFuncDefine;
 	internal bool usesMemberTake;

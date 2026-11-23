@@ -1455,11 +1455,13 @@ public struct Parser
 		return new TakeAction(ownModule, ownDefine, ownScope, keyToken, node);
 	}
 
-	private FreeAction parseFreeAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	private KeyAction parseFreeAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
 		this.readNextToken();
 
+		if (this.token.kind == Token.Kind.OpenBrace)
+			return new FreeScope(ownModule, ownDefine, ownScope, keyToken, this.parseLocalScope(ownModule, ownDefine));
 		var node = this.parseNode(ownModule, ownDefine, ownScope);
 		return new FreeAction(ownModule, ownDefine, ownScope, keyToken, node);
 	}

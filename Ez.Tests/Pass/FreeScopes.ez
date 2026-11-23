@@ -1,0 +1,67 @@
+object Item
+{
+	init() { }
+}
+
+object Box<T>
+{
+	var me.value T
+	init(value T) { me.value = value }
+	func me.dropAnother()
+	{
+		free { var other = Box<T>(me.value) }
+	}
+}
+
+entity Entry
+{
+	init() { }
+}
+
+func drop(in item Item, n Int)
+{
+	if n > 0 { drop(take item, n - 1) }
+	else { free item }
+}
+
+func early(in item Item)
+{
+	free {
+		drop(take item, 1)
+		return
+	}
+}
+
+func main()
+{
+	free {
+		free { drop(Item(), 2) }
+		var fresh = Item()
+		if fresh.genID != 0 { C.Lib.exit(1) }
+	}
+	out recycled = Item()
+	if recycled.genID != 1 { C.Lib.exit(2) }
+	early(take recycled)
+	out again = Item()
+	if again.genID != 2 { C.Lib.exit(3) }
+	for {
+		free {
+			drop(take again, 0)
+			break
+		}
+	}
+	var last = Item()
+	if last.genID != 3 { C.Lib.exit(4) }
+	ref entry = Entry()
+	free {
+		var box = Box<Int>(1)
+		free entry
+	}
+	var boxAgain = Box<Int>(2)
+	if boxAgain.genID != 1 { C.Lib.exit(5) }
+	boxAgain.dropAnother()
+	var another = Box<Int>(3)
+	if another.genID != 1 { C.Lib.exit(7) }
+	ref entryAgain = Entry()
+	if entryAgain.genID != 1 { C.Lib.exit(6) }
+}

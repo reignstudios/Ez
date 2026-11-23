@@ -181,6 +181,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		else if (node is CopyAction copyAction) this.writeCopyAction(writer, copyAction, context);
 		else if (node is TakeAction takeAction) this.writeTakeAction(writer, takeAction, context);
 		else if (node is FreeAction freeAction) this.writeFreeAction(writer, freeAction, tabCount);
+		else if (node is FreeScope freeScope) this.writeFreeScope(writer, freeScope, tabCount);
 
 		else throw new Compiler.Error($"Unhandled node type: {node.GetType().Name}");
 	}
@@ -258,4 +259,9 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 	public abstract void writeCopyAction(StreamWriter writer, CopyAction copyAction, DefineContext context);
 	public abstract void writeTakeAction(StreamWriter writer, TakeAction takeAction, DefineContext context);
 	public abstract void writeFreeAction(StreamWriter writer, FreeAction freeAction, int tabCount);
+	public virtual void writeFreeScope(StreamWriter writer, FreeScope scope, int tabCount)
+	{
+		writer.Write("free");
+		this.writeScope(writer, scope.definition, DefineContext.Function, tabCount);
+	}
 }

@@ -608,6 +608,7 @@ public class Compiler
 
 		Console.WriteLine();
 		Console.WriteLine("...RESOLVING - Statements...");
+		FreeScope.resolvedScopes.Clear();
 
 		foreach (var package in packages)
 		{
@@ -618,6 +619,8 @@ public class Compiler
 
 			package.resolveStatements(package, packageScope, null, null);
 		}
+
+		FreeScopeAnalysis.resolve();
 	}
 
 	// ---

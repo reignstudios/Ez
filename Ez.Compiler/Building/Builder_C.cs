@@ -462,6 +462,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			if (!hasUsedExternGlobalVars)
 			{
 				hasUsedExternGlobalVars = true;
+
+				writer.WriteLine();
 				this.writeComment(writer, "Extern Globals", 0);
 			}
 
@@ -524,6 +526,14 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			//if (scope.nodes.Count <= 0) writer.Write(" {}");
 
 			writer.Write(" {");
+			if (scope.owner is FreeScope)
+			{
+				writer.WriteLine();
+				writeTabs(writer, tabCount + 1);
+				writer.Write("++");
+				this.writePath(writer, Compiler.freeDepth!);
+				writer.Write(';');
+			}
 
 			//// Special constructor injection ---------------------------------------------------------------- //
 			//if (scope.owner is FuncDefine funcDef && funcDef.keyToken.kind == Token.Kind.InitKeyword && funcDef.typeNode != null)
@@ -575,6 +585,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			}
 			if (scope is CodeScope codeScope)
 				this.writeScopeExitFrees(writer, codeScope.scopeExitFrees, tabCount + 1);
+			if (scope.owner is FreeScope freeScope) this.writeFreeScopeExit(writer, freeScope, tabCount + 1);
 
 			writer.WriteLine();
 			writeTabs(writer, tabCount);
@@ -1765,10 +1776,62 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		this.writeToken(writer, local.nameToken);
 	}
 
-	private void writeScopeExitFrees(StreamWriter writer, VarDefine[]? frees, int tabCount)
+	public override void writeFreeScope(StreamWriter writer, FreeScope scope, int tabCount) =>
+		this.writeScope(writer, scope.definition, DefineContext.Function, tabCount);
+
+	private void writeFreeScopeExit(StreamWriter writer, FreeScope scope, int tabCount)
 	{
-		foreach (var local in frees ?? [])
+		writer.WriteLine();
+		writeTabs(writer, tabCount);
+		writer.Write("if (--");
+		this.writePath(writer, Compiler.freeDepth!);
+		writer.Write(" == 0) {");
+		var lostTypes = this.activeGenerics != null && scope.specializedLostTypes.TryGetValue(this.activeGenerics, out var specialized)
+			? specialized : scope.lostTypes;
+		foreach (var candidate in lostTypes)
 		{
+			var type = this.resolveActiveTypeName(candidate);
+			var definition = type?.getTypeDefine();
+			var owner = definition?.getTypeDefine() ?? definition;
+			if (owner?.destroyFuncDefine is not { } destroy || owner.lostRoot is not { } root) continue;
+			var previousType = this.activeGenericTypeDefine;
+			var previousGenerics = this.activeGenerics;
+			this.activeGenericTypeDefine = owner;
+			this.activeGenerics = type!.usedGenerics;
+			writer.WriteLine();
+			writeTabs(writer, tabCount + 1);
+			writer.Write("extern void *");
+			this.writePath(writer, root);
+			writer.WriteLine(';');
+			writeTabs(writer, tabCount + 1);
+			writer.Write("while (");
+			this.writePath(writer, root);
+			writer.Write(") { void *ez_lost = ");
+			this.writePath(writer, root);
+			writer.Write("; ");
+			this.writePath(writer, root);
+			writer.Write(" = ((");
+			this.writeTypeStart(writer, owner.keyToken.kind == Token.Kind.EntityKeyword ? Compiler.entityHeaderType! : Compiler.objectHeaderType!);
+			writer.Write(" *)ez_lost)->_next; ");
+			this.writeFuncName(writer, destroy);
+			writer.Write("(ez_lost); }");
+			this.activeGenericTypeDefine = previousType;
+			this.activeGenerics = previousGenerics;
+		}
+		writer.WriteLine();
+		writeTabs(writer, tabCount);
+		writer.Write('}');
+	}
+
+	private void writeScopeExitFrees(StreamWriter writer, VarDefine[]? frees, int tabCount, List<(int, FreeScope)>? exits = null)
+	{
+		var exitIndex = 0;
+		for (var i = 0; i <= (frees?.Length ?? 0); ++i)
+		{
+			while (exits != null && exitIndex < exits.Count && exits[exitIndex].Item1 == i)
+				this.writeFreeScopeExit(writer, exits[exitIndex++].Item2, tabCount);
+			if (frees == null || i == frees.Length) break;
+			var local = frees[i];
 			var type = this.resolveActiveTypeName(local.getTypeName())!;
 			var typeDef = type.getTypeDefine()!;
 			var actualType = typeDef.getTypeDefine() ?? typeDef;
@@ -1788,9 +1851,9 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeBreakAction(StreamWriter writer, BreakAction breakAction, int tabCount)
 	{
-		if (breakAction.scopeExitFrees is { Length: > 0 })
+		if (breakAction.scopeExitFrees is { Length: > 0 } || breakAction.freeScopeExits.Count > 0)
 		{
-			this.writeScopeExitFrees(writer, breakAction.scopeExitFrees, tabCount);
+			this.writeScopeExitFrees(writer, breakAction.scopeExitFrees, tabCount, breakAction.freeScopeExits);
 			writer.WriteLine();
 			writeTabs(writer, tabCount);
 		}
@@ -1799,7 +1862,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeReturnAction(StreamWriter writer, ReturnAction returnAction, int tabCount)
 	{
-		if (returnAction.scopeExitFrees is { Length: > 0 })
+		if (returnAction.scopeExitFrees is { Length: > 0 } || returnAction.freeScopeExits.Count > 0)
 		{
 			writer.Write('{');
 			if (returnAction.result != null && returnAction.ownDefine is FuncDefine funcDef)
@@ -1813,7 +1876,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				this.writeReturnResult(writer, returnAction);
 				writer.Write(';');
 			}
-			this.writeScopeExitFrees(writer, returnAction.scopeExitFrees, tabCount + 1);
+			this.writeScopeExitFrees(writer, returnAction.scopeExitFrees, tabCount + 1, returnAction.freeScopeExits);
 			writer.WriteLine();
 			writeTabs(writer, tabCount + 1);
 			writer.WriteLine(returnAction.result == null ? "return;" : "return ez_return_value;");

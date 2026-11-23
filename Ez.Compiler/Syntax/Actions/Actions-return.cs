@@ -1,9 +1,11 @@
 ﻿using Ez;
+using System.Collections.Generic;
 
 public class ReturnAction : KeyAction
 {
 	public Node? result;
 	internal VarDefine[]? scopeExitFrees;
+	internal readonly List<(int, FreeScope)> freeScopeExits = new();
 
 	public ReturnAction(
 		Module? ownModule,
