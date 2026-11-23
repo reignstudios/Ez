@@ -38,6 +38,8 @@ public class TypeDefine : KeyDefine
 	public bool isNumeric;
 
 	internal FuncDefine? freeFuncDefine;
+	private FuncDefine? destroyFuncDefine;
+	private VarDefine? lostRoot;
 	internal FuncDefine? copyFuncDefine;
 	internal bool usesMemberTake;
 	internal CopyAction[]? genericCopyActions;
@@ -227,25 +229,35 @@ public class TypeDefine : KeyDefine
 		if (this.ownModule == null) return; // TODO: Throw error?
 		if (this.definition is not CodeScope codeDef) return; // TODO: Throw error?
 
-		// Inject `free` and `drop` destructor functions.
-		freeFuncDefine = new FuncDefine(
+		freeFuncDefine = this.injectDestructor(codeDef, _free_NameToken);
+		if (!this.isHeapType() || this.hasAttribute<ExternAttribute>()) return;
+		destroyFuncDefine = this.injectDestructor(codeDef, Token.Name("_destroy"));
+		var pointerMarks = new TypeMarks(null, [new TypeMark(Token.MultiplyOperator, null)]);
+		Node makeRootType() => new DotOperator(Token.DotOperator, new TypeName(Token.C, null, null),
+			new TypeName(Compiler.literalType_C_Void!.nameToken, null, pointerMarks));
+		lostRoot = codeDef.injectVarDefine(Token.Name("_lost_root"), makeRootType(), this.ownModule, this, true);
+		lostRoot.isCompilerGenerated = true;
+		var deadRoot = codeDef.injectVarDefine(Token.Name("_dead_root"), makeRootType(), this.ownModule, this, true);
+		deadRoot.isCompilerGenerated = true;
+	}
+
+	private FuncDefine injectDestructor(CodeScope codeDef, Token name)
+	{
+		var func = new FuncDefine(
 			this.ownModule,
 			this,
 			codeDef,
 			Token.FuncKeyword,
 			Token.MeKeyword,
-			_free_NameToken,
+			name,
 			null,
 			null,
 			null
 		);
 
-		var _free_CodeScope = new CodeScope();
-		freeFuncDefine.setDefinition(_free_CodeScope);
-
-		codeDef.addNode(freeFuncDefine);
-
-		//System.Console.WriteLine($"!!!! --------->>> {this.nameToken.toText()}");
+		func.setDefinition(new CodeScope());
+		codeDef.addNode(func);
+		return func;
 	}
 
 	private void injectFreeFuncCode()
@@ -254,7 +266,9 @@ public class TypeDefine : KeyDefine
 		if (this.definition is not CodeScope) return; // TODO: Throw error?
 
 		if (this.freeFuncDefine == null) return;
-		if (this.freeFuncDefine.definition is not CodeScope funcCodeDef) return;
+		var destructor = this.destroyFuncDefine ?? this.freeFuncDefine;
+		if (destructor.definition is not CodeScope funcCodeDef) return;
+		if (this.destroyFuncDefine != null) this.injectFreeDispatch();
 
 		// Walk this type and any base types (plus inline `piece` and `aspect` members) to add destructor calls for each owned heap member.
 		this.injectFreeMemberCalls(funcCodeDef, this, new Name(Token.MeKeyword));
@@ -280,6 +294,25 @@ public class TypeDefine : KeyDefine
 				)
 			);
 		}
+	}
+
+	private void injectFreeDispatch()
+	{
+		var scope = (CodeScope)this.freeFuncDefine!.definition!;
+		var depth = new Name(Compiler.freeDepth!.nameToken) { define = Compiler.freeDepth };
+		var lost = this.lostRoot!;
+		var defer = new LocalScope();
+		var branch = new IfAction(this.ownModule, this.freeFuncDefine, scope, Token.IfKeyword, depth, defer);
+		scope.addNode(branch);
+		defer.addNode(new BinaryOperator(Token.EqualOperator,
+			new DotOperator(Token.DotOperator, new Name(Token.MeKeyword), new Name(Token.Name("next"))),
+			new Name(lost.nameToken) { define = lost }));
+		defer.addNode(new BinaryOperator(Token.EqualOperator,
+			new Name(lost.nameToken) { define = lost }, new Name(Token.MeKeyword)));
+		defer.addNode(new ReturnAction(this.ownModule, this.freeFuncDefine, defer, Token.ReturnKeyword, null));
+		scope.addNode(new Call(new DotOperator(Token.DotOperator, new Name(Token.MeKeyword),
+			new Name(this.destroyFuncDefine!.nameToken) { define = this.destroyFuncDefine }),
+			Token.OpenParameter, Token.CloseParameter));
 	}
 
 	private void injectFreeMemberCalls(CodeScope funcCodeDef, TypeDefine ownerType, Node rootExpr)
@@ -345,7 +378,7 @@ public class TypeDefine : KeyDefine
 							// Ez: `if <rootExpr>.member != nil { <memberFreeCall> }`
 							var memberFreeIfAction = new IfAction(
 								this.ownModule,
-								this.freeFuncDefine,
+								this.destroyFuncDefine ?? this.freeFuncDefine,
 								funcCodeDef,
 								Token.IfKeyword,
 								new BinaryOperator(

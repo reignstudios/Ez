@@ -428,7 +428,20 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			if (usedType.define.ownModule != module) continue;
 			if (usedType.define.definition is CodeScope codeScope)
 			{
-				this.writeTypeDefineGlobalVars(writer, codeScope, 0);
+				if (!usedType.define.isGeneric()) this.writeTypeDefineGlobalVars(writer, codeScope, 0);
+				else if (usedType.define.usedGenerics is { } specializations)
+				{
+					var previousType = this.activeGenericTypeDefine;
+					var previousGenerics = this.activeGenerics;
+					this.activeGenericTypeDefine = usedType.define;
+					foreach (var specialization in specializations)
+					{
+						this.activeGenerics = specialization;
+						this.writeTypeDefineGlobalVars(writer, codeScope, 0);
+					}
+					this.activeGenericTypeDefine = previousType;
+					this.activeGenerics = previousGenerics;
+				}
 			}
 		}
 	}
@@ -443,7 +456,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			if (varDefine.meToken != null) continue;
 			if (varDefine.isDef()) continue;
-			if (varDefine.ownModule == module) continue;
+			if (varDefine.ownModule == module && varDefine != Compiler.freeDepth) continue;
 			if (varDefine.hasAttribute<ExternAttribute>()) continue; // Skip externs.
 
 			if (!hasUsedExternGlobalVars)

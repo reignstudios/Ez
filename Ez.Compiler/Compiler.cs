@@ -37,6 +37,7 @@ public class Compiler
 
 	internal static TypeDefine? objectHeaderType;
 	internal static TypeDefine? entityHeaderType;
+	internal static VarDefine? freeDepth;
 
 	// ---
 
@@ -545,6 +546,10 @@ public class Compiler
 
 	public static void injectPreResolve()
 	{
+		var module = ezModule!;
+		freeDepth = ((CodeScope)module.definition!).injectVarDefine(Token.Name("_free_depth"),
+			Token.Name("UIntPtr"), null, module, module, true);
+		freeDepth.isCompilerGenerated = true;
 		stage = Stage.Resolve; // TODO: Make 'Inject' stage?
 
 		Console.WriteLine();

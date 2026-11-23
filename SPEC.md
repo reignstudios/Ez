@@ -128,16 +128,15 @@
 - Downcast is **not** supported by design. Use `trait` for polymorphism.
 
 ## Heap Management (`object` and `entity`)
-- Heap types have two freelist roots each:
-	- `lost`: A list of heap instances which are deferred to end of `free { ... }` scopes.
-	- `dead`: A list of heap instances which are available to be reclaimed on allocation.
+- Native heap types have two freelist roots each:
+	- `_lost_root`: Instances awaiting destruction. They remain alive until the outermost `free { ... }` scope has exited.
+	- `_dead_root`: Destroyed instances available for future allocation reuse.
 - Heap instances have a standard-library header as their inheritance root: `Object` for `object` and `Entity` for `entity`. Native heap types without an explicit base inherit the corresponding header implicitly.
 	- `next`: A **Next Pointer** ("freelist") to the next `lost` or `dead` item.
 	- `genID`: A pointer-sized unsigned **Generation ID** used for weak (`!`) binding validity checks.
 	- `index` (`Entity` only): The `UInt32` index in the concrete entity type's backing storage.
-- When a heap instance is destructed, two things happen:
-	- The `genID` increments, invalidating weak (`!`) bindings (which hold their own copy).
-	- The instance is placed on either the `lost` or `dead` list (depending on weather or not inside a `free { ... }` scope).
+- Drop points call the compiler-generated `_free`. If the shared `Ez._free_depth` is nonzero, `_free` links the instance into its type's lost list; otherwise it calls `_destroy` directly.
+- `_destroy` releases owned members and currently returns the instance to the allocator. In the reuse design, destruction increments `genID` to invalidate weak (`!`) bindings and links the instance into the dead list instead.
 
 ## Variable & Field Bindings
 

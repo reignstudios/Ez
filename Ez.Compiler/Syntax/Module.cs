@@ -133,6 +133,7 @@ public class Module : KeyDefine
 		if (this.usedVarDefines.Contains(varDefine)) return; // Already have it.
 
 		this.usedVarDefines = this.usedVarDefines.Add(varDefine);
+		this.checkIfNeedsBuild(varDefine);
 
 		var varTypeDef = varDefine.getTypeDefine();
 		if (varTypeDef != null)

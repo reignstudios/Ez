@@ -98,6 +98,11 @@ public class CodeScope : Scope
 	public VarDefine injectVarDefine(Token nameToken, Token typeNameToken, TypeMarks? typeMarks, Module ownModule, KeyDefine ownDefine, bool isGlobal)
 	{
 		var typeNode = new TypeName(typeNameToken, null, typeMarks);
+		return this.injectVarDefine(nameToken, typeNode, ownModule, ownDefine, isGlobal);
+	}
+
+	internal VarDefine injectVarDefine(Token nameToken, Node typeNode, Module ownModule, KeyDefine ownDefine, bool isGlobal)
+	{
 		var varDefine = new VarDefine(ownModule, ownDefine, this, Token.VarKeyword, (isGlobal ? null : Token.MeKeyword), nameToken, typeNode, null, null);
 		this.addNode(varDefine);
 		return varDefine;
