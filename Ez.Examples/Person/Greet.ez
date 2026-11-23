@@ -20,7 +20,7 @@ object Person Animal
 		me.friend = nil
 	}
 
-	func me.pickup(f Fruit) { me.fruit = f }
+	func me.pickup(in f Fruit) { me.fruit = take f }
 	func me.befriend(p Person) { me.friend = p }
 
 	func me.greeting() {
@@ -43,11 +43,11 @@ func main()
 	var bob = Person("Bob", 45)
 	var sue = Person("Sue", 36)
 
-	var apple = Fruit("apple")
-	var orange = Fruit("orange")
+	out apple = Fruit("apple")
+	out orange = Fruit("orange")
 
-	bob.pickup(apple)
-	sue.pickup(orange)
+	bob.pickup(take apple)
+	sue.pickup(take orange)
 	
 	bob.birthday()
 	bob.befriend(sue)

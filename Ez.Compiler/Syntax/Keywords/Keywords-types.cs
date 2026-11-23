@@ -40,6 +40,7 @@ public class TypeDefine : KeyDefine
 	internal FuncDefine? freeFuncDefine;
 	private FuncDefine? destroyFuncDefine;
 	private VarDefine? lostRoot;
+	private VarDefine? deadRoot;
 	internal FuncDefine? copyFuncDefine;
 	internal bool usesMemberTake;
 	internal CopyAction[]? genericCopyActions;
@@ -49,10 +50,19 @@ public class TypeDefine : KeyDefine
 	private bool isVerifiedAcyclic;
 	//internal FuncDefine? dropFuncDefine;
 
-	internal static readonly Token _free_NameToken = Token.Name("_free");
+	internal static readonly Token _dead_NameToken = Token.Name("_dead");
+	internal static readonly Token _lost_NameToken = Token.Name("_lost");
+
 	internal static readonly Token _copy_NameToken = Token.Name("_copy");
 	internal static readonly Token _clone_NameToken = Token.Name("_clone");
 	internal static readonly Token _drop_NameToken = Token.Name("_drop");
+	internal static readonly Token _free_NameToken = Token.Name("_free");
+	internal static readonly Token _destroy_NameToken = Token.Name("_destroy");
+
+	internal static readonly string objectNext_Name = "next";
+	internal static readonly string objectGenID_Name = "genID";
+	internal static readonly Token objectNext_NameToken = Token.Name(objectNext_Name);
+	internal static readonly Token objectGenID_NameToken = Token.Name(objectGenID_Name);
 
 	internal static readonly Token entityIndex_NameToken = Token.Name("index");
 	internal static readonly Token entityArray_NameToken = Token.Name("entityArray");
@@ -231,13 +241,13 @@ public class TypeDefine : KeyDefine
 
 		freeFuncDefine = this.injectDestructor(codeDef, _free_NameToken);
 		if (!this.isHeapType() || this.hasAttribute<ExternAttribute>()) return;
-		destroyFuncDefine = this.injectDestructor(codeDef, Token.Name("_destroy"));
+		destroyFuncDefine = this.injectDestructor(codeDef, _destroy_NameToken);
 		var pointerMarks = new TypeMarks(null, [new TypeMark(Token.MultiplyOperator, null)]);
 		Node makeRootType() => new DotOperator(Token.DotOperator, new TypeName(Token.C, null, null),
 			new TypeName(Compiler.literalType_C_Void!.nameToken, null, pointerMarks));
-		lostRoot = codeDef.injectVarDefine(Token.Name("_lost_root"), makeRootType(), this.ownModule, this, true);
+		lostRoot = codeDef.injectVarDefine(_lost_NameToken, makeRootType(), this.ownModule, this, true);
 		lostRoot.isCompilerGenerated = true;
-		var deadRoot = codeDef.injectVarDefine(Token.Name("_dead_root"), makeRootType(), this.ownModule, this, true);
+		deadRoot = codeDef.injectVarDefine(_dead_NameToken, makeRootType(), this.ownModule, this, true);
 		deadRoot.isCompilerGenerated = true;
 	}
 
@@ -273,27 +283,54 @@ public class TypeDefine : KeyDefine
 		// Walk this type and any base types (plus inline `piece` and `aspect` members) to add destructor calls for each owned heap member.
 		this.injectFreeMemberCalls(funcCodeDef, this, new Name(Token.MeKeyword));
 
-		if (this.isHeapType())
+		if (this.deadRoot != null)
 		{
-			// At the end of function call allocator free.
-			// Ez: `C.Lib.free(me)`
-			funcCodeDef.addNode(
-				new Call(
-					new DotOperator(
-						Token.DotOperator,
-						new DotOperator(
-							Token.DotOperator,
-							new TypeName(Token.C, null, null),
-							new TypeName(Token.C_Lib, null, null)
-						),
-						new Name(Token.C_Lib_free)
-					),
-					Token.OpenParameter,
-					Token.CloseParameter,
-					new Node[] { new Name(Token.MeKeyword) }
-				)
-			);
+			Node generation() => heapMember(Token.MeKeyword, objectGenID_Name);
+			funcCodeDef.addNode(assign(generation(), new BinaryOperator(Token.PlusOperator, generation(), new Literal(Token.OneLiteral))));
+			funcCodeDef.addNode(assign(heapMember(Token.MeKeyword, objectNext_Name), this.deadRootName()));
+			funcCodeDef.addNode(assign(this.deadRootName(), new Name(Token.MeKeyword)));
 		}
+	}
+
+	private Name deadRootName() => new Name(this.deadRoot!.nameToken) { define = this.deadRoot };
+
+	private static Node heapMember(Token instance, string member) =>
+		new DotOperator(Token.DotOperator, new Name(instance), new Name(Token.Name(member)));
+
+	private static Node assign(Node target, Node value) => new BinaryOperator(Token.EqualOperator, target, value);
+
+	internal Node[] buildHeapAllocation(FuncDefine function, CodeScope scope, Token instance, TypeName type)
+	{
+		Call libraryCall(Token name, Node argument) => new Call(
+			new DotOperator(Token.DotOperator,
+				new DotOperator(Token.DotOperator, new TypeName(Token.C, null, null), new TypeName(Token.C_Lib, null, null)),
+				new Name(name)), Token.OpenParameter, Token.CloseParameter, [argument]);
+
+		var isEntity = this.keyToken.kind == Token.Kind.EntityKeyword;
+		var variable = new VarDefine(this.ownModule, function, scope,
+			isEntity ? Token.RefKeyword : Token.OutKeyword, null, instance, type, null, null)
+			{ isCompilerGenerated = true };
+		
+		var reuse = new LocalScope();
+		reuse.addNode(assign(new Name(instance), this.deadRootName()));
+		reuse.addNode(assign(this.deadRootName(), heapMember(instance, objectNext_Name)));
+		
+		var fresh = new LocalScope();
+		fresh.addNode(assign(new Name(instance), libraryCall(Token.C_Lib_malloc, libraryCall(Token.C_sizeof, type))));
+		fresh.addNode(assign(heapMember(instance, objectGenID_Name), new Literal(Token.ZeroLiteral)));
+		fresh.addNode(assign(heapMember(instance, objectNext_Name), new Literal(Token.NoneLiteral)));
+
+		if (isEntity)
+		{
+			foreach (var node in this.buildEntityRegistrationNodes(instance))
+			{
+				fresh.addNode(node);
+			}
+		}
+		
+		return [variable,
+			new IfAction(this.ownModule, function, scope, Token.IfKeyword, this.deadRootName(), reuse),
+			new ElseAction(this.ownModule, function, scope, Token.ElseKeyword, null, fresh)];
 	}
 
 	private void injectFreeDispatch()
@@ -303,13 +340,18 @@ public class TypeDefine : KeyDefine
 		var lost = this.lostRoot!;
 		var defer = new LocalScope();
 		var branch = new IfAction(this.ownModule, this.freeFuncDefine, scope, Token.IfKeyword, depth, defer);
+		
 		scope.addNode(branch);
+		
 		defer.addNode(new BinaryOperator(Token.EqualOperator,
-			new DotOperator(Token.DotOperator, new Name(Token.MeKeyword), new Name(Token.Name("next"))),
+			new DotOperator(Token.DotOperator, new Name(Token.MeKeyword), new Name(objectNext_NameToken)),
 			new Name(lost.nameToken) { define = lost }));
+		
 		defer.addNode(new BinaryOperator(Token.EqualOperator,
 			new Name(lost.nameToken) { define = lost }, new Name(Token.MeKeyword)));
+		
 		defer.addNode(new ReturnAction(this.ownModule, this.freeFuncDefine, defer, Token.ReturnKeyword, null));
+		
 		scope.addNode(new Call(new DotOperator(Token.DotOperator, new Name(Token.MeKeyword),
 			new Name(this.destroyFuncDefine!.nameToken) { define = this.destroyFuncDefine }),
 			Token.OpenParameter, Token.CloseParameter));
@@ -711,62 +753,9 @@ public class TypeDefine : KeyDefine
 				)
 			);
 
-			// Ez: `out/ref _clone SelfType = C.Lib.malloc(C.Lib.sizeof(SelfType))`
-			var cloneVarDef = new VarDefine(
-				this.ownModule,
-				this.copyFuncDefine,
-				funcCodeDef,
-				isEntity ? Token.RefKeyword : Token.OutKeyword,
-				null,
-				_clone_NameToken,
-				this.makeSelfTypeName(),
-				null,
-				new Assignment(
-					Token.EqualOperator,
-					new Call(
-						new DotOperator(
-							Token.DotOperator,
-							new DotOperator(
-								Token.DotOperator,
-								new TypeName(Token.C, null, null),
-								new TypeName(Token.C_Lib, null, null)
-							),
-							new Name(Token.C_Lib_malloc)
-						),
-						Token.OpenParameter,
-						Token.CloseParameter,
-						new Node[]
-						{
-							new Call(
-								new DotOperator(
-									Token.DotOperator,
-									new DotOperator(
-										Token.DotOperator,
-										new TypeName(Token.C, null, null),
-										new TypeName(Token.C_Lib, null, null)
-									),
-									new Name(Token.C_sizeof)
-								),
-								Token.OpenParameter,
-								Token.CloseParameter,
-								new Node[] { this.makeSelfTypeName() }
-							)
-						}
-					)
-				)
-			)
+			foreach (var node in this.buildHeapAllocation(this.copyFuncDefine, funcCodeDef, _clone_NameToken, this.makeSelfTypeName()))
 			{
-				isCompilerGenerated = true
-			};
-
-			funcCodeDef.addNode(cloneVarDef);
-
-			if (isEntity)
-			{
-				foreach (var setupNode in this.buildEntityRegistrationNodes(_clone_NameToken))
-				{
-					funcCodeDef.addNode(setupNode);
-				}
+				funcCodeDef.addNode(node);
 			}
 		}
 		else

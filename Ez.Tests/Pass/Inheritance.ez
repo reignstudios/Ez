@@ -93,4 +93,17 @@ func main()
 	if readEntityIndex(first) != 0 { C.Lib.exit(8) }
 	if readEntityIndex(second) != 1 { C.Lib.exit(9) }
 	if second.value != 20 { C.Lib.exit(10) }
+	if first.genID != 0 { C.Lib.exit(11) }
+	free first
+	ref reused = DerivedEntry(30)
+	if reused.index != 0 { C.Lib.exit(12) }
+	if reused.genID != 1 { C.Lib.exit(13) }
+	if reused.value != 30 { C.Lib.exit(14) }
+
+	out original = Foo(1)
+	if original.genID != 0 { C.Lib.exit(15) }
+	free original
+	var recycled = Foo(2)
+	if recycled.genID != 1 { C.Lib.exit(16) }
+	if recycled.a != 2 { C.Lib.exit(17) }
 }

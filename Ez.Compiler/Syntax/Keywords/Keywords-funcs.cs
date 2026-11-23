@@ -70,7 +70,6 @@ public class FuncDefine : KeyDefine
 					break;
 
 				case Token.Kind.EntityKeyword:
-					this.injectEntitySetup(codeDef);
 					this.injectMeHeapVariable(codeDef);
 					//this.injectUnsetMemberDefaults(codeDef);
 					this.injectMeReturn(codeDef);
@@ -121,60 +120,9 @@ public class FuncDefine : KeyDefine
 		var meTypeName = this.getTypeName(); // NOTE: We depend on `init` overload to get TypeName here?
 		if (meTypeName == null) throw new Compiler.Error("Failed to inject init setup code: Type node is null.");
 
-		var meKeyToken = (this.ownDefine?.keyToken.kind == Token.Kind.EntityKeyword)
-			? Token.RefKeyword
-			: Token.OutKeyword;
-
-		// Ez: `out/ref me Type = C.Lib.malloc(C.Lib.sizeof(Type))`
-		var meVarDef = new VarDefine(
-			this.ownModule,
-			this,
-			codeDef,
-			meKeyToken,
-			null,
-			Token.MeKeyword,
-			meTypeName,//this.typeDefine!.typeName,
-			null,
-			new Assignment(
-				Token.EqualOperator,
-				new Call(
-					new DotOperator(
-						Token.DotOperator,
-						new DotOperator(
-							Token.DotOperator,
-							new TypeName(Token.C, null, null),
-							new TypeName(Token.C_Lib, null, null)
-						),
-						new Name(Token.C_Lib_malloc)
-					),
-					Token.OpenParameter,
-					Token.CloseParameter,
-					new Node[]
-					{
-						new Call(
-							new DotOperator(
-								Token.DotOperator,
-								new DotOperator(
-									Token.DotOperator,
-									new TypeName(Token.C, null, null),
-									new TypeName(Token.C_Lib, null, null)
-								),
-								new Name(Token.C_sizeof)
-							),
-							Token.OpenParameter,
-							Token.CloseParameter,
-							new Node[] { meTypeName }
-						)
-					}
-				)
-			)
-		)
-		{
-			isCompilerGenerated = true
-		};
-
-		codeDef.insertNode(meVarDef);
-		meVarDef.resolveStructure(this.ownModule, codeDef, null);
+		var nodes = ((TypeDefine)this.ownDefine!).buildHeapAllocation(this, codeDef, Token.MeKeyword, meTypeName);
+		codeDef.insertNodes(nodes);
+		foreach (var node in nodes) node.resolveStructure(this.ownModule, codeDef, null);
 	}
 
 	private void injectUnsetMemberDefaults(CodeScope codeDef)
@@ -261,14 +209,6 @@ public class FuncDefine : KeyDefine
 				new Name(Token.MeKeyword)
 			)
 		);
-	}
-
-	private void injectEntitySetup(CodeScope codeDef)
-	{
-		if (this.ownDefine is TypeDefine entityTypeDef)
-		{
-			codeDef.insertNodes(entityTypeDef.buildEntityRegistrationNodes(Token.MeKeyword));
-		}
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)

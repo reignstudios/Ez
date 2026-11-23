@@ -129,14 +129,15 @@
 
 ## Heap Management (`object` and `entity`)
 - Native heap types have two freelist roots each:
-	- `_lost_root`: Instances awaiting destruction. They remain alive until the outermost `free { ... }` scope has exited.
-	- `_dead_root`: Destroyed instances available for future allocation reuse.
+	- `_lost`: Instances awaiting destruction. They remain alive until the outermost `free { ... }` scope has exited.
+	- `_dead`: Destroyed instances available for allocation reuse.
 - Heap instances have a standard-library header as their inheritance root: `Object` for `object` and `Entity` for `entity`. Native heap types without an explicit base inherit the corresponding header implicitly.
 	- `next`: A **Next Pointer** ("freelist") to the next `lost` or `dead` item.
 	- `genID`: A pointer-sized unsigned **Generation ID** used for weak (`!`) binding validity checks.
 	- `index` (`Entity` only): The `UInt32` index in the concrete entity type's backing storage.
 - Drop points call the compiler-generated `_free`. If the shared `Ez._free_depth` is nonzero, `_free` links the instance into its type's lost list; otherwise it calls `_destroy` directly.
-- `_destroy` releases owned members and currently returns the instance to the allocator. In the reuse design, destruction increments `genID` to invalidate weak (`!`) bindings and links the instance into the dead list instead.
+- `_destroy` releases owned members, increments `genID`, and links the instance into the dead list. The generation change lets weak (`!`) bindings detect destruction.
+- Heap allocation takes an instance from the type's dead list when available, preserving its generation. When the list is empty, allocation uses `malloc` and initializes `genID` to zero. Reused entities keep their existing backing-storage index.
 
 ## Variable & Field Bindings
 
