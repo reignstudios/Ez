@@ -159,8 +159,8 @@ public class TakeAction : KeyAction
 
 	private sealed class OwnershipState
 	{
-		private readonly HashSet<DataDefine> maybeConsumed = new();
-		private readonly HashSet<DataDefine> definitelyHandled = new();
+		private readonly HashSet<object> maybeConsumed = new();
+		private readonly HashSet<object> definitelyHandled = new();
 
 		public OwnershipState() { }
 		public OwnershipState(OwnershipState other)
@@ -168,11 +168,11 @@ public class TakeAction : KeyAction
 			maybeConsumed.UnionWith(other.maybeConsumed);
 			definitelyHandled.UnionWith(other.definitelyHandled);
 		}
-		public bool Contains(DataDefine binding) => maybeConsumed.Contains(binding);
-		public bool isHandled(DataDefine binding) => definitelyHandled.Contains(binding);
-		public void markNil(DataDefine binding) => definitelyHandled.Add(binding);
-		public void Add(DataDefine binding) { maybeConsumed.Add(binding); definitelyHandled.Add(binding); }
-		public void Remove(DataDefine binding) { maybeConsumed.Remove(binding); definitelyHandled.Remove(binding); }
+		public bool Contains(object binding) => maybeConsumed.Contains(binding);
+		public bool isHandled(object binding) => definitelyHandled.Contains(binding);
+		public void markNil(object binding) => definitelyHandled.Add(binding);
+		public void Add(object binding) { maybeConsumed.Add(binding); definitelyHandled.Add(binding); }
+		public void Remove(object binding) { maybeConsumed.Remove(binding); definitelyHandled.Remove(binding); }
 		public bool IsSubsetOf(OwnershipState other) => maybeConsumed.IsSubsetOf(other.maybeConsumed);
 		public void merge(OwnershipState other)
 		{
@@ -186,6 +186,43 @@ public class TakeAction : KeyAction
 			maybeConsumed.UnionWith(other.maybeConsumed);
 			definitelyHandled.UnionWith(other.definitelyHandled);
 		}
+	}
+
+	private static TypeDefine? tupleType(DataDefine binding)
+	{
+		var type = binding.getTypeDefine();
+		type = type?.getTypeDefine() ?? type;
+		return type?.keyToken.kind == Token.Kind.TupleKeyword ? type : null;
+	}
+
+	private static IEnumerable<VarDefine> tupleOutFields(DataDefine binding)
+	{
+		for (var type = tupleType(binding); type != null; type = type.getBaseDefine())
+			if (type.definition is CodeScope scope)
+				foreach (var field in scope.varDefines ?? [])
+					if (field.isMember() && field.isOut()) yield return field;
+	}
+
+	private static void checkTupleFields(DataDefine binding, OwnershipState state)
+	{
+		if (binding is VarDefine { isCompilerGenerated: true }) return;
+		foreach (var field in tupleOutFields(binding))
+			if (!state.isHandled((binding, field)))
+				throw new Compiler.Error($"Unhandled `out` field `{binding.nameToken.toText()}.{field.nameToken.toText()}`; use `take` or `free` before the tuple's lifetime ends: {binding.nameToken.toError()}");
+	}
+
+	private static bool tryTupleField(Node node, out (DataDefine binding, VarDefine field) key)
+	{
+		if (node is DotOperator dot && unwrapParentheses(dot.nodeA) is Name { isMe: false, define: DataDefine binding } &&
+			dot.nodeB is Name { define: VarDefine field } && field.isOut() && tupleType(binding) != null &&
+			binding is not VarDefine { isCompilerGenerated: true } &&
+			(binding is VarDefine { isCompilerGenerated: false } && binding.isLocal() && binding.isVar() || isTakeTrackedBinding(binding, out _)))
+		{
+			key = (binding, field);
+			return true;
+		}
+		key = default;
+		return false;
 	}
 
 	private sealed class ExitFrame(ExitFrame? outerFrame, bool isLoop, FreeScope? freeScope = null)
@@ -202,13 +239,14 @@ public class TakeAction : KeyAction
 				for (var i = frame.bindings.Count - 1; i >= 0; --i)
 				{
 					var binding = frame.bindings[i];
+					if (binding is VarDefine { isCompilerGenerated: false } && binding.isVar()) checkTupleFields(binding, state);
 					if (isTakeTrackedBinding(binding, out _) && !state.isHandled(binding))
 						throw new Compiler.Error($"Unhandled `{binding.keyToken.toText()}` binding `{binding.nameToken.toText()}` at scope exit; use `take` or `free`: {binding.nameToken.toError()}");
 					if (binding is VarDefine local && local.isVar() && local.getTypeName() is TypeName type &&
 						!type.isUnowned() && !type.hasPointerMarks() && type.getTypeDefine() is TypeDefine typeDef)
 					{
 						var actualType = typeDef.getTypeDefine() ?? typeDef;
-						if (actualType is GenericDefine || (actualType.keyToken.kind == Token.Kind.ObjectKeyword && !actualType.hasAttribute<ExternAttribute>()))
+						if (!local.isCompilerGenerated && (actualType is GenericDefine || (actualType.keyToken.kind is Token.Kind.ObjectKeyword or Token.Kind.TupleKeyword && !actualType.hasAttribute<ExternAttribute>())))
 						{
 							local.hasScopeExitCleanup = true;
 							frees.Add(local);
@@ -345,6 +383,7 @@ public class TakeAction : KeyAction
 					analyzeExpr(varDefine.assignment.node, invalidated);
 				}
 				invalidated.Remove(varDefine);
+				foreach (var field in tupleOutFields(varDefine)) invalidated.Remove(((DataDefine)varDefine, field));
 				if (varDefine.isLocal() && varDefine.meToken == null && varDefine.nameToken.kind != Token.Kind.MeKeyword)
 					frame.bindings.Add(varDefine);
 				continue;
@@ -359,7 +398,11 @@ public class TakeAction : KeyAction
 		}
 
 		scope.scopeExitFrees = frame.collect(invalidated, false, false);
-		foreach (var binding in frame.bindings) invalidated.Remove(binding);
+		foreach (var binding in frame.bindings)
+		{
+			invalidated.Remove(binding);
+			foreach (var field in tupleOutFields(binding)) invalidated.Remove((binding, field));
+		}
 		return true;
 	}
 
@@ -371,7 +414,13 @@ public class TakeAction : KeyAction
 		var left = unwrapParentheses(comparison.nodeA);
 		var right = unwrapParentheses(comparison.nodeB);
 		if (left is Literal { token.kind: Token.Kind.NoneLiteral }) (left, right) = (right, left);
-		if (right is not Literal { token.kind: Token.Kind.NoneLiteral } || left is not Name name ||
+		if (right is not Literal { token.kind: Token.Kind.NoneLiteral }) return;
+		if (tryTupleField(left, out var field))
+		{
+			if (conditionIsTrue == (kind == Token.Kind.IsEqualOperator)) state.markNil(field);
+			return;
+		}
+		if (left is not Name name ||
 			!isTakeTrackedBinding(name.define, out var binding) || binding.getTypeName()?.hasQuestionMark() != true) return;
 	if (conditionIsTrue == (kind == Token.Kind.IsEqualOperator)) state.markNil(binding);
 	}
@@ -429,6 +478,12 @@ public class TakeAction : KeyAction
 			case TakeAction takeAction:
 			{
 				var target = unwrapParentheses(takeAction.node);
+				if (tryTupleField(target, out var field))
+				{
+					analyzeExpr(target, invalidated);
+					invalidated.Add(field);
+					break;
+				}
 				if (target is Name targetName &&
 					targetName is not TypeName &&
 					isTakeTrackedBinding(targetName.define, out var trackedDef))
@@ -437,6 +492,7 @@ public class TakeAction : KeyAction
 					{
 						throw new Compiler.Error($"Cannot use `{targetName.token.toText()}` after ownership was transferred with `take`: {targetName.token.toError()}");
 					}
+					checkTupleFields(trackedDef, invalidated);
 					invalidated.Add(trackedDef);
 				}
 				else
@@ -453,6 +509,12 @@ public class TakeAction : KeyAction
 			case FreeAction freeAction:
 			{
 				var target = unwrapParentheses(freeAction.node);
+				if (tryTupleField(target, out var field))
+				{
+					analyzeExpr(target, invalidated);
+					invalidated.Add(field);
+					break;
+				}
 				if (target is Name targetName &&
 					targetName is not TypeName &&
 					isTakeTrackedBinding(targetName.define, out var trackedDef))
@@ -461,6 +523,7 @@ public class TakeAction : KeyAction
 					{
 						throw new Compiler.Error($"Cannot use `{targetName.token.toText()}` after ownership was transferred or freed: {targetName.token.toError()}");
 					}
+					checkTupleFields(trackedDef, invalidated);
 					invalidated.Add(trackedDef);
 				}
 				else
@@ -483,11 +546,22 @@ public class TakeAction : KeyAction
 				{
 					analyzeExpr(binOp.nodeB, invalidated);
 					var lhs = unwrapParentheses(binOp.nodeA);
-					if (lhs is Name lhsName &&
+					if (tryTupleField(lhs, out var field) && lhs is DotOperator fieldAccess)
+					{
+						analyzeExpr(fieldAccess.nodeA, invalidated);
+						if (!invalidated.isHandled(field))
+							throw new Compiler.Error($"Handle `out` field `{field.field.nameToken.toText()}` before replacing it: {binOp.token.toError()}");
+						invalidated.Remove(field);
+						if (unwrapParentheses(binOp.nodeB) is Literal { token.kind: Token.Kind.NoneLiteral }) invalidated.markNil(field);
+					}
+					else if (lhs is Name lhsName &&
 						lhsName is not TypeName &&
 						isTakeTrackedBinding(lhsName.define, out var lhsTrackedDef))
 					{
+						if (tupleType(lhsTrackedDef) != null && !invalidated.isHandled(lhsTrackedDef))
+							throw new Compiler.Error($"Take or free tuple `{lhsName.token.toText()}` before replacing it: {binOp.token.toError()}");
 						invalidated.Remove(lhsTrackedDef);
+						foreach (var member in tupleOutFields(lhsTrackedDef)) invalidated.Remove((lhsTrackedDef, member));
 					}
 					else
 					{
@@ -502,6 +576,8 @@ public class TakeAction : KeyAction
 				break;
 
 			case DotOperator dotOp:
+				if (tryTupleField(dotOp, out var readField) && invalidated.Contains(readField))
+					throw new Compiler.Error($"Cannot use `out` field `{readField.field.nameToken.toText()}` after ownership was transferred or freed: {dotOp.token.toError()}");
 				if (!dotOp.nodeA.isTypeName())
 				{
 					analyzeExpr(dotOp.nodeA, invalidated);

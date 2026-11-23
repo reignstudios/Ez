@@ -1,0 +1,15 @@
+object Item { init() { } }
+
+tuple Bundle
+{
+	out me.item Item?
+	init(in item Item?) { me.item = take item }
+}
+
+func check(flag Bool)
+{
+	var bundle = Bundle(Item())
+	if flag { free bundle.item }
+}
+
+func main() { check(false) }

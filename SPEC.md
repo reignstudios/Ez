@@ -208,7 +208,7 @@
 - **`free <target>`**:
 	- Explicitly runs the destructor and releases heap memory.
 	- On stack bindings, valid only on `out` locals or `in` parameters (for `object`/`tuple` types), **or** any `entity` reference.
-	- When used on a `tuple`, destroys all owning (`var` and remaining `out`) fields and invalidates the local `tuple` binding at compile time.
+	- Tuple destruction releases owned `var` fields. Owning tuple locals and `in` parameters must have their `out` fields taken, freed, or proven nil before scope cleanup or before the tuple is taken or freed. A `var` tuple is destroyed automatically at scope exit.
 
 - **`free { ... }`**:
 	- Defines a scope where embedded `free <target>` calls will be deferred to the end it's scope.

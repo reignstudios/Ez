@@ -1,0 +1,14 @@
+object Item { init() { } }
+
+tuple Bundle
+{
+	out me.item Item?
+	init(in item Item?) { me.item = take item }
+}
+
+func move(in bundle Bundle) out Bundle
+{
+	return take bundle
+}
+
+func main() { }

@@ -63,6 +63,14 @@ tuple PairTuple
 	}
 }
 
+object CleanupItem { init() { } }
+
+tuple CleanupTuple
+{
+	var me.item CleanupItem
+	init() { me.item = CleanupItem() }
+}
+
 func mutatePiece(hp HeaderPiece, delta Int) ref HeaderPiece
 {
 	hp.bump(delta)
@@ -76,8 +84,12 @@ func inspectTuple(pt PairTuple) Int
 
 func forwardTuple(in pt PairTuple) out PairTuple
 {
-	pt.count = pt.count + 10
-	return take pt
+	var count = pt.count + 10
+	ref view = pt.view
+	out left = take pt.left
+	out right = take pt.right
+	free pt
+	return PairTuple(count, take left, take right, view)
 }
 
 func main()
@@ -107,7 +119,8 @@ func main()
 	out t1 = PairTuple(10, Tag(20), Tag(30), pkt.header)
 	if inspectTuple(t1) != 68 { C.Lib.exit(10) }
 
-	out t2 = forwardTuple(take t1)
+	out t2 = forwardTuple(PairTuple(t1.count, take t1.left, take t1.right, t1.view))
+	free t1
 	if inspectTuple(t2) != 78 { C.Lib.exit(11) }
 
 	out t3 = copy t2
@@ -116,6 +129,18 @@ func main()
 	if t2.left.code != 20 { C.Lib.exit(12) }
 	if pkt.header.id != 18 { C.Lib.exit(13) }
 
+	free t2.left
+	free t2.right
+	free t3.left
+	free t3.right
 	free t2
 	free t3
+	free {
+		var cleanup = CleanupTuple()
+		var scoped = PairTuple(0, Tag(1), nil, pkt.header)
+		free scoped.left
+		if scoped.right != nil { free scoped.right }
+	}
+	var recycled = CleanupItem()
+	if recycled.genID != 1 { C.Lib.exit(14) }
 }

@@ -1835,15 +1835,20 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			var type = this.resolveActiveTypeName(local.getTypeName())!;
 			var typeDef = type.getTypeDefine()!;
 			var actualType = typeDef.getTypeDefine() ?? typeDef;
-		if (actualType.keyToken.kind != Token.Kind.ObjectKeyword || actualType.hasAttribute<ExternAttribute>() || actualType.freeFuncDefine is not FuncDefine destructor)
+			var tuple = actualType.keyToken.kind == Token.Kind.TupleKeyword;
+			if ((!tuple && actualType.keyToken.kind != Token.Kind.ObjectKeyword) || actualType.hasAttribute<ExternAttribute>() || actualType.freeFuncDefine is not FuncDefine destructor)
 				continue;
 			writer.WriteLine();
 			writeTabs(writer, tabCount);
-			writer.Write("if (");
-			this.writeLocalName(writer, local);
-			writer.Write(" != 0) ");
+			if (!tuple)
+			{
+				writer.Write("if (");
+				this.writeLocalName(writer, local);
+				writer.Write(" != 0) ");
+			}
 			this.writeSpecializedFuncName(writer, destructor, type);
 			writer.Write('(');
+			if (tuple) writer.Write('&');
 			this.writeLocalName(writer, local);
 			writer.Write(");");
 		}

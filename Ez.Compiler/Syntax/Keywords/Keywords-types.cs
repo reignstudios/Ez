@@ -239,7 +239,7 @@ public class TypeDefine : KeyDefine
 		if (this.ownModule == null) return; // TODO: Throw error?
 		if (this.definition is not CodeScope codeDef) return; // TODO: Throw error?
 
-		freeFuncDefine = this.injectDestructor(codeDef, _free_NameToken);
+		freeFuncDefine = this.injectDestructor(codeDef, this.keyToken.kind == Token.Kind.TupleKeyword ? _destroy_NameToken : _free_NameToken);
 		if (!this.isHeapType() || this.hasAttribute<ExternAttribute>()) return;
 		destroyFuncDefine = this.injectDestructor(codeDef, _destroy_NameToken);
 		var pointerMarks = new TypeMarks(null, [new TypeMark(Token.MultiplyOperator, null)]);
@@ -367,7 +367,7 @@ public class TypeDefine : KeyDefine
 				foreach (var varDef in currentCodeDef.varDefines)
 				{
 					if (!varDef.isMember()) continue; // Skip globals.
-					if (varDef.isRef()) continue; // Skip non-owning `ref` fields (e.g. on `tuple`).
+					if (varDef.isRef() || varDef.isOut()) continue;
 
 					if (varDef.isUnowned())
 					{
