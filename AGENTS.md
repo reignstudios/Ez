@@ -3,7 +3,7 @@
 
 # Rules
 - During development, use `Ez.Tests\Run-Pass.bat <TestName>` or `Ez.Tests\Run-Fail.bat <TestName>` to quickly verify individual Pass or Fail tests.
-- Run `Ez.Tests\Run-All.bat` (or `Ez.Tests\Run.bat`) once at the end of a task to verify all Pass and Fail tests succeed before finishing.
+- Run `Ez.Tests\Run-All.bat` once at the end of a task to verify all Pass and Fail tests succeed before finishing.
 
 # Notes
 - The compiler will eventually be re-written in itself, so follow Ez's `camelCase` naming convention for variable and function names.
