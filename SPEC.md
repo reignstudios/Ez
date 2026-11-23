@@ -200,12 +200,12 @@
 
 - **`take <target>`**:
 	- Transfers ownership out of `<target>` into another binding, call, or return.
-	- Valid on `out` locals, `in` parameters, and optional (`?`) strong-owned `object`/`tuple` member fields (`var me.field T?`).
+	- Valid on `out` locals, `in` parameters, and optional (`?`) owning member fields (`var me.field T?`, or `out me.field T?` in a tuple).
 	- Invalidates `in`/`out` locals at compile time with zero runtime overhead, and nulls out (`nil`) optional member fields at runtime.
 
 - **`free <target>`**:
 	- Explicitly runs the destructor and releases heap memory.
-	- On local bindings, valid only on `out` bindings (for `object`/`tuple` types) **or** any `entity` reference.
+	- On stack bindings, valid only on `out` locals or `in` parameters (for `object`/`tuple` types), **or** any `entity` reference.
 	- When used on a `tuple`, destroys all owning (`var` and remaining `out`) fields and invalidates the local `tuple` binding at compile time.
 
 - **`free { ... }`**:
@@ -214,4 +214,3 @@
 	- **NOTE**: Heap types have a header with **Next Pointer** (`next`) and **Generation ID** (`genID`).
 	- When an object is "lost" (by 'drop' or explict `free` call) it is placed on either the `lost`-list (when inside a 'free-scope') or `dead`-list (when outside).
 	- At free-scope end `lost`-list is destructued (Generation IDs incremented) then appened to `dead`-list (available for reuse on next allocation).
-

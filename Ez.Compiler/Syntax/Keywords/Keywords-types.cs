@@ -303,7 +303,7 @@ public class TypeDefine : KeyDefine
 						continue;
 					}
 
-					if (actualVarTypeDef.isHeapType())
+					if (actualVarTypeDef.isHeapType() && !actualVarTypeDef.hasAttribute<ExternAttribute>())
 					{
 						// Ez: `<rootExpr>.member._free()`
 						var memberFreeCall = new Call(

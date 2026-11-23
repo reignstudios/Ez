@@ -193,10 +193,10 @@ func main()
 	# `copy` on nil optional object returns nil
 	out copyOfNil = copy root.left
 	if copyOfNil != nil { C.Lib.exit(20) }
+	free copyOfNil
 
 	free detachedLeft
 	free root
-	free sharedPeer
 
 	# 4. Derived object `copy` copies both base and derived owned members
 	var d1 = DerivedItem(5, 50, 500)
@@ -210,7 +210,6 @@ func main()
 	if d2.baseVal != 6 { C.Lib.exit(24) }
 	if d2.tag.code != 60 { C.Lib.exit(25) }
 	if d2.extraVal != 600 { C.Lib.exit(26) }
-	free d1
 	free d2
 
 	# 5. Value type `copy` (enum, struct, indirect ref struct, nested struct)
@@ -240,9 +239,6 @@ func main()
 	box2.value.code = 456
 	if box1.value.code != 123 { C.Lib.exit(34) }
 	if box2.value.code != 456 { C.Lib.exit(35) }
-	free box1.value
-	free box1
-	free box2.value
 	free box2
 
 	var slot = OptionalSlot<Tag>(Tag(321))
@@ -251,7 +247,6 @@ func main()
 	if extracted == nil { C.Lib.exit(37) }
 	if extracted.code != 321 { C.Lib.exit(38) }
 	free extracted
-	free slot
 
 	# 7. Early-return `take` and re-assignment restoring invalidated `out` local
 	out keptEarly = earlyOrReassign(Tag(707), true)

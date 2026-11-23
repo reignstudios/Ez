@@ -55,10 +55,9 @@ public class FreeAction : KeyAction
 		{
 			if (actualTypeDef.isOwningModifierAllowed())
 			{
-				var isOwningLocal = targetData.isOut() || targetData.isIn() || targetData.isVar();
-				if (!isOwningLocal)
+				if (!targetData.isOut() && !targetData.isIn())
 				{
-					throw new Compiler.Error($"`free` on a local `{actualTypeDef.keyToken.toText()}` binding requires an owning binding, not `ref`: {this.keyToken.toError()}");
+					throw new Compiler.Error($"`free` on a local `{actualTypeDef.keyToken.toText()}` binding is only valid on `out` locals or `in` parameters (not `{targetData.keyToken.toText()}`): {this.keyToken.toError()}");
 				}
 			}
 		}

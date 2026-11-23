@@ -34,7 +34,4 @@ func main()
 
 	var p = b2.unwrap()
 	if (p.first + p.second) != 42 { C.Lib.exit(2) }
-
-	free b1
-	free b2
 }

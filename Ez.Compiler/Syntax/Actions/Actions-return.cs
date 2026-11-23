@@ -3,6 +3,7 @@
 public class ReturnAction : KeyAction
 {
 	public Node? result;
+	internal VarDefine[]? scopeExitFrees;
 
 	public ReturnAction(
 		Module? ownModule,

@@ -560,6 +560,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			{
 				this.writeScopeNodes(writer, scope, context, tabCount);
 			}
+			if (scope is CodeScope codeScope)
+				this.writeScopeExitFrees(writer, codeScope.scopeExitFrees, tabCount + 1);
 
 			writer.WriteLine();
 			writeTabs(writer, tabCount);
@@ -1035,8 +1037,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			if (varDef.ownDefine is FuncDefine)
 			{
-				writer.Write('_');
-				this.writeToken(writer, varDef.nameToken);
+				this.writeLocalName(writer, varDef);
 			}
 			else
 			{
@@ -1048,6 +1049,16 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			this.writeAssignment(writer, varDef.assignment, varDef, context);
 		}
+		else if (varDef.hasScopeExitCleanup && this.isScopeExitObject(varTypeName))
+		{
+			writer.Write(" = 0");
+		}
+	}
+
+	private bool isScopeExitObject(TypeName type)
+	{
+		var typeDef = this.resolveActiveTypeName(type)?.getTypeDefine();
+		return (typeDef?.getTypeDefine() ?? typeDef)?.keyToken.kind == Token.Kind.ObjectKeyword;
 	}
 
 	public override void writeParamDefine(StreamWriter writer, ParamDefine parameter)
@@ -1119,8 +1130,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			}
 			else if (!nameVarDefine.isGlobal())
 			{
-				writer.Write('_');
-				this.writeToken(writer, name.define.nameToken);
+				this.writeLocalName(writer, nameVarDefine);
 			}
 			else
 			{
@@ -1259,8 +1269,15 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		if (call.funcDefine == null) throw new Compiler.Error($"Call has no function definition.");
 
 		var callGenericContext = this.resolveActiveTypeName(call.getGenericContextTypeName());
+		this.writeSpecializedFuncName(writer, call.funcDefine, callGenericContext);
+		writer.Write('(');
 
-		if (call.funcDefine.ownDefine is TypeDefine calleeOwnerTypeDef &&
+		this.writeCallArguments(writer, call, call.funcDefine, callGenericContext, context);
+	}
+
+	private void writeSpecializedFuncName(StreamWriter writer, FuncDefine funcDef, TypeName? callGenericContext)
+	{
+		if (funcDef.ownDefine is TypeDefine calleeOwnerTypeDef &&
 			calleeOwnerTypeDef.isGeneric() &&
 			callGenericContext != null &&
 			callGenericContext.genericArgs != null)
@@ -1284,36 +1301,38 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			this.activeGenericTypeDefine = calleeOwnerTypeDef;
 			this.activeGenerics = calleeGenerics;
 
-			this.writeCallFuncName(writer, call.funcDefine);
+			this.writeCallFuncName(writer, funcDef);
 
 			this.activeGenericTypeDefine = prevTypeDef;
 			this.activeGenerics = prevGenerics;
 		}
 		else
 		{
-			this.writeCallFuncName(writer, call.funcDefine);
+			this.writeCallFuncName(writer, funcDef);
 		}
-		writer.Write('(');
+	}
 
+	private void writeCallArguments(StreamWriter writer, Call call, FuncDefine funcDef, TypeName? callGenericContext, DefineContext context)
+	{
 		// Me argument.
 		var meNode = call.node.findMeNode();
 		if (meNode != null)
 		{
-			this.writeMeArgument(writer, meNode, call.funcDefine);
+			this.writeMeArgument(writer, meNode, funcDef);
 		}
 
 		// Func arguments.
 		if (call.arguments != null)
 		{
-			if (call.funcDefine.parameters == null) throw new Compiler.Error($"Call's arguments do not match Functions - {call.openToken.toError()}");
-			if (call.funcDefine.parameters.Length != call.arguments.Length) throw new Compiler.Error($"Call's arguments do not match Functions - {call.openToken.toError()}");
+			if (funcDef.parameters == null) throw new Compiler.Error($"Call's arguments do not match Functions - {call.openToken.toError()}");
+			if (funcDef.parameters.Length != call.arguments.Length) throw new Compiler.Error($"Call's arguments do not match Functions - {call.openToken.toError()}");
 
 			for (int i = 0; i < call.arguments.Length; ++i)
 			{
 				if (i != 0 || meNode != null) writer.Write(", ");
 
 				var argument = call.arguments[i];
-				var parameter = call.funcDefine.parameters[i];
+				var parameter = funcDef.parameters[i];
 				var paramTypeName = this.resolveActiveTypeName(parameter.getTypeName()?.substituteGenerics(callGenericContext));
 
 				if (paramTypeName!.define == Compiler.literalType_C_Void && paramTypeName!.typeMarks == null)
@@ -1725,18 +1744,82 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		this.writeScope(writer, allAction.definition, DefineContext.Function, tabCount);
 	}
 
-	public override void writeBreakAction(StreamWriter writer, BreakAction returnAction, int tabCount)
+	private void writeLocalName(StreamWriter writer, VarDefine local)
 	{
+		// An exit can clean up both a local and an outer binding it shadows.
+		if (local.hasScopeExitCleanup) writer.Write($"ez_local_{local.nameToken.last}_");
+		else writer.Write('_');
+		this.writeToken(writer, local.nameToken);
+	}
+
+	private void writeScopeExitFrees(StreamWriter writer, VarDefine[]? frees, int tabCount)
+	{
+		foreach (var local in frees ?? [])
+		{
+			var type = this.resolveActiveTypeName(local.getTypeName())!;
+			var typeDef = type.getTypeDefine()!;
+			var actualType = typeDef.getTypeDefine() ?? typeDef;
+		if (actualType.keyToken.kind != Token.Kind.ObjectKeyword || actualType.hasAttribute<ExternAttribute>() || actualType.freeFuncDefine is not FuncDefine destructor)
+				continue;
+			writer.WriteLine();
+			writeTabs(writer, tabCount);
+			writer.Write("if (");
+			this.writeLocalName(writer, local);
+			writer.Write(" != 0) ");
+			this.writeSpecializedFuncName(writer, destructor, type);
+			writer.Write('(');
+			this.writeLocalName(writer, local);
+			writer.Write(");");
+		}
+	}
+
+	public override void writeBreakAction(StreamWriter writer, BreakAction breakAction, int tabCount)
+	{
+		if (breakAction.scopeExitFrees is { Length: > 0 })
+		{
+			this.writeScopeExitFrees(writer, breakAction.scopeExitFrees, tabCount);
+			writer.WriteLine();
+			writeTabs(writer, tabCount);
+		}
 		writer.Write("break");
 	}
 
 	public override void writeReturnAction(StreamWriter writer, ReturnAction returnAction, int tabCount)
 	{
+		if (returnAction.scopeExitFrees is { Length: > 0 })
+		{
+			writer.Write('{');
+			if (returnAction.result != null && returnAction.ownDefine is FuncDefine funcDef)
+			{
+				var type = this.resolveActiveTypeName(funcDef.getTypeName())!;
+				writer.WriteLine();
+				writeTabs(writer, tabCount + 1);
+				this.writeTypeName(writer, type, DefineContext.Member);
+				if (funcDef.returnDefine?.isIndirectRef(type) == true) writer.Write('*');
+				writer.Write(" ez_return_value = ");
+				this.writeReturnResult(writer, returnAction);
+				writer.Write(';');
+			}
+			this.writeScopeExitFrees(writer, returnAction.scopeExitFrees, tabCount + 1);
+			writer.WriteLine();
+			writeTabs(writer, tabCount + 1);
+			writer.WriteLine(returnAction.result == null ? "return;" : "return ez_return_value;");
+			writeTabs(writer, tabCount);
+			writer.Write('}');
+			return;
+		}
 		writer.Write("return");
-
 		if (returnAction.result != null)
 		{
 			writer.Write(' ');
+			this.writeReturnResult(writer, returnAction);
+		}
+	}
+
+	private void writeReturnResult(StreamWriter writer, ReturnAction returnAction)
+	{
+		if (returnAction.result != null)
+		{
 
 			if (returnAction.ownDefine is FuncDefine retFuncDef)
 			{

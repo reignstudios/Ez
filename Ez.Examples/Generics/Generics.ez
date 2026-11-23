@@ -9,7 +9,7 @@ object Box<T>
 	}
 }
 
-struct Data<I,T>
+tuple Pack<I,T>
 {
 	var me.index I
 	var me.value T
@@ -29,12 +29,12 @@ func main()
 	IO.write("%i\n", intBox.value)
 	IO.write("%s\n", textBox.value)
 	
-	var numData = Data<Int,Num>(0, 456.7)
-	var textData = Data<Int,Integer>(1, 1337)
+	var numData = Pack<Int,Num>(0, 456.7)
+	var textData = Pack<Int,Text>(1, "XYZ")
 	
 	IO.write("%i: ", numData.index)
 	IO.write("%f\n", numData.value)
 	
 	IO.write("%i: ", textData.index)
-	IO.write("%i\n", textData.value)
+	IO.write("%s\n", textData.value)
 }

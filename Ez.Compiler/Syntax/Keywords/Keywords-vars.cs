@@ -186,6 +186,7 @@ public abstract class DataDefine : NamedDefine
 
 public class VarDefine : DataDefine
 {
+	internal bool hasScopeExitCleanup;
 	internal bool isCompilerGenerated;
 	private bool isResolvingDefAssignment;
 

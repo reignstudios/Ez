@@ -49,6 +49,7 @@ public class CodeScope : Scope
 	public FuncDefine[]? funcDefines; // [!]
 	public VarDefine[]? varDefines; // [!]
 	public UseDefine[]? useDefines; // [!]
+	internal VarDefine[]? scopeExitFrees;
 
 	public CodeScope() : base()
 	{ }

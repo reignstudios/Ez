@@ -1,0 +1,43 @@
+object ExitValue
+{
+	var me.value Int
+
+	init(value Int)
+	{
+		me.value = value
+	}
+}
+
+func readAtExit(early Bool) Int
+{
+	var outer = ExitValue(42)
+	if early
+	{
+		var inner = ExitValue(41)
+		return inner.value + 1
+	}
+	for
+	{
+		var inner = ExitValue(0)
+		if inner.value == 0 { break }
+	}
+	if !early
+	{
+		var inner = ExitValue(1)
+		outer.value = outer.value + inner.value
+	}
+	return outer.value
+}
+
+func consumeBothPaths(in value ExitValue, early Bool)
+{
+	if early { free value }
+	else { free value }
+}
+
+func main()
+{
+	if readAtExit(true) != 42 { C.Lib.exit(1) }
+	if readAtExit(false) != 43 { C.Lib.exit(2) }
+	consumeBothPaths(ExitValue(0), true)
+}

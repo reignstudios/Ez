@@ -1,0 +1,13 @@
+object Item
+{
+	init() { }
+}
+
+func main()
+{
+	for
+	{
+		out item = Item()
+		break
+	}
+}

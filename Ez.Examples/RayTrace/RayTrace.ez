@@ -101,7 +101,7 @@ struct Ray
 	func me.trace(scene Scene, depth Integer) Vector
 	{
 		var nearest Number = C.Floats.dbl_max
-		var sphere Sphere? = nil
+		ref sphere Sphere? = nil
 		
 		# Search for nearest intersection.
 		var si Integer = 0
@@ -109,7 +109,7 @@ struct Ray
 		#for s = scene.spheres.items()
 		{
 			#if si >= scene.sphereCount { break }
-			var s Sphere = scene.spheres[si]
+			ref s Sphere = scene.spheres[si]
 			si = si + 1
 			
 			#var dis Number = C.Floats.dbl_max
@@ -145,7 +145,7 @@ struct Ray
 		#for light = scene.lights.items()
 		{
 			#if li >= scene.lightCount { break }
-			var light Light = scene.lights[li]
+			ref light Light = scene.lights[li]
 			li = li + 1
 			
 			var ray = Ray(
@@ -159,7 +159,7 @@ struct Ray
 			#for s = scene.spheres.items()
 			{
 				#if si >= scene.sphereCount { break }
-				var s Sphere = scene.spheres[si]
+				ref s Sphere = scene.spheres[si]
 				si = si + 1
 				
 				if ray.intersect(s)

@@ -2,6 +2,8 @@
 
 public class BreakAction : KeyAction
 {
+	internal VarDefine[]? scopeExitFrees;
+
 	public BreakAction(
 		Module? ownModule,
 		KeyDefine? ownDefine,

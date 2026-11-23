@@ -68,7 +68,4 @@ func main()
 	if readFooA(z) != 35 { C.Lib.exit(6) }
 	if (z + 7) != 42 { C.Lib.exit(7) }
 
-	free x
-	free y
-	free z
 }

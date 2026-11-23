@@ -61,7 +61,7 @@ func movePoint(ref pt Point, dx Int, dy Int) ref Point
 func relabelNode(in item NodeItem, nextValue Int) out NodeItem
 {
 	item.value = nextValue
-	return item
+	return take item
 }
 
 func healAspect(h Health, amount Int) ref Health
@@ -136,5 +136,4 @@ func main()
 	if pt.x != 27 { C.Lib.exit(15) }
 
 	free first
-	free second
 }

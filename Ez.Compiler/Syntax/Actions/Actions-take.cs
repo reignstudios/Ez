@@ -1,5 +1,7 @@
 namespace Ez;
 
+using System.Collections.Generic;
+
 public class TakeAction : KeyAction
 {
 	public Node node;
@@ -55,9 +57,10 @@ public class TakeAction : KeyAction
 			memberName.define is VarDefine memberVar &&
 			memberVar.isMember())
 		{
-			if (!memberVar.isVar())
+			if (!memberVar.isVar() && !(memberVar.isOut() && memberVar.ownDefine is TypeDefine owner &&
+				owner.keyToken.kind == Token.Kind.TupleKeyword))
 			{
-				throw new Compiler.Error($"`take` on a member field requires an owning `var` field: {this.keyToken.toError()}");
+				throw new Compiler.Error($"`take` on a member field requires an owning `var` field or an `out` tuple field: {this.keyToken.toError()}");
 			}
 
 			var fieldTypeName = this.node.getTypeName();
@@ -147,16 +150,90 @@ public class TakeAction : KeyAction
 	{
 		if (funcDef.definition is not CodeScope codeScope) return;
 
-		var invalidated = new System.Collections.Generic.HashSet<DataDefine>();
-		analyzeScope(codeScope, invalidated, null);
+		var invalidated = new OwnershipState();
+		var frame = new ExitFrame(null, false);
+		foreach (var param in funcDef.parameters ?? [])
+			if (param.isIn()) frame.bindings.Add(param);
+		analyzeScope(codeScope, invalidated, null, frame);
+	}
+
+	private sealed class OwnershipState
+	{
+		private readonly HashSet<DataDefine> maybeConsumed = new();
+		private readonly HashSet<DataDefine> definitelyHandled = new();
+
+		public OwnershipState() { }
+		public OwnershipState(OwnershipState other)
+		{
+			maybeConsumed.UnionWith(other.maybeConsumed);
+			definitelyHandled.UnionWith(other.definitelyHandled);
+		}
+		public bool Contains(DataDefine binding) => maybeConsumed.Contains(binding);
+		public bool isHandled(DataDefine binding) => definitelyHandled.Contains(binding);
+		public void markNil(DataDefine binding) => definitelyHandled.Add(binding);
+		public void Add(DataDefine binding) { maybeConsumed.Add(binding); definitelyHandled.Add(binding); }
+		public void Remove(DataDefine binding) { maybeConsumed.Remove(binding); definitelyHandled.Remove(binding); }
+		public bool IsSubsetOf(OwnershipState other) => maybeConsumed.IsSubsetOf(other.maybeConsumed);
+		public void merge(OwnershipState other)
+		{
+			maybeConsumed.UnionWith(other.maybeConsumed);
+			definitelyHandled.IntersectWith(other.definitelyHandled);
+		}
+		public void replace(OwnershipState other)
+		{
+			maybeConsumed.Clear();
+			definitelyHandled.Clear();
+			maybeConsumed.UnionWith(other.maybeConsumed);
+			definitelyHandled.UnionWith(other.definitelyHandled);
+		}
+	}
+
+	private sealed class ExitFrame(ExitFrame? outerFrame, bool isLoop)
+	{
+		private readonly ExitFrame? parent = outerFrame;
+		private readonly bool loop = isLoop;
+		public readonly List<DataDefine> bindings = new();
+
+		public VarDefine[] collect(OwnershipState state, bool unwind, bool stopAtLoop)
+		{
+			var frees = new List<VarDefine>();
+			for (ExitFrame? frame = this; frame != null; frame = frame.parent)
+			{
+				for (var i = frame.bindings.Count - 1; i >= 0; --i)
+				{
+					var binding = frame.bindings[i];
+					if (isTakeTrackedBinding(binding, out _) && !state.isHandled(binding))
+						throw new Compiler.Error($"Unhandled `{binding.keyToken.toText()}` binding `{binding.nameToken.toText()}` at scope exit; use `take` or `free`: {binding.nameToken.toError()}");
+					if (binding is VarDefine local && local.isVar() && local.getTypeName() is TypeName type &&
+						!type.isUnowned() && !type.hasPointerMarks() && type.getTypeDefine() is TypeDefine typeDef)
+					{
+						var actualType = typeDef.getTypeDefine() ?? typeDef;
+						if (actualType is GenericDefine || (actualType.keyToken.kind == Token.Kind.ObjectKeyword && !actualType.hasAttribute<ExternAttribute>()))
+						{
+							local.hasScopeExitCleanup = true;
+							frees.Add(local);
+							if (actualType.freeFuncDefine is FuncDefine destructor)
+							{
+								local.ownModule?.addUsedFuncDefine(destructor);
+								if (destructor.ownModule != local.ownModule) destructor.isUsedByOtherModules = true;
+							}
+						}
+					}
+				}
+				if (!unwind || (stopAtLoop && frame.loop)) break;
+			}
+			return frees.ToArray();
+		}
 	}
 
 	private static bool analyzeScope(
 		CodeScope scope,
-		System.Collections.Generic.HashSet<DataDefine> invalidated,
-		System.Collections.Generic.List<System.Collections.Generic.HashSet<DataDefine>>? loopBreakStates
+		OwnershipState invalidated,
+		List<OwnershipState>? loopBreakStates,
+		ExitFrame frame
 	)
 	{
+		scope.scopeExitFrees = null;
 		var nodes = scope.nodes;
 		for (int i = 0; i < nodes.Length; ++i)
 		{
@@ -168,31 +245,38 @@ public class TakeAction : KeyAction
 				{
 					analyzeExpr(returnAction.result, invalidated);
 				}
+				returnAction.scopeExitFrees = frame.collect(invalidated, true, false);
 				return false;
 			}
 
-			if (node is BreakAction)
+			if (node is BreakAction breakAction)
 			{
-				loopBreakStates?.Add(new System.Collections.Generic.HashSet<DataDefine>(invalidated));
+				breakAction.scopeExitFrees = frame.collect(invalidated, true, true);
+				loopBreakStates?.Add(new OwnershipState(invalidated));
 				return false;
 			}
 
 			if (node is IfAction ifAction)
 			{
-				var condState = new System.Collections.Generic.HashSet<DataDefine>(invalidated);
+				var condState = new OwnershipState(invalidated);
 				if (ifAction.condition != null)
 				{
 					analyzeExpr(ifAction.condition, condState);
 				}
 
-				var mergedFallthrough = new System.Collections.Generic.HashSet<DataDefine>();
-				var anyFallthrough = false;
-
-				var ifBranchState = new System.Collections.Generic.HashSet<DataDefine>(condState);
-				if (analyzeScope(ifAction.definition, ifBranchState, loopBreakStates))
+				OwnershipState? mergedFallthrough = null;
+				void mergeFallthrough(OwnershipState state)
 				{
-					mergedFallthrough.UnionWith(ifBranchState);
-					anyFallthrough = true;
+					if (mergedFallthrough == null) mergedFallthrough = state;
+					else mergedFallthrough.merge(state);
+				}
+
+				var ifBranchState = new OwnershipState(condState);
+				refineNilCondition(ifAction.condition, ifBranchState, true);
+				refineNilCondition(ifAction.condition, condState, false);
+				if (analyzeScope(ifAction.definition, ifBranchState, loopBreakStates, new ExitFrame(frame, false)))
+				{
+					mergeFallthrough(ifBranchState);
 				}
 
 				var hasUnconditionalElse = false;
@@ -208,39 +292,39 @@ public class TakeAction : KeyAction
 						hasUnconditionalElse = true;
 					}
 
-					var elseBranchState = new System.Collections.Generic.HashSet<DataDefine>(condState);
-					if (analyzeScope(elseAction.definition, elseBranchState, loopBreakStates))
+					var elseBranchState = new OwnershipState(condState);
+					refineNilCondition(elseAction.condition, elseBranchState, true);
+					refineNilCondition(elseAction.condition, condState, false);
+					if (analyzeScope(elseAction.definition, elseBranchState, loopBreakStates, new ExitFrame(frame, false)))
 					{
-						mergedFallthrough.UnionWith(elseBranchState);
-						anyFallthrough = true;
+						mergeFallthrough(elseBranchState);
 					}
 				}
 
 				if (!hasUnconditionalElse)
 				{
-					mergedFallthrough.UnionWith(condState);
-					anyFallthrough = true;
+					mergeFallthrough(condState);
 				}
 
-				if (!anyFallthrough)
+				if (mergedFallthrough == null)
 				{
 					return false;
 				}
 
-				invalidated.Clear();
-				invalidated.UnionWith(mergedFallthrough);
+				invalidated.replace(mergedFallthrough);
 				continue;
 			}
 
 			if (node is ForAction forAction)
 			{
-				analyzeLoop(forAction.condition, forAction.definition, invalidated);
+				if (!analyzeLoop(forAction.condition, forAction.definition, invalidated, frame, forAction.condition != null))
+					return false;
 				continue;
 			}
 
 			if (node is AllAction allAction)
 			{
-				analyzeLoop(null, allAction.definition, invalidated);
+				analyzeLoop(null, allAction.definition, invalidated, frame, true);
 				continue;
 			}
 
@@ -251,6 +335,8 @@ public class TakeAction : KeyAction
 					analyzeExpr(varDefine.assignment.node, invalidated);
 				}
 				invalidated.Remove(varDefine);
+				if (varDefine.isLocal() && varDefine.meToken == null && varDefine.nameToken.kind != Token.Kind.MeKeyword)
+					frame.bindings.Add(varDefine);
 				continue;
 			}
 
@@ -262,48 +348,71 @@ public class TakeAction : KeyAction
 			analyzeExpr(node, invalidated);
 		}
 
+		scope.scopeExitFrees = frame.collect(invalidated, false, false);
+		foreach (var binding in frame.bindings) invalidated.Remove(binding);
 		return true;
 	}
 
-	private static void analyzeLoop(
+	private static void refineNilCondition(Node? condition, OwnershipState state, bool conditionIsTrue)
+	{
+		if (condition == null || unwrapParentheses(condition) is not BinaryOperator comparison) return;
+		var kind = comparison.token.kind;
+	if (kind != Token.Kind.IsEqualOperator && kind != Token.Kind.NotEqualOperator) return;
+		var left = unwrapParentheses(comparison.nodeA);
+		var right = unwrapParentheses(comparison.nodeB);
+		if (left is Literal { token.kind: Token.Kind.NoneLiteral }) (left, right) = (right, left);
+		if (right is not Literal { token.kind: Token.Kind.NoneLiteral } || left is not Name name ||
+			!isTakeTrackedBinding(name.define, out var binding) || binding.getTypeName()?.hasQuestionMark() != true) return;
+	if (conditionIsTrue == (kind == Token.Kind.IsEqualOperator)) state.markNil(binding);
+	}
+
+	private static bool analyzeLoop(
 		Node? condition,
 		CodeScope bodyScope,
-		System.Collections.Generic.HashSet<DataDefine> invalidated
+		OwnershipState invalidated,
+		ExitFrame parent,
+		bool canSkipBody
 	)
 	{
-		var entryState = new System.Collections.Generic.HashSet<DataDefine>(invalidated);
+		var entryState = new OwnershipState(invalidated);
 		if (condition != null)
 		{
 			analyzeExpr(condition, invalidated);
 		}
 
-		var breakStates = new System.Collections.Generic.List<System.Collections.Generic.HashSet<DataDefine>>();
-		var bodyState = new System.Collections.Generic.HashSet<DataDefine>(invalidated);
-		var bodyFallsThrough = analyzeScope(bodyScope, bodyState, breakStates);
+		var breakStates = new List<OwnershipState>();
+		var bodyState = new OwnershipState(invalidated);
+		var bodyFallsThrough = analyzeScope(bodyScope, bodyState, breakStates, new ExitFrame(parent, true));
 
 		if (bodyFallsThrough && !bodyState.IsSubsetOf(entryState))
 		{
-			var secondIterState = new System.Collections.Generic.HashSet<DataDefine>(entryState);
-			secondIterState.UnionWith(bodyState);
+			var secondIterState = new OwnershipState(entryState);
+			secondIterState.merge(bodyState);
 			if (condition != null)
 			{
 				analyzeExpr(condition, secondIterState);
 			}
-			analyzeScope(bodyScope, secondIterState, null);
+			analyzeScope(bodyScope, secondIterState, breakStates, new ExitFrame(parent, true));
 		}
 
-		if (bodyFallsThrough)
+		if (!canSkipBody)
 		{
-			invalidated.UnionWith(bodyState);
+			if (breakStates.Count == 0) return false;
+			invalidated.replace(breakStates[0]);
+		}
+		else if (bodyFallsThrough)
+		{
+			invalidated.merge(bodyState);
 		}
 
 		foreach (var breakState in breakStates)
 		{
-			invalidated.UnionWith(breakState);
+			invalidated.merge(breakState);
 		}
+		return true;
 	}
 
-	private static void analyzeExpr(Node expr, System.Collections.Generic.HashSet<DataDefine> invalidated)
+	private static void analyzeExpr(Node expr, OwnershipState invalidated)
 	{
 		switch (expr)
 		{

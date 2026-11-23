@@ -1,0 +1,8 @@
+object Item { }
+
+func consume(in item Item, release Bool)
+{
+	if release { free item }
+}
+
+func main() { }

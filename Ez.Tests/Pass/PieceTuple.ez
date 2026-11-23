@@ -118,5 +118,4 @@ func main()
 
 	free t2
 	free t3
-	free pkt
 }
