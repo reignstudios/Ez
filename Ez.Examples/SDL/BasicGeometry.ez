@@ -25,7 +25,8 @@ struct PositionColorVertex
 	var me.b UInt8
 	var me.a UInt8
 	
-	init(x C.Float, y C.Float, z C.Float, r UInt8, g UInt8, b UInt8) {
+	init(x C.Float, y C.Float, z C.Float, r UInt8, g UInt8, b UInt8)
+	{
 		me.x = x
 		me.y = y
 		me.z = z
@@ -42,7 +43,8 @@ struct ViewPlanes
 	var me.near C.Float # = 20
 	var me.far C.Float # = 60
 	
-	init(near C.Float, far C.Float) {
+	init(near C.Float, far C.Float)
+	{
 		me.near = near
 		me.far = far
 	}
@@ -289,8 +291,8 @@ func setupGeometry(ref context Context) Bool
 	var transferBuffer = SDL.createGPUTransferBuffer(context.device, transferBuffer_info)
 	var transferData = SDL.mapGPUTransferBuffer(context.device, transferBuffer, false)
 	
-	var transferVerts PositionColorVertex* = transferData[0]
-	var transferIndices UInt16* = transferData[vertexBuffer_size]
+	ref transferVerts PositionColorVertex = transferData[0]
+	ref transferIndices UInt16 = transferData[vertexBuffer_size]
 	
 	# Front
 	transferVerts[0] = PositionColorVertex(-1,  1,  1, 255,   0,   0)

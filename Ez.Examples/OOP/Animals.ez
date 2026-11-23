@@ -8,6 +8,13 @@ object Animal
 		me.name = name
 		me.age = age
 	}
+	
+	func me.greet()
+	{
+		IO.print("---")
+		IO.write("Hello, I am %s.\n", me.name)
+		IO.write("I am %.0f years old.\n", me.age)
+	}
 }
 
 object Person Animal
@@ -34,14 +41,17 @@ object President Person
 {
 	var me.rating Int
 	var me.assistant Person!
+	var me.airplane Airplane?
 	
-	init(name Text, age Num, rating Int, assistant Person?)
+	init(name Text, age Num, rating Int, assistant Person?, in viehicle Airplane)
 	{
 		me.name = name
 		me.age = age
 		me.salary = 500
+		
 		me.rating = rating
 		me.assistant = assistant
+		me.airplane = take viehicle
 	}
 	
 	func me.meeting()
@@ -55,14 +65,34 @@ object President Person
 	}
 }
 
+object Airplane
+{
+	var me.kind Text
+	var me.fuel Num
+	var me.speed Num
+	
+	init(kind Text, fuel Num, speed Num)
+	{
+		me.kind = kind
+		me.fuel = fuel
+		me.speed = speed
+	}
+}
+
 func main()
 {
+	var cat = Animal("Mittens", 6)
+	var dog = Animal("Sparky", 12)
+	cat.greet()
+	dog.greet()
+	
 	var bob = Person("Bob", 39, 150.0)
 	var sue = Person("Sue", 27, 60.0)
 	bob.greet()
 	sue.greet()
 	
-	var jim = President("Jim", 78, 99, sue)
+	out jet = Airplane("747", 100, 5000)
+	var jim = President("Jim", 78, 99, sue, take jet)
 	jim.greet()
 	jim.meeting()
 }

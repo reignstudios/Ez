@@ -20,7 +20,7 @@ var fillPipeline SDL.GPUGraphicsPipeline*
 var linePipeline SDL.GPUGraphicsPipeline*
 
 func loadShader(
-	device SDL.GPUDevice*,
+	ref device SDL.GPUDevice,
 	shaderFilename C.Char*,
 	samplerCount UInt32,
 	uniformBufferCount UInt32,
