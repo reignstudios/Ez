@@ -216,8 +216,7 @@ public class CopyAction : KeyAction
 		var actualTypeDef = typeDef.getTypeDefine() ?? typeDef;
 		if (actualTypeDef is GenericDefine) return;
 
-		if (actualTypeDef.keyToken.kind == Token.Kind.ObjectKeyword ||
-			actualTypeDef.keyToken.kind == Token.Kind.TupleKeyword)
+		if (actualTypeDef.isOwningModifierAllowed())
 		{
 			var isOwning = targetBindingKind == Token.Kind.VarKeyword ||
 				targetBindingKind == Token.Kind.OutKeyword ||

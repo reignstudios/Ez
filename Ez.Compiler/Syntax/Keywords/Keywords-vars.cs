@@ -59,18 +59,28 @@ public abstract class DataDefine : NamedDefine
 	public bool isIndirectRef(TypeName? resolvedTypeName = null)
 	{
 		var checkTypeName = resolvedTypeName ?? this.typeName;
-		if (!this.isRef() || checkTypeName == null) return false;
-		if (checkTypeName.hasPointerMarks()) return false;
+		if (checkTypeName == null || checkTypeName.hasPointerMarks()) return false;
 
 		var checkTypeDef = checkTypeName.getTypeDefine() ?? this.typeDefine;
-		if (checkTypeDef != null && checkTypeDef.isPointerWhenPassed()) return false;
+		if (checkTypeDef != null && checkTypeDef.isPointerWhenMember()) return false;
 
-		return true;
+		if (this.isRef()) return true;
+
+		// Default (unmarked) parameters of pass-by-reference value-layout types (`piece`, `tuple`)
+		// are passed as non-owning borrows (`ref`) per SPEC.md.
+		if (this is ParamDefine && !this.hasKeyToken() && checkTypeDef != null && checkTypeDef.isPointerWhenPassed())
+		{
+			return true;
+		}
+
+		return false;
 	}
 
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
 		var baseDepth = (this.typeName != null) ? this.typeName.getPointerDepth(context, depth) : depth;
+		var typeDef = this.typeName?.getTypeDefine() ?? this.typeDefine;
+		if (typeDef != null && typeDef.isPointer(context)) return baseDepth;
 		return baseDepth + (this.isIndirectRef() ? 1 : 0);
 	}
 
@@ -139,25 +149,16 @@ public abstract class DataDefine : NamedDefine
 			throw new Compiler.Error($"Optional `?` mark cannot be combined with raw pointer `*`: {errorToken.toError()}");
 		}
 
-		var isPassByRefType = actualTypeDef.keyToken.kind == Token.Kind.ObjectKeyword ||
-			actualTypeDef.keyToken.kind == Token.Kind.EntityKeyword ||
-			actualTypeDef.keyToken.kind == Token.Kind.AspectKeyword ||
-			actualTypeDef.keyToken.kind == Token.Kind.PieceKeyword ||
-			actualTypeDef.keyToken.kind == Token.Kind.TupleKeyword;
-
-		if (!isPassByRefType && !this.isRef())
+		if (!actualTypeDef.isPointerWhenPassed() && !this.isRef())
 		{
-			throw new Compiler.Error($"Optional `?` {kindLabel} on value type `{actualTypeDef.nameToken.toText()}` requires `ref` binding: {errorToken.toError()}");
+			throw new Compiler.Error($"Value type cannot be marked optional `?` without `ref`: {resolvedTypeName.token.toError()}");
 		}
 	}
 
 	protected void validateOwnedObjectModifier(Token.Kind modifierKind, string modifierText, string kindLabel, TypeName resolvedTypeName, TypeDefine actualTypeDef, Token errorToken)
 	{
-		var isAllowedOwnedType = actualTypeDef.keyToken.kind == Token.Kind.ObjectKeyword ||
-			actualTypeDef.keyToken.kind == Token.Kind.TupleKeyword;
-
 		if (this.keyToken.kind == modifierKind &&
-			(resolvedTypeName.isUnowned() || resolvedTypeName.hasPointerMarks() || !isAllowedOwnedType))
+			(resolvedTypeName.isUnowned() || resolvedTypeName.hasPointerMarks() || !actualTypeDef.isOwningModifierAllowed()))
 		{
 			throw new Compiler.Error($"`{modifierText}` {kindLabel} can only be used with owned `object` or `tuple` types: {errorToken.toError()}");
 		}

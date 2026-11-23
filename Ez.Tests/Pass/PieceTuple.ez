@@ -1,0 +1,122 @@
+object Tag
+{
+	var me.code Int
+
+	init(code Int)
+	{
+		me.code = code
+	}
+}
+
+piece HeaderPiece
+{
+	var me.id Int
+	var me.tag Tag
+
+	init(id Int, code Int)
+	{
+		me.id = id
+		me.tag = Tag(code)
+	}
+
+	func me.bump(delta Int) Int
+	{
+		me.id = me.id + delta
+		me.tag.code = me.tag.code + delta
+		return me.id + me.tag.code
+	}
+}
+
+object Packet
+{
+	var me.header HeaderPiece
+	var me.payload Int
+
+	init(id Int, code Int, payload Int)
+	{
+		me.header = HeaderPiece(id, code)
+		me.payload = payload
+	}
+}
+
+tuple PairTuple
+{
+	var me.count Int
+	out me.left Tag?
+	out me.right Tag?
+	ref me.view HeaderPiece
+
+	init(count Int, in left Tag?, in right Tag?, ref view HeaderPiece)
+	{
+		me.count = count
+		me.left = take left
+		me.right = take right
+		me.view = view
+	}
+
+	func me.total() Int
+	{
+		var sum = me.count + me.view.id
+		if me.left != nil { sum = sum + me.left.code }
+		if me.right != nil { sum = sum + me.right.code }
+		return sum
+	}
+}
+
+func mutatePiece(hp HeaderPiece, delta Int) ref HeaderPiece
+{
+	hp.bump(delta)
+	return hp
+}
+
+func inspectTuple(pt PairTuple) Int
+{
+	return pt.total()
+}
+
+func forwardTuple(in pt PairTuple) out PairTuple
+{
+	pt.count = pt.count + 10
+	return take pt
+}
+
+func main()
+{
+	# 1. `piece` embedded in `object`, borrowed via `ref` on stack and passed by reference
+	var pkt = Packet(5, 50, 500)
+	ref hdr = pkt.header
+	if hdr.id != 5 { C.Lib.exit(1) }
+	if hdr.tag.code != 50 { C.Lib.exit(2) }
+
+	ref bumpedHdr = mutatePiece(pkt.header, 3)
+	if pkt.header.id != 8 { C.Lib.exit(3) }
+	if pkt.header.tag.code != 53 { C.Lib.exit(4) }
+	if bumpedHdr.id != 8 { C.Lib.exit(5) }
+
+	# 2. Deep `copy` of `object` also deep-copies owned `object` fields inside `piece`
+	out pktClone = copy pkt
+	pktClone.header.id = 99
+	pktClone.header.tag.code = 999
+	if pkt.header.id != 8 { C.Lib.exit(6) }
+	if pkt.header.tag.code != 53 { C.Lib.exit(7) }
+	if pktClone.header.id != 99 { C.Lib.exit(8) }
+	if pktClone.header.tag.code != 999 { C.Lib.exit(9) }
+	free pktClone
+
+	# 3. `tuple` with `var`, `out`, and `ref` fields, default pass-by-ref, `in`/`out` transfer, `copy`, and `free`
+	out t1 = PairTuple(10, Tag(20), Tag(30), pkt.header)
+	if inspectTuple(t1) != 68 { C.Lib.exit(10) }
+
+	out t2 = forwardTuple(take t1)
+	if inspectTuple(t2) != 78 { C.Lib.exit(11) }
+
+	out t3 = copy t2
+	t3.left.code = 200
+	t3.view.id = 18
+	if t2.left.code != 20 { C.Lib.exit(12) }
+	if pkt.header.id != 18 { C.Lib.exit(13) }
+
+	free t2
+	free t3
+	free pkt
+}

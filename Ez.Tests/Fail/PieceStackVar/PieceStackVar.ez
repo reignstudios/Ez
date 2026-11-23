@@ -1,0 +1,25 @@
+piece SubPiece
+{
+	var me.x Int
+
+	init(x Int)
+	{
+		me.x = x
+	}
+}
+
+object Holder
+{
+	var me.sub SubPiece
+
+	init(x Int)
+	{
+		me.sub = SubPiece(x)
+	}
+}
+
+func main()
+{
+	var h = Holder(10)
+	var s SubPiece = h.sub
+}

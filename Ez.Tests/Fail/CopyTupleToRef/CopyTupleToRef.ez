@@ -1,0 +1,17 @@
+tuple Pair
+{
+	var me.a Int
+	var me.b Int
+
+	init(a Int, b Int)
+	{
+		me.a = a
+		me.b = b
+	}
+}
+
+func main()
+{
+	var p1 = Pair(1, 2)
+	ref p2 = copy p1
+}

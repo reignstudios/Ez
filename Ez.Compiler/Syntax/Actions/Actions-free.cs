@@ -30,15 +30,44 @@ public class FreeAction : KeyAction
 	{
 		this.node.resolveStatements(ownModule, ownScope, null, caller);
 
+		var nodeTypeName = this.node.getTypeName();
 		var nodeTypeDef = this.node.getTypeDefine();
 		if (nodeTypeDef == null) throw new Compiler.Error("Free action's node has no TypeDefine");
-		if (nodeTypeDef.freeFuncDefine == null) throw new Compiler.Error("Free action's node has no free function");
+
+		var actualTypeDef = nodeTypeDef.getTypeDefine() ?? nodeTypeDef;
+		if (nodeTypeName != null && nodeTypeName.isUnowned())
+		{
+			throw new Compiler.Error($"`free` cannot be used on weak `!` bindings: {this.keyToken.toError()}");
+		}
+
+		if (actualTypeDef.freeFuncDefine == null)
+		{
+			throw new Compiler.Error($"`free` is only valid on `object`, `entity`, or `tuple` instances: {this.keyToken.toError()}");
+		}
+
+		var target = TakeAction.unwrapParentheses(this.node);
+		if (target is Name targetName &&
+			targetName is not TypeName &&
+			!targetName.isMe &&
+			targetName.define is DataDefine targetData &&
+			targetData.isLocal() &&
+			targetData.meToken == null)
+		{
+			if (actualTypeDef.isOwningModifierAllowed())
+			{
+				var isOwningLocal = targetData.isOut() || targetData.isIn() || targetData.isVar();
+				if (!isOwningLocal)
+				{
+					throw new Compiler.Error($"`free` on a local `{actualTypeDef.keyToken.toText()}` binding requires an owning binding, not `ref`: {this.keyToken.toError()}");
+				}
+			}
+		}
 
 		this.call = new Call(
 			new DotOperator(
 				Token.DotOperator,
 				this.node,
-				nodeTypeDef.freeFuncDefine.nameNode
+				actualTypeDef.freeFuncDefine.nameNode
 			),
 			Token.OpenParameter,
 			Token.CloseParameter

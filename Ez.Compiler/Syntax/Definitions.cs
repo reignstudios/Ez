@@ -143,6 +143,20 @@ public class CodeScope : Scope
 
 	public NamedDefine? findMeDefine()
 	{
+		if (this.owner is FuncDefine funcDefine && funcDefine.keyToken.kind == Token.Kind.InitKeyword)
+		{
+			if (this.varDefines != null)
+			{
+				foreach (var varDefine in this.varDefines)
+				{
+					if (varDefine.nameToken.kind == Token.Kind.MeKeyword)
+					{
+						return varDefine;
+					}
+				}
+			}
+		}
+
 		if (this.owner is TypeDefine typeDefine)
 		{
 			return typeDefine;

@@ -1,0 +1,14 @@
+tuple Pair
+{
+	var me.a Int
+	var me.b Int
+}
+
+object BadHolder
+{
+	var me.pair Pair
+}
+
+func main()
+{
+}

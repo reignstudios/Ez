@@ -1070,7 +1070,9 @@ public struct Parser
 
 		var nameToken = this.makeHiddenInvalidToken();
 		var parameters = this.parseFuncParameters(ownModule, ownDefine, ownScope);
-		var typeNode = this.makeHiddenTypeName(ownDefine);
+		var typeNode = (ownDefine is TypeDefine ownerTypeDefine)
+			? ownerTypeDefine.makeSelfTypeName()
+			: throw new Compiler.Error($"Invalid hidden type node define: {this.token.toError()}");
 		var typeAttrs = this.tryParseAttributes();
 		Token? returnKeyToken = null;
 		if (ownDefine is TypeDefine initOwnerType)
@@ -1129,27 +1131,6 @@ public struct Parser
 		hiddenToken.kind = Token.Kind.None;
 		hiddenToken.last = hiddenToken.index;
 		return hiddenToken;
-	}
-
-	private TypeName makeHiddenTypeName(KeyDefine? ownDefine)
-	{
-		if (ownDefine is not TypeDefine typeDefine)
-		{
-			throw new Compiler.Error($"Invalid hidden type node define: {this.token.toError()}");
-		}
-
-		Generic[]? genericArgs = null;
-		if (typeDefine.genericDefines != null)
-		{
-			genericArgs = new Generic[typeDefine.genericDefines.Length];
-			for (int i = 0; i < typeDefine.genericDefines.Length; ++i)
-			{
-				var genParamName = new TypeName(typeDefine.genericDefines[i].nameToken, null, null);
-				genericArgs[i] = new Generic(genParamName);
-			}
-		}
-
-		return new TypeName(typeDefine.nameToken, genericArgs, null);
 	}
 
 	// ---

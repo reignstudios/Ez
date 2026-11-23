@@ -116,7 +116,7 @@ public class TypeDefine : KeyDefine
 
 	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
-		if (this.keyToken.kind == Token.Kind.ObjectKeyword || this.keyToken.kind == Token.Kind.EntityKeyword)
+		if (this.hasFreeFunc())
 		{
 			this.injectFreeFuncDefs();
 		}
@@ -134,7 +134,7 @@ public class TypeDefine : KeyDefine
 		this.validateBaseHierarchy();
 		this.validateTypeRecursion();
 
-		if (this.keyToken.kind == Token.Kind.ObjectKeyword || this.keyToken.kind == Token.Kind.EntityKeyword)
+		if (this.hasFreeFunc())
 		{
 			this.injectFreeFuncCode();
 		}
@@ -196,6 +196,13 @@ public class TypeDefine : KeyDefine
 
 	// ---
 
+	private bool hasFreeFunc()
+	{
+		return this.keyToken.kind == Token.Kind.ObjectKeyword ||
+			this.keyToken.kind == Token.Kind.EntityKeyword ||
+			this.keyToken.kind == Token.Kind.TupleKeyword;
+	}
+
 	private void injectFreeFuncDefs()
 	{
 		if (this.ownModule == null) return; // TODO: Throw error?
@@ -230,8 +237,35 @@ public class TypeDefine : KeyDefine
 		if (this.freeFuncDefine == null) return;
 		if (this.freeFuncDefine.definition is not CodeScope funcCodeDef) return;
 
-		// Walk this type and any base types to add destructor calls for each owned heap member.
-		TypeDefine? currentType = this;
+		// Walk this type and any base types (plus inline `piece` and `aspect` members) to add destructor calls for each owned heap member.
+		this.injectFreeMemberCalls(funcCodeDef, this, new Name(Token.MeKeyword));
+
+		if (this.isHeapType())
+		{
+			// At the end of function call allocator free.
+			// Ez: `C.Lib.free(me)`
+			funcCodeDef.addNode(
+				new Call(
+					new DotOperator(
+						Token.DotOperator,
+						new DotOperator(
+							Token.DotOperator,
+							new TypeName(Token.C, null, null),
+							new TypeName(Token.C_Lib, null, null)
+						),
+						new Name(Token.C_Lib_free)
+					),
+					Token.OpenParameter,
+					Token.CloseParameter,
+					new Node[] { new Name(Token.MeKeyword) }
+				)
+			);
+		}
+	}
+
+	private void injectFreeMemberCalls(CodeScope funcCodeDef, TypeDefine ownerType, Node rootExpr)
+	{
+		TypeDefine? currentType = ownerType;
 		while (currentType != null)
 		{
 			if (currentType.definition is CodeScope currentCodeDef && currentCodeDef.varDefines != null)
@@ -239,15 +273,11 @@ public class TypeDefine : KeyDefine
 				foreach (var varDef in currentCodeDef.varDefines)
 				{
 					if (!varDef.isMember()) continue; // Skip globals.
+					if (varDef.isRef()) continue; // Skip non-owning `ref` fields (e.g. on `tuple`).
 
 					if (varDef.isUnowned())
 					{
 						continue; // TODO: Deref unowned members.
-					}
-
-					if (varDef.isAspect())
-					{
-						continue; // TODO: Handle Aspect items removal.
 					}
 
 					var varTypeName = varDef.getTypeName();
@@ -259,17 +289,27 @@ public class TypeDefine : KeyDefine
 					var varTypeDef = varDef.getTypeDefine();
 					if (varTypeDef == null) continue;
 
-					if (varTypeDef.isHeapType())
+					var actualVarTypeDef = varTypeDef.getTypeDefine() ?? varTypeDef;
+					var memberExpr = new DotOperator(
+						Token.DotOperator,
+						rootExpr,
+						new Name(varDef.nameToken)
+					);
+
+					if (actualVarTypeDef.keyToken.kind == Token.Kind.PieceKeyword ||
+						actualVarTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
 					{
-						// Ez: `me.member._free()`
+						this.injectFreeMemberCalls(funcCodeDef, actualVarTypeDef, memberExpr);
+						continue;
+					}
+
+					if (actualVarTypeDef.isHeapType())
+					{
+						// Ez: `<rootExpr>.member._free()`
 						var memberFreeCall = new Call(
 							new DotOperator(
 								Token.DotOperator,
-								new DotOperator(
-									Token.DotOperator,
-									new Name(Token.MeKeyword),
-									new Name(varDef.nameToken)
-								),
+								memberExpr,
 								new Name(_free_NameToken)
 							),
 							Token.OpenParameter,
@@ -283,7 +323,7 @@ public class TypeDefine : KeyDefine
 						}
 						else
 						{
-							// Ez: `if me.member != nil { <memberFreeCall> }`
+							// Ez: `if <rootExpr>.member != nil { <memberFreeCall> }`
 							var memberFreeIfAction = new IfAction(
 								this.ownModule,
 								this.freeFuncDefine,
@@ -293,7 +333,7 @@ public class TypeDefine : KeyDefine
 									Token.NotEqualOperator,
 									new DotOperator(
 										Token.DotOperator,
-										new Name(Token.MeKeyword),
+										rootExpr,
 										new Name(varDef.nameToken)
 									),
 									new Literal(Token.NoneLiteral)
@@ -313,25 +353,6 @@ public class TypeDefine : KeyDefine
 
 			currentType = currentType.getBaseDefine();
 		}
-
-		// At the end of function call allocator free.
-		// Ez: `C.Lib.free(me)`
-		funcCodeDef.addNode(
-			new Call(
-				new DotOperator(
-					Token.DotOperator,
-					new DotOperator(
-						Token.DotOperator,
-						new TypeName(Token.C, null, null),
-						new TypeName(Token.C_Lib, null, null)
-					),
-					new Name(Token.C_Lib_free)
-				),
-				Token.OpenParameter,
-				Token.CloseParameter,
-				new Node[] { new Name(Token.MeKeyword) }
-			)
-		);
 	}
 
 	public TypeName makeSelfTypeName()
@@ -690,194 +711,9 @@ public class TypeDefine : KeyDefine
 
 			if (isEntity)
 			{
-				var entityTypeName = this.makeSelfTypeName();
-
-				// Ez: `_clone.entityIndex = entityCount`
-				funcCodeDef.addNode(
-					new BinaryOperator(
-						Token.EqualOperator,
-						new DotOperator(
-							Token.DotOperator,
-							new Name(_clone_NameToken),
-							new Name(entityIndex_NameToken)
-						),
-						new Name(entityCount_NameToken)
-					)
-				);
-
-				// Ez: `entityCount = entityCount + 1`
-				funcCodeDef.addNode(
-					new BinaryOperator(
-						Token.EqualOperator,
-						new Name(entityCount_NameToken),
-						new BinaryOperator(
-							Token.PlusOperator,
-							new Name(entityCount_NameToken),
-							new Literal(Token.OneLiteral)
-						)
-					)
-				);
-
-				// Ez: `entityArray = C.Lib.realloc(C.toVoidPtr(EntityType.entityArray), entityCount * C.Lib.sizeof(EntityType))`
-				funcCodeDef.addNode(
-					new BinaryOperator(
-						Token.EqualOperator,
-						new Name(entityArray_NameToken),
-						new Call(
-							new DotOperator(
-								Token.DotOperator,
-								new DotOperator(
-									Token.DotOperator,
-									new TypeName(Token.C, null, null),
-									new TypeName(Token.C_Lib, null, null)
-								),
-								new Name(Token.C_Lib_realloc)
-							),
-							Token.OpenParameter,
-							Token.CloseParameter,
-							new Node[]
-							{
-								new Call(
-									new DotOperator(
-										Token.DotOperator,
-										new TypeName(Token.C, null, null),
-										new Name(Token.C_toVoidPtr)
-									),
-									Token.OpenParameter,
-									Token.CloseParameter,
-									new Node[]
-									{
-										new DotOperator(
-											Token.DotOperator,
-											entityTypeName,
-											new Name(entityArray_NameToken)
-										)
-									}
-								),
-								new BinaryOperator(
-									Token.MultiplyOperator,
-									new Name(entityCount_NameToken),
-									new Call(
-										new DotOperator(
-											Token.DotOperator,
-											new DotOperator(
-												Token.DotOperator,
-												new TypeName(Token.C, null, null),
-												new TypeName(Token.C_Lib, null, null)
-											),
-											new Name(Token.C_sizeof)
-										),
-										Token.OpenParameter,
-										Token.CloseParameter,
-										new Node[] { entityTypeName }
-									)
-								)
-							}
-						)
-					)
-				);
-
-				// Ez: `entityArray[_clone.entityIndex] = _clone`
-				funcCodeDef.addNode(
-					new BinaryOperator(
-						Token.EqualOperator,
-						new Bracket(
-							new Name(entityArray_NameToken),
-							Token.OpenBracket,
-							Token.CloseBracket,
-							new Node[]
-							{
-								new DotOperator(
-									Token.DotOperator,
-									new Name(_clone_NameToken),
-									new Name(entityIndex_NameToken)
-								)
-							}
-						),
-						new Name(_clone_NameToken)
-					)
-				);
-
-				if (codeDef.varDefines != null)
+				foreach (var setupNode in this.buildEntityRegistrationNodes(_clone_NameToken))
 				{
-					foreach (var varDef in codeDef.varDefines)
-					{
-						var varTypeDef = varDef.getTypeDefine();
-						if (varDef.meToken != null && varTypeDef != null && varTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
-						{
-							var aspectNameToken = Token.Name(varDef.getAspectsName());
-							var varNameToken = varDef.nameToken;
-							var varTypeToken = varTypeDef.nameToken;
-
-							// Ez: `varAspects = C.Lib.realloc(varAspects, entityCount * C.Lib.sizeof(VarType))`
-							funcCodeDef.addNode(
-								new BinaryOperator(
-									Token.EqualOperator,
-									new Name(aspectNameToken),
-									new Call(
-										new DotOperator(
-											Token.DotOperator,
-											new DotOperator(
-												Token.DotOperator,
-												new TypeName(Token.C, null, null),
-												new TypeName(Token.C_Lib, null, null)
-											),
-											new Name(Token.C_Lib_realloc)
-										),
-										Token.OpenParameter,
-										Token.CloseParameter,
-										new Node[]
-										{
-											new Name(aspectNameToken),
-											new BinaryOperator(
-												Token.MultiplyOperator,
-												new Name(entityCount_NameToken),
-												new Call(
-													new DotOperator(
-														Token.DotOperator,
-														new DotOperator(
-															Token.DotOperator,
-															new TypeName(Token.C, null, null),
-															new TypeName(Token.C_Lib, null, null)
-														),
-														new Name(Token.C_sizeof)
-													),
-													Token.OpenParameter,
-													Token.CloseParameter,
-													new Node[] { new TypeName(varTypeToken, null, null) }
-												)
-											)
-										}
-									)
-								)
-							);
-
-							// Ez: `_clone.var = varAspects[_clone.entityIndex]`
-							funcCodeDef.addNode(
-								new BinaryOperator(
-									Token.EqualOperator,
-									new DotOperator(
-										Token.DotOperator,
-										new Name(_clone_NameToken),
-										new Name(varNameToken)
-									),
-									new Bracket(
-										new Name(aspectNameToken),
-										Token.OpenBracket,
-										Token.CloseBracket,
-										new Node[]
-										{
-											new DotOperator(
-												Token.DotOperator,
-												new Name(_clone_NameToken),
-												new Name(entityIndex_NameToken)
-											)
-										}
-									)
-								)
-							);
-						}
-					}
+					funcCodeDef.addNode(setupNode);
 				}
 			}
 		}
@@ -1094,6 +930,197 @@ public class TypeDefine : KeyDefine
 	public bool isAlias() { return this.definition is Assignment; }
 	public bool isEnum() { return (this.keyToken.kind == Token.Kind.EnumKeyword); }
 	public bool isAspect() { return (this.keyToken.kind == Token.Kind.AspectKeyword); }
+	public bool isOwningModifierAllowed()
+	{
+		return this.keyToken.kind == Token.Kind.ObjectKeyword ||
+			this.keyToken.kind == Token.Kind.TupleKeyword;
+	}
+
+	internal Node[] buildEntityRegistrationNodes(Token instanceNameToken)
+	{
+		var entityTypeName = this.makeSelfTypeName();
+		var nodes = new Node[]
+		{
+			// Ez: `<instance>.entityIndex = entityCount`
+			new BinaryOperator(
+				Token.EqualOperator,
+				new DotOperator(
+					Token.DotOperator,
+					new Name(instanceNameToken),
+					new Name(entityIndex_NameToken)
+				),
+				new Name(entityCount_NameToken)
+			),
+			// Ez: `entityCount = entityCount + 1`
+			new BinaryOperator(
+				Token.EqualOperator,
+				new Name(entityCount_NameToken),
+				new BinaryOperator(
+					Token.PlusOperator,
+					new Name(entityCount_NameToken),
+					new Literal(Token.OneLiteral)
+				)
+			),
+			// Ez: `entityArray = C.Lib.realloc(C.toVoidPtr(EntityType.entityArray), entityCount * C.Lib.sizeof(EntityType))`
+			new BinaryOperator(
+				Token.EqualOperator,
+				new Name(entityArray_NameToken),
+				new Call(
+					new DotOperator(
+						Token.DotOperator,
+						new DotOperator(
+							Token.DotOperator,
+							new TypeName(Token.C, null, null),
+							new TypeName(Token.C_Lib, null, null)
+						),
+						new Name(Token.C_Lib_realloc)
+					),
+					Token.OpenParameter,
+					Token.CloseParameter,
+					new Node[]
+					{
+						new Call(
+							new DotOperator(
+								Token.DotOperator,
+								new TypeName(Token.C, null, null),
+								new Name(Token.C_toVoidPtr)
+							),
+							Token.OpenParameter,
+							Token.CloseParameter,
+							new Node[]
+							{
+								new DotOperator(
+									Token.DotOperator,
+									entityTypeName,
+									new Name(entityArray_NameToken)
+								)
+							}
+						),
+						new BinaryOperator(
+							Token.MultiplyOperator,
+							new Name(entityCount_NameToken),
+							new Call(
+								new DotOperator(
+									Token.DotOperator,
+									new DotOperator(
+										Token.DotOperator,
+										new TypeName(Token.C, null, null),
+										new TypeName(Token.C_Lib, null, null)
+									),
+									new Name(Token.C_sizeof)
+								),
+								Token.OpenParameter,
+								Token.CloseParameter,
+								new Node[] { entityTypeName }
+							)
+						)
+					}
+				)
+			),
+			// Ez: `entityArray[<instance>.entityIndex] = <instance>`
+			new BinaryOperator(
+				Token.EqualOperator,
+				new Bracket(
+					new Name(entityArray_NameToken),
+					Token.OpenBracket,
+					Token.CloseBracket,
+					new Node[]
+					{
+						new DotOperator(
+							Token.DotOperator,
+							new Name(instanceNameToken),
+							new Name(entityIndex_NameToken)
+						)
+					}
+				),
+				new Name(instanceNameToken)
+			)
+		};
+
+		if (this.definition is CodeScope codeDef && codeDef.varDefines != null)
+		{
+			foreach (var varDef in codeDef.varDefines)
+			{
+				var varTypeDef = varDef.getTypeDefine();
+				if (varDef.meToken != null && varTypeDef != null && varTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
+				{
+					var aspectNameToken = Token.Name(varDef.getAspectsName());
+					var varNameToken = varDef.nameToken;
+					var varTypeToken = varTypeDef.nameToken;
+
+					// Ez: `varAspects = C.Lib.realloc(varAspects, entityCount * C.Lib.sizeof(VarType))`
+					nodes = nodes.Add(
+						new BinaryOperator(
+							Token.EqualOperator,
+							new Name(aspectNameToken),
+							new Call(
+								new DotOperator(
+									Token.DotOperator,
+									new DotOperator(
+										Token.DotOperator,
+										new TypeName(Token.C, null, null),
+										new TypeName(Token.C_Lib, null, null)
+									),
+									new Name(Token.C_Lib_realloc)
+								),
+								Token.OpenParameter,
+								Token.CloseParameter,
+								new Node[]
+								{
+									new Name(aspectNameToken),
+									new BinaryOperator(
+										Token.MultiplyOperator,
+										new Name(entityCount_NameToken),
+										new Call(
+											new DotOperator(
+												Token.DotOperator,
+												new DotOperator(
+													Token.DotOperator,
+													new TypeName(Token.C, null, null),
+													new TypeName(Token.C_Lib, null, null)
+												),
+												new Name(Token.C_sizeof)
+											),
+											Token.OpenParameter,
+											Token.CloseParameter,
+											new Node[] { new TypeName(varTypeToken, null, null) }
+										)
+									)
+								}
+							)
+						)
+					);
+
+					// Ez: `<instance>.var = varAspects[<instance>.entityIndex]`
+					nodes = nodes.Add(
+						new BinaryOperator(
+							Token.EqualOperator,
+							new DotOperator(
+								Token.DotOperator,
+								new Name(instanceNameToken),
+								new Name(varNameToken)
+							),
+							new Bracket(
+								new Name(aspectNameToken),
+								Token.OpenBracket,
+								Token.CloseBracket,
+								new Node[]
+								{
+									new DotOperator(
+										Token.DotOperator,
+										new Name(instanceNameToken),
+										new Name(entityIndex_NameToken)
+									)
+								}
+							)
+						)
+					);
+				}
+			}
+		}
+
+		return nodes;
+	}
 
 	public UsedGenerics? findOrAddGenerics(TypeName typeName)
 	{
@@ -1315,7 +1342,9 @@ public class TypeDefine : KeyDefine
 		{
 			case Token.Kind.AspectKeyword:
 			case Token.Kind.ObjectKeyword:
-			case Token.Kind.EntityKeyword: return true;
+			case Token.Kind.EntityKeyword:
+			case Token.Kind.PieceKeyword:
+			case Token.Kind.TupleKeyword: return true;
 		}
 
 		return false;

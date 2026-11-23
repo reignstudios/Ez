@@ -1,0 +1,12 @@
+piece SubPiece
+{
+	var me.x Int
+}
+
+func bad(in p SubPiece)
+{
+}
+
+func main()
+{
+}

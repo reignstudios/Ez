@@ -106,7 +106,10 @@ public class FuncDefine : KeyDefine
 			Token.MeKeyword,
 			tyepName,
 			null, null
-		);
+		)
+		{
+			isCompilerGenerated = true
+		};
 
 		codeDef.insertNode(meVarDef);
 		meVarDef.resolveStructure(this.ownModule, codeDef, null);
@@ -165,7 +168,10 @@ public class FuncDefine : KeyDefine
 					}
 				)
 			)
-		);
+		)
+		{
+			isCompilerGenerated = true
+		};
 
 		codeDef.insertNode(meVarDef);
 		meVarDef.resolveStructure(this.ownModule, codeDef, null);
@@ -259,200 +265,9 @@ public class FuncDefine : KeyDefine
 
 	private void injectEntitySetup(CodeScope codeDef)
 	{
-		var nodes = new Node[]
+		if (this.ownDefine is TypeDefine entityTypeDef)
 		{
-			// Ez: `me.entityIndex = entityCount`
-			new BinaryOperator(
-				Token.EqualOperator,
-				new DotOperator(
-					Token.DotOperator,
-					new Name(Token.MeKeyword),
-					new Name(TypeDefine.entityIndex_NameToken)
-				),
-				new Name(TypeDefine.entityCount_NameToken)
-			),
-			// Ez: `entityCount = entityCount + 1`
-			new BinaryOperator(
-				Token.EqualOperator,
-				new Name(TypeDefine.entityCount_NameToken),
-				new BinaryOperator(
-					Token.PlusOperator,
-					new Name(TypeDefine.entityCount_NameToken),
-					new Literal(Token.OneLiteral)
-				)
-			)
-		};
-
-		if (this.ownDefine!.definition is CodeScope typeCodeDef && typeCodeDef.varDefines != null)
-		{
-			// Ez:
-			//	```
-			//	entityArray = C.Lib.realloc(
-			//		C.toVoidPtr(EntityType.entityArray),
-			//		entityCount * C.Lib.sizeof(EntityType)
-			//	)
-			//	```
-			var entityTypeName = new TypeName(this.ownDefine.nameToken, null, null);
-			nodes = nodes.Add(
-				new BinaryOperator(
-					Token.EqualOperator,
-					new Name(TypeDefine.entityArray_NameToken),
-					new Call(
-						new DotOperator(
-							Token.DotOperator,
-							new DotOperator(
-								Token.DotOperator,
-								new TypeName(Token.C, null, null),
-								new TypeName(Token.C_Lib, null, null)
-							),
-							new Name(Token.C_Lib_realloc)
-						),
-						Token.OpenParameter,
-						Token.CloseParameter,
-						new Node[]
-						{
-							new Call(
-								new DotOperator(
-									Token.DotOperator,
-									new TypeName(Token.C, null, null),
-									new Name(Token.C_toVoidPtr)
-								),
-								Token.OpenParameter,
-								Token.CloseParameter,
-								new Node[]
-								{
-									new DotOperator(
-										Token.DotOperator,
-										entityTypeName,
-										new Name(TypeDefine.entityArray_NameToken)
-									)
-								}
-							),
-							new BinaryOperator(
-								Token.MultiplyOperator,
-								new Name(TypeDefine.entityCount_NameToken),
-								new Call(
-									new DotOperator(
-										Token.DotOperator,
-										new DotOperator(
-											Token.DotOperator,
-											new TypeName(Token.C, null, null),
-											new TypeName(Token.C_Lib, null, null)
-										),
-										new Name(Token.C_sizeof)
-									),
-									Token.OpenParameter,
-									Token.CloseParameter,
-									new Node[] { entityTypeName }
-								)
-							)
-						}
-					)
-				)
-			);
-
-			// Ez: `entityArray[me.entityIndex] = me`
-			nodes = nodes.Add(
-				new BinaryOperator(
-					Token.EqualOperator,
-					new Bracket(
-						new Name(TypeDefine.entityArray_NameToken),
-						Token.OpenBracket,
-						Token.CloseBracket,
-						new Node[]
-						{
-							new DotOperator(
-								Token.DotOperator,
-								new Name(Token.MeKeyword),
-								new Name(TypeDefine.entityIndex_NameToken)
-							)
-						}
-					),
-					new Name(Token.MeKeyword)
-				)
-			);
-
-			foreach (var varDef in typeCodeDef.varDefines)
-			{
-				var varTypeDef = varDef.getTypeDefine()!;
-				if (varDef.meToken != null && varTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
-				{
-					var aspectNameToken = Token.Name(varDef.getAspectsName());
-
-					var varNameToken = varDef.nameToken;
-					var varTypeToken = varTypeDef.nameToken;
-
-					// Ez: `varAspects = C.Lib.realloc(varAspects, entityCount * C.Lib.sizeof(VarType))`
-					nodes = nodes.Add(
-						new BinaryOperator(
-							Token.EqualOperator,
-							new Name(aspectNameToken),
-							new Call(
-								new DotOperator(
-									Token.DotOperator,
-									new DotOperator(
-										Token.DotOperator,
-										new TypeName(Token.C, null, null),
-										new TypeName(Token.C_Lib, null, null)
-									),
-									new Name(Token.C_Lib_realloc)
-								),
-								Token.OpenParameter,
-								Token.CloseParameter,
-								new Node[]
-								{
-									new Name(aspectNameToken),
-									new BinaryOperator(
-										Token.MultiplyOperator,
-										new Name(TypeDefine.entityCount_NameToken),
-										new Call(
-											new DotOperator(
-												Token.DotOperator,
-												new DotOperator(
-													Token.DotOperator,
-													new TypeName(Token.C, null, null),
-													new TypeName(Token.C_Lib, null, null)
-												),
-												new Name(Token.C_sizeof)
-											),
-											Token.OpenParameter,
-											Token.CloseParameter,
-											new Node[] { new TypeName(varTypeToken, null, null) }
-										)
-									)
-								}
-							)
-						)
-					);
-
-					// Ez: `me.var = varAspects[me.entityIndex]`
-					nodes = nodes.Add(
-						new BinaryOperator(
-							Token.EqualOperator,
-							new DotOperator(
-								Token.DotOperator,
-								new Name(Token.MeKeyword),
-								new Name(varNameToken)
-							),
-							new Bracket(
-								new Name(aspectNameToken),
-								Token.OpenBracket,
-								Token.CloseBracket,
-								new Node[]
-								{
-									new DotOperator(
-										Token.DotOperator,
-										new Name(Token.MeKeyword),
-										new Name(TypeDefine.entityIndex_NameToken)
-									)
-								}
-							)
-						)
-					);
-				}
-			}
-
-			codeDef.insertNodes(nodes);
+			codeDef.insertNodes(entityTypeDef.buildEntityRegistrationNodes(Token.MeKeyword));
 		}
 	}
 

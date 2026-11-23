@@ -98,8 +98,6 @@ public class Call : Bracket
 
 				CopyAction.validateOwningTarget(arg, param.getEffectiveKeyKind(paramTypeDef));
 
-				if (!param.isRef()) continue;
-
 				var isNilArg = arg is Literal argLit && argLit.token.kind == Token.Kind.NoneLiteral;
 				if (param.isIndirectRef(paramTypeName) && !(isNilArg && paramTypeName != null && paramTypeName.hasQuestionMark()) && !arg.hasMemoryAddress())
 				{
@@ -152,8 +150,11 @@ public class Call : Bracket
 	{
 		if (this.genericReturnTypeName != null)
 		{
+			var baseDepth = this.genericReturnTypeName.getPointerDepth(context, depth);
+			var retTypeDef = this.genericReturnTypeName.getTypeDefine();
+			if (retTypeDef != null && retTypeDef.isPointer(context)) return baseDepth;
 			var isIndirect = this.funcDefine!.returnDefine?.isIndirectRef(this.genericReturnTypeName) ?? false;
-			return this.genericReturnTypeName.getPointerDepth(context, depth) + (isIndirect ? 1 : 0);
+			return baseDepth + (isIndirect ? 1 : 0);
 		}
 		return this.funcDefine!.getPointerDepth(context, depth); // NOTE: Override Bracket's virutal to PREVENT depth decrement!
 	}

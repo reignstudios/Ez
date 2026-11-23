@@ -165,7 +165,14 @@ public class DotOperator : Operator
 	{
 		if (this.resolvedTypeName != null)
 		{
-			return this.resolvedTypeName.getPointerDepth(context, depth);
+			var baseDepth = this.resolvedTypeName.getPointerDepth(context, depth);
+			var resolvedTypeDef = this.resolvedTypeName.getTypeDefine();
+			if (resolvedTypeDef != null && resolvedTypeDef.isPointer(context)) return baseDepth;
+			if (this.nodeB is Name nodeBName && nodeBName.define is DataDefine nodeBData && nodeBData.isIndirectRef(this.resolvedTypeName))
+			{
+				return baseDepth + 1;
+			}
+			return baseDepth;
 		}
 		return this.nodeB.getPointerDepth(context, depth);
 	}

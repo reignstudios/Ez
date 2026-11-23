@@ -112,7 +112,7 @@ public class TakeAction : KeyAction
 		}
 	}
 
-	private static Node unwrapParentheses(Node expr)
+	internal static Node unwrapParentheses(Node expr)
 	{
 		while (expr is Parentheses paren)
 		{
@@ -332,8 +332,24 @@ public class TakeAction : KeyAction
 				break;
 
 			case FreeAction freeAction:
-				analyzeExpr(freeAction.node, invalidated);
+			{
+				var target = unwrapParentheses(freeAction.node);
+				if (target is Name targetName &&
+					targetName is not TypeName &&
+					isTakeTrackedBinding(targetName.define, out var trackedDef))
+				{
+					if (invalidated.Contains(trackedDef))
+					{
+						throw new Compiler.Error($"Cannot use `{targetName.token.toText()}` after ownership was transferred or freed: {targetName.token.toError()}");
+					}
+					invalidated.Add(trackedDef);
+				}
+				else
+				{
+					analyzeExpr(freeAction.node, invalidated);
+				}
 				break;
+			}
 
 			case Parentheses paren:
 				analyzeExpr(paren.node, invalidated);

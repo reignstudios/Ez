@@ -224,15 +224,26 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	private int getResolvedPointerDepth(Node node, DefineContext context)
 	{
+		var effectiveContext = context;
+		if (effectiveContext == DefineContext.Function)
+		{
+			var isMethodReceiverMe = node is Name meName && meName.isMe && meName.define is TypeDefine;
+			var isDirectIndirectParam = node is Name paramName && paramName.define is ParamDefine paramDef && paramDef.isIndirectRef();
+			if (!isMethodReceiverMe && !isDirectIndirectParam)
+			{
+				effectiveContext = DefineContext.Member;
+			}
+		}
+
 		var resolvedTypeName = this.resolveActiveTypeName(node.getTypeName());
 		if (resolvedTypeName != null && node.getTypeDefine() is GenericDefine)
 		{
-			var baseDepth = node.getPointerDepth(context, 0);
-			var rawTypeDepth = node.getTypeName()!.getPointerDepth(context, 0);
+			var baseDepth = node.getPointerDepth(effectiveContext, 0);
+			var rawTypeDepth = node.getTypeName()!.getPointerDepth(effectiveContext, 0);
 			var bracketAdjustment = baseDepth - rawTypeDepth;
-			return resolvedTypeName.getPointerDepth(context, bracketAdjustment);
+			return resolvedTypeName.getPointerDepth(effectiveContext, bracketAdjustment);
 		}
-		return node.getPointerDepth(context, 0);
+		return node.getPointerDepth(effectiveContext, 0);
 	}
 
 	private void writeMangledTypePath(StreamWriter writer, TypeName typeName)
@@ -811,7 +822,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		if (funcTypeName == null) writer.Write("void");
 		else
 		{
-			this.writeTypeName(writer, funcTypeName, DefineContext.Function);
+			this.writeTypeName(writer, funcTypeName, DefineContext.Member);
 			if (funcDef.returnDefine != null && funcDef.returnDefine.isIndirectRef(funcTypeName)) writer.Write('*');
 		}
 
@@ -1007,7 +1018,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		var varTypeName = varDef.getTypeName();
 		if (varTypeName == null) throw new Compiler.Error($"VarDefine's TypeName is null: {varDef.nameToken.toError()}");
 
-		this.writeTypeName(writer, varTypeName, context);
+		this.writeTypeName(writer, varTypeName, DefineContext.Member);
 		if (varDef.isIndirectRef()) writer.Write('*');
 		writer.Write(' ');
 
@@ -1044,8 +1055,10 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		var paramTypeName = this.resolveActiveTypeName(parameter.getTypeName());
 		if (paramTypeName == null) throw new Compiler.Error($"Parameter's TypeName is null: {parameter.nameToken.toError()}");
 
-		this.writeTypeName(writer, paramTypeName, DefineContext.Parameter);
-		if (parameter.isIndirectRef(paramTypeName)) writer.Write('*');
+		var paramContext = parameter.isIndirectRef(paramTypeName) ? DefineContext.Parameter : DefineContext.Member;
+		this.writeTypeName(writer, paramTypeName, paramContext);
+		var paramTypeDef = paramTypeName.getTypeDefine();
+		if (parameter.isIndirectRef(paramTypeName) && (paramTypeDef == null || !paramTypeDef.isPointer(paramContext))) writer.Write('*');
 		writer.Write(' ');
 
 		writer.Write('_');
@@ -1318,8 +1331,9 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				else
 				{
 					var paramTypeDef = paramTypeName.getTypeDefine();
-					var paramBracketDepth = paramTypeName.getPointerDepth(DefineContext.Parameter, 0) +
-						(parameter.isIndirectRef(paramTypeName) ? 1 : 0);
+					var paramContext = parameter.isIndirectRef(paramTypeName) ? DefineContext.Parameter : DefineContext.Member;
+					var paramBracketDepth = paramTypeName.getPointerDepth(paramContext, 0) +
+						((parameter.isIndirectRef(paramTypeName) && (paramTypeDef == null || !paramTypeDef.isPointer(paramContext))) ? 1 : 0);
 
 					if (context != DefineContext.Generic &&
 						paramTypeDef != null &&
@@ -1447,7 +1461,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		var parameter = oper.funcDefine.parameters[0];
 		var paramTypeName = this.resolveActiveTypeName(parameter.getTypeName());
 		var paramTypeDef = paramTypeName?.getTypeDefine();
-		var paramBracketDepth = parameter.getPointerDepth(context, 0);
+		var paramContext = parameter.isIndirectRef(paramTypeName) ? DefineContext.Parameter : DefineContext.Member;
+		var paramBracketDepth = parameter.getPointerDepth(paramContext, 0);
 
 		if (context != DefineContext.Generic &&
 			paramTypeDef != null &&
@@ -1629,10 +1644,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		var nodeATypeName = this.resolveActiveTypeName(nodeA.getTypeName());
 		if (nodeATypeName == null) throw new Compiler.Error($"Node A has no TypeName.");
 
-		var leafNode = (nodeA is DotOperator dotA) ? dotA.nodeB : nodeA;
-		var nodeAIsPointer = this.isTypeNamePointer(nodeATypeName, context) ||
-			(leafNode is Name nodeAName && nodeAName.define is DataDefine nodeAData && nodeAData.isIndirectRef()) ||
-			(leafNode is Call nodeACall && nodeACall.funcDefine?.returnDefine != null && nodeACall.funcDefine.returnDefine.isIndirectRef(nodeATypeName));
+		var nodeAIsPointer = this.getResolvedPointerDepth(nodeA, context) > 0;
 		writer.Write(nodeAIsPointer ? "->" : '.');
 	}
 
@@ -1732,7 +1744,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				var retTypeDef = retTypeName?.getTypeDefine();
 				if (retTypeDef != null)
 				{
-					var retPtrDepth = retTypeName!.getPointerDepth(DefineContext.Function, 0) +
+					var retPtrDepth = retTypeName!.getPointerDepth(DefineContext.Member, 0) +
 						((retFuncDef.returnDefine != null && retFuncDef.returnDefine.isIndirectRef(retTypeName)) ? 1 : 0);
 					if (this.writeUpcastNode(writer, returnAction.result, retTypeDef, retPtrDepth))
 					{
