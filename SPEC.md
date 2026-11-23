@@ -133,7 +133,7 @@
 	- `_dead`: Destroyed instances available for allocation reuse.
 - Heap instances have a standard-library header as their inheritance root: `Object` for `object` and `Entity` for `entity`. Native heap types without an explicit base inherit the corresponding header implicitly.
 	- `next`: A **Next Pointer** ("freelist") to the next `lost` or `dead` item.
-	- `genID`: A pointer-sized unsigned **Generation ID** used for weak (`!`) binding validity checks.
+	- `genID`: A 32-bit unsigned **Generation ID** used for weak (`!`) binding validity checks. A weak reference stores the target pointer and a snapshot of this generation. `x != nil` checks that the pointer is non-null and the generation still matches; `x == nil` is true for either a null or a stale weak reference.
 	- `index` (`Entity` only): The `UInt32` index in the concrete entity type's backing storage.
 - Drop points call the compiler-generated `_free`. If the shared `Ez._free_depth` is nonzero, `_free` links the instance into its type's lost list; otherwise it calls `_destroy` directly.
 - `free { ... }` defers destruction until the outermost free scope exits. Local cleanup runs before the scope decrements the depth, including on `return` or a `break` that leaves the scope. At depth zero, the scope drains the lost lists for the types its body and reachable calls can drop.

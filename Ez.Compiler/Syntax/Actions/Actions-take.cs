@@ -159,12 +159,14 @@ public class TakeAction : KeyAction
 
 	private sealed class OwnershipState
 	{
+		public readonly HashSet<ValidityPath> valid = new();
 		private readonly HashSet<object> maybeConsumed = new();
 		private readonly HashSet<object> definitelyHandled = new();
 
 		public OwnershipState() { }
 		public OwnershipState(OwnershipState other)
 		{
+			valid.UnionWith(other.valid);
 			maybeConsumed.UnionWith(other.maybeConsumed);
 			definitelyHandled.UnionWith(other.definitelyHandled);
 		}
@@ -173,14 +175,17 @@ public class TakeAction : KeyAction
 		public void markNil(object binding) => definitelyHandled.Add(binding);
 		public void Add(object binding) { maybeConsumed.Add(binding); definitelyHandled.Add(binding); }
 		public void Remove(object binding) { maybeConsumed.Remove(binding); definitelyHandled.Remove(binding); }
-		public bool IsSubsetOf(OwnershipState other) => maybeConsumed.IsSubsetOf(other.maybeConsumed);
+		public bool IsSubsetOf(OwnershipState other) => maybeConsumed.IsSubsetOf(other.maybeConsumed) && other.valid.IsSubsetOf(valid);
 		public void merge(OwnershipState other)
 		{
+			valid.IntersectWith(other.valid);
 			maybeConsumed.UnionWith(other.maybeConsumed);
 			definitelyHandled.IntersectWith(other.definitelyHandled);
 		}
 		public void replace(OwnershipState other)
 		{
+			valid.Clear();
+			valid.UnionWith(other.valid);
 			maybeConsumed.Clear();
 			definitelyHandled.Clear();
 			maybeConsumed.UnionWith(other.maybeConsumed);
@@ -301,6 +306,7 @@ public class TakeAction : KeyAction
 			if (node is FreeScope freeScope)
 			{
 				if (!analyzeScope(freeScope.definition, invalidated, loopBreakStates, new ExitFrame(frame, false, freeScope))) return false;
+				invalidated.valid.Clear();
 				continue;
 			}
 
@@ -398,6 +404,7 @@ public class TakeAction : KeyAction
 		}
 
 		scope.scopeExitFrees = frame.collect(invalidated, false, false);
+		if (scope.scopeExitFrees.Length != 0) invalidated.valid.Clear();
 		foreach (var binding in frame.bindings)
 		{
 			invalidated.Remove(binding);
@@ -410,11 +417,22 @@ public class TakeAction : KeyAction
 	{
 		if (condition == null || unwrapParentheses(condition) is not BinaryOperator comparison) return;
 		var kind = comparison.token.kind;
+		if ((kind == Token.Kind.AndKeyword && conditionIsTrue) || (kind == Token.Kind.OrKeyword && !conditionIsTrue))
+		{
+			refineNilCondition(comparison.nodeA, state, conditionIsTrue);
+			refineNilCondition(comparison.nodeB, state, conditionIsTrue);
+			return;
+		}
 	if (kind != Token.Kind.IsEqualOperator && kind != Token.Kind.NotEqualOperator) return;
 		var left = unwrapParentheses(comparison.nodeA);
 		var right = unwrapParentheses(comparison.nodeB);
 		if (left is Literal { token.kind: Token.Kind.NoneLiteral }) (left, right) = (right, left);
 		if (right is not Literal { token.kind: Token.Kind.NoneLiteral }) return;
+		if (validityKey(left) is { } key)
+		{
+			if (conditionIsTrue == (kind == Token.Kind.NotEqualOperator)) state.valid.Add(key);
+			else state.valid.Remove(key);
+		}
 		if (tryTupleField(left, out var field))
 		{
 			if (conditionIsTrue == (kind == Token.Kind.IsEqualOperator)) state.markNil(field);
@@ -423,6 +441,30 @@ public class TakeAction : KeyAction
 		if (left is not Name name ||
 			!isTakeTrackedBinding(name.define, out var binding) || binding.getTypeName()?.hasQuestionMark() != true) return;
 	if (conditionIsTrue == (kind == Token.Kind.IsEqualOperator)) state.markNil(binding);
+	}
+
+	private sealed record ValidityPath(ValidityPath? parent, DataDefine? binding)
+	{
+		public bool includes(ValidityPath path) => this == path || parent?.includes(path) == true;
+		public bool hasField(DataDefine? field) => (parent != null && binding == field) || parent?.hasField(field) == true;
+	}
+
+	private static ValidityPath? validityKey(Node node) => unwrapParentheses(node) switch
+	{
+		Name { isMe: true } => new(null, null),
+		Name { define: DataDefine binding } => new(null, binding),
+		DotOperator { nodeB: Name { define: DataDefine field } } dot when validityKey(dot.nodeA) is { } root =>
+			new(root, field),
+		_ => null
+	};
+
+	private static void requireValid(Node node, OwnershipState state, Token token)
+	{
+		if (token.isGenerated()) return;
+		var type = node.getTypeName();
+		if (type == null || (!type.isOptional() && !type.isUnowned())) return;
+		if (validityKey(node) is { } key && state.valid.Contains(key)) return;
+		throw new Compiler.Error($"Check this `{(type.isUnowned() ? "weak" : "optional")}` reference against `nil` before dereferencing it: {token.toError()}");
 	}
 
 	private static bool analyzeLoop(
@@ -441,6 +483,7 @@ public class TakeAction : KeyAction
 
 		var breakStates = new List<OwnershipState>();
 		var bodyState = new OwnershipState(invalidated);
+		refineNilCondition(condition, bodyState, true);
 		var bodyFallsThrough = analyzeScope(bodyScope, bodyState, breakStates, new ExitFrame(parent, true));
 
 		if (bodyFallsThrough && !bodyState.IsSubsetOf(entryState))
@@ -450,6 +493,7 @@ public class TakeAction : KeyAction
 			if (condition != null)
 			{
 				analyzeExpr(condition, secondIterState);
+				refineNilCondition(condition, secondIterState, true);
 			}
 			analyzeScope(bodyScope, secondIterState, breakStates, new ExitFrame(parent, true));
 		}
@@ -478,6 +522,7 @@ public class TakeAction : KeyAction
 			case TakeAction takeAction:
 			{
 				var target = unwrapParentheses(takeAction.node);
+				if (validityKey(target) is { } taken) invalidated.valid.RemoveWhere(key => key.includes(taken));
 				if (tryTupleField(target, out var field))
 				{
 					analyzeExpr(target, invalidated);
@@ -508,6 +553,7 @@ public class TakeAction : KeyAction
 
 			case FreeAction freeAction:
 			{
+				invalidated.valid.Clear();
 				var target = unwrapParentheses(freeAction.node);
 				if (tryTupleField(target, out var field))
 				{
@@ -542,10 +588,21 @@ public class TakeAction : KeyAction
 				break;
 
 			case BinaryOperator binOp:
+				if (binOp.token.kind is Token.Kind.AndKeyword or Token.Kind.OrKeyword)
+				{
+					analyzeExpr(binOp.nodeA, invalidated);
+					var rhs = new OwnershipState(invalidated);
+					refineNilCondition(binOp.nodeA, rhs, binOp.token.kind == Token.Kind.AndKeyword);
+					analyzeExpr(binOp.nodeB, rhs);
+					invalidated.merge(rhs);
+					break;
+				}
 				if (binOp.token.kind == Token.Kind.EqualOperator)
 				{
 					analyzeExpr(binOp.nodeB, invalidated);
 					var lhs = unwrapParentheses(binOp.nodeA);
+					if (validityKey(lhs) is { } assigned)
+						invalidated.valid.RemoveWhere(key => key.includes(assigned) || (assigned.parent != null && !assigned.includes(key) && key.hasField(assigned.binding)));
 					if (tryTupleField(lhs, out var field) && lhs is DotOperator fieldAccess)
 					{
 						analyzeExpr(fieldAccess.nodeA, invalidated);
@@ -581,6 +638,7 @@ public class TakeAction : KeyAction
 				if (!dotOp.nodeA.isTypeName())
 				{
 					analyzeExpr(dotOp.nodeA, invalidated);
+					if (dotOp.nodeB is Name { define: VarDefine }) requireValid(dotOp.nodeA, invalidated, dotOp.token);
 				}
 				break;
 
@@ -590,6 +648,7 @@ public class TakeAction : KeyAction
 					if (!callDot.nodeA.isTypeName())
 					{
 						analyzeExpr(callDot.nodeA, invalidated);
+						if (call.funcDefine?.meToken != null) requireValid(callDot.nodeA, invalidated, callDot.token);
 					}
 				}
 				else if (call.node is not Name)

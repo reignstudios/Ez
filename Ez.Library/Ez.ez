@@ -2,7 +2,7 @@
 #use @extern("stdlib.h")
 use @extern("stdint.h")
 
-struct Pointer @extern("void*")
+struct Pointer @extern("void*") # TODO: Support TypeMarks on alias for `= C.Void*` assignment.
 
 struct Bool    = C.Char
 struct Unit    = C.Char
@@ -31,26 +31,76 @@ struct Number  = C.Double
 #struct Decimal = C.LDouble
 
 struct Char = C.Char # TODO: Map this to `C.UChar.Char8` instead.
-
-object Object
-{
-	var me.genID UIntPtr
-	var me.next C.Void*
-}
-
-entity Entity
-{
-	var me.genID UIntPtr
-	var me.next C.Void*
-	var me.index UInt32
-}
-
 object Text @extern("char") # TODO: Make actual `Text` object type..
 #object Text @unique
 #{
 #	var me.count Count
 #	var me.characters[] Char
 #	init(str const Char*) { ... }
+#}
+
+# ---
+
+object Object
+{
+	var me.genID UIntPtr # NOTE: Must be first to cast to `Weak` in `isValid` call.
+	var me.next C.Void*
+}
+
+entity Entity
+{
+	var me.genID UIntPtr # NOTE: Must be first to cast to `Weak` in `isValid` call.
+	var me.next C.Void* # TODO: Make `UInt32` and use as index with SoA entity storage.
+	var me.index UInt32
+}
+
+#struct Weak
+#{
+#	var me.ptr C.Void*
+#	var me.genID UIntPtr
+	
+#	init(ptr C.Void*) # snapshot
+#	{
+#		me.ptr = ptr
+#		if ptr != nil {
+#			me.genID = getGenID(ptr)
+#		}
+#		else {
+#			me.genID = 0
+#		}
+#	}
+	
+#	func me.isValid() Bool
+#	{
+#		return
+#			me.ptr != nil and
+#			me.genID == getGenID(me.ptr)
+#	}
+	
+#	func me.isEqual(w Weak) Bool
+#	{
+#		return
+#			me.ptr == w.ptr and
+#			me.genID == w.genID
+#	}
+	
+#	func me.getCheckedPtr() C.Void*
+#	{
+#		if me.isValid() != true { C.Lib.abort() }
+#		return me.ptr
+#	}
+	
+#	func getGenID(ptr C.Void*) UIntPtr
+#	{
+#		# TODO: This function is unneeded once a proper "cast" feature is working.
+		
+#		var genIDPtr UIntPtr* = ptr
+#		return genIDPtr
+		
+#		#var id UIntPtr
+#		#C.String.memcpy(id, ptr, C.sizeof(UIntPtr))
+#		#return id
+#	}
 #}
 
 # ---

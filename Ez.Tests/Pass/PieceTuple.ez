@@ -124,9 +124,11 @@ func main()
 	if inspectTuple(t2) != 78 { C.Lib.exit(11) }
 
 	out t3 = copy t2
-	t3.left.code = 200
+	if t3.left != nil { t3.left.code = 200 } else { C.Lib.exit(12) }
 	t3.view.id = 18
-	if t2.left.code != 20 { C.Lib.exit(12) }
+	if t2.left != nil {
+		if t2.left.code != 20 { C.Lib.exit(12) }
+	} else { C.Lib.exit(12) }
 	if pkt.header.id != 18 { C.Lib.exit(13) }
 
 	free t2.left

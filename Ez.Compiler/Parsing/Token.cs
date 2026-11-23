@@ -207,6 +207,7 @@ public struct Token
 	// ---
 
 	private const int noLine = -1; // Tokens with this line value are generated.
+	internal bool isGenerated() => this.line == noLine;
 
 	// Literals
 	private static readonly Source source_NoneLiteral = new Source(Lexer.noneLiteral);

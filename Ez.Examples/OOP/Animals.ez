@@ -58,7 +58,7 @@ object President Person
 	{
 		IO.print("Lets begin the meeting.")
 		
-		if me.assistant {
+		if me.assistant != nil {
 			IO.write("This is my assistant, %s.\n", me.assistant.name)
 			IO.print("They are the best assistant. The very best.")
 		}

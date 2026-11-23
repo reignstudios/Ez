@@ -1,0 +1,5 @@
+object Item { var me.value Int }
+
+func read(item Item?) Int { return item.value }
+
+func main() { }

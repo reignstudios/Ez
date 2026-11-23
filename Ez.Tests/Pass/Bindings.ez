@@ -104,14 +104,31 @@ func main()
 	ref firstRef = first
 	firstRef.peer = second
 	if first.value != 150 { C.Lib.exit(6) }
-	if first.peer.value != 200 { C.Lib.exit(7) }
+	if first.peer != nil {
+		if first.peer.value != 200 { C.Lib.exit(7) }
+	} else { C.Lib.exit(7) }
 
 	# ref and weak (!) on entity + aspect
 	ref u1 = UnitEntity(7, 50)
 	ref u2 = UnitEntity(9, 80)
 	u1.target = u2
 	var weakUnit UnitEntity! = u1
-	if weakUnit.target.tag != 9 { C.Lib.exit(8) }
+	if weakUnit != nil {
+		if weakUnit.target != nil {
+			if weakUnit.target.tag != 9 { C.Lib.exit(8) }
+		} else { C.Lib.exit(8) }
+	} else { C.Lib.exit(8) }
+
+	out doomed = NodeItem(300)
+	var stale NodeItem! = doomed
+	if stale == nil { C.Lib.exit(20) }
+	free doomed
+	if stale != nil { C.Lib.exit(21) }
+	var replacement = NodeItem(400)
+	if replacement.genID != 1 { C.Lib.exit(22) }
+	if stale != nil { C.Lib.exit(23) }
+	var empty NodeItem! = nil
+	if empty != nil { C.Lib.exit(24) }
 
 	ref hpRef = healAspect(UnitEntity.healthAspects[0], 25)
 	if hpRef.hp != 75 { C.Lib.exit(9) }

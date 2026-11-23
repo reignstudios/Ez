@@ -16,15 +16,23 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 	private UsedGenerics? activeGenerics;
 	private bool suppressGenericPathSuffix;
 
+	private const string sourcePathName = "src";
+	private const string objectPathName = "obj";
+
 	private const string baseName = "base";
+
+	private const string EzWeak_Type = "EzWeak";
+	private const string EzWeak_genID_Type = "uintptr_t"; // HACK: Must match `Object`/`Entity` type's `genID` field size.
+	private const string EzWeak_generationCall = "EzWeak_generation";
+	private const string EzWeak_snapshotCall = "EzWeak_snapshot";
+	private const string EzWeak_isValidCall = "EzWeak_valid";
+	private const string EzWeak_checkedPtrCall = "EzWeak_checked_ptr";
+	private const string EzWeak_weakEqualCall = "EzWeak_weak_equal";
 
 	public Builder_C(string cachePath, Module module) : base(cachePath, module)
 	{}
 
 	// ---
-
-	private const string sourcePathName = "src";
-	private const string objectPathName = "obj";
 
 	internal static string setupPaths(string workingCachePath)
 	{
@@ -81,6 +89,15 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 				// Write the module header.
 				this.writeUseExterns(writer, module);
+				writer.WriteLine("#include <stdint.h>");
+				writer.WriteLine("#include <string.h>");
+				writer.WriteLine("#include <stdlib.h>");
+				writer.WriteLine($"struct {EzWeak_Type} {{ void *ptr; {EzWeak_genID_Type} genID; }};");
+				writer.WriteLine($"static inline {EzWeak_genID_Type} {EzWeak_generationCall}(const void *ptr) {{ {EzWeak_genID_Type} id; memcpy(&id, ptr, sizeof id); return id; }}");
+				writer.WriteLine($"static inline struct {EzWeak_Type} {EzWeak_snapshotCall}(void *ptr) {{ return (struct {EzWeak_Type}){{ ptr, ptr ? {EzWeak_generationCall}(ptr) : 0 }}; }}");
+				writer.WriteLine($"static inline int {EzWeak_isValidCall}(struct {EzWeak_Type} ref) {{ return ref.ptr && {EzWeak_generationCall}(ref.ptr) == ref.genID; }}");
+				writer.WriteLine($"static inline void *{EzWeak_checkedPtrCall}(struct {EzWeak_Type} ref) {{ if (!{EzWeak_isValidCall}(ref)) abort(); return ref.ptr; }}");
+				writer.WriteLine($"static inline int {EzWeak_weakEqualCall}(struct {EzWeak_Type} a, struct {EzWeak_Type} b) {{ return a.ptr == b.ptr && a.genID == b.genID; }}");
 				this.writeModuleUsedTypes(writer, module); // Write type definitions.
 				this.writeModuleUsedFunctions(writer, module); // Write function forward-declares.
 				this.writeModuleUsedGlobalVars(writer, module); // Write local variables from this module.
@@ -494,6 +511,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 		var assignNode = assignment.node;
 		var defineTypeName = this.resolveActiveTypeName(define.getTypeName());
+		if (this.writeWeakConversion(writer, assignNode, defineTypeName, context, define is VarDefine variable && variable.isGlobal())) return;
 		var defineTypeDef = defineTypeName?.getTypeDefine();
 		var definePointerDepth = this.getResolvedPointerDepth(define, context);
 
@@ -1196,6 +1214,12 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 	public override void writeTypeName(StreamWriter writer, TypeName typeName, DefineContext context)
 	{
 		var resolvedTypeName = this.resolveActiveTypeName(typeName)!;
+		if (context != DefineContext.Generic && resolvedTypeName.isUnowned())
+		{
+			writer.Write("struct ");
+			writer.Write(EzWeak_Type);
+			return;
+		}
 		var typeDefine = resolvedTypeName.getTypeDefine(); // Get the actual type define (ie, handle aliases).
 		if (typeDefine == null) throw new Compiler.Error($"TypeName's type define is null: {typeName.token.toError()}");
 
@@ -1241,6 +1265,40 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				}
 			}
 		}
+	}
+
+	private static bool isNil(Node node) => TakeAction.unwrapParentheses(node) is Literal { token.kind: Token.Kind.NoneLiteral };
+
+	private void writeWeakPointer(StreamWriter writer, Node node, DefineContext context)
+	{
+		writer.Write("((");
+		this.writeTypeName(writer, node.getTypeName()!, DefineContext.Generic);
+		writer.Write("*)");
+		writer.Write(EzWeak_checkedPtrCall);
+		writer.Write('(');
+		this.writeNode(writer, node, context);
+		writer.Write("))");
+	}
+
+	private bool writeWeakConversion(StreamWriter writer, Node node, TypeName? target, DefineContext context, bool global = false)
+	{
+		var source = this.resolveActiveTypeName(node.getTypeName());
+		if (target?.isUnowned() == true)
+		{
+			if (isNil(node)) writer.Write(global ? "{0}" : $"(struct {EzWeak_Type}){{0}}");
+			else if (source?.isUnowned() == true) this.writeNode(writer, node, context);
+			else
+			{
+				writer.Write(EzWeak_snapshotCall);
+				writer.Write('(');
+				this.writeNode(writer, node, context);
+				writer.Write(')');
+			}
+			return true;
+		}
+		if (source?.isUnowned() != true) return false;
+		this.writeWeakPointer(writer, node, context);
+		return true;
 	}
 
 	private void writeCallFuncName(StreamWriter writer, FuncDefine funcDefine)
@@ -1375,6 +1433,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				{
 					var paramTypeDef = paramTypeName.getTypeDefine();
 					var paramContext = parameter.isIndirectRef(paramTypeName) ? DefineContext.Parameter : DefineContext.Member;
+					if (this.writeWeakConversion(writer, argument, paramTypeName, DefineContext.Function)) continue;
 					var paramBracketDepth = paramTypeName.getPointerDepth(paramContext, 0) +
 						((parameter.isIndirectRef(paramTypeName) && (paramTypeDef == null || !paramTypeDef.isPointer(paramContext))) ? 1 : 0);
 
@@ -1402,6 +1461,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	private void writeMeArgument(StreamWriter writer, Node meNode, FuncDefine funcDefine)
 	{
+		if (this.writeWeakConversion(writer, meNode, null, DefineContext.Function)) return;
 		if (funcDefine.ownDefine is TypeDefine ownerTypeDef)
 		{
 			var expectedPtrDepth = ownerTypeDef.isPointerWhenPassed() ? 1 : 0;
@@ -1552,6 +1612,41 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeBinaryOperator(StreamWriter writer, BinaryOperator oper, DefineContext context)
 	{
+		var leftType = this.resolveActiveTypeName(oper.nodeA.getTypeName());
+		var rightType = this.resolveActiveTypeName(oper.nodeB.getTypeName());
+		if (oper.token.kind == Token.Kind.EqualOperator && (leftType?.isUnowned() == true || rightType?.isUnowned() == true))
+		{
+			this.writeNode(writer, oper.nodeA, context);
+			writer.Write(" = ");
+			this.writeWeakConversion(writer, oper.nodeB, leftType, context);
+			return;
+		}
+		if (oper.token.kind is Token.Kind.IsEqualOperator or Token.Kind.NotEqualOperator &&
+			(leftType?.isUnowned() == true || rightType?.isUnowned() == true))
+		{
+			var leftNil = isNil(oper.nodeA);
+			var rightNil = isNil(oper.nodeB);
+			var nilComparison = leftNil || rightNil;
+			writer.Write('(');
+			if ((oper.token.kind == Token.Kind.IsEqualOperator) == nilComparison) writer.Write('!');
+			if (nilComparison)
+			{
+				writer.Write(EzWeak_isValidCall);
+				writer.Write('(');
+				this.writeNode(writer, leftNil ? oper.nodeB : oper.nodeA, context);
+			}
+			else
+			{
+				writer.Write(EzWeak_weakEqualCall);
+				writer.Write('(');
+				var weakType = leftType?.isUnowned() == true ? leftType : rightType;
+				this.writeWeakConversion(writer, oper.nodeA, weakType, context);
+				writer.Write(", ");
+				this.writeWeakConversion(writer, oper.nodeB, weakType, context);
+			}
+			writer.Write("))");
+			return;
+		}
 		if (oper.funcDefine != null)
 		{
 			this.writeOperatorCall(writer, oper, context);
@@ -1617,7 +1712,12 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 	{
 		if (!oper.nodeA.isTypeName())
 		{
-			if (oper.nodeA is Name nodeAName)
+			if (this.resolveActiveTypeName(oper.nodeA.getTypeName())?.isUnowned() == true)
+			{
+				this.writeWeakPointer(writer, oper.nodeA, context);
+				writer.Write("->");
+			}
+			else if (oper.nodeA is Name nodeAName)
 			{
 				this.writeName(writer, nodeAName);
 				this.writeDotSymbol(writer, nodeAName, context);
@@ -1924,7 +2024,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				}
 			}
 
-			this.writeNode(writer, returnAction.result, DefineContext.Function);
+			if (!this.writeWeakConversion(writer, returnAction.result, this.resolveActiveTypeName(returnAction.ownDefine?.getTypeName()), DefineContext.Function))
+				this.writeNode(writer, returnAction.result, DefineContext.Function);
 		}
 	}
 

@@ -313,13 +313,13 @@ object Image
 
 object Scene
 {
-	var me.lights Light* #List[Light]
-	var me.spheres Sphere* #List[Sphere]
+	var me.lights Light* #List<Light>
+	var me.spheres Sphere* #List<Sphere>
 	
 	var me.lightCount Count
 	var me.sphereCount Count
 	
-	init(lightCount Count, sphereCount Count) #(lights List[Light], spheres List[Sphere])
+	init(lightCount Count, sphereCount Count) #(lights List<Light>, spheres List<Sphere>)
 	{
 		#me.lights = lights
 		#me.spheres = spheres

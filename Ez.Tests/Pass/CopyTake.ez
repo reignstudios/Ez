@@ -152,17 +152,39 @@ func main()
 	var sharedPeer = TreeNode(999)
 	root.peer = sharedPeer
 	root.left = TreeNode(20)
+	if root.left == nil { C.Lib.exit(3)
+		free root
+		return
+	}
 	root.left.left = TreeNode(30)
 	root.right = TreeNode(40)
+	if root.left.left == nil {
+		C.Lib.exit(5)
+		free root
+		return
+	}
 
 	# 2. Deep `copy` of recursive object tree + shallow weak `!` field
 	out cloned = copy root
 	if cloned.value != 10 { C.Lib.exit(2) }
-	if cloned.left == nil { C.Lib.exit(3) }
+	if cloned.left == nil { C.Lib.exit(3)
+		free cloned
+		free root
+		return
+	}
 	if cloned.left.value != 20 { C.Lib.exit(4) }
-	if cloned.left.left == nil { C.Lib.exit(5) }
+	if cloned.left.left == nil { C.Lib.exit(5)
+		free cloned
+		free root
+		return
+	}
 	if cloned.left.left.value != 30 { C.Lib.exit(6) }
-	if cloned.right == nil { C.Lib.exit(7) }
+	if cloned.right == nil {
+		C.Lib.exit(7)
+		free cloned
+		free root
+		return
+	}
 	if cloned.right.value != 40 { C.Lib.exit(8) }
 	if cloned.peer != sharedPeer { C.Lib.exit(9) }
 
@@ -176,19 +198,26 @@ func main()
 
 	# Mutating shared weak target must be visible through both weak references
 	sharedPeer.value = 777
-	if cloned.peer.value != 777 { C.Lib.exit(13) }
+	if cloned.peer != nil {
+		if cloned.peer.value != 777 { C.Lib.exit(13) }
+	} else { C.Lib.exit(13) }
 
 	# Freeing clone must not free `sharedPeer` or `root`
 	free cloned
 	if sharedPeer.value != 777 { C.Lib.exit(14) }
-	if root.left.value != 20 { C.Lib.exit(15) }
+	if root.left != nil {
+		if root.left.value != 20 { C.Lib.exit(15) }
+	} else { C.Lib.exit(15) }
 
 	# 3. `take` on optional `?` member field nulls out the field
 	out detachedLeft = take root.left
 	if root.left != nil { C.Lib.exit(16) }
-	if detachedLeft == nil { C.Lib.exit(17) }
-	if detachedLeft.value != 20 { C.Lib.exit(18) }
-	if detachedLeft.left.value != 30 { C.Lib.exit(19) }
+	if detachedLeft != nil {
+		if detachedLeft.value != 20 { C.Lib.exit(18) }
+		if detachedLeft.left != nil {
+			if detachedLeft.left.value != 30 { C.Lib.exit(19) }
+		} else { C.Lib.exit(19) }
+	} else { C.Lib.exit(17) }
 
 	# `copy` on nil optional object returns nil
 	out copyOfNil = copy root.left
@@ -244,8 +273,9 @@ func main()
 	var slot = OptionalSlot<Tag>(Tag(321))
 	out extracted = slot.extract()
 	if slot.item != nil { C.Lib.exit(36) }
-	if extracted == nil { C.Lib.exit(37) }
-	if extracted.code != 321 { C.Lib.exit(38) }
+	if extracted != nil {
+		if extracted.code != 321 { C.Lib.exit(38) }
+	} else { C.Lib.exit(37) }
 	free extracted
 
 	# 7. Early-return `take` and re-assignment restoring invalidated `out` local

@@ -42,8 +42,10 @@ entity Missile
 
 	func me.update() { } # TODO
 	func me.hit() {
-		me.ship.points = me.ship.points + 100
-		#me.destroy() # TODO: Make entity destroy function!
+		if me.ship != nil {
+			me.ship.points = me.ship.points + 100
+		}
+		free me # Remove missile.
 	}
 }
 
@@ -103,7 +105,9 @@ func missile_system()
 		ref place = Missile.placeAspects[i]
 		ref motion = Missile.motionAspects[i]
 
-		IO.write("Missile of %s\n", missile.ship.name)
+		if missile.ship != nil {
+			IO.write("Missile of %s\n", missile.ship.name)
+		}
 
 		IO.write("Missile.place.position.x: %.1f\n", place.position.x)
 		IO.write("Missile.place.position.y: %.1f\n", place.position.y)
