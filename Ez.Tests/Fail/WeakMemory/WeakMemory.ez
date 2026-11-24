@@ -1,7 +1,7 @@
 memory Storage
 {
 	var me.items[] Int
-	init(count Count) {}
+	init(size C.Size) {}
 }
 
 func main()

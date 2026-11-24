@@ -32,7 +32,7 @@ struct Number  = C.Double
 
 struct Char = C.Char # TODO: Map this to `C.UChar.Char8` instead.
 object Text @extern("char") # TODO: Make actual `Text` memory type..
-#memory Text Buffer<Char>
+#memory Text Array<Char>
 #{
 #	init(str C.Char*) { ... }
 #	
@@ -45,6 +45,7 @@ object Text @extern("char") # TODO: Make actual `Text` memory type..
 memory Memory
 {
 	var me.next C.Void*
+	#init(size C.Size) {}
 }
 
 object Object
@@ -99,14 +100,17 @@ entity Entity
 
 # ---
 
-memory Buffer<Item>
+memory Array<Item>
 {
 	var me.count Count
 	var me.items[] Item
 	
-	init(count Count)
+	init(size C.Size, count Count) # TODO: Remove the `size C.Size` parameter!
 	{
+		#var size C.Size = count * C.sizeof(Item)
+		#me(size)
 		me.count = count
+		#C.String.memset(me.items, nil, size)
 	}
 }
 
@@ -116,10 +120,14 @@ memory List<Item>
 	var me.capacity Count
 	var me.items[] Item
 	
-	init(count Count, capacity Count)
+	init(size C.Size, count Count, capacity Count) # TODO: Remove the `size C.Size` parameter!
 	{
+		#var countSize C.Size = count * C.sizeof(Item)
+		#var memorySize C.Size = capacity * C.sizeof(Item)
+		#me(memorySize)
 		me.count = count
 		me.capacity = capacity
+		#C.String.memset(me.items, nil, countSize) # Only zero used memory.
 	}
 }
 

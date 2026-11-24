@@ -1,7 +1,0 @@
-memory MissingCount
-{
-	var me.items[] Int
-	init(size Count) { }
-}
-
-func main() { }

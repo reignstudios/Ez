@@ -129,7 +129,7 @@
 	- Declares a trailing C flexible array member (`T _items[]`).
 	- The `[]` must be contiguous.
 	- A concrete `memory` type must have exactly one such field, as its last instance field.
-	- Each constructor must accept a `count Count` parameter. The allocation is `sizeof(MemoryType) + count * sizeof(T)` bytes. Storing the count is optional.
+	- Each constructor must accept a `size C.Size` parameter for the number of trailing bytes. The allocation is `sizeof(MemoryType) + size` bytes. An element count is independent of this byte size.
 	- The field cannot have an initializer. Its elements occupy trailing storage in the same allocation as the instance.
 	- Indexing has no bounds checks.
 

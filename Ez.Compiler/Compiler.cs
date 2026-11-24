@@ -21,24 +21,24 @@ public class Compiler
 	private static string workingCachePath = "";
 	private static string workingBuildPath = "";
 
-	internal static TypeDefine? literalType_C_Void;
-	internal static TypeDefine? literalType_C_Char;
+	internal static TypeDefine? c_Void_TypeDef;
+	internal static TypeDefine? c_Char_TypeDef;
 
-	internal static TypeDefine? literalType_Bool;
+	internal static TypeDefine? ezType_Bool;
 
-	internal static TypeDefine? literalType_Int;
-	internal static TypeDefine? literalType_Integer;
+	internal static TypeDefine? ezType_Int;
+	internal static TypeDefine? ezType_Integer;
 
-	internal static TypeDefine? literalType_Num;
-	internal static TypeDefine? literalType_Number;
+	internal static TypeDefine? ezType_Num;
+	internal static TypeDefine? ezType_Number;
 
-	internal static TypeDefine? literalType_Char;
-	internal static TypeDefine? literalType_Text;
+	internal static TypeDefine? ezType_Char;
+	internal static TypeDefine? ezType_Text;
 
-	internal static TypeDefine? memoryHeaderType;
-	internal static TypeDefine? objectHeaderType;
-	internal static TypeDefine? entityHeaderType;
-	internal static TypeDefine? countType;
+	internal static TypeDefine? ezType_Memory;
+	internal static TypeDefine? ezType_Object;
+	internal static TypeDefine? ezType_Entity;
+	internal static TypeDefine? c_Size_TypeDef;
 	internal static VarDefine? freeDepth;
 
 	// ---
@@ -401,25 +401,25 @@ public class Compiler
 		if (ezModule == null) throw new Error("Failed to find C module.");
 
 		// Ez types.
-		literalType_Bool = ezModule.findTypeDefine("Bool");
+		ezType_Bool = ezModule.findTypeDefine("Bool");
 
-		literalType_Int = ezModule.findTypeDefine("Int");
-		literalType_Integer = ezModule.findTypeDefine("Integer");
+		ezType_Int = ezModule.findTypeDefine("Int");
+		ezType_Integer = ezModule.findTypeDefine("Integer");
 
-		literalType_Num = ezModule.findTypeDefine("Num");
-		literalType_Number = ezModule.findTypeDefine("Number");
+		ezType_Num = ezModule.findTypeDefine("Num");
+		ezType_Number = ezModule.findTypeDefine("Number");
 
-		literalType_Char = ezModule.findTypeDefine("Char");
-		literalType_Text = ezModule.findTypeDefine("Text");
+		ezType_Char = ezModule.findTypeDefine("Char");
+		ezType_Text = ezModule.findTypeDefine("Text");
 
-		memoryHeaderType = ezModule.findTypeDefine("Memory");
-		objectHeaderType = ezModule.findTypeDefine("Object");
-		entityHeaderType = ezModule.findTypeDefine("Entity");
-		countType = ezModule.findTypeDefine("Count");
+		ezType_Memory = ezModule.findTypeDefine("Memory");
+		ezType_Object = ezModule.findTypeDefine("Object");
+		ezType_Entity = ezModule.findTypeDefine("Entity");
 
 		// C types.
-		literalType_C_Void = cModule.findTypeDefine("Void");
-		literalType_C_Char = cModule.findTypeDefine("Char");
+		c_Void_TypeDef = cModule.findTypeDefine("Void");
+		c_Char_TypeDef = cModule.findTypeDefine("Char");
+		c_Size_TypeDef = cModule.findTypeDefine("Size");
 	}
 
 	public static void setupMainPackage(Package package, string mainName)

@@ -6,15 +6,15 @@ struct Item
 memory ItemBuffer
 {
 	var me.items[] Item
-	init(count Count)
+	init(size C.Size)
 	{
-		me.items[count - 1].value = 42
+		me.items[size / C.sizeof(Item) - 1].value = 42
 	}
 }
 
 func main()
 {
-	out buffer = ItemBuffer(2)
+	out buffer = ItemBuffer(2 * C.sizeof(Item))
 	var items Item[] = buffer.items
 	var value Int* = items[1].value
 	var pointers Int*[] = C.Lib.malloc(C.sizeof(UIntPtr))

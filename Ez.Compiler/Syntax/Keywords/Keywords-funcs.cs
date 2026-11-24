@@ -123,18 +123,17 @@ public class FuncDefine : KeyDefine
 
 		var owner = (TypeDefine)this.ownDefine!;
 		Node? tailSize = null;
-		if (owner.flexibleTail is { } tail)
+		if (owner.flexibleTail != null)
 		{
-			ParamDefine? count = null;
+			ParamDefine? size = null;
 			foreach (var param in this.parameters ?? [])
 			{
-				if (param.nameToken.isText("count") && param.getTypeName() is { typeMarks: null } countType && countType.define == Compiler.countType)
-					count = param;
+				if (param.nameToken.isText("size") && param.getTypeName() is { typeMarks: null } sizeType && sizeType.define == Compiler.c_Size_TypeDef)
+					size = param;
 			}
-			if (count == null)
-				throw new Compiler.Error($"A flexible object constructor requires a `count Count` parameter: {this.nameToken.toError()}");
-			tailSize = new BinaryOperator(Token.MultiplyOperator, new Name(count.nameToken) { define = count },
-				TypeDefine.heapLibraryCall(Token.C_sizeof, tail.getTypeName()!));
+			if (size == null)
+				throw new Compiler.Error($"A `memory` constructor requires a `size C.Size` parameter: {this.nameToken.toError()}");
+			tailSize = new Name(size.nameToken) { define = size };
 		}
 		var nodes = owner.buildHeapAllocation(this, codeDef, Token.MeKeyword, meTypeName, tailSize);
 		codeDef.insertNodes(nodes);
@@ -325,7 +324,7 @@ public class FuncDefine : KeyDefine
 				if (paramTypeDef == null) throw new Compiler.Error("Parameter TypeDefine is null.");
 
 				// NOTE: Special Exception - We ALWAYS match Void parameters to ANY argument.
-				if (paramTypeDef == Compiler.literalType_C_Void) continue;
+				if (paramTypeDef == Compiler.c_Void_TypeDef) continue;
 
 				var arg = call.arguments[i];
 				var argTypeDef = arg.getTypeDefine()!.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.

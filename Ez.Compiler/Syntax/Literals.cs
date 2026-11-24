@@ -22,19 +22,19 @@ public class Literal : Node
 		TypeDefine? litType;
 		switch (this.token.kind)
 		{
-			case Token.Kind.NoneLiteral: return Compiler.literalType_C_Void; // return null;
+			case Token.Kind.NoneLiteral: return Compiler.c_Void_TypeDef; // return null;
 
 			case Token.Kind.TrueLiteral:
-			case Token.Kind.FalseLiteral: litType = Compiler.literalType_Bool; break;
+			case Token.Kind.FalseLiteral: litType = Compiler.ezType_Bool; break;
 
-			case Token.Kind.IntLiteral: litType = Compiler.literalType_Int; break;
-			case Token.Kind.IntegerLiteral: litType = Compiler.literalType_Integer; break;
+			case Token.Kind.IntLiteral: litType = Compiler.ezType_Int; break;
+			case Token.Kind.IntegerLiteral: litType = Compiler.ezType_Integer; break;
 
-			case Token.Kind.NumLiteral: litType = Compiler.literalType_Num; break;
-			case Token.Kind.NumberLiteral: litType = Compiler.literalType_Number; break;
+			case Token.Kind.NumLiteral: litType = Compiler.ezType_Num; break;
+			case Token.Kind.NumberLiteral: litType = Compiler.ezType_Number; break;
 
-			case Token.Kind.CharLiteral: litType = Compiler.literalType_Char; break;
-			case Token.Kind.TextLiteral: litType = Compiler.literalType_Text; break;
+			case Token.Kind.CharLiteral: litType = Compiler.ezType_Char; break;
+			case Token.Kind.TextLiteral: litType = Compiler.ezType_Text; break;
 
 			default: throw new Compiler.Error($"Failed to get Literal type: {this.token.toError()} - {this.token.kind.ToString()}");
 		}

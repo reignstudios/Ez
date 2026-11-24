@@ -1430,7 +1430,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				var parameter = funcDef.parameters[i];
 				var paramTypeName = this.resolveActiveTypeName(parameter.getTypeName()?.substituteGenerics(callGenericContext));
 
-				if (paramTypeName!.define == Compiler.literalType_C_Void && paramTypeName!.typeMarks == null)
+				if (paramTypeName!.define == Compiler.c_Void_TypeDef && paramTypeName!.typeMarks == null)
 				{
 					// Special exception for C `Void` parameters WITHOUT `*` marks to map to C macros.
 					if (argument.isTypeName())

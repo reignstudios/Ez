@@ -50,9 +50,9 @@ public class TypeDefine : KeyDefine
 	internal bool isOwningHeapType() => this.keyToken.kind is Token.Kind.ObjectKeyword or Token.Kind.MemoryKeyword;
 	internal TypeDefine? heapHeader() => this.keyToken.kind switch
 	{
-		Token.Kind.MemoryKeyword => Compiler.memoryHeaderType,
-		Token.Kind.ObjectKeyword => Compiler.objectHeaderType,
-		Token.Kind.EntityKeyword => Compiler.entityHeaderType,
+		Token.Kind.MemoryKeyword => Compiler.ezType_Memory,
+		Token.Kind.ObjectKeyword => Compiler.ezType_Object,
+		Token.Kind.EntityKeyword => Compiler.ezType_Entity,
 		_ => null
 	};
 	internal bool usesMemberTake;
@@ -215,7 +215,7 @@ public class TypeDefine : KeyDefine
 		}
 
 		this.definition?.resolveStructure(ownModule, ownScope);
-		if (this.isMemory() && this != Compiler.memoryHeaderType && this.definition is CodeScope && this.flexibleTail == null)
+		if (this.isMemory() && this != Compiler.ezType_Memory && this.definition is CodeScope && this.flexibleTail == null)
 		{
 			throw new Compiler.Error($"A `memory` type requires a flexible tail field: {this.nameToken.toError()}");
 		}
@@ -266,7 +266,7 @@ public class TypeDefine : KeyDefine
 		Node makeRootType() => new DotOperator(
 			Token.DotOperator,
 			new TypeName(Token.C, null, null),
-			new TypeName(Compiler.literalType_C_Void!.nameToken, null, pointerMarks)
+			new TypeName(Compiler.c_Void_TypeDef!.nameToken, null, pointerMarks)
 		);
 		
 		lostRoot = codeDef.injectVarDefine(_lost_NameToken, makeRootType(), this.ownModule, this, true);
@@ -995,7 +995,7 @@ public class TypeDefine : KeyDefine
 		if (this.definition is not CodeScope codeDef) return; // TODO: Throw error?
 
 		// TODO: Use `Compiler.literalType_Size` once it's available.
-		var sizeTypeNameToken = Compiler.literalType_Int!.nameToken;
+		var sizeTypeNameToken = Compiler.ezType_Int!.nameToken;
 
 		// Inject `global` ECS backing arrays (`entityArray` and `entityCount`).
 		var ptrMarks = new TypeMarks(null, [new TypeMark(Token.MultiplyOperator, null)]);

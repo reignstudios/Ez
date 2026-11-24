@@ -342,14 +342,14 @@ public class TypeName : Name
 
 	public bool isTextual()
 	{
-		if (this.typeDefine == Compiler.literalType_Text) return true;
-		if (this.typeDefine == Compiler.literalType_C_Char && this.typeMarks != null) return true;
+		if (this.typeDefine == Compiler.ezType_Text) return true;
+		if (this.typeDefine == Compiler.c_Char_TypeDef && this.typeMarks != null) return true;
 		return false;
 	}
 
 	public bool isNilable()
 	{
-		if (this.typeDefine == Compiler.literalType_C_Void) return true; // NOTE: `nil` literal sets TypeDefine as `void`.. might want to make a special `Nil` type for this in the future.
+		if (this.typeDefine == Compiler.c_Void_TypeDef) return true; // NOTE: `nil` literal sets TypeDefine as `void`.. might want to make a special `Nil` type for this in the future.
 		return this.isOptional();
 	}
 
