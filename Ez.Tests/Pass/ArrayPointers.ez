@@ -1,0 +1,30 @@
+struct Item
+{
+	var me.value Int
+}
+
+memory ItemBuffer
+{
+	var me.items[] Item
+	init(count Count)
+	{
+		me.items[count - 1].value = 42
+	}
+}
+
+func main()
+{
+	out buffer = ItemBuffer(2)
+	var items Item[] = buffer.items
+	var value Int* = items[1].value
+	var pointers Int*[] = C.Lib.malloc(C.sizeof(UIntPtr))
+	pointers[0] = value
+	var result Int = pointers[0]
+	C.Lib.free(C.toVoidPtr(pointers))
+	free
+	{
+		free buffer
+		if items[1].value != 42 { C.Lib.exit(2) }
+	}
+	if result != 42 { C.Lib.exit(1) }
+}

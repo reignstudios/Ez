@@ -308,6 +308,13 @@ public struct Parser
 
 	private void readScope(char currentChar)
 	{
+		if (currentChar == '[' && this.index + 1 < this.source.text.Length && this.source.text[this.index + 1] == ']')
+		{
+			this.token.kind = Token.Kind.ArrayPtr;
+			this.index++;
+			this.readSingle();
+			return;
+		}
 		switch (currentChar)
 		{
 			case Lexer.OpenBrace: this.token.kind = Token.Kind.OpenBrace; break;
@@ -431,6 +438,7 @@ public struct Parser
 		else if (this.token.isText(Lexer.unionKeyword)) this.token.kind = Token.Kind.UnionKeyword;
 		else if (this.token.isText(Lexer.structKeyword)) this.token.kind = Token.Kind.StructKeyword;
 		else if (this.token.isText(Lexer.objectKeyword)) this.token.kind = Token.Kind.ObjectKeyword;
+		else if (this.token.isText(Lexer.memoryKeyword)) this.token.kind = Token.Kind.MemoryKeyword;
 		else if (this.token.isText(Lexer.entityKeyword)) this.token.kind = Token.Kind.EntityKeyword;
 		else if (this.token.isText(Lexer.aspectKeyword)) this.token.kind = Token.Kind.AspectKeyword;
 		else if (this.token.isText(Lexer.pieceKeyword)) this.token.kind = Token.Kind.PieceKeyword;
@@ -521,6 +529,7 @@ public struct Parser
 			case Token.Kind.UnionKeyword:
 			case Token.Kind.StructKeyword:
 			case Token.Kind.ObjectKeyword:
+			case Token.Kind.MemoryKeyword:
 			case Token.Kind.EntityKeyword:
 			case Token.Kind.AspectKeyword:
 			case Token.Kind.PieceKeyword:
@@ -976,10 +985,17 @@ public struct Parser
 
 		this.readNextToken();
 
+		Token? arrayToken = null;
+		if (this.token.kind == Token.Kind.ArrayPtr)
+		{
+			arrayToken = this.token;
+			this.readNextToken();
+		}
 		var typeName = this.tryParseTypeNode();
 		var typeAttrs = this.tryParseAttributes();
 		var typeAssgn = this.tryParseAssignment(ownModule, ownDefine, ownScope);
 		var varDefine = new VarDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, typeName, typeAttrs, typeAssgn);
+		varDefine.flexibleArrayToken = arrayToken;
 
 		return varDefine;
 	}
@@ -1077,7 +1093,7 @@ public struct Parser
 		Token? returnKeyToken = null;
 		if (ownDefine is TypeDefine initOwnerType)
 		{
-			if (initOwnerType.keyToken.kind == Token.Kind.ObjectKeyword) returnKeyToken = Token.OutKeyword;
+			if (initOwnerType.isOwningHeapType()) returnKeyToken = Token.OutKeyword;
 			else if (initOwnerType.keyToken.kind == Token.Kind.EntityKeyword) returnKeyToken = Token.RefKeyword;
 		}
 		var returnDefine = new ReturnDefine(ownModule, ownDefine, ownScope, returnKeyToken, keyToken, typeNode);
@@ -1304,7 +1320,7 @@ public struct Parser
 	{
 		TypeMark[]? typeMarks = null;
 
-		while (this.token.kind == Token.Kind.MultiplyOperator)
+		while (this.token.kind is Token.Kind.MultiplyOperator or Token.Kind.ArrayPtr)
 		{
 			var pointerToken = this.token;
 			this.readNextToken();

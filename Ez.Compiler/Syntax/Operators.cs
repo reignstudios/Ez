@@ -166,6 +166,7 @@ public class DotOperator : Operator
 		if (this.resolvedTypeName != null)
 		{
 			var baseDepth = this.resolvedTypeName.getPointerDepth(context, depth);
+			if (this.nodeB is Name { define: VarDefine { flexibleArrayToken: not null } }) return baseDepth + 1;
 			var resolvedTypeDef = this.resolvedTypeName.getTypeDefine();
 			if (resolvedTypeDef != null && resolvedTypeDef.isPointer(context)) return baseDepth;
 			if (this.nodeB is Name nodeBName && nodeBName.define is DataDefine nodeBData && nodeBData.isIndirectRef(this.resolvedTypeName))

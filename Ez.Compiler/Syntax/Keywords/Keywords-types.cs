@@ -1,4 +1,6 @@
-﻿namespace Ez;
+﻿using System.Linq;
+
+namespace Ez;
 
 public class GenericDefine : TypeDefine
 {
@@ -42,6 +44,17 @@ public class TypeDefine : KeyDefine
 	internal VarDefine? lostRoot;
 	private VarDefine? deadRoot;
 	internal FuncDefine? copyFuncDefine;
+	internal VarDefine? flexibleTail => this.isMemory() && this.definition is CodeScope scope &&
+		scope.varDefines?.LastOrDefault(member => member.meToken != null) is { flexibleArrayToken: not null } tail ? tail : null;
+	internal bool isMemory() => this.keyToken.kind == Token.Kind.MemoryKeyword;
+	internal bool isOwningHeapType() => this.keyToken.kind is Token.Kind.ObjectKeyword or Token.Kind.MemoryKeyword;
+	internal TypeDefine? heapHeader() => this.keyToken.kind switch
+	{
+		Token.Kind.MemoryKeyword => Compiler.memoryHeaderType,
+		Token.Kind.ObjectKeyword => Compiler.objectHeaderType,
+		Token.Kind.EntityKeyword => Compiler.entityHeaderType,
+		_ => null
+	};
 	internal bool usesMemberTake;
 	internal CopyAction[]? genericCopyActions;
 	internal TakeAction[]? genericTakeActions;
@@ -173,9 +186,13 @@ public class TypeDefine : KeyDefine
 			this.baseTypeName = this.baseTypeNode.getTypeName();
 			this.baseTypeDefine = this.baseTypeName!.getTypeDefine();
 
-			var baseActualType = this.baseTypeDefine?.getTypeDefine();
-			if (baseActualType != null &&
-				(this.keyToken.kind == Token.Kind.AspectKeyword) != (baseActualType.keyToken.kind == Token.Kind.AspectKeyword))
+			var baseActualType = this.baseTypeDefine?.getTypeDefine() ?? this.baseTypeDefine;
+			if (this.isMemory() || baseActualType?.isMemory() == true)
+			{
+				throw new Compiler.Error($"`memory` types do not support explicit inheritance: {this.nameToken.toError()}");
+			}
+
+			if (baseActualType != null && (this.keyToken.kind == Token.Kind.AspectKeyword) != (baseActualType.keyToken.kind == Token.Kind.AspectKeyword))
 			{
 				throw new Compiler.Error($"`aspect` types cannot inherit from or serve as base for non-`aspect` types: {this.nameToken.toError()}");
 			}
@@ -184,12 +201,7 @@ public class TypeDefine : KeyDefine
 		}
 		else if (this.definition is CodeScope && !this.hasAttribute<ExternAttribute>())
 		{
-			var header = this.keyToken.kind switch
-			{
-				Token.Kind.ObjectKeyword => Compiler.objectHeaderType,
-				Token.Kind.EntityKeyword => Compiler.entityHeaderType,
-				_ => null
-			};
+			var header = this.heapHeader();
 
 			if (header != null && header != this)
 			{
@@ -203,6 +215,10 @@ public class TypeDefine : KeyDefine
 		}
 
 		this.definition?.resolveStructure(ownModule, ownScope);
+		if (this.isMemory() && this != Compiler.memoryHeaderType && this.definition is CodeScope && this.flexibleTail == null)
+		{
+			throw new Compiler.Error($"A `memory` type requires a flexible tail field: {this.nameToken.toError()}");
+		}
 
 		// Handle type aliases.
 		if (this.definition is Assignment assignDef)
@@ -229,7 +245,7 @@ public class TypeDefine : KeyDefine
 
 	private bool hasFreeFunc()
 	{
-		return this.keyToken.kind == Token.Kind.ObjectKeyword ||
+		return this.isOwningHeapType() ||
 			this.keyToken.kind == Token.Kind.EntityKeyword ||
 			this.keyToken.kind == Token.Kind.TupleKeyword;
 	}
@@ -240,13 +256,24 @@ public class TypeDefine : KeyDefine
 		if (this.definition is not CodeScope codeDef) return; // TODO: Throw error?
 
 		freeFuncDefine = this.injectDestructor(codeDef, this.keyToken.kind == Token.Kind.TupleKeyword ? _destroy_NameToken : _free_NameToken);
+		
 		if (!this.isHeapType() || this.hasAttribute<ExternAttribute>()) return;
+		
 		destroyFuncDefine = this.injectDestructor(codeDef, _destroy_NameToken);
+		
 		var pointerMarks = new TypeMarks(null, [new TypeMark(Token.MultiplyOperator, null)]);
-		Node makeRootType() => new DotOperator(Token.DotOperator, new TypeName(Token.C, null, null),
-			new TypeName(Compiler.literalType_C_Void!.nameToken, null, pointerMarks));
+		
+		Node makeRootType() => new DotOperator(
+			Token.DotOperator,
+			new TypeName(Token.C, null, null),
+			new TypeName(Compiler.literalType_C_Void!.nameToken, null, pointerMarks)
+		);
+		
 		lostRoot = codeDef.injectVarDefine(_lost_NameToken, makeRootType(), this.ownModule, this, true);
 		lostRoot.isCompilerGenerated = true;
+		
+		if (this.isMemory()) return;
+		
 		deadRoot = codeDef.injectVarDefine(_dead_NameToken, makeRootType(), this.ownModule, this, true);
 		deadRoot.isCompilerGenerated = true;
 	}
@@ -286,37 +313,82 @@ public class TypeDefine : KeyDefine
 		if (this.deadRoot != null)
 		{
 			Node generation() => heapMember(Token.MeKeyword, objectGenID_Name);
+			
 			funcCodeDef.addNode(assign(generation(), new BinaryOperator(Token.PlusOperator, generation(), new Literal(Token.OneLiteral))));
 			funcCodeDef.addNode(assign(heapMember(Token.MeKeyword, objectNext_Name), this.deadRootName()));
 			funcCodeDef.addNode(assign(this.deadRootName(), new Name(Token.MeKeyword)));
 		}
+		else if (this.isMemory() && this.destroyFuncDefine != null)
+		{
+			var pointer = new Call(
+				new DotOperator(
+					Token.DotOperator,
+					new TypeName(Token.C, null, null),
+					new Name(Token.C_toVoidPtr)
+				),
+				Token.OpenParameter,
+				Token.CloseParameter,
+				[new Name(Token.MeKeyword)]
+			);
+
+			funcCodeDef.addNode(heapLibraryCall(Token.C_Lib_free, pointer));
+		}
 	}
 
-	private Name deadRootName() => new Name(this.deadRoot!.nameToken) { define = this.deadRoot };
+	private Name deadRootName() =>
+		new Name(this.deadRoot!.nameToken) { define = this.deadRoot };
 
 	private static Node heapMember(Token instance, string member) =>
-		new DotOperator(Token.DotOperator, new Name(instance), new Name(Token.Name(member)));
+		new DotOperator(
+			Token.DotOperator,
+			new Name(instance),
+			new Name(Token.Name(member))
+		);
 
-	private static Node assign(Node target, Node value) => new BinaryOperator(Token.EqualOperator, target, value);
+	private static Node assign(Node target, Node value) =>
+		new BinaryOperator(Token.EqualOperator, target, value);
 
-	internal Node[] buildHeapAllocation(FuncDefine function, CodeScope scope, Token instance, TypeName type)
+	internal static Call heapLibraryCall(Token name, Node argument) =>
+		new Call(
+			new DotOperator(
+				Token.DotOperator,
+				new DotOperator(
+					Token.DotOperator,
+					new TypeName(Token.C, null, null),
+					new TypeName(Token.C_Lib, null, null)
+				),
+				new Name(name)
+			),
+			Token.OpenParameter,
+			Token.CloseParameter,
+			[argument]
+		);
+
+	internal Node[] buildHeapAllocation(FuncDefine function, CodeScope scope, Token instance, TypeName type, Node? tailSize = null)
 	{
-		Call libraryCall(Token name, Node argument) => new Call(
-			new DotOperator(Token.DotOperator,
-				new DotOperator(Token.DotOperator, new TypeName(Token.C, null, null), new TypeName(Token.C_Lib, null, null)),
-				new Name(name)), Token.OpenParameter, Token.CloseParameter, [argument]);
-
 		var isEntity = this.keyToken.kind == Token.Kind.EntityKeyword;
-		var variable = new VarDefine(this.ownModule, function, scope,
-			isEntity ? Token.RefKeyword : Token.OutKeyword, null, instance, type, null, null)
-			{ isCompilerGenerated = true };
+		var variable = new VarDefine(this.ownModule, function, scope, isEntity ? Token.RefKeyword : Token.OutKeyword, null, instance, type, null, null)
+		{
+			isCompilerGenerated = true
+		};
+		
+		Node size = heapLibraryCall(Token.C_sizeof, type);
+		if (tailSize != null)
+		{
+			size = new BinaryOperator(Token.PlusOperator, size, tailSize);
+			return [
+				variable,
+				assign(new Name(instance), heapLibraryCall(Token.C_Lib_malloc, size)),
+				assign(heapMember(instance, objectNext_Name), new Literal(Token.NoneLiteral))
+			];
+		}
 		
 		var reuse = new LocalScope();
 		reuse.addNode(assign(new Name(instance), this.deadRootName()));
 		reuse.addNode(assign(this.deadRootName(), heapMember(instance, objectNext_Name)));
 		
 		var fresh = new LocalScope();
-		fresh.addNode(assign(new Name(instance), libraryCall(Token.C_Lib_malloc, libraryCall(Token.C_sizeof, type))));
+		fresh.addNode(assign(new Name(instance), heapLibraryCall(Token.C_Lib_malloc, size)));
 		fresh.addNode(assign(heapMember(instance, objectGenID_Name), new Literal(Token.ZeroLiteral)));
 		fresh.addNode(assign(heapMember(instance, objectNext_Name), new Literal(Token.NoneLiteral)));
 
@@ -328,9 +400,11 @@ public class TypeDefine : KeyDefine
 			}
 		}
 		
-		return [variable,
+		return [
+			variable,
 			new IfAction(this.ownModule, function, scope, Token.IfKeyword, this.deadRootName(), reuse),
-			new ElseAction(this.ownModule, function, scope, Token.ElseKeyword, null, fresh)];
+			new ElseAction(this.ownModule, function, scope, Token.ElseKeyword, null, fresh)
+		];
 	}
 
 	private void injectFreeDispatch()
@@ -343,18 +417,41 @@ public class TypeDefine : KeyDefine
 		
 		scope.addNode(branch);
 		
-		defer.addNode(new BinaryOperator(Token.EqualOperator,
-			new DotOperator(Token.DotOperator, new Name(Token.MeKeyword), new Name(objectNext_NameToken)),
-			new Name(lost.nameToken) { define = lost }));
+		defer.addNode(
+			new BinaryOperator(
+				Token.EqualOperator,
+				new DotOperator(
+					Token.DotOperator,
+					new Name(Token.MeKeyword),
+					new Name(objectNext_NameToken)
+				),
+				new Name(lost.nameToken) { define = lost }
+			)
+		);
 		
-		defer.addNode(new BinaryOperator(Token.EqualOperator,
-			new Name(lost.nameToken) { define = lost }, new Name(Token.MeKeyword)));
+		defer.addNode(
+			new BinaryOperator(
+				Token.EqualOperator,
+				new Name(lost.nameToken) { define = lost },
+				new Name(Token.MeKeyword)
+			)
+		);
 		
-		defer.addNode(new ReturnAction(this.ownModule, this.freeFuncDefine, defer, Token.ReturnKeyword, null));
+		defer.addNode(
+			new ReturnAction(this.ownModule, this.freeFuncDefine, defer, Token.ReturnKeyword, null)
+		);
 		
-		scope.addNode(new Call(new DotOperator(Token.DotOperator, new Name(Token.MeKeyword),
-			new Name(this.destroyFuncDefine!.nameToken) { define = this.destroyFuncDefine }),
-			Token.OpenParameter, Token.CloseParameter));
+		scope.addNode(
+			new Call(
+				new DotOperator(
+					Token.DotOperator,
+					new Name(Token.MeKeyword),
+					new Name(this.destroyFuncDefine!.nameToken) { define = this.destroyFuncDefine }
+				),
+				Token.OpenParameter,
+				Token.CloseParameter
+			)
+		);
 	}
 
 	private void injectFreeMemberCalls(CodeScope funcCodeDef, TypeDefine ownerType, Node rootExpr)
@@ -632,6 +729,7 @@ public class TypeDefine : KeyDefine
 							case Token.Kind.PieceKeyword:
 							case Token.Kind.TupleKeyword:
 							case Token.Kind.ObjectKeyword:
+							case Token.Kind.MemoryKeyword:
 								this.validateTypeRecursionStep(
 									actualFieldTypeDef,
 									fieldTypeName,
@@ -693,6 +791,7 @@ public class TypeDefine : KeyDefine
 		var isObject = (this.keyToken.kind == Token.Kind.ObjectKeyword);
 		var isEntity = (this.keyToken.kind == Token.Kind.EntityKeyword);
 		var isTuple = (this.keyToken.kind == Token.Kind.TupleKeyword);
+		if (this.isMemory()) return;
 		Token? returnKeyToken = (isObject || isTuple)
 			? Token.OutKeyword
 			: (isEntity ? Token.RefKeyword : null);
@@ -821,7 +920,7 @@ public class TypeDefine : KeyDefine
 		TypeDefine? currentType = ownerType;
 		while (currentType != null)
 		{
-			if (currentType == Compiler.objectHeaderType || currentType == Compiler.entityHeaderType) break;
+			if (currentType == currentType.heapHeader()) break;
 			if (currentType.definition is CodeScope currentCodeDef && currentCodeDef.varDefines != null)
 			{
 				foreach (var varDef in currentCodeDef.varDefines)
@@ -966,7 +1065,7 @@ public class TypeDefine : KeyDefine
 	public bool isAspect() { return (this.keyToken.kind == Token.Kind.AspectKeyword); }
 	public bool isOwningModifierAllowed()
 	{
-		return this.keyToken.kind == Token.Kind.ObjectKeyword ||
+		return this.isOwningHeapType() ||
 			this.keyToken.kind == Token.Kind.TupleKeyword;
 	}
 
@@ -1329,6 +1428,7 @@ public class TypeDefine : KeyDefine
 		switch (this.keyToken.kind)
 		{
 			case Token.Kind.ObjectKeyword:
+			case Token.Kind.MemoryKeyword:
 			case Token.Kind.EntityKeyword:
 				return true;
 		}
@@ -1364,6 +1464,7 @@ public class TypeDefine : KeyDefine
 		{
 			case Token.Kind.AspectKeyword:
 			case Token.Kind.ObjectKeyword:
+			case Token.Kind.MemoryKeyword:
 			case Token.Kind.EntityKeyword: return true;
 		}
 
@@ -1376,6 +1477,7 @@ public class TypeDefine : KeyDefine
 		{
 			case Token.Kind.AspectKeyword:
 			case Token.Kind.ObjectKeyword:
+			case Token.Kind.MemoryKeyword:
 			case Token.Kind.EntityKeyword:
 			case Token.Kind.PieceKeyword:
 			case Token.Kind.TupleKeyword: return true;

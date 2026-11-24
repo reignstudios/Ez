@@ -1,0 +1,10 @@
+memory Storage
+{
+	var me.items[] Int
+	init(count Count) {}
+}
+
+func main()
+{
+	ref storage Storage! = nil
+}

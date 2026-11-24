@@ -64,6 +64,7 @@ public class FuncDefine : KeyDefine
 					break;
 
 				case Token.Kind.ObjectKeyword:
+				case Token.Kind.MemoryKeyword:
 					//this.injectUnsetMemberDefaults(codeDef);
 					this.injectMeHeapVariable(codeDef);
 					this.injectMeReturn(codeDef);
@@ -120,7 +121,22 @@ public class FuncDefine : KeyDefine
 		var meTypeName = this.getTypeName(); // NOTE: We depend on `init` overload to get TypeName here?
 		if (meTypeName == null) throw new Compiler.Error("Failed to inject init setup code: Type node is null.");
 
-		var nodes = ((TypeDefine)this.ownDefine!).buildHeapAllocation(this, codeDef, Token.MeKeyword, meTypeName);
+		var owner = (TypeDefine)this.ownDefine!;
+		Node? tailSize = null;
+		if (owner.flexibleTail is { } tail)
+		{
+			ParamDefine? count = null;
+			foreach (var param in this.parameters ?? [])
+			{
+				if (param.nameToken.isText("count") && param.getTypeName() is { typeMarks: null } countType && countType.define == Compiler.countType)
+					count = param;
+			}
+			if (count == null)
+				throw new Compiler.Error($"A flexible object constructor requires a `count Count` parameter: {this.nameToken.toError()}");
+			tailSize = new BinaryOperator(Token.MultiplyOperator, new Name(count.nameToken) { define = count },
+				TypeDefine.heapLibraryCall(Token.C_sizeof, tail.getTypeName()!));
+		}
+		var nodes = owner.buildHeapAllocation(this, codeDef, Token.MeKeyword, meTypeName, tailSize);
 		codeDef.insertNodes(nodes);
 		foreach (var node in nodes) node.resolveStructure(this.ownModule, codeDef, null);
 	}

@@ -50,6 +50,14 @@ public class CopyAction : KeyAction
 		validateTargetType(nodeTypeName, nodeTypeDef, this.isMemberCopy, this.keyToken);
 
 		var actualTypeDef = nodeTypeDef.getTypeDefine() ?? nodeTypeDef;
+		if (!nodeTypeName.hasPointerMarks() && actualTypeDef.definition is CodeScope typeScope && typeScope.varDefines != null)
+		{
+			foreach (var field in typeScope.varDefines)
+			{
+				if (field.flexibleArrayToken != null)
+					throw new Compiler.Error($"Cannot copy a flexible array instance without its tail size: {this.keyToken.toError()}");
+			}
+		}
 		if (findEnclosingGenericType(this.ownDefine) is TypeDefine ownerGenericType &&
 			containsGenericParameter(nodeTypeName))
 		{

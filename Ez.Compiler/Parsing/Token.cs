@@ -32,6 +32,7 @@ public struct Token
 		UnionKeyword,
 		StructKeyword,
 		ObjectKeyword,
+		MemoryKeyword,
 		EntityKeyword,
 		AspectKeyword,
 		PieceKeyword,
@@ -118,7 +119,7 @@ public struct Token
 
 		// Scopes
 		OpenBrace, CloseBrace,
-		OpenBracket, CloseBracket,
+		OpenBracket, CloseBracket, ArrayPtr,
 		OpenParameter, CloseParameter,
 	}
 

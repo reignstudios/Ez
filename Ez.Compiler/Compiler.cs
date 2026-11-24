@@ -35,8 +35,10 @@ public class Compiler
 	internal static TypeDefine? literalType_Char;
 	internal static TypeDefine? literalType_Text;
 
+	internal static TypeDefine? memoryHeaderType;
 	internal static TypeDefine? objectHeaderType;
 	internal static TypeDefine? entityHeaderType;
+	internal static TypeDefine? countType;
 	internal static VarDefine? freeDepth;
 
 	// ---
@@ -410,8 +412,10 @@ public class Compiler
 		literalType_Char = ezModule.findTypeDefine("Char");
 		literalType_Text = ezModule.findTypeDefine("Text");
 
+		memoryHeaderType = ezModule.findTypeDefine("Memory");
 		objectHeaderType = ezModule.findTypeDefine("Object");
 		entityHeaderType = ezModule.findTypeDefine("Entity");
+		countType = ezModule.findTypeDefine("Count");
 
 		// C types.
 		literalType_C_Void = cModule.findTypeDefine("Void");

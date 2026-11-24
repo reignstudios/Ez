@@ -1099,6 +1099,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			}
 		}
 
+		if (varDef.flexibleArrayToken != null) writer.Write("[]");
 		if (varDef.assignment != null)
 		{
 			this.writeAssignment(writer, varDef.assignment, varDef, context);
@@ -1112,7 +1113,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 	private bool isScopeExitObject(TypeName type)
 	{
 		var typeDef = this.resolveActiveTypeName(type)?.getTypeDefine();
-		return (typeDef?.getTypeDefine() ?? typeDef)?.keyToken.kind == Token.Kind.ObjectKeyword;
+		return (typeDef?.getTypeDefine() ?? typeDef)?.isOwningHeapType() == true;
 	}
 
 	public override void writeParamDefine(StreamWriter writer, ParamDefine parameter)
@@ -1925,7 +1926,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			writer.Write("; ");
 			this.writePath(writer, root);
 			writer.Write(" = ((");
-			this.writeTypeStart(writer, owner.keyToken.kind == Token.Kind.EntityKeyword ? Compiler.entityHeaderType! : Compiler.objectHeaderType!);
+			this.writeTypeStart(writer, owner.heapHeader()!);
 			writer.Write(" *)ez_lost)->_next; ");
 			this.writeFuncName(writer, destroy);
 			writer.Write("(ez_lost); }");
@@ -1950,7 +1951,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			var typeDef = type.getTypeDefine()!;
 			var actualType = typeDef.getTypeDefine() ?? typeDef;
 			var tuple = actualType.keyToken.kind == Token.Kind.TupleKeyword;
-			if ((!tuple && actualType.keyToken.kind != Token.Kind.ObjectKeyword) || actualType.hasAttribute<ExternAttribute>() || actualType.freeFuncDefine is not FuncDefine destructor)
+			if ((!tuple && !actualType.isOwningHeapType()) || actualType.hasAttribute<ExternAttribute>() || actualType.freeFuncDefine is not FuncDefine destructor)
 				continue;
 			writer.WriteLine();
 			writeTabs(writer, tabCount);

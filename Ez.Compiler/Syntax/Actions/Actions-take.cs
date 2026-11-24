@@ -113,7 +113,7 @@ public class TakeAction : KeyAction
 		var actualTypeDef = resolvedTypeDef.getTypeDefine() ?? resolvedTypeDef;
 		if (actualTypeDef is GenericDefine) return;
 
-		if (actualTypeDef.keyToken.kind != Token.Kind.ObjectKeyword)
+		if (!actualTypeDef.isOwningHeapType())
 		{
 			throw new Compiler.Error($"`take` on a member field is only valid on optional (`?`) strong-owned `object` fields: {errorToken.toError()}");
 		}
@@ -295,7 +295,7 @@ public class TakeAction : KeyAction
 						type.getTypeDefine() is TypeDefine typeDef)
 					{
 						var actualType = typeDef.getTypeDefine() ?? typeDef;
-						if (!local.isCompilerGenerated && (actualType is GenericDefine || (actualType.keyToken.kind is Token.Kind.ObjectKeyword or Token.Kind.TupleKeyword && !actualType.hasAttribute<ExternAttribute>())))
+						if (!local.isCompilerGenerated && (actualType is GenericDefine || ((actualType.isOwningHeapType() || actualType.keyToken.kind == Token.Kind.TupleKeyword) && !actualType.hasAttribute<ExternAttribute>())))
 						{
 							local.hasScopeExitCleanup = true;
 							frees.Add(local);

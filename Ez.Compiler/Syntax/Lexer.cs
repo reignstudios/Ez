@@ -18,6 +18,7 @@ public static class Lexer
 
 	public const string structKeyword = "struct";
 	public const string objectKeyword = "object";
+	public const string memoryKeyword = "memory";
 	public const string entityKeyword = "entity";
 	public const string aspectKeyword = "aspect";
 

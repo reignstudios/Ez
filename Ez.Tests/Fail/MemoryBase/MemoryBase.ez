@@ -1,0 +1,9 @@
+memory Storage
+{
+	var me.items[] Int
+	init(count Count) {}
+}
+
+object Derived Storage {}
+
+func main() {}

@@ -1,4 +1,6 @@
-﻿namespace Ez;
+﻿using System.Linq;
+
+namespace Ez;
 
 public abstract class DataDefine : NamedDefine
 {
@@ -186,6 +188,12 @@ public abstract class DataDefine : NamedDefine
 
 public class VarDefine : DataDefine
 {
+	public Token? flexibleArrayToken;
+
+	public override int getPointerDepth(DefineContext context, int depth)
+	{
+		return base.getPointerDepth(context, depth + (this.flexibleArrayToken != null ? 1 : 0));
+	}
 	internal bool hasScopeExitCleanup;
 	internal bool isCompilerGenerated;
 	private bool isResolvingDefAssignment;
@@ -283,6 +291,12 @@ public class VarDefine : DataDefine
 
 	private void validatePlacement()
 	{
+		if (this.flexibleArrayToken is { } arrayToken &&
+			(this.keyToken.kind != Token.Kind.VarKeyword || this.meToken == null || this.assignment != null || this.typeNode == null ||
+			 this.ownDefine is not TypeDefine owner || owner.flexibleTail != this))
+		{
+			throw new Compiler.Error($"A flexible array must be the final, uninitialized `var` field of a `memory` type: {arrayToken.toError()}");
+		}
 		if (this.isDef())
 		{
 			if (this.meToken != null)
@@ -352,7 +366,7 @@ public class VarDefine : DataDefine
 					if (actualTypeDef.keyToken.kind != Token.Kind.EnumKeyword &&
 						actualTypeDef.keyToken.kind != Token.Kind.UnionKeyword &&
 						actualTypeDef.keyToken.kind != Token.Kind.StructKeyword &&
-						actualTypeDef.keyToken.kind != Token.Kind.ObjectKeyword &&
+						!actualTypeDef.isOwningHeapType() &&
 						actualTypeDef.keyToken.kind != Token.Kind.TraitKeyword)
 					{
 						throw new Compiler.Error($"`union` types can only contain `enum`, `union`, `struct`, `object`, or `trait` member fields: {this.nameToken.toError()}");

@@ -31,15 +31,21 @@ struct Number  = C.Double
 #struct Decimal = C.LDouble
 
 struct Char = C.Char # TODO: Map this to `C.UChar.Char8` instead.
-object Text @extern("char") # TODO: Make actual `Text` object type..
-#object Text @unique
+object Text @extern("char") # TODO: Make actual `Text` memory type..
+#memory Text Buffer<Char>
 #{
-#	var me.count Count
-#	var me.characters[] Char
-#	init(str const Char*) { ... }
+#	init(str C.Char*) { ... }
+#	
+#	func me.prepend(t Text) { ... }
+#	func me.append(t Text) { ... }
 #}
 
 # ---
+
+memory Memory
+{
+	var me.next C.Void*
+}
 
 object Object
 {
@@ -93,16 +99,33 @@ entity Entity
 
 # ---
 
-object List<Item>
+memory Buffer<Item>
+{
+	var me.count Count
+	var me.items[] Item
+	
+	init(count Count)
+	{
+		me.count = count
+	}
+}
+
+memory List<Item>
 {
 	var me.count Count
 	var me.capacity Count
-	#var me.items[] Item # TODO: Add support for flexible array members for List and Text.
+	var me.items[] Item
+	
+	init(count Count, capacity Count)
+	{
+		me.count = count
+		me.capacity = capacity
+	}
 }
 
 #object Stack<Item>
 #{
-#	object Link
+#	object Link<Item>
 #	{
 #		var me.next Link?
 #		var me.item Item
@@ -114,7 +137,7 @@ object List<Item>
 
 #object Chain<Item>
 #{
-#	object Link
+#	object Link<Item>
 #	{
 #		var me.prev Link!
 #		var me.next Link?

@@ -98,11 +98,19 @@
 
 ## Type Marks
 
-- **`T*`**:
-	- Raw pointer (for C interop / manual buffers).
+- **`T*`**
+	- Raw instance pointer (for C interop / manual buffers).
+	- `T*` explicitly marks an unsafe instance pointer.
+	- Flexible members are supported as the final field of a `struct` with a preceding field, or of an `object` with its inherited header. For this prototype, allocate the header and tail together explicitly through C interop. Ordinary object constructors do not yet accept a tail size.
 	- Inherently **unsafe**!
 
-- **`T?`**:
+- **`T[]`**
+	- Raw array pointer (for C interop / manual buffers).
+	- `T[]` explicitly marks an unsafe array pointer.
+	- The prototype lowers it like `T*` and retains indexing on `T*` for compatibility.
+	- Indexing has no bounds checks.
+
+- **`T?`**
 	- Optional binding (nullable).
 	- Requires validity check before access.
 	- Valid on locals with reference binding (`ref`).
@@ -110,12 +118,20 @@
 	- Valid on pass-by-reference types.
 	- Null used for validity.
 
-- **`T!`**:
+- **`T!`**
 	- Weak binding (nullable).
 	- Requires validity check before access.
 	- Valid on `object` and `entity` types **only**.
 	- Null and **Generation ID** used for validity.
 	- **NOTE**: Implimented as a "fat-pointer" which has a **Generation ID** value.
+
+- **`var me.items[] T`**
+	- Declares a trailing C flexible array member (`T _items[]`).
+	- The `[]` must be contiguous.
+	- A concrete `memory` type must have exactly one such field, as its last instance field.
+	- Each constructor must accept a `count Count` parameter. The allocation is `sizeof(MemoryType) + count * sizeof(T)` bytes. Storing the count is optional.
+	- The field cannot have an initializer. Its elements occupy trailing storage in the same allocation as the instance.
+	- Indexing has no bounds checks.
 
 ## Type Recursion
 - Direct or indirect self-containment across inline types (`struct`, `union`, `piece`) or non-marked strong `object` fields (`var me.field T`) is **banned** to prevent infinite layout or ownership recursion.
@@ -126,18 +142,20 @@
 - Lowered in C by embedding `Base base;` as the **first** field of `Derived` (preserving layout across arbitrary inheritance depths without pointer-cast UB).
 - Derived instances inherit base fields, methods, and operators, and implicitly upcast where a base type is expected.
 - Downcast is **not** supported by design. Use `trait` for polymorphism.
+- A `memory` type cannot declare a base or be used as a base. Its implicit `Memory` header is the sole exception.
 
-## Heap Management (`object` and `entity`)
-- Native heap types have two freelist roots each:
+## Heap Management (`object`, `entity`, and `memory`)
+- Native heap types have a `_lost` root. Objects and entities also have a `_dead` root:
 	- `_lost`: Instances awaiting destruction. They remain alive until the outermost `free { ... }` scope has exited.
 	- `_dead`: Destroyed instances available for allocation reuse.
-- Heap instances have a standard-library header as their inheritance root: `Object` for `object` and `Entity` for `entity`. Native heap types without an explicit base inherit the corresponding header implicitly.
+- Heap instances have a standard-library header as their inheritance root: `Object`, `Entity`, or `Memory`. Native heap types without an explicit base inherit the corresponding header implicitly.
 	- `next`: A **Next Pointer** ("freelist") to the next `lost` or `dead` item.
-	- `genID`: A pointer-sized unsigned **Generation ID** (`UIntPtr`) used for weak (`!`) binding validity checks. A weak reference stores the target pointer and a snapshot of this generation. `x != nil` checks that the pointer is non-null and the generation still matches; `x == nil` is true for either a null or a stale weak reference.
+	- `genID` (`Object` and `Entity` only): A pointer-sized unsigned **Generation ID** (`UIntPtr`) used for weak (`!`) binding validity checks. A weak reference stores the target pointer and a snapshot of this generation. `x != nil` checks that the pointer is non-null and the generation still matches; `x == nil` is true for either a null or a stale weak reference.
 	- `index` (`Entity` only): The `UInt32` index in the concrete entity type's backing storage.
 - Drop points call the compiler-generated `_free`. If the shared `Ez._free_depth` is nonzero, `_free` links the instance into its type's lost list; otherwise it calls `_destroy` directly.
 - `free { ... }` defers destruction until the outermost free scope exits. Local cleanup runs before the scope decrements the depth, including on `return` or a `break` that leaves the scope. At depth zero, the scope drains the lost lists for the types its body and reachable calls can drop.
-- `_destroy` releases owned members, increments `genID`, and links the instance into the dead list. The generation change lets weak (`!`) bindings detect destruction.
+- `_destroy` releases owned members. For objects and entities it then increments `genID` and links the instance into the dead list. The generation change lets weak (`!`) bindings detect destruction.
+- `memory` instances follow object ownership and use the same lost-list mechanism. They allocate with `malloc` and release their storage with `free` when destroyed. Their header contains only `next`, and they cannot be weakly referenced.
 - Heap allocation takes an instance from the type's dead list when available, preserving its generation. When the list is empty, allocation uses `malloc` and initializes `genID` to zero. Reused entities keep their existing backing-storage index.
 
 ## Variable & Field Bindings
