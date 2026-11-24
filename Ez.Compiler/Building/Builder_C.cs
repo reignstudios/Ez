@@ -869,7 +869,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	private void writeInitializer(StreamWriter writer, FuncDefine function, TypeDefine owner, CodeScope body, int tabCount)
 	{
-		writer.Write("static void ");
+		if (!function.isUsedByOtherModules) writer.Write("static ");
+		writer.Write("void ");
 		this.writeFuncName(writer, function);
 		writer.Write("__init(");
 		this.writeTypeName(writer, this.resolveActiveTypeName(function.getTypeName())!, DefineContext.Member);
@@ -878,6 +879,12 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			writer.Write(", ");
 			this.writeParamDefine(writer, parameter);
+		}
+		if (this.isHeader)
+		{
+			writer.WriteLine(");");
+			writeTabs(writer, tabCount);
+			return;
 		}
 		writer.Write(") {");
 		this.inlineInitializer = !owner.isHeapType();
@@ -899,7 +906,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		// Skip if function is extern.
 		if (funcDef.hasAttribute<ExternAttribute>()) return;
 		var initOwner = funcDef.keyToken.kind == Token.Kind.InitKeyword ? funcDef.ownDefine as TypeDefine : null;
-		if (!this.isHeader && initOwner != null && funcDef.definition is CodeScope initBody)
+		if (initOwner != null && funcDef.definition is CodeScope initBody)
 			this.writeInitializer(writer, funcDef, initOwner, initBody, tabCount);
 
 		// Static (C term - file local)
@@ -1417,6 +1424,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 		var callGenericContext = this.resolveActiveTypeName(call.getGenericContextTypeName());
 		this.writeSpecializedFuncName(writer, call.funcDefine, callGenericContext);
+		if (call.baseInitOwner != null) writer.Write("__init");
 		writer.Write('(');
 
 		this.writeCallArguments(writer, call, call.funcDefine, callGenericContext, context);
@@ -1463,7 +1471,12 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 	{
 		// Me argument.
 		var meNode = call.node.findMeNode();
-		if (meNode != null)
+		if (call.baseInitOwner != null)
+		{
+			writer.Write("&me->");
+			writer.Write(baseName);
+		}
+		else if (meNode != null)
 		{
 			this.writeMeArgument(writer, meNode, funcDef);
 		}
@@ -1476,7 +1489,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 			for (int i = 0; i < call.arguments.Length; ++i)
 			{
-				if (i != 0 || meNode != null) writer.Write(", ");
+				if (i != 0 || meNode != null || call.baseInitOwner != null) writer.Write(", ");
 
 				var argument = call.arguments[i];
 				var parameter = funcDef.parameters[i];

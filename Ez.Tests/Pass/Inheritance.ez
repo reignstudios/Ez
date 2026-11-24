@@ -24,8 +24,8 @@ object Bar Foo
 
 	init(a Int, b Int)
 	{
-		me.a = a
 		me.b = b
+		me(a)
 	}
 
 	func me.sumAB() Int
@@ -40,8 +40,7 @@ object Cat Bar
 
 	init(a Int, b Int, c Int)
 	{
-		me.a = a
-		me.b = b
+		me(a, b)
 		me.c = c
 	}
 }
@@ -54,6 +53,7 @@ func readFooA(f Foo) Int
 entity Entry
 {
 	var me.value Int
+	init(value Int) { me.value = value }
 }
 
 entity DerivedEntry Entry
@@ -62,7 +62,7 @@ entity DerivedEntry Entry
 
 	init(value Int)
 	{
-		me.value = value
+		me(value)
 	}
 }
 
@@ -71,8 +71,22 @@ func readEntityIndex(entry Entity) UInt32
 	return entry.index
 }
 
+struct InlineBase
+{
+	var me.value Int
+	init(value Int) { me.value = value }
+	init() { me.value = 0 }
+}
+
+struct InlineDerived InlineBase
+{
+	init(value Int) { me(value) }
+}
+
 func main()
 {
+	var inlineValue = InlineDerived(42)
+	if inlineValue.value != 42 { C.Lib.exit(30) }
 	var x = Foo(10)
 	var y = Bar(1, 2)
 	y.bumpA(100)

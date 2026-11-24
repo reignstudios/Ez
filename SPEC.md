@@ -157,7 +157,7 @@
 - **Construction**: `Type(args)` obtains storage, runs the selected `init`, and returns the initialized instance. The internal initializer receives existing storage and does not return a value.
 - **Base call**: Inside an initializer, `me(args)` selects an initializer overload on the immediate base. It initializes that base subobject of the same instance.
 - **Required call**: A derived initializer must invoke exactly one base initializer per construction when the base exposes initializers. Compiler-managed headers without a source initializer require no explicit call.
-- **Implementation status**: Native constructors are split into a storage wrapper and an internal initializer. Explicit base-call syntax, control-flow enforcement, and tracking initialized fields are deferred.
+- **Implementation status**: Native constructors are split into a storage wrapper and an internal initializer. Inline and fixed-size heap initializers support explicit base calls. `memory` base allocation syntax, control-flow enforcement, and tracking initialized fields are deferred.
 
 ### Inline Storage (`struct`, `piece`, `tuple`)
 - **Construction**: The constructor wrapper creates an inline value, passes its address to the initializer, and returns the initialized value.

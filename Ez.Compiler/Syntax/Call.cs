@@ -3,6 +3,7 @@
 public class Call : Bracket
 {
 	public FuncDefine? funcDefine;
+	internal TypeDefine? baseInitOwner;
 
 	private bool hasGenericContext;
 	private TypeName? genericContextTypeName;
@@ -32,6 +33,29 @@ public class Call : Bracket
 	//}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		if (this.node is Name { isMe: true })
+		{
+			var scope = ownScope;
+			while (scope?.owner is { } ownerNode && ownerNode is not FuncDefine && ownerNode.ownScope != scope)
+				scope = ownerNode.ownScope;
+			if (scope?.owner is not FuncDefine { keyToken.kind: Token.Kind.InitKeyword, ownDefine: TypeDefine owner } ||
+				owner.isMemory() || owner.getBaseDefine() is not TypeDefine baseType)
+				throw new Compiler.Error($"`me(...)` requires a base initializer: {this.openToken.toError()}");
+			this.baseInitOwner = owner;
+			this.genericContextTypeName = owner.getBaseTypeName();
+			this.hasGenericContext = true;
+			foreach (var argument in this.arguments ?? []) argument.resolveStatements(ownModule, ownScope, null, null);
+			this.funcDefine = baseType.findFuncDefine(this, true);
+			if (this.funcDefine.hasAttribute<ExternAttribute>())
+				throw new Compiler.Error($"An external constructor cannot initialize a base subobject: {this.openToken.toError()}");
+			ownModule?.addUsedFuncDefine(this.funcDefine);
+		}
+		else this.resolveOrdinaryCall(ownModule, ownScope);
+		this.validateCall(ownModule);
+	}
+
+	private void resolveOrdinaryCall(Module? ownModule, Scope? ownScope)
 	{
 		base.resolveStatements(ownModule, ownScope, null, this);
 		//// NOTE: Resolve arguments BEFORE name (for parameter matching).
@@ -71,6 +95,10 @@ public class Call : Bracket
 			throw new Compiler.Error($"Failed to get FuncDefine from Call node: Func is unexpected name define - {name.define.GetType().Name}");
 		}
 
+	}
+
+	private void validateCall(Module? ownModule)
+	{
 		if (this.funcDefine == null)
 		{
 			throw new Compiler.Error("Failed to get FuncDefine from Defined node.");
@@ -84,7 +112,7 @@ public class Call : Bracket
 
 		// Cache concrete return TypeName once after resolution.
 		var callGenericContext = this.getGenericContextTypeName();
-		this.genericReturnTypeName = this.funcDefine.getTypeName()?.substituteGenerics(callGenericContext);
+		this.genericReturnTypeName = this.baseInitOwner == null ? this.funcDefine.getTypeName()?.substituteGenerics(callGenericContext) : null;
 
 		if (this.arguments != null && this.funcDefine.parameters != null)
 		{
@@ -145,7 +173,7 @@ public class Call : Bracket
 		return this.funcDefine!.hasMemoryAddress();
 	}
 	public override TypeName? getTypeName() { return this.genericReturnTypeName; }
-	public override TypeDefine? getTypeDefine() { return this.genericReturnTypeName?.getTypeDefine() ?? this.funcDefine!.getTypeDefine(); }
+	public override TypeDefine? getTypeDefine() { return this.baseInitOwner == null ? this.genericReturnTypeName?.getTypeDefine() ?? this.funcDefine!.getTypeDefine() : null; }
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
 		if (this.genericReturnTypeName != null)
