@@ -56,6 +56,14 @@
 	- Cannot be bound strongly via `var` or `out`.
 	- May only be referenced (`ref`) on stack or weak (`!`) bindings.
 
+### `memory`
+- **Storage**: One variable-sized heap allocation, with an implicit `Memory` header containing `next`.
+- **Inheritance**: Concrete types implicitly derive directly from `Memory`. Explicit bases and further derivation are not supported.
+- **Layout**: Fixed instance fields may be followed by one flexible array member. A flexible member is optional.
+- **Lifetime**: Uses `_lost` for deferred destruction in `free { ... }`. Destruction releases the allocation directly; there is no `_dead` list or weak (`!`) binding.
+- **Construction**: `me(size)` invokes the implicit `Memory` base constructor. `size` is the byte count beyond the `Memory` header, including the concrete type's fixed fields, any layout padding, and any trailing elements. Public constructor parameters can describe logical values such as count or capacity independently of the byte size.
+- **Raw storage**: Direct construction with `Memory(size)` provides unsafe raw storage. Access to trailing elements is unchecked.
+
 ### `aspect`
 - **Model intent**: ECS-component stored in effecient SoA lists directly tied to an `entity` type.
 - **Memory storage**: inline (ECS SoA **only**)
@@ -128,8 +136,7 @@
 - **`var me.items[] T`**
 	- Declares a trailing C flexible array member (`T _items[]`).
 	- The `[]` must be contiguous.
-	- A concrete `memory` type must have exactly one such field, as its last instance field.
-	- Each constructor must accept a `size C.Size` parameter for the number of trailing bytes. The allocation is `sizeof(MemoryType) + size` bytes. An element count is independent of this byte size.
+	- Only a concrete `memory` type may declare such a field, and it must be the last instance field.
 	- The field cannot have an initializer. Its elements occupy trailing storage in the same allocation as the instance.
 	- Indexing has no bounds checks.
 
@@ -143,6 +150,26 @@
 - Derived instances inherit base fields, methods, and operators, and implicitly upcast where a base type is expected.
 - Downcast is **not** supported by design. Use `trait` for polymorphism.
 - A `memory` type cannot declare a base or be used as a base. Its implicit `Memory` header is the sole exception.
+
+## Constructors & Base Initialization (Planned)
+
+### Shared Rules
+- **Construction**: `Type(args)` obtains storage, runs the selected `init`, and returns the initialized instance. The internal initializer receives existing storage and does not return a value.
+- **Base call**: Inside an initializer, `me(args)` selects an initializer overload on the immediate base. It initializes that base subobject of the same instance.
+- **Required call**: A derived initializer must invoke exactly one base initializer per construction when the base exposes initializers. Compiler-managed headers without a source initializer require no explicit call.
+- **Initial implementation**: Resolve and lower the syntax first. Checking all control-flow paths and tracking initialized fields are deferred.
+
+### Inline Storage (`struct`, `piece`, `tuple`)
+- **Construction**: The constructor wrapper creates an inline value, passes its address to the initializer, and returns the initialized value.
+- **Base call**: Passes the address of the embedded base subobject. No heap allocation is involved.
+
+### Fixed-Size Heap Storage (`object`, `entity`)
+- **Construction**: The wrapper obtains storage for the concrete type, including freelist reuse or fresh allocation as applicable, then invokes the initializer. Entity registration belongs to the storage setup for the concrete instance.
+- **Base call**: Passes the address of the embedded base subobject. It can occur anywhere in the initializer and does not allocate or register a second instance.
+
+### Variable-Size Heap Storage (`memory`)
+- **Construction**: The `Memory` base constructor allocates `sizeof(Memory) + size` bytes and initializes the header. The concrete constructor treats that allocation as storage for its own type and runs its initializer on it.
+- **Base call**: `me(size)` evaluates the `C.Size` expression once and obtains the storage on which the remainder of the initializer operates. The first lowering handles a leading `me(size)` with an argument evaluable from constructor parameters. This is a lowering limitation; proving the call executes before any instance access is deferred.
 
 ## Heap Management (`object`, `entity`, and `memory`)
 - Native heap types have a `_lost` root. Objects and entities also have a `_dead` root:
