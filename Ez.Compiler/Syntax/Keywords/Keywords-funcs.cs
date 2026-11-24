@@ -126,17 +126,15 @@ public class FuncDefine : KeyDefine
 
 		var owner = (TypeDefine)this.ownDefine!;
 		Node? tailSize = null;
-		if (owner.flexibleTail != null)
+		if (owner == Compiler.ezType_Memory)
 		{
-			ParamDefine? size = null;
-			foreach (var param in this.parameters ?? [])
-			{
-				if (param.nameToken.isText("size") && param.getTypeName() is { typeMarks: null } sizeType && sizeType.define == Compiler.c_Size_TypeDef)
-					size = param;
-			}
-			if (size == null)
-				throw new Compiler.Error($"A `memory` constructor requires a `size C.Size` parameter: {this.nameToken.toError()}");
+			var size = this.parameters![0];
 			tailSize = new Name(size.nameToken) { define = size };
+		}
+		else if (owner.isMemory())
+		{
+			this.injectMeStackVariable(codeDef);
+			return;
 		}
 		var nodes = owner.buildHeapAllocation(this, codeDef, Token.MeKeyword, meTypeName, tailSize);
 		codeDef.insertNodes(nodes);

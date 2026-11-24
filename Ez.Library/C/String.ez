@@ -1,2 +1,3 @@
 use @extern("string.h")
 func memcpy(dest Void*, src Void*, count Size) Void* @extern("memcpy")
+func memset(dest Void*, ch Int, count Size) Void* @extern("memset")

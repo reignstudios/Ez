@@ -40,7 +40,7 @@ public class Call : Bracket
 			while (scope?.owner is { } ownerNode && ownerNode is not FuncDefine && ownerNode.ownScope != scope)
 				scope = ownerNode.ownScope;
 			if (scope?.owner is not FuncDefine { keyToken.kind: Token.Kind.InitKeyword, ownDefine: TypeDefine owner } ||
-				owner.isMemory() || owner.getBaseDefine() is not TypeDefine baseType)
+				owner == Compiler.ezType_Memory || owner.getBaseDefine() is not TypeDefine baseType)
 				throw new Compiler.Error($"`me(...)` requires a base initializer: {this.openToken.toError()}");
 			this.baseInitOwner = owner;
 			this.genericContextTypeName = owner.getBaseTypeName();

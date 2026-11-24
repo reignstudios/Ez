@@ -215,10 +215,6 @@ public class TypeDefine : KeyDefine
 		}
 
 		this.definition?.resolveStructure(ownModule, ownScope);
-		if (this.isMemory() && this != Compiler.ezType_Memory && this.definition is CodeScope && this.flexibleTail == null)
-		{
-			throw new Compiler.Error($"A `memory` type requires a flexible tail field: {this.nameToken.toError()}");
-		}
 
 		// Handle type aliases.
 		if (this.definition is Assignment assignDef)
@@ -375,7 +371,7 @@ public class TypeDefine : KeyDefine
 		Node size = heapLibraryCall(Token.C_sizeof, type);
 		if (tailSize != null)
 		{
-			size = new BinaryOperator(Token.PlusOperator, size, tailSize);
+			size = new BinaryOperator(Token.PlusOperator, heapLibraryCall(Token.C_sizeof, Compiler.ezType_Memory!.makeSelfTypeName()), tailSize);
 			return [
 				variable,
 				assign(new Name(instance), heapLibraryCall(Token.C_Lib_malloc, size)),

@@ -19,5 +19,5 @@ func main()
 		i = i + 1
 	}
 
-	C.Lib.mfree(data)
+	C.Lib.free(C.toVoidPtr(data))
 }

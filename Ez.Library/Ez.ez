@@ -45,7 +45,7 @@ object Text @extern("char") # TODO: Make actual `Text` memory type..
 memory Memory
 {
 	var me.next C.Void*
-	#init(size C.Size) {}
+	init(size C.Size) {} # NOTE: Needed for code-injection.
 }
 
 object Object
@@ -105,12 +105,13 @@ memory Array<Item>
 	var me.count Count
 	var me.items[] Item
 	
-	init(size C.Size, count Count) # TODO: Remove the `size C.Size` parameter!
+	init(count Count)
 	{
-		#var size C.Size = count * C.sizeof(Item)
-		#me(size)
+		var dataSize C.Size = C.sizeof(Count)
+		var itemsSize C.Size = C.sizeof(Item) * count
+		me(dataSize + itemsSize)
 		me.count = count
-		#C.String.memset(me.items, nil, size)
+		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
 	}
 }
 
@@ -120,14 +121,24 @@ memory List<Item>
 	var me.capacity Count
 	var me.items[] Item
 	
-	init(size C.Size, count Count, capacity Count) # TODO: Remove the `size C.Size` parameter!
+	init(count Count)
 	{
-		#var countSize C.Size = count * C.sizeof(Item)
-		#var memorySize C.Size = capacity * C.sizeof(Item)
-		#me(memorySize)
+		var dataSize C.Size = C.sizeof(Count) * 2
+		var itemsSize C.Size = C.sizeof(Item) * count
+		me(dataSize + itemsSize)
+		me.count = count
+		me.capacity = count
+		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
+	}
+	init(count Count, capacity Count)
+	{
+		var dataSize C.Size = C.sizeof(Count) * 2
+		var countSize C.Size = C.sizeof(Item) * count
+		var itemsSize C.Size = C.sizeof(Item) * capacity
+		me(dataSize + itemsSize)
 		me.count = count
 		me.capacity = capacity
-		#C.String.memset(me.items, nil, countSize) # Only zero used memory.
+		C.String.memset(me.items, 0, countSize) # Zero used items memory.
 	}
 }
 

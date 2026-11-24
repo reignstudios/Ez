@@ -157,7 +157,7 @@
 - **Construction**: `Type(args)` obtains storage, runs the selected `init`, and returns the initialized instance. The internal initializer receives existing storage and does not return a value.
 - **Base call**: Inside an initializer, `me(args)` selects an initializer overload on the immediate base. It initializes that base subobject of the same instance.
 - **Required call**: A derived initializer must invoke exactly one base initializer per construction when the base exposes initializers. Compiler-managed headers without a source initializer require no explicit call.
-- **Implementation status**: Native constructors are split into a storage wrapper and an internal initializer. Inline and fixed-size heap initializers support explicit base calls. `memory` base allocation syntax, control-flow enforcement, and tracking initialized fields are deferred.
+- **Implementation status**: Inline and fixed-size heap constructors use a storage wrapper and an internal initializer with explicit base calls. Concrete `memory` constructors obtain storage at the `me(size)` call site. Control-flow enforcement and tracking initialized fields are deferred.
 
 ### Inline Storage (`struct`, `piece`, `tuple`)
 - **Construction**: The constructor wrapper creates an inline value, passes its address to the initializer, and returns the initialized value.
@@ -169,7 +169,7 @@
 
 ### Variable-Size Heap Storage (`memory`)
 - **Construction**: The `Memory` base constructor allocates `sizeof(Memory) + size` bytes and initializes the header. The concrete constructor treats that allocation as storage for its own type and runs its initializer on it.
-- **Base call**: `me(size)` evaluates the `C.Size` expression once and obtains the storage on which the remainder of the initializer operates. The first lowering handles a leading `me(size)` with an argument evaluable from constructor parameters. This is a lowering limitation; proving the call executes before any instance access is deferred.
+- **Base call**: Only `Memory` takes a required `size C.Size` parameter. Concrete constructors choose their own parameters and may compute the size in local variables before calling `me(size)`. The call evaluates its argument once and assigns the allocated storage to `me`. Accessing `me` before allocation, or omitting or repeating the call on an execution path, is currently unchecked and unsafe.
 
 ## Heap Management (`object`, `entity`, and `memory`)
 - Native heap types have a `_lost` root. Objects and entities also have a `_dead` root:

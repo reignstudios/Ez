@@ -906,6 +906,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		// Skip if function is extern.
 		if (funcDef.hasAttribute<ExternAttribute>()) return;
 		var initOwner = funcDef.keyToken.kind == Token.Kind.InitKeyword ? funcDef.ownDefine as TypeDefine : null;
+		if (initOwner?.isMemory() == true && initOwner != Compiler.ezType_Memory) initOwner = null;
 		if (initOwner != null && funcDef.definition is CodeScope initBody)
 			this.writeInitializer(writer, funcDef, initOwner, initBody, tabCount);
 
@@ -1423,8 +1424,15 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		if (call.funcDefine == null) throw new Compiler.Error($"Call has no function definition.");
 
 		var callGenericContext = this.resolveActiveTypeName(call.getGenericContextTypeName());
+		var allocatesMemory = call.baseInitOwner?.isMemory() == true;
+		if (allocatesMemory)
+		{
+			writer.Write("me = (");
+			this.writeTypeStart(writer, call.baseInitOwner!);
+			writer.Write("*)");
+		}
 		this.writeSpecializedFuncName(writer, call.funcDefine, callGenericContext);
-		if (call.baseInitOwner != null) writer.Write("__init");
+		if (call.baseInitOwner != null && !allocatesMemory) writer.Write("__init");
 		writer.Write('(');
 
 		this.writeCallArguments(writer, call, call.funcDefine, callGenericContext, context);
@@ -1471,7 +1479,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 	{
 		// Me argument.
 		var meNode = call.node.findMeNode();
-		if (call.baseInitOwner != null)
+		var hasBaseReceiver = call.baseInitOwner is { } owner && !owner.isMemory();
+		if (hasBaseReceiver)
 		{
 			writer.Write("&me->");
 			writer.Write(baseName);
@@ -1489,7 +1498,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 			for (int i = 0; i < call.arguments.Length; ++i)
 			{
-				if (i != 0 || meNode != null || call.baseInitOwner != null) writer.Write(", ");
+				if (i != 0 || meNode != null || hasBaseReceiver) writer.Write(", ");
 
 				var argument = call.arguments[i];
 				var parameter = funcDef.parameters[i];
@@ -2047,7 +2056,8 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeReturnAction(StreamWriter writer, ReturnAction returnAction, int tabCount)
 	{
-		var returnsValue = returnAction.result != null && returnAction.ownDefine?.keyToken.kind != Token.Kind.InitKeyword;
+		var returnsValue = returnAction.result != null && (returnAction.ownDefine?.keyToken.kind != Token.Kind.InitKeyword ||
+			returnAction.ownDefine.ownDefine is TypeDefine owner && owner.isMemory() && owner != Compiler.ezType_Memory);
 		if (returnAction.scopeExitFrees is { Length: > 0 } || returnAction.freeScopeExits.Count > 0)
 		{
 			writer.Write('{');

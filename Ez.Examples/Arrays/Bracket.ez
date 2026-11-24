@@ -18,5 +18,5 @@ func main()
 	IO.write("%c\n", b)
 	IO.write("%c\n", c)
 
-	C.Lib.mfree(data)
+	C.Lib.free(C.toVoidPtr(data))
 }

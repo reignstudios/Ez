@@ -1,0 +1,28 @@
+func main()
+{
+	var ints = List<Int>(8)
+	var nums = Array<Num>(16)
+	
+	ints.items[0] = 1
+	ints.items[1] = 2
+	ints.items[2] = 3
+	ints.items[3] = 4
+	
+	nums.items[0] = 1.0
+	nums.items[1] = 2.0
+	nums.items[2] = 3.0
+	nums.items[3] = 4.0
+	
+	IO.write("ints.count: %i\n", ints.count)
+	IO.write("ints.capacity: %i\n", ints.capacity)
+	IO.write("ints.items[0]: %i\n", ints.items[0])
+	IO.write("ints.items[1]: %i\n", ints.items[1])
+	IO.write("ints.items[2]: %i\n", ints.items[2])
+	IO.write("ints.items[3]: %i\n", ints.items[3])
+	
+	IO.write("nums.count: %i\n", nums.count)
+	IO.write("nums.items[0]: %.1f\n", nums.items[0])
+	IO.write("nums.items[1]: %.1f\n", nums.items[1])
+	IO.write("nums.items[2]: %.1f\n", nums.items[2])
+	IO.write("nums.items[3]: %.1f\n", nums.items[3])
+}

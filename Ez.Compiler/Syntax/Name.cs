@@ -116,6 +116,15 @@ public class Name : Node
 				var usedGenerics = actualTypeDef.findOrAddGenerics(typeName);
 				if (usedGenerics == null) throw new Compiler.Error($"Failed to find or add Used Generics - {typeName.token}");
 				usedTypeDefine.findOrAddGenerics(typeName);
+				if (actualTypeDef.ownModule is Module definingModule && definingModule != ownModule)
+				{
+					foreach (var argument in usedGenerics.typeNames)
+					{
+						if (argument.getTypeDefine() is TypeDefine argumentDefine)
+							definingModule.addUsedTypeDefine(argumentDefine)?.findOrAddGenerics(argument);
+					}
+					definingModule.addUsedTypeDefine(actualTypeDef)?.findOrAddGenerics(typeName);
+				}
 			}
 		}
 		else if (this.define is FuncDefine funcDefine)
