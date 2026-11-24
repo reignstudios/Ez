@@ -21,14 +21,6 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	private const string baseName = "base";
 
-	private const string EzWeak_Type = "EzWeak";
-	private const string EzWeak_genID_Type = "uintptr_t"; // HACK: Must match `Object`/`Entity` type's `genID` field size.
-	private const string EzWeak_generationCall = "EzWeak_generation";
-	private const string EzWeak_snapshotCall = "EzWeak_snapshot";
-	private const string EzWeak_isValidCall = "EzWeak_valid";
-	private const string EzWeak_checkedPtrCall = "EzWeak_checked_ptr";
-	private const string EzWeak_weakEqualCall = "EzWeak_weak_equal";
-
 	public Builder_C(string cachePath, Module module) : base(cachePath, module)
 	{}
 
@@ -92,12 +84,9 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				writer.WriteLine("#include <stdint.h>");
 				writer.WriteLine("#include <string.h>");
 				writer.WriteLine("#include <stdlib.h>");
-				writer.WriteLine($"struct {EzWeak_Type} {{ void *ptr; {EzWeak_genID_Type} genID; }};");
-				writer.WriteLine($"static inline {EzWeak_genID_Type} {EzWeak_generationCall}(const void *ptr) {{ {EzWeak_genID_Type} id; memcpy(&id, ptr, sizeof id); return id; }}");
-				writer.WriteLine($"static inline struct {EzWeak_Type} {EzWeak_snapshotCall}(void *ptr) {{ return (struct {EzWeak_Type}){{ ptr, ptr ? {EzWeak_generationCall}(ptr) : 0 }}; }}");
-				writer.WriteLine($"static inline int {EzWeak_isValidCall}(struct {EzWeak_Type} ref) {{ return ref.ptr && {EzWeak_generationCall}(ref.ptr) == ref.genID; }}");
-				writer.WriteLine($"static inline void *{EzWeak_checkedPtrCall}(struct {EzWeak_Type} ref) {{ if (!{EzWeak_isValidCall}(ref)) abort(); return ref.ptr; }}");
-				writer.WriteLine($"static inline int {EzWeak_weakEqualCall}(struct {EzWeak_Type} a, struct {EzWeak_Type} b) {{ return a.ptr == b.ptr && a.genID == b.genID; }}");
+
+				writeEzWeakHeader(writer); // Write temporary `EzWeak` header for weak (`!`) fat-pointer implimentation.
+
 				this.writeModuleUsedTypes(writer, module); // Write type definitions.
 				this.writeModuleUsedFunctions(writer, module); // Write function forward-declares.
 				this.writeModuleUsedGlobalVars(writer, module); // Write local variables from this module.
@@ -128,6 +117,29 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				}
 			}
 		}
+	}
+
+	// ---
+
+	// NOTE: These `EzWeak` variables are a HACK and need to be replaced in the future with properly resovled sub-structure of `genID`, however
+	// for that we'll need more generic type restriction features and possible other casting features added. So this is the "working solution" for now.
+
+	private const string EzWeak_Type = "EzWeak"; // NOTE: Renamed to `EzWeak2` to temporarily avoid conflicts with `Ez.Weak` type in standard lib.
+	private const string EzWeak_genID_Type = "uintptr_t"; // HACK: Must match `Object`/`Entity` type's `genID` field size.
+	private const string EzWeak_initCall = EzWeak_Type;
+	private const string EzWeak_genIDCall = "EzWeak_genID";
+	private const string EzWeak_isValidCall = "EzWeak_isValid";
+	private const string EzWeak_isEqualCall = "EzWeak_isEqual";
+	private const string EzWeak_checkedPtrCall = "EzWeak_checkedPtr";
+
+	private static void writeEzWeakHeader(StreamWriter writer)
+	{
+		writer.WriteLine($"struct {EzWeak_Type} {{ void *ptr; {EzWeak_genID_Type} genID; }};");
+		writer.WriteLine($"static inline {EzWeak_genID_Type} {EzWeak_genIDCall}(const void *ptr) {{ {EzWeak_genID_Type} id; memcpy(&id, ptr, sizeof id); return id; }}");
+		writer.WriteLine($"static inline struct {EzWeak_Type} {EzWeak_initCall}(void *ptr) {{ return (struct {EzWeak_Type}){{ ptr, ptr ? {EzWeak_genIDCall}(ptr) : 0 }}; }}");
+		writer.WriteLine($"static inline int {EzWeak_isValidCall}(struct {EzWeak_Type} ref) {{ return ref.ptr && {EzWeak_genIDCall}(ref.ptr) == ref.genID; }}");
+		writer.WriteLine($"static inline int {EzWeak_isEqualCall}(struct {EzWeak_Type} a, struct {EzWeak_Type} b) {{ return a.ptr == b.ptr && a.genID == b.genID; }}");
+		writer.WriteLine($"static inline void *{EzWeak_checkedPtrCall}(struct {EzWeak_Type} ref) {{ if (!{EzWeak_isValidCall}(ref)) abort(); return ref.ptr; }}");
 	}
 
 	// ---
@@ -1289,7 +1301,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			else if (source?.isUnowned() == true) this.writeNode(writer, node, context);
 			else
 			{
-				writer.Write(EzWeak_snapshotCall);
+				writer.Write(EzWeak_initCall);
 				writer.Write('(');
 				this.writeNode(writer, node, context);
 				writer.Write(')');
@@ -1637,7 +1649,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			}
 			else
 			{
-				writer.Write(EzWeak_weakEqualCall);
+				writer.Write(EzWeak_isEqualCall);
 				writer.Write('(');
 				var weakType = leftType?.isUnowned() == true ? leftType : rightType;
 				this.writeWeakConversion(writer, oper.nodeA, weakType, context);
@@ -1668,10 +1680,12 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			var nodeBTypeDef = nodeBTypeName?.getTypeDefine();
 			var nodeAPointerDepth = this.getResolvedPointerDepth(oper.nodeA, context) - (nodeAIsIndirectRef ? 1 : 0);
 			var nodeBPointerDepth = this.getResolvedPointerDepth(oper.nodeB, context) - (nodeBIsIndirectRef ? 1 : 0);
+			var isRawPointerComparison = isCompareOp && nodeATypeName?.hasPointerMarks() == true && nodeBTypeName?.hasPointerMarks() == true &&
+				TakeAction.unwrapParentheses(oper.nodeA) is not Bracket && TakeAction.unwrapParentheses(oper.nodeB) is not Bracket;
 
-			if (!isCompareOp || nodeBTypeDef == null || context == DefineContext.Generic || !this.writeUpcastNode(writer, oper.nodeA, nodeBTypeDef, nodeBPointerDepth))
+			if (isRawPointerComparison || !isCompareOp || nodeBTypeDef == null || context == DefineContext.Generic || !this.writeUpcastNode(writer, oper.nodeA, nodeBTypeDef, nodeBPointerDepth))
 			{
-				if (nodeATypeName != null && oper.nodeA.hasMemoryAddress())
+				if (!isRawPointerComparison && nodeATypeName != null && oper.nodeA.hasMemoryAddress())
 				{
 					this.writePointerMarks(writer, nodeATypeName!, nodeAPointerDepth, nodeBTypeName!, nodeBPointerDepth, !isEqualOp);
 				}
@@ -1691,9 +1705,9 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			}
 			writer.Write(' ');
 
-			if ((!isEqualOp && !isCompareOp) || nodeATypeDef == null || context == DefineContext.Generic || !this.writeUpcastNode(writer, oper.nodeB, nodeATypeDef, nodeAPointerDepth))
+			if (isRawPointerComparison || (!isEqualOp && !isCompareOp) || nodeATypeDef == null || context == DefineContext.Generic || !this.writeUpcastNode(writer, oper.nodeB, nodeATypeDef, nodeAPointerDepth))
 			{
-				if (nodeBTypeName != null && oper.nodeB.hasMemoryAddress() && context != DefineContext.Generic)
+				if (!isRawPointerComparison && nodeBTypeName != null && oper.nodeB.hasMemoryAddress() && context != DefineContext.Generic)
 				{
 					this.writePointerMarks(writer, nodeBTypeName, nodeBPointerDepth, nodeATypeName!, nodeAPointerDepth, !isEqualOp);
 				}

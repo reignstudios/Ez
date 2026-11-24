@@ -36,11 +36,15 @@ public class TakeAction : KeyAction
 
 		if (target is Name targetName && targetName is not TypeName && !targetName.isMe)
 		{
-			var isLocalOut = targetName.define is VarDefine localVar &&
+			var isLocalOut =
+				targetName.define is VarDefine localVar &&
 				localVar.isLocal() &&
 				localVar.meToken == null &&
 				localVar.isOut();
-			var isParamIn = targetName.define is ParamDefine paramDef && paramDef.isIn();
+			
+			var isParamIn =
+				targetName.define is ParamDefine paramDef &&
+				paramDef.isIn();
 
 			if (!isLocalOut && !isParamIn)
 			{
@@ -152,8 +156,15 @@ public class TakeAction : KeyAction
 
 		var invalidated = new OwnershipState();
 		var frame = new ExitFrame(null, false);
-		foreach (var param in funcDef.parameters ?? [])
-			if (param.isIn()) frame.bindings.Add(param);
+
+		if (funcDef.parameters != null)
+		{
+			foreach (var param in funcDef.parameters)
+			{
+				if (param.isIn()) frame.bindings.Add(param);
+			}
+		}
+		
 		analyzeScope(codeScope, invalidated, null, frame);
 	}
 
@@ -163,25 +174,28 @@ public class TakeAction : KeyAction
 		private readonly HashSet<object> maybeConsumed = new();
 		private readonly HashSet<object> definitelyHandled = new();
 
-		public OwnershipState() { }
+		public OwnershipState() {}
 		public OwnershipState(OwnershipState other)
 		{
 			valid.UnionWith(other.valid);
 			maybeConsumed.UnionWith(other.maybeConsumed);
 			definitelyHandled.UnionWith(other.definitelyHandled);
 		}
+		
 		public bool Contains(object binding) => maybeConsumed.Contains(binding);
 		public bool isHandled(object binding) => definitelyHandled.Contains(binding);
 		public void markNil(object binding) => definitelyHandled.Add(binding);
 		public void Add(object binding) { maybeConsumed.Add(binding); definitelyHandled.Add(binding); }
 		public void Remove(object binding) { maybeConsumed.Remove(binding); definitelyHandled.Remove(binding); }
 		public bool IsSubsetOf(OwnershipState other) => maybeConsumed.IsSubsetOf(other.maybeConsumed) && other.valid.IsSubsetOf(valid);
+		
 		public void merge(OwnershipState other)
 		{
 			valid.IntersectWith(other.valid);
 			maybeConsumed.UnionWith(other.maybeConsumed);
 			definitelyHandled.IntersectWith(other.definitelyHandled);
 		}
+
 		public void replace(OwnershipState other)
 		{
 			valid.Clear();
@@ -197,35 +211,54 @@ public class TakeAction : KeyAction
 	{
 		var type = binding.getTypeDefine();
 		type = type?.getTypeDefine() ?? type;
-		return type?.keyToken.kind == Token.Kind.TupleKeyword ? type : null;
+		return (type?.keyToken.kind == Token.Kind.TupleKeyword) ? type : null;
 	}
 
 	private static IEnumerable<VarDefine> tupleOutFields(DataDefine binding)
 	{
 		for (var type = tupleType(binding); type != null; type = type.getBaseDefine())
+		{
 			if (type.definition is CodeScope scope)
+			{
 				foreach (var field in scope.varDefines ?? [])
+				{
 					if (field.isMember() && field.isOut()) yield return field;
+				}
+			}
+		}
 	}
 
 	private static void checkTupleFields(DataDefine binding, OwnershipState state)
 	{
 		if (binding is VarDefine { isCompilerGenerated: true }) return;
+
 		foreach (var field in tupleOutFields(binding))
+		{
 			if (!state.isHandled((binding, field)))
+			{
 				throw new Compiler.Error($"Unhandled `out` field `{binding.nameToken.toText()}.{field.nameToken.toText()}`; use `take` or `free` before the tuple's lifetime ends: {binding.nameToken.toError()}");
+			}
+		}
 	}
 
 	private static bool tryTupleField(Node node, out (DataDefine binding, VarDefine field) key)
 	{
-		if (node is DotOperator dot && unwrapParentheses(dot.nodeA) is Name { isMe: false, define: DataDefine binding } &&
-			dot.nodeB is Name { define: VarDefine field } && field.isOut() && tupleType(binding) != null &&
-			binding is not VarDefine { isCompilerGenerated: true } &&
-			(binding is VarDefine { isCompilerGenerated: false } && binding.isLocal() && binding.isVar() || isTakeTrackedBinding(binding, out _)))
+		if (node is DotOperator dot &&
+			unwrapParentheses(dot.nodeA) is Name { isMe: false, define: DataDefine binding } &&
+			dot.nodeB is Name { define: VarDefine field } &&
+			field.isOut() &&
+			tupleType(binding) != null &&
+			binding is not VarDefine { isCompilerGenerated: true } && (
+				binding is VarDefine { isCompilerGenerated: false } &&
+				binding.isLocal() &&
+				binding.isVar() ||
+				isTakeTrackedBinding(binding, out _)
+			))
 		{
 			key = (binding, field);
 			return true;
 		}
+
 		key = default;
 		return false;
 	}
@@ -244,11 +277,22 @@ public class TakeAction : KeyAction
 				for (var i = frame.bindings.Count - 1; i >= 0; --i)
 				{
 					var binding = frame.bindings[i];
-					if (binding is VarDefine { isCompilerGenerated: false } && binding.isVar()) checkTupleFields(binding, state);
+					if (binding is VarDefine { isCompilerGenerated: false } && binding.isVar())
+					{
+						checkTupleFields(binding, state);
+					}
+
 					if (isTakeTrackedBinding(binding, out _) && !state.isHandled(binding))
+					{
 						throw new Compiler.Error($"Unhandled `{binding.keyToken.toText()}` binding `{binding.nameToken.toText()}` at scope exit; use `take` or `free`: {binding.nameToken.toError()}");
-					if (binding is VarDefine local && local.isVar() && local.getTypeName() is TypeName type &&
-						!type.isUnowned() && !type.hasPointerMarks() && type.getTypeDefine() is TypeDefine typeDef)
+					}
+					
+					if (binding is VarDefine local &&
+						local.isVar() &&
+						local.getTypeName() is TypeName type &&
+						!type.isUnowned() &&
+						!type.hasPointerMarks() &&
+						type.getTypeDefine() is TypeDefine typeDef)
 					{
 						var actualType = typeDef.getTypeDefine() ?? typeDef;
 						if (!local.isCompilerGenerated && (actualType is GenericDefine || (actualType.keyToken.kind is Token.Kind.ObjectKeyword or Token.Kind.TupleKeyword && !actualType.hasAttribute<ExternAttribute>())))
@@ -263,7 +307,12 @@ public class TakeAction : KeyAction
 						}
 					}
 				}
-				if (frame.freeScopeNode is { } exit) freeExits?.Add((frees.Count, exit));
+
+				if (frame.freeScopeNode is { } exit)
+				{
+					freeExits?.Add((frees.Count, exit));
+				}
+
 				if (!unwind || (stopAtLoop && frame.loop)) break;
 			}
 			return frees.ToArray();
@@ -271,14 +320,10 @@ public class TakeAction : KeyAction
 		private readonly FreeScope? freeScopeNode = freeScope;
 	}
 
-	private static bool analyzeScope(
-		CodeScope scope,
-		OwnershipState invalidated,
-		List<OwnershipState>? loopBreakStates,
-		ExitFrame frame
-	)
+	private static bool analyzeScope(CodeScope scope, OwnershipState invalidated, List<OwnershipState>? loopBreakStates, ExitFrame frame)
 	{
 		scope.scopeExitFrees = null;
+
 		var nodes = scope.nodes;
 		for (int i = 0; i < nodes.Length; ++i)
 		{
@@ -372,7 +417,10 @@ public class TakeAction : KeyAction
 			if (node is ForAction forAction)
 			{
 				if (!analyzeLoop(forAction.condition, forAction.definition, invalidated, frame, forAction.condition != null))
+				{
 					return false;
+				}
+
 				continue;
 			}
 
@@ -388,10 +436,18 @@ public class TakeAction : KeyAction
 				{
 					analyzeExpr(varDefine.assignment.node, invalidated);
 				}
+				
 				invalidated.Remove(varDefine);
-				foreach (var field in tupleOutFields(varDefine)) invalidated.Remove(((DataDefine)varDefine, field));
+				foreach (var field in tupleOutFields(varDefine))
+				{
+					invalidated.Remove(((DataDefine)varDefine, field));
+				}
+				
 				if (varDefine.isLocal() && varDefine.meToken == null && varDefine.nameToken.kind != Token.Kind.MeKeyword)
+				{
 					frame.bindings.Add(varDefine);
+				}
+
 				continue;
 			}
 
@@ -405,17 +461,20 @@ public class TakeAction : KeyAction
 
 		scope.scopeExitFrees = frame.collect(invalidated, false, false);
 		if (scope.scopeExitFrees.Length != 0) invalidated.valid.Clear();
+		
 		foreach (var binding in frame.bindings)
 		{
 			invalidated.Remove(binding);
 			foreach (var field in tupleOutFields(binding)) invalidated.Remove((binding, field));
 		}
+
 		return true;
 	}
 
 	private static void refineNilCondition(Node? condition, OwnershipState state, bool conditionIsTrue)
 	{
 		if (condition == null || unwrapParentheses(condition) is not BinaryOperator comparison) return;
+		
 		var kind = comparison.token.kind;
 		if ((kind == Token.Kind.AndKeyword && conditionIsTrue) || (kind == Token.Kind.OrKeyword && !conditionIsTrue))
 		{
@@ -423,24 +482,35 @@ public class TakeAction : KeyAction
 			refineNilCondition(comparison.nodeB, state, conditionIsTrue);
 			return;
 		}
-	if (kind != Token.Kind.IsEqualOperator && kind != Token.Kind.NotEqualOperator) return;
+		
+		if (kind != Token.Kind.IsEqualOperator && kind != Token.Kind.NotEqualOperator) return;
+		
 		var left = unwrapParentheses(comparison.nodeA);
 		var right = unwrapParentheses(comparison.nodeB);
 		if (left is Literal { token.kind: Token.Kind.NoneLiteral }) (left, right) = (right, left);
 		if (right is not Literal { token.kind: Token.Kind.NoneLiteral }) return;
+		
 		if (validityKey(left) is { } key)
 		{
 			if (conditionIsTrue == (kind == Token.Kind.NotEqualOperator)) state.valid.Add(key);
 			else state.valid.Remove(key);
 		}
+		
 		if (tryTupleField(left, out var field))
 		{
 			if (conditionIsTrue == (kind == Token.Kind.IsEqualOperator)) state.markNil(field);
 			return;
 		}
-		if (left is not Name name ||
-			!isTakeTrackedBinding(name.define, out var binding) || binding.getTypeName()?.hasQuestionMark() != true) return;
-	if (conditionIsTrue == (kind == Token.Kind.IsEqualOperator)) state.markNil(binding);
+
+		if (left is not Name name || !isTakeTrackedBinding(name.define, out var binding) || binding.getTypeName()?.hasQuestionMark() != true)
+		{
+			return;
+		}
+
+		if (conditionIsTrue == (kind == Token.Kind.IsEqualOperator))
+		{
+			state.markNil(binding);
+		}
 	}
 
 	private sealed record ValidityPath(ValidityPath? parent, DataDefine? binding)
@@ -462,7 +532,7 @@ public class TakeAction : KeyAction
 	{
 		if (token.isGenerated()) return;
 		var type = node.getTypeName();
-		if (type == null || (!type.isOptional() && !type.isUnowned())) return;
+		if (type == null || (!type.hasQuestionMark() && !type.isUnowned())) return;
 		if (validityKey(node) is { } key && state.valid.Contains(key)) return;
 		throw new Compiler.Error($"Check this `{(type.isUnowned() ? "weak" : "optional")}` reference against `nil` before dereferencing it: {token.toError()}");
 	}

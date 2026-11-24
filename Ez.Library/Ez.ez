@@ -54,52 +54,40 @@ entity Entity
 	var me.index UInt32
 }
 
-#struct Weak
+#struct Weak<T Object|Entity>
 #{
-#	var me.ptr C.Void*
+#	ref me.ptr T? @unsafe
 #	var me.genID UIntPtr
-	
-#	init(ptr C.Void*) # snapshot
+#	
+#	init(ptr T) # snapshot
 #	{
 #		me.ptr = ptr
 #		if ptr != nil {
-#			me.genID = getGenID(ptr)
+#			me.genID = ptr.genID
 #		}
 #		else {
 #			me.genID = 0
 #		}
 #	}
-	
+#	
 #	func me.isValid() Bool
 #	{
 #		return
-#			me.ptr != nil and
-#			me.genID == getGenID(me.ptr)
+#			(me.ptr != nil) and
+#			(me.genID == me.ptr.genID)
 #	}
-	
-#	func me.isEqual(w Weak) Bool
+#	
+#	func me.isEqual(w Weak<T>) Bool
 #	{
 #		return
-#			me.ptr == w.ptr and
-#			me.genID == w.genID
+#			(me.ptr == w.ptr) and
+#			(me.genID == w.genID)
 #	}
-	
-#	func me.getCheckedPtr() C.Void*
+#	
+#	func me.asOptional() T?
 #	{
-#		if me.isValid() != true { C.Lib.abort() }
-#		return me.ptr
-#	}
-	
-#	func getGenID(ptr C.Void*) UIntPtr
-#	{
-#		# TODO: This function is unneeded once a proper "cast" feature is working.
-		
-#		var genIDPtr UIntPtr* = ptr
-#		return genIDPtr
-		
-#		#var id UIntPtr
-#		#C.String.memcpy(id, ptr, C.sizeof(UIntPtr))
-#		#return id
+#		if me.isValid() != true { return nil }
+#		return (T? me.ptr)
 #	}
 #}
 
