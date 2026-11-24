@@ -865,10 +865,42 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		}
 	}
 
+	private bool inlineInitializer;
+
+	private void writeInitializer(StreamWriter writer, FuncDefine function, TypeDefine owner, CodeScope body, int tabCount)
+	{
+		writer.Write("static void ");
+		this.writeFuncName(writer, function);
+		writer.Write("__init(");
+		this.writeTypeName(writer, this.resolveActiveTypeName(function.getTypeName())!, DefineContext.Member);
+		writer.Write(owner.isHeapType() ? " me" : "* me");
+		foreach (var parameter in function.parameters ?? [])
+		{
+			writer.Write(", ");
+			this.writeParamDefine(writer, parameter);
+		}
+		writer.Write(") {");
+		this.inlineInitializer = !owner.isHeapType();
+		try
+		{
+			foreach (var node in body.nodes)
+				if (!function.constructorSetup.Contains(node)) this.writeStatement(writer, node, DefineContext.Function, tabCount + 1);
+			this.writeScopeExitFrees(writer, body.scopeExitFrees, tabCount + 1);
+		}
+		finally { this.inlineInitializer = false; }
+		writer.WriteLine();
+		writeTabs(writer, tabCount);
+		writer.WriteLine('}');
+		writeTabs(writer, tabCount);
+	}
+
 	public override void writeFuncDefine(StreamWriter writer, FuncDefine funcDef, int tabCount)
 	{
 		// Skip if function is extern.
 		if (funcDef.hasAttribute<ExternAttribute>()) return;
+		var initOwner = funcDef.keyToken.kind == Token.Kind.InitKeyword ? funcDef.ownDefine as TypeDefine : null;
+		if (!this.isHeader && initOwner != null && funcDef.definition is CodeScope initBody)
+			this.writeInitializer(writer, funcDef, initOwner, initBody, tabCount);
 
 		// Static (C term - file local)
 		if (!funcDef.isUsedByOtherModules) writer.Write("static ");
@@ -946,7 +978,27 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				throw new Compiler.Error($"Function has no definition: {funcDef.nameToken.toError()}");
 			}
 
-			this.writeDefinition(writer, funcDef.definition, funcDef, DefineContext.Function, tabCount);
+			if (initOwner != null)
+			{
+				writer.Write(" {");
+				foreach (var node in funcDef.constructorSetup)
+					this.writeStatement(writer, node, DefineContext.Function, tabCount + 1);
+				writer.WriteLine();
+				writeTabs(writer, tabCount + 1);
+				this.writeFuncName(writer, funcDef);
+				writer.Write(initOwner.isHeapType() ? "__init(me" : "__init(&me");
+				foreach (var parameter in funcDef.parameters ?? [])
+				{
+					writer.Write(", _");
+					this.writeToken(writer, parameter.nameToken);
+				}
+				writer.WriteLine(");");
+				writeTabs(writer, tabCount + 1);
+				writer.WriteLine("return me;");
+				writeTabs(writer, tabCount);
+				writer.Write('}');
+			}
+			else this.writeDefinition(writer, funcDef.definition, funcDef, DefineContext.Function, tabCount);
 		}
 	}
 
@@ -1156,7 +1208,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 		if (name.isMe)
 		{
-			writer.Write("me");
+			writer.Write(this.inlineInitializer ? "(*me)" : "me");
 			return;
 		}
 
@@ -1982,10 +2034,11 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 
 	public override void writeReturnAction(StreamWriter writer, ReturnAction returnAction, int tabCount)
 	{
+		var returnsValue = returnAction.result != null && returnAction.ownDefine?.keyToken.kind != Token.Kind.InitKeyword;
 		if (returnAction.scopeExitFrees is { Length: > 0 } || returnAction.freeScopeExits.Count > 0)
 		{
 			writer.Write('{');
-			if (returnAction.result != null && returnAction.ownDefine is FuncDefine funcDef)
+			if (returnsValue && returnAction.ownDefine is FuncDefine funcDef)
 			{
 				var type = this.resolveActiveTypeName(funcDef.getTypeName())!;
 				writer.WriteLine();
@@ -1999,13 +2052,13 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			this.writeScopeExitFrees(writer, returnAction.scopeExitFrees, tabCount + 1, returnAction.freeScopeExits);
 			writer.WriteLine();
 			writeTabs(writer, tabCount + 1);
-			writer.WriteLine(returnAction.result == null ? "return;" : "return ez_return_value;");
+			writer.WriteLine(returnsValue ? "return ez_return_value;" : "return;");
 			writeTabs(writer, tabCount);
 			writer.Write('}');
 			return;
 		}
 		writer.Write("return");
-		if (returnAction.result != null)
+		if (returnsValue)
 		{
 			writer.Write(' ');
 			this.writeReturnResult(writer, returnAction);

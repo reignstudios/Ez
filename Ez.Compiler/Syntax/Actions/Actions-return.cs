@@ -30,6 +30,10 @@ public class ReturnAction : KeyAction
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
+		if (this.result != null && this.ownDefine is FuncDefine { keyToken.kind: Token.Kind.InitKeyword } initializer &&
+			this != initializer.constructorReturn)
+			throw new Compiler.Error($"An initializer cannot return a value: {this.keyToken.toError()}");
+
 		this.result?.resolveStatements(ownModule, ownScope, null, caller);
 
 		var isNilResult = this.result is Literal resLit && resLit.token.kind == Token.Kind.NoneLiteral;

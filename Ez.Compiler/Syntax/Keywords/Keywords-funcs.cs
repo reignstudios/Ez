@@ -6,6 +6,8 @@ public class FuncDefine : KeyDefine
 	public ReturnDefine? returnDefine;
 
 	internal bool isUsedByOtherModules;
+	internal Node[] constructorSetup = [];
+	internal ReturnAction? constructorReturn;
 
 	public FuncDefine(
 		Module? ownModule,
@@ -112,6 +114,7 @@ public class FuncDefine : KeyDefine
 		};
 
 		codeDef.insertNode(meVarDef);
+		this.constructorSetup = [meVarDef];
 		meVarDef.resolveStructure(this.ownModule, codeDef, null);
 	}
 
@@ -137,6 +140,7 @@ public class FuncDefine : KeyDefine
 		}
 		var nodes = owner.buildHeapAllocation(this, codeDef, Token.MeKeyword, meTypeName, tailSize);
 		codeDef.insertNodes(nodes);
+		this.constructorSetup = nodes;
 		foreach (var node in nodes) node.resolveStructure(this.ownModule, codeDef, null);
 	}
 
@@ -215,15 +219,14 @@ public class FuncDefine : KeyDefine
 		var returnToken = Token.ReturnKeyword;
 
 		// Ez: `return me`
-		codeDef.addNode(
-			new ReturnAction(
+		this.constructorReturn = new ReturnAction(
 				this.ownModule,
 				this,
 				codeDef,
 				returnToken,
 				new Name(Token.MeKeyword)
-			)
-		);
+			);
+		codeDef.addNode(this.constructorReturn);
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
