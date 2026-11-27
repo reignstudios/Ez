@@ -20,6 +20,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 	private const string objectPathName = "obj";
 
 	private const string baseName = "base";
+	//private const string ctorName = "__init";
 
 	public Builder_C(string cachePath, Module module) : base(cachePath, module)
 	{}
@@ -485,7 +486,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		{
 			if (varDefine.meToken != null) continue;
 			if (varDefine.isDef()) continue;
-			if (varDefine.ownModule == module && varDefine != Compiler.freeDepth) continue;
+			if (varDefine.ownModule == module && varDefine != Compiler.ezVar_freeDepth) continue;
 			if (varDefine.hasAttribute<ExternAttribute>()) continue; // Skip externs.
 
 			if (!hasUsedExternGlobalVars)
@@ -561,7 +562,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				writer.WriteLine();
 				writeTabs(writer, tabCount + 1);
 				writer.Write("++");
-				this.writePath(writer, Compiler.freeDepth!);
+				this.writePath(writer, Compiler.ezVar_freeDepth!);
 				writer.Write(';');
 			}
 
@@ -1504,7 +1505,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 				var parameter = funcDef.parameters[i];
 				var paramTypeName = this.resolveActiveTypeName(parameter.getTypeName()?.substituteGenerics(callGenericContext));
 
-				if (paramTypeName!.define == Compiler.c_Void_TypeDef && paramTypeName!.typeMarks == null)
+				if (paramTypeName!.define == Compiler.cType_Void && paramTypeName!.typeMarks == null)
 				{
 					// Special exception for C `Void` parameters WITHOUT `*` marks to map to C macros.
 					if (argument.isTypeName())
@@ -1973,7 +1974,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 		writer.WriteLine();
 		writeTabs(writer, tabCount);
 		writer.Write("if (--");
-		this.writePath(writer, Compiler.freeDepth!);
+		this.writePath(writer, Compiler.ezVar_freeDepth!);
 		writer.Write(" == 0) {");
 		var lostTypes = this.activeGenerics != null && scope.specializedLostTypes.TryGetValue(this.activeGenerics, out var specialized)
 			? specialized : scope.lostTypes;

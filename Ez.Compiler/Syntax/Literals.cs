@@ -22,7 +22,7 @@ public class Literal : Node
 		TypeDefine? litType;
 		switch (this.token.kind)
 		{
-			case Token.Kind.NoneLiteral: return Compiler.c_Void_TypeDef; // return null;
+			case Token.Kind.NoneLiteral: return Compiler.cType_Void; // return null;
 
 			case Token.Kind.TrueLiteral:
 			case Token.Kind.FalseLiteral: litType = Compiler.ezType_Bool; break;

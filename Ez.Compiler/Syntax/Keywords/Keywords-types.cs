@@ -262,7 +262,7 @@ public class TypeDefine : KeyDefine
 		Node makeRootType() => new DotOperator(
 			Token.DotOperator,
 			new TypeName(Token.C, null, null),
-			new TypeName(Compiler.c_Void_TypeDef!.nameToken, null, pointerMarks)
+			new TypeName(Compiler.cType_Void!.nameToken, null, pointerMarks)
 		);
 		
 		lostRoot = codeDef.injectVarDefine(_lost_NameToken, makeRootType(), this.ownModule, this, true);
@@ -406,7 +406,7 @@ public class TypeDefine : KeyDefine
 	private void injectFreeDispatch()
 	{
 		var scope = (CodeScope)this.freeFuncDefine!.definition!;
-		var depth = new Name(Compiler.freeDepth!.nameToken) { define = Compiler.freeDepth };
+		var depth = new Name(Compiler.ezVar_freeDepth!.nameToken) { define = Compiler.ezVar_freeDepth };
 		var lost = this.lostRoot!;
 		var defer = new LocalScope();
 		var branch = new IfAction(this.ownModule, this.freeFuncDefine, scope, Token.IfKeyword, depth, defer);

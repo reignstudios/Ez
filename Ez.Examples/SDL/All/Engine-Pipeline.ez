@@ -1,0 +1,77 @@
+object RenderPipeline
+{
+	var me.context Context!
+	var me.depthTexture SDL.GPUTexture*
+	var me.graphicsPipeline SDL.GPUGraphicsPipeline*
+		
+	init(context Context, useDepth Bool, vertPath C.Char*, fragPath C.Char*)
+	{
+		me.context = context
+		
+		var meshShader = MeshShader(context.device, vertPath, fragPath)
+		var vertexShader = meshShader.vertexShader.gpuShader
+		var fragmentShader = meshShader.fragmentShader.gpuShader
+		
+		var targetFormat = SDL.GPUTextureFormat.invalid
+		if useDepth {
+			# Get window size.
+			var viewSize WindowSize = context.getWindowSize() # <----- FIXME: There's a bug here with implicit typing. Try removing the typename to see.
+			
+			# Create depth-buffer texture.
+			var depth_info SDL.GPUTextureCreateInfo
+			depth_info.type = SDL.GPUTextureType.type_2d
+			depth_info.format = SDL.GPUTextureFormat.d16_unorm
+			depth_info.usage = SDL.gpu_textureusage_depth_stencil_target
+			depth_info.width = viewSize.width
+			depth_info.height = viewSize.height
+			depth_info.layer_count_or_depth = 1
+			depth_info.num_levels = 1
+			depth_info.sample_count = SDL.GPUSampleCount.x1
+			depth_info.props = 0
+			
+			targetFormat = depth_info.format
+			
+			# Create depth texture.
+			me.depthTexture = SDL.createGPUTexture(context.device, depth_info)
+			if me.depthTexture == nil {
+				SDL.log("Could not create depth texture: %s", SDL.getError())
+				return # TODO: Make `error` here.
+			}
+		}
+		
+		# Create the pipelines.
+		var pipelineTargetCount = 1
+		var pipelineTargetSize = C.sizeof(SDL.GPUColorTargetDescription) * pipelineTargetCount
+		var pipelineTargetFormat = SDL.getGPUSwapchainTextureFormat(context.device, context.window)
+		var pipelineTargetDescs SDL.GPUColorTargetDescription* = SDL.malloc(pipelineTargetSize)
+		pipelineTargetDescs[0] = SDL.GPUColorTargetDescription(pipelineTargetFormat)
+
+		var pipelineDrawState = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.back)
+		var pipelineDepthState = SDL.GPUDepthStencilState(SDL.GPUCompareOp.less, useDepth, useDepth, false)
+		var pipelineTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipelineTargetCount, pipelineTargetDescs, targetFormat, useDepth)
+		var pipelineCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertexShader, fragmentShader, pipelineDrawState, pipelineDepthState, pipelineTargetInfo)
+		#pipelineCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.fill
+		pipelineCreateInfo.vertex_input_state = MeshVertex3D.getVertexInputState()
+				
+		me.graphicsPipeline = SDL.createGPUGraphicsPipeline(context.device, pipelineCreateInfo)
+		if me.graphicsPipeline == nil {
+			SDL.log("Failed to create graphics pipeline!")
+			return # TODO: Make `error` here.
+		}
+		
+		# Clean up shader resources.
+		meshShader.release(context.device)
+	}
+
+	func me.cleanup()
+	{
+		if me.context == nil {
+			SDL.log("Failed to create graphics pipeline!")
+			return # TODO: Make `error` here.
+		}
+		
+		var device = me.context.device
+		SDL.releaseGPUGraphicsPipeline(device, me.graphicsPipeline)
+		if me.depthTexture != nil { SDL.releaseGPUTexture(device, me.depthTexture) }
+	}
+}

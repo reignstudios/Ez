@@ -325,7 +325,7 @@ public class FuncDefine : KeyDefine
 				if (paramTypeDef == null) throw new Compiler.Error("Parameter TypeDefine is null.");
 
 				// NOTE: Special Exception - We ALWAYS match Void parameters to ANY argument.
-				if (paramTypeDef == Compiler.c_Void_TypeDef) continue;
+				if (paramTypeDef == Compiler.cType_Void) continue;
 
 				var arg = call.arguments[i];
 				var argTypeDef = arg.getTypeDefine()!.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.

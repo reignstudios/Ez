@@ -13,6 +13,6 @@ public sealed class FreeScope(Module? module, KeyDefine? owner, CodeScope? scope
 			throw new Compiler.Error($"`free` scopes must be inside a function: {this.keyToken.toError()}");
 		base.resolveStatements(ownModule, ownScope, context, caller);
 		resolvedScopes.Add(this);
-		ownModule?.addUsedVarDefine(Compiler.freeDepth!);
+		ownModule?.addUsedVarDefine(Compiler.ezVar_freeDepth!);
 	}
 }

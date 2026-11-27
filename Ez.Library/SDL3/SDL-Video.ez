@@ -28,5 +28,6 @@ def window_metal               WindowFlags @extern("SDL_WINDOW_METAL")
 def window_transparent         WindowFlags @extern("SDL_WINDOW_TRANSPARENT")
 def window_not_focusable       WindowFlags @extern("SDL_WINDOW_NOT_FOCUSABLE")
 
-func createWindow(title Char*, w Int, h Int, flags WindowFlags) Window* @extern("SDL_CreateWindow")
+func createWindow(title Char*, w C.Int, h C.Int, flags WindowFlags) Window* @extern("SDL_CreateWindow")
+func getWindowSize(window Window*, w C.Int*, h C.Int*) @extern("SDL_GetWindowSize")
 func destroyWindow(window Window*) @extern("SDL_DestroyWindow")

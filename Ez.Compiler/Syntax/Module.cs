@@ -41,6 +41,22 @@ public class Module : KeyDefine
 	public void addConfig(ConfigFile configFile)
 	{
 		this.configFiles = (this.configFiles == null) ? [configFile] : this.configFiles.Add(configFile);
+
+		// Check for additional package references in config.
+		if (this.configFiles != null)
+		{
+			foreach (var config in this.configFiles)
+			{
+				var configPackagePaths = config.getValueList("Ez", "PackagePaths");
+				if (configPackagePaths != null)
+				{
+					foreach (var pkgPath in configPackagePaths)
+					{
+						Compiler.addPackage(pkgPath, true);
+					}
+				}
+			}
+		}
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)

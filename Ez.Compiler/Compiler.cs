@@ -6,7 +6,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using static System.Formats.Asn1.AsnWriter;
 
 public class Compiler
 {
@@ -21,8 +20,9 @@ public class Compiler
 	private static string workingCachePath = "";
 	private static string workingBuildPath = "";
 
-	internal static TypeDefine? c_Void_TypeDef;
-	internal static TypeDefine? c_Char_TypeDef;
+	internal static TypeDefine? cType_Void;
+	internal static TypeDefine? cType_Char;
+	internal static TypeDefine? cType_Size;
 
 	internal static TypeDefine? ezType_Bool;
 
@@ -38,8 +38,8 @@ public class Compiler
 	internal static TypeDefine? ezType_Memory;
 	internal static TypeDefine? ezType_Object;
 	internal static TypeDefine? ezType_Entity;
-	internal static TypeDefine? c_Size_TypeDef;
-	internal static VarDefine? freeDepth;
+
+	internal static VarDefine? ezVar_freeDepth;
 
 	// ---
 
@@ -198,7 +198,7 @@ public class Compiler
 
 	// ---
 
-	public static Package addPackage(string path)
+	public static Package addPackage(string path, bool isRelative = false)
 	{
 		//try
 		//{
@@ -233,6 +233,12 @@ public class Compiler
 		//	Console.WriteLine($"ERROR - Path does not exist.");
 		//	return; // End compilation.
 		//}
+
+		if (isRelative)
+		{
+			var dir = Directory.GetCurrentDirectory();
+			path = Path.GetFullPath(path, dir);
+		}
 
 		if (!Directory.Exists(path))
 		{
@@ -417,9 +423,9 @@ public class Compiler
 		ezType_Entity = ezModule.findTypeDefine("Entity");
 
 		// C types.
-		c_Void_TypeDef = cModule.findTypeDefine("Void");
-		c_Char_TypeDef = cModule.findTypeDefine("Char");
-		c_Size_TypeDef = cModule.findTypeDefine("Size");
+		cType_Void = cModule.findTypeDefine("Void");
+		cType_Char = cModule.findTypeDefine("Char");
+		cType_Size = cModule.findTypeDefine("Size");
 	}
 
 	public static void setupMainPackage(Package package, string mainName)
@@ -551,9 +557,8 @@ public class Compiler
 	public static void injectPreResolve()
 	{
 		var module = ezModule!;
-		freeDepth = ((CodeScope)module.definition!).injectVarDefine(Token.Name("_free_depth"),
-			Token.Name("UIntPtr"), null, module, module, true);
-		freeDepth.isCompilerGenerated = true;
+		ezVar_freeDepth = ((CodeScope)module.definition!).injectVarDefine(Token.Name("_free_depth"), Token.Name("UIntPtr"), null, module, module, true);
+		ezVar_freeDepth.isCompilerGenerated = true;
 		stage = Stage.Resolve; // TODO: Make 'Inject' stage?
 
 		Console.WriteLine();

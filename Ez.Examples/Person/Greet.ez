@@ -5,6 +5,12 @@ object Animal
 	var me.name Text
 	var me.age Number
 	
+	init(name Text, age Number)
+	{
+		me.name = name
+		me.age = age
+	}
+	
 	func me.birthday() { me.age = me.age + 1 }
 }
 
@@ -13,9 +19,9 @@ object Person Animal
 	var me.fruit Fruit?
 	var me.friend Person!
 
-	init(name Text, age Number) {
-		me.name = name
-		me.age = age
+	init(name Text, age Number)
+	{
+		me(name, age)
 		me.fruit = nil
 		me.friend = nil
 	}
@@ -23,7 +29,8 @@ object Person Animal
 	func me.pickup(in f Fruit) { me.fruit = take f }
 	func me.befriend(p Person) { me.friend = p }
 
-	func me.greeting() {
+	func me.greeting()
+	{
 		IO.print("---")
 		IO.write("Hello, I am %s.\n", me.name)
 		IO.write("I'm %.0f years old.\n", me.age)
