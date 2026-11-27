@@ -50,15 +50,15 @@ object Context
 		SDL.quit()
 	}
 	
-	func me.getWindowSize() WindowSize
+	func me.getViewSize() ViewSize
 	{
-		var size WindowSize
+		var size ViewSize
 		SDL.getWindowSize(me.window, size.width, size.height)
 		return size
 	}
 }
 
-struct WindowSize
+struct ViewSize
 {
 	var me.width C.Int
 	var me.height C.Int
@@ -76,9 +76,36 @@ struct ViewPlanes
 	}
 }
 
-object Camera
+piece Camera
 {
 	var me.projectionMatrix Mat4x4
 	var me.viewMatrix Mat4x4
 	var me.viewPlanes ViewPlanes
+	var me.fieldOfView Num
+	
+	init(size ViewSize, planes ViewPlanes, fov Num)
+	{
+		me.projectionMatrix = Mat4x4.perspective(
+			fov * SDL.pi_f,
+			size.width / size.height,
+			planes.near,
+			planes.far
+		)
+		
+		me.viewMatrix = Mat4x4.identity()
+		me.viewPlanes = planes
+		me.fieldOfView = fov
+	}
+	
+	func me.lookAt(position Vec3D, target Vec3D, up Vec3D)
+	{
+		me.viewMatrix = Mat4x4.lookAt(position, target, up)
+	}
+	
+	func me.update(step RenderStep)
+	{
+		var viewProj = me.projectionMatrix.transform(me.viewMatrix)
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, viewProj, C.sizeof(Mat4x4))
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, me.viewPlanes, C.sizeof(ViewPlanes))
+	}
 }

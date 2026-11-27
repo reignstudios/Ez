@@ -240,9 +240,9 @@ func cleanup()
 
 # ---
 
-func doRender(pipeline RenderPipeline) Bool
+func doRender(pipe RenderPipe) Bool
 {
-	ref context Context = pipeline.context
+	ref context Context = pipe.context
 	
 	var commandBuffer = SDL.acquireGPUCommandBuffer(context.device)
 	if commandBuffer == nil {
@@ -263,23 +263,22 @@ func doRender(pipeline RenderPipeline) Bool
 	
 	onRender(commandBuffer)
 	
-	# Render pass.
 	var colorTargetInfo = SDL.GPUColorTargetInfo(swapchainTexture)
 	colorTargetInfo.load_op = SDL.GPULoadOp.clear
 	colorTargetInfo.clear_color = SDL.FColor(0, 0, 0, 0)
 	
-	var depthTargetInfo = SDL.GPUDepthStencilTargetInfo(pipeline.depthTexture)
+	var depthTargetInfo = SDL.GPUDepthStencilTargetInfo(pipe.depthTexture)
 	depthTargetInfo.clear_depth = 1.0
 	depthTargetInfo.load_op = SDL.GPULoadOp.clear
 	#depthTargetInfo.stencil_load_op = SDL.GPULoadOp.clear
 	#depthTargetInfo.cycle = true
 	
+	# Render pass.
 	var renderPass = SDL.beginGPURenderPass(commandBuffer, colorTargetInfo, 1, depthTargetInfo)
-	SDL.bindGPUGraphicsPipeline(renderPass, pipeline.graphicsPipeline)
-		
+	SDL.bindGPUGraphicsPipeline(renderPass, pipe.graphicsPipeline)
 	onRenderPass(renderPass)
-	
 	SDL.endGPURenderPass(renderPass)
+	
 	SDL.submitGPUCommandBuffer(commandBuffer)
 	
 	return true
@@ -289,7 +288,7 @@ func doRender(pipeline RenderPipeline) Bool
 
 var prevTime Num
 
-func runLoop(pipeline RenderPipeline)
+func runLoop(pipe RenderPipe)
 {
 	for {
 		# Handle events.
@@ -308,7 +307,7 @@ func runLoop(pipeline RenderPipeline)
 		#free { onUpdate(deltaTime) }
 		
 		# Render screen.
-		if doRender(pipeline) != true { return }
+		if doRender(pipe) != true { return }
 	}
 }
 
@@ -441,7 +440,7 @@ func main()
 	var context = Context("SDL3 - Game")
 	if context.setup(viewWidth, viewHeight, SDL.window_resizable) != true { return }
 	
-	var pipeline = RenderPipeline(context, true, "PositionColorTransform.vert", "SolidColor.frag")
+	var pipeline = RenderPipe(context, true, "PositionColorTransform.vert", "SolidColor.frag")
 	if pipeline == nil { return }
 	
 	setup(context)
