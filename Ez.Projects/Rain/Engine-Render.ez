@@ -4,11 +4,11 @@ object RenderPipe
 	var me.depthTexture SDL.GPUTexture*
 	var me.graphicsPipeline SDL.GPUGraphicsPipeline*
 		
-	init(context Context, useDepth Bool, vertPath C.Char*, fragPath C.Char*)
+	init(context Context, useDepth Bool, path C.Char*, vertName C.Char*, fragName C.Char*)
 	{
 		me.context = context
 		
-		var meshShader = MeshShader(context.device, vertPath, fragPath)
+		var meshShader = MeshShader(context.device, path, vertName, fragName)
 		var vertShader = meshShader.vertexShader.gpuShader
 		var fragShader = meshShader.fragmentShader.gpuShader
 		
@@ -121,7 +121,7 @@ tuple RenderStep
 		}
 	}
 	
-	func me.end()
+	func me.submit()
 	{
 		SDL.submitGPUCommandBuffer(me.commandBuffer)
 	}
@@ -129,16 +129,16 @@ tuple RenderStep
 
 tuple RenderPass
 {
-	var me.pass SDL.GPURenderPass*
+	var me.renderPass SDL.GPURenderPass*
 	
 	init(pipe RenderPipe, step RenderStep)
 	{
-		me.pass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, 1, step.depthTargetInfo)
-		SDL.bindGPUGraphicsPipeline(me.pass, pipe.graphicsPipeline)
+		me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, 1, step.depthTargetInfo)
+		SDL.bindGPUGraphicsPipeline(me.renderPass, pipe.graphicsPipeline)
 	}
 	
 	func me.end()
 	{
-		SDL.endGPURenderPass(me.pass)
+		SDL.endGPURenderPass(me.renderPass)
 	}
 }

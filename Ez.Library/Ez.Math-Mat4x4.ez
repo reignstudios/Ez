@@ -34,7 +34,8 @@ struct Mat4x4
 			Vec4D(
 				(left + right) / (left - right),
 				(top + bottom) / (bottom - top),
-				near / dis, 1)
+				near / dis, 1
+			)
 		)
 	}
 
@@ -69,7 +70,8 @@ struct Mat4x4
 			Vec4D(
 				-vectorB.dot(position),
 				-vectorC.dot(position),
-				-vectorA.dot(position), 1)
+				-vectorA.dot(position), 1
+			)
 		)
 	}
 

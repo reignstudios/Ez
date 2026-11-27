@@ -9,6 +9,7 @@ func ralloc(mem Void*, size Size) Void* @extern("SDL_ralloc")
 func strstr(haystack Char*, needle Char*) Char* @extern("SDL_strstr")
 #func snprintf(text Char*, maxlen Size, fmt Char*, ...) Int @extern("SDL_snprintf")
 func snprintf(text Char*, maxlen Size, fmt Char*, str Char*) Int @extern("SDL_snprintf")
+func snprintf(text Char*, maxlen Size, fmt Char*, str1 Char*, str2 Char*) Int @extern("SDL_snprintf") # HACK: Duplicate with more parameters for `Rain.Engine-Shader.ez` code.
 
 func min(a Double, b Double) Double @extern("SDL_min")
 func max(a Double, b Double) Double @extern("SDL_max")

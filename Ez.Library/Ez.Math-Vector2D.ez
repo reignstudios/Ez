@@ -2,7 +2,16 @@ struct Vector2D
 {
 	var me.x Number
 	var me.y Number
-
+	
+	def zero  = Vector2D( 0.0, 0.0)
+	def neg   = Vector2D(-1.0,-1.0)
+	def one   = Vector2D( 1.0, 1.0)
+	def two   = Vector2D( 2.0, 2.0)
+	def left  = Vector2D(-1.0, 0.0)
+	def right = Vector2D( 1.0, 0.0)
+	def up    = Vector2D( 0.0, 1.0)
+	def down  = Vector2D( 0.0,-1.0)
+	
 	init()
 	{
 		me.x = 0.0

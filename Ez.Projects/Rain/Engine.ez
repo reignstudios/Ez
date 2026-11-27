@@ -62,6 +62,11 @@ struct ViewSize
 {
 	var me.width C.Int
 	var me.height C.Int
+	
+	init(context Context)
+	{
+		me = context.getViewSize()
+	}
 }
 
 struct ViewPlanes
@@ -74,38 +79,87 @@ struct ViewPlanes
 		me.near = near
 		me.far = far
 	}
+	
+	func me.update(step RenderStep)
+	{
+		var planes ViewPlanes = me # <-----------------------HACK: Needed for parameter pointer-depth bug with `me` name.
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, planes, C.sizeof(ViewPlanes))
+	}
 }
 
-piece Camera
+piece ViewPort3D
 {
 	var me.projectionMatrix Mat4x4
 	var me.viewMatrix Mat4x4
-	var me.viewPlanes ViewPlanes
-	var me.fieldOfView Num
-	
-	init(size ViewSize, planes ViewPlanes, fov Num)
-	{
-		me.projectionMatrix = Mat4x4.perspective(
-			fov * SDL.pi_f,
-			size.width / size.height,
-			planes.near,
-			planes.far
-		)
-		
-		me.viewMatrix = Mat4x4.identity()
-		me.viewPlanes = planes
-		me.fieldOfView = fov
-	}
-	
-	func me.lookAt(position Vec3D, target Vec3D, up Vec3D)
-	{
-		me.viewMatrix = Mat4x4.lookAt(position, target, up)
-	}
-	
+			
 	func me.update(step RenderStep)
 	{
 		var viewProj = me.projectionMatrix.transform(me.viewMatrix)
 		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, viewProj, C.sizeof(Mat4x4))
-		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, me.viewPlanes, C.sizeof(ViewPlanes))
+	}
+}
+
+aspect Place3D
+{
+	var me.position Vec3D
+	var me.rotation Basis3D
+}
+
+aspect Motion3D
+{
+	var me.linearVelocity Vec3D
+	var me.angularVelocity Vec3D
+}
+
+entity Camera3D
+{
+	var me.viewPort ViewPort3D
+	var me.viewPlanes ViewPlanes
+	var me.fieldOfView Num
+	
+	var me.place Place3D
+	var me.motion Motion3D
+	
+	init(context Context, fov Num)
+	{
+		var viewSize = ViewSize(context)
+		me.viewPlanes = ViewPlanes(1, 100)
+		me.perspective(viewSize, me.viewPlanes, fov)
+		me.lookReset()
+		me.fieldOfView = fov
+	}
+	
+	func me.perspective(size ViewSize, planes ViewPlanes, fov Num)
+	{
+		var width Num = size.width
+		var height Num = size.height
+		
+		me.viewPort.projectionMatrix = Mat4x4.perspective(
+			fov * SDL.pi_f,
+			width / height,
+			planes.near,
+			planes.far
+		)
+	}
+	
+	func me.lookReset()
+	{
+		me.viewPort.viewMatrix = Mat4x4.identity()
+	}
+	
+	func me.lookAt(target Vec3D)
+	{
+		me.viewPort.viewMatrix = Mat4x4.lookAt(me.place.position, target, Vec3D(0, 1, 0))
+	}
+	
+	func me.lookAt(target Vec3D, up Vec3D)
+	{
+		me.viewPort.viewMatrix = Mat4x4.lookAt(me.place.position, target, up)
+	}
+	
+	func me.update(step RenderStep)
+	{
+		me.viewPlanes.update(step)
+		me.viewPort.update(step)
 	}
 }

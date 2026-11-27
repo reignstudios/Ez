@@ -3,11 +3,11 @@ object MeshShader
 	var me.vertexShader Shader
 	var me.fragmentShader Shader
 	
-	init(device SDL.GPUDevice*, vertPath C.Char*, fragPath C.Char*)
+	init(device SDL.GPUDevice*, basePath C.Char*, vertName C.Char*, fragName C.Char*)
 	{
 		var shaderInfo = ShaderInfo(0, 1, 0, 0)
-		me.vertexShader = Shader(device, vertPath, SDL.GPUShaderStage.vertex, shaderInfo)
-		me.fragmentShader = Shader(device, fragPath, SDL.GPUShaderStage.fragment, shaderInfo)
+		me.vertexShader = Shader(device, basePath, vertName, SDL.GPUShaderStage.vertex, shaderInfo)
+		me.fragmentShader = Shader(device, basePath, fragName, SDL.GPUShaderStage.fragment, shaderInfo)
 	}
 	
 	func me.release(device SDL.GPUDevice*)

@@ -4,7 +4,18 @@ struct Vector4D
 	var me.y Number
 	var me.z Number
 	var me.w Number
-
+	
+	def zero  = Vector4D( 0.0, 0.0, 0.0, 0.0)
+	def neg   = Vector4D(-1.0,-1.0,-1.0,-1.0)
+	def one   = Vector4D( 1.0, 1.0, 1.0, 1.0)
+	def two   = Vector4D( 2.0, 2.0, 2.0, 2.0)
+	def left  = Vector4D(-1.0, 0.0, 0.0, 0.0)
+	def right = Vector4D( 1.0, 0.0, 0.0, 0.0)
+	def up    = Vector4D( 0.0, 1.0, 0.0, 0.0)
+	def down  = Vector4D( 0.0,-1.0, 0.0, 0.0)
+	def front = Vector4D( 0.0, 0.0, 1.0, 0.0)
+	def back  = Vector4D( 0.0, 0.0,-1.0, 0.0)
+	
 	init()
 	{
 		me.x = 0.0

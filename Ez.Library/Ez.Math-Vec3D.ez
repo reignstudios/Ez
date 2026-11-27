@@ -3,7 +3,18 @@ struct Vec3D
 	var me.x Num
 	var me.y Num
 	var me.z Num
-
+	
+	def zero  = Vec3D( 0.0, 0.0, 0.0)
+	def neg   = Vec3D(-1.0,-1.0,-1.0)
+	def one   = Vec3D( 1.0, 1.0, 1.0)
+	def two   = Vec3D( 2.0, 2.0, 2.0)
+	def left  = Vec3D(-1.0, 0.0, 0.0)
+	def right = Vec3D( 1.0, 0.0, 0.0)
+	def up    = Vec3D( 0.0, 1.0, 0.0)
+	def down  = Vec3D( 0.0,-1.0, 0.0)
+	def front = Vec3D( 0.0, 0.0, 1.0)
+	def back  = Vec3D( 0.0, 0.0,-1.0)
+	
 	init()
 	{
 		me.x = 0.0

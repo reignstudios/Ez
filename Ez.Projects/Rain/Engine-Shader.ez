@@ -1,23 +1,24 @@
 piece Shader
 {
-	var me.path C.Char*
+	var me.fileName C.Char*
 	var me.gpuShader SDL.GPUShader*
 	var me.gpuShaderStage SDL.GPUShaderStage
 	var me.gpuShaderInfo ShaderInfo
 	
 	init(
 		device SDL.GPUDevice*,
-		path C.Char*
+		basePath C.Char*,
+		fileName C.Char*,
 		gpuShaderStage SDL.GPUShaderStage,
 		gpuShaderInfo ShaderInfo
 	) {
-		me.path = path
+		me.fileName = fileName
 		me.gpuShaderInfo = gpuShaderInfo
 
 		## Auto-detect the shader stage from the file name for convenience.
 		#var stage SDL.GPUShaderStage
-		#if SDL.strstr(path, ".vert") { stage = SDL.GPUShaderStage.vertex }
-		#else SDL.strstr(path, ".frag") { stage = SDL.GPUShaderStage.fragment }
+		#if SDL.strstr(fileName, ".vert") { stage = SDL.GPUShaderStage.vertex }
+		#else SDL.strstr(fileName, ".frag") { stage = SDL.GPUShaderStage.fragment }
 		#else {
 		#	SDL.log("Invalid shader stage!")
 		#	return
@@ -32,17 +33,17 @@ piece Shader
 		if backendFormats & SDL.gpu_shaderformat_spirv {
 			format = SDL.gpu_shaderformat_spirv
 			entrypoint = "main"
-			SDL.snprintf(fullPath, 256, "../All/Shaders/Compiled/SPIRV/%s.spv", path)
+			SDL.snprintf(fullPath, 256, "%s/Shaders/Compiled/SPIRV/%s.spv", basePath, fileName)
 		}
 		else backendFormats & SDL.gpu_shaderformat_msl {
 			format = SDL.gpu_shaderformat_msl
 			entrypoint = "main0"
-			SDL.snprintf(fullPath, 256, "../All/Shaders/Compiled/MSL/%s.msl", path)
+			SDL.snprintf(fullPath, 256, "%s/Shaders/Compiled/MSL/%s.msl", basePath, fileName)
 		}
 		else backendFormats & SDL.gpu_shaderformat_dxil {
 			format = SDL.gpu_shaderformat_dxil
 			entrypoint = "main"
-			SDL.snprintf(fullPath, 256, "../All/Shaders/Compiled/DXIL/%s.dxil", path)
+			SDL.snprintf(fullPath, 256, "%s/Shaders/Compiled/DXIL/%s.dxil", basePath, fileName)
 		}
 		else {
 			SDL.log("Unrecognized backend shader format!")

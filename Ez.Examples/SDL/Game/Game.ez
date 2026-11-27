@@ -202,11 +202,29 @@ def viewHeight C.Float = 720.0
 
 # ---
 
-var height C.Float = 0.5
-var rotation C.Float = 1
-var distance C.Float = 3
+entity PivotCamera = Camera3D
+#entity PivotCamera Camera3D
+#{
+#	var me.hrz_vel Num
+#	var me.rot_vel Num
+#	var me.dis_vel Num
+#	var me.fov_vel Num
 
-var viewPlanes ViewPlanes
+#	var me.height Num
+#	var me.rotation Num
+#	var me.distance Num
+	
+#	init(context Context, fov Num)
+#	{
+#		me(context, fov)
+		
+#		me.height = 0.5
+#		me.rotation = 1
+#		me.distance = 3
+#	}
+#}
+
+var camera PivotCamera!
 
 var triPreset MeshPreset3D
 var quadPreset MeshPreset3D
@@ -220,7 +238,7 @@ var meshKind = MeshPreset3D.Kind.tri
 
 func setup(context Context)
 {
-	viewPlanes = ViewPlanes(1, 100)
+	camera = PivotCamera(context, 0.35)
 	
 	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
 	quadPreset = MeshPreset3D(MeshPreset3D.Kind.quad)
@@ -242,45 +260,16 @@ func cleanup()
 
 func doRender(pipe RenderPipe) Bool
 {
-	ref context Context = pipe.context
-	
-	var commandBuffer = SDL.acquireGPUCommandBuffer(context.device)
-	if commandBuffer == nil {
-		SDL.log("AcquireGPUCommandBuffer failed: %s", SDL.getError())
-		return false
-	}
-	
-	var swapchainTexture SDL.GPUTexture*
-	if SDL.waitAndAcquireGPUSwapchainTexture(commandBuffer, context.window, swapchainTexture, nil, nil) != true {
-		SDL.log("WaitAndAcquireGPUSwapchainTexture failed: %s", SDL.getError())
-		return false
-	}
-	
-	if swapchainTexture == nil {
-		SDL.log("WaitAndAcquireGPUSwapchainTexture failed: Swapchain is null")
-		return false
-	}
-	
-	onRender(commandBuffer)
-	
-	var colorTargetInfo = SDL.GPUColorTargetInfo(swapchainTexture)
-	colorTargetInfo.load_op = SDL.GPULoadOp.clear
-	colorTargetInfo.clear_color = SDL.FColor(0, 0, 0, 0)
-	
-	var depthTargetInfo = SDL.GPUDepthStencilTargetInfo(pipe.depthTexture)
-	depthTargetInfo.clear_depth = 1.0
-	depthTargetInfo.load_op = SDL.GPULoadOp.clear
-	#depthTargetInfo.stencil_load_op = SDL.GPULoadOp.clear
-	#depthTargetInfo.cycle = true
+	var step = RenderStep(pipe.context)
+	onRender(step)
+	step.begin(pipe, true, true)
 	
 	# Render pass.
-	var renderPass = SDL.beginGPURenderPass(commandBuffer, colorTargetInfo, 1, depthTargetInfo)
-	SDL.bindGPUGraphicsPipeline(renderPass, pipe.graphicsPipeline)
-	onRenderPass(renderPass)
-	SDL.endGPURenderPass(renderPass)
+	var pass = RenderPass(pipe, step)
+	onRenderPass(pass)
+	pass.end()
 	
-	SDL.submitGPUCommandBuffer(commandBuffer)
-	
+	step.submit()
 	return true
 }
 
@@ -317,8 +306,12 @@ var is_w_pressed Bool
 var is_s_pressed Bool
 var is_a_pressed Bool
 var is_d_pressed Bool
+
 var is_r_pressed Bool
 var is_f_pressed Bool
+
+var is_q_pressed Bool
+var is_e_pressed Bool
 
 func doEvents(ref event SDL.Event) Bool
 {
@@ -335,8 +328,10 @@ func onKeyPressed(ref key SDL.KeyboardEvent)
 	else key.scancode == SDL.scancode_s { is_s_pressed = true }
 	else key.scancode == SDL.scancode_a { is_a_pressed = true }
 	else key.scancode == SDL.scancode_d { is_d_pressed = true }
-	else key.scancode == SDL.scancode_r { is_r_pressed = true }
-	else key.scancode == SDL.scancode_f { is_f_pressed = true }
+	else key.scancode == SDL.scancode_lshift { is_r_pressed = true }
+	else key.scancode == SDL.scancode_space { is_f_pressed = true }
+	else key.scancode == SDL.scancode_q { is_q_pressed = true }
+	else key.scancode == SDL.scancode_e { is_e_pressed = true }
 }
 
 func onKeyReleased(ref key SDL.KeyboardEvent)
@@ -346,8 +341,10 @@ func onKeyReleased(ref key SDL.KeyboardEvent)
 	else key.scancode == SDL.scancode_s { is_s_pressed = false }
 	else key.scancode == SDL.scancode_a { is_a_pressed = false }
 	else key.scancode == SDL.scancode_d { is_d_pressed = false }
-	else key.scancode == SDL.scancode_r { is_r_pressed = false }
-	else key.scancode == SDL.scancode_f { is_f_pressed = false }
+	else key.scancode == SDL.scancode_lshift { is_r_pressed = false }
+	else key.scancode == SDL.scancode_space { is_f_pressed = false }
+	else key.scancode == SDL.scancode_q { is_q_pressed = false }
+	else key.scancode == SDL.scancode_e { is_e_pressed = false }
 	# Cycle meshes.
 	else key.scancode == SDL.scancode_1 { meshKind = MeshPreset3D.Kind.tri }
 	else key.scancode == SDL.scancode_2 { meshKind = MeshPreset3D.Kind.quad }
@@ -359,16 +356,22 @@ func onKeyReleased(ref key SDL.KeyboardEvent)
 var hrz_vel C.Float
 var rot_vel C.Float
 var dis_vel C.Float
+var fov_vel C.Float
+
+var height C.Float = 0.5
+var rotation C.Float = 1
+var distance C.Float = 3
 
 func onUpdate(deltaTime Num)
 {
 	# Rotation/Distance Controls.
-	var damp C.Float = SDL.max(0, 1.0 - (2 * deltaTime))
+	var damp C.Float = SDL.max(0.0, 1.0 - (2.0 * deltaTime))
 	var speed C.Float = 0.1 * deltaTime
 	
 	hrz_vel = hrz_vel * damp
 	rot_vel = rot_vel * damp
 	dis_vel = dis_vel * damp
+	fov_vel = fov_vel * damp
 	
 	if is_w_pressed { hrz_vel = hrz_vel + speed }
 	if is_s_pressed { hrz_vel = hrz_vel - speed }
@@ -378,38 +381,32 @@ func onUpdate(deltaTime Num)
 	if is_r_pressed { dis_vel = dis_vel - speed }
 	if is_f_pressed { dis_vel = dis_vel + speed }
 	
+	if is_q_pressed { fov_vel = fov_vel - speed }
+	if is_e_pressed { fov_vel = fov_vel + speed }
+	
 	height = height + hrz_vel
 	rotation = rotation + rot_vel
 	distance = distance + dis_vel
-	distance = SDL.max(1, distance)
+	distance = SDL.max(1.0, distance)
 }
 
-func onRender(ref commandBuffer SDL.GPUCommandBuffer)
+func onRender(step RenderStep)
 {
-	# Update transform.
+	if camera == nil { return }
+	
 	var pos_x = distance * SDL.cosf(rotation)
 	var pos_z = distance * SDL.sinf(rotation)
 	
-	var proj = Mat4x4.perspective(
-		0.35 * SDL.pi_f,#75.0 * SDL.pi_f / 180.0,
-		viewWidth / viewHeight,
-		viewPlanes.near,
-		viewPlanes.far
-	)
-	
-	var view = Mat4x4.lookAt(
-		Vec3D(pos_x, height, pos_z),
-		Vec3D(0, 0, 0),
-		Vec3D(0, 1, 0)
-	)
-	
-	var viewProj = proj.transform(view)
-	SDL.pushGPUVertexUniformData(commandBuffer, 0, viewProj, C.sizeof(Mat4x4))
-	SDL.pushGPUFragmentUniformData(commandBuffer, 0, viewPlanes, C.sizeof(ViewPlanes))
+	ref place = camera.place
+	place.position = Vec3D(pos_x, height, pos_z)
+	camera.lookAt(Vec3D.zero)
+	camera.update(step)
 }
 
-func onRenderPass(ref renderPass SDL.GPURenderPass)
+func onRenderPass(pass RenderPass)
 {
+	var renderPass = pass.renderPass
+	
 	if meshKind == MeshPreset3D.Kind.tri {
 		var vertexBinding = SDL.GPUBufferBinding(triMesh.vertexBuffer, 0)
 		var indexBinding = SDL.GPUBufferBinding(triMesh.indexBuffer, 0)
@@ -440,7 +437,7 @@ func main()
 	var context = Context("SDL3 - Game")
 	if context.setup(viewWidth, viewHeight, SDL.window_resizable) != true { return }
 	
-	var pipeline = RenderPipe(context, true, "PositionColorTransform.vert", "SolidColor.frag")
+	var pipeline = RenderPipe(context, true, "../../../Ez.Projects/Rain", "PositionColorTransform.vert", "SolidColor.frag")
 	if pipeline == nil { return }
 	
 	setup(context)
