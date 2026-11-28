@@ -2,289 +2,60 @@ use SDL3
 use Engine
 use Ez.Math
 
-def viewWidth C.Float = 1280.0
-def viewHeight C.Float = 720.0
+def viewWidth Num = 1280.0
+def viewHeight Num = 720.0
 
 # ---
 
-#enum MeshShape3D
-#{
-#	tri
-#	quad
-#	cube
-#}
+var camera Camera3D!
 
-#object MeshInstance3D
-#{
-#	var me.vertexBuffer SDL.GPUBuffer*
-#	var me.indexBuffer SDL.GPUBuffer*
-	
-#	def triVertCount UInt32 = 3
-#	def triIndexCount UInt32 = 6 # NOTE: Double-sided geometry.
-	
-#	def quadVertCount UInt32 = 4
-#	def quadIndexCount UInt32 = 12 # NOTE: Double-sided geometry.
-	
-#	def cubeVertCount UInt32 = 8
-#	def cubeIndexCount UInt32 = 36
-	
-#	init(device SDL.GPUDevice*, shape MeshShape3D.Kind)
-#	{
-#		var vertexBuffer_size UInt32 = 0
-#		var indexBuffer_size UInt32 = 0
-#		if shape == MeshShape3D.Kind.tri {
-#			vertexBuffer_size = triVertCount * C.sizeof(MeshVertex3D)
-#			indexBuffer_size = triIndexCount * C.sizeof(UInt16)
-#		}
-#		else shape == MeshShape3D.Kind.quad {
-#			vertexBuffer_size = quadVertCount * C.sizeof(MeshVertex3D)
-#			indexBuffer_size = quadIndexCount * C.sizeof(UInt16)
-#		}
-#		else shape == MeshShape3D.Kind.cube {
-#			vertexBuffer_size = cubeVertCount * C.sizeof(MeshVertex3D)
-#			indexBuffer_size = cubeIndexCount * C.sizeof(UInt16)
-#		}
-#		#else { return }
-		
-#		# Create single triangle vertex buffer.
-#		var vertexBuffer_info = SDL.GPUBufferCreateInfo(SDL.gpu_bufferusage_vertex, vertexBuffer_size)
-#		var indexBuffer_info = SDL.GPUBufferCreateInfo(SDL.gpu_bufferusage_index, indexBuffer_size)
-#		me.vertexBuffer = SDL.createGPUBuffer(device, vertexBuffer_info)
-#		me.indexBuffer = SDL.createGPUBuffer(device, indexBuffer_info)
-	
-#		# Transfer mesh shape to GPU buffer.
-#		var transferBuffer_size = vertexBuffer_size + indexBuffer_size
-#		var transferBuffer_info = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, transferBuffer_size)
-#		var transferBuffer = SDL.createGPUTransferBuffer(device, transferBuffer_info)
-#		var transferData = SDL.mapGPUTransferBuffer(device, transferBuffer, false)
-		
-#		if shape == MeshShape3D.Kind.tri { writeTri(transferData[0], transferData[vertexBuffer_size]) }
-#		else shape == MeshShape3D.Kind.quad { writeQuad(transferData[0], transferData[vertexBuffer_size]) }
-#		else shape == MeshShape3D.Kind.cube { writeCube(transferData[0], transferData[vertexBuffer_size]) }
-		
-#		SDL.unmapGPUTransferBuffer(device, transferBuffer)
-		
-#		# Upload the transfer data to the vertex buffer.
-#		var uploadCmdBuf SDL.GPUCommandBuffer* = SDL.acquireGPUCommandBuffer(device)
-#		var copyPass SDL.GPUCopyPass* = SDL.beginGPUCopyPass(uploadCmdBuf)
-		
-#		# # Single Triangle.
-#		# var transferLocation = SDL.GPUTransferBufferLocation(transferBuffer, 0)
-#		# var bufferRegion = SDL.GPUBufferRegion(me.vertexBuffer, 0, vertexBuffer_size)
-#		# SDL.uploadToGPUBuffer(copyPass, transferLocation, bufferRegion, false)
-		
-#		# Indexed Cube.
-#		var vertTranLoc = SDL.GPUTransferBufferLocation(transferBuffer, 0)
-#		var indxTranLoc = SDL.GPUTransferBufferLocation(transferBuffer, vertexBuffer_size)
-#		var vertBuffReg = SDL.GPUBufferRegion(me.vertexBuffer, 0, vertexBuffer_size)
-#		var indxBuffReg = SDL.GPUBufferRegion(me.indexBuffer, 0, indexBuffer_size)
-#		SDL.uploadToGPUBuffer(copyPass, vertTranLoc, vertBuffReg, false)
-#		SDL.uploadToGPUBuffer(copyPass, indxTranLoc, indxBuffReg, false)
-		
-#		# Submit and cleanup.
-#		SDL.endGPUCopyPass(copyPass)
-#		SDL.submitGPUCommandBuffer(uploadCmdBuf)
-#		SDL.releaseGPUTransferBuffer(device, transferBuffer)
-#	}
-	
-#	func me.release(device SDL.GPUDevice*)
-#	{
-#		SDL.releaseGPUBuffer(device, me.vertexBuffer)
-#		SDL.releaseGPUBuffer(device, me.indexBuffer)
-#	}
-	
-#	func writeTri(transferVerts MeshVertex3D[], transferIndices UInt16[])
-#	{
-#		# Front
-#		transferVerts[0] = MeshVertex3D(-1, -1, 0, 255,   0,   0)
-#		transferVerts[1] = MeshVertex3D( 0,  1, 0,   0, 255,   0)
-#		transferVerts[2] = MeshVertex3D( 1, -1, 0,   0,   0, 255)
-		
-#		# Front
-#		transferIndices[ 0] = 0
-#		transferIndices[ 1] = 2
-#		transferIndices[ 2] = 1
-#		# Back
-#		transferIndices[ 3] = 0
-#		transferIndices[ 4] = 1
-#		transferIndices[ 5] = 2
-#	}
-	
-#	func writeQuad(transferVerts MeshVertex3D[], transferIndices UInt16[])
-#	{
-#		# Front
-#		transferVerts[0] = MeshVertex3D(-1,  1, 0, 255,   0,   0)
-#		transferVerts[1] = MeshVertex3D( 1,  1, 0,   0, 255,   0)
-#		transferVerts[2] = MeshVertex3D( 1, -1, 0,   0,   0, 255)
-#		transferVerts[3] = MeshVertex3D(-1, -1, 0,   0, 255, 255)
-		
-#		# Front
-#		transferIndices[ 0] = 0
-#		transferIndices[ 1] = 3
-#		transferIndices[ 2] = 2
-#		# ---
-#		transferIndices[ 3] = 0
-#		transferIndices[ 4] = 2
-#		transferIndices[ 5] = 1
-#		# Back
-#		transferIndices[ 6] = 0
-#		transferIndices[ 7] = 2
-#		transferIndices[ 8] = 3
-#		# ---
-#		transferIndices[ 9] = 0
-#		transferIndices[10] = 1
-#		transferIndices[11] = 2
-#	}
-	
-#	func writeCube(transferVerts MeshVertex3D[], transferIndices UInt16[])
-#	{
-#		# Front
-#		transferVerts[0] = MeshVertex3D(-1,  1,  1, 255,   0,   0)
-#		transferVerts[1] = MeshVertex3D( 1,  1,  1,   0, 255,   0)
-#		transferVerts[2] = MeshVertex3D( 1, -1,  1,   0,   0, 255)
-#		transferVerts[3] = MeshVertex3D(-1, -1,  1,   0, 255, 255)
-#		# Back
-#		transferVerts[4] = MeshVertex3D(-1,  1, -1, 255,   0,   0)
-#		transferVerts[5] = MeshVertex3D( 1,  1, -1,   0, 255,   0)
-#		transferVerts[6] = MeshVertex3D( 1, -1, -1,   0,   0, 255)
-#		transferVerts[7] = MeshVertex3D(-1, -1, -1,   0, 255, 255)
-		
-#		# Front
-#		transferIndices[ 0] = 0
-#		transferIndices[ 1] = 3
-#		transferIndices[ 2] = 2
-#		# ---
-#		transferIndices[ 3] = 0
-#		transferIndices[ 4] = 2
-#		transferIndices[ 5] = 1
-#		# Back
-#		transferIndices[ 6] = 5
-#		transferIndices[ 7] = 6
-#		transferIndices[ 8] = 7
-#		# ---
-#		transferIndices[ 9] = 5
-#		transferIndices[10] = 7
-#		transferIndices[11] = 4
-#		# Left
-#		transferIndices[12] = 4
-#		transferIndices[13] = 7
-#		transferIndices[14] = 3
-#		# ---
-#		transferIndices[15] = 4
-#		transferIndices[16] = 3
-#		transferIndices[17] = 0
-#		# Right
-#		transferIndices[18] = 1
-#		transferIndices[19] = 2
-#		transferIndices[20] = 6
-#		# ---
-#		transferIndices[21] = 1
-#		transferIndices[22] = 6
-#		transferIndices[23] = 5
-#		# Top
-#		transferIndices[24] = 4
-#		transferIndices[25] = 0
-#		transferIndices[26] = 1
-#		# ---
-#		transferIndices[27] = 4
-#		transferIndices[28] = 1
-#		transferIndices[29] = 5
-#		# Bottom
-#		transferIndices[30] = 3
-#		transferIndices[31] = 7
-#		transferIndices[32] = 6
-#		# ---
-#		transferIndices[33] = 3
-#		transferIndices[34] = 6
-#		transferIndices[35] = 2
-#	}
-#}
+var context Context
+var solidPipe RenderPipe
 
-# ---
+var prevTime Num
 
-entity PivotCamera = Camera3D
-#entity PivotCamera Camera3D
-#{
-#	var me.hrz_vel Num
-#	var me.rot_vel Num
-#	var me.dis_vel Num
-#	var me.fov_vel Num
+var isRunning Bool# = false # <--------------------------- BUG: Assignment will fail due to it writing the assignment on `extern` variables in othe C files.
 
-#	var me.height Num
-#	var me.rotation Num
-#	var me.distance Num
-	
-#	init(context Context, fov Num)
-#	{
-#		me(context, fov)
-		
-#		me.height = 0.5
-#		me.rotation = 1
-#		me.distance = 3
-#	}
-#}
-
-var camera PivotCamera!
-
-var triPreset MeshPreset3D
-var quadPreset MeshPreset3D
-var cubePreset MeshPreset3D
-
-var triMesh MeshResource3D
-var quadMesh MeshResource3D
-var cubeMesh MeshResource3D
-
-var meshKind = MeshPreset3D.Kind.tri
-
-func setup(context Context)
+func setup() Bool
 {
-	camera = PivotCamera(context, 0.35)
+	context = Context("SDL3 - Game")
+	if context.setup(viewWidth, viewHeight, SDL.window_resizable) != true {
+		SDL.log("Context setup failed")
+		return false
+	}
 	
-	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
-	quadPreset = MeshPreset3D(MeshPreset3D.Kind.quad)
-	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
+	solidPipe = RenderPipe(context, true, "../../../Ez.Projects/Rain", "PositionColorTransform.vert", "SolidColor.frag")
+	if solidPipe == nil {
+		SDL.log("RenderPipe setup failed")
+		return false
+	}
 	
-	triMesh = MeshResource3D(context, triPreset)
-	quadMesh = MeshResource3D(context, quadPreset)
-	cubeMesh = MeshResource3D(context, cubePreset)
+	setup_generated()
+	
+	isRunning = true
+	return true
 }
 
 func cleanup()
 {
-	triMesh.release()
-	quadMesh.release()
-	cubeMesh.release()
+	cleanup_generated()
+	solidPipe.cleanup()
+	context.cleanup()
 }
 
-# ---
-
-func doRender(pipe RenderPipe) Bool
+func runLoop()
 {
-	var step = RenderStep(pipe.context)
-	onRender(step)
-	step.begin(pipe, true, true)
-	
-	# Render pass.
-	var pass = RenderPass(pipe, step)
-	onRenderPass(pass)
-	pass.end()
-	
-	step.submit()
-	return true
-}
-
-# ---
-
-var prevTime Num
-
-func runLoop(pipe RenderPipe)
-{
-	for {
+	for isRunning {
 		# Handle events.
 		var event SDL.Event
 		for SDL.pollEvent(event) {
-			if doEvents(event) != true { return }
+			if event.type == SDL.EventType.quit { isRunning = false } # Quit after events.
+			else event.type == SDL.EventType.key_down { keyPressed_generated(event.key) }
+			else event.type == SDL.EventType.key_up { keyReleased_generated(event.key) }
 		}
+		
+		# Quit app when stop flagged.
+		if isRunning != true { return }
 		
 		# Calcualte delta time.
 		var newTime Num = SDL.getTicks() / 1000.0
@@ -292,158 +63,35 @@ func runLoop(pipe RenderPipe)
 		prevTime = newTime
 		
 		# Update state.
-		onUpdate(deltaTime)
-		#free { onUpdate(deltaTime) }
+		update_generated(deltaTime)
+		#free { update_generated(deltaTime) }
 		
 		# Render screen.
-		if doRender(pipe) != true { return }
+		render()
 	}
 }
 
-# ---
-
-var is_w_pressed Bool
-var is_s_pressed Bool
-var is_a_pressed Bool
-var is_d_pressed Bool
-
-var is_r_pressed Bool
-var is_f_pressed Bool
-
-var is_q_pressed Bool
-var is_e_pressed Bool
-
-func doEvents(ref event SDL.Event) Bool
+func render()
 {
-	if event.type == SDL.EventType.quit { return false }
-	else event.type == SDL.EventType.key_down { onKeyPressed(event.key) }
-	else event.type == SDL.EventType.key_up { onKeyReleased(event.key) }
-	return true
-}
-
-func onKeyPressed(ref key SDL.KeyboardEvent)
-{
-	# Capture input.
-	if key.scancode == SDL.scancode_w { is_w_pressed = true }
-	else key.scancode == SDL.scancode_s { is_s_pressed = true }
-	else key.scancode == SDL.scancode_a { is_a_pressed = true }
-	else key.scancode == SDL.scancode_d { is_d_pressed = true }
-	else key.scancode == SDL.scancode_lshift { is_r_pressed = true }
-	else key.scancode == SDL.scancode_space { is_f_pressed = true }
-	else key.scancode == SDL.scancode_q { is_q_pressed = true }
-	else key.scancode == SDL.scancode_e { is_e_pressed = true }
-}
-
-func onKeyReleased(ref key SDL.KeyboardEvent)
-{
-	# Release input.
-	if key.scancode == SDL.scancode_w { is_w_pressed = false }
-	else key.scancode == SDL.scancode_s { is_s_pressed = false }
-	else key.scancode == SDL.scancode_a { is_a_pressed = false }
-	else key.scancode == SDL.scancode_d { is_d_pressed = false }
-	else key.scancode == SDL.scancode_lshift { is_r_pressed = false }
-	else key.scancode == SDL.scancode_space { is_f_pressed = false }
-	else key.scancode == SDL.scancode_q { is_q_pressed = false }
-	else key.scancode == SDL.scancode_e { is_e_pressed = false }
-	# Cycle meshes.
-	else key.scancode == SDL.scancode_1 { meshKind = MeshPreset3D.Kind.tri }
-	else key.scancode == SDL.scancode_2 { meshKind = MeshPreset3D.Kind.quad }
-	else key.scancode == SDL.scancode_3 { meshKind = MeshPreset3D.Kind.cube }
-}
-
-# ---
-
-var hrz_vel C.Float
-var rot_vel C.Float
-var dis_vel C.Float
-var fov_vel C.Float
-
-var height C.Float = 0.5
-var rotation C.Float = 1
-var distance C.Float = 3
-
-func onUpdate(deltaTime Num)
-{
-	# Rotation/Distance Controls.
-	var damp C.Float = SDL.max(0.0, 1.0 - (2.0 * deltaTime))
-	var speed C.Float = 0.1 * deltaTime
+	# Render step.
+	var step = RenderStep(solidPipe.context)
+	renderStep_generated(step)
+	step.begin(solidPipe, true, true)
 	
-	hrz_vel = hrz_vel * damp
-	rot_vel = rot_vel * damp
-	dis_vel = dis_vel * damp
-	fov_vel = fov_vel * damp
+	# Render pass.
+	var pass = RenderPass(solidPipe, step)
+	renderPass_generated(step, pass)
+	pass.end()
 	
-	if is_w_pressed { hrz_vel = hrz_vel + speed }
-	if is_s_pressed { hrz_vel = hrz_vel - speed }
-	if is_a_pressed { rot_vel = rot_vel + speed }
-	if is_d_pressed { rot_vel = rot_vel - speed }
-	
-	if is_r_pressed { dis_vel = dis_vel - speed }
-	if is_f_pressed { dis_vel = dis_vel + speed }
-	
-	if is_q_pressed { fov_vel = fov_vel - speed }
-	if is_e_pressed { fov_vel = fov_vel + speed }
-	
-	height = height + hrz_vel
-	rotation = rotation + rot_vel
-	distance = distance + dis_vel
-	distance = SDL.max(1.0, distance)
-}
-
-func onRender(step RenderStep)
-{
-	if camera == nil { return }
-	
-	var pos_x = distance * SDL.cosf(rotation)
-	var pos_z = distance * SDL.sinf(rotation)
-	
-	ref place = camera.place
-	place.position = Vec3D(pos_x, height, pos_z)
-	camera.lookAt(Vec3D.zero)
-	camera.update(step)
-}
-
-func onRenderPass(pass RenderPass)
-{
-	var renderPass = pass.renderPass
-	
-	if meshKind == MeshPreset3D.Kind.tri {
-		var vertexBinding = SDL.GPUBufferBinding(triMesh.vertexBuffer, 0)
-		var indexBinding = SDL.GPUBufferBinding(triMesh.indexBuffer, 0)
-		SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
-		SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
-		SDL.drawGPUIndexedPrimitives(renderPass, triPreset.indexCount, 1, 0, 0, 0)
-	}
-	else meshKind == MeshPreset3D.Kind.quad {
-		var vertexBinding = SDL.GPUBufferBinding(quadMesh.vertexBuffer, 0)
-		var indexBinding = SDL.GPUBufferBinding(quadMesh.indexBuffer, 0)
-		SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
-		SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
-		SDL.drawGPUIndexedPrimitives(renderPass, quadPreset.indexCount, 1, 0, 0, 0)
-	}
-	else meshKind == MeshPreset3D.Kind.cube {
-		var vertexBinding = SDL.GPUBufferBinding(cubeMesh.vertexBuffer, 0)
-		var indexBinding = SDL.GPUBufferBinding(cubeMesh.indexBuffer, 0)
-		SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
-		SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
-		SDL.drawGPUIndexedPrimitives(renderPass, cubePreset.indexCount, 1, 0, 0, 0)
-	}
+	# Submit step.
+	step.submit()
 }
 
 # ---
 
 func main()
 {
-	var context = Context("SDL3 - Game")
-	if context.setup(viewWidth, viewHeight, SDL.window_resizable) != true { return }
-	
-	var pipeline = RenderPipe(context, true, "../../../Ez.Projects/Rain", "PositionColorTransform.vert", "SolidColor.frag")
-	if pipeline == nil { return }
-	
-	setup(context)
-	runLoop(pipeline)
+	if setup() != true { return }
+	runLoop()
 	cleanup()
-	
-	pipeline.cleanup()
-	context.cleanup()
 }

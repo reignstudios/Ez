@@ -1,0 +1,5 @@
+func keyPressed(key SDL.KeyboardEvent)
+{
+	# Capture input.
+	if key.scancode == SDL.scancode_escape { isRunning = false }
+}

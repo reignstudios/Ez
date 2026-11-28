@@ -1,0 +1,54 @@
+#var material MeshMaterial
+var instance MeshInstance3D!
+
+var waveTime Num
+def waveSpeed Num = 0.25
+def waveHeight Num = 0.5
+def waveRadius Num = 2.0
+
+func setup()
+{
+	#material = MeshMaterial()
+	instance = MeshInstance3D(BasicShapes.triMesh)
+}
+
+func update(deltaTime Num)
+{
+	waveTime += 2.0 * deltaTime
+	
+	# TODO: Use `all` to iterate over multiple instances.
+	
+	if instance != nil {
+		ref place = instance.place
+		place.position.x = SDL.cosf(waveTime * waveSpeed) * waveRadius
+		place.position.y = SDL.sinf(waveTime) * waveHeight
+		place.position.z = SDL.sinf(waveTime * waveSpeed) * waveRadius
+	}
+}
+
+#func renderStep(step RenderStep)
+#{
+#	if instance != nil {
+#		if camera != nil {
+#			instance.pushTo(step, camera.viewPort)
+#		}
+#	}
+#}
+
+func renderPass(step RenderStep, pass RenderPass)
+{
+	if instance != nil { # <------------- BUG: This extra individual `if` statement is needed because the "check before use" doesn't consider `and`/`or` conditions yet.
+		if instance.meshResource != nil {
+			if camera != nil {
+				instance.pushTo(step, camera.viewPort)
+			}
+			ref renderPass = pass.renderPass
+			#ref meshResource = instance.meshResource # <------------- BUG: This should auto-convert to `MeshResource3D` but it inherits the `!` and fails with `ref` as a result.
+			var vertexBinding = SDL.GPUBufferBinding(instance.meshResource.vertexBuffer, 0)
+			var indexBinding = SDL.GPUBufferBinding(instance.meshResource.indexBuffer, 0)
+			SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
+			SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+			SDL.drawGPUIndexedPrimitives(renderPass, BasicShapes.triPreset.indexCount, 1, 0, 0, 0)
+		}
+	}
+}

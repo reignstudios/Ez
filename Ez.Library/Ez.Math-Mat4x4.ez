@@ -4,7 +4,15 @@ struct Mat4x4
 	var me.y Vec4D
 	var me.z Vec4D
 	var me.w Vec4D
-
+	
+	init(p Vec3D, b Basis3D)
+	{
+		me.x = Vec4D(1, 0, 0, p.x)
+		me.y = Vec4D(0, 1, 0, p.y)
+		me.z = Vec4D(0, 0, 1, p.z)
+		me.w = Vec4D(0, 0, 0, 1)
+	}
+	
 	init(x Vec4D, y Vec4D, z Vec4D, w Vec4D)
 	{
 		me.x = x

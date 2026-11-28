@@ -13,9 +13,11 @@ func snprintf(text Char*, maxlen Size, fmt Char*, str1 Char*, str2 Char*) Int @e
 
 func min(a Double, b Double) Double @extern("SDL_min")
 func max(a Double, b Double) Double @extern("SDL_max")
+func minf(a Float, b Float) Float @extern("SDL_min")
+func maxf(a Float, b Float) Float @extern("SDL_max")
 
-#func minf(a Float, b Float) Float @extern("SDL_minf")
-#func maxf(a Float, b Float) Float @extern("SDL_maxf")
+func clamp(x Double, a Double, b Double) Float @extern("SDL_clamp")
+func clampf(x Float, a Float, b Float) Float @extern("SDL_clamp")
 
 func sin(x Double) Double @extern("SDL_sin")
 func cos(x Double) Double @extern("SDL_cos")
