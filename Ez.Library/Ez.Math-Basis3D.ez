@@ -1,20 +1,86 @@
 struct Basis3D
 {
-	var me.x Vector3D
-	var me.y Vector3D
-	var me.z Vector3D
+	var me.x Vec3D
+	var me.y Vec3D
+	var me.z Vec3D
 
 	init()
 	{
-		me.x = Vector3D(1, 0, 0)
-		me.y = Vector3D(0, 1, 0)
-		me.z = Vector3D(0, 0, 1)
+		me.x = Vec3D(1, 0, 0)
+		me.y = Vec3D(0, 1, 0)
+		me.z = Vec3D(0, 0, 1)
 	}
 
-	init(x Vector3D, y Vector3D, z Vector3D)
+	init(x Vec3D, y Vec3D, z Vec3D)
 	{
 		me.x = x
 		me.y = y
 		me.z = z
+	}
+	
+	init(x Norm3D, y Norm3D, z Norm3D)
+	{
+		me.x = Vec3D(x)
+		me.y = Vec3D(y)
+		me.z = Vec3D(z)
+	}
+	
+	init(q Quat)
+	{
+		me.x = q.transform(Vec3D(1, 0, 0))
+		me.y = q.transform(Vec3D(0, 1, 0))
+		me.z = q.transform(Vec3D(0, 0, 1))
+	}
+	
+	#init(q Quat)
+	#{
+	#	var q = q.normalize()
+	#	var x Num = q.x
+	#	var y Num = q.y
+	#	var z Num = q.z
+	#	var w Num = q.w
+	#	me.x = Vec3D(1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y))
+	#	me.y = Vec3D(2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x))
+	#	me.z = Vec3D(2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y))
+	#}
+
+	func me.transform(v Vec3D) Vec3D
+	{
+		return Vec3D(
+			me.x.x * v.x + me.y.x * v.y + me.z.x * v.z,
+			me.x.y * v.x + me.y.y * v.y + me.z.y * v.z,
+			me.x.z * v.x + me.y.z * v.y + me.z.z * v.z
+		)
+	}
+	
+	func me.transform(n Norm3D) Norm3D
+	{
+		return Norm3D(
+			me.x.x * n.x + me.y.x * n.y + me.z.x * n.z,
+			me.x.y * n.x + me.y.y * n.y + me.z.y * n.z,
+			me.x.z * n.x + me.y.z * n.y + me.z.z * n.z
+		)
+	}
+
+	func me.orthonormalize() Basis3D
+	{
+		var x = Norm3D(me.x)
+		var z = x.cross(me.y)
+		
+		if z.dot() == 0 {
+			var axis Norm3D
+			if C.Math.fabs(x.x) > 0.5 {
+				axis = Norm3D.up()
+			} else {
+				axis = Norm3D.right()
+			}
+			z = x.cross(axis)
+		}
+		
+		return Basis3D(
+			x,
+			z.cross(x).normalize(),
+			z.normalize()
+		)
 	}
 }

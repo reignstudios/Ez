@@ -1,0 +1,25 @@
+struct Line3D
+{
+	var me.origin Vec3D
+	var me.direction Vec3D
+
+	init(origin Vec3D, direction Vec3D)
+	{
+		me.origin = origin
+		me.direction = direction
+	}
+
+	func me.pointAt(t Num) Vec3D
+	{
+		return Vec3D(me.origin.x + t * me.direction.x,
+			me.origin.y + t * me.direction.y, me.origin.z + t * me.direction.z)
+	}
+
+	func me.closestPoint(point Vec3D) Vec3D
+	{
+		var squaredLength = me.direction.dot()
+		if squaredLength == 0 { return me.origin }
+		var offset = Vec3D(point.x - me.origin.x, point.y - me.origin.y, point.z - me.origin.z)
+		return me.pointAt(offset.dot(me.direction) / squaredLength)
+	}
+}

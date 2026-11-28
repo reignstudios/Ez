@@ -114,11 +114,11 @@ piece ViewPort3D
 	
 	func me.lookAt(position Vec3D, target Vec3D)
 	{
-		me.viewMatrix = Mat4x4.lookAt(position, target, Vec3D(0, 1, 0))
+		me.viewMatrix = Mat4x4.lookAt(position, target, Norm3D.up())
 		me.viewProjectionMatrix = me.projectionMatrix.transform(me.viewMatrix)
 	}
 	
-	func me.lookAt(position Vec3D, target Vec3D, up Vec3D)
+	func me.lookAt(position Vec3D, target Vec3D, up Norm3D)
 	{
 		me.viewMatrix = Mat4x4.lookAt(position, target, up)
 		me.viewProjectionMatrix = me.projectionMatrix.transform(me.viewMatrix)
@@ -185,7 +185,7 @@ entity Camera3D
 		me.viewPort.lookAt(me.place.position, target)
 	}
 	
-	func me.lookAt(target Vec3D, up Vec3D)
+	func me.lookAt(target Vec3D, up Norm3D)
 	{
 		me.viewPort.lookAt(me.place.position, target, up)
 	}

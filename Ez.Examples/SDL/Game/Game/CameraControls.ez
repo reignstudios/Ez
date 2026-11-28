@@ -69,6 +69,8 @@ func keyReleased(key SDL.KeyboardEvent)
 
 # ---
 
+def speed Num = 0.05
+
 var hrz_vel Num
 var rot_vel Num
 var dis_vel Num
@@ -82,27 +84,27 @@ func update(deltaTime Num)
 {
 	# Rotation/Distance Controls.
 	var damp Num = SDL.maxf(0.0, 1.0 - (2.0 * deltaTime))
-	var speed Num = 0.1 * deltaTime
+	var delta Num = speed * deltaTime
 	
 	hrz_vel = hrz_vel * damp
 	rot_vel = rot_vel * damp
 	dis_vel = dis_vel * damp
 	fov_vel = fov_vel * damp
 	
-	if is_w_pressed { hrz_vel = hrz_vel + speed }
-	if is_s_pressed { hrz_vel = hrz_vel - speed }
-	if is_a_pressed { rot_vel = rot_vel + speed }
-	if is_d_pressed { rot_vel = rot_vel - speed }
+	if is_w_pressed { hrz_vel = hrz_vel + delta }
+	if is_s_pressed { hrz_vel = hrz_vel - delta }
+	if is_a_pressed { rot_vel = rot_vel + delta }
+	if is_d_pressed { rot_vel = rot_vel - delta }
 	
-	if is_r_pressed { dis_vel = dis_vel - speed }
-	if is_f_pressed { dis_vel = dis_vel + speed }
+	if is_r_pressed { dis_vel = dis_vel - delta }
+	if is_f_pressed { dis_vel = dis_vel + delta }
 	
 	if is_q_pressed {
-		fov_vel = fov_vel - speed
+		fov_vel = fov_vel - delta
 		fov_changed = true
 	}
 	if is_e_pressed {
-		fov_vel = fov_vel + speed
+		fov_vel = fov_vel + delta
 		fov_changed = true
 	}
 	
@@ -127,6 +129,6 @@ func renderStep(step RenderStep)
 	
 	ref place = camera.place
 	place.position = Vec3D(pos_x, height, pos_z)
-	camera.lookAt(Vec3D.zero)
+	camera.lookAt(Vec3D.zero())
 	camera.pushTo(step)
 }

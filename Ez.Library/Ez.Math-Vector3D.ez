@@ -4,16 +4,28 @@ struct Vector3D
 	var me.y Number
 	var me.z Number
 	
-	def zero  = Vector3D( 0.0, 0.0, 0.0)
-	def neg   = Vector3D(-1.0,-1.0,-1.0)
-	def one   = Vector3D( 1.0, 1.0, 1.0)
-	def two   = Vector3D( 2.0, 2.0, 2.0)
-	def left  = Vector3D(-1.0, 0.0, 0.0)
-	def right = Vector3D( 1.0, 0.0, 0.0)
-	def up    = Vector3D( 0.0, 1.0, 0.0)
-	def down  = Vector3D( 0.0,-1.0, 0.0)
-	def front = Vector3D( 0.0, 0.0, 1.0)
-	def back  = Vector3D( 0.0, 0.0,-1.0)
+	#def zero  = Vector3D( 0.0, 0.0, 0.0)
+	#def neg   = Vector3D(-1.0,-1.0,-1.0)
+	#def one   = Vector3D( 1.0, 1.0, 1.0)
+	#def two   = Vector3D( 2.0, 2.0, 2.0)
+	#def half  = Vector3D( 0.5, 0.5, 0.5)
+	func zero()  Vector3D { return Vector3D( 0, 0, 0) }
+	func neg()   Vector3D { return Vector3D(-1,-1,-1) }
+	func one()   Vector3D { return Vector3D( 1, 1, 1) }
+	func two()   Vector3D { return Vector3D( 2, 2, 2) }
+	func half()  Vector3D { return Vector3D( 0.5, 0.5, 0.5) }
+	#def left  = Vector3D(-1.0, 0.0, 0.0)
+	#def right = Vector3D( 1.0, 0.0, 0.0)
+	#def up    = Vector3D( 0.0, 1.0, 0.0)
+	#def down  = Vector3D( 0.0,-1.0, 0.0)
+	#def front = Vector3D( 0.0, 0.0, 1.0)
+	#def back  = Vector3D( 0.0, 0.0,-1.0)
+	func left()  Vector3D { return Vector3D(-1, 0, 0) }
+	func right() Vector3D { return Vector3D( 1, 0, 0) }
+	func up()    Vector3D { return Vector3D( 0, 1, 0) }
+	func down()  Vector3D { return Vector3D( 0,-1, 0) }
+	func front() Vector3D { return Vector3D( 0, 0, 1) }
+	func back()  Vector3D { return Vector3D( 0, 0,-1) }
 	
 	init()
 	{
@@ -21,50 +33,131 @@ struct Vector3D
 		me.y = 0.0
 		me.z = 0.0
 	}
-
+	
+	init(n Normal3D)
+	{
+		me.x = n.x
+		me.y = n.y
+		me.z = n.z
+	}
+	
 	init(x Number, y Number, z Number)
 	{
 		me.x = x
 		me.y = y
 		me.z = z
 	}
-
+	
+	# ---
+	
+	func me.normalize() Normal3D
+	{
+		return Normal3D(me)
+	}
+	
+	# ---
+	
 	func me.dot() Number
 	{
-		return
-			(me.x * me.x) +
-			(me.y * me.y) +
-			(me.z * me.z)
+		return me.dot(me)
 	}
-
-	func me.dot(vector Vector3D) Number
+	
+	func me.dot(v Vector3D) Number
 	{
 		return
-			(me.x * vector.x) +
-			(me.y * vector.y) +
-			(me.z * vector.z)
+			(me.x * v.x) +
+			(me.y * v.y) +
+			(me.z * v.z)
 	}
-
-	func me.cross(vector Vector3D) Vector3D
+	
+	func me.dot(v Normal3D) Number
+	{
+		return
+			(me.x * v.x) +
+			(me.y * v.y) +
+			(me.z * v.z)
+	}
+	
+	# ---
+	
+	func me.cross(v Vector3D) Vector3D
 	{
 		return Vector3D(
-			(me.y * vector.z) - (me.z * vector.y),
-			(me.z * vector.x) - (me.x * vector.z),
-			(me.x * vector.y) - (me.y * vector.x)
+			(me.y * v.z) - (me.z * v.y),
+			(me.z * v.x) - (me.x * v.z),
+			(me.x * v.y) - (me.y * v.x)
+		)
+	}
+	
+	func me.cross(n Normal3D) Vector3D
+	{
+		return Vector3D(
+			(me.y * n.z) - (me.z * n.y),
+			(me.z * n.x) - (me.x * n.z),
+			(me.x * n.y) - (me.y * n.x)
+		)
+	}
+	
+	# ---
+	
+	func me.reflect(n Normal3D) Vector3D
+	{
+		var scale Number = 2.0 * (
+			me.x * n.x +
+			me.y * n.y +
+			me.z * n.z
+		)
+		return Vector3D(
+			me.x - scale * n.x,
+			me.y - scale * n.y,
+			me.z - scale * n.z
+		)
+	}
+	
+	# ---
+	
+	func me.lerp(v Vector3D, t Number) Vector3D
+	{
+		return Vector3D(
+			me.x + (v.x - me.x) * t,
+			me.y + (v.y - me.y) * t,
+			me.z + (v.z - me.z) * t
 		)
 	}
 
-	func me.normalize() Vector3D
-	{
-		var length = C.Math.sqrt(
-			(me.x * me.x) +
-			(me.y * me.y) +
-			(me.z * me.z)
-		)
-		return Vector3D(
-			me.x / length,
-			me.y / length,
-			me.z / length
-		)
-	}
+	#func me.slerp(v Vector3D, t Number) Vector3D
+	#{
+	#	if t == 0 { return Vector3D(me.x, me.y, me.z) }
+	#	if t == 1 { return v }
+		
+	#	var a = C.Math.sqrt(me.dot())
+	#	var b = C.Math.sqrt(v.dot())
+	#	if a == 0 or b == 0 { return me.lerp(v, t) }
+		
+	#	var start = Vector3D(me.x / a, me.y / a, me.z / a)
+	#	var end = Vector3D(v.x / b, v.y / b, v.z / b)
+	#	var axis = start.cross(end)
+	#	var sine = C.Math.sqrt(axis.dot())
+	#	var cosine = start.dot(end)
+		
+	#	if sine == 0 {
+	#		if cosine >= 0 { return me.lerp(v, t) }
+	#		var reference = Vector3D(1, 0, 0)
+	#		if C.Math.fabs(start.x) > 0.5 { reference = Vector3D(0, 1, 0) }
+	#		axis = start.cross(reference)
+	#	}
+		
+	#	var unitAxis = Vector3D(Normal3D(axis))
+	#	var tangent = unitAxis.cross(start)
+	#	var angle Number = C.Math.atan2(sine, cosine) * t
+	#	var u = C.Math.cos(angle)
+	#	var v = C.Math.sin(angle)
+	#	var length Number = a + (b - a) * t
+		
+	#	return Vector3D(
+	#		(start.x * u + tangent.x * v) * length,
+	#		(start.y * u + tangent.y * v) * length,
+	#		(start.z * u + tangent.z * v) * length
+	#	)
+	#}
 }

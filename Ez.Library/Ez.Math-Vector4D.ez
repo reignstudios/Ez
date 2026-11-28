@@ -23,7 +23,7 @@ struct Vector4D
 		me.z = 0.0
 		me.w = 0.0
 	}
-
+	
 	init(x Number, y Number, z Number, w Number)
 	{
 		me.x = x
@@ -31,22 +31,45 @@ struct Vector4D
 		me.z = z
 		me.w = w
 	}
-
+	
+	# ---
+	
+	func me.normalize() Vector4D
+	{
+		var length = C.Math.sqrt(me.dot())
+		if length == 0 { return Vector4D(0, 0, 0, 0) }
+		
+		return Vector4D(
+			me.x / length,
+			me.y / length,
+			me.z / length,
+			me.w / length
+		)
+	}
+	
+	# ---
+	
 	func me.dot() Number
 	{
-		return
-			(me.x * me.x) +
-			(me.y * me.y) +
-			(me.z * me.z) +
-			(me.w * me.w)
+		return me.dot(me)
 	}
-
-	func me.dot(vector Vector4D) Number
+	
+	func me.dot(v Vector4D) Number
 	{
 		return
-			(me.x * vector.x) +
-			(me.y * vector.y) +
-			(me.z * vector.z) +
-			(me.w * vector.w)
+			(me.x * v.x) +
+			(me.y * v.y) +
+			(me.z * v.z) +
+			(me.w * v.w)
+	}
+	
+	func me.lerp(v Vector4D, t Number) Vector4D
+	{
+		return Vector4D(
+			me.x + (v.x - me.x) * t,
+			me.y + (v.y - me.y) * t,
+			me.z + (v.z - me.z) * t,
+			me.w + (v.w - me.w) * t
+		)
 	}
 }

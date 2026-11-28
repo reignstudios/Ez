@@ -6,6 +6,11 @@
 - Each `.ez` source file defines a module matching its file name; sibling files in a directory share a package/namespace hierarchy.
 - Each `.ini` config file which corresponds to an adjacent `.ez` file provides additional configuration for the source (and it's namespace).
 
+### Field and variable access (planned)
+- Fields are externally read-only by default: code in modules above the defining module can read fields but cannot assign them. Fields remain mutable within the defining module.
+- Write access from sibling and child modules is still to be decided. The planned `@hidden`, `@private`, and `@public` attributes will refine access control.
+- The compiler does not yet enforce these rules. Library APIs can rely on the intended model when designing types whose constructors establish invariants.
+
 ## Type Categories
 
 ### `enum`

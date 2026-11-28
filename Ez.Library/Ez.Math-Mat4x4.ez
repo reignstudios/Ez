@@ -1,6 +1,5 @@
 struct Mat4x4
 {
-	# Stored as columns, for multiplication by column vectors.
 	var me.x Vec4D
 	var me.y Vec4D
 	var me.z Vec4D
@@ -47,11 +46,11 @@ struct Mat4x4
 			Vec4D(0, 0, 0, 1)
 		)
 	}
-
+	
 	func orthographic(left Num, right Num, bottom Num, top Num, near Num, far Num) Mat4x4
 	{
 		var dis Num = near - far
-
+		
 		return Mat4x4(
 			Vec4D(2.0 / (right - left), 0, 0, 0),
 			Vec4D(0, 2.0 / (top - bottom), 0, 0),
@@ -63,12 +62,12 @@ struct Mat4x4
 			)
 		)
 	}
-
+	
 	func perspective(fieldOfView Num, aspectRatio Num, near Num, far Num) Mat4x4
 	{
 		var num Num = 1.0 / C.Math.tanf(fieldOfView * 0.5)
 		var dis Num = near - far
-
+		
 		return Mat4x4(
 			Vec4D(num / aspectRatio, 0, 0, 0),
 			Vec4D(0, num, 0, 0),
@@ -76,41 +75,55 @@ struct Mat4x4
 			Vec4D(0, 0, (near * far) / dis, 0)
 		)
 	}
-
-	func lookAt(position Vec3D, target Vec3D, upNormal Vec3D) Mat4x4
+	
+	func me.rotate(euler Vec3D) {} # TODO
+	func me.rotate(quat Quat) {} # TODO
+	
+	func me.translate(offset Vec3D) Mat4x4
 	{
-		var towardPos = Vec3D(
-			position.x - target.x,
-			position.y - target.y,
-			position.z - target.z)
-
-		var vectorA = towardPos.normalize()
-		var vectorB = upNormal.cross(vectorA)#.normalize()
-		var vectorC = vectorA.cross(vectorB)
-
 		return Mat4x4(
-			Vec4D(vectorB.x, vectorC.x, vectorA.x, 0),
-			Vec4D(vectorB.y, vectorC.y, vectorA.y, 0),
-			Vec4D(vectorB.z, vectorC.z, vectorA.z, 0),
-			Vec4D(
-				-vectorB.dot(position),
-				-vectorC.dot(position),
-				-vectorA.dot(position), 1
+			me.x, me.y, me.z, Vec4D(
+				me.w.x + me.x.x * offset.x + me.y.x * offset.y + me.z.x * offset.z,
+				me.w.y + me.x.y * offset.x + me.y.y * offset.y + me.z.y * offset.z,
+				me.w.z + me.x.z * offset.x + me.y.z * offset.y + me.z.z * offset.z,
+				me.w.w + me.x.w * offset.x + me.y.w * offset.y + me.z.w * offset.z
 			)
 		)
 	}
-
-	func me.transform(matrix Mat4x4) Mat4x4
+	
+	func lookAt(position Vec3D, target Vec3D, up Norm3D) Mat4x4
+	{
+		var vecA = Norm3D(
+			position.x - target.x,
+			position.y - target.y,
+			position.z - target.z
+		)
+		var vecB = up.cross(vecA)
+		var vecC = vecA.cross(vecB)
+		
+		return Mat4x4(
+			Vec4D(vecB.x, vecC.x, vecA.x, 0),
+			Vec4D(vecB.y, vecC.y, vecA.y, 0),
+			Vec4D(vecB.z, vecC.z, vecA.z, 0),
+			Vec4D(
+				-vecB.dot(position),
+				-vecC.dot(position),
+				-vecA.dot(position), 1
+			)
+		)
+	}
+	
+	func me.transform(m Mat4x4) Mat4x4
 	{
 		var rowX = Vec4D(me.x.x, me.y.x, me.z.x, me.w.x)
 		var rowY = Vec4D(me.x.y, me.y.y, me.z.y, me.w.y)
 		var rowZ = Vec4D(me.x.z, me.y.z, me.z.z, me.w.z)
 		var rowW = Vec4D(me.x.w, me.y.w, me.z.w, me.w.w)
 		return Mat4x4(
-			Vec4D(rowX.dot(matrix.x), rowY.dot(matrix.x), rowZ.dot(matrix.x), rowW.dot(matrix.x)),
-			Vec4D(rowX.dot(matrix.y), rowY.dot(matrix.y), rowZ.dot(matrix.y), rowW.dot(matrix.y)),
-			Vec4D(rowX.dot(matrix.z), rowY.dot(matrix.z), rowZ.dot(matrix.z), rowW.dot(matrix.z)),
-			Vec4D(rowX.dot(matrix.w), rowY.dot(matrix.w), rowZ.dot(matrix.w), rowW.dot(matrix.w))
+			Vec4D(rowX.dot(m.x), rowY.dot(m.x), rowZ.dot(m.x), rowW.dot(m.x)),
+			Vec4D(rowX.dot(m.y), rowY.dot(m.y), rowZ.dot(m.y), rowW.dot(m.y)),
+			Vec4D(rowX.dot(m.z), rowY.dot(m.z), rowZ.dot(m.z), rowW.dot(m.z)),
+			Vec4D(rowX.dot(m.w), rowY.dot(m.w), rowZ.dot(m.w), rowW.dot(m.w))
 		)
 	}
 }

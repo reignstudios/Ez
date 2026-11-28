@@ -1,5 +1,17 @@
 struct Mat2x2
 {
+	# Stored as columns.
+	func identity() Mat2x2 { return Mat2x2(Vec2D(1, 0), Vec2D(0, 1)) }
+
+	func me.transform(vector Vec2D) Vec2D
+	{
+		return Vec2D(me.x.x * vector.x + me.y.x * vector.y, me.x.y * vector.x + me.y.y * vector.y)
+	}
+
+	func me.transform(matrix Mat2x2) Mat2x2
+	{
+		return Mat2x2(me.transform(matrix.x), me.transform(matrix.y))
+	}
 	var me.x Vec2D
 	var me.y Vec2D
 

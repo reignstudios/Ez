@@ -12,4 +12,183 @@ struct Quat
 		me.z = 0.0
 		me.w = 1.0
 	}
+	
+	init(x Num, y Num, z Num, w Num)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+		me.w = w
+		me = me.normalize()
+	}
+	
+	init(axis Norm3D, angle Num)
+	{
+		var half Num = angle * 0.5
+		var sine = C.Math.sinf(half)
+		me.x = axis.x * sine
+		me.y = axis.y * sine
+		me.z = axis.z * sine
+		me.w = C.Math.cosf(half)
+		#me = me.normalize()
+	}
+	
+	init(basis Basis3D) # Requires an orthonormal, right-handed basis.
+	{
+		var trace Number = basis.x.x + basis.y.y + basis.z.z
+		if trace > 0
+		{
+			var s = 2 * C.Math.sqrt(1 + trace)
+			me.x = (basis.y.z - basis.z.y) / s
+			me.y = (basis.z.x - basis.x.z) / s
+			me.z = (basis.x.y - basis.y.x) / s
+			me.w = s * 0.25
+			me = me.normalize()
+			return
+		}
+		
+		if basis.x.x >= basis.y.y and basis.x.x >= basis.z.z
+		{
+			var s = 2 * C.Math.sqrt(1 + basis.x.x - basis.y.y - basis.z.z)
+			me.x = s * 0.25
+			me.y = (basis.x.y + basis.y.x) / s
+			me.z = (basis.x.z + basis.z.x) / s
+			me.w = (basis.y.z - basis.z.y) / s
+			me = me.normalize()
+			return
+		}
+		
+		if basis.y.y >= basis.z.z
+		{
+			var s = 2 * C.Math.sqrt(1 + basis.y.y - basis.x.x - basis.z.z)
+			me.x = (basis.x.y + basis.y.x) / s
+			me.y = s * 0.25
+			me.z = (basis.y.z + basis.z.y) / s
+			me.w = (basis.z.x - basis.x.z) / s
+			me = me.normalize()
+			return
+		}
+		
+		var s = 2 * C.Math.sqrt(1 + basis.z.z - basis.x.x - basis.y.y)
+		me.x = (basis.x.z + basis.z.x) / s
+		me.y = (basis.y.z + basis.z.y) / s
+		me.z = s * 0.25
+		me.w = (basis.x.y - basis.y.x) / s
+		me = me.normalize()
+	}
+	
+	#init fromEuler(x Num, y Num, z Num)
+	#{
+	#	var hx Num = x * 0.5
+	#	var hy Num = y * 0.5
+	#	var hz Num = z * 0.5
+	#
+	#	var cx Num = C.Math.cosf(hx);
+	#	var sx Num = C.Math.sinf(hx);
+	#
+	#	var cy Num = C.Math.cosf(hy);
+	#	var sy Num = C.Math.sinf(hy);
+	#
+	#	var cz Num = C.Math.cosf(hz);
+	#	var sz Num = C.Math.sinf(hz);
+	#
+	#	var q Quaternion
+	#	q.x = (sx * cy * cz) - (cx * sy * sz)
+	#	q.y = (cx * sy * cz) + (sx * cy * sz)
+	#	q.z = (cx * cy * sz) - (sx * sy * cz)
+	#	q.w = (cx * cy * cz) + (sx * sy * sz)
+	#	return q
+	#}
+	
+	func me.normalize() Quat
+	{
+		var length = C.Math.sqrtf(
+			me.x * me.x +
+			me.y * me.y +
+			me.z * me.z +
+			me.w * me.w
+		)
+		if length != 0 {
+			var quat Quat
+			quat.x = me.x / length
+			quat.y = me.y / length
+			quat.z = me.z / length
+			quat.w = me.w / length
+			return quat
+		}
+		else {
+			return Quat()
+		}
+	}
+	
+	func me.invert() Quat
+	{
+		var quat Quat
+		quat.x = -me.x
+		quat.y = -me.y
+		quat.z = -me.z
+		quat.w = -me.w
+		return quat
+	}
+
+	func me.dot(quat Quat) Num
+	{
+		return
+			me.x * quat.x +
+			me.y * quat.y +
+			me.z * quat.z +
+			me.w * quat.w
+	}
+
+	func me.slerp(quat Quat, t Num) Quat
+	{
+		# Interpolate rotations along the shortest arc.
+		var cosine = me.dot(quat)
+		if cosine < 0
+		{
+			quat = quat.invert()
+			cosine = -cosine
+		}
+		
+		var u Num = 1 - t
+		var v Num = t
+		if cosine < 0.9995
+		{
+			var angle = C.Math.acosf(cosine)
+			var sine = C.Math.sinf(angle)
+			u = C.Math.sinf(u * angle) / sine
+			v = C.Math.sinf(v * angle) / sine
+		}
+		
+		return Quat(
+			me.x * u + quat.x * v,
+			me.y * u + quat.y * v,
+			me.z * u + quat.z * v,
+			me.w * u + quat.w * v
+		)
+	}
+
+	func me.transform(vec Vec3D) Vec3D
+	{
+		var axis = Vec3D(me.x, me.y, me.z)
+		var first = axis.cross(vec)
+		var second = axis.cross(first)
+		return Vec3D(
+			vec.x + 2 * (me.w * first.x + second.x),
+			vec.y + 2 * (me.w * first.y + second.y),
+			vec.z + 2 * (me.w * first.z + second.z)
+		)
+	}
+
+	func me.transform(norm Norm3D) Norm3D
+	{
+		var axis = Vec3D(me.x, me.y, me.z)
+		var first = axis.cross(norm)
+		var second = axis.cross(first)
+		return Norm3D(
+			norm.x + 2 * (me.w * first.x + second.x),
+			norm.y + 2 * (me.w * first.y + second.y),
+			norm.z + 2 * (me.w * first.z + second.z)
+		)
+	}
 }

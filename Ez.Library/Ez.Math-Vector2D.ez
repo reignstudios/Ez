@@ -1,5 +1,32 @@
 struct Vector2D
 {
+	init(normal Normal2D)
+	{
+		me.x = normal.x
+		me.y = normal.y
+	}
+
+	func me.lerp(other Vector2D, t Number) Vector2D
+	{
+		return Vector2D(me.x + (other.x - me.x) * t, me.y + (other.y - me.y) * t)
+	}
+
+	func me.slerp(other Vector2D, t Number) Vector2D
+	{
+		var a = C.Math.sqrt(me.dot())
+		var b = C.Math.sqrt(other.dot())
+		if a == 0 or b == 0 { return me.lerp(other, t) }
+		var angle Number = C.Math.atan2(me.cross(other), me.dot(other)) * t
+		var sine = C.Math.sin(angle)
+		var cosine = C.Math.cos(angle)
+		var scale Number = (a + (b - a) * t) / a
+		return Vector2D((me.x * cosine - me.y * sine) * scale, (me.y * cosine + me.x * sine) * scale)
+	}
+	func me.reflect(normal Normal2D) Vector2D
+	{
+		var scale Number = 2 * (me.x * normal.x + me.y * normal.y)
+		return Vector2D(me.x - scale * normal.x, me.y - scale * normal.y)
+	}
 	var me.x Number
 	var me.y Number
 	

@@ -14,4 +14,25 @@ struct Basis2D
 		me.x = x
 		me.y = y
 	}
+	
+	# Preserve X and rebuild a positively oriented perpendicular Y.
+	func me.orthonormalize() Basis2D
+	{
+		var x = Vector2D(Normal2D(me.x))
+		return Basis2D(x, Vector2D(-x.y, x.x))
+	}
+	
+	func me.transform(vector Vector2D) Vector2D
+	{
+		return Vector2D(me.x.x * vector.x + me.y.x * vector.y, me.x.y * vector.x + me.y.y * vector.y)
+	}
+
+	func me.transform(vector Vec2D) Vec2D
+	{
+		var result = me.transform(Vector2D(vector.x, vector.y))
+		return Vec2D(result.x, result.y)
+	}
+
+	func me.transform(normal Normal2D) Normal2D { return Normal2D(me.transform(Vector2D(normal))) }
+	func me.transform(normal Norm2D) Norm2D { return Norm2D(me.transform(Vec2D(normal))) }
 }

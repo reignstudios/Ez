@@ -4,7 +4,7 @@ struct Quaternion
 	var me.y Number
 	var me.z Number
 	var me.w Number
-
+	
 	init()
 	{
 		me.x = 0.0
@@ -12,21 +12,85 @@ struct Quaternion
 		me.z = 0.0
 		me.w = 1.0
 	}
-
-	#func fromEuler(x Number, y Number, z Number)
+	
+	init(x Number, y Number, z Number, w Number)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+		me.w = w
+		me = me.normalize()
+	}
+	
+	init(axis Normal3D, angle Number)
+	{
+		var half Number = angle * 0.5
+		var sine = C.Math.sin(half)
+		me.x = axis.x * sine
+		me.y = axis.y * sine
+		me.z = axis.z * sine
+		me.w = C.Math.cos(half)
+		#me = me.normalize()
+	}
+	
+	init(basis Basis3D) # Requires an orthonormal, right-handed basis.
+	{
+		var trace Number = basis.x.x + basis.y.y + basis.z.z
+		if trace > 0
+		{
+			var s = 2 * C.Math.sqrt(1 + trace)
+			me.x = (basis.y.z - basis.z.y) / s
+			me.y = (basis.z.x - basis.x.z) / s
+			me.z = (basis.x.y - basis.y.x) / s
+			me.w = s * 0.25
+			me = me.normalize()
+			return
+		}
+		
+		if basis.x.x >= basis.y.y and basis.x.x >= basis.z.z
+		{
+			var s = 2 * C.Math.sqrt(1 + basis.x.x - basis.y.y - basis.z.z)
+			me.x = s * 0.25
+			me.y = (basis.x.y + basis.y.x) / s
+			me.z = (basis.x.z + basis.z.x) / s
+			me.w = (basis.y.z - basis.z.y) / s
+			me = me.normalize()
+			return
+		}
+		
+		if basis.y.y >= basis.z.z
+		{
+			var s = 2 * C.Math.sqrt(1 + basis.y.y - basis.x.x - basis.z.z)
+			me.x = (basis.x.y + basis.y.x) / s
+			me.y = s * 0.25
+			me.z = (basis.y.z + basis.z.y) / s
+			me.w = (basis.z.x - basis.x.z) / s
+			me = me.normalize()
+			return
+		}
+		
+		var s = 2 * C.Math.sqrt(1 + basis.z.z - basis.x.x - basis.y.y)
+		me.x = (basis.x.z + basis.z.x) / s
+		me.y = (basis.y.z + basis.z.y) / s
+		me.z = s * 0.25
+		me.w = (basis.x.y - basis.y.x) / s
+		me = me.normalize()
+	}
+	
+	#init fromEuler(x Number, y Number, z Number)
 	#{
 	#	var hx Number = x * 0.5
 	#	var hy Number = y * 0.5
 	#	var hz Number = z * 0.5
 	#
-	#	var cx Number = cos(hx);
-	#	var sx Number = sin(hx);
+	#	var cx Number = C.Math.cos(hx);
+	#	var sx Number = C.Math.sin(hx);
 	#
-	#	var cy Number = cos(hy);
-	#	var sy Number = sin(hy);
+	#	var cy Number = C.Math.cos(hy);
+	#	var sy Number = C.Math.sin(hy);
 	#
-	#	var cz Number = cos(hz);
-	#	var sz Number = sin(hz);
+	#	var cz Number = C.Math.cos(hz);
+	#	var sz Number = C.Math.sin(hz);
 	#
 	#	var q Quaternion
 	#	q.x = (sx * cy * cz) - (cx * sy * sz)
@@ -35,4 +99,95 @@ struct Quaternion
 	#	q.w = (cx * cy * cz) + (sx * sy * sz)
 	#	return q
 	#}
+	
+	func me.normalize() Quaternion
+	{
+		var length = C.Math.sqrt(
+			me.x * me.x +
+			me.y * me.y +
+			me.z * me.z +
+			me.w * me.w
+		)
+		if length != 0 {
+			var quat Quaternion
+			quat.x = me.x / length
+			quat.y = me.y / length
+			quat.z = me.z / length
+			quat.w = me.w / length
+			return quat
+		}
+		else {
+			return Quaternion()
+		}
+	}
+	
+	func me.invert() Quaternion
+	{
+		var quat Quaternion
+		quat.x = -me.x
+		quat.y = -me.y
+		quat.z = -me.z
+		quat.w = -me.w
+		return quat
+	}
+
+	func me.dot(quat Quaternion) Number
+	{
+		return
+			me.x * quat.x +
+			me.y * quat.y +
+			me.z * quat.z +
+			me.w * quat.w
+	}
+
+	func me.slerp(quat Quaternion, t Number) Quaternion
+	{
+		var cosine = me.dot(quat)
+		if cosine < 0
+		{
+			quat = quat.invert()
+			cosine = -cosine
+		}
+		
+		var u Number = 1 - t
+		var v Number = t
+		if cosine < 0.9995
+		{
+			var angle = C.Math.acos(cosine)
+			var sine = C.Math.sin(angle)
+			u = C.Math.sin(u * angle) / sine
+			v = C.Math.sin(v * angle) / sine
+		}
+		
+		return Quaternion(
+			me.x * u + quat.x * v,
+			me.y * u + quat.y * v,
+			me.z * u + quat.z * v,
+			me.w * u + quat.w * v
+		)
+	}
+
+	func me.transform(vector Vector3D) Vector3D
+	{
+		var axis = Vector3D(me.x, me.y, me.z)
+		var first = axis.cross(vector)
+		var second = axis.cross(first)
+		return Vector3D(
+			vector.x + 2 * (me.w * first.x + second.x),
+			vector.y + 2 * (me.w * first.y + second.y),
+			vector.z + 2 * (me.w * first.z + second.z)
+		)
+	}
+
+	func me.transform(normal Normal3D) Normal3D
+	{
+		var axis = Vector3D(me.x, me.y, me.z)
+		var first = axis.cross(normal)
+		var second = axis.cross(first)
+		return Normal3D(
+			normal.x + 2 * (me.w * first.x + second.x),
+			normal.y + 2 * (me.w * first.y + second.y),
+			normal.z + 2 * (me.w * first.z + second.z)
+		)
+	}
 }

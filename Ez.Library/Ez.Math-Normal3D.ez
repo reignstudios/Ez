@@ -1,0 +1,134 @@
+struct Normal3D
+{
+	var me.x Number
+	var me.y Number
+	var me.z Number
+	
+	#def left  = Normal3D(-1, 0, 0)
+	#def right = Normal3D( 1, 0, 0)
+	#def up    = Normal3D( 0, 1, 0)
+	#def down  = Normal3D( 0,-1, 0)
+	#def front = Normal3D( 0, 0, 1)
+	#def back  = Normal3D( 0, 0,-1)
+	func left()  Normal3D { return Normal3D(-1, 0, 0) }
+	func right() Normal3D { return Normal3D( 1, 0, 0) }
+	func up()    Normal3D { return Normal3D( 0, 1, 0) }
+	func down()  Normal3D { return Normal3D( 0,-1, 0) }
+	func front() Normal3D { return Normal3D( 0, 0, 1) }
+	func back()  Normal3D { return Normal3D( 0, 0,-1) }
+	
+	init(v Vector3D)
+	{
+		#var scale = C.Math.fabs(vector.x)
+		#if C.Math.fabs(vector.y) > scale { scale = C.Math.fabs(vector.y) }
+		#if C.Math.fabs(vector.z) > scale { scale = C.Math.fabs(vector.z) }
+		
+		#me.x = 1
+		#me.y = 0
+		#me.z = 0
+		
+		#if scale > 0 {
+		#	var x Number = vector.x / scale
+		#	var y Number = vector.y / scale
+		#	var z Number = vector.z / scale
+		#	var length = C.Math.sqrt(x * x + y * y + z * z)
+		#	me.x = x / length
+		#	me.y = y / length
+		#	me.z = z / length
+		#}
+		
+		var length = C.Math.sqrt(
+			v.x * v.x +
+			v.y * v.y +
+			v.z * v.z
+		)
+		if length != 0 {
+			me.x = v.x / length
+			me.y = v.y / length
+			me.z = v.z / length
+		}
+		else {
+			me.x = 0
+			me.y = 0
+			me.z = 1
+		}
+	}
+	
+	init(x Number, y Number, z Number)
+	{
+		var length = C.Math.sqrt(
+			x * x +
+			y * y +
+			z * z
+		)
+		if length != 0 {
+			me.x = x / length
+			me.y = y / length
+			me.z = z / length
+		}
+		else {
+			me.x = 0
+			me.y = 0
+			me.z = 1
+		}
+	}
+	
+	# ---
+	
+	func me.dot() Number
+	{
+		return me.dot(me)
+	}
+	
+	func me.dot(v Vector3D) Number
+	{
+		return
+			(me.x * v.x) +
+			(me.y * v.y) +
+			(me.z * v.z)
+	}
+	
+	func me.dot(v Normal3D) Number
+	{
+		return
+			(me.x * v.x) +
+			(me.y * v.y) +
+			(me.z * v.z)
+	}
+	
+	# ---
+	
+	func me.cross(v Vector3D) Vector3D
+	{
+		return Vector3D(
+			(me.y * v.z) - (me.z * v.y),
+			(me.z * v.x) - (me.x * v.z),
+			(me.x * v.y) - (me.y * v.x)
+		)
+	}
+	
+	func me.cross(n Normal3D) Vector3D
+	{
+		return Vector3D(
+			(me.y * n.z) - (me.z * n.y),
+			(me.z * n.x) - (me.x * n.z),
+			(me.x * n.y) - (me.y * n.x)
+		)
+	}
+	
+	# ---
+	
+	func me.reflect(n Normal3D) Normal3D
+	{
+		var scale Number = 2.0 * (
+			me.x * n.x +
+			me.y * n.y +
+			me.z * n.z
+		)
+		var r Normal3D
+		r.x = me.x - scale * n.x
+		r.y = me.y - scale * n.y
+		r.z = me.z - scale * n.z
+		return r
+	}
+}

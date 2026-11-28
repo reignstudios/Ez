@@ -4,16 +4,28 @@ struct Vec3D
 	var me.y Num
 	var me.z Num
 	
-	def zero  = Vec3D( 0.0, 0.0, 0.0)
-	def neg   = Vec3D(-1.0,-1.0,-1.0)
-	def one   = Vec3D( 1.0, 1.0, 1.0)
-	def two   = Vec3D( 2.0, 2.0, 2.0)
-	def left  = Vec3D(-1.0, 0.0, 0.0)
-	def right = Vec3D( 1.0, 0.0, 0.0)
-	def up    = Vec3D( 0.0, 1.0, 0.0)
-	def down  = Vec3D( 0.0,-1.0, 0.0)
-	def front = Vec3D( 0.0, 0.0, 1.0)
-	def back  = Vec3D( 0.0, 0.0,-1.0)
+	#def zero  = Vec3D( 0.0, 0.0, 0.0)
+	#def neg   = Vec3D(-1.0,-1.0,-1.0)
+	#def one   = Vec3D( 1.0, 1.0, 1.0)
+	#def two   = Vec3D( 2.0, 2.0, 2.0)
+	#def half  = Vec3D( 0.5, 0.5, 0.5)
+	func zero()  Vec3D { return Vec3D( 0, 0, 0) }
+	func neg()   Vec3D { return Vec3D(-1,-1,-1) }
+	func one()   Vec3D { return Vec3D( 1, 1, 1) }
+	func two()   Vec3D { return Vec3D( 2, 2, 2) }
+	func half()  Vec3D { return Vec3D( 0.5, 0.5, 0.5) }
+	#def left  = Vec3D(-1.0, 0.0, 0.0)
+	#def right = Vec3D( 1.0, 0.0, 0.0)
+	#def up    = Vec3D( 0.0, 1.0, 0.0)
+	#def down  = Vec3D( 0.0,-1.0, 0.0)
+	#def front = Vec3D( 0.0, 0.0, 1.0)
+	#def back  = Vec3D( 0.0, 0.0,-1.0)
+	func left()  Vec3D { return Vec3D(-1, 0, 0) }
+	func right() Vec3D { return Vec3D( 1, 0, 0) }
+	func up()    Vec3D { return Vec3D( 0, 1, 0) }
+	func down()  Vec3D { return Vec3D( 0,-1, 0) }
+	func front() Vec3D { return Vec3D( 0, 0, 1) }
+	func back()  Vec3D { return Vec3D( 0, 0,-1) }
 	
 	init()
 	{
@@ -21,50 +33,133 @@ struct Vec3D
 		me.y = 0.0
 		me.z = 0.0
 	}
-
+	
+	init(n Norm3D)
+	{
+		me.x = n.x
+		me.y = n.y
+		me.z = n.z
+	}
+	
 	init(x Num, y Num, z Num)
 	{
 		me.x = x
 		me.y = y
 		me.z = z
 	}
-
+	
+	# ---
+	
+	func me.normalize() Norm3D
+	{
+		return Norm3D(me)
+	}
+	
+	# ---
+	
 	func me.dot() Num
 	{
-		return
-			(me.x * me.x) +
-			(me.y * me.y) +
-			(me.z * me.z)
+		return me.dot(me)
 	}
-
-	func me.dot(vector Vec3D) Num
+	
+	func me.dot(v Vec3D) Num
 	{
 		return
-			(me.x * vector.x) +
-			(me.y * vector.y) +
-			(me.z * vector.z)
+			(me.x * v.x) +
+			(me.y * v.y) +
+			(me.z * v.z)
 	}
-
-	func me.cross(vector Vec3D) Vec3D
+	
+	func me.dot(v Norm3D) Num
+	{
+		return
+			(me.x * v.x) +
+			(me.y * v.y) +
+			(me.z * v.z)
+	}
+	
+	# ---
+	
+	func me.cross(v Vec3D) Vec3D
 	{
 		return Vec3D(
-			(me.y * vector.z) - (me.z * vector.y),
-			(me.z * vector.x) - (me.x * vector.z),
-			(me.x * vector.y) - (me.y * vector.x)
+			(me.y * v.z) - (me.z * v.y),
+			(me.z * v.x) - (me.x * v.z),
+			(me.x * v.y) - (me.y * v.x)
 		)
 	}
-
-	func me.normalize() Vec3D
+	
+	func me.cross(n Norm3D) Vec3D
 	{
-		var length = C.Math.sqrtf(
-			(me.x * me.x) +
-			(me.y * me.y) +
-			(me.z * me.z)
+		return Vec3D(
+			(me.y * n.z) - (me.z * n.y),
+			(me.z * n.x) - (me.x * n.z),
+			(me.x * n.y) - (me.y * n.x)
+		)
+	}
+	
+	# ---
+	
+	func me.reflect(n Norm3D) Vec3D
+	{
+		var scale Num = 2.0 * (
+			me.x * n.x +
+			me.y * n.y +
+			me.z * n.z
 		)
 		return Vec3D(
-			me.x / length,
-			me.y / length,
-			me.z / length
+			me.x - scale * n.x,
+			me.y - scale * n.y,
+			me.z - scale * n.z
 		)
 	}
+	
+	# ---
+	
+	func me.lerp(v Vec3D, t Num) Vec3D
+	{
+		return Vec3D(
+			me.x + (v.x - me.x) * t,
+			me.y + (v.y - me.y) * t,
+			me.z + (v.z - me.z) * t
+		)
+	}
+	
+	#func me.slerp(v Vec3D, t Num) Vec3D
+	#{
+	#	# Interpolate direction on the sphere and length linearly.
+	#	if t == 0 { return Vec3D(me.x, me.y, me.z) }
+	#	if t == 1 { return v }
+		
+	#	var a = C.Math.sqrtf(me.dot())
+	#	var b = C.Math.sqrtf(v.dot())
+	#	if a == 0 or b == 0 { return me.lerp(v, t) }
+		
+	#	var start = Vec3D(me.x / a, me.y / a, me.z / a)
+	#	var end = Vec3D(v.x / b, v.y / b, v.z / b)
+	#	var axis = start.cross(end)
+	#	var sine = C.Math.sqrtf(axis.dot())
+	#	var cosine = start.dot(end)
+		
+	#	if sine == 0 {
+	#		if cosine >= 0 { return me.lerp(v, t) }
+	#		# Opposite directions have no unique arc. Pick a perpendicular deterministically.
+	#		var reference = Vec3D(1, 0, 0)
+	#		if C.Math.fabsf(start.x) > 0.5 { reference = Vec3D(0, 1, 0) }
+	#		axis = start.cross(reference)
+	#	}
+		
+	#	var unitAxis = Vec3D(Norm3D(axis))
+	#	var tangent = unitAxis.cross(start)
+	#	var angle Num = C.Math.atan2f(sine, cosine) * t
+	#	var u Num = C.Math.cosf(angle)
+	#	var v Num = C.Math.sinf(angle)
+	#	var length Num = a + (b - a) * t
+		
+	#	return Vec3D(
+	#		(start.x * u + tangent.x * v) * length,
+	#		(start.y * u + tangent.y * v) * length,
+	#		(start.z * u + tangent.z * v) * length
+	#	)
+	#}
 }

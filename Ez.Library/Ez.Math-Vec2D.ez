@@ -1,5 +1,41 @@
 struct Vec2D
 {
+	func me.normalize() Vec2D
+	{
+		var length = C.Math.sqrtf(me.dot())
+		if length == 0 { return Vec2D(0, 0) }
+		return Vec2D(me.x / length, me.y / length)
+	}
+
+	func me.lerp(other Vec2D, t Num) Vec2D
+	{
+		return Vec2D(me.x + (other.x - me.x) * t, me.y + (other.y - me.y) * t)
+	}
+
+	init(normal Norm2D)
+	{
+		me.x = normal.x
+		me.y = normal.y
+	}
+
+	# Interpolate direction along the shorter arc and length linearly.
+	func me.slerp(other Vec2D, t Num) Vec2D
+	{
+		var a = C.Math.sqrtf(me.dot())
+		var b = C.Math.sqrtf(other.dot())
+		if a == 0 or b == 0 { return me.lerp(other, t) }
+		var angle Num = C.Math.atan2f(me.cross(other), me.dot(other)) * t
+		var sine = C.Math.sinf(angle)
+		var cosine = C.Math.cosf(angle)
+		var scale Num = (a + (b - a) * t) / a
+		return Vec2D((me.x * cosine - me.y * sine) * scale, (me.y * cosine + me.x * sine) * scale)
+	}
+
+	func me.reflect(normal Norm2D) Vec2D
+	{
+		var scale Num = 2 * (me.x * normal.x + me.y * normal.y)
+		return Vec2D(me.x - scale * normal.x, me.y - scale * normal.y)
+	}
 	var me.x Num
 	var me.y Num
 	
