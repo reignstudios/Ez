@@ -1,0 +1,66 @@
+use Ez.Math
+
+func main()
+{
+	var q = Quat(Norm3D(0, 0, 1), 1.57079632679)
+	var basis = Basis3D(q)
+	var roundTrip = Quat(basis)
+	if C.Math.fabsf(q.dot(roundTrip)) < 0.9999 { C.Lib.exit(1) }
+	var identity = Quat()
+	var half = identity.slerp(q, 0.5)
+	var halfBasis = Basis3D(half)
+	if C.Math.fabsf(halfBasis.x.y - 0.70710678) > 0.0001 { C.Lib.exit(2) }
+	var rotate = Mat3x3(Vec3D(0, 1, 0), Vec3D(-1, 0, 0), Vec3D(0, 0, 1))
+	var scale = Mat3x3(Vec3D(2, 0, 0), Vec3D(0, 3, 0), Vec3D(0, 0, 1))
+	var combined = rotate.transform(scale)
+	var result = combined.transform(Vec3D(1, 0, 0))
+	if result.y != 2 { C.Lib.exit(3) }
+	var v = Vec3D(2, -4, 0)
+	var normal = Norm3D(Vec3D(0, 3, 0))
+	var reflected = v.reflect(normal)
+	var middle = v.lerp(reflected, 0.5)
+	if middle.y != 0 { C.Lib.exit(4) }
+	var line = Line3D(Vec3D(0, 0, 0), Vec3D(2, 0, 0))
+	var closest = line.closestPoint(Vec3D(3, 4, 5))
+	if closest.x != 3 { C.Lib.exit(5) }
+	if closest.y != 0 { C.Lib.exit(6) }
+	var plane = Plane3D(Vec3D(0, 2, 0), normal)
+	var projected = plane.project(Vec3D(3, 4, 5))
+	if projected.y != 2 { C.Lib.exit(7) }
+	var normal2 = Norm2D(Vec2D(3, 0))
+	var input2 = Vec2D(2, 3)
+	var reflected2 = input2.reflect(normal2)
+	if reflected2.x != -2 { C.Lib.exit(8) }
+	var longNormal = Normal3D(Vector3D(0, 3, 0))
+	var longInput = Vector3D(2, 3, 4)
+	var longResult = longInput.reflect(longNormal)
+	if longResult.y != -3 { C.Lib.exit(9) }
+	var preciseNormal = Normal3D(Vector3D(0, 1.00000000001, 0.00000000001))
+	if C.Math.fabs(preciseNormal.z - 0.0000000000099999999999) > 0.000000000000000000000000001 { C.Lib.exit(10) }
+	var doubleRotation = Quaternion(Normal3D(Vector3D(0, 0, 1)), 3.141592653589793)
+	var doubleBasis = Basis3D(Vec3D(-1, 0, 0), Vec3D(0, -1, 0), Vec3D(0, 0, 1))
+	var doubleRoundTrip = Quaternion(doubleBasis)
+	if C.Math.fabs(doubleRoundTrip.dot(doubleRotation)) < 0.999999999999 { C.Lib.exit(11) }
+	var skewed = Basis3D(Vec3D(2, 0, 0), Vec3D(3, 4, 0), Vec3D(0, 0, -2))
+	var clean = skewed.orthonormalize()
+	if clean.z.z != 1 { C.Lib.exit(13) }
+	var rotated = q.transform(Norm3D(Vec3D(1, 0, 0)))
+	if C.Math.fabsf(rotated.y - 1) > 0.00001 { C.Lib.exit(14) }
+	var rotatedByBasis = basis.transform(Vec3D(1, 0, 0))
+	if C.Math.fabsf(rotatedByBasis.y - rotated.y) > 0.00001 { C.Lib.exit(15) }
+	var model = Mat4x4(Vec3D(5, 6, 7), basis)
+	var translated = model.translate(Vec3D(2, 0, 0))
+	if C.Math.fabsf(translated.w.x - 5) > 0.00001 { C.Lib.exit(17) }
+	if C.Math.fabsf(translated.w.y - 8) > 0.00001 { C.Lib.exit(18) }
+	var matrix = Matrix4x4.identity()
+	var precise = matrix.translate(Vector3D(1.00000000001, 2, 3))
+	if precise.w.x <= 1 { C.Lib.exit(19) }
+	if precise.w.w != 1 { C.Lib.exit(20) }
+	var raw = Quat(0, 3, 0, 4)
+	if C.Math.fabsf(raw.y - 0.6) > 0.00001 { C.Lib.exit(21) }
+	var rawDouble = Quaternion(0, 3, 0, 4)
+	if C.Math.fabs(rawDouble.w - 0.8) > 0.000000000001 { C.Lib.exit(22) }
+	var zeroNorm = Norm3D(Vec3D(0, 0, 0))
+	var zeroNormal = Normal3D(0, 0, 0)
+	if zeroNorm.z != 1 or zeroNormal.z != 1 { C.Lib.exit(23) }
+}

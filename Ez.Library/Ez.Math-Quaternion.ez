@@ -38,7 +38,7 @@ struct Quaternion
 		var trace Number = basis.x.x + basis.y.y + basis.z.z
 		if trace > 0
 		{
-			var s = 2 * C.Math.sqrt(1 + trace)
+			var s Number = 2.0 * C.Math.sqrt(1.0 + trace)
 			me.x = (basis.y.z - basis.z.y) / s
 			me.y = (basis.z.x - basis.x.z) / s
 			me.z = (basis.x.y - basis.y.x) / s
@@ -49,7 +49,7 @@ struct Quaternion
 		
 		if basis.x.x >= basis.y.y and basis.x.x >= basis.z.z
 		{
-			var s = 2 * C.Math.sqrt(1 + basis.x.x - basis.y.y - basis.z.z)
+			var s Number = 2.0 * C.Math.sqrt(1.0 + basis.x.x - basis.y.y - basis.z.z)
 			me.x = s * 0.25
 			me.y = (basis.x.y + basis.y.x) / s
 			me.z = (basis.x.z + basis.z.x) / s
@@ -60,7 +60,7 @@ struct Quaternion
 		
 		if basis.y.y >= basis.z.z
 		{
-			var s = 2 * C.Math.sqrt(1 + basis.y.y - basis.x.x - basis.z.z)
+			var s Number = 2.0 * C.Math.sqrt(1.0 + basis.y.y - basis.x.x - basis.z.z)
 			me.x = (basis.x.y + basis.y.x) / s
 			me.y = s * 0.25
 			me.z = (basis.y.z + basis.z.y) / s
@@ -69,7 +69,7 @@ struct Quaternion
 			return
 		}
 		
-		var s = 2 * C.Math.sqrt(1 + basis.z.z - basis.x.x - basis.y.y)
+		var s Number = 2.0 * C.Math.sqrt(1.0 + basis.z.z - basis.x.x - basis.y.y)
 		me.x = (basis.x.z + basis.z.x) / s
 		me.y = (basis.y.z + basis.z.y) / s
 		me.z = s * 0.25
@@ -102,18 +102,30 @@ struct Quaternion
 	
 	func me.normalize() Quaternion
 	{
+		var x = me.x
+		var y = me.y
+		var z = me.z
+		var w = me.w
+		# Optional prescaling for extreme finite inputs.
+		#var scale = C.Math.fabs(x)
+		#if C.Math.fabs(y) > scale { scale = C.Math.fabs(y) }
+		#if C.Math.fabs(z) > scale { scale = C.Math.fabs(z) }
+		#if C.Math.fabs(w) > scale { scale = C.Math.fabs(w) }
+		#if scale > 0 {
+		#	x = x / scale
+		#	y = y / scale
+		#	z = z / scale
+		#	w = w / scale
+		#}
 		var length = C.Math.sqrt(
-			me.x * me.x +
-			me.y * me.y +
-			me.z * me.z +
-			me.w * me.w
+			x * x + y * y + z * z + w * w
 		)
 		if length != 0 {
 			var quat Quaternion
-			quat.x = me.x / length
-			quat.y = me.y / length
-			quat.z = me.z / length
-			quat.w = me.w / length
+			quat.x = x / length
+			quat.y = y / length
+			quat.z = z / length
+			quat.w = w / length
 			return quat
 		}
 		else {

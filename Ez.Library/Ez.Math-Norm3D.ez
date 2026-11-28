@@ -19,42 +19,20 @@ struct Norm3D
 	
 	init(v Vec3D)
 	{
-		#var scale = C.Math.fabsf(vector.x)
-		#if C.Math.fabsf(vector.y) > scale { scale = C.Math.fabsf(vector.y) }
-		#if C.Math.fabsf(vector.z) > scale { scale = C.Math.fabsf(vector.z) }
-		
-		#var unit = Vec3D(1, 0, 0)
-		#if scale > 0 {
-		#	unit = Vec3D(
-		#		vector.x / scale,
-		#		vector.y / scale,
-		#		vector.z / scale
-		#	).normalize()
-		#}
-		
-		#me.x = unit.x
-		#me.y = unit.y
-		#me.z = unit.z
-		
-		var length = C.Math.sqrtf(
-			v.x * v.x +
-			v.y * v.y +
-			v.z * v.z
-		)
-		if length != 0 {
-			me.x = v.x / length
-			me.y = v.y / length
-			me.z = v.z / length
-		}
-		else {
-			me.x = 0
-			me.y = 0
-			me.z = 1
-		}
+		me = Norm3D(v.x, v.y, v.z)
 	}
 	
 	init(x Num, y Num, z Num)
 	{
+		# Optional prescaling for extreme finite inputs. Zero still falls back to +Z.
+		#var scale = C.Math.fabsf(x)
+		#if C.Math.fabsf(y) > scale { scale = C.Math.fabsf(y) }
+		#if C.Math.fabsf(z) > scale { scale = C.Math.fabsf(z) }
+		#if scale > 0 {
+		#	x = x / scale
+		#	y = y / scale
+		#	z = z / scale
+		#}
 		var length = C.Math.sqrtf(
 			x * x +
 			y * y +

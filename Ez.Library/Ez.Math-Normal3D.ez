@@ -19,43 +19,20 @@ struct Normal3D
 	
 	init(v Vector3D)
 	{
-		#var scale = C.Math.fabs(vector.x)
-		#if C.Math.fabs(vector.y) > scale { scale = C.Math.fabs(vector.y) }
-		#if C.Math.fabs(vector.z) > scale { scale = C.Math.fabs(vector.z) }
-		
-		#me.x = 1
-		#me.y = 0
-		#me.z = 0
-		
-		#if scale > 0 {
-		#	var x Number = vector.x / scale
-		#	var y Number = vector.y / scale
-		#	var z Number = vector.z / scale
-		#	var length = C.Math.sqrt(x * x + y * y + z * z)
-		#	me.x = x / length
-		#	me.y = y / length
-		#	me.z = z / length
-		#}
-		
-		var length = C.Math.sqrt(
-			v.x * v.x +
-			v.y * v.y +
-			v.z * v.z
-		)
-		if length != 0 {
-			me.x = v.x / length
-			me.y = v.y / length
-			me.z = v.z / length
-		}
-		else {
-			me.x = 0
-			me.y = 0
-			me.z = 1
-		}
+		me = Normal3D(v.x, v.y, v.z)
 	}
 	
 	init(x Number, y Number, z Number)
 	{
+		# Optional prescaling for extreme finite inputs. Zero still falls back to +Z.
+		#var scale = C.Math.fabs(x)
+		#if C.Math.fabs(y) > scale { scale = C.Math.fabs(y) }
+		#if C.Math.fabs(z) > scale { scale = C.Math.fabs(z) }
+		#if scale > 0 {
+		#	x = x / scale
+		#	y = y / scale
+		#	z = z / scale
+		#}
 		var length = C.Math.sqrt(
 			x * x +
 			y * y +
