@@ -653,7 +653,7 @@ public class Compiler
 		Console.WriteLine();
 		Console.WriteLine($"... BUILDING to {language} ...");
 
-		var selectedModules = selectBuildModules(mainModule);
+		var buildPlans = selectBuildModules(mainModule);
 
 		// Setup cache directory path for language.
 		var cachePath = setupLanguageCachePath(language); // TODO: Handle per-module in the future.
@@ -664,22 +664,15 @@ public class Compiler
 
 		// Gather all modules in a flat list.
 		var buildModules = new List<Module>();
-		foreach (var package in packages)
+		foreach (var plan in buildPlans)
 		{
 			Console.WriteLine();
 			Console.Write("--- Building: ");
-			package.nameToken.write();
+			plan.package.nameToken.write();
 			//Console.WriteLine("' ---");
 
-			var packagesModules = buildModulesList(package, selectedModules);
-			if (packagesModules == null || packagesModules.Count == 0)
-			{
-				continue;
-				//throw new Error("Failed to build package: No modules.");
-			}
-
 			// Sort used modules.
-			foreach (var module in packagesModules)
+			foreach (var module in plan.modules)
 			{
 				//Console.WriteLine();
 				//Console.Write("--- Sort Module: ");
@@ -703,18 +696,18 @@ public class Compiler
 			{
 				// Build all modules in list (single-threaded).
 				Console.WriteLine($" (single thread) ---");
-				if (writeFiles) { foreach (var module in packagesModules) writeModule(language, cachePath, module); }
-				if (buildFiles) { foreach (var module in packagesModules) buildModule(language, cachePath, module, cstd, mode); }
+				if (writeFiles) { foreach (var module in plan.modules) writeModule(language, cachePath, module); }
+				if (buildFiles) { foreach (var module in plan.modules) buildModule(language, cachePath, module, cstd, mode); }
 			}
 			else
 			{
 				// Build all modules in list (multi-threaded).
 				Console.WriteLine($" ({maxThreads} threads) ---");
-				if (writeFiles) { Parallel.ForEach(packagesModules, parallelOptions, m => writeModule(language, cachePath, m)); }
-				if (buildFiles) { Parallel.ForEach(packagesModules, parallelOptions, m => buildModule(language, cachePath, m, cstd, mode)); }
+				if (writeFiles) { Parallel.ForEach(plan.modules, parallelOptions, m => writeModule(language, cachePath, m)); }
+				if (buildFiles) { Parallel.ForEach(plan.modules, parallelOptions, m => buildModule(language, cachePath, m, cstd, mode)); }
 			}
 
-			buildModules.AddRange(packagesModules);
+			buildModules.AddRange(plan.modules);
 		}
 
 		// Link all built modules into final executable.
@@ -729,7 +722,13 @@ public class Compiler
 		Console.WriteLine("... BUILDING: Complete!");
 	}
 
-	private static HashSet<Module> selectBuildModules(Module entryModule)
+	private struct BuildPlan
+	{
+		public Package package;
+		public List<Module> modules;
+	}
+
+	private static List<BuildPlan> selectBuildModules(Module entryModule)
 	{
 		var selected = new HashSet<Module> { entryModule };
 		var pending = new Queue<Module>();
@@ -762,38 +761,40 @@ public class Compiler
 			}
 		}
 
-		return selected;
-	}
-
-	private static List<Module>? buildModulesList(Module module, HashSet<Module> selectedModules)
-	{
-		var moduleScope = module.definition as CodeScope;
-		if (moduleScope == null) return null;
-
-		var modules = new List<Module>();
-
-		// NOTE: Only write module if it has MORE than ZERO nodes.
-		// NOTE: Only write module if it has MORE than just interenal modules (which will be output to their own files).
-		//if (moduleScope.nodes.Count > 0 && (
-		//	moduleScope.modules == null ?
-		//		(moduleScope.nodes.Count != 0) :
-		//		(moduleScope.nodes.Count != moduleScope.modules.Count)
-		//	))
+		// Preserve package and declaration order independently of dependency discovery.
+		var buildPlan = new List<BuildPlan>();
+		foreach (var package in packages)
 		{
-			if (selectedModules.Contains(module)) modules.Add(module);
-		}
+			var modules = new List<Module>();
+			collectSelectedModules(package, modules);
 
-		// Recursively write all sub-modules.
-		if (moduleScope.modules != null)
-		{
-			foreach (var m in moduleScope.modules)
+			if (modules.Count != 0)
 			{
-				var subModules = buildModulesList(m, selectedModules);
-				if (subModules != null) modules.AddRange(subModules);
+				buildPlan.Add(new BuildPlan {
+					package = package,
+					modules = modules
+				});
 			}
 		}
+		return buildPlan;
 
-		return modules;
+		void collectSelectedModules(Module module, List<Module> modules)
+		{
+			if (module.definition is not CodeScope scope) return;
+			
+			if (selected.Contains(module))
+			{
+				modules.Add(module);
+			}
+
+			if (scope.modules != null)
+			{
+				foreach (var child in scope.modules)
+				{
+					collectSelectedModules(child, modules);
+				}
+			}
+		}
 	}
 
 	private static bool isModuleBuildable(CodeScope moduleScope)
