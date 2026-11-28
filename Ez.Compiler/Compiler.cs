@@ -653,8 +653,7 @@ public class Compiler
 		Console.WriteLine();
 		Console.WriteLine($"... BUILDING to {language} ...");
 
-		// Force main module to compile.
-		mainModule.needsBuild = true;
+		var selectedModules = selectBuildModules(mainModule);
 
 		// Setup cache directory path for language.
 		var cachePath = setupLanguageCachePath(language); // TODO: Handle per-module in the future.
@@ -672,7 +671,7 @@ public class Compiler
 			package.nameToken.write();
 			//Console.WriteLine("' ---");
 
-			var packagesModules = buildModulesList(package);
+			var packagesModules = buildModulesList(package, selectedModules);
 			if (packagesModules == null || packagesModules.Count == 0)
 			{
 				continue;
@@ -730,7 +729,43 @@ public class Compiler
 		Console.WriteLine("... BUILDING: Complete!");
 	}
 
-	private static List<Module>? buildModulesList(Module module)
+	private static HashSet<Module> selectBuildModules(Module entryModule)
+	{
+		var selected = new HashSet<Module> { entryModule };
+		var pending = new Queue<Module>();
+		pending.Enqueue(entryModule);
+
+		void addDependency(AttributedNode definition)
+		{
+			if (definition.ownModule is Module owner && !definition.hasAttribute<ExternAttribute>() && selected.Add(owner))
+			{
+				pending.Enqueue(owner);
+			}
+		}
+
+		while (pending.TryDequeue(out var module))
+		{
+			if (module.usedVarDefines != null)
+			{
+				foreach (var variable in module.usedVarDefines)
+				{
+					addDependency(variable);
+				}
+			}
+
+			if (module.usedFuncDefines != null)
+			{
+				foreach (var function in module.usedFuncDefines)
+				{
+					addDependency(function);
+				}
+			}
+		}
+
+		return selected;
+	}
+
+	private static List<Module>? buildModulesList(Module module, HashSet<Module> selectedModules)
 	{
 		var moduleScope = module.definition as CodeScope;
 		if (moduleScope == null) return null;
@@ -745,7 +780,7 @@ public class Compiler
 		//		(moduleScope.nodes.Count != moduleScope.modules.Count)
 		//	))
 		{
-			if (module.needsBuild) modules.Add(module);
+			if (selectedModules.Contains(module)) modules.Add(module);
 		}
 
 		// Recursively write all sub-modules.
@@ -753,7 +788,7 @@ public class Compiler
 		{
 			foreach (var m in moduleScope.modules)
 			{
-				var subModules = buildModulesList(m);
+				var subModules = buildModulesList(m, selectedModules);
 				if (subModules != null) modules.AddRange(subModules);
 			}
 		}

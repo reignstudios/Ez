@@ -6,7 +6,6 @@ using System.Linq;
 public class Module : KeyDefine
 {
 	// These are accumulated defines used by this module which are needed for C output.
-	public bool needsBuild;
 	public Package? ownPackage;
 	public ConfigFile[]? configFiles;
 
@@ -140,7 +139,6 @@ public class Module : KeyDefine
 		if (this.usedFuncDefines.Contains(funcDefine)) return; // Already have it.
 
 		this.usedFuncDefines = this.usedFuncDefines.Add(funcDefine); // NOTE: Parameters and return-types are added in `resolveStatements` pass.
-		this.checkIfNeedsBuild(funcDefine);
 	}
 
 	public void addUsedVarDefine(VarDefine varDefine)
@@ -149,31 +147,14 @@ public class Module : KeyDefine
 		if (this.usedVarDefines.Contains(varDefine)) return; // Already have it.
 
 		this.usedVarDefines = this.usedVarDefines.Add(varDefine);
-		this.checkIfNeedsBuild(varDefine);
 
 		var varTypeDef = varDefine.getTypeDefine();
 		if (varTypeDef != null)
 		{
 			this.addUsedTypeDefine(varTypeDef);
-			this.checkIfNeedsBuild(varTypeDef);
 		}
 	}
 
-	private void checkIfNeedsBuild(AttributedNode attrNode)
-	{
-		var attrModule = attrNode.ownModule;
-		if (attrModule == null) return; // Package level.
-		if (attrModule.needsBuild) return; // Already flagged.
-
-		// Only flag from main package.
-		if (this.ownPackage != Compiler.mainPackage) return;
-
-		// Only flag if node isn't an extern.
-		if (!attrNode.hasAttribute<ExternAttribute>())
-		{
-			attrModule.needsBuild = true;
-		}
-	}
 
 	// ---
 
