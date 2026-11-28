@@ -1,54 +1,74 @@
-#var material MeshMaterial
-var instance MeshInstance3D!
+#var meshMaterial MeshMaterial
+var meshResource MeshResource3D
 
 var waveTime Num
 def waveSpeed Num = 0.25
-def waveHeight Num = 0.5
+def waveHeight Num = 0.25
 def waveRadius Num = 2.0
+
+def particleCount Int = 256
+
+aspect ParticleID
+{
+	var me.id Int
+}
+
+entity Particle3D
+{
+	var me.item ParticleID
+	var me.place Place3D
+	var me.scale Scale1D
+	#var me.motion Motion3D
+	var me.mesh MeshInstance3D
+	
+	init(id Int, meshResource MeshResource3D)
+	{
+		me.item.id = id
+		me.place.position = Vec3D(0, 0, 0)
+		me.place.basis = Basis3D()
+		me.scale.value = 1.0
+		me.mesh.resource = meshResource
+	}
+}
 
 func setup()
 {
-	#material = MeshMaterial()
-	instance = MeshInstance3D(BasicShapes.triMesh)
+	#meshMaterial = MeshMaterial(...)
+	meshResource = MeshResource3D(context, BasicShapes.triPreset)
+	
+	var i Int = 0
+	for i < particleCount {
+		Particle3D(i, meshResource)
+		i = i + 1 # Increment.
+	}
 }
 
 func update(deltaTime Num)
 {
 	waveTime += 2.0 * deltaTime
 	
-	# TODO: Use `all` to iterate over multiple instances.
-	
-	if instance != nil {
-		ref place = instance.place
-		place.position.x = SDL.cosf(waveTime * waveSpeed) * waveRadius
-		place.position.y = SDL.sinf(waveTime) * waveHeight
-		place.position.z = SDL.sinf(waveTime * waveSpeed) * waveRadius
+	all item ParticleID, place Place3D, scale Scale1D
+	{
+		var t = waveTime + (item.id * 0.5)
+		var r = waveRadius + (SDL.sin(3.0 * waveTime + (item.id * 0.1)) * 0.25)
+		place.position.x = SDL.cosf(t * waveSpeed) * r
+		place.position.y = (SDL.sinf(t) * waveHeight) - 3.0 + (item.id * 0.025)
+		place.position.z = SDL.sinf(t * waveSpeed) * r
+		scale.value = SDL.cosf(t * 0.75) * 0.125
 	}
 }
 
-#func renderStep(step RenderStep)
-#{
-#	if instance != nil {
-#		if camera != nil {
-#			instance.pushTo(step, camera.viewPort)
-#		}
-#	}
-#}
-
 func renderPass(step RenderStep, pass RenderPass)
 {
-	if instance != nil { # <------------- BUG: This extra individual `if` statement is needed because the "check before use" doesn't consider `and`/`or` conditions yet.
-		if instance.meshResource != nil {
-			if camera != nil {
-				instance.pushTo(step, camera.viewPort)
-			}
-			ref renderPass = pass.renderPass
-			#ref meshResource = instance.meshResource # <------------- BUG: This should auto-convert to `MeshResource3D` but it inherits the `!` and fails with `ref` as a result.
-			var vertexBinding = SDL.GPUBufferBinding(instance.meshResource.vertexBuffer, 0)
-			var indexBinding = SDL.GPUBufferBinding(instance.meshResource.indexBuffer, 0)
-			SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
-			SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
-			SDL.drawGPUIndexedPrimitives(renderPass, BasicShapes.triPreset.indexCount, 1, 0, 0, 0)
+	#if meshInstance != nil { # <------------- BUG: This extra individual `if` statement is needed because the "check before use" doesn't consider `and`/`or` conditions yet.
+	#	if meshInstance.meshResource != nil {
+	
+	all item ParticleID, place Place3D, scale Scale1D, mesh MeshInstance3D
+	{
+		if camera != nil {
+			MeshInstance3D.pushTo(step, camera.viewPort, place.position, Basis3D(), scale.value)
 		}
+		
+		mesh.drawTo(pass)
 	}
 }

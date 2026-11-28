@@ -32,6 +32,7 @@ object MeshResource3D
 	var me.context Context!
 	var me.vertexBuffer SDL.GPUBuffer*
 	var me.indexBuffer SDL.GPUBuffer*
+	var me.indexCount UInt32
 	
 	init(context Context, preset MeshPreset3D)
 	{
@@ -43,6 +44,7 @@ object MeshResource3D
 		var indexBufferInfo = SDL.GPUBufferCreateInfo(SDL.gpu_bufferusage_index, preset.indexBufferSize)
 		me.vertexBuffer = SDL.createGPUBuffer(device, vertexBufferInfo)
 		me.indexBuffer = SDL.createGPUBuffer(device, indexBufferInfo)
+		me.indexCount = preset.indexCount
 	
 		# Transfer mesh preset to GPU buffer.
 		var transferBufferInfo = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, preset.totalBufferSize)
@@ -79,25 +81,34 @@ object MeshResource3D
 	}
 }
 
-entity MeshInstance3D
+aspect MeshInstance3D
 {
-	var me.meshResource MeshResource3D!
-	#var me.meshMaterial MeshMaterial!
+	var me.resource MeshResource3D!
+	#var me.material MeshMaterial!
 	
-	var me.place Place3D
-	var me.motion Motion3D
-	
-	init(meshResource MeshResource3D)#, meshMaterial MeshMaterial)
+	func pushTo(step RenderStep, port ViewPort3D, pos Vec3D) { pushTo(step, port, pos, Basis3D(), 1.0) }
+	func pushTo(step RenderStep, port ViewPort3D, pos Vec3D, basis Basis3D) { pushTo(step, port, pos, basis, 1.0) }
+	func pushTo(step RenderStep, port ViewPort3D, pos Vec3D, basis Basis3D, scale Num)
 	{
-		me.meshResource = meshResource
-		#me.meshMaterial = meshMaterial
+		var modelMatrix = Mat4x4(pos, basis, scale)
+		var modelViewProjMatrix = port.viewProjectionMatrix.transform(modelMatrix)
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjMatrix, C.sizeof(Mat4x4))
 	}
 	
-	func me.pushTo(step RenderStep, port ViewPort3D)
+	func me.drawTo(pass RenderPass)
 	{
-		var modelMatrix = Mat4x4(me.place.position, me.place.basis)#.lookAt(Vec3D(0,0,0), Vec3D(1,0,0), Vec3D(0,1,0))
-		var modelViewProjMatrix = port.projectionMatrix.transform(modelMatrix.transform(port.viewMatrix))
-		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjMatrix, C.sizeof(Mat4x4))
+		if me.resource == nil {
+			SDL.log("Failed to draw MeshInstance3D: Resource is null")
+			return
+		}
+		
+		ref renderPass = pass.renderPass
+		#ref meshResource = me.resource # <------------- BUG: This should auto-convert to `MeshResource3D` but it inherits the `!` and fails with `ref` as a result.
+		var vertexBinding = SDL.GPUBufferBinding(me.resource.vertexBuffer, 0)
+		var indexBinding = SDL.GPUBufferBinding(me.resource.indexBuffer, 0)
+		SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
+		SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+		SDL.drawGPUIndexedPrimitives(renderPass, me.resource.indexCount, 1, 0, 0, 0)
 	}
 }
 

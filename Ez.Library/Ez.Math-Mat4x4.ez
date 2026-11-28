@@ -1,17 +1,10 @@
 struct Mat4x4
 {
+	# Stored as columns, for multiplication by column vectors.
 	var me.x Vec4D
 	var me.y Vec4D
 	var me.z Vec4D
 	var me.w Vec4D
-	
-	init(p Vec3D, b Basis3D)
-	{
-		me.x = Vec4D(1, 0, 0, p.x)
-		me.y = Vec4D(0, 1, 0, p.y)
-		me.z = Vec4D(0, 0, 1, p.z)
-		me.w = Vec4D(0, 0, 0, 1)
-	}
 	
 	init(x Vec4D, y Vec4D, z Vec4D, w Vec4D)
 	{
@@ -20,7 +13,31 @@ struct Mat4x4
 		me.z = z
 		me.w = w
 	}
-
+	
+	init(pos Vec3D, basis Basis3D)
+	{
+		me.x = Vec4D(basis.x.x, basis.x.y, basis.x.z, 0)
+		me.y = Vec4D(basis.y.x, basis.y.y, basis.y.z, 0)
+		me.z = Vec4D(basis.z.x, basis.z.y, basis.z.z, 0)
+		me.w = Vec4D(pos.x, pos.y, pos.z, 1)
+	}
+	
+	init(pos Vec3D, basis Basis3D, scale Num)
+	{
+		me.x = Vec4D(basis.x.x * scale, basis.x.y * scale, basis.x.z * scale, 0)
+		me.y = Vec4D(basis.y.x * scale, basis.y.y * scale, basis.y.z * scale, 0)
+		me.z = Vec4D(basis.z.x * scale, basis.z.y * scale, basis.z.z * scale, 0)
+		me.w = Vec4D(pos.x, pos.y, pos.z, 1)
+	}
+	
+	init(pos Vec3D, basis Basis3D, scale Vec3D)
+	{
+		me.x = Vec4D(basis.x.x * scale.x, basis.x.y * scale.y, basis.x.z * scale.z, 0)
+		me.y = Vec4D(basis.y.x * scale.x, basis.y.y * scale.y, basis.y.z * scale.z, 0)
+		me.z = Vec4D(basis.z.x * scale.x, basis.z.y * scale.y, basis.z.z * scale.z, 0)
+		me.w = Vec4D(pos.x, pos.y, pos.z, 1)
+	}
+	
 	func identity() Mat4x4
 	{
 		return Mat4x4(
@@ -85,11 +102,15 @@ struct Mat4x4
 
 	func me.transform(matrix Mat4x4) Mat4x4
 	{
+		var rowX = Vec4D(me.x.x, me.y.x, me.z.x, me.w.x)
+		var rowY = Vec4D(me.x.y, me.y.y, me.z.y, me.w.y)
+		var rowZ = Vec4D(me.x.z, me.y.z, me.z.z, me.w.z)
+		var rowW = Vec4D(me.x.w, me.y.w, me.z.w, me.w.w)
 		return Mat4x4(
-			Vec4D(me.x.dot(matrix.x), me.y.dot(matrix.x), me.z.dot(matrix.x), me.w.dot(matrix.x)),
-			Vec4D(me.x.dot(matrix.y), me.y.dot(matrix.y), me.z.dot(matrix.y), me.w.dot(matrix.y)),
-			Vec4D(me.x.dot(matrix.z), me.y.dot(matrix.z), me.z.dot(matrix.z), me.w.dot(matrix.z)),
-			Vec4D(me.x.dot(matrix.w), me.y.dot(matrix.w), me.z.dot(matrix.w), me.w.dot(matrix.w))
+			Vec4D(rowX.dot(matrix.x), rowY.dot(matrix.x), rowZ.dot(matrix.x), rowW.dot(matrix.x)),
+			Vec4D(rowX.dot(matrix.y), rowY.dot(matrix.y), rowZ.dot(matrix.y), rowW.dot(matrix.y)),
+			Vec4D(rowX.dot(matrix.z), rowY.dot(matrix.z), rowZ.dot(matrix.z), rowW.dot(matrix.z)),
+			Vec4D(rowX.dot(matrix.w), rowY.dot(matrix.w), rowZ.dot(matrix.w), rowW.dot(matrix.w))
 		)
 	}
 }
