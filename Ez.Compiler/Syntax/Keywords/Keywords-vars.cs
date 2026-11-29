@@ -196,6 +196,13 @@ public class VarDefine : DataDefine
 	}
 	internal bool hasScopeExitCleanup;
 	internal bool isCompilerGenerated;
+	internal bool isIteratorBinding;
+	internal void setIteratorBindingType(TypeName type)
+	{
+		this.typeName = type;
+		this.typeDefine = type.getTypeDefine();
+		this.isIteratorBinding = true;
+	}
 	private bool isResolvingDefAssignment;
 
 	public VarDefine(

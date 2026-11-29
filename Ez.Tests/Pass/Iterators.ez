@@ -1,0 +1,88 @@
+use IteratorSource
+
+iter letters() C.Char*
+{
+	yield "A"
+	yield "B"
+}
+
+iter countTo(n Int) Int
+{
+	var i = 0
+	for i < n
+	{
+		yield i
+		i = i + 1
+	}
+}
+
+object Counter
+{
+	var me.limit Int
+	init(limit Int) { me.limit = limit }
+	iter me.values() Int
+	{
+		for i = countTo(me.limit) { yield i }
+		return
+		yield 99
+	}
+}
+
+object Temporary { init() { } }
+
+iter guarded() Int
+{
+	free {
+		var temporary = Temporary()
+		yield 1
+		yield 2
+	}
+}
+
+func first() Int
+{
+	for x = guarded() { return x }
+	return 0
+}
+
+func nextLimit(counter Counter) Int
+{
+	counter.limit = counter.limit + 1
+	return counter.limit
+}
+
+func main()
+{
+	var seen = 0
+	for letter = letters()
+	{
+		if letter[0] == 'A' { seen = seen + 1 }
+		if letter[0] == 'B' { seen = seen + 2 }
+	}
+	if seen != 3 { C.Lib.exit(1) }
+	var counter = Counter(4)
+	var i = 10
+	for x = counter.values() { i = i + x }
+	if i != 16 { C.Lib.exit(2) }
+	for x = counter.values()
+	{
+		if x == 2 { break }
+		i = i + x
+	}
+	if i != 17 { C.Lib.exit(3) }
+	var list = List<Int>(2)
+	list.items[0] = 4
+	list.items[1] = 5
+	for item = list.each() { i = i + item }
+	if i != 26 { C.Lib.exit(4) }
+	C.Lib.free(C.toVoidPtr(list.items))
+	if first() != 1 { C.Lib.exit(5) }
+	var recycled = Temporary()
+	if recycled.genID != 1 { C.Lib.exit(6) }
+	var sum = 0
+	for x = countTo(nextLimit(counter)) { sum = sum + x }
+	if counter.limit != 5 { C.Lib.exit(7) }
+	if sum != 10 { C.Lib.exit(8) }
+	for x = doubledValues() { sum = sum + x }
+	if sum != 24 { C.Lib.exit(9) }
+}

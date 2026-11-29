@@ -50,6 +50,18 @@ public class FuncDefine : KeyDefine
 		return this.returnDefine?.getPointerDepth(context, depth) ?? depth;
 	}
 
+	public bool hasParameter(ParamDefine parameter)
+	{
+		if (this.parameters == null) return false;
+
+		foreach (var param in this.parameters)
+		{
+			if (param == parameter) return true;
+		}
+
+		return false;
+	}
+
 	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
 		if (this.keyToken.kind == Token.Kind.InitKeyword)

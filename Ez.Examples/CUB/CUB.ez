@@ -127,9 +127,7 @@ func main()
 
 	var start Number = C.Time.clock()
 
-	var i Int = 1
-	for i < 1000000
-	#for i = Int.countUp(1, 1_000_000)
+	for i = Ez.countFrom(1, 1000000)
 	{
 		var a Int = i % 3
 		cur = (cur * 57 + 43) % 10007
@@ -141,8 +139,6 @@ func main()
 		if a == 0 { tree.insert(cur) }
 		else a == 1 { tree.erase(cur) }
 		else a == 2 { if tree.hasValue(cur) { res = res + 1 } }
-		
-		i = i + 1
 	}
 	
 	var stop Number = C.Time.clock()

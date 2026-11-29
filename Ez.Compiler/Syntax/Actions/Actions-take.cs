@@ -263,11 +263,12 @@ public class TakeAction : KeyAction
 		return false;
 	}
 
-	private sealed class ExitFrame(ExitFrame? outerFrame, bool isLoop, FreeScope? freeScope = null)
+	private sealed class ExitFrame(ExitFrame? outerFrame, bool isLoop, FreeScope? freeScope = null, ForAction? iterator = null)
 	{
 		private readonly ExitFrame? parent = outerFrame;
 		private readonly bool loop = isLoop;
 		public readonly List<DataDefine> bindings = new();
+		public ForAction? breakTarget() => loop ? iterator : parent?.breakTarget();
 
 		public VarDefine[] collect(OwnershipState state, bool unwind, bool stopAtLoop, List<(int, FreeScope)>? freeExits = null)
 		{
@@ -331,6 +332,13 @@ public class TakeAction : KeyAction
 
 			if (node is ReturnAction returnAction)
 			{
+				if (returnAction.isYield)
+				{
+					if (returnAction.result != null) analyzeExpr(returnAction.result, invalidated);
+					returnAction.freeScopeExits.Clear();
+					returnAction.scopeExitFrees = frame.collect(invalidated, true, false, returnAction.freeScopeExits);
+					continue;
+				}
 				if (returnAction.result != null)
 				{
 					analyzeExpr(returnAction.result, invalidated);
@@ -342,6 +350,7 @@ public class TakeAction : KeyAction
 
 			if (node is BreakAction breakAction)
 			{
+				breakAction.iteratorTarget = frame.breakTarget();
 				breakAction.freeScopeExits.Clear();
 				breakAction.scopeExitFrees = frame.collect(invalidated, true, true, breakAction.freeScopeExits);
 				loopBreakStates?.Add(new OwnershipState(invalidated));
@@ -416,7 +425,9 @@ public class TakeAction : KeyAction
 
 			if (node is ForAction forAction)
 			{
-				if (!analyzeLoop(forAction.condition, forAction.definition, invalidated, frame, forAction.condition != null))
+				if (forAction.iteratorCall != null && forAction.condition != null)
+					analyzeExpr(forAction.condition, invalidated);
+				if (!analyzeLoop(forAction.iteratorCall == null ? forAction.condition : null, forAction.definition, invalidated, frame, forAction.condition != null, forAction.iteratorCall == null ? null : forAction))
 				{
 					return false;
 				}
@@ -542,7 +553,7 @@ public class TakeAction : KeyAction
 		CodeScope bodyScope,
 		OwnershipState invalidated,
 		ExitFrame parent,
-		bool canSkipBody
+		bool canSkipBody, ForAction? iterator = null
 	)
 	{
 		var entryState = new OwnershipState(invalidated);
@@ -554,7 +565,7 @@ public class TakeAction : KeyAction
 		var breakStates = new List<OwnershipState>();
 		var bodyState = new OwnershipState(invalidated);
 		refineNilCondition(condition, bodyState, true);
-		var bodyFallsThrough = analyzeScope(bodyScope, bodyState, breakStates, new ExitFrame(parent, true));
+		var bodyFallsThrough = analyzeScope(bodyScope, bodyState, breakStates, new ExitFrame(parent, true, iterator: iterator));
 
 		if (bodyFallsThrough && !bodyState.IsSubsetOf(entryState))
 		{
@@ -565,7 +576,7 @@ public class TakeAction : KeyAction
 				analyzeExpr(condition, secondIterState);
 				refineNilCondition(condition, secondIterState, true);
 			}
-			analyzeScope(bodyScope, secondIterState, breakStates, new ExitFrame(parent, true));
+			analyzeScope(bodyScope, secondIterState, breakStates, new ExitFrame(parent, true, iterator: iterator));
 		}
 
 		if (!canSkipBody)

@@ -4,6 +4,8 @@ public class ForAction : KeyAction
 {
 	public Node? condition;
 	public LocalScope definition;
+	internal Call? iteratorCall;
+	internal VarDefine? binding;
 
 	public ForAction(
 		Module? ownModule,
@@ -45,6 +47,8 @@ public class ForAction : KeyAction
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		this.condition?.resolveStatements(ownModule, ownScope, null, caller);
+		if (this.iteratorCall != null)
+			this.binding!.setIteratorBindingType(this.iteratorCall.getTypeName()!);
 		this.definition.resolveStatements(ownModule, ownScope);
 	}
 }

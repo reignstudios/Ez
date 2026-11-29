@@ -1,0 +1,222 @@
+﻿namespace Ez;
+
+using System.IO;
+
+public partial class Builder_C
+{
+	public override void writeModule(StreamWriter writer, Module module, int tabCount)
+	{
+		//if (module.definition is SourceScope scope && scope.sourceFiles.Count > 0)
+		//{
+		//	foreach (var source in scope.sourceFiles)
+		//	{
+		//		this.writeComment(source.name, tabCount);
+		//	}
+		//}
+
+		if (module.definition != null)
+		{
+			this.writeDefinition(writer, module.definition, module, DefineContext.Member, -1);
+		}
+	}
+
+	// ---
+
+	private void writeModuleUsedTypes(StreamWriter writer, Module module)
+	{
+		if (module.usedTypeDefines == null) return;
+
+		var hasUsedTypes = false;
+
+		// Write struct forward-declares.
+		foreach (var usedType in module.usedTypeDefines)
+		{
+			if (usedType.define.isEnum()) continue; // Skip enums.
+			if (usedType.define.isAlias()) continue; // Skip aliases.
+			if (usedType.define.hasAttribute<ExternAttribute>()) continue; // Skip externs.
+			if (usedType.define.isGeneric() && usedType.generics == null) continue; // Skip uninstantiated generics.
+
+			if (!hasUsedTypes)
+			{
+				hasUsedTypes = true;
+				this.writeComment(writer, "Used Types", 0);
+				writer.WriteLine();
+			}
+
+			if (usedType.generics == null)
+			{
+				this.writeTypeStart(writer, usedType.define);
+				writer.WriteLine(";");
+			}
+			else
+			{
+				foreach (var generic in usedType.generics)
+				{
+					var prevTypeDef = this.activeGenericTypeDefine;
+					var prevGenerics = this.activeGenerics;
+					this.activeGenericTypeDefine = usedType.define;
+					this.activeGenerics = generic;
+
+					this.writeTypeStart(writer, usedType.define);
+					writer.WriteLine(";");
+
+					this.activeGenericTypeDefine = prevTypeDef;
+					this.activeGenerics = prevGenerics;
+				}
+			}
+		}
+
+		if (hasUsedTypes)
+		{
+			// Write struct definitions.
+			foreach (var usedType in module.usedTypeDefines)
+			{
+				if (usedType.define.isAlias()) continue; // Skip aliases.
+				if (usedType.define.hasAttribute<ExternAttribute>()) continue; // Skip externs.
+				if (usedType.define.isGeneric() && usedType.generics == null) continue; // Skip uninstantiated generics.
+
+				if (usedType.generics == null)
+				{
+					this.writeTypeDefinition(writer, usedType, null);
+				}
+				else
+				{
+					foreach (var usedGeneric in usedType.generics)
+					{
+						var prevTypeDef = this.activeGenericTypeDefine;
+						var prevGenerics = this.activeGenerics;
+						this.activeGenericTypeDefine = usedType.define;
+						this.activeGenerics = usedGeneric;
+
+						this.writeTypeDefinition(writer, usedType, usedGeneric);
+
+						this.activeGenericTypeDefine = prevTypeDef;
+						this.activeGenerics = prevGenerics;
+					}
+				}
+			}
+		}
+
+		// Write member-take helpers for any extern object types (e.g. `Text`).
+		foreach (var usedType in module.usedTypeDefines)
+		{
+			if (!usedType.define.usesMemberTake) continue;
+			if (!usedType.define.hasAttribute<ExternAttribute>()) continue;
+
+			this.writeMemberTakeHelper(writer, usedType.define);
+		}
+	}
+
+	private void writeModuleUsedFunctions(StreamWriter writer, Module module)
+	{
+		if (module.usedFuncDefines == null) return;
+
+		var hasUsedFunctions = false;
+
+		foreach (var funcDefine in module.usedFuncDefines)
+		{
+			if (funcDefine.hasAttribute<ExternAttribute>()) continue; // Skip externs.
+
+			if (funcDefine.ownDefine is TypeDefine ownerTypeDef && ownerTypeDef.isGeneric())
+			{
+				var usedType = module.usedTypeDefines?.Find(u => u.define == ownerTypeDef);
+				var genericsList = usedType?.generics ?? ownerTypeDef.usedGenerics;
+				if (genericsList == null) continue;
+
+				foreach (var usedGeneric in genericsList)
+				{
+					if (!hasUsedFunctions)
+					{
+						hasUsedFunctions = true;
+						this.writeComment(writer, "Used Functions", 0);
+					}
+
+					var prevTypeDef = this.activeGenericTypeDefine;
+					var prevGenerics = this.activeGenerics;
+					this.activeGenericTypeDefine = ownerTypeDef;
+					this.activeGenerics = usedGeneric;
+
+					writer.WriteLine();
+					this.writeFuncDefine(writer, funcDefine, 0);
+
+					this.activeGenericTypeDefine = prevTypeDef;
+					this.activeGenerics = prevGenerics;
+				}
+				continue;
+			}
+
+			if (!hasUsedFunctions)
+			{
+				hasUsedFunctions = true;
+				this.writeComment(writer, "Used Functions", 0);
+			}
+
+			writer.WriteLine();
+			this.writeFuncDefine(writer, funcDefine, 0);
+		}
+	}
+
+	private void writeModuleUsedGlobalVars(StreamWriter writer, Module module)
+	{
+		if (module.usedTypeDefines == null) return;
+
+		// Write type global vars.
+		writer.WriteLine();
+		this.writeComment(writer, "Local Globals", 0);
+
+		foreach (var usedType in module.usedTypeDefines)
+		{
+			if (usedType.define.ownModule != module) continue;
+			if (usedType.define.definition is CodeScope codeScope)
+			{
+				if (!usedType.define.isGeneric()) this.writeTypeDefineGlobalVars(writer, codeScope, 0);
+				else if (usedType.define.usedGenerics is { } specializations)
+				{
+					var previousType = this.activeGenericTypeDefine;
+					var previousGenerics = this.activeGenerics;
+					this.activeGenericTypeDefine = usedType.define;
+					foreach (var specialization in specializations)
+					{
+						this.activeGenerics = specialization;
+						this.writeTypeDefineGlobalVars(writer, codeScope, 0);
+					}
+					this.activeGenericTypeDefine = previousType;
+					this.activeGenerics = previousGenerics;
+				}
+			}
+		}
+	}
+
+	private void writeModuleUsedExternalGlobalVars(StreamWriter writer, Module module)
+	{
+		if (module.usedVarDefines == null) return;
+
+		var hasUsedExternGlobalVars = false;
+
+		foreach (var varDefine in module.usedVarDefines)
+		{
+			if (varDefine.meToken != null) continue;
+			if (varDefine.isDef()) continue;
+			if (varDefine.ownModule == module && varDefine != Compiler.ezVar_freeDepth) continue;
+			if (varDefine.hasAttribute<ExternAttribute>()) continue; // Skip externs.
+
+			if (!hasUsedExternGlobalVars)
+			{
+				hasUsedExternGlobalVars = true;
+
+				writer.WriteLine();
+				this.writeComment(writer, "Extern Globals", 0);
+			}
+
+			writer.WriteLine();
+			writer.Write("extern ");
+			this.writeNode(writer, varDefine, 0);
+			writer.Write(';');
+		}
+
+		//if (hasUsedExternGlobalVars)
+		//{
+		//	writer.WriteLine(); // Spacer.
+		//}
+	}
+}

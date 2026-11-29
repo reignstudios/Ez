@@ -151,7 +151,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 	public override void writeFuncDefine(StreamWriter writer, FuncDefine funcDef, int tabCount)
 	{
-		writer.Write("func "); // TODO - Handle different tokens.
+		writer.Write(funcDef.keyToken.kind == Token.Kind.IterKeyword ? "iter " : "func ");
 
 		if (funcDef.meToken != null) writer.Write("me.");
 		this.writeToken(writer, funcDef.nameToken);
@@ -196,6 +196,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 	public override void writeVarDefine(StreamWriter writer, VarDefine varDef, DefineContext context, int tabCount)
 	{
+		if (varDef.isIteratorBinding) return;
 		this.writeToken(writer, varDef.keyToken);
 		writer.Write(' ');
 
@@ -365,6 +366,11 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 	public override void writeForAction(StreamWriter writer, ForAction forAction, int tabCount)
 	{
 		writer.Write("for ");
+		if (forAction.binding != null)
+		{
+			this.writeToken(writer, forAction.binding.nameToken);
+			writer.Write(" = ");
+		}
 
 		if (forAction.condition != null)
 		{
@@ -393,7 +399,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 	public override void writeReturnAction(StreamWriter writer, ReturnAction returnAction, int tabCount)
 	{
-		writer.Write("return");
+		writer.Write(returnAction.isYield ? "yield" : "return");
 
 		if (returnAction.result != null)
 		{

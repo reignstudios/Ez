@@ -1,0 +1,144 @@
+﻿namespace Ez;
+
+using System.IO;
+
+public partial class Builder_C
+{
+	public override void writeBinaryOperator(StreamWriter writer, BinaryOperator oper, DefineContext context)
+	{
+		var leftType = this.resolveActiveTypeName(oper.nodeA.getTypeName());
+		var rightType = this.resolveActiveTypeName(oper.nodeB.getTypeName());
+		if (oper.token.kind == Token.Kind.EqualOperator && (leftType?.isUnowned() == true || rightType?.isUnowned() == true))
+		{
+			this.writeNode(writer, oper.nodeA, context);
+			writer.Write(" = ");
+			this.writeWeakConversion(writer, oper.nodeB, leftType, context);
+			return;
+		}
+		if (oper.token.kind is Token.Kind.IsEqualOperator or Token.Kind.NotEqualOperator &&
+			(leftType?.isUnowned() == true || rightType?.isUnowned() == true))
+		{
+			var leftNil = isNil(oper.nodeA);
+			var rightNil = isNil(oper.nodeB);
+			var nilComparison = leftNil || rightNil;
+			writer.Write('(');
+			if ((oper.token.kind == Token.Kind.IsEqualOperator) == nilComparison) writer.Write('!');
+			if (nilComparison)
+			{
+				writer.Write(EzWeak_isValidCall);
+				writer.Write('(');
+				this.writeNode(writer, leftNil ? oper.nodeB : oper.nodeA, context);
+			}
+			else
+			{
+				writer.Write(EzWeak_isEqualCall);
+				writer.Write('(');
+				var weakType = leftType?.isUnowned() == true ? leftType : rightType;
+				this.writeWeakConversion(writer, oper.nodeA, weakType, context);
+				writer.Write(", ");
+				this.writeWeakConversion(writer, oper.nodeB, weakType, context);
+			}
+			writer.Write("))");
+			return;
+		}
+		if (oper.funcDefine != null)
+		{
+			this.writeBinaryOperatorCall(writer, oper, context);
+		}
+		else
+		{
+			var isEqualOp = oper.token.kind == Token.Kind.EqualOperator;
+			var isCompareOp = oper.token.kind == Token.Kind.IsEqualOperator || oper.token.kind == Token.Kind.NotEqualOperator;
+			var isNilComparison = isCompareOp &&
+				((oper.nodeA is Literal litA && litA.token.kind == Token.Kind.NoneLiteral) ||
+				 (oper.nodeB is Literal litB && litB.token.kind == Token.Kind.NoneLiteral));
+
+			var nodeAIsIndirectRef = !isNilComparison && (oper.nodeA is Name nameA && nameA.define is DataDefine dataA && dataA.isIndirectRef());
+			var nodeBIsIndirectRef = !isNilComparison && (oper.nodeB is Name nameB && nameB.define is DataDefine dataB && dataB.isIndirectRef());
+
+			var nodeATypeName = this.resolveActiveTypeName(oper.nodeA.getTypeName());
+			var nodeBTypeName = this.resolveActiveTypeName(oper.nodeB.getTypeName());
+			var nodeATypeDef = nodeATypeName?.getTypeDefine();
+			var nodeBTypeDef = nodeBTypeName?.getTypeDefine();
+			var nodeAPointerDepth = this.getResolvedPointerDepth(oper.nodeA, context) - (nodeAIsIndirectRef ? 1 : 0);
+			var nodeBPointerDepth = this.getResolvedPointerDepth(oper.nodeB, context) - (nodeBIsIndirectRef ? 1 : 0);
+			var isRawPointerComparison = isCompareOp && nodeATypeName?.hasPointerMarks() == true && nodeBTypeName?.hasPointerMarks() == true &&
+				TakeAction.unwrapParentheses(oper.nodeA) is not Bracket && TakeAction.unwrapParentheses(oper.nodeB) is not Bracket;
+
+			if (isRawPointerComparison || !isCompareOp || nodeBTypeDef == null || context == DefineContext.Generic || !this.writeUpcastNode(writer, oper.nodeA, nodeBTypeDef, nodeBPointerDepth))
+			{
+				if (!isRawPointerComparison && nodeATypeName != null && oper.nodeA.hasMemoryAddress())
+				{
+					this.writePointerMarks(writer, nodeATypeName!, nodeAPointerDepth, nodeBTypeName!, nodeBPointerDepth, !isEqualOp);
+				}
+				if (nodeAIsIndirectRef) writer.Write('*');
+				this.writeNode(writer, oper.nodeA, context);
+			}
+
+			writer.Write(' ');
+			switch (oper.token.kind)
+			{
+				case Token.Kind.AndKeyword: writer.Write("&&"); break;
+				case Token.Kind.OrKeyword: writer.Write("||"); break;
+
+				default:
+					this.writeToken(writer, oper.token);
+					break;
+			}
+			writer.Write(' ');
+
+			if (isRawPointerComparison || (!isEqualOp && !isCompareOp) || nodeATypeDef == null || context == DefineContext.Generic || !this.writeUpcastNode(writer, oper.nodeB, nodeATypeDef, nodeAPointerDepth))
+			{
+				if (!isRawPointerComparison && nodeBTypeName != null && oper.nodeB.hasMemoryAddress() && context != DefineContext.Generic)
+				{
+					this.writePointerMarks(writer, nodeBTypeName, nodeBPointerDepth, nodeATypeName!, nodeAPointerDepth, !isEqualOp);
+				}
+				if (nodeBIsIndirectRef) writer.Write('*');
+				this.writeNode(writer, oper.nodeB, context);
+			}
+		}
+	}
+
+	private void writeBinaryOperatorCall(StreamWriter writer, BinaryOperator oper, DefineContext context)
+	{
+		if (oper.funcDefine == null) throw new Compiler.Error($"Call operator has no function definition: {oper.token.toError()}");
+		if (oper.funcDefine.parameters == null) throw new Compiler.Error($"Call operator function has not parameters: {oper.token.toError()}");
+		if (oper.funcDefine.parameters.Length != 1) throw new Compiler.Error($"Call operator function incorrect parameters: {oper.token.toError()}");
+
+		var meNode = oper.nodeA;
+
+		this.writeCallFuncName(writer, oper.funcDefine);
+		writer.Write('(');
+
+		// Me argument (operator NodeA).
+		this.writeMeArgument(writer, meNode, oper.funcDefine);
+
+		writer.Write(", ");
+
+		// Func argument (operator NodeB).
+		var argument = oper.nodeB;
+		var parameter = oper.funcDefine.parameters[0];
+		var paramTypeName = this.resolveActiveTypeName(parameter.getTypeName());
+		var paramTypeDef = paramTypeName?.getTypeDefine();
+		var paramContext = parameter.isIndirectRef(paramTypeName) ? DefineContext.Parameter : DefineContext.Member;
+		var paramBracketDepth = parameter.getPointerDepth(paramContext, 0);
+
+		if (context != DefineContext.Generic &&
+			paramTypeDef != null &&
+			this.writeUpcastNode(writer, argument, paramTypeDef, paramBracketDepth))
+		{
+			writer.Write(')');
+			return;
+		}
+
+		var argTypeName = this.resolveActiveTypeName(argument.getTypeName());
+		if (argTypeName != null && argument.hasMemoryAddress() && context != DefineContext.Generic)
+		{
+			var argBracketDepth = this.getResolvedPointerDepth(argument, context);
+			this.writePointerMarks(writer, argTypeName, argBracketDepth, paramTypeName!, paramBracketDepth);
+		}
+		this.writeNode(writer, argument, DefineContext.Function);
+
+		writer.Write(')');
+	}
+}

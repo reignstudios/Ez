@@ -556,7 +556,7 @@ public struct Parser
 
 			case Token.Kind.BreakKeyword: return this.parseBreakAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.ReturnKeyword: return this.parseReturnAction(ownModule, ownDefine, ownScope);
-			//case Token.Kind.YieldKeyword: return this.parseYieldAction(ownModule, ownDefine, ownScope);
+			case Token.Kind.YieldKeyword: return this.parseReturnAction(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.CopyKeyword: return this.parseCopyAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.TakeKeyword: return this.parseTakeAction(ownModule, ownDefine, ownScope);
@@ -1131,9 +1131,13 @@ public struct Parser
 
 		var parameters = this.parseFuncParameters(ownModule, ownDefine, ownScope);
 		var returnDefine = this.tryParseFuncReturnDefine(ownModule, ownDefine, ownScope, nameToken);
+		if (keyToken.kind == Token.Kind.IterKeyword && (returnDefine == null || nameToken.kind != Token.Kind.LowerCaseWord))
+			throw new Compiler.Error($"`iter` requires a name and a yield type: {keyToken.toError()}");
 		var funcAttrs = this.tryParseAttributes();
 		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, parameters, returnDefine, funcAttrs);
 		var funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);
+		if (keyToken.kind == Token.Kind.IterKeyword && funcDefinition is not CodeScope)
+			throw new Compiler.Error($"`iter` requires a body: {keyToken.toError()}");
 		funcDefine.setDefinition(funcDefinition);
 
 		return funcDefine;
@@ -1404,6 +1408,18 @@ public struct Parser
 		var condition = this.tryParseOptionalNode(ownModule, ownDefine, ownScope);
 		var definition = this.parseLocalScope(ownModule, ownDefine);
 		var forAction = new ForAction(ownModule, ownDefine, ownScope, keyToken, condition, definition);
+		if (condition is BinaryOperator { token.kind: Token.Kind.EqualOperator } assignment)
+		{
+			var target = assignment.nodeB is DotOperator dot ? dot.nodeB : assignment.nodeB;
+			if (assignment.nodeA is not Name { token.kind: Token.Kind.LowerCaseWord } name || target is not Call call)
+				throw new Compiler.Error($"Expected `for name = iterator(...)`: {keyToken.toError()}");
+			call.isIteratorCall = true;
+			forAction.iteratorCall = call;
+			forAction.binding = new VarDefine(ownModule, ownDefine, definition, Token.VarKeyword, null,
+				name.token, null, null, null) { isCompilerGenerated = true };
+			definition.insertNode(forAction.binding);
+			forAction.condition = assignment.nodeB;
+		}
 		//if (definition != null) definition.owner = forAction;
 
 		return forAction;
@@ -1447,7 +1463,8 @@ public struct Parser
 		var keyToken = this.token;
 		this.readNextToken();
 
-		var result = this.tryParseOptionalNode(ownModule, ownDefine, ownScope);
+		var result = keyToken.kind == Token.Kind.ReturnKeyword && ownDefine?.keyToken.kind == Token.Kind.IterKeyword && this.token.line != keyToken.line
+			? null : this.tryParseOptionalNode(ownModule, ownDefine, ownScope);
 		return new ReturnAction(ownModule, ownDefine, ownScope, keyToken, result);
 	}
 

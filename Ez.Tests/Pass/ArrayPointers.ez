@@ -30,10 +30,6 @@ func main()
 {
 	out raw = Memory(C.sizeof(Item))
 	free raw
-	out array = Array<Item>(2)
-	if array.count != 2 { C.Lib.exit(22) }
-	if array.items[1].value != 0 { C.Lib.exit(22) }
-	free array
 	out list = List<Int>(2, 4)
 	if list.count != 2 { C.Lib.exit(23) }
 	if list.capacity != 4 { C.Lib.exit(23) }

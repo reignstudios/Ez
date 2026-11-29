@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 public class BreakAction : KeyAction
 {
+	internal ForAction? iteratorTarget;
 	internal VarDefine[]? scopeExitFrees;
 	internal readonly List<(int, FreeScope)> freeScopeExits = new();
 

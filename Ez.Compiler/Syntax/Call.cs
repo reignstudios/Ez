@@ -3,6 +3,7 @@
 public class Call : Bracket
 {
 	public FuncDefine? funcDefine;
+	internal bool isIteratorCall;
 	internal TypeDefine? baseInitOwner;
 
 	private bool hasGenericContext;
@@ -105,6 +106,9 @@ public class Call : Bracket
 		}
 
 		// Handle external use flag.
+		if ((this.funcDefine.keyToken.kind == Token.Kind.IterKeyword) != this.isIteratorCall)
+			throw new Compiler.Error($"Iterator calls are only allowed in `for name = iterator(...)`: {this.funcDefine.nameToken.toError()}");
+
 		if (this.funcDefine.ownModule != ownModule)
 		{
 			this.funcDefine.isUsedByOtherModules = true;

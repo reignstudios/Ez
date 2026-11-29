@@ -1,0 +1,2 @@
+iter values() Int { yield 1 }
+func main() { var value = values() }

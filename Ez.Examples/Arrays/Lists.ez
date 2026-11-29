@@ -1,7 +1,7 @@
 func main()
 {
 	var ints = List<Int>(8)
-	var nums = Array<Num>(16)
+	var nums = Buffer<Num>(16)
 	
 	ints.items[0] = 1
 	ints.items[1] = 2

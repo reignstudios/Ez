@@ -144,6 +144,16 @@ piece Buffer<Item>
 
 piece List<Item>
 {
+	iter me.each() Item
+	{
+		var index Count = 0
+		for index < me.count
+		{
+			yield me.items[index]
+			index = index + 1
+		}
+	}
+
 	var me.items Item[]
 	var me.count Count
 	var me.capacity Count
@@ -199,3 +209,21 @@ piece List<Item>
 #	var me.link Link?
 #	var me.count Count
 #}
+
+iter countTo(n Int) Int
+{
+	var i = 0
+	for i < n {
+		yield i
+		i = i + 1
+	}
+}
+
+iter countFrom(a Int, b Int) Int
+{
+	var i = a
+	for i < b {
+		yield i
+		i = i + 1
+	}
+}

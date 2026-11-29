@@ -266,3 +266,6 @@
 	- **NOTE**: Heap types have a header with **Next Pointer** (`next`) and **Generation ID** (`genID`).
 	- When an object is "lost" (by 'drop' or explict `free` call) it is placed on either the `lost`-list (when inside a 'free-scope') or `dead`-list (when outside).
 	- At free-scope end `lost`-list is destructued (Generation IDs incremented) then appened to `dead`-list (available for reuse on next allocation).
+## Inline iterators
+
+`iter name(parameters) Type { ... }` defines an iterator with a required yield type. Member iterators use `iter me.name(...) Type`. The only invocation form is `for name = iterator(...) { ... }`; the name is scoped to the loop body. The receiver and arguments are evaluated once. Each `yield expression` evaluates its expression, binds the result, and runs the loop body before resuming the iterator. Bare `return` ends the iterator; `break` in the consuming loop ends that loop. The C backend expands the iterator at the call site. Recursive expansion is unsupported.

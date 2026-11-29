@@ -4,6 +4,7 @@ using System.Collections.Generic;
 public class ReturnAction : KeyAction
 {
 	public Node? result;
+	internal bool isYield => this.keyToken.kind == Token.Kind.YieldKeyword;
 	internal VarDefine[]? scopeExitFrees;
 	internal readonly List<(int, FreeScope)> freeScopeExits = new();
 
@@ -30,6 +31,11 @@ public class ReturnAction : KeyAction
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
+		var iterator = this.ownDefine?.keyToken.kind == Token.Kind.IterKeyword;
+		if (this.isYield && (!iterator || this.result == null))
+			throw new Compiler.Error($"`yield` requires a value and an enclosing iterator: {this.keyToken.toError()}");
+		if (iterator && !this.isYield && this.result != null)
+			throw new Compiler.Error($"Use `yield` to produce an iterator value: {this.keyToken.toError()}");
 		if (this.result != null && this.ownDefine is FuncDefine { keyToken.kind: Token.Kind.InitKeyword } initializer &&
 			this != initializer.constructorReturn)
 			throw new Compiler.Error($"An initializer cannot return a value: {this.keyToken.toError()}");

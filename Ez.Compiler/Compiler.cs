@@ -754,9 +754,26 @@ public class Compiler
 
 			if (module.usedFuncDefines != null)
 			{
+				var iteratorHelpers = new List<FuncDefine>();
 				foreach (var function in module.usedFuncDefines)
 				{
 					addDependency(function);
+					if (function.keyToken.kind == Token.Kind.IterKeyword && function.ownModule is Module iteratorModule && iteratorModule != module)
+					{
+						// An expanded body can reference helpers that were resolved in its source module.
+						if (iteratorModule.usedFuncDefines != null)
+							foreach (var helper in iteratorModule.usedFuncDefines)
+							{
+								if (helper.keyToken.kind == Token.Kind.IterKeyword) continue;
+								helper.isUsedByOtherModules = true;
+								iteratorHelpers.Add(helper);
+							}
+					}
+				}
+
+				foreach (var helper in iteratorHelpers)
+				{
+					module.addUsedFuncDefine(helper);
 				}
 			}
 		}

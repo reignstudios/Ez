@@ -1,0 +1,202 @@
+﻿namespace Ez;
+
+using System.IO;
+
+public partial class Builder_C
+{
+	public override void writeTypeDefine(StreamWriter writer, TypeDefine typeDefine, int tabCount)
+	{
+		if (typeDefine.definition is EnumScope enumScope)
+		{
+			// TODO: Handle extention function declarations here eventually..
+		}
+		else if (typeDefine.definition is CodeScope codeScope)
+		{
+			if (codeScope.funcDefines == null) return; // Don't write comments for types with no functions.
+
+			if (typeDefine.isGeneric())
+			{
+				if (typeDefine.usedGenerics == null) return; // Don't emit uninstantiated generic type functions.
+
+				foreach (var usedGeneric in typeDefine.usedGenerics)
+				{
+					var prevTypeDef = this.activeGenericTypeDefine;
+					var prevGenerics = this.activeGenerics;
+					this.activeGenericTypeDefine = typeDefine;
+					this.activeGenerics = usedGeneric;
+
+					this.writeTypeDefineComment(writer, typeDefine); // Header comment.
+					this.writeScopeFuncDefines(writer, codeScope, tabCount);
+
+					this.activeGenericTypeDefine = prevTypeDef;
+					this.activeGenerics = prevGenerics;
+				}
+				return;
+			}
+
+			//writer.WriteLine();
+			this.writeTypeDefineComment(writer, typeDefine); // Header comment.
+
+			//var typeBaseDefine = typeDefine.getBaseDefine();
+			//this.writeComment(writer, (typeBaseDefine == null) ? $"{typeDefine.nameToken.toText()}" : $"{typeDefine.nameToken.toText()} of {typeBaseDefine.nameToken.toText()}", 0);
+
+			this.writeScopeFuncDefines(writer, codeScope, tabCount); // NOTE: We'll only write types into headers.
+		}
+	}
+
+	// ---
+
+	private void writeTypeDefineComment(StreamWriter writer, TypeDefine typeDefine)
+	{
+		writer.WriteLine();
+		writer.Write("/* ");
+		this.writeToken(writer, typeDefine.keyToken);
+		writer.Write(' ');
+		this.writeToken(writer, typeDefine.nameToken);
+
+		var typeBaseDefine = typeDefine.getBaseDefine();
+		if (typeBaseDefine != null)
+		{
+			writer.Write(' ');
+			//writer.Write(" of ");
+			this.writeToken(writer, typeBaseDefine.nameToken);
+		}
+
+		writer.Write(" */");
+	}
+
+	// ---
+
+	private void writeTypeStart(StreamWriter writer, TypeDefine typeDefine)
+	{
+		switch (typeDefine.keyToken.kind)
+		{
+			case Token.Kind.EnumKeyword: writer.Write("enum "); break;
+			case Token.Kind.UnionKeyword: writer.Write("union "); break;
+			default: writer.Write("struct "); break;
+		}
+
+		this.writePath(writer, typeDefine);
+	}
+
+	private void writeTypeDefinition(StreamWriter writer, UsedDefine<TypeDefine> usedType, UsedGenerics? usedGenerics)
+	{
+		var typeDefine = usedType.define;
+		if (typeDefine.definition is EnumScope enumScope)
+		{
+			this.writeTypeStart(writer, typeDefine);
+			this.writeEnumDefineValues(writer, enumScope, 0);
+		}
+		else if (typeDefine.definition is CodeScope codeScope)
+		{
+			this.writeTypeStart(writer, typeDefine);
+			this.writeTypeDefineVars(writer, typeDefine, codeScope, 0);
+
+			if (typeDefine.usesMemberTake)
+			{
+				this.writeMemberTakeHelper(writer, typeDefine);
+			}
+		}
+	}
+
+	private void writeMemberTakeHelper(StreamWriter writer, TypeDefine typeDefine)
+	{
+		void writeSlotPtrType(ExternAttribute? externAttr)
+		{
+			if (externAttr != null)
+			{
+				this.writeExtern(writer, externAttr);
+			}
+			else
+			{
+				this.writeTypeStart(writer, typeDefine);
+			}
+			writer.Write('*');
+		}
+
+		var externAttr = typeDefine.getAttribute<ExternAttribute>();
+
+		writer.Write("static ");
+		writeSlotPtrType(externAttr);
+		writer.Write(' ');
+		this.writePath(writer, typeDefine);
+		writer.Write("__take(");
+		writeSlotPtrType(externAttr);
+		writer.WriteLine("* slot) {");
+		
+		writeTabs(writer, 1);
+		writeSlotPtrType(externAttr);
+		writer.WriteLine(" value = *slot;");
+		
+		writeTabs(writer, 1);
+		writer.WriteLine("*slot = 0;");
+		
+		writeTabs(writer, 1);
+		writer.WriteLine("return value;");
+		
+		writer.WriteLine("}");
+	}
+
+	// ---
+
+	private void writeTypeDefineVars(StreamWriter writer, TypeDefine typeDef, CodeScope codeScope, int tabCount)
+	{
+		var baseTypeName = typeDef.getBaseTypeName();
+		var typeBaseDefine = typeDef.getBaseDefine();
+		if (codeScope.varDefines == null && typeBaseDefine == null)
+		{
+			throw new Compiler.Error($"Failed to write TypeDefine variables: No variables");
+		}
+
+		writer.Write(" {");
+
+		tabCount++;
+
+		// Write inline base struct as first member.
+		if (typeBaseDefine != null && baseTypeName != null)
+		{
+			writer.WriteLine();
+			writeTabs(writer, tabCount);
+			this.writeTypeName(writer, baseTypeName, DefineContext.Generic);
+			writer.Write(' ');
+			writer.Write(baseName);
+			writer.Write(';');
+		}
+
+		// Write members of type.
+		if (codeScope.varDefines != null)
+		{
+			foreach (var varDefine in codeScope.varDefines)
+			{
+				if (varDefine.meToken == null) continue;
+				this.writeTypeDefineMemberVar(writer, varDefine, tabCount);
+			}
+		}
+
+		writer.WriteLine();
+		writer.WriteLine("};");
+	}
+
+	private void writeTypeDefineMemberVar(StreamWriter writer, VarDefine varDefine, int tabCount)
+	{
+		writer.WriteLine();
+		writeTabs(writer, tabCount);
+		this.writeNode(writer, varDefine, DefineContext.Member, tabCount);
+		writer.Write(';');
+	}
+
+	private void writeTypeDefineGlobalVars(StreamWriter writer, CodeScope codeScope, int tabCount)
+	{
+		if (codeScope.varDefines == null) return;
+
+		foreach (var varDefine in codeScope.varDefines)
+		{
+			if (varDefine.meToken != null) continue;
+			if (varDefine.isDef()) continue;
+
+			writer.WriteLine();
+			this.writeNode(writer, varDefine, DefineContext.Member, tabCount);
+			writer.Write(';');
+		}
+	}
+}

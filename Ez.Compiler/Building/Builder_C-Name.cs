@@ -1,0 +1,106 @@
+﻿namespace Ez;
+
+using System.IO;
+
+public partial class Builder_C
+{
+	public override void writeName(StreamWriter writer, Name name)
+	{
+		this.writeNameImpl(writer, name, false); // TODO: Looks like this is the only place this is called. Merge into here.
+	}
+
+	private void writeNameImpl(StreamWriter writer, Name name, bool nameOnly)
+	{
+		if (name.define == null)
+		{
+			throw new Compiler.Error($"Name's define is null: {name.token.toError()}");
+		}
+
+		if (name.isMe)
+		{
+			if (this.iteratorExpansion is { } expansion && name.define == expansion.function.ownDefine)
+			{
+				writer.Write($"ez_iter_{expansion.id}_me");
+				return;
+			}
+			writer.Write(this.inlineInitializer ? "(*me)" : "me");
+			return;
+		}
+
+		if (!nameOnly)
+		{
+			var externAttr = name.define.getAttribute<ExternAttribute>();
+			if (externAttr != null)
+			{
+				this.writeExtern(writer, externAttr);
+				return;
+			}
+		}
+
+		if (name.define is VarDefine nameVarDefine)
+		{
+			if (nameVarDefine.isDef())
+			{
+				if (nameVarDefine.assignment != null)
+				{
+					this.writeNode(writer, nameVarDefine.assignment.node, DefineContext.Function);
+				}
+				else
+				{
+					throw new Compiler.Error($"Def constant has no assignment or extern: {name.token.toError()}");
+				}
+			}
+			else if (!nameVarDefine.isGlobal())
+			{
+				this.writeLocalName(writer, nameVarDefine);
+			}
+			else
+			{
+				this.writePath(writer, nameVarDefine);
+			}
+		}
+		else if (name.define is ParamDefine nameParamDefine)
+		{
+			this.writeIteratorPrefix(writer, nameParamDefine);
+			writer.Write('_');
+			this.writeToken(writer, name.define.nameToken);
+		}
+		else if (name.define is EnumValueDefine enumValueDef)
+		{
+			this.writePath(writer, enumValueDef);
+		}
+		else if (name.define is FuncDefine nameFuncDefine)
+		{
+			this.writePath(writer, nameFuncDefine);
+		}
+		else if (name.define is KeyDefine nameKeyDefine && nameKeyDefine.meToken == null)
+		{
+			if (!nameOnly && name.define is TypeDefine nameTypeDef)
+			{
+				this.writeTypeStart(writer, nameTypeDef);
+			}
+			else
+			{
+				this.writePath(writer, nameKeyDefine);
+			}
+		}
+		else
+		{
+			//writer.Write('_');
+			//this.writeToken(writer, name.define.nameToken);
+			throw new Compiler.Error($"Name's define is unknown: {name.token.toError()}");
+		}
+	}
+
+	private void writeLocalName(StreamWriter writer, VarDefine local)
+	{
+		this.writeIteratorPrefix(writer, local);
+
+		// An exit can clean up both a local and an outer binding it shadows.
+		//if (local.hasScopeExitCleanup) writer.Write($"ez_local_{local.nameToken.last}_");
+		//else writer.Write('_');
+		writer.Write('_');
+
+		this.writeToken(writer, local.nameToken);
+	}
+}

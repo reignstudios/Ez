@@ -1,0 +1,14 @@
+func doubled(value Int) Int { return value * 2 }
+
+iter doubledValues() Int
+{
+	yield doubled(3)
+	yield doubled(4)
+}
+
+func main()
+{
+	var sum = 0
+	for value = doubledValues() { sum = sum + value }
+	if sum != 14 { C.Lib.exit(1) }
+}
