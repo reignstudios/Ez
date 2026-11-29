@@ -257,6 +257,11 @@ public class BinaryOperator : Operator
 		{
 			if (this.token.kind == Token.Kind.EqualOperator)
 			{
+				if (this.token.line >= 0 && isConstTarget(this.nodeA))
+				{
+					throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}");
+				}
+
 				if (this.nodeA.findTail<Name>()?.define is DataDefine targetData)
 				{
 					CopyAction.validateOwningTarget(this.nodeB, targetData.getEffectiveKeyKind());
@@ -278,6 +283,14 @@ public class BinaryOperator : Operator
 
 			// TODO: Check for condition operators (<, >, <=, >=, !=, ==) and assignment operator (=) are matching types.
 		}
+	}
+
+	private static bool isConstTarget(Node node)
+	{
+		node = TakeAction.unwrapParentheses(node);
+		if (node.getTypeName()?.isConst() == true) return true;
+		if (node is DotOperator dot) return isConstTarget(dot.nodeA);
+		return false;
 	}
 
 	public override TypeName? getTypeName()

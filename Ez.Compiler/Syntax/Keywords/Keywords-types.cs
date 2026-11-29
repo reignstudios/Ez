@@ -113,7 +113,7 @@ public class TypeDefine : KeyDefine
 			{
 				if (name.genericArgs[i].typeNode is not TypeName paramTypeName ||
 					paramTypeName.genericArgs != null ||
-					paramTypeName.typeMarks != null)
+					paramTypeName.hasDecorations())
 				{
 					throw new Compiler.Error($"Invalid generic parameter on type definition: {this.nameToken.toError()}");
 				}
@@ -258,7 +258,7 @@ public class TypeDefine : KeyDefine
 		
 		destroyFuncDefine = this.injectDestructor(codeDef, _destroy_NameToken);
 		
-		var pointerMarks = new TypeMarks(null, [new TypeMark(Token.MultiplyOperator, null)]);
+		Token[] pointerMarks = [Token.MultiplyOperator];
 		
 		Node makeRootType() => new DotOperator(
 			Token.DotOperator,
@@ -995,7 +995,7 @@ public class TypeDefine : KeyDefine
 		var sizeTypeNameToken = Compiler.ezType_Int!.nameToken;
 
 		// Inject `global` ECS backing arrays (`entityArray` and `entityCount`).
-		var ptrMarks = new TypeMarks(null, [new TypeMark(Token.MultiplyOperator, null)]);
+		Token[] ptrMarks = [Token.MultiplyOperator];
 		var entityArrayVar = codeDef.injectVarDefine(entityArray_NameToken, this.nameToken, ptrMarks, this.ownModule, this, true);
 		entityArrayVar.isCompilerGenerated = true;
 		var entityCountVar = codeDef.injectVarDefine(entityCount_NameToken, sizeTypeNameToken, null, this.ownModule, this, true);

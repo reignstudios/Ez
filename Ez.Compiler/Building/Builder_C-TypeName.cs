@@ -1,16 +1,24 @@
 ﻿namespace Ez;
 
 using System.IO;
+using System.Reflection;
 
 public partial class Builder_C
 {
 	public override void writeTypeName(StreamWriter writer, TypeName typeName, DefineContext context)
 	{
 		var resolvedTypeName = this.resolveActiveTypeName(typeName)!;
+		
+		if (context != DefineContext.Generic && resolvedTypeName.isConst())
+		{
+			writer.Write("const ");
+		}
+
 		if (context != DefineContext.Generic && resolvedTypeName.isUnowned())
 		{
 			writer.Write("struct ");
 			writer.Write(EzWeak_Type);
+			this.writeTypePointers(writer, resolvedTypeName);
 			return;
 		}
 
@@ -48,24 +56,71 @@ public partial class Builder_C
 
 		if (context != DefineContext.Generic)
 		{
-			if (typeDefine.isPointer(context)) writer.Write('*');
-
-			var typeMarks = resolvedTypeName.typeMarks;
-			if (typeMarks != null && typeMarks.marks != null)
+			if (typeDefine.isPointer(context))
 			{
-				foreach (var typeMark in typeMarks.marks)
-				{
-					if (typeMark.pointerToken != null) writer.Write('*');
-				}
+				writeConstPointer(writer, typeName);
 			}
+
+			this.writeTypePointers(writer, resolvedTypeName);
 		}
 	}
 
 	// ---
 
-	private void writeMangledTypePath(StreamWriter writer, TypeName typeName)
+	private void writeConstPointer(StreamWriter writer, TypeName typeName)
+	{
+		if (typeName.isConst())
+		{
+			writer.Write("* const ");
+		}
+		else
+		{
+			writer.Write("*");
+		}
+	}
+
+	private void writeTypePointers(StreamWriter writer, TypeName typeName)
+	{
+		if (typeName.pointerTokens == null) return;
+
+		foreach (var pointer in typeName.pointerTokens)
+		{
+			writeConstPointer(writer, typeName);
+		}
+	}
+
+	// ---
+
+	private void writeMangledTypePath(StreamWriter writer, TypeName typeName, bool includeDecorations = true)
 	{
 		var resolved = this.resolveActiveTypeName(typeName)!;
+
+		if (includeDecorations)
+		{
+			if (resolved.isConst())
+			{
+				writer.Write("qconst_");
+			}
+
+			switch (resolved.markToken?.kind)
+			{
+				case Token.Kind.QuestionMark: writer.Write("qoptional_"); break;
+				case Token.Kind.ExclamationMark: writer.Write("qweak_"); break;
+			}
+			
+			if (resolved.pointerTokens != null)
+			{
+				foreach (var pointer in resolved.pointerTokens)
+				{
+					switch (pointer.kind)
+					{
+						case Token.Kind.MultiplyOperator: writer.Write("qptr_"); break;
+						case Token.Kind.ArrayPtr: writer.Write("qarray_"); break;
+					}
+				}
+			}
+		}
+
 		var typeDef = resolved.getTypeDefine();
 		if (typeDef == null) throw new Compiler.Error($"Failed to resolve TypeDefine for mangled path: {typeName.token.toError()}");
 
@@ -89,9 +144,9 @@ public partial class Builder_C
 
 	// ---
 
-	private bool isScopeExitObject(TypeName type)
+	private bool isScopeExitObject(TypeName typeName)
 	{
-		var typeDef = this.resolveActiveTypeName(type)?.getTypeDefine();
+		var typeDef = this.resolveActiveTypeName(typeName)?.getTypeDefine();
 		return (typeDef?.getTypeDefine() ?? typeDef)?.isOwningHeapType() == true;
 	}
 
@@ -104,64 +159,6 @@ public partial class Builder_C
 
 	private TypeName? resolveActiveTypeName(TypeName? typeName)
 	{
-		if (typeName == null) return null;
-
-		if (this.activeGenericTypeDefine != null && this.activeGenerics != null)
-		{
-			if (typeName.define is GenericDefine genDef &&
-				genDef.ownDefine == this.activeGenericTypeDefine &&
-				genDef.index < this.activeGenerics.typeNames.Length)
-			{
-				var argTypeName = this.activeGenerics.typeNames[genDef.index];
-				if (typeName.typeMarks == null) return argTypeName;
-
-				var combinedMarks = TypeName.combineTypeMarks(argTypeName.typeMarks, typeName.typeMarks);
-				return new TypeName(argTypeName.token, argTypeName.genericArgs, combinedMarks)
-				{
-					define = argTypeName.define,
-					typeDefine = argTypeName.typeDefine
-				};
-			}
-
-			if (typeName.genericArgs != null)
-			{
-				var changed = false;
-				var newArgs = new Generic[typeName.genericArgs.Length];
-
-				for (int i = 0; i < typeName.genericArgs.Length; ++i)
-				{
-					var origArgName = typeName.genericArgs[i].typeName;
-					var subArgName = this.resolveActiveTypeName(origArgName);
-					if (subArgName != null && subArgName != origArgName)
-					{
-						changed = true;
-						newArgs[i] = new Generic(subArgName) { typeName = subArgName };
-					}
-					else
-					{
-						newArgs[i] = typeName.genericArgs[i];
-					}
-				}
-
-				if (changed)
-				{
-					var substituted = new TypeName(typeName.token, newArgs, typeName.typeMarks)
-					{
-						define = typeName.define,
-						typeDefine = typeName.typeDefine
-					};
-
-					var actualTypeDef = substituted.getTypeDefine();
-					if (actualTypeDef != null && substituted.hasConcreteGenericArgs())
-					{
-						actualTypeDef.findOrAddGenerics(substituted);
-					}
-
-					return substituted;
-				}
-			}
-		}
-
-		return typeName;
+		return typeName?.substituteGenerics(this.activeGenericTypeDefine, this.activeGenerics);
 	}
 }

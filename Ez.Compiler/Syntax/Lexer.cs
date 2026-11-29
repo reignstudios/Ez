@@ -29,6 +29,8 @@ public static class Lexer
 	public const string unionKeyword = "union";
 	public const string enumKeyword = "enum";
 
+	public const string constKeyword = "const";
+
 	// Def Keywords
 	public const string useKeyword = "use";
 	public const string defKeyword = "def";

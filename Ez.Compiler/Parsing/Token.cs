@@ -52,6 +52,7 @@ public struct Token
 		//FiniKeyword,
 		FuncKeyword,
 		IterKeyword,
+		ConstKeyword,
 
 		//AsKeyword,
 		//OfKeyword,
@@ -237,6 +238,8 @@ public struct Token
 	private static readonly Source source_UnionKeyword = new Source(Lexer.unionKeyword);
 	private static readonly Source source_EnumKeyword = new Source(Lexer.enumKeyword);
 
+	private static readonly Source source_ConstKeyword = new Source(Lexer.constKeyword);
+
 	// Def Keywords
 	private static readonly Source source_UseKeyword = new Source(Lexer.useKeyword);
 	private static readonly Source source_DefKeyword = new Source(Lexer.defKeyword);
@@ -379,6 +382,8 @@ public struct Token
 
 	public static Token UnionKeyword => new Token(source_UnionKeyword) { kind = Kind.UnionKeyword, last = source_UnionKeyword.text.Length, line = noLine };
 	public static Token EnumKeyword => new Token(source_EnumKeyword) { kind = Kind.EnumKeyword, last = source_EnumKeyword.text.Length, line = noLine };
+
+	public static Token ConstKeyword => new Token(source_ConstKeyword) { kind = Kind.ConstKeyword, last = source_ConstKeyword.text.Length, line = noLine };
 
 	// Def Keywords
 	public static Token UseKeyword => new Token(source_UseKeyword) { kind = Kind.UseKeyword, last = source_UseKeyword.text.Length, line = noLine };

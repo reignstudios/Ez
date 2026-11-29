@@ -18,7 +18,7 @@ public partial class Builder_C
 			throw new Compiler.Error($"TakeAction's node has no TypeName: {takeAction.keyToken.toError()}");
 		}
 
-		this.writeMangledTypePath(writer, resolvedTypeName);
+		this.writeMangledTypePath(writer, resolvedTypeName, includeDecorations: false);
 		writer.Write("__take(&");
 		this.writeNode(writer, takeAction.node, DefineContext.Function);
 		writer.Write(')');

@@ -269,3 +269,9 @@
 ## Inline iterators
 
 `iter name(parameters) Type { ... }` defines an iterator with a required yield type. Member iterators use `iter me.name(...) Type`. The only invocation form is `for name = iterator(...) { ... }`; the name is scoped to the loop body. The receiver and arguments are evaluated once. Each `yield expression` evaluates its expression, binds the result, and runs the loop body before resuming the iterator. Bare `return` ends the iterator; `break` in the consuming loop ends that loop. The C backend expands the iterator at the call site. Recursive expansion is unsupported.
+
+## Type name qualifiers and marks
+
+A type name may start with `const`, followed by the name and any generic arguments, then at most one `?` or `!`, then zero or more pointer suffixes (`*` or `[]`). Pointer suffixes can be mixed. A `?` or `!` after a pointer suffix is a syntax error.
+
+`const T`, `const T*`, and `const T**` are valid for all types, including value types. `const` prevents rebinding and mutation through the qualified binding at every pointer depth. The `?` and `!` marks require a heap type (`memory`, `object`, or `entity`), even when combined with `const` or followed by pointer suffixes.

@@ -357,7 +357,7 @@ public class AllAction : KeyAction
 			}
 		}
 
-		var ptrTypeMarks = new TypeMarks(null, [new TypeMark(Token.MultiplyOperator, null)]);
+		Token[] ptrTypeMarks = [Token.MultiplyOperator];
 
 		// Inject generated "all type" into module.
 		// TODO: Inject into `Ez` module instead.

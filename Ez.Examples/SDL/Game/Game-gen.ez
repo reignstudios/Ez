@@ -1,3 +1,7 @@
+# --------------------------------------- #
+# --- MOCKUP OF EDITOR GENERATED FILE --- #
+# --------------------------------------- #
+
 func setup_generated()
 {
 	BasicShapes.setup()

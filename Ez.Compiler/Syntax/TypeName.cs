@@ -2,30 +2,6 @@
 
 // ---
 
-public class TypeMarks
-{
-	public Token? optionToken;
-	public TypeMark[]? marks;
-
-	public TypeMarks(Token? optionToken, TypeMark[]? marks)
-	{
-		this.optionToken = optionToken;
-		this.marks = marks;
-	}
-}
-
-public struct TypeMark
-{
-	public Token? pointerToken;
-	public Token? optionToken;
-
-	public TypeMark(Token? pointerToken, Token? optionToken)
-	{
-		this.pointerToken = pointerToken;
-		this.optionToken = optionToken;
-	}
-}
-
 // ---
 
 public class Generic
@@ -56,13 +32,17 @@ public class Generic
 public class TypeName : Name
 {
 	public Generic[]? genericArgs;
-	public TypeMarks? typeMarks;
+	public Token[]? qualifierTokens;
+	public Token? markToken;
+	public Token[]? pointerTokens;
 	public TypeDefine? typeDefine;
 	public UsedGenerics? usedGenerics;
 
-	public TypeName(Token token, Generic[]? genericArgs, TypeMarks? typeMarks) : base(token)
+	public TypeName(Token token, Generic[]? genericArgs, Token[]? pointerTokens, Token? markToken = null, Token[]? qualifierTokens = null) : base(token)
 	{
-		this.typeMarks = typeMarks;
+		this.pointerTokens = pointerTokens;
+		this.markToken = markToken;
+		this.qualifierTokens = qualifierTokens;
 		this.genericArgs = genericArgs;
 	}
 
@@ -117,16 +97,15 @@ public class TypeName : Name
 
 	internal void validateTypeMarks()
 	{
-		if (!this.isUnowned()) return;
+		if (this.markToken == null) return;
 
 		var actualTypeDef = this.getTypeDefine();
 		if (actualTypeDef == null || actualTypeDef is GenericDefine) return;
 
 		actualTypeDef = actualTypeDef.getTypeDefine() ?? actualTypeDef;
-		if (this.hasPointerMarks() ||
-			(actualTypeDef.keyToken.kind != Token.Kind.ObjectKeyword && actualTypeDef.keyToken.kind != Token.Kind.EntityKeyword))
+		if (actualTypeDef.keyToken.kind is not (Token.Kind.ObjectKeyword or Token.Kind.EntityKeyword or Token.Kind.MemoryKeyword))
 		{
-			throw new Compiler.Error($"Weak `!` binding is only valid on `object` and `entity` types: {this.token.toError()}");
+			throw new Compiler.Error($"Type marks `?` and `!` require a heap type: {this.markToken.Value.toError()}");
 		}
 	}
 
@@ -167,32 +146,29 @@ public class TypeName : Name
 	public TypeName substituteGenerics(TypeName? contextTypeName)
 	{
 		if (contextTypeName == null || contextTypeName.genericArgs == null) return this;
+		return this.substituteGenerics(contextTypeName.getTypeDefine(), contextTypeName.usedGenerics, contextTypeName);
+	}
+
+	internal TypeName substituteGenerics(TypeDefine? owner, UsedGenerics? bindings, TypeName? contextTypeName = null)
+	{
+		if (owner == null) return this;
 
 		if (this.define is GenericDefine genDef)
 		{
+			if (genDef.ownDefine != owner) return this;
 			TypeName? argTypeName = null;
-			if (contextTypeName.usedGenerics != null && genDef.index < contextTypeName.usedGenerics.typeNames.Length)
+			if (bindings != null && genDef.index < bindings.typeNames.Length)
 			{
-				argTypeName = contextTypeName.usedGenerics.typeNames[genDef.index];
+				argTypeName = bindings.typeNames[genDef.index];
 			}
-			else if (genDef.index < contextTypeName.genericArgs.Length)
+			else if (contextTypeName?.genericArgs is Generic[] arguments && genDef.index < arguments.Length)
 			{
-				argTypeName = contextTypeName.genericArgs[genDef.index].typeName;
+				argTypeName = arguments[genDef.index].typeName;
 			}
 
 			if (argTypeName != null)
 			{
-				if (this.typeMarks == null) return argTypeName;
-
-				var combinedMarks = combineTypeMarks(argTypeName.typeMarks, this.typeMarks);
-				var combinedTypeName = new TypeName(argTypeName.token, argTypeName.genericArgs, combinedMarks)
-				{
-					define = argTypeName.define,
-					typeDefine = argTypeName.typeDefine,
-					usedGenerics = argTypeName.usedGenerics
-				};
-				combinedTypeName.validateTypeMarks();
-				return combinedTypeName;
+				return this.applyDecorations(argTypeName);
 			}
 
 			return this;
@@ -202,15 +178,16 @@ public class TypeName : Name
 		{
 			// Fast-path: when substituting a type's own self TypeName (e.g. `init` returning `Box<T>`)
 			// with a concrete context TypeName of the same type (`Box<Int>`) and no extra marks, reuse `contextTypeName` directly!
-			if (this.typeMarks == null &&
-				contextTypeName.typeMarks == null &&
+			if (contextTypeName?.genericArgs != null && !this.hasDecorations() &&
+				!contextTypeName.hasDecorations() &&
 				this.getTypeDefine() == contextTypeName.getTypeDefine() &&
 				this.genericArgs.Length == contextTypeName.genericArgs.Length)
 			{
 				var isDirectIdentityMap = true;
 				for (int i = 0; i < this.genericArgs.Length; ++i)
 				{
-					if (this.genericArgs[i].typeName?.define is not GenericDefine gd || gd.index != i)
+					if (this.genericArgs[i].typeName is not TypeName argument || argument.hasDecorations() ||
+						argument.define is not GenericDefine gd || gd.ownDefine != owner || gd.index != i)
 					{
 						isDirectIdentityMap = false;
 						break;
@@ -219,27 +196,22 @@ public class TypeName : Name
 				if (isDirectIdentityMap) return contextTypeName;
 			}
 
-			var changed = false;
-			var newArgs = new Generic[this.genericArgs.Length];
+			Generic[]? newArgs = null;
 
 			for (int i = 0; i < this.genericArgs.Length; ++i)
 			{
 				var origArgName = this.genericArgs[i].typeName;
-				var subArgName = origArgName?.substituteGenerics(contextTypeName);
+				var subArgName = origArgName?.substituteGenerics(owner, bindings, contextTypeName);
 				if (subArgName != null && subArgName != origArgName)
 				{
-					changed = true;
+					newArgs ??= (Generic[])this.genericArgs.Clone();
 					newArgs[i] = new Generic(subArgName) { typeName = subArgName };
-				}
-				else
-				{
-					newArgs[i] = this.genericArgs[i];
 				}
 			}
 
-			if (changed)
+			if (newArgs != null)
 			{
-				var substituted = new TypeName(this.token, newArgs, this.typeMarks)
+				var substituted = new TypeName(this.token, newArgs, this.pointerTokens, this.markToken, this.qualifierTokens)
 				{
 					define = this.define,
 					typeDefine = this.typeDefine
@@ -258,30 +230,26 @@ public class TypeName : Name
 		return this;
 	}
 
-	internal static TypeMarks? combineTypeMarks(TypeMarks? innerMarks, TypeMarks? outerMarks)
+	internal bool hasDecorations() => this.markToken != null || this.pointerTokens != null || this.qualifierTokens != null;
+	internal bool isConst() => this.qualifierTokens != null;
+
+	internal TypeName applyDecorations(TypeName argument)
 	{
-		if (innerMarks == null) return outerMarks;
-		if (outerMarks == null) return innerMarks;
-
-		var optionToken = outerMarks.optionToken ?? innerMarks.optionToken;
-		var marks = innerMarks.marks;
-
-		if (outerMarks.marks != null)
+		if (!this.hasDecorations()) return argument;
+		if (this.markToken is Token outer && argument.markToken is Token inner && outer.kind != inner.kind)
+			throw new Compiler.Error($"Conflicting type marks in generic substitution: {outer.toError()}");
+		var pointers = argument.pointerTokens ?? this.pointerTokens;
+		if (argument.pointerTokens != null && this.pointerTokens != null)
+			pointers = [.. argument.pointerTokens, .. this.pointerTokens];
+		var result = new TypeName(argument.token, argument.genericArgs, pointers,
+			this.markToken ?? argument.markToken, this.qualifierTokens ?? argument.qualifierTokens)
 		{
-			if (marks == null)
-			{
-				marks = outerMarks.marks;
-			}
-			else
-			{
-				foreach (var m in outerMarks.marks)
-				{
-					marks = marks.Add(m);
-				}
-			}
-		}
-
-		return new TypeMarks(optionToken, marks);
+			define = argument.define,
+			typeDefine = argument.typeDefine,
+			usedGenerics = argument.usedGenerics
+		};
+		result.validateTypeMarks();
+		return result;
 	}
 
 	public override TypeName? getTypeName()
@@ -302,37 +270,37 @@ public class TypeName : Name
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
 		var defaultCount = (this.typeDefine != null && this.typeDefine.isPointer(context)) ? 1 : 0;
-		var typeMarksCount = (this.typeMarks != null && this.typeMarks.marks != null) ? this.typeMarks.marks.Length : 0;
+		var typeMarksCount = this.pointerTokens?.Length ?? 0;
 		return depth + defaultCount + typeMarksCount;
 	}
 
 	public bool isOptional()
 	{
-		return (this.typeMarks != null);
+		return this.hasQuestionMark();
 	}
 
 	public bool hasQuestionMark()
 	{
-		return (this.typeMarks != null && this.typeMarks.optionToken?.kind == Token.Kind.QuestionMark);
+		return this.markToken?.kind == Token.Kind.QuestionMark;
 	}
 
 	public bool hasPointerMarks()
 	{
-		return (this.typeMarks != null && this.typeMarks.marks != null && this.typeMarks.marks.Length > 0);
+		return this.pointerTokens != null;
 	}
 
 	public bool isPointerWhenMember()
 	{
 		if (this.typeDefine == null) throw new Compiler.Error($"TypeName's TypeDefine is null: {this.token.toText()}");
 		if (this.typeDefine.isPointerWhenMember()) return true;
-		return this.isOptional();
+		return this.hasPointerMarks() || this.markToken != null;
 	}
 
 	public bool isPointerWhenPassed()
 	{
 		if (this.typeDefine == null) throw new Compiler.Error($"TypeName's TypeDefine is null: {this.token.toText()}");
 		if (this.typeDefine.isPointerWhenPassed()) return true;
-		return this.isOptional();
+		return this.hasPointerMarks() || this.markToken != null;
 	}
 
 	public bool isEnum()
@@ -343,22 +311,18 @@ public class TypeName : Name
 	public bool isTextual()
 	{
 		if (this.typeDefine == Compiler.ezType_Text) return true;
-		if (this.typeDefine == Compiler.cType_Char && this.typeMarks != null) return true;
+		if (this.typeDefine == Compiler.cType_Char && this.hasPointerMarks()) return true;
 		return false;
 	}
 
 	public bool isNilable()
 	{
 		if (this.typeDefine == Compiler.cType_Void) return true; // NOTE: `nil` literal sets TypeDefine as `void`.. might want to make a special `Nil` type for this in the future.
-		return this.isOptional();
+		return this.hasPointerMarks() || this.markToken != null;
 	}
 
 	public bool isUnowned()
 	{
-		if (this.typeMarks == null) return false;
-		if (this.typeMarks.optionToken == null) return false;
-
-		var optionToken = (Token)this.typeMarks.optionToken;
-		return (optionToken.kind == Token.Kind.ExclamationMark);
+		return this.markToken?.kind == Token.Kind.ExclamationMark;
 	}
 }

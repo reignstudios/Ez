@@ -62,7 +62,9 @@ public partial class Builder_C
 			var nodeBTypeDef = nodeBTypeName?.getTypeDefine();
 			var nodeAPointerDepth = this.getResolvedPointerDepth(oper.nodeA, context) - (nodeAIsIndirectRef ? 1 : 0);
 			var nodeBPointerDepth = this.getResolvedPointerDepth(oper.nodeB, context) - (nodeBIsIndirectRef ? 1 : 0);
-			var isRawPointerComparison = isCompareOp && nodeATypeName?.hasPointerMarks() == true && nodeBTypeName?.hasPointerMarks() == true &&
+			var isRawPointerComparison = isCompareOp &&
+				((nodeATypeName?.hasPointerMarks() == true && (nodeBTypeName?.hasPointerMarks() == true || isNil(oper.nodeB))) ||
+				 (nodeBTypeName?.hasPointerMarks() == true && isNil(oper.nodeA))) &&
 				TakeAction.unwrapParentheses(oper.nodeA) is not Bracket && TakeAction.unwrapParentheses(oper.nodeB) is not Bracket;
 
 			if (isRawPointerComparison || !isCompareOp || nodeBTypeDef == null || context == DefineContext.Generic || !this.writeUpcastNode(writer, oper.nodeA, nodeBTypeDef, nodeBPointerDepth))

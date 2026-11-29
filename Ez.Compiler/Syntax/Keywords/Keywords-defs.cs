@@ -67,6 +67,14 @@ public class UsedGenerics
 	public static bool typeNamesMatch(TypeName a, TypeName b)
 	{
 		if (a == b) return true;
+		if (a.markToken?.kind != b.markToken?.kind || a.isConst() != b.isConst()) return false;
+		
+		int pointerCount = a.pointerTokens?.Length ?? 0;
+		if (pointerCount != (b.pointerTokens?.Length ?? 0)) return false;
+		for (int i = 0; i < pointerCount; ++i)
+		{
+			if (a.pointerTokens![i].kind != b.pointerTokens![i].kind) return false;
+		}
 
 		var aDef = a.getTypeDefine();
 		var bDef = b.getTypeDefine();

@@ -109,7 +109,7 @@ aspect StatsAspect
 	var me.badge Tag
 }
 
-entity UnitEntity
+entity CopyUnitEntity
 {
 	var me.id Int
 	var me.stats StatsAspect
@@ -288,7 +288,7 @@ func main()
 	free replacedLate
 
 	# 8. `entity` deep `copy` (including owned `aspect` fields and nested owned `object`s)
-	ref u1 = UnitEntity(1, 100, 55)
+	ref u1 = CopyUnitEntity(1, 100, 55)
 	ref u2 = copy u1
 	u2.id = 2
 	u2.stats.hp = 200

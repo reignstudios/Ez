@@ -447,6 +447,7 @@ public struct Parser
 
 		else if (this.token.isText(Lexer.initKeyword)) this.token.kind = Token.Kind.InitKeyword;
 		else if (this.token.isText(Lexer.funcKeyword)) this.token.kind = Token.Kind.FuncKeyword;
+		else if (this.token.isText(Lexer.constKeyword)) this.token.kind = Token.Kind.ConstKeyword;
 		else if (this.token.isText(Lexer.iterKeyword)) this.token.kind = Token.Kind.IterKeyword;
 
 		//else if (this.token.isText(Lexer.asKeyword)) this.token.kind = Token.Kind.AsKeyword;
@@ -1261,17 +1262,32 @@ public struct Parser
 
 	private Node? tryParseTypeNode()
 	{
-		if (this.token.kind != Token.Kind.UpperCaseWord)
+		if (this.token.kind is not (Token.Kind.UpperCaseWord or Token.Kind.ConstKeyword))
 		{
 			return null;
 		}
 
-		//Node typeNode = this.parseTypeName();
-		Node typeNode = this.parseTypeName();
+		Token[]? qualifiers = null;
+		if (this.token.kind == Token.Kind.ConstKeyword)
+		{
+			qualifiers = [this.token];
+			this.readNextToken();
+			if (this.token.kind == Token.Kind.ConstKeyword)
+			{
+				throw new Compiler.Error($"Duplicate `const`: {this.token.toError()}");
+			}
+		}
 
+		Node typeNode = this.parseTypeName();
 		while (this.token.kind == Token.Kind.DotOperator)
 		{
 			typeNode = this.parseTypeDotOperator(typeNode);
+		}
+
+		if (qualifiers != null)
+		{
+			var typeName = typeNode.findTail<TypeName>();
+			typeName!.qualifierTokens = qualifiers;
 		}
 
 		return typeNode;
@@ -1288,22 +1304,15 @@ public struct Parser
 		this.readNextToken();
 
 		var genericArgs = this.tryParseGenericArgs();
-		var typeMarks = this.tryParseTypeMarks();
-
-		return new TypeName(nameToken, genericArgs, typeMarks);
-	}
-
-	private TypeMarks? tryParseTypeMarks()
-	{
-		var optionToken = this.tryParseTypeOptionToken();
-		var marks = this.tryParseTypeMarkList();
-
-		if (optionToken != null || marks != null)
+		var mark = this.tryParseTypeOptionToken();
+		var pointers = this.tryParsePointerTokens();
+		
+		if (this.token.kind is Token.Kind.QuestionMark or Token.Kind.ExclamationMark)
 		{
-			return new TypeMarks(optionToken, marks);
+			throw new Compiler.Error($"A type mark must appear once, before pointer marks: {this.token.toError()}");
 		}
 
-		return null;
+		return new TypeName(nameToken, genericArgs, pointers, mark);
 	}
 
 	private Token? tryParseTypeOptionToken()
@@ -1320,22 +1329,19 @@ public struct Parser
 		return null;
 	}
 
-	private TypeMark[]? tryParseTypeMarkList()
+	private Token[]? tryParsePointerTokens()
 	{
-		TypeMark[]? typeMarks = null;
+		Token[]? pointers = null;
 
 		while (this.token.kind is Token.Kind.MultiplyOperator or Token.Kind.ArrayPtr)
 		{
 			var pointerToken = this.token;
 			this.readNextToken();
 
-			var optionToken = this.tryParseTypeOptionToken();
-			var typeMark = new TypeMark(pointerToken, optionToken);
-
-			typeMarks = (typeMarks == null) ? [typeMark] : typeMarks.Add(typeMark);
+			pointers = pointers == null ? [pointerToken] : pointers.Add(pointerToken);
 		}
 
-		return typeMarks;
+		return pointers;
 	}
 
 	//private TypeName parseTypeName()

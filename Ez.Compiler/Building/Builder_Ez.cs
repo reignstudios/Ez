@@ -268,6 +268,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 	public override void writeTypeName(StreamWriter writer, TypeName typeName, DefineContext context)
 	{
+		if (typeName.isConst()) writer.Write("const ");
 		this.writeName(writer, typeName);
 
 		if (typeName.genericArgs != null)
@@ -282,15 +283,11 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 			writer.Write('>');
 		}
 
-		//if (typeName.typeMarkToken != null)
-		//{
-		//	switch (typeName.typeMarkToken?.kind)
-		//	{
-		//		case Token.Kind.MultiplyOperator: writer.Write("*"); break;
-		//		case Token.Kind.QuestionMark: writer.Write("?"); break;
-		//		case Token.Kind.ExclamationMark: writer.Write("!"); break;
-		//	}
-		//}
+		if (typeName.markToken is Token mark) writer.Write(mark.toText());
+		if (typeName.pointerTokens != null)
+		{
+			foreach (var pointer in typeName.pointerTokens) writer.Write(pointer.toText());
+		}
 	}
 
 	public override void writeCall(StreamWriter writer, Call call, DefineContext context)

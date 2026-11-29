@@ -1,0 +1,11 @@
+func check(value const Int, first const Int*, second const Int**)
+{
+	if value != 7 { C.Lib.exit(1) }
+	if first != nil { C.Lib.exit(2) }
+	if second != nil { C.Lib.exit(3) }
+}
+
+func main()
+{
+	check(7, nil, nil)
+}

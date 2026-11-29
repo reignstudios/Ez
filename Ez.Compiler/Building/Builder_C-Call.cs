@@ -108,7 +108,7 @@ public partial class Builder_C
 				var parameter = funcDef.parameters[i];
 				var paramTypeName = this.resolveActiveTypeName(parameter.getTypeName()?.substituteGenerics(callGenericContext));
 
-				if (paramTypeName!.define == Compiler.cType_Void && paramTypeName!.typeMarks == null)
+				if (paramTypeName!.define == Compiler.cType_Void && !paramTypeName.hasPointerMarks())
 				{
 					// Special exception for C `Void` parameters WITHOUT `*` marks to map to C macros.
 					if (argument.isTypeName())
