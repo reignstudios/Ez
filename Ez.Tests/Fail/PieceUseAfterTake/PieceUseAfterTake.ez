@@ -1,0 +1,14 @@
+piece LocalPiece
+{
+	var me.count Int
+	init() { me.count = 1 }
+}
+
+func consume(in p LocalPiece) { free p }
+
+func main()
+{
+	out source = LocalPiece()
+	consume(take source)
+	var count = source.count
+}

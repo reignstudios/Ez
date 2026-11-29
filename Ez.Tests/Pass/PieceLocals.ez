@@ -1,0 +1,36 @@
+object PieceItem { init() { } }
+object ScopedPieceItem { init() { } }
+
+piece LocalPiece
+{
+	var me.item PieceItem
+	var me.count Int
+	var me.scoped ScopedPieceItem?
+	init()
+	{
+		me.item = PieceItem()
+		me.count = 1
+		me.scoped = nil
+	}
+}
+
+func bump(p LocalPiece) { p.count = p.count + 1 }
+func forward(in p LocalPiece) out LocalPiece { return take p }
+
+func main()
+{
+	out source = LocalPiece()
+	bump(source)
+	out moved = forward(take source)
+	if moved.count != 2 { C.Lib.exit(1) }
+	free moved
+	free {
+		var local = LocalPiece()
+		local.scoped = ScopedPieceItem()
+		ref view = local
+		bump(view)
+		if local.count != 2 { C.Lib.exit(2) }
+	}
+	var recycled = ScopedPieceItem()
+	if recycled.genID != 1 { C.Lib.exit(3) }
+}

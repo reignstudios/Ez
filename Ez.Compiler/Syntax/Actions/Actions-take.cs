@@ -295,7 +295,7 @@ public class TakeAction : KeyAction
 						type.getTypeDefine() is TypeDefine typeDef)
 					{
 						var actualType = typeDef.getTypeDefine() ?? typeDef;
-						if (!local.isCompilerGenerated && (actualType is GenericDefine || ((actualType.isOwningHeapType() || actualType.keyToken.kind == Token.Kind.TupleKeyword) && !actualType.hasAttribute<ExternAttribute>())))
+						if (!local.isCompilerGenerated && (actualType is GenericDefine || (actualType.isOwningModifierAllowed() && !actualType.hasAttribute<ExternAttribute>())))
 						{
 							local.hasScopeExitCleanup = true;
 							frees.Add(local);
@@ -685,8 +685,10 @@ public class TakeAction : KeyAction
 						lhsName is not TypeName &&
 						isTakeTrackedBinding(lhsName.define, out var lhsTrackedDef))
 					{
-						if (tupleType(lhsTrackedDef) != null && !invalidated.isHandled(lhsTrackedDef))
-							throw new Compiler.Error($"Take or free tuple `{lhsName.token.toText()}` before replacing it: {binOp.token.toError()}");
+						var lhsType = lhsTrackedDef.getTypeName()?.getTypeDefine();
+						lhsType = lhsType?.getTypeDefine() ?? lhsType;
+						if (lhsType?.isOwningInlineType() == true && !invalidated.isHandled(lhsTrackedDef))
+							throw new Compiler.Error($"Take or free `{lhsName.token.toText()}` before replacing it: {binOp.token.toError()}");
 						invalidated.Remove(lhsTrackedDef);
 						foreach (var member in tupleOutFields(lhsTrackedDef)) invalidated.Remove((lhsTrackedDef, member));
 					}

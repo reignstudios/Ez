@@ -393,9 +393,9 @@ public class VarDefine : DataDefine
 		{
 			if (this.isLocal())
 			{
-				if (!this.isRef())
+				if (!this.isRef() && actualTypeDef.hasAspectMembers())
 				{
-					throw new Compiler.Error($"`piece` types on the stack can only be borrowed via `ref`: {this.nameToken.toError()}");
+					throw new Compiler.Error($"`piece` types containing `aspect` fields can only be borrowed on the stack: {this.nameToken.toError()}");
 				}
 			}
 			else if (this.isMember())

@@ -1,12 +1,8 @@
-piece SubPiece
+object Item { init() { } }
+
+piece InvalidPiece
 {
-	var me.x Int
+	out me.item Item
 }
 
-func bad(in p SubPiece)
-{
-}
-
-func main()
-{
-}
+func main() { }

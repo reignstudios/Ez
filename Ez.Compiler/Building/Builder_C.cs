@@ -2025,12 +2025,12 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			var type = this.resolveActiveTypeName(local.getTypeName())!;
 			var typeDef = type.getTypeDefine()!;
 			var actualType = typeDef.getTypeDefine() ?? typeDef;
-			var tuple = actualType.keyToken.kind == Token.Kind.TupleKeyword;
-			if ((!tuple && !actualType.isOwningHeapType()) || actualType.hasAttribute<ExternAttribute>() || actualType.freeFuncDefine is not FuncDefine destructor)
+			var inline = actualType.isOwningInlineType();
+			if (!actualType.isOwningModifierAllowed() || actualType.hasAttribute<ExternAttribute>() || actualType.freeFuncDefine is not FuncDefine destructor)
 				continue;
 			writer.WriteLine();
 			writeTabs(writer, tabCount);
-			if (!tuple)
+			if (!inline)
 			{
 				writer.Write("if (");
 				this.writeLocalName(writer, local);
@@ -2038,7 +2038,7 @@ public class Builder_C : Builder // TODO: Inherit from `StreamWriter` and `IBuil
 			}
 			this.writeSpecializedFuncName(writer, destructor, type);
 			writer.Write('(');
-			if (tuple) writer.Write('&');
+			if (inline) writer.Write('&');
 			this.writeLocalName(writer, local);
 			writer.Write(");");
 		}

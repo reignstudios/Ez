@@ -77,7 +77,7 @@ internal sealed class FreeScopeAnalysis(FreeScope rootScope)
 		foreach (var local in (frees ?? []).Take(count))
 		{
 			var type = local.getTypeName()?.substituteGenerics(context);
-			if (actualType(type) is { } owner && (owner.isOwningHeapType() || owner.keyToken.kind == Token.Kind.TupleKeyword))
+			if (actualType(type) is { } owner && owner.isOwningModifierAllowed())
 				walkFunction(owner.freeFuncDefine, type, null);
 		}
 	}

@@ -48,6 +48,7 @@ public class TypeDefine : KeyDefine
 		scope.varDefines?.LastOrDefault(member => member.meToken != null) is { flexibleArrayToken: not null } tail ? tail : null;
 	internal bool isMemory() => this.keyToken.kind == Token.Kind.MemoryKeyword;
 	internal bool isOwningHeapType() => this.keyToken.kind is Token.Kind.ObjectKeyword or Token.Kind.MemoryKeyword;
+	internal bool isOwningInlineType() => this.keyToken.kind is Token.Kind.PieceKeyword or Token.Kind.TupleKeyword;
 	internal TypeDefine? heapHeader() => this.keyToken.kind switch
 	{
 		Token.Kind.MemoryKeyword => Compiler.ezType_Memory,
@@ -243,7 +244,7 @@ public class TypeDefine : KeyDefine
 	{
 		return this.isOwningHeapType() ||
 			this.keyToken.kind == Token.Kind.EntityKeyword ||
-			this.keyToken.kind == Token.Kind.TupleKeyword;
+			this.isOwningInlineType();
 	}
 
 	private void injectFreeFuncDefs()
@@ -1061,8 +1062,7 @@ public class TypeDefine : KeyDefine
 	public bool isAspect() { return (this.keyToken.kind == Token.Kind.AspectKeyword); }
 	public bool isOwningModifierAllowed()
 	{
-		return this.isOwningHeapType() ||
-			this.keyToken.kind == Token.Kind.TupleKeyword;
+		return this.isOwningHeapType() || this.isOwningInlineType();
 	}
 
 	internal Node[] buildEntityRegistrationNodes(Token instanceNameToken)

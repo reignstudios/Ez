@@ -82,14 +82,14 @@
 
 ### `piece`
 - **Model intent**: Inline substructure of another type which can be passed arround effeciently via zero-overhead references (`ref`).
-- **Memory storage**: inline (field **only**)
-- **Memory management**: Automatically destructued (`_free`) along with the type which owns it.
-- **Parameter type**: reference (`ref` default, `in`/`out` **banned**)
+- **Memory storage**: inline (local or field)
+- **Memory management**: Automatically destructed (`_free`) with the enclosing owner or at the owning local `var`'s scope exit. Local `out` bindings must be explicitly taken or freed.
+- **Parameter type**: reference (`ref` default, `in`/`out` allowed)
 - **Allowed members**: `init`, `func`, `def`, `var`
 - **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`, `aspect` (**only** when `piece` used within `entity`)
 - **Additional rules**:
-	- Can **not** have copies on stack.
-	- Can **only** have borrow (`ref`) on stack.
+	- Constructors produce an inline value whose owned fields transfer to the destination. `take` transfers ownership from an `out` local or `in` parameter and invalidates that binding.
+	- Fields cannot use `ref`, `in`, or `out` bindings. Pieces containing aspects remain tied to entity storage and may only be borrowed on the stack.
 
 ### `tuple`
 - **Model intent**: Stack-only transient type used to transfer ownership, references, and data as a unit.
