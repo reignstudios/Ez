@@ -10,9 +10,9 @@
 #	var me.rotation Num
 #	var me.distance Num
 	
-#	init(context Context, fov Num)
+#	init(App.context Context, fov Num)
 #	{
-#		me(context, fov)
+#		me(App.context, fov)
 		
 #		me.height = 0.5
 #		me.rotation = 1
@@ -25,7 +25,7 @@ var fov_changed = false
 
 func setup()
 {
-	camera = Camera3D(context, fov) # <----------------------- BUG: Forward declaration needed [2]
+	camera = Camera3D(App.context, fov) # <----------------------- BUG: Forward declaration needed [2]
 }
 
 # ---
@@ -80,31 +80,31 @@ var height Num = 0.5
 var rotation Num = 1
 var distance Num = 3
 
-func update(deltaTime Num)
+func update(delta Time)
 {
 	# Rotation/Distance Controls.
-	var damp Num = SDL.maxf(0.0, 1.0 - (2.0 * deltaTime))
-	var delta Num = speed * deltaTime
+	var damp Num = SDL.maxf(0.0, 1.0 - (2.0 * delta))
+	var accel Num = speed * delta
 	
 	hrz_vel = hrz_vel * damp
 	rot_vel = rot_vel * damp
 	dis_vel = dis_vel * damp
 	fov_vel = fov_vel * damp
 	
-	if is_w_pressed { hrz_vel = hrz_vel + delta }
-	if is_s_pressed { hrz_vel = hrz_vel - delta }
-	if is_a_pressed { rot_vel = rot_vel + delta }
-	if is_d_pressed { rot_vel = rot_vel - delta }
+	if is_w_pressed { hrz_vel = hrz_vel + accel }
+	if is_s_pressed { hrz_vel = hrz_vel - accel }
+	if is_a_pressed { rot_vel = rot_vel + accel }
+	if is_d_pressed { rot_vel = rot_vel - accel }
 	
-	if is_r_pressed { dis_vel = dis_vel - delta }
-	if is_f_pressed { dis_vel = dis_vel + delta }
+	if is_r_pressed { dis_vel = dis_vel - accel }
+	if is_f_pressed { dis_vel = dis_vel + accel }
 	
 	if is_q_pressed {
-		fov_vel = fov_vel - delta
+		fov_vel = fov_vel - accel
 		fov_changed = true
 	}
 	if is_e_pressed {
-		fov_vel = fov_vel + delta
+		fov_vel = fov_vel + accel
 		fov_changed = true
 	}
 	
@@ -116,7 +116,7 @@ func update(deltaTime Num)
 	#if fov_changed and camera != nil {
 	#	fov_changed = false
 	#	fov = SDL.clampf(fov + fov_vel, 0.25, 0.85)
-	#	camera.perspective(context.getViewSize(), fov)
+	#	camera.perspective(App.context.getViewSize(), fov)
 	#}
 }
 

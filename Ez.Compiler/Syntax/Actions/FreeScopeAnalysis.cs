@@ -1,7 +1,7 @@
 namespace Ez;
 
-using System.Collections.Generic;
 using System.Linq;
+using System.Collections.Generic;
 
 internal sealed class FreeScopeAnalysis(FreeScope rootScope)
 {
@@ -17,18 +17,29 @@ internal sealed class FreeScopeAnalysis(FreeScope rootScope)
 			{
 				var analysis = new FreeScopeAnalysis(scope);
 				analysis.walkScope(scope.definition, context);
+
 				var types = analysis.lostTypes.Values.ToArray();
 				foreach (var type in types)
 				{
-					var owner = actualType(type);
-					if (owner?.destroyFuncDefine is not { } destroy || scope.ownModule is not { } module) continue;
+					var owner = findActualType(type);
+					if (owner?.killFuncDefine is not { } killFunc || scope.ownModule is not { } module) continue;
+					
 					var usedType = module.addUsedTypeDefine(owner);
-					if (type.hasConcreteGenericArgs()) usedType?.findOrAddGenerics(type);
-					module.addUsedFuncDefine(destroy);
-					if (destroy.ownModule != module) destroy.isUsedByOtherModules = true;
+					if (type.hasConcreteGenericArgs())
+					{
+						usedType?.findOrAddGenerics(type);
+					}
+					
+					module.addUsedFuncDefine(killFunc);
+					if (killFunc.ownModule != module)
+					{
+						killFunc.isUsedByOtherModules = true;
+					}
 				}
+				
 				return types;
 			}
+
 			if (scope.ownDefine?.ownDefine is TypeDefine genericOwner && genericOwner.isGeneric())
 			{
 				foreach (var specialization in genericOwner.usedGenerics ?? [])
@@ -38,33 +49,49 @@ internal sealed class FreeScopeAnalysis(FreeScope rootScope)
 					scope.specializedLostTypes.Add(specialization, collect(context));
 				}
 			}
-			else scope.lostTypes = collect(null);
+			else
+			{
+				scope.lostTypes = collect(null);
+			}
 		}
 	}
 
-	private static TypeDefine? actualType(TypeName? type) => type?.getTypeDefine()?.getTypeDefine() ?? type?.getTypeDefine();
-
-	private static string typeKey(TypeName? type)
+	private static TypeDefine? findActualType(TypeName? typeDef)
 	{
-		if (type == null) return "";
-		var definition = actualType(type);
-		var name = definition is GenericDefine generic ? $"#{generic.index}" :
-			$"{definition?.ownModule?.textPath()}.{definition?.nameToken.toText() ?? type.token.toText()}";
-		return type.genericArgs == null ? name : name + "<" + string.Join(",", type.genericArgs.Select(arg => typeKey(arg.typeName))) + ">";
+		return typeDef?
+			.getTypeDefine()?
+			.getTypeDefine() ??
+				typeDef?.getTypeDefine();
+	}
+
+	private static string newTypeKeyText(TypeName? typeDef)
+	{
+		if (typeDef == null) return "";
+
+		var actualDef = findActualType(typeDef);
+		var name = actualDef is GenericDefine genericDef ?
+			$"#{genericDef.index}" :
+			$"{actualDef?.ownModule?.textPath()}.{actualDef?.nameToken.toText() ?? typeDef.token.toText()}";
+		
+		return (typeDef.genericArgs == null) ?
+			name :
+			name + "<" + string.Join(",", typeDef.genericArgs.Select(arg => newTypeKeyText(arg.typeName))) + ">";
 	}
 
 	private void walkFunction(FuncDefine? function, TypeName? receiver, TypeName? context)
 	{
 		if (function == null) return;
+
 		var type = receiver?.substituteGenerics(context);
 		if (function.ownDefine is TypeDefine owner && function == owner.freeFuncDefine && owner.lostRoot != null)
 		{
 			type ??= owner.makeSelfTypeName();
-			lostTypes.TryAdd(typeKey(type), type);
-			// Its member drops run from _destroy after the depth is zero.
+			lostTypes.TryAdd(newTypeKeyText(type), type);
+			// Its member drops run from _kill after the depth is zero.
 			return;
 		}
-		if (function.definition is CodeScope body && visited.Add((function, typeKey(type))))
+
+		if (function.definition is CodeScope body && visited.Add((function, newTypeKeyText(type))))
 		{
 			++callDepth;
 			walkScope(body, type);
@@ -77,22 +104,31 @@ internal sealed class FreeScopeAnalysis(FreeScope rootScope)
 		foreach (var local in (frees ?? []).Take(count))
 		{
 			var type = local.getTypeName()?.substituteGenerics(context);
-			if (actualType(type) is { } owner && owner.isOwningModifierAllowed())
+			if (findActualType(type) is { } owner && owner.isOwningModifierAllowed())
+			{
 				walkFunction(owner.freeFuncDefine, type, null);
+			}
 		}
 	}
 
 	private void walkScope(CodeScope scope, TypeName? context)
 	{
-		foreach (var node in scope.nodes) walk(node, context);
+		foreach (var node in scope.nodes)
+		{
+			walk(node, context);
+		}
 		walkFrees(scope.scopeExitFrees, context);
 	}
 
 	private int countBeforeExit(List<(int, FreeScope)> exits)
 	{
 		if (callDepth != 0) return int.MaxValue;
+
 		foreach (var (count, scope) in exits)
+		{
 			if (scope == rootScope) return count;
+		}
+		
 		return int.MaxValue;
 	}
 
@@ -100,16 +136,56 @@ internal sealed class FreeScopeAnalysis(FreeScope rootScope)
 	{
 		switch (node)
 		{
-			case BranchAction branch: walk(branch.condition, context); walkScope(branch.definition, context); break;
-			case ForAction loop: walk(loop.condition, context); walkScope(loop.definition, context); break;
-			case AllAction all: walkScope(all.definition, context); break;
-			case VarDefine variable: walk(variable.assignment?.node, context); break;
-			case ReturnAction ret: walk(ret.result, context); walkFrees(ret.scopeExitFrees, context, countBeforeExit(ret.freeScopeExits)); break;
-			case BreakAction brk: walkFrees(brk.scopeExitFrees, context, countBeforeExit(brk.freeScopeExits)); break;
-			case FreeAction free: walk(free.call, context); break;
-			case CopyAction copy: if (copy.call != null) walk(copy.call, context); else walk(copy.node, context); break;
-			case TakeAction take: walk(take.node, context); break;
-			case Parentheses paren: walk(paren.node, context); break;
+			case BranchAction branch:
+				walk(branch.condition, context);
+				walkScope(branch.definition, context);
+				break;
+			case ForAction loop:
+				walk(loop.condition, context);
+				walkScope(loop.definition, context);
+				break;
+			case AllAction all:
+				walkScope(all.definition, context);
+				break;
+			
+			case VarDefine variable:
+				walk(variable.assignment?.node, context);
+				break;
+			
+			case ReturnAction ret:
+				walk(ret.result, context);
+				walkFrees(ret.scopeExitFrees, context, countBeforeExit(ret.freeScopeExits));
+				break;
+
+			case BreakAction brk:
+				walkFrees(brk.scopeExitFrees, context, countBeforeExit(brk.freeScopeExits));
+				break;
+			
+			case FreeAction free:
+				walk(free.call, context);
+				break;
+			case TakeAction take:
+				walk(take.node, context);
+				break;
+			case CopyAction copy:
+				if (copy.call != null)
+					walk(copy.call, context);
+				else
+					walk(copy.node, context);
+				break;
+			
+			case Parentheses paren:
+				walk(paren.node, context);
+				break;
+			case Bracket bracket:
+				walk(bracket.node, context);
+				if (bracket.arguments != null)
+					foreach (var arg in bracket.arguments)
+						walk(arg, context);
+				if (bracket is Call call)
+					walkFunction(call.funcDefine, call.getGenericContextTypeName() ?? (call.node as DotOperator)?.nodeA.getTypeName(), context);
+				break;
+			
 			case UnaryOperator unary:
 				walk(unary.node, context);
 				walkFunction(unary.funcDefine, unary.node.getTypeName(), context);
@@ -118,12 +194,8 @@ internal sealed class FreeScopeAnalysis(FreeScope rootScope)
 				walk(binary.nodeA, context); walk(binary.nodeB, context);
 				walkFunction(binary.funcDefine, binary.nodeA.getTypeName(), context);
 				break;
-			case DotOperator dot: walk(dot.nodeA, context); break;
-			case Bracket bracket:
-				walk(bracket.node, context);
-				foreach (var arg in bracket.arguments ?? []) walk(arg, context);
-				if (bracket is Call call)
-					walkFunction(call.funcDefine, call.getGenericContextTypeName() ?? (call.node as DotOperator)?.nodeA.getTypeName(), context);
+			case DotOperator dot:
+				walk(dot.nodeA, context);
 				break;
 		}
 	}

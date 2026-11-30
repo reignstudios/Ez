@@ -1,6 +1,6 @@
-﻿using System.Linq;
+﻿namespace Ez;
 
-namespace Ez;
+using System.Linq;
 
 public class GenericDefine : TypeDefine
 {
@@ -39,23 +39,12 @@ public class TypeDefine : KeyDefine
 
 	public bool isNumeric;
 
+	internal FuncDefine? copyFuncDefine;
 	internal FuncDefine? freeFuncDefine;
-	internal FuncDefine? destroyFuncDefine;
+	internal FuncDefine? killFuncDefine;
 	internal VarDefine? lostRoot;
 	private VarDefine? deadRoot;
-	internal FuncDefine? copyFuncDefine;
-	internal VarDefine? flexibleTail => this.isMemory() && this.definition is CodeScope scope &&
-		scope.varDefines?.LastOrDefault(member => member.meToken != null) is { flexibleArrayToken: not null } tail ? tail : null;
-	internal bool isMemory() => this.keyToken.kind == Token.Kind.MemoryKeyword;
-	internal bool isOwningHeapType() => this.keyToken.kind is Token.Kind.ObjectKeyword or Token.Kind.MemoryKeyword;
-	internal bool isOwningInlineType() => this.keyToken.kind is Token.Kind.PieceKeyword or Token.Kind.TupleKeyword;
-	internal TypeDefine? heapHeader() => this.keyToken.kind switch
-	{
-		Token.Kind.MemoryKeyword => Compiler.ezType_Memory,
-		Token.Kind.ObjectKeyword => Compiler.ezType_Object,
-		Token.Kind.EntityKeyword => Compiler.ezType_Entity,
-		_ => null
-	};
+	
 	internal bool usesMemberTake;
 	internal CopyAction[]? genericCopyActions;
 	internal TakeAction[]? genericTakeActions;
@@ -64,14 +53,37 @@ public class TypeDefine : KeyDefine
 	private bool isVerifiedAcyclic;
 	//internal FuncDefine? dropFuncDefine;
 
+	internal bool isMemory() => this.keyToken.kind == Token.Kind.MemoryKeyword;
+	internal bool isOwningHeapType() => this.keyToken.kind is Token.Kind.ObjectKeyword or Token.Kind.MemoryKeyword;
+	internal bool isOwningInlineType() => this.keyToken.kind is Token.Kind.PieceKeyword or Token.Kind.TupleKeyword;
+
+	internal VarDefine? getFlexibleVarDefine()
+	{
+		return (this.isMemory() &&
+			this.definition is CodeScope scope &&
+			scope.varDefines?.LastOrDefault(member => member.meToken != null) is { flexibleArrayToken: not null } tail
+		) ? tail : null;
+	}
+	
+	internal TypeDefine? getHeapHeaderDefine()
+	{
+		switch (this.keyToken.kind)
+		{
+			case Token.Kind.MemoryKeyword: return Compiler.ezType_Memory;
+			case Token.Kind.ObjectKeyword: return Compiler.ezType_Object;
+			case Token.Kind.EntityKeyword: return Compiler.ezType_Entity;
+		};
+		return null;
+	}
+
 	internal static readonly Token _dead_NameToken = Token.Name("_dead");
 	internal static readonly Token _lost_NameToken = Token.Name("_lost");
 
-	internal static readonly Token _copy_NameToken = Token.Name("_copy");
-	internal static readonly Token _clone_NameToken = Token.Name("_clone");
 	internal static readonly Token _drop_NameToken = Token.Name("_drop");
 	internal static readonly Token _free_NameToken = Token.Name("_free");
-	internal static readonly Token _destroy_NameToken = Token.Name("_destroy");
+	internal static readonly Token _kill_NameToken = Token.Name("_kill");
+	internal static readonly Token _copy_NameToken = Token.Name("_copy");
+	internal static readonly Token _clone_NameToken = Token.Name("_clone");
 
 	internal static readonly string objectNext_Name = "next";
 	internal static readonly string objectGenID_Name = "genID";
@@ -202,7 +214,7 @@ public class TypeDefine : KeyDefine
 		}
 		else if (this.definition is CodeScope && !this.hasAttribute<ExternAttribute>())
 		{
-			var header = this.heapHeader();
+			var header = this.getHeapHeaderDefine();
 
 			if (header != null && header != this)
 			{
@@ -252,11 +264,15 @@ public class TypeDefine : KeyDefine
 		if (this.ownModule == null) return; // TODO: Throw error?
 		if (this.definition is not CodeScope codeDef) return; // TODO: Throw error?
 
-		freeFuncDefine = this.injectDestructor(codeDef, this.keyToken.kind == Token.Kind.TupleKeyword ? _destroy_NameToken : _free_NameToken);
+		var freeFuncToken =
+			(this.keyToken.kind == Token.Kind.TupleKeyword) ?
+				_kill_NameToken : _free_NameToken; // NOTE: Tuples only have kill.
+
+		freeFuncDefine = this.injectDestructor(codeDef, freeFuncToken);
 		
 		if (!this.isHeapType() || this.hasAttribute<ExternAttribute>()) return;
 		
-		destroyFuncDefine = this.injectDestructor(codeDef, _destroy_NameToken);
+		killFuncDefine = this.injectDestructor(codeDef, _kill_NameToken);
 		
 		Token[] pointerMarks = [Token.MultiplyOperator];
 		
@@ -300,9 +316,14 @@ public class TypeDefine : KeyDefine
 		if (this.definition is not CodeScope) return; // TODO: Throw error?
 
 		if (this.freeFuncDefine == null) return;
-		var destructor = this.destroyFuncDefine ?? this.freeFuncDefine;
+
+		var destructor = this.killFuncDefine ?? this.freeFuncDefine;
 		if (destructor.definition is not CodeScope funcCodeDef) return;
-		if (this.destroyFuncDefine != null) this.injectFreeDispatch();
+
+		if (this.killFuncDefine != null)
+		{
+			this.injectFreeDispatch();
+		}
 
 		// Walk this type and any base types (plus inline `piece` and `aspect` members) to add destructor calls for each owned heap member.
 		this.injectFreeMemberCalls(funcCodeDef, this, new Name(Token.MeKeyword));
@@ -315,7 +336,7 @@ public class TypeDefine : KeyDefine
 			funcCodeDef.addNode(assign(heapMember(Token.MeKeyword, objectNext_Name), this.deadRootName()));
 			funcCodeDef.addNode(assign(this.deadRootName(), new Name(Token.MeKeyword)));
 		}
-		else if (this.isMemory() && this.destroyFuncDefine != null)
+		else if (this.isMemory() && this.killFuncDefine != null)
 		{
 			var pointer = new Call(
 				new DotOperator(
@@ -443,7 +464,7 @@ public class TypeDefine : KeyDefine
 				new DotOperator(
 					Token.DotOperator,
 					new Name(Token.MeKeyword),
-					new Name(this.destroyFuncDefine!.nameToken) { define = this.destroyFuncDefine }
+					new Name(this.killFuncDefine!.nameToken) { define = this.killFuncDefine }
 				),
 				Token.OpenParameter,
 				Token.CloseParameter
@@ -494,11 +515,11 @@ public class TypeDefine : KeyDefine
 					if (actualVarTypeDef.isHeapType() && !actualVarTypeDef.hasAttribute<ExternAttribute>())
 					{
 						// Ez: `<rootExpr>.member._free()`
-						var memberFreeCall = new Call(
+						var memberKillCall = new Call(
 							new DotOperator(
 								Token.DotOperator,
 								memberExpr,
-								new Name(_free_NameToken)
+								new Name(_kill_NameToken)
 							),
 							Token.OpenParameter,
 							Token.CloseParameter
@@ -507,14 +528,14 @@ public class TypeDefine : KeyDefine
 						if (!varDef.isOptional())
 						{
 							// Ez: `<memberFreeCall>`
-							funcCodeDef.addNode(memberFreeCall);
+							funcCodeDef.addNode(memberKillCall);
 						}
 						else
 						{
 							// Ez: `if <rootExpr>.member != nil { <memberFreeCall> }`
 							var memberFreeIfAction = new IfAction(
 								this.ownModule,
-								this.destroyFuncDefine ?? this.freeFuncDefine,
+								this.killFuncDefine ?? this.freeFuncDefine,
 								funcCodeDef,
 								Token.IfKeyword,
 								new BinaryOperator(
@@ -529,7 +550,7 @@ public class TypeDefine : KeyDefine
 								new LocalScope() {
 									openToken = Token.OpenBrace,
 									closeToken = Token.CloseBrace,
-									nodes = new Node[] { memberFreeCall }
+									nodes = new Node[] { memberKillCall }
 								}
 							);
 
@@ -917,7 +938,7 @@ public class TypeDefine : KeyDefine
 		TypeDefine? currentType = ownerType;
 		while (currentType != null)
 		{
-			if (currentType == currentType.heapHeader()) break;
+			if (currentType == currentType.getHeapHeaderDefine()) break;
 			if (currentType.definition is CodeScope currentCodeDef && currentCodeDef.varDefines != null)
 			{
 				foreach (var varDef in currentCodeDef.varDefines)
@@ -1456,29 +1477,16 @@ public class TypeDefine : KeyDefine
 
 	public bool isPointerWhenMember()
 	{
-		switch (this.keyToken.kind)
-		{
-			case Token.Kind.AspectKeyword:
-			case Token.Kind.ObjectKeyword:
-			case Token.Kind.MemoryKeyword:
-			case Token.Kind.EntityKeyword: return true;
-		}
-
-		return false;
+		// Aspects use existing owner-provided storage when accessed through a binding.
+		return this.isStoreHeap() || this.keyToken.kind == Token.Kind.AspectKeyword;
 	}
+
+	internal bool isStoreHeap() => this.keyToken.kind is Token.Kind.ObjectKeyword or Token.Kind.EntityKeyword or Token.Kind.MemoryKeyword;
+
+	internal bool isStoreInline() => this.keyToken.kind is Token.Kind.EnumKeyword or Token.Kind.UnionKeyword or Token.Kind.StructKeyword or Token.Kind.PieceKeyword or Token.Kind.AspectKeyword or Token.Kind.TupleKeyword;
 
 	public bool isPointerWhenPassed()
 	{
-		switch (this.keyToken.kind)
-		{
-			case Token.Kind.AspectKeyword:
-			case Token.Kind.ObjectKeyword:
-			case Token.Kind.MemoryKeyword:
-			case Token.Kind.EntityKeyword:
-			case Token.Kind.PieceKeyword:
-			case Token.Kind.TupleKeyword: return true;
-		}
-
-		return false;
+		return this.isPointerWhenMember() || this.keyToken.kind is Token.Kind.PieceKeyword or Token.Kind.TupleKeyword;
 	}
 }

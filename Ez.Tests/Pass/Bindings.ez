@@ -1,3 +1,11 @@
+enum Color { red green blue }
+
+union Stuff
+{
+	var me.int Int
+	var me.val Number
+}
+
 struct Point
 {
 	var me.x Int
@@ -70,8 +78,33 @@ func healAspect(h Health, amount Int) ref Health
 	return h
 }
 
+func maybeBumpPoint(ref pt Point?, dx Int)
+{
+	if pt == nil { return }
+	pt.x = pt.x + dx
+}
+
+func checkOptionalObject(item NodeItem?)
+{
+	ref local NodeItem? = nil
+	if local != nil { C.Lib.exit(16) }
+	if item != nil { C.Lib.exit(17) }
+}
+
 func main()
 {
+	# ref on enum
+	var color = Color.green
+	ref coRef1 Color = color
+	ref coRef2 Color? = color
+	ref coRef3 = color
+
+	# ref on union
+	var stuff Stuff
+	ref stRef1 Stuff = stuff
+	ref stRef2 Stuff? = stuff
+	ref stRef3 = stuff
+
 	# ref on primitive and struct
 	var count = 10
 	ref countRef = count
@@ -100,6 +133,9 @@ func main()
 
 	# ref and weak (!) on entity + aspect
 	ref u1 = UnitEntity(7, 50)
+	ref hlRef1 Health = u1.health
+	ref hlRef2 Health? = hlRef1
+	ref hlRef3 = hlRef1
 	ref u2 = UnitEntity(9, 80)
 	u1.target = u2
 	var weakUnit UnitEntity! = u1
@@ -129,6 +165,25 @@ func main()
 		totalHp = totalHp + h.hp
 	}
 	if totalHp != 155 { C.Lib.exit(10) }
+
+	ref optPtNone Point? = nil
+	if optPtNone != nil { C.Lib.exit(11) }
+	maybeBumpPoint(nil, 10)
+	maybeBumpPoint(optPtNone, 10)
+	ref optPtSome Point? = pt
+	if optPtSome == nil { C.Lib.exit(13) }
+	maybeBumpPoint(optPtSome, 5)
+	if pt.x != 27 { C.Lib.exit(15) }
+	checkOptionalObject(nil)
+	var pointPtr Point* = nil
+	ref pointPtrRef Point* = pointPtr
+	ref optPointPtrRef Point?* = nil
+	ref optPointPtrPtrRef Point?** = nil
+	ref optPointArrayRef Point?[] = nil
+	var nodePtr NodeItem* = nil
+	ref optNodePtr NodeItem?* = nil
+	ref optNodePtrPtr NodeItem?** = nil
+	ref optNodeArray NodeItem?[] = nil
 
 	free first
 }

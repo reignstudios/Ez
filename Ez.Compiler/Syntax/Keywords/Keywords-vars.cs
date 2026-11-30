@@ -61,12 +61,13 @@ public abstract class DataDefine : NamedDefine
 	public bool isIndirectRef(TypeName? resolvedTypeName = null)
 	{
 		var checkTypeName = resolvedTypeName ?? this.typeName;
-		if (checkTypeName == null || checkTypeName.hasPointerMarks()) return false;
+		if (checkTypeName == null) return false;
 
 		var checkTypeDef = checkTypeName.getTypeDefine() ?? this.typeDefine;
 		if (checkTypeDef != null && checkTypeDef.isPointerWhenMember()) return false;
 
 		if (this.isRef()) return true;
+		if (checkTypeName.hasPointerMarks()) return false;
 
 		// Default (unmarked) parameters of pass-by-reference value-layout types (`piece`, `tuple`)
 		// are passed as non-owning borrows (`ref`) per SPEC.md.
@@ -146,14 +147,10 @@ public abstract class DataDefine : NamedDefine
 	{
 		if (!resolvedTypeName.hasQuestionMark()) return;
 
-		if (resolvedTypeName.hasPointerMarks())
+		if (actualTypeDef.isStoreInline() &&
+			(!this.isRef() || (this is not ParamDefine && (this is not VarDefine local || local.isMember()))))
 		{
-			throw new Compiler.Error($"Optional `?` mark cannot be combined with raw pointer `*`: {errorToken.toError()}");
-		}
-
-		if (!actualTypeDef.isPointerWhenPassed() && !this.isRef())
-		{
-			throw new Compiler.Error($"Value type cannot be marked optional `?` without `ref`: {resolvedTypeName.token.toError()}");
+			throw new Compiler.Error($"Optional inline types require a `ref` local or parameter: {resolvedTypeName.token.toError()}");
 		}
 	}
 
@@ -298,12 +295,16 @@ public class VarDefine : DataDefine
 
 	private void validatePlacement()
 	{
-		if (this.flexibleArrayToken is { } arrayToken &&
-			(this.keyToken.kind != Token.Kind.VarKeyword || this.meToken == null || this.assignment != null || this.typeNode == null ||
-			 this.ownDefine is not TypeDefine owner || owner.flexibleTail != this))
-		{
-			throw new Compiler.Error($"A flexible array must be the final, uninitialized `var` field of a `memory` type: {arrayToken.toError()}");
-		}
+		if (this.flexibleArrayToken is { } arrayToken && (
+			this.keyToken.kind != Token.Kind.VarKeyword ||
+			this.meToken == null ||
+			this.assignment != null ||
+			this.typeNode == null ||
+			this.ownDefine is not TypeDefine owner ||
+				owner.getFlexibleVarDefine() != this
+			)
+		) throw new Compiler.Error($"A flexible array must be the final, uninitialized `var` field of a `memory` type: {arrayToken.toError()}");
+
 		if (this.isDef())
 		{
 			if (this.meToken != null)

@@ -37,10 +37,10 @@ func setup()
 	}
 }
 
-func update(deltaTime Num)
+func update(delta Time)
 {
 	# Update waveform time.
-	waveTime += 2.0 * deltaTime
+	waveTime += 2.0 * delta
 	
 	# Update particle entities in a waveform.
 	all item ParticleID, place Place3D, scale Scale1D

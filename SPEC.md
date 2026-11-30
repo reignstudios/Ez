@@ -184,9 +184,9 @@
 	- `next`: A **Next Pointer** ("freelist") to the next `lost` or `dead` item.
 	- `genID` (`Object` and `Entity` only): A pointer-sized unsigned **Generation ID** (`UIntPtr`) used for weak (`!`) binding validity checks. A weak reference stores the target pointer and a snapshot of this generation. `x != nil` checks that the pointer is non-null and the generation still matches; `x == nil` is true for either a null or a stale weak reference.
 	- `index` (`Entity` only): The `UInt32` index in the concrete entity type's backing storage.
-- Drop points call the compiler-generated `_free`. If the shared `Ez._free_depth` is nonzero, `_free` links the instance into its type's lost list; otherwise it calls `_destroy` directly.
+- Drop points call the compiler-generated `_free`. If the shared `Ez._free_depth` is nonzero, `_free` links the instance into its type's lost list; otherwise it calls `_kill` directly.
 - `free { ... }` defers destruction until the outermost free scope exits. Local cleanup runs before the scope decrements the depth, including on `return` or a `break` that leaves the scope. At depth zero, the scope drains the lost lists for the types its body and reachable calls can drop.
-- `_destroy` releases owned members. For objects and entities it then increments `genID` and links the instance into the dead list. The generation change lets weak (`!`) bindings detect destruction.
+- `_kill` releases owned members. For objects and entities it then increments `genID` and links the instance into the dead list. The generation change lets weak (`!`) bindings detect destruction.
 - `memory` instances follow object ownership and use the same lost-list mechanism. They allocate with `malloc` and release their storage with `free` when destroyed. Their header contains only `next`, and they cannot be weakly referenced.
 - Heap allocation takes an instance from the type's dead list when available, preserving its generation. When the list is empty, allocation uses `malloc` and initializes `genID` to zero. Reused entities keep their existing backing-storage index.
 
@@ -274,4 +274,6 @@
 
 A type name may start with `const`, followed by the name and any generic arguments, then at most one `?` or `!`, then zero or more pointer suffixes (`*` or `[]`). Pointer suffixes can be mixed. A `?` or `!` after a pointer suffix is a syntax error.
 
-`const T`, `const T*`, and `const T**` are valid for all types, including value types. `const` prevents rebinding and mutation through the qualified binding at every pointer depth. The `?` and `!` marks require a heap type (`memory`, `object`, or `entity`), even when combined with `const` or followed by pointer suffixes.
+`const T`, `const T*`, and `const T**` are valid for all types, including value types. `const` prevents rebinding and mutation through the qualified binding at every pointer depth. The `!` mark requires a heap type (`memory`, `object`, or `entity`). The `?` mark also supports `ref` locals and parameters of inline-storage types (`enum`, `union`, `struct`, `piece`, `aspect`, and `tuple`): they may hold `nil` and must be checked before accessing members. Raw pointers (`T*`) are unsafe and may hold `nil` without `?`.
+
+`ref` applies to both inline-storage and heap types. An inline-storage `ref` introduces one reference level; a heap type name already implies one reference level, so `ref` does not add another. Each `*` or `[]` suffix adds one level independently of that reference and of the `?` mark. For an inline `T`, `var a T*` has depth one and `ref b T?*` has depth two. For a heap `U`, `var x U*` and `ref y U?*` both have depth two. Existing storage restrictions still apply: for example, an `aspect` local borrows existing aspect storage.

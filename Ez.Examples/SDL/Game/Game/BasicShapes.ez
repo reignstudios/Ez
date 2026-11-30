@@ -14,9 +14,9 @@ func setup()
 	quadPreset = MeshPreset3D(MeshPreset3D.Kind.quad)
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
 	
-	triMesh = MeshResource3D(context, triPreset)
-	quadMesh = MeshResource3D(context, quadPreset)
-	cubeMesh = MeshResource3D(context, cubePreset)
+	triMesh = MeshResource3D(App.context, triPreset)
+	quadMesh = MeshResource3D(App.context, quadPreset)
+	cubeMesh = MeshResource3D(App.context, cubePreset)
 }
 
 func cleanup()

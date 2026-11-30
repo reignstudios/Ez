@@ -34,11 +34,14 @@ public partial class Builder_C
 	{
 		writer.WriteLine();
 		writeTabs(writer, tabCount);
+
 		writer.Write("if (--"); // HACK: Decrement `free_depth` index here!
 		this.writePath(writer, Compiler.ezVar_freeDepth!);
 		writer.Write(" == 0) {");
 
-		var lostTypes = this.activeGenerics != null && scope.specializedLostTypes.TryGetValue(this.activeGenerics, out var specialized)
+		var lostTypes =
+			this.activeGenerics != null &&
+			scope.specializedLostTypes.TryGetValue(this.activeGenerics, out var specialized)
 			? specialized : scope.lostTypes;
 
 		foreach (var candidate in lostTypes)
@@ -47,7 +50,9 @@ public partial class Builder_C
 			var definition = type?.getTypeDefine();
 			var owner = definition?.getTypeDefine() ?? definition;
 
-			if (owner?.destroyFuncDefine is not { } destroy || owner.lostRoot is not { } root) continue;
+			if (owner?.killFuncDefine is not { } killFunc ||
+				owner.lostRoot is not { } root)
+				continue;
 
 			var previousType = this.activeGenericTypeDefine;
 			var previousGenerics = this.activeGenerics;
@@ -69,9 +74,9 @@ public partial class Builder_C
 
 			this.writePath(writer, root);
 			writer.Write(" = ((");
-			this.writeTypeStart(writer, owner.heapHeader()!);
+			this.writeTypeStart(writer, owner.getHeapHeaderDefine()!);
 			writer.Write(" *)ez_lost)->_next; ");
-			this.writeFuncName(writer, destroy);
+			this.writeFuncName(writer, killFunc);
 			writer.Write("(ez_lost); }");
 
 			this.activeGenericTypeDefine = previousType;
@@ -89,15 +94,23 @@ public partial class Builder_C
 		for (var i = 0; i <= (frees?.Length ?? 0); ++i)
 		{
 			while (exits != null && exitIndex < exits.Count && exits[exitIndex].Item1 == i)
+			{
 				this.writeFreeScopeExit(writer, exits[exitIndex++].Item2, tabCount);
+			}
+
 			if (frees == null || i == frees.Length) break;
+			
 			var local = frees[i];
 			var type = this.resolveActiveTypeName(local.getTypeName())!;
 			var typeDef = type.getTypeDefine()!;
 			var actualType = typeDef.getTypeDefine() ?? typeDef;
 			var inline = actualType.isOwningInlineType();
-			if (!actualType.isOwningModifierAllowed() || actualType.hasAttribute<ExternAttribute>() || actualType.freeFuncDefine is not FuncDefine destructor)
+			
+			if (!actualType.isOwningModifierAllowed() ||
+				actualType.hasAttribute<ExternAttribute>() ||
+				actualType.freeFuncDefine is not FuncDefine freeFunc)
 				continue;
+			
 			writer.WriteLine();
 			writeTabs(writer, tabCount);
 			if (!inline)
@@ -106,7 +119,7 @@ public partial class Builder_C
 				this.writeLocalName(writer, local);
 				writer.Write(" != 0) ");
 			}
-			this.writeSpecializedFuncName(writer, destructor, type);
+			this.writeSpecializedFuncName(writer, freeFunc, type);
 			writer.Write('(');
 			if (inline) writer.Write('&');
 			this.writeLocalName(writer, local);

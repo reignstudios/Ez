@@ -103,9 +103,10 @@ public class TypeName : Name
 		if (actualTypeDef == null || actualTypeDef is GenericDefine) return;
 
 		actualTypeDef = actualTypeDef.getTypeDefine() ?? actualTypeDef;
-		if (actualTypeDef.keyToken.kind is not (Token.Kind.ObjectKeyword or Token.Kind.EntityKeyword or Token.Kind.MemoryKeyword))
+		if (this.hasQuestionMark() && actualTypeDef.isStoreInline()) return;
+		if (!actualTypeDef.isStoreHeap())
 		{
-			throw new Compiler.Error($"Type marks `?` and `!` require a heap type: {this.markToken.Value.toError()}");
+			throw new Compiler.Error($"Type marks require a heap type, except `?` on a `ref` inline type: {this.markToken.Value.toError()}");
 		}
 	}
 

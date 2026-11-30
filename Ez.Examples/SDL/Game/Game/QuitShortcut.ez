@@ -1,5 +1,10 @@
+# ------------------------------------------------------------------------------------ #
+# --- EXAMPLE: A very simple ECS "System" which just handles pressing Esc to quit. --- #
+# ------------------------------------------------------------------------------------ #
+
 func keyPressed(key SDL.KeyboardEvent)
 {
-	# Capture input.
-	if key.scancode == SDL.scancode_escape { isRunning = false }
+	if key.scancode == SDL.scancode_escape {
+		App.quit()
+	}
 }

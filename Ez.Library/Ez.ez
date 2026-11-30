@@ -124,11 +124,32 @@ entity Entity
 
 # ---
 
+#piece Array<Item, def count Count>
+#{
+#	var me.items Item[]
+#	
+#	init()
+#	{
+#		var itemsSize C.Size = C.sizeof(Item) * count
+#		me.items = C.Lib.malloc(itemsSize)
+#		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
+#	}
+#	
+#	iter me.each() Item
+#	{
+#		var i Count = 0
+#		for i < count
+#		{
+#			yield me.items[i]
+#			i = i + 1
+#		}
+#	}
+#}
+
 piece Buffer<Item>
 {
 	var me.items Item[]
 	var me.count Count
-	#var me.items[] Item
 	
 	init(count Count)
 	{
@@ -138,26 +159,24 @@ piece Buffer<Item>
 		me.items = C.Lib.malloc(itemsSize)
 		me.count = count
 		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
-		#C.String.memset(me.items, 0, itemsSize) # Zero items memory.
+	}
+	
+	iter me.each() Item
+	{
+		var i Count = 0
+		for i < me.count
+		{
+			yield me.items[i]
+			i = i + 1
+		}
 	}
 }
 
 piece List<Item>
 {
-	iter me.each() Item
-	{
-		var index Count = 0
-		for index < me.count
-		{
-			yield me.items[index]
-			index = index + 1
-		}
-	}
-
 	var me.items Item[]
 	var me.count Count
 	var me.capacity Count
-	#var me.items[] Item
 	
 	init(count Count)
 	{
@@ -166,7 +185,7 @@ piece List<Item>
 		#me(dataSize + itemsSize)
 		me.items = C.Lib.malloc(itemsSize)
 		me.count = count
-		me.capacity = count
+		me.capacity = count # TODO: Make "nearest power-of-two"?
 		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
 		#C.String.memset(me.items, 0, itemsSize) # Zero items memory.
 	}
@@ -182,6 +201,16 @@ piece List<Item>
 		me.capacity = capacity
 		C.String.memset(me.items, 0, itemsSize) # Zero used items memory.
 		#C.String.memset(me.items, 0, countSize) # Zero used items memory.
+	}
+	
+	iter me.each() Item
+	{
+		var i Count = 0
+		for i < me.count
+		{
+			yield me.items[i]
+			i = i + 1
+		}
 	}
 }
 

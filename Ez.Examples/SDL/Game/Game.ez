@@ -2,96 +2,15 @@ use SDL3
 use Engine
 use Ez.Math
 
-def viewWidth Num = 1280.0
-def viewHeight Num = 720.0
-
-# ---
-
 var camera Camera3D!
-
-var context Context
-var solidPipe RenderPipe
-
-var prevTime Num
-
-var isRunning Bool# = false # <--------------------------- BUG: Assignment will fail due to it writing the assignment on `extern` variables in othe C files.
-
-func setup() Bool
-{
-	context = Context("SDL3 - Game")
-	if context.setup(viewWidth, viewHeight, SDL.window_resizable) != true {
-		SDL.log("Context setup failed")
-		return false
-	}
-	
-	solidPipe = RenderPipe(context, true, "../../../Ez.Projects/Rain", "PositionColorTransform.vert", "SolidColor.frag")
-	if solidPipe == nil {
-		SDL.log("RenderPipe setup failed")
-		return false
-	}
-	
-	setup_generated()
-	
-	isRunning = true
-	return true
-}
-
-func cleanup()
-{
-	cleanup_generated()
-	solidPipe.cleanup()
-	context.cleanup()
-}
-
-func runLoop()
-{
-	for isRunning {
-		# Handle events.
-		var event SDL.Event
-		for SDL.pollEvent(event) {
-			if event.type == SDL.EventType.quit { isRunning = false } # Quit after events.
-			else event.type == SDL.EventType.key_down { keyPressed_generated(event.key) }
-			else event.type == SDL.EventType.key_up { keyReleased_generated(event.key) }
-		}
-		
-		# Quit app when stop flagged.
-		if isRunning != true { return }
-		
-		# Calcualte delta time.
-		var newTime Num = SDL.getTicks() / 1000.0
-		var deltaTime Num = newTime - prevTime
-		prevTime = newTime
-		
-		# Update state.
-		update_generated(deltaTime)
-		#free { update_generated(deltaTime) }
-		
-		# Render screen.
-		render()
-	}
-}
-
-func render()
-{
-	# Render step.
-	var step = RenderStep(solidPipe.context)
-	renderStep_generated(step)
-	step.begin(solidPipe, true, true)
-	
-	# Render pass.
-	var pass = RenderPass(solidPipe, step)
-	renderPass_generated(step, pass)
-	pass.end()
-	
-	# Submit step.
-	step.submit()
-}
-
-# ---
 
 func main()
 {
-	if setup() != true { return }
-	runLoop()
-	cleanup()
+	IO.print("Program start.")
+	
+	if App.setup(1280, 720) != true { return }
+		
+	App.run() # Run app until it's quit.
+	
+	IO.print("Program exit.")
 }
