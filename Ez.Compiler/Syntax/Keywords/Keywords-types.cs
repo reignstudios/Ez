@@ -1,6 +1,7 @@
 ﻿namespace Ez;
 
 using System.Linq;
+using System.Reflection.Metadata;
 
 public class GenericDefine : TypeDefine
 {
@@ -556,16 +557,12 @@ public class TypeDefine : KeyDefine
 				foreach (var varDef in currentCodeDef.varDefines)
 				{
 					if (!varDef.isMember()) continue; // Skip globals.
-					if (varDef.isRef()) continue;
-					if (varDef.isOut()) continue;
-					if (varDef.isWeak()) continue;
+					if (varDef.isRef()) continue; // Skip ref bindings.
+					if (varDef.isOut()) continue; // Skip out bindings -- Safety enforced elsewhere.
 
-					if (varDef.isPointer()) continue;
-					//var varTypeName = varDef.getTypeName();
-					//if (varTypeName != null && varTypeName.hasPointerMarks())
-					//{
-					//	continue; // Skip raw C pointer buffers (e.g. `Light*`).
-					//}
+					var varType = varDef.getTypeName()!;
+					if (varType.isWeak()) continue; // Skip weak references.
+					if (varType.hasPointerMarks()) continue; // Skip raw pointers.
 
 					var varTypeDef = varDef.getTypeDefine();
 					if (varTypeDef == null) continue;
@@ -1027,7 +1024,7 @@ public class TypeDefine : KeyDefine
 						new Name(varDef.nameToken)
 					);
 
-					if (isAspectMember && !varDef.isWeak() && !varTypeName.hasPointerMarks())
+					if (isAspectMember && !varTypeName.isWeak() && !varTypeName.hasPointerMarks())
 					{
 						this.injectCopyMemberAssignments(
 							funcCodeDef,
@@ -1039,7 +1036,7 @@ public class TypeDefine : KeyDefine
 					}
 
 					var shouldDeepCopy = (varDef.isVar() || varDef.isOut()) &&
-						!varDef.isWeak() &&
+						!varTypeName.isWeak() &&
 						!varTypeName.hasPointerMarks();
 
 					if (shouldDeepCopy)

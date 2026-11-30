@@ -113,7 +113,7 @@ public partial class Builder_C
 			
 			writer.WriteLine();
 			writeTabs(writer, tabCount);
-			if (!inline)
+			if (!inline && type.isOptional())
 			{
 				writer.Write("if (");
 				this.writeLocalName(writer, local);

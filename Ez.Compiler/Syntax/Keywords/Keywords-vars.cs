@@ -54,9 +54,6 @@ public abstract class DataDefine : NamedDefine
 	public override TypeName? getTypeName() { return this.typeName; }
 	public override TypeDefine? getTypeDefine() { return this.typeDefine; }
 
-	public bool isWeak() { return this.typeName!.isWeak(); }
-	public bool isPointer() { return this.typeName!.hasPointerMarks(); }
-
 	public override bool hasMemoryAddress() { return true; }
 
 	public bool isIndirectRef(TypeName? resolvedTypeName = null)
