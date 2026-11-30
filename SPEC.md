@@ -240,6 +240,10 @@
 	- `out T` explicitly returns a owning binding.
 		- **Allowed types**: `object`, `tuple`
 
+### Future plans: destructor dispatch
+
+`piece` and `tuple` cleanup uses `_free` for owned heap fields so drops can be deferred inside a `free` scope. Their generated `_kill` delegates to `_free`. In the future, specialize cleanup to call heap `_kill` directly when the compiler can prove the free depth is zero.
+
 ## Ownership Operations
 
 - **`copy <target>`**:

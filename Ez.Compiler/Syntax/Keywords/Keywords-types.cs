@@ -322,11 +322,12 @@ public class TypeDefine : KeyDefine
 		if (this.ownModule == null) return; // TODO: Throw error?
 		if (this.definition is not CodeScope codeDef) return; // TODO: Throw error?
 
-		var freeFuncToken =
-			(this.keyToken.kind == Token.Kind.TupleKeyword) ?
-				_kill_NameToken : _free_NameToken; // NOTE: Tuples only have kill.
-
-		freeFuncDefine = this.injectDestructor(codeDef, freeFuncToken);
+		freeFuncDefine = this.injectDestructor(codeDef, _free_NameToken);
+		if (this.isOwningInlineType())
+		{
+			killFuncDefine = this.injectDestructor(codeDef, _kill_NameToken);
+			return;
+		}
 		
 		if (!this.isHeapType() || this.hasAttribute<ExternAttribute>()) return;
 		
@@ -374,6 +375,18 @@ public class TypeDefine : KeyDefine
 		if (this.definition is not CodeScope) return; // TODO: Throw error?
 
 		if (this.freeFuncDefine == null) return;
+		if (this.isOwningInlineType())
+		{
+			if (this.killFuncDefine?.definition is CodeScope killCode)
+			{
+				killCode.addNode(memberDestructorCall(new Name(Token.MeKeyword), _free_NameToken));
+			}
+			if (this.freeFuncDefine.definition is CodeScope freeCode)
+			{
+				this.injectFreeMemberCalls(freeCode, this, new Name(Token.MeKeyword), this.freeFuncDefine, true);
+			}
+			return;
+		}
 
 		var destructor = this.killFuncDefine ?? this.freeFuncDefine;
 		if (destructor.definition is not CodeScope funcCodeDef) return;
@@ -383,8 +396,8 @@ public class TypeDefine : KeyDefine
 			this.injectFreeDispatch();
 		}
 
-		// Walk this type and any base types (plus inline `piece` and `aspect` members) to add destructor calls for each owned heap member.
-		this.injectFreeMemberCalls(funcCodeDef, this, new Name(Token.MeKeyword));
+		// Walk this type, its base types, and embedded aspects to add owned-member drops.
+		this.injectFreeMemberCalls(funcCodeDef, this, new Name(Token.MeKeyword), destructor, false);
 
 		if (this.deadRoot != null)
 		{
@@ -530,7 +543,10 @@ public class TypeDefine : KeyDefine
 		);
 	}
 
-	private void injectFreeMemberCalls(CodeScope funcCodeDef, TypeDefine ownerType, Node rootExpr)
+	private static Call memberDestructorCall(Node receiver, Token name) =>
+		new Call(new DotOperator(Token.DotOperator, receiver, new Name(name)), Token.OpenParameter, Token.CloseParameter);
+
+	private void injectFreeMemberCalls(CodeScope funcCodeDef, TypeDefine ownerType, Node rootExpr, FuncDefine destructor, bool deferHeapDrops)
 	{
 		TypeDefine? currentType = ownerType;
 		while (currentType != null)
@@ -561,24 +577,16 @@ public class TypeDefine : KeyDefine
 						new Name(varDef.nameToken)
 					);
 
-					if (actualVarTypeDef.keyToken.kind is Token.Kind.PieceKeyword or Token.Kind.AspectKeyword)
+					if (actualVarTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
 					{
-						this.injectFreeMemberCalls(funcCodeDef, actualVarTypeDef, memberExpr);
+						this.injectFreeMemberCalls(funcCodeDef, actualVarTypeDef, memberExpr, destructor, deferHeapDrops);
 						continue;
 					}
 
-					if (actualVarTypeDef.isHeapType() && !actualVarTypeDef.hasAttribute<ExternAttribute>())
+					var isInline = actualVarTypeDef.isOwningInlineType();
+					if (isInline || (actualVarTypeDef.isHeapType() && !actualVarTypeDef.hasAttribute<ExternAttribute>()))
 					{
-						// Ez: `<rootExpr>.member._kill()`
-						var memberKillCall = new Call(
-							new DotOperator(
-								Token.DotOperator,
-								memberExpr,
-								new Name(_kill_NameToken)
-							),
-							Token.OpenParameter,
-							Token.CloseParameter
-						);
+						var memberKillCall = memberDestructorCall(memberExpr, isInline || deferHeapDrops ? _free_NameToken : _kill_NameToken);
 
 						if (!varDef.isOptional())
 						{
@@ -590,7 +598,7 @@ public class TypeDefine : KeyDefine
 							// Ez: `if <rootExpr>.member != nil { <memberFreeCall> }`
 							var memberFreeIfAction = new IfAction(
 								this.ownModule,
-								this.killFuncDefine ?? this.freeFuncDefine,
+								destructor,
 								funcCodeDef,
 								Token.IfKeyword,
 								new BinaryOperator(
