@@ -142,7 +142,7 @@ public class TypeDefine : KeyDefine
 	internal static readonly Token _free_NameToken = Token.Name("_free");
 	internal static readonly Token _kill_NameToken = Token.Name("_kill");
 	internal static readonly Token _copy_NameToken = Token.Name("_copy");
-	internal static readonly Token _clone_NameToken = Token.Name("_clone");
+	internal static readonly Token _clone_NameToken = Token.Name("clone");
 
 	internal static readonly string objectNext_Name = "next";
 	internal static readonly string objectGenID_Name = "genID";
