@@ -1,179 +1,36 @@
-enum Kind
-{
-	normal
-	special
+piece Bit {
+	var me.val Num
+	init(val Num) { me.val = val }
 }
 
-object Foo
-{
-	var me.bar Int
-	var baz Int
-	
-	func me.foobar() { IO.write("FOOBAR %i\n", me.bar) }
-	func barfoo() { IO.write("BARFOO %i\n", baz) }
-}
-
-object ABC { var me.a Int }
-object XYZ {
-	var me.x Int
-	var me.abc ABC!
-	var me.tag Text
-}
-
-object Weapon Foo
-{
+object Foo {
 	var me.id Int
-	var me.pos Vec
-	
-	# Destructor testing:
-	var me.abc ABC
-	var me.xyz XYZ?
-
-	init() {
-		me.bar = 1337
-		
-		me.id = 456
-		me.id = me.id + 10
-
-		me.pos = Vec(1, 2)
-		me.pos = me.pos + 10
-		me.pos = me.pos + Vec(5, 5)
-		me.pos = (me.pos + 5) + Vec(1, 1)
-	}
-
-	func me + (n Num) Num { return 123 + n }
-
-	func me.fire() { me.print() }
-	func me.print() {
-		IO.write("Vec.ttt: %f\n", Vec.ttt)
-		IO.write("Vec.tty: %f\n", Vec.tty)
-
-		IO.write("Weapon.id: %i\n", me.id)
-		IO.write("Weapon.pos.x: %f\n", me.pos.x)
-		IO.write("Weapon.pos.y: %f\n", me.pos.y)
-	}
-	
-	func test() { Foo.barfoo() }
-	func me.test() { me.foobar() }
-}
-
-struct Vec
-{
-	var me.x Num
-	var me.y Num
-
-	init(x Num, y Num) {
-		me.x = x
-		me.y = y
-	}
-
-	func me + (n Num) Vec { return Vec(me.x + n, me.y + n) }
-	func me + (v Vec) Vec { return Vec(me.x + v.x, me.y + v.y) }
-
-	var ttt Num
-	var tty Num
-	
-	func me.do_something() {
-		# UNEXPECTED BEHAVIOUR: Currenct structs pass `me` by VALUE which is CONFUSING as the following
-		# code does not mutate the variable you call `foo` on but a local copy within the function itself.
-		#
-		# TODO: Instead of pass-by-value for `struct` types we should pass-by-ref EXCEPT for operators.
-		me.x = -888
-		me.y = -777
+	var me.bit Bit
+	var me.bat Bat
+	init(i Int) {
+		me.id = i
+		me.bit.val = 100.0
+		me.bat = Bat()
 	}
 }
 
-# struct A {
-# 	var me.x Int
-# 	init(x Int) { me.x = x }
-# 	func me.stuff() { me.x = 1008 }
-# }
-# struct B A {
-# 	var me.y Num
-# 	init(x Int, y Num) { me.x = x me.y = y }
-# 	func me.blah() { me.stuff() }
-# }
-
-struct AA {
-	var me.aaa Int
-	init(aaa Int) { me.aaa = aaa }
-	func me.stuff() { IO.write("A.aaa = %i\n", me.aaa) }
+object Bat {
+	var me.w Int
+	init() { me.w = 666 }
 }
 
-struct BB = AA
-struct CC = BB
-
-struct Thing
-{
-	var me.id Int
-	var me.data Int*
-	
-	init() {}
+tuple Bar {
+	var me.foo Foo
+	var me.bit Bit
+	init(f Foo) {
+		me.foo = f
+		me.bit.val = 100.0
+	}
 }
 
 func main()
 {
-	var k = Kind.normal
-
-	var w = Weapon()
-	w.fire()
-	w.test()
-	w.foobar()
-	
-	# Object inheritance.
-	Foo.baz = 666
-	Foo.barfoo()
-	Weapon.test()
-	
-	# # Struct inheritance -- TODO: Make struct functions pass by * except operators?
-	# var aa = A(33)
-	# var bb = B(44, 55)
-	# aa.stuff()
-	# bb.blah()
-	
-	# Struct alias test.
-	var aa AA = AA(1337)
-	var bb BB = AA(7331) # <----- ERROR: Need to be able to use `B()` here as constructor alias.
-	var cc CC = AA(3333) # <----- ERROR: Need to be able to use `C()` here as constructor alias.
-	aa.stuff()
-	bb.stuff()
-	cc.stuff()
-
-	# Test pointer output.
-	var z Num = 99
-	var o Num* = z
-	var n Num = w + o
-	IO.write("Weapon + Num: %f\n", n)
-
-	IO.print("---")
-	var a Int = 123
-	var b Int = 999
-
-	var x Int* = a
-	var y Int** = x
-
-	#a = (x + 10) # <--- ERROR HERE: Incorrect `*` use in output!
-	#b = (y + 10) # <--- ERROR HERE: Incorrect `*` use in output!
-
-	IO.write("Value a: %i\n", a)
-	IO.write("Value b: %i\n", b)
-
-	IO.write("Pointer x: %i\n", x)
-	IO.write("Pointer y: %i\n", y)
-	
-	var p = Vec(0, 0)
-	p.do_something() # <---------- UNEXPECTED BEHAVIOUR: Doesn't actually modify `p` variable.
-	IO.write("Pos: { %.1f", p.x)
-	IO.write(", %.1f }\n", p.y)
-	
-	var xx Number = 2.4
-	var yy Number = 3.3
-	var blah = Math.min(xx, yy) # <------- OUTPUT BUG: This selects the (Int, Int) overload due to `@numeric` always matching.
-	IO.write("Blah: %f\n", blah) # <------ ERROR: This prints wrong because expected Number result is actually a Int!
-	
-	# ---
-	
-	var thing = Thing()
-	IO.write("THING: %d\n", thing.id)
-	#IO.write("THING: %d\n", thing.data)
+	var bit = Bit(1.2)
+	var foo = Foo(345)
+	var bar = Bar(Foo(789))
 }

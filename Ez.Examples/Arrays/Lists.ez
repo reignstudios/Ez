@@ -1,7 +1,7 @@
 func main()
 {
-	var ints = List<Int>(8)
-	var nums = Buffer<Num>(16)
+	var ints = List<Int>(4)
+	var nums = Buffer<Num>(8)
 	
 	ints.items[0] = 1
 	ints.items[1] = 2
@@ -34,6 +34,8 @@ func main()
 	IO.write("ints.items: [ ")
 	for i = ints.each() { IO.write("%i, ", i) }
 	IO.print("]")
+	
+	IO.print("---")
 	
 	IO.write("nums.count: %i\n", nums.count)
 	IO.write("nums.items: [ ")

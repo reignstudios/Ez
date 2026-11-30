@@ -53,9 +53,67 @@ public class TypeDefine : KeyDefine
 	private bool isVerifiedAcyclic;
 	//internal FuncDefine? dropFuncDefine;
 
-	internal bool isMemory() => this.keyToken.kind == Token.Kind.MemoryKeyword;
-	internal bool isOwningHeapType() => this.keyToken.kind is Token.Kind.ObjectKeyword or Token.Kind.MemoryKeyword;
-	internal bool isOwningInlineType() => this.keyToken.kind is Token.Kind.PieceKeyword or Token.Kind.TupleKeyword;
+	public bool isAlias() { return this.definition is Assignment; }
+	public bool isEnum() { return this.keyToken.kind == Token.Kind.EnumKeyword; }
+	public bool isUnion() { return this.keyToken.kind == Token.Kind.UnionKeyword; }
+	public bool isStruct() { return this.keyToken.kind == Token.Kind.StructKeyword; }
+	public bool isObject() { return this.keyToken.kind == Token.Kind.ObjectKeyword; }
+	public bool isEntity() { return this.keyToken.kind == Token.Kind.EntityKeyword; }
+	public bool isAspect() { return this.keyToken.kind == Token.Kind.AspectKeyword; }
+	public bool isTuple() { return this.keyToken.kind == Token.Kind.TupleKeyword; }
+
+	internal bool isStoreHeap()
+	{
+		return this.keyToken.kind is
+			Token.Kind.ObjectKeyword or
+			Token.Kind.EntityKeyword or
+			Token.Kind.MemoryKeyword;
+	}
+
+	internal bool isStoreInline()
+	{
+		return this.keyToken.kind is
+			Token.Kind.EnumKeyword or
+			Token.Kind.UnionKeyword or
+			Token.Kind.StructKeyword or
+			Token.Kind.PieceKeyword or
+			Token.Kind.AspectKeyword or
+			Token.Kind.TupleKeyword;
+	}
+
+	public bool isGeneric()
+	{
+		return
+			this.genericDefines != null &&
+			this.genericDefines.Length > 0;
+	}
+
+	internal bool isMemory()
+	{
+		return this.keyToken.kind is
+			Token.Kind.MemoryKeyword;
+	}
+
+	internal bool isOwningHeapType()
+	{
+		return this.keyToken.kind is
+			Token.Kind.ObjectKeyword or
+			Token.Kind.MemoryKeyword;
+	}
+
+	internal bool isOwningInlineType()
+	{
+		return this.keyToken.kind is
+			Token.Kind.PieceKeyword or
+			Token.Kind.TupleKeyword;
+	}
+	
+	public bool isOwningModifierAllowed()
+	{
+		return
+			this.isOwningHeapType() ||
+			this.isOwningInlineType();
+	}
 
 	internal VarDefine? getFlexibleVarDefine()
 	{
@@ -505,8 +563,7 @@ public class TypeDefine : KeyDefine
 						new Name(varDef.nameToken)
 					);
 
-					if (actualVarTypeDef.keyToken.kind == Token.Kind.PieceKeyword ||
-						actualVarTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
+					if (actualVarTypeDef.keyToken.kind is Token.Kind.PieceKeyword or Token.Kind.AspectKeyword)
 					{
 						this.injectFreeMemberCalls(funcCodeDef, actualVarTypeDef, memberExpr);
 						continue;
@@ -514,7 +571,7 @@ public class TypeDefine : KeyDefine
 
 					if (actualVarTypeDef.isHeapType() && !actualVarTypeDef.hasAttribute<ExternAttribute>())
 					{
-						// Ez: `<rootExpr>.member._free()`
+						// Ez: `<rootExpr>.member._kill()`
 						var memberKillCall = new Call(
 							new DotOperator(
 								Token.DotOperator,
@@ -1077,15 +1134,6 @@ public class TypeDefine : KeyDefine
 	
 	// ---
 
-	public bool isGeneric() { return (this.genericDefines != null && this.genericDefines.Length > 0); }
-	public bool isAlias() { return this.definition is Assignment; }
-	public bool isEnum() { return (this.keyToken.kind == Token.Kind.EnumKeyword); }
-	public bool isAspect() { return (this.keyToken.kind == Token.Kind.AspectKeyword); }
-	public bool isOwningModifierAllowed()
-	{
-		return this.isOwningHeapType() || this.isOwningInlineType();
-	}
-
 	internal Node[] buildEntityRegistrationNodes(Token instanceNameToken)
 	{
 		var entityTypeName = this.makeSelfTypeName();
@@ -1480,10 +1528,6 @@ public class TypeDefine : KeyDefine
 		// Aspects use existing owner-provided storage when accessed through a binding.
 		return this.isStoreHeap() || this.keyToken.kind == Token.Kind.AspectKeyword;
 	}
-
-	internal bool isStoreHeap() => this.keyToken.kind is Token.Kind.ObjectKeyword or Token.Kind.EntityKeyword or Token.Kind.MemoryKeyword;
-
-	internal bool isStoreInline() => this.keyToken.kind is Token.Kind.EnumKeyword or Token.Kind.UnionKeyword or Token.Kind.StructKeyword or Token.Kind.PieceKeyword or Token.Kind.AspectKeyword or Token.Kind.TupleKeyword;
 
 	public bool isPointerWhenPassed()
 	{
