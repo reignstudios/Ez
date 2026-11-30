@@ -25,7 +25,7 @@ if not exist "%TEST_FILE%" (
 )
 
 pushd "%~dp0Pass"
-"%EZEXE%" %MOD_NAME% -run > "!TEMP!\ez_test_out.txt" 2>&1
+"%EZEXE%" %MOD_NAME% -test > "!TEMP!\ez_test_out.txt" 2>&1
 set "TEST_ERR=!ERRORLEVEL!"
 if !TEST_ERR! EQU 0 (
 	echo   [PASS] Pass\%MOD_NAME%.ez

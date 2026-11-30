@@ -33,7 +33,8 @@ static class Program
 		Console.WriteLine("   -safe     Compile for sanity checking.");
 		Console.WriteLine("   -debug    Compile for debugging.");
 		Console.WriteLine();
-		Console.WriteLine("   -run      Run program after.");
+		Console.WriteLine("   -run      Run program with normal console IO.");
+		Console.WriteLine("   -test     Run program and treat stderr or a nonzero exit code as a test failure.");
 		Console.WriteLine("   -single   Build without multi-threading.");
 		Console.WriteLine();
 		Console.WriteLine("  Build Commands:");
@@ -91,6 +92,7 @@ static class Program
 		bool useParallel = true;
 
 		var runProgram = false;
+		var testProgram = false;
 
 		var cStandard = CStandard.Default;
 		var buildMode = BuildMode.Default;
@@ -118,6 +120,7 @@ static class Program
 				case "-debug": buildMode = BuildMode.debug; break;
 
 				case "-run": runProgram = true; break;
+				case "-test": testProgram = true; break;
 				case "-single": useParallel = false; break;
 
 				case "-parse": parseOnly = true; break;
@@ -205,9 +208,9 @@ static class Program
 
 			Compiler.build(mainModuleLang, cStandard, buildMode, writeFiles, buildFiles, useParallel);
 
-			if (runProgram)
+			if (runProgram || testProgram)
 			{
-				Compiler.run();
+				Environment.ExitCode = Compiler.run(testProgram);
 			}
 		}
 	}

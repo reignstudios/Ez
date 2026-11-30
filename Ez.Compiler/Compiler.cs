@@ -885,7 +885,7 @@ public class Compiler
 
 	// ---
 
-	public static void run()
+	public static int run(bool testProgram = false)
 	{
 		try
 		{
@@ -902,38 +902,22 @@ public class Compiler
 				{
 					FileName = buildPath,
 					Arguments = "",
-					UseShellExecute = false, // Required for redirecting output.
-					RedirectStandardOutput = true, // Capture the output.
-					RedirectStandardError = true,  // Capture errors.
-					CreateNoWindow = true // Don't show command window.
+					UseShellExecute = false,
+					RedirectStandardError = testProgram,
+					CreateNoWindow = testProgram
 				};
 
-				// Event handlers for output (async reading).
-				process.OutputDataReceived += (sender, e) =>
-				{
-					if (e.Data != null)
-					{
-						Console.WriteLine(e.Data);
-					}
-				};
-				process.ErrorDataReceived += (sender, e) =>
-				{
-					if (e.Data != null)
-					{
-						throw new Error(e.Data);
-					}
-				};
-
-				// Start process.
 				process.Start();
-				process.BeginOutputReadLine();
-				process.BeginErrorReadLine();
+				var errors = testProgram ? process.StandardError.ReadToEnd() : "";
 				process.WaitForExit();
 
-				if (process.ExitCode != 0)
+				if (errors.Length != 0) Console.Error.Write(errors);
+				if (testProgram && process.ExitCode != 0)
 				{
-					throw new Error($"Program exited with non-zero code: {process.ExitCode}");
+					Console.Error.WriteLine($"Program exited with non-zero code: {process.ExitCode}");
 				}
+				if (testProgram && process.ExitCode == 0 && errors.Length != 0) return 1;
+				return process.ExitCode;
 			}
 		}
 		catch (Exception ex)
