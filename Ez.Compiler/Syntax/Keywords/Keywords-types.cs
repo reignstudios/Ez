@@ -540,18 +540,16 @@ public class TypeDefine : KeyDefine
 				foreach (var varDef in currentCodeDef.varDefines)
 				{
 					if (!varDef.isMember()) continue; // Skip globals.
-					if (varDef.isRef() || varDef.isOut()) continue;
+					if (varDef.isRef()) continue;
+					if (varDef.isOut()) continue;
+					if (varDef.isWeak()) continue;
 
-					if (varDef.isUnowned())
-					{
-						continue; // TODO: Deref unowned members.
-					}
-
-					var varTypeName = varDef.getTypeName();
-					if (varTypeName != null && varTypeName.hasPointerMarks())
-					{
-						continue; // Skip raw C pointer buffers (e.g. `Light*`).
-					}
+					if (varDef.isPointer()) continue;
+					//var varTypeName = varDef.getTypeName();
+					//if (varTypeName != null && varTypeName.hasPointerMarks())
+					//{
+					//	continue; // Skip raw C pointer buffers (e.g. `Light*`).
+					//}
 
 					var varTypeDef = varDef.getTypeDefine();
 					if (varTypeDef == null) continue;
@@ -792,7 +790,7 @@ public class TypeDefine : KeyDefine
 						if (actualFieldTypeDef is GenericDefine) continue;
 
 						if (actualFieldTypeDef.isHeapType() &&
-							(fieldTypeName.hasQuestionMark() || fieldTypeName.isUnowned()))
+							(fieldTypeName.hasQuestionMark() || fieldTypeName.isWeak()))
 						{
 							continue;
 						}
@@ -1021,7 +1019,7 @@ public class TypeDefine : KeyDefine
 						new Name(varDef.nameToken)
 					);
 
-					if (isAspectMember && !varDef.isUnowned() && !varTypeName.hasPointerMarks())
+					if (isAspectMember && !varDef.isWeak() && !varTypeName.hasPointerMarks())
 					{
 						this.injectCopyMemberAssignments(
 							funcCodeDef,
@@ -1033,7 +1031,7 @@ public class TypeDefine : KeyDefine
 					}
 
 					var shouldDeepCopy = (varDef.isVar() || varDef.isOut()) &&
-						!varDef.isUnowned() &&
+						!varDef.isWeak() &&
 						!varTypeName.hasPointerMarks();
 
 					if (shouldDeepCopy)
@@ -1457,7 +1455,7 @@ public class TypeDefine : KeyDefine
 			}
 
 			var actualSubTypeDef = subTypeDef.getTypeDefine() ?? subTypeDef;
-			if (!subTypeName.isUnowned() &&
+			if (!subTypeName.isWeak() &&
 				!subTypeName.hasPointerMarks() &&
 				actualSubTypeDef.copyFuncDefine != null)
 			{

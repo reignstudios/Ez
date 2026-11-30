@@ -39,13 +39,13 @@ public partial class Builder_C
 	private bool writeWeakConversion(StreamWriter writer, Node node, TypeName? target, DefineContext context, bool global = false)
 	{
 		var source = this.resolveActiveTypeName(node.getTypeName());
-		if (target?.isUnowned() == true)
+		if (target?.isWeak() == true)
 		{
 			if (isNil(node))
 			{
 				writer.Write(global ? "{0}" : $"(struct {EzWeak_Type}){{0}}");
 			}
-			else if (source?.isUnowned() == true)
+			else if (source?.isWeak() == true)
 			{
 				this.writeNode(writer, node, context);
 			}
@@ -60,7 +60,7 @@ public partial class Builder_C
 			return true;
 		}
 
-		if (source?.isUnowned() != true)
+		if (source?.isWeak() != true)
 		{
 			return false;
 		}

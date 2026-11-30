@@ -35,7 +35,7 @@ public class FreeAction : KeyAction
 		if (nodeTypeDef == null) throw new Compiler.Error("Free action's node has no TypeDefine");
 
 		var actualTypeDef = nodeTypeDef.getTypeDefine() ?? nodeTypeDef;
-		if (nodeTypeName != null && nodeTypeName.isUnowned())
+		if (nodeTypeName != null && nodeTypeName.isWeak())
 		{
 			throw new Compiler.Error($"`free` cannot be used on weak `!` bindings: {this.keyToken.toError()}");
 		}

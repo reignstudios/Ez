@@ -1,6 +1,10 @@
 piece Bit {
 	var me.val Num
-	init(val Num) { me.val = val }
+	var me.bat Bat
+	init(val Num) {
+		me.val = val
+		me.bat = Bat()
+	}
 }
 
 object Foo {

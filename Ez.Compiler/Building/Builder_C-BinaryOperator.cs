@@ -8,7 +8,7 @@ public partial class Builder_C
 	{
 		var leftType = this.resolveActiveTypeName(oper.nodeA.getTypeName());
 		var rightType = this.resolveActiveTypeName(oper.nodeB.getTypeName());
-		if (oper.token.kind == Token.Kind.EqualOperator && (leftType?.isUnowned() == true || rightType?.isUnowned() == true))
+		if (oper.token.kind == Token.Kind.EqualOperator && (leftType?.isWeak() == true || rightType?.isWeak() == true))
 		{
 			this.writeNode(writer, oper.nodeA, context);
 			writer.Write(" = ");
@@ -16,7 +16,7 @@ public partial class Builder_C
 			return;
 		}
 		if (oper.token.kind is Token.Kind.IsEqualOperator or Token.Kind.NotEqualOperator &&
-			(leftType?.isUnowned() == true || rightType?.isUnowned() == true))
+			(leftType?.isWeak() == true || rightType?.isWeak() == true))
 		{
 			var leftNil = isNil(oper.nodeA);
 			var rightNil = isNil(oper.nodeB);
@@ -33,7 +33,7 @@ public partial class Builder_C
 			{
 				writer.Write(EzWeak_isEqualCall);
 				writer.Write('(');
-				var weakType = leftType?.isUnowned() == true ? leftType : rightType;
+				var weakType = leftType?.isWeak() == true ? leftType : rightType;
 				this.writeWeakConversion(writer, oper.nodeA, weakType, context);
 				writer.Write(", ");
 				this.writeWeakConversion(writer, oper.nodeB, weakType, context);

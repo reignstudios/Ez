@@ -54,7 +54,8 @@ public abstract class DataDefine : NamedDefine
 	public override TypeName? getTypeName() { return this.typeName; }
 	public override TypeDefine? getTypeDefine() { return this.typeDefine; }
 
-	public bool isUnowned() { return this.typeName!.isUnowned(); }
+	public bool isWeak() { return this.typeName!.isWeak(); }
+	public bool isPointer() { return this.typeName!.hasPointerMarks(); }
 
 	public override bool hasMemoryAddress() { return true; }
 
@@ -137,7 +138,7 @@ public abstract class DataDefine : NamedDefine
 
 	protected void validateRefUnownedMark(TypeName resolvedTypeName, string kindLabel, Token errorToken)
 	{
-		if (this.isRef() && resolvedTypeName.isUnowned())
+		if (this.isRef() && resolvedTypeName.isWeak())
 		{
 			throw new Compiler.Error($"`ref` {kindLabel} cannot be combined with weak `!` mark: {errorToken.toError()}");
 		}
@@ -157,7 +158,7 @@ public abstract class DataDefine : NamedDefine
 	protected void validateOwnedObjectModifier(Token.Kind modifierKind, string modifierText, string kindLabel, TypeName resolvedTypeName, TypeDefine actualTypeDef, Token errorToken)
 	{
 		if (this.keyToken.kind == modifierKind &&
-			(resolvedTypeName.isUnowned() || resolvedTypeName.hasPointerMarks() || !actualTypeDef.isOwningModifierAllowed()))
+			(resolvedTypeName.isWeak() || resolvedTypeName.hasPointerMarks() || !actualTypeDef.isOwningModifierAllowed()))
 		{
 			throw new Compiler.Error($"`{modifierText}` {kindLabel} can only be used with owned `object` or `tuple` types: {errorToken.toError()}");
 		}
@@ -338,7 +339,7 @@ public class VarDefine : DataDefine
 
 		if (this.isDef())
 		{
-			if (resolvedTypeName.isUnowned())
+			if (resolvedTypeName.isWeak())
 			{
 				throw new Compiler.Error($"`def` constant cannot use weak `!` binding: {this.nameToken.toError()}");
 			}
@@ -423,7 +424,7 @@ public class VarDefine : DataDefine
 		}
 		else if (actualTypeDef.keyToken.kind == Token.Kind.EntityKeyword)
 		{
-			var isValidEntityBinding = this.isRef() || (this.isVar() && resolvedTypeName.isUnowned());
+			var isValidEntityBinding = this.isRef() || (this.isVar() && resolvedTypeName.isWeak());
 			if (!isValidEntityBinding)
 			{
 				throw new Compiler.Error($"`entity` types cannot be strongly owned; use `ref` on the stack or weak `!` binding: {this.nameToken.toError()}");

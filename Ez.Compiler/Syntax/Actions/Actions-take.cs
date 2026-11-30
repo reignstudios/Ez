@@ -104,7 +104,7 @@ public class TakeAction : KeyAction
 	internal static void validateFieldType(TypeName resolvedTypeName, TypeDefine resolvedTypeDef, Token errorToken)
 	{
 		if (!resolvedTypeName.hasQuestionMark() ||
-			resolvedTypeName.isUnowned() ||
+			resolvedTypeName.isWeak() ||
 			resolvedTypeName.hasPointerMarks())
 		{
 			throw new Compiler.Error($"`take` on a member field is only valid on optional (`?`) strong-owned `object` fields: {errorToken.toError()}");
@@ -291,7 +291,7 @@ public class TakeAction : KeyAction
 					if (binding is VarDefine local &&
 						local.isVar() &&
 						local.getTypeName() is TypeName type &&
-						!type.isUnowned() &&
+						!type.isWeak() &&
 						!type.hasPointerMarks() &&
 						type.getTypeDefine() is TypeDefine typeDef)
 					{
@@ -543,9 +543,9 @@ public class TakeAction : KeyAction
 	{
 		if (token.isGenerated()) return;
 		var type = node.getTypeName();
-		if (type == null || (!type.hasQuestionMark() && !type.isUnowned())) return;
+		if (type == null || (!type.hasQuestionMark() && !type.isWeak())) return;
 		if (validityKey(node) is { } key && state.valid.Contains(key)) return;
-		throw new Compiler.Error($"Check this `{(type.isUnowned() ? "weak" : "optional")}` reference against `nil` before dereferencing it: {token.toError()}");
+		throw new Compiler.Error($"Check this `{(type.isWeak() ? "weak" : "optional")}` reference against `nil` before dereferencing it: {token.toError()}");
 	}
 
 	private static bool analyzeLoop(

@@ -20,7 +20,7 @@ public partial class Builder_C
 		}
 
 		if (resolvedTypeName != null &&
-			!resolvedTypeName.isUnowned() &&
+			!resolvedTypeName.isWeak() &&
 			!resolvedTypeName.hasPointerMarks() &&
 			actualTypeDef != null &&
 			actualTypeDef.copyFuncDefine != null)

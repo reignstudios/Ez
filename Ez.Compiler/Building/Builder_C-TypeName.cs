@@ -14,7 +14,7 @@ public partial class Builder_C
 			writer.Write("const ");
 		}
 
-		if (context != DefineContext.Generic && resolvedTypeName.isUnowned())
+		if (context != DefineContext.Generic && resolvedTypeName.isWeak())
 		{
 			writer.Write("struct ");
 			writer.Write(EzWeak_Type);

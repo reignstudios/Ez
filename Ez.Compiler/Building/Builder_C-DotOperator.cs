@@ -13,7 +13,7 @@ public partial class Builder_C
 	{
 		if (!oper.nodeA.isTypeName())
 		{
-			if (this.resolveActiveTypeName(oper.nodeA.getTypeName())?.isUnowned() == true)
+			if (this.resolveActiveTypeName(oper.nodeA.getTypeName())?.isWeak() == true)
 			{
 				this.writeWeakPointer(writer, oper.nodeA, context);
 				writer.Write("->");

@@ -322,7 +322,7 @@ public class TypeName : Name
 		return this.hasPointerMarks() || this.markToken != null;
 	}
 
-	public bool isUnowned()
+	public bool isWeak()
 	{
 		return this.markToken?.kind == Token.Kind.ExclamationMark;
 	}

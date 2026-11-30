@@ -64,7 +64,7 @@ public class CopyAction : KeyAction
 			ownerGenericType.registerGenericCopyAction(this);
 		}
 
-		if (!nodeTypeName.isUnowned() &&
+		if (!nodeTypeName.isWeak() &&
 			!nodeTypeName.hasPointerMarks() &&
 			actualTypeDef is not GenericDefine &&
 			actualTypeDef.copyFuncDefine != null)
@@ -135,7 +135,7 @@ public class CopyAction : KeyAction
 		foreach (var arg in instantiatedTypeName.genericArgs)
 		{
 			var argTypeName = arg.typeName;
-			if (argTypeName == null || argTypeName.isUnowned() || argTypeName.hasPointerMarks()) continue;
+			if (argTypeName == null || argTypeName.isWeak() || argTypeName.hasPointerMarks()) continue;
 
 			var argTypeDef = argTypeName.getTypeDefine();
 			if (argTypeDef == null || argTypeDef is GenericDefine) continue;
@@ -158,7 +158,7 @@ public class CopyAction : KeyAction
 	{
 		if (isMemberCopy) return;
 
-		if (resolvedTypeName.isUnowned())
+		if (resolvedTypeName.isWeak())
 		{
 			throw new Compiler.Error($"`copy` cannot be used on weak `!` bindings: {errorToken.toError()}");
 		}
@@ -219,7 +219,7 @@ public class CopyAction : KeyAction
 
 	internal static void validateOwningTargetForType(CopyAction copyAction, TypeName? typeName, TypeDefine? typeDef, Token.Kind targetBindingKind)
 	{
-		if (typeName == null || typeDef == null || typeName.isUnowned() || typeName.hasPointerMarks()) return;
+		if (typeName == null || typeDef == null || typeName.isWeak() || typeName.hasPointerMarks()) return;
 
 		var actualTypeDef = typeDef.getTypeDefine() ?? typeDef;
 		if (actualTypeDef is GenericDefine) return;
