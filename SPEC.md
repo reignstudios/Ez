@@ -242,7 +242,7 @@
 
 ### Future plans: destructor dispatch
 
-`piece` and `tuple` cleanup uses `_free` for owned heap fields so drops can be deferred inside a `free` scope. Their generated `_kill` delegates to `_free`. In the future, specialize cleanup to call heap `_kill` directly when the compiler can prove the free depth is zero.
+`piece` and `tuple` locals use `_free`. When the free depth is nonzero, it calls `_free` on owned fields; otherwise it calls `_kill`. A destructor running `_kill` calls `_kill` directly on owned heap and piece fields. Future semantic analysis can select `_kill` for local cleanup when it proves the drop cannot occur inside an active `free` scope.
 
 ## Ownership Operations
 

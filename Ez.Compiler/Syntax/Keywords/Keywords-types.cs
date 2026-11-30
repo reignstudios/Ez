@@ -378,13 +378,15 @@ public class TypeDefine : KeyDefine
 		if (this.freeFuncDefine == null) return;
 		if (this.isOwningInlineType())
 		{
-			if (this.killFuncDefine?.definition is CodeScope killCode)
+			if (this.killFuncDefine?.definition is CodeScope killCode && this.freeFuncDefine.definition is CodeScope freeCode)
 			{
-				killCode.addNode(memberDestructorCall(new Name(Token.MeKeyword), _free_NameToken));
-			}
-			if (this.freeFuncDefine.definition is CodeScope freeCode)
-			{
-				this.injectFreeMemberCalls(freeCode, this, new Name(Token.MeKeyword), this.freeFuncDefine, true);
+				this.injectFreeMemberCalls(killCode, this, new Name(Token.MeKeyword), this.killFuncDefine, false);
+				var defer = new LocalScope();
+				var depth = new Name(Compiler.ezVar_freeDepth!.nameToken) { define = Compiler.ezVar_freeDepth };
+				freeCode.addNode(new IfAction(this.ownModule, this.freeFuncDefine, freeCode, Token.IfKeyword, depth, defer));
+				this.injectFreeMemberCalls(defer, this, new Name(Token.MeKeyword), this.freeFuncDefine, true);
+				defer.addNode(new ReturnAction(this.ownModule, this.freeFuncDefine, defer, Token.ReturnKeyword, null));
+				freeCode.addNode(memberDestructorCall(new Name(Token.MeKeyword), _kill_NameToken));
 			}
 			return;
 		}
@@ -583,7 +585,7 @@ public class TypeDefine : KeyDefine
 					var isInline = actualVarTypeDef.isOwningInlineType();
 					if (isInline || (actualVarTypeDef.isHeapType() && !actualVarTypeDef.hasAttribute<ExternAttribute>()))
 					{
-						var memberKillCall = memberDestructorCall(memberExpr, isInline || deferHeapDrops ? _free_NameToken : _kill_NameToken);
+						var memberKillCall = memberDestructorCall(memberExpr, deferHeapDrops ? _free_NameToken : _kill_NameToken);
 
 						if (!varDef.isOptional())
 						{
