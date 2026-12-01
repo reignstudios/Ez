@@ -110,7 +110,7 @@ func main()
 	if first.genID != 0 { C.Lib.exit(11) }
 	free first
 	ref reused = DerivedEntry(30)
-	if reused.index != 0 { C.Lib.exit(12) }
+	if second.index != 0 or reused.index != 1 { C.Lib.exit(12) }
 	if reused.genID != 1 { C.Lib.exit(13) }
 	if reused.value != 30 { C.Lib.exit(14) }
 

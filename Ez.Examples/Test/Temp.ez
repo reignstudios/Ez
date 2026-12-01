@@ -1,40 +1,93 @@
-piece Bit {
-	var me.val Num
-	var me.bat Bat
-	init(val Num) {
-		me.val = val
-		me.bat = Bat()
-	}
+struct ID = Int
+
+aspect Alive
+{
+	var me.days Int
+	var me.health Num
 }
 
-object Foo {
-	var me.id Int
-	var me.bit Bit
-	var me.bat Bat
-	init(i Int) {
-		me.id = i
-		me.bit.val = 100.0
-		me.bat = Bat()
-	}
+aspect Engine
+{
+	var me.fuel Num
+	var me.force Num
 }
 
-object Bat {
-	var me.w Int
-	init() { me.w = 666 }
+object Armor
+{
+	var me.kind Int
+	init() { me.kind = 3 }
 }
 
-tuple Bar {
-	var me.foo Foo
-	var me.bit Bit
-	init(f Foo) {
-		me.foo = f
-		me.bit.val = 100.0
+entity Ship
+{
+	var me.id ID
+	var me.ship Ship!
+	var me.armor Armor
+	var me.alive Alive
+	var me.engine Engine
+	
+	init(id ID, fuel Num)
+	{
+		me.id = id
+		me.ship = nil
+		me.armor = Armor()
+		me.alive.days = me.index
+		me.alive.health = 1.0
+		me.engine.fuel = fuel
+		me.engine.force = 0.0
 	}
 }
 
 func main()
 {
-	var bit = Bit(1.2)
-	var foo = Foo(345)
-	var bar = Bar(Foo(789))
+	ref s1 = Ship(123, 25.0)
+	ref s2 = Ship(456, 30.0)
+	ref s3 = Ship(789, 35.0)
+	ref s4 = Ship(999, 40.0)
+	ref s5 = Ship(101, 45.0)
+	
+	all s Ship { IO.write("%i\n", s.id) }
+	all a Alive { IO.write("%i\n", a.days) }
+	all e Engine { IO.write("%.1f\n", e.fuel) }
+	
+	print()
+	print(s1, s2, s3, s4, s5)
+	
+	free {
+		free s1
+		#free s2
+		free s3
+		free s4
+		#free s5
+		
+		print()
+		print(s1, s2, s3, s4, s5)
+	}
+	
+	print()
+	print(s1, s2, s3, s4, s5) # FIXME: Need to be illegal use-after-free of `s1`/`s2`/`s3`/..
+}
+
+func print()
+{
+	IO.write("=== Count: %i ===\n", Ship.count)
+	
+	all a Alive, e Engine {
+		IO.print(" --")
+		IO.write("   Alive.days: %i\n", a.days)
+		IO.write("  Engine.fuel: %.1f\n", e.fuel)
+	}
+	
+	IO.print("=== -------- ===")
+}
+
+func print(s1 Ship, s2 Ship, s3 Ship, s4 Ship, s5 Ship)
+{
+	IO.print("vvv")
+	IO.write("Ship1 Fuel: %.1f\n", s1.engine.fuel)
+	IO.write("Ship2 Fuel: %.1f\n", s2.engine.fuel)
+	IO.write("Ship3 Fuel: %.1f\n", s3.engine.fuel)
+	IO.write("Ship4 Fuel: %.1f\n", s4.engine.fuel)
+	IO.write("Ship5 Fuel: %.1f\n", s5.engine.fuel)
+	IO.print("^^^")
 }

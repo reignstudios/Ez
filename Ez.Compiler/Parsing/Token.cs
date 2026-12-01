@@ -113,6 +113,8 @@ public struct Token
 		DivideEqualOperator,
 		ModuloEqualOperator,
 
+		ArrayPtr,
+
 		QuestionMark,
 		ExclamationMark,
 
@@ -120,7 +122,7 @@ public struct Token
 
 		// Scopes
 		OpenBrace, CloseBrace,
-		OpenBracket, CloseBracket, ArrayPtr,
+		OpenBracket, CloseBracket,
 		OpenParameter, CloseParameter,
 	}
 
@@ -304,7 +306,9 @@ public struct Token
 	private static readonly Source source_MultiplyEqualOperator = new Source(Lexer.MultiplyEqualOperator);
 	private static readonly Source source_DivideEqualOperator = new Source(Lexer.DivideEqualOperator);
 	private static readonly Source source_ModuloEqualOperator = new Source(Lexer.ModuloEqualOperator);
-	
+
+	private static readonly Source source_ArrayPointer = new Source(Lexer.ArrayPointer.ToString());
+
 	private static readonly Source source_QuestionMark = new Source(Lexer.QuestionMark.ToString());
 	private static readonly Source source_ExclamationMark = new Source(Lexer.ExclamationMark.ToString());
 
@@ -449,7 +453,9 @@ public struct Token
 	public static Token MultiplyEqualOperator => new Token(source_MultiplyEqualOperator) { kind = Kind.MultiplyEqualOperator, last = source_MultiplyEqualOperator.text.Length, line = noLine };
 	public static Token DivideEqualOperator => new Token(source_DivideEqualOperator) { kind = Kind.DivideEqualOperator, last = source_DivideEqualOperator.text.Length, line = noLine };
 	public static Token ModuloEqualOperator => new Token(source_ModuloEqualOperator) { kind = Kind.ModuloEqualOperator, last = source_ModuloEqualOperator.text.Length, line = noLine };
-	
+
+	public static Token ArrayPointer => new Token(source_ArrayPointer) { kind = Kind.ArrayPtr, last = source_ArrayPointer.text.Length, line = noLine };
+
 	public static Token QuestionMark => new Token(source_QuestionMark) { kind = Kind.QuestionMark, last = source_QuestionMark.text.Length, line = noLine };
 	public static Token ExclamationMark => new Token(source_ExclamationMark) { kind = Kind.ExclamationMark, last = source_ExclamationMark.text.Length, line = noLine };
 

@@ -1,0 +1,12 @@
+#piece Chain<Item>
+#{
+#	object Link<Item>
+#	{
+#		var me.prev Link!
+#		var me.next Link?
+#		var me.item Item
+#	}
+#
+#	var me.link Link?
+#	var me.count Count
+#}

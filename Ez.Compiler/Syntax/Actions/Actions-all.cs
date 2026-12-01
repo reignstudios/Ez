@@ -200,18 +200,12 @@ public class AllAction : KeyAction
 		entityTypeForScope.addNode(entityCountVarDef);
 		entityTypeForScope.addNode(entityIndexVarDef);
 
-		// Ez: `var paramAspects Aspect = entityGroup.paramAspects`
+		// Ez: `ref paramArray Aspect = entityGroup.paramArray`
 		foreach (var param in this.parameters)
 		{
-			//if (param.typeDefine!.keyToken.kind != Token.Kind.AspectKeyword)
-			//{
-			//	continue; // Don't generate variable for entity type params.
-			//}
-
+			var paramTypDef = param.getTypeDefine();
 			var paramTypeName = param.getTypeName();
-			if (paramTypeName == null) throw new Compiler.Error($"Failed to get All action parameter TypeName: {param.nameToken.toText()}");
-
-			var paramAspectToken = Token.Name(param.getAspectsName());
+			var paramAspectToken = Token.Name(param.getItemsName());
 
 			var paramTypeVarDef = findMatchingEntityVarDef(param, allStruct);
 			if (paramTypeVarDef == null) throw new Compiler.Error($"Failed to find matching aspects for all parameter: {param.nameToken.toText()}");
@@ -220,11 +214,9 @@ public class AllAction : KeyAction
 				this.ownModule,
 				this.ownDefine,
 				entityTypeForScope,
-				Token.RefKeyword,
-				null,
+				Token.RefKeyword, null,
 				paramAspectToken,
-				paramTypeName, //new TypeName(paramTypeName.token, null, null, null),
-				null,
+				new TypeName(paramTypeName!.token, null, param.isEntity() ? [Token.ArrayPointer] : null), null,
 				new Assignment(
 					Token.EqualOperator,
 					new DotOperator(
@@ -256,15 +248,10 @@ public class AllAction : KeyAction
 		entityIndexForScope.owner = entityIndexForAciton;
 		entityTypeForScope.addNode(entityIndexForAciton);
 
-		// Ez: `var aspect Aspect = paramAspects[entityIndex]`
+		// Ez: `ref aspect Aspect = paramAspects[entityIndex]`
 		foreach (var param in this.parameters)
 		{
-			//if (param.typeDefine!.keyToken.kind != Token.Kind.AspectKeyword)
-			//{
-			//	continue; // Don't generate variable for entity type params.
-			//}
-
-			var paramAspectSource = new Source(param.getAspectsName());
+			var paramAspectSource = new Source(param.getItemsName());
 			var paramAspectToken = new Token(paramAspectSource)
 			{
 				kind = Token.Kind.LowerCaseWord,
@@ -276,11 +263,9 @@ public class AllAction : KeyAction
 				this.ownModule,
 				this.ownDefine,
 				entityIndexForScope,
-				Token.RefKeyword,
-				null,
+				Token.RefKeyword, null,
 				param.nameToken,
-				paramTypeName,
-				null,
+				new TypeName(paramTypeName!.token, null, null), null,
 				new Assignment(
 					Token.EqualOperator,
 					new Bracket(
@@ -357,7 +342,9 @@ public class AllAction : KeyAction
 			}
 		}
 
-		Token[] ptrTypeMarks = [Token.MultiplyOperator];
+		var itemPtrMark = new Token[] { Token.MultiplyOperator };
+		var arrayPtrMark = new Token[] { Token.ArrayPointer };
+		var entitiesPtrMarks = new Token[] { Token.ArrayPointer, Token.MultiplyOperator };
 
 		// Inject generated "all type" into module.
 		// TODO: Inject into `Ez` module instead.
@@ -379,7 +366,7 @@ public class AllAction : KeyAction
 		var allStructCode = new CodeScope();
 		allStruct.setDefinition(allStructCode);
 
-		// Ez: `var list AllStruct*`
+		// Ez: `var list AllStruct[]`
 		var listVarDef = new VarDefine(
 			this.ownModule,
 			allStruct,
@@ -387,11 +374,11 @@ public class AllAction : KeyAction
 			Token.VarKeyword,
 			null,
 			list_NameToken,
-			new TypeName(allStructToken, null, ptrTypeMarks),
+			new TypeName(allStructToken, null, arrayPtrMark),
 			null, null
 		);
 
-		// Ez: `var list AllStruct*`
+		// Ez: `var count Int`
 		var countVarDef = new VarDefine(
 			this.ownModule,
 			allStruct,
@@ -411,7 +398,7 @@ public class AllAction : KeyAction
 			Token.VarKeyword,
 			Token.MeKeyword,
 			TypeDefine.entityCount_NameToken,
-			new TypeName(Token.Ez_Int, null, ptrTypeMarks),
+			new TypeName(Token.Ez_Int, null, itemPtrMark),
 			null, null
 		);
 
@@ -419,19 +406,14 @@ public class AllAction : KeyAction
 		allStructCode.addNode(countVarDef);
 		allStructCode.addNode(entityCountVarDef);
 
-		// Ez: `var me.paramAspects AspectType*`
+		// Ez: `var me.paramAspects AspectType[]`
 		foreach (var param in this.parameters)
 		{
-			//if (param.typeDefine!.keyToken.kind != Token.Kind.AspectKeyword)
-			//{
-			//	continue; // Don't generate variable for entity type params.
-			//}
-
 			var paramTypeName = param.getTypeName()!;
-
-			var paramVarNameSource = new Source(param.getAspectsName());
-			var paramVarNameToken = new Token(paramVarNameSource)
-			{
+			var paramPtrMarks = param.isEntity() ? entitiesPtrMarks : arrayPtrMark;
+			
+			var paramVarNameSource = new Source(param.getItemsName());
+			var paramVarNameToken = new Token(paramVarNameSource) {
 				kind = Token.Kind.LowerCaseWord,
 				last = paramVarNameSource.text.Length
 			};
@@ -443,7 +425,7 @@ public class AllAction : KeyAction
 				Token.VarKeyword,
 				Token.MeKeyword,
 				paramVarNameToken,
-				new TypeName(paramTypeName.token, null, ptrTypeMarks), // <---------------- TODO: use `param.typeName!.token` in `injectPostResolve` instead!
+				new TypeName(paramTypeName.token, null, paramPtrMarks),
 				null, null
 			);
 			paramVarDef.isCompilerGenerated = true;
@@ -549,7 +531,7 @@ public class AllAction : KeyAction
 				Token.VarKeyword,
 				null,
 				rowVarToken,
-				new TypeName(allStructToken, null, ptrTypeMarks),
+				new TypeName(allStructToken, null, itemPtrMark),
 				null,
 				new Assignment(
 					Token.EqualOperator,
@@ -584,16 +566,14 @@ public class AllAction : KeyAction
 			// Ez: `row.aspectsType = EntityType.aspectsType`
 			foreach (var param in this.parameters)
 			{
-				//if (param.typeDefine!.keyToken.kind != Token.Kind.AspectKeyword)
-				//{
-				//	continue; // Don't generate variable for entity type params.
-				//}
-
-				var entityVarDef = findMatchingEntityVarDef(param, entityDef);
-				if (entityVarDef == null) throw new Compiler.Error("Failed to find aspect var define in entity definition.");
-
-				var aspectsNameToken = Token.Name(param.getAspectsName());
-				var entityVarToken = Token.Name(entityVarDef.getAspectsName());
+				var aspectsNameToken = Token.Name(param.getItemsName());
+				var entityVarToken = TypeDefine.entityArray_NameToken;
+				if (param.getTypeDefine()!.keyToken.kind != Token.Kind.EntityKeyword)
+				{
+					var entityVarDef = findMatchingEntityVarDef(param, entityDef);
+					if (entityVarDef == null) throw new Compiler.Error("Failed to find aspect var define in entity definition.");
+					entityVarToken = Token.Name(entityVarDef.getItemsName());
+				}
 
 				setupFuncCode.addNode(
 					new BinaryOperator(
@@ -628,6 +608,11 @@ public class AllAction : KeyAction
 
 	private TypeDefine[] findMatchingEntityTypes()
 	{
+		if (this.parameters.Length == 1 && this.parameters[0].getTypeDefine() is TypeDefine entity && entity.keyToken.kind == Token.Kind.EntityKeyword)
+		{
+			return [entity];
+		}
+
 		var entityDefs = new TypeDefine[] { };
 
 		foreach (var entityDef in Compiler.entityDefines)
@@ -707,7 +692,7 @@ public class AllAction : KeyAction
 		foreach (var varDef in allCode.varDefines)
 		{
 			var varTypeDef = varDef.getTypeDefine()!;
-			if (varTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
+			if (varTypeDef.keyToken.kind is Token.Kind.AspectKeyword or Token.Kind.EntityKeyword)
 			{
 				memberCount++;
 			}
@@ -742,7 +727,7 @@ public class AllAction : KeyAction
 		var paramTypeDef = param.getTypeDefine()!;
 		switch (paramTypeDef.keyToken.kind)
 		{
-			//case Token.Kind.EntityKeyword:
+			case Token.Kind.EntityKeyword:
 			case Token.Kind.AspectKeyword:
 				return true;
 		}
@@ -758,8 +743,11 @@ public class AllAction : KeyAction
 
 			if (!isParamEntityOrAspect(param))
 			{
-				throw new Compiler.Error($"All statement parameter must be Aspect type: {param.nameToken.toText()}");
-				//throw new Compiler.Error($"All statement parameter must be Aspect or Entity type: {param.nameToken.toText()}");
+				throw new Compiler.Error($"`all` parameters must be aspect or entity types: {param.nameToken.toError()}");
+			}
+			if (param.getTypeDefine()!.keyToken.kind == Token.Kind.EntityKeyword && this.parameters.Length != 1)
+			{
+				throw new Compiler.Error($"An entity must be the only parameter of an `all` loop: {param.nameToken.toError()}");
 			}
 		}
 

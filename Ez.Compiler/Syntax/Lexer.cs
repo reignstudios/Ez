@@ -95,6 +95,8 @@ public static class Lexer
 	public const string DivideEqualOperator = "/=";
 	public const string ModuloEqualOperator = "%=";
 
+	public const string ArrayPointer = "[]";
+
 	public const char QuestionMark = '?';
 	public const char ExclamationMark = '!';
 	public const char AttributeOperator = '@';

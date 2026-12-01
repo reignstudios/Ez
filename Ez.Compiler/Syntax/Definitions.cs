@@ -104,6 +104,7 @@ public class CodeScope : Scope
 	internal VarDefine injectVarDefine(Token nameToken, Node typeNode, Module ownModule, KeyDefine ownDefine, bool isGlobal)
 	{
 		var varDefine = new VarDefine(ownModule, ownDefine, this, Token.VarKeyword, (isGlobal ? null : Token.MeKeyword), nameToken, typeNode, null, null);
+		varDefine.isCompilerGenerated = true;
 		this.addNode(varDefine);
 		return varDefine;
 	}

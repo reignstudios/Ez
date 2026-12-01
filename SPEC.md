@@ -176,6 +176,12 @@
 - **Construction**: The `Memory` base constructor allocates `sizeof(Memory) + size` bytes and initializes the header. The concrete constructor treats that allocation as storage for its own type and runs its initializer on it.
 - **Base call**: Only `Memory` takes a required `size C.Size` parameter. Concrete constructors choose their own parameters and may compute the size in local variables before calling `me(size)`. The call evaluates its argument once and assigns the allocated storage to `me`. Accessing `me` before allocation, or omitting or repeating the call on an execution path, is currently unchecked and unsafe.
 
+## ECS iteration
+
+An `all` loop accepts either a single entity parameter (`all ship Ship { ... }`) or one or more aspect parameters. An entity parameter cannot be combined with any other parameter. Each iteration binds the entity or aspects by `ref`.
+
+Each entity type tracks the number of live slots separately from its backing array capacity. When an entity is killed, its aspect destructors run before its slot is removed. Removal moves the last live entity and its aspect values into the vacated slot, updates the moved entity's slot index and aspect pointers, and retains the allocated capacity for reuse. Iteration order can therefore change after a `free`.
+
 ## Heap Management (`object`, `entity`, and `memory`)
 - Native heap types have a `_lost` root. Objects and entities also have a `_dead` root:
 	- `_lost`: Instances awaiting destruction. They remain alive until the outermost `free { ... }` scope has exited.

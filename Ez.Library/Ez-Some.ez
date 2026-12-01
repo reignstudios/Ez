@@ -1,0 +1,38 @@
+piece Some<Item>
+{
+	var me.items Item[]
+	var me.count Count
+	
+	init(count Count)
+	{
+		#var dataSize C.Size = C.sizeof(Count)
+		var itemsSize C.Size = C.sizeof(Item) * count
+		#me(dataSize + itemsSize)
+		me.items = C.Lib.malloc(itemsSize)
+		me.count = count
+		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
+	}
+	
+	iter me.each() Item
+	{
+		var i Count = 0
+		for i < me.count
+		{
+			yield me.items[i]
+			i = i + 1
+		}
+	}
+	
+	func me.add(item Item)
+	{
+		# TODO: Add the item.
+		# NOTE: This will ALWAYS reallocate memory (size > speed).
+	}
+	
+	func me.removeAt(index Count)
+	{
+		# TODO: Remove the item by tail swap-out.
+		# NOTE: This will ALWAYS reallocate memory (size > speed).
+		# NOTE: This will NOT retain order by design (speed > order).
+	}
+}

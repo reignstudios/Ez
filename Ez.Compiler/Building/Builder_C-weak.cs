@@ -17,6 +17,12 @@ public partial class Builder_C
 
 	private static void writeEzWeakHeader(StreamWriter writer)
 	{
+		// HACK: Write standard C headers.
+		// TODO: Fix the `use @extern("...")` so we don't need this.
+		writer.WriteLine("#include <stdlib.h>");
+		writer.WriteLine("#include <stdint.h>");
+		writer.WriteLine("#include <string.h>");
+
 		writer.WriteLine($"struct {EzWeak_Type} {{ void *ptr; {EzWeak_genID_Type} genID; }};");
 		writer.WriteLine($"static inline {EzWeak_genID_Type} {EzWeak_genIDCall}(const void *ptr) {{ {EzWeak_genID_Type} id; memcpy(&id, ptr, sizeof id); return id; }}");
 		writer.WriteLine($"static inline struct {EzWeak_Type} {EzWeak_initCall}(void *ptr) {{ return (struct {EzWeak_Type}){{ ptr, ptr ? {EzWeak_genIDCall}(ptr) : 0 }}; }}");

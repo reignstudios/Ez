@@ -5,6 +5,9 @@ def waveRadius Num = 2.0
 
 def particleCount Int = 256
 
+var deathTimer Num
+def deathDuration Num = 3.0
+
 aspect ParticleID
 {
 	var me.id Int
@@ -33,7 +36,13 @@ func setup()
 	# Spawn particle entities.
 	for i = countTo(particleCount)
 	{
-		Particle3D(i, BasicShapes.cubeMesh)
+		if i % 2 {
+			Particle3D(i, BasicShapes.triMesh)
+		} else i % 3 {
+			Particle3D(i, BasicShapes.quadMesh)
+		} else {
+			Particle3D(i, BasicShapes.cubeMesh)
+		}
 	}
 }
 
@@ -41,6 +50,9 @@ func update(delta Time)
 {
 	# Update waveform time.
 	waveTime += 2.0 * delta
+	
+	# TEST: Free particle periodically.
+	#killTimerUpdate(delta)
 	
 	# Update particle entities in a waveform.
 	all item ParticleID, place Place3D, scale Scale1D
@@ -63,5 +75,33 @@ func renderPass(step RenderStep, pass RenderPass)
 	{
 		MeshInstance3D.pushTo(step, camera.viewPort, place.position, Basis3D(), scale.value)
 		mesh.drawTo(pass)
+	}
+}
+
+# ---
+
+func killTimerUpdate(delta Time)
+{
+	deathTimer += delta
+	if deathTimer >= deathDuration {
+		deathTimer = 0.0
+		killOddParticles()
+	}
+}
+
+func killOddParticles()
+{
+	# Remove odd particles.
+	all p Particle3D {
+		if p.item.id % 2 == 0 {
+			free p
+		}
+	}
+	
+	# Reset IDs for next death.
+	var i Int = 0
+	all p Particle3D {
+		p.item.id = i
+		i = i + 1
 	}
 }

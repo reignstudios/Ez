@@ -78,7 +78,7 @@ var fov_vel Num
 
 var height Num = 0.5
 var rotation Num = 1
-var distance Num = 3
+var distance Num = 5
 
 func update(delta Time)
 {

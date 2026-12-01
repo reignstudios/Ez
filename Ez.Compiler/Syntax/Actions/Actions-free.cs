@@ -40,7 +40,7 @@ public class FreeAction : KeyAction
 			throw new Compiler.Error($"`free` cannot be used on weak `!` bindings: {this.keyToken.toError()}");
 		}
 
-		if (actualTypeDef.freeFuncDefine == null)
+		if (actualTypeDef.freeFuncDefine == null || actualTypeDef.isAspect())
 		{
 			throw new Compiler.Error($"`free` is only valid on `object`, `entity`, or `tuple` instances: {this.keyToken.toError()}");
 		}

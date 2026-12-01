@@ -40,6 +40,8 @@ public class Compiler
 	internal static TypeDefine? ezType_Entity;
 
 	internal static VarDefine? ezVar_freeDepth;
+	private static readonly Token ezToken_freeDepth = Token.Name("_free_depth");
+	private static readonly Token ezToken_uintPtr = Token.Name("UIntPtr");
 
 	// ---
 
@@ -556,10 +558,11 @@ public class Compiler
 
 	public static void injectPreResolve()
 	{
-		var module = ezModule!;
-		ezVar_freeDepth = ((CodeScope)module.definition!).injectVarDefine(Token.Name("_free_depth"), Token.Name("UIntPtr"), null, module, module, true);
-		ezVar_freeDepth.isCompilerGenerated = true;
 		stage = Stage.Resolve; // TODO: Make 'Inject' stage?
+
+		var module = ezModule!;
+		var moduleScope = (CodeScope)module.definition!;
+		ezVar_freeDepth = moduleScope.injectVarDefine(ezToken_freeDepth, ezToken_uintPtr, null, module, module, true);
 
 		Console.WriteLine();
 		Console.WriteLine("...INJECTING - Pre-Resolve...");

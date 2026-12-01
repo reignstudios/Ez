@@ -161,22 +161,11 @@ public abstract class DataDefine : NamedDefine
 		}
 	}
 
-	public bool isAspect()
-	{
-		if (this.typeDefine == null) throw new Compiler.Error("DataDefine must have typeDefine to check if Aspect.");
-		return this.typeDefine.isAspect();
-	}
+	public bool isEntity() { return this.typeDefine!.isEntity(); }
+	public bool isAspect() { return this.typeDefine!.isAspect(); }
+	public bool isOptional() { return this.typeName!.isOptional(); }
 
-	public bool isOptional()
-	{
-		if (this.typeName == null) throw new Compiler.Error("DataDefine must have TypeName to check if Optional.");
-		return this.typeName.isOptional();
-	}
-
-	public string getAspectsName()
-	{
-		return this.nameToken.toText() + "Aspects";
-	}
+	public string getItemsName() { return $"_{this.nameToken.toText()}Array"; }
 }
 
 // ---
@@ -185,20 +174,22 @@ public class VarDefine : DataDefine
 {
 	public Token? flexibleArrayToken;
 
+	internal bool hasScopeExitCleanup;
+	internal bool isCompilerGenerated;
+	internal bool isIteratorBinding;
+	private bool isResolvingDefAssignment;
+
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
 		return base.getPointerDepth(context, depth + (this.flexibleArrayToken != null ? 1 : 0));
 	}
-	internal bool hasScopeExitCleanup;
-	internal bool isCompilerGenerated;
-	internal bool isIteratorBinding;
+
 	internal void setIteratorBindingType(TypeName type)
 	{
 		this.typeName = type;
 		this.typeDefine = type.getTypeDefine();
 		this.isIteratorBinding = true;
 	}
-	private bool isResolvingDefAssignment;
 
 	public VarDefine(
 		Module? ownModule,

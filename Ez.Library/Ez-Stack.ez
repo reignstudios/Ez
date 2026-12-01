@@ -1,0 +1,11 @@
+#piece Stack<Item>
+#{
+#	object Link<Item>
+#	{
+#		var me.next Link?
+#		var me.item Item
+#	}
+#
+#	var me.link Link?
+#	var me.count Count
+#}

@@ -1,0 +1,31 @@
+aspect Position {
+	var me.x Int
+}
+
+entity Unit {
+	var me.position Position
+	init(x Int) { me.position.x = x }
+}
+
+func main() {
+	ref first = Unit(1)
+	ref last = Unit(2)
+	if first.position.x != 1 { C.Lib.exit(1) }
+	free first
+	var count = 0
+	all unit Unit {
+		if unit.position.x != 2 { C.Lib.exit(2) }
+		count = count + 1
+	}
+	if count != 1 { C.Lib.exit(3) }
+	ref reused = Unit(3)
+	free last
+	count = 0
+	all position Position {
+		if position.x != 3 { C.Lib.exit(4) }
+		count = count + 1
+	}
+	if count != 1 { C.Lib.exit(5) }
+	free reused
+	all unit Unit { C.Lib.exit(6) }
+}

@@ -14,7 +14,6 @@ public partial class Builder_C : Builder
 	private const string objectPathName = "obj";
 
 	private const string baseName = "base";
-	//private const string ctorName = "__init";
 
 	public Builder_C(string cachePath, Module module) : base(cachePath, module)
 	{}
@@ -74,12 +73,6 @@ public partial class Builder_C : Builder
 			{
 				// Write the module header.
 				this.writeUseExterns(writer, module);
-
-				// HACK: Write standard C headers.
-				// TODO: Fix the `use @extern("...")` so we don't need this.
-				writer.WriteLine("#include <stdlib.h>");
-				writer.WriteLine("#include <stdint.h>");
-				writer.WriteLine("#include <string.h>");
 
 				writeEzWeakHeader(writer); // Write temporary `EzWeak` header for weak (`!`) fat-pointer implimentation.
 

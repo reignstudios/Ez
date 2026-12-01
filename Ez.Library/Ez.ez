@@ -1,6 +1,6 @@
 # TODO: Remove these after C type aliases works.
 #use @extern("stdlib.h")
-use @extern("stdint.h")
+#use @extern("stdint.h")
 
 struct Pointer @extern("void*") # TODO: Support TypeMarks on alias for `= C.Void*` assignment.
 
@@ -9,6 +9,8 @@ struct Unit    = C.Char
 struct Count   = C.Size
 
 struct Byte    = C.Ints.UInt8
+struct Index   = C.Ints.UInt16
+
 struct Int     = C.Ints.Int32
 struct Integer = C.Ints.Int64
 
@@ -29,40 +31,6 @@ struct UIntMax = C.Ints.UIntMax
 struct Num     = C.Float
 struct Number  = C.Double
 #struct Decimal = C.LDouble
-
-struct Char = C.Char # TODO: Map this to `C.UChar.Char8` instead.
-object Text @extern("char") # TODO: Make actual `Text` memory type..
-
-memory Text_MOCKUP
-{
-	var me.count Count
-	var me.characters[] C.Char
-	
-	init(count Count)
-	{
-		var dataSize C.Size = C.sizeof(Count)
-		var charsSize C.Size = count + 1
-		me(dataSize + charsSize)
-		me.count = count
-		C.String.memset(me.characters, 0, charsSize) # Zero memory.
-	}
-	
-	init(str C.Char*)
-	{
-		var strSize C.Size = C.String.strlen(str)
-		var dataSize C.Size = C.sizeof(Count)
-		var charsSize C.Size = strSize + 1
-		me(dataSize + charsSize)
-		me.count = strSize
-		C.String.memset(me.characters, 0, charsSize) # Zero memory.
-	}
-	
-	#func me + (t Text) out Text?
-	#{
-	#	out text = Text(me.count + t.count)
-	#	return take text
-	#}
-}
 
 # ---
 
@@ -124,121 +92,6 @@ entity Entity
 
 # ---
 
-#piece Array<Item, def count Count>
-#{
-#	var me.items Item[]
-#	
-#	init()
-#	{
-#		var itemsSize C.Size = C.sizeof(Item) * count
-#		me.items = C.Lib.malloc(itemsSize)
-#		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
-#	}
-#	
-#	iter me.each() Item
-#	{
-#		var i Count = 0
-#		for i < count
-#		{
-#			yield me.items[i]
-#			i = i + 1
-#		}
-#	}
-#}
-
-piece Buffer<Item>
-{
-	var me.items Item[]
-	var me.count Count
-	
-	init(count Count)
-	{
-		#var dataSize C.Size = C.sizeof(Count)
-		var itemsSize C.Size = C.sizeof(Item) * count
-		#me(dataSize + itemsSize)
-		me.items = C.Lib.malloc(itemsSize)
-		me.count = count
-		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
-	}
-	
-	iter me.each() Item
-	{
-		var i Count = 0
-		for i < me.count
-		{
-			yield me.items[i]
-			i = i + 1
-		}
-	}
-}
-
-piece List<Item>
-{
-	var me.items Item[]
-	var me.count Count
-	var me.capacity Count
-	
-	init(count Count)
-	{
-		#var dataSize C.Size = C.sizeof(Count) * 2
-		var itemsSize C.Size = C.sizeof(Item) * count
-		#me(dataSize + itemsSize)
-		me.items = C.Lib.malloc(itemsSize)
-		me.count = count
-		me.capacity = count # TODO: Make "nearest power-of-two"?
-		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
-		#C.String.memset(me.items, 0, itemsSize) # Zero items memory.
-	}
-	
-	init(count Count, capacity Count)
-	{
-		#var dataSize C.Size = C.sizeof(Count) * 2
-		#var countSize C.Size = C.sizeof(Item) * count
-		var itemsSize C.Size = C.sizeof(Item) * capacity
-		#me(dataSize + itemsSize)
-		me.items = C.Lib.malloc(itemsSize)
-		me.count = count
-		me.capacity = capacity
-		C.String.memset(me.items, 0, itemsSize) # Zero used items memory.
-		#C.String.memset(me.items, 0, countSize) # Zero used items memory.
-	}
-	
-	iter me.each() Item
-	{
-		var i Count = 0
-		for i < me.count
-		{
-			yield me.items[i]
-			i = i + 1
-		}
-	}
-}
-
-#piece Stack<Item>
-#{
-#	object Link<Item>
-#	{
-#		var me.next Link?
-#		var me.item Item
-#	}
-#
-#	var me.link Link?
-#	var me.count Count
-#}
-
-#piece Chain<Item>
-#{
-#	object Link<Item>
-#	{
-#		var me.prev Link!
-#		var me.next Link?
-#		var me.item Item
-#	}
-#
-#	var me.link Link?
-#	var me.count Count
-#}
-
 iter countTo(n Int) Int
 {
 	var i = 0
@@ -254,5 +107,23 @@ iter countFrom(a Int, b Int) Int
 	for i < b {
 		yield i
 		i = i + 1
+	}
+}
+
+iter countDown(n Int) Int
+{
+	var i = n
+	for i > 0 {
+		yield i
+		i = i - 1
+	}
+}
+
+iter countBack(a Int, b Int) Int
+{
+	var i = b
+	for i >= a {
+		yield i
+		i = i - 1
 	}
 }

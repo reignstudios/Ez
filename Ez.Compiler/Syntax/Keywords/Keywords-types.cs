@@ -150,8 +150,15 @@ public class TypeDefine : KeyDefine
 	internal static readonly Token objectGenID_NameToken = Token.Name(objectGenID_Name);
 
 	internal static readonly Token entityIndex_NameToken = Token.Name("index");
-	internal static readonly Token entityArray_NameToken = Token.Name("entityArray");
-	internal static readonly Token entityCount_NameToken = Token.Name("entityCount");
+	internal static readonly Token entityArray_NameToken = Token.Name("entities");
+	internal static readonly Token entityCapacity_NameToken = Token.Name("capacity");
+	internal static readonly Token entityCount_NameToken = Token.Name("count");
+	internal static readonly Token entityMove_NameToken = Token.Name("move");
+	internal static readonly Token repairIndex_NameToken = Token.Name("repairIndex");
+	internal static readonly Token repairSlots_NameToken = Token.Name("repairSlots");
+	internal static readonly Token repairEntity_NameToken = Token.Name("repairEntity");
+	//internal static readonly Token entitySlots_NameToken = Token.Name("entitySlots");
+	//internal static readonly Token tailIndex_NameToken = Token.Name("tailIndex");
 
 	public TypeDefine(
 		Module? ownModule,
@@ -231,14 +238,14 @@ public class TypeDefine : KeyDefine
 		this.validateBaseHierarchy();
 		this.validateTypeRecursion();
 
-		if (this.hasFreeFunc())
-		{
-			this.injectFreeFuncCode();
-		}
-
 		if (this.keyToken.kind == Token.Kind.EntityKeyword)
 		{
 			this.injectEntityAspectVars();
+		}
+
+		if (this.hasFreeFunc())
+		{
+			this.injectFreeFuncCode();
 		}
 
 		if (this.needsCopyFunc())
@@ -315,6 +322,7 @@ public class TypeDefine : KeyDefine
 	{
 		return this.isOwningHeapType() ||
 			this.keyToken.kind == Token.Kind.EntityKeyword ||
+			this.isAspect() ||
 			this.isOwningInlineType();
 	}
 
@@ -324,7 +332,7 @@ public class TypeDefine : KeyDefine
 		if (this.definition is not CodeScope codeDef) return; // TODO: Throw error?
 
 		freeFuncDefine = this.injectDestructor(codeDef, _free_NameToken);
-		if (this.isOwningInlineType())
+		if (this.isOwningInlineType() || this.isAspect())
 		{
 			killFuncDefine = this.injectDestructor(codeDef, _kill_NameToken);
 			return;
@@ -376,7 +384,7 @@ public class TypeDefine : KeyDefine
 		if (this.definition is not CodeScope) return; // TODO: Throw error?
 
 		if (this.freeFuncDefine == null) return;
-		if (this.isOwningInlineType())
+		if (this.isOwningInlineType() || this.isAspect())
 		{
 			if (this.killFuncDefine?.definition is CodeScope killCode && this.freeFuncDefine.definition is CodeScope freeCode)
 			{
@@ -401,6 +409,11 @@ public class TypeDefine : KeyDefine
 
 		// Walk this type, its base types, and embedded aspects to add owned-member drops.
 		this.injectFreeMemberCalls(funcCodeDef, this, new Name(Token.MeKeyword), destructor, false);
+		if (this.isEntity() && this != Compiler.ezType_Entity)
+		{
+			this.injectEntityRemoval(funcCodeDef, destructor);
+			funcCodeDef.resolveStructure(this.ownModule, this.definition as CodeScope);
+		}
 
 		if (this.deadRoot != null)
 		{
@@ -484,19 +497,14 @@ public class TypeDefine : KeyDefine
 		fresh.addNode(assign(heapMember(instance, objectGenID_Name), new Literal(Token.ZeroLiteral)));
 		fresh.addNode(assign(heapMember(instance, objectNext_Name), new Literal(Token.NoneLiteral)));
 
-		if (isEntity)
-		{
-			foreach (var node in this.buildEntityRegistrationNodes(instance))
-			{
-				fresh.addNode(node);
-			}
-		}
-		
-		return [
+		Node[] allocation = [
 			variable,
 			new IfAction(this.ownModule, function, scope, Token.IfKeyword, this.deadRootName(), reuse),
 			new ElseAction(this.ownModule, function, scope, Token.ElseKeyword, null, fresh)
 		];
+		if (isEntity)
+			return [.. allocation, .. this.buildEntityRegistrationNodes(instance, function, scope)];
+		return allocation;
 	}
 
 	private void injectFreeDispatch()
@@ -576,13 +584,7 @@ public class TypeDefine : KeyDefine
 						new Name(varDef.nameToken)
 					);
 
-					if (actualVarTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
-					{
-						this.injectFreeMemberCalls(funcCodeDef, actualVarTypeDef, memberExpr, destructor, deferHeapDrops);
-						continue;
-					}
-
-					var isInline = actualVarTypeDef.isOwningInlineType();
+					var isInline = actualVarTypeDef.isOwningInlineType() || actualVarTypeDef.isAspect();
 					if (isInline || (actualVarTypeDef.isHeapType() && !actualVarTypeDef.hasAttribute<ExternAttribute>()))
 					{
 						var memberKillCall = memberDestructorCall(memberExpr, deferHeapDrops ? _free_NameToken : _kill_NameToken);
@@ -1080,9 +1082,8 @@ public class TypeDefine : KeyDefine
 		// Inject `global` ECS backing arrays (`entityArray` and `entityCount`).
 		Token[] ptrMarks = [Token.MultiplyOperator];
 		var entityArrayVar = codeDef.injectVarDefine(entityArray_NameToken, this.nameToken, ptrMarks, this.ownModule, this, true);
-		entityArrayVar.isCompilerGenerated = true;
 		var entityCountVar = codeDef.injectVarDefine(entityCount_NameToken, sizeTypeNameToken, null, this.ownModule, this, true);
-		entityCountVar.isCompilerGenerated = true;
+		codeDef.injectVarDefine(entityCapacity_NameToken, sizeTypeNameToken, null, this.ownModule, this, true);
 	}
 
 	private void injectEntityAspectVars()
@@ -1101,9 +1102,8 @@ public class TypeDefine : KeyDefine
 				//var ptrToken = new Token(nameToken.source, Token.Kind.MultiplyOperator);
 				//var typeMarks = new TypeMark[] { new TypeMark(ptrToken, null) };
 
-				var aspectsVarName = Token.Name(varDef.getAspectsName());
+				var aspectsVarName = Token.Name(varDef.getItemsName());
 				var aspectsVarDef = codeDef.injectVarDefine(aspectsVarName, varTypeDef.nameToken, null, this.ownModule, this, true);
-				aspectsVarDef.isCompilerGenerated = true;
 				aspectsVarDef.resolveStructure(this.ownModule, codeDef, null);
 			}
 		}
@@ -1139,7 +1139,98 @@ public class TypeDefine : KeyDefine
 	
 	// ---
 
-	internal Node[] buildEntityRegistrationNodes(Token instanceNameToken)
+	private static Bracket ecsSlot(Token array, Node index)
+	{
+		return new Bracket(
+			new Name(array),
+			Token.OpenBracket,
+			Token.CloseBracket,
+			[index]
+		);
+	}
+
+	private void injectEntityRemoval(CodeScope scope, FuncDefine destructor)
+	{
+		Node index() => heapMember(Token.MeKeyword, entityIndex_NameToken.toText());
+		//Node tail() => ecsSlot(entityArray_NameToken, new Name(entityCount_NameToken));
+		
+		scope.addNode(
+			assign(
+				new Name(entityCount_NameToken),
+				new BinaryOperator(
+					Token.MinusOperator,
+					new Name(entityCount_NameToken),
+					new Literal(Token.OneLiteral)
+				)
+			)
+		);
+		
+		var swap = new LocalScope();
+		scope.addNode(
+			new IfAction(
+				this.ownModule,
+				destructor, scope,
+				Token.IfKeyword,
+				new BinaryOperator(
+					Token.NotEqualOperator,
+					index(),
+					new Name(entityCount_NameToken)
+				),
+				swap
+			)
+		);
+		swap.addNode(
+			new VarDefine(
+				this.ownModule, destructor, swap, Token.VarKeyword, null,
+				entityMove_NameToken,
+				new TypeName(this.nameToken, null, null) { define = this }, null,
+				new Assignment(Token.EqualOperator, ecsSlot(entityArray_NameToken, new Name(entityCount_NameToken)))) { isCompilerGenerated = true }
+		);
+		swap.addNode(
+			assign(
+				ecsSlot(entityArray_NameToken, index()),
+				new Name(entityMove_NameToken)//tail()
+			)
+		);
+		//swap.addNode(
+		//	new VarDefine(
+		//		this.ownModule, destructor, swap, Token.RefKeyword, null,
+		//		entitySlots_NameToken,
+		//		new TypeName(this.nameToken, null, [Token.MultiplyOperator]), null,
+		//		new Assignment(
+		//			Token.EqualOperator,
+		//			new Name(entityArray_NameToken)
+		//		)
+		//	)
+		//);
+		//swap.addNode(
+		//	new VarDefine(
+		//		this.ownModule, destructor, swap, Token.VarKeyword, null,
+		//		tailIndex_NameToken,
+		//		new TypeName(Token.Ez_Int, null, null), null,
+		//		new Assignment(Token.EqualOperator, new Name(entityCount_NameToken))
+		//	)
+		//);
+		//swap.addNode(
+		//	assign(
+		//		heapMember(entityMoved_NameToken, entityIndex_NameToken.toText()),
+		//		index()
+		//	)
+		//);
+		
+		if (this.definition is CodeScope code && code.varDefines != null)
+		{
+			foreach (var field in code.varDefines)
+			{
+				if (!field.isMember() || field.getTypeDefine()?.isAspect() != true) continue;
+				var array = Token.Name(field.getItemsName());
+				swap.addNode(assign(ecsSlot(array, index()), ecsSlot(array, new Name(entityCount_NameToken))));
+				//swap.addNode(assign(heapMember(entityMoved_NameToken, field.nameToken.toText()), ecsSlot(array, index())));
+			}
+		}
+	}
+
+	internal Node[] buildEntityRegistrationNodes(Token instanceNameToken, FuncDefine function, CodeScope scope)
 	{
 		var entityTypeName = this.makeSelfTypeName();
 		var nodes = new Node[]
@@ -1201,7 +1292,7 @@ public class TypeDefine : KeyDefine
 						),
 						new BinaryOperator(
 							Token.MultiplyOperator,
-							new Name(entityCount_NameToken),
+							new Name(entityCapacity_NameToken),
 							new Call(
 								new DotOperator(
 									Token.DotOperator,
@@ -1240,86 +1331,192 @@ public class TypeDefine : KeyDefine
 			)
 		};
 
+		var growScope = new LocalScope();
+		growScope.addNode(
+			assign(
+				new Name(entityCapacity_NameToken),
+				new Name(entityCount_NameToken)
+			)
+		);
+		growScope.addNode(nodes[2]);
+		nodes = [
+			nodes[0],
+			nodes[1],
+			new IfAction(
+				this.ownModule, function, scope, Token.IfKeyword,
+				new BinaryOperator(
+					Token.GreaterThanOperator,
+					new Name(entityCount_NameToken),
+					new Name(entityCapacity_NameToken)
+				),
+				growScope
+			),
+			nodes[3]
+		];
+
 		if (this.definition is CodeScope codeDef && codeDef.varDefines != null)
 		{
+			// Ez: `var repairIndex Int = 0`
+			growScope.addNode(
+				new VarDefine(
+					this.ownModule, function, growScope,
+					Token.VarKeyword, null,
+					repairIndex_NameToken,
+					new TypeName(Token.Ez_Int, null, null), null, // TODO: Use `Index` type instead of `Int` here!
+					new Assignment(Token.EqualOperator, new Literal(Token.ZeroLiteral))
+				)
+			);
+
+			// Ez: `ref repairSlots Entity[]`
+			growScope.addNode(
+				new VarDefine(
+					this.ownModule, function, growScope,
+					Token.RefKeyword, null,
+					repairSlots_NameToken,
+					new TypeName(this.nameToken, null, [Token.ArrayPointer]), null,
+					new Assignment(Token.EqualOperator, new Name(entityArray_NameToken))
+				)
+			);
+
+			// Add realloc calls to grow scope.
 			foreach (var varDef in codeDef.varDefines)
 			{
 				var varTypeDef = varDef.getTypeDefine();
-				if (varDef.meToken != null && varTypeDef != null && varTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
+				if (varDef.meToken == null || varTypeDef == null || varTypeDef.keyToken.kind != Token.Kind.AspectKeyword)
 				{
-					var aspectNameToken = Token.Name(varDef.getAspectsName());
-					var varNameToken = varDef.nameToken;
-					var varTypeToken = varTypeDef.nameToken;
+					continue;
+				}
 
-					// Ez: `varAspects = C.Lib.realloc(varAspects, entityCount * C.Lib.sizeof(VarType))`
-					nodes = nodes.Add(
-						new BinaryOperator(
-							Token.EqualOperator,
-							new Name(aspectNameToken),
-							new Call(
-								new DotOperator(
-									Token.DotOperator,
-									new DotOperator(
-										Token.DotOperator,
-										new TypeName(Token.C, null, null),
-										new TypeName(Token.C_Lib, null, null)
-									),
-									new Name(Token.C_Lib_realloc)
-								),
-								Token.OpenParameter,
-								Token.CloseParameter,
-								new Node[]
-								{
-									new Name(aspectNameToken),
-									new BinaryOperator(
-										Token.MultiplyOperator,
-										new Name(entityCount_NameToken),
-										new Call(
-											new DotOperator(
-												Token.DotOperator,
-												new DotOperator(
-													Token.DotOperator,
-													new TypeName(Token.C, null, null),
-													new TypeName(Token.C_Lib, null, null)
-												),
-												new Name(Token.C_sizeof)
-											),
-											Token.OpenParameter,
-											Token.CloseParameter,
-											new Node[] { new TypeName(varTypeToken, null, null) }
-										)
-									)
-								}
-							)
-						)
-					);
+				var aspectArray_NameToken = Token.Name(varDef.getItemsName());
+				var varNameToken = varDef.nameToken;
+				var varTypeToken = varTypeDef.nameToken;
 
-					// Ez: `<instance>.var = varAspects[<instance>.entityIndex]`
-					nodes = nodes.Add(
-						new BinaryOperator(
-							Token.EqualOperator,
+				// Ez: `aspectArray = C.Lib.realloc(aspectArray, entityCapacity * C.Lib.sizeof(AspectType))`
+				growScope.addNode(
+					new BinaryOperator(
+						Token.EqualOperator,
+						new Name(aspectArray_NameToken),
+						new Call(
 							new DotOperator(
 								Token.DotOperator,
-								new Name(instanceNameToken),
-								new Name(varNameToken)
+								new DotOperator(
+									Token.DotOperator,
+									new TypeName(Token.C, null, null),
+									new TypeName(Token.C_Lib, null, null)
+								),
+								new Name(Token.C_Lib_realloc)
 							),
-							new Bracket(
-								new Name(aspectNameToken),
-								Token.OpenBracket,
-								Token.CloseBracket,
-								new Node[]
-								{
-									new DotOperator(
-										Token.DotOperator,
-										new Name(instanceNameToken),
-										new Name(entityIndex_NameToken)
+							Token.OpenParameter,
+							Token.CloseParameter,
+							new Node[] {
+								new Name(aspectArray_NameToken),
+								new BinaryOperator(
+									Token.MultiplyOperator,
+									new Name(entityCapacity_NameToken),
+									new Call(
+										new DotOperator(
+											Token.DotOperator,
+											new DotOperator(
+												Token.DotOperator,
+												new TypeName(Token.C, null, null),
+												new TypeName(Token.C_Lib, null, null)
+											),
+											new Name(Token.C_sizeof)
+										),
+										Token.OpenParameter,
+										Token.CloseParameter,
+										new Node[] { new TypeName(varTypeToken, null, null) }
 									)
-								}
-							)
+								)
+							}
 						)
-					);
-				}
+					)
+				);
 			}
+
+			var repairScope = new LocalScope();
+
+			// Ez: `for repairIndex < clone.index { ... }`
+			growScope.addNode(
+				new ForAction(
+					this.ownModule, function, growScope, Token.ForKeyword,
+					new BinaryOperator(
+						Token.LessThanOperator,
+						new Name(repairIndex_NameToken),
+						heapMember(instanceNameToken, entityIndex_NameToken.toText())
+					),
+					repairScope
+				)
+			);
+
+			// Ez: `ref repairEntity = repairSlots[repairIndex]`
+			repairScope.addNode(
+				new VarDefine(
+					this.ownModule, function, repairScope,
+					Token.RefKeyword, null,
+					repairEntity_NameToken,
+					this.makeSelfTypeName(), null,
+					new Assignment(Token.EqualOperator, ecsSlot(repairSlots_NameToken, new Name(repairIndex_NameToken)))
+				)
+			);
+
+			foreach (var varDef in codeDef.varDefines)
+			{
+				var varTypeDef = varDef.getTypeDefine();
+				if (varDef.meToken == null || varTypeDef == null || varTypeDef.keyToken.kind != Token.Kind.AspectKeyword)
+				{
+					continue;
+				}
+
+				var aspectArray_NameToken = Token.Name(varDef.getItemsName());
+				var varNameToken = varDef.nameToken;
+				var varTypeToken = varTypeDef.nameToken;
+
+				// Ez: `repairEntity.aspect = aspectArray[repairIndex]`
+				repairScope.addNode(
+					assign(
+						heapMember(repairEntity_NameToken, varNameToken.toText()),
+						ecsSlot(aspectArray_NameToken, new Name(repairIndex_NameToken))
+					)
+				);
+
+				// Ez: `<instance>.aspect = aspectArray[<instance>.index]`
+				nodes = nodes.Add(
+					new BinaryOperator(
+						Token.EqualOperator,
+						new DotOperator(
+							Token.DotOperator,
+							new Name(instanceNameToken),
+							new Name(varNameToken)
+						),
+						new Bracket(
+							new Name(aspectArray_NameToken),
+							Token.OpenBracket,
+							Token.CloseBracket,
+							new Node[]
+							{
+								new DotOperator(
+									Token.DotOperator,
+									new Name(instanceNameToken),
+									new Name(entityIndex_NameToken)
+								)
+							}
+						)
+					)
+				);
+			}
+
+			// Ez: `repairIndex = repairIndex + 1`
+			repairScope.addNode(
+				assign(
+					new Name(repairIndex_NameToken),
+					new BinaryOperator(
+						Token.PlusOperator,
+						new Name(repairIndex_NameToken),
+						new Literal(Token.OneLiteral)
+					)
+				)
+			);
 		}
 
 		return nodes;
@@ -1397,6 +1594,7 @@ public class TypeDefine : KeyDefine
 				}
 			}
 		}
+
 		return usedGen;
 	}
 

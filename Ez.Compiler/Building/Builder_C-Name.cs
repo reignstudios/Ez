@@ -6,11 +6,7 @@ public partial class Builder_C
 {
 	public override void writeName(StreamWriter writer, Name name)
 	{
-		this.writeNameImpl(writer, name, false); // TODO: Looks like this is the only place this is called. Merge into here.
-	}
-
-	private void writeNameImpl(StreamWriter writer, Name name, bool nameOnly)
-	{
+		//this.writeNameImpl(writer, name, false); // TODO: Looks like this is the only place this is called. Merge into here.
 		if (name.define == null)
 		{
 			throw new Compiler.Error($"Name's define is null: {name.token.toError()}");
@@ -27,15 +23,15 @@ public partial class Builder_C
 			return;
 		}
 
-		if (!nameOnly)
+		//if (!nameOnly)
+		//{
+		var externAttr = name.define.getAttribute<ExternAttribute>();
+		if (externAttr != null)
 		{
-			var externAttr = name.define.getAttribute<ExternAttribute>();
-			if (externAttr != null)
-			{
-				this.writeExtern(writer, externAttr);
-				return;
-			}
+			this.writeExtern(writer, externAttr);
+			return;
 		}
+		//}
 
 		if (name.define is VarDefine nameVarDefine)
 		{
@@ -75,7 +71,8 @@ public partial class Builder_C
 		}
 		else if (name.define is KeyDefine nameKeyDefine && nameKeyDefine.meToken == null)
 		{
-			if (!nameOnly && name.define is TypeDefine nameTypeDef)
+			//if (!nameOnly && name.define is TypeDefine nameTypeDef)
+			if (name.define is TypeDefine nameTypeDef)
 			{
 				this.writeTypeStart(writer, nameTypeDef);
 			}
@@ -91,6 +88,10 @@ public partial class Builder_C
 			throw new Compiler.Error($"Name's define is unknown: {name.token.toError()}");
 		}
 	}
+
+	//private void writeNameImpl(StreamWriter writer, Name name, bool nameOnly)
+	//{
+	//}
 
 	private void writeLocalName(StreamWriter writer, VarDefine local)
 	{

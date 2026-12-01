@@ -120,8 +120,7 @@ public class FuncDefine : KeyDefine
 			Token.MeKeyword,
 			tyepName,
 			null, null
-		)
-		{
+		) {
 			isCompilerGenerated = true
 		};
 

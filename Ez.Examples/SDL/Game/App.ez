@@ -66,8 +66,8 @@ func run()
 		if isRunning != true { break }
 		
 		# Calcualte delta time.
-		var newTime Time = getTime()
-		var deltaTime Time = newTime - prevTime
+		var newTime = getTime()
+		var deltaTime = newTime - prevTime
 		prevTime = newTime
 		
 		# Update state.

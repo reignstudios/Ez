@@ -25,6 +25,7 @@ public partial class Builder_C
 
 	public override void writeFreeScope(StreamWriter writer, FreeScope scope, int tabCount)
 	{
+		this.writeComment(writer, "free", 0);
 		this.writeScope(writer, scope.definition, DefineContext.Function, tabCount);
 	}
 
