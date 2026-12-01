@@ -19,16 +19,18 @@ public partial class Builder_C
 	{
 		// HACK: Write standard C headers.
 		// TODO: Fix the `use @extern("...")` so we don't need this.
-		writer.WriteLine("#include <stdlib.h>");
-		writer.WriteLine("#include <stdint.h>");
-		writer.WriteLine("#include <string.h>");
+		//writer.WriteLine("#include <stdlib.h>");
+		//writer.WriteLine("#include <stdint.h>");
+		//writer.WriteLine("#include <string.h>");
 
 		writer.WriteLine($"struct {EzWeak_Type} {{ void *ptr; {EzWeak_genID_Type} genID; }};");
-		writer.WriteLine($"static inline {EzWeak_genID_Type} {EzWeak_genIDCall}(const void *ptr) {{ {EzWeak_genID_Type} id; memcpy(&id, ptr, sizeof id); return id; }}");
+		//writer.WriteLine($"static inline {EzWeak_genID_Type} {EzWeak_genIDCall}(const void *ptr) {{ {EzWeak_genID_Type} id; memcpy(&id, ptr, sizeof id); return id; }}");
+		writer.WriteLine($"static inline {EzWeak_genID_Type} {EzWeak_genIDCall}(const void *ptr) {{ return *({EzWeak_genID_Type}*)ptr; }}");
 		writer.WriteLine($"static inline struct {EzWeak_Type} {EzWeak_initCall}(void *ptr) {{ return (struct {EzWeak_Type}){{ ptr, ptr ? {EzWeak_genIDCall}(ptr) : 0 }}; }}");
 		writer.WriteLine($"static inline int {EzWeak_isValidCall}(struct {EzWeak_Type} ref) {{ return ref.ptr && {EzWeak_genIDCall}(ref.ptr) == ref.genID; }}");
 		writer.WriteLine($"static inline int {EzWeak_isEqualCall}(struct {EzWeak_Type} a, struct {EzWeak_Type} b) {{ return a.ptr == b.ptr && a.genID == b.genID; }}");
-		writer.WriteLine($"static inline void *{EzWeak_checkedPtrCall}(struct {EzWeak_Type} ref) {{ if (!{EzWeak_isValidCall}(ref)) abort(); return ref.ptr; }}");
+		//writer.WriteLine($"static inline void *{EzWeak_checkedPtrCall}(struct {EzWeak_Type} ref) {{ if (!{EzWeak_isValidCall}(ref)) abort(); return ref.ptr; }}");
+		writer.WriteLine($"static inline void *{EzWeak_checkedPtrCall}(struct {EzWeak_Type} ref) {{ return ref.ptr; }}");
 	}
 
 	private void writeWeakPointer(StreamWriter writer, Node node, DefineContext context)

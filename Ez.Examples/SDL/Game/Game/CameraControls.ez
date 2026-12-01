@@ -1,31 +1,31 @@
-#entity PivotCamera = Camera3D
-#entity PivotCamera Camera3D
-#{
-#	var me.hrz_vel Num
-#	var me.rot_vel Num
-#	var me.dis_vel Num
-#	var me.fov_vel Num
-
-#	var me.height Num
-#	var me.rotation Num
-#	var me.distance Num
+#entity OrbitCamera = Camera3D
+entity OrbitCamera Camera3D
+{
+	var me.height Num
+	var me.rotation Num
+	var me.distance Num
 	
-#	init(App.context Context, fov Num)
-#	{
-#		me(App.context, fov)
+	#var me.hrz_vel Num
+	#var me.rot_vel Num
+	#var me.dis_vel Num
+	#var me.fov_vel Num
+
+	init(context Context, fov Num)
+	{
+		me(context, fov)
 		
-#		me.height = 0.5
-#		me.rotation = 1
-#		me.distance = 3
-#	}
-#}
+		me.height = 0.5
+		me.rotation = 1
+		me.distance = 3
+	}
+}
 
 var fov Num = 0.35 # <----------------------- BUG: Forward declaration needed [1]
 var fov_changed = false
 
 func setup()
 {
-	camera = Camera3D(App.context, fov) # <----------------------- BUG: Forward declaration needed [2]
+	camera = OrbitCamera(App.context, fov) # <----------------------- BUG: Forward declaration needed [2]
 }
 
 # ---

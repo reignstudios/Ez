@@ -2,7 +2,7 @@ use SDL3
 use Engine
 use Ez.Math
 
-var camera Camera3D!
+var camera CameraControls.OrbitCamera!
 
 func main()
 {
