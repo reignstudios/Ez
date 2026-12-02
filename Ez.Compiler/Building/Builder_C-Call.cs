@@ -152,7 +152,6 @@ public partial class Builder_C
 
 	private void writeMeArgument(StreamWriter writer, Node meNode, FuncDefine funcDefine)
 	{
-		if (this.writeWeakConversion(writer, meNode, null, DefineContext.Function)) return;
 		if (funcDefine.ownDefine is TypeDefine ownerTypeDef)
 		{
 			var expectedPtrDepth = ownerTypeDef.isPointerWhenPassed() ? 1 : 0;
@@ -160,6 +159,7 @@ public partial class Builder_C
 			{
 				return;
 			}
+			if (this.writeWeakConversion(writer, meNode, null, DefineContext.Function)) return;
 
 			var meTypeName = this.resolveActiveTypeName(meNode.getTypeName());
 			if (meTypeName != null && meNode.hasMemoryAddress())
@@ -181,7 +181,8 @@ public partial class Builder_C
 		var baseDepth = exprTypeDef.getBaseDepth(targetTypeDef);
 		if (baseDepth <= 0) return false;
 
-		var exprPointerDepth = this.getResolvedPointerDepth(expr, DefineContext.Function);
+		var isWeak = exprTypeName?.isWeak() == true;
+		var exprPointerDepth = isWeak ? 1 : this.getResolvedPointerDepth(expr, DefineContext.Function);
 		if (targetPointerDepth > 1) return false;
 
 		if (targetPointerDepth == 1)
@@ -189,7 +190,11 @@ public partial class Builder_C
 			writer.Write('&');
 		}
 
-		if (exprPointerDepth > 1)
+		if (isWeak)
+		{
+			this.writeWeakPointer(writer, expr, DefineContext.Function);
+		}
+		else if (exprPointerDepth > 1)
 		{
 			writer.Write('(');
 			for (int i = 1; i < exprPointerDepth; ++i) writer.Write('*');

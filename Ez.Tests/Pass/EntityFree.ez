@@ -5,20 +5,29 @@ aspect Position {
 entity Unit {
 	var me.position Position
 	init(x Int) { me.position.x = x }
+	func me.readX() Int { return me.position.x }
+}
+
+entity DerivedUnit Unit {
+	init(x Int) { me.position.x = x }
 }
 
 func main() {
-	ref first = Unit(1)
-	ref last = Unit(2)
+	ref first = DerivedUnit(1)
+	ref last = DerivedUnit(2)
+	var weak DerivedUnit! = last
+	if weak != nil {
+		if weak.readX() != 2 { C.Lib.exit(7) }
+	} else { C.Lib.exit(8) }
 	if first.position.x != 1 { C.Lib.exit(1) }
 	free first
 	var count = 0
-	all unit Unit {
+	all unit DerivedUnit {
 		if unit.position.x != 2 { C.Lib.exit(2) }
 		count = count + 1
 	}
 	if count != 1 { C.Lib.exit(3) }
-	ref reused = Unit(3)
+	ref reused = DerivedUnit(3)
 	free last
 	count = 0
 	all position Position {
@@ -27,5 +36,5 @@ func main() {
 	}
 	if count != 1 { C.Lib.exit(5) }
 	free reused
-	all unit Unit { C.Lib.exit(6) }
+	all unit DerivedUnit { C.Lib.exit(6) }
 }

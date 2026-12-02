@@ -16,5 +16,5 @@ entity Ship
 func main()
 {
 	ref s = Ship()
-	var l Life = Ship.lifeAspects[0]
+	var l Life = s.life
 }

@@ -625,7 +625,7 @@ public class AllAction : KeyAction
 			{
 				var hasParam = false;
 				var paramTypeDef = param.getTypeDefine();
-				foreach (var entityVarDef in entityCode.varDefines)
+				foreach (var entityVarDef in entityDef.entityAspectFields())
 				{
 					var entityVarTypeDef = entityVarDef.getTypeDefine();
 					if (entityVarTypeDef == paramTypeDef)
@@ -664,6 +664,14 @@ public class AllAction : KeyAction
 		}
 
 		var paramTypeDef = parameter.getTypeDefine();
+		if (entityDef.isEntity())
+		{
+			foreach (var field in entityDef.entityAspectFields())
+			{
+				if (field.getTypeDefine() == paramTypeDef) return field;
+			}
+			return null;
+		}
 		foreach (var varDef in entityCode.varDefines)
 		{
 			var varTypeDef = varDef.getTypeDefine();

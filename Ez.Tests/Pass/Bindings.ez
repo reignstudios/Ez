@@ -156,7 +156,7 @@ func main()
 	var empty NodeItem! = nil
 	if empty != nil { C.Lib.exit(24) }
 
-	ref hpRef = healAspect(UnitEntity.healthAspects[0], 25)
+	ref hpRef = healAspect(u1.health, 25)
 	if hpRef.hp != 75 { C.Lib.exit(9) }
 
 	var totalHp = 0

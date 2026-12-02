@@ -1,4 +1,5 @@
-﻿namespace Ez;
+using System.Collections.Generic;
+namespace Ez;
 
 using System.Linq;
 using System.Reflection.Metadata;
@@ -212,7 +213,7 @@ public class TypeDefine : KeyDefine
 		}
 
 		// Add `entity` types to global static list for `all` statements.
-		if (keyToken.kind == Token.Kind.EntityKeyword)
+		if (this.isEntity())
 		{
 			Compiler.addEntityDefine(this);
 		}
@@ -220,15 +221,8 @@ public class TypeDefine : KeyDefine
 
 	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
-		if (this.hasFreeFunc())
-		{
-			this.injectFreeFuncDefs();
-		}
-
-		if (this.keyToken.kind == Token.Kind.EntityKeyword)
-		{
-			this.injectEntityVars();
-		}
+		if (this.hasFreeFunc()) this.injectFreeFuncDefs();
+		if (this.isEntity()) this.injectEntityVars();
 
 		base.injectPreResolve(ownModule, ownScope, context);
 	}
@@ -238,20 +232,9 @@ public class TypeDefine : KeyDefine
 		this.validateBaseHierarchy();
 		this.validateTypeRecursion();
 
-		if (this.keyToken.kind == Token.Kind.EntityKeyword)
-		{
-			this.injectEntityAspectVars();
-		}
-
-		if (this.hasFreeFunc())
-		{
-			this.injectFreeFuncCode();
-		}
-
-		if (this.needsCopyFunc())
-		{
-			this.injectCopyFuncDefAndCode();
-		}
+		if (this.isEntity()) this.injectEntityAspectVars();
+		if (this.hasFreeFunc()) this.injectFreeFuncCode();
+		if (this.needsCopyFunc()) this.injectCopyFuncDefAndCode();
 
 		base.injectPostResolve(ownModule, ownScope, context);
 	}
@@ -321,7 +304,7 @@ public class TypeDefine : KeyDefine
 	private bool hasFreeFunc()
 	{
 		return this.isOwningHeapType() ||
-			this.keyToken.kind == Token.Kind.EntityKeyword ||
+			this.isEntity() ||
 			this.isAspect() ||
 			this.isOwningInlineType();
 	}
@@ -471,7 +454,7 @@ public class TypeDefine : KeyDefine
 
 	internal Node[] buildHeapAllocation(FuncDefine function, CodeScope scope, Token instance, TypeName type, Node? tailSize = null)
 	{
-		var isEntity = this.keyToken.kind == Token.Kind.EntityKeyword;
+		var isEntity = this.isEntity();
 		var variable = new VarDefine(this.ownModule, function, scope, isEntity ? Token.RefKeyword : Token.OutKeyword, null, instance, type, null, null)
 		{
 			isCompilerGenerated = true
@@ -1086,26 +1069,37 @@ public class TypeDefine : KeyDefine
 		codeDef.injectVarDefine(entityCapacity_NameToken, sizeTypeNameToken, null, this.ownModule, this, true);
 	}
 
+	internal IEnumerable<VarDefine> entityAspectFields()
+	{
+		TypeDefine? type = this;
+		while (type != null && type.isEntity())
+		{
+			if (type.definition is CodeScope code && code.varDefines != null)
+			{
+				foreach (var field in code.varDefines)
+				{
+					if (field.isMember() && field.getTypeDefine()?.isAspect() == true)
+					{
+						yield return field;
+					}
+				}
+			}
+
+			type = type.getBaseDefine();
+		}
+	}
+
 	private void injectEntityAspectVars()
 	{
-		if (this.ownModule == null) return; // TODO: Throw error?
-		if (this.definition is not CodeScope codeDef || codeDef.varDefines == null) return; // TODO: Throw error?
+		if (this.ownModule == null || this.definition is not CodeScope code) return;
 
-		// Inject a "global list" reference for every `aspect` member.
-		// This list is where the actual `aspect` instance will be allocated.
-		foreach (var varDef in codeDef.varDefines)
+		foreach (var field in this.entityAspectFields())
 		{
-			var varTypeDef = varDef.getTypeDefine();
-			if (varTypeDef == null) continue;
-			if (varTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
-			{
-				//var ptrToken = new Token(nameToken.source, Token.Kind.MultiplyOperator);
-				//var typeMarks = new TypeMark[] { new TypeMark(ptrToken, null) };
+			var fieldItemsName = field.getItemsName();
+			var fieldTypeDef = field.getTypeDefine()!;
 
-				var aspectsVarName = Token.Name(varDef.getItemsName());
-				var aspectsVarDef = codeDef.injectVarDefine(aspectsVarName, varTypeDef.nameToken, null, this.ownModule, this, true);
-				aspectsVarDef.resolveStructure(this.ownModule, codeDef, null);
-			}
+			var array = code.injectVarDefine(Token.Name(fieldItemsName), fieldTypeDef.nameToken, null, this.ownModule, this, true);
+			array.resolveStructure(this.ownModule, code, null);
 		}
 	}
 
@@ -1152,7 +1146,6 @@ public class TypeDefine : KeyDefine
 	private void injectEntityRemoval(CodeScope scope, FuncDefine destructor)
 	{
 		Node index() => heapMember(Token.MeKeyword, entityIndex_NameToken.toText());
-		//Node tail() => ecsSlot(entityArray_NameToken, new Name(entityCount_NameToken));
 		
 		scope.addNode(
 			assign(
@@ -1189,44 +1182,15 @@ public class TypeDefine : KeyDefine
 		swap.addNode(
 			assign(
 				ecsSlot(entityArray_NameToken, index()),
-				new Name(entityMove_NameToken)//tail()
+				new Name(entityMove_NameToken)
 			)
 		);
-		//swap.addNode(
-		//	new VarDefine(
-		//		this.ownModule, destructor, swap, Token.RefKeyword, null,
-		//		entitySlots_NameToken,
-		//		new TypeName(this.nameToken, null, [Token.MultiplyOperator]), null,
-		//		new Assignment(
-		//			Token.EqualOperator,
-		//			new Name(entityArray_NameToken)
-		//		)
-		//	)
-		//);
-		//swap.addNode(
-		//	new VarDefine(
-		//		this.ownModule, destructor, swap, Token.VarKeyword, null,
-		//		tailIndex_NameToken,
-		//		new TypeName(Token.Ez_Int, null, null), null,
-		//		new Assignment(Token.EqualOperator, new Name(entityCount_NameToken))
-		//	)
-		//);
-		//swap.addNode(
-		//	assign(
-		//		heapMember(entityMoved_NameToken, entityIndex_NameToken.toText()),
-		//		index()
-		//	)
-		//);
-		
-		if (this.definition is CodeScope code && code.varDefines != null)
+		swap.addNode(assign(heapMember(entityMove_NameToken, entityIndex_NameToken.toText()), index()));
+		foreach (var field in this.entityAspectFields())
 		{
-			foreach (var field in code.varDefines)
-			{
-				if (!field.isMember() || field.getTypeDefine()?.isAspect() != true) continue;
-				var array = Token.Name(field.getItemsName());
-				swap.addNode(assign(ecsSlot(array, index()), ecsSlot(array, new Name(entityCount_NameToken))));
-				//swap.addNode(assign(heapMember(entityMoved_NameToken, field.nameToken.toText()), ecsSlot(array, index())));
-			}
+			var array = Token.Name(field.getItemsName());
+			swap.addNode(assign(ecsSlot(array, index()), ecsSlot(array, new Name(entityCount_NameToken))));
+			swap.addNode(assign(heapMember(entityMove_NameToken, field.nameToken.toText()), ecsSlot(array, index())));
 		}
 	}
 
@@ -1354,7 +1318,7 @@ public class TypeDefine : KeyDefine
 			nodes[3]
 		];
 
-		if (this.definition is CodeScope codeDef && codeDef.varDefines != null)
+		if (this.definition is CodeScope)
 		{
 			// Ez: `var repairIndex Int = 0`
 			growScope.addNode(
@@ -1379,13 +1343,9 @@ public class TypeDefine : KeyDefine
 			);
 
 			// Add realloc calls to grow scope.
-			foreach (var varDef in codeDef.varDefines)
+			foreach (var varDef in this.entityAspectFields())
 			{
-				var varTypeDef = varDef.getTypeDefine();
-				if (varDef.meToken == null || varTypeDef == null || varTypeDef.keyToken.kind != Token.Kind.AspectKeyword)
-				{
-					continue;
-				}
+				var varTypeDef = varDef.getTypeDefine()!;
 
 				var aspectArray_NameToken = Token.Name(varDef.getItemsName());
 				var varNameToken = varDef.nameToken;
@@ -1460,17 +1420,10 @@ public class TypeDefine : KeyDefine
 				)
 			);
 
-			foreach (var varDef in codeDef.varDefines)
+			foreach (var varDef in this.entityAspectFields())
 			{
-				var varTypeDef = varDef.getTypeDefine();
-				if (varDef.meToken == null || varTypeDef == null || varTypeDef.keyToken.kind != Token.Kind.AspectKeyword)
-				{
-					continue;
-				}
-
 				var aspectArray_NameToken = Token.Name(varDef.getItemsName());
 				var varNameToken = varDef.nameToken;
-				var varTypeToken = varTypeDef.nameToken;
 
 				// Ez: `repairEntity.aspect = aspectArray[repairIndex]`
 				repairScope.addNode(
