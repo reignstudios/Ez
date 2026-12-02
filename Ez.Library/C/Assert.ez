@@ -1,4 +1,3 @@
-use C
 use @extern("assert.h")
 
 func assert(expression Int) @extern("assert")

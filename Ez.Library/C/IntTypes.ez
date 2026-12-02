@@ -1,4 +1,3 @@
-use C
 use @extern("inttypes.h")
 
 # Library Macros

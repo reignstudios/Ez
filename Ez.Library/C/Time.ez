@@ -1,4 +1,3 @@
-use C
 use @extern("time.h")
 
 struct Clock @numeric @extern("clock_t")

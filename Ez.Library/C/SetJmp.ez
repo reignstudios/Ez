@@ -1,4 +1,3 @@
-use C
 use @extern("setjmp.h")
 
 # Library Types
