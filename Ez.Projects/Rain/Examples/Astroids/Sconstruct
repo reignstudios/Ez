@@ -1,0 +1,27 @@
+import os
+import shutil
+import subprocess
+
+
+def build_program(target, source, env):
+    subprocess.run([env['EZ'], 'Astroids'], check=True)
+    output = target[0].get_abspath()
+    os.makedirs(os.path.dirname(output), exist_ok=True)
+    shutil.copy2(os.path.join('.ez', 'bin', 'Astroids.exe'), output)
+
+
+env = Environment(ENV=os.environ, EZ=ARGUMENTS.get('EZ', 'ez'))
+env['GLSLANG'] = ARGUMENTS.get(
+    'GLSLANG', r'C:\MSYS64\ucrt64\bin\glslangValidator.exe')
+
+shaders = []
+for stage in ('vert', 'frag', 'comp'):
+    for source in Glob(f'Program/Shaders/*.{stage}'):
+        shaders.extend(env.Command(
+            f'Build/Shaders/{source.name}.spv', source,
+            '"$GLSLANG" -V "$SOURCE" -o "$TARGET"'))
+
+program = env.Command('Build/Astroids.exe', 'Astroids.ez', build_program)
+# Ez tracks its own package dependencies, including those outside this example.
+env.AlwaysBuild(program)
+Default(program + shaders)
