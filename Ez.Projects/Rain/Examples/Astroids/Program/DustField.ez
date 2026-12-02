@@ -1,0 +1,22 @@
+# TODO: fill these in from `Dust.h`/`.c` source!
+
+#object DustField
+#{
+#    var me.quad_mesh Mesh3D
+#    var me.graphics_pipeline SDL.GPUGraphicsPipeline*
+#    var me.compute_pipeline SDL.GPUComputePipeline*
+#    var me.particle_buffer SDL.GPUBuffer*
+#    var me.indirect_buffer SDL_GPUBuffer*
+#    var me.max_particle_count UInt32
+#    var me.spawn_cursor UInt32
+#    var me.emission_radius Num
+#    var me.spawn_interval Num
+#    var me.spawn_accumulator Num
+#    var me.elapsed_seconds Num
+#    var me.texture_index UInt32
+#	
+#	func me.create(renderer Renderer, max_particle_count UInt32) Bool {}
+#	func me.update(renderer Renderer, camera Camera3D, delta_seconds Num) Bool {}
+#	func me.render(renderer Renderer, camera Camera3D) Bool {}
+#	func me.destroy(renderer Renderer) {}
+#}

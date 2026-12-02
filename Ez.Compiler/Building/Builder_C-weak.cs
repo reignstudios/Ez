@@ -18,7 +18,7 @@ public partial class Builder_C
 	{
 		//// HACK: Write standard C headers.
 		//writer.WriteLine("#include <stdlib.h>");
-		//writer.WriteLine("#include <stdint.h>");
+		writer.WriteLine("#include <stdint.h>");
 		//writer.WriteLine("#include <string.h>");
 
 		writer.WriteLine($"struct {EzWeak_Type} {{ void *ptr; {EzWeak_genID_Type} genID; }};");

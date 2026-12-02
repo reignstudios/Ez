@@ -1,7 +1,24 @@
 use Rain
 use Ez.Math
+use Program
+
+struct PlayerInput
+{
+	var me.rotation Vec3D
+	var me.thrust Num
+	var me.boost Bool
+	var me.fire Bool
+}
+
+#func getGamepadStickAxis(gamepad SDL.Gamepad*, axis SDL.GamepadAxis) Num {}
+
+#func getGamepadTriggerAxis(gamepad SDL.Gamepad*, axis SDL.GamepadAxis) Num {}
+
+#func getPlayerInput(context Context) PlayerInput {} # NOTE: The C version uses custom `Engine` instead of Rain `Context` type here.
+
+# ...
 
 func main()
 {
-	# TODO
+	IO.print("TODO: Complete the Astroids C-to-Ez port!")
 }
