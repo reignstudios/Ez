@@ -1,0 +1,94 @@
+#version 450
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+struct DustParticle {
+    vec4 position_scale;
+    vec4 velocity_age;
+    vec4 state;
+};
+
+layout(set = 1, binding = 0, std430) buffer ParticleBuffer {
+    DustParticle particles[];
+} particle_buffer;
+
+layout(set = 2, binding = 0, std140) uniform ComputeUniforms {
+    uint particle_count;
+    uint spawn_start_index;
+    uint spawn_count;
+    uint padding0;
+    float delta_seconds;
+    float elapsed_seconds;
+    float emission_radius;
+    float padding1;
+    vec4 emission_center;
+};
+
+float HashFloat(float seed)
+{
+    return fract(sin(seed) * 43758.5453123);
+}
+
+bool IsSpawnIndex(uint index)
+{
+    uint wrapped_index;
+
+    if (spawn_count == 0u || particle_count == 0u) {
+        return false;
+    }
+
+    wrapped_index = (index + particle_count - spawn_start_index) % particle_count;
+    return wrapped_index < spawn_count;
+}
+
+void main()
+{
+    uint index = gl_GlobalInvocationID.x;
+    DustParticle particle;
+    float seed;
+    float angle;
+    float radius;
+    float height;
+    float speed;
+    float lifetime;
+    float scale;
+
+    if (index >= particle_count) {
+        return;
+    }
+
+    particle = particle_buffer.particles[index];
+
+    if (particle.position_scale.w > 0.0) {
+        particle.position_scale.xyz += particle.velocity_age.xyz * delta_seconds;
+        particle.velocity_age.w += delta_seconds;
+
+        if (particle.velocity_age.w >= particle.state.x) {
+            particle.position_scale.w = 0.0;
+        }
+    }
+
+    if (IsSpawnIndex(index)) {
+        seed = float(index) + (elapsed_seconds * 17.0);
+        angle = HashFloat(seed + 1.0) * 6.28318530718;
+        radius = sqrt(HashFloat(seed + 2.0)) * emission_radius;
+        height = (HashFloat(seed + 3.0) * 2.0) - 1.0;
+        speed = 0.35 + (HashFloat(seed + 4.0) * 0.65);
+        lifetime = 0.5 + HashFloat(seed + 5.0);
+        scale = (0.35 + (HashFloat(seed + 6.0) * 0.55)) * 0.75;
+
+        particle.position_scale = vec4(
+            emission_center.x + (cos(angle) * radius),
+            emission_center.y + (height * emission_radius * 0.45),
+            emission_center.z + (sin(angle) * radius),
+            scale);
+        particle.velocity_age = vec4(
+            cos(angle) * speed * 0.12,
+            height * 0.08,
+            sin(angle) * speed * 0.12,
+            0.0);
+        particle.state = vec4(lifetime, 0.0, 0.0, 0.0);
+    }
+
+    particle_buffer.particles[index] = particle;
+}

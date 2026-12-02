@@ -1,0 +1,107 @@
+var waveTime Num
+def waveSpeed Num = 0.25
+def waveHeight Num = 0.25
+def waveRadius Num = 2.0
+
+def particleCount Int = 256
+
+var deathTimer Num
+def deathDuration Num = 3.0
+
+aspect ParticleID
+{
+	var me.id Int
+}
+
+entity Particle3D
+{
+	var me.item ParticleID
+	var me.place Place3D
+	var me.scale Scale1D
+	#var me.motion Motion3D
+	var me.mesh MeshInstance3D
+	
+	init(id Int, meshResource MeshResource3D)
+	{
+		me.item.id = id
+		me.place.position = Vec3D(0, 0, 0)
+		me.place.basis = Basis3D()
+		me.scale.value = 1.0
+		me.mesh.resource = meshResource
+	}
+}
+
+func setup()
+{
+	# Spawn particle entities.
+	for i = countTo(particleCount)
+	{
+		if i % 2 {
+			Particle3D(i, BasicShapes.triMesh)
+		} else i % 3 {
+			Particle3D(i, BasicShapes.quadMesh)
+		} else {
+			Particle3D(i, BasicShapes.cubeMesh)
+		}
+	}
+}
+
+func update(delta Time)
+{
+	# Update waveform time.
+	waveTime += 2.0 * delta
+	
+	# TEST: Free particle periodically.
+	#killTimerUpdate(delta)
+	
+	# Update particle entities in a waveform.
+	all item ParticleID, place Place3D, scale Scale1D
+	{
+		var t = waveTime + (item.id * 0.5)
+		var r = waveRadius + (SDL.sin(3.0 * waveTime + (item.id * 0.1)) * 0.25)
+		place.position.x = SDL.cosf(t * waveSpeed) * r
+		place.position.y = (SDL.sinf(t) * waveHeight) - 3.0 + (item.id * 0.025)
+		place.position.z = SDL.sinf(t * waveSpeed) * r
+		scale.value = SDL.cosf(t * 0.75) * 0.125
+	}
+}
+
+func renderPass(step RenderStep, pass RenderPass)
+{
+	if camera == nil { return }
+	
+	# Draw particle entities to render frame.
+	all item ParticleID, place Place3D, scale Scale1D, mesh MeshInstance3D
+	{
+		MeshInstance3D.pushTo(step, camera.viewPort, place.position, Basis3D(), scale.value)
+		mesh.drawTo(pass)
+	}
+}
+
+# ---
+
+func killTimerUpdate(delta Time)
+{
+	deathTimer += delta
+	if deathTimer >= deathDuration {
+		deathTimer = 0.0
+		killOddParticles()
+	}
+}
+
+func killOddParticles()
+{
+	# Remove odd particles.
+	all p Particle3D {
+		if p.item.id % 2 == 0 {
+			free p
+		}
+	}
+	
+	# Reset IDs for next death.
+	var i Int = 0
+	all p Particle3D {
+		p.item.id = i
+		i = i + 1
+	}
+}

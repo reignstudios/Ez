@@ -19,27 +19,24 @@ public class Literal : Node
 
 	public override TypeDefine? getTypeDefine()
 	{
-		TypeDefine? litType;
 		switch (this.token.kind)
 		{
-			case Token.Kind.NoneLiteral: return Compiler.cType_Void; // return null;
+			case Token.Kind.NoneLiteral: return Compiler.cType_Void;
 
 			case Token.Kind.TrueLiteral:
-			case Token.Kind.FalseLiteral: litType = Compiler.ezType_Bool; break;
+			case Token.Kind.FalseLiteral: return Compiler.ezType_Bool;
 
-			case Token.Kind.IntLiteral: litType = Compiler.ezType_Int; break;
-			case Token.Kind.IntegerLiteral: litType = Compiler.ezType_Integer; break;
+			case Token.Kind.IntLiteral: return Compiler.ezType_Int;
+			case Token.Kind.IntegerLiteral: return Compiler.ezType_Integer;
 
-			case Token.Kind.NumLiteral: litType = Compiler.ezType_Num; break;
-			case Token.Kind.NumberLiteral: litType = Compiler.ezType_Number; break;
+			case Token.Kind.NumLiteral: return Compiler.ezType_Num;
+			case Token.Kind.NumberLiteral: return Compiler.ezType_Number;
 
-			case Token.Kind.CharLiteral: litType = Compiler.ezType_Char; break;
-			case Token.Kind.TextLiteral: litType = Compiler.ezType_Text; break;
+			case Token.Kind.CharLiteral: return Compiler.ezType_Char;
+			case Token.Kind.TextLiteral: return Compiler.ezType_Text;
 
 			default: throw new Compiler.Error($"Failed to get Literal type: {this.token.toError()} - {this.token.kind.ToString()}");
 		}
-
-		return litType;
 	}
 
 	public override int getPointerDepth(DefineContext context, int depth)

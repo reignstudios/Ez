@@ -1,0 +1,46 @@
+# --------------------------------------- #
+# --- MOCKUP OF EDITOR GENERATED FILE --- #
+# --------------------------------------- #
+
+func setup_generated()
+{
+	Demo.BasicShapes.setup()
+	Demo.FloatingShapes.setup()
+	Demo.CameraControls.setup()
+}
+
+func cleanup_generated()
+{
+	Demo.BasicShapes.cleanup()
+}
+
+func keyPressed_generated(key SDL.KeyboardEvent)
+{
+	Demo.QuitShortcut.keyPressed(key)
+	Demo.CameraControls.keyPressed(key)
+}
+
+func keyReleased_generated(key SDL.KeyboardEvent)
+{
+	Demo.BasicShapes.keyReleased(key)
+	Demo.CameraControls.keyReleased(key)
+}
+
+func update_generated(delta Time)
+{
+	Demo.FloatingShapes.update(delta)
+	Demo.CameraControls.update(delta)
+}
+
+func renderStep_generated(step RenderStep)
+{
+	#Demo.FloatingShapes.renderStep(step)
+	Demo.CameraControls.renderStep(step)
+}
+
+func renderPass_generated(step RenderStep, pass RenderPass)
+{
+	Demo.BasicShapes.renderPass(step, pass)
+	Demo.FloatingShapes.renderPass(step, pass)
+	#Demo.CameraControls.renderPass(step, pass)
+}

@@ -1,0 +1,80 @@
+#version 450
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+struct LaserInstance {
+    vec4 position_scale;
+    vec4 rotation;
+};
+
+struct LaserState {
+    vec4 velocity_age;
+    vec4 state;
+};
+
+layout(set = 1, binding = 0, std430) buffer InstanceBuffer {
+    LaserInstance instances[];
+} instance_buffer;
+
+layout(set = 1, binding = 1, std430) buffer StateBuffer {
+    LaserState states[];
+} state_buffer;
+
+layout(set = 2, binding = 0, std140) uniform ComputeUniforms {
+    uint particle_count;
+    uint spawn_start_index;
+    uint spawn_count;
+    uint padding0;
+    float delta_seconds;
+    float elapsed_seconds;
+    float padding1;
+    float padding2;
+    vec4 emitter_position;
+    vec4 emitter_velocity;
+    vec4 emitter_rotation;
+};
+
+bool IsSpawnIndex(uint index)
+{
+    uint wrapped_index;
+
+    if (spawn_count == 0u || particle_count == 0u) {
+        return false;
+    }
+
+    wrapped_index = (index + particle_count - spawn_start_index) % particle_count;
+    return wrapped_index < spawn_count;
+}
+
+void main()
+{
+    uint index = gl_GlobalInvocationID.x;
+    LaserInstance instance;
+    LaserState state;
+
+    if (index >= particle_count) {
+        return;
+    }
+
+    instance = instance_buffer.instances[index];
+    state = state_buffer.states[index];
+
+    if (instance.position_scale.w > 0.0) {
+        instance.position_scale.xyz += state.velocity_age.xyz * delta_seconds;
+        state.velocity_age.w += delta_seconds;
+
+        if (state.velocity_age.w >= state.state.x) {
+            instance.position_scale.w = 0.0;
+        }
+    }
+
+    if (IsSpawnIndex(index)) {
+        instance.position_scale = vec4(emitter_position.xyz, 0.6);
+        instance.rotation = emitter_rotation;
+        state.velocity_age = vec4(emitter_velocity.xyz, 0.0);
+        state.state = vec4(1.5, 0.0, 0.0, 0.0);
+    }
+
+    instance_buffer.instances[index] = instance;
+    state_buffer.states[index] = state;
+}

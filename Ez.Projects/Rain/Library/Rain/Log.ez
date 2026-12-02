@@ -1,0 +1,8 @@
+#if DEBUG
+func debug(message Text) { SDL.log(message) }
+#end
+func write(message Text) { SDL.log(message) }
+func info(message Text) { SDL.log(message) } # TODO: Prefix `Info: `
+func note(message Text) { SDL.log(message) } # TODO: Prefix `Note: `
+func warn(message Text) { SDL.log(message) } # TODO: Prefix `Warn: `
+func error(message Text) { SDL.log(message) } # TODO: Prefix `ERROR: `

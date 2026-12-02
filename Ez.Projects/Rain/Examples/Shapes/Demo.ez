@@ -1,0 +1,15 @@
+use Rain
+#use SDL3
+#use Ez.Math
+
+var camera CameraControls.OrbitCamera!
+
+func main()
+{
+	IO.print("Program start.")
+	
+	if App.setup(1280, 720) != true { return }
+	App.run() # Run app until it's quit.
+	
+	IO.print("Program exit.")
+}

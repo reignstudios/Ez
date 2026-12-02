@@ -1,0 +1,65 @@
+#use Rain.Graphics
+
+#tuple Frame
+#{
+#	var me.deltaTime Time
+#	var me.startTime Time
+#	var me.currentTime Time
+#}
+
+object Context
+{
+	var me.name C.Char*
+	var me.window SDL.Window*
+	var me.device SDL.GPUDevice*
+	
+	init(name C.Char*)
+	{
+		me.name = name
+		me.window = nil
+		me.device = nil
+	}
+	
+	func me.setup(w Int, h Int, flags SDL.WindowFlags) Bool
+	{
+		if SDL.initialize(SDL.init_video) == false {
+			SDL.log("Failed to initialize SDL: %s", SDL.getError())
+			return false
+		}
+		
+		me.window = SDL.createWindow(me.name, w, h, flags)
+		if me.window == nil {
+			SDL.log("CreateWindow failed: %s", SDL.getError())
+			return false
+		}
+		
+		var gpuFormat = SDL.gpu_shaderformat_spirv | SDL.gpu_shaderformat_dxil | SDL.gpu_shaderformat_msl
+		me.device = SDL.createGPUDevice(gpuFormat, true, nil)
+		if me.device == nil {
+			SDL.log("GPUCreateDevice failed: %s", SDL.getError())
+			return false
+		}
+		
+		if SDL.claimWindowForGPUDevice(me.device, me.window) != true {
+			SDL.log("GPUClaimWindow failed: %s", SDL.getError())
+			return false
+		}
+		
+		return true
+	}
+	
+	func me.cleanup()
+	{
+		SDL.releaseWindowFromGPUDevice(me.device, me.window)
+		SDL.destroyGPUDevice(me.device)
+		SDL.destroyWindow(me.window)
+		SDL.quit()
+	}
+	
+	func me.getViewSize() ViewSize
+	{
+		var size ViewSize
+		SDL.getWindowSize(me.window, size.width, size.height)
+		return size
+	}
+}

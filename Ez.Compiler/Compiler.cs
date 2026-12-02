@@ -25,6 +25,11 @@ public class Compiler
 	internal static TypeDefine? cType_Size;
 
 	internal static TypeDefine? ezType_Bool;
+	internal static TypeDefine? ezType_Unit;
+	internal static TypeDefine? ezType_Count;
+
+	internal static TypeDefine? ezType_Byte;
+	internal static TypeDefine? ezType_Index;
 
 	internal static TypeDefine? ezType_Int;
 	internal static TypeDefine? ezType_Integer;
@@ -411,6 +416,11 @@ public class Compiler
 
 		// Ez types.
 		ezType_Bool = ezModule.findTypeDefine("Bool");
+		ezType_Unit = ezModule.findTypeDefine("Unit");
+		ezType_Count = ezModule.findTypeDefine("Count");
+
+		ezType_Byte = ezModule.findTypeDefine("Byte");
+		ezType_Index = ezModule.findTypeDefine("Index");
 
 		ezType_Int = ezModule.findTypeDefine("Int");
 		ezType_Integer = ezModule.findTypeDefine("Integer");

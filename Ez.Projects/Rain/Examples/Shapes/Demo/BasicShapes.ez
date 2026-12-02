@@ -1,0 +1,62 @@
+var triPreset MeshPreset3D
+var quadPreset MeshPreset3D
+var cubePreset MeshPreset3D
+
+var triMesh MeshResource3D
+var quadMesh MeshResource3D
+var cubeMesh MeshResource3D
+
+var meshKind = MeshPreset3D.Kind.tri
+
+func setup()
+{
+	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
+	quadPreset = MeshPreset3D(MeshPreset3D.Kind.quad)
+	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
+	
+	triMesh = MeshResource3D(App.context, triPreset)
+	quadMesh = MeshResource3D(App.context, quadPreset)
+	cubeMesh = MeshResource3D(App.context, cubePreset)
+}
+
+func cleanup()
+{
+	triMesh.release()
+	quadMesh.release()
+	cubeMesh.release()
+}
+
+func keyReleased(key SDL.KeyboardEvent)
+{
+	# Cycle meshes.
+	if key.scancode == SDL.scancode_1 { meshKind = MeshPreset3D.Kind.tri }
+	else key.scancode == SDL.scancode_2 { meshKind = MeshPreset3D.Kind.quad }
+	else key.scancode == SDL.scancode_3 { meshKind = MeshPreset3D.Kind.cube }
+}
+
+func renderPass(step RenderStep, pass RenderPass)
+{
+	var renderPass = pass.renderPass
+	
+	if meshKind == MeshPreset3D.Kind.tri {
+		var vertexBinding = SDL.GPUBufferBinding(triMesh.vertexBuffer, 0)
+		var indexBinding = SDL.GPUBufferBinding(triMesh.indexBuffer, 0)
+		SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
+		SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+		SDL.drawGPUIndexedPrimitives(renderPass, triPreset.indexCount, 1, 0, 0, 0)
+	}
+	else meshKind == MeshPreset3D.Kind.quad {
+		var vertexBinding = SDL.GPUBufferBinding(quadMesh.vertexBuffer, 0)
+		var indexBinding = SDL.GPUBufferBinding(quadMesh.indexBuffer, 0)
+		SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
+		SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+		SDL.drawGPUIndexedPrimitives(renderPass, quadPreset.indexCount, 1, 0, 0, 0)
+	}
+	else meshKind == MeshPreset3D.Kind.cube {
+		var vertexBinding = SDL.GPUBufferBinding(cubeMesh.vertexBuffer, 0)
+		var indexBinding = SDL.GPUBufferBinding(cubeMesh.indexBuffer, 0)
+		SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
+		SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+		SDL.drawGPUIndexedPrimitives(renderPass, cubePreset.indexCount, 1, 0, 0, 0)
+	}
+}

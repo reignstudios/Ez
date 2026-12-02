@@ -1,0 +1,38 @@
+#version 450
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+struct InstanceData {
+    vec4 position_scale;
+    vec4 rotation;
+};
+
+layout(set = 1, binding = 0, std430) buffer InstanceBuffer {
+    InstanceData instances[];
+} instance_buffer;
+
+layout(set = 2, binding = 0, std140) uniform ComputeUniforms {
+    uint instance_count;
+    uint padding0;
+    uint padding1;
+    uint padding2;
+};
+
+void main()
+{
+    uint index = gl_GlobalInvocationID.x;
+    InstanceData instance;
+    const float two_pi = 6.28318530718;
+
+    if (index >= instance_count) {
+        return;
+    }
+
+    instance = instance_buffer.instances[index];
+    instance.position_scale.w = max(instance.position_scale.w, 0.01);
+    instance.rotation.x = mod(instance.rotation.x, two_pi);
+    instance.rotation.y = mod(instance.rotation.y, two_pi);
+    instance.rotation.z = mod(instance.rotation.z, two_pi);
+    instance.rotation.w = 0.0;
+    instance_buffer.instances[index] = instance;
+}

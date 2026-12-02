@@ -1,0 +1,101 @@
+#version 450
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+struct RockDustInstance {
+    vec4 position_scale;
+    vec4 rotation;
+};
+
+struct RockDustState {
+    vec4 velocity_age;
+    vec4 state;
+};
+
+layout(set = 1, binding = 0, std430) buffer InstanceBuffer {
+    RockDustInstance instances[];
+} instance_buffer;
+
+layout(set = 1, binding = 1, std430) buffer StateBuffer {
+    RockDustState states[];
+} state_buffer;
+
+layout(set = 2, binding = 0, std140) uniform ComputeUniforms {
+    uint particle_count;
+    uint spawn_start_index;
+    uint spawn_count;
+    uint padding0;
+    float delta_seconds;
+    float elapsed_seconds;
+    float emitter_radius;
+    float padding2;
+    vec4 emitter_position;
+    vec4 emitter_velocity;
+};
+
+float HashFloat(float seed)
+{
+    return fract(sin(seed) * 43758.5453123);
+}
+
+bool IsSpawnIndex(uint index)
+{
+    uint wrapped_index;
+
+    if (spawn_count == 0u || particle_count == 0u) {
+        return false;
+    }
+
+    wrapped_index = (index + particle_count - spawn_start_index) % particle_count;
+    return wrapped_index < spawn_count;
+}
+
+void main()
+{
+    uint index = gl_GlobalInvocationID.x;
+    RockDustInstance instance;
+    RockDustState state;
+    float seed;
+    float lifetime;
+    float scale;
+    vec3 random_direction;
+    vec3 spawn_offset;
+
+    if (index >= particle_count) {
+        return;
+    }
+
+    instance = instance_buffer.instances[index];
+    state = state_buffer.states[index];
+
+    if (instance.position_scale.w > 0.0) {
+        instance.position_scale.xyz += state.velocity_age.xyz * delta_seconds;
+        state.velocity_age.w += delta_seconds;
+        instance.position_scale.w = max(instance.position_scale.w - (delta_seconds * 0.45), 0.0);
+
+        if (state.velocity_age.w >= state.state.x) {
+            instance.position_scale.w = 0.0;
+        }
+    }
+
+    if (IsSpawnIndex(index)) {
+        seed = float(index) + (elapsed_seconds * 37.0);
+        lifetime = 0.9 + (HashFloat(seed + 1.0) * 0.9);
+        scale = 0.75 + (HashFloat(seed + 2.0) * 0.35);
+        random_direction = normalize(vec3(
+            (HashFloat(seed + 3.0) * 2.0) - 1.0,
+            (HashFloat(seed + 4.0) * 2.0) - 1.0,
+            (HashFloat(seed + 5.0) * 2.0) - 1.0));
+        spawn_offset = random_direction * (HashFloat(seed + 6.0) * emitter_radius);
+
+        instance.position_scale = vec4(emitter_position.xyz + spawn_offset, scale);
+        instance.rotation = vec4(0.0, 0.0, 0.0, 0.0);
+        state.velocity_age = vec4(
+            (emitter_velocity.xyz * 0.1) + (random_direction * (4.0 + (emitter_radius * 0.75))),
+            0.0);
+        state.state = vec4(lifetime, 0.0, 0.0, 0.0);
+    }
+
+    instance_buffer.instances[index] = instance;
+    state_buffer.states[index] = state;
+}
