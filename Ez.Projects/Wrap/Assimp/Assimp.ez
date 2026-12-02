@@ -1,0 +1,28 @@
+use @extern("assimp/cimport.h")
+use @extern("assimp/scene.h")
+use @extern("assimp/postprocess.h")
+
+struct Scene @extern("struct aiScene")
+{
+	var me.meshCount UInt32 @extern("mNumMeshes")
+	var me.meshes Mesh** @extern("mMeshes")
+}
+
+struct Mesh @extern("struct aiMesh")
+{
+	var me.vertexCount UInt32 @extern("mNumVertices")
+	var me.faceCount UInt32 @extern("mNumFaces")
+	var me.faces Face* @extern("mFaces")
+}
+
+struct Face @extern("struct aiFace")
+{
+	var me.indexCount UInt32 @extern("mNumIndices")
+	var me.indices UInt32* @extern("mIndices")
+}
+
+def triangulate UInt32 @extern("aiProcess_Triangulate")
+
+func importFile(path const C.Char*, flags UInt32) const Scene* @extern("aiImportFile")
+func releaseImport(scene const Scene*) @extern("aiReleaseImport")
+func getErrorString() const C.Char* @extern("aiGetErrorString")

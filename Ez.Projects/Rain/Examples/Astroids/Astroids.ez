@@ -20,5 +20,32 @@ struct PlayerInput
 
 func main()
 {
-	IO.print("TODO: Complete the Astroids C-to-Ez port!")
+	var scene = Assimp.importFile("Media/Models/PlayerShip_001.glb", Assimp.triangulate)
+	if scene == nil
+	{
+		C.IO.puts(Assimp.getErrorString())
+		C.Lib.exit(1)
+	}
+	if scene.meshCount == 0
+	{
+		IO.print("Imported ship has no meshes")
+		Assimp.releaseImport(scene)
+		C.Lib.exit(2)
+	}
+	var mesh Assimp.Mesh* = scene.meshes[0]
+	if mesh.vertexCount == 0 or mesh.faceCount == 0
+	{
+		IO.print("Imported ship mesh has no vertices or faces")
+		Assimp.releaseImport(scene)
+		C.Lib.exit(3)
+	}
+	var face = mesh.faces[0]
+	if face.indexCount != 3 or face.indices[0] >= mesh.vertexCount
+	{
+		IO.print("Imported ship mesh has an invalid first triangle")
+		Assimp.releaseImport(scene)
+		C.Lib.exit(4)
+	}
+	Assimp.releaseImport(scene)
+	IO.print("Assimp imported and validated PlayerShip_001.glb")
 }

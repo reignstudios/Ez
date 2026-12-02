@@ -4,13 +4,18 @@ import subprocess
 
 
 def build_program(target, source, env):
-    subprocess.run([env['EZ'], 'Astroids'], check=True)
+    subprocess.run([env['EZ'], 'Astroids'], env=env['ENV'], check=True)
     output = target[0].get_abspath()
     os.makedirs(os.path.dirname(output), exist_ok=True)
     shutil.copy2(os.path.join('.ez', 'bin', 'Astroids.exe'), output)
 
 
 env = Environment(ENV=os.environ, EZ=ARGUMENTS.get('EZ', 'ez'))
+assimp_include = ARGUMENTS.get(
+    'ASSIMP_INCLUDE', Dir('../../../../../Astroids/Extern/Assimp/include').get_abspath())
+assimp_libs = Dir('../../../Wrap/Assimp/libs').get_abspath()
+env.PrependENVPath('CPATH', os.path.abspath(assimp_include))
+env.PrependENVPath('LIBRARY_PATH', assimp_libs)
 env['GLSLANG'] = ARGUMENTS.get(
     'GLSLANG', r'C:\MSYS64\ucrt64\bin\glslangValidator.exe')
 
@@ -24,4 +29,6 @@ for stage in ('vert', 'frag', 'comp'):
 program = env.Command('Build/Astroids.exe', 'Astroids.ez', build_program)
 # Ez tracks its own package dependencies, including those outside this example.
 env.AlwaysBuild(program)
-Default(program + shaders)
+dll = env.Command('Build/libassimp-6.dll',
+                  os.path.join(assimp_libs, 'libassimp-6.dll'), Copy('$TARGET', '$SOURCE'))
+Default(program + shaders + dll)
