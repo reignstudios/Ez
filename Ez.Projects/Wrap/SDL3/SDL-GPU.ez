@@ -783,9 +783,9 @@ struct GPUBufferBinding @extern("SDL_GPUBufferBinding")
 
 enum GPUTextureType @extern("SDL_GPUTextureType")
 {
-	type_2d        @extern("SDL_GPU_TEXTURETYPE_2D")
-	type_2d_array  @extern("SDL_GPU_TEXTURETYPE_2D_ARRAY")
-	type_3d        @extern("SDL_GPU_TEXTURETYPE_3D")
+	type_2D        @extern("SDL_GPU_TEXTURETYPE_2D")
+	type_2D_array  @extern("SDL_GPU_TEXTURETYPE_2D_ARRAY")
+	type_3D        @extern("SDL_GPU_TEXTURETYPE_3D")
 	cube           @extern("SDL_GPU_TEXTURETYPE_CUBE")
 	cube_array     @extern("SDL_GPU_TEXTURETYPE_CUBE_ARRAY")
 }

@@ -19,7 +19,7 @@ object RenderPipe
 			
 			# Create depth texture info.
 			var depthInfo SDL.GPUTextureCreateInfo
-			depthInfo.type = SDL.GPUTextureType.type_2d
+			depthInfo.type = SDL.GPUTextureType.type_2D
 			depthInfo.format = SDL.GPUTextureFormat.d16_unorm
 			depthInfo.usage = SDL.gpu_textureusage_depth_stencil_target
 			depthInfo.width = viewSize.width
