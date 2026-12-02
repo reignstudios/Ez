@@ -1,7 +1,5 @@
-use SDL3
-use Ez.Math
-
-struct Time = Num
+#use SDL3
+#use Ez.Math
 
 #tuple Frame
 #{

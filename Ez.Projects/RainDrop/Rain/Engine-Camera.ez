@@ -29,7 +29,7 @@ entity Camera3D
 		me.viewPort.lookAt(me.place.position, target, up)
 	}
 	
-	func me.pushTo(step RenderStep)
+	func me.pushTo(step GPU.RenderStep)
 	{
 		me.viewPlanes.pushTo(step)
 		me.viewPort.pushTo(step)

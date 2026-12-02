@@ -91,4 +91,9 @@ func main()
 	var jim = President("Jim", 78, 99, sue, take jet)
 	jim.greet()
 	jim.meeting()
+	
+	var guy Person! = bob
+	var man President! = jim
+	if guy != nil { guy.greet() }
+	if man != nil { man.greet() }
 }

@@ -34,7 +34,7 @@ func keyReleased(key SDL.KeyboardEvent)
 	else key.scancode == SDL.scancode_3 { meshKind = MeshPreset3D.Kind.cube }
 }
 
-func renderPass(step RenderStep, pass RenderPass)
+func renderPass(step GPU.RenderStep, pass GPU.RenderPass)
 {
 	var renderPass = pass.renderPass
 	

@@ -120,7 +120,7 @@ func update(delta Time)
 	#}
 }
 
-func renderStep(step RenderStep)
+func renderStep(step GPU.RenderStep)
 {
 	if camera == nil { return }
 	

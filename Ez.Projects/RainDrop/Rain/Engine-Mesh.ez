@@ -1,13 +1,13 @@
 object MeshShader
 {
-	var me.vertexShader Shader
-	var me.fragmentShader Shader
+	var me.vertexShader GPU.Shader
+	var me.fragmentShader GPU.Shader
 	
 	init(device SDL.GPUDevice*, basePath C.Char*, vertName C.Char*, fragName C.Char*)
 	{
-		var shaderInfo = ShaderInfo(0, 1, 0, 0)
-		me.vertexShader = Shader(device, basePath, vertName, SDL.GPUShaderStage.vertex, shaderInfo)
-		me.fragmentShader = Shader(device, basePath, fragName, SDL.GPUShaderStage.fragment, shaderInfo)
+		var shaderInfo = GPU.ShaderInfo(0, 1, 0, 0)
+		me.vertexShader = GPU.Shader(device, basePath, vertName, SDL.GPUShaderStage.vertex, shaderInfo)
+		me.fragmentShader = GPU.Shader(device, basePath, fragName, SDL.GPUShaderStage.fragment, shaderInfo)
 	}
 	
 	func me.release(device SDL.GPUDevice*)
@@ -86,16 +86,16 @@ aspect MeshInstance3D
 	var me.resource MeshResource3D!
 	#var me.material MeshMaterial!
 	
-	func pushTo(step RenderStep, port ViewPort3D, pos Vec3D) { pushTo(step, port, pos, Basis3D(), 1.0) }
-	func pushTo(step RenderStep, port ViewPort3D, pos Vec3D, basis Basis3D) { pushTo(step, port, pos, basis, 1.0) }
-	func pushTo(step RenderStep, port ViewPort3D, pos Vec3D, basis Basis3D, scale Num)
+	func pushTo(step GPU.RenderStep, port ViewPort3D, pos Vec3D) { pushTo(step, port, pos, Basis3D(), 1.0) }
+	func pushTo(step GPU.RenderStep, port ViewPort3D, pos Vec3D, basis Basis3D) { pushTo(step, port, pos, basis, 1.0) }
+	func pushTo(step GPU.RenderStep, port ViewPort3D, pos Vec3D, basis Basis3D, scale Num)
 	{
 		var modelMatrix = Mat4x4(pos, basis, scale)
 		var modelViewProjMatrix = port.viewProjectionMatrix.transform(modelMatrix)
 		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjMatrix, C.sizeof(Mat4x4))
 	}
 	
-	func me.drawTo(pass RenderPass)
+	func me.drawTo(pass GPU.RenderPass)
 	{
 		if me.resource == nil {
 			SDL.log("Failed to draw MeshInstance3D: Resource is null")

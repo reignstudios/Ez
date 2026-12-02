@@ -32,13 +32,13 @@ func update_generated(delta Time)
 	Game.CameraControls.update(delta)
 }
 
-func renderStep_generated(step RenderStep)
+func renderStep_generated(step GPU.RenderStep)
 {
 	#Game.FloatingShapes.renderStep(step)
 	Game.CameraControls.renderStep(step)
 }
 
-func renderPass_generated(step RenderStep, pass RenderPass)
+func renderPass_generated(step GPU.RenderStep, pass GPU.RenderPass)
 {
 	Game.BasicShapes.renderPass(step, pass)
 	Game.FloatingShapes.renderPass(step, pass)

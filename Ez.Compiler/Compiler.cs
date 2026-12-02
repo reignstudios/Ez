@@ -244,7 +244,8 @@ public class Compiler
 
 		if (!Directory.Exists(path))
 		{
-			throw new Error("Failed to add package: Path must be a directory.");
+			var dir = Directory.GetCurrentDirectory();
+			throw new Error($"Failed to add package: Path must be a directory\n - find '{path}'\n - from '{dir}'");
 		}
 
 		var pathDirectory = path; // HACK TODO: Remove once we know this is the right direction!

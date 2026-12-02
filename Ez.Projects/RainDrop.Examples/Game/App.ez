@@ -1,8 +1,8 @@
+use Rain
 use SDL3
-use Engine
 
-var context Context
-var solidPipe RenderPipe
+var context Engine.Context
+var solidPipe GPU.RenderPipe
 
 var isRunning Bool# = false # <--------------------------- BUG: Assignment will fail due to it writing the assignment on `extern` variables in othe C files.
 var prevTime Time# = getTime() # <------------------------ TODO: Support this as "AST injection" at module `init` points.
@@ -16,13 +16,13 @@ func getTime() Time
 
 func setup(width Int, height Int) Bool
 {
-	context = Context("SDL3 - Game")
+	context = Engine.Context("SDL3 - Game")
 	if context.setup(width, height, SDL.window_resizable) != true {
 		SDL.log("Context setup failed")
 		return false
 	}
 	
-	solidPipe = RenderPipe(context, true, "../../../Ez.Projects/Rain", "PositionColorTransform.vert", "SolidColor.frag")
+	solidPipe = GPU.RenderPipe(context, true, "..", "PositionColorTransform.vert", "SolidColor.frag")
 	if solidPipe == nil {
 		SDL.log("RenderPipe setup failed")
 		return false
@@ -93,12 +93,12 @@ func quit()
 func render()
 {
 	# Render step.
-	var step = RenderStep(solidPipe.context)
+	var step = GPU.RenderStep(solidPipe.context)
 	renderStep_generated(step)
 	step.begin(solidPipe, true, true)
 	
 	# Render pass.
-	var pass = RenderPass(solidPipe, step)
+	var pass = GPU.RenderPass(solidPipe, step)
 	renderPass_generated(step, pass)
 	pass.end()
 	
