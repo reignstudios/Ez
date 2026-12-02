@@ -6,6 +6,7 @@
 - Each `.ez` source file defines a module matching its file name; sibling files in a directory share a package/namespace hierarchy.
 - Each `.ini` config file which corresponds to an adjacent `.ez` file provides additional configuration for the source (and it's namespace).
 - Relative paths in `[Ez]` `PackagePaths` are resolved from the directory containing the `.ini` file.
+- A top-level module in a loaded package can be referenced by its qualified name (such as `SDL.Window`) without a `use` statement. `use` makes the target module's own names available unqualified; it does not re-export the target's imports or enclosing scopes.
 
 ### Field and variable access (planned)
 - Fields are externally read-only by default: code in modules above the defining module can read fields but cannot assign them. Fields remain mutable within the defining module.

@@ -78,56 +78,8 @@ public class Compiler
 		}
 	}
 
-	private enum Stage { Load, Parse, Resolve, Build, Link, Run }
+	private enum Stage { Load, Parse, Inject, Resolve, Build, Link, Run }
 	private static Stage stage;
-	//internal static bool hasError;
-
-	//internal static void startError()
-	//{
-	//	hasError = true;
-
-	//	switch (stage)
-	//	{
-	//		case Stage.Load: Console.Write("LOAD"); break;
-	//		case Stage.Parse: Console.Write("PARSE"); break;
-	//		case Stage.Resolve: Console.Write("RESOLVE"); break;
-	//		case Stage.Build: Console.Write("BUILD"); break;
-	//		case Stage.Link: Console.Write("LINK"); break;
-	//		case Stage.Run: Console.Write("RUN"); break;
-	//	}
-
-	//	Console.Write(" ERROR: ");
-	//}
-
-
-	//internal static void writeError(int number) { Console.Write(number); }
-	//internal static void writeError(float number) { Console.Write(number); }
-	//internal static void writeError(char character) { Console.Write(character); }
-	//internal static void writeError(string message) { Console.Write(message); }
-	//internal static void writeError(in Token token)
-	//{
-	//	Console.Write('`');
-	//	token.write();
-	//	Console.Write("` (line ");
-	//	Console.Write(token.line);
-	//	if (token.source is SourceFile sourceFile)
-	//	{
-	//		Console.Write(" - '");
-	//		Console.Write(sourceFile.name);
-	//		Console.Write('\'');
-	//	}
-	//	Console.Write(')');
-	//}
-
-	//internal static void writeErrorLine(int number) { Console.WriteLine(number); }
-	//internal static void writeErrorLine(float number) { Console.WriteLine(number); }
-	//internal static void writeErrorLine(char character) { Console.WriteLine(character); }
-	//internal static void writeErrorLine(string message) { Console.WriteLine(message); }
-	//internal static void writeErrorLine(in Token token)
-	//{
-	//	writeError(token);
-	//	Console.WriteLine();
-	//}
 
 	// ---
 
@@ -147,6 +99,21 @@ public class Compiler
 			.EnumerateFiles(path, "*.ez", SearchOption.AllDirectories)
 			.Where(path => !path.StartsWith(workingCachePath)) // Exclude `.ez` cache path.
 			.ToArray();
+	}
+
+	public static Module? findPackageModule(Token nameToken)
+	{
+		foreach (var package in packages)
+		{
+			if (package.definition is CodeScope scope && scope.modules != null)
+			{
+				foreach (var module in scope.modules)
+				{
+					if (module.nameToken.isText(nameToken)) return module;
+				}
+			}
+		}
+		return null;
 	}
 
 	// ---
@@ -559,7 +526,7 @@ public class Compiler
 
 	public static void injectAllSetup()
 	{
-		stage = Stage.Resolve; // TODO: Make 'Inject' stage?
+		stage = Stage.Inject;
 
 		Console.WriteLine();
 		Console.WriteLine("...INJECTING - All-Setup...");
@@ -569,7 +536,7 @@ public class Compiler
 
 	public static void injectPreResolve()
 	{
-		stage = Stage.Resolve; // TODO: Make 'Inject' stage?
+		stage = Stage.Inject;
 
 		var module = ezModule!;
 		var moduleScope = (CodeScope)module.definition!;
@@ -591,7 +558,7 @@ public class Compiler
 
 	public static void injectPostResolve()
 	{
-		stage = Stage.Resolve; // TODO: Make 'Inject' stage?
+		stage = Stage.Inject;
 
 		Console.WriteLine();
 		Console.WriteLine("...INJECTING - Post-Resolve...");
@@ -665,7 +632,7 @@ public class Compiler
 		}
 
 		Console.WriteLine();
-		Console.WriteLine($"... BUILDING to {language} ...");
+		Console.WriteLine($"... BUILDING - {language} ...");
 
 		var buildPlans = selectBuildModules(mainModule);
 

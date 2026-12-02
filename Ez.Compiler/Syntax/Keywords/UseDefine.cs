@@ -66,19 +66,8 @@ public class UseDefine : AttributedNode
 
 	private KeyDefine? resolveTopName(Name name)
 	{
-		foreach (var package in Compiler.packages)
-		{
-			if (package.definition is CodeScope packageScope && packageScope.modules != null)
-			{
-				foreach (var module in packageScope.modules)
-				{
-					if (module.nameToken.isText(name.token))
-					{
-						return module;
-					}
-				}
-			}
-		}
+		var module = Compiler.findPackageModule(name.token);
+		if (module != null) return module;
 
 		throw new Compiler.Error($"Failed to resolve use statement top '{name.token.toError()}': Was not found.");
 	}

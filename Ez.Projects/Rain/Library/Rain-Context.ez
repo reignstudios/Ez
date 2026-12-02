@@ -1,5 +1,3 @@
-#use Rain.Graphics
-
 #tuple Frame
 #{
 #	var me.deltaTime Time

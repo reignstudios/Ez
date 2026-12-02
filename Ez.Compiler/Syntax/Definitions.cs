@@ -316,7 +316,7 @@ public class CodeScope : Scope
 		return null;
 	}
 
-	public NamedDefine? findNameDefine(Token nameToken, bool isGlobal, Call? caller)
+	public NamedDefine? findNameDefine(Token nameToken, bool isGlobal, Call? caller, bool searchImportsAndEnclosing = true)
 	{
 		// Modules
 		if (this.modules != null)
@@ -398,13 +398,13 @@ public class CodeScope : Scope
 		}
 
 		// Used Defines
-		if (this.useDefines != null)
+		if (this.useDefines != null && searchImportsAndEnclosing)
 		{
 			foreach (var useDefine in this.useDefines)
 			{
 				if (useDefine.define != null && useDefine.define.definition is CodeScope useScope)
 				{
-					var result = useScope.findNameDefine(nameToken, isGlobal, caller);
+					var result = useScope.findNameDefine(nameToken, isGlobal, caller, false);
 					if (result != null) return result;
 				}
 			}
@@ -422,7 +422,7 @@ public class CodeScope : Scope
 		}
 
 		// Recurse upward if not found here.
-		if (isGlobal)
+		if (isGlobal && searchImportsAndEnclosing)
 		{
 			if (this.owner == null) return null;
 			if (this.owner is Package package)

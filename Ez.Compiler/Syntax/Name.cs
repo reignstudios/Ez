@@ -60,6 +60,10 @@ public class Name : Node
 					if (context == null)
 					{
 						this.define = searchCodeScope.findNameDefine(this.token, true, caller);
+						if (this.define == null && this.token.kind == Token.Kind.UpperCaseWord)
+						{
+							this.define = Compiler.findPackageModule(this.token);
+						}
 					}
 					else
 					{
