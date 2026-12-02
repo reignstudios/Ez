@@ -1,0 +1,277 @@
+﻿namespace Ez;
+
+public class VarDefine : DataDefine
+{
+	public Token? flexibleArrayToken;
+
+	internal bool hasScopeExitCleanup;
+	internal bool isCompilerGenerated;
+	internal bool isIteratorBinding;
+	private bool isResolvingDefAssignment;
+
+	public override int getPointerDepth(DefineContext context, int depth)
+	{
+		return base.getPointerDepth(context, depth + (this.flexibleArrayToken != null ? 1 : 0));
+	}
+
+	internal void setIteratorBindingType(TypeName type)
+	{
+		this.typeName = type;
+		this.typeDefine = type.getTypeDefine();
+		this.isIteratorBinding = true;
+	}
+
+	public VarDefine(
+		Module? ownModule,
+		KeyDefine? ownDefine,
+		Scope? ownScope,
+		Token keyToken,
+		Token? meToken,
+		Token nameToken,
+		Node? typeNode,
+		Attribute[]? attributes,
+		Assignment? assignment
+	) : base(
+		ownModule,
+		ownDefine,
+		ownScope,
+		keyToken,
+		meToken,
+		nameToken,
+		typeNode,
+		attributes,
+		assignment
+	) { }
+
+	public override bool hasMemoryAddress()
+	{
+		return !this.isDef();
+	}
+
+	private void ensureDefTypeResolved()
+	{
+		if (!this.isDef() || this.typeName != null || this.assignment == null || this.isResolvingDefAssignment) return;
+
+		this.isResolvingDefAssignment = true;
+		try
+		{
+			this.assignment.resolveStatements(this.ownModule, this.ownScope);
+			this.typeName = this.assignment.node.getTypeName();
+			this.typeDefine = this.assignment.node.getTypeDefine();
+		}
+		finally
+		{
+			this.isResolvingDefAssignment = false;
+		}
+	}
+
+	public override TypeName? getTypeName()
+	{
+		this.ensureDefTypeResolved();
+		return base.getTypeName();
+	}
+
+	public override TypeDefine? getTypeDefine()
+	{
+		this.ensureDefTypeResolved();
+		return base.getTypeDefine();
+	}
+
+	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
+	{
+		this.validatePlacement();
+
+		base.resolveStructure(ownModule, ownScope, context);
+
+		this.validateResolvedType(this.typeName, this.typeDefine);
+	}
+
+	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
+		base.resolveStatements(ownModule, ownScope, context, caller);
+
+		if (this.typeName == null || this.typeDefine == null)
+		{
+			throw new Compiler.Error($"Failed to resolve type of `{this.keyToken.toText()}` define: {this.nameToken.toError()}");
+		}
+
+		this.validateResolvedType(this.typeName, this.typeDefine);
+
+		var isNilAssignment = this.assignment != null &&
+			this.assignment.node is Literal assignLit &&
+			assignLit.token.kind == Token.Kind.NoneLiteral;
+
+		if (this.isIndirectRef() && this.assignment != null && !(isNilAssignment && this.typeName.hasQuestionMark()) && !this.assignment.node.hasMemoryAddress())
+		{
+			throw new Compiler.Error($"`ref` binding to a value type requires an addressable target: {this.nameToken.toError()}");
+		}
+
+		if (this.assignment != null)
+		{
+			CopyAction.validateOwningTarget(this.assignment.node, this.getEffectiveKeyKind(this.typeDefine));
+		}
+	}
+
+	private void validatePlacement()
+	{
+		if (this.flexibleArrayToken is { } arrayToken && (
+			this.keyToken.kind != Token.Kind.VarKeyword ||
+			this.meToken == null ||
+			this.assignment != null ||
+			this.typeNode == null ||
+			this.ownDefine is not TypeDefine owner ||
+				owner.getFlexibleVarDefine() != this
+			)
+		) throw new Compiler.Error($"A flexible array must be the final, uninitialized `var` field of a `memory` type: {arrayToken.toError()}");
+
+		if (this.isDef())
+		{
+			if (this.meToken != null)
+			{
+				throw new Compiler.Error($"Unexpected `me` on `def` constant: {this.nameToken.toError()}");
+			}
+
+			if (this.assignment == null && !this.hasAttribute<ExternAttribute>())
+			{
+				throw new Compiler.Error($"Expected assignment or `extern` attribute for `def` define: {this.nameToken.toError()}");
+			}
+		}
+		else if (this.isRef() || this.isOut())
+		{
+			var isStackLocal = this.isLocal() && this.meToken == null;
+			var isTupleField = this.isMember() && this.ownDefine is TypeDefine ownerType && ownerType.keyToken.kind == Token.Kind.TupleKeyword;
+
+			if (!isStackLocal && !isTupleField)
+			{
+				throw new Compiler.Error($"`{this.keyToken.toText()}` binding is only valid on the stack (or `tuple` fields): {this.nameToken.toError()}");
+			}
+		}
+	}
+
+	internal override void validateResolvedType(TypeName? resolvedTypeName, TypeDefine? resolvedTypeDefine)
+	{
+		if (this.isCompilerGenerated || resolvedTypeName == null || resolvedTypeDefine == null) return;
+
+		var actualTypeDef = resolvedTypeDefine.getTypeDefine() ?? resolvedTypeDefine;
+		if (actualTypeDef is GenericDefine) return;
+
+		if (this.isDef())
+		{
+			if (resolvedTypeName.isWeak())
+			{
+				throw new Compiler.Error($"`def` constant cannot use weak `!` binding: {this.nameToken.toError()}");
+			}
+			if (resolvedTypeName.hasQuestionMark())
+			{
+				throw new Compiler.Error($"`def` constant cannot use optional `?` binding: {this.nameToken.toError()}");
+			}
+			return;
+		}
+
+		this.validateRefUnownedMark(resolvedTypeName, "binding", this.nameToken);
+		this.validateQuestionMark(resolvedTypeName, actualTypeDef, "binding", this.nameToken);
+		this.validateOwnedObjectModifier(Token.Kind.OutKeyword, "out", "binding", resolvedTypeName, actualTypeDef, this.nameToken);
+
+		// Raw C pointer (`T*`) bindings bypass managed entity/aspect ownership restrictions.
+		if (resolvedTypeName.hasPointerMarks()) return;
+
+		if (this.isMember() && this.ownDefine is TypeDefine memberOwnerType)
+		{
+			var actualOwnerType = memberOwnerType.getTypeDefine() ?? memberOwnerType;
+			switch (actualOwnerType.keyToken.kind)
+			{
+				case Token.Kind.StructKeyword:
+					if (actualTypeDef.keyToken.kind != Token.Kind.EnumKeyword &&
+						actualTypeDef.keyToken.kind != Token.Kind.UnionKeyword &&
+						actualTypeDef.keyToken.kind != Token.Kind.StructKeyword)
+					{
+						throw new Compiler.Error($"`struct` types can only contain `enum`, `union`, or `struct` member fields: {this.nameToken.toError()}");
+					}
+					break;
+
+				case Token.Kind.UnionKeyword:
+					if (actualTypeDef.keyToken.kind != Token.Kind.EnumKeyword &&
+						actualTypeDef.keyToken.kind != Token.Kind.UnionKeyword &&
+						actualTypeDef.keyToken.kind != Token.Kind.StructKeyword &&
+						!actualTypeDef.isOwningHeapType() &&
+						actualTypeDef.keyToken.kind != Token.Kind.TraitKeyword)
+					{
+						throw new Compiler.Error($"`union` types can only contain `enum`, `union`, `struct`, `object`, or `trait` member fields: {this.nameToken.toError()}");
+					}
+					break;
+
+				case Token.Kind.TraitKeyword:
+					throw new Compiler.Error($"`trait` types cannot declare member fields: {this.nameToken.toError()}");
+			}
+		}
+
+		if (actualTypeDef.keyToken.kind == Token.Kind.TupleKeyword)
+		{
+			if (this.isMember())
+			{
+				throw new Compiler.Error($"`tuple` types cannot be used as member fields: {this.nameToken.toError()}");
+			}
+			if (!this.isLocal())
+			{
+				throw new Compiler.Error($"`tuple` types can only be bound on the stack: {this.nameToken.toError()}");
+			}
+		}
+		else if (actualTypeDef.keyToken.kind == Token.Kind.PieceKeyword)
+		{
+			if (this.isLocal())
+			{
+				if (!this.isRef() && actualTypeDef.hasAspectMembers())
+				{
+					throw new Compiler.Error($"`piece` types containing `aspect` fields can only be borrowed on the stack: {this.nameToken.toError()}");
+				}
+			}
+			else if (this.isMember())
+			{
+				if (actualTypeDef.hasAspectMembers() &&
+					this.ownDefine is TypeDefine ownerType &&
+					ownerType.keyToken.kind != Token.Kind.EntityKeyword &&
+					ownerType.keyToken.kind != Token.Kind.PieceKeyword)
+				{
+					throw new Compiler.Error($"`piece` types containing `aspect` fields can only be used within `entity` types: {this.nameToken.toError()}");
+				}
+			}
+			else
+			{
+				throw new Compiler.Error($"`piece` types cannot be bound as global variables: {this.nameToken.toError()}");
+			}
+		}
+		else if (actualTypeDef.keyToken.kind == Token.Kind.EntityKeyword)
+		{
+			var isValidEntityBinding = this.isRef() || (this.isVar() && resolvedTypeName.isWeak());
+			if (!isValidEntityBinding)
+			{
+				throw new Compiler.Error($"`entity` types cannot be strongly owned; use `ref` on the stack or weak `!` binding: {this.nameToken.toError()}");
+			}
+		}
+		else if (actualTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
+		{
+			if (this.isLocal())
+			{
+				if (!this.isRef())
+				{
+					throw new Compiler.Error($"`aspect` types on the stack can only be borrowed via `ref`: {this.nameToken.toError()}");
+				}
+			}
+			else if (this.isMember())
+			{
+				var isEntityOrPieceOwner = this.isVar() &&
+					this.ownDefine is TypeDefine ownerType &&
+					(ownerType.keyToken.kind == Token.Kind.EntityKeyword || ownerType.keyToken.kind == Token.Kind.PieceKeyword);
+				var isTupleRef = this.isRef() && this.ownDefine is TypeDefine tupleType && tupleType.keyToken.kind == Token.Kind.TupleKeyword;
+				if (!isEntityOrPieceOwner && !isTupleRef)
+				{
+					throw new Compiler.Error($"`aspect` member fields can only be owned by `entity` types: {this.nameToken.toError()}");
+				}
+			}
+			else
+			{
+				throw new Compiler.Error($"`aspect` types cannot be bound as global variables: {this.nameToken.toError()}");
+			}
+		}
+	}
+}
