@@ -1,6 +1,7 @@
 ﻿namespace Ez;
 
 //using System;
+using System.IO;
 using System.Linq;
 
 public class Module : KeyDefine
@@ -37,23 +38,18 @@ public class Module : KeyDefine
 		this.ownPackage = ownPackage;
 	}
 
-	public void addConfig(ConfigFile configFile)
+	public void addConfig(ConfigFile configFile, string configPath)
 	{
 		this.configFiles = (this.configFiles == null) ? [configFile] : this.configFiles.Add(configFile);
 
 		// Check for additional package references in config.
-		if (this.configFiles != null)
+		var packagePaths = configFile.getValueList("Ez", "PackagePaths");
+		if (packagePaths != null)
 		{
-			foreach (var config in this.configFiles)
+			var configDirectory = Path.GetDirectoryName(Path.GetFullPath(configPath))!;
+			foreach (var packagePath in packagePaths)
 			{
-				var configPackagePaths = config.getValueList("Ez", "PackagePaths");
-				if (configPackagePaths != null)
-				{
-					foreach (var pkgPath in configPackagePaths)
-					{
-						Compiler.addPackage(pkgPath, true);
-					}
-				}
+				Compiler.addPackage(Path.GetFullPath(packagePath, configDirectory));
 			}
 		}
 	}

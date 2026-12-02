@@ -382,13 +382,13 @@ public class Compiler
 			if (!File.Exists(configPath)) continue;
 
 			var configLines = File.ReadAllLines(configPath);
-			if (configLines.Length == 0) return; // Ignore empty config files.
+			if (configLines.Length == 0) continue; // Ignore empty config files.
 
 			//Console.WriteLine($"TEST ---------------> {configPath}");
 			//foreach (var line in configLines) Console.WriteLine($" >> {line}");
 
 			var moduleConfig = new ConfigFile(configLines);
-			module.addConfig(moduleConfig);
+			module.addConfig(moduleConfig, configPath);
 		}
 
 		if (moduleScope.modules != null)
