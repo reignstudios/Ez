@@ -36,8 +36,8 @@ void main()
     float fade_in = clamp(age / fade_duration, 0.0, 1.0);
     float fade_out = clamp((lifetime - age) / fade_duration, 0.0, 1.0);
     vec3 world_position = center +
-        (uCameraRight.xyz * corner.x * scale) +
-        (uCameraUp.xyz * corner.y * scale);
+        (uCameraRight.xyz * corner.x * (0.35 * scale)) +
+        (uCameraUp.xyz * corner.y * (0.35 * scale));
 
     fragUV = corner + 0.5;
     fragWorldPosition = world_position;

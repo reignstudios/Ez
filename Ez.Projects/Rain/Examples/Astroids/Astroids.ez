@@ -305,9 +305,9 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 			var up = Vec3D(view.x.y, view.y.y, view.z.y)
 			var laserInstances = lasers.instances
 			SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, laserInstances, 1)
-			drawMesh(step, pass, projectile, viewProjection, Vec4D(1, 0.1, 0.05, 1), shipModel, 3, Program.Laser.capacity)
+			drawMesh(step, pass, projectile, viewProjection, Vec4D(0, 1, 0, 1), shipModel, 3, Program.Laser.capacity)
 			drawParticles(step, pass, smoke, viewProjection, Vec4D(1, 1, 1, 1), 0.3)
-			drawParticles(step, pass, debris, viewProjection, Vec4D(0.71, 0.61, 0.51, 1), 1.5)
+			drawParticles(step, pass, debris, viewProjection, Vec4D(1, 1, 1, 1), 1.5)
 			dust.draw(step.commandBuffer, pass.renderPass, viewProjection, right, up, environment)
 			pass.end()
 		}

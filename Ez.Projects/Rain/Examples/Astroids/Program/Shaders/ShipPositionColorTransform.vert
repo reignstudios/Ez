@@ -5,7 +5,7 @@ layout(location = 2) in vec4 tangent;
 layout(location = 3) in vec2 uv;
 layout(location = 5) out vec4 worldTangent;
 layout(location = 3) out vec2 textureUV;
-layout(location = 4) flat out int useAlbedo;
+layout(location = 4) flat out int meshMode;
 layout(location = 0) out vec4 vertexColor;
 layout(location = 1) out vec3 worldNormal;
 layout(location = 2) out vec3 worldPosition;
@@ -22,7 +22,7 @@ layout(set = 1, binding = 0, std140) uniform MeshTransforms {
 void main() {
     textureUV = uv;
     worldTangent = vec4(0.0);
-    useAlbedo = field.x == 1.0 ? 1 : 0;
+    meshMode = int(field.x);
     if (field.x == 2.0) {
         vec4 particle = instances[gl_InstanceIndex].positionScale;
         if (particle.w <= 0.0) {
@@ -39,8 +39,7 @@ void main() {
         offset[axis] = sign;
         offset[(axis + 1) % 3] = corner.x * sign;
         offset[(axis + 2) % 3] = corner.y;
-        worldNormal = vec3(0);
-        worldNormal[axis] = sign;
+        worldNormal = normalize(offset);
         worldPosition = particle.xyz + offset * (field.y * particle.w);
         vertexColor = tint;
         gl_Position = transform * vec4(worldPosition, 1);
