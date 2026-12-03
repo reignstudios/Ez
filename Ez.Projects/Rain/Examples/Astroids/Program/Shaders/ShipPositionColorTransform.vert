@@ -15,6 +15,29 @@ layout(set = 1, binding = 0, std140) uniform MeshTransforms {
     vec4 field;
 };
 void main() {
+    if (field.x == 2.0) {
+        vec4 particle = instances[gl_InstanceIndex].positionScale;
+        if (particle.w <= 0.0) {
+            gl_Position = vec4(2, 2, 2, 1);
+            return;
+        }
+        const vec2 corners[6] = vec2[6](vec2(-1,-1), vec2(1,-1), vec2(1,1),
+                                       vec2(-1,-1), vec2(1,1), vec2(-1,1));
+        int face = gl_VertexIndex / 6;
+        int axis = face / 2;
+        float sign = face % 2 == 0 ? 1.0 : -1.0;
+        vec2 corner = corners[gl_VertexIndex % 6];
+        vec3 offset = vec3(0);
+        offset[axis] = sign;
+        offset[(axis + 1) % 3] = corner.x * sign;
+        offset[(axis + 2) % 3] = corner.y;
+        worldNormal = vec3(0);
+        worldNormal[axis] = sign;
+        worldPosition = particle.xyz + offset * (0.3 * particle.w);
+        vertexColor = tint;
+        gl_Position = transform * vec4(worldPosition, 1);
+        return;
+    }
     mat4 model = shipModel;
     if (field.x != 0.0) {
         InstanceData instance = instances[gl_InstanceIndex];

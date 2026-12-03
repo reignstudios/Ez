@@ -1,7 +1,7 @@
 use Rain
 use Ez.Math
 
-func loadCompute(device SDL.GPUDevice*, path C.Char*) SDL.GPUComputePipeline*
+func loadCompute(device SDL.GPUDevice*, path C.Char*, buffers UInt32) SDL.GPUComputePipeline*
 {
 	var size C.Size
 	var code = SDL.loadFile(path, size)
@@ -18,7 +18,7 @@ func loadCompute(device SDL.GPUDevice*, path C.Char*) SDL.GPUComputePipeline*
 	info.num_readonly_storage_textures = 0
 	info.num_readonly_storage_buffers = 0
 	info.num_readwrite_storage_textures = 0
-	info.num_readwrite_storage_buffers = 1
+	info.num_readwrite_storage_buffers = buffers
 	info.num_uniform_buffers = 1
 	info.threadcount_x = 64
 	info.threadcount_y = 1
@@ -52,7 +52,7 @@ object Dust
 		me.elapsed = 0
 		me.accumulator = 0
 		me.initialized = false
-		me.compute = loadCompute(me.device, "Build/Shaders/SPIRV/DustField.comp.spv")
+		me.compute = loadCompute(me.device, "Build/Shaders/SPIRV/DustField.comp.spv", 1)
 		me.graphics = createGraphics(context)
 		var bytes UInt32 = particleCount * 3 * C.sizeof(Vec4D)
 		var bufferInfo = SDL.GPUBufferCreateInfo(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, bytes)

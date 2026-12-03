@@ -7,6 +7,8 @@ struct Flight
 	var me.turnRate Vec3D
 	var me.basis Basis3D
 	var me.camera Vec3D
+	var me.thrusting Bool
+	var me.boosting Bool
 
 	init()
 	{
@@ -15,6 +17,8 @@ struct Flight
 		me.turnRate = Vec3D(0, 0, 0)
 		me.basis = Basis3D()
 		me.camera = Vec3D(0, 4, -8)
+		me.thrusting = false
+		me.boosting = false
 	}
 }
 
@@ -37,8 +41,10 @@ func updateFlight(ref flight Flight, dt Num)
 		flight.turnRate.z * angularDecay + turn.z * acceleration)
 
 	var thrust Num = 0
-	if keys[SDL.scancode_lshift] or keys[SDL.scancode_rshift] { thrust = 48 * dt }
-	else keys[SDL.scancode_space] { thrust = 24 * dt }
+	flight.boosting = keys[SDL.scancode_lshift] or keys[SDL.scancode_rshift]
+	flight.thrusting = keys[SDL.scancode_space]
+	if flight.boosting { thrust = 48 * dt }
+	else flight.thrusting { thrust = 24 * dt }
 	var linearDecay = C.Math.expf(-0.2 * dt)
 	flight.velocity = Vec3D(
 		flight.velocity.x * linearDecay + flight.basis.z.x * thrust,

@@ -2,8 +2,8 @@
 - Read `SPEC.md` for the official Ez language design, type categories, and ownership/memory rules.
 
 # Rules
-- During development, use `Ez.Tests\Run-Pass.bat <TestName>` or `Ez.Tests\Run-Fail.bat <TestName>` to quickly verify individual Pass or Fail tests.
-- Run `Ez.Tests\Run-All.bat` once at the end of a task to verify all Pass and Fail tests succeed before finishing.
+- Keep `Ez.Tests` focused on Ez language features.
+- Run `Ez.Tests` only when the Ez CLI or compiler changes. Use `Ez.Tests\Run-Pass.bat <TestName>` or `Ez.Tests\Run-Fail.bat <TestName>` during development and `Ez.Tests\Run-All.bat` at the end.
 
 # Notes
 - The compiler will eventually be re-written in itself, so follow Ez's `camelCase` naming convention for variable and function names.

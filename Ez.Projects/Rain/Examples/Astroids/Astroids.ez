@@ -132,7 +132,7 @@ func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshRes
 	# PLANNED: expose CPU-uploaded instancing as a general Rain feature.
 	var pipeline SDL.GPUComputePipeline* = nil
 	if computeRockField {
-		pipeline = Program.DustField.loadCompute(device, "Build/Shaders/SPIRV/RockField.comp.spv")
+		pipeline = Program.DustField.loadCompute(device, "Build/Shaders/SPIRV/RockField.comp.spv", 1)
 		if pipeline == nil { return }
 		usage = usage + SDL.gpu_bufferusage_compute_storage_write
 	}
@@ -150,7 +150,9 @@ func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshRes
 		return
 	}
 	var dust = Program.DustField.Dust(context)
-	if dust.ready() { flightLoop(context, pipe, mesh, rock, buffer, transfer, bytes, pipeline, dust) }
+	var smoke = Program.SmokeTrail.Trail(context)
+	if dust.ready() and smoke.ready() { flightLoop(context, pipe, mesh, rock, buffer, transfer, bytes, pipeline, dust, smoke) }
+	smoke.cleanup()
 	dust.cleanup()
 	if pipeline != nil { SDL.releaseGPUComputePipeline(device, pipeline) }
 	SDL.releaseGPUTransferBuffer(device, transfer)
@@ -161,7 +163,7 @@ def computeRockField Bool = true
 def rockCount UInt32 = 2048
 def rockRange Num = 400
 
-func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D, buffer SDL.GPUBuffer*, transfer SDL.GPUTransferBuffer*, bytes UInt32, pipeline SDL.GPUComputePipeline*, dust Program.DustField.Dust)
+func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D, buffer SDL.GPUBuffer*, transfer SDL.GPUTransferBuffer*, bytes UInt32, pipeline SDL.GPUComputePipeline*, dust Program.DustField.Dust, smoke Program.SmokeTrail.Trail)
 {
 	var projection = Mat4x4.perspective(0.85, 960.0 / 540.0, 0.1, 500.0)
 	var flight = Program.Player.Flight()
@@ -228,6 +230,7 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 			if pipeline != nil { dispatchRocks(step.commandBuffer, pipeline, buffer) }
 			var forward = Vec3D(-view.x.z, -view.y.z, -view.z.z)
 			dust.update(step.commandBuffer, flight.camera, forward, dt)
+			smoke.update(step.commandBuffer, flight, dt)
 			step.begin(pipe, true, true)
 			var pass = RenderPass(pipe, step)
 			SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, buffer, 1)
@@ -238,6 +241,7 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 			drawMesh(step, pass, rock, viewProjection, Vec4D(0.71, 0.61, 0.51, 1), shipModel, 1, rockCount)
 			var right = Vec3D(view.x.x, view.y.x, view.z.x)
 			var up = Vec3D(view.x.y, view.y.y, view.z.y)
+			drawSmoke(step, pass, smoke, viewProjection)
 			dust.draw(step.commandBuffer, pass.renderPass, viewProjection, right, up, fog)
 			pass.end()
 		}
@@ -339,4 +343,13 @@ func dispatchRocks(command SDL.GPUCommandBuffer*, pipeline SDL.GPUComputePipelin
 	SDL.pushGPUComputeUniformData(command, 0, uniforms, C.sizeof(RockComputeUniforms))
 	SDL.dispatchGPUCompute(pass, (rockCount + rockGroupSize - 1) / rockGroupSize, 1, 1)
 	SDL.endGPUComputePass(pass)
+}
+
+func drawSmoke(step RenderStep, pass RenderPass, smoke Program.SmokeTrail.Trail, projection Mat4x4)
+{
+	var instances = smoke.instances
+	SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, instances, 1)
+	var uniforms = MeshUniforms(projection, projection, Vec4D(1, 1, 1, 1), Vec4D(2, 0, 0, 0))
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, C.sizeof(MeshUniforms))
+	SDL.drawGPUPrimitives(pass.renderPass, 36, Program.SmokeTrail.smokeCount, 0, 0)
 }
