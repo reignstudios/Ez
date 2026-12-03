@@ -12,15 +12,19 @@ func fromMemory(data C.Void*, size C.Size) C.Void* @extern("SDL_IOFromConstMem")
 func decode(stream C.Void*, close Bool) Surface* @extern("IMG_Load_IO")
 func convert(surface Surface*, format UInt32) Surface* @extern("SDL_ConvertSurface")
 func destroy(surface Surface*) @extern("SDL_DestroySurface")
+
 def rgba32 UInt32 @extern("SDL_PIXELFORMAT_RGBA32")
 
 func loadAlbedo(device SDL.GPUDevice*, scene Assimp.Scene*) SDL.GPUTexture*
 {
 	if scene.textureCount == 0 { return nil }
+	
 	var image Assimp.EmbeddedTexture* = scene.textures[0]
 	if image == nil or image.height != 0 or image.width == 0 { return nil }
+	
 	var stream = fromMemory(image.data, image.width)
 	if stream == nil { return nil }
+	
 	var decoded = decode(stream, true)
 	return uploadDecoded(device, decoded)
 }
@@ -30,11 +34,15 @@ func loadImage(path C.Char*) Surface* @extern("IMG_Load")
 func uploadDecoded(device SDL.GPUDevice*, decoded Surface*) SDL.GPUTexture*
 {
 	if decoded == nil { return nil }
+	
 	var surface = convert(decoded, rgba32)
 	destroy(decoded)
+	
 	if surface == nil { return nil }
+	
 	var texture = upload(device, surface)
 	destroy(surface)
+	
 	return texture
 }
 
@@ -47,21 +55,27 @@ func upload(device SDL.GPUDevice*, surface Surface*) SDL.GPUTexture*
 	info.width = surface.w
 	info.height = surface.h
 	info.layer_count_or_depth = 1
+	
 	var extent = surface.w
 	if surface.h > extent { extent = surface.h }
+	
 	info.num_levels = 1
 	for extent > 1 {
 		extent = extent / 2
 		info.num_levels = info.num_levels + 1
 	}
+	
 	info.sample_count = SDL.GPUSampleCount.x1
 	info.props = 0
+	
 	var texture = SDL.createGPUTexture(device, info)
 	if texture == nil { return nil }
+	
 	if !uploadPixels(device, texture, surface) {
 		SDL.releaseGPUTexture(device, texture)
 		return nil
 	}
+	
 	return texture
 }
 
@@ -69,10 +83,12 @@ func uploadPixels(device SDL.GPUDevice*, texture SDL.GPUTexture*, surface Surfac
 {
 	var bytes UInt32 = surface.pitch * surface.h
 	var info = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, bytes)
+	
 	var transfer = SDL.createGPUTransferBuffer(device, info)
 	if transfer == nil { return false }
-	var data = SDL.mapGPUTransferBuffer(device, transfer, false)
+	
 	var submitted Bool = false
+	var data = SDL.mapGPUTransferBuffer(device, transfer, false)
 	if data != nil {
 		C.String.memcpy(data, surface.pixels, bytes)
 		SDL.unmapGPUTransferBuffer(device, transfer)
@@ -84,18 +100,22 @@ func uploadPixels(device SDL.GPUDevice*, texture SDL.GPUTexture*, surface Surfac
 			source.offset = 0
 			source.pixels_per_row = surface.pitch / 4
 			source.rows_per_layer = surface.h
+			
 			var target SDL.GPUTextureRegion
 			C.String.memset(target, 0, C.sizeof(SDL.GPUTextureRegion))
 			target.texture = texture
 			target.w = surface.w
 			target.h = surface.h
 			target.d = 1
+			
 			SDL.uploadToGPUTexture(pass, source, target, false)
 			SDL.endGPUCopyPass(pass)
 			SDL.generateMipmapsForGPUTexture(command, texture)
+			
 			submitted = SDL.submitGPUCommandBuffer(command)
 		}
 	}
+	
 	SDL.releaseGPUTransferBuffer(device, transfer)
 	return submitted
 }
@@ -108,5 +128,6 @@ func createSampler(device SDL.GPUDevice*) SDL.GPUSampler*
 	info.mag_filter = SDL.gpuFilterLinear
 	info.mipmap_mode = SDL.gpuMipmapLinear
 	info.max_lod = 16
+	
 	return SDL.createGPUSampler(device, info)
 }
