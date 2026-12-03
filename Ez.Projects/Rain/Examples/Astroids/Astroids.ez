@@ -127,7 +127,7 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D)
 {
 	var device = context.device
-	var bytes UInt32 = (rockCount + 1) * C.sizeof(Mat4x4)
+	var bytes UInt32 = C.sizeof(Mat4x4)
 	var bufferInfo = SDL.GPUBufferCreateInfo(SDL.gpu_bufferusage_graphics_storage_read, bytes)
 	var buffer = SDL.createGPUBuffer(device, bufferInfo)
 	if buffer == nil { return }
@@ -164,22 +164,6 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 		var models Mat4x4[] = SDL.mapGPUTransferBuffer(context.device, transfer, true)
 		if models == nil { return }
 		models[0] = Mat4x4(flight.position, flight.basis)
-		var i UInt32 = 0
-		for i < rockCount {
-			var x Num = 4 + (i * 13) % 24
-			if i % 2 == 0 { x = -x }
-			var y Num = (i * 7) % 17 - 8
-			var z Num = 5 + (i * 19) % 78
-			var scale Num = 0.7 + (i % 7) * 0.3
-			var phase Num = fieldTime * 0.2 + i * 1.7
-			x = x + C.Math.cosf(phase) * 1.5
-			y = y + C.Math.sinf(phase) * 1.5
-			var spin Num = 0.2 + (i % 5) * 0.1
-			if i % 2 == 0 { spin = -spin }
-			var orientation = Quat(Norm3D(1, 2 + i % 3, 3), i * 1.7 + fieldTime * spin)
-			models[i + 1] = Mat4x4(Vec3D(x, y, z), Basis3D(orientation), scale)
-			i = i + 1
-		}
 		SDL.unmapGPUTransferBuffer(context.device, transfer)
 		var step = RenderStep(context)
 		if step.commandBuffer == nil { return }
@@ -195,17 +179,19 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 			var fog = Vec4D(flight.camera.x, flight.camera.y, flight.camera.z, 40)
 			SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, fog, C.sizeof(Vec4D))
 			var viewProjection = projection.transform(view)
-			drawMesh(step, pass, mesh, viewProjection, Vec4D(0.43, 0.75, 1, 1), 0, 1)
-			drawMesh(step, pass, rock, viewProjection, Vec4D(0.71, 0.61, 0.51, 1), 1, rockCount)
+			drawMesh(step, pass, mesh, viewProjection, Vec4D(0.43, 0.75, 1, 1), false, fieldTime, 1)
+			drawMesh(step, pass, rock, viewProjection, Vec4D(0.71, 0.61, 0.51, 1), true, fieldTime, rockCount)
 			pass.end()
 		}
 		step.submit()
 	}
 }
 
-func drawMesh(step RenderStep, pass RenderPass, mesh MeshResource3D, transform Mat4x4, tint Vec4D, first UInt32, count UInt32)
+func drawMesh(step RenderStep, pass RenderPass, mesh MeshResource3D, transform Mat4x4, tint Vec4D, isRock Bool, fieldTime Num, count UInt32)
 {
-	var uniforms = MeshUniforms(transform, tint, Vec4D(first, 0, 0, 0))
+	var rockFlag Num = 0
+	if isRock { rockFlag = 1 }
+	var uniforms = MeshUniforms(transform, tint, Vec4D(rockFlag, fieldTime, 0, 0))
 	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, C.sizeof(MeshUniforms))
 	var vertexBinding = SDL.GPUBufferBinding(mesh.vertexBuffer, 0)
 	var indexBinding = SDL.GPUBufferBinding(mesh.indexBuffer, 0)
@@ -218,12 +204,12 @@ struct MeshUniforms
 {
 	var me.transform Mat4x4
 	var me.tint Vec4D
-	var me.instanceOffset Vec4D
+	var me.field Vec4D
 
-	init(transform Mat4x4, tint Vec4D, instanceOffset Vec4D)
+	init(transform Mat4x4, tint Vec4D, field Vec4D)
 	{
 		me.transform = transform
 		me.tint = tint
-		me.instanceOffset = instanceOffset
+		me.field = field
 	}
 }
