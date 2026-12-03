@@ -856,3 +856,38 @@ func pushGPUVertexUniformData(command_buffer GPUCommandBuffer*, slot_index UInt3
 func pushGPUFragmentUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data Void*, length UInt32) @extern("SDL_PushGPUFragmentUniformData")
 func bindGPUVertexStorageBuffers(pass GPURenderPass*, firstSlot UInt32, buffers GPUBuffer**, count UInt32) @extern("SDL_BindGPUVertexStorageBuffers")
 func randf() C.Float @extern("SDL_randf")
+
+struct GPUComputePipeline @extern("SDL_GPUComputePipeline") {}
+struct GPUComputePass @extern("SDL_GPUComputePass") {}
+
+struct GPUComputePipelineCreateInfo @extern("SDL_GPUComputePipelineCreateInfo")
+{
+	var me.code_size C.Size @extern("code_size")
+	var me.code UInt8* @extern("code")
+	var me.entrypoint Char* @extern("entrypoint")
+	var me.format GPUShaderFormat @extern("format")
+	var me.num_samplers UInt32 @extern("num_samplers")
+	var me.num_readonly_storage_textures UInt32 @extern("num_readonly_storage_textures")
+	var me.num_readonly_storage_buffers UInt32 @extern("num_readonly_storage_buffers")
+	var me.num_readwrite_storage_textures UInt32 @extern("num_readwrite_storage_textures")
+	var me.num_readwrite_storage_buffers UInt32 @extern("num_readwrite_storage_buffers")
+	var me.num_uniform_buffers UInt32 @extern("num_uniform_buffers")
+	var me.threadcount_x UInt32 @extern("threadcount_x")
+	var me.threadcount_y UInt32 @extern("threadcount_y")
+	var me.threadcount_z UInt32 @extern("threadcount_z")
+	var me.props PropertiesID @extern("props")
+}
+
+struct GPUStorageBufferReadWriteBinding @extern("SDL_GPUStorageBufferReadWriteBinding")
+{
+	var me.buffer GPUBuffer* @extern("buffer")
+	var me.cycle Bool @extern("cycle")
+}
+
+func createGPUComputePipeline(device GPUDevice*, info GPUComputePipelineCreateInfo*) GPUComputePipeline* @extern("SDL_CreateGPUComputePipeline")
+func releaseGPUComputePipeline(device GPUDevice*, pipeline GPUComputePipeline*) @extern("SDL_ReleaseGPUComputePipeline")
+func beginGPUComputePass(command GPUCommandBuffer*, textures Void*, textureCount UInt32, buffers GPUStorageBufferReadWriteBinding*, bufferCount UInt32) GPUComputePass* @extern("SDL_BeginGPUComputePass")
+func bindGPUComputePipeline(pass GPUComputePass*, pipeline GPUComputePipeline*) @extern("SDL_BindGPUComputePipeline")
+func pushGPUComputeUniformData(command GPUCommandBuffer*, slot UInt32, data Void*, size UInt32) @extern("SDL_PushGPUComputeUniformData")
+func dispatchGPUCompute(pass GPUComputePass*, x UInt32, y UInt32, z UInt32) @extern("SDL_DispatchGPUCompute")
+func endGPUComputePass(pass GPUComputePass*) @extern("SDL_EndGPUComputePass")

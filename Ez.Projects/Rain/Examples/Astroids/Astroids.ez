@@ -127,25 +127,39 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D)
 {
 	var device = context.device
-	var bytes UInt32 = (rockCount + 1) * C.sizeof(Mat4x4)
-	var bufferInfo = SDL.GPUBufferCreateInfo(SDL.gpu_bufferusage_graphics_storage_read, bytes)
+	var bytes UInt32 = rockCount * C.sizeof(RockInstance)
+	var usage = SDL.gpu_bufferusage_graphics_storage_read
+	# PLANNED: expose CPU-uploaded instancing as a general Rain feature.
+	var pipeline SDL.GPUComputePipeline* = nil
+	if computeRockField {
+		pipeline = createRockCompute(device)
+		if pipeline == nil { return }
+		usage = usage + SDL.gpu_bufferusage_compute_storage_write
+	}
+	var bufferInfo = SDL.GPUBufferCreateInfo(usage, bytes)
 	var buffer = SDL.createGPUBuffer(device, bufferInfo)
-	if buffer == nil { return }
+	if buffer == nil {
+		if pipeline != nil { SDL.releaseGPUComputePipeline(device, pipeline) }
+		return
+	}
 	var transferInfo = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, bytes)
 	var transfer = SDL.createGPUTransferBuffer(device, transferInfo)
 	if transfer == nil {
+		if pipeline != nil { SDL.releaseGPUComputePipeline(device, pipeline) }
 		SDL.releaseGPUBuffer(device, buffer)
 		return
 	}
-	flightLoop(context, pipe, mesh, rock, buffer, transfer, bytes)
+	flightLoop(context, pipe, mesh, rock, buffer, transfer, bytes, pipeline)
+	if pipeline != nil { SDL.releaseGPUComputePipeline(device, pipeline) }
 	SDL.releaseGPUTransferBuffer(device, transfer)
 	SDL.releaseGPUBuffer(device, buffer)
 }
 
+def computeRockField Bool = true
 def rockCount UInt32 = 2048
 def rockRange Num = 400
 
-func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D, buffer SDL.GPUBuffer*, transfer SDL.GPUTransferBuffer*, bytes UInt32)
+func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D, buffer SDL.GPUBuffer*, transfer SDL.GPUTransferBuffer*, bytes UInt32, pipeline SDL.GPUComputePipeline*)
 {
 	var projection = Mat4x4.perspective(0.85, 960.0 / 540.0, 0.1, 500.0)
 	var flight = Program.Player.Flight()
@@ -178,12 +192,12 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 
 		previous = now
 		var view = Mat4x4.lookAt(flight.camera, flight.position, Norm3D(flight.basis.y))
-		var models Mat4x4[] = SDL.mapGPUTransferBuffer(context.device, transfer, true)
-		if models == nil {
+		var instances RockInstance[] = SDL.mapGPUTransferBuffer(context.device, transfer, true)
+		if instances == nil {
 			SDL.free(rocks)
 			return
 		}
-		models[0] = Mat4x4(flight.position, flight.basis)
+		var shipModel = Mat4x4(flight.position, flight.basis)
 		i = 0
 		for i < rockCount {
 			var center = rocks[i].center
@@ -191,7 +205,10 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 			center = Vec3D(center.x + velocity.x * dt, center.y + velocity.y * dt, center.z + velocity.z * dt)
 			rocks[i].center = Vec3D(wrapRock(center.x, flight.camera.x), wrapRock(center.y, flight.camera.y), wrapRock(center.z, flight.camera.z))
 			rotateRock(rocks[i], rocks[i].angular, dt)
-			models[i + 1] = Mat4x4(rocks[i].center, rocks[i].basis, rocks[i].scale)
+			var basis = rocks[i].basis
+			var position = rocks[i].center
+			instances[i].positionScale = Vec4D(position.x, position.y, position.z, rocks[i].scale)
+			instances[i].rotation = Vec4D(C.Math.atan2f(basis.y.z, basis.z.z), C.Math.asinf(C.Math.fmaxf(-1, C.Math.fminf(1, -basis.x.z))), C.Math.atan2f(basis.x.y, basis.x.x), 0)
 			i = i + 1
 		}
 		SDL.unmapGPUTransferBuffer(context.device, transfer)
@@ -206,23 +223,24 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 			var destination = SDL.GPUBufferRegion(buffer, 0, bytes)
 			SDL.uploadToGPUBuffer(copyPass, source, destination, true)
 			SDL.endGPUCopyPass(copyPass)
+			if pipeline != nil { dispatchRocks(step.commandBuffer, pipeline, buffer) }
 			step.begin(pipe, true, true)
 			var pass = RenderPass(pipe, step)
 			SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, buffer, 1)
 			var fog = Vec4D(flight.camera.x, flight.camera.y, flight.camera.z, 200)
 			SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, fog, C.sizeof(Vec4D))
 			var viewProjection = projection.transform(view)
-			drawMesh(step, pass, mesh, viewProjection, Vec4D(0.43, 0.75, 1, 1), 0, 1)
-			drawMesh(step, pass, rock, viewProjection, Vec4D(0.71, 0.61, 0.51, 1), 1, rockCount)
+			drawMesh(step, pass, mesh, viewProjection, Vec4D(0.43, 0.75, 1, 1), shipModel, 0, 1)
+			drawMesh(step, pass, rock, viewProjection, Vec4D(0.71, 0.61, 0.51, 1), shipModel, 1, rockCount)
 			pass.end()
 		}
 		step.submit()
 	}
 }
 
-func drawMesh(step RenderStep, pass RenderPass, mesh MeshResource3D, transform Mat4x4, tint Vec4D, first UInt32, count UInt32)
+func drawMesh(step RenderStep, pass RenderPass, mesh MeshResource3D, transform Mat4x4, tint Vec4D, model Mat4x4, instanced UInt32, count UInt32)
 {
-	var uniforms = MeshUniforms(transform, tint, Vec4D(first, 0, 0, 0))
+	var uniforms = MeshUniforms(transform, model, tint, Vec4D(instanced, 0, 0, 0))
 	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, C.sizeof(MeshUniforms))
 	var vertexBinding = SDL.GPUBufferBinding(mesh.vertexBuffer, 0)
 	var indexBinding = SDL.GPUBufferBinding(mesh.indexBuffer, 0)
@@ -234,12 +252,14 @@ func drawMesh(step RenderStep, pass RenderPass, mesh MeshResource3D, transform M
 struct MeshUniforms
 {
 	var me.transform Mat4x4
+	var me.model Mat4x4
 	var me.tint Vec4D
 	var me.field Vec4D
 
-	init(transform Mat4x4, tint Vec4D, field Vec4D)
+	init(transform Mat4x4, model Mat4x4, tint Vec4D, field Vec4D)
 	{
 		me.transform = transform
+		me.model = model
 		me.tint = tint
 		me.field = field
 	}
@@ -278,4 +298,67 @@ func rotateRock(ref rock RockMotion, angular Vec3D, dt Num)
 		var rotation = Quat(Norm3D(angular), speed * dt)
 		rock.basis = Basis3D(rotation.transform(rock.basis.x), rotation.transform(rock.basis.y), rotation.transform(rock.basis.z))
 	}
+}
+
+struct RockInstance
+{
+	var me.positionScale Vec4D
+	var me.rotation Vec4D
+}
+
+func createRockCompute(device SDL.GPUDevice*) SDL.GPUComputePipeline*
+{
+	var size C.Size
+	var code = SDL.loadFile("Build/Shaders/SPIRV/RockField.comp.spv", size)
+	if code == nil {
+		SDL.log("Could not load rock compute shader: %s", SDL.getError())
+		return nil
+	}
+	var info SDL.GPUComputePipelineCreateInfo
+	info.code = code
+	info.code_size = size
+	info.entrypoint = "main"
+	info.format = SDL.gpu_shaderformat_spirv
+	info.num_samplers = 0
+	info.num_readonly_storage_textures = 0
+	info.num_readonly_storage_buffers = 0
+	info.num_readwrite_storage_textures = 0
+	info.num_readwrite_storage_buffers = 1
+	info.num_uniform_buffers = 1
+	info.threadcount_x = rockGroupSize
+	info.threadcount_y = 1
+	info.threadcount_z = 1
+	info.props = 0
+	var pipeline = SDL.createGPUComputePipeline(device, info)
+	SDL.free(code)
+	if pipeline == nil { SDL.log("Could not create rock compute pipeline: %s", SDL.getError()) }
+	return pipeline
+}
+
+def rockGroupSize UInt32 = 64
+
+struct RockComputeUniforms
+{
+	var me.count UInt32
+	var me.pad0 UInt32
+	var me.pad1 UInt32
+	var me.pad2 UInt32
+}
+
+func dispatchRocks(command SDL.GPUCommandBuffer*, pipeline SDL.GPUComputePipeline*, buffer SDL.GPUBuffer*)
+{
+	var binding SDL.GPUStorageBufferReadWriteBinding
+	binding.buffer = buffer
+	# Keep the backing buffer populated by this frame's upload.
+	binding.cycle = false
+	var pass = SDL.beginGPUComputePass(command, nil, 0, binding, 1)
+	var uniforms RockComputeUniforms
+	uniforms.count = rockCount
+	uniforms.pad0 = 0
+	uniforms.pad1 = 0
+	uniforms.pad2 = 0
+	SDL.bindGPUComputePipeline(pass, pipeline)
+	SDL.pushGPUComputeUniformData(command, 0, uniforms, C.sizeof(RockComputeUniforms))
+	SDL.dispatchGPUCompute(pass, (rockCount + rockGroupSize - 1) / rockGroupSize, 1, 1)
+	SDL.endGPUComputePass(pass)
 }
