@@ -891,3 +891,38 @@ func bindGPUComputePipeline(pass GPUComputePass*, pipeline GPUComputePipeline*) 
 func pushGPUComputeUniformData(command GPUCommandBuffer*, slot UInt32, data Void*, size UInt32) @extern("SDL_PushGPUComputeUniformData")
 func dispatchGPUCompute(pass GPUComputePass*, x UInt32, y UInt32, z UInt32) @extern("SDL_DispatchGPUCompute")
 func endGPUComputePass(pass GPUComputePass*) @extern("SDL_EndGPUComputePass")
+
+struct GPUSampler @extern("SDL_GPUSampler") {}
+struct GPUSamplerCreateInfo @extern("SDL_GPUSamplerCreateInfo")
+{
+	var me.min_filter UInt32 @extern("min_filter")
+	var me.mag_filter UInt32 @extern("mag_filter")
+	var me.mipmap_mode UInt32 @extern("mipmap_mode")
+	var me.max_lod C.Float @extern("max_lod")
+}
+def gpuFilterLinear UInt32 @extern("SDL_GPU_FILTER_LINEAR")
+def gpuMipmapLinear UInt32 @extern("SDL_GPU_SAMPLERMIPMAPMODE_LINEAR")
+struct GPUTextureTransferInfo @extern("SDL_GPUTextureTransferInfo")
+{
+	var me.transfer_buffer GPUTransferBuffer* @extern("transfer_buffer")
+	var me.offset UInt32 @extern("offset")
+	var me.pixels_per_row UInt32 @extern("pixels_per_row")
+	var me.rows_per_layer UInt32 @extern("rows_per_layer")
+}
+struct GPUTextureRegion @extern("SDL_GPUTextureRegion")
+{
+	var me.texture GPUTexture* @extern("texture")
+	var me.w UInt32 @extern("w")
+	var me.h UInt32 @extern("h")
+	var me.d UInt32 @extern("d")
+}
+struct GPUTextureSamplerBinding @extern("SDL_GPUTextureSamplerBinding")
+{
+	var me.texture GPUTexture* @extern("texture")
+	var me.sampler GPUSampler* @extern("sampler")
+}
+func createGPUSampler(device GPUDevice*, info GPUSamplerCreateInfo*) GPUSampler* @extern("SDL_CreateGPUSampler")
+func releaseGPUSampler(device GPUDevice*, sampler GPUSampler*) @extern("SDL_ReleaseGPUSampler")
+func uploadToGPUTexture(pass GPUCopyPass*, source GPUTextureTransferInfo*, target GPUTextureRegion*, cycle Bool) @extern("SDL_UploadToGPUTexture")
+func generateMipmapsForGPUTexture(command GPUCommandBuffer*, texture GPUTexture*) @extern("SDL_GenerateMipmapsForGPUTexture")
+func bindGPUFragmentSamplers(pass GPURenderPass*, slot UInt32, bindings GPUTextureSamplerBinding*, count UInt32) @extern("SDL_BindGPUFragmentSamplers")

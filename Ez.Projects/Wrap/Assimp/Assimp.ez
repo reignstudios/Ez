@@ -6,6 +6,8 @@ struct Scene @extern("struct aiScene")
 {
 	var me.meshCount UInt32 @extern("mNumMeshes")
 	var me.meshes Mesh** @extern("mMeshes")
+	var me.textureCount UInt32 @extern("mNumTextures")
+	var me.textures EmbeddedTexture** @extern("mTextures")
 }
 
 struct Mesh @extern("struct aiMesh")
@@ -40,3 +42,10 @@ def triangulate UInt32 @extern("aiProcess_Triangulate")
 func importFile(path const C.Char*, flags UInt32) const Scene* @extern("aiImportFile")
 func releaseImport(scene const Scene*) @extern("aiReleaseImport")
 func getErrorString() const C.Char* @extern("aiGetErrorString")
+
+struct EmbeddedTexture @extern("struct aiTexture")
+{
+	var me.width UInt32 @extern("mWidth")
+	var me.height UInt32 @extern("mHeight")
+	var me.data C.Void* @extern("pcData")
+}

@@ -3,9 +3,9 @@ object MeshShader
 	var me.vertexShader Shader
 	var me.fragmentShader Shader
 	
-	init(device SDL.GPUDevice*, basePath C.Char*, vertName C.Char*, fragName C.Char*, vertexStorageCount UInt32)
+	init(device SDL.GPUDevice*, basePath C.Char*, vertName C.Char*, fragName C.Char*, vertexStorageCount UInt32, fragmentSamplers UInt32)
 	{
-		var shaderInfo = ShaderInfo(0, 1, 0, 0)
+		var shaderInfo = ShaderInfo(fragmentSamplers, 1, 0, 0)
 		me.vertexShader = Shader(device, basePath, vertName, SDL.GPUShaderStage.vertex, ShaderInfo(0, 1, vertexStorageCount, 0))
 		me.fragmentShader = Shader(device, basePath, fragName, SDL.GPUShaderStage.fragment, shaderInfo)
 	}

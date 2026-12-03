@@ -149,7 +149,7 @@ struct DustVertexUniforms
 
 func createGraphics(context Context) SDL.GPUGraphicsPipeline*
 {
-	var shaders = MeshShader(context.device, "Build/Shaders", "Dust.vert", "Dust.frag", 1)
+	var shaders = MeshShader(context.device, "Build/Shaders", "Dust.vert", "Dust.frag", 1, 0)
 	var pipeline SDL.GPUGraphicsPipeline* = nil
 	if shaders.vertexShader.gpuShader != nil and shaders.fragmentShader.gpuShader != nil {
 		var target = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(context.device, context.window))

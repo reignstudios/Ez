@@ -1,6 +1,9 @@
 #version 450
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 normal;
+layout(location = 3) in vec2 uv;
+layout(location = 3) out vec2 textureUV;
+layout(location = 4) flat out int useAlbedo;
 layout(location = 0) out vec4 vertexColor;
 layout(location = 1) out vec3 worldNormal;
 layout(location = 2) out vec3 worldPosition;
@@ -15,6 +18,8 @@ layout(set = 1, binding = 0, std140) uniform MeshTransforms {
     vec4 field;
 };
 void main() {
+    textureUV = uv;
+    useAlbedo = field.x == 1.0 ? 1 : 0;
     if (field.x == 2.0) {
         vec4 particle = instances[gl_InstanceIndex].positionScale;
         if (particle.w <= 0.0) {

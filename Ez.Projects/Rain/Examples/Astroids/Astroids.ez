@@ -7,30 +7,35 @@ func main()
 	var context = Context("Astroids - Flight Preview")
 	if !context.setup(1920, 1080, 0) { C.Lib.exit(1) }
 	
-	var mesh = loadMesh(context, "Media/Models/PlayerShip_001.glb")
+	var shipTexture SDL.GPUTexture*
+	var mesh = loadMesh(context, "Media/Models/PlayerShip_001.glb", shipTexture, false)
 	if mesh == nil {
 		context.cleanup()
 		C.Lib.exit(2)
 	}
 	
-	var rock = loadMesh(context, "Media/Models/Astroid_001.glb")
+	var albedo SDL.GPUTexture*
+	var rock = loadMesh(context, "Media/Models/Astroid_001.glb", albedo, true)
 	if rock == nil {
 		mesh.release()
 		context.cleanup()
 		C.Lib.exit(2)
 	}
-	var pipe = RenderPipe(context, true, "Build/Shaders", "ShipPositionColorTransform.vert", "ShipSolidColor.frag", true, 1)
-	if pipe.graphicsPipeline != nil { preview(context, pipe, mesh, rock) }
+	var pipe = RenderPipe(context, true, "Build/Shaders", "ShipPositionColorTransform.vert", "ShipSolidColor.frag", true, 1, 1)
+	var sampler = Program.Texture.createSampler(context.device)
+	if pipe.graphicsPipeline != nil and sampler != nil { preview(context, pipe, mesh, rock, albedo, sampler) }
+	if sampler != nil { SDL.releaseGPUSampler(context.device, sampler) }
+	SDL.releaseGPUTexture(context.device, albedo)
 	
 	pipe.cleanup()
 	rock.release()
 	mesh.release()
 	context.cleanup()
 	
-	if pipe.graphicsPipeline == nil { C.Lib.exit(3) }
+	if pipe.graphicsPipeline == nil or sampler == nil { C.Lib.exit(3) }
 }
 
-func loadMesh(context Context, path C.Char*) out MeshResource3D
+func loadMesh(context Context, path C.Char*, ref albedo SDL.GPUTexture*, textured Bool) out MeshResource3D
 {
 	var scene = Assimp.importFile(path, Assimp.triangulate + Assimp.generateNormals + Assimp.calculateTangentSpace)
 	if scene == nil {
@@ -44,6 +49,15 @@ func loadMesh(context Context, path C.Char*) out MeshResource3D
 		resource = uploadMesh(context, mesh)
 	}
 	
+	if resource != nil and textured {
+		albedo = Program.Texture.loadAlbedo(context.device, scene)
+		if albedo == nil {
+			SDL.log("Could not load embedded albedo: %s", SDL.getError())
+			resource.release()
+			free resource
+			resource = nil
+		}
+	}
 	Assimp.releaseImport(scene)
 	
 	if resource == nil {
@@ -124,7 +138,7 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 	return take resource
 }
 
-func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D)
+func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D, albedo SDL.GPUTexture*, sampler SDL.GPUSampler*)
 {
 	var device = context.device
 	var bytes UInt32 = rockCount * C.sizeof(RockInstance)
@@ -151,7 +165,7 @@ func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshRes
 	}
 	var dust = Program.DustField.Dust(context)
 	var smoke = Program.SmokeTrail.Trail(context)
-	if dust.ready() and smoke.ready() { flightLoop(context, pipe, mesh, rock, buffer, transfer, bytes, pipeline, dust, smoke) }
+	if dust.ready() and smoke.ready() { flightLoop(context, pipe, mesh, rock, buffer, transfer, bytes, pipeline, dust, smoke, albedo, sampler) }
 	smoke.cleanup()
 	dust.cleanup()
 	if pipeline != nil { SDL.releaseGPUComputePipeline(device, pipeline) }
@@ -163,7 +177,7 @@ def computeRockField Bool = true
 def rockCount UInt32 = 2048
 def rockRange Num = 400
 
-func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D, buffer SDL.GPUBuffer*, transfer SDL.GPUTransferBuffer*, bytes UInt32, pipeline SDL.GPUComputePipeline*, dust Program.DustField.Dust, smoke Program.SmokeTrail.Trail)
+func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D, buffer SDL.GPUBuffer*, transfer SDL.GPUTransferBuffer*, bytes UInt32, pipeline SDL.GPUComputePipeline*, dust Program.DustField.Dust, smoke Program.SmokeTrail.Trail, albedo SDL.GPUTexture*, sampler SDL.GPUSampler*)
 {
 	var projection = Mat4x4.perspective(0.85, 960.0 / 540.0, 0.1, 500.0)
 	var flight = Program.Player.Flight()
@@ -233,12 +247,16 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 			smoke.update(step.commandBuffer, flight, dt)
 			step.begin(pipe, true, true)
 			var pass = RenderPass(pipe, step)
+			var binding SDL.GPUTextureSamplerBinding
+			binding.texture = albedo
+			binding.sampler = sampler
+			SDL.bindGPUFragmentSamplers(pass.renderPass, 0, binding, 1)
 			SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, buffer, 1)
 			var environment = Program.Environment.FragmentUniforms(flight.camera)
 			SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, environment, C.sizeof(Program.Environment.FragmentUniforms))
 			var viewProjection = projection.transform(view)
 			drawMesh(step, pass, mesh, viewProjection, Vec4D(0.43, 0.75, 1, 1), shipModel, 0, 1)
-			drawMesh(step, pass, rock, viewProjection, Vec4D(0.71, 0.61, 0.51, 1), shipModel, 1, rockCount)
+			drawMesh(step, pass, rock, viewProjection, Vec4D(1, 1, 1, 1), shipModel, 1, rockCount)
 			var right = Vec3D(view.x.x, view.y.x, view.z.x)
 			var up = Vec3D(view.x.y, view.y.y, view.z.y)
 			drawSmoke(step, pass, smoke, viewProjection)
