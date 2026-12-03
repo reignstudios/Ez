@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 using System.Linq;
 
 public struct Parser
@@ -488,11 +488,11 @@ public struct Parser
 	#endregion
 
 	#region Parsing
-	public Node parseNode(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	public Node parseNode(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, int minimumPrecedence = 0)
 	{
 		var node = this.parsePostfixNode(ownModule, ownDefine, ownScope);
 
-		while (this.isTokenABinaryOperator())
+		while (this.isTokenABinaryOperator() && binaryPrecedence(this.token.kind) >= minimumPrecedence)
 		{
 			node = this.parseBinaryOperator(ownModule, ownDefine, ownScope, node);
 		}
@@ -1527,13 +1527,33 @@ public struct Parser
 		return new DotOperator(operToken, nodeA, nodeB);
 	}
 
+	private static int binaryPrecedence(Token.Kind kind)
+	{
+		switch (kind)
+		{
+			case Token.Kind.EqualOperator:
+			case Token.Kind.PlusEqualOperator:
+			case Token.Kind.MinusEqualOperator:
+			case Token.Kind.MultiplyEqualOperator:
+			case Token.Kind.DivideEqualOperator:
+			case Token.Kind.ModuloEqualOperator:
+				return 0;
+			case Token.Kind.OrKeyword:
+				return 1;
+			case Token.Kind.AndKeyword:
+				return 2;
+			default:
+				return 3;
+		}
+	}
+
 	private BinaryOperator parseBinaryOperator(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node nodeA)
 	{
 		var operToken = this.token;
 
 		this.readNextToken();
 
-		var nodeB = this.parseNode(ownModule, ownDefine, ownScope);
+		var nodeB = this.parseNode(ownModule, ownDefine, ownScope, binaryPrecedence(operToken.kind));
 		return new BinaryOperator(operToken, nodeA, nodeB);
 	}
 

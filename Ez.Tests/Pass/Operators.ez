@@ -28,4 +28,16 @@ func main()
 
 	if sum.x != -7.0 { C.Lib.exit(1) }
 	if sum.y != -16.0 { C.Lib.exit(2) }
+	if checkLoop() != 2 { C.Lib.exit(3) }
+}
+
+func checkLoop() Int
+{
+	var i C.Int = 0
+	var count C.Int = 2
+	var opened C.Int* = nil
+	for i < count and opened == nil {
+		i = i + 1
+	}
+	return i
 }
