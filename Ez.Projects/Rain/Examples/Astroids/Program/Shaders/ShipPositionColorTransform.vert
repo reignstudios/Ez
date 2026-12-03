@@ -41,7 +41,7 @@ void main() {
         offset[(axis + 2) % 3] = corner.y;
         worldNormal = vec3(0);
         worldNormal[axis] = sign;
-        worldPosition = particle.xyz + offset * (0.3 * particle.w);
+        worldPosition = particle.xyz + offset * (field.y * particle.w);
         vertexColor = tint;
         gl_Position = transform * vec4(worldPosition, 1);
         return;
@@ -49,6 +49,10 @@ void main() {
     mat4 model = shipModel;
     if (field.x != 0.0) {
         InstanceData instance = instances[gl_InstanceIndex];
+        if (instance.positionScale.w <= 0.0) {
+            gl_Position = vec4(2, 2, 2, 1);
+            return;
+        }
         vec3 c = cos(instance.rotation.xyz);
         vec3 s = sin(instance.rotation.xyz);
         mat3 rx = mat3(1, 0, 0, 0, c.x, s.x, 0, -s.x, c.x);

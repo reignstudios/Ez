@@ -1,0 +1,37 @@
+use Ez.Math
+
+def capacity UInt32 = 256
+
+func update(pool SmokeTrail.Trail, command SDL.GPUCommandBuffer*, flight Player.Flight, dt Num, shots Shot[], removed UInt32)
+{
+	var keys const SDL.KeyState* = SDL.getKeyboardState(nil)
+	if keys[SDL.scancode_lctrl] or keys[SDL.scancode_rctrl] {
+		pool.remainder = pool.remainder + 6 * dt
+	}
+	var count UInt32 = pool.remainder
+	pool.remainder = pool.remainder - count
+	pool.elapsed = pool.elapsed + dt
+	var basis = flight.basis
+	var forward = basis.z
+	var position = flight.position
+	var velocity = flight.velocity
+	var origin = Vec4D(position.x + forward.x, position.y + forward.y, position.z + forward.z, 0)
+	var motion = Vec4D(velocity.x + 200 * forward.x, velocity.y + 200 * forward.y, velocity.z + 200 * forward.z, 0)
+	var rotation = Vec4D(C.Math.atan2f(basis.y.z, basis.z.z), C.Math.asinf(C.Math.fmaxf(-1, C.Math.fminf(1, -basis.x.z))), C.Math.atan2f(basis.x.y, basis.x.x), 0)
+	var i UInt32 = 0
+	for i < count {
+		var index = (pool.cursor + i) % capacity
+		shots[index].position = Vec3D(origin.x, origin.y, origin.z)
+		shots[index].velocity = Vec3D(motion.x, motion.y, motion.z)
+		shots[index].life = 1.5
+		i = i + 1
+	}
+	pool.dispatch(command, dt, count, removed, origin, motion, rotation)
+}
+
+struct Shot
+{
+	var me.position Vec3D
+	var me.velocity Vec3D
+	var me.life Num
+}

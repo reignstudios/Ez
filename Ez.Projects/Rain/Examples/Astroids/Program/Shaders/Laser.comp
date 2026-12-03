@@ -27,7 +27,7 @@ layout(set = 2, binding = 0, std140) uniform ComputeUniforms {
     uint padding0;
     float delta_seconds;
     float elapsed_seconds;
-    float padding1;
+    float removed_slot_plus_one;
     float padding2;
     vec4 emitter_position;
     vec4 emitter_velocity;
@@ -66,6 +66,10 @@ void main()
         if (state.velocity_age.w >= state.state.x) {
             instance.position_scale.w = 0.0;
         }
+    }
+
+    if (index + 1u == uint(removed_slot_plus_one)) {
+        instance.position_scale.w = 0.0;
     }
 
     if (IsSpawnIndex(index)) {

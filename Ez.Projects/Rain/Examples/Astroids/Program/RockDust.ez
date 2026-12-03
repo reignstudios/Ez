@@ -1,0 +1,9 @@
+use Ez.Math
+
+def capacity UInt32 = 2048
+
+func update(pool SmokeTrail.Trail, command SDL.GPUCommandBuffer*, dt Num, count UInt32, radius Num, center Vec3D)
+{
+	pool.elapsed = pool.elapsed + dt
+	pool.dispatch(command, dt, count, radius, Vec4D(center.x, center.y, center.z, 0), Vec4D(0, 0, 0, 0), Vec4D(0, 0, 0, 0))
+}
