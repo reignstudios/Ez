@@ -83,7 +83,7 @@ object Trail
 			rate = 42
 			speed = 256
 		}
-		else flight.thrusting { rate = 26 }
+		else flight.throttle > 0 { rate = 10 + 16 * flight.throttle }
 		me.remainder = me.remainder + rate * dt
 		var count UInt32 = me.remainder
 		me.remainder = me.remainder - count

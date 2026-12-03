@@ -192,11 +192,15 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 	var projection = Mat4x4.perspective(0.85, 960.0 / 540.0, 0.1, 500.0)
 	var flight = Program.Player.Flight()
 	var previous = SDL.getTicks()
+	var gamepad SDL.Gamepad* = nil
+	var gamepadEnabled = SDL.initSubSystem(SDL.init_gamepad)
+	if !gamepadEnabled { SDL.log("Gamepad initialization failed: %s", SDL.getError()) }
 	var shots Program.Laser.Shot[] = SDL.calloc(Program.Laser.capacity, C.sizeof(Program.Laser.Shot))
 	var rocks RockMotion[] = SDL.malloc(rockCount * C.sizeof(RockMotion))
 	if rocks == nil or shots == nil {
 		SDL.free(rocks)
 		SDL.free(shots)
+		if gamepad != nil { SDL.closeGamepad(gamepad) }
 		return }
 
 	var i UInt32 = 0
@@ -217,12 +221,14 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 			if event.type == SDL.EventType.quit {
 				SDL.free(rocks)
 				SDL.free(shots)
+				if gamepad != nil { SDL.closeGamepad(gamepad) }
 				return
 		}
 		}
 		var now = SDL.getTicks()
 		var dt = C.Math.fminf((now - previous) / 1000.0, 0.05)
-		Program.Player.updateFlight(flight, dt)
+		if gamepadEnabled { gamepad = Program.Player.refreshGamepad(gamepad) }
+		Program.Player.updateFlight(flight, dt, gamepad)
 
 		previous = now
 		var view = Mat4x4.lookAt(flight.camera, flight.position, Norm3D(flight.basis.y))
@@ -230,6 +236,7 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 		if instances == nil {
 			SDL.free(rocks)
 			SDL.free(shots)
+			if gamepad != nil { SDL.closeGamepad(gamepad) }
 			return
 		}
 		var step = RenderStep(context)
@@ -237,6 +244,7 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 			SDL.unmapGPUTransferBuffer(context.device, transfer)
 			SDL.free(rocks)
 			SDL.free(shots)
+			if gamepad != nil { SDL.closeGamepad(gamepad) }
 			return
 		}
 		if step.swapchainTexture == nil {

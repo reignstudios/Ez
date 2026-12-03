@@ -10,4 +10,5 @@ def init_sensor   InitFlags @extern("SDL_INIT_SENSOR"  ) # 0x00008000u # < `SDL_
 def init_camera   InitFlags @extern("SDL_INIT_CAMERA"  ) # 0x00010000u # < `SDL_INIT_CAMERA` implies `SDL_INIT_EVENTS` */
 
 func initialize(flags InitFlags) Bool @extern("SDL_Init")
+func initSubSystem(flags InitFlags) Bool @extern("SDL_InitSubSystem")
 func quit() @extern("SDL_Quit")

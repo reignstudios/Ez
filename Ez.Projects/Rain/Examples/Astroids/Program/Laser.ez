@@ -4,8 +4,7 @@ def capacity UInt32 = 256
 
 func update(pool SmokeTrail.Trail, command SDL.GPUCommandBuffer*, flight Player.Flight, dt Num, shots Shot[], removed UInt32)
 {
-	var keys const SDL.KeyState* = SDL.getKeyboardState(nil)
-	if keys[SDL.scancode_lctrl] or keys[SDL.scancode_rctrl] {
+	if flight.firing {
 		pool.remainder = pool.remainder + 6 * dt
 	}
 	var count UInt32 = pool.remainder
