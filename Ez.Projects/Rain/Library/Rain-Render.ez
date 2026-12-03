@@ -4,7 +4,7 @@ object RenderPipe
 	var me.depthTexture SDL.GPUTexture*
 	var me.graphicsPipeline SDL.GPUGraphicsPipeline*
 		
-	init(context Context, useDepth Bool, path C.Char*, vertName C.Char*, fragName C.Char*)
+	init(context Context, useDepth Bool, path C.Char*, vertName C.Char*, fragName C.Char*, standard Bool)
 	{
 		me.context = context
 		me.depthTexture = nil
@@ -57,7 +57,7 @@ object RenderPipe
 		var pipeTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipeTargetCount, pipeTargetDescs, targetFormat, useDepth)
 		var pipeCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertShader, fragShader, pipeDrawState, pipeDepthState, pipeTargetInfo)
 		#pipeCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.fill
-		pipeCreateInfo.vertex_input_state = MeshVertex3D.getVertexInputState()
+		pipeCreateInfo.vertex_input_state = MeshVertex3D.getVertexInputState(standard)
 				
 		me.graphicsPipeline = SDL.createGPUGraphicsPipeline(context.device, pipeCreateInfo)
 		if me.graphicsPipeline == nil {

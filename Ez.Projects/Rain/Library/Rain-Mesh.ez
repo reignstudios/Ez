@@ -34,12 +34,11 @@ object MeshResource3D
 	var me.indexBuffer SDL.GPUBuffer*
 	var me.indexCount UInt32
 
-	init(context Context, vertices MeshVertex3D[], vertexCount UInt32, indices UInt16[], indexCount UInt32)
+	init(context Context, vertices C.Void*, vertexSize UInt32, indices UInt16[], indexCount UInt32)
 	{
 		me.context = context
 		
 		var device = context.device
-		var vertexSize UInt32 = vertexCount * C.sizeof(MeshVertex3D)
 		var indexSize UInt32 = indexCount * C.sizeof(UInt16)
 		var transferInfo = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, vertexSize + indexSize)
 		var transfer = SDL.createGPUTransferBuffer(device, transferInfo)
@@ -185,18 +184,28 @@ struct MeshVertex3D
 		me.a = 255
 	}
 	
-	func getVertexInputState() SDL.GPUVertexInputState
+	func getVertexInputState(standard Bool) SDL.GPUVertexInputState
 	{
 		# Setup vertex buffer layout.
 		var vertex_buffer_count = 1
 		var vertex_buffer_descs SDL.GPUVertexBufferDescription* = SDL.malloc(vertex_buffer_count * C.sizeof(SDL.GPUVertexBufferDescription))
-		vertex_buffer_descs[0] = SDL.GPUVertexBufferDescription(0, C.sizeof(MeshVertex3D), SDL.GPUVertexInputRate.vertex, 0)
 		
 		var vertex_attr_count = 2
+		var stride = C.sizeof(MeshVertex3D)
+		if standard {
+			vertex_attr_count = 4
+			stride = C.sizeof(StandardVertex3D)
+		}
+		vertex_buffer_descs[0] = SDL.GPUVertexBufferDescription(0, stride, SDL.GPUVertexInputRate.vertex, 0)
 		var vertex_attrs SDL.GPUVertexAttribute* = SDL.malloc(vertex_attr_count * C.sizeof(SDL.GPUVertexAttribute))
 		vertex_attrs[0] = SDL.GPUVertexAttribute(0, 0, SDL.GPUVertexElementFormat.float3, 0)
 		vertex_attrs[1] = SDL.GPUVertexAttribute(1, 0, SDL.GPUVertexElementFormat.ubyte4_norm, C.sizeof(C.Float) * 3)
 		
+		if standard {
+			vertex_attrs[1] = SDL.GPUVertexAttribute(1, 0, SDL.GPUVertexElementFormat.float3, 12)
+			vertex_attrs[2] = SDL.GPUVertexAttribute(2, 0, SDL.GPUVertexElementFormat.float4, 24)
+			vertex_attrs[3] = SDL.GPUVertexAttribute(3, 0, SDL.GPUVertexElementFormat.float2, 40)
+		}
 		return SDL.GPUVertexInputState(
 			vertex_buffer_descs,
 			vertex_buffer_count,
@@ -357,4 +366,12 @@ struct MeshPreset3D
 		transferIndices[34] = 6
 		transferIndices[35] = 2
 	}
+}
+
+struct StandardVertex3D
+{
+	var me.position Ez.Math.Vec3D
+	var me.normal Ez.Math.Vec3D
+	var me.tangent Ez.Math.Vec4D
+	var me.uv Ez.Math.Vec2D
 }
