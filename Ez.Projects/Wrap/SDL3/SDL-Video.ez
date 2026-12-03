@@ -30,4 +30,5 @@ def window_not_focusable       WindowFlags @extern("SDL_WINDOW_NOT_FOCUSABLE")
 
 func createWindow(title Char*, w C.Int, h C.Int, flags WindowFlags) Window* @extern("SDL_CreateWindow")
 func getWindowSize(window Window*, w C.Int*, h C.Int*) @extern("SDL_GetWindowSize")
-func destroyWindow(window Window*) @extern("SDL_DestroyWindow")
+func destroyWindow(window Window*) @extern("SDL_DestroyWindow")func getWindowFlags(window Window*) WindowFlags @extern("SDL_GetWindowFlags")
+func setWindowFullscreen(window Window*, fullscreen Bool) Bool @extern("SDL_SetWindowFullscreen")

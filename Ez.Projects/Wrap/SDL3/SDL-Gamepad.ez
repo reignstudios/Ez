@@ -13,6 +13,7 @@ enum GamepadButton @extern("SDL_GamepadButton")
 {
 	south @extern("SDL_GAMEPAD_BUTTON_SOUTH")
 	east @extern("SDL_GAMEPAD_BUTTON_EAST")
+	back @extern("SDL_GAMEPAD_BUTTON_BACK")
 }
 
 func hasGamepad() Bool @extern("SDL_HasGamepad")

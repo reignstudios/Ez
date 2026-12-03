@@ -256,7 +256,8 @@ func flightLoop(
 	normalMap SDL.GPUTexture*,
 	sampler SDL.GPUSampler*)
 {
-	var projection = Mat4x4.perspective(0.85, 960.0 / 540.0, 0.1, 500.0)
+	var depthWidth UInt32 = 0
+	var depthHeight UInt32 = 0
 	var flight = Player.Flight()
 	var previous = SDL.getTicks()
 	var gamepad SDL.Gamepad* = nil
@@ -298,11 +299,18 @@ func flightLoop(
 				if gamepad != nil { SDL.closeGamepad(gamepad) }
 				return
 			}
+			if (event.type == SDL.EventType.key_down and event.key.scancode == SDL.scancode_tab and !event.key.repeat) or
+				(event.type == SDL.EventType.gamepad_button_down and event.gbutton.button == SDL.GamepadButton.back) {
+				var flags = SDL.getWindowFlags(context.window)
+				if !SDL.setWindowFullscreen(context.window, (flags & SDL.window_fullscreen) == 0) {
+					SDL.log("Could not toggle fullscreen: %s", SDL.getError())
+				}
+			}
 		}
 		
 		var now = SDL.getTicks()
 		var dt = C.Math.fminf((now - previous) / 1000.0, 0.05)
-		#if gamepadEnabled { gamepad = Player.refreshGamepad(gamepad) }
+		if gamepadEnabled { gamepad = Player.refreshGamepad(gamepad) }
 		Player.update(flight, dt, gamepad)
 		previous = now
 		
@@ -335,7 +343,15 @@ func flightLoop(
 			return
 		}
 		
-		if step.swapchainTexture == nil {
+		var depthReady = true
+		if step.swapchainTexture != nil and (step.width != depthWidth or step.height != depthHeight) {
+			depthReady = pipe.resizeDepth(step.width, step.height)
+			if depthReady {
+				depthWidth = step.width
+				depthHeight = step.height
+			}
+		}
+		if step.swapchainTexture == nil or !depthReady {
 			SDL.unmapGPUTransferBuffer(context.device, transfer)
 		} else {
 			var burst = Vec3D.zero()
@@ -408,6 +424,8 @@ func flightLoop(
 			var environment = Environment.FragmentUniforms(flight.camera)
 			SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, environment, C.sizeof(Environment.FragmentUniforms))
 			
+			var width Num = step.width
+			var projection = Mat4x4.perspective(0.85, width / step.height, 0.1, 500.0)
 			var viewProjection = projection.transform(view)
 			drawMesh(step, pass, mesh, viewProjection, Vec4D(0.43, 0.75, 1, 1), shipModel, 0, 1)
 			drawMesh(step, pass, rock, viewProjection, Vec4D(1, 1, 1, 1), shipModel, 1, rockCount)

@@ -74,11 +74,7 @@ func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 	if turn.dot() > 1 { acceleration = acceleration / C.Math.sqrtf(turn.dot()) }
 	
 	var angularDecay = C.Math.expf(-4.0 * dt)
-	flight.turnRate = Vec3D(
-		flight.turnRate.x * angularDecay + turn.x * acceleration,
-		flight.turnRate.y * angularDecay + turn.y * acceleration,
-		flight.turnRate.z * angularDecay + turn.z * acceleration
-	)
+	flight.turnRate = flight.turnRate * angularDecay + turn * acceleration
 
 	var thrust Num = 18 * dt * flight.throttle
 	if flight.boosting { thrust = 48 * dt }

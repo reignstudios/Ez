@@ -199,7 +199,7 @@ union Event @extern("SDL_Event")
 	#var me.jbattery JoyBatteryEvent       @extern("jbattery")
 	#var me.gdevice GamepadDeviceEvent     @extern("gdevice")
 	#var me.gaxis GamepadAxisEvent         @extern("gaxis")
-	#var me.gbutton GamepadButtonEvent     @extern("gbutton")
+	var me.gbutton GamepadButtonEvent     @extern("gbutton")
 	#var me.gtouchpad GamepadTouchpadEvent @extern("gtouchpad")
 	#var me.gsensor GamepadSensorEvent     @extern("gsensor")
 	#var me.adevice AudioDeviceEvent       @extern("adevice")
@@ -233,6 +233,11 @@ struct KeyboardEvent @extern("SDL_KeyboardEvent")
 	var me.raw UInt16        @extern("raw")
 	var me.down Bool         @extern("down")
 	var me.repeat Bool       @extern("repeat")
+}
+
+struct GamepadButtonEvent @extern("SDL_GamepadButtonEvent")
+{
+	var me.button UInt8 @extern("button")
 }
 
 func pollEvent(event Event*) Bool @extern("SDL_PollEvent")

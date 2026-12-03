@@ -23,25 +23,10 @@ object RenderPipe
 			# Get window size.
 			var viewSize ViewSize = context.getViewSize() # <----- FIXME: There's a bug here with implicit typing. Try removing the typename to see.
 			
-			# Create depth texture info.
-			var depthInfo SDL.GPUTextureCreateInfo
-			depthInfo.type = SDL.GPUTextureType.type_2D
-			depthInfo.format = SDL.GPUTextureFormat.d16_unorm
-			depthInfo.usage = SDL.gpu_textureusage_depth_stencil_target
-			depthInfo.width = viewSize.width
-			depthInfo.height = viewSize.height
-			depthInfo.layer_count_or_depth = 1
-			depthInfo.num_levels = 1
-			depthInfo.sample_count = SDL.GPUSampleCount.x1
-			depthInfo.props = 0
-			
-			targetFormat = depthInfo.format
-			
-			# Create depth texture.
-			me.depthTexture = SDL.createGPUTexture(context.device, depthInfo)
-			if me.depthTexture == nil {
-				SDL.log("Could not create depth texture: %s", SDL.getError())
-				return # TODO: Make `error` here.
+			targetFormat = SDL.GPUTextureFormat.d16_unorm
+			if !me.resizeDepth(viewSize.width, viewSize.height) {
+				meshShader.release(context.device)
+				return
 			}
 		}
 		
@@ -69,6 +54,29 @@ object RenderPipe
 		meshShader.release(context.device)
 	}
 
+	func me.resizeDepth(width UInt32, height UInt32) Bool
+	{
+		if me.context == nil { return false }
+		var info SDL.GPUTextureCreateInfo
+		info.type = SDL.GPUTextureType.type_2D
+		info.format = SDL.GPUTextureFormat.d16_unorm
+		info.usage = SDL.gpu_textureusage_depth_stencil_target
+		info.width = width
+		info.height = height
+		info.layer_count_or_depth = 1
+		info.num_levels = 1
+		info.sample_count = SDL.GPUSampleCount.x1
+		info.props = 0
+		var texture = SDL.createGPUTexture(me.context.device, info)
+		if texture == nil {
+			SDL.log("Could not create depth texture: %s", SDL.getError())
+			return false
+		}
+		if me.depthTexture != nil { SDL.releaseGPUTexture(me.context.device, me.depthTexture) }
+		me.depthTexture = texture
+		return true
+	}
+
 	func me.cleanup()
 	{
 		if me.context == nil {
@@ -86,6 +94,8 @@ tuple RenderStep
 {
 	var me.commandBuffer SDL.GPUCommandBuffer*
 	var me.swapchainTexture SDL.GPUTexture*
+	var me.width UInt32
+	var me.height UInt32
 	
 	var me.colorTargetInfo SDL.GPUColorTargetInfo
 	var me.depthTargetInfo SDL.GPUDepthStencilTargetInfo
@@ -98,7 +108,7 @@ tuple RenderStep
 			return # TODO: Make `error` here.
 		}
 		
-		if SDL.waitAndAcquireGPUSwapchainTexture(me.commandBuffer, context.window, me.swapchainTexture, nil, nil) != true {
+		if SDL.waitAndAcquireGPUSwapchainTexture(me.commandBuffer, context.window, me.swapchainTexture, me.width, me.height) != true {
 			SDL.log("WaitAndAcquireGPUSwapchainTexture failed: %s", SDL.getError())
 			return # TODO: Make `error` here.
 		}
