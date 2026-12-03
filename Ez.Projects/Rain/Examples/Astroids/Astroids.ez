@@ -32,7 +32,7 @@ func main()
 
 func loadMesh(context Context, path C.Char*) out MeshResource3D
 {
-	var scene = Assimp.importFile(path, Assimp.triangulate + Assimp.generateNormals)
+	var scene = Assimp.importFile(path, Assimp.triangulate + Assimp.generateNormals + Assimp.calculateTangentSpace)
 	if scene == nil {
 		C.IO.puts(Assimp.getErrorString())
 		return nil
@@ -75,6 +75,7 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 	out resource MeshResource3D
 	
 	if vertices != nil and indices != nil {
+		var textureCoords Assimp.Vector3* = mesh.textureCoords[0]
 		i = 0
 		for i < mesh.vertexCount {
 			var vertex Assimp.Vector3* = mesh.vertices[i]
@@ -83,6 +84,21 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 			vertices[i].normal = Vec3D(normal.x, normal.y, normal.z)
 			vertices[i].tangent = Vec4D(0, 0, 0, 1)
 			vertices[i].uv = Vec2D(0, 0)
+			if textureCoords != nil {
+				var uv Assimp.Vector3* = textureCoords[i]
+				vertices[i].uv = Vec2D(uv.x, uv.y)
+			}
+			if mesh.tangents != nil and mesh.bitangents != nil {
+				var tangent Assimp.Vector3* = mesh.tangents[i]
+				var bitangent Assimp.Vector3* = mesh.bitangents[i]
+				var tangentVector = Vec3D(tangent.x, tangent.y, tangent.z)
+				var bitangentVector = Vec3D(bitangent.x, bitangent.y, bitangent.z)
+				var handedness Num = 1
+				if vertices[i].normal.cross(tangentVector).dot(bitangentVector) < 0 {
+					handedness = -1
+				}
+				vertices[i].tangent = Vec4D(tangent.x, tangent.y, tangent.z, handedness)
+			}
 			i = i + 1
 		}
 		i = 0

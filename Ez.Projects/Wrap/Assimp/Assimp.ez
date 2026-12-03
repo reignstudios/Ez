@@ -13,6 +13,9 @@ struct Mesh @extern("struct aiMesh")
 	var me.vertexCount UInt32 @extern("mNumVertices")
 	var me.vertices Vector3* @extern("mVertices")
 	var me.normals Vector3* @extern("mNormals")
+	var me.tangents Vector3* @extern("mTangents")
+	var me.bitangents Vector3* @extern("mBitangents")
+	var me.textureCoords Vector3** @extern("mTextureCoords")
 	var me.faceCount UInt32 @extern("mNumFaces")
 	var me.faces Face* @extern("mFaces")
 }
@@ -31,6 +34,7 @@ struct Face @extern("struct aiFace")
 }
 
 def generateNormals UInt32 @extern("aiProcess_GenNormals")
+def calculateTangentSpace UInt32 @extern("aiProcess_CalcTangentSpace")
 def triangulate UInt32 @extern("aiProcess_Triangulate")
 
 func importFile(path const C.Char*, flags UInt32) const Scene* @extern("aiImportFile")
