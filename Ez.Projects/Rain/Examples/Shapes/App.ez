@@ -22,7 +22,7 @@ func setup(width Int, height Int) Bool
 		return false
 	}
 	
-	solidPipe = RenderPipe(context, true, "Build/Shaders", "PositionColorTransform.vert", "SolidColor.frag", false)
+	solidPipe = RenderPipe(context, true, "Build/Shaders", "PositionColorTransform.vert", "SolidColor.frag", false, 0)
 	if solidPipe == nil {
 		SDL.log("RenderPipe setup failed")
 		return false

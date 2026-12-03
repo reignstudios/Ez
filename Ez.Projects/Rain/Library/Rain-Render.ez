@@ -4,13 +4,13 @@ object RenderPipe
 	var me.depthTexture SDL.GPUTexture*
 	var me.graphicsPipeline SDL.GPUGraphicsPipeline*
 		
-	init(context Context, useDepth Bool, path C.Char*, vertName C.Char*, fragName C.Char*, standard Bool)
+	init(context Context, useDepth Bool, path C.Char*, vertName C.Char*, fragName C.Char*, standard Bool, vertexStorageCount UInt32)
 	{
 		me.context = context
 		me.depthTexture = nil
 		me.graphicsPipeline = nil
 		
-		var meshShader = MeshShader(context.device, path, vertName, fragName)
+		var meshShader = MeshShader(context.device, path, vertName, fragName, vertexStorageCount)
 		var vertShader = meshShader.vertexShader.gpuShader
 		var fragShader = meshShader.fragmentShader.gpuShader
 		if vertShader == nil or fragShader == nil {

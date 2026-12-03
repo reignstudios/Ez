@@ -854,3 +854,4 @@ func submitGPUCommandBuffer(command_buffer GPUCommandBuffer*) Bool @extern("SDL_
 
 func pushGPUVertexUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data Void*, length UInt32) @extern("SDL_PushGPUVertexUniformData")
 func pushGPUFragmentUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data Void*, length UInt32) @extern("SDL_PushGPUFragmentUniformData")
+func bindGPUVertexStorageBuffers(pass GPURenderPass*, firstSlot UInt32, buffers GPUBuffer**, count UInt32) @extern("SDL_BindGPUVertexStorageBuffers")
