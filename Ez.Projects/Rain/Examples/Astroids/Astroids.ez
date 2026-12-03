@@ -109,13 +109,16 @@ func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshRes
 	var projection = Mat4x4.perspective(0.85, 960.0 / 540.0, 0.1, 100.0)
 	var flight = Program.Player.Flight()
 	var previous = SDL.getTicks()
+	var fieldTime Num = 0
 	for {
 		var event SDL.Event
 		for SDL.pollEvent(event) {
 			if event.type == SDL.EventType.quit { return }
 		}
 		var now = SDL.getTicks()
-		Program.Player.updateFlight(flight, C.Math.fminf((now - previous) / 1000.0, 0.05))
+		var dt = C.Math.fminf((now - previous) / 1000.0, 0.05)
+		Program.Player.updateFlight(flight, dt)
+		fieldTime = C.Math.fmodf(fieldTime + dt, 62.831853)
 		previous = now
 		var view = Mat4x4.lookAt(flight.camera, flight.position, Norm3D(flight.basis.y))
 		var model = Mat4x4(flight.position, flight.basis)
@@ -129,7 +132,7 @@ func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshRes
 			step.begin(pipe, true, true)
 			var pass = RenderPass(pipe, step)
 			drawMesh(step, pass, mesh, transform)
-			# Scatter fixed rocks at different depths, keeping the launch lane clear.
+			# Drift around fixed centers so rocks stay near the flight lane.
 			var i Int = 0
 			for i < 48 {
 				var x Num = 4 + (i * 13) % 24
@@ -137,7 +140,12 @@ func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshRes
 				var y Num = (i * 7) % 17 - 8
 				var z Num = 5 + (i * 19) % 78
 				var scale Num = 0.7 + (i % 7) * 0.3
-				var orientation = Quat(Norm3D(1, 2, 3), i * 1.7)
+				var phase Num = fieldTime * 0.2 + i * 1.7
+				x = x + C.Math.cosf(phase) * 1.5
+				y = y + C.Math.sinf(phase) * 1.5
+				var spin Num = 0.2 + (i % 5) * 0.1
+				if i % 2 == 0 { spin = -spin }
+				var orientation = Quat(Norm3D(1, 2 + i % 3, 3), i * 1.7 + fieldTime * spin)
 				var rockModel = Mat4x4(Vec3D(x, y, z), Basis3D(orientation), scale)
 				var rockTransform = viewProjection.transform(rockModel)
 				drawMesh(step, pass, rock, rockTransform)
