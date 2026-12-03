@@ -2,22 +2,6 @@ use Rain
 use Ez.Math
 use Program
 
-struct PlayerInput
-{
-	var me.rotation Vec3D
-	var me.thrust Num
-	var me.boost Bool
-	var me.fire Bool
-}
-
-#func getGamepadStickAxis(gamepad SDL.Gamepad*, axis SDL.GamepadAxis) Num {}
-
-#func getGamepadTriggerAxis(gamepad SDL.Gamepad*, axis SDL.GamepadAxis) Num {}
-
-#func getPlayerInput(context Context) PlayerInput {} # NOTE: The C version uses custom `Engine` instead of Rain `Context` type here.
-
-# ...
-
 func main()
 {
 	var context = Context("Astroids - Ship Preview")
@@ -29,7 +13,7 @@ func main()
 		C.Lib.exit(2)
 	}
 	
-	var pipe = RenderPipe(context, true, "Build/Shaders", "PositionColorTransform.vert", "SolidColor.frag")
+	var pipe = RenderPipe(context, true, "Build/Shaders", "ShipPositionColorTransform.vert", "ShipSolidColor.frag")
 	if pipe.graphicsPipeline != nil { preview(context, pipe, mesh) }
 	
 	pipe.cleanup()
@@ -112,13 +96,20 @@ func uploadShip(context Context, mesh Assimp.Mesh*) MeshResource3D
 func preview(context Context, pipe RenderPipe, mesh MeshResource3D)
 {
 	var projection = Mat4x4.perspective(0.85, 960.0 / 540.0, 0.1, 100.0)
-	var view = Mat4x4.lookAt(Vec3D(4, 5, 8), Vec3D(0, 0, 0), Norm3D(0, 1, 0))
-	var transform = projection.transform(view)
+	var flight = Program.Player.Flight()
+	var previous = SDL.getTicks()
 	for {
 		var event SDL.Event
 		for SDL.pollEvent(event) {
 			if event.type == SDL.EventType.quit { return }
 		}
+		var now = SDL.getTicks()
+		flight.update(C.Math.fminf((now - previous) / 1000.0, 0.05))
+		previous = now
+		var view = Mat4x4.lookAt(flight.camera, flight.position, Norm3D(flight.basis.y))
+		var model = Mat4x4(flight.position, flight.basis)
+		var viewProjection = projection.transform(view)
+		var transform = viewProjection.transform(model)
 		
 		var step = RenderStep(context)
 		if step.commandBuffer == nil { return }

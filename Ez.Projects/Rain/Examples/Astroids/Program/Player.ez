@@ -1,0 +1,61 @@
+use Ez.Math
+
+struct Flight
+{
+	var me.position Vec3D
+	var me.velocity Vec3D
+	var me.turnRate Vec3D
+	var me.basis Basis3D
+	var me.camera Vec3D
+
+	init()
+	{
+		me.position = Vec3D(0, 0, 0)
+		me.velocity = Vec3D(0, 0, 0)
+		me.turnRate = Vec3D(0, 0, 0)
+		me.basis = Basis3D()
+		me.camera = Vec3D(0, 4, -8)
+	}
+
+	func me.update(dt Num)
+	{
+		var keys const SDL.KeyState* = SDL.getKeyboardState(nil)
+		var turn = Vec3D(0, 0, 0)
+		if keys[SDL.scancode_w] { turn.x = turn.x + 1 }
+		if keys[SDL.scancode_s] { turn.x = turn.x - 1 }
+		if keys[SDL.scancode_a] { turn.y = turn.y + 1 }
+		if keys[SDL.scancode_d] { turn.y = turn.y - 1 }
+		if keys[SDL.scancode_q] { turn.z = turn.z - 1 }
+		if keys[SDL.scancode_e] { turn.z = turn.z + 1 }
+		var acceleration Num = 12 * dt
+		if turn.dot() > 1 { acceleration = acceleration / C.Math.sqrtf(turn.dot()) }
+		var angularDecay = C.Math.expf(-2 * dt)
+		me.turnRate = Vec3D(
+			me.turnRate.x * angularDecay + turn.x * acceleration,
+			me.turnRate.y * angularDecay + turn.y * acceleration,
+			me.turnRate.z * angularDecay + turn.z * acceleration)
+
+		var thrust Num = 0
+		if keys[SDL.scancode_lshift] or keys[SDL.scancode_rshift] { thrust = 48 * dt }
+		else keys[SDL.scancode_space] { thrust = 24 * dt }
+		var linearDecay = C.Math.expf(-0.2 * dt)
+		me.velocity = Vec3D(
+			me.velocity.x * linearDecay + me.basis.z.x * thrust,
+			me.velocity.y * linearDecay + me.basis.z.y * thrust,
+			me.velocity.z * linearDecay + me.basis.z.z * thrust)
+
+		var speed = C.Math.sqrtf(me.turnRate.dot())
+		if speed > 0 {
+			var rotation = Quat(Norm3D(me.turnRate), speed * dt)
+			var local = Basis3D(rotation)
+			var rotated = Basis3D(me.basis.transform(local.x), me.basis.transform(local.y), me.basis.transform(local.z))
+			me.basis = rotated.orthonormalize()
+		}
+		me.position = Vec3D(me.position.x + me.velocity.x * dt, me.position.y + me.velocity.y * dt, me.position.z + me.velocity.z * dt)
+		var target = Vec3D(
+			me.position.x - 8 * me.basis.z.x + 4 * me.basis.y.x,
+			me.position.y - 8 * me.basis.z.y + 4 * me.basis.y.y,
+			me.position.z - 8 * me.basis.z.z + 4 * me.basis.y.z)
+		me.camera = me.camera.lerp(target, C.Math.fminf(3 * dt, 1))
+	}
+}
