@@ -127,7 +127,7 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D)
 {
 	var device = context.device
-	var bytes UInt32 = C.sizeof(Mat4x4)
+	var bytes UInt32 = (rockCount + 1) * C.sizeof(Mat4x4)
 	var bufferInfo = SDL.GPUBufferCreateInfo(SDL.gpu_bufferusage_graphics_storage_read, bytes)
 	var buffer = SDL.createGPUBuffer(device, bufferInfo)
 	if buffer == nil { return }
@@ -142,31 +142,64 @@ func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshRes
 	SDL.releaseGPUBuffer(device, buffer)
 }
 
-def rockCount UInt32 = 48
+def rockCount UInt32 = 2048
+def rockRange Num = 400
 
 func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D, buffer SDL.GPUBuffer*, transfer SDL.GPUTransferBuffer*, bytes UInt32)
 {
-	var projection = Mat4x4.perspective(0.85, 960.0 / 540.0, 0.1, 100.0)
+	var projection = Mat4x4.perspective(0.85, 960.0 / 540.0, 0.1, 500.0)
 	var flight = Program.Player.Flight()
 	var previous = SDL.getTicks()
-	var fieldTime Num = 0
+	var rocks RockMotion[] = SDL.malloc(rockCount * C.sizeof(RockMotion))
+	if rocks == nil { return }
+
+	var i UInt32 = 0
+	for i < rockCount {
+		var offset = randomVector(-rockRange, rockRange)
+		rocks[i].center = Vec3D(flight.camera.x + offset.x, flight.camera.y + offset.y, flight.camera.z + offset.z)
+		rocks[i].velocity = randomVector(-2, 2)
+		rocks[i].angular = randomVector(-1.5, 1.5)
+		rocks[i].scale = randomRange(0.5, 10)
+		rocks[i].basis = Basis3D(Quat(Norm3D(1, 0, 0), randomRange(0, 6.283185)))
+		rotateRock(rocks[i], randomVector(0, 6.283185), 1)
+		i = i + 1
+	}
 	for {
 		var event SDL.Event
 		for SDL.pollEvent(event) {
-			if event.type == SDL.EventType.quit { return }
+			if event.type == SDL.EventType.quit {
+				SDL.free(rocks)
+				return
+		}
 		}
 		var now = SDL.getTicks()
 		var dt = C.Math.fminf((now - previous) / 1000.0, 0.05)
 		Program.Player.updateFlight(flight, dt)
-		fieldTime = C.Math.fmodf(fieldTime + dt, 62.831853)
+
 		previous = now
 		var view = Mat4x4.lookAt(flight.camera, flight.position, Norm3D(flight.basis.y))
 		var models Mat4x4[] = SDL.mapGPUTransferBuffer(context.device, transfer, true)
-		if models == nil { return }
+		if models == nil {
+			SDL.free(rocks)
+			return
+		}
 		models[0] = Mat4x4(flight.position, flight.basis)
+		i = 0
+		for i < rockCount {
+			var center = rocks[i].center
+			var velocity = rocks[i].velocity
+			center = Vec3D(center.x + velocity.x * dt, center.y + velocity.y * dt, center.z + velocity.z * dt)
+			rocks[i].center = Vec3D(wrapRock(center.x, flight.camera.x), wrapRock(center.y, flight.camera.y), wrapRock(center.z, flight.camera.z))
+			rotateRock(rocks[i], rocks[i].angular, dt)
+			models[i + 1] = Mat4x4(rocks[i].center, rocks[i].basis, rocks[i].scale)
+			i = i + 1
+		}
 		SDL.unmapGPUTransferBuffer(context.device, transfer)
 		var step = RenderStep(context)
-		if step.commandBuffer == nil { return }
+		if step.commandBuffer == nil {
+			SDL.free(rocks)
+			return
+		}
 		if step.swapchainTexture != nil {
 			var copyPass = SDL.beginGPUCopyPass(step.commandBuffer)
 			var source = SDL.GPUTransferBufferLocation(transfer, 0)
@@ -176,22 +209,20 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 			step.begin(pipe, true, true)
 			var pass = RenderPass(pipe, step)
 			SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, buffer, 1)
-			var fog = Vec4D(flight.camera.x, flight.camera.y, flight.camera.z, 40)
+			var fog = Vec4D(flight.camera.x, flight.camera.y, flight.camera.z, 200)
 			SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, fog, C.sizeof(Vec4D))
 			var viewProjection = projection.transform(view)
-			drawMesh(step, pass, mesh, viewProjection, Vec4D(0.43, 0.75, 1, 1), false, fieldTime, 1)
-			drawMesh(step, pass, rock, viewProjection, Vec4D(0.71, 0.61, 0.51, 1), true, fieldTime, rockCount)
+			drawMesh(step, pass, mesh, viewProjection, Vec4D(0.43, 0.75, 1, 1), 0, 1)
+			drawMesh(step, pass, rock, viewProjection, Vec4D(0.71, 0.61, 0.51, 1), 1, rockCount)
 			pass.end()
 		}
 		step.submit()
 	}
 }
 
-func drawMesh(step RenderStep, pass RenderPass, mesh MeshResource3D, transform Mat4x4, tint Vec4D, isRock Bool, fieldTime Num, count UInt32)
+func drawMesh(step RenderStep, pass RenderPass, mesh MeshResource3D, transform Mat4x4, tint Vec4D, first UInt32, count UInt32)
 {
-	var rockFlag Num = 0
-	if isRock { rockFlag = 1 }
-	var uniforms = MeshUniforms(transform, tint, Vec4D(rockFlag, fieldTime, 0, 0))
+	var uniforms = MeshUniforms(transform, tint, Vec4D(first, 0, 0, 0))
 	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, C.sizeof(MeshUniforms))
 	var vertexBinding = SDL.GPUBufferBinding(mesh.vertexBuffer, 0)
 	var indexBinding = SDL.GPUBufferBinding(mesh.indexBuffer, 0)
@@ -211,5 +242,40 @@ struct MeshUniforms
 		me.transform = transform
 		me.tint = tint
 		me.field = field
+	}
+}
+
+struct RockMotion
+{
+	var me.center Vec3D
+	var me.velocity Vec3D
+	var me.angular Vec3D
+	var me.basis Basis3D
+	var me.scale Num
+}
+
+func randomRange(low Num, high Num) Num
+{
+	return low + (high - low) * SDL.randf()
+}
+
+func randomVector(low Num, high Num) Vec3D
+{
+	return Vec3D(randomRange(low, high), randomRange(low, high), randomRange(low, high))
+}
+
+func wrapRock(value Num, center Num) Num
+{
+	var offset = C.Math.fmodf(value - center + rockRange, 2 * rockRange)
+	if offset < 0 { offset = offset + 2 * rockRange }
+	return center - rockRange + offset
+}
+
+func rotateRock(ref rock RockMotion, angular Vec3D, dt Num)
+{
+	var speed = C.Math.sqrtf(angular.dot())
+	if speed > 0 {
+		var rotation = Quat(Norm3D(angular), speed * dt)
+		rock.basis = Basis3D(rotation.transform(rock.basis.x), rotation.transform(rock.basis.y), rotation.transform(rock.basis.z))
 	}
 }
