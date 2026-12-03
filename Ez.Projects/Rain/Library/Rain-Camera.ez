@@ -9,7 +9,7 @@ entity Camera3D
 	init(context Context, fov Num)
 	{
 		var viewSize = ViewSize(context)
-		me.viewPlanes = ViewPlanes(1, 100)
+		me.viewPlanes = ViewPlanes(1, 1000)
 		me.perspective(viewSize, fov)
 		me.viewPort.resetView()
 	}

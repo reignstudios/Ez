@@ -1,0 +1,273 @@
+use Rain
+use Ez.Math
+
+# Minimal Rain + Box3D example.
+# The world setup is the one from Box3D's Hello.ez: a static ground box and
+# a few dynamic cubes. Each body is drawn with Rain's cube MeshPreset3D.
+
+# --- Physics world ---
+
+var worldId B3.WorldId
+var groundId B3.BodyId
+
+def timeStep Num = 1.0 / 60.0
+def subStepCount Int = 4
+
+def boxCount Int = 1024
+def boxSpacing Num = 3.0
+
+# --- Rendering ---
+
+var context Context
+var pipe RenderPipe
+
+var camera Camera3D!
+var cameraTime Time
+var cameraHeight = 8.0
+var cameraRadius = 32.0
+def camearZoomSpeed = 3.0
+
+var cubePreset MeshPreset3D
+var cubeMesh MeshResource3D
+
+var isRunning Bool = false
+var prevTime Num = 0.0
+var accumulator Num = 0.0
+
+# --- ECS bridge between Box3D bodies and Rain mesh instances ---
+
+aspect PhysicsBody
+{
+	var me.id B3.BodyId
+}
+
+entity PhysicsBox
+{
+	var me.body PhysicsBody
+	
+	init(id B3.BodyId)
+	{
+		me.body.id = id
+	}
+}
+
+# ---
+
+func main()
+{
+	if setup() != true { return }
+	run()
+}
+
+func getTime() Num
+{
+	return SDL.getTicks() / 1000.0
+}
+
+# ---
+
+func setup() Bool
+{
+	context = Context("Rain - Physics")
+	if context.setup(1920, 1080, 0) != true {
+		SDL.log("Context setup failed")
+		return false
+	}
+	
+	pipe = RenderPipe(context, true, "Build/Shaders", "PositionColorTransform.vert", "SolidColor.frag", false, 0, 0)
+	if pipe == nil {
+		SDL.log("RenderPipe setup failed")
+		return false
+	}
+	
+	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
+	cubeMesh = MeshResource3D(context, cubePreset)
+	if cubeMesh == nil {
+		SDL.log("Mesh setup failed")
+		return false
+	}
+	
+	camera = Camera3D(context, 0.35)
+	
+	setupPhysics()
+	
+	isRunning = true
+	prevTime = getTime()
+	return true
+}
+
+func setupPhysics()
+{
+	var worldDef = B3.defaultWorldDef()
+	worldDef.gravity = B3.Vec3(0.0, -10.0, 0.0)
+	worldId = B3.createWorld(worldDef)
+	
+	# Ground: a large static box centered at y = -10, just like Hello.ez.
+	var groundBodyDef = B3.defaultBodyDef()
+	groundBodyDef.position = B3.Vec3(0.0, -10.0, 0.0)
+	groundId = B3.createBody(worldId, groundBodyDef)
+	
+	var groundBox = B3.makeBoxHull(50.0, 10.0, 50.0)
+	var groundShapeDef = B3.defaultShapeDef()
+	B3.createHullShape(groundId, groundShapeDef, groundBox.base)
+	
+	# Dynamic cubes, also matching the Hello.ez body/shape definitions.
+	var i Int = 0
+	for i < boxCount
+	{
+		var column = i % 3
+		var row = i / 3
+		var depth = C.Math.cosf(i * 0.5)
+		
+		var bodyDef = B3.defaultBodyDef()
+		bodyDef.type = B3.BodyType.dynamicBody
+		bodyDef.position = B3.Vec3((column - 1) * boxSpacing, 4.0 + row * 2.5, depth * 5.0)
+		var bodyId = B3.createBody(worldId, bodyDef)
+		
+		var box = B3.makeCubeHull(1.0)
+		var shapeDef = B3.defaultShapeDef()
+		shapeDef.density = 1.0
+		shapeDef.baseMaterial.friction = 0.3
+		B3.createHullShape(bodyId, shapeDef, box.base)
+		
+		PhysicsBox(bodyId)
+		
+		i = i + 1
+	}
+}
+
+func cleanup()
+{
+	all box PhysicsBox
+	{
+		free box
+	}
+	
+	B3.destroyWorld(worldId)
+	
+	cubeMesh.release()
+	pipe.cleanup()
+	context.cleanup()
+	
+	SDL.log("App clean.")
+}
+
+# ---
+
+func run()
+{
+	SDL.log("App begin.")
+	
+	for isRunning
+	{
+		var event SDL.Event
+		for SDL.pollEvent(event) {
+			if event.type == SDL.EventType.quit { quit() }
+			else event.type == SDL.EventType.key_down {
+				if event.key.scancode == SDL.scancode_escape { quit() }
+			}
+		}
+		
+		if isRunning != true { break }
+		
+		var newTime = getTime()
+		var delta = newTime - prevTime
+		prevTime = newTime
+		
+		update(delta)
+		render()
+	}
+	
+	SDL.log("App quit.")
+	cleanup()
+}
+
+func quit()
+{
+	isRunning = false
+}
+
+func update(delta Time)
+{
+	updateCamera(delta)
+	
+	# Box3D wants a fixed time step, so accumulate frame time.
+	accumulator = accumulator + delta
+	if accumulator > 0.25 { accumulator = 0.25 }
+	
+	for accumulator >= timeStep
+	{
+		B3.worldStep(worldId, timeStep, subStepCount)
+		accumulator = accumulator - timeStep
+	}
+}
+
+# ---
+
+func render()
+{
+	if camera == nil { return }
+	
+	var step = RenderStep(context)
+	step.begin(pipe, true, true)
+	
+	var pass = RenderPass(pipe, step)
+	var renderPass = pass.renderPass
+	
+	# All bodies use the same cube mesh, so bind it once.
+	var vertexBinding = SDL.GPUBufferBinding(cubeMesh.vertexBuffer, 0)
+	var indexBinding = SDL.GPUBufferBinding(cubeMesh.indexBuffer, 0)
+	SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
+	SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+	
+	# Ground body: the cube preset spans -1..1, so scale it to the half extents.
+	drawBody(step, pass, camera.viewPort, groundId, Vec3D(50.0, 10.0, 50.0))
+	
+	# Dynamic bodies.
+	all body PhysicsBody
+	{
+		drawBody(step, pass, camera.viewPort, body.id, Vec3D(1.0, 1.0, 1.0))
+	}
+	
+	pass.end()
+	step.submit()
+}
+
+func updateCamera(delta Time)
+{
+	if camera == nil { return }
+	#var time = getTime()
+	cameraTime += delta * 0.5
+	cameraHeight += delta * 1.5
+	cameraRadius += delta * camearZoomSpeed
+	
+	camera.place.position = Vec3D(
+		C.Math.sinf(cameraTime) * cameraRadius, cameraHeight,
+		C.Math.cosf(cameraTime) * cameraRadius
+	)
+	camera.lookAt(Vec3D(0.0, 2.0, 0.0))
+}
+
+func drawBody(step RenderStep, pass RenderPass, port ViewPort3D, id B3.BodyId, scale Vec3D)
+{
+	var position = B3.bodyGetPosition(id)
+	var rotation = B3.bodyGetRotation(id)
+	
+	# Convert the Box3D quaternion (x, y, z, s) to a Rain rotation.
+	var basis = Basis3D(Quat(
+		rotation.v.x,
+		rotation.v.y,
+		rotation.v.z,
+		rotation.s
+	))
+	
+	var model = Mat4x4(
+		Vec3D(position.x, position.y, position.z),
+		basis,
+		scale
+	)
+	var modelViewProjection = port.viewProjectionMatrix.transform(model)
+	
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjection, C.sizeof(Mat4x4))
+	SDL.drawGPUIndexedPrimitives(pass.renderPass, cubeMesh.indexCount, 1, 0, 0, 0)
+}
