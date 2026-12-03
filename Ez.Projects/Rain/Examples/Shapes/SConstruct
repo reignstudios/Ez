@@ -1,0 +1,9 @@
+import os
+
+env = Environment(ENV=os.environ, EZ=ARGUMENTS.get('EZ', 'ez'))
+
+sources = Glob('../Shaders/*.vert') + Glob('../Shaders/*.frag')
+shaders = SConscript('../Shaders/SConscript', exports=['env', 'sources'])
+demo = env.Alias('demo', shaders, '"$EZ" Demo')
+env.AlwaysBuild(demo)
+Default(demo)

@@ -16,43 +16,10 @@ piece Shader
 		me.gpuShader = nil
 		me.gpuShaderInfo = gpuShaderInfo
 
-		## Auto-detect the shader stage from the file name for convenience.
-		#var stage SDL.GPUShaderStage
-		#if SDL.strstr(fileName, ".vert") { stage = SDL.GPUShaderStage.vertex }
-		#else SDL.strstr(fileName, ".frag") { stage = SDL.GPUShaderStage.fragment }
-		#else {
-		#	SDL.log("Invalid shader stage!")
-		#	return
-		#}
-		
-		var backendFormats = SDL.getGPUShaderFormats(device)
-		var format = SDL.gpu_shaderformat_invalid
-		var entrypoint C.Char*
-		#var fullPath[256] C.Char
 		var fullPath C.Char* = SDL.malloc(256)
 		if fullPath == nil { return }
-		
-		if backendFormats & SDL.gpu_shaderformat_spirv {
-			format = SDL.gpu_shaderformat_spirv
-			entrypoint = "main"
-			SDL.snprintf(fullPath, 256, "%s/SPIRV/%s.spv", basePath, fileName)
-		}
-		else backendFormats & SDL.gpu_shaderformat_msl {
-			format = SDL.gpu_shaderformat_msl
-			entrypoint = "main0"
-			SDL.snprintf(fullPath, 256, "%s/MSL/%s.msl", basePath, fileName)
-		}
-		else backendFormats & SDL.gpu_shaderformat_dxil {
-			format = SDL.gpu_shaderformat_dxil
-			entrypoint = "main"
-			SDL.snprintf(fullPath, 256, "%s/DXIL/%s.dxil", basePath, fileName)
-		}
-		else {
-			SDL.log("Unrecognized backend shader format!")
-			SDL.free(fullPath)
-			return
-		}
-		
+		SDL.snprintf(fullPath, 256, "%s/SPIRV/%s.spv", basePath, fileName)
+
 		var codeSize C.Size
 		var code = SDL.loadFile(fullPath, codeSize)
 		if code == nil {
@@ -65,8 +32,8 @@ piece Shader
 		var shaderInfo SDL.GPUShaderCreateInfo
 		shaderInfo.code = code
 		shaderInfo.code_size = codeSize
-		shaderInfo.entrypoint = entrypoint
-		shaderInfo.format = format
+		shaderInfo.entrypoint = "main"
+		shaderInfo.format = SDL.gpu_shaderformat_spirv
 		shaderInfo.stage = gpuShaderStage
 		shaderInfo.num_samplers = me.gpuShaderInfo.samplerCount
 		shaderInfo.num_uniform_buffers = me.gpuShaderInfo.uniformBufferCount

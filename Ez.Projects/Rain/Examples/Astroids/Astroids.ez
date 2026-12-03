@@ -21,7 +21,7 @@ struct PlayerInput
 func main()
 {
 	var context = Context("Astroids - Ship Preview")
-	if !context.setup(960, 540, 0, SDL.gpu_shaderformat_spirv) { C.Lib.exit(1) }
+	if !context.setup(960, 540, 0) { C.Lib.exit(1) }
 	
 	var mesh MeshResource3D = loadShip(context)
 	if mesh == nil {
@@ -29,7 +29,7 @@ func main()
 		C.Lib.exit(2)
 	}
 	
-	var pipe = RenderPipe(context, true, "Build/Shaders", "Preview.vert", "Preview.frag")
+	var pipe = RenderPipe(context, true, "Build/Shaders", "PositionColorTransform.vert", "SolidColor.frag")
 	if pipe.graphicsPipeline != nil { preview(context, pipe, mesh) }
 	
 	pipe.cleanup()

@@ -3,6 +3,7 @@ import shutil
 import subprocess
 
 
+
 def build_program(target, source, env):
     subprocess.run([env['EZ'], 'Astroids'], env=env['ENV'], check=True)
     output = target[0].get_abspath()
@@ -16,16 +17,10 @@ assimp_include = ARGUMENTS.get(
 assimp_libs = Dir('../../../Wrap/Assimp/libs').get_abspath()
 env.PrependENVPath('CPATH', os.path.abspath(assimp_include))
 env.PrependENVPath('LIBRARY_PATH', assimp_libs)
-env['GLSLANG'] = ARGUMENTS.get(
-    'GLSLANG', r'C:\MSYS64\ucrt64\bin\glslangValidator.exe')
-
-shaders = []
+sources = []
 for stage in ('vert', 'frag', 'comp'):
-    for source in Glob(f'Program/Shaders/*.{stage}'):
-        output_dir = 'Build/Shaders/SPIRV' if source.name.startswith('Preview.') else 'Build/Shaders'
-        shaders.extend(env.Command(
-            f'{output_dir}/{source.name}.spv', source,
-            '"$GLSLANG" -V "$SOURCE" -o "$TARGET"'))
+    sources += Glob(f'../Shaders/*.{stage}') + Glob(f'Program/Shaders/*.{stage}')
+shaders = SConscript('../Shaders/SConscript', exports=['env', 'sources'])
 
 program = env.Command('Build/Astroids.exe', 'Astroids.ez', build_program)
 # Ez tracks its own package dependencies, including those outside this example.
