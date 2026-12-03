@@ -132,7 +132,7 @@ func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshRes
 	# PLANNED: expose CPU-uploaded instancing as a general Rain feature.
 	var pipeline SDL.GPUComputePipeline* = nil
 	if computeRockField {
-		pipeline = createRockCompute(device)
+		pipeline = Program.DustField.loadCompute(device, "Build/Shaders/SPIRV/RockField.comp.spv")
 		if pipeline == nil { return }
 		usage = usage + SDL.gpu_bufferusage_compute_storage_write
 	}
@@ -149,7 +149,9 @@ func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshRes
 		SDL.releaseGPUBuffer(device, buffer)
 		return
 	}
-	flightLoop(context, pipe, mesh, rock, buffer, transfer, bytes, pipeline)
+	var dust = Program.DustField.Dust(context)
+	if dust.ready() { flightLoop(context, pipe, mesh, rock, buffer, transfer, bytes, pipeline, dust) }
+	dust.cleanup()
 	if pipeline != nil { SDL.releaseGPUComputePipeline(device, pipeline) }
 	SDL.releaseGPUTransferBuffer(device, transfer)
 	SDL.releaseGPUBuffer(device, buffer)
@@ -159,7 +161,7 @@ def computeRockField Bool = true
 def rockCount UInt32 = 2048
 def rockRange Num = 400
 
-func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D, buffer SDL.GPUBuffer*, transfer SDL.GPUTransferBuffer*, bytes UInt32, pipeline SDL.GPUComputePipeline*)
+func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D, buffer SDL.GPUBuffer*, transfer SDL.GPUTransferBuffer*, bytes UInt32, pipeline SDL.GPUComputePipeline*, dust Program.DustField.Dust)
 {
 	var projection = Mat4x4.perspective(0.85, 960.0 / 540.0, 0.1, 500.0)
 	var flight = Program.Player.Flight()
@@ -224,6 +226,8 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 			SDL.uploadToGPUBuffer(copyPass, source, destination, true)
 			SDL.endGPUCopyPass(copyPass)
 			if pipeline != nil { dispatchRocks(step.commandBuffer, pipeline, buffer) }
+			var forward = Vec3D(-view.x.z, -view.y.z, -view.z.z)
+			dust.update(step.commandBuffer, flight.camera, forward, dt)
 			step.begin(pipe, true, true)
 			var pass = RenderPass(pipe, step)
 			SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, buffer, 1)
@@ -232,6 +236,9 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 			var viewProjection = projection.transform(view)
 			drawMesh(step, pass, mesh, viewProjection, Vec4D(0.43, 0.75, 1, 1), shipModel, 0, 1)
 			drawMesh(step, pass, rock, viewProjection, Vec4D(0.71, 0.61, 0.51, 1), shipModel, 1, rockCount)
+			var right = Vec3D(view.x.x, view.y.x, view.z.x)
+			var up = Vec3D(view.x.y, view.y.y, view.z.y)
+			dust.draw(step.commandBuffer, pass.renderPass, viewProjection, right, up, fog)
 			pass.end()
 		}
 		step.submit()
@@ -304,35 +311,6 @@ struct RockInstance
 {
 	var me.positionScale Vec4D
 	var me.rotation Vec4D
-}
-
-func createRockCompute(device SDL.GPUDevice*) SDL.GPUComputePipeline*
-{
-	var size C.Size
-	var code = SDL.loadFile("Build/Shaders/SPIRV/RockField.comp.spv", size)
-	if code == nil {
-		SDL.log("Could not load rock compute shader: %s", SDL.getError())
-		return nil
-	}
-	var info SDL.GPUComputePipelineCreateInfo
-	info.code = code
-	info.code_size = size
-	info.entrypoint = "main"
-	info.format = SDL.gpu_shaderformat_spirv
-	info.num_samplers = 0
-	info.num_readonly_storage_textures = 0
-	info.num_readonly_storage_buffers = 0
-	info.num_readwrite_storage_textures = 0
-	info.num_readwrite_storage_buffers = 1
-	info.num_uniform_buffers = 1
-	info.threadcount_x = rockGroupSize
-	info.threadcount_y = 1
-	info.threadcount_z = 1
-	info.props = 0
-	var pipeline = SDL.createGPUComputePipeline(device, info)
-	SDL.free(code)
-	if pipeline == nil { SDL.log("Could not create rock compute pipeline: %s", SDL.getError()) }
-	return pipeline
 }
 
 def rockGroupSize UInt32 = 64

@@ -1,9 +1,8 @@
 #version 450
 
-layout(location = 0) in vec3 inPosition;
-layout(location = 1) in vec3 inNormal;
-layout(location = 2) in vec4 inTangent;
-layout(location = 3) in vec2 inUV;
+const vec2 corners[6] = vec2[6](
+    vec2(-0.5, -0.5), vec2(0.5, -0.5), vec2(0.5, 0.5),
+    vec2(-0.5, -0.5), vec2(0.5, 0.5), vec2(-0.5, 0.5));
 
 struct DustParticle {
     vec4 position_scale;
@@ -27,6 +26,7 @@ layout(location = 2) out float fragAlpha;
 
 void main()
 {
+    vec2 corner = corners[gl_VertexIndex];
     DustParticle particle = particle_buffer.particles[gl_InstanceIndex];
     vec3 center = particle.position_scale.xyz;
     float scale = particle.position_scale.w;
@@ -36,10 +36,10 @@ void main()
     float fade_in = clamp(age / fade_duration, 0.0, 1.0);
     float fade_out = clamp((lifetime - age) / fade_duration, 0.0, 1.0);
     vec3 world_position = center +
-        (uCameraRight.xyz * inPosition.x * scale) +
-        (uCameraUp.xyz * inPosition.y * scale);
+        (uCameraRight.xyz * corner.x * scale) +
+        (uCameraUp.xyz * corner.y * scale);
 
-    fragUV = inUV;
+    fragUV = corner + 0.5;
     fragWorldPosition = world_position;
     fragAlpha = fade_in * fade_out * step(0.0, scale);
     gl_Position = uViewProjection * vec4(world_position, 1.0);
