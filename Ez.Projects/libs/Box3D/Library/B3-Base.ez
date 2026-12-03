@@ -1,0 +1,29 @@
+# Box3D base.h — base types, version, allocator/log/assert hooks.
+
+struct Version @extern("b3Version")
+{
+	var me.major Int @extern("major")
+	var me.minor Int @extern("minor")
+	var me.revision Int @extern("revision")
+}
+
+# TODO: function-pointer typedefs are represented as Void* for now.
+func setAllocator(allocFcn Void*, freeFcn Void*) @extern("b3SetAllocator")
+func getByteCount() Integer @extern("b3GetByteCount")
+func setAssertFcn(assertFcn Void*) @extern("b3SetAssertFcn")
+func setLogFcn(logFcn Void*) @extern("b3SetLogFcn")
+
+func getVersion() Version @extern("b3GetVersion")
+func isDoublePrecision() Bool @extern("b3IsDoublePrecision")
+func getMaxManifoldPoints() Int @extern("b3GetMaxManifoldPoints")
+func isAVX2Available() Bool @extern("b3IsAVX2Available")
+
+# Internal/diagnostic helpers exposed by base.h.
+func getTicks() UInt64 @extern("b3GetTicks")
+func getMilliseconds(ticks UInt64) Float @extern("b3GetMilliseconds")
+func getMillisecondsAndReset(ticks UInt64*) Float @extern("b3GetMillisecondsAndReset")
+func yield() @extern("b3Yield")
+func sleep(milliseconds Int) @extern("b3Sleep")
+func hash(hash UInt32, data const UInt8*, count Int) UInt32 @extern("b3Hash")
+
+# TODO: b3InternalAssert is only declared in debug builds; omitted.

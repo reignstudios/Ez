@@ -1,0 +1,118 @@
+# Box3D math_functions.h — vector/quaternion/matrix/transform types.
+#
+# Only the B3_API functions are linkable. The header's static inline math
+# helpers (b3Add, b3Dot, b3Normalize, b3MakeMatrixFromQuat, ...) have no
+# exported symbol, so they are not declared here. Add Ez implementations of
+# the ones you need.
+
+struct Vec2 @extern("b3Vec2")
+{
+	var me.x Float @extern("x")
+	var me.y Float @extern("y")
+
+	init() { me.x = 0  me.y = 0 }
+	init(x Float, y Float) { me.x = x  me.y = y }
+}
+
+struct Vec3 @extern("b3Vec3")
+{
+	var me.x Float @extern("x")
+	var me.y Float @extern("y")
+	var me.z Float @extern("z")
+
+	init() { me.x = 0  me.y = 0  me.z = 0 }
+	init(n Float) { me.x = n  me.y = n  me.z = n }
+	init(x Float, y Float, z Float) { me.x = x  me.y = y  me.z = z }
+}
+
+# In single-precision mode b3Pos is a typedef of b3Vec3.
+struct Pos = Vec3
+
+struct CosSin @extern("b3CosSin")
+{
+	var me.cosine Float @extern("cosine")
+	var me.sine Float @extern("sine")
+
+	init() { me.cosine = 1  me.sine = 0 }
+	init(cosine Float, sine Float) { me.cosine = cosine  me.sine = sine }
+}
+
+struct Quat @extern("b3Quat")
+{
+	var me.v Vec3 @extern("v")
+	var me.s Float @extern("s")
+
+	init() { me.v = Vec3(0, 0, 0)  me.s = 1 }
+	init(v Vec3, s Float) { me.v = v  me.s = s }
+	init(x Float, y Float, z Float, s Float) { me.v = Vec3(x, y, z)  me.s = s }
+}
+
+struct Transform @extern("b3Transform")
+{
+	var me.p Vec3 @extern("p")
+	var me.q Quat @extern("q")
+
+	init() { me.p = Vec3(0, 0, 0)  me.q = Quat(0, 0, 0, 1) }
+	init(p Vec3, q Quat) { me.p = p  me.q = q }
+}
+
+# In single-precision mode b3WorldTransform is a typedef of b3Transform.
+struct WorldTransform = Transform
+
+struct Matrix3 @extern("b3Matrix3")
+{
+	var me.cx Vec3 @extern("cx")
+	var me.cy Vec3 @extern("cy")
+	var me.cz Vec3 @extern("cz")
+
+	init() { me.cx = Vec3(0, 0, 0)  me.cy = Vec3(0, 0, 0)  me.cz = Vec3(0, 0, 0) }
+	init(cx Vec3, cy Vec3, cz Vec3) { me.cx = cx  me.cy = cy  me.cz = cz }
+}
+
+struct AABB @extern("b3AABB")
+{
+	var me.lowerBound Vec3 @extern("lowerBound")
+	var me.upperBound Vec3 @extern("upperBound")
+
+	init() { me.lowerBound = Vec3(0, 0, 0)  me.upperBound = Vec3(0, 0, 0) }
+	init(lowerBound Vec3, upperBound Vec3) { me.lowerBound = lowerBound  me.upperBound = upperBound }
+}
+
+struct Plane @extern("b3Plane")
+{
+	var me.normal Vec3 @extern("normal")
+	var me.offset Float @extern("offset")
+
+	init() { me.normal = Vec3(0, 0, 0)  me.offset = 0 }
+	init(normal Vec3, offset Float) { me.normal = normal  me.offset = offset }
+}
+
+struct SegmentDistanceResult @extern("b3SegmentDistanceResult")
+{
+	var me.point1 Vec3 @extern("point1")
+	var me.fraction1 Float @extern("fraction1")
+	var me.point2 Vec3 @extern("point2")
+	var me.fraction2 Float @extern("fraction2")
+}
+
+# B3_API math functions.
+func computeCosSin(radians Float) CosSin @extern("b3ComputeCosSin")
+func makeQuatFromMatrix(m const Matrix3*) Quat @extern("b3MakeQuatFromMatrix")
+func computeQuatBetweenUnitVectors(v1 Vec3, v2 Vec3) Quat @extern("b3ComputeQuatBetweenUnitVectors")
+func steiner(mass Float, origin Vec3) Matrix3 @extern("b3Steiner")
+
+func pointToSegmentDistance(a Vec3, b Vec3, q Vec3) Vec3 @extern("b3PointToSegmentDistance")
+func lineDistance(p1 Vec3, d1 Vec3, p2 Vec3, d2 Vec3) SegmentDistanceResult @extern("b3LineDistance")
+func segmentDistance(p1 Vec3, q1 Vec3, p2 Vec3, q2 Vec3) SegmentDistanceResult @extern("b3SegmentDistance")
+
+func isValidFloat(a Float) Bool @extern("b3IsValidFloat")
+func isValidVec3(a Vec3) Bool @extern("b3IsValidVec3")
+func isValidQuat(q Quat) Bool @extern("b3IsValidQuat")
+func isValidTransform(a Transform) Bool @extern("b3IsValidTransform")
+func isValidMatrix3(a Matrix3) Bool @extern("b3IsValidMatrix3")
+func isValidAABB(a AABB) Bool @extern("b3IsValidAABB")
+func isBoundedAABB(a AABB) Bool @extern("b3IsBoundedAABB")
+func isSaneAABB(a AABB) Bool @extern("b3IsSaneAABB")
+func isValidPlane(a Plane) Bool @extern("b3IsValidPlane")
+func isValidPosition(p Pos) Bool @extern("b3IsValidPosition")
+func isValidWorldTransform(t WorldTransform) Bool @extern("b3IsValidWorldTransform")

@@ -1,0 +1,10 @@
+# Box3D config.h — compile-time options.
+#
+# The default MinGW build uses:
+#   single-precision (BOX3D_DOUBLE_PRECISION not defined)
+#   SIMD enabled (SSE2 + AVX2 target attributes)
+#   BOX3D_VALIDATE enabled in debug builds only
+#
+# Ez has no conditional compilation today, so this module documents the
+# options instead of mirroring the #defines. If you rebuild Box3D with
+# BOX3D_DOUBLE_PRECISION, adjust Math.ez (Pos/WorldTransform) accordingly.

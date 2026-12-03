@@ -1,0 +1,161 @@
+# Box3D collision.h â€” dynamic tree, hull/mesh/height-field/compound, queries.
+
+# ---------------------------------------------------------------------------
+# Dynamic tree
+# ---------------------------------------------------------------------------
+
+func dynamicTreeCreate(proxyCapacity Int) DynamicTree @extern("b3DynamicTree_Create")
+func dynamicTreeDestroy(tree DynamicTree*) @extern("b3DynamicTree_Destroy")
+func dynamicTreeCreateProxy(tree DynamicTree*, aabb AABB, categoryBits UInt64, userData UInt64) Int @extern("b3DynamicTree_CreateProxy")
+func dynamicTreeDestroyProxy(tree DynamicTree*, proxyId Int) @extern("b3DynamicTree_DestroyProxy")
+func dynamicTreeMoveProxy(tree DynamicTree*, proxyId Int, aabb AABB) @extern("b3DynamicTree_MoveProxy")
+func dynamicTreeEnlargeProxy(tree DynamicTree*, proxyId Int, aabb AABB) @extern("b3DynamicTree_EnlargeProxy")
+func dynamicTreeSetCategoryBits(tree DynamicTree*, proxyId Int, categoryBits UInt64) @extern("b3DynamicTree_SetCategoryBits")
+func dynamicTreeGetCategoryBits(tree DynamicTree*, proxyId Int) UInt64 @extern("b3DynamicTree_GetCategoryBits")
+func dynamicTreeQuery(tree const DynamicTree*, aabb AABB, maskBits UInt64, requireAllBits Bool, callback Void*, context Void*) TreeStats @extern("b3DynamicTree_Query")
+func dynamicTreeQueryClosest(tree const DynamicTree*, point Vec3, maskBits UInt64, requireAllBits Bool, callback Void*, context Void*, minDistanceSqr Float*) TreeStats @extern("b3DynamicTree_QueryClosest")
+func dynamicTreeRayCast(tree const DynamicTree*, input const RayCastInput*, maskBits UInt64, requireAllBits Bool, callback Void*, context Void*) TreeStats @extern("b3DynamicTree_RayCast")
+func dynamicTreeBoxCast(tree const DynamicTree*, input const BoxCastInput*, maskBits UInt64, requireAllBits Bool, callback Void*, context Void*) TreeStats @extern("b3DynamicTree_BoxCast")
+func dynamicTreeGetHeight(tree const DynamicTree*) Int @extern("b3DynamicTree_GetHeight")
+func dynamicTreeGetAreaRatio(tree const DynamicTree*) Float @extern("b3DynamicTree_GetAreaRatio")
+func dynamicTreeGetRootBounds(tree const DynamicTree*) AABB @extern("b3DynamicTree_GetRootBounds")
+func dynamicTreeGetProxyCount(tree const DynamicTree*) Int @extern("b3DynamicTree_GetProxyCount")
+func dynamicTreeRebuild(tree DynamicTree*, fullBuild Bool) Int @extern("b3DynamicTree_Rebuild")
+func dynamicTreeGetByteCount(tree const DynamicTree*) Int @extern("b3DynamicTree_GetByteCount")
+func dynamicTreeValidate(tree const DynamicTree*) @extern("b3DynamicTree_Validate")
+func dynamicTreeValidateNoMoved(tree const DynamicTree*) @extern("b3DynamicTree_ValidateNoMoved")
+func dynamicTreeSave(tree const DynamicTree*, fileName Char*) @extern("b3DynamicTree_Save")
+func dynamicTreeLoad(fileName Char*, scale Float) DynamicTree @extern("b3DynamicTree_Load")
+
+# ---------------------------------------------------------------------------
+# Hulls
+# ---------------------------------------------------------------------------
+
+func createCylinder(height Float, radius Float, yOffset Float, sides Int) HullData* @extern("b3CreateCylinder")
+func createCone(height Float, radius1 Float, radius2 Float, slices Int) HullData* @extern("b3CreateCone")
+func createRock(radius Float) HullData* @extern("b3CreateRock")
+func createComplexHull(radius Float) HullData* @extern("b3CreateComplexHull")
+func createHull(points const Vec3*, pointCount Int, maxVertexCount Int) HullData* @extern("b3CreateHull")
+func cloneHull(hull const HullData*) HullData* @extern("b3CloneHull")
+func cloneAndTransformHull(original const HullData*, transform Transform, scale Vec3) HullData* @extern("b3CloneAndTransformHull")
+func destroyHull(hull HullData*) @extern("b3DestroyHull")
+func makeCubeHull(halfWidth Float) BoxHull @extern("b3MakeCubeHull")
+func makeBoxHull(hx Float, hy Float, hz Float) BoxHull @extern("b3MakeBoxHull")
+func makeOffsetBoxHull(hx Float, hy Float, hz Float, offset Vec3) BoxHull @extern("b3MakeOffsetBoxHull")
+func makeTransformedBoxHull(hx Float, hy Float, hz Float, transform Transform) BoxHull @extern("b3MakeTransformedBoxHull")
+func makeScaledBoxHull(halfWidths Vec3, transform Transform, postScale Vec3) BoxHull @extern("b3MakeScaledBoxHull")
+func scaleBox(halfWidths Vec3*, transform Transform*, postScale Vec3, minHalfWidth Float) @extern("b3ScaleBox")
+
+# ---------------------------------------------------------------------------
+# Meshes
+# ---------------------------------------------------------------------------
+
+func createGridMesh(xCount Int, zCount Int, cellWidth Float, materialCount Int, identifyEdges Bool) MeshData* @extern("b3CreateGridMesh")
+func createWaveMesh(xCount Int, zCount Int, cellWidth Float, amplitude Float, rowFrequency Float, columnFrequency Float) MeshData* @extern("b3CreateWaveMesh")
+func createTorusMesh(radialResolution Int, tubularResolution Int, radius Float, thickness Float) MeshData* @extern("b3CreateTorusMesh")
+func createBoxMesh(center Vec3, extent Vec3, identifyEdges Bool) MeshData* @extern("b3CreateBoxMesh")
+func createHollowBoxMesh(center Vec3, extent Vec3) MeshData* @extern("b3CreateHollowBoxMesh")
+func createPlatformMesh(center Vec3, height Float, topWidth Float, bottomWidth Float) MeshData* @extern("b3CreatePlatformMesh")
+func createMesh(definition const MeshDef*, degenerateTriangleIndices Int*, degenerateCapacity Int) MeshData* @extern("b3CreateMesh")
+func destroyMesh(mesh MeshData*) @extern("b3DestroyMesh")
+func getMeshHeight(mesh const MeshData*) Int @extern("b3GetHeight")
+
+# ---------------------------------------------------------------------------
+# Height fields
+# ---------------------------------------------------------------------------
+
+func createHeightField(data const HeightFieldDef*) HeightFieldData* @extern("b3CreateHeightField")
+func createGrid(rowCount Int, columnCount Int, scale Vec3, makeHoles Bool) HeightFieldData* @extern("b3CreateGrid")
+func createWave(rowCount Int, columnCount Int, scale Vec3, rowFrequency Float, columnFrequency Float, makeHoles Bool) HeightFieldData* @extern("b3CreateWave")
+func destroyHeightField(heightField HeightFieldData*) @extern("b3DestroyHeightField")
+func dumpHeightData(data const HeightFieldDef*, fileName Char*) @extern("b3DumpHeightData")
+func loadHeightField(fileName Char*) HeightFieldData* @extern("b3LoadHeightField")
+
+# ---------------------------------------------------------------------------
+# Compounds
+# ---------------------------------------------------------------------------
+
+func getCompoundChild(compound const CompoundData*, childIndex Int) ChildShape @extern("b3GetCompoundChild")
+func queryCompound(compound const CompoundData*, aabb AABB, fcn Void*, context Void*) @extern("b3QueryCompound")
+func getCompoundCapsule(compound const CompoundData*, index Int) CompoundCapsule @extern("b3GetCompoundCapsule")
+func getCompoundHull(compound const CompoundData*, index Int) CompoundHull @extern("b3GetCompoundHull")
+func getCompoundMesh(compound const CompoundData*, index Int) CompoundMesh @extern("b3GetCompoundMesh")
+func getCompoundSphere(compound const CompoundData*, index Int) CompoundSphere @extern("b3GetCompoundSphere")
+func getCompoundMaterials(compound const CompoundData*) const SurfaceMaterial* @extern("b3GetCompoundMaterials")
+func createCompound(definition const CompoundDef*) CompoundData* @extern("b3CreateCompound")
+func destroyCompound(compound CompoundData*) @extern("b3DestroyCompound")
+func validateCompound(bytes const UInt8*, byteCount Int) const CompoundData* @extern("b3ValidateCompound")
+
+# ---------------------------------------------------------------------------
+# Geometry mass / bounds
+# ---------------------------------------------------------------------------
+
+func computeSphereMass(shape const Sphere*, density Float) MassData @extern("b3ComputeSphereMass")
+func computeCapsuleMass(shape const Capsule*, density Float) MassData @extern("b3ComputeCapsuleMass")
+func computeHullMass(shape const HullData*, density Float) MassData @extern("b3ComputeHullMass")
+func computeSphereAABB(shape const Sphere*, transform Transform) AABB @extern("b3ComputeSphereAABB")
+func computeCapsuleAABB(shape const Capsule*, transform Transform) AABB @extern("b3ComputeCapsuleAABB")
+func computeHullAABB(shape const HullData*, transform Transform) AABB @extern("b3ComputeHullAABB")
+func computeMeshAABB(shape const MeshData*, transform Transform, scale Vec3) AABB @extern("b3ComputeMeshAABB")
+func computeHeightFieldAABB(shape const HeightFieldData*, transform Transform) AABB @extern("b3ComputeHeightFieldAABB")
+func computeCompoundAABB(shape const CompoundData*, transform Transform) AABB @extern("b3ComputeCompoundAABB")
+
+# ---------------------------------------------------------------------------
+# Queries and collision
+# ---------------------------------------------------------------------------
+
+func isValidRay(input const RayCastInput*) Bool @extern("b3IsValidRay")
+
+func overlapCapsule(shape const Capsule*, shapeTransform Transform, proxy const ShapeProxy*) Bool @extern("b3OverlapCapsule")
+func overlapCompound(shape const CompoundData*, shapeTransform Transform, proxy const ShapeProxy*) Bool @extern("b3OverlapCompound")
+func overlapHeightField(shape const HeightFieldData*, shapeTransform Transform, proxy const ShapeProxy*) Bool @extern("b3OverlapHeightField")
+func overlapHull(shape const HullData*, shapeTransform Transform, proxy const ShapeProxy*) Bool @extern("b3OverlapHull")
+func overlapMesh(shape const Mesh*, shapeTransform Transform, proxy const ShapeProxy*) Bool @extern("b3OverlapMesh")
+func overlapSphere(shape const Sphere*, shapeTransform Transform, proxy const ShapeProxy*) Bool @extern("b3OverlapSphere")
+
+func rayCastSphere(shape const Sphere*, input const RayCastInput*) CastOutput @extern("b3RayCastSphere")
+func rayCastHollowSphere(shape const Sphere*, input const RayCastInput*) CastOutput @extern("b3RayCastHollowSphere")
+func rayCastCapsule(shape const Capsule*, input const RayCastInput*) CastOutput @extern("b3RayCastCapsule")
+func rayCastCompound(shape const CompoundData*, input const RayCastInput*) CastOutput @extern("b3RayCastCompound")
+func rayCastHull(shape const HullData*, input const RayCastInput*) CastOutput @extern("b3RayCastHull")
+func rayCastMesh(shape const Mesh*, input const RayCastInput*) CastOutput @extern("b3RayCastMesh")
+func rayCastHeightField(shape const HeightFieldData*, input const RayCastInput*) CastOutput @extern("b3RayCastHeightField")
+
+func shapeCastSphere(shape const Sphere*, input const ShapeCastInput*) CastOutput @extern("b3ShapeCastSphere")
+func shapeCastCapsule(shape const Capsule*, input const ShapeCastInput*) CastOutput @extern("b3ShapeCastCapsule")
+func shapeCastCompound(shape const CompoundData*, input const ShapeCastInput*) CastOutput @extern("b3ShapeCastCompound")
+func shapeCastHull(shape const HullData*, input const ShapeCastInput*) CastOutput @extern("b3ShapeCastHull")
+func shapeCastMesh(shape const Mesh*, input const ShapeCastInput*) CastOutput @extern("b3ShapeCastMesh")
+func shapeCastHeightField(shape const HeightFieldData*, input const ShapeCastInput*) CastOutput @extern("b3ShapeCastHeightField")
+
+func queryMesh(mesh const Mesh*, bounds AABB, fcn Void*, context Void*) @extern("b3QueryMesh")
+func queryHeightField(heightField const HeightFieldData*, bounds AABB, fcn Void*, context Void*) @extern("b3QueryHeightField")
+
+func shapeDistance(input const DistanceInput*, cache SimplexCache*, simplexes Simplex*, simplexCapacity Int) DistanceOutput @extern("b3ShapeDistance")
+func shapeCast(input const ShapeCastPairInput*) CastOutput @extern("b3ShapeCast")
+func getSweepTransform(sweep const Sweep*, time Float) Transform @extern("b3GetSweepTransform")
+func timeOfImpact(input const TOIInput*) TOIOutput @extern("b3TimeOfImpact")
+
+# SATCache is an anonymous C typedef, so these take raw pointers to keep the
+# generated prototype accepted by the C compiler.
+func collideSpheres(manifold LocalManifold*, capacity Int, sphereA const Sphere*, sphereB const Sphere*, transformBtoA Transform) @extern("b3CollideSpheres")
+func collideCapsuleAndSphere(manifold LocalManifold*, capacity Int, capsuleA const Capsule*, sphereB const Sphere*, transformBtoA Transform) @extern("b3CollideCapsuleAndSphere")
+func collideHullAndSphere(manifold LocalManifold*, capacity Int, hullA const HullData*, sphereB const Sphere*, transformBtoA Transform, cache SimplexCache*) @extern("b3CollideHullAndSphere")
+func collideCapsules(manifold LocalManifold*, capacity Int, capsuleA const Capsule*, capsuleB const Capsule*, transformBtoA Transform) @extern("b3CollideCapsules")
+func collideHullAndCapsule(manifold LocalManifold*, capacity Int, hullA const HullData*, capsuleB const Capsule*, transformBtoA Transform, cache SimplexCache*) @extern("b3CollideHullAndCapsule")
+func collideHulls(manifold LocalManifold*, capacity Int, hullA const HullData*, hullB const HullData*, transformBtoA Transform, cache Void*) @extern("b3CollideHulls")
+func collideTriangleAndCapsule(manifold LocalManifold*, capacity Int, triangleA const Vec3*, capsuleB const Capsule*, cache SimplexCache*) @extern("b3CollideTriangleAndCapsule")
+func collideTriangleAndHull(manifold LocalManifold*, capacity Int, v1 Vec3, v2 Vec3, v3 Vec3, hullB const HullData*, cache Void*, enableSpeculative Bool) @extern("b3CollideTriangleAndHull")
+func collideTriangleAndSphere(manifold LocalManifold*, capacity Int, triangleA const Vec3*, sphereB const Sphere*) @extern("b3CollideTriangleAndSphere")
+func collideMeshAndHull(manifolds Manifold*, capacity Int, mesh const Mesh*, hull const HullData*, transformBtoA Transform, enableSpeculative Bool, handleGhosts Bool) Int @extern("b3CollideMeshAndHull")
+func collideMeshAndSphere(manifolds Manifold*, capacity Int, mesh const Mesh*, sphere const Sphere*, transformBtoA Transform, enableSpeculative Bool, handleGhosts Bool) Int @extern("b3CollideMeshAndSphere")
+
+func hull2D(pts Point2D*, count Int, hull Point2D*, flags Int) Int @extern("b3Hull2D")
+func simplifyHull2D(hull Point2D*, count Int, target Int) Int @extern("b3SimplifyHull2D")
+
+# ---------------------------------------------------------------------------
+# Character mover
+# ---------------------------------------------------------------------------
+
+func solvePlanes(targetDelta Vec3, planes CollisionPlane*, count Int) PlaneSolverResult @extern("b3SolvePlanes")
+func clipVector(vector Vec3, planes const CollisionPlane*, count Int) Vec3 @extern("b3ClipVector")

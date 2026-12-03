@@ -1,0 +1,53 @@
+# Box3D constants.h — compile-time constants and tuning values.
+
+def nullIndex Int @extern("B3_NULL_INDEX")
+
+def huge Float @extern("B3_HUGE")
+def maxWorkers Int @extern("B3_MAX_WORKERS")
+def maxTasks Int @extern("B3_MAX_TASKS")
+def graphColorCount Int @extern("B3_GRAPH_COLOR_COUNT")
+
+def linearSlop Float @extern("B3_LINEAR_SLOP")
+def minCapsuleLength Float @extern("B3_MIN_CAPSULE_LENGTH")
+def minFrictionWeight Float @extern("B3_MIN_FRICTION_WEIGHT")
+def overlapSlop Float @extern("B3_OVERLAP_SLOP")
+
+def maxWorlds Int @extern("B3_MAX_WORLDS")
+def maxRotation Float @extern("B3_MAX_ROTATION")
+def speculativeDistance Float @extern("B3_SPECULATIVE_DISTANCE")
+def meshRestOffset Float @extern("B3_MESH_REST_OFFSET")
+def contactRecycleDistance Float @extern("B3_CONTACT_RECYCLE_DISTANCE")
+def contactRecycleAngularDistance Float @extern("B3_CONTACT_RECYCLE_ANGULAR_DISTANCE")
+def maxAABBMargin Float @extern("B3_MAX_AABB_MARGIN")
+def aabbMarginFraction Float @extern("B3_AABB_MARGIN_FRACTION")
+def timeToSleep Float @extern("B3_TIME_TO_SLEEP")
+def maxRestitutionIterations Int @extern("B3_MAX_RESTITUTION_ITERATIONS")
+def maxManifolds Int @extern("B3_MAX_MANIFOLDS")
+def maxManifoldPoints Int @extern("B3_MAX_MANIFOLD_POINTS")
+def gyroscopicIterations Int @extern("B3_GYROSCOPIC_ITERATIONS")
+
+def maxHullVertices Int @extern("B3_MAX_HULL_VERTICES")
+def maxHullFaces Int @extern("B3_MAX_HULL_FACES")
+def maxHullEdges Int @extern("B3_MAX_HULL_EDGES")
+def parallelEdgeTol Float @extern("B3_PARALLEL_EDGE_TOL")
+def maxShapeCastPoints Int @extern("B3_MAX_SHAPE_CAST_POINTS")
+
+def shapePower Int @extern("B3_SHAPE_POWER")
+def childPower Int @extern("B3_CHILD_POWER")
+def maxShapes Int @extern("B3_MAX_SHAPES")
+def maxChildShapes Int @extern("B3_MAX_CHILD_SHAPES")
+
+def dynamicTreeVersion UInt64 @extern("B3_DYNAMIC_TREE_VERSION")
+def hullVersion UInt64 @extern("B3_HULL_VERSION")
+def meshVersion UInt64 @extern("B3_MESH_VERSION")
+def heightFieldVersion UInt64 @extern("B3_HEIGHT_FIELD_VERSION")
+def compoundVersion UInt64 @extern("B3_COMPOUND_VERSION")
+
+def boundaryEdgeAngle Int @extern("B3_BOUNDARY_EDGE_ANGLE")
+def heightFieldHole UInt8 @extern("B3_HEIGHT_FIELD_HOLE")
+def hashInit UInt32 @extern("B3_HASH_INIT")
+
+def pi Float @extern("B3_PI")
+def degToRad Float @extern("B3_DEG_TO_RAD")
+def radToDeg Float @extern("B3_RAD_TO_DEG")
+def minScale Float @extern("B3_MIN_SCALE")

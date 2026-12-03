@@ -1,0 +1,1341 @@
+# Box3D types.h — definitions, events, query types, geometry types, debug draw.
+#
+# Fixed-size array fields (b3Counters.colorCounts, b3Manifold.points,
+# b3Simplex.vertices, b3BoxHull.boxVertices, ...) and function-pointer fields
+# are omitted or approximated. The C compiler still knows the real layout
+# because all of these types are @extern; only Ez-side access differs.
+
+# ---------------------------------------------------------------------------
+# Tasking (pull model)
+# ---------------------------------------------------------------------------
+
+enum TaskType @extern("b3TaskType")
+{
+	taskPairs      @extern("b3_taskPairs")
+	taskCollide    @extern("b3_taskCollide")
+	taskTreeRebuild @extern("b3_taskTreeRebuild")
+	taskIslandSplit @extern("b3_taskIslandSplit")
+	taskSolver     @extern("b3_taskSolver")
+	taskFinalize   @extern("b3_taskFinalize")
+	taskContinuous @extern("b3_taskContinuous")
+	taskSensors    @extern("b3_taskSensors")
+	taskTypeCount  @extern("b3_taskTypeCount")
+}
+
+struct Task @extern("b3Task")
+{
+	var me.fcn Void* @extern("fcn")
+	var me.context Void* @extern("context")
+	var me.type TaskType @extern("type")
+	var me.deferred Bool @extern("deferred")
+}
+
+struct TaskBatch @extern("b3TaskBatch")
+{
+	var me.tasks Task* @extern("tasks")
+	var me.count Int @extern("count")
+	var me.joinTasks Task* @extern("joinTasks")
+	var me.joinCount Int @extern("joinCount")
+}
+
+# ---------------------------------------------------------------------------
+# World / body / shape definitions
+# ---------------------------------------------------------------------------
+
+struct Capacity @extern("b3Capacity")
+{
+	var me.staticShapeCount Int @extern("staticShapeCount")
+	var me.dynamicShapeCount Int @extern("dynamicShapeCount")
+	var me.staticBodyCount Int @extern("staticBodyCount")
+	var me.dynamicBodyCount Int @extern("dynamicBodyCount")
+	var me.contactCount Int @extern("contactCount")
+}
+
+struct WorldDef @extern("b3WorldDef")
+{
+	var me.gravity Vec3 @extern("gravity")
+	var me.restitutionThreshold Float @extern("restitutionThreshold")
+	var me.restitutionIterations Int @extern("restitutionIterations")
+	var me.enableRestitutionPropagation Bool @extern("enableRestitutionPropagation")
+	var me.hitEventThreshold Float @extern("hitEventThreshold")
+	var me.contactHertz Float @extern("contactHertz")
+	var me.contactDampingRatio Float @extern("contactDampingRatio")
+	var me.contactSpeed Float @extern("contactSpeed")
+	var me.maximumLinearSpeed Float @extern("maximumLinearSpeed")
+	var me.isotropicInertiaTolerance Float @extern("isotropicInertiaTolerance")
+	var me.frictionCallback Void* @extern("frictionCallback")
+	var me.restitutionCallback Void* @extern("restitutionCallback")
+	var me.enableSleep Bool @extern("enableSleep")
+	var me.enableContinuous Bool @extern("enableContinuous")
+	var me.workerCount UInt32 @extern("workerCount")
+	var me.enqueueTask Void* @extern("enqueueTask")
+	var me.finishTask Void* @extern("finishTask")
+	var me.userTaskContext Void* @extern("userTaskContext")
+	var me.userData Void* @extern("userData")
+	var me.createDebugShape Void* @extern("createDebugShape")
+	var me.destroyDebugShape Void* @extern("destroyDebugShape")
+	var me.userDebugShapeContext Void* @extern("userDebugShapeContext")
+	var me.capacity Capacity @extern("capacity")
+	var me.internalValue Int @extern("internalValue")
+}
+
+func defaultWorldDef() WorldDef @extern("b3DefaultWorldDef")
+
+enum BodyType @extern("b3BodyType")
+{
+	staticBody  @extern("b3_staticBody")
+	kinematicBody @extern("b3_kinematicBody")
+	dynamicBody @extern("b3_dynamicBody")
+	bodyTypeCount @extern("b3_bodyTypeCount")
+}
+
+struct BodyDef @extern("b3BodyDef")
+{
+	var me.type BodyType @extern("type")
+	var me.position Pos @extern("position")
+	var me.rotation Quat @extern("rotation")
+	var me.linearVelocity Vec3 @extern("linearVelocity")
+	var me.angularVelocity Vec3 @extern("angularVelocity")
+	var me.linearDamping Float @extern("linearDamping")
+	var me.angularDamping Float @extern("angularDamping")
+	var me.gravityScale Float @extern("gravityScale")
+	var me.sleepThreshold Float @extern("sleepThreshold")
+	var me.safetyFactor Float @extern("safetyFactor")
+	var me.name Char* @extern("name")
+	var me.userData Void* @extern("userData")
+	var me.fixedRotation Bool @extern("fixedRotation")
+	var me.enableSleep Bool @extern("enableSleep")
+	var me.isAwake Bool @extern("isAwake")
+	var me.isBullet Bool @extern("isBullet")
+	var me.isEnabled Bool @extern("isEnabled")
+	var me.allowFastRotation Bool @extern("allowFastRotation")
+	var me.enableContactRecycling Bool @extern("enableContactRecycling")
+	var me.internalValue Int @extern("internalValue")
+}
+
+func defaultBodyDef() BodyDef @extern("b3DefaultBodyDef")
+
+struct Filter @extern("b3Filter")
+{
+	var me.categoryBits UInt64 @extern("categoryBits")
+	var me.maskBits UInt64 @extern("maskBits")
+	var me.groupIndex Int @extern("groupIndex")
+}
+
+func defaultFilter() Filter @extern("b3DefaultFilter")
+
+struct SurfaceMaterial @extern("b3SurfaceMaterial")
+{
+	var me.friction Float @extern("friction")
+	var me.restitution Float @extern("restitution")
+	var me.rollingResistance Float @extern("rollingResistance")
+	var me.tangentVelocity Vec3 @extern("tangentVelocity")
+	var me.userMaterialId UInt64 @extern("userMaterialId")
+	var me.customColor UInt32 @extern("customColor")
+	var me.padding UInt32 @extern("padding")
+}
+
+func defaultSurfaceMaterial() SurfaceMaterial @extern("b3DefaultSurfaceMaterial")
+
+enum ShapeType @extern("b3ShapeType")
+{
+	capsuleShape  @extern("b3_capsuleShape")
+	compoundShape @extern("b3_compoundShape")
+	heightShape   @extern("b3_heightShape")
+	hullShape     @extern("b3_hullShape")
+	meshShape     @extern("b3_meshShape")
+	sphereShape   @extern("b3_sphereShape")
+	shapeTypeCount @extern("b3_shapeTypeCount")
+}
+
+struct ShapeDef @extern("b3ShapeDef")
+{
+	var me.name Char* @extern("name")
+	var me.userData Void* @extern("userData")
+	var me.materials SurfaceMaterial* @extern("materials")
+	var me.materialCount Int @extern("materialCount")
+	var me.baseMaterial SurfaceMaterial @extern("baseMaterial")
+	var me.density Float @extern("density")
+	var me.explosionScale Float @extern("explosionScale")
+	var me.filter Filter @extern("filter")
+	var me.enableCustomFiltering Bool @extern("enableCustomFiltering")
+	var me.isSensor Bool @extern("isSensor")
+	var me.enableSensorEvents Bool @extern("enableSensorEvents")
+	var me.enableContactEvents Bool @extern("enableContactEvents")
+	var me.enableHitEvents Bool @extern("enableHitEvents")
+	var me.enablePreSolveEvents Bool @extern("enablePreSolveEvents")
+	var me.invokeContactCreation Bool @extern("invokeContactCreation")
+	var me.updateBodyMass Bool @extern("updateBodyMass")
+	var me.enableSpeculativeContact Bool @extern("enableSpeculativeContact")
+	var me.internalValue Int @extern("internalValue")
+}
+
+func defaultShapeDef() ShapeDef @extern("b3DefaultShapeDef")
+
+# ---------------------------------------------------------------------------
+# Profiling / counters
+# ---------------------------------------------------------------------------
+
+struct Profile @extern("b3Profile")
+{
+	var me.step Float @extern("step")
+	var me.pairs Float @extern("pairs")
+	var me.collide Float @extern("collide")
+	var me.solve Float @extern("solve")
+	var me.solverSetup Float @extern("solverSetup")
+	var me.constraints Float @extern("constraints")
+	var me.prepareConstraints Float @extern("prepareConstraints")
+	var me.integrateVelocities Float @extern("integrateVelocities")
+	var me.warmStart Float @extern("warmStart")
+	var me.solveImpulses Float @extern("solveImpulses")
+	var me.integratePositions Float @extern("integratePositions")
+	var me.relaxImpulses Float @extern("relaxImpulses")
+	var me.restitution Float @extern("restitution")
+	var me.storeImpulses Float @extern("storeImpulses")
+	var me.splitIslands Float @extern("splitIslands")
+	var me.transforms Float @extern("transforms")
+	var me.sensorHits Float @extern("sensorHits")
+	var me.jointEvents Float @extern("jointEvents")
+	var me.hitEvents Float @extern("hitEvents")
+	var me.refit Float @extern("refit")
+	var me.bullets Float @extern("bullets")
+	var me.sleepIslands Float @extern("sleepIslands")
+	var me.sensors Float @extern("sensors")
+}
+
+struct Counters @extern("b3Counters")
+{
+	var me.byteCount Integer @extern("byteCount")
+	var me.bodyCount Int @extern("bodyCount")
+	var me.shapeCount Int @extern("shapeCount")
+	var me.contactCount Int @extern("contactCount")
+	var me.jointCount Int @extern("jointCount")
+	var me.islandCount Int @extern("islandCount")
+	var me.stackUsed Int @extern("stackUsed")
+	var me.arenaCapacity Int @extern("arenaCapacity")
+	var me.staticTreeHeight Int @extern("staticTreeHeight")
+	var me.treeHeight Int @extern("treeHeight")
+	var me.satCallCount Int @extern("satCallCount")
+	var me.satCacheHitCount Int @extern("satCacheHitCount")
+	var me.taskCount Int @extern("taskCount")
+	var me.enqueueCount Int @extern("enqueueCount")
+	var me.awakeContactCount Int @extern("awakeContactCount")
+	var me.recycledContactCount Int @extern("recycledContactCount")
+	var me.distanceIterations Int @extern("distanceIterations")
+	var me.pushBackIterations Int @extern("pushBackIterations")
+	var me.rootIterations Int @extern("rootIterations")
+}
+
+# ---------------------------------------------------------------------------
+# Joints
+# ---------------------------------------------------------------------------
+
+enum JointType @extern("b3JointType")
+{
+	parallelJoint   @extern("b3_parallelJoint")
+	distanceJoint   @extern("b3_distanceJoint")
+	filterJoint     @extern("b3_filterJoint")
+	motorJoint      @extern("b3_motorJoint")
+	prismaticJoint  @extern("b3_prismaticJoint")
+	revoluteJoint   @extern("b3_revoluteJoint")
+	sphericalJoint  @extern("b3_sphericalJoint")
+	weldJoint       @extern("b3_weldJoint")
+	wheelJoint      @extern("b3_wheelJoint")
+	moverJoint      @extern("b3_moverJoint")
+	pogoJoint       @extern("b3_pogoJoint")
+	motionLockJoint @extern("b3_motionLockJoint")
+	tireJoint       @extern("b3_tireJoint")
+}
+
+struct JointDef @extern("b3JointDef")
+{
+	var me.userData Void* @extern("userData")
+	var me.bodyIdA BodyId @extern("bodyIdA")
+	var me.bodyIdB BodyId @extern("bodyIdB")
+	var me.localFrameA Transform @extern("localFrameA")
+	var me.localFrameB Transform @extern("localFrameB")
+	var me.forceThreshold Float @extern("forceThreshold")
+	var me.torqueThreshold Float @extern("torqueThreshold")
+	var me.constraintHertz Float @extern("constraintHertz")
+	var me.constraintDampingRatio Float @extern("constraintDampingRatio")
+	var me.drawScale Float @extern("drawScale")
+	var me.collideConnected Bool @extern("collideConnected")
+	var me.internalValue Int @extern("internalValue")
+}
+
+struct DistanceJointDef @extern("b3DistanceJointDef")
+{
+	var me.base JointDef @extern("base")
+	var me.length Float @extern("length")
+	var me.enableSpring Bool @extern("enableSpring")
+	var me.lowerSpringForce Float @extern("lowerSpringForce")
+	var me.upperSpringForce Float @extern("upperSpringForce")
+	var me.hertz Float @extern("hertz")
+	var me.dampingRatio Float @extern("dampingRatio")
+	var me.enableLimit Bool @extern("enableLimit")
+	var me.minLength Float @extern("minLength")
+	var me.maxLength Float @extern("maxLength")
+	var me.enableMotor Bool @extern("enableMotor")
+	var me.maxMotorForce Float @extern("maxMotorForce")
+	var me.motorSpeed Float @extern("motorSpeed")
+}
+
+func defaultDistanceJointDef() DistanceJointDef @extern("b3DefaultDistanceJointDef")
+
+struct MotorJointDef @extern("b3MotorJointDef")
+{
+	var me.base JointDef @extern("base")
+	var me.linearVelocity Vec3 @extern("linearVelocity")
+	var me.maxVelocityForce Float @extern("maxVelocityForce")
+	var me.angularVelocity Vec3 @extern("angularVelocity")
+	var me.maxVelocityTorque Float @extern("maxVelocityTorque")
+	var me.linearHertz Float @extern("linearHertz")
+	var me.linearDampingRatio Float @extern("linearDampingRatio")
+	var me.maxSpringForce Float @extern("maxSpringForce")
+	var me.angularHertz Float @extern("angularHertz")
+	var me.angularDampingRatio Float @extern("angularDampingRatio")
+	var me.maxSpringTorque Float @extern("maxSpringTorque")
+}
+
+func defaultMotorJointDef() MotorJointDef @extern("b3DefaultMotorJointDef")
+
+struct MoverJointDef @extern("b3MoverJointDef")
+{
+	var me.base JointDef @extern("base")
+	var me.linearVelocity Vec3 @extern("linearVelocity")
+	var me.maxForce Float @extern("maxForce")
+}
+
+func defaultMoverJointDef() MoverJointDef @extern("b3DefaultMoverJointDef")
+
+struct PogoJointDef @extern("b3PogoJointDef")
+{
+	var me.base JointDef @extern("base")
+	var me.normal Vec3 @extern("normal")
+	var me.hertz Float @extern("hertz")
+	var me.dampingRatio Float @extern("dampingRatio")
+	var me.restLength Float @extern("restLength")
+	var me.maxTensionForce Float @extern("maxTensionForce")
+	var me.maxCompressionForce Float @extern("maxCompressionForce")
+	var me.impulse Float @extern("impulse")
+	var me.velocity Float @extern("velocity")
+}
+
+func defaultPogoJointDef() PogoJointDef @extern("b3DefaultPogoJointDef")
+
+struct FilterJointDef @extern("b3FilterJointDef")
+{
+	var me.base JointDef @extern("base")
+}
+
+func defaultFilterJointDef() FilterJointDef @extern("b3DefaultFilterJointDef")
+
+struct ParallelJointDef @extern("b3ParallelJointDef")
+{
+	var me.base JointDef @extern("base")
+	var me.hertz Float @extern("hertz")
+	var me.dampingRatio Float @extern("dampingRatio")
+	var me.maxTorque Float @extern("maxTorque")
+}
+
+func defaultParallelJointDef() ParallelJointDef @extern("b3DefaultParallelJointDef")
+
+struct MotionLockJointDef @extern("b3MotionLockJointDef")
+{
+	var me.base JointDef @extern("base")
+	var me.lockLinearX Bool @extern("lockLinearX")
+	var me.lockLinearY Bool @extern("lockLinearY")
+	var me.lockLinearZ Bool @extern("lockLinearZ")
+	var me.lockAngularXY Bool @extern("lockAngularXY")
+}
+
+func defaultMotionLockJointDef() MotionLockJointDef @extern("b3DefaultMotionLockJointDef")
+
+struct PrismaticJointDef @extern("b3PrismaticJointDef")
+{
+	var me.base JointDef @extern("base")
+	var me.enableSpring Bool @extern("enableSpring")
+	var me.hertz Float @extern("hertz")
+	var me.dampingRatio Float @extern("dampingRatio")
+	var me.targetTranslation Float @extern("targetTranslation")
+	var me.enableLimit Bool @extern("enableLimit")
+	var me.lowerTranslation Float @extern("lowerTranslation")
+	var me.upperTranslation Float @extern("upperTranslation")
+	var me.enableMotor Bool @extern("enableMotor")
+	var me.maxMotorForce Float @extern("maxMotorForce")
+	var me.motorSpeed Float @extern("motorSpeed")
+}
+
+func defaultPrismaticJointDef() PrismaticJointDef @extern("b3DefaultPrismaticJointDef")
+
+struct RevoluteJointDef @extern("b3RevoluteJointDef")
+{
+	var me.base JointDef @extern("base")
+	var me.targetAngle Float @extern("targetAngle")
+	var me.enableSpring Bool @extern("enableSpring")
+	var me.hertz Float @extern("hertz")
+	var me.dampingRatio Float @extern("dampingRatio")
+	var me.maxSpringTorque Float @extern("maxSpringTorque")
+	var me.enableLimit Bool @extern("enableLimit")
+	var me.lowerAngle Float @extern("lowerAngle")
+	var me.upperAngle Float @extern("upperAngle")
+	var me.enableMotor Bool @extern("enableMotor")
+	var me.maxMotorTorque Float @extern("maxMotorTorque")
+	var me.motorSpeed Float @extern("motorSpeed")
+}
+
+func defaultRevoluteJointDef() RevoluteJointDef @extern("b3DefaultRevoluteJointDef")
+
+struct SphericalJointDef @extern("b3SphericalJointDef")
+{
+	var me.base JointDef @extern("base")
+	var me.enableSpring Bool @extern("enableSpring")
+	var me.hertz Float @extern("hertz")
+	var me.dampingRatio Float @extern("dampingRatio")
+	var me.targetRotation Quat @extern("targetRotation")
+	var me.enableConeLimit Bool @extern("enableConeLimit")
+	var me.coneAngle Float @extern("coneAngle")
+	var me.enableTwistLimit Bool @extern("enableTwistLimit")
+	var me.lowerTwistAngle Float @extern("lowerTwistAngle")
+	var me.upperTwistAngle Float @extern("upperTwistAngle")
+	var me.enableMotor Bool @extern("enableMotor")
+	var me.maxMotorTorque Float @extern("maxMotorTorque")
+	var me.motorVelocity Vec3 @extern("motorVelocity")
+}
+
+func defaultSphericalJointDef() SphericalJointDef @extern("b3DefaultSphericalJointDef")
+
+struct TireJointDef @extern("b3TireJointDef")
+{
+	var me.base JointDef @extern("base")
+	var me.normal Vec3 @extern("normal")
+	var me.radius Float @extern("radius")
+	var me.halfWidth Float @extern("halfWidth")
+	var me.maxSuspensionLength Float @extern("maxSuspensionLength")
+	var me.restLength Float @extern("restLength")
+	var me.suspensionHertz Float @extern("suspensionHertz")
+	var me.suspensionDampingRatio Float @extern("suspensionDampingRatio")
+	var me.bumpDampingRatio Float @extern("bumpDampingRatio")
+	var me.maxSuspensionForce Float @extern("maxSuspensionForce")
+	var me.bumpStopHertz Float @extern("bumpStopHertz")
+	var me.bumpStopDampingRatio Float @extern("bumpStopDampingRatio")
+	var me.lateralFriction Float @extern("lateralFriction")
+	var me.rollingFriction Float @extern("rollingFriction")
+	var me.rollingResistance Float @extern("rollingResistance")
+	var me.brakeForce Float @extern("brakeForce")
+	var me.tireForceHeight Float @extern("tireForceHeight")
+	var me.suspensionImpulse Float @extern("suspensionImpulse")
+	var me.stopImpulse Float @extern("stopImpulse")
+	var me.lateralImpulse Float @extern("lateralImpulse")
+	var me.rollingImpulse Float @extern("rollingImpulse")
+}
+
+func defaultTireJointDef() TireJointDef @extern("b3DefaultTireJointDef")
+
+struct WeldJointDef @extern("b3WeldJointDef")
+{
+	var me.base JointDef @extern("base")
+	var me.linearHertz Float @extern("linearHertz")
+	var me.angularHertz Float @extern("angularHertz")
+	var me.linearDampingRatio Float @extern("linearDampingRatio")
+	var me.angularDampingRatio Float @extern("angularDampingRatio")
+}
+
+func defaultWeldJointDef() WeldJointDef @extern("b3DefaultWeldJointDef")
+
+struct WheelJointDef @extern("b3WheelJointDef")
+{
+	var me.base JointDef @extern("base")
+	var me.enableSuspensionSpring Bool @extern("enableSuspensionSpring")
+	var me.suspensionHertz Float @extern("suspensionHertz")
+	var me.suspensionDampingRatio Float @extern("suspensionDampingRatio")
+	var me.enableSuspensionLimit Bool @extern("enableSuspensionLimit")
+	var me.lowerSuspensionLimit Float @extern("lowerSuspensionLimit")
+	var me.upperSuspensionLimit Float @extern("upperSuspensionLimit")
+	var me.enableSpinMotor Bool @extern("enableSpinMotor")
+	var me.maxSpinTorque Float @extern("maxSpinTorque")
+	var me.spinSpeed Float @extern("spinSpeed")
+	var me.enableSteering Bool @extern("enableSteering")
+	var me.steeringHertz Float @extern("steeringHertz")
+	var me.steeringDampingRatio Float @extern("steeringDampingRatio")
+	var me.targetSteeringAngle Float @extern("targetSteeringAngle")
+	var me.maxSteeringTorque Float @extern("maxSteeringTorque")
+	var me.enableSteeringLimit Bool @extern("enableSteeringLimit")
+	var me.lowerSteeringLimit Float @extern("lowerSteeringLimit")
+	var me.upperSteeringLimit Float @extern("upperSteeringLimit")
+}
+
+func defaultWheelJointDef() WheelJointDef @extern("b3DefaultWheelJointDef")
+
+# ---------------------------------------------------------------------------
+# Explosions and events
+# ---------------------------------------------------------------------------
+
+struct ExplosionDef @extern("b3ExplosionDef")
+{
+	var me.maskBits UInt64 @extern("maskBits")
+	var me.position Pos @extern("position")
+	var me.radius Float @extern("radius")
+	var me.falloff Float @extern("falloff")
+	var me.impulsePerArea Float @extern("impulsePerArea")
+}
+
+func defaultExplosionDef() ExplosionDef @extern("b3DefaultExplosionDef")
+
+struct SensorBeginTouchEvent @extern("b3SensorBeginTouchEvent")
+{
+	var me.sensorShapeId ShapeId @extern("sensorShapeId")
+	var me.visitorShapeId ShapeId @extern("visitorShapeId")
+}
+
+struct SensorEndTouchEvent @extern("b3SensorEndTouchEvent")
+{
+	var me.sensorShapeId ShapeId @extern("sensorShapeId")
+	var me.visitorShapeId ShapeId @extern("visitorShapeId")
+}
+
+struct SensorEvents @extern("b3SensorEvents")
+{
+	var me.beginEvents SensorBeginTouchEvent* @extern("beginEvents")
+	var me.endEvents SensorEndTouchEvent* @extern("endEvents")
+	var me.beginCount Int @extern("beginCount")
+	var me.endCount Int @extern("endCount")
+}
+
+struct ContactBeginTouchEvent @extern("b3ContactBeginTouchEvent")
+{
+	var me.shapeIdA ShapeId @extern("shapeIdA")
+	var me.shapeIdB ShapeId @extern("shapeIdB")
+	var me.contactId ContactId @extern("contactId")
+}
+
+struct ContactEndTouchEvent @extern("b3ContactEndTouchEvent")
+{
+	var me.shapeIdA ShapeId @extern("shapeIdA")
+	var me.shapeIdB ShapeId @extern("shapeIdB")
+	var me.contactId ContactId @extern("contactId")
+}
+
+struct ContactHitEvent @extern("b3ContactHitEvent")
+{
+	var me.shapeIdA ShapeId @extern("shapeIdA")
+	var me.shapeIdB ShapeId @extern("shapeIdB")
+	var me.contactId ContactId @extern("contactId")
+	var me.point Pos @extern("point")
+	var me.normal Vec3 @extern("normal")
+	var me.approachSpeed Float @extern("approachSpeed")
+	var me.userMaterialIdA UInt64 @extern("userMaterialIdA")
+	var me.userMaterialIdB UInt64 @extern("userMaterialIdB")
+}
+
+struct ContactEvents @extern("b3ContactEvents")
+{
+	var me.beginEvents ContactBeginTouchEvent* @extern("beginEvents")
+	var me.endEvents ContactEndTouchEvent* @extern("endEvents")
+	var me.hitEvents ContactHitEvent* @extern("hitEvents")
+	var me.beginCount Int @extern("beginCount")
+	var me.endCount Int @extern("endCount")
+	var me.hitCount Int @extern("hitCount")
+}
+
+struct BodyMoveEvent @extern("b3BodyMoveEvent")
+{
+	var me.userData Void* @extern("userData")
+	var me.transform WorldTransform @extern("transform")
+	var me.bodyId BodyId @extern("bodyId")
+	var me.fellAsleep Bool @extern("fellAsleep")
+}
+
+struct BodyEvents @extern("b3BodyEvents")
+{
+	var me.moveEvents BodyMoveEvent* @extern("moveEvents")
+	var me.moveCount Int @extern("moveCount")
+}
+
+struct JointEvent @extern("b3JointEvent")
+{
+	var me.jointId JointId @extern("jointId")
+	var me.userData Void* @extern("userData")
+}
+
+struct JointEvents @extern("b3JointEvents")
+{
+	var me.jointEvents JointEvent* @extern("jointEvents")
+	var me.count Int @extern("count")
+}
+
+struct ContactData @extern("b3ContactData")
+{
+	var me.contactId ContactId @extern("contactId")
+	var me.shapeIdA ShapeId @extern("shapeIdA")
+	var me.shapeIdB ShapeId @extern("shapeIdB")
+	var me.manifolds Void* @extern("manifolds")
+	var me.manifoldCount Int @extern("manifoldCount")
+}
+
+# ---------------------------------------------------------------------------
+# Queries
+# ---------------------------------------------------------------------------
+
+struct QueryFilter @extern("b3QueryFilter")
+{
+	var me.categoryBits UInt64 @extern("categoryBits")
+	var me.maskBits UInt64 @extern("maskBits")
+	var me.id UInt64 @extern("id")
+	var me.name Char* @extern("name")
+}
+
+func defaultQueryFilter() QueryFilter @extern("b3DefaultQueryFilter")
+
+struct RayCastInput @extern("b3RayCastInput")
+{
+	var me.origin Vec3 @extern("origin")
+	var me.translation Vec3 @extern("translation")
+	var me.maxFraction Float @extern("maxFraction")
+}
+
+struct RayResult @extern("b3RayResult")
+{
+	var me.shapeId ShapeId @extern("shapeId")
+	var me.point Pos @extern("point")
+	var me.normal Vec3 @extern("normal")
+	var me.userMaterialId UInt64 @extern("userMaterialId")
+	var me.fraction Float @extern("fraction")
+	var me.triangleIndex Int @extern("triangleIndex")
+	var me.childIndex Int @extern("childIndex")
+	var me.nodeVisits Int @extern("nodeVisits")
+	var me.leafVisits Int @extern("leafVisits")
+	var me.hit Bool @extern("hit")
+}
+
+struct ShapeProxy @extern("b3ShapeProxy")
+{
+	var me.points Vec3* @extern("points")
+	var me.count Int @extern("count")
+	var me.radius Float @extern("radius")
+}
+
+struct ShapeCastInput @extern("b3ShapeCastInput")
+{
+	var me.proxy ShapeProxy @extern("proxy")
+	var me.translation Vec3 @extern("translation")
+	var me.maxFraction Float @extern("maxFraction")
+	var me.canEncroach Bool @extern("canEncroach")
+}
+
+struct BoxCastInput @extern("b3BoxCastInput")
+{
+	var me.box AABB @extern("box")
+	var me.translation Vec3 @extern("translation")
+	var me.maxFraction Float @extern("maxFraction")
+}
+
+struct CastOutput @extern("b3CastOutput")
+{
+	var me.normal Vec3 @extern("normal")
+	var me.point Vec3 @extern("point")
+	var me.fraction Float @extern("fraction")
+	var me.iterations Int @extern("iterations")
+	var me.triangleIndex Int @extern("triangleIndex")
+	var me.childIndex Int @extern("childIndex")
+	var me.materialIndex Int @extern("materialIndex")
+	var me.hit Bool @extern("hit")
+}
+
+# In single-precision mode b3WorldCastOutput is a typedef of b3CastOutput.
+struct WorldCastOutput = CastOutput
+
+struct BodyCastResult @extern("b3BodyCastResult")
+{
+	var me.shapeId ShapeId @extern("shapeId")
+	var me.point Pos @extern("point")
+	var me.normal Vec3 @extern("normal")
+	var me.fraction Float @extern("fraction")
+	var me.triangleIndex Int @extern("triangleIndex")
+	var me.userMaterialId UInt64 @extern("userMaterialId")
+	var me.iterations Int @extern("iterations")
+	var me.hit Bool @extern("hit")
+}
+
+struct SimplexCache @extern("b3SimplexCache")
+{
+	var me.metric Float @extern("metric")
+	var me.count UInt16 @extern("count")
+	# indexA[4] and indexB[4] omitted.
+}
+
+struct ShapeCastPairInput @extern("b3ShapeCastPairInput")
+{
+	var me.proxyA ShapeProxy @extern("proxyA")
+	var me.proxyB ShapeProxy @extern("proxyB")
+	var me.transform Transform @extern("transform")
+	var me.translationB Vec3 @extern("translationB")
+	var me.maxFraction Float @extern("maxFraction")
+	var me.canEncroach Bool @extern("canEncroach")
+}
+
+struct DistanceInput @extern("b3DistanceInput")
+{
+	var me.proxyA ShapeProxy @extern("proxyA")
+	var me.proxyB ShapeProxy @extern("proxyB")
+	var me.transform Transform @extern("transform")
+	var me.useRadii Bool @extern("useRadii")
+}
+
+struct DistanceOutput @extern("b3DistanceOutput")
+{
+	var me.pointA Vec3 @extern("pointA")
+	var me.pointB Vec3 @extern("pointB")
+	var me.normal Vec3 @extern("normal")
+	var me.distance Float @extern("distance")
+	var me.iterations Int @extern("iterations")
+	var me.simplexCount Int @extern("simplexCount")
+}
+
+struct SimplexVertex @extern("b3SimplexVertex")
+{
+	var me.wA Vec3 @extern("wA")
+	var me.wB Vec3 @extern("wB")
+	var me.w Vec3 @extern("w")
+	var me.a Float @extern("a")
+	var me.indexA Int @extern("indexA")
+	var me.indexB Int @extern("indexB")
+}
+
+struct Simplex @extern("b3Simplex")
+{
+	# vertices[4] omitted.
+	var me.count Int @extern("count")
+}
+
+struct Sweep @extern("b3Sweep")
+{
+	var me.localCenter Vec3 @extern("localCenter")
+	var me.c1 Vec3 @extern("c1")
+	var me.c2 Vec3 @extern("c2")
+	var me.q1 Quat @extern("q1")
+	var me.q2 Quat @extern("q2")
+}
+
+struct TOIInput @extern("b3TOIInput")
+{
+	var me.proxyA ShapeProxy @extern("proxyA")
+	var me.proxyB ShapeProxy @extern("proxyB")
+	var me.sweepA Sweep @extern("sweepA")
+	var me.sweepB Sweep @extern("sweepB")
+	var me.maxFraction Float @extern("maxFraction")
+}
+
+enum TOIState @extern("b3TOIState")
+{
+	toiStateUnknown   @extern("b3_toiStateUnknown")
+	toiStateFailed    @extern("b3_toiStateFailed")
+	toiStateOverlapped @extern("b3_toiStateOverlapped")
+	toiStateHit       @extern("b3_toiStateHit")
+	toiStateSeparated @extern("b3_toiStateSeparated")
+}
+
+struct TOIOutput @extern("b3TOIOutput")
+{
+	var me.state TOIState @extern("state")
+	var me.point Vec3 @extern("point")
+	var me.normal Vec3 @extern("normal")
+	var me.fraction Float @extern("fraction")
+	var me.distance Float @extern("distance")
+	var me.distanceIterations Int @extern("distanceIterations")
+	var me.pushBackIterations Int @extern("pushBackIterations")
+	var me.rootIterations Int @extern("rootIterations")
+	var me.usedFallback Bool @extern("usedFallback")
+}
+
+# ---------------------------------------------------------------------------
+# Dynamic tree
+# ---------------------------------------------------------------------------
+
+struct TreeNode @extern("b3TreeNode")
+{
+	var me.aabb AABB @extern("aabb")
+	var me.flagIndex UInt32 @extern("flagIndex")
+	var me.height Int32 @extern("height")
+	var me.shapeIndex Int32 @extern("shapeIndex")
+}
+
+struct TreeProxy @extern("b3TreeProxy")
+{
+	var me.userData UInt64 @extern("userData")
+	var me.categoryBits UInt64 @extern("categoryBits")
+	var me.node Int32 @extern("node")
+	var me.next Int32 @extern("next")
+}
+
+struct DynamicTree @extern("b3DynamicTree")
+{
+	var me.version UInt64 @extern("version")
+	var me.nodes TreeNode* @extern("nodes")
+	var me.parents Int32* @extern("parents")
+	var me.proxies TreeProxy* @extern("proxies")
+	var me.nodeEnd Int32 @extern("nodeEnd")
+	var me.nodeCapacity Int32 @extern("nodeCapacity")
+	var me.pairFreeList Int32 @extern("pairFreeList")
+	var me.proxyCount Int32 @extern("proxyCount")
+	var me.proxyCapacity Int32 @extern("proxyCapacity")
+	var me.proxyFreeList Int32 @extern("proxyFreeList")
+	var me.swapNodes TreeNode* @extern("swapNodes")
+	var me.leafIndices Int32* @extern("leafIndices")
+	var me.leafNodes TreeNode* @extern("leafNodes")
+	var me.leafBoxes AABB* @extern("leafBoxes")
+	var me.leafCenters Vec3* @extern("leafCenters")
+	var me.binIndices Int32* @extern("binIndices")
+	var me.rebuildCapacity Int32 @extern("rebuildCapacity")
+	var me.dfsOrdered Bool @extern("dfsOrdered")
+}
+
+struct TreeStats @extern("b3TreeStats")
+{
+	var me.nodeVisits Int @extern("nodeVisits")
+	var me.leafVisits Int @extern("leafVisits")
+}
+
+# ---------------------------------------------------------------------------
+# Character mover
+# ---------------------------------------------------------------------------
+
+struct PlaneResult @extern("b3PlaneResult")
+{
+	var me.plane Plane @extern("plane")
+	var me.point Vec3 @extern("point")
+	var me.triangleIndex Int @extern("triangleIndex")
+	var me.childIndex Int @extern("childIndex")
+	var me.materialIndex Int @extern("materialIndex")
+}
+
+struct CollisionPlane @extern("b3CollisionPlane")
+{
+	var me.plane Plane @extern("plane")
+	var me.pushLimit Float @extern("pushLimit")
+	var me.push Float @extern("push")
+	var me.clipVelocity Bool @extern("clipVelocity")
+}
+
+struct PlaneSolverResult @extern("b3PlaneSolverResult")
+{
+	var me.delta Vec3 @extern("delta")
+	var me.iterationCount Int @extern("iterationCount")
+}
+
+struct BodyPlaneResult @extern("b3BodyPlaneResult")
+{
+	var me.shapeId ShapeId @extern("shapeId")
+	var me.result PlaneResult @extern("result")
+}
+
+struct BodyTOIResult @extern("b3BodyTOIResult")
+{
+	var me.point Pos @extern("point")
+	var me.normal Vec3 @extern("normal")
+	var me.fraction Float @extern("fraction")
+	var me.shapeId ShapeId @extern("shapeId")
+}
+
+# ---------------------------------------------------------------------------
+# Geometry primitives
+# ---------------------------------------------------------------------------
+
+struct MassData @extern("b3MassData")
+{
+	var me.mass Float @extern("mass")
+	var me.center Vec3 @extern("center")
+	var me.inertia Matrix3 @extern("inertia")
+}
+
+struct Sphere @extern("b3Sphere")
+{
+	var me.center Vec3 @extern("center")
+	var me.radius Float @extern("radius")
+}
+
+struct Capsule @extern("b3Capsule")
+{
+	var me.center1 Vec3 @extern("center1")
+	var me.center2 Vec3 @extern("center2")
+	var me.radius Float @extern("radius")
+}
+
+struct HullVertex @extern("b3HullVertex")
+{
+	var me.edge UInt8 @extern("edge")
+}
+
+struct HullHalfEdge @extern("b3HullHalfEdge")
+{
+	var me.next UInt8 @extern("next")
+	var me.twin UInt8 @extern("twin")
+	var me.origin UInt8 @extern("origin")
+	var me.face UInt8 @extern("face")
+}
+
+struct HullFace @extern("b3HullFace")
+{
+	var me.edge UInt8 @extern("edge")
+}
+
+struct HullData @extern("b3HullData")
+{
+	var me.version UInt64 @extern("version")
+	var me.hash UInt64 @extern("hash")
+	var me.aabb AABB @extern("aabb")
+	var me.surfaceArea Float @extern("surfaceArea")
+	var me.volume Float @extern("volume")
+	var me.innerRadius Float @extern("innerRadius")
+	var me.center Vec3 @extern("center")
+	var me.centralInertia Matrix3 @extern("centralInertia")
+	var me.vertexCount Int32 @extern("vertexCount")
+	var me.vertexOffset Int32 @extern("vertexOffset")
+	var me.pointOffset Int32 @extern("pointOffset")
+	var me.edgeCount Int32 @extern("edgeCount")
+	var me.edgeOffset Int32 @extern("edgeOffset")
+	var me.faceCount Int32 @extern("faceCount")
+	var me.planeOffset Int32 @extern("planeOffset")
+	var me.faceOffset Int32 @extern("faceOffset")
+	var me.soaVertexOffset Int32 @extern("soaVertexOffset")
+	var me.soaNormalOffset Int32 @extern("soaNormalOffset")
+	var me.edgeCosineOffset Int32 @extern("edgeCosineOffset")
+	var me.byteCount Int32 @extern("byteCount")
+	var me.padding Int32 @extern("padding")
+}
+
+struct BoxHull @extern("b3BoxHull")
+{
+	var me.base HullData @extern("base")
+	# The remaining fixed arrays are part of the C struct but are not
+	# representable as Ez fields yet. Use b3MakeBoxHull and pass &h.base.
+}
+
+struct MeshDef @extern("b3MeshDef")
+{
+	var me.vertices Vec3* @extern("vertices")
+	var me.stride Size @extern("stride")
+	var me.indices Int32* @extern("indices")
+	var me.materialIndices UInt8* @extern("materialIndices")
+	var me.weldTolerance Float @extern("weldTolerance")
+	var me.vertexCount Int @extern("vertexCount")
+	var me.triangleCount Int @extern("triangleCount")
+	var me.weldVertices Bool @extern("weldVertices")
+	var me.useMedianSplit Bool @extern("useMedianSplit")
+	var me.identifyEdges Bool @extern("identifyEdges")
+	var me.clockWiseWinding Bool @extern("clockWiseWinding")
+}
+
+enum MeshEdgeFlags @extern("b3MeshEdgeFlags")
+{
+	concaveEdge1        @extern("b3_concaveEdge1")
+	concaveEdge2        @extern("b3_concaveEdge2")
+	concaveEdge3        @extern("b3_concaveEdge3")
+	inverseConcaveEdge1 @extern("b3_inverseConcaveEdge1")
+	inverseConcaveEdge2 @extern("b3_inverseConcaveEdge2")
+	inverseConcaveEdge3 @extern("b3_inverseConcaveEdge3")
+	allConcaveEdges     @extern("b3_allConcaveEdges")
+	flatEdge1           @extern("b3_flatEdge1")
+	flatEdge2           @extern("b3_flatEdge2")
+	flatEdge3           @extern("b3_flatEdge3")
+	allFlatEdges        @extern("b3_allFlatEdges")
+}
+
+struct MeshTriangle @extern("b3MeshTriangle")
+{
+	var me.index1 Int32 @extern("index1")
+	var me.index2 Int32 @extern("index2")
+	var me.index3 Int32 @extern("index3")
+}
+
+enum MeshVertexFlags @extern("b3MeshVertexFlags")
+{
+	flatVertex    @extern("b3_flatVertex")
+	concaveVertex @extern("b3_concaveVertex")
+}
+
+struct MeshNode @extern("b3MeshNode")
+{
+	var me.lowerBound Vec3 @extern("lowerBound")
+	var me.data UInt32 @extern("data")
+	var me.upperBound Vec3 @extern("upperBound")
+	var me.triangleOffset UInt32 @extern("triangleOffset")
+}
+
+struct MeshData @extern("b3MeshData")
+{
+	var me.version UInt64 @extern("version")
+	var me.hash UInt64 @extern("hash")
+	var me.byteCount Int32 @extern("byteCount")
+	var me.bounds AABB @extern("bounds")
+	var me.surfaceArea Float @extern("surfaceArea")
+	var me.treeHeight Int32 @extern("treeHeight")
+	var me.degenerateCount Int32 @extern("degenerateCount")
+	var me.nodeOffset Int32 @extern("nodeOffset")
+	var me.nodeCount Int32 @extern("nodeCount")
+	var me.vertexOffset Int32 @extern("vertexOffset")
+	var me.vertexCount Int32 @extern("vertexCount")
+	var me.triangleOffset Int32 @extern("triangleOffset")
+	var me.triangleCount Int32 @extern("triangleCount")
+	var me.materialOffset Int32 @extern("materialOffset")
+	var me.materialCount Int32 @extern("materialCount")
+	var me.flagsOffset Int32 @extern("flagsOffset")
+	var me.edgeAngleOffset Int32 @extern("edgeAngleOffset")
+	var me.vertexFlagOffset Int32 @extern("vertexFlagOffset")
+	var me.vertexRingOffset Int32 @extern("vertexRingOffset")
+}
+
+struct Mesh @extern("b3Mesh")
+{
+	var me.data MeshData* @extern("data")
+	var me.scale Vec3 @extern("scale")
+}
+
+struct HeightFieldDef @extern("b3HeightFieldDef")
+{
+	var me.heights Float* @extern("heights")
+	var me.materialIndices UInt8* @extern("materialIndices")
+	var me.scale Vec3 @extern("scale")
+	var me.countX Int @extern("countX")
+	var me.countZ Int @extern("countZ")
+	var me.globalMinimumHeight Float @extern("globalMinimumHeight")
+	var me.globalMaximumHeight Float @extern("globalMaximumHeight")
+	var me.clockwiseWinding Bool @extern("clockwiseWinding")
+}
+
+struct HeightFieldData @extern("b3HeightFieldData")
+{
+	var me.version UInt64 @extern("version")
+	var me.hash UInt64 @extern("hash")
+	var me.byteCount Int @extern("byteCount")
+	var me.aabb AABB @extern("aabb")
+	var me.minHeight Float @extern("minHeight")
+	var me.maxHeight Float @extern("maxHeight")
+	var me.heightScale Float @extern("heightScale")
+	var me.scale Vec3 @extern("scale")
+	var me.columnCount Int32 @extern("columnCount")
+	var me.rowCount Int32 @extern("rowCount")
+	var me.heightsOffset Int32 @extern("heightsOffset")
+	var me.materialOffset Int32 @extern("materialOffset")
+	var me.flagsOffset Int32 @extern("flagsOffset")
+	var me.vertexFlagOffset Int32 @extern("vertexFlagOffset")
+	var me.clockwise UInt8 @extern("clockwise")
+}
+
+# ---------------------------------------------------------------------------
+# Compounds
+# ---------------------------------------------------------------------------
+
+struct CompoundCapsuleDef @extern("b3CompoundCapsuleDef")
+{
+	var me.capsule Capsule @extern("capsule")
+	var me.material SurfaceMaterial @extern("material")
+}
+
+struct CompoundHullDef @extern("b3CompoundHullDef")
+{
+	var me.hull HullData* @extern("hull")
+	var me.transform Transform @extern("transform")
+	var me.material SurfaceMaterial @extern("material")
+}
+
+struct CompoundMeshDef @extern("b3CompoundMeshDef")
+{
+	var me.meshData MeshData* @extern("meshData")
+	var me.transform Transform @extern("transform")
+	var me.scale Vec3 @extern("scale")
+	var me.materials SurfaceMaterial* @extern("materials")
+	var me.materialCount Int @extern("materialCount")
+}
+
+struct CompoundSphereDef @extern("b3CompoundSphereDef")
+{
+	var me.sphere Sphere @extern("sphere")
+	var me.material SurfaceMaterial @extern("material")
+}
+
+struct CompoundDef @extern("b3CompoundDef")
+{
+	var me.capsules CompoundCapsuleDef* @extern("capsules")
+	var me.capsuleCount Int @extern("capsuleCount")
+	var me.hulls CompoundHullDef* @extern("hulls")
+	var me.hullCount Int @extern("hullCount")
+	var me.meshes CompoundMeshDef* @extern("meshes")
+	var me.meshCount Int @extern("meshCount")
+	var me.spheres CompoundSphereDef* @extern("spheres")
+	var me.sphereCount Int @extern("sphereCount")
+}
+
+struct CompoundData @extern("b3CompoundData")
+{
+	var me.version UInt64 @extern("version")
+	var me.byteCount Int @extern("byteCount")
+	var me.bounds AABB @extern("bounds")
+	var me.treeHeight Int @extern("treeHeight")
+	var me.nodeOffset Int @extern("nodeOffset")
+	var me.nodeCount Int @extern("nodeCount")
+	var me.materialOffset Int @extern("materialOffset")
+	var me.materialCount Int @extern("materialCount")
+	var me.capsuleOffset Int @extern("capsuleOffset")
+	var me.capsuleCount Int @extern("capsuleCount")
+	var me.hullOffset Int @extern("hullOffset")
+	var me.hullCount Int @extern("hullCount")
+	var me.sharedHullCount Int @extern("sharedHullCount")
+	var me.meshOffset Int @extern("meshOffset")
+	var me.meshCount Int @extern("meshCount")
+	var me.sharedMeshCount Int @extern("sharedMeshCount")
+	var me.sphereOffset Int @extern("sphereOffset")
+	var me.sphereCount Int @extern("sphereCount")
+}
+
+struct CompoundCapsule @extern("b3CompoundCapsule")
+{
+	var me.capsule Capsule @extern("capsule")
+	var me.materialIndex UInt16 @extern("materialIndex")
+	var me.padding UInt16 @extern("padding")
+}
+
+struct CompoundHull @extern("b3CompoundHull")
+{
+	var me.hull HullData* @extern("hull")
+	var me.transform Transform @extern("transform")
+	var me.materialIndex UInt16 @extern("materialIndex")
+	var me.padding UInt16 @extern("padding")
+}
+
+struct CompoundMesh @extern("b3CompoundMesh")
+{
+	var me.meshData MeshData* @extern("meshData")
+	var me.transform Transform @extern("transform")
+	var me.scale Vec3 @extern("scale")
+	var me.materialIndices UInt16* @extern("materialIndices")
+	var me.materialCount Int @extern("materialCount")
+}
+
+struct CompoundSphere @extern("b3CompoundSphere")
+{
+	var me.sphere Sphere @extern("sphere")
+	var me.materialIndex UInt16 @extern("materialIndex")
+	var me.padding UInt16 @extern("padding")
+}
+
+struct ChildShape @extern("b3ChildShape")
+{
+	var me.capsule Capsule @extern("capsule")
+	var me.hull HullData* @extern("hull")
+	var me.mesh Mesh @extern("mesh")
+	var me.sphere Sphere @extern("sphere")
+	var me.transform Transform @extern("transform")
+	var me.materialIndices UInt16* @extern("materialIndices")
+	var me.materialCount Int @extern("materialCount")
+	var me.type ShapeType @extern("type")
+}
+
+# ---------------------------------------------------------------------------
+# Collision manifolds
+# ---------------------------------------------------------------------------
+
+struct ManifoldPoint @extern("b3ManifoldPoint")
+{
+	var me.anchorA Vec3 @extern("anchorA")
+	var me.anchorB Vec3 @extern("anchorB")
+	var me.separation Float @extern("separation")
+	var me.normalImpulse Float @extern("normalImpulse")
+	var me.totalNormalImpulse Float @extern("totalNormalImpulse")
+	var me.normalVelocity Float @extern("normalVelocity")
+	var me.baseSeparation Float @extern("baseSeparation")
+	var me.featureId UInt32 @extern("featureId")
+	var me.triangleIndex Int @extern("triangleIndex")
+	var me.persisted Bool @extern("persisted")
+	var me.triangleFeature UInt8 @extern("triangleFeature")
+	var me.meshFlags UInt8 @extern("meshFlags")
+}
+
+struct Manifold @extern("b3Manifold")
+{
+	# points[B3_MAX_MANIFOLD_POINTS] omitted.
+	var me.normal Vec3 @extern("normal")
+	var me.twistImpulse Float @extern("twistImpulse")
+	var me.frictionImpulse Vec3 @extern("frictionImpulse")
+	var me.rollingImpulse Vec3 @extern("rollingImpulse")
+	var me.pointCount Int @extern("pointCount")
+}
+
+enum SeparatingFeature @extern("b3SeparatingFeature")
+{
+	invalidAxis       @extern("b3_invalidAxis")
+	backsideAxis      @extern("b3_backsideAxis")
+	faceAxisA         @extern("b3_faceAxisA")
+	faceAxisB         @extern("b3_faceAxisB")
+	edgePairAxis      @extern("b3_edgePairAxis")
+	closestPointsAxis @extern("b3_closestPointsAxis")
+	manualFaceAxisA   @extern("b3_manualFaceAxisA")
+	manualFaceAxisB   @extern("b3_manualFaceAxisB")
+	manualEdgePairAxis @extern("b3_manualEdgePairAxis")
+}
+
+enum TriangleFeature @extern("b3TriangleFeature")
+{
+	featureNone         @extern("b3_featureNone")
+	featureTriangleFace @extern("b3_featureTriangleFace")
+	featureHullFace     @extern("b3_featureHullFace")
+	featureEdge1        @extern("b3_featureEdge1")
+	featureEdge2        @extern("b3_featureEdge2")
+	featureEdge3        @extern("b3_featureEdge3")
+	featureVertex1      @extern("b3_featureVertex1")
+	featureVertex2      @extern("b3_featureVertex2")
+	featureVertex3      @extern("b3_featureVertex3")
+}
+
+enum MeshContactFlags @extern("b3MeshContactFlags")
+{
+	meshContactHullFace @extern("b3_meshContactHullFace")
+	meshContactSnapped  @extern("b3_meshContactSnapped")
+	meshContactDeep     @extern("b3_meshContactDeep")
+}
+
+# b3SATCache is an anonymous C struct typedef. Ez emits `struct` for a
+# non-extern struct, so it is modeled as a normal Ez struct and functions
+# that take it use Void* to avoid a C type mismatch.
+struct SATCache
+{
+	var me.separation Float
+	var me.type UInt8
+	var me.indexA UInt8
+	var me.indexB UInt8
+	var me.hit UInt8
+}
+
+struct FeaturePair @extern("b3FeaturePair")
+{
+	var me.owner1 UInt8 @extern("owner1")
+	var me.index1 UInt8 @extern("index1")
+	var me.owner2 UInt8 @extern("owner2")
+	var me.index2 UInt8 @extern("index2")
+}
+
+struct LocalManifoldPoint @extern("b3LocalManifoldPoint")
+{
+	var me.point Vec3 @extern("point")
+	var me.separation Float @extern("separation")
+	var me.pair FeaturePair @extern("pair")
+	var me.triangleIndex Int @extern("triangleIndex")
+	var me.triangleFeature UInt8 @extern("triangleFeature")
+	var me.meshFlags UInt8 @extern("meshFlags")
+}
+
+struct LocalManifold @extern("b3LocalManifold")
+{
+	var me.normal Vec3 @extern("normal")
+	var me.triangleNormal Vec3 @extern("triangleNormal")
+	var me.points LocalManifoldPoint* @extern("points")
+	var me.pointCount Int @extern("pointCount")
+	var me.triangleIndex Int @extern("triangleIndex")
+	var me.feature TriangleFeature @extern("feature")
+}
+
+struct Point2D @extern("b3Point2D")
+{
+	var me.p Vec2 @extern("p")
+	var me.separation Float @extern("separation")
+	var me.originalIndex Int @extern("originalIndex")
+}
+
+enum Hull2DFlags @extern("b3Hull2DFlags")
+{
+	hull2DKeepCollinear @extern("b3_hull2DKeepCollinear")
+	hull2DExactMerge    @extern("b3_hull2DExactMerge")
+	hull2DIndexOrder    @extern("b3_hull2DIndexOrder")
+}
+
+# ---------------------------------------------------------------------------
+# Debug draw
+# ---------------------------------------------------------------------------
+
+# Subset of b3HexColor. Add the remaining named colors as needed.
+enum HexColor @extern("b3HexColor")
+{
+	colorAliceBlue    @extern("b3_colorAliceBlue")
+	colorAqua         @extern("b3_colorAqua")
+	colorBlack        @extern("b3_colorBlack")
+	colorBlue         @extern("b3_colorBlue")
+	colorCyan         @extern("b3_colorCyan")
+	colorDarkGray     @extern("b3_colorDarkGray")
+	colorFuchsia      @extern("b3_colorFuchsia")
+	colorGold         @extern("b3_colorGold")
+	colorGray         @extern("b3_colorGray")
+	colorGreen        @extern("b3_colorGreen")
+	colorLime         @extern("b3_colorLime")
+	colorMagenta      @extern("b3_colorMagenta")
+	colorMaroon       @extern("b3_colorMaroon")
+	colorNavy         @extern("b3_colorNavy")
+	colorOlive        @extern("b3_colorOlive")
+	colorOrange       @extern("b3_colorOrange")
+	colorPink         @extern("b3_colorPink")
+	colorPurple       @extern("b3_colorPurple")
+	colorRed          @extern("b3_colorRed")
+	colorSilver       @extern("b3_colorSilver")
+	colorTeal         @extern("b3_colorTeal")
+	colorWhite        @extern("b3_colorWhite")
+	colorYellow       @extern("b3_colorYellow")
+	colorBox2DRed     @extern("b3_colorBox2DRed")
+	colorBox2DBlue    @extern("b3_colorBox2DBlue")
+	colorBox2DGreen   @extern("b3_colorBox2DGreen")
+	colorBox2DYellow  @extern("b3_colorBox2DYellow")
+}
+
+enum DebugMaterial @extern("b3DebugMaterial")
+{
+	debugMaterialDefault  @extern("b3_debugMaterialDefault")
+	debugMaterialMatte    @extern("b3_debugMaterialMatte")
+	debugMaterialSoft     @extern("b3_debugMaterialSoft")
+	debugMaterialDead     @extern("b3_debugMaterialDead")
+	debugMaterialGlossy   @extern("b3_debugMaterialGlossy")
+	debugMaterialMetallic @extern("b3_debugMaterialMetallic")
+}
+
+struct DebugShape @extern("b3DebugShape")
+{
+	var me.shapeId ShapeId @extern("shapeId")
+	var me.type ShapeType @extern("type")
+	var me.capsule Capsule* @extern("capsule")
+	var me.compound CompoundData* @extern("compound")
+	var me.heightField HeightFieldData* @extern("heightField")
+	var me.hull HullData* @extern("hull")
+	var me.mesh Mesh* @extern("mesh")
+	var me.sphere Sphere* @extern("sphere")
+}
+
+struct DebugDraw @extern("b3DebugDraw")
+{
+	# Function-pointer fields are exposed as raw pointers for now.
+	var me.drawShapeFcn Void* @extern("DrawShapeFcn")
+	var me.drawSegmentFcn Void* @extern("DrawSegmentFcn")
+	var me.drawTransformFcn Void* @extern("DrawTransformFcn")
+	var me.drawPointFcn Void* @extern("DrawPointFcn")
+	var me.drawSphereFcn Void* @extern("DrawSphereFcn")
+	var me.drawCapsuleFcn Void* @extern("DrawCapsuleFcn")
+	var me.drawBoundsFcn Void* @extern("DrawBoundsFcn")
+	var me.drawBoxFcn Void* @extern("DrawBoxFcn")
+	var me.drawStringFcn Void* @extern("DrawStringFcn")
+	var me.drawingBounds AABB @extern("drawingBounds")
+	var me.forceScale Float @extern("forceScale")
+	var me.jointScale Float @extern("jointScale")
+	var me.drawShapes Bool @extern("drawShapes")
+	var me.drawJoints Bool @extern("drawJoints")
+	var me.drawJointExtras Bool @extern("drawJointExtras")
+	var me.drawBounds Bool @extern("drawBounds")
+	var me.drawMass Bool @extern("drawMass")
+	var me.drawSleep Bool @extern("drawSleep")
+	var me.drawBodyNames Bool @extern("drawBodyNames")
+	var me.drawContacts Bool @extern("drawContacts")
+	var me.drawAnchorA Bool @extern("drawAnchorA")
+	var me.drawGraphColors Bool @extern("drawGraphColors")
+	var me.drawContactFeatures Bool @extern("drawContactFeatures")
+	var me.drawContactNormals Bool @extern("drawContactNormals")
+	var me.drawContactForces Bool @extern("drawContactForces")
+	var me.drawIslands Bool @extern("drawIslands")
+	var me.context Void* @extern("context")
+}
+
+func defaultDebugDraw() DebugDraw @extern("b3DefaultDebugDraw")

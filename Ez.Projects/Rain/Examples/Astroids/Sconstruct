@@ -19,8 +19,8 @@ env = Environment(
 )
 
 # Assimp
-assimp_include = Dir('../../../Wrap/Assimp/include').get_abspath()
-assimp_libs = Dir('../../../Wrap/Assimp/libs').get_abspath()
+assimp_include = Dir('../../../libs/Assimp/Library.C/include').get_abspath()
+assimp_libs = Dir('../../../libs/Assimp/Library.C/libs').get_abspath()
 assimp_dll = os.path.join(assimp_libs, 'libassimp-6.dll')
 #assimp_include = ARGUMENTS.get('ASSIMP_INCLUDE', assimp_path)
 env.PrependENVPath('CPATH', os.path.abspath(assimp_include))
