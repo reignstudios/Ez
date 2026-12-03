@@ -21,10 +21,13 @@ func main()
 		context.cleanup()
 		C.Lib.exit(2)
 	}
-	var pipe = RenderPipe(context, true, "Build/Shaders", "ShipPositionColorTransform.vert", "ShipSolidColor.frag", true, 1, 1)
+	var pipe = RenderPipe(context, true, "Build/Shaders", "ShipPositionColorTransform.vert", "ShipSolidColor.frag", true, 1, 2)
+	var normalMap = Program.Texture.uploadDecoded(context.device, Program.Texture.loadImage("Media/Textures/rock_boulder_dry_nor_gl_1k.png"))
+	if normalMap == nil { SDL.log("Could not load rock normal map: %s", SDL.getError()) }
 	var sampler = Program.Texture.createSampler(context.device)
-	if pipe.graphicsPipeline != nil and sampler != nil { preview(context, pipe, mesh, rock, albedo, sampler) }
+	if pipe.graphicsPipeline != nil and sampler != nil and normalMap != nil { preview(context, pipe, mesh, rock, albedo, normalMap, sampler) }
 	if sampler != nil { SDL.releaseGPUSampler(context.device, sampler) }
+	if normalMap != nil { SDL.releaseGPUTexture(context.device, normalMap) }
 	SDL.releaseGPUTexture(context.device, albedo)
 	
 	pipe.cleanup()
@@ -32,7 +35,7 @@ func main()
 	mesh.release()
 	context.cleanup()
 	
-	if pipe.graphicsPipeline == nil or sampler == nil { C.Lib.exit(3) }
+	if pipe.graphicsPipeline == nil or sampler == nil or normalMap == nil { C.Lib.exit(3) }
 }
 
 func loadMesh(context Context, path C.Char*, ref albedo SDL.GPUTexture*, textured Bool) out MeshResource3D
@@ -138,7 +141,7 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 	return take resource
 }
 
-func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D, albedo SDL.GPUTexture*, sampler SDL.GPUSampler*)
+func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D, albedo SDL.GPUTexture*, normalMap SDL.GPUTexture*, sampler SDL.GPUSampler*)
 {
 	var device = context.device
 	var bytes UInt32 = rockCount * C.sizeof(RockInstance)
@@ -165,7 +168,7 @@ func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshRes
 	}
 	var dust = Program.DustField.Dust(context)
 	var smoke = Program.SmokeTrail.Trail(context)
-	if dust.ready() and smoke.ready() { flightLoop(context, pipe, mesh, rock, buffer, transfer, bytes, pipeline, dust, smoke, albedo, sampler) }
+	if dust.ready() and smoke.ready() { flightLoop(context, pipe, mesh, rock, buffer, transfer, bytes, pipeline, dust, smoke, albedo, normalMap, sampler) }
 	smoke.cleanup()
 	dust.cleanup()
 	if pipeline != nil { SDL.releaseGPUComputePipeline(device, pipeline) }
@@ -177,7 +180,7 @@ def computeRockField Bool = true
 def rockCount UInt32 = 2048
 def rockRange Num = 400
 
-func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D, buffer SDL.GPUBuffer*, transfer SDL.GPUTransferBuffer*, bytes UInt32, pipeline SDL.GPUComputePipeline*, dust Program.DustField.Dust, smoke Program.SmokeTrail.Trail, albedo SDL.GPUTexture*, sampler SDL.GPUSampler*)
+func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D, buffer SDL.GPUBuffer*, transfer SDL.GPUTransferBuffer*, bytes UInt32, pipeline SDL.GPUComputePipeline*, dust Program.DustField.Dust, smoke Program.SmokeTrail.Trail, albedo SDL.GPUTexture*, normalMap SDL.GPUTexture*, sampler SDL.GPUSampler*)
 {
 	var projection = Mat4x4.perspective(0.85, 960.0 / 540.0, 0.1, 500.0)
 	var flight = Program.Player.Flight()
@@ -251,6 +254,8 @@ func flightLoop(context Context, pipe RenderPipe, mesh MeshResource3D, rock Mesh
 			binding.texture = albedo
 			binding.sampler = sampler
 			SDL.bindGPUFragmentSamplers(pass.renderPass, 0, binding, 1)
+			binding.texture = normalMap
+			SDL.bindGPUFragmentSamplers(pass.renderPass, 1, binding, 1)
 			SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, buffer, 1)
 			var environment = Program.Environment.FragmentUniforms(flight.camera)
 			SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, environment, C.sizeof(Program.Environment.FragmentUniforms))

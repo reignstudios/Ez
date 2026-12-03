@@ -22,6 +22,13 @@ func loadAlbedo(device SDL.GPUDevice*, scene Assimp.Scene*) SDL.GPUTexture*
 	var stream = fromMemory(image.data, image.width)
 	if stream == nil { return nil }
 	var decoded = decode(stream, true)
+	return uploadDecoded(device, decoded)
+}
+
+func loadImage(path C.Char*) Surface* @extern("IMG_Load")
+
+func uploadDecoded(device SDL.GPUDevice*, decoded Surface*) SDL.GPUTexture*
+{
 	if decoded == nil { return nil }
 	var surface = convert(decoded, rgba32)
 	destroy(decoded)
