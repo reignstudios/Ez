@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 
 public abstract class Operator : Node
 {
@@ -59,10 +59,11 @@ public class UnaryOperator : Operator
 					searchTypeDef = searchTypeDef.getBaseDefine();
 				}
 
-				if (operDefine == null) throw new Compiler.Error($"Failed to find operator function: Define is null - {token.toError()}");
+				if (operDefine == null || operDefine.returnDefine == null) throw new Compiler.Error($"No matching operator with a return value - {token.toError()}");
 
 				this.funcDefine = operDefine;
 				ownModule!.addUsedFuncDefine(this.funcDefine);
+				if (operDefine.ownModule != ownModule) operDefine.isUsedByOtherModules = true;
 			}
 		}
 	}
@@ -205,28 +206,34 @@ public class BinaryOperator : Operator
 		this.nodeA.resolveStatements(ownModule, ownScope, null, caller);
 		this.nodeB.resolveStatements(ownModule, ownScope, null, caller);
 
+		var operatorKind = this.token.kind;
+			switch (operatorKind)
+		{
+			case Token.Kind.PlusEqualOperator: operatorKind = Token.Kind.PlusOperator; break;
+			case Token.Kind.MinusEqualOperator: operatorKind = Token.Kind.MinusOperator; break;
+			case Token.Kind.MultiplyEqualOperator: operatorKind = Token.Kind.MultiplyOperator; break;
+			case Token.Kind.DivideEqualOperator: operatorKind = Token.Kind.DivideOperator; break;
+		}
+		if (operatorKind != this.token.kind && this.token.line >= 0 && isConstTarget(this.nodeA))
+			throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}");
 		var isMathOp = false;
-		switch (this.token.kind)
+		switch (operatorKind)
 		{
 			case Token.Kind.PlusOperator:
 			case Token.Kind.MinusOperator:
 			case Token.Kind.MultiplyOperator:
 			case Token.Kind.DivideOperator:
 
-			//case Token.Kind.PlusEqualOperator:
-			//case Token.Kind.MinusEqualOperator:
-			//case Token.Kind.MultiplyEqualOperator:
-			//case Token.Kind.DivideEqualOperator:
 				isMathOp = true;
 				break;
 		}
 
 		if (isMathOp)
 		{
-			var nodeATypeDef = this.nodeA.getTypeDefine()!.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
+			var nodeATypeDef = this.nodeA.getTypeDefine()?.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
 			if (nodeATypeDef == null) throw new Compiler.Error($"Node A has no type definition - {token.toError()}");
 
-			var nodeBTypeDef = this.nodeB.getTypeDefine()!.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
+			var nodeBTypeDef = this.nodeB.getTypeDefine()?.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
 			if (nodeBTypeDef == null) throw new Compiler.Error($"Node B has no type definition - {token.toError()}");
 
 			if (nodeATypeDef.isNumeric)
@@ -242,15 +249,16 @@ public class BinaryOperator : Operator
 				{
 					if (searchTypeDef.definition is CodeScope nodeAScope)
 					{
-						operDefine = nodeAScope.findOperatorFuncDefine(this.token, nodeATypeDef, nodeBTypeDef);
+						operDefine = nodeAScope.findOperatorFuncDefine(operatorKind, nodeATypeDef, nodeBTypeDef);
 					}
 					searchTypeDef = searchTypeDef.getBaseDefine();
 				}
 
-				if (operDefine == null) throw new Compiler.Error($"Define is null - {token.toError()}");
+				if (operDefine == null || operDefine.returnDefine == null) throw new Compiler.Error($"No matching operator with a return value - {token.toError()}");
 
 				this.funcDefine = operDefine;
 				ownModule!.addUsedFuncDefine(this.funcDefine);
+				if (operDefine.ownModule != ownModule) operDefine.isUsedByOtherModules = true;
 			}
 		}
 		else

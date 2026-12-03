@@ -1134,9 +1134,15 @@ public struct Parser
 		var returnDefine = this.tryParseFuncReturnDefine(ownModule, ownDefine, ownScope, nameToken);
 		if (keyToken.kind == Token.Kind.IterKeyword && (returnDefine == null || nameToken.kind != Token.Kind.LowerCaseWord))
 			throw new Compiler.Error($"`iter` requires a name and a yield type: {keyToken.toError()}");
+		var implicitOperatorReturn = returnDefine == null && meToken != null &&
+			nameToken.kind != Token.Kind.LowerCaseWord && ownDefine is TypeDefine { keyToken.kind: Token.Kind.StructKeyword };
+		if (implicitOperatorReturn)
+			returnDefine = new ReturnDefine(ownModule, ownDefine, ownScope, null, nameToken, new TypeName(ownDefine!.nameToken, null, null));
 		var funcAttrs = this.tryParseAttributes();
 		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, parameters, returnDefine, funcAttrs);
 		var funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);
+		if (implicitOperatorReturn && funcDefinition is CodeScope operatorBody)
+			operatorBody.addNode(new ReturnAction(ownModule, funcDefine, operatorBody, Token.ReturnKeyword, new Name(Token.MeKeyword)));
 		if (keyToken.kind == Token.Kind.IterKeyword && funcDefinition is not CodeScope)
 			throw new Compiler.Error($"`iter` requires a body: {keyToken.toError()}");
 		funcDefine.setDefinition(funcDefinition);
@@ -1542,6 +1548,10 @@ public struct Parser
 				return 1;
 			case Token.Kind.AndKeyword:
 				return 2;
+			case Token.Kind.MultiplyOperator:
+			case Token.Kind.DivideOperator:
+			case Token.Kind.ModuloOperator:
+				return 4;
 			default:
 				return 3;
 		}

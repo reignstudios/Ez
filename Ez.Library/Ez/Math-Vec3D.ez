@@ -11,6 +11,13 @@ struct Vec3D
 		me.z = 0.0
 	}
 	
+	init(n Num)
+	{
+		me.x = n
+		me.y = n
+		me.z = n
+	}
+	
 	init(n Norm3D)
 	{
 		me.x = n.x

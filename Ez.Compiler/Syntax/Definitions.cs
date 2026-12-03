@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 
 using System.Linq;
 
@@ -295,7 +295,7 @@ public class CodeScope : Scope
 		return null;
 	}
 
-	public FuncDefine? findOperatorFuncDefine(Token operToken, TypeDefine typeDefA, TypeDefine typeDefB)
+	public FuncDefine? findOperatorFuncDefine(Token.Kind operatorKind, TypeDefine typeDefA, TypeDefine typeDefB)
 	{
 		// Functions
 		if (this.funcDefines != null)
@@ -303,7 +303,7 @@ public class CodeScope : Scope
 			foreach (var funcDefine in this.funcDefines)
 			{
 				// Skip function if name does not match.
-				if (!funcDefine.nameToken.isText(operToken)) continue;
+				if (funcDefine.nameToken.kind != operatorKind || funcDefine.parameters?.Length != 1) continue;
 
 				// Ensure function and call have matching parameters.
 				if (funcDefine.hasMatchingMeParameters(typeDefA, typeDefB))

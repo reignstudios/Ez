@@ -1,3 +1,5 @@
+use Ez.Math
+
 struct Vec2
 {
 	var me.x Num
@@ -29,6 +31,22 @@ func main()
 	if sum.x != -7.0 { C.Lib.exit(1) }
 	if sum.y != -16.0 { C.Lib.exit(2) }
 	if checkLoop() != 2 { C.Lib.exit(3) }
+	checkVectorOperators()
+}
+
+func checkVectorOperators()
+{
+	var a = Vec3D(2, 3, 4)
+	var b = Vec3D(5, 6, 7)
+	var combined = a * 2.0 + b * Vec3D(3)
+	if combined.x != 19 or combined.y != 24 or combined.z != 29 { C.Lib.exit(4) }
+	if a.x != 2 or b.x != 5 { C.Lib.exit(5) }
+	var increased = a + 1.0
+	a += 1.0
+	if a.x != increased.x or a.y != increased.y or a.z != increased.z { C.Lib.exit(6) }
+	increased = a + b
+	a += b
+	if a.x != increased.x or a.y != increased.y or a.z != increased.z { C.Lib.exit(7) }
 }
 
 func checkLoop() Int

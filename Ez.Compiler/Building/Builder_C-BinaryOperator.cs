@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 
 using System.IO;
 
@@ -43,6 +43,12 @@ public partial class Builder_C
 		}
 		if (oper.funcDefine != null)
 		{
+			if (oper.token.kind is Token.Kind.PlusEqualOperator or Token.Kind.MinusEqualOperator or
+				Token.Kind.MultiplyEqualOperator or Token.Kind.DivideEqualOperator)
+			{
+				this.writeNode(writer, oper.nodeA, context);
+				writer.Write(" = ");
+			}
 			this.writeBinaryOperatorCall(writer, oper, context);
 		}
 		else
