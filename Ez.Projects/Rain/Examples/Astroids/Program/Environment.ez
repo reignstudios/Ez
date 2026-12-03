@@ -1,0 +1,21 @@
+use Ez.Math
+
+struct FragmentUniforms
+{
+	var me.lightPosition Vec4D
+	var me.lightDirection Vec4D
+	var me.lightColorEnabled Vec4D
+	var me.cameraPositionFogDistance Vec4D
+	var me.fogColorFogFalloff Vec4D
+	var me.materialParams Vec4D
+
+	init(camera Vec3D)
+	{
+		me.lightPosition = Vec4D(100, 120, -80, 0)
+		me.lightDirection = Vec4D(-0.8, -1, 0.35, 0)
+		me.lightColorEnabled = Vec4D(1, 0.95, 0.85, 1)
+		me.cameraPositionFogDistance = Vec4D(camera.x, camera.y, camera.z, 200)
+		me.fogColorFogFalloff = Vec4D(0, 0, 0, 200)
+		me.materialParams = Vec4D(1, 0, 0, 0)
+	}
+}

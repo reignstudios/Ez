@@ -115,24 +115,17 @@ object Dust
 		SDL.endGPUComputePass(pass)
 	}
 
-	func me.draw(command SDL.GPUCommandBuffer*, pass SDL.GPURenderPass*, projection Mat4x4, right Vec3D, up Vec3D, fog Vec4D)
+	func me.draw(command SDL.GPUCommandBuffer*, pass SDL.GPURenderPass*, projection Mat4x4, right Vec3D, up Vec3D, environment Environment.FragmentUniforms)
 	{
 		var vertex DustVertexUniforms
 		vertex.projection = projection
 		vertex.right = Vec4D(right.x, right.y, right.z, 0)
 		vertex.up = Vec4D(up.x, up.y, up.z, 0)
-		var fragment DustFragmentUniforms
-		fragment.lightPosition = Vec4D(0, 0, 0, 0)
-		fragment.lightDirection = Vec4D(0, 0, 0, 0)
-		fragment.lightColor = Vec4D(0, 0, 0, 0)
-		fragment.fog = fog
-		fragment.fogColor = Vec4D(0, 0, 0, fog.w)
-		fragment.material = Vec4D(0, 0, 0, 0)
 		SDL.bindGPUGraphicsPipeline(pass, me.graphics)
 		var particles = me.particles
 		SDL.bindGPUVertexStorageBuffers(pass, 0, particles, 1)
 		SDL.pushGPUVertexUniformData(command, 0, vertex, C.sizeof(DustVertexUniforms))
-		SDL.pushGPUFragmentUniformData(command, 0, fragment, C.sizeof(DustFragmentUniforms))
+		SDL.pushGPUFragmentUniformData(command, 0, environment, C.sizeof(Environment.FragmentUniforms))
 		SDL.drawGPUPrimitives(pass, 6, particleCount, 0, 0)
 	}
 }
@@ -152,16 +145,6 @@ struct DustVertexUniforms
 	var me.projection Mat4x4
 	var me.right Vec4D
 	var me.up Vec4D
-}
-
-struct DustFragmentUniforms
-{
-	var me.lightPosition Vec4D
-	var me.lightDirection Vec4D
-	var me.lightColor Vec4D
-	var me.fog Vec4D
-	var me.fogColor Vec4D
-	var me.material Vec4D
 }
 
 func createGraphics(context Context) SDL.GPUGraphicsPipeline*
