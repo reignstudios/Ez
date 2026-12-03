@@ -98,7 +98,13 @@ struct Mat4x4
 			position.y - target.y,
 			position.z - target.z
 		)
-		var vecB = up.cross(vecA)
+		var right = up.cross(vecA)
+		if right.dot() < 0.000001 {
+			var fallback = Norm3D.up()
+			if C.Math.fabsf(vecA.y) > 0.9 { fallback = Norm3D.right() }
+			right = fallback.cross(vecA)
+		}
+		var vecB = right.normalize()
 		var vecC = vecA.cross(vecB)
 		
 		return Mat4x4(

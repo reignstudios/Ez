@@ -63,4 +63,9 @@ func main()
 	var zeroNorm = Norm3D(Vec3D(0, 0, 0))
 	var zeroNormal = Normal3D(0, 0, 0)
 	if zeroNorm.z != 1 or zeroNormal.z != 1 { C.Lib.exit(23) }
+	var view = Mat4x4.lookAt(Vec3D(0, 3, 4), Vec3D(0, 0, 0), Norm3D.up())
+	if C.Math.fabsf(view.x.x - 1) > 0.00001 { C.Lib.exit(24) }
+	if C.Math.fabsf(view.y.y * view.y.y + view.z.y * view.z.y - 1) > 0.00001 { C.Lib.exit(25) }
+	var verticalView = Mat4x4.lookAt(Vec3D(0, 5, 0), Vec3D(0, 0, 0), Norm3D.up())
+	if C.Math.fabsf(verticalView.x.y - 1) > 0.00001 { C.Lib.exit(26) }
 }
