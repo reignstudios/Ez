@@ -5,7 +5,7 @@ use Program
 func main()
 {
 	var context = Context("Astroids - Ship Preview")
-	if !context.setup(960, 540, 0) { C.Lib.exit(1) }
+	if !context.setup(1280, 720, 0) { C.Lib.exit(1) }
 	
 	var mesh MeshResource3D = loadShip(context)
 	if mesh == nil {
@@ -104,7 +104,7 @@ func preview(context Context, pipe RenderPipe, mesh MeshResource3D)
 			if event.type == SDL.EventType.quit { return }
 		}
 		var now = SDL.getTicks()
-		flight.update(C.Math.fminf((now - previous) / 1000.0, 0.05))
+		Program.Player.updateFlight(flight, C.Math.fminf((now - previous) / 1000.0, 0.05))
 		previous = now
 		var view = Mat4x4.lookAt(flight.camera, flight.position, Norm3D(flight.basis.y))
 		var model = Mat4x4(flight.position, flight.basis)
@@ -116,16 +116,31 @@ func preview(context Context, pipe RenderPipe, mesh MeshResource3D)
 		
 		if step.swapchainTexture != nil {
 			step.begin(pipe, true, true)
-			SDL.pushGPUVertexUniformData(step.commandBuffer, 0, transform, C.sizeof(Mat4x4))
 			var pass = RenderPass(pipe, step)
-			var vertexBinding = SDL.GPUBufferBinding(mesh.vertexBuffer, 0)
-			var indexBinding = SDL.GPUBufferBinding(mesh.indexBuffer, 0)
-			SDL.bindGPUVertexBuffers(pass.renderPass, 0, vertexBinding, 1)
-			SDL.bindGPUIndexBuffer(pass.renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
-			SDL.drawGPUIndexedPrimitives(pass.renderPass, mesh.indexCount, 1, 0, 0, 0)
+			drawMesh(step, pass, mesh, transform)
+			# Fixed reference points until the asteroid field is rendered.
+			var i Int = 0
+			for i < 12 {
+				var x Num = -5
+				if i % 2 == 0 { x = 5 }
+				var markerModel = Mat4x4(Vec3D(x, -1, i * 4), Basis3D(), 0.4)
+				var markerTransform = viewProjection.transform(markerModel)
+				drawMesh(step, pass, mesh, markerTransform)
+				i = i + 1
+			}
 			pass.end()
 		}
 		
 		step.submit()
 	}
+}
+
+func drawMesh(step RenderStep, pass RenderPass, mesh MeshResource3D, transform Mat4x4)
+{
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, transform, C.sizeof(Mat4x4))
+	var vertexBinding = SDL.GPUBufferBinding(mesh.vertexBuffer, 0)
+	var indexBinding = SDL.GPUBufferBinding(mesh.indexBuffer, 0)
+	SDL.bindGPUVertexBuffers(pass.renderPass, 0, vertexBinding, 1)
+	SDL.bindGPUIndexBuffer(pass.renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+	SDL.drawGPUIndexedPrimitives(pass.renderPass, mesh.indexCount, 1, 0, 0, 0)
 }
