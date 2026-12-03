@@ -7,10 +7,16 @@ object RenderPipe
 	init(context Context, useDepth Bool, path C.Char*, vertName C.Char*, fragName C.Char*)
 	{
 		me.context = context
+		me.depthTexture = nil
+		me.graphicsPipeline = nil
 		
 		var meshShader = MeshShader(context.device, path, vertName, fragName)
 		var vertShader = meshShader.vertexShader.gpuShader
 		var fragShader = meshShader.fragmentShader.gpuShader
+		if vertShader == nil or fragShader == nil {
+			meshShader.release(context.device)
+			return
+		}
 		
 		var targetFormat = SDL.GPUTextureFormat.invalid
 		if useDepth {
@@ -71,7 +77,7 @@ object RenderPipe
 		}
 		
 		var device = me.context.device
-		SDL.releaseGPUGraphicsPipeline(device, me.graphicsPipeline)
+		if me.graphicsPipeline != nil { SDL.releaseGPUGraphicsPipeline(device, me.graphicsPipeline) }
 		if me.depthTexture != nil { SDL.releaseGPUTexture(device, me.depthTexture) }
 	}
 }

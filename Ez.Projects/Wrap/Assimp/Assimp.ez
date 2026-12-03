@@ -11,8 +11,16 @@ struct Scene @extern("struct aiScene")
 struct Mesh @extern("struct aiMesh")
 {
 	var me.vertexCount UInt32 @extern("mNumVertices")
+	var me.vertices Vector3* @extern("mVertices")
 	var me.faceCount UInt32 @extern("mNumFaces")
 	var me.faces Face* @extern("mFaces")
+}
+
+struct Vector3 @extern("struct aiVector3D")
+{
+	var me.x C.Float @extern("x")
+	var me.y C.Float @extern("y")
+	var me.z C.Float @extern("z")
 }
 
 struct Face @extern("struct aiFace")

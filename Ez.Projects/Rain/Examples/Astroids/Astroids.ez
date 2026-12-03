@@ -20,32 +20,121 @@ struct PlayerInput
 
 func main()
 {
-	var scene = Assimp.importFile("Media/Models/PlayerShip_001.glb", Assimp.triangulate)
-	if scene == nil
-	{
-		C.IO.puts(Assimp.getErrorString())
-		C.Lib.exit(1)
-	}
-	if scene.meshCount == 0
-	{
-		IO.print("Imported ship has no meshes")
-		Assimp.releaseImport(scene)
+	var context = Context("Astroids - Ship Preview")
+	if !context.setup(960, 540, 0, SDL.gpu_shaderformat_spirv) { C.Lib.exit(1) }
+	
+	var mesh MeshResource3D = loadShip(context)
+	if mesh == nil {
+		context.cleanup()
 		C.Lib.exit(2)
 	}
-	var mesh Assimp.Mesh* = scene.meshes[0]
-	if mesh.vertexCount == 0 or mesh.faceCount == 0
-	{
-		IO.print("Imported ship mesh has no vertices or faces")
-		Assimp.releaseImport(scene)
-		C.Lib.exit(3)
+	
+	var pipe = RenderPipe(context, true, "Build/Shaders", "Preview.vert", "Preview.frag")
+	if pipe.graphicsPipeline != nil { preview(context, pipe, mesh) }
+	
+	pipe.cleanup()
+	mesh.release()
+	context.cleanup()
+	
+	if pipe.graphicsPipeline == nil { C.Lib.exit(3) }
+}
+
+func loadShip(context Context) MeshResource3D
+{
+	var scene = Assimp.importFile("Media/Models/PlayerShip_001.glb", Assimp.triangulate)
+	if scene == nil {
+		C.IO.puts(Assimp.getErrorString())
+		return nil
 	}
-	var face = mesh.faces[0]
-	if face.indexCount != 3 or face.indices[0] >= mesh.vertexCount
-	{
-		IO.print("Imported ship mesh has an invalid first triangle")
-		Assimp.releaseImport(scene)
-		C.Lib.exit(4)
+	
+	var resource MeshResource3D
+	if scene.meshCount > 0 {
+		var mesh Assimp.Mesh* = scene.meshes[0]
+		resource = uploadShip(context, mesh)
 	}
+	
 	Assimp.releaseImport(scene)
-	IO.print("Assimp imported and validated PlayerShip_001.glb")
+	
+	if resource == nil { IO.print("Could not upload ship mesh") }
+	return resource
+}
+
+func uploadShip(context Context, mesh Assimp.Mesh*) MeshResource3D
+{
+	if mesh.vertexCount == 0 or
+		mesh.vertexCount > 65536 or
+		mesh.faceCount == 0 or
+		mesh.faceCount > 1000000 {
+		return nil
+	}
+	
+	var i UInt32 = 0
+	for i < mesh.faceCount {
+		var face Assimp.Face* = mesh.faces[i]
+		if face.indexCount != 3 { return nil }
+		if face.indices[0] >= mesh.vertexCount or face.indices[1] >= mesh.vertexCount or face.indices[2] >= mesh.vertexCount { return nil }
+		i = i + 1
+	}
+	
+	var vertices MeshVertex3D[] = SDL.malloc(mesh.vertexCount * C.sizeof(MeshVertex3D))
+	var indices UInt16[] = SDL.malloc(mesh.faceCount * 3 * C.sizeof(UInt16))
+	var resource MeshResource3D
+	
+	if vertices != nil and indices != nil {
+		i = 0
+		for i < mesh.vertexCount {
+			var vertex Assimp.Vector3* = mesh.vertices[i]
+			vertices[i] = MeshVertex3D(vertex.x, vertex.y, vertex.z, 110, 190, 255)
+			i = i + 1
+		}
+		i = 0
+		for i < mesh.faceCount {
+			var face Assimp.Face* = mesh.faces[i]
+			indices[i * 3] = face.indices[0]
+			indices[i * 3 + 1] = face.indices[1]
+			indices[i * 3 + 2] = face.indices[2]
+			i = i + 1
+		}
+		resource = MeshResource3D(context, vertices, mesh.vertexCount, indices, mesh.faceCount * 3)
+	}
+	
+	SDL.free(vertices)
+	SDL.free(indices)
+	
+	if resource != nil and resource.indexCount == 0 {
+		resource.release()
+		return nil
+	}
+	
+	return resource
+}
+
+func preview(context Context, pipe RenderPipe, mesh MeshResource3D)
+{
+	var projection = Mat4x4.perspective(0.85, 960.0 / 540.0, 0.1, 100.0)
+	var view = Mat4x4.lookAt(Vec3D(4, 5, 8), Vec3D(0, 0, 0), Norm3D(0, 1, 0))
+	var transform = projection.transform(view)
+	for {
+		var event SDL.Event
+		for SDL.pollEvent(event) {
+			if event.type == SDL.EventType.quit { return }
+		}
+		
+		var step = RenderStep(context)
+		if step.commandBuffer == nil { return }
+		
+		if step.swapchainTexture != nil {
+			step.begin(pipe, true, true)
+			SDL.pushGPUVertexUniformData(step.commandBuffer, 0, transform, C.sizeof(Mat4x4))
+			var pass = RenderPass(pipe, step)
+			var vertexBinding = SDL.GPUBufferBinding(mesh.vertexBuffer, 0)
+			var indexBinding = SDL.GPUBufferBinding(mesh.indexBuffer, 0)
+			SDL.bindGPUVertexBuffers(pass.renderPass, 0, vertexBinding, 1)
+			SDL.bindGPUIndexBuffer(pass.renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+			SDL.drawGPUIndexedPrimitives(pass.renderPass, mesh.indexCount, 1, 0, 0, 0)
+			pass.end()
+		}
+		
+		step.submit()
+	}
 }

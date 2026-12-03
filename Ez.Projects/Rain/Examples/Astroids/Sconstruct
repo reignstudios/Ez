@@ -22,8 +22,9 @@ env['GLSLANG'] = ARGUMENTS.get(
 shaders = []
 for stage in ('vert', 'frag', 'comp'):
     for source in Glob(f'Program/Shaders/*.{stage}'):
+        output_dir = 'Build/Shaders/SPIRV' if source.name.startswith('Preview.') else 'Build/Shaders'
         shaders.extend(env.Command(
-            f'Build/Shaders/{source.name}.spv', source,
+            f'{output_dir}/{source.name}.spv', source,
             '"$GLSLANG" -V "$SOURCE" -o "$TARGET"'))
 
 program = env.Command('Build/Astroids.exe', 'Astroids.ez', build_program)

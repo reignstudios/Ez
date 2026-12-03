@@ -20,6 +20,12 @@ object Context
 	
 	func me.setup(w Int, h Int, flags SDL.WindowFlags) Bool
 	{
+		var formats = SDL.gpu_shaderformat_spirv | SDL.gpu_shaderformat_dxil | SDL.gpu_shaderformat_msl
+		return me.setup(w, h, flags, formats)
+	}
+
+	func me.setup(w Int, h Int, flags SDL.WindowFlags, formats SDL.GPUShaderFormat) Bool
+	{
 		if SDL.initialize(SDL.init_video) == false {
 			SDL.log("Failed to initialize SDL: %s", SDL.getError())
 			return false
@@ -31,8 +37,7 @@ object Context
 			return false
 		}
 		
-		var gpuFormat = SDL.gpu_shaderformat_spirv | SDL.gpu_shaderformat_dxil | SDL.gpu_shaderformat_msl
-		me.device = SDL.createGPUDevice(gpuFormat, true, nil)
+		me.device = SDL.createGPUDevice(formats, true, nil)
 		if me.device == nil {
 			SDL.log("GPUCreateDevice failed: %s", SDL.getError())
 			return false

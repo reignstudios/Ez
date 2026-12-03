@@ -13,6 +13,7 @@ piece Shader
 		gpuShaderInfo ShaderInfo
 	) {
 		me.fileName = fileName
+		me.gpuShader = nil
 		me.gpuShaderInfo = gpuShaderInfo
 
 		## Auto-detect the shader stage from the file name for convenience.
@@ -29,6 +30,7 @@ piece Shader
 		var entrypoint C.Char*
 		#var fullPath[256] C.Char
 		var fullPath C.Char* = SDL.malloc(256)
+		if fullPath == nil { return }
 		
 		if backendFormats & SDL.gpu_shaderformat_spirv {
 			format = SDL.gpu_shaderformat_spirv
@@ -47,13 +49,16 @@ piece Shader
 		}
 		else {
 			SDL.log("Unrecognized backend shader format!")
+			SDL.free(fullPath)
 			return
 		}
 		
 		var codeSize C.Size
 		var code = SDL.loadFile(fullPath, codeSize)
 		if code == nil {
-			SDL.log("Failed to load shader from disk! %s", fullPath)
+			SDL.log("Failed to load shader from disk!")
+			C.IO.puts(fullPath)
+			SDL.free(fullPath)
 			return
 		}
 		
@@ -67,10 +72,12 @@ piece Shader
 		shaderInfo.num_uniform_buffers = me.gpuShaderInfo.uniformBufferCount
 		shaderInfo.num_storage_buffers = me.gpuShaderInfo.storageBufferCount
 		shaderInfo.num_storage_textures = me.gpuShaderInfo.storageTextureCount
+		shaderInfo.props = 0
 		
 		me.gpuShader = SDL.createGPUShader(device, shaderInfo)
 		if me.gpuShader == nil {
 			SDL.log("Failed to create Shader")
+			SDL.free(fullPath)
 			SDL.free(code)
 			return
 		}
@@ -81,7 +88,7 @@ piece Shader
 	
 	func me.release(device SDL.GPUDevice*)
 	{
-		SDL.releaseGPUShader(device, me.gpuShader)
+		if me.gpuShader != nil { SDL.releaseGPUShader(device, me.gpuShader) }
 	}
 }
 

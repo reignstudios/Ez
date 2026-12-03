@@ -33,6 +33,56 @@ object MeshResource3D
 	var me.vertexBuffer SDL.GPUBuffer*
 	var me.indexBuffer SDL.GPUBuffer*
 	var me.indexCount UInt32
+
+	init(context Context, vertices MeshVertex3D[], vertexCount UInt32, indices UInt16[], indexCount UInt32)
+	{
+		me.context = context
+		
+		var device = context.device
+		var vertexSize UInt32 = vertexCount * C.sizeof(MeshVertex3D)
+		var indexSize UInt32 = indexCount * C.sizeof(UInt16)
+		var transferInfo = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, vertexSize + indexSize)
+		var transfer = SDL.createGPUTransferBuffer(device, transferInfo)
+		if transfer == nil { return }
+		
+		var data Byte* = SDL.mapGPUTransferBuffer(device, transfer, false)
+		if data == nil {
+			SDL.releaseGPUTransferBuffer(device, transfer)
+			return
+		}
+		
+		C.String.memcpy(data, vertices, vertexSize)
+		C.String.memcpy(data[vertexSize], indices, indexSize)
+		
+		SDL.unmapGPUTransferBuffer(device, transfer)
+		
+		var vertexInfo = SDL.GPUBufferCreateInfo(SDL.gpu_bufferusage_vertex, vertexSize)
+		var indexInfo = SDL.GPUBufferCreateInfo(SDL.gpu_bufferusage_index, indexSize)
+		me.vertexBuffer = SDL.createGPUBuffer(device, vertexInfo)
+		me.indexBuffer = SDL.createGPUBuffer(device, indexInfo)
+		
+		if me.vertexBuffer != nil and me.indexBuffer != nil {
+			var command = SDL.acquireGPUCommandBuffer(device)
+			if command != nil {
+				var pass = SDL.beginGPUCopyPass(command)
+				
+				var vertexLocation = SDL.GPUTransferBufferLocation(transfer, 0)
+				var indexLocation = SDL.GPUTransferBufferLocation(transfer, vertexSize)
+				var vertexRegion = SDL.GPUBufferRegion(me.vertexBuffer, 0, vertexSize)
+				var indexRegion = SDL.GPUBufferRegion(me.indexBuffer, 0, indexSize)
+				
+				SDL.uploadToGPUBuffer(pass, vertexLocation, vertexRegion, false)
+				SDL.uploadToGPUBuffer(pass, indexLocation, indexRegion, false)
+				SDL.endGPUCopyPass(pass)
+				
+				if SDL.submitGPUCommandBuffer(command) {
+					me.indexCount = indexCount
+				}
+			}
+		}
+		
+		SDL.releaseGPUTransferBuffer(device, transfer)
+	}
 	
 	init(context Context, preset MeshPreset3D)
 	{
@@ -76,8 +126,8 @@ object MeshResource3D
 		}
 		
 		var device = me.context.device
-		SDL.releaseGPUBuffer(device, me.vertexBuffer)
-		SDL.releaseGPUBuffer(device, me.indexBuffer)
+		if me.vertexBuffer != nil { SDL.releaseGPUBuffer(device, me.vertexBuffer) }
+		if me.indexBuffer != nil { SDL.releaseGPUBuffer(device, me.indexBuffer) }
 	}
 }
 
