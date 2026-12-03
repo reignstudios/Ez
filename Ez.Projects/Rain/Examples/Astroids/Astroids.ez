@@ -135,6 +135,8 @@ func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshRes
 		if step.swapchainTexture != nil {
 			step.begin(pipe, true, true)
 			var pass = RenderPass(pipe, step)
+			var fog = Vec4D(flight.camera.x, flight.camera.y, flight.camera.z, 40)
+			SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, fog, C.sizeof(Vec4D))
 			drawMesh(step, pass, mesh, transform, model, Vec4D(0.43, 0.75, 1, 1))
 			# Drift around fixed centers so rocks stay near the flight lane.
 			var i Int = 0
