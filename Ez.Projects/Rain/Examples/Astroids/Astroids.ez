@@ -4,46 +4,56 @@ use Program
 
 func main()
 {
-	var context = Context("Astroids - Ship Preview")
+	var context = Context("Astroids - Flight Preview")
 	if !context.setup(1280, 720, 0) { C.Lib.exit(1) }
 	
-	var mesh MeshResource3D = loadShip(context)
+	var mesh = loadMesh(context, "Media/Models/PlayerShip_001.glb", 110, 190, 255)
 	if mesh == nil {
 		context.cleanup()
 		C.Lib.exit(2)
 	}
 	
+	var rock = loadMesh(context, "Media/Models/Astroid_001.glb", 180, 155, 130)
+	if rock == nil {
+		mesh.release()
+		context.cleanup()
+		C.Lib.exit(2)
+	}
 	var pipe = RenderPipe(context, true, "Build/Shaders", "ShipPositionColorTransform.vert", "ShipSolidColor.frag")
-	if pipe.graphicsPipeline != nil { preview(context, pipe, mesh) }
+	if pipe.graphicsPipeline != nil { preview(context, pipe, mesh, rock) }
 	
 	pipe.cleanup()
+	rock.release()
 	mesh.release()
 	context.cleanup()
 	
 	if pipe.graphicsPipeline == nil { C.Lib.exit(3) }
 }
 
-func loadShip(context Context) MeshResource3D
+func loadMesh(context Context, path C.Char*, red UInt8, green UInt8, blue UInt8) out MeshResource3D
 {
-	var scene = Assimp.importFile("Media/Models/PlayerShip_001.glb", Assimp.triangulate)
+	var scene = Assimp.importFile(path, Assimp.triangulate)
 	if scene == nil {
 		C.IO.puts(Assimp.getErrorString())
 		return nil
 	}
 	
-	var resource MeshResource3D
+	out resource MeshResource3D
 	if scene.meshCount > 0 {
 		var mesh Assimp.Mesh* = scene.meshes[0]
-		resource = uploadShip(context, mesh)
+		resource = uploadMesh(context, mesh, red, green, blue)
 	}
 	
 	Assimp.releaseImport(scene)
 	
-	if resource == nil { IO.print("Could not upload ship mesh") }
-	return resource
+	if resource == nil {
+		IO.print("Could not upload mesh:")
+		C.IO.puts(path)
+	}
+	return take resource
 }
 
-func uploadShip(context Context, mesh Assimp.Mesh*) MeshResource3D
+func uploadMesh(context Context, mesh Assimp.Mesh*, red UInt8, green UInt8, blue UInt8) out MeshResource3D
 {
 	if mesh.vertexCount == 0 or
 		mesh.vertexCount > 65536 or
@@ -62,13 +72,13 @@ func uploadShip(context Context, mesh Assimp.Mesh*) MeshResource3D
 	
 	var vertices MeshVertex3D[] = SDL.malloc(mesh.vertexCount * C.sizeof(MeshVertex3D))
 	var indices UInt16[] = SDL.malloc(mesh.faceCount * 3 * C.sizeof(UInt16))
-	var resource MeshResource3D
+	out resource MeshResource3D
 	
 	if vertices != nil and indices != nil {
 		i = 0
 		for i < mesh.vertexCount {
 			var vertex Assimp.Vector3* = mesh.vertices[i]
-			vertices[i] = MeshVertex3D(vertex.x, vertex.y, vertex.z, 110, 190, 255)
+			vertices[i] = MeshVertex3D(vertex.x, vertex.y, vertex.z, red, green, blue)
 			i = i + 1
 		}
 		i = 0
@@ -87,13 +97,14 @@ func uploadShip(context Context, mesh Assimp.Mesh*) MeshResource3D
 	
 	if resource != nil and resource.indexCount == 0 {
 		resource.release()
+		free resource
 		return nil
 	}
 	
-	return resource
+	return take resource
 }
 
-func preview(context Context, pipe RenderPipe, mesh MeshResource3D)
+func preview(context Context, pipe RenderPipe, mesh MeshResource3D, rock MeshResource3D)
 {
 	var projection = Mat4x4.perspective(0.85, 960.0 / 540.0, 0.1, 100.0)
 	var flight = Program.Player.Flight()
@@ -118,14 +129,18 @@ func preview(context Context, pipe RenderPipe, mesh MeshResource3D)
 			step.begin(pipe, true, true)
 			var pass = RenderPass(pipe, step)
 			drawMesh(step, pass, mesh, transform)
-			# Fixed reference points until the asteroid field is rendered.
+			# Scatter fixed rocks at different depths, keeping the launch lane clear.
 			var i Int = 0
-			for i < 12 {
-				var x Num = -5
-				if i % 2 == 0 { x = 5 }
-				var markerModel = Mat4x4(Vec3D(x, -1, i * 4), Basis3D(), 0.4)
-				var markerTransform = viewProjection.transform(markerModel)
-				drawMesh(step, pass, mesh, markerTransform)
+			for i < 48 {
+				var x Num = 4 + (i * 13) % 24
+				if i % 2 == 0 { x = -x }
+				var y Num = (i * 7) % 17 - 8
+				var z Num = 5 + (i * 19) % 78
+				var scale Num = 0.7 + (i % 7) * 0.3
+				var orientation = Quat(Norm3D(1, 2, 3), i * 1.7)
+				var rockModel = Mat4x4(Vec3D(x, y, z), Basis3D(orientation), scale)
+				var rockTransform = viewProjection.transform(rockModel)
+				drawMesh(step, pass, rock, rockTransform)
 				i = i + 1
 			}
 			pass.end()
