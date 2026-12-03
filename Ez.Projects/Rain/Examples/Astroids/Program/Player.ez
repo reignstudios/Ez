@@ -24,6 +24,10 @@ struct Flight
 	}
 }
 
+def cameraHeight = 1.5
+def cameraDistance = 6.0
+def cameraStiffness = 8.0
+
 func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 {
 	var keys const SDL.KeyState* = SDL.getKeyboardState(nil)
@@ -66,17 +70,17 @@ func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 		flight.firing = flight.firing or SDL.getGamepadButton(gamepad, SDL.GamepadButton.south)
 	}
 	
-	var acceleration Num = 12 * dt
+	var acceleration Num = 6.0 * dt
 	if turn.dot() > 1 { acceleration = acceleration / C.Math.sqrtf(turn.dot()) }
 	
-	var angularDecay = C.Math.expf(-2 * dt)
+	var angularDecay = C.Math.expf(-4.0 * dt)
 	flight.turnRate = Vec3D(
 		flight.turnRate.x * angularDecay + turn.x * acceleration,
 		flight.turnRate.y * angularDecay + turn.y * acceleration,
 		flight.turnRate.z * angularDecay + turn.z * acceleration
 	)
 
-	var thrust Num = 24 * dt * flight.throttle
+	var thrust Num = 18 * dt * flight.throttle
 	if flight.boosting { thrust = 48 * dt }
 	
 	var linearDecay = C.Math.expf(-0.2 * dt)
@@ -105,11 +109,11 @@ func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 	)
 	
 	var target = Vec3D(
-		flight.position.x - 8 * flight.basis.z.x + 4 * flight.basis.y.x,
-		flight.position.y - 8 * flight.basis.z.y + 4 * flight.basis.y.y,
-		flight.position.z - 8 * flight.basis.z.z + 4 * flight.basis.y.z
+		flight.position.x - cameraDistance * flight.basis.z.x + cameraHeight * flight.basis.y.x,
+		flight.position.y - cameraDistance * flight.basis.z.y + cameraHeight * flight.basis.y.y,
+		flight.position.z - cameraDistance * flight.basis.z.z + cameraHeight * flight.basis.y.z
 	)
-	flight.camera = flight.camera.lerp(target, C.Math.fminf(3 * dt, 1))
+	flight.camera = flight.camera.lerp(target, C.Math.fminf(cameraStiffness * dt, 1))
 }
 
 # --- Input --- #

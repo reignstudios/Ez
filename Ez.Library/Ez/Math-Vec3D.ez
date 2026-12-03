@@ -4,6 +4,29 @@ struct Vec3D
 	var me.y Num
 	var me.z Num
 	
+	init()
+	{
+		me.x = 0.0
+		me.y = 0.0
+		me.z = 0.0
+	}
+	
+	init(n Norm3D)
+	{
+		me.x = n.x
+		me.y = n.y
+		me.z = n.z
+	}
+	
+	init(x Num, y Num, z Num)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+	}
+	
+	# ---
+	
 	#def zero  = Vec3D( 0.0, 0.0, 0.0)
 	#def neg   = Vec3D(-1.0,-1.0,-1.0)
 	#def one   = Vec3D( 1.0, 1.0, 1.0)
@@ -27,26 +50,33 @@ struct Vec3D
 	func front() Vec3D { return Vec3D( 0, 0, 1) }
 	func back()  Vec3D { return Vec3D( 0, 0,-1) }
 	
-	init()
-	{
-		me.x = 0.0
-		me.y = 0.0
-		me.z = 0.0
-	}
+	# ---
 	
-	init(n Norm3D)
-	{
-		me.x = n.x
-		me.y = n.y
-		me.z = n.z
-	}
+	func me.xx() Vec2D { return Vec2D(me.x, me.x) }
+	func me.xy() Vec2D { return Vec2D(me.x, me.y) }
+	func me.xz() Vec2D { return Vec2D(me.x, me.z) }
 	
-	init(x Num, y Num, z Num)
-	{
-		me.x = x
-		me.y = y
-		me.z = z
-	}
+	func me.yx() Vec2D { return Vec2D(me.y, me.x) }
+	func me.yy() Vec2D { return Vec2D(me.y, me.y) }
+	func me.yz() Vec2D { return Vec2D(me.y, me.z) }
+	
+	func me.zx() Vec2D { return Vec2D(me.z, me.x) }
+	func me.zy() Vec2D { return Vec2D(me.z, me.y) }
+	func me.zz() Vec2D { return Vec2D(me.z, me.z) }
+	
+	# ---
+	
+	func me + (n Num) { me.x = me.x + n  me.y = me.y + n  me.z = me.z + n }
+	func me - (n Num) { me.x = me.x - n  me.y = me.y - n  me.z = me.z - n }
+	func me * (n Num) { me.x = me.x * n  me.y = me.y * n  me.z = me.z * n }
+	func me / (n Num) { me.x = me.x / n  me.y = me.y / n  me.z = me.z / n }
+	#func me % (n Num) { me.x = me.x % n  me.y = me.y % n  me.z = me.z % n }
+	
+	func me + (v Vec3D) { me.x = me.x + v.x  me.y = me.y + v.y  me.z = me.z + v.z }
+	func me - (v Vec3D) { me.x = me.x - v.x  me.y = me.y - v.y  me.z = me.z - v.z }
+	func me * (v Vec3D) { me.x = me.x * v.x  me.y = me.y * v.y  me.z = me.z * v.z }
+	func me / (v Vec3D) { me.x = me.x / v.x  me.y = me.y / v.y  me.z = me.z / v.z }
+	#func me % (v Vec3D) { me.x = me.x % v.x  me.y = me.y % v.y  me.z = me.z % v.z }
 	
 	# ---
 	
