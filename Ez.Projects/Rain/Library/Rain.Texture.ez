@@ -8,26 +8,10 @@ struct Surface @extern("SDL_Surface")
 	var me.pixels C.Void* @extern("pixels")
 }
 
-func fromMemory(data C.Void*, size C.Size) C.Void* @extern("SDL_IOFromConstMem")
-func decode(stream C.Void*, close Bool) Surface* @extern("IMG_Load_IO")
-func convert(surface Surface*, format UInt32) Surface* @extern("SDL_ConvertSurface")
-func destroy(surface Surface*) @extern("SDL_DestroySurface")
-
 def rgba32 UInt32 @extern("SDL_PIXELFORMAT_RGBA32")
 
-func loadAlbedo(device SDL.GPUDevice*, scene Assimp.Scene*) SDL.GPUTexture*
-{
-	if scene.textureCount == 0 { return nil }
-	
-	var image Assimp.EmbeddedTexture* = scene.textures[0]
-	if image == nil or image.height != 0 or image.width == 0 { return nil }
-	
-	var stream = fromMemory(image.data, image.width)
-	if stream == nil { return nil }
-	
-	var decoded = decode(stream, true)
-	return uploadDecoded(device, decoded)
-}
+func convert(surface Surface*, format UInt32) Surface* @extern("SDL_ConvertSurface")
+func destroy(surface Surface*) @extern("SDL_DestroySurface")
 
 func loadImage(path C.Char*) Surface* @extern("IMG_Load")
 

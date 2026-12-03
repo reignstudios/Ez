@@ -2,29 +2,39 @@ import os
 import shutil
 import subprocess
 
-
-
 def build_program(target, source, env):
-    subprocess.run([env['EZ'], 'Astroids'], env=env['ENV'], check=True)
+    subprocess.run(
+        [env['EZ'], 'Astroids'],
+        env=env['ENV'],
+        check=True
+    )
     output = target[0].get_abspath()
     os.makedirs(os.path.dirname(output), exist_ok=True)
     shutil.copy2(os.path.join('.ez', 'bin', 'Astroids.exe'), output)
 
+# Ez
+env = Environment(
+    ENV=os.environ,
+    EZ=ARGUMENTS.get('EZ', 'ez')
+)
 
-env = Environment(ENV=os.environ, EZ=ARGUMENTS.get('EZ', 'ez'))
-assimp_include = ARGUMENTS.get(
-    'ASSIMP_INCLUDE', Dir('../../../../../Astroids/Extern/Assimp/include').get_abspath())
+# Assimp
+assimp_include = Dir('../../../Wrap/Assimp/include').get_abspath()
 assimp_libs = Dir('../../../Wrap/Assimp/libs').get_abspath()
+assimp_dll = os.path.join(assimp_libs, 'libassimp-6.dll')
+#assimp_include = ARGUMENTS.get('ASSIMP_INCLUDE', assimp_path)
 env.PrependENVPath('CPATH', os.path.abspath(assimp_include))
 env.PrependENVPath('LIBRARY_PATH', assimp_libs)
-sources = []
-for stage in ('vert', 'frag', 'comp'):
-    sources += Glob(f'Program/Shaders/*.{stage}')
-shaders = SConscript('../../SConscript.shaders', exports=['env', 'sources'])
 
-program = env.Command('Build/Astroids.exe', 'Astroids.ez', build_program)
+# Shaders
+sources = []
+for stage in ('vert', 'frag', 'comp'): sources += Glob(f'Program/Shaders/*.{stage}')
+shaders = SConscript('../../Shaders/SConscript.shaders', exports=['env', 'sources'])
+
 # Ez tracks its own package dependencies, including those outside this example.
+program = env.Command('Build/Astroids.exe', 'Astroids.ez', build_program)
 env.AlwaysBuild(program)
-dll = env.Command('Build/libassimp-6.dll',
-                  os.path.join(assimp_libs, 'libassimp-6.dll'), Copy('$TARGET', '$SOURCE'))
+
+dll = env.Command('Build/libassimp-6.dll', assimp_dll, Copy('$TARGET', '$SOURCE'))
+
 Default(program + shaders + dll)

@@ -24,9 +24,10 @@ struct Flight
 	}
 }
 
-func updateFlight(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
+func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 {
 	var keys const SDL.KeyState* = SDL.getKeyboardState(nil)
+	
 	var turn = Vec3D(0, 0, 0)
 	if keys[SDL.scancode_w] { turn.x = turn.x + 1 }
 	if keys[SDL.scancode_s] { turn.x = turn.x - 1 }
@@ -34,68 +35,103 @@ func updateFlight(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 	if keys[SDL.scancode_d] { turn.y = turn.y - 1 }
 	if keys[SDL.scancode_q] { turn.z = turn.z - 1 }
 	if keys[SDL.scancode_e] { turn.z = turn.z + 1 }
+	
 	flight.throttle = 0
-	if keys[SDL.scancode_space] { flight.throttle = 1 }
+	if keys[SDL.scancode_space] {
+		flight.throttle = 1
+	}
+	
 	flight.boosting = keys[SDL.scancode_lshift] or keys[SDL.scancode_rshift]
 	flight.firing = keys[SDL.scancode_lctrl] or keys[SDL.scancode_rctrl]
+	
 	if gamepad != nil {
 		if turn.dot() > 1 {
 			var length = C.Math.sqrtf(turn.dot())
-			turn = Vec3D(turn.x / length, turn.y / length, turn.z / length)
+			turn = Vec3D(
+				turn.x / length,
+				turn.y / length,
+				turn.z / length
+			)
 		}
+		
 		var horizontal = -stickAxis(gamepad, SDL.GamepadAxis.leftX)
 		var roll = triggerAxis(gamepad, SDL.GamepadAxis.leftTrigger)
+		
 		turn.x = turn.x - stickAxis(gamepad, SDL.GamepadAxis.leftY)
 		turn.y = turn.y + horizontal * (1 - roll)
 		turn.z = turn.z - horizontal * roll
+		
 		flight.throttle = C.Math.fmaxf(flight.throttle, triggerAxis(gamepad, SDL.GamepadAxis.rightTrigger))
 		flight.boosting = flight.boosting or SDL.getGamepadButton(gamepad, SDL.GamepadButton.east)
 		flight.firing = flight.firing or SDL.getGamepadButton(gamepad, SDL.GamepadButton.south)
 	}
+	
 	var acceleration Num = 12 * dt
 	if turn.dot() > 1 { acceleration = acceleration / C.Math.sqrtf(turn.dot()) }
+	
 	var angularDecay = C.Math.expf(-2 * dt)
 	flight.turnRate = Vec3D(
 		flight.turnRate.x * angularDecay + turn.x * acceleration,
 		flight.turnRate.y * angularDecay + turn.y * acceleration,
-		flight.turnRate.z * angularDecay + turn.z * acceleration)
+		flight.turnRate.z * angularDecay + turn.z * acceleration
+	)
 
 	var thrust Num = 24 * dt * flight.throttle
 	if flight.boosting { thrust = 48 * dt }
+	
 	var linearDecay = C.Math.expf(-0.2 * dt)
 	flight.velocity = Vec3D(
 		flight.velocity.x * linearDecay + flight.basis.z.x * thrust,
 		flight.velocity.y * linearDecay + flight.basis.z.y * thrust,
-		flight.velocity.z * linearDecay + flight.basis.z.z * thrust)
+		flight.velocity.z * linearDecay + flight.basis.z.z * thrust
+	)
 
 	var speed = C.Math.sqrtf(flight.turnRate.dot())
 	if speed > 0 {
 		var rotation = Quat(Norm3D(flight.turnRate), speed * dt)
 		var local = Basis3D(rotation)
-		var rotated = Basis3D(flight.basis.transform(local.x), flight.basis.transform(local.y), flight.basis.transform(local.z))
+		var rotated = Basis3D(
+			flight.basis.transform(local.x),
+			flight.basis.transform(local.y),
+			flight.basis.transform(local.z)
+		)
 		flight.basis = rotated.orthonormalize()
 	}
-	flight.position = Vec3D(flight.position.x + flight.velocity.x * dt, flight.position.y + flight.velocity.y * dt, flight.position.z + flight.velocity.z * dt)
+	
+	flight.position = Vec3D(
+		flight.position.x + flight.velocity.x * dt,
+		flight.position.y + flight.velocity.y * dt,
+		flight.position.z + flight.velocity.z * dt
+	)
+	
 	var target = Vec3D(
 		flight.position.x - 8 * flight.basis.z.x + 4 * flight.basis.y.x,
 		flight.position.y - 8 * flight.basis.z.y + 4 * flight.basis.y.y,
-		flight.position.z - 8 * flight.basis.z.z + 4 * flight.basis.y.z)
+		flight.position.z - 8 * flight.basis.z.z + 4 * flight.basis.y.z
+	)
 	flight.camera = flight.camera.lerp(target, C.Math.fminf(3 * dt, 1))
 }
+
+# --- Input --- #
+
+def axisDeadMin = -8000.0
+def axisDeadMax = 8000.0
+def axisRangeNeg = 32768.0
+def axisRangePos = 32767.0
 
 func stickAxis(gamepad SDL.Gamepad*, axis SDL.GamepadAxis) Num
 {
 	var raw = SDL.getGamepadAxis(gamepad, axis)
-	if raw > -8000 and raw < 8000 { return 0 }
-	if raw < 0 { return raw / 32768.0 }
-	return raw / 32767.0
+	if raw > axisDeadMin and raw < axisDeadMax { return 0 }
+	if raw < 0 { return raw / axisRangeNeg }
+	return raw / axisRangePos
 }
 
 func triggerAxis(gamepad SDL.Gamepad*, axis SDL.GamepadAxis) Num
 {
 	var raw = SDL.getGamepadAxis(gamepad, axis)
-	if raw < 8000 { return 0 }
-	return raw / 32767.0
+	if raw < axisDeadMax { return 0 }
+	return raw / axisRangePos
 }
 
 func refreshGamepad(gamepad SDL.Gamepad*) SDL.Gamepad*
@@ -104,16 +140,20 @@ func refreshGamepad(gamepad SDL.Gamepad*) SDL.Gamepad*
 		if SDL.gamepadConnected(gamepad) { return gamepad }
 		SDL.closeGamepad(gamepad)
 	}
+	
 	if !SDL.hasGamepad() { return nil }
+	
 	var count C.Int = 0
 	var ids = SDL.getGamepads(count)
 	if ids == nil { return nil }
+	
 	var i C.Int = 0
 	var opened SDL.Gamepad* = nil
 	for i < count and opened == nil {
 		opened = SDL.openGamepad(ids[i])
 		i = i + 1
 	}
+	
 	SDL.free(ids)
 	return opened
 }

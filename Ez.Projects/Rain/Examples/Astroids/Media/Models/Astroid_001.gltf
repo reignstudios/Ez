@@ -65,12 +65,12 @@
 		{
 			"mimeType":"image/png",
 			"name":"rock_boulder_dry_nor_gl_1k.png",
-			"uri":"../../Artwork/Polyhaven/rock_boulder_dry_4k/textures/rock_boulder_dry_nor_gl_1k.png"
+			"uri":"../Textures/rock_boulder_dry_nor_gl_1k.png"
 		},
 		{
 			"mimeType":"image/jpeg",
 			"name":"rock_boulder_dry_diff_4k.jpg",
-			"uri":"../../Artwork/Polyhaven/rock_boulder_dry_4k/textures/rock_boulder_dry_diff_4k.jpg"
+			"uri":"../Textures/rock_boulder_dry_diff_4k.jpg"
 		}
 	],
 	"accessors":[

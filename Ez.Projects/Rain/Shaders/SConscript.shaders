@@ -1,0 +1,20 @@
+Import('env', 'sources')
+
+if env['PLATFORM'] == 'win32':
+    glsl_validator = r'C:\MSYS64\ucrt64\bin\glslangValidator.exe'
+elif env['PLATFORM'] == 'posix':
+    glsl_validator = r'/usr/bin/glslangValidator'
+else:
+    raise "Unsupported Platform"
+
+env['GLSLANG'] = ARGUMENTS.get('GLSLANG', glsl_validator)
+
+build_args = '"$GLSLANG" -V "$SOURCE" -o "$TARGET"'
+
+shaders = []
+for source in sources:
+    build_path = f'#Build/Shaders/SPIRV/{source.name}.spv'
+    build_command = env.Command(build_path, source, build_args)
+    shaders.extend(build_command)
+
+Return('shaders')
