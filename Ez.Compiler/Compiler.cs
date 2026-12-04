@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 
 using System;
 using System.Collections.Generic;
@@ -141,12 +141,7 @@ public class Compiler
 				Directory.CreateDirectory(workingCachePath);
 			}
 
-			// Ensure we have a build directory.
-			if (!Directory.Exists(workingBuildPath))
-			{
-				Console.WriteLine($"Creating build directory: '{workingBuildPath}'");
-				Directory.CreateDirectory(workingBuildPath);
-			}
+
 		}
 	}
 
@@ -359,8 +354,8 @@ public class Compiler
 			//Console.WriteLine($"TEST ---------------> {configPath}");
 			//foreach (var line in configLines) Console.WriteLine($" >> {line}");
 
-			var moduleConfig = new ConfigFile(configLines);
-			module.addConfig(moduleConfig, configPath);
+			var moduleConfig = new ConfigFile(configLines, Path.GetDirectoryName(Path.GetFullPath(configPath))!);
+			module.addConfig(moduleConfig);
 		}
 
 		if (moduleScope.modules != null)
@@ -408,12 +403,24 @@ public class Compiler
 		cType_Size = cModule.findTypeDefine("Size");
 	}
 
-	public static void setupMainPackage(Package package, string mainName)
+	public static void setupMainPackage(Package package, string mainName, string? outputDirectory = null)
 	{
 		mainPackage = package;
 		mainModule = package.findModule(mainName);
 
 		if (mainModule == null) throw new Error("Failed to find Main module.");
+		if (outputDirectory != null)
+		{
+			workingBuildPath = Path.GetFullPath(outputDirectory, workingPath);
+		}
+		else if (mainModule.configFiles != null)
+		{
+			foreach (var config in mainModule.configFiles)
+			{
+				var buildPath = config.getValue("Ez", "BuildPath");
+				if (!string.IsNullOrWhiteSpace(buildPath)) workingBuildPath = config.resolvePath(buildPath);
+			}
+		}
 	}
 
 	private static Token newNameSourceToken(string name)
@@ -846,6 +853,7 @@ public class Compiler
 			throw new Error("Failed to link: No main module.");
 		}
 
+		Directory.CreateDirectory(workingBuildPath);
 		var buildPath = executableBuildPath();
 
 		var linkModules = new List<Module>();
@@ -861,6 +869,23 @@ public class Compiler
 		{
 			case Language.C: Builder_C_GCC.linkModulesToExecutable(cachePath, buildPath, linkModules, cstd, mode); break;
 			default: throw new Error($"Failed to link executable: Invalid language option '{language.ToString()}'");
+		}
+
+		if (mainModule.configFiles != null)
+		{
+			foreach (var config in mainModule.configFiles)
+			{
+				var runtimeFiles = config.getValueList("C", "RuntimeFiles");
+				if (runtimeFiles == null) continue;
+				foreach (var runtimeFile in runtimeFiles)
+				{
+					var sourcePath = config.resolvePath(runtimeFile);
+					var destinationPath = Path.Combine(workingBuildPath, Path.GetFileName(sourcePath));
+					var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+					if (!string.Equals(sourcePath, destinationPath, comparison))
+						File.Copy(sourcePath, destinationPath, overwrite: true);
+				}
+			}
 		}
 	}
 
@@ -882,6 +907,7 @@ public class Compiler
 				process.StartInfo = new ProcessStartInfo
 				{
 					FileName = buildPath,
+					WorkingDirectory = workingPath,
 					Arguments = "",
 					UseShellExecute = false,
 					RedirectStandardError = testProgram,

@@ -38,7 +38,7 @@ public class Module : KeyDefine
 		this.ownPackage = ownPackage;
 	}
 
-	public void addConfig(ConfigFile configFile, string configPath)
+	public void addConfig(ConfigFile configFile)
 	{
 		this.configFiles = (this.configFiles == null) ? [configFile] : this.configFiles.Add(configFile);
 
@@ -46,10 +46,9 @@ public class Module : KeyDefine
 		var packagePaths = configFile.getValueList("Ez", "PackagePaths");
 		if (packagePaths != null)
 		{
-			var configDirectory = Path.GetDirectoryName(Path.GetFullPath(configPath))!;
 			foreach (var packagePath in packagePaths)
 			{
-				Compiler.addPackage(Path.GetFullPath(packagePath, configDirectory));
+				Compiler.addPackage(configFile.resolvePath(packagePath));
 			}
 		}
 	}

@@ -1,6 +1,6 @@
 entity Camera3D
 {
-	var me.viewPort ViewPort3D
+	var me.viewPort ViewPort
 	var me.viewPlanes ViewPlanes
 	
 	var me.place Place3D
@@ -11,7 +11,7 @@ entity Camera3D
 		var viewSize = ViewSize(context)
 		me.viewPlanes = ViewPlanes(1, 1000)
 		me.perspective(viewSize, fov)
-		me.viewPort.resetView()
+		me.viewPort.reset()
 	}
 	
 	func me.perspective(size ViewSize, fov Num)

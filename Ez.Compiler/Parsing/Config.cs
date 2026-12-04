@@ -2,15 +2,24 @@
 
 using System;
 using System.Linq;
+using System.IO;
 using System.Collections.Generic;
 
 public class ConfigFile
 {
 	private readonly Dictionary<string, Dictionary<string, string>> _sections = new();
 
-	public ConfigFile(string[] lines)
+	private readonly string directory;
+
+	public ConfigFile(string[] lines, string directory)
 	{
+		this.directory = directory;
 		parse(lines);
+	}
+
+	public string resolvePath(string path)
+	{
+		return Path.GetFullPath(path.Trim('"').Replace('\\', Path.DirectorySeparatorChar), this.directory);
 	}
 
 	private void parse(string[] lines)

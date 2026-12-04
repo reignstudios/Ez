@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 
 using System;
 using System.IO;
@@ -38,6 +38,7 @@ static class Program
 		Console.WriteLine("   -single   Build without multi-threading.");
 		Console.WriteLine();
 		Console.WriteLine("  Build Commands:");
+		Console.WriteLine("   -o PATH   Place the executable in PATH.");
 		Console.WriteLine("   -parse    Parse ONLY (no symbol resolve).");
 		Console.WriteLine("   -check    Check ONLY (no write or build).");
 		Console.WriteLine();
@@ -96,10 +97,12 @@ static class Program
 
 		var cStandard = CStandard.Default;
 		var buildMode = BuildMode.Default;
+	string? outputDirectory = null;
 
 		// Parse arguments for language, main, etc..
-		foreach (var arg in args)
+		for (var i = 0; i < args.Length; ++i)
 		{
+			var arg = args[i];
 			switch (arg)
 			{
 				case "-C": mainModuleLang = Compiler.Language.C; break;
@@ -122,6 +125,12 @@ static class Program
 				case "-run": runProgram = true; break;
 				case "-test": testProgram = true; break;
 				case "-single": useParallel = false; break;
+
+				case "-o":
+					if (i + 1 >= args.Length || string.IsNullOrWhiteSpace(args[i + 1]) || args[i + 1].StartsWith('-'))
+						throw new Exception("-o requires an output directory.");
+					outputDirectory = args[++i];
+					break;
 
 				case "-parse": parseOnly = true; break;
 				case "-noWrite": writeFiles = false; break;
@@ -196,7 +205,7 @@ static class Program
 		if (!parseOnly)
 		{
 			Compiler.setupLibraryPackage(libPackage);
-			Compiler.setupMainPackage(mainPackage, mainModuleName);
+			Compiler.setupMainPackage(mainPackage, mainModuleName, outputDirectory);
 
 			Compiler.injectPreResolve();
 			Compiler.resolveStructure();

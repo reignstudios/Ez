@@ -1,16 +1,7 @@
 import os
 
-env = Environment(ENV=os.environ, EZ=ARGUMENTS.get('EZ', 'ez'))
-
-# Box3D's B3.ini uses paths relative to its own Examples folder, so point the
-# compiler at the library headers/libs here where the build actually runs.
-box3d_include = Dir('../../../libs/Box3D/Library.C/include').get_abspath()
-box3d_libs = Dir('../../../libs/Box3D/Library.C/libs').get_abspath()
-env.PrependENVPath('CPATH', box3d_include)
-env.PrependENVPath('LIBRARY_PATH', box3d_libs)
+env = Environment(ENV=os.environ)
 
 sources = Glob('Shaders/*.vert') + Glob('Shaders/*.frag')
 shaders = SConscript('../../Shaders/SConscript.shaders', exports=['env', 'sources'])
-physics = env.Alias('physics', shaders, '"$EZ" Physics')
-env.AlwaysBuild(physics)
-Default(physics)
+Default(shaders)

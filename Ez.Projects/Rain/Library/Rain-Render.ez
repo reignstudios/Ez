@@ -1,3 +1,21 @@
+object Renderer
+{
+	var me.view RenderView
+	var me.pipes Some<RenderPipe>
+}
+
+piece RenderView
+{
+	var me.planes ViewPlanes
+	var me.port ViewPort
+	
+	func me.pushTo(step RenderStep)
+	{
+		me.planes.pushTo(step)
+		me.port.pushTo(step)
+	}
+}
+
 object RenderPipe
 {
 	var me.context Context!
@@ -54,29 +72,6 @@ object RenderPipe
 		meshShader.release(context.device)
 	}
 
-	func me.resizeDepth(width UInt32, height UInt32) Bool
-	{
-		if me.context == nil { return false }
-		var info SDL.GPUTextureCreateInfo
-		info.type = SDL.GPUTextureType.type_2D
-		info.format = SDL.GPUTextureFormat.d16_unorm
-		info.usage = SDL.gpu_textureusage_depth_stencil_target
-		info.width = width
-		info.height = height
-		info.layer_count_or_depth = 1
-		info.num_levels = 1
-		info.sample_count = SDL.GPUSampleCount.x1
-		info.props = 0
-		var texture = SDL.createGPUTexture(me.context.device, info)
-		if texture == nil {
-			SDL.log("Could not create depth texture: %s", SDL.getError())
-			return false
-		}
-		if me.depthTexture != nil { SDL.releaseGPUTexture(me.context.device, me.depthTexture) }
-		me.depthTexture = texture
-		return true
-	}
-
 	func me.cleanup()
 	{
 		if me.context == nil {
@@ -87,6 +82,35 @@ object RenderPipe
 		var device = me.context.device
 		if me.graphicsPipeline != nil { SDL.releaseGPUGraphicsPipeline(device, me.graphicsPipeline) }
 		if me.depthTexture != nil { SDL.releaseGPUTexture(device, me.depthTexture) }
+	}
+
+	func me.resizeDepth(width UInt32, height UInt32) Bool
+	{
+		if me.context == nil { return false }
+		
+		var info SDL.GPUTextureCreateInfo
+		info.type = SDL.GPUTextureType.type_2D
+		info.format = SDL.GPUTextureFormat.d16_unorm
+		info.usage = SDL.gpu_textureusage_depth_stencil_target
+		info.width = width
+		info.height = height
+		info.layer_count_or_depth = 1
+		info.num_levels = 1
+		info.sample_count = SDL.GPUSampleCount.x1
+		info.props = 0
+		
+		var texture = SDL.createGPUTexture(me.context.device, info)
+		if texture == nil {
+			SDL.log("Could not create depth texture: %s", SDL.getError())
+			return false
+		}
+		
+		if me.depthTexture != nil {
+			SDL.releaseGPUTexture(me.context.device, me.depthTexture)
+		}
+		me.depthTexture = texture
+		
+		return true
 	}
 }
 

@@ -148,7 +148,7 @@ public static class Builder_C_GCC
 			{
 				foreach (var includePath in moduleCIncludePaths)
 				{
-					configArgs += $" -I{includePath}";
+					configArgs += $" -I\"{configFile.resolvePath(includePath)}\"";
 				}
 			}
 		}
@@ -183,7 +183,7 @@ public static class Builder_C_GCC
 				{
 					foreach (var libraryPath in moduleCLibraryPaths)
 					{
-						configArgs += $" -L{libraryPath}";
+						configArgs += $" -L\"{configFile.resolvePath(libraryPath)}\"";
 					}
 				}
 			}
@@ -211,7 +211,7 @@ public static class Builder_C_GCC
 		foreach (var module in modules)
 		{
 			var objectPath = Builder_C.pathToObject(cachePath, module);
-			paths += $" {objectPath}";
+			paths += $" \"{objectPath}\"";
 
 			lock (ConsoleLock) Console.WriteLine($"GCC - Link: {Path.GetFileName(objectPath)}");
 		}
@@ -235,7 +235,7 @@ public static class Builder_C_GCC
 				process.StartInfo = new ProcessStartInfo
 				{
 					FileName = "gcc",
-					Arguments = $"{sourcePath} {cStandard}{buildArgs}{configArgs}{commonArgs} -c -o {objectPath}",
+					Arguments = $"\"{sourcePath}\" {cStandard}{buildArgs}{configArgs}{commonArgs} -c -o \"{objectPath}\"",
 					UseShellExecute = false, // Required for redirecting output.
 					RedirectStandardOutput = true, // Capture the output.
 					RedirectStandardError = true,  // Capture errors.
@@ -297,7 +297,7 @@ public static class Builder_C_GCC
 				process.StartInfo = new ProcessStartInfo
 				{
 					FileName = "gcc",
-					Arguments = $"{linkPaths} {cStandard}{buildArgs}{configArgs}{commonArgs} -o {outputPath}",
+					Arguments = $"{linkPaths} {cStandard}{buildArgs}{configArgs}{commonArgs} -o \"{outputPath}\"",
 					UseShellExecute = false, // Required for redirecting output.
 					RedirectStandardOutput = true, // Capture the output.
 					RedirectStandardError = true,  // Capture errors.

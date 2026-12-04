@@ -248,7 +248,7 @@ func updateCamera(delta Time)
 	camera.lookAt(Vec3D(0.0, 2.0, 0.0))
 }
 
-func drawBody(step RenderStep, pass RenderPass, port ViewPort3D, id B3.BodyId, scale Vec3D)
+func drawBody(step RenderStep, pass RenderPass, port ViewPort, id B3.BodyId, scale Vec3D)
 {
 	var position = B3.bodyGetPosition(id)
 	var rotation = B3.bodyGetRotation(id)

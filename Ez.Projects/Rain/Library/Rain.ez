@@ -1,1 +1,8 @@
 use Ez.Math
+
+#tuple Frame
+#{
+#	var me.deltaTime Time
+#	var me.startTime Time
+#	var me.currentTime Time
+#}

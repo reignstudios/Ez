@@ -27,11 +27,18 @@ struct ViewPlanes
 	}
 }
 
-piece ViewPort3D
+piece ViewPort
 {
-	var me.projectionMatrix Mat4x4
 	var me.viewMatrix Mat4x4
 	var me.viewProjectionMatrix Mat4x4
+	var me.projectionMatrix Mat4x4
+	
+	init() { me.reset() }
+	
+	func me.orthographic(size ViewSize, planes ViewPlanes)
+	{
+		# TODO
+	}
 	
 	func me.perspective(size ViewSize, planes ViewPlanes, fov Num)
 	{
@@ -46,7 +53,7 @@ piece ViewPort3D
 		)
 	}
 	
-	func me.resetView()
+	func me.reset()
 	{
 		me.viewMatrix = Mat4x4.identity()
 		me.viewProjectionMatrix = me.projectionMatrix.transform(me.viewMatrix)
