@@ -74,7 +74,7 @@ func setup() Bool
 		return false
 	}
 	
-	pipe = RenderPipe(context, true, "Build/Shaders", "PositionColorTransform.vert", "SolidColor.frag", false, 0, 0)
+	pipe = RenderPipe(context, true, "Build/Shaders", "Unlit_VertColor.vert", "Unlit_VertColor.frag", false, 0, 0)
 	if pipe == nil {
 		SDL.log("RenderPipe setup failed")
 		return false

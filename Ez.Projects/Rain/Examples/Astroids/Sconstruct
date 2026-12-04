@@ -1,7 +1,11 @@
 import os
-
 env = Environment(ENV=os.environ)
+env.SConsignFile("../.sconsign.dblite")
 
-sources = Glob('Shaders/*.vert') + Glob('Shaders/*.frag') + Glob('Shaders/*.comp')
-shaders = SConscript('../../Shaders/SConscript.shaders', exports=['env', 'sources'])
+shadersDir = '../../Shaders/'
+surfaceDir = 'Shaders/' # Local Shaders.
+
+sources = Glob(surfaceDir + '*.vert') + Glob(surfaceDir + '*.frag') + Glob(surfaceDir + '*.comp')
+shaders = SConscript(shadersDir + 'SConscript.Shaders', exports=['env', 'sources'])
+
 Default(shaders)
