@@ -1,0 +1,126 @@
+use Rain
+use Ez.Math
+
+# Minimal Rain example.
+# A stationary triangle with a static camera.
+
+var context Context
+var pipe RenderPipe
+var camera Camera3D!
+
+var triPreset MeshPreset3D
+var triMesh MeshResource3D
+
+# ---
+
+func main()
+{
+	if setup() != true { return }
+	run()
+}
+
+func setup() Bool
+{
+	context = Context("Rain - Hello")
+	if context.setup(800, 600, 0) != true {
+		SDL.log("Context setup failed")
+		return false
+	}
+	
+	pipe = RenderPipe(context, true, "Build/Shaders", "Unlit_VertColor.vert", "Unlit_VertColor.frag", false, 0, 0)
+	if pipe == nil {
+		SDL.log("RenderPipe setup failed")
+		return false
+	}
+	
+	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
+	triMesh = MeshResource3D(context, triPreset)
+	if triMesh == nil {
+		SDL.log("Mesh setup failed")
+		return false
+	}
+	
+	camera = Camera3D(context, 0.35)
+	if camera == nil {
+		SDL.log("Camera setup failed")
+		return false
+	}
+	
+	# Static camera looking straight at the triangle.
+	camera.place.position = Vec3D(0.0, 0.0, 3.0)
+	camera.lookAt(Vec3D.zero())
+	
+	return true
+}
+
+func cleanup()
+{
+	triMesh.release()
+	pipe.cleanup()
+	context.cleanup()
+	
+	SDL.log("App clean.")
+}
+
+# ---
+
+func run()
+{
+	SDL.log("App begin.")
+	
+	var isRunning Bool = true
+	for isRunning
+	{
+		var event SDL.Event
+		for SDL.pollEvent(event) {
+			if event.type == SDL.EventType.quit {
+				isRunning = false
+			}
+			else event.type == SDL.EventType.key_down {
+				if event.key.scancode == SDL.scancode_escape {
+					isRunning = false
+				}
+				else event.key.scancode == SDL.scancode_space {
+					SDL.log("Hello, World!")
+				}
+			}
+		}
+		
+		if isRunning != true { break }
+		
+		render()
+	}
+	
+	SDL.log("App quit.")
+	cleanup()
+}
+
+func quit()
+{
+	
+}
+
+# ---
+
+func render()
+{
+	if camera == nil { return }
+	
+	var step = RenderStep(context)
+	step.begin(pipe, true, true)
+	
+	var pass = RenderPass(pipe, step)
+	var renderPass = pass.renderPass
+	
+	var vertexBinding = SDL.GPUBufferBinding(triMesh.vertexBuffer, 0)
+	var indexBinding = SDL.GPUBufferBinding(triMesh.indexBuffer, 0)
+	SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
+	SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+	
+	var modelViewProjection = camera.viewPort.viewProjectionMatrix
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjection, C.sizeof(Mat4x4))
+	SDL.drawGPUIndexedPrimitives(renderPass, triMesh.indexCount, 1, 0, 0, 0)
+	
+	pass.end()
+	step.submit()
+}
