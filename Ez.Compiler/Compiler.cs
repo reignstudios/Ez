@@ -85,19 +85,10 @@ public class Compiler
 
 	private static string[] getEzFiles(string path)
 	{
-		if (string.IsNullOrEmpty(workingCachePath))
-		{
-			throw new Error("Failed to get Ez Files: Empty working cache path.");
-		}
-
-		// This will find all Ez files INCLUDING the ones output in the local cache directory.
-		//return Directory.GetFiles(path, "*.ez", SearchOption.AllDirectories);
-
-		// This will find all Ez files EXCLUDING the ones output in the local cache directory.
-		//var cachePath = Path.Combine(path, ".ez");
 		return Directory
 			.EnumerateFiles(path, "*.ez", SearchOption.AllDirectories)
-			.Where(path => !path.StartsWith(workingCachePath)) // Exclude `.ez` cache path.
+			.Where(file => !Path.GetRelativePath(path, file).Split(Path.DirectorySeparatorChar).Any(
+				part => string.Equals(part, ".ez", OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)))
 			.ToArray();
 	}
 
@@ -126,23 +117,9 @@ public class Compiler
 
 	// ---
 
-	public static void setDirectory(string path, bool createDirectory)
+	public static void setDirectory(string path)
 	{
 		workingPath = path;
-		workingCachePath = Path.Combine(path, ".ez");
-		workingBuildPath = Path.Combine(workingCachePath, "bin");
-
-		if (createDirectory)
-		{
-			// Ensure we have a cache directory.
-			if (!Directory.Exists(workingCachePath))
-			{
-				Console.WriteLine($"Creating cache directory: '{workingCachePath}'");
-				Directory.CreateDirectory(workingCachePath);
-			}
-
-
-		}
 	}
 
 	private static string setupLanguageCachePath(Language language)
@@ -403,24 +380,31 @@ public class Compiler
 		cType_Size = cModule.findTypeDefine("Size");
 	}
 
-	public static void setupMainPackage(Package package, string mainName, string? outputDirectory = null)
+	public static void setupMainPackage(Package package, string mainName, string? outputDirectory = null, string? cacheDirectory = null)
 	{
 		mainPackage = package;
 		mainModule = package.findModule(mainName);
 
 		if (mainModule == null) throw new Error("Failed to find Main module.");
-		if (outputDirectory != null)
-		{
-			workingBuildPath = Path.GetFullPath(outputDirectory, workingPath);
-		}
-		else if (mainModule.configFiles != null)
+		var cacheParent = workingPath;
+		string? buildPath = null;
+		if (mainModule.configFiles != null)
 		{
 			foreach (var config in mainModule.configFiles)
 			{
-				var buildPath = config.getValue("Ez", "BuildPath");
-				if (!string.IsNullOrWhiteSpace(buildPath)) workingBuildPath = config.resolvePath(buildPath);
+				var configuredCache = config.getValue("Ez", "CachePath");
+				if (cacheDirectory == null && !string.IsNullOrWhiteSpace(configuredCache))
+					cacheParent = config.resolvePath(configuredCache);
+				var configuredBuild = config.getValue("Ez", "BuildPath");
+				if (outputDirectory == null && !string.IsNullOrWhiteSpace(configuredBuild))
+					buildPath = config.resolvePath(configuredBuild);
 			}
 		}
+		if (cacheDirectory != null) cacheParent = Path.GetFullPath(cacheDirectory, workingPath);
+		workingCachePath = Path.Combine(cacheParent, ".ez");
+		workingBuildPath = outputDirectory == null
+			? buildPath ?? Path.Combine(workingCachePath, "bin")
+			: Path.GetFullPath(outputDirectory, workingPath);
 	}
 
 	private static Token newNameSourceToken(string name)

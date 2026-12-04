@@ -39,6 +39,7 @@ static class Program
 		Console.WriteLine();
 		Console.WriteLine("  Build Commands:");
 		Console.WriteLine("   -o PATH   Place the executable in PATH.");
+		Console.WriteLine("   -cache PATH  Place the .ez cache directory inside PATH.");
 		Console.WriteLine("   -parse    Parse ONLY (no symbol resolve).");
 		Console.WriteLine("   -check    Check ONLY (no write or build).");
 		Console.WriteLine();
@@ -98,6 +99,7 @@ static class Program
 		var cStandard = CStandard.Default;
 		var buildMode = BuildMode.Default;
 	string? outputDirectory = null;
+		string? cacheDirectory = null;
 
 		// Parse arguments for language, main, etc..
 		for (var i = 0; i < args.Length; ++i)
@@ -130,6 +132,12 @@ static class Program
 					if (i + 1 >= args.Length || string.IsNullOrWhiteSpace(args[i + 1]) || args[i + 1].StartsWith('-'))
 						throw new Exception("-o requires an output directory.");
 					outputDirectory = args[++i];
+					break;
+
+				case "-cache":
+					if (i + 1 >= args.Length || string.IsNullOrWhiteSpace(args[i + 1]) || args[i + 1].StartsWith('-'))
+						throw new Exception("-cache requires a cache parent directory.");
+					cacheDirectory = args[++i];
 					break;
 
 				case "-parse": parseOnly = true; break;
@@ -196,7 +204,7 @@ static class Program
 		Console.WriteLine($"Working directory: '{workingDir}'");
 
 		// Compile from current direction with main-module name.
-		Compiler.setDirectory(workingDir, buildFiles);
+		Compiler.setDirectory(workingDir);
 		var libPackage = Compiler.addPackage(ezLibraryDir);
 		var mainPackage = Compiler.addPackage(workingDir);
 
@@ -205,7 +213,7 @@ static class Program
 		if (!parseOnly)
 		{
 			Compiler.setupLibraryPackage(libPackage);
-			Compiler.setupMainPackage(mainPackage, mainModuleName, outputDirectory);
+			Compiler.setupMainPackage(mainPackage, mainModuleName, outputDirectory, cacheDirectory);
 
 			Compiler.injectPreResolve();
 			Compiler.resolveStructure();
