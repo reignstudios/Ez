@@ -129,6 +129,16 @@ public class Call : Bracket
 				var arg = this.arguments[i];
 
 				CopyAction.validateOwningTarget(arg, param.getEffectiveKeyKind(paramTypeDef));
+				if (param.isIn())
+				{
+					var source = TakeAction.unwrapParentheses(arg);
+					var sourceCall = source is DotOperator dot ? dot.nodeB as Call : source as Call;
+					var producesOwnership = sourceCall?.funcDefine is FuncDefine producer &&
+						(producer.keyToken.kind == Token.Kind.InitKeyword || producer.returnDefine?.isOut() == true);
+					var isNil = source is Literal { token.kind: Token.Kind.NoneLiteral };
+					if (source is not (CopyAction or TakeAction) && !producesOwnership && !isNil)
+						throw new Compiler.Error($"An `in` argument requires `copy`, `take`, or a fresh owned value: {this.openToken.toError()}");
+				}
 
 				var isNilArg = arg is Literal argLit && argLit.token.kind == Token.Kind.NoneLiteral;
 				if (param.isIndirectRef(paramTypeName) && !(isNilArg && paramTypeName != null && paramTypeName.hasQuestionMark()) && !arg.hasMemoryAddress())

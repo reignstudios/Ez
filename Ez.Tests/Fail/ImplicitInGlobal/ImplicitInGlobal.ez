@@ -1,0 +1,5 @@
+piece Value { var me.number Int }
+var shared Value
+
+func consume(in value Value) { free value }
+func main() { consume(shared) }

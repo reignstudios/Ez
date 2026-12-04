@@ -4,6 +4,7 @@ public class FreeAction : KeyAction
 {
 	public Node node;
 	internal Call? call;
+	internal bool clearsBinding;
 
 	public FreeAction(
 		Module? ownModule,
@@ -28,6 +29,7 @@ public class FreeAction : KeyAction
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
+		TakeAction.validateOwnershipOperand(this.node, this.keyToken);
 		this.node.resolveStatements(ownModule, ownScope, null, caller);
 
 		var nodeTypeName = this.node.getTypeName();
@@ -46,6 +48,14 @@ public class FreeAction : KeyAction
 		}
 
 		var target = TakeAction.unwrapParentheses(this.node);
+		var bindingName = target is DotOperator dot ? dot.nodeB as Name : target as Name;
+		var binding = bindingName?.define as DataDefine;
+		this.clearsBinding = nodeTypeName?.isOptional() == true && binding != null && actualTypeDef.isOwningModifierAllowed();
+		if (this.keyToken.line >= 0 && actualTypeDef.isOwningModifierAllowed() &&
+			binding is VarDefine variable && (variable.isGlobal() || variable.isMember()) && !this.clearsBinding)
+		{
+			throw new Compiler.Error($"`free` on an owning field or global requires an optional (`?`) binding: {this.keyToken.toError()}");
+		}
 		if (target is Name targetName &&
 			targetName is not TypeName &&
 			!targetName.isMe &&

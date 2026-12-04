@@ -33,6 +33,7 @@ public class CopyAction : KeyAction
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
+		TakeAction.validateOwnershipOperand(this.node, this.keyToken);
 		this.node.resolveStatements(ownModule, ownScope, null, caller);
 
 		if (this.node.isTypeName() || (this.node is Literal lit && lit.token.kind == Token.Kind.NoneLiteral))
@@ -177,6 +178,10 @@ public class CopyAction : KeyAction
 			case Token.Kind.EntityKeyword:
 			case Token.Kind.TupleKeyword:
 				break;
+			case Token.Kind.PieceKeyword:
+				if (actualTypeDef.hasAspectMembers() || actualTypeDef.hasAttribute<ExternAttribute>())
+					throw new Compiler.Error($"Cannot copy a `piece` containing `aspect` fields or using external storage: {errorToken.toError()}");
+				break;
 
 			case Token.Kind.EnumKeyword:
 			case Token.Kind.UnionKeyword:
@@ -189,7 +194,7 @@ public class CopyAction : KeyAction
 				break;
 
 			default:
-				throw new Compiler.Error($"`copy` is only valid on `object`, `entity`, `tuple`, and value types: {errorToken.toError()}");
+				throw new Compiler.Error($"`copy` is only valid on `object`, `entity`, `piece`, `tuple`, and value types: {errorToken.toError()}");
 		}
 	}
 

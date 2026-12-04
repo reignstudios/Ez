@@ -1,0 +1,48 @@
+piece Counter
+{
+	var me.value Int
+}
+
+var counter Counter
+
+object OwnedCounter
+{
+	var me.value Int
+	init() { me.value = 0 }
+}
+var owned OwnedCounter?
+
+func increment(ref value Counter)
+{
+	value.value = value.value + 1
+}
+
+func consume(in value Counter)
+{
+	increment(value)
+	if value.value != 3 { C.Lib.exit(3) }
+	free value
+}
+
+func main()
+{
+	if counter.value != 0 { C.Lib.exit(1) }
+	increment(counter)
+	increment(counter)
+	consume(copy counter)
+	if counter.value != 2 { C.Lib.exit(2) }
+	owned = OwnedCounter()
+	free owned
+	if owned != nil { C.Lib.exit(4) }
+	free owned
+	var holder = Holder()
+	free holder.value
+	if holder.value != nil { C.Lib.exit(5) }
+	free holder.value
+}
+
+object Holder
+{
+	var me.value OwnedCounter?
+	init() { me.value = OwnedCounter() }
+}

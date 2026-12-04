@@ -235,9 +235,9 @@ public class VarDefine : DataDefine
 					throw new Compiler.Error($"`piece` types containing `aspect` fields can only be used within `entity` types: {this.nameToken.toError()}");
 				}
 			}
-			else
+			else if (actualTypeDef.hasAspectMembers())
 			{
-				throw new Compiler.Error($"`piece` types cannot be bound as global variables: {this.nameToken.toError()}");
+				throw new Compiler.Error($"`piece` types containing `aspect` fields cannot be bound as global variables: {this.nameToken.toError()}");
 			}
 		}
 		else if (actualTypeDef.keyToken.kind == Token.Kind.EntityKeyword)

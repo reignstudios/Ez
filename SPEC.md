@@ -84,7 +84,7 @@
 
 ### `piece`
 - **Model intent**: Inline substructure of another type which can be passed arround effeciently via zero-overhead references (`ref`).
-- **Memory storage**: inline (local or field)
+- **Memory storage**: inline (local, global, field)
 - **Memory management**: Automatically destructed (`_free`) with the enclosing owner or at the owning local `var`'s scope exit. Local `out` bindings must be explicitly taken or freed.
 - **Parameter type**: reference (`ref` default, `in`/`out` allowed)
 - **Allowed members**: `init`, `func`, `def`, `var`

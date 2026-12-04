@@ -30,11 +30,13 @@ public class TakeAction : KeyAction
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
+		validateOwnershipOperand(this.node, this.keyToken);
 		this.node.resolveStatements(ownModule, ownScope, null, caller);
 
 		var target = unwrapParentheses(this.node);
 
-		if (target is Name targetName && targetName is not TypeName && !targetName.isMe)
+		if (target is Name targetName && targetName is not TypeName && !targetName.isMe &&
+			targetName.define is DataDefine { } data && (data is ParamDefine || data.isLocal()))
 		{
 			var isLocalOut =
 				targetName.define is VarDefine localVar &&
@@ -55,11 +57,9 @@ public class TakeAction : KeyAction
 			return;
 		}
 
-		if (target is DotOperator dotOp &&
-			!dotOp.nodeA.isTypeName() &&
-			dotOp.nodeB is Name memberName &&
-			memberName.define is VarDefine memberVar &&
-			memberVar.isMember())
+		var bindingName = target is DotOperator dot ? dot.nodeB as Name : target as Name;
+		if (bindingName?.define is VarDefine memberVar &&
+			(memberVar.isGlobal() || target is DotOperator && memberVar.isMember()))
 		{
 			if (!memberVar.isVar() && !(memberVar.isOut() && memberVar.ownDefine is TypeDefine owner &&
 				owner.keyToken.kind == Token.Kind.TupleKeyword))
@@ -98,7 +98,7 @@ public class TakeAction : KeyAction
 			return;
 		}
 
-		throw new Compiler.Error($"`take` is only valid on `out` locals, `in` parameters, or optional (`?`) owned `object` fields: {this.keyToken.toError()}");
+		throw new Compiler.Error($"`take` requires an `out` local, an `in` parameter, or an optional (`?`) owning field or global: {this.keyToken.toError()}");
 	}
 
 	internal static void validateFieldType(TypeName resolvedTypeName, TypeDefine resolvedTypeDef, Token errorToken)
@@ -107,7 +107,7 @@ public class TakeAction : KeyAction
 			resolvedTypeName.isWeak() ||
 			resolvedTypeName.hasPointerMarks())
 		{
-			throw new Compiler.Error($"`take` on a member field is only valid on optional (`?`) strong-owned `object` fields: {errorToken.toError()}");
+			throw new Compiler.Error($"`take` on a field or global requires an optional (`?`) strong-owned binding: {errorToken.toError()}");
 		}
 
 		var actualTypeDef = resolvedTypeDef.getTypeDefine() ?? resolvedTypeDef;
@@ -115,7 +115,7 @@ public class TakeAction : KeyAction
 
 		if (!actualTypeDef.isOwningHeapType())
 		{
-			throw new Compiler.Error($"`take` on a member field is only valid on optional (`?`) strong-owned `object` fields: {errorToken.toError()}");
+			throw new Compiler.Error($"`take` on a field or global requires an optional (`?`) strong-owned binding: {errorToken.toError()}");
 		}
 	}
 
@@ -126,6 +126,12 @@ public class TakeAction : KeyAction
 			expr = paren.node;
 		}
 		return expr;
+	}
+
+	internal static void validateOwnershipOperand(Node operand, Token actionToken)
+	{
+		if (unwrapParentheses(operand) is CopyAction or TakeAction or FreeAction)
+			throw new Compiler.Error($"`free`, `take`, and `copy` cannot be nested directly: {actionToken.toError()}");
 	}
 
 	private static bool isTakeTrackedBinding(NamedDefine? define, out DataDefine trackedDefine)

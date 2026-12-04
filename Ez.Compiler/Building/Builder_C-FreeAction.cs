@@ -20,7 +20,14 @@ public partial class Builder_C
 			writer.Write(" != 0) ");
 		}
 
+		if (freeAction.clearsBinding) writer.Write("{ ");
 		this.writeCall(writer, freeAction.call, DefineContext.Function);
+		if (freeAction.clearsBinding)
+		{
+			writer.Write("; ");
+			this.writeNode(writer, freeAction.node, DefineContext.Function);
+			writer.Write(" = 0; }");
+		}
 	}
 
 	public override void writeFreeScope(StreamWriter writer, FreeScope scope, int tabCount)
