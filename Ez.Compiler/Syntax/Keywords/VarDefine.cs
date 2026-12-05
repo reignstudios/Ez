@@ -50,15 +50,15 @@ public class VarDefine : DataDefine
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		this.validatePlacement();
-		if (this.isDef() && this.assignment != null && this.assignment.node is not Literal)
-			throw new Compiler.Error($"A `def` initializer must be a literal: {this.nameToken.toError()}");
+		if (this.isDef() && this.assignment != null && !this.assignment.node.isCompileTimeValue())
+			throw new Compiler.Error($"A `def` initializer must be a compile-time value: {this.nameToken.toError()}");
 
 		base.resolveStructure(ownModule, ownScope, context);
 
-		if (this.isDef() && this.typeNode == null && this.assignment?.node is Literal literal)
+		if (this.isDef() && this.typeNode == null && this.assignment != null)
 		{
-			this.typeDefine = literal.getTypeDefine();
-			this.typeName = this.typeDefine?.getTypeName();
+			this.typeDefine = this.assignment.node.getTypeDefine();
+			this.typeName = this.assignment.node.getTypeName();
 		}
 
 		this.validateResolvedType(this.typeName, this.typeDefine);

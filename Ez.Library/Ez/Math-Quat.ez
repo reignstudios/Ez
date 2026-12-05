@@ -5,6 +5,8 @@ struct Quat
 	var me.z Num
 	var me.w Num
 
+	# ---
+	
 	init()
 	{
 		me.x = 0.0
@@ -19,7 +21,7 @@ struct Quat
 		me.y = y
 		me.z = z
 		me.w = w
-		me.normalize()
+		me = me.normalize()
 	}
 	
 	init(axis Norm3D, angle Num)

@@ -14,6 +14,7 @@ public abstract class Node
 	public virtual TypeDefine? getTypeDefine() { return null; }
 
 	public virtual bool isTypeName() { return false; }
+	public virtual bool isCompileTimeValue() { return false; }
 	public virtual bool hasMemoryAddress() { return false; }
 	public virtual int getPointerDepth(DefineContext context, int depth) { return depth; }
 

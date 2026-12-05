@@ -20,19 +20,17 @@ struct Vec2D
 		me.x = n.x
 		me.y = n.y
 	}
+		
+	init zero  = Vec2D( 0.0, 0.0)
+	init neg   = Vec2D(-1.0,-1.0)
+	init one   = Vec2D( 1.0, 1.0)
+	init two   = Vec2D( 2.0, 2.0)
+	init half  = Vec2D( 0.5, 0.5)
 	
-	# ---
-	
-	def zero  = Vec2D( 0.0, 0.0)
-	def neg   = Vec2D(-1.0,-1.0)
-	def one   = Vec2D( 1.0, 1.0)
-	def two   = Vec2D( 2.0, 2.0)
-	def half  = Vec2D( 0.5, 0.5)
-	
-	def left  = Vec2D(-1.0, 0.0)
-	def right = Vec2D( 1.0, 0.0)
-	def up    = Vec2D( 0.0, 1.0)
-	def down  = Vec2D( 0.0,-1.0)
+	init left  = Vec2D(-1.0, 0.0)
+	init right = Vec2D( 1.0, 0.0)
+	init up    = Vec2D( 0.0, 1.0)
+	init down  = Vec2D( 0.0,-1.0)
 	
 	# ---
 	

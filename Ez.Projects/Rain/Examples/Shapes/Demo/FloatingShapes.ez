@@ -73,7 +73,7 @@ func renderPass(step RenderStep, pass RenderPass)
 	# Draw particle entities to render frame.
 	all item ParticleID, place Place3D, scale Scale1D, mesh MeshInstance3D
 	{
-		MeshInstance3D.pushTo(step, camera.viewPort, place.position, Basis3D(), scale.value)
+		MeshInstance3D.pushTo(step, camera.viewPort, place.position, Basis3D.identity, scale.value)
 		mesh.drawTo(pass)
 	}
 }

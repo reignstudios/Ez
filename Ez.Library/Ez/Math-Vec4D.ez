@@ -4,7 +4,7 @@ struct Vec4D
 	var me.y Num
 	var me.z Num
 	var me.w Num
-	
+
 	init()
 	{
 		me.x = 0.0
@@ -45,20 +45,18 @@ struct Vec4D
 		me.w = w
 	}
 	
-	# ---
+	init zero  = Vec4D( 0.0, 0.0, 0.0, 0.0)
+	init neg   = Vec4D(-1.0,-1.0,-1.0,-1.0)
+	init one   = Vec4D( 1.0, 1.0, 1.0, 1.0)
+	init two   = Vec4D( 2.0, 2.0, 2.0, 2.0)
+	init half  = Vec4D( 0.5, 0.5, 0.5, 0.5)
 	
-	def zero  = Vec4D( 0.0, 0.0, 0.0, 0.0)
-	def neg   = Vec4D(-1.0,-1.0,-1.0,-1.0)
-	def one   = Vec4D( 1.0, 1.0, 1.0, 1.0)
-	def two   = Vec4D( 2.0, 2.0, 2.0, 2.0)
-	def half  = Vec4D( 0.5, 0.5, 0.5, 0.5)
-	
-	def left  = Vec4D(-1.0, 0.0, 0.0, 0.0)
-	def right = Vec4D( 1.0, 0.0, 0.0, 0.0)
-	def up    = Vec4D( 0.0, 1.0, 0.0, 0.0)
-	def down  = Vec4D( 0.0,-1.0, 0.0, 0.0)
-	def front = Vec4D( 0.0, 0.0, 1.0, 0.0)
-	def back  = Vec4D( 0.0, 0.0,-1.0, 0.0)
+	init left  = Vec4D(-1.0, 0.0, 0.0, 0.0)
+	init right = Vec4D( 1.0, 0.0, 0.0, 0.0)
+	init up    = Vec4D( 0.0, 1.0, 0.0, 0.0)
+	init down  = Vec4D( 0.0,-1.0, 0.0, 0.0)
+	init front = Vec4D( 0.0, 0.0, 1.0, 0.0)
+	init back  = Vec4D( 0.0, 0.0,-1.0, 0.0)
 	
 	# ---
 	

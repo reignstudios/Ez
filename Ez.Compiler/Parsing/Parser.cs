@@ -1541,7 +1541,7 @@ public struct Parser
 
 		this.readNextToken();
 
-		var node = this.parseNode(ownModule, ownDefine, ownScope);
+		var node = this.parsePostfixNode(ownModule, ownDefine, ownScope);
 		return new UnaryOperator(operToken, node);
 	}
 

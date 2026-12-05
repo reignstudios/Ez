@@ -2,7 +2,9 @@ struct Basis2D
 {
 	var me.x Vec2D
 	var me.y Vec2D
-
+	
+	init identity = Basis2D()
+	
 	init()
 	{
 		me.x = Vec2D(1, 0)
@@ -20,13 +22,9 @@ struct Basis2D
 		me.x = Vec2D(x)
 		me.y = Vec2D(y)
 	}
-	
-	func me.orthonormalize() Basis2D
-	{
-		var x = me.x.normal()
-		return Basis2D(x, Norm2D.assume(-x.y, x.x))
-	}
 
+	# ---
+	
 	func me.transform(v Vec2D) Vec2D
 	{
 		return Vec2D(
@@ -41,5 +39,13 @@ struct Basis2D
 			me.x.x * n.x + me.y.x * n.y,
 			me.x.y * n.x + me.y.y * n.y
 		)
+	}
+	
+	# ---
+	
+	func me.orthonormalize() Basis2D
+	{
+		var x = me.x.normal()
+		return Basis2D(x, Norm2D.assume(-x.y, x.x))
 	}
 }

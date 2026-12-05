@@ -2,6 +2,8 @@ struct Point2D
 {
 	var me.x Number
 	var me.y Number
+	
+	# ---
 
 	init()
 	{

@@ -14,6 +14,7 @@ public abstract class Operator : Node
 
 public class UnaryOperator : Operator
 {
+	public override bool isCompileTimeValue() { return this.node.isCompileTimeValue(); }
 	public Node node;
 
 	public FuncDefine? funcDefine; // Operator Overloading
@@ -47,6 +48,8 @@ public class UnaryOperator : Operator
 
 			if (!nodeTypeDef.isNumeric)
 			{
+				if (this.isCompileTimeValue())
+					throw new Compiler.Error($"Compile-time arithmetic requires numeric operands: {this.token.toError()}");
 				// Look for operator functions on this type or its base types.
 				FuncDefine? operDefine = null;
 				var searchTypeDef = nodeTypeDef;
@@ -210,6 +213,21 @@ public class BinaryOperator : Operator
 		this.nodeB = nodeB;
 	}
 
+	public override bool isCompileTimeValue()
+	{
+		switch (this.token.kind)
+		{
+			case Token.Kind.EqualOperator:
+			case Token.Kind.PlusEqualOperator:
+			case Token.Kind.MinusEqualOperator:
+			case Token.Kind.MultiplyEqualOperator:
+			case Token.Kind.DivideEqualOperator:
+			case Token.Kind.ModuloEqualOperator:
+				return false;
+		}
+		return this.nodeA.isCompileTimeValue() && this.nodeB.isCompileTimeValue();
+	}
+
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		//this.nodeA.resolveStructure(ownModule, ownScope, null);
@@ -222,15 +240,19 @@ public class BinaryOperator : Operator
 		this.nodeB.resolveStatements(ownModule, ownScope, null, caller);
 
 		var operatorKind = this.token.kind;
-			switch (operatorKind)
+		switch (operatorKind)
 		{
 			case Token.Kind.PlusEqualOperator: operatorKind = Token.Kind.PlusOperator; break;
 			case Token.Kind.MinusEqualOperator: operatorKind = Token.Kind.MinusOperator; break;
 			case Token.Kind.MultiplyEqualOperator: operatorKind = Token.Kind.MultiplyOperator; break;
 			case Token.Kind.DivideEqualOperator: operatorKind = Token.Kind.DivideOperator; break;
 		}
+
 		if (operatorKind != this.token.kind && this.token.line >= 0 && isConstTarget(this.nodeA))
+		{
 			throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}");
+		}
+
 		var isMathOp = false;
 		switch (operatorKind)
 		{
@@ -238,7 +260,6 @@ public class BinaryOperator : Operator
 			case Token.Kind.MinusOperator:
 			case Token.Kind.MultiplyOperator:
 			case Token.Kind.DivideOperator:
-
 				isMathOp = true;
 				break;
 		}
@@ -257,6 +278,8 @@ public class BinaryOperator : Operator
 			}
 			else
 			{
+				if (this.isCompileTimeValue())
+					throw new Compiler.Error($"Compile-time arithmetic requires numeric operands: {this.token.toError()}");
 				// Look for operator functions on this type or its base types.
 				FuncDefine? operDefine = null;
 				var searchTypeDef = nodeATypeDef;
@@ -323,7 +346,7 @@ public class BinaryOperator : Operator
 			return this.funcDefine.getTypeName();
 		}
 
-		return this.nodeA.getTypeName();
+		return this.isBooleanResult() ? Compiler.ezType_Bool?.getTypeName() : this.nodeA.getTypeName();
 	}
 
 	public override TypeDefine? getTypeDefine()
@@ -333,7 +356,14 @@ public class BinaryOperator : Operator
 			return this.funcDefine.getTypeDefine();
 		}
 
-		return this.nodeA.getTypeDefine();
+		return this.isBooleanResult() ? Compiler.ezType_Bool : this.nodeA.getTypeDefine();
+	}
+
+	private bool isBooleanResult()
+	{
+		return this.token.kind is Token.Kind.AndKeyword or Token.Kind.OrKeyword or
+			Token.Kind.IsEqualOperator or Token.Kind.NotEqualOperator or Token.Kind.LessThanOperator or
+			Token.Kind.LessThanOrEqualOperator or Token.Kind.GreaterThanOperator or Token.Kind.GreaterThanOrEqualOperator;
 	}
 
 	public override bool isTypeName() { return false; }

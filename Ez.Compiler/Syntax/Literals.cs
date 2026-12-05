@@ -10,6 +10,7 @@ public class Literal : Node
 	}
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context) { }
+	public override bool isCompileTimeValue() { return true; }
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller) { }
 
 	public override TypeName? getTypeName()

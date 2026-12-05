@@ -13,7 +13,13 @@ public partial class Builder_C
 		else
 		{
 			this.writeToken(writer, uniOper.token);
-			if (uniOper.node is Name uniName && uniName.define is DataDefine uniData && uniData.isIndirectRef())
+			if (uniOper.node is UnaryOperator)
+			{
+				writer.Write('(');
+				this.writeNode(writer, uniOper.node, context);
+				writer.Write(')');
+			}
+			else if (uniOper.node is Name uniName && uniName.define is DataDefine uniData && uniData.isIndirectRef())
 			{
 				writer.Write("(*");
 				this.writeNode(writer, uniOper.node, context);

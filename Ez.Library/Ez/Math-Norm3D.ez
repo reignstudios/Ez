@@ -3,7 +3,7 @@ struct Norm3D
 	var me.x Num
 	var me.y Num
 	var me.z Num
-		
+	
 	#init(x Num, y Num, z Num)
 	#{
 	#	me = Norm3D(Vec3D(x, y, z))
@@ -33,29 +33,27 @@ struct Norm3D
 		}
 	}
 	
-	func assume(x Number, y Number, z Number) Norm3D
+	init assume(x Num, y Num, z Num)
 	{
-		var n Norm3D
-		n.x = x
-		n.y = y
-		n.z = z
-		return n
+		#var n Norm3D
+		me.x = x
+		me.y = y
+		me.z = z
+		#return n
 	}
 	
-	# ---
+	init zero  = assume( 0.0, 0.0, 0.0)
+	init neg   = assume(-1.0,-1.0,-1.0)
+	init one   = assume( 1.0, 1.0, 1.0)
+	init two   = assume( 2.0, 2.0, 2.0)
+	init half  = assume( 0.5, 0.5, 0.5)
 	
-	def zero  = Norm3D.assume( 0.0, 0.0, 0.0)
-	def neg   = Norm3D.assume(-1.0,-1.0,-1.0)
-	def one   = Norm3D.assume( 1.0, 1.0, 1.0)
-	def two   = Norm3D.assume( 2.0, 2.0, 2.0)
-	def half  = Norm3D.assume( 0.5, 0.5, 0.5)
-	
-	def left  = Norm3D.assume(-1.0, 0.0, 0.0)
-	def right = Norm3D.assume( 1.0, 0.0, 0.0)
-	def up    = Norm3D.assume( 0.0, 1.0, 0.0)
-	def down  = Norm3D.assume( 0.0,-1.0, 0.0)
-	def front = Norm3D.assume( 0.0, 0.0, 1.0)
-	def back  = Norm3D.assume( 0.0, 0.0,-1.0)
+	init left  = assume(-1.0, 0.0, 0.0)
+	init right = assume( 1.0, 0.0, 0.0)
+	init up    = assume( 0.0, 1.0, 0.0)
+	init down  = assume( 0.0,-1.0, 0.0)
+	init front = assume( 0.0, 0.0, 1.0)
+	init back  = assume( 0.0, 0.0,-1.0)
 	
 	# ---
 	

@@ -4,6 +4,7 @@ public class Name : Node
 {
 	public Token token;
 	public NamedDefine? define;
+	internal Call? implicitInitializer;
 
 	public Name(Token token) : base()
 	{
@@ -29,6 +30,15 @@ public class Name : Node
 	{
 		this.resolveDefine(ownModule, ownScope, context, caller);
 		this.addToUsedDefines(ownModule);
+		if (context == null && caller == null && this.define is FuncDefine { isInitializerDefine: true } function)
+		{
+			this.implicitInitializer = new Call(this, Token.OpenParameter, Token.CloseParameter)
+			{
+				funcDefine = function,
+				isImplicitInitializer = true
+			};
+			this.implicitInitializer.resolveStatements(ownModule, ownScope, null, null);
+		}
 	}
 
 	protected void resolveDefine(Module? ownModule, Scope? ownScope, Node? context, Call? caller)

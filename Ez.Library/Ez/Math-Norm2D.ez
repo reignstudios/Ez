@@ -10,18 +10,13 @@ struct Norm2D
 	
 	init(v Vec2D)
 	{
-		#var scale = C.Math.fabsf(v.x)
-		#if C.Math.fabsf(v.y) > scale { scale = C.Math.fabsf(v.y) }
-		
-		#var unit = Vec2D(1, 0)
-		#if scale > 0
-		#{
-		#	var scaled = Vec2D(v.x / scale, v.y / scale)
-		#	unit = scaled.normalize()
+		# Optional prescaling for extreme finite inputs. Zero still falls back to +Z.
+		#var scale = C.Math.fabsf(x)
+		#if C.Math.fabsf(y) > scale { scale = C.Math.fabsf(y) }
+		#if scale > 0 {
+		#	x = x / scale
+		#	y = y / scale
 		#}
-		
-		#me.x = unit.x
-		#me.y = unit.y
 		
 		var length = v.length()
 		if length != 0 {
@@ -34,26 +29,22 @@ struct Norm2D
 		}
 	}
 	
-	func assume(x Num, y Num) Norm2D # TODO: Make `@hidden` to guard this.
+	init assume(x Num, y Num)
 	{
-		var n Norm2D
-		n.x = x
-		n.y = y
-		return n
+		me.x = x
+		me.y = y
 	}
+		
+	init zero  = assume( 0.0, 0.0)
+	init neg   = assume(-1.0,-1.0)
+	init one   = assume( 1.0, 1.0)
+	init two   = assume( 2.0, 2.0)
+	init half  = assume( 0.5, 0.5)
 	
-	# ---
-	
-	def zero  = Norm2D.assume( 0.0, 0.0)
-	def neg   = Norm2D.assume(-1.0,-1.0)
-	def one   = Norm2D.assume( 1.0, 1.0)
-	def two   = Norm2D.assume( 2.0, 2.0)
-	def half  = Norm2D.assume( 0.5, 0.5)
-	
-	def left  = Norm2D.assume(-1.0, 0.0)
-	def right = Norm2D.assume( 1.0, 0.0)
-	def up    = Norm2D.assume( 0.0, 1.0)
-	def down  = Norm2D.assume( 0.0,-1.0)
+	init left  = assume(-1.0, 0.0)
+	init right = assume( 1.0, 0.0)
+	init up    = assume( 0.0, 1.0)
+	init down  = assume( 0.0,-1.0)
 	
 	# ---
 	

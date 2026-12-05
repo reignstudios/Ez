@@ -3,6 +3,8 @@ struct Point3D
 	var me.x Number
 	var me.y Number
 	var me.z Number
+	
+	# ---
 
 	init()
 	{

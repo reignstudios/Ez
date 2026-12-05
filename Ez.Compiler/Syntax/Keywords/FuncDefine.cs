@@ -12,42 +12,6 @@ public class FuncDefine : KeyDefine
 	internal bool isInitializerDefine;
 	internal Node? aliasExpression;
 
-	internal Definition? lowerAlias(Definition? definition)
-	{
-		if (definition is not Assignment assignment) return definition;
-		var expression = TakeAction.unwrapParentheses(assignment.node);
-		var call = expression is DotOperator dot ? dot.nodeB as Call : expression as Call;
-		if (call == null)
-			throw new Compiler.Error($"An alias requires a call: {assignment.equalToken.toError()}");
-		if (call.arguments != null)
-		{
-			foreach (var argument in call.arguments)
-			{
-				var value = TakeAction.unwrapParentheses(argument);
-				if (value is Literal) continue;
-				if (value is Name name && name is not TypeName && this.hasAliasParameter(name.token)) continue;
-				throw new Compiler.Error($"Alias arguments must be literals or alias parameters: {assignment.equalToken.toError()}");
-			}
-		}
-		this.aliasExpression = expression;
-		var body = new CodeScope();
-		if (this.returnDefine != null)
-		{
-			this.constructorReturn = new ReturnAction(this.ownModule, this, body, assignment.equalToken, expression);
-			body.addNode(this.constructorReturn);
-		}
-		else body.addNode(expression);
-		return body;
-	}
-
-	private bool hasAliasParameter(Token name)
-	{
-		if (this.parameters == null) return false;
-		foreach (var parameter in this.parameters)
-			if (parameter.nameToken.isText(name)) return true;
-		return false;
-	}
-
 	public FuncDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
@@ -99,6 +63,56 @@ public class FuncDefine : KeyDefine
 		}
 
 		return false;
+	}
+
+	private bool hasAliasParameter(Token name)
+	{
+		if (this.parameters == null) return false;
+
+		foreach (var parameter in this.parameters)
+		{
+			if (parameter.nameToken.isText(name))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	internal Definition? lowerAlias(Definition? definition)
+	{
+		if (definition is not Assignment assignment) return definition;
+
+		var expression = TakeAction.unwrapParentheses(assignment.node);
+
+		var call = expression is DotOperator dot ? dot.nodeB as Call : expression as Call;
+		if (call == null) throw new Compiler.Error($"An alias requires a call: {assignment.equalToken.toError()}");
+
+		if (call.arguments != null)
+		{
+			foreach (var argument in call.arguments)
+			{
+				var value = TakeAction.unwrapParentheses(argument);
+				if (value.isCompileTimeValue()) continue;
+				if (value is Name name && name is not TypeName && this.hasAliasParameter(name.token)) continue;
+				throw new Compiler.Error($"Alias arguments must be compile-time values or alias parameters: {assignment.equalToken.toError()}");
+			}
+		}
+
+		this.aliasExpression = expression;
+
+		var body = new CodeScope();
+		if (this.returnDefine != null)
+		{
+			this.constructorReturn = new ReturnAction(this.ownModule, this, body, assignment.equalToken, expression);
+			body.addNode(this.constructorReturn);
+		}
+		else
+		{
+			body.addNode(expression);
+		}
+		return body;
 	}
 
 	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)

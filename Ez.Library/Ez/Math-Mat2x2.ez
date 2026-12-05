@@ -2,19 +2,20 @@ struct Mat2x2
 {
 	var me.x Vec2D
 	var me.y Vec2D
-
-	def identity = Mat2x2()
 	
-	init()
-	{
-		me.identity()
-	}
+	# ---
+	
+	init identity = Mat2x2()
+	
+	init() { me.identity() }
 	
 	init(x Vec2D, y Vec2D)
 	{
 		me.x = x
 		me.y = y
 	}
+	
+	# ---
 	
 	func me.identity()
 	{

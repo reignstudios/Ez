@@ -1,7 +1,7 @@
 use Ez.Math
 
 func add(x Int, y Int) Int { return x + y }
-func addOne(y Int) Int = add(1, y)
+func addOne(y Int) Int = add(3 + (-2), y)
 func check(x Int, y Int) { if x != y { C.Lib.exit(1) } }
 func checkOne(y Int) = check(1, y)
 
@@ -27,6 +27,8 @@ struct Point
 	init origin() { me.x = 0 }
 	init fromX(x Int) = Point(x)
 	init unit = Point(1)
+	init assume(x Int) { me.x = x }
+	init negative = assume(-2)
 }
 
 func main()
@@ -39,5 +41,6 @@ func main()
 	var f = Chained(7, 8)
 	checkOne(f.second - 7)
 	if Vec3D.up.y != 1 { C.Lib.exit(1) }
+	if Point.negative.x != -2 or Norm2D.neg.x != -1 or Norm3D.zero.z != 0 { C.Lib.exit(1) }
 	if addOne(b.x) != 3 or a.x != 0 or c.x != 1 or d.second != 4 or e.first != 5 { C.Lib.exit(1) }
 }

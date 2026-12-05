@@ -4,12 +4,11 @@ struct Mat3x3
 	var me.y Vec3D
 	var me.z Vec3D
 	
-	def identity = Mat3x3()
+	# --
 	
-	init()
-	{
-		me.identity()
-	}
+	init identity = Mat3x3()
+	
+	init() { me.identity() }
 	
 	init(x Vec3D, y Vec3D, z Vec3D)
 	{
@@ -17,6 +16,8 @@ struct Mat3x3
 		me.y = y
 		me.z = z
 	}
+	
+	# ---
 	
 	func me.identity()
 	{

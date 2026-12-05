@@ -3,6 +3,8 @@ struct Basis3D
 	var me.x Vec3D
 	var me.y Vec3D
 	var me.z Vec3D
+	
+	init identity = Basis3D()
 
 	init()
 	{
@@ -43,7 +45,9 @@ struct Basis3D
 	#	me.y = Vec3D(2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x))
 	#	me.z = Vec3D(2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y))
 	#}
-
+	
+	# ---
+	
 	func me.transform(v Vec3D) Vec3D
 	{
 		return Vec3D(
@@ -61,7 +65,9 @@ struct Basis3D
 			me.x.z * n.x + me.y.z * n.y + me.z.z * n.z
 		)
 	}
-
+	
+	# ---
+	
 	func me.orthonormalize() Basis3D
 	{
 		var x = me.x.normal()

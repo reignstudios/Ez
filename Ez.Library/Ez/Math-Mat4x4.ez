@@ -5,12 +5,11 @@ struct Mat4x4
 	var me.z Vec4D
 	var me.w Vec4D
 	
-	def identity = Mat4x4()
+	# ---
 	
-	init()
-	{
-		me.identity()
-	}
+	init identity = Mat4x4()
+	
+	init() { me.identity() }
 	
 	init(x Vec4D, y Vec4D, z Vec4D, w Vec4D)
 	{
@@ -43,6 +42,8 @@ struct Mat4x4
 		me.z = Vec4D(basis.z.x * scale.x, basis.z.y * scale.y, basis.z.z * scale.z, 0)
 		me.w = Vec4D(pos.x, pos.y, pos.z, 1)
 	}
+	
+	# ---
 	
 	func me.identity()
 	{
@@ -81,8 +82,10 @@ struct Mat4x4
 		)
 	}
 	
-	func me.rotate(euler Vec3D) {} # TODO
-	func me.rotate(quat Quat) {} # TODO
+	# ---
+	
+	func me.rotate(euler Vec3D) { } # TODO
+	func me.rotate(quat Quat) { } # TODO
 	
 	func me.translate(offset Vec3D) Mat4x4
 	{

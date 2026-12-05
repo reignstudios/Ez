@@ -6,6 +6,11 @@ public partial class Builder_C
 {
 	public override void writeName(StreamWriter writer, Name name)
 	{
+		if (name.implicitInitializer != null)
+		{
+			this.writeCall(writer, name.implicitInitializer, DefineContext.Function);
+			return;
+		}
 		//this.writeNameImpl(writer, name, false); // TODO: Looks like this is the only place this is called. Merge into here.
 		if (name.define == null)
 		{
@@ -39,7 +44,9 @@ public partial class Builder_C
 			{
 				if (nameVarDefine.assignment != null)
 				{
+					writer.Write('(');
 					this.writeNode(writer, nameVarDefine.assignment.node, DefineContext.Function);
+					writer.Write(')');
 				}
 				else
 				{
