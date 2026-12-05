@@ -1,0 +1,9 @@
+struct Value
+{
+	var me.number Int
+	init(number Int) { me.number = number }
+}
+
+def value = Value(42)
+
+func main() {}

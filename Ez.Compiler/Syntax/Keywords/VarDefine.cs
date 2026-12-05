@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 
 public class VarDefine : DataDefine
 {
@@ -7,7 +7,6 @@ public class VarDefine : DataDefine
 	internal bool hasScopeExitCleanup;
 	internal bool isCompilerGenerated;
 	internal bool isIteratorBinding;
-	private bool isResolvingDefAssignment;
 
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
@@ -48,40 +47,19 @@ public class VarDefine : DataDefine
 		return !this.isDef();
 	}
 
-	private void ensureDefTypeResolved()
-	{
-		if (!this.isDef() || this.typeName != null || this.assignment == null || this.isResolvingDefAssignment) return;
-
-		this.isResolvingDefAssignment = true;
-		try
-		{
-			this.assignment.resolveStatements(this.ownModule, this.ownScope);
-			this.typeName = this.assignment.node.getTypeName();
-			this.typeDefine = this.assignment.node.getTypeDefine();
-		}
-		finally
-		{
-			this.isResolvingDefAssignment = false;
-		}
-	}
-
-	public override TypeName? getTypeName()
-	{
-		this.ensureDefTypeResolved();
-		return base.getTypeName();
-	}
-
-	public override TypeDefine? getTypeDefine()
-	{
-		this.ensureDefTypeResolved();
-		return base.getTypeDefine();
-	}
-
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		this.validatePlacement();
+		if (this.isDef() && this.assignment != null && this.assignment.node is not Literal)
+			throw new Compiler.Error($"A `def` initializer must be a literal: {this.nameToken.toError()}");
 
 		base.resolveStructure(ownModule, ownScope, context);
+
+		if (this.isDef() && this.typeNode == null && this.assignment?.node is Literal literal)
+		{
+			this.typeDefine = literal.getTypeDefine();
+			this.typeName = this.typeDefine?.getTypeName();
+		}
 
 		this.validateResolvedType(this.typeName, this.typeDefine);
 	}

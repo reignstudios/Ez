@@ -204,6 +204,7 @@ Each entity type tracks the number of live slots separately from its backing arr
 
 ### `def`
 - **Model intent**: Compile-time constant values.
+- **Initializer**: A single literal. Calls, operators, and references to other bindings are not permitted. An `@extern` declaration can omit the initializer.
 - **Allowed types**: `struct` (with `@numeric` attribute), `enum` values
 
 ### `var`
