@@ -11,15 +11,23 @@ struct Line3D
 
 	func me.pointAt(t Num) Vec3D
 	{
-		return Vec3D(me.origin.x + t * me.direction.x,
-			me.origin.y + t * me.direction.y, me.origin.z + t * me.direction.z)
+		return Vec3D(
+			me.origin.x + t * me.direction.x,
+			me.origin.y + t * me.direction.y,
+			me.origin.z + t * me.direction.z
+		)
 	}
 
-	func me.closestPoint(point Vec3D) Vec3D
+	func me.closestPoint(p Vec3D) Vec3D
 	{
 		var squaredLength = me.direction.dot()
 		if squaredLength == 0 { return me.origin }
-		var offset = Vec3D(point.x - me.origin.x, point.y - me.origin.y, point.z - me.origin.z)
+		
+		var offset = Vec3D(
+			p.x - me.origin.x,
+			p.y - me.origin.y,
+			p.z - me.origin.z
+		)
 		return me.pointAt(offset.dot(me.direction) / squaredLength)
 	}
 }

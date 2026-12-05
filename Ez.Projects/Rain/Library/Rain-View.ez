@@ -55,13 +55,13 @@ piece ViewPort
 	
 	func me.reset()
 	{
-		me.viewMatrix = Mat4x4.identity()
+		me.viewMatrix = Mat4x4.identity
 		me.viewProjectionMatrix = me.projectionMatrix.transform(me.viewMatrix)
 	}
 	
 	func me.lookAt(position Vec3D, target Vec3D)
 	{
-		me.viewMatrix = Mat4x4.lookAt(position, target, Norm3D.up())
+		me.viewMatrix = Mat4x4.lookAt(position, target, Norm3D.up)
 		me.viewProjectionMatrix = me.projectionMatrix.transform(me.viewMatrix)
 	}
 	

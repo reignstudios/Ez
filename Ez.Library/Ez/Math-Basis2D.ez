@@ -1,38 +1,45 @@
 struct Basis2D
 {
-	var me.x Vector2D
-	var me.y Vector2D
+	var me.x Vec2D
+	var me.y Vec2D
 
 	init()
 	{
-		me.x = Vector2D(1, 0)
-		me.y = Vector2D(0, 1)
+		me.x = Vec2D(1, 0)
+		me.y = Vec2D(0, 1)
 	}
 
-	init(x Vector2D, y Vector2D)
+	init(x Vec2D, y Vec2D)
 	{
 		me.x = x
 		me.y = y
 	}
 	
-	# Preserve X and rebuild a positively oriented perpendicular Y.
-	func me.orthonormalize() Basis2D
+	init(x Norm2D, y Norm2D)
 	{
-		var x = Vector2D(Normal2D(me.x))
-		return Basis2D(x, Vector2D(-x.y, x.x))
+		me.x = Vec2D(x)
+		me.y = Vec2D(y)
 	}
 	
-	func me.transform(vector Vector2D) Vector2D
+	func me.orthonormalize() Basis2D
 	{
-		return Vector2D(me.x.x * vector.x + me.y.x * vector.y, me.x.y * vector.x + me.y.y * vector.y)
+		var x = me.x.normal()
+		return Basis2D(x, Norm2D.assume(-x.y, x.x))
 	}
 
-	func me.transform(vector Vec2D) Vec2D
+	func me.transform(v Vec2D) Vec2D
 	{
-		var result = me.transform(Vector2D(vector.x, vector.y))
-		return Vec2D(result.x, result.y)
+		return Vec2D(
+			me.x.x * v.x + me.y.x * v.y,
+			me.x.y * v.x + me.y.y * v.y
+		)
 	}
 
-	func me.transform(normal Normal2D) Normal2D { return Normal2D(me.transform(Vector2D(normal))) }
-	func me.transform(normal Norm2D) Norm2D { return Norm2D(me.transform(Vec2D(normal))) }
+	func me.transform(n Norm2D) Norm2D
+	{
+		return Norm2D.assume(
+			me.x.x * n.x + me.y.x * n.y,
+			me.x.y * n.x + me.y.y * n.y
+		)
+	}
 }

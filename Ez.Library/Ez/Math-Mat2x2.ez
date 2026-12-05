@@ -1,23 +1,40 @@
 struct Mat2x2
 {
-	# Stored as columns.
-	func identity() Mat2x2 { return Mat2x2(Vec2D(1, 0), Vec2D(0, 1)) }
-
-	func me.transform(vector Vec2D) Vec2D
-	{
-		return Vec2D(me.x.x * vector.x + me.y.x * vector.y, me.x.y * vector.x + me.y.y * vector.y)
-	}
-
-	func me.transform(matrix Mat2x2) Mat2x2
-	{
-		return Mat2x2(me.transform(matrix.x), me.transform(matrix.y))
-	}
 	var me.x Vec2D
 	var me.y Vec2D
 
+	def identity = Mat2x2()
+	
+	init()
+	{
+		me.identity()
+	}
+	
 	init(x Vec2D, y Vec2D)
 	{
 		me.x = x
 		me.y = y
+	}
+	
+	func me.identity()
+	{
+		me.x = Vec2D(1, 0)
+		me.y = Vec2D(0, 1)
+	}
+
+	func me.transform(v Vec2D) Vec2D
+	{
+		return Vec2D(
+			me.x.x * v.x + me.y.x * v.y,
+			me.x.y * v.x + me.y.y * v.y
+		)
+	}
+
+	func me.transform(m Mat2x2) Mat2x2
+	{
+		return Mat2x2(
+			me.transform(m.x),
+			me.transform(m.y)
+		)
 	}
 }

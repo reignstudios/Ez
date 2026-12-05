@@ -1,28 +1,45 @@
 struct Mat3x3
 {
-	# Stored as columns.
-	func identity() Mat3x3 { return Mat3x3(Vec3D(1, 0, 0), Vec3D(0, 1, 0), Vec3D(0, 0, 1)) }
-
-	func me.transform(vector Vec3D) Vec3D
-	{
-		return Vec3D(
-			me.x.x * vector.x + me.y.x * vector.y + me.z.x * vector.z,
-			me.x.y * vector.x + me.y.y * vector.y + me.z.y * vector.z,
-			me.x.z * vector.x + me.y.z * vector.y + me.z.z * vector.z)
-	}
-
-	func me.transform(matrix Mat3x3) Mat3x3
-	{
-		return Mat3x3(me.transform(matrix.x), me.transform(matrix.y), me.transform(matrix.z))
-	}
 	var me.x Vec3D
 	var me.y Vec3D
 	var me.z Vec3D
-
+	
+	def identity = Mat3x3()
+	
+	init()
+	{
+		me.identity()
+	}
+	
 	init(x Vec3D, y Vec3D, z Vec3D)
 	{
 		me.x = x
 		me.y = y
 		me.z = z
+	}
+	
+	func me.identity()
+	{
+		me.x = Vec3D(1, 0, 0)
+		me.y = Vec3D(0, 1, 0)
+		me.z = Vec3D(0, 0, 1)
+	}
+
+	func me.transform(v Vec3D) Vec3D
+	{
+		return Vec3D(
+			me.x.x * v.x + me.y.x * v.y + me.z.x * v.z,
+			me.x.y * v.x + me.y.y * v.y + me.z.y * v.z,
+			me.x.z * v.x + me.y.z * v.y + me.z.z * v.z
+		)
+	}
+
+	func me.transform(m Mat3x3) Mat3x3
+	{
+		return Mat3x3(
+			me.transform(m.x),
+			me.transform(m.y),
+			me.transform(m.z)
+		)
 	}
 }

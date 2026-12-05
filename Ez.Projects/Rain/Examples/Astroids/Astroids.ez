@@ -285,7 +285,7 @@ func flightLoop(
 		rocks[i].angular = randomVector(-1.5, 1.5)
 		rocks[i].hits = 0
 		rocks[i].scale = randomRange(0.5, 10)
-		rocks[i].basis = Basis3D(Quat(Norm3D.right(), randomRange(0, 6.283185)))
+		rocks[i].basis = Basis3D(Quat(Norm3D.right, randomRange(0, 6.283185)))
 		rotateRock(rocks[i], randomVector(0, 6.283185), 1)
 		i = i + 1
 	}

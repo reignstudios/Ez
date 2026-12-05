@@ -69,35 +69,27 @@ func run()
 	SDL.log("App begin.")
 	
 	var isRunning Bool = true
-	for isRunning
-	{
+	for isRunning {
+		# Handle events.
 		var event SDL.Event
 		for SDL.pollEvent(event) {
-			if event.type == SDL.EventType.quit {
-				isRunning = false
-			}
+			if event.type == SDL.EventType.quit { isRunning = false }
 			else event.type == SDL.EventType.key_down {
-				if event.key.scancode == SDL.scancode_escape {
-					isRunning = false
-				}
-				else event.key.scancode == SDL.scancode_space {
-					SDL.log("Hello, World!")
-				}
+				# Handle keyboard input.
+				if event.key.scancode == SDL.scancode_escape { isRunning = false }
+				else event.key.scancode == SDL.scancode_space { SDL.log("Hello, World!") }
 			}
 		}
 		
+		# Handle quit.
 		if isRunning != true { break }
 		
+		# Draw the screen.
 		render()
 	}
 	
 	SDL.log("App quit.")
 	cleanup()
-}
-
-func quit()
-{
-	
 }
 
 # ---

@@ -5,17 +5,6 @@ struct Vec4D
 	var me.z Num
 	var me.w Num
 	
-	func zero() Vec4D { return Vec4D( 0.0, 0.0, 0.0, 0.0) }
-	func neg() Vec4D { return Vec4D(-1.0,-1.0,-1.0,-1.0) }
-	func one() Vec4D { return Vec4D( 1.0, 1.0, 1.0, 1.0) }
-	func two() Vec4D { return Vec4D( 2.0, 2.0, 2.0, 2.0) }
-	func left() Vec4D { return Vec4D(-1.0, 0.0, 0.0, 0.0) }
-	func right() Vec4D { return Vec4D( 1.0, 0.0, 0.0, 0.0) }
-	func up() Vec4D { return Vec4D( 0.0, 1.0, 0.0, 0.0) }
-	func down() Vec4D { return Vec4D( 0.0,-1.0, 0.0, 0.0) }
-	func front() Vec4D { return Vec4D( 0.0, 0.0, 1.0, 0.0) }
-	func back() Vec4D { return Vec4D( 0.0, 0.0,-1.0, 0.0) }
-	
 	init()
 	{
 		me.x = 0.0
@@ -23,7 +12,31 @@ struct Vec4D
 		me.z = 0.0
 		me.w = 0.0
 	}
-
+	
+	init(n Num)
+	{
+		me.x = n
+		me.y = n
+		me.z = n
+		me.w = n
+	}
+	
+	init(n Norm3D)
+	{
+		me.x = n.x
+		me.y = n.y
+		me.z = n.z
+		me.w = 0.0
+	}
+	
+	init(x Num, y Num, z Num)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+		me.w = 0.0
+	}
+	
 	init(x Num, y Num, z Num, w Num)
 	{
 		me.x = x
@@ -34,18 +47,54 @@ struct Vec4D
 	
 	# ---
 	
-	func me.normalize() Vec4D
-	{
-		var length = C.Math.sqrtf(me.dot())
-		if length == 0 { return Vec4D(0, 0, 0, 0) }
-		
-		return Vec4D(
-			me.x / length,
-			me.y / length,
-			me.z / length,
-			me.w / length
-		)
-	}
+	def zero  = Vec4D( 0.0, 0.0, 0.0, 0.0)
+	def neg   = Vec4D(-1.0,-1.0,-1.0,-1.0)
+	def one   = Vec4D( 1.0, 1.0, 1.0, 1.0)
+	def two   = Vec4D( 2.0, 2.0, 2.0, 2.0)
+	def half  = Vec4D( 0.5, 0.5, 0.5, 0.5)
+	
+	def left  = Vec4D(-1.0, 0.0, 0.0, 0.0)
+	def right = Vec4D( 1.0, 0.0, 0.0, 0.0)
+	def up    = Vec4D( 0.0, 1.0, 0.0, 0.0)
+	def down  = Vec4D( 0.0,-1.0, 0.0, 0.0)
+	def front = Vec4D( 0.0, 0.0, 1.0, 0.0)
+	def back  = Vec4D( 0.0, 0.0,-1.0, 0.0)
+	
+	# ---
+	
+	#def me.xx = Vec2D(me.x, me.x)
+	#def me.xy = Vec2D(me.x, me.y)
+	#def me.xz = Vec2D(me.x, me.z)
+	#
+	#def me.yx = Vec2D(me.y, me.x)
+	#def me.yy = Vec2D(me.y, me.y)
+	#def me.yz = Vec2D(me.y, me.z)
+	#
+	#def me.zx = Vec2D(me.z, me.x)
+	#def me.zy = Vec2D(me.z, me.y)
+	#def me.zz = Vec2D(me.z, me.z)
+	
+	# ---
+	
+	func me + (n Num) { me.x += n  me.y += n  me.z += n  me.w += n }
+	func me - (n Num) { me.x -= n  me.y -= n  me.z -= n  me.w -= n }
+	func me * (n Num) { me.x *= n  me.y *= n  me.z *= n  me.w *= n }
+	func me / (n Num) { me.x /= n  me.y /= n  me.z /= n  me.w /= n }
+	
+	func me + (v Vec3D) { me.x += v.x  me.y += v.y  me.z += v.z }
+	func me - (v Vec3D) { me.x -= v.x  me.y -= v.y  me.z -= v.z }
+	func me * (v Vec3D) { me.x *= v.x  me.y *= v.y  me.z *= v.z }
+	func me / (v Vec3D) { me.x /= v.x  me.y /= v.y  me.z /= v.z }
+	
+	func me + (n Norm3D) { me.x += n.x  me.y += n.y  me.z += n.z }
+	func me - (n Norm3D) { me.x -= n.x  me.y -= n.y  me.z -= n.z }
+	func me * (n Norm3D) { me.x *= n.x  me.y *= n.y  me.z *= n.z }
+	func me / (n Norm3D) { me.x /= n.x  me.y /= n.y  me.z /= n.z }
+	
+	func me + (v Vec4D) { me.x += v.x  me.y += v.y  me.z += v.z  me.w += v.w }
+	func me - (v Vec4D) { me.x -= v.x  me.y -= v.y  me.z -= v.z  me.w -= v.w }
+	func me * (v Vec4D) { me.x *= v.x  me.y *= v.y  me.z *= v.z  me.w *= v.w }
+	func me / (v Vec4D) { me.x /= v.x  me.y /= v.y  me.z /= v.z  me.w /= v.w }
 	
 	# ---
 	
@@ -62,6 +111,49 @@ struct Vec4D
 			(me.z * v.z) +
 			(me.w * v.w)
 	}
+	
+	# TODO: `func me.cross(...)`
+	
+	# ---
+	
+	func me.length() Num
+	{
+		return C.Math.sqrtf(me.dot())
+	}
+	
+	func me.normal() Vec4D
+	{
+		var length = me.length()
+		if length != 0 {
+			return Vec4D(
+				me.x / length,
+				me.y / length,
+				me.z / length,
+				me.w / length
+			)
+		}
+		return zero
+		
+	}
+	
+	func me.normalize()
+	{
+		var length = me.length()
+		if length != 0 {
+			me.x /= length
+			me.y /= length
+			me.z /= length
+			me.w /= length
+		}
+		else {
+			me.x = 0.0
+			me.y = 0.0
+			me.z = 0.0
+			me.w = 0.0
+		}
+	}
+	
+	# ---
 	
 	func me.lerp(v Vec4D, t Num) Vec4D
 	{

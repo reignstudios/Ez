@@ -34,63 +34,49 @@ struct Vec3D
 	
 	# ---
 	
-	#def zero  = Vec3D( 0.0, 0.0, 0.0)
-	#def neg   = Vec3D(-1.0,-1.0,-1.0)
-	#def one   = Vec3D( 1.0, 1.0, 1.0)
-	#def two   = Vec3D( 2.0, 2.0, 2.0)
-	#def half  = Vec3D( 0.5, 0.5, 0.5)
-	init zero = Vec3D( 0, 0, 0)
-	func neg()   Vec3D { return Vec3D(-1,-1,-1) }
-	init one = Vec3D( 1, 1, 1)
-	init two = Vec3D( 2, 2, 2)
-	init half = Vec3D( 0.5, 0.5, 0.5)
-	#def left  = Vec3D(-1.0, 0.0, 0.0)
-	#def right = Vec3D( 1.0, 0.0, 0.0)
-	#def up    = Vec3D( 0.0, 1.0, 0.0)
-	#def down  = Vec3D( 0.0,-1.0, 0.0)
-	#def front = Vec3D( 0.0, 0.0, 1.0)
-	#def back  = Vec3D( 0.0, 0.0,-1.0)
-	func left()  Vec3D { return Vec3D(-1, 0, 0) }
-	init right = Vec3D( 1, 0, 0)
-	init up = Vec3D( 0, 1, 0)
-	func down()  Vec3D { return Vec3D( 0,-1, 0) }
-	init front = Vec3D( 0, 0, 1)
-	func back()  Vec3D { return Vec3D( 0, 0,-1) }
+	def zero  = Vec3D( 0.0, 0.0, 0.0)
+	def neg   = Vec3D(-1.0,-1.0,-1.0)
+	def one   = Vec3D( 1.0, 1.0, 1.0)
+	def two   = Vec3D( 2.0, 2.0, 2.0)
+	def half  = Vec3D( 0.5, 0.5, 0.5)
+	
+	def left  = Vec3D(-1.0, 0.0, 0.0)
+	def right = Vec3D( 1.0, 0.0, 0.0)
+	def up    = Vec3D( 0.0, 1.0, 0.0)
+	def down  = Vec3D( 0.0,-1.0, 0.0)
+	def front = Vec3D( 0.0, 0.0, 1.0)
+	def back  = Vec3D( 0.0, 0.0,-1.0)
 	
 	# ---
 	
-	func me.xx() Vec2D { return Vec2D(me.x, me.x) }
-	func me.xy() Vec2D { return Vec2D(me.x, me.y) }
-	func me.xz() Vec2D { return Vec2D(me.x, me.z) }
-	
-	func me.yx() Vec2D { return Vec2D(me.y, me.x) }
-	func me.yy() Vec2D { return Vec2D(me.y, me.y) }
-	func me.yz() Vec2D { return Vec2D(me.y, me.z) }
-	
-	func me.zx() Vec2D { return Vec2D(me.z, me.x) }
-	func me.zy() Vec2D { return Vec2D(me.z, me.y) }
-	func me.zz() Vec2D { return Vec2D(me.z, me.z) }
-	
-	# ---
-	
-	func me + (n Num) { me.x = me.x + n  me.y = me.y + n  me.z = me.z + n }
-	func me - (n Num) { me.x = me.x - n  me.y = me.y - n  me.z = me.z - n }
-	func me * (n Num) { me.x = me.x * n  me.y = me.y * n  me.z = me.z * n }
-	func me / (n Num) { me.x = me.x / n  me.y = me.y / n  me.z = me.z / n }
-	#func me % (n Num) { me.x = me.x % n  me.y = me.y % n  me.z = me.z % n }
-	
-	func me + (v Vec3D) { me.x = me.x + v.x  me.y = me.y + v.y  me.z = me.z + v.z }
-	func me - (v Vec3D) { me.x = me.x - v.x  me.y = me.y - v.y  me.z = me.z - v.z }
-	func me * (v Vec3D) { me.x = me.x * v.x  me.y = me.y * v.y  me.z = me.z * v.z }
-	func me / (v Vec3D) { me.x = me.x / v.x  me.y = me.y / v.y  me.z = me.z / v.z }
-	#func me % (v Vec3D) { me.x = me.x % v.x  me.y = me.y % v.y  me.z = me.z % v.z }
+	#def me.xx = Vec2D(me.x, me.x)
+	#def me.xy = Vec2D(me.x, me.y)
+	#def me.xz = Vec2D(me.x, me.z)
+	#
+	#def me.yx = Vec2D(me.y, me.x)
+	#def me.yy = Vec2D(me.y, me.y)
+	#def me.yz = Vec2D(me.y, me.z)
+	#
+	#def me.zx = Vec2D(me.z, me.x)
+	#def me.zy = Vec2D(me.z, me.y)
+	#def me.zz = Vec2D(me.z, me.z)
 	
 	# ---
 	
-	func me.normalize() Norm3D
-	{
-		return Norm3D(me)
-	}
+	func me + (n Num) { me.x += n  me.y += n  me.z += n }
+	func me - (n Num) { me.x -= n  me.y -= n  me.z -= n }
+	func me * (n Num) { me.x *= n  me.y *= n  me.z *= n }
+	func me / (n Num) { me.x /= n  me.y /= n  me.z /= n }
+	
+	func me + (v Vec3D) { me.x += v.x  me.y += v.y  me.z += v.z }
+	func me - (v Vec3D) { me.x -= v.x  me.y -= v.y  me.z -= v.z }
+	func me * (v Vec3D) { me.x *= v.x  me.y *= v.y  me.z *= v.z }
+	func me / (v Vec3D) { me.x /= v.x  me.y /= v.y  me.z /= v.z }
+	
+	func me + (n Norm3D) { me.x += n.x  me.y += n.y  me.z += n.z }
+	func me - (n Norm3D) { me.x -= n.x  me.y -= n.y  me.z -= n.z }
+	func me * (n Norm3D) { me.x *= n.x  me.y *= n.y  me.z *= n.z }
+	func me / (n Norm3D) { me.x /= n.x  me.y /= n.y  me.z /= n.z }
 	
 	# ---
 	
@@ -133,6 +119,33 @@ struct Vec3D
 			(me.z * n.x) - (me.x * n.z),
 			(me.x * n.y) - (me.y * n.x)
 		)
+	}
+	
+	# ---
+	
+	func me.length() Num
+	{
+		return C.Math.sqrtf(me.dot())
+	}
+	
+	func me.normal() Norm3D
+	{
+		return Norm3D(me)
+	}
+	
+	func me.normalize()
+	{
+		var length = me.length()
+		if length != 0.0 {
+			me.x /= length
+			me.y /= length
+			me.z /= length
+		}
+		else {
+			me.x = 0.0
+			me.y = 0.0
+			me.z = 1.0
+		}
 	}
 	
 	# ---

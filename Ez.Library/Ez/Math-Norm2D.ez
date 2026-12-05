@@ -1,21 +1,73 @@
 struct Norm2D
 {
-	# Externally read-only components. Construct from a finite vector; zero selects +X.
 	var me.x Num
 	var me.y Num
-
-	init(vector Vec2D)
+	
+	#init(x Num, y Num)
+	#{
+	#	me = Norm2D(Vec2D(x, y))
+	#}
+	
+	init(v Vec2D)
 	{
-		var scale = C.Math.fabsf(vector.x)
-		if C.Math.fabsf(vector.y) > scale { scale = C.Math.fabsf(vector.y) }
-		var unit = Vec2D(1, 0)
-		if scale > 0
-		{
-			var scaled = Vec2D(vector.x / scale, vector.y / scale)
-			unit = scaled.normalize()
+		#var scale = C.Math.fabsf(v.x)
+		#if C.Math.fabsf(v.y) > scale { scale = C.Math.fabsf(v.y) }
+		
+		#var unit = Vec2D(1, 0)
+		#if scale > 0
+		#{
+		#	var scaled = Vec2D(v.x / scale, v.y / scale)
+		#	unit = scaled.normalize()
+		#}
+		
+		#me.x = unit.x
+		#me.y = unit.y
+		
+		var length = v.length()
+		if length != 0 {
+			me.x = v.x / length
+			me.y = v.y / length
 		}
-		me.x = unit.x
-		me.y = unit.y
+		else {
+			me.x = 0
+			me.y = 1
+		}
 	}
-
+	
+	func assume(x Num, y Num) Norm2D # TODO: Make `@hidden` to guard this.
+	{
+		var n Norm2D
+		n.x = x
+		n.y = y
+		return n
+	}
+	
+	# ---
+	
+	def zero  = Norm2D.assume( 0.0, 0.0)
+	def neg   = Norm2D.assume(-1.0,-1.0)
+	def one   = Norm2D.assume( 1.0, 1.0)
+	def two   = Norm2D.assume( 2.0, 2.0)
+	def half  = Norm2D.assume( 0.5, 0.5)
+	
+	def left  = Norm2D.assume(-1.0, 0.0)
+	def right = Norm2D.assume( 1.0, 0.0)
+	def up    = Norm2D.assume( 0.0, 1.0)
+	def down  = Norm2D.assume( 0.0,-1.0)
+	
+	# ---
+	
+	func me.dot(v Vec3D) Num
+	{
+		return
+			(me.x * v.x) +
+			(me.y * v.y)
+	}
+	
+	func me.dot(v Norm2D) Num
+	{
+		return
+			(me.x * v.x) +
+			(me.y * v.y)
+	}
 }
