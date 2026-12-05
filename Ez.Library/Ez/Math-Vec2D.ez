@@ -1,83 +1,142 @@
 struct Vec2D
 {
-	func me.normalize() Vec2D
-	{
-		var length = C.Math.sqrtf(me.dot())
-		if length == 0 { return Vec2D(0, 0) }
-		return Vec2D(me.x / length, me.y / length)
-	}
-
-	func me.lerp(other Vec2D, t Num) Vec2D
-	{
-		return Vec2D(me.x + (other.x - me.x) * t, me.y + (other.y - me.y) * t)
-	}
-
-	init(normal Norm2D)
-	{
-		me.x = normal.x
-		me.y = normal.y
-	}
-
-	# Interpolate direction along the shorter arc and length linearly.
-	func me.slerp(other Vec2D, t Num) Vec2D
-	{
-		var a = C.Math.sqrtf(me.dot())
-		var b = C.Math.sqrtf(other.dot())
-		if a == 0 or b == 0 { return me.lerp(other, t) }
-		var angle Num = C.Math.atan2f(me.cross(other), me.dot(other)) * t
-		var sine = C.Math.sinf(angle)
-		var cosine = C.Math.cosf(angle)
-		var scale Num = (a + (b - a) * t) / a
-		return Vec2D((me.x * cosine - me.y * sine) * scale, (me.y * cosine + me.x * sine) * scale)
-	}
-
-	func me.reflect(normal Norm2D) Vec2D
-	{
-		var scale Num = 2 * (me.x * normal.x + me.y * normal.y)
-		return Vec2D(me.x - scale * normal.x, me.y - scale * normal.y)
-	}
 	var me.x Num
 	var me.y Num
-	
-	def zero  = Vec2D( 0.0, 0.0)
-	def neg   = Vec2D(-1.0,-1.0)
-	def one   = Vec2D( 1.0, 1.0)
-	def two   = Vec2D( 2.0, 2.0)
-	def left  = Vec2D(-1.0, 0.0)
-	def right = Vec2D( 1.0, 0.0)
-	def up    = Vec2D( 0.0, 1.0)
-	def down  = Vec2D( 0.0,-1.0)
 	
 	init()
 	{
 		me.x = 0.0
 		me.y = 0.0
 	}
-
+	
 	init(x Num, y Num)
 	{
 		me.x = x
 		me.y = y
 	}
-
+	
+	init(n Norm2D)
+	{
+		me.x = n.x
+		me.y = n.y
+	}
+	
+	# ---
+	
+	def zero  = Vec2D( 0.0, 0.0)
+	def neg   = Vec2D(-1.0,-1.0)
+	def one   = Vec2D( 1.0, 1.0)
+	def two   = Vec2D( 2.0, 2.0)
+	def half  = Vec2D( 0.5, 0.5)
+	
+	def left  = Vec2D(-1.0, 0.0)
+	def right = Vec2D( 1.0, 0.0)
+	def up    = Vec2D( 0.0, 1.0)
+	def down  = Vec2D( 0.0,-1.0)
+	
+	# ---
+	
+	func me + (n Num) { me.x += n  me.y += n }
+	func me - (n Num) { me.x -= n  me.y -= n }
+	func me * (n Num) { me.x *= n  me.y *= n }
+	func me / (n Num) { me.x /= n  me.y /= n }
+	
+	func me + (v Vec2D) { me.x += v.x  me.y += v.y }
+	func me - (v Vec2D) { me.x -= v.x  me.y -= v.y }
+	func me * (v Vec2D) { me.x *= v.x  me.y *= v.y }
+	func me / (v Vec2D) { me.x /= v.x  me.y /= v.y }
+	
+	func me + (n Norm2D) { me.x += n.x  me.y += n.y }
+	func me - (n Norm2D) { me.x -= n.x  me.y -= n.y }
+	func me * (n Norm2D) { me.x *= n.x  me.y *= n.y }
+	func me / (n Norm2D) { me.x /= n.x  me.y /= n.y }
+	
+	# ---
+	
 	func me.dot() Num
 	{
 		return
 			(me.x * me.x) +
 			(me.y * me.y)
 	}
-
-	func me.dot(vector Vec2D) Num
+	
+	func me.dot(v Vec2D) Num
 	{
 		return
-			(me.x * vector.x) +
-			(me.y * vector.y)
+			(me.x * v.x) +
+			(me.y * v.y)
 	}
-
-	func me.cross(vector Vec2D) Num
+	
+	func me.cross(v Vec2D) Num
 	{
 		return
-			(me.x * vector.y) -
-			(me.y * vector.x)
+			(me.x * v.y) -
+			(me.y * v.x)
+	}
+	
+	# ---
+	
+	func me.length() Num
+	{
+		return C.Math.sqrtf(me.dot())
+	}
+	
+	func me.normal() Norm2D
+	{
+		return Norm2D(me)
+	}
+	
+	func me.normalize()
+	{
+		var length = me.length()
+		if length != 0 {
+			me.x /= length
+			me.y /= length
+		}
+		else {
+			me.x = 0.0
+			me.y = 0.0
+		}
+	}
+	
+	# ---
+	
+	func me.lerp(v Vec2D, t Num) Vec2D
+	{
+		return Vec2D(
+			me.x + (v.x - me.x) * t,
+			me.y + (v.y - me.y) * t
+		)
+	}
+	
+	func me.slerp(v Vec2D, t Num) Vec2D
+	{
+		var a = C.Math.sqrtf(me.dot())
+		var b = C.Math.sqrtf(v.dot())
+		if a == 0 or b == 0 {
+			return me.lerp(v, t)
+		}
+		
+		var angle Num = C.Math.atan2f(me.cross(v), me.dot(v)) * t
+		var sine = C.Math.sinf(angle)
+		var cosine = C.Math.cosf(angle)
+		var scale Num = (a + (b - a) * t) / a
+		
+		return Vec2D(
+			(me.x * cosine - me.y * sine) * scale,
+			(me.y * cosine + me.x * sine) * scale
+		)
+	}
+	
+	func me.reflect(n Norm2D) Vec2D
+	{
+		var scale Num = 2.0 * (
+			me.x * n.x +
+			me.y * n.y
+		)
+		return Vec2D(
+			me.x - scale * n.x,
+			me.y - scale * n.y
+		)
 	}
 }

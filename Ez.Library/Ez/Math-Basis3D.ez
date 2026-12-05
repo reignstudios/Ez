@@ -34,11 +34,11 @@ struct Basis3D
 	
 	#init(q Quat)
 	#{
-	#	var q = q.normalize()
-	#	var x Num = q.x
-	#	var y Num = q.y
-	#	var z Num = q.z
-	#	var w Num = q.w
+	#	var n = q.normal()
+	#	var x Num = n.x
+	#	var y Num = n.y
+	#	var z Num = n.z
+	#	var w Num = n.w
 	#	me.x = Vec3D(1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y))
 	#	me.y = Vec3D(2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x))
 	#	me.z = Vec3D(2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y))
@@ -55,7 +55,7 @@ struct Basis3D
 	
 	func me.transform(n Norm3D) Norm3D
 	{
-		return Norm3D(
+		return Norm3D.assume(
 			me.x.x * n.x + me.y.x * n.y + me.z.x * n.z,
 			me.x.y * n.x + me.y.y * n.y + me.z.y * n.z,
 			me.x.z * n.x + me.y.z * n.y + me.z.z * n.z
@@ -64,23 +64,23 @@ struct Basis3D
 
 	func me.orthonormalize() Basis3D
 	{
-		var x = Norm3D(me.x)
+		var x = me.x.normal()
 		var z = x.cross(me.y)
 		
 		if z.dot() == 0 {
 			var axis Norm3D
 			if C.Math.fabs(x.x) > 0.5 {
-				axis = Norm3D.up()
+				axis = Norm3D.up
 			} else {
-				axis = Norm3D.right()
+				axis = Norm3D.right
 			}
 			z = x.cross(axis)
 		}
 		
 		return Basis3D(
 			x,
-			z.cross(x).normalize(),
-			z.normalize()
+			z.cross(x).normal(),
+			z.normal()
 		)
 	}
 }

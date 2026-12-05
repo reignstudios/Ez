@@ -19,7 +19,7 @@ struct Quat
 		me.y = y
 		me.z = z
 		me.w = w
-		me = me.normalize()
+		me.normalize()
 	}
 	
 	init(axis Norm3D, angle Num)
@@ -30,7 +30,7 @@ struct Quat
 		me.y = axis.y * sine
 		me.z = axis.z * sine
 		me.w = C.Math.cosf(half)
-		#me = me.normalize()
+		#me.normalize()
 	}
 	
 	init(basis Basis3D) # Requires an orthonormal, right-handed basis.
@@ -43,7 +43,7 @@ struct Quat
 			me.y = (basis.z.x - basis.x.z) / s
 			me.z = (basis.x.y - basis.y.x) / s
 			me.w = s * 0.25
-			me = me.normalize()
+			me.normalize()
 			return
 		}
 		
@@ -54,7 +54,7 @@ struct Quat
 			me.y = (basis.x.y + basis.y.x) / s
 			me.z = (basis.x.z + basis.z.x) / s
 			me.w = (basis.y.z - basis.z.y) / s
-			me = me.normalize()
+			me.normalize()
 			return
 		}
 		
@@ -65,7 +65,7 @@ struct Quat
 			me.y = s * 0.25
 			me.z = (basis.y.z + basis.z.y) / s
 			me.w = (basis.z.x - basis.x.z) / s
-			me = me.normalize()
+			me.normalize()
 			return
 		}
 		
@@ -74,7 +74,7 @@ struct Quat
 		me.y = (basis.y.z + basis.z.y) / s
 		me.z = s * 0.25
 		me.w = (basis.x.y - basis.y.x) / s
-		me = me.normalize()
+		me.normalize()
 	}
 	
 	#init fromEuler(x Num, y Num, z Num)
@@ -118,7 +118,10 @@ struct Quat
 		#	w = w / scale
 		#}
 		var length = C.Math.sqrtf(
-			x * x + y * y + z * z + w * w
+			x * x +
+			y * y +
+			z * z +
+			w * w
 		)
 		if length != 0 {
 			var quat Quat
@@ -197,7 +200,7 @@ struct Quat
 		var axis = Vec3D(me.x, me.y, me.z)
 		var first = axis.cross(norm)
 		var second = axis.cross(first)
-		return Norm3D(
+		return Norm3D.assume( # TODO: Find out if this can be assumed normalized.
 			norm.x + 2 * (me.w * first.x + second.x),
 			norm.y + 2 * (me.w * first.y + second.y),
 			norm.z + 2 * (me.w * first.z + second.z)

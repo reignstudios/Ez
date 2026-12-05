@@ -127,8 +127,7 @@ func renderStep(step RenderStep)
 	var pos_x = distance * SDL.cosf(rotation)
 	var pos_z = distance * SDL.sinf(rotation)
 	
-	ref place = camera.place
-	place.position = Vec3D(pos_x, height, pos_z)
-	camera.lookAt(Vec3D.zero())
+	camera.place.position = Vec3D(pos_x, height, pos_z)
+	camera.lookAt(Vec3D.zero)
 	camera.pushTo(step)
 }

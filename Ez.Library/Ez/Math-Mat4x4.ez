@@ -5,6 +5,13 @@ struct Mat4x4
 	var me.z Vec4D
 	var me.w Vec4D
 	
+	def identity = Mat4x4()
+	
+	init()
+	{
+		me.identity()
+	}
+	
 	init(x Vec4D, y Vec4D, z Vec4D, w Vec4D)
 	{
 		me.x = x
@@ -37,14 +44,12 @@ struct Mat4x4
 		me.w = Vec4D(pos.x, pos.y, pos.z, 1)
 	}
 	
-	func identity() Mat4x4
+	func me.identity()
 	{
-		return Mat4x4(
-			Vec4D(1, 0, 0, 0),
-			Vec4D(0, 1, 0, 0),
-			Vec4D(0, 0, 1, 0),
-			Vec4D(0, 0, 0, 1)
-		)
+		me.x = Vec4D(1, 0, 0, 0)
+		me.y = Vec4D(0, 1, 0, 0)
+		me.z = Vec4D(0, 0, 1, 0)
+		me.w = Vec4D(0, 0, 0, 1)
 	}
 	
 	func orthographic(left Num, right Num, bottom Num, top Num, near Num, far Num) Mat4x4
@@ -82,7 +87,10 @@ struct Mat4x4
 	func me.translate(offset Vec3D) Mat4x4
 	{
 		return Mat4x4(
-			me.x, me.y, me.z, Vec4D(
+			me.x,
+			me.y,
+			me.z,
+			Vec4D(
 				me.w.x + me.x.x * offset.x + me.y.x * offset.y + me.z.x * offset.z,
 				me.w.y + me.x.y * offset.x + me.y.y * offset.y + me.z.y * offset.z,
 				me.w.z + me.x.z * offset.x + me.y.z * offset.y + me.z.z * offset.z,
@@ -93,18 +101,20 @@ struct Mat4x4
 	
 	func lookAt(position Vec3D, target Vec3D, up Norm3D) Mat4x4
 	{
-		var vecA = Norm3D(
-			position.x - target.x,
-			position.y - target.y,
-			position.z - target.z
-		)
+		var vecA = (position - target).normal()
+		#	position.x - target.x,
+		#	position.y - target.y,
+		#	position.z - target.z
+		#)
 		var right = up.cross(vecA)
+		
 		if right.dot() < 0.000001 {
-			var fallback = Norm3D.up()
-			if C.Math.fabsf(vecA.y) > 0.9 { fallback = Norm3D.right() }
+			var fallback = Norm3D.up
+			if C.Math.fabsf(vecA.y) > 0.9 { fallback = Norm3D.right }
 			right = fallback.cross(vecA)
 		}
-		var vecB = right.normalize()
+		
+		var vecB = right.normal()
 		var vecC = vecA.cross(vecB)
 		
 		return Mat4x4(
@@ -125,6 +135,7 @@ struct Mat4x4
 		var rowY = Vec4D(me.x.y, me.y.y, me.z.y, me.w.y)
 		var rowZ = Vec4D(me.x.z, me.y.z, me.z.z, me.w.z)
 		var rowW = Vec4D(me.x.w, me.y.w, me.z.w, me.w.w)
+		
 		return Mat4x4(
 			Vec4D(rowX.dot(m.x), rowY.dot(m.x), rowZ.dot(m.x), rowW.dot(m.x)),
 			Vec4D(rowX.dot(m.y), rowY.dot(m.y), rowZ.dot(m.y), rowW.dot(m.y)),
