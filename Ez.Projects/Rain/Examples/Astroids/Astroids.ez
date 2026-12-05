@@ -354,10 +354,10 @@ func flightLoop(
 		if step.swapchainTexture == nil or !depthReady {
 			SDL.unmapGPUTransferBuffer(context.device, transfer)
 		} else {
-			var burst = Vec3D.zero()
+			var burst = Vec3D.zero
 			var radius Num = 0.0
-			var impact = Vec3D.zero()
-			var impactMotion = Vec3D.zero()
+			var impact = Vec3D.zero
+			var impactMotion = Vec3D.zero
 			var removed = updateHits(shots, rocks, flight.camera, dt, burst, radius, impact, impactMotion)
 			var shipModel = Mat4x4(flight.position, flight.basis)
 			

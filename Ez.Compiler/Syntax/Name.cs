@@ -115,7 +115,7 @@ public class Name : Node
 			var usedTypeDefine = ownModule.addUsedTypeDefine(actualTypeDef);
 			if (usedTypeDefine == null) throw new Compiler.Error($"Failed to add Used TypeDefine - {typeDefine.nameToken.toError()}");
 
-			if (this is TypeName typeName && typeName.hasConcreteGenericArgs())
+			if (this is TypeName syntaxType && syntaxType.getTypeName() is TypeName typeName && typeName.hasConcreteGenericArgs())
 			{
 				var usedGenerics = actualTypeDef.findOrAddGenerics(typeName);
 				if (usedGenerics == null) throw new Compiler.Error($"Failed to find or add Used Generics - {typeName.token}");

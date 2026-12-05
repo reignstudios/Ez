@@ -5,16 +5,16 @@ struct Vector4D
 	var me.z Number
 	var me.w Number
 	
-	def zero  = Vector4D( 0.0, 0.0, 0.0, 0.0)
-	def neg   = Vector4D(-1.0,-1.0,-1.0,-1.0)
-	def one   = Vector4D( 1.0, 1.0, 1.0, 1.0)
-	def two   = Vector4D( 2.0, 2.0, 2.0, 2.0)
-	def left  = Vector4D(-1.0, 0.0, 0.0, 0.0)
-	def right = Vector4D( 1.0, 0.0, 0.0, 0.0)
-	def up    = Vector4D( 0.0, 1.0, 0.0, 0.0)
-	def down  = Vector4D( 0.0,-1.0, 0.0, 0.0)
-	def front = Vector4D( 0.0, 0.0, 1.0, 0.0)
-	def back  = Vector4D( 0.0, 0.0,-1.0, 0.0)
+	func zero() Vector4D { return Vector4D( 0.0, 0.0, 0.0, 0.0) }
+	func neg() Vector4D { return Vector4D(-1.0,-1.0,-1.0,-1.0) }
+	func one() Vector4D { return Vector4D( 1.0, 1.0, 1.0, 1.0) }
+	func two() Vector4D { return Vector4D( 2.0, 2.0, 2.0, 2.0) }
+	func left() Vector4D { return Vector4D(-1.0, 0.0, 0.0, 0.0) }
+	func right() Vector4D { return Vector4D( 1.0, 0.0, 0.0, 0.0) }
+	func up() Vector4D { return Vector4D( 0.0, 1.0, 0.0, 0.0) }
+	func down() Vector4D { return Vector4D( 0.0,-1.0, 0.0, 0.0) }
+	func front() Vector4D { return Vector4D( 0.0, 0.0, 1.0, 0.0) }
+	func back() Vector4D { return Vector4D( 0.0, 0.0,-1.0, 0.0) }
 	
 	init()
 	{

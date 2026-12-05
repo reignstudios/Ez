@@ -64,6 +64,7 @@ public abstract class Node
 			{
 				if (nameKeyDefine.definition is EnumScope nameKeyEnumScope) return nameKeyEnumScope;
 				if (nameKeyDefine.definition is CodeScope nameKeyCodeScope) return nameKeyCodeScope;
+				if (nameKeyDefine is TypeDefine && nameKeyDefine.definition is Assignment alias) return alias.node.findScope();
 
 				throw new Compiler.Error($"Failed to get Name define's scope: KeyDefine has no Scope - {name.token.toError()}");
 			}

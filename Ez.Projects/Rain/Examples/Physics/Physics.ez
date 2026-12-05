@@ -10,7 +10,7 @@ use Ez.Math
 var worldId B3.WorldId
 var groundId B3.BodyId
 
-def timeStep Num = 1.0 / 60.0
+def timeStep Num = 0.01666 # 1.0 / 60.0
 def subStepCount Int = 4
 
 def boxCount Int = 1024

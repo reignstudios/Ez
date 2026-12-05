@@ -202,6 +202,12 @@ Each entity type tracks the number of live slots separately from its backing arr
 
 ## Variable & Field Bindings
 
+### Aliases and named initializers
+- `func addOne(y Int) Int = add(1, y)` forwards a call. Each argument must be a literal or a parameter of the alias. A value-returning alias declares its return type.
+- `init fromX(x Int) { ... }` declares a named initializer, called as `T.fromX(x)`. The same declaration can forward a call with `= T(x, 123)`.
+- `init unit = T(1, 0)` declares a parameterless initializer accessed as `T.unit`. Each access constructs a value.
+- A type alias names a type, optionally supplying type names or forwarding its own generic parameters, as in `struct WithInt<T> = Pair<T, Int>`.
+
 ### `def`
 - **Model intent**: Compile-time constant values.
 - **Initializer**: A single literal. Calls, operators, and references to other bindings are not permitted. An `@extern` declaration can omit the initializer.

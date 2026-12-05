@@ -48,7 +48,7 @@ func setup() Bool
 	
 	# Static camera looking straight at the triangle.
 	camera.place.position = Vec3D(0.0, 0.0, 3.0)
-	camera.lookAt(Vec3D.zero())
+	camera.lookAt(Vec3D.zero)
 	
 	return true
 }

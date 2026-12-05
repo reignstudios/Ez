@@ -88,7 +88,7 @@ public class TypeName : Name
 
 		if (this.typeDefine == null)
 		{
-			this.typeDefine = this.define?.getTypeDefine();
+			this.typeDefine = this.define as TypeDefine;
 		}
 
 		this.validateGenericArity();
@@ -112,7 +112,7 @@ public class TypeName : Name
 
 	private void validateGenericArity()
 	{
-		var actualTypeDef = this.getTypeDefine();
+		var actualTypeDef = this.define as TypeDefine;
 		if (actualTypeDef == null || actualTypeDef is GenericDefine) return;
 
 		if (actualTypeDef.isGeneric())
@@ -255,7 +255,16 @@ public class TypeName : Name
 
 	public override TypeName? getTypeName()
 	{
-		return this; // Return this TypeName directly.
+		if (this.define is TypeDefine alias &&
+			alias.aliasTargetTypeName is TypeName target && (
+				alias.isGeneric() ||
+				target.genericArgs != null
+			))
+		{
+			var expanded = target.substituteGenerics(alias, null, this);
+			return this.applyDecorations(expanded.getTypeName() ?? expanded);
+		}
+		return this;
 	}
 
 	public override bool isTypeName()

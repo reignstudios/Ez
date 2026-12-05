@@ -1054,11 +1054,23 @@ public struct Parser
 		var typeDefine = new TypeDefine(ownModule, ownDefine, ownScope, keyToken, null, name, baseNode, typeAttrs);
 		var typeDefinition = (keyToken.kind == Token.Kind.EnumKeyword) ?
 			this.tryParseEnumDefinition(ownModule, typeDefine, ownScope) :
-			this.tryParseDefinition(ownModule, typeDefine, ownScope);
+			this.tryParseTypeDefinition(ownModule, typeDefine, ownScope);
 		
 		typeDefine.setDefinition(typeDefinition);
 
 		return typeDefine;
+	}
+
+	private Definition? tryParseTypeDefinition(Module? ownModule, TypeDefine owner, CodeScope? ownScope)
+	{
+		if (this.token.kind != Token.Kind.EqualOperator)
+			return this.tryParseDefinition(ownModule, owner, ownScope);
+		var equal = this.token;
+		this.readNextToken();
+		var target = this.tryParseTypeNode();
+		if (target == null)
+			throw new Compiler.Error($"A type alias requires a type name: {equal.toError()}");
+		return new Assignment(equal, target);
 	}
 
 	private ReturnDefine? tryParseFuncReturnDefine(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Token funcNameToken)
@@ -1086,7 +1098,14 @@ public struct Parser
 		this.readNextToken(true);
 
 		var nameToken = this.makeHiddenInvalidToken();
-		var parameters = this.parseFuncParameters(ownModule, ownDefine, ownScope);
+		var isNamed = this.token.kind == Token.Kind.LowerCaseWord;
+		if (isNamed)
+		{
+			nameToken = this.token;
+			this.readNextToken(true);
+		}
+		var isDefine = isNamed && this.token.kind == Token.Kind.EqualOperator;
+		var parameters = isDefine ? null : this.parseFuncParameters(ownModule, ownDefine, ownScope);
 		var typeNode = (ownDefine is TypeDefine ownerTypeDefine)
 			? ownerTypeDefine.makeSelfTypeName()
 			: throw new Compiler.Error($"Invalid hidden type node define: {this.token.toError()}");
@@ -1100,7 +1119,10 @@ public struct Parser
 		var returnDefine = new ReturnDefine(ownModule, ownDefine, ownScope, returnKeyToken, keyToken, typeNode);
 		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, parameters, returnDefine, typeAttrs);
 		var funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);
-		funcDefine.setDefinition(funcDefinition);
+		funcDefine.isInitializerDefine = isDefine;
+		if (funcDefinition is Assignment alias && !isNamed)
+			throw new Compiler.Error($"An initializer alias requires a name: {alias.equalToken.toError()}");
+		funcDefine.setDefinition(funcDefine.lowerAlias(funcDefinition));
 
 		return funcDefine;
 	}
@@ -1145,7 +1167,7 @@ public struct Parser
 			operatorBody.addNode(new ReturnAction(ownModule, funcDefine, operatorBody, Token.ReturnKeyword, new Name(Token.MeKeyword)));
 		if (keyToken.kind == Token.Kind.IterKeyword && funcDefinition is not CodeScope)
 			throw new Compiler.Error($"`iter` requires a body: {keyToken.toError()}");
-		funcDefine.setDefinition(funcDefinition);
+		funcDefine.setDefinition(funcDefine.lowerAlias(funcDefinition));
 
 		return funcDefine;
 	}

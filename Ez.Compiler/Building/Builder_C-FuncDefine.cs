@@ -14,7 +14,7 @@ public partial class Builder_C
 		if (funcDef.keyToken.kind == Token.Kind.IterKeyword) return;
 		// Skip if function is extern.
 		if (funcDef.hasAttribute<ExternAttribute>()) return;
-		var initOwner = funcDef.keyToken.kind == Token.Kind.InitKeyword ? funcDef.ownDefine as TypeDefine : null;
+		var initOwner = funcDef.keyToken.kind == Token.Kind.InitKeyword && !funcDef.isAlias ? funcDef.ownDefine as TypeDefine : null;
 		if (initOwner?.isMemory() == true && initOwner != Compiler.ezType_Memory) initOwner = null;
 		if (initOwner != null && funcDef.definition is CodeScope initBody)
 			this.writeInitializer(writer, funcDef, initOwner, initBody, tabCount);

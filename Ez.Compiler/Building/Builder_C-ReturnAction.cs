@@ -31,6 +31,7 @@ public partial class Builder_C
 		var returnsValue =
 			returnAction.result != null && (
 				returnAction.ownDefine?.keyToken.kind != Token.Kind.InitKeyword ||
+				returnAction.ownDefine is FuncDefine { isAlias: true } ||
 				returnAction.ownDefine.ownDefine is TypeDefine owner &&
 					owner.isMemory() &&
 					owner != Compiler.ezType_Memory

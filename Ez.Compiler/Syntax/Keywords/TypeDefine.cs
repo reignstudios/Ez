@@ -38,6 +38,7 @@ public class TypeDefine : KeyDefine
 	protected TypeName? baseTypeName;
 	protected TypeDefine? baseTypeDefine;
 	private TypeDefine? aliasTypeDefine;
+	internal TypeName? aliasTargetTypeName;
 
 	public bool isNumeric;
 
@@ -276,7 +277,8 @@ public class TypeDefine : KeyDefine
 			}
 		}
 
-		this.definition?.resolveStructure(ownModule, ownScope);
+		var definitionScope = this.definition is Assignment ? new CodeScope { owner = this } : ownScope;
+		this.definition?.resolveStructure(ownModule, definitionScope);
 
 		// Handle type aliases.
 		if (this.definition is Assignment assignDef)
@@ -285,6 +287,7 @@ public class TypeDefine : KeyDefine
 			if (targetTypeDef == null) throw new Compiler.Error($"Failed to resolve type alias: Assignment is not a TypeDefine {this.nameToken.toText()}");
 			if (targetTypeDef == this) throw new Compiler.Error($"Cyclic type alias definition detected on `{this.nameToken.toText()}`: {this.nameToken.toError()}");
 			this.aliasTypeDefine = targetTypeDef;
+			this.aliasTargetTypeName = assignDef.node.getTypeName();
 		}
 	}
 
@@ -296,7 +299,8 @@ public class TypeDefine : KeyDefine
 			this.baseTypeNode.resolveStatements(ownModule, baseResolveScope, null, caller);
 		}
 
-		this.definition?.resolveStatements(ownModule, ownScope);
+		var definitionScope = this.definition is Assignment ? new CodeScope { owner = this } : ownScope;
+		this.definition?.resolveStatements(ownModule, definitionScope);
 	}
 
 	// ---

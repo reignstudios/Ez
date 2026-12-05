@@ -39,11 +39,11 @@ struct Vec3D
 	#def one   = Vec3D( 1.0, 1.0, 1.0)
 	#def two   = Vec3D( 2.0, 2.0, 2.0)
 	#def half  = Vec3D( 0.5, 0.5, 0.5)
-	func zero()  Vec3D { return Vec3D( 0, 0, 0) }
+	init zero = Vec3D( 0, 0, 0)
 	func neg()   Vec3D { return Vec3D(-1,-1,-1) }
-	func one()   Vec3D { return Vec3D( 1, 1, 1) }
-	func two()   Vec3D { return Vec3D( 2, 2, 2) }
-	func half()  Vec3D { return Vec3D( 0.5, 0.5, 0.5) }
+	init one = Vec3D( 1, 1, 1)
+	init two = Vec3D( 2, 2, 2)
+	init half = Vec3D( 0.5, 0.5, 0.5)
 	#def left  = Vec3D(-1.0, 0.0, 0.0)
 	#def right = Vec3D( 1.0, 0.0, 0.0)
 	#def up    = Vec3D( 0.0, 1.0, 0.0)
@@ -51,10 +51,10 @@ struct Vec3D
 	#def front = Vec3D( 0.0, 0.0, 1.0)
 	#def back  = Vec3D( 0.0, 0.0,-1.0)
 	func left()  Vec3D { return Vec3D(-1, 0, 0) }
-	func right() Vec3D { return Vec3D( 1, 0, 0) }
-	func up()    Vec3D { return Vec3D( 0, 1, 0) }
+	init right = Vec3D( 1, 0, 0)
+	init up = Vec3D( 0, 1, 0)
 	func down()  Vec3D { return Vec3D( 0,-1, 0) }
-	func front() Vec3D { return Vec3D( 0, 0, 1) }
+	init front = Vec3D( 0, 0, 1)
 	func back()  Vec3D { return Vec3D( 0, 0,-1) }
 	
 	# ---

@@ -49,6 +49,18 @@ public abstract class NamedDefine : AttributedNode
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{ }
+
+	public bool isVarOrFunc()
+	{
+		return
+			this is VarDefine ||
+			this is EnumValueDefine || (
+				this is FuncDefine fd && (
+					fd.keyToken.kind != Token.Kind.InitKeyword ||
+					fd.nameToken.kind == Token.Kind.LowerCaseWord
+				)
+			);
+	}
 }
 
 // ---
@@ -306,7 +318,7 @@ public abstract class KeyDefine : NamedDefine
 
 		foreach (var funcDefine in defScope.funcDefines)
 		{
-			if (isInit && funcDefine.keyToken.kind != Token.Kind.InitKeyword) continue;
+			if (isInit && (funcDefine.keyToken.kind != Token.Kind.InitKeyword || funcDefine.nameToken.kind == Token.Kind.LowerCaseWord)) continue;
 			if (funcDefine.hasMatchingParameters(call)) return funcDefine;
 		}
 

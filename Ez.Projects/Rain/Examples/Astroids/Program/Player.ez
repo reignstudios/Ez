@@ -114,7 +114,6 @@ func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 
 # --- Input --- #
 
-def axisDeadMin = -8000.0
 def axisDeadMax = 8000.0
 def axisRangeNeg = 32768.0
 def axisRangePos = 32767.0
@@ -122,7 +121,7 @@ def axisRangePos = 32767.0
 func stickAxis(gamepad SDL.Gamepad*, axis SDL.GamepadAxis) Num
 {
 	var raw = SDL.getGamepadAxis(gamepad, axis)
-	if raw > axisDeadMin and raw < axisDeadMax { return 0 }
+	if raw > -axisDeadMax and raw < axisDeadMax { return 0 }
 	if raw < 0 { return raw / axisRangeNeg }
 	return raw / axisRangePos
 }

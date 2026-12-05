@@ -33,11 +33,6 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 
 	public void writePath(StreamWriter writer, NamedDefine named, char? separator = '_')
 	{
-		static bool isVarOrFunc(NamedDefine n)
-		{
-			return n is VarDefine || n is EnumValueDefine || (n is FuncDefine fd && fd.keyToken.kind != Token.Kind.InitKeyword);
-		}
-
 		void writeMe()
 		{
 			writer.Write(separator);
@@ -75,7 +70,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 			}
 
 			if (n.meToken != null) writeMe();
-			if (isVarOrFunc(n)) writer.Write(separator);
+			if (n.isVarOrFunc()) writer.Write(separator);
 			writeNameOrOper(n.nameToken);
 			this.writeGenericPathSuffix(writer, n);
 		}
@@ -91,7 +86,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		if (named.meToken != null) writeMe();
 		//if (!isConstructor && named.meToken != null) writeMe(); // NOTE: Skip `me` keywords on constructors.
 
-		if (isVarOrFunc(named)) writer.Write(separator);
+		if (named.isVarOrFunc()) writer.Write(separator);
 		writeNameOrOper(named.nameToken);
 		this.writeGenericPathSuffix(writer, named);
 	}

@@ -11,6 +11,13 @@ public partial class Builder_C
 
 	private void writeDotOperator(StreamWriter writer, DotOperator oper, DefineContext context, bool writeDot)
 	{
+		if (oper.implicitInitializer != null)
+		{
+			this.writeCall(writer, oper.implicitInitializer, context);
+			if (writeDot) this.writeDotSymbol(writer, oper, context);
+			return;
+		}
+
 		if (!oper.nodeA.isTypeName())
 		{
 			if (this.resolveActiveTypeName(oper.nodeA.getTypeName())?.isWeak() == true)

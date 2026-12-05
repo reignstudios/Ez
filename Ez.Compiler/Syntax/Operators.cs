@@ -115,6 +115,7 @@ public class DotOperator : Operator
 	public Node nodeB;
 
 	private TypeName? resolvedTypeName;
+	internal Call? implicitInitializer;
 
 	public DotOperator(Token token, Node nodeA, Node nodeB) : base(token)
 	{
@@ -139,6 +140,19 @@ public class DotOperator : Operator
 	{
 		this.nodeA.resolveStatements(ownModule, ownScope, null, caller);
 		this.nodeB.resolveStatements(ownModule, null, this.nodeA, caller);
+		if (caller == null && this.nodeB is Name { define: FuncDefine { isInitializerDefine: true } function } && this.nodeA.isTypeName())
+		{
+			var target = new DotOperator(this.token, this.nodeA, this.nodeB);
+			var initializer = new Call(target, Token.OpenParameter, Token.CloseParameter)
+			{
+				funcDefine = function,
+				isImplicitInitializer = true
+			};
+			initializer.resolveStatements(ownModule, ownScope, null, null);
+			this.implicitInitializer = initializer;
+			this.resolvedTypeName = initializer.getTypeName();
+			return;
+		}
 		this.resolvedTypeName = this.nodeB.getTypeName()?.substituteGenerics(this.nodeA.getTypeName());
 	}
 
@@ -159,6 +173,7 @@ public class DotOperator : Operator
 
 	public override bool hasMemoryAddress()
 	{
+		if (this.implicitInitializer != null) return this.implicitInitializer.hasMemoryAddress();
 		return this.nodeB.hasMemoryAddress();
 	}
 

@@ -5,6 +5,7 @@ public class Call : Bracket
 	public FuncDefine? funcDefine;
 	internal bool isIteratorCall;
 	internal TypeDefine? baseInitOwner;
+	internal bool isImplicitInitializer;
 
 	private bool hasGenericContext;
 	private TypeName? genericContextTypeName;
@@ -52,7 +53,7 @@ public class Call : Bracket
 				throw new Compiler.Error($"An external constructor cannot initialize a base subobject: {this.openToken.toError()}");
 			ownModule?.addUsedFuncDefine(this.funcDefine);
 		}
-		else this.resolveOrdinaryCall(ownModule, ownScope);
+		else if (!this.isImplicitInitializer) this.resolveOrdinaryCall(ownModule, ownScope);
 		this.validateCall(ownModule);
 	}
 
@@ -132,7 +133,7 @@ public class Call : Bracket
 				if (param.isIn())
 				{
 					var source = TakeAction.unwrapParentheses(arg);
-					var sourceCall = source is DotOperator dot ? dot.nodeB as Call : source as Call;
+					var sourceCall = source is DotOperator dot ? dot.implicitInitializer ?? dot.nodeB as Call : source as Call;
 					var producesOwnership = sourceCall?.funcDefine is FuncDefine producer &&
 						(producer.keyToken.kind == Token.Kind.InitKeyword || producer.returnDefine?.isOut() == true);
 					var isNil = source is Literal { token.kind: Token.Kind.NoneLiteral };
@@ -155,9 +156,9 @@ public class Call : Bracket
 
 		TypeName? context = null;
 		var tailName = this.node.findTail<Name>();
-		if (tailName is TypeName tailTypeName && tailTypeName.genericArgs != null)
+		if (tailName is TypeName tailTypeName && tailTypeName.getTypeName() is { genericArgs: not null } expandedType)
 		{
-			context = tailTypeName;
+			context = expandedType;
 		}
 		else
 		{

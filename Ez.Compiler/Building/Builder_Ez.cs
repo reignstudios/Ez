@@ -151,12 +151,18 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 	public override void writeFuncDefine(StreamWriter writer, FuncDefine funcDef, int tabCount)
 	{
-		writer.Write(funcDef.keyToken.kind == Token.Kind.IterKeyword ? "iter " : "func ");
+		var isInitializer = funcDef.keyToken.kind == Token.Kind.InitKeyword;
+		if (isInitializer) writer.Write("init");
+		else writer.Write(funcDef.keyToken.kind == Token.Kind.IterKeyword ? "iter " : "func ");
 
 		if (funcDef.meToken != null) writer.Write("me.");
-		this.writeToken(writer, funcDef.nameToken);
+		if (!isInitializer || funcDef.nameToken.kind == Token.Kind.LowerCaseWord)
+		{
+			if (isInitializer) writer.Write(' ');
+			this.writeToken(writer, funcDef.nameToken);
+		}
 
-		writer.Write('(');
+		if (!funcDef.isInitializerDefine) writer.Write('(');
 		if (funcDef.parameters != null)
 		{
 			for (int i = 0; i < funcDef.parameters.Length; ++i)
@@ -165,9 +171,9 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 				this.writeParamDefine(writer, funcDef.parameters[i]);
 			}
 		}
-		writer.Write(')');
+		if (!funcDef.isInitializerDefine) writer.Write(')');
 
-		if (funcDef.returnDefine != null)
+		if (!isInitializer && funcDef.returnDefine != null)
 		{
 			var funcTypeName = funcDef.returnDefine.getTypeName();
 			if (funcTypeName != null)
@@ -182,7 +188,12 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 			}
 		}
 
-		if (funcDef.definition != null)
+		if (funcDef.aliasExpression != null)
+		{
+			writer.Write(" = ");
+			this.writeNode(writer, funcDef.aliasExpression, DefineContext.Function, tabCount);
+		}
+		else if (funcDef.definition != null)
 		{
 			this.writeDefinition(writer, funcDef.definition, funcDef, DefineContext.Function, tabCount);
 		}

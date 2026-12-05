@@ -355,7 +355,7 @@ public class CodeScope : Scope
 		}
 
 		// Functions
-		if (this.funcDefines != null && caller != null)
+		if (this.funcDefines != null)
 		{
 			foreach (var funcDefine in this.funcDefines)
 			{
@@ -364,9 +364,10 @@ public class CodeScope : Scope
 
 				// Don't match static and member functions.
 				if (funcDefine.isGlobal() != isGlobal) continue;
+				if (funcDefine.isInitializerDefine && caller != null) continue;
 
 				// Ensure function and call have matching parameters.
-				if (funcDefine.hasMatchingParameters(caller))
+				if (caller == null ? funcDefine.isInitializerDefine : funcDefine.hasMatchingParameters(caller))
 				{
 					return funcDefine;
 				}

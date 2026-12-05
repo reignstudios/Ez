@@ -129,6 +129,6 @@ func renderStep(step RenderStep)
 	
 	ref place = camera.place
 	place.position = Vec3D(pos_x, height, pos_z)
-	camera.lookAt(Vec3D.zero())
+	camera.lookAt(Vec3D.zero)
 	camera.pushTo(step)
 }
