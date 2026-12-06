@@ -1,0 +1,23 @@
+object Item
+{
+	var me.child Item?
+	init() { me.child = nil }
+}
+
+func extract(parent Item) out Item?
+{
+	return parent.child
+}
+
+func main()
+{
+	var parent = Item()
+	parent.child = Item()
+	var child = parent.child
+	if child == nil { C.Lib.exit(1) }
+	if parent.child != nil { C.Lib.exit(2) }
+	parent.child = Item()
+	var returned = extract(parent)
+	if returned == nil { C.Lib.exit(3) }
+	if parent.child != nil { C.Lib.exit(4) }
+}
