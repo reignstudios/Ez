@@ -1,17 +1,24 @@
-struct Mat4x4
+struct Mat4x4 = M4x4<Num>
+#struct Matrix4x4 = M4x4<Number>
+
+struct M4x4<T>
 {
-	var me.x Vec4D
-	var me.y Vec4D
-	var me.z Vec4D
-	var me.w Vec4D
+	var me.x V4D<T>
+	var me.y V4D<T>
+	var me.z V4D<T>
+	var me.w V4D<T>
 	
-	# ---
+	init identity = M4x4<T>()
 	
-	init identity = Mat4x4()
+	init()
+	{
+		me.x = V4D<T>(1, 0, 0, 0)
+		me.y = V4D<T>(0, 1, 0, 0)
+		me.z = V4D<T>(0, 0, 1, 0)
+		me.w = V4D<T>(0, 0, 0, 1)
+	}
 	
-	init() { me.identity() }
-	
-	init(x Vec4D, y Vec4D, z Vec4D, w Vec4D)
+	init(x V4D<T>, y V4D<T>, z V4D<T>, w V4D<T>)
 	{
 		me.x = x
 		me.y = y
@@ -19,49 +26,41 @@ struct Mat4x4
 		me.w = w
 	}
 	
-	init(pos Vec3D, basis Basis3D)
+	init(pos V3D<T>, basis Basis3D)
 	{
-		me.x = Vec4D(basis.x.x, basis.x.y, basis.x.z, 0)
-		me.y = Vec4D(basis.y.x, basis.y.y, basis.y.z, 0)
-		me.z = Vec4D(basis.z.x, basis.z.y, basis.z.z, 0)
-		me.w = Vec4D(pos.x, pos.y, pos.z, 1)
+		me.x = V4D<T>(basis.x.x, basis.x.y, basis.x.z, 0)
+		me.y = V4D<T>(basis.y.x, basis.y.y, basis.y.z, 0)
+		me.z = V4D<T>(basis.z.x, basis.z.y, basis.z.z, 0)
+		me.w = V4D<T>(pos.x, pos.y, pos.z, 1)
 	}
 	
-	init(pos Vec3D, basis Basis3D, scale Num)
+	init(pos V3D<T>, basis Basis3D, scale T)
 	{
-		me.x = Vec4D(basis.x.x * scale, basis.x.y * scale, basis.x.z * scale, 0)
-		me.y = Vec4D(basis.y.x * scale, basis.y.y * scale, basis.y.z * scale, 0)
-		me.z = Vec4D(basis.z.x * scale, basis.z.y * scale, basis.z.z * scale, 0)
-		me.w = Vec4D(pos.x, pos.y, pos.z, 1)
+		me.x = V4D<T>(basis.x.x * scale, basis.x.y * scale, basis.x.z * scale, 0)
+		me.y = V4D<T>(basis.y.x * scale, basis.y.y * scale, basis.y.z * scale, 0)
+		me.z = V4D<T>(basis.z.x * scale, basis.z.y * scale, basis.z.z * scale, 0)
+		me.w = V4D<T>(pos.x, pos.y, pos.z, 1)
 	}
 	
-	init(pos Vec3D, basis Basis3D, scale Vec3D)
+	init(pos V3D<T>, basis Basis3D, scale V3D<T>)
 	{
-		me.x = Vec4D(basis.x.x * scale.x, basis.x.y * scale.y, basis.x.z * scale.z, 0)
-		me.y = Vec4D(basis.y.x * scale.x, basis.y.y * scale.y, basis.y.z * scale.z, 0)
-		me.z = Vec4D(basis.z.x * scale.x, basis.z.y * scale.y, basis.z.z * scale.z, 0)
-		me.w = Vec4D(pos.x, pos.y, pos.z, 1)
+		me.x = V4D<T>(basis.x.x * scale.x, basis.x.y * scale.y, basis.x.z * scale.z, 0)
+		me.y = V4D<T>(basis.y.x * scale.x, basis.y.y * scale.y, basis.y.z * scale.z, 0)
+		me.z = V4D<T>(basis.z.x * scale.x, basis.z.y * scale.y, basis.z.z * scale.z, 0)
+		me.w = V4D<T>(pos.x, pos.y, pos.z, 1)
 	}
 	
 	# ---
 	
-	func me.identity()
+	func orthographic(left T, right T, bottom T, top T, near T, far T) M4x4<T>
 	{
-		me.x = Vec4D(1, 0, 0, 0)
-		me.y = Vec4D(0, 1, 0, 0)
-		me.z = Vec4D(0, 0, 1, 0)
-		me.w = Vec4D(0, 0, 0, 1)
-	}
-	
-	func orthographic(left Num, right Num, bottom Num, top Num, near Num, far Num) Mat4x4
-	{
-		var dis Num = near - far
+		var dis T = near - far
 		
-		return Mat4x4(
-			Vec4D(2.0 / (right - left), 0, 0, 0),
-			Vec4D(0, 2.0 / (top - bottom), 0, 0),
-			Vec4D(0, 0, 1.0 / dis, 0),
-			Vec4D(
+		return M4x4<T>(
+			V4D<T>(2.0 / (right - left), 0, 0, 0),
+			V4D<T>(0, 2.0 / (top - bottom), 0, 0),
+			V4D<T>(0, 0, 1.0 / dis, 0),
+			V4D<T>(
 				(left + right) / (left - right),
 				(top + bottom) / (bottom - top),
 				near / dis, 1
@@ -69,31 +68,31 @@ struct Mat4x4
 		)
 	}
 	
-	func perspective(fieldOfView Num, aspectRatio Num, near Num, far Num) Mat4x4
+	func perspective(fieldOfView T, aspectRatio T, near T, far T) M4x4<T>
 	{
-		var num Num = 1.0 / C.Math.tanf(fieldOfView * 0.5)
-		var dis Num = near - far
+		var num T = 1.0 / C.Math.tanf(fieldOfView * 0.5)
+		var dis T = near - far
 		
-		return Mat4x4(
-			Vec4D(num / aspectRatio, 0, 0, 0),
-			Vec4D(0, num, 0, 0),
-			Vec4D(0, 0, far / dis, -1),
-			Vec4D(0, 0, (near * far) / dis, 0)
+		return M4x4<T>(
+			V4D<T>(num / aspectRatio, 0, 0, 0),
+			V4D<T>(0, num, 0, 0),
+			V4D<T>(0, 0, far / dis, -1),
+			V4D<T>(0, 0, (near * far) / dis, 0)
 		)
 	}
 	
 	# ---
 	
-	func me.rotate(euler Vec3D) { } # TODO
+	func me.rotate(euler V3D<T>) { } # TODO
 	func me.rotate(quat Quat) { } # TODO
 	
-	func me.translate(offset Vec3D) Mat4x4
+	func me.translate(offset V3D<T>) M4x4<T>
 	{
-		return Mat4x4(
+		return M4x4<T>(
 			me.x,
 			me.y,
 			me.z,
-			Vec4D(
+			V4D<T>(
 				me.w.x + me.x.x * offset.x + me.y.x * offset.y + me.z.x * offset.z,
 				me.w.y + me.x.y * offset.x + me.y.y * offset.y + me.z.y * offset.z,
 				me.w.z + me.x.z * offset.x + me.y.z * offset.y + me.z.z * offset.z,
@@ -102,29 +101,29 @@ struct Mat4x4
 		)
 	}
 	
-	func lookAt(position Vec3D, target Vec3D, up Norm3D) Mat4x4
+	func lookAt(position V3D<T>, target V3D<T>, up N3D<T>) M4x4<T>
 	{
-		var vecA = (position - target).normal()
-		#	position.x - target.x,
-		#	position.y - target.y,
-		#	position.z - target.z
-		#)
-		var right = up.cross(vecA)
+		var vecA N3D<T> = (position - target).normal()
 		
+		var right V3D<T> = up.cross(vecA)
 		if right.dot() < 0.000001 {
-			var fallback = Norm3D.up
-			if C.Math.fabsf(vecA.y) > 0.9 { fallback = Norm3D.right }
+			var fallback N3D<T>
+			if C.Math.fabsf(vecA.y) > 0.9 {
+				fallback = N3D<T>.right
+			} else {
+				fallback = N3D<T>.up
+			}
 			right = fallback.cross(vecA)
 		}
 		
-		var vecB = right.normal()
-		var vecC = vecA.cross(vecB)
+		var vecB N3D<T> = right.normal()
+		var vecC V3D<T> = vecA.cross(vecB)
 		
-		return Mat4x4(
-			Vec4D(vecB.x, vecC.x, vecA.x, 0),
-			Vec4D(vecB.y, vecC.y, vecA.y, 0),
-			Vec4D(vecB.z, vecC.z, vecA.z, 0),
-			Vec4D(
+		return M4x4<T>(
+			V4D<T>(vecB.x, vecC.x, vecA.x, 0),
+			V4D<T>(vecB.y, vecC.y, vecA.y, 0),
+			V4D<T>(vecB.z, vecC.z, vecA.z, 0),
+			V4D<T>(
 				-vecB.dot(position),
 				-vecC.dot(position),
 				-vecA.dot(position), 1
@@ -132,18 +131,29 @@ struct Mat4x4
 		)
 	}
 	
-	func me.transform(m Mat4x4) Mat4x4
+	# ---
+	
+	func me.transform(v V3D<T>) V3D<T>
 	{
-		var rowX = Vec4D(me.x.x, me.y.x, me.z.x, me.w.x)
-		var rowY = Vec4D(me.x.y, me.y.y, me.z.y, me.w.y)
-		var rowZ = Vec4D(me.x.z, me.y.z, me.z.z, me.w.z)
-		var rowW = Vec4D(me.x.w, me.y.w, me.z.w, me.w.w)
+		return V3D<T>(
+			me.x.x * v.x + me.y.x * v.y + me.z.x * v.z,
+			me.x.y * v.x + me.y.y * v.y + me.z.y * v.z,
+			me.x.z * v.x + me.y.z * v.y + me.z.z * v.z
+		)
+	}
+	
+	func me.transform(m M4x4<T>) M4x4<T>
+	{
+		var rowX = V4D<T>(me.x.x, me.y.x, me.z.x, me.w.x)
+		var rowY = V4D<T>(me.x.y, me.y.y, me.z.y, me.w.y)
+		var rowZ = V4D<T>(me.x.z, me.y.z, me.z.z, me.w.z)
+		var rowW = V4D<T>(me.x.w, me.y.w, me.z.w, me.w.w)
 		
-		return Mat4x4(
-			Vec4D(rowX.dot(m.x), rowY.dot(m.x), rowZ.dot(m.x), rowW.dot(m.x)),
-			Vec4D(rowX.dot(m.y), rowY.dot(m.y), rowZ.dot(m.y), rowW.dot(m.y)),
-			Vec4D(rowX.dot(m.z), rowY.dot(m.z), rowZ.dot(m.z), rowW.dot(m.z)),
-			Vec4D(rowX.dot(m.w), rowY.dot(m.w), rowZ.dot(m.w), rowW.dot(m.w))
+		return M4x4<T>(
+			V4D<T>(rowX.dot(m.x), rowY.dot(m.x), rowZ.dot(m.x), rowW.dot(m.x)),
+			V4D<T>(rowX.dot(m.y), rowY.dot(m.y), rowZ.dot(m.y), rowW.dot(m.y)),
+			V4D<T>(rowX.dot(m.z), rowY.dot(m.z), rowZ.dot(m.z), rowW.dot(m.z)),
+			V4D<T>(rowX.dot(m.w), rowY.dot(m.w), rowZ.dot(m.w), rowW.dot(m.w))
 		)
 	}
 }

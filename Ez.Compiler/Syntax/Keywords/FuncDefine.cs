@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 
 public class FuncDefine : KeyDefine
 {
@@ -341,13 +341,13 @@ public class FuncDefine : KeyDefine
 		return true; // Match!
 	}
 
-	public bool hasMatchingParameter(int index, TypeDefine typeDef)
+	public bool hasMatchingParameter(int index, TypeDefine typeDef, TypeName? receiverType)
 	{
 		if (this.parameters == null) return false;
 		if (this.parameters.Length != 1) return false;
 
 		var param = this.parameters[index];
-		var paramTypeDef = param.getTypeDefine();
+		var paramTypeDef = param.getTypeName()?.substituteGenerics(receiverType)?.getTypeDefine();
 		if (paramTypeDef == null) throw new Compiler.Error($"Parameter TypeDefine is null: {param.nameToken.toText()}");
 
 		if (paramTypeDef.isNumeric && typeDef.isNumeric) return true; // NOTE: Special exception - We ALWAYS match Numeric types (regardless of Int or Num).
@@ -356,7 +356,7 @@ public class FuncDefine : KeyDefine
 		return true; // Match!
 	}
 
-	public bool hasMatchingMeParameters(TypeDefine typeDefA, TypeDefine typeDefB)
+	public bool hasMatchingMeParameters(TypeDefine typeDefA, TypeDefine typeDefB, TypeName? receiverType)
 	{
 		var typeADefine = typeDefA.getTypeDefine();
 		var typeBDefine = typeDefB.getTypeDefine();
@@ -365,7 +365,7 @@ public class FuncDefine : KeyDefine
 		if (typeBDefine == null) throw new Compiler.Error($"B TypeDefine is null: {typeDefB.nameToken.toText()}");
 
 		if (!this.hasMatchingMeParameter(typeADefine)) return false;
-		if (!this.hasMatchingParameter(0, typeBDefine)) return false;
+		if (!this.hasMatchingParameter(0, typeBDefine, receiverType)) return false;
 
 		return true; // Match!
 	}
@@ -407,6 +407,8 @@ public class FuncDefine : KeyDefine
 
 				// Special Exception: All all numeric types to pass to each-other.
 				if (paramTypeDef.isNumeric && argTypeDef.isNumeric) continue;
+				if ((paramTypeDef is GenericDefine && argTypeDef.isNumeric) ||
+					(argTypeDef is GenericDefine && paramTypeDef.isNumeric)) continue;
 
 				var argTypeName = argTypeDef.getTypeName();
 

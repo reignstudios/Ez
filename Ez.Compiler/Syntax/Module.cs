@@ -1,6 +1,7 @@
 ﻿namespace Ez;
 
 //using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -82,6 +83,11 @@ public class Module : KeyDefine
 
 	public UsedDefine<TypeDefine>? addUsedTypeDefine(TypeDefine typeDefine)
 	{
+		return this.addUsedTypeDefine(typeDefine, null);
+	}
+
+	private UsedDefine<TypeDefine>? addUsedTypeDefine(TypeDefine typeDefine, Queue<UsedDefine<TypeDefine>>? pending)
+	{
 		if (typeDefine is GenericDefine) return null;
 
 		if (this.usedTypeDefines == null) this.usedTypeDefines = new UsedDefine<TypeDefine>[0];
@@ -96,12 +102,12 @@ public class Module : KeyDefine
 		var baseTypeDef = typeDefine.getBaseDefine();
 		if (baseTypeDef != null && baseTypeDef is not GenericDefine)
 		{
-			var usedBaseType = this.addUsedTypeDefine(baseTypeDef);
+			var usedBaseType = this.addUsedTypeDefine(baseTypeDef, pending);
 			var baseTypeName = typeDefine.getBaseTypeName();
 			if (usedBaseType != null && baseTypeName != null && baseTypeName.hasConcreteGenericArgs())
 			{
 				baseTypeDef.findOrAddGenerics(baseTypeName);
-				usedBaseType.findOrAddGenerics(baseTypeName);
+				addUsedSpecialization(usedBaseType, baseTypeName, pending);
 			}
 		}
 
@@ -112,15 +118,15 @@ public class Module : KeyDefine
 			{
 				if (memberVar.isGlobal()) continue; // Skip globals.
 
-				var memberTypeDef = memberVar.getTypeDefine()!;
+				var memberTypeDef = memberVar.getTypeDefine()!.getTypeDefine()!;
 				if (memberTypeDef is GenericDefine) continue;
 
-				var usedMemberType = this.addUsedTypeDefine(memberTypeDef);
+				var usedMemberType = this.addUsedTypeDefine(memberTypeDef, pending);
 				var memberTypeName = memberVar.getTypeName();
 				if (usedMemberType != null && memberTypeName != null && memberTypeName.hasConcreteGenericArgs())
 				{
 					memberTypeDef.findOrAddGenerics(memberTypeName);
-					usedMemberType.findOrAddGenerics(memberTypeName);
+					addUsedSpecialization(usedMemberType, memberTypeName, pending);
 				}
 			}
 		}
@@ -201,7 +207,7 @@ public class Module : KeyDefine
 		if (varTypeName.isPointerWhenMember()) return false;
 
 		// Check type define and pointer marks.
-		var varTypeDef = varDef.getTypeDefine();
+		var varTypeDef = varDef.getTypeDefine()?.getTypeDefine();
 		if (varTypeDef == null) throw new Compiler.Error($"Failed to check VarDefine is local type: TypeName is null - {varDef.nameToken.toError()}");
 
 		if (varTypeDef is GenericDefine genDef)
@@ -362,5 +368,48 @@ public class Module : KeyDefine
 				}
 			}
 		}
+	}
+
+	public void addSpecializedMemberTypes()
+	{
+		if (this.usedTypeDefines == null) return;
+
+		var pending = new Queue<UsedDefine<TypeDefine>>();
+		var processed = new Dictionary<UsedDefine<TypeDefine>, int>();
+		foreach (var entry in this.usedTypeDefines)
+		{
+			if (entry.generics != null) pending.Enqueue(entry);
+		}
+
+		while (pending.Count > 0)
+		{
+			var usedType = pending.Dequeue();
+			var specializations = usedType.generics;
+			if (specializations == null || usedType.define.definition is not CodeScope { varDefines: not null } scope) continue;
+
+			processed.TryGetValue(usedType, out int first);
+			processed[usedType] = specializations.Length;
+			for (int i = first; i < specializations.Length; i++)
+			{
+				foreach (var member in scope.varDefines)
+				{
+					if (!member.isMember()) continue;
+					var name = member.getTypeName()?.substituteGenerics(usedType.define, specializations[i]);
+					var define = name?.getTypeDefine()?.getTypeDefine();
+					if (name == null || define == null || !name.hasConcreteGenericArgs() || name.isPointerWhenMember()) continue;
+
+					var dependency = this.addUsedTypeDefine(define, pending);
+					if (dependency == null) continue;
+					addUsedSpecialization(dependency, name, pending);
+				}
+			}
+		}
+	}
+
+	private static void addUsedSpecialization(UsedDefine<TypeDefine> entry, TypeName name, Queue<UsedDefine<TypeDefine>>? pending)
+	{
+		var previous = entry.generics;
+		entry.findOrAddGenerics(name);
+		if (previous != entry.generics) pending?.Enqueue(entry);
 	}
 }

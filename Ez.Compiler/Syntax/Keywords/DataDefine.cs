@@ -49,7 +49,7 @@ public abstract class DataDefine : NamedDefine
 		return Token.Kind.VarKeyword;
 	}
 
-	public override TypeName? getTypeName() { return this.typeName; }
+	public override TypeName? getTypeName() { return this.typeName?.getTypeName(); }
 	public override TypeDefine? getTypeDefine() { return this.typeDefine; }
 
 	public override bool hasMemoryAddress() { return true; }

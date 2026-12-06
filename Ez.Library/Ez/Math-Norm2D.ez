@@ -1,14 +1,17 @@
-struct Norm2D
+struct Norm2D = N2D<Num>
+#struct Normal2D = N2D<Number>
+
+struct N2D<T>
 {
-	var me.x Num
-	var me.y Num
+	var me.x T
+	var me.y T
 	
-	#init(x Num, y Num)
+	#init(x T, y T)
 	#{
-	#	me = Norm2D(Vec2D(x, y))
+	#	me = N2D<T>(V2D<T>(x, y))
 	#}
 	
-	init(v Vec2D)
+	init(v V2D<T>)
 	{
 		# Optional prescaling for extreme finite inputs. Zero still falls back to +Z.
 		#var scale = C.Math.fabsf(x)
@@ -29,7 +32,7 @@ struct Norm2D
 		}
 	}
 	
-	init assume(x Num, y Num)
+	init assume(x T, y T)
 	{
 		me.x = x
 		me.y = y
@@ -48,14 +51,14 @@ struct Norm2D
 	
 	# ---
 	
-	func me.dot(v Vec3D) Num
+	func me.dot(v Vec3D) T
 	{
 		return
 			(me.x * v.x) +
 			(me.y * v.y)
 	}
 	
-	func me.dot(v Norm2D) Num
+	func me.dot(v N2D<T>) T
 	{
 		return
 			(me.x * v.x) +

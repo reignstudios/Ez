@@ -1,6 +1,7 @@
 namespace Ez;
 
 using System;
+using System.Diagnostics;
 using System.IO;
 //using Ez.Compiler_OLD.Compiler;
 
@@ -15,36 +16,36 @@ static class Program
 		Console.WriteLine("   $ ez <Module> [Arguments..]");
 		Console.WriteLine();
 		Console.WriteLine("  Output:");
-		Console.WriteLine("   -C        Build to C");
-		Console.WriteLine("   -Ez       Build to Ez");
+		Console.WriteLine("   -C      -- Build to C");
+		Console.WriteLine("   -Ez     -- Build to Ez");
 		Console.WriteLine();
 		Console.WriteLine("  Compilers:");
-		Console.WriteLine("   -GCC      Build via GCC");
-		Console.WriteLine("   -MSVC     Build via MSVC");
-		Console.WriteLine("   -Clang    Build via Clang");
-		Console.WriteLine("   -LLVM     Build via LLVM");
+		Console.WriteLine("   -GCC    -- Build via GCC");
+		Console.WriteLine("   -MSVC   -- Build via MSVC");
+		Console.WriteLine("   -Clang  -- Build via Clang");
+		Console.WriteLine("   -LLVM   -- Build via LLVM");
 		Console.WriteLine();
-		Console.WriteLine("  Binary Commands:");
-		Console.WriteLine("   -O0       Compile with -O0 optimization.");
-		Console.WriteLine("   -O1       Compile with -O1 optimization.");
-		Console.WriteLine("   -O2       Compile with -O2 optimization.");
-		Console.WriteLine("   -O3       Compile with -O3 optimization.");
-		Console.WriteLine("   -fast     Compile with -Ofast optimization.");
-		Console.WriteLine("   -safe     Compile for sanity checking.");
-		Console.WriteLine("   -debug    Compile for debugging.");
+		Console.WriteLine("  Build Params:");
+		Console.WriteLine("   -O0     -- Compile with -O0 optimization.");
+		Console.WriteLine("   -O1     -- Compile with -O1 optimization.");
+		Console.WriteLine("   -O2     -- Compile with -O2 optimization.");
+		Console.WriteLine("   -O3     -- Compile with -O3 optimization.");
+		Console.WriteLine("   -fast   -- Compile with -Ofast optimization.");
+		Console.WriteLine("   -safe   -- Compile for sanity checking.");
+		Console.WriteLine("   -debug  -- Compile for debugging.");
 		Console.WriteLine();
-		Console.WriteLine("   -run      Run program with normal console IO.");
-		Console.WriteLine("   -test     Run program and treat stderr or a nonzero exit code as a test failure.");
-		Console.WriteLine("   -single   Build without multi-threading.");
+		Console.WriteLine("   -run    -- Run program with normal console IO.");
+		Console.WriteLine("   -test   -- Run program and treat stderr or a nonzero exit code as a test failure.");
+		Console.WriteLine("   -single -- Build without multi-threading.");
 		Console.WriteLine();
 		Console.WriteLine("  Build Commands:");
-		Console.WriteLine("   -o PATH   Place the executable in PATH.");
-		Console.WriteLine("   -cache PATH  Place the .ez cache directory inside PATH.");
-		Console.WriteLine("   -parse    Parse ONLY (no symbol resolve).");
-		Console.WriteLine("   -check    Check ONLY (no write or build).");
+		Console.WriteLine("   -parse      -- Parse ONLY (no symbol resolve).");
+		Console.WriteLine("   -check      -- Check ONLY (no write or build).");
+		Console.WriteLine("   -noWrite    -- Do NOT write output files.");
+		Console.WriteLine("   -noBuild    -- Do NOT build output files.");
 		Console.WriteLine();
-		Console.WriteLine("   -noWrite  Do NOT write output files.");
-		Console.WriteLine("   -noBuild  Do NOT build output files.");
+		Console.WriteLine("   -build PATH -- Place the executable in PATH.");
+		Console.WriteLine("   -cache PATH -- Place the .ez cache directory inside PATH.");
 		Console.WriteLine();
 	}
 
@@ -98,7 +99,7 @@ static class Program
 
 		var cStandard = CStandard.Default;
 		var buildMode = BuildMode.Default;
-	string? outputDirectory = null;
+		string? buildDirectory = null;
 		string? cacheDirectory = null;
 
 		// Parse arguments for language, main, etc..
@@ -128,10 +129,10 @@ static class Program
 				case "-test": testProgram = true; break;
 				case "-single": useParallel = false; break;
 
-				case "-o":
+				case "-build":
 					if (i + 1 >= args.Length || string.IsNullOrWhiteSpace(args[i + 1]) || args[i + 1].StartsWith('-'))
-						throw new Exception("-o requires an output directory.");
-					outputDirectory = args[++i];
+						throw new Exception("-build requires an output directory.");
+					buildDirectory = args[++i];
 					break;
 
 				case "-cache":
@@ -208,20 +209,20 @@ static class Program
 		var libPackage = Compiler.addPackage(ezLibraryDir);
 		var mainPackage = Compiler.addPackage(workingDir);
 
-		Compiler.parse();
+		timePass("Parsing", Compiler.parse);
 
 		if (!parseOnly)
 		{
 			Compiler.setupLibraryPackage(libPackage);
-			Compiler.setupMainPackage(mainPackage, mainModuleName, outputDirectory, cacheDirectory);
+			Compiler.setupMainPackage(mainPackage, mainModuleName, buildDirectory, cacheDirectory);
 
-			Compiler.injectPreResolve();
-			Compiler.resolveStructure();
+			timePass("Pre-resolve injection", Compiler.injectPreResolve);
+			timePass("Structure resolution", Compiler.resolveStructure);
 
-			Compiler.injectPostResolve();
-			Compiler.injectAllSetup();
+			timePass("Post-resolve injection", Compiler.injectPostResolve);
+			timePass("All-setup injection", Compiler.injectAllSetup);
 
-			Compiler.resolveStatements();
+			timePass("Statement resolution", Compiler.resolveStatements);
 
 			Compiler.build(mainModuleLang, cStandard, buildMode, writeFiles, buildFiles, useParallel);
 
@@ -230,5 +231,12 @@ static class Program
 				Environment.ExitCode = Compiler.run(testProgram);
 			}
 		}
+	}
+
+	static void timePass(string name, Action pass)
+	{
+		var timer = Stopwatch.StartNew();
+		pass();
+		Console.WriteLine(FormattableString.Invariant($"- {name} completed in {timer.Elapsed.TotalSeconds:F2}s"));
 	}
 }

@@ -1,8 +1,11 @@
-struct Vec3D
+struct Vec3D = V3D<Num>
+#struct Vector3D = V3D<Number>
+
+struct V3D<T>
 {
-	var me.x Num
-	var me.y Num
-	var me.z Num
+	var me.x T
+	var me.y T
+	var me.z T
 	
 	init()
 	{
@@ -11,79 +14,79 @@ struct Vec3D
 		me.z = 0.0
 	}
 	
-	init(n Num)
+	init(n T)
 	{
 		me.x = n
 		me.y = n
 		me.z = n
 	}
 	
-	init(n Norm3D)
+	init(n N3D<T>)
 	{
 		me.x = n.x
 		me.y = n.y
 		me.z = n.z
 	}
 	
-	init(x Num, y Num, z Num)
+	init(x T, y T, z T)
 	{
 		me.x = x
 		me.y = y
 		me.z = z
 	}
 	
-	init zero  = Vec3D( 0.0, 0.0, 0.0)
-	init neg   = Vec3D(-1.0,-1.0,-1.0)
-	init one   = Vec3D( 1.0, 1.0, 1.0)
-	init two   = Vec3D( 2.0, 2.0, 2.0)
-	init half  = Vec3D( 0.5, 0.5, 0.5)
+	init zero  = V3D<T>( 0.0, 0.0, 0.0)
+	init neg   = V3D<T>(-1.0,-1.0,-1.0)
+	init one   = V3D<T>( 1.0, 1.0, 1.0)
+	init two   = V3D<T>( 2.0, 2.0, 2.0)
+	init half  = V3D<T>( 0.5, 0.5, 0.5)
 	
-	init left  = Vec3D(-1.0, 0.0, 0.0)
-	init right = Vec3D( 1.0, 0.0, 0.0)
-	init up    = Vec3D( 0.0, 1.0, 0.0)
-	init down  = Vec3D( 0.0,-1.0, 0.0)
-	init front = Vec3D( 0.0, 0.0, 1.0)
-	init back  = Vec3D( 0.0, 0.0,-1.0)
+	init left  = V3D<T>(-1.0, 0.0, 0.0)
+	init right = V3D<T>( 1.0, 0.0, 0.0)
+	init up    = V3D<T>( 0.0, 1.0, 0.0)
+	init down  = V3D<T>( 0.0,-1.0, 0.0)
+	init front = V3D<T>( 0.0, 0.0, 1.0)
+	init back  = V3D<T>( 0.0, 0.0,-1.0)
 	
 	# ---
 	
-	#def me.xx = Vec2D(me.x, me.x)
-	#def me.xy = Vec2D(me.x, me.y)
-	#def me.xz = Vec2D(me.x, me.z)
+	#def me.xx = V2D<T>(me.x, me.x)
+	#def me.xy = V2D<T>(me.x, me.y)
+	#def me.xz = V2D<T>(me.x, me.z)
 	#
-	#def me.yx = Vec2D(me.y, me.x)
-	#def me.yy = Vec2D(me.y, me.y)
-	#def me.yz = Vec2D(me.y, me.z)
+	#def me.yx = V2D<T>(me.y, me.x)
+	#def me.yy = V2D<T>(me.y, me.y)
+	#def me.yz = V2D<T>(me.y, me.z)
 	#
-	#def me.zx = Vec2D(me.z, me.x)
-	#def me.zy = Vec2D(me.z, me.y)
-	#def me.zz = Vec2D(me.z, me.z)
+	#def me.zx = V2D<T>(me.z, me.x)
+	#def me.zy = V2D<T>(me.z, me.y)
+	#def me.zz = V2D<T>(me.z, me.z)
 	
 	# ---
 	
-	func me + (n Num) { me.x += n  me.y += n  me.z += n }
-	func me - (n Num) { me.x -= n  me.y -= n  me.z -= n }
-	func me * (n Num) { me.x *= n  me.y *= n  me.z *= n }
-	func me / (n Num) { me.x /= n  me.y /= n  me.z /= n }
+	func me + (n T) { me.x += n  me.y += n  me.z += n }
+	func me - (n T) { me.x -= n  me.y -= n  me.z -= n }
+	func me * (n T) { me.x *= n  me.y *= n  me.z *= n }
+	func me / (n T) { me.x /= n  me.y /= n  me.z /= n }
 	
-	func me + (v Vec3D) { me.x += v.x  me.y += v.y  me.z += v.z }
-	func me - (v Vec3D) { me.x -= v.x  me.y -= v.y  me.z -= v.z }
-	func me * (v Vec3D) { me.x *= v.x  me.y *= v.y  me.z *= v.z }
-	func me / (v Vec3D) { me.x /= v.x  me.y /= v.y  me.z /= v.z }
+	func me + (v V3D<T>) { me.x += v.x  me.y += v.y  me.z += v.z }
+	func me - (v V3D<T>) { me.x -= v.x  me.y -= v.y  me.z -= v.z }
+	func me * (v V3D<T>) { me.x *= v.x  me.y *= v.y  me.z *= v.z }
+	func me / (v V3D<T>) { me.x /= v.x  me.y /= v.y  me.z /= v.z }
 	
-	func me + (n Norm3D) { me.x += n.x  me.y += n.y  me.z += n.z }
-	func me - (n Norm3D) { me.x -= n.x  me.y -= n.y  me.z -= n.z }
-	func me * (n Norm3D) { me.x *= n.x  me.y *= n.y  me.z *= n.z }
-	func me / (n Norm3D) { me.x /= n.x  me.y /= n.y  me.z /= n.z }
+	func me + (n N3D<T>) { me.x += n.x  me.y += n.y  me.z += n.z }
+	func me - (n N3D<T>) { me.x -= n.x  me.y -= n.y  me.z -= n.z }
+	func me * (n N3D<T>) { me.x *= n.x  me.y *= n.y  me.z *= n.z }
+	func me / (n N3D<T>) { me.x /= n.x  me.y /= n.y  me.z /= n.z }
 	
 	# ---
 	
-	func me.dot() Num
+	func me.dot() T
 	{
 		return me.dot(me)
 	}
 	
-	func me.dot(v Vec3D) Num
+	func me.dot(v V3D<T>) T
 	{
 		return
 			(me.x * v.x) +
@@ -91,7 +94,7 @@ struct Vec3D
 			(me.z * v.z)
 	}
 	
-	func me.dot(v Norm3D) Num
+	func me.dot(v N3D<T>) T
 	{
 		return
 			(me.x * v.x) +
@@ -101,18 +104,18 @@ struct Vec3D
 	
 	# ---
 	
-	func me.cross(v Vec3D) Vec3D
+	func me.cross(v V3D<T>) V3D<T>
 	{
-		return Vec3D(
+		return V3D<T>(
 			(me.y * v.z) - (me.z * v.y),
 			(me.z * v.x) - (me.x * v.z),
 			(me.x * v.y) - (me.y * v.x)
 		)
 	}
 	
-	func me.cross(n Norm3D) Vec3D
+	func me.cross(n N3D<T>) V3D<T>
 	{
-		return Vec3D(
+		return V3D<T>(
 			(me.y * n.z) - (me.z * n.y),
 			(me.z * n.x) - (me.x * n.z),
 			(me.x * n.y) - (me.y * n.x)
@@ -121,41 +124,35 @@ struct Vec3D
 	
 	# ---
 	
-	func me.length() Num
+	func me.length() T
 	{
+		# TODO: Need to determine which `sqrt`/`sqrtf` to use here based off `T` type!
 		return C.Math.sqrtf(me.dot())
 	}
 	
-	func me.normal() Norm3D
-	{
-		return Norm3D(me)
-	}
-	
-	func me.normalize()
+	func me.normal() N3D<T>
 	{
 		var length = me.length()
 		if length != 0.0 {
-			me.x /= length
-			me.y /= length
-			me.z /= length
+			return N3D<T>.assume(
+				me.x / length
+				me.y / length
+				me.z / length
+			)
 		}
-		else {
-			me.x = 0.0
-			me.y = 0.0
-			me.z = 1.0
-		}
+		return N3D<T>.up
 	}
 	
 	# ---
 	
-	func me.reflect(n Norm3D) Vec3D
+	func me.reflect(n N3D<T>) V3D<T>
 	{
-		var scale Num = 2.0 * (
+		var scale T = 2.0 * (
 			me.x * n.x +
 			me.y * n.y +
 			me.z * n.z
 		)
-		return Vec3D(
+		return V3D<T>(
 			me.x - scale * n.x,
 			me.y - scale * n.y,
 			me.z - scale * n.z
@@ -164,27 +161,27 @@ struct Vec3D
 	
 	# ---
 	
-	func me.lerp(v Vec3D, t Num) Vec3D
+	func me.lerp(v V3D<T>, t T) V3D<T>
 	{
-		return Vec3D(
+		return V3D<T>(
 			me.x + (v.x - me.x) * t,
 			me.y + (v.y - me.y) * t,
 			me.z + (v.z - me.z) * t
 		)
 	}
 	
-	#func me.slerp(v Vec3D, t Num) Vec3D
+	#func me.slerp(v V3D<T>, t T) V3D<T>
 	#{
 	#	# Interpolate direction on the sphere and length linearly.
-	#	if t == 0 { return Vec3D(me.x, me.y, me.z) }
+	#	if t == 0 { return V3D<T>(me.x, me.y, me.z) }
 	#	if t == 1 { return v }
 		
 	#	var a = C.Math.sqrtf(me.dot())
 	#	var b = C.Math.sqrtf(v.dot())
 	#	if a == 0 or b == 0 { return me.lerp(v, t) }
 		
-	#	var start = Vec3D(me.x / a, me.y / a, me.z / a)
-	#	var end = Vec3D(v.x / b, v.y / b, v.z / b)
+	#	var start = V3D<T>(me.x / a, me.y / a, me.z / a)
+	#	var end = V3D<T>(v.x / b, v.y / b, v.z / b)
 	#	var axis = start.cross(end)
 	#	var sine = C.Math.sqrtf(axis.dot())
 	#	var cosine = start.dot(end)
@@ -192,19 +189,19 @@ struct Vec3D
 	#	if sine == 0 {
 	#		if cosine >= 0 { return me.lerp(v, t) }
 	#		# Opposite directions have no unique arc. Pick a perpendicular deterministically.
-	#		var reference = Vec3D(1, 0, 0)
-	#		if C.Math.fabsf(start.x) > 0.5 { reference = Vec3D(0, 1, 0) }
+	#		var reference = V3D<T>(1, 0, 0)
+	#		if C.Math.fabsf(start.x) > 0.5 { reference = V3D<T>(0, 1, 0) }
 	#		axis = start.cross(reference)
 	#	}
 		
-	#	var unitAxis = Vec3D(Norm3D(axis))
+	#	var unitAxis = V3D<T>(N3D<T>(axis))
 	#	var tangent = unitAxis.cross(start)
-	#	var angle Num = C.Math.atan2f(sine, cosine) * t
-	#	var u Num = C.Math.cosf(angle)
-	#	var v Num = C.Math.sinf(angle)
-	#	var length Num = a + (b - a) * t
+	#	var angle T = C.Math.atan2f(sine, cosine) * t
+	#	var u T = C.Math.cosf(angle)
+	#	var v T = C.Math.sinf(angle)
+	#	var length T = a + (b - a) * t
 		
-	#	return Vec3D(
+	#	return V3D<T>(
 	#		(start.x * u + tangent.x * v) * length,
 	#		(start.y * u + tangent.y * v) * length,
 	#		(start.z * u + tangent.z * v) * length

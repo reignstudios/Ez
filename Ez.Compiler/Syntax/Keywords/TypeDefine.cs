@@ -1479,10 +1479,26 @@ public class TypeDefine : KeyDefine
 		return nodes;
 	}
 
+	[System.ThreadStatic] internal static long outputValidationTicks; // TEMP: OUTPUTTIMER
+	[System.ThreadStatic] internal static int outputValidationCount; // TEMP: OUTPUTTIMER
+
 	public UsedGenerics? findOrAddGenerics(TypeName typeName)
 	{
+		var previous = this.usedGenerics;
 		var usedGen = UsedGenerics.findOrAdd(ref this.usedGenerics, typeName);
-		if (usedGen != null && this.definition is CodeScope codeScope)
+		if (usedGen != null && previous != this.usedGenerics)
+			Compiler.registerSpecialization(this, usedGen);
+		return usedGen;
+	}
+
+	internal void validateSpecialization(UsedGenerics usedGen)
+	{
+		if (this.definition is not CodeScope codeScope) return;
+		var typeName = this.makeInstantiatedTypeName(usedGen);
+
+		var validationStart = System.Diagnostics.Stopwatch.GetTimestamp(); // TEMP: OUTPUTTIMER
+		outputValidationCount++; // TEMP: OUTPUTTIMER
+		try
 		{
 			this.validateBaseHierarchy();
 			this.validateTypeRecursion();
@@ -1551,8 +1567,10 @@ public class TypeDefine : KeyDefine
 				}
 			}
 		}
-
-		return usedGen;
+		finally
+		{
+			outputValidationTicks += System.Diagnostics.Stopwatch.GetTimestamp() - validationStart; // TEMP: OUTPUTTIMER
+		}
 	}
 
 	internal void registerGenericCopyAction(CopyAction copyAction)

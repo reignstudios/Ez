@@ -115,7 +115,8 @@ public partial class Builder_C
 
 		var meNode = oper.nodeA;
 
-		this.writeCallFuncName(writer, oper.funcDefine);
+		var receiverType = this.resolveActiveTypeName(meNode.getTypeName());
+		this.writeSpecializedFuncName(writer, oper.funcDefine, receiverType);
 		writer.Write('(');
 
 		// Me argument (operator NodeA).
@@ -126,7 +127,7 @@ public partial class Builder_C
 		// Func argument (operator NodeB).
 		var argument = oper.nodeB;
 		var parameter = oper.funcDefine.parameters[0];
-		var paramTypeName = this.resolveActiveTypeName(parameter.getTypeName());
+		var paramTypeName = this.resolveActiveTypeName(parameter.getTypeName()?.substituteGenerics(receiverType));
 		var paramTypeDef = paramTypeName?.getTypeDefine();
 		var paramContext = parameter.isIndirectRef(paramTypeName) ? DefineContext.Parameter : DefineContext.Member;
 		var paramBracketDepth = parameter.getPointerDepth(paramContext, 0);

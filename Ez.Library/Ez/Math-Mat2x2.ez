@@ -1,39 +1,38 @@
-struct Mat2x2
+struct Mat2x2 = M2x2<Num>
+#struct Matrix2x2 = M2x2<Number>
+
+struct M2x2<T>
 {
-	var me.x Vec2D
-	var me.y Vec2D
+	var me.x V2D<T>
+	var me.y V2D<T>
 	
-	# ---
+	init identity = M2x2<T>()
 	
-	init identity = Mat2x2()
+	init()
+	{
+		me.x = V2D<T>(1, 0)
+		me.y = V2D<T>(0, 1)
+	}
 	
-	init() { me.identity() }
-	
-	init(x Vec2D, y Vec2D)
+	init(x V2D<T>, y V2D<T>)
 	{
 		me.x = x
 		me.y = y
 	}
 	
 	# ---
-	
-	func me.identity()
-	{
-		me.x = Vec2D(1, 0)
-		me.y = Vec2D(0, 1)
-	}
 
-	func me.transform(v Vec2D) Vec2D
+	func me.transform(v V2D<T>) V2D<T>
 	{
-		return Vec2D(
+		return V2D<T>(
 			me.x.x * v.x + me.y.x * v.y,
 			me.x.y * v.x + me.y.y * v.y
 		)
 	}
 
-	func me.transform(m Mat2x2) Mat2x2
+	func me.transform(m M2x2<T>) M2x2<T>
 	{
-		return Mat2x2(
+		return M2x2<T>(
 			me.transform(m.x),
 			me.transform(m.y)
 		)

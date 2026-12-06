@@ -1,15 +1,18 @@
-struct Norm3D
+struct Norm3D = N3D<Num>
+#struct Normal3D = N3D<Number>
+
+struct N3D<T>
 {
-	var me.x Num
-	var me.y Num
-	var me.z Num
+	var me.x T
+	var me.y T
+	var me.z T
 	
-	#init(x Num, y Num, z Num)
+	#init(x T, y T, z T)
 	#{
-	#	me = Norm3D(Vec3D(x, y, z))
+	#	me = N3D<T>(Vec3D(x, y, z))
 	#}
 	
-	init(v Vec3D)
+	init(v V3D<T>)
 	{
 		# Optional prescaling for extreme finite inputs. Zero still falls back to +Z.
 		#var scale = C.Math.fabsf(x)
@@ -33,13 +36,11 @@ struct Norm3D
 		}
 	}
 	
-	init assume(x Num, y Num, z Num)
+	init assume(x T, y T, z T)
 	{
-		#var n Norm3D
 		me.x = x
 		me.y = y
 		me.z = z
-		#return n
 	}
 	
 	init zero  = assume( 0.0, 0.0, 0.0)
@@ -57,7 +58,7 @@ struct Norm3D
 	
 	# ---
 	
-	func me.dot(v Vec3D) Num
+	func me.dot(v V3D<T>) T
 	{
 		return
 			(me.x * v.x) +
@@ -65,7 +66,7 @@ struct Norm3D
 			(me.z * v.z)
 	}
 	
-	func me.dot(v Norm3D) Num
+	func me.dot(v N3D<T>) T
 	{
 		return
 			(me.x * v.x) +
@@ -75,18 +76,18 @@ struct Norm3D
 	
 	# ---
 	
-	func me.cross(v Vec3D) Vec3D
+	func me.cross(v V3D<T>) V3D<T>
 	{
-		return Vec3D(
+		return V3D<T>(
 			(me.y * v.z) - (me.z * v.y),
 			(me.z * v.x) - (me.x * v.z),
 			(me.x * v.y) - (me.y * v.x)
 		)
 	}
 	
-	func me.cross(n Norm3D) Vec3D
+	func me.cross(n N3D<T>) V3D<T>
 	{
-		return Vec3D(
+		return V3D<T>(
 			(me.y * n.z) - (me.z * n.y),
 			(me.z * n.x) - (me.x * n.z),
 			(me.x * n.y) - (me.y * n.x)
@@ -95,14 +96,14 @@ struct Norm3D
 	
 	# ---
 	
-	func me.reflect(n Norm3D) Norm3D
+	func me.reflect(n N3D<T>) N3D<T>
 	{
-		var scale Num = 2.0 * (
+		var scale T = 2.0 * (
 			me.x * n.x +
 			me.y * n.y +
 			me.z * n.z
 		)
-		var r Norm3D
+		var r N3D<T>
 		r.x = me.x - scale * n.x
 		r.y = me.y - scale * n.y
 		r.z = me.z - scale * n.z

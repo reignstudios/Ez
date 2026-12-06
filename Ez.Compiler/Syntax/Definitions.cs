@@ -295,7 +295,7 @@ public class CodeScope : Scope
 		return null;
 	}
 
-	public FuncDefine? findOperatorFuncDefine(Token.Kind operatorKind, TypeDefine typeDefA, TypeDefine typeDefB)
+	public FuncDefine? findOperatorFuncDefine(Token.Kind operatorKind, TypeDefine typeDefA, TypeDefine typeDefB, TypeName? receiverType)
 	{
 		// Functions
 		if (this.funcDefines != null)
@@ -306,7 +306,7 @@ public class CodeScope : Scope
 				if (funcDefine.nameToken.kind != operatorKind || funcDefine.parameters?.Length != 1) continue;
 
 				// Ensure function and call have matching parameters.
-				if (funcDefine.hasMatchingMeParameters(typeDefA, typeDefB))
+				if (funcDefine.hasMatchingMeParameters(typeDefA, typeDefB, receiverType))
 				{
 					return funcDefine;
 				}

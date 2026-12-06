@@ -1,7 +1,10 @@
-struct Vec2D
+struct Vec2D = V2D<Num>
+#struct Vector2D = V2D<Number>
+
+struct V2D<T>
 {
-	var me.x Num
-	var me.y Num
+	var me.x T
+	var me.y T
 	
 	init()
 	{
@@ -9,63 +12,69 @@ struct Vec2D
 		me.y = 0.0
 	}
 	
-	init(x Num, y Num)
+	init(n T)
 	{
-		me.x = x
-		me.y = y
+		me.x = n
+		me.y = n
 	}
 	
-	init(n Norm2D)
+	init(n N2D<T>)
 	{
 		me.x = n.x
 		me.y = n.y
 	}
+	
+	init(x T, y T)
+	{
+		me.x = x
+		me.y = y
+	}
 		
-	init zero  = Vec2D( 0.0, 0.0)
-	init neg   = Vec2D(-1.0,-1.0)
-	init one   = Vec2D( 1.0, 1.0)
-	init two   = Vec2D( 2.0, 2.0)
-	init half  = Vec2D( 0.5, 0.5)
+	init zero  = V2D<T>( 0.0, 0.0)
+	init neg   = V2D<T>(-1.0,-1.0)
+	init one   = V2D<T>( 1.0, 1.0)
+	init two   = V2D<T>( 2.0, 2.0)
+	init half  = V2D<T>( 0.5, 0.5)
 	
-	init left  = Vec2D(-1.0, 0.0)
-	init right = Vec2D( 1.0, 0.0)
-	init up    = Vec2D( 0.0, 1.0)
-	init down  = Vec2D( 0.0,-1.0)
-	
-	# ---
-	
-	func me + (n Num) { me.x += n  me.y += n }
-	func me - (n Num) { me.x -= n  me.y -= n }
-	func me * (n Num) { me.x *= n  me.y *= n }
-	func me / (n Num) { me.x /= n  me.y /= n }
-	
-	func me + (v Vec2D) { me.x += v.x  me.y += v.y }
-	func me - (v Vec2D) { me.x -= v.x  me.y -= v.y }
-	func me * (v Vec2D) { me.x *= v.x  me.y *= v.y }
-	func me / (v Vec2D) { me.x /= v.x  me.y /= v.y }
-	
-	func me + (n Norm2D) { me.x += n.x  me.y += n.y }
-	func me - (n Norm2D) { me.x -= n.x  me.y -= n.y }
-	func me * (n Norm2D) { me.x *= n.x  me.y *= n.y }
-	func me / (n Norm2D) { me.x /= n.x  me.y /= n.y }
+	init left  = V2D<T>(-1.0, 0.0)
+	init right = V2D<T>( 1.0, 0.0)
+	init up    = V2D<T>( 0.0, 1.0)
+	init down  = V2D<T>( 0.0,-1.0)
 	
 	# ---
 	
-	func me.dot() Num
+	func me + (n T) { me.x += n  me.y += n }
+	func me - (n T) { me.x -= n  me.y -= n }
+	func me * (n T) { me.x *= n  me.y *= n }
+	func me / (n T) { me.x /= n  me.y /= n }
+	
+	func me + (v V2D<T>) { me.x += v.x  me.y += v.y }
+	func me - (v V2D<T>) { me.x -= v.x  me.y -= v.y }
+	func me * (v V2D<T>) { me.x *= v.x  me.y *= v.y }
+	func me / (v V2D<T>) { me.x /= v.x  me.y /= v.y }
+	
+	func me + (n N2D<T>) { me.x += n.x  me.y += n.y }
+	func me - (n N2D<T>) { me.x -= n.x  me.y -= n.y }
+	func me * (n N2D<T>) { me.x *= n.x  me.y *= n.y }
+	func me / (n N2D<T>) { me.x /= n.x  me.y /= n.y }
+	
+	# ---
+	
+	func me.dot() T
 	{
 		return
 			(me.x * me.x) +
 			(me.y * me.y)
 	}
 	
-	func me.dot(v Vec2D) Num
+	func me.dot(v V2D<T>) T
 	{
 		return
 			(me.x * v.x) +
 			(me.y * v.y)
 	}
 	
-	func me.cross(v Vec2D) Num
+	func me.cross(v V2D<T>) T
 	{
 		return
 			(me.x * v.y) -
@@ -74,40 +83,35 @@ struct Vec2D
 	
 	# ---
 	
-	func me.length() Num
+	func me.length() T
 	{
+		# TODO: Need to determine which `sqrt`/`sqrtf` to use here based off `T` type!
 		return C.Math.sqrtf(me.dot())
 	}
 	
-	func me.normal() Norm2D
-	{
-		return Norm2D(me)
-	}
-	
-	func me.normalize()
+	func me.normal() N2D<T>
 	{
 		var length = me.length()
 		if length != 0 {
-			me.x /= length
-			me.y /= length
+			return N2D<T>.assume(
+				me.x / length,
+				me.y / length
+			)
 		}
-		else {
-			me.x = 0.0
-			me.y = 0.0
-		}
+		return N2D<T>.zero
 	}
 	
 	# ---
 	
-	func me.lerp(v Vec2D, t Num) Vec2D
+	func me.lerp(v V2D<T>, t T) V2D<T>
 	{
-		return Vec2D(
+		return V2D<T>(
 			me.x + (v.x - me.x) * t,
 			me.y + (v.y - me.y) * t
 		)
 	}
 	
-	func me.slerp(v Vec2D, t Num) Vec2D
+	func me.slerp(v V2D<T>, t T) V2D<T>
 	{
 		var a = C.Math.sqrtf(me.dot())
 		var b = C.Math.sqrtf(v.dot())
@@ -115,24 +119,24 @@ struct Vec2D
 			return me.lerp(v, t)
 		}
 		
-		var angle Num = C.Math.atan2f(me.cross(v), me.dot(v)) * t
+		var angle T = C.Math.atan2f(me.cross(v), me.dot(v)) * t
 		var sine = C.Math.sinf(angle)
 		var cosine = C.Math.cosf(angle)
-		var scale Num = (a + (b - a) * t) / a
+		var scale T = (a + (b - a) * t) / a
 		
-		return Vec2D(
+		return V2D<T>(
 			(me.x * cosine - me.y * sine) * scale,
 			(me.y * cosine + me.x * sine) * scale
 		)
 	}
 	
-	func me.reflect(n Norm2D) Vec2D
+	func me.reflect(n N2D<T>) V2D<T>
 	{
-		var scale Num = 2.0 * (
+		var scale T = 2.0 * (
 			me.x * n.x +
 			me.y * n.y
 		)
-		return Vec2D(
+		return V2D<T>(
 			me.x - scale * n.x,
 			me.y - scale * n.y
 		)

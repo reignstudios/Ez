@@ -45,21 +45,7 @@ public partial class Builder_C
 			callGenericContext != null &&
 			callGenericContext.genericArgs != null)
 		{
-			var calleeGenerics = callGenericContext.usedGenerics;
-			if (calleeGenerics == null)
-			{
-				var calleeTypeNames = new TypeName[callGenericContext.genericArgs.Length];
-				var calleeTypeDefs = new TypeDefine[callGenericContext.genericArgs.Length];
-				
-				for (int i = 0; i < callGenericContext.genericArgs.Length; ++i)
-				{
-					var argName = this.resolveActiveTypeName(callGenericContext.genericArgs[i].typeName)!;
-					calleeTypeNames[i] = argName;
-					calleeTypeDefs[i] = argName.getTypeDefine()!;
-				}
-				
-				calleeGenerics = new UsedGenerics(calleeTypeNames, calleeTypeDefs);
-			}
+			var calleeGenerics = this.getEmissionBindings(callGenericContext);
 
 			var prevTypeDef = this.activeGenericTypeDefine;
 			var prevGenerics = this.activeGenerics;
@@ -75,6 +61,38 @@ public partial class Builder_C
 		{
 			this.writeCallFuncName(writer, funcDef);
 		}
+	}
+
+	private UsedGenerics? getEmissionBindings(TypeName? typeName)
+	{
+		if (typeName?.genericArgs is not Generic[] arguments) return null;
+		if (typeName.usedGenerics != null) return typeName.usedGenerics;
+		var owner = typeName.getTypeDefine();
+		if (owner?.usedGenerics != null)
+		{
+			foreach (var specialization in owner.usedGenerics)
+			{
+				if (specialization.typeNames.Length != arguments.Length) continue;
+				int i = 0;
+				for (; i < arguments.Length; ++i)
+				{
+					var argument = arguments[i].typeName;
+					if (argument == null || !UsedGenerics.typeNamesMatch(argument, specialization.typeNames[i])) break;
+				}
+				if (i == arguments.Length) return specialization;
+			}
+		}
+
+		// Some body expressions still bind on demand. These bindings are local to emission.
+		var names = new TypeName[arguments.Length];
+		var definitions = new TypeDefine[arguments.Length];
+		for (int i = 0; i < arguments.Length; ++i)
+		{
+			var argument = this.resolveActiveTypeName(arguments[i].typeName)!;
+			names[i] = argument;
+			definitions[i] = argument.getTypeDefine()!;
+		}
+		return new UsedGenerics(names, definitions);
 	}
 
 	// ---

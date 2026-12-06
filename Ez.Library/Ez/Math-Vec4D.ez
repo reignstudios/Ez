@@ -1,9 +1,12 @@
-struct Vec4D
+struct Vec4D = V4D<Num>
+#struct Vector4D = V4D<Number>
+
+struct V4D<T>
 {
-	var me.x Num
-	var me.y Num
-	var me.z Num
-	var me.w Num
+	var me.x T
+	var me.y T
+	var me.z T
+	var me.w T
 
 	init()
 	{
@@ -13,7 +16,7 @@ struct Vec4D
 		me.w = 0.0
 	}
 	
-	init(n Num)
+	init(n T)
 	{
 		me.x = n
 		me.y = n
@@ -21,7 +24,7 @@ struct Vec4D
 		me.w = n
 	}
 	
-	init(n Norm3D)
+	init(n N3D<T>)
 	{
 		me.x = n.x
 		me.y = n.y
@@ -29,7 +32,7 @@ struct Vec4D
 		me.w = 0.0
 	}
 	
-	init(x Num, y Num, z Num)
+	init(x T, y T, z T)
 	{
 		me.x = x
 		me.y = y
@@ -37,7 +40,7 @@ struct Vec4D
 		me.w = 0.0
 	}
 	
-	init(x Num, y Num, z Num, w Num)
+	init(x T, y T, z T, w T)
 	{
 		me.x = x
 		me.y = y
@@ -45,63 +48,63 @@ struct Vec4D
 		me.w = w
 	}
 	
-	init zero  = Vec4D( 0.0, 0.0, 0.0, 0.0)
-	init neg   = Vec4D(-1.0,-1.0,-1.0,-1.0)
-	init one   = Vec4D( 1.0, 1.0, 1.0, 1.0)
-	init two   = Vec4D( 2.0, 2.0, 2.0, 2.0)
-	init half  = Vec4D( 0.5, 0.5, 0.5, 0.5)
+	init zero  = V4D<T>( 0.0, 0.0, 0.0, 0.0)
+	init neg   = V4D<T>(-1.0,-1.0,-1.0,-1.0)
+	init one   = V4D<T>( 1.0, 1.0, 1.0, 1.0)
+	init two   = V4D<T>( 2.0, 2.0, 2.0, 2.0)
+	init half  = V4D<T>( 0.5, 0.5, 0.5, 0.5)
 	
-	init left  = Vec4D(-1.0, 0.0, 0.0, 0.0)
-	init right = Vec4D( 1.0, 0.0, 0.0, 0.0)
-	init up    = Vec4D( 0.0, 1.0, 0.0, 0.0)
-	init down  = Vec4D( 0.0,-1.0, 0.0, 0.0)
-	init front = Vec4D( 0.0, 0.0, 1.0, 0.0)
-	init back  = Vec4D( 0.0, 0.0,-1.0, 0.0)
+	init left  = V4D<T>(-1.0, 0.0, 0.0, 0.0)
+	init right = V4D<T>( 1.0, 0.0, 0.0, 0.0)
+	init up    = V4D<T>( 0.0, 1.0, 0.0, 0.0)
+	init down  = V4D<T>( 0.0,-1.0, 0.0, 0.0)
+	init front = V4D<T>( 0.0, 0.0, 1.0, 0.0)
+	init back  = V4D<T>( 0.0, 0.0,-1.0, 0.0)
 	
 	# ---
 	
-	#def me.xx = Vec2D(me.x, me.x)
-	#def me.xy = Vec2D(me.x, me.y)
-	#def me.xz = Vec2D(me.x, me.z)
+	#def me.xx = V2D<T>(me.x, me.x)
+	#def me.xy = V2D<T>(me.x, me.y)
+	#def me.xz = V2D<T>(me.x, me.z)
 	#
-	#def me.yx = Vec2D(me.y, me.x)
-	#def me.yy = Vec2D(me.y, me.y)
-	#def me.yz = Vec2D(me.y, me.z)
+	#def me.yx = V2D<T>(me.y, me.x)
+	#def me.yy = V2D<T>(me.y, me.y)
+	#def me.yz = V2D<T>(me.y, me.z)
 	#
-	#def me.zx = Vec2D(me.z, me.x)
-	#def me.zy = Vec2D(me.z, me.y)
-	#def me.zz = Vec2D(me.z, me.z)
+	#def me.zx = V2D<T>(me.z, me.x)
+	#def me.zy = V2D<T>(me.z, me.y)
+	#def me.zz = V2D<T>(me.z, me.z)
 	
 	# ---
 	
-	func me + (n Num) { me.x += n  me.y += n  me.z += n  me.w += n }
-	func me - (n Num) { me.x -= n  me.y -= n  me.z -= n  me.w -= n }
-	func me * (n Num) { me.x *= n  me.y *= n  me.z *= n  me.w *= n }
-	func me / (n Num) { me.x /= n  me.y /= n  me.z /= n  me.w /= n }
+	func me + (n T) { me.x += n  me.y += n  me.z += n  me.w += n }
+	func me - (n T) { me.x -= n  me.y -= n  me.z -= n  me.w -= n }
+	func me * (n T) { me.x *= n  me.y *= n  me.z *= n  me.w *= n }
+	func me / (n T) { me.x /= n  me.y /= n  me.z /= n  me.w /= n }
 	
-	func me + (v Vec3D) { me.x += v.x  me.y += v.y  me.z += v.z }
-	func me - (v Vec3D) { me.x -= v.x  me.y -= v.y  me.z -= v.z }
-	func me * (v Vec3D) { me.x *= v.x  me.y *= v.y  me.z *= v.z }
-	func me / (v Vec3D) { me.x /= v.x  me.y /= v.y  me.z /= v.z }
+	func me + (v V3D<T>) { me.x += v.x  me.y += v.y  me.z += v.z }
+	func me - (v V3D<T>) { me.x -= v.x  me.y -= v.y  me.z -= v.z }
+	func me * (v V3D<T>) { me.x *= v.x  me.y *= v.y  me.z *= v.z }
+	func me / (v V3D<T>) { me.x /= v.x  me.y /= v.y  me.z /= v.z }
 	
-	func me + (n Norm3D) { me.x += n.x  me.y += n.y  me.z += n.z }
-	func me - (n Norm3D) { me.x -= n.x  me.y -= n.y  me.z -= n.z }
-	func me * (n Norm3D) { me.x *= n.x  me.y *= n.y  me.z *= n.z }
-	func me / (n Norm3D) { me.x /= n.x  me.y /= n.y  me.z /= n.z }
+	func me + (n N3D<T>) { me.x += n.x  me.y += n.y  me.z += n.z }
+	func me - (n N3D<T>) { me.x -= n.x  me.y -= n.y  me.z -= n.z }
+	func me * (n N3D<T>) { me.x *= n.x  me.y *= n.y  me.z *= n.z }
+	func me / (n N3D<T>) { me.x /= n.x  me.y /= n.y  me.z /= n.z }
 	
-	func me + (v Vec4D) { me.x += v.x  me.y += v.y  me.z += v.z  me.w += v.w }
-	func me - (v Vec4D) { me.x -= v.x  me.y -= v.y  me.z -= v.z  me.w -= v.w }
-	func me * (v Vec4D) { me.x *= v.x  me.y *= v.y  me.z *= v.z  me.w *= v.w }
-	func me / (v Vec4D) { me.x /= v.x  me.y /= v.y  me.z /= v.z  me.w /= v.w }
+	func me + (v V4D<T>) { me.x += v.x  me.y += v.y  me.z += v.z  me.w += v.w }
+	func me - (v V4D<T>) { me.x -= v.x  me.y -= v.y  me.z -= v.z  me.w -= v.w }
+	func me * (v V4D<T>) { me.x *= v.x  me.y *= v.y  me.z *= v.z  me.w *= v.w }
+	func me / (v V4D<T>) { me.x /= v.x  me.y /= v.y  me.z /= v.z  me.w /= v.w }
 	
 	# ---
 	
-	func me.dot() Num
+	func me.dot() T
 	{
 		return me.dot(me)
 	}
 	
-	func me.dot(v Vec4D) Num
+	func me.dot(v V4D<T>) T
 	{
 		return
 			(me.x * v.x) +
@@ -114,48 +117,31 @@ struct Vec4D
 	
 	# ---
 	
-	func me.length() Num
+	func me.length() T
 	{
+		# TODO: Need to determine which `sqrt`/`sqrtf` to use here based off `T` type!
 		return C.Math.sqrtf(me.dot())
 	}
 	
-	func me.normal() Vec4D
+	func me.normal() V4D<T> # TODO: Make `N4D` type?
 	{
 		var length = me.length()
 		if length != 0 {
-			return Vec4D(
+			return V4D<T>(
 				me.x / length,
 				me.y / length,
 				me.z / length,
 				me.w / length
 			)
 		}
-		return zero
-		
-	}
-	
-	func me.normalize()
-	{
-		var length = me.length()
-		if length != 0 {
-			me.x /= length
-			me.y /= length
-			me.z /= length
-			me.w /= length
-		}
-		else {
-			me.x = 0.0
-			me.y = 0.0
-			me.z = 0.0
-			me.w = 0.0
-		}
+		return up
 	}
 	
 	# ---
 	
-	func me.lerp(v Vec4D, t Num) Vec4D
+	func me.lerp(v V4D<T>, t T) V4D<T>
 	{
-		return Vec4D(
+		return V4D<T>(
 			me.x + (v.x - me.x) * t,
 			me.y + (v.y - me.y) * t,
 			me.z + (v.z - me.z) * t,

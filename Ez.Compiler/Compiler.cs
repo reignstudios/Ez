@@ -9,6 +9,19 @@ using System.Threading.Tasks;
 
 public class Compiler
 {
+	private static readonly Queue<(TypeDefine owner, UsedGenerics arguments)> pendingSpecializations = new();
+	internal static bool canRegisterSpecializations => stage is not (Stage.Build or Stage.Link or Stage.Run);
+
+	internal static void registerSpecialization(TypeDefine owner, UsedGenerics arguments)
+	{
+		pendingSpecializations.Enqueue((owner, arguments));
+	}
+
+	private static void validateSpecializations()
+	{
+		while (pendingSpecializations.TryDequeue(out var specialization))
+			specialization.owner.validateSpecialization(specialization.arguments);
+	}
 	public static Package[] packages = new Package[0];
 	public static Package? mainPackage; // !
 	public static Module? mainModule; // !
@@ -380,7 +393,7 @@ public class Compiler
 		cType_Size = cModule.findTypeDefine("Size");
 	}
 
-	public static void setupMainPackage(Package package, string mainName, string? outputDirectory = null, string? cacheDirectory = null)
+	public static void setupMainPackage(Package package, string mainName, string? buildDirectory = null, string? cacheDirectory = null)
 	{
 		mainPackage = package;
 		mainModule = package.findModule(mainName);
@@ -392,27 +405,35 @@ public class Compiler
 		{
 			foreach (var config in mainModule.configFiles)
 			{
+				var configuredBuild = config.getValue("Ez", "BuildPath");
+				if (buildDirectory == null && !string.IsNullOrWhiteSpace(configuredBuild))
+				{
+					buildPath = config.resolvePath(configuredBuild);
+				}
+
 				var configuredCache = config.getValue("Ez", "CachePath");
 				if (cacheDirectory == null && !string.IsNullOrWhiteSpace(configuredCache))
+				{
 					cacheParent = config.resolvePath(configuredCache);
-				var configuredBuild = config.getValue("Ez", "BuildPath");
-				if (outputDirectory == null && !string.IsNullOrWhiteSpace(configuredBuild))
-					buildPath = config.resolvePath(configuredBuild);
+				}
 			}
 		}
-		if (cacheDirectory != null) cacheParent = Path.GetFullPath(cacheDirectory, workingPath);
+
+		if (cacheDirectory != null)
+		{
+			cacheParent = Path.GetFullPath(cacheDirectory, workingPath);
+		}
+
 		workingCachePath = Path.Combine(cacheParent, ".ez");
-		workingBuildPath = outputDirectory == null
+		workingBuildPath = buildDirectory == null
 			? buildPath ?? Path.Combine(workingCachePath, "bin")
-			: Path.GetFullPath(outputDirectory, workingPath);
+			: Path.GetFullPath(buildDirectory, workingPath);
 	}
 
 	private static Token newNameSourceToken(string name)
 	{
 		var moduleNameSource = new Source(name);
-		var moduleNameToken = new Token(moduleNameSource);
-		moduleNameToken.kind = Token.Kind.UpperCaseWord; // TODO: Detect lower-case/upper-case.
-		moduleNameToken.last = name.Length;
+		var moduleNameToken = Token.TypeName(moduleNameSource); // TODO: Detect lower-case/upper-case.
 		return moduleNameToken;
 	}
 
@@ -601,7 +622,16 @@ public class Compiler
 			package.resolveStatements(package, packageScope, null, null);
 		}
 
+		validateSpecializations();
 		FreeScopeAnalysis.resolve();
+		if (mainModule != null)
+		{
+			foreach (var plan in selectBuildModules(mainModule))
+			{
+				foreach (var module in plan.modules) module.addSpecializedMemberTypes();
+			}
+		}
+		validateSpecializations();
 	}
 
 	// ---
@@ -624,11 +654,13 @@ public class Compiler
 
 		Console.WriteLine();
 		Console.WriteLine($"... BUILDING - {language} ...");
+		var timer = Stopwatch.StartNew();
 
 		var buildPlans = selectBuildModules(mainModule);
 
 		// Setup cache directory path for language.
 		var cachePath = setupLanguageCachePath(language); // TODO: Handle per-module in the future.
+		reportBuildTime("Build planning and cache setup", timer);
 
 		// Setup multi-threading options.
 		var maxThreads = Environment.ProcessorCount;
@@ -643,7 +675,8 @@ public class Compiler
 			plan.package.nameToken.write();
 			//Console.WriteLine("' ---");
 
-			// Sort used modules.
+			double sortSeconds = 0;
+			// Sort used types before emitting each module.
 			foreach (var module in plan.modules)
 			{
 				//Console.WriteLine();
@@ -653,7 +686,9 @@ public class Compiler
 
 				//module.sortUsed_Quick();
 				//module.sortUsed_Insertion();
+				timer.Restart();
 				module.sortUsed_Bubble();
+				sortSeconds += timer.Elapsed.TotalSeconds;
 			}
 
 			//// Print out all modules being built.
@@ -664,19 +699,21 @@ public class Compiler
 			//	Console.WriteLine("'");
 			//}
 
-			if (!useParallel)
+			Console.WriteLine(useParallel ? $" ({maxThreads} threads) ---" : " (single thread) ---");
+			Console.WriteLine(FormattableString.Invariant($"- Used type sorting completed in {sortSeconds:F2}s"));
+			if (writeFiles)
 			{
-				// Build all modules in list (single-threaded).
-				Console.WriteLine($" (single thread) ---");
-				if (writeFiles) { foreach (var module in plan.modules) writeModule(language, cachePath, module); }
-				if (buildFiles) { foreach (var module in plan.modules) buildModule(language, cachePath, module, cstd, mode); }
+				timer.Restart();
+				if (useParallel) Parallel.ForEach(plan.modules, parallelOptions, m => writeModule(language, cachePath, m));
+				else { foreach (var module in plan.modules) writeModule(language, cachePath, module); }
+				reportBuildTime($"Writing {language} output", timer);
 			}
-			else
+			if (buildFiles)
 			{
-				// Build all modules in list (multi-threaded).
-				Console.WriteLine($" ({maxThreads} threads) ---");
-				if (writeFiles) { Parallel.ForEach(plan.modules, parallelOptions, m => writeModule(language, cachePath, m)); }
-				if (buildFiles) { Parallel.ForEach(plan.modules, parallelOptions, m => buildModule(language, cachePath, m, cstd, mode)); }
+				timer.Restart();
+				if (useParallel) Parallel.ForEach(plan.modules, parallelOptions, m => buildModule(language, cachePath, m, cstd, mode));
+				else { foreach (var module in plan.modules) buildModule(language, cachePath, module, cstd, mode); }
+				reportBuildTime("Compiling output", timer);
 			}
 
 			buildModules.AddRange(plan.modules);
@@ -687,11 +724,18 @@ public class Compiler
 		{
 			Console.WriteLine();
 			Console.WriteLine("--- Linking ---");
+			timer.Restart();
 			linkModules(language, cachePath, buildModules, cstd, mode);
+			reportBuildTime("Linking", timer);
 		}
 
 		Console.WriteLine();
 		Console.WriteLine("... BUILDING: Complete!");
+	}
+
+	private static void reportBuildTime(string step, Stopwatch timer)
+	{
+		Console.WriteLine(FormattableString.Invariant($"- {step} completed in {timer.Elapsed.TotalSeconds:F2}s"));
 	}
 
 	private struct BuildPlan

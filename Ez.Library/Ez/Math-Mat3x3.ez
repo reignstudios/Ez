@@ -1,16 +1,22 @@
-struct Mat3x3
+struct Mat3x3 = M3x3<Num>
+#struct Matrix3x3 = M3x3<Number>
+
+struct M3x3<T>
 {
-	var me.x Vec3D
-	var me.y Vec3D
-	var me.z Vec3D
+	var me.x V3D<T>
+	var me.y V3D<T>
+	var me.z V3D<T>
 	
-	# --
+	init identity = M3x3<T>()
 	
-	init identity = Mat3x3()
+	init()
+	{
+		me.x = V3D<T>(1, 0, 0)
+		me.y = V3D<T>(0, 1, 0)
+		me.z = V3D<T>(0, 0, 1)
+	}
 	
-	init() { me.identity() }
-	
-	init(x Vec3D, y Vec3D, z Vec3D)
+	init(x V3D<T>, y V3D<T>, z V3D<T>)
 	{
 		me.x = x
 		me.y = y
@@ -19,25 +25,45 @@ struct Mat3x3
 	
 	# ---
 	
-	func me.identity()
+	func lookAt(position V3D<T>, target V3D<T>, up N3D<T>) M3x3<T>
 	{
-		me.x = Vec3D(1, 0, 0)
-		me.y = Vec3D(0, 1, 0)
-		me.z = Vec3D(0, 0, 1)
+		var vecA N3D<T> = (position - target).normal()
+		
+		var right V3D<T> = up.cross(vecA)
+		if right.dot() < 0.000001 {
+			var fallback N3D<T>
+			if C.Math.fabsf(vecA.y) > 0.9 {
+				fallback = N3D<T>.right
+			} else {
+				fallback = N3D<T>.up
+			}
+			right = fallback.cross(vecA)
+		}
+		
+		var vecB N3D<T> = right.normal()
+		var vecC V3D<T> = vecA.cross(vecB)
+		
+		return M3x3<T>(
+			V3D<T>(vecB.x, vecC.x, vecA.x),
+			V3D<T>(vecB.y, vecC.y, vecA.y),
+			V3D<T>(vecB.z, vecC.z, vecA.z)
+		)
 	}
+		
+	# ---
 
-	func me.transform(v Vec3D) Vec3D
+	func me.transform(v V3D<T>) V3D<T>
 	{
-		return Vec3D(
+		return V3D<T>(
 			me.x.x * v.x + me.y.x * v.y + me.z.x * v.z,
 			me.x.y * v.x + me.y.y * v.y + me.z.y * v.z,
 			me.x.z * v.x + me.y.z * v.y + me.z.z * v.z
 		)
 	}
 
-	func me.transform(m Mat3x3) Mat3x3
+	func me.transform(m M3x3<T>) M3x3<T>
 	{
-		return Mat3x3(
+		return M3x3<T>(
 			me.transform(m.x),
 			me.transform(m.y),
 			me.transform(m.z)

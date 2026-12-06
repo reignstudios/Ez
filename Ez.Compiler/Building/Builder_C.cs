@@ -64,6 +64,7 @@ public partial class Builder_C : Builder
 
 	protected override void writeFile(string cachePath, Module module, Mode mode)
 	{
+		var timer = System.Diagnostics.Stopwatch.StartNew(); // TEMP: OUTPUTTIMER
 		var sourcePath = pathToSource(cachePath, module);
 
 		// Write module to output file.
@@ -71,19 +72,27 @@ public partial class Builder_C : Builder
 		{
 			using (var writer = new StreamWriter(stream))//leaveOpen: true
 			{
+				reportOutputTime(module, "open output", timer); // TEMP: OUTPUTTIMER
 				// Write the module header.
 				this.writeUseExterns(writer, module);
+				reportOutputTime(module, "extern includes", timer); // TEMP: OUTPUTTIMER
 
 				writeEzWeakHeader(writer); // Write temporary `EzWeak` header for weak (`!`) fat-pointer implimentation.
+				reportOutputTime(module, "weak header", timer); // TEMP: OUTPUTTIMER
 
 				this.writeModuleUsedTypes(writer, module); // Write type definitions.
+				reportOutputTime(module, "used types", timer); // TEMP: OUTPUTTIMER
 				this.writeModuleUsedFunctions(writer, module); // Write function forward-declares.
+				reportOutputTime(module, "used functions", timer); // TEMP: OUTPUTTIMER
 				this.writeModuleUsedGlobalVars(writer, module); // Write local variables from this module.
+				reportOutputTime(module, "local globals", timer); // TEMP: OUTPUTTIMER
 				this.writeModuleUsedExternalGlobalVars(writer, module); // Write extern variables NOT from this module.
+				reportOutputTime(module, "external globals", timer); // TEMP: OUTPUTTIMER
 
 				// Write the module contents.
 				this.isHeader = false;
 				this.writeModule(writer, module, 0);
+				reportOutputTime(module, "module contents", timer); // TEMP: OUTPUTTIMER
 
 				// Write C main function.
 				if (module == Compiler.mainModule)
@@ -103,9 +112,18 @@ public partial class Builder_C : Builder
 					writeTabs(writer, 1);
 					writer.WriteLine("return 0;");
 					writer.WriteLine("}");
+					reportOutputTime(module, "application entry", timer); // TEMP: OUTPUTTIMER
 				}
 			}
 		}
+		reportOutputTime(module, "flush and close", timer); // TEMP: OUTPUTTIMER
+	}
+
+	// TEMP: OUTPUTTIMER
+	private static void reportOutputTime(Module module, string step, System.Diagnostics.Stopwatch timer)
+	{
+		System.Console.WriteLine(System.FormattableString.Invariant($"- C output [{module.textPath()}] {step}: {timer.Elapsed.TotalMilliseconds:F2} ms"));
+		timer.Restart();
 	}
 
 	// ---

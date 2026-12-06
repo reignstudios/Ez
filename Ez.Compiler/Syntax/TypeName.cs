@@ -38,6 +38,14 @@ public class TypeName : Name
 	public TypeDefine? typeDefine;
 	public UsedGenerics? usedGenerics;
 
+	internal bool isConst() =>
+		this.qualifierTokens != null;
+
+	internal bool hasDecorations() =>
+		this.markToken != null ||
+		this.pointerTokens != null ||
+		this.qualifierTokens != null;
+
 	public TypeName(Token token, Generic[]? genericArgs, Token[]? pointerTokens, Token? markToken = null, Token[]? qualifierTokens = null) : base(token)
 	{
 		this.pointerTokens = pointerTokens;
@@ -70,6 +78,7 @@ public class TypeName : Name
 
 		this.validateGenericArity();
 		this.validateTypeMarks();
+		this.registerConcreteSpecialization();
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
@@ -93,6 +102,16 @@ public class TypeName : Name
 
 		this.validateGenericArity();
 		this.validateTypeMarks();
+		this.registerConcreteSpecialization();
+	}
+
+	private void registerConcreteSpecialization()
+	{
+		if (!this.hasConcreteGenericArgs() || this.define is not TypeDefine owner) return;
+		if (this.getTypeName() is TypeName resolved)
+			resolved.getTypeDefine()?.findOrAddGenerics(resolved);
+		// An alias's arguments bind the alias, not the expanded target.
+		if (owner.isAlias() && owner.isGeneric()) owner.findOrAddGenerics(this);
 	}
 
 	internal void validateTypeMarks()
@@ -157,6 +176,7 @@ public class TypeName : Name
 		if (this.define is GenericDefine genDef)
 		{
 			if (genDef.ownDefine != owner) return this;
+
 			TypeName? argTypeName = null;
 			if (bindings != null && genDef.index < bindings.typeNames.Length)
 			{
@@ -179,7 +199,8 @@ public class TypeName : Name
 		{
 			// Fast-path: when substituting a type's own self TypeName (e.g. `init` returning `Box<T>`)
 			// with a concrete context TypeName of the same type (`Box<Int>`) and no extra marks, reuse `contextTypeName` directly!
-			if (contextTypeName?.genericArgs != null && !this.hasDecorations() &&
+			if (contextTypeName?.genericArgs != null &&
+				!this.hasDecorations() &&
 				!contextTypeName.hasDecorations() &&
 				this.getTypeDefine() == contextTypeName.getTypeDefine() &&
 				this.genericArgs.Length == contextTypeName.genericArgs.Length)
@@ -194,6 +215,7 @@ public class TypeName : Name
 						break;
 					}
 				}
+
 				if (isDirectIdentityMap) return contextTypeName;
 			}
 
@@ -219,7 +241,7 @@ public class TypeName : Name
 				};
 
 				var actualTypeDef = substituted.getTypeDefine();
-				if (actualTypeDef != null && substituted.hasConcreteGenericArgs())
+				if (Compiler.canRegisterSpecializations && actualTypeDef != null && substituted.hasConcreteGenericArgs())
 				{
 					actualTypeDef.findOrAddGenerics(substituted);
 				}
@@ -231,25 +253,31 @@ public class TypeName : Name
 		return this;
 	}
 
-	internal bool hasDecorations() => this.markToken != null || this.pointerTokens != null || this.qualifierTokens != null;
-	internal bool isConst() => this.qualifierTokens != null;
-
 	internal TypeName applyDecorations(TypeName argument)
 	{
 		if (!this.hasDecorations()) return argument;
+
 		if (this.markToken is Token outer && argument.markToken is Token inner && outer.kind != inner.kind)
 			throw new Compiler.Error($"Conflicting type marks in generic substitution: {outer.toError()}");
+		
 		var pointers = argument.pointerTokens ?? this.pointerTokens;
 		if (argument.pointerTokens != null && this.pointerTokens != null)
 			pointers = [.. argument.pointerTokens, .. this.pointerTokens];
-		var result = new TypeName(argument.token, argument.genericArgs, pointers,
-			this.markToken ?? argument.markToken, this.qualifierTokens ?? argument.qualifierTokens)
-		{
+		
+		var result = new TypeName(
+			argument.token,
+			argument.genericArgs,
+			pointers,
+			this.markToken ?? argument.markToken,
+			this.qualifierTokens ?? argument.qualifierTokens
+		) {
 			define = argument.define,
 			typeDefine = argument.typeDefine,
 			usedGenerics = argument.usedGenerics
 		};
+
 		result.validateTypeMarks();
+		
 		return result;
 	}
 

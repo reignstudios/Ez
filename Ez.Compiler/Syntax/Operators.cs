@@ -45,6 +45,7 @@ public class UnaryOperator : Operator
 		{
 			var nodeTypeDef = this.node.getTypeDefine()?.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
 			if (nodeTypeDef == null) throw new Compiler.Error($"Failed to resolve operator: Node has no type definition - {token.toError()}");
+			if (nodeTypeDef is GenericDefine) return;
 
 			if (!nodeTypeDef.isNumeric)
 			{
@@ -75,7 +76,7 @@ public class UnaryOperator : Operator
 	{
 		if (this.funcDefine != null)
 		{
-			return this.funcDefine.getTypeName();
+			return this.funcDefine.getTypeName()?.substituteGenerics(this.node.getTypeName());
 		}
 
 		return this.node.getTypeName();
@@ -272,6 +273,7 @@ public class BinaryOperator : Operator
 			var nodeBTypeDef = this.nodeB.getTypeDefine()?.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
 			if (nodeBTypeDef == null) throw new Compiler.Error($"Node B has no type definition - {token.toError()}");
 
+			if (nodeATypeDef is GenericDefine || nodeBTypeDef is GenericDefine) return;
 			if (nodeATypeDef.isNumeric)
 			{
 				if (!nodeBTypeDef.isNumeric) throw new Compiler.Error($"Node A is numeric but B is not - {token.toError()}");
@@ -287,7 +289,7 @@ public class BinaryOperator : Operator
 				{
 					if (searchTypeDef.definition is CodeScope nodeAScope)
 					{
-						operDefine = nodeAScope.findOperatorFuncDefine(operatorKind, nodeATypeDef, nodeBTypeDef);
+						operDefine = nodeAScope.findOperatorFuncDefine(operatorKind, nodeATypeDef, nodeBTypeDef, this.nodeA.getTypeName());
 					}
 					searchTypeDef = searchTypeDef.getBaseDefine();
 				}
@@ -343,7 +345,7 @@ public class BinaryOperator : Operator
 	{
 		if (this.funcDefine != null)
 		{
-			return this.funcDefine.getTypeName();
+			return this.funcDefine.getTypeName()?.substituteGenerics(this.nodeA.getTypeName());
 		}
 
 		return this.isBooleanResult() ? Compiler.ezType_Bool?.getTypeName() : this.nodeA.getTypeName();

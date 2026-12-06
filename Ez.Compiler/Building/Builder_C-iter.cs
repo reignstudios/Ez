@@ -110,8 +110,9 @@ public partial class Builder_C
 		}
 
 		this.iteratorExpansion = expansion;
+		var iteratorBindings = this.getEmissionBindings(genericContext);
 		this.activeGenericTypeDefine = function.ownDefine as TypeDefine;
-		this.activeGenerics = (genericContext?.genericArgs is { Length: > 0 } && function.ownDefine is TypeDefine genericOwner) ? genericOwner.findOrAddGenerics(genericContext) : null;
+		this.activeGenerics = this.activeGenericTypeDefine == null ? null : iteratorBindings;
 		this.inlineInitializer = false;
 
 		// Write iter code.

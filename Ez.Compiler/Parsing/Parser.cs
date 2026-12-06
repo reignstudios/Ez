@@ -1159,7 +1159,7 @@ public struct Parser
 		var implicitOperatorReturn = returnDefine == null && meToken != null &&
 			nameToken.kind != Token.Kind.LowerCaseWord && ownDefine is TypeDefine { keyToken.kind: Token.Kind.StructKeyword };
 		if (implicitOperatorReturn)
-			returnDefine = new ReturnDefine(ownModule, ownDefine, ownScope, null, nameToken, new TypeName(ownDefine!.nameToken, null, null));
+			returnDefine = new ReturnDefine(ownModule, ownDefine, ownScope, null, nameToken, ((TypeDefine)ownDefine!).makeSelfTypeName());
 		var funcAttrs = this.tryParseAttributes();
 		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, parameters, returnDefine, funcAttrs);
 		var funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);

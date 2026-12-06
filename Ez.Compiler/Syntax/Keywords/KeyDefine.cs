@@ -206,6 +206,7 @@ public class UsedDefine<T> where T : NamedDefine
 
 	public UsedGenerics? findOrAddGenerics(TypeName typeName)
 	{
+		if (this.define is TypeDefine owner && owner.findOrAddGenerics(typeName) == null) return null;
 		return UsedGenerics.findOrAdd(ref this.generics, typeName);
 	}
 }
