@@ -1,0 +1,23 @@
+object Item
+{
+	var me.value Int
+	init() { me.value = 7 }
+}
+var item Item? = nil
+
+func isReady() Bool { return item != nil }
+
+func clear() Bool
+{
+	item = nil
+	return true
+}
+
+func main()
+{
+	item = Item()
+	if isReady() and clear()
+	{
+		var value = item.value
+	}
+}
