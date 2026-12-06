@@ -8,7 +8,7 @@ public partial class Builder_C
 	{
 		if (call.funcDefine == null) throw new Compiler.Error($"Call has no function definition.");
 
-		var callGenericContext = this.resolveActiveTypeName(call.getGenericContextTypeName());
+		var callGenericContext = call.getGenericContextTypeName() is TypeName unboundCallGenericContext ? this.getBoundTypeName(unboundCallGenericContext) : null;
 		var allocatesMemory = call.baseInitOwner?.isMemory() == true;
 		if (allocatesMemory)
 		{
@@ -88,7 +88,7 @@ public partial class Builder_C
 		var definitions = new TypeDefine[arguments.Length];
 		for (int i = 0; i < arguments.Length; ++i)
 		{
-			var argument = this.resolveActiveTypeName(arguments[i].typeName)!;
+			var argument = this.getBoundTypeName(arguments[i].typeName!);
 			names[i] = argument;
 			definitions[i] = argument.getTypeDefine()!;
 		}
@@ -124,7 +124,7 @@ public partial class Builder_C
 
 				var argument = call.arguments[i];
 				var parameter = funcDef.parameters[i];
-				var paramTypeName = this.resolveActiveTypeName(parameter.getTypeName()?.substituteGenerics(callGenericContext));
+				var paramTypeName = parameter.getTypeName()?.substituteGenerics(callGenericContext) is TypeName unboundParamTypeName ? this.getBoundTypeName(unboundParamTypeName) : null;
 
 				if (paramTypeName!.define == Compiler.cType_Void && !paramTypeName.hasPointerMarks())
 				{
@@ -154,7 +154,7 @@ public partial class Builder_C
 					}
 
 					// Otherwise, we write pointer marks, then node like normal.
-					var argTypeName = this.resolveActiveTypeName(argument.getTypeName());
+					var argTypeName = argument.getTypeName() is TypeName unboundArgTypeName ? this.getBoundTypeName(unboundArgTypeName) : null;
 					if (argTypeName != null && argument.hasMemoryAddress() && context != DefineContext.Generic)
 					{
 						var argBracketDepth = this.getResolvedPointerDepth(argument, context);
@@ -179,7 +179,7 @@ public partial class Builder_C
 			}
 			if (this.writeWeakConversion(writer, meNode, null, DefineContext.Function)) return;
 
-			var meTypeName = this.resolveActiveTypeName(meNode.getTypeName());
+			var meTypeName = meNode.getTypeName() is TypeName unboundMeTypeName ? this.getBoundTypeName(unboundMeTypeName) : null;
 			if (meTypeName != null && meNode.hasMemoryAddress())
 			{
 				var mePtrDepth = this.getResolvedPointerDepth(meNode, DefineContext.Function);
@@ -192,7 +192,7 @@ public partial class Builder_C
 
 	private bool writeUpcastNode(StreamWriter writer, Node expr, TypeDefine targetTypeDef, int targetPointerDepth)
 	{
-		var exprTypeName = this.resolveActiveTypeName(expr.getTypeName());
+		var exprTypeName = expr.getTypeName() is TypeName unboundExprTypeName ? this.getBoundTypeName(unboundExprTypeName) : null;
 		var exprTypeDef = exprTypeName?.getTypeDefine() ?? expr.getTypeDefine();
 		if (exprTypeDef == null || exprTypeDef.isNumeric || targetTypeDef.isNumeric) return false;
 

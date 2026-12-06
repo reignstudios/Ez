@@ -54,7 +54,7 @@ public partial class Builder_C
 
 		foreach (var candidate in lostTypes)
 		{
-			var type = this.resolveActiveTypeName(candidate);
+			var type = candidate is TypeName unboundType ? this.getBoundTypeName(unboundType) : null;
 			var definition = type?.getTypeDefine();
 			var owner = definition?.getTypeDefine() ?? definition;
 
@@ -109,7 +109,7 @@ public partial class Builder_C
 			if (frees == null || i == frees.Length) break;
 			
 			var local = frees[i];
-			var type = this.resolveActiveTypeName(local.getTypeName())!;
+			var type = this.getBoundTypeName(local.getTypeName()!);
 			var typeDef = type.getTypeDefine()!;
 			var actualType = typeDef.getTypeDefine() ?? typeDef;
 			var inline = actualType.isOwningInlineType();

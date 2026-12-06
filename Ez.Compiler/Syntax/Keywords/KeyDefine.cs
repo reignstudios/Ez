@@ -76,6 +76,13 @@ public class UsedGenerics
 		return this.boundTypes.GetOrAdd((owner, typeName), key => key.type.substituteGenerics(key.owner, this));
 	}
 
+	internal TypeName getBoundType(TypeDefine owner, TypeName typeName)
+	{
+		if (this.boundTypes.TryGetValue((owner, typeName), out var bound)) return bound;
+		if (!typeName.dependsOn(owner)) return typeName;
+		throw new Compiler.Error($"Missing prepared generic binding for {typeName.token.toError()}");
+	}
+
 	public UsedGenerics(TypeName[] typeNames, TypeDefine[] typeDefines)
 	{
 		this.typeNames = typeNames;

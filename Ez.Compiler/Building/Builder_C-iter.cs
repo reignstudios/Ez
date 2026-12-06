@@ -60,7 +60,7 @@ public partial class Builder_C
 			this.inlineInitializer
 		);
 
-		var genericContext = this.resolveActiveTypeName(call.getGenericContextTypeName());
+		var genericContext = call.getGenericContextTypeName() is TypeName unboundGenericContext ? this.getBoundTypeName(unboundGenericContext) : null;
 
 		this.writeComment(writer, $"for .. = {function.nameToken.toText()}(", 0); // HINT: Start of `for` iter.
 		writer.WriteLine(" {");
@@ -89,7 +89,7 @@ public partial class Builder_C
 			for (var i = 0; i < function.parameters.Length; ++i)
 			{
 				var parameter = function.parameters[i];
-				var type = this.resolveActiveTypeName(parameter.getTypeName()?.substituteGenerics(genericContext))!;
+				var type = this.getBoundTypeName(parameter.getTypeName()?.substituteGenerics(genericContext)!);
 				var indirect = parameter.isIndirectRef(type);
 				var context = indirect ? DefineContext.Parameter : DefineContext.Member;
 				var extraPointer = indirect && type.getTypeDefine()?.isPointer(context) != true;
@@ -138,7 +138,7 @@ public partial class Builder_C
 	{
 		if (this.writeWeakConversion(writer, argument, type, DefineContext.Function)) return;
 		if (type.getTypeDefine() is TypeDefine define && this.writeUpcastNode(writer, argument, define, depth)) return;
-		if (argument.hasMemoryAddress() && this.resolveActiveTypeName(argument.getTypeName()) is TypeName argumentType)
+		if (argument.hasMemoryAddress() && (argument.getTypeName() is TypeName unboundType ? this.getBoundTypeName(unboundType) : null) is TypeName argumentType)
 			this.writePointerMarks(writer, argumentType, this.getResolvedPointerDepth(argument, DefineContext.Function), type, depth);
 		this.writeNode(writer, argument, DefineContext.Function);
 	}
@@ -147,7 +147,7 @@ public partial class Builder_C
 	{
 		writer.Write("{ ");
 
-		var type = this.resolveActiveTypeName(expansion.function.getTypeName())!;
+		var type = this.getBoundTypeName(expansion.function.getTypeName()!);
 		this.writeTypeName(writer, type, DefineContext.Member);
 		writer.Write($" ez_iter_{expansion.id}_value = ");
 		this.writeReturnResult(writer, yield);

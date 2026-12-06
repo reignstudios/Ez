@@ -26,7 +26,7 @@ public partial class Builder_C
 		if (!funcDef.isUsedByOtherModules) writer.Write("static ");
 
 		// Type
-		var funcTypeName = this.resolveActiveTypeName(funcDef.getTypeName());
+		var funcTypeName = funcDef.getTypeName() is TypeName unboundFuncTypeName ? this.getBoundTypeName(unboundFuncTypeName) : null;
 		if (funcTypeName == null) writer.Write("void");
 		else
 		{
@@ -140,7 +140,7 @@ public partial class Builder_C
 
 			for (int i = 0; i < funcDef.parameters.Length; ++i)
 			{
-				var paramTypeName = this.resolveActiveTypeName(funcDef.parameters[i].getTypeName());
+				var paramTypeName = funcDef.parameters[i].getTypeName() is TypeName unboundParamTypeName ? this.getBoundTypeName(unboundParamTypeName) : null;
 				if (paramTypeName != null)
 				{
 					writer.Write("_");
@@ -156,7 +156,7 @@ public partial class Builder_C
 		writer.Write("void ");
 		this.writeFuncName(writer, function);
 		writer.Write("__init(");
-		this.writeTypeName(writer, this.resolveActiveTypeName(function.getTypeName())!, DefineContext.Member);
+		this.writeTypeName(writer, this.getBoundTypeName(function.getTypeName()!), DefineContext.Member);
 		writer.Write(owner.isHeapType() ? " me" : "* me");
 		foreach (var parameter in function.parameters ?? [])
 		{

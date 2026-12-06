@@ -12,7 +12,7 @@ public partial class Builder_C
 			return;
 		}
 
-		var resolvedTypeName = this.resolveActiveTypeName(takeAction.node.getTypeName());
+		var resolvedTypeName = takeAction.node.getTypeName() is TypeName unboundResolvedTypeName ? this.getBoundTypeName(unboundResolvedTypeName) : null;
 		if (resolvedTypeName == null)
 		{
 			throw new Compiler.Error($"TakeAction's node has no TypeName: {takeAction.keyToken.toError()}");

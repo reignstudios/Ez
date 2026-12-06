@@ -169,6 +169,19 @@ public class TypeName : Name
 		return this.substituteGenerics(contextTypeName.getTypeDefine(), contextTypeName.usedGenerics, contextTypeName);
 	}
 
+	internal bool dependsOn(TypeDefine owner)
+	{
+		if (this.define is GenericDefine parameter && parameter.ownDefine == owner) return true;
+		if (this.genericArgs != null)
+		{
+			foreach (var argument in this.genericArgs)
+			{
+				if (argument.typeName?.dependsOn(owner) == true) return true;
+			}
+		}
+		return false;
+	}
+
 	internal TypeName substituteGenerics(TypeDefine? owner, UsedGenerics? bindings, TypeName? contextTypeName = null)
 	{
 		if (owner == null) return this;

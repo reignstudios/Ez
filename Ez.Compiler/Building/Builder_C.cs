@@ -230,7 +230,7 @@ public partial class Builder_C : Builder
 			}
 		}
 
-		var resolvedTypeName = this.resolveActiveTypeName(node.getTypeName());
+		var resolvedTypeName = node.getTypeName() is TypeName unboundResolvedTypeName ? this.getBoundTypeName(unboundResolvedTypeName) : null;
 		if (resolvedTypeName != null && node.getTypeDefine() is GenericDefine)
 		{
 			var baseDepth = node.getPointerDepth(effectiveContext, 0);

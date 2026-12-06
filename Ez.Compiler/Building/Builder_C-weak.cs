@@ -39,7 +39,7 @@ public partial class Builder_C
 
 	private bool writeWeakConversion(StreamWriter writer, Node node, TypeName? target, DefineContext context, bool global = false)
 	{
-		var source = this.resolveActiveTypeName(node.getTypeName());
+		var source = node.getTypeName() is TypeName unboundSource ? this.getBoundTypeName(unboundSource) : null;
 		if (target?.isWeak() == true)
 		{
 			if (isNil(node))

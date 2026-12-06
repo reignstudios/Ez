@@ -50,7 +50,7 @@ public partial class Builder_C
 
 	public override void writeParamDefine(StreamWriter writer, ParamDefine parameter)
 	{
-		var paramTypeName = this.resolveActiveTypeName(parameter.getTypeName());
+		var paramTypeName = parameter.getTypeName() is TypeName unboundParamTypeName ? this.getBoundTypeName(unboundParamTypeName) : null;
 		if (paramTypeName == null) throw new Compiler.Error($"Parameter's TypeName is null: {parameter.nameToken.toError()}");
 
 		var paramContext = parameter.isIndirectRef(paramTypeName) ? DefineContext.Parameter : DefineContext.Member;

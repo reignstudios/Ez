@@ -6,8 +6,8 @@ public partial class Builder_C
 {
 	public override void writeBinaryOperator(StreamWriter writer, BinaryOperator oper, DefineContext context)
 	{
-		var leftType = this.resolveActiveTypeName(oper.nodeA.getTypeName());
-		var rightType = this.resolveActiveTypeName(oper.nodeB.getTypeName());
+		var leftType = oper.nodeA.getTypeName() is TypeName unboundLeftType ? this.getBoundTypeName(unboundLeftType) : null;
+		var rightType = oper.nodeB.getTypeName() is TypeName unboundRightType ? this.getBoundTypeName(unboundRightType) : null;
 		if (oper.token.kind == Token.Kind.EqualOperator && (leftType?.isWeak() == true || rightType?.isWeak() == true))
 		{
 			this.writeNode(writer, oper.nodeA, context);
@@ -62,8 +62,8 @@ public partial class Builder_C
 			var nodeAIsIndirectRef = !isNilComparison && (oper.nodeA is Name nameA && nameA.define is DataDefine dataA && dataA.isIndirectRef());
 			var nodeBIsIndirectRef = !isNilComparison && (oper.nodeB is Name nameB && nameB.define is DataDefine dataB && dataB.isIndirectRef());
 
-			var nodeATypeName = this.resolveActiveTypeName(oper.nodeA.getTypeName());
-			var nodeBTypeName = this.resolveActiveTypeName(oper.nodeB.getTypeName());
+			var nodeATypeName = leftType;
+			var nodeBTypeName = rightType;
 			var nodeATypeDef = nodeATypeName?.getTypeDefine();
 			var nodeBTypeDef = nodeBTypeName?.getTypeDefine();
 			var nodeAPointerDepth = this.getResolvedPointerDepth(oper.nodeA, context) - (nodeAIsIndirectRef ? 1 : 0);
@@ -115,7 +115,7 @@ public partial class Builder_C
 
 		var meNode = oper.nodeA;
 
-		var receiverType = this.resolveActiveTypeName(meNode.getTypeName());
+		var receiverType = meNode.getTypeName() is TypeName unboundReceiverType ? this.getBoundTypeName(unboundReceiverType) : null;
 		this.writeSpecializedFuncName(writer, oper.funcDefine, receiverType);
 		writer.Write('(');
 
@@ -127,7 +127,7 @@ public partial class Builder_C
 		// Func argument (operator NodeB).
 		var argument = oper.nodeB;
 		var parameter = oper.funcDefine.parameters[0];
-		var paramTypeName = this.resolveActiveTypeName(parameter.getTypeName()?.substituteGenerics(receiverType));
+		var paramTypeName = parameter.getTypeName()?.substituteGenerics(receiverType) is TypeName unboundParamTypeName ? this.getBoundTypeName(unboundParamTypeName) : null;
 		var paramTypeDef = paramTypeName?.getTypeDefine();
 		var paramContext = parameter.isIndirectRef(paramTypeName) ? DefineContext.Parameter : DefineContext.Member;
 		var paramBracketDepth = parameter.getPointerDepth(paramContext, 0);
@@ -140,7 +140,7 @@ public partial class Builder_C
 			return;
 		}
 
-		var argTypeName = this.resolveActiveTypeName(argument.getTypeName());
+		var argTypeName = argument.getTypeName() is TypeName unboundArgTypeName ? this.getBoundTypeName(unboundArgTypeName) : null;
 		if (argTypeName != null && argument.hasMemoryAddress() && context != DefineContext.Generic)
 		{
 			var argBracketDepth = this.getResolvedPointerDepth(argument, context);

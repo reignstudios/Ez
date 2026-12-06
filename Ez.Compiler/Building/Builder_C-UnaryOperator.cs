@@ -39,7 +39,7 @@ public partial class Builder_C
 
 		var meNode = oper.node;
 
-		this.writeSpecializedFuncName(writer, oper.funcDefine, this.resolveActiveTypeName(meNode.getTypeName()));
+		this.writeSpecializedFuncName(writer, oper.funcDefine, (meNode.getTypeName() is TypeName unboundType ? this.getBoundTypeName(unboundType) : null));
 		writer.Write('(');
 
 		// Me argument (operator NodeA).

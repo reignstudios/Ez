@@ -7,7 +7,7 @@ public partial class Builder_C
 {
 	public override void writeTypeName(StreamWriter writer, TypeName typeName, DefineContext context)
 	{
-		var resolvedTypeName = this.resolveActiveTypeName(typeName)!;
+		var resolvedTypeName = this.getBoundTypeName(typeName);
 		
 		if (context != DefineContext.Generic && resolvedTypeName.isConst())
 		{
@@ -93,7 +93,7 @@ public partial class Builder_C
 
 	private void writeMangledTypePath(StreamWriter writer, TypeName typeName, bool includeDecorations = true)
 	{
-		var resolved = this.resolveActiveTypeName(typeName)!;
+		var resolved = this.getBoundTypeName(typeName);
 
 		if (includeDecorations)
 		{
@@ -146,18 +146,17 @@ public partial class Builder_C
 
 	private bool isScopeExitObject(TypeName typeName)
 	{
-		var typeDef = this.resolveActiveTypeName(typeName)?.getTypeDefine();
+		var typeDef = this.getBoundTypeName(typeName)?.getTypeDefine();
 		return (typeDef?.getTypeDefine() ?? typeDef)?.isOwningHeapType() == true;
 	}
 
 	// ---
 
-	private TypeName? resolveActiveTypeName(TypeName? typeName)
+	private TypeName getBoundTypeName(TypeName typeName)
 	{
-		if (typeName == null ||
-			this.activeGenerics == null ||
+		if (this.activeGenerics == null ||
 			this.activeGenericTypeDefine == null) return typeName;
 
-		return this.activeGenerics.bindType(this.activeGenericTypeDefine, typeName);
+		return this.activeGenerics.getBoundType(this.activeGenericTypeDefine, typeName);
 	}
 }

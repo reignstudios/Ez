@@ -18,7 +18,7 @@ public partial class Builder_C
 		writer.Write(" = ");
 
 		var assignNode = assignment.node;
-		var defineTypeName = this.resolveActiveTypeName(define.getTypeName());
+		var defineTypeName = define.getTypeName() is TypeName unboundDefineTypeName ? this.getBoundTypeName(unboundDefineTypeName) : null;
 		if (this.writeWeakConversion(writer, assignNode, defineTypeName, context, define is VarDefine variable && variable.isGlobal())) return;
 		var defineTypeDef = defineTypeName?.getTypeDefine();
 		var definePointerDepth = this.getResolvedPointerDepth(define, context);
@@ -30,7 +30,7 @@ public partial class Builder_C
 			return;
 		}
 
-		var assignTypeName = this.resolveActiveTypeName(assignNode.getTypeName());
+		var assignTypeName = assignNode.getTypeName() is TypeName unboundAssignTypeName ? this.getBoundTypeName(unboundAssignTypeName) : null;
 		if (assignTypeName != null && assignNode.hasMemoryAddress() && context != DefineContext.Generic)
 		{
 			var assignPointerDepth = this.getResolvedPointerDepth(assignNode, context);

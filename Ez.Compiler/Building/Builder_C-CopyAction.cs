@@ -12,7 +12,7 @@ public partial class Builder_C
 			return;
 		}
 
-		var resolvedTypeName = this.resolveActiveTypeName(copyAction.node.getTypeName());
+		var resolvedTypeName = copyAction.node.getTypeName() is TypeName unboundResolvedTypeName ? this.getBoundTypeName(unboundResolvedTypeName) : null;
 		var actualTypeDef = resolvedTypeName?.getTypeDefine();
 		if (actualTypeDef != null)
 		{
@@ -35,7 +35,7 @@ public partial class Builder_C
 					var calleeTypeDefs = new TypeDefine[resolvedTypeName.genericArgs.Length];
 					for (int i = 0; i < resolvedTypeName.genericArgs.Length; ++i)
 					{
-						var argName = this.resolveActiveTypeName(resolvedTypeName.genericArgs[i].typeName)!;
+						var argName = this.getBoundTypeName(resolvedTypeName.genericArgs[i].typeName!);
 						calleeTypeNames[i] = argName;
 						calleeTypeDefs[i] = argName.getTypeDefine()!;
 					}

@@ -20,7 +20,7 @@ public partial class Builder_C
 
 		if (!oper.nodeA.isTypeName())
 		{
-			if (this.resolveActiveTypeName(oper.nodeA.getTypeName())?.isWeak() == true)
+			if ((oper.nodeA.getTypeName() is TypeName unboundType ? this.getBoundTypeName(unboundType) : null)?.isWeak() == true)
 			{
 				this.writeWeakPointer(writer, oper.nodeA, context);
 				writer.Write("->");
@@ -73,7 +73,7 @@ public partial class Builder_C
 				memberVar.isMember() &&
 				memberVar.ownDefine is TypeDefine memberOwnerTypeDef)
 			{
-				var nodeATypeDef = this.resolveActiveTypeName(oper.nodeA.getTypeName())?.getTypeDefine() ?? oper.nodeA.getTypeDefine();
+				var nodeATypeDef = (oper.nodeA.getTypeName() is TypeName unboundType ? this.getBoundTypeName(unboundType) : null)?.getTypeDefine() ?? oper.nodeA.getTypeDefine();
 				if (nodeATypeDef != null)
 				{
 					var baseDepth = nodeATypeDef.getBaseDepth(memberOwnerTypeDef);
@@ -92,7 +92,7 @@ public partial class Builder_C
 
 	private void writeDotSymbol(StreamWriter writer, Node nodeA, DefineContext context)
 	{
-		var nodeATypeName = this.resolveActiveTypeName(nodeA.getTypeName());
+		var nodeATypeName = nodeA.getTypeName() is TypeName unboundNodeATypeName ? this.getBoundTypeName(unboundNodeATypeName) : null;
 		if (nodeATypeName == null) throw new Compiler.Error($"Node A has no TypeName.");
 
 		var nodeAIsPointer = this.getResolvedPointerDepth(nodeA, context) > 0;

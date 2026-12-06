@@ -46,7 +46,7 @@ public partial class Builder_C
 				writer.WriteLine();
 				writeTabs(writer, tabCount + 1);
 				
-				var type = this.resolveActiveTypeName(funcDef.getTypeName())!;
+				var type = this.getBoundTypeName(funcDef.getTypeName()!);
 				this.writeTypeName(writer, type, DefineContext.Member);
 				if (funcDef.returnDefine?.isIndirectRef(type) == true) writer.Write('*');
 				
@@ -87,7 +87,7 @@ public partial class Builder_C
 
 		if (returnAction.ownDefine is FuncDefine retFuncDef)
 		{
-			var retTypeName = this.resolveActiveTypeName(retFuncDef.getTypeName());
+			var retTypeName = retFuncDef.getTypeName() is TypeName unboundRetTypeName ? this.getBoundTypeName(unboundRetTypeName) : null;
 			var retTypeDef = retTypeName?.getTypeDefine();
 			if (retTypeDef != null)
 			{
@@ -98,7 +98,7 @@ public partial class Builder_C
 					return;
 				}
 
-				var resultTypeName = this.resolveActiveTypeName(returnAction.result.getTypeName());
+				var resultTypeName = returnAction.result.getTypeName() is TypeName unboundResultTypeName ? this.getBoundTypeName(unboundResultTypeName) : null;
 				if (resultTypeName != null && returnAction.result.hasMemoryAddress())
 				{
 					var resultPtrDepth = this.getResolvedPointerDepth(returnAction.result, DefineContext.Function);
@@ -107,7 +107,7 @@ public partial class Builder_C
 			}
 		}
 
-		if (!this.writeWeakConversion(writer, returnAction.result, this.resolveActiveTypeName(returnAction.ownDefine?.getTypeName()), DefineContext.Function))
+		if (!this.writeWeakConversion(writer, returnAction.result, (returnAction.ownDefine?.getTypeName() is TypeName unboundType ? this.getBoundTypeName(unboundType) : null), DefineContext.Function))
 		{
 			this.writeNode(writer, returnAction.result, DefineContext.Function);
 		}
