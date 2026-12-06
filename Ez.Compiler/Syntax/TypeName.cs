@@ -182,6 +182,20 @@ public class TypeName : Name
 		return false;
 	}
 
+	internal TypeDefine? findGenericOwner()
+	{
+		if (this.define is GenericDefine parameter) return parameter.ownDefine as TypeDefine;
+		if (this.genericArgs != null)
+		{
+			foreach (var argument in this.genericArgs)
+			{
+				var owner = argument.typeName?.findGenericOwner();
+				if (owner != null) return owner;
+			}
+		}
+		return null;
+	}
+
 	internal TypeName substituteGenerics(TypeDefine? owner, UsedGenerics? bindings, TypeName? contextTypeName = null)
 	{
 		if (owner == null) return this;

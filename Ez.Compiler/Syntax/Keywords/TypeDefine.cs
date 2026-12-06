@@ -31,6 +31,14 @@ public class GenericDefine : TypeDefine
 
 public class TypeDefine : KeyDefine
 {
+	private sealed record AssignmentConstraint(TypeName target, TypeName source, Token token);
+	private List<AssignmentConstraint>? genericAssignments;
+
+	internal void recordGenericAssignment(TypeName target, TypeName source, Token token)
+	{
+		if (!target.dependsOn(this) && !source.dependsOn(this)) return;
+		(this.genericAssignments ??= new()).Add(new AssignmentConstraint(target, source, token));
+	}
 	public TypeName name;
 	public GenericDefine[]? genericDefines;
 	public UsedGenerics[]? usedGenerics;
@@ -1493,6 +1501,22 @@ public class TypeDefine : KeyDefine
 	{
 		if (this.definition is not CodeScope codeScope) return;
 		var typeName = this.makeInstantiatedTypeName(usedGen);
+
+		if (this.genericAssignments != null)
+		{
+			foreach (var assignment in this.genericAssignments)
+			{
+				var target = usedGen.bindType(this, assignment.target);
+				var source = usedGen.bindType(this, assignment.source);
+				var targetDefine = target.getTypeDefine();
+				var sourceDefine = source.getTypeDefine();
+				if (targetDefine == null || sourceDefine == null || targetDefine is GenericDefine || sourceDefine is GenericDefine) continue;
+				if (sourceDefine == Compiler.cType_Void && source.hasPointerMarks() && target.hasPointerMarks()) continue;
+				if (UsedGenerics.typeNamesMatch(target, source)) continue;
+				if (targetDefine.isNumeric && sourceDefine.isNumeric && !target.hasDecorations() && !source.hasDecorations()) continue;
+				throw new Compiler.Error($"Cannot assign `{source.token.toText()}` to `{target.token.toText()}` in generic specialization: {assignment.token.toError()}");
+			}
+		}
 
 		this.validateBaseHierarchy();
 		this.validateTypeRecursion();

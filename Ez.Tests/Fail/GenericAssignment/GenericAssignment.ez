@@ -1,0 +1,14 @@
+struct Box<Item>
+{
+	var me.data Item
+
+	func me.set(value Count)
+	{
+		me.data = value
+	}
+}
+
+func main()
+{
+	var box Box<Text>
+}

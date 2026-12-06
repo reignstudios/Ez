@@ -305,6 +305,13 @@ public class BinaryOperator : Operator
 		{
 			if (this.token.kind == Token.Kind.EqualOperator)
 			{
+				if (this.token.line >= 0 &&
+					TakeAction.unwrapParentheses(this.nodeB) is not Literal { token.kind: Token.Kind.NoneLiteral } &&
+					this.nodeA.getTypeName() is TypeName target && this.nodeB.getTypeName() is TypeName source)
+				{
+					var owner = target.findGenericOwner() ?? source.findGenericOwner();
+					owner?.recordGenericAssignment(target, source, this.token);
+				}
 				if (this.token.line >= 0 && isConstTarget(this.nodeA))
 				{
 					throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}");
