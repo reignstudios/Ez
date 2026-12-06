@@ -316,12 +316,31 @@ public class TakeAction : KeyAction
 			literal.token.kind == (outcome ? Token.Kind.FalseLiteral : Token.Kind.TrueLiteral)) return;
 		var exit = new OwnershipState(state);
 		if (hasCleanup) exit.valid.Clear();
-		else if (unwrapParentheses(result) is not BinaryOperator
-			{ token.kind: Token.Kind.AndKeyword or Token.Kind.OrKeyword })
+		else if (canRefineReturnCondition(result))
 			refineNilCondition(result, exit, outcome);
 		exit.valid.RemoveWhere(path => path.parent != null || !isGlobalFact(path));
 		if (facts == null) facts = exit.valid;
 		else facts.IntersectWith(exit.valid);
+	}
+
+	private static bool canRefineReturnCondition(Node condition)
+	{
+		if (unwrapParentheses(condition) is not BinaryOperator comparison) return true;
+		if (comparison.token.kind is not (Token.Kind.AndKeyword or Token.Kind.OrKeyword)) return true;
+		return isPureNilCondition(comparison);
+	}
+
+	private static bool isPureNilCondition(Node condition)
+	{
+		if (unwrapParentheses(condition) is not BinaryOperator comparison || comparison.funcDefine != null)
+			return false;
+		if (comparison.token.kind is Token.Kind.AndKeyword or Token.Kind.OrKeyword)
+			return isPureNilCondition(comparison.nodeA) && isPureNilCondition(comparison.nodeB);
+		if (comparison.token.kind is not (Token.Kind.IsEqualOperator or Token.Kind.NotEqualOperator)) return false;
+		var left = unwrapParentheses(comparison.nodeA);
+		var right = unwrapParentheses(comparison.nodeB);
+		return (left is Name && right is Literal { token.kind: Token.Kind.NoneLiteral }) ||
+			(right is Name && left is Literal { token.kind: Token.Kind.NoneLiteral });
 	}
 
 	private static void collectFunctionFlow()
@@ -792,17 +811,19 @@ public class TakeAction : KeyAction
 			state.valid.UnionWith(outcome ? flow.whenTrue : flow.whenFalse);
 	}
 
-	private static void refineNilCondition(Node? condition, OwnershipState state, bool conditionIsTrue, bool refineCalls = true)
+	private static void refineNilCondition(Node? condition, OwnershipState state, bool conditionIsTrue)
 	{
 		if (condition == null) return;
-		if (refineCalls) refineCallCondition(condition, state, conditionIsTrue);
+		refineCallCondition(condition, state, conditionIsTrue);
 		if (unwrapParentheses(condition) is not BinaryOperator comparison) return;
 		
 		var kind = comparison.token.kind;
 		if ((kind == Token.Kind.AndKeyword && conditionIsTrue) || (kind == Token.Kind.OrKeyword && !conditionIsTrue))
 		{
-			refineNilCondition(comparison.nodeA, state, conditionIsTrue, false);
-			refineNilCondition(comparison.nodeB, state, conditionIsTrue, refineCalls);
+			// The right operand may have invalidated facts established by the left.
+			if (isPureNilCondition(comparison.nodeB))
+				refineNilCondition(comparison.nodeA, state, conditionIsTrue);
+			refineNilCondition(comparison.nodeB, state, conditionIsTrue);
 			return;
 		}
 		
