@@ -168,10 +168,11 @@ public partial class Builder_C : Builder
 	{
 		if (usedGenerics == null) return;
 
-		foreach (var argTypeName in usedGenerics.typeNames)
+		foreach (var argument in usedGenerics.arguments)
 		{
 			writer.Write('_');
-			this.writeMangledTypePath(writer, argTypeName);
+			if (argument.value != null) writer.Write(argument.value.getSuffix());
+			else this.writeMangledTypePath(writer, argument.typeName!);
 		}
 	}
 

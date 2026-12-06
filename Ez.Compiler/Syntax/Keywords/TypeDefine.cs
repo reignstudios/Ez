@@ -7,6 +7,7 @@ using System.Reflection.Metadata;
 public class GenericDefine : TypeDefine
 {
 	public int index;
+	internal TypeName? valueType;
 
 	public GenericDefine(
 		Module? ownModule,
@@ -199,6 +200,11 @@ public class TypeDefine : KeyDefine
 			this.genericDefines = new GenericDefine[name.genericArgs.Length];
 			for (int i = 0; i < name.genericArgs.Length; ++i)
 			{
+				if (name.genericArgs[i].typeNode is GenericValueParameter value)
+				{
+					this.genericDefines[i] = new GenericDefine(ownModule, this, ownScope, new TypeName(value.token, null, null), i) { valueType = value.declaredType };
+					continue;
+				}
 				if (name.genericArgs[i].typeNode is not TypeName paramTypeName ||
 					paramTypeName.genericArgs != null ||
 					paramTypeName.hasDecorations())
@@ -250,6 +256,9 @@ public class TypeDefine : KeyDefine
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
+		if (this.genericDefines != null)
+			foreach (var parameter in this.genericDefines)
+				parameter.valueType?.resolveStructure(ownModule, this.definition as CodeScope ?? ownScope, null);
 		if (this.baseTypeNode != null)
 		{
 			var baseResolveScope = (this.definition is CodeScope selfTypeScope) ? selfTypeScope : ownScope;
@@ -632,7 +641,7 @@ public class TypeDefine : KeyDefine
 			for (int i = 0; i < this.genericDefines.Length; ++i)
 			{
 				var genParamName = new TypeName(this.genericDefines[i].nameToken, null, null);
-				genericArgs[i] = new Generic(genParamName);
+				genericArgs[i] = new Generic(this.genericDefines[i].valueType == null ? genParamName : new Name(genParamName.token));
 			}
 		}
 
@@ -1627,13 +1636,7 @@ public class TypeDefine : KeyDefine
 
 	private TypeName makeInstantiatedTypeName(UsedGenerics usedGen)
 	{
-		var args = new Generic[usedGen.typeNames.Length];
-		for (int i = 0; i < usedGen.typeNames.Length; ++i)
-		{
-			args[i] = new Generic(usedGen.typeNames[i]) { typeName = usedGen.typeNames[i] };
-		}
-
-		return new TypeName(this.nameToken, args, null)
+		return new TypeName(this.nameToken, usedGen.arguments, null)
 		{
 			define = this,
 			typeDefine = this,

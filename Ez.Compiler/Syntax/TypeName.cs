@@ -1,5 +1,10 @@
 ﻿namespace Ez;
 
+internal sealed class GenericValueParameter(Token name, TypeName declaredType) : Name(name)
+{
+	internal readonly TypeName declaredType = declaredType;
+}
+
 // ---
 
 // ---
@@ -8,14 +13,18 @@ public class Generic
 {
 	public Node typeNode;
 	public TypeName? typeName;
+	internal SpecializationValue? value;
+	internal GenericDefine? valueParameter => (this.typeNode as Name)?.define is GenericDefine { valueType: not null } parameter ? parameter : null;
 
 	public Generic(Node typeNode)
 	{
 		this.typeNode = typeNode;
+		this.value = SpecializationValue.tryCreate(typeNode);
 	}
 
 	public void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
+		if (this.typeNode is Name name and not TypeName) name.resolveGenericValue(ownModule, ownScope);
 		this.typeNode.resolveStructure(ownModule, ownScope, null);
 		this.typeName = this.typeNode.getTypeName();
 	}
@@ -142,6 +151,19 @@ public class TypeName : Name
 			{
 				throw new Compiler.Error($"Expected {expectedCount} generic argument(s) for `{actualTypeDef.nameToken.toText()}`, got {actualCount}: {this.token.toError()}");
 			}
+			for (int i = 0; i < actualCount; ++i)
+			{
+				var argument = this.genericArgs![i];
+				var expected = actualTypeDef.genericDefines[i].valueType;
+				if (expected == null && argument.typeNode is TypeName) continue;
+				if (expected != null && (argument.value != null || argument.valueParameter != null))
+				{
+					var target = expected.getTypeDefine();
+					var source = argument.typeName?.getTypeDefine();
+					if (target == null || source == null || target is GenericDefine || target == source || (target.isNumeric && source.isNumeric)) continue;
+				}
+				throw new Compiler.Error($"Invalid generic argument {i + 1} for `{actualTypeDef.nameToken.toText()}`: {this.token.toError()}");
+			}
 		}
 		else if (this.genericArgs != null && this.genericArgs.Length > 0)
 		{
@@ -155,6 +177,8 @@ public class TypeName : Name
 
 		foreach (var arg in this.genericArgs)
 		{
+			if (arg.value != null) continue;
+			if (arg.valueParameter != null) return false;
 			if (arg.typeName == null) return false;
 			if (arg.typeName.getTypeDefine() is GenericDefine) return false;
 			if (arg.typeName.genericArgs != null && !arg.typeName.hasConcreteGenericArgs()) return false;
@@ -176,6 +200,7 @@ public class TypeName : Name
 		{
 			foreach (var argument in this.genericArgs)
 			{
+				if (argument.valueParameter?.ownDefine == owner) return true;
 				if (argument.typeName?.dependsOn(owner) == true) return true;
 			}
 		}
@@ -205,9 +230,9 @@ public class TypeName : Name
 			if (genDef.ownDefine != owner) return this;
 
 			TypeName? argTypeName = null;
-			if (bindings != null && genDef.index < bindings.typeNames.Length)
+			if (bindings != null && genDef.index < bindings.arguments.Length)
 			{
-				argTypeName = bindings.typeNames[genDef.index];
+				argTypeName = bindings.arguments[genDef.index].typeName;
 			}
 			else if (contextTypeName?.genericArgs is Generic[] arguments && genDef.index < arguments.Length)
 			{
@@ -250,6 +275,17 @@ public class TypeName : Name
 
 			for (int i = 0; i < this.genericArgs.Length; ++i)
 			{
+				if (this.genericArgs[i].valueParameter is GenericDefine valueParameter && valueParameter.ownDefine == owner)
+				{
+					var replacement = bindings?.arguments[valueParameter.index] ?? contextTypeName?.genericArgs?[valueParameter.index];
+					if (replacement != null)
+					{
+						newArgs ??= (Generic[])this.genericArgs.Clone();
+						newArgs[i] = replacement;
+					}
+					continue;
+				}
+				if (this.genericArgs[i].value != null) continue;
 				var origArgName = this.genericArgs[i].typeName;
 				var subArgName = origArgName?.substituteGenerics(owner, bindings, contextTypeName);
 				if (subArgName != null && subArgName != origArgName)

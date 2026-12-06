@@ -1,8 +1,8 @@
-struct Box<Item>
+struct Box<Item, def value Count>
 {
 	var me.data Item
 
-	func me.set(value Count)
+	func me.set()
 	{
 		me.data = value
 	}
@@ -10,5 +10,5 @@ struct Box<Item>
 
 func main()
 {
-	var box Box<Text>
+	var box Box<Text, 3>
 }

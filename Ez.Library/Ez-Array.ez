@@ -1,21 +1,21 @@
-#piece Array<Item, def count Count>
-#{
-#	var me.items Item[]
-#	
-#	init()
-#	{
-#		var itemsSize C.Size = C.sizeof(Item) * count
-#		me.items = C.Lib.malloc(itemsSize)
-#		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
-#	}
-#	
-#	iter me.each() Item
-#	{
-#		var i Count = 0
-#		for i < count
-#		{
-#			yield me.items[i]
-#			i = i + 1
-#		}
-#	}
-#}
+piece Array<Item, def count Count>
+{
+	var me.items Item[]
+	
+	init()
+	{
+		var itemsSize C.Size = C.sizeof(Item) * count
+		me.items = C.Lib.malloc(itemsSize)
+		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
+	}
+	
+	iter me.each() Item
+	{
+		var i Count = 0
+		for i < count
+		{
+			yield me.items[i]
+			i = i + 1
+		}
+	}
+}

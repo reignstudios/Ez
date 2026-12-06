@@ -217,7 +217,7 @@ public class Module : KeyDefine
 			{
 				foreach (var usedGen in ownerUsedType.generics)
 				{
-					if (genDef.index < usedGen.typeDefines.Length && usedGen.typeDefines[genDef.index] == typeDef)
+					if (genDef.index < usedGen.arguments.Length && usedGen.arguments[genDef.index].typeName?.getTypeDefine() == typeDef)
 					{
 						return true;
 					}

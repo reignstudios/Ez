@@ -6,12 +6,29 @@ public partial class Builder_C
 {
 	public override void writeName(StreamWriter writer, Name name)
 	{
+		if (name.define is GenericDefine { valueType: not null } parameter)
+		{
+			if (this.activeGenericTypeDefine != parameter.ownDefine || this.activeGenerics == null)
+				throw new Compiler.Error($"Missing prepared value parameter: {name.token.toError()}");
+			
+			writer.Write('(');
+			
+			var argument = this.activeGenerics.arguments[parameter.index];
+			if (argument.value is { kind: Token.Kind.IntLiteral or Token.Kind.IntegerLiteral } integer)
+				writer.Write(integer.canonical);
+			else
+				this.writeNode(writer, argument.typeNode, DefineContext.Function);
+			
+			writer.Write(')');
+			return;
+		}
+
 		if (name.implicitInitializer != null)
 		{
 			this.writeCall(writer, name.implicitInitializer, DefineContext.Function);
 			return;
 		}
-		//this.writeNameImpl(writer, name, false); // TODO: Looks like this is the only place this is called. Merge into here.
+
 		if (name.define == null)
 		{
 			throw new Compiler.Error($"Name's define is null: {name.token.toError()}");
@@ -28,15 +45,12 @@ public partial class Builder_C
 			return;
 		}
 
-		//if (!nameOnly)
-		//{
 		var externAttr = name.define.getAttribute<ExternAttribute>();
 		if (externAttr != null)
 		{
 			this.writeExtern(writer, externAttr);
 			return;
 		}
-		//}
 
 		if (name.define is VarDefine nameVarDefine)
 		{
@@ -78,7 +92,6 @@ public partial class Builder_C
 		}
 		else if (name.define is KeyDefine nameKeyDefine && nameKeyDefine.meToken == null)
 		{
-			//if (!nameOnly && name.define is TypeDefine nameTypeDef)
 			if (name.define is TypeDefine nameTypeDef)
 			{
 				this.writeTypeStart(writer, nameTypeDef);
@@ -90,15 +103,9 @@ public partial class Builder_C
 		}
 		else
 		{
-			//writer.Write('_');
-			//this.writeToken(writer, name.define.nameToken);
 			throw new Compiler.Error($"Name's define is unknown: {name.token.toError()}");
 		}
 	}
-
-	//private void writeNameImpl(StreamWriter writer, Name name, bool nameOnly)
-	//{
-	//}
 
 	private void writeLocalName(StreamWriter writer, VarDefine local)
 	{

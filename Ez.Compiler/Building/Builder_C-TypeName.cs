@@ -41,7 +41,12 @@ public partial class Builder_C
 				for (int i = 0; i < resolvedTypeName.genericArgs.Length; ++i)
 				{
 					var genericTypeName = resolvedTypeName.genericArgs[i].typeName;
-					if (genericTypeName != null)
+					if (resolvedTypeName.genericArgs[i].value is SpecializationValue value)
+					{
+						writer.Write('_');
+						writer.Write(value.getSuffix());
+					}
+					else if (genericTypeName != null)
 					{
 						writer.Write('_');
 						this.writeMangledTypePath(writer, genericTypeName);
@@ -133,7 +138,12 @@ public partial class Builder_C
 		{
 			foreach (var arg in resolved.genericArgs)
 			{
-				if (arg.typeName != null)
+				if (arg.value != null)
+				{
+					writer.Write('_');
+					writer.Write(arg.value.getSuffix());
+				}
+				else if (arg.typeName != null)
 				{
 					writer.Write('_');
 					this.writeMangledTypePath(writer, arg.typeName);

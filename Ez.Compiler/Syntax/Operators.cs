@@ -317,6 +317,11 @@ public class BinaryOperator : Operator
 					throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}");
 				}
 
+				if (this.nodeA.findTail<Name>()?.define is GenericDefine { valueType: not null })
+				{
+					throw new Compiler.Error($"Cannot assign to a generic `def` parameter: {this.token.toError()}");
+				}
+
 				if (this.nodeA.findTail<Name>()?.define is DataDefine targetData)
 				{
 					CopyAction.validateOwningTarget(this.nodeB, targetData.getEffectiveKeyKind());

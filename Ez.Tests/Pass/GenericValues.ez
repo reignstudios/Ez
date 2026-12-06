@@ -1,0 +1,33 @@
+struct Box<Item, def value Count>
+{
+	var me.data Item
+
+	init()
+	{
+		me.data = value
+	}
+}
+
+struct Fraction<def value Num>
+{
+	var me.data Num
+	func me.get() Num { return value }
+}
+
+struct Message<def value Text>
+{
+	var me.data Int
+	func me.get() Text { return value }
+}
+
+func main()
+{
+	var first = Box<Int, 0123>()
+	var second = Box<Num, 2>()
+	if first.data != 123 { C.Lib.exit(1) }
+	if second.data != 2 { C.Lib.exit(2) }
+	var fraction Fraction<-2.5>
+	if fraction.get() != -2.5 { C.Lib.exit(3) }
+	var message Message<"ABC">
+	if C.String.strlen(message.get()) != 3 { C.Lib.exit(4) }
+}

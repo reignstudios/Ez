@@ -44,7 +44,7 @@ internal sealed class FreeScopeAnalysis(FreeScope rootScope)
 			{
 				foreach (var specialization in genericOwner.usedGenerics ?? [])
 				{
-					var args = specialization.typeNames.Select(type => new Generic(type) { typeName = type }).ToArray();
+					var args = specialization.arguments;
 					var context = new TypeName(genericOwner.nameToken, args, null) { define = genericOwner, usedGenerics = specialization };
 					scope.specializedLostTypes.Add(specialization, collect(context));
 				}

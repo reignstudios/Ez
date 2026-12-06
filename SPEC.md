@@ -208,6 +208,7 @@ Each entity type tracks the number of live slots separately from its backing arr
 - `init unit = T(1, 0)` declares a parameterless initializer accessed as `T.unit`. Each access constructs a value.
 - An initializer alias can call another named initializer in the same type without qualification, as in `init unit = assume(1, 0)`.
 - A type alias names a type, optionally supplying type names or forwarding its own generic parameters, as in `struct WithInt<T> = Pair<T, Int>`.
+- A generic type may declare value parameters, as in `struct Box<T, def value Count>`. Supply a compatible literal (including a negative numeric literal) in a value slot, as in `Box<Int, 3>`. An enclosing generic type may forward one of its value parameters to another generic type. The parameter is read-only and has no runtime storage. Assignments that depend on a type parameter are checked when the type is specialized.
 
 ### `def`
 - **Model intent**: Compile-time constant values.

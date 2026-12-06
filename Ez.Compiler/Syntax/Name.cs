@@ -2,6 +2,7 @@
 
 public class Name : Node
 {
+	internal void resolveGenericValue(Module? module, Scope? scope) => this.resolveDefine(module, scope, null, null);
 	public Token token;
 	public NamedDefine? define;
 	internal Call? implicitInitializer;
@@ -97,8 +98,9 @@ public class Name : Node
 		}
 	}
 
-	public override TypeName? getTypeName() { return this.define!.getTypeName(); }
-	public override TypeDefine? getTypeDefine() { return this.define!.getTypeDefine(); }
+	public override TypeName? getTypeName() { return this.getGenericValueType() ?? this.define!.getTypeName(); }
+	public override TypeDefine? getTypeDefine() { return this.getGenericValueType()?.getTypeDefine() ?? this.define!.getTypeDefine(); }
+	private TypeName? getGenericValueType() => (this.define as GenericDefine)?.valueType;
 
 	public override bool hasMemoryAddress() { return this.define!.hasMemoryAddress(); }
 	public override int getPointerDepth(DefineContext context, int depth) { return this.define!.getPointerDepth(context, depth); }
@@ -132,10 +134,10 @@ public class Name : Node
 				usedTypeDefine.findOrAddGenerics(typeName);
 				if (actualTypeDef.ownModule is Module definingModule && definingModule != ownModule)
 				{
-					foreach (var argument in usedGenerics.typeNames)
+					foreach (var argument in usedGenerics.arguments)
 					{
-						if (argument.getTypeDefine() is TypeDefine argumentDefine)
-							definingModule.addUsedTypeDefine(argumentDefine)?.findOrAddGenerics(argument);
+						if (argument.typeName?.getTypeDefine() is TypeDefine argumentDefine)
+							definingModule.addUsedTypeDefine(argumentDefine)?.findOrAddGenerics(argument.typeName!);
 					}
 					definingModule.addUsedTypeDefine(actualTypeDef)?.findOrAddGenerics(typeName);
 				}

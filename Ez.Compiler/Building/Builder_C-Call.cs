@@ -72,12 +72,11 @@ public partial class Builder_C
 		{
 			foreach (var specialization in owner.usedGenerics)
 			{
-				if (specialization.typeNames.Length != arguments.Length) continue;
+				if (specialization.arguments.Length != arguments.Length) continue;
 				int i = 0;
 				for (; i < arguments.Length; ++i)
 				{
-					var argument = arguments[i].typeName;
-					if (argument == null || !UsedGenerics.typeNamesMatch(argument, specialization.typeNames[i])) break;
+					if (!UsedGenerics.argumentsMatch(arguments[i], specialization.arguments[i])) break;
 				}
 				if (i == arguments.Length) return specialization;
 			}

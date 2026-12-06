@@ -67,8 +67,7 @@ public abstract class NamedDefine : AttributedNode
 
 public class UsedGenerics
 {
-	public TypeName[] typeNames;
-	public TypeDefine[] typeDefines;
+	public readonly Generic[] arguments;
 	private readonly System.Collections.Concurrent.ConcurrentDictionary<(TypeDefine owner, TypeName type), TypeName> boundTypes = new();
 
 	internal TypeName bindType(TypeDefine owner, TypeName typeName)
@@ -83,10 +82,15 @@ public class UsedGenerics
 		throw new Compiler.Error($"Missing prepared generic binding for {typeName.token.toError()}");
 	}
 
-	public UsedGenerics(TypeName[] typeNames, TypeDefine[] typeDefines)
+	public UsedGenerics(Generic[] arguments)
 	{
-		this.typeNames = typeNames;
-		this.typeDefines = typeDefines;
+		this.arguments = arguments;
+	}
+
+	internal static bool argumentsMatch(Generic a, Generic b)
+	{
+		if (a.value != null || b.value != null) return a.value == b.value;
+		return a.typeName != null && b.typeName != null && typeNamesMatch(a.typeName, b.typeName);
 	}
 
 	public static bool typeNamesMatch(TypeName a, TypeName b)
@@ -116,10 +120,7 @@ public class UsedGenerics
 			if (a.genericArgs!.Length != b.genericArgs!.Length) return false;
 			for (int i = 0; i < a.genericArgs.Length; ++i)
 			{
-				var aArg = a.genericArgs[i].typeName;
-				var bArg = b.genericArgs[i].typeName;
-				if (aArg == null || bArg == null) return false;
-				if (!typeNamesMatch(aArg, bArg)) return false;
+				if (!argumentsMatch(a.genericArgs[i], b.genericArgs[i])) return false;
 			}
 		}
 
@@ -153,7 +154,7 @@ public class UsedGenerics
 			foreach (var usedGenerics in generics)
 			{
 				// Skip if TypeName generics counts don't match UsedGeneric.
-				if (typeNameGenericsCount != usedGenerics.typeNames.Length)
+				if (typeNameGenericsCount != usedGenerics.arguments.Length)
 				{
 					continue;
 				}
@@ -163,8 +164,7 @@ public class UsedGenerics
 				// Check each type in generics against the other for match.
 				for (int i = 0; i < typeNameGenericsCount; ++i)
 				{
-					var genericTypeName = typeName.genericArgs[i].typeName;
-					if (genericTypeName == null || !typeNamesMatch(genericTypeName, usedGenerics.typeNames[i]))
+					if (!argumentsMatch(typeName.genericArgs[i], usedGenerics.arguments[i]))
 					{
 						isMatch = false;
 						break;
@@ -182,20 +182,7 @@ public class UsedGenerics
 		// If we didn't find a match, add the generics to used as new.
 		if (foundGenerics == null)
 		{
-			var usedGenericNames = new TypeName[0];
-			var usedGenericTypes = new TypeDefine[0];
-			foreach (var typeGeneric in typeName.genericArgs)
-			{
-				var genTypeName = typeGeneric.typeName;
-				if (genTypeName == null) throw new Compiler.Error($"Expected TypeName - {typeName.token.toText()}");
-
-				var genTypeDef = genTypeName.getTypeDefine();
-				if (genTypeDef == null) throw new Compiler.Error($"Expected TypeDefine - {typeName.token.toText()}");
-
-				usedGenericNames = usedGenericNames.Add(genTypeName);
-				usedGenericTypes = usedGenericTypes.Add(genTypeDef);
-			}
-			foundGenerics = new UsedGenerics(usedGenericNames, usedGenericTypes);
+			foundGenerics = new UsedGenerics(typeName.genericArgs);
 
 			// Add to used generics list.
 			generics = (generics == null) ? [foundGenerics] : generics.Add(foundGenerics);

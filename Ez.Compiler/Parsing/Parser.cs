@@ -822,7 +822,62 @@ public struct Parser
 	private Node parseGeneric()
 	{
 		var parameter = this.tryParseTypeNode();
-		if (parameter == null) throw new Compiler.Error($"Expected type name as generic: {this.token.toError()}");
+		if (parameter == null)
+		{
+			if (this.token.kind == Token.Kind.DefKeyword)
+			{
+				this.readNextToken();
+
+				var name = this.readNextExpectedToken(Token.Kind.LowerCaseWord);
+
+				if (this.tryParseTypeNode() is TypeName declaredType)
+				{
+					parameter = new GenericValueParameter(name, declaredType);
+				}
+				else throw new Compiler.Error($"Expected value parameter type: {this.token.toError()}");
+			}
+			else if (this.token.kind == Token.Kind.LowerCaseWord)
+			{
+				parameter = new Name(this.token);
+				this.readNextToken();
+			}
+			else
+			{
+				Token? minus = null;
+				if (this.token.kind == Token.Kind.MinusOperator)
+				{
+					minus = this.token;
+					this.readNextToken();
+				}
+				
+				switch (this.token.kind)
+				{
+					case Token.Kind.IntLiteral:
+					case Token.Kind.IntegerLiteral:
+					case Token.Kind.NumLiteral:
+					case Token.Kind.NumberLiteral:
+						break; // These types allowed (with minus).
+
+					case Token.Kind.TextLiteral:
+					case Token.Kind.CharLiteral:
+					case Token.Kind.TrueLiteral:
+					case Token.Kind.FalseLiteral:
+						if (minus is Token) throw new Compiler.Error($"Invalid generic compile-time literal: {this.token.toError()}");
+						break; // These types allowed (without minus).
+
+					default:
+						throw new Compiler.Error($"Expected generic type or compile-time literal: {this.token.toError()}");
+				}
+					
+				
+				parameter = this.parseLiteral();
+
+				if (minus is Token sign)
+				{
+					parameter = new UnaryOperator(sign, parameter);
+				}
+			}
+		}
 
 		if (this.token.kind == Token.Kind.CommaOperator)
 		{
