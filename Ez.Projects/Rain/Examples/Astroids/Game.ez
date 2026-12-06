@@ -1,6 +1,5 @@
-use Rain
 use Ez.Math
-use Program
+use Rain
 
 func main()
 {
@@ -71,7 +70,7 @@ func loadMesh(context Context, path C.Char*) out MeshResource3D
 		return nil
 	}
 	
-	out resource MeshResource3D
+	out resource MeshResource3D = nil # <------------------------ FIXME: Should NOT be able to assign `nil` to non-optional!
 	if scene.meshCount > 0 {
 		var mesh Assimp.Mesh* = scene.meshes[0]
 		resource = uploadMesh(context, mesh)
@@ -111,7 +110,7 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 	
 	var vertices StandardVertex3D[] = SDL.malloc(mesh.vertexCount * C.sizeof(StandardVertex3D))
 	var indices UInt16[] = SDL.malloc(mesh.faceCount * 3 * C.sizeof(UInt16))
-	out resource MeshResource3D
+	out resource MeshResource3D = nil # <------------------------ FIXME: Should NOT be able to assign `nil` to non-optional!
 	
 	if vertices != nil and indices != nil {
 		var textureCoords Assimp.Vector3* = mesh.textureCoords[0]

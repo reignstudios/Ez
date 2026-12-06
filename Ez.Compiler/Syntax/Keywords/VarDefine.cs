@@ -4,7 +4,7 @@ public class VarDefine : DataDefine
 {
 	public Token? flexibleArrayToken;
 
-	internal bool hasScopeExitCleanup;
+	internal bool needsAssignmentFlag;
 	internal bool isCompilerGenerated;
 	internal bool isIteratorBinding;
 

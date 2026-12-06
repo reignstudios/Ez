@@ -121,7 +121,13 @@ public partial class Builder_C
 			
 			writer.WriteLine();
 			writeTabs(writer, tabCount);
-			if (!inline && (type.isOptional() || local.assignment == null))
+			if (local.needsAssignmentFlag)
+			{
+				writer.Write("if (");
+				this.writeAssignmentFlag(writer, local);
+				writer.Write(") ");
+			}
+			if (!inline && type.isOptional())
 			{
 				writer.Write("if (");
 				this.writeLocalName(writer, local);

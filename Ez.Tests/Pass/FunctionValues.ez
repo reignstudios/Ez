@@ -18,6 +18,13 @@ func example(T) Int
 object Temporary<T>
 {
 	var me.data T
+	init(value T) { me.data = value }
+}
+
+func conditionalCleanup(condition Bool)
+{
+	var temporary Temporary<Int>
+	if condition { temporary = Temporary<Int>(1) }
 }
 
 struct Offset<T>
@@ -32,6 +39,8 @@ struct Offset<T>
 
 func main()
 {
+	conditionalCleanup(false)
+	conditionalCleanup(true)
 	var box = Box(7)
 	if box.data != 7 { C.Lib.exit(1) }
 	if add(1, 2) != 3 { C.Lib.exit(2) }

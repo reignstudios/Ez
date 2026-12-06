@@ -177,6 +177,32 @@ public class TakeAction : KeyAction
 	private sealed class OwnershipState
 	{
 		public readonly HashSet<ValidityPath> valid = new();
+		private readonly HashSet<VarDefine> unset = new();
+		private readonly HashSet<VarDefine> assigned = new();
+
+		public void declare(VarDefine local)
+		{
+			if (!tracksAssignment(local)) return;
+			unset.Add(local);
+			assigned.Remove(local);
+		}
+
+		public void write(VarDefine local)
+		{
+			unset.Remove(local);
+			assigned.Add(local);
+		}
+
+		public void read(VarDefine local, Token token)
+		{
+			if (unset.Contains(local))
+				throw new Compiler.Error($"Local `{local.nameToken.toText()}` must be assigned before use: {token.toError()}");
+		}
+
+		public bool mayBeUnset(VarDefine local) => unset.Contains(local);
+		public bool mayBeAssigned(VarDefine local) => !unset.Contains(local) || assigned.Contains(local);
+		public void leave(VarDefine local) { unset.Remove(local); assigned.Remove(local); }
+
 		private readonly HashSet<object> maybeConsumed = new();
 		private readonly HashSet<object> definitelyHandled = new();
 
@@ -184,6 +210,8 @@ public class TakeAction : KeyAction
 		public OwnershipState(OwnershipState other)
 		{
 			valid.UnionWith(other.valid);
+			unset.UnionWith(other.unset);
+			assigned.UnionWith(other.assigned);
 			maybeConsumed.UnionWith(other.maybeConsumed);
 			definitelyHandled.UnionWith(other.definitelyHandled);
 		}
@@ -193,11 +221,15 @@ public class TakeAction : KeyAction
 		public void markNil(object binding) => definitelyHandled.Add(binding);
 		public void Add(object binding) { maybeConsumed.Add(binding); definitelyHandled.Add(binding); }
 		public void Remove(object binding) { maybeConsumed.Remove(binding); definitelyHandled.Remove(binding); }
-		public bool IsSubsetOf(OwnershipState other) => maybeConsumed.IsSubsetOf(other.maybeConsumed) && other.valid.IsSubsetOf(valid);
+		public bool IsSubsetOf(OwnershipState other) => maybeConsumed.IsSubsetOf(other.maybeConsumed) && other.valid.IsSubsetOf(valid) &&
+			unset.IsSubsetOf(other.unset) && assigned.IsSubsetOf(other.assigned) &&
+			other.definitelyHandled.IsSubsetOf(definitelyHandled);
 		
 		public void merge(OwnershipState other)
 		{
 			valid.IntersectWith(other.valid);
+			unset.UnionWith(other.unset);
+			assigned.UnionWith(other.assigned);
 			maybeConsumed.UnionWith(other.maybeConsumed);
 			definitelyHandled.IntersectWith(other.definitelyHandled);
 		}
@@ -206,11 +238,25 @@ public class TakeAction : KeyAction
 		{
 			valid.Clear();
 			valid.UnionWith(other.valid);
+			unset.Clear();
+			unset.UnionWith(other.unset);
+			assigned.Clear();
+			assigned.UnionWith(other.assigned);
 			maybeConsumed.Clear();
 			definitelyHandled.Clear();
 			maybeConsumed.UnionWith(other.maybeConsumed);
 			definitelyHandled.UnionWith(other.definitelyHandled);
 		}
+	}
+
+	private static bool tracksAssignment(VarDefine local)
+	{
+		if (!local.isLocal() || local.isCompilerGenerated || local.isIteratorBinding || local.meToken != null || local.assignment != null) return false;
+		// Inline aggregates can be initialized member by member.
+		var type = local.getTypeDefine();
+		type = type?.getTypeDefine() ?? type;
+		return local.getTypeName()?.hasPointerMarks() == true || type?.isNumeric == true ||
+			type?.keyToken.kind is not (Token.Kind.StructKeyword or Token.Kind.UnionKeyword or Token.Kind.PieceKeyword or Token.Kind.TupleKeyword);
 	}
 
 	private static TypeDefine? tupleType(DataDefine binding)
@@ -276,6 +322,16 @@ public class TakeAction : KeyAction
 		public readonly List<DataDefine> bindings = new();
 		public ForAction? breakTarget() => loop ? iterator : parent?.breakTarget();
 
+		public void leaveLoopBindings(OwnershipState state)
+		{
+			for (ExitFrame? frame = this; frame != null; frame = frame.parent)
+			{
+				foreach (var binding in frame.bindings)
+					if (binding is VarDefine local) state.leave(local);
+				if (frame.loop) break;
+			}
+		}
+
 		public VarDefine[] collect(OwnershipState state, bool unwind, bool stopAtLoop, List<(int, FreeScope)>? freeExits = null)
 		{
 			var frees = new List<VarDefine>();
@@ -289,13 +345,14 @@ public class TakeAction : KeyAction
 						checkTupleFields(binding, state);
 					}
 
-					if (isTakeTrackedBinding(binding, out _) && !state.isHandled(binding))
+					if (isTakeTrackedBinding(binding, out _) && !state.isHandled(binding) &&
+						(binding is not VarDefine unsetLocal || state.mayBeAssigned(unsetLocal)))
 					{
 						throw new Compiler.Error($"Unhandled `{binding.keyToken.toText()}` binding `{binding.nameToken.toText()}` at scope exit; use `take` or `free`: {binding.nameToken.toError()}");
 					}
 					
 					if (binding is VarDefine local &&
-						local.isVar() &&
+						local.isVar() && state.mayBeAssigned(local) &&
 						local.getTypeName() is TypeName type &&
 						!type.isWeak() &&
 						!type.hasPointerMarks() &&
@@ -304,7 +361,7 @@ public class TakeAction : KeyAction
 						var actualType = typeDef.getTypeDefine() ?? typeDef;
 						if (!local.isCompilerGenerated && (actualType is GenericDefine || (actualType.isOwningModifierAllowed() && !actualType.hasAttribute<ExternAttribute>())))
 						{
-							local.hasScopeExitCleanup = true;
+							if (state.mayBeUnset(local)) local.needsAssignmentFlag = true;
 							frees.Add(local);
 							if (actualType.freeFuncDefine is FuncDefine destructor)
 							{
@@ -359,7 +416,12 @@ public class TakeAction : KeyAction
 				breakAction.iteratorTarget = frame.breakTarget();
 				breakAction.freeScopeExits.Clear();
 				breakAction.scopeExitFrees = frame.collect(invalidated, true, true, breakAction.freeScopeExits);
-				loopBreakStates?.Add(new OwnershipState(invalidated));
+				if (loopBreakStates != null)
+				{
+					var breakState = new OwnershipState(invalidated);
+					frame.leaveLoopBindings(breakState);
+					loopBreakStates.Add(breakState);
+				}
 				return false;
 			}
 
@@ -455,6 +517,7 @@ public class TakeAction : KeyAction
 				}
 				
 				invalidated.Remove(varDefine);
+				invalidated.declare(varDefine);
 				foreach (var field in tupleOutFields(varDefine))
 				{
 					invalidated.Remove(((DataDefine)varDefine, field));
@@ -482,6 +545,7 @@ public class TakeAction : KeyAction
 		foreach (var binding in frame.bindings)
 		{
 			invalidated.Remove(binding);
+			if (binding is VarDefine local) invalidated.leave(local);
 			foreach (var field in tupleOutFields(binding)) invalidated.Remove((binding, field));
 		}
 
@@ -563,36 +627,29 @@ public class TakeAction : KeyAction
 	)
 	{
 		var entryState = new OwnershipState(invalidated);
-		if (condition != null)
-		{
-			analyzeExpr(condition, invalidated);
-		}
-
+		var header = new OwnershipState(entryState);
 		var breakStates = new List<OwnershipState>();
-		var bodyState = new OwnershipState(invalidated);
-		refineNilCondition(condition, bodyState, true);
-		var bodyFallsThrough = analyzeScope(bodyScope, bodyState, breakStates, new ExitFrame(parent, true, iterator: iterator));
-
-		if (bodyFallsThrough && !bodyState.IsSubsetOf(entryState))
+		while (true)
 		{
-			var secondIterState = new OwnershipState(entryState);
-			secondIterState.merge(bodyState);
-			if (condition != null)
-			{
-				analyzeExpr(condition, secondIterState);
-				refineNilCondition(condition, secondIterState, true);
-			}
-			analyzeScope(bodyScope, secondIterState, breakStates, new ExitFrame(parent, true, iterator: iterator));
+			breakStates.Clear();
+			invalidated.replace(header);
+			if (condition != null) analyzeExpr(condition, invalidated);
+
+			var bodyState = new OwnershipState(invalidated);
+			refineNilCondition(condition, bodyState, true);
+			if (!analyzeScope(bodyScope, bodyState, breakStates, new ExitFrame(parent, true, iterator: iterator))) break;
+
+			var nextHeader = new OwnershipState(entryState);
+			nextHeader.merge(bodyState);
+			if (nextHeader.IsSubsetOf(header)) break;
+			header.merge(nextHeader);
 		}
+		refineNilCondition(condition, invalidated, false);
 
 		if (!canSkipBody)
 		{
 			if (breakStates.Count == 0) return false;
 			invalidated.replace(breakStates[0]);
-		}
-		else if (bodyFallsThrough)
-		{
-			invalidated.merge(bodyState);
 		}
 
 		foreach (var breakState in breakStates)
@@ -609,6 +666,7 @@ public class TakeAction : KeyAction
 			case TakeAction takeAction:
 			{
 				var target = unwrapParentheses(takeAction.node);
+				if (target is Name { define: VarDefine local }) invalidated.read(local, takeAction.keyToken);
 				if (validityKey(target) is { } taken) invalidated.valid.RemoveWhere(key => key.includes(taken));
 				if (tryTupleField(target, out var field))
 				{
@@ -642,6 +700,7 @@ public class TakeAction : KeyAction
 			{
 				invalidated.valid.Clear();
 				var target = unwrapParentheses(freeAction.node);
+				if (target is Name { define: VarDefine local }) invalidated.read(local, freeAction.keyToken);
 				if (tryTupleField(target, out var field))
 				{
 					analyzeExpr(target, invalidated);
@@ -688,6 +747,11 @@ public class TakeAction : KeyAction
 				{
 					analyzeExpr(binOp.nodeB, invalidated);
 					var lhs = unwrapParentheses(binOp.nodeA);
+					if (lhs is Name { define: VarDefine local } && tracksAssignment(local))
+					{
+						binOp.assignedLocal = local;
+						invalidated.write(local);
+					}
 					if (validityKey(lhs) is { } assigned)
 						invalidated.valid.RemoveWhere(key => key.includes(assigned) || (assigned.parent != null && !assigned.includes(key) && key.hasField(assigned.binding)));
 					if (tryTupleField(lhs, out var field) && lhs is DotOperator fieldAccess)
@@ -766,6 +830,7 @@ public class TakeAction : KeyAction
 				break;
 
 			case Name name:
+				if (name is not TypeName && name.define is VarDefine localRead) invalidated.read(localRead, name.token);
 				if (name is not TypeName &&
 					isTakeTrackedBinding(name.define, out var readTrackedDef) &&
 					invalidated.Contains(readTrackedDef))

@@ -154,14 +154,6 @@ public partial class Builder_C
 
 	// ---
 
-	private bool isScopeExitObject(TypeName typeName)
-	{
-		var typeDef = this.getBoundTypeName(typeName)?.getTypeDefine();
-		return (typeDef?.getTypeDefine() ?? typeDef)?.isOwningHeapType() == true;
-	}
-
-	// ---
-
 	private TypeName getBoundTypeName(TypeName typeName)
 	{
 		if (this.activeGenerics != null && this.activeGenericTypeDefine != null)

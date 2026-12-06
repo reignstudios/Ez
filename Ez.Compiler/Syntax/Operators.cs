@@ -203,6 +203,7 @@ public class DotOperator : Operator
 
 public class BinaryOperator : Operator
 {
+	internal VarDefine? assignedLocal;
 	public Node nodeA;
 	public Node nodeB;
 

@@ -1,0 +1,8 @@
+func read(condition Bool) Int
+{
+	var value Int
+	if condition { value = 1 }
+	return value
+}
+
+func main() { read(false) }
