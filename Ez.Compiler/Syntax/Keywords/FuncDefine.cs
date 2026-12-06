@@ -371,7 +371,7 @@ public class FuncDefine : KeyDefine
 			result.getTypeDefine()?.getTypeDefine() != this.getTypeDefine()?.getTypeDefine())
 			throw new Compiler.Error($"An initializer alias must produce its enclosing type: {this.nameToken.toError()}");
 
-		TakeAction.validateFunctionInvalidation(this);
+		TakeAction.registerFunction(this);
 	}
 
 	// ---

@@ -57,6 +57,7 @@ public class Call : Bracket
 		}
 		else if (!this.isImplicitInitializer) this.resolveOrdinaryCall(ownModule, ownScope);
 		this.validateCall(ownModule);
+		TakeAction.recordResolvedCall(this);
 	}
 
 	private void resolveOrdinaryCall(Module? ownModule, Scope? ownScope)

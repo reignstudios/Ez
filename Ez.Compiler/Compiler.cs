@@ -619,6 +619,7 @@ public class Compiler
 		Console.WriteLine();
 		Console.WriteLine("...RESOLVING - Statements...");
 		FreeScope.resolvedScopes.Clear();
+		TakeAction.beginFunctionFlow();
 
 		foreach (var package in packages)
 		{
@@ -630,6 +631,7 @@ public class Compiler
 			package.resolveStatements(package, packageScope, null, null);
 		}
 
+		TakeAction.finishFunctionFlow();
 		validateSpecializations();
 		FreeScopeAnalysis.resolve();
 		if (mainModule != null)

@@ -1,0 +1,10 @@
+object Item { var me.value Int }
+var item Item? = nil
+
+func read() Int { return item.value }
+
+func main()
+{
+	if item != nil { read() }
+	read()
+}

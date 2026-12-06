@@ -161,11 +161,135 @@ public class TakeAction : KeyAction
 		return false;
 	}
 
+	private sealed class FunctionFlow
+	{
+		public readonly Dictionary<FuncDefine, HashSet<ValidityPath>> calls = new();
+		public readonly HashSet<ValidityPath> entry = new();
+		public readonly HashSet<VarDefine> writes = new();
+		public bool mayDestroy;
+		public bool unknownWrites;
+	}
+
+	private static readonly Dictionary<FuncDefine, FunctionFlow> functionFlows = new();
+	private static readonly HashSet<FuncDefine> escapedFunctions = new();
+	private static readonly HashSet<Call> resolvedCalls = new();
+	private static readonly HashSet<Call> visitedCalls = new();
+	private static FunctionFlow? currentFlow;
+	private static bool collectingFlow;
+
+	internal static void beginFunctionFlow()
+	{
+		functionFlows.Clear();
+		escapedFunctions.Clear();
+		resolvedCalls.Clear();
+		visitedCalls.Clear();
+	}
+
+	internal static void registerFunction(FuncDefine function)
+	{
+		if (function.definition is CodeScope) functionFlows.TryAdd(function, new FunctionFlow());
+	}
+
+	internal static void recordFunctionEscape(FuncDefine function) => escapedFunctions.Add(function);
+	internal static void recordResolvedCall(Call call) => resolvedCalls.Add(call);
+
+	internal static void finishFunctionFlow()
+	{
+		collectFunctionFlow();
+		bool changed;
+		do
+		{
+			changed = false;
+			foreach (var flow in functionFlows.Values)
+			{
+				foreach (var callee in flow.calls.Keys)
+				{
+					if (!functionFlows.TryGetValue(callee, out var effects)) continue;
+					foreach (var global in effects.writes) changed |= flow.writes.Add(global);
+					if (effects.unknownWrites && !flow.unknownWrites)
+					{
+						flow.unknownWrites = true;
+						changed = true;
+					}
+					if (effects.mayDestroy && !flow.mayDestroy)
+					{
+						flow.mayDestroy = true;
+						changed = true;
+					}
+				}
+			}
+		} while (changed);
+
+		foreach (var flow in functionFlows.Values) flow.calls.Clear();
+		collectFunctionFlow();
+		foreach (var call in resolvedCalls)
+			if (!visitedCalls.Contains(call) && call.funcDefine is FuncDefine callee) escapedFunctions.Add(callee);
+
+		// Start with no caller assumptions, so recursive calls cannot establish
+		// facts by relying on their own inferred entry conditions.
+		var incoming = new Dictionary<FuncDefine, HashSet<ValidityPath>>();
+		foreach (var flow in functionFlows.Values)
+		{
+			foreach (var (callee, facts) in flow.calls)
+			{
+				if (incoming.TryGetValue(callee, out var previous)) previous.IntersectWith(facts);
+				else incoming.Add(callee, new HashSet<ValidityPath>(facts));
+			}
+		}
+		foreach (var (function, flow) in functionFlows)
+		{
+			if (function.nameToken.toText() != "main" && function.keyToken.kind == Token.Kind.FuncKeyword &&
+				!function.hasAttribute<ExternAttribute>() && !escapedFunctions.Contains(function) &&
+				incoming.TryGetValue(function, out var facts)) flow.entry.UnionWith(facts);
+			validateFunctionInvalidation(function);
+		}
+	}
+
+	private static void collectFunctionFlow()
+	{
+		collectingFlow = true;
+		try
+		{
+			foreach (var (function, flow) in functionFlows)
+			{
+				currentFlow = flow;
+				validateFunctionInvalidation(function);
+			}
+		}
+		finally { collectingFlow = false; currentFlow = null; }
+	}
+
+	private static bool isGlobalFact(ValidityPath path) =>
+		path.parent == null && path.binding is VarDefine variable && variable.isGlobal();
+
+	private static void analyzeCallEffect(FuncDefine? callee, OwnershipState state, Call? call = null)
+	{
+		if (collectingFlow && currentFlow != null && callee != null)
+		{
+			if (call != null) visitedCalls.Add(call);
+			var facts = new HashSet<ValidityPath>(state.valid);
+			facts.RemoveWhere(path => !isGlobalFact(path));
+			if (currentFlow.calls.TryGetValue(callee, out var previous)) previous.IntersectWith(facts);
+			else currentFlow.calls.Add(callee, facts);
+		}
+		if (callee != null && functionFlows.TryGetValue(callee, out var effects))
+		{
+			state.valid.RemoveWhere(path => isGlobalFact(path) && path.binding is VarDefine global &&
+				(effects.unknownWrites || effects.writes.Contains(global) || effects.mayDestroy && global.getTypeName()?.isWeak() == true));
+		}
+		else if (callee?.hasAttribute<ExternAttribute>() != true)
+		{
+			if (currentFlow != null) currentFlow.unknownWrites = true;
+			state.valid.RemoveWhere(isGlobalFact);
+		}
+	}
+
 	internal static void validateFunctionInvalidation(FuncDefine funcDef)
 	{
 		if (funcDef.definition is not CodeScope codeScope) return;
 
 		var invalidated = new OwnershipState();
+		if (!collectingFlow && functionFlows.TryGetValue(funcDef, out var flow)) invalidated.valid.UnionWith(flow.entry);
 		var frame = new ExitFrame(null, false);
 
 		if (funcDef.parameters != null)
@@ -351,7 +475,7 @@ public class TakeAction : KeyAction
 					{
 						if (state.mayBeAssigned(variable))
 							throw new Compiler.Error($"Local `{variable.nameToken.toText()}` must be assigned on all paths to this scope exit: {variable.nameToken.toError()}");
-						if (!variable.reportedUnset)
+						if (!collectingFlow && !variable.reportedUnset)
 						{
 							System.Console.WriteLine($"WARNING: Unset variable `{variable.nameToken.toText()}`: {variable.nameToken.toError()}");
 							variable.reportedUnset = true;
@@ -380,8 +504,10 @@ public class TakeAction : KeyAction
 						if (!local.isCompilerGenerated && (actualType is GenericDefine || (actualType.isOwningModifierAllowed() && !actualType.hasAttribute<ExternAttribute>())))
 						{
 							frees.Add(local);
+							if (currentFlow != null) currentFlow.mayDestroy = true;
 							if (actualType.freeFuncDefine is FuncDefine destructor)
 							{
+								if (collectingFlow) analyzeCallEffect(destructor, new OwnershipState(state));
 								local.ownModule?.addUsedFuncDefine(destructor);
 								if (destructor.ownModule != local.ownModule) destructor.isUsedByOtherModules = true;
 							}
@@ -621,6 +747,7 @@ public class TakeAction : KeyAction
 	{
 		Name { isMe: true } => new(null, null),
 		Name { define: DataDefine binding } => new(null, binding),
+		DotOperator { nodeB: Name { define: VarDefine global } } when global.isGlobal() => new(null, global),
 		DotOperator { nodeB: Name { define: DataDefine field } } dot when validityKey(dot.nodeA) is { } root =>
 			new(root, field),
 		_ => null
@@ -633,7 +760,7 @@ public class TakeAction : KeyAction
 			if (path.binding?.hasAttribute<UnsafeAttribute>() == true) return;
 		var type = node.getTypeName();
 		if (type == null || (!type.hasQuestionMark() && !type.isWeak())) return;
-		if (validityKey(node) is { } key && state.valid.Contains(key)) return;
+		if (validityKey(node) is { } key && (state.valid.Contains(key) || (collectingFlow && isGlobalFact(key)))) return;
 		throw new Compiler.Error($"Check this `{(type.isWeak() ? "weak" : "optional")}` reference against `nil` before dereferencing it: {token.toError()}");
 	}
 
@@ -713,7 +840,11 @@ public class TakeAction : KeyAction
 			{
 				var target = unwrapParentheses(takeAction.node);
 				if (target is Name { define: VarDefine local }) invalidated.read(local, takeAction.keyToken);
-				if (validityKey(target) is { } taken) invalidated.valid.RemoveWhere(key => key.includes(taken));
+				if (validityKey(target) is { } taken)
+				{
+					if (currentFlow != null && isGlobalFact(taken) && taken.binding is VarDefine global) currentFlow.writes.Add(global);
+					invalidated.valid.RemoveWhere(key => key.includes(taken));
+				}
 				if (tryTupleField(target, out var field))
 				{
 					analyzeExpr(target, invalidated);
@@ -744,7 +875,13 @@ public class TakeAction : KeyAction
 
 			case FreeAction freeAction:
 			{
+				if (currentFlow != null)
+				{
+					currentFlow.mayDestroy = true;
+					if (validityKey(freeAction.node) is { } freed && isGlobalFact(freed) && freed.binding is VarDefine global) currentFlow.writes.Add(global);
+				}
 				invalidated.valid.Clear();
+				if (freeAction.call != null) analyzeCallEffect(freeAction.call.funcDefine, invalidated);
 				var target = unwrapParentheses(freeAction.node);
 				if (target is Name { define: VarDefine local }) invalidated.read(local, freeAction.keyToken);
 				if (tryTupleField(target, out var field))
@@ -799,7 +936,11 @@ public class TakeAction : KeyAction
 						invalidated.write(local);
 					}
 					if (validityKey(lhs) is { } assigned)
+					{
+						if (currentFlow != null && isGlobalFact(assigned) && assigned.binding is VarDefine global)
+							currentFlow.writes.Add(global);
 						invalidated.valid.RemoveWhere(key => key.includes(assigned) || (assigned.parent != null && !assigned.includes(key) && key.hasField(assigned.binding)));
+					}
 					if (tryTupleField(lhs, out var field) && lhs is DotOperator fieldAccess)
 					{
 						analyzeExpr(fieldAccess.nodeA, invalidated);
@@ -829,9 +970,12 @@ public class TakeAction : KeyAction
 					analyzeExpr(binOp.nodeA, invalidated);
 					analyzeExpr(binOp.nodeB, invalidated);
 				}
+				if (binOp.funcDefine != null) analyzeCallEffect(binOp.funcDefine, invalidated);
 				break;
 
 			case DotOperator dotOp:
+				if (dotOp.nodeB is Call memberCall) analyzeExpr(memberCall, invalidated);
+				if (dotOp.implicitInitializer is Call initializer) analyzeCallEffect(initializer.funcDefine, invalidated, initializer);
 				if (tryTupleField(dotOp, out var readField) && invalidated.Contains(readField))
 					throw new Compiler.Error($"Cannot use `out` field `{readField.field.nameToken.toText()}` after ownership was transferred or freed: {dotOp.token.toError()}");
 				if (!dotOp.nodeA.isTypeName())
@@ -842,6 +986,8 @@ public class TakeAction : KeyAction
 				break;
 
 			case Call call:
+				if (call.node is DotOperator { nodeB: Call } qualifiedCall)
+					analyzeExpr(qualifiedCall.nodeB, invalidated);
 				if (call.node is DotOperator callDot)
 				{
 					if (!callDot.nodeA.isTypeName())
@@ -862,6 +1008,7 @@ public class TakeAction : KeyAction
 						analyzeExpr(arg, invalidated);
 					}
 				}
+				analyzeCallEffect(call.funcDefine, invalidated, call);
 				break;
 
 			case Bracket bracket:
@@ -876,6 +1023,7 @@ public class TakeAction : KeyAction
 				break;
 
 			case Name name:
+				if (name.implicitInitializer is Call implicitCall) analyzeCallEffect(implicitCall.funcDefine, invalidated, implicitCall);
 				if (name is not TypeName && name.define is VarDefine localRead) invalidated.read(localRead, name.token);
 				if (name is not TypeName &&
 					isTakeTrackedBinding(name.define, out var readTrackedDef) &&

@@ -31,6 +31,8 @@ public class Name : Node
 	{
 		this.resolveDefine(ownModule, ownScope, context, caller);
 		this.addToUsedDefines(ownModule);
+		if (caller == null && this.define is FuncDefine { isInitializerDefine: false } referencedFunction)
+			TakeAction.recordFunctionEscape(referencedFunction);
 		if (context == null && caller == null && this.define is FuncDefine { isInitializerDefine: true } function)
 		{
 			this.implicitInitializer = new Call(this, Token.OpenParameter, Token.CloseParameter)
