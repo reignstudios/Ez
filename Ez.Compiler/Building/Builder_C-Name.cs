@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 
 using System.IO;
 
@@ -6,20 +6,28 @@ public partial class Builder_C
 {
 	public override void writeName(StreamWriter writer, Name name)
 	{
+		if (name.define is ParamDefine { isSpecializationParameter: true } parameterDefine &&
+			this.activeValueFunction?.parameters != null && this.activeFunctionValues != null)
+		{
+			int index = 0;
+			foreach (var item in this.activeValueFunction.parameters)
+			{
+				if (!item.isSpecializationParameter) continue;
+				if (item == parameterDefine)
+				{
+					this.writeSpecializationValue(writer, this.activeFunctionValues[index]);
+					return;
+				}
+				
+				++index;
+			}
+		}
 		if (name.define is GenericDefine { valueType: not null } parameter)
 		{
 			if (this.activeGenericTypeDefine != parameter.ownDefine || this.activeGenerics == null)
 				throw new Compiler.Error($"Missing prepared value parameter: {name.token.toError()}");
 			
-			writer.Write('(');
-			
-			var argument = this.activeGenerics.arguments[parameter.index];
-			if (argument.value is { kind: Token.Kind.IntLiteral or Token.Kind.IntegerLiteral } integer)
-				writer.Write(integer.canonical);
-			else
-				this.writeNode(writer, argument.typeNode, DefineContext.Function);
-			
-			writer.Write(')');
+			this.writeSpecializationValue(writer, this.activeGenerics.arguments[parameter.index]);
 			return;
 		}
 
@@ -117,5 +125,14 @@ public partial class Builder_C
 		writer.Write('_');
 
 		this.writeToken(writer, local.nameToken);
+	}
+	private void writeSpecializationValue(StreamWriter writer, Generic argument)
+	{
+		writer.Write('(');
+		if (argument.value is { kind: Token.Kind.IntLiteral or Token.Kind.IntegerLiteral } integer)
+			writer.Write(integer.canonical);
+		else
+			this.writeNode(writer, argument.typeNode, DefineContext.Function);
+		writer.Write(')');
 	}
 }

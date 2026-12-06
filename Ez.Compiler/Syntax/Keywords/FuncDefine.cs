@@ -291,8 +291,24 @@ public class FuncDefine : KeyDefine
 		codeDef.addNode(this.constructorReturn);
 	}
 
+	internal sealed record ValueSpecialization(UsedGenerics? owner, Generic[] values);
+	internal readonly System.Collections.Generic.List<ValueSpecialization> valueSpecializations = new();
+
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
+		if (this.parameters != null)
+		{
+			foreach (var parameter in this.parameters)
+			{
+				if (parameter.isSpecializationParameter && (
+						parameter.assignment != null ||
+						this.hasAttribute<ExternAttribute>() ||
+						this.keyToken.kind == Token.Kind.IterKeyword
+					))
+					throw new Compiler.Error($"Invalid generic `def` parameter: {parameter.nameToken.toError()}");
+			}
+		}
+		
 		if (this.parameters != null)
 		{
 			foreach (var param in this.parameters)

@@ -11,6 +11,8 @@ public class Call : Bracket
 	private TypeName? genericContextTypeName;
 	private TypeName? genericReturnTypeName;
 
+	internal Generic[]? valueSpecialization;
+
 	public Call(Node node, Token openToken, Token closeToken, Node[]? arguments = null) : base(node, openToken, closeToken, arguments)
 	{
 		//this.node = node;
@@ -117,7 +119,47 @@ public class Call : Bracket
 
 		// Cache concrete return TypeName once after resolution.
 		var callGenericContext = this.getGenericContextTypeName();
-		this.genericReturnTypeName = this.baseInitOwner == null ? this.funcDefine.getTypeName()?.substituteGenerics(callGenericContext) : null;
+		this.genericReturnTypeName = (this.baseInitOwner == null) ?
+			this.funcDefine.getTypeName()?.substituteGenerics(callGenericContext) : null;
+
+		if (this.arguments != null && this.funcDefine.parameters != null)
+		{
+			var ownerBindings = callGenericContext?.usedGenerics;
+
+			var values = new System.Collections.Generic.List<Generic>();
+			for (int i = 0; i < this.funcDefine.parameters.Length; ++i)
+			{
+				var parameter = this.funcDefine.parameters[i];
+				if (!parameter.isSpecializationParameter) continue;
+				
+				var argument = new Generic(this.arguments[i]);
+				if (argument.value == null) throw new Compiler.Error($"Expected a compile-time literal for `{parameter.nameToken.toText()}`: {this.openToken.toError()}");
+				
+				values.Add(argument);
+			}
+			
+			if (values.Count != 0)
+			{
+				foreach (var entry in this.funcDefine.valueSpecializations)
+				{
+					if (entry.owner != ownerBindings) continue;
+					
+					int i = 0;
+					var existing = entry.values;
+					while (i < values.Count && UsedGenerics.argumentsMatch(existing[i], values[i])) ++i;
+					if (i != values.Count) continue;
+					
+					this.valueSpecialization = existing;
+					break;
+				}
+				
+				if (this.valueSpecialization == null)
+				{
+					this.valueSpecialization = values.ToArray();
+					this.funcDefine.valueSpecializations.Add(new FuncDefine.ValueSpecialization(ownerBindings, this.valueSpecialization));
+				}
+			}
+		}
 
 		if (this.arguments != null && this.funcDefine.parameters != null)
 		{
@@ -130,19 +172,34 @@ public class Call : Bracket
 				var arg = this.arguments[i];
 
 				CopyAction.validateOwningTarget(arg, param.getEffectiveKeyKind(paramTypeDef));
+				
 				if (param.isIn())
 				{
 					var source = TakeAction.unwrapParentheses(arg);
 					var sourceCall = source is DotOperator dot ? dot.implicitInitializer ?? dot.nodeB as Call : source as Call;
-					var producesOwnership = sourceCall?.funcDefine is FuncDefine producer &&
-						(producer.keyToken.kind == Token.Kind.InitKeyword || producer.returnDefine?.isOut() == true);
+					
+					var producesOwnership =
+						sourceCall?.funcDefine is FuncDefine producer && (
+							(producer.keyToken.kind == Token.Kind.InitKeyword) ||
+							(producer.returnDefine?.isOut() == true)
+						);
+					
 					var isNil = source is Literal { token.kind: Token.Kind.NoneLiteral };
+					
 					if (source is not (CopyAction or TakeAction) && !producesOwnership && !isNil)
 						throw new Compiler.Error($"An `in` argument requires `copy`, `take`, or a fresh owned value: {this.openToken.toError()}");
 				}
 
-				var isNilArg = arg is Literal argLit && argLit.token.kind == Token.Kind.NoneLiteral;
-				if (param.isIndirectRef(paramTypeName) && !(isNilArg && paramTypeName != null && paramTypeName.hasQuestionMark()) && !arg.hasMemoryAddress())
+				var isNilArg =
+					(arg is Literal argLit) &&
+					(argLit.token.kind == Token.Kind.NoneLiteral);
+				
+				if (param.isIndirectRef(paramTypeName) && !(
+						isNilArg &&
+						paramTypeName != null &&
+						paramTypeName.hasQuestionMark()
+					) &&
+					!arg.hasMemoryAddress())
 				{
 					throw new Compiler.Error($"`ref` parameter of a value type requires an addressable argument: {this.openToken.toError()}");
 				}
@@ -185,10 +242,13 @@ public class Call : Bracket
 		{
 			return this.funcDefine!.returnDefine?.isIndirectRef(this.genericReturnTypeName) ?? false;
 		}
+		
 		return this.funcDefine!.hasMemoryAddress();
 	}
+
 	public override TypeName? getTypeName() { return this.genericReturnTypeName; }
 	public override TypeDefine? getTypeDefine() { return this.baseInitOwner == null ? this.genericReturnTypeName?.getTypeDefine() ?? this.funcDefine!.getTypeDefine() : null; }
+
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
 		if (this.genericReturnTypeName != null)
@@ -196,9 +256,11 @@ public class Call : Bracket
 			var baseDepth = this.genericReturnTypeName.getPointerDepth(context, depth);
 			var retTypeDef = this.genericReturnTypeName.getTypeDefine();
 			if (retTypeDef != null && retTypeDef.isPointer(context)) return baseDepth;
+			
 			var isIndirect = this.funcDefine!.returnDefine?.isIndirectRef(this.genericReturnTypeName) ?? false;
 			return baseDepth + (isIndirect ? 1 : 0);
 		}
+
 		return this.funcDefine!.getPointerDepth(context, depth); // NOTE: Override Bracket's virutal to PREVENT depth decrement!
 	}
 }

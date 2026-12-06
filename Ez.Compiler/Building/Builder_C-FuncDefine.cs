@@ -11,6 +11,47 @@ public partial class Builder_C
 
 	public override void writeFuncDefine(StreamWriter writer, FuncDefine funcDef, int tabCount)
 	{
+		if (funcDef.parameters?.Any(parameter => parameter.isSpecializationParameter) != true)
+		{
+			this.writeFunctionSpecialization(writer, funcDef, tabCount);
+			return;
+		}
+		
+		var previous = this.activeFunctionValues;
+		var previousFunction = this.activeValueFunction;
+
+		this.activeValueFunction = funcDef;
+		
+		foreach (var specialization in funcDef.valueSpecializations)
+		{
+			if (specialization.owner != this.activeGenerics && specialization.owner != null) continue;
+			
+			this.activeFunctionValues = specialization.values;
+			this.writeFunctionSpecialization(writer, funcDef, tabCount);
+			
+			writer.WriteLine();
+			writeTabs(writer, tabCount);
+		}
+		
+		this.activeFunctionValues = previous;
+		this.activeValueFunction = previousFunction;
+	}
+
+	private Generic[]? activeFunctionValues;
+	private FuncDefine? activeValueFunction;
+
+	private void writeValueSuffix(StreamWriter writer, Generic[]? values)
+	{
+		if (values == null) return;
+		foreach (var argument in values)
+		{
+			writer.Write('_');
+			writer.Write(argument.value!.getSuffix());
+		}
+	}
+
+	private void writeFunctionSpecialization(StreamWriter writer, FuncDefine funcDef, int tabCount)
+	{
 		if (funcDef.keyToken.kind == Token.Kind.IterKeyword) return;
 		// Skip if function is extern.
 		if (funcDef.hasAttribute<ExternAttribute>()) return;
@@ -34,6 +75,7 @@ public partial class Builder_C
 		// Name
 		writer.Write(' ');
 		this.writeFuncName(writer, funcDef);
+		this.writeValueSuffix(writer, this.activeFunctionValues);
 
 		// Parameters
 		writer.Write('(');
@@ -62,16 +104,20 @@ public partial class Builder_C
 				writer.Write("struct ");
 				this.writePath(writer, funcDef.ownDefine);
 			}
+			
 			writer.Write(" me");
 			wroteMe = true;
 		}
 
 		if (funcDef.parameters != null)
 		{
-			wroteParams = funcDef.parameters.Length > 0;
 			for (int i = 0; i < funcDef.parameters.Length; ++i)
 			{
-				if (i != 0 || wroteMe) writer.Write(", ");
+				if (funcDef.parameters[i].isSpecializationParameter) continue;
+				
+				if (wroteParams || wroteMe) writer.Write(", ");
+				wroteParams = true;
+				
 				this.writeParamDefine(writer, funcDef.parameters[i]);
 			}
 		}
@@ -103,9 +149,11 @@ public partial class Builder_C
 				writer.WriteLine();
 				writeTabs(writer, tabCount + 1);
 				this.writeFuncName(writer, funcDef);
+				this.writeValueSuffix(writer, this.activeFunctionValues);
 				writer.Write(initOwner.isHeapType() ? "__init(me" : "__init(&me");
 				foreach (var parameter in funcDef.parameters ?? [])
 				{
+					if (parameter.isSpecializationParameter) continue;
 					writer.Write(", _");
 					this.writeToken(writer, parameter.nameToken);
 				}
@@ -146,11 +194,13 @@ public partial class Builder_C
 		if (!function.isUsedByOtherModules) writer.Write("static ");
 		writer.Write("void ");
 		this.writeFuncName(writer, function);
+		this.writeValueSuffix(writer, this.activeFunctionValues);
 		writer.Write("__init(");
 		this.writeTypeName(writer, this.getBoundTypeName(function.getTypeName()!), DefineContext.Member);
 		writer.Write(owner.isHeapType() ? " me" : "* me");
 		foreach (var parameter in function.parameters ?? [])
 		{
+			if (parameter.isSpecializationParameter) continue;
 			writer.Write(", ");
 			this.writeParamDefine(writer, parameter);
 		}

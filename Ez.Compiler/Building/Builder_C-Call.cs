@@ -17,6 +17,7 @@ public partial class Builder_C
 			writer.Write("*)");
 		}
 		this.writeSpecializedFuncName(writer, call.funcDefine, callGenericContext);
+		this.writeValueSuffix(writer, call.valueSpecialization);
 		if (call.baseInitOwner != null && !allocatesMemory) writer.Write("__init");
 		writer.Write('(');
 
@@ -116,9 +117,12 @@ public partial class Builder_C
 			if (funcDef.parameters == null) throw new Compiler.Error($"Call's arguments do not match Functions - {call.openToken.toError()}");
 			if (funcDef.parameters.Length != call.arguments.Length) throw new Compiler.Error($"Call's arguments do not match Functions - {call.openToken.toError()}");
 
+			var wroteArgument = meNode != null || hasBaseReceiver;
 			for (int i = 0; i < call.arguments.Length; ++i)
 			{
-				if (i != 0 || meNode != null || hasBaseReceiver) writer.Write(", ");
+				if (funcDef.parameters[i].isSpecializationParameter) continue;
+				if (wroteArgument) writer.Write(", ");
+				wroteArgument = true;
 
 				var argument = call.arguments[i];
 				var parameter = funcDef.parameters[i];

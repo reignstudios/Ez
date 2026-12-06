@@ -349,6 +349,7 @@ public class BinaryOperator : Operator
 	{
 		node = TakeAction.unwrapParentheses(node);
 		if (node.getTypeName()?.isConst() == true) return true;
+		if (node.findTail<Name>()?.define is ParamDefine { isSpecializationParameter: true }) return true;
 		if (node is DotOperator dot) return isConstTarget(dot.nodeA);
 		return false;
 	}

@@ -2,6 +2,7 @@
 
 public class ParamDefine : DataDefine
 {
+	internal bool isSpecializationParameter => this.keyToken.kind == Token.Kind.DefKeyword;
 	public ParamDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,

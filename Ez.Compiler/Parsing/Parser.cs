@@ -932,6 +932,7 @@ public struct Parser
 	{
 		switch (this.token.kind)
 		{
+			case Token.Kind.DefKeyword:
 			case Token.Kind.RefKeyword:
 			case Token.Kind.InKeyword:
 				var keyToken = this.token;
