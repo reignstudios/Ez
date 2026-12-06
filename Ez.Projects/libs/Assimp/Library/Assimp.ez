@@ -8,6 +8,8 @@ struct Scene @extern("struct aiScene")
 	var me.meshes Mesh** @extern("mMeshes")
 	var me.textureCount UInt32 @extern("mNumTextures")
 	var me.textures EmbeddedTexture** @extern("mTextures")
+	var me.animationCount UInt32 @extern("mNumAnimations")
+	var me.animations Animation** @extern("mAnimations")
 }
 
 struct Mesh @extern("struct aiMesh")
