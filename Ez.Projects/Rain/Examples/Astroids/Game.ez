@@ -70,7 +70,7 @@ func loadMesh(context Context, path C.Char*) out MeshResource3D
 		return nil
 	}
 	
-	out resource MeshResource3D = nil # <------------------------ FIXME: Should NOT be able to assign `nil` to non-optional!
+	out resource MeshResource3D? = nil
 	if scene.meshCount > 0 {
 		var mesh Assimp.Mesh* = scene.meshes[0]
 		resource = uploadMesh(context, mesh)
@@ -110,7 +110,7 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 	
 	var vertices StandardVertex3D[] = SDL.malloc(mesh.vertexCount * C.sizeof(StandardVertex3D))
 	var indices UInt16[] = SDL.malloc(mesh.faceCount * 3 * C.sizeof(UInt16))
-	out resource MeshResource3D = nil # <------------------------ FIXME: Should NOT be able to assign `nil` to non-optional!
+	out resource MeshResource3D? = nil
 	
 	if vertices != nil and indices != nil {
 		var textureCoords Assimp.Vector3* = mesh.textureCoords[0]
@@ -289,21 +289,31 @@ func flightLoop(
 		i = i + 1
 	}
 	
+	# Game loop.
+	var isRunning = true
 	for {
+		var toggleFullscreen = false
+		
 		var event SDL.Event
 		for SDL.pollEvent(event) {
-			if event.type == SDL.EventType.quit {
-				SDL.free(rocks)
-				SDL.free(shots)
-				if gamepad != nil { SDL.closeGamepad(gamepad) }
-				return
+			if event.type == SDL.EventType.quit { isRunning = false }
+			else event.type == SDL.EventType.key_down {
+				if event.key.scancode == SDL.scancode_escape { isRunning = false }
+				else event.key.scancode == SDL.scancode_tab and !event.key.repeat { toggleFullscreen = true }
 			}
-			if (event.type == SDL.EventType.key_down and event.key.scancode == SDL.scancode_tab and !event.key.repeat) or
-				(event.type == SDL.EventType.gamepad_button_down and event.gbutton.button == SDL.GamepadButton.back) {
-				var flags = SDL.getWindowFlags(context.window)
-				if !SDL.setWindowFullscreen(context.window, (flags & SDL.window_fullscreen) == 0) {
-					SDL.log("Could not toggle fullscreen: %s", SDL.getError())
-				}
+			else event.type == SDL.EventType.gamepad_button_down {
+				if event.gbutton.button == SDL.GamepadButton.back { toggleFullscreen = true }
+			}
+		}
+		
+		if !isRunning {
+			break # Quit game.
+		}
+		
+		if toggleFullscreen {
+			var flags = SDL.getWindowFlags(context.window)
+			if !SDL.setWindowFullscreen(context.window, (flags & SDL.window_fullscreen) == 0) {
+				SDL.log("Could not toggle fullscreen: %s", SDL.getError())
 			}
 		}
 		
@@ -444,6 +454,13 @@ func flightLoop(
 		}
 		
 		step.submit()
+	}
+	
+	# Cleanup.
+	SDL.free(rocks)
+	SDL.free(shots)
+	if gamepad != nil {
+		SDL.closeGamepad(gamepad)
 	}
 }
 

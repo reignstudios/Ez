@@ -53,8 +53,6 @@ public partial class Builder_C
 		}
 		else
 		{
-			var tracked = oper.assignedLocal is { needsAssignmentFlag: true } ? oper.assignedLocal : null;
-			if (tracked != null) writer.Write("(");
 			var isEqualOp = oper.token.kind == Token.Kind.EqualOperator;
 			var isCompareOp = oper.token.kind == Token.Kind.IsEqualOperator || oper.token.kind == Token.Kind.NotEqualOperator;
 			var isNilComparison = isCompareOp &&
@@ -106,14 +104,7 @@ public partial class Builder_C
 				if (nodeBIsIndirectRef) writer.Write('*');
 				this.writeNode(writer, oper.nodeB, context);
 			}
-			if (tracked != null)
-			{
-				writer.Write(", ");
-				this.writeAssignmentFlag(writer, tracked);
-				writer.Write(" = 1, ");
-				this.writeLocalName(writer, tracked);
-				writer.Write(')');
-			}
+
 		}
 	}
 

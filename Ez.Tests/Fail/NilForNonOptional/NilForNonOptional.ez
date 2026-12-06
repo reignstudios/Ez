@@ -1,0 +1,6 @@
+object Item {}
+
+func main()
+{
+	var item Item = nil
+}

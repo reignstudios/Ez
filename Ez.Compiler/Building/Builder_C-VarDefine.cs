@@ -42,20 +42,6 @@ public partial class Builder_C
 		{
 			this.writeAssignment(writer, varDef.assignment, varDef, context);
 		}
-		if (varDef.needsAssignmentFlag)
-		{
-			writer.Write("; _Bool ");
-			this.writeAssignmentFlag(writer, varDef);
-			writer.Write(" = 0");
-		}
-	}
-
-	private void writeAssignmentFlag(StreamWriter writer, VarDefine local)
-	{
-		writer.Write("_assigned_");
-		writer.Write(local.nameToken.line);
-		writer.Write('_');
-		this.writeLocalName(writer, local);
 	}
 
 	public override void writeParamDefine(StreamWriter writer, ParamDefine parameter)

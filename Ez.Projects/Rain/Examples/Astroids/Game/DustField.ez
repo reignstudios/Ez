@@ -3,7 +3,7 @@ use Ez.Math
 
 func loadCompute(device SDL.GPUDevice*, path C.Char*, buffers UInt32) SDL.GPUComputePipeline*
 {
-	var size C.Size = 0 # TODO: <------------------------ Make `@unset` attribute to avoid unneeded zero.
+	var size C.Size @unsafe
 	var code = SDL.loadFile(path, size)
 	if code == nil {
 		SDL.log("Could not load compute shader: %s", SDL.getError())

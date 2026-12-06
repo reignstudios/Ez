@@ -113,6 +113,8 @@ public abstract class DataDefine : NamedDefine
 		{
 			this.assignment.resolveStatements(ownModule, ownScope);
 
+			if (this.typeName != null) validateNilAssignment(this.typeName, this.assignment.node, this.nameToken);
+
 			// Lookup type name and define from assignment if it's not explicitly provided.
 			if (this.typeName == null)
 			{
@@ -126,6 +128,12 @@ public abstract class DataDefine : NamedDefine
 				if (this.typeDefine == null) throw new Compiler.Error("Failed to get TypeDefine of DataDefine assignment.");
 			}
 		}
+	}
+
+	internal static void validateNilAssignment(TypeName target, Node value, Token token)
+	{
+		if (!target.isNilable() && TakeAction.unwrapParentheses(value) is Literal { token.kind: Token.Kind.NoneLiteral })
+			throw new Compiler.Error($"Cannot assign `nil` to a non-optional type: {token.toError()}");
 	}
 
 	internal virtual void validateResolvedType(TypeName? resolvedTypeName, TypeDefine? resolvedTypeDef)

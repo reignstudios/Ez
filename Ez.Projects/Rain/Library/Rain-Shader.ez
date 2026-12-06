@@ -20,7 +20,7 @@ piece Shader
 		if fullPath == nil { return }
 		SDL.snprintf(fullPath, 256, "%s/SPIRV/%s.spv", basePath, fileName)
 
-		var codeSize C.Size = 0 # TODO: <------------------------ Make `@unset` attribute to avoid unneeded zero.
+		var codeSize C.Size @unsafe
 		var code = SDL.loadFile(fullPath, codeSize)
 		if code == nil {
 			SDL.log("Failed to load shader from disk!")

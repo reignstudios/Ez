@@ -1265,6 +1265,11 @@ public struct Parser
 			case Token.Kind.LowerCaseWord:
 				if (this.token.isText(Lexer.externAttribute)) return parseExternAttribute();
 				else if (this.token.isText(Lexer.unsetAttribute)) return parseUnsetAttribute();
+				else if (this.token.isText("unsafe"))
+				{
+					this.readNextToken();
+					return new UnsafeAttribute();
+				}
 				else if (this.token.isText(Lexer.numericAttribute)) return parseNumericAttribute();
 				break;
 		}

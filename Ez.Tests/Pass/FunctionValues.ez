@@ -23,7 +23,7 @@ object Temporary<T>
 
 func conditionalCleanup(condition Bool)
 {
-	var temporary Temporary<Int>
+	var temporary Temporary<Int>? = nil
 	if condition { temporary = Temporary<Int>(1) }
 }
 
@@ -39,6 +39,8 @@ struct Offset<T>
 
 func main()
 {
+	var raw Int @unsafe
+	if false { C.Lib.exit(raw) }
 	conditionalCleanup(false)
 	conditionalCleanup(true)
 	var box = Box(7)

@@ -136,6 +136,11 @@ public class TakeAction : KeyAction
 
 	private static bool isTakeTrackedBinding(NamedDefine? define, out DataDefine trackedDefine)
 	{
+		if (define is DataDefine data && data.hasAttribute<UnsafeAttribute>())
+		{
+			trackedDefine = null!;
+			return false;
+		}
 		if (define is ParamDefine paramDef && paramDef.isIn())
 		{
 			trackedDefine = paramDef;
@@ -251,7 +256,7 @@ public class TakeAction : KeyAction
 
 	private static bool tracksAssignment(VarDefine local)
 	{
-		if (!local.isLocal() || local.isCompilerGenerated || local.isIteratorBinding || local.meToken != null || local.assignment != null) return false;
+		if (local.hasAttribute<UnsafeAttribute>() || !local.isLocal() || local.isCompilerGenerated || local.isIteratorBinding || local.meToken != null || local.assignment != null) return false;
 		// Inline aggregates can be initialized member by member.
 		var type = local.getTypeDefine();
 		type = type?.getTypeDefine() ?? type;
@@ -274,7 +279,7 @@ public class TakeAction : KeyAction
 			{
 				foreach (var field in scope.varDefines ?? [])
 				{
-					if (field.isMember() && field.isOut()) yield return field;
+					if (field.isMember() && field.isOut() && !field.hasAttribute<UnsafeAttribute>()) yield return field;
 				}
 			}
 		}
@@ -298,6 +303,7 @@ public class TakeAction : KeyAction
 		if (node is DotOperator dot &&
 			unwrapParentheses(dot.nodeA) is Name { isMe: false, define: DataDefine binding } &&
 			dot.nodeB is Name { define: VarDefine field } &&
+			!binding.hasAttribute<UnsafeAttribute>() && !field.hasAttribute<UnsafeAttribute>() &&
 			field.isOut() &&
 			tupleType(binding) != null &&
 			binding is not VarDefine { isCompilerGenerated: true } && (
@@ -340,6 +346,18 @@ public class TakeAction : KeyAction
 				for (var i = frame.bindings.Count - 1; i >= 0; --i)
 				{
 					var binding = frame.bindings[i];
+					if (binding.hasAttribute<UnsafeAttribute>()) continue;
+					if (binding is VarDefine variable && state.mayBeUnset(variable))
+					{
+						if (state.mayBeAssigned(variable))
+							throw new Compiler.Error($"Local `{variable.nameToken.toText()}` must be assigned on all paths to this scope exit: {variable.nameToken.toError()}");
+						if (!variable.reportedUnset)
+						{
+							System.Console.WriteLine($"WARNING: Unset variable `{variable.nameToken.toText()}`: {variable.nameToken.toError()}");
+							variable.reportedUnset = true;
+						}
+						continue;
+					}
 					if (binding is VarDefine { isCompilerGenerated: false } && binding.isVar())
 					{
 						checkTupleFields(binding, state);
@@ -361,7 +379,6 @@ public class TakeAction : KeyAction
 						var actualType = typeDef.getTypeDefine() ?? typeDef;
 						if (!local.isCompilerGenerated && (actualType is GenericDefine || (actualType.isOwningModifierAllowed() && !actualType.hasAttribute<ExternAttribute>())))
 						{
-							if (state.mayBeUnset(local)) local.needsAssignmentFlag = true;
 							frees.Add(local);
 							if (actualType.freeFuncDefine is FuncDefine destructor)
 							{
@@ -612,6 +629,8 @@ public class TakeAction : KeyAction
 	private static void requireValid(Node node, OwnershipState state, Token token)
 	{
 		if (token.isGenerated()) return;
+		for (var path = validityKey(node); path != null; path = path.parent)
+			if (path.binding?.hasAttribute<UnsafeAttribute>() == true) return;
 		var type = node.getTypeName();
 		if (type == null || (!type.hasQuestionMark() && !type.isWeak())) return;
 		if (validityKey(node) is { } key && state.valid.Contains(key)) return;
@@ -749,7 +768,6 @@ public class TakeAction : KeyAction
 					var lhs = unwrapParentheses(binOp.nodeA);
 					if (lhs is Name { define: VarDefine local } && tracksAssignment(local))
 					{
-						binOp.assignedLocal = local;
 						invalidated.write(local);
 					}
 					if (validityKey(lhs) is { } assigned)
