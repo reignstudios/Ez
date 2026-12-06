@@ -48,6 +48,8 @@ public class ReturnAction : KeyAction
 			funcDef.returnDefine != null)
 		{
 			CopyAction.validateOwningTarget(this.result, funcDef.returnDefine.getEffectiveKeyKind());
+			if (!this.isYield)
+				this.result = TakeAction.moveFromOwningField(this.result, funcDef.returnDefine, ownModule, funcDef, ownScope as CodeScope, this.keyToken);
 
 			if (funcDef.returnDefine.isIndirectRef() &&
 				!(isNilResult && (funcDef.returnDefine.getTypeName()?.hasQuestionMark() ?? false)) &&

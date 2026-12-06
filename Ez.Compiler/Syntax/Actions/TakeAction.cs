@@ -123,6 +123,17 @@ public class TakeAction : KeyAction
 		return take;
 	}
 
+	internal static Node moveFromOwningField(Node value, DataDefine destination, Module? module, KeyDefine? owner, CodeScope? scope, Token token)
+	{
+		if (unwrapParentheses(value) is not DotOperator || destination.hasAttribute<UnsafeAttribute>()) return value;
+		var type = destination.getTypeName();
+		if (type == null || type.isWeak() || type.hasPointerMarks()) return value;
+		var typeDefine = type.getTypeDefine();
+		if ((typeDefine?.getTypeDefine() ?? typeDefine)?.isOwningModifierAllowed() != true) return value;
+		if (destination.getEffectiveKeyKind() is not (Token.Kind.VarKeyword or Token.Kind.OutKeyword or Token.Kind.InKeyword)) return value;
+		return tryImplicitTake(value, module, owner, scope, token) ?? value;
+	}
+
 	internal static void validateFieldType(TypeName resolvedTypeName, TypeDefine resolvedTypeDef, Token errorToken)
 	{
 		if (!resolvedTypeName.hasQuestionMark() ||
