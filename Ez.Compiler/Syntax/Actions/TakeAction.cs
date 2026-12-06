@@ -316,7 +316,9 @@ public class TakeAction : KeyAction
 			literal.token.kind == (outcome ? Token.Kind.FalseLiteral : Token.Kind.TrueLiteral)) return;
 		var exit = new OwnershipState(state);
 		if (hasCleanup) exit.valid.Clear();
-		else refineCallCondition(result, exit, outcome);
+		else if (unwrapParentheses(result) is not BinaryOperator
+			{ token.kind: Token.Kind.AndKeyword or Token.Kind.OrKeyword })
+			refineNilCondition(result, exit, outcome);
 		exit.valid.RemoveWhere(path => path.parent != null || !isGlobalFact(path));
 		if (facts == null) facts = exit.valid;
 		else facts.IntersectWith(exit.valid);

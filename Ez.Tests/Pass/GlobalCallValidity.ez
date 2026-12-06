@@ -30,8 +30,7 @@ func setup()
 func isSetup() Bool
 {
 	if item == nil { return false }
-	if other == nil { return false }
-	return true
+	return other != nil
 }
 
 func ready() Bool { return isSetup() }
