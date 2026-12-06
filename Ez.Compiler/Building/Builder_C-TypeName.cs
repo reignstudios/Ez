@@ -152,13 +152,12 @@ public partial class Builder_C
 
 	// ---
 
-	// TODO: This function is used in a LOT of places and it seems very heavy.
-	// It generated new heap-allocated TypeName objects. Lets try to improve this
-	// by instead keeping cleaner copies of TypeName's accessable so code doesn't
-	// need to invoke an allocating function in the Builder multiple places.
-
 	private TypeName? resolveActiveTypeName(TypeName? typeName)
 	{
-		return typeName?.substituteGenerics(this.activeGenericTypeDefine, this.activeGenerics);
+		if (typeName == null ||
+			this.activeGenerics == null ||
+			this.activeGenericTypeDefine == null) return typeName;
+
+		return this.activeGenerics.bindType(this.activeGenericTypeDefine, typeName);
 	}
 }

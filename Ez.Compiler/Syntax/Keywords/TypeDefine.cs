@@ -1508,7 +1508,8 @@ public class TypeDefine : KeyDefine
 				foreach (var memberVar in codeScope.varDefines)
 				{
 					if (!memberVar.isMember()) continue;
-					var subTypeName = memberVar.getTypeName()?.substituteGenerics(typeName);
+					var memberType = memberVar.getTypeName();
+					var subTypeName = memberType == null ? null : usedGen.bindType(this, memberType);
 					var subTypeDef = subTypeName?.getTypeDefine();
 					if (subTypeName != null && subTypeDef != null)
 					{
@@ -1522,13 +1523,15 @@ public class TypeDefine : KeyDefine
 
 			if (codeScope.funcDefines != null)
 			{
+				var bodies = new SpecializationBody(this, usedGen);
 				foreach (var funcDef in codeScope.funcDefines)
 				{
 					if (funcDef.parameters != null)
 					{
 						foreach (var param in funcDef.parameters)
 						{
-							var subParamTypeName = param.getTypeName()?.substituteGenerics(typeName);
+							var parameterType = param.getTypeName();
+							var subParamTypeName = parameterType == null ? null : usedGen.bindType(this, parameterType);
 							var subParamTypeDef = subParamTypeName?.getTypeDefine();
 							if (subParamTypeName != null && subParamTypeDef != null)
 							{
@@ -1540,7 +1543,8 @@ public class TypeDefine : KeyDefine
 
 					if (funcDef.returnDefine != null)
 					{
-						var subRetTypeName = funcDef.returnDefine.getTypeName()?.substituteGenerics(typeName);
+						var returnType = funcDef.returnDefine.getTypeName();
+						var subRetTypeName = returnType == null ? null : usedGen.bindType(this, returnType);
 						var subRetTypeDef = subRetTypeName?.getTypeDefine();
 						if (subRetTypeName != null && subRetTypeDef != null)
 						{
@@ -1548,6 +1552,9 @@ public class TypeDefine : KeyDefine
 							funcDef.returnDefine.validateResolvedType(subRetTypeName, subRetTypeDef);
 						}
 					}
+
+					bodies.bind(funcDef.definition);
+					foreach (var node in funcDef.constructorSetup) bodies.bindNode(node);
 				}
 			}
 

@@ -69,6 +69,12 @@ public class UsedGenerics
 {
 	public TypeName[] typeNames;
 	public TypeDefine[] typeDefines;
+	private readonly System.Collections.Concurrent.ConcurrentDictionary<(TypeDefine owner, TypeName type), TypeName> boundTypes = new();
+
+	internal TypeName bindType(TypeDefine owner, TypeName typeName)
+	{
+		return this.boundTypes.GetOrAdd((owner, typeName), key => key.type.substituteGenerics(key.owner, this));
+	}
 
 	public UsedGenerics(TypeName[] typeNames, TypeDefine[] typeDefines)
 	{

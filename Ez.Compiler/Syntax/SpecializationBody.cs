@@ -1,0 +1,83 @@
+namespace Ez;
+
+// Bind expression types while specialization discovery is still active.
+internal sealed class SpecializationBody(TypeDefine owner, UsedGenerics specialization)
+{
+	internal void bind(Definition? definition)
+	{
+		if (definition is Assignment assignment) this.bindNode(assignment.node);
+		else if (definition is Scope scope)
+		{
+			foreach (var node in scope.nodes) this.bindNode(node);
+		}
+	}
+
+	private void bindType(TypeName? type)
+	{
+		if (type == null) return;
+		var bound = specialization.bindType(owner, type);
+		if (bound.usedGenerics != null && bound.getTypeDefine() is TypeDefine typeDefine && owner.ownModule is Module module)
+			module.addUsedTypeDefine(typeDefine)?.findOrAddGenerics(bound);
+	}
+
+	internal void bindNode(Node? node)
+	{
+		if (node == null) return;
+		switch (node)
+		{
+			case BranchAction branch:
+				this.bindNode(branch.condition);
+				this.bind(branch.definition);
+				return;
+			case ForAction loop:
+				this.bindNode(loop.condition);
+				this.bind(loop.definition);
+				return;
+			case AllAction all:
+				this.bind(all.definition);
+				return;
+			case VarDefine variable:
+				this.bind(variable.assignment);
+				break;
+			case ReturnAction ret:
+				this.bindNode(ret.result);
+				return;
+			case FreeAction free:
+				this.bindNode(free.call);
+				return;
+			case TakeAction take:
+				this.bindNode(take.node);
+				return;
+			case CopyAction copy:
+				this.bindNode(copy.call ?? copy.node);
+				return;
+			case Parentheses paren:
+				this.bindNode(paren.node);
+				break;
+			case Bracket bracket:
+				this.bindNode(bracket.node);
+				if (bracket.arguments != null)
+				{
+					foreach (var argument in bracket.arguments) this.bindNode(argument);
+				}
+				if (bracket is Call call) this.bindType(call.getGenericContextTypeName());
+				break;
+			case UnaryOperator unary:
+				this.bindNode(unary.node);
+				break;
+			case BinaryOperator binary:
+				this.bindNode(binary.nodeA);
+				this.bindNode(binary.nodeB);
+				break;
+			case DotOperator dot:
+				this.bindNode(dot.nodeA);
+				this.bindNode(dot.nodeB);
+				break;
+			case Name:
+				break;
+			default:
+				return;
+		}
+		this.bindType(node.getTypeName());
+	}
+}
