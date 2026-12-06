@@ -631,9 +631,7 @@ public class Compiler
 			package.resolveStatements(package, packageScope, null, null);
 		}
 
-		TakeAction.finishFunctionFlow();
 		validateSpecializations();
-		FreeScopeAnalysis.resolve();
 		if (mainModule != null)
 		{
 			foreach (var plan in selectBuildModules(mainModule))
@@ -642,6 +640,8 @@ public class Compiler
 			}
 		}
 		validateSpecializations();
+		TakeAction.finishFunctionFlow();
+		FreeScopeAnalysis.resolve();
 	}
 
 	// ---

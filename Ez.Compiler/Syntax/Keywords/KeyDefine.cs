@@ -68,6 +68,18 @@ public abstract class NamedDefine : AttributedNode
 public class UsedGenerics
 {
 	public readonly Generic[] arguments;
+	private bool?[]? owningArguments;
+
+	internal bool argumentMayOwn(int index)
+	{
+		this.owningArguments ??= new bool?[this.arguments.Length];
+		if (this.owningArguments[index] is bool cached) return cached;
+		var argument = this.arguments[index].typeName?.getTypeDefine();
+		var actual = argument?.getTypeDefine() ?? argument;
+		bool mayOwn = actual == null || actual is GenericDefine || actual.isOwningModifierAllowed();
+		this.owningArguments[index] = mayOwn;
+		return mayOwn;
+	}
 	private readonly System.Collections.Concurrent.ConcurrentDictionary<(KeyDefine owner, TypeName type), TypeName> boundTypes = new();
 
 	internal TypeName bindType(KeyDefine owner, TypeName typeName)

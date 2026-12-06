@@ -8,6 +8,25 @@ public class GenericDefine : TypeDefine
 {
 	public int index;
 	internal TypeName? valueType;
+	private UsedGenerics[]? checkedDropSpecializations;
+	private bool specializationMayDropOwner = true;
+
+	internal bool mayDropSpecializedOwner()
+	{
+		if (this.ownDefine is not TypeDefine owner || owner.usedGenerics == null) return true;
+		var specializations = owner.usedGenerics;
+		if (this.checkedDropSpecializations == specializations) return this.specializationMayDropOwner;
+
+		this.specializationMayDropOwner = specializations.Length == 0;
+		foreach (var specialization in specializations)
+		{
+			if (!specialization.argumentMayOwn(this.index)) continue;
+			this.specializationMayDropOwner = true;
+			break;
+		}
+		this.checkedDropSpecializations = specializations;
+		return this.specializationMayDropOwner;
+	}
 
 	public GenericDefine(
 		Module? ownModule,

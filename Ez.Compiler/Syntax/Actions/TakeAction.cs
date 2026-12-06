@@ -302,19 +302,6 @@ public class TakeAction : KeyAction
 		finally { collectingFlow = false; currentFlow = null; }
 	}
 
-	private static bool mayDropOwner(TypeDefine type)
-	{
-		if (type is not GenericDefine { ownDefine: TypeDefine owner } parameter ||
-			owner.usedGenerics == null || owner.usedGenerics.Length == 0) return true;
-		foreach (var specialization in owner.usedGenerics)
-		{
-			var argument = specialization.arguments[parameter.index].typeName?.getTypeDefine();
-			var actual = argument?.getTypeDefine() ?? argument;
-			if (actual == null || actual is GenericDefine || actual.isOwningModifierAllowed()) return true;
-		}
-		return false;
-	}
-
 	private static bool isGlobalFact(ValidityPath path) =>
 		path.parent == null && path.binding is VarDefine variable && variable.isGlobal();
 
@@ -562,7 +549,7 @@ public class TakeAction : KeyAction
 							frees.Add(local);
 							// Inline storage cannot itself be a weak target. Its destructor's
 							// effects still account for any owned members it destroys.
-							if (currentFlow != null && !actualType.isOwningInlineType() && mayDropOwner(actualType)) currentFlow.mayDestroy = true;
+							if (currentFlow != null && !actualType.isOwningInlineType() && (actualType is not GenericDefine parameter || parameter.mayDropSpecializedOwner())) currentFlow.mayDestroy = true;
 							if (actualType.freeFuncDefine is FuncDefine destructor)
 							{
 								if (collectingFlow) analyzeCallEffect(destructor, new OwnershipState(state));
@@ -1021,6 +1008,15 @@ public class TakeAction : KeyAction
 					else
 					{
 						analyzeExpr(binOp.nodeA, invalidated);
+					}
+					if (binOp.funcDefine == null && destination != null &&
+						lhs.getTypeName() is TypeName targetType && (targetType.isWeak() || targetType.hasQuestionMark()) &&
+						unwrapParentheses(binOp.nodeB) is not Literal { token.kind: Token.Kind.NoneLiteral } &&
+						binOp.nodeB.getTypeName() is TypeName sourceType && !sourceType.isWeak() &&
+						!sourceType.hasQuestionMark() && !sourceType.hasPointerMarks() &&
+						validityKey(lhs) is { } initialized)
+					{
+						invalidated.valid.Add(initialized);
 					}
 				}
 				else
