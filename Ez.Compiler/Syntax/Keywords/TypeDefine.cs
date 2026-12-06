@@ -1479,8 +1479,6 @@ public class TypeDefine : KeyDefine
 		return nodes;
 	}
 
-	[System.ThreadStatic] internal static long outputValidationTicks; // TEMP: OUTPUTTIMER
-	[System.ThreadStatic] internal static int outputValidationCount; // TEMP: OUTPUTTIMER
 
 	public UsedGenerics? findOrAddGenerics(TypeName typeName)
 	{
@@ -1496,87 +1494,78 @@ public class TypeDefine : KeyDefine
 		if (this.definition is not CodeScope codeScope) return;
 		var typeName = this.makeInstantiatedTypeName(usedGen);
 
-		var validationStart = System.Diagnostics.Stopwatch.GetTimestamp(); // TEMP: OUTPUTTIMER
-		outputValidationCount++; // TEMP: OUTPUTTIMER
-		try
+		this.validateBaseHierarchy();
+		this.validateTypeRecursion();
+
+		if (codeScope.varDefines != null)
 		{
-			this.validateBaseHierarchy();
-			this.validateTypeRecursion();
-
-			if (codeScope.varDefines != null)
+			foreach (var memberVar in codeScope.varDefines)
 			{
-				foreach (var memberVar in codeScope.varDefines)
+				if (!memberVar.isMember()) continue;
+				var memberType = memberVar.getTypeName();
+				var subTypeName = memberType == null ? null : usedGen.bindType(this, memberType);
+				var subTypeDef = subTypeName?.getTypeDefine();
+				if (subTypeName != null && subTypeDef != null)
 				{
-					if (!memberVar.isMember()) continue;
-					var memberType = memberVar.getTypeName();
-					var subTypeName = memberType == null ? null : usedGen.bindType(this, memberType);
-					var subTypeDef = subTypeName?.getTypeDefine();
-					if (subTypeName != null && subTypeDef != null)
-					{
-						subTypeName.validateTypeMarks();
-						memberVar.validateResolvedType(subTypeName, subTypeDef);
-					}
-				}
-			}
-
-			this.validateTypeRecursion(typeName);
-
-			if (codeScope.funcDefines != null)
-			{
-				var bodies = new SpecializationBody(this, usedGen);
-				foreach (var funcDef in codeScope.funcDefines)
-				{
-					if (funcDef.parameters != null)
-					{
-						foreach (var param in funcDef.parameters)
-						{
-							var parameterType = param.getTypeName();
-							var subParamTypeName = parameterType == null ? null : usedGen.bindType(this, parameterType);
-							var subParamTypeDef = subParamTypeName?.getTypeDefine();
-							if (subParamTypeName != null && subParamTypeDef != null)
-							{
-								subParamTypeName.validateTypeMarks();
-								param.validateResolvedType(subParamTypeName, subParamTypeDef);
-							}
-						}
-					}
-
-					if (funcDef.returnDefine != null)
-					{
-						var returnType = funcDef.returnDefine.getTypeName();
-						var subRetTypeName = returnType == null ? null : usedGen.bindType(this, returnType);
-						var subRetTypeDef = subRetTypeName?.getTypeDefine();
-						if (subRetTypeName != null && subRetTypeDef != null)
-						{
-							subRetTypeName.validateTypeMarks();
-							funcDef.returnDefine.validateResolvedType(subRetTypeName, subRetTypeDef);
-						}
-					}
-
-					bodies.bind(funcDef.definition);
-					foreach (var node in funcDef.constructorSetup) bodies.bindNode(node);
-				}
-			}
-
-			if (this.genericCopyActions != null)
-			{
-				foreach (var copyAction in this.genericCopyActions)
-				{
-					this.validateGenericCopyAction(copyAction, typeName);
-				}
-			}
-
-			if (this.genericTakeActions != null)
-			{
-				foreach (var takeAction in this.genericTakeActions)
-				{
-					this.validateGenericTakeAction(takeAction, typeName);
+					subTypeName.validateTypeMarks();
+					memberVar.validateResolvedType(subTypeName, subTypeDef);
 				}
 			}
 		}
-		finally
+
+		this.validateTypeRecursion(typeName);
+
+		if (codeScope.funcDefines != null)
 		{
-			outputValidationTicks += System.Diagnostics.Stopwatch.GetTimestamp() - validationStart; // TEMP: OUTPUTTIMER
+			var bodies = new SpecializationBody(this, usedGen);
+			foreach (var funcDef in codeScope.funcDefines)
+			{
+				if (funcDef.parameters != null)
+				{
+					foreach (var param in funcDef.parameters)
+					{
+						var parameterType = param.getTypeName();
+						var subParamTypeName = parameterType == null ? null : usedGen.bindType(this, parameterType);
+						var subParamTypeDef = subParamTypeName?.getTypeDefine();
+						if (subParamTypeName != null && subParamTypeDef != null)
+						{
+							subParamTypeName.validateTypeMarks();
+							param.validateResolvedType(subParamTypeName, subParamTypeDef);
+						}
+					}
+				}
+
+				if (funcDef.returnDefine != null)
+				{
+					var returnType = funcDef.returnDefine.getTypeName();
+					var subRetTypeName = returnType == null ? null : usedGen.bindType(this, returnType);
+					var subRetTypeDef = subRetTypeName?.getTypeDefine();
+					if (subRetTypeName != null && subRetTypeDef != null)
+					{
+						subRetTypeName.validateTypeMarks();
+						funcDef.returnDefine.validateResolvedType(subRetTypeName, subRetTypeDef);
+					}
+				}
+
+				bodies.bind(funcDef.definition);
+				foreach (var node in funcDef.constructorSetup) bodies.bindNode(node);
+			}
+		}
+
+		if (this.genericCopyActions != null)
+		{
+			foreach (var copyAction in this.genericCopyActions)
+			{
+				this.validateGenericCopyAction(copyAction, typeName);
+			}
+		}
+
+		if (this.genericTakeActions != null)
+		{
+			foreach (var takeAction in this.genericTakeActions)
+			{
+				this.validateGenericTakeAction(takeAction, typeName);
+			}
 		}
 	}
 

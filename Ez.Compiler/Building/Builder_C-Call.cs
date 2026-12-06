@@ -83,16 +83,15 @@ public partial class Builder_C
 			}
 		}
 
-		// Some body expressions still bind on demand. These bindings are local to emission.
-		var names = new TypeName[arguments.Length];
-		var definitions = new TypeDefine[arguments.Length];
-		for (int i = 0; i < arguments.Length; ++i)
-		{
-			var argument = this.getBoundTypeName(arguments[i].typeName!);
-			names[i] = argument;
-			definitions[i] = argument.getTypeDefine()!;
-		}
-		return new UsedGenerics(names, definitions);
+		throw new Compiler.Error($"Missing prepared generic specialization for {typeName.token.toError()}");
+	}
+
+	private TypeName getCalleeType(TypeName type, TypeName? context)
+	{
+		var owner = context?.getTypeDefine();
+		if (owner != null && type.dependsOn(owner) && this.getEmissionBindings(context) is UsedGenerics bindings)
+			type = bindings.getBoundType(owner, type);
+		return this.getBoundTypeName(type);
 	}
 
 	// ---
@@ -124,7 +123,7 @@ public partial class Builder_C
 
 				var argument = call.arguments[i];
 				var parameter = funcDef.parameters[i];
-				var paramTypeName = parameter.getTypeName()?.substituteGenerics(callGenericContext) is TypeName unboundParamTypeName ? this.getBoundTypeName(unboundParamTypeName) : null;
+				var paramTypeName = parameter.getTypeName() is TypeName parameterType ? this.getCalleeType(parameterType, callGenericContext) : null;
 
 				if (paramTypeName!.define == Compiler.cType_Void && !paramTypeName.hasPointerMarks())
 				{

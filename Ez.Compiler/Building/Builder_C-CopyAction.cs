@@ -28,19 +28,7 @@ public partial class Builder_C
 			var copyFunc = actualTypeDef.copyFuncDefine;
 			if (actualTypeDef.isGeneric() && resolvedTypeName.genericArgs != null)
 			{
-				var calleeGenerics = resolvedTypeName.usedGenerics;
-				if (calleeGenerics == null)
-				{
-					var calleeTypeNames = new TypeName[resolvedTypeName.genericArgs.Length];
-					var calleeTypeDefs = new TypeDefine[resolvedTypeName.genericArgs.Length];
-					for (int i = 0; i < resolvedTypeName.genericArgs.Length; ++i)
-					{
-						var argName = this.getBoundTypeName(resolvedTypeName.genericArgs[i].typeName!);
-						calleeTypeNames[i] = argName;
-						calleeTypeDefs[i] = argName.getTypeDefine()!;
-					}
-					calleeGenerics = new UsedGenerics(calleeTypeNames, calleeTypeDefs);
-				}
+				var calleeGenerics = this.getEmissionBindings(resolvedTypeName);
 
 				var prevTypeDef = this.activeGenericTypeDefine;
 				var prevGenerics = this.activeGenerics;

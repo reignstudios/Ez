@@ -89,7 +89,7 @@ public partial class Builder_C
 			for (var i = 0; i < function.parameters.Length; ++i)
 			{
 				var parameter = function.parameters[i];
-				var type = this.getBoundTypeName(parameter.getTypeName()?.substituteGenerics(genericContext)!);
+				var type = this.getCalleeType(parameter.getTypeName()!, genericContext);
 				var indirect = parameter.isIndirectRef(type);
 				var context = indirect ? DefineContext.Parameter : DefineContext.Member;
 				var extraPointer = indirect && type.getTypeDefine()?.isPointer(context) != true;

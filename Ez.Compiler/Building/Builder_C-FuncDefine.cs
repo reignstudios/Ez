@@ -14,9 +14,6 @@ public partial class Builder_C
 		if (funcDef.keyToken.kind == Token.Kind.IterKeyword) return;
 		// Skip if function is extern.
 		if (funcDef.hasAttribute<ExternAttribute>()) return;
-		var outputTimer = this.isHeader ? null : System.Diagnostics.Stopwatch.StartNew(); // TEMP: OUTPUTTIMER
-		var validationTicks = TypeDefine.outputValidationTicks; // TEMP: OUTPUTTIMER
-		var validationCount = TypeDefine.outputValidationCount; // TEMP: OUTPUTTIMER
 		var initOwner = funcDef.keyToken.kind == Token.Kind.InitKeyword && !funcDef.isAlias ? funcDef.ownDefine as TypeDefine : null;
 		if (initOwner?.isMemory() == true && initOwner != Compiler.ezType_Memory) initOwner = null;
 		if (initOwner != null && funcDef.definition is CodeScope initBody)
@@ -120,12 +117,6 @@ public partial class Builder_C
 			}
 			else this.writeDefinition(writer, funcDef.definition, funcDef, DefineContext.Function, tabCount);
 		}
-		// TEMP: OUTPUTTIMER — report slow definitions without flooding the build log.
-		if (outputTimer != null && outputTimer.Elapsed.TotalMilliseconds >= 10)
-		{
-			var validationMs = System.Diagnostics.Stopwatch.GetElapsedTime(validationTicks, TypeDefine.outputValidationTicks).TotalMilliseconds;
-			System.Console.WriteLine(System.FormattableString.Invariant($"- C output [{funcDef.ownModule?.textPath()}] {funcDef.ownDefine?.nameToken.toText()}.{(funcDef.keyToken.kind == Token.Kind.InitKeyword ? "init " : "")}{funcDef.nameToken.toText()}: {outputTimer.Elapsed.TotalMilliseconds:F2} ms ({validationMs:F2} ms in {TypeDefine.outputValidationCount - validationCount} generic validations)"));
-		} // TEMP: OUTPUTTIMER
 	}
 
 	// ---

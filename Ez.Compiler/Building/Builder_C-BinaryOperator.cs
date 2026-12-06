@@ -127,7 +127,7 @@ public partial class Builder_C
 		// Func argument (operator NodeB).
 		var argument = oper.nodeB;
 		var parameter = oper.funcDefine.parameters[0];
-		var paramTypeName = parameter.getTypeName()?.substituteGenerics(receiverType) is TypeName unboundParamTypeName ? this.getBoundTypeName(unboundParamTypeName) : null;
+		var paramTypeName = parameter.getTypeName() is TypeName parameterType ? this.getCalleeType(parameterType, receiverType) : null;
 		var paramTypeDef = paramTypeName?.getTypeDefine();
 		var paramContext = parameter.isIndirectRef(paramTypeName) ? DefineContext.Parameter : DefineContext.Member;
 		var paramBracketDepth = parameter.getPointerDepth(paramContext, 0);
