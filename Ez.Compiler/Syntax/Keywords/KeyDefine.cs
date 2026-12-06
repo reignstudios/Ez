@@ -68,14 +68,14 @@ public abstract class NamedDefine : AttributedNode
 public class UsedGenerics
 {
 	public readonly Generic[] arguments;
-	private readonly System.Collections.Concurrent.ConcurrentDictionary<(TypeDefine owner, TypeName type), TypeName> boundTypes = new();
+	private readonly System.Collections.Concurrent.ConcurrentDictionary<(KeyDefine owner, TypeName type), TypeName> boundTypes = new();
 
-	internal TypeName bindType(TypeDefine owner, TypeName typeName)
+	internal TypeName bindType(KeyDefine owner, TypeName typeName)
 	{
 		return this.boundTypes.GetOrAdd((owner, typeName), key => key.type.substituteGenerics(key.owner, this));
 	}
 
-	internal TypeName getBoundType(TypeDefine owner, TypeName typeName)
+	internal TypeName getBoundType(KeyDefine owner, TypeName typeName)
 	{
 		if (this.boundTypes.TryGetValue((owner, typeName), out var bound)) return bound;
 		if (!typeName.dependsOn(owner)) return typeName;

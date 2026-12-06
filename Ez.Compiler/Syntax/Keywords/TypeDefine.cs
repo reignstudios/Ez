@@ -11,21 +11,20 @@ public class GenericDefine : TypeDefine
 
 	public GenericDefine(
 		Module? ownModule,
-		TypeDefine ownTypeDefine,
+		KeyDefine ownDefine,
 		CodeScope? ownScope,
 		TypeName name,
 		int index
 	) : base(
 		ownModule,
-		ownTypeDefine,
+		ownDefine,
 		ownScope,
 		Token.StructKeyword,
 		null,
 		name,
 		null,
 		null
-	)
-	{
+	) {
 		this.index = index;
 	}
 }
@@ -1580,6 +1579,8 @@ public class TypeDefine : KeyDefine
 					}
 				}
 
+				foreach (var specialization in funcDef.valueSpecializations)
+					if (specialization.owner == null) funcDef.prepareSpecialization(specialization, usedGen);
 				bodies.bind(funcDef.definition);
 				foreach (var node in funcDef.constructorSetup) bodies.bindNode(node);
 			}

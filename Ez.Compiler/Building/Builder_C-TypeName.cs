@@ -164,9 +164,10 @@ public partial class Builder_C
 
 	private TypeName getBoundTypeName(TypeName typeName)
 	{
-		if (this.activeGenerics == null ||
-			this.activeGenericTypeDefine == null) return typeName;
-
-		return this.activeGenerics.getBoundType(this.activeGenericTypeDefine, typeName);
+		if (this.activeGenerics != null && this.activeGenericTypeDefine != null)
+			typeName = this.activeGenerics.getBoundType(this.activeGenericTypeDefine, typeName);
+		if (this.activeValueFunction != null && this.activeFunctionBindings != null)
+			typeName = this.activeFunctionBindings.getBoundType(this.activeValueFunction, typeName);
+		return typeName;
 	}
 }

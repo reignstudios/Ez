@@ -212,6 +212,7 @@ Each entity type tracks the number of live slots separately from its backing arr
 
 ### `def`
 - **Model intent**: Compile-time constant values.
+- **Function type parameters**: A bare uppercase parameter declares a type slot, as in `func identity(T, value T) T`. Callers supply a concrete type explicitly, as in `identity(Int, 42)`. Type arguments select a specialization and are omitted from the runtime signature.
 - **Function and initializer parameters**: `func add(x Int, def y Int) Int` and `init(def value Int)` specialize on the literals supplied to their `def` slots. These parameters are read-only and are omitted from the generated runtime signature.
 - **Initializer**: A compile-time value: a literal, a parenthesized compile-time value, or a non-assignment operator expression whose operands are all compile-time values. Calls and binding references are excluded. Allowing references to other `def` constants is planned. An `@extern` declaration can omit the initializer.
 - **Allowed types**: `struct` (with `@numeric` attribute), `enum` values

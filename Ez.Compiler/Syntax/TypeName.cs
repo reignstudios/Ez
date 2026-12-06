@@ -193,7 +193,7 @@ public class TypeName : Name
 		return this.substituteGenerics(contextTypeName.getTypeDefine(), contextTypeName.usedGenerics, contextTypeName);
 	}
 
-	internal bool dependsOn(TypeDefine owner)
+	internal bool dependsOn(KeyDefine owner)
 	{
 		if (this.define is GenericDefine parameter && parameter.ownDefine == owner) return true;
 		if (this.genericArgs != null)
@@ -221,7 +221,7 @@ public class TypeName : Name
 		return null;
 	}
 
-	internal TypeName substituteGenerics(TypeDefine? owner, UsedGenerics? bindings, TypeName? contextTypeName = null)
+	internal TypeName substituteGenerics(KeyDefine? owner, UsedGenerics? bindings, TypeName? contextTypeName = null)
 	{
 		if (owner == null) return this;
 

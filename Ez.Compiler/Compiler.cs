@@ -17,10 +17,18 @@ public class Compiler
 		pendingSpecializations.Enqueue((owner, arguments));
 	}
 
+	internal static readonly Queue<(FuncDefine function, FuncDefine.ValueSpecialization arguments)> pendingFunctionSpecializations = new();
+
 	private static void validateSpecializations()
 	{
-		while (pendingSpecializations.TryDequeue(out var specialization))
-			specialization.owner.validateSpecialization(specialization.arguments);
+		while (pendingSpecializations.Count != 0 || pendingFunctionSpecializations.Count != 0)
+		{
+			while (pendingFunctionSpecializations.TryDequeue(out var function))
+				if (function.arguments.owner != null || function.function.ownDefine is not TypeDefine owner || !owner.isGeneric())
+					function.function.prepareSpecialization(function.arguments, function.arguments.owner);
+			while (pendingSpecializations.TryDequeue(out var specialization))
+				specialization.owner.validateSpecialization(specialization.arguments);
+		}
 	}
 	public static Package[] packages = new Package[0];
 	public static Package? mainPackage; // !

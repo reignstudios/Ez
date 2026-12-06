@@ -33,6 +33,17 @@ public class FuncDefine : KeyDefine
 	)
 	{
 		this.parameters = parameters;
+		if (parameters != null)
+		{
+			int index = 0;
+			foreach (var parameter in parameters)
+			{
+				if (!parameter.isSpecializationParameter) continue;
+				if (parameter.isTypeParameter)
+					parameter.typeParameter = new GenericDefine(ownModule, this, ownScope as CodeScope, new TypeName(parameter.nameToken, null, null), index);
+				++index;
+			}
+		}
 		this.returnDefine = returnDefine;
 		if (this.returnDefine != null)
 		{
@@ -291,8 +302,28 @@ public class FuncDefine : KeyDefine
 		codeDef.addNode(this.constructorReturn);
 	}
 
-	internal sealed record ValueSpecialization(UsedGenerics? owner, Generic[] values);
+	internal sealed record ValueSpecialization(UsedGenerics? owner, Generic[] values)
+	{
+		internal readonly UsedGenerics bindings = new(values);
+	}
+
+	internal void prepareSpecialization(ValueSpecialization specialization, UsedGenerics? enclosing)
+	{
+		var body = new SpecializationBody(this, specialization.bindings, enclosing);
+		if (this.parameters != null)
+			foreach (var parameter in this.parameters) body.bindNode(parameter);
+		body.bindNode(this.returnDefine);
+		body.bind(this.definition);
+		foreach (var node in this.constructorSetup) body.bindNode(node);
+	}
 	internal readonly System.Collections.Generic.List<ValueSpecialization> valueSpecializations = new();
+	private Scope? signatureScope(Scope? enclosing)
+	{
+		if (this.parameters != null)
+			foreach (var parameter in this.parameters)
+				if (parameter.isTypeParameter) return new CodeScope { owner = this };
+		return enclosing;
+	}
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
@@ -313,11 +344,11 @@ public class FuncDefine : KeyDefine
 		{
 			foreach (var param in this.parameters)
 			{
-				param.resolveStructure(ownModule, ownScope, null);
+				param.resolveStructure(ownModule, this.signatureScope(ownScope), null);
 			}
 		}
 
-		this.returnDefine?.resolveStructure(ownModule, ownScope, null);
+		this.returnDefine?.resolveStructure(ownModule, this.signatureScope(ownScope), null);
 
 		base.resolveStructure(ownModule, ownScope, null);
 	}
@@ -328,11 +359,11 @@ public class FuncDefine : KeyDefine
 		{
 			foreach (var param in this.parameters)
 			{
-				param.resolveStatements(ownModule, ownScope, null, caller);
+				param.resolveStatements(ownModule, this.signatureScope(ownScope), null, caller);
 			}
 		}
 
-		this.returnDefine?.resolveStatements(ownModule, ownScope, null, caller);
+		this.returnDefine?.resolveStatements(ownModule, this.signatureScope(ownScope), null, caller);
 
 		base.resolveStatements(ownModule, ownScope, null, caller);
 		if (this.isAlias && this.keyToken.kind == Token.Kind.InitKeyword &&
@@ -400,11 +431,22 @@ public class FuncDefine : KeyDefine
 			if (this.parameters.Length != call.arguments.Length) return false;
 
 			var genericContextTypeName = call.getGenericContextTypeName();
+			var slots = new System.Collections.Generic.List<Generic>();
+			for (int i = 0; i < this.parameters.Length; ++i)
+			{
+				var parameter = this.parameters[i];
+				if (!parameter.isSpecializationParameter) continue;
+				var argument = call.arguments[i];
+				if (parameter.isTypeParameter && !argument.isTypeName()) return false;
+				slots.Add(new Generic(argument) { typeName = parameter.isTypeParameter ? argument.getTypeName() : null });
+			}
+			var functionBindings = slots.Count == 0 ? null : new UsedGenerics(slots.ToArray());
 
 			for (int i = 0; i < this.parameters.Length; ++i)
 			{
 				var param = this.parameters[i];
-				var paramTypeName = param.getTypeName()?.substituteGenerics(genericContextTypeName);
+				if (param.isTypeParameter) continue;
+				var paramTypeName = param.getTypeName()?.substituteGenerics(genericContextTypeName)?.substituteGenerics(this, functionBindings);
 				var paramTypeDef = paramTypeName?.getTypeDefine()?.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
 				if (paramTypeDef == null) throw new Compiler.Error("Parameter TypeDefine is null.");
 

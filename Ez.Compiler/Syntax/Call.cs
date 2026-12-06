@@ -133,7 +133,14 @@ public class Call : Bracket
 				if (!parameter.isSpecializationParameter) continue;
 				
 				var argument = new Generic(this.arguments[i]);
-				if (argument.value == null) throw new Compiler.Error($"Expected a compile-time literal for `{parameter.nameToken.toText()}`: {this.openToken.toError()}");
+				if (parameter.isTypeParameter)
+				{
+					argument.typeName = this.arguments[i].getTypeName();
+					if (argument.typeName == null || argument.typeName.getTypeDefine() is GenericDefine ||
+						(argument.typeName.genericArgs != null && !argument.typeName.hasConcreteGenericArgs()))
+						throw new Compiler.Error($"Expected a concrete type for `{parameter.nameToken.toText()}`: {this.openToken.toError()}");
+				}
+				else if (argument.value == null) throw new Compiler.Error($"Expected a compile-time literal for `{parameter.nameToken.toText()}`: {this.openToken.toError()}");
 				
 				values.Add(argument);
 			}
@@ -156,10 +163,16 @@ public class Call : Bracket
 				if (this.valueSpecialization == null)
 				{
 					this.valueSpecialization = values.ToArray();
-					this.funcDefine.valueSpecializations.Add(new FuncDefine.ValueSpecialization(ownerBindings, this.valueSpecialization));
+					var specialization = new FuncDefine.ValueSpecialization(ownerBindings, this.valueSpecialization);
+					this.funcDefine.valueSpecializations.Add(specialization);
+					Compiler.pendingFunctionSpecializations.Enqueue((this.funcDefine, specialization));
 				}
 			}
 		}
+
+		var functionBindings = this.valueSpecialization == null ? null : new UsedGenerics(this.valueSpecialization);
+		if (functionBindings != null)
+			this.genericReturnTypeName = this.genericReturnTypeName?.substituteGenerics(this.funcDefine, functionBindings);
 
 		if (this.arguments != null && this.funcDefine.parameters != null)
 		{
@@ -167,7 +180,8 @@ public class Call : Bracket
 			for (int i = 0; i < count; ++i)
 			{
 				var param = this.funcDefine.parameters[i];
-				var paramTypeName = param.getTypeName()?.substituteGenerics(callGenericContext);
+				if (param.isTypeParameter) continue;
+				var paramTypeName = param.getTypeName()?.substituteGenerics(callGenericContext)?.substituteGenerics(this.funcDefine, functionBindings);
 				var paramTypeDef = paramTypeName?.getTypeDefine();
 				var arg = this.arguments[i];
 

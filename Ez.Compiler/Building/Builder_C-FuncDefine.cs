@@ -18,6 +18,7 @@ public partial class Builder_C
 		}
 		
 		var previous = this.activeFunctionValues;
+		var previousBindings = this.activeFunctionBindings;
 		var previousFunction = this.activeValueFunction;
 
 		this.activeValueFunction = funcDef;
@@ -27,6 +28,7 @@ public partial class Builder_C
 			if (specialization.owner != this.activeGenerics && specialization.owner != null) continue;
 			
 			this.activeFunctionValues = specialization.values;
+			this.activeFunctionBindings = specialization.bindings;
 			this.writeFunctionSpecialization(writer, funcDef, tabCount);
 			
 			writer.WriteLine();
@@ -34,10 +36,12 @@ public partial class Builder_C
 		}
 		
 		this.activeFunctionValues = previous;
+		this.activeFunctionBindings = previousBindings;
 		this.activeValueFunction = previousFunction;
 	}
 
 	private Generic[]? activeFunctionValues;
+	private UsedGenerics? activeFunctionBindings;
 	private FuncDefine? activeValueFunction;
 
 	private void writeValueSuffix(StreamWriter writer, Generic[]? values)
@@ -46,7 +50,8 @@ public partial class Builder_C
 		foreach (var argument in values)
 		{
 			writer.Write('_');
-			writer.Write(argument.value!.getSuffix());
+			if (argument.value != null) writer.Write(argument.value.getSuffix());
+			else this.writeMangledTypePath(writer, argument.typeName!);
 		}
 	}
 
@@ -179,7 +184,15 @@ public partial class Builder_C
 
 			for (int i = 0; i < funcDef.parameters.Length; ++i)
 			{
-				var paramTypeName = funcDef.parameters[i].getTypeName() is TypeName unboundParamTypeName ? this.getBoundTypeName(unboundParamTypeName) : null;
+				if (funcDef.parameters[i].isTypeParameter) continue;
+				var paramTypeName = funcDef.parameters[i].getTypeName();
+				if (paramTypeName?.dependsOn(funcDef) == true)
+				{
+					writer.Write("_generic");
+					this.writeToken(writer, paramTypeName.token);
+					continue;
+				}
+				if (paramTypeName != null) paramTypeName = this.getBoundTypeName(paramTypeName);
 				if (paramTypeName != null)
 				{
 					writer.Write("_");

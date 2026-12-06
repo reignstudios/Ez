@@ -118,6 +118,7 @@ public partial class Builder_C
 			if (funcDef.parameters.Length != call.arguments.Length) throw new Compiler.Error($"Call's arguments do not match Functions - {call.openToken.toError()}");
 
 			var wroteArgument = meNode != null || hasBaseReceiver;
+			var functionBindings = call.valueSpecialization == null ? null : new UsedGenerics(call.valueSpecialization);
 			for (int i = 0; i < call.arguments.Length; ++i)
 			{
 				if (funcDef.parameters[i].isSpecializationParameter) continue;
@@ -126,7 +127,8 @@ public partial class Builder_C
 
 				var argument = call.arguments[i];
 				var parameter = funcDef.parameters[i];
-				var paramTypeName = parameter.getTypeName() is TypeName parameterType ? this.getCalleeType(parameterType, callGenericContext) : null;
+				var parameterType = parameter.getTypeName()?.substituteGenerics(funcDef, functionBindings);
+				var paramTypeName = parameterType == null ? null : this.getCalleeType(parameterType, callGenericContext);
 
 				if (paramTypeName!.define == Compiler.cType_Void && !paramTypeName.hasPointerMarks())
 				{

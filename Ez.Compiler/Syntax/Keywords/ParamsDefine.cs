@@ -2,7 +2,11 @@
 
 public class ParamDefine : DataDefine
 {
-	internal bool isSpecializationParameter => this.keyToken.kind == Token.Kind.DefKeyword;
+	internal GenericDefine? typeParameter;
+	internal bool isTypeParameter => this.nameToken.kind == Token.Kind.UpperCaseWord && this.typeNode == null && !this.hasKeyToken();
+	internal bool isSpecializationParameter => this.isTypeParameter || this.keyToken.kind == Token.Kind.DefKeyword;
+	public override TypeName? getTypeName() => this.typeParameter?.name ?? base.getTypeName();
+	public override TypeDefine? getTypeDefine() => this.typeParameter ?? base.getTypeDefine();
 	public ParamDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,

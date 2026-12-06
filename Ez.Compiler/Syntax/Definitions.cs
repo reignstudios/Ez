@@ -393,7 +393,7 @@ public class CodeScope : Scope
 			{
 				if (parameter.nameToken.isText(nameToken))
 				{
-					return parameter;
+					return parameter.typeParameter ?? (NamedDefine)parameter;
 				}
 			}
 		}

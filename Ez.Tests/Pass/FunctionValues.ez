@@ -6,10 +6,28 @@ struct Box
 
 func add(x Int, def y Int) Int { return x + y }
 
+func identity(T, value T) T { return value }
+func mixed(T, def count Int, value T) T { return value }
+
+func example(T) Int
+{
+	var value T
+	return C.sizeof(T)
+}
+
+object Temporary<T>
+{
+	var me.data T
+}
+
 struct Offset<T>
 {
 	var me.data T
-	func me.get(def value Int) Int { return value }
+	func me.get(def value Int, U) Int
+	{
+		var temporary Temporary<U>
+		return value
+	}
 }
 
 func main()
@@ -19,5 +37,9 @@ func main()
 	if add(1, 2) != 3 { C.Lib.exit(2) }
 	if add(1, 3) != 4 { C.Lib.exit(3) }
 	var offset Offset<Int>
-	if offset.get(5) != 5 { C.Lib.exit(4) }
+	if offset.get(5, Int) != 5 { C.Lib.exit(4) }
+	if identity(Int, 6) != 6 { C.Lib.exit(5) }
+	if identity(Num, 2.5) != 2.5 { C.Lib.exit(6) }
+	if example(Int) != C.sizeof(Int) { C.Lib.exit(7) }
+	if mixed(Int, 2, 9) != 9 { C.Lib.exit(8) }
 }
