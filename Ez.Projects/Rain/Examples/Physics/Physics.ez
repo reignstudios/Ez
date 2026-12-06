@@ -56,7 +56,7 @@ entity PhysicsBox
 func main()
 {
 	if setup() != true { return }
-	run()
+	if camera != nil { run() }
 }
 
 func getTime() Num
@@ -206,7 +206,7 @@ func update(delta Time)
 
 func render()
 {
-	if camera == nil { return }
+	#if camera == nil { return }
 	
 	var step = RenderStep(context)
 	step.begin(pipe, true, true)
@@ -235,7 +235,8 @@ func render()
 
 func updateCamera(delta Time)
 {
-	if camera == nil { return }
+	#if camera == nil { return }
+	
 	#var time = getTime()
 	cameraTime += delta * 0.5
 	cameraHeight += delta * 1.5

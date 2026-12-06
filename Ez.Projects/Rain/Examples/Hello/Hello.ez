@@ -16,6 +16,7 @@ var triMesh MeshResource3D
 func main()
 {
 	if setup() != true { return }
+	if camera == nil { return }
 	run()
 }
 
@@ -40,13 +41,8 @@ func setup() Bool
 		return false
 	}
 	
-	camera = Camera3D(context, 0.35)
-	if camera == nil {
-		SDL.log("Camera setup failed")
-		return false
-	}
-	
 	# Static camera looking straight at the triangle.
+	camera = Camera3D(context, 0.35)
 	camera.place.position = Vec3D(0.0, 0.0, 3.0)
 	camera.lookAt(Vec3D.zero)
 	
@@ -67,7 +63,7 @@ func cleanup()
 func run()
 {
 	SDL.log("App begin.")
-	
+		
 	var isRunning Bool = true
 	for isRunning {
 		# Handle events.
@@ -96,8 +92,6 @@ func run()
 
 func render()
 {
-	if camera == nil { return }
-	
 	var step = RenderStep(context)
 	step.begin(pipe, true, true)
 	

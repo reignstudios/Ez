@@ -258,24 +258,34 @@ public class TakeAction : KeyAction
 		foreach (var call in resolvedCalls)
 			if (!visitedCalls.Contains(call) && call.funcDefine is FuncDefine callee) escapedFunctions.Add(callee);
 
-		// Start with no caller assumptions, so recursive calls cannot establish
-		// facts by relying on their own inferred entry conditions.
-		var incoming = new Dictionary<FuncDefine, HashSet<ValidityPath>>();
-		foreach (var flow in functionFlows.Values)
+		do
 		{
-			foreach (var (callee, facts) in flow.calls)
+			changed = false;
+			// Start with no caller assumptions, so recursive calls cannot establish
+			// facts by relying on their own inferred entry conditions.
+			var incoming = new Dictionary<FuncDefine, HashSet<ValidityPath>>();
+			foreach (var flow in functionFlows.Values)
 			{
-				if (incoming.TryGetValue(callee, out var previous)) previous.IntersectWith(facts);
-				else incoming.Add(callee, new HashSet<ValidityPath>(facts));
+				foreach (var (callee, facts) in flow.calls)
+				{
+					if (incoming.TryGetValue(callee, out var previous)) previous.IntersectWith(facts);
+					else incoming.Add(callee, new HashSet<ValidityPath>(facts));
+				}
 			}
-		}
-		foreach (var (function, flow) in functionFlows)
-		{
-			if (function.nameToken.toText() != "main" && function.keyToken.kind == Token.Kind.FuncKeyword &&
-				!function.hasAttribute<ExternAttribute>() && !escapedFunctions.Contains(function) &&
-				incoming.TryGetValue(function, out var facts)) flow.entry.UnionWith(facts);
-			validateFunctionInvalidation(function);
-		}
+			foreach (var (function, flow) in functionFlows)
+			{
+				if (function.nameToken.toText() != "main" && function.keyToken.kind == Token.Kind.FuncKeyword &&
+					!function.hasAttribute<ExternAttribute>() && !escapedFunctions.Contains(function) &&
+					incoming.TryGetValue(function, out var facts))
+					foreach (var fact in facts) changed |= flow.entry.Add(fact);
+			}
+			if (changed)
+			{
+				foreach (var flow in functionFlows.Values) flow.calls.Clear();
+				collectFunctionFlow();
+			}
+		} while (changed);
+		foreach (var function in functionFlows.Keys) validateFunctionInvalidation(function);
 	}
 
 	private static void collectFunctionFlow()
@@ -290,6 +300,19 @@ public class TakeAction : KeyAction
 			}
 		}
 		finally { collectingFlow = false; currentFlow = null; }
+	}
+
+	private static bool mayDropOwner(TypeDefine type)
+	{
+		if (type is not GenericDefine { ownDefine: TypeDefine owner } parameter ||
+			owner.usedGenerics == null || owner.usedGenerics.Length == 0) return true;
+		foreach (var specialization in owner.usedGenerics)
+		{
+			var argument = specialization.arguments[parameter.index].typeName?.getTypeDefine();
+			var actual = argument?.getTypeDefine() ?? argument;
+			if (actual == null || actual is GenericDefine || actual.isOwningModifierAllowed()) return true;
+		}
+		return false;
 	}
 
 	private static bool isGlobalFact(ValidityPath path) =>
@@ -322,7 +345,7 @@ public class TakeAction : KeyAction
 		if (funcDef.definition is not CodeScope codeScope) return;
 
 		var invalidated = new OwnershipState();
-		if (!collectingFlow && functionFlows.TryGetValue(funcDef, out var flow)) invalidated.valid.UnionWith(flow.entry);
+		if (functionFlows.TryGetValue(funcDef, out var flow)) invalidated.valid.UnionWith(flow.entry);
 		var frame = new ExitFrame(null, false);
 
 		if (funcDef.parameters != null)
@@ -537,7 +560,9 @@ public class TakeAction : KeyAction
 						if (!local.isCompilerGenerated && (actualType is GenericDefine || (actualType.isOwningModifierAllowed() && !actualType.hasAttribute<ExternAttribute>())))
 						{
 							frees.Add(local);
-							if (currentFlow != null) currentFlow.mayDestroy = true;
+							// Inline storage cannot itself be a weak target. Its destructor's
+							// effects still account for any owned members it destroys.
+							if (currentFlow != null && !actualType.isOwningInlineType() && mayDropOwner(actualType)) currentFlow.mayDestroy = true;
 							if (actualType.freeFuncDefine is FuncDefine destructor)
 							{
 								if (collectingFlow) analyzeCallEffect(destructor, new OwnershipState(state));

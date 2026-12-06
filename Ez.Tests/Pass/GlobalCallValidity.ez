@@ -9,12 +9,22 @@ var item Item? = nil
 func read() Int { return item.value }
 func unrelated() Int { return 3 }
 
+func run()
+{
+	var running = true
+	for running
+	{
+		if unrelated() != 3 { C.Lib.exit(2) }
+		if read() != 7 { C.Lib.exit(1) }
+		running = false
+	}
+}
+
 func main()
 {
 	item = Item()
 	if item != nil
 	{
-		if unrelated() != 3 { C.Lib.exit(2) }
-		if read() != 7 { C.Lib.exit(1) }
+		run()
 	}
 }
