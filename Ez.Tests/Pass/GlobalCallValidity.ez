@@ -32,12 +32,12 @@ func isSetup() Bool
 	return item != nil and other != nil
 }
 
-func ready() Bool { return isSetup() }
+func missingSetup() Bool { return !isSetup() }
 
 func main()
 {
 	setup()
-	if ready()
+	if !missingSetup()
 	{
 		run()
 	}

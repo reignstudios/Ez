@@ -312,7 +312,8 @@ public class TakeAction : KeyAction
 	private static void recordReturnFacts(Node result, OwnershipState state, bool hasCleanup,
 		bool outcome, ref HashSet<ValidityPath>? facts)
 	{
-		if (unwrapParentheses(result) is Literal literal &&
+		result = unwrapConditionNegation(result, ref outcome);
+		if (result is Literal literal &&
 			literal.token.kind == (outcome ? Token.Kind.FalseLiteral : Token.Kind.TrueLiteral)) return;
 		var exit = new OwnershipState(state);
 		if (hasCleanup) exit.valid.Clear();
@@ -321,6 +322,17 @@ public class TakeAction : KeyAction
 		exit.valid.RemoveWhere(path => path.parent != null || !isGlobalFact(path));
 		if (facts == null) facts = exit.valid;
 		else facts.IntersectWith(exit.valid);
+	}
+
+	private static Node unwrapConditionNegation(Node condition, ref bool outcome)
+	{
+		condition = unwrapParentheses(condition);
+		while (condition is UnaryOperator { token.kind: Token.Kind.ExclamationMark, funcDefine: null } negation)
+		{
+			outcome = !outcome;
+			condition = unwrapParentheses(negation.node);
+		}
+		return condition;
 	}
 
 	private static bool canRefineReturnCondition(Node condition)
@@ -814,6 +826,7 @@ public class TakeAction : KeyAction
 	private static void refineNilCondition(Node? condition, OwnershipState state, bool conditionIsTrue)
 	{
 		if (condition == null) return;
+		condition = unwrapConditionNegation(condition, ref conditionIsTrue);
 		refineCallCondition(condition, state, conditionIsTrue);
 		if (unwrapParentheses(condition) is not BinaryOperator comparison) return;
 		
