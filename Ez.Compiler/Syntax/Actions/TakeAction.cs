@@ -421,7 +421,7 @@ public class TakeAction : KeyAction
 				}
 				if (returnAction.result != null)
 				{
-					analyzeExpr(returnAction.result, invalidated);
+					analyzeOwningValue(returnAction.result, (returnAction.ownDefine as FuncDefine)?.returnDefine, invalidated);
 				}
 				returnAction.freeScopeExits.Clear();
 				returnAction.scopeExitFrees = frame.collect(invalidated, true, false, returnAction.freeScopeExits);
@@ -530,7 +530,7 @@ public class TakeAction : KeyAction
 			{
 				if (varDefine.assignment != null)
 				{
-					analyzeExpr(varDefine.assignment.node, invalidated);
+					analyzeOwningValue(varDefine.assignment.node, varDefine.isLocal() ? varDefine : null, invalidated);
 				}
 				
 				invalidated.Remove(varDefine);
@@ -642,8 +642,7 @@ public class TakeAction : KeyAction
 		CodeScope bodyScope,
 		OwnershipState invalidated,
 		ExitFrame parent,
-		bool canSkipBody, ForAction? iterator = null
-	)
+		bool canSkipBody, ForAction? iterator = null)
 	{
 		var entryState = new OwnershipState(invalidated);
 		var header = new OwnershipState(entryState);
@@ -663,6 +662,7 @@ public class TakeAction : KeyAction
 			if (nextHeader.IsSubsetOf(header)) break;
 			header.merge(nextHeader);
 		}
+		
 		refineNilCondition(condition, invalidated, false);
 
 		if (!canSkipBody)
@@ -676,6 +676,33 @@ public class TakeAction : KeyAction
 			invalidated.merge(breakState);
 		}
 		return true;
+	}
+
+	// An owning destination consumes the current value. The same flow checks as
+	// explicit take reject subsequent reads until the binding is assigned again.
+	private static void analyzeOwningValue(Node value, DataDefine? destination, OwnershipState state)
+	{
+		analyzeExpr(value, state);
+		
+		if (destination == null || destination.hasAttribute<UnsafeAttribute>()) return;
+		
+		var type = destination.getTypeName();
+		if (type == null || type.isWeak() || type.hasPointerMarks()) return;
+		
+		var typeDefine = type.getTypeDefine();
+		if ((typeDefine?.getTypeDefine() ?? typeDefine)?.isOwningModifierAllowed() != true) return;
+		
+		var kind = destination.getEffectiveKeyKind();
+		if (kind is not (Token.Kind.VarKeyword or Token.Kind.OutKeyword or Token.Kind.InKeyword)) return;
+		
+		if (unwrapParentheses(value) is not Name source || source is TypeName || !isTakeTrackedBinding(source.define, out var binding)) return;
+		
+		if (binding == destination) return;
+
+		checkTupleFields(binding, state);
+		
+		state.Add(binding);
+		state.valid.RemoveWhere(path => path.includes(new ValidityPath(null, binding)));
 	}
 
 	private static void analyzeExpr(Node expr, OwnershipState invalidated)
@@ -764,8 +791,9 @@ public class TakeAction : KeyAction
 				}
 				if (binOp.token.kind == Token.Kind.EqualOperator)
 				{
-					analyzeExpr(binOp.nodeB, invalidated);
 					var lhs = unwrapParentheses(binOp.nodeA);
+					var destination = (lhs as Name)?.define as VarDefine;
+					analyzeOwningValue(binOp.nodeB, destination?.isLocal() == true ? destination : null, invalidated);
 					if (lhs is Name { define: VarDefine local } && tracksAssignment(local))
 					{
 						invalidated.write(local);
@@ -853,7 +881,7 @@ public class TakeAction : KeyAction
 					isTakeTrackedBinding(name.define, out var readTrackedDef) &&
 					invalidated.Contains(readTrackedDef))
 				{
-					throw new Compiler.Error($"Cannot use `{name.token.toText()}` after ownership was transferred with `take`: {name.token.toError()}");
+					throw new Compiler.Error($"Cannot use `{name.token.toText()}` after ownership was transferred or freed: {name.token.toError()}");
 				}
 				break;
 		}

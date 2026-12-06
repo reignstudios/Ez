@@ -21,6 +21,13 @@ object Temporary<T>
 	init(value T) { me.data = value }
 }
 
+func moveLocal() out Temporary<Int>
+{
+	out source = Temporary<Int>(1)
+	out destination = source
+	return destination
+}
+
 func conditionalCleanup(condition Bool)
 {
 	var temporary Temporary<Int>? = nil
@@ -39,6 +46,8 @@ struct Offset<T>
 
 func main()
 {
+	var moved = moveLocal()
+	if moved.data != 1 { C.Lib.exit(9) }
 	var raw Int @unsafe
 	if false { C.Lib.exit(raw) }
 	conditionalCleanup(false)

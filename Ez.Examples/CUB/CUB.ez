@@ -17,18 +17,18 @@ object Node
 
 func merge(in lower Node?, in upper Node?) out Node?
 {
-	if lower == nil { return take upper }
-	if upper == nil { return take lower }
+	if lower == nil { return upper }
+	if upper == nil { return lower }
 	
 	if lower.y < upper.y
 	{
 		lower.right = merge(take lower.right, take upper)
-		return take lower
+		return lower
 	}
 	else
 	{
 		upper.left = merge(take lower, take upper.left)
-		return take upper
+		return upper
 	}
 }
 

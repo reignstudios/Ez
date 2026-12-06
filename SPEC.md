@@ -279,6 +279,7 @@ Each entity type tracks the number of live slots separately from its backing arr
 
 - **`take <target>`**:
 	- Transfers ownership out of `<target>` into another binding, call, or return.
+	- A direct `out` local or `in` parameter can transfer ownership implicitly into an owning local or owning return. The source cannot be read after the transfer unless reassigned. All paths must still satisfy the existing ownership rules at scope exit.
 	- Valid on `out` locals, `in` parameters, and optional (`?`) owning member fields (`var me.field T?`, or `out me.field T?` in a tuple).
 	- Invalidates `in`/`out` locals at compile time with zero runtime overhead, and nulls out (`nil`) optional member fields at runtime.
 
