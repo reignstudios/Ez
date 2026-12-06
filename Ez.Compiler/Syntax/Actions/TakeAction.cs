@@ -815,6 +815,25 @@ public class TakeAction : KeyAction
 		return true;
 	}
 
+	private static bool isReadOnlyCondition(Node expression)
+	{
+		switch (unwrapParentheses(expression))
+		{
+			case Name:
+			case Literal:
+				return true;
+			case DotOperator { implicitInitializer: null, nodeB: Name { define: VarDefine } } field:
+				return isReadOnlyCondition(field.nodeA);
+			case UnaryOperator { funcDefine: null, token.kind: Token.Kind.ExclamationMark } negation:
+				return isReadOnlyCondition(negation.node);
+			case BinaryOperator { funcDefine: null } comparison when comparison.token.kind is
+				Token.Kind.IsEqualOperator or Token.Kind.NotEqualOperator or Token.Kind.AndKeyword or Token.Kind.OrKeyword:
+				return isReadOnlyCondition(comparison.nodeA) && isReadOnlyCondition(comparison.nodeB);
+			default:
+				return false;
+		}
+	}
+
 	private static void refineCallCondition(Node condition, OwnershipState state, bool outcome)
 	{
 		if (unwrapParentheses(condition) is Call { funcDefine: FuncDefine callee } &&
@@ -834,7 +853,7 @@ public class TakeAction : KeyAction
 		if ((kind == Token.Kind.AndKeyword && conditionIsTrue) || (kind == Token.Kind.OrKeyword && !conditionIsTrue))
 		{
 			// The right operand may have invalidated facts established by the left.
-			if (isPureNilCondition(comparison.nodeB))
+			if (isReadOnlyCondition(comparison.nodeB))
 				refineNilCondition(comparison.nodeA, state, conditionIsTrue);
 			refineNilCondition(comparison.nodeB, state, conditionIsTrue);
 			return;
