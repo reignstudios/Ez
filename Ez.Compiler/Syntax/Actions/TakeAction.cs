@@ -201,6 +201,8 @@ public class TakeAction : KeyAction
 		public readonly HashSet<VarDefine> writes = new();
 		public bool mayDestroy;
 		public bool unknownWrites;
+		public readonly HashSet<ValidityPath> whenTrue = new(), whenFalse = new();
+		public HashSet<ValidityPath>? trueReturns, falseReturns;
 	}
 
 	private static readonly Dictionary<FuncDefine, FunctionFlow> functionFlows = new();
@@ -253,6 +255,25 @@ public class TakeAction : KeyAction
 			}
 		} while (changed);
 
+		// Infer guarantees without caller entry facts.
+		do
+		{
+			changed = false;
+			foreach (var flow in functionFlows.Values)
+			{
+				flow.calls.Clear();
+				flow.trueReturns = flow.falseReturns = null;
+			}
+			collectFunctionFlow();
+			foreach (var flow in functionFlows.Values)
+			{
+				if (flow.trueReturns != null)
+					foreach (var fact in flow.trueReturns) changed |= flow.whenTrue.Add(fact);
+				if (flow.falseReturns != null)
+					foreach (var fact in flow.falseReturns) changed |= flow.whenFalse.Add(fact);
+			}
+		} while (changed);
+
 		foreach (var flow in functionFlows.Values) flow.calls.Clear();
 		collectFunctionFlow();
 		foreach (var call in resolvedCalls)
@@ -286,6 +307,19 @@ public class TakeAction : KeyAction
 			}
 		} while (changed);
 		foreach (var function in functionFlows.Keys) validateFunctionInvalidation(function);
+	}
+
+	private static void recordReturnFacts(Node result, OwnershipState state, bool hasCleanup,
+		bool outcome, ref HashSet<ValidityPath>? facts)
+	{
+		if (unwrapParentheses(result) is Literal literal &&
+			literal.token.kind == (outcome ? Token.Kind.FalseLiteral : Token.Kind.TrueLiteral)) return;
+		var exit = new OwnershipState(state);
+		if (hasCleanup) exit.valid.Clear();
+		else refineCallCondition(result, exit, outcome);
+		exit.valid.RemoveWhere(path => path.parent != null || !isGlobalFact(path));
+		if (facts == null) facts = exit.valid;
+		else facts.IntersectWith(exit.valid);
 	}
 
 	private static void collectFunctionFlow()
@@ -596,6 +630,14 @@ public class TakeAction : KeyAction
 				}
 				returnAction.freeScopeExits.Clear();
 				returnAction.scopeExitFrees = frame.collect(invalidated, true, false, returnAction.freeScopeExits);
+				if (currentFlow != null && returnAction.result is Node result &&
+					result.getTypeDefine()?.getTypeDefine() is TypeDefine resultType &&
+					resultType == Compiler.ezType_Bool?.getTypeDefine())
+				{
+					bool hasCleanup = returnAction.scopeExitFrees.Length != 0 || returnAction.freeScopeExits.Count != 0;
+					recordReturnFacts(result, invalidated, hasCleanup, true, ref currentFlow.trueReturns);
+					recordReturnFacts(result, invalidated, hasCleanup, false, ref currentFlow.falseReturns);
+				}
 				return false;
 			}
 
@@ -740,15 +782,25 @@ public class TakeAction : KeyAction
 		return true;
 	}
 
-	private static void refineNilCondition(Node? condition, OwnershipState state, bool conditionIsTrue)
+	private static void refineCallCondition(Node condition, OwnershipState state, bool outcome)
 	{
-		if (condition == null || unwrapParentheses(condition) is not BinaryOperator comparison) return;
+		if (unwrapParentheses(condition) is Call { funcDefine: FuncDefine callee } &&
+			callee.ownDefine is not TypeDefine && !callee.hasAttribute<ExternAttribute>() &&
+			functionFlows.TryGetValue(callee, out var flow))
+			state.valid.UnionWith(outcome ? flow.whenTrue : flow.whenFalse);
+	}
+
+	private static void refineNilCondition(Node? condition, OwnershipState state, bool conditionIsTrue, bool refineCalls = true)
+	{
+		if (condition == null) return;
+		if (refineCalls) refineCallCondition(condition, state, conditionIsTrue);
+		if (unwrapParentheses(condition) is not BinaryOperator comparison) return;
 		
 		var kind = comparison.token.kind;
 		if ((kind == Token.Kind.AndKeyword && conditionIsTrue) || (kind == Token.Kind.OrKeyword && !conditionIsTrue))
 		{
-			refineNilCondition(comparison.nodeA, state, conditionIsTrue);
-			refineNilCondition(comparison.nodeB, state, conditionIsTrue);
+			refineNilCondition(comparison.nodeA, state, conditionIsTrue, false);
+			refineNilCondition(comparison.nodeB, state, conditionIsTrue, refineCalls);
 			return;
 		}
 		

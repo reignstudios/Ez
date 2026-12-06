@@ -5,8 +5,9 @@ object Item
 }
 
 var item Item? = nil
+var other Item? = nil
 
-func read() Int { return item.value }
+func read() Int { return item.value + other.value }
 func unrelated() Int { return 3 }
 
 func run()
@@ -15,16 +16,32 @@ func run()
 	for running
 	{
 		if unrelated() != 3 { C.Lib.exit(2) }
-		if read() != 7 { C.Lib.exit(1) }
+		if read() != 14 { C.Lib.exit(1) }
 		running = false
 	}
 }
 
-func main()
+func setup()
 {
 	item = Item()
-	if item != nil
+	other = Item()
+}
+
+func isSetup() Bool
+{
+	if item == nil { return false }
+	if other == nil { return false }
+	return true
+}
+
+func ready() Bool { return isSetup() }
+
+func main()
+{
+	setup()
+	if ready()
 	{
 		run()
 	}
+	else { C.Lib.exit(3) }
 }
