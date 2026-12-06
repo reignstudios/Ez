@@ -32,7 +32,11 @@ public class TakeAction : KeyAction
 	{
 		validateOwnershipOperand(this.node, this.keyToken);
 		this.node.resolveStatements(ownModule, ownScope, null, caller);
+		this.resolveTarget(ownModule);
+	}
 
+	private void resolveTarget(Module? ownModule)
+	{
 		var target = unwrapParentheses(this.node);
 
 		if (target is Name targetName && targetName is not TypeName && !targetName.isMe &&
@@ -99,6 +103,24 @@ public class TakeAction : KeyAction
 		}
 
 		throw new Compiler.Error($"`take` requires an `out` local, an `in` parameter, or an optional (`?`) owning field or global: {this.keyToken.toError()}");
+	}
+
+	internal static TakeAction? tryImplicitTake(Node value, Module? module, KeyDefine? owner, CodeScope? scope, Token token)
+	{
+		var target = unwrapParentheses(value);
+		if (target is Name name && name is not TypeName &&
+			isTakeTrackedBinding(name.define, out _))
+			return new TakeAction(module, owner, scope, token, value);
+
+		if (target is not DotOperator { nodeB: Name { define: VarDefine field } } ||
+			!field.isMember() || field.hasAttribute<UnsafeAttribute>() ||
+			(!field.isVar() && !(field.isOut() && field.ownDefine is TypeDefine tuple && tuple.keyToken.kind == Token.Kind.TupleKeyword))) return null;
+
+		var type = target.getTypeName();
+		if (type == null || !type.hasQuestionMark() || type.isWeak() || type.hasPointerMarks()) return null;
+		var take = new TakeAction(module, owner, scope, token, value);
+		take.resolveTarget(module);
+		return take;
 	}
 
 	internal static void validateFieldType(TypeName resolvedTypeName, TypeDefine resolvedTypeDef, Token errorToken)

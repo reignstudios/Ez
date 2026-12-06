@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 
 public class Call : Bracket
 {
@@ -56,7 +56,7 @@ public class Call : Bracket
 			ownModule?.addUsedFuncDefine(this.funcDefine);
 		}
 		else if (!this.isImplicitInitializer) this.resolveOrdinaryCall(ownModule, ownScope);
-		this.validateCall(ownModule);
+		this.validateCall(ownModule, ownScope);
 		TakeAction.recordResolvedCall(this);
 	}
 
@@ -102,7 +102,7 @@ public class Call : Bracket
 
 	}
 
-	private void validateCall(Module? ownModule)
+	private void validateCall(Module? ownModule, Scope? ownScope)
 	{
 		if (this.funcDefine == null)
 		{
@@ -202,7 +202,13 @@ public class Call : Bracket
 					var isNil = source is Literal { token.kind: Token.Kind.NoneLiteral };
 					
 					if (source is not (CopyAction or TakeAction) && !producesOwnership && !isNil)
-						throw new Compiler.Error($"An `in` argument requires `copy`, `take`, or a fresh owned value: {this.openToken.toError()}");
+					{
+						var scope = ownScope as CodeScope;
+						var move = TakeAction.tryImplicitTake(arg, ownModule, scope?.owner as KeyDefine, scope, this.openToken);
+						if (move == null)
+							throw new Compiler.Error($"An `in` argument requires `copy`, `take`, or a fresh owned value: {this.openToken.toError()}");
+						this.arguments[i] = arg = move;
+					}
 				}
 
 				var isNilArg =

@@ -328,6 +328,21 @@ public class BinaryOperator : Operator
 				{
 					CopyAction.validateOwningTarget(this.nodeB, targetData.getEffectiveKeyKind());
 
+					// TODO: Make divide up this giant if condition logic!
+					if (this.token.line >= 0 && !targetData.hasAttribute<UnsafeAttribute>() &&
+						this.nodeA.getTypeName() is TypeName owningType && !owningType.isWeak() && !owningType.hasPointerMarks() &&
+						owningType.getTypeDefine() is TypeDefine ownerType && (
+							ownerType.getTypeDefine() ?? ownerType).isOwningModifierAllowed() &&
+							targetData.getEffectiveKeyKind() is Token.Kind.VarKeyword or Token.Kind.OutKeyword or Token.Kind.InKeyword && (
+								TakeAction.unwrapParentheses(this.nodeB) is DotOperator ||
+								this.nodeA is DotOperator
+							) &&
+							TakeAction.tryImplicitTake(this.nodeB, ownModule, (ownScope as CodeScope)?.owner as KeyDefine, ownScope as CodeScope, this.token) is TakeAction move
+						)
+					{
+						this.nodeB = move;
+					}
+
 					if (targetData is VarDefine targetVar)
 					{
 						if (targetVar.isDef())

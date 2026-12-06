@@ -22,19 +22,19 @@ func merge(in lower Node?, in upper Node?) out Node?
 	
 	if lower.y < upper.y
 	{
-		lower.right = merge(take lower.right, take upper)
+		lower.right = merge(lower.right, upper)
 		return lower
 	}
 	else
 	{
-		upper.left = merge(take lower, take upper.left)
+		upper.left = merge(lower, upper.left)
 		return upper
 	}
 }
 
 func merge(in lower Node?, in equal Node?, in upper Node?) out Node?
 {
-	return merge(merge(take lower, take equal), take upper)
+	return merge(merge(lower, equal), upper)
 }
 
 # ---
@@ -53,17 +53,17 @@ tuple SplitPair
 		}
 		else node.x < value
 		{
-			var p = SplitPair(take node.right, value)
-			node.right = take p.lower
-			me.lower = take node
-			me.upper = take p.upper
+			var p = SplitPair(node.right, value)
+			node.right = p.lower
+			me.lower = node
+			me.upper = p.upper
 		}
 		else
 		{
-			var p = SplitPair(take node.left, value)
-			node.left = take p.upper
-			me.lower = take p.lower
-			me.upper = take node
+			var p = SplitPair(node.left, value)
+			node.left = p.upper
+			me.lower = p.lower
+			me.upper = node
 		}
 	}
 }
@@ -76,11 +76,11 @@ tuple SplitTrio
 	
 	init(in node Node?, value Int)
 	{
-		var p1 = SplitPair(take node, value)
-		var p2 = SplitPair(take p1.upper, value + 1)
-		me.lower = take p1.lower
-		me.equal = take p2.lower
-		me.upper = take p2.upper
+		var p1 = SplitPair(node, value)
+		var p2 = SplitPair(p1.upper, value + 1)
+		me.lower = p1.lower
+		me.equal = p2.lower
+		me.upper = p2.upper
 	}
 }
 
@@ -96,23 +96,23 @@ object Tree
 	
 	func me.hasValue(x Int) Bool
 	{
-		var s = SplitTrio(take me.root, x)
+		var s = SplitTrio(me.root, x)
 		var found Bool = s.equal != nil
-		me.root = merge(take s.lower, take s.equal, take s.upper)
+		me.root = merge(s.lower, s.equal, s.upper)
 		return found
 	}
 
 	func me.insert(x Int)
 	{
-		var s = SplitTrio(take me.root, x)
+		var s = SplitTrio(me.root, x)
 		if s.equal == nil { s.equal = Node(x) }
-		me.root = merge(take s.lower, take s.equal, take s.upper)
+		me.root = merge(s.lower, s.equal, s.upper)
 	}
 
 	func me.erase(x Int)
 	{
-		var s = SplitTrio(take me.root, x)
-		me.root = merge(take s.lower, take s.upper)
+		var s = SplitTrio(me.root, x)
+		me.root = merge(s.lower, s.upper)
 		free s.equal # Required to free `equal` here.
 	}
 }
