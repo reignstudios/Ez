@@ -41,9 +41,6 @@ func missingSetup() Bool { return !isSetup() }
 func main()
 {
 	setup()
-	if !missingSetup()
-	{
-		run()
-	}
-	else { C.Lib.exit(3) }
+	if !missingSetup() != true { C.Lib.exit(3) return }
+	run()
 }

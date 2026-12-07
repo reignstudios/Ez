@@ -15,9 +15,10 @@ var triMesh MeshResource3D
 
 func main()
 {
-	if setup() != true { return }
-	if camera == nil { return }
+	if !setup() { return }
+	if !isSetup() { return }
 	run()
+	cleanup()
 }
 
 func setup() Bool
@@ -58,37 +59,36 @@ func cleanup()
 	SDL.log("App clean.")
 }
 
+func isSetup() Bool {
+	#if !camera { return false } # <--------------- BUG: Should work (like above)!
+	if camera == nil { return false }
+	return true
+}
+
 # ---
 
 func run()
 {
 	SDL.log("App begin.")
-		
-	var isRunning Bool = true
-	for isRunning {
+	
+	for {
 		# Handle events.
 		var event SDL.Event
 		for SDL.pollEvent(event) {
-			if event.type == SDL.EventType.quit { isRunning = false }
+			if event.type == SDL.EventType.quit { return }
 			else event.type == SDL.EventType.key_down {
 				# Handle keyboard input.
-				if event.key.scancode == SDL.scancode_escape { isRunning = false }
+				if event.key.scancode == SDL.scancode_escape { return }
 				else event.key.scancode == SDL.scancode_space { SDL.log("Hello, World!") }
 			}
 		}
-		
-		# Handle quit.
-		if isRunning != true { break }
 		
 		# Draw the screen.
 		render()
 	}
 	
 	SDL.log("App quit.")
-	cleanup()
 }
-
-# ---
 
 func render()
 {

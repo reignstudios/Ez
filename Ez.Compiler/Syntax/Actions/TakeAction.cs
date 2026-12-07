@@ -312,33 +312,52 @@ public class TakeAction : KeyAction
 	private static void recordReturnFacts(Node result, OwnershipState state, bool hasCleanup,
 		bool outcome, ref HashSet<ValidityPath>? facts)
 	{
-		result = unwrapConditionNegation(result, ref outcome);
-		if (result is Literal literal &&
-			literal.token.kind == (outcome ? Token.Kind.FalseLiteral : Token.Kind.TrueLiteral)) return;
+		result = unwrapBooleanCondition(result, ref outcome);
+		if (result is Literal literal && literal.token.kind == (outcome ? Token.Kind.FalseLiteral : Token.Kind.TrueLiteral)) return;
+		
 		var exit = new OwnershipState(state);
 		if (hasCleanup) exit.valid.Clear();
 		else if (canRefineReturnCondition(result))
 			refineNilCondition(result, exit, outcome);
+		
 		exit.valid.RemoveWhere(path => path.parent != null || !isGlobalFact(path));
+		
 		if (facts == null) facts = exit.valid;
 		else facts.IntersectWith(exit.valid);
 	}
 
-	private static Node unwrapConditionNegation(Node condition, ref bool outcome)
+	private static Node unwrapBooleanCondition(Node condition, ref bool outcome)
 	{
-		condition = unwrapParentheses(condition);
-		while (condition is UnaryOperator { token.kind: Token.Kind.ExclamationMark, funcDefine: null } negation)
+		while (true)
 		{
-			outcome = !outcome;
-			condition = unwrapParentheses(negation.node);
+			condition = unwrapParentheses(condition);
+			if (condition is UnaryOperator { token.kind: Token.Kind.ExclamationMark, funcDefine: null } negation)
+			{
+				outcome = !outcome;
+				condition = negation.node;
+				continue;
+			}
+			
+			if (condition is not BinaryOperator { funcDefine: null } comparison ||
+				comparison.token.kind is not (Token.Kind.IsEqualOperator or Token.Kind.NotEqualOperator)) return condition;
+			
+			var left = unwrapParentheses(comparison.nodeA);
+			var right = unwrapParentheses(comparison.nodeB);
+			if (left is Literal { token.kind: Token.Kind.TrueLiteral or Token.Kind.FalseLiteral }) (left, right) = (right, left);
+			if (right is not Literal { token.kind: Token.Kind.TrueLiteral or Token.Kind.FalseLiteral } literal) return condition;
+			
+			if ((literal.token.kind == Token.Kind.TrueLiteral) != (comparison.token.kind == Token.Kind.IsEqualOperator))
+				outcome = !outcome;
+			
+			condition = left;
 		}
-		return condition;
 	}
 
 	private static bool canRefineReturnCondition(Node condition)
 	{
 		if (unwrapParentheses(condition) is not BinaryOperator comparison) return true;
 		if (comparison.token.kind is not (Token.Kind.AndKeyword or Token.Kind.OrKeyword)) return true;
+
 		return isPureNilCondition(comparison);
 	}
 
@@ -346,12 +365,16 @@ public class TakeAction : KeyAction
 	{
 		if (unwrapParentheses(condition) is not BinaryOperator comparison || comparison.funcDefine != null)
 			return false;
+		
 		if (comparison.token.kind is Token.Kind.AndKeyword or Token.Kind.OrKeyword)
 			return isPureNilCondition(comparison.nodeA) && isPureNilCondition(comparison.nodeB);
+		
 		if (comparison.token.kind is not (Token.Kind.IsEqualOperator or Token.Kind.NotEqualOperator)) return false;
+		
 		var left = unwrapParentheses(comparison.nodeA);
 		var right = unwrapParentheses(comparison.nodeB);
-		return (left is Name && right is Literal { token.kind: Token.Kind.NoneLiteral }) ||
+		return
+			(left is Name && right is Literal { token.kind: Token.Kind.NoneLiteral }) ||
 			(right is Name && left is Literal { token.kind: Token.Kind.NoneLiteral });
 	}
 
@@ -370,22 +393,34 @@ public class TakeAction : KeyAction
 	}
 
 	private static bool isGlobalFact(ValidityPath path) =>
-		path.parent == null && path.binding is VarDefine variable && variable.isGlobal();
+		(path.parent == null) &&
+		path.binding is VarDefine variable &&
+		variable.isGlobal();
 
 	private static void analyzeCallEffect(FuncDefine? callee, OwnershipState state, Call? call = null)
 	{
 		if (collectingFlow && currentFlow != null && callee != null)
 		{
 			if (call != null) visitedCalls.Add(call);
+			
 			var facts = new HashSet<ValidityPath>(state.valid);
 			facts.RemoveWhere(path => !isGlobalFact(path));
+			
 			if (currentFlow.calls.TryGetValue(callee, out var previous)) previous.IntersectWith(facts);
 			else currentFlow.calls.Add(callee, facts);
 		}
+		
 		if (callee != null && functionFlows.TryGetValue(callee, out var effects))
 		{
-			state.valid.RemoveWhere(path => isGlobalFact(path) && path.binding is VarDefine global &&
-				(effects.unknownWrites || effects.writes.Contains(global) || effects.mayDestroy && global.getTypeName()?.isWeak() == true));
+			state.valid.RemoveWhere(path =>
+				isGlobalFact(path) &&
+				path.binding is VarDefine global && (
+					effects.unknownWrites ||
+					effects.writes.Contains(global) ||
+					effects.mayDestroy &&
+					global.getTypeName()?.isWeak() == true
+				)
+			);
 		}
 		else if (callee?.hasAttribute<ExternAttribute>() != true)
 		{
@@ -400,8 +435,8 @@ public class TakeAction : KeyAction
 
 		var invalidated = new OwnershipState();
 		if (functionFlows.TryGetValue(funcDef, out var flow)) invalidated.valid.UnionWith(flow.entry);
-		var frame = new ExitFrame(null, false);
 
+		var frame = new ExitFrame(null, false);
 		if (funcDef.parameters != null)
 		{
 			foreach (var param in funcDef.parameters)
@@ -422,6 +457,7 @@ public class TakeAction : KeyAction
 		public void declare(VarDefine local)
 		{
 			if (!tracksAssignment(local)) return;
+
 			unset.Add(local);
 			assigned.Remove(local);
 		}
@@ -490,12 +526,26 @@ public class TakeAction : KeyAction
 
 	private static bool tracksAssignment(VarDefine local)
 	{
-		if (local.hasAttribute<UnsafeAttribute>() || !local.isLocal() || local.isCompilerGenerated || local.isIteratorBinding || local.meToken != null || local.assignment != null) return false;
+		if (local.hasAttribute<UnsafeAttribute>() ||
+			!local.isLocal() ||
+			local.isCompilerGenerated ||
+			local.isIteratorBinding ||
+			local.meToken != null ||
+			local.assignment != null)
+			return false;
+
 		// Inline aggregates can be initialized member by member.
 		var type = local.getTypeDefine();
 		type = type?.getTypeDefine() ?? type;
-		return local.getTypeName()?.hasPointerMarks() == true || type?.isNumeric == true ||
-			type?.keyToken.kind is not (Token.Kind.StructKeyword or Token.Kind.UnionKeyword or Token.Kind.PieceKeyword or Token.Kind.TupleKeyword);
+		return
+			local.getTypeName()?.hasPointerMarks() == true ||
+			type?.isNumeric == true ||
+			type?.keyToken.kind is not (
+				Token.Kind.StructKeyword or
+				Token.Kind.UnionKeyword or
+				Token.Kind.PieceKeyword or
+				Token.Kind.TupleKeyword
+			);
 	}
 
 	private static TypeDefine? tupleType(DataDefine binding)
@@ -558,16 +608,22 @@ public class TakeAction : KeyAction
 	private sealed class ExitFrame(ExitFrame? outerFrame, bool isLoop, FreeScope? freeScope = null, ForAction? iterator = null)
 	{
 		private readonly ExitFrame? parent = outerFrame;
-		private readonly bool loop = isLoop;
+		private readonly FreeScope? freeScopeNode = freeScope;
 		public readonly List<DataDefine> bindings = new();
-		public ForAction? breakTarget() => loop ? iterator : parent?.breakTarget();
+		private readonly bool loop = isLoop;
+
+		public ForAction? breakTarget() =>
+			loop ? iterator : parent?.breakTarget();
 
 		public void leaveLoopBindings(OwnershipState state)
 		{
 			for (ExitFrame? frame = this; frame != null; frame = frame.parent)
 			{
 				foreach (var binding in frame.bindings)
+				{
 					if (binding is VarDefine local) state.leave(local);
+				}
+
 				if (frame.loop) break;
 			}
 		}
@@ -585,13 +641,16 @@ public class TakeAction : KeyAction
 					{
 						if (state.mayBeAssigned(variable))
 							throw new Compiler.Error($"Local `{variable.nameToken.toText()}` must be assigned on all paths to this scope exit: {variable.nameToken.toError()}");
+						
 						if (!collectingFlow && !variable.reportedUnset)
 						{
 							System.Console.WriteLine($"WARNING: Unset variable `{variable.nameToken.toText()}`: {variable.nameToken.toError()}");
 							variable.reportedUnset = true;
 						}
+
 						continue;
 					}
+
 					if (binding is VarDefine { isCompilerGenerated: false } && binding.isVar())
 					{
 						checkTupleFields(binding, state);
@@ -599,9 +658,7 @@ public class TakeAction : KeyAction
 
 					if (isTakeTrackedBinding(binding, out _) && !state.isHandled(binding) &&
 						(binding is not VarDefine unsetLocal || state.mayBeAssigned(unsetLocal)))
-					{
 						throw new Compiler.Error($"Unhandled `{binding.keyToken.toText()}` binding `{binding.nameToken.toText()}` at scope exit; use `take` or `free`: {binding.nameToken.toError()}");
-					}
 					
 					if (binding is VarDefine local &&
 						local.isVar() && state.mayBeAssigned(local) &&
@@ -616,12 +673,20 @@ public class TakeAction : KeyAction
 							frees.Add(local);
 							// Inline storage cannot itself be a weak target. Its destructor's
 							// effects still account for any owned members it destroys.
-							if (currentFlow != null && !actualType.isOwningInlineType() && (actualType is not GenericDefine parameter || parameter.mayDropSpecializedOwner())) currentFlow.mayDestroy = true;
+							if (currentFlow != null &&
+								!actualType.isOwningInlineType() && (
+									actualType is not GenericDefine parameter ||
+									parameter.mayDropSpecializedOwner()
+								))
+								currentFlow.mayDestroy = true;
+							
 							if (actualType.freeFuncDefine is FuncDefine destructor)
 							{
 								if (collectingFlow) analyzeCallEffect(destructor, new OwnershipState(state));
 								local.ownModule?.addUsedFuncDefine(destructor);
-								if (destructor.ownModule != local.ownModule) destructor.isUsedByOtherModules = true;
+
+								if (destructor.ownModule != local.ownModule)
+									destructor.isUsedByOtherModules = true;
 							}
 						}
 					}
@@ -636,7 +701,6 @@ public class TakeAction : KeyAction
 			}
 			return frees.ToArray();
 		}
-		private readonly FreeScope? freeScopeNode = freeScope;
 	}
 
 	private static bool analyzeScope(CodeScope scope, OwnershipState invalidated, List<OwnershipState>? loopBreakStates, ExitFrame frame)
@@ -657,12 +721,15 @@ public class TakeAction : KeyAction
 					returnAction.scopeExitFrees = frame.collect(invalidated, true, false, returnAction.freeScopeExits);
 					continue;
 				}
+				
 				if (returnAction.result != null)
 				{
 					analyzeOwningValue(returnAction.result, (returnAction.ownDefine as FuncDefine)?.returnDefine, invalidated);
 				}
+				
 				returnAction.freeScopeExits.Clear();
 				returnAction.scopeExitFrees = frame.collect(invalidated, true, false, returnAction.freeScopeExits);
+				
 				if (currentFlow != null && returnAction.result is Node result &&
 					result.getTypeDefine()?.getTypeDefine() is TypeDefine resultType &&
 					resultType == Compiler.ezType_Bool?.getTypeDefine())
@@ -671,6 +738,7 @@ public class TakeAction : KeyAction
 					recordReturnFacts(result, invalidated, hasCleanup, true, ref currentFlow.trueReturns);
 					recordReturnFacts(result, invalidated, hasCleanup, false, ref currentFlow.falseReturns);
 				}
+				
 				return false;
 			}
 
@@ -679,12 +747,14 @@ public class TakeAction : KeyAction
 				breakAction.iteratorTarget = frame.breakTarget();
 				breakAction.freeScopeExits.Clear();
 				breakAction.scopeExitFrees = frame.collect(invalidated, true, true, breakAction.freeScopeExits);
+				
 				if (loopBreakStates != null)
 				{
 					var breakState = new OwnershipState(invalidated);
 					frame.leaveLoopBindings(breakState);
 					loopBreakStates.Add(breakState);
 				}
+				
 				return false;
 			}
 
@@ -758,6 +828,7 @@ public class TakeAction : KeyAction
 			{
 				if (forAction.iteratorCall != null && forAction.condition != null)
 					analyzeExpr(forAction.condition, invalidated);
+				
 				if (!analyzeLoop(forAction.iteratorCall == null ? forAction.condition : null, forAction.definition, invalidated, frame, forAction.condition != null, forAction.iteratorCall == null ? null : forAction))
 				{
 					return false;
@@ -822,13 +893,17 @@ public class TakeAction : KeyAction
 			case Name:
 			case Literal:
 				return true;
+			
 			case DotOperator { implicitInitializer: null, nodeB: Name { define: VarDefine } } field:
 				return isReadOnlyCondition(field.nodeA);
+			
 			case UnaryOperator { funcDefine: null, token.kind: Token.Kind.ExclamationMark } negation:
 				return isReadOnlyCondition(negation.node);
+			
 			case BinaryOperator { funcDefine: null } comparison when comparison.token.kind is
 				Token.Kind.IsEqualOperator or Token.Kind.NotEqualOperator or Token.Kind.AndKeyword or Token.Kind.OrKeyword:
 				return isReadOnlyCondition(comparison.nodeA) && isReadOnlyCondition(comparison.nodeB);
+			
 			default:
 				return false;
 		}
@@ -845,7 +920,7 @@ public class TakeAction : KeyAction
 	private static void refineNilCondition(Node? condition, OwnershipState state, bool conditionIsTrue)
 	{
 		if (condition == null) return;
-		condition = unwrapConditionNegation(condition, ref conditionIsTrue);
+		condition = unwrapBooleanCondition(condition, ref conditionIsTrue);
 		refineCallCondition(condition, state, conditionIsTrue);
 		if (unwrapParentheses(condition) is not BinaryOperator comparison) return;
 		
@@ -853,8 +928,7 @@ public class TakeAction : KeyAction
 		if ((kind == Token.Kind.AndKeyword && conditionIsTrue) || (kind == Token.Kind.OrKeyword && !conditionIsTrue))
 		{
 			// The right operand may have invalidated facts established by the left.
-			if (isReadOnlyCondition(comparison.nodeB))
-				refineNilCondition(comparison.nodeA, state, conditionIsTrue);
+			if (isReadOnlyCondition(comparison.nodeB)) refineNilCondition(comparison.nodeA, state, conditionIsTrue);
 			refineNilCondition(comparison.nodeB, state, conditionIsTrue);
 			return;
 		}
@@ -902,17 +976,20 @@ public class TakeAction : KeyAction
 		DotOperator { nodeB: Name { define: VarDefine global } } when global.isGlobal() => new(null, global),
 		DotOperator { nodeB: Name { define: DataDefine field } } dot when validityKey(dot.nodeA) is { } root =>
 			new(root, field),
-		_ => null
+			_ => null
 	};
 
 	private static void requireValid(Node node, OwnershipState state, Token token)
 	{
 		if (token.isGenerated()) return;
+		
 		for (var path = validityKey(node); path != null; path = path.parent)
 			if (path.binding?.hasAttribute<UnsafeAttribute>() == true) return;
+		
 		var type = node.getTypeName();
 		if (type == null || (!type.hasQuestionMark() && !type.isWeak())) return;
 		if (validityKey(node) is { } key && (state.valid.Contains(key) || (collectingFlow && isGlobalFact(key)))) return;
+		
 		throw new Compiler.Error($"Check this `{(type.isWeak() ? "weak" : "optional")}` reference against `nil` before dereferencing it: {token.toError()}");
 	}
 
