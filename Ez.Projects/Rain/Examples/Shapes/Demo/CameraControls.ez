@@ -86,31 +86,31 @@ func update(delta Time)
 	var damp Num = SDL.maxf(0.0, 1.0 - (2.0 * delta))
 	var accel Num = speed * delta
 	
-	hrz_vel = hrz_vel * damp
-	rot_vel = rot_vel * damp
-	dis_vel = dis_vel * damp
-	fov_vel = fov_vel * damp
+	hrz_vel *= damp
+	rot_vel *= damp
+	dis_vel *= damp
+	fov_vel *= damp
 	
-	if is_w_pressed { hrz_vel = hrz_vel + accel }
-	if is_s_pressed { hrz_vel = hrz_vel - accel }
-	if is_a_pressed { rot_vel = rot_vel + accel }
-	if is_d_pressed { rot_vel = rot_vel - accel }
+	if is_w_pressed { hrz_vel += accel }
+	if is_s_pressed { hrz_vel -= accel }
+	if is_a_pressed { rot_vel += accel }
+	if is_d_pressed { rot_vel -= accel }
 	
-	if is_r_pressed { dis_vel = dis_vel - accel }
-	if is_f_pressed { dis_vel = dis_vel + accel }
+	if is_f_pressed { dis_vel += accel }
+	if is_r_pressed { dis_vel -= accel }
 	
-	if is_q_pressed {
-		fov_vel = fov_vel - accel
-		fov_changed = true
-	}
 	if is_e_pressed {
-		fov_vel = fov_vel + accel
+		fov_vel += accel
+		fov_changed = true
+	}
+	if is_q_pressed {
+		fov_vel -= accel
 		fov_changed = true
 	}
 	
-	height = height + hrz_vel
-	rotation = rotation + rot_vel
-	distance = distance + dis_vel
+	height += hrz_vel
+	rotation += rot_vel
+	distance += dis_vel
 	distance = SDL.max(1.0, distance)
 	
 	#if fov_changed and camera != nil {
@@ -122,13 +122,10 @@ func update(delta Time)
 
 func renderStep(step RenderStep)
 {
-	if camera == nil { return }
-	
 	var pos_x = distance * SDL.cosf(rotation)
 	var pos_z = distance * SDL.sinf(rotation)
 	
 	camera.place.position = Vec3D(pos_x, height, pos_z)
 	camera.lookAt(Vec3D.zero)
-	if camera == nil { return }
 	camera.pushTo(step)
 }

@@ -68,8 +68,6 @@ func update(delta Time)
 
 func renderPass(step RenderStep, pass RenderPass)
 {
-	if camera == nil { return }
-	
 	# Draw particle entities to render frame.
 	all item ParticleID, place Place3D, scale Scale1D, mesh MeshInstance3D
 	{

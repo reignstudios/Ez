@@ -5,18 +5,15 @@ use Ez.Math
 # The world setup is the one from Box3D's Hello.ez: a static ground box and
 # a few dynamic cubes. Each body is drawn with Rain's cube MeshPreset3D.
 
-# --- Physics world ---
+# --- Physics world --- #
 
 var worldId B3.WorldId
 var groundId B3.BodyId
 
-def timeStep Num = 0.01666 # 1.0 / 60.0
-def subStepCount Int = 4
-
 def boxCount Int = 1024
 def boxSpacing Num = 3.0
 
-# --- Rendering ---
+# --- Rendering --- #
 
 var context Context
 var pipe RenderPipe
@@ -30,11 +27,12 @@ def camearZoomSpeed = 3.0
 var cubePreset MeshPreset3D
 var cubeMesh MeshResource3D
 
-var isRunning Bool = false
 var prevTime Num = 0.0
-var accumulator Num = 0.0
+var frameTime Num = 0.0
+def frameStep Num = 0.01666 # 1.0 / 60.0
+def subStepCount Int = 4
 
-# --- ECS bridge between Box3D bodies and Rain mesh instances ---
+# --- ECS bridge between Box3D bodies and Rain mesh instances --- #
 
 aspect PhysicsBody
 {
@@ -45,9 +43,9 @@ entity PhysicsBox
 {
 	var me.body PhysicsBody
 	
-	init(id B3.BodyId)
+	init(bodyID B3.BodyId)
 	{
-		me.body.id = id
+		me.body.id = bodyID
 	}
 }
 
@@ -55,8 +53,11 @@ entity PhysicsBox
 
 func main()
 {
-	if setup() != true { return }
-	if camera != nil { run() }
+	if !setup() { return }
+	if camera != nil {
+		runLoop()
+		cleanup()
+	}
 }
 
 func getTime() Num
@@ -87,13 +88,29 @@ func setup() Bool
 		return false
 	}
 	
-	camera = Camera3D(context, 0.35)
-	
+	setupEngine()
+	setupAssets()
+	setupCamera()
 	setupPhysics()
 	
-	isRunning = true
 	prevTime = getTime()
+	
 	return true
+}
+
+func setupEngine()
+{
+	# TODO: Move context & pipe setup here (when `error` works).
+}
+
+func setupAssets()
+{
+	# TODO: Move cube mesh setup here (when `error` works).
+}
+
+func setupCamera()
+{
+	camera = Camera3D(context, 0.35)
 }
 
 func setupPhysics()
@@ -112,9 +129,7 @@ func setupPhysics()
 	B3.createHullShape(groundId, groundShapeDef, groundBox.base)
 	
 	# Dynamic cubes, also matching the Hello.ez body/shape definitions.
-	var i Int = 0
-	for i < boxCount
-	{
+	for i = countTo(boxCount) {
 		var column = i % 3
 		var row = i / 3
 		var depth = C.Math.cosf(i * 0.5)
@@ -131,44 +146,49 @@ func setupPhysics()
 		B3.createHullShape(bodyId, shapeDef, box.base)
 		
 		PhysicsBox(bodyId)
-		
-		i = i + 1
 	}
 }
 
 func cleanup()
 {
-	all box PhysicsBox
-	{
-		free box
-	}
-	
-	B3.destroyWorld(worldId)
-	
-	cubeMesh.release()
-	pipe.cleanup()
-	context.cleanup()
+	cleanupPhysics()
+	cleanupAssets()
+	cleanupEngine()
 	
 	SDL.log("App clean.")
 }
 
+func cleanupPhysics()
+{
+	all box PhysicsBox { free box }
+	B3.destroyWorld(worldId)
+}
+
+func cleanupAssets()
+{
+	cubeMesh.release()
+}
+
+func cleanupEngine()
+{
+	pipe.cleanup()
+	context.cleanup()
+}
+
 # ---
 
-func run()
+func runLoop()
 {
 	SDL.log("App begin.")
 	
-	for isRunning
-	{
+	for {
 		var event SDL.Event
 		for SDL.pollEvent(event) {
-			if event.type == SDL.EventType.quit { quit() }
+			if event.type == SDL.EventType.quit { return }
 			else event.type == SDL.EventType.key_down {
-				if event.key.scancode == SDL.scancode_escape { quit() }
+				if event.key.scancode == SDL.scancode_escape { return }
 			}
 		}
-		
-		if isRunning != true { break }
 		
 		var newTime = getTime()
 		var delta = newTime - prevTime
@@ -179,53 +199,35 @@ func run()
 	}
 	
 	SDL.log("App quit.")
-	cleanup()
-}
-
-func quit()
-{
-	isRunning = false
-}
-
-func update(delta Time)
-{
-	updateCamera(delta)
-	
-	# Box3D wants a fixed time step, so accumulate frame time.
-	accumulator = accumulator + delta
-	if accumulator > 0.25 { accumulator = 0.25 }
-	
-	for accumulator >= timeStep
-	{
-		B3.worldStep(worldId, timeStep, subStepCount)
-		accumulator = accumulator - timeStep
-	}
 }
 
 # ---
 
+func update(delta Time)
+{
+	updateCamera(delta)
+	updatePhysics(delta)
+}
+
 func render()
 {
-	#if camera == nil { return }
-	
 	var step = RenderStep(context)
 	step.begin(pipe, true, true)
 	
 	var pass = RenderPass(pipe, step)
-	var renderPass = pass.renderPass
+	#var renderPass = pass.renderPass
 	
 	# All bodies use the same cube mesh, so bind it once.
 	var vertexBinding = SDL.GPUBufferBinding(cubeMesh.vertexBuffer, 0)
 	var indexBinding = SDL.GPUBufferBinding(cubeMesh.indexBuffer, 0)
-	SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
-	SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+	SDL.bindGPUVertexBuffers(pass.renderPass, 0, vertexBinding, 1)
+	SDL.bindGPUIndexBuffer(pass.renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
 	
 	# Ground body: the cube preset spans -1..1, so scale it to the half extents.
 	drawBody(step, pass, camera.viewPort, groundId, Vec3D(50.0, 10.0, 50.0))
 	
 	# Dynamic bodies.
-	all body PhysicsBody
-	{
+	all body PhysicsBody {
 		drawBody(step, pass, camera.viewPort, body.id, Vec3D(1.0, 1.0, 1.0))
 	}
 	
@@ -235,40 +237,48 @@ func render()
 
 func updateCamera(delta Time)
 {
-	#if camera == nil { return }
-	
-	#var time = getTime()
 	cameraTime += delta * 0.5
 	cameraHeight += delta * 1.5
 	cameraRadius += delta * camearZoomSpeed
 	
 	camera.place.position = Vec3D(
-		C.Math.sinf(cameraTime) * cameraRadius, cameraHeight,
+		C.Math.sinf(cameraTime) * cameraRadius,
+		C.Math.sinf(cameraTime) * 10.0 + cameraHeight,
 		C.Math.cosf(cameraTime) * cameraRadius
 	)
 	camera.lookAt(Vec3D(0.0, 2.0, 0.0))
 }
 
-func drawBody(step RenderStep, pass RenderPass, port ViewPort, id B3.BodyId, scale Vec3D)
+func updatePhysics(delta Time)
 {
-	var position = B3.bodyGetPosition(id)
-	var rotation = B3.bodyGetRotation(id)
+	# Box3D wants a fixed time step, so accumulate frame time.
+	frameTime += delta
+	if frameTime > 0.25 { frameTime = 0.25 }
+	for frameTime >= frameStep {
+		B3.worldStep(worldId, frameStep, subStepCount)
+		frameTime = frameTime - frameStep
+	}
+}
+
+func drawBody(step RenderStep, pass RenderPass, port ViewPort, bodyID B3.BodyId, scale Vec3D)
+{
+	var pos = B3.bodyGetPosition(bodyID)
+	var rot = B3.bodyGetRotation(bodyID)
 	
 	# Convert the Box3D quaternion (x, y, z, s) to a Rain rotation.
-	var basis = Basis3D(Quat(
-		rotation.v.x,
-		rotation.v.y,
-		rotation.v.z,
-		rotation.s
-	))
-	
-	var model = Mat4x4(
-		Vec3D(position.x, position.y, position.z),
-		basis,
+	var quat = Quat(
+		rot.v.x,
+		rot.v.y,
+		rot.v.z,
+		rot.s
+	)
+	var m = Mat4x4(
+		Vec3D(pos.x, pos.y, pos.z),
+		Basis3D(quat),
 		scale
 	)
-	var modelViewProjection = port.viewProjectionMatrix.transform(model)
+	var mvp = port.viewProjectionMatrix.transform(m)
 	
-	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjection, C.sizeof(Mat4x4))
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, mvp, C.sizeof(Mat4x4))
 	SDL.drawGPUIndexedPrimitives(pass.renderPass, cubeMesh.indexCount, 1, 0, 0, 0)
 }
