@@ -9,6 +9,8 @@ using System.Collections.Concurrent;
 // The canonical value is used for identity; the suffix is only for emission.
 internal sealed record SpecializationValue(Token.Kind kind, string canonical)
 {
+	private static readonly ConcurrentDictionary<string, string> textSuffixes = new();
+
 	internal static SpecializationValue? tryCreate(Node node)
 	{
 		node = TakeAction.unwrapParentheses(node);
@@ -48,8 +50,6 @@ internal sealed record SpecializationValue(Token.Kind kind, string canonical)
 				return null;
 		}
 	}
-
-	private static readonly ConcurrentDictionary<string, string> textSuffixes = new();
 
 	internal string getSuffix()
 	{
