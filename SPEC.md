@@ -158,6 +158,12 @@
 - Downcast is **not** supported by design. Use `trait` for polymorphism.
 - A `memory` type cannot declare a base or be used as a base. Its implicit `Memory` header is the sole exception.
 
+## Finalizers
+
+- A non-extern `object`, `memory`, or `entity` can declare one `fini() { ... }` body. It receives `me` and takes no arguments or return value.
+- Finalizers run during destruction, before owned fields are dropped, the entity is removed, or storage is recycled. The concrete destructor runs finalizers from the derived type to its bases. A deferred `free` runs the finalizers when the deferred destruction is processed.
+- Cleanup after partial initialization or failure is part of the future error-handling design.
+
 ## Constructors & Base Initialization (Planned)
 
 ### Shared Rules

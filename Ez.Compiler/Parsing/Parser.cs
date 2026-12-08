@@ -446,6 +446,7 @@ public struct Parser
 		else if (this.token.isText(Lexer.traitKeyword)) this.token.kind = Token.Kind.TraitKeyword;
 
 		else if (this.token.isText(Lexer.initKeyword)) this.token.kind = Token.Kind.InitKeyword;
+		else if (this.token.isText(Lexer.finiKeyword)) this.token.kind = Token.Kind.FiniKeyword;
 		else if (this.token.isText(Lexer.funcKeyword)) this.token.kind = Token.Kind.FuncKeyword;
 		else if (this.token.isText(Lexer.constKeyword)) this.token.kind = Token.Kind.ConstKeyword;
 		else if (this.token.isText(Lexer.iterKeyword)) this.token.kind = Token.Kind.IterKeyword;
@@ -539,6 +540,7 @@ public struct Parser
 				return this.parseTypeKeyword(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.InitKeyword: return this.parseInitKeyword(ownModule, ownDefine, ownScope);
+			case Token.Kind.FiniKeyword: return this.parseFiniKeyword(ownModule, ownDefine, ownScope);
 			case Token.Kind.FuncKeyword:
 			case Token.Kind.IterKeyword: return this.parseFuncKeyword(ownModule, ownDefine, ownScope);
 
@@ -1181,6 +1183,28 @@ public struct Parser
 		funcDefine.setDefinition(funcDefine.lowerAlias(funcDefinition));
 
 		return funcDefine;
+	}
+
+	private FuncDefine parseFiniKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var keyword = this.token;
+		if (ownDefine is not TypeDefine type || (!type.isOwningHeapType() && !type.isEntity()) || type.hasAttribute<ExternAttribute>())
+			throw new Compiler.Error($"`fini` requires a non-extern object, memory, or entity type: {keyword.toError()}");
+		if (type.finalizer != null)
+			throw new Compiler.Error($"A type can declare only one `fini`: {keyword.toError()}");
+		this.readNextToken(true);
+		if (this.token.kind != Token.Kind.OpenParameter)
+			throw new Compiler.Error($"Expected `()` after `fini`: {this.token.toError()}");
+		this.readNextToken(true);
+		if (this.token.kind != Token.Kind.CloseParameter)
+			throw new Compiler.Error($"`fini` takes no parameters: {this.token.toError()}");
+		this.readNextToken(true);
+		var function = new FuncDefine(ownModule, type, ownScope, keyword, Token.MeKeyword, TypeDefine.finiName, null, null, null);
+		if (this.tryParseDefinition(ownModule, function, ownScope) is not CodeScope body)
+			throw new Compiler.Error($"`fini` requires a body: {keyword.toError()}");
+		function.setDefinition(body);
+		type.finalizer = function;
+		return function;
 	}
 
 	private FuncDefine parseFuncKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)

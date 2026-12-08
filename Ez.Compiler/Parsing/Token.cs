@@ -49,6 +49,7 @@ public struct Token
 		
 		// Func Keywords
 		InitKeyword,
+		FiniKeyword,
 		//FiniKeyword,
 		FuncKeyword,
 		IterKeyword,

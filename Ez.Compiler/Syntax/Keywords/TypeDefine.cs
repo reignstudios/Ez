@@ -170,6 +170,8 @@ public class TypeDefine : KeyDefine
 	internal static readonly Token _drop_NameToken = Token.Name("_drop");
 	internal static readonly Token _free_NameToken = Token.Name("_free");
 	internal static readonly Token _kill_NameToken = Token.Name("_kill");
+	internal static readonly Token finiName = Token.Name("_fini");
+	internal FuncDefine? finalizer;
 	internal static readonly Token _copy_NameToken = Token.Name("_copy");
 	internal static readonly Token _clone_NameToken = Token.Name("clone");
 
@@ -470,6 +472,14 @@ public class TypeDefine : KeyDefine
 		if (this.killFuncDefine != null)
 		{
 			this.injectFreeDispatch();
+		}
+
+		for (TypeDefine? type = this; type != null; type = type.getBaseDefine())
+		{
+			if (type.finalizer is not FuncDefine finalizer) continue;
+			var method = new Name(finalizer.nameToken) { define = finalizer, isPrebound = true };
+			var target = new DotOperator(Token.DotOperator, new Name(Token.MeKeyword), method);
+			funcCodeDef.addNode(new Call(target, Token.OpenParameter, Token.CloseParameter));
 		}
 
 		// Walk this type, its base types, and embedded aspects to add owned-member drops.

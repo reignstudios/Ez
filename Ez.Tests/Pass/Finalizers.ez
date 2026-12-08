@@ -1,0 +1,30 @@
+var order Int = 0
+
+object Resource {
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { order = order * 10 + me.id }
+}
+
+object Derived Resource {
+	init() { me(2) }
+	fini() { order = order * 10 + 1 }
+}
+
+entity Unit {
+	init() {}
+	fini() { order = order * 10 + 3 }
+}
+
+func main() {
+	if order == 0 {
+		var resource = Derived()
+	}
+	if order != 12 { C.Lib.exit(1) }
+	ref unit = Unit()
+	free {
+		free unit
+		if order != 12 { C.Lib.exit(2) }
+	}
+	if order != 123 { C.Lib.exit(3) }
+}

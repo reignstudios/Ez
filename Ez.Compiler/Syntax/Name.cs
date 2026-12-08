@@ -5,6 +5,7 @@ public class Name : Node
 	internal void resolveGenericValue(Module? module, Scope? scope) => this.resolveDefine(module, scope, null, null);
 	public Token token;
 	public NamedDefine? define;
+	internal bool isPrebound;
 	internal Call? implicitInitializer;
 
 	public Name(Token token) : base()
@@ -29,7 +30,7 @@ public class Name : Node
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
-		this.resolveDefine(ownModule, ownScope, context, caller);
+		if (!this.isPrebound) this.resolveDefine(ownModule, ownScope, context, caller);
 		this.addToUsedDefines(ownModule);
 		if (caller == null && this.define is FuncDefine { isInitializerDefine: false } referencedFunction)
 			TakeAction.recordFunctionEscape(referencedFunction);

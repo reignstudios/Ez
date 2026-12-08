@@ -151,6 +151,13 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 	public override void writeFuncDefine(StreamWriter writer, FuncDefine funcDef, int tabCount)
 	{
+		if (funcDef.keyToken.kind == Token.Kind.FiniKeyword)
+		{
+			writer.Write("fini()");
+			if (funcDef.definition != null)
+				this.writeDefinition(writer, funcDef.definition, funcDef, DefineContext.Function, tabCount);
+			return;
+		}
 		var isInitializer = funcDef.keyToken.kind == Token.Kind.InitKeyword;
 		if (isInitializer) writer.Write("init");
 		else writer.Write(funcDef.keyToken.kind == Token.Kind.IterKeyword ? "iter " : "func ");
