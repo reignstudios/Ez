@@ -38,8 +38,7 @@ public partial class Builder_C
 			else if (oper.nodeA is Bracket nodeABracket)
 			{
 				this.writeNode(writer, nodeABracket, context);
-				writer.Write('.'); // <----------------------------------------------------------------- HACK: Assume everything after a [] is NOT a pointer. TODO: Use "pointer depth" similar to the assingment to determine how dots should be written.
-				//this.writeDotSymbol(writer, nodeABracket, context);
+				this.writeDotSymbol(writer, nodeABracket, context);
 			}
 			else if (oper.nodeA is Parentheses nodeAParen)
 			{

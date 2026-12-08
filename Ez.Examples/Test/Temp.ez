@@ -1,5 +1,11 @@
 struct ID = Int
 
+struct Foo
+{
+	var me.x Int
+	init() { me.x = 123 }
+}
+
 aspect Alive
 {
 	var me.days Int
@@ -40,6 +46,7 @@ entity Ship
 
 func main()
 {
+	var f = Foo()
 	ref s1 = Ship(123, 25.0)
 	ref s2 = Ship(456, 30.0)
 	ref s3 = Ship(789, 35.0)

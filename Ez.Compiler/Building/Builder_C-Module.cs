@@ -210,7 +210,7 @@ public partial class Builder_C
 
 			writer.WriteLine();
 			writer.Write("extern ");
-			this.writeNode(writer, varDefine, 0);
+			this.writeVarDefine(writer, varDefine, DefineContext.Member, false);
 			writer.Write(';');
 		}
 

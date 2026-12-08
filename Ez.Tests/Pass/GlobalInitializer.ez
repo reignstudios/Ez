@@ -1,0 +1,12 @@
+func choose(flag Bool) Int
+{
+	if flag { return GlobalInitializerSource.value }
+	else { return 0 }
+}
+
+func main()
+{
+	if choose(true) != 42 { C.Lib.exit(1) }
+	GlobalInitializerSource.value = 7
+	if choose(true) != 7 { C.Lib.exit(2) }
+}

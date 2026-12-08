@@ -18,9 +18,9 @@ internal sealed class SpecializationBody(KeyDefine owner, UsedGenerics specializ
 		}
 	}
 
-	private void bindType(TypeName? type)
+	private TypeName? bindType(TypeName? type)
 	{
-		if (type == null) return;
+		if (type == null) return null;
 
 		if (enclosing != null && owner.ownDefine is TypeDefine enclosingType)
 		{
@@ -34,6 +34,7 @@ internal sealed class SpecializationBody(KeyDefine owner, UsedGenerics specializ
 		{
 			module.addUsedTypeDefine(typeDefine)?.findOrAddGenerics(bound);
 		}
+		return bound;
 	}
 
 	internal void bindNode(Node? node)
@@ -82,6 +83,8 @@ internal sealed class SpecializationBody(KeyDefine owner, UsedGenerics specializ
 
 			case Bracket bracket:
 				this.bindNode(bracket.node);
+				if (bracket.openToken.kind == Token.Kind.OpenBracket && bracket.node.getTypeDefine() is GenericDefine)
+					bracket.validateIndexReceiver(this.bindType(bracket.node.getTypeName()));
 				if (bracket.arguments != null)
 				{
 					foreach (var argument in bracket.arguments) this.bindNode(argument);

@@ -32,6 +32,8 @@ public class ReturnAction : KeyAction
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		var iterator = this.ownDefine?.keyToken.kind == Token.Kind.IterKeyword;
+		if (this.result == null && this.ownDefine is FuncDefine { keyToken.kind: Token.Kind.FuncKeyword, returnDefine: not null })
+			throw new Compiler.Error($"A return value is required: {this.keyToken.toError()}");
 		if (this.isYield && (!iterator || this.result == null))
 			throw new Compiler.Error($"`yield` requires a value and an enclosing iterator: {this.keyToken.toError()}");
 		if (iterator && !this.isYield && this.result != null)

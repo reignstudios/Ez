@@ -276,7 +276,7 @@ public class BinaryOperator : Operator
 			if (nodeATypeDef is GenericDefine || nodeBTypeDef is GenericDefine) return;
 			if (nodeATypeDef.isNumeric)
 			{
-				if (!nodeBTypeDef.isNumeric) throw new Compiler.Error($"Node A is numeric but B is not - {token.toError()}");
+				if (!nodeBTypeDef.isNumeric) throw new Compiler.Error($"No matching operator with a return value - {token.toError()}");
 			}
 			else
 			{

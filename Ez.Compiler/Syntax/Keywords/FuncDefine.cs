@@ -366,6 +366,9 @@ public class FuncDefine : KeyDefine
 		this.returnDefine?.resolveStatements(ownModule, this.signatureScope(ownScope), null, caller);
 
 		base.resolveStatements(ownModule, ownScope, null, caller);
+		if (this.keyToken.kind == Token.Kind.FuncKeyword && this.returnDefine != null && !this.hasAttribute<ExternAttribute>() &&
+			this.definition is CodeScope body && (ReturnFlow.analyze(body) & ReturnFlow.Exit.Next) != 0)
+			throw new Compiler.Error($"Function can reach its end without returning a value: {this.nameToken.toError()}");
 		if (this.isAlias && this.keyToken.kind == Token.Kind.InitKeyword &&
 			this.constructorReturn?.result is Node result &&
 			result.getTypeDefine()?.getTypeDefine() != this.getTypeDefine()?.getTypeDefine())

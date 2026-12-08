@@ -46,7 +46,22 @@ public class Bracket : Node
 
 		this.node.resolveStatements(ownModule, ownScope, null, caller);
 		if (this.openToken.kind == Token.Kind.OpenBracket)
+		{
+			this.validateIndexReceiver(this.node.getTypeName());
 			this.elementType = getElementType(this.node.getTypeName());
+		}
+	}
+
+	internal void validateIndexReceiver(TypeName? type)
+	{
+		if (this.openToken.kind != Token.Kind.OpenBracket || this.openToken.line < 0 || type?.getTypeDefine() is GenericDefine) return;
+		var context = DefineContext.Member;
+		var receiverDepth = this.node.getPointerDepth(context, 0);
+		var typeDepth = type?.getPointerDepth(context, 0) ?? 0;
+		var rawDepth = this.node.getTypeName()?.getPointerDepth(context, 0) ?? 0;
+		var flexibleArray = this.node.findTail<Name>()?.define is VarDefine { flexibleArrayToken: not null } && this.node is Name or DotOperator;
+		if (this.node.isTypeName() || (typeDepth <= 0 && !flexibleArray) || receiverDepth + typeDepth - rawDepth <= 0)
+			throw new Compiler.Error($"Indexing requires a pointer or array: {this.openToken.toError()}");
 	}
 
 	public override bool isTypeName() { return this.node.isTypeName(); }

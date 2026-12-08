@@ -6,6 +6,11 @@ public partial class Builder_C
 {
 	public override void writeVarDefine(StreamWriter writer, VarDefine varDef, DefineContext context, int tabCount)
 	{
+		this.writeVarDefine(writer, varDef, context, true);
+	}
+
+	private void writeVarDefine(StreamWriter writer, VarDefine varDef, DefineContext context, bool includeInitializer)
+	{
 		if (varDef.isIteratorBinding) return;
 		if (varDef.isDef()) return;
 
@@ -38,7 +43,7 @@ public partial class Builder_C
 		}
 
 		if (varDef.flexibleArrayToken != null) writer.Write("[]");
-		if (varDef.assignment != null)
+		if (includeInitializer && varDef.assignment != null)
 		{
 			this.writeAssignment(writer, varDef.assignment, varDef, context);
 		}

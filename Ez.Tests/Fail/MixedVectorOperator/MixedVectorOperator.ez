@@ -1,0 +1,9 @@
+use Ez.Math
+
+func main()
+{
+	var a = Vec2D(1, 2)
+	var b = Vec2D(3, 4)
+	var v = a
+	v = a.x + b
+}

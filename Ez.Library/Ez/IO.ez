@@ -1,6 +1,6 @@
 use @extern("stdio.h") # TODO: Use `Ez.C`
 
-func read() Text {} # TODO: Alias `StdIO.fread`
+#func read() Text # TODO: Alias `StdIO.fread`
 
 # TODO: Alias `StdIO.puts`?
 func print(text Text) @extern("puts")
