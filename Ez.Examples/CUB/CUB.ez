@@ -127,7 +127,7 @@ func main()
 
 	var start Number = C.Time.clock()
 
-	for i = countFrom(1, 1000000)
+	for i = Int.countFrom(1, 1000000)
 	{
 		var a Int = i % 3
 		cur = (cur * 57 + 43) % 10007

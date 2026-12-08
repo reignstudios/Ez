@@ -104,9 +104,8 @@ public static class Lexer
 	// Attributes
 	public const string externAttribute = "extern";
 	public const string unsetAttribute = "unset";
-	public const string numericAttribute = "numeric";
-	//public const string integerAttribute = "integer";
-	//public const string decimalAttribute = "decimal";
+	public const string integerAttribute = "integer";
+	public const string decimalAttribute = "decimal";
 
 	// Brackets
 	public const char OpenBrace = '{';

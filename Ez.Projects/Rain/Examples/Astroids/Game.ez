@@ -4,7 +4,7 @@ use Rain
 func main()
 {
 	var context = Context("Astroids - Flight Preview")
-	if !context.setup(1920, 1080, 0) {
+	if context.setup(1920, 1080, 0) != true {
 		C.Lib.exit(1)
 	}
 	
@@ -83,7 +83,7 @@ func loadMesh(context Context, path C.Char*) out MeshResource3D
 		C.IO.puts(path)
 	}
 	
-	return take resource
+	return resource
 }
 
 func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
@@ -97,15 +97,14 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 		return nil
 	}
 	
-	var i UInt32 = 0
-	for i < mesh.faceCount {
+	for i = UInt32.countTo(mesh.faceCount) {
 		var face Assimp.Face* = mesh.faces[i]
 		if face.indexCount != 3 { return nil }
 		if face.indices[0] >= mesh.vertexCount or
 			face.indices[1] >= mesh.vertexCount or
-			face.indices[2] >= mesh.vertexCount { return nil }
-		
-		i = i + 1
+			face.indices[2] >= mesh.vertexCount {
+			return nil
+		}
 	}
 	
 	var vertices StandardVertex3D[] = SDL.malloc(mesh.vertexCount * C.sizeof(StandardVertex3D))
@@ -115,39 +114,39 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 	if vertices != nil and indices != nil {
 		var textureCoords Assimp.Vector3* = mesh.textureCoords[0]
 		
-		i = 0
-		for i < mesh.vertexCount {
+		for i = UInt32.countTo(mesh.vertexCount) {
 			var vertex Assimp.Vector3* = mesh.vertices[i]
 			var normal Assimp.Vector3* = mesh.normals[i]
 			vertices[i].position = Vec3D(vertex.x, vertex.y, vertex.z)
 			vertices[i].normal = Vec3D(normal.x, normal.y, normal.z)
 			vertices[i].tangent = Vec4D(0, 0, 0, 1)
 			vertices[i].uv = Vec2D(0, 0)
+			
 			if textureCoords != nil {
 				var uv Assimp.Vector3* = textureCoords[i]
 				vertices[i].uv = Vec2D(uv.x, uv.y)
 			}
+			
 			if mesh.tangents != nil and mesh.bitangents != nil {
 				var tangent Assimp.Vector3* = mesh.tangents[i]
 				var bitangent Assimp.Vector3* = mesh.bitangents[i]
 				var tangentVector = Vec3D(tangent.x, tangent.y, tangent.z)
 				var bitangentVector = Vec3D(bitangent.x, bitangent.y, bitangent.z)
 				var handedness Num = 1
+				
 				if vertices[i].normal.cross(tangentVector).dot(bitangentVector) < 0 {
 					handedness = -1
 				}
+				
 				vertices[i].tangent = Vec4D(tangent.x, tangent.y, tangent.z, handedness)
 			}
-			i = i + 1
 		}
 		
-		i = 0
-		for i < mesh.faceCount {
+		for i = UInt32.countTo(mesh.faceCount) {
 			var face Assimp.Face* = mesh.faces[i]
 			indices[i * 3] = face.indices[0]
 			indices[i * 3 + 1] = face.indices[1]
 			indices[i * 3 + 2] = face.indices[2]
-			i = i + 1
 		}
 		
 		resource = MeshResource3D(context, vertices, mesh.vertexCount * C.sizeof(StandardVertex3D), indices, mesh.faceCount * 3)
@@ -162,7 +161,7 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 		return nil
 	}
 	
-	return take resource
+	return resource
 }
 
 func preview(
@@ -272,9 +271,8 @@ func flightLoop(
 		if gamepad != nil { SDL.closeGamepad(gamepad) }
 		return
 	}
-
-	var i UInt32 = 0
-	for i < rockCount {
+	
+	for i = UInt32.countTo(rockCount) {
 		var offset = randomVector(-rockRange, rockRange)
 		rocks[i].center = Vec3D(
 			flight.camera.x + offset.x,
@@ -306,7 +304,7 @@ func flightLoop(
 			}
 		}
 		
-		if !isRunning {
+		if isRunning != true {
 			break # Quit game.
 		}
 		
@@ -324,16 +322,8 @@ func flightLoop(
 		previous = now
 		
 		def lookDis = 6.0
-		var lookOff = Vec3D(
-			flight.basis.z.x * lookDis,
-			flight.basis.z.y * lookDis,
-			flight.basis.z.z * lookDis
-		)
-		var look = Vec3D(
-			flight.position.x + lookOff.x,
-			flight.position.y + lookOff.y,
-			flight.position.z + lookOff.z
-		)
+		var lookOff = flight.basis.z * lookDis
+		var look = flight.position + lookOff
 		var view = Mat4x4.lookAt(flight.camera, look, Norm3D(flight.basis.y))
 		var instances RockInstance[] = SDL.mapGPUTransferBuffer(context.device, transfer, true)
 		if instances == nil {
@@ -370,22 +360,29 @@ func flightLoop(
 			var removed = updateHits(shots, rocks, flight.camera, dt, burst, radius, impact, impactMotion)
 			var shipModel = Mat4x4(flight.position, flight.basis)
 			
-			i = 0
-			for i < rockCount {
-				var center = rocks[i].center
-				var velocity = rocks[i].velocity
-				center = Vec3D(center.x + velocity.x * dt, center.y + velocity.y * dt, center.z + velocity.z * dt)
-				rocks[i].center = Vec3D(wrapRock(center.x, flight.camera.x), wrapRock(center.y, flight.camera.y), wrapRock(center.z, flight.camera.z))
-				rotateRock(rocks[i], rocks[i].angular, dt)
-				var basis = rocks[i].basis
-				var position = rocks[i].center
-				instances[i].positionScale = Vec4D(position.x, position.y, position.z, rocks[i].scale)
-				instances[i].rotation = Vec4D(
+			for i = UInt32.countTo(rockCount) {
+				ref rock = rocks[i]
+				var center = rock.center
+				var velocity = rock.velocity
+				
+				center = center + velocity * dt
+				rock.center = Vec3D(
+					wrapRock(center.x, flight.camera.x),
+					wrapRock(center.y, flight.camera.y),
+					wrapRock(center.z, flight.camera.z)
+				)
+				
+				rotateRock(rock, rock.angular, dt)
+				
+				var basis = rock.basis
+				var position = rock.center
+				ref instance = instances[i]
+				instance.positionScale = Vec4D(position, rock.scale)
+				instance.rotation = Vec4D(
 					C.Math.atan2f(basis.y.z, basis.z.z),
 					C.Math.asinf(C.Math.fmaxf(-1, C.Math.fminf(1, -basis.x.z))),
 					C.Math.atan2f(basis.x.y, basis.x.x), 0
 				)
-				i = i + 1
 			}
 			
 			SDL.unmapGPUTransferBuffer(context.device, transfer)
@@ -597,63 +594,69 @@ func updateHits(
 	ref burst Vec3D,
 	ref radius Num,
 	ref impact Vec3D,
-	ref impactMotion Vec3D) UInt32
+	ref impactMotion Vec3D)
+	UInt32
 {
 	var removed UInt32 = 0
-	var i UInt32 = 0
-	for i < Laser.capacity {
-		if shots[i].life > 0 {
-			var origin = shots[i].position
-			var velocity = shots[i].velocity
-			var travel = Vec3D(velocity.x * dt, velocity.y * dt, velocity.z * dt)
+	for i = UInt32.countTo(Laser.capacity) {
+		ref shot = shots[i]
+		if shot.life > 0 {
+			var origin = shot.position
+			var velocity = shot.velocity
+			var travel = velocity * dt
 			var lengthSquared = travel.dot()
 			
 			if removed == 0 and lengthSquared > 0 {
 				var closest Num = 2
 				var target UInt32 = rockCount
 				
-				var j UInt32 = 0
-				for j < rockCount {
-					var offset = Vec3D(origin.x - rocks[j].center.x, origin.y - rocks[j].center.y, origin.z - rocks[j].center.z)
+				for j = UInt32.countTo(rockCount) {
+					ref rock = rocks[j]
+					var offset = origin - rock.center
 					var b = offset.dot(travel)
-					var c = offset.dot() - rocks[j].scale * rocks[j].scale
+					var c = offset.dot() - rock.scale * rock.scale
 					var discriminant = b * b - lengthSquared * c
 					if discriminant >= 0 {
 						var entry = C.Math.fmaxf(0, (-b - C.Math.sqrtf(discriminant)) / lengthSquared)
-						if (c <= 0 or b < 0) and entry <= 1 and entry < closest
-						{
+						if (c <= 0 or b < 0) and entry <= 1 and entry < closest {
 							closest = entry
 							target = j
 						}
 					}
-					
-					j = j + 1
 				}
 				
 				if target < rockCount {
 					removed = i + 1
-					impact = Vec3D(origin.x + travel.x * closest, origin.y + travel.y * closest, origin.z + travel.z * closest)
-					var center = rocks[target].center
-					var outward = Vec3D(impact.x - center.x, impact.y - center.y, impact.z - center.z)
+					impact = origin + travel * closest
+					
+					ref rock = rocks[target]
+					var center = rock.center
+					var outward = impact - center
 					var scale = 32 / C.Math.fmaxf(C.Math.sqrtf(outward.dot()), 0.001)
-					impactMotion = Vec3D(outward.x * scale, outward.y * scale, outward.z * scale)
-					rocks[target].hits = rocks[target].hits + 1
-					if rocks[target].hits >= 5 {
-						burst = rocks[target].center
-						radius = rocks[target].scale
-						rocks[target].hits = 0
-						rocks[target].center = Vec3D(camera.x + randomRange(-200, 200), camera.y + randomRange(-200, 200), camera.z + 200)
+					
+					impactMotion = outward * scale
+					
+					rock.hits += 1
+					if rock.hits >= 5 {
+						burst = rock.center
+						radius = rock.scale
+						rock.hits = 0
+						rock.center = Vec3D(
+							camera.x + randomRange(-200, 200),
+							camera.y + randomRange(-200, 200),
+							camera.z + 200
+						)
 					}
 				}
 			}
 			
-			shots[i].position = Vec3D(origin.x + travel.x, origin.y + travel.y, origin.z + travel.z)
-			shots[i].life = shots[i].life - dt
+			shot.position = origin + travel
 			
-			if removed == i + 1 { shots[i].life = 0 }
+			shot.life -= dt
+			if removed == i + 1 {
+				shot.life = 0
+			}
 		}
-		
-		i = i + 1
 	}
 	
 	return removed

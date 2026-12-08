@@ -15,8 +15,8 @@ var triMesh MeshResource3D
 
 func main()
 {
-	if !setup() { return }
-	if !isSetup() { return }
+	if setup() != true { return }
+	if isSetup() != true { return }
 	run()
 	cleanup()
 }

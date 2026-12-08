@@ -218,7 +218,16 @@ Each entity type tracks the number of live slots separately from its backing arr
 - **Function type parameters**: A bare uppercase parameter declares a type slot, as in `func identity(T, value T) T`. Callers supply a concrete type explicitly, as in `identity(Int, 42)`. Type arguments select a specialization and are omitted from the runtime signature.
 - **Function and initializer parameters**: `func add(x Int, def y Int) Int` and `init(def value Int)` specialize on the literals supplied to their `def` slots. These parameters are read-only and are omitted from the generated runtime signature.
 - **Initializer**: A compile-time value: a literal, a parenthesized compile-time value, or a non-assignment operator expression whose operands are all compile-time values. Calls and binding references are excluded. Allowing references to other `def` constants is planned. An `@extern` declaration can omit the initializer.
-- **Allowed types**: `struct` (with `@numeric` attribute), `enum` values
+- **Allowed types**: `struct` (with `@integer(size, signed)` or `@decimal(size)`), `enum` values
+
+`@integer(size, signed)` specifies an integer's size in bytes and whether it is signed. `@decimal(size)` specifies a decimal numeric type's size in bytes. For external C types, these attributes describe the target representation; C still determines the actual layout.
+
+The compiler injects four concrete iterators into each `@integer` type before resolution. Call them through the type, for example `UInt32.countTo(n)`:
+
+- `countTo(n)` yields from zero up to, excluding, `n`.
+- `countFrom(a, b)` yields from `a` up to, excluding, `b`.
+- `countDown(n)` yields from `n` down to, excluding, zero.
+- `countBack(a, b)` yields from `b` down to and including `a`. It yields nothing if `b < a`.
 
 ### `var`
 - **Model intent**: Owning binding (unless marked `!`).

@@ -6,6 +6,7 @@ public class Bracket : Node
 	public Token openToken;
 	public Token closeToken;
 	public Node[]? arguments;
+	private TypeName? elementType;
 
 	public Bracket(Node node, Token openToken, Token closeToken, Node[]? arguments = null)
 	{
@@ -44,11 +45,25 @@ public class Bracket : Node
 		}
 
 		this.node.resolveStatements(ownModule, ownScope, null, caller);
+		if (this.openToken.kind == Token.Kind.OpenBracket)
+			this.elementType = getElementType(this.node.getTypeName());
 	}
 
 	public override bool isTypeName() { return this.node.isTypeName(); }
 	public override bool hasMemoryAddress() { return this.node.hasMemoryAddress(); }
-	public override TypeName? getTypeName() { return this.node.getTypeName();}
+	public override TypeName? getTypeName() => this.elementType ?? this.node.getTypeName();
+
+	private static TypeName? getElementType(TypeName? type)
+	{
+		if (type?.pointerTokens is not { Length: > 0 } pointers) return type;
+		return new TypeName(type.token, type.genericArgs, pointers.Length == 1 ? null : pointers[..^1],
+			type.markToken, type.qualifierTokens)
+		{
+			define = type.define,
+			typeDefine = type.typeDefine,
+			usedGenerics = type.usedGenerics
+		};
+	}
 	public override TypeDefine? getTypeDefine() { return this.node.getTypeDefine(); }
 	public override int getPointerDepth(DefineContext context, int depth) { return this.node.getPointerDepth(context, depth - 1); } // NOTE: Decrement the pointer-depth here!
 }

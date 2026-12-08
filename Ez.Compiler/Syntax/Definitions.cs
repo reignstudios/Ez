@@ -318,6 +318,11 @@ public class CodeScope : Scope
 
 	public NamedDefine? findNameDefine(Token nameToken, bool isGlobal, Call? caller, bool searchImportsAndEnclosing = true)
 	{
+		// An enclosing type can share its name with a sibling module (for example, C.WChar).
+		if (isGlobal && searchImportsAndEnclosing && this.owner is TypeDefine self &&
+			self.nameToken.isText(nameToken) && self.hasAttribute<IntegerAttribute>())
+			return self;
+
 		// Modules
 		if (this.modules != null)
 		{

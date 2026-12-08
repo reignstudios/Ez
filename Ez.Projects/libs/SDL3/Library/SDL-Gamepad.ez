@@ -1,5 +1,5 @@
 struct Gamepad @extern("SDL_Gamepad") {}
-struct JoystickID @numeric @extern("SDL_JoystickID")
+struct JoystickID @integer(4, false) @extern("SDL_JoystickID")
 
 enum GamepadAxis @extern("SDL_GamepadAxis")
 {

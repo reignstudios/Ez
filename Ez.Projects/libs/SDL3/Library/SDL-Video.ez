@@ -1,5 +1,5 @@
 struct Window      @extern("SDL_Window")
-struct WindowFlags @extern("SDL_WindowFlags") @numeric #@sizeOf(UInt8)
+struct WindowFlags @extern("SDL_WindowFlags") @integer(8, false)
 
 def window_fullscreen          WindowFlags @extern("SDL_WINDOW_FULLSCREEN")
 def window_opengl              WindowFlags @extern("SDL_WINDOW_OPENGL")

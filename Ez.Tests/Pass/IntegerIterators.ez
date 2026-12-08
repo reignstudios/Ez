@@ -1,0 +1,18 @@
+func main()
+{
+	var sequence Int = 0
+	for i = UInt8.countBack(0, 2) { sequence = sequence * 10 + i + 1 }
+	if sequence != 321 { C.Lib.exit(1) }
+	for i = UInt16.countBack(2, 1) { C.Lib.exit(2) }
+	for i = Int8.countBack(-128, -128)
+	{
+		if i != -128 { C.Lib.exit(3) }
+		sequence = sequence + 1
+	}
+	if sequence != 322 { C.Lib.exit(4) }
+	sequence = 0
+	for i = Int.countTo(3) { sequence = sequence * 10 + i + 1 }
+	for i = UInt32.countFrom(3, 5) { sequence = sequence * 10 + i + 1 }
+	for i = UInt16.countDown(2) { sequence = sequence * 10 + i }
+	if sequence != 1234521 { C.Lib.exit(5) }
+}

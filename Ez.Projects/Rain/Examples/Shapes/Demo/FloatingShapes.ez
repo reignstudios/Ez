@@ -34,7 +34,7 @@ entity Particle3D
 func setup()
 {
 	# Spawn particle entities.
-	for i = countTo(particleCount)
+	for i = Int.countTo(particleCount)
 	{
 		if i % 2 {
 			Particle3D(i, BasicShapes.triMesh)

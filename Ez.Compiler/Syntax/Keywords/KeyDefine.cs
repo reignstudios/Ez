@@ -1,5 +1,7 @@
 ﻿namespace Ez;
 
+using System.Collections.Concurrent;
+
 public enum DefineContext
 {
 	Member,
@@ -69,18 +71,24 @@ public class UsedGenerics
 {
 	public readonly Generic[] arguments;
 	private bool?[]? owningArguments;
+	private readonly ConcurrentDictionary<(KeyDefine owner, TypeName type), TypeName> boundTypes = new();
+
+	public UsedGenerics(Generic[] arguments)
+	{
+		this.arguments = arguments;
+	}
 
 	internal bool argumentMayOwn(int index)
 	{
 		this.owningArguments ??= new bool?[this.arguments.Length];
 		if (this.owningArguments[index] is bool cached) return cached;
+		
 		var argument = this.arguments[index].typeName?.getTypeDefine();
 		var actual = argument?.getTypeDefine() ?? argument;
 		bool mayOwn = actual == null || actual is GenericDefine || actual.isOwningModifierAllowed();
 		this.owningArguments[index] = mayOwn;
 		return mayOwn;
 	}
-	private readonly System.Collections.Concurrent.ConcurrentDictionary<(KeyDefine owner, TypeName type), TypeName> boundTypes = new();
 
 	internal TypeName bindType(KeyDefine owner, TypeName typeName)
 	{
@@ -91,12 +99,8 @@ public class UsedGenerics
 	{
 		if (this.boundTypes.TryGetValue((owner, typeName), out var bound)) return bound;
 		if (!typeName.dependsOn(owner)) return typeName;
-		throw new Compiler.Error($"Missing prepared generic binding for {typeName.token.toError()}");
-	}
 
-	public UsedGenerics(Generic[] arguments)
-	{
-		this.arguments = arguments;
+		throw new Compiler.Error($"Missing prepared generic binding for {typeName.token.toError()}");
 	}
 
 	internal static bool argumentsMatch(Generic a, Generic b)

@@ -118,7 +118,7 @@ func main()
 
 	var start Number = C.Time.clock()
 	
-	for i = Int.countUp(1, 1_000_000)
+	for i = Int.countFrom(1, 1_000_000)
 	{
 		cur = (cur * 57 + 43) % 10007
 		

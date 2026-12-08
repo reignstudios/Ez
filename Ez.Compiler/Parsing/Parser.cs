@@ -1270,7 +1270,8 @@ public struct Parser
 					this.readNextToken();
 					return new UnsafeAttribute();
 				}
-				else if (this.token.isText(Lexer.numericAttribute)) return parseNumericAttribute();
+				else if (this.token.isText(Lexer.integerAttribute)) return parseNumberAttribute(true);
+				else if (this.token.isText(Lexer.decimalAttribute)) return parseNumberAttribute(false);
 				break;
 		}
 
@@ -1313,10 +1314,24 @@ public struct Parser
 		return externAttr;
 	}
 
-	private NumericAttribute parseNumericAttribute()
+	private Attribute parseNumberAttribute(bool integer)
 	{
 		this.readNextToken();
-		return new NumericAttribute();
+		this.readNextExpectedToken(Token.Kind.OpenParameter);
+		var sizeToken = this.readNextExpectedToken(Token.Kind.IntLiteral);
+		if (!int.TryParse(sizeToken.toText(), out var size) || size <= 0)
+			throw new Compiler.Error($"Expected a positive numeric type size: {sizeToken.toError()}");
+		bool signed = false;
+		if (integer)
+		{
+			this.readNextExpectedToken(Token.Kind.CommaOperator);
+			if (this.token.kind is not (Token.Kind.TrueLiteral or Token.Kind.FalseLiteral))
+				throw new Compiler.Error($"Expected a Boolean signedness flag: {this.token.toError()}");
+			signed = this.token.kind == Token.Kind.TrueLiteral;
+			this.readNextToken();
+		}
+		this.readAtrributeStop();
+		return integer ? new IntegerAttribute(size, signed) : new DecimalAttribute(size);
 	}
 
 	private UnsetAttribute parseUnsetAttribute()

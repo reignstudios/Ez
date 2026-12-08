@@ -24,12 +24,36 @@ struct V4D<T>
 		me.w = n
 	}
 	
+	init(v V3D<T>)
+	{
+		me.x = v.x
+		me.y = v.y
+		me.z = v.z
+		me.w = 0.0
+	}
+	
 	init(n N3D<T>)
 	{
 		me.x = n.x
 		me.y = n.y
 		me.z = n.z
 		me.w = 0.0
+	}
+	
+	init(v V3D<T>, w T)
+	{
+		me.x = v.x
+		me.y = v.y
+		me.z = v.z
+		me.w = w
+	}
+	
+	init(n N3D<T>, w T)
+	{
+		me.x = n.x
+		me.y = n.y
+		me.z = n.z
+		me.w = w
 	}
 	
 	init(x T, y T, z T)

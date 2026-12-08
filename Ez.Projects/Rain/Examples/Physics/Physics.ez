@@ -53,7 +53,7 @@ entity PhysicsBox
 
 func main()
 {
-	if !setup() { return }
+	if setup() != true { return }
 	if camera != nil {
 		runLoop()
 		cleanup()
@@ -129,7 +129,7 @@ func setupPhysics()
 	B3.createHullShape(groundId, groundShapeDef, groundBox.base)
 	
 	# Dynamic cubes, also matching the Hello.ez body/shape definitions.
-	for i = countTo(boxCount) {
+	for i = Int.countTo(boxCount) {
 		var column = i % 3
 		var row = i / 3
 		var depth = C.Math.cosf(i * 0.5)

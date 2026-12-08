@@ -121,7 +121,7 @@ func main()
 	ref rocket = Missile(ship1)
 	ref turret = Turret()
 	
-	for i = countTo(5)
+	for i = Int.countTo(5)
 	{
 		IO.print("\n===== ===== ===== ===== =====\n")
 		

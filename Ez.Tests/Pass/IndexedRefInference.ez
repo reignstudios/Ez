@@ -1,0 +1,17 @@
+struct Point { var me.x Int }
+
+func main()
+{
+	var points Point[] = C.Lib.malloc(C.sizeof(Point))
+	points[0].x = 1
+	ref element = points[0]
+	element.x = 2
+	if points[0].x != 2 { C.Lib.exit(1) }
+	var slots Point*[] = C.Lib.malloc(C.sizeof(UIntPtr))
+	slots[0] = points
+	ref slot = slots[0]
+	var pointed Point* = slot
+	if pointed.x != 2 { C.Lib.exit(2) }
+	C.Lib.free(C.toVoidPtr(slots))
+	C.Lib.free(C.toVoidPtr(points))
+}

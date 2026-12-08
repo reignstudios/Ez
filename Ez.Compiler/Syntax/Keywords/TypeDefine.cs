@@ -239,11 +239,9 @@ public class TypeDefine : KeyDefine
 		//// Assign base type token.
 		//this.baseNode = baseNode;
 
-		// Flag as numeric if marked.
-		if (this.hasAttribute<NumericAttribute>())
-		{
-			this.isNumeric = true;
-		}
+		var integer = this.getAttribute<IntegerAttribute>();
+		if (integer != null) integer.typeDefine = this;
+		this.isNumeric = integer != null || this.hasAttribute<DecimalAttribute>();
 
 		// Add `entity` types to global static list for `all` statements.
 		if (this.isEntity())
@@ -254,10 +252,59 @@ public class TypeDefine : KeyDefine
 
 	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
+		if (this.hasAttribute<IntegerAttribute>()) this.injectIntegerIterators();
 		if (this.hasFreeFunc()) this.injectFreeFuncDefs();
 		if (this.isEntity()) this.injectEntityVars();
 
 		base.injectPreResolve(ownModule, ownScope, context);
+	}
+
+	private void injectIntegerIterators()
+	{
+		var module = this.ownModule!;
+		if (this.definition == null) this.setDefinition(new CodeScope());
+		var scope = (CodeScope)this.definition!;
+		var type = this.nameToken.toText();
+		var text = $$"""
+			iter countTo(n {{type}}) {{type}}
+			{
+				var i {{type}} = 0
+				for i < n {
+					yield i
+					i = i + 1
+				}
+			}
+			iter countFrom(a {{type}}, b {{type}}) {{type}}
+			{
+				var i {{type}} = a
+				for i < b {
+					yield i
+					i = i + 1
+				}
+			}
+			iter countDown(n {{type}}) {{type}}
+			{
+				var i {{type}} = n
+				for i > 0 {
+					yield i
+					i = i - 1
+				}
+			}
+			iter countBack(a {{type}}, b {{type}}) {{type}}
+			{
+				if b < a { return }
+				var i {{type}} = b
+				for true {
+					yield i
+					if i == a { break }
+					i = i - 1
+				}
+			}
+			""";
+		var source = new SourceFile($"<injected {type} iterators>", text, new SourceScope());
+		var parser = new Parser(module.ownPackage!, source);
+		parser.readNextToken();
+		while (!parser.isDone) scope.addNode(parser.parseNode(module, this, scope));
 	}
 
 	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)

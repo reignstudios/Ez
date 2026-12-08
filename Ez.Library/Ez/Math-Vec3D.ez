@@ -21,11 +21,46 @@ struct V3D<T>
 		me.z = n
 	}
 	
+	init(v V2D<T>)
+	{
+		me.x = v.x
+		me.y = v.y
+		me.z = 0.0
+	}
+	
+	init(n N2D<T>)
+	{
+		me.x = n.x
+		me.y = n.y
+		me.z = 0.0
+	}
+	
 	init(n N3D<T>)
 	{
 		me.x = n.x
 		me.y = n.y
 		me.z = n.z
+	}
+	
+	init(v V2D<T>, z T)
+	{
+		me.x = v.x
+		me.y = v.y
+		me.z = z
+	}
+	
+	init(n N2D<T>, z T)
+	{
+		me.x = n.x
+		me.y = n.y
+		me.z = z
+	}
+	
+	init(x T, y T)
+	{
+		me.x = x
+		me.y = y
+		me.z = 0.0
 	}
 	
 	init(x T, y T, z T)
