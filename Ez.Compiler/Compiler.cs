@@ -484,17 +484,7 @@ public class Compiler
 			{
 				foreach (var source in moduleSourceScope.sourceFiles)
 				{
-					//Console.Write("- ");
-					//Console.WriteLine(source.path);
-
-					var parser = new Parser(package, source);
-					parser.readNextToken(); // Read first token.
-
-					while (!parser.isDone)
-					{
-						var node = parser.parseNode(module, module, moduleScope);
-						moduleSourceScope.addNode(node);
-					}
+					moduleSourceScope.injectParsedSource(package, module, module, source, moduleScope);
 				}
 			}
 

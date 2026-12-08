@@ -262,8 +262,7 @@ public class TypeDefine : KeyDefine
 	private void injectIntegerIterators()
 	{
 		var module = this.ownModule!;
-		if (this.definition == null) this.setDefinition(new CodeScope());
-		var scope = (CodeScope)this.definition!;
+		var scope = this.getOrCreateCodeScope();
 		var type = this.nameToken.toText();
 		var text = $$"""
 			iter countTo(n {{type}}) {{type}}
@@ -301,10 +300,7 @@ public class TypeDefine : KeyDefine
 				}
 			}
 			""";
-		var source = new SourceFile($"<injected {type} iterators>", text, new SourceScope());
-		var parser = new Parser(module.ownPackage!, source);
-		parser.readNextToken();
-		while (!parser.isDone) scope.addNode(parser.parseNode(module, this, scope));
+		scope.injectTemplate(module.ownPackage!, module, this, $"<injected {type} iterators>", text);
 	}
 
 	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)

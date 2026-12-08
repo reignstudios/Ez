@@ -277,6 +277,16 @@ public abstract class KeyDefine : NamedDefine
 		this.definition?.resolveStatements(ownModule, ownScope);
 	}
 
+	internal CodeScope getOrCreateCodeScope()
+	{
+		if (this.definition is CodeScope scope) return scope;
+		if (this.definition != null)
+			throw new Compiler.Error($"Expected a code scope for {this.nameToken.toError()}");
+		scope = new CodeScope();
+		this.setDefinition(scope);
+		return scope;
+	}
+
 	public void setDefinition(Definition? definition)
 	{
 		if (definition == null)

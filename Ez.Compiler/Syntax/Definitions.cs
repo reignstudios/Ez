@@ -54,6 +54,26 @@ public class CodeScope : Scope
 	public CodeScope() : base()
 	{ }
 
+	internal Node[] injectParsedSource(Package package, Module module, KeyDefine owner, SourceFile source, CodeScope? parseScope = null)
+	{
+		var parser = new Parser(package, source);
+		parser.readNextToken();
+		var parsedNodes = new System.Collections.Generic.List<Node>();
+		while (!parser.isDone)
+		{
+			var node = parser.parseNode(module, owner, parseScope ?? this);
+			this.addNode(node);
+			parsedNodes.Add(node);
+		}
+		return parsedNodes.ToArray();
+	}
+
+	internal Node[] injectTemplate(Package package, Module module, KeyDefine owner, string sourceName, string text)
+	{
+		var source = new SourceFile(sourceName, text, this as SourceScope ?? new SourceScope());
+		return this.injectParsedSource(package, module, owner, source);
+	}
+
 	// ---
 
 	public void addNode(Node node)
