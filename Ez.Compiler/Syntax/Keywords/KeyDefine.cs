@@ -17,6 +17,7 @@ public abstract class NamedDefine : AttributedNode
 	public Token keyToken;
 	public Token? meToken;
 	public Token nameToken;
+	internal CodeScope? extensionScope;
 
 	internal Node nameNode;
 

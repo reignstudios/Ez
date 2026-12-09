@@ -178,7 +178,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		else if (node is FreeAction freeAction) this.writeFreeAction(writer, freeAction, tabCount);
 		else if (node is FreeScope freeScope) this.writeFreeScope(writer, freeScope, tabCount);
 
-		else throw new Compiler.Error($"Unhandled node type: {node.GetType().Name}");
+		else if (node is not ImplBlock) throw new Compiler.Error($"Unhandled node type: {node.GetType().Name}");
 	}
 
 	public void writeScopeNodes(StreamWriter writer, Scope ownScope, DefineContext context, int tabCount)
@@ -187,6 +187,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		foreach (var node in ownScope.nodes)
 		{
 			if (node is Module) continue; // Skip modules as they are recursively written to individual files.
+			if (node is ImplBlock) continue; // Its declarations are emitted separately.
 
 			this.writeStatement(writer, node, context, tabCount);
 		}

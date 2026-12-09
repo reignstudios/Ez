@@ -447,6 +447,7 @@ public struct Parser
 
 		else if (this.token.isText(Lexer.initKeyword)) this.token.kind = Token.Kind.InitKeyword;
 		else if (this.token.isText(Lexer.finiKeyword)) this.token.kind = Token.Kind.FiniKeyword;
+		else if (this.token.isText(Lexer.implKeyword)) this.token.kind = Token.Kind.ImplKeyword;
 		else if (this.token.isText(Lexer.funcKeyword)) this.token.kind = Token.Kind.FuncKeyword;
 		else if (this.token.isText(Lexer.constKeyword)) this.token.kind = Token.Kind.ConstKeyword;
 		else if (this.token.isText(Lexer.iterKeyword)) this.token.kind = Token.Kind.IterKeyword;
@@ -541,6 +542,7 @@ public struct Parser
 
 			case Token.Kind.InitKeyword: return this.parseInitKeyword(ownModule, ownDefine, ownScope);
 			case Token.Kind.FiniKeyword: return this.parseFiniKeyword(ownModule, ownDefine, ownScope);
+			case Token.Kind.ImplKeyword: return this.parseImplKeyword(ownModule, ownDefine, ownScope);
 			case Token.Kind.FuncKeyword:
 			case Token.Kind.IterKeyword: return this.parseFuncKeyword(ownModule, ownDefine, ownScope);
 
@@ -1123,11 +1125,15 @@ public struct Parser
 	{
 		if (this.token.kind != Token.Kind.EqualOperator)
 			return this.tryParseDefinition(ownModule, owner, ownScope);
+		
 		var equal = this.token;
+		
 		this.readNextToken();
+		
 		var target = this.tryParseTypeNode();
 		if (target == null)
 			throw new Compiler.Error($"A type alias requires a type name: {equal.toError()}");
+		
 		return new Assignment(equal, target);
 	}
 
@@ -1162,48 +1168,94 @@ public struct Parser
 			nameToken = this.token;
 			this.readNextToken(true);
 		}
+		
 		var isDefine = isNamed && this.token.kind == Token.Kind.EqualOperator;
 		var parameters = isDefine ? null : this.parseFuncParameters(ownModule, ownDefine, ownScope);
 		var typeNode = (ownDefine is TypeDefine ownerTypeDefine)
 			? ownerTypeDefine.makeSelfTypeName()
 			: throw new Compiler.Error($"Invalid hidden type node define: {this.token.toError()}");
+		
 		var typeAttrs = this.tryParseAttributes();
+		
 		Token? returnKeyToken = null;
 		if (ownDefine is TypeDefine initOwnerType)
 		{
 			if (initOwnerType.isOwningHeapType()) returnKeyToken = Token.OutKeyword;
 			else if (initOwnerType.keyToken.kind == Token.Kind.EntityKeyword) returnKeyToken = Token.RefKeyword;
 		}
+		
 		var returnDefine = new ReturnDefine(ownModule, ownDefine, ownScope, returnKeyToken, keyToken, typeNode);
 		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, parameters, returnDefine, typeAttrs);
 		var funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);
+		
 		funcDefine.isInitializerDefine = isDefine;
+		
 		if (funcDefinition is Assignment alias && !isNamed)
 			throw new Compiler.Error($"An initializer alias requires a name: {alias.equalToken.toError()}");
+		
 		funcDefine.setDefinition(funcDefine.lowerAlias(funcDefinition));
 
 		return funcDefine;
 	}
 
+	private ImplBlock parseImplKeyword(Module? module, KeyDefine? owner, CodeScope? scope)
+	{
+		var keyword = this.token;
+		if (module == null || owner is not Module || scope == null)
+			throw new Compiler.Error($"`impl` requires module scope: {keyword.toError()}");
+		this.readNextToken(true);
+		
+		var target = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected a type after `impl`: {keyword.toError()}");
+		if (this.token.kind != Token.Kind.OpenBrace)
+			throw new Compiler.Error($"Expected an `impl` body: {this.token.toError()}");
+		
+		var bodyParser = this;
+		int depth = 0;
+		do {
+			if (this.token.kind == Token.Kind.OpenBrace) depth++;
+			if (this.token.kind == Token.Kind.CloseBrace) depth--;
+			this.readNextToken();
+		} while (!this.isDone && depth != 0);
+		
+		if (depth != 0) throw new Compiler.Error($"Unclosed `impl` body: {keyword.toError()}");
+		
+		return new ImplBlock(keyword, module, scope, target, bodyParser);
+	}
+
+	internal LocalScope parseImplBody(Module module, TypeDefine type) => this.parseLocalScope(module, type);
+
 	private FuncDefine parseFiniKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyword = this.token;
-		if (ownDefine is not TypeDefine type || (!type.isOwningHeapType() && !type.isEntity()) || type.hasAttribute<ExternAttribute>())
+		
+		if (ownDefine is not TypeDefine type || (
+				!type.isOwningHeapType() &&
+				!type.isEntity()
+			) || type.hasAttribute<ExternAttribute>())
 			throw new Compiler.Error($"`fini` requires a non-extern object, memory, or entity type: {keyword.toError()}");
+		
 		if (type.finalizer != null)
 			throw new Compiler.Error($"A type can declare only one `fini`: {keyword.toError()}");
+		
 		this.readNextToken(true);
+		
 		if (this.token.kind != Token.Kind.OpenParameter)
 			throw new Compiler.Error($"Expected `()` after `fini`: {this.token.toError()}");
+		
 		this.readNextToken(true);
+		
 		if (this.token.kind != Token.Kind.CloseParameter)
 			throw new Compiler.Error($"`fini` takes no parameters: {this.token.toError()}");
+		
 		this.readNextToken(true);
+		
 		var function = new FuncDefine(ownModule, type, ownScope, keyword, Token.MeKeyword, TypeDefine.finiName, null, null, null);
 		if (this.tryParseDefinition(ownModule, function, ownScope) is not CodeScope body)
 			throw new Compiler.Error($"`fini` requires a body: {keyword.toError()}");
+		
 		function.setDefinition(body);
 		type.finalizer = function;
+		
 		return function;
 	}
 
@@ -1234,19 +1286,36 @@ public struct Parser
 
 		var parameters = this.parseFuncParameters(ownModule, ownDefine, ownScope);
 		var returnDefine = this.tryParseFuncReturnDefine(ownModule, ownDefine, ownScope, nameToken);
+		
 		if (keyToken.kind == Token.Kind.IterKeyword && (returnDefine == null || nameToken.kind != Token.Kind.LowerCaseWord))
 			throw new Compiler.Error($"`iter` requires a name and a yield type: {keyToken.toError()}");
-		var implicitOperatorReturn = returnDefine == null && meToken != null &&
-			nameToken.kind != Token.Kind.LowerCaseWord && ownDefine is TypeDefine { keyToken.kind: Token.Kind.StructKeyword };
+		
+		var implicitOperatorReturn =
+			returnDefine == null &&
+			meToken != null &&
+			nameToken.kind != Token.Kind.LowerCaseWord &&
+			ownDefine is TypeDefine { keyToken.kind: Token.Kind.StructKeyword };
 		if (implicitOperatorReturn)
 			returnDefine = new ReturnDefine(ownModule, ownDefine, ownScope, null, nameToken, ((TypeDefine)ownDefine!).makeSelfTypeName());
+		
 		var funcAttrs = this.tryParseAttributes();
 		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, parameters, returnDefine, funcAttrs);
 		var funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);
+		
 		if (implicitOperatorReturn && funcDefinition is CodeScope operatorBody)
-			operatorBody.addNode(new ReturnAction(ownModule, funcDefine, operatorBody, Token.ReturnKeyword, new Name(Token.MeKeyword)));
+			operatorBody.addNode(
+				new ReturnAction(
+					ownModule,
+					funcDefine,
+					operatorBody,
+					Token.ReturnKeyword,
+					new Name(Token.MeKeyword)
+				)
+			);
+		
 		if (keyToken.kind == Token.Kind.IterKeyword && funcDefinition is not CodeScope)
 			throw new Compiler.Error($"`iter` requires a body: {keyToken.toError()}");
+		
 		funcDefine.setDefinition(funcDefine.lowerAlias(funcDefinition));
 
 		return funcDefine;

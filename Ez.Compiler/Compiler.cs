@@ -554,6 +554,8 @@ public class Compiler
 
 		Console.WriteLine();
 		Console.WriteLine("...INJECTING - Pre-Resolve...");
+		foreach (var package in packages)
+			if (package.definition is CodeScope scope) ImplBlock.attachAll(scope);
 
 		foreach (var package in packages)
 		{

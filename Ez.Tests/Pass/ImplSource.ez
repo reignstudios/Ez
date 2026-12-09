@@ -1,0 +1,6 @@
+struct Foo {}
+impl Foo {
+	var me.extra Int
+	init() { me.extra = 3 }
+}
+func main() {}

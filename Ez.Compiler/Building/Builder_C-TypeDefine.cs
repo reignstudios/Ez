@@ -191,6 +191,7 @@ public partial class Builder_C
 
 		foreach (var varDefine in codeScope.varDefines)
 		{
+			if (varDefine.extensionScope != null) continue;
 			if (varDefine.meToken != null) continue;
 			if (varDefine.isDef()) continue;
 

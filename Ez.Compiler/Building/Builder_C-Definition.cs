@@ -116,6 +116,7 @@ public partial class Builder_C
 		{
 			foreach (var funcDefine in ownScope.funcDefines)
 			{
+				if (funcDefine.extensionScope != null) continue;
 				writer.WriteLine();
 				writeTabs(writer, tabCount);
 				this.writeNode(writer, funcDefine, default, tabCount);

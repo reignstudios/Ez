@@ -22,6 +22,7 @@ object Armor
 {
 	var me.kind Int
 	init() { me.kind = 3 }
+	fini() { IO.print("GOT HERE!") }
 }
 
 entity Ship
@@ -41,6 +42,22 @@ entity Ship
 		me.alive.health = 1.0
 		me.engine.fuel = fuel
 		me.engine.force = 0.0
+	}
+}
+
+impl Ship
+{
+	var me.test Int
+	
+	func me.explode()
+	{
+		me.test += 1
+		IO.print("BOOM!")
+	}
+	
+	fini()
+	{
+		IO.write("DEAD: %i\n", me.id)
 	}
 }
 
@@ -73,6 +90,8 @@ func main()
 	
 	print()
 	print(s1, s2, s3, s4, s5) # FIXME: Need to be illegal use-after-free of `s1`/`s2`/`s3`/..
+	
+	s1.explode()
 }
 
 func print()

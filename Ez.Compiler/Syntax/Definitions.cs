@@ -467,6 +467,9 @@ public class CodeScope : Scope
 			}
 
 			var ownerScope = this.owner.ownScope;
+			if (this.owner is NamedDefine { extensionScope: not null } extension && ownerScope is CodeScope attachedScope)
+				return attachedScope.findNameDefine(nameToken, isGlobal, caller, false) ??
+					extension.extensionScope.findNameDefine(nameToken, isGlobal, caller);
 			if (ownerScope == null) return null;
 
 			if (ownerScope is EnumScope ownerEnumScope) return ownerEnumScope.findNameDefine(nameToken);
@@ -540,7 +543,7 @@ public class CodeScope : Scope
 		// NOTE: Pass in self as scope instead of incoming parameter.
 		foreach (var node in this.nodes)
 		{
-			node.resolveStructure(ownModule, this, null);
+			node.resolveStructure(node is NamedDefine { extensionScope: not null } extension ? extension.ownModule : ownModule, this, null);
 		}
 	}
 
@@ -549,7 +552,7 @@ public class CodeScope : Scope
 		// NOTE: Pass in self as scope instead of incoming parameter.
 		foreach (var node in this.nodes)
 		{
-			node.resolveStatements(ownModule, this, null, null);
+			node.resolveStatements(node is NamedDefine { extensionScope: not null } extension ? extension.ownModule : ownModule, this, null, null);
 			CopyAction.validateOwningTarget(node, Token.Kind.None);
 		}
 	}

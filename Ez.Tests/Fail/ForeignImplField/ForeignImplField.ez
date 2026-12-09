@@ -1,0 +1,9 @@
+module Original {
+	struct Foo { var me.value Int }
+}
+
+impl Original.Foo {
+	var me.extra Int
+}
+
+func main() {}

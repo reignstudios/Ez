@@ -15,6 +15,14 @@
 
 ## Type Categories
 
+- Non-extern, non-primitive value types require at least one instance field or a base with storage. Enums require at least one enumerator. Type aliases use the layout of their target.
+
+### Type extensions
+
+- A module-scope `impl Type { ... }` adds declarations to an existing non-generic type with a code body. The target may be module-qualified.
+- An `impl` in the type's module can add instance fields, globals, constants, and functions. An `impl` in another module can add globals, constants, and functions; it cannot add instance fields, initializers, or finalizers.
+- Cross-module extension functions can access the target's members through `me` and resolve module-level names in the module containing the `impl`.
+
 ### `enum`
 - **Model intent**: Named integer constants.
 - **Memory storage**: inline (local, global, field)

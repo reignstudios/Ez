@@ -50,6 +50,7 @@ public struct Token
 		// Func Keywords
 		InitKeyword,
 		FiniKeyword,
+		ImplKeyword,
 		//FiniKeyword,
 		FuncKeyword,
 		IterKeyword,
@@ -256,6 +257,7 @@ public struct Token
 	private static readonly Source source_FiniKeyword = new Source(Lexer.finiKeyword);
 	private static readonly Source source_FuncKeyword = new Source(Lexer.funcKeyword);
 	private static readonly Source source_IterKeyword = new Source(Lexer.iterKeyword);
+	private static readonly Source source_ImplKeyword = new Source(Lexer.implKeyword);
 
 	// Action Keywords
 	private static readonly Source source_IsKeyword = new Source(Lexer.isKeyword);
@@ -400,9 +402,10 @@ public struct Token
 
 	// Func Keywords
 	public static Token InitKeyword => new Token(source_InitKeyword) { kind = Kind.InitKeyword, last = source_InitKeyword.text.Length, line = noLine };
-	//public static Token FiniKeyword => new Token(finiSource) { kind = Kind.FiniKeyword, last = source_FiniKeyword.text.Length, line = noLine };
+	public static Token FiniKeyword => new Token(source_FiniKeyword) { kind = Kind.FiniKeyword, last = source_FiniKeyword.text.Length, line = noLine };
 	public static Token FuncKeyword => new Token(source_FuncKeyword) { kind = Kind.FuncKeyword, last = source_FuncKeyword.text.Length, line = noLine };
 	public static Token IterKeyword => new Token(source_IterKeyword) { kind = Kind.IterKeyword, last = source_IterKeyword.text.Length, line = noLine };
+	public static Token ImplKeyword => new Token(source_ImplKeyword) { kind = Kind.ImplKeyword, last = source_ImplKeyword.text.Length, line = noLine };
 
 	// Action Keywords
 	public static Token IsKeyword => new Token(source_IsKeyword) { kind = Kind.IsKeyword, last = source_IsKeyword.text.Length, line = noLine };

@@ -1,0 +1,12 @@
+def increment = 4
+impl ImplSource.Foo {
+	def min = -123
+	var xyz Int = 2
+	func me.jump() Int { return me.extra + increment }
+}
+func main() {
+	var foo = ImplSource.Foo()
+	if foo.jump() != 7 { C.Lib.exit(1) }
+	if ImplSource.Foo.xyz != 2 { C.Lib.exit(2) }
+	if ImplSource.Foo.min != -123 { C.Lib.exit(3) }
+}

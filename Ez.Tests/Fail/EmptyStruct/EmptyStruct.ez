@@ -1,0 +1,5 @@
+struct Bar {
+	init() {}
+}
+
+func main() {}

@@ -359,6 +359,7 @@ public class TypeDefine : KeyDefine
 
 		var definitionScope = this.definition is Assignment ? new CodeScope { owner = this } : ownScope;
 		this.definition?.resolveStructure(ownModule, definitionScope);
+		this.validateNonEmptyLayout();
 
 		// Handle type aliases.
 		if (this.definition is Assignment assignDef)
@@ -368,6 +369,35 @@ public class TypeDefine : KeyDefine
 			if (targetTypeDef == this) throw new Compiler.Error($"Cyclic type alias definition detected on `{this.nameToken.toText()}`: {this.nameToken.toError()}");
 			this.aliasTypeDefine = targetTypeDef;
 			this.aliasTargetTypeName = assignDef.node.getTypeName();
+		}
+	}
+
+	private void validateNonEmptyLayout()
+	{
+		if (this.definition is Assignment ||
+			this.hasAttribute<ExternAttribute>() ||
+			this.isNumeric) return;
+
+		switch (this.keyToken.kind)
+		{
+			case Token.Kind.EnumKeyword:
+				if (this.definition is EnumScope { valueDefines.Length: > 0 }) return;
+				throw new Compiler.Error($"An enum requires at least one value: {this.nameToken.toError()}");
+			
+			case Token.Kind.UnionKeyword:
+			case Token.Kind.StructKeyword:
+			case Token.Kind.AspectKeyword:
+			case Token.Kind.TupleKeyword:
+			case Token.Kind.PieceKeyword:
+				if (this.getBaseDefine() != null) return;
+				if (this.definition is CodeScope { varDefines: not null } scope)
+				{
+					foreach (var field in scope.varDefines)
+					{
+						if (field.isMember()) return;
+					}
+				}
+				throw new Compiler.Error($"A type with no storage requires at least one instance field: {this.nameToken.toError()}");
 		}
 	}
 

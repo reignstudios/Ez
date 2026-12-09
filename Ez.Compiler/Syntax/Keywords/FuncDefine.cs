@@ -319,6 +319,7 @@ public class FuncDefine : KeyDefine
 	internal readonly System.Collections.Generic.List<ValueSpecialization> valueSpecializations = new();
 	private Scope? signatureScope(Scope? enclosing)
 	{
+		if (this.extensionScope != null) return new CodeScope { owner = this };
 		if (this.parameters != null)
 			foreach (var parameter in this.parameters)
 				if (parameter.isTypeParameter) return new CodeScope { owner = this };

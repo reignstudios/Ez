@@ -18,6 +18,11 @@ public partial class Builder_C
 		{
 			this.writeDefinition(writer, module.definition, module, DefineContext.Member, -1);
 		}
+		if (module.definition is CodeScope scope)
+			foreach (var node in scope.nodes)
+				if (node is ImplBlock block)
+					foreach (var member in block.members)
+						if (member is FuncDefine function) this.writeFuncDefine(writer, function, tabCount);
 	}
 
 	// ---
@@ -158,6 +163,16 @@ public partial class Builder_C
 
 	private void writeModuleUsedGlobalVars(StreamWriter writer, Module module)
 	{
+		if (module.definition is CodeScope scope)
+			foreach (var node in scope.nodes)
+				if (node is ImplBlock block)
+					foreach (var member in block.members)
+						if (member is VarDefine variable && !variable.isDef())
+						{
+							writer.WriteLine();
+							this.writeVarDefine(writer, variable, DefineContext.Member, 0);
+							writer.WriteLine(';');
+						}
 		if (module.usedTypeDefines == null) return;
 
 		// Write type global vars.
