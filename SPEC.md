@@ -168,6 +168,8 @@
 
 ## Finalizers
 
+- Normal program termination finalizes live entities and owning globals in linked modules, including their owned fields. Shutdown invokes finalizers without reclaiming storage. Fatal termination can bypass finalization.
+
 - A non-extern `object`, `memory`, or `entity` can declare one `fini() { ... }` body. It receives `me` and takes no arguments or return value.
 - Finalizers run during destruction, before owned fields are dropped, the entity is removed, or storage is recycled. The concrete destructor runs finalizers from the derived type to its bases. A deferred `free` runs the finalizers when the deferred destruction is processed.
 - Cleanup after partial initialization or failure is part of the future error-handling design.

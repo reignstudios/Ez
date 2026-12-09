@@ -73,6 +73,7 @@ public partial class Builder_C : Builder
 			{
 				// Write the module header.
 				this.writeUseExterns(writer, module);
+				if (module.exitModules.Count != 0 || module.hasExitFinalizers) writer.WriteLine("#include <stdlib.h>");
 
 				writeEzWeakHeader(writer); // Write temporary `EzWeak` header for weak (`!`) fat-pointer implimentation.
 
@@ -84,20 +85,34 @@ public partial class Builder_C : Builder
 				// Write the module contents.
 				this.isHeader = false;
 				this.writeModule(writer, module, 0);
+				if (module.hasExitFinalizers) this.writeExitFinalizers(writer, module);
 
 				// Write C main function.
 				if (module == Compiler.mainModule)
 				{
-					var mainFunc = Compiler.findMainFunc();
+					this.writeComment(writer, "Program Entry", 0);
 
-					writer.WriteLine();
-					this.writeComment(writer, "Application Entry", 0);
+					//foreach (var exitModule in module.exitModules)
+					//{
+					//	writer.Write("\nvoid ");
+					//	this.writeExitName(writer, exitModule);
+					//	writer.WriteLine("(void);");
+					//}
 
 					writer.WriteLine();
 					writer.WriteLine("int main(void) {");
-							
+
+					// Write exit calls.
+					foreach (var exitModule in module.exitModules)
+					{
+						writer.Write("\tif (atexit(");
+						this.writeExitName(writer, exitModule);
+						writer.WriteLine(") != 0) return 1;");
+					}
+					
+					// Write main call.
 					writeTabs(writer, 1);
-					this.writeFuncName(writer, mainFunc);
+					this.writeFuncName(writer, Compiler.findMainFunc());
 					writer.WriteLine("();");
 
 					writeTabs(writer, 1);

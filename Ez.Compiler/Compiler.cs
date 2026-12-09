@@ -627,6 +627,11 @@ public class Compiler
 		if (mainModule != null)
 		{
 			foreach (var plan in selectBuildModules(mainModule))
+				foreach (var module in plan.modules)
+					if (module.definition is CodeScope scope) prepareExitRoots(module, scope);
+			foreach (var package in packages) resolveExitFinalizers(package);
+
+			foreach (var plan in selectBuildModules(mainModule))
 			{
 				foreach (var module in plan.modules) module.addSpecializedMemberTypes();
 			}
@@ -634,6 +639,88 @@ public class Compiler
 		validateSpecializations();
 		TakeAction.finishFunctionFlow();
 		FreeScopeAnalysis.resolve();
+	}
+
+	private static void prepareExitRoots(Module module, CodeScope scope)
+	{
+		if (scope.varDefines != null)
+		{
+			foreach (var variable in scope.varDefines)
+			{
+				if (variable.ownModule != module ||
+					!variable.isGlobal() ||
+					variable.isDef() ||
+					variable.isRef() ||
+					variable.hasAttribute<ExternAttribute>()) continue;
+				
+				var type = variable.getTypeName();
+				if (type == null || type.isWeak() || type.hasPointerMarks()) continue;
+				
+				var owner = type.getTypeDefine()?.getTypeDefine();
+				if (owner == null || owner.isEntity() || owner.prepareExitFinalizer() is not FuncDefine exit) continue;
+				
+				module.addUsedFuncDefine(exit);
+				
+				if (exit.ownModule != module) exit.isUsedByOtherModules = true;
+				
+				module.exitGlobals.Add(variable);
+			}
+		}
+		
+		if (scope.typeDefines != null)
+		{
+			foreach (var type in scope.typeDefines)
+			{
+				if (type.isEntity() && type != ezType_Entity && type.prepareExitFinalizer() != null)
+					module.exitEntities.Add(type);
+
+				if (type.definition is CodeScope body) prepareExitRoots(module, body);
+			}
+		}
+		
+		if (scope.nodes == null) return;
+		
+		foreach (var node in scope.nodes)
+		{
+			if (node is ImplBlock block)
+			{
+				foreach (var member in block.members)
+				{
+					if (member is VarDefine variable)
+					{
+						prepareExitRoots(module, new CodeScope { varDefines = [variable], nodes = [] });
+					}
+				}
+			}
+		}
+	}
+
+	private static void resolveExitFinalizers(KeyDefine owner)
+	{
+		if (owner.definition is not CodeScope scope) return;
+		
+		if (owner is TypeDefine { exitFinalizer: not null } type)
+		{
+			var exit = type.exitFinalizer;
+			exit.resolveStructure(type.ownModule, scope, null);
+			exit.resolveStatements(type.ownModule, scope, null, null);
+		}
+		
+		if (scope.typeDefines != null)
+		{
+			foreach (var child in scope.typeDefines)
+			{
+				resolveExitFinalizers(child);
+			}
+		}
+		
+		if (scope.modules != null)
+		{
+			foreach (var module in scope.modules)
+			{
+				resolveExitFinalizers(module);
+			}
+		}
 	}
 
 	// ---
@@ -659,6 +746,10 @@ public class Compiler
 		var timer = Stopwatch.StartNew();
 
 		var buildPlans = selectBuildModules(mainModule);
+		mainModule.exitModules.Clear();
+		foreach (var plan in buildPlans)
+			foreach (var module in plan.modules)
+				if (module.hasExitFinalizers) mainModule.exitModules.Add(module);
 
 		// Setup cache directory path for language.
 		var cachePath = setupLanguageCachePath(language); // TODO: Handle per-module in the future.

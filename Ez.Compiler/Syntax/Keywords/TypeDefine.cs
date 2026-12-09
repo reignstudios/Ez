@@ -172,6 +172,37 @@ public class TypeDefine : KeyDefine
 	internal static readonly Token _kill_NameToken = Token.Name("_kill");
 	internal static readonly Token finiName = Token.Name("_fini");
 	internal FuncDefine? finalizer;
+	internal FuncDefine? exitFinalizer;
+	private bool plannedExitFinalizer;
+	private static readonly Token exitFinalizerName = Token.Name("_exit");
+
+	internal FuncDefine? prepareExitFinalizer()
+	{
+		if (this.plannedExitFinalizer) return this.exitFinalizer;
+		this.plannedExitFinalizer = true;
+		
+		if (this.killFuncDefine == null || this.definition is not CodeScope scope) return null;
+		
+		var body = new CodeScope();
+		this.injectFinalizerCalls(body);
+		this.injectFreeMemberCalls(body, this, new Name(Token.MeKeyword), null, false, true);
+		
+		if (body.nodes == null || body.nodes.Length == 0) return null;
+		
+		this.exitFinalizer = this.injectDestructor(scope, exitFinalizerName);
+		this.exitFinalizer.setDefinition(body);
+		
+		foreach (var node in body.nodes)
+		{
+			if (node is IfAction branch)
+			{
+				branch.ownDefine = this.exitFinalizer;
+			}
+		}
+		
+		return this.exitFinalizer;
+	}
+
 	internal static readonly Token _copy_NameToken = Token.Name("_copy");
 	internal static readonly Token _clone_NameToken = Token.Name("clone");
 
@@ -504,13 +535,7 @@ public class TypeDefine : KeyDefine
 			this.injectFreeDispatch();
 		}
 
-		for (TypeDefine? type = this; type != null; type = type.getBaseDefine())
-		{
-			if (type.finalizer is not FuncDefine finalizer) continue;
-			var method = new Name(finalizer.nameToken) { define = finalizer, isPrebound = true };
-			var target = new DotOperator(Token.DotOperator, new Name(Token.MeKeyword), method);
-			funcCodeDef.addNode(new Call(target, Token.OpenParameter, Token.CloseParameter));
-		}
+		this.injectFinalizerCalls(funcCodeDef);
 
 		// Walk this type, its base types, and embedded aspects to add owned-member drops.
 		this.injectFreeMemberCalls(funcCodeDef, this, new Name(Token.MeKeyword), destructor, false);
@@ -662,7 +687,20 @@ public class TypeDefine : KeyDefine
 	private static Call memberDestructorCall(Node receiver, Token name) =>
 		new Call(new DotOperator(Token.DotOperator, receiver, new Name(name)), Token.OpenParameter, Token.CloseParameter);
 
-	private void injectFreeMemberCalls(CodeScope funcCodeDef, TypeDefine ownerType, Node rootExpr, FuncDefine destructor, bool deferHeapDrops)
+	private void injectFinalizerCalls(CodeScope body)
+	{
+		for (TypeDefine? type = this; type != null; type = type.getBaseDefine())
+		{
+			if (type.finalizer is not FuncDefine finalizer) continue;
+			
+			var method = new Name(finalizer.nameToken) { define = finalizer, isPrebound = true };
+			var target = new DotOperator(Token.DotOperator, new Name(Token.MeKeyword), method);
+
+			body.addNode(new Call(target, Token.OpenParameter, Token.CloseParameter));
+		}
+	}
+
+	private void injectFreeMemberCalls(CodeScope funcCodeDef, TypeDefine ownerType, Node rootExpr, FuncDefine? destructor, bool deferHeapDrops, bool exitOnly = false)
 	{
 		TypeDefine? currentType = ownerType;
 		while (currentType != null)
@@ -692,7 +730,19 @@ public class TypeDefine : KeyDefine
 					var isInline = actualVarTypeDef.isOwningInlineType() || actualVarTypeDef.isAspect();
 					if (isInline || (actualVarTypeDef.isHeapType() && !actualVarTypeDef.hasAttribute<ExternAttribute>()))
 					{
-						var memberKillCall = memberDestructorCall(memberExpr, deferHeapDrops ? _free_NameToken : _kill_NameToken);
+						Call memberKillCall;
+						if (exitOnly)
+						{
+							var exit = actualVarTypeDef.prepareExitFinalizer();
+							if (exit == null) continue;
+
+							var method = new Name(exit.nameToken) { define = exit, isPrebound = true };
+							memberKillCall = new Call(new DotOperator(Token.DotOperator, memberExpr, method), Token.OpenParameter, Token.CloseParameter);
+						}
+						else
+						{
+							memberKillCall = memberDestructorCall(memberExpr, deferHeapDrops ? _free_NameToken : _kill_NameToken);
+						}
 
 						if (!varDef.isOptional())
 						{

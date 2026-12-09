@@ -1,0 +1,27 @@
+var calls Int = 0
+var root Check?
+var absent Check?
+
+object Resource {
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { calls = calls * 10 + me.id }
+}
+
+object Check {
+	init() {}
+	fini() { if calls != 123 { C.Lib.abort() } }
+}
+
+entity Holder {
+	var me.resource Resource?
+	init(id Int) { me.resource = Resource(id) }
+}
+
+func main() {
+	root = Check()
+	ref removed = Holder(1)
+	free removed
+	ref second = Holder(2)
+	ref third = Holder(3)
+}

@@ -7,6 +7,10 @@ using System.Linq;
 
 public class Module : KeyDefine
 {
+	internal readonly List<TypeDefine> exitEntities = new();
+	internal readonly List<VarDefine> exitGlobals = new();
+	internal readonly List<Module> exitModules = new();
+	internal bool hasExitFinalizers => this.exitEntities.Count != 0 || this.exitGlobals.Count != 0;
 	// These are accumulated defines used by this module which are needed for C output.
 	public Package? ownPackage;
 	public ConfigFile[]? configFiles;
