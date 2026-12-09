@@ -166,6 +166,12 @@
 - Downcast is **not** supported by design. Use `trait` for polymorphism.
 - A `memory` type cannot declare a base or be used as a base. Its implicit `Memory` header is the sole exception.
 
+## C runtime allocation
+
+- `EZLIBC` points to the directory containing the C runtime header, `Ez.h`.
+- Fresh `object` and `entity` instances use the page-backed bump allocator by default (`-EzFixed`). `-CAlloc` uses C `malloc` for those instances instead. Both modes reuse instances from their type's freelist before allocating fresh storage.
+- Flexible allocations, including ECS backing arrays and `memory` instances, use the existing C allocation paths.
+
 ## Finalizers
 
 - Normal program termination finalizes live entities and owning globals in linked modules, including their owned fields. Shutdown invokes finalizers without reclaiming storage. Fatal termination can bypass finalization.

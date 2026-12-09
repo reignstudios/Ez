@@ -38,11 +38,15 @@ static class Program
 		Console.WriteLine("   -test   -- Run program and treat stderr or a nonzero exit code as a test failure.");
 		Console.WriteLine("   -single -- Build without multi-threading.");
 		Console.WriteLine();
+		Console.WriteLine("  Build Params:");
+		Console.WriteLine("   -allocC  -- Use C allocator (malloc/free).");
+		Console.WriteLine("   -allocEz -- Use Ez allocators (default).");
+		Console.WriteLine();
 		Console.WriteLine("  Build Commands:");
-		Console.WriteLine("   -parse      -- Parse ONLY (no symbol resolve).");
-		Console.WriteLine("   -check      -- Check ONLY (no write or build).");
-		Console.WriteLine("   -noWrite    -- Do NOT write output files.");
-		Console.WriteLine("   -noBuild    -- Do NOT build output files.");
+		Console.WriteLine("   -parse   -- Parse ONLY (no symbol resolve).");
+		Console.WriteLine("   -check   -- Check ONLY (no write or build).");
+		Console.WriteLine("   -noWrite -- Do NOT write output files.");
+		Console.WriteLine("   -noBuild -- Do NOT build output files.");
 		Console.WriteLine();
 		Console.WriteLine("   -build PATH -- Place the executable in PATH.");
 		Console.WriteLine("   -cache PATH -- Place the .ez cache directory inside PATH.");
@@ -98,6 +102,7 @@ static class Program
 		var testProgram = false;
 
 		var cStandard = CStandard.Default;
+		var allocator = FixedAllocator.Ez;
 		var buildMode = BuildMode.Default;
 		string? buildDirectory = null;
 		string? cacheDirectory = null;
@@ -116,6 +121,8 @@ static class Program
 				case "-C11": cStandard = CStandard.C11; break;
 				case "-C17": cStandard = CStandard.C17; break;
 				case "-C23": cStandard = CStandard.C23; break;
+				case "-allocC": allocator = FixedAllocator.C; break;
+				case "-allocEz": allocator = FixedAllocator.Ez; break;
 
 				case "-O0": buildMode = BuildMode.O0; break;
 				case "-O1": buildMode = BuildMode.O1; break;
@@ -224,7 +231,7 @@ static class Program
 
 			timePass("Statement resolution", Compiler.resolveStatements);
 
-			Compiler.build(mainModuleLang, cStandard, buildMode, writeFiles, buildFiles, useParallel);
+			Compiler.build(mainModuleLang, cStandard, buildMode, writeFiles, buildFiles, useParallel, allocator);
 
 			if (runProgram || testProgram)
 			{

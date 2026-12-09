@@ -75,7 +75,7 @@ public partial class Builder_C : Builder
 				this.writeUseExterns(writer, module);
 				if (module.exitModules.Count != 0 || module.hasExitFinalizers) writer.WriteLine("#include <stdlib.h>");
 
-				writeEzWeakHeader(writer); // Write temporary `EzWeak` header for weak (`!`) fat-pointer implimentation.
+				writer.WriteLine("#include <Ez.h>");
 
 				this.writeModuleUsedTypes(writer, module); // Write type definitions.
 				this.writeModuleUsedFunctions(writer, module); // Write function forward-declares.

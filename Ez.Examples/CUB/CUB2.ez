@@ -1,0 +1,138 @@
+object Node
+{
+	var me.x Int
+	var me.y Int
+	var me.left Node?
+	var me.right Node?
+	
+	init(x Int) {
+		me.x = x
+		me.y = C.Lib.rand()
+		
+		# TODO: Comment these out once default-member-injection is fixed:
+		me.left = nil
+		me.right = nil
+	}
+	
+	func me.split(out left Node?, out right Node?, val Int)
+	{
+		if me == nil {
+			left = nil
+			right = nil
+			return
+		}
+		
+		if me.x < val {
+			left = me
+			left.right.split(left.right, right, val)
+		} else {
+			right = me
+			right.left.split(left, right.left, val)
+		}
+	}
+	
+	func me.split(out left Node?, out equal Node?, out right Node?, val Int)
+	{
+		out equalOrRight Node?
+		me.split(left, equalOrRight, val)
+		equalOrRight.split(equal, right, val + 1)
+	}
+}
+
+func merge(in lower Node?, in upper Node?) out Node?
+{
+	if lower == nil { return upper }
+	if upper == nil { return lower }
+	
+	if lower.y < upper.y
+	{
+		lower.right = merge(lower.right, upper)
+		return lower
+	}
+	else
+	{
+		upper.left = merge(lower, upper.left)
+		return upper
+	}
+}
+
+func merge(in lower Node?, in equal Node?, in upper Node?) out Node?
+{
+	return merge(merge(lower, equal), upper)
+}
+
+# ---
+
+object Tree
+{
+	var me.root Node?
+	
+	init() {
+		me.root = nil
+	}
+	
+	func me.hasValue(x Int) Bool
+	{
+		out left Node?
+		out equal Node?
+		out right Node?
+		me.root.split(left, equal, right, x)
+		
+		var found Bool = equal != nil
+		me.root = merge(left, equal, right)
+		return found
+	}
+
+	func me.insert(x Int)
+	{
+		out left Node?
+		out equal Node?
+		out right Node?
+		me.root.split(left, equal, right, x)
+		
+		if equal == nil { equal = Node(x) }
+		me.root = merge(left, equal, right)
+	}
+
+	func me.erase(x Int)
+	{
+		out left Node?
+		out equal Node?
+		out right Node?
+		me.root.split(left, equal, right, x)
+		
+		me.root = merge(left, right)
+		free equal # Required to free `equal` here.
+	}
+}
+
+func main()
+{
+	C.Lib.srand(C.Time.time(0))
+	
+	var tree = Tree()
+	var cur Int = 5
+	var res Int = 0
+
+	var start Number = C.Time.clock()
+
+	for i = Int.countFrom(1, 1000000)
+	{
+		var a Int = i % 3
+		cur = (cur * 57 + 43) % 10007
+		#match a {
+		#	0 { tree.insert(cur) }
+		#	1 { tree.erase(cur) }
+		#	2 { if tree.hasValue(cur) { res += 1 } }
+		#}
+		if a == 0 { tree.insert(cur) }
+		else a == 1 { tree.erase(cur) }
+		else a == 2 { if tree.hasValue(cur) { res = res + 1 } }
+	}
+	
+	var stop Number = C.Time.clock()
+	var cps Number = C.Time.clocksPerSec
+	
+	IO.write("Elapsed: %.3f\n", (stop - start) / cps)
+	IO.write("Result: %i\n", res)
+}

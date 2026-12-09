@@ -85,7 +85,7 @@ internal sealed class FreeScopeAnalysis(FreeScope rootScope)
 		var type = receiver?.substituteGenerics(context);
 		if (function.ownDefine is TypeDefine owner && function == owner.freeFuncDefine && owner.lostRoot != null)
 		{
-			type ??= owner.makeSelfTypeName();
+			type ??= owner.selfTypeName;
 			lostTypes.TryAdd(newTypeKeyText(type), type);
 			// Its member drops run from _kill after the depth is zero.
 			return;

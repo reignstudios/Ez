@@ -35,6 +35,7 @@ func atoll(str Char*) LLong @extern("atoll")
 #func strtoull(nptr restrict const Char*, endptr restrict Char**, base Int) ULLInt @extern("strtoull")
 
 func malloc(size Size) Void* @extern("malloc")
+func fixedAlloc(size Size) Void* @extern("Ez_fixed_alloc")
 func calloc(nitems Size, size Size) Void* @extern("calloc")
 func realloc(ptr Void*, size Size) Void* @extern("realloc")
 func aligned_alloc(alignment Size, size Size) Void* @extern("aligned_alloc")

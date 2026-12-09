@@ -73,7 +73,7 @@ public partial class Builder_C
 
 			writeTabs(writer, tabs + 1);
 
-			var receiverType = genericContext ?? owner.makeSelfTypeName();
+			var receiverType = genericContext ?? owner.selfTypeName;
 			this.writeTypeName(writer, receiverType, DefineContext.Member);
 			if (owner.isPointerWhenPassed() && !owner.isPointer(DefineContext.Member)) writer.Write('*');
 

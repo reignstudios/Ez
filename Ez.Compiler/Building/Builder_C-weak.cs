@@ -8,25 +8,10 @@ public partial class Builder_C
 	// for that we'll need more generic type restriction features and possible other casting features added. So this is the "working solution" for now.
 
 	private const string EzWeak_Type = "EzWeak"; // NOTE: Renamed to `EzWeak2` to temporarily avoid conflicts with `Ez.Weak` type in standard lib.
-	private const string EzWeak_genID_Type = "uintptr_t"; // HACK: Must match `Object`/`Entity` type's `genID` field size.
 	private const string EzWeak_ctorCall = EzWeak_Type;
-	private const string EzWeak_genIDCall = "EzWeak_genID";
+	//private const string EzWeak_genIDCall = "EzWeak_genID";
 	private const string EzWeak_isValidCall = "EzWeak_isValid";
 	private const string EzWeak_isEqualCall = "EzWeak_isEqual";
-
-	private static void writeEzWeakHeader(StreamWriter writer)
-	{
-		//// HACK: Write standard C headers.
-		//writer.WriteLine("#include <stdlib.h>");
-		writer.WriteLine("#include <stdint.h>");
-		//writer.WriteLine("#include <string.h>");
-
-		writer.WriteLine($"struct {EzWeak_Type} {{ void *ptr; {EzWeak_genID_Type} genID; }};");
-		writer.WriteLine($"static inline {EzWeak_genID_Type} {EzWeak_genIDCall}(const void *ptr) {{ return *({EzWeak_genID_Type}*)ptr; }}");
-		writer.WriteLine($"static inline struct {EzWeak_Type} {EzWeak_ctorCall}(void *ptr) {{ return (struct {EzWeak_Type}){{ ptr, ptr ? {EzWeak_genIDCall}(ptr) : 0 }}; }}");
-		writer.WriteLine($"static inline int {EzWeak_isValidCall}(struct {EzWeak_Type} ref) {{ return ref.ptr && {EzWeak_genIDCall}(ref.ptr) == ref.genID; }}");
-		writer.WriteLine($"static inline int {EzWeak_isEqualCall}(struct {EzWeak_Type} a, struct {EzWeak_Type} b) {{ return a.ptr == b.ptr && a.genID == b.genID; }}");
-	}
 
 	private void writeWeakPointer(StreamWriter writer, Node node, DefineContext context)
 	{

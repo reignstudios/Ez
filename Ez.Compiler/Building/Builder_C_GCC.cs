@@ -5,6 +5,11 @@ using System.IO;
 using System.Diagnostics;
 using System.Collections.Generic;
 
+public enum FixedAllocator
+{
+	Ez, C
+}
+
 public enum CStandard
 {
 	Default,
@@ -219,13 +224,14 @@ public static class Builder_C_GCC
 		return paths;
 	}
 
-	public static void buildModuleLibrary(string cachePath, Module module, CStandard cstd, BuildMode mode)
+	public static void buildModuleLibrary(string cachePath, Module module, CStandard cstd, BuildMode mode, string runtimePath, FixedAllocator allocator)
 	{
 		var cStandard = getStdCArgument(cstd);
 		var buildArgs = getBuildArguments(mode);
 		var configArgs = getBuildConfigArguments(module);
 		var sourcePath = Builder_C.pathToSource(cachePath, module);
 		var objectPath = Builder_C.pathToObject(cachePath, module);
+		var allocatorArg = allocator == FixedAllocator.C ? " -DEZ_FIXED_USE_MALLOC" : "";
 
 		try
 		{
@@ -235,7 +241,7 @@ public static class Builder_C_GCC
 				process.StartInfo = new ProcessStartInfo
 				{
 					FileName = "gcc",
-					Arguments = $"\"{sourcePath}\" {cStandard}{buildArgs}{configArgs}{commonArgs} -c -o \"{objectPath}\"",
+					Arguments = $"\"{sourcePath}\" {cStandard}{buildArgs}{configArgs}{commonArgs} -I \"{runtimePath}\"{allocatorArg} -c -o \"{objectPath}\"",
 					UseShellExecute = false, // Required for redirecting output.
 					RedirectStandardOutput = true, // Capture the output.
 					RedirectStandardError = true,  // Capture errors.

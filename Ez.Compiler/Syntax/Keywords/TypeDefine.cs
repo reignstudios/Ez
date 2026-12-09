@@ -353,6 +353,7 @@ public class TypeDefine : KeyDefine
 		if (this.genericDefines != null)
 			foreach (var parameter in this.genericDefines)
 				parameter.valueType?.resolveStructure(ownModule, this.definition as CodeScope ?? ownScope, null);
+		this.selfTypeName = this.createSelfTypeName(true);
 		if (this.baseTypeNode != null)
 		{
 			var baseResolveScope = (this.definition is CodeScope selfTypeScope) ? selfTypeScope : ownScope;
@@ -623,7 +624,8 @@ public class TypeDefine : KeyDefine
 		reuse.addNode(assign(this.deadRootName(), heapMember(instance, objectNext_Name)));
 		
 		var fresh = new LocalScope();
-		fresh.addNode(assign(new Name(instance), heapLibraryCall(Token.C_Lib_malloc, size)));
+		var allocator = this.isObject() || isEntity ? Token.Name("fixedAlloc") : Token.C_Lib_malloc;
+		fresh.addNode(assign(new Name(instance), heapLibraryCall(allocator, size)));
 		fresh.addNode(assign(heapMember(instance, objectGenID_Name), new Literal(Token.ZeroLiteral)));
 		fresh.addNode(assign(heapMember(instance, objectNext_Name), new Literal(Token.NoneLiteral)));
 
@@ -783,7 +785,12 @@ public class TypeDefine : KeyDefine
 		}
 	}
 
-	public TypeName makeSelfTypeName()
+	// Bound once during structure resolution. Consumers must not resolve or mutate it.
+	internal TypeName selfTypeName { get; private set; } = null!;
+
+	public TypeName makeSelfTypeName() => this.createSelfTypeName(false);
+
+	private TypeName createSelfTypeName(bool bind)
 	{
 		Generic[]? genericArgs = null;
 		if (this.genericDefines != null)
@@ -791,12 +798,25 @@ public class TypeDefine : KeyDefine
 			genericArgs = new Generic[this.genericDefines.Length];
 			for (int i = 0; i < this.genericDefines.Length; ++i)
 			{
-				var genParamName = new TypeName(this.genericDefines[i].nameToken, null, null);
-				genericArgs[i] = new Generic(this.genericDefines[i].valueType == null ? genParamName : new Name(genParamName.token));
+				var parameter = this.genericDefines[i];
+				if (parameter.valueType == null)
+				{
+					var name = new TypeName(parameter.nameToken, null, null);
+					if (bind) name.define = name.typeDefine = parameter;
+					genericArgs[i] = new Generic(name) { typeName = bind ? name : null };
+				}
+				else
+				{
+					var name = new Name(parameter.nameToken);
+					if (bind) name.define = parameter;
+					genericArgs[i] = new Generic(name) { typeName = bind ? parameter.valueType.getTypeName() : null };
+				}
 			}
 		}
 
-		return new TypeName(this.nameToken, genericArgs, null);
+		var self = new TypeName(this.nameToken, genericArgs, null);
+		if (bind) self.define = self.typeDefine = this;
+		return self;
 	}
 
 	public bool hasAspectMembers()

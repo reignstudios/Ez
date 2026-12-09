@@ -725,9 +725,17 @@ public class Compiler
 
 	// ---
 
-	public static void build(Language language, CStandard cstd, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel)
+	public static void build(Language language, CStandard cstd, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel, FixedAllocator allocator = FixedAllocator.Ez)
 	{
 		stage = Stage.Build;
+		string? runtimePath = null;
+		if (language == Language.C && buildFiles)
+		{
+			var directory = Environment.GetEnvironmentVariable("EZLIBC");
+			if (string.IsNullOrWhiteSpace(directory) || !File.Exists(Path.Combine(directory, "Ez.h")))
+				throw new Error("Set EZLIBC to the directory containing the Ez C runtime header (Ez.h).");
+			runtimePath = Path.GetFullPath(directory);
+		}
 
 		if (mainModule == null)
 		{
@@ -804,8 +812,8 @@ public class Compiler
 			if (buildFiles)
 			{
 				timer.Restart();
-				if (useParallel) Parallel.ForEach(plan.modules, parallelOptions, m => buildModule(language, cachePath, m, cstd, mode));
-				else { foreach (var module in plan.modules) buildModule(language, cachePath, module, cstd, mode); }
+				if (useParallel) Parallel.ForEach(plan.modules, parallelOptions, m => buildModule(language, cachePath, m, cstd, mode, runtimePath, allocator));
+				else { foreach (var module in plan.modules) buildModule(language, cachePath, module, cstd, mode, runtimePath, allocator); }
 				reportBuildTime("Compiling output", timer);
 			}
 
@@ -950,7 +958,7 @@ public class Compiler
 		}
 	}
 
-	private static void buildModule(Language language, string cachePath, Module module, CStandard cstd, BuildMode mode)
+	private static void buildModule(Language language, string cachePath, Module module, CStandard cstd, BuildMode mode, string? runtimePath, FixedAllocator allocator)
 	{
 		var moduleScope = module.definition as CodeScope;
 		if (moduleScope == null) return;
@@ -959,7 +967,7 @@ public class Compiler
 		{
 			switch (language)
 			{
-				case Language.C: Builder_C_GCC.buildModuleLibrary(cachePath, module, cstd, mode); break;
+				case Language.C: Builder_C_GCC.buildModuleLibrary(cachePath, module, cstd, mode, runtimePath!, allocator); break;
 				default: throw new Error($"Failed to build module `{module.nameToken.toError()}`: Invalid language option '{language.ToString()}'");
 			}
 		}
