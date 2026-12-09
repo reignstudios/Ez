@@ -1,9 +1,11 @@
 #ifndef EZ_RUNTIME_H
 #define EZ_RUNTIME_H
 
-//#include <stdint.h>
-//#include <stddef.h>
+#include <stdint.h>
+#include <stddef.h>
 #include <stdlib.h>
+
+/* --- EzWeak --- */
 
 struct EzWeak
 {
@@ -11,20 +13,18 @@ struct EzWeak
 	uintptr_t genID;
 };
 
-static inline uintptr_t EzWeak_genID(const void *ptr)
-{
-	return *(const uintptr_t *)ptr;
-}
-
 static inline struct EzWeak EzWeak(void *ptr)
 {
-	struct EzWeak ref = { ptr, ptr ? EzWeak_genID(ptr) : 0 };
+	struct EzWeak ref = {
+		ptr,
+		ptr ? *(const uintptr_t*)ptr : 0 /* Do we need this comparison at all? The assumption it MIGHT be null here is valid? */
+	};
 	return ref;
 }
 
 static inline int EzWeak_isValid(struct EzWeak ref)
 {
-	return ref.ptr && EzWeak_genID(ref.ptr) == ref.genID;
+	return ref.ptr && ref.genID == *(const uintptr_t*)ref.ptr;
 }
 
 static inline int EzWeak_isEqual(struct EzWeak a, struct EzWeak b)
@@ -32,55 +32,103 @@ static inline int EzWeak_isEqual(struct EzWeak a, struct EzWeak b)
 	return a.ptr == b.ptr && a.genID == b.genID;
 }
 
-#ifdef EZ_FIXED_USE_MALLOC
-#define Ez_flex_alloc(size) malloc(size)
-#define Ez_fixed_alloc(size) malloc(size)
+/* --- EzFixedAlloc --- */
+
+#if defined(_WIN32)
+#include <malloc.h>
+#include <windows.h>
 #else
-#define Ez_flex_alloc(size) malloc(size)
+#include <sys/mman.h>
+#endif
+
+struct EzFixedAllocPage
+{
+	struct EzFixedAllocPage *prev;
+	size_t size;
+};
 
 struct EzFixedAlloc
 {
+	struct EzFixedAllocPage *page;
 	unsigned char *next;
 	size_t remaining;
 };
 
-static inline void *Ez_fixed_alloc(size_t size)
+static inline void *EzFixedAlloc_new(struct EzFixedAlloc *heap, size_t size, size_t alignment)
 {
-	static struct EzFixedAlloc heap;
-	const size_t pageSize = 64 * 1024;
-
-	#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
-	const size_t alignment = _Alignof(max_align_t);
-	#else
-	const size_t alignment = __alignof__(union {
-		long double real;
-		long long integer;
-		void *pointer;
-	});
-	#endif
-
-	unsigned char *result;
-
-	if (size == 0) size = 1;
-	if (size > pageSize / 2) {
-		result = (unsigned char*)malloc(size);
-		//if (!result) abort();
-		return result;
+	size_t padding = (-(uintptr_t)heap->next) & (alignment - 1);
+	
+	if (padding > heap->remaining || size > heap->remaining - padding)
+	{
+		size_t pageSize = sizeof(struct EzFixedAllocPage) + alignment - 1 + size;
+		if (pageSize < 64 * 1024) pageSize = 64 * 1024;
+		
+		struct EzFixedAllocPage *page;
+		#if defined(_WIN32)
+		page = (struct EzFixedAllocPage*)VirtualAlloc(NULL, pageSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+		if (!page) abort();
+		#else
+		page = mmap(NULL, pageSize, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+		if (page == MAP_FAILED) abort();
+		#endif
+		
+		page->prev = heap->page;
+		page->size = pageSize;
+		heap->page = page;
+		heap->next = (unsigned char *)(page + 1);
+		heap->remaining = pageSize - sizeof(*page);
+		
+		padding = (-(uintptr_t)heap->next) & (alignment - 1);
 	}
-
-	size = ((size + alignment - 1) / alignment) * alignment;
-	if (size > heap.remaining) {
-		/* Fixed-size instances recycle through Ez's freelists. Keep the pages alive. */
-		heap.next = (unsigned char*)malloc(pageSize);
-		//if (!heap.next) abort();
-		heap.remaining = pageSize;
-	}
-
-	result = heap.next;
-	heap.next += size;
-	heap.remaining -= size;
-
+	
+	unsigned char *result = heap->next + padding;
+	heap->next = result + size;
+	heap->remaining -= padding + size;
+	
 	return result;
 }
+
+static inline void EzFixedAlloc_reset(struct EzFixedAlloc *heap)
+{
+	while (heap->page)
+	{
+		struct EzFixedAllocPage *page = heap->page;
+		heap->page = page->prev;
+		
+		#if defined(_WIN32)
+		VirtualFree(page, 0, MEM_RELEASE);
+		#else
+		munmap(page, page->size);
+		#endif
+	}
+	
+	heap->next = NULL;
+	heap->remaining = 0;
+}
+
+static inline void EzFixedAlloc_destroy(struct EzFixedAlloc *heap)
+{
+	EzFixedAlloc_reset(heap);
+}
+
+/* --- EzAlloc --- */
+
+#ifdef EZ_FIXED_USE_MALLOC
+
+#if defined(_WIN32)
+#define Ez_flex_alloc(size) malloc(size)
+#define Ez_fixed_alloc(size, alignment) _aligned_malloc(size, alignment)
+#else
+#define Ez_flex_alloc(size) malloc(size)
+#define Ez_fixed_alloc(size, alignment) aligned_alloc(alignment, size)
+#endif
+
+#else
+
+static struct EzFixedAlloc EzFixedAlloc_heap; /* NOTE: Single global heap atm -- will be thread-local heaps in future. */
+
+#define Ez_flex_alloc(size) malloc(size)
+#define Ez_fixed_alloc(size, alignment) EzFixedAlloc_new(&EzFixedAlloc_heap, size, alignment)
+
 #endif
 #endif

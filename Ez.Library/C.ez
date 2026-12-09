@@ -41,6 +41,7 @@ struct LDouble @decimal(16) @extern("long double")
 # NOTE: Currently these work because `Void` matches ANYTHING.
 # TODO: In the future these need to take in a `Type` kind explicitly.
 func sizeof(type Void) Size @extern("sizeof")
+func alignof(type Void) Size @extern("__alignof__")
 func alignof(type Void) Size @extern("alignof") # TODO: Make `@alignAs(...)` operator.
 func offsetof(type Void, memberDesignator Int) Size @extern("offsetof")
 

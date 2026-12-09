@@ -169,7 +169,7 @@
 ## C runtime allocation
 
 - `EZLIBC` points to the directory containing the C runtime header, `Ez.h`.
-- Fresh `object` and `entity` instances use the page-backed bump allocator by default (`-EzFixed`). `-CAlloc` uses C `malloc` for those instances instead. Both modes reuse instances from their type's freelist before allocating fresh storage.
+- Fresh `object` and `entity` instances use the page-backed bump allocator by default (`-allocEz`). `-allocC` uses the platform's aligned C allocation function instead. Both modes reuse instances from their type's freelist before allocating fresh storage. Generated C supplies the size and alignment of the concrete heap layout.
 - Flexible allocations, including ECS backing arrays and `memory` instances, use the existing C allocation paths.
 
 ## Finalizers

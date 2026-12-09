@@ -232,6 +232,7 @@ public static class Builder_C_GCC
 		var sourcePath = Builder_C.pathToSource(cachePath, module);
 		var objectPath = Builder_C.pathToObject(cachePath, module);
 		var allocatorArg = allocator == FixedAllocator.C ? " -DEZ_FIXED_USE_MALLOC" : "";
+		var platformArg = OperatingSystem.IsLinux() ? " -D_DEFAULT_SOURCE" : "";
 
 		try
 		{
@@ -241,7 +242,7 @@ public static class Builder_C_GCC
 				process.StartInfo = new ProcessStartInfo
 				{
 					FileName = "gcc",
-					Arguments = $"\"{sourcePath}\" {cStandard}{buildArgs}{configArgs}{commonArgs} -I \"{runtimePath}\"{allocatorArg} -c -o \"{objectPath}\"",
+					Arguments = $"\"{sourcePath}\" {cStandard}{buildArgs}{configArgs}{commonArgs} -I \"{runtimePath}\"{allocatorArg}{platformArg} -c -o \"{objectPath}\"",
 					UseShellExecute = false, // Required for redirecting output.
 					RedirectStandardOutput = true, // Capture the output.
 					RedirectStandardError = true,  // Capture errors.

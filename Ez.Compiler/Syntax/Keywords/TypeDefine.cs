@@ -584,7 +584,7 @@ public class TypeDefine : KeyDefine
 	private static Node assign(Node target, Node value) =>
 		new BinaryOperator(Token.EqualOperator, target, value);
 
-	internal static Call heapLibraryCall(Token name, Node argument) =>
+	internal static Call heapLibraryCall(Token name, params Node[] arguments) =>
 		new Call(
 			new DotOperator(
 				Token.DotOperator,
@@ -597,7 +597,7 @@ public class TypeDefine : KeyDefine
 			),
 			Token.OpenParameter,
 			Token.CloseParameter,
-			[argument]
+			arguments
 		);
 
 	internal Node[] buildHeapAllocation(FuncDefine function, CodeScope scope, Token instance, TypeName type, Node? tailSize = null)
@@ -624,8 +624,14 @@ public class TypeDefine : KeyDefine
 		reuse.addNode(assign(this.deadRootName(), heapMember(instance, objectNext_Name)));
 		
 		var fresh = new LocalScope();
-		var allocator = this.isObject() || isEntity ? Token.Name("fixedAlloc") : Token.C_Lib_malloc;
-		fresh.addNode(assign(new Name(instance), heapLibraryCall(allocator, size)));
+		Node allocationCall = heapLibraryCall(Token.C_Lib_malloc, size);
+		if (this.isObject() || isEntity)
+		{
+			var alignment = new Call(new DotOperator(Token.DotOperator, new TypeName(Token.C, null, null),
+				new Name(Token.Name("alignof"))), Token.OpenParameter, Token.CloseParameter, [type]);
+			allocationCall = heapLibraryCall(Token.Name("fixedAlloc"), size, alignment);
+		}
+		fresh.addNode(assign(new Name(instance), allocationCall));
 		fresh.addNode(assign(heapMember(instance, objectGenID_Name), new Literal(Token.ZeroLiteral)));
 		fresh.addNode(assign(heapMember(instance, objectNext_Name), new Literal(Token.NoneLiteral)));
 
