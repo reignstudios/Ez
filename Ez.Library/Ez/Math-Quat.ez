@@ -7,6 +7,8 @@ struct Quat
 
 	# ---
 	
+	init identity = Quat()
+	
 	init()
 	{
 		me.x = 0.0
@@ -21,7 +23,7 @@ struct Quat
 		me.y = y
 		me.z = z
 		me.w = w
-		me = me.normalize()
+		me = me.normal()
 	}
 	
 	init(axis Norm3D, angle Num)
@@ -32,7 +34,7 @@ struct Quat
 		me.y = axis.y * sine
 		me.z = axis.z * sine
 		me.w = C.Math.cosf(half)
-		#me.normalize()
+		#me.normal()
 	}
 	
 	init(basis Basis3D) # Requires an orthonormal, right-handed basis.
@@ -45,7 +47,7 @@ struct Quat
 			me.y = (basis.z.x - basis.x.z) / s
 			me.z = (basis.x.y - basis.y.x) / s
 			me.w = s * 0.25
-			me.normalize()
+			me = me.normal()
 			return
 		}
 		
@@ -56,7 +58,7 @@ struct Quat
 			me.y = (basis.x.y + basis.y.x) / s
 			me.z = (basis.x.z + basis.z.x) / s
 			me.w = (basis.y.z - basis.z.y) / s
-			me.normalize()
+			me = me.normal()
 			return
 		}
 		
@@ -67,7 +69,7 @@ struct Quat
 			me.y = s * 0.25
 			me.z = (basis.y.z + basis.z.y) / s
 			me.w = (basis.z.x - basis.x.z) / s
-			me.normalize()
+			me = me.normal()
 			return
 		}
 		
@@ -76,33 +78,49 @@ struct Quat
 		me.y = (basis.y.z + basis.z.y) / s
 		me.z = s * 0.25
 		me.w = (basis.x.y - basis.y.x) / s
-		me.normalize()
+		me = me.normal()
 	}
 	
-	#init fromEuler(x Num, y Num, z Num)
-	#{
-	#	var hx Num = x * 0.5
-	#	var hy Num = y * 0.5
-	#	var hz Num = z * 0.5
-	#
-	#	var cx Num = C.Math.cosf(hx);
-	#	var sx Num = C.Math.sinf(hx);
-	#
-	#	var cy Num = C.Math.cosf(hy);
-	#	var sy Num = C.Math.sinf(hy);
-	#
-	#	var cz Num = C.Math.cosf(hz);
-	#	var sz Num = C.Math.sinf(hz);
-	#
-	#	var q Quaternion
-	#	q.x = (sx * cy * cz) - (cx * sy * sz)
-	#	q.y = (cx * sy * cz) + (sx * cy * sz)
-	#	q.z = (cx * cy * sz) - (sx * sy * cz)
-	#	q.w = (cx * cy * cz) + (sx * sy * sz)
-	#	return q
-	#}
+	init assume(x Num, y Num, z Num, w Num)
+	{
+		me.x = x
+		me.y = y
+		me.z = z
+		me.w = w
+	}
 	
-	func me.normalize() Quat
+	init euler(x Num, y Num, z Num)
+	{
+		var hx Num = x * 0.5
+		var hy Num = y * 0.5
+		var hz Num = z * 0.5
+	
+		var cx Num = C.Math.cosf(hx)
+		var sx Num = C.Math.sinf(hx)
+	
+		var cy Num = C.Math.cosf(hy)
+		var sy Num = C.Math.sinf(hy)
+	
+		var cz Num = C.Math.cosf(hz)
+		var sz Num = C.Math.sinf(hz)
+		
+		me.x = (sx * cy * cz) - (cx * sy * sz)
+		me.y = (cx * sy * cz) + (sx * cy * sz)
+		me.z = (cx * cy * sz) - (sx * sy * cz)
+		me.w = (cx * cy * cz) + (sx * sy * sz)
+		#me = me.normal()
+	}
+	
+	# ---
+	
+	#func me - (q Quat) { me = q.transform(me.invert()) }
+	#func me + (q Quat) { me = q.transform(me) }
+	#func me * (n Num) {  } # TODO: Add radians around existing axis.
+	#func me * (n Num) {  } # TODO: Scale rotation around existing axis.
+	
+	# ---
+	
+	func me.normal() Quat
 	{
 		var x = me.x
 		var y = me.y
@@ -167,7 +185,7 @@ struct Quat
 			cosine = -cosine
 		}
 		
-		var u Num = 1 - t
+		var u Num = 1.0 - t
 		var v Num = t
 		if cosine < 0.9995
 		{
@@ -177,7 +195,7 @@ struct Quat
 			v = C.Math.sinf(v * angle) / sine
 		}
 		
-		return Quat(
+		return Quat( # TODO: Find out if this can be assumed normalized.
 			me.x * u + quat.x * v,
 			me.y * u + quat.y * v,
 			me.z * u + quat.z * v,
@@ -185,27 +203,43 @@ struct Quat
 		)
 	}
 
-	func me.transform(vec Vec3D) Vec3D
+	#func me.transform(q Quat) Quat
+	#{
+	#	#return Quat(
+	#	#	q.w * me.w - q.x * me.x - q.y * me.y - q.z * me.z,
+	#	#	q.w * me.x + q.x * me.w + q.y * me.z - q.z * me.y,
+	#	#	q.w * me.y - q.x * me.z + q.y * me.w + q.z * me.x,
+	#	#	q.w * me.z + q.x * me.y - q.y * me.x + q.z * me.w
+	#	#)
+	#	return Quat(
+	#		me.w * q.w - me.x * q.x - me.y * q.y - me.z * q.z,
+	#		me.w * q.x + me.x * q.w + me.y * q.z - me.z * q.y,
+	#		me.w * q.y - me.x * q.z + me.y * q.w + me.z * q.x,
+	#		me.w * q.z + me.x * q.y - me.y * q.x + me.z * q.w
+	#	)
+	#}
+
+	func me.transform(v Vec3D) Vec3D
 	{
 		var axis = Vec3D(me.x, me.y, me.z)
-		var first = axis.cross(vec)
+		var first = axis.cross(v)
 		var second = axis.cross(first)
 		return Vec3D(
-			vec.x + 2 * (me.w * first.x + second.x),
-			vec.y + 2 * (me.w * first.y + second.y),
-			vec.z + 2 * (me.w * first.z + second.z)
+			v.x + 2.0 * (me.w * first.x + second.x),
+			v.y + 2.0 * (me.w * first.y + second.y),
+			v.z + 2.0 * (me.w * first.z + second.z)
 		)
 	}
 
-	func me.transform(norm Norm3D) Norm3D
+	func me.transform(n Norm3D) Norm3D
 	{
 		var axis = Vec3D(me.x, me.y, me.z)
-		var first = axis.cross(norm)
+		var first = axis.cross(n)
 		var second = axis.cross(first)
 		return Norm3D.assume( # TODO: Find out if this can be assumed normalized.
-			norm.x + 2 * (me.w * first.x + second.x),
-			norm.y + 2 * (me.w * first.y + second.y),
-			norm.z + 2 * (me.w * first.z + second.z)
+			n.x + 2.0 * (me.w * first.x + second.x),
+			n.y + 2.0 * (me.w * first.y + second.y),
+			n.z + 2.0 * (me.w * first.z + second.z)
 		)
 	}
 }

@@ -12,7 +12,7 @@ func mixed(T, def count Int, value T) T { return value }
 func example(T) Int
 {
 	var value T
-	return C.sizeof(T)
+	return C.sizeof(T) as Int
 }
 
 object Temporary<T>

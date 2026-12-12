@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 
 using System;
 using System.IO;
@@ -8,6 +8,11 @@ using System.Collections.Generic;
 public enum FixedAllocator
 {
 	Ez, C
+}
+
+public enum CCompiler
+{
+	GCC, Clang, MSVC
 }
 
 public enum CStandard
@@ -36,7 +41,7 @@ public enum ArchMode
 	AVX512,
 }
 
-public static class Builder_C_GCC
+public static class Builder_C_CC
 {
 	private static readonly object ConsoleLock = new object();
 
@@ -128,7 +133,7 @@ public static class Builder_C_GCC
 		}
 	}
 
-	private static string getBuildConfigArguments(Module module)
+	private static string getBuildConfigArguments(Module module, bool msvc)
 	{
 		if (module.configFiles == null) return "";
 
@@ -153,7 +158,7 @@ public static class Builder_C_GCC
 			{
 				foreach (var includePath in moduleCIncludePaths)
 				{
-					configArgs += $" -I\"{configFile.resolvePath(includePath)}\"";
+					configArgs += $" {(msvc ? "/I" : "-I")}\"{configFile.resolvePath(includePath)}\"";
 				}
 			}
 		}
@@ -161,7 +166,7 @@ public static class Builder_C_GCC
 		return configArgs;
 	}
 
-	private static string getLinkConfigArguments(List<Module> modules)
+	private static string getLinkConfigArguments(List<Module> modules, bool msvc)
 	{
 		var configArgs = "";
 
@@ -188,7 +193,7 @@ public static class Builder_C_GCC
 				{
 					foreach (var libraryPath in moduleCLibraryPaths)
 					{
-						configArgs += $" -L\"{configFile.resolvePath(libraryPath)}\"";
+						configArgs += $" {(msvc ? "/LIBPATH:" : "-L")}\"{configFile.resolvePath(libraryPath)}\"";
 					}
 				}
 			}
@@ -200,7 +205,7 @@ public static class Builder_C_GCC
 				{
 					foreach (var libraryName in moduleCLibraryNames)
 					{
-						configArgs += $" -l{libraryName}";
+						configArgs += msvc ? $" \"{libraryName}.lib\"" : $" -l{libraryName}";
 					}
 				}
 			}
@@ -209,145 +214,83 @@ public static class Builder_C_GCC
 		return configArgs;
 	}
 
-	private static string getLinkPaths(string cachePath, List<Module> modules)
+	private static void run(CCompiler compiler, string phase, string target, string arguments)
+	{
+		var executable = compiler switch {
+			CCompiler.GCC => "gcc",
+			CCompiler.Clang => "clang",
+			CCompiler.MSVC => "cl",
+			_ => "gcc"
+		};
+
+		using var process = new Process
+		{
+			StartInfo = new ProcessStartInfo
+			{
+				FileName = executable,
+				Arguments = arguments,
+				UseShellExecute = false,
+				RedirectStandardOutput = true,
+				RedirectStandardError = true,
+				CreateNoWindow = true
+			}
+		};
+		
+		void writeOutput(object sender, DataReceivedEventArgs e)
+		{
+			if (e.Data != null) lock (ConsoleLock) Console.WriteLine(e.Data);
+		}
+		process.OutputDataReceived += writeOutput;
+		process.ErrorDataReceived += writeOutput;
+		try { process.Start(); }
+		catch (System.ComponentModel.Win32Exception ex)
+		{
+			throw new Compiler.Error($"{compiler} - Could not start '{executable}': {ex.Message}");
+		}
+		process.BeginOutputReadLine();
+		process.BeginErrorReadLine();
+		process.WaitForExit();
+		if (process.ExitCode != 0) throw new Compiler.Error($"{compiler} - {phase} FAILURE: {target}");
+		lock (ConsoleLock) Console.WriteLine($"{compiler} - {phase} SUCCESS: {target}");
+	}
+
+	public static void buildModuleLibrary(string cachePath, Module module, CStandard cstd, BuildMode mode, string runtimePath, FixedAllocator allocator, CCompiler compiler)
+	{
+		var isMSVC = (compiler == CCompiler.MSVC);
+		var source = Builder_C.pathToSource(cachePath, module);
+		var output = Builder_C.pathToObject(cachePath, module, compiler);
+		var define = (allocator == FixedAllocator.C) ? (isMSVC ? " /DEZ_FIXED_USE_MALLOC" : " -DEZ_FIXED_USE_MALLOC") : "";
+		var config = getBuildConfigArguments(module, isMSVC);
+		var platform = OperatingSystem.IsLinux() ? " -D_DEFAULT_SOURCE" : "";
+		var arguments = isMSVC
+			? $"{Builder_C_MSVC.compileOptions(cstd, mode)} /I\"{runtimePath}\"{define}{config} /c \"{source}\" /Fo\"{output}\""
+			: $"\"{source}\" {getStdCArgument(cstd)}{getDriverOptions(mode, compiler, false)}{config}{commonArgs} -I \"{runtimePath}\"{define}{platform} -c -o \"{output}\"";
+		
+		run(compiler, "Build", Path.GetFileName(source), arguments);
+	}
+
+	public static void linkModulesToExecutable(string cachePath, string output, List<Module> modules, CStandard cstd, BuildMode mode, CCompiler compiler)
 	{
 		var paths = "";
-
 		foreach (var module in modules)
 		{
-			var objectPath = Builder_C.pathToObject(cachePath, module);
-			paths += $" \"{objectPath}\"";
-
-			lock (ConsoleLock) Console.WriteLine($"GCC - Link: {Path.GetFileName(objectPath)}");
+			paths += $" \"{Builder_C.pathToObject(cachePath, module, compiler)}\"";
 		}
 
-		return paths;
+		var isMSVC = (compiler == CCompiler.MSVC);
+		var config = getLinkConfigArguments(modules, isMSVC);
+		var arguments = isMSVC
+			? $"/nologo /Fe\"{output}\"{paths} /link{config}"
+			: $"{paths} {getStdCArgument(cstd)}{getDriverOptions(mode, compiler, true)}{config}{commonArgs} -o \"{output}\"";
+		
+		run(compiler, "Link", Path.GetFileName(output), arguments);
 	}
 
-	public static void buildModuleLibrary(string cachePath, Module module, CStandard cstd, BuildMode mode, string runtimePath, FixedAllocator allocator)
+	private static string getDriverOptions(BuildMode mode, CCompiler compiler, bool linking)
 	{
-		var cStandard = getStdCArgument(cstd);
-		var buildArgs = getBuildArguments(mode);
-		var configArgs = getBuildConfigArguments(module);
-		var sourcePath = Builder_C.pathToSource(cachePath, module);
-		var objectPath = Builder_C.pathToObject(cachePath, module);
-		var allocatorArg = allocator == FixedAllocator.C ? " -DEZ_FIXED_USE_MALLOC" : "";
-		var platformArg = OperatingSystem.IsLinux() ? " -D_DEFAULT_SOURCE" : "";
-
-		try
-		{
-			// Start the process.
-			using (var process = new Process())
-			{
-				process.StartInfo = new ProcessStartInfo
-				{
-					FileName = "gcc",
-					Arguments = $"\"{sourcePath}\" {cStandard}{buildArgs}{configArgs}{commonArgs} -I \"{runtimePath}\"{allocatorArg}{platformArg} -c -o \"{objectPath}\"",
-					UseShellExecute = false, // Required for redirecting output.
-					RedirectStandardOutput = true, // Capture the output.
-					RedirectStandardError = true,  // Capture errors.
-					CreateNoWindow = true // Don't show command window.
-				};
-
-				//lock (ConsoleLock) Console.WriteLine($"GCC BUILD ARGUMENTS: {process.StartInfo.Arguments}");
-
-				// Event handlers for output (async reading).
-				process.OutputDataReceived += (sender, e) =>
-				{
-					if (e.Data != null)
-					{
-						lock (ConsoleLock) Console.WriteLine(e.Data);
-					}
-				};
-				process.ErrorDataReceived += (sender, e) =>
-				{
-					if (e.Data != null)
-					{
-						//throw new Compiler.Error(e.Data);
-						lock (ConsoleLock) Console.WriteLine(e.Data);
-					}
-				};
-
-				// Start process and begin reading output.
-				process.Start();
-				process.BeginOutputReadLine();
-				process.BeginErrorReadLine();
-				process.WaitForExit();
-
-				// Check exit code (0 typically means success).
-				if (process.ExitCode != 0)
-				{
-					throw new Compiler.Error($"GCC - Build FAILURE: {Path.GetFileName(sourcePath)}");
-				}
-
-				lock (ConsoleLock) Console.WriteLine($"GCC - Build SUCCESS: {Path.GetFileName(sourcePath)}");
-			}
-		}
-		catch (Exception ex)
-		{
-			throw new Compiler.Error($"GCC - Build FAILURE:\n {ex.Message}");
-		}
-	}
-
-	public static void linkModulesToExecutable(string cachePath, string outputPath, List<Module> modules, CStandard cstd, BuildMode mode)
-	{
-		var cStandard = getStdCArgument(cstd);
-		var buildArgs = getBuildArguments(mode);
-		var configArgs = getLinkConfigArguments(modules);
-		var linkPaths = getLinkPaths(cachePath, modules);
-
-		try
-		{
-			// Start the process.
-			using (var process = new Process())
-			{
-				process.StartInfo = new ProcessStartInfo
-				{
-					FileName = "gcc",
-					Arguments = $"{linkPaths} {cStandard}{buildArgs}{configArgs}{commonArgs} -o \"{outputPath}\"",
-					UseShellExecute = false, // Required for redirecting output.
-					RedirectStandardOutput = true, // Capture the output.
-					RedirectStandardError = true,  // Capture errors.
-					CreateNoWindow = true // Don't show command window.
-				};
-
-				//lock (ConsoleLock) Console.WriteLine($"GCC LINK ARGUMENTS: {process.StartInfo.Arguments}");
-
-				// Event handlers for output (async reading).
-				process.OutputDataReceived += (sender, e) =>
-				{
-					if (e.Data != null)
-					{
-						lock (ConsoleLock) Console.WriteLine(e.Data);
-					}
-				};
-				process.ErrorDataReceived += (sender, e) =>
-				{
-					if (e.Data != null)
-					{
-						//throw new Compiler.Error(e.Data);
-						lock (ConsoleLock) Console.WriteLine(e.Data);
-					}
-				};
-
-				// Start process and begin reading output.
-				process.Start();
-				process.BeginOutputReadLine();
-				process.BeginErrorReadLine();
-				process.WaitForExit();
-
-				// Check exit code (0 typically means success).
-				if (process.ExitCode != 0)
-				{
-					throw new Compiler.Error("GCC - Link FAILURE");
-				}
-
-				lock (ConsoleLock) Console.WriteLine($"GCC - Link SUCCESS: {Path.GetFileName(outputPath)}");
-			}
-		}
-		catch (Exception ex)
-		{
-			throw new Compiler.Error($"GCC - Link FAILURE:\n {ex.Message}");
-		}
+		var options = getBuildArguments(mode);
+		if (compiler == CCompiler.Clang) options = options.Replace(" -flto", "");
+		if (!linking || compiler == CCompiler.Clang && OperatingSystem.IsWindows()) options = options.Replace(" -s", "");
+		return options;
 	}
 }

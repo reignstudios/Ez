@@ -14,6 +14,8 @@ internal sealed record SpecializationValue(Token.Kind kind, string canonical)
 	internal static SpecializationValue? tryCreate(Node node)
 	{
 		node = TakeAction.unwrapParentheses(node);
+		if (node is DotOperator { memoryLayoutValue: int layout })
+			return new SpecializationValue(Token.Kind.Int32, layout.ToString(CultureInfo.InvariantCulture));
 		var negative = false;
 		if (node is UnaryOperator unary && unary.token.kind == Token.Kind.MinusOperator)
 		{
@@ -27,19 +29,17 @@ internal sealed record SpecializationValue(Token.Kind kind, string canonical)
 		var text = literal.token.toText();
 		var culture = CultureInfo.InvariantCulture;
 		
+		if (literal is IntegerLiteral integer)
+			return new SpecializationValue(Token.Kind.Int32, (negative ? -integer.value : integer.value).ToString(culture));
+
+		if (literal is DecimalLiteral decimalLiteral)
+		{
+			var number = negative ? -decimalLiteral.value : decimalLiteral.value;
+			return new SpecializationValue(kind, number.ToString("R", culture));
+		}
+
 		switch (kind)
 		{
-			case Token.Kind.IntLiteral:
-			case Token.Kind.IntegerLiteral:
-				if (!long.TryParse(text, NumberStyles.None, culture, out var integer)) return null;
-				return new SpecializationValue(kind, (negative ? -integer : integer).ToString(culture));
-			
-			case Token.Kind.NumLiteral:
-			case Token.Kind.NumberLiteral:
-				if (!double.TryParse(text, NumberStyles.AllowDecimalPoint, culture, out var number) || !double.IsFinite(number)) return null;
-				if (negative) number = -number;
-				return new SpecializationValue(kind, number.ToString("R", culture));
-			
 			case Token.Kind.TrueLiteral:
 			case Token.Kind.FalseLiteral:
 			case Token.Kind.TextLiteral:
@@ -70,7 +70,7 @@ internal sealed record SpecializationValue(Token.Kind kind, string canonical)
 			
 			default:
 				var suffix = this.canonical.Replace('.', 'p').Replace('-', 'm').Replace('+', 'p');
-				if (this.kind is Token.Kind.NumLiteral or Token.Kind.NumberLiteral && !suffix.Contains('p') && !suffix.Contains('E')) suffix += "p0";
+				if (this.kind is Token.Kind.Num32 or Token.Kind.Num64 && !suffix.Contains('p') && !suffix.Contains('E')) suffix += "p0";
 				return suffix;
 		}
 	}

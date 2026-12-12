@@ -1,33 +1,34 @@
-struct Char = C.Char # TODO: Map this to `C.UChar.Char8` instead.
+struct Char = C.Char
+struct Rune = C.UChar.Char8
 object Text @extern("char") # TODO: Make actual `Text` memory type..
 
-memory Text_MOCKUP
-{
-	var me.count Count
-	var me.characters[] C.Char
-	
-	init(count Count)
-	{
-		var dataSize C.Size = C.sizeof(Count)
-		var charsSize C.Size = count + 1
-		me(dataSize + charsSize)
-		me.count = count
-		C.String.memset(me.characters, 0, charsSize) # Zero memory.
-	}
-	
-	init(str C.Char*)
-	{
-		var strSize C.Size = C.String.strlen(str)
-		var dataSize C.Size = C.sizeof(Count)
-		var charsSize C.Size = strSize + 1
-		me(dataSize + charsSize)
-		me.count = strSize
-		C.String.memset(me.characters, 0, charsSize) # Zero memory.
-	}
-	
-	#func me + (t Text) out Text?
-	#{
-	#	out text = Text(me.count + t.count)
-	#	return take text
-	#}
-}
+#memory Text
+#{
+#	var me.count Count
+#	var me.characters[] C.Char
+#	
+#	init(count Count)
+#	{
+#		var dataSize C.Size = Count.memSize
+#		var charsSize C.Size = count + 1
+#		me(dataSize + charsSize)
+#		me.count = count
+#		C.String.memset(me.characters, 0, charsSize) # Zero memory.
+#	}
+#	
+#	init(str C.Char*)
+#	{
+#		var strSize C.Size = C.String.strlen(str)
+#		var dataSize C.Size = Count.memSize
+#		var charsSize C.Size = strSize + 1
+#		me(dataSize + charsSize)
+#		me.count = strSize
+#		C.String.memset(me.characters, 0, charsSize) # Zero memory.
+#	}
+#	
+#	#func me + (t Text) out Text?
+#	#{
+#	#	out text = Text(me.count + t.count)
+#	#	return take text
+#	#}
+#}

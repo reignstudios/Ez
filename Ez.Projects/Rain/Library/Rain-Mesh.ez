@@ -39,7 +39,7 @@ object MeshResource3D
 		me.context = context
 		
 		var device = context.device
-		var indexSize UInt32 = indexCount * C.sizeof(UInt16)
+		var indexSize = indexCount * C.sizeof(UInt16) as UInt32
 		var transferInfo = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, vertexSize + indexSize)
 		var transfer = SDL.createGPUTransferBuffer(device, transferInfo)
 		if transfer == nil { return }
@@ -141,7 +141,7 @@ aspect MeshInstance3D
 	{
 		var modelMatrix = Mat4x4(pos, basis, scale)
 		var modelViewProjMatrix = port.viewProjectionMatrix.transform(modelMatrix)
-		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjMatrix, C.sizeof(Mat4x4))
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjMatrix, GPU.sizeof(Mat4x4))
 	}
 	
 	func me.drawTo(pass RenderPass)
@@ -187,19 +187,19 @@ struct MeshVertex3D
 	func getVertexInputState(standard Bool) SDL.GPUVertexInputState
 	{
 		# Setup vertex buffer layout.
-		var vertex_buffer_count = 1
+		var vertex_buffer_count UInt32 = 1
 		var vertex_buffer_descs SDL.GPUVertexBufferDescription* = SDL.malloc(vertex_buffer_count * C.sizeof(SDL.GPUVertexBufferDescription))
 		
-		var vertex_attr_count = 2
-		var stride = C.sizeof(MeshVertex3D)
+		var vertex_attr_count UInt32 = 2
+		var stride = GPU.sizeof(MeshVertex3D)
 		if standard {
 			vertex_attr_count = 4
-			stride = C.sizeof(StandardVertex3D)
+			stride = GPU.sizeof(StandardVertex3D)
 		}
 		vertex_buffer_descs[0] = SDL.GPUVertexBufferDescription(0, stride, SDL.GPUVertexInputRate.vertex, 0)
 		var vertex_attrs SDL.GPUVertexAttribute* = SDL.malloc(vertex_attr_count * C.sizeof(SDL.GPUVertexAttribute))
 		vertex_attrs[0] = SDL.GPUVertexAttribute(0, 0, SDL.GPUVertexElementFormat.float3, 0)
-		vertex_attrs[1] = SDL.GPUVertexAttribute(1, 0, SDL.GPUVertexElementFormat.ubyte4_norm, C.sizeof(C.Float) * 3)
+		vertex_attrs[1] = SDL.GPUVertexAttribute(1, 0, SDL.GPUVertexElementFormat.ubyte4_norm, 3 * GPU.sizeof(C.Float))
 		
 		if standard {
 			vertex_attrs[1] = SDL.GPUVertexAttribute(1, 0, SDL.GPUVertexElementFormat.float3, 12)
@@ -245,8 +245,8 @@ struct MeshPreset3D
 			me.indexCount = 36
 		}
 		
-		me.vertexBufferSize = me.vertexCount * C.sizeof(MeshVertex3D)
-		me.indexBufferSize = me.indexCount * C.sizeof(UInt16)
+		me.vertexBufferSize = me.vertexCount * GPU.sizeof(MeshVertex3D)
+		me.indexBufferSize = me.indexCount * GPU.sizeof(UInt16)
 		me.totalBufferSize =
 			me.vertexBufferSize +
 			me.indexBufferSize

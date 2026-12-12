@@ -20,6 +20,7 @@ public partial class Builder_C
 		var assignNode = assignment.node;
 		var defineTypeName = define.getTypeName() is TypeName unboundDefineTypeName ? this.getBoundTypeName(unboundDefineTypeName) : null;
 		if (this.writeWeakConversion(writer, assignNode, defineTypeName, context, define is VarDefine variable && variable.isGlobal())) return;
+		if (this.writeAsConversion(writer, assignNode, defineTypeName, context)) return;
 		var defineTypeDef = defineTypeName?.getTypeDefine();
 		var definePointerDepth = this.getResolvedPointerDepth(define, context);
 

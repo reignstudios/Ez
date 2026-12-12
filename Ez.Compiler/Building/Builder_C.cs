@@ -53,10 +53,11 @@ public partial class Builder_C : Builder
 		return filePath;
 	}
 
-	internal static string pathToObject(string cachePath, Module module)
+	internal static string pathToObject(string cachePath, Module module, CCompiler compiler)
 	{
 		var libName = module.textPath('_');
-		var libPath = Path.Combine(cachePath, objectPathName, $"{libName}.o");
+		var suffix = compiler == CCompiler.MSVC ? ".obj" : ".o";
+		var libPath = Path.Combine(cachePath, objectPathName, libName + suffix);
 		return libPath;
 	}
 

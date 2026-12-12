@@ -6,6 +6,17 @@ public partial class Builder_C
 {
 	public override void writeDotOperator(StreamWriter writer, DotOperator oper, DefineContext context)
 	{
+		if (oper.memoryLayoutValue == null && oper.memoryLayoutType != null)
+		{
+			var layout = MemoryLayout.resolve(this.getBoundTypeName(oper.memoryLayoutType));
+			writer.Write($"((size_t){(oper.queriesMemorySize() ? layout.size : layout.alignment)})");
+			return;
+		}
+		if (oper.memoryLayoutValue is int value)
+		{
+			writer.Write($"((size_t){value})");
+			return;
+		}
 		this.writeDotOperator(writer, oper, context, false);
 	}
 

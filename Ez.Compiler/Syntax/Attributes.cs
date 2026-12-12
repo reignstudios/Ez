@@ -8,6 +8,8 @@ public abstract class Attribute
 public class ExternAttribute : Attribute
 {
 	public Literal nameLiteral;
+	internal Node? sizeExpression;
+	internal Node? alignmentExpression;
 
 	public ExternAttribute(Literal name)
 	{
@@ -16,16 +18,32 @@ public class ExternAttribute : Attribute
 }
 
 public class UnsetAttribute : Attribute { }
-
 public class UnsafeAttribute : Attribute {}
-public sealed class IntegerAttribute(int size, bool signed) : Attribute
+
+public sealed class AsAttribute(Node target) : Attribute
 {
-	public readonly int size = size;
+	public readonly Node target = target;
+
+	internal static bool allows(TypeName? source, TypeName? destination)
+	{
+		var attributes = source?.getTypeDefine()?.attributes;
+		if (source == null || attributes == null || destination == null || source.hasPointerMarks()) return false;
+		
+		foreach (var attribute in attributes)
+		{
+			if (attribute is not AsAttribute conversion) continue;
+			var target = conversion.target.getTypeName()?.substituteGenerics(source);
+			if (target != null && UsedGenerics.typeNamesMatch(target, destination)) return true;
+		}
+		
+		return false;
+	}
+}
+
+public sealed class IntegerAttribute(bool signed) : Attribute
+{
 	public readonly bool signed = signed;
 	public TypeDefine? typeDefine { get; internal set; }
 }
 
-public sealed class DecimalAttribute(int size) : Attribute
-{
-	public readonly int size = size;
-}
+public sealed class DecimalAttribute : Attribute { }

@@ -1,26 +1,26 @@
-def pi_d Double @extern("SDL_PI_D")
-def pi_f Float @extern("SDL_PI_F")
+def pi_d C.Double @extern("SDL_PI_D")
+def pi_f C.Float @extern("SDL_PI_F")
 
-func free(mem Void*) @extern("SDL_free")
-func malloc(size Size) Void* @extern("SDL_malloc")
-func calloc(nmemb Size, size Size) Void* @extern("SDL_calloc")
-func ralloc(mem Void*, size Size) Void* @extern("SDL_ralloc")
+func free(mem C.Void*) @extern("SDL_free")
+func malloc(size C.Size) C.Void* @extern("SDL_malloc")
+func calloc(nmemb C.Size, size C.Size) C.Void* @extern("SDL_calloc")
+func ralloc(mem C.Void*, size C.Size) C.Void* @extern("SDL_ralloc")
 
-func strstr(haystack Char*, needle Char*) Char* @extern("SDL_strstr")
-#func snprintf(text Char*, maxlen Size, fmt Char*, ...) Int @extern("SDL_snprintf")
-func snprintf(text Char*, maxlen Size, fmt Char*, str Char*) Int @extern("SDL_snprintf")
-func snprintf(text Char*, maxlen Size, fmt Char*, str1 Char*, str2 Char*) Int @extern("SDL_snprintf") # HACK: Duplicate with more parameters for `Rain.Engine-Shader.ez` code.
+func strstr(haystack C.Char*, needle C.Char*) C.Char* @extern("SDL_strstr")
+#func snprintf(text C.Char*, maxlen Size, fmt C.Char*, ...) C.Int @extern("SDL_snprintf")
+func snprintf(text C.Char*, maxlen C.Size, fmt C.Char*, str C.Char*) C.Int @extern("SDL_snprintf")
+func snprintf(text C.Char*, maxlen C.Size, fmt C.Char*, str1 C.Char*, str2 C.Char*) C.Int @extern("SDL_snprintf") # HACK: Duplicate with more parameters for `Rain.Engine-Shader.ez` code.
 
-func min(a Double, b Double) Double @extern("SDL_min")
-func max(a Double, b Double) Double @extern("SDL_max")
-func minf(a Float, b Float) Float @extern("SDL_min")
-func maxf(a Float, b Float) Float @extern("SDL_max")
+func min(a C.Double, b C.Double) C.Double @extern("SDL_min")
+func max(a C.Double, b C.Double) C.Double @extern("SDL_max")
+func minf(a C.Float, b C.Float) C.Float @extern("SDL_min")
+func maxf(a C.Float, b C.Float) C.Float @extern("SDL_max")
 
-func clamp(x Double, a Double, b Double) Float @extern("SDL_clamp")
-func clampf(x Float, a Float, b Float) Float @extern("SDL_clamp")
+func clamp(x C.Double, a C.Double, b C.Double) C.Float @extern("SDL_clamp")
+func clampf(x C.Float, a C.Float, b C.Float) C.Float @extern("SDL_clamp")
 
-func sin(x Double) Double @extern("SDL_sin")
-func cos(x Double) Double @extern("SDL_cos")
+func sin(x C.Double) C.Double @extern("SDL_sin")
+func cos(x C.Double) C.Double @extern("SDL_cos")
 
-func sinf(x Float) Float @extern("SDL_sinf")
-func cosf(x Float) Float @extern("SDL_cosf")
+func sinf(x C.Float) C.Float @extern("SDL_sinf")
+func cosf(x C.Float) C.Float @extern("SDL_cosf")

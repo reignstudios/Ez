@@ -1,8 +1,8 @@
 use @extern("fenv.h")
 
 # Library Types
-struct FEnv @extern("fenv_t")
-struct FExcept @extern("fexcept_t")
+struct FEnv @extern("fenv_t", 8, 4)
+struct FExcept @extern("fexcept_t", 4, 4)
 
 # Library Functions
 func clearExcept(excepts Int) Int @extern("feclearexcept")

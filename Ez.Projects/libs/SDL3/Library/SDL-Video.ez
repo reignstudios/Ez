@@ -1,5 +1,5 @@
 struct Window      @extern("SDL_Window")
-struct WindowFlags @extern("SDL_WindowFlags") @integer(8, false)
+struct WindowFlags @extern("SDL_WindowFlags", 8, 8) @integer(false)
 
 def window_fullscreen          WindowFlags @extern("SDL_WINDOW_FULLSCREEN")
 def window_opengl              WindowFlags @extern("SDL_WINDOW_OPENGL")
@@ -28,7 +28,7 @@ def window_metal               WindowFlags @extern("SDL_WINDOW_METAL")
 def window_transparent         WindowFlags @extern("SDL_WINDOW_TRANSPARENT")
 def window_not_focusable       WindowFlags @extern("SDL_WINDOW_NOT_FOCUSABLE")
 
-func createWindow(title Char*, w C.Int, h C.Int, flags WindowFlags) Window* @extern("SDL_CreateWindow")
+func createWindow(title C.Char*, w C.Int, h C.Int, flags WindowFlags) Window* @extern("SDL_CreateWindow")
 func getWindowSize(window Window*, w C.Int*, h C.Int*) @extern("SDL_GetWindowSize")
 func destroyWindow(window Window*) @extern("SDL_DestroyWindow")func getWindowFlags(window Window*) WindowFlags @extern("SDL_GetWindowFlags")
 func setWindowFullscreen(window Window*, fullscreen Bool) Bool @extern("SDL_SetWindowFullscreen")

@@ -1,7 +1,7 @@
 use @extern("time.h")
 
-struct Clock @integer(4, true) @extern("clock_t")
-struct Time  @integer(8, true) @extern("time_t")
+struct Clock @integer(true) @extern("clock_t", 4, 4)
+struct Time  @integer(true) @extern("time_t", 8, 8)
 
 var clocksPerSec Double @extern("CLOCKS_PER_SEC") # TODO: Make `def`
 

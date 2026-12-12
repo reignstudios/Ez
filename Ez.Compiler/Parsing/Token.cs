@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 using System;
 
 public struct Token
@@ -12,11 +12,16 @@ public struct Token
 		TrueLiteral,
 		FalseLiteral,
 
-		IntLiteral,
-		IntegerLiteral,
-
-		NumLiteral,
-		NumberLiteral,
+		Int8,
+		UInt8,
+		Int16,
+		UInt16,
+		Int32,
+		UInt32,
+		Int64,
+		UInt64,
+		Num32,
+		Num64,
 
 		CharLiteral,
 		TextLiteral,
@@ -56,7 +61,7 @@ public struct Token
 		IterKeyword,
 		ConstKeyword,
 
-		//AsKeyword,
+		AsKeyword,
 		//OfKeyword,
 
 		// Action Keywords
@@ -358,9 +363,6 @@ public struct Token
 	private static readonly Source source_C_double = new Source("double");
 
 	private static readonly Source source_C_Lib = new Source("Lib");
-	private static readonly Source source_C_Lib_malloc = new Source("malloc");
-	private static readonly Source source_C_Lib_realloc = new Source("realloc");
-	private static readonly Source source_C_Lib_free = new Source("free");
 
 	private static readonly Source source_C_Lib_size_t = new Source("size_t");
 
@@ -369,9 +371,9 @@ public struct Token
 	public static Token TrueLiteral => new Token(source_TrueLiteral) { kind = Kind.TrueLiteral, last = source_TrueLiteral.text.Length, line = noLine };
 	public static Token FalseLiteral => new Token(source_FalseLiteral) { kind = Kind.FalseLiteral, last = source_FalseLiteral.text.Length, line = noLine };
 
-	public static Token ZeroLiteral => new Token(source_ZeroLiteral) { kind = Kind.IntLiteral, last = source_ZeroLiteral.text.Length, line = noLine };
-	public static Token OneLiteral => new Token(source_OneLiteral) { kind = Kind.IntLiteral, last = source_OneLiteral.text.Length, line = noLine };
-	public static Token TwoLiteral => new Token(source_TwoLiteral) { kind = Kind.IntLiteral, last = source_TwoLiteral.text.Length, line = noLine };
+	public static Token ZeroLiteral => new Token(source_ZeroLiteral) { kind = Kind.Int32, last = source_ZeroLiteral.text.Length, line = noLine };
+	public static Token OneLiteral => new Token(source_OneLiteral) { kind = Kind.Int32, last = source_OneLiteral.text.Length, line = noLine };
+	public static Token TwoLiteral => new Token(source_TwoLiteral) { kind = Kind.Int32, last = source_TwoLiteral.text.Length, line = noLine };
 
 	// Type Keywords
 	public static Token MeKeyword => new Token(source_MeKeyword) { kind = Kind.MeKeyword, last = source_MeKeyword.text.Length, line = noLine };
@@ -506,19 +508,16 @@ public struct Token
 	public static Token C_double => new Token(source_C_double) { kind = Kind.LowerCaseWord, last = source_C_double.text.Length, line = noLine };
 
 	public static Token C_Lib => new Token(source_C_Lib) { kind = Kind.UpperCaseWord, last = source_C_Lib.text.Length, line = noLine };
-	public static Token C_Lib_malloc => new Token(source_C_Lib_malloc) { kind = Kind.LowerCaseWord, last = source_C_Lib_malloc.text.Length, line = noLine };
-	public static Token C_Lib_realloc => new Token(source_C_Lib_realloc) { kind = Kind.LowerCaseWord, last = source_C_Lib_realloc.text.Length, line = noLine };
-	public static Token C_Lib_free => new Token(source_C_Lib_free) { kind = Kind.LowerCaseWord, last = source_C_Lib_free.text.Length, line = noLine };
 	
 	public static Token C_Lib_size_t => new Token(source_C_Lib_size_t) {kind = Kind.LowerCaseWord, last = source_C_Lib_size_t.text.Length, line = noLine };
 
 	// Dynamic Generation
 	public static Token Name(Source source) => new Token(source) { kind = Kind.LowerCaseWord, last = source.text.Length, line = noLine };
 	public static Token TypeName(Source source) => new Token(source) { kind = Kind.UpperCaseWord, last = source.text.Length, line = noLine };
-	public static Token IntLiteral(Source source) => new Token(source) { kind = Kind.IntLiteral, last = source.text.Length, line = noLine };
-	public static Token IntegerLiteral(Source source) => new Token(source) { kind = Kind.IntegerLiteral, last = source.text.Length, line = noLine };
-	public static Token NumLiteral(Source source) => new Token(source) { kind = Kind.NumLiteral, last = source.text.Length, line = noLine };
-	public static Token NumberLiteral(Source source) => new Token(source) { kind = Kind.NumberLiteral, last = source.text.Length, line = noLine };
+	public static Token IntLiteral(Source source) => new Token(source) { kind = Kind.Int32, last = source.text.Length, line = noLine };
+	public static Token IntegerLiteral(Source source) => new Token(source) { kind = Kind.Int64, last = source.text.Length, line = noLine };
+	public static Token NumLiteral(Source source) => new Token(source) { kind = Kind.Num32, last = source.text.Length, line = noLine };
+	public static Token NumberLiteral(Source source) => new Token(source) { kind = Kind.Num64, last = source.text.Length, line = noLine };
 	public static Token TextLiteral(Source source) => new Token(source) { kind = Kind.TextLiteral, last = source.text.Length, line = noLine };
 
 	public static Token Name(string name) => Name(new Source(name));

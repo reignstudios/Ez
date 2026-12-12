@@ -35,6 +35,7 @@ public class Compiler
 	public static Module? mainModule; // !
 	public static Package? ezPackage; // !
 	public static Module? ezModule; // !
+	internal static Module? ramModule;
 	public static Module? cModule; // !
 
 	private static string workingPath = "";
@@ -369,6 +370,7 @@ public class Compiler
 	{
 		ezPackage = package;
 		ezModule = package.findModule("Ez");
+		ramModule = ezModule.findModule("RAM");
 		cModule = package.findModule("C");
 
 		if (ezModule == null) throw new Error("Failed to find Ez module.");
@@ -544,9 +546,15 @@ public class Compiler
 		AllAction.injectAllSetup();
 	}
 
+	public static void setTargetCompiler(CCompiler compiler)
+	{
+		RamLayout.useMsvcLayout = compiler == CCompiler.MSVC;
+	}
+
 	public static void injectPreResolve()
 	{
 		stage = Stage.Inject;
+		RamLayout.inject(ramModule!);
 
 		var module = ezModule!;
 		var moduleScope = (CodeScope)module.definition!;
@@ -725,15 +733,25 @@ public class Compiler
 
 	// ---
 
-	public static void build(Language language, CStandard cstd, BuildMode mode, bool writeFiles, bool buildFiles, bool useParallel, FixedAllocator allocator = FixedAllocator.Ez)
+	public static void build(
+		Language language,
+		CStandard cstd,
+		BuildMode mode,
+		bool writeFiles,
+		bool buildFiles,
+		bool useParallel,
+		FixedAllocator allocator = FixedAllocator.Ez,
+		CCompiler compiler = CCompiler.GCC)
 	{
 		stage = Stage.Build;
+		
 		string? runtimePath = null;
 		if (language == Language.C && buildFiles)
 		{
 			var directory = Environment.GetEnvironmentVariable("EZLIBC");
 			if (string.IsNullOrWhiteSpace(directory) || !File.Exists(Path.Combine(directory, "Ez.h")))
 				throw new Error("Set EZLIBC to the directory containing the Ez C runtime header (Ez.h).");
+
 			runtimePath = Path.GetFullPath(directory);
 		}
 
@@ -756,8 +774,12 @@ public class Compiler
 		var buildPlans = selectBuildModules(mainModule);
 		mainModule.exitModules.Clear();
 		foreach (var plan in buildPlans)
+		{
 			foreach (var module in plan.modules)
+			{
 				if (module.hasExitFinalizers) mainModule.exitModules.Add(module);
+			}
+		}
 
 		// Setup cache directory path for language.
 		var cachePath = setupLanguageCachePath(language); // TODO: Handle per-module in the future.
@@ -805,15 +827,39 @@ public class Compiler
 			if (writeFiles)
 			{
 				timer.Restart();
-				if (useParallel) Parallel.ForEach(plan.modules, parallelOptions, m => writeModule(language, cachePath, m));
-				else { foreach (var module in plan.modules) writeModule(language, cachePath, module); }
+				if (useParallel)
+				{
+					Parallel.ForEach(
+						plan.modules,
+						parallelOptions, m => writeModule(language, cachePath, m)
+					);
+				}
+				else
+				{
+					foreach (var module in plan.modules)
+					{
+						writeModule(language, cachePath, module);
+					}
+				}
 				reportBuildTime($"Writing {language} output", timer);
 			}
 			if (buildFiles)
 			{
 				timer.Restart();
-				if (useParallel) Parallel.ForEach(plan.modules, parallelOptions, m => buildModule(language, cachePath, m, cstd, mode, runtimePath, allocator));
-				else { foreach (var module in plan.modules) buildModule(language, cachePath, module, cstd, mode, runtimePath, allocator); }
+				if (useParallel)
+				{
+					Parallel.ForEach(
+						plan.modules,
+						parallelOptions, m => buildModule(language, cachePath, m, cstd, mode, runtimePath, allocator, compiler)
+					);
+				}
+				else
+				{
+					foreach (var module in plan.modules)
+					{
+						buildModule(language, cachePath, module, cstd, mode, runtimePath, allocator, compiler);
+					}
+				}
 				reportBuildTime("Compiling output", timer);
 			}
 
@@ -826,7 +872,7 @@ public class Compiler
 			Console.WriteLine();
 			Console.WriteLine("--- Linking ---");
 			timer.Restart();
-			linkModules(language, cachePath, buildModules, cstd, mode);
+			linkModules(language, cachePath, buildModules, cstd, mode, compiler);
 			reportBuildTime("Linking", timer);
 		}
 
@@ -958,7 +1004,7 @@ public class Compiler
 		}
 	}
 
-	private static void buildModule(Language language, string cachePath, Module module, CStandard cstd, BuildMode mode, string? runtimePath, FixedAllocator allocator)
+	private static void buildModule(Language language, string cachePath, Module module, CStandard cstd, BuildMode mode, string? runtimePath, FixedAllocator allocator, CCompiler compiler)
 	{
 		var moduleScope = module.definition as CodeScope;
 		if (moduleScope == null) return;
@@ -967,13 +1013,13 @@ public class Compiler
 		{
 			switch (language)
 			{
-				case Language.C: Builder_C_GCC.buildModuleLibrary(cachePath, module, cstd, mode, runtimePath!, allocator); break;
+				case Language.C: Builder_C_CC.buildModuleLibrary(cachePath, module, cstd, mode, runtimePath!, allocator, compiler); break;
 				default: throw new Error($"Failed to build module `{module.nameToken.toError()}`: Invalid language option '{language.ToString()}'");
 			}
 		}
 	}
 
-	private static void linkModules(Language language, string cachePath, List<Module> modules, CStandard cstd, BuildMode mode)
+	private static void linkModules(Language language, string cachePath, List<Module> modules, CStandard cstd, BuildMode mode, CCompiler compiler)
 	{
 		stage = Stage.Link;
 
@@ -996,7 +1042,7 @@ public class Compiler
 
 		switch (language)
 		{
-			case Language.C: Builder_C_GCC.linkModulesToExecutable(cachePath, buildPath, linkModules, cstd, mode); break;
+			case Language.C: Builder_C_CC.linkModulesToExecutable(cachePath, buildPath, linkModules, cstd, mode, compiler); break;
 			default: throw new Error($"Failed to link executable: Invalid language option '{language.ToString()}'");
 		}
 

@@ -164,13 +164,31 @@
 - Lowered in C by embedding `Base base;` as the **first** field of `Derived` (preserving layout across arbitrary inheritance depths without pointer-cast UB).
 - Derived instances inherit base fields, methods, and operators, and implicitly upcast where a base type is expected.
 - Downcast is **not** supported by design. Use `trait` for polymorphism.
+
+### Casts
+
+- `expression as Type` explicitly converts a value to `Type`, including C pointer types. The C compiler diagnoses unsupported C conversions that Ez does not yet check.
+- `@as(Target)` on a source type declares a one-way implicit conversion for initialization, assignment, return values, and by-value arguments. Repeat the attribute for multiple targets. A target may use the source type's generic parameters, as in `struct Direction<T> @as(Vector<T>)`.
+- For Ez aggregate values, `@as` reinterprets the representation and requires equal size and alignment. The declaration is responsible for matching field representations.
 - A `memory` type cannot declare a base or be used as a base. Its implicit `Memory` header is the sole exception.
 
 ## C runtime allocation
 
+- On Windows x64, `T.memSize` and `T.memAlignment` are Ez compile-time `Count` values. They describe the concrete instance, including inherited storage; an explicit pointer type describes the pointer instead. C's layout operators remain direct C mappings.
+- For layout queries, declare foreign layouts with `@extern("name", size, alignment)`. Both arguments must be integer compile-time expressions. Use `use Ez.RAM` to access target layout constants such as `RAM.addrSize` and `RAM.addrAlignment`. A name-only declaration can still be used for opaque types behind pointers.
+
+- `-GCC` (default), `-Clang`, and `-MSVC` select the compiler driver used for both compilation and linking. The selected driver must be on `PATH`. For MSVC, use a Visual Studio Developer Command Prompt; MSVC supports `-C11` (default) and `-C17`. Raw `IncludeExtras` and `LibraryExtras` must use options accepted by the selected driver.
+
 - `EZLIBC` points to the directory containing the C runtime header, `Ez.h`.
-- Fresh `object` and `entity` instances use the page-backed bump allocator by default (`-allocEz`). `-allocC` uses the platform's aligned C allocation function instead. Both modes reuse instances from their type's freelist before allocating fresh storage. Generated C supplies the size and alignment of the concrete heap layout.
-- Flexible allocations, including ECS backing arrays and `memory` instances, use the existing C allocation paths.
+- Fresh `object` and `entity` instances use the page-backed bump allocator by default (`-allocEz`). `-allocC` uses `malloc` and provides its alignment guarantee. Both modes reuse instances from their type's freelist before allocating fresh storage. Generated C supplies the size and alignment of the concrete heap layout.
+- The bump allocator maps fixed 64 KiB regions. It terminates the process if a request cannot fit in one region, including the region header and worst-case alignment padding, or if the alignment is zero or not a power of two.
+- Allocator entry points live in `Ez.RAM`. Flexible allocations use `allocFlex`, `reallocFlex`, and `freeFlex`; `callocFlex` and `callocFixed` allocate zero-filled storage.
+- `RAM.allocFixed(T)`, `RAM.callocFixed(T)`, `RAM.allocFlex(T)`, and `RAM.callocFlex(T)` allocate storage for one concrete `T` and return `C.Void*`. The fixed forms pass both `T.memSize` and `T.memAlignment` to the fixed allocator. For pointer-sized storage, pass an explicit pointer type or `Pointer`.
+
+## Regions (planned)
+
+- A `region` declaration will define a named memory arena with its own fixed and flexible allocators. Regions can nest, and a type can declare its region with `in RegionName`.
+- Raw pointers may refer within the same region or outward to an enclosing region. The compiler will reject inward references so an enclosing region cannot retain a raw pointer into a child arena that may be released first. Weak references within a region will still support freelist recycling.
 
 ## Finalizers
 
@@ -240,9 +258,23 @@ Each entity type tracks the number of live slots separately from its backing arr
 - **Function type parameters**: A bare uppercase parameter declares a type slot, as in `func identity(T, value T) T`. Callers supply a concrete type explicitly, as in `identity(Int, 42)`. Type arguments select a specialization and are omitted from the runtime signature.
 - **Function and initializer parameters**: `func add(x Int, def y Int) Int` and `init(def value Int)` specialize on the literals supplied to their `def` slots. These parameters are read-only and are omitted from the generated runtime signature.
 - **Initializer**: A compile-time value: a literal, a parenthesized compile-time value, or a non-assignment operator expression whose operands are all compile-time values. Calls and binding references are excluded. Allowing references to other `def` constants is planned. An `@extern` declaration can omit the initializer.
-- **Allowed types**: `struct` (with `@integer(size, signed)` or `@decimal(size)`), `enum` values
+- **Allowed types**: `struct` (with `@integer(signed)` or `@decimal`), `enum` values
 
-`@integer(size, signed)` specifies an integer's size in bytes and whether it is signed. `@decimal(size)` specifies a decimal numeric type's size in bytes. For external C types, these attributes describe the target representation; C still determines the actual layout.
+`@integer(signed)` marks an integer type and takes a Boolean signedness flag. Bare `@decimal` marks a floating-point type. Both require `@extern(name, size, alignment)`; its constant size and alignment expressions describe the target representation in bytes.
+
+Integer literals use the smallest fitting width, preferring a signed type at the same width. For example, `127` is `Int8`, `128` is `UInt8`, and `-129` is `Int16`. Decimal literals use `Num` when their parsed value is exactly representable in 32 bits, and `Number` otherwise. Inferred variable declarations initialized directly with a numeric literal still default to `Int` or `Num` when the value fits their range.
+
+A decimal literal supplied directly to a `Num` initializer, assignment, value parameter, or return is rounded from its source spelling to `Num` precision. Parentheses and a leading minus preserve this behavior.
+The compiler rejects an implicit conversion if that rounding would produce infinity.
+An integer literal implicitly converted to an integer type must fit the destination's signed or unsigned range.
+Other integer expressions may implicitly convert to an integer type only if the destination can represent every value of the source type. Use `as` for a potentially lossy conversion.
+Typed decimal expressions may widen implicitly, but narrowing or converting them to an integer requires an explicit cast. An implicit integer-to-decimal conversion requires the integer value to be exactly representable for a literal, or the full source range to be exactly representable for a typed expression.
+
+Built-in binary arithmetic and bitwise expressions infer their result type from both numeric operands. Integer operands narrower than 32 bits promote to `Int`; the wider integer type then determines the result, with unsigned winning at equal widths. For arithmetic with decimal operands, the widest decimal operand determines the result type. Overloaded operators use their declared return type.
+
+Overloads in the same scope, including initializers, cannot differ solely in their numeric value parameter types. Numeric pointers and references retain their distinct types for overload declarations.
+
+Integer types provide static `min(a, b)` and `max(a, b)` using integer comparisons. Decimal types backed by C `float`, `double`, or `long double` provide `min`, `max`, `sqrt`, `floor`, `ceil`, and `round`, mapped to the corresponding C math functions for their representation.
 
 The compiler injects four concrete iterators into each `@integer` type before resolution. Call them through the type, for example `UInt32.countTo(n)`:
 

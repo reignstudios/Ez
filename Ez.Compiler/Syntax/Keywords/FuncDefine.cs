@@ -272,7 +272,7 @@ public class FuncDefine : KeyDefine
 						new Name(Token.MeKeyword),
 						new Name(varDef.nameToken)
 					),
-					new Literal(assignToken)
+					Literal.create(assignToken)
 				);
 
 				// Ez: `me.member = <default>`
@@ -402,6 +402,9 @@ public class FuncDefine : KeyDefine
 		if (paramTypeDef == null) throw new Compiler.Error($"Parameter TypeDefine is null: {param.nameToken.toText()}");
 
 		if (paramTypeDef.isNumeric && typeDef.isNumeric) return true; // NOTE: Special exception - We ALWAYS match Numeric types (regardless of Int or Num).
+		if ((paramTypeDef.isNumeric && typeDef is GenericDefine { valueType: null }) ||
+			(typeDef.isNumeric && paramTypeDef is GenericDefine { valueType: null })) return true;
+		
 		if (!typeDef.isSameOrDerivedFrom(paramTypeDef)) return false;
 
 		return true; // Match!
@@ -436,20 +439,25 @@ public class FuncDefine : KeyDefine
 
 			var genericContextTypeName = call.getGenericContextTypeName();
 			var slots = new System.Collections.Generic.List<Generic>();
+			
 			for (int i = 0; i < this.parameters.Length; ++i)
 			{
 				var parameter = this.parameters[i];
 				if (!parameter.isSpecializationParameter) continue;
+				
 				var argument = call.arguments[i];
 				if (parameter.isTypeParameter && !argument.isTypeName()) return false;
+				
 				slots.Add(new Generic(argument) { typeName = parameter.isTypeParameter ? argument.getTypeName() : null });
 			}
+			
 			var functionBindings = slots.Count == 0 ? null : new UsedGenerics(slots.ToArray());
 
 			for (int i = 0; i < this.parameters.Length; ++i)
 			{
 				var param = this.parameters[i];
 				if (param.isTypeParameter) continue;
+				
 				var paramTypeName = param.getTypeName()?.substituteGenerics(genericContextTypeName)?.substituteGenerics(this, functionBindings);
 				var paramTypeDef = paramTypeName?.getTypeDefine()?.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
 				if (paramTypeDef == null) throw new Compiler.Error("Parameter TypeDefine is null.");
@@ -458,6 +466,9 @@ public class FuncDefine : KeyDefine
 				if (paramTypeDef == Compiler.cType_Void) continue;
 
 				var arg = call.arguments[i];
+				if (DecimalLiteral.overflowsNum(arg, paramTypeName) || IntegerLiteral.overflowsInteger(arg, paramTypeName)) return false;
+				if (DecimalLiteral.losesDecimalPrecision(arg, paramTypeName)) return false;
+				
 				var argTypeDef = arg.getTypeDefine()!.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
 				if (argTypeDef == null) throw new Compiler.Error("Argument TypeDefine is null.");
 
@@ -467,8 +478,27 @@ public class FuncDefine : KeyDefine
 					return false;
 				}
 
-				// Special Exception: All all numeric types to pass to each-other.
-				if (paramTypeDef.isNumeric && argTypeDef.isNumeric) continue;
+				// Special exception: numeric types can match one another.
+				if (paramTypeDef.isNumeric && argTypeDef.isNumeric)
+				{
+					var argumentType = arg.getTypeName();
+					if (argumentType != null && paramTypeName != null &&
+						(param.isIndirectRef(paramTypeName) || argumentType.hasPointerMarks() || paramTypeName.hasPointerMarks()))
+					{
+						if (paramTypeDef != argTypeDef) return false;
+						
+						var argumentDepth = argumentType.getPointerDepth(DefineContext.Member, 0);
+						var parameterDepth = paramTypeName.getPointerDepth(DefineContext.Member, 0);
+						if (argumentDepth != parameterDepth &&
+							!(paramTypeName.hasPointerMarks() &&
+								!param.isIndirectRef(paramTypeName) &&
+								parameterDepth == argumentDepth + 1 &&
+								arg.hasMemoryAddress()))
+							return false;
+					}
+					if (!argTypeDef.hasAttribute<AsAttribute>()) continue;
+				}
+				
 				if ((paramTypeDef is GenericDefine && argTypeDef.isNumeric) ||
 					(argTypeDef is GenericDefine && paramTypeDef.isNumeric)) continue;
 
@@ -481,6 +511,7 @@ public class FuncDefine : KeyDefine
 				if (paramTypeName!.isNilable() && argTypeName!.isNilable()) continue;
 
 				// Otherwise.. check if types match (including base-type inheritance)!
+				if (!param.isIndirectRef(paramTypeName) && AsAttribute.allows(arg.getTypeName(), paramTypeName)) continue;
 				if (!argTypeDef.isSameOrDerivedFrom(paramTypeDef)) return false;
 			}
 		}

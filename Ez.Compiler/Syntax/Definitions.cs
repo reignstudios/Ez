@@ -545,6 +545,51 @@ public class CodeScope : Scope
 		{
 			node.resolveStructure(node is NamedDefine { extensionScope: not null } extension ? extension.ownModule : ownModule, this, null);
 		}
+		this.validateNumericOverloads();
+	}
+
+	private void validateNumericOverloads()
+	{
+		if (this.funcDefines == null) return;
+		for (var i = 0; i < this.funcDefines.Length; ++i)
+		{
+			var first = this.funcDefines[i];
+			if (first.parameters == null) continue;
+			
+			for (var j = 0; j < i; ++j)
+			{
+				var second = this.funcDefines[j];
+				if (second.parameters == null || first.parameters.Length != second.parameters.Length ||
+					first.keyToken.kind != second.keyToken.kind || (first.meToken == null) != (second.meToken == null) ||
+					!first.nameToken.isText(second.nameToken)) continue;
+				
+				var differsByNumericType = false;
+				var k = 0;
+				for (; k < first.parameters.Length; ++k)
+				{
+					var a = first.parameters[k];
+					var b = second.parameters[k];
+					if (a.keyToken.kind != b.keyToken.kind) break;
+					
+					var aType = a.getTypeName();
+					var bType = b.getTypeName();
+					if (aType == null || bType == null) break;
+					if (UsedGenerics.typeNamesMatch(aType, bType)) continue;
+
+					if (a.isSpecializationParameter ||
+						b.isSpecializationParameter ||
+						aType.hasDecorations() ||
+						bType.hasDecorations() ||
+						aType.getTypeDefine()?.getTypeDefine()?.isNumeric != true ||
+						bType.getTypeDefine()?.getTypeDefine()?.isNumeric != true) break;
+					
+					differsByNumericType = true;
+				}
+				
+				if (k == first.parameters.Length && differsByNumericType)
+					throw new Compiler.Error($"Overloads cannot differ only by numeric value parameter types: {first.nameToken.toError()}; previous declaration: {second.nameToken.toError()}");
+			}
+		}
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope)

@@ -3,36 +3,36 @@ use @extern("stdalign.h") # TODO: Don't inlucde in C23.
 
 struct Void @extern("void")
 
-struct Size  @integer(8, false) @extern("size_t")
-struct WChar @integer(2, false) @extern("wchar_t")
+struct Size  @integer(false) @extern("size_t", Ez.RAM.addrSize, Ez.RAM.addrAlignment)
+struct WChar @integer(false) @extern("wchar_t", Ez.RAM.wideCharSize, Ez.RAM.wideCharAlignment)
 
-struct PtrDiff  @integer(8, true) @extern("ptrdiff_t")
+struct PtrDiff  @integer(true) @extern("ptrdiff_t", Ez.RAM.addrSize, Ez.RAM.addrAlignment)
 struct NullPtr @extern("nullptr_t")
 struct MaxAlign @extern("max_align_t")
 
-struct Char  @integer(1, true) @extern("char")
-struct SChar @integer(1, true) @extern("signed char")
-struct UChar @integer(1, false) @extern("unsigned char")
+struct Char  @integer(true) @extern("char", Ez.RAM.byteSize, Ez.RAM.byteAlignment)
+struct SChar @integer(true) @extern("signed char", Ez.RAM.byteSize, Ez.RAM.byteAlignment)
+struct UChar @integer(false) @extern("unsigned char", Ez.RAM.byteSize, Ez.RAM.byteAlignment)
 
-struct Short  @integer(2, true) @extern("short")
-struct UShort @integer(2, false) @extern("unsigned short")
+struct Short  @integer(true) @extern("short", Ez.RAM.shortSize, Ez.RAM.shortAlignment)
+struct UShort @integer(false) @extern("unsigned short", Ez.RAM.shortSize, Ez.RAM.shortAlignment)
 
-struct Int   @integer(4, true) @extern("int")
-struct LInt  @integer(4, true) @extern("long int")
-struct LLInt @integer(8, true) @extern("long long int")
+struct Int   @integer(true) @extern("int", Ez.RAM.intSize, Ez.RAM.intAlignment)
+struct LInt  @integer(true) @extern("long int", Ez.RAM.longSize, Ez.RAM.longAlignment)
+struct LLInt @integer(true) @extern("long long int", Ez.RAM.longLongSize, Ez.RAM.longLongAlignment)
 
-struct Long  @integer(4, true) @extern("long")
-struct LLong @integer(8, true) @extern("long long")
+struct Long  @integer(true) @extern("long", Ez.RAM.longSize, Ez.RAM.longAlignment)
+struct LLong @integer(true) @extern("long long", Ez.RAM.longLongSize, Ez.RAM.longLongAlignment)
 
-struct UInt  @integer(4, false) @extern("unsigned int")
-struct ULInt @integer(4, false) @extern("unsigned long int")
+struct UInt  @integer(false) @extern("unsigned int", Ez.RAM.intSize, Ez.RAM.intAlignment)
+struct ULInt @integer(false) @extern("unsigned long int", Ez.RAM.longSize, Ez.RAM.longAlignment)
 
-struct ULong  @integer(4, false) @extern("unsigned long")
-struct ULLong @integer(8, false) @extern("unsigned long long")
+struct ULong  @integer(false) @extern("unsigned long", Ez.RAM.longSize, Ez.RAM.longAlignment)
+struct ULLong @integer(false) @extern("unsigned long long", Ez.RAM.longLongSize, Ez.RAM.longLongAlignment)
 
-struct Float   @decimal(4) @extern("float")
-struct Double  @decimal(8) @extern("double")
-struct LDouble @decimal(16) @extern("long double")
+struct Float   @decimal @extern("float", Ez.RAM.floatSize, Ez.RAM.floatAlignment)
+struct Double  @decimal @extern("double", Ez.RAM.doubleSize, Ez.RAM.doubleAlignment)
+struct LDouble @decimal @extern("long double", Ez.RAM.longDoubleSize, Ez.RAM.longDoubleAlignment)
 
 #struct Decimal32  @extern("_Decimal32") # C23
 #struct Decimal64  @extern("_Decimal64") # C23
@@ -41,8 +41,7 @@ struct LDouble @decimal(16) @extern("long double")
 # NOTE: Currently these work because `Void` matches ANYTHING.
 # TODO: In the future these need to take in a `Type` kind explicitly.
 func sizeof(type Void) Size @extern("sizeof")
-func alignof(type Void) Size @extern("__alignof__")
-func alignof(type Void) Size @extern("alignof") # TODO: Make `@alignAs(...)` operator.
+func alignof(type Void) Size @extern("Ez_alignof")
 func offsetof(type Void, memberDesignator Int) Size @extern("offsetof")
 
 # HACK: Use this to cast anything to a `Void*` until a `cast` operation is written.

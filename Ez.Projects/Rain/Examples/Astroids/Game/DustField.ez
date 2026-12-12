@@ -54,18 +54,22 @@ object Dust
 		me.initialized = false
 		me.compute = loadCompute(me.device, "Build/Shaders/SPIRV/DustField.comp.spv", 1)
 		me.graphics = createGraphics(context)
+		
 		var bytes UInt32 = particleCount * 3 * C.sizeof(Vec4D)
 		var bufferInfo = SDL.GPUBufferCreateInfo(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, bytes)
 		me.particles = SDL.createGPUBuffer(me.device, bufferInfo)
+		
 		var transferInfo = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, bytes)
 		me.initial = SDL.createGPUTransferBuffer(me.device, transferInfo)
 		if me.initial == nil { return }
+		
 		var data = SDL.mapGPUTransferBuffer(me.device, me.initial, false)
 		if data == nil {
 			SDL.releaseGPUTransferBuffer(me.device, me.initial)
 			me.initial = nil
 			return
 		}
+		
 		C.String.memset(data, 0, bytes)
 		SDL.unmapGPUTransferBuffer(me.device, me.initial)
 	}

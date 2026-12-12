@@ -119,7 +119,7 @@ object Tree
 
 func main()
 {
-	C.Lib.srand(C.Time.time(0))
+	C.Lib.srand(C.Time.time(nil) as C.UInt)
 	
 	var tree = Tree()
 	var cur Int = 5

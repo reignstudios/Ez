@@ -1,12 +1,37 @@
-#piece Chain<Item>
-#{
-#	object Link<Item>
-#	{
-#		var me.prev Link!
-#		var me.next Link?
-#		var me.item Item
-#	}
-#
-#	var me.link Link?
-#	var me.count Count
-#}
+piece Chain<Item>
+{
+	var me.link Link<Item>?
+	var me.count Count
+	
+	init()
+	{
+		me.link = nil
+		me.count = 0
+	}
+	
+	func me.add(in item Item)
+	{
+		me.link = Link<Item>(item, me.link)
+	}
+	
+	object Link<Item>
+	{
+		var me.prev Link<Item>!
+		var me.next Link<Item>?
+		var me.item Item
+		
+		init(in item Item, in link Link<Item>?)
+		{
+			if link != nil {
+				me.prev = link.prev
+				link.prev = me
+				me.next = link
+			} else {
+				me.prev = nil
+				me.next = nil
+			}
+			
+			me.item = take item # BUG: For some reason the `take` is required here!
+		}
+	}
+}

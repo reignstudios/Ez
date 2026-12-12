@@ -1,2 +1,2 @@
-struct Keycode @extern("SDL_Keycode") @integer(4, false) #@sizeOf(UInt32)
-struct Keymod  @extern("SDL_Keymod") @integer(2, false) #@sizeOf(UInt16)
+struct Keycode @extern("SDL_Keycode", 4, 4) @integer(false) #@sizeOf(UInt32)
+struct Keymod  @extern("SDL_Keymod", 2, 2) @integer(false) #@sizeOf(UInt16)

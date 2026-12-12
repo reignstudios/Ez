@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* --- EzWeak --- */
 
@@ -44,8 +45,10 @@ static inline int EzWeak_isEqual(struct EzWeak a, struct EzWeak b)
 struct EzFixedAllocPage
 {
 	struct EzFixedAllocPage *prev;
-	size_t size;
 };
+
+/* Fixed mapping quantum; it may span multiple OS pages. */
+enum { EzFixedAlloc_pageSize = 64 * 1024 };
 
 struct EzFixedAlloc
 {
@@ -54,29 +57,36 @@ struct EzFixedAlloc
 	size_t remaining;
 };
 
-static inline void *EzFixedAlloc_new(struct EzFixedAlloc *heap, size_t size, size_t alignment)
+static inline void* EzFixedAlloc_mapPage(void)
 {
+	#if defined(_WIN32)
+	void* page = VirtualAlloc(NULL, EzFixedAlloc_pageSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+	//if (!page) abort();
+	#else
+	void* page = mmap(NULL, EzFixedAlloc_pageSize, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	//if (page == MAP_FAILED) abort();
+	#endif
+	return page;
+}
+
+static inline void* EzFixedAlloc_alloc(struct EzFixedAlloc *heap, size_t size, size_t alignment)
+{
+	//if (alignment == 0 || (alignment & (alignment - 1)) != 0) abort();
+	//if (size == 0) size = 1;
+	
+	//size_t capacity = EzFixedAlloc_pageSize - sizeof(struct EzFixedAllocPage);
+	//if (size > capacity || alignment - 1 > capacity - size) abort();
+
 	size_t padding = (-(uintptr_t)heap->next) & (alignment - 1);
 	
 	if (padding > heap->remaining || size > heap->remaining - padding)
 	{
-		size_t pageSize = sizeof(struct EzFixedAllocPage) + alignment - 1 + size;
-		if (pageSize < 64 * 1024) pageSize = 64 * 1024;
-		
-		struct EzFixedAllocPage *page;
-		#if defined(_WIN32)
-		page = (struct EzFixedAllocPage*)VirtualAlloc(NULL, pageSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-		if (!page) abort();
-		#else
-		page = mmap(NULL, pageSize, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-		if (page == MAP_FAILED) abort();
-		#endif
+		struct EzFixedAllocPage* page = (struct EzFixedAllocPage*)EzFixedAlloc_mapPage();
 		
 		page->prev = heap->page;
-		page->size = pageSize;
 		heap->page = page;
-		heap->next = (unsigned char *)(page + 1);
-		heap->remaining = pageSize - sizeof(*page);
+		heap->next = (unsigned char*)(page + 1);
+		heap->remaining = EzFixedAlloc_pageSize - sizeof(struct EzFixedAllocPage);
 		
 		padding = (-(uintptr_t)heap->next) & (alignment - 1);
 	}
@@ -88,17 +98,17 @@ static inline void *EzFixedAlloc_new(struct EzFixedAlloc *heap, size_t size, siz
 	return result;
 }
 
-static inline void EzFixedAlloc_reset(struct EzFixedAlloc *heap)
+static inline void EzFixedAlloc_free(struct EzFixedAlloc *heap)
 {
 	while (heap->page)
 	{
-		struct EzFixedAllocPage *page = heap->page;
+		struct EzFixedAllocPage* page = heap->page;
 		heap->page = page->prev;
 		
 		#if defined(_WIN32)
 		VirtualFree(page, 0, MEM_RELEASE);
 		#else
-		munmap(page, page->size);
+		munmap(page, EzFixedAlloc_pageSize);
 		#endif
 	}
 	
@@ -106,29 +116,40 @@ static inline void EzFixedAlloc_reset(struct EzFixedAlloc *heap)
 	heap->remaining = 0;
 }
 
-static inline void EzFixedAlloc_destroy(struct EzFixedAlloc *heap)
-{
-	EzFixedAlloc_reset(heap);
-}
-
 /* --- EzAlloc --- */
+
+#define Ez_flex_alloc(size) malloc(size)
+#define Ez_flex_calloc(size) calloc(1, size)
+#define Ez_flex_realloc(ptr, size) realloc(ptr, size)
+#define Ez_flex_free(ptr) free(ptr)
+
+#if defined(_MSC_VER)
+#define Ez_alignof(type) __alignof(type)
+#else
+#define Ez_alignof(type) __alignof__(type)
+#endif
 
 #ifdef EZ_FIXED_USE_MALLOC
 
-#if defined(_WIN32)
-#define Ez_flex_alloc(size) malloc(size)
-#define Ez_fixed_alloc(size, alignment) _aligned_malloc(size, alignment)
-#else
-#define Ez_flex_alloc(size) malloc(size)
-#define Ez_fixed_alloc(size, alignment) aligned_alloc(alignment, size)
-#endif
+#define Ez_fixed_alloc(size, alignment) malloc(size)
+#define Ez_fixed_calloc(size, alignment) calloc(1, size)
 
 #else
 
-static struct EzFixedAlloc EzFixedAlloc_heap; /* NOTE: Single global heap atm -- will be thread-local heaps in future. */
+/* NOTE: Single global heap atm -- will be thread-local heaps in future. */
+static struct EzFixedAlloc EzFixedAlloc_heap;
 
-#define Ez_flex_alloc(size) malloc(size)
-#define Ez_fixed_alloc(size, alignment) EzFixedAlloc_new(&EzFixedAlloc_heap, size, alignment)
+static inline void *Ez_fixed_alloc(size_t size, size_t alignment)
+{
+	return EzFixedAlloc_alloc(&EzFixedAlloc_heap, size, alignment);
+}
+
+static inline void *Ez_fixed_calloc(size_t size, size_t alignment)
+{
+	void *ptr = Ez_fixed_alloc(size, alignment);
+	if (ptr != NULL) memset(ptr, 0, size);
+	return ptr;
+}
 
 #endif
 #endif

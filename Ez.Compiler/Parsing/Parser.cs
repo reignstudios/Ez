@@ -353,31 +353,19 @@ public struct Parser
 			}
 		}
 
-		var literalText = this.source.text.Substring(this.token.index, this.token.last - this.token.index);
-
+		var literalText = this.token.toText();
+		var culture = System.Globalization.CultureInfo.InvariantCulture;
 		if (!hasDecimal)
 		{
-			if (long.TryParse(literalText, out long intValue))
-			{
-				if (intValue > int.MaxValue) this.token.kind = Token.Kind.IntegerLiteral;
-				else this.token.kind = Token.Kind.IntLiteral;
-			}
-			else
-			{
-				throw new Compiler.Error($"Failed to parse ingeter literal: '{literalText}' - {this.token.toError()}");
-			}
+			if (!ulong.TryParse(literalText, System.Globalization.NumberStyles.None, culture, out var value))
+				throw new Compiler.Error($"Integer literal is outside the supported range: {this.token.toError()}");
+			this.token.kind = IntegerLiteral.classify(value);
 		}
 		else
 		{
-			if (double.TryParse(literalText, out double numValue))
-			{
-				if (numValue > float.MaxValue) this.token.kind = Token.Kind.NumberLiteral;
-				else this.token.kind = Token.Kind.NumLiteral;
-			}
-			else
-			{
-				throw new Compiler.Error($"Failed to parse number literal: '{literalText}' - {this.token.toError()}");
-			}
+			if (!double.TryParse(literalText, System.Globalization.NumberStyles.AllowDecimalPoint, culture, out var value) || !double.IsFinite(value))
+				throw new Compiler.Error($"Failed to parse decimal literal: {this.token.toError()}");
+			this.token.kind = (double)(float)value == value ? Token.Kind.Num32 : Token.Kind.Num64;
 		}
 	}
 
@@ -452,7 +440,7 @@ public struct Parser
 		else if (this.token.isText(Lexer.constKeyword)) this.token.kind = Token.Kind.ConstKeyword;
 		else if (this.token.isText(Lexer.iterKeyword)) this.token.kind = Token.Kind.IterKeyword;
 
-		//else if (this.token.isText(Lexer.asKeyword)) this.token.kind = Token.Kind.AsKeyword;
+		else if (this.token.isText("as")) this.token.kind = Token.Kind.AsKeyword;
 		//else if (this.token.isText(Lexer.ofKeyword)) this.token.kind = Token.Kind.OfKeyword;
 
 		else if (this.token.isText(Lexer.isKeyword)) this.token.kind = Token.Kind.IsKeyword;
@@ -578,11 +566,24 @@ public struct Parser
 			case Token.Kind.TrueLiteral:
 			case Token.Kind.FalseLiteral:
 
-			case Token.Kind.IntLiteral:
-			case Token.Kind.IntegerLiteral:
+			case Token.Kind.Int8:
 
-			case Token.Kind.NumLiteral:
-			case Token.Kind.NumberLiteral:
+			case Token.Kind.UInt8:
+
+			case Token.Kind.Int16:
+
+			case Token.Kind.UInt16:
+
+			case Token.Kind.Int32:
+
+			case Token.Kind.UInt32:
+
+			case Token.Kind.Int64:
+
+			case Token.Kind.UInt64:
+
+			case Token.Kind.Num32:
+			case Token.Kind.Num64:
 
 			case Token.Kind.CharLiteral:
 			case Token.Kind.TextLiteral: return this.parseLiteral();
@@ -670,6 +671,7 @@ public struct Parser
 	{
 		switch (this.token.kind)
 		{
+			case Token.Kind.AsKeyword:
 			case Token.Kind.AndKeyword:
 			case Token.Kind.OrKeyword:
 
@@ -856,10 +858,16 @@ public struct Parser
 				
 				switch (this.token.kind)
 				{
-					case Token.Kind.IntLiteral:
-					case Token.Kind.IntegerLiteral:
-					case Token.Kind.NumLiteral:
-					case Token.Kind.NumberLiteral:
+					case Token.Kind.Int8:
+					case Token.Kind.UInt8:
+					case Token.Kind.Int16:
+					case Token.Kind.UInt16:
+					case Token.Kind.Int32:
+					case Token.Kind.UInt32:
+					case Token.Kind.Int64:
+					case Token.Kind.UInt64:
+					case Token.Kind.Num32:
+					case Token.Kind.Num64:
 						break; // These types allowed (with minus).
 
 					case Token.Kind.TextLiteral:
@@ -878,7 +886,7 @@ public struct Parser
 
 				if (minus is Token sign)
 				{
-					parameter = new UnaryOperator(sign, parameter);
+					parameter = parameter is IntegerLiteral integer ? integer.negate(sign) : new UnaryOperator(sign, parameter);
 				}
 			}
 		}
@@ -1353,6 +1361,16 @@ public struct Parser
 
 	private Attribute parseAttribute()
 	{
+		if (this.token.kind == Token.Kind.AsKeyword)
+		{
+			this.readNextToken();
+			if (this.token.kind != Token.Kind.OpenParameter)
+				throw new Compiler.Error($"Expected `(` after `@as`: {this.token.toError()}");
+			this.readNextToken();
+			var target = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected a type in `@as`: {this.token.toError()}");
+			this.readAtrributeStop();
+			return new AsAttribute(target);
+		}
 		switch (this.token.kind)
 		{
 			case Token.Kind.LowerCaseWord:
@@ -1363,8 +1381,12 @@ public struct Parser
 					this.readNextToken();
 					return new UnsafeAttribute();
 				}
-				else if (this.token.isText(Lexer.integerAttribute)) return parseNumberAttribute(true);
-				else if (this.token.isText(Lexer.decimalAttribute)) return parseNumberAttribute(false);
+				else if (this.token.isText(Lexer.integerAttribute)) return parseIntegerAttribute();
+				else if (this.token.isText(Lexer.decimalAttribute))
+				{
+					this.readNextToken();
+					return new DecimalAttribute();
+				}
 				break;
 		}
 
@@ -1401,30 +1423,31 @@ public struct Parser
 
 		var externName = this.parseLiteral();
 		var externAttr = new ExternAttribute(externName);
+		if (this.token.kind == Token.Kind.CommaOperator)
+		{
+			this.readNextToken();
+			externAttr.sizeExpression = this.parseNode(null, null, null);
+			if (this.token.kind != Token.Kind.CommaOperator)
+				throw new Compiler.Error($"Expected extern alignment: {this.token.toError()}");
+			this.readNextToken();
+			externAttr.alignmentExpression = this.parseNode(null, null, null);
+		}
 
 		this.readAtrributeStop();
 
 		return externAttr;
 	}
 
-	private Attribute parseNumberAttribute(bool integer)
+	private IntegerAttribute parseIntegerAttribute()
 	{
 		this.readNextToken();
 		this.readNextExpectedToken(Token.Kind.OpenParameter);
-		var sizeToken = this.readNextExpectedToken(Token.Kind.IntLiteral);
-		if (!int.TryParse(sizeToken.toText(), out var size) || size <= 0)
-			throw new Compiler.Error($"Expected a positive numeric type size: {sizeToken.toError()}");
-		bool signed = false;
-		if (integer)
-		{
-			this.readNextExpectedToken(Token.Kind.CommaOperator);
-			if (this.token.kind is not (Token.Kind.TrueLiteral or Token.Kind.FalseLiteral))
-				throw new Compiler.Error($"Expected a Boolean signedness flag: {this.token.toError()}");
-			signed = this.token.kind == Token.Kind.TrueLiteral;
-			this.readNextToken();
-		}
+		if (this.token.kind is not (Token.Kind.TrueLiteral or Token.Kind.FalseLiteral))
+			throw new Compiler.Error($"Expected a Boolean signedness flag: {this.token.toError()}");
+		bool signed = this.token.kind == Token.Kind.TrueLiteral;
+		this.readNextToken();
 		this.readAtrributeStop();
-		return integer ? new IntegerAttribute(size, signed) : new DecimalAttribute(size);
+		return new IntegerAttribute(signed);
 	}
 
 	private UnsetAttribute parseUnsetAttribute()
@@ -1704,13 +1727,16 @@ public struct Parser
 
 	// ---
 
-	private UnaryOperator parseUniaryOperator(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	private Node parseUniaryOperator(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var operToken = this.token;
 
 		this.readNextToken();
+		var operandToken = this.token;
 
 		var node = this.parsePostfixNode(ownModule, ownDefine, ownScope);
+		if (operToken.kind == Token.Kind.MinusOperator && operandToken.kind != Token.Kind.MinusOperator &&
+			node is IntegerLiteral integer) return integer.negate(operToken);
 		return new UnaryOperator(operToken, node);
 	}
 
@@ -1728,6 +1754,7 @@ public struct Parser
 	{
 		switch (kind)
 		{
+			case Token.Kind.AsKeyword: return 5;
 			case Token.Kind.EqualOperator:
 			case Token.Kind.PlusEqualOperator:
 			case Token.Kind.MinusEqualOperator:
@@ -1754,6 +1781,10 @@ public struct Parser
 
 		this.readNextToken();
 
+		if (operToken.kind == Token.Kind.AsKeyword)
+			return new BinaryOperator(operToken, nodeA, this.tryParseTypeNode() ??
+				throw new Compiler.Error($"Expected a type after `as`: {this.token.toError()}"));
+
 		var nodeB = this.parseNode(ownModule, ownDefine, ownScope, binaryPrecedence(operToken.kind));
 		return new BinaryOperator(operToken, nodeA, nodeB);
 	}
@@ -1778,7 +1809,7 @@ public struct Parser
 
 	private Literal parseLiteral()
 	{
-		var literal = new Literal(this.token);
+		var literal = Literal.create(this.token);
 		this.readNextToken();
 		return literal;
 	}

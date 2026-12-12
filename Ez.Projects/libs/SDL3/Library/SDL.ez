@@ -1,2 +1,2 @@
 use @extern("SDL3/SDL.h")
-use C
+#use C

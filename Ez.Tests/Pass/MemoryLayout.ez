@@ -1,0 +1,40 @@
+use Ez.RAM
+
+struct ForeignPointer @extern("void*", RAM.addrSize + 0, RAM.addrAlignment)
+
+struct LayoutPair<T>
+{
+	var me.tag Byte
+	var me.value T
+}
+
+object LayoutObject
+{
+	var me.tag Byte
+}
+
+func layoutValue(def value Count) Count { return value }
+
+func main()
+{
+	if layoutValue(LayoutPair<Integer>.memSize) != C.sizeof(LayoutPair<Integer>) { C.Lib.exit(1) }
+	if layoutValue(LayoutPair<Integer>.memAlignment) != 8 { C.Lib.exit(2) }
+	if LayoutPair<Byte>.memSize != 2 { C.Lib.exit(3) }
+	if LayoutObject.memSize != C.sizeof(LayoutObject) { C.Lib.exit(4) }
+	if C.Lib.Div.memSize != C.sizeof(C.Lib.Div) { C.Lib.exit(5) }
+	if Pointer.memAlignment != 8 { C.Lib.exit(6) }
+	if ForeignPointer.memSize != RAM.addrSize { C.Lib.exit(7) }
+	var bytes = RAM.callocFlex(8)
+	RAM.freeFlex(bytes)
+	var fixedBytes = RAM.callocFixed(8, 8)
+	if fixedBytes == nil { C.Lib.exit(8) }
+	var typedFixed = RAM.callocFixed(LayoutPair<Integer>)
+	if typedFixed == nil { C.Lib.exit(9) }
+	var typedFlex = RAM.allocFlex(LayoutObject)
+	if typedFlex == nil { C.Lib.exit(10) }
+	RAM.freeFlex(typedFlex)
+	var pointerSlot = RAM.callocFlex(C.Void*)
+	if pointerSlot == nil { C.Lib.exit(11) }
+	RAM.freeFlex(pointerSlot)
+}
+

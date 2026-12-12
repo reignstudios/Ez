@@ -1,7 +1,7 @@
 use @extern("setjmp.h")
 
 # Library Types
-struct JmpBuf @extern("jmp_buf")
+struct JmpBuf @extern("jmp_buf", 256, 16)
 
 # Library Functions
 func setJmp(environment JmpBuf) Int @extern("setjmp")

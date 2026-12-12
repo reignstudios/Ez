@@ -1,7 +1,7 @@
 use @extern("locale.h")
 
 # Library Types
-struct LConv @extern("lconv")
+struct LConv @extern("struct lconv", 152, 8)
 
 # Library Macros
 #def LC_ALL Size @extern("LC_ALL")

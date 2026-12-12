@@ -1,7 +1,13 @@
 struct ViewSize
 {
-	var me.width C.Int
-	var me.height C.Int
+	var me.width Num
+	var me.height Num
+	
+	init(width Num, height Num)
+	{
+		me.width = width
+		me.height = height
+	}
 	
 	init(context Context)
 	{
@@ -23,7 +29,7 @@ struct ViewPlanes
 	func me.pushTo(step RenderStep)
 	{
 		var planes ViewPlanes = me # <-----------------------HACK: Needed for parameter pointer-depth bug with `me` name.
-		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, planes, C.sizeof(ViewPlanes))
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, planes, GPU.sizeof(ViewPlanes))
 	}
 }
 
@@ -42,12 +48,9 @@ piece ViewPort
 	
 	func me.perspective(size ViewSize, planes ViewPlanes, fov Num)
 	{
-		var width Num = size.width
-		var height Num = size.height
-		
 		me.projectionMatrix = Mat4x4.perspective(
 			fov * SDL.pi_f,
-			width / height,
+			size.width / size.height,
 			planes.near,
 			planes.far
 		)
@@ -74,6 +77,6 @@ piece ViewPort
 	func me.pushTo(step RenderStep)
 	{
 		#var viewProj = me.projectionMatrix.transform(me.viewMatrix)
-		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, me.viewProjectionMatrix, C.sizeof(Mat4x4))
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, me.viewProjectionMatrix, GPU.sizeof(Mat4x4))
 	}
 }

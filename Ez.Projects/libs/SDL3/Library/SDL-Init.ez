@@ -1,4 +1,4 @@
-struct InitFlags @integer(4, false) @extern("SDL_InitFlags")
+struct InitFlags @integer(false) @extern("SDL_InitFlags", 4, 4)
 
 def init_audio    InitFlags @extern("SDL_INIT_AUDIO"   ) # 0x00000010u # < `SDL_INIT_AUDIO` implies `SDL_INIT_EVENTS` */
 def init_video    InitFlags @extern("SDL_INIT_VIDEO"   ) # 0x00000020u # < `SDL_INIT_VIDEO` implies `SDL_INIT_EVENTS`, should be initialized on the main thread */

@@ -1,0 +1,8 @@
+func main()
+{
+	if Num.sqrt(9.0) != 3.0 { C.Lib.exit(1) }
+	if Number.min(2.0, 4.0) != 2.0 { C.Lib.exit(2) }
+	if C.LDouble.max(2.0, 4.0) != 4.0 { C.Lib.exit(3) }
+	if Int.min(-2, 1) != -2 { C.Lib.exit(4) }
+	if UInt64.max(9007199254740992, 9007199254740993) != 9007199254740993 { C.Lib.exit(5) }
+}

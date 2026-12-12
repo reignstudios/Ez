@@ -4,8 +4,8 @@ piece Array<Item, def count Count>
 	
 	init()
 	{
-		var itemsSize C.Size = C.sizeof(Item) * count
-		me.items = C.Lib.malloc(itemsSize)
+		var itemsSize Count = C.sizeof(Item) * count
+		me.items = RAM.allocFlex(itemsSize)
 		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
 	}
 	

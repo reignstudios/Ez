@@ -1,0 +1,29 @@
+# Flexible allocator.
+func allocFlex(size C.Size) C.Void* @extern("Ez_flex_alloc")
+func callocFlex(size C.Size) C.Void* @extern("Ez_flex_calloc")
+func reallocFlex(ptr C.Void*, size C.Size) C.Void* @extern("Ez_flex_realloc")
+func freeFlex(ptr C.Void*) @extern("Ez_flex_free")
+
+# Fixed allocator.
+func allocFixed(size C.Size, alignment C.Size) C.Void* @extern("Ez_fixed_alloc")
+func callocFixed(size C.Size, alignment C.Size) C.Void* @extern("Ez_fixed_calloc")
+
+func allocFixed(T) C.Void*
+{
+	return allocFixed(T.memSize, T.memAlignment)
+}
+
+func callocFixed(T) C.Void*
+{
+	return callocFixed(T.memSize, T.memAlignment)
+}
+
+func allocFlex(T) C.Void*
+{
+	return allocFlex(T.memSize)
+}
+
+func callocFlex(T) C.Void*
+{
+	return callocFlex(T.memSize)
+}

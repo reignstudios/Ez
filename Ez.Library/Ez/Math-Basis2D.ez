@@ -17,11 +17,11 @@ struct Basis2D
 		me.y = y
 	}
 	
-	init(x Norm2D, y Norm2D)
-	{
-		me.x = Vec2D(x)
-		me.y = Vec2D(y)
-	}
+	#init(x Norm2D, y Norm2D)
+	#{
+	#	me.x = Vec2D(x)
+	#	me.y = Vec2D(y)
+	#}
 
 	# ---
 	

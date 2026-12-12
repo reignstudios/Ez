@@ -26,29 +26,33 @@ struct M4x4<T>
 		me.w = w
 	}
 	
-	init(pos V3D<T>, basis Basis3D)
+	init(position V3D<T>, basis Basis3D)
 	{
-		me.x = V4D<T>(basis.x.x, basis.x.y, basis.x.z, 0)
-		me.y = V4D<T>(basis.y.x, basis.y.y, basis.y.z, 0)
-		me.z = V4D<T>(basis.z.x, basis.z.y, basis.z.z, 0)
-		me.w = V4D<T>(pos.x, pos.y, pos.z, 1)
+		me.x = V4D<T>(basis.x, 0)
+		me.y = V4D<T>(basis.y, 0)
+		me.z = V4D<T>(basis.z, 0)
+		me.w = V4D<T>(position, 1)
 	}
 	
-	init(pos V3D<T>, basis Basis3D, scale T)
+	init(position V3D<T>, basis Basis3D, scale T)
 	{
-		me.x = V4D<T>(basis.x.x * scale, basis.x.y * scale, basis.x.z * scale, 0)
-		me.y = V4D<T>(basis.y.x * scale, basis.y.y * scale, basis.y.z * scale, 0)
-		me.z = V4D<T>(basis.z.x * scale, basis.z.y * scale, basis.z.z * scale, 0)
-		me.w = V4D<T>(pos.x, pos.y, pos.z, 1)
+		me.x = V4D<T>(basis.x * scale, 0)
+		me.y = V4D<T>(basis.y * scale, 0)
+		me.z = V4D<T>(basis.z * scale, 0)
+		me.w = V4D<T>(position, 1)
 	}
 	
-	init(pos V3D<T>, basis Basis3D, scale V3D<T>)
+	init(position V3D<T>, basis Basis3D, scale V3D<T>)
 	{
-		me.x = V4D<T>(basis.x.x * scale.x, basis.x.y * scale.y, basis.x.z * scale.z, 0)
-		me.y = V4D<T>(basis.y.x * scale.x, basis.y.y * scale.y, basis.y.z * scale.z, 0)
-		me.z = V4D<T>(basis.z.x * scale.x, basis.z.y * scale.y, basis.z.z * scale.z, 0)
-		me.w = V4D<T>(pos.x, pos.y, pos.z, 1)
+		me.x = V4D<T>(basis.x * scale, 0)
+		me.y = V4D<T>(basis.y * scale, 0)
+		me.z = V4D<T>(basis.z * scale, 0)
+		me.w = V4D<T>(position, 1)
 	}
+	
+	init(position V3D<T>, quat Quat) { me = M4x4<T>(position, Basis3D(quat)) }
+	init(position V3D<T>, quat Quat, scale T) { me = M4x4<T>(position, Basis3D(quat), scale) }
+	init(position V3D<T>, quat Quat, scale V3D<T>) { me = M4x4<T>(position, Basis3D(quat), scale) }
 	
 	# ---
 	

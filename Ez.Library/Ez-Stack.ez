@@ -1,11 +1,33 @@
-#piece Stack<Item>
-#{
-#	object Link<Item>
-#	{
-#		var me.next Link?
-#		var me.item Item
-#	}
-#
-#	var me.link Link?
-#	var me.count Count
-#}
+piece Stack<Item>
+{
+	var me.link Link<Item>?
+	var me.count Count
+	
+	init()
+	{
+		me.link = nil
+		me.count = 0
+	}
+	
+	func me.add(in item Item)
+	{
+		me.link = Link<Item>(item, me.link)
+	}
+	
+	object Link<Item>
+	{
+		var me.next Link<Item>?
+		var me.item Item
+		
+		init(in item Item, in link Link<Item>?)
+		{
+			if link != nil {
+				me.next = link
+			} else {
+				me.next = nil
+			}
+			
+			me.item = take item # BUG: For some reason the `take` is required here!
+		}
+	}
+}

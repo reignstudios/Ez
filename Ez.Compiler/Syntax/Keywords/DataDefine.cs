@@ -112,19 +112,21 @@ public abstract class DataDefine : NamedDefine
 		if (this.assignment != null)
 		{
 			this.assignment.resolveStatements(ownModule, ownScope);
+			DecimalLiteral.validateConversion(this.assignment.node, this.typeName, this.nameToken);
 
 			if (this.typeName != null) validateNilAssignment(this.typeName, this.assignment.node, this.nameToken);
 
 			// Lookup type name and define from assignment if it's not explicitly provided.
 			if (this.typeName == null)
 			{
-				this.typeName = this.assignment.node.getTypeName();
+				var initializer = TakeAction.unwrapParentheses(this.assignment.node);
+				this.typeName = initializer is Literal literal ? literal.getDefaultTypeName() : initializer.getTypeName();
 				if (this.typeName == null) throw new Compiler.Error("Failed to get TypeName of DataDefine assignment.");
 			}
 
 			if (this.typeDefine == null)
 			{
-				this.typeDefine = this.assignment.node.getTypeDefine();
+				this.typeDefine = this.typeName.getTypeDefine();
 				if (this.typeDefine == null) throw new Compiler.Error("Failed to get TypeDefine of DataDefine assignment.");
 			}
 		}

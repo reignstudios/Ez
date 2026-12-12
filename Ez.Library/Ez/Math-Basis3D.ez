@@ -20,12 +20,12 @@ struct Basis3D
 		me.z = z
 	}
 	
-	init(x Norm3D, y Norm3D, z Norm3D)
-	{
-		me.x = Vec3D(x)
-		me.y = Vec3D(y)
-		me.z = Vec3D(z)
-	}
+	#init(x Norm3D, y Norm3D, z Norm3D)
+	#{
+	#	me.x = Vec3D(x)
+	#	me.y = Vec3D(y)
+	#	me.z = Vec3D(z)
+	#}
 	
 	init(q Quat)
 	{

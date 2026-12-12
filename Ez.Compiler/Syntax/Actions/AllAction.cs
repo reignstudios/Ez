@@ -1,4 +1,4 @@
-﻿using Ez;
+using Ez;
 
 public class AllAction : KeyAction
 {
@@ -104,7 +104,7 @@ public class AllAction : KeyAction
 			null,
 			new Assignment(
 				Token.EqualOperator,
-				new Literal(Token.ZeroLiteral)
+				new IntegerLiteral(Token.ZeroLiteral)
 			)
 		);
 
@@ -192,7 +192,7 @@ public class AllAction : KeyAction
 			null,
 			new Assignment(
 				Token.EqualOperator,
-				new Literal(Token.ZeroLiteral)
+				new IntegerLiteral(Token.ZeroLiteral)
 			)
 		);
 
@@ -303,7 +303,7 @@ public class AllAction : KeyAction
 				new BinaryOperator(
 					Token.PlusOperator,
 					new Name(_entityIndex_NameToken),
-					new Literal(Token.OneLiteral)
+					new IntegerLiteral(Token.OneLiteral)
 				)
 			)
 		);
@@ -316,7 +316,7 @@ public class AllAction : KeyAction
 				new BinaryOperator(
 					Token.PlusOperator,
 					new Name(_entityType_NameToken),
-					new Literal(Token.OneLiteral)
+					new IntegerLiteral(Token.OneLiteral)
 				)
 			)
 		);
@@ -464,11 +464,11 @@ public class AllAction : KeyAction
 			new BinaryOperator(
 				Token.EqualOperator,
 				new Name(count_NameToken),
-				new Literal(Token.IntLiteral(countLenText))
+				new IntegerLiteral(Token.IntLiteral(countLenText))
 			)
 		);
 
-		// Ez: `list = C.Lib.malloc(count * C.Lib.sizeof(All))`
+		// Ez: `list = Ez.RAM.allocFlex(count * C.Lib.sizeof(All))`
 		setupFuncCode.addNode(
 			new BinaryOperator(
 				Token.EqualOperator,
@@ -476,12 +476,7 @@ public class AllAction : KeyAction
 				new Call(
 					new DotOperator(
 						Token.DotOperator,
-						new DotOperator(
-							Token.DotOperator,
-							new TypeName(Token.C, null, null),
-							new TypeName(Token.C_Lib, null, null)
-						),
-						new Name(Token.C_Lib_malloc)
+						new DotOperator(Token.DotOperator, new TypeName(Token.Ez, null, null), new TypeName(Token.Name("RAM"), null, null)), new Name(Token.Name("allocFlex"))
 					),
 					Token.OpenParameter,
 					Token.CloseParameter,
@@ -539,7 +534,7 @@ public class AllAction : KeyAction
 						new Name(list_NameToken),
 						Token.OpenBracket,
 						Token.CloseBracket,
-						new Node[] { new Literal(rowIndexToken) }
+						new Node[] { new IntegerLiteral(rowIndexToken) }
 					)
 				)
 			);

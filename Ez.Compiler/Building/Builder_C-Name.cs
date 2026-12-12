@@ -129,8 +129,8 @@ public partial class Builder_C
 	private void writeSpecializationValue(StreamWriter writer, Generic argument)
 	{
 		writer.Write('(');
-		if (argument.value is { kind: Token.Kind.IntLiteral or Token.Kind.IntegerLiteral } integer)
-			writer.Write(integer.canonical);
+		if (argument.value is { kind: Token.Kind.Int32 } integer)
+			writeIntegerConstant(writer, System.Numerics.BigInteger.Parse(integer.canonical, System.Globalization.CultureInfo.InvariantCulture));
 		else
 			this.writeNode(writer, argument.typeNode, DefineContext.Function);
 		writer.Write(')');

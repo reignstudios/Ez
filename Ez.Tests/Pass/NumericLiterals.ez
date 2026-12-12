@@ -1,0 +1,18 @@
+func main()
+{
+	var narrow Int8 = 120
+	var sum = narrow + narrow
+	if sum != 240 { C.Lib.exit(6) }
+	var mixed = 1 + 0.5
+	if mixed != 1.5 { C.Lib.exit(7) }
+	var timestamp C.Time.Time = 0
+	C.Time.time(timestamp)
+	var max UInt64 = 18446744073709551615
+	if max != 18446744073709551615 { C.Lib.exit(1) }
+	var min Int64 = -9223372036854775808
+	if min != -9223372036854775808 { C.Lib.exit(2) }
+	if 256 - 129 != 127 { C.Lib.exit(3) }
+	if 16777217.0 == 16777216.0 { C.Lib.exit(4) }
+	var rounded Num = 1.0000000596046448
+	if rounded == 1.0 { C.Lib.exit(5) }
+}

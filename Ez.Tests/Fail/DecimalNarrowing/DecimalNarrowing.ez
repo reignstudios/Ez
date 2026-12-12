@@ -1,0 +1,5 @@
+func main()
+{
+	var wide C.Double = 1.0
+	var narrow C.Float = wide
+}

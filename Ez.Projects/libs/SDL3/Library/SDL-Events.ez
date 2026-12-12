@@ -173,8 +173,8 @@ enum EventType @extern("SDL_EventType")
 	#enum_padding @extern("SDL_EVENT_ENUM_PADDING") # = 0x7FFFFFFF
 }
 
-struct WindowID   @extern("SDL_WindowID") @integer(4, false) #@sizeOf(UInt32)
-struct KeyboardID @extern("SDL_KeyboardID") @integer(4, false) #@sizeOf(UInt32)
+struct WindowID   @extern("SDL_WindowID", 4, 4) @integer(false) #@sizeOf(UInt32)
+struct KeyboardID @extern("SDL_KeyboardID", 4, 4) @integer(false) #@sizeOf(UInt32)
 
 union Event @extern("SDL_Event")
 {

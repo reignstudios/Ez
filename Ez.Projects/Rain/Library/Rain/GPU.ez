@@ -1,0 +1,1 @@
+func sizeof(T) UInt32 { return C.sizeof(T) as UInt32 }

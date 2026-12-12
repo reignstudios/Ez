@@ -103,6 +103,7 @@ static class Program
 
 		var cStandard = CStandard.Default;
 		var allocator = FixedAllocator.Ez;
+		var cCompiler = CCompiler.GCC;
 		var buildMode = BuildMode.Default;
 		string? buildDirectory = null;
 		string? cacheDirectory = null;
@@ -121,8 +122,10 @@ static class Program
 				case "-C11": cStandard = CStandard.C11; break;
 				case "-C17": cStandard = CStandard.C17; break;
 				case "-C23": cStandard = CStandard.C23; break;
-				case "-allocC": allocator = FixedAllocator.C; break;
-				case "-allocEz": allocator = FixedAllocator.Ez; break;
+				
+				case "-GCC": cCompiler = CCompiler.GCC; break;
+				case "-Clang": cCompiler = CCompiler.Clang; break;
+				case "-MSVC": cCompiler = CCompiler.MSVC; break;
 
 				case "-O0": buildMode = BuildMode.O0; break;
 				case "-O1": buildMode = BuildMode.O1; break;
@@ -135,6 +138,9 @@ static class Program
 				case "-run": runProgram = true; break;
 				case "-test": testProgram = true; break;
 				case "-single": useParallel = false; break;
+
+				case "-allocC": allocator = FixedAllocator.C; break;
+				case "-allocEz": allocator = FixedAllocator.Ez; break;
 
 				case "-build":
 					if (i + 1 >= args.Length || string.IsNullOrWhiteSpace(args[i + 1]) || args[i + 1].StartsWith('-'))
@@ -223,6 +229,7 @@ static class Program
 			Compiler.setupLibraryPackage(libPackage);
 			Compiler.setupMainPackage(mainPackage, mainModuleName, buildDirectory, cacheDirectory);
 
+			Compiler.setTargetCompiler(cCompiler);
 			timePass("Pre-resolve injection", Compiler.injectPreResolve);
 			timePass("Structure resolution", Compiler.resolveStructure);
 
@@ -231,7 +238,7 @@ static class Program
 
 			timePass("Statement resolution", Compiler.resolveStatements);
 
-			Compiler.build(mainModuleLang, cStandard, buildMode, writeFiles, buildFiles, useParallel, allocator);
+			Compiler.build(mainModuleLang, cStandard, buildMode, writeFiles, buildFiles, useParallel, allocator, cCompiler);
 
 			if (runProgram || testProgram)
 			{

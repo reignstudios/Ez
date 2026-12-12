@@ -107,7 +107,9 @@ public partial class Builder_C
 			}
 		}
 
-		if (!this.writeWeakConversion(writer, returnAction.result, (returnAction.ownDefine?.getTypeName() is TypeName unboundType ? this.getBoundTypeName(unboundType) : null), DefineContext.Function))
+		var targetType = returnAction.ownDefine?.getTypeName() is TypeName unboundType ? this.getBoundTypeName(unboundType) : null;
+		if (!this.writeWeakConversion(writer, returnAction.result, targetType, DefineContext.Function) &&
+			!this.writeAsConversion(writer, returnAction.result, targetType, DefineContext.Function))
 		{
 			this.writeNode(writer, returnAction.result, DefineContext.Function);
 		}

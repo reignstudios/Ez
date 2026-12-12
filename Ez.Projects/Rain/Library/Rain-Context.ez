@@ -48,8 +48,13 @@ object Context
 	
 	func me.getViewSize() ViewSize
 	{
-		var size ViewSize
-		SDL.getWindowSize(me.window, size.width, size.height)
-		return size
+		var width C.Int @unsafe
+		var height C.Int @unsafe
+		SDL.getWindowSize(me.window, width, height)
+		
+		return ViewSize(
+			width as Num,
+			height as Num
+		)
 	}
 }

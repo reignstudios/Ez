@@ -147,6 +147,7 @@ public partial class Builder_C
 					var paramTypeDef = paramTypeName.getTypeDefine();
 					var paramContext = parameter.isIndirectRef(paramTypeName) ? DefineContext.Parameter : DefineContext.Member;
 					if (this.writeWeakConversion(writer, argument, paramTypeName, DefineContext.Function)) continue;
+					if (!parameter.isIndirectRef(paramTypeName) && this.writeAsConversion(writer, argument, paramTypeName, DefineContext.Function)) continue;
 					var paramBracketDepth = paramTypeName.getPointerDepth(paramContext, 0) +
 						((parameter.isIndirectRef(paramTypeName) && (paramTypeDef == null || !paramTypeDef.isPointer(paramContext))) ? 1 : 0);
 

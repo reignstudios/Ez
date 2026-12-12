@@ -2,7 +2,7 @@
 #use @extern("stdlib.h")
 #use @extern("stdint.h")
 
-struct Pointer @extern("void*") # TODO: Support TypeMarks on alias for `= C.Void*` assignment.
+struct Pointer @extern("void*", Ez.RAM.addrSize, Ez.RAM.addrAlignment) # TODO: Support TypeMarks on alias for `= C.Void*` assignment.
 
 struct Bool    = C.Char
 struct Unit    = C.Char
@@ -89,3 +89,16 @@ entity Entity
 #		return (T? me.ptr)
 #	}
 #}
+
+# ---
+
+tuple Result<Value,State>
+{
+	out me.value Value # FIXME: Currently this won't work with `struct` or `piece` types!
+	var me.state State
+	
+	init(in value Value, state State) {
+		me.value = take value # BUG in control-flow which makes `take` required!
+		me.state = state
+	}
+}

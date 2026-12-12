@@ -5,9 +5,9 @@ use @extern("stdlib.h")
 #def EXIT_FAILUTE Int @extern("EXIT_FAILUTE") = 1
 
 # Library Types
-struct Div @extern("div_t")
-struct LDiv @extern("ldiv_t")
-struct LLDiv @extern("lldiv_t") # C99
+struct Div @extern("div_t", 8, 4)
+struct LDiv @extern("ldiv_t", 8, 4)
+struct LLDiv @extern("lldiv_t", 16, 8) # C99
 #struct OnceFlag @extern("once_flag")
 
 # Library Functions
@@ -35,7 +35,6 @@ func atoll(str Char*) LLong @extern("atoll")
 #func strtoull(nptr restrict const Char*, endptr restrict Char**, base Int) ULLInt @extern("strtoull")
 
 func malloc(size Size) Void* @extern("malloc")
-func fixedAlloc(size Size, alignment Size) Void* @extern("Ez_fixed_alloc")
 func calloc(nitems Size, size Size) Void* @extern("calloc")
 func realloc(ptr Void*, size Size) Void* @extern("realloc")
 func aligned_alloc(alignment Size, size Size) Void* @extern("aligned_alloc")

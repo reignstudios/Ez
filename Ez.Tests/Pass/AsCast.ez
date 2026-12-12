@@ -1,0 +1,40 @@
+use Ez.RAM
+
+struct CastSmall @extern("int8_t") @as(CastWide)
+struct CastWide @extern("int64_t")
+
+func readWide(value CastWide) Integer { return value as Integer }
+
+struct Direction<T> @as(CastVector<T>)
+{
+	var me.x T
+}
+
+struct CastVector<T>
+{
+	var me.x T
+}
+
+func readVector(v CastVector<Integer>) Integer { return v.x }
+func convertVector(v Direction<Integer>) CastVector<Integer> { return v }
+
+func main()
+{
+	var n = 3.5 as Integer
+	if readWide(n as CastSmall) != 3 { C.Lib.exit(5) }
+	var address = RAM.allocFlex(Integer.memSize)
+	var restored = address as Integer*
+	if restored == nil { C.Lib.exit(1) }
+	RAM.freeFlex(restored as C.Void*)
+	var direction Direction<Integer>
+	direction.x = n
+	var vector CastVector<Integer> = direction
+	if vector.x != 3 { C.Lib.exit(2) }
+	direction.x = 7
+	vector = direction
+	if vector.x != 7 { C.Lib.exit(6) }
+	direction.x = n
+	if readVector(direction) != 3 { C.Lib.exit(3) }
+	var returned = convertVector(direction)
+	if returned.x != 3 { C.Lib.exit(4) }
+}

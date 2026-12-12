@@ -29,7 +29,7 @@ internal sealed class SpecializationBody(KeyDefine owner, UsedGenerics specializ
 		
 		var bound = specialization.bindType(owner, type);
 		if (owner.ownModule is Module module &&
-			bound.usedGenerics != null &&
+			(bound.usedGenerics != null || bound != type) &&
 			bound.getTypeDefine() is TypeDefine typeDefine)
 		{
 			module.addUsedTypeDefine(typeDefine)?.findOrAddGenerics(bound);
@@ -102,6 +102,11 @@ internal sealed class SpecializationBody(KeyDefine owner, UsedGenerics specializ
 				break;
 
 			case DotOperator dot:
+				if (dot.memoryLayoutType != null)
+				{
+					this.bindNode(dot.nodeA);
+					break;
+				}
 				this.bindNode(dot.nodeA);
 				this.bindNode(dot.nodeB);
 				break;

@@ -1,1 +1,1 @@
-struct PropertiesID @extern("SDL_PropertiesID") @integer(4, false) #@sizeof(UInt32)
+struct PropertiesID @extern("SDL_PropertiesID", 4, 4) @integer(false) #@sizeof(UInt32)

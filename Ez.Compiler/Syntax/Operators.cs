@@ -120,6 +120,15 @@ public class DotOperator : Operator
 
 	private TypeName? resolvedTypeName;
 	internal Call? implicitInitializer;
+	internal int? memoryLayoutValue;
+	internal TypeName? memoryLayoutType;
+	internal bool queriesMemorySize() => ((Name)this.nodeB).token.toText() == "memSize";
+
+	private bool isMemoryLayoutQuery() => this.nodeA.isTypeName() && this.nodeB is Name and not TypeName &&
+		((Name)this.nodeB).token.toText() is "memSize" or "memAlignment";
+
+	public override bool isCompileTimeValue() => this.memoryLayoutValue != null ||
+		this.nodeB is Name { define: VarDefine variable } && variable.isDef();
 
 	public DotOperator(Token token, Node nodeA, Node nodeB) : base(token)
 	{
@@ -130,6 +139,7 @@ public class DotOperator : Operator
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		this.nodeA.resolveStructure(ownModule, ownScope, null);
+		if (this.isMemoryLayoutQuery()) return;
 		this.nodeB.resolveStructure(ownModule, null, this.nodeA);
 
 		if (this.nodeB is TypeName nodeBTypeName)
@@ -143,7 +153,21 @@ public class DotOperator : Operator
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		this.nodeA.resolveStatements(ownModule, ownScope, null, caller);
+		
+		if (this.isMemoryLayoutQuery() && this.nodeA.getTypeName() is TypeName layoutType)
+		{
+			this.memoryLayoutType = layoutType;
+			if (layoutType.getTypeDefine() is not GenericDefine && (layoutType.genericArgs == null || layoutType.hasConcreteGenericArgs()))
+			{
+				var layout = MemoryLayout.resolve(layoutType);
+				this.memoryLayoutValue = this.queriesMemorySize() ? layout.size : layout.alignment;
+			}
+			this.resolvedTypeName = Compiler.ezType_Count!.getTypeName();
+			return;
+		}
+		
 		this.nodeB.resolveStatements(ownModule, null, this.nodeA, caller);
+		
 		if (caller == null && this.nodeB is Name { define: FuncDefine { isInitializerDefine: true } function } && this.nodeA.isTypeName())
 		{
 			var target = new DotOperator(this.token, this.nodeA, this.nodeB);
@@ -157,6 +181,7 @@ public class DotOperator : Operator
 			this.resolvedTypeName = initializer.getTypeName();
 			return;
 		}
+		
 		this.resolvedTypeName = this.nodeB.getTypeName()?.substituteGenerics(this.nodeA.getTypeName());
 	}
 
@@ -177,6 +202,7 @@ public class DotOperator : Operator
 
 	public override bool hasMemoryAddress()
 	{
+		if (this.memoryLayoutType != null) return false;
 		if (this.implicitInitializer != null) return this.implicitInitializer.hasMemoryAddress();
 		return this.nodeB.hasMemoryAddress();
 	}
@@ -187,8 +213,10 @@ public class DotOperator : Operator
 		{
 			var baseDepth = this.resolvedTypeName.getPointerDepth(context, depth);
 			if (this.nodeB is Name { define: VarDefine { flexibleArrayToken: not null } }) return baseDepth + 1;
+			
 			var resolvedTypeDef = this.resolvedTypeName.getTypeDefine();
 			if (resolvedTypeDef != null && resolvedTypeDef.isPointer(context)) return baseDepth;
+			
 			if (this.nodeB is Name nodeBName && nodeBName.define is DataDefine nodeBData && nodeBData.isIndirectRef(this.resolvedTypeName))
 			{
 				return baseDepth + 1;
@@ -239,6 +267,14 @@ public class BinaryOperator : Operator
 	{
 		this.nodeA.resolveStatements(ownModule, ownScope, null, caller);
 		this.nodeB.resolveStatements(ownModule, ownScope, null, caller);
+		if (this.token.kind == Token.Kind.AsKeyword)
+		{
+			var source = this.nodeA.getTypeDefine();
+			var target = this.nodeB.getTypeDefine();
+			if (source != null && target != null && source != target && target.isSameOrDerivedFrom(source))
+				throw new Compiler.Error($"Inheritance downcasts are not supported: {this.token.toError()}");
+			return;
+		}
 
 		var operatorKind = this.token.kind;
 		switch (operatorKind)
@@ -273,10 +309,11 @@ public class BinaryOperator : Operator
 			var nodeBTypeDef = this.nodeB.getTypeDefine()?.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
 			if (nodeBTypeDef == null) throw new Compiler.Error($"Node B has no type definition - {token.toError()}");
 
-			if (nodeATypeDef is GenericDefine || nodeBTypeDef is GenericDefine) return;
+			if (nodeATypeDef is GenericDefine) return;
 			if (nodeATypeDef.isNumeric)
 			{
-				if (!nodeBTypeDef.isNumeric) throw new Compiler.Error($"No matching operator with a return value - {token.toError()}");
+				if (!nodeBTypeDef.isNumeric && nodeBTypeDef is not GenericDefine)
+					throw new Compiler.Error($"No matching operator with a return value - {token.toError()}");
 			}
 			else
 			{
@@ -306,7 +343,10 @@ public class BinaryOperator : Operator
 			if (this.token.kind == Token.Kind.EqualOperator)
 			{
 				if (this.token.line >= 0 && this.nodeA.getTypeName() is TypeName assignmentType)
+				{
 					DataDefine.validateNilAssignment(assignmentType, this.nodeB, this.token);
+					DecimalLiteral.validateConversion(this.nodeB, assignmentType, this.token);
+				}
 				if (this.token.line >= 0 &&
 					TakeAction.unwrapParentheses(this.nodeB) is not Literal { token.kind: Token.Kind.NoneLiteral } &&
 					this.nodeA.getTypeName() is TypeName target && this.nodeB.getTypeName() is TypeName source)
@@ -378,7 +418,8 @@ public class BinaryOperator : Operator
 			return this.funcDefine.getTypeName()?.substituteGenerics(this.nodeA.getTypeName());
 		}
 
-		return this.isBooleanResult() ? Compiler.ezType_Bool?.getTypeName() : this.nodeA.getTypeName();
+		if (this.token.kind == Token.Kind.AsKeyword) return this.nodeB.getTypeName();
+		return this.isBooleanResult() ? Compiler.ezType_Bool?.getTypeName() : this.getArithmeticType() ?? this.nodeA.getTypeName();
 	}
 
 	public override TypeDefine? getTypeDefine()
@@ -388,7 +429,48 @@ public class BinaryOperator : Operator
 			return this.funcDefine.getTypeDefine();
 		}
 
-		return this.isBooleanResult() ? Compiler.ezType_Bool : this.nodeA.getTypeDefine();
+		if (this.token.kind == Token.Kind.AsKeyword) return this.nodeB.getTypeDefine();
+		return this.isBooleanResult() ? Compiler.ezType_Bool : this.getArithmeticType()?.getTypeDefine() ?? this.nodeA.getTypeDefine();
+	}
+
+	private TypeName? getArithmeticType()
+	{
+		if (this.token.kind is not (Token.Kind.PlusOperator or Token.Kind.MinusOperator or
+			Token.Kind.MultiplyOperator or Token.Kind.DivideOperator or Token.Kind.ModuloOperator or
+			Token.Kind.BitAndOperator or Token.Kind.BitOrOperator)) return null;
+		
+		var left = this.nodeA.getTypeName();
+		var right = this.nodeB.getTypeName();
+		if (left == null || right == null || left.hasDecorations() || right.hasDecorations()) return null;
+		
+		var leftType = left.getTypeDefine()?.getTypeDefine();
+		var rightType = right.getTypeDefine()?.getTypeDefine();
+		if (leftType?.isNumeric != true || rightType?.isNumeric != true) return null;
+
+		var leftInteger = leftType.getAttribute<IntegerAttribute>();
+		var rightInteger = rightType.getAttribute<IntegerAttribute>();
+		var leftSize = MemoryLayout.resolve(left).size;
+		var rightSize = MemoryLayout.resolve(right).size;
+		if (leftInteger == null) return rightInteger != null || leftSize >= rightSize ? left : right;
+		if (rightInteger == null) return right;
+
+		// Narrow integer operands undergo C integer promotion before arithmetic.
+		if (leftSize < 4)
+		{
+			left = Compiler.ezType_Int!.getTypeName()!;
+			leftSize = 4;
+		}
+		
+		if (rightSize < 4)
+		{
+			right = Compiler.ezType_Int!.getTypeName()!;
+			rightSize = 4;
+		}
+		
+		if (leftSize != rightSize) return leftSize > rightSize ? left : right;
+		var leftUnsigned = left.getTypeDefine()?.getTypeDefine()?.getAttribute<IntegerAttribute>()?.signed == false;
+		var rightUnsigned = right.getTypeDefine()?.getTypeDefine()?.getAttribute<IntegerAttribute>()?.signed == false;
+		return !leftUnsigned && rightUnsigned ? right : left;
 	}
 
 	private bool isBooleanResult()
@@ -404,10 +486,11 @@ public class BinaryOperator : Operator
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
 		if (this.funcDefine != null)
-		{
 			return this.funcDefine.getPointerDepth(context, depth);
-		}
 
+		if (this.token.kind == Token.Kind.AsKeyword)
+			return this.nodeB.getPointerDepth(context, depth);
+		
 		var nodeADepth = this.nodeA.getPointerDepth(context, depth);
 		if (this.nodeA is Name nameA && nameA.define is DataDefine dataA && dataA.isIndirectRef())
 		{

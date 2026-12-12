@@ -6,27 +6,20 @@ piece Many<Item>
 	
 	init(count Count)
 	{
-		#var dataSize C.Size = C.sizeof(Count) * 2
-		var itemsSize C.Size = C.sizeof(Item) * count
-		#me(dataSize + itemsSize)
-		me.items = C.Lib.malloc(itemsSize)
+		var itemsSize Count = C.sizeof(Item) * count
+		me.items = RAM.allocFlex(itemsSize)
 		me.count = count
 		me.capacity = count # TODO: Make "nearest power-of-two"?
 		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
-		#C.String.memset(me.items, 0, itemsSize) # Zero items memory.
 	}
 	
 	init(count Count, capacity Count)
 	{
-		#var dataSize C.Size = C.sizeof(Count) * 2
-		#var countSize C.Size = C.sizeof(Item) * count
-		var itemsSize C.Size = C.sizeof(Item) * capacity
-		#me(dataSize + itemsSize)
-		me.items = C.Lib.malloc(itemsSize)
+		var itemsSize Count = C.sizeof(Item) * capacity
+		me.items = RAM.allocFlex(itemsSize)
 		me.count = count
 		me.capacity = capacity
 		C.String.memset(me.items, 0, itemsSize) # Zero used items memory.
-		#C.String.memset(me.items, 0, countSize) # Zero used items memory.
 	}
 	
 	iter me.each() Item

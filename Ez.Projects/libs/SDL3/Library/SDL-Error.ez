@@ -1,1 +1,1 @@
-func getError() Char* @extern("SDL_GetError")
+func getError() C.Char* @extern("SDL_GetError")

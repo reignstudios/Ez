@@ -2,7 +2,7 @@ using System.Collections.Generic;
 namespace Ez;
 
 using System.Linq;
-using System.Reflection.Metadata;
+using System.Collections.Concurrent;
 
 public class GenericDefine : TypeDefine
 {
@@ -50,14 +50,6 @@ public class GenericDefine : TypeDefine
 
 public class TypeDefine : KeyDefine
 {
-	private sealed record AssignmentConstraint(TypeName target, TypeName source, Token token);
-	private List<AssignmentConstraint>? genericAssignments;
-
-	internal void recordGenericAssignment(TypeName target, TypeName source, Token token)
-	{
-		if (!target.dependsOn(this) && !source.dependsOn(this)) return;
-		(this.genericAssignments ??= new()).Add(new AssignmentConstraint(target, source, token));
-	}
 	public TypeName name;
 	public GenericDefine[]? genericDefines;
 	public UsedGenerics[]? usedGenerics;
@@ -222,6 +214,13 @@ public class TypeDefine : KeyDefine
 	//internal static readonly Token entitySlots_NameToken = Token.Name("entitySlots");
 	//internal static readonly Token tailIndex_NameToken = Token.Name("tailIndex");
 
+	internal static readonly Token RAM_NameToken = Token.Name("RAM");
+	internal static readonly Token alignof_NameToken = Token.Name("alignof");
+	internal static readonly Token freeFlex_NameToken = Token.Name("freeFlex");
+	internal static readonly Token allocFlex_NameToken = Token.Name("allocFlex");
+	internal static readonly Token reallocFlex_NameToken = Token.Name("reallocFlex");
+	internal static readonly Token allocFixed_NameToken = Token.Name("allocFixed");
+
 	public TypeDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
@@ -285,25 +284,48 @@ public class TypeDefine : KeyDefine
 
 	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
-		if (this.hasAttribute<IntegerAttribute>()) this.injectIntegerIterators();
+		if (this.isNumeric) this.injectNumericFunctions();
 		if (this.hasFreeFunc()) this.injectFreeFuncDefs();
 		if (this.isEntity()) this.injectEntityVars();
 
 		base.injectPreResolve(ownModule, ownScope, context);
 	}
 
-	private void injectIntegerIterators()
+	private void injectNumericFunctions()
 	{
 		var module = this.ownModule!;
 		var scope = this.getOrCreateCodeScope();
 		var type = this.nameToken.toText();
+		
+		if (this.hasAttribute<DecimalAttribute>())
+		{
+			var representation = this.getAttribute<ExternAttribute>()?.nameLiteral.token.toText().Trim('"');
+			
+			var suffix = representation switch { "float" => "f", "double" => "", "long double" => "l", _ => null };
+			if (suffix == null) return;
+			
+			var math = $$"""
+				func sqrt(n {{type}}) {{type}} = C.Math.sqrt{{suffix}}(n)
+				func floor(n {{type}}) {{type}} = C.Math.floor{{suffix}}(n)
+				func ceil(n {{type}}) {{type}} = C.Math.ceil{{suffix}}(n)
+				func round(n {{type}}) {{type}} = C.Math.round{{suffix}}(n)
+				func min(a {{type}}, b {{type}}) {{type}} = C.Math.fmin{{suffix}}(a, b)
+				func max(a {{type}}, b {{type}}) {{type}} = C.Math.fmax{{suffix}}(a, b)
+				""";
+			
+			scope.injectTemplate(module.ownPackage!, module, this, $"<injected {type} math>", math);
+			return;
+		}
+		
 		var text = $$"""
+			func min(a {{type}}, b {{type}}) {{type}} { if a < b { return a } return b }
+			func max(a {{type}}, b {{type}}) {{type}} { if a > b { return a } return b }
 			iter countTo(n {{type}}) {{type}}
 			{
 				var i {{type}} = 0
 				for i < n {
 					yield i
-					i = i + 1
+					i = (i + 1) as {{type}}
 				}
 			}
 			iter countFrom(a {{type}}, b {{type}}) {{type}}
@@ -311,7 +333,7 @@ public class TypeDefine : KeyDefine
 				var i {{type}} = a
 				for i < b {
 					yield i
-					i = i + 1
+					i = (i + 1) as {{type}}
 				}
 			}
 			iter countDown(n {{type}}) {{type}}
@@ -319,7 +341,7 @@ public class TypeDefine : KeyDefine
 				var i {{type}} = n
 				for i > 0 {
 					yield i
-					i = i - 1
+					i = (i - 1) as {{type}}
 				}
 			}
 			iter countBack(a {{type}}, b {{type}}) {{type}}
@@ -329,11 +351,12 @@ public class TypeDefine : KeyDefine
 				for true {
 					yield i
 					if i == a { break }
-					i = i - 1
+					i = (i - 1) as {{type}}
 				}
 			}
 			""";
-		scope.injectTemplate(module.ownPackage!, module, this, $"<injected {type} iterators>", text);
+		
+		scope.injectTemplate(module.ownPackage!, module, this, $"<injected {type} numeric functions>", text);
 	}
 
 	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)
@@ -391,6 +414,10 @@ public class TypeDefine : KeyDefine
 
 		var definitionScope = this.definition is Assignment ? new CodeScope { owner = this } : ownScope;
 		this.definition?.resolveStructure(ownModule, definitionScope);
+		if (this.attributes != null)
+			foreach (var attribute in this.attributes)
+				if (attribute is AsAttribute conversion)
+					conversion.target.resolveStructure(ownModule, new CodeScope { owner = this }, null);
 		this.validateNonEmptyLayout();
 
 		// Handle type aliases.
@@ -433,8 +460,32 @@ public class TypeDefine : KeyDefine
 		}
 	}
 
+	// ---
+
+	internal MemoryLayout? memoryLayout;
+	internal MemoryLayout? externLayout;
+	internal readonly ConcurrentDictionary<UsedGenerics, MemoryLayout> specializedMemoryLayouts = new();
+
+	private sealed record AssignmentConstraint(TypeName target, TypeName source, Token token);
+	private List<AssignmentConstraint>? genericAssignments;
+
+	internal void recordGenericAssignment(TypeName target, TypeName source, Token token)
+	{
+		if (!target.dependsOn(this) && !source.dependsOn(this)) return;
+		(this.genericAssignments ??= new()).Add(new AssignmentConstraint(target, source, token));
+	}
+
+	// ---
+
+
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
+		if (this.hasAttribute<IntegerAttribute>() || this.hasAttribute<DecimalAttribute>())
+		{
+			if (!this.hasAttribute<ExternAttribute>())
+				throw new Compiler.Error($"Numeric type requires explicit extern size and alignment: {this.nameToken.toError()}");
+			this.externLayout = MemoryLayout.resolve(this.getTypeName()!);
+		}
 		if (this.baseTypeNode != null)
 		{
 			var baseResolveScope = (this.definition is CodeScope selfTypeScope) ? selfTypeScope : ownScope;
@@ -550,7 +601,7 @@ public class TypeDefine : KeyDefine
 		{
 			Node generation() => heapMember(Token.MeKeyword, objectGenID_Name);
 			
-			funcCodeDef.addNode(assign(generation(), new BinaryOperator(Token.PlusOperator, generation(), new Literal(Token.OneLiteral))));
+			funcCodeDef.addNode(assign(generation(), new BinaryOperator(Token.PlusOperator, generation(), new IntegerLiteral(Token.OneLiteral))));
 			funcCodeDef.addNode(assign(heapMember(Token.MeKeyword, objectNext_Name), this.deadRootName()));
 			funcCodeDef.addNode(assign(this.deadRootName(), new Name(Token.MeKeyword)));
 		}
@@ -567,7 +618,7 @@ public class TypeDefine : KeyDefine
 				[new Name(Token.MeKeyword)]
 			);
 
-			funcCodeDef.addNode(heapLibraryCall(Token.C_Lib_free, pointer));
+			funcCodeDef.addNode(allocatorCall(freeFlex_NameToken, pointer));
 		}
 	}
 
@@ -600,6 +651,14 @@ public class TypeDefine : KeyDefine
 			arguments
 		);
 
+	private static Call allocatorCall(Token name, params Node[] arguments) =>
+		new Call(
+			new DotOperator(Token.DotOperator, new DotOperator(Token.DotOperator, new TypeName(Token.Ez, null, null), new TypeName(RAM_NameToken, null, null)), new Name(name)),
+			Token.OpenParameter,
+			Token.CloseParameter,
+			arguments
+		);
+
 	internal Node[] buildHeapAllocation(FuncDefine function, CodeScope scope, Token instance, TypeName type, Node? tailSize = null)
 	{
 		var isEntity = this.isEntity();
@@ -614,7 +673,7 @@ public class TypeDefine : KeyDefine
 			size = new BinaryOperator(Token.PlusOperator, heapLibraryCall(Token.C_sizeof, Compiler.ezType_Memory!.makeSelfTypeName()), tailSize);
 			return [
 				variable,
-				assign(new Name(instance), heapLibraryCall(Token.C_Lib_malloc, size)),
+				assign(new Name(instance), allocatorCall(allocFlex_NameToken, size)),
 				assign(heapMember(instance, objectNext_Name), new Literal(Token.NoneLiteral))
 			];
 		}
@@ -624,15 +683,15 @@ public class TypeDefine : KeyDefine
 		reuse.addNode(assign(this.deadRootName(), heapMember(instance, objectNext_Name)));
 		
 		var fresh = new LocalScope();
-		Node allocationCall = heapLibraryCall(Token.C_Lib_malloc, size);
+		Node allocationCall = allocatorCall(allocFlex_NameToken, size);
 		if (this.isObject() || isEntity)
 		{
 			var alignment = new Call(new DotOperator(Token.DotOperator, new TypeName(Token.C, null, null),
-				new Name(Token.Name("alignof"))), Token.OpenParameter, Token.CloseParameter, [type]);
-			allocationCall = heapLibraryCall(Token.Name("fixedAlloc"), size, alignment);
+				new Name(alignof_NameToken)), Token.OpenParameter, Token.CloseParameter, [type]);
+			allocationCall = allocatorCall(allocFixed_NameToken, size, alignment);
 		}
 		fresh.addNode(assign(new Name(instance), allocationCall));
-		fresh.addNode(assign(heapMember(instance, objectGenID_Name), new Literal(Token.ZeroLiteral)));
+		fresh.addNode(assign(heapMember(instance, objectGenID_Name), new IntegerLiteral(Token.ZeroLiteral)));
 		fresh.addNode(assign(heapMember(instance, objectNext_Name), new Literal(Token.NoneLiteral)));
 
 		Node[] allocation = [
@@ -640,8 +699,12 @@ public class TypeDefine : KeyDefine
 			new IfAction(this.ownModule, function, scope, Token.IfKeyword, this.deadRootName(), reuse),
 			new ElseAction(this.ownModule, function, scope, Token.ElseKeyword, null, fresh)
 		];
+
 		if (isEntity)
+		{
 			return [.. allocation, .. this.buildEntityRegistrationNodes(instance, function, scope)];
+		}
+		
 		return allocation;
 	}
 
@@ -1351,7 +1414,7 @@ public class TypeDefine : KeyDefine
 				new BinaryOperator(
 					Token.MinusOperator,
 					new Name(entityCount_NameToken),
-					new Literal(Token.OneLiteral)
+					new IntegerLiteral(Token.OneLiteral)
 				)
 			)
 		);
@@ -1414,22 +1477,17 @@ public class TypeDefine : KeyDefine
 				new BinaryOperator(
 					Token.PlusOperator,
 					new Name(entityCount_NameToken),
-					new Literal(Token.OneLiteral)
+					new IntegerLiteral(Token.OneLiteral)
 				)
 			),
-			// Ez: `entityArray = C.Lib.realloc(C.toVoidPtr(EntityType.entityArray), entityCount * C.Lib.sizeof(EntityType))`
+			// Ez: `entityArray = Ez.RAM.reallocFlex(C.toVoidPtr(EntityType.entityArray), entityCount * C.Lib.sizeof(EntityType))`
 			new BinaryOperator(
 				Token.EqualOperator,
 				new Name(entityArray_NameToken),
 				new Call(
 					new DotOperator(
 						Token.DotOperator,
-						new DotOperator(
-							Token.DotOperator,
-							new TypeName(Token.C, null, null),
-							new TypeName(Token.C_Lib, null, null)
-						),
-						new Name(Token.C_Lib_realloc)
+						new DotOperator(Token.DotOperator, new TypeName(Token.Ez, null, null), new TypeName(RAM_NameToken, null, null)), new Name(reallocFlex_NameToken)
 					),
 					Token.OpenParameter,
 					Token.CloseParameter,
@@ -1525,7 +1583,7 @@ public class TypeDefine : KeyDefine
 					Token.VarKeyword, null,
 					repairIndex_NameToken,
 					new TypeName(Token.Ez_Int, null, null), null, // TODO: Use `Index` type instead of `Int` here!
-					new Assignment(Token.EqualOperator, new Literal(Token.ZeroLiteral))
+					new Assignment(Token.EqualOperator, new IntegerLiteral(Token.ZeroLiteral))
 				)
 			);
 
@@ -1549,7 +1607,7 @@ public class TypeDefine : KeyDefine
 				var varNameToken = varDef.nameToken;
 				var varTypeToken = varTypeDef.nameToken;
 
-				// Ez: `aspectArray = C.Lib.realloc(aspectArray, entityCapacity * C.Lib.sizeof(AspectType))`
+				// Ez: `aspectArray = Ez.RAM.reallocFlex(aspectArray, entityCapacity * C.Lib.sizeof(AspectType))`
 				growScope.addNode(
 					new BinaryOperator(
 						Token.EqualOperator,
@@ -1557,12 +1615,7 @@ public class TypeDefine : KeyDefine
 						new Call(
 							new DotOperator(
 								Token.DotOperator,
-								new DotOperator(
-									Token.DotOperator,
-									new TypeName(Token.C, null, null),
-									new TypeName(Token.C_Lib, null, null)
-								),
-								new Name(Token.C_Lib_realloc)
+								new DotOperator(Token.DotOperator, new TypeName(Token.Ez, null, null), new TypeName(RAM_NameToken, null, null)), new Name(reallocFlex_NameToken)
 							),
 							Token.OpenParameter,
 							Token.CloseParameter,
@@ -1664,7 +1717,7 @@ public class TypeDefine : KeyDefine
 					new BinaryOperator(
 						Token.PlusOperator,
 						new Name(repairIndex_NameToken),
-						new Literal(Token.OneLiteral)
+						new IntegerLiteral(Token.OneLiteral)
 					)
 				)
 			);

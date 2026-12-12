@@ -8,10 +8,12 @@ use Ez.Math
 # --- Physics world --- #
 
 var worldId B3.WorldId
-var groundId B3.BodyId
+#var groundID B3.BodyId
+var groundBox PhysicsBox!
+def groundSize Num = 40
 
 def boxCount Int = 1024
-def boxSpacing Num = 3.0
+def boxSpacing Num = 3
 
 # --- Rendering --- #
 
@@ -20,32 +22,77 @@ var pipe RenderPipe
 
 var camera Camera3D!
 var cameraTime Time
-var cameraHeight = 8.0
-var cameraRadius = 32.0
-def camearZoomSpeed = 3.0
+var cameraHeight Num = 8
+var cameraRadius Num = 32
+def camearZoomSpeed Num = 3
 
 var cubePreset MeshPreset3D
 var cubeMesh MeshResource3D
 
-var prevTime Num = 0.0
-var frameTime Num = 0.0
-def frameStep Num = 0.01666 # 1.0 / 60.0
+var prevTime Num = 0
+var frameTime Num = 0
+var frameFrac Num = 0
+#def frameStep Num = 0.06666 # 1 / 15hz
+#def frameStep Num = 0.03333 # 1 / 30hz
+def frameStep Num = 0.01666 # 1 / 60hz
+#def frameStep Num = 0.00833 # 1 / 120hz
 def subStepCount Int = 4
 
 # --- ECS bridge between Box3D bodies and Rain mesh instances --- #
 
 aspect PhysicsBody
 {
+	var me.rot Quat
+	var me.pos Vec3D
 	var me.id B3.BodyId
 }
 
 entity PhysicsBox
 {
+	var me.rot Quat
+	var me.pos Vec3D
 	var me.body PhysicsBody
 	
 	init(bodyID B3.BodyId)
 	{
+		me.rot = Quat.identity
+		me.pos = Vec3D.zero
+		me.body.rot = Quat.identity
+		me.body.pos = Vec3D.zero
 		me.body.id = bodyID
+	}
+	
+	func me.interpolateMatrix(scale Vec3D, frac Num) Mat4x4
+	{
+		return Mat4x4(
+			me.pos.lerp(me.body.pos, frac),
+			me.rot.slerp(me.body.rot, frac),
+			scale
+		)
+	}
+	
+	func me.extrapolateMatrix(scale Vec3D, frac Num) Mat4x4
+	{
+		var vel = me.body.pos - me.pos
+		#var ang = me.body.rot - me.rot
+		return Mat4x4(
+			me.body.pos.lerp(me.body.pos + vel, frac),
+			#me.body.rot.slerp(me.body.rot + ang, frac),
+			me.rot.slerp(me.body.rot, frac),
+			scale
+		)
+	}
+	
+	func me.extrapolateMatrix(scale Vec3D, frac Num, smooth Num) Mat4x4
+	{
+		var vel = (me.body.pos - me.pos) * smooth
+		#var ang = (me.body.rot - me.rot) * smooth
+		return Mat4x4(
+			(me.pos + vel).lerp(me.body.pos + vel, frac),
+			#(me.rot + ang).slerp(me.body.rot + ang, frac),
+			me.rot.slerp(me.body.rot, frac),
+			scale
+		)
 	}
 }
 
@@ -54,7 +101,7 @@ entity PhysicsBox
 func main()
 {
 	if setup() != true { return }
-	if camera != nil {
+	if camera != nil and groundBox != nil {
 		runLoop()
 		cleanup()
 	}
@@ -122,11 +169,13 @@ func setupPhysics()
 	# Ground: a large static box centered at y = -10, just like Hello.ez.
 	var groundBodyDef = B3.defaultBodyDef()
 	groundBodyDef.position = B3.Vec3(0.0, -10.0, 0.0)
-	groundId = B3.createBody(worldId, groundBodyDef)
+	var groundID = B3.createBody(worldId, groundBodyDef)
 	
-	var groundBox = B3.makeBoxHull(50.0, 10.0, 50.0)
+	var groundBoxHull = B3.makeBoxHull(groundSize, 10.0, groundSize)
 	var groundShapeDef = B3.defaultShapeDef()
-	B3.createHullShape(groundId, groundShapeDef, groundBox.base)
+	B3.createHullShape(groundID, groundShapeDef, groundBoxHull.base)
+	
+	groundBox = PhysicsBox(groundID)
 	
 	# Dynamic cubes, also matching the Hello.ez body/shape definitions.
 	for i = Int.countTo(boxCount) {
@@ -181,6 +230,8 @@ func runLoop()
 {
 	SDL.log("App begin.")
 	
+	update(frameStep) # Prime interpolation.
+	
 	for {
 		var event SDL.Event
 		for SDL.pollEvent(event) {
@@ -209,32 +260,6 @@ func update(delta Time)
 	updatePhysics(delta)
 }
 
-func render()
-{
-	var step = RenderStep(context)
-	step.begin(pipe, true, true)
-	
-	var pass = RenderPass(pipe, step)
-	#var renderPass = pass.renderPass
-	
-	# All bodies use the same cube mesh, so bind it once.
-	var vertexBinding = SDL.GPUBufferBinding(cubeMesh.vertexBuffer, 0)
-	var indexBinding = SDL.GPUBufferBinding(cubeMesh.indexBuffer, 0)
-	SDL.bindGPUVertexBuffers(pass.renderPass, 0, vertexBinding, 1)
-	SDL.bindGPUIndexBuffer(pass.renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
-	
-	# Ground body: the cube preset spans -1..1, so scale it to the half extents.
-	drawBody(step, pass, camera.viewPort, groundId, Vec3D(50.0, 10.0, 50.0))
-	
-	# Dynamic bodies.
-	all body PhysicsBody {
-		drawBody(step, pass, camera.viewPort, body.id, Vec3D(1.0, 1.0, 1.0))
-	}
-	
-	pass.end()
-	step.submit()
-}
-
 func updateCamera(delta Time)
 {
 	cameraTime += delta * 0.5
@@ -256,29 +281,61 @@ func updatePhysics(delta Time)
 	if frameTime > 0.25 { frameTime = 0.25 }
 	for frameTime >= frameStep {
 		B3.worldStep(worldId, frameStep, subStepCount)
+		updateBoxes(frameTime)
 		frameTime = frameTime - frameStep
+	}
+	frameFrac = frameTime / frameStep
+}
+
+func updateBoxes(delta Time)
+{
+	all box PhysicsBox {
+		box.rot = box.body.rot
+		box.pos = box.body.pos
+	}
+	
+	all body PhysicsBody {
+		var rot = B3.bodyGetRotation(body.id)
+		var pos = B3.bodyGetPosition(body.id)
+		body.rot = Quat(rot.v.x, rot.v.y, rot.v.z, rot.s)
+		body.pos = Vec3D(pos.x, pos.y, pos.z)
 	}
 }
 
-func drawBody(step RenderStep, pass RenderPass, port ViewPort, bodyID B3.BodyId, scale Vec3D)
+# ---
+
+func render()
 {
-	var pos = B3.bodyGetPosition(bodyID)
-	var rot = B3.bodyGetRotation(bodyID)
+	var step = RenderStep(context)
+	step.begin(pipe, true, true)
 	
-	# Convert the Box3D quaternion (x, y, z, s) to a Rain rotation.
-	var quat = Quat(
-		rot.v.x,
-		rot.v.y,
-		rot.v.z,
-		rot.s
-	)
-	var m = Mat4x4(
-		Vec3D(pos.x, pos.y, pos.z),
-		Basis3D(quat),
-		scale
-	)
+	var pass = RenderPass(pipe, step)
+	#var renderPass = pass.renderPass
+	
+	# All bodies use the same cube mesh, so bind it once.
+	var vertexBinding = SDL.GPUBufferBinding(cubeMesh.vertexBuffer, 0)
+	var indexBinding = SDL.GPUBufferBinding(cubeMesh.indexBuffer, 0)
+	SDL.bindGPUVertexBuffers(pass.renderPass, 0, vertexBinding, 1)
+	SDL.bindGPUIndexBuffer(pass.renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+	
+	# Ground body: the cube preset spans -1..1, so scale it to the half extents.
+	drawBox(step, pass, camera.viewPort, groundBox, Vec3D(groundSize, 10.0, groundSize), frameFrac)
+	
+	# Dynamic bodies.
+	var boxScale = Vec3D(1.0, 1.0, 1.0)
+	all box PhysicsBox {
+		drawBox(step, pass, camera.viewPort, box, boxScale, frameFrac)
+	}
+	
+	pass.end()
+	step.submit()
+}
+
+func drawBox(step RenderStep, pass RenderPass, port ViewPort, box PhysicsBox, scale Vec3D, frac Num)
+{
+	var m = box.interpolateMatrix(scale, frac)
 	var mvp = port.viewProjectionMatrix.transform(m)
 	
-	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, mvp, C.sizeof(Mat4x4))
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, mvp, GPU.sizeof(Mat4x4))
 	SDL.drawGPUIndexedPrimitives(pass.renderPass, cubeMesh.indexCount, 1, 0, 0, 0)
 }

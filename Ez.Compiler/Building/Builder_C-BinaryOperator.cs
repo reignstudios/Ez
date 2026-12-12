@@ -4,8 +4,83 @@ using System.IO;
 
 public partial class Builder_C
 {
+	private bool writeAsConversion(StreamWriter writer, Node node, TypeName? target, DefineContext context, bool explicitCast = false)
+	{
+		var source = node.getTypeName();
+		if (source != null) source = this.getBoundTypeName(source);
+		
+		var allowed = AsAttribute.allows(source, target);
+		if (!explicitCast && target != null &&
+			!target.hasDecorations() &&
+			target.getTypeDefine()?.getTypeDefine() is TypeDefine numericTarget &&
+			numericTarget == Compiler.ezType_Num?.getTypeDefine())
+		{
+			var negative = false;
+			var operand = TakeAction.unwrapParentheses(node);
+			if (operand is UnaryOperator unary && unary.token.kind == Token.Kind.MinusOperator)
+			{
+				negative = true;
+				operand = TakeAction.unwrapParentheses(unary.node);
+			}
+			
+			if (operand is DecimalLiteral number)
+			{
+				if (!number.fitsNum())
+					throw new Compiler.Error($"Decimal literal rounds outside the finite range of `Num`: {number.token.toError()}");
+				
+				if (negative) writer.Write("(-");
+				this.writeToken(writer, number.token);
+				writer.Write('f');
+				if (negative) writer.Write(')');
+				
+				return true;
+			}
+		}
+		
+		if (target == null || (!explicitCast && !allowed)) return false;
+
+		var sourceDefine = source?.getTypeDefine();
+		var targetDefine = target.getTypeDefine();
+		var aggregate = allowed && sourceDefine?.isStruct() == true && targetDefine?.isStruct() == true &&
+			!sourceDefine.hasAttribute<ExternAttribute>() && !targetDefine.hasAttribute<ExternAttribute>() &&
+			!target.hasPointerMarks();
+		
+		if (aggregate)
+		{
+			var sourceLayout = MemoryLayout.resolve(source!);
+			var targetLayout = MemoryLayout.resolve(target);
+			if (sourceLayout.size != targetLayout.size ||
+				sourceLayout.alignment != targetLayout.alignment)
+				throw new Compiler.Error($"Aggregate `@as` requires equal size and alignment: {target.token.toError()}");
+			
+			writer.Write("((union { ");
+			this.writeTypeName(writer, source!, DefineContext.Generic);
+			writer.Write(" source; ");
+			this.writeTypeName(writer, target, DefineContext.Generic);
+			writer.Write(" target; }){ .source = ");
+			this.writeNode(writer, node, context);
+			writer.Write(" }).target");
+			
+			return true;
+		}
+
+		writer.Write("((");
+		this.writeTypeName(writer, target, DefineContext.Function);
+		writer.Write(")(");
+		this.writeNode(writer, node, context);
+		writer.Write("))");
+		
+		return true;
+	}
+
 	public override void writeBinaryOperator(StreamWriter writer, BinaryOperator oper, DefineContext context)
 	{
+		if (oper.token.kind == Token.Kind.AsKeyword)
+		{
+			this.writeAsConversion(writer, oper.nodeA, this.getBoundTypeName(oper.nodeB.getTypeName()!), context, true);
+			return;
+		}
+		
 		var leftType = oper.nodeA.getTypeName() is TypeName unboundLeftType ? this.getBoundTypeName(unboundLeftType) : null;
 		var rightType = oper.nodeB.getTypeName() is TypeName unboundRightType ? this.getBoundTypeName(unboundRightType) : null;
 		if (oper.token.kind == Token.Kind.EqualOperator && (leftType?.isWeak() == true || rightType?.isWeak() == true))
@@ -15,6 +90,7 @@ public partial class Builder_C
 			this.writeWeakConversion(writer, oper.nodeB, leftType, context);
 			return;
 		}
+		
 		if (oper.token.kind is Token.Kind.IsEqualOperator or Token.Kind.NotEqualOperator &&
 			(leftType?.isWeak() == true || rightType?.isWeak() == true))
 		{
@@ -41,6 +117,7 @@ public partial class Builder_C
 			writer.Write("))");
 			return;
 		}
+		
 		if (oper.funcDefine != null)
 		{
 			if (oper.token.kind is Token.Kind.PlusEqualOperator or Token.Kind.MinusEqualOperator or
@@ -95,6 +172,7 @@ public partial class Builder_C
 			}
 			writer.Write(' ');
 
+			if (isEqualOp && this.writeAsConversion(writer, oper.nodeB, leftType, context)) return;
 			if (isRawPointerComparison || (!isEqualOp && !isCompareOp) || nodeATypeDef == null || context == DefineContext.Generic || !this.writeUpcastNode(writer, oper.nodeB, nodeATypeDef, nodeAPointerDepth))
 			{
 				if (!isRawPointerComparison && nodeBTypeName != null && oper.nodeB.hasMemoryAddress() && context != DefineContext.Generic)

@@ -1,0 +1,7 @@
+struct Example
+{
+	init(x Int) {}
+	init(x Int64) {}
+}
+
+func main() {}

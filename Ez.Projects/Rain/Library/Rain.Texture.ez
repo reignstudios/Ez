@@ -2,9 +2,9 @@ use @extern("SDL3_image/SDL_image.h")
 
 struct Surface @extern("SDL_Surface")
 {
-	var me.w C.Int @extern("w")
-	var me.h C.Int @extern("h")
-	var me.pitch C.Int @extern("pitch")
+	var me.w UInt32 @extern("w")
+	var me.h UInt32 @extern("h")
+	var me.pitch UInt32 @extern("pitch")
 	var me.pixels C.Void* @extern("pixels")
 }
 

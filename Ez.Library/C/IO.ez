@@ -1,8 +1,8 @@
 use @extern("stdio.h")
 
 # Library Types
-struct File @extern("FILE")
-struct FPos @extern("fpos_t")
+struct File @extern("FILE", 8, 8)
+struct FPos @extern("fpos_t", 8, 8)
 
 # Library Macros
 #def NULL @extern("NULL")
