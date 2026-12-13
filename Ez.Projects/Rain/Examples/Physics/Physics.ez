@@ -181,11 +181,13 @@ func setupPhysics()
 	for i = Int.countTo(boxCount) {
 		var column = i % 3
 		var row = i / 3
-		var depth = C.Math.cosf(i * 0.5)
+		var depthStep = 0.5
+		var depth_x = Num.sin(i * depthStep)
+		var depth_z = Num.cos(i * depthStep)
 		
 		var bodyDef = B3.defaultBodyDef()
 		bodyDef.type = B3.BodyType.dynamicBody
-		bodyDef.position = B3.Vec3((column - 1) * boxSpacing, 4.0 + row * 2.5, depth * 5.0)
+		bodyDef.position = B3.Vec3((column - 1) * boxSpacing * depth_x, 4.0 + row * 2.5, depth_z * 5.0)
 		var bodyId = B3.createBody(worldId, bodyDef)
 		
 		var box = B3.makeCubeHull(1.0)
@@ -265,11 +267,10 @@ func updateCamera(delta Time)
 	cameraTime += delta * 0.5
 	cameraHeight += delta * 1.5
 	cameraRadius += delta * camearZoomSpeed
-	
 	camera.place.position = Vec3D(
-		C.Math.sinf(cameraTime) * cameraRadius,
-		C.Math.sinf(cameraTime) * 10.0 + cameraHeight,
-		C.Math.cosf(cameraTime) * cameraRadius
+		cameraTime.sin() * cameraRadius,
+		cameraTime.sin() * 10.0 + cameraHeight,
+		cameraTime.cos() * cameraRadius
 	)
 	camera.lookAt(Vec3D(0.0, 2.0, 0.0))
 }

@@ -13,7 +13,7 @@ public partial class Builder_C
 		if (!explicitCast && target != null &&
 			!target.hasDecorations() &&
 			target.getTypeDefine()?.getTypeDefine() is TypeDefine numericTarget &&
-			numericTarget == Compiler.ezType_Num?.getTypeDefine())
+			numericTarget == Compiler.ezType_Num32?.getTypeDefine())
 		{
 			var negative = false;
 			var operand = TakeAction.unwrapParentheses(node);

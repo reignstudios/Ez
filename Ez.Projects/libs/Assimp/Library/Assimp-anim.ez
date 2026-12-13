@@ -36,7 +36,7 @@ enum AnimInterpolation @extern("enum aiAnimInterpolation")
 struct VectorKey @extern("struct aiVectorKey")
 {
 	var me.time C.Double @extern("mTime")
-	var me.value Vector3 @extern("mValue")
+	var me.value Vector3D @extern("mValue")
 	var me.interpolation AnimInterpolation @extern("mInterpolation")
 }
 

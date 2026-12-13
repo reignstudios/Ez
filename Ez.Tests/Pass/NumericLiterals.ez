@@ -1,5 +1,8 @@
 func main()
 {
+	var dt Num32 = 1.0
+	var decay Num32 = Num32.exp(-0.2 * dt)
+	if decay < 0.81 { C.Lib.exit(8) }
 	var narrow Int8 = 120
 	var sum = narrow + narrow
 	if sum != 240 { C.Lib.exit(6) }

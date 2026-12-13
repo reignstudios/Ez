@@ -58,8 +58,7 @@ public class VarDefine : DataDefine
 		if (this.isDef() && this.typeNode == null && this.assignment != null)
 		{
 			var initializer = TakeAction.unwrapParentheses(this.assignment.node);
-			if (initializer is Literal literal) this.typeName = literal.getDefaultTypeName();
-			else this.typeName = this.assignment.node.getTypeName();
+			this.typeName = initializer is Literal literal ? literal.getInferredTypeName() : initializer.getTypeName();
 			this.typeDefine = this.typeName?.getTypeDefine();
 		}
 

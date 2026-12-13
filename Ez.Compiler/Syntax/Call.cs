@@ -175,6 +175,10 @@ public class Call : Bracket
 		if (functionBindings != null)
 			this.genericReturnTypeName = this.genericReturnTypeName?.substituteGenerics(this.funcDefine, functionBindings);
 
+		var returnType = this.genericReturnTypeName;
+		if (returnType != null && returnType.hasConcreteGenericArgs() && returnType.getTypeDefine() is TypeDefine returnDefine)
+			ownModule?.addUsedTypeDefine(returnDefine)?.findOrAddGenerics(returnType);
+
 		if (this.arguments != null && this.funcDefine.parameters != null)
 		{
 			var count = System.Math.Min(this.arguments.Length, this.funcDefine.parameters.Length);

@@ -24,12 +24,20 @@ public class Compiler
 		while (pendingSpecializations.Count != 0 || pendingFunctionSpecializations.Count != 0)
 		{
 			while (pendingFunctionSpecializations.TryDequeue(out var function))
+			{
 				if (function.arguments.owner != null || function.function.ownDefine is not TypeDefine owner || !owner.isGeneric())
+				{
 					function.function.prepareSpecialization(function.arguments, function.arguments.owner);
+				}
+			}
+			
 			while (pendingSpecializations.TryDequeue(out var specialization))
+			{
 				specialization.owner.validateSpecialization(specialization.arguments);
+			}
 		}
 	}
+
 	public static Package[] packages = new Package[0];
 	public static Package? mainPackage; // !
 	public static Module? mainModule; // !
@@ -54,12 +62,26 @@ public class Compiler
 	internal static TypeDefine? ezType_Index;
 
 	internal static TypeDefine? ezType_Int;
-	internal static TypeDefine? ezType_Integer;
+	internal static TypeDefine? ezType_Int8;
+	internal static TypeDefine? ezType_Int16;
+	internal static TypeDefine? ezType_Int32;
+	internal static TypeDefine? ezType_Int64;
+
+	internal static TypeDefine? ezType_UInt;
+	internal static TypeDefine? ezType_UInt8;
+	internal static TypeDefine? ezType_UInt16;
+	internal static TypeDefine? ezType_UInt32;
+	internal static TypeDefine? ezType_UInt64;
 
 	internal static TypeDefine? ezType_Num;
+	internal static TypeDefine? ezType_Num32;
+	internal static TypeDefine? ezType_Num64;
+
+	internal static TypeDefine? ezType_Integer;
 	internal static TypeDefine? ezType_Number;
 
 	internal static TypeDefine? ezType_Char;
+	//internal static TypeDefine? ezType_Rune;
 	internal static TypeDefine? ezType_Text;
 
 	internal static TypeDefine? ezType_Memory;
@@ -385,9 +407,22 @@ public class Compiler
 		ezType_Index = ezModule.findTypeDefine("Index");
 
 		ezType_Int = ezModule.findTypeDefine("Int");
-		ezType_Integer = ezModule.findTypeDefine("Integer");
+		ezType_Int8 = ezModule.findTypeDefine("Int8");
+		ezType_Int16 = ezModule.findTypeDefine("Int16");
+		ezType_Int32 = ezModule.findTypeDefine("Int32");
+		ezType_Int64 = ezModule.findTypeDefine("Int64");
+
+		ezType_UInt = ezModule.findTypeDefine("UInt");
+		ezType_UInt8 = ezModule.findTypeDefine("UInt8");
+		ezType_UInt16 = ezModule.findTypeDefine("UInt16");
+		ezType_UInt32 = ezModule.findTypeDefine("UInt32");
+		ezType_UInt64 = ezModule.findTypeDefine("UInt64");
 
 		ezType_Num = ezModule.findTypeDefine("Num");
+		ezType_Num32 = ezModule.findTypeDefine("Num32");
+		ezType_Num64 = ezModule.findTypeDefine("Num64");
+
+		ezType_Integer = ezModule.findTypeDefine("Integer");
 		ezType_Number = ezModule.findTypeDefine("Number");
 
 		ezType_Char = ezModule.findTypeDefine("Char");
@@ -409,8 +444,13 @@ public class Compiler
 		mainModule = package.findModule(mainName);
 
 		if (mainModule == null) throw new Error("Failed to find Main module.");
+		
 		var cacheParent = workingPath;
 		string? buildPath = null;
+		
+		//ezType_Integer = null;
+		//ezType_Number = null;
+		
 		if (mainModule.configFiles != null)
 		{
 			foreach (var config in mainModule.configFiles)
@@ -426,6 +466,22 @@ public class Compiler
 				{
 					cacheParent = config.resolvePath(configuredCache);
 				}
+
+				//var integer = config.getValue("Ez", "Integer");
+				//if (!string.IsNullOrWhiteSpace(integer))
+				//{
+				//	if (integer != "Int8" && integer != "Int16" && integer != "Int32" && integer != "Int64")
+				//		throw new Error("[Ez] Integer must be Int8, Int16, Int32, or Int64.");
+				//	ezType_Integer = ezModule!.findTypeDefine(integer);
+				//}
+
+				//var number = config.getValue("Ez", "Number");
+				//if (!string.IsNullOrWhiteSpace(number))
+				//{
+				//	if (number != "Num32" && number != "Num64")
+				//		throw new Error("[Ez] Number must be Num32 or Num64.");
+				//	ezType_Number = ezModule!.findTypeDefine(number);
+				//}
 			}
 		}
 

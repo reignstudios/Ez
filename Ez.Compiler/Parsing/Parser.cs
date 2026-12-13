@@ -365,7 +365,9 @@ public struct Parser
 		{
 			if (!double.TryParse(literalText, System.Globalization.NumberStyles.AllowDecimalPoint, culture, out var value) || !double.IsFinite(value))
 				throw new Compiler.Error($"Failed to parse decimal literal: {this.token.toError()}");
-			this.token.kind = (double)(float)value == value ? Token.Kind.Num32 : Token.Kind.Num64;
+			var single = float.Parse(literalText, culture);
+			this.token.kind = float.IsFinite(single) &&
+				double.Parse(single.ToString("R", culture), culture) == value ? Token.Kind.Num32 : Token.Kind.Num64;
 		}
 	}
 

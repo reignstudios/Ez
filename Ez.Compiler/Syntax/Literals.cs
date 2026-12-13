@@ -44,15 +44,13 @@ public class Literal : Node
 		return this.getTypeDefine()?.getTypeName();
 	}
 
-	internal TypeName? getDefaultTypeName()
+	internal TypeName? getInferredTypeName()
 	{
 		if (this is IntegerLiteral integer)
 		{
-			if (integer.value >= int.MinValue && integer.value <= int.MaxValue) return Compiler.ezType_Int?.getTypeName();
-			if (integer.value <= long.MaxValue) return Compiler.ezType_Integer?.getTypeName();
+			if (integer.value >= int.MinValue && integer.value <= int.MaxValue) return Compiler.ezType_Int32?.getTypeName();
+			if (integer.value <= long.MaxValue) return Compiler.ezType_Int64?.getTypeName();
 		}
-		if (this is DecimalLiteral number && System.Math.Abs(number.value) <= float.MaxValue)
-			return Compiler.ezType_Num?.getTypeName();
 		return this.getTypeName();
 	}
 
@@ -65,16 +63,18 @@ public class Literal : Node
 			case Token.Kind.TrueLiteral:
 			case Token.Kind.FalseLiteral: return Compiler.ezType_Bool;
 
-			case Token.Kind.Int8: return Compiler.cModule?.findModule("Ints")?.findTypeDefine("Int8");
-			case Token.Kind.UInt8: return Compiler.cModule?.findModule("Ints")?.findTypeDefine("UInt8");
-			case Token.Kind.Int16: return Compiler.cModule?.findModule("Ints")?.findTypeDefine("Int16");
-			case Token.Kind.UInt16: return Compiler.cModule?.findModule("Ints")?.findTypeDefine("UInt16");
-			case Token.Kind.Int32: return Compiler.cModule?.findModule("Ints")?.findTypeDefine("Int32");
-			case Token.Kind.UInt32: return Compiler.cModule?.findModule("Ints")?.findTypeDefine("UInt32");
-			case Token.Kind.Int64: return Compiler.cModule?.findModule("Ints")?.findTypeDefine("Int64");
-			case Token.Kind.UInt64: return Compiler.cModule?.findModule("Ints")?.findTypeDefine("UInt64");
-			case Token.Kind.Num32: return Compiler.ezType_Num;
-			case Token.Kind.Num64: return Compiler.ezType_Number;
+			case Token.Kind.Int8: return Compiler.ezType_Int8;
+			case Token.Kind.Int16: return Compiler.ezType_Int16;
+			case Token.Kind.Int32: return Compiler.ezType_Int32;
+			case Token.Kind.Int64: return Compiler.ezType_Int64;
+
+			case Token.Kind.UInt8: return Compiler.ezType_UInt8;
+			case Token.Kind.UInt16: return Compiler.ezType_UInt16;
+			case Token.Kind.UInt32: return Compiler.ezType_UInt32;
+			case Token.Kind.UInt64: return Compiler.ezType_UInt64;
+
+			case Token.Kind.Num32: return Compiler.ezType_Num32;
+			case Token.Kind.Num64: return Compiler.ezType_Num64;
 
 			case Token.Kind.CharLiteral: return Compiler.ezType_Char;
 			case Token.Kind.TextLiteral: return Compiler.ezType_Text;
@@ -171,7 +171,7 @@ public sealed class DecimalLiteral(Token token) : Literal(token)
 	internal static bool overflowsNum(Node expression, TypeName? target)
 	{
 		if (target == null || target.hasDecorations() ||
-			target.getTypeDefine()?.getTypeDefine() is not TypeDefine type || type != Compiler.ezType_Num?.getTypeDefine()) return false;
+			target.getTypeDefine()?.getTypeDefine() is not TypeDefine type || type != Compiler.ezType_Num32?.getTypeDefine()) return false;
 		
 		var operand = TakeAction.unwrapParentheses(expression);
 		if (operand is UnaryOperator unary && unary.token.kind == Token.Kind.MinusOperator)

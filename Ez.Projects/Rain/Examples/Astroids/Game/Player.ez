@@ -1,4 +1,4 @@
-use Ez.Math
+#use Ez.Math
 
 struct Flight
 {
@@ -50,12 +50,8 @@ func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 	
 	if gamepad != nil {
 		if turn.dot() > 1 {
-			var length = C.Math.sqrtf(turn.dot())
-			turn = Vec3D(
-				turn.x / length,
-				turn.y / length,
-				turn.z / length
-			)
+			var length = turn.dot().sqrt()
+			turn /= length
 		}
 		
 		var horizontal = -stickAxis(gamepad, SDL.GamepadAxis.leftX)
@@ -65,30 +61,31 @@ func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 		turn.y = turn.y + horizontal * (1 - roll)
 		turn.z = turn.z - horizontal * roll
 		
-		flight.throttle = C.Math.fmaxf(flight.throttle, triggerAxis(gamepad, SDL.GamepadAxis.rightTrigger))
+		flight.throttle = flight.throttle.max(triggerAxis(gamepad, SDL.GamepadAxis.rightTrigger))
 		flight.boosting = flight.boosting or SDL.getGamepadButton(gamepad, SDL.GamepadButton.east)
 		flight.firing = flight.firing or SDL.getGamepadButton(gamepad, SDL.GamepadButton.south)
 	}
 	
-	var acceleration Num = 6.0 * dt
-	if turn.dot() > 1 { acceleration = acceleration / C.Math.sqrtf(turn.dot()) }
+	var acceleration Num = 6 * dt
+	if turn.dot() > 1 { acceleration = acceleration / turn.dot().sqrt() }
 	
-	var angularDecay = C.Math.expf(-4.0 * dt)
+	var angularDecay = Num.exp(-4 * dt)
 	flight.turnRate = flight.turnRate * angularDecay + turn * acceleration
 
 	var thrust Num = 18 * dt * flight.throttle
 	if flight.boosting { thrust = 48 * dt }
 	
-	var linearDecay = C.Math.expf(-0.2 * dt)
+	var linearDecay = Num.exp(-0.2 * dt)
+	#flight.velocity = flight.velocity * linearDecay + flight.basis.z * thrust
 	flight.velocity = Vec3D(
 		flight.velocity.x * linearDecay + flight.basis.z.x * thrust,
 		flight.velocity.y * linearDecay + flight.basis.z.y * thrust,
 		flight.velocity.z * linearDecay + flight.basis.z.z * thrust
 	)
 
-	var speed = C.Math.sqrtf(flight.turnRate.dot())
+	var speed = flight.turnRate.dot().sqrt()
 	if speed > 0 {
-		var rotation = Quat(Norm3D(flight.turnRate), speed * dt)
+		var rotation = Quat(flight.turnRate.normal(), speed * dt)
 		var local = Basis3D(rotation)
 		var rotated = Basis3D(
 			flight.basis.transform(local.x),
@@ -98,18 +95,15 @@ func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 		flight.basis = rotated.orthonormalize()
 	}
 	
-	flight.position = Vec3D(
-		flight.position.x + flight.velocity.x * dt,
-		flight.position.y + flight.velocity.y * dt,
-		flight.position.z + flight.velocity.z * dt
-	)
+	flight.position += flight.velocity * dt
 	
+	#var target = flight.position - cameraDistance * flight.basis.z + cameraHeight * flight.basis.y
 	var target = Vec3D(
 		flight.position.x - cameraDistance * flight.basis.z.x + cameraHeight * flight.basis.y.x,
 		flight.position.y - cameraDistance * flight.basis.z.y + cameraHeight * flight.basis.y.y,
 		flight.position.z - cameraDistance * flight.basis.z.z + cameraHeight * flight.basis.y.z
 	)
-	flight.camera = flight.camera.lerp(target, C.Math.fminf(cameraStiffness * dt, 1))
+	flight.camera = flight.camera.lerp(target, Num.min(cameraStiffness * dt, 1))
 }
 
 # --- Input --- #

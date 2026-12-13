@@ -49,7 +49,7 @@ func setup()
 func update(delta Time)
 {
 	# Update waveform time.
-	waveTime += 2.0 * delta
+	waveTime += delta * 2.0
 	
 	# TEST: Free particle periodically.
 	#killTimerUpdate(delta)
@@ -57,12 +57,13 @@ func update(delta Time)
 	# Update particle entities in a waveform.
 	all item ParticleID, place Place3D, scale Scale1D
 	{
-		var t = waveTime + (item.id * 0.5)
-		var r = waveRadius + (SDL.sin(3.0 * waveTime + (item.id * 0.1)) * 0.25)
-		place.position.x = SDL.cosf(t * waveSpeed) * r
-		place.position.y = (SDL.sinf(t) * waveHeight) - 3.0 + (item.id * 0.025)
-		place.position.z = SDL.sinf(t * waveSpeed) * r
-		scale.value = SDL.cosf(t * 0.75) * 0.125
+		var i Num = item.id as Num # FIXME: Shouldn't need to do `as Num` here.
+		var t Num = waveTime + (i * 0.5)
+		var r Num = waveRadius + (3.0 * waveTime + i * 0.1).sin(0.25)
+		place.position.x = (t * waveSpeed).cos(r)
+		place.position.y = t.sin(waveHeight) - 3.0 + (i * 0.025)
+		place.position.z = (t * waveSpeed).sin(r)
+		scale.value = (t * 0.75).cos(0.125)
 	}
 }
 

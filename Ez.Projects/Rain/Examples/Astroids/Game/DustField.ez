@@ -1,37 +1,24 @@
-use Rain
-use Ez.Math
-
-func loadCompute(device SDL.GPUDevice*, path C.Char*, buffers UInt32) SDL.GPUComputePipeline*
-{
-	var size C.Size @unsafe
-	var code = SDL.loadFile(path, size)
-	if code == nil {
-		SDL.log("Could not load compute shader: %s", SDL.getError())
-		return nil
-	}
-	var info SDL.GPUComputePipelineCreateInfo
-	info.code = code
-	info.code_size = size
-	info.entrypoint = "main"
-	info.format = SDL.gpu_shaderformat_spirv
-	info.num_samplers = 0
-	info.num_readonly_storage_textures = 0
-	info.num_readonly_storage_buffers = 0
-	info.num_readwrite_storage_textures = 0
-	info.num_readwrite_storage_buffers = buffers
-	info.num_uniform_buffers = 1
-	info.threadcount_x = 64
-	info.threadcount_y = 1
-	info.threadcount_z = 1
-	info.props = 0
-	var pipeline = SDL.createGPUComputePipeline(device, info)
-	SDL.free(code)
-	if pipeline == nil { SDL.log("Could not create compute pipeline: %s", SDL.getError()) }
-	return pipeline
-}
-
+#use Rain
+#use Ez.Math
 
 def particleCount UInt32 = 2048
+
+struct DustComputeUniforms
+{
+	var me.count UInt32
+	var me.start UInt32
+	var me.spawn UInt32
+	var me.padding UInt32
+	var me.timing Vec4D
+	var me.center Vec4D
+}
+
+struct DustVertexUniforms
+{
+	var me.projection Mat4x4
+	var me.right Vec4D
+	var me.up Vec4D
+}
 
 object Dust
 {
@@ -55,7 +42,7 @@ object Dust
 		me.compute = loadCompute(me.device, "Build/Shaders/SPIRV/DustField.comp.spv", 1)
 		me.graphics = createGraphics(context)
 		
-		var bytes UInt32 = particleCount * 3 * C.sizeof(Vec4D)
+		var bytes UInt32 = particleCount * 3 * C.sizeof(Vec4D) as UInt32
 		var bufferInfo = SDL.GPUBufferCreateInfo(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, bytes)
 		me.particles = SDL.createGPUBuffer(me.device, bufferInfo)
 		
@@ -76,7 +63,11 @@ object Dust
 
 	func me.ready() Bool
 	{
-		return me.compute != nil and me.graphics != nil and me.particles != nil and me.initial != nil
+		return
+			me.compute != nil and
+			me.graphics != nil and
+			me.particles != nil and
+			me.initial != nil
 	}
 
 	func me.cleanup()
@@ -92,15 +83,17 @@ object Dust
 		if !me.initialized {
 			var copyPass = SDL.beginGPUCopyPass(command)
 			var source = SDL.GPUTransferBufferLocation(me.initial, 0)
-			var destination = SDL.GPUBufferRegion(me.particles, 0, particleCount * 3 * C.sizeof(Vec4D))
+			var destination = SDL.GPUBufferRegion(me.particles, 0, particleCount * 3 * C.sizeof(Vec4D) as UInt32)
 			SDL.uploadToGPUBuffer(copyPass, source, destination, false)
 			SDL.endGPUCopyPass(copyPass)
 			me.initialized = true
 		}
 		me.elapsed = me.elapsed + dt
 		me.accumulator = me.accumulator + dt * 384
-		var count UInt32 = me.accumulator
+		
+		var count UInt32 = me.accumulator as UInt32
 		me.accumulator = me.accumulator - count
+		
 		var uniforms DustComputeUniforms
 		uniforms.count = particleCount
 		uniforms.start = me.cursor
@@ -109,12 +102,14 @@ object Dust
 		uniforms.timing = Vec4D(dt, me.elapsed, 50, 0)
 		uniforms.center = Vec4D(camera.x + forward.x * 25, camera.y + forward.y * 25, camera.z + forward.z * 25, 0)
 		me.cursor = (me.cursor + count) % particleCount
+		
 		var binding SDL.GPUStorageBufferReadWriteBinding
 		binding.buffer = me.particles
 		binding.cycle = false
+		
 		var pass = SDL.beginGPUComputePass(command, nil, 0, binding, 1)
 		SDL.bindGPUComputePipeline(pass, me.compute)
-		SDL.pushGPUComputeUniformData(command, 0, uniforms, C.sizeof(DustComputeUniforms))
+		SDL.pushGPUComputeUniformData(command, 0, uniforms, C.sizeof(DustComputeUniforms) as UInt32)
 		SDL.dispatchGPUCompute(pass, particleCount / 64, 1, 1)
 		SDL.endGPUComputePass(pass)
 	}
@@ -126,36 +121,22 @@ object Dust
 		vertex.right = Vec4D(right.x, right.y, right.z, 0)
 		vertex.up = Vec4D(up.x, up.y, up.z, 0)
 		SDL.bindGPUGraphicsPipeline(pass, me.graphics)
+		
 		var particles = me.particles
 		SDL.bindGPUVertexStorageBuffers(pass, 0, particles, 1)
-		SDL.pushGPUVertexUniformData(command, 0, vertex, C.sizeof(DustVertexUniforms))
-		SDL.pushGPUFragmentUniformData(command, 0, environment, C.sizeof(Environment.FragmentUniforms))
+		SDL.pushGPUVertexUniformData(command, 0, vertex, C.sizeof(DustVertexUniforms) as UInt32)
+		SDL.pushGPUFragmentUniformData(command, 0, environment, C.sizeof(Environment.FragmentUniforms) as UInt32)
 		SDL.drawGPUPrimitives(pass, 6, particleCount, 0, 0)
 	}
-}
-
-struct DustComputeUniforms
-{
-	var me.count UInt32
-	var me.start UInt32
-	var me.spawn UInt32
-	var me.padding UInt32
-	var me.timing Vec4D
-	var me.center Vec4D
-}
-
-struct DustVertexUniforms
-{
-	var me.projection Mat4x4
-	var me.right Vec4D
-	var me.up Vec4D
 }
 
 func createGraphics(context Context) SDL.GPUGraphicsPipeline*
 {
 	var shaders = MeshShader(context.device, "Build/Shaders", "Dust.vert", "Dust.frag", 1, 0)
 	var pipeline SDL.GPUGraphicsPipeline* = nil
-	if shaders.vertexShader.gpuShader != nil and shaders.fragmentShader.gpuShader != nil {
+	
+	if shaders.vertexShader.gpuShader != nil
+	and shaders.fragmentShader.gpuShader != nil {
 		var target = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(context.device, context.window))
 		target.blend_state.src_color_blendfactor = SDL.GPUBlendFactor.src_alpha
 		target.blend_state.dst_color_blendfactor = SDL.GPUBlendFactor.one_minus_src_alpha
@@ -164,13 +145,48 @@ func createGraphics(context Context) SDL.GPUGraphicsPipeline*
 		target.blend_state.dst_alpha_blendfactor = SDL.GPUBlendFactor.one_minus_src_alpha
 		target.blend_state.alpha_blend_op = SDL.GPUBlendOp.add
 		target.blend_state.enable_blend = true
+		
 		var targets = SDL.GPUGraphicsPipelineTargetInfo(1, target, SDL.GPUTextureFormat.d16_unorm, true)
 		var raster = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.none)
 		var depth = SDL.GPUDepthStencilState(SDL.GPUCompareOp.less, true, false, false)
 		var info = SDL.GPUGraphicsPipelineCreateInfo(shaders.vertexShader.gpuShader, shaders.fragmentShader.gpuShader, raster, depth, targets)
 		pipeline = SDL.createGPUGraphicsPipeline(context.device, info)
 	}
+	
 	shaders.release(context.device)
+	
 	if pipeline == nil { SDL.log("Could not create dust graphics pipeline: %s", SDL.getError()) }
+	return pipeline
+}
+
+func loadCompute(device SDL.GPUDevice*, path C.Char*, buffers UInt32) SDL.GPUComputePipeline*
+{
+	var size C.Size @unsafe
+	var code = SDL.loadFile(path, size)
+	if code == nil {
+		SDL.log("Could not load compute shader: %s", SDL.getError())
+		return nil
+	}
+	
+	var info SDL.GPUComputePipelineCreateInfo
+	info.code = code
+	info.code_size = size
+	info.entrypoint = "main"
+	info.format = SDL.gpu_shaderformat_spirv
+	info.num_samplers = 0
+	info.num_readonly_storage_textures = 0
+	info.num_readonly_storage_buffers = 0
+	info.num_readwrite_storage_textures = 0
+	info.num_readwrite_storage_buffers = buffers
+	info.num_uniform_buffers = 1
+	info.threadcount_x = 64
+	info.threadcount_y = 1
+	info.threadcount_z = 1
+	info.props = 0
+	
+	var pipeline = SDL.createGPUComputePipeline(device, info)
+	SDL.free(code)
+	
+	if pipeline == nil { SDL.log("Could not create compute pipeline: %s", SDL.getError()) }
 	return pipeline
 }

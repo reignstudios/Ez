@@ -4,16 +4,14 @@
 
 struct Pointer @extern("void*", Ez.RAM.addrSize, Ez.RAM.addrAlignment) # TODO: Support TypeMarks on alias for `= C.Void*` assignment.
 
-struct Bool    = C.Char
+struct Bool    = C.Char # TODO: Make alias to `Ez.Unit`?
 struct Unit    = C.Char
-struct Count   = C.Size
+struct Count   = C.Size # TODO: Make alias to `Ez.UIntPtr`?
 
-struct Byte    = C.Ints.UInt8
-struct Index   = C.Ints.UInt16
+struct Byte    = C.Ints.UInt8  # TODO: Make alias to `Ez.UInt8`?
+struct Index   = C.Ints.UInt16 # TODO: Make alias to `Ez.UInt16`?
 
-struct Int     = C.Ints.Int32
-struct Integer = C.Ints.Int64
-
+struct Int     = C.Ints.Int32 # TODO: Make alias to `Ez.Int32`?
 struct Int8    = C.Ints.Int8
 struct Int16   = C.Ints.Int16
 struct Int32   = C.Ints.Int32
@@ -21,6 +19,7 @@ struct Int64   = C.Ints.Int64
 struct IntPtr  = C.Ints.IntPtr
 struct IntMax  = C.Ints.IntMax
 
+struct UInt    = C.Ints.UInt32 # TODO: Make alias to `Ez.UInt32`?
 struct UInt8   = C.Ints.UInt8
 struct UInt16  = C.Ints.UInt16
 struct UInt32  = C.Ints.UInt32
@@ -29,8 +28,13 @@ struct UIntPtr = C.Ints.UIntPtr
 struct UIntMax = C.Ints.UIntMax
 
 struct Num     = C.Float
-struct Number  = C.Double
-#struct Decimal = C.LDouble
+struct Num32   = C.Float
+struct Num64   = C.Double
+#struct Num128 = C.LDouble
+
+struct Integer = C.Ints.Int64 # TODO: Make alias to `Ez.Int64`?
+struct Number  = C.Double # TODO: Make alias to `Ez.Num64`?
+#struct Decimal = C.LDouble # TODO: Make alias to `Ez.Num128`?
 
 # ---
 

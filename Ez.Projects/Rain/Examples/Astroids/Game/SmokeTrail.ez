@@ -1,7 +1,19 @@
-use Rain
-use Ez.Math
+#use Rain
+#use Ez.Math
 
 def smokeCount UInt32 = 512
+
+struct SmokeUniforms
+{
+	var me.count UInt32
+	var me.start UInt32
+	var me.spawn UInt32
+	var me.padding UInt32
+	var me.timing Vec4D
+	var me.position Vec4D
+	var me.velocity Vec4D
+	var me.rotation Vec4D
+}
 
 object Trail
 {
@@ -19,7 +31,7 @@ object Trail
 	{
 		me.device = context.device
 		me.capacity = capacity
-		me.bytes = capacity * 2 * C.sizeof(Vec4D)
+		me.bytes = capacity * 2 * C.sizeof(Vec4D) as UInt32
 		me.cursor = 0
 		me.elapsed = 0
 		me.remainder = 0
@@ -30,7 +42,8 @@ object Trail
 		info = SDL.GPUBufferCreateInfo(SDL.gpu_bufferusage_compute_storage_write, me.bytes)
 		me.state = SDL.createGPUBuffer(me.device, info)
 		
-		if me.ready() and !me.clear() {
+		if me.ready()
+		and !me.clear() {
 			SDL.releaseGPUBuffer(me.device, me.state)
 			me.state = nil
 		}
@@ -98,17 +111,17 @@ object Trail
 		
 		me.remainder = me.remainder + rate * dt
 		
-		var count UInt32 = me.remainder
+		var count = me.remainder as UInt32
 		me.remainder = me.remainder - count
 		me.elapsed = me.elapsed + dt
 		
 		var forward = flight.basis.z
 		var position = flight.position
 		var velocity = flight.velocity
-		var origin = Vec4D(position.x - forward.x, position.y - forward.y, position.z - forward.z, 0)
-		var motion = Vec4D(velocity.x * 0.25 - speed * forward.x, velocity.y * 0.25 - speed * forward.y, velocity.z * 0.25 - speed * forward.z, 0)
+		var origin = Vec4D(position - forward)
+		var motion = Vec4D(velocity * 0.25 - forward * speed)
 		
-		me.dispatch(command, dt, count, 0, origin, motion, Vec4D(0, 0, 0, 0))
+		me.dispatch(command, dt, count, 0, origin, motion, Vec4D.zero)
 	}
 
 	func me.dispatch(command SDL.GPUCommandBuffer*, dt Num, count UInt32, radius Num, origin Vec4D, motion Vec4D, rotation Vec4D)
@@ -135,20 +148,8 @@ object Trail
 		var pass = SDL.beginGPUComputePass(command, nil, 0, bindings, 2)
 		SDL.free(bindings)
 		SDL.bindGPUComputePipeline(pass, me.pipeline)
-		SDL.pushGPUComputeUniformData(command, 0, uniforms, C.sizeof(SmokeUniforms))
+		SDL.pushGPUComputeUniformData(command, 0, uniforms, C.sizeof(SmokeUniforms) as UInt32)
 		SDL.dispatchGPUCompute(pass, me.capacity / 64, 1, 1)
 		SDL.endGPUComputePass(pass)
 	}
-}
-
-struct SmokeUniforms
-{
-	var me.count UInt32
-	var me.start UInt32
-	var me.spawn UInt32
-	var me.padding UInt32
-	var me.timing Vec4D
-	var me.position Vec4D
-	var me.velocity Vec4D
-	var me.rotation Vec4D
 }

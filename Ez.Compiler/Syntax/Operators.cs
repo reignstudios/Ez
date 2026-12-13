@@ -457,13 +457,13 @@ public class BinaryOperator : Operator
 		// Narrow integer operands undergo C integer promotion before arithmetic.
 		if (leftSize < 4)
 		{
-			left = Compiler.ezType_Int!.getTypeName()!;
+			left = Compiler.ezType_Int32!.getTypeName()!;
 			leftSize = 4;
 		}
 		
 		if (rightSize < 4)
 		{
-			right = Compiler.ezType_Int!.getTypeName()!;
+			right = Compiler.ezType_Int32!.getTypeName()!;
 			rightSize = 4;
 		}
 		

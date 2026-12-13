@@ -104,7 +104,7 @@ func render()
 	SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
 	
 	var modelViewProjection = camera.viewPort.viewProjectionMatrix
-	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjection, C.sizeof(Mat4x4))
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjection, C.sizeof(Mat4x4) as UInt32)
 	SDL.drawGPUIndexedPrimitives(renderPass, triMesh.indexCount, 1, 0, 0, 0)
 	
 	pass.end()

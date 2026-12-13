@@ -300,63 +300,93 @@ public class TypeDefine : KeyDefine
 		if (this.hasAttribute<DecimalAttribute>())
 		{
 			var representation = this.getAttribute<ExternAttribute>()?.nameLiteral.token.toText().Trim('"');
-			
 			var suffix = representation switch { "float" => "f", "double" => "", "long double" => "l", _ => null };
 			if (suffix == null) return;
-			
+
 			var math = $$"""
+				func exp(n {{type}}) {{type}} = C.Math.exp{{suffix}}(n)
+				func sin(n {{type}}) {{type}} = C.Math.sin{{suffix}}(n)
+				func cos(n {{type}}) {{type}} = C.Math.cos{{suffix}}(n)
 				func sqrt(n {{type}}) {{type}} = C.Math.sqrt{{suffix}}(n)
-				func floor(n {{type}}) {{type}} = C.Math.floor{{suffix}}(n)
 				func ceil(n {{type}}) {{type}} = C.Math.ceil{{suffix}}(n)
+				func floor(n {{type}}) {{type}} = C.Math.floor{{suffix}}(n)
 				func round(n {{type}}) {{type}} = C.Math.round{{suffix}}(n)
+				
+				func me.exp() {{type}} { return C.Math.exp{{suffix}}(me) }
+				func me.sin() {{type}} { return C.Math.sin{{suffix}}(me) }
+				func me.cos() {{type}} { return C.Math.cos{{suffix}}(me) }
+				func me.sqrt() {{type}} { return C.Math.sqrt{{suffix}}(me) }
+				func me.ceil() {{type}} { return C.Math.ceil{{suffix}}(me) }
+				func me.floor() {{type}} { return C.Math.floor{{suffix}}(me) }
+				func me.round() {{type}} { return C.Math.round{{suffix}}(me) }
+
+				func me.sin(n {{type}}) {{type}} { return C.Math.sin{{suffix}}(me) * n }
+				func me.cos(n {{type}}) {{type}} { return C.Math.cos{{suffix}}(me) * n }
+
 				func min(a {{type}}, b {{type}}) {{type}} = C.Math.fmin{{suffix}}(a, b)
 				func max(a {{type}}, b {{type}}) {{type}} = C.Math.fmax{{suffix}}(a, b)
+				func mod(a {{type}}, b {{type}}) {{type}} = C.Math.fmod{{suffix}}(a, b)
+
+				func me.min(n {{type}}) {{type}} { return C.Math.fmin{{suffix}}(me, n) }
+				func me.max(n {{type}}) {{type}} { return C.Math.fmax{{suffix}}(me, n) }
+				func me.mod(n {{type}}) {{type}} { return C.Math.fmod{{suffix}}(me, n) }
+
+				func asin(n {{type}}) {{type}} = C.Math.asin{{suffix}}(n)
+				func atan(n {{type}}) {{type}} = C.Math.atan{{suffix}}(n)
+				func atan(a {{type}}, b {{type}}) {{type}} = C.Math.atan2{{suffix}}(a, b)
+
+				func me.asin() {{type}} { return C.Math.asin{{suffix}}(me) }
+				func me.atan() {{type}} { return C.Math.atan{{suffix}}(me) }
+				func me.atan(n {{type}}) {{type}} { return C.Math.atan2{{suffix}}(me, n) }
 				""";
 			
 			scope.injectTemplate(module.ownPackage!, module, this, $"<injected {type} math>", math);
-			return;
 		}
+		else
+		{
+			var text = $$"""
+				func min(a {{type}}, b {{type}}) {{type}} { if a < b { return a } return b }
+				func max(a {{type}}, b {{type}}) {{type}} { if a > b { return a } return b }
+				func me.min(n {{type}}) {{type}} { if me < n { return me } return n }
+				func me.max(n {{type}}) {{type}} { if me > n { return me } return n }
+				iter countTo(n {{type}}) {{type}}
+				{
+					var i {{type}} = 0
+					for i < n {
+						yield i
+						i = (i + 1) as {{type}}
+					}
+				}
+				iter countFrom(a {{type}}, b {{type}}) {{type}}
+				{
+					var i {{type}} = a
+					for i < b {
+						yield i
+						i = (i + 1) as {{type}}
+					}
+				}
+				iter countDown(n {{type}}) {{type}}
+				{
+					var i {{type}} = n
+					for i > 0 {
+						yield i
+						i = (i - 1) as {{type}}
+					}
+				}
+				iter countBack(a {{type}}, b {{type}}) {{type}}
+				{
+					if b < a { return }
+					var i {{type}} = b
+					for true {
+						yield i
+						if i == a { break }
+						i = (i - 1) as {{type}}
+					}
+				}
+				""";
 		
-		var text = $$"""
-			func min(a {{type}}, b {{type}}) {{type}} { if a < b { return a } return b }
-			func max(a {{type}}, b {{type}}) {{type}} { if a > b { return a } return b }
-			iter countTo(n {{type}}) {{type}}
-			{
-				var i {{type}} = 0
-				for i < n {
-					yield i
-					i = (i + 1) as {{type}}
-				}
-			}
-			iter countFrom(a {{type}}, b {{type}}) {{type}}
-			{
-				var i {{type}} = a
-				for i < b {
-					yield i
-					i = (i + 1) as {{type}}
-				}
-			}
-			iter countDown(n {{type}}) {{type}}
-			{
-				var i {{type}} = n
-				for i > 0 {
-					yield i
-					i = (i - 1) as {{type}}
-				}
-			}
-			iter countBack(a {{type}}, b {{type}}) {{type}}
-			{
-				if b < a { return }
-				var i {{type}} = b
-				for true {
-					yield i
-					if i == a { break }
-					i = (i - 1) as {{type}}
-				}
-			}
-			""";
-		
-		scope.injectTemplate(module.ownPackage!, module, this, $"<injected {type} numeric functions>", text);
+			scope.injectTemplate(module.ownPackage!, module, this, $"<injected {type} numeric functions>", text);
+		}
 	}
 
 	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)
@@ -414,20 +444,38 @@ public class TypeDefine : KeyDefine
 
 		var definitionScope = this.definition is Assignment ? new CodeScope { owner = this } : ownScope;
 		this.definition?.resolveStructure(ownModule, definitionScope);
+		
 		if (this.attributes != null)
+		{
 			foreach (var attribute in this.attributes)
+			{
 				if (attribute is AsAttribute conversion)
+				{
 					conversion.target.resolveStructure(ownModule, new CodeScope { owner = this }, null);
+				}
+			}
+		}
+		
 		this.validateNonEmptyLayout();
 
 		// Handle type aliases.
 		if (this.definition is Assignment assignDef)
 		{
 			var targetTypeDef = assignDef.node.getTypeDefine();
+			
+			//if (ownModule == Compiler.ezModule)
+			//{
+			//	if (this.nameToken.isText("Integer") && Compiler.ezType_Integer != null) targetTypeDef = Compiler.ezType_Integer;
+			//	else if (this.nameToken.isText("Number") && Compiler.ezType_Number != null) targetTypeDef = Compiler.ezType_Number;
+			//}
+
 			if (targetTypeDef == null) throw new Compiler.Error($"Failed to resolve type alias: Assignment is not a TypeDefine {this.nameToken.toText()}");
 			if (targetTypeDef == this) throw new Compiler.Error($"Cyclic type alias definition detected on `{this.nameToken.toText()}`: {this.nameToken.toError()}");
+			
 			this.aliasTypeDefine = targetTypeDef;
-			this.aliasTargetTypeName = assignDef.node.getTypeName();
+			this.aliasTargetTypeName = targetTypeDef != assignDef.node.getTypeDefine()
+				? targetTypeDef.getTypeName()
+				: assignDef.node.getTypeName();
 		}
 	}
 

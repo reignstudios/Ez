@@ -120,7 +120,7 @@ public abstract class DataDefine : NamedDefine
 			if (this.typeName == null)
 			{
 				var initializer = TakeAction.unwrapParentheses(this.assignment.node);
-				this.typeName = initializer is Literal literal ? literal.getDefaultTypeName() : initializer.getTypeName();
+				this.typeName = initializer is Literal literal ? literal.getInferredTypeName() : initializer.getTypeName();
 				if (this.typeName == null) throw new Compiler.Error("Failed to get TypeName of DataDefine assignment.");
 			}
 

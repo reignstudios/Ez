@@ -11,14 +11,14 @@
 #def SQRT2  = 1.4142135623730951 # Square-root of 2
 #def SQRT3  = 1.7320508075688772 # Square-root of 3
 
-func min(a Int, b Int) Int { if a < b { return a } return b }
-func max(a Int, b Int) Int { if a > b { return a } return b }
+#func min(a Int, b Int) Int { if a < b { return a } return b }
+#func max(a Int, b Int) Int { if a > b { return a } return b }
 
-func min(a Integer, b Integer) Integer { if a < b { return a } return b }
-func max(a Integer, b Integer) Integer { if a > b { return a } return b }
+#func min(a Integer, b Integer) Integer { if a < b { return a } return b }
+#func max(a Integer, b Integer) Integer { if a > b { return a } return b }
 
-func min(a Num, b Num) Num { if a < b { return a } return b }
-func max(a Num, b Num) Num { if a > b { return a } return b }
+#func min(a Num, b Num) Num { if a < b { return a } return b }
+#func max(a Num, b Num) Num { if a > b { return a } return b }
 
-func min(a Number, b Number) Number { if a < b { return a } return b }
-func max(a Number, b Number) Number { if a > b { return a } return b }
+#func min(a Number, b Number) Number { if a < b { return a } return b }
+#func max(a Number, b Number) Number { if a > b { return a } return b }

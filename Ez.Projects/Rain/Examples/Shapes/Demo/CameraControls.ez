@@ -110,8 +110,7 @@ func update(delta Time)
 	
 	height += hrz_vel
 	rotation += rot_vel
-	distance += dis_vel
-	distance = SDL.max(1.0, distance)
+	distance = (distance + dis_vel).max(1)
 	
 	#if fov_changed and camera != nil {
 	#	fov_changed = false
@@ -122,8 +121,8 @@ func update(delta Time)
 
 func renderStep(step RenderStep)
 {
-	var pos_x = distance * SDL.cosf(rotation)
-	var pos_z = distance * SDL.sinf(rotation)
+	var pos_x = distance * rotation.cos()
+	var pos_z = distance * rotation.sin()
 	
 	camera.place.position = Vec3D(pos_x, height, pos_z)
 	camera.lookAt(Vec3D.zero)

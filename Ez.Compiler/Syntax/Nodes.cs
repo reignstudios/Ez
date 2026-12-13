@@ -117,9 +117,10 @@ public abstract class Node
 			return dotOper.nodeB.findScope();
 		}
 
-		if (this is BinaryOperator biOper)
+		if (this is BinaryOperator)
 		{
-			var operFuncTypeDef = biOper.funcDefine!.getTypeDefine()!;
+			var operFuncTypeDef = this.getTypeName()?.getTypeDefine() ?? this.getTypeDefine();
+			if (operFuncTypeDef == null) throw new Compiler.Error("Failed to find node scope - Binary operator has no result type.");
 			return operFuncTypeDef.findScope();
 		}
 
