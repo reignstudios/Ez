@@ -1,5 +1,11 @@
 func main()
 {
+	var a Int32 = 7
+	var b Int32 = 3
+	var product Num32 = a * b
+	if product != 21.0 { C.Lib.exit(9) }
+	var quotient Num32 = a / b
+	if quotient != 2.0 { C.Lib.exit(10) }
 	var dt Num32 = 1.0
 	var decay Num32 = Num32.exp(-0.2 * dt)
 	if decay < 0.81 { C.Lib.exit(8) }

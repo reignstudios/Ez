@@ -57,7 +57,7 @@ func update(delta Time)
 	# Update particle entities in a waveform.
 	all item ParticleID, place Place3D, scale Scale1D
 	{
-		var i Num = item.id as Num # FIXME: Shouldn't need to do `as Num` here.
+		var i Num = item.id
 		var t Num = waveTime + (i * 0.5)
 		var r Num = waveRadius + (3.0 * waveTime + i * 0.1).sin(0.25)
 		place.position.x = (t * waveSpeed).cos(r)

@@ -264,13 +264,13 @@ Each entity type tracks the number of live slots separately from its backing arr
 
 Integer literals use the smallest fitting fixed-width Ez type, preferring a signed type at the same width. For example, `127` is `Int8`, `128` is `UInt8`, and `-129` is `Int16`. Integer variable declarations inferred directly from a literal use at least `Int32` when the value fits it, then `Int64` or `UInt64` as needed. Decimal literals use `Num32` when the shortest round-trip decimal spelling of the rounded 32-bit value parses to the same 64-bit value as the original spelling (for example, `-0.2`); otherwise they use `Num64`.
 
-`Int`, `Uint`, and `Num` are fixed aliases for `Int32`, `UInt32`, and `Num32`. `Integer` and `Number` default to `Int64` and `Num64`; the main module's `[Ez]` configuration may set `Integer` to `Int8`, `Int16`, `Int32`, or `Int64` and `Number` to `Num32` or `Num64`. These settings do not change literal selection.
+`Int`, `Uint`, and `Num` are fixed aliases for `Int32`, `UInt32`, and `Num32`. `Integer` and `Number` are fixed aliases for `Int64` and `Num64`.
 
 A decimal literal supplied directly to a `Num` initializer, assignment, value parameter, or return is rounded from its source spelling to `Num` precision. Parentheses and a leading minus preserve this behavior.
 The compiler rejects an implicit conversion if that rounding would produce infinity.
 An integer literal implicitly converted to an integer type must fit the destination's signed or unsigned range.
 Other integer expressions may implicitly convert to an integer type only if the destination can represent every value of the source type. Use `as` for a potentially lossy conversion.
-Typed decimal expressions may widen implicitly, but narrowing or converting them to an integer requires an explicit cast. An implicit integer-to-decimal conversion requires the integer value to be exactly representable for a literal, or the full source range to be exactly representable for a typed expression.
+Typed decimal expressions may widen implicitly, but narrowing or converting them to an integer requires an explicit cast. Integer values may convert implicitly to decimal types even when the result rounds. An integer expression is evaluated using its integer operand types before its result is converted.
 
 Built-in binary arithmetic and bitwise expressions infer their result type from both numeric operands. Integer operands narrower than 32 bits promote to `Int32`; the wider integer type then determines the result, with unsigned winning at equal widths. For arithmetic with decimal operands, the widest decimal operand determines the result type. Overloaded operators use their declared return type.
 

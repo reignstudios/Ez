@@ -442,8 +442,9 @@ func flightLoop(
 			var environment = Environment.FragmentUniforms(flight.camera)
 			SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, environment, C.sizeof(Environment.FragmentUniforms) as UInt32)
 			
-			#var width = step.width as Num
-			var aspRatio = step.width as Num / step.height
+			var aspRatio =
+				step.width as Num /
+				step.height as Num
 			var projection = Mat4x4.perspective(0.85, aspRatio, 0.1, 500.0)
 			var viewProjection = projection.transform(view)
 			drawMesh(step, pass, mesh, viewProjection, Vec4D(0.43, 0.75, 1, 1), shipModel, 0, 1)

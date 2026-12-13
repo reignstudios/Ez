@@ -51,10 +51,6 @@ object Context
 		var width C.Int @unsafe
 		var height C.Int @unsafe
 		SDL.getWindowSize(me.window, width, height)
-		
-		return ViewSize(
-			width as Num,
-			height as Num
-		)
+		return ViewSize(width, height)
 	}
 }

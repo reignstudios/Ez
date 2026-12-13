@@ -204,28 +204,14 @@ public sealed class DecimalLiteral(Token token) : Literal(token)
 		var fromDecimal = from.hasAttribute<DecimalAttribute>();
 		var toDecimal = to.hasAttribute<DecimalAttribute>();
 		if (fromDecimal && !toDecimal) return to.hasAttribute<IntegerAttribute>();
-		if (!toDecimal) return false;
+		if (!fromDecimal || !toDecimal) return false;
 		
 		var operand = TakeAction.unwrapParentheses(expression);
 		if (operand is UnaryOperator unary && unary.token.kind == Token.Kind.MinusOperator)
 			operand = TakeAction.unwrapParentheses(unary.node);
 		if (operand is DecimalLiteral) return false;
 		
-		var targetSize = MemoryLayout.resolve(target).size;
-		if (fromDecimal) return MemoryLayout.resolve(source).size > targetSize;
-		
-		var integer = from.getAttribute<IntegerAttribute>();
-		if (integer == null) return false;
-		
-		if (operand is IntegerLiteral literal)
-		{
-			var value = (double)literal.value;
-			if (targetSize == 4) value = (float)value;
-			return new BigInteger(value) != literal.value;
-		}
-		
-		var integerPrecision = MemoryLayout.resolve(source).size * 8 - (integer.signed ? 1 : 0);
-		return integerPrecision > (targetSize == 4 ? 24 : 53);
+		return MemoryLayout.resolve(source).size > MemoryLayout.resolve(target).size;
 	}
 }
 

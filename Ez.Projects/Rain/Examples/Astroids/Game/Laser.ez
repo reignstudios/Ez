@@ -44,6 +44,5 @@ func update(
 		shots[index].life = 1.5
 	}
 	
-	var radius = removed as Num
-	pool.dispatch(command, dt, count, radius, origin, motion, rotation)
+	pool.dispatch(command, dt, count, removed, origin, motion, rotation)
 }
