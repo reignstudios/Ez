@@ -6,4 +6,4 @@ memory Storage
 
 object Derived Storage {}
 
-func main() {}
+init() {}

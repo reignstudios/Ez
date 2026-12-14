@@ -8,6 +8,6 @@ aspect Life
 	}
 }
 
-func main()
+init()
 {
 }

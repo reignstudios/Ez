@@ -3,6 +3,6 @@ enum BadEnum
 	InvalidUpperCase
 }
 
-func main()
+init()
 {
 }

@@ -1,6 +1,6 @@
 var value Int = 42
 
-func main()
+init()
 {
 	if value != 42 { C.Lib.exit(1) }
 }

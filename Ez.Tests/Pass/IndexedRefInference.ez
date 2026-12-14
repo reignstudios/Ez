@@ -1,6 +1,6 @@
 struct Point { var me.x Int }
 
-func main()
+init()
 {
 	var points Point[] = C.Lib.malloc(C.sizeof(Point))
 	points[0].x = 1

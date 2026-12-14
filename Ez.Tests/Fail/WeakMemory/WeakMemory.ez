@@ -4,7 +4,7 @@ memory Storage
 	init(size C.Size) { me(size) }
 }
 
-func main()
+init()
 {
 	ref storage Storage! = nil
 }

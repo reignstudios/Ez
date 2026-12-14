@@ -1,6 +1,6 @@
 func example(T) {}
 
-func main()
+init()
 {
 	example(42)
 }

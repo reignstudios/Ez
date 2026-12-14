@@ -1,4 +1,4 @@
-func main()
+init()
 {
 	var sequence Int = 0
 	for i = UInt8.countBack(0, 2) { sequence = sequence * 10 + i + 1 }

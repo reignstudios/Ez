@@ -12,7 +12,7 @@ entity DerivedUnit Unit {
 	init(x Int) { me.position.x = x }
 }
 
-func main() {
+init() {
 	ref first = DerivedUnit(1)
 	ref last = DerivedUnit(2)
 	var weak DerivedUnit! = last

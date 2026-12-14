@@ -1,4 +1,4 @@
-func main()
+init()
 {
 	var ints = List<Int>(4)
 	var nums = Buffer<Num>(8)

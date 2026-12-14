@@ -9,7 +9,7 @@ func extract(parent Item) out Item?
 	return parent.child
 }
 
-func main()
+init()
 {
 	var parent = Item()
 	parent.child = Item()

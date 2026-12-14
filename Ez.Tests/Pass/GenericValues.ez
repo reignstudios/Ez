@@ -20,7 +20,7 @@ struct Message<def value Text>
 	func me.get() Text { return value }
 }
 
-func main()
+init()
 {
 	var first = Box<Int, 0123>()
 	var second = Box<Num, 2>()

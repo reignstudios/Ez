@@ -44,7 +44,7 @@ struct Offset<T>
 	}
 }
 
-func main()
+init()
 {
 	var moved = moveLocal()
 	if moved.data != 1 { C.Lib.exit(9) }

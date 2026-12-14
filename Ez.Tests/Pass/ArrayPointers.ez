@@ -26,7 +26,7 @@ memory FixedBuffer
 	}
 }
 
-func main()
+init()
 {
 	out raw = Memory(C.sizeof(Item))
 	free raw

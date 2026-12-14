@@ -16,7 +16,7 @@ entity Unit {
 	fini() { order = order * 10 + 3 }
 }
 
-func main() {
+init() {
 	if order == 0 {
 		var resource = Derived()
 	}

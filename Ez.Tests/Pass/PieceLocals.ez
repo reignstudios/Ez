@@ -17,7 +17,7 @@ piece LocalPiece
 func bump(p LocalPiece) { p.count = p.count + 1 }
 func forward(in p LocalPiece) out LocalPiece { return take p }
 
-func main()
+init()
 {
 	out source = LocalPiece()
 	bump(source)

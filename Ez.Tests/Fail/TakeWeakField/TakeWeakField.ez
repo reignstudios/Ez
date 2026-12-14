@@ -10,7 +10,7 @@ object Node
 	}
 }
 
-func main()
+init()
 {
 	var a = Node(1)
 	var b = Node(2)

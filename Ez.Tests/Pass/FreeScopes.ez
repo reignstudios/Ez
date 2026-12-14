@@ -32,7 +32,7 @@ func early(in item Item)
 	}
 }
 
-func main()
+init()
 {
 	free {
 		free { drop(Item(), 2) }

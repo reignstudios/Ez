@@ -3,7 +3,7 @@ func update(ref target Int)
 	target = 7
 }
 
-func main()
+init()
 {
 	var value Int8 = 1
 	update(value)

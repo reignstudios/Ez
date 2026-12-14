@@ -10,7 +10,7 @@ tuple Pair
 	}
 }
 
-func main()
+init()
 {
 	var p1 = Pair(1, 2)
 	ref p2 = copy p1

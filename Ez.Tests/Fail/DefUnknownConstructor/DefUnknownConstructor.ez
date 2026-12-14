@@ -6,4 +6,4 @@ struct Value
 
 def value = Value(42)
 
-func main() {}
+init() {}

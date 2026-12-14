@@ -21,7 +21,7 @@ struct T<def c Int>
 	}
 }
 
-func main() {
+init() {
 	var a = Vec2(1, 2)
 	var b = Vec3(3, 4, 5)
 	var c = Vector3(6, 7, 8)

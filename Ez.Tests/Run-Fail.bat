@@ -27,7 +27,7 @@ if not exist "%TEST_FILE%" (
 )
 
 pushd "%TEST_DIR%"
-"%EZEXE%" %MOD_NAME% -check > "!TEMP!\ez_test_out.txt" 2>&1
+"%EZEXE%" check "%MOD_NAME%" > "!TEMP!\ez_test_out.txt" 2>&1
 set "TEST_ERR=!ERRORLEVEL!"
 if !TEST_ERR! NEQ 0 (
 	echo   [PASS] Fail\%MOD_NAME%\%MOD_NAME%.ez

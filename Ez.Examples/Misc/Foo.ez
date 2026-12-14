@@ -46,7 +46,7 @@ module World
 	}
 }
 
-func main()
+init()
 {
 	var int C.Int
 	var flt C.Float

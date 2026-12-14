@@ -66,11 +66,11 @@ public partial class Builder_C : Builder
 	protected override void writeFile(string cachePath, Module module, Mode mode)
 	{
 		var sourcePath = pathToSource(cachePath, module);
+		using var stream = new MemoryStream();
 
 		// Write module to output file.
-		using (var stream = new FileStream(sourcePath, FileMode.Create, FileAccess.Write))
 		{
-			using (var writer = new StreamWriter(stream))//leaveOpen: true
+			using (var writer = new StreamWriter(stream, leaveOpen: true))
 			{
 				// Write the module header.
 				this.writeUseExterns(writer, module);
@@ -122,6 +122,11 @@ public partial class Builder_C : Builder
 				}
 			}
 		}
+		var generated = stream.ToArray();
+		if (!File.Exists(sourcePath) || !generated.AsSpan().SequenceEqual(File.ReadAllBytes(sourcePath)))
+			File.WriteAllBytes(sourcePath, generated);
+		else if (File.GetLastWriteTimeUtc(sourcePath) <= module.latestSourceWriteUtc)
+			File.SetLastWriteTimeUtc(sourcePath, DateTime.UtcNow);
 	}
 
 	// ---

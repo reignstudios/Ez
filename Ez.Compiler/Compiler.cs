@@ -343,7 +343,9 @@ public class Compiler
 		var moduleScope = module.definition as SourceScope;
 		if (moduleScope == null) throw new Error("loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
 
-		var moduleSource = new SourceFile(sourcePath, File.ReadAllText(sourcePath), moduleScope);
+		var modified = File.GetLastWriteTimeUtc(sourcePath);
+		var moduleSource = new SourceFile(sourcePath, File.ReadAllText(sourcePath), moduleScope, modified);
+		if (moduleSource.lastWriteUtc > module.latestSourceWriteUtc) module.latestSourceWriteUtc = moduleSource.lastWriteUtc;
 		moduleScope.addSource(moduleSource);
 	}
 
@@ -438,12 +440,24 @@ public class Compiler
 		cType_Size = cModule.findTypeDefine("Size");
 	}
 
-	public static void setupMainPackage(Package package, string mainName, string? buildDirectory = null, string? cacheDirectory = null)
+	public static void setupMainPackage(Package package, string? mainName = null, string? buildDirectory = null, string? cacheDirectory = null)
 	{
 		mainPackage = package;
-		mainModule = package.findModule(mainName);
+		mainModule = null;
+		if (mainName != null) mainModule = package.findModule(mainName) ?? throw new Error($"Module '{mainName}' was not found.");
+		else if (package.definition is CodeScope scope && scope.modules != null)
+		{
+			foreach (var module in scope.modules)
+			{
+				if (module.entryPoint == null) continue;
+				if (mainModule != null)
+					throw new Error($"Multiple entry modules ({mainModule.textPath()}, {module.textPath()}); specify a module name.");
+				mainModule = module;
+			}
+		}
 
-		if (mainModule == null) throw new Error("Failed to find Main module.");
+		if (mainModule == null) throw new Error("No top-level module declares an init() entry point.");
+		if (mainModule.entryPoint == null) throw new Error($"Module '{mainModule.textPath()}' has no init() entry point.");
 		
 		var cacheParent = workingPath;
 		string? buildPath = null;
@@ -575,21 +589,7 @@ public class Compiler
 
 	public static FuncDefine findMainFunc()
 	{
-		if (mainModule == null) throw new Error("Failed to find main function: MainModule is null");
-		if (mainModule.definition is not CodeScope mainCode) throw new Error("Failed to find main function: MainModule's definition is not CodeScope");
-		if (mainCode.funcDefines == null) throw new Error("Failed to find main function: MainModule has no functions");
-
-		foreach (var funcDef in mainCode.funcDefines)
-		{
-			// HACK: Just check for Ez `main` by name for now.
-			// TODO: Use Ez `init` keyword on Modules to defines main.
-			if (funcDef.nameToken.isText("main"))
-			{
-				return funcDef;
-			}
-		}
-
-		throw new Error("Failed to find main function: MainModule has no function named 'main'");
+		return mainModule?.entryPoint ?? throw new Error("No selected module entry point.");
 	}
 
 	public static void injectAllSetup()
@@ -797,7 +797,8 @@ public class Compiler
 		bool buildFiles,
 		bool useParallel,
 		FixedAllocator allocator = FixedAllocator.Ez,
-		CCompiler compiler = CCompiler.GCC)
+		CCompiler compiler = CCompiler.GCC,
+		bool rebuild = false)
 	{
 		stage = Stage.Build;
 		
@@ -858,6 +859,7 @@ public class Compiler
 
 		// Setup cache directory path for language.
 		var cachePath = setupLanguageCachePath(language); // TODO: Handle per-module in the future.
+		using var buildCache = language == Language.C ? new CBuildCache(cachePath, rebuild, buildFiles) : null;
 		reportBuildTime("Build planning and cache setup", timer);
 
 		// Setup multi-threading options.
@@ -925,14 +927,14 @@ public class Compiler
 				{
 					Parallel.ForEach(
 						plan.modules,
-						parallelOptions, m => buildModule(language, cachePath, m, cstd, mode, runtimePath, allocator, compiler)
+						parallelOptions, m => buildModule(language, cachePath, m, cstd, mode, runtimePath, allocator, compiler, buildCache!)
 					);
 				}
 				else
 				{
 					foreach (var module in plan.modules)
 					{
-						buildModule(language, cachePath, module, cstd, mode, runtimePath, allocator, compiler);
+						buildModule(language, cachePath, module, cstd, mode, runtimePath, allocator, compiler, buildCache!);
 					}
 				}
 				reportBuildTime("Compiling output", timer);
@@ -947,7 +949,8 @@ public class Compiler
 			Console.WriteLine();
 			Console.WriteLine("--- Linking ---");
 			timer.Restart();
-			linkModules(language, cachePath, buildModules, cstd, mode, compiler);
+			linkModules(language, cachePath, buildModules, cstd, mode, compiler, buildCache!);
+			buildCache?.save();
 			reportBuildTime("Linking", timer);
 		}
 
@@ -1079,7 +1082,7 @@ public class Compiler
 		}
 	}
 
-	private static void buildModule(Language language, string cachePath, Module module, CStandard cstd, BuildMode mode, string? runtimePath, FixedAllocator allocator, CCompiler compiler)
+	private static void buildModule(Language language, string cachePath, Module module, CStandard cstd, BuildMode mode, string? runtimePath, FixedAllocator allocator, CCompiler compiler, CBuildCache buildCache)
 	{
 		var moduleScope = module.definition as CodeScope;
 		if (moduleScope == null) return;
@@ -1088,13 +1091,13 @@ public class Compiler
 		{
 			switch (language)
 			{
-				case Language.C: Builder_C_CC.buildModuleLibrary(cachePath, module, cstd, mode, runtimePath!, allocator, compiler); break;
+				case Language.C: Builder_C_CC.buildModuleLibrary(cachePath, module, cstd, mode, runtimePath!, allocator, compiler, buildCache); break;
 				default: throw new Error($"Failed to build module `{module.nameToken.toError()}`: Invalid language option '{language.ToString()}'");
 			}
 		}
 	}
 
-	private static void linkModules(Language language, string cachePath, List<Module> modules, CStandard cstd, BuildMode mode, CCompiler compiler)
+	private static void linkModules(Language language, string cachePath, List<Module> modules, CStandard cstd, BuildMode mode, CCompiler compiler, CBuildCache buildCache)
 	{
 		stage = Stage.Link;
 
@@ -1117,7 +1120,7 @@ public class Compiler
 
 		switch (language)
 		{
-			case Language.C: Builder_C_CC.linkModulesToExecutable(cachePath, buildPath, linkModules, cstd, mode, compiler); break;
+			case Language.C: Builder_C_CC.linkModulesToExecutable(cachePath, buildPath, linkModules, cstd, mode, compiler, buildCache); break;
 			default: throw new Error($"Failed to link executable: Invalid language option '{language.ToString()}'");
 		}
 

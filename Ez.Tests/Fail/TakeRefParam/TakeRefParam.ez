@@ -13,7 +13,7 @@ func badTake(ref paramNode Node) out Node
 	return take paramNode
 }
 
-func main()
+init()
 {
 	var n = Node(1)
 	out m = badTake(n)

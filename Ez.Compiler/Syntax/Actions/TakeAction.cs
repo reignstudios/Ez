@@ -295,7 +295,7 @@ public class TakeAction : KeyAction
 			}
 			foreach (var (function, flow) in functionFlows)
 			{
-				if (function.nameToken.toText() != "main" && function.keyToken.kind == Token.Kind.FuncKeyword &&
+				if (function.keyToken.kind == Token.Kind.FuncKeyword &&
 					!function.hasAttribute<ExternAttribute>() && !escapedFunctions.Contains(function) &&
 					incoming.TryGetValue(function, out var facts))
 					foreach (var fact in facts) changed |= flow.entry.Add(fact);

@@ -415,7 +415,7 @@ object Sphere
 
 # ---
 
-func main()
+init()
 {
 	# Create scene.
 	var world = Scene(1, 5)

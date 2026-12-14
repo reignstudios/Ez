@@ -1,7 +1,7 @@
 use Rain
 use Ez.Math
 
-func main()
+init()
 {
 	var context = Context("Astroids - Flight Preview")
 	if context.setup(1920, 1080, 0) != true {

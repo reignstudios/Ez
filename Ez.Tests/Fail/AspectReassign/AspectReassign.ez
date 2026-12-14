@@ -13,7 +13,7 @@ entity Unit
 	}
 }
 
-func main()
+init()
 {
 	ref u1 = Unit(10)
 	ref u2 = Unit(20)

@@ -4,7 +4,7 @@ object Item
 	init() { me.value = 1 }
 }
 
-func main()
+init()
 {
 	out source = Item()
 	var destination = source

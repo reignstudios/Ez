@@ -3,7 +3,7 @@ object Item
 	init() { }
 }
 
-func main()
+init()
 {
 	for
 	{

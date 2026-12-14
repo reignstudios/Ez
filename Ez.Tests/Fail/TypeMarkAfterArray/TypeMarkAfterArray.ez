@@ -1,4 +1,4 @@
-func main()
+init()
 {
 	var value Int[]? = nil
 }

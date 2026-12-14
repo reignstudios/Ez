@@ -36,7 +36,7 @@ func render(context Context) Bool
 
 # ---
 
-func main()
+init()
 {
 	var context = Context("ClearScreen")
 	if context.setup(1280, 720, SDL.window_resizable) != true { return }

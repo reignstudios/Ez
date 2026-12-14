@@ -7,46 +7,69 @@ using System.IO;
 
 static class Program
 {
-	static void printHelp()
+	enum Command
+	{
+		//Help,
+		Build,
+		Run,
+		Test,
+		Parse,
+		Check,
+		Write,
+	}
+
+	static void printHelpBasic()
 	{
 		Console.WriteLine();
 		Console.WriteLine("Ez Compiler - v0.1");
 		Console.WriteLine();
 		Console.WriteLine("  Usage:");
-		Console.WriteLine("   $ ez <Module> [Arguments..]");
+		Console.WriteLine("   $ ez <command>");
+		Console.WriteLine("   $ ez <command> <Module>? <argument>..");
 		Console.WriteLine();
-		Console.WriteLine("  Output:");
+		Console.WriteLine("  Commands:");
+		Console.WriteLine("   help   -- Print help.");
+		Console.WriteLine("   build  -- Build program.");
+		Console.WriteLine("   run    -- Build program and run it.");
+		Console.WriteLine("   test   -- Build program and run catching failure.");
+		Console.WriteLine("   parse  -- Parse ONLY (no symbol resolve).");
+		Console.WriteLine("   check  -- Check ONLY (no write or build).");
+		Console.WriteLine("   write  -- Write ONLY (no build or link).");
+		Console.WriteLine();
+		Console.WriteLine("   -fast   -- Compile with domain optimization.");
+		Console.WriteLine("   -safe   -- Compile with sanity checking.");
+		Console.WriteLine("   -debug  -- Compile with debugging.");
+		Console.WriteLine();
+	}
+
+	static void printHelpAdvanced()
+	{
+		printHelpBasic();
+		Console.WriteLine();
+		Console.WriteLine("  ---");
+		Console.WriteLine();
+		Console.WriteLine("  Backend:");
 		Console.WriteLine("   -C      -- Build to C");
 		Console.WriteLine("   -Ez     -- Build to Ez");
+		Console.WriteLine("   -GLSL   -- Build to GLSL (planned)");
+		Console.WriteLine("   -HLSL   -- Build to HLSL (planned)");
+		Console.WriteLine("   -LLVM   -- Build via LLVM (planned)");
 		Console.WriteLine();
-		Console.WriteLine("  Compilers:");
 		Console.WriteLine("   -GCC    -- Build via GCC");
 		Console.WriteLine("   -MSVC   -- Build via MSVC");
 		Console.WriteLine("   -Clang  -- Build via Clang");
-		Console.WriteLine("   -LLVM   -- Build via LLVM");
 		Console.WriteLine();
-		Console.WriteLine("  Build Params:");
 		Console.WriteLine("   -O0     -- Compile with -O0 optimization.");
 		Console.WriteLine("   -O1     -- Compile with -O1 optimization.");
 		Console.WriteLine("   -O2     -- Compile with -O2 optimization.");
 		Console.WriteLine("   -O3     -- Compile with -O3 optimization.");
-		Console.WriteLine("   -fast   -- Compile with -Ofast optimization.");
-		Console.WriteLine("   -safe   -- Compile for sanity checking.");
-		Console.WriteLine("   -debug  -- Compile for debugging.");
+		Console.WriteLine("   -Ofast  -- Compile with -Ofast optimization.");
 		Console.WriteLine();
-		Console.WriteLine("   -run    -- Run program with normal console IO.");
-		Console.WriteLine("   -test   -- Run program and treat stderr or a nonzero exit code as a test failure.");
-		Console.WriteLine("   -single -- Build without multi-threading.");
-		Console.WriteLine();
-		Console.WriteLine("  Build Params:");
+		Console.WriteLine("  Building:");
+		Console.WriteLine("   -single  -- Build single-threaded.");
+		Console.WriteLine("   -rebuild -- Recompile all C modules.");
 		Console.WriteLine("   -allocC  -- Use C allocator (malloc/free).");
 		Console.WriteLine("   -allocEz -- Use Ez allocators (default).");
-		Console.WriteLine();
-		Console.WriteLine("  Build Commands:");
-		Console.WriteLine("   -parse   -- Parse ONLY (no symbol resolve).");
-		Console.WriteLine("   -check   -- Check ONLY (no write or build).");
-		Console.WriteLine("   -noWrite -- Do NOT write output files.");
-		Console.WriteLine("   -noBuild -- Do NOT build output files.");
 		Console.WriteLine();
 		Console.WriteLine("   -build PATH -- Place the executable in PATH.");
 		Console.WriteLine("   -cache PATH -- Place the .ez cache directory inside PATH.");
@@ -55,51 +78,40 @@ static class Program
 
 	static void Main(string[] args)
 	{
-		// Print help if there's no arguments.
-		if (args.Length == 0)
+		// Print error if no arguments.
+		if (args.Length < 1)
 		{
-			printHelp();
+			printHelpBasic();
 			return;
 		}
 
-		// Get backend from first argument.
-		//int mainModuleIndex = 0;
-		//var language = "c";
+		// Parse command (required).
+		var command = Command.Build;
+		switch (args[0])
+		{
+			case "build": command = Command.Build; break;
+			case "run": command = Command.Run; break;
+			case "test": command = Command.Test; break;
+			case "parse": command = Command.Parse; break;
+			case "check": command = Command.Check; break;
+			case "write": command = Command.Write; break;
 
-		//if (args.Length > 1)
-		//{
-		//	switch (args[0])
-		//	{
-		//		case "c":
-		//			mainModuleIndex++;
-		//			//language = "c";
-		//			break;
+			case "-h":
+			case "-help":
+			case "help":
+				printHelpAdvanced();
+				return;
+			default:
+				printHelpBasic();
+				return;
+		}
 
-		//		case "ez":
-		//			mainModuleIndex++;
-		//			language = "ez";
-		//			break;
-		//	}
-		//}
-
-		//// Get command-line arguments for Ez source name.
-		//if (mainModuleIndex >= args.Length)
-		//{
-		//	Console.WriteLine("ERROR - No main module name specified.");
-		//	printHelp();
-		//	return;
-		//}
-
+		// Parse arguments for language, main, etc..
 		string? mainModuleName = null;
 		var mainModuleLang = Compiler.Language.C;
 
-		var parseOnly = false;
-		bool writeFiles = true;
-		bool buildFiles = true;
+		var rebuild = false;
 		bool useParallel = true;
-
-		var runProgram = false;
-		var testProgram = false;
 
 		var cStandard = CStandard.Default;
 		var allocator = FixedAllocator.Ez;
@@ -108,40 +120,40 @@ static class Program
 		string? buildDirectory = null;
 		string? cacheDirectory = null;
 
-		// Parse arguments for language, main, etc..
-		for (var i = 0; i < args.Length; ++i)
+		for (var i = 1; i < args.Length; ++i)
 		{
 			var arg = args[i];
 			switch (arg)
 			{
+				case "-rebuild": rebuild = true; break;
+				case "-single": useParallel = false; break;
+				//case "-noWrite": writeFiles = false; break;
+				//case "-noBuild": buildFiles = false; break;
+
 				case "-C": mainModuleLang = Compiler.Language.C; break;
 				case "-Ez": mainModuleLang = Compiler.Language.Ez; break;
+
+				case "-GCC": cCompiler = CCompiler.GCC; break;
+				case "-Clang": cCompiler = CCompiler.Clang; break;
+				case "-MSVC": cCompiler = CCompiler.MSVC; break;
 
 				case "-C90": cStandard = CStandard.C90; break;
 				case "-C99": cStandard = CStandard.C99; break;
 				case "-C11": cStandard = CStandard.C11; break;
 				case "-C17": cStandard = CStandard.C17; break;
 				case "-C23": cStandard = CStandard.C23; break;
-				
-				case "-GCC": cCompiler = CCompiler.GCC; break;
-				case "-Clang": cCompiler = CCompiler.Clang; break;
-				case "-MSVC": cCompiler = CCompiler.MSVC; break;
 
+				case "-fast": buildMode = BuildMode.O3; break;
+				case "-safe": buildMode = BuildMode.safe; break;
+				case "-debug": buildMode = BuildMode.debug; break;
 				case "-O0": buildMode = BuildMode.O0; break;
 				case "-O1": buildMode = BuildMode.O1; break;
 				case "-O2": buildMode = BuildMode.O2; break;
 				case "-O3": buildMode = BuildMode.O3; break;
-				case "-fast": buildMode = BuildMode.fast; break;
-				case "-safe": buildMode = BuildMode.safe; break;
-				case "-debug": buildMode = BuildMode.debug; break;
-
-				case "-run": runProgram = true; break;
-				case "-test": testProgram = true; break;
-				case "-single": useParallel = false; break;
+				case "-Ofast": buildMode = BuildMode.fast; break;
 
 				case "-allocC": allocator = FixedAllocator.C; break;
 				case "-allocEz": allocator = FixedAllocator.Ez; break;
-
 				case "-build":
 					if (i + 1 >= args.Length || string.IsNullOrWhiteSpace(args[i + 1]) || args[i + 1].StartsWith('-'))
 						throw new Exception("-build requires an output directory.");
@@ -152,15 +164,6 @@ static class Program
 					if (i + 1 >= args.Length || string.IsNullOrWhiteSpace(args[i + 1]) || args[i + 1].StartsWith('-'))
 						throw new Exception("-cache requires a cache parent directory.");
 					cacheDirectory = args[++i];
-					break;
-
-				case "-parse": parseOnly = true; break;
-				case "-noWrite": writeFiles = false; break;
-				case "-noBuild": buildFiles = false; break;
-
-				case "-check":
-					writeFiles = false;
-					buildFiles = false;
 					break;
 
 				default:
@@ -202,8 +205,24 @@ static class Program
 			}
 		}
 
-		// Ensure we have a main module name.
-		if (mainModuleName == null) throw new Exception("ERROR - No main module specified.");
+		//var parseOnly = false;
+		bool writeFiles = true;
+		bool buildFiles = true;
+		var runProgram = false;
+		var testProgram = false;
+
+		switch (command)
+		{
+			//case Command.Build: break;
+			case Command.Run: runProgram = true; break;
+			case Command.Test: testProgram = true; break;
+			//case Command.Parse: parseOnly = true; break;
+			case Command.Write: buildFiles = false; break;
+			case Command.Check:
+				writeFiles = false;
+				buildFiles = false;
+				break;
+		}
 
 		// Get the working directory.
 		var workingDir = Directory.GetCurrentDirectory();
@@ -224,7 +243,7 @@ static class Program
 
 		timePass("Parsing", Compiler.parse);
 
-		if (!parseOnly)
+		if (command != Command.Parse)
 		{
 			Compiler.setupLibraryPackage(libPackage);
 			Compiler.setupMainPackage(mainPackage, mainModuleName, buildDirectory, cacheDirectory);
@@ -238,7 +257,7 @@ static class Program
 
 			timePass("Statement resolution", Compiler.resolveStatements);
 
-			Compiler.build(mainModuleLang, cStandard, buildMode, writeFiles, buildFiles, useParallel, allocator, cCompiler);
+			Compiler.build(mainModuleLang, cStandard, buildMode, writeFiles, buildFiles, useParallel, allocator, cCompiler, rebuild);
 
 			if (runProgram || testProgram)
 			{

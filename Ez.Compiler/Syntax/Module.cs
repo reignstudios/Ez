@@ -7,6 +7,8 @@ using System.Linq;
 
 public class Module : KeyDefine
 {
+	internal FuncDefine? entryPoint;
+	internal System.DateTime latestSourceWriteUtc;
 	internal readonly List<TypeDefine> exitEntities = new();
 	internal readonly List<VarDefine> exitGlobals = new();
 	internal readonly List<Module> exitModules = new();

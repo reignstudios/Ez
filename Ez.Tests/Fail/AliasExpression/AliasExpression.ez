@@ -1,4 +1,4 @@
 func add(x Int, y Int) Int { return x + y }
 func addTwo(y Int) Int = add(y + 1, y)
 
-func main() {}
+init() {}

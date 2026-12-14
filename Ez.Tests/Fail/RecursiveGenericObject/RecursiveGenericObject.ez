@@ -8,6 +8,6 @@ object Node
 	var me.box Box<Node>
 }
 
-func main()
+init()
 {
 }

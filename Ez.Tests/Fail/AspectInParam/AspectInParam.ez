@@ -7,6 +7,6 @@ func bad(in l Life)
 {
 }
 
-func main()
+init()
 {
 }

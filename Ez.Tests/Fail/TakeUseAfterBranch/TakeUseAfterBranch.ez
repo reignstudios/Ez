@@ -23,7 +23,7 @@ func testBranch(flag Bool)
 	var x = item.val
 }
 
-func main()
+init()
 {
 	testBranch(true)
 }

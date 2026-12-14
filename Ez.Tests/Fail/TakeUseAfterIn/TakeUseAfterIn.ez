@@ -15,7 +15,7 @@ func consume(in item Node) out Node
 	return take movedAgain
 }
 
-func main()
+init()
 {
 	out result = consume(Node(5))
 }

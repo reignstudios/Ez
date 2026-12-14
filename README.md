@@ -80,7 +80,7 @@ init() {
 ## Code Examples
 Hello World:
 ```ez
-func main(): IO.print("Hello, World!")
+init() { IO.print("Hello, World!") }
 ```
 ---
 Simple Example:
@@ -91,7 +91,7 @@ struct Thing
     var me.value Int
 }
 
-func main()
+init()
 {
     var things = List<Thing>(
         Thing("A", 123),
@@ -124,7 +124,7 @@ object Person
     }
 }
 
-func main()
+init()
 {
     # Create some people.
     var bob = Person("Bob")

@@ -1,4 +1,4 @@
-func main() {
+init() {
 	# A simple Ez program.
 	IO.print("Hello, World!")
 }

@@ -22,7 +22,7 @@ struct Vec2
 	}
 }
 
-func main()
+init()
 {
 	var a = Vec2(3.0, 4.0)
 	var b = Vec2(10.0, 20.0)

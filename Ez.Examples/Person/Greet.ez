@@ -45,7 +45,7 @@ object Fruit
 	init(kind Text) { me.kind = kind }
 }
 
-func main()
+init()
 {
 	var bob = Person("Bob", 45)
 	var sue = Person("Sue", 36)

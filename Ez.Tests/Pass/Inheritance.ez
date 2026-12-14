@@ -83,7 +83,7 @@ struct InlineDerived InlineBase
 	init(value Int) { me(value) }
 }
 
-func main()
+init()
 {
 	var inlineValue = InlineDerived(42)
 	if inlineValue.value != 42 { C.Lib.exit(30) }

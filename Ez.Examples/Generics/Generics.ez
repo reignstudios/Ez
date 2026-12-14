@@ -21,7 +21,7 @@ tuple Pack<I,T>
 	}
 }
 
-func main()
+init()
 {
 	var intBox = Box<Int>(123)
 	var textBox = Box<Text>("ABC")

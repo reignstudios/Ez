@@ -4,7 +4,7 @@ struct Point
 	var me.y Int
 }
 
-func main()
+init()
 {
 	var pt Point? = nil
 }

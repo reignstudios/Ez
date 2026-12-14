@@ -1,4 +1,4 @@
-func main()
+init()
 {
 	var wide Int = 1
 	var narrow Int8 = wide

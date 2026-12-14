@@ -3,7 +3,7 @@ use Ez.Math
 
 var camera CameraControls.OrbitCamera!
 
-func main()
+init()
 {
 	IO.print("Program start.")
 	

@@ -2,7 +2,7 @@
 # Loads a `.dae` file, then prints the imported animation data.
 # No rendering yet.
 
-func main()
+init()
 {
 	var path = "CppExample/simple/model.dae"
 	var scene = Assimp.importFile(path, Assimp.triangulate)

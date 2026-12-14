@@ -1,4 +1,4 @@
-func main()
+init()
 {
 	var damping Num = -0.2
 	var dt Num = 1.0

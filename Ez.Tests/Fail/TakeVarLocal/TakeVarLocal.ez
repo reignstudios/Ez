@@ -8,7 +8,7 @@ object Node
 	}
 }
 
-func main()
+init()
 {
 	var localNode = Node(10)
 	out moved = take localNode

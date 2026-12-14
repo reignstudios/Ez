@@ -1,1 +1,1 @@
-func main() { yield 1 }
+init() { yield 1 }

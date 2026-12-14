@@ -214,14 +214,16 @@ public static class Builder_C_CC
 		return configArgs;
 	}
 
+	private static string executableName(CCompiler compiler) => compiler switch
+	{
+		CCompiler.Clang => "clang",
+		CCompiler.MSVC => "cl",
+		_ => "gcc"
+	};
+
 	private static void run(CCompiler compiler, string phase, string target, string arguments)
 	{
-		var executable = compiler switch {
-			CCompiler.GCC => "gcc",
-			CCompiler.Clang => "clang",
-			CCompiler.MSVC => "cl",
-			_ => "gcc"
-		};
+		var executable = executableName(compiler);
 
 		using var process = new Process
 		{
@@ -254,7 +256,7 @@ public static class Builder_C_CC
 		lock (ConsoleLock) Console.WriteLine($"{compiler} - {phase} SUCCESS: {target}");
 	}
 
-	public static void buildModuleLibrary(string cachePath, Module module, CStandard cstd, BuildMode mode, string runtimePath, FixedAllocator allocator, CCompiler compiler)
+	internal static void buildModuleLibrary(string cachePath, Module module, CStandard cstd, BuildMode mode, string runtimePath, FixedAllocator allocator, CCompiler compiler, CBuildCache cache)
 	{
 		var isMSVC = (compiler == CCompiler.MSVC);
 		var source = Builder_C.pathToSource(cachePath, module);
@@ -266,10 +268,28 @@ public static class Builder_C_CC
 			? $"{Builder_C_MSVC.compileOptions(cstd, mode)} /I\"{runtimePath}\"{define}{config} /c \"{source}\" /Fo\"{output}\""
 			: $"\"{source}\" {getStdCArgument(cstd)}{getDriverOptions(mode, compiler, false)}{config}{commonArgs} -I \"{runtimePath}\"{define}{platform} -c -o \"{output}\"";
 		
-		run(compiler, "Build", Path.GetFileName(source), arguments);
+		var key = module.textPath();
+		var command = CBuildCache.command(executableName(compiler), arguments);
+		if (module.entryPoint != null) command += ",entry";
+		
+		var sourceTime = File.GetLastWriteTimeUtc(source);
+		var objectTime = File.GetLastWriteTimeUtc(output);
+		if (cache.matches(key, command) && File.Exists(source) && File.Exists(output) &&
+			sourceTime > module.latestSourceWriteUtc && objectTime > module.latestSourceWriteUtc &&
+			objectTime >= sourceTime && objectTime >= File.GetLastWriteTimeUtc(Path.Combine(runtimePath, "Ez.h")))
+		{
+			lock (ConsoleLock) Console.WriteLine($"{compiler} - Build CACHED: {Path.GetFileName(source)}");
+		}
+		else
+		{
+			File.Delete(output);
+			try { run(compiler, "Build", Path.GetFileName(source), arguments); }
+			catch { File.Delete(output); throw; }
+		}
+		cache.record(key, command);
 	}
 
-	public static void linkModulesToExecutable(string cachePath, string output, List<Module> modules, CStandard cstd, BuildMode mode, CCompiler compiler)
+	internal static void linkModulesToExecutable(string cachePath, string output, List<Module> modules, CStandard cstd, BuildMode mode, CCompiler compiler, CBuildCache cache)
 	{
 		var paths = "";
 		foreach (var module in modules)
@@ -284,6 +304,7 @@ public static class Builder_C_CC
 			: $"{paths} {getStdCArgument(cstd)}{getDriverOptions(mode, compiler, true)}{config}{commonArgs} -o \"{output}\"";
 		
 		run(compiler, "Link", Path.GetFileName(output), arguments);
+		cache.record("link", CBuildCache.command(executableName(compiler), arguments));
 	}
 
 	private static string getDriverOptions(BuildMode mode, CCompiler compiler, bool linking)

@@ -11,7 +11,7 @@ iter countTo(max Int) Int
 	IO.print("Count Complete!")
 }
 
-func main()
+init()
 {
 	# Count to 10.
 	for i = countTo(10) { IO.write("Count %i\n", i) }

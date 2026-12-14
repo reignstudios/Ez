@@ -6,4 +6,4 @@ impl Original.Foo {
 	var me.extra Int
 }
 
-func main() {}
+init() {}

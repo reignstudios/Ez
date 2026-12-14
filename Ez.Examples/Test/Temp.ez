@@ -61,7 +61,7 @@ impl Ship
 	}
 }
 
-func main()
+init()
 {
 	var f = Foo()
 	ref s1 = Ship(123, 25.0)

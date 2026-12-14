@@ -38,7 +38,7 @@ func isSetup() Bool
 
 func missingSetup() Bool { return !isSetup() }
 
-func main()
+init()
 {
 	setup()
 	if !missingSetup() != true { C.Lib.exit(3) return }

@@ -128,7 +128,7 @@ public class FuncDefine : KeyDefine
 
 	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
-		if (this.keyToken.kind == Token.Kind.InitKeyword && !this.isAlias)
+		if (this.keyToken.kind == Token.Kind.InitKeyword && !this.isAlias && this.ownDefine is not Module)
 		{
 			if (this.ownDefine == null) throw new Compiler.Error("Failed to inject init setup code: OwnDefine is null");
 			if (this.definition is not CodeScope codeDef) throw new Compiler.Error("Failed to inject init setup code: Definition is not a CodeScope");

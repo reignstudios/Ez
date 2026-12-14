@@ -8,6 +8,6 @@ struct NodeB
 	var me.a NodeA
 }
 
-func main()
+init()
 {
 }

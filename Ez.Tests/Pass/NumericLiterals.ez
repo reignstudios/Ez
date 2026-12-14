@@ -1,4 +1,4 @@
-func main()
+init()
 {
 	var a Int32 = 7
 	var b Int32 = 3

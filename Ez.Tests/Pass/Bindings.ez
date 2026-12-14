@@ -91,7 +91,7 @@ func checkOptionalObject(item NodeItem?)
 	if item != nil { C.Lib.exit(17) }
 }
 
-func main()
+init()
 {
 	# ref on enum
 	var color = Color.green

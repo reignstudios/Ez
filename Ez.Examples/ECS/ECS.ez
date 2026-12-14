@@ -113,7 +113,7 @@ func updateMissiles()
 
 # ---
 
-func main()
+init()
 {
 	# We can spawn entities after iteration setup.
 	ref ship1 = Spaceship("XWing")

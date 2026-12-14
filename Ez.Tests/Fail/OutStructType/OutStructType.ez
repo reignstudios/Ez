@@ -10,7 +10,7 @@ struct Vec2
 	}
 }
 
-func main()
+init()
 {
 	out v = Vec2(1, 2)
 }

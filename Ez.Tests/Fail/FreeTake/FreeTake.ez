@@ -1,4 +1,4 @@
 object Value { var me.number Int }
 var shared Value?
 
-func main() { free (take shared) }
+init() { free (take shared) }

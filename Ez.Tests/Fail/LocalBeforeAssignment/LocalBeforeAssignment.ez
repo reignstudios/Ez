@@ -5,4 +5,4 @@ func read(condition Bool) Int
 	return value
 }
 
-func main() { read(false) }
+init() { read(false) }

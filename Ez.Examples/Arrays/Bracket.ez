@@ -1,4 +1,4 @@
-func main()
+init()
 {
 	var size C.Size = 3
 	var data Char* = C.Lib.malloc(size)

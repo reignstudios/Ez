@@ -1,4 +1,4 @@
-func main()
+init()
 {
 	var count Int = 16
 	var size C.Size = C.sizeof(Int) * count

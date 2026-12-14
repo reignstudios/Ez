@@ -18,7 +18,7 @@ struct CastVector<T>
 func readVector(v CastVector<Integer>) Integer { return v.x }
 func convertVector(v Direction<Integer>) CastVector<Integer> { return v }
 
-func main()
+init()
 {
 	var n = 3.5 as Integer
 	if readWide(n as CastSmall) != 3 { C.Lib.exit(5) }

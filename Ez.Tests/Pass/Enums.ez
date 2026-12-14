@@ -16,7 +16,7 @@ struct Mover
 	}
 }
 
-func main()
+init()
 {
 	var m = Mover(Direction.east)
 	if m.dir != Direction.east { C.Lib.exit(1) }

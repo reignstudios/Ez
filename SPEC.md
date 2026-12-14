@@ -13,6 +13,10 @@
 - Write access from sibling and child modules is still to be decided. The planned `@hidden`, `@private`, and `@public` attributes will refine access control.
 - The compiler does not yet enforce these rules. Library APIs can rely on the intended model when designing types whose constructors establish invariants.
 
+### Program entry point
+
+A module can declare one program entry point with `init() { ... }`. It takes no parameters and returns no value. Without an explicit target, Ez selects the entry point only when exactly one top-level module in the project declares one. `func main()` is an ordinary function.
+
 ## Type Categories
 
 - Non-extern, non-primitive value types require at least one instance field or a base with storage. Enums require at least one enumerator. Type aliases use the layout of their target.

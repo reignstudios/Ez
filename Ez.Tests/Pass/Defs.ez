@@ -15,7 +15,7 @@ struct Counter
 	}
 }
 
-func main()
+init()
 {
 	def localExtra = 10
 	var s Score = answer

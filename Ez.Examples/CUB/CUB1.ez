@@ -117,7 +117,7 @@ object Tree
 	}
 }
 
-func main()
+init()
 {
 	C.Lib.srand(C.Time.time(nil) as C.UInt)
 	
