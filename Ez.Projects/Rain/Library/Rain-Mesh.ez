@@ -254,10 +254,12 @@ struct MeshPreset3D
 	
 	func me.writeToBuffer(device SDL.GPUDevice*, transferBuffer SDL.GPUTransferBuffer*)
 	{
-		var transferData = SDL.mapGPUTransferBuffer(device, transferBuffer, false)
-		if me.kind == Kind.tri { writeTriToBuffer(transferData[0], transferData[me.vertexBufferSize]) }
-		else me.kind == Kind.quad { writeQuadToBuffer(transferData[0], transferData[me.vertexBufferSize]) }
-		else me.kind == Kind.cube { writeCubeToBuffer(transferData[0], transferData[me.vertexBufferSize]) }
+		var transferData = SDL.mapGPUTransferBuffer(device, transferBuffer, false) as UIntPtr
+		var transferVerts = transferData as MeshVertex3D[]
+		var transferIndices = (transferData + me.vertexBufferSize) as UInt16[]
+		if me.kind == Kind.tri { writeTriToBuffer(transferVerts, transferIndices) }
+		else me.kind == Kind.quad { writeQuadToBuffer(transferVerts, transferIndices) }
+		else me.kind == Kind.cube { writeCubeToBuffer(transferVerts, transferIndices) }
 		SDL.unmapGPUTransferBuffer(device, transferBuffer)
 	}
 	

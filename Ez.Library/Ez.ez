@@ -2,7 +2,11 @@
 #use @extern("stdlib.h")
 #use @extern("stdint.h")
 
-struct Pointer @extern("void*", Ez.RAM.addrSize, Ez.RAM.addrAlignment) # TODO: Support TypeMarks on alias for `= C.Void*` assignment.
+struct Pointer
+	# TODO: Do we even need this type?
+	# TODO: Support TypeMarks on alias for `= C.Void*` assignment.
+	#@integer(false) # <-- Allows `void*` math.. but it's "illegal" in C so kinda *pointless* ;-)
+	@extern("void*", Ez.RAM.addrSize, Ez.RAM.addrAlignment)
 
 struct Bool    = C.Char # TODO: Make alias to `Ez.Unit`?
 struct Unit    = C.Char

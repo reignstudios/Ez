@@ -816,6 +816,25 @@ public class Compiler
 			throw new Error("MainModule is null.");
 		}
 
+		if (language == Language.C && cstd == CStandard.Default && mainModule.configFiles != null)
+		{
+			foreach (var config in mainModule.configFiles)
+			{
+				var standard = config.getValue("C", "Standard");
+				switch (standard?.Trim().ToUpperInvariant())
+				{
+					case null:
+					case "": break;
+					case "C90": cstd = CStandard.C90; break;
+					case "C99": cstd = CStandard.C99; break;
+					case "C11": cstd = CStandard.C11; break;
+					case "C17": cstd = CStandard.C17; break;
+					case "C23": cstd = CStandard.C23; break;
+					default: throw new Error($"Invalid [C] Standard '{standard}'. Expected C90, C99, C11, C17, or C23.");
+				}
+			}
+		}
+
 		if (!writeFiles && !buildFiles)
 		{
 			Console.WriteLine();
