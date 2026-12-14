@@ -878,12 +878,12 @@ public class Compiler
 						System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(module.failure);
 				}
 
-				Console.WriteLine();
+				//Console.WriteLine();
 				timer.Restart();
 
 				linkModules(language, cachePath, buildModules, cstd, mode, compiler, buildPlan);
 				
-				reportBuildTime("LINK", timer);
+				reportBuildTime(" LINK", timer);
 			}
 			finally
 			{

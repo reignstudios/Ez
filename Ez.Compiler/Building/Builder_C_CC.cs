@@ -257,16 +257,17 @@ public static class Builder_C_CC
 		process.WaitForExit();
 		
 		if (process.ExitCode != 0) throw new Compiler.Error($"{compiler} - {phase} FAILURE: {target}");
-
-		log(compiler, phase, target);
 	}
 
-	private static void log(CCompiler compiler, string phase, string target, bool cached = false)
+	private static void log(CCompiler compiler, string phase, string target, bool cached, bool last)
 	{
+		var cachedToken = last
+			? (cached ? "╙─:" : "╚═>")
+			: (cached ? "╟─:" : "╠═>");
+		
 		lock (ConsoleLock)
 		{
-			Console.Write($"- {phase} - {compiler}: {target}");
-			if (!cached) Console.Write(" (*)");
+			Console.Write($"- {phase} - {compiler}: {cachedToken} {target}");
 			Console.WriteLine();
 		}
 	}
@@ -305,12 +306,13 @@ public static class Builder_C_CC
 		{
 			if (module.cached)
 			{
-				log(compiler, "BUILD", target, true);
+				log(compiler, "BUILD", target, true, false);
 			}
 			else
 			{
 				File.Delete(module.output);
 				run(compiler, "BUILD", target, module.arguments);
+				log(compiler, "BUILD", target, false, false);
 				module.objectStamp = BuildPlan.objectStamp(File.GetLastWriteTimeUtc(module.output));
 			}
 		}
@@ -334,14 +336,14 @@ public static class Builder_C_CC
 			? $"/nologo /Fe\"{output}\"{paths} /link{config}"
 			: $"{paths} {getStdCArgument(cstd)}{getDriverOptions(mode, compiler, true)}{config}{commonArgs} -o \"{output}\"";
 		
-		run(compiler, "LINK", Path.GetFileName(output), arguments);
+		run(compiler, " LINK", Path.GetFileName(output), arguments);
 		plan.linkCommand = BuildPlan.command(executableName(compiler), arguments);
 	}
 
 	private static string getDriverOptions(BuildMode mode, CCompiler compiler, bool linking)
 	{
 		var options = getBuildArguments(mode);
-		if (compiler == CCompiler.Clang) options = options.Replace(" -flto", "");
+		if (compiler == CCompiler.Clang) options = options.Replace(" -flto", ""); // FIXME: This shouldn't be done it's a specific bug with my GCC/Clang setup on Windows (TODO: Remove clang from PATH and use Windows Dev Terminal instead)
 		if (!linking || compiler == CCompiler.Clang && OperatingSystem.IsWindows()) options = options.Replace(" -s", "");
 		return options;
 	}
