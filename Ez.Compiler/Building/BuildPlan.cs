@@ -13,6 +13,9 @@ internal sealed class BuildPlan
 	internal readonly List<ModuleBuild> modules = new();
 	internal string? linkCommand;
 
+	private const string lastKeyName = "last";
+	private const string modulesKeyName = "modules";
+
 	internal BuildPlan(string directory, bool rebuild)
 	{
 		this.path = Path.Combine(directory, "build.ini");
@@ -24,10 +27,11 @@ internal sealed class BuildPlan
 	}
 
 	internal bool matches(string key, string command, string output) => !this.rebuild &&
-		this.previous.getValue("last", key) == command &&
-		this.previous.getValue("objects", key) == objectStamp(File.GetLastWriteTimeUtc(output));
+		this.previous.getValue(lastKeyName, key) == command &&
+		this.previous.getValue(modulesKeyName, key) == objectStamp(File.GetLastWriteTimeUtc(output));
 
-	internal static string objectStamp(DateTime modified) => modified.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+	internal static string objectStamp(DateTime modified) =>
+		modified.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
 	internal static string command(string executable, string arguments) =>
 		"\"" + (executable + " " + arguments).Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n") + "\"";
@@ -40,17 +44,39 @@ internal sealed class BuildPlan
 			var ordered = this.modules.OrderBy(module => module.key, StringComparer.Ordinal).ToArray();
 			using (var writer = new StreamWriter(temporary))
 			{
-				writer.WriteLine("[last]");
+				writeKey(writer, lastKeyName);
 				foreach (var module in ordered)
+				{
 					writer.WriteLine($"{module.key}={module.command}{(module.failure != null ? ",fail" : "")}");
-				if (this.linkCommand != null) writer.WriteLine($"link={this.linkCommand}");
-				writer.WriteLine("[objects]");
+				}
+				if (this.linkCommand != null)
+				{
+					writer.WriteLine($"link={this.linkCommand}");
+				}
+
+				writeKey(writer, modulesKeyName);
 				foreach (var module in ordered)
-					if (module.objectStamp != null) writer.WriteLine($"{module.key}={module.objectStamp}");
+				{
+					if (module.objectStamp != null)
+					{
+						writer.WriteLine($"{module.key}={module.objectStamp}");
+					}
+				}
 			}
+			
 			File.Move(temporary, this.path, true);
 		}
-		finally { File.Delete(temporary); }
+		finally
+		{
+			File.Delete(temporary);
+		}
+	}
+
+	private static void writeKey(StreamWriter writer, string key)
+	{
+		writer.Write("[");
+		writer.Write(key);
+		writer.WriteLine("]");
 	}
 }
 

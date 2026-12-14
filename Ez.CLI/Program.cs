@@ -258,7 +258,7 @@ static class Program
 
 			timeParse();
 
-			Compiler.build(mainModuleLang, cStandard, buildMode, writeFiles, buildFiles, useParallel, allocator, cCompiler, rebuild);
+			Compiler.build(mainModuleLang, cStandard, buildMode, writeFiles, buildFiles, useParallel, rebuild, allocator, cCompiler);
 
 			timeStop(timer);
 

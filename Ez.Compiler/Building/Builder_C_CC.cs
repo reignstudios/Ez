@@ -242,18 +242,33 @@ public static class Builder_C_CC
 		{
 			if (e.Data != null) lock (ConsoleLock) Console.WriteLine(e.Data);
 		}
+		
 		process.OutputDataReceived += writeOutput;
 		process.ErrorDataReceived += writeOutput;
+		
 		try { process.Start(); }
 		catch (System.ComponentModel.Win32Exception ex)
 		{
 			throw new Compiler.Error($"{compiler} - Could not start '{executable}': {ex.Message}");
 		}
+		
 		process.BeginOutputReadLine();
 		process.BeginErrorReadLine();
 		process.WaitForExit();
+		
 		if (process.ExitCode != 0) throw new Compiler.Error($"{compiler} - {phase} FAILURE: {target}");
-		lock (ConsoleLock) Console.WriteLine($"{compiler} - {phase} SUCCESS: {target}");
+
+		log(compiler, phase, target);
+	}
+
+	private static void log(CCompiler compiler, string phase, string target, bool cached = false)
+	{
+		lock (ConsoleLock)
+		{
+			Console.Write($"- {phase} - {compiler}: {target}");
+			if (!cached) Console.Write(" (*)");
+			Console.WriteLine();
+		}
 	}
 
 	internal static ModuleBuild planModule(string cachePath, Module module, CStandard cstd, BuildMode mode, string runtimePath, FixedAllocator allocator, CCompiler compiler, BuildPlan plan)
@@ -277,6 +292,7 @@ public static class Builder_C_CC
 		var cached = File.Exists(source) && File.Exists(output) && plan.matches(key, command, output) &&
 			sourceTime > module.latestSourceWriteUtc && objectTime > module.latestSourceWriteUtc &&
 			objectTime >= sourceTime && objectTime >= File.GetLastWriteTimeUtc(Path.Combine(runtimePath, "Ez.h"));
+		
 		var build = new ModuleBuild(key, command, source, output, arguments, cached);
 		if (cached) build.objectStamp = BuildPlan.objectStamp(objectTime);
 		return build;
@@ -289,12 +305,12 @@ public static class Builder_C_CC
 		{
 			if (module.cached)
 			{
-				lock (ConsoleLock) Console.WriteLine($"  - {compiler} - Build CACHED: {target}");
+				log(compiler, "BUILD", target, true);
 			}
 			else
 			{
 				File.Delete(module.output);
-				run(compiler, "Build", target, module.arguments);
+				run(compiler, "BUILD", target, module.arguments);
 				module.objectStamp = BuildPlan.objectStamp(File.GetLastWriteTimeUtc(module.output));
 			}
 		}
@@ -318,7 +334,7 @@ public static class Builder_C_CC
 			? $"/nologo /Fe\"{output}\"{paths} /link{config}"
 			: $"{paths} {getStdCArgument(cstd)}{getDriverOptions(mode, compiler, true)}{config}{commonArgs} -o \"{output}\"";
 		
-		run(compiler, "Link", Path.GetFileName(output), arguments);
+		run(compiler, "LINK", Path.GetFileName(output), arguments);
 		plan.linkCommand = BuildPlan.command(executableName(compiler), arguments);
 	}
 

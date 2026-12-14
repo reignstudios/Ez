@@ -205,8 +205,7 @@ public class Compiler
 			throw new Error($"Failed to add package: Path must be a directory\n - find '{path}'\n - from '{dir}'");
 		}
 
-		var pathDirectory = path; // HACK TODO: Remove once we know this is the right direction!
-		//Console.WriteLine("----------");
+		//var pathDirectory = path; // HACK TODO: Remove once we know this is the right direction!
 
 		var pathName = Path.GetFileNameWithoutExtension(path);
 		if (string.IsNullOrEmpty(pathName))
@@ -220,16 +219,13 @@ public class Compiler
 		var package = new Package(packageKeyToken, packageNameToken, path);
 		package.setDefinition(new CodeScope());
 
-		var packageFileNames = getEzFiles(pathDirectory);
+		var packageFileNames = getEzFiles(path);
 		var packageModuleNames = new List<string>(packageFileNames);
 
 		for (int i = 0; i < packageFileNames.Length; i++)
 		{
-			var relativePath = Path.GetRelativePath(pathDirectory, packageFileNames[i]);
+			var relativePath = Path.GetRelativePath(path, packageFileNames[i]);
 			packageModuleNames[i] = Path.ChangeExtension(relativePath, null).Replace('.', Path.DirectorySeparatorChar); // Remove `.ez`	but keep full path.
-			//Console.WriteLine($":: {packageModuleNames[i]}");
-			//Console.WriteLine($".. {relativePath}");
-			//Console.WriteLine("----------");
 		}
 
 		for (int i = 0; i < packageFileNames.Length; i++)
@@ -739,9 +735,9 @@ public class Compiler
 		bool writeFiles,
 		bool buildFiles,
 		bool useParallel,
+		bool rebuild = false,
 		FixedAllocator allocator = FixedAllocator.Ez,
-		CCompiler compiler = CCompiler.GCC,
-		bool rebuild = false)
+		CCompiler compiler = CCompiler.GCC)
 	{
 		stage = Stage.Build;
 		
@@ -787,9 +783,9 @@ public class Compiler
 		}
 
 		Console.WriteLine();
-		Console.WriteLine($"BUILD - {language}");
-		var timer = Stopwatch.StartNew();
+		Console.WriteLine($"BUILDING - {language}");
 
+		// Create build plans.
 		var buildPlans = selectBuildModules(mainModule);
 		mainModule.exitModules.Clear();
 		foreach (var plan in buildPlans)
@@ -803,7 +799,6 @@ public class Compiler
 		// Setup cache directory path for language.
 		var cachePath = setupLanguageCachePath(language); // TODO: Handle per-module in the future.
 		var buildPlan = language == Language.C && buildFiles ? new BuildPlan(cachePath, rebuild) : null;
-		reportBuildTime("BUILD - Cache and Plan", timer);
 
 		// Setup multi-threading options.
 		var maxThreads = Environment.ProcessorCount;
@@ -813,45 +808,21 @@ public class Compiler
 		var buildModules = new List<Module>();
 		foreach (var plan in buildPlans)
 		{
-			//Console.WriteLine();
-			Console.Write("BUILD: ");
-			plan.package.nameToken.write();
-			Console.WriteLine();
-
-			double sortSeconds = 0;
 			// Sort used types before emitting each module.
 			foreach (var module in plan.modules)
 			{
-				//Console.WriteLine();
-				//Console.Write("--- Sort Module: ");
-				module.nameToken.write();
-				//Console.WriteLine(" ---");
-
 				//module.sortUsed_Quick();
 				//module.sortUsed_Insertion();
-				timer.Restart();
 				module.sortUsed_Bubble();
-				sortSeconds += timer.Elapsed.TotalSeconds;
 			}
 
-			//// Print out all modules being built.
-			//foreach (var module in packagesModules)
-			//{
-			//	Console.Write("--- Building - Module '");
-			//	Console.Write(module.textPath());
-			//	Console.WriteLine("'");
-			//}
-
-			Console.WriteLine(useParallel ? $" ({maxThreads} threads) ---" : " (single thread) ---");
-			Console.WriteLine(FormattableString.Invariant($"- Used type sorting completed in {sortSeconds:F2}s"));
 			if (writeFiles)
 			{
-				timer.Restart();
 				if (useParallel)
 				{
 					Parallel.ForEach(
-						plan.modules,
-						parallelOptions, m => writeModule(language, cachePath, m)
+						plan.modules, parallelOptions,
+						m => writeModule(language, cachePath, m)
 					);
 				}
 				else
@@ -861,7 +832,6 @@ public class Compiler
 						writeModule(language, cachePath, module);
 					}
 				}
-				reportBuildTime($"BUILD - {language}", timer);
 			}
 			buildModules.AddRange(plan.modules);
 		}
@@ -869,36 +839,62 @@ public class Compiler
 		if (buildFiles)
 		{
 			if (buildPlan == null) throw new Error($"Cannot compile output for '{language}'.");
-			timer.Restart();
+
+			Console.WriteLine();
+			var timer = Stopwatch.StartNew();
+
 			foreach (var module in buildModules)
 			{
 				if (module.definition is CodeScope scope && isModuleBuildable(scope))
-					buildPlan.modules.Add(Builder_C_CC.planModule(cachePath, module, cstd, mode, runtimePath!, allocator, compiler, buildPlan));
+				{
+					buildPlan.modules.Add(
+						Builder_C_CC.planModule(cachePath, module, cstd, mode, runtimePath!, allocator, compiler, buildPlan)
+					);
+				}
 			}
+
 			if (useParallel)
-				Parallel.ForEach(buildPlan.modules, parallelOptions, module => Builder_C_CC.buildModuleLibrary(module, compiler));
+			{
+				Parallel.ForEach(
+					buildPlan.modules, parallelOptions,
+					m => Builder_C_CC.buildModuleLibrary(m, compiler)
+				);
+			}
 			else
-				foreach (var module in buildPlan.modules) Builder_C_CC.buildModuleLibrary(module, compiler);
-			reportBuildTime("BUILDING", timer);
+			{
+				foreach (var m in buildPlan.modules)
+				{
+					Builder_C_CC.buildModuleLibrary(m, compiler);
+				}
+			}
+			
+			reportBuildTime("BUILD", timer);
 
 			try
 			{
 				foreach (var module in buildPlan.modules)
-					if (module.failure != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(module.failure);
+				{
+					if (module.failure != null)
+						System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(module.failure);
+				}
 
 				Console.WriteLine();
-				Console.WriteLine("--- Linking ---");
 				timer.Restart();
+
 				linkModules(language, cachePath, buildModules, cstd, mode, compiler, buildPlan);
+				
 				reportBuildTime("LINK", timer);
 			}
-			finally { buildPlan.save(); }
+			finally
+			{
+				buildPlan.save();
+			}
 		}
 	}
 
 	private static void reportBuildTime(string step, Stopwatch timer)
 	{
-		Console.WriteLine(FormattableString.Invariant($"- {step} completed in {timer.Elapsed.TotalSeconds:F2}s"));
+		Console.WriteLine(FormattableString.Invariant($"- {step} - Total: {timer.Elapsed.TotalSeconds:F3}s"));
 	}
 
 	private struct PackageBuildModules
