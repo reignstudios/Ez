@@ -1,0 +1,67 @@
+namespace Ez;
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+internal sealed class BuildPlan
+{
+	private readonly string path;
+	private readonly ConfigFile previous;
+	private readonly bool rebuild;
+	internal readonly List<ModuleBuild> modules = new();
+	internal string? linkCommand;
+
+	internal BuildPlan(string directory, bool rebuild)
+	{
+		this.path = Path.Combine(directory, "build.ini");
+		this.rebuild = rebuild;
+		string[] lines;
+		try { lines = File.ReadAllLines(this.path); }
+		catch (FileNotFoundException) { lines = []; }
+		this.previous = new ConfigFile(lines, directory);
+	}
+
+	internal bool matches(string key, string command, string output) => !this.rebuild &&
+		this.previous.getValue("last", key) == command &&
+		this.previous.getValue("objects", key) == objectStamp(File.GetLastWriteTimeUtc(output));
+
+	internal static string objectStamp(DateTime modified) => modified.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+	internal static string command(string executable, string arguments) =>
+		"\"" + (executable + " " + arguments).Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n") + "\"";
+
+	internal void save()
+	{
+		var temporary = this.path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+		try
+		{
+			var ordered = this.modules.OrderBy(module => module.key, StringComparer.Ordinal).ToArray();
+			using (var writer = new StreamWriter(temporary))
+			{
+				writer.WriteLine("[last]");
+				foreach (var module in ordered)
+					writer.WriteLine($"{module.key}={module.command}{(module.failure != null ? ",fail" : "")}");
+				if (this.linkCommand != null) writer.WriteLine($"link={this.linkCommand}");
+				writer.WriteLine("[objects]");
+				foreach (var module in ordered)
+					if (module.objectStamp != null) writer.WriteLine($"{module.key}={module.objectStamp}");
+			}
+			File.Move(temporary, this.path, true);
+		}
+		finally { File.Delete(temporary); }
+	}
+}
+
+internal sealed class ModuleBuild(string key, string command, string source, string output, string arguments, bool cached)
+{
+	internal readonly string key = key;
+	internal readonly string command = command;
+	internal readonly string source = source;
+	internal readonly string output = output;
+	internal readonly string arguments = arguments;
+	internal readonly bool cached = cached;
+	internal Exception? failure;
+	internal string? objectStamp;
+}

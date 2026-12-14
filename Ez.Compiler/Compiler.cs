@@ -859,7 +859,7 @@ public class Compiler
 
 		// Setup cache directory path for language.
 		var cachePath = setupLanguageCachePath(language); // TODO: Handle per-module in the future.
-		using var buildCache = language == Language.C ? new CBuildCache(cachePath, rebuild, buildFiles) : null;
+		var buildPlan = language == Language.C && buildFiles ? new BuildPlan(cachePath, rebuild) : null;
 		reportBuildTime("Build planning and cache setup", timer);
 
 		// Setup multi-threading options.
@@ -920,38 +920,36 @@ public class Compiler
 				}
 				reportBuildTime($"Writing {language} output", timer);
 			}
-			if (buildFiles)
-			{
-				timer.Restart();
-				if (useParallel)
-				{
-					Parallel.ForEach(
-						plan.modules,
-						parallelOptions, m => buildModule(language, cachePath, m, cstd, mode, runtimePath, allocator, compiler, buildCache!)
-					);
-				}
-				else
-				{
-					foreach (var module in plan.modules)
-					{
-						buildModule(language, cachePath, module, cstd, mode, runtimePath, allocator, compiler, buildCache!);
-					}
-				}
-				reportBuildTime("Compiling output", timer);
-			}
-
 			buildModules.AddRange(plan.modules);
 		}
 
-		// Link all built modules into final executable.
 		if (buildFiles)
 		{
-			Console.WriteLine();
-			Console.WriteLine("--- Linking ---");
+			if (buildPlan == null) throw new Error($"Cannot compile output for '{language}'.");
 			timer.Restart();
-			linkModules(language, cachePath, buildModules, cstd, mode, compiler, buildCache!);
-			buildCache?.save();
-			reportBuildTime("Linking", timer);
+			foreach (var module in buildModules)
+			{
+				if (module.definition is CodeScope scope && isModuleBuildable(scope))
+					buildPlan.modules.Add(Builder_C_CC.planModule(cachePath, module, cstd, mode, runtimePath!, allocator, compiler, buildPlan));
+			}
+			if (useParallel)
+				Parallel.ForEach(buildPlan.modules, parallelOptions, module => Builder_C_CC.buildModuleLibrary(module, compiler));
+			else
+				foreach (var module in buildPlan.modules) Builder_C_CC.buildModuleLibrary(module, compiler);
+			reportBuildTime("Compiling output", timer);
+
+			try
+			{
+				foreach (var module in buildPlan.modules)
+					if (module.failure != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(module.failure);
+
+				Console.WriteLine();
+				Console.WriteLine("--- Linking ---");
+				timer.Restart();
+				linkModules(language, cachePath, buildModules, cstd, mode, compiler, buildPlan);
+				reportBuildTime("Linking", timer);
+			}
+			finally { buildPlan.save(); }
 		}
 
 		Console.WriteLine();
@@ -963,13 +961,13 @@ public class Compiler
 		Console.WriteLine(FormattableString.Invariant($"- {step} completed in {timer.Elapsed.TotalSeconds:F2}s"));
 	}
 
-	private struct BuildPlan
+	private struct PackageBuildModules
 	{
 		public Package package;
 		public List<Module> modules;
 	}
 
-	private static List<BuildPlan> selectBuildModules(Module entryModule)
+	private static List<PackageBuildModules> selectBuildModules(Module entryModule)
 	{
 		var selected = new HashSet<Module> { entryModule };
 		var pending = new Queue<Module>();
@@ -1020,7 +1018,7 @@ public class Compiler
 		}
 
 		// Preserve package and declaration order independently of dependency discovery.
-		var buildPlan = new List<BuildPlan>();
+		var buildPlan = new List<PackageBuildModules>();
 		foreach (var package in packages)
 		{
 			var modules = new List<Module>();
@@ -1028,7 +1026,7 @@ public class Compiler
 
 			if (modules.Count != 0)
 			{
-				buildPlan.Add(new BuildPlan {
+				buildPlan.Add(new PackageBuildModules {
 					package = package,
 					modules = modules
 				});
@@ -1082,22 +1080,7 @@ public class Compiler
 		}
 	}
 
-	private static void buildModule(Language language, string cachePath, Module module, CStandard cstd, BuildMode mode, string? runtimePath, FixedAllocator allocator, CCompiler compiler, CBuildCache buildCache)
-	{
-		var moduleScope = module.definition as CodeScope;
-		if (moduleScope == null) return;
-
-		if (isModuleBuildable(moduleScope))
-		{
-			switch (language)
-			{
-				case Language.C: Builder_C_CC.buildModuleLibrary(cachePath, module, cstd, mode, runtimePath!, allocator, compiler, buildCache); break;
-				default: throw new Error($"Failed to build module `{module.nameToken.toError()}`: Invalid language option '{language.ToString()}'");
-			}
-		}
-	}
-
-	private static void linkModules(Language language, string cachePath, List<Module> modules, CStandard cstd, BuildMode mode, CCompiler compiler, CBuildCache buildCache)
+	private static void linkModules(Language language, string cachePath, List<Module> modules, CStandard cstd, BuildMode mode, CCompiler compiler, BuildPlan buildPlan)
 	{
 		stage = Stage.Link;
 
@@ -1120,7 +1103,7 @@ public class Compiler
 
 		switch (language)
 		{
-			case Language.C: Builder_C_CC.linkModulesToExecutable(cachePath, buildPath, linkModules, cstd, mode, compiler, buildCache); break;
+			case Language.C: Builder_C_CC.linkModulesToExecutable(cachePath, buildPath, linkModules, cstd, mode, compiler, buildPlan); break;
 			default: throw new Error($"Failed to link executable: Invalid language option '{language.ToString()}'");
 		}
 
