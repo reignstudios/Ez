@@ -3,7 +3,7 @@ namespace Ez;
 using System;
 using System.Diagnostics;
 using System.IO;
-//using Ez.Compiler_OLD.Compiler;
+using System.Xml.Linq;
 
 static class Program
 {
@@ -232,32 +232,35 @@ static class Program
 		var ezLibraryDir = Environment.GetEnvironmentVariable("EZLIB", EnvironmentVariableTarget.Process);
 		if (ezLibraryDir == null) throw new Exception("ERROR - Failed to get Ez library directory.");
 
-		// Print directories we're working from.
-		Console.WriteLine($"Ez directory: '{ezLibraryDir}'");
-		Console.WriteLine($"Working directory: '{workingDir}'");
+		var timer = Stopwatch.StartNew();
+		timeStart(timer);
+
+		//// Print directories we're working from.
+		//Console.WriteLine($"Ez directory: '{ezLibraryDir}'");
+		//Console.WriteLine($"Working directory: '{workingDir}'");
 
 		// Compile from current direction with main-module name.
 		Compiler.setDirectory(workingDir);
 		var libPackage = Compiler.addPackage(ezLibraryDir);
 		var mainPackage = Compiler.addPackage(workingDir);
 
-		timePass("Parsing", Compiler.parse);
+		timePass("  PARSE - Total", Compiler.parse);
 
-		if (command != Command.Parse)
+		if (command == Command.Parse)
+		{
+			timeStop(timer);
+		}
+		else
 		{
 			Compiler.setupLibraryPackage(libPackage);
 			Compiler.setupMainPackage(mainPackage, mainModuleName, buildDirectory, cacheDirectory);
-
 			Compiler.setTargetCompiler(cCompiler);
-			timePass("Pre-resolve injection", Compiler.injectPreResolve);
-			timePass("Structure resolution", Compiler.resolveStructure);
 
-			timePass("Post-resolve injection", Compiler.injectPostResolve);
-			timePass("All-setup injection", Compiler.injectAllSetup);
-
-			timePass("Statement resolution", Compiler.resolveStatements);
+			timeParse();
 
 			Compiler.build(mainModuleLang, cStandard, buildMode, writeFiles, buildFiles, useParallel, allocator, cCompiler, rebuild);
+
+			timeStop(timer);
 
 			if (runProgram || testProgram)
 			{
@@ -266,10 +269,40 @@ static class Program
 		}
 	}
 
+	static void timeStart(Stopwatch timer)
+	{
+		Console.WriteLine("------ ----- ------");
+		Console.WriteLine("PROJECT");
+		//timer.Restart();
+	}
+
+	static void timeStop(Stopwatch timer)
+	{
+		Console.WriteLine();
+		Console.WriteLine(FormattableString.Invariant($"Completed in {timer.Elapsed.TotalSeconds:F3}s"));
+		Console.WriteLine("------ ----- ------");
+	}
+
+	static void timeParse()
+	{
+		var timer = Stopwatch.StartNew();
+
+		timePass(" INJECT - Structure", Compiler.injectPreResolve);
+		timePass("RESOLVE - Structure", Compiler.resolveStructure);
+		timePass(" INJECT - Statements", Compiler.injectPostResolve);
+		timePass(" INJECT - all actions", Compiler.injectAllSetup);
+		timePass("RESOLVE - Statements", Compiler.resolveStatements);
+		
+		Console.WriteLine(FormattableString.Invariant($"RESOLVE - Total: {timer.Elapsed.TotalSeconds:F3}s"));
+	}
+
 	static void timePass(string name, Action pass)
 	{
 		var timer = Stopwatch.StartNew();
+		
 		pass();
-		Console.WriteLine(FormattableString.Invariant($"- {name} completed in {timer.Elapsed.TotalSeconds:F2}s"));
+		
+		//Console.WriteLine();
+		Console.WriteLine(FormattableString.Invariant($"{name}: {timer.Elapsed.TotalSeconds:F3}s"));
 	}
 }

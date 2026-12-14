@@ -111,12 +111,12 @@ public class Compiler
 		{
 			switch (stage)
 			{
-				case Stage.Load: return "LOAD";
-				case Stage.Parse: return "PARSE";
-				case Stage.Resolve: return "RESOLVE";
-				case Stage.Build: return "BUILD";
-				case Stage.Link: return "LINK";
-				case Stage.Run: return "RUN";
+				case Stage.Load: return "[LOAD]";
+				case Stage.Parse: return "[PARSE]";
+				case Stage.Resolve: return "[RESOLVE]";
+				case Stage.Build: return "[BUILD]";
+				case Stage.Link: return "[LINK]";
+				case Stage.Run: return "[RUN]";
 				default: return stage.ToString();
 			}
 		}
@@ -190,39 +190,8 @@ public class Compiler
 
 	public static Package addPackage(string path, bool isRelative = false)
 	{
-		//try
-		//{
-
-		Console.WriteLine();
-		Console.WriteLine("...PACKAGE...");
+		Console.Write("- Package: ");
 		Console.WriteLine(path);
-
-		//bool isPathDirectory;
-		//string pathDirectory;
-		//if (Directory.Exists(path))
-		//{
-		//	isPathDirectory = true;
-		//	pathDirectory = path;
-		//	Console.WriteLine("Path is a directory.");
-		//}
-		//else if (File.Exists(path))
-		//{
-		//	var directory = Path.GetDirectoryName(path);
-		//	if (directory == null)
-		//	{
-		//		Console.WriteLine("ERROR - Invalid path directory.");
-		//		return;
-		//	}
-
-		//	isPathDirectory = false;
-		//	pathDirectory = directory;
-		//	Console.WriteLine("Path is a file.");
-		//}
-		//else
-		//{
-		//	Console.WriteLine($"ERROR - Path does not exist.");
-		//	return; // End compilation.
-		//}
 
 		if (isRelative)
 		{
@@ -237,7 +206,7 @@ public class Compiler
 		}
 
 		var pathDirectory = path; // HACK TODO: Remove once we know this is the right direction!
-		Console.WriteLine("----------");
+		//Console.WriteLine("----------");
 
 		var pathName = Path.GetFileNameWithoutExtension(path);
 		if (string.IsNullOrEmpty(pathName))
@@ -258,20 +227,10 @@ public class Compiler
 		{
 			var relativePath = Path.GetRelativePath(pathDirectory, packageFileNames[i]);
 			packageModuleNames[i] = Path.ChangeExtension(relativePath, null).Replace('.', Path.DirectorySeparatorChar); // Remove `.ez`	but keep full path.
-			Console.WriteLine($":: {packageModuleNames[i]}");
-			Console.WriteLine($".. {relativePath}");
-			Console.WriteLine("----------");
+			//Console.WriteLine($":: {packageModuleNames[i]}");
+			//Console.WriteLine($".. {relativePath}");
+			//Console.WriteLine("----------");
 		}
-
-		//if (isPathDirectory)
-		//{
-		//	package.setDefinition(new Scope());
-		//}
-		//else
-		//{
-		//	package.setDefinition(new SourceScope());
-		//	//loadModuleSourceFiles(module, path);
-		//}
 
 		for (int i = 0; i < packageFileNames.Length; i++)
 		{
@@ -281,13 +240,7 @@ public class Compiler
 
 		loadConfigFiles(package);
 		packages = packages.Add(package);
-
-		//}
-		//catch (Exception ex)
-		//{
-		//	throw new Error(ex.Message);
-		//}
-
+		
 		return package;
 	}
 
@@ -325,21 +278,6 @@ public class Compiler
 
 	private static void loadModuleSourceFile(Module module, string sourcePath)
 	{
-		//SourceScope moduleScope;
-		//if (module.definition == null)
-		//{
-		//	moduleScope = new SourceScope();
-		//	module.setDefinition(moduleScope);
-		//}
-		//else if (module.definition is SourceScope ms)
-		//{
-		//	moduleScope = ms;
-		//}
-		//else
-		//{
-		//	throw new Error("loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
-		//}
-
 		var moduleScope = module.definition as SourceScope;
 		if (moduleScope == null) throw new Error("loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
 
@@ -524,14 +462,14 @@ public class Compiler
 		stage = Stage.Parse;
 
 		Console.WriteLine();
-		Console.WriteLine("...PARSING...");
+		Console.WriteLine("PARSING");
 
 		foreach (var package in packages)
 		{
 			parseModulesRecursive(package, package);
 		}
 
-		//Console.WriteLine("---");
+		Console.WriteLine();
 	}
 
 	private static void parseModulesRecursive(Module module, Package package)
@@ -540,12 +478,10 @@ public class Compiler
 		if (module is Package)
 		{
 			Console.WriteLine();
-			Console.Write("Package: ");
-			Console.WriteLine(module.textPath());
 		}
 		else
 		{
-			Console.Write("  Module: ");
+			Console.Write("- ");
 			Console.WriteLine(module.textPath());
 		}
 
@@ -596,9 +532,6 @@ public class Compiler
 	{
 		stage = Stage.Inject;
 
-		Console.WriteLine();
-		Console.WriteLine("...INJECTING - All-Setup...");
-
 		AllAction.injectAllSetup();
 	}
 
@@ -610,16 +543,20 @@ public class Compiler
 	public static void injectPreResolve()
 	{
 		stage = Stage.Inject;
+
 		RamLayout.inject(ramModule!);
 
 		var module = ezModule!;
 		var moduleScope = (CodeScope)module.definition!;
 		ezVar_freeDepth = moduleScope.injectVarDefine(ezToken_freeDepth, ezToken_uintPtr, null, module, module, true);
 
-		Console.WriteLine();
-		Console.WriteLine("...INJECTING - Pre-Resolve...");
 		foreach (var package in packages)
-			if (package.definition is CodeScope scope) ImplBlock.attachAll(scope);
+		{
+			if (package.definition is CodeScope scope)
+			{
+				ImplBlock.attachAll(scope);
+			}
+		}
 
 		foreach (var package in packages)
 		{
@@ -636,9 +573,6 @@ public class Compiler
 	{
 		stage = Stage.Inject;
 
-		Console.WriteLine();
-		Console.WriteLine("...INJECTING - Post-Resolve...");
-
 		foreach (var package in packages)
 		{
 			if (package.definition is not CodeScope packageScope)
@@ -653,9 +587,6 @@ public class Compiler
 	public static void resolveStructure()
 	{
 		stage = Stage.Resolve;
-
-		Console.WriteLine();
-		Console.WriteLine("...RESOLVING - Structure...");
 
 		foreach (var package in packages)
 		{
@@ -672,8 +603,6 @@ public class Compiler
 	{
 		stage = Stage.Resolve;
 
-		Console.WriteLine();
-		Console.WriteLine("...RESOLVING - Statements...");
 		FreeScope.resolvedScopes.Clear();
 		TakeAction.beginFunctionFlow();
 
@@ -688,19 +617,33 @@ public class Compiler
 		}
 
 		validateSpecializations();
+		
 		if (mainModule != null)
 		{
 			foreach (var plan in selectBuildModules(mainModule))
+			{
 				foreach (var module in plan.modules)
-					if (module.definition is CodeScope scope) prepareExitRoots(module, scope);
-			foreach (var package in packages) resolveExitFinalizers(package);
+				{
+					if (module.definition is CodeScope scope)
+					{
+						prepareExitRoots(module, scope);
+					}
+				}
+			}
+
+			foreach (var package in packages)
+			{
+				resolveExitFinalizers(package);
+			}
 
 			foreach (var plan in selectBuildModules(mainModule))
 			{
 				foreach (var module in plan.modules) module.addSpecializedMemberTypes();
 			}
 		}
+		
 		validateSpecializations();
+		
 		TakeAction.finishFunctionFlow();
 		FreeScopeAnalysis.resolve();
 	}
@@ -839,12 +782,12 @@ public class Compiler
 		if (!writeFiles && !buildFiles)
 		{
 			Console.WriteLine();
-			Console.WriteLine("... BUILDING Skipped ...");
+			Console.WriteLine("BUILD - SKIPPED");
 			return;
 		}
 
 		Console.WriteLine();
-		Console.WriteLine($"... BUILDING - {language} ...");
+		Console.WriteLine($"BUILD - {language}");
 		var timer = Stopwatch.StartNew();
 
 		var buildPlans = selectBuildModules(mainModule);
@@ -860,7 +803,7 @@ public class Compiler
 		// Setup cache directory path for language.
 		var cachePath = setupLanguageCachePath(language); // TODO: Handle per-module in the future.
 		var buildPlan = language == Language.C && buildFiles ? new BuildPlan(cachePath, rebuild) : null;
-		reportBuildTime("Build planning and cache setup", timer);
+		reportBuildTime("BUILD - Cache and Plan", timer);
 
 		// Setup multi-threading options.
 		var maxThreads = Environment.ProcessorCount;
@@ -870,10 +813,10 @@ public class Compiler
 		var buildModules = new List<Module>();
 		foreach (var plan in buildPlans)
 		{
-			Console.WriteLine();
-			Console.Write("--- Building: ");
+			//Console.WriteLine();
+			Console.Write("BUILD: ");
 			plan.package.nameToken.write();
-			//Console.WriteLine("' ---");
+			Console.WriteLine();
 
 			double sortSeconds = 0;
 			// Sort used types before emitting each module.
@@ -918,7 +861,7 @@ public class Compiler
 						writeModule(language, cachePath, module);
 					}
 				}
-				reportBuildTime($"Writing {language} output", timer);
+				reportBuildTime($"BUILD - {language}", timer);
 			}
 			buildModules.AddRange(plan.modules);
 		}
@@ -936,7 +879,7 @@ public class Compiler
 				Parallel.ForEach(buildPlan.modules, parallelOptions, module => Builder_C_CC.buildModuleLibrary(module, compiler));
 			else
 				foreach (var module in buildPlan.modules) Builder_C_CC.buildModuleLibrary(module, compiler);
-			reportBuildTime("Compiling output", timer);
+			reportBuildTime("BUILDING", timer);
 
 			try
 			{
@@ -947,13 +890,10 @@ public class Compiler
 				Console.WriteLine("--- Linking ---");
 				timer.Restart();
 				linkModules(language, cachePath, buildModules, cstd, mode, compiler, buildPlan);
-				reportBuildTime("Linking", timer);
+				reportBuildTime("LINK", timer);
 			}
 			finally { buildPlan.save(); }
 		}
-
-		Console.WriteLine();
-		Console.WriteLine("... BUILDING: Complete!");
 	}
 
 	private static void reportBuildTime(string step, Stopwatch timer)

@@ -289,7 +289,7 @@ public static class Builder_C_CC
 		{
 			if (module.cached)
 			{
-				lock (ConsoleLock) Console.WriteLine($"{compiler} - Build CACHED: {target}");
+				lock (ConsoleLock) Console.WriteLine($"  - {compiler} - Build CACHED: {target}");
 			}
 			else
 			{
