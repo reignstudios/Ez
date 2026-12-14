@@ -231,6 +231,12 @@ public class DotOperator : Operator
 
 public class BinaryOperator : Operator
 {
+	private static bool isCastAggregate(TypeDefine? type)
+	{
+		return type != null && !type.isNumeric && !type.hasAttribute<ExternAttribute>() &&
+			(type.isStruct() || type.isUnion());
+	}
+
 	public Node nodeA;
 	public Node nodeB;
 
@@ -273,6 +279,20 @@ public class BinaryOperator : Operator
 			var target = this.nodeB.getTypeDefine();
 			if (source != null && target != null && source != target && target.isSameOrDerivedFrom(source))
 				throw new Compiler.Error($"Inheritance downcasts are not supported: {this.token.toError()}");
+			var sourceType = this.nodeA.getTypeName();
+			var targetType = this.nodeB.getTypeName();
+			source = source?.getTypeDefine();
+			target = target?.getTypeDefine();
+			if (sourceType != null && targetType != null && !AsAttribute.allows(sourceType, targetType))
+			{
+				var sourcePointer = sourceType.getPointerDepth(DefineContext.Function, 0) > 0;
+				var targetPointer = targetType.getPointerDepth(DefineContext.Function, 0) > 0;
+				if ((!sourcePointer && isCastAggregate(source)) || (!targetPointer && isCastAggregate(target)))
+					throw new Compiler.Error($"Cannot use `as` with an aggregate value without a matching `@as` conversion: {this.token.toError()}");
+				if ((sourcePointer && !targetPointer && target?.hasAttribute<DecimalAttribute>() == true) ||
+					(targetPointer && !sourcePointer && source?.hasAttribute<DecimalAttribute>() == true))
+					throw new Compiler.Error($"Cannot cast directly between a pointer and a decimal value: {this.token.toError()}");
+			}
 			return;
 		}
 

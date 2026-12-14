@@ -171,7 +171,7 @@ A module can declare one program entry point with `init() { ... }`. It takes no 
 
 ### Casts
 
-- `expression as Type` explicitly converts a value to `Type`, including C pointer types. The C compiler diagnoses unsupported C conversions that Ez does not yet check.
+- `expression as Type` explicitly converts a value to `Type`, including C pointer types. Ez rejects direct casts between pointers and decimal values and casts involving native struct or union values without a matching `@as` conversion. Conversions involving opaque C types may still be diagnosed by the C compiler.
 - `@as(Target)` on a source type declares a one-way implicit conversion for initialization, assignment, return values, and by-value arguments. Repeat the attribute for multiple targets. A target may use the source type's generic parameters, as in `struct Direction<T> @as(Vector<T>)`.
 - For Ez aggregate values, `@as` reinterprets the representation and requires equal size and alignment. The declaration is responsible for matching field representations.
 - A `memory` type cannot declare a base or be used as a base. Its implicit `Memory` header is the sole exception.
