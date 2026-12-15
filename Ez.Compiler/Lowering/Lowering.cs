@@ -298,7 +298,7 @@ internal sealed class Lowering
 	private IrType receiverType(TypeDefine owner, TypeName? context)
 	{
 		var type = this.namedType(owner, context);
-		return owner.isPointerWhenPassed() ? IrType.pointer(type) : type;
+		return owner.isReceiverByReference() ? IrType.pointer(type) : type;
 	}
 
 	private IrType boolType()
@@ -1111,7 +1111,7 @@ internal sealed class Lowering
 		if (name.isMe)
 		{
 			if (this.meLocal == null || name.define != this.meOwner) throw unsupported("me");
-			return readBinding(this.meLocal, this.meOwner!.isPointerWhenPassed() && !this.meOwner.isPointerWhenMember());
+			return readBinding(this.meLocal, this.meOwner!.isReceiverByReference() && !this.meOwner.isPointerWhenMember());
 		}
 
 		var define = name.define;
@@ -1391,13 +1391,14 @@ internal sealed class Lowering
 	private IrValue? lowerInvoke(FuncDefine callee, Node? meNode, Node[]? argumentNodes, IrPlace? result, bool needValue, IrValue? basePart)
 	{
 		var context = meNode == null ? null : this.typeOf(meNode);
-		return this.lowerInvokeIn(callee, meNode, argumentNodes, result, needValue, basePart, context, null);
+		return this.lowerInvokeIn(callee, meNode, argumentNodes, result, needValue, basePart, context, null, true);
 	}
 
 	// Receiver, then arguments, left to right, each evaluated once. Returns the result when `needValue` is set.
 	// With `basePart` set, the call runs the callee's `__init` on that storage.
 	// `context` is the concrete type a generic owner is used as; `values` are the callee's specialization arguments.
-	private IrValue? lowerInvokeIn(FuncDefine callee, Node? meNode, Node[]? argumentNodes, IrPlace? result, bool needValue, IrValue? basePart, TypeName? context, Generic[]? values)
+	// `copyReceiver` gives an operator its own copy of a struct receiver: operators build their result in `me`.
+	private IrValue? lowerInvokeIn(FuncDefine callee, Node? meNode, Node[]? argumentNodes, IrPlace? result, bool needValue, IrValue? basePart, TypeName? context, Generic[]? values, bool copyReceiver = false)
 	{
 		var isInit = callee.keyToken.kind == Token.Kind.InitKeyword;
 		var isFini = callee.keyToken.kind == Token.Kind.FiniKeyword;
@@ -1442,7 +1443,9 @@ internal sealed class Lowering
 		if (hasReceiver)
 		{
 			nodes.Add(meNode!);
-			lowered.Add(this.coerce(this.lowerValue(meNode!), this.receiverType((TypeDefine)callee.ownDefine!, context)));
+			var receiver = this.lowerValue(meNode!);
+			if (copyReceiver && receiver.type.kind == IrTypeKind.Struct && owner!.isStruct()) receiver = this.spill(receiver);
+			lowered.Add(this.coerce(receiver, this.receiverType((TypeDefine)callee.ownDefine!, context)));
 		}
 
 		for (int i = 0; i < count; ++i)

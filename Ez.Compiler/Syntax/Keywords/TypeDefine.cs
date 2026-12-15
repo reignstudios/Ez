@@ -2014,4 +2014,12 @@ public class TypeDefine : KeyDefine
 	{
 		return this.isPointerWhenMember() || this.keyToken.kind is Token.Kind.PieceKeyword or Token.Kind.TupleKeyword;
 	}
+
+	// `me` is a reference to the receiver's storage. Enums and C-defined types are scalars and stay by value.
+	public bool isReceiverByReference()
+	{
+		if (this.isPointerWhenPassed()) return true;
+		if (this.hasAttribute<ExternAttribute>()) return false;
+		return this.isStruct() || this.isUnion();
+	}
 }

@@ -98,7 +98,7 @@ public partial class Builder_C
 					this.writeTypeStart(writer, funcOwnTypeDef);
 				}
 
-				if (funcOwnTypeDef.isPointerWhenPassed()) writer.Write('*');
+				if (funcOwnTypeDef.isReceiverByReference()) writer.Write('*');
 			}
 			else
 			{
