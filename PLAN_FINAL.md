@@ -1,0 +1,90 @@
+# Ez error handling: final plan (overview)
+
+Supersedes `PLAN_NEW.md` and `PLAN_CALLING.md` (removed; their content is folded in here). `PLAN.md` stays as the original design.
+
+Nothing in these files has been built or run. Compiler findings come from reading `Ez.Compiler`; ABI statements come from the published Windows x64, SysV AMD64 and ARM64 rules.
+
+| File | Covers |
+| --- | --- |
+| `PLAN_FINAL.md` | Direction, roadmap, decisions needed |
+| `PLAN_FINAL_1_IR.md` | Phase 1: the IR and the backend rewrite |
+| `PLAN_FINAL_2_CALLING.md` | Phase 2 and the failure ABI: receivers, destinations, the four failure forms, error transport |
+| `PLAN_FINAL_3_ERRORS.md` | Phases 3 to 5: `fail`, fallible `init`, `error` types, `fault`, operators, Rain |
+
+---
+
+## 1. Direction
+
+1. **Build an IR now.** The AST stays the resolved, editor-facing project model and is never mutated by lowering. A new lowering pass generates a small structured IR from it. Backends print the IR. This replaces the "rewrite the AST" idea from the previous draft.
+2. **Fix the total calling conventions on the way.** Struct `me` becomes a reference. `piece`, `tuple` and `aspect` values are constructed in place through a destination, so ownership moves pass pointers instead of copying stack storage.
+3. **Use `PLAN.md`'s four failure forms.** `[Direct]`, `[Result]`, `[OutParam]` and `[Sentinel]`, chosen per function by result category and a per-target ABI rule. The success value always travels the way it would in a total function.
+4. **Error handling lands after the IR**, in this order: `fail` and `!?`, fallible `init`, then `error` types with `fault` and `!!`.
+
+### Why the convention changed back
+
+The previous draft returned an `EzError*` from every fallible function and passed the result through a hidden destination. On the success path that is equal to `PLAN.md` for no-result and large-value functions, and worse for the two most common cases:
+
+| Result | `PLAN.md` | Previous draft |
+| --- | --- | --- |
+| None | status in return register | same cost |
+| Large inline value | destination + status | same cost |
+| Small value | value and status in the return register (where the ABI allows) | value stored to memory and reloaded |
+| Heap pointer or borrow | pointer in the return register | pointer stored to memory and reloaded |
+
+So the value transport is `PLAN.md`'s. The error itself only moves on the failure path, and it goes on `PLAN.md`'s pending list (`Ez__fault`), which costs nothing on the success path. Details in `PLAN_FINAL_2_CALLING.md`.
+
+---
+
+## 2. Roadmap
+
+Each phase ends with `Ez.Tests\Run-All.bat` passing and the Rain examples building.
+
+| Phase | Work | Detail |
+| --- | --- | --- |
+| 0 | Groundwork: verify and fix operator associativity and precedence; add tests that pin evaluation order and cleanup counts for current behaviour. | section 3 below |
+| 1 | IR, lowering pass, C printer. Existing C signatures unchanged. Old writer removed at the end. | `PLAN_FINAL_1_IR.md` |
+| 2 | Total conventions: struct `me` by reference, in-place construction, defined evaluation order. | `PLAN_FINAL_2_CALLING.md` |
+| 3 | `fatal`, `fail`, `!?`, effect analysis, failure forms, fallible `init` with field tracking. | `PLAN_FINAL_3_ERRORS.md` |
+| 4 | `error` category, `fault`, `!!`, propagation, entry-point reporting. | `PLAN_FINAL_3_ERRORS.md` |
+| 5 | `??`, condition normalization, Rain migration. `??` is independent and can move earlier. | `PLAN_FINAL_3_ERRORS.md` |
+| 6 | Measured tuning per target; shader backend on the same IR. | `PLAN_FINAL_2_CALLING.md`, section 7 |
+
+Phases 1 and 2 change no language semantics except struct `me`. Unblocking ECS `init` happens in phase 3.
+
+---
+
+## 3. Phase 0: groundwork
+
+- **Operator parsing.** `parseNode` loops while the next operator's precedence is `>=` the minimum, and `parseBinaryOperator` parses its right side with the same precedence. That reads as right-associative: `a - b - c` would parse as `a - (b - c)`. `+` and `-` also share a level with comparisons. The current C writer prints operands flat, so the C compiler re-parses the text and hides this for built-in operators. Overloaded operators emit nested calls and may already be wrong. Not yet confirmed with a test.
+  - Add tests: `a - b - c`, `a / b / c`, `a + 1 < b`, and a chain of overloaded struct operators.
+  - Fix the parser if they fail. The IR preserves tree shape, so this must be right before phase 1.
+- **Baseline tests.** Add tests for behaviour the IR must keep: evaluation order of call arguments with side effects, skipped right operands of `and`/`or`, and cleanup counts on `return` and `break` (counting `fini` calls).
+- **Regression signal.** Generated C will differ after phase 1, so the signal is the test suite, the Rain examples, and these new tests.
+
+---
+
+## 4. Decisions needed
+
+Recommendations first. Each links to the section with the reasoning.
+
+1. **Error transport: pending list (`Ez__fault`) plus a status in the return value.** Recommended. Alternative: low-bit tagged pointers for heap results (`PLAN_FINAL_2_CALLING.md`, section 6).
+2. **One fault in flight; `next` used as a stack.** A handler only sees the error raised by the call it guards. Cleanup code must be total, but may raise and handle its own faults internally (`PLAN_FINAL_2_CALLING.md`, section 5).
+3. **Struct `me` semantics.** Always a reference; assigning `me.x` in a method changes the caller's value. Calling a mutating method on a `const` binding or a temporary is an error. "Mutating" is inferred from the body (`PLAN_FINAL_2_CALLING.md`, section 2).
+4. **Default return of `piece` and `tuple`.** `PLAN.md` treats `func me.get() T` as a borrow for these types; `SPEC.md` lists only `object`, `entity` and `aspect` as borrowed by default. The spec needs one answer before phase 2.
+5. **`in` on `piece`.** The `piece` section of `SPEC.md` allows `in`/`out`; the parameter section lists only `object` and `tuple`. Same: settle before phase 2.
+6. **Operator precedence.** One left-associative level for `!?`, `??` and `!!`, so each handler covers everything on its left (`PLAN_FINAL_3_ERRORS.md`, section 2).
+7. **`fault "text"`.** Allow as shorthand for a built-in `Ez.Fault(message)` error, or require an error value. I lean towards allowing it.
+8. **Raw C resources under implicit propagation.** Hand-written frees (as in `Shader.init`) leak when a call in between faults. Recommended: wrap them in `memory`/`object` types with `fini` now; consider `defer` separately.
+9. **Generic functions.** One inferred effect per generic function (union over specializations) first; per-specialization later if it forces needless handlers.
+10. **Inferred effects and the build cache.** A body change in one module can change a C signature that other modules call. How `build.ini` invalidates dependents was not checked. Must be settled before phase 3.
+
+---
+
+## 5. Deferred
+
+- Explicit `out t T` parameters. Phase 2's destination machinery is what they would use.
+- Re-raising a caught error; `!!` handlers that produce a value.
+- Source file and line in errors.
+- Effect declarations for traits, function values and `@extern`. Until then, effectful functions cannot be used through them.
+- Chaining errors ("caused by") through `next`.
+- Thread-local `Ez__fault` (a plain global until threading exists).
