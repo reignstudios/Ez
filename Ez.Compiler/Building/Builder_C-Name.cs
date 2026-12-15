@@ -44,12 +44,7 @@ public partial class Builder_C
 
 		if (name.isMe)
 		{
-			if (this.iteratorExpansion is { } expansion && name.define == expansion.function.ownDefine)
-			{
-				writer.Write($"ez_iter_{expansion.id}_me");
-				return;
-			}
-			writer.Write(this.inlineInitializer ? "(*me)" : "me");
+			writer.Write("me");
 			return;
 		}
 
@@ -86,7 +81,6 @@ public partial class Builder_C
 		}
 		else if (name.define is ParamDefine nameParamDefine)
 		{
-			this.writeIteratorPrefix(writer, nameParamDefine);
 			writer.Write('_');
 			this.writeToken(writer, name.define.nameToken);
 		}
@@ -117,11 +111,6 @@ public partial class Builder_C
 
 	private void writeLocalName(StreamWriter writer, VarDefine local)
 	{
-		this.writeIteratorPrefix(writer, local);
-
-		// An exit can clean up both a local and an outer binding it shadows.
-		//if (local.hasScopeExitCleanup) writer.Write($"ez_local_{local.nameToken.last}_");
-		//else writer.Write('_');
 		writer.Write('_');
 
 		this.writeToken(writer, local.nameToken);

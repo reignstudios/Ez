@@ -5,10 +5,6 @@ using System.Linq;
 
 public partial class Builder_C
 {
-	private bool inlineInitializer;
-
-	// ---
-
 	public override void writeFuncDefine(StreamWriter writer, FuncDefine funcDef, int tabCount)
 	{
 		if (funcDef.parameters?.Any(parameter => parameter.isSpecializationParameter) != true)

@@ -4,60 +4,49 @@ using System.IO;
 
 public partial class Builder_C
 {
+	// Function bodies are written through the IR (see `Lowering`), so statements never reach this writer.
+	private static Compiler.Error statementOutsideBody(string kind)
+	{
+		return new Compiler.Error($"Statement '{kind}' reached the C writer outside a lowered function body.");
+	}
+
 	public override void writeIfAction(StreamWriter writer, IfAction ifAction, int tabCount)
 	{
-		writer.Write("if ");
-
-		if (ifAction.condition != null)
-		{
-			writer.Write('(');
-			this.writeNode(writer, ifAction.condition, DefineContext.Function);
-			writer.Write(')');
-		}
-
-		this.writeScope(writer, ifAction.definition, DefineContext.Function, tabCount);
+		throw statementOutsideBody("if");
 	}
 
 	public override void writeElseAction(StreamWriter writer, ElseAction elseAction, int tabCount)
 	{
-		writer.Write("else ");
-
-		if (elseAction.condition != null)
-		{
-			writer.Write("if (");
-			this.writeNode(writer, elseAction.condition, DefineContext.Function);
-			writer.Write(')');
-		}
-
-		this.writeScope(writer, elseAction.definition, DefineContext.Function, tabCount);
+		throw statementOutsideBody("else");
 	}
 
 	public override void writeForAction(StreamWriter writer, ForAction forAction, int tabCount)
 	{
-		if (forAction.iteratorCall != null)
-		{
-			this.writeIteratorLoop(writer, forAction, tabCount);
-			return;
-		}
-
-		writer.Write("while (");
-		if (forAction.condition == null) { writer.Write('1'); }
-		else { this.writeNode(writer, forAction.condition, DefineContext.Function); }
-		writer.Write(')');
-
-		this.writeScope(writer, forAction.definition, DefineContext.Function, tabCount);
+		throw statementOutsideBody("for");
 	}
 
 	public override void writeAllAction(StreamWriter writer, AllAction allAction, int tabCount)
 	{
-		this.writeComment(writer, "all", 0);
-		//writer.Write("while (0)"); // TODO
+		throw statementOutsideBody("all");
+	}
 
-		//foreach (var param in allAction.parameters)
-		//{
-		//	this.writeParameter(writer, param);
-		//}
+	public override void writeBreakAction(StreamWriter writer, BreakAction breakAction, int tabCount)
+	{
+		throw statementOutsideBody("break");
+	}
 
-		this.writeScope(writer, allAction.definition, DefineContext.Function, tabCount);
+	public override void writeReturnAction(StreamWriter writer, ReturnAction returnAction, int tabCount)
+	{
+		throw statementOutsideBody("return");
+	}
+
+	public override void writeFreeAction(StreamWriter writer, FreeAction freeAction, int tabCount)
+	{
+		throw statementOutsideBody("free");
+	}
+
+	public override void writeFreeScope(StreamWriter writer, FreeScope scope, int tabCount)
+	{
+		throw statementOutsideBody("free scope");
 	}
 }

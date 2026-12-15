@@ -55,20 +55,8 @@ public partial class Builder_C
 			//if (scope.nodes.Count <= 0) writer.Write(" {}");
 
 			writer.Write(" {");
-			if (scope.owner is FreeScope)
-			{
-				writer.WriteLine();
-				writeTabs(writer, tabCount + 1);
-				writer.Write("++");
-				this.writePath(writer, Compiler.ezVar_freeDepth!);
-				writer.Write(';');
-			}
 
 			this.writeScopeNodes(writer, scope, context, tabCount);
-
-			if (scope is CodeScope codeScope)
-				this.writeScopeExitFrees(writer, codeScope.scopeExitFrees, tabCount + 1);
-			if (scope.owner is FreeScope freeScope) this.writeFreeScopeExit(writer, freeScope, tabCount + 1);
 
 			writer.WriteLine();
 			writeTabs(writer, tabCount);
