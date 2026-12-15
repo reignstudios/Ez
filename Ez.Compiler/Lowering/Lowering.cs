@@ -6,7 +6,7 @@ using System.Collections.Generic;
 internal interface IrNames
 {
 	string functionSymbol(FuncDefine function);
-	string globalSymbol(VarDefine variable);
+	string pathSymbol(NamedDefine define);
 }
 
 // Migration scaffolding: raised when a function uses something the lowering pass does not cover yet.
@@ -14,16 +14,26 @@ internal interface IrNames
 internal sealed class IrUnsupported(string reason) : System.Exception(reason) { }
 
 // Turns one resolved function into IR. It never modifies the AST.
+//
+// Every Ez expression lowers to an IrValue of its "member" type: the type it has as a field.
+// A borrow (`ref`, or a `piece`/`tuple` parameter) is held as a pointer and read through `target`,
+// so `coerce` is the only place that adds or removes an address.
 internal sealed class Lowering
 {
+	private const string baseField = "base";
+
 	private readonly IrNames names;
-	private readonly Dictionary<TypeDefine, IrType> types = new();
+	private readonly Dictionary<TypeDefine, IrType> namedTypes = new();
+	private readonly Dictionary<string, TypeDefine> namedDefines = new();
 
 	private IrFunction function = null!;
 	private List<IrStatement> statements = null!;
 	private readonly Dictionary<NamedDefine, IrLocal> locals = new();
 	private readonly HashSet<string> usedNames = new();
+	private readonly HashSet<string> addressed = new(); // Locals whose address escapes; a call may change them.
 	private readonly List<int> loops = new();
+	private IrLocal? meLocal;
+	private TypeDefine? meOwner;
 
 	internal string? fallbackReason;
 
@@ -37,7 +47,11 @@ internal sealed class Lowering
 		this.fallbackReason = null;
 		try
 		{
-			return this.lowerFunction(funcDef);
+			this.addressed.Clear();
+			var lowered = this.lowerFunction(funcDef);
+			// Which locals have their address taken is only known afterwards, and it decides which reads need a temporary.
+			if (this.addressed.Count != 0) lowered = this.lowerFunction(funcDef);
+			return lowered;
 		}
 		catch (IrUnsupported unsupported)
 		{
@@ -57,35 +71,36 @@ internal sealed class Lowering
 	{
 		var isModuleInit = funcDef.keyToken.kind == Token.Kind.InitKeyword && funcDef.ownDefine is Module;
 		if (funcDef.keyToken.kind != Token.Kind.FuncKeyword && !isModuleInit) throw unsupported("function kind");
-		if (funcDef.meToken != null) throw unsupported("receiver");
 		if (funcDef.isAlias) throw unsupported("alias");
 		if (funcDef.hasAttribute<ExternAttribute>()) throw unsupported("extern");
 		if (funcDef.ownDefine is TypeDefine owner && owner.isGeneric()) throw unsupported("generic owner");
 		if (funcDef.definition is not CodeScope body) throw unsupported("no body");
 
-		var returnType = IrType.voidType;
-		if (funcDef.returnDefine != null)
-		{
-			if (funcDef.returnDefine.hasKeyToken() || funcDef.returnDefine.isIndirectRef()) throw unsupported("return mode");
-			returnType = this.lowerType(funcDef.getTypeName());
-		}
-
-		this.function = new IrFunction(this.names.functionSymbol(funcDef), returnType);
+		this.function = new IrFunction(this.names.functionSymbol(funcDef), this.returnType(funcDef));
 		this.function.isLocal = !funcDef.isUsedByOtherModules;
 		this.function.token = funcDef.nameToken;
 		this.statements = this.function.body;
 		this.locals.Clear();
 		this.usedNames.Clear();
 		this.loops.Clear();
+		this.meLocal = null;
+		this.meOwner = null;
+
+		if (funcDef.meToken != null)
+		{
+			if (funcDef.ownDefine is not TypeDefine receiver) throw unsupported("receiver owner");
+			this.meOwner = receiver;
+			this.usedNames.Add("me");
+			this.meLocal = this.function.addParameter("me", this.receiverType(receiver));
+		}
 
 		if (funcDef.parameters != null)
 		{
 			foreach (var parameter in funcDef.parameters)
 			{
-				this.checkValueParameter(parameter, parameter.getTypeName());
 				var name = "_" + parameter.nameToken.toText();
 				this.usedNames.Add(name);
-				this.locals[parameter] = this.function.addParameter(name, this.lowerType(parameter.getTypeName()));
+				this.locals[parameter] = this.function.addParameter(name, this.parameterType(parameter));
 			}
 		}
 
@@ -93,34 +108,96 @@ internal sealed class Lowering
 		return this.function;
 	}
 
-	private void checkValueParameter(ParamDefine parameter, TypeName? type)
+	// --- Types
+
+	private IrType returnType(FuncDefine funcDef)
 	{
-		if (parameter.isSpecializationParameter) throw unsupported("specialization parameter");
-		if (parameter.hasKeyToken() && !parameter.isVar()) throw unsupported("parameter mode");
-		if (parameter.isIndirectRef(type)) throw unsupported("reference parameter");
+		var typeName = funcDef.getTypeName();
+		if (typeName == null || funcDef.returnDefine == null) return IrType.voidType;
+		var type = this.lowerType(typeName);
+		return funcDef.returnDefine.isIndirectRef(typeName) ? IrType.pointer(type) : type;
 	}
 
-	// ---
+	private IrType parameterType(ParamDefine parameter)
+	{
+		if (parameter.isSpecializationParameter) throw unsupported("specialization parameter");
+		var typeName = parameter.getTypeName();
+		var type = this.lowerType(typeName);
+		return parameter.isIndirectRef(typeName) ? IrType.pointer(type) : type;
+	}
 
-	// Step 1b covers undecorated numeric types only.
+	private IrType receiverType(TypeDefine owner)
+	{
+		var type = this.namedType(owner);
+		return owner.isPointerWhenPassed() ? IrType.pointer(type) : type;
+	}
+
+	private IrType boolType()
+	{
+		return this.lowerType(Compiler.ezType_Bool?.getTypeName());
+	}
+
+	// The type a value of `typeName` has when stored in a field.
 	private IrType lowerType(TypeName? typeName)
 	{
 		if (typeName == null) throw unsupported("untyped");
-		if (typeName.hasDecorations()) throw unsupported("decorated type");
+		if (typeName.genericArgs != null) throw unsupported("generic type");
 
 		var typeDefine = typeName.getTypeDefine()?.getTypeDefine();
 		if (typeDefine == null || typeDefine is GenericDefine) throw unsupported("unresolved type");
-		if (this.types.TryGetValue(typeDefine, out var known)) return known;
 
+		var type = this.namedType(typeDefine);
+		var pointerCount = typeName.pointerTokens == null ? 0 : typeName.pointerTokens.Length;
+
+		if (typeName.isWeak())
+		{
+			type = IrType.weak(type);
+		}
+		else
+		{
+			if (typeDefine.isPointerWhenMember()) ++pointerCount;
+			// `const` is enforced by the front end. C only needs it on what a pointer refers to.
+			if (typeName.isConst() && pointerCount != 0)
+			{
+				type = new IrType { kind = type.kind, name = type.name, numeric = type.numeric, size = type.size, isConst = true };
+			}
+		}
+
+		for (int i = 0; i < pointerCount; ++i) type = IrType.pointer(type);
+		return type;
+	}
+
+	private IrType namedType(TypeDefine typeDefine)
+	{
+		typeDefine = typeDefine.getTypeDefine() ?? typeDefine;
+		if (typeDefine is GenericDefine || typeDefine.isGeneric()) throw unsupported("generic type");
+		if (this.namedTypes.TryGetValue(typeDefine, out var known)) return known;
+
+		IrType type;
 		var externAttr = typeDefine.getAttribute<ExternAttribute>();
-		if (!typeDefine.isNumeric || externAttr == null) throw unsupported("non-numeric type");
+		if (externAttr != null)
+		{
+			var numeric = IrNumeric.None;
+			var size = 0;
+			if (typeDefine.isNumeric)
+			{
+				var integer = typeDefine.getAttribute<IntegerAttribute>();
+				numeric = IrNumeric.Decimal;
+				if (integer != null) numeric = integer.signed ? IrNumeric.Signed : IrNumeric.Unsigned;
+				size = MemoryLayout.resolve(typeDefine.name).size;
+			}
+			type = IrType.primitive(externName(externAttr), numeric, size);
+		}
+		else
+		{
+			var kind = IrTypeKind.Struct;
+			if (typeDefine.isEnum()) kind = IrTypeKind.Enum;
+			else if (typeDefine.isUnion()) kind = IrTypeKind.Union;
+			type = IrType.named(kind, this.names.pathSymbol(typeDefine));
+			this.namedDefines[type.name!] = typeDefine;
+		}
 
-		var numeric = IrNumeric.Decimal;
-		var integer = typeDefine.getAttribute<IntegerAttribute>();
-		if (integer != null) numeric = integer.signed ? IrNumeric.Signed : IrNumeric.Unsigned;
-
-		var type = IrType.primitive(externName(externAttr), numeric, MemoryLayout.resolve(typeName).size);
-		this.types[typeDefine] = type;
+		this.namedTypes[typeDefine] = type;
 		return type;
 	}
 
@@ -129,11 +206,45 @@ internal sealed class Lowering
 		return externAttr.nameLiteral.token.toText().Trim('"');
 	}
 
-	// ---
+	// Number of `base` steps from a struct type to one of its ancestors, or -1.
+	private int baseDepth(IrType from, IrType to)
+	{
+		if (from.kind != IrTypeKind.Struct || to.kind != IrTypeKind.Struct) return -1;
+		if (!this.namedDefines.TryGetValue(from.name!, out var fromDefine)) return -1;
+		if (!this.namedDefines.TryGetValue(to.name!, out var toDefine)) return -1;
+		return fromDefine.getBaseDepth(toDefine);
+	}
+
+	private IrPlace basePlace(IrPlace place, int depth)
+	{
+		var define = this.namedDefines[place.type.name!];
+		for (int i = 0; i < depth; ++i)
+		{
+			define = define.getBaseDefine()!;
+			place = IrPlace.ofField(place, baseField, this.namedType(define));
+		}
+		return place;
+	}
+
+	// --- Statements
+
+	private static bool needsCleanup(VarDefine[]? frees)
+	{
+		if (frees == null) return false;
+		foreach (var local in frees)
+		{
+			var typeDefine = local.getTypeName()?.getTypeDefine();
+			var actual = typeDefine?.getTypeDefine() ?? typeDefine;
+			if (actual == null) return true;
+			if (!actual.isOwningModifierAllowed() || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) continue;
+			return true;
+		}
+		return false;
+	}
 
 	private void lowerScope(CodeScope scope)
 	{
-		if (scope.scopeExitFrees != null && scope.scopeExitFrees.Length > 0) throw unsupported("scope cleanup");
+		if (needsCleanup(scope.scopeExitFrees)) throw unsupported("scope cleanup");
 
 		for (int i = 0; i < scope.nodes.Length; ++i)
 		{
@@ -203,36 +314,53 @@ internal sealed class Lowering
 		else if (node is BreakAction breakAction) this.lowerBreak(breakAction);
 		else if (node is ReturnAction returnAction) this.lowerReturn(returnAction);
 		else if (node is BinaryOperator binary) this.lowerAssignment(binary);
-		else if (node is Call call) this.lowerCall(call, null, false);
-		else if (node is DotOperator { nodeB: Call memberCall } dot && dot.nodeA.isTypeName()) this.lowerCall(memberCall, null, false);
+		else if (findCall(node) is Call call) this.lowerCall(call, null, false);
 		else throw unsupported("statement " + node.GetType().Name);
+	}
+
+	// The call an expression consists of, when it is nothing but a call.
+	private static Call? findCall(Node node)
+	{
+		node = TakeAction.unwrapParentheses(node);
+		if (node is Call call) return call;
+		if (node is Name { implicitInitializer: not null } name) return name.implicitInitializer;
+		if (node is DotOperator dot)
+		{
+			if (dot.implicitInitializer != null) return dot.implicitInitializer;
+			if (dot.nodeA.isTypeName() && dot.memoryLayoutType == null) return findCall(dot.nodeB);
+		}
+		return null;
 	}
 
 	private void lowerLocal(VarDefine varDef)
 	{
 		if (varDef.isDef()) return; // Constants are substituted where they are used.
-		if (!varDef.isVar() || varDef.meToken != null || varDef.isIteratorBinding || varDef.flexibleArrayToken != null || varDef.isIndirectRef())
-			throw unsupported("local binding");
+		if (varDef.meToken != null || varDef.isIteratorBinding || varDef.flexibleArrayToken != null) throw unsupported("local binding");
 
-		var type = this.lowerType(varDef.getTypeName());
+		var typeName = varDef.getTypeName();
+		var type = this.lowerType(typeName);
+		if (varDef.isIndirectRef()) type = IrType.pointer(type);
+
 		var name = "_" + varDef.nameToken.toText();
 		var unique = name;
 		for (int n = 1; !this.usedNames.Add(unique); ++n) unique = name + "_" + n; // An inner local may shadow an outer one.
 		var local = this.function.addLocal(unique, type);
 
 		// The initializer is lowered before the name is visible, so it can still read a shadowed outer binding.
-		if (varDef.assignment != null) this.lowerStore(IrPlace.ofLocal(local), varDef.assignment.node);
+		// A borrow is bound here: the store goes to the pointer itself.
+		if (varDef.assignment != null) this.lowerStore(IrPlace.ofLocal(local), varDef.assignment.node, varDef.isIndirectRef() ? null : typeName);
 		this.locals[varDef] = local;
 	}
 
-	private void lowerStore(IrPlace place, Node source)
+	private void lowerStore(IrPlace place, Node source, TypeName? targetTypeName)
 	{
-		if (TakeAction.unwrapParentheses(source) is Call call)
+		var call = findCall(source);
+		if (call != null && !AsAttribute.allows(source.getTypeName(), targetTypeName))
 		{
 			this.lowerCall(call, place, true);
 			return;
 		}
-		this.statements.Add(IrStatement.assign(place, this.convert(this.lowerValue(source), place.type)));
+		this.statements.Add(IrStatement.assign(place, this.lowerCoerced(source, targetTypeName, place.type)));
 	}
 
 	private void lowerLoop(ForAction forAction)
@@ -248,7 +376,7 @@ internal sealed class Lowering
 		if (forAction.condition != null)
 		{
 			var condition = this.lowerValue(forAction.condition);
-			body.Add(IrStatement.branch(IrValue.unary(IrUnaryOp.Not, condition, condition.type), new List<IrStatement> { IrStatement.leave(label) }, null));
+			body.Add(IrStatement.branch(IrValue.unary(IrUnaryOp.Not, condition, this.boolType()), new List<IrStatement> { IrStatement.leave(label) }, null));
 		}
 		this.lowerScope(forAction.definition);
 
@@ -260,8 +388,7 @@ internal sealed class Lowering
 	private void lowerBreak(BreakAction breakAction)
 	{
 		if (breakAction.iteratorTarget != null) throw unsupported("iterator break");
-		if ((breakAction.scopeExitFrees != null && breakAction.scopeExitFrees.Length > 0) || breakAction.freeScopeExits.Count > 0)
-			throw unsupported("break cleanup");
+		if (needsCleanup(breakAction.scopeExitFrees) || breakAction.freeScopeExits.Count > 0) throw unsupported("break cleanup");
 		if (this.loops.Count == 0) throw unsupported("break outside loop");
 		this.statements.Add(IrStatement.leave(this.loops[this.loops.Count - 1]));
 	}
@@ -269,8 +396,7 @@ internal sealed class Lowering
 	private void lowerReturn(ReturnAction returnAction)
 	{
 		if (returnAction.isYield) throw unsupported("yield");
-		if ((returnAction.scopeExitFrees != null && returnAction.scopeExitFrees.Length > 0) || returnAction.freeScopeExits.Count > 0)
-			throw unsupported("return cleanup");
+		if (needsCleanup(returnAction.scopeExitFrees) || returnAction.freeScopeExits.Count > 0) throw unsupported("return cleanup");
 
 		if (returnAction.result == null)
 		{
@@ -278,16 +404,18 @@ internal sealed class Lowering
 			return;
 		}
 		if (this.function.returnType.kind == IrTypeKind.Void) throw unsupported("value return in void function");
-		this.statements.Add(IrStatement.ret(this.convert(this.lowerValue(returnAction.result), this.function.returnType)));
+
+		var funcDef = returnAction.ownDefine as FuncDefine;
+		var typeName = funcDef?.getTypeName();
+		if (funcDef?.returnDefine == null || funcDef.returnDefine.isIndirectRef(typeName)) typeName = null;
+		this.statements.Add(IrStatement.ret(this.lowerCoerced(returnAction.result, typeName, this.function.returnType)));
 	}
 
 	private void lowerAssignment(BinaryOperator oper)
 	{
-		if (oper.funcDefine != null) throw unsupported("overloaded operator");
-
 		if (oper.token.kind == Token.Kind.EqualOperator)
 		{
-			this.lowerStore(this.lowerPlace(oper.nodeA), oper.nodeB);
+			this.lowerStore(this.lowerPlace(oper.nodeA), oper.nodeB, oper.nodeA.getTypeName());
 			return;
 		}
 
@@ -303,35 +431,27 @@ internal sealed class Lowering
 		}
 
 		var place = this.lowerPlace(oper.nodeA);
+		if (oper.funcDefine != null)
+		{
+			// `a += b` with an overloaded operator is `a = a + b`.
+			var sum = this.lowerInvoke(oper.funcDefine, oper.nodeA, new[] { oper.nodeB }, place, true)!;
+			if (sum.kind != IrValueKind.Read || sum.place != place) this.statements.Add(IrStatement.assign(place, this.coerce(sum, place.type)));
+			return;
+		}
+
 		var current = IrValue.read(place);
-		if (containsCall(oper.nodeB) && !isStable(current)) current = this.spill(current);
+		if (containsCall(oper.nodeB) && !this.isStable(current)) current = this.spill(current);
 		var operand = this.lowerValue(oper.nodeB);
 		this.statements.Add(IrStatement.assign(place, IrValue.binary(op, current, operand, place.type)));
 	}
 
-	// ---
+	// --- Expressions
 
 	private IrPlace lowerPlace(Node node)
 	{
-		node = TakeAction.unwrapParentheses(node);
-		if (node is DotOperator dot && dot.nodeA.isTypeName() && dot.implicitInitializer == null && dot.memoryLayoutType == null) node = dot.nodeB;
-		if (node is not Name name || name is TypeName) throw unsupported("place " + node.GetType().Name);
-		if (name.implicitInitializer != null || name.isMe || name.define == null) throw unsupported("place name");
-
-		if (name.define is ParamDefine || name.define is VarDefine { } local && local.isLocal())
-		{
-			if (!this.locals.TryGetValue(name.define, out var known)) throw unsupported("unknown local");
-			return IrPlace.ofLocal(known);
-		}
-
-		if (name.define is VarDefine variable && variable.isGlobal() && !variable.isDef())
-		{
-			var type = this.lowerType(name.getTypeName());
-			var externAttr = variable.getAttribute<ExternAttribute>();
-			return IrPlace.ofGlobal(externAttr != null ? externName(externAttr) : this.names.globalSymbol(variable), type);
-		}
-
-		throw unsupported("place define " + name.define.GetType().Name);
+		var value = this.lowerValue(node);
+		if (value.kind != IrValueKind.Read) throw unsupported("place " + node.GetType().Name);
+		return value.place!;
 	}
 
 	private IrValue lowerValue(Node node)
@@ -342,24 +462,28 @@ internal sealed class Lowering
 		if (node is Name name) return this.lowerName(name);
 		if (node is Call call) return this.lowerCall(call, null, true)!;
 		if (node is BinaryOperator binary) return this.lowerBinary(binary);
+		if (node is DotOperator dot) return this.lowerDot(dot);
 
 		if (node is UnaryOperator unary)
 		{
-			if (unary.funcDefine != null) throw unsupported("overloaded operator");
+			if (unary.funcDefine != null) return this.lowerInvoke(unary.funcDefine, unary.node, null, null, true)!;
 			var operand = this.lowerValue(unary.node);
 			switch (unary.token.kind)
 			{
 				case Token.Kind.MinusOperator: return IrValue.unary(IrUnaryOp.Negate, operand, operand.type);
-				case Token.Kind.ExclamationMark: return IrValue.unary(IrUnaryOp.Not, operand, operand.type);
+				case Token.Kind.ExclamationMark: return IrValue.unary(IrUnaryOp.Not, operand, this.boolType());
 				default: throw unsupported("unary operator");
 			}
 		}
 
-		if (node is DotOperator dot)
+		if (node is Bracket bracket && bracket.openToken.kind == Token.Kind.OpenBracket)
 		{
-			if (dot.implicitInitializer != null || dot.memoryLayoutType != null || !dot.nodeA.isTypeName()) throw unsupported("member access");
-			if (dot.nodeB is Call memberCall) return this.lowerCall(memberCall, null, true)!;
-			if (dot.nodeB is Name member && member is not TypeName) return this.lowerName(member);
+			if (bracket.arguments == null || bracket.arguments.Length != 1) throw unsupported("index arguments");
+			var pointer = this.lowerValue(bracket.node);
+			if (pointer.type.kind != IrTypeKind.Pointer) throw unsupported("index receiver");
+			if (containsCall(bracket.arguments[0]) && !this.isStable(pointer)) pointer = this.spill(pointer);
+			var index = this.lowerValue(bracket.arguments[0]);
+			return IrValue.read(IrPlace.ofElement(pointer, index, pointer.type.target!));
 		}
 
 		throw unsupported("value " + node.GetType().Name);
@@ -367,41 +491,120 @@ internal sealed class Lowering
 
 	private IrValue lowerLiteral(Literal literal)
 	{
+		if (literal.token.kind == Token.Kind.NoneLiteral) return IrValue.ofNil(IrType.voidType);
 		if (literal is IntegerLiteral integer) return IrValue.ofInteger(integer.value, this.lowerType(literal.getTypeName()));
 		if (literal is DecimalLiteral) return IrValue.ofDecimal(literal.token.toText(), this.lowerType(literal.getTypeName()));
 		if (literal is BooleanLiteral boolean) return IrValue.ofBool(boolean.value, this.lowerType(literal.getTypeName()));
-		if (literal.token.kind == Token.Kind.CharLiteral) return IrValue.ofText(literal.token.toText(), this.lowerType(literal.getTypeName()));
+		if (literal.token.kind is Token.Kind.CharLiteral or Token.Kind.TextLiteral)
+			return IrValue.ofText(literal.token.toText(), this.lowerType(literal.getTypeName()));
 		throw unsupported("literal " + literal.token.kind);
+	}
+
+	// Reads a local that may hold a borrow.
+	private static IrValue readBinding(IrLocal local, bool isBorrow)
+	{
+		var value = IrValue.read(IrPlace.ofLocal(local));
+		return isBorrow ? IrValue.read(IrPlace.ofTarget(value)) : value;
 	}
 
 	private IrValue lowerName(Name name)
 	{
-		if (name.implicitInitializer != null || name.isMe || name.define == null) throw unsupported("name");
+		if (name.implicitInitializer != null) return this.lowerCall(name.implicitInitializer, null, true)!;
 
-		if (name.define is VarDefine { } constant && constant.isDef())
+		if (name.isMe)
 		{
-			var type = this.lowerType(name.getTypeName());
-			var externAttr = constant.getAttribute<ExternAttribute>();
-			if (externAttr != null) return IrValue.ofSymbol(externName(externAttr), type);
-			if (constant.assignment == null) throw unsupported("constant without value");
-			return this.convert(this.lowerValue(constant.assignment.node), type);
+			if (this.meLocal == null || name.define != this.meOwner) throw unsupported("me");
+			return readBinding(this.meLocal, this.meOwner!.isPointerWhenPassed() && !this.meOwner.isPointerWhenMember());
 		}
 
-		return IrValue.read(this.lowerPlace(name));
+		var define = name.define;
+		if (define == null) throw unsupported("unresolved name");
+		var externAttr = define.getAttribute<ExternAttribute>();
+
+		if (define is ParamDefine parameter)
+		{
+			if (!this.locals.TryGetValue(parameter, out var known)) throw unsupported("unknown parameter");
+			return readBinding(known, parameter.isIndirectRef());
+		}
+
+		if (define is EnumValueDefine)
+		{
+			return IrValue.ofSymbol(externAttr != null ? externName(externAttr) : this.names.pathSymbol(define), this.lowerType(name.getTypeName()));
+		}
+
+		if (define is not VarDefine variable) throw unsupported("name " + define.GetType().Name);
+
+		if (variable.isDef())
+		{
+			var type = this.lowerType(name.getTypeName());
+			if (externAttr != null) return IrValue.ofSymbol(externName(externAttr), type);
+			if (variable.assignment == null) throw unsupported("constant without value");
+			return this.coerce(this.lowerValue(variable.assignment.node), type);
+		}
+
+		if (variable.isLocal())
+		{
+			if (!this.locals.TryGetValue(variable, out var known)) throw unsupported("unknown local");
+			return readBinding(known, variable.isIndirectRef());
+		}
+
+		if (!variable.isGlobal()) throw unsupported("bare member");
+		var symbol = externAttr != null ? externName(externAttr) : this.names.pathSymbol(variable);
+		return IrValue.read(IrPlace.ofGlobal(symbol, this.lowerType(name.getTypeName())));
+	}
+
+	private IrValue lowerDot(DotOperator dot)
+	{
+		if (dot.implicitInitializer != null) return this.lowerCall(dot.implicitInitializer, null, true)!;
+
+		if (dot.memoryLayoutType != null)
+		{
+			if (dot.memoryLayoutValue is not int layout) throw unsupported("generic layout query");
+			return IrValue.ofInteger(layout, this.lowerType(dot.getTypeName()));
+		}
+
+		if (dot.nodeA.isTypeName()) return this.lowerValue(dot.nodeB); // Module or type qualifier.
+
+		if (dot.nodeB is not Name member || member is TypeName) throw unsupported("member access");
+		if (member.define is not VarDefine field || !field.isMember() || field.ownDefine is not TypeDefine fieldOwner) throw unsupported("member kind");
+		if (field.flexibleArrayToken != null) throw unsupported("flexible array");
+
+		// The storage that holds the fields.
+		var owner = this.lowerValue(dot.nodeA);
+		if (owner.type.kind == IrTypeKind.Weak) owner = IrValue.unary(IrUnaryOp.WeakPointer, owner, IrType.pointer(owner.type.target!));
+		IrPlace place;
+		if (owner.type.kind == IrTypeKind.Pointer) place = IrPlace.ofTarget(owner);
+		else place = this.placeOf(owner);
+		if (place.type.kind != IrTypeKind.Struct && place.type.kind != IrTypeKind.Union) throw unsupported("member owner");
+
+		if (place.type.kind == IrTypeKind.Struct)
+		{
+			var depth = this.baseDepth(place.type, this.namedType(fieldOwner));
+			if (depth < 0) throw unsupported("member owner mismatch");
+			place = this.basePlace(place, depth);
+		}
+
+		var fieldTypeName = dot.getTypeName();
+		var fieldType = this.lowerType(fieldTypeName);
+		var externAttr = field.getAttribute<ExternAttribute>();
+		var symbol = externAttr != null ? externName(externAttr) : "_" + field.nameToken.toText();
+
+		if (field.isIndirectRef(fieldTypeName))
+		{
+			var borrow = IrPlace.ofField(place, symbol, IrType.pointer(fieldType));
+			return IrValue.read(IrPlace.ofTarget(IrValue.read(borrow)));
+		}
+		return IrValue.read(IrPlace.ofField(place, symbol, fieldType));
 	}
 
 	private IrValue lowerBinary(BinaryOperator oper)
 	{
-		if (oper.funcDefine != null) throw unsupported("overloaded operator");
+		if (oper.token.kind == Token.Kind.AsKeyword) return this.lowerCast(oper);
+		if (oper.funcDefine != null) return this.lowerInvoke(oper.funcDefine, oper.nodeA, new[] { oper.nodeB }, null, true)!;
 
 		IrBinaryOp op;
 		switch (oper.token.kind)
 		{
-			case Token.Kind.AsKeyword:
-				var source = this.lowerValue(oper.nodeA);
-				var target = this.lowerType(oper.nodeB.getTypeName());
-				return source.type == target ? source : IrValue.cast(source, target);
-
 			case Token.Kind.AndKeyword:
 			case Token.Kind.OrKeyword:
 				return this.lowerShortCircuit(oper);
@@ -423,9 +626,75 @@ internal sealed class Lowering
 		}
 
 		var a = this.lowerValue(oper.nodeA);
-		if (containsCall(oper.nodeB) && !isStable(a)) a = this.spill(a);
+		if (containsCall(oper.nodeB) && !this.isStable(a)) a = this.spill(a);
 		var b = this.lowerValue(oper.nodeB);
-		return IrValue.binary(op, a, b, this.lowerType(oper.getTypeName()));
+		var type = this.lowerType(oper.getTypeName());
+
+		if (op != IrBinaryOp.Equal && op != IrBinaryOp.NotEqual) return IrValue.binary(op, a, b, type);
+
+		var aNil = a.kind == IrValueKind.Nil;
+		var bNil = b.kind == IrValueKind.Nil;
+
+		if (a.type.kind == IrTypeKind.Weak || b.type.kind == IrTypeKind.Weak)
+		{
+			IrValue same;
+			if (aNil || bNil)
+			{
+				// A weak reference equals `nil` when it is no longer valid.
+				same = IrValue.unary(IrUnaryOp.Not, IrValue.unary(IrUnaryOp.WeakIsValid, aNil ? b : a, type), type);
+			}
+			else
+			{
+				var weak = a.type.kind == IrTypeKind.Weak ? a.type : b.type;
+				same = IrValue.binary(IrBinaryOp.WeakEqual, this.coerce(a, weak), this.coerce(b, weak), type);
+			}
+			return op == IrBinaryOp.Equal ? same : IrValue.unary(IrUnaryOp.Not, same, type);
+		}
+
+		if (aNil || bNil)
+		{
+			// Comparing an optional borrow with `nil` tests the borrow itself.
+			if (aNil) b = borrowOf(b);
+			else a = borrowOf(a);
+		}
+		else if (a.type.kind == IrTypeKind.Pointer && b.type.kind == IrTypeKind.Pointer)
+		{
+			var upcast = this.coerce(a, b.type);
+			if (upcast != a) a = upcast;
+			else b = this.coerce(b, a.type);
+		}
+		return IrValue.binary(op, a, b, type);
+	}
+
+	private static IrValue borrowOf(IrValue value)
+	{
+		if (value.type.kind == IrTypeKind.Pointer) return value;
+		if (value.kind == IrValueKind.Read && value.place!.kind == IrPlaceKind.Target) return value.place.value!;
+		return value;
+	}
+
+	private static bool isAggregateConversion(TypeName? source, TypeName target)
+	{
+		var sourceDefine = source?.getTypeDefine();
+		var targetDefine = target.getTypeDefine();
+		return AsAttribute.allows(source, target) && sourceDefine?.isStruct() == true && targetDefine?.isStruct() == true &&
+			!sourceDefine.hasAttribute<ExternAttribute>() && !targetDefine.hasAttribute<ExternAttribute>() && !target.hasPointerMarks();
+	}
+
+	private IrValue lowerCast(BinaryOperator oper)
+	{
+		var targetName = oper.nodeB.getTypeName();
+		if (targetName == null) throw unsupported("cast target");
+		if (isAggregateConversion(oper.nodeA.getTypeName(), targetName)) throw unsupported("aggregate conversion");
+		var targetDefine = targetName.getTypeDefine();
+		if (targetDefine != null && targetDefine.isPointerWhenPassed() != targetDefine.isPointerWhenMember() && !targetName.hasPointerMarks())
+			throw unsupported("cast to inline owner");
+
+		var target = this.lowerType(targetName);
+		var source = this.lowerValue(oper.nodeA);
+		if (target.kind == IrTypeKind.Pointer) source = borrowOf(source);
+		if (source.kind == IrValueKind.Nil) return IrValue.ofNil(target);
+		return IrType.same(source.type, target) ? source : IrValue.cast(source, target);
 	}
 
 	private IrValue lowerShortCircuit(BinaryOperator oper)
@@ -441,12 +710,13 @@ internal sealed class Lowering
 
 		// The right side needs statements, and they must only run when the left side does not decide.
 		var result = IrPlace.ofLocal(this.function.addTemporary(type));
-		this.statements.Add(IrStatement.assign(result, this.convert(a, type)));
+		this.statements.Add(IrStatement.assign(result, IrValue.binary(IrBinaryOp.NotEqual, a, IrValue.ofInteger(0, type), type)));
 
 		var outer = this.statements;
 		var body = new List<IrStatement>();
 		this.statements = body;
-		body.Add(IrStatement.assign(result, this.convert(this.lowerValue(oper.nodeB), type)));
+		var b = this.lowerValue(oper.nodeB);
+		body.Add(IrStatement.assign(result, IrValue.binary(IrBinaryOp.NotEqual, b, IrValue.ofInteger(0, type), type)));
 		this.statements = outer;
 
 		var test = IrValue.read(result);
@@ -455,50 +725,71 @@ internal sealed class Lowering
 		return IrValue.read(result);
 	}
 
-	// ---
+	// --- Calls
 
-	// Arguments are evaluated left to right, each once. Returns the result value when `needValue` is set.
 	private IrValue? lowerCall(Call call, IrPlace? result, bool needValue)
 	{
-		var callee = call.funcDefine;
-		if (callee == null) throw unsupported("unresolved call");
-		if (callee.keyToken.kind != Token.Kind.FuncKeyword) throw unsupported("call kind");
-		if (call.isIteratorCall || call.isImplicitInitializer || call.baseInitOwner != null || call.valueSpecialization != null)
-			throw unsupported("special call");
-		if (callee.meToken != null || call.node.findMeNode() != null) throw unsupported("method call");
+		if (call.funcDefine == null) throw unsupported("unresolved call");
+		if (call.isIteratorCall || call.baseInitOwner != null || call.valueSpecialization != null) throw unsupported("special call");
+		return this.lowerInvoke(call.funcDefine, call.node.findMeNode(), call.arguments, result, needValue);
+	}
+
+	// Receiver, then arguments, left to right, each evaluated once. Returns the result when `needValue` is set.
+	private IrValue? lowerInvoke(FuncDefine callee, Node? meNode, Node[]? argumentNodes, IrPlace? result, bool needValue)
+	{
+		var isInit = callee.keyToken.kind == Token.Kind.InitKeyword;
+		if (callee.keyToken.kind != Token.Kind.FuncKeyword && !(isInit && callee.ownDefine is TypeDefine)) throw unsupported("call kind");
 		if (callee.ownDefine is TypeDefine owner && owner.isGeneric()) throw unsupported("generic owner");
 
-		var returnType = IrType.voidType;
-		if (callee.returnDefine != null)
-		{
-			if (callee.returnDefine.hasKeyToken() || callee.returnDefine.isIndirectRef()) throw unsupported("return mode");
-			returnType = this.lowerType(callee.getTypeName());
-		}
+		var hasReceiver = callee.meToken != null && !isInit;
+		if (hasReceiver != (meNode != null)) throw unsupported("receiver mismatch");
+
+		var returnType = this.returnType(callee);
 		if (needValue && returnType.kind == IrTypeKind.Void) throw unsupported("void call as value");
 
-		var count = call.arguments == null ? 0 : call.arguments.Length;
+		var count = argumentNodes == null ? 0 : argumentNodes.Length;
 		if (count != (callee.parameters == null ? 0 : callee.parameters.Length)) throw unsupported("argument count");
 
-		var arguments = new IrValue[count];
+		var nodes = new List<Node>();
+		var values = new List<IrValue>();
+
+		if (hasReceiver)
+		{
+			nodes.Add(meNode!);
+			values.Add(this.coerce(this.lowerValue(meNode!), this.receiverType((TypeDefine)callee.ownDefine!)));
+		}
+
 		for (int i = 0; i < count; ++i)
 		{
 			var parameter = callee.parameters![i];
-			this.checkValueParameter(parameter, parameter.getTypeName());
-			var value = this.convert(this.lowerValue(call.arguments![i]), this.lowerType(parameter.getTypeName()));
+			var argument = argumentNodes![i];
+			var typeName = parameter.getTypeName();
+			nodes.Add(argument);
 
-			// A later argument's call must not change what this one already read.
-			if (!isStable(value))
+			if (!parameter.isSpecializationParameter && typeName != null && typeName.define == Compiler.cType_Void && !typeName.hasPointerMarks())
 			{
-				for (int later = i + 1; later < count; ++later)
-				{
-					if (!containsCall(call.arguments[later])) continue;
-					value = this.spill(value);
-					break;
-				}
+				// A bare C `Void` parameter stands for a macro argument and takes the expression as written.
+				if (argument.isTypeName()) throw unsupported("type argument");
+				values.Add(this.lowerValue(argument));
+				continue;
 			}
-			arguments[i] = value;
+
+			var type = this.parameterType(parameter);
+			values.Add(this.lowerCoerced(argument, parameter.isIndirectRef(typeName) ? null : typeName, type));
 		}
 
+		// A later argument's call must not change what an earlier one already read.
+		for (int i = 0; i < values.Count; ++i)
+		{
+			if (this.isStable(values[i])) continue;
+			for (int later = i + 1; later < nodes.Count; ++later)
+			{
+				if (!containsCall(nodes[later])) continue;
+				throw unsupported("argument order"); // Needs the spill placed before the later argument's statements.
+			}
+		}
+
+		var arguments = values.ToArray();
 		var symbol = this.names.functionSymbol(callee);
 		if (!needValue)
 		{
@@ -506,7 +797,8 @@ internal sealed class Lowering
 			return null;
 		}
 
-		if (result != null && result.type == returnType)
+		var isBorrow = callee.returnDefine != null && callee.returnDefine.isIndirectRef(callee.getTypeName());
+		if (result != null && IrType.same(result.type, returnType))
 		{
 			this.statements.Add(IrStatement.call(symbol, arguments, result));
 			return IrValue.read(result);
@@ -514,11 +806,27 @@ internal sealed class Lowering
 
 		var temporary = IrPlace.ofLocal(this.function.addTemporary(returnType));
 		this.statements.Add(IrStatement.call(symbol, arguments, temporary));
-		if (result != null) this.statements.Add(IrStatement.assign(result, this.convert(IrValue.read(temporary), result.type)));
-		return IrValue.read(temporary);
+		var value = IrValue.read(temporary);
+		if (isBorrow) value = IrValue.read(IrPlace.ofTarget(value));
+		if (result != null)
+		{
+			this.statements.Add(IrStatement.assign(result, this.coerce(value, result.type)));
+			return IrValue.read(result);
+		}
+		return value;
 	}
 
-	// ---
+	// --- Conversions
+
+	private IrValue lowerCoerced(Node source, TypeName? targetTypeName, IrType target)
+	{
+		if (targetTypeName != null && AsAttribute.allows(source.getTypeName(), targetTypeName))
+		{
+			if (isAggregateConversion(source.getTypeName(), targetTypeName)) throw unsupported("aggregate conversion");
+			return IrValue.cast(this.lowerValue(source), target);
+		}
+		return this.coerce(this.lowerValue(source), target);
+	}
 
 	private IrValue spill(IrValue value)
 	{
@@ -527,10 +835,68 @@ internal sealed class Lowering
 		return IrValue.read(temporary);
 	}
 
-	// The IR has no implicit conversions, so a change of numeric representation becomes a cast.
-	private IrValue convert(IrValue value, IrType target)
+	private IrPlace placeOf(IrValue value)
 	{
-		if (value.type == target) return value;
+		if (value.kind == IrValueKind.Read) return value.place!;
+		return this.spill(value).place!;
+	}
+
+	private IrValue addressOf(IrPlace place)
+	{
+		var root = place;
+		while (root.kind == IrPlaceKind.Field) root = root.parent!;
+		if (root.kind == IrPlaceKind.Local) this.addressed.Add(root.local!.name);
+		return IrValue.addressOf(place);
+	}
+
+	// The IR has no implicit conversions: addresses, upcasts, weak references and numeric changes are all explicit.
+	private IrValue coerce(IrValue value, IrType target)
+	{
+		if (value.kind == IrValueKind.Nil) return IrValue.ofNil(target);
+		if (IrType.same(value.type, target)) return value;
+
+		if (target.kind == IrTypeKind.Weak)
+		{
+			if (value.type.kind == IrTypeKind.Weak) return value;
+			return IrValue.unary(IrUnaryOp.WeakFrom, borrowOf(value), target);
+		}
+
+		if (value.type.kind == IrTypeKind.Weak)
+		{
+			value = IrValue.unary(IrUnaryOp.WeakPointer, value, IrType.pointer(value.type.target!));
+			if (IrType.same(value.type, target)) return value;
+		}
+
+		var from = value.type;
+		if (target.kind == IrTypeKind.Pointer)
+		{
+			var pointee = target.target!;
+			if (from.kind == IrTypeKind.Pointer)
+			{
+				var depth = this.baseDepth(from.target!, pointee);
+				if (depth > 0) return this.addressOf(this.basePlace(IrPlace.ofTarget(value), depth));
+				if (IrType.same(from.target!, target)) return IrValue.read(IrPlace.ofTarget(value));
+				return value; // C converts between pointer types, such as to and from `void*`.
+			}
+
+			if (IrType.same(from, pointee)) return this.addressOf(this.placeOf(value));
+			var up = this.baseDepth(from, pointee);
+			if (up > 0) return this.addressOf(this.basePlace(this.placeOf(value), up));
+			return value;
+		}
+
+		if (from.kind == IrTypeKind.Pointer)
+		{
+			if (IrType.same(from.target!, target)) return IrValue.read(IrPlace.ofTarget(value));
+			var depth = this.baseDepth(from.target!, target);
+			if (depth > 0) return IrValue.read(this.basePlace(IrPlace.ofTarget(value), depth));
+			return value;
+		}
+
+		var inline = this.baseDepth(from, target);
+		if (inline > 0) return IrValue.read(this.basePlace(this.placeOf(value), inline));
+
+		if (from.numeric == IrNumeric.None || target.numeric == IrNumeric.None) return value;
 
 		if (target.numeric == IrNumeric.Decimal)
 		{
@@ -543,12 +909,24 @@ internal sealed class Lowering
 			return IrValue.ofInteger(value.integer, target);
 		}
 
-		if (value.type.numeric == target.numeric && value.type.size == target.size) return value;
+		if (from.numeric == target.numeric && from.size == target.size) return value;
 		return IrValue.cast(value, target);
 	}
 
-	// True when no call can change the value. Locals qualify because step 1b never takes their address.
-	private static bool isStable(IrValue value)
+	// --- Stability
+
+	private bool isStablePlace(IrPlace place)
+	{
+		switch (place.kind)
+		{
+			case IrPlaceKind.Local: return !this.addressed.Contains(place.local!.name);
+			case IrPlaceKind.Field: return this.isStablePlace(place.parent!);
+			default: return false;
+		}
+	}
+
+	// True when no call can change the value.
+	private bool isStable(IrValue value)
 	{
 		switch (value.kind)
 		{
@@ -557,12 +935,14 @@ internal sealed class Lowering
 			case IrValueKind.Bool:
 			case IrValueKind.Nil:
 			case IrValueKind.Text:
+			case IrValueKind.Symbol:
 				return true;
-			case IrValueKind.Read: return value.place!.kind == IrPlaceKind.Local;
+			case IrValueKind.Read: return this.isStablePlace(value.place!);
+			case IrValueKind.AddressOf: return value.place!.kind != IrPlaceKind.Element && (value.place.kind != IrPlaceKind.Target || this.isStable(value.place.value!));
 			case IrValueKind.Unary:
 			case IrValueKind.Cast:
-				return isStable(value.a!);
-			case IrValueKind.Binary: return isStable(value.a!) && isStable(value.b!);
+				return this.isStable(value.a!);
+			case IrValueKind.Binary: return this.isStable(value.a!) && this.isStable(value.b!);
 			default: return false;
 		}
 	}

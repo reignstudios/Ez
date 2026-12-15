@@ -44,12 +44,12 @@ public partial class Builder_C : IrNames
 		return Encoding.UTF8.GetString(stream.ToArray());
 	}
 
-	string IrNames.globalSymbol(VarDefine variable)
+	string IrNames.pathSymbol(NamedDefine define)
 	{
 		using var stream = new MemoryStream();
 		using (var writer = new StreamWriter(stream, leaveOpen: true))
 		{
-			this.writePath(writer, variable);
+			this.writePath(writer, define);
 		}
 		return Encoding.UTF8.GetString(stream.ToArray());
 	}

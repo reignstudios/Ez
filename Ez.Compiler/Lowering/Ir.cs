@@ -57,6 +57,21 @@ internal sealed class IrType
 	{
 		return new IrType { kind = IrTypeKind.Weak, target = target };
 	}
+
+	// Structural equality. `const` is ignored: it does not change the representation.
+	internal static bool same(IrType a, IrType b)
+	{
+		if (a == b) return true;
+		if (a.kind != b.kind) return false;
+		switch (a.kind)
+		{
+			case IrTypeKind.Void: return true;
+			case IrTypeKind.Pointer:
+			case IrTypeKind.Weak:
+				return same(a.target!, b.target!);
+			default: return a.name == b.name;
+		}
+	}
 }
 
 // ---
