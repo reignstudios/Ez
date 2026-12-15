@@ -1,0 +1,65 @@
+var shared Pair
+
+struct Pair
+{
+	var me.a Int
+	var me.b Int
+
+	init(a Int, b Int)
+	{
+		me.a = a
+		me.b = b
+	}
+
+	# Reads the global while building.
+	init(offset Int)
+	{
+		me.a = shared.b + offset
+		me.b = shared.a + offset
+	}
+}
+
+struct Outer
+{
+	var me.p Pair
+	var me.q Pair
+
+	init(n Int)
+	{
+		me.p = Pair(n, n + 1)
+		me.q = Pair(me.p.b, me.p.a)
+		me.p = Pair(me.p.b, me.p.a)
+	}
+}
+
+func flipped() Pair
+{
+	return Pair(shared.b, shared.a)
+}
+
+init()
+{
+	# Rebuilding a live variable from its own fields reads the old value.
+	var x = Pair(3, 4)
+	x = Pair(x.b, x.a)
+	if x.a != 4 { C.Lib.exit(1) }
+	if x.b != 3 { C.Lib.exit(2) }
+
+	# A global rebuilt by a constructor that reads it.
+	shared = Pair(1, 2)
+	shared = Pair(10)
+	if shared.a != 12 { C.Lib.exit(3) }
+	if shared.b != 11 { C.Lib.exit(4) }
+
+	# And through a function that reads it.
+	shared = flipped()
+	if shared.a != 11 { C.Lib.exit(5) }
+	if shared.b != 12 { C.Lib.exit(6) }
+
+	# Fields built inside an `init`, including from each other.
+	var o = Outer(7)
+	if o.p.a != 8 { C.Lib.exit(7) }
+	if o.p.b != 7 { C.Lib.exit(8) }
+	if o.q.a != 8 { C.Lib.exit(9) }
+	if o.q.b != 7 { C.Lib.exit(10) }
+}

@@ -686,16 +686,17 @@ internal sealed class Lowering
 
 		// The initializer is lowered before the name is visible, so it can still read a shadowed outer binding.
 		// A borrow is bound here: the store goes to the pointer itself.
-		if (varDef.assignment != null) this.lowerStore(IrPlace.ofLocal(local), varDef.assignment.node, isBorrow ? null : typeName);
+		if (varDef.assignment != null) this.lowerStore(IrPlace.ofLocal(local), varDef.assignment.node, isBorrow ? null : typeName, !isBorrow);
 		this.locals[varDef] = local;
 	}
 
-	private void lowerStore(IrPlace place, Node source, TypeName? targetTypeName)
+	// `fresh` storage holds nothing yet and nothing else can reach it, so a constructor may build directly in it.
+	private void lowerStore(IrPlace place, Node source, TypeName? targetTypeName, bool fresh = false)
 	{
 		var call = findCall(source);
 		if (call != null && !AsAttribute.allows(this.typeOf(source), targetTypeName))
 		{
-			this.lowerCall(call, place, true);
+			this.lowerCall(call, place, true, fresh);
 			return;
 		}
 		this.statements.Add(IrStatement.assign(place, this.lowerCoerced(source, targetTypeName, place.type)));
@@ -983,7 +984,7 @@ internal sealed class Lowering
 				targetTypeName = null;
 			}
 
-			this.lowerStore(target, oper.nodeB, targetTypeName);
+			this.lowerStore(target, oper.nodeB, targetTypeName, this.isFreshField(target, oper.nodeB));
 			return;
 		}
 
@@ -1011,6 +1012,45 @@ internal sealed class Lowering
 		if (containsCall(oper.nodeB) && !this.isStable(current)) current = this.spill(current);
 		var operand = this.lowerValue(oper.nodeB);
 		this.statements.Add(IrStatement.assign(place, IrValue.binary(op, current, operand, place.type)));
+	}
+
+	// Inside an `init`, a field of `me` can be built in place when the value assigned does not use `me`:
+	// nothing else can reach the instance yet.
+	private bool isFreshField(IrPlace target, Node source)
+	{
+		if (this.mode != LoweringMode.Initializer || this.meVariable == null) return false;
+		if (target.kind != IrPlaceKind.Field) return false;
+		var root = target;
+		while (root.kind == IrPlaceKind.Field) root = root.parent!;
+		if (root.kind != IrPlaceKind.Target) return false;
+		var pointer = root.value!;
+		if (pointer.kind != IrValueKind.Read || pointer.place!.kind != IrPlaceKind.Local || pointer.place.local != this.meVariable) return false;
+		return !usesMe(source);
+	}
+
+	private static bool usesMe(Node node)
+	{
+		if (node is Literal) return false;
+		if (node is Name name) return name.isMe || name.implicitInitializer != null;
+		if (node is Parentheses parentheses) return usesMe(parentheses.node);
+		if (node is UnaryOperator unary) return usesMe(unary.node);
+		if (node is BinaryOperator binary) return usesMe(binary.nodeA) || usesMe(binary.nodeB);
+		if (node is DotOperator dot) return dot.implicitInitializer != null || usesMe(dot.nodeA) || usesMe(dot.nodeB);
+		if (node is TakeAction take) return usesMe(take.node);
+		if (node is CopyAction copy) return usesMe(copy.node);
+		if (node is Call call)
+		{
+			if (usesMe(call.node)) return true;
+			if (call.arguments != null)
+			{
+				foreach (var argument in call.arguments)
+				{
+					if (usesMe(argument)) return true;
+				}
+			}
+			return false;
+		}
+		return true;
 	}
 
 	// --- Expressions
@@ -1353,7 +1393,7 @@ internal sealed class Lowering
 
 	// --- Calls
 
-	private IrValue? lowerCall(Call call, IrPlace? result, bool needValue)
+	private IrValue? lowerCall(Call call, IrPlace? result, bool needValue, bool fresh = false)
 	{
 		if (call.funcDefine == null) throw unsupported("unresolved call");
 		if (call.isIteratorCall) throw unsupported("special call");
@@ -1364,7 +1404,45 @@ internal sealed class Lowering
 			return null;
 		}
 		var context = this.bound(call.getGenericContextTypeName());
+		if (needValue && isInlineInit(call.funcDefine))
+		{
+			var built = this.lowerConstruct(call, result, fresh, context);
+			if (built != null) return built;
+		}
 		return this.lowerInvokeIn(call.funcDefine, call.node.findMeNode(), call.arguments, result, needValue, null, context, call.valueSpecialization);
+	}
+
+	// An `init` of a type stored inline, which has an `__init` that builds into storage the caller provides.
+	private static bool isInlineInit(FuncDefine callee)
+	{
+		if (callee.keyToken.kind != Token.Kind.InitKeyword || callee.isAlias) return false;
+		if (callee.ownDefine is not TypeDefine owner) return false;
+		if (owner.isHeapType() || owner.isPointerWhenMember()) return false;
+		if (callee.hasAttribute<ExternAttribute>()) return false;
+		return callee.definition is CodeScope;
+	}
+
+	// Builds an inline value where it will live: directly in `result` when that is fresh, otherwise in a
+	// temporary that is committed afterwards, so the old value stays readable while the arguments are evaluated.
+	private IrValue? lowerConstruct(Call call, IrPlace? result, bool fresh, TypeName? context)
+	{
+		var callee = call.funcDefine!;
+		var typeName = callee.getTypeName();
+		if (typeName == null || callee.returnDefine == null) return null;
+		typeName = this.names.calleeType(typeName, callee, context, call.valueSpecialization);
+		if (callee.returnDefine.isIndirectRef(typeName)) return null;
+		var type = this.lowerType(typeName);
+		if (type.kind != IrTypeKind.Struct && type.kind != IrTypeKind.Union) return null;
+
+		var destination = result;
+		if (destination == null || !fresh || !IrType.same(destination.type, type))
+			destination = IrPlace.ofLocal(this.function.addTemporary(type));
+
+		this.lowerInvokeIn(callee, null, call.arguments, null, false, IrValue.addressOf(destination), context, call.valueSpecialization);
+		var value = IrValue.read(destination);
+		if (result == null || destination == result) return value;
+		this.statements.Add(IrStatement.assign(result, this.coerce(value, result.type)));
+		return IrValue.read(result);
 	}
 
 	// `me(args)` inside an `init`: a `memory` type allocates through its base, other types initialize their base part.

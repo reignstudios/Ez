@@ -89,6 +89,24 @@ Phase 2 keeps today's shallow value-copy move for `in`/`out` of `tuple` and `pie
 - Argument evaluation order tests from phase 0 still pass.
 - Suite and Rain pass. Compare Rain frame times before and after as a sanity check, not a target.
 
+### Status
+
+Done:
+
+- Struct `me` by reference, mutating-method inference, rejection on `const` and temporary receivers.
+- `init` of an inline type (`struct`, `union`, `piece`, `tuple`) calls `T__init` on the storage directly. A new local and a field of `me` inside `init` (when the assigned value does not use `me`) are built in place; every other target is built in a temporary and committed afterwards. Test: `Pass/Types/ConstructInPlace.ez`.
+
+Still open in phase 2:
+
+- Hidden trailing destination for ordinary functions returning a large value, `piece` or `tuple` (`shared = flipped()` still returns by value).
+- The by-value wrapper `T(args)` is still emitted for inline types, although calls no longer use it.
+- A `return T(args)` builds in a temporary and returns a copy; it becomes in-place once the function has a destination.
+
+Found on the way, both older than phase 2 and not fixed yet:
+
+- A global whose initializer is a constructor call (`var shared Pair = Pair(1, 2)`) is rejected with "initializer is not constant".
+- A global is emitted in C at its position in the source, so a function above it that uses it fails to compile in C ("undeclared"). Globals need to be declared before all function bodies.
+
 ---
 
 ## 4. The four failure forms
