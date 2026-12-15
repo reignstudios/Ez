@@ -78,6 +78,20 @@ static class Program
 
 	static void Main(string[] args)
 	{
+		// An unhandled exception goes through the slow runtime crash path; report it directly instead.
+		try
+		{
+			run(args);
+		}
+		catch (Exception error)
+		{
+			Console.Error.WriteLine($"Unhandled exception. {error}");
+			Environment.ExitCode = 1;
+		}
+	}
+
+	static void run(string[] args)
+	{
 		// Print error if no arguments.
 		if (args.Length < 1)
 		{
