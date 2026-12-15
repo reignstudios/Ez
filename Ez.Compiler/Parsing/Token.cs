@@ -80,6 +80,7 @@ public struct Token
 		ContinueKeyword,
 		ReturnKeyword,
 		YieldKeyword,
+		FatalKeyword,
 
 		CopyKeyword,
 		TakeKeyword,

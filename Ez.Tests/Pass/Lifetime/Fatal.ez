@@ -1,0 +1,16 @@
+func pick(value Int) Int
+{
+	if value > 0 { return value }
+	fatal "pick: value must be positive"
+}
+
+func check(value Int)
+{
+	if value < 0 { fatal "check: negative value" }
+}
+
+init()
+{
+	check(1)
+	if pick(3) != 3 { fatal "pick: wrong result" }
+}

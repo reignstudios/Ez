@@ -684,6 +684,7 @@ internal sealed class Lowering
 		else if (node is AllAction allAction) this.lowerScope(allAction.definition); // Already rewritten into plain loops.
 		else if (node is BreakAction breakAction) this.lowerBreak(breakAction);
 		else if (node is ReturnAction returnAction) this.lowerReturn(returnAction);
+		else if (node is FatalAction fatalAction) this.statements.Add(IrStatement.abort(fatalAction.message.toText()));
 		else if (node is BinaryOperator binary) this.lowerAssignment(binary);
 		else if (node is FreeScope freeScope) this.lowerFreeScope(freeScope);
 		else if (node is FreeAction freeAction) this.lowerFree(freeAction);

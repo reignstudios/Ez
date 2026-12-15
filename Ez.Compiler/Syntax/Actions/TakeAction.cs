@@ -742,6 +742,9 @@ public class TakeAction : KeyAction
 				return false;
 			}
 
+			// `fatal` ends the path without cleanup.
+			if (node is FatalAction) return false;
+
 			if (node is BreakAction breakAction)
 			{
 				breakAction.iteratorTarget = frame.breakTarget();

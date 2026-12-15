@@ -458,6 +458,7 @@ public struct Parser
 		else if (this.token.isText(Lexer.continueKeyword)) this.token.kind = Token.Kind.ContinueKeyword;
 		else if (this.token.isText(Lexer.returnKeyword)) this.token.kind = Token.Kind.ReturnKeyword;
 		else if (this.token.isText(Lexer.yieldKeyword)) this.token.kind = Token.Kind.YieldKeyword;
+		else if (this.token.isText(Lexer.fatalKeyword)) this.token.kind = Token.Kind.FatalKeyword;
 
 		else if (this.token.isText(Lexer.copyKeyword)) this.token.kind = Token.Kind.CopyKeyword;
 		else if (this.token.isText(Lexer.takeKeyword)) this.token.kind = Token.Kind.TakeKeyword;
@@ -552,6 +553,7 @@ public struct Parser
 			case Token.Kind.BreakKeyword: return this.parseBreakAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.ReturnKeyword: return this.parseReturnAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.YieldKeyword: return this.parseReturnAction(ownModule, ownDefine, ownScope);
+			case Token.Kind.FatalKeyword: return this.parseFatalAction(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.CopyKeyword: return this.parseCopyAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.TakeKeyword: return this.parseTakeAction(ownModule, ownDefine, ownScope);
@@ -1708,6 +1710,19 @@ public struct Parser
 		var result = keyToken.kind == Token.Kind.ReturnKeyword && ownDefine?.keyToken.kind == Token.Kind.IterKeyword && this.token.line != keyToken.line
 			? null : this.tryParseOptionalNode(ownModule, ownDefine, ownScope);
 		return new ReturnAction(ownModule, ownDefine, ownScope, keyToken, result);
+	}
+
+	private FatalAction parseFatalAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var keyToken = this.token;
+		this.readNextToken();
+
+		if (this.token.kind != Token.Kind.TextLiteral)
+			throw new Compiler.Error($"`fatal` requires a text literal message: {keyToken.toError()}");
+		var message = this.token;
+		this.readNextToken();
+
+		return new FatalAction(ownModule, ownDefine, ownScope, keyToken, message);
 	}
 
 	// ---

@@ -423,6 +423,12 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		}
 	}
 
+	public override void writeFatalAction(StreamWriter writer, FatalAction fatalAction, int tabCount)
+	{
+		writer.Write("fatal ");
+		writer.Write(fatalAction.message.toText());
+	}
+
 	// ---
 
 	public override void writeCopyAction(StreamWriter writer, CopyAction copyAction, DefineContext context)

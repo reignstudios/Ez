@@ -80,6 +80,11 @@ public partial class Builder_C
 		throw nodeOutsideIr("return");
 	}
 
+	public override void writeFatalAction(StreamWriter writer, FatalAction fatalAction, int tabCount)
+	{
+		throw nodeOutsideIr("fatal");
+	}
+
 	public override void writeFreeAction(StreamWriter writer, FreeAction freeAction, int tabCount)
 	{
 		throw nodeOutsideIr("free");

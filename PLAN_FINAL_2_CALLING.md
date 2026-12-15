@@ -72,7 +72,7 @@ This is not slower for typical math structs on Windows x64: any struct larger th
 | Primitive, `enum`, `struct`, `union` | by value | Large ones may later pass by `const` pointer when not mutated (already allowed by `SPEC.md`). |
 | Borrow (`ref`, default for reference types) | pointer | |
 | `in object` | owning pointer | |
-| `in tuple` (and `in piece` if the spec allows it) | pointer to the caller's storage | The callee owns the contents from entry. The caller treats its storage as moved-from. |
+| `in tuple`, `in piece` (both allowed; `Ez.Examples/CUB/CUB1.ez` depends on it) | pointer to the caller's storage | The callee owns the contents from entry. The caller treats its storage as moved-from. |
 | Hidden destination | pointer | section 1 |
 
 Phase 2 keeps today's shallow value-copy move for `in`/`out` of `tuple` and `piece`. The pointer transport in the table is the planned size-dependent optimization for large types and will sit behind an internal option (possibly a per-type attribute) for A/B benchmarks. A move from one owning place into another is always a shallow value move, whatever the source's transport.

@@ -62,6 +62,7 @@ public static class Lexer
 	public const string continueKeyword = "continue";
 	public const string returnKeyword = "return";
 	public const string yieldKeyword = "yield";
+	public const string fatalKeyword = "fatal";
 
 	public const string copyKeyword = "copy";
 	public const string takeKeyword = "take";
