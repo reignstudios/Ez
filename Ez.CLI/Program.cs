@@ -110,6 +110,10 @@ static class Program
 			case "check": command = Command.Check; break;
 			case "write": command = Command.Write; break;
 
+			case "selftest": // Compiler development: checks the IR printers on hand-built IR.
+				IrSelfTest.write(Console.Out, args.Length > 1 && args[1] == "-C");
+				return;
+
 			case "-h":
 			case "-help":
 			case "help":

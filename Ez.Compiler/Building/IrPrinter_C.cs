@@ -1,0 +1,377 @@
+namespace Ez;
+
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+
+// Prints IR as C. It makes no semantic decisions.
+internal sealed class IrPrinter_C
+{
+	private readonly List<int> loopLabels = new(); // Enclosing loops, innermost last.
+	private readonly HashSet<int> jumpLabels = new(); // Labels reached with `goto`.
+
+	internal void writeFunction(TextWriter writer, IrFunction function, bool declarationOnly)
+	{
+		if (function.isLocal) writer.Write("static ");
+		this.writeType(writer, function.returnType);
+		writer.Write(' ');
+		writer.Write(function.name);
+		writer.Write('(');
+		if (function.parameters.Count == 0) writer.Write("void");
+		for (int i = 0; i < function.parameters.Count; ++i)
+		{
+			if (i != 0) writer.Write(", ");
+			this.writeType(writer, function.parameters[i].type);
+			writer.Write(' ');
+			writer.Write(function.parameters[i].name);
+		}
+		writer.Write(')');
+
+		if (declarationOnly)
+		{
+			writer.WriteLine(';');
+			return;
+		}
+
+		writer.WriteLine(" {");
+		foreach (var local in function.locals)
+		{
+			writer.Write('\t');
+			this.writeType(writer, local.type);
+			writer.Write(' ');
+			writer.Write(local.name);
+			writer.WriteLine(';');
+		}
+		this.writeBody(writer, function.body, 1);
+		writer.WriteLine('}');
+	}
+
+	// ---
+
+	private void writeType(TextWriter writer, IrType type)
+	{
+		if (type.isConst && type.kind != IrTypeKind.Pointer) writer.Write("const ");
+		switch (type.kind)
+		{
+			case IrTypeKind.Void: writer.Write("void"); break;
+			case IrTypeKind.Primitive: writer.Write(type.name); break;
+			case IrTypeKind.Struct:
+				writer.Write("struct ");
+				writer.Write(type.name);
+				break;
+			case IrTypeKind.Union:
+				writer.Write("union ");
+				writer.Write(type.name);
+				break;
+			case IrTypeKind.Enum:
+				writer.Write("enum ");
+				writer.Write(type.name);
+				break;
+			case IrTypeKind.Weak: writer.Write("struct EzWeak"); break;
+			case IrTypeKind.Pointer:
+				this.writeType(writer, type.target!);
+				writer.Write(type.isConst ? "* const" : "*");
+				break;
+		}
+	}
+
+	// ---
+
+	private void writeBody(TextWriter writer, List<IrStatement> body, int tabCount)
+	{
+		foreach (var statement in body) this.writeStatement(writer, statement, tabCount);
+	}
+
+	private static void writeTabs(TextWriter writer, int tabCount)
+	{
+		for (int i = 0; i < tabCount; ++i) writer.Write('\t');
+	}
+
+	private void writeLabel(TextWriter writer, int label, int tabCount)
+	{
+		if (!this.jumpLabels.Remove(label)) return;
+		writeTabs(writer, tabCount);
+		writer.WriteLine($"ez_L{label}: ;");
+	}
+
+	private void writeStatement(TextWriter writer, IrStatement statement, int tabCount)
+	{
+		writeTabs(writer, tabCount);
+		switch (statement.kind)
+		{
+			case IrStatementKind.Assign:
+				this.writePlace(writer, statement.place!);
+				writer.Write(" = ");
+				this.writeValue(writer, statement.value!, false);
+				writer.WriteLine(';');
+				break;
+
+			case IrStatementKind.Call:
+				if (statement.place != null)
+				{
+					this.writePlace(writer, statement.place);
+					writer.Write(" = ");
+				}
+				writer.Write(statement.symbol);
+				writer.Write('(');
+				for (int i = 0; i < statement.arguments!.Length; ++i)
+				{
+					if (i != 0) writer.Write(", ");
+					this.writeValue(writer, statement.arguments[i], false);
+				}
+				writer.WriteLine(");");
+				break;
+
+			case IrStatementKind.If:
+				writer.Write("if (");
+				this.writeValue(writer, statement.value!, false);
+				writer.WriteLine(") {");
+				this.writeBody(writer, statement.body!, tabCount + 1);
+				writeTabs(writer, tabCount);
+				if (statement.elseBody != null)
+				{
+					writer.WriteLine("} else {");
+					this.writeBody(writer, statement.elseBody, tabCount + 1);
+					writeTabs(writer, tabCount);
+				}
+				writer.WriteLine('}');
+				break;
+
+			case IrStatementKind.Loop:
+				writer.WriteLine("while (1) {");
+				this.loopLabels.Add(statement.label);
+				this.writeBody(writer, statement.body!, tabCount + 1);
+				this.loopLabels.RemoveAt(this.loopLabels.Count - 1);
+				writeTabs(writer, tabCount);
+				writer.WriteLine('}');
+				this.writeLabel(writer, statement.label, tabCount);
+				break;
+
+			case IrStatementKind.Block:
+				writer.WriteLine('{');
+				this.writeBody(writer, statement.body!, tabCount + 1);
+				writeTabs(writer, tabCount);
+				writer.WriteLine('}');
+				this.writeLabel(writer, statement.label, tabCount);
+				break;
+
+			case IrStatementKind.Break:
+				// C can only `break` out of the innermost loop; anything else needs a jump.
+				if (this.loopLabels.Count != 0 && this.loopLabels[this.loopLabels.Count - 1] == statement.label)
+				{
+					writer.WriteLine("break;");
+				}
+				else
+				{
+					this.jumpLabels.Add(statement.label);
+					writer.WriteLine($"goto ez_L{statement.label};");
+				}
+				break;
+
+			case IrStatementKind.Continue:
+				writer.WriteLine("continue;");
+				break;
+
+			case IrStatementKind.Return:
+				writer.Write("return");
+				if (statement.value != null)
+				{
+					writer.Write(' ');
+					this.writeValue(writer, statement.value, false);
+				}
+				writer.WriteLine(';');
+				break;
+
+			case IrStatementKind.Drop:
+				writer.Write(statement.symbol);
+				writer.Write('(');
+				this.writeValue(writer, statement.value!, false);
+				writer.WriteLine(");");
+				break;
+
+			case IrStatementKind.FreeScope:
+				writer.WriteLine('{');
+				writeTabs(writer, tabCount + 1);
+				writer.WriteLine($"++{statement.symbol};");
+				this.writeBody(writer, statement.body!, tabCount + 1);
+				writeTabs(writer, tabCount + 1);
+				writer.WriteLine($"if (--{statement.symbol} == 0) {{");
+				this.writeBody(writer, statement.elseBody!, tabCount + 2);
+				writeTabs(writer, tabCount + 1);
+				writer.WriteLine('}');
+				writeTabs(writer, tabCount);
+				writer.WriteLine('}');
+				break;
+
+			case IrStatementKind.Abort:
+				writer.WriteLine($"fputs({statement.text}, stderr);");
+				writeTabs(writer, tabCount);
+				writer.WriteLine("fputc('\\n', stderr);");
+				writeTabs(writer, tabCount);
+				writer.WriteLine("abort();");
+				break;
+		}
+	}
+
+	// ---
+
+	private void writePlace(TextWriter writer, IrPlace place)
+	{
+		switch (place.kind)
+		{
+			case IrPlaceKind.Local: writer.Write(place.local!.name); break;
+			case IrPlaceKind.Global: writer.Write(place.symbol); break;
+
+			case IrPlaceKind.Field:
+				var parent = place.parent!;
+				if (parent.kind != IrPlaceKind.Target)
+				{
+					this.writePlace(writer, parent);
+					writer.Write('.');
+				}
+				else if (parent.value!.kind == IrValueKind.AddressOf && parent.value.place!.kind != IrPlaceKind.Target)
+				{
+					this.writePlace(writer, parent.value.place);
+					writer.Write('.');
+				}
+				else
+				{
+					this.writeValue(writer, parent.value, true);
+					writer.Write("->");
+				}
+				writer.Write(place.symbol);
+				break;
+
+			case IrPlaceKind.Element:
+				this.writeValue(writer, place.value!, true);
+				writer.Write('[');
+				this.writeValue(writer, place.index!, false);
+				writer.Write(']');
+				break;
+
+			case IrPlaceKind.Target:
+				writer.Write("(*");
+				this.writeValue(writer, place.value!, true);
+				writer.Write(')');
+				break;
+		}
+	}
+
+	// `nested` is true when the value is an operand of a larger expression and must group by itself.
+	private void writeValue(TextWriter writer, IrValue value, bool nested)
+	{
+		switch (value.kind)
+		{
+			case IrValueKind.Integer:
+				var negative = nested && value.integer.Sign < 0;
+				if (negative) writer.Write('(');
+				writeInteger(writer, value);
+				if (negative) writer.Write(')');
+				break;
+
+			case IrValueKind.Decimal:
+				writer.Write(value.text);
+				if (value.type.size == 4) writer.Write('f');
+				break;
+
+			case IrValueKind.Bool: writer.Write(value.integer.IsZero ? '0' : '1'); break;
+			case IrValueKind.Nil: writer.Write('0'); break;
+			case IrValueKind.Text:
+			case IrValueKind.Symbol: writer.Write(value.text); break;
+			case IrValueKind.Read: this.writePlace(writer, value.place!); break;
+
+			case IrValueKind.AddressOf:
+				if (value.place!.kind == IrPlaceKind.Target)
+				{
+					this.writeValue(writer, value.place.value!, nested);
+					break;
+				}
+				if (nested) writer.Write('(');
+				writer.Write('&');
+				this.writePlace(writer, value.place);
+				if (nested) writer.Write(')');
+				break;
+
+			case IrValueKind.Unary: this.writeUnary(writer, value, nested); break;
+
+			case IrValueKind.Binary:
+				if (value.binaryOp == IrBinaryOp.WeakEqual)
+				{
+					writer.Write("EzWeak_isEqual(");
+					this.writeValue(writer, value.a!, false);
+					writer.Write(", ");
+					this.writeValue(writer, value.b!, false);
+					writer.Write(')');
+					break;
+				}
+				if (nested) writer.Write('(');
+				this.writeValue(writer, value.a!, true);
+				writer.Write(' ');
+				writer.Write(binarySymbol(value.binaryOp));
+				writer.Write(' ');
+				this.writeValue(writer, value.b!, true);
+				if (nested) writer.Write(')');
+				break;
+
+			case IrValueKind.Cast:
+				writer.Write("((");
+				this.writeType(writer, value.type);
+				writer.Write(')');
+				this.writeValue(writer, value.a!, true);
+				writer.Write(')');
+				break;
+		}
+	}
+
+	private void writeUnary(TextWriter writer, IrValue value, bool nested)
+	{
+		switch (value.unaryOp)
+		{
+			case IrUnaryOp.Negate:
+			case IrUnaryOp.Not:
+				if (nested) writer.Write('(');
+				writer.Write(value.unaryOp == IrUnaryOp.Negate ? '-' : '!');
+				this.writeValue(writer, value.a!, true);
+				if (nested) writer.Write(')');
+				break;
+
+			case IrUnaryOp.WeakIsValid:
+			case IrUnaryOp.WeakFrom:
+				writer.Write(value.unaryOp == IrUnaryOp.WeakIsValid ? "EzWeak_isValid(" : "EzWeak(");
+				this.writeValue(writer, value.a!, false);
+				writer.Write(')');
+				break;
+
+			case IrUnaryOp.WeakPointer:
+				writer.Write("((");
+				this.writeType(writer, value.type);
+				writer.Write(')');
+				this.writeValue(writer, value.a!, true);
+				writer.Write(".ptr)");
+				break;
+		}
+	}
+
+	private static void writeInteger(TextWriter writer, IrValue value)
+	{
+		if (value.integer == long.MinValue)
+		{
+			writer.Write("(-9223372036854775807LL - 1LL)");
+			return;
+		}
+		writer.Write(value.integer.ToString(CultureInfo.InvariantCulture));
+		if (value.type.numeric == IrNumeric.Unsigned && value.type.size == 4) writer.Write('U');
+		else if (value.integer > long.MaxValue) writer.Write("ULL");
+		else if (value.integer < int.MinValue || value.integer > int.MaxValue) writer.Write("LL");
+	}
+
+	private static string binarySymbol(IrBinaryOp op)
+	{
+		switch (op)
+		{
+			case IrBinaryOp.And: return "&&";
+			case IrBinaryOp.Or: return "||";
+			default: return IrDump.binaryName(op);
+		}
+	}
+}

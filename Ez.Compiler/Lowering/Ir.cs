@@ -1,0 +1,353 @@
+namespace Ez;
+
+using System.Collections.Generic;
+using System.Numerics;
+
+// The IR is plain data: a kind tag plus fields, walked with `switch` statements.
+// It has no generics, overloads, implicit conversions or ownership rules.
+
+internal sealed class IrTarget
+{
+	internal bool hasPointers;
+	internal bool hasLabelledBreak;
+	internal bool hasRecursion;
+	internal bool hasFailure;
+
+	internal static readonly IrTarget c = new IrTarget
+	{
+		hasPointers = true,
+		hasLabelledBreak = true,
+		hasRecursion = true,
+		hasFailure = true
+	};
+}
+
+// ---
+
+internal enum IrTypeKind { Void, Primitive, Struct, Union, Enum, Pointer, Weak }
+internal enum IrNumeric { None, Signed, Unsigned, Decimal }
+
+internal sealed class IrType
+{
+	internal IrTypeKind kind;
+	internal string? name; // Primitive: target spelling. Struct, Union, Enum: symbol.
+	internal IrType? target; // Pointer, Weak.
+	internal IrNumeric numeric; // Primitive.
+	internal int size; // Primitive, in bytes.
+	internal bool isConst;
+
+	internal static readonly IrType voidType = new IrType { kind = IrTypeKind.Void };
+
+	internal static IrType primitive(string name, IrNumeric numeric, int size)
+	{
+		return new IrType { kind = IrTypeKind.Primitive, name = name, numeric = numeric, size = size };
+	}
+
+	internal static IrType named(IrTypeKind kind, string name)
+	{
+		return new IrType { kind = kind, name = name };
+	}
+
+	internal static IrType pointer(IrType target)
+	{
+		return new IrType { kind = IrTypeKind.Pointer, target = target };
+	}
+
+	internal static IrType weak(IrType target)
+	{
+		return new IrType { kind = IrTypeKind.Weak, target = target };
+	}
+}
+
+// ---
+
+internal sealed class IrLocal
+{
+	internal string name;
+	internal IrType type;
+
+	internal IrLocal(string name, IrType type)
+	{
+		this.name = name;
+		this.type = type;
+	}
+}
+
+// ---
+
+internal enum IrPlaceKind
+{
+	Local, // local
+	Global, // symbol
+	Field, // parent.symbol
+	Element, // value[index], where value is a pointer
+	Target // the storage that pointer `value` refers to
+}
+
+internal sealed class IrPlace
+{
+	internal IrPlaceKind kind;
+	internal IrType type;
+	internal IrLocal? local;
+	internal string? symbol;
+	internal IrPlace? parent;
+	internal IrValue? value;
+	internal IrValue? index;
+
+	private IrPlace(IrPlaceKind kind, IrType type)
+	{
+		this.kind = kind;
+		this.type = type;
+	}
+
+	internal static IrPlace ofLocal(IrLocal local)
+	{
+		return new IrPlace(IrPlaceKind.Local, local.type) { local = local };
+	}
+
+	internal static IrPlace ofGlobal(string symbol, IrType type)
+	{
+		return new IrPlace(IrPlaceKind.Global, type) { symbol = symbol };
+	}
+
+	internal static IrPlace ofField(IrPlace parent, string symbol, IrType type)
+	{
+		return new IrPlace(IrPlaceKind.Field, type) { parent = parent, symbol = symbol };
+	}
+
+	internal static IrPlace ofElement(IrValue pointer, IrValue index, IrType type)
+	{
+		return new IrPlace(IrPlaceKind.Element, type) { value = pointer, index = index };
+	}
+
+	internal static IrPlace ofTarget(IrValue pointer)
+	{
+		return new IrPlace(IrPlaceKind.Target, pointer.type.target!) { value = pointer };
+	}
+}
+
+// ---
+
+internal enum IrValueKind { Integer, Decimal, Bool, Nil, Text, Symbol, Read, AddressOf, Unary, Binary, Cast }
+internal enum IrUnaryOp { Negate, Not, WeakIsValid, WeakFrom, WeakPointer }
+
+internal enum IrBinaryOp
+{
+	Add, Subtract, Multiply, Divide, Modulo,
+	BitAnd, BitOr,
+	Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual,
+	And, Or, // Only where the right side needs no statements.
+	WeakEqual
+}
+
+// Values have no side effects and contain no calls.
+internal sealed class IrValue
+{
+	internal IrValueKind kind;
+	internal IrType type;
+	internal BigInteger integer; // Integer, Bool.
+	internal string? text; // Decimal and Text: source spelling. Symbol: name.
+	internal IrPlace? place; // Read, AddressOf.
+	internal IrValue? a; // Unary, Binary, Cast.
+	internal IrValue? b; // Binary.
+	internal IrUnaryOp unaryOp;
+	internal IrBinaryOp binaryOp;
+
+	private IrValue(IrValueKind kind, IrType type)
+	{
+		this.kind = kind;
+		this.type = type;
+	}
+
+	internal static IrValue ofInteger(BigInteger value, IrType type)
+	{
+		return new IrValue(IrValueKind.Integer, type) { integer = value };
+	}
+
+	internal static IrValue ofDecimal(string spelling, IrType type)
+	{
+		return new IrValue(IrValueKind.Decimal, type) { text = spelling };
+	}
+
+	internal static IrValue ofBool(bool value, IrType type)
+	{
+		return new IrValue(IrValueKind.Bool, type) { integer = value ? 1 : 0 };
+	}
+
+	internal static IrValue ofNil(IrType type)
+	{
+		return new IrValue(IrValueKind.Nil, type);
+	}
+
+	internal static IrValue ofText(string spelling, IrType type)
+	{
+		return new IrValue(IrValueKind.Text, type) { text = spelling };
+	}
+
+	internal static IrValue ofSymbol(string name, IrType type)
+	{
+		return new IrValue(IrValueKind.Symbol, type) { text = name };
+	}
+
+	internal static IrValue read(IrPlace place)
+	{
+		return new IrValue(IrValueKind.Read, place.type) { place = place };
+	}
+
+	internal static IrValue addressOf(IrPlace place)
+	{
+		return new IrValue(IrValueKind.AddressOf, IrType.pointer(place.type)) { place = place };
+	}
+
+	internal static IrValue unary(IrUnaryOp op, IrValue a, IrType type)
+	{
+		return new IrValue(IrValueKind.Unary, type) { unaryOp = op, a = a };
+	}
+
+	internal static IrValue binary(IrBinaryOp op, IrValue a, IrValue b, IrType type)
+	{
+		return new IrValue(IrValueKind.Binary, type) { binaryOp = op, a = a, b = b };
+	}
+
+	internal static IrValue cast(IrValue a, IrType type)
+	{
+		return new IrValue(IrValueKind.Cast, type) { a = a };
+	}
+}
+
+// ---
+
+internal enum IrStatementKind { Assign, Call, If, Loop, Block, Break, Continue, Return, Drop, FreeScope, Abort }
+
+internal sealed class IrStatement
+{
+	internal IrStatementKind kind;
+	internal Token? token; // Source position, for diagnostics.
+	internal IrPlace? place; // Assign: destination. Call: result, or null.
+	internal IrValue? value; // Assign, If: condition, Return, Drop: argument.
+	internal string? symbol; // Call and Drop: function. FreeScope: depth counter.
+	internal IrValue[]? arguments; // Call.
+	internal List<IrStatement>? body; // If, Loop, Block, FreeScope.
+	internal List<IrStatement>? elseBody; // If. FreeScope: runs when the depth returns to zero.
+	internal int label; // Loop, Block, Break.
+	internal string? text; // Abort: message literal.
+
+	private IrStatement(IrStatementKind kind)
+	{
+		this.kind = kind;
+	}
+
+	internal static IrStatement assign(IrPlace place, IrValue value)
+	{
+		return new IrStatement(IrStatementKind.Assign) { place = place, value = value };
+	}
+
+	internal static IrStatement call(string symbol, IrValue[] arguments, IrPlace? result)
+	{
+		return new IrStatement(IrStatementKind.Call) { symbol = symbol, arguments = arguments, place = result };
+	}
+
+	internal static IrStatement branch(IrValue condition, List<IrStatement> body, List<IrStatement>? elseBody)
+	{
+		return new IrStatement(IrStatementKind.If) { value = condition, body = body, elseBody = elseBody };
+	}
+
+	internal static IrStatement loop(int label, List<IrStatement> body)
+	{
+		return new IrStatement(IrStatementKind.Loop) { label = label, body = body };
+	}
+
+	internal static IrStatement block(int label, List<IrStatement> body)
+	{
+		return new IrStatement(IrStatementKind.Block) { label = label, body = body };
+	}
+
+	// Leaves the enclosing Loop or Block that carries this label.
+	internal static IrStatement leave(int label)
+	{
+		return new IrStatement(IrStatementKind.Break) { label = label };
+	}
+
+	// Starts the next round of the innermost Loop.
+	internal static IrStatement next()
+	{
+		return new IrStatement(IrStatementKind.Continue);
+	}
+
+	internal static IrStatement ret(IrValue? value)
+	{
+		return new IrStatement(IrStatementKind.Return) { value = value };
+	}
+
+	internal static IrStatement drop(string symbol, IrValue argument)
+	{
+		return new IrStatement(IrStatementKind.Drop) { symbol = symbol, value = argument };
+	}
+
+	internal static IrStatement freeScope(string depthSymbol, List<IrStatement> body, List<IrStatement> drain)
+	{
+		return new IrStatement(IrStatementKind.FreeScope) { symbol = depthSymbol, body = body, elseBody = drain };
+	}
+
+	internal static IrStatement abort(string message)
+	{
+		return new IrStatement(IrStatementKind.Abort) { text = message };
+	}
+}
+
+// ---
+
+internal sealed class IrFunction
+{
+	internal string name;
+	internal IrType returnType;
+	internal bool isLocal; // Not visible to other modules.
+	internal Token? token;
+	internal List<IrLocal> parameters = new();
+	internal List<IrLocal> locals = new(); // Names are unique within the function.
+	internal List<IrStatement> body = new();
+
+	private int labelCount;
+	private int temporaryCount;
+
+	internal IrFunction(string name, IrType returnType)
+	{
+		this.name = name;
+		this.returnType = returnType;
+	}
+
+	internal IrLocal addParameter(string name, IrType type)
+	{
+		var parameter = new IrLocal(name, type);
+		this.parameters.Add(parameter);
+		return parameter;
+	}
+
+	internal IrLocal addLocal(string name, IrType type)
+	{
+		var local = new IrLocal(name, type);
+		this.locals.Add(local);
+		return local;
+	}
+
+	internal IrLocal addTemporary(IrType type)
+	{
+		return this.addLocal($"ez_t{this.temporaryCount++}", type);
+	}
+
+	internal int addLabel()
+	{
+		return this.labelCount++;
+	}
+}
+
+internal sealed class IrModule
+{
+	internal string name;
+	internal List<IrFunction> functions = new();
+
+	internal IrModule(string name)
+	{
+		this.name = name;
+	}
+}
