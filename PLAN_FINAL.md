@@ -1,6 +1,6 @@
 # Ez error handling: final plan (overview)
 
-Supersedes `PLAN_NEW.md` and `PLAN_CALLING.md` (removed; their content is folded in here). `PLAN.md` stays as the original design.
+Supersedes `PLAN_NEW.md` and `PLAN_CALLING.md` (removed; their content is folded in here). `PLAN_DRAFT.md` stays as the original design.
 
 Nothing in these files has been built or run. Compiler findings come from reading `Ez.Compiler`; ABI statements come from the published Windows x64, SysV AMD64 and ARM64 rules.
 
@@ -17,21 +17,21 @@ Nothing in these files has been built or run. Compiler findings come from readin
 
 1. **Build an IR now.** The AST stays the resolved, editor-facing project model and is never mutated by lowering. A new lowering pass generates a small structured IR from it. Backends print the IR. This replaces the "rewrite the AST" idea from the previous draft.
 2. **Fix the total calling conventions on the way.** Struct `me` becomes a reference. `piece`, `tuple` and `aspect` values are constructed in place through a destination, so ownership moves pass pointers instead of copying stack storage.
-3. **Use `PLAN.md`'s four failure forms.** `[Direct]`, `[Result]`, `[OutParam]` and `[Sentinel]`, chosen per function by result category and a per-target ABI rule. The success value always travels the way it would in a total function.
+3. **Use `PLAN_DRAFT.md`'s four failure forms.** `[Direct]`, `[Result]`, `[OutParam]` and `[Sentinel]`, chosen per function by result category and a per-target ABI rule. The success value always travels the way it would in a total function.
 4. **Error handling lands after the IR**, in this order: `fail` and `!?`, fallible `init`, then `error` types with `fault` and `!!`.
 
 ### Why the convention changed back
 
-The previous draft returned an `EzError*` from every fallible function and passed the result through a hidden destination. On the success path that is equal to `PLAN.md` for no-result and large-value functions, and worse for the two most common cases:
+The previous draft returned an `EzError*` from every fallible function and passed the result through a hidden destination. On the success path that is equal to `PLAN_DRAFT.md` for no-result and large-value functions, and worse for the two most common cases:
 
-| Result | `PLAN.md` | Previous draft |
+| Result | `PLAN_DRAFT.md` | Previous draft |
 | --- | --- | --- |
 | None | status in return register | same cost |
 | Large inline value | destination + status | same cost |
 | Small value | value and status in the return register (where the ABI allows) | value stored to memory and reloaded |
 | Heap pointer or borrow | pointer in the return register | pointer stored to memory and reloaded |
 
-So the value transport is `PLAN.md`'s. The error itself only moves on the failure path, and it goes on `PLAN.md`'s pending list (`Ez__fault`), which costs nothing on the success path. Details in `PLAN_FINAL_2_CALLING.md`.
+So the value transport is `PLAN_DRAFT.md`'s. The error itself only moves on the failure path, and it goes on `PLAN_DRAFT.md`'s pending list (`Ez__fault`), which costs nothing on the success path. Details in `PLAN_FINAL_2_CALLING.md`.
 
 ---
 
@@ -55,9 +55,10 @@ Phases 1 and 2 change no language semantics except struct `me`. Unblocking ECS `
 
 ## 3. Phase 0: groundwork
 
-- **Operator parsing.** `parseNode` loops while the next operator's precedence is `>=` the minimum, and `parseBinaryOperator` parses its right side with the same precedence. That reads as right-associative: `a - b - c` would parse as `a - (b - c)`. `+` and `-` also share a level with comparisons. The current C writer prints operands flat, so the C compiler re-parses the text and hides this for built-in operators. Overloaded operators emit nested calls and may already be wrong. Not yet confirmed with a test.
+- **Operator parsing.** `parseNode` loops while the next operator's precedence is `>=` the minimum, and `parseBinaryOperator` parses its right side with the same precedence. That reads as right-associative: `a - b - c` would parse as `a - (b - c)`. `+` and `-` also share a level with comparisons. The current C writer prints operands flat, so the C compiler re-parses the text and hides this for built-in operators. Overloaded operators emit nested calls and may already be wrong. **Done:** confirmed for overloaded operators (`va - vb - vc` gave 9 instead of 3) and fixed; see `Pass\Numerics\OperatorGrouping.ez`.
   - Add tests: `a - b - c`, `a / b / c`, `a + 1 < b`, and a chain of overloaded struct operators.
   - Fix the parser if they fail. The IR preserves tree shape, so this must be right before phase 1.
+- **Test layout.** Split `Ez.Tests\Pass` into one folder per related category, since Ez parses every module in a folder. Keep each folder's `.ez` cache between runs; `-rebuild` remains available to check the cache. Record suite time before and after.
 - **Baseline tests.** Add tests for behaviour the IR must keep: evaluation order of call arguments with side effects, skipped right operands of `and`/`or`, and cleanup counts on `return` and `break` (counting `fini` calls).
 - **Regression signal.** Generated C will differ after phase 1, so the signal is the test suite, the Rain examples, and these new tests.
 
@@ -70,7 +71,7 @@ Recommendations first. Each links to the section with the reasoning.
 1. **Error transport: pending list (`Ez__fault`) plus a status in the return value.** Recommended. Alternative: low-bit tagged pointers for heap results (`PLAN_FINAL_2_CALLING.md`, section 6).
 2. **One fault in flight; `next` used as a stack.** A handler only sees the error raised by the call it guards. Cleanup code must be total, but may raise and handle its own faults internally (`PLAN_FINAL_2_CALLING.md`, section 5).
 3. **Struct `me` semantics.** Always a reference; assigning `me.x` in a method changes the caller's value. Calling a mutating method on a `const` binding or a temporary is an error. "Mutating" is inferred from the body (`PLAN_FINAL_2_CALLING.md`, section 2).
-4. **Default return of `piece` and `tuple`.** `PLAN.md` treats `func me.get() T` as a borrow for these types; `SPEC.md` lists only `object`, `entity` and `aspect` as borrowed by default. The spec needs one answer before phase 2.
+4. **Default return of `piece` and `tuple`.** `PLAN_DRAFT.md` treats `func me.get() T` as a borrow for these types; `SPEC.md` lists only `object`, `entity` and `aspect` as borrowed by default. The spec needs one answer before phase 2.
 5. **`in` on `piece`.** The `piece` section of `SPEC.md` allows `in`/`out`; the parameter section lists only `object` and `tuple`. Same: settle before phase 2.
 6. **Operator precedence.** One left-associative level for `!?`, `??` and `!!`, so each handler covers everything on its left (`PLAN_FINAL_3_ERRORS.md`, section 2).
 7. **`fault "text"`.** Allow as shorthand for a built-in `Ez.Fault(message)` error, or require an error value. I lean towards allowing it.

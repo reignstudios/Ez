@@ -1,0 +1,99 @@
+var dropped Int = 0
+var calls Int = 0
+
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + 1 }
+}
+
+func touch(result Bool) Bool
+{
+	calls = calls + 1
+	return result
+}
+
+func earlyReturn(early Bool) Int
+{
+	var outer = Tracked(1)
+	if early
+	{
+		var inner = Tracked(2)
+		return inner.id
+	}
+	var last = Tracked(3)
+	return last.id
+}
+
+func breakLoop() Int
+{
+	var outer = Tracked(1)
+	var rounds = 0
+	for rounds < 5
+	{
+		var each = Tracked(2)
+		rounds = rounds + 1
+		if rounds == 3
+		{
+			var nested = Tracked(3)
+			break
+		}
+	}
+	return rounds
+}
+
+func nestedReturn() Int
+{
+	var a = Tracked(1)
+	for
+	{
+		var b = Tracked(2)
+		if b.id == 2
+		{
+			var c = Tracked(3)
+			return c.id
+		}
+	}
+	return 0
+}
+
+init()
+{
+	# Every owner alive at a `return` is dropped exactly once.
+	dropped = 0
+	if earlyReturn(true) != 2 { C.Lib.exit(1) }
+	if dropped != 2 { C.Lib.exit(2) }
+
+	dropped = 0
+	if earlyReturn(false) != 3 { C.Lib.exit(3) }
+	if dropped != 2 { C.Lib.exit(4) }
+
+	# Loop-body owners drop each round; `break` drops the nested owners too.
+	dropped = 0
+	if breakLoop() != 3 { C.Lib.exit(5) }
+	if dropped != 5 { C.Lib.exit(6) }
+
+	dropped = 0
+	if nestedReturn() != 3 { C.Lib.exit(7) }
+	if dropped != 3 { C.Lib.exit(8) }
+
+	# The right side of `and`/`or` is skipped when the left side decides.
+	calls = 0
+	if touch(false) and touch(true) { C.Lib.exit(9) }
+	if calls != 1 { C.Lib.exit(10) }
+
+	calls = 0
+	if touch(true) or touch(false) { } else { C.Lib.exit(11) }
+	if calls != 1 { C.Lib.exit(12) }
+
+	calls = 0
+	if touch(true) and touch(true) { } else { C.Lib.exit(13) }
+	if calls != 2 { C.Lib.exit(14) }
+
+	# Loop conditions are re-evaluated every round.
+	calls = 0
+	var rounds = 0
+	for touch(rounds < 3) { rounds = rounds + 1 }
+	if calls != 4 { C.Lib.exit(15) }
+}

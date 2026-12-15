@@ -18,15 +18,16 @@ set /a FAIL_COUNT=0
 set "EZ_KEEP_CACHE=1"
 
 echo === Running Pass Tests ===
-for %%F in ("%~dp0Pass\*.ez") do (
-	call "%~dp0Run-Pass.bat" %%~nF
-	if !ERRORLEVEL! EQU 0 (
-		set /a PASS_COUNT+=1
-	) else (
-		set /a FAIL_COUNT+=1
+for /d %%D in ("%~dp0Pass\*") do (
+	for %%F in ("%%D\*.ez") do (
+		call "%~dp0Run-Pass.bat" %%~nF %*
+		if !ERRORLEVEL! EQU 0 (
+			set /a PASS_COUNT+=1
+		) else (
+			set /a FAIL_COUNT+=1
+		)
 	)
 )
-if exist "%~dp0Pass\.ez" rd /s /q "%~dp0Pass\.ez"
 
 echo.
 echo === Running Fail Tests ===

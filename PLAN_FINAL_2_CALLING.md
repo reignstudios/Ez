@@ -100,13 +100,13 @@ Status type: `typedef unsigned char EzStatus;` with `0` success, `1` fail, `2` f
 | `[OutParam]` | any other inline value; all `piece`/`tuple`/`aspect` construction; weak references | `EzStatus f(args, T* ez_result)` | `status == 0` |
 | `[Sentinel]` | a single pointer: `object`, `memory`, `entity`, borrow, raw pointer | `T* f(args)` | pointer is not a failure value |
 
-Applied to `PLAN.md`'s examples, with corrections:
+Applied to `PLAN_DRAFT.md`'s examples, with corrections:
 
 | Function | Form |
 | --- | --- |
 | `func me.grab(in t T)`, any function with no result | `[Direct]` |
 | `init` of `piece`, `tuple`, `aspect`: `EzStatus T__init(T* me, args)` | `[OutParam]` |
-| `func get() LargeStruct` | `[OutParam]` (`PLAN.md` labelled it `[Result]`) |
+| `func get() LargeStruct` | `[OutParam]` (`PLAN_DRAFT.md` labelled it `[Result]`) |
 | `func get() Int`, `func get() Bool`, enum results | `[Result]` on all targets |
 | `func get() Int64`, `Num64` | `[Result]` on SysV and ARM64; `[OutParam]` on Windows x64 |
 | `init` of `object`, `entity`, `memory` (the wrapper) | `[Sentinel]` |
@@ -137,7 +137,7 @@ On Windows x64, `[Result]` only applies to payloads of 4 bytes or less (`Int`, `
 
 ## 5. Error transport
 
-The error moves only on the failure path, so it goes where the success path never looks: a pending list, as in `PLAN.md`.
+The error moves only on the failure path, so it goes where the success path never looks: a pending list, as in `PLAN_DRAFT.md`.
 
 ```c
 extern struct EzError* Ez__fault;   /* thread-local once threading exists */

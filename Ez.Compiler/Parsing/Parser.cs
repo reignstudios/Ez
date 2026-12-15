@@ -1770,7 +1770,7 @@ public struct Parser
 	{
 		switch (kind)
 		{
-			case Token.Kind.AsKeyword: return 5;
+			case Token.Kind.AsKeyword: return 7;
 			case Token.Kind.EqualOperator:
 			case Token.Kind.PlusEqualOperator:
 			case Token.Kind.MinusEqualOperator:
@@ -1782,13 +1782,24 @@ public struct Parser
 				return 1;
 			case Token.Kind.AndKeyword:
 				return 2;
+			case Token.Kind.BitOrOperator:
+			case Token.Kind.BitAndOperator:
+				return 4;
+			case Token.Kind.PlusOperator:
+			case Token.Kind.MinusOperator:
+				return 5;
 			case Token.Kind.MultiplyOperator:
 			case Token.Kind.DivideOperator:
 			case Token.Kind.ModuloOperator:
-				return 4;
+				return 6;
 			default:
-				return 3;
+				return 3; // Comparisons.
 		}
+	}
+
+	private static bool isRightAssociative(Token.Kind kind)
+	{
+		return binaryPrecedence(kind) == 0; // Assignments.
 	}
 
 	private BinaryOperator parseBinaryOperator(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node nodeA)
@@ -1801,7 +1812,9 @@ public struct Parser
 			return new BinaryOperator(operToken, nodeA, this.tryParseTypeNode() ??
 				throw new Compiler.Error($"Expected a type after `as`: {this.token.toError()}"));
 
-		var nodeB = this.parseNode(ownModule, ownDefine, ownScope, binaryPrecedence(operToken.kind));
+		var rightPrecedence = binaryPrecedence(operToken.kind);
+		if (!isRightAssociative(operToken.kind)) rightPrecedence++;
+		var nodeB = this.parseNode(ownModule, ownDefine, ownScope, rightPrecedence);
 		return new BinaryOperator(operToken, nodeA, nodeB);
 	}
 

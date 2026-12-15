@@ -1,0 +1,66 @@
+struct Val
+{
+	var me.x Int
+
+	init(x Int) { me.x = x }
+
+	func me - (other Val) Val
+	{
+		return Val(me.x - other.x)
+	}
+
+	func me / (other Val) Val
+	{
+		return Val(me.x / other.x)
+	}
+}
+
+init()
+{
+	var a = 10
+	var b = 4
+	var c = 3
+
+	# Left-associative arithmetic.
+	if a - b - c != 3 { C.Lib.exit(1) }
+	if 100 / a / 5 != 2 { C.Lib.exit(2) }
+	if a - b + c != 9 { C.Lib.exit(3) }
+	if 100 % 7 % 2 != 0 { C.Lib.exit(4) }
+
+	# Multiplication binds tighter than addition, on either side.
+	if a + b * c != 22 { C.Lib.exit(5) }
+	if a * b + c != 43 { C.Lib.exit(6) }
+	if a - b * c + 1 != -1 { C.Lib.exit(7) }
+
+	# Arithmetic binds tighter than comparison.
+	var less = a + 1 < b
+	if less { C.Lib.exit(8) }
+	if b < a + 1 != true { C.Lib.exit(9) }
+	if a - b - c == 3 and b + c == 7 { } else { C.Lib.exit(10) }
+
+	# Parentheses override.
+	if a - (b - c) != 9 { C.Lib.exit(11) }
+	if (a + b) * c != 42 { C.Lib.exit(12) }
+
+	# Overloaded operators group the same way.
+	var va = Val(10)
+	var vb = Val(4)
+	var vc = Val(3)
+	var vd = va - vb - vc
+	if vd.x != 3 { C.Lib.exit(13) }
+	var ve = Val(100) / va / Val(5)
+	if ve.x != 2 { C.Lib.exit(14) }
+	var vf = va - vb / Val(2)
+	if vf.x != 8 { C.Lib.exit(15) }
+
+	# Assignment stays right-associative and lowest.
+	var total = 0
+	total = a - b - c
+	if total != 3 { C.Lib.exit(16) }
+	total += a - b
+	if total != 9 { C.Lib.exit(17) }
+
+	# Bitwise operators sit between comparison and addition.
+	if (6 & 3 + 1) != 4 { C.Lib.exit(18) }
+	if (a | 1) != 11 { C.Lib.exit(19) }
+}

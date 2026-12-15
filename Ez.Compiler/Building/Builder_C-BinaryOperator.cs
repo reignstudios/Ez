@@ -157,7 +157,7 @@ public partial class Builder_C
 					this.writePointerMarks(writer, nodeATypeName!, nodeAPointerDepth, nodeBTypeName!, nodeBPointerDepth, !isEqualOp);
 				}
 				if (nodeAIsIndirectRef) writer.Write('*');
-				this.writeNode(writer, oper.nodeA, context);
+				this.writeOperand(writer, oper.nodeA, context);
 			}
 
 			writer.Write(' ');
@@ -180,10 +180,19 @@ public partial class Builder_C
 					this.writePointerMarks(writer, nodeBTypeName, nodeBPointerDepth, nodeATypeName!, nodeAPointerDepth, !isEqualOp);
 				}
 				if (nodeBIsIndirectRef) writer.Write('*');
-				this.writeNode(writer, oper.nodeB, context);
+				this.writeOperand(writer, oper.nodeB, context);
 			}
 
 		}
+	}
+
+	// Ez and C rank some operators differently, so nested built-in operators keep their Ez grouping explicitly.
+	private void writeOperand(StreamWriter writer, Node operand, DefineContext context)
+	{
+		var nested = operand is BinaryOperator binary && binary.funcDefine == null && binary.token.kind != Token.Kind.AsKeyword;
+		if (nested) writer.Write('(');
+		this.writeNode(writer, operand, context);
+		if (nested) writer.Write(')');
 	}
 
 	private void writeBinaryOperatorCall(StreamWriter writer, BinaryOperator oper, DefineContext context)
