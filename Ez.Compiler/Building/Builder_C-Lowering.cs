@@ -136,6 +136,23 @@ public partial class Builder_C : IrNames
 		return this.activeGenerics;
 	}
 
+	IrContext IrNames.context()
+	{
+		return new IrContext(this.activeGenericTypeDefine, this.activeGenerics);
+	}
+
+	void IrNames.setContext(IrContext context)
+	{
+		this.activeGenericTypeDefine = context.type;
+		this.activeGenerics = context.generics;
+	}
+
+	IrContext IrNames.iteratorContext(FuncDefine function, TypeName? receiverType)
+	{
+		var owner = function.ownDefine as TypeDefine;
+		return new IrContext(owner, owner == null ? null : this.getEmissionBindings(receiverType));
+	}
+
 	string IrNames.typeSymbol(TypeName type)
 	{
 		using var stream = new MemoryStream();

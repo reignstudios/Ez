@@ -16,6 +16,22 @@ internal interface IrNames
 	Node? specializationNode(NamedDefine define); // The argument a specialization parameter stands for.
 	bool isActiveOwner(TypeDefine type);
 	UsedGenerics? activeBindings();
+	IrContext context();
+	void setContext(IrContext context);
+	IrContext iteratorContext(FuncDefine function, TypeName? receiverType); // The context an iterator's body is written under.
+}
+
+// The generic type whose members are being written, and its bindings.
+internal sealed class IrContext
+{
+	internal TypeDefine? type;
+	internal UsedGenerics? generics;
+
+	internal IrContext(TypeDefine? type, UsedGenerics? generics)
+	{
+		this.type = type;
+		this.generics = generics;
+	}
 }
 
 internal enum LoweringMode
@@ -46,7 +62,7 @@ internal sealed class Lowering
 
 	private IrFunction function = null!;
 	private List<IrStatement> statements = null!;
-	private readonly Dictionary<NamedDefine, IrLocal> locals = new();
+	private Dictionary<NamedDefine, IrLocal> locals = new();
 	private readonly HashSet<string> usedNames = new();
 	private readonly HashSet<string> addressed = new(); // Locals whose address escapes; a call may change them.
 	private readonly List<int> loops = new();
@@ -56,6 +72,40 @@ internal sealed class Lowering
 	private bool meIsBorrow;
 	private LoweringMode mode;
 	private const string initSuffix = "__init";
+
+	// The receiver and mode a body is lowered under. An iterator's body and its caller's loop body alternate.
+	private sealed class Frame
+	{
+		internal IrLocal? meLocal;
+		internal TypeDefine? meOwner;
+		internal IrLocal? meVariable;
+		internal bool meIsBorrow;
+		internal LoweringMode mode;
+	}
+
+	// An iterator being written in place of the `for` loop that calls it.
+	private sealed class IteratorExpansion
+	{
+		internal FuncDefine function = null!;
+		internal ForAction loop = null!;
+		internal IteratorExpansion? caller;
+		internal IrContext callerContext = null!;
+		internal Frame callerFrame = null!;
+		internal int endLabel;
+	}
+
+	// A `yield` whose loop body is being written. Leaving that body early must clean up the iterator.
+	private sealed class ActiveYield
+	{
+		internal IteratorExpansion expansion = null!;
+		internal ReturnAction action = null!;
+		internal IrContext context = null!;
+		internal Dictionary<NamedDefine, IrLocal> locals = null!;
+		internal ActiveYield? parent;
+	}
+
+	private IteratorExpansion? expansion;
+	private ActiveYield? activeYield;
 
 	internal string? fallbackReason;
 
@@ -67,6 +117,7 @@ internal sealed class Lowering
 	internal IrFunction? tryLowerFunction(FuncDefine funcDef, LoweringMode mode)
 	{
 		this.fallbackReason = null;
+		var context = this.names.context();
 		try
 		{
 			this.addressed.Clear();
@@ -85,6 +136,10 @@ internal sealed class Lowering
 			// The old writer reports the same problem when it takes over.
 			this.fallbackReason = "error: " + error.Message;
 			return null;
+		}
+		finally
+		{
+			this.names.setContext(context); // An iterator expansion may have been abandoned part-way.
 		}
 	}
 
@@ -121,6 +176,8 @@ internal sealed class Lowering
 		this.meVariable = null;
 		this.meIsBorrow = false;
 		this.mode = mode;
+		this.expansion = null;
+		this.activeYield = null;
 
 		var setup = funcDef.constructorSetup;
 		if (mode != LoweringMode.Body && (setup.Length == 0 || setup[0] is not VarDefine)) throw unsupported("constructor setup");
@@ -561,6 +618,7 @@ internal sealed class Lowering
 	{
 		if (node is VarDefine varDef) this.lowerLocal(varDef);
 		else if (node is ForAction forAction) this.lowerLoop(forAction);
+		else if (node is AllAction allAction) this.lowerScope(allAction.definition); // Already rewritten into plain loops.
 		else if (node is BreakAction breakAction) this.lowerBreak(breakAction);
 		else if (node is ReturnAction returnAction) this.lowerReturn(returnAction);
 		else if (node is BinaryOperator binary) this.lowerAssignment(binary);
@@ -587,7 +645,8 @@ internal sealed class Lowering
 	private void lowerLocal(VarDefine varDef)
 	{
 		if (varDef.isDef()) return; // Constants are substituted where they are used.
-		if (varDef.meToken != null || varDef.isIteratorBinding || varDef.flexibleArrayToken != null) throw unsupported("local binding");
+		if (varDef.isIteratorBinding) return; // Bound at each `yield`.
+		if (varDef.meToken != null || varDef.flexibleArrayToken != null) throw unsupported("local binding");
 
 		var typeName = this.bound(varDef.getTypeName());
 		var type = this.lowerType(typeName);
@@ -596,9 +655,7 @@ internal sealed class Lowering
 
 		var isMe = varDef.nameToken.kind == Token.Kind.MeKeyword;
 		var name = isMe ? "me" : "_" + varDef.nameToken.toText();
-		var unique = name;
-		for (int n = 1; !this.usedNames.Add(unique); ++n) unique = name + "_" + n; // An inner local may shadow an outer one.
-		var local = this.function.addLocal(unique, type);
+		var local = this.addUniqueLocal(name, type);
 		if (isMe) this.meVariable = local;
 
 		// The initializer is lowered before the name is visible, so it can still read a shadowed outer binding.
@@ -618,9 +675,184 @@ internal sealed class Lowering
 		this.statements.Add(IrStatement.assign(place, this.lowerCoerced(source, targetTypeName, place.type)));
 	}
 
+	// An inner local may shadow an outer one, and an iterator's locals share the function with its caller's.
+	private IrLocal addUniqueLocal(string name, IrType type)
+	{
+		var unique = name;
+		for (int n = 1; !this.usedNames.Add(unique); ++n) unique = name + "_" + n;
+		return this.function.addLocal(unique, type);
+	}
+
+	private Frame captureFrame()
+	{
+		var frame = new Frame();
+		frame.meLocal = this.meLocal;
+		frame.meOwner = this.meOwner;
+		frame.meVariable = this.meVariable;
+		frame.meIsBorrow = this.meIsBorrow;
+		frame.mode = this.mode;
+		return frame;
+	}
+
+	private void applyFrame(Frame frame)
+	{
+		this.meLocal = frame.meLocal;
+		this.meOwner = frame.meOwner;
+		this.meVariable = frame.meVariable;
+		this.meIsBorrow = frame.meIsBorrow;
+		this.mode = frame.mode;
+	}
+
+	// `for name = iterator(...)`: the iterator's body is written in place, and the loop body at each `yield`.
+	private void lowerIteratorLoop(ForAction loop)
+	{
+		var call = loop.iteratorCall!;
+		var iterator = call.funcDefine;
+		if (iterator == null) throw unsupported("unresolved iterator");
+		if (call.valueSpecialization != null) throw unsupported("specialized iterator");
+		if (iterator.definition is not CodeScope body) throw unsupported("iterator without body");
+
+		for (var parent = this.expansion; parent != null; parent = parent.caller)
+		{
+			if (parent.function == iterator) throw new Compiler.Error($"Recursive iterator expansion: {iterator.nameToken.toError()}");
+		}
+
+		var context = this.bound(call.getGenericContextTypeName());
+		var owner = iterator.ownDefine as TypeDefine;
+		if (owner != null && owner.isGeneric() && context != null && context.genericArgs != null)
+		{
+			var contextDefine = context.getTypeDefine();
+			contextDefine = contextDefine?.getTypeDefine() ?? contextDefine;
+			if (contextDefine != owner) throw unsupported("generic owner context");
+		}
+
+		// The receiver and arguments are evaluated once, by the caller, before the iterator starts.
+		IrLocal? me = null;
+		if (iterator.meToken != null)
+		{
+			if (owner == null) throw unsupported("receiver owner");
+			var receiver = call.node.findMeNode() ?? (loop.condition as DotOperator)?.nodeA;
+			if (receiver == null) throw new Compiler.Error($"Iterator requires a receiver: {iterator.nameToken.toError()}");
+			var type = this.receiverType(owner, context);
+			me = this.addUniqueLocal("ez_iter_me", type);
+			this.statements.Add(IrStatement.assign(IrPlace.ofLocal(me), this.coerce(this.lowerValue(receiver), type)));
+		}
+
+		var count = call.arguments == null ? 0 : call.arguments.Length;
+		if (count != (iterator.parameters == null ? 0 : iterator.parameters.Length)) throw unsupported("argument count");
+		var parameterLocals = new IrLocal[count];
+		for (int i = 0; i < count; ++i)
+		{
+			var parameter = iterator.parameters![i];
+			if (parameter.isSpecializationParameter) throw unsupported("specialized iterator");
+			var typeName = parameter.getTypeName();
+			if (typeName != null) typeName = this.names.calleeType(typeName, iterator, context, null);
+			var isRef = parameter.isIndirectRef(typeName);
+			var type = this.lowerType(typeName);
+			if (isRef) type = IrType.pointer(type);
+			var local = this.addUniqueLocal("ez_iter__" + parameter.nameToken.toText(), type);
+			this.lowerStore(IrPlace.ofLocal(local), call.arguments![i], isRef ? null : typeName);
+			parameterLocals[i] = local;
+		}
+
+		var entered = new IteratorExpansion();
+		entered.function = iterator;
+		entered.loop = loop;
+		entered.caller = this.expansion;
+		entered.callerContext = this.names.context();
+		entered.callerFrame = this.captureFrame();
+		entered.endLabel = this.function.addLabel();
+
+		var callerLocals = this.locals;
+		this.locals = new Dictionary<NamedDefine, IrLocal>(callerLocals);
+		for (int i = 0; i < count; ++i) this.locals[iterator.parameters![i]] = parameterLocals[i];
+
+		this.names.setContext(this.names.iteratorContext(iterator, context));
+		this.meLocal = me;
+		this.meOwner = me == null ? null : owner;
+		this.meVariable = null;
+		this.meIsBorrow = false;
+		this.mode = LoweringMode.Body;
+		this.expansion = entered;
+
+		var outer = this.statements;
+		var block = new List<IrStatement>();
+		this.statements = block;
+		this.lowerScope(body);
+		this.statements = outer;
+
+		this.expansion = entered.caller;
+		this.applyFrame(entered.callerFrame);
+		this.names.setContext(entered.callerContext);
+		this.locals = callerLocals;
+
+		this.statements.Add(IrStatement.block(entered.endLabel, block));
+	}
+
+	// Binds the loop variable and writes the caller's loop body where the iterator yields.
+	private void lowerYield(IteratorExpansion yielding, ReturnAction action)
+	{
+		if (action.result == null) throw unsupported("yield without value");
+		var typeName = this.bound(yielding.function.getTypeName());
+		var type = this.lowerType(typeName);
+		var isRef = yielding.function.returnDefine != null && yielding.function.returnDefine.isIndirectRef(typeName);
+		if (isRef) type = IrType.pointer(type);
+		var value = this.lowerCoerced(action.result, isRef ? null : typeName, type);
+
+		var iteratorContext = this.names.context();
+		var iteratorFrame = this.captureFrame();
+		var iteratorLocals = this.locals;
+		this.names.setContext(yielding.callerContext);
+		this.applyFrame(yielding.callerFrame);
+		this.expansion = yielding.caller;
+
+		var binding = yielding.loop.binding!;
+		var bindingTypeName = this.bound(binding.getTypeName());
+		var bindingType = this.lowerType(bindingTypeName);
+		if (binding.isIndirectRef(bindingTypeName)) bindingType = IrType.pointer(bindingType);
+		var local = this.addUniqueLocal("_" + binding.nameToken.toText(), bindingType);
+		this.statements.Add(IrStatement.assign(IrPlace.ofLocal(local), this.coerce(value, bindingType)));
+
+		this.locals = new Dictionary<NamedDefine, IrLocal>(iteratorLocals);
+		this.locals[binding] = local;
+
+		var previousYield = this.activeYield;
+		var current = new ActiveYield();
+		current.expansion = yielding;
+		current.action = action;
+		current.context = iteratorContext;
+		current.locals = iteratorLocals;
+		current.parent = previousYield;
+		this.activeYield = current;
+
+		this.lowerScope(yielding.loop.definition);
+
+		this.activeYield = previousYield;
+		this.locals = iteratorLocals;
+		this.expansion = yielding;
+		this.applyFrame(iteratorFrame);
+		this.names.setContext(iteratorContext);
+	}
+
+	// Drops what the iterator holds at a `yield` when the loop body leaves without resuming it.
+	private void lowerYieldCleanup(ActiveYield current)
+	{
+		var context = this.names.context();
+		var callerLocals = this.locals;
+		this.names.setContext(current.context);
+		this.locals = current.locals;
+		this.lowerCleanup(current.action.scopeExitFrees, current.action.freeScopeExits);
+		this.locals = callerLocals;
+		this.names.setContext(context);
+	}
+
 	private void lowerLoop(ForAction forAction)
 	{
-		if (forAction.iteratorCall != null) throw unsupported("iterator loop");
+		if (forAction.iteratorCall != null)
+		{
+			this.lowerIteratorLoop(forAction);
+			return;
+		}
 
 		var label = this.function.addLabel();
 		var outer = this.statements;
@@ -642,7 +874,20 @@ internal sealed class Lowering
 
 	private void lowerBreak(BreakAction breakAction)
 	{
-		if (breakAction.iteratorTarget != null) throw unsupported("iterator break");
+		if (breakAction.iteratorTarget != null)
+		{
+			this.lowerCleanup(breakAction.scopeExitFrees, breakAction.freeScopeExits);
+			for (var current = this.activeYield; current != null; current = current.parent)
+			{
+				this.lowerYieldCleanup(current);
+				if (current.expansion.loop == breakAction.iteratorTarget)
+				{
+					this.statements.Add(IrStatement.leave(current.expansion.endLabel));
+					return;
+				}
+			}
+			throw new Compiler.Error("Missing expansion for iterator break.");
+		}
 		if (this.loops.Count == 0) throw unsupported("break outside loop");
 		this.lowerCleanup(breakAction.scopeExitFrees, breakAction.freeScopeExits);
 		this.statements.Add(IrStatement.leave(this.loops[this.loops.Count - 1]));
@@ -650,6 +895,23 @@ internal sealed class Lowering
 
 	private void lowerReturn(ReturnAction returnAction)
 	{
+		if (this.expansion != null && returnAction.ownDefine == this.expansion.function)
+		{
+			if (returnAction.isYield)
+			{
+				this.lowerYield(this.expansion, returnAction);
+				return;
+			}
+
+			// The iterator ends: the loop that called it is done.
+			for (var current = this.activeYield; current != null && current.expansion.caller == this.expansion; current = current.parent)
+			{
+				this.lowerYieldCleanup(current);
+			}
+			this.lowerCleanup(returnAction.scopeExitFrees, returnAction.freeScopeExits);
+			this.statements.Add(IrStatement.leave(this.expansion.endLabel));
+			return;
+		}
 		if (returnAction.isYield) throw unsupported("yield");
 
 		IrValue? value = null;
@@ -667,6 +929,10 @@ internal sealed class Lowering
 		var outer = this.statements;
 		var cleanup = new List<IrStatement>();
 		this.statements = cleanup;
+		for (var current = this.activeYield; current != null; current = current.parent)
+		{
+			this.lowerYieldCleanup(current);
+		}
 		this.lowerCleanup(returnAction.scopeExitFrees, returnAction.freeScopeExits);
 		this.statements = outer;
 
