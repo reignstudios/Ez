@@ -1,0 +1,81 @@
+var held Triple
+
+struct Triple
+{
+	var me.a Int
+	var me.b Int
+	var me.c Int
+
+	init(a Int, b Int, c Int)
+	{
+		me.a = a
+		me.b = b
+		me.c = c
+	}
+
+	func me.rotated() Triple
+	{
+		return Triple(me.b, me.c, me.a)
+	}
+}
+
+func rotate(t Triple) Triple
+{
+	return Triple(t.b, t.c, t.a)
+}
+
+# Reads the global it is assigned to.
+func heldRotated() Triple
+{
+	return Triple(held.b, held.c, held.a)
+}
+
+func twice(t Triple) Triple
+{
+	return rotate(rotate(t))
+}
+
+func pick(first Bool, x Triple, y Triple) Triple
+{
+	if first { return x }
+	return y
+}
+
+init()
+{
+	# A new local is built directly.
+	var x = rotate(Triple(1, 2, 3))
+	if x.a != 2 { C.Lib.exit(1) }
+	if x.c != 1 { C.Lib.exit(2) }
+
+	# A live variable passed to the function that rebuilds it.
+	x = rotate(x)
+	if x.a != 3 { C.Lib.exit(3) }
+	if x.b != 1 { C.Lib.exit(4) }
+	if x.c != 2 { C.Lib.exit(5) }
+
+	x = x.rotated()
+	if x.a != 1 { C.Lib.exit(6) }
+	if x.c != 3 { C.Lib.exit(7) }
+
+	# A global read by the callee.
+	held = Triple(4, 5, 6)
+	held = heldRotated()
+	if held.a != 5 { C.Lib.exit(8) }
+	if held.b != 6 { C.Lib.exit(9) }
+	if held.c != 4 { C.Lib.exit(10) }
+
+	# A result returned up two calls.
+	var y = twice(Triple(7, 8, 9))
+	if y.a != 9 { C.Lib.exit(11) }
+	if y.b != 7 { C.Lib.exit(12) }
+
+	# A result used as an argument and as a receiver without being stored.
+	if rotate(y).a != 7 { C.Lib.exit(13) }
+	if rotate(y).rotated().a != 8 { C.Lib.exit(14) }
+
+	y = pick(false, y, x)
+	if y.a != 1 { C.Lib.exit(15) }
+	y = pick(true, y, held)
+	if y.c != 3 { C.Lib.exit(16) }
+}

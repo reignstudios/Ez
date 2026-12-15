@@ -66,7 +66,8 @@ public partial class Builder_C
 
 		// Type
 		var funcTypeName = funcDef.getTypeName() is TypeName unboundFuncTypeName ? this.getBoundTypeName(unboundFuncTypeName) : null;
-		if (funcTypeName == null) writer.Write("void");
+		var viaDestination = funcTypeName != null && Lowering.returnsThroughDestination(funcDef, funcTypeName);
+		if (funcTypeName == null || viaDestination) writer.Write("void");
 		else
 		{
 			this.writeTypeName(writer, funcTypeName, DefineContext.Member);
@@ -121,6 +122,15 @@ public partial class Builder_C
 				
 				this.writeParamDefine(writer, funcDef.parameters[i]);
 			}
+		}
+
+		if (viaDestination)
+		{
+			if (wroteParams || wroteMe) writer.Write(", ");
+			wroteParams = true;
+			this.writeTypeName(writer, funcTypeName!, DefineContext.Member);
+			writer.Write("* ");
+			writer.Write(Lowering.destinationName);
 		}
 
 		if (!wroteMe && !wroteParams)

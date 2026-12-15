@@ -70,7 +70,9 @@ internal sealed class Lowering
 	private IrLocal? meVariable; // The instance under construction in an `init`.
 	private bool meIsBorrow;
 	private LoweringMode mode;
+	private IrLocal? destination; // The hidden parameter the function writes its result through, if it has one.
 	private const string initSuffix = "__init";
+	internal const string destinationName = "ez_result";
 
 	// The receiver and mode a body is lowered under. An iterator's body and its caller's loop body alternate.
 	private sealed class Frame
@@ -149,6 +151,7 @@ internal sealed class Lowering
 			this.meVariable = null;
 			this.meIsBorrow = false;
 			this.mode = LoweringMode.Body;
+			this.destination = null;
 			this.expansion = null;
 			this.activeYield = null;
 
@@ -189,7 +192,12 @@ internal sealed class Lowering
 
 		var symbol = this.names.functionSymbol(funcDef);
 		var isInitializer = mode == LoweringMode.Initializer;
-		this.function = new IrFunction(isInitializer ? symbol + initSuffix : symbol, isInitializer ? IrType.voidType : this.returnType(funcDef));
+		var resultTypeName = this.bound(funcDef.getTypeName());
+		var viaDestination = mode == LoweringMode.Body && resultTypeName != null && returnsThroughDestination(funcDef, resultTypeName);
+		var functionType = IrType.voidType;
+		if (!isInitializer && !viaDestination) functionType = this.returnType(funcDef);
+		this.function = new IrFunction(isInitializer ? symbol + initSuffix : symbol, functionType);
+		this.destination = null;
 		this.function.isLocal = !funcDef.isUsedByOtherModules;
 		this.function.token = funcDef.nameToken;
 		this.statements = this.function.body;
@@ -231,6 +239,12 @@ internal sealed class Lowering
 				this.usedNames.Add(name);
 				this.locals[parameter] = this.function.addParameter(name, this.parameterType(parameter));
 			}
+		}
+
+		if (viaDestination)
+		{
+			this.usedNames.Add(destinationName);
+			this.destination = this.function.addParameter(destinationName, IrType.pointer(this.lowerType(resultTypeName)));
 		}
 
 		switch (mode)
@@ -276,6 +290,29 @@ internal sealed class Lowering
 	private TypeName? typeOf(Node node)
 	{
 		return this.bound(node.getTypeName());
+	}
+
+	// True when the function writes its result through a hidden trailing destination instead of returning it:
+	// a `piece`, a `tuple`, a weak reference, or a `struct`/`union` the target does not return in a register.
+	// `typeName` is the result type under the specialization in use.
+	internal static bool returnsThroughDestination(FuncDefine funcDef, TypeName typeName)
+	{
+		if (funcDef.keyToken.kind != Token.Kind.FuncKeyword) return false;
+		if (funcDef.hasAttribute<ExternAttribute>()) return false; // Keeps its C calling convention.
+		if (funcDef.returnDefine == null || funcDef.returnDefine.isIndirectRef(typeName)) return false;
+		typeName = typeName.getTypeName() ?? typeName;
+		if (typeName.pointerTokens != null) return false;
+		if (typeName.isWeak()) return true;
+
+		var typeDefine = typeName.getTypeDefine()?.getTypeDefine();
+		if (typeDefine == null || typeDefine is GenericDefine) return false;
+		if (typeDefine.isPointerWhenMember() || typeDefine.hasAttribute<ExternAttribute>()) return false;
+		if (typeDefine.isTuple() || typeDefine.keyToken.kind == Token.Kind.PieceKeyword) return true;
+		if (!typeDefine.isStruct() && !typeDefine.isUnion()) return false;
+
+		// Windows x64 returns a struct in a register only when its size is 1, 2, 4 or 8 bytes.
+		var size = MemoryLayout.resolve(typeName).size;
+		return size != 1 && size != 2 && size != 4 && size != 8;
 	}
 
 	private IrType returnType(FuncDefine funcDef)
@@ -945,11 +982,20 @@ internal sealed class Lowering
 		// The `return me` that ends an `init` belongs to the constructor, not to `__init`.
 		if (returnAction.result != null && this.mode != LoweringMode.Initializer)
 		{
-			if (this.function.returnType.kind == IrTypeKind.Void) throw unsupported("value return in void function");
 			var funcDef = returnAction.ownDefine as FuncDefine;
 			var typeName = this.bound(funcDef?.getTypeName());
 			if (funcDef?.returnDefine == null || funcDef.returnDefine.isIndirectRef(typeName)) typeName = null;
-			value = this.lowerCoerced(returnAction.result, typeName, this.function.returnType);
+			if (this.destination != null)
+			{
+				// The caller only passes storage that holds nothing yet, so the result is built in it.
+				var target = IrPlace.ofTarget(IrValue.read(IrPlace.ofLocal(this.destination)));
+				this.lowerStore(target, returnAction.result, typeName, true);
+			}
+			else
+			{
+				if (this.function.returnType.kind == IrTypeKind.Void) throw unsupported("value return in void function");
+				value = this.lowerCoerced(returnAction.result, typeName, this.function.returnType);
+			}
 		}
 
 		// The result is evaluated before cleanup runs, and held while it does.
@@ -1409,7 +1455,7 @@ internal sealed class Lowering
 			var built = this.lowerConstruct(call, result, fresh, context);
 			if (built != null) return built;
 		}
-		return this.lowerInvokeIn(call.funcDefine, call.node.findMeNode(), call.arguments, result, needValue, null, context, call.valueSpecialization);
+		return this.lowerInvokeIn(call.funcDefine, call.node.findMeNode(), call.arguments, result, needValue, null, context, call.valueSpecialization, false, fresh);
 	}
 
 	// An `init` of a type stored inline, which has an `__init` that builds into storage the caller provides.
@@ -1476,7 +1522,8 @@ internal sealed class Lowering
 	// With `basePart` set, the call runs the callee's `__init` on that storage.
 	// `context` is the concrete type a generic owner is used as; `values` are the callee's specialization arguments.
 	// `copyReceiver` gives an operator its own copy of a struct receiver: operators build their result in `me`.
-	private IrValue? lowerInvokeIn(FuncDefine callee, Node? meNode, Node[]? argumentNodes, IrPlace? result, bool needValue, IrValue? basePart, TypeName? context, Generic[]? values, bool copyReceiver = false)
+	// `fresh` says `result` holds nothing yet, so a callee with a hidden destination may build directly in it.
+	private IrValue? lowerInvokeIn(FuncDefine callee, Node? meNode, Node[]? argumentNodes, IrPlace? result, bool needValue, IrValue? basePart, TypeName? context, Generic[]? values, bool copyReceiver = false, bool fresh = false)
 	{
 		var isInit = callee.keyToken.kind == Token.Kind.InitKeyword;
 		var isFini = callee.keyToken.kind == Token.Kind.FiniKeyword;
@@ -1502,6 +1549,7 @@ internal sealed class Lowering
 
 		var returnType = IrType.voidType;
 		var isBorrow = false;
+		var viaDestination = false;
 		var returnTypeName = callee.getTypeName();
 		if (basePart == null && returnTypeName != null && callee.returnDefine != null)
 		{
@@ -1509,6 +1557,7 @@ internal sealed class Lowering
 			returnType = this.lowerType(returnTypeName);
 			isBorrow = callee.returnDefine.isIndirectRef(returnTypeName);
 			if (isBorrow) returnType = IrType.pointer(returnType);
+			viaDestination = returnsThroughDestination(callee, returnTypeName);
 		}
 		if (needValue && returnType.kind == IrTypeKind.Void) throw unsupported("void call as value");
 
@@ -1567,9 +1616,25 @@ internal sealed class Lowering
 		}
 
 		if (basePart != null) lowered.Insert(0, basePart);
-		var arguments = lowered.ToArray();
 		var symbol = this.names.calleeSymbol(callee, context, values);
 		if (basePart != null) symbol += initSuffix;
+
+		if (viaDestination)
+		{
+			// Anything but fresh storage is built in a temporary and committed afterwards, so `x = f(x)` stays correct.
+			var destination = result;
+			if (!needValue || destination == null || !fresh || !IrType.same(destination.type, returnType))
+				destination = IrPlace.ofLocal(this.function.addTemporary(returnType));
+			lowered.Add(IrValue.addressOf(destination));
+			this.statements.Add(IrStatement.call(symbol, lowered.ToArray(), null));
+			if (!needValue) return null;
+			var built = IrValue.read(destination);
+			if (result == null || destination == result) return built;
+			this.statements.Add(IrStatement.assign(result, this.coerce(built, result.type)));
+			return IrValue.read(result);
+		}
+
+		var arguments = lowered.ToArray();
 		if (!needValue)
 		{
 			this.statements.Add(IrStatement.call(symbol, arguments, null));

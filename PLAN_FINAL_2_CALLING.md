@@ -95,12 +95,12 @@ Done:
 
 - Struct `me` by reference, mutating-method inference, rejection on `const` and temporary receivers.
 - `init` of an inline type (`struct`, `union`, `piece`, `tuple`) calls `T__init` on the storage directly. A new local and a field of `me` inside `init` (when the assigned value does not use `me`) are built in place; every other target is built in a temporary and committed afterwards. Test: `Pass/Types/ConstructInPlace.ez`.
+- Hidden trailing destination (`T* ez_result`) for `func` results that are a `piece`, a `tuple`, a weak reference, or a `struct`/`union` not returned in a register (Windows rule for now: size other than 1, 2, 4 or 8 bytes). `return T(args)` builds in the destination; a call passes a new local directly and uses a temporary for any other target. `@extern` functions and types keep C's convention. Test: `Pass/Types/ReturnDestination.ez`.
 
 Still open in phase 2:
 
-- Hidden trailing destination for ordinary functions returning a large value, `piece` or `tuple` (`shared = flipped()` still returns by value).
 - The by-value wrapper `T(args)` is still emitted for inline types, although calls no longer use it.
-- A `return T(args)` builds in a temporary and returns a copy; it becomes in-place once the function has a destination.
+- The register rule is hard-coded to Windows x64; it moves into the target profile when a second target is verified.
 
 Found on the way, both older than phase 2 and not fixed yet:
 

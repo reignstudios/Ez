@@ -28,6 +28,7 @@ internal sealed record MemoryLayout(int size, int alignment)
 			throw new Compiler.Error($"Memory layout requires a concrete type: {type.token.toError()}");
 		
 		var bindings = type.usedGenerics;
+		if (definition.isGeneric() && bindings == null) bindings = findSpecialization(definition, type);
 		if (definition.isGeneric() && bindings == null)
 			throw new Compiler.Error($"Memory layout requires a concrete specialization: {type.token.toError()}");
 		
@@ -44,6 +45,27 @@ internal sealed record MemoryLayout(int size, int alignment)
 		{
 			active.Remove(key);
 		}
+	}
+
+	// A type substituted during the build has no cached bindings; its specialization is already registered.
+	private static UsedGenerics? findSpecialization(TypeDefine definition, TypeName type)
+	{
+		if (type.genericArgs == null || definition.usedGenerics == null) return null;
+		foreach (var specialization in definition.usedGenerics)
+		{
+			if (specialization.arguments.Length != type.genericArgs.Length) continue;
+			var isMatch = true;
+			for (int i = 0; i < type.genericArgs.Length; ++i)
+			{
+				if (!UsedGenerics.argumentsMatch(type.genericArgs[i], specialization.arguments[i]))
+				{
+					isMatch = false;
+					break;
+				}
+			}
+			if (isMatch) return specialization;
+		}
+		return null;
 	}
 
 	private static MemoryLayout calculate(TypeDefine definition, UsedGenerics? bindings, HashSet<(TypeDefine, UsedGenerics?)> active)
