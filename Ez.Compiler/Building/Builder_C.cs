@@ -73,6 +73,7 @@ public partial class Builder_C : Builder
 			using (var writer = new StreamWriter(stream, leaveOpen: true))
 			{
 				// Write the module header.
+				if (module == Compiler.mainModule) writer.WriteLine("#define EZ_DEFINE_FIXED_ALLOC_HEAP");
 				this.writeUseExterns(writer, module);
 				if (module.exitModules.Count != 0 || module.hasExitFinalizers) writer.WriteLine("#include <stdlib.h>");
 

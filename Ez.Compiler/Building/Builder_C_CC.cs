@@ -343,8 +343,8 @@ public static class Builder_C_CC
 	private static string getDriverOptions(BuildMode mode, CCompiler compiler, bool linking)
 	{
 		var options = getBuildArguments(mode);
-		if (compiler == CCompiler.Clang) options = options.Replace(" -flto", ""); // FIXME: This shouldn't be done it's a specific bug with my GCC/Clang setup on Windows (TODO: Remove clang from PATH and use Windows Dev Terminal instead)
-		if (!linking || compiler == CCompiler.Clang && OperatingSystem.IsWindows()) options = options.Replace(" -s", "");
+		//if (compiler == CCompiler.Clang) options = options.Replace(" -flto", ""); // FIXME: This shouldn't be done it's a specific bug with my GCC/Clang setup on Windows (TODO: Remove clang from PATH and use Windows Dev Terminal instead)
+		//if (!linking || compiler == CCompiler.Clang && OperatingSystem.IsWindows()) options = options.Replace(" -s", "");
 		return options;
 	}
 }

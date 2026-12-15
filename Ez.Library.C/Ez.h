@@ -48,7 +48,7 @@ struct EzFixedAllocPage
 };
 
 /* Fixed mapping quantum; it may span multiple OS pages. */
-enum { EzFixedAlloc_pageSize = 64 * 1024 };
+enum { EzFixedAlloc_pageSize = 4 * 1024 };
 
 struct EzFixedAlloc
 {
@@ -136,8 +136,12 @@ static inline void EzFixedAlloc_free(struct EzFixedAlloc *heap)
 
 #else
 
-/* NOTE: Single global heap atm -- will be thread-local heaps in future. */
-static struct EzFixedAlloc EzFixedAlloc_heap;
+/* The generated entry module owns the heap; all modules share it. */
+#ifdef EZ_DEFINE_FIXED_ALLOC_HEAP
+struct EzFixedAlloc EzFixedAlloc_heap = {0};
+#else
+extern struct EzFixedAlloc EzFixedAlloc_heap;
+#endif
 
 static inline void *Ez_fixed_alloc(size_t size, size_t alignment)
 {
