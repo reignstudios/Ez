@@ -336,15 +336,26 @@ public static class Builder_C_CC
 			? $"/nologo /Fe\"{output}\"{paths} /link{config}"
 			: $"{paths} {getStdCArgument(cstd)}{getDriverOptions(mode, compiler, true)}{config}{commonArgs} -o \"{output}\"";
 		
-		run(compiler, " LINK", Path.GetFileName(output), arguments);
-		plan.linkCommand = BuildPlan.command(executableName(compiler), arguments);
+		var command = BuildPlan.command(executableName(compiler), arguments);
+		var target = Path.GetFileName(output);
+		var cached = plan.linkMatches(command, output);
+		
+		if (!cached) run(compiler, " LINK", target, arguments);
+		
+		plan.linkCommand = command;
+		plan.linkStamp = BuildPlan.objectStamp(File.GetLastWriteTimeUtc(output));
+		
+		log(compiler, " LINK", target, cached, true);
 	}
 
 	private static string getDriverOptions(BuildMode mode, CCompiler compiler, bool linking)
 	{
 		var options = getBuildArguments(mode);
-		//if (compiler == CCompiler.Clang) options = options.Replace(" -flto", ""); // FIXME: This shouldn't be done it's a specific bug with my GCC/Clang setup on Windows (TODO: Remove clang from PATH and use Windows Dev Terminal instead)
-		//if (!linking || compiler == CCompiler.Clang && OperatingSystem.IsWindows()) options = options.Replace(" -s", "");
+		var windowsClang = compiler == CCompiler.Clang && OperatingSystem.IsWindows();
+		
+		if (!linking || windowsClang) options = options.Replace(" -s", "");
+		if (linking && windowsClang) options += " -fuse-ld=lld"; // LLVM bitcode must be linked by an LLVM-aware linker on Windows.
+		
 		return options;
 	}
 }

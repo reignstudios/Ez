@@ -12,6 +12,20 @@ internal sealed class BuildPlan
 	private readonly bool rebuild;
 	internal readonly List<ModuleBuild> modules = new();
 	internal string? linkCommand;
+	internal string? linkStamp;
+
+	internal bool linkMatches(string command, string output)
+	{
+		if (this.rebuild || !File.Exists(output) || this.previous.getValue(lastKeyName, "link") != command)
+			return false;
+		var outputTime = File.GetLastWriteTimeUtc(output);
+		if (this.previous.getValue(lastKeyName, "linkStamp") != objectStamp(outputTime)) return false;
+		foreach (var module in this.modules)
+		{
+			if (!module.cached || File.GetLastWriteTimeUtc(module.output) > outputTime) return false;
+		}
+		return true;
+	}
 
 	private const string lastKeyName = "last";
 	private const string modulesKeyName = "modules";
@@ -52,6 +66,7 @@ internal sealed class BuildPlan
 				if (this.linkCommand != null)
 				{
 					writer.WriteLine($"link={this.linkCommand}");
+					writer.WriteLine($"linkStamp={this.linkStamp}");
 				}
 
 				writeKey(writer, modulesKeyName);
