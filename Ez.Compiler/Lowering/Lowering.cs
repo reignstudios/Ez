@@ -132,6 +132,41 @@ internal sealed class Lowering
 		}
 	}
 
+	// A global's initializer must be a constant expression: it may not need statements or temporaries.
+	internal IrValue lowerGlobalInitializer(NamedDefine define, Node node)
+	{
+		var context = this.names.context();
+		try
+		{
+			this.addressed.Clear();
+			this.function = new IrFunction("", IrType.voidType);
+			this.statements = this.function.body;
+			this.locals.Clear();
+			this.usedNames.Clear();
+			this.loops.Clear();
+			this.meLocal = null;
+			this.meOwner = null;
+			this.meVariable = null;
+			this.meIsBorrow = false;
+			this.mode = LoweringMode.Body;
+			this.expansion = null;
+			this.activeYield = null;
+
+			var typeName = this.bound(define.getTypeName());
+			var value = this.lowerCoerced(node, typeName, this.lowerType(typeName));
+			if (this.statements.Count != 0 || this.function.locals.Count != 0) throw unsupported("initializer is not constant");
+			return value;
+		}
+		catch (IrUnsupported unsupported)
+		{
+			throw new Compiler.Error($"Cannot lower global initializer ({unsupported.Message}): {define.nameToken.toError()}");
+		}
+		finally
+		{
+			this.names.setContext(context);
+		}
+	}
+
 	private static IrUnsupported unsupported(string reason)
 	{
 		return new IrUnsupported(reason);

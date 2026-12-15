@@ -37,6 +37,14 @@ internal sealed class IrPrinter_C
 		writer.WriteLine();
 	}
 
+	// Writes the initializer of a global.
+	internal void writeConstant(TextWriter writer, IrValue value)
+	{
+		// A compound literal is not a constant expression in C.
+		if (value.kind == IrValueKind.Nil && value.type.kind == IrTypeKind.Weak) writer.Write("{0}");
+		else this.writeValue(writer, value, false);
+	}
+
 	// Writes ` { ... }` after a signature that is already written.
 	internal void writeBody(TextWriter writer, IrFunction function)
 	{

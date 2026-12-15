@@ -168,15 +168,6 @@ public partial class Builder_C : Builder
 
 	// ---
 
-	public override void writeParentheses(StreamWriter writer, Parentheses parentheses, DefineContext context)
-	{
-		writer.Write('(');
-		this.writeNode(writer, parentheses.node, context);
-		writer.Write(')');
-	}
-
-	// ---
-
 	protected override void writeGenericPathSuffix(StreamWriter writer, NamedDefine named)
 	{
 		if (this.suppressGenericPathSuffix) return;
@@ -196,53 +187,5 @@ public partial class Builder_C : Builder
 			if (argument.value != null) writer.Write(argument.value.getSuffix());
 			else this.writeMangledTypePath(writer, argument.typeName!);
 		}
-	}
-
-	// ---
-
-	private static bool isNil(Node node)
-	{
-		return TakeAction.unwrapParentheses(node) is Literal { token.kind: Token.Kind.NoneLiteral };
-	}
-
-	private void writePointerMarks(StreamWriter writer, TypeName argTypeName, int argPointerDepth, TypeName paramTypeName, int paramPointerDepth, bool allowDeref = true)
-	{
-		var argPointerCount = argPointerDepth;
-		var paramPointerCount = paramPointerDepth;
-		var pointerCountDiff = paramPointerCount - argPointerCount;
-
-		if (pointerCountDiff > 0)
-		{
-			if (pointerCountDiff > 1) throw new Compiler.Error("Failed to write pointer address: Too much depth");
-			writer.Write('&');
-		}
-		else if (pointerCountDiff < 0 && allowDeref)
-		{
-			for (int i = 0; i > pointerCountDiff; --i) writer.Write('*');
-		}
-	}
-
-	private int getResolvedPointerDepth(Node node, DefineContext context)
-	{
-		var effectiveContext = context;
-		if (effectiveContext == DefineContext.Function)
-		{
-			var isMethodReceiverMe = node is Name meName && meName.isMe && meName.define is TypeDefine;
-			var isDirectIndirectParam = node is Name paramName && paramName.define is ParamDefine paramDef && paramDef.isIndirectRef();
-			if (!isMethodReceiverMe && !isDirectIndirectParam)
-			{
-				effectiveContext = DefineContext.Member;
-			}
-		}
-
-		var resolvedTypeName = node.getTypeName() is TypeName unboundResolvedTypeName ? this.getBoundTypeName(unboundResolvedTypeName) : null;
-		if (resolvedTypeName != null && node.getTypeDefine() is GenericDefine)
-		{
-			var baseDepth = node.getPointerDepth(effectiveContext, 0);
-			var rawTypeDepth = node.getTypeName()!.getPointerDepth(effectiveContext, 0);
-			var bracketAdjustment = baseDepth - rawTypeDepth;
-			return resolvedTypeName.getPointerDepth(effectiveContext, bracketAdjustment);
-		}
-		return node.getPointerDepth(effectiveContext, 0);
 	}
 }

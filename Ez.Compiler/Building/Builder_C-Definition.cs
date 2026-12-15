@@ -17,29 +17,10 @@ public partial class Builder_C
 	{
 		writer.Write(" = ");
 
-		var assignNode = assignment.node;
-		var defineTypeName = define.getTypeName() is TypeName unboundDefineTypeName ? this.getBoundTypeName(unboundDefineTypeName) : null;
-		if (this.writeWeakConversion(writer, assignNode, defineTypeName, context, define is VarDefine variable && variable.isGlobal())) return;
-		if (this.writeAsConversion(writer, assignNode, defineTypeName, context)) return;
-		var defineTypeDef = defineTypeName?.getTypeDefine();
-		var definePointerDepth = this.getResolvedPointerDepth(define, context);
-
-		if (context != DefineContext.Generic &&
-			defineTypeDef != null &&
-			this.writeUpcastNode(writer, assignNode, defineTypeDef, definePointerDepth))
-		{
-			return;
-		}
-
-		var assignTypeName = assignNode.getTypeName() is TypeName unboundAssignTypeName ? this.getBoundTypeName(unboundAssignTypeName) : null;
-		if (assignTypeName != null && assignNode.hasMemoryAddress() && context != DefineContext.Generic)
-		{
-			var assignPointerDepth = this.getResolvedPointerDepth(assignNode, context);
-			this.writePointerMarks(writer, assignTypeName, assignPointerDepth, defineTypeName!, definePointerDepth);
-		}
-
-		this.writeNode(writer, assignNode, DefineContext.Function);
-		//this.writeNode(writer, assignNode, Context.Definition);
+		// Only globals are initialized here; locals are written by the IR.
+		if (this.lowering == null) this.lowering = new Lowering(this);
+		var value = this.lowering.lowerGlobalInitializer(define, assignment.node);
+		this.irPrinter.writeConstant(writer, value);
 	}
 
 	// ---

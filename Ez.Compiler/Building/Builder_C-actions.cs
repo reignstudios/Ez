@@ -4,49 +4,89 @@ using System.IO;
 
 public partial class Builder_C
 {
-	// Function bodies are written through the IR (see `Lowering`), so statements never reach this writer.
-	private static Compiler.Error statementOutsideBody(string kind)
+	// Function bodies and global initializers are written through the IR (see `Lowering`), so statements and expressions never reach this writer.
+	private static Compiler.Error nodeOutsideIr(string kind)
 	{
-		return new Compiler.Error($"Statement '{kind}' reached the C writer outside a lowered function body.");
+		return new Compiler.Error($"Node '{kind}' reached the C writer instead of the IR.");
+	}
+
+	public override void writeCall(StreamWriter writer, Call call, DefineContext context)
+	{
+		throw nodeOutsideIr("call");
+	}
+
+	public override void writeParentheses(StreamWriter writer, Parentheses parentheses, DefineContext context)
+	{
+		throw nodeOutsideIr("parentheses");
+	}
+
+	public override void writeBracket(StreamWriter writer, Bracket bracket)
+	{
+		throw nodeOutsideIr("bracket");
+	}
+
+	public override void writeDotOperator(StreamWriter writer, DotOperator dotOper, DefineContext context)
+	{
+		throw nodeOutsideIr("dot operator");
+	}
+
+	public override void writeUnaryOperator(StreamWriter writer, UnaryOperator uniOper, DefineContext context)
+	{
+		throw nodeOutsideIr("unary operator");
+	}
+
+	public override void writeBinaryOperator(StreamWriter writer, BinaryOperator biOper, DefineContext context)
+	{
+		throw nodeOutsideIr("binary operator");
+	}
+
+	public override void writeCopyAction(StreamWriter writer, CopyAction copyAction, DefineContext context)
+	{
+		throw nodeOutsideIr("copy");
+	}
+
+	public override void writeTakeAction(StreamWriter writer, TakeAction takeAction, DefineContext context)
+	{
+		throw nodeOutsideIr("take");
 	}
 
 	public override void writeIfAction(StreamWriter writer, IfAction ifAction, int tabCount)
 	{
-		throw statementOutsideBody("if");
+		throw nodeOutsideIr("if");
 	}
 
 	public override void writeElseAction(StreamWriter writer, ElseAction elseAction, int tabCount)
 	{
-		throw statementOutsideBody("else");
+		throw nodeOutsideIr("else");
 	}
 
 	public override void writeForAction(StreamWriter writer, ForAction forAction, int tabCount)
 	{
-		throw statementOutsideBody("for");
+		throw nodeOutsideIr("for");
 	}
 
 	public override void writeAllAction(StreamWriter writer, AllAction allAction, int tabCount)
 	{
-		throw statementOutsideBody("all");
+		throw nodeOutsideIr("all");
 	}
 
 	public override void writeBreakAction(StreamWriter writer, BreakAction breakAction, int tabCount)
 	{
-		throw statementOutsideBody("break");
+		throw nodeOutsideIr("break");
 	}
 
 	public override void writeReturnAction(StreamWriter writer, ReturnAction returnAction, int tabCount)
 	{
-		throw statementOutsideBody("return");
+		throw nodeOutsideIr("return");
 	}
 
 	public override void writeFreeAction(StreamWriter writer, FreeAction freeAction, int tabCount)
 	{
-		throw statementOutsideBody("free");
+		throw nodeOutsideIr("free");
 	}
 
 	public override void writeFreeScope(StreamWriter writer, FreeScope scope, int tabCount)
 	{
-		throw statementOutsideBody("free scope");
+		throw nodeOutsideIr("free scope");
 	}
 }
