@@ -7,6 +7,14 @@ internal interface IrNames
 {
 	string functionSymbol(FuncDefine function);
 	string pathSymbol(NamedDefine define);
+	string typeSymbol(TypeName type);
+}
+
+internal enum LoweringMode
+{
+	Body, // An ordinary function.
+	Initializer, // The `__init` function of a type's `init`: runs the body on existing storage.
+	Constructor // The public function of a type's `init`: provides storage, then calls `__init`.
 }
 
 // Migration scaffolding: raised when a function uses something the lowering pass does not cover yet.
@@ -34,6 +42,10 @@ internal sealed class Lowering
 	private readonly List<int> loops = new();
 	private IrLocal? meLocal;
 	private TypeDefine? meOwner;
+	private IrLocal? meVariable; // The instance under construction in an `init`.
+	private bool meIsBorrow;
+	private LoweringMode mode;
+	private const string initSuffix = "__init";
 
 	internal string? fallbackReason;
 
@@ -42,15 +54,15 @@ internal sealed class Lowering
 		this.names = names;
 	}
 
-	internal IrFunction? tryLowerFunction(FuncDefine funcDef)
+	internal IrFunction? tryLowerFunction(FuncDefine funcDef, LoweringMode mode)
 	{
 		this.fallbackReason = null;
 		try
 		{
 			this.addressed.Clear();
-			var lowered = this.lowerFunction(funcDef);
+			var lowered = this.lowerFunction(funcDef, mode);
 			// Which locals have their address taken is only known afterwards, and it decides which reads need a temporary.
-			if (this.addressed.Count != 0) lowered = this.lowerFunction(funcDef);
+			if (this.addressed.Count != 0) lowered = this.lowerFunction(funcDef, mode);
 			return lowered;
 		}
 		catch (IrUnsupported unsupported)
@@ -67,16 +79,22 @@ internal sealed class Lowering
 
 	// ---
 
-	private IrFunction lowerFunction(FuncDefine funcDef)
+	private IrFunction lowerFunction(FuncDefine funcDef, LoweringMode mode)
 	{
-		var isModuleInit = funcDef.keyToken.kind == Token.Kind.InitKeyword && funcDef.ownDefine is Module;
-		if (funcDef.keyToken.kind != Token.Kind.FuncKeyword && !isModuleInit) throw unsupported("function kind");
-		if (funcDef.isAlias) throw unsupported("alias");
+		var owner = funcDef.ownDefine as TypeDefine;
+		var isInit = funcDef.keyToken.kind == Token.Kind.InitKeyword;
+		// A type's `init` is split into `__init` (the body) and a constructor that provides the storage.
+		// `memory` types allocate through their base call instead, so their `init` is one ordinary function.
+		var hasInitializer = isInit && !funcDef.isAlias && owner != null && !(owner.isMemory() && owner != Compiler.ezType_Memory);
+		if (hasInitializer != (mode != LoweringMode.Body)) throw unsupported("function kind");
+		if (!isInit && funcDef.keyToken.kind != Token.Kind.FuncKeyword) throw unsupported("function kind");
 		if (funcDef.hasAttribute<ExternAttribute>()) throw unsupported("extern");
-		if (funcDef.ownDefine is TypeDefine owner && owner.isGeneric()) throw unsupported("generic owner");
+		if (owner != null && owner.isGeneric()) throw unsupported("generic owner");
 		if (funcDef.definition is not CodeScope body) throw unsupported("no body");
 
-		this.function = new IrFunction(this.names.functionSymbol(funcDef), this.returnType(funcDef));
+		var symbol = this.names.functionSymbol(funcDef);
+		var isInitializer = mode == LoweringMode.Initializer;
+		this.function = new IrFunction(isInitializer ? symbol + initSuffix : symbol, isInitializer ? IrType.voidType : this.returnType(funcDef));
 		this.function.isLocal = !funcDef.isUsedByOtherModules;
 		this.function.token = funcDef.nameToken;
 		this.statements = this.function.body;
@@ -85,6 +103,19 @@ internal sealed class Lowering
 		this.loops.Clear();
 		this.meLocal = null;
 		this.meOwner = null;
+		this.meVariable = null;
+		this.meIsBorrow = false;
+		this.mode = mode;
+
+		var setup = funcDef.constructorSetup;
+		if (mode != LoweringMode.Body && (setup.Length == 0 || setup[0] is not VarDefine)) throw unsupported("constructor setup");
+		if (isInitializer)
+		{
+			this.usedNames.Add("me");
+			this.meVariable = this.function.addParameter("me", IrType.pointer(this.namedType(owner!)));
+			this.locals[(VarDefine)setup[0]] = this.meVariable;
+			this.meIsBorrow = !owner!.isHeapType();
+		}
 
 		if (funcDef.meToken != null)
 		{
@@ -104,7 +135,31 @@ internal sealed class Lowering
 			}
 		}
 
-		this.lowerScope(body);
+		switch (mode)
+		{
+			case LoweringMode.Body:
+				this.lowerScope(body);
+				break;
+
+			case LoweringMode.Initializer:
+				this.lowerNodes(body.nodes, setup);
+				this.lowerCleanup(body.scopeExitFrees, null);
+				break;
+
+			case LoweringMode.Constructor:
+				this.lowerNodes(setup, null);
+				if (this.meVariable == null) throw unsupported("constructor storage");
+				var me = IrPlace.ofLocal(this.meVariable);
+				var arguments = new List<IrValue>();
+				arguments.Add(owner!.isHeapType() ? IrValue.read(me) : this.addressOf(me));
+				if (funcDef.parameters != null)
+				{
+					foreach (var parameter in funcDef.parameters) arguments.Add(IrValue.read(IrPlace.ofLocal(this.locals[parameter])));
+				}
+				this.statements.Add(IrStatement.call(symbol + initSuffix, arguments.ToArray(), null));
+				this.statements.Add(IrStatement.ret(IrValue.read(me)));
+				break;
+		}
 		return this.function;
 	}
 
@@ -353,14 +408,26 @@ internal sealed class Lowering
 
 	private void lowerScope(CodeScope scope)
 	{
-		for (int i = 0; i < scope.nodes.Length; ++i)
+		this.lowerNodes(scope.nodes, null);
+		this.lowerCleanup(scope.scopeExitFrees, null);
+	}
+
+	private void lowerNodes(Node[] all, Node[]? skip)
+	{
+		var nodes = new List<Node>();
+		foreach (var candidate in all)
 		{
-			var node = scope.nodes[i];
+			if (skip == null || System.Array.IndexOf(skip, candidate) < 0) nodes.Add(candidate);
+		}
+
+		for (int i = 0; i < nodes.Count; ++i)
+		{
+			var node = nodes[i];
 			if (node is IfAction ifAction)
 			{
 				// Gather the `else` nodes that follow this `if`.
 				var chain = new List<BranchAction> { ifAction };
-				while (i + 1 < scope.nodes.Length && scope.nodes[i + 1] is ElseAction elseAction)
+				while (i + 1 < nodes.Count && nodes[i + 1] is ElseAction elseAction)
 				{
 					chain.Add(elseAction);
 					++i;
@@ -372,8 +439,6 @@ internal sealed class Lowering
 				this.lowerStatement(node);
 			}
 		}
-
-		this.lowerCleanup(scope.scopeExitFrees, null);
 	}
 
 	private List<IrStatement> lowerBlock(CodeScope scope)
@@ -452,10 +517,12 @@ internal sealed class Lowering
 		var type = this.lowerType(typeName);
 		if (varDef.isIndirectRef()) type = IrType.pointer(type);
 
-		var name = "_" + varDef.nameToken.toText();
+		var isMe = varDef.nameToken.kind == Token.Kind.MeKeyword;
+		var name = isMe ? "me" : "_" + varDef.nameToken.toText();
 		var unique = name;
 		for (int n = 1; !this.usedNames.Add(unique); ++n) unique = name + "_" + n; // An inner local may shadow an outer one.
 		var local = this.function.addLocal(unique, type);
+		if (isMe) this.meVariable = local;
 
 		// The initializer is lowered before the name is visible, so it can still read a shadowed outer binding.
 		// A borrow is bound here: the store goes to the pointer itself.
@@ -509,7 +576,8 @@ internal sealed class Lowering
 		if (returnAction.isYield) throw unsupported("yield");
 
 		IrValue? value = null;
-		if (returnAction.result != null)
+		// The `return me` that ends an `init` belongs to the constructor, not to `__init`.
+		if (returnAction.result != null && this.mode != LoweringMode.Initializer)
 		{
 			if (this.function.returnType.kind == IrTypeKind.Void) throw unsupported("value return in void function");
 			var funcDef = returnAction.ownDefine as FuncDefine;
@@ -565,7 +633,7 @@ internal sealed class Lowering
 		if (oper.funcDefine != null)
 		{
 			// `a += b` with an overloaded operator is `a = a + b`.
-			var sum = this.lowerInvoke(oper.funcDefine, oper.nodeA, new[] { oper.nodeB }, place, true)!;
+			var sum = this.lowerInvoke(oper.funcDefine, oper.nodeA, new[] { oper.nodeB }, place, true, null)!;
 			if (sum.kind != IrValueKind.Read || sum.place != place) this.statements.Add(IrStatement.assign(place, this.coerce(sum, place.type)));
 			return;
 		}
@@ -614,7 +682,7 @@ internal sealed class Lowering
 
 		if (node is UnaryOperator unary)
 		{
-			if (unary.funcDefine != null) return this.lowerInvoke(unary.funcDefine, unary.node, null, null, true)!;
+			if (unary.funcDefine != null) return this.lowerInvoke(unary.funcDefine, unary.node, null, null, true, null)!;
 			var operand = this.lowerValue(unary.node);
 			switch (unary.token.kind)
 			{
@@ -658,6 +726,12 @@ internal sealed class Lowering
 	private IrValue lowerName(Name name)
 	{
 		if (name.implicitInitializer != null) return this.lowerCall(name.implicitInitializer, null, true)!;
+
+		if (name.isMe && name.define is VarDefine meVar)
+		{
+			if (!this.locals.TryGetValue(meVar, out var instance)) throw unsupported("me");
+			return readBinding(instance, this.meIsBorrow);
+		}
 
 		if (name.isMe)
 		{
@@ -748,7 +822,7 @@ internal sealed class Lowering
 	private IrValue lowerBinary(BinaryOperator oper)
 	{
 		if (oper.token.kind == Token.Kind.AsKeyword) return this.lowerCast(oper);
-		if (oper.funcDefine != null) return this.lowerInvoke(oper.funcDefine, oper.nodeA, new[] { oper.nodeB }, null, true)!;
+		if (oper.funcDefine != null) return this.lowerInvoke(oper.funcDefine, oper.nodeA, new[] { oper.nodeB }, null, true, null)!;
 
 		IrBinaryOp op;
 		switch (oper.token.kind)
@@ -878,12 +952,38 @@ internal sealed class Lowering
 	private IrValue? lowerCall(Call call, IrPlace? result, bool needValue)
 	{
 		if (call.funcDefine == null) throw unsupported("unresolved call");
-		if (call.isIteratorCall || call.baseInitOwner != null || call.valueSpecialization != null) throw unsupported("special call");
-		return this.lowerInvoke(call.funcDefine, call.node.findMeNode(), call.arguments, result, needValue);
+		if (call.isIteratorCall || call.valueSpecialization != null) throw unsupported("special call");
+		if (call.baseInitOwner != null)
+		{
+			if (needValue) throw unsupported("base initializer as value");
+			this.lowerBaseInit(call, call.baseInitOwner);
+			return null;
+		}
+		return this.lowerInvoke(call.funcDefine, call.node.findMeNode(), call.arguments, result, needValue, null);
+	}
+
+	// `me(args)` inside an `init`: a `memory` type allocates through its base, other types initialize their base part.
+	private void lowerBaseInit(Call call, TypeDefine owner)
+	{
+		if (this.meVariable == null) throw unsupported("base receiver");
+		var me = IrPlace.ofLocal(this.meVariable);
+
+		if (owner.isMemory())
+		{
+			var allocated = this.lowerInvoke(call.funcDefine!, null, call.arguments, null, true, null)!;
+			this.statements.Add(IrStatement.assign(me, IrValue.cast(allocated, me.type)));
+			return;
+		}
+
+		var baseDefine = owner.getBaseDefine();
+		if (baseDefine == null || me.type.kind != IrTypeKind.Pointer) throw unsupported("base initializer");
+		var basePart = IrPlace.ofField(IrPlace.ofTarget(IrValue.read(me)), baseField, this.namedType(baseDefine));
+		this.lowerInvoke(call.funcDefine!, null, call.arguments, null, false, IrValue.addressOf(basePart));
 	}
 
 	// Receiver, then arguments, left to right, each evaluated once. Returns the result when `needValue` is set.
-	private IrValue? lowerInvoke(FuncDefine callee, Node? meNode, Node[]? argumentNodes, IrPlace? result, bool needValue)
+	// With `basePart` set, the call runs the callee's `__init` on that storage.
+	private IrValue? lowerInvoke(FuncDefine callee, Node? meNode, Node[]? argumentNodes, IrPlace? result, bool needValue, IrValue? basePart)
 	{
 		var isInit = callee.keyToken.kind == Token.Kind.InitKeyword;
 		if (callee.keyToken.kind != Token.Kind.FuncKeyword && !(isInit && callee.ownDefine is TypeDefine)) throw unsupported("call kind");
@@ -892,7 +992,7 @@ internal sealed class Lowering
 		var hasReceiver = callee.meToken != null && !isInit;
 		if (hasReceiver != (meNode != null)) throw unsupported("receiver mismatch");
 
-		var returnType = this.returnType(callee);
+		var returnType = basePart != null ? IrType.voidType : this.returnType(callee);
 		if (needValue && returnType.kind == IrTypeKind.Void) throw unsupported("void call as value");
 
 		var count = argumentNodes == null ? 0 : argumentNodes.Length;
@@ -917,8 +1017,16 @@ internal sealed class Lowering
 			if (!parameter.isSpecializationParameter && typeName != null && typeName.define == Compiler.cType_Void && !typeName.hasPointerMarks())
 			{
 				// A bare C `Void` parameter stands for a macro argument and takes the expression as written.
-				if (argument.isTypeName()) throw unsupported("type argument");
-				values.Add(this.lowerValue(argument));
+				if (argument.isTypeName())
+				{
+					var argumentType = argument.getTypeName();
+					this.lowerType(argumentType); // Rejects types this pass cannot spell yet.
+					values.Add(IrValue.ofSymbol(this.names.typeSymbol(argumentType!), IrType.voidType));
+				}
+				else
+				{
+					values.Add(this.lowerValue(argument));
+				}
 				continue;
 			}
 
@@ -937,8 +1045,10 @@ internal sealed class Lowering
 			}
 		}
 
+		if (basePart != null) values.Insert(0, basePart);
 		var arguments = values.ToArray();
 		var symbol = this.names.functionSymbol(callee);
+		if (basePart != null) symbol += initSuffix;
 		if (!needValue)
 		{
 			this.statements.Add(IrStatement.call(symbol, arguments, null));
@@ -1024,6 +1134,8 @@ internal sealed class Lowering
 				var depth = this.baseDepth(from.target!, pointee);
 				if (depth > 0) return this.addressOf(this.basePlace(IrPlace.ofTarget(value), depth));
 				if (IrType.same(from.target!, target)) return IrValue.read(IrPlace.ofTarget(value));
+				// A borrow of storage that itself holds a pointer.
+				if (IrType.same(from, pointee) && value.kind == IrValueKind.Read) return this.addressOf(value.place!);
 				return value; // C converts between pointer types, such as to and from `void*`.
 			}
 

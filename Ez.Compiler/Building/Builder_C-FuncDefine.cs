@@ -146,7 +146,10 @@ public partial class Builder_C
 				throw new Compiler.Error($"Function has no definition: {funcDef.nameToken.toError()}");
 			}
 
-			if (initOwner != null)
+			if (initOwner != null && this.tryWriteLoweredBody(writer, funcDef, LoweringMode.Constructor))
+			{
+			}
+			else if (initOwner != null)
 			{
 				writer.Write(" {");
 				foreach (var node in funcDef.constructorSetup)
@@ -226,7 +229,14 @@ public partial class Builder_C
 			writeTabs(writer, tabCount);
 			return;
 		}
-		writer.Write(") {");
+		writer.Write(')');
+		if (this.tryWriteLoweredBody(writer, function, LoweringMode.Initializer))
+		{
+			writer.WriteLine();
+			writeTabs(writer, tabCount);
+			return;
+		}
+		writer.Write(" {");
 		this.inlineInitializer = !owner.isHeapType();
 		try
 		{

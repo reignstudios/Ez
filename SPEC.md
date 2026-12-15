@@ -328,10 +328,12 @@ The compiler injects four concrete iterators into each `@integer` type before re
 	- Incoming strict owning parameter (the parameter equivalent of `out`).
 
 - **Return types (`T`, `ref T`, `out T`)**:
-	- Unmodified `T` returns by value for value types or as a non-owning borrow (`ref`) for `object`, `entity`, and `aspect`.
+	- Unmodified `T` returns by value for value types or as a non-owning borrow (`ref`) for pass-by-reference types: `object`, `entity`, `aspect`, `piece`, `tuple`
 	- `ref T` explicitly returns a non-owning borrow.
 	- `out T` explicitly returns a owning binding.
 		- **Allowed types**: `object`, `tuple`
+
+> **Note: `piece` and `tuple` borrow by default.** Although they use inline storage, `piece` and `tuple` **SHOULD** be borrowed by default as parameters and return types: an unmodified `x T` parameter or `T` return is a non-owning borrow (`ref`), never a copy or a move. The explicit `in` / `out` keywords are **REQUIRED** to move these bindings into or out of a function.
 
 ### Future plans: destructor dispatch
 

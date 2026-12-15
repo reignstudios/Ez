@@ -71,10 +71,10 @@ Recommendations first. Each links to the section with the reasoning.
 1. **Error transport: pending list (`Ez__fault`) plus a status in the return value.** Recommended. Alternative: low-bit tagged pointers for heap results (`PLAN_FINAL_2_CALLING.md`, section 6).
 2. **One fault in flight; `next` used as a stack.** A handler only sees the error raised by the call it guards. Cleanup code must be total, but may raise and handle its own faults internally (`PLAN_FINAL_2_CALLING.md`, section 5).
 3. **Struct `me` semantics.** Always a reference; assigning `me.x` in a method changes the caller's value. Calling a mutating method on a `const` binding or a temporary is an error. "Mutating" is inferred from the body (`PLAN_FINAL_2_CALLING.md`, section 2).
-4. **Default return of `piece` and `tuple`.** `PLAN_DRAFT.md` treats `func me.get() T` as a borrow for these types; `SPEC.md` lists only `object`, `entity` and `aspect` as borrowed by default. The spec needs one answer before phase 2.
+4. **Default return of `piece` and `tuple`.** *Decided:* borrowed by default, for parameters and returns alike; moving them requires explicit `in`/`out`. `SPEC.md` ("Function Parameters & Return Bindings") now says so, matching `PLAN_DRAFT.md`.
 5. **`in` on `piece`.** The `piece` section of `SPEC.md` allows `in`/`out`; the parameter section lists only `object` and `tuple`. Same: settle before phase 2.
 6. **Operator precedence.** One left-associative level for `!?`, `??` and `!!`, so each handler covers everything on its left (`PLAN_FINAL_3_ERRORS.md`, section 2).
-7. **`fault "text"`.** Allow as shorthand for a built-in `Ez.Fault(message)` error, or require an error value. I lean towards allowing it.
+7. **`fault "text"`.** *Decided:* not supported; it was left over from an earlier design. `fault` always takes an error value and is the only way to raise one. `fail` is always an empty action with no payload.
 8. **Raw C resources under implicit propagation.** Hand-written frees (as in `Shader.init`) leak when a call in between faults. Recommended: wrap them in `memory`/`object` types with `fini` now; consider `defer` separately.
 9. **Generic functions.** One inferred effect per generic function (union over specializations) first; per-specialization later if it forces needless handlers.
 10. **Inferred effects and the build cache.** A body change in one module can change a C signature that other modules call. How `build.ini` invalidates dependents was not checked. Must be settled before phase 3.

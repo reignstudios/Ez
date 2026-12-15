@@ -13,6 +13,7 @@ Part of `PLAN_FINAL.md`. Depends on the IR (`PLAN_FINAL_1_IR.md`) and the conven
 | `fault <error>` | Recoverable failure carrying one owned error. | Handle with `!!`; otherwise it propagates after scope cleanup. |
 | `fatal <message>` | Unrecoverable. | Prints to stderr and calls `abort()`. No cleanup, no finalizers. |
 
+- `fail` never carries a value. `fault` requires an error value and is the only way to raise one; there is no `fault "text"` shorthand and no built-in message error.
 - *Total* means no `fail` or `fault` can escape. A total function may still call `fatal`.
 - A function may both fail and fault. `!?` never catches a fault; `!!` never catches a fail.
 - Must be total: `fini`, operator overloads, `iter` bodies, global initializers, and `struct`/`union` initializers. A function that *returns* a struct may fail; use one as a factory when building a struct can fail.
