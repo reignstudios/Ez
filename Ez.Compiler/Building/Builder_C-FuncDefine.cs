@@ -168,7 +168,10 @@ public partial class Builder_C
 				writeTabs(writer, tabCount);
 				writer.Write('}');
 			}
-			else this.writeDefinition(writer, funcDef.definition, funcDef, DefineContext.Function, tabCount);
+			else if (!this.tryWriteLoweredBody(writer, funcDef))
+			{
+				this.writeDefinition(writer, funcDef.definition, funcDef, DefineContext.Function, tabCount);
+			}
 		}
 	}
 

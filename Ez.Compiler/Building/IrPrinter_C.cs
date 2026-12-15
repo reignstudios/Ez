@@ -33,6 +33,13 @@ internal sealed class IrPrinter_C
 			return;
 		}
 
+		this.writeBody(writer, function);
+		writer.WriteLine();
+	}
+
+	// Writes ` { ... }` after a signature that is already written.
+	internal void writeBody(TextWriter writer, IrFunction function)
+	{
 		writer.WriteLine(" {");
 		foreach (var local in function.locals)
 		{
@@ -43,7 +50,7 @@ internal sealed class IrPrinter_C
 			writer.WriteLine(';');
 		}
 		this.writeBody(writer, function.body, 1);
-		writer.WriteLine('}');
+		writer.Write('}');
 	}
 
 	// ---
