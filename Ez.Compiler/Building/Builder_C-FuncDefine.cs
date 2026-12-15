@@ -146,35 +146,8 @@ public partial class Builder_C
 				throw new Compiler.Error($"Function has no definition: {funcDef.nameToken.toError()}");
 			}
 
-			if (initOwner != null && this.tryWriteLoweredBody(writer, funcDef, LoweringMode.Constructor))
-			{
-			}
-			else if (initOwner != null)
-			{
-				writer.Write(" {");
-				foreach (var node in funcDef.constructorSetup)
-					this.writeStatement(writer, node, DefineContext.Function, tabCount + 1);
-				writer.WriteLine();
-				writeTabs(writer, tabCount + 1);
-				this.writeFuncName(writer, funcDef);
-				this.writeValueSuffix(writer, this.activeFunctionValues);
-				writer.Write(initOwner.isHeapType() ? "__init(me" : "__init(&me");
-				foreach (var parameter in funcDef.parameters ?? [])
-				{
-					if (parameter.isSpecializationParameter) continue;
-					writer.Write(", _");
-					this.writeToken(writer, parameter.nameToken);
-				}
-				writer.WriteLine(");");
-				writeTabs(writer, tabCount + 1);
-				writer.WriteLine("return me;");
-				writeTabs(writer, tabCount);
-				writer.Write('}');
-			}
-			else if (!this.tryWriteLoweredBody(writer, funcDef))
-			{
-				this.writeDefinition(writer, funcDef.definition, funcDef, DefineContext.Function, tabCount);
-			}
+			if (initOwner != null) this.writeLoweredBody(writer, funcDef, LoweringMode.Constructor);
+			else this.writeLoweredBody(writer, funcDef);
 		}
 	}
 
@@ -230,24 +203,8 @@ public partial class Builder_C
 			return;
 		}
 		writer.Write(')');
-		if (this.tryWriteLoweredBody(writer, function, LoweringMode.Initializer))
-		{
-			writer.WriteLine();
-			writeTabs(writer, tabCount);
-			return;
-		}
-		writer.Write(" {");
-		this.inlineInitializer = !owner.isHeapType();
-		try
-		{
-			foreach (var node in body.nodes)
-				if (!function.constructorSetup.Contains(node)) this.writeStatement(writer, node, DefineContext.Function, tabCount + 1);
-			this.writeScopeExitFrees(writer, body.scopeExitFrees, tabCount + 1);
-		}
-		finally { this.inlineInitializer = false; }
+		this.writeLoweredBody(writer, function, LoweringMode.Initializer);
 		writer.WriteLine();
-		writeTabs(writer, tabCount);
-		writer.WriteLine('}');
 		writeTabs(writer, tabCount);
 	}
 }

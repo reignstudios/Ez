@@ -9,29 +9,12 @@ public partial class Builder_C : IrNames
 	private Lowering? lowering;
 	private readonly IrPrinter_C irPrinter = new IrPrinter_C();
 
-	// Development switches: EZ_IR=0 disables the IR path; EZ_IR_LOG=1 reports each function's path.
-	private static readonly bool irEnabled = Environment.GetEnvironmentVariable("EZ_IR") != "0";
-	private static readonly bool irLogged = Environment.GetEnvironmentVariable("EZ_IR_LOG") == "1";
-
-	// Writes the function body through the IR when the lowering pass covers it.
-	private bool tryWriteLoweredBody(StreamWriter writer, FuncDefine funcDef, LoweringMode mode = LoweringMode.Body)
+	// Writes the function body through the IR.
+	private void writeLoweredBody(StreamWriter writer, FuncDefine funcDef, LoweringMode mode = LoweringMode.Body)
 	{
-		if (!irEnabled) return false;
-		if (this.iteratorExpansion != null || this.activeYield != null) return false;
-
 		if (this.lowering == null) this.lowering = new Lowering(this);
-		var function = this.lowering.tryLowerFunction(funcDef, mode);
-
-		if (irLogged)
-		{
-			var path = function != null ? "lowered" : $"fallback ({this.lowering.fallbackReason})";
-			var suffix = mode == LoweringMode.Initializer ? "__init" : "";
-			Console.WriteLine($"IR {((IrNames)this).functionSymbol(funcDef)}{suffix}: {path}");
-		}
-
-		if (function == null) return false;
+		var function = this.lowering.lower(funcDef, mode);
 		this.irPrinter.writeBody(writer, function);
-		return true;
 	}
 
 	string IrNames.functionSymbol(FuncDefine function)

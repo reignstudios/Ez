@@ -41,8 +41,7 @@ internal enum LoweringMode
 	Constructor // The public function of a type's `init`: provides storage, then calls `__init`.
 }
 
-// Migration scaffolding: raised when a function uses something the lowering pass does not cover yet.
-// The caller falls back to the old writer. Removed with the fallback in step 1h.
+// Raised when a function uses something the lowering pass does not cover. Reported as a compiler error.
 internal sealed class IrUnsupported(string reason) : System.Exception(reason) { }
 
 // Turns one resolved function into IR. It never modifies the AST.
@@ -107,16 +106,13 @@ internal sealed class Lowering
 	private IteratorExpansion? expansion;
 	private ActiveYield? activeYield;
 
-	internal string? fallbackReason;
-
 	internal Lowering(IrNames names)
 	{
 		this.names = names;
 	}
 
-	internal IrFunction? tryLowerFunction(FuncDefine funcDef, LoweringMode mode)
+	internal IrFunction lower(FuncDefine funcDef, LoweringMode mode)
 	{
-		this.fallbackReason = null;
 		var context = this.names.context();
 		try
 		{
@@ -128,14 +124,7 @@ internal sealed class Lowering
 		}
 		catch (IrUnsupported unsupported)
 		{
-			this.fallbackReason = unsupported.Message;
-			return null;
-		}
-		catch (Compiler.Error error)
-		{
-			// The old writer reports the same problem when it takes over.
-			this.fallbackReason = "error: " + error.Message;
-			return null;
+			throw new Compiler.Error($"Cannot lower function ({unsupported.Message}): {funcDef.nameToken.toError()}");
 		}
 		finally
 		{
