@@ -158,7 +158,8 @@ internal sealed class Lowering
 		// `memory` types allocate through their base call instead, so their `init` is one ordinary function.
 		var hasInitializer = isInit && !funcDef.isAlias && owner != null && !(owner.isMemory() && owner != Compiler.ezType_Memory);
 		if (hasInitializer != (mode != LoweringMode.Body)) throw unsupported("function kind");
-		if (!isInit && funcDef.keyToken.kind != Token.Kind.FuncKeyword) throw unsupported("function kind");
+		var isFini = funcDef.keyToken.kind == Token.Kind.FiniKeyword;
+		if (!isInit && !isFini && funcDef.keyToken.kind != Token.Kind.FuncKeyword) throw unsupported("function kind");
 		if (funcDef.hasAttribute<ExternAttribute>()) throw unsupported("extern");
 		if (funcDef.definition is not CodeScope body) throw unsupported("no body");
 
@@ -1151,7 +1152,6 @@ internal sealed class Lowering
 
 		if (dot.nodeB is not Name member || member is TypeName) throw unsupported("member access");
 		if (member.define is not VarDefine field || !field.isMember() || field.ownDefine is not TypeDefine fieldOwner) throw unsupported("member kind");
-		if (field.flexibleArrayToken != null) throw unsupported("flexible array");
 
 		// The storage that holds the fields.
 		var owner = this.lowerValue(dot.nodeA);
@@ -1173,6 +1173,9 @@ internal sealed class Lowering
 		var fieldType = this.lowerType(fieldTypeName);
 		var externAttr = field.getAttribute<ExternAttribute>();
 		var symbol = externAttr != null ? externName(externAttr) : "_" + field.nameToken.toText();
+
+		// A flexible array reads as the address of its first element.
+		if (field.flexibleArrayToken != null) return IrValue.read(IrPlace.ofField(place, symbol, IrType.pointer(fieldType)));
 
 		if (field.isIndirectRef(fieldTypeName))
 		{
@@ -1266,11 +1269,22 @@ internal sealed class Lowering
 			!sourceDefine.hasAttribute<ExternAttribute>() && !targetDefine.hasAttribute<ExternAttribute>() && !target.hasPointerMarks();
 	}
 
+	private IrValue lowerAggregateConversion(Node source, TypeName sourceName, TypeName targetName)
+	{
+		var sourceLayout = MemoryLayout.resolve(sourceName);
+		var targetLayout = MemoryLayout.resolve(targetName);
+		if (sourceLayout.size != targetLayout.size || sourceLayout.alignment != targetLayout.alignment)
+			throw new Compiler.Error($"Aggregate `@as` requires equal size and alignment: {targetName.token.toError()}");
+
+		return IrValue.reinterpret(this.lowerValue(source), this.lowerType(targetName));
+	}
+
 	private IrValue lowerCast(BinaryOperator oper)
 	{
 		var targetName = this.typeOf(oper.nodeB);
 		if (targetName == null) throw unsupported("cast target");
-		if (isAggregateConversion(this.typeOf(oper.nodeA), targetName)) throw unsupported("aggregate conversion");
+		var sourceName = this.typeOf(oper.nodeA);
+		if (isAggregateConversion(sourceName, targetName)) return this.lowerAggregateConversion(oper.nodeA, sourceName!, targetName);
 		var targetDefine = targetName.getTypeDefine();
 		if (targetDefine != null && targetDefine.isPointerWhenPassed() != targetDefine.isPointerWhenMember() && !targetName.hasPointerMarks())
 			throw unsupported("cast to inline owner");
@@ -1359,7 +1373,8 @@ internal sealed class Lowering
 	private IrValue? lowerInvokeIn(FuncDefine callee, Node? meNode, Node[]? argumentNodes, IrPlace? result, bool needValue, IrValue? basePart, TypeName? context, Generic[]? values)
 	{
 		var isInit = callee.keyToken.kind == Token.Kind.InitKeyword;
-		if (callee.keyToken.kind != Token.Kind.FuncKeyword && !(isInit && callee.ownDefine is TypeDefine)) throw unsupported("call kind");
+		var isFini = callee.keyToken.kind == Token.Kind.FiniKeyword;
+		if (callee.keyToken.kind != Token.Kind.FuncKeyword && !isFini && !(isInit && callee.ownDefine is TypeDefine)) throw unsupported("call kind");
 
 		var owner = callee.ownDefine as TypeDefine;
 		if (owner != null && owner.isGeneric())
@@ -1412,6 +1427,15 @@ internal sealed class Lowering
 			if (typeName != null) typeName = this.names.calleeType(typeName, callee, context, values);
 			nodes.Add(argument);
 
+			// A later argument's call must not change what an earlier one already read.
+			if (containsCall(argument))
+			{
+				for (int earlier = 0; earlier < lowered.Count; ++earlier)
+				{
+					if (!this.isStable(lowered[earlier])) lowered[earlier] = this.spill(lowered[earlier]);
+				}
+			}
+
 			if (typeName != null && typeName.define == Compiler.cType_Void && !typeName.hasPointerMarks())
 			{
 				// A bare C `Void` parameter stands for a macro argument and takes the expression as written.
@@ -1432,17 +1456,6 @@ internal sealed class Lowering
 			var type = this.lowerType(typeName);
 			if (isRef) type = IrType.pointer(type);
 			lowered.Add(this.lowerCoerced(argument, isRef ? null : typeName, type));
-		}
-
-		// A later argument's call must not change what an earlier one already read.
-		for (int i = 0; i < lowered.Count; ++i)
-		{
-			if (this.isStable(lowered[i])) continue;
-			for (int later = i + 1; later < nodes.Count; ++later)
-			{
-				if (!containsCall(nodes[later])) continue;
-				throw unsupported("argument order"); // Needs the spill placed before the later argument's statements.
-			}
 		}
 
 		if (basePart != null) lowered.Insert(0, basePart);
@@ -1479,7 +1492,8 @@ internal sealed class Lowering
 	{
 		if (targetTypeName != null && AsAttribute.allows(this.typeOf(source), targetTypeName))
 		{
-			if (isAggregateConversion(this.typeOf(source), targetTypeName)) throw unsupported("aggregate conversion");
+			var sourceTypeName = this.typeOf(source);
+			if (isAggregateConversion(sourceTypeName, targetTypeName)) return this.lowerAggregateConversion(source, sourceTypeName!, targetTypeName);
 			return IrValue.cast(this.lowerValue(source), target);
 		}
 		return this.coerce(this.lowerValue(source), target);
@@ -1600,6 +1614,7 @@ internal sealed class Lowering
 			case IrValueKind.AddressOf: return value.place!.kind != IrPlaceKind.Element && (value.place.kind != IrPlaceKind.Target || this.isStable(value.place.value!));
 			case IrValueKind.Unary:
 			case IrValueKind.Cast:
+			case IrValueKind.Reinterpret:
 				return this.isStable(value.a!);
 			case IrValueKind.Binary: return this.isStable(value.a!) && this.isStable(value.b!);
 			default: return false;

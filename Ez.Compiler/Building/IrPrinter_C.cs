@@ -342,6 +342,16 @@ internal sealed class IrPrinter_C
 				this.writeValue(writer, value.a!, true);
 				writer.Write(')');
 				break;
+
+			case IrValueKind.Reinterpret:
+				writer.Write("((union { ");
+				this.writeType(writer, value.a!.type);
+				writer.Write(" source; ");
+				this.writeType(writer, value.type);
+				writer.Write(" target; }){ .source = ");
+				this.writeValue(writer, value.a, false);
+				writer.Write(" }).target");
+				break;
 		}
 	}
 

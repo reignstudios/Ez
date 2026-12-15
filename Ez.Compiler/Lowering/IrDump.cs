@@ -231,6 +231,13 @@ internal static class IrDump
 				writeType(writer, value.type);
 				writer.Write(')');
 				break;
+			case IrValueKind.Reinterpret:
+				writer.Write("reinterpret(");
+				writeValue(writer, value.a!);
+				writer.Write(", ");
+				writeType(writer, value.type);
+				writer.Write(')');
+				break;
 		}
 	}
 

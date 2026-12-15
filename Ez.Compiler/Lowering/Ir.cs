@@ -143,7 +143,7 @@ internal sealed class IrPlace
 
 // ---
 
-internal enum IrValueKind { Integer, Decimal, Bool, Nil, Text, Symbol, Read, AddressOf, Unary, Binary, Cast }
+internal enum IrValueKind { Integer, Decimal, Bool, Nil, Text, Symbol, Read, AddressOf, Unary, Binary, Cast, Reinterpret }
 internal enum IrUnaryOp { Negate, Not, WeakIsValid, WeakFrom, WeakPointer }
 
 internal enum IrBinaryOp
@@ -227,6 +227,12 @@ internal sealed class IrValue
 	internal static IrValue cast(IrValue a, IrType type)
 	{
 		return new IrValue(IrValueKind.Cast, type) { a = a };
+	}
+
+	// Reads the bytes of an aggregate as another aggregate of the same size and alignment.
+	internal static IrValue reinterpret(IrValue a, IrType type)
+	{
+		return new IrValue(IrValueKind.Reinterpret, type) { a = a };
 	}
 }
 
