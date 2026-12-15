@@ -366,6 +366,27 @@ The compiler injects four concrete iterators into each `@integer` type before re
 	- **NOTE**: Heap types have a header with **Next Pointer** (`next`) and **Generation ID** (`genID`).
 	- When an object is "lost" (by 'drop' or explict `free` call) it is placed on either the `lost`-list (when inside a 'free-scope') or `dead`-list (when outside).
 	- At free-scope end `lost`-list is destructued (Generation IDs incremented) then appened to `dead`-list (available for reuse on next allocation).
+
+## `match` (planned)
+
+`match value { ... }` selects one branch by comparing `value` against a list of cases. Each case is a compile-time value followed by a scope.
+
+```Ez
+match someInt {
+	0 { ... }
+	1 { ... }
+}
+match someEnum {
+	SomeEnum.foo { ... }
+	SomeEnum.bar { ... }
+}
+```
+
+- **Operand types**: initially only types that lower directly to a C `switch`: integers and `enum` values.
+- **Lowering**: the C backend emits a `switch`. Exactly one branch runs; there is no fall-through between cases.
+- **Future plans**: a static type-name switch over generic type arguments, resolved at compile time.
+- **To be decided**: the default-case syntax, whether an `enum` match must cover every value, several values sharing one branch, and what `break` means inside a branch.
+
 ## Inline iterators
 
 `iter name(parameters) Type { ... }` defines an iterator with a required yield type. Member iterators use `iter me.name(...) Type`. The only invocation form is `for name = iterator(...) { ... }`; the name is scoped to the loop body. The receiver and arguments are evaluated once. Each `yield expression` evaluates its expression, binds the result, and runs the loop body before resuming the iterator. Bare `return` ends the iterator; `break` in the consuming loop ends that loop. The C backend expands the iterator at the call site. Recursive expansion is unsupported.

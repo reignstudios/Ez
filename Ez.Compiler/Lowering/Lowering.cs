@@ -228,24 +228,131 @@ internal sealed class Lowering
 
 	// --- Statements
 
-	private static bool needsCleanup(VarDefine[]? frees)
+	private string freeDepthSymbol()
 	{
-		if (frees == null) return false;
-		foreach (var local in frees)
+		return this.names.pathSymbol(Compiler.ezVar_freeDepth!);
+	}
+
+	// Destroys everything deferred to a type's lost list, for each type the free scope can lose.
+	private List<IrStatement> lowerDrain(FreeScope scope)
+	{
+		var outer = this.statements;
+		var drain = new List<IrStatement>();
+		this.statements = drain;
+		var voidPointer = IrType.pointer(IrType.voidType);
+
+		foreach (var type in scope.lostTypes)
 		{
-			var typeDefine = local.getTypeName()?.getTypeDefine();
-			var actual = typeDefine?.getTypeDefine() ?? typeDefine;
-			if (actual == null) return true;
-			if (!actual.isOwningModifierAllowed() || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) continue;
-			return true;
+			if (type.genericArgs != null) throw unsupported("generic lost type");
+			var definition = type.getTypeDefine();
+			var owner = definition?.getTypeDefine() ?? definition;
+			if (owner == null || owner.killFuncDefine == null || owner.lostRoot == null) continue;
+			if (owner.isGeneric()) throw unsupported("generic lost type");
+
+			var rootSymbol = this.names.pathSymbol(owner.lostRoot);
+			this.function.addExtern(rootSymbol, voidPointer);
+			var root = IrPlace.ofGlobal(rootSymbol, voidPointer);
+			var lost = IrPlace.ofLocal(this.function.addTemporary(voidPointer));
+			var header = IrValue.cast(IrValue.read(lost), IrType.pointer(this.namedType(owner.getHeapHeaderDefine()!)));
+			var next = IrPlace.ofField(IrPlace.ofTarget(header), "_next", voidPointer);
+
+			var label = this.function.addLabel();
+			var isEmpty = IrValue.binary(IrBinaryOp.Equal, IrValue.read(root), IrValue.ofNil(voidPointer), this.boolType());
+			var body = new List<IrStatement>
+			{
+				IrStatement.branch(isEmpty, new List<IrStatement> { IrStatement.leave(label) }, null),
+				IrStatement.assign(lost, IrValue.read(root)),
+				IrStatement.assign(root, IrValue.read(next)),
+				IrStatement.drop(this.names.functionSymbol(owner.killFuncDefine), IrValue.read(lost))
+			};
+			drain.Add(IrStatement.loop(label, body));
 		}
-		return false;
+
+		this.statements = outer;
+		return drain;
+	}
+
+	// Drops the owners a scope or exit is responsible for. `exits` are free scopes left on the way, by position.
+	private void lowerCleanup(VarDefine[]? frees, List<(int, FreeScope)>? exits)
+	{
+		var exitIndex = 0;
+		var count = frees == null ? 0 : frees.Length;
+		for (int i = 0; i <= count; ++i)
+		{
+			while (exits != null && exitIndex < exits.Count && exits[exitIndex].Item1 == i)
+			{
+				this.statements.Add(IrStatement.freeExit(this.freeDepthSymbol(), this.lowerDrain(exits[exitIndex].Item2)));
+				++exitIndex;
+			}
+			if (i == count) break;
+
+			var local = frees![i];
+			var typeName = local.getTypeName();
+			var typeDefine = typeName?.getTypeDefine();
+			var actual = typeDefine?.getTypeDefine() ?? typeDefine;
+			if (typeName == null || actual == null) throw unsupported("untyped cleanup");
+			if (!actual.isOwningModifierAllowed() || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) continue;
+			if (actual.isGeneric() || typeName.genericArgs != null) throw unsupported("generic cleanup");
+			if (!this.locals.TryGetValue(local, out var known)) throw unsupported("unknown cleanup local");
+
+			var place = IrPlace.ofLocal(known);
+			var symbol = this.names.functionSymbol(actual.freeFuncDefine);
+			if (actual.isOwningInlineType())
+			{
+				this.statements.Add(IrStatement.drop(symbol, this.addressOf(place)));
+			}
+			else if (typeName.isOptional())
+			{
+				var isSet = IrValue.binary(IrBinaryOp.NotEqual, IrValue.read(place), IrValue.ofNil(place.type), this.boolType());
+				this.statements.Add(IrStatement.branch(isSet, new List<IrStatement> { IrStatement.drop(symbol, IrValue.read(place)) }, null));
+			}
+			else
+			{
+				this.statements.Add(IrStatement.drop(symbol, IrValue.read(place)));
+			}
+		}
+	}
+
+	private void lowerFreeScope(FreeScope scope)
+	{
+		var body = this.lowerBlock(scope.definition);
+		this.statements.Add(IrStatement.freeScope(this.freeDepthSymbol(), body, this.lowerDrain(scope)));
+	}
+
+	private void lowerFree(FreeAction freeAction)
+	{
+		if (freeAction.call == null) throw unsupported("unresolved free");
+		var typeName = freeAction.node.getTypeName();
+		if (typeName == null) throw unsupported("untyped free");
+
+		if (!typeName.isOptional())
+		{
+			this.lowerCall(freeAction.call, null, false);
+			return;
+		}
+
+		// The operand is read for the test, the call and the clear, so it must not need statements.
+		if (containsCall(freeAction.node)) throw unsupported("free operand");
+		var binding = borrowOf(this.lowerValue(freeAction.node));
+		if (binding.type.kind != IrTypeKind.Pointer) throw unsupported("free operand type");
+
+		var outer = this.statements;
+		var body = new List<IrStatement>();
+		this.statements = body;
+		this.lowerCall(freeAction.call, null, false);
+		if (freeAction.clearsBinding)
+		{
+			if (binding.kind != IrValueKind.Read) throw unsupported("free binding");
+			body.Add(IrStatement.assign(binding.place!, IrValue.ofNil(binding.type)));
+		}
+		this.statements = outer;
+
+		var isSet = IrValue.binary(IrBinaryOp.NotEqual, binding, IrValue.ofNil(binding.type), this.boolType());
+		this.statements.Add(IrStatement.branch(isSet, body, null));
 	}
 
 	private void lowerScope(CodeScope scope)
 	{
-		if (needsCleanup(scope.scopeExitFrees)) throw unsupported("scope cleanup");
-
 		for (int i = 0; i < scope.nodes.Length; ++i)
 		{
 			var node = scope.nodes[i];
@@ -265,6 +372,8 @@ internal sealed class Lowering
 				this.lowerStatement(node);
 			}
 		}
+
+		this.lowerCleanup(scope.scopeExitFrees, null);
 	}
 
 	private List<IrStatement> lowerBlock(CodeScope scope)
@@ -314,6 +423,8 @@ internal sealed class Lowering
 		else if (node is BreakAction breakAction) this.lowerBreak(breakAction);
 		else if (node is ReturnAction returnAction) this.lowerReturn(returnAction);
 		else if (node is BinaryOperator binary) this.lowerAssignment(binary);
+		else if (node is FreeScope freeScope) this.lowerFreeScope(freeScope);
+		else if (node is FreeAction freeAction) this.lowerFree(freeAction);
 		else if (findCall(node) is Call call) this.lowerCall(call, null, false);
 		else throw unsupported("statement " + node.GetType().Name);
 	}
@@ -388,34 +499,54 @@ internal sealed class Lowering
 	private void lowerBreak(BreakAction breakAction)
 	{
 		if (breakAction.iteratorTarget != null) throw unsupported("iterator break");
-		if (needsCleanup(breakAction.scopeExitFrees) || breakAction.freeScopeExits.Count > 0) throw unsupported("break cleanup");
 		if (this.loops.Count == 0) throw unsupported("break outside loop");
+		this.lowerCleanup(breakAction.scopeExitFrees, breakAction.freeScopeExits);
 		this.statements.Add(IrStatement.leave(this.loops[this.loops.Count - 1]));
 	}
 
 	private void lowerReturn(ReturnAction returnAction)
 	{
 		if (returnAction.isYield) throw unsupported("yield");
-		if (needsCleanup(returnAction.scopeExitFrees) || returnAction.freeScopeExits.Count > 0) throw unsupported("return cleanup");
 
-		if (returnAction.result == null)
+		IrValue? value = null;
+		if (returnAction.result != null)
 		{
-			this.statements.Add(IrStatement.ret(null));
-			return;
+			if (this.function.returnType.kind == IrTypeKind.Void) throw unsupported("value return in void function");
+			var funcDef = returnAction.ownDefine as FuncDefine;
+			var typeName = funcDef?.getTypeName();
+			if (funcDef?.returnDefine == null || funcDef.returnDefine.isIndirectRef(typeName)) typeName = null;
+			value = this.lowerCoerced(returnAction.result, typeName, this.function.returnType);
 		}
-		if (this.function.returnType.kind == IrTypeKind.Void) throw unsupported("value return in void function");
 
-		var funcDef = returnAction.ownDefine as FuncDefine;
-		var typeName = funcDef?.getTypeName();
-		if (funcDef?.returnDefine == null || funcDef.returnDefine.isIndirectRef(typeName)) typeName = null;
-		this.statements.Add(IrStatement.ret(this.lowerCoerced(returnAction.result, typeName, this.function.returnType)));
+		// The result is evaluated before cleanup runs, and held while it does.
+		var outer = this.statements;
+		var cleanup = new List<IrStatement>();
+		this.statements = cleanup;
+		this.lowerCleanup(returnAction.scopeExitFrees, returnAction.freeScopeExits);
+		this.statements = outer;
+
+		if (cleanup.Count != 0 && value != null) value = this.spill(value);
+		this.statements.AddRange(cleanup);
+		this.statements.Add(IrStatement.ret(value));
 	}
 
 	private void lowerAssignment(BinaryOperator oper)
 	{
 		if (oper.token.kind == Token.Kind.EqualOperator)
 		{
-			this.lowerStore(this.lowerPlace(oper.nodeA), oper.nodeB, oper.nodeA.getTypeName());
+			var target = this.lowerPlace(oper.nodeA);
+			var targetTypeName = oper.nodeA.getTypeName();
+
+			// Assigning to a `ref` field binds the borrow; assigning to a `ref` local stores through it.
+			if (TakeAction.unwrapParentheses(oper.nodeA) is DotOperator { nodeB: Name { define: VarDefine field } } &&
+				field.isMember() && field.isIndirectRef(targetTypeName) &&
+				target.kind == IrPlaceKind.Target && target.value!.kind == IrValueKind.Read)
+			{
+				target = target.value.place!;
+				targetTypeName = null;
+			}
+
+			this.lowerStore(target, oper.nodeB, targetTypeName);
 			return;
 		}
 
@@ -463,6 +594,23 @@ internal sealed class Lowering
 		if (node is Call call) return this.lowerCall(call, null, true)!;
 		if (node is BinaryOperator binary) return this.lowerBinary(binary);
 		if (node is DotOperator dot) return this.lowerDot(dot);
+
+		if (node is TakeAction take)
+		{
+			// Taking an `out` local or `in` parameter is a compile-time transfer. Taking a field also clears it.
+			var source = this.lowerValue(take.node);
+			if (!take.isNullingField) return source;
+			if (source.kind != IrValueKind.Read || source.type.kind != IrTypeKind.Pointer) throw unsupported("take operand");
+			var taken = this.spill(source);
+			this.statements.Add(IrStatement.assign(source.place!, IrValue.ofNil(source.type)));
+			return taken;
+		}
+
+		if (node is CopyAction copy)
+		{
+			if (copy.call != null) return this.lowerCall(copy.call, null, true)!;
+			return this.lowerValue(copy.node); // Value types copy by assignment.
+		}
 
 		if (node is UnaryOperator unary)
 		{

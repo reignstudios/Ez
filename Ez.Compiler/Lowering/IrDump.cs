@@ -157,6 +157,11 @@ internal static class IrDump
 				writeBody(writer, statement.elseBody!, tabCount + 1);
 				break;
 
+			case IrStatementKind.FreeExit:
+				writer.WriteLine($"freeExit {statement.symbol}");
+				writeBody(writer, statement.body!, tabCount + 1);
+				break;
+
 			case IrStatementKind.Abort:
 				writer.WriteLine($"abort {statement.text}");
 				break;

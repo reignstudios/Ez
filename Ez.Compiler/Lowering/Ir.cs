@@ -232,7 +232,7 @@ internal sealed class IrValue
 
 // ---
 
-internal enum IrStatementKind { Assign, Call, If, Loop, Block, Break, Continue, Return, Drop, FreeScope, Abort }
+internal enum IrStatementKind { Assign, Call, If, Loop, Block, Break, Continue, Return, Drop, FreeScope, FreeExit, Abort }
 
 internal sealed class IrStatement
 {
@@ -304,6 +304,12 @@ internal sealed class IrStatement
 		return new IrStatement(IrStatementKind.FreeScope) { symbol = depthSymbol, body = body, elseBody = drain };
 	}
 
+	// Leaves a free scope early (before a `return` or `break`): depth decrement, then the drain at depth zero.
+	internal static IrStatement freeExit(string depthSymbol, List<IrStatement> drain)
+	{
+		return new IrStatement(IrStatementKind.FreeExit) { symbol = depthSymbol, body = drain };
+	}
+
 	internal static IrStatement abort(string message)
 	{
 		return new IrStatement(IrStatementKind.Abort) { text = message };
@@ -320,6 +326,7 @@ internal sealed class IrFunction
 	internal Token? token;
 	internal List<IrLocal> parameters = new();
 	internal List<IrLocal> locals = new(); // Names are unique within the function.
+	internal List<IrLocal> externs = new(); // Globals the body uses that the module may not declare.
 	internal List<IrStatement> body = new();
 
 	private int labelCount;
@@ -343,6 +350,15 @@ internal sealed class IrFunction
 		var local = new IrLocal(name, type);
 		this.locals.Add(local);
 		return local;
+	}
+
+	internal void addExtern(string name, IrType type)
+	{
+		foreach (var known in this.externs)
+		{
+			if (known.name == name) return;
+		}
+		this.externs.Add(new IrLocal(name, type));
 	}
 
 	internal IrLocal addTemporary(IrType type)

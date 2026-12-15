@@ -41,6 +41,14 @@ internal sealed class IrPrinter_C
 	internal void writeBody(TextWriter writer, IrFunction function)
 	{
 		writer.WriteLine(" {");
+		foreach (var global in function.externs)
+		{
+			writer.Write("\textern ");
+			this.writeType(writer, global.type);
+			writer.Write(' ');
+			writer.Write(global.name);
+			writer.WriteLine(';');
+		}
 		foreach (var local in function.locals)
 		{
 			writer.Write('\t');
@@ -206,6 +214,13 @@ internal sealed class IrPrinter_C
 				this.writeBody(writer, statement.elseBody!, tabCount + 2);
 				writeTabs(writer, tabCount + 1);
 				writer.WriteLine('}');
+				writeTabs(writer, tabCount);
+				writer.WriteLine('}');
+				break;
+
+			case IrStatementKind.FreeExit:
+				writer.WriteLine($"if (--{statement.symbol} == 0) {{");
+				this.writeBody(writer, statement.body!, tabCount + 1);
 				writeTabs(writer, tabCount);
 				writer.WriteLine('}');
 				break;
