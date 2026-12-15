@@ -806,7 +806,7 @@ struct GPUTextureCreateInfo @extern("SDL_GPUTextureCreateInfo")
 func createGPUDevice(format GPUShaderFormat, debug_mode Bool, name C.Char*) GPUDevice* @extern("SDL_CreateGPUDevice")
 func destroyGPUDevice(device GPUDevice*) @extern("SDL_DestroyGPUDevice")
 
-func claimWindowForGPUDevice(device GPUDevice*, window Window*) @extern("SDL_ClaimWindowForGPUDevice")
+func claimWindowForGPUDevice(device GPUDevice*, window Window*) Bool @extern("SDL_ClaimWindowForGPUDevice")
 func releaseWindowFromGPUDevice(device GPUDevice*, window Window*) @extern("SDL_ReleaseWindowFromGPUDevice")
 func getGPUSwapchainTextureFormat(device GPUDevice*, window Window*) GPUTextureFormat @extern("SDL_GetGPUSwapchainTextureFormat")
 

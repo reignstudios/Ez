@@ -348,6 +348,7 @@ internal sealed class Lowering
 		if (typeDefine is GenericDefine) throw unsupported("generic type");
 		if (typeDefine.isGeneric()) return this.specializedType(typeDefine, typeName);
 		if (this.namedTypes.TryGetValue(typeDefine, out var known)) return known;
+		if (typeDefine == Compiler.cType_Void) return IrType.voidType;
 
 		IrType type;
 		var externAttr = typeDefine.getAttribute<ExternAttribute>();
@@ -1159,7 +1160,9 @@ internal sealed class Lowering
 		IrPlace place;
 		if (owner.type.kind == IrTypeKind.Pointer) place = IrPlace.ofTarget(owner);
 		else place = this.placeOf(owner);
-		if (place.type.kind != IrTypeKind.Struct && place.type.kind != IrTypeKind.Union) throw unsupported("member owner");
+		// An extern aggregate is spelled as a primitive; its fields are reached by their extern names.
+		var isExternAggregate = place.type.kind == IrTypeKind.Primitive && place.type.numeric == IrNumeric.None;
+		if (place.type.kind != IrTypeKind.Struct && place.type.kind != IrTypeKind.Union && !isExternAggregate) throw unsupported("member owner");
 
 		if (place.type.kind == IrTypeKind.Struct)
 		{
@@ -1555,6 +1558,8 @@ internal sealed class Lowering
 			if (IrType.same(from, pointee)) return this.addressOf(this.placeOf(value));
 			var up = this.baseDepth(from, pointee);
 			if (up > 0) return this.addressOf(this.basePlace(this.placeOf(value), up));
+			// Storage passed where a `void*` is expected goes by address.
+			if (pointee.kind == IrTypeKind.Void && value.kind == IrValueKind.Read) return this.addressOf(value.place!);
 			return value;
 		}
 
