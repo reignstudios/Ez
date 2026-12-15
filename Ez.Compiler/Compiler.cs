@@ -601,6 +601,7 @@ public class Compiler
 
 		FreeScope.resolvedScopes.Clear();
 		TakeAction.beginFunctionFlow();
+		MutationAnalysis.begin();
 
 		foreach (var package in packages)
 		{
@@ -642,6 +643,7 @@ public class Compiler
 		
 		TakeAction.finishFunctionFlow();
 		FreeScopeAnalysis.resolve();
+		MutationAnalysis.resolve();
 	}
 
 	private static void prepareExitRoots(Module module, CodeScope scope)

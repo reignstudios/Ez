@@ -422,7 +422,7 @@ public class BinaryOperator : Operator
 		}
 	}
 
-	private static bool isConstTarget(Node node)
+	internal static bool isConstTarget(Node node)
 	{
 		node = TakeAction.unwrapParentheses(node);
 		if (node.getTypeName()?.isConst() == true) return true;

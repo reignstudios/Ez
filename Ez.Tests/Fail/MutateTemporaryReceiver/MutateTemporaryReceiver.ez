@@ -1,0 +1,18 @@
+struct Counter
+{
+	var me.x Int
+
+	init(x Int) { me.x = x }
+
+	func me.bump() { me.x = me.x + 1 }
+}
+
+func make() Counter
+{
+	return Counter(40)
+}
+
+init()
+{
+	make().bump()
+}

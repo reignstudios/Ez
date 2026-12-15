@@ -1,0 +1,65 @@
+struct Counter
+{
+	var me.x Int
+
+	init(x Int) { me.x = x }
+
+	func me.bump()
+	{
+		me.x = me.x + 1
+	}
+
+	func me.bumpTwice()
+	{
+		me.bump()
+		me.bump()
+	}
+
+	func me.get() Int
+	{
+		return me.x
+	}
+}
+
+object Holder
+{
+	var me.counter Counter
+
+	init() { me.counter = Counter(5) }
+}
+
+func make() Counter
+{
+	return Counter(40)
+}
+
+func read(value const Counter) Int
+{
+	return value.get()
+}
+
+init()
+{
+	# A method's changes to `me` reach the caller's value.
+	var a = Counter(1)
+	a.bump()
+	if a.x != 2 { C.Lib.exit(1) }
+	a.bumpTwice()
+	if a.x != 4 { C.Lib.exit(2) }
+
+	# Also through a field.
+	var h = Holder()
+	h.counter.bump()
+	if h.counter.x != 6 { C.Lib.exit(3) }
+
+	# A copy is independent.
+	var b = a
+	b.bump()
+	if a.x != 4 { C.Lib.exit(4) }
+	if b.x != 5 { C.Lib.exit(5) }
+
+	# Non-mutating methods accept `const` receivers.
+	var made = make()
+	if made.get() != 40 { C.Lib.exit(6) }
+	if read(a) != 4 { C.Lib.exit(7) }
+}

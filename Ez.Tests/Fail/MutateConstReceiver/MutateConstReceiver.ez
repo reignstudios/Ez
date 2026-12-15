@@ -1,0 +1,19 @@
+struct Counter
+{
+	var me.x Int
+
+	init(x Int) { me.x = x }
+
+	func me.bump() { me.x = me.x + 1 }
+	func me.bumpTwice() { me.bump()  me.bump() }
+}
+
+func change(value const Counter)
+{
+	value.bumpTwice()
+}
+
+init()
+{
+	change(Counter(1))
+}

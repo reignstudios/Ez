@@ -376,6 +376,7 @@ public class FuncDefine : KeyDefine
 			throw new Compiler.Error($"An initializer alias must produce its enclosing type: {this.nameToken.toError()}");
 
 		TakeAction.registerFunction(this);
+		MutationAnalysis.registerFunction(this);
 	}
 
 	// ---
