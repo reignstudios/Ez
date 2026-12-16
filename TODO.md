@@ -13,18 +13,25 @@ Error handling (`PLAN_FINAL_3_ERRORS.md`):
 	- [x] Heap type `memory` (`Pass/Lifetime/FailInitMemory.ez`).
 	- [x] `entity`: slot removed with the swap-remove, count restored (`Pass/Lifetime/FailInitEntity.ez`).
 	- [x] A derived `entity` whose base `init` fails, both directions (`Pass/Lifetime/FailInitEntityBase.ez`).
-	- [ ] Not done: an `aspect` cannot declare an `init` at all today (`Fail/AspectInit`), so a fallible aspect `init` is not expressible; a generic base type in a fallible `init`.
-	- [x] Base call `me(args)` failure in both directions, for `object` (`Pass/Lifetime/FailInitBase.ez`). A generic base is not supported yet.
-- [x] Phase 5: `??` chains (`Pass/Lifetime/NilHandler.ez`, `Fail/NilHandlerBool`). Not supported yet: `??` on an inline optional value.
+	- [x] Base call `me(args)` failure in both directions, for `object` (`Pass/Lifetime/FailInitBase.ez`).
+- [x] Phase 5: `??` chains (`Pass/Lifetime/NilHandler.ez`, `Fail/NilHandlerBool`).
 - [x] Phase 5: conditions on optional and weak values (`if x`, `!x`, `and`/`or`) (`Pass/Lifetime/ValidConditions.ez`).
-- [ ] Phase 5: Rain migration (section 8).
 
-Circle back after error handling:
+Next steps:
+
+- [ ] Phase 5: Rain migration (`PLAN_FINAL_3_ERRORS.md` section 8). Order: `Shader` (`init` fails instead of returning with `gpuShader = nil`), then pipeline and mesh creation, then `Context` (`setup() Bool` becomes a fallible `init` or a `setup()` that fails), then the examples (`if x == nil { ...; C.Lib.exit(n) }` becomes `!? { ... }` or `!! fatal ...`). Wrap raw C resources that are freed by hand on early returns in a `memory`/`object` type with `fini` (decision 8). Verify teardown on a forced failure of each.
+- [ ] Allow `aspect` types to declare `init` constructors (rejected today, see `Fail/AspectInit`). They follow the value-type calling conventions of `tuple`/`piece`: `[Default]`, `[Result]` or `[OutParam]`, never `[Sentinel]`, built directly in the ECS SoA slot. Aspects stay illegal as owning locals and parameters, so `me.field = T()` inside an entity `init` is the only construction site. A fallible aspect `init` then fails the enclosing entity `init`, and the row is never published.
+- [ ] A fallible `init` on a type with a generic base is rejected in lowering ("generic base cleanup").
+- [ ] `??` on an inline optional value is rejected in lowering; only pointer-like optionals and weak references work.
+
+Issues:
+
+- [ ] An implied `take` of a field passed to a call clears the field even when the result is assigned straight back: `lower.right = merge(lower.right, upper)` emits `ez_t0 = _lower->_right; _lower->_right = 0; _lower->_right = merge(ez_t0, _upper);` (`Ez.Examples/CUB/CUB1.ez`). The clear is not always redundant: it is what keeps the field from dangling if the call faults and cleanup drops `lower`, or if the callee reaches `lower` through another argument or a weak reference after freeing the taken value. Elide it only when the assignment target is the taken field, the callee is total, no other argument mentions the field's owner, and the callee cannot observe the owner (needs the function-flow facts in `TakeAction.cs`; the lowering is in `Lowering.lowerValue`, `TakeAction` case).
 
 - [ ] The unary negative operator overload still declares and returns its type explicitly (`func me - () V3D<T> { return V3D<T>(-me.x, -me.y, -me.z) }` in `Ez.Library/Ez/Math-Vec3D.ez` line 102, and the other vector/normal types), while the binary operators (`func me - (n T) { me.x -= n ... }`) use the injected return form. Align it once `me`-as-reference in `struct` has settled.
 - [ ] A module global declared after a type whose `init` uses it is emitted too late in the generated C (`'<Module>_seen' undeclared`); seen while writing `FailInitMore.ez`, not yet investigated.
 - [ ] An `all` loop pulls every module in the package that declares an entity into the build (its `setup` is a dependency), so unrelated test modules in one folder are compiled together. Seen when `FailInitEntity.ez` made every `Pass/Lifetime` test reference `ez_exit_FailInitEntity`.
-- [ ] An argument-count mismatch on a module function reports "Can't find name token" (seen with `C.Math.powf(n)`); report the mismatch instead.
+- [ ] Confusing diagnostic: calling a function with the wrong number (or types) of arguments reports `Failed to resolve Name: Can't find name token` on the function name, as if it did not exist (seen with `C.Math.powf(n)`, which takes two arguments). When a name exists but no overload matches, report the mismatch and list the candidates.
 - [ ] Improve Ez diagnostics for casts currently rejected by the C compiler.
 - [ ] Revisit generic call binding.
 
