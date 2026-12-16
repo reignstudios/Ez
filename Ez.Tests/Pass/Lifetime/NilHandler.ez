@@ -1,0 +1,57 @@
+var calls Int = 0
+
+object Item
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+func find(items Item, id Int) ref Item?
+{
+	calls = calls + 1
+	if items.id == id { return items }
+	return nil
+}
+
+func load(id Int) ref Item?
+{
+	if id == 0 { fail }
+	return nil
+}
+
+func pick(a Item, b Item, id Int) Int
+{
+	ref found = find(a, id) ?? find(b, id) ?? a
+	return found.id
+}
+
+init()
+{
+	var first = Item(1)
+	var second = Item(2)
+
+	# The fallback runs only when needed.
+	if pick(first, second, 1) != 1 { C.Lib.exit(2) }
+	if calls != 1 { C.Lib.exit(3) }
+
+	calls = 0
+	if pick(first, second, 2) != 2 { C.Lib.exit(4) }
+	if calls != 2 { C.Lib.exit(5) }
+
+	if pick(first, second, 9) != 1 { C.Lib.exit(6) }
+
+	# `a !? b ?? c` is `(a !? b) ?? c`.
+	ref viaFail = load(0) !? nil ?? second
+	if viaFail.id != 2 { C.Lib.exit(7) }
+	ref viaNil = load(1) !? nil ?? first
+	if viaNil.id != 1 { C.Lib.exit(8) }
+
+	# A stale weak reference counts as invalid.
+	out doomed = Item(7)
+	var weak Item! = doomed
+	ref live = weak ?? first
+	if live.id != 7 { C.Lib.exit(9) }
+	free doomed
+	ref stale = weak ?? first
+	if stale.id != 1 { C.Lib.exit(10) }
+}

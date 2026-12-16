@@ -1895,6 +1895,9 @@ internal sealed class Lowering
 			case Token.Kind.OrKeyword:
 				return this.lowerShortCircuit(oper);
 
+			case Token.Kind.NilHandlerOperator:
+				return this.lowerNilHandler(oper);
+
 			case Token.Kind.PlusOperator: op = IrBinaryOp.Add; break;
 			case Token.Kind.MinusOperator: op = IrBinaryOp.Subtract; break;
 			case Token.Kind.MultiplyOperator: op = IrBinaryOp.Multiply; break;
@@ -1992,6 +1995,34 @@ internal sealed class Lowering
 		if (target.kind == IrTypeKind.Pointer) source = borrowOf(source);
 		if (source.kind == IrValueKind.Nil) return IrValue.ofNil(target);
 		return IrType.same(source.type, target) ? source : IrValue.cast(source, target);
+	}
+
+	// `a ?? b`: `b` is evaluated only when `a` is `nil` or a stale weak reference.
+	private IrValue lowerNilHandler(BinaryOperator oper)
+	{
+		var typeName = this.typeOf(oper);
+		var type = this.lowerType(typeName);
+		var a = this.spill(this.lowerValue(oper.nodeA));
+
+		IrValue isInvalid;
+		if (a.type.kind == IrTypeKind.Weak)
+			isInvalid = IrValue.unary(IrUnaryOp.Not, IrValue.unary(IrUnaryOp.WeakIsValid, a, this.boolType()), this.boolType());
+		else if (a.type.kind == IrTypeKind.Pointer)
+			isInvalid = IrValue.binary(IrBinaryOp.Equal, a, IrValue.ofNil(a.type), this.boolType());
+		else
+			throw unsupported("`??` on an inline optional");
+
+		var result = IrPlace.ofLocal(this.function.addTemporary(type));
+		this.statements.Add(IrStatement.assign(result, this.coerce(a, type)));
+
+		var outer = this.statements;
+		var body = new List<IrStatement>();
+		this.statements = body;
+		this.lowerStore(result, oper.nodeB, typeName, true);
+		this.statements = outer;
+
+		this.statements.Add(IrStatement.branch(isInvalid, body, null));
+		return IrValue.read(result);
 	}
 
 	private IrValue lowerShortCircuit(BinaryOperator oper)

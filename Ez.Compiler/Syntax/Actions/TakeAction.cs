@@ -1484,6 +1484,15 @@ public class TakeAction : KeyAction
 				break;
 
 			case BinaryOperator binOp:
+				if (binOp.token.kind == Token.Kind.NilHandlerOperator)
+				{
+					// The fallback runs on only some paths.
+					analyzeExpr(binOp.nodeA, invalidated);
+					var fallback = new OwnershipState(invalidated);
+					analyzeExpr(binOp.nodeB, fallback);
+					invalidated.merge(fallback);
+					break;
+				}
 				if (binOp.token.kind is Token.Kind.AndKeyword or Token.Kind.OrKeyword)
 				{
 					analyzeExpr(binOp.nodeA, invalidated);

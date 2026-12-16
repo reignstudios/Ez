@@ -235,7 +235,6 @@ public struct Parser
 			case Lexer.DotOperator: operKind = Token.Kind.DotOperator; break;
 			case Lexer.CommaOperator: operKind = Token.Kind.CommaOperator; break;
 			case Lexer.ColonOperator: operKind = Token.Kind.ColonOperator; break;
-			case Lexer.QuestionMark: operKind = Token.Kind.QuestionMark; break;
 			case Lexer.AttributeOperator: operKind = Token.Kind.AttributeOperator; break;
 			case Lexer.BitOrOperator: operKind = Token.Kind.BitOrOperator; break;
 			case Lexer.BitAndOperator: operKind = Token.Kind.BitAndOperator; break;
@@ -253,6 +252,7 @@ public struct Parser
 		{
 			case Lexer.EqualOperator: operKind = Token.Kind.EqualOperator; break;
 			case Lexer.ExclamationMark: operKind = Token.Kind.ExclamationMark; break;
+			case Lexer.QuestionMark: operKind = Token.Kind.QuestionMark; break;
 
 			case Lexer.PlusOperator: operKind = Token.Kind.PlusOperator; break;
 			case Lexer.MinusOperator: operKind = Token.Kind.MinusOperator; break;
@@ -275,6 +275,13 @@ public struct Parser
 		if (currentChar == Lexer.ExclamationMark && nextChar == Lexer.QuestionMark)
 		{
 			this.token.kind = Token.Kind.FailHandlerOperator;
+			this.readSingle();
+			this.token.index = prevToken.index;
+			return;
+		}
+		if (currentChar == Lexer.QuestionMark && nextChar == Lexer.QuestionMark)
+		{
+			this.token.kind = Token.Kind.NilHandlerOperator;
 			this.readSingle();
 			this.token.index = prevToken.index;
 			return;
@@ -701,6 +708,7 @@ public struct Parser
 
 			case Token.Kind.FailHandlerOperator:
 			case Token.Kind.FaultHandlerOperator:
+			case Token.Kind.NilHandlerOperator:
 
 			case Token.Kind.EqualOperator:
 
@@ -1862,6 +1870,7 @@ public struct Parser
 				return 0;
 			case Token.Kind.FailHandlerOperator:
 			case Token.Kind.FaultHandlerOperator:
+			case Token.Kind.NilHandlerOperator:
 				return 1; // Handlers.
 			case Token.Kind.OrKeyword:
 				return 2;

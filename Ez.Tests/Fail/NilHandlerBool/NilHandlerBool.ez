@@ -1,0 +1,10 @@
+func ready() Bool
+{
+	return false
+}
+
+init()
+{
+	var ok = ready() ?? true
+	if !ok { C.Lib.exit(1) }
+}

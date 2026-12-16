@@ -127,6 +127,7 @@ public struct Token
 		ArrayPtr,
 
 		FailHandlerOperator,
+		NilHandlerOperator,
 		FaultHandlerOperator,
 
 		QuestionMark,

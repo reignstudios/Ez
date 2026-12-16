@@ -307,6 +307,14 @@ public class BinaryOperator : Operator
 			return;
 		}
 
+		if (this.token.kind == Token.Kind.NilHandlerOperator)
+		{
+			var leftType = this.nodeA.getTypeName();
+			if (leftType == null || !(leftType.isOptional() || leftType.isWeak()))
+				throw new Compiler.Error($"`??` needs an optional or weak value on its left: {this.token.toError()}");
+			return;
+		}
+
 		var operatorKind = this.token.kind;
 		switch (operatorKind)
 		{
@@ -450,6 +458,7 @@ public class BinaryOperator : Operator
 		}
 
 		if (this.token.kind == Token.Kind.AsKeyword) return this.nodeB.getTypeName();
+		if (this.token.kind == Token.Kind.NilHandlerOperator) return this.nilHandlerSide().getTypeName();
 		return this.isBooleanResult() ? Compiler.ezType_Bool?.getTypeName() : this.getArithmeticType() ?? this.nodeA.getTypeName();
 	}
 
@@ -461,6 +470,7 @@ public class BinaryOperator : Operator
 		}
 
 		if (this.token.kind == Token.Kind.AsKeyword) return this.nodeB.getTypeDefine();
+		if (this.token.kind == Token.Kind.NilHandlerOperator) return this.nilHandlerSide().getTypeDefine();
 		return this.isBooleanResult() ? Compiler.ezType_Bool : this.getArithmeticType()?.getTypeDefine() ?? this.nodeA.getTypeDefine();
 	}
 
@@ -502,6 +512,13 @@ public class BinaryOperator : Operator
 		var leftUnsigned = left.getTypeDefine()?.getTypeDefine()?.getAttribute<IntegerAttribute>()?.signed == false;
 		var rightUnsigned = right.getTypeDefine()?.getTypeDefine()?.getAttribute<IntegerAttribute>()?.signed == false;
 		return !leftUnsigned && rightUnsigned ? right : left;
+	}
+
+	// `a ?? b` has the type of its fallback; a `nil` fallback keeps the type of the left side.
+	private Node nilHandlerSide()
+	{
+		if (TakeAction.unwrapParentheses(this.nodeB) is Literal { token.kind: Token.Kind.NoneLiteral }) return this.nodeA;
+		return this.nodeB;
 	}
 
 	private bool isBooleanResult()
