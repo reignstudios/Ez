@@ -12,7 +12,7 @@ Error handling (`PLAN_FINAL_3_ERRORS.md`):
 	- [x] `tuple` and stale weak reference after a failed `object` `init` (`Pass/Lifetime/FailInitMore.ez`).
 	- [ ] Heap type `memory`.
 	- [ ] `entity` and `aspect`.
-	- [ ] Base call `me(args)` failure in both directions.
+	- [x] Base call `me(args)` failure in both directions, for `object` (`Pass/Lifetime/FailInitBase.ez`). A generic base is not supported yet.
 - [ ] Phase 5: `??` chains, conditions on optional and weak values.
 - [ ] Phase 5: Rain migration (section 8).
 

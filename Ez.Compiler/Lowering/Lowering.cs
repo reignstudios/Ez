@@ -992,6 +992,12 @@ internal sealed class Lowering
 			if (i == count) break;
 
 			var local = frees![i];
+			if (this.mode == LoweringMode.Initializer && this.meVariable != null &&
+				this.locals.TryGetValue(local, out var meMarker) && meMarker == this.meVariable)
+			{
+				this.lowerBaseDestroy();
+				continue;
+			}
 			var typeName = this.bound(local.getTypeName());
 			var typeDefine = typeName?.getTypeDefine();
 			var actual = typeDefine?.getTypeDefine() ?? typeDefine;
@@ -1005,6 +1011,37 @@ internal sealed class Lowering
 			if (!this.locals.TryGetValue(local, out var known)) throw unsupported("unknown cleanup local");
 
 			this.lowerDrop(IrPlace.ofLocal(known), typeName, actual, typeName.isOptional());
+		}
+	}
+
+	// A failing `init` whose base call succeeded destroys the base part: its `fini`, then its owning fields.
+	private void lowerBaseDestroy()
+	{
+		if (this.currentFunction == null || this.currentFunction.ownDefine is not TypeDefine owner) throw unsupported("base cleanup");
+		var me = IrValue.read(IrPlace.ofLocal(this.meVariable!));
+
+		for (var type = owner.getBaseDefine(); type != null; type = type.getBaseDefine())
+		{
+			if (type.finalizer == null) continue;
+			if (type.isGeneric()) throw unsupported("generic base cleanup");
+			var symbol = this.names.calleeSymbol(type.finalizer, type.selfTypeName, null);
+			var receiver = IrValue.cast(me, this.receiverType(type, null));
+			this.statements.Add(IrStatement.call(symbol, new[] { receiver }, null));
+		}
+
+		for (var type = owner.getBaseDefine(); type != null; type = type.getBaseDefine())
+		{
+			if (type.definition is not CodeScope scope || scope.varDefines == null) continue;
+			foreach (var field in scope.varDefines)
+			{
+				if (!field.isMember() || field.isRef() || field.isOut()) continue;
+				var typeName = this.bound(field.getTypeName());
+				if (typeName == null || typeName.isWeak() || typeName.hasPointerMarks()) continue;
+				var typeDefine = typeName.getTypeDefine();
+				var actual = typeDefine?.getTypeDefine() ?? typeDefine;
+				if (actual == null || !actual.isOwningModifierAllowed() || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) continue;
+				this.lowerFieldDrop(field, typeName, actual);
+			}
 		}
 	}
 
@@ -2038,7 +2075,7 @@ internal sealed class Lowering
 		var baseDefine = owner.getBaseDefine();
 		if (baseDefine == null || me.type.kind != IrTypeKind.Pointer) throw unsupported("base initializer");
 		var basePart = IrPlace.ofField(IrPlace.ofTarget(IrValue.read(me)), baseField, this.namedType(baseDefine, context));
-		this.lowerInvokeIn(call.funcDefine!, null, call.arguments, null, false, IrValue.addressOf(basePart), context, call.valueSpecialization);
+		this.lowerInvokeIn(call.funcDefine!, null, call.arguments, null, false, IrValue.addressOf(basePart), context, call.valueSpecialization, site: call);
 	}
 
 	// A call whose generic context is its receiver, such as an operator.

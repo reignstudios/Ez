@@ -446,8 +446,15 @@ public class TakeAction : KeyAction
 		}
 		
 		var outerInitOwner = fallibleInitOwner;
+		var outerInitMe = fallibleInitMe;
 		fallibleInitOwner = null;
-		if (Lowering.initReports(funcDef)) fallibleInitOwner = funcDef.ownDefine as TypeDefine;
+		fallibleInitMe = null;
+		if (Lowering.initReports(funcDef))
+		{
+			fallibleInitOwner = funcDef.ownDefine as TypeDefine;
+			if (fallibleInitOwner != null && fallibleInitOwner.isObject() && fallibleInitOwner.getBaseDefine() != null && funcDef.constructorSetup.Length != 0)
+				fallibleInitMe = funcDef.constructorSetup[0] as VarDefine;
+		}
 		try
 		{
 			analyzeScope(codeScope, invalidated, null, frame);
@@ -455,6 +462,7 @@ public class TakeAction : KeyAction
 		finally
 		{
 			fallibleInitOwner = outerInitOwner;
+			fallibleInitMe = outerInitMe;
 		}
 	}
 
@@ -482,12 +490,13 @@ public class TakeAction : KeyAction
 	// A failure exit of a fallible `init` also drops the owning fields of `me` assigned so far.
 	private static VarDefine[] withFieldFrees(VarDefine[] frees, OwnershipState state, Token where)
 	{
-		if (fallibleInitOwner == null || fallibleInitOwner.definition is not CodeScope scope || scope.varDefines == null) return frees;
+		if (fallibleInitOwner == null || fallibleInitOwner.definition is not CodeScope scope) return frees;
 
 		var all = new List<VarDefine>(frees);
-		for (var i = scope.varDefines.Length - 1; i >= 0; --i)
+		var fieldCount = scope.varDefines == null ? 0 : scope.varDefines.Length;
+		for (var i = fieldCount - 1; i >= 0; --i)
 		{
-			var field = scope.varDefines[i];
+			var field = scope.varDefines![i];
 			if (!state.fieldMayBeAssigned(field)) continue;
 			if (!state.fieldIsAssigned(field))
 				throw new Compiler.Error($"Field `{field.nameToken.toText()}` is assigned on only some paths to this failure: {where.toError()}");
@@ -502,7 +511,50 @@ public class TakeAction : KeyAction
 				if (destructor.ownModule != field.ownModule) destructor.isUsedByOtherModules = true;
 			}
 		}
+
+		// `me` in the list stands for the base part, which a successful base call completed.
+		if (fallibleInitMe != null && state.fieldMayBeAssigned(fallibleInitMe))
+		{
+			if (!state.fieldIsAssigned(fallibleInitMe))
+				throw new Compiler.Error($"The base `init` has run on only some paths to this failure: {where.toError()}");
+			all.Add(fallibleInitMe);
+			markBaseDestructors(fallibleInitOwner, state);
+		}
 		return all.ToArray();
+	}
+
+	private static VarDefine? fallibleInitMe; // The `me` of a fallible `init` whose type has a base part.
+
+	private static void markBaseDestructor(TypeDefine owner, FuncDefine destructor, OwnershipState state)
+	{
+		if (collectingFlow) analyzeCallEffect(destructor, new OwnershipState(state));
+		owner.ownModule?.addUsedFuncDefine(destructor);
+		if (destructor.ownModule != owner.ownModule) destructor.isUsedByOtherModules = true;
+	}
+
+	private static void markBaseDestructors(TypeDefine owner, OwnershipState state)
+	{
+		for (var type = owner.getBaseDefine(); type != null; type = type.getBaseDefine())
+		{
+			if (type.finalizer != null) markBaseDestructor(owner, type.finalizer, state);
+			if (type.definition is not CodeScope scope || scope.varDefines == null) continue;
+			foreach (var field in scope.varDefines)
+			{
+				if (!isOwningField(field) || field.isOut()) continue;
+				var typeDef = field.getTypeName()!.getTypeDefine()!;
+				var actualType = typeDef.getTypeDefine() ?? typeDef;
+				if (actualType.freeFuncDefine != null) markBaseDestructor(owner, actualType.freeFuncDefine, state);
+			}
+		}
+	}
+
+	// The handlers of a failed base call start with the base part not built.
+	private static void clearFailedBase(Node left, OwnershipState state)
+	{
+		if (fallibleInitMe == null) return;
+		var node = unwrapParentheses(left);
+		while (node is FailHandler inner) node = unwrapParentheses(inner.node);
+		if (node is Call { baseInitOwner: not null }) state.unassignField(fallibleInitMe);
 	}
 
 	private sealed class OwnershipState
@@ -542,6 +594,7 @@ public class TakeAction : KeyAction
 		private readonly HashSet<VarDefine> fieldsMaybeAssigned = new(); // On some path.
 
 		public void assignField(VarDefine field) { fieldsAssigned.Add(field); fieldsMaybeAssigned.Add(field); }
+		public void unassignField(VarDefine field) { fieldsAssigned.Remove(field); fieldsMaybeAssigned.Remove(field); }
 		public bool fieldIsAssigned(VarDefine field) => fieldsAssigned.Contains(field);
 		public bool fieldMayBeAssigned(VarDefine field) => fieldsMaybeAssigned.Contains(field);
 
@@ -1360,6 +1413,7 @@ public class TakeAction : KeyAction
 				// Arguments are consumed whether or not the call fails, so the handler starts from the state after the left side.
 				analyzeExpr(failHandler.node, invalidated);
 				var failed = new OwnershipState(invalidated);
+				clearFailedBase(failHandler.node, failed);
 				if (failHandler.block != null)
 				{
 					if (analyzeScope(failHandler.block, failed, activeBreakStates, new ExitFrame(activeFrame, false))) invalidated.merge(failed);
@@ -1389,6 +1443,7 @@ public class TakeAction : KeyAction
 				finally { if (catchesAll) --faultCatchAllDepth; }
 
 				var entry = new OwnershipState(invalidated);
+				clearFailedBase(guarded, entry);
 
 				// Without a catch-all, an unmatched fault leaves the function from here.
 				faultHandler.propagates = false;
@@ -1535,6 +1590,7 @@ public class TakeAction : KeyAction
 				}
 				analyzeCallEffect(call.funcDefine, invalidated, call);
 				recordFaultExit(call, invalidated);
+				if (call.baseInitOwner != null && fallibleInitMe != null) invalidated.assignField(fallibleInitMe);
 				break;
 
 			case Bracket bracket:
