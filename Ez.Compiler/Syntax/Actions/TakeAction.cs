@@ -1115,7 +1115,14 @@ public class TakeAction : KeyAction
 		if (condition == null) return;
 		condition = unwrapBooleanCondition(condition, ref conditionIsTrue);
 		refineCallCondition(condition, state, conditionIsTrue);
-		if (unwrapParentheses(condition) is not BinaryOperator comparison) return;
+		if (unwrapParentheses(condition) is not BinaryOperator comparison)
+		{
+			// A bare optional or weak value is the same test as `x != nil`.
+			var bare = unwrapParentheses(condition);
+			var bareType = bare.getTypeName();
+			if (bareType != null && (bareType.hasQuestionMark() || bareType.isWeak())) refineValidity(bare, state, conditionIsTrue);
+			return;
+		}
 		
 		var kind = comparison.token.kind;
 		if ((kind == Token.Kind.AndKeyword && conditionIsTrue) || (kind == Token.Kind.OrKeyword && !conditionIsTrue))
@@ -1133,15 +1140,20 @@ public class TakeAction : KeyAction
 		if (left is Literal { token.kind: Token.Kind.NoneLiteral }) (left, right) = (right, left);
 		if (right is not Literal { token.kind: Token.Kind.NoneLiteral }) return;
 		
+		refineValidity(left, state, conditionIsTrue == (kind == Token.Kind.NotEqualOperator));
+	}
+
+	private static void refineValidity(Node left, OwnershipState state, bool isValid)
+	{
 		if (validityKey(left) is { } key)
 		{
-			if (conditionIsTrue == (kind == Token.Kind.NotEqualOperator)) state.valid.Add(key);
+			if (isValid) state.valid.Add(key);
 			else state.valid.Remove(key);
 		}
 		
 		if (tryTupleField(left, out var field))
 		{
-			if (conditionIsTrue == (kind == Token.Kind.IsEqualOperator)) state.markNil(field);
+			if (!isValid) state.markNil(field);
 			return;
 		}
 
@@ -1150,7 +1162,7 @@ public class TakeAction : KeyAction
 			return;
 		}
 
-		if (conditionIsTrue == (kind == Token.Kind.IsEqualOperator))
+		if (!isValid)
 		{
 			state.markNil(binding);
 		}

@@ -18,8 +18,9 @@ init()
 	if setup() != true { return }
 	if isSetup() != true { return }
 	run()
-	cleanup()
 }
+
+# The globals are released at exit in reverse declaration order: mesh, pipe, then context.
 
 func setup() Bool
 {
@@ -30,15 +31,12 @@ func setup() Bool
 	
 	pipe = RenderPipe(context, true, "Build/Shaders", "Unlit_VertColor.vert", "Unlit_VertColor.frag", false, 0, 0) !? {
 		SDL.log("RenderPipe setup failed")
-		context.cleanup()
 		return false
 	}
 	
 	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
 	triMesh = MeshResource3D(context, triPreset) !? {
 		SDL.log("Mesh setup failed")
-		pipe.cleanup()
-		context.cleanup()
 		return false
 	}
 	
@@ -48,15 +46,6 @@ func setup() Bool
 	camera.lookAt(Vec3D.zero)
 	
 	return true
-}
-
-func cleanup()
-{
-	triMesh.release()
-	pipe.cleanup()
-	context.cleanup()
-	
-	SDL.log("App clean.")
 }
 
 func isSetup() Bool {
@@ -98,8 +87,8 @@ func render()
 	var pass = RenderPass(pipe, step)
 	var renderPass = pass.renderPass
 	
-	var vertexBinding = SDL.GPUBufferBinding(triMesh.vertexBuffer, 0)
-	var indexBinding = SDL.GPUBufferBinding(triMesh.indexBuffer, 0)
+	var vertexBinding = SDL.GPUBufferBinding(triMesh.vertexBuffer.gpu, 0)
+	var indexBinding = SDL.GPUBufferBinding(triMesh.indexBuffer.gpu, 0)
 	SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
 	SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
 	

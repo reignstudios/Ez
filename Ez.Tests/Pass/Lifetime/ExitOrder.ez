@@ -1,0 +1,26 @@
+var calls Int = 0
+
+object Resource
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { calls = calls * 10 + me.id }
+}
+
+# Declared first, so finalized last: the globals after it are already gone.
+object Check
+{
+	init() {}
+	fini() { if calls != 32 { C.Lib.abort() } }
+}
+
+var root Check
+var second Resource
+var third Resource
+
+init()
+{
+	root = Check()
+	third = Resource(3)
+	second = Resource(2)
+}

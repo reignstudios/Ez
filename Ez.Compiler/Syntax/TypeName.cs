@@ -156,6 +156,8 @@ public class TypeName : Name
 				var argument = this.genericArgs![i];
 				var expected = actualTypeDef.genericDefines[i].valueType;
 				if (expected == null && argument.typeNode is TypeName) continue;
+				// A qualified type such as `C.Char`.
+				if (expected == null && argument.typeNode is DotOperator qualified && qualified.findTail<TypeName>() != null) continue;
 				if (expected != null && (argument.value != null || argument.valueParameter != null))
 				{
 					var target = expected.getTypeDefine();

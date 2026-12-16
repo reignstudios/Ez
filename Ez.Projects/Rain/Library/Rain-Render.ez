@@ -19,16 +19,20 @@ piece RenderView
 object RenderPipe
 {
 	var me.context Context!
+	var me.depth TextureResource?
+	var me.pipeline GraphicsPipe
+	
+	# Raw handles for binding; owned by the fields above.
 	var me.depthTexture SDL.GPUTexture*
 	var me.graphicsPipeline SDL.GPUGraphicsPipeline*
 		
 	init(context Context, useDepth Bool, path C.Char*, vertName C.Char*, fragName C.Char*, standard Bool, vertexStorageCount UInt32, fragmentSamplers UInt32)
 	{
 		me.context = context
+		me.depth = nil
 		me.depthTexture = nil
-		me.graphicsPipeline = nil
 		
-		# Load surface shaders.
+		# Load surface shaders. The pipeline keeps what it needs; they are released on exit.
 		var meshShader = MeshShader(context.device, path, vertName, fragName, vertexStorageCount, fragmentSamplers) !? fail
 		var vertShader = meshShader.vertexShader.gpuShader
 		var fragShader = meshShader.fragmentShader.gpuShader
@@ -37,61 +41,29 @@ object RenderPipe
 		var targetFormat = SDL.GPUTextureFormat.invalid
 		if useDepth {
 			targetFormat = SDL.GPUTextureFormat.d16_unorm
-			if !me.resizeDepth() {
-				meshShader.release(context.device)
-				fail
-			}
+			if !me.resizeDepth() { fail }
 		}
 		
 		# Create the pipelines.
 		var pipeTargetCount UInt32 = 1
-		var pipeTargetSize = C.sizeof(SDL.GPUColorTargetDescription) * pipeTargetCount
 		var pipeTargetFormat = SDL.getGPUSwapchainTextureFormat(context.device, context.window)
-		var pipeTargetBlock = SDLBlock(SDL.malloc(pipeTargetSize)) !? {
-			meshShader.release(context.device)
-			me.releaseDepth()
-			fail
-		}
-		var pipeTargetDescs SDL.GPUColorTargetDescription* = pipeTargetBlock.data
-		pipeTargetDescs[0] = SDL.GPUColorTargetDescription(pipeTargetFormat)
+		var pipeTargetDescs = Block<SDL.GPUColorTargetDescription>(pipeTargetCount)
+		pipeTargetDescs.items[0] = SDL.GPUColorTargetDescription(pipeTargetFormat)
 
+		var vertexBuffers = Block<SDL.GPUVertexBufferDescription>(1)
+		var vertexAttributes = Block<SDL.GPUVertexAttribute>(4)
 		var pipeDrawState = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.back)
 		var pipeDepthState = SDL.GPUDepthStencilState(SDL.GPUCompareOp.less, useDepth, useDepth, false)
-		var pipeTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipeTargetCount, pipeTargetDescs, targetFormat, useDepth)
+		var pipeTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipeTargetCount, pipeTargetDescs.items, targetFormat, useDepth)
 		var pipeCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertShader, fragShader, pipeDrawState, pipeDepthState, pipeTargetInfo)
 		#pipeCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.fill
-		pipeCreateInfo.vertex_input_state = MeshVertex3D.getVertexInputState(standard)
+		pipeCreateInfo.vertex_input_state = vertexInputState(standard, vertexBuffers.items, vertexAttributes.items)
 				
-		me.graphicsPipeline = SDL.createGPUGraphicsPipeline(context.device, pipeCreateInfo)
-		# The pipeline keeps what it needs; the shaders are released either way.
-		meshShader.release(context.device)
-		
-		if me.graphicsPipeline == nil {
+		me.pipeline = GraphicsPipe(context.device, pipeCreateInfo) !? {
 			SDL.log("Failed to create graphics pipeline!")
-			me.releaseDepth()
 			fail
 		}
-	}
-	
-	func me.releaseDepth()
-	{
-		if me.context == nil { return }
-		if me.depthTexture != nil {
-			SDL.releaseGPUTexture(me.context.device, me.depthTexture)
-			me.depthTexture = nil
-		}
-	}
-
-	func me.cleanup()
-	{
-		if me.context == nil {
-			SDL.log("Failed to create graphics pipeline!")
-			return # TODO: Make `error` here.
-		}
-		
-		var device = me.context.device
-		if me.graphicsPipeline != nil { SDL.releaseGPUGraphicsPipeline(device, me.graphicsPipeline) }
-		if me.depthTexture != nil { SDL.releaseGPUTexture(device, me.depthTexture) }
+		me.graphicsPipeline = me.pipeline.gpu
 	}
 
 	func me.resizeDepth() Bool
@@ -111,16 +83,14 @@ object RenderPipe
 		info.sample_count = SDL.GPUSampleCount.x1
 		info.props = 0
 		
-		var texture = SDL.createGPUTexture(me.context.device, info)
-		if texture == nil {
+		# The previous texture is kept when the new one cannot be created.
+		out texture = TextureResource(me.context.device, info) !? {
 			SDL.log("Could not create depth texture: %s", SDL.getError())
 			return false
 		}
-		
-		if me.depthTexture != nil {
-			SDL.releaseGPUTexture(me.context.device, me.depthTexture)
-		}
-		me.depthTexture = texture
+		me.depthTexture = texture.gpu
+		free me.depth
+		me.depth = texture
 		
 		return true
 	}

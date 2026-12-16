@@ -1,0 +1,47 @@
+struct Pair
+{
+	var me.a Num
+	var me.b Int
+}
+
+# A generic `memory` type with a base call and trailing elements.
+memory Block<Item>
+{
+	var me.count Count
+	var me.items[] Item
+
+	init(count Count)
+	{
+		var size C.Size = C.sizeof(Block<Item>) - C.sizeof(Memory) + count * C.sizeof(Item)
+		me(size)
+		me.count = count
+		C.String.memset(me.items, 0, count * C.sizeof(Item))
+	}
+}
+
+func sum(pairs Pair[], count Count) Int
+{
+	var total = 0
+	var i Count = 0
+	for i < count
+	{
+		total = total + pairs[i].b
+		i = i + 1
+	}
+	return total
+}
+
+init()
+{
+	var pairs = Block<Pair>(4)
+	pairs.items[2].b = 5
+	pairs.items[3].b = 7
+	if sum(pairs.items, pairs.count) != 12 { C.Lib.exit(1) }
+
+	# A qualified type as the generic argument.
+	var text = Block<C.Char>(8)
+	var chars C.Char* = text.items
+	chars[0] = 111
+	if text.items[0] != 111 { C.Lib.exit(2) }
+	if text.items[1] != 0 { C.Lib.exit(3) }
+}

@@ -21,8 +21,32 @@ func optional(item Item, id Int) Int
 	return result
 }
 
+func make(id Int) out Item?
+{
+	if id == 0 { return nil }
+	return Item(id)
+}
+
+# A bare condition settles an `out` binding the same way `== nil` does.
+func makeOrFail(id Int) out Item
+{
+	out made Item? = make(id)
+	if !made { fail }
+	return made
+}
+
+func idOf(id Int) Int
+{
+	var made Item? = makeOrFail(id) !? nil
+	if made { return made.id }
+	return -1
+}
+
 init()
 {
+	if idOf(0) != -1 { C.Lib.exit(9) }
+	if idOf(5) != 5 { C.Lib.exit(10) }
+
 	var first = Item(1)
 	if optional(first, 1) != 101 { C.Lib.exit(2) }
 	if optional(first, 2) != 1010 { C.Lib.exit(3) }

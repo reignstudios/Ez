@@ -40,8 +40,10 @@ public partial class Builder_C
 			writer.WriteLine("\t}");
 		}
 		
-		foreach (var variable in module.exitGlobals)
+		// Reverse declaration order, as for locals: a later global may depend on an earlier one.
+		for (var index = module.exitGlobals.Count - 1; index >= 0; index--)
 		{
+			var variable = module.exitGlobals[index];
 			var typeName = variable.getTypeName()!;
 			var type = typeName.getTypeDefine()!.getTypeDefine()!;
 			if (type.isPointerWhenMember())

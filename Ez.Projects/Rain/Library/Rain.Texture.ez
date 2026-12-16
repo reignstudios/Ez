@@ -15,22 +15,35 @@ func destroy(surface Surface*) @extern("SDL_DestroySurface")
 
 func loadImage(path C.Char*) Surface* @extern("IMG_Load")
 
-func uploadDecoded(device SDL.GPUDevice*, decoded Surface*) SDL.GPUTexture*
+# A decoded image converted to RGBA, destroyed with its owner.
+object Image
 {
-	if decoded == nil { return nil }
+	var me.surface Surface*
 	
-	var surface = convert(decoded, rgba32)
-	destroy(decoded)
+	init(path C.Char*)
+	{
+		var decoded = loadImage(path)
+		if decoded == nil { fail }
+		
+		var surface = convert(decoded, rgba32)
+		destroy(decoded)
+		if surface == nil { fail }
+		
+		me.surface = surface
+	}
 	
-	if surface == nil { return nil }
-	
-	var texture = upload(device, surface)
-	destroy(surface)
-	
+	fini() { destroy(me.surface) }
+}
+
+# Loads an image file into a mipmapped GPU texture.
+func load(device SDL.GPUDevice*, path C.Char*) out TextureResource
+{
+	var image = Image(path) !? fail
+	out texture = upload(device, image.surface) !? fail
 	return texture
 }
 
-func upload(device SDL.GPUDevice*, surface Surface*) SDL.GPUTexture*
+func upload(device SDL.GPUDevice*, surface Surface*) out TextureResource
 {
 	var info SDL.GPUTextureCreateInfo
 	info.type = SDL.GPUTextureType.type_2D
@@ -52,12 +65,10 @@ func upload(device SDL.GPUDevice*, surface Surface*) SDL.GPUTexture*
 	info.sample_count = SDL.GPUSampleCount.x1
 	info.props = 0
 	
-	var texture = SDL.createGPUTexture(device, info)
-	if texture == nil { return nil }
-	
-	if !uploadPixels(device, texture, surface) {
-		SDL.releaseGPUTexture(device, texture)
-		return nil
+	out texture = TextureResource(device, info) !? fail
+	if !uploadPixels(device, texture.gpu, surface) {
+		free texture
+		fail
 	}
 	
 	return texture
@@ -66,52 +77,34 @@ func upload(device SDL.GPUDevice*, surface Surface*) SDL.GPUTexture*
 func uploadPixels(device SDL.GPUDevice*, texture SDL.GPUTexture*, surface Surface*) Bool
 {
 	var bytes UInt32 = surface.pitch * surface.h
-	var info = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, bytes)
+	var transfer = TransferResource(device, bytes) !? return false
 	
-	var transfer = SDL.createGPUTransferBuffer(device, info)
-	if transfer == nil { return false }
+	var data = transfer.map(false)
+	if data == nil { return false }
 	
-	var submitted Bool = false
-	var data = SDL.mapGPUTransferBuffer(device, transfer, false)
-	if data != nil {
-		C.String.memcpy(data, surface.pixels, bytes)
-		SDL.unmapGPUTransferBuffer(device, transfer)
-		var command = SDL.acquireGPUCommandBuffer(device)
-		if command != nil {
-			var pass = SDL.beginGPUCopyPass(command)
-			var source SDL.GPUTextureTransferInfo
-			source.transfer_buffer = transfer
-			source.offset = 0
-			source.pixels_per_row = surface.pitch / 4
-			source.rows_per_layer = surface.h
-			
-			var target SDL.GPUTextureRegion
-			C.String.memset(target, 0, C.sizeof(SDL.GPUTextureRegion))
-			target.texture = texture
-			target.w = surface.w
-			target.h = surface.h
-			target.d = 1
-			
-			SDL.uploadToGPUTexture(pass, source, target, false)
-			SDL.endGPUCopyPass(pass)
-			SDL.generateMipmapsForGPUTexture(command, texture)
-			
-			submitted = SDL.submitGPUCommandBuffer(command)
-		}
-	}
+	C.String.memcpy(data, surface.pixels, bytes)
+	transfer.unmap()
 	
-	SDL.releaseGPUTransferBuffer(device, transfer)
-	return submitted
-}
-
-func createSampler(device SDL.GPUDevice*) SDL.GPUSampler*
-{
-	var info SDL.GPUSamplerCreateInfo
-	C.String.memset(info, 0, C.sizeof(SDL.GPUSamplerCreateInfo))
-	info.min_filter = SDL.gpuFilterLinear
-	info.mag_filter = SDL.gpuFilterLinear
-	info.mipmap_mode = SDL.gpuMipmapLinear
-	info.max_lod = 16
+	var command = SDL.acquireGPUCommandBuffer(device)
+	if command == nil { return false }
 	
-	return SDL.createGPUSampler(device, info)
+	var pass = SDL.beginGPUCopyPass(command)
+	var source SDL.GPUTextureTransferInfo
+	source.transfer_buffer = transfer.gpu
+	source.offset = 0
+	source.pixels_per_row = surface.pitch / 4
+	source.rows_per_layer = surface.h
+	
+	var target SDL.GPUTextureRegion
+	C.String.memset(target, 0, C.sizeof(SDL.GPUTextureRegion))
+	target.texture = texture
+	target.w = surface.w
+	target.h = surface.h
+	target.d = 1
+	
+	SDL.uploadToGPUTexture(pass, source, target, false)
+	SDL.endGPUCopyPass(pass)
+	SDL.generateMipmapsForGPUTexture(command, texture)
+	
+	return SDL.submitGPUCommandBuffer(command)
 }

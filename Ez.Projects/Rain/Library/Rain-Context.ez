@@ -39,7 +39,7 @@ object Context
 		}
 	}
 	
-	func me.cleanup()
+	fini()
 	{
 		SDL.releaseWindowFromGPUDevice(me.device, me.window)
 		SDL.destroyGPUDevice(me.device)

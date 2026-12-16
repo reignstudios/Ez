@@ -1,0 +1,168 @@
+# Owners for raw SDL and GPU resources. Each one releases its resource in `fini`.
+# A GPU owner must not outlive the `Context` whose device created it: declare the
+# context first, so it is destroyed last.
+
+# A zeroed scratch array, released with its owner.
+memory Block<Item>
+{
+	var me.count Count
+	var me.items[] Item
+	
+	init(count Count)
+	{
+		var size C.Size = C.sizeof(Block<Item>) - C.sizeof(Memory) + count * C.sizeof(Item)
+		me(size)
+		me.count = count
+		C.String.memset(me.items, 0, count * C.sizeof(Item))
+	}
+}
+
+# Owns a block that SDL allocated and that must go back through `SDL.free`.
+object SDLBlock
+{
+	var me.data C.Void*
+	
+	init(data C.Void*)
+	{
+		if data == nil { fail }
+		me.data = data
+	}
+	
+	fini() { SDL.free(me.data) }
+}
+
+object BufferResource
+{
+	var me.device SDL.GPUDevice*
+	var me.gpu SDL.GPUBuffer*
+	
+	init(device SDL.GPUDevice*, usage SDL.GPUBufferUsageFlags, size UInt32)
+	{
+		var info = SDL.GPUBufferCreateInfo(usage, size)
+		var gpu = SDL.createGPUBuffer(device, info)
+		if gpu == nil { fail }
+		me.device = device
+		me.gpu = gpu
+	}
+	
+	fini() { SDL.releaseGPUBuffer(me.device, me.gpu) }
+}
+
+# An upload transfer buffer.
+object TransferResource
+{
+	var me.device SDL.GPUDevice*
+	var me.gpu SDL.GPUTransferBuffer*
+	
+	init(device SDL.GPUDevice*, size UInt32)
+	{
+		var info = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, size)
+		var gpu = SDL.createGPUTransferBuffer(device, info)
+		if gpu == nil { fail }
+		me.device = device
+		me.gpu = gpu
+	}
+	
+	fini() { SDL.releaseGPUTransferBuffer(me.device, me.gpu) }
+	
+	func me.map(cycle Bool) C.Void[] { return SDL.mapGPUTransferBuffer(me.device, me.gpu, cycle) }
+	func me.unmap() { SDL.unmapGPUTransferBuffer(me.device, me.gpu) }
+}
+
+object TextureResource
+{
+	var me.device SDL.GPUDevice*
+	var me.gpu SDL.GPUTexture*
+	
+	init(device SDL.GPUDevice*, info SDL.GPUTextureCreateInfo)
+	{
+		var gpu = SDL.createGPUTexture(device, info)
+		if gpu == nil { fail }
+		me.device = device
+		me.gpu = gpu
+	}
+	
+	fini() { SDL.releaseGPUTexture(me.device, me.gpu) }
+}
+
+# A linear, mipmapped sampler.
+object SamplerResource
+{
+	var me.device SDL.GPUDevice*
+	var me.gpu SDL.GPUSampler*
+	
+	init(device SDL.GPUDevice*)
+	{
+		var info SDL.GPUSamplerCreateInfo
+		C.String.memset(info, 0, C.sizeof(SDL.GPUSamplerCreateInfo))
+		info.min_filter = SDL.gpuFilterLinear
+		info.mag_filter = SDL.gpuFilterLinear
+		info.mipmap_mode = SDL.gpuMipmapLinear
+		info.max_lod = 16
+		
+		var gpu = SDL.createGPUSampler(device, info)
+		if gpu == nil { fail }
+		me.device = device
+		me.gpu = gpu
+	}
+	
+	fini() { SDL.releaseGPUSampler(me.device, me.gpu) }
+}
+
+object GraphicsPipe
+{
+	var me.device SDL.GPUDevice*
+	var me.gpu SDL.GPUGraphicsPipeline*
+	
+	init(device SDL.GPUDevice*, info SDL.GPUGraphicsPipelineCreateInfo)
+	{
+		var gpu = SDL.createGPUGraphicsPipeline(device, info)
+		if gpu == nil { fail }
+		me.device = device
+		me.gpu = gpu
+	}
+	
+	fini() { SDL.releaseGPUGraphicsPipeline(me.device, me.gpu) }
+}
+
+# A compute pipeline loaded from a SPIR-V file, with `buffers` read-write storage buffers.
+object ComputePipe
+{
+	var me.device SDL.GPUDevice*
+	var me.gpu SDL.GPUComputePipeline*
+	
+	init(device SDL.GPUDevice*, path C.Char*, buffers UInt32)
+	{
+		var size C.Size @unsafe
+		var code = SDLBlock(SDL.loadFile(path, size)) !? {
+			SDL.log("Could not load compute shader: %s", SDL.getError())
+			fail
+		}
+		
+		var info SDL.GPUComputePipelineCreateInfo
+		info.code = code.data
+		info.code_size = size
+		info.entrypoint = "main"
+		info.format = SDL.gpu_shaderformat_spirv
+		info.num_samplers = 0
+		info.num_readonly_storage_textures = 0
+		info.num_readonly_storage_buffers = 0
+		info.num_readwrite_storage_textures = 0
+		info.num_readwrite_storage_buffers = buffers
+		info.num_uniform_buffers = 1
+		info.threadcount_x = 64
+		info.threadcount_y = 1
+		info.threadcount_z = 1
+		info.props = 0
+		
+		var gpu = SDL.createGPUComputePipeline(device, info)
+		if gpu == nil {
+			SDL.log("Could not create compute pipeline: %s", SDL.getError())
+			fail
+		}
+		me.device = device
+		me.gpu = gpu
+	}
+	
+	fini() { SDL.releaseGPUComputePipeline(me.device, me.gpu) }
+}

@@ -123,15 +123,12 @@ func setup() Bool
 	
 	pipe = RenderPipe(context, true, "Build/Shaders", "Unlit_VertColor.vert", "Unlit_VertColor.frag", false, 0, 0) !? {
 		SDL.log("RenderPipe setup failed")
-		context.cleanup()
 		return false
 	}
 	
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
 	cubeMesh = MeshResource3D(context, cubePreset) !? {
 		SDL.log("Mesh setup failed")
-		pipe.cleanup()
-		context.cleanup()
 		return false
 	}
 	
@@ -203,9 +200,8 @@ func setupPhysics()
 func cleanup()
 {
 	cleanupPhysics()
-	cleanupAssets()
-	cleanupEngine()
 	
+	# The mesh, pipe and context globals are released at exit, in that order.
 	SDL.log("App clean.")
 }
 
@@ -213,17 +209,6 @@ func cleanupPhysics()
 {
 	all box PhysicsBox { free box }
 	B3.destroyWorld(worldId)
-}
-
-func cleanupAssets()
-{
-	cubeMesh.release()
-}
-
-func cleanupEngine()
-{
-	pipe.cleanup()
-	context.cleanup()
 }
 
 # ---
@@ -314,8 +299,8 @@ func render()
 	#var renderPass = pass.renderPass
 	
 	# All bodies use the same cube mesh, so bind it once.
-	var vertexBinding = SDL.GPUBufferBinding(cubeMesh.vertexBuffer, 0)
-	var indexBinding = SDL.GPUBufferBinding(cubeMesh.indexBuffer, 0)
+	var vertexBinding = SDL.GPUBufferBinding(cubeMesh.vertexBuffer.gpu, 0)
+	var indexBinding = SDL.GPUBufferBinding(cubeMesh.indexBuffer.gpu, 0)
 	SDL.bindGPUVertexBuffers(pass.renderPass, 0, vertexBinding, 1)
 	SDL.bindGPUIndexBuffer(pass.renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
 	

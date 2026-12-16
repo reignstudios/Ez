@@ -1,5 +1,6 @@
-piece Shader
+object Shader
 {
+	var me.device SDL.GPUDevice*
 	var me.fileName C.Char*
 	var me.gpuShader SDL.GPUShader*
 	var me.gpuShaderStage SDL.GPUShaderStage
@@ -12,12 +13,13 @@ piece Shader
 		gpuShaderStage SDL.GPUShaderStage,
 		gpuShaderInfo ShaderInfo
 	) {
+		me.device = device
 		me.fileName = fileName
 		me.gpuShaderStage = gpuShaderStage
 		me.gpuShaderInfo = gpuShaderInfo
 
-		var pathBlock = SDLBlock(SDL.malloc(256)) !? fail
-		var fullPath C.Char* = pathBlock.data
+		var pathBlock = Block<C.Char>(256)
+		var fullPath C.Char* = pathBlock.items
 		SDL.snprintf(fullPath, 256, "%s/SPIRV/%s.spv", basePath, fileName)
 
 		var codeSize C.Size @unsafe
@@ -39,31 +41,15 @@ piece Shader
 		shaderInfo.num_storage_textures = me.gpuShaderInfo.storageTextureCount
 		shaderInfo.props = 0
 		
-		me.gpuShader = SDL.createGPUShader(device, shaderInfo)
-		if me.gpuShader == nil {
+		var gpuShader = SDL.createGPUShader(device, shaderInfo)
+		if gpuShader == nil {
 			SDL.log("Failed to create Shader")
 			fail
 		}
+		me.gpuShader = gpuShader
 	}
 	
-	func me.release(device SDL.GPUDevice*)
-	{
-		SDL.releaseGPUShader(device, me.gpuShader)
-	}
-}
-
-# Owns a block allocated by SDL and frees it when the owner goes away.
-object SDLBlock
-{
-	var me.data C.Void*
-	
-	init(data C.Void*)
-	{
-		if data == nil { fail }
-		me.data = data
-	}
-	
-	fini() { SDL.free(me.data) }
+	fini() { SDL.releaseGPUShader(me.device, me.gpuShader) }
 }
 
 struct ShaderInfo

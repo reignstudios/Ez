@@ -24,7 +24,12 @@ Next steps:
 - [ ] A fallible `init` on a type with a generic base is rejected in lowering ("generic base cleanup").
 - [ ] `??` on an inline optional value is rejected in lowering; only pointer-like optionals and weak references work.
 
+- [ ] Rain: `RenderStep` `init` still returns half-built on failure (its `TODO: Make error here` comments); callers test `step.commandBuffer`. `Skinning.ez` and `Player.refreshGamepad` still free raw C resources by hand.
+
 Issues:
+
+- [ ] Assigning to an owning optional field does not drop the owner it held: `me.depth = texture` emitted a plain store, so `RenderPipe.resizeDepth` needs an explicit `free me.depth` first (`Rain-Render.ez`). Locals drop the old owner (`Pass/Lifetime/Reassign.ez`); fields should match.
+- [ ] An `object` cannot own a `memory` field with a flexible array: the generated `_copy` is rejected with "Cannot copy a flexible array instance without its tail size" even when nothing copies the object. Either skip generating `_copy` for such types or reject only an actual `copy`. Worked around in Rain by keeping `Block<T>` values as locals.
 
 - [ ] An implied `take` of a field passed to a call clears the field even when the result is assigned straight back: `lower.right = merge(lower.right, upper)` emits `ez_t0 = _lower->_right; _lower->_right = 0; _lower->_right = merge(ez_t0, _upper);` (`Ez.Examples/CUB/CUB1.ez`). The up-front clear is a pointless memory write and should go when the assignment target is the taken field. Design notes for the fix (deferred, not a blocker):
 	- A callee that may `fail`/`fault` does not need the clear as a precondition: assign `nil` to the field on the failure branch only, before cleanup runs. The success path writes the result directly.

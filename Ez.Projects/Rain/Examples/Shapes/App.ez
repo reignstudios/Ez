@@ -23,7 +23,6 @@ func setup(width Int, height Int) Bool
 	
 	solidPipe = RenderPipe(context, true, "Build/Shaders", "Unlit_VertColor.vert", "Unlit_VertColor.frag", false, 0, 0) !? {
 		SDL.log("RenderPipe setup failed")
-		context.cleanup()
 		return false
 	}
 	
@@ -40,9 +39,7 @@ func cleanup()
 {
 	cleanup_generated()
 	
-	solidPipe.cleanup()
-	context.cleanup()
-	
+	# The pipe and context globals are released at exit, in that order.
 	SDL.log("App clean.")
 }
 
