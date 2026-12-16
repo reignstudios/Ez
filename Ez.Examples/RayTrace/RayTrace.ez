@@ -1,118 +1,116 @@
 # --- RayTrace Benchmark --- #
+use Ez.Math
 
-var fov Number = 0.125 # 45 / 360
-var pi Number = 3.141592
-var tau Number = 6.283184
+var fov Num = 0.125 # 45 / 360
+var pi Num = 3.141592
+var tau Num = 6.283184
 
-var maxDepth Integer = 6
+var maxDepth Int = 6
 
 # ---
 
-struct Vector
-{
-	var me.x Number
-	var me.y Number
-	var me.z Number
+#struct Vector
+#{
+#	var me.x Number
+#	var me.y Number
+#	var me.z Number
 	
-	init() {
-		me.x = 0
-		me.y = 0
-		me.z = 0
-	}
+#	init() {
+#		me.x = 0
+#		me.y = 0
+#		me.z = 0
+#	}
 	
-	init(x Number, y Number, z Number) {
-		me.x = x
-		me.y = y
-		me.z = z
-	}
+#	init(x Number, y Number, z Number) {
+#		me.x = x
+#		me.y = y
+#		me.z = z
+#	}
 	
-	func me - () Vector { return Vector(-me.x, -me.y, -me.z) }
+#	func me - () Vector { return Vector(-me.x, -me.y, -me.z) }
 	
-	func me + (n Number) Vector { return Vector(me.x + n, me.y + n, me.z + n) }
-	func me - (n Number) Vector { return Vector(me.x - n, me.y - n, me.z - n) }
-	func me * (n Number) Vector { return Vector(me.x * n, me.y * n, me.z * n) }
-	func me / (n Number) Vector { return Vector(me.x / n, me.y / n, me.z / n) }
+#	func me + (n Number) Vector { return Vector(me.x + n, me.y + n, me.z + n) }
+#	func me - (n Number) Vector { return Vector(me.x - n, me.y - n, me.z - n) }
+#	func me * (n Number) Vector { return Vector(me.x * n, me.y * n, me.z * n) }
+#	func me / (n Number) Vector { return Vector(me.x / n, me.y / n, me.z / n) }
 	
-	func me + (v Vector) Vector { return Vector(me.x + v.x, me.y + v.y, me.z + v.z) }
-	func me - (v Vector) Vector { return Vector(me.x - v.x, me.y - v.y, me.z - v.z) }
-	func me * (v Vector) Vector { return Vector(me.x * v.x, me.y * v.y, me.z * v.z) }
-	func me / (v Vector) Vector { return Vector(me.x / v.x, me.y / v.y, me.z / v.z) }
+#	func me + (v Vector) Vector { return Vector(me.x + v.x, me.y + v.y, me.z + v.z) }
+#	func me - (v Vector) Vector { return Vector(me.x - v.x, me.y - v.y, me.z - v.z) }
+#	func me * (v Vector) Vector { return Vector(me.x * v.x, me.y * v.y, me.z * v.z) }
+#	func me / (v Vector) Vector { return Vector(me.x / v.x, me.y / v.y, me.z / v.z) }
 	
-	func me.dot() Number
-	{
-		return
-			(me.x * me.x) +
-			(me.y * me.y) +
-			(me.z * me.z)
-	}
+#	func me.dot() Number
+#	{
+#		return
+#			(me.x * me.x) +
+#			(me.y * me.y) +
+#			(me.z * me.z)
+#	}
 	
-	func me.dot(v Vector) Number
-	{
-		return
-			(me.x * v.x) +
-			(me.y * v.y) +
-			(me.z * v.z)
-	}
+#	func me.dot(v Vector) Number
+#	{
+#		return
+#			(me.x * v.x) +
+#			(me.y * v.y) +
+#			(me.z * v.z)
+#	}
 	
-	func me.length() Number
-	{
-		return C.Math.sqrt(
-			(me.x * me.x) +
-			(me.y * me.y) +
-			(me.z * me.z)
-		)
-	}
+#	func me.length() Number
+#	{
+#		return C.Math.sqrt(
+#			(me.x * me.x) +
+#			(me.y * me.y) +
+#			(me.z * me.z)
+#		)
+#	}
 	
-	func me.normalize() Vector
-	{
-		return me / C.Math.sqrt(
-			(me.x * me.x) +
-			(me.y * me.y) +
-			(me.z * me.z)
-		)
-	}
-}
+#	func me.normalize() Vector
+#	{
+#		return me / C.Math.sqrt(
+#			(me.x * me.x) +
+#			(me.y * me.y) +
+#			(me.z * me.z)
+#		)
+#	}
+#}
 
 # ---
 
 struct Ray
 {
-	var me.position Vector
-	var me.direction Vector
+	var me.position Vec3D
+	var me.direction Vec3D
 	
 	struct Hit
 	{
 		var me.isTouch Bool
-		var me.distance Number
+		var me.distance Num
 
-		init(isTouch Bool, distance Number)
+		init(isTouch Bool, distance Num)
 		{
 			me.isTouch = isTouch
 			me.distance = distance
 		}
 	}
 	
-	init(pos Vector, dir Vector)
+	init(pos Vec3D, dir Vec3D)
 	{
 		me.position = pos
 		me.direction = dir
 	}
 	
-	func me.trace(scene Scene, depth Integer) Vector
+	func me.trace(scene Scene, depth Int) Vec3D
 	{
-		var nearest Number = C.Floats.dbl_max
+		var nearest Num = C.Floats.flt_max
 		ref sphere Sphere? = nil
 		
 		# Search for nearest intersection.
-		var si Integer = 0
-		for si < scene.sphereCount
+		for si = Int.countTo(scene.sphereCount)
 		#for s = scene.spheres.items()
 		{
-			#if si >= scene.sphereCount { break }
 			ref s Sphere = scene.spheres[si]
-			si = si + 1
 			
-			#var dis Number = C.Floats.dbl_max
+			#var dis Num = C.Floats.flt_max
 			var hit = me.intersectHit(s)
 			if hit.isTouch and hit.distance < nearest
 			{
@@ -122,7 +120,7 @@ struct Ray
 		}
 		
 		# Return black if no hit.
-		if sphere == nil { return Vector() }
+		if sphere == nil { return Vec3D() }
 		
 		# Otherwise, get hit point and normal.
 		var hitPoint = me.position + (me.direction * nearest)
@@ -136,32 +134,25 @@ struct Ray
 		}
 		
 		# Gather color from all lights.
-		var rayColor = Vector()
+		var rayColor = Vec3D()
 		var reflRatio = sphere.reflection
 		var reflRatioInv = 1.0 - reflRatio
 		
-		var li Integer = 0
-		for li < scene.lightCount
+		for li = Int.countTo(scene.lightCount)
 		#for light = scene.lights.items()
 		{
-			#if li >= scene.lightCount { break }
 			ref light Light = scene.lights[li]
-			li = li + 1
 			
 			var ray = Ray(
 				hitPoint + (hitNormal * 0.00001),
-				(light.position - hitPoint).normalize())
+				(light.position - hitPoint).normal())
 			
 			# Check if we're blocked from any lights.
 			var blocked = false
-			si = 0
-			for si < scene.sphereCount
+			for si = Int.countTo(scene.sphereCount)
 			#for s = scene.spheres.items()
 			{
-				#if si >= scene.sphereCount { break }
 				ref s Sphere = scene.spheres[si]
-				si = si + 1
-				
 				if ray.intersect(s)
 				{
 					blocked = true
@@ -171,25 +162,25 @@ struct Ray
 			
 			if blocked != true
 			{
-				var diffuse = C.Math.fmax(0, hitNormal.dot(ray.direction))
+				var diffuse = Num.max(0, hitNormal.dot(ray.direction))
 				rayColor = rayColor + ( # TODO: Make `+=` work!
 					(light.color * diffuse) *
 					(sphere.color * reflRatioInv))
 				
-				#color += l.Color * C.Math.fmax(0, Vec3.Dot(normal, light_direction)) * obj.Color * (1.0f - reflection_ratio)
+				#color += l.Color * Num.max(0, Vec3.Dot(normal, light_direction)) * obj.Color * (1.0f - reflection_ratio)
 			}
 		}
 		
 		var albedo = me.direction.dot(hitNormal)
-		var facing = 1.0 - C.Math.fmax(0.0, -albedo)
-		var fresnel = reflRatio + (reflRatioInv * C.Math.pow(facing, 5.0))
+		var facing = 1.0 - Num.max(0.0, -albedo)
+		var fresnel = reflRatio + (reflRatioInv * facing.pow(5.0))
 		
 		# Compute reflection.
 		if depth < maxDepth and reflRatio > 0.0
 		{
 			var reflDir = me.direction + (hitNormal * 2.0 * albedo * -1.0)
 			var reflRay = Ray(hitPoint + (hitNormal * 0.00001), reflDir)
-			var reflColor = reflRay.trace(scene, depth + 1.0)
+			var reflColor = reflRay.trace(scene, depth + 1)
 			rayColor = rayColor + (reflColor * fresnel) # TODO: Make `+=` work!
 		}
 		
@@ -208,10 +199,10 @@ struct Ray
 			
 			if sin_t2_2 < 1.0
 			{
-				var gc = hitNormal * C.Math.sqrt(1 - sin_t2_2)
+				var gc = hitNormal * Num.sqrt(1 - sin_t2_2)
 				var refrDir = gf - gc
 				var refrRay = Ray(hitPoint - (hitNormal * 0.0001), refrDir)
-				var refrColor = refrRay.trace(scene, depth + 1.0)
+				var refrColor = refrRay.trace(scene, depth + 1)
 				rayColor = rayColor + (refrColor * (1.0 - fresnel) * sphere.transparency) # TODO: Make `+=` work!
 			}
 		}
@@ -249,7 +240,7 @@ struct Ray
 			return Hit(false, 0.0)
 		}
 		
-		var c = C.Math.sqrt(r2 - b2)
+		var c = Num.sqrt(r2 - b2)
 		var near = a - c
 		if near < 0.0 {
 			# Ray starts inside.
@@ -274,11 +265,11 @@ object Image
 		var me.b Byte
 	}
 	
-	var me.width Integer
-	var me.height Integer
+	var me.width Int
+	var me.height Int
 	var me.pixels Pixel*
 	
-	init(width Integer, height Integer)
+	init(width Int, height Int)
 	{
 		me.width = width
 		me.height = height
@@ -316,10 +307,10 @@ object Scene
 	var me.lights Light* #List<Light>
 	var me.spheres Sphere* #List<Sphere>
 	
-	var me.lightCount Count
-	var me.sphereCount Count
+	var me.lightCount Int
+	var me.sphereCount Int
 	
-	init(lightCount Count, sphereCount Count) #(lights List<Light>, spheres List<Sphere>)
+	init(lightCount Int, sphereCount Int) #(lights List<Light>, spheres List<Sphere>)
 	{
 		#me.lights = lights
 		#me.spheres = spheres
@@ -338,52 +329,44 @@ object Scene
 	
 	func me.render(image Image)
 	{
-		var eye = Vector()
+		var eye = Vec3D()
 		
-		var widthf Number = image.width
-		var heightf Number = image.height
-		var widthf_half Number = widthf / 2.0
-		var heightf_half Number = heightf / 2.0
+		var widthf Num = image.width
+		var heightf Num = image.height
+		var widthf_half Num = widthf / 2.0
+		var heightf_half Num = heightf / 2.0
 		
-		var h Number = C.Math.tan((fov * tau) / 2.0) * 2.0
-		var w Number = (h * widthf) / heightf
+		var h Num = Num.tan((fov * tau) / 2.0) * 2.0
+		var w Num = (h * widthf) / heightf
 		
-		var y Integer = 0
-		for y < image.height
-		#for y = Integer.countTo(height - 1)
+		for y = Int.countTo(image.height - 1)
 		{
 			var y_index = y * image.width
-			var y_dir Number = ((heightf_half - y) / heightf) * h
+			var y_dir Num = ((heightf_half - y) / heightf) * h
 			
-			var x Integer = 0
-			for x < image.width
-			#for x = Integer.countTo(width - 1)
+			for x = Int.countTo(image.width)
 			{
-				var x_dir Number = ((x - widthf_half) / widthf) * w
+				var x_dir Num = ((x - widthf_half) / widthf) * w
 				
-				var dir = Vector(x_dir, y_dir, -1.0)
-				var ray = Ray(eye, dir.normalize())
-				var color = ray.trace(me, 0.0)
+				var dir = Vec3D(x_dir, y_dir, -1.0)
+				var ray = Ray(eye, dir.normal())
+				var color = ray.trace(me, 0)
 				
 				var index = y_index + x
-				image.pixels[index].r = C.Math.fmin(color.x * 255, 255)
-				image.pixels[index].g = C.Math.fmin(color.y * 255, 255)
-				image.pixels[index].b = C.Math.fmin(color.z * 255, 255)
-				
-				x = x + 1
+				image.pixels[index].r = Num.min(color.x * 255, 255) as Byte
+				image.pixels[index].g = Num.min(color.y * 255, 255) as Byte
+				image.pixels[index].b = Num.min(color.z * 255, 255) as Byte
 			}
-			
-			y = y + 1
 		}
 	}
 }
 
 object Light
 {
-	var me.color Vector
-	var me.position Vector
+	var me.color Vec3D
+	var me.position Vec3D
 	
-	init(position Vector, color Vector)
+	init(position Vec3D, color Vec3D)
 	{
 		me.position = position
 		me.color = color
@@ -392,13 +375,13 @@ object Light
 
 object Sphere
 {
-	var me.color Vector
-	var me.center Vector
-	var me.radius Number
-	var me.reflection Number
-	var me.transparency Number
+	var me.color Vec3D
+	var me.center Vec3D
+	var me.radius Num
+	var me.reflection Num
+	var me.transparency Num
 	
-	init(c Vector, r Number, clr Vector, refl Number, trans Number)
+	init(c Vec3D, r Num, clr Vec3D, refl Num, trans Num)
 	{
 		me.center = c
 		me.radius = r
@@ -407,9 +390,9 @@ object Sphere
 		me.transparency = trans
 	}
 	
-	func me.normalTowards(pos Vector) Vector
+	func me.normalTowards(pos Vec3D) Vec3D
 	{
-		return (pos - me.center).normalize()
+		return (pos - me.center).normal()
 	}
 }
 
@@ -419,22 +402,22 @@ init()
 {
 	# Create scene.
 	var world = Scene(1, 5)
-	world.lights[0] = Light(Vector(-10, 20, 30), Vector(2, 2, 2))
-	world.spheres[0] = Sphere(Vector(0, -10002, -20), 10000, Vector(0.8, 0.8, 0.8), 0, 0)
-	world.spheres[1] = Sphere(Vector(0, 2, -20), 4, Vector(0.8, 0.5, 0.5), 0.5, 0)
-	world.spheres[2] = Sphere(Vector(5, 0, -15), 2, Vector(0.3, 0.8, 0.8), 0.2, 0)
-	world.spheres[3] = Sphere(Vector(-5, 0, -15), 2, Vector(0.3, 0.5, 0.8), 0.2, 0)
-	world.spheres[4] = Sphere(Vector(-2, -1, -10), 1, Vector(0.1, 0.1, 0.1), 0.1, 0.8)
+	world.lights[0] = Light(Vec3D(-10, 20, 30), Vec3D(2, 2, 2))
+	world.spheres[0] = Sphere(Vec3D(0, -10002, -20), 10000, Vec3D(0.8, 0.8, 0.8), 0, 0)
+	world.spheres[1] = Sphere(Vec3D(0, 2, -20), 4, Vec3D(0.8, 0.5, 0.5), 0.5, 0)
+	world.spheres[2] = Sphere(Vec3D(5, 0, -15), 2, Vec3D(0.3, 0.8, 0.8), 0.2, 0)
+	world.spheres[3] = Sphere(Vec3D(-5, 0, -15), 2, Vec3D(0.3, 0.5, 0.8), 0.2, 0)
+	world.spheres[4] = Sphere(Vec3D(-2, -1, -10), 1, Vec3D(0.1, 0.1, 0.1), 0.1, 0.8)
 	# var world = Scene(
 	# 	List[Light]([
-	# 		Light(Vector(-10, 20, 30), Vector(2, 2, 2))
+	# 		Light(Vec3D(-10, 20, 30), Vec3D(2, 2, 2))
 	# 	]),
 	# 	List[Sphere]([
-	# 		Sphere(Vector(0, -10002, -20), 10000, Vector(0.8, 0.8, 0.8)),
-	# 		Sphere(Vector(0, 2, -20), 4, Vector(0.8, 0.5, 0.5), 0.5),
-	# 		Sphere(Vector(5, 0, -15), 2, Vector(0.3, 0.8, 0.8), 0.2),
-	# 		Sphere(Vector(-5, 0, -15), 2, Vector(0.3, 0.5, 0.8), 0.2),
-	# 		Sphere(Vector(-2, -1, -10), 1, Vector(0.1, 0.1, 0.1), 0.1, 0.8)
+	# 		Sphere(Vec3D(0, -10002, -20), 10000, Vec3D(0.8, 0.8, 0.8)),
+	# 		Sphere(Vec3D(0, 2, -20), 4, Vec3D(0.8, 0.5, 0.5), 0.5),
+	# 		Sphere(Vec3D(5, 0, -15), 2, Vec3D(0.3, 0.8, 0.8), 0.2),
+	# 		Sphere(Vec3D(-5, 0, -15), 2, Vec3D(0.3, 0.5, 0.8), 0.2),
+	# 		Sphere(Vec3D(-2, -1, -10), 1, Vec3D(0.1, 0.1, 0.1), 0.1, 0.8)
 	# 	])
 	# )
 	

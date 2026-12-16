@@ -49,6 +49,8 @@ struct N2D<T> @as(V2D<T>)
 	init up    = assume( 0.0, 1.0)
 	init down  = assume( 0.0,-1.0)
 	
+	func me - () N2D<T> { return N2D<T>.assume(-me.x, -me.y) }
+	
 	# ---
 	
 	func me.dot(v Vec3D) T

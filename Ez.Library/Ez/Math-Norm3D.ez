@@ -56,6 +56,8 @@ struct N3D<T> @as(V3D<T>)
 	init front = assume( 0.0, 0.0, 1.0)
 	init back  = assume( 0.0, 0.0,-1.0)
 	
+	func me - () N3D<T> { return N3D<T>.assume(-me.x, -me.y, -me.z) }
+	
 	# ---
 	
 	func me.dot(v V3D<T>) T

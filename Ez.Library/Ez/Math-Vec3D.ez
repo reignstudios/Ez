@@ -99,6 +99,8 @@ struct V3D<T>
 	
 	# ---
 	
+	func me - () V3D<T> { return V3D<T>(-me.x, -me.y, -me.z) }
+	
 	func me + (n T) { me.x += n  me.y += n  me.z += n }
 	func me - (n T) { me.x -= n  me.y -= n  me.z -= n }
 	func me * (n T) { me.x *= n  me.y *= n  me.z *= n }

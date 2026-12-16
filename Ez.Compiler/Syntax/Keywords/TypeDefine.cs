@@ -324,6 +324,12 @@ public class TypeDefine : KeyDefine
 				func me.floor() {{type}} { return C.Math.floor{{suffix}}(me) }
 				func me.round() {{type}} { return C.Math.round{{suffix}}(me) }
 
+				func tan(n {{type}}) {{type}} = C.Math.tan{{suffix}}(n)
+				func me.tan() {{type}} { return C.Math.tan{{suffix}}(me) }
+
+				func pow(n {{type}}, e {{type}}) {{type}} = C.Math.pow{{suffix}}(n, e)
+				func me.pow(e {{type}}) {{type}} { return C.Math.pow{{suffix}}(me, e) }
+
 				func me.sin(n {{type}}) {{type}} { return C.Math.sin{{suffix}}(me) * n }
 				func me.cos(n {{type}}) {{type}} { return C.Math.cos{{suffix}}(me) * n }
 

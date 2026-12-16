@@ -101,6 +101,8 @@ struct V4D<T>
 	
 	# ---
 	
+	func me - () V4D<T> { return V4D<T>(-me.x, -me.y, -me.z, -me.w) }
+	
 	func me + (n T) { me.x += n  me.y += n  me.z += n  me.w += n }
 	func me - (n T) { me.x -= n  me.y -= n  me.z -= n  me.w -= n }
 	func me * (n T) { me.x *= n  me.y *= n  me.z *= n  me.w *= n }

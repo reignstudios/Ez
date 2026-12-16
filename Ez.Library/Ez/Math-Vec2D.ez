@@ -43,6 +43,8 @@ struct V2D<T>
 	
 	# ---
 	
+	func me - () V2D<T> { return V2D<T>(-me.x, -me.y) }
+	
 	func me + (n T) { me.x += n  me.y += n }
 	func me - (n T) { me.x -= n  me.y -= n }
 	func me * (n T) { me.x *= n  me.y *= n }
