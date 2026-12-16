@@ -305,7 +305,16 @@ internal sealed class IrPrinter_C
 				break;
 
 			case IrValueKind.Bool: writer.Write(value.integer.IsZero ? '0' : '1'); break;
-			case IrValueKind.Nil: writer.Write(value.type.kind == IrTypeKind.Weak ? "(struct EzWeak){0}" : "0"); break;
+			case IrValueKind.Nil:
+				if (value.type.kind == IrTypeKind.Weak) writer.Write("(struct EzWeak){0}");
+				else if (value.type.kind == IrTypeKind.Struct)
+				{
+					writer.Write('(');
+					this.writeType(writer, value.type);
+					writer.Write("){0}");
+				}
+				else writer.Write('0');
+				break;
 			case IrValueKind.Text:
 			case IrValueKind.Symbol: writer.Write(value.text); break;
 			case IrValueKind.Read: this.writePlace(writer, value.place!); break;

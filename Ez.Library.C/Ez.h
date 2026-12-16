@@ -130,6 +130,16 @@ static inline void EzFixedAlloc_free(struct EzFixedAlloc *heap)
 #define Ez_alignof(type) __alignof__(type)
 #endif
 
+/* Outcome of a call that may fail: 0 success, 1 fail, 2 fault. */
+typedef unsigned char EzStatus;
+
+/* Its address is the failure value of a pointer result that may be null. The entry module defines it. */
+#ifdef EZ_DEFINE_FIXED_ALLOC_HEAP
+char Ez__failed = 0;
+#else
+extern char Ez__failed;
+#endif
+
 #ifdef EZ_FIXED_USE_MALLOC
 
 #define Ez_fixed_alloc(size, alignment) malloc(size)

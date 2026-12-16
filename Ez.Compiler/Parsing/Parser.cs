@@ -272,6 +272,13 @@ public struct Parser
 
 		// Check if next character changes the operator.
 		var nextChar = this.source.text[this.index];
+		if (currentChar == Lexer.ExclamationMark && nextChar == Lexer.QuestionMark)
+		{
+			this.token.kind = Token.Kind.FailHandlerOperator;
+			this.readSingle();
+			this.token.index = prevToken.index;
+			return;
+		}
 		if (nextChar == Lexer.EqualOperator)
 		{
 			switch (currentChar)
@@ -459,6 +466,7 @@ public struct Parser
 		else if (this.token.isText(Lexer.returnKeyword)) this.token.kind = Token.Kind.ReturnKeyword;
 		else if (this.token.isText(Lexer.yieldKeyword)) this.token.kind = Token.Kind.YieldKeyword;
 		else if (this.token.isText(Lexer.fatalKeyword)) this.token.kind = Token.Kind.FatalKeyword;
+		else if (this.token.isText(Lexer.failKeyword)) this.token.kind = Token.Kind.FailKeyword;
 
 		else if (this.token.isText(Lexer.copyKeyword)) this.token.kind = Token.Kind.CopyKeyword;
 		else if (this.token.isText(Lexer.takeKeyword)) this.token.kind = Token.Kind.TakeKeyword;
@@ -554,6 +562,7 @@ public struct Parser
 			case Token.Kind.ReturnKeyword: return this.parseReturnAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.YieldKeyword: return this.parseReturnAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.FatalKeyword: return this.parseFatalAction(ownModule, ownDefine, ownScope);
+			case Token.Kind.FailKeyword: return this.parseFailAction(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.CopyKeyword: return this.parseCopyAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.TakeKeyword: return this.parseTakeAction(ownModule, ownDefine, ownScope);
@@ -678,6 +687,8 @@ public struct Parser
 			case Token.Kind.AsKeyword:
 			case Token.Kind.AndKeyword:
 			case Token.Kind.OrKeyword:
+
+			case Token.Kind.FailHandlerOperator:
 
 			case Token.Kind.EqualOperator:
 
@@ -1725,6 +1736,14 @@ public struct Parser
 		return new FatalAction(ownModule, ownDefine, ownScope, keyToken, message);
 	}
 
+	private FailAction parseFailAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var keyToken = this.token;
+		this.readNextToken();
+
+		return new FailAction(ownModule, ownDefine, ownScope, keyToken);
+	}
+
 	// ---
 
 	private CopyAction parseCopyAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
@@ -1785,7 +1804,7 @@ public struct Parser
 	{
 		switch (kind)
 		{
-			case Token.Kind.AsKeyword: return 7;
+			case Token.Kind.AsKeyword: return 8;
 			case Token.Kind.EqualOperator:
 			case Token.Kind.PlusEqualOperator:
 			case Token.Kind.MinusEqualOperator:
@@ -1793,22 +1812,24 @@ public struct Parser
 			case Token.Kind.DivideEqualOperator:
 			case Token.Kind.ModuloEqualOperator:
 				return 0;
+			case Token.Kind.FailHandlerOperator:
+				return 1; // Handlers.
 			case Token.Kind.OrKeyword:
-				return 1;
-			case Token.Kind.AndKeyword:
 				return 2;
+			case Token.Kind.AndKeyword:
+				return 3;
 			case Token.Kind.BitOrOperator:
 			case Token.Kind.BitAndOperator:
-				return 4;
+				return 5;
 			case Token.Kind.PlusOperator:
 			case Token.Kind.MinusOperator:
-				return 5;
+				return 6;
 			case Token.Kind.MultiplyOperator:
 			case Token.Kind.DivideOperator:
 			case Token.Kind.ModuloOperator:
-				return 6;
+				return 7;
 			default:
-				return 3; // Comparisons.
+				return 4; // Comparisons.
 		}
 	}
 
@@ -1817,11 +1838,19 @@ public struct Parser
 		return binaryPrecedence(kind) == 0; // Assignments.
 	}
 
-	private BinaryOperator parseBinaryOperator(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node nodeA)
+	private Node parseBinaryOperator(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node nodeA)
 	{
 		var operToken = this.token;
 
 		this.readNextToken();
+
+		if (operToken.kind == Token.Kind.FailHandlerOperator)
+		{
+			if (this.token.kind == Token.Kind.OpenBrace)
+				return new FailHandler(ownModule, ownDefine, ownScope, operToken, nodeA, null, this.parseLocalScope(ownModule, ownDefine));
+			var handler = this.parseNode(ownModule, ownDefine, ownScope, binaryPrecedence(operToken.kind) + 1);
+			return new FailHandler(ownModule, ownDefine, ownScope, operToken, nodeA, handler, null);
+		}
 
 		if (operToken.kind == Token.Kind.AsKeyword)
 			return new BinaryOperator(operToken, nodeA, this.tryParseTypeNode() ??

@@ -81,6 +81,7 @@ public struct Token
 		ReturnKeyword,
 		YieldKeyword,
 		FatalKeyword,
+		FailKeyword,
 
 		CopyKeyword,
 		TakeKeyword,
@@ -122,6 +123,8 @@ public struct Token
 		ModuloEqualOperator,
 
 		ArrayPtr,
+
+		FailHandlerOperator,
 
 		QuestionMark,
 		ExclamationMark,

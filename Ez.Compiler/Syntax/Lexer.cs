@@ -63,6 +63,7 @@ public static class Lexer
 	public const string returnKeyword = "return";
 	public const string yieldKeyword = "yield";
 	public const string fatalKeyword = "fatal";
+	public const string failKeyword = "fail";
 
 	public const string copyKeyword = "copy";
 	public const string takeKeyword = "take";
@@ -98,6 +99,7 @@ public static class Lexer
 	public const string ModuloEqualOperator = "%=";
 
 	public const string ArrayPointer = "[]";
+	public const string FailHandlerOperator = "!?";
 
 	public const char QuestionMark = '?';
 	public const char ExclamationMark = '!';

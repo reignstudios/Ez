@@ -61,13 +61,24 @@ public partial class Builder_C
 		if (initOwner != null && funcDef.definition is CodeScope initBody)
 			this.writeInitializer(writer, funcDef, initOwner, initBody, tabCount);
 
+		var funcTypeName = funcDef.getTypeName() is TypeName unboundFuncTypeName ? this.getBoundTypeName(unboundFuncTypeName) : null;
+		var viaDestination = funcTypeName != null && Lowering.returnsThroughDestination(funcDef, funcTypeName);
+		var failureForm = Lowering.failureForm(funcDef, funcTypeName);
+		if (failureForm == FailureForm.OutParam) viaDestination = true;
+		if (failureForm == FailureForm.Result) this.writeResultStruct(writer, funcTypeName!, tabCount);
+
 		// Static (C term - file local)
 		if (!funcDef.isUsedByOtherModules) writer.Write("static ");
 
 		// Type
-		var funcTypeName = funcDef.getTypeName() is TypeName unboundFuncTypeName ? this.getBoundTypeName(unboundFuncTypeName) : null;
-		var viaDestination = funcTypeName != null && Lowering.returnsThroughDestination(funcDef, funcTypeName);
-		if (funcTypeName == null || viaDestination) writer.Write("void");
+		if (failureForm == FailureForm.Direct || failureForm == FailureForm.OutParam) writer.Write("EzStatus");
+		else if (failureForm == FailureForm.Result)
+		{
+			writer.Write("struct ");
+			writer.Write(Lowering.resultPrefix);
+			this.writeMangledTypePath(writer, funcTypeName!, includeDecorations: false);
+		}
+		else if (funcTypeName == null || viaDestination) writer.Write("void");
 		else
 		{
 			this.writeTypeName(writer, funcTypeName, DefineContext.Member);
@@ -155,6 +166,27 @@ public partial class Builder_C
 			if (initOwner != null) this.writeLoweredBody(writer, funcDef, LoweringMode.Constructor);
 			else this.writeLoweredBody(writer, funcDef);
 		}
+	}
+
+	// The `{ item, status }` pair a `[Result]` function returns. Every declaration brings its own guarded definition.
+	private void writeResultStruct(StreamWriter writer, TypeName typeName, int tabCount)
+	{
+		using var stream = new MemoryStream();
+		using (var nameWriter = new StreamWriter(stream, leaveOpen: true))
+		{
+			nameWriter.Write(Lowering.resultPrefix);
+			this.writeMangledTypePath(nameWriter, typeName, includeDecorations: false);
+		}
+		var name = System.Text.Encoding.UTF8.GetString(stream.ToArray());
+
+		writer.WriteLine();
+		writer.WriteLine($"#ifndef {name}_defined");
+		writer.WriteLine($"#define {name}_defined");
+		writer.Write($"struct {name} {{ ");
+		this.writeTypeName(writer, typeName, DefineContext.Member);
+		writer.WriteLine(" item; EzStatus status; };");
+		writer.WriteLine("#endif");
+		writeTabs(writer, tabCount);
 	}
 
 	// ---

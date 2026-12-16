@@ -1,0 +1,119 @@
+var dropped Int = 0
+
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + 1 }
+}
+
+struct Triple
+{
+	var me.a Int
+	var me.b Int
+	var me.c Int
+
+	init(a Int, b Int, c Int)
+	{
+		me.a = a
+		me.b = b
+		me.c = c
+	}
+}
+
+# No result: the status alone.
+func check(value Int)
+{
+	if value < 0 { fail }
+}
+
+# A small result.
+func half(value Int) Int
+{
+	if value % 2 != 0 { fail }
+	return value / 2
+}
+
+# A large result.
+func spread(value Int) Triple
+{
+	if value == 0 { fail }
+	return Triple(value, value + 1, value + 2)
+}
+
+# A pointer result.
+func make(id Int) Tracked
+{
+	if id == 0 { fail }
+	return Tracked(id)
+}
+
+# Owners alive at a `fail` are dropped.
+func guarded(value Int) Int
+{
+	var outer = Tracked(1)
+	if value < 0
+	{
+		var inner = Tracked(2)
+		fail
+	}
+	return value
+}
+
+# A failure passed on to the caller.
+func quarter(value Int) Int
+{
+	var first = half(value) !? fail
+	return half(first) !? fail
+}
+
+func halfOrZero(value Int) Int
+{
+	return half(value) !? 0
+}
+
+# A handler block that ends the path.
+func checked(value Int) Int
+{
+	check(value) !? { return 1 }
+	return 0
+}
+
+init()
+{
+	if checked(1) != 0 { C.Lib.exit(1) }
+	if checked(-1) != 1 { C.Lib.exit(2) }
+
+	var x = half(8) !? 0
+	if x != 4 { C.Lib.exit(3) }
+	x = half(7) !? 99
+	if x != 99 { C.Lib.exit(4) }
+
+	var t = spread(5) !? Triple(0, 0, 0)
+	if t.a != 5 { C.Lib.exit(5) }
+	if t.c != 7 { C.Lib.exit(6) }
+	t = spread(0) !? Triple(1, 1, 1)
+	if t.b != 1 { C.Lib.exit(7) }
+
+	var made = make(3) !? Tracked(30)
+	if made.id != 3 { C.Lib.exit(8) }
+	var other = make(0) !? Tracked(40)
+	if other.id != 40 { C.Lib.exit(9) }
+
+	dropped = 0
+	var g = guarded(6) !? -1
+	if g != 6 { C.Lib.exit(10) }
+	if dropped != 1 { C.Lib.exit(11) }
+
+	dropped = 0
+	g = guarded(-6) !? -1
+	if g != -1 { C.Lib.exit(12) }
+	if dropped != 2 { C.Lib.exit(13) }
+
+	if (quarter(12) !? -1) != 3 { C.Lib.exit(14) }
+	if (quarter(6) !? -1) != -1 { C.Lib.exit(15) }
+	if (quarter(5) !? -1) != -1 { C.Lib.exit(16) }
+
+	if halfOrZero(10) != 5 { C.Lib.exit(17) }
+	if halfOrZero(9) != 0 { C.Lib.exit(18) }
+}

@@ -85,6 +85,16 @@ public partial class Builder_C
 		throw nodeOutsideIr("fatal");
 	}
 
+	public override void writeFailAction(StreamWriter writer, FailAction failAction, int tabCount)
+	{
+		throw nodeOutsideIr("fail");
+	}
+
+	public override void writeFailHandler(StreamWriter writer, FailHandler failHandler, int tabCount)
+	{
+		throw nodeOutsideIr("fail handler");
+	}
+
 	public override void writeFreeAction(StreamWriter writer, FreeAction freeAction, int tabCount)
 	{
 		throw nodeOutsideIr("free");

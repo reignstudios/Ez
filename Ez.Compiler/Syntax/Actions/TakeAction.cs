@@ -703,7 +703,82 @@ public class TakeAction : KeyAction
 		}
 	}
 
+	// The frame and loop an expression is analyzed under, for a `!?` handler that leaves the scope.
+	private static ExitFrame? activeFrame;
+	private static List<OwnershipState>? activeBreakStates;
+
 	private static bool analyzeScope(CodeScope scope, OwnershipState invalidated, List<OwnershipState>? loopBreakStates, ExitFrame frame)
+	{
+		var outerFrame = activeFrame;
+		var outerBreakStates = activeBreakStates;
+		activeFrame = frame;
+		activeBreakStates = loopBreakStates;
+		try
+		{
+			return analyzeScopeNodes(scope, invalidated, loopBreakStates, frame);
+		}
+		finally
+		{
+			activeFrame = outerFrame;
+			activeBreakStates = outerBreakStates;
+		}
+	}
+
+	// Analyzes a statement that ends the path. Returns false when `node` is not one.
+	private static bool analyzeExit(Node node, OwnershipState invalidated, List<OwnershipState>? loopBreakStates, ExitFrame frame)
+	{
+		if (node is ReturnAction { isYield: false } returnAction)
+		{
+			if (returnAction.result != null)
+			{
+				analyzeOwningValue(returnAction.result, (returnAction.ownDefine as FuncDefine)?.returnDefine, invalidated);
+			}
+
+			returnAction.freeScopeExits.Clear();
+			returnAction.scopeExitFrees = frame.collect(invalidated, true, false, returnAction.freeScopeExits);
+
+			if (currentFlow != null && returnAction.result is Node result &&
+				result.getTypeDefine()?.getTypeDefine() is TypeDefine resultType &&
+				resultType == Compiler.ezType_Bool?.getTypeDefine())
+			{
+				bool hasCleanup = returnAction.scopeExitFrees.Length != 0 || returnAction.freeScopeExits.Count != 0;
+				recordReturnFacts(result, invalidated, hasCleanup, true, ref currentFlow.trueReturns);
+				recordReturnFacts(result, invalidated, hasCleanup, false, ref currentFlow.falseReturns);
+			}
+
+			return true;
+		}
+
+		// `fatal` ends the path without cleanup.
+		if (node is FatalAction) return true;
+
+		if (node is FailAction failAction)
+		{
+			failAction.freeScopeExits.Clear();
+			failAction.scopeExitFrees = frame.collect(invalidated, true, false, failAction.freeScopeExits);
+			return true;
+		}
+
+		if (node is BreakAction breakAction)
+		{
+			breakAction.iteratorTarget = frame.breakTarget();
+			breakAction.freeScopeExits.Clear();
+			breakAction.scopeExitFrees = frame.collect(invalidated, true, true, breakAction.freeScopeExits);
+
+			if (loopBreakStates != null)
+			{
+				var breakState = new OwnershipState(invalidated);
+				frame.leaveLoopBindings(breakState);
+				loopBreakStates.Add(breakState);
+			}
+
+			return true;
+		}
+
+		return false;
+	}
+
+	private static bool analyzeScopeNodes(CodeScope scope, OwnershipState invalidated, List<OwnershipState>? loopBreakStates, ExitFrame frame)
 	{
 		scope.scopeExitFrees = null;
 
@@ -712,54 +787,15 @@ public class TakeAction : KeyAction
 		{
 			var node = nodes[i];
 
-			if (node is ReturnAction returnAction)
+			if (node is ReturnAction { isYield: true } yieldAction)
 			{
-				if (returnAction.isYield)
-				{
-					if (returnAction.result != null) analyzeExpr(returnAction.result, invalidated);
-					returnAction.freeScopeExits.Clear();
-					returnAction.scopeExitFrees = frame.collect(invalidated, true, false, returnAction.freeScopeExits);
-					continue;
-				}
-				
-				if (returnAction.result != null)
-				{
-					analyzeOwningValue(returnAction.result, (returnAction.ownDefine as FuncDefine)?.returnDefine, invalidated);
-				}
-				
-				returnAction.freeScopeExits.Clear();
-				returnAction.scopeExitFrees = frame.collect(invalidated, true, false, returnAction.freeScopeExits);
-				
-				if (currentFlow != null && returnAction.result is Node result &&
-					result.getTypeDefine()?.getTypeDefine() is TypeDefine resultType &&
-					resultType == Compiler.ezType_Bool?.getTypeDefine())
-				{
-					bool hasCleanup = returnAction.scopeExitFrees.Length != 0 || returnAction.freeScopeExits.Count != 0;
-					recordReturnFacts(result, invalidated, hasCleanup, true, ref currentFlow.trueReturns);
-					recordReturnFacts(result, invalidated, hasCleanup, false, ref currentFlow.falseReturns);
-				}
-				
-				return false;
+				if (yieldAction.result != null) analyzeExpr(yieldAction.result, invalidated);
+				yieldAction.freeScopeExits.Clear();
+				yieldAction.scopeExitFrees = frame.collect(invalidated, true, false, yieldAction.freeScopeExits);
+				continue;
 			}
 
-			// `fatal` ends the path without cleanup.
-			if (node is FatalAction) return false;
-
-			if (node is BreakAction breakAction)
-			{
-				breakAction.iteratorTarget = frame.breakTarget();
-				breakAction.freeScopeExits.Clear();
-				breakAction.scopeExitFrees = frame.collect(invalidated, true, true, breakAction.freeScopeExits);
-				
-				if (loopBreakStates != null)
-				{
-					var breakState = new OwnershipState(invalidated);
-					frame.leaveLoopBindings(breakState);
-					loopBreakStates.Add(breakState);
-				}
-				
-				return false;
-			}
+			if (analyzeExit(node, invalidated, loopBreakStates, frame)) return false;
 
 			if (node is FreeScope freeScope)
 			{
@@ -1136,6 +1172,23 @@ public class TakeAction : KeyAction
 				else
 				{
 					analyzeExpr(freeAction.node, invalidated);
+				}
+				break;
+			}
+
+			case FailHandler failHandler:
+			{
+				// Arguments are consumed whether or not the call fails, so the handler starts from the state after the left side.
+				analyzeExpr(failHandler.node, invalidated);
+				var failed = new OwnershipState(invalidated);
+				if (failHandler.block != null)
+				{
+					if (analyzeScope(failHandler.block, failed, activeBreakStates, new ExitFrame(activeFrame, false))) invalidated.merge(failed);
+				}
+				else if (!analyzeExit(failHandler.handler!, failed, activeBreakStates, activeFrame!))
+				{
+					analyzeExpr(failHandler.handler!, failed);
+					invalidated.merge(failed);
 				}
 				break;
 			}

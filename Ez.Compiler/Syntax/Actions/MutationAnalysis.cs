@@ -156,6 +156,12 @@ internal static class MutationAnalysis
 				walk(copy.node, facts);
 				break;
 
+			case FailHandler failHandler:
+				walk(failHandler.node, facts);
+				walk(failHandler.handler, facts);
+				if (failHandler.block != null) walkScope(failHandler.block, facts);
+				break;
+
 			case Parentheses paren:
 				walk(paren.node, facts);
 				break;

@@ -161,6 +161,16 @@ internal sealed class FreeScopeAnalysis(FreeScope rootScope)
 				walkFrees(brk.scopeExitFrees, context, countBeforeExit(brk.freeScopeExits));
 				break;
 			
+			case FailAction fail:
+				walkFrees(fail.scopeExitFrees, context, countBeforeExit(fail.freeScopeExits));
+				break;
+
+			case FailHandler failHandler:
+				walk(failHandler.node, context);
+				walk(failHandler.handler, context);
+				if (failHandler.block != null) walkScope(failHandler.block, context);
+				break;
+			
 			case FreeAction free:
 				walk(free.call, context);
 				break;

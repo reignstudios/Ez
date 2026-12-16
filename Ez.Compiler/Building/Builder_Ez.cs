@@ -429,6 +429,19 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		writer.Write(fatalAction.message.toText());
 	}
 
+	public override void writeFailAction(StreamWriter writer, FailAction failAction, int tabCount)
+	{
+		writer.Write("fail");
+	}
+
+	public override void writeFailHandler(StreamWriter writer, FailHandler failHandler, int tabCount)
+	{
+		this.writeNode(writer, failHandler.node, DefineContext.Function);
+		writer.Write(" !? ");
+		if (failHandler.block != null) this.writeScope(writer, failHandler.block, DefineContext.Function, tabCount);
+		else if (failHandler.handler != null) this.writeNode(writer, failHandler.handler, DefineContext.Function, tabCount);
+	}
+
 	// ---
 
 	public override void writeCopyAction(StreamWriter writer, CopyAction copyAction, DefineContext context)

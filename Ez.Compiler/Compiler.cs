@@ -602,6 +602,7 @@ public class Compiler
 		FreeScope.resolvedScopes.Clear();
 		TakeAction.beginFunctionFlow();
 		MutationAnalysis.begin();
+		EffectAnalysis.begin();
 
 		foreach (var package in packages)
 		{
@@ -641,6 +642,7 @@ public class Compiler
 		
 		validateSpecializations();
 		
+		EffectAnalysis.resolve();
 		TakeAction.finishFunctionFlow();
 		FreeScopeAnalysis.resolve();
 		MutationAnalysis.resolve();

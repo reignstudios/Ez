@@ -1,0 +1,9 @@
+func double(value Int) Int
+{
+	return value * 2
+}
+
+init()
+{
+	var x = double(3) !? 0
+}

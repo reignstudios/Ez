@@ -1,0 +1,9 @@
+func check(value Int)
+{
+	if value < 0 { fail }
+}
+
+init()
+{
+	check(-1) !? 0
+}

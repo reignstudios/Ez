@@ -1,0 +1,10 @@
+func check(value Int)
+{
+	if value < 0 { fail }
+}
+
+init()
+{
+	var count = 0
+	check(-1) !? { count = count + 1 }
+}

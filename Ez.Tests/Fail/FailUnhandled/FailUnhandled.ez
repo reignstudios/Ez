@@ -1,0 +1,10 @@
+func half(value Int) Int
+{
+	if value % 2 != 0 { fail }
+	return value / 2
+}
+
+init()
+{
+	var x = half(3)
+}

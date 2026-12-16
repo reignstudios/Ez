@@ -34,6 +34,16 @@ internal sealed class IrContext
 	}
 }
 
+// How a function that may `fail` reports it. See `PLAN_FINAL_2_CALLING.md`, section 4.
+internal enum FailureForm
+{
+	None, // The function is total.
+	Direct, // No result: returns the status.
+	Result, // Returns `{ item, status }` in a register.
+	OutParam, // Returns the status; the result goes through the hidden destination.
+	Sentinel // Returns a pointer; a failure value stands for `fail`.
+}
+
 internal enum LoweringMode
 {
 	Body, // An ordinary function.
@@ -73,6 +83,16 @@ internal sealed class Lowering
 	private IrLocal? destination; // The hidden parameter the function writes its result through, if it has one.
 	private const string initSuffix = "__init";
 	internal const string destinationName = "ez_result";
+	internal const string resultPrefix = "EzResult_";
+	private const string resultItem = "item";
+	private const string resultStatus = "status";
+	private const string failedSymbol = "Ez__failed";
+	private static readonly IrType statusType = IrType.primitive("EzStatus", IrNumeric.Unsigned, 1);
+
+	private FailureForm form; // How the function being lowered reports a `fail`.
+	private IrType valueType = IrType.voidType; // The result's type when it is returned, apart from any failure form.
+	private TypeName? resultTypeName;
+	private int failLabel = -1; // The block a failing call leaves, inside the left side of a `!?`.
 
 	// The receiver and mode a body is lowered under. An iterator's body and its caller's loop body alternate.
 	private sealed class Frame
@@ -154,6 +174,10 @@ internal sealed class Lowering
 			this.destination = null;
 			this.expansion = null;
 			this.activeYield = null;
+			this.form = FailureForm.None;
+			this.valueType = IrType.voidType;
+			this.resultTypeName = null;
+			this.failLabel = -1;
 
 			var typeName = this.bound(define.getTypeName());
 			var value = this.lowerCoerced(node, typeName, this.lowerType(typeName));
@@ -193,9 +217,23 @@ internal sealed class Lowering
 		var symbol = this.names.functionSymbol(funcDef);
 		var isInitializer = mode == LoweringMode.Initializer;
 		var resultTypeName = this.bound(funcDef.getTypeName());
-		var viaDestination = mode == LoweringMode.Body && resultTypeName != null && returnsThroughDestination(funcDef, resultTypeName);
-		var functionType = IrType.voidType;
-		if (!isInitializer && !viaDestination) functionType = this.returnType(funcDef);
+		this.form = mode == LoweringMode.Body ? failureForm(funcDef, resultTypeName) : FailureForm.None;
+		this.resultTypeName = resultTypeName;
+		this.failLabel = -1;
+		var viaDestination = mode == LoweringMode.Body && resultTypeName != null && (returnsThroughDestination(funcDef, resultTypeName) || this.form == FailureForm.OutParam);
+		this.valueType = IrType.voidType;
+		if (!isInitializer && !viaDestination) this.valueType = this.returnType(funcDef);
+		var functionType = this.valueType;
+		switch (this.form)
+		{
+			case FailureForm.Direct:
+			case FailureForm.OutParam:
+				functionType = statusType;
+				break;
+			case FailureForm.Result:
+				functionType = this.resultStructType(resultTypeName!);
+				break;
+		}
 		this.function = new IrFunction(isInitializer ? symbol + initSuffix : symbol, functionType);
 		this.destination = null;
 		this.function.isLocal = !funcDef.isUsedByOtherModules;
@@ -251,6 +289,7 @@ internal sealed class Lowering
 		{
 			case LoweringMode.Body:
 				this.lowerScope(body);
+				if (this.form == FailureForm.Direct) this.statements.Add(IrStatement.ret(IrValue.ofInteger(0, statusType)));
 				break;
 
 			case LoweringMode.Initializer:
@@ -313,6 +352,138 @@ internal sealed class Lowering
 		// Windows x64 returns a struct in a register only when its size is 1, 2, 4 or 8 bytes.
 		var size = MemoryLayout.resolve(typeName).size;
 		return size != 1 && size != 2 && size != 4 && size != 8;
+	}
+
+	// How `funcDef` reports a `fail`. `typeName` is its result type under the specialization in use, or null.
+	internal static FailureForm failureForm(FuncDefine funcDef, TypeName? typeName)
+	{
+		if (!EffectAnalysis.mayFail(funcDef)) return FailureForm.None;
+		if (typeName == null || funcDef.returnDefine == null) return FailureForm.Direct;
+		if (funcDef.returnDefine.isIndirectRef(typeName)) return FailureForm.Sentinel;
+		if (returnsThroughDestination(funcDef, typeName)) return FailureForm.OutParam;
+
+		var actual = typeName.getTypeName() ?? typeName;
+		if (actual.pointerTokens != null) return FailureForm.Sentinel;
+		var typeDefine = actual.getTypeDefine()?.getTypeDefine();
+		if (typeDefine != null && typeDefine.isPointerWhenMember()) return FailureForm.Sentinel;
+
+		// Windows x64 returns the `{ item, status }` pair in a register only when it totals 8 bytes or less.
+		if (MemoryLayout.resolve(actual).size <= 4) return FailureForm.Result;
+		return FailureForm.OutParam;
+	}
+
+	// True when a `[Sentinel]` result can never be `nil`, so `nil` itself reports the failure.
+	private static bool failsAsNil(FuncDefine funcDef, TypeName typeName)
+	{
+		if (funcDef.returnDefine != null && funcDef.returnDefine.isIndirectRef(typeName)) return !typeName.isOptional();
+		return !(typeName.getTypeName() ?? typeName).isNilable();
+	}
+
+	private IrType resultStructType(TypeName typeName)
+	{
+		return IrType.named(IrTypeKind.Struct, resultPrefix + this.names.structSymbol(typeName));
+	}
+
+	private IrValue failureValue(FuncDefine funcDef, TypeName typeName, IrType type)
+	{
+		if (failsAsNil(funcDef, typeName)) return IrValue.ofNil(type);
+		var failed = IrPlace.ofGlobal(failedSymbol, IrType.primitive("char", IrNumeric.Signed, 1));
+		return IrValue.cast(IrValue.addressOf(failed), type);
+	}
+
+	// Returns this function's failure value. Cleanup has already run.
+	private void lowerFailReturn(FuncDefine funcDef)
+	{
+		switch (this.form)
+		{
+			case FailureForm.Direct:
+			case FailureForm.OutParam:
+				this.statements.Add(IrStatement.ret(IrValue.ofInteger(1, statusType)));
+				break;
+
+			case FailureForm.Result:
+				var pair = IrPlace.ofLocal(this.function.addTemporary(this.function.returnType));
+				this.statements.Add(IrStatement.assign(pair, IrValue.ofNil(pair.type)));
+				this.statements.Add(IrStatement.assign(IrPlace.ofField(pair, resultStatus, statusType), IrValue.ofInteger(1, statusType)));
+				this.statements.Add(IrStatement.ret(IrValue.read(pair)));
+				break;
+
+			case FailureForm.Sentinel:
+				this.statements.Add(IrStatement.ret(this.failureValue(funcDef, this.resultTypeName!, this.valueType)));
+				break;
+
+			default:
+				throw unsupported("fail in a total function");
+		}
+	}
+
+	private void lowerFail(FailAction failAction)
+	{
+		if (failAction.ownDefine is not FuncDefine funcDef) throw unsupported("fail outside function");
+		for (var current = this.activeYield; current != null; current = current.parent)
+		{
+			this.lowerYieldCleanup(current);
+		}
+		this.lowerCleanup(failAction.scopeExitFrees, failAction.freeScopeExits);
+		this.lowerFailReturn(funcDef);
+	}
+
+	// Leaves for the `!?` handler when `failed` holds; an alias without one passes the failure on.
+	private void lowerFailCheck(IrValue failed, FuncDefine callee)
+	{
+		var outer = this.statements;
+		var body = new List<IrStatement>();
+		this.statements = body;
+		if (this.failLabel >= 0)
+		{
+			body.Add(IrStatement.leave(this.failLabel));
+		}
+		else
+		{
+			if (this.form == FailureForm.None) throw unsupported("unhandled failing call");
+			this.lowerFailReturn(callee);
+		}
+		this.statements = outer;
+		this.statements.Add(IrStatement.branch(failed, body, null));
+	}
+
+	// `node !? handler`: the left side leaves its block at the first call that fails, and the handler follows it.
+	private IrValue? lowerFailHandler(FailHandler failHandler, bool needValue)
+	{
+		var failedLabel = this.function.addLabel();
+		var doneLabel = this.function.addLabel();
+		var typeName = needValue ? this.typeOf(failHandler.node) : null;
+		IrPlace? slot = null;
+		if (needValue) slot = IrPlace.ofLocal(this.function.addTemporary(this.lowerType(typeName)));
+
+		var outer = this.statements;
+		var guarded = new List<IrStatement>();
+		this.statements = guarded;
+		var previous = this.failLabel;
+		this.failLabel = failedLabel;
+		if (slot != null) this.lowerStore(slot, failHandler.node, typeName, true);
+		else this.lowerStatement(failHandler.node);
+		this.failLabel = previous;
+		guarded.Add(IrStatement.leave(doneLabel));
+
+		var whole = new List<IrStatement>();
+		whole.Add(IrStatement.block(failedLabel, guarded));
+		this.statements = whole;
+		if (failHandler.block != null)
+		{
+			this.lowerScope(failHandler.block);
+		}
+		else if (failHandler.handler != null)
+		{
+			if (FailHandler.isExit(failHandler.handler)) this.lowerStatement(failHandler.handler);
+			else if (slot != null) this.lowerStore(slot, failHandler.handler, typeName, true);
+			else if (findCall(failHandler.handler) != null) this.lowerStatement(failHandler.handler);
+		}
+		this.statements = outer;
+		this.statements.Add(IrStatement.block(doneLabel, whole));
+
+		if (slot == null) return null;
+		return IrValue.read(slot);
 	}
 
 	private IrType returnType(FuncDefine funcDef)
@@ -685,6 +856,8 @@ internal sealed class Lowering
 		else if (node is BreakAction breakAction) this.lowerBreak(breakAction);
 		else if (node is ReturnAction returnAction) this.lowerReturn(returnAction);
 		else if (node is FatalAction fatalAction) this.statements.Add(IrStatement.abort(fatalAction.message.toText()));
+		else if (node is FailAction failAction) this.lowerFail(failAction);
+		else if (node is FailHandler failHandler) this.lowerFailHandler(failHandler, false);
 		else if (node is BinaryOperator binary) this.lowerAssignment(binary);
 		else if (node is FreeScope freeScope) this.lowerFreeScope(freeScope);
 		else if (node is FreeAction freeAction) this.lowerFree(freeAction);
@@ -994,8 +1167,8 @@ internal sealed class Lowering
 			}
 			else
 			{
-				if (this.function.returnType.kind == IrTypeKind.Void) throw unsupported("value return in void function");
-				value = this.lowerCoerced(returnAction.result, typeName, this.function.returnType);
+				if (this.valueType.kind == IrTypeKind.Void) throw unsupported("value return in void function");
+				value = this.lowerCoerced(returnAction.result, typeName, this.valueType);
 			}
 		}
 
@@ -1012,6 +1185,21 @@ internal sealed class Lowering
 
 		if (cleanup.Count != 0 && value != null) value = this.spill(value);
 		this.statements.AddRange(cleanup);
+
+		switch (this.mode == LoweringMode.Body ? this.form : FailureForm.None)
+		{
+			case FailureForm.Direct:
+			case FailureForm.OutParam:
+				value = IrValue.ofInteger(0, statusType);
+				break;
+			case FailureForm.Result:
+				if (value == null) throw unsupported("missing result");
+				var pair = IrPlace.ofLocal(this.function.addTemporary(this.function.returnType));
+				this.statements.Add(IrStatement.assign(IrPlace.ofField(pair, resultItem, this.valueType), value));
+				this.statements.Add(IrStatement.assign(IrPlace.ofField(pair, resultStatus, statusType), IrValue.ofInteger(0, statusType)));
+				value = IrValue.read(pair);
+				break;
+		}
 		this.statements.Add(IrStatement.ret(value));
 	}
 
@@ -1116,6 +1304,7 @@ internal sealed class Lowering
 		if (node is TypeName) throw unsupported("type as value");
 		if (node is Name name) return this.lowerName(name);
 		if (node is Call call) return this.lowerCall(call, null, true)!;
+		if (node is FailHandler failHandler) return this.lowerFailHandler(failHandler, true)!;
 		if (node is BinaryOperator binary) return this.lowerBinary(binary);
 		if (node is DotOperator dot) return this.lowerDot(dot);
 
@@ -1560,6 +1749,12 @@ internal sealed class Lowering
 			if (isBorrow) returnType = IrType.pointer(returnType);
 			viaDestination = returnsThroughDestination(callee, returnTypeName);
 		}
+		else
+		{
+			returnTypeName = null;
+		}
+		var calleeForm = basePart == null ? failureForm(callee, returnTypeName) : FailureForm.None;
+		if (calleeForm == FailureForm.OutParam) viaDestination = true;
 		if (needValue && returnType.kind == IrTypeKind.Void) throw unsupported("void call as value");
 
 		var count = argumentNodes == null ? 0 : argumentNodes.Length;
@@ -1627,7 +1822,16 @@ internal sealed class Lowering
 			if (!needValue || destination == null || !fresh || !IrType.same(destination.type, returnType))
 				destination = IrPlace.ofLocal(this.function.addTemporary(returnType));
 			lowered.Add(IrValue.addressOf(destination));
-			this.statements.Add(IrStatement.call(symbol, lowered.ToArray(), null));
+			if (calleeForm == FailureForm.OutParam)
+			{
+				var status = IrPlace.ofLocal(this.function.addTemporary(statusType));
+				this.statements.Add(IrStatement.call(symbol, lowered.ToArray(), status));
+				this.lowerFailCheck(IrValue.binary(IrBinaryOp.NotEqual, IrValue.read(status), IrValue.ofInteger(0, statusType), this.boolType()), callee);
+			}
+			else
+			{
+				this.statements.Add(IrStatement.call(symbol, lowered.ToArray(), null));
+			}
 			if (!needValue) return null;
 			var built = IrValue.read(destination);
 			if (result == null || destination == result) return built;
@@ -1636,6 +1840,41 @@ internal sealed class Lowering
 		}
 
 		var arguments = lowered.ToArray();
+		if (calleeForm != FailureForm.None)
+		{
+			// The call always lands in a temporary, so a live target keeps its value when the call fails.
+			IrValue? item = null;
+			switch (calleeForm)
+			{
+				case FailureForm.Direct:
+					var status = IrPlace.ofLocal(this.function.addTemporary(statusType));
+					this.statements.Add(IrStatement.call(symbol, arguments, status));
+					this.lowerFailCheck(IrValue.binary(IrBinaryOp.NotEqual, IrValue.read(status), IrValue.ofInteger(0, statusType), this.boolType()), callee);
+					break;
+
+				case FailureForm.Result:
+					var pair = IrPlace.ofLocal(this.function.addTemporary(this.resultStructType(returnTypeName!)));
+					this.statements.Add(IrStatement.call(symbol, arguments, pair));
+					var pairStatus = IrValue.read(IrPlace.ofField(pair, resultStatus, statusType));
+					this.lowerFailCheck(IrValue.binary(IrBinaryOp.NotEqual, pairStatus, IrValue.ofInteger(0, statusType), this.boolType()), callee);
+					item = IrValue.read(IrPlace.ofField(pair, resultItem, returnType));
+					break;
+
+				default:
+					var pointer = IrPlace.ofLocal(this.function.addTemporary(returnType));
+					this.statements.Add(IrStatement.call(symbol, arguments, pointer));
+					var failure = this.failureValue(callee, returnTypeName!, returnType);
+					this.lowerFailCheck(IrValue.binary(IrBinaryOp.Equal, IrValue.read(pointer), failure, this.boolType()), callee);
+					item = IrValue.read(pointer);
+					if (isBorrow) item = IrValue.read(IrPlace.ofTarget(item));
+					break;
+			}
+			if (!needValue || item == null) return null;
+			if (result == null) return item;
+			this.statements.Add(IrStatement.assign(result, this.coerce(item, result.type)));
+			return IrValue.read(result);
+		}
+
 		if (!needValue)
 		{
 			this.statements.Add(IrStatement.call(symbol, arguments, null));

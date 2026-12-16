@@ -1,0 +1,11 @@
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { if me.id < 0 { fail } }
+}
+
+init()
+{
+	var tracked = Tracked(1)
+}

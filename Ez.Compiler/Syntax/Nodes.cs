@@ -136,6 +136,7 @@ public abstract class Node
 		if (this is UnaryOperator uoper) { return uoper.node.findScope(); }
 		if (this is CopyAction copyAction) { return copyAction.node.findScope(); }
 		if (this is TakeAction takeAction) { return takeAction.node.findScope(); }
+		if (this is FailHandler failHandler) { return failHandler.node.findScope(); }
 
 		throw new Compiler.Error("Failed to find node scope.");
 	}

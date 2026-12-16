@@ -77,6 +77,12 @@ internal sealed class SpecializationBody(KeyDefine owner, UsedGenerics specializ
 				this.bindNode(copy.call ?? copy.node);
 				return;
 
+			case FailHandler failHandler:
+				this.bindNode(failHandler.node);
+				this.bindNode(failHandler.handler);
+				if (failHandler.block != null) this.bind(failHandler.block);
+				break;
+
 			case Parentheses paren:
 				this.bindNode(paren.node);
 				break;

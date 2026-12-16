@@ -14,6 +14,7 @@ internal static class ReturnFlow
 			switch (scope.nodes[i])
 			{
 				case FatalAction:
+				case FailAction:
 				case ReturnAction { isYield: false }:
 					next = Exit.None;
 					break;

@@ -1,0 +1,94 @@
+var dropped Int = 0
+var trace Int = 0
+
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + 1 }
+}
+
+func half(value Int) Int
+{
+	if value % 2 != 0 { fail }
+	return value / 2
+}
+
+func make(id Int) Tracked
+{
+	if id == 0 { fail }
+	return Tracked(id)
+}
+
+# A nullable pointer result: nil is a success.
+func find(id Int) Tracked?
+{
+	if id == 0 { fail }
+	if id == 1 { return nil }
+	return Tracked(id)
+}
+
+func findState(id Int) Int
+{
+	var found = find(id) !? return 0
+	if found == nil { return 1 }
+	return 2
+}
+
+# A failed assignment keeps the old owner.
+func replace(id Int) Int
+{
+	var kept = Tracked(5)
+	kept = make(id) !? return kept.id
+	return kept.id
+}
+
+func step(value Int) Int
+{
+	trace = trace * 10 + value
+	return value
+}
+
+func stepFail(value Int) Int
+{
+	trace = trace * 10 + value
+	if value > 0 { fail }
+	return value
+}
+
+func sum(a Int, b Int, c Int) Int
+{
+	return a + b + c
+}
+
+func descend(depth Int, bad Int) Int
+{
+	if depth == bad { fail }
+	if depth == 0 { return 0 }
+	return descend(depth - 1, bad) + 1 !? fail
+}
+
+init()
+{
+	if findState(0) != 0 { C.Lib.exit(1) }
+	if findState(1) != 1 { C.Lib.exit(2) }
+	if findState(2) != 2 { C.Lib.exit(3) }
+
+	dropped = 0
+	if replace(0) != 5 { C.Lib.exit(4) }
+	if dropped != 1 { C.Lib.exit(5) }
+	if replace(7) != 7 { C.Lib.exit(6) }
+
+	trace = 0
+	if (sum(step(1), stepFail(2), step(3)) !? -1) != -1 { C.Lib.exit(8) }
+	if trace != 12 { C.Lib.exit(9) }
+	trace = 0
+	if (sum(step(1), stepFail(0), step(3)) !? -1) != 4 { C.Lib.exit(10) }
+	if trace != 103 { C.Lib.exit(11) }
+
+	if (descend(5, -1) !? -1) != 5 { C.Lib.exit(12) }
+	if (descend(5, 2) !? -1) != -1 { C.Lib.exit(13) }
+
+	if (half(half(8)) !? -1) != 2 { C.Lib.exit(14) }
+	if (half(half(6)) !? -1) != -1 { C.Lib.exit(15) }
+}
