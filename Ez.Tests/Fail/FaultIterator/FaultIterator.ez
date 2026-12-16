@@ -1,0 +1,23 @@
+error ParseError
+{
+	var me.code Int
+	init(code Int) { me.code = code }
+}
+
+iter countTo(n Int) Int
+{
+	var i = 0
+	for i < n
+	{
+		if i > 10 { fault ParseError(i) }
+		yield i
+		i = i + 1
+	}
+}
+
+init()
+{
+	var total = 0
+	for value = countTo(3) { total = total + value }
+	if total != 3 { C.Lib.exit(1) }
+}

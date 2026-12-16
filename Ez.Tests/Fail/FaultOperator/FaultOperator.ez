@@ -1,0 +1,23 @@
+error RangeError
+{
+	var me.limit Int
+	init(limit Int) { me.limit = limit }
+}
+
+struct Val
+{
+	var me.n Int
+
+	func me + (n Int) Int
+	{
+		if n < 0 { fault RangeError(n) }
+		return me.n + n
+	}
+}
+
+init()
+{
+	var v Val
+	v.n = 1
+	if v + 1 != 2 { C.Lib.exit(1) }
+}

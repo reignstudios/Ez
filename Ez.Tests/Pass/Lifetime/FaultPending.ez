@@ -1,0 +1,61 @@
+var errorsFreed Int = 0
+var cleanupCaught Int = 0
+
+error ParseError
+{
+	var me.code Int
+	init(code Int) { me.code = code }
+	fini() { errorsFreed = errorsFreed + 1 }
+}
+
+error RangeError
+{
+	var me.limit Int
+	init(limit Int) { me.limit = limit }
+	fini() { errorsFreed = errorsFreed + 1 }
+}
+
+func check(value Int)
+{
+	if value < 0 { fault RangeError(value) }
+}
+
+# Its cleanup handles a fault of its own.
+object Guard
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini()
+	{
+		check(-me.id)
+			!! e RangeError { cleanupCaught = cleanupCaught + e.limit }
+			!! { cleanupCaught = 1000 }
+	}
+}
+
+# The guard is dropped while the ParseError is pending.
+func work(value Int) Int
+{
+	var guard = Guard(7)
+	if value < 0 { fault ParseError(value) }
+	return value
+}
+
+func workCode(value Int) Int
+{
+	var result = work(value) !! e ParseError { return e.code }
+	return result
+}
+
+init()
+{
+	if workCode(-3) != -3 { C.Lib.exit(2) }
+	if cleanupCaught != -7 { C.Lib.exit(3) }
+	if errorsFreed != 2 { C.Lib.exit(4) }
+
+	cleanupCaught = 0
+	errorsFreed = 0
+	if workCode(5) != 5 { C.Lib.exit(5) }
+	if cleanupCaught != -7 { C.Lib.exit(6) }
+	if errorsFreed != 1 { C.Lib.exit(7) }
+}
