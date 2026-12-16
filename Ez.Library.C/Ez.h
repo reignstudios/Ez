@@ -136,9 +136,73 @@ typedef unsigned char EzStatus;
 /* Its address is the failure value of a pointer result that may be null. The entry module defines it. */
 #ifdef EZ_DEFINE_FIXED_ALLOC_HEAP
 char Ez__failed = 0;
+char Ez__faulted = 0;
 #else
 extern char Ez__failed;
+extern char Ez__faulted;
 #endif
+
+/* --- Faults --- */
+
+/* One per `error` type. A handler compares addresses; `free` destroys an error of unknown type. */
+struct EzErrorKind
+{
+	const char *name;
+	void (*free)(void *error);
+};
+
+/* The header every `error` instance starts with (`Ez.Error`). */
+struct EzErrorHeader
+{
+	const struct EzErrorKind *kind;
+	void *next;
+};
+
+/* Raised errors that no handler has taken yet, newest first. */
+#ifdef EZ_DEFINE_FIXED_ALLOC_HEAP
+struct EzErrorHeader *Ez__fault = NULL;
+#else
+extern struct EzErrorHeader *Ez__fault;
+#endif
+
+static inline void Ez__fault_raise(void *error)
+{
+	struct EzErrorHeader *header = (struct EzErrorHeader*)error;
+	header->next = Ez__fault;
+	Ez__fault = header;
+}
+
+static inline int Ez__fault_is(const struct EzErrorKind *kind)
+{
+	return Ez__fault->kind == kind;
+}
+
+/* The caller now owns the error. */
+static inline void *Ez__fault_take(void)
+{
+	struct EzErrorHeader *header = Ez__fault;
+	Ez__fault = (struct EzErrorHeader*)header->next;
+	return header;
+}
+
+static inline void Ez__fault_free(void *error)
+{
+	struct EzErrorHeader *header = (struct EzErrorHeader*)error;
+	header->kind->free(header);
+}
+
+static inline void Ez__fault_discard(void)
+{
+	Ez__fault_free(Ez__fault_take());
+}
+
+/* For a fault that left the entry point. Returns the process exit code. */
+static inline int Ez__fault_report(void)
+{
+	fprintf(stderr, "Unhandled fault: %s\n", Ez__fault->kind->name);
+	Ez__fault_discard();
+	return 1;
+}
 
 #ifdef EZ_FIXED_USE_MALLOC
 

@@ -1,0 +1,189 @@
+var dropped Int = 0
+var errorsFreed Int = 0
+
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + 1 }
+}
+
+error ParseError
+{
+	var me.code Int
+	init(code Int) { me.code = code }
+	fini() { errorsFreed = errorsFreed + 1 }
+}
+
+error RangeError
+{
+	var me.limit Int
+	init(limit Int) { me.limit = limit }
+	fini() { errorsFreed = errorsFreed + 1 }
+}
+
+# No result: the status alone.
+func check(value Int)
+{
+	if value < 0 { fault ParseError(value) }
+}
+
+# A small result, with all three outcomes.
+func parse(value Int) Int
+{
+	if value == 0 { fail }
+	if value < 0 { fault ParseError(value) }
+	if value > 100 { fault RangeError(100) }
+	return value * 2
+}
+
+# A pointer result.
+func make(id Int) Tracked
+{
+	if id == 0 { fault RangeError(0) }
+	return Tracked(id)
+}
+
+# Owners alive at a `fault` are dropped.
+func guarded(value Int) Int
+{
+	var outer = Tracked(1)
+	if value < 0
+	{
+		var inner = Tracked(2)
+		fault ParseError(value)
+	}
+	return value
+}
+
+# An unhandled fault passes through after cleanup.
+func relay(value Int) Int
+{
+	var held = Tracked(3)
+	check(value)
+	return value + 1
+}
+
+# Through a second frame.
+func relayTwice(value Int) Int
+{
+	var held = Tracked(4)
+	return relay(value) + 1
+}
+
+# A typed clause: an unmatched fault propagates.
+func onlyParse(value Int) Int
+{
+	var held = Tracked(5)
+	var result = parse(value) !? -1
+		!! e ParseError { return e.code }
+	return result
+}
+
+# Typed clauses in order, then a catch-all.
+func classify(value Int) Int
+{
+	var result = parse(value) !? -1
+		!! e ParseError { return 1000 - e.code }
+		!! e RangeError { return 2000 + e.limit }
+	return result
+}
+
+func catchAll(value Int) Int
+{
+	var result = parse(value) !? -1 !! { return -2 }
+	return result
+}
+
+# A replacement fault.
+func replace(value Int) Int
+{
+	return parse(value) !? -1 !! fault RangeError(7)
+}
+
+# A statement handler may fall through.
+func fallThrough(value Int) Int
+{
+	var seen = 0
+	check(value) !! e ParseError { seen = e.code }
+	return seen
+}
+
+func pointerOrFault(id Int) Int
+{
+	var made = make(id) !! { return -1 }
+	return made.id
+}
+
+func guardedCode(value Int) Int
+{
+	var g = guarded(value) !! e ParseError { return e.code }
+	return g
+}
+
+func relayCode(value Int) Int
+{
+	var r = relayTwice(value) !! e ParseError { return e.code }
+	return r
+}
+
+func onlyParseLimit(value Int) Int
+{
+	var r = onlyParse(value) !! e RangeError { return e.limit } !! fatal "unexpected fault"
+	return r
+}
+
+func replaceLimit(value Int) Int
+{
+	var r = replace(value) !! e RangeError { return e.limit } !! fatal "unexpected fault"
+	return r
+}
+
+init()
+{
+	if (parse(4) !? -1 !! fatal "unexpected fault") != 8 { C.Lib.exit(2) }
+
+	if classify(4) != 8 { C.Lib.exit(3) }
+	if classify(0) != -1 { C.Lib.exit(4) }
+	if classify(-5) != 1005 { C.Lib.exit(5) }
+	if classify(200) != 2100 { C.Lib.exit(6) }
+	if errorsFreed != 2 { C.Lib.exit(7) }
+
+	if catchAll(-1) != -2 { C.Lib.exit(8) }
+	if catchAll(300) != -2 { C.Lib.exit(9) }
+	if catchAll(3) != 6 { C.Lib.exit(10) }
+	if errorsFreed != 4 { C.Lib.exit(11) }
+
+	# Cleanup at the `fault`.
+	dropped = 0
+	if guardedCode(-6) != -6 { C.Lib.exit(13) }
+	if dropped != 2 { C.Lib.exit(14) }
+
+	# Propagation through two frames.
+	dropped = 0
+	errorsFreed = 0
+	if relayCode(-9) != -9 { C.Lib.exit(15) }
+	if dropped != 2 { C.Lib.exit(16) }
+	if errorsFreed != 1 { C.Lib.exit(17) }
+	if relayCode(1) != 3 { C.Lib.exit(19) }
+
+	# An unmatched typed clause propagates, after cleanup.
+	dropped = 0
+	errorsFreed = 0
+	if onlyParseLimit(500) != 100 { C.Lib.exit(20) }
+	if dropped != 1 { C.Lib.exit(21) }
+	if onlyParseLimit(-3) != -3 { C.Lib.exit(22) }
+	if errorsFreed != 2 { C.Lib.exit(23) }
+
+	# Replacement: the old error is destroyed, the new one arrives.
+	errorsFreed = 0
+	if replaceLimit(-1) != 7 { C.Lib.exit(25) }
+	if errorsFreed != 2 { C.Lib.exit(26) }
+	if replaceLimit(0) != -1 { C.Lib.exit(28) }
+
+	if fallThrough(-4) != -4 { C.Lib.exit(29) }
+	if fallThrough(4) != 0 { C.Lib.exit(30) }
+
+	if pointerOrFault(6) != 6 { C.Lib.exit(31) }
+	if pointerOrFault(0) != -1 { C.Lib.exit(32) }
+}

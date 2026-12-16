@@ -165,6 +165,18 @@ internal sealed class FreeScopeAnalysis(FreeScope rootScope)
 				walkFrees(fail.scopeExitFrees, context, countBeforeExit(fail.freeScopeExits));
 				break;
 
+			case FaultAction fault:
+				walk(fault.value, context);
+				walkFrees(fault.scopeExitFrees, context, countBeforeExit(fault.freeScopeExits));
+				break;
+
+			case FaultHandler faultHandler:
+				walk(faultHandler.node, context);
+				if (faultHandler.propagates) walkFrees(faultHandler.scopeExitFrees, context, countBeforeExit(faultHandler.freeScopeExits));
+				walk(faultHandler.handler, context);
+				if (faultHandler.block != null) walkScope(faultHandler.block, context);
+				break;
+
 			case FailHandler failHandler:
 				walk(failHandler.node, context);
 				walk(failHandler.handler, context);
@@ -192,6 +204,8 @@ internal sealed class FreeScopeAnalysis(FreeScope rootScope)
 				if (bracket.arguments != null)
 					foreach (var arg in bracket.arguments)
 						walk(arg, context);
+				if (bracket is Call { propagatesFault: true } faulting)
+					walkFrees(faulting.faultFrees, context, countBeforeExit(faulting.faultExits));
 				if (bracket is Call call)
 					walkFunction(call.funcDefine, call.getGenericContextTypeName() ?? (call.node as DotOperator)?.nodeA.getTypeName(), context);
 				break;

@@ -81,6 +81,7 @@ public class TypeDefine : KeyDefine
 	public bool isStruct() { return this.keyToken.kind == Token.Kind.StructKeyword; }
 	public bool isObject() { return this.keyToken.kind == Token.Kind.ObjectKeyword; }
 	public bool isEntity() { return this.keyToken.kind == Token.Kind.EntityKeyword; }
+	public bool isError() { return this.keyToken.kind == Token.Kind.ErrorKeyword; }
 	public bool isAspect() { return this.keyToken.kind == Token.Kind.AspectKeyword; }
 	public bool isTuple() { return this.keyToken.kind == Token.Kind.TupleKeyword; }
 
@@ -89,6 +90,7 @@ public class TypeDefine : KeyDefine
 		return this.keyToken.kind is
 			Token.Kind.ObjectKeyword or
 			Token.Kind.EntityKeyword or
+			Token.Kind.ErrorKeyword or
 			Token.Kind.MemoryKeyword;
 	}
 
@@ -120,6 +122,7 @@ public class TypeDefine : KeyDefine
 	{
 		return this.keyToken.kind is
 			Token.Kind.ObjectKeyword or
+			Token.Kind.ErrorKeyword or
 			Token.Kind.MemoryKeyword;
 	}
 
@@ -152,6 +155,7 @@ public class TypeDefine : KeyDefine
 			case Token.Kind.MemoryKeyword: return Compiler.ezType_Memory;
 			case Token.Kind.ObjectKeyword: return Compiler.ezType_Object;
 			case Token.Kind.EntityKeyword: return Compiler.ezType_Entity;
+			case Token.Kind.ErrorKeyword: return Compiler.ezType_Error;
 		};
 		return null;
 	}
@@ -649,7 +653,7 @@ public class TypeDefine : KeyDefine
 		{
 			Node generation() => heapMember(Token.MeKeyword, objectGenID_Name);
 			
-			funcCodeDef.addNode(assign(generation(), new BinaryOperator(Token.PlusOperator, generation(), new IntegerLiteral(Token.OneLiteral))));
+			if (!this.isError()) funcCodeDef.addNode(assign(generation(), new BinaryOperator(Token.PlusOperator, generation(), new IntegerLiteral(Token.OneLiteral))));
 			funcCodeDef.addNode(assign(heapMember(Token.MeKeyword, objectNext_Name), this.deadRootName()));
 			funcCodeDef.addNode(assign(this.deadRootName(), new Name(Token.MeKeyword)));
 		}
@@ -732,14 +736,14 @@ public class TypeDefine : KeyDefine
 		
 		var fresh = new LocalScope();
 		Node allocationCall = allocatorCall(allocFlex_NameToken, size);
-		if (this.isObject() || isEntity)
+		if (this.isObject() || this.isError() || isEntity)
 		{
 			var alignment = new Call(new DotOperator(Token.DotOperator, new TypeName(Token.C, null, null),
 				new Name(alignof_NameToken)), Token.OpenParameter, Token.CloseParameter, [type]);
 			allocationCall = allocatorCall(allocFixed_NameToken, size, alignment);
 		}
 		fresh.addNode(assign(new Name(instance), allocationCall));
-		fresh.addNode(assign(heapMember(instance, objectGenID_Name), new IntegerLiteral(Token.ZeroLiteral)));
+		if (!this.isError()) fresh.addNode(assign(heapMember(instance, objectGenID_Name), new IntegerLiteral(Token.ZeroLiteral)));
 		fresh.addNode(assign(heapMember(instance, objectNext_Name), new Literal(Token.NoneLiteral)));
 
 		Node[] allocation = [
@@ -1103,6 +1107,7 @@ public class TypeDefine : KeyDefine
 							case Token.Kind.PieceKeyword:
 							case Token.Kind.TupleKeyword:
 							case Token.Kind.ObjectKeyword:
+							case Token.Kind.ErrorKeyword:
 							case Token.Kind.MemoryKeyword:
 								this.validateTypeRecursionStep(
 									actualFieldTypeDef,
@@ -1976,6 +1981,7 @@ public class TypeDefine : KeyDefine
 			case Token.Kind.ObjectKeyword:
 			case Token.Kind.MemoryKeyword:
 			case Token.Kind.EntityKeyword:
+			case Token.Kind.ErrorKeyword:
 				return true;
 		}
 

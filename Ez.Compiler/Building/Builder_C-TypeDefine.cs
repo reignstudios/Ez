@@ -41,7 +41,22 @@ public partial class Builder_C
 			//this.writeComment(writer, (typeBaseDefine == null) ? $"{typeDefine.nameToken.toText()}" : $"{typeDefine.nameToken.toText()} of {typeBaseDefine.nameToken.toText()}", 0);
 
 			this.writeScopeFuncDefines(writer, codeScope, tabCount); // NOTE: We'll only write types into headers.
+			if (typeDefine.isError() && typeDefine != Compiler.ezType_Error && typeDefine.freeFuncDefine != null)
+				this.writeErrorKind(writer, typeDefine);
 		}
+	}
+
+	// The descriptor `!!` clauses compare against; it also lets the runtime destroy an error of unknown type.
+	private void writeErrorKind(StreamWriter writer, TypeDefine typeDefine)
+	{
+		writer.WriteLine();
+		writer.Write("struct EzErrorKind ");
+		this.writePath(writer, typeDefine);
+		writer.Write("__kind = { \"");
+		writer.Write(typeDefine.nameToken.toText());
+		writer.Write("\", (void (*)(void*))");
+		this.writeFuncName(writer, typeDefine.freeFuncDefine!);
+		writer.WriteLine(" };");
 	}
 
 	// ---

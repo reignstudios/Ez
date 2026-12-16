@@ -20,6 +20,7 @@ public static class Lexer
 	public const string objectKeyword = "object";
 	public const string memoryKeyword = "memory";
 	public const string entityKeyword = "entity";
+	public const string errorKeyword = "error";
 	public const string aspectKeyword = "aspect";
 
 	public const string pieceKeyword = "piece";
@@ -64,6 +65,7 @@ public static class Lexer
 	public const string yieldKeyword = "yield";
 	public const string fatalKeyword = "fatal";
 	public const string failKeyword = "fail";
+	public const string faultKeyword = "fault";
 
 	public const string copyKeyword = "copy";
 	public const string takeKeyword = "take";
@@ -100,6 +102,7 @@ public static class Lexer
 
 	public const string ArrayPointer = "[]";
 	public const string FailHandlerOperator = "!?";
+	public const string FaultHandlerOperator = "!!";
 
 	public const char QuestionMark = '?';
 	public const char ExclamationMark = '!';

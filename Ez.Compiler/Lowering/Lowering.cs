@@ -94,6 +94,14 @@ internal sealed class Lowering
 	private TypeName? resultTypeName;
 	private int failLabel = -1; // The block a failing call leaves, inside the left side of a `!?`.
 
+	private const string faultedSymbol = "Ez__faulted";
+	private const string kindSuffix = "__kind";
+	private static readonly IrType voidPointerType = IrType.pointer(IrType.voidType);
+	private static readonly IrType errorKindType = IrType.named(IrTypeKind.Struct, "EzErrorKind");
+	private int faultLabel = -1; // The block a faulting call leaves, inside the left side of a `!!`.
+	private IrPlace? replacedFault; // The caught error a `!! fault ...` replaces.
+	private FuncDefine? currentFunction;
+
 	// The receiver and mode a body is lowered under. An iterator's body and its caller's loop body alternate.
 	private sealed class Frame
 	{
@@ -178,6 +186,9 @@ internal sealed class Lowering
 			this.valueType = IrType.voidType;
 			this.resultTypeName = null;
 			this.failLabel = -1;
+			this.faultLabel = -1;
+			this.replacedFault = null;
+			this.currentFunction = null;
 
 			var typeName = this.bound(define.getTypeName());
 			var value = this.lowerCoerced(node, typeName, this.lowerType(typeName));
@@ -220,6 +231,9 @@ internal sealed class Lowering
 		this.form = mode == LoweringMode.Body ? failureForm(funcDef, resultTypeName) : FailureForm.None;
 		this.resultTypeName = resultTypeName;
 		this.failLabel = -1;
+		this.faultLabel = -1;
+		this.replacedFault = null;
+		this.currentFunction = funcDef;
 		var viaDestination = mode == LoweringMode.Body && resultTypeName != null && (returnsThroughDestination(funcDef, resultTypeName) || this.form == FailureForm.OutParam);
 		this.valueType = IrType.voidType;
 		if (!isInitializer && !viaDestination) this.valueType = this.returnType(funcDef);
@@ -301,6 +315,14 @@ internal sealed class Lowering
 				this.lowerNodes(setup, null);
 				if (this.meVariable == null) throw unsupported("constructor storage");
 				var me = IrPlace.ofLocal(this.meVariable);
+				if (owner!.isError())
+				{
+					var kindSymbol = this.names.pathSymbol(owner) + kindSuffix;
+					this.function.addExtern(kindSymbol, errorKindType);
+					var header = IrValue.cast(IrValue.read(me), IrType.pointer(this.namedType(Compiler.ezType_Error!, null)));
+					var kind = IrValue.cast(IrValue.addressOf(IrPlace.ofGlobal(kindSymbol, errorKindType)), voidPointerType);
+					this.statements.Add(IrStatement.assign(IrPlace.ofField(IrPlace.ofTarget(header), "_kind", voidPointerType), kind));
+				}
 				var arguments = new List<IrValue>();
 				arguments.Add(owner!.isHeapType() ? IrValue.read(me) : this.addressOf(me));
 				if (funcDef.parameters != null)
@@ -357,7 +379,7 @@ internal sealed class Lowering
 	// How `funcDef` reports a `fail`. `typeName` is its result type under the specialization in use, or null.
 	internal static FailureForm failureForm(FuncDefine funcDef, TypeName? typeName)
 	{
-		if (!EffectAnalysis.mayFail(funcDef)) return FailureForm.None;
+		if (!EffectAnalysis.mayFail(funcDef) && !EffectAnalysis.mayFault(funcDef)) return FailureForm.None;
 		if (typeName == null || funcDef.returnDefine == null) return FailureForm.Direct;
 		if (funcDef.returnDefine.isIndirectRef(typeName)) return FailureForm.Sentinel;
 		if (returnsThroughDestination(funcDef, typeName)) return FailureForm.OutParam;
@@ -386,9 +408,214 @@ internal sealed class Lowering
 
 	private IrValue failureValue(FuncDefine funcDef, TypeName typeName, IrType type)
 	{
-		if (failsAsNil(funcDef, typeName)) return IrValue.ofNil(type);
+		if (failsAsNil(funcDef, typeName) && !EffectAnalysis.mayFault(funcDef)) return IrValue.ofNil(type);
 		var failed = IrPlace.ofGlobal(failedSymbol, IrType.primitive("char", IrNumeric.Signed, 1));
 		return IrValue.cast(IrValue.addressOf(failed), type);
+	}
+
+	private IrValue faultValue(FuncDefine funcDef, TypeName typeName, IrType type)
+	{
+		if (failsAsNil(funcDef, typeName) && !EffectAnalysis.mayFail(funcDef)) return IrValue.ofNil(type);
+		var faulted = IrPlace.ofGlobal(faultedSymbol, IrType.primitive("char", IrNumeric.Signed, 1));
+		return IrValue.cast(IrValue.addressOf(faulted), type);
+	}
+
+	// Returns this function's fault value. The error is on the pending list and cleanup has already run.
+	private void lowerFaultReturn()
+	{
+		switch (this.form)
+		{
+			case FailureForm.Direct:
+			case FailureForm.OutParam:
+				this.statements.Add(IrStatement.ret(IrValue.ofInteger(2, statusType)));
+				break;
+
+			case FailureForm.Result:
+				var pair = IrPlace.ofLocal(this.function.addTemporary(this.function.returnType));
+				this.statements.Add(IrStatement.assign(pair, IrValue.ofNil(pair.type)));
+				this.statements.Add(IrStatement.assign(IrPlace.ofField(pair, resultStatus, statusType), IrValue.ofInteger(2, statusType)));
+				this.statements.Add(IrStatement.ret(IrValue.read(pair)));
+				break;
+
+			case FailureForm.Sentinel:
+				this.statements.Add(IrStatement.ret(this.faultValue(this.currentFunction!, this.resultTypeName!, this.valueType)));
+				break;
+
+			default:
+				throw unsupported("fault in a total function");
+		}
+	}
+
+	private void lowerYieldCleanups()
+	{
+		for (var current = this.activeYield; current != null; current = current.parent)
+		{
+			this.lowerYieldCleanup(current);
+		}
+	}
+
+	// `fault value`: the pending list takes the error, then the scope is cleaned up.
+	private void lowerFault(FaultAction faultAction)
+	{
+		var error = this.spill(IrValue.cast(this.lowerValue(faultAction.value), voidPointerType));
+		if (this.replacedFault != null)
+		{
+			this.statements.Add(IrStatement.call("Ez__fault_free", new[] { IrValue.read(this.replacedFault) }, null));
+			this.replacedFault = null;
+		}
+		this.statements.Add(IrStatement.call("Ez__fault_raise", new[] { error }, null));
+		this.lowerYieldCleanups();
+		this.lowerCleanup(faultAction.scopeExitFrees, faultAction.freeScopeExits);
+		this.lowerFaultReturn();
+	}
+
+	// Leaves for the `!!` handlers when `faulted` holds; without one the fault passes to the caller.
+	private void lowerFaultCheck(IrValue faulted, Call? site)
+	{
+		var outer = this.statements;
+		var body = new List<IrStatement>();
+		this.statements = body;
+		if (this.faultLabel >= 0)
+		{
+			body.Add(IrStatement.leave(this.faultLabel));
+		}
+		else
+		{
+			if (site != null && site.propagatesFault)
+			{
+				this.lowerYieldCleanups();
+				this.lowerCleanup(site.faultFrees, site.faultExits);
+			}
+			else if (this.currentFunction == null || !this.currentFunction.isAlias)
+			{
+				throw unsupported("unhandled faulting call");
+			}
+			this.lowerFaultReturn();
+		}
+		this.statements = outer;
+		this.statements.Add(IrStatement.branch(faulted, body, null));
+	}
+
+	// Tests the status of a call for the effects its callee has.
+	private void lowerStatusCheck(IrValue status, FuncDefine callee, Call? site)
+	{
+		var mayFail = EffectAnalysis.mayFail(callee);
+		var mayFault = EffectAnalysis.mayFault(callee);
+		var isSet = IrValue.binary(IrBinaryOp.NotEqual, status, IrValue.ofInteger(0, statusType), this.boolType());
+		if (mayFail)
+		{
+			var failed = isSet;
+			if (mayFault) failed = IrValue.binary(IrBinaryOp.Equal, status, IrValue.ofInteger(1, statusType), this.boolType());
+			this.lowerFailCheck(failed, callee);
+		}
+		if (mayFault)
+		{
+			var faulted = isSet;
+			if (mayFail) faulted = IrValue.binary(IrBinaryOp.Equal, status, IrValue.ofInteger(2, statusType), this.boolType());
+			this.lowerFaultCheck(faulted, site);
+		}
+	}
+
+	// `node !! e Type { ... } !! ...`: the left side leaves its block at the first call that faults.
+	// The clauses then test the pending error in source order.
+	private IrValue? lowerFaultHandler(FaultHandler last, bool needValue)
+	{
+		var clauses = new List<FaultHandler>();
+		Node guardedNode = last;
+		while (guardedNode is FaultHandler clause)
+		{
+			clauses.Insert(0, clause);
+			guardedNode = clause.node;
+		}
+
+		var faultedLabel = this.function.addLabel();
+		var doneLabel = this.function.addLabel();
+		var typeName = needValue ? this.typeOf(guardedNode) : null;
+		IrPlace? slot = null;
+		if (needValue) slot = IrPlace.ofLocal(this.function.addTemporary(this.lowerType(typeName)));
+
+		var outer = this.statements;
+		var guarded = new List<IrStatement>();
+		this.statements = guarded;
+		var previous = this.faultLabel;
+		this.faultLabel = faultedLabel;
+		if (slot != null) this.lowerStore(slot, guardedNode, typeName, true);
+		else this.lowerStatement(guardedNode);
+		this.faultLabel = previous;
+		guarded.Add(IrStatement.leave(doneLabel));
+
+		var whole = new List<IrStatement>();
+		whole.Add(IrStatement.block(faultedLabel, guarded));
+		this.statements = whole;
+
+		var caughtAll = false;
+		foreach (var clause in clauses)
+		{
+			if (clause.binding != null)
+			{
+				var bindingType = this.bound(clause.binding.getTypeName());
+				var bindingDefine = bindingType?.getTypeDefine();
+				bindingDefine = bindingDefine?.getTypeDefine() ?? bindingDefine;
+				if (bindingDefine == null || bindingDefine.isGeneric()) throw unsupported("fault clause type");
+
+				var kindSymbol = this.names.pathSymbol(bindingDefine) + kindSuffix;
+				this.function.addExtern(kindSymbol, errorKindType);
+				var matches = IrPlace.ofLocal(this.function.addTemporary(this.boolType()));
+				whole.Add(IrStatement.call("Ez__fault_is", new[] { IrValue.addressOf(IrPlace.ofGlobal(kindSymbol, errorKindType)) }, matches));
+
+				var body = new List<IrStatement>();
+				this.statements = body;
+				var taken = IrPlace.ofLocal(this.function.addTemporary(voidPointerType));
+				body.Add(IrStatement.call("Ez__fault_take", new IrValue[0], taken));
+				this.lowerLocal(clause.binding);
+				var bound = IrPlace.ofLocal(this.locals[clause.binding]);
+				body.Add(IrStatement.assign(bound, IrValue.cast(IrValue.read(taken), bound.type)));
+				this.lowerNodes(clause.block!.nodes, new Node[] { clause.binding });
+				this.lowerCleanup(clause.block.scopeExitFrees, null);
+				body.Add(IrStatement.leave(doneLabel));
+				this.statements = whole;
+				whole.Add(IrStatement.branch(IrValue.read(matches), body, null));
+				continue;
+			}
+
+			caughtAll = true;
+			if (clause.handler is FaultAction)
+			{
+				var old = IrPlace.ofLocal(this.function.addTemporary(voidPointerType));
+				whole.Add(IrStatement.call("Ez__fault_take", new IrValue[0], old));
+				this.replacedFault = old;
+				this.lowerStatement(clause.handler);
+				this.replacedFault = null;
+			}
+			else
+			{
+				whole.Add(IrStatement.call("Ez__fault_discard", new IrValue[0], null));
+				if (clause.block != null) this.lowerScope(clause.block);
+				else this.lowerStatement(clause.handler!);
+			}
+		}
+
+		if (!caughtAll)
+		{
+			// No clause matched: the error stays pending.
+			if (this.faultLabel >= 0)
+			{
+				whole.Add(IrStatement.leave(this.faultLabel));
+			}
+			else
+			{
+				if (!last.propagates) throw unsupported("unmatched fault");
+				this.lowerYieldCleanups();
+				this.lowerCleanup(last.scopeExitFrees, last.freeScopeExits);
+				this.lowerFaultReturn();
+			}
+		}
+
+		this.statements = outer;
+		this.statements.Add(IrStatement.block(doneLabel, whole));
+
+		if (slot == null) return null;
+		return IrValue.read(slot);
 	}
 
 	// Returns this function's failure value. Cleanup has already run.
@@ -881,6 +1108,8 @@ internal sealed class Lowering
 		else if (node is FatalAction fatalAction) this.statements.Add(IrStatement.abort(fatalAction.message.toText()));
 		else if (node is FailAction failAction) this.lowerFail(failAction);
 		else if (node is FailHandler failHandler) this.lowerFailHandler(failHandler, false);
+		else if (node is FaultAction faultAction) this.lowerFault(faultAction);
+		else if (node is FaultHandler faultHandler) this.lowerFaultHandler(faultHandler, false);
 		else if (node is BinaryOperator binary) this.lowerAssignment(binary);
 		else if (node is FreeScope freeScope) this.lowerFreeScope(freeScope);
 		else if (node is FreeAction freeAction) this.lowerFree(freeAction);
@@ -1333,6 +1562,7 @@ internal sealed class Lowering
 		if (node is Name name) return this.lowerName(name);
 		if (node is Call call) return this.lowerCall(call, null, true)!;
 		if (node is FailHandler failHandler) return this.lowerFailHandler(failHandler, true)!;
+		if (node is FaultHandler faultHandler) return this.lowerFaultHandler(faultHandler, true)!;
 		if (node is BinaryOperator binary) return this.lowerBinary(binary);
 		if (node is DotOperator dot) return this.lowerDot(dot);
 
@@ -1673,7 +1903,7 @@ internal sealed class Lowering
 			var built = this.lowerConstruct(call, result, fresh, context);
 			if (built != null) return built;
 		}
-		return this.lowerInvokeIn(call.funcDefine, call.node.findMeNode(), call.arguments, result, needValue, null, context, call.valueSpecialization, false, fresh);
+		return this.lowerInvokeIn(call.funcDefine, call.node.findMeNode(), call.arguments, result, needValue, null, context, call.valueSpecialization, false, fresh, call);
 	}
 
 	// An `init` of a type stored inline, which has an `__init` that builds into storage the caller provides.
@@ -1741,7 +1971,7 @@ internal sealed class Lowering
 	// `context` is the concrete type a generic owner is used as; `values` are the callee's specialization arguments.
 	// `copyReceiver` gives an operator its own copy of a struct receiver: operators build their result in `me`.
 	// `fresh` says `result` holds nothing yet, so a callee with a hidden destination may build directly in it.
-	private IrValue? lowerInvokeIn(FuncDefine callee, Node? meNode, Node[]? argumentNodes, IrPlace? result, bool needValue, IrValue? basePart, TypeName? context, Generic[]? values, bool copyReceiver = false, bool fresh = false)
+	private IrValue? lowerInvokeIn(FuncDefine callee, Node? meNode, Node[]? argumentNodes, IrPlace? result, bool needValue, IrValue? basePart, TypeName? context, Generic[]? values, bool copyReceiver = false, bool fresh = false, Call? site = null)
 	{
 		var isInit = callee.keyToken.kind == Token.Kind.InitKeyword;
 		var isFini = callee.keyToken.kind == Token.Kind.FiniKeyword;
@@ -1854,7 +2084,7 @@ internal sealed class Lowering
 			{
 				var status = IrPlace.ofLocal(this.function.addTemporary(statusType));
 				this.statements.Add(IrStatement.call(symbol, lowered.ToArray(), status));
-				this.lowerFailCheck(IrValue.binary(IrBinaryOp.NotEqual, IrValue.read(status), IrValue.ofInteger(0, statusType), this.boolType()), callee);
+				this.lowerStatusCheck(IrValue.read(status), callee, site);
 			}
 			else
 			{
@@ -1877,22 +2107,30 @@ internal sealed class Lowering
 				case FailureForm.Direct:
 					var status = IrPlace.ofLocal(this.function.addTemporary(statusType));
 					this.statements.Add(IrStatement.call(symbol, arguments, status));
-					this.lowerFailCheck(IrValue.binary(IrBinaryOp.NotEqual, IrValue.read(status), IrValue.ofInteger(0, statusType), this.boolType()), callee);
+					this.lowerStatusCheck(IrValue.read(status), callee, site);
 					break;
 
 				case FailureForm.Result:
 					var pair = IrPlace.ofLocal(this.function.addTemporary(this.resultStructType(returnTypeName!)));
 					this.statements.Add(IrStatement.call(symbol, arguments, pair));
 					var pairStatus = IrValue.read(IrPlace.ofField(pair, resultStatus, statusType));
-					this.lowerFailCheck(IrValue.binary(IrBinaryOp.NotEqual, pairStatus, IrValue.ofInteger(0, statusType), this.boolType()), callee);
+					this.lowerStatusCheck(pairStatus, callee, site);
 					item = IrValue.read(IrPlace.ofField(pair, resultItem, returnType));
 					break;
 
 				default:
 					var pointer = IrPlace.ofLocal(this.function.addTemporary(returnType));
 					this.statements.Add(IrStatement.call(symbol, arguments, pointer));
-					var failure = this.failureValue(callee, returnTypeName!, returnType);
-					this.lowerFailCheck(IrValue.binary(IrBinaryOp.Equal, IrValue.read(pointer), failure, this.boolType()), callee);
+					if (EffectAnalysis.mayFail(callee))
+					{
+						var failure = this.failureValue(callee, returnTypeName!, returnType);
+						this.lowerFailCheck(IrValue.binary(IrBinaryOp.Equal, IrValue.read(pointer), failure, this.boolType()), callee);
+					}
+					if (EffectAnalysis.mayFault(callee))
+					{
+						var faultResult = this.faultValue(callee, returnTypeName!, returnType);
+						this.lowerFaultCheck(IrValue.binary(IrBinaryOp.Equal, IrValue.read(pointer), faultResult, this.boolType()), site);
+					}
 					item = IrValue.read(pointer);
 					if (isBorrow) item = IrValue.read(IrPlace.ofTarget(item));
 					break;

@@ -156,6 +156,16 @@ internal static class MutationAnalysis
 				walk(copy.node, facts);
 				break;
 
+			case FaultAction fault:
+				walk(fault.value, facts);
+				break;
+
+			case FaultHandler faultHandler:
+				walk(faultHandler.node, facts);
+				walk(faultHandler.handler, facts);
+				if (faultHandler.block != null) walkScope(faultHandler.block, facts);
+				break;
+
 			case FailHandler failHandler:
 				walk(failHandler.node, facts);
 				walk(failHandler.handler, facts);

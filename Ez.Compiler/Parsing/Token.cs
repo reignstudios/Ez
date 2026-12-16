@@ -39,6 +39,7 @@ public struct Token
 		ObjectKeyword,
 		MemoryKeyword,
 		EntityKeyword,
+		ErrorKeyword,
 		AspectKeyword,
 		PieceKeyword,
 		TupleKeyword,
@@ -82,6 +83,7 @@ public struct Token
 		YieldKeyword,
 		FatalKeyword,
 		FailKeyword,
+		FaultKeyword,
 
 		CopyKeyword,
 		TakeKeyword,
@@ -125,6 +127,7 @@ public struct Token
 		ArrayPtr,
 
 		FailHandlerOperator,
+		FaultHandlerOperator,
 
 		QuestionMark,
 		ExclamationMark,

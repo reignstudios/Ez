@@ -77,6 +77,16 @@ internal sealed class SpecializationBody(KeyDefine owner, UsedGenerics specializ
 				this.bindNode(copy.call ?? copy.node);
 				return;
 
+			case FaultAction fault:
+				this.bindNode(fault.value);
+				return;
+
+			case FaultHandler faultHandler:
+				this.bindNode(faultHandler.node);
+				this.bindNode(faultHandler.handler);
+				if (faultHandler.block != null) this.bind(faultHandler.block);
+				break;
+
 			case FailHandler failHandler:
 				this.bindNode(failHandler.node);
 				this.bindNode(failHandler.handler);

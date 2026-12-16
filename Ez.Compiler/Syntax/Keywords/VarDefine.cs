@@ -8,6 +8,7 @@ public class VarDefine : DataDefine
 	internal bool needsNilInit; // An assignment tests whether it replaces an owner, so the local must start as nil.
 	internal bool isCompilerGenerated;
 	internal bool isIteratorBinding;
+	internal bool isFaultBinding; // The error a typed `!!` clause caught; it owns the error for the clause's block.
 
 	public override int getPointerDepth(DefineContext context, int depth)
 	{

@@ -279,6 +279,13 @@ public struct Parser
 			this.token.index = prevToken.index;
 			return;
 		}
+		if (currentChar == Lexer.ExclamationMark && nextChar == Lexer.ExclamationMark)
+		{
+			this.token.kind = Token.Kind.FaultHandlerOperator;
+			this.readSingle();
+			this.token.index = prevToken.index;
+			return;
+		}
 		if (nextChar == Lexer.EqualOperator)
 		{
 			switch (currentChar)
@@ -437,6 +444,7 @@ public struct Parser
 		else if (this.token.isText(Lexer.objectKeyword)) this.token.kind = Token.Kind.ObjectKeyword;
 		else if (this.token.isText(Lexer.memoryKeyword)) this.token.kind = Token.Kind.MemoryKeyword;
 		else if (this.token.isText(Lexer.entityKeyword)) this.token.kind = Token.Kind.EntityKeyword;
+		else if (this.token.isText(Lexer.errorKeyword)) this.token.kind = Token.Kind.ErrorKeyword;
 		else if (this.token.isText(Lexer.aspectKeyword)) this.token.kind = Token.Kind.AspectKeyword;
 		else if (this.token.isText(Lexer.pieceKeyword)) this.token.kind = Token.Kind.PieceKeyword;
 		else if (this.token.isText(Lexer.tupleKeyword)) this.token.kind = Token.Kind.TupleKeyword;
@@ -467,6 +475,7 @@ public struct Parser
 		else if (this.token.isText(Lexer.yieldKeyword)) this.token.kind = Token.Kind.YieldKeyword;
 		else if (this.token.isText(Lexer.fatalKeyword)) this.token.kind = Token.Kind.FatalKeyword;
 		else if (this.token.isText(Lexer.failKeyword)) this.token.kind = Token.Kind.FailKeyword;
+		else if (this.token.isText(Lexer.faultKeyword)) this.token.kind = Token.Kind.FaultKeyword;
 
 		else if (this.token.isText(Lexer.copyKeyword)) this.token.kind = Token.Kind.CopyKeyword;
 		else if (this.token.isText(Lexer.takeKeyword)) this.token.kind = Token.Kind.TakeKeyword;
@@ -533,6 +542,7 @@ public struct Parser
 			case Token.Kind.ObjectKeyword:
 			case Token.Kind.MemoryKeyword:
 			case Token.Kind.EntityKeyword:
+			case Token.Kind.ErrorKeyword:
 			case Token.Kind.AspectKeyword:
 			case Token.Kind.PieceKeyword:
 			case Token.Kind.TupleKeyword:
@@ -563,6 +573,7 @@ public struct Parser
 			case Token.Kind.YieldKeyword: return this.parseReturnAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.FatalKeyword: return this.parseFatalAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.FailKeyword: return this.parseFailAction(ownModule, ownDefine, ownScope);
+			case Token.Kind.FaultKeyword: return this.parseFaultAction(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.CopyKeyword: return this.parseCopyAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.TakeKeyword: return this.parseTakeAction(ownModule, ownDefine, ownScope);
@@ -689,6 +700,7 @@ public struct Parser
 			case Token.Kind.OrKeyword:
 
 			case Token.Kind.FailHandlerOperator:
+			case Token.Kind.FaultHandlerOperator:
 
 			case Token.Kind.EqualOperator:
 
@@ -1744,6 +1756,42 @@ public struct Parser
 		return new FailAction(ownModule, ownDefine, ownScope, keyToken);
 	}
 
+	private FaultAction parseFaultAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var keyToken = this.token;
+		this.readNextToken();
+
+		var value = this.tryParseOptionalNode(ownModule, ownDefine, ownScope);
+		if (value == null) throw new Compiler.Error($"`fault` requires an error value: {keyToken.toError()}");
+		return new FaultAction(ownModule, ownDefine, ownScope, keyToken, value);
+	}
+
+	// The right side of `!!`: `name Type { ... }`, `{ ... }` or a path-ending statement.
+	private FaultHandler parseFaultHandler(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Token operToken, Node nodeA)
+	{
+		if (this.token.kind == Token.Kind.OpenBrace)
+			return new FaultHandler(ownModule, ownDefine, ownScope, operToken, nodeA, null, null, this.parseLocalScope(ownModule, ownDefine));
+
+		if (this.token.kind == Token.Kind.LowerCaseWord)
+		{
+			var nameToken = this.token;
+			this.readNextToken();
+			var typeNode = this.tryParseTypeNode();
+			if (typeNode == null || this.token.kind != Token.Kind.OpenBrace)
+				throw new Compiler.Error($"Expected `!! name ErrorType {{ ... }}`: {nameToken.toError()}");
+
+			var block = this.parseLocalScope(ownModule, ownDefine);
+			var binding = new VarDefine(ownModule, ownDefine, block, Token.VarKeyword, null, nameToken, typeNode, null, null) { isFaultBinding = true };
+			block.insertNode(binding);
+			return new FaultHandler(ownModule, ownDefine, ownScope, operToken, nodeA, binding, null, block);
+		}
+
+		var handler = this.parseNode(ownModule, ownDefine, ownScope, binaryPrecedence(operToken.kind) + 1);
+		if (!FailHandler.isExit(handler))
+			throw new Compiler.Error($"`!!` needs a typed clause, a block, or `return`, `break`, `fail`, `fault` or `fatal`: {operToken.toError()}");
+		return new FaultHandler(ownModule, ownDefine, ownScope, operToken, nodeA, null, handler, null);
+	}
+
 	// ---
 
 	private CopyAction parseCopyAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
@@ -1813,6 +1861,7 @@ public struct Parser
 			case Token.Kind.ModuloEqualOperator:
 				return 0;
 			case Token.Kind.FailHandlerOperator:
+			case Token.Kind.FaultHandlerOperator:
 				return 1; // Handlers.
 			case Token.Kind.OrKeyword:
 				return 2;
@@ -1851,6 +1900,9 @@ public struct Parser
 			var handler = this.parseNode(ownModule, ownDefine, ownScope, binaryPrecedence(operToken.kind) + 1);
 			return new FailHandler(ownModule, ownDefine, ownScope, operToken, nodeA, handler, null);
 		}
+
+		if (operToken.kind == Token.Kind.FaultHandlerOperator)
+			return this.parseFaultHandler(ownModule, ownDefine, ownScope, operToken, nodeA);
 
 		if (operToken.kind == Token.Kind.AsKeyword)
 			return new BinaryOperator(operToken, nodeA, this.tryParseTypeNode() ??

@@ -15,6 +15,7 @@ internal static class ReturnFlow
 			{
 				case FatalAction:
 				case FailAction:
+				case FaultAction:
 				case ReturnAction { isYield: false }:
 					next = Exit.None;
 					break;

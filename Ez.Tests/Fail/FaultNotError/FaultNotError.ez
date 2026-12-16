@@ -1,0 +1,15 @@
+object Plain
+{
+	var me.code Int
+	init(code Int) { me.code = code }
+}
+
+func check(value Int)
+{
+	if value < 0 { fault Plain(value) }
+}
+
+init()
+{
+	check(1) !! { C.Lib.exit(1) }
+}

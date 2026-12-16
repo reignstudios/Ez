@@ -61,6 +61,12 @@ entity Entity
 	var me.index UInt32
 }
 
+error Error
+{
+	var me.kind C.Void* # NOTE: Must be first; points at the per-type `EzErrorKind` descriptor.
+	var me.next C.Void*
+}
+
 #struct Weak<T Object|Entity>
 #{
 #	ref me.ptr T? @unsafe

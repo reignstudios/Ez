@@ -175,6 +175,8 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		else if (node is FatalAction fatalAction) this.writeFatalAction(writer, fatalAction, tabCount);
 		else if (node is FailAction failAction) this.writeFailAction(writer, failAction, tabCount);
 		else if (node is FailHandler failHandler) this.writeFailHandler(writer, failHandler, tabCount);
+		else if (node is FaultAction faultAction) this.writeFaultAction(writer, faultAction, tabCount);
+		else if (node is FaultHandler faultHandler) this.writeFaultHandler(writer, faultHandler, tabCount);
 
 		else if (node is CopyAction copyAction) this.writeCopyAction(writer, copyAction, context);
 		else if (node is TakeAction takeAction) this.writeTakeAction(writer, takeAction, context);
@@ -257,6 +259,8 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 	public abstract void writeFatalAction(StreamWriter writer, FatalAction fatalAction, int tabCount);
 	public abstract void writeFailAction(StreamWriter writer, FailAction failAction, int tabCount);
 	public abstract void writeFailHandler(StreamWriter writer, FailHandler failHandler, int tabCount);
+	public abstract void writeFaultAction(StreamWriter writer, FaultAction faultAction, int tabCount);
+	public abstract void writeFaultHandler(StreamWriter writer, FaultHandler faultHandler, int tabCount);
 
 	public abstract void writeCopyAction(StreamWriter writer, CopyAction copyAction, DefineContext context);
 	public abstract void writeTakeAction(StreamWriter writer, TakeAction takeAction, DefineContext context);

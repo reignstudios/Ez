@@ -1,0 +1,17 @@
+error ParseError
+{
+	var me.code Int
+	init(code Int) { me.code = code }
+}
+
+object Holder
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { fault ParseError(me.id) }
+}
+
+init()
+{
+	var holder = Holder(1)
+}

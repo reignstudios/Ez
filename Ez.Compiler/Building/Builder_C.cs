@@ -114,8 +114,18 @@ public partial class Builder_C : Builder
 					
 					// Write main call.
 					writeTabs(writer, 1);
-					this.writeFuncName(writer, Compiler.findMainFunc());
-					writer.WriteLine("();");
+					var mainFunc = Compiler.findMainFunc();
+					if (EffectAnalysis.mayFault(mainFunc))
+					{
+						writer.Write("if (");
+						this.writeFuncName(writer, mainFunc);
+						writer.WriteLine("()) return Ez__fault_report();");
+					}
+					else
+					{
+						this.writeFuncName(writer, mainFunc);
+						writer.WriteLine("();");
+					}
 
 					writeTabs(writer, 1);
 					writer.WriteLine("return 0;");

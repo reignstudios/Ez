@@ -7,6 +7,11 @@ public class Call : Bracket
 	internal TypeDefine? baseInitOwner;
 	internal bool isImplicitInitializer;
 
+	// Set when a fault from this call leaves the function directly: the cleanup that runs first.
+	internal bool propagatesFault;
+	internal VarDefine[]? faultFrees;
+	internal readonly System.Collections.Generic.List<(int, FreeScope)> faultExits = new();
+
 	private bool hasGenericContext;
 	private TypeName? genericContextTypeName;
 	private TypeName? genericReturnTypeName;

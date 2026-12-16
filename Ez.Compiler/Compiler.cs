@@ -87,6 +87,7 @@ public class Compiler
 	internal static TypeDefine? ezType_Memory;
 	internal static TypeDefine? ezType_Object;
 	internal static TypeDefine? ezType_Entity;
+	internal static TypeDefine? ezType_Error;
 
 	internal static VarDefine? ezVar_freeDepth;
 	private static readonly Token ezToken_freeDepth = Token.Name("_free_depth");
@@ -367,6 +368,7 @@ public class Compiler
 		ezType_Memory = ezModule.findTypeDefine("Memory");
 		ezType_Object = ezModule.findTypeDefine("Object");
 		ezType_Entity = ezModule.findTypeDefine("Entity");
+		ezType_Error = ezModule.findTypeDefine("Error");
 
 		// C types.
 		cType_Void = cModule.findTypeDefine("Void");

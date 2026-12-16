@@ -142,6 +142,7 @@ public class FuncDefine : KeyDefine
 					break;
 
 				case Token.Kind.ObjectKeyword:
+				case Token.Kind.ErrorKeyword:
 				case Token.Kind.MemoryKeyword:
 					//this.injectUnsetMemberDefaults(codeDef);
 					this.injectMeHeapVariable(codeDef);

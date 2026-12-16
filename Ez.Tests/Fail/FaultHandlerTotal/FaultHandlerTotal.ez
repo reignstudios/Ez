@@ -1,0 +1,10 @@
+func total(value Int) Int
+{
+	return value + 1
+}
+
+init()
+{
+	var result = total(1) !! { return }
+	if result != 2 { C.Lib.exit(1) }
+}

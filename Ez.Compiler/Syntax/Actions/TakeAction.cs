@@ -530,6 +530,7 @@ public class TakeAction : KeyAction
 			!local.isLocal() ||
 			local.isCompilerGenerated ||
 			local.isIteratorBinding ||
+			local.isFaultBinding ||
 			local.meToken != null ||
 			local.assignment != null)
 			return false;
@@ -756,6 +757,22 @@ public class TakeAction : KeyAction
 		{
 			failAction.freeScopeExits.Clear();
 			failAction.scopeExitFrees = frame.collect(invalidated, true, false, failAction.freeScopeExits);
+			return true;
+		}
+
+		if (node is FaultAction faultAction)
+		{
+			// The pending list takes the error, so a named source must be able to give it up.
+			analyzeExpr(faultAction.value, invalidated);
+			if (unwrapParentheses(faultAction.value) is Name source && source is not TypeName)
+			{
+				if (!isTakeTrackedBinding(source.define, out var raised))
+					throw new Compiler.Error($"`fault` takes ownership of the error; `{source.token.toText()}` cannot give it up: {faultAction.keyToken.toError()}");
+				invalidated.Add(raised);
+			}
+
+			faultAction.freeScopeExits.Clear();
+			faultAction.scopeExitFrees = frame.collect(invalidated, true, false, faultAction.freeScopeExits);
 			return true;
 		}
 
@@ -1167,6 +1184,19 @@ public class TakeAction : KeyAction
 		}
 	}
 
+	private static int faultCatchAllDepth; // Enclosing `!!` chains that catch every fault.
+
+	// A fault from `call` that no catch-all covers may leave the function: record the cleanup that runs first.
+	private static void recordFaultExit(Call call, OwnershipState state)
+	{
+		call.propagatesFault = false;
+		if (faultCatchAllDepth != 0 || activeFrame == null || !EffectAnalysis.mayFault(call.funcDefine)) return;
+
+		call.propagatesFault = true;
+		call.faultExits.Clear();
+		call.faultFrees = activeFrame.collect(new OwnershipState(state), true, false, call.faultExits);
+	}
+
 	private static void analyzeExpr(Node expr, OwnershipState invalidated)
 	{
 		switch (expr)
@@ -1256,6 +1286,48 @@ public class TakeAction : KeyAction
 				{
 					analyzeExpr(failHandler.handler!, failed);
 					invalidated.merge(failed);
+				}
+				break;
+			}
+
+			case FaultHandler faultHandler:
+			{
+				// A chain of `!!` clauses handles one left side.
+				var clauses = new List<FaultHandler>();
+				Node guarded = faultHandler;
+				while (guarded is FaultHandler clause)
+				{
+					clauses.Insert(0, clause);
+					guarded = clause.node;
+				}
+
+				var catchesAll = faultHandler.isCatchAll();
+				if (catchesAll) ++faultCatchAllDepth;
+				try { analyzeExpr(guarded, invalidated); }
+				finally { if (catchesAll) --faultCatchAllDepth; }
+
+				var entry = new OwnershipState(invalidated);
+
+				// Without a catch-all, an unmatched fault leaves the function from here.
+				faultHandler.propagates = false;
+				if (!catchesAll && faultCatchAllDepth == 0 && activeFrame != null)
+				{
+					faultHandler.propagates = true;
+					faultHandler.freeScopeExits.Clear();
+					faultHandler.scopeExitFrees = activeFrame.collect(new OwnershipState(entry), true, false, faultHandler.freeScopeExits);
+				}
+
+				foreach (var clause in clauses)
+				{
+					var faulted = new OwnershipState(entry);
+					if (clause.block != null)
+					{
+						if (analyzeScope(clause.block, faulted, activeBreakStates, new ExitFrame(activeFrame, false))) invalidated.merge(faulted);
+					}
+					else
+					{
+						analyzeExit(clause.handler!, faulted, activeBreakStates, activeFrame!);
+					}
 				}
 				break;
 			}
@@ -1378,6 +1450,7 @@ public class TakeAction : KeyAction
 					}
 				}
 				analyzeCallEffect(call.funcDefine, invalidated, call);
+				recordFaultExit(call, invalidated);
 				break;
 
 			case Bracket bracket:

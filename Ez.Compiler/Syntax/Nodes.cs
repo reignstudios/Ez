@@ -137,6 +137,7 @@ public abstract class Node
 		if (this is CopyAction copyAction) { return copyAction.node.findScope(); }
 		if (this is TakeAction takeAction) { return takeAction.node.findScope(); }
 		if (this is FailHandler failHandler) { return failHandler.node.findScope(); }
+		if (this is FaultHandler faultHandler) { return faultHandler.node.findScope(); }
 
 		throw new Compiler.Error("Failed to find node scope.");
 	}
