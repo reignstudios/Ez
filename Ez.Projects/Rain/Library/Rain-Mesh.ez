@@ -6,8 +6,11 @@ object MeshShader
 	init(device SDL.GPUDevice*, basePath C.Char*, vertName C.Char*, fragName C.Char*, vertexStorageCount UInt32, fragmentSamplers UInt32)
 	{
 		var shaderInfo = ShaderInfo(fragmentSamplers, 1, 0, 0)
-		me.vertexShader = Shader(device, basePath, vertName, SDL.GPUShaderStage.vertex, ShaderInfo(0, 1, vertexStorageCount, 0))
-		me.fragmentShader = Shader(device, basePath, fragName, SDL.GPUShaderStage.fragment, shaderInfo)
+		me.vertexShader = Shader(device, basePath, vertName, SDL.GPUShaderStage.vertex, ShaderInfo(0, 1, vertexStorageCount, 0)) !? fail
+		me.fragmentShader = Shader(device, basePath, fragName, SDL.GPUShaderStage.fragment, shaderInfo) !? {
+			me.vertexShader.release(device)
+			fail
+		}
 	}
 	
 	func me.release(device SDL.GPUDevice*)
@@ -37,17 +40,20 @@ object MeshResource3D
 	init(context Context, vertices C.Void*, vertexSize UInt32, indices UInt16[], indexCount UInt32)
 	{
 		me.context = context
+		me.vertexBuffer = nil
+		me.indexBuffer = nil
+		me.indexCount = 0
 		
 		var device = context.device
 		var indexSize = indexCount * C.sizeof(UInt16) as UInt32
 		var transferInfo = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, vertexSize + indexSize)
 		var transfer = SDL.createGPUTransferBuffer(device, transferInfo)
-		if transfer == nil { return }
+		if transfer == nil { fail }
 		
 		var data Byte* = SDL.mapGPUTransferBuffer(device, transfer, false)
 		if data == nil {
 			SDL.releaseGPUTransferBuffer(device, transfer)
-			return
+			fail
 		}
 		
 		C.String.memcpy(data, vertices, vertexSize)
@@ -60,6 +66,7 @@ object MeshResource3D
 		me.vertexBuffer = SDL.createGPUBuffer(device, vertexInfo)
 		me.indexBuffer = SDL.createGPUBuffer(device, indexInfo)
 		
+		var uploaded = false
 		if me.vertexBuffer != nil and me.indexBuffer != nil {
 			var command = SDL.acquireGPUCommandBuffer(device)
 			if command != nil {
@@ -74,13 +81,17 @@ object MeshResource3D
 				SDL.uploadToGPUBuffer(pass, indexLocation, indexRegion, false)
 				SDL.endGPUCopyPass(pass)
 				
-				if SDL.submitGPUCommandBuffer(command) {
-					me.indexCount = indexCount
-				}
+				uploaded = SDL.submitGPUCommandBuffer(command)
 			}
 		}
 		
 		SDL.releaseGPUTransferBuffer(device, transfer)
+		
+		if !uploaded {
+			me.release()
+			fail
+		}
+		me.indexCount = indexCount
 	}
 	
 	init(context Context, preset MeshPreset3D)
@@ -94,14 +105,27 @@ object MeshResource3D
 		me.vertexBuffer = SDL.createGPUBuffer(device, vertexBufferInfo)
 		me.indexBuffer = SDL.createGPUBuffer(device, indexBufferInfo)
 		me.indexCount = preset.indexCount
+		if me.vertexBuffer == nil or me.indexBuffer == nil {
+			me.release()
+			fail
+		}
 	
 		# Transfer mesh preset to GPU buffer.
 		var transferBufferInfo = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, preset.totalBufferSize)
 		var transferBuffer = SDL.createGPUTransferBuffer(device, transferBufferInfo)
+		if transferBuffer == nil {
+			me.release()
+			fail
+		}
 		preset.writeToBuffer(device, transferBuffer)
 		
 		# Upload the transfer data to the vertex buffer.
 		var uploadCmdBuf SDL.GPUCommandBuffer* = SDL.acquireGPUCommandBuffer(device)
+		if uploadCmdBuf == nil {
+			SDL.releaseGPUTransferBuffer(device, transferBuffer)
+			me.release()
+			fail
+		}
 		var copyPass SDL.GPUCopyPass* = SDL.beginGPUCopyPass(uploadCmdBuf)
 		
 		var vertTranLoc = SDL.GPUTransferBufferLocation(transferBuffer, 0)
@@ -113,8 +137,13 @@ object MeshResource3D
 		
 		# Submit and cleanup.
 		SDL.endGPUCopyPass(copyPass)
-		SDL.submitGPUCommandBuffer(uploadCmdBuf)
+		var uploaded = SDL.submitGPUCommandBuffer(uploadCmdBuf)
 		SDL.releaseGPUTransferBuffer(device, transferBuffer)
+		
+		if !uploaded {
+			me.release()
+			fail
+		}
 	}
 	
 	func me.release()

@@ -23,22 +23,22 @@ init()
 
 func setup() Bool
 {
-	context = Context("Rain - Hello")
-	if context.setup(800, 600, 0) != true {
+	context = Context("Rain - Hello", 800, 600, 0) !? {
 		SDL.log("Context setup failed")
 		return false
 	}
 	
-	pipe = RenderPipe(context, true, "Build/Shaders", "Unlit_VertColor.vert", "Unlit_VertColor.frag", false, 0, 0)
-	if pipe == nil {
+	pipe = RenderPipe(context, true, "Build/Shaders", "Unlit_VertColor.vert", "Unlit_VertColor.frag", false, 0, 0) !? {
 		SDL.log("RenderPipe setup failed")
+		context.cleanup()
 		return false
 	}
 	
 	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
-	triMesh = MeshResource3D(context, triPreset)
-	if triMesh == nil {
+	triMesh = MeshResource3D(context, triPreset) !? {
 		SDL.log("Mesh setup failed")
+		pipe.cleanup()
+		context.cleanup()
 		return false
 	}
 	

@@ -116,22 +116,22 @@ func getTime() Num
 
 func setup() Bool
 {
-	context = Context("Rain - Physics")
-	if context.setup(1920, 1080, 0) != true {
+	context = Context("Rain - Physics", 1920, 1080, 0) !? {
 		SDL.log("Context setup failed")
 		return false
 	}
 	
-	pipe = RenderPipe(context, true, "Build/Shaders", "Unlit_VertColor.vert", "Unlit_VertColor.frag", false, 0, 0)
-	if pipe == nil {
+	pipe = RenderPipe(context, true, "Build/Shaders", "Unlit_VertColor.vert", "Unlit_VertColor.frag", false, 0, 0) !? {
 		SDL.log("RenderPipe setup failed")
+		context.cleanup()
 		return false
 	}
 	
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
-	cubeMesh = MeshResource3D(context, cubePreset)
-	if cubeMesh == nil {
+	cubeMesh = MeshResource3D(context, cubePreset) !? {
 		SDL.log("Mesh setup failed")
+		pipe.cleanup()
+		context.cleanup()
 		return false
 	}
 	

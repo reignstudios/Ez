@@ -4,38 +4,39 @@ object Context
 	var me.window SDL.Window*
 	var me.device SDL.GPUDevice*
 	
-	init(name C.Char*)
+	init(name C.Char*, w Int, h Int, flags SDL.WindowFlags)
 	{
 		me.name = name
 		me.window = nil
 		me.device = nil
-	}
-	
-	func me.setup(w Int, h Int, flags SDL.WindowFlags) Bool
-	{
+		
 		if SDL.initialize(SDL.init_video) == false {
 			SDL.log("Failed to initialize SDL: %s", SDL.getError())
-			return false
+			fail
 		}
 		
 		me.window = SDL.createWindow(me.name, w, h, flags)
 		if me.window == nil {
 			SDL.log("CreateWindow failed: %s", SDL.getError())
-			return false
+			SDL.quit()
+			fail
 		}
 		
 		me.device = SDL.createGPUDevice(SDL.gpu_shaderformat_spirv, true, nil)
 		if me.device == nil {
 			SDL.log("GPUCreateDevice failed: %s", SDL.getError())
-			return false
+			SDL.destroyWindow(me.window)
+			SDL.quit()
+			fail
 		}
 		
 		if SDL.claimWindowForGPUDevice(me.device, me.window) != true {
 			SDL.log("GPUClaimWindow failed: %s", SDL.getError())
-			return false
+			SDL.destroyGPUDevice(me.device)
+			SDL.destroyWindow(me.window)
+			SDL.quit()
+			fail
 		}
-		
-		return true
 	}
 	
 	func me.cleanup()

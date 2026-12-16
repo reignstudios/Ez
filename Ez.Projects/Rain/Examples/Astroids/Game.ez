@@ -3,20 +3,17 @@ use Ez.Math
 
 init()
 {
-	var context = Context("Astroids - Flight Preview")
-	if context.setup(1920, 1080, 0) != true {
-		C.Lib.exit(1)
-	}
+	var context = Context("Astroids - Flight Preview", 1920, 1080, 0) !?
+		fatal "Context setup failed"
 	
-	var mesh = loadMesh(context, "Media/Models/PlayerShip_001.glb")
-	if mesh == nil {
+	var mesh = loadMesh(context, "Media/Models/PlayerShip_001.glb") !? {
 		context.cleanup()
-		C.Lib.exit(2)
+		fatal "Could not load the ship mesh"
 	}
 	
 	var albedoImg = Texture.loadImage("Media/Textures/rock_boulder_dry_diff_4k.jpg")
 	var albedoMap = Texture.uploadDecoded(context.device, albedoImg)
-	if albedoMap == nil {
+	if !albedoMap {
 		SDL.log("Could not load rock albedo: %s", SDL.getError())
 		
 		mesh.release()
@@ -25,29 +22,36 @@ init()
 		C.Lib.exit(2)
 	}
 	
-	var rock = loadMesh(context, "Media/Models/Astroid_001.gltf")
-	if rock == nil {
+	var rock = loadMesh(context, "Media/Models/Astroid_001.gltf") !? {
 		SDL.releaseGPUTexture(context.device, albedoMap)
 		
-		if rock != nil { rock.release() }
 		mesh.release()
 		context.cleanup()
 		
-		C.Lib.exit(2)
+		fatal "Could not load the rock mesh"
 	}
 	
-	var pipe = RenderPipe(context, true, "Build/Shaders", "ShipPositionColorTransform.vert", "ShipSolidColor.frag", true, 1, 2)
+	var pipe = RenderPipe(context, true, "Build/Shaders", "ShipPositionColorTransform.vert", "ShipSolidColor.frag", true, 1, 2) !? {
+		SDL.releaseGPUTexture(context.device, albedoMap)
+		
+		rock.release()
+		mesh.release()
+		context.cleanup()
+		
+		fatal "RenderPipe setup failed"
+	}
+	
 	var normalImg = Texture.loadImage("Media/Textures/rock_boulder_dry_nor_gl_1k.png")
 	var normalMap = Texture.uploadDecoded(context.device, normalImg)
-	if normalMap == nil { SDL.log("Could not load rock normal map: %s", SDL.getError()) }
+	if !normalMap { SDL.log("Could not load rock normal map: %s", SDL.getError()) }
 	
 	var sampler = Texture.createSampler(context.device)
-	if pipe.graphicsPipeline != nil and sampler != nil and normalMap != nil {
+	if sampler and normalMap {
 		preview(context, pipe, mesh, rock, albedoMap, normalMap, sampler)
 	}
 	
-	if sampler != nil { SDL.releaseGPUSampler(context.device, sampler) }
-	if normalMap != nil { SDL.releaseGPUTexture(context.device, normalMap) }
+	if sampler { SDL.releaseGPUSampler(context.device, sampler) }
+	if normalMap { SDL.releaseGPUTexture(context.device, normalMap) }
 	
 	SDL.releaseGPUTexture(context.device, albedoMap)
 	
@@ -56,7 +60,7 @@ init()
 	mesh.release()
 	context.cleanup()
 	
-	if pipe.graphicsPipeline == nil or sampler == nil or normalMap == nil {
+	if !sampler or !normalMap {
 		C.Lib.exit(3)
 	}
 }
@@ -65,9 +69,9 @@ func loadMesh(context Context, path C.Char*) out MeshResource3D
 {
 	var flags = Assimp.triangulate + Assimp.generateNormals + Assimp.calculateTangentSpace
 	var scene = Assimp.importFile(path, flags)
-	if scene == nil {
+	if !scene {
 		C.IO.puts(Assimp.getErrorString())
-		return nil
+		fail
 	}
 	
 	out resource MeshResource3D? = nil
@@ -78,9 +82,10 @@ func loadMesh(context Context, path C.Char*) out MeshResource3D
 	
 	Assimp.releaseImport(scene)
 	
-	if resource == nil {
+	if resource == nil { # <---------------------------- BUG: This currently REQUIRES an `==`/`!=` check.
 		IO.print("Could not upload mesh:")
 		C.IO.puts(path)
+		fail
 	}
 	
 	return resource
@@ -92,8 +97,10 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 	def maxFaceCount = 1000000
 	
 	if mesh.normals == nil
-	or mesh.faceCount == 0 or mesh.faceCount > maxFaceCount
-	or mesh.vertexCount == 0 or mesh.vertexCount > maxVertexCount {
+	or mesh.faceCount == 0
+	or mesh.faceCount > maxFaceCount
+	or mesh.vertexCount == 0
+	or mesh.vertexCount > maxVertexCount {
 		return nil
 	}
 	
@@ -112,8 +119,7 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 	var indices UInt16[] = SDL.malloc(mesh.faceCount * 3 * C.sizeof(UInt16))
 	out resource MeshResource3D? = nil
 	
-	if vertices != nil
-	and indices != nil
+	if vertices and indices
 	{
 		var textureCoords Assimp.Vector3D* = mesh.textureCoords[0]
 		
@@ -126,13 +132,12 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 			vertices[i].tangent = Vec4D(0, 0, 0, 1)
 			vertices[i].uv = Vec2D(0, 0)
 			
-			if textureCoords != nil {
+			if textureCoords {
 				var uv Assimp.Vector3D* = textureCoords[i]
 				vertices[i].uv = Vec2D(uv.x, uv.y)
 			}
 			
-			if mesh.tangents != nil
-			and mesh.bitangents != nil
+			if mesh.tangents and mesh.bitangents
 			{
 				var tangent Assimp.Vector3D* = mesh.tangents[i]
 				var bitangent Assimp.Vector3D* = mesh.bitangents[i]
@@ -156,18 +161,11 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 			indices[i * 3 + 2] = face.indices[2] as UInt16
 		}
 		
-		resource = MeshResource3D(context, vertices, mesh.vertexCount * C.sizeof(StandardVertex3D) as UInt32, indices, mesh.faceCount * 3)
+		resource = MeshResource3D(context, vertices, mesh.vertexCount * C.sizeof(StandardVertex3D) as UInt32, indices, mesh.faceCount * 3) !? nil
 	}
 	
 	SDL.free(vertices)
 	SDL.free(indices)
-	
-	if resource != nil
-	and resource.indexCount == 0 {
-		resource.release()
-		free resource
-		return nil
-	}
 	
 	return resource
 }
@@ -190,21 +188,21 @@ func preview(
 	var pipeline SDL.GPUComputePipeline* = nil
 	if computeRockField {
 		pipeline = DustField.loadCompute(device, "Build/Shaders/SPIRV/RockField.comp.spv", 1)
-		if pipeline == nil { return }
-		usage = usage + SDL.gpu_bufferusage_compute_storage_write
+		if !pipeline { return }
+		usage += SDL.gpu_bufferusage_compute_storage_write
 	}
 	
 	var bufferInfo = SDL.GPUBufferCreateInfo(usage, bytes)
 	var buffer = SDL.createGPUBuffer(device, bufferInfo)
-	if buffer == nil {
-		if pipeline != nil { SDL.releaseGPUComputePipeline(device, pipeline) }
+	if !buffer {
+		if pipeline { SDL.releaseGPUComputePipeline(device, pipeline) }
 		return
 	}
 	
 	var transferInfo = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, bytes)
 	var transfer = SDL.createGPUTransferBuffer(device, transferInfo)
-	if transfer == nil {
-		if pipeline != nil { SDL.releaseGPUComputePipeline(device, pipeline) }
+	if !transfer {
+		if pipeline { SDL.releaseGPUComputePipeline(device, pipeline) }
 		SDL.releaseGPUBuffer(device, buffer)
 		return
 	}
@@ -213,13 +211,13 @@ func preview(
 	var smoke = SmokeTrail.Trail(context, "Build/Shaders/SPIRV/SmokeTrail.comp.spv", SmokeTrail.smokeCount)
 	var lasers = SmokeTrail.Trail(context, "Build/Shaders/SPIRV/Laser.comp.spv", Laser.capacity)
 	var debris = SmokeTrail.Trail(context, "Build/Shaders/SPIRV/RockDust.comp.spv", RockDust.capacity)
-	var projectile = loadMesh(context, "Media/Models/Projectile_Laser_001.glb")
+	var projectile MeshResource3D? = loadMesh(context, "Media/Models/Projectile_Laser_001.glb") !? nil
 	
 	if dust.ready()
 	and smoke.ready()
 	and lasers.ready()
 	and debris.ready()
-	and projectile != nil {
+	and projectile {
 		flightLoop(
 			context, pipe, mesh, rock, buffer,
 			transfer, bytes, pipeline, dust, smoke, lasers,
@@ -227,13 +225,13 @@ func preview(
 		)
 	}
 	
-	if projectile != nil { projectile.release() }
+	if projectile != nil { projectile.release() } # <---------------------------- BUG: This currently REQUIRES an `==`/`!=` check.
 	debris.cleanup()
 	lasers.cleanup()
 	smoke.cleanup()
 	dust.cleanup()
 	
-	if pipeline != nil { SDL.releaseGPUComputePipeline(device, pipeline) }
+	if pipeline { SDL.releaseGPUComputePipeline(device, pipeline) }
 	SDL.releaseGPUTransferBuffer(device, transfer)
 	SDL.releaseGPUBuffer(device, buffer)
 }
@@ -273,11 +271,10 @@ func flightLoop(
 	
 	var shots Laser.Shot[] = SDL.calloc(Laser.capacity, C.sizeof(Laser.Shot))
 	var rocks RockMotion[] = SDL.malloc(rockCount * C.sizeof(RockMotion))
-	if rocks == nil
-	or shots == nil {
+	if !rocks or !shots {
 		SDL.free(rocks)
 		SDL.free(shots)
-		if gamepad != nil { SDL.closeGamepad(gamepad) }
+		if gamepad { SDL.closeGamepad(gamepad) }
 		return
 	}
 	
@@ -312,7 +309,7 @@ func flightLoop(
 			}
 		}
 		
-		if isRunning != true {
+		if !isRunning {
 			break # Quit game.
 		}
 		
@@ -335,25 +332,27 @@ func flightLoop(
 		var view = Mat4x4.lookAt(flight.camera, look, Norm3D(flight.basis.y))
 		
 		var instances RockInstance[] = SDL.mapGPUTransferBuffer(context.device, transfer, true)
-		if instances == nil {
+		if !instances {
 			SDL.free(rocks)
 			SDL.free(shots)
-			if gamepad != nil { SDL.closeGamepad(gamepad) }
+			if gamepad{ SDL.closeGamepad(gamepad) }
 			return
 		}
 		
 		var step = RenderStep(context)
-		if step.commandBuffer == nil {
+		if !step.commandBuffer {
 			SDL.unmapGPUTransferBuffer(context.device, transfer)
 			SDL.free(rocks)
 			SDL.free(shots)
-			if gamepad != nil { SDL.closeGamepad(gamepad) }
+			if gamepad { SDL.closeGamepad(gamepad) }
 			return
 		}
 		
 		var depthReady = true
-		if step.swapchainTexture != nil
-		and (step.width != depthWidth or step.height != depthHeight) {
+		if step.swapchainTexture and (
+			step.width != depthWidth or
+			step.height != depthHeight
+		) {
 			depthReady = pipe.resizeDepth()
 			if depthReady {
 				depthWidth = step.width
@@ -361,7 +360,7 @@ func flightLoop(
 			}
 		}
 		
-		if step.swapchainTexture == nil or !depthReady {
+		if !step.swapchainTexture or !depthReady {
 			SDL.unmapGPUTransferBuffer(context.device, transfer)
 		} else {
 			var burst = Vec3D.zero
@@ -406,7 +405,7 @@ func flightLoop(
 			SDL.uploadToGPUBuffer(copyPass, source, destination, true)
 			SDL.endGPUCopyPass(copyPass)
 			
-			if pipeline != nil { dispatchRocks(step.commandBuffer, pipeline, buffer) }
+			if pipeline { dispatchRocks(step.commandBuffer, pipeline, buffer) }
 			
 			var forward = Vec3D(-view.x.z, -view.y.z, -view.z.z)
 			dust.update(step.commandBuffer, flight.camera, forward, dt)
@@ -470,7 +469,7 @@ func flightLoop(
 	# Cleanup.
 	SDL.free(rocks)
 	SDL.free(shots)
-	if gamepad != nil {
+	if gamepad {
 		SDL.closeGamepad(gamepad)
 	}
 }

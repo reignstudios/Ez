@@ -16,15 +16,14 @@ func getTime() Time
 
 func setup(width Int, height Int) Bool
 {
-	context = Context("SDL3 - Game")
-	if context.setup(width, height, SDL.window_resizable) != true {
+	context = Context("SDL3 - Game", width, height, SDL.window_resizable) !? {
 		SDL.log("Context setup failed")
 		return false
 	}
 	
-	solidPipe = RenderPipe(context, true, "Build/Shaders", "Unlit_VertColor.vert", "Unlit_VertColor.frag", false, 0, 0)
-	if solidPipe == nil {
+	solidPipe = RenderPipe(context, true, "Build/Shaders", "Unlit_VertColor.vert", "Unlit_VertColor.frag", false, 0, 0) !? {
 		SDL.log("RenderPipe setup failed")
+		context.cleanup()
 		return false
 	}
 	

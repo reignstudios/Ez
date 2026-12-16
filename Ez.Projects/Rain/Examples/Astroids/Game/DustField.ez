@@ -132,26 +132,25 @@ object Dust
 
 func createGraphics(context Context) SDL.GPUGraphicsPipeline*
 {
-	var shaders = MeshShader(context.device, "Build/Shaders", "Dust.vert", "Dust.frag", 1, 0)
-	var pipeline SDL.GPUGraphicsPipeline* = nil
-	
-	if shaders.vertexShader.gpuShader != nil
-	and shaders.fragmentShader.gpuShader != nil {
-		var target = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(context.device, context.window))
-		target.blend_state.src_color_blendfactor = SDL.GPUBlendFactor.src_alpha
-		target.blend_state.dst_color_blendfactor = SDL.GPUBlendFactor.one_minus_src_alpha
-		target.blend_state.color_blend_op = SDL.GPUBlendOp.add
-		target.blend_state.src_alpha_blendfactor = SDL.GPUBlendFactor.one
-		target.blend_state.dst_alpha_blendfactor = SDL.GPUBlendFactor.one_minus_src_alpha
-		target.blend_state.alpha_blend_op = SDL.GPUBlendOp.add
-		target.blend_state.enable_blend = true
-		
-		var targets = SDL.GPUGraphicsPipelineTargetInfo(1, target, SDL.GPUTextureFormat.d16_unorm, true)
-		var raster = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.none)
-		var depth = SDL.GPUDepthStencilState(SDL.GPUCompareOp.less, true, false, false)
-		var info = SDL.GPUGraphicsPipelineCreateInfo(shaders.vertexShader.gpuShader, shaders.fragmentShader.gpuShader, raster, depth, targets)
-		pipeline = SDL.createGPUGraphicsPipeline(context.device, info)
+	var shaders = MeshShader(context.device, "Build/Shaders", "Dust.vert", "Dust.frag", 1, 0) !? {
+		SDL.log("Could not load dust shaders")
+		return nil
 	}
+	
+	var target = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(context.device, context.window))
+	target.blend_state.src_color_blendfactor = SDL.GPUBlendFactor.src_alpha
+	target.blend_state.dst_color_blendfactor = SDL.GPUBlendFactor.one_minus_src_alpha
+	target.blend_state.color_blend_op = SDL.GPUBlendOp.add
+	target.blend_state.src_alpha_blendfactor = SDL.GPUBlendFactor.one
+	target.blend_state.dst_alpha_blendfactor = SDL.GPUBlendFactor.one_minus_src_alpha
+	target.blend_state.alpha_blend_op = SDL.GPUBlendOp.add
+	target.blend_state.enable_blend = true
+	
+	var targets = SDL.GPUGraphicsPipelineTargetInfo(1, target, SDL.GPUTextureFormat.d16_unorm, true)
+	var raster = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.none)
+	var depth = SDL.GPUDepthStencilState(SDL.GPUCompareOp.less, true, false, false)
+	var info = SDL.GPUGraphicsPipelineCreateInfo(shaders.vertexShader.gpuShader, shaders.fragmentShader.gpuShader, raster, depth, targets)
+	var pipeline = SDL.createGPUGraphicsPipeline(context.device, info)
 	
 	shaders.release(context.device)
 	
