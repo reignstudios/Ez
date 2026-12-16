@@ -1,0 +1,56 @@
+var dropped Int = 0
+
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + 1 }
+}
+
+func make(id Int) out Tracked
+{
+	return Tracked(id)
+}
+
+# A local known to be nil holds nothing to take or free before it is replaced.
+func load(count Int) out Tracked
+{
+	out resource Tracked? = nil
+	if count > 0
+	{
+		resource = make(count)
+	}
+	return resource
+}
+
+# The same after an explicit reset.
+func reload(count Int) out Tracked
+{
+	out resource Tracked? = make(1)
+	free resource
+	resource = nil
+	if count > 0
+	{
+		resource = make(count)
+	}
+	return resource
+}
+
+init()
+{
+	out a = load(3)
+	if a == nil { C.Lib.exit(2) }
+	if a.id != 3 { C.Lib.exit(3) }
+	free a
+
+	out b Tracked? = load(0)
+	if b != nil { C.Lib.exit(4) }
+	free b
+
+	out c = reload(5)
+	if c == nil { C.Lib.exit(5) }
+	if c.id != 5 { C.Lib.exit(6) }
+	free c
+
+	if dropped != 3 { C.Lib.exit(7) }
+}

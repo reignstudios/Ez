@@ -909,6 +909,10 @@ public class TakeAction : KeyAction
 				
 				invalidated.Remove(varDefine);
 				invalidated.declare(varDefine);
+				if (varDefine.assignment != null && isNilLiteral(varDefine.assignment.node) && isTakeTrackedBinding(varDefine, out var nilDeclared))
+				{
+					invalidated.markNil(nilDeclared);
+				}
 				foreach (var field in tupleOutFields(varDefine))
 				{
 					invalidated.Remove(((DataDefine)varDefine, field));
@@ -1184,6 +1188,11 @@ public class TakeAction : KeyAction
 		}
 	}
 
+	private static bool isNilLiteral(Node node)
+	{
+		return unwrapParentheses(node) is Literal { token.kind: Token.Kind.NoneLiteral };
+	}
+
 	private static int faultCatchAllDepth; // Enclosing `!!` chains that catch every fault.
 
 	// A fault from `call` that no catch-all covers may leave the function: record the cleanup that runs first.
@@ -1390,6 +1399,7 @@ public class TakeAction : KeyAction
 						if (lhsType?.isOwningModifierAllowed() == true && !isGenerated && wasAssigned && !invalidated.isHandled(lhsTrackedDef))
 							throw new Compiler.Error($"Take or free `{lhsName.token.toText()}` before replacing it: {binOp.token.toError()}");
 						invalidated.Remove(lhsTrackedDef);
+						if (isNilLiteral(binOp.nodeB)) invalidated.markNil(lhsTrackedDef);
 						foreach (var member in tupleOutFields(lhsTrackedDef)) invalidated.Remove((lhsTrackedDef, member));
 					}
 					else

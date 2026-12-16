@@ -1,0 +1,27 @@
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+func make(id Int) out Tracked
+{
+	return Tracked(id)
+}
+
+func load(count Int) out Tracked
+{
+	out resource Tracked? = nil
+	if count > 0
+	{
+		resource = make(count)
+	}
+	resource = make(9)
+	return resource
+}
+
+init()
+{
+	out a = load(1)
+	free a
+}
