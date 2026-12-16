@@ -229,6 +229,14 @@ public class DotOperator : Operator
 
 // ---
 
+internal enum PreviousDrop
+{
+	None, // Not an assignment that replaces an owner.
+	Never, // The target is unset on every path here.
+	Always, // The target is set on every path here.
+	IfSet // The target is set on some paths only; it starts as nil and is tested.
+}
+
 public class BinaryOperator : Operator
 {
 	private static bool isCastAggregate(TypeDefine? type)
@@ -241,6 +249,9 @@ public class BinaryOperator : Operator
 	public Node nodeB;
 
 	public FuncDefine? funcDefine; // Operator Overloading
+
+	// For `=` on an owning local: whether the value it replaces is dropped. Set by the ownership analysis.
+	internal PreviousDrop previousDrop;
 
 	public BinaryOperator(Token token, Node nodeA, Node nodeB) : base(token)
 	{

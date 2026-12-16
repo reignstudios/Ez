@@ -202,6 +202,14 @@ internal sealed class FreeScopeAnalysis(FreeScope rootScope)
 				break;
 			case BinaryOperator binary:
 				walk(binary.nodeA, context); walk(binary.nodeB, context);
+				if (binary.previousDrop is PreviousDrop.Always or PreviousDrop.IfSet)
+				{
+					var replaced = binary.nodeA.getTypeName()?.substituteGenerics(context);
+					if (findActualType(replaced) is { } replacedOwner && replacedOwner.isOwningModifierAllowed())
+					{
+						walkFunction(replacedOwner.freeFuncDefine, replaced, null);
+					}
+				}
 				walkFunction(binary.funcDefine, binary.nodeA.getTypeName(), context);
 				break;
 			case DotOperator dot:

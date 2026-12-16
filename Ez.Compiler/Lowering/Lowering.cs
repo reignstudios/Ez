@@ -717,22 +717,45 @@ internal sealed class Lowering
 			if (!actual.isOwningModifierAllowed() || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) continue;
 			if (!this.locals.TryGetValue(local, out var known)) throw unsupported("unknown cleanup local");
 
-			var place = IrPlace.ofLocal(known);
-			var symbol = this.names.calleeSymbol(actual.freeFuncDefine, typeName, null);
-			if (actual.isOwningInlineType())
-			{
-				this.statements.Add(IrStatement.drop(symbol, this.addressOf(place)));
-			}
-			else if (typeName.isOptional())
-			{
-				var isSet = IrValue.binary(IrBinaryOp.NotEqual, IrValue.read(place), IrValue.ofNil(place.type), this.boolType());
-				this.statements.Add(IrStatement.branch(isSet, new List<IrStatement> { IrStatement.drop(symbol, IrValue.read(place)) }, null));
-			}
-			else
-			{
-				this.statements.Add(IrStatement.drop(symbol, IrValue.read(place)));
-			}
+			this.lowerDrop(IrPlace.ofLocal(known), typeName, actual, typeName.isOptional());
 		}
+	}
+
+	// Drops the owner held in `place`. `mayBeNil` tests a heap owner first.
+	private void lowerDrop(IrPlace place, TypeName typeName, TypeDefine actual, bool mayBeNil)
+	{
+		var symbol = this.names.calleeSymbol(actual.freeFuncDefine!, typeName, null);
+		if (actual.isOwningInlineType())
+		{
+			this.statements.Add(IrStatement.drop(symbol, this.addressOf(place)));
+		}
+		else if (mayBeNil)
+		{
+			var isSet = IrValue.binary(IrBinaryOp.NotEqual, IrValue.read(place), IrValue.ofNil(place.type), this.boolType());
+			this.statements.Add(IrStatement.branch(isSet, new List<IrStatement> { IrStatement.drop(symbol, IrValue.read(place)) }, null));
+		}
+		else
+		{
+			this.statements.Add(IrStatement.drop(symbol, IrValue.read(place)));
+		}
+	}
+
+	// `local = value` on an owning local: the new value is complete before the old one is dropped, so the
+	// value may still read the old owner and a failing value leaves it in place.
+	private bool tryLowerReplace(BinaryOperator oper, IrPlace target, TypeName? typeName)
+	{
+		if (oper.previousDrop != PreviousDrop.Always && oper.previousDrop != PreviousDrop.IfSet) return false;
+		if (typeName == null) return false;
+		var typeDefine = typeName.getTypeDefine();
+		var actual = typeDefine?.getTypeDefine() ?? typeDefine;
+		if (actual == null || !actual.isOwningModifierAllowed() || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) return false;
+		if (typeName.isWeak() || typeName.hasPointerMarks()) return false;
+
+		var incoming = IrPlace.ofLocal(this.function.addTemporary(target.type));
+		this.lowerStore(incoming, oper.nodeB, typeName, true);
+		this.lowerDrop(target, typeName, actual, typeName.isOptional() || oper.previousDrop == PreviousDrop.IfSet);
+		this.statements.Add(IrStatement.assign(target, IrValue.read(incoming)));
+		return true;
 	}
 
 	private void lowerFreeScope(FreeScope scope)
@@ -894,6 +917,10 @@ internal sealed class Lowering
 		var name = isMe ? "me" : "_" + varDef.nameToken.toText();
 		var local = this.addUniqueLocal(name, type);
 		if (isMe) this.meVariable = local;
+		if (varDef.assignment == null && varDef.needsNilInit && type.kind == IrTypeKind.Pointer)
+		{
+			this.statements.Add(IrStatement.assign(IrPlace.ofLocal(local), IrValue.ofNil(type)));
+		}
 
 		// The initializer is lowered before the name is visible, so it can still read a shadowed outer binding.
 		// A borrow is bound here: the store goes to the pointer itself.
@@ -1219,6 +1246,7 @@ internal sealed class Lowering
 				targetTypeName = null;
 			}
 
+			if (this.tryLowerReplace(oper, target, targetTypeName)) return;
 			this.lowerStore(target, oper.nodeB, targetTypeName, this.isFreshField(target, oper.nodeB));
 			return;
 		}

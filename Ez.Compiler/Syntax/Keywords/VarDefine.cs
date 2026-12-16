@@ -5,6 +5,7 @@ public class VarDefine : DataDefine
 	public Token? flexibleArrayToken;
 
 	internal bool reportedUnset;
+	internal bool needsNilInit; // An assignment tests whether it replaces an owner, so the local must start as nil.
 	internal bool isCompilerGenerated;
 	internal bool isIteratorBinding;
 

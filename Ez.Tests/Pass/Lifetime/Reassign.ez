@@ -1,0 +1,96 @@
+var dropped Int = 0
+
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + 1 }
+}
+
+func make(id Int) Tracked
+{
+	if id == 0 { fail }
+	return Tracked(id)
+}
+
+# Assigning to an owning local drops the owner it held.
+func plain() Int
+{
+	var kept = Tracked(1)
+	kept = Tracked(2)
+	kept = Tracked(3)
+	return kept.id
+}
+
+# The new value is complete before the old owner is dropped, so it may read the old owner.
+func fromOld() Int
+{
+	var kept = Tracked(4)
+	kept = Tracked(kept.id + 1)
+	return kept.id
+}
+
+# A local that is set on some paths only is tested.
+func maybeSet(first Bool) Int
+{
+	var kept Tracked
+	if first { kept = Tracked(1) }
+	kept = Tracked(2)
+	return kept.id
+}
+
+func inLoop(rounds Int) Int
+{
+	var kept Tracked
+	var round = 0
+	for round < rounds
+	{
+		round = round + 1
+		kept = Tracked(round)
+	}
+	kept = Tracked(9)
+	return kept.id
+}
+
+# A failed assignment keeps the old owner.
+func replace(id Int) Int
+{
+	var kept = Tracked(5)
+	kept = make(id) !? return kept.id
+	return kept.id
+}
+
+init()
+{
+	dropped = 0
+	if plain() != 3 { C.Lib.exit(1) }
+	if dropped != 3 { C.Lib.exit(2) }
+
+	dropped = 0
+	if fromOld() != 5 { C.Lib.exit(3) }
+	if dropped != 2 { C.Lib.exit(4) }
+
+	dropped = 0
+	if maybeSet(true) != 2 { C.Lib.exit(5) }
+	if dropped != 2 { C.Lib.exit(6) }
+
+	dropped = 0
+	if maybeSet(false) != 2 { C.Lib.exit(7) }
+	if dropped != 1 { C.Lib.exit(8) }
+
+	dropped = 0
+	if inLoop(3) != 9 { C.Lib.exit(9) }
+	if dropped != 4 { C.Lib.exit(10) }
+
+	dropped = 0
+	if inLoop(0) != 9 { C.Lib.exit(11) }
+	if dropped != 1 { C.Lib.exit(12) }
+
+	dropped = 0
+	if replace(0) != 5 { C.Lib.exit(13) }
+	if dropped != 1 { C.Lib.exit(14) }
+
+	dropped = 0
+	if replace(7) != 7 { C.Lib.exit(15) }
+	if dropped != 2 { C.Lib.exit(16) }
+}

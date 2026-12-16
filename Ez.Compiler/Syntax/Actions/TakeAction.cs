@@ -1100,6 +1100,46 @@ public class TakeAction : KeyAction
 		state.valid.RemoveWhere(path => path.includes(new ValidityPath(null, binding)));
 	}
 
+	// Assigning to an owning `var` local drops the value it held. The local may be unset on some
+	// paths, and the analysis can visit an assignment more than once, so differing answers become a test.
+	private static void recordPreviousDrop(BinaryOperator assignment, VarDefine local, OwnershipState state)
+	{
+		if (!local.isLocal() || !local.isVar() || local.isCompilerGenerated || local.isIteratorBinding) return;
+		if (local.hasAttribute<UnsafeAttribute>()) return;
+		if (local.meToken != null || local.nameToken.kind == Token.Kind.MeKeyword) return;
+		if (local.getTypeName() is not TypeName type || type.isWeak() || type.hasPointerMarks()) return;
+		if (type.getTypeDefine() is not TypeDefine typeDef) return;
+
+		var actualType = typeDef.getTypeDefine() ?? typeDef;
+		if (actualType is not GenericDefine && (!actualType.isOwningModifierAllowed() || actualType.hasAttribute<ExternAttribute>())) return;
+
+		PreviousDrop drop;
+		if (!state.mayBeUnset(local)) drop = PreviousDrop.Always;
+		else if (!state.mayBeAssigned(local)) drop = PreviousDrop.Never;
+		else drop = PreviousDrop.IfSet;
+
+		if (assignment.previousDrop != PreviousDrop.None && assignment.previousDrop != drop) drop = PreviousDrop.IfSet;
+		assignment.previousDrop = drop;
+		if (drop == PreviousDrop.IfSet) local.needsNilInit = true;
+		if (drop == PreviousDrop.Never) return;
+
+		if (currentFlow != null &&
+			!actualType.isOwningInlineType() && (
+				actualType is not GenericDefine parameter ||
+				parameter.mayDropSpecializedOwner()
+			))
+			currentFlow.mayDestroy = true;
+
+		if (actualType.freeFuncDefine is FuncDefine destructor)
+		{
+			analyzeCallEffect(destructor, state);
+			local.ownModule?.addUsedFuncDefine(destructor);
+
+			if (destructor.ownModule != local.ownModule)
+				destructor.isUsedByOtherModules = true;
+		}
+	}
+
 	private static void analyzeExpr(Node expr, OwnershipState invalidated)
 	{
 		switch (expr)
@@ -1216,6 +1256,11 @@ public class TakeAction : KeyAction
 					var lhs = unwrapParentheses(binOp.nodeA);
 					var destination = (lhs as Name)?.define as VarDefine;
 					analyzeOwningValue(binOp.nodeB, destination?.isLocal() == true ? destination : null, invalidated);
+					var wasAssigned = destination == null || invalidated.mayBeAssigned(destination);
+					if (binOp.funcDefine == null && destination != null && lhs is not TypeName)
+					{
+						recordPreviousDrop(binOp, destination, invalidated);
+					}
 					if (lhs is Name { define: VarDefine local } && tracksAssignment(local))
 					{
 						invalidated.write(local);
@@ -1240,7 +1285,8 @@ public class TakeAction : KeyAction
 					{
 						var lhsType = lhsTrackedDef.getTypeName()?.getTypeDefine();
 						lhsType = lhsType?.getTypeDefine() ?? lhsType;
-						if (lhsType?.isOwningInlineType() == true && !invalidated.isHandled(lhsTrackedDef))
+						var isGenerated = lhsTrackedDef is VarDefine { isCompilerGenerated: true };
+						if (lhsType?.isOwningModifierAllowed() == true && !isGenerated && wasAssigned && !invalidated.isHandled(lhsTrackedDef))
 							throw new Compiler.Error($"Take or free `{lhsName.token.toText()}` before replacing it: {binOp.token.toError()}");
 						invalidated.Remove(lhsTrackedDef);
 						foreach (var member in tupleOutFields(lhsTrackedDef)) invalidated.Remove((lhsTrackedDef, member));
