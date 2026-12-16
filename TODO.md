@@ -16,7 +16,7 @@ Error handling (`PLAN_FINAL_3_ERRORS.md`):
 
 Circle back after error handling:
 
-- [ ] The negative operator overload (`func me - () T`) still returns its type explicitly, while the other operators use the injected return form. Align it once `me`-as-reference in `struct` has settled.
+- [ ] The unary negative operator overload still declares and returns its type explicitly (`func me - () V3D<T> { return V3D<T>(-me.x, -me.y, -me.z) }` in `Ez.Library/Ez/Math-Vec3D.ez` line 102, and the other vector/normal types), while the binary operators (`func me - (n T) { me.x -= n ... }`) use the injected return form. Align it once `me`-as-reference in `struct` has settled.
 - [ ] An argument-count mismatch on a module function reports "Can't find name token" (seen with `C.Math.powf(n)`); report the mismatch instead.
 - [ ] Improve Ez diagnostics for casts currently rejected by the C compiler.
 - [ ] Revisit generic call binding.
