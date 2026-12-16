@@ -1,0 +1,28 @@
+# Ez development agenda
+
+## Next
+
+Error handling (`PLAN_FINAL_3_ERRORS.md`):
+
+- [x] Phase 3: `fatal`, `fail`, `!?`, failure forms.
+- [x] Phase 4: `error` types, `fault`, `!!`.
+- [ ] Phase 3 (`init`): fallible `init` with field tracking (section 5).
+	- [ ] Inline types: `piece`, `tuple`.
+	- [ ] Heap types: `object`, `memory`.
+	- [ ] `entity` and `aspect`.
+	- [ ] Base call `me(args)` failure in both directions.
+- [ ] Phase 5: `??` chains, conditions on optional and weak values.
+- [ ] Phase 5: Rain migration (section 8).
+
+Circle back after error handling:
+
+- [ ] The negative operator overload (`func me - () T`) still returns its type explicitly, while the other operators use the injected return form. Align it once `me`-as-reference in `struct` has settled.
+- [ ] An argument-count mismatch on a module function reports "Can't find name token" (seen with `C.Math.powf(n)`); report the mismatch instead.
+- [ ] Improve Ez diagnostics for casts currently rejected by the C compiler.
+- [ ] Revisit generic call binding.
+
+## Deferred
+
+- [ ] Support forwarding dependent type arguments (`T` and `LayoutPair<T>`) to another generic function. Start with an ordinary Ez example, bind through the existing specialization path, and decide how overload resolution and diagnostics should work when a call depends on the concrete type. Generated allocations already pass concrete size and alignment to `Ez.RAM`, so this does not block allocator work.
+- [ ] Move the fixed allocator's bump and page-chain logic into Ez, keeping platform page mapping and unmapping behind the runtime boundary.
+- [ ] Make "lazy parsing" where `build.ini` holds module timestamps for entire project structure (`.ez` files) and parses only files reached for from entry.

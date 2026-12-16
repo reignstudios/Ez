@@ -342,10 +342,12 @@ public class TypeDefine : KeyDefine
 				func me.mod(n {{type}}) {{type}} { return C.Math.fmod{{suffix}}(me, n) }
 
 				func asin(n {{type}}) {{type}} = C.Math.asin{{suffix}}(n)
+				func acos(n {{type}}) {{type}} = C.Math.acos{{suffix}}(n)
 				func atan(n {{type}}) {{type}} = C.Math.atan{{suffix}}(n)
 				func atan(a {{type}}, b {{type}}) {{type}} = C.Math.atan2{{suffix}}(a, b)
 
 				func me.asin() {{type}} { return C.Math.asin{{suffix}}(me) }
+				func me.acos() {{type}} { return C.Math.acos{{suffix}}(me) }
 				func me.atan() {{type}} { return C.Math.atan{{suffix}}(me) }
 				func me.atan(n {{type}}) {{type}} { return C.Math.atan2{{suffix}}(me, n) }
 				""";
