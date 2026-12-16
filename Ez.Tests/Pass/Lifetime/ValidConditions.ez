@@ -1,0 +1,42 @@
+object Item
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+func find(item Item, id Int) ref Item?
+{
+	if item.id == id { return item }
+	return nil
+}
+
+func optional(item Item, id Int) Int
+{
+	ref found = find(item, id)
+	var result = 0
+	if found { result = result + 1 }
+	if !found { result = result + 10 }
+	if found and result == 1 { result = result + 100 }
+	if !found or result == 0 { result = result + 1000 }
+	return result
+}
+
+init()
+{
+	var first = Item(1)
+	if optional(first, 1) != 101 { C.Lib.exit(2) }
+	if optional(first, 2) != 1010 { C.Lib.exit(3) }
+
+	# A weak reference is valid while its target lives.
+	out doomed = Item(7)
+	var weak Item! = doomed
+	if !weak { C.Lib.exit(4) }
+	if weak { } else { C.Lib.exit(5) }
+	free doomed
+	if weak { C.Lib.exit(6) }
+	if !weak { } else { C.Lib.exit(7) }
+
+	var count = 0
+	if !weak and count == 0 { count = 1 }
+	if count != 1 { C.Lib.exit(8) }
+}

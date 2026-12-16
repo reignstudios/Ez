@@ -16,7 +16,7 @@ Error handling (`PLAN_FINAL_3_ERRORS.md`):
 	- [ ] Not done: an `aspect` cannot declare an `init` at all today (`Fail/AspectInit`), so a fallible aspect `init` is not expressible; a generic base type in a fallible `init`.
 	- [x] Base call `me(args)` failure in both directions, for `object` (`Pass/Lifetime/FailInitBase.ez`). A generic base is not supported yet.
 - [x] Phase 5: `??` chains (`Pass/Lifetime/NilHandler.ez`, `Fail/NilHandlerBool`). Not supported yet: `??` on an inline optional value.
-- [ ] Phase 5: conditions on optional and weak values (`if x`, `!x`).
+- [x] Phase 5: conditions on optional and weak values (`if x`, `!x`, `and`/`or`) (`Pass/Lifetime/ValidConditions.ez`).
 - [ ] Phase 5: Rain migration (section 8).
 
 Circle back after error handling:

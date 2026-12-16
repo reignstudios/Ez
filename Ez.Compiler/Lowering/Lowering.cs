@@ -1210,7 +1210,7 @@ internal sealed class Lowering
 		var branch = chain[index];
 		if (branch.condition == null) throw unsupported("branch without condition");
 
-		var condition = this.lowerValue(branch.condition);
+		var condition = this.lowerTruth(branch.condition);
 		var body = this.lowerBlock(branch.definition);
 
 		List<IrStatement>? elseBody = null;
@@ -1493,7 +1493,7 @@ internal sealed class Lowering
 
 		if (forAction.condition != null)
 		{
-			var condition = this.lowerValue(forAction.condition);
+			var condition = this.lowerTruth(forAction.condition);
 			body.Add(IrStatement.branch(IrValue.unary(IrUnaryOp.Not, condition, this.boolType()), new List<IrStatement> { IrStatement.leave(label) }, null));
 		}
 		this.lowerScope(forAction.definition);
@@ -1729,7 +1729,7 @@ internal sealed class Lowering
 		if (node is UnaryOperator unary)
 		{
 			if (unary.funcDefine != null) return this.lowerInvoke(unary.funcDefine, unary.node, null, null, true, null)!;
-			var operand = this.lowerValue(unary.node);
+			var operand = unary.token.kind == Token.Kind.ExclamationMark ? this.lowerTruth(unary.node) : this.lowerValue(unary.node);
 			switch (unary.token.kind)
 			{
 				case Token.Kind.MinusOperator: return IrValue.unary(IrUnaryOp.Negate, operand, operand.type);
@@ -2025,15 +2025,23 @@ internal sealed class Lowering
 		return IrValue.read(result);
 	}
 
+	// The shared "is valid" test: a weak reference is valid while its target lives.
+	private IrValue lowerTruth(Node node)
+	{
+		var value = this.lowerValue(node);
+		if (value.type.kind == IrTypeKind.Weak) return IrValue.unary(IrUnaryOp.WeakIsValid, value, this.boolType());
+		return value;
+	}
+
 	private IrValue lowerShortCircuit(BinaryOperator oper)
 	{
 		var isAnd = oper.token.kind == Token.Kind.AndKeyword;
 		var type = this.lowerType(this.typeOf(oper));
-		var a = this.lowerValue(oper.nodeA);
+		var a = this.lowerTruth(oper.nodeA);
 
 		if (!containsCall(oper.nodeB))
 		{
-			return IrValue.binary(isAnd ? IrBinaryOp.And : IrBinaryOp.Or, a, this.lowerValue(oper.nodeB), type);
+			return IrValue.binary(isAnd ? IrBinaryOp.And : IrBinaryOp.Or, a, this.lowerTruth(oper.nodeB), type);
 		}
 
 		// The right side needs statements, and they must only run when the left side does not decide.
@@ -2043,7 +2051,7 @@ internal sealed class Lowering
 		var outer = this.statements;
 		var body = new List<IrStatement>();
 		this.statements = body;
-		var b = this.lowerValue(oper.nodeB);
+		var b = this.lowerTruth(oper.nodeB);
 		body.Add(IrStatement.assign(result, IrValue.binary(IrBinaryOp.NotEqual, b, IrValue.ofInteger(0, type), type)));
 		this.statements = outer;
 
