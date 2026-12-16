@@ -1,0 +1,78 @@
+var dropped Int = 0
+var baseFinished Int = 0
+var derivedFinished Int = 0
+
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + 1 }
+}
+
+entity Entry
+{
+	var me.held Tracked
+	var me.value Int
+
+	init(value Int, stage Int)
+	{
+		me.held = Tracked(value)
+		if stage == 1 { fail }
+		me.value = value
+	}
+
+	fini() { baseFinished = baseFinished + 1 }
+}
+
+entity DerivedEntry Entry
+{
+	var me.own Tracked
+
+	init(value Int, stage Int)
+	{
+		if stage == 0 { fail }
+		me.own = Tracked(value)
+		me(value, stage) !? fail
+		if stage == 2 { fail }
+	}
+
+	fini() { derivedFinished = derivedFinished + 1 }
+}
+
+func build(value Int, stage Int) Bool
+{
+	ref entry = DerivedEntry(value, stage) !? { return false }
+	return entry.value == value
+}
+
+func count() Int
+{
+	var total = 0
+	all entry DerivedEntry { total = total + 1 }
+	return total
+}
+
+init()
+{
+	if !build(1, 3) { C.Lib.exit(2) }
+	if count() != 1 { C.Lib.exit(3) }
+
+	if build(2, 0) { C.Lib.exit(4) }
+	if dropped != 0 { C.Lib.exit(5) }
+
+	# The base fails: the derived fields assigned so far are dropped.
+	if build(3, 1) { C.Lib.exit(6) }
+	if dropped != 2 { C.Lib.exit(7) }
+	if baseFinished != 0 { C.Lib.exit(8) }
+
+	# The derived `init` fails after the base succeeded: the base is destroyed, `fini` included.
+	dropped = 0
+	if build(4, 2) { C.Lib.exit(9) }
+	if dropped != 2 { C.Lib.exit(10) }
+	if baseFinished != 1 { C.Lib.exit(11) }
+	if derivedFinished != 0 { C.Lib.exit(12) }
+
+	if count() != 1 { C.Lib.exit(13) }
+	if !build(5, 3) { C.Lib.exit(14) }
+	if count() != 2 { C.Lib.exit(15) }
+}

@@ -12,7 +12,8 @@ Error handling (`PLAN_FINAL_3_ERRORS.md`):
 	- [x] `tuple` and stale weak reference after a failed `object` `init` (`Pass/Lifetime/FailInitMore.ez`).
 	- [x] Heap type `memory` (`Pass/Lifetime/FailInitMemory.ez`).
 	- [x] `entity`: slot removed with the swap-remove, count restored (`Pass/Lifetime/FailInitEntity.ez`).
-	- [ ] `aspect` with its own fallible `init`; a derived `entity` whose base `init` fails; a generic base.
+	- [x] A derived `entity` whose base `init` fails, both directions (`Pass/Lifetime/FailInitEntityBase.ez`).
+	- [ ] Not done: an `aspect` cannot declare an `init` at all today (`Fail/AspectInit`), so a fallible aspect `init` is not expressible; a generic base type in a fallible `init`.
 	- [x] Base call `me(args)` failure in both directions, for `object` (`Pass/Lifetime/FailInitBase.ez`). A generic base is not supported yet.
 - [ ] Phase 5: `??` chains, conditions on optional and weak values.
 - [ ] Phase 5: Rain migration (section 8).
