@@ -159,7 +159,7 @@ internal static class EffectAnalysis
 					(initOwner.isTuple() || initOwner.keyToken.kind == Token.Kind.PieceKeyword))
 					break;
 				if (function.ownDefine is TypeDefine heapOwner && !function.isAlias &&
-					(heapOwner.isObject() || heapOwner.isError() || (heapOwner.isMemory() && heapOwner != Compiler.ezType_Memory)))
+					(heapOwner.isObject() || heapOwner.isError() || (heapOwner.isEntity() && heapOwner != Compiler.ezType_Entity) || (heapOwner.isMemory() && heapOwner != Compiler.ezType_Memory)))
 					break;
 				throw new Compiler.Error($"A fallible `init` is not supported yet for this kind of type: {where}");
 			default:

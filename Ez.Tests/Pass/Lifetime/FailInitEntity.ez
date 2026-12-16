@@ -1,0 +1,71 @@
+var dropped Int = 0
+var finished Int = 0
+
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + 1 }
+}
+
+aspect Position
+{
+	var me.x Int
+}
+
+entity Unit
+{
+	var me.position Position
+	var me.held Tracked
+
+	init(x Int, stage Int)
+	{
+		me.position.x = x
+		if stage == 0 { fail }
+		me.held = Tracked(x)
+		if stage == 1 { fail }
+	}
+
+	fini() { finished = finished + 1 }
+}
+
+func build(x Int, stage Int) Bool
+{
+	ref unit = Unit(x, stage) !? { return false }
+	return unit.position.x == x
+}
+
+func count() Int
+{
+	var total = 0
+	all unit Unit { total = total + 1 }
+	return total
+}
+
+func sum() Int
+{
+	var total = 0
+	all unit Unit { total = total + unit.position.x }
+	return total
+}
+
+init()
+{
+	if !build(1, 2) { C.Lib.exit(2) }
+	if count() != 1 { C.Lib.exit(3) }
+
+	# The reserved slot is removed again; the entity count is restored.
+	if build(10, 0) { C.Lib.exit(4) }
+	if count() != 1 { C.Lib.exit(5) }
+	if dropped != 0 { C.Lib.exit(6) }
+
+	if build(20, 1) { C.Lib.exit(7) }
+	if count() != 1 { C.Lib.exit(8) }
+	if dropped != 1 { C.Lib.exit(9) }
+	if finished != 0 { C.Lib.exit(10) }
+
+	# The storage and the slot are reused.
+	if !build(3, 2) { C.Lib.exit(11) }
+	if count() != 2 { C.Lib.exit(12) }
+	if sum() != 4 { C.Lib.exit(13) }
+}

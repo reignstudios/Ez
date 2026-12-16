@@ -452,7 +452,12 @@ public class TakeAction : KeyAction
 		if (Lowering.initReports(funcDef))
 		{
 			fallibleInitOwner = funcDef.ownDefine as TypeDefine;
-			if (fallibleInitOwner != null && (fallibleInitOwner.isObject() || fallibleInitOwner.isMemory()) && fallibleInitOwner.getBaseDefine() != null && funcDef.constructorSetup.Length != 0)
+			if (fallibleInitOwner != null && fallibleInitOwner.abortFuncDefine != null)
+			{
+				funcDef.ownModule?.addUsedFuncDefine(fallibleInitOwner.abortFuncDefine);
+				if (fallibleInitOwner.ownModule != funcDef.ownModule) fallibleInitOwner.abortFuncDefine.isUsedByOtherModules = true;
+			}
+			if (fallibleInitOwner != null && (fallibleInitOwner.isObject() || fallibleInitOwner.isMemory() || fallibleInitOwner.isEntity()) && fallibleInitOwner.getBaseDefine() != null && funcDef.constructorSetup.Length != 0)
 				fallibleInitMe = funcDef.constructorSetup[0] as VarDefine;
 		}
 		try

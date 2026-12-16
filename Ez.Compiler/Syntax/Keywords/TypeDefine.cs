@@ -64,6 +64,8 @@ public class TypeDefine : KeyDefine
 	internal FuncDefine? copyFuncDefine;
 	internal FuncDefine? freeFuncDefine;
 	internal FuncDefine? killFuncDefine;
+	internal FuncDefine? abortFuncDefine; // Entities: gives back the slot and storage of an instance whose `init` failed.
+	internal static readonly Token _abort_NameToken = Token.Name("_abort");
 	internal VarDefine? lostRoot;
 	internal VarDefine? deadRoot;
 	
@@ -581,6 +583,7 @@ public class TypeDefine : KeyDefine
 		if (!this.isHeapType() || this.hasAttribute<ExternAttribute>()) return;
 		
 		killFuncDefine = this.injectDestructor(codeDef, _kill_NameToken);
+		if (this.isEntity()) abortFuncDefine = this.injectDestructor(codeDef, _abort_NameToken);
 		
 		Token[] pointerMarks = [Token.MultiplyOperator];
 		
@@ -637,6 +640,16 @@ public class TypeDefine : KeyDefine
 				freeCode.addNode(memberDestructorCall(new Name(Token.MeKeyword), _kill_NameToken));
 			}
 			return;
+		}
+
+		if (this.abortFuncDefine != null && this.abortFuncDefine.definition is CodeScope abortCode &&
+			this != Compiler.ezType_Entity && this.deadRoot != null)
+		{
+			this.injectEntityRemoval(abortCode, this.abortFuncDefine);
+			abortCode.resolveStructure(this.ownModule, this.definition as CodeScope);
+			abortCode.addNode(assign(heapMember(Token.MeKeyword, objectGenID_Name), new BinaryOperator(Token.PlusOperator, heapMember(Token.MeKeyword, objectGenID_Name), new IntegerLiteral(Token.OneLiteral))));
+			abortCode.addNode(assign(heapMember(Token.MeKeyword, objectNext_Name), this.deadRootName()));
+			abortCode.addNode(assign(this.deadRootName(), new Name(Token.MeKeyword)));
 		}
 
 		var destructor = this.killFuncDefine ?? this.freeFuncDefine;

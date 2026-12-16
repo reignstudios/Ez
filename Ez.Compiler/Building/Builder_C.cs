@@ -94,12 +94,13 @@ public partial class Builder_C : Builder
 				{
 					this.writeComment(writer, "Program Entry", 0);
 
-					//foreach (var exitModule in module.exitModules)
-					//{
-					//	writer.Write("\nvoid ");
-					//	this.writeExitName(writer, exitModule);
-					//	writer.WriteLine("(void);");
-					//}
+					foreach (var exitModule in module.exitModules)
+					{
+						if (exitModule == module) continue; // Defined above.
+						writer.Write("\nvoid ");
+						this.writeExitName(writer, exitModule);
+						writer.WriteLine("(void);");
+					}
 
 					writer.WriteLine();
 					writer.WriteLine("int main(void) {");

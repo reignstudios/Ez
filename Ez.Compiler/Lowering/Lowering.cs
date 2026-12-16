@@ -349,17 +349,26 @@ internal sealed class Lowering
 						// The storage goes back to the dead list; `fini` does not run.
 						var failed = new List<IrStatement>();
 						var heapHeader = IrPlace.ofTarget(IrValue.cast(IrValue.read(me), IrType.pointer(this.namedType(owner.getHeapHeaderDefine()!, null))));
-						if (!owner.isError())
+						if (owner.isEntity())
+						{
+							// The reserved slot is removed with the usual swap-remove.
+							if (owner.abortFuncDefine == null) throw unsupported("fallible entity constructor");
+							failed.Add(IrStatement.call(this.names.calleeSymbol(owner.abortFuncDefine, resultTypeName, null), new[] { IrValue.read(me) }, null));
+						}
+						else if (!owner.isError())
 						{
 							var genType = IrType.primitive("uintptr_t", IrNumeric.Unsigned, 8);
 							var generation = IrPlace.ofField(heapHeader, "_genID", genType);
 							failed.Add(IrStatement.assign(generation, IrValue.binary(IrBinaryOp.Add, IrValue.read(generation), IrValue.ofInteger(1, genType), genType)));
 						}
-						var deadSymbol = this.names.pathSymbolIn(owner.deadRoot, resultTypeName);
-						this.function.addExtern(deadSymbol, voidPointerType);
-						var dead = IrPlace.ofGlobal(deadSymbol, voidPointerType);
-						failed.Add(IrStatement.assign(IrPlace.ofField(heapHeader, "_next", voidPointerType), IrValue.read(dead)));
-						failed.Add(IrStatement.assign(dead, IrValue.cast(IrValue.read(me), voidPointerType)));
+						if (!owner.isEntity())
+						{
+							var deadSymbol = this.names.pathSymbolIn(owner.deadRoot, resultTypeName);
+							this.function.addExtern(deadSymbol, voidPointerType);
+							var dead = IrPlace.ofGlobal(deadSymbol, voidPointerType);
+							failed.Add(IrStatement.assign(IrPlace.ofField(heapHeader, "_next", voidPointerType), IrValue.read(dead)));
+							failed.Add(IrStatement.assign(dead, IrValue.cast(IrValue.read(me), voidPointerType)));
+						}
 						if (EffectAnalysis.mayFail(funcDef) && EffectAnalysis.mayFault(funcDef))
 						{
 							var isFault = IrValue.binary(IrBinaryOp.Equal, IrValue.read(status), IrValue.ofInteger(2, statusType), this.boolType());
