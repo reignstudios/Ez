@@ -1,0 +1,45 @@
+var dropped Int = 0
+
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + 1 }
+}
+
+memory Buffer
+{
+	var me.held Tracked
+	var me.stage Int
+
+	init(stage Int)
+	{
+		# Before the allocation there is nothing to release.
+		if stage == 0 { fail }
+		me(C.sizeof(Buffer) - C.sizeof(Memory))
+		if stage == 1 { fail }
+		me.held = Tracked(1)
+		if stage == 2 { fail }
+		me.stage = stage
+	}
+}
+
+func build(stage Int) Int
+{
+	var made = Buffer(stage) !? { return -1 }
+	return made.stage
+}
+
+init()
+{
+	if build(0) != -1 { C.Lib.exit(2) }
+	if build(1) != -1 { C.Lib.exit(3) }
+	if dropped != 0 { C.Lib.exit(4) }
+
+	if build(2) != -1 { C.Lib.exit(5) }
+	if dropped != 1 { C.Lib.exit(6) }
+
+	dropped = 0
+	if build(3) != 3 { C.Lib.exit(7) }
+	if dropped != 1 { C.Lib.exit(8) }
+}

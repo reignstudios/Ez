@@ -10,7 +10,7 @@ Error handling (`PLAN_FINAL_3_ERRORS.md`):
 	- [x] Inline types: `piece`, `tuple` (`tuple` shares the path but has no test of its own yet).
 	- [x] Heap type `object` (and `error`), without a user base type.
 	- [x] `tuple` and stale weak reference after a failed `object` `init` (`Pass/Lifetime/FailInitMore.ez`).
-	- [ ] Heap type `memory`.
+	- [x] Heap type `memory` (`Pass/Lifetime/FailInitMemory.ez`).
 	- [ ] `entity` and `aspect`.
 	- [x] Base call `me(args)` failure in both directions, for `object` (`Pass/Lifetime/FailInitBase.ez`). A generic base is not supported yet.
 - [ ] Phase 5: `??` chains, conditions on optional and weak values.

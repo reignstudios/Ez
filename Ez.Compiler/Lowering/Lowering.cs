@@ -992,11 +992,21 @@ internal sealed class Lowering
 			if (i == count) break;
 
 			var local = frees![i];
-			if (this.mode == LoweringMode.Initializer && this.meVariable != null &&
-				this.locals.TryGetValue(local, out var meMarker) && meMarker == this.meVariable)
+			if (this.meVariable != null && this.locals.TryGetValue(local, out var meMarker) && meMarker == this.meVariable)
 			{
-				this.lowerBaseDestroy();
-				continue;
+				if (this.mode == LoweringMode.Initializer)
+				{
+					this.lowerBaseDestroy();
+					continue;
+				}
+				if (this.mode == LoweringMode.Body && this.currentFunction != null && initReports(this.currentFunction) &&
+					this.currentFunction.ownDefine is TypeDefine memoryOwner && memoryOwner.isMemory())
+				{
+					// A failing `memory` `init` releases the allocation its base call made.
+					var allocation = IrValue.cast(IrValue.read(IrPlace.ofLocal(this.meVariable)), voidPointerType);
+					this.statements.Add(IrStatement.call("Ez_flex_free", new[] { allocation }, null));
+					continue;
+				}
 			}
 			var typeName = this.bound(local.getTypeName());
 			var typeDefine = typeName?.getTypeDefine();
@@ -1048,7 +1058,7 @@ internal sealed class Lowering
 	// Drops a field of `me` that a failing `init` had already assigned.
 	private void lowerFieldDrop(VarDefine field, TypeName typeName, TypeDefine actual)
 	{
-		if (this.mode != LoweringMode.Initializer || this.meVariable == null) throw unsupported("field cleanup");
+		if (this.mode == LoweringMode.Constructor || this.meVariable == null) throw unsupported("field cleanup");
 		if (field.ownDefine is not TypeDefine fieldOwner) throw unsupported("field cleanup owner");
 
 		var place = IrPlace.ofTarget(IrValue.read(IrPlace.ofLocal(this.meVariable)));

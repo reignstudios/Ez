@@ -452,7 +452,7 @@ public class TakeAction : KeyAction
 		if (Lowering.initReports(funcDef))
 		{
 			fallibleInitOwner = funcDef.ownDefine as TypeDefine;
-			if (fallibleInitOwner != null && fallibleInitOwner.isObject() && fallibleInitOwner.getBaseDefine() != null && funcDef.constructorSetup.Length != 0)
+			if (fallibleInitOwner != null && (fallibleInitOwner.isObject() || fallibleInitOwner.isMemory()) && fallibleInitOwner.getBaseDefine() != null && funcDef.constructorSetup.Length != 0)
 				fallibleInitMe = funcDef.constructorSetup[0] as VarDefine;
 		}
 		try
@@ -518,7 +518,8 @@ public class TakeAction : KeyAction
 			if (!state.fieldIsAssigned(fallibleInitMe))
 				throw new Compiler.Error($"The base `init` has run on only some paths to this failure: {where.toError()}");
 			all.Add(fallibleInitMe);
-			markBaseDestructors(fallibleInitOwner, state);
+			// A `memory` type releases its allocation instead.
+			if (!fallibleInitOwner.isMemory()) markBaseDestructors(fallibleInitOwner, state);
 		}
 		return all.ToArray();
 	}
