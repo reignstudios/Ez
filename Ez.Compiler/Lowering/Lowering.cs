@@ -229,6 +229,7 @@ internal sealed class Lowering
 		var isInitializer = mode == LoweringMode.Initializer;
 		var resultTypeName = this.bound(funcDef.getTypeName());
 		this.form = mode == LoweringMode.Body ? failureForm(funcDef, resultTypeName) : FailureForm.None;
+		if (isInitializer && initReports(funcDef)) this.form = FailureForm.Direct;
 		this.resultTypeName = resultTypeName;
 		this.failLabel = -1;
 		this.faultLabel = -1;
@@ -309,6 +310,7 @@ internal sealed class Lowering
 			case LoweringMode.Initializer:
 				this.lowerNodes(body.nodes, setup);
 				this.lowerCleanup(body.scopeExitFrees, null);
+				if (this.form == FailureForm.Direct) this.statements.Add(IrStatement.ret(IrValue.ofInteger(0, statusType)));
 				break;
 
 			case LoweringMode.Constructor:
@@ -380,6 +382,8 @@ internal sealed class Lowering
 	internal static FailureForm failureForm(FuncDefine funcDef, TypeName? typeName)
 	{
 		if (!EffectAnalysis.mayFail(funcDef) && !EffectAnalysis.mayFault(funcDef)) return FailureForm.None;
+		// A type's `init` reports through the status of its `__init`.
+		if (funcDef.keyToken.kind == Token.Kind.InitKeyword && funcDef.ownDefine is TypeDefine) return FailureForm.None;
 		if (typeName == null || funcDef.returnDefine == null) return FailureForm.Direct;
 		if (funcDef.returnDefine.isIndirectRef(typeName)) return FailureForm.Sentinel;
 		if (returnsThroughDestination(funcDef, typeName)) return FailureForm.OutParam;
@@ -392,6 +396,13 @@ internal sealed class Lowering
 		// Windows x64 returns the `{ item, status }` pair in a register only when it totals 8 bytes or less.
 		if (MemoryLayout.resolve(actual).size <= 4) return FailureForm.Result;
 		return FailureForm.OutParam;
+	}
+
+	// True when the `__init` of a type returns a status.
+	internal static bool initReports(FuncDefine? funcDef)
+	{
+		if (funcDef == null || funcDef.keyToken.kind != Token.Kind.InitKeyword || funcDef.ownDefine is not TypeDefine) return false;
+		return EffectAnalysis.mayFail(funcDef) || EffectAnalysis.mayFault(funcDef);
 	}
 
 	// True when a `[Sentinel]` result can never be `nil`, so `nil` itself reports the failure.
@@ -942,10 +953,36 @@ internal sealed class Lowering
 			var actual = typeDefine?.getTypeDefine() ?? typeDefine;
 			if (typeName == null || actual == null) throw unsupported("untyped cleanup");
 			if (!actual.isOwningModifierAllowed() || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) continue;
+			if (local.isMember())
+			{
+				this.lowerFieldDrop(local, typeName, actual);
+				continue;
+			}
 			if (!this.locals.TryGetValue(local, out var known)) throw unsupported("unknown cleanup local");
 
 			this.lowerDrop(IrPlace.ofLocal(known), typeName, actual, typeName.isOptional());
 		}
+	}
+
+	// Drops a field of `me` that a failing `init` had already assigned.
+	private void lowerFieldDrop(VarDefine field, TypeName typeName, TypeDefine actual)
+	{
+		if (this.mode != LoweringMode.Initializer || this.meVariable == null) throw unsupported("field cleanup");
+		if (field.ownDefine is not TypeDefine fieldOwner) throw unsupported("field cleanup owner");
+
+		var place = IrPlace.ofTarget(IrValue.read(IrPlace.ofLocal(this.meVariable)));
+		if (place.type.kind == IrTypeKind.Struct)
+		{
+			if (!this.namedDefines.TryGetValue(place.type.name!, out var placeDefine)) throw unsupported("field cleanup owner");
+			var depth = placeDefine.getBaseDepth(fieldOwner);
+			if (depth < 0) throw unsupported("field cleanup owner");
+			place = this.basePlace(place, depth);
+		}
+
+		var externAttr = field.getAttribute<ExternAttribute>();
+		var symbol = externAttr != null ? externName(externAttr) : "_" + field.nameToken.toText();
+		var fieldPlace = IrPlace.ofField(place, symbol, this.lowerType(typeName));
+		this.lowerDrop(fieldPlace, typeName, actual, typeName.isOptional());
 	}
 
 	// Drops the owner held in `place`. `mayBeNil` tests a heap owner first.
@@ -1442,7 +1479,7 @@ internal sealed class Lowering
 		if (cleanup.Count != 0 && value != null) value = this.spill(value);
 		this.statements.AddRange(cleanup);
 
-		switch (this.mode == LoweringMode.Body ? this.form : FailureForm.None)
+		switch (this.mode != LoweringMode.Constructor ? this.form : FailureForm.None)
 		{
 			case FailureForm.Direct:
 			case FailureForm.OutParam:
@@ -1898,11 +1935,12 @@ internal sealed class Lowering
 			return null;
 		}
 		var context = this.bound(call.getGenericContextTypeName());
-		if (needValue && isInlineInit(call.funcDefine))
+		if ((needValue || initReports(call.funcDefine)) && isInlineInit(call.funcDefine))
 		{
 			var built = this.lowerConstruct(call, result, fresh, context);
 			if (built != null) return built;
 		}
+		if (initReports(call.funcDefine)) throw unsupported("fallible init call");
 		return this.lowerInvokeIn(call.funcDefine, call.node.findMeNode(), call.arguments, result, needValue, null, context, call.valueSpecialization, false, fresh, call);
 	}
 
@@ -1932,7 +1970,7 @@ internal sealed class Lowering
 		if (destination == null || !fresh || !IrType.same(destination.type, type))
 			destination = IrPlace.ofLocal(this.function.addTemporary(type));
 
-		this.lowerInvokeIn(callee, null, call.arguments, null, false, IrValue.addressOf(destination), context, call.valueSpecialization);
+		this.lowerInvokeIn(callee, null, call.arguments, null, false, IrValue.addressOf(destination), context, call.valueSpecialization, site: call);
 		var value = IrValue.read(destination);
 		if (result == null || destination == result) return value;
 		this.statements.Add(IrStatement.assign(result, this.coerce(value, result.type)));
@@ -2012,6 +2050,7 @@ internal sealed class Lowering
 			returnTypeName = null;
 		}
 		var calleeForm = basePart == null ? failureForm(callee, returnTypeName) : FailureForm.None;
+		if (basePart != null && initReports(callee)) calleeForm = FailureForm.Direct;
 		if (calleeForm == FailureForm.OutParam) viaDestination = true;
 		if (needValue && returnType.kind == IrTypeKind.Void) throw unsupported("void call as value");
 

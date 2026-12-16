@@ -1,0 +1,25 @@
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+piece Pair
+{
+	var me.first Tracked
+	var me.stage Int
+
+	init(stage Int)
+	{
+		if stage > 0 { me.first = Tracked(1) }
+		if stage == 2 { fail }
+		me.first = Tracked(2)
+		me.stage = stage
+	}
+}
+
+init()
+{
+	var pair = Pair(1) !? { return }
+	if pair.stage != 1 { C.Lib.exit(1) }
+}

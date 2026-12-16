@@ -222,7 +222,7 @@ public partial class Builder_C
 	private void writeInitializer(StreamWriter writer, FuncDefine function, TypeDefine owner, CodeScope body, int tabCount)
 	{
 		if (!function.isUsedByOtherModules) writer.Write("static ");
-		writer.Write("void ");
+		writer.Write(Lowering.initReports(function) ? "EzStatus " : "void ");
 		this.writeFuncName(writer, function);
 		this.writeValueSuffix(writer, this.activeFunctionValues);
 		writer.Write("__init(");

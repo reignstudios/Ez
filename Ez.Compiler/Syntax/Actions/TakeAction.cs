@@ -445,7 +445,64 @@ public class TakeAction : KeyAction
 			}
 		}
 		
-		analyzeScope(codeScope, invalidated, null, frame);
+		var outerInitOwner = fallibleInitOwner;
+		fallibleInitOwner = null;
+		if (Lowering.initReports(funcDef)) fallibleInitOwner = funcDef.ownDefine as TypeDefine;
+		try
+		{
+			analyzeScope(codeScope, invalidated, null, frame);
+		}
+		finally
+		{
+			fallibleInitOwner = outerInitOwner;
+		}
+	}
+
+	// The type whose fallible `init` is being analyzed: its owning fields are tracked like locals.
+	private static TypeDefine? fallibleInitOwner;
+
+	private static bool isOwningField(VarDefine field)
+	{
+		if (!field.isMember() || field.hasAttribute<UnsafeAttribute>()) return false;
+		if (field.getTypeName() is not TypeName type || type.isWeak() || type.hasPointerMarks()) return false;
+		if (field.isIndirectRef(type)) return false;
+		if (type.getTypeDefine() is not TypeDefine typeDef) return false;
+		var actualType = typeDef.getTypeDefine() ?? typeDef;
+		return actualType.isOwningModifierAllowed() && !actualType.hasAttribute<ExternAttribute>();
+	}
+
+	private static void recordFieldAssignment(Node lhs, OwnershipState state)
+	{
+		if (fallibleInitOwner == null) return;
+		if (lhs is not DotOperator dot || unwrapParentheses(dot.nodeA) is not Name { isMe: true }) return;
+		if (dot.nodeB is not Name { define: VarDefine field } || field.ownDefine != fallibleInitOwner) return;
+		if (isOwningField(field)) state.assignField(field);
+	}
+
+	// A failure exit of a fallible `init` also drops the owning fields of `me` assigned so far.
+	private static VarDefine[] withFieldFrees(VarDefine[] frees, OwnershipState state, Token where)
+	{
+		if (fallibleInitOwner == null || fallibleInitOwner.definition is not CodeScope scope || scope.varDefines == null) return frees;
+
+		var all = new List<VarDefine>(frees);
+		for (var i = scope.varDefines.Length - 1; i >= 0; --i)
+		{
+			var field = scope.varDefines[i];
+			if (!state.fieldMayBeAssigned(field)) continue;
+			if (!state.fieldIsAssigned(field))
+				throw new Compiler.Error($"Field `{field.nameToken.toText()}` is assigned on only some paths to this failure: {where.toError()}");
+
+			all.Add(field);
+			var typeDef = field.getTypeName()!.getTypeDefine()!;
+			var actualType = typeDef.getTypeDefine() ?? typeDef;
+			if (actualType.freeFuncDefine is FuncDefine destructor)
+			{
+				if (collectingFlow) analyzeCallEffect(destructor, new OwnershipState(state));
+				field.ownModule?.addUsedFuncDefine(destructor);
+				if (destructor.ownModule != field.ownModule) destructor.isUsedByOtherModules = true;
+			}
+		}
+		return all.ToArray();
 	}
 
 	private sealed class OwnershipState
@@ -481,9 +538,18 @@ public class TakeAction : KeyAction
 		private readonly HashSet<object> maybeConsumed = new();
 		private readonly HashSet<object> definitelyHandled = new();
 
+		private readonly HashSet<VarDefine> fieldsAssigned = new(); // On every path.
+		private readonly HashSet<VarDefine> fieldsMaybeAssigned = new(); // On some path.
+
+		public void assignField(VarDefine field) { fieldsAssigned.Add(field); fieldsMaybeAssigned.Add(field); }
+		public bool fieldIsAssigned(VarDefine field) => fieldsAssigned.Contains(field);
+		public bool fieldMayBeAssigned(VarDefine field) => fieldsMaybeAssigned.Contains(field);
+
 		public OwnershipState() {}
 		public OwnershipState(OwnershipState other)
 		{
+			fieldsAssigned.UnionWith(other.fieldsAssigned);
+			fieldsMaybeAssigned.UnionWith(other.fieldsMaybeAssigned);
 			valid.UnionWith(other.valid);
 			unset.UnionWith(other.unset);
 			assigned.UnionWith(other.assigned);
@@ -498,7 +564,8 @@ public class TakeAction : KeyAction
 		public void Remove(object binding) { maybeConsumed.Remove(binding); definitelyHandled.Remove(binding); }
 		public bool IsSubsetOf(OwnershipState other) => maybeConsumed.IsSubsetOf(other.maybeConsumed) && other.valid.IsSubsetOf(valid) &&
 			unset.IsSubsetOf(other.unset) && assigned.IsSubsetOf(other.assigned) &&
-			other.definitelyHandled.IsSubsetOf(definitelyHandled);
+			other.definitelyHandled.IsSubsetOf(definitelyHandled) &&
+			fieldsMaybeAssigned.IsSubsetOf(other.fieldsMaybeAssigned) && other.fieldsAssigned.IsSubsetOf(fieldsAssigned);
 		
 		public void merge(OwnershipState other)
 		{
@@ -507,6 +574,8 @@ public class TakeAction : KeyAction
 			assigned.UnionWith(other.assigned);
 			maybeConsumed.UnionWith(other.maybeConsumed);
 			definitelyHandled.IntersectWith(other.definitelyHandled);
+			fieldsAssigned.IntersectWith(other.fieldsAssigned);
+			fieldsMaybeAssigned.UnionWith(other.fieldsMaybeAssigned);
 		}
 
 		public void replace(OwnershipState other)
@@ -521,6 +590,10 @@ public class TakeAction : KeyAction
 			definitelyHandled.Clear();
 			maybeConsumed.UnionWith(other.maybeConsumed);
 			definitelyHandled.UnionWith(other.definitelyHandled);
+			fieldsAssigned.Clear();
+			fieldsAssigned.UnionWith(other.fieldsAssigned);
+			fieldsMaybeAssigned.Clear();
+			fieldsMaybeAssigned.UnionWith(other.fieldsMaybeAssigned);
 		}
 	}
 
@@ -756,7 +829,7 @@ public class TakeAction : KeyAction
 		if (node is FailAction failAction)
 		{
 			failAction.freeScopeExits.Clear();
-			failAction.scopeExitFrees = frame.collect(invalidated, true, false, failAction.freeScopeExits);
+			failAction.scopeExitFrees = withFieldFrees(frame.collect(invalidated, true, false, failAction.freeScopeExits), invalidated, failAction.keyToken);
 			return true;
 		}
 
@@ -772,7 +845,7 @@ public class TakeAction : KeyAction
 			}
 
 			faultAction.freeScopeExits.Clear();
-			faultAction.scopeExitFrees = frame.collect(invalidated, true, false, faultAction.freeScopeExits);
+			faultAction.scopeExitFrees = withFieldFrees(frame.collect(invalidated, true, false, faultAction.freeScopeExits), invalidated, faultAction.keyToken);
 			return true;
 		}
 
@@ -1203,7 +1276,7 @@ public class TakeAction : KeyAction
 
 		call.propagatesFault = true;
 		call.faultExits.Clear();
-		call.faultFrees = activeFrame.collect(new OwnershipState(state), true, false, call.faultExits);
+		call.faultFrees = withFieldFrees(activeFrame.collect(new OwnershipState(state), true, false, call.faultExits), state, call.openToken);
 	}
 
 	private static void analyzeExpr(Node expr, OwnershipState invalidated)
@@ -1323,7 +1396,7 @@ public class TakeAction : KeyAction
 				{
 					faultHandler.propagates = true;
 					faultHandler.freeScopeExits.Clear();
-					faultHandler.scopeExitFrees = activeFrame.collect(new OwnershipState(entry), true, false, faultHandler.freeScopeExits);
+					faultHandler.scopeExitFrees = withFieldFrees(activeFrame.collect(new OwnershipState(entry), true, false, faultHandler.freeScopeExits), entry, faultHandler.token);
 				}
 
 				foreach (var clause in clauses)
@@ -1375,6 +1448,7 @@ public class TakeAction : KeyAction
 					{
 						invalidated.write(local);
 					}
+					recordFieldAssignment(lhs, invalidated);
 					if (validityKey(lhs) is { } assigned)
 					{
 						if (currentFlow != null && isGlobalFact(assigned) && assigned.binding is VarDefine global)

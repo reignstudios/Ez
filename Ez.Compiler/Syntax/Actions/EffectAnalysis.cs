@@ -155,7 +155,10 @@ internal static class EffectAnalysis
 					if (effect == "fault") break; // Reported by the entry point at run time.
 					throw new Compiler.Error($"A `fail` cannot escape the entry point: {where}");
 				}
-				throw new Compiler.Error($"A fallible `init` is not supported yet: {where}");
+				if (function.ownDefine is TypeDefine initOwner && !function.isAlias &&
+					(initOwner.isTuple() || initOwner.keyToken.kind == Token.Kind.PieceKeyword))
+					break;
+				throw new Compiler.Error($"A fallible `init` is not supported yet for this kind of type: {where}");
 			default:
 				throw new Compiler.Error($"`{effect}` is not allowed here: {where}");
 		}
