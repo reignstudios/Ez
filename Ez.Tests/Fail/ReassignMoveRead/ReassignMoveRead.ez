@@ -1,0 +1,13 @@
+object Item
+{
+	var me.value Int
+	init() { me.value = 1 }
+}
+
+init()
+{
+	out source = Item()
+	var destination = Item()
+	destination = source
+	C.Lib.exit(source.value)
+}

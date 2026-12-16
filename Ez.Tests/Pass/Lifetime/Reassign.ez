@@ -60,8 +60,61 @@ func replace(id Int) Int
 	return kept.id
 }
 
+# `other` is not read again, so the take is implied.
+func lastRead() Int
+{
+	out other = Tracked(1)
+	var kept = Tracked(2)
+	kept = other
+	return kept.id
+}
+
+# `other` is reassigned before its next read, so the take is implied.
+func reassigned() Int
+{
+	out other = Tracked(1)
+	var kept = Tracked(2)
+	kept = other
+	other = Tracked(3)
+	var sum = kept.id + other.id
+	free other
+	return sum
+}
+
+func explicitTake() Int
+{
+	out other = Tracked(1)
+	var kept = Tracked(2)
+	kept = take other
+	return kept.id
+}
+
+func explicitCopy() Int
+{
+	var other = Tracked(1)
+	var kept = Tracked(2)
+	kept = copy other
+	return kept.id + other.id
+}
+
 init()
 {
+	dropped = 0
+	if lastRead() != 1 { C.Lib.exit(17) }
+	if dropped != 2 { C.Lib.exit(18) }
+
+	dropped = 0
+	if reassigned() != 4 { C.Lib.exit(19) }
+	if dropped != 3 { C.Lib.exit(20) }
+
+	dropped = 0
+	if explicitTake() != 1 { C.Lib.exit(21) }
+	if dropped != 2 { C.Lib.exit(22) }
+
+	dropped = 0
+	if explicitCopy() != 2 { C.Lib.exit(23) }
+	if dropped != 3 { C.Lib.exit(24) }
+
 	dropped = 0
 	if plain() != 3 { C.Lib.exit(1) }
 	if dropped != 3 { C.Lib.exit(2) }

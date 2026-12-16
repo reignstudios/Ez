@@ -887,6 +887,7 @@ public class TakeAction : KeyAction
 				if (varDefine.assignment != null)
 				{
 					analyzeOwningValue(varDefine.assignment.node, varDefine.isLocal() ? varDefine : null, invalidated);
+					rejectSharedOwner(varDefine.assignment.node, varDefine, varDefine.getTypeName(), varDefine.nameToken);
 				}
 				
 				invalidated.Remove(varDefine);
@@ -1100,6 +1101,32 @@ public class TakeAction : KeyAction
 		state.valid.RemoveWhere(path => path.includes(new ValidityPath(null, binding)));
 	}
 
+	// A plain name assigned into an owning binding must give up its owner. An `out` local or `in` parameter
+	// does so through the implied take; a `var` local or a borrowed parameter cannot, and would leave two owners.
+	private static void rejectSharedOwner(Node value, DataDefine? destination, TypeName? type, Token token)
+	{
+		if (token.isGenerated() || destination == null || destination.hasAttribute<UnsafeAttribute>()) return;
+		if (destination is VarDefine { isCompilerGenerated: true }) return;
+		if (type == null || type.isWeak() || type.hasPointerMarks()) return;
+		var kind = destination.getEffectiveKeyKind();
+		if (kind is not (Token.Kind.VarKeyword or Token.Kind.OutKeyword or Token.Kind.InKeyword)) return;
+
+		var typeDefine = type.getTypeDefine();
+		var actualType = typeDefine?.getTypeDefine() ?? typeDefine;
+		if (actualType == null || actualType is GenericDefine || !actualType.isOwningModifierAllowed() || actualType.hasAttribute<ExternAttribute>()) return;
+
+		if (unwrapParentheses(value) is not Name source || source is TypeName || source.isMe) return;
+		if (source.define is not DataDefine binding || binding == destination || binding.hasAttribute<UnsafeAttribute>()) return;
+		if (source.getTypeName() is not TypeName sourceType || sourceType.isWeak() || sourceType.hasPointerMarks()) return;
+
+		var shares = false;
+		if (binding is VarDefine local) shares = local.isLocal() && local.isVar() && !local.isCompilerGenerated && !local.isIteratorBinding && local.meToken == null;
+		else if (binding is ParamDefine parameter) shares = !parameter.isIn() && !parameter.isSpecializationParameter;
+		if (!shares) return;
+
+		throw new Compiler.Error($"`{source.token.toText()}` does not give up its owner; use `copy`, or make it an `out` local or `in` parameter: {token.toError()}");
+	}
+
 	// Assigning to an owning `var` local drops the value it held. The local may be unset on some
 	// paths, and the analysis can visit an assignment more than once, so differing answers become a test.
 	private static void recordPreviousDrop(BinaryOperator assignment, VarDefine local, OwnershipState state)
@@ -1256,6 +1283,8 @@ public class TakeAction : KeyAction
 					var lhs = unwrapParentheses(binOp.nodeA);
 					var destination = (lhs as Name)?.define as VarDefine;
 					analyzeOwningValue(binOp.nodeB, destination?.isLocal() == true ? destination : null, invalidated);
+					if (binOp.funcDefine == null)
+						rejectSharedOwner(binOp.nodeB, binOp.nodeA.findTail<Name>()?.define as DataDefine, lhs.getTypeName(), binOp.token);
 					var wasAssigned = destination == null || invalidated.mayBeAssigned(destination);
 					if (binOp.funcDefine == null && destination != null && lhs is not TypeName)
 					{

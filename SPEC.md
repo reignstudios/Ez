@@ -295,6 +295,8 @@ The compiler injects four concrete iterators into each `@integer` type before re
 - **Additional Notes**: 
 	- Allowed for locals, globals, and type fields (`var me.field`).
 	- Local owning `var` bindings cannot transfer ownership and **always** invoke destruction at every scope exit (end of block, `return`, `break`).
+	- Assigning to an owning `var` local destroys the owner it held. The new value is fully evaluated first, so it may read the old owner, and a failing value (`!?`) leaves the old owner in place. A local that is assigned on only some paths to the assignment is tested at run time.
+	- The assigned value must be a fresh owner: a constructor or `out` result, `copy other`, or `take other`. A plain `owning = other` is not a special case. It is accepted only where the `take` can be implied, which requires `other` to be an `out` local or `in` parameter that is not read again before it is reassigned. Naming another `var` local or a borrowed parameter is an error, since it would leave two owners.
 
 ### `ref`
 - **Model intent**: Non-owning stack borrow.
@@ -312,6 +314,7 @@ The compiler injects four concrete iterators into each `@integer` type before re
 	- Valid **only** on the stack (never on type fields except `tuple`).
 	- Never auto-frees at scope exit.
 	- Ownership must be explicitly transferred (`take`) or destroyed (`free`) before scope exit.
+	- Never auto-frees on assignment either: an `out` local or `in` parameter that still holds an owner must be taken or freed before it is assigned again.
 
 ## Function Parameters & Return Bindings
 
