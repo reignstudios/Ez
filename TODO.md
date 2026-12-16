@@ -9,7 +9,8 @@ Error handling (`PLAN_FINAL_3_ERRORS.md`):
 - [ ] Phase 3 (`init`): fallible `init` with field tracking (section 5).
 	- [x] Inline types: `piece`, `tuple` (`tuple` shares the path but has no test of its own yet).
 	- [x] Heap type `object` (and `error`), without a user base type.
-	- [ ] Heap type `memory`; stale weak reference test after a failed `object` `init`.
+	- [x] `tuple` and stale weak reference after a failed `object` `init` (`Pass/Lifetime/FailInitMore.ez`).
+	- [ ] Heap type `memory`.
 	- [ ] `entity` and `aspect`.
 	- [ ] Base call `me(args)` failure in both directions.
 - [ ] Phase 5: `??` chains, conditions on optional and weak values.
@@ -18,6 +19,7 @@ Error handling (`PLAN_FINAL_3_ERRORS.md`):
 Circle back after error handling:
 
 - [ ] The unary negative operator overload still declares and returns its type explicitly (`func me - () V3D<T> { return V3D<T>(-me.x, -me.y, -me.z) }` in `Ez.Library/Ez/Math-Vec3D.ez` line 102, and the other vector/normal types), while the binary operators (`func me - (n T) { me.x -= n ... }`) use the injected return form. Align it once `me`-as-reference in `struct` has settled.
+- [ ] A module global declared after a type whose `init` uses it is emitted too late in the generated C (`'<Module>_seen' undeclared`); seen while writing `FailInitMore.ez`, not yet investigated.
 - [ ] An argument-count mismatch on a module function reports "Can't find name token" (seen with `C.Math.powf(n)`); report the mismatch instead.
 - [ ] Improve Ez diagnostics for casts currently rejected by the C compiler.
 - [ ] Revisit generic call binding.

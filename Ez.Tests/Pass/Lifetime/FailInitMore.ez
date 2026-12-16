@@ -1,0 +1,66 @@
+var dropped Int = 0
+
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + 1 }
+}
+
+# Stored weakly during `init`.
+var seen Node! = nil
+
+object Node
+{
+	var me.id Int
+	init(id Int, stage Int)
+	{
+		me.id = id
+		seen = me
+		if stage == 0 { fail }
+	}
+}
+
+tuple Bundle
+{
+	var me.item Tracked
+	var me.stage Int
+
+	init(stage Int)
+	{
+		if stage == 0 { fail }
+		me.item = Tracked(1)
+		if stage == 1 { fail }
+		me.stage = stage
+	}
+}
+
+func bundle(stage Int) Int
+{
+	var made = Bundle(stage) !? { return -1 }
+	return made.stage
+}
+
+func node(stage Int) Int
+{
+	var made = Node(7, stage) !? { return -1 }
+	if seen == nil { C.Lib.exit(20) }
+	return made.id
+}
+
+init()
+{
+	if bundle(0) != -1 { C.Lib.exit(2) }
+	if dropped != 0 { C.Lib.exit(3) }
+	if bundle(1) != -1 { C.Lib.exit(4) }
+	if dropped != 1 { C.Lib.exit(5) }
+	if bundle(2) != 2 { C.Lib.exit(6) }
+	if dropped != 2 { C.Lib.exit(7) }
+
+	# A weak reference taken during a failed `init` is stale.
+	if node(0) != -1 { C.Lib.exit(8) }
+	if seen != nil { C.Lib.exit(9) }
+
+	if node(1) != 7 { C.Lib.exit(10) }
+	if seen != nil { C.Lib.exit(11) }
+}
