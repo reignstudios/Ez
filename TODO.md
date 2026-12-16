@@ -8,7 +8,8 @@ Error handling (`PLAN_FINAL_3_ERRORS.md`):
 - [x] Phase 4: `error` types, `fault`, `!!`.
 - [ ] Phase 3 (`init`): fallible `init` with field tracking (section 5).
 	- [x] Inline types: `piece`, `tuple` (`tuple` shares the path but has no test of its own yet).
-	- [ ] Heap types: `object`, `memory`.
+	- [x] Heap type `object` (and `error`), without a user base type.
+	- [ ] Heap type `memory`; stale weak reference test after a failed `object` `init`.
 	- [ ] `entity` and `aspect`.
 	- [ ] Base call `me(args)` failure in both directions.
 - [ ] Phase 5: `??` chains, conditions on optional and weak values.

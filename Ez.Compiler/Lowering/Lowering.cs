@@ -334,7 +334,49 @@ internal sealed class Lowering
 						if (!parameter.isSpecializationParameter) arguments.Add(IrValue.read(IrPlace.ofLocal(this.locals[parameter])));
 					}
 				}
-				this.statements.Add(IrStatement.call(symbol + initSuffix, arguments.ToArray(), null));
+				if (initReports(funcDef))
+				{
+					if (!owner.isHeapType())
+					{
+						this.statements.Add(IrStatement.call(symbol + initSuffix, arguments.ToArray(), null));
+					}
+					else
+					{
+						if (owner.deadRoot == null || resultTypeName == null) throw unsupported("fallible constructor");
+						var status = IrPlace.ofLocal(this.function.addTemporary(statusType));
+						this.statements.Add(IrStatement.call(symbol + initSuffix, arguments.ToArray(), status));
+
+						// The storage goes back to the dead list; `fini` does not run.
+						var failed = new List<IrStatement>();
+						var heapHeader = IrPlace.ofTarget(IrValue.cast(IrValue.read(me), IrType.pointer(this.namedType(owner.getHeapHeaderDefine()!, null))));
+						if (!owner.isError())
+						{
+							var genType = IrType.primitive("uintptr_t", IrNumeric.Unsigned, 8);
+							var generation = IrPlace.ofField(heapHeader, "_genID", genType);
+							failed.Add(IrStatement.assign(generation, IrValue.binary(IrBinaryOp.Add, IrValue.read(generation), IrValue.ofInteger(1, genType), genType)));
+						}
+						var deadSymbol = this.names.pathSymbolIn(owner.deadRoot, resultTypeName);
+						this.function.addExtern(deadSymbol, voidPointerType);
+						var dead = IrPlace.ofGlobal(deadSymbol, voidPointerType);
+						failed.Add(IrStatement.assign(IrPlace.ofField(heapHeader, "_next", voidPointerType), IrValue.read(dead)));
+						failed.Add(IrStatement.assign(dead, IrValue.cast(IrValue.read(me), voidPointerType)));
+						if (EffectAnalysis.mayFail(funcDef) && EffectAnalysis.mayFault(funcDef))
+						{
+							var isFault = IrValue.binary(IrBinaryOp.Equal, IrValue.read(status), IrValue.ofInteger(2, statusType), this.boolType());
+							failed.Add(IrStatement.branch(isFault, new List<IrStatement> { IrStatement.ret(this.faultValue(funcDef, resultTypeName, this.valueType)) }, null));
+							failed.Add(IrStatement.ret(this.failureValue(funcDef, resultTypeName, this.valueType)));
+						}
+						else if (EffectAnalysis.mayFault(funcDef)) failed.Add(IrStatement.ret(this.faultValue(funcDef, resultTypeName, this.valueType)));
+						else failed.Add(IrStatement.ret(this.failureValue(funcDef, resultTypeName, this.valueType)));
+
+						var isFailed = IrValue.binary(IrBinaryOp.NotEqual, IrValue.read(status), IrValue.ofInteger(0, statusType), this.boolType());
+						this.statements.Add(IrStatement.branch(isFailed, failed, null));
+					}
+				}
+				else
+				{
+					this.statements.Add(IrStatement.call(symbol + initSuffix, arguments.ToArray(), null));
+				}
 				this.statements.Add(IrStatement.ret(IrValue.read(me)));
 				break;
 		}
@@ -383,7 +425,9 @@ internal sealed class Lowering
 	{
 		if (!EffectAnalysis.mayFail(funcDef) && !EffectAnalysis.mayFault(funcDef)) return FailureForm.None;
 		// A type's `init` reports through the status of its `__init`.
-		if (funcDef.keyToken.kind == Token.Kind.InitKeyword && funcDef.ownDefine is TypeDefine) return FailureForm.None;
+		// The constructor of a heap type turns that status into a sentinel.
+		if (funcDef.keyToken.kind == Token.Kind.InitKeyword && funcDef.ownDefine is TypeDefine initOwner)
+			return initOwner.isHeapType() ? FailureForm.Sentinel : FailureForm.None;
 		if (typeName == null || funcDef.returnDefine == null) return FailureForm.Direct;
 		if (funcDef.returnDefine.isIndirectRef(typeName)) return FailureForm.Sentinel;
 		if (returnsThroughDestination(funcDef, typeName)) return FailureForm.OutParam;
@@ -1940,7 +1984,7 @@ internal sealed class Lowering
 			var built = this.lowerConstruct(call, result, fresh, context);
 			if (built != null) return built;
 		}
-		if (initReports(call.funcDefine)) throw unsupported("fallible init call");
+		if (initReports(call.funcDefine) && !((TypeDefine)call.funcDefine.ownDefine!).isHeapType()) throw unsupported("fallible init call");
 		return this.lowerInvokeIn(call.funcDefine, call.node.findMeNode(), call.arguments, result, needValue, null, context, call.valueSpecialization, false, fresh, call);
 	}
 

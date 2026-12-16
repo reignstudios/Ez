@@ -1,0 +1,78 @@
+var dropped Int = 0
+var finished Int = 0
+
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + 1 }
+}
+
+error SetupError
+{
+	var me.code Int
+	init(code Int) { me.code = code }
+}
+
+func check(value Int)
+{
+	if value == 3 { fault SetupError(value) }
+}
+
+object Pipeline
+{
+	var me.first Tracked
+	var me.second Tracked
+	var me.stage Int
+
+	init(stage Int)
+	{
+		if stage == 0 { fail }
+		me.first = Tracked(1)
+		if stage == 1 { fail }
+		me.second = Tracked(2)
+		if stage == 2 { fail }
+		check(stage)
+		me.stage = stage
+	}
+
+	fini() { finished = finished + 1 }
+}
+
+func build(stage Int) Int
+{
+	var pipe = Pipeline(stage) !? { return -1 }
+	return pipe.stage
+}
+
+func buildOrFault(stage Int) Int
+{
+	var result = build(stage) !! e SetupError { return 100 + e.code }
+	return result
+}
+
+init()
+{
+	if build(0) != -1 { C.Lib.exit(2) }
+	if dropped != 0 { C.Lib.exit(3) }
+
+	if build(1) != -1 { C.Lib.exit(4) }
+	if dropped != 1 { C.Lib.exit(5) }
+
+	dropped = 0
+	if build(2) != -1 { C.Lib.exit(6) }
+	if dropped != 2 { C.Lib.exit(7) }
+
+	dropped = 0
+	if buildOrFault(3) != 103 { C.Lib.exit(8) }
+	if dropped != 2 { C.Lib.exit(9) }
+
+	# `fini` does not run for an instance whose `init` failed.
+	if finished != 0 { C.Lib.exit(10) }
+
+	# The storage of the failed instances is reused.
+	dropped = 0
+	if build(4) != 4 { C.Lib.exit(11) }
+	if dropped != 2 { C.Lib.exit(12) }
+	if finished != 1 { C.Lib.exit(13) }
+}

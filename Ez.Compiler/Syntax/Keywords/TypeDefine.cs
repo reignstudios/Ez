@@ -65,7 +65,7 @@ public class TypeDefine : KeyDefine
 	internal FuncDefine? freeFuncDefine;
 	internal FuncDefine? killFuncDefine;
 	internal VarDefine? lostRoot;
-	private VarDefine? deadRoot;
+	internal VarDefine? deadRoot;
 	
 	internal bool usesMemberTake;
 	internal CopyAction[]? genericCopyActions;
