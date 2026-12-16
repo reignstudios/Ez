@@ -8,6 +8,24 @@ aspect Life
 	}
 }
 
+entity Unit
+{
+	var me.life Life
+
+	init(hp Int)
+	{
+		me.life = Life(hp)
+	}
+
+	# An aspect is only constructed inside its entity's `init`.
+	func me.reset(hp Int)
+	{
+		me.life = Life(hp)
+	}
+}
+
 init()
 {
+	ref unit = Unit(1)
+	unit.reset(2)
 }

@@ -156,7 +156,7 @@ internal static class EffectAnalysis
 					throw new Compiler.Error($"A `fail` cannot escape the entry point: {where}");
 				}
 				if (function.ownDefine is TypeDefine initOwner && !function.isAlias &&
-					(initOwner.isTuple() || initOwner.keyToken.kind == Token.Kind.PieceKeyword))
+					(initOwner.isTuple() || initOwner.isAspect() || initOwner.keyToken.kind == Token.Kind.PieceKeyword))
 					break;
 				if (function.ownDefine is TypeDefine heapOwner && !function.isAlias &&
 					(heapOwner.isObject() || heapOwner.isError() || (heapOwner.isEntity() && heapOwner != Compiler.ezType_Entity) || (heapOwner.isMemory() && heapOwner != Compiler.ezType_Memory)))

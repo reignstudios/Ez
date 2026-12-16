@@ -1021,7 +1021,8 @@ internal sealed class Lowering
 			var typeDefine = typeName?.getTypeDefine();
 			var actual = typeDefine?.getTypeDefine() ?? typeDefine;
 			if (typeName == null || actual == null) throw unsupported("untyped cleanup");
-			if (!actual.isOwningModifierAllowed() || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) continue;
+			var isAspectField = local.isMember() && actual.isAspect();
+			if ((!actual.isOwningModifierAllowed() && !isAspectField) || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) continue;
 			if (local.isMember())
 			{
 				this.lowerFieldDrop(local, typeName, actual);
@@ -1612,6 +1613,7 @@ internal sealed class Lowering
 				targetTypeName = null;
 			}
 
+			if (this.tryLowerAspectConstruct(oper, target, targetTypeName)) return;
 			if (this.tryLowerReplace(oper, target, targetTypeName)) return;
 			this.lowerStore(target, oper.nodeB, targetTypeName, this.isFreshField(target, oper.nodeB));
 			return;
@@ -1643,7 +1645,33 @@ internal sealed class Lowering
 		this.statements.Add(IrStatement.assign(place, IrValue.binary(op, current, operand, place.type)));
 	}
 
-	// Inside an `init`, a field of `me` can be built in place when the value assigned does not use `me`:
+	// `me.field = Aspect(args)` inside an `init`: the aspect's `__init` runs on its slot in the entity's storage.
+	private Call? aspectCall;
+	private IrValue? aspectSlot;
+
+	private bool tryLowerAspectConstruct(BinaryOperator oper, IrPlace target, TypeName? typeName)
+	{
+		if (typeName == null || typeName.hasPointerMarks() || typeName.isWeak()) return false;
+		var typeDefine = typeName.getTypeDefine();
+		var actual = typeDefine?.getTypeDefine() ?? typeDefine;
+		if (actual == null || !actual.isAspect()) return false;
+
+		var value = TakeAction.unwrapParentheses(oper.nodeB);
+		var failHandler = value as FailHandler;
+		if (failHandler != null) value = TakeAction.unwrapParentheses(failHandler.node);
+		if (value is not Call call || call.funcDefine == null) return false;
+		if (call.funcDefine.keyToken.kind != Token.Kind.InitKeyword || call.funcDefine.ownDefine != actual) return false;
+
+		this.aspectCall = call;
+		this.aspectSlot = IrValue.read(target);
+		if (failHandler != null) this.lowerFailHandler(failHandler, false);
+		else this.lowerCall(call, null, false);
+		this.aspectCall = null;
+		this.aspectSlot = null;
+		return true;
+	}
+
+
 	// nothing else can reach the instance yet.
 	private bool isFreshField(IrPlace target, Node source)
 	{
@@ -2074,6 +2102,13 @@ internal sealed class Lowering
 			return null;
 		}
 		var context = this.bound(call.getGenericContextTypeName());
+		if (call == this.aspectCall)
+		{
+			var slot = this.aspectSlot!;
+			this.aspectCall = null;
+			this.lowerInvokeIn(call.funcDefine, null, call.arguments, null, false, slot, context, call.valueSpecialization, site: call);
+			return null;
+		}
 		if ((needValue || initReports(call.funcDefine)) && isInlineInit(call.funcDefine))
 		{
 			var built = this.lowerConstruct(call, result, fresh, context);

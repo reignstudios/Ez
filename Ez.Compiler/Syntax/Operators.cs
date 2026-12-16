@@ -283,7 +283,17 @@ public class BinaryOperator : Operator
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		this.nodeA.resolveStatements(ownModule, ownScope, null, caller);
+		var slotInit = this.findAspectSlotInit(ownScope);
+		if (slotInit != null) slotInit.isAspectSlotInit = true;
 		this.nodeB.resolveStatements(ownModule, ownScope, null, caller);
+		if (slotInit != null && slotInit.funcDefine?.ownDefine is TypeDefine slotType && slotType.isAspect())
+		{
+			var slotField = this.nodeA.findTail<Name>()?.define as VarDefine;
+			var fieldType = slotField?.getTypeDefine();
+			fieldType = fieldType?.getTypeDefine() ?? fieldType;
+			if (slotField == null || !slotField.isMember() || fieldType != slotType || this.nodeA.getTypeName()?.isWeak() == true)
+				throw new Compiler.Error($"An `aspect` can only be constructed into a field of its own type: {this.token.toError()}");
+		}
 		if (this.token.kind == Token.Kind.AsKeyword)
 		{
 			var source = this.nodeA.getTypeDefine();
@@ -429,7 +439,8 @@ public class BinaryOperator : Operator
 							throw new Compiler.Error($"Cannot assign to `def` constant: {this.token.toError()}");
 						}
 
-						if (this.token.line >= 0 && !targetVar.isCompilerGenerated && targetVar.isMember() && targetVar.isAspect())
+						if (this.token.line >= 0 && !targetVar.isCompilerGenerated && targetVar.isMember() && targetVar.isAspect() &&
+							!this.isAspectConstruction(ownScope))
 						{
 							throw new Compiler.Error($"Cannot overwrite an `entity`'s owned `aspect` member directly; mutate its fields instead: {this.token.toError()}");
 						}
@@ -439,6 +450,30 @@ public class BinaryOperator : Operator
 
 			// TODO: Check for condition operators (<, >, <=, >=, !=, ==) and assignment operator (=) are matching types.
 		}
+	}
+
+	// `me.field = Aspect(args)` inside an `init`: the aspect is built in its slot.
+	private bool isAspectConstruction(Scope? ownScope)
+	{
+		var call = this.findAspectSlotInit(ownScope);
+		return call != null && call.funcDefine?.ownDefine is TypeDefine constructed && constructed.isAspect();
+	}
+
+	// The call in `me.field = Call(args)` (optionally with `!?`) directly inside an `entity` `init`.
+	private Call? findAspectSlotInit(Scope? ownScope)
+	{
+		if (this.token.kind != Token.Kind.EqualOperator) return null;
+		if (this.nodeA is not DotOperator { nodeA: Name { isMe: true } }) return null;
+
+		var value = TakeAction.unwrapParentheses(this.nodeB);
+		if (value is FailHandler failHandler) value = TakeAction.unwrapParentheses(failHandler.node);
+		if (value is not Call call) return null;
+
+		var scope = ownScope;
+		while (scope?.owner is { } ownerNode && ownerNode is not FuncDefine && ownerNode.ownScope != scope)
+			scope = ownerNode.ownScope;
+		if (scope?.owner is not FuncDefine { keyToken.kind: Token.Kind.InitKeyword, ownDefine: TypeDefine owner } || !owner.isEntity()) return null;
+		return call;
 	}
 
 	internal static bool isConstTarget(Node node)

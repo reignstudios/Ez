@@ -484,12 +484,22 @@ public class TakeAction : KeyAction
 		return actualType.isOwningModifierAllowed() && !actualType.hasAttribute<ExternAttribute>();
 	}
 
-	private static void recordFieldAssignment(Node lhs, OwnershipState state)
+	private static void recordFieldAssignment(Node lhs, OwnershipState state, bool isGenerated)
 	{
 		if (fallibleInitOwner == null) return;
 		if (lhs is not DotOperator dot || unwrapParentheses(dot.nodeA) is not Name { isMe: true }) return;
 		if (dot.nodeB is not Name { define: VarDefine field } || field.ownDefine != fallibleInitOwner) return;
-		if (isOwningField(field)) state.assignField(field);
+		// The generated binding of an aspect field to its slot builds nothing; only `me.field = Aspect(args)` does.
+		if (isOwningField(field) || (!isGenerated && isAspectField(field))) state.assignField(field);
+	}
+
+	// An aspect built by `me.field = Aspect(args)` is dropped again when the entity's `init` fails later.
+	private static bool isAspectField(VarDefine field)
+	{
+		if (!field.isMember() || field.getTypeName() is not TypeName type || type.isWeak() || type.hasPointerMarks()) return false;
+		var typeDef = type.getTypeDefine();
+		var actualType = typeDef?.getTypeDefine() ?? typeDef;
+		return actualType != null && actualType.isAspect() && actualType.freeFuncDefine != null;
 	}
 
 	// A failure exit of a fallible `init` also drops the owning fields of `me` assigned so far.
@@ -1530,7 +1540,7 @@ public class TakeAction : KeyAction
 					{
 						invalidated.write(local);
 					}
-					recordFieldAssignment(lhs, invalidated);
+					recordFieldAssignment(lhs, invalidated, binOp.token.isGenerated());
 					if (validityKey(lhs) is { } assigned)
 					{
 						if (currentFlow != null && isGlobalFact(assigned) && assigned.binding is VarDefine global)

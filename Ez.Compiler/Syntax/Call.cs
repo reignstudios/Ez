@@ -5,6 +5,7 @@ public class Call : Bracket
 	public FuncDefine? funcDefine;
 	internal bool isIteratorCall;
 	internal TypeDefine? baseInitOwner;
+	internal bool isAspectSlotInit;
 	internal bool isImplicitInitializer;
 
 	// Set when a fault from this call leaves the function directly: the cleanup that runs first.
@@ -62,6 +63,11 @@ public class Call : Bracket
 		}
 		else if (!this.isImplicitInitializer) this.resolveOrdinaryCall(ownModule, ownScope);
 		this.validateCall(ownModule, ownScope);
+		if (!this.isAspectSlotInit && this.funcDefine != null && this.funcDefine.keyToken.kind == Token.Kind.InitKeyword &&
+			this.funcDefine.ownDefine is TypeDefine constructed && constructed.isAspect())
+		{
+			throw new Compiler.Error($"An `aspect` can only be constructed as `me.field = Aspect(...)` inside an `entity` `init`: {this.openToken.toError()}");
+		}
 		TakeAction.recordResolvedCall(this);
 		MutationAnalysis.recordCall(this);
 	}

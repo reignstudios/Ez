@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 
 using System.IO;
 using System.Linq;
@@ -60,6 +60,8 @@ public partial class Builder_C
 		if (initOwner?.isMemory() == true && initOwner != Compiler.ezType_Memory) initOwner = null;
 		if (initOwner != null && funcDef.definition is CodeScope initBody)
 			this.writeInitializer(writer, funcDef, initOwner, initBody, tabCount);
+		// An aspect is only built in its entity's slot, so it has no constructor of its own.
+		if (initOwner != null && initOwner.isAspect()) return;
 
 		var funcTypeName = funcDef.getTypeName() is TypeName unboundFuncTypeName ? this.getBoundTypeName(unboundFuncTypeName) : null;
 		var viaDestination = funcTypeName != null && Lowering.returnsThroughDestination(funcDef, funcTypeName);
@@ -227,7 +229,7 @@ public partial class Builder_C
 		this.writeValueSuffix(writer, this.activeFunctionValues);
 		writer.Write("__init(");
 		this.writeTypeName(writer, this.getBoundTypeName(function.getTypeName()!), DefineContext.Member);
-		writer.Write(owner.isHeapType() ? " me" : "* me");
+		writer.Write(owner.isPointerWhenMember() ? " me" : "* me");
 		foreach (var parameter in function.parameters ?? [])
 		{
 			if (parameter.isSpecializationParameter) continue;

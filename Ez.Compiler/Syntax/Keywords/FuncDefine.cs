@@ -157,6 +157,7 @@ public class FuncDefine : KeyDefine
 
 				case Token.Kind.PieceKeyword:
 				case Token.Kind.TupleKeyword:
+				case Token.Kind.AspectKeyword:
 					//this.injectUnsetMemberDefaults(codeDef);
 					this.injectMeStackVariable(codeDef);
 					this.injectMeReturn(codeDef);

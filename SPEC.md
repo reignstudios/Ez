@@ -88,11 +88,12 @@ A module can declare one program entry point with `init() { ... }`. It takes no 
 - **Memory storage**: inline (ECS SoA **only**)
 - **Memory management**: Automatically destructed (`_free`) along with the `entity` which owns it.
 - **Parameter type**: reference (`ref` default, `in`/`out` **banned**)
-- **Allowed members**: `func`, `def`, `var`
+- **Allowed members**: `init`, `func`, `def`, `var`
 - **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`
 - **Additional rules**:
 	- Cannot be bound strongly via `var` or `out`.
 	- May only be referenced (`ref`) on stack.
+	- An `init` runs only as `me.field = Aspect(args)` directly inside the owning `entity`'s `init`, and builds the aspect in its slot. It may `fail`; handle it with `!?`. If the entity's `init` fails afterwards, the aspects already built are dropped and the row is never published.
 
 ### `piece`
 - **Model intent**: Inline substructure of another type which can be passed arround effeciently via zero-overhead references (`ref`).

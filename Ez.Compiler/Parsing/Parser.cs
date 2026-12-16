@@ -1211,11 +1211,6 @@ public struct Parser
 			module.entryPoint = entry;
 			return entry;
 		}
-		if (ownDefine is TypeDefine ownTypeDef && ownTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
-		{
-			throw new Compiler.Error($"`aspect` types cannot define `init` constructors; aspects can only be defined inside `entity` types: {keyToken.toError()}");
-		}
-
 		this.readNextToken(true);
 
 		var nameToken = this.makeHiddenInvalidToken();

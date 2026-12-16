@@ -1,0 +1,99 @@
+var dropped Int = 0
+
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + 1 }
+}
+
+aspect Life
+{
+	var me.hp Int
+	var me.max Int
+
+	init(hp Int)
+	{
+		me.hp = hp
+		me.max = hp * 2
+	}
+}
+
+# A fallible aspect `init` with an owning field.
+aspect Cargo
+{
+	var me.held Tracked
+	var me.weight Int
+
+	init(weight Int)
+	{
+		if weight < 0 { fail }
+		me.held = Tracked(weight)
+		if weight == 0 { fail }
+		me.weight = weight
+	}
+}
+
+entity Unit
+{
+	var me.life Life
+	var me.cargo Cargo
+
+	init(hp Int, weight Int)
+	{
+		me.life = Life(hp)
+		me.cargo = Cargo(weight) !? fail
+		# The entity fails after its aspects were built: their owning fields are dropped.
+		if hp == 0 { fail }
+	}
+}
+
+func build(hp Int, weight Int) Int
+{
+	ref unit = Unit(hp, weight) !? { return -1 }
+	return unit.life.hp + unit.life.max + unit.cargo.weight
+}
+
+func count() Int
+{
+	var total = 0
+	all unit Unit { total = total + 1 }
+	return total
+}
+
+func sum() Int
+{
+	var total = 0
+	all life Life { total = total + life.max }
+	return total
+}
+
+init()
+{
+	if build(10, 5) != 35 { C.Lib.exit(1) }
+	if count() != 1 { C.Lib.exit(2) }
+
+	# The aspect fails before its owning field: nothing to drop, the row is not published.
+	if build(20, -1) != -1 { C.Lib.exit(3) }
+	if count() != 1 { C.Lib.exit(4) }
+	if dropped != 0 { C.Lib.exit(5) }
+
+	# The aspect fails after its owning field.
+	if build(20, 0) != -1 { C.Lib.exit(6) }
+	if count() != 1 { C.Lib.exit(7) }
+	if dropped != 1 { C.Lib.exit(8) }
+
+	if build(3, 1) != 10 { C.Lib.exit(9) }
+	if count() != 2 { C.Lib.exit(10) }
+	if sum() != 26 { C.Lib.exit(11) }
+
+	dropped = 0
+	if build(0, 4) != -1 { C.Lib.exit(14) }
+	if count() != 2 { C.Lib.exit(15) }
+	if dropped != 1 { C.Lib.exit(16) }
+
+	dropped = 0
+	all unit Unit { free unit }
+	if count() != 0 { C.Lib.exit(12) }
+	if dropped != 2 { C.Lib.exit(13) }
+}
