@@ -238,14 +238,28 @@ internal sealed class IrValue
 
 // ---
 
-internal enum IrStatementKind { Assign, Call, If, Loop, Block, Break, Continue, Return, Drop, FreeScope, FreeExit, Abort }
+// One branch of a Switch. The values are constants of the switched type; there is no fall-through.
+internal sealed class IrSwitchCase
+{
+	internal IrValue[] values;
+	internal List<IrStatement> body;
+
+	internal IrSwitchCase(IrValue[] values, List<IrStatement> body)
+	{
+		this.values = values;
+		this.body = body;
+	}
+}
+
+internal enum IrStatementKind { Assign, Call, If, Switch, Loop, Block, Break, Continue, Return, Drop, FreeScope, FreeExit, Abort }
 
 internal sealed class IrStatement
 {
 	internal IrStatementKind kind;
 	internal Token? token; // Source position, for diagnostics.
 	internal IrPlace? place; // Assign: destination. Call: result, or null.
-	internal IrValue? value; // Assign, If: condition, Return, Drop: argument.
+	internal IrValue? value; // Assign, If: condition, Switch: integer or enum operand, Return, Drop: argument.
+	internal List<IrSwitchCase>? cases; // Switch.
 	internal string? symbol; // Call and Drop: function. FreeScope: depth counter.
 	internal IrValue[]? arguments; // Call.
 	internal List<IrStatement>? body; // If, Loop, Block, FreeScope.
@@ -271,6 +285,12 @@ internal sealed class IrStatement
 	internal static IrStatement branch(IrValue condition, List<IrStatement> body, List<IrStatement>? elseBody)
 	{
 		return new IrStatement(IrStatementKind.If) { value = condition, body = body, elseBody = elseBody };
+	}
+
+	// Runs the case holding the operand's value, or nothing.
+	internal static IrStatement switchOn(IrValue value, List<IrSwitchCase> cases)
+	{
+		return new IrStatement(IrStatementKind.Switch) { value = value, cases = cases };
 	}
 
 	internal static IrStatement loop(int label, List<IrStatement> body)

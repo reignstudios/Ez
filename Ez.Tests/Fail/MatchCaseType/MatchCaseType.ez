@@ -1,0 +1,20 @@
+enum Color
+{
+	red
+	blue
+}
+
+enum Shape
+{
+	round
+	square
+}
+
+init()
+{
+	var color = Color.red
+	match color {
+		Color.red { }
+		Shape.square { }
+	}
+}

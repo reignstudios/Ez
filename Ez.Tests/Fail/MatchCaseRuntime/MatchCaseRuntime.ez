@@ -1,0 +1,8 @@
+init()
+{
+	var code = 1
+	var other = 2
+	match code {
+		other { }
+	}
+}

@@ -1022,6 +1022,26 @@ public class TakeAction : KeyAction
 				continue;
 			}
 
+			if (node is MatchAction matchAction)
+			{
+				analyzeExpr(matchAction.value, invalidated);
+
+				// No case may match, so the entry state always reaches the end.
+				var entryState = new OwnershipState(invalidated);
+				var mergedState = new OwnershipState(entryState);
+				foreach (var matchCase in matchAction.cases)
+				{
+					var caseState = new OwnershipState(entryState);
+					if (analyzeScope(matchCase.definition, caseState, loopBreakStates, new ExitFrame(frame, false)))
+					{
+						mergedState.merge(caseState);
+					}
+				}
+
+				invalidated.replace(mergedState);
+				continue;
+			}
+
 			if (node is ForAction forAction)
 			{
 				if (forAction.iteratorCall != null && forAction.condition != null)

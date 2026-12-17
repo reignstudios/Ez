@@ -473,6 +473,8 @@ public struct Parser
 		else if (this.token.isText(Lexer.andKeyword)) this.token.kind = Token.Kind.AndKeyword;
 		else if (this.token.isText(Lexer.orKeyword)) this.token.kind = Token.Kind.OrKeyword;
 
+		else if (this.token.isText(Lexer.matchKeyword)) this.token.kind = Token.Kind.MatchKeyword;
+
 		else if (this.token.isText(Lexer.forKeyword)) this.token.kind = Token.Kind.ForKeyword;
 		else if (this.token.isText(Lexer.allKeyword)) this.token.kind = Token.Kind.AllKeyword;
 
@@ -571,6 +573,8 @@ public struct Parser
 
 			case Token.Kind.IfKeyword: return this.parseIfAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.ElseKeyword: return this.parseElseAction(ownModule, ownDefine, ownScope);
+
+			case Token.Kind.MatchKeyword: return this.parseMatchAction(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.ForKeyword: return this.parseForAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.AllKeyword: return this.parseAllAction(ownModule, ownDefine, ownScope);
@@ -1668,6 +1672,35 @@ public struct Parser
 		//if (definition != null) definition.owner = elseAction;
 
 		return elseAction;
+	}
+
+	private MatchAction parseMatchAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var keyToken = this.token;
+		this.readNextToken();
+
+		var value = this.parseNode(ownModule, ownDefine, ownScope);
+		this.readNextExpectedToken(Token.Kind.OpenBrace);
+
+		var cases = new MatchCase[0];
+		while (!this.isDone && this.token.kind != Token.Kind.CloseBrace)
+		{
+			// Values are separated by whitespace, so a binary operator must be parenthesized.
+			var values = new Node[0];
+			while (!this.isDone && this.token.kind != Token.Kind.OpenBrace)
+			{
+				if (this.token.kind == Token.Kind.CloseBrace)
+					throw new Compiler.Error($"Expected `{{` after a `match` case: {this.token.toError()}");
+				values = values.Add(this.parseNode(ownModule, ownDefine, ownScope, int.MaxValue));
+			}
+			if (values.Length == 0) throw new Compiler.Error($"Expected a `match` case value: {this.token.toError()}");
+
+			var definition = this.parseLocalScope(ownModule, ownDefine);
+			cases = cases.Add(new MatchCase(values, definition));
+		}
+		this.readNextExpectedToken(Token.Kind.CloseBrace);
+
+		return new MatchAction(ownModule, ownDefine, ownScope, keyToken, value, cases);
 	}
 
 	private ForAction parseForAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)

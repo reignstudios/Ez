@@ -1,0 +1,138 @@
+enum Color
+{
+	red
+	blue
+	green
+}
+
+object Tracked
+{
+	var me.value Int
+
+	init(value Int)
+	{
+		me.value = value
+	}
+}
+
+func ofInt(code Int) Int
+{
+	match code {
+		0 { return 10 }
+		1 { return 11 }
+		-1 { return 12 }
+		2
+		3 { return 13 }
+		(2 + 2) { return 14 }
+	}
+	return 0
+}
+
+func ofUnsigned(code UInt64) Int
+{
+	var result = 0
+	match code {
+		0 { result = 1 }
+		5000000000 { result = 2 }
+	}
+	return result
+}
+
+func ofColor(color Color) Int
+{
+	var result = 0
+	match color {
+		Color.red { result = 1 }
+		Color.blue
+		Color.green { result = 2 }
+	}
+	return result
+}
+
+func ofText(key Text) Int
+{
+	match key {
+		"ABC" { return 1 }
+		"XYZ" "xyz" { return 2 }
+		"" { return 3 }
+	}
+	return 0
+}
+
+var calls Int = 0
+
+func next() Int
+{
+	calls += 1
+	return calls
+}
+
+# `break` inside a case leaves the enclosing loop.
+func breakFromCase() Int
+{
+	var count = 0
+	for
+	{
+		count += 1
+		match count {
+			3 { break }
+		}
+	}
+	return count
+}
+
+# Owners declared inside a case are dropped on every way out of it.
+func ownerInCase(code Int) Int
+{
+	var outer = Tracked(1)
+	match code {
+		0 {
+			var inner = Tracked(5)
+			return outer.value + inner.value
+		}
+		1 {
+			var inner = Tracked(7)
+			outer.value = inner.value
+		}
+	}
+	return outer.value
+}
+
+init()
+{
+	if ofInt(0) != 10 { C.Lib.exit(1) }
+	if ofInt(1) != 11 { C.Lib.exit(2) }
+	if ofInt(-1) != 12 { C.Lib.exit(3) }
+	if ofInt(2) != 13 { C.Lib.exit(4) }
+	if ofInt(3) != 13 { C.Lib.exit(5) }
+	if ofInt(4) != 14 { C.Lib.exit(6) }
+	if ofInt(99) != 0 { C.Lib.exit(7) }
+
+	if ofUnsigned(5000000000) != 2 { C.Lib.exit(8) }
+	if ofUnsigned(7) != 0 { C.Lib.exit(9) }
+
+	if ofColor(Color.red) != 1 { C.Lib.exit(10) }
+	if ofColor(Color.blue) != 2 { C.Lib.exit(11) }
+	if ofColor(Color.green) != 2 { C.Lib.exit(12) }
+
+	if ofText("ABC") != 1 { C.Lib.exit(13) }
+	if ofText("XYZ") != 2 { C.Lib.exit(14) }
+	if ofText("xyz") != 2 { C.Lib.exit(15) }
+	if ofText("") != 3 { C.Lib.exit(16) }
+	if ofText("AB") != 0 { C.Lib.exit(17) }
+
+	# The matched value is evaluated once.
+	var hit = 0
+	match next() {
+		1 { hit = 1 }
+		2 { hit = 2 }
+	}
+	if hit != 1 { C.Lib.exit(18) }
+	if calls != 1 { C.Lib.exit(19) }
+
+	if breakFromCase() != 3 { C.Lib.exit(20) }
+
+	if ownerInCase(0) != 6 { C.Lib.exit(21) }
+	if ownerInCase(1) != 7 { C.Lib.exit(22) }
+	if ownerInCase(2) != 1 { C.Lib.exit(23) }
+}

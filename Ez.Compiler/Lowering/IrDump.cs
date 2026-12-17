@@ -113,6 +113,24 @@ internal static class IrDump
 				}
 				break;
 
+			case IrStatementKind.Switch:
+				writer.Write("switch ");
+				writeValue(writer, statement.value!);
+				writer.WriteLine();
+				foreach (var switchCase in statement.cases!)
+				{
+					for (int i = 0; i <= tabCount; ++i) writer.Write('\t');
+					writer.Write("case");
+					foreach (var caseValue in switchCase.values)
+					{
+						writer.Write(' ');
+						writeValue(writer, caseValue);
+					}
+					writer.WriteLine();
+					writeBody(writer, switchCase.body, tabCount + 2);
+				}
+				break;
+
 			case IrStatementKind.Loop:
 				writer.WriteLine($"loop L{statement.label}");
 				writeBody(writer, statement.body!, tabCount + 1);

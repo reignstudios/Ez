@@ -378,6 +378,29 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		this.writeScope(writer, elseAction.definition, DefineContext.Function, tabCount);
 	}
 
+	public override void writeMatchAction(StreamWriter writer, MatchAction matchAction, int tabCount)
+	{
+		writer.Write("match ");
+		this.writeNode(writer, matchAction.value, DefineContext.Function);
+		writer.Write(" {");
+
+		foreach (var matchCase in matchAction.cases)
+		{
+			writer.WriteLine();
+			writeTabs(writer, tabCount + 1);
+			for (int i = 0; i < matchCase.values.Length; ++i)
+			{
+				if (i != 0) writer.Write(' ');
+				this.writeNode(writer, matchCase.values[i], DefineContext.Function);
+			}
+			this.writeScope(writer, matchCase.definition, DefineContext.Function, tabCount + 1);
+		}
+
+		writer.WriteLine();
+		writeTabs(writer, tabCount);
+		writer.Write('}');
+	}
+
 	public override void writeForAction(StreamWriter writer, ForAction forAction, int tabCount)
 	{
 		writer.Write("for ");

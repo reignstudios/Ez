@@ -160,6 +160,34 @@ internal sealed class IrPrinter_C
 				writer.WriteLine('}');
 				break;
 
+			case IrStatementKind.Switch:
+				writer.Write("switch (");
+				this.writeValue(writer, statement.value!, false);
+				writer.WriteLine(") {");
+				// Inside a `switch`, C's `break` no longer reaches the enclosing loop.
+				this.loopLabels.Add(-1);
+				foreach (var switchCase in statement.cases!)
+				{
+					for (int i = 0; i < switchCase.values.Length; ++i)
+					{
+						writeTabs(writer, tabCount + 1);
+						writer.Write("case ");
+						this.writeValue(writer, switchCase.values[i], false);
+						writer.WriteLine(i + 1 == switchCase.values.Length ? ": {" : ":");
+					}
+					this.writeBody(writer, switchCase.body, tabCount + 2);
+					writeTabs(writer, tabCount + 2);
+					writer.WriteLine("break;");
+					writeTabs(writer, tabCount + 1);
+					writer.WriteLine('}');
+				}
+				this.loopLabels.RemoveAt(this.loopLabels.Count - 1);
+				writeTabs(writer, tabCount + 1);
+				writer.WriteLine("default: break;");
+				writeTabs(writer, tabCount);
+				writer.WriteLine('}');
+				break;
+
 			case IrStatementKind.Loop:
 				writer.WriteLine("while (1) {");
 				this.loopLabels.Add(statement.label);

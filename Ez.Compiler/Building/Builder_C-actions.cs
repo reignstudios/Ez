@@ -60,6 +60,11 @@ public partial class Builder_C
 		throw nodeOutsideIr("else");
 	}
 
+	public override void writeMatchAction(StreamWriter writer, MatchAction matchAction, int tabCount)
+	{
+		throw nodeOutsideIr("match");
+	}
+
 	public override void writeForAction(StreamWriter writer, ForAction forAction, int tabCount)
 	{
 		throw nodeOutsideIr("for");

@@ -1260,9 +1260,78 @@ internal sealed class Lowering
 		this.statements.Add(IrStatement.branch(condition, body, elseBody));
 	}
 
+	private void lowerMatch(MatchAction match)
+	{
+		var kind = MatchAction.kindOf(this.typeOf(match.value));
+		if (kind == MatchKind.None) throw unsupported("match operand");
+
+		var value = this.lowerValue(match.value);
+		if (kind == MatchKind.Text)
+		{
+			if (match.cases.Length == 0) return;
+			if (!this.isStable(value)) value = this.spill(value);
+			var order = IrPlace.ofLocal(this.function.addTemporary(IrType.primitive("int", IrNumeric.Signed, 4)));
+			this.lowerTextCases(match, 0, value, order);
+			return;
+		}
+
+		var isInteger = value.type.kind == IrTypeKind.Primitive && (value.type.numeric == IrNumeric.Signed || value.type.numeric == IrNumeric.Unsigned);
+		if (value.type.kind != IrTypeKind.Enum && !isInteger) throw unsupported("match operand type");
+
+		var cases = new List<IrSwitchCase>();
+		foreach (var matchCase in match.cases)
+		{
+			var values = new IrValue[matchCase.values.Length];
+			for (int i = 0; i < values.Length; ++i)
+			{
+				values[i] = this.coerce(this.lowerValue(matchCase.values[i]), value.type);
+			}
+			cases.Add(new IrSwitchCase(values, this.lowerBlock(matchCase.definition)));
+		}
+		this.statements.Add(IrStatement.switchOn(value, cases));
+	}
+
+	// Text has no `switch`: each case is a string comparison, and the next case is only tried when it differs.
+	private void lowerTextCases(MatchAction match, int index, IrValue value, IrPlace order)
+	{
+		var matchCase = match.cases[index];
+		var zero = IrValue.ofInteger(0, order.type);
+
+		for (int i = 0; i < matchCase.values.Length; ++i)
+		{
+			var literal = this.coerce(this.lowerValue(matchCase.values[i]), value.type);
+			var compare = IrStatement.call("strcmp", new[] { value, literal }, order);
+			if (i == 0)
+			{
+				this.statements.Add(compare);
+			}
+			else
+			{
+				var differs = IrValue.binary(IrBinaryOp.NotEqual, IrValue.read(order), zero, this.boolType());
+				this.statements.Add(IrStatement.branch(differs, new List<IrStatement> { compare }, null));
+			}
+		}
+
+		var body = this.lowerBlock(matchCase.definition);
+
+		List<IrStatement>? elseBody = null;
+		if (index + 1 < match.cases.Length)
+		{
+			var outer = this.statements;
+			elseBody = new List<IrStatement>();
+			this.statements = elseBody;
+			this.lowerTextCases(match, index + 1, value, order);
+			this.statements = outer;
+		}
+
+		var isEqual = IrValue.binary(IrBinaryOp.Equal, IrValue.read(order), zero, this.boolType());
+		this.statements.Add(IrStatement.branch(isEqual, body, elseBody));
+	}
+
 	private void lowerStatement(Node node)
 	{
 		if (node is VarDefine varDef) this.lowerLocal(varDef);
+		else if (node is MatchAction matchAction) this.lowerMatch(matchAction);
 		else if (node is ForAction forAction) this.lowerLoop(forAction);
 		else if (node is AllAction allAction) this.lowerScope(allAction.definition); // Already rewritten into plain loops.
 		else if (node is BreakAction breakAction) this.lowerBreak(breakAction);

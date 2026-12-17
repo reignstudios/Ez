@@ -167,6 +167,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 
 		else if (node is IfAction ifAction) this.writeIfAction(writer, ifAction, tabCount);
 		else if (node is ElseAction elseAction) this.writeElseAction(writer, elseAction, tabCount);
+		else if (node is MatchAction matchAction) this.writeMatchAction(writer, matchAction, tabCount);
 		else if (node is ForAction forAction) this.writeForAction(writer, forAction, tabCount);
 		else if (node is AllAction allAction) this.writeAllAction(writer, allAction, tabCount);
 
@@ -251,6 +252,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 
 	public abstract void writeIfAction(StreamWriter writer, IfAction ifAction, int tabCount);
 	public abstract void writeElseAction(StreamWriter writer, ElseAction elseAction, int tabCount);
+	public abstract void writeMatchAction(StreamWriter writer, MatchAction matchAction, int tabCount);
 	public abstract void writeForAction(StreamWriter writer, ForAction forAction, int tabCount);
 	public abstract void writeAllAction(StreamWriter writer, AllAction allAction, int tabCount);
 

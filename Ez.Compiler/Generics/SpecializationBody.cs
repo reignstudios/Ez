@@ -48,6 +48,11 @@ internal sealed class SpecializationBody(KeyDefine owner, UsedGenerics specializ
 				this.bind(branch.definition);
 				return;
 
+			case MatchAction match:
+				this.bindNode(match.value);
+				foreach (var matchCase in match.cases) this.bind(matchCase.definition);
+				return;
+
 			case ForAction loop:
 				this.bindNode(loop.condition);
 				this.bind(loop.definition);

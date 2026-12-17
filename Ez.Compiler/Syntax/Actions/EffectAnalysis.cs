@@ -283,6 +283,10 @@ internal static class EffectAnalysis
 				walk(branch.condition, facts, cover, faultCover);
 				walkScope(branch.definition, facts, cover, faultCover);
 				break;
+			case MatchAction match:
+				walk(match.value, facts, cover, faultCover);
+				foreach (var matchCase in match.cases) walkScope(matchCase.definition, facts, cover, faultCover);
+				break;
 			case ForAction loop:
 				walk(loop.condition, facts, cover, faultCover);
 				walkScope(loop.definition, facts, cover, faultCover);

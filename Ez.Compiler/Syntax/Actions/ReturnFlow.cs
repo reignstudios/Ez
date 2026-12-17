@@ -37,6 +37,10 @@ internal static class ReturnFlow
 					}
 					if (canSkip) next |= Exit.Next;
 					break;
+				case MatchAction match:
+					// No case may match.
+					foreach (var matchCase in match.cases) next |= analyze(matchCase.definition);
+					break;
 				case ForAction { iteratorCall: null } loop when loop.condition == null || isAlwaysTrue(loop.condition):
 					next = (analyze(loop.definition) & Exit.Break) != 0 ? Exit.Next : Exit.None;
 					break;

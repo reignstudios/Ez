@@ -132,6 +132,10 @@ internal static class MutationAnalysis
 				walk(branch.condition, facts);
 				walkScope(branch.definition, facts);
 				break;
+			case MatchAction match:
+				walk(match.value, facts);
+				foreach (var matchCase in match.cases) walkScope(matchCase.definition, facts);
+				break;
 			case ForAction loop:
 				walk(loop.condition, facts);
 				walkScope(loop.definition, facts);

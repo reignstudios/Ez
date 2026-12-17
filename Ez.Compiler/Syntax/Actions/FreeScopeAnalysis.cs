@@ -140,6 +140,10 @@ internal sealed class FreeScopeAnalysis(FreeScope rootScope)
 				walk(branch.condition, context);
 				walkScope(branch.definition, context);
 				break;
+			case MatchAction match:
+				walk(match.value, context);
+				foreach (var matchCase in match.cases) walkScope(matchCase.definition, context);
+				break;
 			case ForAction loop:
 				walk(loop.condition, context);
 				walkScope(loop.definition, context);
