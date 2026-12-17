@@ -1341,6 +1341,7 @@ internal sealed class Lowering
 		else if (node is FailHandler failHandler) this.lowerFailHandler(failHandler, false);
 		else if (node is FaultAction faultAction) this.lowerFault(faultAction);
 		else if (node is FaultHandler faultHandler) this.lowerFaultHandler(faultHandler, false);
+		else if (node is BinaryOperator { token.kind: Token.Kind.NilHandlerOperator } nilHandler) this.lowerNilHandler(nilHandler);
 		else if (node is BinaryOperator binary) this.lowerAssignment(binary);
 		else if (node is FreeScope freeScope) this.lowerFreeScope(freeScope);
 		else if (node is FreeAction freeAction) this.lowerFree(freeAction);
@@ -2131,6 +2132,25 @@ internal sealed class Lowering
 	{
 		var typeName = this.typeOf(oper);
 		var type = this.lowerType(typeName);
+		var exits = FailHandler.isExit(oper.nodeB);
+		if (BinaryOperator.isBoolType(this.typeOf(oper.nodeA)))
+		{
+			// On a `Bool`, the fallback runs when the left side is false.
+			var truth = this.spill(this.lowerTruth(oper.nodeA));
+			var chosenBool = IrPlace.ofLocal(this.function.addTemporary(type));
+			this.statements.Add(IrStatement.assign(chosenBool, truth));
+
+			var enclosingBool = this.statements;
+			var whenFalse = new List<IrStatement>();
+			this.statements = whenFalse;
+			if (exits) this.lowerStatement(oper.nodeB);
+			else this.lowerStore(chosenBool, oper.nodeB, typeName, true);
+			this.statements = enclosingBool;
+
+			this.statements.Add(IrStatement.branch(IrValue.unary(IrUnaryOp.Not, truth, this.boolType()), whenFalse, null));
+			return IrValue.read(chosenBool);
+		}
+
 		var first = this.lowerValue(oper.nodeA);
 		if (first.type.kind != IrTypeKind.Weak && first.type.kind != IrTypeKind.Pointer)
 		{
@@ -2144,7 +2164,8 @@ internal sealed class Lowering
 			var enclosing = this.statements;
 			var fallback = new List<IrStatement>();
 			this.statements = fallback;
-			fallback.Add(IrStatement.assign(chosen, this.coerce(this.lowerValue(oper.nodeB), borrow.type)));
+			if (exits) this.lowerStatement(oper.nodeB);
+			else fallback.Add(IrStatement.assign(chosen, this.coerce(this.lowerValue(oper.nodeB), borrow.type)));
 			this.statements = enclosing;
 
 			var isNil = IrValue.binary(IrBinaryOp.Equal, borrow, IrValue.ofNil(borrow.type), this.boolType());
@@ -2167,7 +2188,8 @@ internal sealed class Lowering
 		var outer = this.statements;
 		var body = new List<IrStatement>();
 		this.statements = body;
-		this.lowerStore(result, oper.nodeB, typeName, true);
+		if (exits) this.lowerStatement(oper.nodeB);
+		else this.lowerStore(result, oper.nodeB, typeName, true);
 		this.statements = outer;
 
 		this.statements.Add(IrStatement.branch(isInvalid, body, null));

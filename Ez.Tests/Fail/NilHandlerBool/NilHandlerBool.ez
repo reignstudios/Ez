@@ -5,6 +5,6 @@ func ready() Bool
 
 init()
 {
-	var ok = ready() ?? true
+	var ok = ready() ?? 5
 	if !ok { C.Lib.exit(1) }
 }

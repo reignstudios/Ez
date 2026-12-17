@@ -1,0 +1,7 @@
+func nothing() { }
+
+init()
+{
+	var ready = true
+	ready = nothing()
+}

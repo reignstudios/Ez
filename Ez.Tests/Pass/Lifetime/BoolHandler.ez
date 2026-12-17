@@ -1,0 +1,82 @@
+var calls Int = 0
+
+object Item
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+func ready(value Bool) Bool
+{
+	calls = calls + 1
+	return value
+}
+
+func check(value Bool) Int
+{
+	ready(value) ?? fail
+	return 1
+}
+
+func invert(value Bool) Int
+{
+	var flipped = !value ?? fail
+	if !flipped { return 0 }
+	return 2
+}
+
+func early(value Bool) Int
+{
+	var item = Item(3)
+	ready(value) ?? return 0
+	return item.id
+}
+
+func find(item Item, id Int) ref Item?
+{
+	if item.id == id { return item }
+	return nil
+}
+
+func need(item Item, id Int) Int
+{
+	ref found = find(item, id) ?? fail
+	return found.id
+}
+
+init()
+{
+	# The fallback runs only when the left side is false.
+	var first = ready(true) ?? ready(true)
+	if !first { C.Lib.exit(1) }
+	if calls != 1 { C.Lib.exit(2) }
+
+	calls = 0
+	var second = ready(false) ?? ready(true)
+	if !second { C.Lib.exit(3) }
+	if calls != 2 { C.Lib.exit(4) }
+
+	var third = ready(false) ?? false
+	if third { C.Lib.exit(5) }
+
+	# A path-ending fallback.
+	var passed = check(true) !? 0
+	if passed != 1 { C.Lib.exit(6) }
+	var failed = check(false) !? 0
+	if failed != 0 { C.Lib.exit(7) }
+
+	var kept = invert(false) !? 0
+	if kept != 2 { C.Lib.exit(8) }
+	var dropped = invert(true) !? 0
+	if dropped != 0 { C.Lib.exit(9) }
+
+	if early(true) != 3 { C.Lib.exit(10) }
+	if early(false) != 0 { C.Lib.exit(11) }
+
+	# The same form on an optional value.
+	var item = Item(4)
+	var hit = need(item, 4) !? 0
+	if hit != 4 { C.Lib.exit(12) }
+	var miss = need(item, 5) !? 0
+	if miss != 0 { C.Lib.exit(13) }
+}

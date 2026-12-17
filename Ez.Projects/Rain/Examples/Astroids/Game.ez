@@ -278,7 +278,7 @@ func flightLoop(
 			step.width != depthWidth or
 			step.height != depthHeight
 		) {
-			#depthReady = pipe.resizeDepth(context)
+			pipe.resizeDepth(context) !! { depthReady = false }
 			if depthReady {
 				depthWidth = step.width
 				depthHeight = step.height

@@ -874,7 +874,9 @@ public class TakeAction : KeyAction
 		{
 			if (returnAction.result != null)
 			{
-				analyzeOwningValue(returnAction.result, (returnAction.ownDefine as FuncDefine)?.returnDefine, invalidated);
+				var returnDefine = (returnAction.ownDefine as FuncDefine)?.returnDefine;
+				analyzeOwningValue(returnAction.result, returnDefine, invalidated);
+				rejectSharedOwner(returnAction.result, returnDefine, returnDefine?.getTypeName(), returnAction.keyToken);
 			}
 
 			returnAction.freeScopeExits.Clear();
@@ -1531,6 +1533,11 @@ public class TakeAction : KeyAction
 					// The fallback runs on only some paths.
 					analyzeExpr(binOp.nodeA, invalidated);
 					var fallback = new OwnershipState(invalidated);
+					if (FailHandler.isExit(binOp.nodeB) && activeFrame != null)
+					{
+						analyzeExit(binOp.nodeB, fallback, activeBreakStates, activeFrame);
+						break;
+					}
 					analyzeExpr(binOp.nodeB, fallback);
 					invalidated.merge(fallback);
 					break;

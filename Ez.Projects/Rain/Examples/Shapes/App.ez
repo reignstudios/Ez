@@ -22,7 +22,6 @@ func setup(appName Text, width Int, height Int)
 	
 	context = Context(appName, width, height, SDL.window_resizable)
 	solidPipe = RenderPipe(context, true, basePath, vertPath, fragPath, false, 0, 0)
-		!? fatal "RenderPipe setup failed"
 	
 	setup_generated()
 	

@@ -1,0 +1,17 @@
+object Item
+{
+	var me.value Int
+	init() { me.value = 1 }
+}
+
+func make() out Item
+{
+	var item = Item()
+	return item
+}
+
+init()
+{
+	var made = make()
+	C.Lib.exit(made.value)
+}

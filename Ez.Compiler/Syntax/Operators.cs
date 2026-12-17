@@ -320,9 +320,24 @@ public class BinaryOperator : Operator
 		if (this.token.kind == Token.Kind.NilHandlerOperator)
 		{
 			var leftType = this.nodeA.getTypeName();
-			if (leftType == null || !(leftType.isOptional() || leftType.isWeak()))
-				throw new Compiler.Error($"`??` needs an optional or weak value on its left: {this.token.toError()}");
+			if (leftType == null || !(leftType.isOptional() || leftType.isWeak() || isBoolType(leftType)))
+				throw new Compiler.Error($"`??` needs a `Bool`, optional or weak value on its left: {this.token.toError()}");
+			if (isBoolType(leftType) && !FailHandler.isExit(this.nodeB) && !isBoolType(this.nodeB.getTypeName()))
+				throw new Compiler.Error($"`??` on a `Bool` needs a `Bool` fallback or a path-ending statement: {this.token.toError()}");
 			return;
+		}
+
+		if (this.token.kind == Token.Kind.EqualOperator && this.token.line >= 0)
+		{
+			var value = TakeAction.unwrapParentheses(this.nodeB);
+			while (value is FailHandler || value is FaultHandler)
+			{
+				if (value is FailHandler failHandler) value = TakeAction.unwrapParentheses(failHandler.node);
+				else value = TakeAction.unwrapParentheses(((FaultHandler)value).node);
+			}
+			if (value is DotOperator memberAccess) value = memberAccess.nodeB;
+			if (value is Call { baseInitOwner: null, funcDefine: { keyToken.kind: Token.Kind.FuncKeyword, returnDefine: null } callee })
+				throw new Compiler.Error($"`{callee.nameToken.toText()}` does not return a value: {this.token.toError()}");
 		}
 
 		var operatorKind = this.token.kind;
@@ -493,7 +508,20 @@ public class BinaryOperator : Operator
 		}
 
 		if (this.token.kind == Token.Kind.AsKeyword) return this.nodeB.getTypeName();
-		if (this.token.kind == Token.Kind.NilHandlerOperator) return this.nilHandlerSide().getTypeName();
+		if (this.token.kind == Token.Kind.NilHandlerOperator)
+		{
+			var sideType = this.nilHandlerSide().getTypeName();
+			// `a ?? <exit>` continues only with a value, so the result is no longer optional.
+			if (sideType != null && sideType.hasQuestionMark() && FailHandler.isExit(this.nodeB))
+			{
+				var required = new TypeName(sideType.token, sideType.genericArgs, sideType.pointerTokens, null, sideType.qualifierTokens);
+				required.define = sideType.define;
+				required.typeDefine = sideType.typeDefine;
+				required.usedGenerics = sideType.usedGenerics;
+				return required;
+			}
+			return sideType;
+		}
 		return this.isBooleanResult() ? Compiler.ezType_Bool?.getTypeName() : this.getArithmeticType() ?? this.nodeA.getTypeName();
 	}
 
@@ -553,7 +581,16 @@ public class BinaryOperator : Operator
 	private Node nilHandlerSide()
 	{
 		if (TakeAction.unwrapParentheses(this.nodeB) is Literal { token.kind: Token.Kind.NoneLiteral }) return this.nodeA;
+		if (FailHandler.isExit(this.nodeB)) return this.nodeA;
 		return this.nodeB;
+	}
+
+	internal static bool isBoolType(TypeName? type)
+	{
+		if (type == null || type.isOptional() || type.isWeak() || type.hasPointerMarks()) return false;
+		var define = type.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		return define != null && define == Compiler.ezType_Bool?.getTypeDefine();
 	}
 
 	private bool isBooleanResult()
@@ -568,7 +605,7 @@ public class BinaryOperator : Operator
 	public override bool hasMemoryAddress()
 	{
 		// `a ?? b` selects one of two existing values.
-		if (this.token.kind == Token.Kind.NilHandlerOperator) return this.nodeA.hasMemoryAddress() && this.nodeB.hasMemoryAddress();
+		if (this.token.kind == Token.Kind.NilHandlerOperator) return this.nodeA.hasMemoryAddress() && (FailHandler.isExit(this.nodeB) || this.nodeB.hasMemoryAddress());
 		return false;
 	}
 

@@ -24,7 +24,7 @@ Part of `PLAN_FINAL.md`. Depends on the IR (`PLAN_FINAL_1_IR.md`) and the conven
 
 ## 2. Operators
 
-- `a ?? b`: evaluates `b` only when `a` succeeded with an invalid value (`nil`, or a stale weak reference). Not defined on `Bool`.
+- `a ?? b`: evaluates `b` only when `a` succeeded with an invalid value (`false`, `nil`, or a stale weak reference). The right side is a value or a path-ending statement; on a `Bool` a value must be a `Bool`.
 - `a !? b`: evaluates `b` only when `a` failed.
 - `a !! e SetupError { ... }`: runs when `a` faulted with exactly that error type. Clauses are tried in source order; an unmatched fault propagates.
 - `!! { ... }`, `!! fatal ...` and `!! fault ...` catch every fault and must come last. A replacement fault destroys the old error after the new one is built.
