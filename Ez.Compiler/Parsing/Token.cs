@@ -257,6 +257,8 @@ public struct Token
 
 	private static readonly Source source_ConstKeyword = new Source(Lexer.constKeyword);
 
+	private static readonly Source source_AsKeyword = new Source(Lexer.asKeyword);
+
 	// Def Keywords
 	private static readonly Source source_UseKeyword = new Source(Lexer.useKeyword);
 	private static readonly Source source_DefKeyword = new Source(Lexer.defKeyword);
@@ -336,43 +338,73 @@ public struct Token
 	private static readonly Source source_OpenParameter = new Source(Lexer.OpenParameter.ToString());
 	private static readonly Source source_CloseParameter = new Source(Lexer.CloseParameter.ToString());
 
+	// Ez Special
+	internal static readonly Source source_memSize = new Source("memSize"); // Should be `byteCount`?
+	internal static readonly Source source_memAlignment = new Source("memAlignment"); // Should be `byteAlign` or `memAlign`?
+
 	// Ez Library
-	private static readonly Source source_Ez = new Source("Ez");
+	internal static readonly Source source_Ez = new Source("Ez");
 
-	private static readonly Source source_Ez_Pointer = new Source("Pointer");
+	internal static readonly Source source_Ez_RAM = new Source("RAM");
+	internal static readonly Source source_Ez_RAM_alignof = new Source("alignof");
+	internal static readonly Source source_Ez_RAM_freeFlex = new Source("freeFlex");
+	internal static readonly Source source_Ez_RAM_allocFlex = new Source("allocFlex");
+	internal static readonly Source source_Ez_RAM_reallocFlex = new Source("reallocFlex");
+	internal static readonly Source source_Ez_RAM_allocFixed = new Source("allocFixed");
 
-	private static readonly Source source_Ez_Bool = new Source("Bool");
-	private static readonly Source source_Ez_Count = new Source("Count");
-	private static readonly Source source_Ez_Unit = new Source("Unit");
-	private static readonly Source source_Ez_Byte = new Source("Byte");
-	private static readonly Source source_Ez_Int = new Source("Int");
-	private static readonly Source source_Ez_Integer = new Source("Integer");
+	//internal static readonly Source source_Ez_Math = new Source("Math");
 
-	private static readonly Source source_Ez_Num = new Source("Num");
-	private static readonly Source source_Ez_Number = new Source("Number");
+	internal static readonly Source source_Ez_Bool = new Source("Bool");
+	internal static readonly Source source_Ez_Unit = new Source("Unit");
+	internal static readonly Source source_Ez_Count = new Source("Count");
 
-	private static readonly Source source_Ez_Char = new Source("Char");
-	private static readonly Source source_Ez_Text = new Source("Text");
+	internal static readonly Source source_Ez_Byte = new Source("Byte");
+	internal static readonly Source source_Ez_Index = new Source("Index");
 
-	private static readonly Source source_Ez_IO = new Source("IO");
-	private static readonly Source source_Ez_IO_write = new Source("write");
-	private static readonly Source source_Ez_IO_print = new Source("print");
+	internal static readonly Source source_Ez_Int = new Source("Int");
+	internal static readonly Source source_Ez_Int8 = new Source("Int8");
+	internal static readonly Source source_Ez_Int16 = new Source("Int16");
+	internal static readonly Source source_Ez_Int32 = new Source("Int32");
+	internal static readonly Source source_Ez_Int64 = new Source("Int64");
+
+	internal static readonly Source source_Ez_UInt = new Source("UInt");
+	internal static readonly Source source_Ez_UInt8 = new Source("UInt8");
+	internal static readonly Source source_Ez_UInt16 = new Source("UInt16");
+	internal static readonly Source source_Ez_UInt32 = new Source("UInt32");
+	internal static readonly Source source_Ez_UInt64 = new Source("UInt64");
+
+	internal static readonly Source source_Ez_Num = new Source("Num");
+	internal static readonly Source source_Ez_Num32 = new Source("Num32");
+	internal static readonly Source source_Ez_Num64 = new Source("Num64");
+
+	internal static readonly Source source_Ez_Integer = new Source("Integer");
+	internal static readonly Source source_Ez_Number = new Source("Number");
+
+	internal static readonly Source source_Ez_Char = new Source("Char");
+	internal static readonly Source source_Ez_Text = new Source("Text");
+
+	internal static readonly Source source_Ez_IO = new Source("IO");
+	internal static readonly Source source_Ez_IO_write = new Source("write");
+	internal static readonly Source source_Ez_IO_print = new Source("print");
+
+	internal static readonly Source source_Ez_Memory = new Source("Memory");
+	internal static readonly Source source_Ez_Object = new Source("Object");
+	internal static readonly Source source_Ez_Entity = new Source("Entity");
+	internal static readonly Source source_Ez_Error = new Source("Error");
 
 	// C Library
-	private static readonly Source source_C = new Source("C");
-	private static readonly Source source_C_sizeof = new Source("sizeof");
-	private static readonly Source source_C_toVoidPtr = new Source("toVoidPtr"); // HACK: Used to cast to `void*` until we have actual casting in place.
+	internal static readonly Source source_C = new Source("C");
+	internal static readonly Source source_C_sizeof = new Source("sizeof");
 
-	private static readonly Source source_C_void = new Source("void");
-	private static readonly Source source_C_char = new Source("char");
-	private static readonly Source source_C_int = new Source("int");
-	private static readonly Source source_C_long = new Source("long");
-	private static readonly Source source_C_float = new Source("float");
-	private static readonly Source source_C_double = new Source("double");
+	internal static readonly Source source_C_Void = new Source("Void");
+	internal static readonly Source source_C_Char = new Source("Char");
+	internal static readonly Source source_C_Size = new Source("Size");
+	internal static readonly Source source_C_Int = new Source("Int");
+	internal static readonly Source source_C_Long = new Source("Long");
+	internal static readonly Source source_C_Float = new Source("Float");
+	internal static readonly Source source_C_Double = new Source("Double");
 
-	private static readonly Source source_C_Lib = new Source("Lib");
-
-	private static readonly Source source_C_Lib_size_t = new Source("size_t");
+	internal static readonly Source source_C_Lib = new Source("Lib");
 
 	// Literals
 	public static Token NoneLiteral => new Token(source_NoneLiteral) { kind = Kind.NoneLiteral, last = source_NoneLiteral.text.Length, line = noLine };
@@ -401,6 +433,8 @@ public struct Token
 	public static Token EnumKeyword => new Token(source_EnumKeyword) { kind = Kind.EnumKeyword, last = source_EnumKeyword.text.Length, line = noLine };
 
 	public static Token ConstKeyword => new Token(source_ConstKeyword) { kind = Kind.ConstKeyword, last = source_ConstKeyword.text.Length, line = noLine };
+
+	public static Token AsKeyword => new Token(source_AsKeyword) { kind = Kind.AsKeyword, last = source_AsKeyword.text.Length, line = noLine };
 
 	// Def Keywords
 	public static Token UseKeyword => new Token(source_UseKeyword) { kind = Kind.UseKeyword, last = source_UseKeyword.text.Length, line = noLine };
@@ -483,8 +517,12 @@ public struct Token
 
 	// Ez Library
 	public static Token Ez => new Token(source_Ez) { kind = Kind.UpperCaseWord, last = source_Ez.text.Length, line = noLine };
-
-	public static Token Ez_Pointer => new Token(source_Ez_Pointer) { kind = Kind.UpperCaseWord, last = source_Ez_Pointer.text.Length, line = noLine };
+	public static Token Ez_RAM => new Token(source_Ez_RAM) { kind = Kind.UpperCaseWord, last = source_Ez_RAM.text.Length, line = noLine };
+	public static Token Ez_RAM_alignof     => new Token(source_Ez_RAM_alignof    ) { kind = Kind.UpperCaseWord, last = source_Ez_RAM_alignof    .text.Length, line = noLine };
+	public static Token Ez_RAM_freeFlex    => new Token(source_Ez_RAM_freeFlex   ) { kind = Kind.UpperCaseWord, last = source_Ez_RAM_freeFlex   .text.Length, line = noLine };
+	public static Token Ez_RAM_allocFlex   => new Token(source_Ez_RAM_allocFlex  ) { kind = Kind.UpperCaseWord, last = source_Ez_RAM_allocFlex  .text.Length, line = noLine };
+	public static Token Ez_RAM_reallocFlex => new Token(source_Ez_RAM_reallocFlex) { kind = Kind.UpperCaseWord, last = source_Ez_RAM_reallocFlex.text.Length, line = noLine };
+	public static Token Ez_RAM_allocFixed  => new Token(source_Ez_RAM_allocFixed ) { kind = Kind.UpperCaseWord, last = source_Ez_RAM_allocFixed .text.Length, line = noLine };
 
 	public static Token Ez_Bool => new Token(source_Ez_Bool) { kind = Kind.UpperCaseWord, last = source_Ez_Bool.text.Length, line = noLine };
 	public static Token Ez_Count => new Token(source_Ez_Count) { kind = Kind.UpperCaseWord, last = source_Ez_Count.text.Length, line = noLine };
@@ -506,18 +544,16 @@ public struct Token
 	// C Library
 	public static Token C => new Token(source_C) { kind = Kind.UpperCaseWord, last = source_C.text.Length, line = noLine };
 	public static Token C_sizeof => new Token(source_C_sizeof) { kind = Kind.LowerCaseWord, last = source_C_sizeof.text.Length, line = noLine };
-	public static Token C_toVoidPtr => new Token(source_C_toVoidPtr) { kind = Kind.LowerCaseWord, last = source_C_toVoidPtr.text.Length, line = noLine };
 
-	public static Token C_void => new Token(source_C_void) { kind = Kind.LowerCaseWord, last = source_C_void.text.Length, line = noLine };
-	public static Token C_char => new Token(source_C_char) { kind = Kind.LowerCaseWord, last = source_C_char.text.Length, line = noLine };
-	public static Token C_int => new Token(source_C_int) { kind = Kind.LowerCaseWord, last = source_C_int.text.Length, line = noLine };
-	public static Token C_long => new Token(source_C_long) { kind = Kind.LowerCaseWord, last = source_C_long.text.Length, line = noLine };
-	public static Token C_float => new Token(source_C_float) { kind = Kind.LowerCaseWord, last = source_C_float.text.Length, line = noLine };
-	public static Token C_double => new Token(source_C_double) { kind = Kind.LowerCaseWord, last = source_C_double.text.Length, line = noLine };
+	public static Token C_Void => new Token(source_C_Void) { kind = Kind.LowerCaseWord, last = source_C_Void.text.Length, line = noLine };
+	public static Token C_Char => new Token(source_C_Char) { kind = Kind.LowerCaseWord, last = source_C_Char.text.Length, line = noLine };
+	public static Token C_Size => new Token(source_C_Size) {kind = Kind.LowerCaseWord, last = source_C_Size.text.Length, line = noLine };
+	public static Token C_Int => new Token(source_C_Int) { kind = Kind.LowerCaseWord, last = source_C_Int.text.Length, line = noLine };
+	public static Token C_Long => new Token(source_C_Long) { kind = Kind.LowerCaseWord, last = source_C_Long.text.Length, line = noLine };
+	public static Token C_Float => new Token(source_C_Float) { kind = Kind.LowerCaseWord, last = source_C_Float.text.Length, line = noLine };
+	public static Token C_Double => new Token(source_C_Double) { kind = Kind.LowerCaseWord, last = source_C_Double.text.Length, line = noLine };
 
 	public static Token C_Lib => new Token(source_C_Lib) { kind = Kind.UpperCaseWord, last = source_C_Lib.text.Length, line = noLine };
-	
-	public static Token C_Lib_size_t => new Token(source_C_Lib_size_t) {kind = Kind.LowerCaseWord, last = source_C_Lib_size_t.text.Length, line = noLine };
 
 	// Dynamic Generation
 	public static Token Name(Source source) => new Token(source) { kind = Kind.LowerCaseWord, last = source.text.Length, line = noLine };

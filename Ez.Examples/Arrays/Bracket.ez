@@ -1,7 +1,6 @@
 init()
 {
-	var size C.Size = 3
-	var data Char* = C.Lib.malloc(size)
+	var data Char[] = C.Lib.malloc(3)
 
 	# Write
 	data[0] = 'A'
@@ -18,5 +17,5 @@ init()
 	IO.write("%c\n", b)
 	IO.write("%c\n", c)
 
-	C.Lib.free(C.toVoidPtr(data))
+	C.Lib.free(data)
 }

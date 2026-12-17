@@ -89,22 +89,22 @@ public class TypeDefine : KeyDefine
 
 	internal bool isStoreHeap()
 	{
-		return this.keyToken.kind is
-			Token.Kind.ObjectKeyword or
-			Token.Kind.EntityKeyword or
-			Token.Kind.ErrorKeyword or
-			Token.Kind.MemoryKeyword;
+		return this.keyToken.kind
+			is Token.Kind.ObjectKeyword
+			or Token.Kind.EntityKeyword
+			or Token.Kind.ErrorKeyword
+			or Token.Kind.MemoryKeyword;
 	}
 
 	internal bool isStoreInline()
 	{
-		return this.keyToken.kind is
-			Token.Kind.EnumKeyword or
-			Token.Kind.UnionKeyword or
-			Token.Kind.StructKeyword or
-			Token.Kind.PieceKeyword or
-			Token.Kind.AspectKeyword or
-			Token.Kind.TupleKeyword;
+		return this.keyToken.kind
+			is Token.Kind.EnumKeyword
+			or Token.Kind.UnionKeyword
+			or Token.Kind.StructKeyword
+			or Token.Kind.PieceKeyword
+			or Token.Kind.AspectKeyword
+			or Token.Kind.TupleKeyword;
 	}
 
 	public bool isGeneric()
@@ -116,23 +116,23 @@ public class TypeDefine : KeyDefine
 
 	internal bool isMemory()
 	{
-		return this.keyToken.kind is
-			Token.Kind.MemoryKeyword;
+		return this.keyToken.kind
+			is Token.Kind.MemoryKeyword;
 	}
 
 	internal bool isOwningHeapType()
 	{
-		return this.keyToken.kind is
-			Token.Kind.ObjectKeyword or
-			Token.Kind.ErrorKeyword or
-			Token.Kind.MemoryKeyword;
+		return this.keyToken.kind
+			is Token.Kind.ObjectKeyword
+			or Token.Kind.ErrorKeyword
+			or Token.Kind.MemoryKeyword;
 	}
 
 	internal bool isOwningInlineType()
 	{
-		return this.keyToken.kind is
-			Token.Kind.PieceKeyword or
-			Token.Kind.TupleKeyword;
+		return this.keyToken.kind
+			is Token.Kind.PieceKeyword
+			or Token.Kind.TupleKeyword;
 	}
 	
 	public bool isOwningModifierAllowed()
@@ -219,13 +219,6 @@ public class TypeDefine : KeyDefine
 	internal static readonly Token repairEntity_NameToken = Token.Name("repairEntity");
 	//internal static readonly Token entitySlots_NameToken = Token.Name("entitySlots");
 	//internal static readonly Token tailIndex_NameToken = Token.Name("tailIndex");
-
-	internal static readonly Token RAM_NameToken = Token.Name("RAM");
-	internal static readonly Token alignof_NameToken = Token.Name("alignof");
-	internal static readonly Token freeFlex_NameToken = Token.Name("freeFlex");
-	internal static readonly Token allocFlex_NameToken = Token.Name("allocFlex");
-	internal static readonly Token reallocFlex_NameToken = Token.Name("reallocFlex");
-	internal static readonly Token allocFixed_NameToken = Token.Name("allocFixed");
 
 	public TypeDefine(
 		Module? ownModule,
@@ -478,11 +471,11 @@ public class TypeDefine : KeyDefine
 		if (this.definition is Assignment assignDef)
 		{
 			var targetTypeDef = assignDef.node.getTypeDefine();
-			
+
 			//if (ownModule == Compiler.ezModule)
 			//{
-			//	if (this.nameToken.isText("Integer") && Compiler.ezType_Integer != null) targetTypeDef = Compiler.ezType_Integer;
-			//	else if (this.nameToken.isText("Number") && Compiler.ezType_Number != null) targetTypeDef = Compiler.ezType_Number;
+			//	if (this.nameToken.isText(Token.source_Ez_Integer.text) && Compiler.ezType_Integer != null) targetTypeDef = Compiler.ezType_Integer;
+			//	else if (this.nameToken.isText(Token.source_Ez_Number.text) && Compiler.ezType_Number != null) targetTypeDef = Compiler.ezType_Number;
 			//}
 
 			if (targetTypeDef == null) throw new Compiler.Error($"Failed to resolve type alias: Assignment is not a TypeDefine {this.nameToken.toText()}");
@@ -586,13 +579,11 @@ public class TypeDefine : KeyDefine
 		
 		killFuncDefine = this.injectDestructor(codeDef, _kill_NameToken);
 		if (this.isEntity()) abortFuncDefine = this.injectDestructor(codeDef, _abort_NameToken);
-		
-		Token[] pointerMarks = [Token.MultiplyOperator];
-		
+				
 		Node makeRootType() => new DotOperator(
 			Token.DotOperator,
 			new TypeName(Token.C, null, null),
-			new TypeName(Compiler.cType_Void!.nameToken, null, pointerMarks)
+			new TypeName(Compiler.cType_Void!.nameToken, null, [Token.MultiplyOperator])
 		);
 		
 		lostRoot = codeDef.injectVarDefine(_lost_NameToken, makeRootType(), this.ownModule, this, true);
@@ -685,18 +676,27 @@ public class TypeDefine : KeyDefine
 		}
 		else if (this.isMemory() && this.killFuncDefine != null)
 		{
-			var pointer = new Call(
+			var pointer = new BinaryOperator(
+				Token.AsKeyword,
+				new Name(Token.MeKeyword),
 				new DotOperator(
 					Token.DotOperator,
 					new TypeName(Token.C, null, null),
-					new Name(Token.C_toVoidPtr)
-				),
-				Token.OpenParameter,
-				Token.CloseParameter,
-				[new Name(Token.MeKeyword)]
+					new TypeName(Token.C_Void, null, [Token.MultiplyOperator])
+				)
 			);
+			//var pointer = new Call(
+			//	new DotOperator(
+			//		Token.DotOperator,
+			//		new TypeName(Token.C, null, null),
+			//		new Name(Token.C_toVoidPtr)
+			//	),
+			//	Token.OpenParameter,
+			//	Token.CloseParameter,
+			//	[new Name(Token.MeKeyword)]
+			//);
 
-			funcCodeDef.addNode(allocatorCall(freeFlex_NameToken, pointer));
+			funcCodeDef.addNode(allocatorCall(Token.Ez_RAM_freeFlex, pointer));
 		}
 	}
 
@@ -731,7 +731,7 @@ public class TypeDefine : KeyDefine
 
 	private static Call allocatorCall(Token name, params Node[] arguments) =>
 		new Call(
-			new DotOperator(Token.DotOperator, new DotOperator(Token.DotOperator, new TypeName(Token.Ez, null, null), new TypeName(RAM_NameToken, null, null)), new Name(name)),
+			new DotOperator(Token.DotOperator, new DotOperator(Token.DotOperator, new TypeName(Token.Ez, null, null), new TypeName(Token.Ez_RAM, null, null)), new Name(name)),
 			Token.OpenParameter,
 			Token.CloseParameter,
 			arguments
@@ -751,7 +751,7 @@ public class TypeDefine : KeyDefine
 			size = new BinaryOperator(Token.PlusOperator, heapLibraryCall(Token.C_sizeof, Compiler.ezType_Memory!.makeSelfTypeName()), tailSize);
 			return [
 				variable,
-				assign(new Name(instance), allocatorCall(allocFlex_NameToken, size)),
+				assign(new Name(instance), allocatorCall(Token.Ez_RAM_allocFlex, size)),
 				assign(heapMember(instance, objectNext_Name), new Literal(Token.NoneLiteral))
 			];
 		}
@@ -761,12 +761,12 @@ public class TypeDefine : KeyDefine
 		reuse.addNode(assign(this.deadRootName(), heapMember(instance, objectNext_Name)));
 		
 		var fresh = new LocalScope();
-		Node allocationCall = allocatorCall(allocFlex_NameToken, size);
+		Node allocationCall = allocatorCall(Token.Ez_RAM_allocFlex, size);
 		if (this.isObject() || this.isError() || isEntity)
 		{
 			var alignment = new Call(new DotOperator(Token.DotOperator, new TypeName(Token.C, null, null),
-				new Name(alignof_NameToken)), Token.OpenParameter, Token.CloseParameter, [type]);
-			allocationCall = allocatorCall(allocFixed_NameToken, size, alignment);
+				new Name(Token.Ez_RAM_alignof)), Token.OpenParameter, Token.CloseParameter, [type]);
+			allocationCall = allocatorCall(Token.Ez_RAM_allocFixed, size, alignment);
 		}
 		fresh.addNode(assign(new Name(instance), allocationCall));
 		if (!this.isError()) fresh.addNode(assign(heapMember(instance, objectGenID_Name), new IntegerLiteral(Token.ZeroLiteral)));
@@ -1566,28 +1566,41 @@ public class TypeDefine : KeyDefine
 				new Call(
 					new DotOperator(
 						Token.DotOperator,
-						new DotOperator(Token.DotOperator, new TypeName(Token.Ez, null, null), new TypeName(RAM_NameToken, null, null)), new Name(reallocFlex_NameToken)
+						new DotOperator(Token.DotOperator, new TypeName(Token.Ez, null, null), new TypeName(Token.Ez_RAM, null, null)), new Name(Token.Ez_RAM_reallocFlex)
 					),
 					Token.OpenParameter,
 					Token.CloseParameter,
 					new Node[]
 					{
-						new Call(
+						//new Call(
+						//	new DotOperator(
+						//		Token.DotOperator,
+						//		new TypeName(Token.C, null, null),
+						//		new Name(Token.C_toVoidPtr)
+						//	),
+						//	Token.OpenParameter,
+						//	Token.CloseParameter,
+						//	new Node[]
+						//	{
+						//		new DotOperator(
+						//			Token.DotOperator,
+						//			entityTypeName,
+						//			new Name(entityArray_NameToken)
+						//		)
+						//	}
+						//),
+						new BinaryOperator(
+							Token.AsKeyword,
+							new DotOperator(
+								Token.DotOperator,
+								entityTypeName,
+								new Name(entityArray_NameToken)
+							),
 							new DotOperator(
 								Token.DotOperator,
 								new TypeName(Token.C, null, null),
-								new Name(Token.C_toVoidPtr)
-							),
-							Token.OpenParameter,
-							Token.CloseParameter,
-							new Node[]
-							{
-								new DotOperator(
-									Token.DotOperator,
-									entityTypeName,
-									new Name(entityArray_NameToken)
-								)
-							}
+								new TypeName(Token.C_Void, null, [Token.MultiplyOperator])
+							)
 						),
 						new BinaryOperator(
 							Token.MultiplyOperator,
@@ -1694,7 +1707,7 @@ public class TypeDefine : KeyDefine
 						new Call(
 							new DotOperator(
 								Token.DotOperator,
-								new DotOperator(Token.DotOperator, new TypeName(Token.Ez, null, null), new TypeName(RAM_NameToken, null, null)), new Name(reallocFlex_NameToken)
+								new DotOperator(Token.DotOperator, new TypeName(Token.Ez, null, null), new TypeName(Token.Ez_RAM, null, null)), new Name(Token.Ez_RAM_reallocFlex)
 							),
 							Token.OpenParameter,
 							Token.CloseParameter,

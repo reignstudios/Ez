@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using static System.Net.Mime.MediaTypeNames;
 
 public class Compiler
 {
@@ -191,7 +192,7 @@ public class Compiler
 
 	public static Package addPackage(string path, bool isRelative = false)
 	{
-		Console.Write("║ ├─: ");
+		Console.Write("║ ├ ");
 		Console.WriteLine(path);
 
 		if (isRelative)
@@ -325,52 +326,52 @@ public class Compiler
 	public static void setupLibraryPackage(Package package)
 	{
 		ezPackage = package;
-		ezModule = package.findModule("Ez");
-		ramModule = ezModule.findModule("RAM");
-		cModule = package.findModule("C");
+		ezModule = package.findModule(Token.source_Ez.text);
+		ramModule = ezModule.findModule(Token.source_Ez_RAM.text);
+		cModule = package.findModule(Token.source_C.text);
 
 		if (ezModule == null) throw new Error("Failed to find Ez module.");
 		if (ezModule == null) throw new Error("Failed to find C module.");
 
 		// Ez types.
-		ezType_Bool = ezModule.findTypeDefine("Bool");
-		ezType_Unit = ezModule.findTypeDefine("Unit");
-		ezType_Count = ezModule.findTypeDefine("Count");
+		ezType_Bool = ezModule.findTypeDefine(Token.source_Ez_Bool.text);
+		ezType_Unit = ezModule.findTypeDefine(Token.source_Ez_Unit.text);
+		ezType_Count = ezModule.findTypeDefine(Token.source_Ez_Count.text);
 
-		ezType_Byte = ezModule.findTypeDefine("Byte");
-		ezType_Index = ezModule.findTypeDefine("Index");
+		ezType_Byte = ezModule.findTypeDefine(Token.source_Ez_Byte.text);
+		ezType_Index = ezModule.findTypeDefine(Token.source_Ez_Index.text);
 
-		ezType_Int = ezModule.findTypeDefine("Int");
-		ezType_Int8 = ezModule.findTypeDefine("Int8");
-		ezType_Int16 = ezModule.findTypeDefine("Int16");
-		ezType_Int32 = ezModule.findTypeDefine("Int32");
-		ezType_Int64 = ezModule.findTypeDefine("Int64");
+		ezType_Int = ezModule.findTypeDefine(Token.source_Ez_Int.text);
+		ezType_Int8 = ezModule.findTypeDefine(Token.source_Ez_Int8.text);
+		ezType_Int16 = ezModule.findTypeDefine(Token.source_Ez_Int16.text);
+		ezType_Int32 = ezModule.findTypeDefine(Token.source_Ez_Int32.text);
+		ezType_Int64 = ezModule.findTypeDefine(Token.source_Ez_Int64.text);
 
-		ezType_UInt = ezModule.findTypeDefine("UInt");
-		ezType_UInt8 = ezModule.findTypeDefine("UInt8");
-		ezType_UInt16 = ezModule.findTypeDefine("UInt16");
-		ezType_UInt32 = ezModule.findTypeDefine("UInt32");
-		ezType_UInt64 = ezModule.findTypeDefine("UInt64");
+		ezType_UInt = ezModule.findTypeDefine(Token.source_Ez_UInt.text);
+		ezType_UInt8 = ezModule.findTypeDefine(Token.source_Ez_UInt8.text);
+		ezType_UInt16 = ezModule.findTypeDefine(Token.source_Ez_UInt16.text);
+		ezType_UInt32 = ezModule.findTypeDefine(Token.source_Ez_UInt32.text);
+		ezType_UInt64 = ezModule.findTypeDefine(Token.source_Ez_UInt64.text);
 
-		ezType_Num = ezModule.findTypeDefine("Num");
-		ezType_Num32 = ezModule.findTypeDefine("Num32");
-		ezType_Num64 = ezModule.findTypeDefine("Num64");
+		ezType_Num = ezModule.findTypeDefine(Token.source_Ez_Num.text);
+		ezType_Num32 = ezModule.findTypeDefine(Token.source_Ez_Num32.text);
+		ezType_Num64 = ezModule.findTypeDefine(Token.source_Ez_Num64.text);
 
-		ezType_Integer = ezModule.findTypeDefine("Integer");
-		ezType_Number = ezModule.findTypeDefine("Number");
+		ezType_Integer = ezModule.findTypeDefine(Token.source_Ez_Integer.text);
+		ezType_Number = ezModule.findTypeDefine(Token.source_Ez_Number.text);
 
-		ezType_Char = ezModule.findTypeDefine("Char");
-		ezType_Text = ezModule.findTypeDefine("Text");
+		ezType_Char = ezModule.findTypeDefine(Token.source_Ez_Char.text);
+		ezType_Text = ezModule.findTypeDefine(Token.source_Ez_Text.text);
 
-		ezType_Memory = ezModule.findTypeDefine("Memory");
-		ezType_Object = ezModule.findTypeDefine("Object");
-		ezType_Entity = ezModule.findTypeDefine("Entity");
-		ezType_Error = ezModule.findTypeDefine("Error");
+		ezType_Memory = ezModule.findTypeDefine(Token.source_Ez_Memory.text);
+		ezType_Object = ezModule.findTypeDefine(Token.source_Ez_Object.text);
+		ezType_Entity = ezModule.findTypeDefine(Token.source_Ez_Entity.text);
+		ezType_Error = ezModule.findTypeDefine(Token.source_Ez_Error.text);
 
 		// C types.
-		cType_Void = cModule.findTypeDefine("Void");
-		cType_Char = cModule.findTypeDefine("Char");
-		cType_Size = cModule.findTypeDefine("Size");
+		cType_Void = cModule.findTypeDefine(Token.source_C_Void.text);
+		cType_Char = cModule.findTypeDefine(Token.source_C_Char.text);
+		cType_Size = cModule.findTypeDefine(Token.source_C_Size.text);
 	}
 
 	public static void setupMainPackage(Package package, string? mainName = null, string? buildDirectory = null, string? cacheDirectory = null)
@@ -414,18 +415,22 @@ public class Compiler
 					cacheParent = config.resolvePath(configuredCache);
 				}
 
-				//var integer = config.getValue("Ez", "Integer");
+				//var integer = config.getValue("Ez", Token.source_Ez_Integer.text);
 				//if (!string.IsNullOrWhiteSpace(integer))
 				//{
-				//	if (integer != "Int8" && integer != "Int16" && integer != "Int32" && integer != "Int64")
+				//	if (integer != Token.source_Ez_Int8.text &&
+				//		integer != Token.source_Ez_Int16.text &&
+				//		integer != Token.source_Ez_Int32.text &&
+				//		integer != Token.source_Ez_Int64.text)
 				//		throw new Error("[Ez] Integer must be Int8, Int16, Int32, or Int64.");
 				//	ezType_Integer = ezModule!.findTypeDefine(integer);
 				//}
 
-				//var number = config.getValue("Ez", "Number");
+				//var number = config.getValue("Ez", Token.source_Ez_Number.text);
 				//if (!string.IsNullOrWhiteSpace(number))
 				//{
-				//	if (number != "Num32" && number != "Num64")
+				//	if (number != Token.source_Ez_Num32.text &&
+				//		number != Token.source_Ez_Num64.text)
 				//		throw new Error("[Ez] Number must be Num32 or Num64.");
 				//	ezType_Number = ezModule!.findTypeDefine(number);
 				//}

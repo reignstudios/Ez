@@ -32,6 +32,8 @@ public static class Lexer
 
 	public const string constKeyword = "const";
 
+	public const string asKeyword = "as";
+
 	// Def Keywords
 	public const string useKeyword = "use";
 	public const string defKeyword = "def";
@@ -72,6 +74,12 @@ public static class Lexer
 	public const string swapKeyword = "swap";
 	public const string freeKeyword = "free";
 
+	// Attributes
+	public const string externAttribute = "extern";
+	public const string unsetAttribute = "unset";
+	public const string integerAttribute = "integer";
+	public const string decimalAttribute = "decimal";
+
 	// Operators
 	public const char DotOperator = '.';
 	public const char CommaOperator = ',';
@@ -107,12 +115,6 @@ public static class Lexer
 	public const char QuestionMark = '?';
 	public const char ExclamationMark = '!';
 	public const char AttributeOperator = '@';
-
-	// Attributes
-	public const string externAttribute = "extern";
-	public const string unsetAttribute = "unset";
-	public const string integerAttribute = "integer";
-	public const string decimalAttribute = "decimal";
 
 	// Brackets
 	public const char OpenBrace = '{';

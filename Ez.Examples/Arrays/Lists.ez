@@ -1,17 +1,10 @@
 init()
 {
 	var ints = List<Int>(4)
-	var nums = Buffer<Num>(8)
+	var nums = Some<Num>(8)
 	
-	ints.items[0] = 1
-	ints.items[1] = 2
-	ints.items[2] = 3
-	ints.items[3] = 4
-	
-	nums.items[0] = 1.0
-	nums.items[1] = 2.0
-	nums.items[2] = 3.0
-	nums.items[3] = 4.0
+	for i = Int.countTo(ints.count as Int) { ints.items[i] = i + 1 }
+	for i = Int.countTo(nums.count as Int) { nums.items[i] = i * 2.5 }
 	
 	IO.write("ints.count: %i\n", ints.count)
 	IO.write("ints.capacity: %i\n", ints.capacity)

@@ -122,10 +122,25 @@ public class DotOperator : Operator
 	internal Call? implicitInitializer;
 	internal int? memoryLayoutValue;
 	internal TypeName? memoryLayoutType;
-	internal bool queriesMemorySize() => ((Name)this.nodeB).token.toText() == "memSize";
 
-	private bool isMemoryLayoutQuery() => this.nodeA.isTypeName() && this.nodeB is Name and not TypeName &&
-		((Name)this.nodeB).token.toText() is "memSize" or "memAlignment";
+	internal bool queriesMemorySize()
+	{
+		var nodeBName = (Name)this.nodeB;
+		var nodeBTokenText = nodeBName.token.toText();
+		return nodeBTokenText == Token.source_memSize.text;
+	}
+
+	private bool isMemoryLayoutQuery()
+	{
+		if (this.nodeA.isTypeName() && this.nodeB is Name nodeBName and not TypeName)
+		{
+			var nodeBTokenText = nodeBName.token.toText();
+			return
+				nodeBTokenText == Token.source_memSize.text ||
+				nodeBTokenText == Token.source_memAlignment.text;
+		}
+		return false;
+	}
 
 	public override bool isCompileTimeValue() => this.memoryLayoutValue != null ||
 		this.nodeB is Name { define: VarDefine variable } && variable.isDef();

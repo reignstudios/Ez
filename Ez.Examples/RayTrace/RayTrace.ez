@@ -284,7 +284,7 @@ object Image
 	func me.memorySize() Count
 	{
 		var pixelCount = me.width * me.height
-		return pixelCount * C.sizeof(Pixel)
+		return pixelCount * Pixel.memSize
 	}
 	
 	func me.saveToFile(path Text)
@@ -319,12 +319,10 @@ object Scene
 		me.sphereCount = sphereCount
 		
 		# NOTE: Objects are pointers.. and right now `sizeof` will calculate struct bytes (avoids pointers).
-		# TODO: Make `sizeof` work like normal C sizeof, and instead have a `byteCount` function.
-		var ptrSize = C.sizeof(Pointer)
-		me.lights = C.Lib.malloc(lightCount * ptrSize)
-		me.spheres = C.Lib.malloc(sphereCount * ptrSize)
-		#me.lights = C.Lib.malloc(lightCount * C.sizeof(Light))
-		#me.spheres = C.Lib.malloc(sphereCount * C.sizeof(Sphere))
+		me.lights = C.Lib.malloc(lightCount * UIntPtr.memSize)
+		me.spheres = C.Lib.malloc(sphereCount * UIntPtr.memSize)
+		#me.lights = C.Lib.malloc(lightCount * Light.memSize)
+		#me.spheres = C.Lib.malloc(sphereCount * Sphere.memSize)
 	}
 	
 	func me.render(image Image)

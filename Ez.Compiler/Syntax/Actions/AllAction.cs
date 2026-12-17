@@ -16,7 +16,6 @@ public class AllAction : KeyAction
 	internal static readonly Token _entityGroup_NameToken = Token.Name("_entityGroup");
 	internal static readonly Token _entityCount_NameToken = Token.Name("_entityCount");
 	internal static readonly Token _entityIndex_NameToken = Token.Name("_entityIndex");
-	//internal static readonly Token entityCount_NameToken = Token.Name("entityCount");
 
 	public AllAction(
 		Module? ownModule,
@@ -476,7 +475,12 @@ public class AllAction : KeyAction
 				new Call(
 					new DotOperator(
 						Token.DotOperator,
-						new DotOperator(Token.DotOperator, new TypeName(Token.Ez, null, null), new TypeName(Token.Name("RAM"), null, null)), new Name(Token.Name("allocFlex"))
+						new DotOperator(
+							Token.DotOperator,
+							new TypeName(Token.Ez, null, null),
+							new TypeName(Token.Ez_RAM, null, null)
+						),
+						new Name(Token.Ez_RAM_allocFlex)
 					),
 					Token.OpenParameter,
 					Token.CloseParameter,

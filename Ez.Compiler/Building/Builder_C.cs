@@ -25,21 +25,18 @@ public partial class Builder_C : Builder
 		var cachePath = Path.Combine(workingCachePath, "C");
 		if (!Directory.Exists(cachePath))
 		{
-			Console.WriteLine($"Creating cache directory: '{cachePath}'");
 			Directory.CreateDirectory(cachePath);
 		}
 
 		var cacheSourcePath = Path.Combine(cachePath, sourcePathName);
 		if (!Directory.Exists(cacheSourcePath))
 		{
-			Console.WriteLine($"Creating cache directory - Source: '{cacheSourcePath}'");
 			Directory.CreateDirectory(cacheSourcePath);
 		}
 
 		var cacheLibraryPath = Path.Combine(cachePath, objectPathName);
 		if (!Directory.Exists(cacheLibraryPath))
 		{
-			Console.WriteLine($"Creating cache directory - Library: '{cacheLibraryPath}'");
 			Directory.CreateDirectory(cacheLibraryPath);
 		}
 
