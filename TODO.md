@@ -24,12 +24,14 @@ Next steps:
 - [x] A fallible `init` on a type with a generic base (`Pass/Lifetime/FailInitGenericBase.ez`). This also fixed a derived type calling the `fini` of a generic base, and reading a field inherited from one, which failed in lowering even without `fail`.
 - [x] `??` on an optional borrow of an inline value (`Pass/Lifetime/NilHandlerInline.ez`). The choice is made between the two borrows, so `ref x = a ?? b` binds the original; both sides must be addressable for a `ref` binding.
 
-- [ ] Rain: `RenderStep` `init` still returns half-built on failure (its `TODO: Make error here` comments); callers test `step.commandBuffer`. `Skinning.ez` and `Player.refreshGamepad` still free raw C resources by hand.
-- [ ] `memory` base `init`: decide how zeroing is chosen. Either give it a `def zero Bool` parameter (`me(size, zero)`) that selects between `malloc` and `calloc`, or always `calloc` unless the type is marked `@unsafe` (or similar). Rain's `Block<Item>` zeroes with a `memset` after `me(size)` today. Needs design consideration.
-- [ ] Rain: lower the resource owners in `Rain-Resource.ez` (and `Shader`) from `object` to `piece` where their uses permit. They are usually owned sections of another structure; `object` is only needed for weak references. Sharing will come from an internal ref-count written in the resource code itself (explicit `bind`/`unbind`, managed by engine code such as `MeshInstance3D`), not from a language feature.
+- [x] Rain: `RenderStep` `init` fails instead of returning half-built; `hasTarget()` reports a missing swapchain texture (minimized window). `Player.refreshGamepad` holds the id list in an `SDLBlock`.
+- [ ] Rain: `Skinning.ez` still frees its Assimp scene by hand. It cannot use an owner type yet because of the module-dependency issue below.
+- [ ] Rain: lower the resource owners in `Rain-Resource.ez` (and `Shader`) from `object` to `piece` where their uses permit. Blocked: `fini` is only allowed on `object`, `memory` and `entity` (`Parser.parseFiniKeyword`), so a `piece` cannot release a raw resource yet. They are usually owned sections of another structure; `object` is only needed for weak references. Sharing will come from an internal ref-count written in the resource code itself (explicit `bind`/`unbind`, managed by engine code such as `MeshInstance3D`), not from a language feature.
 
 Issues:
 
+- [ ] Declaring any `object` in a program pulls in the `Ez` module, whose generated C carries every specialization of a library generic in the package set (for example `Some<RenderPipe>` from `Rain-Render.ez`), which then pulls in `Rain` and `SDL`. `Rain/Examples/Animation/Skinning.ez` links only Assimp, so adding an `object` to it fails at link time with undefined `SDL_*` references. Specializations should only be emitted for modules the entry point reaches.
+- [ ] `var x = T(args) !? return` followed by a statement on the next line fails with "Failed to get Name define's scope: TypeDefine is null" on the next use of `x`; `!? { return }` and `!? return false` work. The bare `return` probably takes the next line as its value.
 - [ ] Assigning to an owning optional field does not drop the owner it held: `me.depth = texture` emitted a plain store, so `RenderPipe.resizeDepth` needs an explicit `free me.depth` first (`Rain-Render.ez`). Locals drop the old owner (`Pass/Lifetime/Reassign.ez`); fields should match.
 - [ ] An `object` cannot own a `memory` field with a flexible array: the generated `_copy` is rejected with "Cannot copy a flexible array instance without its tail size" even when nothing copies the object. Either skip generating `_copy` for such types or reject only an actual `copy`. Worked around in Rain by keeping `Block<T>` values as locals.
 
@@ -50,3 +52,7 @@ Issues:
 - [ ] Support forwarding dependent type arguments (`T` and `LayoutPair<T>`) to another generic function. Start with an ordinary Ez example, bind through the existing specialization path, and decide how overload resolution and diagnostics should work when a call depends on the concrete type. Generated allocations already pass concrete size and alignment to `Ez.RAM`, so this does not block allocator work.
 - [ ] Move the fixed allocator's bump and page-chain logic into Ez, keeping platform page mapping and unmapping behind the runtime boundary.
 - [ ] Make "lazy parsing" where `build.ini` holds module timestamps for entire project structure (`.ez` files) and parses only files reached for from entry.
+
+## Future
+
+- [ ] `memory` base `init`: settle how zeroing is chosen before implementing anything. Options: two base `init` overloads, one over `malloc` and one over `calloc` (needs no compile-time branching, which the compiler does not have yet for `def` parameters); a `def zero Bool` parameter (`me(size, zero)`); or always `calloc` unless the type is marked `@unsafe` (or similar). Rain's `Block<Item>` zeroes with a `memset` after `me(size)` today.

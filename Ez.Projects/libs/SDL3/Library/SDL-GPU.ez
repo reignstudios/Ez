@@ -846,6 +846,7 @@ func waitAndAcquireGPUSwapchainTexture(command_buffer GPUCommandBuffer*, window 
 func beginGPURenderPass(command_buffer GPUCommandBuffer*, color_target_infos GPUColorTargetInfo*, num_color_targets UInt32, depth_stencil_target_info GPUDepthStencilTargetInfo*) GPURenderPass* @extern("SDL_BeginGPURenderPass")
 func endGPURenderPass(render_pass GPURenderPass*) @extern("SDL_EndGPURenderPass")
 func submitGPUCommandBuffer(command_buffer GPUCommandBuffer*) Bool @extern("SDL_SubmitGPUCommandBuffer")
+func cancelGPUCommandBuffer(command_buffer GPUCommandBuffer*) Bool @extern("SDL_CancelGPUCommandBuffer")
 
 func pushGPUVertexUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data C.Void*, length UInt32) @extern("SDL_PushGPUVertexUniformData")
 func pushGPUFragmentUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data C.Void*, length UInt32) @extern("SDL_PushGPUFragmentUniformData")

@@ -285,25 +285,24 @@ func flightLoop(
 		var instances RockInstance[] = SDL.mapGPUTransferBuffer(context.device, transfer, true)
 		if !instances { return }
 		
-		var step = RenderStep(context)
-		if !step.commandBuffer {
-			SDL.unmapGPUTransferBuffer(context.device, transfer)
-			return
-		}
+		var step = RenderStep(context)# !? {
+		#	SDL.unmapGPUTransferBuffer(context.device, transfer)
+		#	return
+		#}
 		
 		var depthReady = true
-		if step.swapchainTexture and (
+		if step.hasTarget() and (
 			step.width != depthWidth or
 			step.height != depthHeight
 		) {
-			depthReady = pipe.resizeDepth()
+			depthReady = pipe.resizeDepth(context)
 			if depthReady {
 				depthWidth = step.width
 				depthHeight = step.height
 			}
 		}
 		
-		if !step.swapchainTexture or !depthReady {
+		if !step.hasTarget() or !depthReady {
 			SDL.unmapGPUTransferBuffer(context.device, transfer)
 		} else {
 			var burst = Vec3D.zero

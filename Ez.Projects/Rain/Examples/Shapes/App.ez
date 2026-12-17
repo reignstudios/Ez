@@ -14,25 +14,24 @@ func getTime() Time
 
 # ---
 
-func setup(width Int, height Int) Bool
+func setup(width Int, height Int)
 {
-	context = Context("SDL3 - Game", width, height, SDL.window_resizable) !? {
-		SDL.log("Context setup failed")
-		return false
-	}
+	var appName = "Rain - Shapes Demo"
+	var basePath = "Build/Shaders"
+	var vertPath = "Unlit_VertColor.vert"
+	var fragPath = "Unlit_VertColor.frag"
 	
-	solidPipe = RenderPipe(context, true, "Build/Shaders", "Unlit_VertColor.vert", "Unlit_VertColor.frag", false, 0, 0) !? {
-		SDL.log("RenderPipe setup failed")
-		return false
-	}
+	context = Context(appName, width, height, SDL.window_resizable)
+		!? fatal "Context setup failed"
+	
+	solidPipe = RenderPipe(context, true, basePath, vertPath, fragPath, false, 0, 0)
+		!? fatal "RenderPipe setup failed"
 	
 	setup_generated()
 	
 	isRunning = true
 	prevTime = getTime()
-	
 	SDL.log("App setup.")
-	return true
 }
 
 func cleanup()
@@ -59,7 +58,7 @@ func run()
 		}
 		
 		# Quit app when stop flagged.
-		if isRunning != true { break }
+		if !isRunning { break }
 		
 		# Calcualte delta time.
 		var newTime = getTime()
@@ -88,7 +87,12 @@ func quit()
 func render()
 {
 	# Render step.
-	var step = RenderStep(solidPipe.context)
+	var step = RenderStep(context)
+	if !step.hasTarget() {
+		step.submit()
+		return
+	}
+	
 	renderStep_generated(step)
 	step.begin(solidPipe, true, true)
 	

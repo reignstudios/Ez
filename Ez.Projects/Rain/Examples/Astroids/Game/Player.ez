@@ -137,8 +137,8 @@ func refreshGamepad(gamepad SDL.Gamepad*) SDL.Gamepad*
 	if !SDL.hasGamepad() { return nil }
 	
 	var count C.Int = 0
-	var ids = SDL.getGamepads(count)
-	if ids == nil { return nil }
+	var idBlock = SDLBlock(SDL.getGamepads(count)) !? return nil
+	var ids SDL.JoystickID* = idBlock.data
 	
 	var i C.Int = 0
 	var opened SDL.Gamepad* = nil
@@ -147,7 +147,6 @@ func refreshGamepad(gamepad SDL.Gamepad*) SDL.Gamepad*
 		i = i + 1
 	}
 	
-	SDL.free(ids)
 	return opened
 }
 # Holds the open gamepad, if any, and closes it with its owner.

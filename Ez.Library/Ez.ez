@@ -67,6 +67,12 @@ error Error
 	var me.next C.Void*
 }
 
+error Problem Error
+{
+	var me.message Text
+	init(message Text) { me.message = message }
+}
+
 #struct Weak<T Object|Entity>
 #{
 #	ref me.ptr T? @unsafe

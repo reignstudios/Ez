@@ -293,6 +293,10 @@ func updateBoxes(delta Time)
 func render()
 {
 	var step = RenderStep(context)
+	if !step.hasTarget() {
+		step.submit()
+		return
+	}
 	step.begin(pipe, true, true)
 	
 	var pass = RenderPass(pipe, step)

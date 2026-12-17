@@ -34,7 +34,7 @@ object MeshResource3D
 		var transfer = TransferResource(device, vertexSize + indexSize) !? fail
 		
 		var data Byte* = transfer.map(false)
-		if data == nil { fail }
+		if !data { fail }
 		
 		C.String.memcpy(data, vertices, vertexSize)
 		C.String.memcpy(data[vertexSize], indices, indexSize)
@@ -44,7 +44,7 @@ object MeshResource3D
 		me.indexBuffer = BufferResource(device, SDL.gpu_bufferusage_index, indexSize) !? fail
 		
 		var command = SDL.acquireGPUCommandBuffer(device)
-		if command == nil { fail }
+		if !command { fail }
 		
 		var pass = SDL.beginGPUCopyPass(command)
 		var vertexLocation = SDL.GPUTransferBufferLocation(transfer.gpu, 0)
@@ -75,7 +75,7 @@ object MeshResource3D
 		
 		# Upload the transfer data to the vertex buffer.
 		var uploadCmdBuf SDL.GPUCommandBuffer* = SDL.acquireGPUCommandBuffer(device)
-		if uploadCmdBuf == nil { fail }
+		if !uploadCmdBuf { fail }
 		var copyPass SDL.GPUCopyPass* = SDL.beginGPUCopyPass(uploadCmdBuf)
 		
 		var vertTranLoc = SDL.GPUTransferBufferLocation(transfer.gpu, 0)
@@ -130,7 +130,7 @@ aspect MeshInstance3D
 	
 	func me.drawTo(pass RenderPass)
 	{
-		if me.resource == nil {
+		if !me.resource {
 			SDL.log("Failed to draw MeshInstance3D: Resource is null")
 			return
 		}

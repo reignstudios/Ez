@@ -1,4 +1,4 @@
-object Renderer
+piece Renderer
 {
 	var me.view RenderView
 	var me.pipes Some<RenderPipe>
@@ -16,9 +16,8 @@ piece RenderView
 	}
 }
 
-object RenderPipe
+piece RenderPipe
 {
-	var me.context Context!
 	var me.depth TextureResource?
 	var me.pipeline GraphicsPipe
 	
@@ -28,7 +27,6 @@ object RenderPipe
 		
 	init(context Context, useDepth Bool, path C.Char*, vertName C.Char*, fragName C.Char*, standard Bool, vertexStorageCount UInt32, fragmentSamplers UInt32)
 	{
-		me.context = context
 		me.depth = nil
 		me.depthTexture = nil
 		
@@ -41,7 +39,7 @@ object RenderPipe
 		var targetFormat = SDL.GPUTextureFormat.invalid
 		if useDepth {
 			targetFormat = SDL.GPUTextureFormat.d16_unorm
-			if !me.resizeDepth() { fail }
+			if !me.resizeDepth(context) { fail }
 		}
 		
 		# Create the pipelines.
@@ -66,12 +64,9 @@ object RenderPipe
 		me.graphicsPipeline = me.pipeline.gpu
 	}
 
-	func me.resizeDepth() Bool
+	func me.resizeDepth(context Context) Bool
 	{
-		if me.context == nil { return false } # TODO: Shouldn't need this most of the time.
-		
-		var size = me.context.getViewSize()
-		
+		var size = context.getViewSize()
 		var info SDL.GPUTextureCreateInfo
 		info.type = SDL.GPUTextureType.type_2D
 		info.format = SDL.GPUTextureFormat.d16_unorm
@@ -84,10 +79,11 @@ object RenderPipe
 		info.props = 0
 		
 		# The previous texture is kept when the new one cannot be created.
-		out texture = TextureResource(me.context.device, info) !? {
+		out texture = TextureResource(context.device, info) !? {
 			SDL.log("Could not create depth texture: %s", SDL.getError())
 			return false
 		}
+		
 		me.depthTexture = texture.gpu
 		free me.depth
 		me.depth = texture
@@ -108,21 +104,26 @@ tuple RenderStep
 	
 	init(context Context)
 	{
+		# Fails when no command buffer or swapchain can be acquired.
+		# A step that was built must be submitted.
+		
 		me.commandBuffer = SDL.acquireGPUCommandBuffer(context.device)
-		if me.commandBuffer == nil {
+		if !me.commandBuffer {
 			SDL.log("AcquireGPUCommandBuffer failed: %s", SDL.getError())
-			return # TODO: Make `error` here.
+			fault Problem("RenderStep - Failed to acquire CommandBuffer.")
 		}
 		
-		if SDL.waitAndAcquireGPUSwapchainTexture(me.commandBuffer, context.window, me.swapchainTexture, me.width, me.height) != true {
+		if !SDL.waitAndAcquireGPUSwapchainTexture(me.commandBuffer, context.window, me.swapchainTexture, me.width, me.height) {
 			SDL.log("WaitAndAcquireGPUSwapchainTexture failed: %s", SDL.getError())
-			return # TODO: Make `error` here.
+			SDL.cancelGPUCommandBuffer(me.commandBuffer)
+			fault Problem("RenderStep - Failed to acquire SwapchainTexture.")
 		}
-		
-		if me.swapchainTexture == nil {
-			SDL.log("WaitAndAcquireGPUSwapchainTexture failed: Swapchain is null")
-			return # TODO: Make `error` here.
-		}
+	}
+	
+	func me.hasTarget() Bool
+	{
+		# False when there is nothing to draw to this frame, such as a minimized window.
+		return me.swapchainTexture != nil
 	}
 	
 	func me.begin(pipe RenderPipe, clearColor Bool, clearDepth Bool)

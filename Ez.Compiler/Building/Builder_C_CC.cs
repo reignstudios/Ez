@@ -221,7 +221,7 @@ public static class Builder_C_CC
 		_ => "gcc"
 	};
 
-	private static void run(CCompiler compiler, string phase, string target, string arguments)
+	private static void run(string target, string arguments, CCompiler compiler)
 	{
 		var executable = executableName(compiler);
 
@@ -256,18 +256,15 @@ public static class Builder_C_CC
 		process.BeginErrorReadLine();
 		process.WaitForExit();
 		
-		if (process.ExitCode != 0) throw new Compiler.Error($"{compiler} - {phase} FAILURE: {target}");
+		if (process.ExitCode != 0) throw new Compiler.Error($"{compiler} - FAILURE: {target}");
 	}
 
-	private static void log(CCompiler compiler, string phase, string target, bool cached, bool last)
+	private static void log(string target, bool cached)
 	{
-		var cachedToken = last
-			? (cached ? "╙─:" : "╚═>")
-			: (cached ? "╟─:" : "╠═>");
-		
+		var cachedToken = cached ? "╟─:" : "╠═>";
 		lock (ConsoleLock)
 		{
-			Console.Write($"- {phase} - {compiler}: {cachedToken} {target}");
+			Console.Write($"║ {cachedToken} {target}");
 			Console.WriteLine();
 		}
 	}
@@ -306,13 +303,13 @@ public static class Builder_C_CC
 		{
 			if (module.cached)
 			{
-				log(compiler, "BUILD", target, true, false);
+				log(target, true);
 			}
 			else
 			{
 				File.Delete(module.output);
-				run(compiler, "BUILD", target, module.arguments);
-				log(compiler, "BUILD", target, false, false);
+				run(target, module.arguments, compiler);
+				log(target, false);
 				module.objectStamp = BuildPlan.objectStamp(File.GetLastWriteTimeUtc(module.output));
 			}
 		}
@@ -340,12 +337,12 @@ public static class Builder_C_CC
 		var target = Path.GetFileName(output);
 		var cached = plan.linkMatches(command, output);
 		
-		if (!cached) run(compiler, " LINK", target, arguments);
+		if (!cached) run(target, arguments, compiler);
 		
 		plan.linkCommand = command;
 		plan.linkStamp = BuildPlan.objectStamp(File.GetLastWriteTimeUtc(output));
 		
-		log(compiler, " LINK", target, cached, true);
+		log(target, cached);
 	}
 
 	private static string getDriverOptions(BuildMode mode, CCompiler compiler, bool linking)

@@ -105,7 +105,7 @@ public class Compiler
 
 	public class Error : Exception
 	{
-		public Error(string message) : base($"{stageString()} -- {message}")
+		public Error(string message) : base($"\n--- ---------- ---\nERROR in {stageString()}\n{message}\n--- ---------- ---")
 		{ }
 
 		private static string stageString()
@@ -191,7 +191,7 @@ public class Compiler
 
 	public static Package addPackage(string path, bool isRelative = false)
 	{
-		Console.Write("- Package: ");
+		Console.Write("║ ├─: ");
 		Console.WriteLine(path);
 
 		if (isRelative)
@@ -459,29 +459,20 @@ public class Compiler
 	{
 		stage = Stage.Parse;
 
-		Console.WriteLine();
-		Console.WriteLine("PARSING");
+		Console.WriteLine("╟─────────┐");
+		Console.WriteLine("║ PARSING │");
+		Console.WriteLine("║ ┌───────┘");
 
 		foreach (var package in packages)
 		{
 			parseModulesRecursive(package, package);
 		}
-
-		Console.WriteLine();
 	}
 
 	private static void parseModulesRecursive(Module module, Package package)
 	{
-		// Write module names.
-		if (module is Package)
-		{
-			Console.WriteLine();
-		}
-		else
-		{
-			Console.Write("- ");
-			Console.WriteLine(module.textPath());
-		}
+		Console.Write("║ ├─ ");
+		Console.WriteLine(module.textPath());
 
 		// Parse all sources.
 		if (module.definition is CodeScope moduleScope)
@@ -783,13 +774,14 @@ public class Compiler
 
 		if (!writeFiles && !buildFiles)
 		{
-			Console.WriteLine();
-			Console.WriteLine("BUILD - SKIPPED");
+			//Console.WriteLine();
+			Console.WriteLine("║ │ BUILD - SKIPPED");
 			return;
 		}
 
-		Console.WriteLine();
-		Console.WriteLine($"BUILDING - {language}");
+		Console.WriteLine( "╟──────────╖");
+		Console.WriteLine($"║ BUILDING ╠─ {language}");
+		Console.WriteLine( "║ ╔════════╝");
 
 		// Create build plans.
 		var buildPlans = selectBuildModules(mainModule);
@@ -846,7 +838,7 @@ public class Compiler
 		{
 			if (buildPlan == null) throw new Error($"Cannot compile output for '{language}'.");
 
-			Console.WriteLine();
+			//Console.WriteLine();
 			var timer = Stopwatch.StartNew();
 
 			foreach (var module in buildModules)
@@ -874,7 +866,7 @@ public class Compiler
 				}
 			}
 			
-			reportBuildTime("BUILD", timer);
+			reportBuildTime("╟─", timer);
 
 			try
 			{
@@ -889,7 +881,7 @@ public class Compiler
 
 				linkModules(language, cachePath, buildModules, cstd, mode, compiler, buildPlan);
 				
-				reportBuildTime(" LINK", timer);
+				reportBuildTime("╙─", timer);
 			}
 			finally
 			{
@@ -900,7 +892,7 @@ public class Compiler
 
 	private static void reportBuildTime(string step, Stopwatch timer)
 	{
-		Console.WriteLine(FormattableString.Invariant($"- {step} - Total: {timer.Elapsed.TotalSeconds:F3}s"));
+		Console.WriteLine(FormattableString.Invariant($"║ {step}[ {timer.Elapsed.TotalSeconds:F3}s ]"));
 	}
 
 	private struct PackageBuildModules
@@ -1078,8 +1070,9 @@ public class Compiler
 				// Get program path.
 				var buildPath = executableBuildPath();
 
-				Console.WriteLine();
-				Console.WriteLine($"... RUNNING: \"{Path.GetRelativePath(workingPath, buildPath)}\" ...");
+				Console.WriteLine("╓─────────────────────┐");
+				Console.WriteLine("║       RUNNING       │");
+				Console.WriteLine("╟─────────────────────┘");
 
 				// Set process info.
 				process.StartInfo = new ProcessStartInfo
@@ -1101,7 +1094,13 @@ public class Compiler
 				{
 					Console.Error.WriteLine($"Program exited with non-zero code: {process.ExitCode}");
 				}
-				if (testProgram && process.ExitCode == 0 && errors.Length != 0) return 1;
+
+				if (testProgram && process.ExitCode == 0 && errors.Length != 0)
+				{
+					return 1;
+				}
+
+				Console.WriteLine("╚═════════════════════─");
 				return process.ExitCode;
 			}
 		}

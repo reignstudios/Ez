@@ -138,7 +138,7 @@ init()
 		#}
 		if a == 0 { tree.insert(cur) }
 		else a == 1 { tree.erase(cur) }
-		else a == 2 { if tree.hasValue(cur) { res = res + 1 } }
+		else a == 2 { if tree.hasValue(cur) { res += 1 } }
 	}
 	
 	var stop Number = C.Time.clock()

@@ -262,7 +262,7 @@ static class Program
 		var libPackage = Compiler.addPackage(ezLibraryDir);
 		var mainPackage = Compiler.addPackage(workingDir);
 
-		timePass("  PARSE - Total", Compiler.parse);
+		timePass("║ └ PARSE - Total", Compiler.parse);
 
 		if (command == Command.Parse)
 		{
@@ -289,29 +289,30 @@ static class Program
 
 	static void timeStart(Stopwatch timer)
 	{
-		Console.WriteLine("------ ----- ------");
-		Console.WriteLine("PROJECT");
+		Console.WriteLine("╔═════════╗");
+		Console.WriteLine("║ PROJECT ║");
+		Console.WriteLine("║ ┌───────╜");
 		//timer.Restart();
 	}
 
 	static void timeStop(Stopwatch timer)
 	{
-		Console.WriteLine();
-		Console.WriteLine(FormattableString.Invariant($"Completed in {timer.Elapsed.TotalSeconds:F3}s"));
-		Console.WriteLine("------ ----- ------");
+		Console.WriteLine("╟─────────────────────╖");
+		Console.WriteLine(FormattableString.Invariant($"║ Completed in {timer.Elapsed.TotalSeconds:F3}s ║"));
+		Console.WriteLine("╚═════════════════════╝");
 	}
 
 	static void timeParse()
 	{
 		var timer = Stopwatch.StartNew();
 
-		timePass(" INJECT - Structure", Compiler.injectPreResolve);
-		timePass("RESOLVE - Structure", Compiler.resolveStructure);
-		timePass(" INJECT - Statements", Compiler.injectPostResolve);
-		timePass(" INJECT - all actions", Compiler.injectAllSetup);
-		timePass("RESOLVE - Statements", Compiler.resolveStatements);
+		timePass("║  INJECT - Structure", Compiler.injectPreResolve);
+		timePass("║ RESOLVE - Structure", Compiler.resolveStructure);
+		timePass("║  INJECT - Statements", Compiler.injectPostResolve);
+		timePass("║  INJECT - all actions", Compiler.injectAllSetup);
+		timePass("║ RESOLVE - Statements", Compiler.resolveStatements);
 		
-		Console.WriteLine(FormattableString.Invariant($"RESOLVE - Total: {timer.Elapsed.TotalSeconds:F3}s"));
+		Console.WriteLine(FormattableString.Invariant($"║ RESOLVE - Total: {timer.Elapsed.TotalSeconds:F3}s"));
 	}
 
 	static void timePass(string name, Action pass)
