@@ -445,6 +445,8 @@ public class TakeAction : KeyAction
 			}
 		}
 		
+		var outerFunction = analyzedFunction;
+		analyzedFunction = funcDef;
 		var outerInitOwner = fallibleInitOwner;
 		var outerInitMe = fallibleInitMe;
 		fallibleInitOwner = null;
@@ -468,6 +470,7 @@ public class TakeAction : KeyAction
 		{
 			fallibleInitOwner = outerInitOwner;
 			fallibleInitMe = outerInitMe;
+			analyzedFunction = outerFunction;
 		}
 	}
 
@@ -1364,6 +1367,61 @@ public class TakeAction : KeyAction
 		}
 	}
 
+	// Assigning to an optional owning field or global drops the owner it held. The target is tested at
+	// run time, so this only applies where the storage is known to hold nil or an owner.
+	private static void recordStoredDrop(BinaryOperator assignment, Node lhs, OwnershipState state)
+	{
+		if (assignment.token.isGenerated()) return;
+
+		VarDefine? target = null;
+		if (lhs is Name { define: VarDefine global } && global.isGlobal()) target = global;
+		else if (lhs is DotOperator { nodeB: Name { define: VarDefine member } } && (member.isMember() || member.isGlobal())) target = member;
+		if (target == null || !target.isVar() || target.hasAttribute<UnsafeAttribute>()) return;
+
+		if (lhs.getTypeName() is not TypeName type || !type.hasQuestionMark() || type.isWeak() || type.hasPointerMarks()) return;
+		if (type.getTypeDefine() is not TypeDefine typeDef) return;
+		var actualType = typeDef.getTypeDefine() ?? typeDef;
+		if (actualType is GenericDefine || !actualType.isOwningHeapType() || actualType.hasAttribute<ExternAttribute>()) return;
+
+		if (!target.isGlobal() && !holdsInitializedStorage((DotOperator)lhs, target, state)) return;
+
+		assignment.previousDrop = PreviousDrop.Always;
+		if (currentFlow != null) currentFlow.mayDestroy = true;
+
+		if (actualType.freeFuncDefine is FuncDefine destructor)
+		{
+			analyzeCallEffect(destructor, state);
+			target.ownModule?.addUsedFuncDefine(destructor);
+			if (destructor.ownModule != target.ownModule) destructor.isUsedByOtherModules = true;
+		}
+	}
+
+	// False where the field may still be raw storage: inside an `init`, or in an inline local built member by member.
+	private static bool holdsInitializedStorage(DotOperator lhs, VarDefine field, OwnershipState state)
+	{
+		Node node = lhs;
+		while (node is DotOperator dot)
+		{
+			if (dot != lhs && dot.nodeB is Name { define: VarDefine through } && through.isGlobal()) return true;
+			node = unwrapParentheses(dot.nodeA);
+		}
+		if (node is not Name root || root is TypeName) return false;
+
+		if (root.isMe)
+		{
+			if (analyzedFunction == null || analyzedFunction.keyToken.kind != Token.Kind.InitKeyword) return true;
+			// A fallible `init` tracks which of its own fields are built.
+			return unwrapParentheses(lhs.nodeA) == root && field.ownDefine == fallibleInitOwner && state.fieldIsAssigned(field);
+		}
+
+		if (root.define is ParamDefine) return true;
+		if (root.define is not VarDefine local || local.hasAttribute<UnsafeAttribute>() || local.isCompilerGenerated) return false;
+		if (local.isGlobal() || local.isRef() || local.assignment != null) return true;
+		return local.isLocal() && tracksAssignment(local);
+	}
+
+	private static FuncDefine? analyzedFunction;
+
 	private static bool isNilLiteral(Node node)
 	{
 		return unwrapParentheses(node) is Literal { token.kind: Token.Kind.NoneLiteral };
@@ -1567,6 +1625,7 @@ public class TakeAction : KeyAction
 					{
 						invalidated.write(local);
 					}
+					if (binOp.funcDefine == null) recordStoredDrop(binOp, lhs, invalidated);
 					recordFieldAssignment(lhs, invalidated, binOp.token.isGenerated());
 					if (validityKey(lhs) is { } assigned)
 					{

@@ -297,6 +297,7 @@ The compiler injects four concrete iterators into each `@integer` type before re
 	- Allowed for locals, globals, and type fields (`var me.field`).
 	- Local owning `var` bindings cannot transfer ownership and **always** invoke destruction at every scope exit (end of block, `return`, `break`).
 	- Assigning to an owning `var` local destroys the owner it held. The new value is fully evaluated first, so it may read the old owner, and a failing value (`!?`) leaves the old owner in place. A local that is assigned on only some paths to the assignment is tested at run time.
+	- Assigning to an optional (`?`) owning field or global also destroys the owner it held, after the new value is fully evaluated. The first assignment to a field inside an `init` replaces nothing.
 	- The assigned value must be a fresh owner: a constructor or `out` result, `copy other`, or `take other`. A plain `owning = other` is not a special case. It is accepted only where the `take` can be implied, which requires `other` to be an `out` local or `in` parameter that is not read again before it is reassigned. Naming another `var` local or a borrowed parameter is an error, since it would leave two owners.
 
 ### `ref`

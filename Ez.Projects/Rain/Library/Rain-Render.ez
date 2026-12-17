@@ -78,7 +78,6 @@ piece RenderPipe
 		# The previous texture is kept when the new one cannot be created.
 		out texture = TextureResource(context.device, info)
 		me.depthTexture = texture.gpu
-		#free me.depth
 		me.depth = texture
 	}
 }

@@ -1,0 +1,83 @@
+var dropped Int = 0
+
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + 1 }
+}
+
+var shared Tracked?
+
+object Holder
+{
+	var me.item Tracked?
+
+	# The first assignment in an `init` replaces nothing.
+	init() { me.item = nil }
+
+	func me.set(id Int) { me.item = Tracked(id) }
+	func me.clear() { me.item = nil }
+
+	# The new value is complete before the old owner is dropped.
+	func me.bump()
+	{
+		if me.item == nil { return }
+		me.item = Tracked(me.item.id + 1)
+	}
+
+	func me.id() Int
+	{
+		if me.item == nil { return 0 }
+		return me.item.id
+	}
+}
+
+func fill(holder Holder, id Int)
+{
+	out made = Tracked(id)
+	holder.item = made
+}
+
+init()
+{
+	var holder = Holder()
+	holder.set(1)
+	if dropped != 0 { C.Lib.exit(1) }
+
+	# Assigning to an optional owning field drops the owner it held.
+	holder.set(2)
+	if dropped != 1 { C.Lib.exit(2) }
+	if holder.id() != 2 { C.Lib.exit(3) }
+
+	holder.bump()
+	if dropped != 2 { C.Lib.exit(4) }
+	if holder.id() != 3 { C.Lib.exit(5) }
+
+	fill(holder, 7)
+	if dropped != 3 { C.Lib.exit(6) }
+	if holder.id() != 7 { C.Lib.exit(7) }
+
+	holder.item = Tracked(8)
+	if dropped != 4 { C.Lib.exit(8) }
+
+	holder.clear()
+	if dropped != 5 { C.Lib.exit(9) }
+	holder.clear()
+	if dropped != 5 { C.Lib.exit(10) }
+
+	# An explicit `free` leaves nothing to drop.
+	holder.set(9)
+	free holder.item
+	if dropped != 6 { C.Lib.exit(11) }
+	holder.set(10)
+	if dropped != 6 { C.Lib.exit(12) }
+
+	# The same for an optional owning global.
+	shared = Tracked(11)
+	if dropped != 6 { C.Lib.exit(13) }
+	shared = Tracked(12)
+	if dropped != 7 { C.Lib.exit(14) }
+	shared = nil
+	if dropped != 8 { C.Lib.exit(15) }
+}
