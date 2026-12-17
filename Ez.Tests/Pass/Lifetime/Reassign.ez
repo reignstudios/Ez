@@ -7,7 +7,7 @@ object Tracked
 	fini() { dropped = dropped + 1 }
 }
 
-func make(id Int) Tracked
+func make(id Int) out Tracked
 {
 	if id == 0 { fail }
 	return Tracked(id)

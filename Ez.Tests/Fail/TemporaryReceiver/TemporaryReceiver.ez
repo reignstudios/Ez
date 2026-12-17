@@ -1,0 +1,15 @@
+piece Part
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+impl Part
+{
+	func me.get() Int { return me.id }
+}
+
+init()
+{
+	var id = Part(1).get()
+}

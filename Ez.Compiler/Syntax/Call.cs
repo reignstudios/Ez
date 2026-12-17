@@ -13,6 +13,77 @@ public class Call : Bracket
 	internal VarDefine[]? faultFrees;
 	internal readonly System.Collections.Generic.List<(int, FreeScope)> faultExits = new();
 
+	// Set by the binding, argument or return that takes ownership of this call's result.
+	internal bool ownerConsumed;
+	private bool ownerRecorded;
+	internal static readonly System.Collections.Generic.List<Call> ownerResults = new();
+
+	// The parameter of the last overload rejected only because its borrowed argument is a temporary.
+	internal ParamDefine? temporaryArgumentParameter;
+
+	// True when the call returns a fresh owner: a constructor of an owning type, or an `out` return.
+	internal bool producesOwner()
+	{
+		if (this.funcDefine == null || this.baseInitOwner != null || this.isAspectSlotInit) return false;
+		if (this.funcDefine.keyToken.kind == Token.Kind.InitKeyword)
+		{
+			if (this.funcDefine.ownDefine is not TypeDefine owner) return false;
+			var type = owner.getTypeDefine() ?? owner;
+			return type.isOwningModifierAllowed() && !type.hasAttribute<ExternAttribute>();
+		}
+		return this.funcDefine.returnDefine != null && this.funcDefine.returnDefine.isOut();
+	}
+
+	// Marks the call that produces the value of `node` as owned by its destination.
+	internal static void markOwnerConsumed(Node? node)
+	{
+		if (node == null) return;
+		node = TakeAction.unwrapParentheses(node);
+		if (node is FailHandler failHandler)
+		{
+			markOwnerConsumed(failHandler.node);
+			if (failHandler.handler != null && !FailHandler.isExit(failHandler.handler)) markOwnerConsumed(failHandler.handler);
+		}
+		else if (node is FaultHandler faultHandler)
+		{
+			markOwnerConsumed(faultHandler.node);
+			if (faultHandler.handler != null && !FailHandler.isExit(faultHandler.handler)) markOwnerConsumed(faultHandler.handler);
+		}
+		else if (node is BinaryOperator { token.kind: Token.Kind.NilHandlerOperator } fallback)
+		{
+			markOwnerConsumed(fallback.nodeA);
+			markOwnerConsumed(fallback.nodeB);
+		}
+		else if (node is DotOperator dot)
+		{
+			if (dot.implicitInitializer != null) dot.implicitInitializer.ownerConsumed = true;
+			else markOwnerConsumed(dot.nodeB);
+		}
+		else if (node is Call call)
+		{
+			call.ownerConsumed = true;
+		}
+	}
+
+	internal static bool isOwningKind(Token.Kind kind)
+	{
+		return kind == Token.Kind.VarKeyword || kind == Token.Kind.OutKeyword || kind == Token.Kind.InKeyword;
+	}
+
+	// Every fresh owner must have been given to an owning binding; nothing else would destroy it.
+	internal static void validateOwnerResults()
+	{
+		foreach (var call in ownerResults)
+		{
+			if (call.ownerConsumed) continue;
+			var function = call.funcDefine!;
+			var name = function.nameToken.toText();
+			if (function.keyToken.kind == Token.Kind.InitKeyword && function.ownDefine != null) name = function.ownDefine.nameToken.toText();
+			throw new Compiler.Error($"The owned result of `{name}` must be assigned to an owning binding (`var`, `out`, an `in` argument, or an `out` return): {call.openToken.toError()}");
+		}
+		ownerResults.Clear();
+	}
+
 	private bool hasGenericContext;
 	private TypeName? genericContextTypeName;
 	private TypeName? genericReturnTypeName;
@@ -67,6 +138,11 @@ public class Call : Bracket
 			this.funcDefine.ownDefine is TypeDefine constructed && constructed.isAspect())
 		{
 			throw new Compiler.Error($"An `aspect` can only be constructed as `me.field = Aspect(...)` inside an `entity` `init`: {this.openToken.toError()}");
+		}
+		if (!this.ownerRecorded && this.openToken.line >= 0 && this.producesOwner())
+		{
+			this.ownerRecorded = true;
+			ownerResults.Add(this);
 		}
 		TakeAction.recordResolvedCall(this);
 		MutationAnalysis.recordCall(this);
@@ -206,6 +282,7 @@ public class Call : Bracket
 				
 				if (param.isIn())
 				{
+					markOwnerConsumed(arg);
 					var source = TakeAction.unwrapParentheses(arg);
 					var sourceCall = source is DotOperator dot ? dot.implicitInitializer ?? dot.nodeB as Call : source as Call;
 					

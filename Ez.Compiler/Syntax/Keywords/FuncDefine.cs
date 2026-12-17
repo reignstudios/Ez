@@ -474,6 +474,7 @@ public class FuncDefine : KeyDefine
 				var isNilArg = arg is Literal argLit && argLit.token.kind == Token.Kind.NoneLiteral;
 				if (param.isIndirectRef(paramTypeName) && !(isNilArg && paramTypeName != null && paramTypeName.hasQuestionMark()) && !arg.hasMemoryAddress())
 				{
+					if (argTypeDef.isSameOrDerivedFrom(paramTypeDef)) call.temporaryArgumentParameter = param;
 					return false;
 				}
 

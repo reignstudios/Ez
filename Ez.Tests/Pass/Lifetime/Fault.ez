@@ -38,7 +38,7 @@ func parse(value Int) Int
 }
 
 # A pointer result.
-func make(id Int) Tracked
+func make(id Int) out Tracked
 {
 	if id == 0 { fault RangeError(0) }
 	return Tracked(id)

@@ -26,7 +26,7 @@ Next steps:
 
 - [x] Rain: `RenderStep` `init` fails instead of returning half-built; `hasTarget()` reports a missing swapchain texture (minimized window). `Player.refreshGamepad` holds the id list in an `SDLBlock`.
 - [ ] Rain: `Skinning.ez` still frees its Assimp scene by hand. It cannot use an owner type yet because of the module-dependency issue below.
-- [ ] Rain: lower the resource owners in `Rain-Resource.ez` (and `Shader`) from `object` to `piece` where their uses permit. Blocked: `fini` is only allowed on `object`, `memory` and `entity` (`Parser.parseFiniKeyword`), so a `piece` cannot release a raw resource yet. They are usually owned sections of another structure; `object` is only needed for weak references. Sharing will come from an internal ref-count written in the resource code itself (explicit `bind`/`unbind`, managed by engine code such as `MeshInstance3D`), not from a language feature.
+- [ ] Rain: lower the resource owners in `Rain-Resource.ez` (and `Shader`) from `object` to `piece` where their uses permit. No longer blocked: `fini` is now allowed on `piece`, `tuple` and `aspect` (`Pass/Lifetime/InlineFinalizers.ez`). They are usually owned sections of another structure; `object` is only needed for weak references. Sharing will come from an internal ref-count written in the resource code itself (explicit `bind`/`unbind`, managed by engine code such as `MeshInstance3D`), not from a language feature.
 
 Issues:
 
@@ -51,9 +51,15 @@ Issues:
 - [ ] The unary negative operator overload still declares and returns its type explicitly (`func me - () V3D<T> { return V3D<T>(-me.x, -me.y, -me.z) }` in `Ez.Library/Ez/Math-Vec3D.ez` line 102, and the other vector/normal types), while the binary operators (`func me - (n T) { me.x -= n ... }`) use the injected return form. Align it once `me`-as-reference in `struct` has settled.
 - [ ] A module global declared after a type whose `init` uses it is emitted too late in the generated C (`'<Module>_seen' undeclared`); seen while writing `FailInitMore.ez`, not yet investigated.
 - [ ] An `all` loop pulls every module in the package that declares an entity into the build (its `setup` is a dependency), so unrelated test modules in one folder are compiled together. Seen when `FailInitEntity.ez` made every `Pass/Lifetime` test reference `ez_exit_FailInitEntity`.
-- [ ] Confusing diagnostic: calling a function with the wrong number (or types) of arguments reports `Failed to resolve Name: Can't find name token` on the function name, as if it did not exist (seen with `C.Math.powf(n)`, which takes two arguments). When a name exists but no overload matches, report the mismatch and list the candidates.
+- [ ] Confusing diagnostic: calling a function with the wrong number (or types) of arguments reports `Failed to resolve Name: Can't find name token` on the function name, as if it did not exist (seen with `C.Math.powf(n)`, which takes two arguments). When a name exists but no overload matches, report the mismatch and list the candidates. Done for one case only: a temporary passed to a borrowing parameter of an inline type, or used as a receiver (`Fail/TemporaryPieceArgument`, `Fail/TemporaryReceiver`).
 - [ ] Improve Ez diagnostics for casts currently rejected by the C compiler.
 - [ ] Revisit generic call binding.
+
+## Optimizations
+
+Minor improvements that are not bugs: generated code size, compile times, `-O0` build performance.
+
+- [ ] Skip the `_free`/`_kill` destructors of a `piece` or `tuple` that has nothing to destroy (no `fini`, and no owning field, in the type or its bases). They are emitted empty today and still called at scope exit and on reassignment. Needs a per-type "needs destruction" fact that follows inline fields transitively and is decided per specialization for generic types; `freeFuncDefine == null` is already the "nothing to drop" test in `Lowering` (`lowerCleanup`, `tryLowerReplace`, `lowerBaseDestroy`), but `FreeAction`, `TakeAction` and `injectFreeMemberCalls` also assume the destructors exist.
 
 ## Deferred
 

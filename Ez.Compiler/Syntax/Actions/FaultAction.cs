@@ -32,6 +32,7 @@ public class FaultAction : KeyAction
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		this.value.resolveStatements(ownModule, ownScope, null, null);
+		Call.markOwnerConsumed(this.value);
 
 		var type = this.value.getTypeDefine();
 		if (type != null) type = type.getTypeDefine() ?? type;

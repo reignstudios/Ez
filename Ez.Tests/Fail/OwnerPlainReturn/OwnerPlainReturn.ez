@@ -1,0 +1,15 @@
+object Item
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+func build(id Int) Item
+{
+	return Item(id)
+}
+
+init()
+{
+	var item = Item(1)
+}

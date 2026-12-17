@@ -1,0 +1,107 @@
+var order Int = 0
+
+piece Part
+{
+	var me.id Int
+	init(id Int)
+	{
+		if id < 0 { fail }
+		me.id = id
+	}
+	fini() { order = order * 10 + me.id }
+}
+
+piece Wide Part
+{
+	init(id Int) { me(id) !? fail }
+	fini() { order = order * 10 + 7 }
+}
+
+# A piece nested in a piece: the outer `fini` runs first.
+piece Outer
+{
+	var me.inner Part
+	init(id Int) { me.inner = Part(id) !? fail }
+	fini() { order = order * 10 + 6 }
+}
+
+aspect Life
+{
+	var me.id Int
+	init(id Int)
+	{
+		if id < 0 { fail }
+		me.id = id
+	}
+	fini() { order = order * 10 + me.id }
+}
+
+entity Unit
+{
+	var me.life Life
+	var me.part Part
+	init(id Int)
+	{
+		me.life = Life(id) !? fail
+		me.part = Part(id + 1) !? fail
+		if id == 0 { fail }
+	}
+	fini() { order = order * 10 + 9 }
+}
+
+func build(id Int) Int
+{
+	var part = Part(id) !? { return -1 }
+	return part.id
+}
+
+func buildUnit(id Int) Int
+{
+	ref unit = Unit(id) !? { return -1 }
+	return unit.life.id
+}
+
+func early(id Int) Int
+{
+	var part = Part(id) !? { return -1 }
+	if id == 2 { return 0 }
+	var second = Part(id + 1) !? { return -1 }
+	return 1
+}
+
+init()
+{
+	# A failed `init` builds nothing, so there is nothing to finalize.
+	if build(-1) != -1 { C.Lib.exit(1) }
+	if order != 0 { C.Lib.exit(2) }
+
+	if build(3) != 3 { C.Lib.exit(3) }
+	if order != 3 { C.Lib.exit(4) }
+
+	# Derived to base.
+	order = 0
+	if order == 0 { var wide = Wide(1) !? fatal "Wide failed" }
+	if order != 71 { C.Lib.exit(6) }
+
+	order = 0
+	if order == 0 { var outer = Outer(2) !? fatal "Outer failed" }
+	if order != 62 { C.Lib.exit(8) }
+
+	# Only the locals built so far are finalized, in reverse order.
+	order = 0
+	if early(2) != 0 { C.Lib.exit(9) }
+	if order != 2 { C.Lib.exit(10) }
+	order = 0
+	if early(4) != 1 { C.Lib.exit(11) }
+	if order != 54 { C.Lib.exit(12) }
+
+	order = 0
+	if buildUnit(-1) != -1 { C.Lib.exit(13) }
+	if order != 0 { C.Lib.exit(14) }
+
+	order = 0
+	if buildUnit(1) != 1 { C.Lib.exit(15) }
+	if order != 0 { C.Lib.exit(16) }
+	all unit Unit { free unit }
+	if order != 912 { C.Lib.exit(17) }
+}

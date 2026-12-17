@@ -1286,9 +1286,11 @@ public struct Parser
 		
 		if (ownDefine is not TypeDefine type || (
 				!type.isOwningHeapType() &&
-				!type.isEntity()
+				!type.isOwningInlineType() &&
+				!type.isEntity() &&
+				!type.isAspect()
 			) || type.hasAttribute<ExternAttribute>())
-			throw new Compiler.Error($"`fini` requires a non-extern object, memory, or entity type: {keyword.toError()}");
+			throw new Compiler.Error($"`fini` requires a non-extern object, memory, entity, aspect, piece, or tuple type: {keyword.toError()}");
 		
 		if (type.finalizer != null)
 			throw new Compiler.Error($"A type can declare only one `fini`: {keyword.toError()}");

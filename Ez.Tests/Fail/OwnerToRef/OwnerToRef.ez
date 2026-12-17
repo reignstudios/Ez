@@ -1,0 +1,10 @@
+object Item
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+init()
+{
+	ref item = Item(1)
+}

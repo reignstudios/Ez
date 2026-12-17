@@ -15,6 +15,34 @@ def basePath = "Build/Shaders"
 def vertPath = "Unlit_VertColor.vert"
 def fragPath = "Unlit_VertColor.frag"
 
+tuple FiniTuple
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { IO.write("FiniTuple - ID: %i\n", me.id) }
+}
+
+piece FiniPiece
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { IO.write("FiniPiece - ID: %i\n", me.id) }
+}
+
+aspect FiniAspect
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { IO.write("FiniAspect - ID: %i\n", me.id) }
+}
+
+entity FiniEntity
+{
+	var me.asp FiniAspect
+	init(id Int) { me.asp = FiniAspect(id) }
+	fini() { IO.write("FiniEntity - ID: %i\n", me.asp.id) }
+}
+
 # ---
 
 init()
@@ -27,6 +55,11 @@ init()
 
 func setup(appName Text)
 {
+	var x = FiniTuple(123)
+	var y = FiniPiece(456)
+	ref z = FiniEntity(789)
+	free z
+	
 	context = Context(appName, 800, 600, 0)
 	pipe = RenderPipe(context, true, basePath, vertPath, fragPath, false, 0, 0)
 	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)

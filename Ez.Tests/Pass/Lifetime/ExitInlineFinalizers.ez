@@ -1,0 +1,33 @@
+var calls Int = 0
+var root Check?
+var loose Part
+
+piece Part {
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { calls = calls * 10 + me.id }
+}
+
+aspect Life {
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { calls = calls * 10 + me.id }
+}
+
+entity Unit {
+	var me.life Life
+	init(id Int) { me.life = Life(id) }
+	fini() { calls = calls * 10 + 9 }
+}
+
+# Finalized last: the entity, its aspect (once), then the global piece.
+object Check {
+	init() {}
+	fini() { if calls != 932 { C.Lib.abort() } }
+}
+
+init() {
+	root = Check()
+	loose = Part(2)
+	ref unit = Unit(3)
+}

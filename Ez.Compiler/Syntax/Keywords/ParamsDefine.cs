@@ -44,6 +44,7 @@ public class ParamDefine : DataDefine
 		if (this.assignment != null)
 		{
 			CopyAction.validateOwningTarget(this.assignment.node, this.getEffectiveKeyKind(this.typeDefine));
+			if (this.isIn()) Call.markOwnerConsumed(this.assignment.node);
 		}
 	}
 

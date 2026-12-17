@@ -67,7 +67,7 @@ A module can declare one program entry point with `init() { ... }`. It takes no 
 ### `entity`
 - **Model intent**: ECS-owned, multi-weak-ref complex structures and `aspect` owners.
 - **Memory storage**: heap instance (ECS SoA planned)
-- **Memory management**: Never automatically destructed. Must be explicity destructed (`_free`) via `free` command (through **any** binding).
+- **Memory management**: Never automatically destructed. Must be explicity destructed (`_free`) via `free` command (through **any** binding). Its `fini` runs just before its aspects are destroyed and its ECS slot is removed.
 - **Parameter type**: reference (`ref` default, `in`/`out` **banned**)
 - **Allowed members**: `init`, `func`, `def`, `var`
 - **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`, `aspect`
@@ -86,7 +86,7 @@ A module can declare one program entry point with `init() { ... }`. It takes no 
 ### `aspect`
 - **Model intent**: ECS-component stored in effecient SoA lists directly tied to an `entity` type.
 - **Memory storage**: inline (ECS SoA **only**)
-- **Memory management**: Automatically destructed (`_free`) along with the `entity` which owns it.
+- **Memory management**: Automatically destructed (`_free`) along with the `entity` which owns it. Its `fini` runs after the entity's and before the ECS slot is removed.
 - **Parameter type**: reference (`ref` default, `in`/`out` **banned**)
 - **Allowed members**: `init`, `func`, `def`, `var`
 - **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`
@@ -98,7 +98,7 @@ A module can declare one program entry point with `init() { ... }`. It takes no 
 ### `piece`
 - **Model intent**: Inline substructure of another type which can be passed arround effeciently via zero-overhead references (`ref`).
 - **Memory storage**: inline (local, global, field)
-- **Memory management**: Automatically destructed (`_free`) with the enclosing owner or at the owning local `var`'s scope exit. Local `out` bindings must be explicitly taken or freed.
+- **Memory management**: Automatically destructed (`_free`) with the enclosing owner or at the owning local `var`'s scope exit: runs `fini`, then releases owned fields. Local `out` bindings must be explicitly taken or freed.
 - **Parameter type**: reference (`ref` default, `in`/`out` allowed)
 - **Allowed members**: `init`, `func`, `def`, `var`
 - **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`, `aspect` (**only** when `piece` used within `entity`)
@@ -109,7 +109,7 @@ A module can declare one program entry point with `init() { ... }`. It takes no 
 ### `tuple`
 - **Model intent**: Stack-only transient type used to transfer ownership, references, and data as a unit.
 - **Memory storage**: inline (local **only**)
-- **Memory management**: Never destructs. Forgotten when it's owning `var` exits scope. Any `out` fields are **required** to be explicitly handled beforehand.
+- **Memory management**: Automatically destructed (`_free`) when its owning `var` exits scope: runs `fini`, then releases owned `var` fields. Any `out` fields are **required** to be explicitly handled beforehand.
 - **Parameter type**: reference (`ref` default, `in`/`out` allowed)
 - **Allowed members**: `init`, `func`, `def`, `var`, `out`, `ref`
 - **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`
@@ -199,8 +199,17 @@ A module can declare one program entry point with `init() { ... }`. It takes no 
 
 - Normal program termination finalizes live entities and owning globals in linked modules, including their owned fields. Shutdown invokes finalizers without reclaiming storage. Fatal termination can bypass finalization.
 
-- A non-extern `object`, `memory`, or `entity` can declare one `fini() { ... }` body. It receives `me` and takes no arguments or return value.
-- Finalizers run during destruction, before owned fields are dropped, the entity is removed, or storage is recycled. The concrete destructor runs finalizers from the derived type to its bases. A deferred `free` runs the finalizers when the deferred destruction is processed.
+- A non-extern `object`, `memory`, `entity`, `aspect`, `piece`, or `tuple` can declare one `fini() { ... }` body. It receives `me` and takes no arguments or return value. Other value types (`enum`, `union`, `struct`, `trait`) never destruct and cannot declare one.
+- Finalizers run during destruction, before owned fields are dropped, the entity is removed, or storage is recycled. The concrete destructor runs finalizers from the derived type to its bases. An owner's finalizer runs before those of its fields.
+- When each kind is finalized:
+	- `object`, `memory`: when the owner is destroyed. A deferred `free` runs the finalizers when the deferred destruction is processed.
+	- `entity`: when it is killed, just before its aspects are destroyed and its slot is removed. A deferred `free` runs the finalizer when the deferred destruction is processed.
+	- `aspect`: along with its owning `entity`, after the entity's own finalizer and before the slot is removed.
+	- `piece`: at the end of its lifetime. An owning field is always finalized with its enclosing owner. An owning local is finalized at scope exit, or when it is replaced by assignment, only if it holds a valid value.
+	- `tuple`: at the scope exit of a valid owning `var` local, or on an explicit `free`. A tuple whose ownership was transferred (`take`, `in` argument, `out` return) is finalized by its final owner only.
+- A local is valid once its construction has succeeded and until its ownership is taken. A local that is unset, or whose `init` failed, is not finalized.
+- `piece` and `tuple` storage is inline and cannot wait on a lost list, so their finalizers run at the drop point even inside a `free { ... }` scope. Only their owned heap fields are deferred.
+- A failing `init` does not run the finalizer of the instance being built. Fields and aspects it had already built are complete values and are finalized as they are dropped.
 - Cleanup after partial initialization or failure is part of the future error-handling design.
 
 ## Constructors & Base Initialization (Planned)
@@ -317,6 +326,11 @@ The compiler injects four concrete iterators into each `@integer` type before re
 	- Never auto-frees at scope exit.
 	- Ownership must be explicitly transferred (`take`) or destroyed (`free`) before scope exit.
 	- Never auto-frees on assignment either: an `out` local or `in` parameter that still holds an owner must be taken or freed before it is assigned again.
+
+### Fresh owners
+- A constructor of an owning type (`object`, `memory`, `error`, `piece`, `tuple`) and a call with an `out` return each produce a fresh owner. The result **must** go directly to an owning destination: a `var` or `out` binding (local, field, or global), an `in` argument, an `out` return, or `fault`. Anything else is a compile-time error, since nothing would destroy the value.
+- The compiler never creates hidden temporaries to hold an owner. A fresh owner cannot be discarded as a statement (`Part(1)`), bound to a `ref`, passed to a borrowing parameter (`peek(Obj(1))`), used as a receiver (`Part(1).get()`, `make(1).id`), or returned from a function without an `out` return. Assign it to a local first.
+- `entity` constructors are exempt: the ECS owns the instance, so the result is a borrow.
 
 ## Function Parameters & Return Bindings
 

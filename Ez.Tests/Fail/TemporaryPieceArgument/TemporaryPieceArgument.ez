@@ -1,0 +1,12 @@
+piece Part
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+func peek(part Part) Int { return part.id }
+
+init()
+{
+	var id = peek(Part(1))
+}

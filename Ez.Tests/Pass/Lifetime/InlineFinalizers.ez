@@ -1,0 +1,81 @@
+var order Int = 0
+
+tuple Pack
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { order = order * 10 + me.id }
+}
+
+piece Part
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { order = order * 10 + me.id }
+}
+
+object Holder
+{
+	var me.part Part
+	init(id Int) { me.part = Part(id) }
+	fini() { order = order * 10 + 9 }
+}
+
+aspect Life
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { order = order * 10 + me.id }
+}
+
+entity Unit
+{
+	var me.life Life
+	init(id Int) { me.life = Life(id) }
+	fini() { order = order * 10 + 8 }
+}
+
+func make(id Int) out Pack
+{
+	out pack = Pack(id)
+	return pack
+}
+
+init()
+{
+	if order == 0 { var pack = Pack(1) }
+	if order != 1 { C.Lib.exit(1) }
+
+	order = 0
+	if order == 0 { var part = Part(2) }
+	if order != 2 { C.Lib.exit(2) }
+
+	# The owner's `fini` runs before its piece field's.
+	order = 0
+	if order == 0 { var holder = Holder(3) }
+	if order != 93 { C.Lib.exit(3) }
+
+	# The entity's `fini` runs before its aspect's.
+	order = 0
+	ref unit = Unit(4)
+	free unit
+	if order != 84 { C.Lib.exit(4) }
+
+	# A tuple moved out of a function is finalized once, by its final owner.
+	order = 0
+	if order == 0 { var moved = make(5) }
+	if order != 5 { C.Lib.exit(5) }
+
+	# Inline storage is finalized at the drop, even inside a free scope.
+	order = 0
+	free {
+		if order == 0 { var part = Part(6) }
+		if order != 6 { C.Lib.exit(6) }
+	}
+	if order != 6 { C.Lib.exit(7) }
+
+	order = 0
+	out pack = Pack(7)
+	free pack
+	if order != 7 { C.Lib.exit(8) }
+}

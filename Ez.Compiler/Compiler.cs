@@ -590,6 +590,7 @@ public class Compiler
 		stage = Stage.Resolve;
 
 		FreeScope.resolvedScopes.Clear();
+		Call.ownerResults.Clear();
 		TakeAction.beginFunctionFlow();
 		MutationAnalysis.begin();
 		EffectAnalysis.begin();
@@ -604,6 +605,7 @@ public class Compiler
 			package.resolveStatements(package, packageScope, null, null);
 		}
 
+		Call.validateOwnerResults();
 		validateSpecializations();
 		
 		if (mainModule != null)
@@ -654,7 +656,8 @@ public class Compiler
 				if (type == null || type.isWeak() || type.hasPointerMarks()) continue;
 				
 				var owner = type.getTypeDefine()?.getTypeDefine();
-				if (owner == null || owner.isEntity() || owner.prepareExitFinalizer() is not FuncDefine exit) continue;
+				// Aspect globals are the entities' backing arrays; each entity finalizes its own aspects.
+				if (owner == null || owner.isEntity() || owner.isAspect() || owner.prepareExitFinalizer() is not FuncDefine exit) continue;
 				
 				module.addUsedFuncDefine(exit);
 				

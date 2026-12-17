@@ -68,7 +68,7 @@ func upload(device SDL.GPUDevice*, surface Surface*) out TextureResource
 	out texture = TextureResource(device, info)
 	uploadPixels(device, texture.gpu, surface) !! {
 		free texture
-		fail
+		fail # <---- TODO: Support empty `fault` there to "reraise errors"
 	}
 	return texture
 }

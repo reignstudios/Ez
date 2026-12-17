@@ -633,8 +633,11 @@ public class TypeDefine : KeyDefine
 		{
 			if (this.killFuncDefine?.definition is CodeScope killCode && this.freeFuncDefine.definition is CodeScope freeCode)
 			{
+				// Inline storage cannot wait on a lost list, so `fini` runs at the drop on both paths.
+				this.injectFinalizerCalls(killCode);
 				this.injectFreeMemberCalls(killCode, this, new Name(Token.MeKeyword), this.killFuncDefine, false);
 				var defer = new LocalScope();
+				this.injectFinalizerCalls(defer);
 				var depth = new Name(Compiler.ezVar_freeDepth!.nameToken) { define = Compiler.ezVar_freeDepth };
 				freeCode.addNode(new IfAction(this.ownModule, this.freeFuncDefine, freeCode, Token.IfKeyword, depth, defer));
 				this.injectFreeMemberCalls(defer, this, new Name(Token.MeKeyword), this.freeFuncDefine, true);

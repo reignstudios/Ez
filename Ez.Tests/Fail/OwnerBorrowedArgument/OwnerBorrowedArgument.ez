@@ -1,0 +1,18 @@
+object Item
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+func make(id Int) out Item
+{
+	out item = Item(id)
+	return item
+}
+
+func peek(item Item) Int { return item.id }
+
+init()
+{
+	var id = peek(make(1))
+}

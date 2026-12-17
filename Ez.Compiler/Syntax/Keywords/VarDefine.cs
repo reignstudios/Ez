@@ -90,6 +90,8 @@ public class VarDefine : DataDefine
 		if (this.assignment != null)
 		{
 			CopyAction.validateOwningTarget(this.assignment.node, this.getEffectiveKeyKind(this.typeDefine));
+			if (Call.isOwningKind(this.getEffectiveKeyKind(this.typeDefine)) && !this.typeName.isWeak())
+				Call.markOwnerConsumed(this.assignment.node);
 			if (this.isLocal())
 				this.assignment.node = TakeAction.moveFromOwningField(this.assignment.node, this, ownModule, this.ownDefine, ownScope as CodeScope, this.nameToken);
 		}

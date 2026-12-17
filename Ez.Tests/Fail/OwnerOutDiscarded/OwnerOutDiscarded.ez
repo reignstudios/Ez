@@ -1,0 +1,16 @@
+object Item
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+func make(id Int) out Item
+{
+	out item = Item(id)
+	return item
+}
+
+init()
+{
+	make(1)
+}

@@ -431,6 +431,8 @@ public class BinaryOperator : Operator
 				if (this.nodeA.findTail<Name>()?.define is DataDefine targetData)
 				{
 					CopyAction.validateOwningTarget(this.nodeB, targetData.getEffectiveKeyKind());
+					if (Call.isOwningKind(targetData.getEffectiveKeyKind()) && this.nodeA.getTypeName()?.isWeak() != true)
+						Call.markOwnerConsumed(this.nodeB);
 
 					// TODO: Make divide up this giant if condition logic!
 					if (this.token.line >= 0 && !targetData.hasAttribute<UnsafeAttribute>() &&

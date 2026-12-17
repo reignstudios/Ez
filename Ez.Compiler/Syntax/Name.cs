@@ -90,6 +90,10 @@ public class Name : Node
 						this.define = searchCodeScope.findNameDefine(this.token, isGlobal, caller);
 					}
 
+					if (this.define == null && caller != null && caller.temporaryArgumentParameter is ParamDefine borrowed)
+						throw new Compiler.Error($"`{this.token.toText()}` borrows its parameter `{borrowed.nameToken.toText()}`, which requires an addressable argument, not a temporary value; assign the value to a local first: {this.token.toError()}");
+					if (this.define == null && context != null && TakeAction.unwrapParentheses(context) is Call && context.findTail<Name>() is TypeName)
+						throw new Compiler.Error($"A temporary value cannot be used as a receiver; assign it to a local first: {this.token.toError()}");
 					if (this.define == null) throw new Compiler.Error($"Failed to resolve Name: Can't find name token - {this.token.toError()}");
 					break;
 

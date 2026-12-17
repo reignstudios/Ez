@@ -14,14 +14,14 @@ func half(value Int) Int
 	return value / 2
 }
 
-func make(id Int) Tracked
+func make(id Int) out Tracked
 {
 	if id == 0 { fail }
 	return Tracked(id)
 }
 
 # A nullable pointer result: nil is a success.
-func find(id Int) Tracked?
+func find(id Int) out Tracked?
 {
 	if id == 0 { fail }
 	if id == 1 { return nil }

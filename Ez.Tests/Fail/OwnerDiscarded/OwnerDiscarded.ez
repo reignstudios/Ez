@@ -1,0 +1,10 @@
+piece Part
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+init()
+{
+	Part(1)
+}
