@@ -33,6 +33,29 @@ object Holder
 	}
 }
 
+object Pair
+{
+	var me.first Tracked
+	var me.spare Tracked?
+
+	# A second assignment in an `init` drops the first.
+	init()
+	{
+		me.first = Tracked(1)
+		me.first = Tracked(2)
+		me.spare = Tracked(3)
+		me.spare = nil
+	}
+
+	# A field that is not optional always holds an owner.
+	func me.swap(id Int) { me.first = Tracked(id) }
+}
+
+func pass(in item Tracked?) out Tracked?
+{
+	return item
+}
+
 func fill(holder Holder, id Int)
 {
 	out made = Tracked(id)
@@ -80,4 +103,18 @@ init()
 	if dropped != 7 { C.Lib.exit(14) }
 	shared = nil
 	if dropped != 8 { C.Lib.exit(15) }
+
+	# The field's own value passed through a call: nothing is dropped.
+	holder.set(13)
+	dropped = 0
+	holder.item = pass(holder.item)
+	if dropped != 0 { C.Lib.exit(16) }
+	if holder.id() != 13 { C.Lib.exit(17) }
+
+	dropped = 0
+	var pair = Pair()
+	if dropped != 2 { C.Lib.exit(18) }
+	pair.swap(4)
+	if dropped != 3 { C.Lib.exit(19) }
+	if pair.first.id != 4 { C.Lib.exit(20) }
 }

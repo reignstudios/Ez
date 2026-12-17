@@ -489,9 +489,11 @@ public class TakeAction : KeyAction
 
 	private static void recordFieldAssignment(Node lhs, OwnershipState state, bool isGenerated)
 	{
-		if (fallibleInitOwner == null) return;
+		// Every `init` tracks its fields, so a second assignment can drop the first; only a fallible one frees them on failure.
+		if (analyzedFunction == null || analyzedFunction.keyToken.kind != Token.Kind.InitKeyword) return;
+		if (analyzedFunction.ownDefine is not TypeDefine initOwner) return;
 		if (lhs is not DotOperator dot || unwrapParentheses(dot.nodeA) is not Name { isMe: true }) return;
-		if (dot.nodeB is not Name { define: VarDefine field } || field.ownDefine != fallibleInitOwner) return;
+		if (dot.nodeB is not Name { define: VarDefine field } || field.ownDefine != initOwner) return;
 		// The generated binding of an aspect field to its slot builds nothing; only `me.field = Aspect(args)` does.
 		if (isOwningField(field) || (!isGenerated && isAspectField(field))) state.assignField(field);
 	}
@@ -1378,10 +1380,19 @@ public class TakeAction : KeyAction
 		else if (lhs is DotOperator { nodeB: Name { define: VarDefine member } } && (member.isMember() || member.isGlobal())) target = member;
 		if (target == null || !target.isVar() || target.hasAttribute<UnsafeAttribute>()) return;
 
-		if (lhs.getTypeName() is not TypeName type || !type.hasQuestionMark() || type.isWeak() || type.hasPointerMarks()) return;
+		if (lhs.getTypeName() is not TypeName type || type.isWeak() || type.hasPointerMarks()) return;
+		// A global that is not optional has no `nil` state to test before its first assignment.
+		if (!type.hasQuestionMark() && target.isGlobal()) return;
 		if (type.getTypeDefine() is not TypeDefine typeDef) return;
 		var actualType = typeDef.getTypeDefine() ?? typeDef;
 		if (actualType is GenericDefine || !actualType.isOwningHeapType() || actualType.hasAttribute<ExternAttribute>()) return;
+
+		// `a.b = f(a.b)`: the take left the target nil, so there is nothing to drop.
+		if (takesTarget(assignment.nodeB, lhs))
+		{
+			assignment.previousDrop = PreviousDrop.Never;
+			return;
+		}
 
 		if (!target.isGlobal() && !holdsInitializedStorage((DotOperator)lhs, target, state)) return;
 
@@ -1410,8 +1421,8 @@ public class TakeAction : KeyAction
 		if (root.isMe)
 		{
 			if (analyzedFunction == null || analyzedFunction.keyToken.kind != Token.Kind.InitKeyword) return true;
-			// A fallible `init` tracks which of its own fields are built.
-			return unwrapParentheses(lhs.nodeA) == root && field.ownDefine == fallibleInitOwner && state.fieldIsAssigned(field);
+			// An `init` tracks which of its own fields are built.
+			return unwrapParentheses(lhs.nodeA) == root && field.ownDefine == analyzedFunction.ownDefine && state.fieldIsAssigned(field);
 		}
 
 		if (root.define is ParamDefine) return true;
@@ -1421,6 +1432,82 @@ public class TakeAction : KeyAction
 	}
 
 	private static FuncDefine? analyzedFunction;
+
+	// True when `value` is a plain call that takes the assignment target as a direct argument, and
+	// nothing else it is given leads back to the target's root.
+	private static bool takesTarget(Node value, Node lhs)
+	{
+		var node = unwrapParentheses(value);
+		while (node is FailHandler || node is FaultHandler)
+		{
+			if (node is FailHandler failHandler) node = unwrapParentheses(failHandler.node);
+			else node = unwrapParentheses(((FaultHandler)node).node);
+		}
+		if (node is DotOperator dot)
+		{
+			if (!dot.nodeA.isTypeName()) return false; // A method call: the receiver may reach the target.
+			node = dot.nodeB;
+		}
+		if (node is not Call call || call.arguments == null || call.funcDefine == null) return false;
+		if (call.funcDefine.meToken != null) return false;
+
+		var root = pathRoot(lhs);
+		if (root == null) return false;
+
+		var found = false;
+		foreach (var argument in call.arguments)
+		{
+			var arg = unwrapParentheses(argument);
+			if (arg is TakeAction take)
+			{
+				arg = unwrapParentheses(take.node);
+				if (samePath(arg, lhs))
+				{
+					if (found) return false;
+					found = true;
+					continue;
+				}
+			}
+			if (arg is Literal) continue;
+			var argRoot = pathRoot(arg);
+			if (argRoot == null || sameRoot(argRoot, root)) return false;
+
+			// Another owner cannot alias the target's root; a borrow could.
+			if (argument is TakeAction || unwrapParentheses(argument) is TakeAction) continue;
+			var argType = arg.getTypeDefine();
+			argType = argType?.getTypeDefine() ?? argType;
+			if (argType == null || !argType.isNumeric || arg.getTypeName()?.hasPointerMarks() == true) return false;
+		}
+		return found;
+	}
+
+	private static Name? pathRoot(Node node)
+	{
+		node = unwrapParentheses(node);
+		while (node is DotOperator dot) node = unwrapParentheses(dot.nodeA);
+		if (node is Name name && name is not TypeName) return name;
+		return null;
+	}
+
+	private static bool sameRoot(Name a, Name b)
+	{
+		if (a.isMe || b.isMe) return a.isMe && b.isMe;
+		return a.define != null && a.define == b.define;
+	}
+
+	private static bool samePath(Node a, Node b)
+	{
+		a = unwrapParentheses(a);
+		b = unwrapParentheses(b);
+		if (a is DotOperator dotA && b is DotOperator dotB)
+		{
+			if (dotA.nodeB is not Name fieldA || dotB.nodeB is not Name fieldB) return false;
+			if (fieldA.define == null || fieldA.define != fieldB.define) return false;
+			return samePath(dotA.nodeA, dotB.nodeA);
+		}
+		if (a is Name nameA && a is not TypeName && b is Name nameB && b is not TypeName) return sameRoot(nameA, nameB);
+		return false;
+	}
 
 	private static bool isNilLiteral(Node node)
 	{

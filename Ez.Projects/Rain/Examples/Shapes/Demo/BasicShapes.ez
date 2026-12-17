@@ -27,34 +27,46 @@ func cleanup()
 func keyReleased(key SDL.KeyboardEvent)
 {
 	# Cycle meshes.
-	if key.scancode == SDL.scancode_1 { meshKind = MeshPreset3D.Kind.tri }
-	else key.scancode == SDL.scancode_2 { meshKind = MeshPreset3D.Kind.quad }
-	else key.scancode == SDL.scancode_3 { meshKind = MeshPreset3D.Kind.cube }
+	match key.scancode {
+		SDL.scancode_1 { meshKind = MeshPreset3D.Kind.tri }
+		SDL.scancode_2 { meshKind = MeshPreset3D.Kind.quad }
+		SDL.scancode_3 { meshKind = MeshPreset3D.Kind.cube }
+	}
 }
 
-func renderPass(step RenderStep, pass RenderPass)
+func renderPass(pass RenderPass)
 {
 	var renderPass = pass.renderPass
-	
-	if meshKind == MeshPreset3D.Kind.tri {
-		var vertexBinding = SDL.GPUBufferBinding(triMesh.vertexBuffer.gpu, 0)
-		var indexBinding = SDL.GPUBufferBinding(triMesh.indexBuffer.gpu, 0)
-		SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
-		SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
-		SDL.drawGPUIndexedPrimitives(renderPass, triPreset.indexCount, 1, 0, 0, 0)
+	match meshKind {
+		MeshPreset3D.Kind.tri { renderTri(pass.renderPass) }
+		MeshPreset3D.Kind.quad { renderQuad(pass.renderPass) }
+		MeshPreset3D.Kind.cube { renderCube(pass.renderPass) }
 	}
-	else meshKind == MeshPreset3D.Kind.quad {
-		var vertexBinding = SDL.GPUBufferBinding(quadMesh.vertexBuffer.gpu, 0)
-		var indexBinding = SDL.GPUBufferBinding(quadMesh.indexBuffer.gpu, 0)
-		SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
-		SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
-		SDL.drawGPUIndexedPrimitives(renderPass, quadPreset.indexCount, 1, 0, 0, 0)
-	}
-	else meshKind == MeshPreset3D.Kind.cube {
-		var vertexBinding = SDL.GPUBufferBinding(cubeMesh.vertexBuffer.gpu, 0)
-		var indexBinding = SDL.GPUBufferBinding(cubeMesh.indexBuffer.gpu, 0)
-		SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
-		SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
-		SDL.drawGPUIndexedPrimitives(renderPass, cubePreset.indexCount, 1, 0, 0, 0)
-	}
+}
+
+func renderTri(gpuPass SDL.GPURenderPass*)
+{
+	var vertexBinding = SDL.GPUBufferBinding(triMesh.vertexBuffer.gpu, 0)
+	var indexBinding = SDL.GPUBufferBinding(triMesh.indexBuffer.gpu, 0)
+	SDL.bindGPUVertexBuffers(gpuPass, 0, vertexBinding, 1)
+	SDL.bindGPUIndexBuffer(gpuPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+	SDL.drawGPUIndexedPrimitives(gpuPass, triPreset.indexCount, 1, 0, 0, 0)
+}
+
+func renderQuad(gpuPass SDL.GPURenderPass*)
+{
+	var vertexBinding = SDL.GPUBufferBinding(quadMesh.vertexBuffer.gpu, 0)
+	var indexBinding = SDL.GPUBufferBinding(quadMesh.indexBuffer.gpu, 0)
+	SDL.bindGPUVertexBuffers(gpuPass, 0, vertexBinding, 1)
+	SDL.bindGPUIndexBuffer(gpuPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+	SDL.drawGPUIndexedPrimitives(gpuPass, quadPreset.indexCount, 1, 0, 0, 0)
+}
+
+func renderCube(gpuPass SDL.GPURenderPass*)
+{
+	var vertexBinding = SDL.GPUBufferBinding(cubeMesh.vertexBuffer.gpu, 0)
+	var indexBinding = SDL.GPUBufferBinding(cubeMesh.indexBuffer.gpu, 0)
+	SDL.bindGPUVertexBuffers(gpuPass, 0, vertexBinding, 1)
+	SDL.bindGPUIndexBuffer(gpuPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+	SDL.drawGPUIndexedPrimitives(gpuPass, cubePreset.indexCount, 1, 0, 0, 0)
 }

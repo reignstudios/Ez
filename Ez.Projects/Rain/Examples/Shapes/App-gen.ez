@@ -40,7 +40,7 @@ func renderStep_generated(step RenderStep)
 
 func renderPass_generated(step RenderStep, pass RenderPass)
 {
-	Demo.BasicShapes.renderPass(step, pass)
+	Demo.BasicShapes.renderPass(pass)
 	Demo.FloatingShapes.renderPass(step, pass)
 	#Demo.CameraControls.renderPass(step, pass)
 }

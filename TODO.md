@@ -35,10 +35,12 @@ Issues:
 - [ ] `var x = T(args) !? return` followed by a statement on the next line fails with "Failed to get Name define's scope: TypeDefine is null" on the next use of `x`; `!? { return }` and `!? return false` work. The bare `return` probably takes the next line as its value.
 - [x] Assigning to an optional owning field or global drops the owner it held (`Pass/Lifetime/ReassignField.ez`), matching locals (`Pass/Lifetime/Reassign.ez`). The new value is complete first, then the target is tested against `nil` and dropped.
 - [ ] Reassigned owning fields, remaining work:
-	- Elide the `nil` test (or the whole drop) where analysis proves the field's state, as locals do with `PreviousDrop`. Today every such assignment outside an `init` tests at run time.
-	- Non-optional owning fields (`var me.pipeline GraphicsPipe`) and inline owners (`piece`, `tuple`) still store without a drop.
-	- Inside an `init` only a fallible `init` tracks its fields, so a second assignment to the same field in a total `init` still stores without a drop.
-	- A method called from an `init` before the field's first assignment tests raw storage. Assign `nil` first, as `RenderPipe.init` does.
+	- [x] `a.b = f(a.b)` drops nothing: the implied take left the field `nil` (`TakeAction.takesTarget`). Only for a plain function call whose other arguments are owners or numeric values, so nothing passed can lead back to the target.
+	- [x] Non-optional owning heap fields (`var me.pipeline GraphicsPipe`) drop the old owner, without a test.
+	- [x] Every `init` tracks its own fields, so a second assignment to the same field drops the first.
+	- [ ] Elide the drop when the field was taken in an earlier statement: `var s = SplitTrio(me.root, x) ... me.root = merge(...)` and `var p = SplitPair(node.right, value); node.right = p.lower` in `CUB1.ez` still test. Needs a per-path "field is nil" fact that calls and writes through other references invalidate.
+	- [ ] Inline owners (`piece`, `tuple`) held in a field still store without a drop.
+	- [ ] A method called from an `init` before the field's first assignment sees raw storage: an optional field is tested, a non-optional one is dropped outright. Assign the field first (`RenderPipe.init` assigns `me.depth = nil`); the compiler does not check this.
 - [ ] An `object` cannot own a `memory` field with a flexible array: the generated `_copy` is rejected with "Cannot copy a flexible array instance without its tail size" even when nothing copies the object. Either skip generating `_copy` for such types or reject only an actual `copy`. Worked around in Rain by keeping `Block<T>` values as locals.
 
 - [ ] An implied `take` of a field passed to a call clears the field even when the result is assigned straight back: `lower.right = merge(lower.right, upper)` emits `ez_t0 = _lower->_right; _lower->_right = 0; _lower->_right = merge(ez_t0, _upper);` (`Ez.Examples/CUB/CUB1.ez`). The up-front clear is a pointless memory write and should go when the assignment target is the taken field. Design notes for the fix (deferred, not a blocker):
