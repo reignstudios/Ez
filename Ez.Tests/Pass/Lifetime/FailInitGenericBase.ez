@@ -1,0 +1,73 @@
+var dropped Int = 0
+var baseFinished Int = 0
+var derivedFinished Int = 0
+
+object Tracked
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + 1 }
+}
+
+object Base<Item>
+{
+	var me.held Tracked
+	var me.item Item
+	var me.stage Int
+
+	init(item Item, stage Int)
+	{
+		me.held = Tracked(1)
+		if stage == 1 { fail }
+		me.item = item
+		me.stage = stage
+	}
+
+	fini() { baseFinished = baseFinished + 1 }
+}
+
+object Derived Base<Int>
+{
+	var me.own Tracked
+
+	init(stage Int)
+	{
+		if stage == 0 { fail }
+		me.own = Tracked(2)
+		me(stage * 10, stage) !? fail
+		if stage == 2 { fail }
+	}
+
+	fini() { derivedFinished = derivedFinished + 1 }
+}
+
+func build(stage Int) Int
+{
+	var made = Derived(stage) !? { return -1 }
+	return made.stage + made.item
+}
+
+init()
+{
+	if build(0) != -1 { C.Lib.exit(2) }
+	if dropped != 0 { C.Lib.exit(3) }
+
+	# The generic base fails: the derived fields assigned so far are dropped.
+	if build(1) != -1 { C.Lib.exit(4) }
+	if dropped != 2 { C.Lib.exit(5) }
+	if baseFinished != 0 { C.Lib.exit(6) }
+	if derivedFinished != 0 { C.Lib.exit(7) }
+
+	# The derived `init` fails after the base succeeded: the base is destroyed, `fini` included.
+	dropped = 0
+	if build(2) != -1 { C.Lib.exit(8) }
+	if dropped != 2 { C.Lib.exit(9) }
+	if baseFinished != 1 { C.Lib.exit(10) }
+	if derivedFinished != 0 { C.Lib.exit(11) }
+
+	dropped = 0
+	if build(3) != 33 { C.Lib.exit(12) }
+	if dropped != 2 { C.Lib.exit(13) }
+	if baseFinished != 2 { C.Lib.exit(14) }
+	if derivedFinished != 1 { C.Lib.exit(15) }
+}

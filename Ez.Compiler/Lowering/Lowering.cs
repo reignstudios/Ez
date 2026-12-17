@@ -1040,22 +1040,46 @@ internal sealed class Lowering
 		if (this.currentFunction == null || this.currentFunction.ownDefine is not TypeDefine owner) throw unsupported("base cleanup");
 		var me = IrValue.read(IrPlace.ofLocal(this.meVariable!));
 
+		// Each base with the concrete type it is used as; null for a base that is not generic.
+		var bases = new List<TypeDefine>();
+		var baseNames = new List<TypeName?>();
+		var define = owner;
+		TypeName? defineName = null;
 		for (var type = owner.getBaseDefine(); type != null; type = type.getBaseDefine())
 		{
+			TypeName? baseName = null;
+			if (type.isGeneric())
+			{
+				baseName = define.getBaseTypeName();
+				if (baseName == null) throw unsupported("generic base cleanup");
+				if (defineName != null) baseName = baseName.substituteGenerics(defineName);
+				else baseName = this.bound(baseName);
+			}
+			bases.Add(type);
+			baseNames.Add(baseName);
+			define = type;
+			defineName = baseName;
+		}
+
+		for (int i = 0; i < bases.Count; ++i)
+		{
+			var type = bases[i];
 			if (type.finalizer == null) continue;
-			if (type.isGeneric()) throw unsupported("generic base cleanup");
-			var symbol = this.names.calleeSymbol(type.finalizer, type.selfTypeName, null);
-			var receiver = IrValue.cast(me, this.receiverType(type, null));
+			var symbol = this.names.calleeSymbol(type.finalizer, baseNames[i] ?? type.selfTypeName, null);
+			var receiver = IrValue.cast(me, this.receiverType(type, baseNames[i]));
 			this.statements.Add(IrStatement.call(symbol, new[] { receiver }, null));
 		}
 
-		for (var type = owner.getBaseDefine(); type != null; type = type.getBaseDefine())
+		for (int i = 0; i < bases.Count; ++i)
 		{
+			var type = bases[i];
 			if (type.definition is not CodeScope scope || scope.varDefines == null) continue;
 			foreach (var field in scope.varDefines)
 			{
 				if (!field.isMember() || field.isRef() || field.isOut()) continue;
-				var typeName = this.bound(field.getTypeName());
+				var fieldName = field.getTypeName();
+				if (fieldName != null && baseNames[i] != null) fieldName = fieldName.substituteGenerics(baseNames[i]);
+				var typeName = this.bound(fieldName);
 				if (typeName == null || typeName.isWeak() || typeName.hasPointerMarks()) continue;
 				var typeDefine = typeName.getTypeDefine();
 				var actual = typeDefine?.getTypeDefine() ?? typeDefine;
@@ -1896,6 +1920,14 @@ internal sealed class Lowering
 		}
 
 		var fieldTypeName = this.typeOf(dot);
+		if (fieldOwner.isGeneric())
+		{
+			// A field inherited from a generic base takes its type from the base as the receiver uses it.
+			var receiverName = this.typeOf(dot.nodeA);
+			var ownerName = this.baseContext(fieldOwner, receiverName);
+			if (ownerName != null && ownerName != receiverName && field.getTypeName() is TypeName declared)
+				fieldTypeName = this.bound(declared.substituteGenerics(ownerName));
+		}
 		var fieldType = this.lowerType(fieldTypeName);
 		var externAttr = field.getAttribute<ExternAttribute>();
 		var symbol = externAttr != null ? externName(externAttr) : "_" + field.nameToken.toText();
@@ -2030,7 +2062,27 @@ internal sealed class Lowering
 	{
 		var typeName = this.typeOf(oper);
 		var type = this.lowerType(typeName);
-		var a = this.spill(this.lowerValue(oper.nodeA));
+		var first = this.lowerValue(oper.nodeA);
+		if (first.type.kind != IrTypeKind.Weak && first.type.kind != IrTypeKind.Pointer)
+		{
+			// An optional borrow of an inline value: the test and the choice are made on the borrows.
+			var borrow = borrowOf(first);
+			if (borrow.type.kind != IrTypeKind.Pointer) throw unsupported("`??` on an inline optional");
+			borrow = this.spill(borrow);
+			var chosen = IrPlace.ofLocal(this.function.addTemporary(borrow.type));
+			this.statements.Add(IrStatement.assign(chosen, borrow));
+
+			var enclosing = this.statements;
+			var fallback = new List<IrStatement>();
+			this.statements = fallback;
+			fallback.Add(IrStatement.assign(chosen, this.coerce(this.lowerValue(oper.nodeB), borrow.type)));
+			this.statements = enclosing;
+
+			var isNil = IrValue.binary(IrBinaryOp.Equal, borrow, IrValue.ofNil(borrow.type), this.boolType());
+			this.statements.Add(IrStatement.branch(isNil, fallback, null));
+			return IrValue.read(IrPlace.ofTarget(IrValue.read(chosen)));
+		}
+		var a = this.spill(first);
 
 		IrValue isInvalid;
 		if (a.type.kind == IrTypeKind.Weak)
@@ -2171,6 +2223,35 @@ internal sealed class Lowering
 		this.lowerInvokeIn(call.funcDefine!, null, call.arguments, null, false, IrValue.addressOf(basePart), context, call.valueSpecialization, site: call);
 	}
 
+	// The concrete type a generic `owner` is used as when the receiver's type derives from it.
+	private TypeName? baseContext(TypeDefine owner, TypeName? context)
+	{
+		if (context == null) return null;
+		var define = context.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		if (define == null || define == owner || define is GenericDefine) return context;
+		if (define.getBaseDepth(owner) <= 0) return context;
+
+		TypeName? name = null;
+		if (context.genericArgs != null) name = context;
+		while (define != owner)
+		{
+			var baseDefine = define.getBaseDefine()!;
+			TypeName? baseName = null;
+			if (baseDefine.isGeneric())
+			{
+				baseName = define.getBaseTypeName();
+				if (baseName == null) return context;
+				if (name != null) baseName = baseName.substituteGenerics(name);
+				else baseName = this.bound(baseName);
+			}
+			define = baseDefine;
+			name = baseName;
+		}
+		if (name == null) return context;
+		return name;
+	}
+
 	// A call whose generic context is its receiver, such as an operator.
 	private IrValue? lowerInvoke(FuncDefine callee, Node? meNode, Node[]? argumentNodes, IrPlace? result, bool needValue, IrValue? basePart)
 	{
@@ -2190,6 +2271,7 @@ internal sealed class Lowering
 		if (callee.keyToken.kind != Token.Kind.FuncKeyword && !isFini && !(isInit && callee.ownDefine is TypeDefine)) throw unsupported("call kind");
 
 		var owner = callee.ownDefine as TypeDefine;
+		if (owner != null && owner.isGeneric()) context = this.baseContext(owner, context);
 		if (owner != null && owner.isGeneric())
 		{
 			if (context == null || context.genericArgs == null)

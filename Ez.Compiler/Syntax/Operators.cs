@@ -564,7 +564,13 @@ public class BinaryOperator : Operator
 	}
 
 	public override bool isTypeName() { return false; }
-	public override bool hasMemoryAddress() { return false; }
+
+	public override bool hasMemoryAddress()
+	{
+		// `a ?? b` selects one of two existing values.
+		if (this.token.kind == Token.Kind.NilHandlerOperator) return this.nodeA.hasMemoryAddress() && this.nodeB.hasMemoryAddress();
+		return false;
+	}
 
 	public override int getPointerDepth(DefineContext context, int depth)
 	{

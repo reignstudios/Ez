@@ -28,8 +28,7 @@ struct ViewPlanes
 	
 	func me.pushTo(step RenderStep)
 	{
-		var planes ViewPlanes = me # <-----------------------HACK: Needed for parameter pointer-depth bug with `me` name.
-		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, planes, GPU.sizeof(ViewPlanes))
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, me, GPU.sizeof(ViewPlanes))
 	}
 }
 

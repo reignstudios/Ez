@@ -1,0 +1,68 @@
+var calls Int = 0
+
+piece Slot
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+struct Point
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+func other(ref slot Slot) ref Slot
+{
+	calls = calls + 1
+	return slot
+}
+
+# `??` on an optional borrow of an inline value.
+func pick(ref a Slot?, ref b Slot?, ref last Slot) Int
+{
+	ref found = a ?? b ?? other(last)
+	return found.id
+}
+
+func pickPoint(ref a Point?, ref b Point) Int
+{
+	ref found = a ?? b
+	return found.x
+}
+
+func bump(ref a Slot?, ref b Slot)
+{
+	# The result borrows the original, not a copy.
+	ref chosen = a ?? b
+	chosen.id = chosen.id + 10
+}
+
+init()
+{
+	var first = Slot(1)
+	var second = Slot(2)
+	var third = Slot(3)
+
+	# The fallback runs only when needed.
+	if pick(first, second, third) != 1 { C.Lib.exit(2) }
+	if pick(nil, second, third) != 2 { C.Lib.exit(3) }
+	if calls != 0 { C.Lib.exit(4) }
+	if pick(nil, nil, third) != 3 { C.Lib.exit(5) }
+	if calls != 1 { C.Lib.exit(6) }
+
+	bump(first, second)
+	if first.id != 11 { C.Lib.exit(7) }
+	bump(nil, second)
+	if second.id != 12 { C.Lib.exit(8) }
+
+	var p = Point(3)
+	var q = Point(4)
+	if pickPoint(p, q) != 3 { C.Lib.exit(9) }
+	if pickPoint(nil, q) != 4 { C.Lib.exit(10) }
+
+	ref none Point? = nil
+	ref local = none ?? p
+	local.x = 30
+	if p.x != 30 { C.Lib.exit(11) }
+}
