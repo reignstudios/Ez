@@ -908,7 +908,7 @@ struct GPUTextureTransferInfo @extern("SDL_GPUTextureTransferInfo")
 	var me.rows_per_layer UInt32 @extern("rows_per_layer")
 }
 
-struct GPUTextureRegion @extern("SDL_GPUTextureRegion")
+struct GPUTextureRegion @extern("SDL_GPUTextureRegion", 40, 8)
 {
 	var me.texture GPUTexture* @extern("texture")
 	var me.w UInt32 @extern("w")

@@ -31,7 +31,7 @@ object Trail
 	{
 		me.device = context.device
 		me.capacity = capacity
-		me.bytes = capacity * 2 * C.sizeof(Vec4D) as UInt32
+		me.bytes = capacity * 2 * Vec4D.memSize as UInt32
 		me.cursor = 0
 		me.elapsed = 0
 		me.remainder = 0
@@ -44,16 +44,15 @@ object Trail
 
 	func me.clear() Bool
 	{
-		var transfer = TransferResource(me.device, me.bytes) !? return false
-		
+		var transfer = TransferResource(me.device, me.bytes)
 		var data = transfer.map(false)
-		if data == nil { return false }
+		if !data { return false }
 		
 		C.String.memset(data, 0, me.bytes)
 		transfer.unmap()
 		
 		var command = SDL.acquireGPUCommandBuffer(me.device)
-		if command == nil { return false }
+		if !command { return false }
 		
 		var pass = SDL.beginGPUCopyPass(command)
 		var source = SDL.GPUTransferBufferLocation(transfer.gpu, 0)
@@ -117,7 +116,7 @@ object Trail
 		
 		var pass = SDL.beginGPUComputePass(command, nil, 0, bindings, 2)
 		SDL.bindGPUComputePipeline(pass, me.pipeline.gpu)
-		SDL.pushGPUComputeUniformData(command, 0, uniforms, C.sizeof(SmokeUniforms) as UInt32)
+		SDL.pushGPUComputeUniformData(command, 0, uniforms, SmokeUniforms.memSize as UInt32)
 		SDL.dispatchGPUCompute(pass, me.capacity / 64, 1, 1)
 		SDL.endGPUComputePass(pass)
 	}

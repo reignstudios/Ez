@@ -12,30 +12,27 @@ object Context
 		
 		if SDL.initialize(SDL.init_video) == false {
 			SDL.log("Failed to initialize SDL: %s", SDL.getError())
-			fail
+			fault Problem("SDL initialize failed.")
 		}
 		
 		me.window = SDL.createWindow(me.name, w, h, flags)
 		if me.window == nil {
 			SDL.log("CreateWindow failed: %s", SDL.getError())
-			SDL.quit()
-			fail
+			fault Problem("SDL create window failed.")
 		}
 		
 		me.device = SDL.createGPUDevice(SDL.gpu_shaderformat_spirv, true, nil)
 		if me.device == nil {
 			SDL.log("GPUCreateDevice failed: %s", SDL.getError())
 			SDL.destroyWindow(me.window)
-			SDL.quit()
-			fail
+			fault Problem("SDL create device failed.")
 		}
 		
 		if SDL.claimWindowForGPUDevice(me.device, me.window) != true {
 			SDL.log("GPUClaimWindow failed: %s", SDL.getError())
 			SDL.destroyGPUDevice(me.device)
 			SDL.destroyWindow(me.window)
-			SDL.quit()
-			fail
+			fault Problem("SDL claim window failed.")
 		}
 	}
 	

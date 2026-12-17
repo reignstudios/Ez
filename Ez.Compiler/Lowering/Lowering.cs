@@ -1275,8 +1275,8 @@ internal sealed class Lowering
 			return;
 		}
 
-		var isInteger = value.type.kind == IrTypeKind.Primitive && (value.type.numeric == IrNumeric.Signed || value.type.numeric == IrNumeric.Unsigned);
-		if (value.type.kind != IrTypeKind.Enum && !isInteger) throw unsupported("match operand type");
+		// The front end has checked the operand. An extern `enum` is spelled as a primitive, so its IR type says nothing more.
+		if (value.type.kind != IrTypeKind.Enum && value.type.kind != IrTypeKind.Primitive) throw unsupported("match operand type");
 
 		var cases = new List<IrSwitchCase>();
 		foreach (var matchCase in match.cases)

@@ -310,6 +310,7 @@ public class TypeDefine : KeyDefine
 			if (suffix == null) return;
 
 			var math = $$"""
+				func abs(n {{type}}) {{type}} = C.Math.fabs{{suffix}}(n)
 				func exp(n {{type}}) {{type}} = C.Math.exp{{suffix}}(n)
 				func sin(n {{type}}) {{type}} = C.Math.sin{{suffix}}(n)
 				func cos(n {{type}}) {{type}} = C.Math.cos{{suffix}}(n)
@@ -318,6 +319,7 @@ public class TypeDefine : KeyDefine
 				func floor(n {{type}}) {{type}} = C.Math.floor{{suffix}}(n)
 				func round(n {{type}}) {{type}} = C.Math.round{{suffix}}(n)
 				
+				func me.abs() {{type}} { return C.Math.fabs{{suffix}}(me) }
 				func me.exp() {{type}} { return C.Math.exp{{suffix}}(me) }
 				func me.sin() {{type}} { return C.Math.sin{{suffix}}(me) }
 				func me.cos() {{type}} { return C.Math.cos{{suffix}}(me) }

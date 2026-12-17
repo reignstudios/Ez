@@ -23,11 +23,11 @@ object Image
 	init(path C.Char*)
 	{
 		var decoded = loadImage(path)
-		if decoded == nil { fail }
+		if !decoded { fail }
 		
 		var surface = convert(decoded, rgba32)
 		destroy(decoded)
-		if surface == nil { fail }
+		if !surface { fail }
 		
 		me.surface = surface
 	}
@@ -65,28 +65,27 @@ func upload(device SDL.GPUDevice*, surface Surface*) out TextureResource
 	info.sample_count = SDL.GPUSampleCount.x1
 	info.props = 0
 	
-	out texture = TextureResource(device, info) !? fail
-	if !uploadPixels(device, texture.gpu, surface) {
+	out texture = TextureResource(device, info)
+	uploadPixels(device, texture.gpu, surface) !! {
 		free texture
 		fail
 	}
-	
 	return texture
 }
 
-func uploadPixels(device SDL.GPUDevice*, texture SDL.GPUTexture*, surface Surface*) Bool
+func uploadPixels(device SDL.GPUDevice*, texture SDL.GPUTexture*, surface Surface*)
 {
 	var bytes UInt32 = surface.pitch * surface.h
-	var transfer = TransferResource(device, bytes) !? return false
+	var transfer = TransferResource(device, bytes)
 	
 	var data = transfer.map(false)
-	if data == nil { return false }
+	if !data { fault Problem("Transfer resource map failed.") }
 	
 	C.String.memcpy(data, surface.pixels, bytes)
 	transfer.unmap()
 	
 	var command = SDL.acquireGPUCommandBuffer(device)
-	if command == nil { return false }
+	if !command { fault Problem("Aquire command buffer failed.") }
 	
 	var pass = SDL.beginGPUCopyPass(command)
 	var source SDL.GPUTextureTransferInfo
@@ -96,7 +95,7 @@ func uploadPixels(device SDL.GPUDevice*, texture SDL.GPUTexture*, surface Surfac
 	source.rows_per_layer = surface.h
 	
 	var target SDL.GPUTextureRegion
-	C.String.memset(target, 0, C.sizeof(SDL.GPUTextureRegion))
+	C.String.memset(target, 0, SDL.GPUTextureRegion.memSize)
 	target.texture = texture
 	target.w = surface.w
 	target.h = surface.h
@@ -105,6 +104,5 @@ func uploadPixels(device SDL.GPUDevice*, texture SDL.GPUTexture*, surface Surfac
 	SDL.uploadToGPUTexture(pass, source, target, false)
 	SDL.endGPUCopyPass(pass)
 	SDL.generateMipmapsForGPUTexture(command, texture)
-	
-	return SDL.submitGPUCommandBuffer(command)
+	if !SDL.submitGPUCommandBuffer(command) { fault Problem("Ssubmit command buffer failed.") }
 }

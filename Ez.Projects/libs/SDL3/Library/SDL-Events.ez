@@ -1,4 +1,4 @@
-enum EventType @extern("SDL_EventType")
+enum EventType @extern("SDL_EventType", 4, 4)
 {
 	first @extern("SDL_EVENT_FIRST") # = 0
 
@@ -176,9 +176,9 @@ enum EventType @extern("SDL_EventType")
 struct WindowID   @extern("SDL_WindowID", 4, 4) @integer(false) #@sizeOf(UInt32)
 struct KeyboardID @extern("SDL_KeyboardID", 4, 4) @integer(false) #@sizeOf(UInt32)
 
-union Event @extern("SDL_Event")
+union Event @extern("SDL_Event", 128, 8)
 {
-	var me.type UInt32                    @extern("type")
+	var me.type EventType                 @extern("type")
 	#var me.common CommonEvent             @extern("common")
 	#var me.display DisplayEvent           @extern("display")
 	#var me.window WindowEvent             @extern("window")

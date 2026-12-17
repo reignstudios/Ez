@@ -219,75 +219,70 @@ public class FuncDefine : KeyDefine
 		foreach (var node in nodes) node.resolveStructure(this.ownModule, codeDef, null);
 	}
 
-	private void injectUnsetMemberDefaults(CodeScope codeDef)
-	{
-		var typeScope = this.ownDefine!.definition as CodeScope;
-		if (typeScope == null) throw new Compiler.Error($"Failed to inject unset member defaults for {this.ownDefine!.nameToken.toText()}: Invalid definition scope.");
-		if (typeScope.varDefines.IsNullOrEmpty()) return;
+	//private void injectUnsetMemberDefaults(CodeScope codeDef)
+	//{
+	//	var typeScope = this.ownDefine!.definition as CodeScope;
+	//	if (typeScope == null) throw new Compiler.Error($"Failed to inject unset member defaults for {this.ownDefine!.nameToken.toText()}: Invalid definition scope.");
+	//	if (typeScope.varDefines.IsNullOrEmpty()) return;
 
-		// Go through all the variables of the type.
-		var missingAssignmentNodes = new Node[] { };
-		foreach (var varDef in typeScope.varDefines!)
-		{
-			if (!varDef.isMember()) continue;
-			if (varDef.hasAttribute<UnsetAttribute>()) continue; // Explicitly skip `@unset` definitions.
+	//	// Go through all the variables of the type.
+	//	var missingAssignmentNodes = new Node[] { };
+	//	foreach (var varDef in typeScope.varDefines!)
+	//	{
+	//		if (!varDef.isMember()) continue;
+	//		if (varDef.hasAttribute<UnsetAttribute>()) continue; // Explicitly skip `@unset` definitions.
 
-			var varTypeName = varDef.getTypeName()!;
-			var varTypeDef = varDef.getTypeDefine();
-			if (varTypeName == null) throw new Compiler.Error($"Failed to get varDef's TypeName: {varDef.nameToken.toText()}");
-			if (varTypeDef == null) throw new Compiler.Error($"Failed to get varDef's TypeDefine: {varDef.nameToken.toText()}");
+	//		var varTypeName = varDef.getTypeName()!;
+	//		var varTypeDef = varDef.getTypeDefine();
+	//		if (varTypeName == null) throw new Compiler.Error($"Failed to get varDef's TypeName: {varDef.nameToken.toText()}");
+	//		if (varTypeDef == null) throw new Compiler.Error($"Failed to get varDef's TypeDefine: {varDef.nameToken.toText()}");
 
-			//System.Console.WriteLine($"??--------->> var {varDef.nameToken.toText()} {varTypeName.token.toText()} ---- {this.ownDefine!.nameToken.toText()}");
+	//		// See if the init function has explictly assigned them or not.
+	//		var hasAssignedVarDef = false;
+	//		foreach (var node in codeDef.nodes)
+	//		{
+	//			if (node is BinaryOperator eqEper && eqEper.token.kind == Token.Kind.EqualOperator)
+	//			{
+	//				if (eqEper.nodeA is not DotOperator dotOper) continue;
+	//				if (dotOper.nodeA is not Name meName || meName.token.kind != Token.Kind.MeKeyword) continue;
+	//				//if (dotOper.nodeB is not Name memberNode || memberNode.token.kind != Token.Kind.LowerCaseWord) continue;
+	//				if (dotOper.nodeB is not Name memberName) continue;
 
-			// See if the init function has explictly assigned them or not.
-			var hasAssignedVarDef = false;
-			foreach (var node in codeDef.nodes)
-			{
-				if (node is BinaryOperator eqEper && eqEper.token.kind == Token.Kind.EqualOperator)
-				{
-					if (eqEper.nodeA is not DotOperator dotOper) continue;
-					if (dotOper.nodeA is not Name meName || meName.token.kind != Token.Kind.MeKeyword) continue;
-					//if (dotOper.nodeB is not Name memberNode || memberNode.token.kind != Token.Kind.LowerCaseWord) continue;
-					if (dotOper.nodeB is not Name memberName) continue;
+	//				//var memberTypeDef = memberName.getTypeDefine();
+	//				//if (memberTypeDef == null) throw new Compiler.Error($"Failed to get varDef's TypeDefine: {varDef.nameToken.toText()}");
 
-					//var memberTypeDef = memberName.getTypeDefine();
-					//if (memberTypeDef == null) throw new Compiler.Error($"Failed to get varDef's TypeDefine: {varDef.nameToken.toText()}");
+	//				if (varDef.nameToken.isText(memberName.token))
+	//				{
+	//					hasAssignedVarDef = true;
+	//					//break; // HACK: For now just assume a simple flat assignment with no branches or loops.
+	//				}
+	//			}
+	//		}
 
-					if (varDef.nameToken.isText(memberName.token))
-					{
-						//System.Console.WriteLine($"----------->> ?? >>> {varTypeName.token.toText()}");
-						hasAssignedVarDef = true;
-						//break; // HACK: For now just assume a simple flat assignment with no branches or loops.
-					}
-				}
-			}
+	//		if (!hasAssignedVarDef)
+	//		{
+	//			var assignToken = varTypeDef.isPointerWhenMember() ? Token.NoneLiteral : Token.ZeroLiteral;
+	//			var assignNode = new BinaryOperator(
+	//				Token.EqualOperator,
+	//				new DotOperator(
+	//					Token.DotOperator,
+	//					new Name(Token.MeKeyword),
+	//					new Name(varDef.nameToken)
+	//				),
+	//				Literal.create(assignToken)
+	//			);
 
-			if (!hasAssignedVarDef)
-			{
-				System.Console.WriteLine($"----------->> var {varDef.nameToken.toText()} {varTypeName.token.toText()} ---- {this.ownDefine!.nameToken.toText()}");
+	//			// Ez: `me.member = <default>`
+	//			missingAssignmentNodes = missingAssignmentNodes.Add(assignNode);
+	//			//codeDef.insertNode(assignNode);
+	//		}
+	//	}
 
-				var assignToken = varTypeDef.isPointerWhenMember() ? Token.NoneLiteral : Token.ZeroLiteral;
-				var assignNode = new BinaryOperator(
-					Token.EqualOperator,
-					new DotOperator(
-						Token.DotOperator,
-						new Name(Token.MeKeyword),
-						new Name(varDef.nameToken)
-					),
-					Literal.create(assignToken)
-				);
-
-				// Ez: `me.member = <default>`
-				missingAssignmentNodes = missingAssignmentNodes.Add(assignNode);
-				//codeDef.insertNode(assignNode);
-			}
-		}
-
-		if (missingAssignmentNodes.Length > 0)
-		{
-			codeDef.insertNodes(missingAssignmentNodes);
-		}
-	}
+	//	if (missingAssignmentNodes.Length > 0)
+	//	{
+	//		codeDef.insertNodes(missingAssignmentNodes);
+	//	}
+	//}
 
 	private void injectMeReturn(CodeScope codeDef)
 	{

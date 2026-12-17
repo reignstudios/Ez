@@ -309,9 +309,6 @@ public class Compiler
 			var configLines = File.ReadAllLines(configPath);
 			if (configLines.Length == 0) continue; // Ignore empty config files.
 
-			//Console.WriteLine($"TEST ---------------> {configPath}");
-			//foreach (var line in configLines) Console.WriteLine($" >> {line}");
-
 			var moduleConfig = new ConfigFile(configLines, Path.GetDirectoryName(Path.GetFullPath(configPath))!);
 			module.addConfig(moduleConfig);
 		}

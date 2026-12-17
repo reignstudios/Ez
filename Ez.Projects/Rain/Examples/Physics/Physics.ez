@@ -38,6 +38,10 @@ def frameStep Num = 0.01666 # 1 / 60hz
 #def frameStep Num = 0.00833 # 1 / 120hz
 def subStepCount Int = 4
 
+def basePath = "Build/Shaders"
+def vertPath = "Unlit_VertColor.vert"
+def fragPath = "Unlit_VertColor.frag"
+
 # --- ECS bridge between Box3D bodies and Rain mesh instances --- #
 
 aspect PhysicsBody
@@ -100,8 +104,12 @@ entity PhysicsBox
 
 init()
 {
-	if setup() != true { return }
-	if camera != nil and groundBox != nil {
+	setupEngine("Physics")
+	setupAssets()
+	setupCamera()
+	setupPhysics()
+	
+	if camera and groundBox {
 		runLoop()
 		cleanup()
 	}
@@ -114,42 +122,18 @@ func getTime() Num
 
 # ---
 
-func setup() Bool
+func setupEngine(appName Text)
 {
-	context = Context("Rain - Physics", 1920, 1080, 0) !? {
-		SDL.log("Context setup failed")
-		return false
-	}
-	
-	pipe = RenderPipe(context, true, "Build/Shaders", "Unlit_VertColor.vert", "Unlit_VertColor.frag", false, 0, 0) !? {
-		SDL.log("RenderPipe setup failed")
-		return false
-	}
-	
-	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
-	cubeMesh = MeshResource3D(context, cubePreset) !? {
-		SDL.log("Mesh setup failed")
-		return false
-	}
-	
-	setupEngine()
-	setupAssets()
-	setupCamera()
-	setupPhysics()
-	
+	context = Context(appName, 1920, 1080, 0)
+	pipe = RenderPipe(context, true, basePath, vertPath, fragPath, false, 0, 0)
 	prevTime = getTime()
-	
-	return true
-}
-
-func setupEngine()
-{
-	# TODO: Move context & pipe setup here (when `error` works).
 }
 
 func setupAssets()
 {
-	# TODO: Move cube mesh setup here (when `error` works).
+	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
+	cubeMesh = MeshResource3D(context, cubePreset)
+		!? fatal "Mesh setup failed"
 }
 
 func setupCamera()
@@ -175,7 +159,8 @@ func setupPhysics()
 	groundBox = PhysicsBox(groundID)
 	
 	# Dynamic cubes, also matching the Hello.ez body/shape definitions.
-	for i = Int.countTo(boxCount) {
+	for i = Int.countTo(boxCount)
+	{
 		var column = i % 3
 		var row = i / 3
 		var depthStep = 0.5
@@ -200,9 +185,6 @@ func setupPhysics()
 func cleanup()
 {
 	cleanupPhysics()
-	
-	# The mesh, pipe and context globals are released at exit, in that order.
-	SDL.log("App clean.")
 }
 
 func cleanupPhysics()
@@ -215,16 +197,16 @@ func cleanupPhysics()
 
 func runLoop()
 {
-	SDL.log("App begin.")
+	prime()
 	
-	update(frameStep) # Prime interpolation.
-	
-	for {
+	for { # Run forever.
 		var event SDL.Event
 		for SDL.pollEvent(event) {
-			if event.type == SDL.EventType.quit { return }
-			else event.type == SDL.EventType.key_down {
-				if event.key.scancode == SDL.scancode_escape { return }
+			match event.type {
+				SDL.EventType.quit { return }
+				SDL.EventType.key_down {
+					if event.key.scancode == SDL.scancode_escape { return }
+				}
 			}
 		}
 		
@@ -235,11 +217,14 @@ func runLoop()
 		update(delta)
 		render()
 	}
-	
-	SDL.log("App quit.")
 }
 
 # ---
+
+func prime()
+{
+	update(1) # Prime interpolation.
+}
 
 func update(delta Time)
 {
@@ -312,10 +297,7 @@ func render()
 	drawBox(step, pass, camera.viewPort, groundBox, Vec3D(groundSize, 10.0, groundSize), frameFrac)
 	
 	# Dynamic bodies.
-	var boxScale = Vec3D(1.0, 1.0, 1.0)
-	all box PhysicsBox {
-		drawBox(step, pass, camera.viewPort, box, boxScale, frameFrac)
-	}
+	all box PhysicsBox { drawBox(step, pass, camera.viewPort, box, Vec3D.one, frameFrac) }
 	
 	pass.end()
 	step.submit()

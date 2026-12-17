@@ -58,7 +58,8 @@ object TransferResource
 	{
 		var info = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, size)
 		var gpu = SDL.createGPUTransferBuffer(device, info)
-		if gpu == nil { fail }
+		if !gpu { fault Problem("Transfer buffer failed.") }
+		
 		me.device = device
 		me.gpu = gpu
 	}
@@ -77,7 +78,8 @@ object TextureResource
 	init(device SDL.GPUDevice*, info SDL.GPUTextureCreateInfo)
 	{
 		var gpu = SDL.createGPUTexture(device, info)
-		if gpu == nil { fail }
+		if !gpu { fault Problem("Texture resource failed.") }
+		
 		me.device = device
 		me.gpu = gpu
 	}
@@ -117,7 +119,8 @@ object GraphicsPipe
 	init(device SDL.GPUDevice*, info SDL.GPUGraphicsPipelineCreateInfo)
 	{
 		var gpu = SDL.createGPUGraphicsPipeline(device, info)
-		if gpu == nil { fail }
+		if !gpu { fault Problem("Graphics pipeline failed.") }
+		
 		me.device = device
 		me.gpu = gpu
 	}
@@ -133,7 +136,7 @@ object ComputePipe
 	
 	init(device SDL.GPUDevice*, path C.Char*, buffers UInt32)
 	{
-		var size C.Size @unsafe
+		var size C.Size = 0
 		var code = SDLBlock(SDL.loadFile(path, size)) !? {
 			SDL.log("Could not load compute shader: %s", SDL.getError())
 			fail

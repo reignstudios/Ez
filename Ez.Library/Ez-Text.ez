@@ -1,6 +1,6 @@
 struct Char = C.Char
 struct Rune = C.UChar.Char8
-object Text @extern("char") # TODO: Make actual `Text` memory type..
+memory Text @extern("char") # TODO: Make actual `Text` memory type..
 
 #memory Text
 #{

@@ -7,7 +7,7 @@ init()
 {
 	IO.print("Program start.")
 	
-	App.setup(1280, 720)
+	App.setup("Shapes", 1280, 720)
 	if !camera { fatal "No Camera." }
 	
 	App.run() # Run app until it's quit.

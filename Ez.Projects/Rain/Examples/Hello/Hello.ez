@@ -11,81 +11,72 @@ var camera Camera3D!
 var triPreset MeshPreset3D
 var triMesh MeshResource3D
 
+def basePath = "Build/Shaders"
+def vertPath = "Unlit_VertColor.vert"
+def fragPath = "Unlit_VertColor.frag"
+
 # ---
 
 init()
 {
-	if setup() != true { return }
-	if isSetup() != true { return }
+	setup("Hello")
+	if !camera { return }
 	run()
+	# The globals are released at exit in reverse declaration order: mesh, pipe, then context.
 }
 
-# The globals are released at exit in reverse declaration order: mesh, pipe, then context.
-
-func setup() Bool
+func setup(appName Text)
 {
-	context = Context("Rain - Hello", 800, 600, 0) !? {
-		SDL.log("Context setup failed")
-		return false
-	}
-	
-	pipe = RenderPipe(context, true, "Build/Shaders", "Unlit_VertColor.vert", "Unlit_VertColor.frag", false, 0, 0) !? {
-		SDL.log("RenderPipe setup failed")
-		return false
-	}
-	
+	context = Context(appName, 800, 600, 0)
+	pipe = RenderPipe(context, true, basePath, vertPath, fragPath, false, 0, 0)
 	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
-	triMesh = MeshResource3D(context, triPreset) !? {
-		SDL.log("Mesh setup failed")
-		return false
-	}
+	triMesh = MeshResource3D(context, triPreset)
+		!? fatal "Mesh setup failed"
 	
 	# Static camera looking straight at the triangle.
 	camera = Camera3D(context, 0.35)
-	camera.place.position = Vec3D(0.0, 0.0, 3.0)
+	camera.moveTo(Vec3D(0, 0, 3))
 	camera.lookAt(Vec3D.zero)
-	
-	return true
 }
 
-func isSetup() Bool {
-	#if !camera { return false } # <--------------- BUG: Should work (like above)!
-	if camera == nil { return false }
-	return true
-}
+#func isSetup() Bool {
+#	if !camera { return false }
+#	return true
+#}
 
 # ---
 
 func run()
 {
-	SDL.log("App begin.")
-	
-	for {
-		# Handle events.
+	for { # Run forever.
 		var event SDL.Event
 		for SDL.pollEvent(event) {
-			if event.type == SDL.EventType.quit { return }
-			else event.type == SDL.EventType.key_down {
-				# Handle keyboard input.
-				if event.key.scancode == SDL.scancode_escape { return }
-				else event.key.scancode == SDL.scancode_space { SDL.log("Hello, World!") }
+			match event.type {
+				# Program events.
+				SDL.EventType.quit { return }
+				# Keyboard events.
+				SDL.EventType.key_down {
+					match event.key.scancode {
+						SDL.scancode_escape { return }
+						SDL.scancode_space { IO.print("Hello, World!") }
+					}
+				}
 			}
 		}
 		
 		# Draw the screen.
 		render()
 	}
-	
-	SDL.log("App quit.")
 }
 
 func render()
 {
-	var step = RenderStep(context) !? { return }
+	var step = RenderStep(context)
 	if !step.hasTarget() {
 		step.submit()
 		return
 	}
+	
 	step.begin(pipe, true, true)
 	
 	var pass = RenderPass(pipe, step)
@@ -97,7 +88,7 @@ func render()
 	SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
 	
 	var modelViewProjection = camera.viewPort.viewProjectionMatrix
-	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjection, C.sizeof(Mat4x4) as UInt32)
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjection, Mat4x4.memSize as UInt32)
 	SDL.drawGPUIndexedPrimitives(renderPass, triMesh.indexCount, 1, 0, 0, 0)
 	
 	pass.end()

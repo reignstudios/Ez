@@ -14,16 +14,13 @@ func getTime() Time
 
 # ---
 
-func setup(width Int, height Int)
+func setup(appName Text, width Int, height Int)
 {
-	var appName = "Rain - Shapes Demo"
-	var basePath = "Build/Shaders"
-	var vertPath = "Unlit_VertColor.vert"
-	var fragPath = "Unlit_VertColor.frag"
+	def basePath = "Build/Shaders"
+	def vertPath = "Unlit_VertColor.vert"
+	def fragPath = "Unlit_VertColor.frag"
 	
 	context = Context(appName, width, height, SDL.window_resizable)
-		!? fatal "Context setup failed"
-	
 	solidPipe = RenderPipe(context, true, basePath, vertPath, fragPath, false, 0, 0)
 		!? fatal "RenderPipe setup failed"
 	

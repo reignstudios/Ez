@@ -41,6 +41,12 @@ struct V2D<T>
 	init up    = V2D<T>( 0.0, 1.0)
 	init down  = V2D<T>( 0.0,-1.0)
 	
+	func me.reset()
+	{
+		me.x = 0.0
+		me.y = 0.0
+	}
+	
 	# ---
 	
 	func me - () V2D<T> { return V2D<T>(-me.x, -me.y) }

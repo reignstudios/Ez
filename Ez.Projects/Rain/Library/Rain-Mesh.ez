@@ -6,8 +6,8 @@ object MeshShader
 	init(device SDL.GPUDevice*, basePath C.Char*, vertName C.Char*, fragName C.Char*, vertexStorageCount UInt32, fragmentSamplers UInt32)
 	{
 		var shaderInfo = ShaderInfo(fragmentSamplers, 1, 0, 0)
-		me.vertexShader = Shader(device, basePath, vertName, SDL.GPUShaderStage.vertex, ShaderInfo(0, 1, vertexStorageCount, 0)) !? fail
-		me.fragmentShader = Shader(device, basePath, fragName, SDL.GPUShaderStage.fragment, shaderInfo) !? fail
+		me.vertexShader = Shader(device, basePath, vertName, SDL.GPUShaderStage.vertex, ShaderInfo(0, 1, vertexStorageCount, 0))
+		me.fragmentShader = Shader(device, basePath, fragName, SDL.GPUShaderStage.fragment, shaderInfo)
 	}
 }
 
@@ -30,8 +30,8 @@ object MeshResource3D
 	init(context Context, vertices C.Void*, vertexSize UInt32, indices UInt16[], indexCount UInt32)
 	{
 		var device = context.device
-		var indexSize = indexCount * C.sizeof(UInt16) as UInt32
-		var transfer = TransferResource(device, vertexSize + indexSize) !? fail
+		var indexSize = indexCount * UInt16.memSize as UInt32
+		var transfer = TransferResource(device, vertexSize + indexSize)
 		
 		var data Byte* = transfer.map(false)
 		if !data { fail }
@@ -70,7 +70,7 @@ object MeshResource3D
 		me.indexCount = preset.indexCount
 	
 		# Transfer mesh preset to GPU buffer.
-		var transfer = TransferResource(device, preset.totalBufferSize) !? fail
+		var transfer = TransferResource(device, preset.totalBufferSize)
 		preset.writeToBuffer(device, transfer.gpu)
 		
 		# Upload the transfer data to the vertex buffer.

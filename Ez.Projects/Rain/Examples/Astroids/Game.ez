@@ -1,76 +1,69 @@
 use Rain
 use Ez.Math
 
+def shaderBasePath = "Build/Shaders"
+def shaderVertPath = "ShipPositionColorTransform.vert"
+def shaderFragPath = "ShipSolidColor.frag"
+
 init()
 {
-	# Owners are released in reverse order, so the context goes last.
-	var context = Context("Astroids - Flight Preview", 1920, 1080, 0) !?
-		fatal "Context setup failed"
-	
-	if !start(context) { C.Lib.exit(2) }
-}
-
-func start(context Context) Bool
-{
-	var mesh = loadMesh(context, "Media/Models/PlayerShip_001.glb") !? return false
+	var context = Context("Astroids - Flight Preview", 1920, 1080, 0)
+	var mesh = loadMesh(context, "Media/Models/PlayerShip_001.glb")
+	var rock = loadMesh(context, "Media/Models/Astroid_001.gltf")
 	
 	var albedoMap = Texture.load(context.device, "Media/Textures/rock_boulder_dry_diff_4k.jpg") !? {
 		SDL.log("Could not load rock albedo: %s", SDL.getError())
-		return false
+		fatal "AlbedoMap load failed."
 	}
 	
-	var rock = loadMesh(context, "Media/Models/Astroid_001.gltf") !? return false
-	
-	var pipe = RenderPipe(context, true, "Build/Shaders", "ShipPositionColorTransform.vert", "ShipSolidColor.frag", true, 1, 2) !? {
-		SDL.log("RenderPipe setup failed")
-		return false
-	}
-	
+	var pipe = RenderPipe(context, true, shaderBasePath, shaderVertPath, shaderFragPath, true, 1, 2)
 	var normalMap = Texture.load(context.device, "Media/Textures/rock_boulder_dry_nor_gl_1k.png") !? {
 		SDL.log("Could not load rock normal map: %s", SDL.getError())
-		return false
+		fatal "NormalMap load failed."
 	}
 	
-	var sampler = SamplerResource(context.device) !? return false
+	var sampler = SamplerResource(context.device) !?
+		fatal "Sampler resource failed."
 	
-	return preview(context, pipe, mesh, rock, albedoMap.gpu, normalMap.gpu, sampler.gpu)
+	run(context, pipe, mesh, rock, albedoMap.gpu, normalMap.gpu, sampler.gpu)
 }
 
-# An imported Assimp scene, released with its owner.
 object ImportedScene
 {
 	var me.scene Assimp.Scene*
 	
 	init(path C.Char*, flags UInt32)
 	{
-		var scene = Assimp.importFile(path, flags)
-		if !scene {
+		me.scene = Assimp.importFile(path, flags)
+		if !me.scene {
 			C.IO.puts(Assimp.getErrorString())
-			fail
+			fault Problem("Assimp import failed.")
 		}
-		me.scene = scene
 	}
 	
-	fini() { Assimp.releaseImport(me.scene) }
+	fini()
+	{
+		Assimp.releaseImport(me.scene)
+	}
 }
 
 func loadMesh(context Context, path C.Char*) out MeshResource3D
 {
 	var flags = Assimp.triangulate + Assimp.generateNormals + Assimp.calculateTangentSpace
-	var imported = ImportedScene(path, flags) !? fail
+	var imported = ImportedScene(path, flags)
 	var scene = imported.scene
 	
 	if scene.meshCount == 0 {
 		IO.print("No mesh in file:")
 		C.IO.puts(path)
-		fail
+		fault Problem("No meshes in file.")
 	}
 	
 	var mesh Assimp.Mesh* = scene.meshes[0]
 	out resource = uploadMesh(context, mesh) !? {
 		IO.print("Could not upload mesh:")
 		C.IO.puts(path)
-		fail
+		fault Problem("Upload failed.")
 	}
 	
 	return resource
@@ -85,9 +78,7 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 	or mesh.faceCount == 0
 	or mesh.faceCount > maxFaceCount
 	or mesh.vertexCount == 0
-	or mesh.vertexCount > maxVertexCount {
-		fail
-	}
+	or mesh.vertexCount > maxVertexCount { fail }
 	
 	for i = UInt32.countTo(mesh.faceCount)
 	{
@@ -95,9 +86,7 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 		if face.indexCount != 3 { fail }
 		if face.indices[0] >= mesh.vertexCount
 		or face.indices[1] >= mesh.vertexCount
-		or face.indices[2] >= mesh.vertexCount {
-			fail
-		}
+		or face.indices[2] >= mesh.vertexCount { fail }
 	}
 	
 	var vertexBlock = Block<StandardVertex3D>(mesh.vertexCount)
@@ -145,12 +134,10 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 		indices[i * 3 + 2] = face.indices[2] as UInt16
 	}
 	
-	out resource = MeshResource3D(context, vertices, mesh.vertexCount * C.sizeof(StandardVertex3D) as UInt32, indices, mesh.faceCount * 3) !? fail
-	return resource
+	return MeshResource3D(context, vertices, mesh.vertexCount * StandardVertex3D.memSize as UInt32, indices, mesh.faceCount * 3) !? fail
 }
 
-# Returns false when a resource of the preview could not be created.
-func preview(
+func run(
 	context Context,
 	pipe RenderPipe,
 	mesh MeshResource3D,
@@ -158,10 +145,9 @@ func preview(
 	albedo SDL.GPUTexture*,
 	normalMap SDL.GPUTexture*,
 	sampler SDL.GPUSampler*)
-	Bool
 {
 	var device = context.device
-	var bytes = rockCount * C.sizeof(RockInstance) as UInt32
+	var bytes = rockCount * RockInstance.memSize as UInt32
 	var usage = SDL.gpu_bufferusage_graphics_storage_read
 	
 	# PLANNED: expose CPU-uploaded instancing as a general Rain feature.
@@ -169,26 +155,25 @@ func preview(
 	var rockPipe ComputePipe? = nil
 	var pipeline SDL.GPUComputePipeline* = nil
 	if computeRockField {
-		rockPipe = ComputePipe(device, "Build/Shaders/SPIRV/RockField.comp.spv", 1) !? return false
+		rockPipe = ComputePipe(device, "Build/Shaders/SPIRV/RockField.comp.spv", 1) !? fatal "Rock compute failed."
 		pipeline = rockPipe.gpu
 		usage += SDL.gpu_bufferusage_compute_storage_write
 	}
 	
-	var buffer = BufferResource(device, usage, bytes) !? return false
-	var transfer = TransferResource(device, bytes) !? return false
+	var buffer = BufferResource(device, usage, bytes) !? fatal "Buffer creation failed."
+	var transfer = TransferResource(device, bytes)
 	
-	var dust = DustField.Dust(context) !? return false
-	var smoke = SmokeTrail.Trail(context, "Build/Shaders/SPIRV/SmokeTrail.comp.spv", SmokeTrail.smokeCount) !? return false
-	var lasers = SmokeTrail.Trail(context, "Build/Shaders/SPIRV/Laser.comp.spv", Laser.capacity) !? return false
-	var debris = SmokeTrail.Trail(context, "Build/Shaders/SPIRV/RockDust.comp.spv", RockDust.capacity) !? return false
-	var projectile = loadMesh(context, "Media/Models/Projectile_Laser_001.glb") !? return false
+	var dust = DustField.Dust(context) !? fatal "Dust failed."
+	var smoke = SmokeTrail.Trail(context, "Build/Shaders/SPIRV/SmokeTrail.comp.spv", SmokeTrail.smokeCount) !? fatal "Smoke failed."
+	var lasers = SmokeTrail.Trail(context, "Build/Shaders/SPIRV/Laser.comp.spv", Laser.capacity) !? fatal "Lasers failed."
+	var debris = SmokeTrail.Trail(context, "Build/Shaders/SPIRV/RockDust.comp.spv", RockDust.capacity) !? fatal "Debris failed."
+	var projectile = loadMesh(context, "Media/Models/Projectile_Laser_001.glb")
 	
 	flightLoop(
 		context, pipe, mesh, rock, buffer.gpu,
 		transfer.gpu, bytes, pipeline, dust, smoke, lasers,
 		debris, projectile, albedo, normalMap, sampler
 	)
-	return true
 }
 
 # ---
@@ -250,13 +235,15 @@ func flightLoop(
 		var event SDL.Event
 		for SDL.pollEvent(event)
 		{
-			if event.type == SDL.EventType.quit { isRunning = false }
-			else event.type == SDL.EventType.key_down {
-				if event.key.scancode == SDL.scancode_escape { isRunning = false }
-				else event.key.scancode == SDL.scancode_tab and !event.key.repeat { toggleFullscreen = true }
-			}
-			else event.type == SDL.EventType.gamepad_button_down {
-				if event.gbutton.button == SDL.GamepadButton.back { toggleFullscreen = true }
+			match event.type {
+				SDL.EventType.quit { isRunning = false }
+				SDL.EventType.key_down {
+					if event.key.scancode == SDL.scancode_escape { isRunning = false }
+					else event.key.scancode == SDL.scancode_tab and !event.key.repeat { toggleFullscreen = true }
+				}
+				SDL.EventType.gamepad_button_down {
+					if event.gbutton.button == SDL.GamepadButton.back { toggleFullscreen = true }
+				}
 			}
 		}
 		
@@ -285,17 +272,13 @@ func flightLoop(
 		var instances RockInstance[] = SDL.mapGPUTransferBuffer(context.device, transfer, true)
 		if !instances { return }
 		
-		var step = RenderStep(context)# !? {
-		#	SDL.unmapGPUTransferBuffer(context.device, transfer)
-		#	return
-		#}
-		
+		var step = RenderStep(context)
 		var depthReady = true
 		if step.hasTarget() and (
 			step.width != depthWidth or
 			step.height != depthHeight
 		) {
-			depthReady = pipe.resizeDepth(context)
+			#depthReady = pipe.resizeDepth(context)
 			if depthReady {
 				depthWidth = step.width
 				depthHeight = step.height
@@ -381,7 +364,7 @@ func flightLoop(
 			SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, buffer, 1)
 			
 			var environment = Environment.FragmentUniforms(flight.camera)
-			SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, environment, C.sizeof(Environment.FragmentUniforms) as UInt32)
+			SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, environment, Environment.FragmentUniforms.memSize as UInt32)
 			
 			var aspRatio =
 				step.width as Num /
@@ -421,7 +404,7 @@ func drawMesh(
 {
 	var uniforms = MeshUniforms(transform, model, tint, Vec4D(instanced as Num, 0, 0, 0))
 	
-	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, C.sizeof(MeshUniforms) as UInt32)
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, MeshUniforms.memSize as UInt32)
 	
 	var vertexBinding = SDL.GPUBufferBinding(mesh.vertexBuffer.gpu, 0)
 	var indexBinding = SDL.GPUBufferBinding(mesh.indexBuffer.gpu, 0)
@@ -519,7 +502,7 @@ func dispatchRocks(command SDL.GPUCommandBuffer*, pipeline SDL.GPUComputePipelin
 	uniforms.pad2 = 0
 	
 	SDL.bindGPUComputePipeline(pass, pipeline)
-	SDL.pushGPUComputeUniformData(command, 0, uniforms, C.sizeof(RockComputeUniforms) as UInt32)
+	SDL.pushGPUComputeUniformData(command, 0, uniforms, RockComputeUniforms.memSize as UInt32)
 	SDL.dispatchGPUCompute(pass, (rockCount + rockGroupSize - 1) / rockGroupSize, 1, 1)
 	SDL.endGPUComputePass(pass)
 }
@@ -530,7 +513,7 @@ func drawParticles(step RenderStep, pass RenderPass, smoke SmokeTrail.Trail, pro
 	SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, instances, 1)
 	
 	var uniforms = MeshUniforms(projection, projection, tint, Vec4D(2, halfSize, 0, 0))
-	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, C.sizeof(MeshUniforms) as UInt32)
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, MeshUniforms.memSize as UInt32)
 	SDL.drawGPUPrimitives(pass.renderPass, 36, smoke.capacity, 0, 0)
 }
 

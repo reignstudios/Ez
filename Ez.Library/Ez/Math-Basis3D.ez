@@ -8,9 +8,7 @@ struct Basis3D
 
 	init()
 	{
-		me.x = Vec3D(1, 0, 0)
-		me.y = Vec3D(0, 1, 0)
-		me.z = Vec3D(0, 0, 1)
+		me.identity()
 	}
 
 	init(x Vec3D, y Vec3D, z Vec3D)
@@ -46,6 +44,13 @@ struct Basis3D
 	#	me.z = Vec3D(2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y))
 	#}
 	
+	func me.identity()
+	{
+		me.x = Vec3D(1, 0, 0)
+		me.y = Vec3D(0, 1, 0)
+		me.z = Vec3D(0, 0, 1)
+	}
+	
 	# ---
 	
 	func me.transform(v Vec3D) Vec3D
@@ -75,7 +80,7 @@ struct Basis3D
 		
 		if z.dot() == 0 {
 			var axis Norm3D
-			if C.Math.fabs(x.x) > 0.5 {
+			if x.x.abs() > 0.5 {
 				axis = Norm3D.up
 			} else {
 				axis = Norm3D.right

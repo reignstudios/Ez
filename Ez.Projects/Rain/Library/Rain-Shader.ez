@@ -24,9 +24,8 @@ object Shader
 
 		var codeSize C.Size @unsafe
 		var code = SDLBlock(SDL.loadFile(fullPath, codeSize)) !? {
-			SDL.log("Failed to load shader from disk!")
-			C.IO.puts(fullPath)
-			fail
+			C.IO.puts(fullPath) # TODO: Fix `Text` so we can concatinate this to fault!
+			fault Problem("Failed to load shader from disk!")
 		}
 		
 		var shaderInfo SDL.GPUShaderCreateInfo
@@ -42,10 +41,7 @@ object Shader
 		shaderInfo.props = 0
 		
 		var gpuShader = SDL.createGPUShader(device, shaderInfo)
-		if gpuShader == nil {
-			SDL.log("Failed to create Shader")
-			fail
-		}
+		if !gpuShader { fault Problem("Failed to create Shader") }
 		me.gpuShader = gpuShader
 	}
 	

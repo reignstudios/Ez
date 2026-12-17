@@ -7,8 +7,7 @@ struct Basis2D
 	
 	init()
 	{
-		me.x = Vec2D(1, 0)
-		me.y = Vec2D(0, 1)
+		me.identity()
 	}
 
 	init(x Vec2D, y Vec2D)
@@ -22,7 +21,13 @@ struct Basis2D
 	#	me.x = Vec2D(x)
 	#	me.y = Vec2D(y)
 	#}
-
+	
+	func me.identity()
+	{
+		me.x = Vec2D(1, 0)
+		me.y = Vec2D(0, 1)
+	}
+	
 	# ---
 	
 	func me.transform(v Vec2D) Vec2D

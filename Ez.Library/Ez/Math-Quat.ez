@@ -1,4 +1,4 @@
-struct Quat
+struct Quat @as(Vec4D)
 {
 	var me.x Num
 	var me.y Num
@@ -11,10 +11,7 @@ struct Quat
 	
 	init()
 	{
-		me.x = 0.0
-		me.y = 0.0
-		me.z = 0.0
-		me.w = 1.0
+		me.identity()
 	}
 	
 	init(x Num, y Num, z Num, w Num)
@@ -28,12 +25,12 @@ struct Quat
 	
 	init(axis Norm3D, angle Num)
 	{
-		var half Num = angle * 0.5
-		var sine = C.Math.sinf(half)
+		var half = angle * 0.5
+		var sine = half.sin()
 		me.x = axis.x * sine
 		me.y = axis.y * sine
 		me.z = axis.z * sine
-		me.w = C.Math.cosf(half)
+		me.w = half.cos()
 		#me.normal()
 	}
 	
@@ -42,7 +39,7 @@ struct Quat
 		var trace Num = basis.x.x + basis.y.y + basis.z.z
 		if trace > 0
 		{
-			var s Num = 2.0 * C.Math.sqrtf(1.0 + trace)
+			var s Num = 2.0 * (1.0 + trace).sqrt()
 			me.x = (basis.y.z - basis.z.y) / s
 			me.y = (basis.z.x - basis.x.z) / s
 			me.z = (basis.x.y - basis.y.x) / s
@@ -53,7 +50,7 @@ struct Quat
 		
 		if basis.x.x >= basis.y.y and basis.x.x >= basis.z.z
 		{
-			var s Num = 2.0 * C.Math.sqrtf(1.0 + basis.x.x - basis.y.y - basis.z.z)
+			var s Num = 2.0 * (1.0 + basis.x.x - basis.y.y - basis.z.z).sqrt()
 			me.x = s * 0.25
 			me.y = (basis.x.y + basis.y.x) / s
 			me.z = (basis.x.z + basis.z.x) / s
@@ -64,7 +61,7 @@ struct Quat
 		
 		if basis.y.y >= basis.z.z
 		{
-			var s Num = 2.0 * C.Math.sqrtf(1.0 + basis.y.y - basis.x.x - basis.z.z)
+			var s Num = 2.0 * (1.0 + basis.y.y - basis.x.x - basis.z.z).sqrt()
 			me.x = (basis.x.y + basis.y.x) / s
 			me.y = s * 0.25
 			me.z = (basis.y.z + basis.z.y) / s
@@ -73,7 +70,7 @@ struct Quat
 			return
 		}
 		
-		var s Num = 2.0 * C.Math.sqrtf(1.0 + basis.z.z - basis.x.x - basis.y.y)
+		var s Num = 2.0 * (1.0 + basis.z.z - basis.x.x - basis.y.y).sqrt()
 		me.x = (basis.x.z + basis.z.x) / s
 		me.y = (basis.y.z + basis.z.y) / s
 		me.z = s * 0.25
@@ -95,20 +92,28 @@ struct Quat
 		var hy Num = y * 0.5
 		var hz Num = z * 0.5
 	
-		var cx Num = C.Math.cosf(hx)
-		var sx Num = C.Math.sinf(hx)
+		var cx Num = hx.cos()
+		var sx Num = hx.sin()
 	
-		var cy Num = C.Math.cosf(hy)
-		var sy Num = C.Math.sinf(hy)
+		var cy Num = hy.cos()
+		var sy Num = hy.sin()
 	
-		var cz Num = C.Math.cosf(hz)
-		var sz Num = C.Math.sinf(hz)
+		var cz Num = hz.cos()
+		var sz Num = hz.sin()
 		
 		me.x = (sx * cy * cz) - (cx * sy * sz)
 		me.y = (cx * sy * cz) + (sx * cy * sz)
 		me.z = (cx * cy * sz) - (sx * sy * cz)
 		me.w = (cx * cy * cz) + (sx * sy * sz)
 		#me = me.normal()
+	}
+	
+	func me.identity()
+	{
+		me.x = 0.0
+		me.y = 0.0
+		me.z = 0.0
+		me.w = 1.0
 	}
 	
 	# ---
@@ -122,33 +127,37 @@ struct Quat
 	
 	func me.normal() Quat
 	{
-		var x = me.x
-		var y = me.y
-		var z = me.z
-		var w = me.w
+		var vec = me as Vec4D # <------- BUG: Using `ref` here *SHOULD* work but doesn't!
+		#var x = me.x
+		#var y = me.y
+		#var z = me.z
+		#var w = me.w
+		
 		# Optional prescaling for extreme finite inputs.
-		#var scale = C.Math.fabsf(x)
-		#if C.Math.fabsf(y) > scale { scale = C.Math.fabsf(y) }
-		#if C.Math.fabsf(z) > scale { scale = C.Math.fabsf(z) }
-		#if C.Math.fabsf(w) > scale { scale = C.Math.fabsf(w) }
+		#var scale = x.abs()
+		#if y.abs() > scale { scale = y.abs() }
+		#if z.abs() > scale { scale = z.abs() }
+		#if w.abs() > scale { scale = w.abs() }
 		#if scale > 0 {
 		#	x = x / scale
 		#	y = y / scale
 		#	z = z / scale
 		#	w = w / scale
 		#}
-		var length = C.Math.sqrtf(
-			x * x +
-			y * y +
-			z * z +
-			w * w
-		)
+		
+		var length = vec.length()
+		#var length = C.Math.sqrtf(
+		#	x * x +
+		#	y * y +
+		#	z * z +
+		#	w * w
+		#)
 		if length != 0 {
 			var quat Quat
-			quat.x = x / length
-			quat.y = y / length
-			quat.z = z / length
-			quat.w = w / length
+			quat.x = vec.x / length
+			quat.y = vec.y / length
+			quat.z = vec.z / length
+			quat.w = vec.w / length
 			return quat
 		}
 		else {
@@ -189,10 +198,10 @@ struct Quat
 		var v Num = t
 		if cosine < 0.9995
 		{
-			var angle = C.Math.acosf(cosine)
-			var sine = C.Math.sinf(angle)
-			u = C.Math.sinf(u * angle) / sine
-			v = C.Math.sinf(v * angle) / sine
+			var angle = cosine.acos()
+			var sine = angle.sin()
+			u = (u * angle).sin() / sine
+			v = (v * angle).sin() / sine
 		}
 		
 		return Quat( # TODO: Find out if this can be assumed normalized.
