@@ -30,6 +30,11 @@ Next steps:
 
 Issues:
 
+- [ ] Pointer kinds (`*` vs `[]`) are not checked when either side is still a generic parameter, and the specialization-time assignment check (`TypeDefine.validateSpecialization`) does not compare kinds. A `T*` <- `T[]` mix inside a generic type can compile.
+- [ ] `Lowering.coerce` still ends with a silent `return value` for pointer mismatches; the pointer-kind check lives in the resolve pass only.
+- [ ] No syntax yet for storing a value through an instance pointer (`p = 7` is an error; an empty `p[]` was floated).
+- [ ] `const` on wrapper struct fields (Box3D, SDL3) is not applied: a `const` field cannot be assigned, even where C allows setting the pointer.
+
 - [ ] It's currently possible to assign a `struct` (and possibly other types) to a numeric literal, resulting in C compiler errors. This should be caught at resolve.
 - [ ] Declaring any `object` in a program pulls in the `Ez` module, whose generated C carries every specialization of a library generic in the package set (for example `Some<RenderPipe>` from `Rain-Render.ez`), which then pulls in `Rain` and `SDL`. `Rain/Examples/Animation/Skinning.ez` links only Assimp, so adding an `object` to it fails at link time with undefined `SDL_*` references. Specializations should only be emitted for modules the entry point reaches.
 - [ ] `var x = T(args) !? return` followed by a statement on the next line fails with "Failed to get Name define's scope: TypeDefine is null" on the next use of `x`; `!? { return }` and `!? return false` work. The bare `return` probably takes the next line as its value.

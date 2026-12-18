@@ -13,7 +13,7 @@ def rgba32 UInt32 @extern("SDL_PIXELFORMAT_RGBA32")
 func convert(surface Surface*, format UInt32) Surface* @extern("SDL_ConvertSurface")
 func destroy(surface Surface*) @extern("SDL_DestroySurface")
 
-func loadImage(path C.Char*) Surface* @extern("IMG_Load")
+func loadImage(path const C.Char*) Surface* @extern("IMG_Load")
 
 # A decoded image converted to RGBA, destroyed with its owner.
 object Image

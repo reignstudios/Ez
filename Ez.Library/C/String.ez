@@ -1,6 +1,6 @@
 use @extern("string.h")
 
-func strlen(str Char*) Size @extern("strlen")
+func strlen(str const Char*) Size @extern("strlen")
 
-func memcpy(dest Void*, src Void*, count Size) Void* @extern("memcpy")
+func memcpy(dest Void*, src const Void*, count Size) Void* @extern("memcpy")
 func memset(dest Void*, ch Int, count Size) Void* @extern("memset")

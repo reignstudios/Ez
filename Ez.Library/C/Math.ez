@@ -49,9 +49,9 @@ func fdim (x Double , y Double ) Double  @extern("fdim" ) # C99
 func fdimf(x Float  , y Float  ) Float   @extern("fdimf") # C99
 func fdiml(x LDouble, y LDouble) LDouble @extern("fdiml") # C99
 
-func nan (str Char*) Double  @extern("nan" ) # C99
-func nanf(str Char*) Float   @extern("nanf") # C99
-func nanl(str Char*) LDouble @extern("nanl") # C99
+func nan (str const Char*) Double  @extern("nan" ) # C99
+func nanf(str const Char*) Float   @extern("nanf") # C99
+func nanl(str const Char*) LDouble @extern("nanl") # C99
 #func nand32 (str Char*) Decimal32  @extern("nand32" ) # C23
 #func nand64 (str Char*) Decimal64  @extern("nand64" ) # C23
 #func nand128(str Char*) Decimal128 @extern("nand128") # C23
@@ -245,9 +245,9 @@ func ldexp (n Double , exp Int) Double  @extern("ldexp" )
 func ldexpf(n Float  , exp Int) Float   @extern("ldexpf") # C99
 func ldexpl(n LDouble, exp Int) LDouble @extern("ldexpl") # C99
 
-func modf (n Double , iptr Int*) Double  @extern("modf" )
-func modff(n Float  , iptr Int*) Float   @extern("modff") # C99
-func modfl(n LDouble, iptr Int*) LDouble @extern("modfl") # C99
+func modf (n Double , iptr Double*) Double  @extern("modf" )
+func modff(n Float  , iptr Float*) Float   @extern("modff") # C99
+func modfl(n LDouble, iptr LDouble*) LDouble @extern("modfl") # C99
 
 func scalbn (n Double , exp Int) Double  @extern("scalbn" ) # C99
 func scalbnf(n Float  , exp Int) Float   @extern("scalbnf") # C99

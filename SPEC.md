@@ -156,7 +156,7 @@ A module can declare one program entry point with `init() { ... }`. It takes no 
 - **`Void`.** `Void*` and `Void[]` convert to and from any pointer of either kind. A `Void[]` cannot be indexed; cast it to a typed array first.
 - **C strings.** `Char*`, `Char[]`, and `Text` convert between one another. Indexing characters still requires `Char[]`.
 - **Casts.** `T[]::value` and `T*::value` convert between the kinds explicitly.
-- Compiler-generated code is exempt from these checks.
+- Compiler-generated code (such as ECS storage and `all` loops) follows the same rules. An entity type's aspect storage is an `Aspect[]` whose elements are the aspects themselves.
 
 - **`T?`**
 	- Optional binding (nullable).

@@ -12,5 +12,5 @@ struct LConv @extern("struct lconv", 152, 8)
 #def LC_TIME Size @extern("LC_TIME")
 
 # Library Functions
-func setLocale(category Int, locale Char*) Char* @extern("setlocale")
+func setLocale(category Int, locale const Char*) Char* @extern("setlocale")
 func localeConv() LConv* @extern("localeconv")
