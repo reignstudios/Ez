@@ -183,13 +183,13 @@ public sealed class DecimalLiteral(Token token) : Literal(token)
 	internal static void validateConversion(Node expression, TypeName? target, Token token)
 	{
 		if (IntegerLiteral.overflowsInteger(expression, target))
-			throw new Compiler.Error($"Implicit integer conversion to `{target!.token.toText()}` can lose data; use `as` for an explicit conversion: {token.toError()}");
+			throw new Compiler.Error($"Implicit integer conversion to `{target!.token.toText()}` can lose data; use `Type::value` for an explicit conversion: {token.toError()}");
 		
 		if (overflowsNum(expression, target))
 			throw new Compiler.Error($"Decimal literal rounds outside the finite range of `Num`: {token.toError()}");
 		
 		if (losesDecimalPrecision(expression, target))
-			throw new Compiler.Error($"Implicit numeric conversion to `{target!.token.toText()}` can lose data; use `as` for an explicit conversion: {token.toError()}");
+			throw new Compiler.Error($"Implicit numeric conversion to `{target!.token.toText()}` can lose data; use `Type::value` for an explicit conversion: {token.toError()}");
 	}
 
 	internal static bool losesDecimalPrecision(Node expression, TypeName? target)

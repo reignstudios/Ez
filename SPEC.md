@@ -172,7 +172,9 @@ A module can declare one program entry point with `init() { ... }`. It takes no 
 
 ### Casts
 
-- `expression as Type` explicitly converts a value to `Type`, including C pointer types. Ez rejects direct casts between pointers and decimal values and casts involving native struct or union values without a matching `@as` conversion. Conversions involving opaque C types may still be diagnosed by the C compiler.
+- `Type::operand` explicitly converts a value to `Type`, including C pointer types, as in `Int::count` or `C.Void*::buffer`. The type comes first and is parsed as a type slot, so a `*` or `[]` after it is always a pointer mark.
+- `::` binds tighter than every binary operator and looser than `.`, calls, and indexing on its operand: `Num::i * 2.5` is `(Num::i) * 2.5`, and `T::a.b` is `T::(a.b)`. A unary operand needs no parentheses (`Int::-x`). Any other operand must be parenthesized, as in `Int::(a + b)`; so must a cast whose result is accessed or indexed, as in `(Item*::p)[0]`.
+- A cast never produces an owner. `Type(args)` always constructs; `Type::value` always converts. Ez rejects direct casts between pointers and decimal values and casts involving native struct or union values without a matching `@as` conversion. Conversions involving opaque C types may still be diagnosed by the C compiler.
 - `@as(Target)` on a source type declares a one-way implicit conversion for initialization, assignment, return values, and by-value arguments. Repeat the attribute for multiple targets. A target may use the source type's generic parameters, as in `struct Direction<T> @as(Vector<T>)`.
 - For Ez aggregate values, `@as` reinterprets the representation and requires equal size and alignment. The declaration is responsible for matching field representations.
 - A `memory` type cannot declare a base or be used as a base. Its implicit `Memory` header is the sole exception.
@@ -283,7 +285,7 @@ Integer literals use the smallest fitting fixed-width Ez type, preferring a sign
 A decimal literal supplied directly to a `Num` initializer, assignment, value parameter, or return is rounded from its source spelling to `Num` precision. Parentheses and a leading minus preserve this behavior.
 The compiler rejects an implicit conversion if that rounding would produce infinity.
 An integer literal implicitly converted to an integer type must fit the destination's signed or unsigned range.
-Other integer expressions may implicitly convert to an integer type only if the destination can represent every value of the source type. Use `as` for a potentially lossy conversion.
+Other integer expressions may implicitly convert to an integer type only if the destination can represent every value of the source type. Use a cast (`Type::value`) for a potentially lossy conversion.
 Typed decimal expressions may widen implicitly, but narrowing or converting them to an integer requires an explicit cast. Integer values may convert implicitly to decimal types even when the result rounds. An integer expression is evaluated using its integer operand types before its result is converted.
 
 Built-in binary arithmetic and bitwise expressions infer their result type from both numeric operands. Integer operands narrower than 32 bits promote to `Int32`; the wider integer type then determines the result, with unsigned winning at equal widths. For arithmetic with decimal operands, the widest decimal operand determines the result type. Overloaded operators use their declared return type.

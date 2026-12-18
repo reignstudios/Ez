@@ -31,7 +31,7 @@ object Trail
 	{
 		me.device = context.device
 		me.capacity = capacity
-		me.bytes = capacity * 2 * Vec4D.memSize as UInt32
+		me.bytes = capacity * 2 * UInt32::Vec4D.memSize
 		me.cursor = 0
 		me.elapsed = 0
 		me.remainder = 0
@@ -80,7 +80,7 @@ object Trail
 		
 		me.remainder = me.remainder + rate * dt
 		
-		var count = me.remainder as UInt32
+		var count = UInt32::me.remainder
 		me.remainder = me.remainder - count
 		me.elapsed = me.elapsed + dt
 		
@@ -116,7 +116,7 @@ object Trail
 		
 		var pass = SDL.beginGPUComputePass(command, nil, 0, bindings, 2)
 		SDL.bindGPUComputePipeline(pass, me.pipeline.gpu)
-		SDL.pushGPUComputeUniformData(command, 0, uniforms, SmokeUniforms.memSize as UInt32)
+		SDL.pushGPUComputeUniformData(command, 0, uniforms, UInt32::SmokeUniforms.memSize)
 		SDL.dispatchGPUCompute(pass, me.capacity / 64, 1, 1)
 		SDL.endGPUComputePass(pass)
 	}

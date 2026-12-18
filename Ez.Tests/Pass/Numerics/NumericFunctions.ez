@@ -6,7 +6,7 @@ init()
 	if decay < 0.81 { C.Lib.exit(7) }
 	if decay > 0.82 { C.Lib.exit(7) }
 	var i Int = 2
-	var cosine Num = (i * 0.5).cos() as Num
+	var cosine Num = Num::(i * 0.5).cos()
 	if cosine < 0.54 { C.Lib.exit(6) }
 	if cosine > 0.55 { C.Lib.exit(6) }
 	if Num.sqrt(9.0) != 3.0 { C.Lib.exit(1) }

@@ -351,9 +351,9 @@ object Scene
 				var color = ray.trace(me, 0)
 				
 				var index = y_index + x
-				image.pixels[index].r = Num.min(color.x * 255, 255) as Byte
-				image.pixels[index].g = Num.min(color.y * 255, 255) as Byte
-				image.pixels[index].b = Num.min(color.z * 255, 255) as Byte
+				image.pixels[index].r = Byte::Num.min(color.x * 255, 255)
+				image.pixels[index].g = Byte::Num.min(color.y * 255, 255)
+				image.pixels[index].b = Byte::Num.min(color.z * 255, 255)
 			}
 		}
 	}

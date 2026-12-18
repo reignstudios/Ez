@@ -68,8 +68,8 @@ piece RenderPipe
 		info.type = SDL.GPUTextureType.type_2D
 		info.format = SDL.GPUTextureFormat.d16_unorm
 		info.usage = SDL.gpu_textureusage_depth_stencil_target
-		info.width = size.width as UInt32
-		info.height = size.height as UInt32
+		info.width = UInt32::size.width
+		info.height = UInt32::size.height
 		info.layer_count_or_depth = 1
 		info.num_levels = 1
 		info.sample_count = SDL.GPUSampleCount.x1

@@ -41,7 +41,7 @@ object Dust
 		me.compute = ComputePipe(device, "Build/Shaders/SPIRV/DustField.comp.spv", 1) !? fail
 		me.graphics = createGraphics(context)
 		
-		var bytes UInt32 = particleCount * 3 * Vec4D.memSize as UInt32
+		var bytes UInt32 = particleCount * 3 * UInt32::Vec4D.memSize
 		me.particles = BufferResource(device, SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, bytes) !? fail
 		me.initial = TransferResource(device, bytes)
 		
@@ -57,7 +57,7 @@ object Dust
 		if !me.initialized {
 			var copyPass = SDL.beginGPUCopyPass(command)
 			var source = SDL.GPUTransferBufferLocation(me.initial.gpu, 0)
-			var destination = SDL.GPUBufferRegion(me.particles.gpu, 0, particleCount * 3 * Vec4D.memSize as UInt32)
+			var destination = SDL.GPUBufferRegion(me.particles.gpu, 0, particleCount * 3 * UInt32::Vec4D.memSize)
 			SDL.uploadToGPUBuffer(copyPass, source, destination, false)
 			SDL.endGPUCopyPass(copyPass)
 			me.initialized = true
@@ -65,7 +65,7 @@ object Dust
 		me.elapsed = me.elapsed + dt
 		me.accumulator = me.accumulator + dt * 384
 		
-		var count UInt32 = me.accumulator as UInt32
+		var count UInt32 = UInt32::me.accumulator
 		me.accumulator = me.accumulator - count
 		
 		var uniforms DustComputeUniforms
@@ -83,7 +83,7 @@ object Dust
 		
 		var pass = SDL.beginGPUComputePass(command, nil, 0, binding, 1)
 		SDL.bindGPUComputePipeline(pass, me.compute.gpu)
-		SDL.pushGPUComputeUniformData(command, 0, uniforms, DustComputeUniforms.memSize as UInt32)
+		SDL.pushGPUComputeUniformData(command, 0, uniforms, UInt32::DustComputeUniforms.memSize)
 		SDL.dispatchGPUCompute(pass, particleCount / 64, 1, 1)
 		SDL.endGPUComputePass(pass)
 	}
@@ -98,8 +98,8 @@ object Dust
 		
 		var particles = me.particles.gpu
 		SDL.bindGPUVertexStorageBuffers(pass, 0, particles, 1)
-		SDL.pushGPUVertexUniformData(command, 0, vertex, DustVertexUniforms.memSize as UInt32)
-		SDL.pushGPUFragmentUniformData(command, 0, environment, Environment.FragmentUniforms.memSize as UInt32)
+		SDL.pushGPUVertexUniformData(command, 0, vertex, UInt32::DustVertexUniforms.memSize)
+		SDL.pushGPUFragmentUniformData(command, 0, environment, UInt32::Environment.FragmentUniforms.memSize)
 		SDL.drawGPUPrimitives(pass, 6, particleCount, 0, 0)
 	}
 }

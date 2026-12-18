@@ -62,9 +62,6 @@ public struct Token
 		IterKeyword,
 		ConstKeyword,
 
-		AsKeyword,
-		//OfKeyword,
-
 		// Action Keywords
 		IsKeyword,
 		IfKeyword,
@@ -99,6 +96,7 @@ public struct Token
 		CommaOperator,
 
 		ColonOperator,
+		CastOperator,
 		EqualOperator,
 
 		BitOrOperator,
@@ -257,7 +255,6 @@ public struct Token
 
 	private static readonly Source source_ConstKeyword = new Source(Lexer.constKeyword);
 
-	private static readonly Source source_AsKeyword = new Source(Lexer.asKeyword);
 
 	// Def Keywords
 	private static readonly Source source_UseKeyword = new Source(Lexer.useKeyword);
@@ -301,6 +298,7 @@ public struct Token
 	private static readonly Source source_CommaOperator = new Source(Lexer.CommaOperator.ToString());
 
 	private static readonly Source source_ColonOperator = new Source(Lexer.ColonOperator.ToString());
+	private static readonly Source source_CastOperator = new Source(Lexer.CastOperator);
 	private static readonly Source source_EqualOperator = new Source(Lexer.EqualOperator.ToString());
 	
 	private static readonly Source source_BitOrOperator = new Source(Lexer.BitOrOperator.ToString());
@@ -434,7 +432,6 @@ public struct Token
 
 	public static Token ConstKeyword => new Token(source_ConstKeyword) { kind = Kind.ConstKeyword, last = source_ConstKeyword.text.Length, line = noLine };
 
-	public static Token AsKeyword => new Token(source_AsKeyword) { kind = Kind.AsKeyword, last = source_AsKeyword.text.Length, line = noLine };
 
 	// Def Keywords
 	public static Token UseKeyword => new Token(source_UseKeyword) { kind = Kind.UseKeyword, last = source_UseKeyword.text.Length, line = noLine };
@@ -478,6 +475,7 @@ public struct Token
 	public static Token CommaOperator => new Token(source_CommaOperator) { kind = Kind.CommaOperator, last = source_CommaOperator.text.Length, line = noLine };
 
 	public static Token ColonOperator => new Token(source_ColonOperator) { kind = Kind.ColonOperator, last = source_ColonOperator.text.Length, line = noLine };
+	public static Token CastOperator => new Token(source_CastOperator) { kind = Kind.CastOperator, last = source_CastOperator.text.Length, line = noLine };
 	public static Token EqualOperator => new Token(source_EqualOperator) { kind = Kind.EqualOperator, last = source_EqualOperator.text.Length, line = noLine };
 	
 	public static Token BitOrOperator => new Token(source_BitOrOperator) { kind = Kind.BitOrOperator, last = source_BitOrOperator.text.Length, line = noLine };

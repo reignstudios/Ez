@@ -21,7 +21,7 @@ func update(
 		pool.remainder = pool.remainder + 6 * dt
 	}
 	
-	var count = pool.remainder as UInt32
+	var count = UInt32::pool.remainder
 	pool.remainder = pool.remainder - count
 	pool.elapsed = pool.elapsed + dt
 	

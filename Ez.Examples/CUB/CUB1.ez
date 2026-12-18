@@ -5,7 +5,8 @@ object Node
 	var me.left Node?
 	var me.right Node?
 	
-	init(x Int) {
+	init(x Int)
+	{
 		me.x = x
 		me.y = C.Lib.rand()
 		
@@ -119,7 +120,10 @@ object Tree
 
 init()
 {
-	C.Lib.srand(C.Time.time(nil) as C.UInt)
+	# TODO: Make an Ez `Random.seed()` or `Math.randomize()` function to replace `C.Lib.randr()` call.
+	# TODO: Make an Ez `Stopwatch` or `Timer` to replace `C.Time.clock()` calls.
+	
+	C.Lib.srand(C.UInt::C.Time.time(nil))
 	
 	var tree = Tree()
 	var cur Int = 5

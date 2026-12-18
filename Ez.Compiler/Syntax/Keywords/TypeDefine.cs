@@ -363,7 +363,7 @@ public class TypeDefine : KeyDefine
 					var i {{type}} = 0
 					for i < n {
 						yield i
-						i = (i + 1) as {{type}}
+						i = {{type}}::(i + 1)
 					}
 				}
 				iter countFrom(a {{type}}, b {{type}}) {{type}}
@@ -371,7 +371,7 @@ public class TypeDefine : KeyDefine
 					var i {{type}} = a
 					for i < b {
 						yield i
-						i = (i + 1) as {{type}}
+						i = {{type}}::(i + 1)
 					}
 				}
 				iter countDown(n {{type}}) {{type}}
@@ -379,7 +379,7 @@ public class TypeDefine : KeyDefine
 					var i {{type}} = n
 					for i > 0 {
 						yield i
-						i = (i - 1) as {{type}}
+						i = {{type}}::(i - 1)
 					}
 				}
 				iter countBack(a {{type}}, b {{type}}) {{type}}
@@ -389,7 +389,7 @@ public class TypeDefine : KeyDefine
 					for true {
 						yield i
 						if i == a { break }
-						i = (i - 1) as {{type}}
+						i = {{type}}::(i - 1)
 					}
 				}
 				""";
@@ -677,7 +677,7 @@ public class TypeDefine : KeyDefine
 		else if (this.isMemory() && this.killFuncDefine != null)
 		{
 			var pointer = new BinaryOperator(
-				Token.AsKeyword,
+				Token.CastOperator,
 				new Name(Token.MeKeyword),
 				new DotOperator(
 					Token.DotOperator,
@@ -1549,7 +1549,7 @@ public class TypeDefine : KeyDefine
 					new IntegerLiteral(Token.OneLiteral)
 				)
 			),
-			// Ez: `entityArray = Ez.RAM.reallocFlex(EntityType.entityArray as C.Void*, entityCount * C.Lib.sizeof(EntityType))`
+			// Ez: `entityArray = Ez.RAM.reallocFlex(C.Void*::EntityType.entityArray, entityCount * C.Lib.sizeof(EntityType))`
 			new BinaryOperator(
 				Token.EqualOperator,
 				new Name(entityArray_NameToken),
@@ -1563,7 +1563,7 @@ public class TypeDefine : KeyDefine
 					new Node[]
 					{
 						new BinaryOperator(
-							Token.AsKeyword,
+							Token.CastOperator,
 							new DotOperator(
 								Token.DotOperator,
 								entityTypeName,

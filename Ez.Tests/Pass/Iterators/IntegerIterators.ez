@@ -12,7 +12,7 @@ init()
 	if sequence != 322 { C.Lib.exit(4) }
 	sequence = 0
 	for i = Int.countTo(3) { sequence = sequence * 10 + i + 1 }
-	for i = UInt32.countFrom(3, 5) { sequence = sequence * 10 + (i as Int) + 1 }
+	for i = UInt32.countFrom(3, 5) { sequence = sequence * 10 + (Int::i) + 1 }
 	for i = UInt16.countDown(2) { sequence = sequence * 10 + i }
 	if sequence != 1234521 { C.Lib.exit(5) }
 }

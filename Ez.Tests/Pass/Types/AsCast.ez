@@ -3,7 +3,7 @@ use Ez.RAM
 struct CastSmall @extern("int8_t") @as(CastWide)
 struct CastWide @extern("int64_t")
 
-func readWide(value CastWide) Integer { return value as Integer }
+func readWide(value CastWide) Integer { return Integer::value }
 
 struct Direction<T> @as(CastVector<T>)
 {
@@ -20,12 +20,12 @@ func convertVector(v Direction<Integer>) CastVector<Integer> { return v }
 
 init()
 {
-	var n = 3.5 as Integer
-	if readWide(n as CastSmall) != 3 { C.Lib.exit(5) }
+	var n = Integer::3.5
+	if readWide(CastSmall::n) != 3 { C.Lib.exit(5) }
 	var address = RAM.allocFlex(Integer.memSize)
-	var restored = address as Integer*
+	var restored = Integer*::address
 	if restored == nil { C.Lib.exit(1) }
-	RAM.freeFlex(restored as C.Void*)
+	RAM.freeFlex(C.Void*::restored)
 	var direction Direction<Integer>
 	direction.x = n
 	var vector CastVector<Integer> = direction

@@ -38,7 +38,7 @@ entity Ship
 		me.id = id
 		me.ship = nil
 		me.armor = Armor()
-		me.alive.days = me.index as Int
+		me.alive.days = Int::me.index
 		me.alive.health = 1.0
 		me.engine.fuel = fuel
 		me.engine.force = 0.0

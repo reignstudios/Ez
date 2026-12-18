@@ -63,4 +63,22 @@ init()
 	# Bitwise operators sit between comparison and addition.
 	if (6 & 3 + 1) != 4 { C.Lib.exit(18) }
 	if (a | 1) != 11 { C.Lib.exit(19) }
+
+	# A cast binds tighter than every binary operator; its operand is one postfix expression.
+	var wide Integer = 6
+	if Int::wide * 2 != 12 { C.Lib.exit(20) }
+	if Int::wide * c + 1 != 19 { C.Lib.exit(21) }
+	if 2 * Int::wide != 12 { C.Lib.exit(22) }
+	var scaled = Num::wide * 2.5
+	if scaled != 15.0 { C.Lib.exit(23) }
+	if Int::(wide + 1) * 2 != 14 { C.Lib.exit(24) }
+	var holder = Val(9)
+	if Integer::holder.x != 9 { C.Lib.exit(25) }
+	if Int::-wide != -6 { C.Lib.exit(26) }
+
+	# A `*` after a type name is always a pointer mark.
+	var address = Int*::C.Lib.malloc(C.sizeof(Int))
+	address[0] = 7
+	if (Int*::address)[0] != 7 { C.Lib.exit(27) }
+	C.Lib.free(address)
 }

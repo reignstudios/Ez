@@ -1,1 +1,1 @@
-func sizeof(T) UInt32 { return C.sizeof(T) as UInt32 }
+func sizeof(T) UInt32 { return UInt32::C.sizeof(T) }

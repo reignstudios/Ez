@@ -229,6 +229,16 @@ public struct Parser
 	{
 		var operKind = Token.Kind.None;
 
+		if (currentChar == Lexer.ColonOperator && this.index + 1 < this.source.text.Length && this.source.text[this.index + 1] == Lexer.ColonOperator)
+		{
+			this.token.kind = Token.Kind.CastOperator;
+			this.readSingle();
+			var first = this.token.index;
+			this.readSingle();
+			this.token.index = first;
+			return;
+		}
+
 		// Single-character operators.
 		switch (currentChar)
 		{
@@ -464,7 +474,6 @@ public struct Parser
 		else if (this.token.isText(Lexer.constKeyword)) this.token.kind = Token.Kind.ConstKeyword;
 		else if (this.token.isText(Lexer.iterKeyword)) this.token.kind = Token.Kind.IterKeyword;
 
-		else if (this.token.isText("as")) this.token.kind = Token.Kind.AsKeyword;
 		//else if (this.token.isText(Lexer.ofKeyword)) this.token.kind = Token.Kind.OfKeyword;
 
 		else if (this.token.isText(Lexer.isKeyword)) this.token.kind = Token.Kind.IsKeyword;
@@ -532,7 +541,24 @@ public struct Parser
 			node = this.tryParseCallNode(ownModule, ownDefine, ownScope, node);
 		}
 
+		// `Type::operand` casts the postfix expression that follows it.
+		if (this.token.kind == Token.Kind.CastOperator)
+		{
+			var castToken = this.token;
+			if (!isTypeNode(node))
+				throw new Compiler.Error($"`::` requires a type on its left, as in `Type::value`: {castToken.toError()}");
+			this.readNextToken();
+			var operand = this.parsePostfixNode(ownModule, ownDefine, ownScope);
+			return new BinaryOperator(castToken, operand, node);
+		}
+
 		return node;
+	}
+
+	private static bool isTypeNode(Node node)
+	{
+		if (node is TypeName) return true;
+		return node is DotOperator dot && dot.nodeB is TypeName && isTypeNode(dot.nodeA);
 	}
 
 	private Node parseSingleNode(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
@@ -595,6 +621,12 @@ public struct Parser
 			case Token.Kind.LowerCaseWord: return this.parseName(ownModule, ownDefine, ownScope);
 			//case Token.Kind.UpperCaseWord: return this.parseTypeName();
 			case Token.Kind.UpperCaseWord: return this.parseTypeName();
+
+			case Token.Kind.ConstKeyword:
+				var constType = this.tryParseTypeNode()!;
+				if (this.token.kind != Token.Kind.CastOperator)
+					throw new Compiler.Error($"Expected `::` after a `const` type in an expression: {this.token.toError()}");
+				return constType;
 
 			case Token.Kind.NoneLiteral:
 
@@ -706,7 +738,6 @@ public struct Parser
 	{
 		switch (this.token.kind)
 		{
-			case Token.Kind.AsKeyword:
 			case Token.Kind.AndKeyword:
 			case Token.Kind.OrKeyword:
 
@@ -1411,7 +1442,7 @@ public struct Parser
 
 	private Attribute parseAttribute()
 	{
-		if (this.token.kind == Token.Kind.AsKeyword)
+		if (this.token.kind == Token.Kind.LowerCaseWord && this.token.isText("as"))
 		{
 			this.readNextToken();
 			if (this.token.kind != Token.Kind.OpenParameter)
@@ -1890,7 +1921,6 @@ public struct Parser
 	{
 		switch (kind)
 		{
-			case Token.Kind.AsKeyword: return 8;
 			case Token.Kind.EqualOperator:
 			case Token.Kind.PlusEqualOperator:
 			case Token.Kind.MinusEqualOperator:
@@ -1942,10 +1972,6 @@ public struct Parser
 
 		if (operToken.kind == Token.Kind.FaultHandlerOperator)
 			return this.parseFaultHandler(ownModule, ownDefine, ownScope, operToken, nodeA);
-
-		if (operToken.kind == Token.Kind.AsKeyword)
-			return new BinaryOperator(operToken, nodeA, this.tryParseTypeNode() ??
-				throw new Compiler.Error($"Expected a type after `as`: {this.token.toError()}"));
 
 		var rightPrecedence = binaryPrecedence(operToken.kind);
 		if (!isRightAssociative(operToken.kind)) rightPrecedence++;

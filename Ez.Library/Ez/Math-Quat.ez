@@ -127,7 +127,7 @@ struct Quat @as(Vec4D)
 	
 	func me.normal() Quat
 	{
-		var vec = me as Vec4D # <------- BUG: Using `ref` here *SHOULD* work but doesn't!
+		var vec = Vec4D::me # <------- BUG: Using `ref` here *SHOULD* work but doesn't!
 		#var x = me.x
 		#var y = me.y
 		#var z = me.z

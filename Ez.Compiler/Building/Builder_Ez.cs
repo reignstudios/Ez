@@ -340,6 +340,14 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 	public override void writeBinaryOperator(StreamWriter writer, BinaryOperator oper, DefineContext context)
 	{
+		if (oper.token.kind == Token.Kind.CastOperator)
+		{
+			this.writeNode(writer, oper.nodeB, context);
+			this.writeToken(writer, oper.token);
+			this.writeNode(writer, oper.nodeA, context);
+			return;
+		}
+
 		this.writeNode(writer, oper.nodeA, context);
 
 		writer.Write(' ');

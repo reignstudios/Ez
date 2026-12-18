@@ -129,12 +129,12 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 	for i = UInt32.countTo(mesh.faceCount)
 	{
 		var face Assimp.Face* = mesh.faces[i]
-		indices[i * 3] = face.indices[0] as UInt16
-		indices[i * 3 + 1] = face.indices[1] as UInt16
-		indices[i * 3 + 2] = face.indices[2] as UInt16
+		indices[i * 3] = UInt16::face.indices[0]
+		indices[i * 3 + 1] = UInt16::face.indices[1]
+		indices[i * 3 + 2] = UInt16::face.indices[2]
 	}
 	
-	return MeshResource3D(context, vertices, mesh.vertexCount * StandardVertex3D.memSize as UInt32, indices, mesh.faceCount * 3) !? fail
+	return MeshResource3D(context, vertices, mesh.vertexCount * UInt32::StandardVertex3D.memSize, indices, mesh.faceCount * 3) !? fail
 }
 
 func run(
@@ -147,7 +147,7 @@ func run(
 	sampler SDL.GPUSampler*)
 {
 	var device = context.device
-	var bytes = rockCount * RockInstance.memSize as UInt32
+	var bytes = rockCount * UInt32::RockInstance.memSize
 	var usage = SDL.gpu_bufferusage_graphics_storage_read
 	
 	# PLANNED: expose CPU-uploaded instancing as a general Rain feature.
@@ -364,11 +364,11 @@ func flightLoop(
 			SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, buffer, 1)
 			
 			var environment = Environment.FragmentUniforms(flight.camera)
-			SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, environment, Environment.FragmentUniforms.memSize as UInt32)
+			SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, environment, UInt32::Environment.FragmentUniforms.memSize)
 			
 			var aspRatio =
-				step.width as Num /
-				step.height as Num
+				Num::step.width /
+				Num::step.height
 			var projection = Mat4x4.perspective(0.85, aspRatio, 0.1, 500.0)
 			var viewProjection = projection.transform(view)
 			drawMesh(step, pass, mesh, viewProjection, Vec4D(0.43, 0.75, 1, 1), shipModel, 0, 1)
@@ -402,9 +402,9 @@ func drawMesh(
 	instanced UInt32,
 	count UInt32)
 {
-	var uniforms = MeshUniforms(transform, model, tint, Vec4D(instanced as Num, 0, 0, 0))
+	var uniforms = MeshUniforms(transform, model, tint, Vec4D(Num::instanced, 0, 0, 0))
 	
-	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, MeshUniforms.memSize as UInt32)
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, UInt32::MeshUniforms.memSize)
 	
 	var vertexBinding = SDL.GPUBufferBinding(mesh.vertexBuffer.gpu, 0)
 	var indexBinding = SDL.GPUBufferBinding(mesh.indexBuffer.gpu, 0)
@@ -502,7 +502,7 @@ func dispatchRocks(command SDL.GPUCommandBuffer*, pipeline SDL.GPUComputePipelin
 	uniforms.pad2 = 0
 	
 	SDL.bindGPUComputePipeline(pass, pipeline)
-	SDL.pushGPUComputeUniformData(command, 0, uniforms, RockComputeUniforms.memSize as UInt32)
+	SDL.pushGPUComputeUniformData(command, 0, uniforms, UInt32::RockComputeUniforms.memSize)
 	SDL.dispatchGPUCompute(pass, (rockCount + rockGroupSize - 1) / rockGroupSize, 1, 1)
 	SDL.endGPUComputePass(pass)
 }
@@ -513,7 +513,7 @@ func drawParticles(step RenderStep, pass RenderPass, smoke SmokeTrail.Trail, pro
 	SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, instances, 1)
 	
 	var uniforms = MeshUniforms(projection, projection, tint, Vec4D(2, halfSize, 0, 0))
-	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, MeshUniforms.memSize as UInt32)
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, UInt32::MeshUniforms.memSize)
 	SDL.drawGPUPrimitives(pass.renderPass, 36, smoke.capacity, 0, 0)
 }
 

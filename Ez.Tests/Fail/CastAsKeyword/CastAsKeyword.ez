@@ -1,0 +1,5 @@
+init()
+{
+	var wide Integer = 6
+	var n = wide as Int
+}

@@ -3,8 +3,8 @@ init()
 	var ints = List<Int>(4)
 	var nums = Some<Num>(8)
 	
-	for i = Int.countTo(ints.count as Int) { ints.items[i] = i + 1 }
-	for i = Int.countTo(nums.count as Int) { nums.items[i] = i * 2.5 }
+	for i = Int.countTo(Int::ints.count) { ints.items[i] = i + 1 }
+	for i = Int.countTo(Int::nums.count) { nums.items[i] = i * 2.5 }
 	
 	IO.write("ints.count: %i\n", ints.count)
 	IO.write("ints.capacity: %i\n", ints.capacity)

@@ -30,7 +30,7 @@ object MeshResource3D
 	init(context Context, vertices C.Void*, vertexSize UInt32, indices UInt16[], indexCount UInt32)
 	{
 		var device = context.device
-		var indexSize = indexCount * UInt16.memSize as UInt32
+		var indexSize = indexCount * UInt32::UInt16.memSize
 		var transfer = TransferResource(device, vertexSize + indexSize)
 		
 		var data Byte* = transfer.map(false)
@@ -208,9 +208,9 @@ struct MeshPreset3D
 	
 	func me.writeToBuffer(device SDL.GPUDevice*, transferBuffer SDL.GPUTransferBuffer*)
 	{
-		var transferData = SDL.mapGPUTransferBuffer(device, transferBuffer, false) as UIntPtr
-		var transferVerts = transferData as MeshVertex3D[]
-		var transferIndices = (transferData + me.vertexBufferSize) as UInt16[]
+		var transferData = UIntPtr::SDL.mapGPUTransferBuffer(device, transferBuffer, false)
+		var transferVerts = MeshVertex3D[]::transferData
+		var transferIndices = UInt16[]::(transferData + me.vertexBufferSize)
 		if me.kind == Kind.tri { writeTriToBuffer(transferVerts, transferIndices) }
 		else me.kind == Kind.quad { writeQuadToBuffer(transferVerts, transferIndices) }
 		else me.kind == Kind.cube { writeCubeToBuffer(transferVerts, transferIndices) }

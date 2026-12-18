@@ -32,7 +32,6 @@ public static class Lexer
 
 	public const string constKeyword = "const";
 
-	public const string asKeyword = "as";
 
 	// Def Keywords
 	public const string useKeyword = "use";
@@ -84,6 +83,7 @@ public static class Lexer
 	public const char DotOperator = '.';
 	public const char CommaOperator = ',';
 	public const char ColonOperator = ':';
+	public const string CastOperator = "::";
 	public const char EqualOperator = '=';
 	public const char BitOrOperator = '|';
 	public const char BitAndOperator = '&';

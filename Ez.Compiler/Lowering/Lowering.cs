@@ -2029,7 +2029,7 @@ internal sealed class Lowering
 
 	private IrValue lowerBinary(BinaryOperator oper)
 	{
-		if (oper.token.kind == Token.Kind.AsKeyword) return this.lowerCast(oper);
+		if (oper.token.kind == Token.Kind.CastOperator) return this.lowerCast(oper);
 		if (oper.funcDefine != null) return this.lowerInvoke(oper.funcDefine, oper.nodeA, new[] { oper.nodeB }, null, true, null)!;
 
 		IrBinaryOp op;

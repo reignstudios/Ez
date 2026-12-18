@@ -309,7 +309,7 @@ public class BinaryOperator : Operator
 			if (slotField == null || !slotField.isMember() || fieldType != slotType || this.nodeA.getTypeName()?.isWeak() == true)
 				throw new Compiler.Error($"An `aspect` can only be constructed into a field of its own type: {this.token.toError()}");
 		}
-		if (this.token.kind == Token.Kind.AsKeyword)
+		if (this.token.kind == Token.Kind.CastOperator)
 		{
 			var source = this.nodeA.getTypeDefine();
 			var target = this.nodeB.getTypeDefine();
@@ -324,7 +324,7 @@ public class BinaryOperator : Operator
 				var sourcePointer = sourceType.getPointerDepth(DefineContext.Function, 0) > 0;
 				var targetPointer = targetType.getPointerDepth(DefineContext.Function, 0) > 0;
 				if ((!sourcePointer && isCastAggregate(source)) || (!targetPointer && isCastAggregate(target)))
-					throw new Compiler.Error($"Cannot use `as` with an aggregate value without a matching `@as` conversion: {this.token.toError()}");
+					throw new Compiler.Error($"Cannot cast an aggregate value with `::` without a matching `@as` conversion: {this.token.toError()}");
 				if ((sourcePointer && !targetPointer && target?.hasAttribute<DecimalAttribute>() == true) ||
 					(targetPointer && !sourcePointer && source?.hasAttribute<DecimalAttribute>() == true))
 					throw new Compiler.Error($"Cannot cast directly between a pointer and a decimal value: {this.token.toError()}");
@@ -524,7 +524,7 @@ public class BinaryOperator : Operator
 			return this.funcDefine.getTypeName()?.substituteGenerics(this.nodeA.getTypeName());
 		}
 
-		if (this.token.kind == Token.Kind.AsKeyword) return this.nodeB.getTypeName();
+		if (this.token.kind == Token.Kind.CastOperator) return this.nodeB.getTypeName();
 		if (this.token.kind == Token.Kind.NilHandlerOperator)
 		{
 			var sideType = this.nilHandlerSide().getTypeName();
@@ -549,7 +549,7 @@ public class BinaryOperator : Operator
 			return this.funcDefine.getTypeDefine();
 		}
 
-		if (this.token.kind == Token.Kind.AsKeyword) return this.nodeB.getTypeDefine();
+		if (this.token.kind == Token.Kind.CastOperator) return this.nodeB.getTypeDefine();
 		if (this.token.kind == Token.Kind.NilHandlerOperator) return this.nilHandlerSide().getTypeDefine();
 		return this.isBooleanResult() ? Compiler.ezType_Bool : this.getArithmeticType()?.getTypeDefine() ?? this.nodeA.getTypeDefine();
 	}
@@ -631,7 +631,7 @@ public class BinaryOperator : Operator
 		if (this.funcDefine != null)
 			return this.funcDefine.getPointerDepth(context, depth);
 
-		if (this.token.kind == Token.Kind.AsKeyword)
+		if (this.token.kind == Token.Kind.CastOperator)
 			return this.nodeB.getPointerDepth(context, depth);
 		
 		var nodeADepth = this.nodeA.getPointerDepth(context, depth);
