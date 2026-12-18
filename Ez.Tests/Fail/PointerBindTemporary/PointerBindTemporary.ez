@@ -1,0 +1,5 @@
+init()
+{
+	var one Int = 1
+	var p Int* = one + 1
+}

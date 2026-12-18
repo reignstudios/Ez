@@ -1,0 +1,8 @@
+func make() Int { return 3 }
+
+func read(value Int*) Int { return value }
+
+init()
+{
+	var result = read(make())
+}

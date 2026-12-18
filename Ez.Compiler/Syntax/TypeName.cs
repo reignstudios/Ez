@@ -447,11 +447,40 @@ public class TypeName : Name
 		var targetCount = targetMarks == null ? 0 : targetMarks.Length;
 
 		if (isTextPointer(targetDefine, targetCount) && isTextPointer(sourceDefine, sourceCount)) return null;
-		if (pointerMarksAgree(sourceMarks, sourceCount, targetMarks, targetCount)) return null;
-		var targetArray = findLastArrayMark(targetMarks, targetCount);
-		if (targetArray >= 0 && pointerMarksAgree(sourceMarks, sourceCount, targetMarks, targetArray)) return null;
+		var agrees = pointerMarksAgree(sourceMarks, sourceCount, targetMarks, targetCount);
+		if (!agrees)
+		{
+			var targetArray = findLastArrayMark(targetMarks, targetCount);
+			agrees = targetArray >= 0 && pointerMarksAgree(sourceMarks, sourceCount, targetMarks, targetArray);
+		}
+		if (!agrees)
+			return $"Cannot convert `{describeMarks(sourceType, flexible)}` to `{describeMarks(target, false)}`; an array pointer (`[]`) only becomes an instance by indexing, or cast with `Type::value`";
 
-		return $"Cannot convert `{describeMarks(sourceType, flexible)}` to `{describeMarks(target, false)}`; an array pointer (`[]`) only becomes an instance by indexing, or cast with `Type::value`";
+		// A pointer binds to existing storage; it never stores a value through itself or points at a hidden temporary.
+		if (sourceCount < targetCount && !isAddressable(source))
+			return $"Cannot bind `{describeMarks(target, false)}` to a value without an address; assign the value to a local first";
+		return null;
+	}
+
+	private static bool isAddressable(Node source)
+	{
+		source = TakeAction.unwrapParentheses(source);
+		if (source is Literal) return false;
+		if (source is Call or CopyAction or TakeAction or UnaryOperator) return false;
+		if (source is BinaryOperator binary) return binary.token.kind == Token.Kind.NilHandlerOperator && binary.hasMemoryAddress();
+		if (source is Bracket bracket) return isAddressable(bracket.node) || bracket.node.getTypeName()?.pointerTokens != null;
+		if (source is DotOperator dot)
+		{
+			if (dot.implicitInitializer != null || dot.memoryLayoutType != null) return false;
+			return dot.nodeB is Name { define: VarDefine field } && !field.isDef();
+		}
+		if (source is Name name)
+		{
+			if (name.implicitInitializer != null) return false;
+			if (name.define is ParamDefine) return true; // A parameter is storage for the length of the call.
+			return name.define is VarDefine variable && !variable.isDef();
+		}
+		return source.hasMemoryAddress();
 	}
 
 	internal static void validatePointerKinds(TypeName? target, Node source, Token token)
