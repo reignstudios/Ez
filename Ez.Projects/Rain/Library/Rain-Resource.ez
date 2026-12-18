@@ -159,7 +159,7 @@ object ComputePipe
 		info.props = 0
 		
 		var gpu = SDL.createGPUComputePipeline(device, info)
-		if gpu == nil {
+		if !gpu {
 			SDL.log("Could not create compute pipeline: %s", SDL.getError())
 			fail
 		}

@@ -147,6 +147,7 @@ internal sealed class Lowering
 		try
 		{
 			this.addressed.Clear();
+			this.currentStatement = null;
 			var lowered = this.lowerFunction(funcDef, mode);
 			// Which locals have their address taken is only known afterwards, and it decides which reads need a temporary.
 			if (this.addressed.Count != 0) lowered = this.lowerFunction(funcDef, mode);
@@ -154,7 +155,14 @@ internal sealed class Lowering
 		}
 		catch (IrUnsupported unsupported)
 		{
-			throw new Compiler.Error($"Cannot lower function ({unsupported.Message}): {funcDef.nameToken.toError()}");
+			var where = "";
+			if (this.currentStatement != null)
+			{
+				var token = this.currentStatement.findSourceToken();
+				if (token != null) where = $" at {token.Value.toError()} [{this.currentStatement.GetType().Name}]";
+				else where = $" in a compiler-generated {this.currentStatement.GetType().Name}";
+			}
+			throw new Compiler.Error($"Cannot lower function ({unsupported.Message}){where}; in function {funcDef.nameToken.toError()}");
 		}
 		finally
 		{
@@ -204,6 +212,9 @@ internal sealed class Lowering
 			this.names.setContext(context);
 		}
 	}
+
+	// The innermost statement being lowered; it locates an `IrUnsupported` failure in the source.
+	private Node? currentStatement;
 
 	private static IrUnsupported unsupported(string reason)
 	{
@@ -1202,6 +1213,8 @@ internal sealed class Lowering
 		for (int i = 0; i < nodes.Count; ++i)
 		{
 			var node = nodes[i];
+			var outerStatement = this.currentStatement;
+			this.currentStatement = node; // Left in place when lowering throws.
 			if (node is IfAction ifAction)
 			{
 				// Gather the `else` nodes that follow this `if`.
@@ -1217,6 +1230,7 @@ internal sealed class Lowering
 			{
 				this.lowerStatement(node);
 			}
+			this.currentStatement = outerStatement;
 		}
 	}
 

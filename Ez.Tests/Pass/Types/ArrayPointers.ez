@@ -45,7 +45,7 @@ init()
 	var pointers Int*[] = C.Lib.malloc(C.sizeof(UIntPtr))
 	pointers[0] = value
 	var result Int = pointers[0]
-	C.Lib.free(C.toVoidPtr(pointers))
+	C.Lib.free(pointers)
 	free
 	{
 		free buffer

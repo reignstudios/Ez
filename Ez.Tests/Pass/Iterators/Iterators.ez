@@ -75,7 +75,7 @@ init()
 	list.items[1] = 5
 	for item = list.each() { i = i + item }
 	if i != 26 { C.Lib.exit(4) }
-	C.Lib.free(C.toVoidPtr(list.items))
+	C.Lib.free(list.items)
 	if first() != 1 { C.Lib.exit(5) }
 	var recycled = Temporary()
 	if recycled.genID != 1 { C.Lib.exit(6) }

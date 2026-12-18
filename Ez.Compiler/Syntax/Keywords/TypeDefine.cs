@@ -685,16 +685,6 @@ public class TypeDefine : KeyDefine
 					new TypeName(Token.C_Void, null, [Token.MultiplyOperator])
 				)
 			);
-			//var pointer = new Call(
-			//	new DotOperator(
-			//		Token.DotOperator,
-			//		new TypeName(Token.C, null, null),
-			//		new Name(Token.C_toVoidPtr)
-			//	),
-			//	Token.OpenParameter,
-			//	Token.CloseParameter,
-			//	[new Name(Token.MeKeyword)]
-			//);
 
 			funcCodeDef.addNode(allocatorCall(Token.Ez_RAM_freeFlex, pointer));
 		}
@@ -1559,7 +1549,7 @@ public class TypeDefine : KeyDefine
 					new IntegerLiteral(Token.OneLiteral)
 				)
 			),
-			// Ez: `entityArray = Ez.RAM.reallocFlex(C.toVoidPtr(EntityType.entityArray), entityCount * C.Lib.sizeof(EntityType))`
+			// Ez: `entityArray = Ez.RAM.reallocFlex(EntityType.entityArray as C.Void*, entityCount * C.Lib.sizeof(EntityType))`
 			new BinaryOperator(
 				Token.EqualOperator,
 				new Name(entityArray_NameToken),
@@ -1572,23 +1562,6 @@ public class TypeDefine : KeyDefine
 					Token.CloseParameter,
 					new Node[]
 					{
-						//new Call(
-						//	new DotOperator(
-						//		Token.DotOperator,
-						//		new TypeName(Token.C, null, null),
-						//		new Name(Token.C_toVoidPtr)
-						//	),
-						//	Token.OpenParameter,
-						//	Token.CloseParameter,
-						//	new Node[]
-						//	{
-						//		new DotOperator(
-						//			Token.DotOperator,
-						//			entityTypeName,
-						//			new Name(entityArray_NameToken)
-						//		)
-						//	}
-						//),
 						new BinaryOperator(
 							Token.AsKeyword,
 							new DotOperator(

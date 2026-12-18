@@ -34,6 +34,31 @@ public abstract class Node
 		return null;
 	}
 
+	// A source token that locates this node, for diagnostics. Null when the node is entirely compiler-generated.
+	public Token? findSourceToken()
+	{
+		Token? token = null;
+		if (this is Operator oper) token = oper.token;
+		else if (this is Name name) token = name.token;
+		else if (this is Literal literal) token = literal.token;
+		else if (this is Bracket bracket) token = bracket.openToken;
+		else if (this is KeyAction action) token = action.keyToken;
+		else if (this is NamedDefine define) token = define.nameToken;
+		else if (this is FailHandler failHandler) token = failHandler.token;
+		else if (this is FaultHandler faultHandler) token = faultHandler.token;
+		else if (this is UseDefine use) token = use.keyToken;
+		if (token != null && !token.Value.isGenerated()) return token;
+
+		// Fall back to an operand that came from the source.
+		Token? inner = null;
+		if (this is Parentheses paren) inner = paren.node.findSourceToken();
+		else if (this is BinaryOperator binary) inner = binary.nodeA.findSourceToken() ?? binary.nodeB.findSourceToken();
+		else if (this is DotOperator dot) inner = dot.nodeB.findSourceToken() ?? dot.nodeA.findSourceToken();
+		else if (this is UnaryOperator unary) inner = unary.node.findSourceToken();
+		else if (this is Bracket call) inner = call.node.findSourceToken();
+		return inner;
+	}
+
 	public Node? findMeNode()
 	{
 		// NOTE: Me node can NOT be a TypeName.

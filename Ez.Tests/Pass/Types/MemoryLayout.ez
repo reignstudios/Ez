@@ -22,7 +22,7 @@ init()
 	if LayoutPair<Byte>.memSize != 2 { C.Lib.exit(3) }
 	if LayoutObject.memSize != C.sizeof(LayoutObject) { C.Lib.exit(4) }
 	if C.Lib.Div.memSize != C.sizeof(C.Lib.Div) { C.Lib.exit(5) }
-	if Pointer.memAlignment != 8 { C.Lib.exit(6) }
+	if ForeignPointer.memAlignment != 8 { C.Lib.exit(6) }
 	if ForeignPointer.memSize != RAM.addrSize { C.Lib.exit(7) }
 	var bytes = RAM.callocFlex(8)
 	RAM.freeFlex(bytes)

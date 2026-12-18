@@ -13,6 +13,6 @@ init()
 	ref slot = slots[0]
 	var pointed Point* = slot
 	if pointed.x != 2 { C.Lib.exit(2) }
-	C.Lib.free(C.toVoidPtr(slots))
-	C.Lib.free(C.toVoidPtr(points))
+	C.Lib.free(slots)
+	C.Lib.free(points)
 }
