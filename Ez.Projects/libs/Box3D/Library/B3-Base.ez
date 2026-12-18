@@ -24,6 +24,6 @@ func getMilliseconds(ticks UInt64) Float @extern("b3GetMilliseconds")
 func getMillisecondsAndReset(ticks UInt64*) Float @extern("b3GetMillisecondsAndReset")
 func yield() @extern("b3Yield")
 func sleep(milliseconds Int) @extern("b3Sleep")
-func hash(hash UInt32, data const UInt8*, count Int) UInt32 @extern("b3Hash")
+func hash(hash UInt32, data const UInt8[], count Int) UInt32 @extern("b3Hash")
 
 # TODO: b3InternalAssert is only declared in debug builds; omitted.

@@ -32,9 +32,9 @@ struct Task @extern("b3Task")
 
 struct TaskBatch @extern("b3TaskBatch")
 {
-	var me.tasks Task* @extern("tasks")
+	var me.tasks Task[] @extern("tasks")
 	var me.count Int @extern("count")
-	var me.joinTasks Task* @extern("joinTasks")
+	var me.joinTasks Task[] @extern("joinTasks")
 	var me.joinCount Int @extern("joinCount")
 }
 
@@ -152,7 +152,7 @@ struct ShapeDef @extern("b3ShapeDef")
 {
 	var me.name Char* @extern("name")
 	var me.userData Void* @extern("userData")
-	var me.materials SurfaceMaterial* @extern("materials")
+	var me.materials SurfaceMaterial[] @extern("materials")
 	var me.materialCount Int @extern("materialCount")
 	var me.baseMaterial SurfaceMaterial @extern("baseMaterial")
 	var me.density Float @extern("density")
@@ -496,8 +496,8 @@ struct SensorEndTouchEvent @extern("b3SensorEndTouchEvent")
 
 struct SensorEvents @extern("b3SensorEvents")
 {
-	var me.beginEvents SensorBeginTouchEvent* @extern("beginEvents")
-	var me.endEvents SensorEndTouchEvent* @extern("endEvents")
+	var me.beginEvents SensorBeginTouchEvent[] @extern("beginEvents")
+	var me.endEvents SensorEndTouchEvent[] @extern("endEvents")
 	var me.beginCount Int @extern("beginCount")
 	var me.endCount Int @extern("endCount")
 }
@@ -530,9 +530,9 @@ struct ContactHitEvent @extern("b3ContactHitEvent")
 
 struct ContactEvents @extern("b3ContactEvents")
 {
-	var me.beginEvents ContactBeginTouchEvent* @extern("beginEvents")
-	var me.endEvents ContactEndTouchEvent* @extern("endEvents")
-	var me.hitEvents ContactHitEvent* @extern("hitEvents")
+	var me.beginEvents ContactBeginTouchEvent[] @extern("beginEvents")
+	var me.endEvents ContactEndTouchEvent[] @extern("endEvents")
+	var me.hitEvents ContactHitEvent[] @extern("hitEvents")
 	var me.beginCount Int @extern("beginCount")
 	var me.endCount Int @extern("endCount")
 	var me.hitCount Int @extern("hitCount")
@@ -548,7 +548,7 @@ struct BodyMoveEvent @extern("b3BodyMoveEvent")
 
 struct BodyEvents @extern("b3BodyEvents")
 {
-	var me.moveEvents BodyMoveEvent* @extern("moveEvents")
+	var me.moveEvents BodyMoveEvent[] @extern("moveEvents")
 	var me.moveCount Int @extern("moveCount")
 }
 
@@ -560,7 +560,7 @@ struct JointEvent @extern("b3JointEvent")
 
 struct JointEvents @extern("b3JointEvents")
 {
-	var me.jointEvents JointEvent* @extern("jointEvents")
+	var me.jointEvents JointEvent[] @extern("jointEvents")
 	var me.count Int @extern("count")
 }
 
@@ -610,7 +610,7 @@ struct RayResult @extern("b3RayResult")
 
 struct ShapeProxy @extern("b3ShapeProxy")
 {
-	var me.points Vec3* @extern("points")
+	var me.points Vec3[] @extern("points")
 	var me.count Int @extern("count")
 	var me.radius Float @extern("radius")
 }
@@ -771,21 +771,21 @@ struct TreeProxy @extern("b3TreeProxy")
 struct DynamicTree @extern("b3DynamicTree")
 {
 	var me.version UInt64 @extern("version")
-	var me.nodes TreeNode* @extern("nodes")
-	var me.parents Int32* @extern("parents")
-	var me.proxies TreeProxy* @extern("proxies")
+	var me.nodes TreeNode[] @extern("nodes")
+	var me.parents Int32[] @extern("parents")
+	var me.proxies TreeProxy[] @extern("proxies")
 	var me.nodeEnd Int32 @extern("nodeEnd")
 	var me.nodeCapacity Int32 @extern("nodeCapacity")
 	var me.pairFreeList Int32 @extern("pairFreeList")
 	var me.proxyCount Int32 @extern("proxyCount")
 	var me.proxyCapacity Int32 @extern("proxyCapacity")
 	var me.proxyFreeList Int32 @extern("proxyFreeList")
-	var me.swapNodes TreeNode* @extern("swapNodes")
-	var me.leafIndices Int32* @extern("leafIndices")
-	var me.leafNodes TreeNode* @extern("leafNodes")
-	var me.leafBoxes AABB* @extern("leafBoxes")
-	var me.leafCenters Vec3* @extern("leafCenters")
-	var me.binIndices Int32* @extern("binIndices")
+	var me.swapNodes TreeNode[] @extern("swapNodes")
+	var me.leafIndices Int32[] @extern("leafIndices")
+	var me.leafNodes TreeNode[] @extern("leafNodes")
+	var me.leafBoxes AABB[] @extern("leafBoxes")
+	var me.leafCenters Vec3[] @extern("leafCenters")
+	var me.binIndices Int32[] @extern("binIndices")
 	var me.rebuildCapacity Int32 @extern("rebuildCapacity")
 	var me.dfsOrdered Bool @extern("dfsOrdered")
 }
@@ -913,10 +913,10 @@ struct BoxHull @extern("b3BoxHull")
 
 struct MeshDef @extern("b3MeshDef")
 {
-	var me.vertices Vec3* @extern("vertices")
+	var me.vertices Vec3[] @extern("vertices")
 	var me.stride Size @extern("stride")
-	var me.indices Int32* @extern("indices")
-	var me.materialIndices UInt8* @extern("materialIndices")
+	var me.indices Int32[] @extern("indices")
+	var me.materialIndices UInt8[] @extern("materialIndices")
 	var me.weldTolerance Float @extern("weldTolerance")
 	var me.vertexCount Int @extern("vertexCount")
 	var me.triangleCount Int @extern("triangleCount")
@@ -993,8 +993,8 @@ struct Mesh @extern("b3Mesh")
 
 struct HeightFieldDef @extern("b3HeightFieldDef")
 {
-	var me.heights Float* @extern("heights")
-	var me.materialIndices UInt8* @extern("materialIndices")
+	var me.heights Float[] @extern("heights")
+	var me.materialIndices UInt8[] @extern("materialIndices")
 	var me.scale Vec3 @extern("scale")
 	var me.countX Int @extern("countX")
 	var me.countZ Int @extern("countZ")
@@ -1044,7 +1044,7 @@ struct CompoundMeshDef @extern("b3CompoundMeshDef")
 	var me.meshData MeshData* @extern("meshData")
 	var me.transform Transform @extern("transform")
 	var me.scale Vec3 @extern("scale")
-	var me.materials SurfaceMaterial* @extern("materials")
+	var me.materials SurfaceMaterial[] @extern("materials")
 	var me.materialCount Int @extern("materialCount")
 }
 
@@ -1056,13 +1056,13 @@ struct CompoundSphereDef @extern("b3CompoundSphereDef")
 
 struct CompoundDef @extern("b3CompoundDef")
 {
-	var me.capsules CompoundCapsuleDef* @extern("capsules")
+	var me.capsules CompoundCapsuleDef[] @extern("capsules")
 	var me.capsuleCount Int @extern("capsuleCount")
-	var me.hulls CompoundHullDef* @extern("hulls")
+	var me.hulls CompoundHullDef[] @extern("hulls")
 	var me.hullCount Int @extern("hullCount")
-	var me.meshes CompoundMeshDef* @extern("meshes")
+	var me.meshes CompoundMeshDef[] @extern("meshes")
 	var me.meshCount Int @extern("meshCount")
-	var me.spheres CompoundSphereDef* @extern("spheres")
+	var me.spheres CompoundSphereDef[] @extern("spheres")
 	var me.sphereCount Int @extern("sphereCount")
 }
 
@@ -1108,7 +1108,7 @@ struct CompoundMesh @extern("b3CompoundMesh")
 	var me.meshData MeshData* @extern("meshData")
 	var me.transform Transform @extern("transform")
 	var me.scale Vec3 @extern("scale")
-	var me.materialIndices UInt16* @extern("materialIndices")
+	var me.materialIndices UInt16[] @extern("materialIndices")
 	var me.materialCount Int @extern("materialCount")
 }
 
@@ -1126,7 +1126,7 @@ struct ChildShape @extern("b3ChildShape")
 	var me.mesh Mesh @extern("mesh")
 	var me.sphere Sphere @extern("sphere")
 	var me.transform Transform @extern("transform")
-	var me.materialIndices UInt16* @extern("materialIndices")
+	var me.materialIndices UInt16[] @extern("materialIndices")
 	var me.materialCount Int @extern("materialCount")
 	var me.type ShapeType @extern("type")
 }
@@ -1228,7 +1228,7 @@ struct LocalManifold @extern("b3LocalManifold")
 {
 	var me.normal Vec3 @extern("normal")
 	var me.triangleNormal Vec3 @extern("triangleNormal")
-	var me.points LocalManifoldPoint* @extern("points")
+	var me.points LocalManifoldPoint[] @extern("points")
 	var me.pointCount Int @extern("pointCount")
 	var me.triangleIndex Int @extern("triangleIndex")
 	var me.feature TriangleFeature @extern("feature")

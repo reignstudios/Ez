@@ -35,7 +35,7 @@ func createCylinder(height Float, radius Float, yOffset Float, sides Int) HullDa
 func createCone(height Float, radius1 Float, radius2 Float, slices Int) HullData* @extern("b3CreateCone")
 func createRock(radius Float) HullData* @extern("b3CreateRock")
 func createComplexHull(radius Float) HullData* @extern("b3CreateComplexHull")
-func createHull(points const Vec3*, pointCount Int, maxVertexCount Int) HullData* @extern("b3CreateHull")
+func createHull(points const Vec3[], pointCount Int, maxVertexCount Int) HullData* @extern("b3CreateHull")
 func cloneHull(hull const HullData*) HullData* @extern("b3CloneHull")
 func cloneAndTransformHull(original const HullData*, transform Transform, scale Vec3) HullData* @extern("b3CloneAndTransformHull")
 func destroyHull(hull HullData*) @extern("b3DestroyHull")
@@ -56,7 +56,7 @@ func createTorusMesh(radialResolution Int, tubularResolution Int, radius Float, 
 func createBoxMesh(center Vec3, extent Vec3, identifyEdges Bool) MeshData* @extern("b3CreateBoxMesh")
 func createHollowBoxMesh(center Vec3, extent Vec3) MeshData* @extern("b3CreateHollowBoxMesh")
 func createPlatformMesh(center Vec3, height Float, topWidth Float, bottomWidth Float) MeshData* @extern("b3CreatePlatformMesh")
-func createMesh(definition const MeshDef*, degenerateTriangleIndices Int*, degenerateCapacity Int) MeshData* @extern("b3CreateMesh")
+func createMesh(definition const MeshDef*, degenerateTriangleIndices Int[], degenerateCapacity Int) MeshData* @extern("b3CreateMesh")
 func destroyMesh(mesh MeshData*) @extern("b3DestroyMesh")
 func getMeshHeight(mesh const MeshData*) Int @extern("b3GetHeight")
 
@@ -81,10 +81,10 @@ func getCompoundCapsule(compound const CompoundData*, index Int) CompoundCapsule
 func getCompoundHull(compound const CompoundData*, index Int) CompoundHull @extern("b3GetCompoundHull")
 func getCompoundMesh(compound const CompoundData*, index Int) CompoundMesh @extern("b3GetCompoundMesh")
 func getCompoundSphere(compound const CompoundData*, index Int) CompoundSphere @extern("b3GetCompoundSphere")
-func getCompoundMaterials(compound const CompoundData*) const SurfaceMaterial* @extern("b3GetCompoundMaterials")
+func getCompoundMaterials(compound const CompoundData*) const SurfaceMaterial[] @extern("b3GetCompoundMaterials")
 func createCompound(definition const CompoundDef*) CompoundData* @extern("b3CreateCompound")
 func destroyCompound(compound CompoundData*) @extern("b3DestroyCompound")
-func validateCompound(bytes const UInt8*, byteCount Int) const CompoundData* @extern("b3ValidateCompound")
+func validateCompound(bytes const UInt8[], byteCount Int) const CompoundData* @extern("b3ValidateCompound")
 
 # ---------------------------------------------------------------------------
 # Geometry mass / bounds
@@ -131,7 +131,7 @@ func shapeCastHeightField(shape const HeightFieldData*, input const ShapeCastInp
 func queryMesh(mesh const Mesh*, bounds AABB, fcn Void*, context Void*) @extern("b3QueryMesh")
 func queryHeightField(heightField const HeightFieldData*, bounds AABB, fcn Void*, context Void*) @extern("b3QueryHeightField")
 
-func shapeDistance(input const DistanceInput*, cache SimplexCache*, simplexes Simplex*, simplexCapacity Int) DistanceOutput @extern("b3ShapeDistance")
+func shapeDistance(input const DistanceInput*, cache SimplexCache*, simplexes Simplex[], simplexCapacity Int) DistanceOutput @extern("b3ShapeDistance")
 func shapeCast(input const ShapeCastPairInput*) CastOutput @extern("b3ShapeCast")
 func getSweepTransform(sweep const Sweep*, time Float) Transform @extern("b3GetSweepTransform")
 func timeOfImpact(input const TOIInput*) TOIOutput @extern("b3TimeOfImpact")
@@ -144,18 +144,18 @@ func collideHullAndSphere(manifold LocalManifold*, capacity Int, hullA const Hul
 func collideCapsules(manifold LocalManifold*, capacity Int, capsuleA const Capsule*, capsuleB const Capsule*, transformBtoA Transform) @extern("b3CollideCapsules")
 func collideHullAndCapsule(manifold LocalManifold*, capacity Int, hullA const HullData*, capsuleB const Capsule*, transformBtoA Transform, cache SimplexCache*) @extern("b3CollideHullAndCapsule")
 func collideHulls(manifold LocalManifold*, capacity Int, hullA const HullData*, hullB const HullData*, transformBtoA Transform, cache Void*) @extern("b3CollideHulls")
-func collideTriangleAndCapsule(manifold LocalManifold*, capacity Int, triangleA const Vec3*, capsuleB const Capsule*, cache SimplexCache*) @extern("b3CollideTriangleAndCapsule")
+func collideTriangleAndCapsule(manifold LocalManifold*, capacity Int, triangleA const Vec3[], capsuleB const Capsule*, cache SimplexCache*) @extern("b3CollideTriangleAndCapsule")
 func collideTriangleAndHull(manifold LocalManifold*, capacity Int, v1 Vec3, v2 Vec3, v3 Vec3, hullB const HullData*, cache Void*, enableSpeculative Bool) @extern("b3CollideTriangleAndHull")
-func collideTriangleAndSphere(manifold LocalManifold*, capacity Int, triangleA const Vec3*, sphereB const Sphere*) @extern("b3CollideTriangleAndSphere")
-func collideMeshAndHull(manifolds Manifold*, capacity Int, mesh const Mesh*, hull const HullData*, transformBtoA Transform, enableSpeculative Bool, handleGhosts Bool) Int @extern("b3CollideMeshAndHull")
-func collideMeshAndSphere(manifolds Manifold*, capacity Int, mesh const Mesh*, sphere const Sphere*, transformBtoA Transform, enableSpeculative Bool, handleGhosts Bool) Int @extern("b3CollideMeshAndSphere")
+func collideTriangleAndSphere(manifold LocalManifold*, capacity Int, triangleA const Vec3[], sphereB const Sphere*) @extern("b3CollideTriangleAndSphere")
+func collideMeshAndHull(manifolds Manifold[], capacity Int, mesh const Mesh*, hull const HullData*, transformBtoA Transform, enableSpeculative Bool, handleGhosts Bool) Int @extern("b3CollideMeshAndHull")
+func collideMeshAndSphere(manifolds Manifold[], capacity Int, mesh const Mesh*, sphere const Sphere*, transformBtoA Transform, enableSpeculative Bool, handleGhosts Bool) Int @extern("b3CollideMeshAndSphere")
 
-func hull2D(pts Point2D*, count Int, hull Point2D*, flags Int) Int @extern("b3Hull2D")
-func simplifyHull2D(hull Point2D*, count Int, target Int) Int @extern("b3SimplifyHull2D")
+func hull2D(pts Point2D[], count Int, hull Point2D[], flags Int) Int @extern("b3Hull2D")
+func simplifyHull2D(hull Point2D[], count Int, target Int) Int @extern("b3SimplifyHull2D")
 
 # ---------------------------------------------------------------------------
 # Character mover
 # ---------------------------------------------------------------------------
 
-func solvePlanes(targetDelta Vec3, planes CollisionPlane*, count Int) PlaneSolverResult @extern("b3SolvePlanes")
-func clipVector(vector Vec3, planes const CollisionPlane*, count Int) Vec3 @extern("b3ClipVector")
+func solvePlanes(targetDelta Vec3, planes CollisionPlane[], count Int) PlaneSolverResult @extern("b3SolvePlanes")
+func clipVector(vector Vec3, planes const CollisionPlane[], count Int) Vec3 @extern("b3ClipVector")

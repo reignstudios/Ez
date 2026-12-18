@@ -135,8 +135,27 @@ A module can declare one program entry point with `init() { ... }`. It takes no 
 - **`T[]`**
 	- Raw array pointer (for C interop / manual buffers).
 	- `T[]` explicitly marks an unsafe array pointer.
-	- The prototype lowers it like `T*` and retains indexing on `T*` for compatibility.
+	- It has the same C representation as `T*`, but the two are distinct kinds: `[]` points to an array, `*` to one instance.
 	- Indexing has no bounds checks.
+
+### Pointer kinds
+
+- **Instance levels are implicit.** Trailing `*` marks are added (address-of) or removed (dereference) automatically in initializers, assignments, arguments, and returns. For `var a Int**`, `var x Int* = a` lowers to `x = *a`.
+- **Array levels are explicit.** Only `value[i]` crosses a `[]` mark. Apart from trailing `*` marks, the marks of the source and target must match, so `Int[]`, `Int[]*`, and `Int*[]` do not convert to `Int*`.
+- **Indexing** requires a `[]` mark (or a flexible member). It first dereferences any trailing `*` marks, then indexes the last `[]`; the result is an element of the type written before that `[]`. Indexing a pointer with only `*` marks is an error.
+
+	| Declaration | Expression | C |
+	|---|---|---|
+	| `d Int[]` | `var p Int* = d[i]` | `p = &d[i]` |
+	| `a Int[]*` | `var z Int* = a[0]` | `z = &(*a)[0]` |
+	| `b Int*[]` | `var w Int* = b[0]` | `w = b[0]` |
+	| `b Int*[]` | `var r Int = b[0]` | `r = *b[0]` |
+
+- **Array of one.** An instance converts implicitly to an array pointer of its type, as in passing a single struct to a `T[]` parameter with a count of one. This includes an element, so `data[i]` converts to a `T[]` that starts at that element.
+- **`Void`.** `Void*` and `Void[]` convert to and from any pointer of either kind. A `Void[]` cannot be indexed; cast it to a typed array first.
+- **C strings.** `Char*`, `Char[]`, and `Text` convert between one another. Indexing characters still requires `Char[]`.
+- **Casts.** `T[]::value` and `T*::value` convert between the kinds explicitly.
+- Compiler-generated code is exempt from these checks.
 
 - **`T?`**
 	- Optional binding (nullable).
