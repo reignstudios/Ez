@@ -24,8 +24,8 @@ func dynamicTreeRebuild(tree DynamicTree*, fullBuild Bool) Int @extern("b3Dynami
 func dynamicTreeGetByteCount(tree const DynamicTree*) Int @extern("b3DynamicTree_GetByteCount")
 func dynamicTreeValidate(tree const DynamicTree*) @extern("b3DynamicTree_Validate")
 func dynamicTreeValidateNoMoved(tree const DynamicTree*) @extern("b3DynamicTree_ValidateNoMoved")
-func dynamicTreeSave(tree const DynamicTree*, fileName Char*) @extern("b3DynamicTree_Save")
-func dynamicTreeLoad(fileName Char*, scale Float) DynamicTree @extern("b3DynamicTree_Load")
+func dynamicTreeSave(tree const DynamicTree*, fileName const Char*) @extern("b3DynamicTree_Save")
+func dynamicTreeLoad(fileName const Char*, scale Float) DynamicTree @extern("b3DynamicTree_Load")
 
 # ---------------------------------------------------------------------------
 # Hulls
@@ -68,8 +68,8 @@ func createHeightField(data const HeightFieldDef*) HeightFieldData* @extern("b3C
 func createGrid(rowCount Int, columnCount Int, scale Vec3, makeHoles Bool) HeightFieldData* @extern("b3CreateGrid")
 func createWave(rowCount Int, columnCount Int, scale Vec3, rowFrequency Float, columnFrequency Float, makeHoles Bool) HeightFieldData* @extern("b3CreateWave")
 func destroyHeightField(heightField HeightFieldData*) @extern("b3DestroyHeightField")
-func dumpHeightData(data const HeightFieldDef*, fileName Char*) @extern("b3DumpHeightData")
-func loadHeightField(fileName Char*) HeightFieldData* @extern("b3LoadHeightField")
+func dumpHeightData(data const HeightFieldDef*, fileName const Char*) @extern("b3DumpHeightData")
+func loadHeightField(fileName const Char*) HeightFieldData* @extern("b3LoadHeightField")
 
 # ---------------------------------------------------------------------------
 # Compounds

@@ -803,53 +803,53 @@ struct GPUTextureCreateInfo @extern("SDL_GPUTextureCreateInfo")
 	var me.props PropertiesID          @extern("props")
 }
 
-func createGPUDevice(format GPUShaderFormat, debug_mode Bool, name C.Char*) GPUDevice* @extern("SDL_CreateGPUDevice")
+func createGPUDevice(format GPUShaderFormat, debug_mode Bool, name const C.Char*) GPUDevice* @extern("SDL_CreateGPUDevice")
 func destroyGPUDevice(device GPUDevice*) @extern("SDL_DestroyGPUDevice")
 
 func claimWindowForGPUDevice(device GPUDevice*, window Window*) Bool @extern("SDL_ClaimWindowForGPUDevice")
 func releaseWindowFromGPUDevice(device GPUDevice*, window Window*) @extern("SDL_ReleaseWindowFromGPUDevice")
 func getGPUSwapchainTextureFormat(device GPUDevice*, window Window*) GPUTextureFormat @extern("SDL_GetGPUSwapchainTextureFormat")
 
-func createGPUBuffer(device GPUDevice*, createinfo GPUBufferCreateInfo*) GPUBuffer* @extern("SDL_CreateGPUBuffer")
+func createGPUBuffer(device GPUDevice*, createinfo const GPUBufferCreateInfo*) GPUBuffer* @extern("SDL_CreateGPUBuffer")
 func releaseGPUBuffer(device GPUDevice*, buffer GPUBuffer*) @extern("SDL_ReleaseGPUBuffer")
 
-func createGPUTexture(device GPUDevice*, createinfo GPUTextureCreateInfo*) GPUTexture* @extern("SDL_CreateGPUTexture")
+func createGPUTexture(device GPUDevice*, createinfo const GPUTextureCreateInfo*) GPUTexture* @extern("SDL_CreateGPUTexture")
 func releaseGPUTexture(device GPUDevice*, texture GPUTexture*) @extern("SDL_ReleaseGPUTexture")
 
-func createGPUTransferBuffer(device GPUDevice*, createinfo GPUTransferBufferCreateInfo*) GPUTransferBuffer* @extern("SDL_CreateGPUTransferBuffer")
+func createGPUTransferBuffer(device GPUDevice*, createinfo const GPUTransferBufferCreateInfo*) GPUTransferBuffer* @extern("SDL_CreateGPUTransferBuffer")
 func releaseGPUTransferBuffer(device GPUDevice*, transfer_buffer GPUTransferBuffer*) @extern("SDL_ReleaseGPUTransferBuffer")
 func mapGPUTransferBuffer(device GPUDevice*, transfer_buffer GPUTransferBuffer*, cycle Bool) C.Void[] @extern("SDL_MapGPUTransferBuffer")
 func unmapGPUTransferBuffer(device GPUDevice*, transfer_buffer GPUTransferBuffer*) @extern("SDL_UnmapGPUTransferBuffer")
 
-func createGPUShader(device GPUDevice*, createinfo GPUShaderCreateInfo*) GPUShader* @extern("SDL_CreateGPUShader")
+func createGPUShader(device GPUDevice*, createinfo const GPUShaderCreateInfo*) GPUShader* @extern("SDL_CreateGPUShader")
 func releaseGPUShader(device GPUDevice*, shader GPUShader*) @extern("SDL_ReleaseGPUShader")
 func getGPUShaderFormats(device GPUDevice*) GPUShaderFormat @extern("SDL_GetGPUShaderFormats")
 
-func createGPUGraphicsPipeline(device GPUDevice*, createinfo GPUGraphicsPipelineCreateInfo*) GPUGraphicsPipeline* @extern("SDL_CreateGPUGraphicsPipeline")
+func createGPUGraphicsPipeline(device GPUDevice*, createinfo const GPUGraphicsPipelineCreateInfo*) GPUGraphicsPipeline* @extern("SDL_CreateGPUGraphicsPipeline")
 func releaseGPUGraphicsPipeline(device GPUDevice*, graphics_pipeline GPUGraphicsPipeline*) @extern("SDL_ReleaseGPUGraphicsPipeline")
 
 func bindGPUGraphicsPipeline(render_pass GPURenderPass*, graphics_pipeline GPUGraphicsPipeline*) @extern("SDL_BindGPUGraphicsPipeline")
-func bindGPUVertexBuffers(render_pass GPURenderPass*, first_slot UInt32, bindings GPUBufferBinding[], num_bindings UInt32) @extern("SDL_BindGPUVertexBuffers")
-func bindGPUIndexBuffer(render_pass GPURenderPass*, binding GPUBufferBinding*, index_element_size GPUIndexElementSize) @extern("SDL_BindGPUIndexBuffer")
+func bindGPUVertexBuffers(render_pass GPURenderPass*, first_slot UInt32, bindings const GPUBufferBinding[], num_bindings UInt32) @extern("SDL_BindGPUVertexBuffers")
+func bindGPUIndexBuffer(render_pass GPURenderPass*, binding const GPUBufferBinding*, index_element_size GPUIndexElementSize) @extern("SDL_BindGPUIndexBuffer")
 func drawGPUPrimitives(render_pass GPURenderPass*, num_vertices UInt32, num_instances UInt32, first_vertex UInt32, first_instance UInt32) @extern("SDL_DrawGPUPrimitives")
 func drawGPUIndexedPrimitives(render_pass GPURenderPass*, num_indices UInt32, num_instances UInt32, first_index UInt32, vertex_offset Int32, first_instance UInt32) @extern("SDL_DrawGPUIndexedPrimitives")
 
 func acquireGPUCommandBuffer(device GPUDevice*) GPUCommandBuffer* @extern("SDL_AcquireGPUCommandBuffer")
 
 func beginGPUCopyPass(command_buffer GPUCommandBuffer*) GPUCopyPass* @extern("SDL_BeginGPUCopyPass")
-func uploadToGPUBuffer(copy_pass GPUCopyPass*, source GPUTransferBufferLocation*, destination GPUBufferRegion*, cycle Bool) @extern("SDL_UploadToGPUBuffer")
+func uploadToGPUBuffer(copy_pass GPUCopyPass*, source const GPUTransferBufferLocation*, destination const GPUBufferRegion*, cycle Bool) @extern("SDL_UploadToGPUBuffer")
 
 func endGPUCopyPass(copy_pass GPUCopyPass*) @extern("SDL_EndGPUCopyPass")
 
 func waitAndAcquireGPUSwapchainTexture(command_buffer GPUCommandBuffer*, window Window*, swapchain_texture GPUTexture**, swapchain_texture_width UInt32*, swapchain_texture_height UInt32*) Bool @extern("SDL_WaitAndAcquireGPUSwapchainTexture")
 
-func beginGPURenderPass(command_buffer GPUCommandBuffer*, color_target_infos GPUColorTargetInfo[], num_color_targets UInt32, depth_stencil_target_info GPUDepthStencilTargetInfo*) GPURenderPass* @extern("SDL_BeginGPURenderPass")
+func beginGPURenderPass(command_buffer GPUCommandBuffer*, color_target_infos const GPUColorTargetInfo[], num_color_targets UInt32, depth_stencil_target_info const GPUDepthStencilTargetInfo*) GPURenderPass* @extern("SDL_BeginGPURenderPass")
 func endGPURenderPass(render_pass GPURenderPass*) @extern("SDL_EndGPURenderPass")
 func submitGPUCommandBuffer(command_buffer GPUCommandBuffer*) Bool @extern("SDL_SubmitGPUCommandBuffer")
 func cancelGPUCommandBuffer(command_buffer GPUCommandBuffer*) Bool @extern("SDL_CancelGPUCommandBuffer")
 
-func pushGPUVertexUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data C.Void*, length UInt32) @extern("SDL_PushGPUVertexUniformData")
-func pushGPUFragmentUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data C.Void*, length UInt32) @extern("SDL_PushGPUFragmentUniformData")
+func pushGPUVertexUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data const C.Void*, length UInt32) @extern("SDL_PushGPUVertexUniformData")
+func pushGPUFragmentUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data const C.Void*, length UInt32) @extern("SDL_PushGPUFragmentUniformData")
 func bindGPUVertexStorageBuffers(pass GPURenderPass*, firstSlot UInt32, buffers GPUBuffer*[], count UInt32) @extern("SDL_BindGPUVertexStorageBuffers")
 func randf() C.Float @extern("SDL_randf")
 
@@ -880,11 +880,11 @@ struct GPUStorageBufferReadWriteBinding @extern("SDL_GPUStorageBufferReadWriteBi
 	var me.cycle Bool        @extern("cycle")
 }
 
-func createGPUComputePipeline(device GPUDevice*, info GPUComputePipelineCreateInfo*) GPUComputePipeline* @extern("SDL_CreateGPUComputePipeline")
+func createGPUComputePipeline(device GPUDevice*, info const GPUComputePipelineCreateInfo*) GPUComputePipeline* @extern("SDL_CreateGPUComputePipeline")
 func releaseGPUComputePipeline(device GPUDevice*, pipeline GPUComputePipeline*) @extern("SDL_ReleaseGPUComputePipeline")
-func beginGPUComputePass(command GPUCommandBuffer*, textures C.Void[], textureCount UInt32, buffers GPUStorageBufferReadWriteBinding[], bufferCount UInt32) GPUComputePass* @extern("SDL_BeginGPUComputePass")
+func beginGPUComputePass(command GPUCommandBuffer*, textures const C.Void[], textureCount UInt32, buffers const GPUStorageBufferReadWriteBinding[], bufferCount UInt32) GPUComputePass* @extern("SDL_BeginGPUComputePass")
 func bindGPUComputePipeline(pass GPUComputePass*, pipeline GPUComputePipeline*) @extern("SDL_BindGPUComputePipeline")
-func pushGPUComputeUniformData(command GPUCommandBuffer*, slot UInt32, data C.Void*, size UInt32) @extern("SDL_PushGPUComputeUniformData")
+func pushGPUComputeUniformData(command GPUCommandBuffer*, slot UInt32, data const C.Void*, size UInt32) @extern("SDL_PushGPUComputeUniformData")
 func dispatchGPUCompute(pass GPUComputePass*, x UInt32, y UInt32, z UInt32) @extern("SDL_DispatchGPUCompute")
 func endGPUComputePass(pass GPUComputePass*) @extern("SDL_EndGPUComputePass")
 
@@ -921,8 +921,8 @@ struct GPUTextureSamplerBinding @extern("SDL_GPUTextureSamplerBinding")
 	var me.sampler GPUSampler* @extern("sampler")
 }
 
-func createGPUSampler(device GPUDevice*, info GPUSamplerCreateInfo*) GPUSampler* @extern("SDL_CreateGPUSampler")
+func createGPUSampler(device GPUDevice*, info const GPUSamplerCreateInfo*) GPUSampler* @extern("SDL_CreateGPUSampler")
 func releaseGPUSampler(device GPUDevice*, sampler GPUSampler*) @extern("SDL_ReleaseGPUSampler")
-func uploadToGPUTexture(pass GPUCopyPass*, source GPUTextureTransferInfo*, target GPUTextureRegion*, cycle Bool) @extern("SDL_UploadToGPUTexture")
+func uploadToGPUTexture(pass GPUCopyPass*, source const GPUTextureTransferInfo*, target const GPUTextureRegion*, cycle Bool) @extern("SDL_UploadToGPUTexture")
 func generateMipmapsForGPUTexture(command GPUCommandBuffer*, texture GPUTexture*) @extern("SDL_GenerateMipmapsForGPUTexture")
-func bindGPUFragmentSamplers(pass GPURenderPass*, slot UInt32, bindings GPUTextureSamplerBinding*, count UInt32) @extern("SDL_BindGPUFragmentSamplers")
+func bindGPUFragmentSamplers(pass GPURenderPass*, slot UInt32, bindings const GPUTextureSamplerBinding[], count UInt32) @extern("SDL_BindGPUFragmentSamplers")

@@ -569,7 +569,7 @@ struct ContactData @extern("b3ContactData")
 	var me.contactId ContactId @extern("contactId")
 	var me.shapeIdA ShapeId @extern("shapeIdA")
 	var me.shapeIdB ShapeId @extern("shapeIdB")
-	var me.manifolds Void* @extern("manifolds")
+	var me.manifolds Manifold[] @extern("manifolds")
 	var me.manifoldCount Int @extern("manifoldCount")
 }
 
