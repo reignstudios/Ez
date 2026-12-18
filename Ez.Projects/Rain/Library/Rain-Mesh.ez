@@ -185,18 +185,19 @@ struct MeshPreset3D
 	init(kind Kind)
 	{
 		me.kind = kind
-		
-		if kind == Kind.tri {
-			me.vertexCount = 3
-			me.indexCount = 6 # NOTE: Double-sided geometry.
-		}
-		else kind == Kind.quad {
-			me.vertexCount = 4
-			me.indexCount = 12 # NOTE: Double-sided geometry.
-		}
-		else kind == Kind.cube {
-			me.vertexCount = 8
-			me.indexCount = 36
+		match kind {
+			Kind.tri {
+				me.vertexCount = 3
+				me.indexCount = 6 # NOTE: Double-sided geometry.
+			}
+			Kind.quad {
+				me.vertexCount = 4
+				me.indexCount = 12 # NOTE: Double-sided geometry.
+			}
+			Kind.cube {
+				me.vertexCount = 8
+				me.indexCount = 36
+			}
 		}
 		
 		me.vertexBufferSize = me.vertexCount * GPU.sizeof(MeshVertex3D)
@@ -211,9 +212,11 @@ struct MeshPreset3D
 		var transferData = UIntPtr::SDL.mapGPUTransferBuffer(device, transferBuffer, false)
 		var transferVerts = MeshVertex3D[]::transferData
 		var transferIndices = UInt16[]::(transferData + me.vertexBufferSize)
-		if me.kind == Kind.tri { writeTriToBuffer(transferVerts, transferIndices) }
-		else me.kind == Kind.quad { writeQuadToBuffer(transferVerts, transferIndices) }
-		else me.kind == Kind.cube { writeCubeToBuffer(transferVerts, transferIndices) }
+		match me.kind {
+			Kind.tri { writeTriToBuffer(transferVerts, transferIndices) }
+			Kind.quad { writeQuadToBuffer(transferVerts, transferIndices) }
+			Kind.cube { writeCubeToBuffer(transferVerts, transferIndices) }
+		}
 		SDL.unmapGPUTransferBuffer(device, transferBuffer)
 	}
 	

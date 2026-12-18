@@ -461,9 +461,9 @@ public class Compiler
 	{
 		stage = Stage.Parse;
 
-		Console.WriteLine("╟─────────┐");
-		Console.WriteLine("║ PARSING │");
-		Console.WriteLine("║ ┌───────┘");
+		Console.WriteLine("╟───────────┐");
+		Console.WriteLine("║ .PARSING: │");
+		Console.WriteLine("║ ┌─────────┘");
 
 		foreach (var package in packages)
 		{
@@ -784,9 +784,9 @@ public class Compiler
 			return;
 		}
 
-		Console.WriteLine( "╟──────────╖");
-		Console.WriteLine($"║ BUILDING ╠─ {language}");
-		Console.WriteLine( "║ ╔════════╝");
+		Console.WriteLine( "╟────────────╖");
+		Console.WriteLine($"║ .BUILDING: ╠─> {language}");
+		Console.WriteLine( "║ ╔══════════╝");
 
 		// Create build plans.
 		var buildPlans = selectBuildModules(mainModule);
@@ -871,7 +871,7 @@ public class Compiler
 				}
 			}
 			
-			reportBuildTime("╟─", timer);
+			reportBuildTime("╟── #", timer);
 
 			try
 			{
@@ -886,7 +886,7 @@ public class Compiler
 
 				linkModules(language, cachePath, buildModules, cstd, mode, compiler, buildPlan);
 				
-				reportBuildTime("╙─", timer);
+				reportBuildTime("╙── #", timer);
 			}
 			finally
 			{
@@ -897,7 +897,7 @@ public class Compiler
 
 	private static void reportBuildTime(string step, Stopwatch timer)
 	{
-		Console.WriteLine(FormattableString.Invariant($"║ {step}[ {timer.Elapsed.TotalSeconds:F3}s ]"));
+		Console.WriteLine(FormattableString.Invariant($"║ {step} {timer.Elapsed.TotalSeconds:F3}s"));
 	}
 
 	private struct PackageBuildModules

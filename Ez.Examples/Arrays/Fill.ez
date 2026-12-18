@@ -3,17 +3,17 @@ init()
 	def count = 32
 	var size = count * Int.memSize
 	var data Int[] = C.Lib.malloc(size)
-
+	
 	# Write
 	for i = Int.countTo(count) {
 		data[i] = i * 2
 	}
-
+	
 	# Print
 	for i = Int.countTo(count) {
 		IO.write("Index %i - ", i)
 		IO.write("Data %i\n", data[i])
 	}
-
-	C.Lib.free(data) # FIXME: Remove the `C.toVoidPtr()` function!
+	
+	C.Lib.free(data)
 }
