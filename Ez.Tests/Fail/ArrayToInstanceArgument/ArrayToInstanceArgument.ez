@@ -1,0 +1,7 @@
+func read(value Int*) Int { return value }
+
+init()
+{
+	var data Int[] = C.Lib.malloc(C.sizeof(Int))
+	var result = read(data)
+}

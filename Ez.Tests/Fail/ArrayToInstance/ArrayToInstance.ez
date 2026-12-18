@@ -1,0 +1,5 @@
+init()
+{
+	var b Int*[] = C.Lib.malloc(C.sizeof(UIntPtr))
+	var y Int* = b
+}

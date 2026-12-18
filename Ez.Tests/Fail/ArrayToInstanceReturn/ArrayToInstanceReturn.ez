@@ -1,0 +1,7 @@
+func head(items Int[]) Int* { return items }
+
+init()
+{
+	var data Int[] = C.Lib.malloc(C.sizeof(Int))
+	var p = head(data)
+}

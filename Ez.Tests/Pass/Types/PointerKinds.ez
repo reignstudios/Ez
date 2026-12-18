@@ -1,0 +1,68 @@
+func first(items Int[]) Int { return items[0] }
+
+func second(items Int[]) Int* { return items[1] }
+
+init()
+{
+	var data Int[] = C.Lib.malloc(2 * C.sizeof(Int))
+	data[0] = 5
+	data[1] = 6
+	
+	# Indexing an array yields an element; an instance pointer takes its address.
+	var p Int* = data[1]
+	var viaP Int = p
+	if viaP != 6 { C.Lib.exit(1) }
+	
+	# `Int**`: instance levels are crossed implicitly.
+	var pp Int** = p
+	var x Int* = pp
+	var viaX Int = x
+	if viaX != 6 { C.Lib.exit(3) }
+	
+	# `Int[]*`: an instance pointer to an array pointer. Indexing reaches through it.
+	var a Int[]* = data
+	var z Int* = a[0]
+	var viaZ Int = z
+	if viaZ != 5 { C.Lib.exit(4) }
+	a[1] = 8
+	if data[1] != 8 { C.Lib.exit(5) }
+	
+	# `Int*[]`: an array of instance pointers.
+	var b Int*[] = C.Lib.malloc(C.sizeof(UIntPtr))
+	b[0] = data[0]
+	var w Int* = b[0]
+	var viaW Int = w
+	if viaW != 5 { C.Lib.exit(6) }
+	var direct Int = b[0]
+	if direct != 5 { C.Lib.exit(7) }
+	
+	# An instance can be used as an array of one.
+	var one Int = 9
+	if first(one) != 9 { C.Lib.exit(8) }
+	if first(p) != 8 { C.Lib.exit(9) }
+	var tail Int[] = data[1]
+	if tail[0] != 8 { C.Lib.exit(10) }
+	
+	# A returned element converts to an instance pointer.
+	var s Int* = second(data)
+	var viaS Int = s
+	if viaS != 8 { C.Lib.exit(11) }
+	
+	# C strings convert between `Char*`, `Char[]` and text literals.
+	var chars C.Char[] = "AB"
+	if chars[1] != 'B' { C.Lib.exit(12) }
+	var text C.Char* = chars
+	var again C.Char[] = text
+	if again[0] != 'A' { C.Lib.exit(13) }
+	
+	# `Void*` converts to and from either kind; casts convert explicitly.
+	var raw C.Void* = data
+	var back Int[] = raw
+	if back[0] != 5 { C.Lib.exit(14) }
+	var forced = Int*::data
+	var viaForced Int = forced
+	if viaForced != 5 { C.Lib.exit(15) }
+	
+	C.Lib.free(b)
+	C.Lib.free(data)
+}
