@@ -215,7 +215,7 @@ public class AllAction : KeyAction
 				entityTypeForScope,
 				Token.RefKeyword, null,
 				paramAspectToken,
-				new TypeName(paramTypeName!.token, null, param.isEntity() ? [Token.ArrayPointer] : null), null,
+				new TypeName(paramTypeName!.token, null, [Token.ArrayPointer]), null,
 				new Assignment(
 					Token.EqualOperator,
 					new DotOperator(
@@ -405,11 +405,10 @@ public class AllAction : KeyAction
 		allStructCode.addNode(countVarDef);
 		allStructCode.addNode(entityCountVarDef);
 
-		// Ez: `var me.paramAspects AspectType[]`
+		// Ez: `var me.paramAspects AspectType[]*` (points at the entity type's backing array, which moves when it grows)
 		foreach (var param in this.parameters)
 		{
 			var paramTypeName = param.getTypeName()!;
-			var paramPtrMarks = param.isEntity() ? entitiesPtrMarks : arrayPtrMark;
 			
 			var paramVarNameSource = new Source(param.getItemsName());
 			var paramVarNameToken = new Token(paramVarNameSource) {
@@ -424,7 +423,7 @@ public class AllAction : KeyAction
 				Token.VarKeyword,
 				Token.MeKeyword,
 				paramVarNameToken,
-				new TypeName(paramTypeName.token, null, paramPtrMarks),
+				new TypeName(paramTypeName.token, null, entitiesPtrMarks),
 				null, null
 			);
 			paramVarDef.isCompilerGenerated = true;

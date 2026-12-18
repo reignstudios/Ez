@@ -834,7 +834,7 @@ internal sealed class Lowering
 		}
 		else
 		{
-			if (typeDefine.isPointerWhenMember()) ++pointerCount;
+			if (typeDefine.isPointerWhenMember() && !typeName.isAspectArray()) ++pointerCount;
 			// `const` is enforced by the front end. C only needs it on what a pointer refers to.
 			if (typeName.isConst() && pointerCount != 0)
 			{

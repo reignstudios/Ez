@@ -1393,7 +1393,7 @@ public class TypeDefine : KeyDefine
 		var sizeTypeNameToken = Compiler.ezType_Int!.nameToken;
 
 		// Inject `global` ECS backing arrays (`entityArray` and `entityCount`).
-		Token[] ptrMarks = [Token.MultiplyOperator];
+		Token[] ptrMarks = [Token.ArrayPointer];
 		var entityArrayVar = codeDef.injectVarDefine(entityArray_NameToken, this.nameToken, ptrMarks, this.ownModule, this, true);
 		var entityCountVar = codeDef.injectVarDefine(entityCount_NameToken, sizeTypeNameToken, null, this.ownModule, this, true);
 		codeDef.injectVarDefine(entityCapacity_NameToken, sizeTypeNameToken, null, this.ownModule, this, true);
@@ -1428,7 +1428,7 @@ public class TypeDefine : KeyDefine
 			var fieldItemsName = field.getItemsName();
 			var fieldTypeDef = field.getTypeDefine()!;
 
-			var array = code.injectVarDefine(Token.Name(fieldItemsName), fieldTypeDef.nameToken, null, this.ownModule, this, true);
+			var array = code.injectVarDefine(Token.Name(fieldItemsName), fieldTypeDef.nameToken, [Token.ArrayPointer], this.ownModule, this, true);
 			array.resolveStructure(this.ownModule, code, null);
 		}
 	}

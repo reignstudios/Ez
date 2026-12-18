@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 
 public class Bracket : Node
 {
@@ -52,9 +52,6 @@ public class Bracket : Node
 		}
 	}
 
-	// Compiler-generated indexing keeps the plain C rule: it indexes the outermost pointer.
-	private bool isGenerated() { return this.openToken.line < 0; }
-
 	private bool isFlexibleReceiver()
 	{
 		return this.node.findTail<Name>()?.define is VarDefine { flexibleArrayToken: not null } && this.node is Name or DotOperator;
@@ -62,7 +59,7 @@ public class Bracket : Node
 
 	internal void validateIndexReceiver(TypeName? type)
 	{
-		if (this.openToken.kind != Token.Kind.OpenBracket || this.isGenerated() || type?.getTypeDefine() is GenericDefine) return;
+		if (this.openToken.kind != Token.Kind.OpenBracket || type?.getTypeDefine() is GenericDefine) return;
 		if (this.node.isTypeName())
 			throw new Compiler.Error($"Indexing requires a pointer or array: {this.openToken.toError()}");
 
@@ -83,7 +80,7 @@ public class Bracket : Node
 	// The instance (`*`) levels to dereference before indexing, such as the `*` of `Int[]*`.
 	internal int getIndexDerefCount(TypeName? type)
 	{
-		if (this.isGenerated() || this.isFlexibleReceiver()) return 0;
+		if (this.isFlexibleReceiver()) return 0;
 		var marks = type?.pointerTokens;
 		if (marks == null) return 0;
 		var arrayIndex = TypeName.findLastArrayMark(marks, marks.Length);
@@ -99,12 +96,8 @@ public class Bracket : Node
 	{
 		if (type?.pointerTokens is not { Length: > 0 } pointers) return type;
 		if (this.isFlexibleReceiver()) return type;
-		var count = pointers.Length - 1;
-		if (!this.isGenerated())
-		{
-			count = TypeName.findLastArrayMark(pointers, pointers.Length);
-			if (count < 0) return type;
-		}
+		var count = TypeName.findLastArrayMark(pointers, pointers.Length);
+		if (count < 0) return type;
 		return new TypeName(type.token, type.genericArgs, count == 0 ? null : pointers[..count],
 			type.markToken, type.qualifierTokens)
 		{

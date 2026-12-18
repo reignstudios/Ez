@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 
 internal sealed class GenericValueParameter(Token name, TypeName declaredType) : Name(name)
 {
@@ -372,9 +372,18 @@ public class TypeName : Name
 
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
-		var defaultCount = (this.typeDefine != null && this.typeDefine.isPointer(context)) ? 1 : 0;
+		var defaultCount = (this.typeDefine != null && this.typeDefine.isPointer(context) && !this.isAspectArray()) ? 1 : 0;
 		var typeMarksCount = this.pointerTokens?.Length ?? 0;
 		return depth + defaultCount + typeMarksCount;
+	}
+
+	// `Aspect[]` is the inline storage of an entity type's aspects: its elements are the aspects themselves, not references.
+	internal bool isAspectArray()
+	{
+		if (this.pointerTokens == null || this.pointerTokens[0].kind != Token.Kind.ArrayPtr || this.markToken != null) return false;
+		var define = this.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		return define != null && define.isAspect();
 	}
 
 	// The position of the last `[]` mark, or -1. Every mark after it is an instance (`*`) mark.
@@ -485,7 +494,6 @@ public class TypeName : Name
 
 	internal static void validatePointerKinds(TypeName? target, Node source, Token token)
 	{
-		if (token.line < 0) return;
 		var error = findPointerKindError(target, source);
 		if (error != null) throw new Compiler.Error($"{error}: {token.toError()}");
 	}

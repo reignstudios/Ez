@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 
 using System.IO;
 using System.Reflection;
@@ -61,7 +61,7 @@ public partial class Builder_C
 
 		if (context != DefineContext.Generic)
 		{
-			if (typeDefine.isPointer(context))
+			if (typeDefine.isPointer(context) && !resolvedTypeName.isAspectArray())
 			{
 				writeConstPointer(writer, typeName);
 			}

@@ -478,14 +478,11 @@ public class FuncDefine : KeyDefine
 					return false;
 				}
 
-				if (call.openToken.line >= 0)
+				var kindError = TypeName.findPointerKindError(paramTypeName, arg);
+				if (kindError != null)
 				{
-					var kindError = TypeName.findPointerKindError(paramTypeName, arg);
-					if (kindError != null)
-					{
-						call.pointerKindError = kindError;
-						return false;
-					}
+					call.pointerKindError = kindError;
+					return false;
 				}
 
 				// Special exception: numeric types can match one another.
