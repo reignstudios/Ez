@@ -115,6 +115,7 @@ public abstract class DataDefine : NamedDefine
 			DecimalLiteral.validateConversion(this.assignment.node, this.typeName, this.nameToken);
 
 			if (this.typeName != null) validateNilAssignment(this.typeName, this.assignment.node, this.nameToken);
+			if (this.typeName != null) TypeName.validatePointerKinds(this.typeName, this.assignment.node, this.nameToken);
 
 			// Lookup type name and define from assignment if it's not explicitly provided.
 			if (this.typeName == null)

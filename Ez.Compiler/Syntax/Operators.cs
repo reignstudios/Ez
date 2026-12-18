@@ -425,6 +425,7 @@ public class BinaryOperator : Operator
 				{
 					DataDefine.validateNilAssignment(assignmentType, this.nodeB, this.token);
 					DecimalLiteral.validateConversion(this.nodeB, assignmentType, this.token);
+					TypeName.validatePointerKinds(assignmentType, this.nodeB, this.token);
 				}
 				if (this.token.line >= 0 &&
 					TakeAction.unwrapParentheses(this.nodeB) is not Literal { token.kind: Token.Kind.NoneLiteral } &&

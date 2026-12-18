@@ -350,6 +350,7 @@ public abstract class KeyDefine : NamedDefine
 			if (funcDefine.hasMatchingParameters(call)) return funcDefine;
 		}
 
+		if (call.pointerKindError != null) throw new Compiler.Error($"{call.pointerKindError}: {call.openToken.toError()}");
 		throw new Compiler.Error($"Failed to find FuncDefine of Call {call.openToken.toError()}");
 	}
 }

@@ -1,6 +1,6 @@
 use IteratorSource
 
-iter letters() C.Char*
+iter letters() C.Char[]
 {
 	yield "A"
 	yield "B"

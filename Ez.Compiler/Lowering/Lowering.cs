@@ -1878,6 +1878,12 @@ internal sealed class Lowering
 		{
 			if (bracket.arguments == null || bracket.arguments.Length != 1) throw unsupported("index arguments");
 			var pointer = this.lowerValue(bracket.node);
+			var derefCount = bracket.getIndexDerefCount(this.typeOf(bracket.node));
+			for (int i = 0; i < derefCount; ++i)
+			{
+				if (pointer.type.kind != IrTypeKind.Pointer) throw unsupported("index receiver");
+				pointer = IrValue.read(IrPlace.ofTarget(pointer));
+			}
 			if (pointer.type.kind != IrTypeKind.Pointer) throw unsupported("index receiver");
 			if (containsCall(bracket.arguments[0]) && !this.isStable(pointer)) pointer = this.spill(pointer);
 			var index = this.lowerValue(bracket.arguments[0]);

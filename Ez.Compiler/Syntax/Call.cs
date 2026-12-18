@@ -21,6 +21,9 @@ public class Call : Bracket
 	// The parameter of the last overload rejected only because its borrowed argument is a temporary.
 	internal ParamDefine? temporaryArgumentParameter;
 
+	// The reason the last overload was rejected for mixing array (`[]`) and instance (`*`) pointers.
+	internal string? pointerKindError;
+
 	// True when the call returns a fresh owner: a constructor of an owning type, or an `out` return.
 	internal bool producesOwner()
 	{

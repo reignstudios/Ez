@@ -77,8 +77,11 @@ init()
 	if Int::-wide != -6 { C.Lib.exit(26) }
 
 	# A `*` after a type name is always a pointer mark.
-	var address = Int*::C.Lib.malloc(C.sizeof(Int))
+	var address = Int[]::C.Lib.malloc(C.sizeof(Int))
 	address[0] = 7
-	if (Int*::address)[0] != 7 { C.Lib.exit(27) }
+	if (Int[]::address)[0] != 7 { C.Lib.exit(27) }
+	var first = Int*::address
+	var value Int = first
+	if value != 7 { C.Lib.exit(28) }
 	C.Lib.free(address)
 }

@@ -377,6 +377,90 @@ public class TypeName : Name
 		return depth + defaultCount + typeMarksCount;
 	}
 
+	// The position of the last `[]` mark, or -1. Every mark after it is an instance (`*`) mark.
+	internal static int findLastArrayMark(Token[]? marks, int count)
+	{
+		if (marks == null) return -1;
+		var index = count - 1;
+		while (index >= 0 && marks[index].kind != Token.Kind.ArrayPtr) --index;
+		return index;
+	}
+
+	// Instance (`*`) levels at the end are added or removed implicitly, so two mark lists agree when the rest is identical.
+	private static bool pointerMarksAgree(Token[]? source, int sourceCount, Token[]? target, int targetCount)
+	{
+		var sourceCore = findLastArrayMark(source, sourceCount) + 1;
+		var targetCore = findLastArrayMark(target, targetCount) + 1;
+		if (sourceCore != targetCore) return false;
+		for (int i = 0; i < sourceCore; ++i)
+		{
+			if (source![i].kind != target![i].kind) return false;
+		}
+		return true;
+	}
+
+	private static bool isTextPointer(TypeDefine define, int count)
+	{
+		if (define == Compiler.ezType_Text?.getTypeDefine()) return count == 0;
+		return define == Compiler.cType_Char && count == 1;
+	}
+
+	private static string describeMarks(TypeName type, bool flexible)
+	{
+		var text = type.token.toText();
+		if (type.pointerTokens != null)
+		{
+			foreach (var mark in type.pointerTokens)
+			{
+				if (mark.kind == Token.Kind.ArrayPtr) text += Lexer.ArrayPointer;
+				else text += "*";
+			}
+		}
+		if (flexible) text += Lexer.ArrayPointer;
+		return text;
+	}
+
+	// Checks the pointer marks of a conversion from `source` to `target`. Returns the error text, or null when allowed.
+	// An array pointer (`[]`) only becomes an instance by indexing; an instance may be used as an array of one.
+	internal static string? findPointerKindError(TypeName? target, Node source)
+	{
+		if (target == null) return null;
+		source = TakeAction.unwrapParentheses(source);
+		var sourceType = source.getTypeName();
+		if (sourceType == null) return null;
+
+		var targetDefine = target.getTypeDefine()?.getTypeDefine();
+		var sourceDefine = sourceType.getTypeDefine()?.getTypeDefine();
+		if (targetDefine == null || sourceDefine == null || targetDefine is GenericDefine || sourceDefine is GenericDefine) return null;
+		if (targetDefine == Compiler.cType_Void || sourceDefine == Compiler.cType_Void) return null;
+		if (AsAttribute.allows(sourceType, target)) return null;
+
+		var sourceMarks = sourceType.pointerTokens;
+		var flexible = source.findTail<Name>()?.define is VarDefine { flexibleArrayToken: not null } && source is Name or DotOperator;
+		if (flexible)
+		{
+			if (sourceMarks == null) sourceMarks = [Token.ArrayPointer];
+			else sourceMarks = [.. sourceMarks, Token.ArrayPointer];
+		}
+		var sourceCount = sourceMarks == null ? 0 : sourceMarks.Length;
+		var targetMarks = target.pointerTokens;
+		var targetCount = targetMarks == null ? 0 : targetMarks.Length;
+
+		if (isTextPointer(targetDefine, targetCount) && isTextPointer(sourceDefine, sourceCount)) return null;
+		if (pointerMarksAgree(sourceMarks, sourceCount, targetMarks, targetCount)) return null;
+		var targetArray = findLastArrayMark(targetMarks, targetCount);
+		if (targetArray >= 0 && pointerMarksAgree(sourceMarks, sourceCount, targetMarks, targetArray)) return null;
+
+		return $"Cannot convert `{describeMarks(sourceType, flexible)}` to `{describeMarks(target, false)}`; an array pointer (`[]`) only becomes an instance by indexing, or cast with `Type::value`";
+	}
+
+	internal static void validatePointerKinds(TypeName? target, Node source, Token token)
+	{
+		if (token.line < 0) return;
+		var error = findPointerKindError(target, source);
+		if (error != null) throw new Compiler.Error($"{error}: {token.toError()}");
+	}
+
 	public bool isOptional()
 	{
 		return this.hasQuestionMark();

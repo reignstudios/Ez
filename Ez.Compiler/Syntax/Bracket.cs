@@ -48,30 +48,64 @@ public class Bracket : Node
 		if (this.openToken.kind == Token.Kind.OpenBracket)
 		{
 			this.validateIndexReceiver(this.node.getTypeName());
-			this.elementType = getElementType(this.node.getTypeName());
+			this.elementType = this.getElementType(this.node.getTypeName());
 		}
+	}
+
+	// Compiler-generated indexing keeps the plain C rule: it indexes the outermost pointer.
+	private bool isGenerated() { return this.openToken.line < 0; }
+
+	private bool isFlexibleReceiver()
+	{
+		return this.node.findTail<Name>()?.define is VarDefine { flexibleArrayToken: not null } && this.node is Name or DotOperator;
 	}
 
 	internal void validateIndexReceiver(TypeName? type)
 	{
-		if (this.openToken.kind != Token.Kind.OpenBracket || this.openToken.line < 0 || type?.getTypeDefine() is GenericDefine) return;
-		var context = DefineContext.Member;
-		var receiverDepth = this.node.getPointerDepth(context, 0);
-		var typeDepth = type?.getPointerDepth(context, 0) ?? 0;
-		var rawDepth = this.node.getTypeName()?.getPointerDepth(context, 0) ?? 0;
-		var flexibleArray = this.node.findTail<Name>()?.define is VarDefine { flexibleArrayToken: not null } && this.node is Name or DotOperator;
-		if (this.node.isTypeName() || (typeDepth <= 0 && !flexibleArray) || receiverDepth + typeDepth - rawDepth <= 0)
+		if (this.openToken.kind != Token.Kind.OpenBracket || this.isGenerated() || type?.getTypeDefine() is GenericDefine) return;
+		if (this.node.isTypeName())
 			throw new Compiler.Error($"Indexing requires a pointer or array: {this.openToken.toError()}");
+
+		if (!this.isFlexibleReceiver())
+		{
+			var marks = type?.pointerTokens;
+			if (marks == null)
+				throw new Compiler.Error($"Indexing requires a pointer or array: {this.openToken.toError()}");
+			if (TypeName.findLastArrayMark(marks, marks.Length) < 0)
+				throw new Compiler.Error($"Indexing requires an array pointer (`[]`); an instance pointer (`*`) cannot be indexed: {this.openToken.toError()}");
+		}
+
+		var element = this.getElementType(type);
+		if (element != null && element.pointerTokens == null && element.getTypeDefine()?.getTypeDefine() == Compiler.cType_Void)
+			throw new Compiler.Error($"A `Void` array has no element type; cast it to a typed array first: {this.openToken.toError()}");
+	}
+
+	// The instance (`*`) levels to dereference before indexing, such as the `*` of `Int[]*`.
+	internal int getIndexDerefCount(TypeName? type)
+	{
+		if (this.isGenerated() || this.isFlexibleReceiver()) return 0;
+		var marks = type?.pointerTokens;
+		if (marks == null) return 0;
+		var arrayIndex = TypeName.findLastArrayMark(marks, marks.Length);
+		if (arrayIndex < 0) return 0;
+		return marks.Length - 1 - arrayIndex;
 	}
 
 	public override bool isTypeName() { return this.node.isTypeName(); }
 	public override bool hasMemoryAddress() { return this.node.hasMemoryAddress(); }
 	public override TypeName? getTypeName() => this.elementType ?? this.node.getTypeName();
 
-	private static TypeName? getElementType(TypeName? type)
+	private TypeName? getElementType(TypeName? type)
 	{
 		if (type?.pointerTokens is not { Length: > 0 } pointers) return type;
-		return new TypeName(type.token, type.genericArgs, pointers.Length == 1 ? null : pointers[..^1],
+		if (this.isFlexibleReceiver()) return type;
+		var count = pointers.Length - 1;
+		if (!this.isGenerated())
+		{
+			count = TypeName.findLastArrayMark(pointers, pointers.Length);
+			if (count < 0) return type;
+		}
+		return new TypeName(type.token, type.genericArgs, count == 0 ? null : pointers[..count],
 			type.markToken, type.qualifierTokens)
 		{
 			define = type.define,

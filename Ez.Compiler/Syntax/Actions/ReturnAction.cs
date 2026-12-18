@@ -52,6 +52,7 @@ public class ReturnAction : KeyAction
 			CopyAction.validateOwningTarget(this.result, funcDef.returnDefine.getEffectiveKeyKind());
 			if (funcDef.returnDefine.isOut()) Call.markOwnerConsumed(this.result);
 			DecimalLiteral.validateConversion(this.result, funcDef.returnDefine.getTypeName(), this.keyToken);
+			TypeName.validatePointerKinds(funcDef.returnDefine.getTypeName(), this.result, this.keyToken);
 			if (!this.isYield)
 				this.result = TakeAction.moveFromOwningField(this.result, funcDef.returnDefine, ownModule, funcDef, ownScope as CodeScope, this.keyToken);
 

@@ -40,7 +40,7 @@ init()
 
 	# A qualified type as the generic argument.
 	var text = Block<C.Char>(8)
-	var chars C.Char* = text.items
+	var chars C.Char[] = text.items
 	chars[0] = 111
 	if text.items[0] != 111 { C.Lib.exit(2) }
 	if text.items[1] != 0 { C.Lib.exit(3) }

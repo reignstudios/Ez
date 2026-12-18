@@ -8,7 +8,7 @@ init()
 	element.x = 2
 	if points[0].x != 2 { C.Lib.exit(1) }
 	var slots Point*[] = C.Lib.malloc(C.sizeof(UIntPtr))
-	slots[0] = points
+	slots[0] = points[0]
 	if slots[0].x != 2 { C.Lib.exit(3) }
 	ref slot = slots[0]
 	var pointed Point* = slot
