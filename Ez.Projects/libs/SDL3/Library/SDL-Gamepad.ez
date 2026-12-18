@@ -17,7 +17,7 @@ enum GamepadButton @extern("SDL_GamepadButton")
 }
 
 func hasGamepad() Bool @extern("SDL_HasGamepad")
-func getGamepads(count C.Int*) JoystickID* @extern("SDL_GetGamepads")
+func getGamepads(count C.Int*) JoystickID[] @extern("SDL_GetGamepads")
 func openGamepad(id JoystickID) Gamepad* @extern("SDL_OpenGamepad")
 func closeGamepad(gamepad Gamepad*) @extern("SDL_CloseGamepad")
 func gamepadConnected(gamepad Gamepad*) Bool @extern("SDL_GamepadConnected")

@@ -267,7 +267,7 @@ object Image
 	
 	var me.width Int
 	var me.height Int
-	var me.pixels Pixel*
+	var me.pixels Pixel[]
 	
 	init(width Int, height Int)
 	{
@@ -304,8 +304,8 @@ object Image
 
 object Scene
 {
-	var me.lights Light* #List<Light>
-	var me.spheres Sphere* #List<Sphere>
+	var me.lights Light[] #List<Light>
+	var me.spheres Sphere[] #List<Sphere>
 	
 	var me.lightCount Int
 	var me.sphereCount Int

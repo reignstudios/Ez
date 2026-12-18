@@ -30,7 +30,7 @@ def cameraStiffness = 8.0
 
 func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 {
-	var keys const SDL.KeyState* = SDL.getKeyboardState(nil)
+	var keys const SDL.KeyState[] = SDL.getKeyboardState(nil)
 	
 	var turn = Vec3D(0, 0, 0)
 	if keys[SDL.scancode_w] { turn.x = turn.x + 1 }
@@ -138,7 +138,7 @@ func refreshGamepad(gamepad SDL.Gamepad*) SDL.Gamepad*
 	
 	var count C.Int = 0
 	var idBlock = SDLBlock(SDL.getGamepads(count)) !? return nil
-	var ids SDL.JoystickID* = idBlock.data
+	var ids SDL.JoystickID[] = idBlock.data
 	
 	var i C.Int = 0
 	var opened SDL.Gamepad* = nil

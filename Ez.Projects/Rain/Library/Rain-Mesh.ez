@@ -33,7 +33,7 @@ object MeshResource3D
 		var indexSize = indexCount * UInt32::UInt16.memSize
 		var transfer = TransferResource(device, vertexSize + indexSize)
 		
-		var data Byte* = transfer.map(false)
+		var data Byte[] = transfer.map(false)
 		if !data { fail }
 		
 		C.String.memcpy(data, vertices, vertexSize)

@@ -5,23 +5,23 @@ use @extern("assimp/postprocess.h")
 struct Scene @extern("struct aiScene")
 {
 	var me.meshCount UInt32 @extern("mNumMeshes")
-	var me.meshes Mesh** @extern("mMeshes")
+	var me.meshes Mesh*[] @extern("mMeshes")
 	var me.textureCount UInt32 @extern("mNumTextures")
-	var me.textures EmbeddedTexture** @extern("mTextures")
+	var me.textures EmbeddedTexture*[] @extern("mTextures")
 	var me.animationCount UInt32 @extern("mNumAnimations")
-	var me.animations Animation** @extern("mAnimations")
+	var me.animations Animation*[] @extern("mAnimations")
 }
 
 struct Mesh @extern("struct aiMesh")
 {
 	var me.vertexCount UInt32 @extern("mNumVertices")
-	var me.vertices Vector3D* @extern("mVertices")
-	var me.normals Vector3D* @extern("mNormals")
-	var me.tangents Vector3D* @extern("mTangents")
-	var me.bitangents Vector3D* @extern("mBitangents")
-	var me.textureCoords Vector3D** @extern("mTextureCoords")
+	var me.vertices Vector3D[] @extern("mVertices")
+	var me.normals Vector3D[] @extern("mNormals")
+	var me.tangents Vector3D[] @extern("mTangents")
+	var me.bitangents Vector3D[] @extern("mBitangents")
+	var me.textureCoords Vector3D[][] @extern("mTextureCoords")
 	var me.faceCount UInt32 @extern("mNumFaces")
-	var me.faces Face* @extern("mFaces")
+	var me.faces Face[] @extern("mFaces")
 }
 
 struct Vector3D @extern("struct aiVector3D")
@@ -34,7 +34,7 @@ struct Vector3D @extern("struct aiVector3D")
 struct Face @extern("struct aiFace")
 {
 	var me.indexCount UInt32 @extern("mNumIndices")
-	var me.indices UInt32* @extern("mIndices")
+	var me.indices UInt32[] @extern("mIndices")
 }
 
 struct EmbeddedTexture @extern("struct aiTexture")

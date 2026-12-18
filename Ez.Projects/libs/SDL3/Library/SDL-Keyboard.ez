@@ -1,2 +1,2 @@
 struct KeyState @extern("bool", 1, 1) @integer(false)
-func getKeyboardState(count C.Int*) const KeyState* @extern("SDL_GetKeyboardState")
+func getKeyboardState(count C.Int*) const KeyState[] @extern("SDL_GetKeyboardState")

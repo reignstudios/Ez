@@ -10,7 +10,7 @@ use @extern("assimp/anim.h")
 struct String @extern("struct aiString")
 {
 	var me.length UInt32 @extern("length")
-	var me.data C.Char* @extern("data")
+	var me.data C.Char[] @extern("data")
 }
 
 struct Quaternion @extern("struct aiQuaternion")
@@ -59,8 +59,8 @@ struct MeshKey @extern("struct aiMeshKey")
 struct MeshMorphKey @extern("struct aiMeshMorphKey")
 {
 	var me.time C.Double @extern("mTime")
-	var me.values UInt32* @extern("mValues")
-	var me.weights C.Double* @extern("mWeights")
+	var me.values UInt32[] @extern("mValues")
+	var me.weights C.Double[] @extern("mWeights")
 	var me.valueCount UInt32 @extern("mNumValuesAndWeights")
 }
 
@@ -80,11 +80,11 @@ struct NodeAnim @extern("struct aiNodeAnim")
 {
 	var me.nodeName String @extern("mNodeName")
 	var me.positionKeyCount UInt32 @extern("mNumPositionKeys")
-	var me.positionKeys VectorKey* @extern("mPositionKeys")
+	var me.positionKeys VectorKey[] @extern("mPositionKeys")
 	var me.rotationKeyCount UInt32 @extern("mNumRotationKeys")
-	var me.rotationKeys QuatKey* @extern("mRotationKeys")
+	var me.rotationKeys QuatKey[] @extern("mRotationKeys")
 	var me.scalingKeyCount UInt32 @extern("mNumScalingKeys")
-	var me.scalingKeys VectorKey* @extern("mScalingKeys")
+	var me.scalingKeys VectorKey[] @extern("mScalingKeys")
 	var me.preState AnimBehaviour @extern("mPreState")
 	var me.postState AnimBehaviour @extern("mPostState")
 }
@@ -94,7 +94,7 @@ struct MeshAnim @extern("struct aiMeshAnim")
 {
 	var me.name String @extern("mName")
 	var me.keyCount UInt32 @extern("mNumKeys")
-	var me.keys MeshKey* @extern("mKeys")
+	var me.keys MeshKey[] @extern("mKeys")
 }
 
 # Describes a morphing animation of a given mesh.
@@ -102,7 +102,7 @@ struct MeshMorphAnim @extern("struct aiMeshMorphAnim")
 {
 	var me.name String @extern("mName")
 	var me.keyCount UInt32 @extern("mNumKeys")
-	var me.keys MeshMorphKey* @extern("mKeys")
+	var me.keys MeshMorphKey[] @extern("mKeys")
 }
 
 # An animation consists of key-frame data for a number of nodes.
@@ -112,9 +112,9 @@ struct Animation @extern("struct aiAnimation")
 	var me.duration C.Double @extern("mDuration")
 	var me.ticksPerSecond C.Double @extern("mTicksPerSecond")
 	var me.channelCount UInt32 @extern("mNumChannels")
-	var me.channels NodeAnim** @extern("mChannels")
+	var me.channels NodeAnim*[] @extern("mChannels")
 	var me.meshChannelCount UInt32 @extern("mNumMeshChannels")
-	var me.meshChannels MeshAnim** @extern("mMeshChannels")
+	var me.meshChannels MeshAnim*[] @extern("mMeshChannels")
 	var me.morphMeshChannelCount UInt32 @extern("mNumMorphMeshChannels")
-	var me.morphMeshChannels MeshMorphAnim** @extern("mMorphMeshChannels")
+	var me.morphMeshChannels MeshMorphAnim*[] @extern("mMorphMeshChannels")
 }

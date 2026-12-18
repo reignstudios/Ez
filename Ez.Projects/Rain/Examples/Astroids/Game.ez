@@ -94,7 +94,7 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 	var vertices StandardVertex3D[] = vertexBlock.items
 	var indices UInt16[] = indexBlock.items
 	
-	var textureCoords Assimp.Vector3D* = mesh.textureCoords[0]
+	var textureCoords Assimp.Vector3D[] = mesh.textureCoords[0]
 	
 	for i = UInt32.countTo(mesh.vertexCount)
 	{
