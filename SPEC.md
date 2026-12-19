@@ -266,16 +266,16 @@ Each entity type tracks the number of live slots separately from its backing arr
 
 ## Heap Management (`object`, `entity`, and `memory`)
 - Native heap types have a `_lost` root. Objects and entities also have a `_dead` root:
-	- `_lost`: A pointer to the lost list of the innermost active `free { ... }` scope that can drop the type, or `nil` when there is none. The list itself is a local of that scope and holds instances awaiting destruction. They remain alive until that scope exits.
+	- `_lost`: The head of the single list of instances awaiting destruction. It is `nil` only when no active `free { ... }` scope can drop the type. Each instance remains alive until the scope it was lost in exits.
 	- `_dead`: Destroyed instances available for allocation reuse.
 - Heap instances have a standard-library header as their inheritance root: `Object`, `Entity`, or `Memory`. Native heap types without an explicit base inherit the corresponding header implicitly.
 	- `next`: A **Next Pointer** ("freelist") to the next `lost` or `dead` item.
 	- `genID` (`Object` and `Entity` only): A pointer-sized unsigned **Generation ID** (`UIntPtr`) used for weak (`!`) binding validity checks. A weak reference stores the target pointer and a snapshot of this generation. `x != nil` checks that the pointer is non-null and the generation still matches; `x == nil` is true for either a null or a stale weak reference.
 	- `index` (`Entity` only): The `UInt32` index in the concrete entity type's backing storage.
-- Drop points call the compiler-generated `_free`. If the type's `_lost` is not `nil`, `_free` links the instance into the list it points at; otherwise it calls `_kill` directly. There is no shared depth counter.
+- Drop points call the compiler-generated `_free`. If the type's `_lost` is not `nil`, `_free` pushes the instance onto that list; otherwise it calls `_kill` directly. There is no shared depth counter.
 - `free { ... }` defers destruction until that scope exits. Every free scope drains, at any nesting level, so a `free { ... }` inside a loop body bounds how much dead memory accumulates.
-	- On entry, for each type its body and reachable calls can drop, the scope declares an empty local lost list, saves the type's `_lost`, and points `_lost` at its own list.
-	- On every exit (fall-through, `return`, `break`, `fail`, `fault`), local cleanup runs first. The scope then restores each saved `_lost` and destroys everything on its own lists. Anything a destructor drops while draining goes to the enclosing scope's list, or is destroyed directly when there is none.
+	- On entry, for each type its body and reachable calls can drop, the scope keeps one local marker: the current `_lost` head. If the head is `nil` (no enclosing scope drains the type), the scope then sets `_lost` to the runtime's shared sentinel address (`Ez__failed`, never dereferenced), so an active list is never `nil`.
+	- On every exit (fall-through, `return`, `break`, `fail`, `fault`), local cleanup runs first. The scope then pops and destroys instances until `_lost` is back at its marker (or at the sentinel, for an outermost scope whose marker is `nil`); everything below the marker belongs to enclosing scopes. Anything a destructor drops while draining lands above the marker and is destroyed by the same loop. Finally `_lost` is set to the marker, which resets it to `nil` for an outermost scope.
 	- A type the scope cannot drop keeps whatever `_lost` an enclosing scope set.
 - A borrow taken inside a free scope cannot outlive it, since the scope may destroy its target when it drains. Inside a `free { ... }`:
 	- A `ref` local of a heap type, or a `tuple` local with a non-weak `ref` field, can only be assigned if it is declared inside that scope.

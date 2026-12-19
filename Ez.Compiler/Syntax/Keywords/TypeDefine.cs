@@ -586,13 +586,8 @@ public class TypeDefine : KeyDefine
 			new TypeName(Compiler.cType_Void!.nameToken, null, [Token.MultiplyOperator])
 		);
 		
-		// Points at the lost list of the innermost active `free` scope that drains this type, or is nil.
-		var lostRootType = new DotOperator(
-			Token.DotOperator,
-			new TypeName(Token.C, null, null),
-			new TypeName(Compiler.cType_Void!.nameToken, null, [Token.MultiplyOperator, Token.ArrayPointer])
-		);
-		lostRoot = codeDef.injectVarDefine(_lost_NameToken, lostRootType, this.ownModule, this, true);
+		// The head of the lost list. It is nil only when no active `free` scope drains this type.
+		lostRoot = codeDef.injectVarDefine(_lost_NameToken, makeRootType(), this.ownModule, this, true);
 		lostRoot.isCompilerGenerated = true;
 		
 		if (this.isMemory()) return;
@@ -784,18 +779,13 @@ public class TypeDefine : KeyDefine
 		var lost = this.lostRoot!;
 		var defer = new LocalScope();
 
-		// Ez: `if _lost != nil { me.next = _lost[0]; _lost[0] = me; return }`
+		// Ez: `if _lost != nil { me.next = _lost; _lost = me; return }`
 		var isDeferring = new BinaryOperator(Token.NotEqualOperator, new Name(lost.nameToken) { define = lost }, new Literal(Token.NoneLiteral));
 		var branch = new IfAction(this.ownModule, this.freeFuncDefine, scope, Token.IfKeyword, isDeferring, defer);
 		
 		scope.addNode(branch);
 
-		Node lostHead() => new Bracket(
-			new Name(lost.nameToken) { define = lost },
-			Token.OpenBracket,
-			Token.CloseBracket,
-			[new IntegerLiteral(Token.ZeroLiteral)]
-		);
+		Node lostHead() => new Name(lost.nameToken) { define = lost };
 		
 		defer.addNode(
 			new BinaryOperator(
