@@ -950,12 +950,18 @@ internal sealed class Lowering
 
 	// --- Statements
 
-	// The bottom of an outermost scope's lost list: the shared sentinel address. It keeps the list head
-	// non-nil and is never read through.
-	private static IrValue lostEnd()
+	// The number of active `free` scopes. `_free` defers to the lost list while it is nonzero.
+	private IrPlace freeDepth()
 	{
-		var end = IrPlace.ofGlobal(failedSymbol, IrType.primitive("char", IrNumeric.Signed, 1));
-		return IrValue.cast(IrValue.addressOf(end), voidPointerType);
+		var variable = Compiler.ezVar_freeDepth!;
+		return IrPlace.ofGlobal(this.names.pathSymbol(variable), this.lowerType(variable.getTypeName()));
+	}
+
+	private void lowerFreeDepthChange(IrBinaryOp op)
+	{
+		var depth = this.freeDepth();
+		var changed = IrValue.binary(op, IrValue.read(depth), IrValue.ofInteger(1, depth.type), depth.type);
+		this.statements.Add(IrStatement.assign(depth, changed));
 	}
 
 	// One type a free scope can lose: the head of that type's lost list when the scope was entered.
@@ -997,11 +1003,10 @@ internal sealed class Lowering
 			this.function.addExtern(entry.symbol, voidPointer);
 			var root = IrPlace.ofGlobal(entry.symbol, voidPointer);
 
-			// The marker is nil only for an outermost scope, which starts the list at the sentinel so `_free` sees a scope is active.
 			this.statements.Add(IrStatement.assign(IrPlace.ofLocal(entry.marker), IrValue.read(root)));
-			var isInactive = IrValue.binary(IrBinaryOp.Equal, IrValue.read(root), IrValue.ofNil(voidPointer), this.boolType());
-			this.statements.Add(IrStatement.branch(isInactive, new List<IrStatement> { IrStatement.assign(root, lostEnd()) }, null));
 		}
+
+		this.lowerFreeDepthChange(IrBinaryOp.Add);
 	}
 
 	// Destroys what was lost since the scope was entered, back down to its markers. Anything a destructor
@@ -1020,10 +1025,7 @@ internal sealed class Lowering
 			var next = IrPlace.ofField(IrPlace.ofTarget(header), "_next", voidPointer);
 
 			var label = this.function.addLabel();
-			// An inner scope stops at its marker; an outermost one (nil marker) stops at the sentinel.
-			var atMarker = IrValue.binary(IrBinaryOp.Equal, IrValue.read(root), marker, this.boolType());
-			var atEnd = IrValue.binary(IrBinaryOp.Equal, IrValue.read(root), lostEnd(), this.boolType());
-			var isEmpty = IrValue.binary(IrBinaryOp.Or, atMarker, atEnd, this.boolType());
+			var isEmpty = IrValue.binary(IrBinaryOp.Equal, IrValue.read(root), marker, this.boolType());
 			var body = new List<IrStatement>
 			{
 				IrStatement.branch(isEmpty, new List<IrStatement> { IrStatement.leave(label) }, null),
@@ -1032,10 +1034,9 @@ internal sealed class Lowering
 				IrStatement.drop(this.names.calleeSymbol(entry.owner.killFuncDefine!, entry.type, null), IrValue.read(lost))
 			};
 			this.statements.Add(IrStatement.loop(label, body));
-
-			// A no-op for an inner scope; the outermost scope leaves the list inactive (nil) again.
-			this.statements.Add(IrStatement.assign(root, marker));
 		}
+
+		this.lowerFreeDepthChange(IrBinaryOp.Subtract);
 	}
 
 	// Drops the owners a scope or exit is responsible for. `exits` are free scopes left on the way, by position.

@@ -90,7 +90,8 @@ public class Compiler
 	internal static TypeDefine? ezType_Entity;
 	internal static TypeDefine? ezType_Error;
 
-
+	internal static VarDefine? ezVar_freeDepth;
+	private static readonly Token ezToken_freeDepth = Token.Name("_free_depth");
 	private static readonly Token ezToken_uintPtr = Token.Name("UIntPtr");
 
 	// ---
@@ -536,7 +537,9 @@ public class Compiler
 
 		RamLayout.inject(ramModule!);
 
-
+		var module = ezModule!;
+		var moduleScope = (CodeScope)module.definition!;
+		ezVar_freeDepth = moduleScope.injectVarDefine(ezToken_freeDepth, ezToken_uintPtr, null, module, module, true);
 		foreach (var package in packages)
 		{
 			if (package.definition is CodeScope scope)

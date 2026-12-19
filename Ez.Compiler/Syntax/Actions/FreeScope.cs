@@ -13,6 +13,8 @@ public sealed class FreeScope(Module? module, KeyDefine? owner, CodeScope? scope
 
 		base.resolveStatements(ownModule, ownScope, context, caller);
 		resolvedScopes.Add(this);
+
+		ownModule?.addUsedVarDefine(Compiler.ezVar_freeDepth!);
 	}
 
 	// The innermost `free` scope around `scope` in the same function, or null.

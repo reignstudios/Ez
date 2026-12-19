@@ -266,17 +266,17 @@ Each entity type tracks the number of live slots separately from its backing arr
 
 ## Heap Management (`object`, `entity`, and `memory`)
 - Native heap types have a `_lost` root. Objects and entities also have a `_dead` root:
-	- `_lost`: The head of the single list of instances awaiting destruction. It is `nil` only when no active `free { ... }` scope can drop the type. Each instance remains alive until the scope it was lost in exits.
+	- `_lost`: The head of the single list of instances awaiting destruction. Each instance remains alive until the scope it was lost in exits.
 	- `_dead`: Destroyed instances available for allocation reuse.
 - Heap instances have a standard-library header as their inheritance root: `Object`, `Entity`, or `Memory`. Native heap types without an explicit base inherit the corresponding header implicitly.
 	- `next`: A **Next Pointer** ("freelist") to the next `lost` or `dead` item.
 	- `genID` (`Object` and `Entity` only): A pointer-sized unsigned **Generation ID** (`UIntPtr`) used for weak (`!`) binding validity checks. A weak reference stores the target pointer and a snapshot of this generation. `x != nil` checks that the pointer is non-null and the generation still matches; `x == nil` is true for either a null or a stale weak reference.
 	- `index` (`Entity` only): The `UInt32` index in the concrete entity type's backing storage.
-- Drop points call the compiler-generated `_free`. If the type's `_lost` is not `nil`, `_free` pushes the instance onto that list; otherwise it calls `_kill` directly. There is no shared depth counter.
+- Drop points call the compiler-generated `_free`. If the shared `Ez._free_depth` (the number of active `free { ... }` scopes) is nonzero, `_free` pushes the instance onto its type's lost list; otherwise it calls `_kill` directly.
 - `free { ... }` defers destruction until that scope exits. Every free scope drains, at any nesting level, so a `free { ... }` inside a loop body bounds how much dead memory accumulates.
-	- On entry, for each type its body and reachable calls can drop, the scope keeps one local marker: the current `_lost` head. If the head is `nil` (no enclosing scope drains the type), the scope then sets `_lost` to the runtime's shared sentinel address (`Ez__failed`, never dereferenced), so an active list is never `nil`.
-	- On every exit (fall-through, `return`, `break`, `fail`, `fault`), local cleanup runs first. The scope then pops and destroys instances until `_lost` is back at its marker (or at the sentinel, for an outermost scope whose marker is `nil`); everything below the marker belongs to enclosing scopes. Anything a destructor drops while draining lands above the marker and is destroyed by the same loop. Finally `_lost` is set to the marker, which resets it to `nil` for an outermost scope.
-	- A type the scope cannot drop keeps whatever `_lost` an enclosing scope set.
+	- On entry, for each type its body and reachable calls can drop, the scope keeps one local marker: the current `_lost` head. It then increments `Ez._free_depth`.
+	- On every exit (fall-through, `return`, `break`, `fail`, `fault`), local cleanup runs first. The scope then pops and destroys instances until `_lost` is back at its marker; everything below the marker belongs to enclosing scopes. Anything a destructor drops while draining lands above the marker and is destroyed by the same loop. Finally it decrements `Ez._free_depth`.
+	- A scope only drains the types its analysis lists. The depth counter is shared, so a drop of any other type is still deferred to that type's list for an enclosing scope to drain.
 - A borrow taken inside a free scope cannot outlive it, since the scope may destroy its target when it drains. Inside a `free { ... }`:
 	- A `ref` local of a heap type, or a `tuple` local with a non-weak `ref` field, can only be assigned if it is declared inside that scope.
 	- A `ref` tuple field can only be assigned through a `var` local declared inside that scope.
@@ -391,7 +391,7 @@ The compiler injects four concrete iterators into each `@integer` type before re
 
 ### Future plans: destructor dispatch
 
-`piece` and `tuple` locals use `_free`, which runs `fini` and calls `_free` on owned fields, so each heap field defers when its type has an active lost list. A destructor running `_kill` calls `_kill` directly on owned heap and piece fields. Future semantic analysis can select `_kill` for local cleanup when it proves the drop cannot occur inside an active `free` scope.
+`piece` and `tuple` locals use `_free`, which runs `fini` and calls `_free` on owned fields, so each heap field defers while a free scope is active. A destructor running `_kill` calls `_kill` directly on owned heap and piece fields. Future semantic analysis can select `_kill` for local cleanup when it proves the drop cannot occur inside an active `free` scope.
 
 ## Ownership Operations
 

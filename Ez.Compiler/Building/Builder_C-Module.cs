@@ -212,7 +212,7 @@ public partial class Builder_C
 		{
 			if (varDefine.meToken != null) continue;
 			if (varDefine.isDef()) continue;
-			if (varDefine.ownModule == module) continue;
+			if (varDefine.ownModule == module && varDefine != Compiler.ezVar_freeDepth) continue;
 			if (varDefine.hasAttribute<ExternAttribute>()) continue; // Skip externs.
 
 			if (!hasUsedExternGlobalVars)

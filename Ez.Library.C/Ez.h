@@ -133,8 +133,7 @@ static inline void EzFixedAlloc_free(struct EzFixedAlloc *heap)
 /* Outcome of a call that may fail: 0 success, 1 fail, 2 fault. */
 typedef unsigned char EzStatus;
 
-/* Sentinel addresses, never dereferenced. `Ez__failed` is the failure value of a pointer result that may be null,
-   and also ends the lost list of an outermost `free` scope so an active list is never null. The entry module defines them. */
+/* Its address is the failure value of a pointer result that may be null. The entry module defines it. */
 #ifdef EZ_DEFINE_FIXED_ALLOC_HEAP
 char Ez__failed = 0;
 char Ez__faulted = 0;

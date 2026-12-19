@@ -75,7 +75,7 @@ Minor improvements that are not bugs: generated code size, compile times, `-O0` 
 
 ## Future
 
-- [ ] Thread-local runtime state. These are plain globals today and must become thread-local (or otherwise isolated) once Ez's threading model is settled: each heap type's `_lost` pointer and `_dead` list (`free { }` machinery), and the `entity`/`aspect` ECS storage and counts.
+- [ ] Thread-local runtime state. These are plain globals today and must become thread-local (or otherwise isolated) once Ez's threading model is settled: `Ez._free_depth` and each heap type's `_lost` and `_dead` lists (`free { }` machinery), and the `entity`/`aspect` ECS storage and counts.
 - [ ] `free { }` escape checks are local to the function: a borrow can still leave a scope through a callee (a `ref` field of an outer tuple written by a called function, or a borrowed call result stored by the callee). Needs per-function summaries.
 - [ ] Replace the `Aspect[]` special case (`TypeName.isAspectArray`: the elements of the array are the values themselves, not references) with a general `isFlatArray` flag on `TypeDefine`. `aspect` types set it automatically; a `@FlatArray` attribute enables it on any other type. No use case outside `aspect` yet.
 
