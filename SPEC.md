@@ -266,14 +266,22 @@ Each entity type tracks the number of live slots separately from its backing arr
 
 ## Heap Management (`object`, `entity`, and `memory`)
 - Native heap types have a `_lost` root. Objects and entities also have a `_dead` root:
-	- `_lost`: Instances awaiting destruction. They remain alive until the outermost `free { ... }` scope has exited.
+	- `_lost`: A pointer to the lost list of the innermost active `free { ... }` scope that can drop the type, or `nil` when there is none. The list itself is a local of that scope and holds instances awaiting destruction. They remain alive until that scope exits.
 	- `_dead`: Destroyed instances available for allocation reuse.
 - Heap instances have a standard-library header as their inheritance root: `Object`, `Entity`, or `Memory`. Native heap types without an explicit base inherit the corresponding header implicitly.
 	- `next`: A **Next Pointer** ("freelist") to the next `lost` or `dead` item.
 	- `genID` (`Object` and `Entity` only): A pointer-sized unsigned **Generation ID** (`UIntPtr`) used for weak (`!`) binding validity checks. A weak reference stores the target pointer and a snapshot of this generation. `x != nil` checks that the pointer is non-null and the generation still matches; `x == nil` is true for either a null or a stale weak reference.
 	- `index` (`Entity` only): The `UInt32` index in the concrete entity type's backing storage.
-- Drop points call the compiler-generated `_free`. If the shared `Ez._free_depth` is nonzero, `_free` links the instance into its type's lost list; otherwise it calls `_kill` directly.
-- `free { ... }` defers destruction until the outermost free scope exits. Local cleanup runs before the scope decrements the depth, including on `return` or a `break` that leaves the scope. At depth zero, the scope drains the lost lists for the types its body and reachable calls can drop.
+- Drop points call the compiler-generated `_free`. If the type's `_lost` is not `nil`, `_free` links the instance into the list it points at; otherwise it calls `_kill` directly. There is no shared depth counter.
+- `free { ... }` defers destruction until that scope exits. Every free scope drains, at any nesting level, so a `free { ... }` inside a loop body bounds how much dead memory accumulates.
+	- On entry, for each type its body and reachable calls can drop, the scope declares an empty local lost list, saves the type's `_lost`, and points `_lost` at its own list.
+	- On every exit (fall-through, `return`, `break`, `fail`, `fault`), local cleanup runs first. The scope then restores each saved `_lost` and destroys everything on its own lists. Anything a destructor drops while draining goes to the enclosing scope's list, or is destroyed directly when there is none.
+	- A type the scope cannot drop keeps whatever `_lost` an enclosing scope set.
+- A borrow taken inside a free scope cannot outlive it, since the scope may destroy its target when it drains. Inside a `free { ... }`:
+	- A `ref` local of a heap type, or a `tuple` local with a non-weak `ref` field, can only be assigned if it is declared inside that scope.
+	- A `ref` tuple field can only be assigned through a `var` local declared inside that scope.
+	- `return` and `yield` cannot produce a borrowed result (a `ref` return, an unmarked return of a pass-by-reference type, or a tuple carrying a `ref` field). Move the statement after the scope.
+	- Weak (`!`) references, raw pointers, and `nil` are exempt.
 - Locals subject to definite assignment must be assigned before being read. At a scope exit, a local that is unset on every incoming path is skipped for cleanup and produces a warning. If the local is assigned on only some incoming paths, explicitly initialize it or assign it on the remaining paths. Use `nil` for nullable types where an empty value is intended.
 - `@unsafe` on a data binding opts out of its assignment and ownership-flow checks. For an owning local, this also disables automatic scope-exit cleanup; the programmer is responsible for its lifetime. The attribute does not make a non-nullable type accept `nil`.
 - An ordinary internal function can rely on a direct optional global being non-`nil` on entry if every known call establishes that fact and the function does not escape as a value. A call invalidates facts about globals it may write, including writes through its callees. Calls that may destroy an owner also invalidate weak global facts.
@@ -383,7 +391,7 @@ The compiler injects four concrete iterators into each `@integer` type before re
 
 ### Future plans: destructor dispatch
 
-`piece` and `tuple` locals use `_free`. When the free depth is nonzero, it calls `_free` on owned fields; otherwise it calls `_kill`. A destructor running `_kill` calls `_kill` directly on owned heap and piece fields. Future semantic analysis can select `_kill` for local cleanup when it proves the drop cannot occur inside an active `free` scope.
+`piece` and `tuple` locals use `_free`, which runs `fini` and calls `_free` on owned fields, so each heap field defers when its type has an active lost list. A destructor running `_kill` calls `_kill` directly on owned heap and piece fields. Future semantic analysis can select `_kill` for local cleanup when it proves the drop cannot occur inside an active `free` scope.
 
 ## Ownership Operations
 

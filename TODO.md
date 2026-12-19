@@ -75,6 +75,8 @@ Minor improvements that are not bugs: generated code size, compile times, `-O0` 
 
 ## Future
 
+- [ ] Thread-local runtime state. These are plain globals today and must become thread-local (or otherwise isolated) once Ez's threading model is settled: each heap type's `_lost` pointer and `_dead` list (`free { }` machinery), and the `entity`/`aspect` ECS storage and counts.
+- [ ] `free { }` escape checks are local to the function: a borrow can still leave a scope through a callee (a `ref` field of an outer tuple written by a called function, or a borrowed call result stored by the callee). Needs per-function summaries.
 - [ ] Replace the `Aspect[]` special case (`TypeName.isAspectArray`: the elements of the array are the values themselves, not references) with a general `isFlatArray` flag on `TypeDefine`. `aspect` types set it automatically; a `@FlatArray` attribute enables it on any other type. No use case outside `aspect` yet.
 
 - [ ] `memory` base `init`: settle how zeroing is chosen before implementing anything. Options: two base `init` overloads, one over `malloc` and one over `calloc` (needs no compile-time branching, which the compiler does not have yet for `def` parameters); a `def zero Bool` parameter (`me(size, zero)`); or always `calloc` unless the type is marked `@unsafe` (or similar). Rain's `Block<Item>` zeroes with a `memset` after `me(size)` today.

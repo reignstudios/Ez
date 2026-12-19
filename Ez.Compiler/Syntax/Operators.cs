@@ -439,6 +439,8 @@ public class BinaryOperator : Operator
 					throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}");
 				}
 
+				if (this.token.line >= 0) FreeScope.validateRefEscape(this.nodeA, this.nodeB, ownScope, this.token);
+
 				if (this.nodeA.findTail<Name>()?.define is GenericDefine { valueType: not null })
 				{
 					throw new Compiler.Error($"Cannot assign to a generic `def` parameter: {this.token.toError()}");

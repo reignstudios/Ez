@@ -1,0 +1,25 @@
+object Item
+{
+	var me.value Int
+	init(value Int) { me.value = value }
+}
+
+object Holder
+{
+	var me.item Item
+	init() { me.item = Item(1) }
+
+	func me.swap() Item
+	{
+		free {
+			me.item = Item(2)
+			return me.item
+		}
+	}
+}
+
+init()
+{
+	var holder = Holder()
+	ref item = holder.swap()
+}

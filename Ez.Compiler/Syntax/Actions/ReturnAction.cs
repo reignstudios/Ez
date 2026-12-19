@@ -1,4 +1,4 @@
-﻿using Ez;
+using Ez;
 using System.Collections.Generic;
 
 public class ReturnAction : KeyAction
@@ -49,6 +49,7 @@ public class ReturnAction : KeyAction
 			this.ownDefine is FuncDefine funcDef &&
 			funcDef.returnDefine != null)
 		{
+			FreeScope.validateReturnEscape(this, funcDef, ownScope);
 			CopyAction.validateOwningTarget(this.result, funcDef.returnDefine.getEffectiveKeyKind());
 			if (funcDef.returnDefine.isOut()) Call.markOwnerConsumed(this.result);
 			DecimalLiteral.validateConversion(this.result, funcDef.returnDefine.getTypeName(), this.keyToken);

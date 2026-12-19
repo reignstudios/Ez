@@ -32,8 +32,33 @@ func early(in item Item)
 	}
 }
 
+object Round
+{
+	init() { }
+}
+
+# Each round drains its own scope, so one instance is reused instead of piling up.
+func churn(rounds Int) Int
+{
+	var highest = 0
+	var round = 0
+	for round < rounds {
+		free {
+			var item = Round()
+			ref view = item
+			var generation = Int::view.genID
+			if generation > highest { highest = generation }
+		}
+		round += 1
+	}
+	return highest
+}
+
 init()
 {
+	free {
+		if churn(5) != 4 { C.Lib.exit(8) }
+	}
 	free {
 		free { drop(Item(), 2) }
 		var fresh = Item()

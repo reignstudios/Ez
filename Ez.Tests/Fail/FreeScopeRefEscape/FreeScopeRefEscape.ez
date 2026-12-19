@@ -1,0 +1,16 @@
+object Item
+{
+	var me.value Int
+	init(value Int) { me.value = value }
+}
+
+init()
+{
+	var first = Item(1)
+	ref kept = first
+	free {
+		var temporary = Item(2)
+		kept = temporary
+	}
+	if kept.value != 2 { C.Lib.exit(1) }
+}

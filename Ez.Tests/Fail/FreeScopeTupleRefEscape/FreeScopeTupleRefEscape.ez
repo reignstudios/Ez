@@ -1,0 +1,21 @@
+object Item
+{
+	var me.value Int
+	init(value Int) { me.value = value }
+}
+
+tuple View
+{
+	ref me.item Item
+	init(item Item) { me.item = item }
+}
+
+init()
+{
+	var first = Item(1)
+	var view = View(first)
+	free {
+		var temporary = Item(2)
+		view.item = temporary
+	}
+}
