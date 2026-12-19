@@ -289,9 +289,9 @@ static class Program
 
 	static void timeStart(Stopwatch timer)
 	{
-		Console.WriteLine("╔═══════════════╗");
-		Console.WriteLine("║ .: PROJECT :. ║");
-		Console.WriteLine("║ ┌─────────────╜");
+		Console.WriteLine("╔═════════════════════╗");
+		Console.WriteLine("║    .: PROJECT :.    ║");
+		Console.WriteLine("║─┬───────────────────╜");
 		//timer.Restart();
 	}
 

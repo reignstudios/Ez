@@ -1075,9 +1075,9 @@ public class Compiler
 				// Get program path.
 				var buildPath = executableBuildPath();
 
-				Console.WriteLine("╓─────────────────────┐");
-				Console.WriteLine("║       RUNNING       │");
-				Console.WriteLine("╟─────────────────────┘");
+				Console.WriteLine("┌─────────────────────┐");
+				Console.WriteLine("│    .. RUNNING ..    │");
+				Console.WriteLine("┴─────────────────────┘");
 
 				// Set process info.
 				process.StartInfo = new ProcessStartInfo
@@ -1105,7 +1105,7 @@ public class Compiler
 					return 1;
 				}
 
-				Console.WriteLine("╚═════════════════════─");
+				Console.WriteLine("┬─────────────────────┐");
 				return process.ExitCode;
 			}
 		}
