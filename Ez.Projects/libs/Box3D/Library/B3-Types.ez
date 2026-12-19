@@ -32,9 +32,9 @@ struct Task @extern("b3Task")
 
 struct TaskBatch @extern("b3TaskBatch")
 {
-	var me.tasks Task[] @extern("tasks")
+	var me.tasks const Task[] @extern("tasks")
 	var me.count Int @extern("count")
-	var me.joinTasks Task[] @extern("joinTasks")
+	var me.joinTasks const Task[] @extern("joinTasks")
 	var me.joinCount Int @extern("joinCount")
 }
 
@@ -101,7 +101,7 @@ struct BodyDef @extern("b3BodyDef")
 	var me.gravityScale Float @extern("gravityScale")
 	var me.sleepThreshold Float @extern("sleepThreshold")
 	var me.safetyFactor Float @extern("safetyFactor")
-	var me.name Char* @extern("name")
+	var me.name const Char* @extern("name")
 	var me.userData Void* @extern("userData")
 	var me.fixedRotation Bool @extern("fixedRotation")
 	var me.enableSleep Bool @extern("enableSleep")
@@ -150,7 +150,7 @@ enum ShapeType @extern("b3ShapeType")
 
 struct ShapeDef @extern("b3ShapeDef")
 {
-	var me.name Char* @extern("name")
+	var me.name const Char* @extern("name")
 	var me.userData Void* @extern("userData")
 	var me.materials SurfaceMaterial[] @extern("materials")
 	var me.materialCount Int @extern("materialCount")
@@ -569,7 +569,7 @@ struct ContactData @extern("b3ContactData")
 	var me.contactId ContactId @extern("contactId")
 	var me.shapeIdA ShapeId @extern("shapeIdA")
 	var me.shapeIdB ShapeId @extern("shapeIdB")
-	var me.manifolds Manifold[] @extern("manifolds")
+	var me.manifolds const Manifold[] @extern("manifolds")
 	var me.manifoldCount Int @extern("manifoldCount")
 }
 
@@ -582,7 +582,7 @@ struct QueryFilter @extern("b3QueryFilter")
 	var me.categoryBits UInt64 @extern("categoryBits")
 	var me.maskBits UInt64 @extern("maskBits")
 	var me.id UInt64 @extern("id")
-	var me.name Char* @extern("name")
+	var me.name const Char* @extern("name")
 }
 
 func defaultQueryFilter() QueryFilter @extern("b3DefaultQueryFilter")
@@ -610,7 +610,7 @@ struct RayResult @extern("b3RayResult")
 
 struct ShapeProxy @extern("b3ShapeProxy")
 {
-	var me.points Vec3[] @extern("points")
+	var me.points const Vec3[] @extern("points")
 	var me.count Int @extern("count")
 	var me.radius Float @extern("radius")
 }
@@ -987,7 +987,7 @@ struct MeshData @extern("b3MeshData")
 
 struct Mesh @extern("b3Mesh")
 {
-	var me.data MeshData* @extern("data")
+	var me.data const MeshData* @extern("data")
 	var me.scale Vec3 @extern("scale")
 }
 
@@ -1034,17 +1034,17 @@ struct CompoundCapsuleDef @extern("b3CompoundCapsuleDef")
 
 struct CompoundHullDef @extern("b3CompoundHullDef")
 {
-	var me.hull HullData* @extern("hull")
+	var me.hull const HullData* @extern("hull")
 	var me.transform Transform @extern("transform")
 	var me.material SurfaceMaterial @extern("material")
 }
 
 struct CompoundMeshDef @extern("b3CompoundMeshDef")
 {
-	var me.meshData MeshData* @extern("meshData")
+	var me.meshData const MeshData* @extern("meshData")
 	var me.transform Transform @extern("transform")
 	var me.scale Vec3 @extern("scale")
-	var me.materials SurfaceMaterial[] @extern("materials")
+	var me.materials const SurfaceMaterial[] @extern("materials")
 	var me.materialCount Int @extern("materialCount")
 }
 
@@ -1097,7 +1097,7 @@ struct CompoundCapsule @extern("b3CompoundCapsule")
 
 struct CompoundHull @extern("b3CompoundHull")
 {
-	var me.hull HullData* @extern("hull")
+	var me.hull const HullData* @extern("hull")
 	var me.transform Transform @extern("transform")
 	var me.materialIndex UInt16 @extern("materialIndex")
 	var me.padding UInt16 @extern("padding")
@@ -1105,10 +1105,10 @@ struct CompoundHull @extern("b3CompoundHull")
 
 struct CompoundMesh @extern("b3CompoundMesh")
 {
-	var me.meshData MeshData* @extern("meshData")
+	var me.meshData const MeshData* @extern("meshData")
 	var me.transform Transform @extern("transform")
 	var me.scale Vec3 @extern("scale")
-	var me.materialIndices UInt16[] @extern("materialIndices")
+	var me.materialIndices const UInt16[] @extern("materialIndices")
 	var me.materialCount Int @extern("materialCount")
 }
 
@@ -1122,11 +1122,11 @@ struct CompoundSphere @extern("b3CompoundSphere")
 struct ChildShape @extern("b3ChildShape")
 {
 	var me.capsule Capsule @extern("capsule")
-	var me.hull HullData* @extern("hull")
+	var me.hull const HullData* @extern("hull")
 	var me.mesh Mesh @extern("mesh")
 	var me.sphere Sphere @extern("sphere")
 	var me.transform Transform @extern("transform")
-	var me.materialIndices UInt16[] @extern("materialIndices")
+	var me.materialIndices const UInt16[] @extern("materialIndices")
 	var me.materialCount Int @extern("materialCount")
 	var me.type ShapeType @extern("type")
 }
@@ -1298,12 +1298,12 @@ struct DebugShape @extern("b3DebugShape")
 {
 	var me.shapeId ShapeId @extern("shapeId")
 	var me.type ShapeType @extern("type")
-	var me.capsule Capsule* @extern("capsule")
-	var me.compound CompoundData* @extern("compound")
-	var me.heightField HeightFieldData* @extern("heightField")
-	var me.hull HullData* @extern("hull")
-	var me.mesh Mesh* @extern("mesh")
-	var me.sphere Sphere* @extern("sphere")
+	var me.capsule const Capsule* @extern("capsule")
+	var me.compound const CompoundData* @extern("compound")
+	var me.heightField const HeightFieldData* @extern("heightField")
+	var me.hull const HullData* @extern("hull")
+	var me.mesh const Mesh* @extern("mesh")
+	var me.sphere const Sphere* @extern("sphere")
 }
 
 struct DebugDraw @extern("b3DebugDraw")

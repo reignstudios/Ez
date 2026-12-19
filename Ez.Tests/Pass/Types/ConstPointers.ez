@@ -1,0 +1,35 @@
+struct Holder
+{
+	var me.name const C.Char*
+	var me.items const Int[]
+}
+
+func first(holder const Holder) Int { return holder.items[0] }
+
+init()
+{
+	var data Int[] = C.Lib.malloc(2 * C.sizeof(Int))
+	data[0] = 4
+	data[1] = 6
+	
+	# A `const` pointer protects its content; the pointer can be rebound.
+	var holder Holder
+	holder.name = "abc"
+	holder.items = data
+	if first(holder) != 4 { C.Lib.exit(1) }
+	holder.items = data[1]
+	if first(holder) != 6 { C.Lib.exit(2) }
+	
+	var text const C.Char[] = "xyz"
+	text = holder.name
+	if text[0] != 'a' { C.Lib.exit(3) }
+	
+	var one Int = 1
+	var two Int = 2
+	var p const Int* = one
+	p = two
+	var value Int = p
+	if value != 2 { C.Lib.exit(4) }
+	
+	C.Lib.free(data)
+}

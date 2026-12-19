@@ -30,7 +30,7 @@ init()
 
 object ImportedScene
 {
-	var me.scene Assimp.Scene*
+	var me.scene const Assimp.Scene*
 	
 	init(path C.Char*, flags UInt32)
 	{

@@ -19,7 +19,7 @@ func llabs(n LLong) LLong @extern("llabs")
 
 func div(x Int, y Int) Div @extern("div")
 func ldiv(x Long, y Long) LDiv @extern("ldiv")
-func lldiv(x LLong, y LLong) LLDiv @extern("ldiv") # C99
+func lldiv(x LLong, y LLong) LLDiv @extern("lldiv") # C99
 
 func atof(str const Char*) Double @extern("atof")
 func atoi(str const Char*) Int @extern("atoi")

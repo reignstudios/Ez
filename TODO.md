@@ -33,7 +33,8 @@ Issues:
 - [ ] Pointer kinds (`*` vs `[]`) are not checked when either side is still a generic parameter, and the specialization-time assignment check (`TypeDefine.validateSpecialization`) does not compare kinds. A `T*` <- `T[]` mix inside a generic type can compile.
 - [ ] `Lowering.coerce` still ends with a silent `return value` for pointer mismatches; the pointer-kind check lives in the resolve pass only.
 - [ ] No syntax yet for storing a value through an instance pointer (`p = 7` is an error; an empty `p[]` was floated).
-- [ ] `const` on wrapper struct fields (Box3D, SDL3) is not applied: a `const` field cannot be assigned, even where C allows setting the pointer.
+- [ ] Conversions do not check `const`: a `const T*` can be assigned to a plain `T*`, dropping the protection (the C compiler only warns).
+- [ ] `const` applies to the whole type, so a `const` at an inner pointer level (C `T *const *`) cannot be written. See `Ez.Projects/libs/SDL3/FIXME.md`.
 
 - [ ] It's currently possible to assign a `struct` (and possibly other types) to a numeric literal, resulting in C compiler errors. This should be caught at resolve.
 - [ ] Declaring any `object` in a program pulls in the `Ez` module, whose generated C carries every specialization of a library generic in the package set (for example `Some<RenderPipe>` from `Rain-Render.ez`), which then pulls in `Rain` and `SDL`. `Rain/Examples/Animation/Skinning.ez` links only Assimp, so adding an `object` to it fails at link time with undefined `SDL_*` references. Specializations should only be emitted for modules the entry point reaches.
@@ -73,5 +74,7 @@ Minor improvements that are not bugs: generated code size, compile times, `-O0` 
 - [ ] Make "lazy parsing" where `build.ini` holds module timestamps for entire project structure (`.ez` files) and parses only files reached for from entry.
 
 ## Future
+
+- [ ] Replace the `Aspect[]` special case (`TypeName.isAspectArray`: the elements of the array are the values themselves, not references) with a general `isFlatArray` flag on `TypeDefine`. `aspect` types set it automatically; a `@FlatArray` attribute enables it on any other type. No use case outside `aspect` yet.
 
 - [ ] `memory` base `init`: settle how zeroing is chosen before implementing anything. Options: two base `init` overloads, one over `malloc` and one over `calloc` (needs no compile-time branching, which the compiler does not have yet for `def` parameters); a `def zero Bool` parameter (`me(size, zero)`); or always `calloc` unless the type is marked `@unsafe` (or similar). Rain's `Block<Item>` zeroes with a `memset` after `me(size)` today.

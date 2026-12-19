@@ -74,14 +74,8 @@ public partial class Builder_C
 
 	private void writeConstPointer(StreamWriter writer, TypeName typeName)
 	{
-		if (typeName.isConst())
-		{
-			writer.Write("* const ");
-		}
-		else
-		{
-			writer.Write("*");
-		}
+		// `const` protects what is pointed to; the pointer itself can be rebound.
+		writer.Write("*");
 	}
 
 	private void writeTypePointers(StreamWriter writer, TypeName typeName)

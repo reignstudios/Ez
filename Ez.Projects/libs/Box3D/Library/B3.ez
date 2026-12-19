@@ -153,7 +153,7 @@ struct RecQueryInfo @extern("b3RecQueryInfo")
 	var me.hitCount Int @extern("hitCount")
 	var me.key UInt64 @extern("key")
 	var me.id UInt64 @extern("id")
-	var me.name Char* @extern("name")
+	var me.name const Char* @extern("name")
 }
 
 struct RecQueryHit @extern("b3RecQueryHit")

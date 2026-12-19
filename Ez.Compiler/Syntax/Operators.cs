@@ -434,7 +434,7 @@ public class BinaryOperator : Operator
 					var owner = target.findGenericOwner() ?? source.findGenericOwner();
 					owner?.recordGenericAssignment(target, source, this.token);
 				}
-				if (this.token.line >= 0 && isConstTarget(this.nodeA))
+				if (this.token.line >= 0 && isConstAssignment(this.nodeA))
 				{
 					throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}");
 				}
@@ -507,6 +507,18 @@ public class BinaryOperator : Operator
 			scope = ownerNode.ownScope;
 		if (scope?.owner is not FuncDefine { keyToken.kind: Token.Kind.InitKeyword, ownDefine: TypeDefine owner } || !owner.isEntity()) return null;
 		return call;
+	}
+
+	// `const` protects content, not the binding: a `const` pointer can be rebound unless it is reached through `const` storage.
+	private static bool isConstAssignment(Node target)
+	{
+		target = TakeAction.unwrapParentheses(target);
+		var type = target.getTypeName();
+		if (type == null || !type.isConst() || !type.hasPointerMarks()) return isConstTarget(target);
+		if (target.findTail<Name>()?.define is ParamDefine { isSpecializationParameter: true }) return true;
+		if (target is DotOperator dot) return isConstTarget(dot.nodeA);
+		if (target is Bracket bracket) return isConstTarget(bracket.node);
+		return false;
 	}
 
 	internal static bool isConstTarget(Node node)

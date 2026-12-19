@@ -1,0 +1,13 @@
+struct Holder { var me.name const C.Char* }
+
+func change(holder const Holder)
+{
+	holder.name = "x"
+}
+
+init()
+{
+	var holder Holder
+	holder.name = "a"
+	change(holder)
+}

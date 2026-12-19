@@ -479,9 +479,9 @@ struct GPUVertexAttribute @extern("SDL_GPUVertexAttribute")
 
 struct GPUVertexInputState @extern("SDL_GPUVertexInputState")
 {
-	var me.vertex_buffer_descriptions GPUVertexBufferDescription[] @extern("vertex_buffer_descriptions")
+	var me.vertex_buffer_descriptions const GPUVertexBufferDescription[] @extern("vertex_buffer_descriptions")
 	var me.num_vertex_buffers UInt32                              @extern("num_vertex_buffers")
-	var me.vertex_attributes GPUVertexAttribute[]                  @extern("vertex_attributes")
+	var me.vertex_attributes const GPUVertexAttribute[]                  @extern("vertex_attributes")
 	var me.num_vertex_attributes UInt32                           @extern("num_vertex_attributes")
 
 	init(buffer_descriptions GPUVertexBufferDescription[], num_vertex_buffers UInt32, vertex_attributes GPUVertexAttribute[], num_vertex_attributes UInt32)
@@ -634,7 +634,7 @@ struct GPUColorTargetDescription @extern("SDL_GPUColorTargetDescription")
 
 struct GPUGraphicsPipelineTargetInfo @extern("SDL_GPUGraphicsPipelineTargetInfo")
 {
-	var me.color_target_descriptions GPUColorTargetDescription[] @extern("color_target_descriptions")
+	var me.color_target_descriptions const GPUColorTargetDescription[] @extern("color_target_descriptions")
 	var me.num_color_targets UInt32                             @extern("num_color_targets")
 	var me.depth_stencil_format GPUTextureFormat                @extern("depth_stencil_format")
 	var me.has_depth_stencil_target Bool                        @extern("has_depth_stencil_target")
@@ -685,8 +685,8 @@ struct GPUGraphicsPipelineCreateInfo @extern("SDL_GPUGraphicsPipelineCreateInfo"
 struct GPUShaderCreateInfo @extern("SDL_GPUShaderCreateInfo")
 {
 	var me.code_size C.Size            @extern("code_size")
-	var me.code UInt8[]                @extern("code")
-	var me.entrypoint C.Char[]         @extern("entrypoint")
+	var me.code const UInt8[]                @extern("code")
+	var me.entrypoint const C.Char[]         @extern("entrypoint")
 
 	var me.format GPUShaderFormat      @extern("format")
 	var me.stage GPUShaderStage        @extern("stage")
@@ -859,8 +859,8 @@ struct GPUComputePass     @extern("SDL_GPUComputePass") {}
 struct GPUComputePipelineCreateInfo @extern("SDL_GPUComputePipelineCreateInfo")
 {
 	var me.code_size C.Size                      @extern("code_size")
-	var me.code UInt8[]                          @extern("code")
-	var me.entrypoint C.Char[]                   @extern("entrypoint")
+	var me.code const UInt8[]                          @extern("code")
+	var me.entrypoint const C.Char[]                   @extern("entrypoint")
 	var me.format GPUShaderFormat                @extern("format")
 	var me.num_samplers UInt32                   @extern("num_samplers")
 	var me.num_readonly_storage_textures UInt32  @extern("num_readonly_storage_textures")

@@ -55,7 +55,6 @@ func fsetpos(stream File*, pos const FPos*) Int @extern("fsetpos")
 
 func fseek(stream File*, offset LInt, whence Int) Int @extern("fseek")
 func ftell(stream File*) LInt @extern("ftell")
-func frewind(stream File*) @extern("frewind")
 
 func fread(ptr Void*, size Size, nmemb Size, stream File*) Size @extern("fread")
 func fwrite(ptr const Void*, size Size, nmemb Size, stream File*) Size @extern("fwrite")
@@ -66,8 +65,7 @@ func fgets(str Char*, n Int, stream File*) Char* @extern("fgets")
 func fputc(char Int, stream File*) Int @extern("fputc")
 func fputs(str const Char*, stream File*) Int @extern("fputs")
 
-func getc() Int @extern("getc")
-func gets(str Char*) Char* @extern("gets")
+func getc(stream File*) Int @extern("getc")
 func getChar() Int @extern("getchar")
 
 func putc(char Int, stream File*) Int @extern("putc")
