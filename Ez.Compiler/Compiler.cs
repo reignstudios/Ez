@@ -871,7 +871,7 @@ public class Compiler
 				}
 			}
 			
-			reportBuildTime("╟── #", timer);
+			reportBuildTime("╟ #", "Building objects.", timer);
 
 			try
 			{
@@ -886,7 +886,7 @@ public class Compiler
 
 				linkModules(language, cachePath, buildModules, cstd, mode, compiler, buildPlan);
 				
-				reportBuildTime("╙── #", timer);
+				reportBuildTime("╙ #", "Linking executable.", timer);
 			}
 			finally
 			{
@@ -895,9 +895,9 @@ public class Compiler
 		}
 	}
 
-	private static void reportBuildTime(string step, Stopwatch timer)
+	private static void reportBuildTime(string step, string section, Stopwatch timer)
 	{
-		Console.WriteLine(FormattableString.Invariant($"║ {step} {timer.Elapsed.TotalSeconds:F3}s"));
+		Console.WriteLine(FormattableString.Invariant($"║ {step} {timer.Elapsed.TotalSeconds:F3}s - {section}"));
 	}
 
 	private struct PackageBuildModules

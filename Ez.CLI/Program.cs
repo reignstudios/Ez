@@ -262,7 +262,7 @@ static class Program
 		var libPackage = Compiler.addPackage(ezLibraryDir);
 		var mainPackage = Compiler.addPackage(workingDir);
 
-		timePass("├─ #", "Parse syntax.", Compiler.parse);
+		timePass("├ #", "Parse syntax.", Compiler.parse);
 
 		if (command == Command.Parse)
 		{
@@ -306,13 +306,13 @@ static class Program
 	{
 		var timer = Stopwatch.StartNew();
 
-		timePass("├─ #", "Inject structure.", Compiler.injectPreResolve);
-		timePass("├─ #", "Resolve structure.", Compiler.resolveStructure);
-		timePass("├─ #", "Inject statements", Compiler.injectPostResolve);
-		timePass("├─ #", "Inject all actions.", Compiler.injectAllSetup);
-		timePass("├─ #", "Resolve statements.", Compiler.resolveStatements);
+		timePass("├ #", "Inject structure.", Compiler.injectPreResolve);
+		timePass("├ #", "Resolve structure.", Compiler.resolveStructure);
+		timePass("├ #", "Inject statements", Compiler.injectPostResolve);
+		timePass("├ #", "Inject all actions.", Compiler.injectAllSetup);
+		timePass("├ #", "Resolve statements.", Compiler.resolveStatements);
 		
-		Console.WriteLine(FormattableString.Invariant($"║ └─ # {timer.Elapsed.TotalSeconds:F3}s"));
+		Console.WriteLine(FormattableString.Invariant($"║ └ # {timer.Elapsed.TotalSeconds:F3}s"));
 	}
 
 	static void timePass(string step, string section, Action pass)
