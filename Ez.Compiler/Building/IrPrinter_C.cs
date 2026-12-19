@@ -242,21 +242,8 @@ internal sealed class IrPrinter_C
 
 			case IrStatementKind.FreeScope:
 				writer.WriteLine('{');
-				writeTabs(writer, tabCount + 1);
-				writer.WriteLine($"++{statement.symbol};");
 				this.writeBody(writer, statement.body!, tabCount + 1);
-				writeTabs(writer, tabCount + 1);
-				writer.WriteLine($"if (--{statement.symbol} == 0) {{");
-				this.writeBody(writer, statement.elseBody!, tabCount + 2);
-				writeTabs(writer, tabCount + 1);
-				writer.WriteLine('}');
-				writeTabs(writer, tabCount);
-				writer.WriteLine('}');
-				break;
-
-			case IrStatementKind.FreeExit:
-				writer.WriteLine($"if (--{statement.symbol} == 0) {{");
-				this.writeBody(writer, statement.body!, tabCount + 1);
+				this.writeBody(writer, statement.elseBody!, tabCount + 1);
 				writeTabs(writer, tabCount);
 				writer.WriteLine('}');
 				break;

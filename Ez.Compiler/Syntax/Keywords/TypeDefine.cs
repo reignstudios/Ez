@@ -586,7 +586,13 @@ public class TypeDefine : KeyDefine
 			new TypeName(Compiler.cType_Void!.nameToken, null, [Token.MultiplyOperator])
 		);
 		
-		lostRoot = codeDef.injectVarDefine(_lost_NameToken, makeRootType(), this.ownModule, this, true);
+		// Points at the lost list of the innermost active `free` scope that drains this type, or is nil.
+		var lostRootType = new DotOperator(
+			Token.DotOperator,
+			new TypeName(Token.C, null, null),
+			new TypeName(Compiler.cType_Void!.nameToken, null, [Token.MultiplyOperator, Token.ArrayPointer])
+		);
+		lostRoot = codeDef.injectVarDefine(_lost_NameToken, lostRootType, this.ownModule, this, true);
 		lostRoot.isCompilerGenerated = true;
 		
 		if (this.isMemory()) return;
@@ -627,13 +633,9 @@ public class TypeDefine : KeyDefine
 				// Inline storage cannot wait on a lost list, so `fini` runs at the drop on both paths.
 				this.injectFinalizerCalls(killCode);
 				this.injectFreeMemberCalls(killCode, this, new Name(Token.MeKeyword), this.killFuncDefine, false);
-				var defer = new LocalScope();
-				this.injectFinalizerCalls(defer);
-				var depth = new Name(Compiler.ezVar_freeDepth!.nameToken) { define = Compiler.ezVar_freeDepth };
-				freeCode.addNode(new IfAction(this.ownModule, this.freeFuncDefine, freeCode, Token.IfKeyword, depth, defer));
-				this.injectFreeMemberCalls(defer, this, new Name(Token.MeKeyword), this.freeFuncDefine, true);
-				defer.addNode(new ReturnAction(this.ownModule, this.freeFuncDefine, defer, Token.ReturnKeyword, null));
-				freeCode.addNode(memberDestructorCall(new Name(Token.MeKeyword), _kill_NameToken));
+				// `_free` drops owned members through their own `_free`, so each heap member defers if its type has an active lost list.
+				this.injectFinalizerCalls(freeCode);
+				this.injectFreeMemberCalls(freeCode, this, new Name(Token.MeKeyword), this.freeFuncDefine, true);
 			}
 			return;
 		}
@@ -779,12 +781,21 @@ public class TypeDefine : KeyDefine
 	private void injectFreeDispatch()
 	{
 		var scope = (CodeScope)this.freeFuncDefine!.definition!;
-		var depth = new Name(Compiler.ezVar_freeDepth!.nameToken) { define = Compiler.ezVar_freeDepth };
 		var lost = this.lostRoot!;
 		var defer = new LocalScope();
-		var branch = new IfAction(this.ownModule, this.freeFuncDefine, scope, Token.IfKeyword, depth, defer);
+
+		// Ez: `if _lost != nil { me.next = _lost[0]; _lost[0] = me; return }`
+		var isDeferring = new BinaryOperator(Token.NotEqualOperator, new Name(lost.nameToken) { define = lost }, new Literal(Token.NoneLiteral));
+		var branch = new IfAction(this.ownModule, this.freeFuncDefine, scope, Token.IfKeyword, isDeferring, defer);
 		
 		scope.addNode(branch);
+
+		Node lostHead() => new Bracket(
+			new Name(lost.nameToken) { define = lost },
+			Token.OpenBracket,
+			Token.CloseBracket,
+			[new IntegerLiteral(Token.ZeroLiteral)]
+		);
 		
 		defer.addNode(
 			new BinaryOperator(
@@ -794,14 +805,14 @@ public class TypeDefine : KeyDefine
 					new Name(Token.MeKeyword),
 					new Name(objectNext_NameToken)
 				),
-				new Name(lost.nameToken) { define = lost }
+				lostHead()
 			)
 		);
 		
 		defer.addNode(
 			new BinaryOperator(
 				Token.EqualOperator,
-				new Name(lost.nameToken) { define = lost },
+				lostHead(),
 				new Name(Token.MeKeyword)
 			)
 		);

@@ -37,13 +37,13 @@ init()
 	free {
 		free { drop(Item(), 2) }
 		var fresh = Item()
-		if fresh.genID != 0 { C.Lib.exit(1) }
+		if fresh.genID != 1 { C.Lib.exit(1) } # The inner scope drained, so its item is reused.
 	}
 	out recycled = Item()
-	if recycled.genID != 1 { C.Lib.exit(2) }
+	if recycled.genID != 2 { C.Lib.exit(2) }
 	early(take recycled)
 	out again = Item()
-	if again.genID != 2 { C.Lib.exit(3) }
+	if again.genID != 3 { C.Lib.exit(3) }
 	for {
 		free {
 			drop(take again, 0)
@@ -51,7 +51,7 @@ init()
 		}
 	}
 	var last = Item()
-	if last.genID != 3 { C.Lib.exit(4) }
+	if last.genID != 4 { C.Lib.exit(4) }
 	ref entry = Entry()
 	free {
 		var box = Box<Int>(1)

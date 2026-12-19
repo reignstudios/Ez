@@ -251,7 +251,7 @@ internal sealed class IrSwitchCase
 	}
 }
 
-internal enum IrStatementKind { Assign, Call, If, Switch, Loop, Block, Break, Continue, Return, Drop, FreeScope, FreeExit, Abort }
+internal enum IrStatementKind { Assign, Call, If, Switch, Loop, Block, Break, Continue, Return, Drop, FreeScope, Abort }
 
 internal sealed class IrStatement
 {
@@ -260,10 +260,10 @@ internal sealed class IrStatement
 	internal IrPlace? place; // Assign: destination. Call: result, or null.
 	internal IrValue? value; // Assign, If: condition, Switch: integer or enum operand, Return, Drop: argument.
 	internal List<IrSwitchCase>? cases; // Switch.
-	internal string? symbol; // Call and Drop: function. FreeScope: depth counter.
+	internal string? symbol; // Call and Drop: function.
 	internal IrValue[]? arguments; // Call.
 	internal List<IrStatement>? body; // If, Loop, Block, FreeScope.
-	internal List<IrStatement>? elseBody; // If. FreeScope: runs when the depth returns to zero.
+	internal List<IrStatement>? elseBody; // If. FreeScope: restores the enclosing lost lists and drains its own.
 	internal int label; // Loop, Block, Break.
 	internal string? text; // Abort: message literal.
 
@@ -325,15 +325,9 @@ internal sealed class IrStatement
 		return new IrStatement(IrStatementKind.Drop) { symbol = symbol, value = argument };
 	}
 
-	internal static IrStatement freeScope(string depthSymbol, List<IrStatement> body, List<IrStatement> drain)
+	internal static IrStatement freeScope(List<IrStatement> body, List<IrStatement> exit)
 	{
-		return new IrStatement(IrStatementKind.FreeScope) { symbol = depthSymbol, body = body, elseBody = drain };
-	}
-
-	// Leaves a free scope early (before a `return` or `break`): depth decrement, then the drain at depth zero.
-	internal static IrStatement freeExit(string depthSymbol, List<IrStatement> drain)
-	{
-		return new IrStatement(IrStatementKind.FreeExit) { symbol = depthSymbol, body = drain };
+		return new IrStatement(IrStatementKind.FreeScope) { body = body, elseBody = exit };
 	}
 
 	internal static IrStatement abort(string message)

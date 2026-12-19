@@ -168,17 +168,13 @@ internal static class IrDump
 				break;
 
 			case IrStatementKind.FreeScope:
-				writer.WriteLine($"free {statement.symbol}");
+				writer.WriteLine("free");
 				writeBody(writer, statement.body!, tabCount + 1);
 				for (int i = 0; i < tabCount; ++i) writer.Write('\t');
 				writer.WriteLine("drain");
 				writeBody(writer, statement.elseBody!, tabCount + 1);
 				break;
 
-			case IrStatementKind.FreeExit:
-				writer.WriteLine($"freeExit {statement.symbol}");
-				writeBody(writer, statement.body!, tabCount + 1);
-				break;
 
 			case IrStatementKind.Abort:
 				writer.WriteLine($"abort {statement.text}");

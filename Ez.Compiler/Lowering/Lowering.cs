@@ -950,18 +950,25 @@ internal sealed class Lowering
 
 	// --- Statements
 
-	private string freeDepthSymbol()
+	// One type a free scope can lose: the scope's own lost list, and the list that was active before it.
+	private sealed class LostRoot
 	{
-		return this.names.pathSymbol(Compiler.ezVar_freeDepth!);
+		internal string symbol = "";
+		internal IrLocal root = null!;
+		internal IrLocal saved = null!;
+		internal TypeDefine owner = null!;
+		internal TypeName type = null!;
 	}
 
-	// Destroys everything deferred to a type's lost list, for each type the free scope can lose.
-	private List<IrStatement> lowerDrain(FreeScope scope)
+	private readonly Dictionary<FreeScope, List<LostRoot>> freeScopeRoots = new();
+
+	// Gives the scope an empty lost list for each type it can lose and makes it the active one.
+	private void lowerFreeEnter(FreeScope scope)
 	{
-		var outer = this.statements;
-		var drain = new List<IrStatement>();
-		this.statements = drain;
+		var roots = new List<LostRoot>();
+		this.freeScopeRoots[scope] = roots;
 		var voidPointer = IrType.pointer(IrType.voidType);
+		var rootPointer = IrType.pointer(voidPointer);
 
 		var lostTypes = scope.lostTypes;
 		var active = this.names.activeBindings();
@@ -974,11 +981,40 @@ internal sealed class Lowering
 			var owner = definition?.getTypeDefine() ?? definition;
 			if (owner == null || owner.killFuncDefine == null || owner.lostRoot == null) continue;
 
-			var rootSymbol = this.names.pathSymbolIn(owner.lostRoot, type);
-			this.function.addExtern(rootSymbol, voidPointer);
-			var root = IrPlace.ofGlobal(rootSymbol, voidPointer);
+			var entry = new LostRoot();
+			entry.symbol = this.names.pathSymbolIn(owner.lostRoot, type);
+			entry.root = this.function.addTemporary(voidPointer);
+			entry.saved = this.function.addTemporary(rootPointer);
+			entry.owner = owner;
+			entry.type = type;
+			roots.Add(entry);
+
+			this.function.addExtern(entry.symbol, rootPointer);
+			var activeRoot = IrPlace.ofGlobal(entry.symbol, rootPointer);
+			this.statements.Add(IrStatement.assign(IrPlace.ofLocal(entry.root), IrValue.ofNil(voidPointer)));
+			this.statements.Add(IrStatement.assign(IrPlace.ofLocal(entry.saved), IrValue.read(activeRoot)));
+			this.statements.Add(IrStatement.assign(activeRoot, IrValue.addressOf(IrPlace.ofLocal(entry.root))));
+		}
+	}
+
+	// Hands each type's active lost list back to the enclosing level, then destroys what this scope lost.
+	// The lists are restored first, so anything a destructor drops goes to the enclosing level.
+	private void lowerFreeExit(FreeScope scope)
+	{
+		if (!this.freeScopeRoots.TryGetValue(scope, out var roots)) throw unsupported("free scope exit");
+		var voidPointer = IrType.pointer(IrType.voidType);
+		var rootPointer = IrType.pointer(voidPointer);
+
+		foreach (var entry in roots)
+		{
+			this.statements.Add(IrStatement.assign(IrPlace.ofGlobal(entry.symbol, rootPointer), IrValue.read(IrPlace.ofLocal(entry.saved))));
+		}
+
+		foreach (var entry in roots)
+		{
+			var root = IrPlace.ofLocal(entry.root);
 			var lost = IrPlace.ofLocal(this.function.addTemporary(voidPointer));
-			var header = IrValue.cast(IrValue.read(lost), IrType.pointer(this.namedType(owner.getHeapHeaderDefine()!, null)));
+			var header = IrValue.cast(IrValue.read(lost), IrType.pointer(this.namedType(entry.owner.getHeapHeaderDefine()!, null)));
 			var next = IrPlace.ofField(IrPlace.ofTarget(header), "_next", voidPointer);
 
 			var label = this.function.addLabel();
@@ -988,13 +1024,10 @@ internal sealed class Lowering
 				IrStatement.branch(isEmpty, new List<IrStatement> { IrStatement.leave(label) }, null),
 				IrStatement.assign(lost, IrValue.read(root)),
 				IrStatement.assign(root, IrValue.read(next)),
-				IrStatement.drop(this.names.calleeSymbol(owner.killFuncDefine, type, null), IrValue.read(lost))
+				IrStatement.drop(this.names.calleeSymbol(entry.owner.killFuncDefine!, entry.type, null), IrValue.read(lost))
 			};
-			drain.Add(IrStatement.loop(label, body));
+			this.statements.Add(IrStatement.loop(label, body));
 		}
-
-		this.statements = outer;
-		return drain;
 	}
 
 	// Drops the owners a scope or exit is responsible for. `exits` are free scopes left on the way, by position.
@@ -1006,7 +1039,7 @@ internal sealed class Lowering
 		{
 			while (exits != null && exitIndex < exits.Count && exits[exitIndex].Item1 == i)
 			{
-				this.statements.Add(IrStatement.freeExit(this.freeDepthSymbol(), this.lowerDrain(exits[exitIndex].Item2)));
+				this.lowerFreeExit(exits[exitIndex].Item2);
 				++exitIndex;
 			}
 			if (i == count) break;
@@ -1160,8 +1193,16 @@ internal sealed class Lowering
 
 	private void lowerFreeScope(FreeScope scope)
 	{
+		this.lowerFreeEnter(scope);
 		var body = this.lowerBlock(scope.definition);
-		this.statements.Add(IrStatement.freeScope(this.freeDepthSymbol(), body, this.lowerDrain(scope)));
+
+		var outer = this.statements;
+		var exit = new List<IrStatement>();
+		this.statements = exit;
+		this.lowerFreeExit(scope);
+		this.statements = outer;
+
+		this.statements.Add(IrStatement.freeScope(body, exit));
 	}
 
 	private void lowerFree(FreeAction freeAction)

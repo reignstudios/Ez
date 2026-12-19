@@ -87,7 +87,7 @@ internal sealed class FreeScopeAnalysis(FreeScope rootScope)
 		{
 			type ??= owner.selfTypeName;
 			lostTypes.TryAdd(newTypeKeyText(type), type);
-			// Its member drops run from _kill after the depth is zero.
+			// Its member drops run from _kill, after this scope has handed its lost lists back.
 			return;
 		}
 
