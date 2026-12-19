@@ -7,9 +7,7 @@ func calloc(nmemb C.Size, size C.Size) C.Void* @extern("SDL_calloc")
 func realloc(mem C.Void*, size C.Size) C.Void* @extern("SDL_realloc")
 
 func strstr(haystack const C.Char*, needle const C.Char*) C.Char* @extern("SDL_strstr")
-#func snprintf(text C.Char*, maxlen Size, fmt C.Char*, ...) C.Int @extern("SDL_snprintf")
-func snprintf(text C.Char*, maxlen C.Size, fmt const C.Char*, str C.Char*) C.Int @extern("SDL_snprintf")
-func snprintf(text C.Char*, maxlen C.Size, fmt C.Char*, str1 C.Char*, str2 C.Char*) C.Int @extern("SDL_snprintf") # HACK: Duplicate with more parameters for `Rain.Engine-Shader.ez` code.
+func snprintf(text C.Char*, maxlen C.Size, fmt const C.Char*, ...) C.Int @extern("SDL_snprintf")
 
 func min(a C.Double, b C.Double) C.Double @extern("SDL_min")
 func max(a C.Double, b C.Double) C.Double @extern("SDL_max")

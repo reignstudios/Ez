@@ -296,6 +296,9 @@ Each entity type tracks the number of live slots separately from its backing arr
 - **Initializer**: A compile-time value: a literal, a parenthesized compile-time value, or a non-assignment operator expression whose operands are all compile-time values. Calls and binding references are excluded. Allowing references to other `def` constants is planned. An `@extern` declaration can omit the initializer.
 - **Allowed types**: `struct` (with `@integer(signed)` or `@decimal`), `enum` values
 
+### C variadic functions
+An `@extern` `func` can end its parameter list with `...`, as in `func printf(format const Char*, ...) Int @extern("printf")`. It must be the last parameter and follow at least one named parameter. A call must supply every named parameter and can pass any number of further values, which are not type-checked and are passed as written (C applies its default argument promotions). Variadic arguments cannot take ownership. Functions with an Ez body cannot declare `...`.
+
 `@integer(signed)` marks an integer type and takes a Boolean signedness flag. Bare `@decimal` marks a floating-point type. Both require `@extern(name, size, alignment)`; its constant size and alignment expressions describe the target representation in bytes.
 
 Integer literals use the smallest fitting fixed-width Ez type, preferring a signed type at the same width. For example, `127` is `Int8`, `128` is `UInt8`, and `-129` is `Int16`. Integer variable declarations inferred directly from a literal use at least `Int32` when the value fits it, then `Int64` or `UInt64` as needed. Decimal literals use `Num32` when the shortest round-trip decimal spelling of the rounded 32-bit value parses to the same 64-bit value as the original spelling (for example, `-0.2`); otherwise they use `Num64`.

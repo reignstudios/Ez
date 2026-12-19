@@ -236,6 +236,12 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 	public override void writeParamDefine(StreamWriter writer, ParamDefine parameter)
 	{
+		if (parameter is VarArgsParamDefine)
+		{
+			writer.Write(Lexer.VarArgsOperator);
+			return;
+		}
+
 		if (parameter.hasKeyToken())
 		{
 			this.writeToken(writer, parameter.keyToken);

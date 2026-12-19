@@ -239,6 +239,18 @@ public struct Parser
 			return;
 		}
 
+		if (currentChar == Lexer.DotOperator && this.index + 2 < this.source.text.Length &&
+			this.source.text[this.index + 1] == Lexer.DotOperator && this.source.text[this.index + 2] == Lexer.DotOperator)
+		{
+			this.token.kind = Token.Kind.VarArgsOperator;
+			this.readSingle();
+			var first = this.token.index;
+			this.readSingle();
+			this.readSingle();
+			this.token.index = first;
+			return;
+		}
+
 		// Single-character operators.
 		switch (currentChar)
 		{
@@ -999,6 +1011,14 @@ public struct Parser
 		var parameters = new ParamDefine[0];
 		while (!this.isDone && this.token.kind != Token.Kind.CloseParameter)
 		{
+			if (this.token.kind == Token.Kind.VarArgsOperator)
+			{
+				if (parameters.Length == 0)
+					throw new Compiler.Error($"A named parameter is required before `...`: {this.token.toError()}");
+				parameters = parameters.Add(this.parseVarArgsParameter(ownModule, ownDefine, ownScope));
+				break;
+			}
+
 			var parameter = this.parseFuncParameter(ownModule, ownDefine, ownScope);
 			parameters = parameters.Add(parameter);
 		}
@@ -1006,6 +1026,15 @@ public struct Parser
 		this.readNextExpectedToken(Token.Kind.CloseParameter);
 
 		return parameters;
+	}
+
+	private VarArgsParamDefine parseVarArgsParameter(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var operToken = this.readNextExpectedToken(Token.Kind.VarArgsOperator);
+		if (this.token.kind != Token.Kind.CloseParameter)
+			throw new Compiler.Error($"`...` must be the last parameter: {operToken.toError()}");
+
+		return new VarArgsParamDefine(ownModule, ownDefine, ownScope, operToken);
 	}
 
 	// ---

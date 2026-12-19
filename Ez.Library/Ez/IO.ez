@@ -6,13 +6,4 @@ use @extern("stdio.h") # TODO: Use `Ez.C`
 func print(text Text) @extern("puts")
 
 # TODO: Alias these to `StdIO.printf`?
-func write(text Text) @extern("printf")
-
-func write(text Text, value Char) @extern("printf")
-func write(text Text, value Text) @extern("printf")
-
-func write(text Text, value Int) @extern("printf")
-func write(text Text, value Integer) @extern("printf")
-
-func write(text Text, value Num) @extern("printf")
-func write(text Text, value Number) @extern("printf")
+func write(text Text, ...) @extern("printf")

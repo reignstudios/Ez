@@ -94,6 +94,7 @@ public struct Token
 		// Operators
 		DotOperator,
 		CommaOperator,
+		VarArgsOperator,
 
 		ColonOperator,
 		CastOperator,

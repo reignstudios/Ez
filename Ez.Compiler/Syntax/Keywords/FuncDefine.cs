@@ -64,6 +64,19 @@ public class FuncDefine : KeyDefine
 		return this.returnDefine?.getPointerDepth(context, depth) ?? depth;
 	}
 
+	internal bool hasVarArgs()
+	{
+		return this.parameters != null && this.parameters.Length != 0 && this.parameters[this.parameters.Length - 1] is VarArgsParamDefine;
+	}
+
+	// The number of declared parameters, excluding a trailing `...`.
+	internal int getFixedParameterCount()
+	{
+		if (this.parameters == null) return 0;
+		if (this.hasVarArgs()) return this.parameters.Length - 1;
+		return this.parameters.Length;
+	}
+
 	public bool hasParameter(ParamDefine parameter)
 	{
 		if (this.parameters == null) return false;
@@ -335,6 +348,9 @@ public class FuncDefine : KeyDefine
 						this.keyToken.kind == Token.Kind.IterKeyword
 					))
 					throw new Compiler.Error($"Invalid generic `def` parameter: {parameter.nameToken.toError()}");
+
+				if (parameter is VarArgsParamDefine && (this.keyToken.kind != Token.Kind.FuncKeyword || !this.hasAttribute<ExternAttribute>()))
+					throw new Compiler.Error($"`...` is only allowed in an `@extern` function: {parameter.nameToken.toError()}");
 			}
 		}
 		
@@ -434,12 +450,23 @@ public class FuncDefine : KeyDefine
 
 		if (this.parameters != null && call.arguments != null)
 		{
-			if (this.parameters.Length != call.arguments.Length) return false;
+			var fixedCount = this.getFixedParameterCount();
+			if (this.hasVarArgs())
+			{
+				if (call.arguments.Length < fixedCount) return false;
+
+				// Variadic arguments are untyped; they only need to be values.
+				for (int i = fixedCount; i < call.arguments.Length; ++i)
+				{
+					if (call.arguments[i].isTypeName() || call.arguments[i].getTypeDefine() == null) return false;
+				}
+			}
+			else if (fixedCount != call.arguments.Length) return false;
 
 			var genericContextTypeName = call.getGenericContextTypeName();
 			var slots = new System.Collections.Generic.List<Generic>();
 			
-			for (int i = 0; i < this.parameters.Length; ++i)
+			for (int i = 0; i < fixedCount; ++i)
 			{
 				var parameter = this.parameters[i];
 				if (!parameter.isSpecializationParameter) continue;
@@ -452,7 +479,7 @@ public class FuncDefine : KeyDefine
 			
 			var functionBindings = slots.Count == 0 ? null : new UsedGenerics(slots.ToArray());
 
-			for (int i = 0; i < this.parameters.Length; ++i)
+			for (int i = 0; i < fixedCount; ++i)
 			{
 				var param = this.parameters[i];
 				if (param.isTypeParameter) continue;

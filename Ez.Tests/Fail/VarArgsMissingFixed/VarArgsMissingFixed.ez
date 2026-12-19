@@ -1,0 +1,5 @@
+init()
+{
+	var buffer C.Char[] = C.Lib.malloc(8)
+	C.IO.snprintf(buffer, 8)
+}

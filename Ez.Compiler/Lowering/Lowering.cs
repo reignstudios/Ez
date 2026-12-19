@@ -2422,7 +2422,8 @@ internal sealed class Lowering
 		if (needValue && returnType.kind == IrTypeKind.Void) throw unsupported("void call as value");
 
 		var count = argumentNodes == null ? 0 : argumentNodes.Length;
-		if (count != (callee.parameters == null ? 0 : callee.parameters.Length)) throw unsupported("argument count");
+		var fixedCount = callee.getFixedParameterCount();
+		if (callee.hasVarArgs() ? count < fixedCount : count != fixedCount) throw unsupported("argument count");
 
 		var nodes = new List<Node>();
 		var lowered = new List<IrValue>();
@@ -2437,8 +2438,23 @@ internal sealed class Lowering
 
 		for (int i = 0; i < count; ++i)
 		{
-			var parameter = callee.parameters![i];
 			var argument = argumentNodes![i];
+			if (i >= fixedCount)
+			{
+				// A variadic argument is passed as written; C applies its default promotions.
+				nodes.Add(argument);
+				if (containsCall(argument))
+				{
+					for (int earlier = 0; earlier < lowered.Count; ++earlier)
+					{
+						if (!this.isStable(lowered[earlier])) lowered[earlier] = this.spill(lowered[earlier]);
+					}
+				}
+				lowered.Add(this.lowerValue(argument));
+				continue;
+			}
+
+			var parameter = callee.parameters![i];
 			if (parameter.isSpecializationParameter) continue; // Part of the callee's name, not an argument.
 			var typeName = parameter.getTypeName();
 			if (typeName != null) typeName = this.names.calleeType(typeName, callee, context, values);

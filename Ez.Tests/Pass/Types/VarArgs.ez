@@ -1,0 +1,23 @@
+func three() Int { return 3 }
+
+init()
+{
+	var buffer C.Char[] = C.Lib.malloc(64)
+
+	# No variadic arguments.
+	if C.IO.snprintf(buffer, 64, "abc") != 3 { C.Lib.exit(1) }
+	if buffer[2] != 'c' { C.Lib.exit(2) }
+
+	# Mixed variadic argument types.
+	var count Int = 12
+	var written = C.IO.snprintf(buffer, 64, "%d-%s-%d", count, "xy", three())
+	if written != 7 { C.Lib.exit(3) }
+	if buffer[0] != '1' or buffer[3] != 'x' or buffer[6] != '3' { C.Lib.exit(4) }
+
+	# Decimal arguments.
+	var half Num = 0.5
+	if C.IO.snprintf(buffer, 64, "%.1f", half) != 3 { C.Lib.exit(5) }
+	if buffer[2] != '5' { C.Lib.exit(6) }
+
+	C.Lib.free(buffer)
+}

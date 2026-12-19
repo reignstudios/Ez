@@ -272,7 +272,14 @@ public class Call : Bracket
 
 		if (this.arguments != null && this.funcDefine.parameters != null)
 		{
-			var count = System.Math.Min(this.arguments.Length, this.funcDefine.parameters.Length);
+			var count = System.Math.Min(this.arguments.Length, this.funcDefine.getFixedParameterCount());
+
+			// Variadic arguments have no binding, so they cannot take ownership.
+			for (int i = count; i < this.arguments.Length; ++i)
+			{
+				CopyAction.validateOwningTarget(this.arguments[i], Token.Kind.None);
+			}
+
 			for (int i = 0; i < count; ++i)
 			{
 				var param = this.funcDefine.parameters[i];

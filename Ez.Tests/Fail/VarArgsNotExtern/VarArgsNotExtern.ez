@@ -1,0 +1,8 @@
+func log(format Text, ...)
+{
+}
+
+init()
+{
+	log("abc", 1)
+}

@@ -82,6 +82,7 @@ public static class Lexer
 	// Operators
 	public const char DotOperator = '.';
 	public const char CommaOperator = ',';
+	public const string VarArgsOperator = "...";
 	public const char ColonOperator = ':';
 	public const string CastOperator = "::";
 	public const char EqualOperator = '=';
