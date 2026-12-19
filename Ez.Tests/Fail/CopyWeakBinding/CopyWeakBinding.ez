@@ -11,6 +11,6 @@ object Node
 init()
 {
 	var n = Node(10)
-	var weakNode Node! = n
+	ref weakNode Node! = n
 	out bad = copy weakNode
 }

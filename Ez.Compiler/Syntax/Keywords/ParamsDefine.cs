@@ -55,7 +55,6 @@ public class ParamDefine : DataDefine
 		var actualTypeDef = resolvedTypeDef.getTypeDefine() ?? resolvedTypeDef;
 		if (actualTypeDef is GenericDefine) return;
 
-		this.validateRefUnownedMark(resolvedTypeName, "parameter", this.nameToken);
 		this.validateQuestionMark(resolvedTypeName, actualTypeDef, "parameter", this.nameToken);
 		this.validateOwnedObjectModifier(Token.Kind.InKeyword, "in", "parameter", resolvedTypeName, actualTypeDef, this.nameToken);
 	}
@@ -119,7 +118,6 @@ public class ReturnDefine : DataDefine
 			? this.ownDefine.nameToken
 			: this.nameToken;
 
-		this.validateRefUnownedMark(resolvedTypeName, "return", errToken);
 		this.validateQuestionMark(resolvedTypeName, actualTypeDef, "return", errToken);
 		this.validateOwnedObjectModifier(Token.Kind.OutKeyword, "out", "return", resolvedTypeName, actualTypeDef, errToken);
 	}

@@ -29,7 +29,7 @@ entity Spaceship
 
 entity Missile
 {
-	var me.ship Spaceship!
+	ref me.ship Spaceship!
 	var me.place Place2D
 	var me.motion Motion2D
 	

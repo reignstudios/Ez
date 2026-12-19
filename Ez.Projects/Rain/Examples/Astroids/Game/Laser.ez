@@ -1,5 +1,3 @@
-#use Ez.Math
-
 def capacity UInt32 = 256
 
 struct Shot
@@ -17,9 +15,7 @@ func update(
 	shots Shot[],
 	removed UInt32)
 {
-	if flight.firing {
-		pool.remainder = pool.remainder + 6 * dt
-	}
+	if flight.firing { pool.remainder += 6 * dt }
 	
 	var count = UInt32::pool.remainder
 	pool.remainder = pool.remainder - count

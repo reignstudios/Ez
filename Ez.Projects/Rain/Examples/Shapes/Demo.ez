@@ -1,7 +1,7 @@
 use Rain
 use Ez.Math
 
-var camera CameraControls.OrbitCamera!
+ref camera CameraControls.OrbitCamera!
 
 init()
 {

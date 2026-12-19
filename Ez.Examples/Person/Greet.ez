@@ -17,7 +17,7 @@ object Animal
 object Person Animal
 {
 	var me.fruit Fruit?
-	var me.friend Person!
+	ref me.friend Person!
 
 	init(name Text, age Number)
 	{

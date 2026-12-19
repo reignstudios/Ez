@@ -1,5 +1,3 @@
-use Ez.Math
-
 struct FragmentUniforms
 {
 	var me.lightPosition Vec4D

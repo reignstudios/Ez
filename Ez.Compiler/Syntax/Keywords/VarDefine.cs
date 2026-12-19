@@ -126,9 +126,17 @@ public class VarDefine : DataDefine
 			var isStackLocal = this.isLocal() && this.meToken == null;
 			var isTupleField = this.isMember() && this.ownDefine is TypeDefine ownerType && ownerType.keyToken.kind == Token.Kind.TupleKeyword;
 
-			if (!isStackLocal && !isTupleField)
+			// A weak (`!`) reference is a `ref` that can be stored anywhere.
+			var isWeakRef = false;
+			if (this.isRef() && this.typeNode != null)
 			{
-				throw new Compiler.Error($"`{this.keyToken.toText()}` binding is only valid on the stack (or `tuple` fields): {this.nameToken.toError()}");
+				var declaredType = this.typeNode.findTail<TypeName>();
+				isWeakRef = declaredType != null && declaredType.isWeak();
+			}
+
+			if (!isStackLocal && !isTupleField && !isWeakRef)
+			{
+				throw new Compiler.Error($"`{this.keyToken.toText()}` binding is only valid on the stack (or `tuple` fields), unless it is a weak `ref T!`: {this.nameToken.toError()}");
 			}
 		}
 	}
@@ -153,7 +161,7 @@ public class VarDefine : DataDefine
 			return;
 		}
 
-		this.validateRefUnownedMark(resolvedTypeName, "binding", this.nameToken);
+		this.validateWeakBinding(this.nameToken);
 		this.validateQuestionMark(resolvedTypeName, actualTypeDef, "binding", this.nameToken);
 		this.validateOwnedObjectModifier(Token.Kind.OutKeyword, "out", "binding", resolvedTypeName, actualTypeDef, this.nameToken);
 
@@ -227,10 +235,11 @@ public class VarDefine : DataDefine
 		}
 		else if (actualTypeDef.keyToken.kind == Token.Kind.EntityKeyword)
 		{
+			// A `var` of a generic type can still hold a weak entity type argument.
 			var isValidEntityBinding = this.isRef() || (this.isVar() && resolvedTypeName.isWeak());
 			if (!isValidEntityBinding)
 			{
-				throw new Compiler.Error($"`entity` types cannot be strongly owned; use `ref` on the stack or weak `!` binding: {this.nameToken.toError()}");
+				throw new Compiler.Error($"`entity` types cannot be strongly owned; use `ref` on the stack or a weak `ref T!` binding: {this.nameToken.toError()}");
 			}
 		}
 		else if (actualTypeDef.keyToken.kind == Token.Kind.AspectKeyword)

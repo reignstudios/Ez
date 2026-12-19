@@ -53,7 +53,7 @@ init()
 
 	# A weak reference is valid while its target lives.
 	out doomed = Item(7)
-	var weak Item! = doomed
+	ref weak Item! = doomed
 	if !weak { C.Lib.exit(4) }
 	if weak { } else { C.Lib.exit(5) }
 	free doomed

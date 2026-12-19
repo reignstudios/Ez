@@ -48,7 +48,7 @@ init()
 
 	# A stale weak reference counts as invalid.
 	out doomed = Item(7)
-	var weak Item! = doomed
+	ref weak Item! = doomed
 	ref live = weak ?? first
 	if live.id != 7 { C.Lib.exit(9) }
 	free doomed

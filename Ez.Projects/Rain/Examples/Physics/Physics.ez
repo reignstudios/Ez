@@ -9,7 +9,7 @@ use Ez.Math
 
 var worldId B3.WorldId
 #var groundID B3.BodyId
-var groundBox PhysicsBox!
+ref groundBox PhysicsBox!
 def groundSize Num = 40
 
 def boxCount Int = 1024
@@ -20,7 +20,7 @@ def boxSpacing Num = 3
 var context Context
 var pipe RenderPipe
 
-var camera Camera3D!
+ref camera Camera3D!
 var cameraTime Time
 var cameraHeight Num = 8
 var cameraRadius Num = 32

@@ -1,6 +1,3 @@
-#use Rain
-#use Ez.Math
-
 def smokeCount UInt32 = 512
 
 struct SmokeUniforms

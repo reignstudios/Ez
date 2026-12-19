@@ -16,7 +16,7 @@ piece Chain<Item>
 	
 	object Link<Item>
 	{
-		var me.prev Link<Item>!
+		ref me.prev Link<Item>!
 		var me.next Link<Item>?
 		var me.item Item
 		

@@ -67,7 +67,7 @@ object TreeNode
 	var me.value Int
 	var me.left TreeNode?
 	var me.right TreeNode?
-	var me.peer TreeNode!
+	ref me.peer TreeNode!
 
 	init(value Int)
 	{

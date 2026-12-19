@@ -136,6 +136,12 @@ public class TypeName : Name
 		{
 			throw new Compiler.Error($"Type marks require a heap type, except `?` on a `ref` inline type: {this.markToken.Value.toError()}");
 		}
+
+		// A `memory` header has no generation ID to validate a weak reference against.
+		if (this.isWeak() && actualTypeDef.isMemory())
+		{
+			throw new Compiler.Error($"A `memory` type cannot be weakly referenced: {this.markToken.Value.toError()}");
+		}
 	}
 
 	private void validateGenericArity()

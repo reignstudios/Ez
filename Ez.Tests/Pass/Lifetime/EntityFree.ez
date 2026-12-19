@@ -15,7 +15,7 @@ entity DerivedUnit Unit {
 init() {
 	ref first = DerivedUnit(1)
 	ref last = DerivedUnit(2)
-	var weak DerivedUnit! = last
+	ref weak DerivedUnit! = last
 	if weak != nil {
 		if weak.readX() != 2 { C.Lib.exit(7) }
 	} else { C.Lib.exit(8) }

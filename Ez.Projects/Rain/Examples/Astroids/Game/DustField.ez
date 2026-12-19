@@ -1,6 +1,3 @@
-#use Rain
-#use Ez.Math
-
 def particleCount UInt32 = 2048
 
 struct DustComputeUniforms

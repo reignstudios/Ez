@@ -2,14 +2,14 @@ use Ez
 
 object Person
 {
-	var foo Foo!
+	ref foo Foo!
 	var all List[Person!]
 	
 	var me.name Text = "Unknown"
 	var me.age Years = 0
 	
 	var me.child Person?
-	var me.friend Person!
+	ref me.friend Person!
 	
 	func me.greet()
 	{

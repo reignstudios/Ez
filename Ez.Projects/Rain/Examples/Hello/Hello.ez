@@ -6,7 +6,7 @@ use Ez.Math
 
 var context Context
 var pipe RenderPipe
-var camera Camera3D!
+ref camera Camera3D!
 
 var triPreset MeshPreset3D
 var triMesh MeshResource3D

@@ -1,0 +1,11 @@
+object Node
+{
+	var me.val Int
+	init(val Int) { me.val = val }
+}
+
+init()
+{
+	var n = Node(10)
+	var weakNode Node! = n
+}

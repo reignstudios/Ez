@@ -28,7 +28,7 @@ object Armor
 entity Ship
 {
 	var me.id ID
-	var me.ship Ship!
+	ref me.ship Ship!
 	var me.armor Armor
 	var me.alive Alive
 	var me.engine Engine

@@ -1,5 +1,3 @@
-#use Ez.Math
-
 struct Flight
 {
 	var me.position Vec3D
@@ -76,12 +74,9 @@ func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 	if flight.boosting { thrust = 48 * dt }
 	
 	var linearDecay = Num.exp(-0.2 * dt)
-	#flight.velocity = flight.velocity * linearDecay + flight.basis.z * thrust
-	flight.velocity = Vec3D(
-		flight.velocity.x * linearDecay + flight.basis.z.x * thrust,
-		flight.velocity.y * linearDecay + flight.basis.z.y * thrust,
-		flight.velocity.z * linearDecay + flight.basis.z.z * thrust
-	)
+	flight.velocity =
+		flight.velocity * linearDecay +
+		flight.basis.z * thrust
 
 	var speed = flight.turnRate.dot().sqrt()
 	if speed > 0 {
@@ -97,12 +92,11 @@ func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 	
 	flight.position += flight.velocity * dt
 	
-	#var target = flight.position - cameraDistance * flight.basis.z + cameraHeight * flight.basis.y
-	var target = Vec3D(
-		flight.position.x - cameraDistance * flight.basis.z.x + cameraHeight * flight.basis.y.x,
-		flight.position.y - cameraDistance * flight.basis.z.y + cameraHeight * flight.basis.y.y,
-		flight.position.z - cameraDistance * flight.basis.z.z + cameraHeight * flight.basis.y.z
-	)
+	var target =
+		flight.position -
+		flight.basis.z * cameraDistance +
+		flight.basis.y * cameraHeight
+	
 	flight.camera = flight.camera.lerp(target, Num.min(cameraStiffness * dt, 1))
 }
 

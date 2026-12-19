@@ -142,12 +142,13 @@ public abstract class DataDefine : NamedDefine
 	internal virtual void validateResolvedType(TypeName? resolvedTypeName, TypeDefine? resolvedTypeDef)
 	{ }
 
-	protected void validateRefUnownedMark(TypeName resolvedTypeName, string kindLabel, Token errorToken)
+	// A weak (`!`) binding never owns, so it is declared with `ref`. This checks the binding's own type:
+	// a `var` of a generic type `T` may still receive a weak type argument.
+	protected void validateWeakBinding(Token errorToken)
 	{
-		if (this.isRef() && resolvedTypeName.isWeak())
-		{
-			throw new Compiler.Error($"`ref` {kindLabel} cannot be combined with weak `!` mark: {errorToken.toError()}");
-		}
+		if (this.typeName == null || !this.typeName.isWeak() || this.isRef()) return;
+
+		throw new Compiler.Error($"A weak `!` binding must be declared with `ref`: {errorToken.toError()}");
 	}
 
 	protected void validateQuestionMark(TypeName resolvedTypeName, TypeDefine actualTypeDef, string kindLabel, Token errorToken)

@@ -6,5 +6,5 @@ struct Vec2
 
 init()
 {
-	var v Vec2! = nil
+	ref v Vec2! = nil
 }

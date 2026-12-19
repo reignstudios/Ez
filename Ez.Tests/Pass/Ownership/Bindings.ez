@@ -26,7 +26,7 @@ struct Point
 object NodeItem
 {
 	var me.value Int
-	var me.peer NodeItem!
+	ref me.peer NodeItem!
 
 	init(value Int)
 	{
@@ -43,7 +43,7 @@ aspect Health
 entity UnitEntity
 {
 	var me.tag Int
-	var me.target UnitEntity!
+	ref me.target UnitEntity!
 	var me.health Health
 
 	init(tag Int, hp Int)
@@ -138,7 +138,7 @@ init()
 	ref hlRef3 = hlRef1
 	ref u2 = UnitEntity(9, 80)
 	u1.target = u2
-	var weakUnit UnitEntity! = u1
+	ref weakUnit UnitEntity! = u1
 	if weakUnit != nil {
 		if weakUnit.target != nil {
 			if weakUnit.target.tag != 9 { C.Lib.exit(8) }
@@ -146,14 +146,14 @@ init()
 	} else { C.Lib.exit(8) }
 
 	out doomed = NodeItem(300)
-	var stale NodeItem! = doomed
+	ref stale NodeItem! = doomed
 	if stale == nil { C.Lib.exit(20) }
 	free doomed
 	if stale != nil { C.Lib.exit(21) }
 	var replacement = NodeItem(400)
 	if replacement.genID != 1 { C.Lib.exit(22) }
 	if stale != nil { C.Lib.exit(23) }
-	var empty NodeItem! = nil
+	ref empty NodeItem! = nil
 	if empty != nil { C.Lib.exit(24) }
 
 	ref hpRef = healAspect(u1.health, 25)

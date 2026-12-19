@@ -8,7 +8,7 @@ object Tracked
 }
 
 # Stored weakly during `init`.
-var seen Node! = nil
+ref seen Node! = nil
 
 object Node
 {

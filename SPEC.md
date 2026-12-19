@@ -73,7 +73,7 @@ A module can declare one program entry point with `init() { ... }`. It takes no 
 - **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`, `aspect`
 - **Additional rules**:
 	- Cannot be bound strongly via `var` or `out`.
-	- May only be referenced (`ref`) on stack or weak (`!`) bindings.
+	- May only be referenced: a `ref` on the stack, or a weak `ref T!` binding anywhere.
 
 ### `memory`
 - **Storage**: One variable-sized heap allocation, with an implicit `Memory` header containing `next`.
@@ -170,6 +170,8 @@ A module can declare one program entry point with `init() { ... }`. It takes no 
 	- Weak binding (nullable).
 	- Requires validity check before access.
 	- Valid on `object` and `entity` types **only**.
+	- A local, global, or field written with `!` must be declared with `ref` (`ref me.peer Node!`); `var x T!` is an error. A weak reference never owns its target.
+	- Generic exception: a `var` whose type is a generic parameter `T` accepts a weak type argument, as in `List<Node!>`.
 	- Null and **Generation ID** used for validity.
 	- **NOTE**: Implimented as a "fat-pointer" which has a **Generation ID** value.
 
@@ -325,8 +327,8 @@ The compiler injects four concrete iterators into each `@integer` type before re
 - `countBack(a, b)` yields from `b` down to and including `a`. It yields nothing if `b < a`.
 
 ### `var`
-- **Model intent**: Owning binding (unless marked `!`).
-- **Allowed types**: `enum`, `union`, `struct`, `object`, `entity` (weak `!` **only**), `aspect`, `piece` (field **only**), `tuple`, `trait`
+- **Model intent**: Owning binding. A weak (`!`) type cannot be written on a `var`; it only arrives through a generic type argument.
+- **Allowed types**: `enum`, `union`, `struct`, `object`, `aspect`, `piece` (field **only**), `tuple`, `trait`
 - **Additional Notes**: 
 	- Allowed for locals, globals, and type fields (`var me.field`).
 	- Local owning `var` bindings cannot transfer ownership and **always** invoke destruction at every scope exit (end of block, `return`, `break`).
@@ -335,13 +337,13 @@ The compiler injects four concrete iterators into each `@integer` type before re
 	- The assigned value must be a fresh owner: a constructor or `out` result, `copy other`, or `take other`. A plain `owning = other` is not a special case. It is accepted only where the `take` can be implied, which requires `other` to be an `out` local or `in` parameter that is not read again before it is reassigned. Naming another `var` local or a borrowed parameter is an error, since it would leave two owners.
 
 ### `ref`
-- **Model intent**: Non-owning stack borrow.
+- **Model intent**: Non-owning binding: a stack borrow (`ref x T`) or a weak reference (`ref x T!`).
 - **Allowed types**: `enum`, `union`, `struct`, `object`, `entity`, `aspect`, `piece`, `tuple`, `trait`
 - Can be used with **all** types (including `struct`, `object`, `entity`, `aspect`, and `enum`).
 - **Additional Notes**: 
-	- Zero runtime overhead (no Generation ID check).
-	- Valid **only** on the stack (never on type fields except `tuple`).
 	- Never transfers ownership and **never** auto-frees at scope exit.
+	- An unmarked `ref` has zero runtime overhead (no Generation ID check) and is valid **only** on the stack (never on type fields except `tuple`).
+	- A weak `ref T!` is also valid on globals and type fields. It stores a Generation ID and must be checked against `nil` before use.
 
 ### `out`
 - **Model intent**: Strict owning stack binding.
