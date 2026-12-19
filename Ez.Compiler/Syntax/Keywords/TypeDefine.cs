@@ -586,7 +586,7 @@ public class TypeDefine : KeyDefine
 			new TypeName(Compiler.cType_Void!.nameToken, null, [Token.MultiplyOperator])
 		);
 		
-		// The head of the lost list. Each active `free` scope that drains this type owns what lies above its marker.
+		// The head of the lost list. It is nil only when no active `free` scope drains this type.
 		lostRoot = codeDef.injectVarDefine(_lost_NameToken, makeRootType(), this.ownModule, this, true);
 		lostRoot.isCompilerGenerated = true;
 		
@@ -779,8 +779,8 @@ public class TypeDefine : KeyDefine
 		var lost = this.lostRoot!;
 		var defer = new LocalScope();
 
-		// Ez: `if Ez._free_depth { me.next = _lost; _lost = me; return }`
-		var isDeferring = new Name(Compiler.ezVar_freeDepth!.nameToken) { define = Compiler.ezVar_freeDepth };
+		// Ez: `if _lost != nil { me.next = _lost; _lost = me; return }`
+		var isDeferring = new BinaryOperator(Token.NotEqualOperator, new Name(lost.nameToken) { define = lost }, new Literal(Token.NoneLiteral));
 		var branch = new IfAction(this.ownModule, this.freeFuncDefine, scope, Token.IfKeyword, isDeferring, defer);
 		
 		scope.addNode(branch);
