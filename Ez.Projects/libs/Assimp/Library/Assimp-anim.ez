@@ -1,5 +1,5 @@
 # This file maps to `Assimp_C/include/assimp/anim.h`
-use @extern("assimp/anim.h")
+using @extern("assimp/anim.h")
 
 # ---
 # NOTE: `aiString` (types.h) and `aiQuaternion` (quaternion.h) are included by

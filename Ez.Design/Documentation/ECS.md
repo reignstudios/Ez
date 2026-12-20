@@ -15,7 +15,7 @@ Ez has an entity component system (ECS) built into the language. It lets you wri
 ## Declaring aspects and entities
 
 ```ez
-use Ez.Math
+using Ez.Math
 
 aspect Life { var me.health Num }
 aspect Place2D { var me.position Vec2D }

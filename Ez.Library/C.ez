@@ -1,5 +1,5 @@
-use @extern("stddef.h")
-use @extern("stdalign.h") # TODO: Don't inlucde in C23.
+using @extern("stddef.h")
+using @extern("stdalign.h") # TODO: Don't inlucde in C23.
 
 struct Void @extern("void")
 

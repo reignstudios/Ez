@@ -1,4 +1,4 @@
-use @extern("assert.h")
+using @extern("assert.h")
 
 func assert(expression Int) @extern("assert")
 #func static_assert(expression Bool, message Char*)

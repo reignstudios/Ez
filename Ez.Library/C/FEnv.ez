@@ -1,4 +1,4 @@
-use @extern("fenv.h")
+using @extern("fenv.h")
 
 # Library Types
 struct FEnv @extern("fenv_t", 8, 4)

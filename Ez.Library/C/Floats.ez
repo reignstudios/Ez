@@ -1,4 +1,4 @@
-use @extern("float.h")
+using @extern("float.h")
 
 # Library Macros
 #def FLT_ROUNDS Float @extern("FLT_ROUNDS")

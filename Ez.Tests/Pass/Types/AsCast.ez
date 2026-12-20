@@ -1,4 +1,4 @@
-use Ez.RAM
+using Ez.RAM
 
 struct CastSmall @extern("int8_t") @as(CastWide)
 struct CastWide @extern("int64_t")

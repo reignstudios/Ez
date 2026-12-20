@@ -37,7 +37,7 @@ public class UseDefine : AttributedNode
 
 		if (this.definition == null)
 		{
-			throw new Compiler.Error("Failed to resolve use statement: Null definition.");
+			throw new Compiler.Error("Failed to resolve using statement: Null definition.");
 		}
 
 		this.define = this.resolveDefinitionNode(this.definition, null);
@@ -58,7 +58,7 @@ public class UseDefine : AttributedNode
 		}
 		else
 		{
-			throw new Compiler.Error("Failed to resolve use statement: Invalid definition type.");
+			throw new Compiler.Error("Failed to resolve using statement: Invalid definition type.");
 		}
 
 		return define;
@@ -69,7 +69,7 @@ public class UseDefine : AttributedNode
 		var module = Compiler.findPackageModule(name.token);
 		if (module != null) return module;
 
-		throw new Compiler.Error($"Failed to resolve use statement top '{name.token.toError()}': Was not found.");
+		throw new Compiler.Error($"Failed to resolve using statement top '{name.token.toError()}': Was not found.");
 	}
 
 	private KeyDefine? resolveName(Name name, KeyDefine ownDefine)
@@ -85,16 +85,16 @@ public class UseDefine : AttributedNode
 			}
 		}
 
-		throw new Compiler.Error($"Failed to resolve use statement '{name.token.toError()}': Was not found.");
+		throw new Compiler.Error($"Failed to resolve using statement '{name.token.toError()}': Was not found.");
 	}
 
 	private KeyDefine? resolveDotOperator(DotOperator oper, KeyDefine? ownDefine)
 	{
 		var defineA = this.resolveDefinitionNode(oper.nodeA, ownDefine);
-		if (defineA == null) throw new Compiler.Error("Failed to resolve use statement operator: Node A not found.");
+		if (defineA == null) throw new Compiler.Error("Failed to resolve using statement operator: Node A not found.");
 
 		var defineB = this.resolveDefinitionNode(oper.nodeB, defineA);
-		if (defineB == null) throw new Compiler.Error("Failed to resolve use statement operator: Node B not found.");
+		if (defineB == null) throw new Compiler.Error("Failed to resolve using statement operator: Node B not found.");
 
 		return defineB;
 	}

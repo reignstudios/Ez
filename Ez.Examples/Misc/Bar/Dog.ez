@@ -1,4 +1,4 @@
-use Ez
+using Ez
 
 var hasTail Bool
 var hasNose Bool

@@ -1,5 +1,5 @@
 # Example of an Ez file.
-use Ez
+using Ez
 
 var myVariable Number
 var myCounter Integer

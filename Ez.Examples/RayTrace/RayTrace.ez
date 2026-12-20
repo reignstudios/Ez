@@ -1,5 +1,5 @@
 # --- RayTrace Benchmark --- #
-use Ez.Math
+using Ez.Math
 
 var fov Num = 0.125 # 45 / 360
 var pi Num = 3.141592

@@ -3,8 +3,8 @@
 # Function-pointer parameters are represented as Void* for now. See Base.ez,
 # Math.ez, Types.ez, Collision.ez, Id.ez, and Constants.ez for the rest of the
 # public headers.
-use @extern("box3d/box3d.h")
-use C
+using @extern("box3d/box3d.h")
+using C
 
 # ---------------------------------------------------------------------------
 # World

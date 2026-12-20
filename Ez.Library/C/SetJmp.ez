@@ -1,4 +1,4 @@
-use @extern("setjmp.h")
+using @extern("setjmp.h")
 
 # Library Types
 struct JmpBuf @extern("jmp_buf", 256, 16)

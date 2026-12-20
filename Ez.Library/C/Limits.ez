@@ -1,4 +1,4 @@
-use @extern("limits.h")
+using @extern("limits.h")
 
 # Library Macros
 #def CHAR_BIT Size @extern("CHAR_BIT")

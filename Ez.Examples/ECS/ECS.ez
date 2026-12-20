@@ -1,4 +1,4 @@
-use Ez.Math
+using Ez.Math
 
 aspect Life { var me.health Num }
 aspect Place2D { var me.position Vec2D }

@@ -1,6 +1,6 @@
-use SDL3
-use Engine
-use Ez.Math
+using SDL3
+using Engine
+using Ez.Math
 
 def viewWidth C.Float = 1280.0
 def viewHeight C.Float = 720.0

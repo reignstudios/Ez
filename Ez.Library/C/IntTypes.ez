@@ -1,4 +1,4 @@
-use @extern("inttypes.h")
+using @extern("inttypes.h")
 
 # Library Macros
 #def PRIxMAX

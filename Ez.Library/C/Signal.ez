@@ -1,4 +1,4 @@
-use @extern("signal.h")
+using @extern("signal.h")
 
 # Library Types
 #struct SigAtomic @exter("sig_atomic_t")

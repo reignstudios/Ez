@@ -454,7 +454,7 @@ public class CodeScope : Scope
 			if (this.owner is Package package)
 			{
 				// NOTE: Modules outside of the Ez Library will automatically search the Ez module as a final source.
-				// This is semantically identical to `use Ez` in every module, but wont conflict with that explicit definition.
+				// This is semantically identical to `using Ez` in every module, but wont conflict with that explicit definition.
 				if (package != Compiler.ezPackage)
 				{
 					if (Compiler.ezModule!.definition is CodeScope ezCode)

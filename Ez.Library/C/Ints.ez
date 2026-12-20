@@ -1,4 +1,4 @@
-use @extern("stdint.h") # C99
+using @extern("stdint.h") # C99
 
 struct Int8  @integer(true) @extern("int8_t", 1, 1)
 struct Int16 @integer(true) @extern("int16_t", 2, 2)

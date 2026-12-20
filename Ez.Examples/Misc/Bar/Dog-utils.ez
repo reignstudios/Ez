@@ -1,4 +1,4 @@
-use Ez
+using Ez
 
 var isFast Bool = true
 var isSuperFast Bool = false

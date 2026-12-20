@@ -1,5 +1,5 @@
-use Rain
-use Ez.Math
+using Rain
+using Ez.Math
 
 # Minimal Rain + Box3D example.
 # The world setup is the one from Box3D's Hello.ez: a static ground box and

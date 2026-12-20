@@ -1,4 +1,4 @@
-use @extern("math.h")
+using @extern("math.h")
 
 # Types
 #struct FloatT @extern("float_t") # C99

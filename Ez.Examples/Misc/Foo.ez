@@ -1,6 +1,6 @@
-use Ez
-use Ez.Math
-use Farm.Humans.Male
+using Ez
+using Ez.Math
+using Farm.Humans.Male
 
 struct Color {}
 struct Point {}

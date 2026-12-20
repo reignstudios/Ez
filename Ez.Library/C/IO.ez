@@ -1,4 +1,4 @@
-use @extern("stdio.h")
+using @extern("stdio.h")
 
 # Library Types
 struct File @extern("FILE", 8, 8)

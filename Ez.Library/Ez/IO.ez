@@ -1,4 +1,4 @@
-use @extern("stdio.h") # TODO: Use `Ez.C`
+using @extern("stdio.h") # TODO: Use `Ez.C`
 
 #func read() Text # TODO: Alias `StdIO.fread`
 

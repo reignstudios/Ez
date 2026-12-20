@@ -1,4 +1,4 @@
-use @extern("time.h")
+using @extern("time.h")
 
 struct Clock @integer(true) @extern("clock_t", 4, 4)
 struct Time  @integer(true) @extern("time_t", 8, 8)

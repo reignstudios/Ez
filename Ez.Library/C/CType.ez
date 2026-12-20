@@ -1,4 +1,4 @@
-use @extern("ctype.h")
+using @extern("ctype.h")
 
 # Library Functions
 func isAlnum(c Int) Int @extern("isalnum")

@@ -1,6 +1,6 @@
-use @extern("assimp/cimport.h")
-use @extern("assimp/scene.h")
-use @extern("assimp/postprocess.h")
+using @extern("assimp/cimport.h")
+using @extern("assimp/scene.h")
+using @extern("assimp/postprocess.h")
 
 struct Scene @extern("struct aiScene")
 {

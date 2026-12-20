@@ -1,4 +1,4 @@
-use @extern("complex.h")
+using @extern("complex.h")
 
 #def imaginary @extern("imaginary")
 #def complex @extern("complex")

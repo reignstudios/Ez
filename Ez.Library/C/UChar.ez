@@ -1,4 +1,4 @@
-use @extern("uchar.h") # C11
+using @extern("uchar.h") # C11
 
 struct MBState @extern("mbstate_t", 8, 4)
 struct Char8   @extern("char8_t", 1, 1)

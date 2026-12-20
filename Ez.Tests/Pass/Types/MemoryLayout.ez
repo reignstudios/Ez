@@ -1,4 +1,4 @@
-use Ez.RAM
+using Ez.RAM
 
 struct ForeignPointer @extern("void*", RAM.addrSize + 0, RAM.addrAlignment)
 

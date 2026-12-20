@@ -9,7 +9,7 @@ Part of the [Ez language specification](../Overview.md).
 - Each `.ez` source file defines a module matching its file name; sibling files in a directory share a package/namespace hierarchy.
 - Each `.ini` config file which corresponds to an adjacent `.ez` file provides additional configuration for the source (and its namespace).
 - Relative paths in `[Ez]` `PackagePaths` are resolved from the directory containing the `.ini` file.
-- A top-level module in a loaded package can be referenced by its qualified name (such as `SDL.Window`) without a `use` statement. `use` makes the target module's own names available unqualified; it does not re-export the target's imports or enclosing scopes.
+- A top-level module in a loaded package can be referenced by its qualified name (such as `SDL.Window`) without a `using` statement. `using` makes the target module's own names available unqualified; it does not re-export the target's imports or enclosing scopes.
 
 ## Source text
 
@@ -17,10 +17,10 @@ Part of the [Ez language specification](../Overview.md).
 - Statements are separated by line breaks or simply by whitespace; there is no statement terminator. Blocks are delimited by `{` and `}`.
 - `nil`, `true` and `false` are the built-in literals for "no value" and the two `Bool` values.
 
-## `use`
+## `using`
 
-- `use Module` makes the names of `Module` available unqualified in the current module, as in `use Ez.Math`. It does not re-export them.
-- `use @extern("header.h")` includes a C header for the module's `@extern` declarations ([CInterop.md](CInterop.md)).
+- `using Module` makes the names of `Module` available unqualified in the current module, as in `using Ez.Math`. It does not re-export them.
+- `using @extern("header.h")` includes a C header for the module's `@extern` declarations ([CInterop.md](CInterop.md)).
 
 ## Module-level declarations
 
