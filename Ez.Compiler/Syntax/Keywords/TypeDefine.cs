@@ -67,6 +67,7 @@ public class TypeDefine : KeyDefine
 	internal FuncDefine? abortFuncDefine; // Entities: gives back the slot and storage of an instance whose `init` failed.
 	internal static readonly Token _abort_NameToken = Token.Name("_abort");
 	internal VarDefine? lostRoot;
+	internal VarDefine? lostDepth;
 	internal VarDefine? deadRoot;
 	
 	internal bool usesMemberTake;
@@ -164,6 +165,7 @@ public class TypeDefine : KeyDefine
 
 	internal static readonly Token _dead_NameToken = Token.Name("_dead");
 	internal static readonly Token _lost_NameToken = Token.Name("_lost");
+	internal static readonly Token _lost_depth_NameToken = Token.Name("_lost_depth");
 
 	internal static readonly Token _drop_NameToken = Token.Name("_drop");
 	internal static readonly Token _free_NameToken = Token.Name("_free");
@@ -586,9 +588,18 @@ public class TypeDefine : KeyDefine
 			new TypeName(Compiler.cType_Void!.nameToken, null, [Token.MultiplyOperator])
 		);
 		
-		// The head of the lost list. It is nil only when no active `free` scope drains this type.
+		// The head of the lost list. Each `free` scope the type is registered with owns what lies above its marker.
 		lostRoot = codeDef.injectVarDefine(_lost_NameToken, makeRootType(), this.ownModule, this, true);
 		lostRoot.isCompilerGenerated = true;
+
+		// The free depth of the scope this type is currently registered with, or zero.
+		var depthType = new DotOperator(
+			Token.DotOperator,
+			new TypeName(Token.C, null, null),
+			new TypeName(Compiler.cType_Size!.nameToken, null, null)
+		);
+		lostDepth = codeDef.injectVarDefine(_lost_depth_NameToken, depthType, this.ownModule, this, true);
+		lostDepth.isCompilerGenerated = true;
 		
 		if (this.isMemory()) return;
 		
@@ -628,7 +639,7 @@ public class TypeDefine : KeyDefine
 				// Inline storage cannot wait on a lost list, so `fini` runs at the drop on both paths.
 				this.injectFinalizerCalls(killCode);
 				this.injectFreeMemberCalls(killCode, this, new Name(Token.MeKeyword), this.killFuncDefine, false);
-				// `_free` drops owned members through their own `_free`, so each heap member defers if its type has an active lost list.
+				// `_free` drops owned members through their own `_free`, so each heap member defers while a free scope is active.
 				this.injectFinalizerCalls(freeCode);
 				this.injectFreeMemberCalls(freeCode, this, new Name(Token.MeKeyword), this.freeFuncDefine, true);
 			}
@@ -776,41 +787,8 @@ public class TypeDefine : KeyDefine
 	private void injectFreeDispatch()
 	{
 		var scope = (CodeScope)this.freeFuncDefine!.definition!;
-		var lost = this.lostRoot!;
-		var defer = new LocalScope();
 
-		// Ez: `if _lost != nil { me.next = _lost; _lost = me; return }`
-		var isDeferring = new BinaryOperator(Token.NotEqualOperator, new Name(lost.nameToken) { define = lost }, new Literal(Token.NoneLiteral));
-		var branch = new IfAction(this.ownModule, this.freeFuncDefine, scope, Token.IfKeyword, isDeferring, defer);
-		
-		scope.addNode(branch);
-
-		Node lostHead() => new Name(lost.nameToken) { define = lost };
-		
-		defer.addNode(
-			new BinaryOperator(
-				Token.EqualOperator,
-				new DotOperator(
-					Token.DotOperator,
-					new Name(Token.MeKeyword),
-					new Name(objectNext_NameToken)
-				),
-				lostHead()
-			)
-		);
-		
-		defer.addNode(
-			new BinaryOperator(
-				Token.EqualOperator,
-				lostHead(),
-				new Name(Token.MeKeyword)
-			)
-		);
-		
-		defer.addNode(
-			new ReturnAction(this.ownModule, this.freeFuncDefine, defer, Token.ReturnKeyword, null)
-		);
-		
+		// `Lowering.lowerFreeDeferral` puts the deferral to the lost list in front of this call.
 		scope.addNode(
 			new Call(
 				new DotOperator(

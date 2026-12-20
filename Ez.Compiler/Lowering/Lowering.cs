@@ -314,6 +314,8 @@ internal sealed class Lowering
 		switch (mode)
 		{
 			case LoweringMode.Body:
+				if (owner != null && funcDef == owner.freeFuncDefine && owner.killFuncDefine != null && owner.lostRoot != null)
+					this.lowerFreeDeferral(owner);
 				this.lowerScope(body);
 				if (this.form == FailureForm.Direct) this.statements.Add(IrStatement.ret(IrValue.ofInteger(0, statusType)));
 				break;
@@ -950,92 +952,68 @@ internal sealed class Lowering
 
 	// --- Statements
 
-	// The bottom of an outermost scope's lost list: the shared sentinel address. It keeps the list head
-	// non-nil and is never read through.
-	private static IrValue lostEnd()
+	// Runtime state of `free` scopes (`Ez.h`): the number of active scopes, and the chain of types registered with them.
+	private const string freeDepthSymbol = "Ez__free_depth";
+	private const string lostChainSymbol = "Ez__lost_chain";
+	private static readonly IrType lostEntryType = IrType.pointer(IrType.named(IrTypeKind.Struct, "EzLostEntry"));
+	private static readonly IrType killPointerType = IrType.primitive("void (*)(void*)", IrNumeric.Unsigned, 8);
+
+	private IrType sizeType()
 	{
-		var end = IrPlace.ofGlobal(failedSymbol, IrType.primitive("char", IrNumeric.Signed, 1));
-		return IrValue.cast(IrValue.addressOf(end), voidPointerType);
+		return this.lowerType(Compiler.cType_Size!.selfTypeName);
 	}
 
-	// One type a free scope can lose: the head of that type's lost list when the scope was entered.
-	private sealed class LostRoot
-	{
-		internal string symbol = "";
-		internal IrLocal marker = null!;
-		internal TypeDefine owner = null!;
-		internal TypeName type = null!;
-	}
+	// The registration chain's head when each free scope being lowered was entered.
+	private readonly Dictionary<FreeScope, IrLocal> freeScopeMarks = new();
 
-	private readonly Dictionary<FreeScope, List<LostRoot>> freeScopeRoots = new();
-
-	// Marks the head of the lost list of each type the scope can lose. What is lost above the marker is the scope's.
+	// Entering a free scope only remembers the chain head; types register themselves when first dropped.
 	private void lowerFreeEnter(FreeScope scope)
 	{
-		var roots = new List<LostRoot>();
-		this.freeScopeRoots[scope] = roots;
-		var voidPointer = IrType.pointer(IrType.voidType);
+		var mark = this.function.addTemporary(lostEntryType);
+		this.freeScopeMarks[scope] = mark;
+		this.statements.Add(IrStatement.assign(IrPlace.ofLocal(mark), IrValue.read(IrPlace.ofGlobal(lostChainSymbol, lostEntryType))));
 
-		var lostTypes = scope.lostTypes;
-		var active = this.names.activeBindings();
-		if (active != null && scope.specializedLostTypes.TryGetValue(active, out var specialized)) lostTypes = specialized;
-
-		foreach (var candidate in lostTypes)
-		{
-			var type = this.bound(candidate)!;
-			var definition = type.getTypeDefine();
-			var owner = definition?.getTypeDefine() ?? definition;
-			if (owner == null || owner.killFuncDefine == null || owner.lostRoot == null) continue;
-
-			var entry = new LostRoot();
-			entry.symbol = this.names.pathSymbolIn(owner.lostRoot, type);
-			entry.marker = this.function.addTemporary(voidPointer);
-			entry.owner = owner;
-			entry.type = type;
-			roots.Add(entry);
-
-			this.function.addExtern(entry.symbol, voidPointer);
-			var root = IrPlace.ofGlobal(entry.symbol, voidPointer);
-
-			// The marker is nil only for an outermost scope, which starts the list at the sentinel so `_free` sees a scope is active.
-			this.statements.Add(IrStatement.assign(IrPlace.ofLocal(entry.marker), IrValue.read(root)));
-			var isInactive = IrValue.binary(IrBinaryOp.Equal, IrValue.read(root), IrValue.ofNil(voidPointer), this.boolType());
-			this.statements.Add(IrStatement.branch(isInactive, new List<IrStatement> { IrStatement.assign(root, lostEnd()) }, null));
-		}
+		var depth = IrPlace.ofGlobal(freeDepthSymbol, this.sizeType());
+		var deeper = IrValue.binary(IrBinaryOp.Add, IrValue.read(depth), IrValue.ofInteger(1, depth.type), depth.type);
+		this.statements.Add(IrStatement.assign(depth, deeper));
 	}
 
-	// Destroys what was lost since the scope was entered, back down to its markers. Anything a destructor
-	// drops meanwhile lands above the marker and is destroyed by the same loop.
+	// Destroys everything lost since the scope was entered and leaves the scope.
 	private void lowerFreeExit(FreeScope scope)
 	{
-		if (!this.freeScopeRoots.TryGetValue(scope, out var roots)) throw unsupported("free scope exit");
-		var voidPointer = IrType.pointer(IrType.voidType);
+		if (!this.freeScopeMarks.TryGetValue(scope, out var mark)) throw unsupported("free scope exit");
+		this.statements.Add(IrStatement.call("Ez__lost_drain", new[] { IrValue.read(IrPlace.ofLocal(mark)) }, null));
+	}
 
-		foreach (var entry in roots)
+	// The start of a heap type's `_free`: inside a free scope the instance goes on its type's lost list,
+	// after the type has registered with the innermost scope so that scope's exit drains it.
+	private void lowerFreeDeferral(TypeDefine owner)
+	{
+		if (this.meLocal == null || owner.lostDepth == null) throw unsupported("free deferral");
+		var size = this.sizeType();
+		var depth = IrPlace.ofGlobal(freeDepthSymbol, size);
+		var lost = IrPlace.ofGlobal(this.names.pathSymbol(owner.lostRoot!), voidPointerType);
+		var lostDepth = IrPlace.ofGlobal(this.names.pathSymbol(owner.lostDepth), size);
+
+		var me = IrValue.read(IrPlace.ofLocal(this.meLocal));
+		var headerType = this.namedType(owner.getHeapHeaderDefine()!, null);
+		var next = IrPlace.ofField(IrPlace.ofTarget(IrValue.cast(me, IrType.pointer(headerType))), "_next", voidPointerType);
+
+		var kill = IrValue.cast(IrValue.ofSymbol(this.names.functionSymbol(owner.killFuncDefine!), killPointerType), killPointerType);
+		var link = IrValue.ofSymbol($"offsetof(struct {headerType.name}, _next)", size);
+		var register = IrStatement.call("Ez__lost_register", new[] { IrValue.addressOf(lost), IrValue.addressOf(lostDepth), kill, link }, null);
+
+		var isUnregistered = IrValue.binary(IrBinaryOp.NotEqual, IrValue.read(lostDepth), IrValue.read(depth), this.boolType());
+		var defer = new List<IrStatement>
 		{
-			var root = IrPlace.ofGlobal(entry.symbol, voidPointer);
-			var marker = IrValue.read(IrPlace.ofLocal(entry.marker));
-			var lost = IrPlace.ofLocal(this.function.addTemporary(voidPointer));
-			var header = IrValue.cast(IrValue.read(lost), IrType.pointer(this.namedType(entry.owner.getHeapHeaderDefine()!, null)));
-			var next = IrPlace.ofField(IrPlace.ofTarget(header), "_next", voidPointer);
+			IrStatement.branch(isUnregistered, new List<IrStatement> { register }, null),
+			IrStatement.assign(next, IrValue.read(lost)),
+			IrStatement.assign(lost, IrValue.cast(me, voidPointerType)),
+			IrStatement.ret(null)
+		};
 
-			var label = this.function.addLabel();
-			// An inner scope stops at its marker; an outermost one (nil marker) stops at the sentinel.
-			var atMarker = IrValue.binary(IrBinaryOp.Equal, IrValue.read(root), marker, this.boolType());
-			var atEnd = IrValue.binary(IrBinaryOp.Equal, IrValue.read(root), lostEnd(), this.boolType());
-			var isEmpty = IrValue.binary(IrBinaryOp.Or, atMarker, atEnd, this.boolType());
-			var body = new List<IrStatement>
-			{
-				IrStatement.branch(isEmpty, new List<IrStatement> { IrStatement.leave(label) }, null),
-				IrStatement.assign(lost, IrValue.read(root)),
-				IrStatement.assign(root, IrValue.read(next)),
-				IrStatement.drop(this.names.calleeSymbol(entry.owner.killFuncDefine!, entry.type, null), IrValue.read(lost))
-			};
-			this.statements.Add(IrStatement.loop(label, body));
-
-			// A no-op for an inner scope; the outermost scope leaves the list inactive (nil) again.
-			this.statements.Add(IrStatement.assign(root, marker));
-		}
+		var isDeferring = IrValue.binary(IrBinaryOp.NotEqual, IrValue.read(depth), IrValue.ofInteger(0, size), this.boolType());
+		this.statements.Add(IrStatement.branch(isDeferring, defer, null));
 	}
 
 	// Drops the owners a scope or exit is responsible for. `exits` are free scopes left on the way, by position.

@@ -65,8 +65,9 @@ Issues:
 
 Minor improvements that are not bugs: generated code size, compile times, `-O0` build performance.
 
-- [ ] `_free` decides whether to defer by testing its own type's `_lost` head (non-nil while a `free { }` scope that drains the type is active; an outermost scope seeds it with the `Ez__failed` sentinel). This is leak-free without relying on the lost-type analysis, but reads a per-type global that may be cold and adds a sentinel compare per drained instance. A shared `Ez._free_depth` counter would be hotter and simpler, but then a type dropped inside a scope whose analysis did not list it is deferred and never drained. Switch back only once `FreeScopeAnalysis` is proven complete (or a scope drains every type). A shared counter would also expose "inside any free scope" for debugging.
 - [ ] Skip the `_free`/`_kill` destructors of a `piece` or `tuple` that has nothing to destroy (no `fini`, and no owning field, in the type or its bases). They are emitted empty today and still called at scope exit and on reassignment. Needs a per-type "needs destruction" fact that follows inline fields transitively and is decided per specialization for generic types; `freeFuncDefine == null` is already the "nothing to drop" test in `Lowering` (`lowerCleanup`, `tryLowerReplace`, `lowerBaseDestroy`), but `FreeAction`, `TakeAction` and `injectFreeMemberCalls` also assume the destructors exist.
+
+- [ ] `free { }` scopes are drained entirely at run time (`Ez__lost_register`/`Ez__lost_drain` in `Ez.h`). A static analysis could elide a scope that provably loses nothing, or call `_kill` directly where a drop provably cannot occur inside a scope. The removed `FreeScopeAnalysis` (git history) computed the types a scope can lose.
 
 ## Deferred
 
@@ -76,7 +77,7 @@ Minor improvements that are not bugs: generated code size, compile times, `-O0` 
 
 ## Future
 
-- [ ] Thread-local runtime state. These are plain globals today and must become thread-local (or otherwise isolated) once Ez's threading model is settled: each heap type's `_lost` pointer and `_dead` list (`free { }` machinery), and the `entity`/`aspect` ECS storage and counts.
+- [ ] Thread-local runtime state. These are plain globals today and must become thread-local (or otherwise isolated) once Ez's threading model is settled: `Ez__free_depth`, `Ez__lost_chain` and `Ez__lost_pool` in `Ez.h`, and each heap type's `_lost`, `_lost_depth` and `_dead` (`free { }` machinery), and the `entity`/`aspect` ECS storage and counts.
 - [ ] `free { }` escape checks are local to the function: a borrow can still leave a scope through a callee (a `ref` field of an outer tuple written by a called function, or a borrowed call result stored by the callee). Needs per-function summaries.
 - [ ] Replace the `Aspect[]` special case (`TypeName.isAspectArray`: the elements of the array are the values themselves, not references) with a general `isFlatArray` flag on `TypeDefine`. `aspect` types set it automatically; a `@FlatArray` attribute enables it on any other type. No use case outside `aspect` yet.
 

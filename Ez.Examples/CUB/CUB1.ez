@@ -126,8 +126,8 @@ init()
 	C.Lib.srand(C.UInt::C.Time.time(nil))
 	
 	var tree = Tree()
-	var cur Int = 5
-	var res Int = 0
+	var cur = 5
+	var res = 0
 
 	var start Number = C.Time.clock()
 

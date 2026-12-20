@@ -133,8 +133,7 @@ static inline void EzFixedAlloc_free(struct EzFixedAlloc *heap)
 /* Outcome of a call that may fail: 0 success, 1 fail, 2 fault. */
 typedef unsigned char EzStatus;
 
-/* Sentinel addresses, never dereferenced. `Ez__failed` is the failure value of a pointer result that may be null,
-   and also ends the lost list of an outermost `free` scope so an active list is never null. The entry module defines them. */
+/* Its address is the failure value of a pointer result that may be null. The entry module defines it. */
 #ifdef EZ_DEFINE_FIXED_ALLOC_HEAP
 char Ez__failed = 0;
 char Ez__faulted = 0;
@@ -233,4 +232,73 @@ static inline void *Ez_fixed_calloc(size_t size, size_t alignment)
 }
 
 #endif
+/* --- Free scopes --- */
+
+/* A heap type registered with a `free` scope: the scope's exit destroys what the type lost above `marker`. */
+struct EzLostEntry
+{
+	struct EzLostEntry *next;
+	void **lost;            /* The type's lost-list head. */
+	size_t *depth;          /* The type's registered depth. */
+	void (*kill)(void*);
+	size_t link;            /* Offset of the list link in an instance. */
+	void *marker;           /* The lost-list head at registration. */
+	size_t outerDepth;      /* The type's registered depth before this entry. */
+};
+
+/* The number of active `free` scopes, the registrations of all of them (innermost first), and spare entries. */
+#ifdef EZ_DEFINE_FIXED_ALLOC_HEAP
+size_t Ez__free_depth = 0;
+struct EzLostEntry *Ez__lost_chain = NULL;
+struct EzLostEntry *Ez__lost_pool = NULL;
+#else
+extern size_t Ez__free_depth;
+extern struct EzLostEntry *Ez__lost_chain;
+extern struct EzLostEntry *Ez__lost_pool;
+#endif
+
+/* Called by a type's `_free` the first time it loses an instance in the innermost scope. */
+static inline void Ez__lost_register(void **lost, size_t *depth, void (*kill)(void*), size_t link)
+{
+	struct EzLostEntry *entry = Ez__lost_pool;
+	if (entry) Ez__lost_pool = entry->next;
+	else entry = (struct EzLostEntry*)Ez_fixed_alloc(sizeof(struct EzLostEntry), Ez_alignof(struct EzLostEntry));
+
+	entry->lost = lost;
+	entry->depth = depth;
+	entry->kill = kill;
+	entry->link = link;
+	entry->marker = *lost;
+	entry->outerDepth = *depth;
+	*depth = Ez__free_depth;
+
+	entry->next = Ez__lost_chain;
+	Ez__lost_chain = entry;
+}
+
+/* Leaves a `free` scope. `mark` is the chain head from when it was entered. The depth drops last, so
+   whatever a destructor loses meanwhile is deferred and destroyed here too. */
+static inline void Ez__lost_drain(struct EzLostEntry *mark)
+{
+	while (Ez__lost_chain != mark)
+	{
+		struct EzLostEntry *entry = Ez__lost_chain;
+		while (*entry->lost != entry->marker)
+		{
+			void *item = *entry->lost;
+			*entry->lost = *(void**)((char*)item + entry->link);
+			entry->kill(item);
+		}
+
+		/* A destructor may have registered more types above this entry; those go first. */
+		if (Ez__lost_chain != entry) continue;
+
+		*entry->depth = entry->outerDepth;
+		Ez__lost_chain = entry->next;
+		entry->next = Ez__lost_pool;
+		Ez__lost_pool = entry;
+	}
+
+	--Ez__free_depth;
+}
 #endif

@@ -54,9 +54,28 @@ func churn(rounds Int) Int
 	return highest
 }
 
+object Leaf
+{
+	init() { }
+}
+
+# Its destructor loses a type the scope has not seen yet, while the scope is draining.
+object Holder
+{
+	init() { }
+	fini() { var leaf = Leaf() }
+}
+
+func loseRound()
+{
+	var round = Round()
+}
+
 init()
 {
 	free {
+		# The outer scope has already lost a `Round`; each inner scope still drains its own.
+		loseRound()
 		if churn(5) != 4 { C.Lib.exit(8) }
 	}
 	free {
@@ -89,4 +108,9 @@ init()
 	if another.genID != 1 { C.Lib.exit(7) }
 	ref entryAgain = Entry()
 	if entryAgain.genID != 1 { C.Lib.exit(6) }
+	free {
+		var holder = Holder()
+	}
+	var leaf = Leaf()
+	if leaf.genID != 1 { C.Lib.exit(9) } # The same exit destroyed the leaf its drain lost.
 }

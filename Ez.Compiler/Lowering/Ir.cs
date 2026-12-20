@@ -263,7 +263,7 @@ internal sealed class IrStatement
 	internal string? symbol; // Call and Drop: function.
 	internal IrValue[]? arguments; // Call.
 	internal List<IrStatement>? body; // If, Loop, Block, FreeScope.
-	internal List<IrStatement>? elseBody; // If. FreeScope: restores the enclosing lost lists and drains its own.
+	internal List<IrStatement>? elseBody; // If. FreeScope: drains what was lost in the scope and leaves it.
 	internal int label; // Loop, Block, Break.
 	internal string? text; // Abort: message literal.
 

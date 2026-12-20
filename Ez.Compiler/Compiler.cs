@@ -590,7 +590,6 @@ public class Compiler
 	{
 		stage = Stage.Resolve;
 
-		FreeScope.resolvedScopes.Clear();
 		Call.ownerResults.Clear();
 		TakeAction.beginFunctionFlow();
 		MutationAnalysis.begin();
@@ -637,7 +636,6 @@ public class Compiler
 		
 		EffectAnalysis.resolve();
 		TakeAction.finishFunctionFlow();
-		FreeScopeAnalysis.resolve();
 		MutationAnalysis.resolve();
 	}
 
