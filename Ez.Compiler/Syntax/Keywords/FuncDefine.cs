@@ -379,6 +379,12 @@ public class FuncDefine : KeyDefine
 
 		this.returnDefine?.resolveStatements(ownModule, this.signatureScope(ownScope), null, caller);
 
+		// The `me` receiver is written as a parameter of the owner's type, so the owner must be declared even when the body never reads `me`.
+		if (this.meToken != null && ownModule != null && this.ownDefine is TypeDefine receiverTypeDef)
+		{
+			ownModule.addUsedTypeDefine(receiverTypeDef);
+		}
+
 		base.resolveStatements(ownModule, ownScope, null, caller);
 		if (this.keyToken.kind == Token.Kind.FuncKeyword && this.returnDefine != null && !this.hasAttribute<ExternAttribute>() &&
 			this.definition is CodeScope body && (ReturnFlow.analyze(body) & ReturnFlow.Exit.Next) != 0)

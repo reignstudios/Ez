@@ -312,7 +312,7 @@ static class Program
 		timePass("├ #", "Inject all actions.", Compiler.injectAllSetup);
 		timePass("├ #", "Resolve statements.", Compiler.resolveStatements);
 		
-		Console.WriteLine(FormattableString.Invariant($"║ └ # {timer.Elapsed.TotalSeconds:F3}s"));
+		Console.WriteLine(FormattableString.Invariant($"║ └ # {timer.Elapsed.TotalSeconds:F3}s - Resolve total."));
 	}
 
 	static void timePass(string step, string section, Action pass)
