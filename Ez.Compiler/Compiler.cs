@@ -128,13 +128,31 @@ public class Compiler
 
 	// ---
 
+	// Folders that hold build output by default; they are never searched for modules.
+	// The cache can hold generated `.z` files, which must not be read back as source.
+	private const string defaultBuildName = "bin";
+	private const string defaultCacheName = "cache";
+
 	private static string[] getEzFiles(string path)
 	{
-		return Directory
-			.EnumerateFiles(path, "*.z", SearchOption.AllDirectories)
-			.Where(file => !Path.GetRelativePath(path, file).Split(Path.DirectorySeparatorChar).Any(
-				part => string.Equals(part, ".ez", OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)))
-			.ToArray();
+		var files = new List<string>();
+		collectEzFiles(path, files);
+		return files.ToArray();
+	}
+
+	private static void collectEzFiles(string path, List<string> files)
+	{
+		foreach (var file in Directory.EnumerateFiles(path, "*.z"))
+		{
+			files.Add(file);
+		}
+
+		foreach (var directory in Directory.EnumerateDirectories(path))
+		{
+			var name = Path.GetFileName(directory);
+			if (name == defaultBuildName || name == defaultCacheName) continue;
+			collectEzFiles(directory, files);
+		}
 	}
 
 	public static Module? findPackageModule(Token nameToken)
@@ -392,8 +410,8 @@ public class Compiler
 		if (mainModule == null) throw new Error("No top-level module declares an init() entry point.");
 		if (mainModule.entryPoint == null) throw new Error($"Module '{mainModule.textPath()}' has no init() entry point.");
 		
-		var cacheParent = workingPath;
 		string? buildPath = null;
+		string? cachePath = null;
 		
 		//ezType_Integer = null;
 		//ezType_Number = null;
@@ -411,7 +429,7 @@ public class Compiler
 				var configuredCache = config.getValue("Ez", "CachePath");
 				if (cacheDirectory == null && !string.IsNullOrWhiteSpace(configuredCache))
 				{
-					cacheParent = config.resolvePath(configuredCache);
+					cachePath = config.resolvePath(configuredCache);
 				}
 
 				//var integer = config.getValue("Ez", Token.source_Ez_Integer.text);
@@ -436,15 +454,15 @@ public class Compiler
 			}
 		}
 
-		if (cacheDirectory != null)
-		{
-			cacheParent = Path.GetFullPath(cacheDirectory, workingPath);
-		}
+		// The executable goes to a local `bin` folder and the cache sits inside the build folder, unless told otherwise.
+		if (buildDirectory != null) buildPath = Path.GetFullPath(buildDirectory, workingPath);
+		if (buildPath == null) buildPath = Path.Combine(workingPath, defaultBuildName);
 
-		workingCachePath = Path.Combine(cacheParent, ".ez");
-		workingBuildPath = buildDirectory == null
-			? buildPath ?? Path.Combine(workingCachePath, "bin")
-			: Path.GetFullPath(buildDirectory, workingPath);
+		if (cacheDirectory != null) cachePath = Path.GetFullPath(cacheDirectory, workingPath);
+		if (cachePath == null) cachePath = Path.Combine(buildPath, defaultCacheName);
+
+		workingBuildPath = buildPath;
+		workingCachePath = cachePath;
 	}
 
 	private static Token newNameSourceToken(string name)

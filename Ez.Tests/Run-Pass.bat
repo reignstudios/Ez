@@ -29,7 +29,7 @@ if not defined TEST_GROUP (
 	exit /b 1
 )
 
-rem The group's .ez cache is kept between runs; pass -rebuild to bypass it.
+rem The group's bin\cache is kept between runs; pass -rebuild to bypass it.
 pushd "%~dp0Pass\%TEST_GROUP%"
 "%EZEXE%" test "%MOD_NAME%" %2 %3 %4 > "!TEMP!\ez_test_out.txt" 2>&1
 set "TEST_ERR=!ERRORLEVEL!"

@@ -8,6 +8,8 @@ Part of the [Ez language specification](../Overview.md).
 - **lowerCase** identifiers denote variables, fields, parameters, functions, enum values, and value constants.
 - Each `.z` source file defines a module matching its file name; sibling files in a directory share a package/namespace hierarchy.
 - Each `.ini` config file which corresponds to an adjacent `.z` file provides additional configuration for the source (and its namespace).
+- Folders named `bin` or `cache` (lowercase) hold build output and are never searched for modules.
+- The executable is built into a `bin` folder in the working directory, or the `[Ez]` `BuildPath`. The build cache is the `cache` folder inside the build folder, or the `[Ez]` `CachePath`.
 - Relative paths in `[Ez]` `PackagePaths` are resolved from the directory containing the `.ini` file.
 - A top-level module in a loaded package can be referenced by its qualified name (such as `SDL.Window`) without a `using` statement. `using` makes the target module's own names available unqualified; it does not re-export the target's imports or enclosing scopes.
 

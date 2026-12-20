@@ -40,7 +40,7 @@ Then, from the folder that holds the file:
 ez run Hello
 ```
 
-Each `.z` file is a module named after the file. `init()` is the program's entry point. Ez writes its generated C and the executable into a `.ez` cache folder next to your source.
+Each `.z` file is a module named after the file. `init()` is the program's entry point. Ez writes the executable into a `bin` folder next to your source, and keeps its generated C and object files in `bin/cache`. Use `-build PATH` and `-cache PATH` to put them somewhere else.
 
 ## Commands
 

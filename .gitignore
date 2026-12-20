@@ -1,5 +1,5 @@
-# Ez cache files.
-*.ez/
+# Ez build output (the cache is in bin/cache/).
+bin/
 *.exe
 
 # Build results

@@ -36,7 +36,7 @@ if !TEST_ERR! NEQ 0 (
 	echo   [FAIL] Fail\%MOD_NAME%\%MOD_NAME%.z ^(expected failure, but succeeded^)
 	set "EXIT_CODE=1"
 )
-if exist ".ez" rd /s /q ".ez"
+if exist "bin" rd /s /q "bin"
 if "%EZ_KEEP_CACHE%"=="" (
 	if exist "!TEMP!\ez_test_out.txt" del /q "!TEMP!\ez_test_out.txt"
 )

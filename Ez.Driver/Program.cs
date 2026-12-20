@@ -71,8 +71,8 @@ static class Program
 		Console.WriteLine("   -allocC  -- Use C allocator (malloc/free).");
 		Console.WriteLine("   -allocEz -- Use Ez allocators (default).");
 		Console.WriteLine();
-		Console.WriteLine("   -build PATH -- Place the executable in PATH.");
-		Console.WriteLine("   -cache PATH -- Place the .ez cache directory inside PATH.");
+		Console.WriteLine("   -build PATH -- Place the executable in PATH (default: bin).");
+		Console.WriteLine("   -cache PATH -- Use PATH as the cache directory (default: cache, inside the build directory).");
 		Console.WriteLine();
 	}
 
