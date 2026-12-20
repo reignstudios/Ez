@@ -1,12 +1,12 @@
 ﻿namespace Ez;
 
-public class UseDefine : AttributedNode
+public class UsingDefine : AttributedNode
 {
 	public Token keyToken;
 	public Node? definition;
 	public KeyDefine? define;
 
-	public UseDefine(
+	public UsingDefine(
 		Module? ownModule,
 		KeyDefine? ownDefine,
 		CodeScope? ownScope,

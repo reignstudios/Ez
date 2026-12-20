@@ -6,7 +6,7 @@ using System.Collections.Generic;
 
 public partial class Builder_C
 {
-	public override void writeUseDefine(StreamWriter writer, UseDefine useDef, int tabCount)
+	public override void writeUsingDefine(StreamWriter writer, UsingDefine usingDef, int tabCount)
 	{
 		// Do nothing.
 	}

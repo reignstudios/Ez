@@ -48,7 +48,7 @@ public class CodeScope : Scope
 	public TypeDefine[]? typeDefines; // [!]
 	public FuncDefine[]? funcDefines; // [!]
 	public VarDefine[]? varDefines; // [!]
-	public UseDefine[]? useDefines; // [!]
+	public UsingDefine[]? usingDefines; // [!]
 	internal VarDefine[]? scopeExitFrees;
 
 	public CodeScope() : base()
@@ -104,14 +104,14 @@ public class CodeScope : Scope
 		else if (node is TypeDefine typeDef) this.addTypeDefine(typeDef);
 		else if (node is FuncDefine funcDef) this.addFuncDefine(funcDef);
 		else if (node is VarDefine varDef) this.addVarDefine(varDef);
-		else if (node is UseDefine useDef) this.addUseDefine(useDef);
+		else if (node is UsingDefine usingDef) this.addUsingDefine(usingDef);
 	}
 
 	private void addModule(Module module) { this.modules = (this.modules == null) ? [module] : this.modules.Add(module); }
 	private void addTypeDefine(TypeDefine typeDef) { this.typeDefines = (this.typeDefines == null) ? [typeDef] : this.typeDefines.Add(typeDef); }
 	private void addFuncDefine(FuncDefine funcDef) { this.funcDefines = (this.funcDefines == null) ? [funcDef] : this.funcDefines.Add(funcDef); }
 	private void addVarDefine(VarDefine varDef) { this.varDefines = (this.varDefines == null) ? [varDef] : this.varDefines.Add(varDef); }
-	private void addUseDefine(UseDefine useDef) { this.useDefines = (this.useDefines == null) ? [useDef] : this.useDefines.Add(useDef); }
+	private void addUsingDefine(UsingDefine usingDef) { this.usingDefines = (this.usingDefines == null) ? [usingDef] : this.usingDefines.Add(usingDef); }
 
 	// ---
 
@@ -424,13 +424,13 @@ public class CodeScope : Scope
 		}
 
 		// Used Defines
-		if (this.useDefines != null && searchImportsAndEnclosing)
+		if (this.usingDefines != null && searchImportsAndEnclosing)
 		{
-			foreach (var useDefine in this.useDefines)
+			foreach (var usingDefine in this.usingDefines)
 			{
-				if (useDefine.define != null && useDefine.define.definition is CodeScope useScope)
+				if (usingDefine.define != null && usingDefine.define.definition is CodeScope usingScope)
 				{
-					var result = useScope.findNameDefine(nameToken, isGlobal, caller, false);
+					var result = usingScope.findNameDefine(nameToken, isGlobal, caller, false);
 					if (result != null) return result;
 				}
 			}
@@ -531,12 +531,12 @@ public class CodeScope : Scope
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope)
 	{
-		// Resolve use defines first so all other nodes can search through them.
-		if (this.useDefines != null)
+		// Resolve using defines first so all other nodes can search through them.
+		if (this.usingDefines != null)
 		{
-			foreach (var useDefine in this.useDefines)
+			foreach (var usingDefine in this.usingDefines)
 			{
-				useDefine.resolveDefinition();
+				usingDefine.resolveDefinition();
 			}
 		}
 

@@ -206,10 +206,10 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		}
 	}
 
-	public override void writeUseDefine(StreamWriter writer, UseDefine useDef, int tabCount)
+	public override void writeUsingDefine(StreamWriter writer, UsingDefine usingDef, int tabCount)
 	{
 		writer.Write("using ");
-		if (useDef.definition != null) this.writeNode(writer, useDef.definition, DefineContext.Member);
+		if (usingDef.definition != null) this.writeNode(writer, usingDef.definition, DefineContext.Member);
 	}
 
 	public override void writeVarDefine(StreamWriter writer, VarDefine varDef, DefineContext context, int tabCount)

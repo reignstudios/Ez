@@ -46,7 +46,7 @@ public abstract class Node
 		else if (this is NamedDefine define) token = define.nameToken;
 		else if (this is FailHandler failHandler) token = failHandler.token;
 		else if (this is FaultHandler faultHandler) token = faultHandler.token;
-		else if (this is UseDefine use) token = use.keyToken;
+		else if (this is UsingDefine usingDefine) token = usingDefine.keyToken;
 		if (token != null && !token.Value.isGenerated()) return token;
 
 		// Fall back to an operand that came from the source.

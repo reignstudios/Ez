@@ -457,7 +457,7 @@ public struct Parser
 			return;
 		}
 
-		else if (this.token.isText(Lexer.useKeyword)) this.token.kind = Token.Kind.UseKeyword;
+		else if (this.token.isText(Lexer.usingKeyword)) this.token.kind = Token.Kind.UsingKeyword;
 		else if (this.token.isText(Lexer.defKeyword)) this.token.kind = Token.Kind.DefKeyword;
 		else if (this.token.isText(Lexer.varKeyword)) this.token.kind = Token.Kind.VarKeyword;
 		else if (this.token.isText(Lexer.refKeyword)) this.token.kind = Token.Kind.RefKeyword;
@@ -602,7 +602,7 @@ public struct Parser
 			case Token.Kind.FuncKeyword:
 			case Token.Kind.IterKeyword: return this.parseFuncKeyword(ownModule, ownDefine, ownScope);
 
-			case Token.Kind.UseKeyword: return this.parseUseKeyword(ownModule, ownDefine, ownScope);
+			case Token.Kind.UsingKeyword: return this.parseUsingKeyword(ownModule, ownDefine, ownScope);
 			case Token.Kind.DefKeyword:
 			case Token.Kind.VarKeyword:
 			case Token.Kind.RefKeyword:
@@ -1122,7 +1122,7 @@ public struct Parser
 
 	// ---
 
-	private UseDefine parseUseKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	private UsingDefine parseUsingKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
 		this.readNextToken();
@@ -1134,9 +1134,9 @@ public struct Parser
 		}
 
 		var attributes = this.tryParseAttributes();
-		var useDefine = new UseDefine(ownModule, ownDefine, ownScope, keyToken, definition, attributes);
+		var usingDefine = new UsingDefine(ownModule, ownDefine, ownScope, keyToken, definition, attributes);
 
-		return useDefine;
+		return usingDefine;
 	}
 
 	private VarDefine parseVarKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)

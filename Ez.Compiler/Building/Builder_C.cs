@@ -154,7 +154,7 @@ public partial class Builder_C : Builder
 		var isDefConstant = (node is VarDefine varDef && varDef.isDef());
 
 		if (!isDefConstant && 
-			node is not UseDefine &&
+			node is not UsingDefine &&
 			node is not TypeDefine)
 		{
 			writer.WriteLine();
@@ -165,7 +165,7 @@ public partial class Builder_C : Builder
 
 		if (!isDefConstant &&
 			node is not Module &&
-			node is not UseDefine &&
+			node is not UsingDefine &&
 			node is not TypeDefine &&
 			node is not FuncDefine &&
 			node is not BranchAction)

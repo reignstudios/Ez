@@ -34,7 +34,7 @@ public static class Lexer
 
 
 	// Def Keywords
-	public const string useKeyword = "using";
+	public const string usingKeyword = "using";
 	public const string defKeyword = "def";
 	public const string varKeyword = "var";
 	public const string refKeyword = "ref";

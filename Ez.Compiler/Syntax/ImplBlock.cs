@@ -26,11 +26,11 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 	{
 		for (CodeScope? scope = lexicalScope; scope != null; scope = scope.owner?.ownScope as CodeScope)
 		{
-			if (scope.useDefines != null)
+			if (scope.usingDefines != null)
 			{
-				foreach (var use in scope.useDefines)
+				foreach (var usingDefine in scope.usingDefines)
 				{
-					if (!use.hasAttribute<ExternAttribute>()) use.resolveDefinition();
+					if (!usingDefine.hasAttribute<ExternAttribute>()) usingDefine.resolveDefinition();
 				}
 			}
 		}
