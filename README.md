@@ -1,6 +1,22 @@
-# Ez Programming Language
+<div align="center">
 
-Ez is a fast, safe, and simple programming language. It is strongly typed, compiles to native code through C, and runs without a runtime or garbage collector.
+<picture>
+	<source media="(prefers-color-scheme:dark)" srcset="Ez.Brand/EzLogo_Dark.svg">
+	<source media="(prefers-color-scheme:light)" srcset="Ez.Brand/EzLogo_Light.svg">
+	<img alt="Ez Language: A fast, safe and simple language." src="Ez.Brand/EzLogo_Dark.svg" width="15%">
+</picture>
+
+[Website][home] | [Getting Started][start] | [Documentation][docs] | [Discord][discord]
+
+[home]: https://ez-lang.com/
+[docs]: https://ez-lang.com/Docs/
+[start]: https://ez-lang.com/Docs/GettingStarted.html
+[discord]: https://discord.gg/ZAsGekTp3U
+
+</div>
+
+# Ez Language
+Ez is a fast, safe and simple programming language. It is strongly typed, compiles to native code through C, and runs without a runtime or garbage collector.
 
 ```ez
 init() { IO.print("Hello, World!") }
