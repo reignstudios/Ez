@@ -129,7 +129,7 @@ var twin = copy bob
 
 ## Free scopes
 
-Inside a `free { ... }` block, anything destroyed is kept alive until the block ends and is then released in one batch. Wrapping the body of a loop in one keeps memory use flat and lets freed instances be reused on the next pass.
+Inside a `free { ... }` block, any heap value that would be destroyed is kept alive until the block ends and is then released in one batch. Blocks can nest: a value is released by the innermost block it was dropped in, so an inner block cleans up after itself without waiting for the outer one. Wrapping the body of a loop in one keeps memory use flat and lets freed instances be reused on the next pass.
 
 ```ez
 for i = Int.countTo(1000)

@@ -2,7 +2,40 @@
 
 Part of the [Ez language specification](../SPEC.md).
 
-> **Review:** `SPEC.md` did not define the basic statements (`if`/`else`, `for`, `break`, `return`, `and`/`or`), comments, or `use`. They appear only in examples.
+## `if` and `else`
+
+```Ez
+if count > 3 { ... }
+else count > 1 { ... }   # "else if": a condition directly after `else`
+else { ... }
+```
+
+- `if condition { ... }` runs its scope when the condition is valid (see "Conditions").
+- `else` may follow an `if` scope. `else condition { ... }` tests a further condition; a bare `else { ... }` runs when no earlier branch did. At most one branch runs.
+- The condition is not parenthesized. A block handler (`!? { ... }`, `!! { ... }`) inside a condition must be parenthesized, because it would otherwise be read as the body.
+
+## `for`
+
+`for` is the only loop keyword. It has three forms:
+
+```Ez
+for { ... }                       # loop until `break` or `return`
+for count < max { ... }           # loop while the condition is valid
+for item = list.each() { ... }    # run the body for each value an iterator yields
+```
+
+- The condition form tests before every pass.
+- The iterator form is specified under "Inline iterators".
+- `break` leaves the innermost enclosing `for` or `all` loop. Inside a `match` branch it leaves the enclosing loop, since `match` is not a loop.
+- `return` inside a loop leaves the function.
+- Owners declared in the body are dropped at the end of every pass and on every way out of the loop.
+- `continue` is a reserved word and is not implemented yet.
+
+## `return`
+
+- `return value` ends the current function and produces its result. The value must satisfy the function's return binding ([Bindings.md](Bindings.md)).
+- Bare `return` ends a function that returns nothing. Inside an `iter` body it ends the iterator.
+- Before control leaves, every owner still held by the scopes being exited is dropped, and any enclosing `free { ... }` scopes being exited drain.
 
 ## Conditions
 
@@ -52,6 +85,33 @@ match someEnum {
 `iter name(parameters) Type { ... }` defines an iterator with a required yield type. Member iterators use `iter me.name(...) Type`. The only invocation form is `for name = iterator(...) { ... }`; the name is scoped to the loop body. The receiver and arguments are evaluated once. Each `yield expression` evaluates its expression, binds the result, and runs the loop body before resuming the iterator. Bare `return` ends the iterator; `break` in the consuming loop ends that loop. The C backend expands the iterator at the call site. Recursive expansion is unsupported.
 
 Integer types provide built-in iterators; see [Numerics.md](Numerics.md).
+
+```Ez
+iter countTo(n Int) Int
+{
+	var i = 0
+	for i < n
+	{
+		yield i
+		i = i + 1
+	}
+}
+
+object Counter
+{
+	var me.limit Int
+	init(limit Int) { me.limit = limit }
+	iter me.values() Int
+	{
+		for i = countTo(me.limit) { yield i }
+	}
+}
+```
+
+- `iter` declares an iterator; it is not a function and cannot be called outside a `for name = ...` loop.
+- `yield value` is only valid inside an `iter` body. An iterator may contain any number of `yield` statements and may consume other iterators.
+- When the consuming loop exits early (`break`, `return`, `fail`, `fault`), the iterator's own locals and any `free { ... }` scope it has open are cleaned up as on a `return`.
+- An `iter` body must be total ([Errors.md](Errors.md)).
 
 ## `all` loops
 

@@ -15,21 +15,18 @@ A binding keyword says what a name does with the value it refers to: `def` is a 
 ## `var`
 
 - **Model intent**: Owning binding. A weak (`!`) type cannot be written on a `var`; it only arrives through a generic type argument.
-- **Allowed types**: `enum`, `union`, `struct`, `object`, `aspect`, `piece` (field **only**), `tuple`, `trait`
+- **Allowed types**: `enum`, `union`, `struct`, `object`, `memory`, `error`, `piece`, `tuple`, `trait`, and `aspect` (as a field of an `entity` **only**)
 - **Additional Notes**: 
-	- Allowed for locals, globals, and type fields (`var me.field`).
+	- Allowed for locals, globals, and type fields (`var me.field`). This includes `piece`, which is no longer limited to fields. A `tuple` remains local-only.
 	- Local owning `var` bindings cannot transfer ownership and **always** invoke destruction at every scope exit (end of block, `return`, `break`).
 	- Assigning to an owning `var` local destroys the owner it held. The new value is fully evaluated first, so it may read the old owner, and a failing value (`!?`) leaves the old owner in place. A local that is assigned on only some paths to the assignment is tested at run time.
 	- Assigning to an owning heap field, or to an optional (`?`) owning global, also destroys the owner it held, after the new value is fully evaluated. The first assignment to a field inside an `init` replaces nothing.
 	- The assigned value must be a fresh owner: a constructor or `out` result, `copy other`, or `take other`. A plain `owning = other` is not a special case. It is accepted only where the `take` can be implied, which requires `other` to be an `out` local or `in` parameter that is not read again before it is reassigned. Naming another `var` local or a borrowed parameter is an error, since it would leave two owners.
 
-> **Review:** the allowed-types list conflicts with [Types.md](Types.md) in three places. It lists `piece` as "field only", while the `piece` entry describes owning `var` locals and globals. It lists `aspect`, while the `aspect` entry says an aspect cannot be bound strongly via `var` (an aspect field of an `entity` is written `var me.life Life`, so the intent is probably "field of an entity only"). It omits `memory` and `error`.
-
 ## `ref`
 
 - **Model intent**: Non-owning binding: a stack borrow (`ref x T`) or a weak reference (`ref x T!`).
-- **Allowed types**: `enum`, `union`, `struct`, `object`, `entity`, `aspect`, `piece`, `tuple`, `trait`
-- Can be used with **all** types (including `struct`, `object`, `entity`, `aspect`, and `enum`).
+- **Allowed types**: **all** types (including `struct`, `object`, `memory`, `error`, `entity`, `aspect`, and `enum`).
 - **Additional Notes**: 
 	- Never transfers ownership and **never** auto-frees at scope exit.
 	- An unmarked `ref` has zero runtime overhead (no Generation ID check) and is valid **only** on the stack (never on type fields except `tuple`).
@@ -38,14 +35,14 @@ A binding keyword says what a name does with the value it refers to: `def` is a 
 ## `out`
 
 - **Model intent**: Strict owning stack binding.
-- **Allowed types**: `object`, `tuple`
+- **Allowed types**: `object`, `memory`, `error`, `piece`, `tuple`
 - **Additional Notes**: 
 	- Valid **only** on the stack (never on type fields except `tuple`).
 	- Never auto-frees at scope exit.
 	- Ownership must be explicitly transferred (`take`) or destroyed (`free`) before scope exit.
 	- Never auto-frees on assignment either: an `out` local or `in` parameter that still holds an owner must be taken or freed before it is assigned again.
 
-> **Review:** `out`, the `in` parameter and the `out T` return all list `object` and `tuple` only. The `piece` entry allows `in`/`out`, "Fresh owners" below counts `memory`, `error` and `piece` constructors as owners, and `PLAN_FINAL.md` decision 5 settled that `tuple` and `piece` both allow `in`/`out`.
+An optional mark (`T?`) cannot be combined with `in` or `out` on a `piece` or `tuple`; see [TypeMarks.md](TypeMarks.md).
 
 ## Fresh owners
 
@@ -56,7 +53,7 @@ A binding keyword says what a name does with the value it refers to: `def` is a 
 ## Function parameters and return bindings
 
 - **Default parameter (`x T`)**:
-	- Non-owning borrow (`ref`) for pass-by-reference types: `object`, `entity`, `aspect`, `piece`, `tuple`
+	- Non-owning borrow (`ref`) for pass-by-reference types: `object`, `memory`, `error`, `entity`, `aspect`, `piece`, `tuple`
 	- Data-copy for pass-by-value types: `enum`, `union`, `struct`, `trait`
 
 - **`ref` parameter (`ref x T`)**: Explicit non-owning borrow.
@@ -64,14 +61,14 @@ A binding keyword says what a name does with the value it refers to: `def` is a 
 	- Allowed as redundant explicit syntax on pass-by-reference types.
 
 - **`in` parameter (`in x T`)**:
-	- **Allowed types**: `object`, `tuple`
+	- **Allowed types**: `object`, `memory`, `error`, `piece`, `tuple`
 	- Incoming strict owning parameter (the parameter equivalent of `out`).
 
 - **Return types (`T`, `ref T`, `out T`)**:
-	- Unmodified `T` returns by value for value types or as a non-owning borrow (`ref`) for pass-by-reference types: `object`, `entity`, `aspect`, `piece`, `tuple`
+	- Unmodified `T` returns by value for value types or as a non-owning borrow (`ref`) for pass-by-reference types: `object`, `memory`, `error`, `entity`, `aspect`, `piece`, `tuple`
 	- `ref T` explicitly returns a non-owning borrow.
 	- `out T` explicitly returns an owning binding.
-		- **Allowed types**: `object`, `tuple`
+		- **Allowed types**: `object`, `memory`, `error`, `piece`, `tuple`
 
 > **Note: `piece` and `tuple` borrow by default.** Although they use inline storage, `piece` and `tuple` **SHOULD** be borrowed by default as parameters and return types: an unmodified `x T` parameter or `T` return is a non-owning borrow (`ref`), never a copy or a move. The explicit `in` / `out` keywords are **REQUIRED** to move these bindings into or out of a function.
 

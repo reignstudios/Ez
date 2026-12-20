@@ -2,7 +2,31 @@
 
 Part of the [Ez language specification](../SPEC.md).
 
-Parameter and return bindings (`ref`, `in`, `out`) are in [Bindings.md](Bindings.md). Type parameters and `def` parameters are described under `def` in the same file. C variadic functions are in [CInterop.md](CInterop.md). Iterators are in [ControlFlow.md](ControlFlow.md).
+Parameter and return bindings (`ref`, `in`, `out`) are in [Bindings.md](Bindings.md). Type parameters and `def` parameters are described under `def` in the same file. C variadic functions are in [CInterop.md](CInterop.md). Iterators are in [ControlFlow.md](ControlFlow.md). Operators are in [Expressions.md](Expressions.md).
+
+## Declarations
+
+```Ez
+func add(a Int, b Int) Int      # module function with a return type
+{
+	return a + b
+}
+
+func greet() { IO.print("Hi") } # no return type: returns nothing
+
+struct Counter
+{
+	var me.x Int
+	func me.bump() { me.x = me.x + 1 }   # member function: `me.` before the name
+	func me.get() Int { return me.x }
+}
+```
+
+- `func name(parameters) ReturnType { ... }` declares a function. Each parameter is written `name Type`, optionally preceded by a binding keyword (`ref`, `in`, `def`).
+- The return type follows the parameter list and may carry a binding (`ref T`, `out T`). Without one the function returns no value.
+- A function declared inside a type with `me.` before its name is a member function and receives the instance as `me`. Without `me.` it belongs to the type's namespace and is called through the type name.
+- `return value` ends the function with a result; bare `return` ends a function that returns nothing.
+- Functions can be used before their declaration in the module.
 
 ## Function aliases
 
@@ -24,9 +48,4 @@ Carried over from `PLAN_FINAL.md` (decision 3) and `PLAN_FINAL_2_CALLING.md` (se
 
 ## Operator overloads
 
-`SPEC.md` did not define operator overloads. What it states elsewhere:
-
-- Overloaded operators use their declared return type ([Numerics.md](Numerics.md)).
-- Derived types inherit base operators ([Types.md](Types.md), "Inheritance").
-- `struct` is planned to be the only category that allows mathematical operators ([Types.md](Types.md)).
-- Operator overloads must be total ([Errors.md](Errors.md)).
+See [Expressions.md](Expressions.md).

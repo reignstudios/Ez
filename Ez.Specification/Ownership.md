@@ -24,19 +24,34 @@ The bindings these operations act on are defined in [Bindings.md](Bindings.md). 
 
 - **`free <target>`**:
 	- Explicitly runs the destructor and releases heap memory.
-	- On stack bindings, valid only on `out` locals or `in` parameters (for `object`/`tuple` types), **or** any `entity` reference.
+	- On stack bindings, valid only on `out` locals or `in` parameters (for the owning types `object`, `memory`, `error`, `piece` and `tuple`), **or** any `entity` reference.
 	- Tuple destruction releases owned `var` fields. Owning tuple locals and `in` parameters must have their `out` fields taken, freed, or proven nil before scope cleanup or before the tuple is taken or freed. A `var` tuple is destroyed automatically at scope exit.
 
 ## `free { ... }` scopes
 
-- **`free { ... }`**:
-	- Defines a scope where embedded `free <target>` calls will be deferred to the end of its scope.
-	- **NOTE**: Heap types have two global "freelist" roots each: `lost`, `dead`
-	- **NOTE**: Heap types have a header with **Next Pointer** (`next`) and **Generation ID** (`genID`).
-	- When an object is "lost" (by 'drop' or explicit `free` call) it is placed on either the `lost`-list (when inside a 'free-scope') or `dead`-list (when outside).
-	- At free-scope end `lost`-list is destructed (Generation IDs incremented) then appended to `dead`-list (available for reuse on next allocation).
+`free { ... }` is the central memory-management feature of Ez. It defines a scope that keeps every heap instance lost inside it alive until the scope drains.
 
-> **Review:** this block predates the "Heap management" text now in [Memory.md](Memory.md) and disagrees with it. It says embedded `free <target>` calls are deferred, while Memory.md defers every drop of a heap type. It says each heap type has `lost` and `dead` roots and a `genID`, while `memory` has neither a `_dead` list nor a `genID`. It says the lost list is appended to the dead list at scope end, while Memory.md destroys each instance through `_kill`. Memory.md looks like the current design.
+- **What it covers.** Every instance managed by Ez's own heap machinery: `object`, `entity` and `memory` instances, together with the `aspect` values of a lost entity. It does not cover storage obtained through explicit C calls such as `malloc` and `free`.
+- **What "lost" means.** An instance is lost when it reaches a drop point: its owning binding leaves scope, its owner is reassigned or destroyed, or an explicit `free <target>` names it. It makes no difference whether the drop is written inside the `free { ... }` block or happens in a function called from it, including through generics or callbacks.
+- **What the scope does.** A lost instance is not destroyed at its drop point. It stays alive, with its finalizer not yet run, until the scope it was lost in exits. On exit the scope *drains*: it destroys everything lost inside it, then execution continues after the block. Weak references to those instances become invalid at the drain, not at the drop.
+- **Nearest scope wins.** Scopes nest, and an instance always belongs to the **innermost** `free { ... }` scope active at the moment it is lost. It is destroyed when that innermost scope drains, not when an outer one does. Each scope drains only what was lost inside it; anything lost earlier in an enclosing scope waits for that enclosing scope.
+- **Every exit drains.** Fall-through, `return`, `break`, `fail` and `fault` all drain the scope, after local cleanup has run. Anything a finalizer loses during the drain is destroyed by the same exit.
+- **Outside any scope.** With no `free { ... }` active, a lost instance is destroyed immediately at its drop point.
+- **Inline storage is not deferred.** A `piece` or `tuple` cannot wait on a list, so its finalizer runs at the drop point even inside a scope. Only the heap instances it owns are deferred.
+
+```Ez
+free {
+	var a = Item()
+	free {
+		var b = Item()
+	}   # b is destroyed here, when the inner scope drains
+	work(a)
+}   # a is destroyed here
+```
+
+Because each scope releases its own instances, `free { ... }` is a tool for bounding memory spikes in a sub-section of the call graph. A scope inside a loop body drains on every iteration, so destroyed instances are recycled by the next pass instead of accumulating. Within a scope, a borrow of a lost instance stays safe from use-after-free until the drain.
+
+The runtime mechanism (lost lists, registrations and drain order) is specified in [Memory.md](Memory.md).
 
 ### Borrows inside a free scope
 

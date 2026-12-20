@@ -99,7 +99,7 @@ var pipe = Pipeline(context, shaders) !? {
 
 ## Error types
 
-- `error` is a dedicated type category: heap-allocated, single owner, no weak references, no `genID`. See [Types.md](Types.md).
+- `error` is a dedicated type category: a fixed-size heap instance with a single owner, no weak references and no `genID`. See [Types.md](Types.md).
 - A typed handler matches the exact error type.
 
 ```Ez

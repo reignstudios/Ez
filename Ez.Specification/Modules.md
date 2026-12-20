@@ -11,6 +11,21 @@ Part of the [Ez language specification](../SPEC.md).
 - Relative paths in `[Ez]` `PackagePaths` are resolved from the directory containing the `.ini` file.
 - A top-level module in a loaded package can be referenced by its qualified name (such as `SDL.Window`) without a `use` statement. `use` makes the target module's own names available unqualified; it does not re-export the target's imports or enclosing scopes.
 
+## Source text
+
+- A comment starts with `#` and runs to the end of the line.
+- Statements are separated by line breaks or simply by whitespace; there is no statement terminator. Blocks are delimited by `{` and `}`.
+- `nil`, `true` and `false` are the built-in literals for "no value" and the two `Bool` values.
+
+## `use`
+
+- `use Module` makes the names of `Module` available unqualified in the current module, as in `use Ez.Math`. It does not re-export them.
+- `use @extern("header.h")` includes a C header for the module's `@extern` declarations ([CInterop.md](CInterop.md)).
+
+## Module-level declarations
+
+A module can contain type declarations, `impl` blocks, functions (`func`), iterators (`iter`), globals (`var name Type = value`), constants (`def name = value`), nested modules (`module Name { ... }`), and one entry point.
+
 ## Field and variable access (planned)
 
 - Fields are externally read-only by default: code in modules above the defining module can read fields but cannot assign them. Fields remain mutable within the defining module.

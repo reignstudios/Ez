@@ -14,7 +14,7 @@ Every type is declared with one of these category keywords. The category fixes w
 | `piece` | Inline substructure with owned fields | inline | borrow | with its owner or scope |
 | `tuple` | Stack-only bundle of owners, borrows and data | inline, locals only | borrow | at scope exit |
 | `object` | Single owner, weak references allowed | heap | borrow | when its owner goes away |
-| `memory` | One variable-sized allocation | heap | borrow | when its owner goes away |
+| `memory` | One variable-sized allocation, no weak references | heap | borrow | when its owner goes away |
 | `error` | Owned payload of a `fault` | heap | borrow | when its handler exits |
 | `entity` | ECS-owned instance that owns aspects | heap (ECS) | borrow | explicit `free` only |
 | `aspect` | ECS component of an `entity` | ECS SoA only | borrow | with its entity |
@@ -74,26 +74,32 @@ The sections below are normative; the table is a summary.
 	- Cannot be bound strongly via `var` or `out`.
 	- May only be referenced: a `ref` on the stack, or a weak `ref T!` binding anywhere.
 
-> **Review:** the entries from `enum` to `entity` and from `aspect` to `trait` share one field format; `memory` below uses a different one (no model intent, parameter type, allowed members or allowed field types). No "Allowed field types" list mentions `memory` or `error`, although `struct` fields of type `Text` (a `memory` type) are used throughout the examples.
-
 ## `memory`
-- **Storage**: One variable-sized heap allocation, with an implicit `Memory` header containing `next`.
+- **Model intent**: Variable-sized heap instances with a single owner and no weak references. Used for buffers whose size is chosen at construction, such as `Text` (immutable buffers, planned) and transfer-data buffers. Like every Ez-managed heap instance, a `memory` instance lost inside a `free { ... }` scope stays alive until that scope drains, which keeps borrows of it safe from use-after-free there.
+- **Memory storage**: One variable-sized heap allocation, with an implicit `Memory` header containing `next`.
+- **Memory management**: Automatically destructed (`_free`) when its owning `var` exits scope or via `free`. Uses `_lost` for deferred destruction in `free { ... }`. Destruction releases the allocation directly; there is no `_dead` list.
+- **Parameter type**: reference (`ref` default, `in`/`out` allowed)
+- **Allowed members**: `init`, `fini`, `func`, `def`, `var`
 - **Inheritance**: Concrete types implicitly derive directly from `Memory`. Explicit bases and further derivation are not supported.
-- **Layout**: Fixed instance fields may be followed by one flexible array member. A flexible member is optional.
-- **Lifetime**: Uses `_lost` for deferred destruction in `free { ... }`. Destruction releases the allocation directly; there is no `_dead` list or weak (`!`) binding.
+- **Layout**: Fixed instance fields may be followed by one flexible array member. A flexible member is optional. `memory` is the only category that may declare one ([TypeMarks.md](TypeMarks.md)).
 - **Construction**: `me(size)` invokes the implicit `Memory` base constructor. `size` is the byte count beyond the `Memory` header, including the concrete type's fixed fields, any layout padding, and any trailing elements. Public constructor parameters can describe logical values such as count or capacity independently of the byte size.
 - **Raw storage**: Direct construction with `Memory(size)` provides unsafe raw storage. Access to trailing elements is unchecked.
+- **Additional rules**:
+	- Cannot be weakly referenced (`!`): the header has no `genID`.
 
 ## `error`
-- **Model intent**: The owned payload of a `fault`. See [Errors.md](Errors.md).
-- **Memory storage**: heap instance
-- **Memory management**: Single owner. Destroyed when the handler that caught it exits, or by the entry point if unhandled.
-- **Inheritance**: Implicitly derives from `Ez.Error`. No further inheritance.
+- **Model intent**: The owned value a `fault` raises toward its callers. See [Errors.md](Errors.md).
+- **Memory storage**: Fixed-size heap instance from the fixed allocator, with an implicit `Ez.Error` header containing `kind` and `next`.
+- **Memory management**: Single owner. Destroyed when the handler that caught it exits, or by the entry point if unhandled. Uses a per-type freelist.
+- **Parameter type**: reference (`ref` default, `in`/`out` allowed)
+- **Allowed members**: `init`, `fini`, `func`, `def`, `var`
 - **Additional rules**:
-	- Cannot be weakly referenced (`!`) and has no `genID`.
-	- Uses the ordinary allocator and a per-type freelist. Failing to allocate an error is fatal.
+	- Carries the same restrictions as `memory`, except that it is fixed-size: it cannot be weakly referenced (`!`) and has no `genID`.
+	- `kind` identifies the concrete error type and is assigned automatically by the compiler.
+	- Failing to allocate an error is fatal.
+- **Future plans (speculative)**: `error` may be generalized into a base for fixed-size heap types that carry an OOP-style `kind` field assigned by type id, not dedicated to error handling. Nothing needs this yet.
 
-> **Review:** this entry was carried over from `PLAN_FINAL_3_ERRORS.md` (section 6); `SPEC.md` named `error` only in passing under "Fresh owners". The plan says "no inheritance beyond the implicit root `Ez.Error`", while `Ez.Library/Ez.ez` declares `error Problem Error`.
+> **Review:** may an `error` type name another `error` as its base? `Ez.Library/Ez.ez` declares `error Problem Error`, while the original plan said "no inheritance beyond the implicit root `Ez.Error`".
 
 ## `aspect`
 - **Model intent**: ECS-component stored in efficient SoA lists directly tied to an `entity` type.
@@ -130,15 +136,18 @@ The sections below are normative; the table is a summary.
 	- Can **only** be on stack.
 
 ## `trait`
-- **Model intent**: Used to model polymorphism. Defines vtable to be used with `object` or `entity` via the `impl` command.
+- **Model intent**: Used to model polymorphism. Defines a vtable to be used with `object` or `entity` via `impl Type as SomeTrait { ... }` (see "Type extensions").
 - **Memory storage**: inline
 - **Memory management**: Never destructs. Forgotten when its owning `var` exits scope.
 - **Parameter type**: copy (`in`/`out` **banned**)
 - **Allowed members**: `func`
 
-> **Review:** `impl` appears here as the way a `trait` vtable is attached to an `object` or `entity`, and under "Type extensions" below as a way to add declarations to an existing type. The trait form is not described anywhere else.
-
 ## Type extensions
+
+`impl` has two forms:
+
+- `impl Type { ... }` extends an existing type with more declarations. The rules below describe this form.
+- `impl Type as SomeTrait { ... }` implements the trait `SomeTrait` for `Type`, supplying the functions of its vtable (planned).
 
 - A module-scope `impl Type { ... }` adds declarations to an existing non-generic type with a code body. The target may be module-qualified.
 - An `impl` in the type's module can add instance fields, globals, constants, and functions. An `impl` in another module can add globals, constants, and functions; it cannot add instance fields, initializers, or finalizers.
@@ -162,3 +171,5 @@ The sections below are normative; the table is a summary.
 
 - A type alias names a type, optionally supplying type names or forwarding its own generic parameters, as in `struct WithInt<T> = Pair<T, Int>`.
 - A generic type may declare value parameters, as in `struct Box<T, def value Count>`. Supply a compatible literal (including a negative numeric literal) in a value slot, as in `Box<Int, 3>`. An enclosing generic type may forward one of its value parameters to another generic type. The parameter is read-only and has no runtime storage. Assignments that depend on a type parameter are checked when the type is specialized.
+
+> **Review:** no "Allowed field types" list mentions `memory` or `error`. Which categories may hold an owning `memory` field (for example a `Text` field on a `struct`) still needs to be stated.

@@ -6,18 +6,15 @@ Part of the [Ez language specification](../SPEC.md).
 
 A type name may start with `const`, followed by the name and any generic arguments, then at most one `?` or `!`, then zero or more pointer suffixes (`*` or `[]`). Pointer suffixes can be mixed. A `?` or `!` after a pointer suffix is a syntax error.
 
-`const T`, `const T*`, and `const T**` are valid for all types, including value types. `const` protects content, not the binding: nothing can be mutated through a `const` binding at any pointer depth, but a `const` pointer (`const T*`, `const T[]`) can itself be rebound, matching C's `const T *x`. A `const` value without pointer marks cannot be assigned, and a pointer reached through `const` storage cannot be rebound. The `!` mark requires a heap type (`memory`, `object`, or `entity`). The `?` mark also supports `ref` locals and parameters of inline-storage types (`enum`, `union`, `struct`, `piece`, `aspect`, and `tuple`): they may hold `nil` and must be checked before accessing members. Raw pointers (`T*`) are unsafe and may hold `nil` without `?`.
+`const T`, `const T*`, and `const T**` are valid for all types, including value types. `const` protects content, not the binding: nothing can be mutated through a `const` binding at any pointer depth, but a `const` pointer (`const T*`, `const T[]`) can itself be rebound, matching C's `const T *x`. A `const` value without pointer marks cannot be assigned, and a pointer reached through `const` storage cannot be rebound. The `!` mark requires an `object` or `entity` type; `memory` and `error` have no `genID` and cannot be weakly referenced. The `?` mark applies to pass-by-reference types under both `var` and `ref` (see "Optional: `T?`"). It also supports `ref` locals and parameters of the value types (`enum`, `union`, `struct`): the `ref` adds the reference level, so they may hold `nil` and must be checked before accessing members. Raw pointers (`T*`) are unsafe and may hold `nil` without `?`.
 
 `ref` applies to both inline-storage and heap types. An inline-storage `ref` introduces one reference level; a heap type name already implies one reference level, so `ref` does not add another. Each `*` or `[]` suffix adds one level independently of that reference and of the `?` mark. For an inline `T`, `var a T*` has depth one and `ref b T?*` has depth two. For a heap `U`, `var x U*` and `ref y U?*` both have depth two. Existing storage restrictions still apply: for example, an `aspect` local borrows existing aspect storage.
-
-> **Review:** this section says the `!` mark requires a heap type (`memory`, `object`, or `entity`). The `T!` entry below says `object` and `entity` only, and [Types.md](Types.md) and [Memory.md](Memory.md) say a `memory` instance cannot be weakly referenced.
 
 ## Raw pointers: `T*` and `T[]`
 
 - **`T*`**
 	- Raw instance pointer (for C interop / manual buffers).
 	- `T*` explicitly marks an unsafe instance pointer.
-	- Flexible members are supported as the final field of a `struct` with a preceding field, or of an `object` with its inherited header. For this prototype, allocate the header and tail together explicitly through C interop. Ordinary object constructors do not yet accept a tail size.
 	- Inherently **unsafe**!
 
 - **`T[]`**
@@ -25,8 +22,6 @@ A type name may start with `const`, followed by the name and any generic argumen
 	- `T[]` explicitly marks an unsafe array pointer.
 	- It has the same C representation as `T*`, but the two are distinct kinds: `[]` points to an array, `*` to one instance.
 	- Indexing has no bounds checks.
-
-> **Review:** the flexible-member bullet under `T*` allows a flexible member on a `struct` or an `object` "for this prototype". The "Flexible array members" section below says only a concrete `memory` type may declare one.
 
 ### Pointer kinds
 
@@ -50,22 +45,21 @@ A type name may start with `const`, followed by the name and any generic argumen
 
 ## Optional: `T?`
 
-- **`T?`**
-	- Optional binding (nullable).
-	- Requires validity check before access.
-	- Valid on locals with reference binding (`ref`).
-	- Valid on parameters passed as reference (`ref`).
-	- Valid on pass-by-reference types.
-	- Null used for validity.
-
-> **Review:** this list reads as if `?` were limited to `ref` bindings, but optional owning fields and locals (`var me.left Node?`, `out made Item?`) are used by `take`, by `var` assignment and by the examples. "Type name qualifiers and marks" above adds `ref` locals and parameters of inline-storage types. One combined list of where `?` is valid would remove the doubt.
+- Optional binding (nullable). `nil` is used for validity.
+- Requires a validity check before access.
+- Valid on types that pass by reference: `memory`, `object`, `entity`, `aspect`, `error`, `piece` and `tuple`.
+- Valid with both owning (`var`) and borrowing (`ref`) bindings: fields, locals, globals, parameters and returns. `var me.left Node?` is an optional owner; `ref found Item?` is an optional borrow.
+- Valid with `in` and `out` for heap types (`in lower Node?`, `out Node?`).
+- **Not** valid with `in` or `out` for `piece` and `tuple`. Their `in`/`out` lowering may pass small values by value, which leaves no room for `nil`. This can be revisited if `in x Tuple?` or `out y Piece?` is ever needed.
+- A `ref` local or parameter of a value type (`enum`, `union`, `struct`) may also be optional, because the `ref` adds a reference level.
+- Raw pointers (`T*`, `T[]`) may hold `nil` without `?`.
 
 ## Weak: `T!`
 
 - **`T!`**
 	- Weak binding (nullable).
 	- Requires validity check before access.
-	- Valid on `object` and `entity` types **only**.
+	- Valid on `object` and `entity` types **only**. `memory` and `error` have no `genID` to support it.
 	- A local, global, or field written with `!` must be declared with `ref` (`ref me.peer Node!`); `var x T!` is an error. A weak reference never owns its target.
 	- Generic exception: a `var` whose type is a generic parameter `T` accepts a weak type argument, as in `List<Node!>`.
 	- Null and **Generation ID** used for validity.
@@ -76,7 +70,7 @@ A type name may start with `const`, followed by the name and any generic argumen
 - **`var me.items[] T`**
 	- Declares a trailing C flexible array member (`T _items[]`).
 	- The `[]` must be contiguous.
-	- Only a concrete `memory` type may declare such a field, and it must be the last instance field.
+	- Only a concrete `memory` type may declare such a field, and it must be the last instance field. No other category (`struct`, `object`, ...) supports flexible members.
 	- The field cannot have an initializer. Its elements occupy trailing storage in the same allocation as the instance.
 	- Indexing has no bounds checks.
 

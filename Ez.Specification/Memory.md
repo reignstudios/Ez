@@ -16,6 +16,8 @@ This file covers the runtime side of `object`, `entity` and `memory`: instance h
 
 ## Drop points and `free { ... }` scopes
 
+The source-level definition is in [Ownership.md](Ownership.md): a lost instance stays alive until the innermost active `free { ... }` scope drains. This section specifies the mechanism.
+
 - Drop points call the compiler-generated `_free`. If the runtime's free depth (`Ez__free_depth`, the number of active `free { ... }` scopes) is nonzero, `_free` pushes the instance onto its type's lost list; otherwise it calls `_kill` directly.
 - `free { ... }` defers destruction until that scope exits. Every free scope drains, at any nesting level, so a `free { ... }` inside a loop body bounds how much dead memory accumulates.
 	- The runtime keeps a chain of registrations, innermost first. Each records a type, the type's `_lost` head when it registered (its marker), and the type's previous registered depth. Entries are pooled and reused.
@@ -30,9 +32,10 @@ See [Ownership.md](Ownership.md) for the borrow rules that apply inside a free s
 
 - `_kill` releases owned members. For objects and entities it then increments `genID` and links the instance into the dead list. The generation change lets weak (`!`) bindings detect destruction.
 - `memory` instances follow object ownership and use the same lost-list mechanism. They allocate with `malloc` and release their storage with `free` when destroyed. Their header contains only `next`, and they cannot be weakly referenced.
-- Heap allocation takes an instance from the type's dead list when available, preserving its generation. When the list is empty, allocation uses `malloc` and initializes `genID` to zero. Reused entities keep their existing backing-storage index.
 
-> **Review:** these bullets say allocation uses `malloc` when the dead list is empty. "Allocators" below says fresh `object` and `entity` instances come from the page-backed bump allocator by default, and `malloc` only with `-allocC`.
+> **Review:** this says `memory` instances use `malloc`/`free`, while "Allocators" says flexible allocations go through `allocFlex` and `freeFlex` in `Ez.RAM`. Confirm which describes `memory` today.
+
+- Heap allocation takes an instance from the type's dead list when available, preserving its generation. When the list is empty, allocation takes fresh storage from the fixed allocator (the bump allocator `EzFixedAlloc` by default, `malloc` with `-allocC`; see "Allocators") and initializes `genID` to zero. Reused entities keep their existing backing-storage index.
 
 ## Allocators
 
