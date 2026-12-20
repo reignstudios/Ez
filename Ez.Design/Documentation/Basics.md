@@ -35,13 +35,11 @@ var small = Int::total
 ## Functions
 
 ```ez
-func add(a Int, b Int) Int
-{
+func add(a Int, b Int) Int {
 	return a + b
 }
 
-func greet()
-{
+func greet() {
 	IO.print("Hello!")
 }
 ```
@@ -91,8 +89,7 @@ for i = Int.countFrom(1, 4) { IO.write("%i\n", i) }   # 1, 2, 3
 You can write your own iterator with `iter`. Each `yield` hands one value to the loop body.
 
 ```ez
-iter evens(max Int) Int
-{
+iter evens(max Int) Int {
 	var n Int = 0
 	for n < max {
 		yield n
@@ -100,8 +97,7 @@ iter evens(max Int) Int
 	}
 }
 
-init()
-{
+init() {
 	for n = evens(10) { IO.write("%i\n", n) }
 }
 ```
