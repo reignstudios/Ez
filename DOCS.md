@@ -5,7 +5,7 @@ This file is the index. The user-facing documentation lives in [`Ez.Documentatio
 | Page | Covers | Specification |
 |---|---|---|
 | [index.md](Ez.Documentation/index.md) | What Ez is and its current status | |
-| [GettingStarted.md](Ez.Documentation/GettingStarted.md) | Building the compiler, Hello World, CLI commands | [CInterop.md](Ez.Specification/CInterop.md) |
+| [GettingStarted.md](Ez.Documentation/GettingStarted.md) | Building the compiler, Hello World, Driver commands | [CInterop.md](Ez.Specification/CInterop.md) |
 | [Basics.md](Ez.Documentation/Basics.md) | Naming, variables, functions, conditions, loops, iterators, `match` | [Modules.md](Ez.Specification/Modules.md), [Numerics.md](Ez.Specification/Numerics.md), [ControlFlow.md](Ez.Specification/ControlFlow.md) |
 | [Types.md](Ez.Documentation/Types.md) | Type categories, structs, objects, inheritance, generics, finalizers | [Types.md](Ez.Specification/Types.md), [Construction.md](Ez.Specification/Construction.md) |
 | [Ownership.md](Ez.Documentation/Ownership.md) | `var`, `ref`, `out`, `in`, `take`, `copy`, optional and weak references, free scopes | [Bindings.md](Ez.Specification/Bindings.md), [Ownership.md](Ez.Specification/Ownership.md), [TypeMarks.md](Ez.Specification/TypeMarks.md) |

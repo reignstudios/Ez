@@ -29,7 +29,7 @@ Ez is in active development and not ready for production use. The compiler is wr
 | Folder | Contents |
 |---|---|
 | `Ez.Compiler` | The compiler |
-| `Ez.CLI` | The `ez` command-line tool |
+| `Ez.Driver` | The `ez` command-line tool |
 | `Ez.Library` | The standard library, written in Ez |
 | `Ez.Library.C` | The C runtime header |
 | `Ez.Tests` | The language test suite |

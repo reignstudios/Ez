@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.8.34309.116
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ez.CLI", "Ez.CLI\Ez.CLI.csproj", "{CEE8ACD5-8695-4E40-9925-448B63642A34}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ez.Driver", "Ez.Driver\Ez.Driver.csproj", "{CEE8ACD5-8695-4E40-9925-448B63642A34}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ez.Compiler", "Ez.Compiler\Ez.Compiler.csproj", "{32E95088-DB5A-49B2-B78C-FA10A5BFBA2F}"
 EndProject

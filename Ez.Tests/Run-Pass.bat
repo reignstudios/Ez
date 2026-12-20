@@ -13,7 +13,7 @@ for %%I in ("%ROOT%") do set "ROOT=%%~fI"
 if not defined EZLIB set "EZLIB=%ROOT%\Ez.Library"
 if not defined EZLIBC set "EZLIBC=%ROOT%\Ez.Library.C"
 
-set "EZEXE=%ROOT%\Ez.CLI\bin\ez.exe"
+set "EZEXE=%ROOT%\Ez.Driver\bin\ez.exe"
 if not exist "%EZEXE%" (
 	echo [ERROR] No Ez compiler.
 	exit /b 1

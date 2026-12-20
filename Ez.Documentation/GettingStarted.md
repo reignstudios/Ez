@@ -14,7 +14,7 @@ nav_order: 2
 
 ## Build the compiler
 
-Build `Ez.sln`. The command-line compiler is produced at `Ez.CLI\bin\ez.exe`.
+Build `Ez.sln`. The command-line compiler is produced at `Ez.Driver\bin\ez.exe`.
 
 Ez finds its standard library and C runtime header through two environment variables:
 

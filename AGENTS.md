@@ -4,8 +4,8 @@
 
 # Rules
 - Keep `Ez.Tests` focused on Ez language features.
-- Run the full suite (`Ez.Tests\Run-All.bat`) at the end only if `Ez.Compiler` or `Ez.CLI` changed. Skip it for design and documentation changes.
-- When changing `Ez.Compiler` or `Ez.CLI`, use `Ez.Tests\Run-Pass.bat <TestName>` or `Ez.Tests\Run-Fail.bat <TestName>` to verify individual tests during development.
+- Run the full suite (`Ez.Tests\Run-All.bat`) at the end only if `Ez.Compiler` or `Ez.Driver` changed. Skip it for design and documentation changes.
+- When changing `Ez.Compiler` or `Ez.Driver`, use `Ez.Tests\Run-Pass.bat <TestName>` or `Ez.Tests\Run-Fail.bat <TestName>` to verify individual tests during development.
 
 # Notes
 - The compiler will eventually be re-written in itself, so follow Ez's `camelCase` naming convention for variable and function names.
