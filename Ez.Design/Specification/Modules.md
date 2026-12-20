@@ -1,6 +1,6 @@
 # Modules and naming
 
-Part of the [Ez language specification](../SPEC.md).
+Part of the [Ez language specification](../Overview.md).
 
 ## Naming and modules
 

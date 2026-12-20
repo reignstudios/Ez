@@ -1,6 +1,6 @@
 # Expressions and operators
 
-Part of the [Ez language specification](../SPEC.md).
+Part of the [Ez language specification](../Overview.md).
 
 ## Literals
 

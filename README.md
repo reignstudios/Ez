@@ -20,8 +20,9 @@ Ez is in active development and not ready for production use. The compiler is wr
 
 ## Documentation
 
-- [`DOCS.md`](DOCS.md): language documentation, starting with [Getting started](Ez.Documentation/GettingStarted.md).
-- [`SPEC.md`](SPEC.md): the language specification.
+- [`Ez.Design/Overview.md`](Ez.Design/Overview.md): the index of the language design.
+- [`Ez.Design/Documentation`](Ez.Design/Documentation): language documentation, starting with [Getting started](Ez.Design/Documentation/GettingStarted.md).
+- [`Ez.Design/Specification`](Ez.Design/Specification): the language specification.
 - [`Ez.Examples`](Ez.Examples): example programs.
 
 ## Repository layout
@@ -34,7 +35,7 @@ Ez is in active development and not ready for production use. The compiler is wr
 | `Ez.Library.C` | The C runtime header |
 | `Ez.Tests` | The language test suite |
 | `Ez.Examples`, `Ez.Projects` | Example programs and projects |
-| `Ez.Specification`, `Ez.Documentation` | The specification and the documentation |
+| `Ez.Design` | The language design: `Specification` and `Documentation`, indexed by `Overview.md` |
 
 ## License
 

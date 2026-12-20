@@ -1,6 +1,6 @@
 # Entity component system
 
-Part of the [Ez language specification](../SPEC.md).
+Part of the [Ez language specification](../Overview.md).
 
 The `entity` and `aspect` type categories are defined in [Types.md](Types.md). Their construction and finalization order is in [Construction.md](Construction.md).
 

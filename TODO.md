@@ -2,7 +2,7 @@
 
 ## Next
 
-Error handling (`Ez.Specification/Errors.md`):
+Error handling (`Ez.Design/Specification/Errors.md`):
 
 - [x] Phase 3: `fatal`, `fail`, `!?`, failure forms.
 - [x] Phase 4: `error` types, `fault`, `!!`.
@@ -85,7 +85,7 @@ Minor improvements that are not bugs: generated code size, compile times, `-O0` 
 
 ## Carried over from the plan files
 
-Open items that were left in `PLAN_FINAL.md` and `PLAN_FINAL_2_CALLING.md`. The design they belong to now lives in `Ez.Specification/Errors.md` and `Ez.Specification/CallingConventions.md`.
+Open items that were left in `PLAN_FINAL.md` and `PLAN_FINAL_2_CALLING.md`. The design they belong to now lives in `Ez.Design/Specification/Errors.md` and `Ez.Design/Specification/CallingConventions.md`.
 
 - [ ] The by-value wrapper `T(args)` is still emitted for inline types, although calls no longer use it.
 - [ ] The register-return rule is hard-coded to Windows x64; move it into the target profile when a second target is verified.

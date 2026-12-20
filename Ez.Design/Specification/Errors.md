@@ -1,8 +1,8 @@
 # Error handling
 
-Part of the [Ez language specification](../SPEC.md).
+Part of the [Ez language specification](../Overview.md).
 
-> **Review:** `SPEC.md` never defined error handling; it only referred to `fail`, `fault`, `!?` and `error` in passing. This file carries the source-level rules over from `PLAN_FINAL.md` and `PLAN_FINAL_3_ERRORS.md` so they survive the removal of the plan files. `TODO.md` marks those phases as implemented. Treat it as the starting text for this chapter, not as reviewed specification.
+> **Review:** The original single-file specification never defined error handling; it only referred to `fail`, `fault`, `!?` and `error` in passing. This file carries the source-level rules over from `PLAN_FINAL.md` and `PLAN_FINAL_3_ERRORS.md` so they survive the removal of the plan files. `TODO.md` marks those phases as implemented. Treat it as the starting text for this chapter, not as reviewed specification.
 
 The C lowering of these rules is in [CallingConventions.md](CallingConventions.md).
 

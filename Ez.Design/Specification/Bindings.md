@@ -1,6 +1,6 @@
 # Bindings, parameters and returns
 
-Part of the [Ez language specification](../SPEC.md).
+Part of the [Ez language specification](../Overview.md).
 
 A binding keyword says what a name does with the value it refers to: `def` is a compile-time constant, `var` owns, `ref` borrows, and `out` (with its parameter form `in`) carries ownership across the stack.
 

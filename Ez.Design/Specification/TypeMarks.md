@@ -1,6 +1,6 @@
 # Type marks and casts
 
-Part of the [Ez language specification](../SPEC.md).
+Part of the [Ez language specification](../Overview.md).
 
 ## Type name qualifiers and marks
 

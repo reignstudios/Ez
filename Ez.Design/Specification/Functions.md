@@ -1,6 +1,6 @@
 # Functions
 
-Part of the [Ez language specification](../SPEC.md).
+Part of the [Ez language specification](../Overview.md).
 
 Parameter and return bindings (`ref`, `in`, `out`) are in [Bindings.md](Bindings.md). Type parameters and `def` parameters are described under `def` in the same file. C variadic functions are in [CInterop.md](CInterop.md). Iterators are in [ControlFlow.md](ControlFlow.md). Operators are in [Expressions.md](Expressions.md).
 

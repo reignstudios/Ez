@@ -1,6 +1,6 @@
 # Ownership operations
 
-Part of the [Ez language specification](../SPEC.md).
+Part of the [Ez language specification](../Overview.md).
 
 The bindings these operations act on are defined in [Bindings.md](Bindings.md). The runtime behind `free { ... }` is defined in [Memory.md](Memory.md).
 

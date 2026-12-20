@@ -1,6 +1,6 @@
 # Calling conventions (C backend)
 
-Part of the [Ez language specification](../SPEC.md).
+Part of the [Ez language specification](../Overview.md).
 
 > **Review:** carried over from `PLAN_FINAL_1_IR.md` and `PLAN_FINAL_2_CALLING.md` so the design survives the removal of the plan files. Nothing here is visible in Ez source: status values, sentinels, `EzResult_T` and destinations never appear there. It describes how the C backend lowers calls, and `@extern` functions and types always keep C's own convention.
 

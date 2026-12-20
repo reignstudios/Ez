@@ -1,6 +1,6 @@
 # Heap management and allocation
 
-Part of the [Ez language specification](../SPEC.md).
+Part of the [Ez language specification](../Overview.md).
 
 This file covers the runtime side of `object`, `entity` and `memory`: instance headers, deferred destruction, and where storage comes from. The source-level operations are in [Ownership.md](Ownership.md).
 

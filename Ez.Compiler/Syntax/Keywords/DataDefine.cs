@@ -66,7 +66,7 @@ public abstract class DataDefine : NamedDefine
 		if (checkTypeName.hasPointerMarks()) return false;
 
 		// Default (unmarked) parameters of pass-by-reference value-layout types (`piece`, `tuple`)
-		// are passed as non-owning borrows (`ref`) per SPEC.md.
+		// are passed as non-owning borrows (`ref`) per Ez.Design/Specification/Bindings.md.
 		if (this is ParamDefine && !this.hasKeyToken() && checkTypeDef != null && checkTypeDef.isPointerWhenPassed())
 		{
 			return true;
