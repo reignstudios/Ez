@@ -6,8 +6,8 @@ Part of the [Ez language specification](../Overview.md).
 
 - **UpperCase** identifiers denote types and modules.
 - **lowerCase** identifiers denote variables, fields, parameters, functions, enum values, and value constants.
-- Each `.ez` source file defines a module matching its file name; sibling files in a directory share a package/namespace hierarchy.
-- Each `.ini` config file which corresponds to an adjacent `.ez` file provides additional configuration for the source (and its namespace).
+- Each `.z` source file defines a module matching its file name; sibling files in a directory share a package/namespace hierarchy.
+- Each `.ini` config file which corresponds to an adjacent `.z` file provides additional configuration for the source (and its namespace).
 - Relative paths in `[Ez]` `PackagePaths` are resolved from the directory containing the `.ini` file.
 - A top-level module in a loaded package can be referenced by its qualified name (such as `SDL.Window`) without a `using` statement. `using` makes the target module's own names available unqualified; it does not re-export the target's imports or enclosing scopes.
 

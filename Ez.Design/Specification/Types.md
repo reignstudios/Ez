@@ -99,7 +99,7 @@ The sections below are normative; the table is a summary.
 	- Failing to allocate an error is fatal.
 - **Future plans (speculative)**: `error` may be generalized into a base for fixed-size heap types that carry an OOP-style `kind` field assigned by type id, not dedicated to error handling. Nothing needs this yet.
 
-> **Review:** may an `error` type name another `error` as its base? `Ez.Library/Ez.ez` declares `error Problem Error`, while the original plan said "no inheritance beyond the implicit root `Ez.Error`".
+> **Review:** may an `error` type name another `error` as its base? `Ez.Library/Ez.z` declares `error Problem Error`, while the original plan said "no inheritance beyond the implicit root `Ez.Error`".
 
 ## `aspect`
 - **Model intent**: ECS-component stored in efficient SoA lists directly tied to an `entity` type.

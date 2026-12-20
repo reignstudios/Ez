@@ -55,4 +55,4 @@ struct Vec2
 - `struct` is planned to be the only category that allows mathematical operators ([Types.md](Types.md)).
 - Operator overloads must be total ([Errors.md](Errors.md)).
 
-> **Review:** the library also declares binary operators without a return type, whose body mutates `me` (`func me + (n T) { me.x += n  me.y += n }` in `Ez.Library/Ez/Math-Vec2D.ez`). `a + n` then leaves `a` unchanged and `a += n` updates it, so the body appears to run on a copy for `+` and in place for `+=`. This "injected return" form needs its rule written down.
+> **Review:** the library also declares binary operators without a return type, whose body mutates `me` (`func me + (n T) { me.x += n  me.y += n }` in `Ez.Library/Ez/Math-Vec2D.z`). `a + n` then leaves `a` unchanged and `a += n` updates it, so the body appears to run on a copy for `+` and in place for `+=`. This "injected return" form needs its rule written down.

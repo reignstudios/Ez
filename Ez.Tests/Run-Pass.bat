@@ -19,13 +19,13 @@ if not exist "%EZEXE%" (
 	exit /b 1
 )
 
-rem Pass tests are grouped by category: Pass\<Group>\<Name>.ez
+rem Pass tests are grouped by category: Pass\<Group>\<Name>.z
 set "TEST_GROUP="
 for /d %%D in ("%~dp0Pass\*") do (
-	if exist "%%D\%MOD_NAME%.ez" set "TEST_GROUP=%%~nxD"
+	if exist "%%D\%MOD_NAME%.z" set "TEST_GROUP=%%~nxD"
 )
 if not defined TEST_GROUP (
-	echo [ERROR] Pass test not found: Pass\*\%MOD_NAME%.ez
+	echo [ERROR] Pass test not found: Pass\*\%MOD_NAME%.z
 	exit /b 1
 )
 
@@ -34,9 +34,9 @@ pushd "%~dp0Pass\%TEST_GROUP%"
 "%EZEXE%" test "%MOD_NAME%" %2 %3 %4 > "!TEMP!\ez_test_out.txt" 2>&1
 set "TEST_ERR=!ERRORLEVEL!"
 if !TEST_ERR! EQU 0 (
-	echo   [PASS] Pass\%TEST_GROUP%\%MOD_NAME%.ez
+	echo   [PASS] Pass\%TEST_GROUP%\%MOD_NAME%.z
 ) else (
-	echo   [FAIL] Pass\%TEST_GROUP%\%MOD_NAME%.ez
+	echo   [FAIL] Pass\%TEST_GROUP%\%MOD_NAME%.z
 	type "!TEMP!\ez_test_out.txt"
 )
 if "%EZ_KEEP_CACHE%"=="" (

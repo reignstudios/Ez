@@ -20,9 +20,9 @@ if not exist "%EZEXE%" (
 )
 
 set "TEST_DIR=%~dp0Fail\%MOD_NAME%"
-set "TEST_FILE=%TEST_DIR%\%MOD_NAME%.ez"
+set "TEST_FILE=%TEST_DIR%\%MOD_NAME%.z"
 if not exist "%TEST_FILE%" (
-	echo [ERROR] Fail test not found: Fail\%MOD_NAME%\%MOD_NAME%.ez
+	echo [ERROR] Fail test not found: Fail\%MOD_NAME%\%MOD_NAME%.z
 	exit /b 1
 )
 
@@ -30,10 +30,10 @@ pushd "%TEST_DIR%"
 "%EZEXE%" check "%MOD_NAME%" > "!TEMP!\ez_test_out.txt" 2>&1
 set "TEST_ERR=!ERRORLEVEL!"
 if !TEST_ERR! NEQ 0 (
-	echo   [PASS] Fail\%MOD_NAME%\%MOD_NAME%.ez
+	echo   [PASS] Fail\%MOD_NAME%\%MOD_NAME%.z
 	set "EXIT_CODE=0"
 ) else (
-	echo   [FAIL] Fail\%MOD_NAME%\%MOD_NAME%.ez ^(expected failure, but succeeded^)
+	echo   [FAIL] Fail\%MOD_NAME%\%MOD_NAME%.z ^(expected failure, but succeeded^)
 	set "EXIT_CODE=1"
 )
 if exist ".ez" rd /s /q ".ez"

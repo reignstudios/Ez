@@ -25,7 +25,7 @@ Ez finds its standard library and C runtime header through two environment varia
 
 ## Hello, World
 
-Create a file named `Hello.ez`:
+Create a file named `Hello.z`:
 
 ```ez
 init() {
@@ -40,7 +40,7 @@ Then, from the folder that holds the file:
 ez run Hello
 ```
 
-Each `.ez` file is a module named after the file. `init()` is the program's entry point. Ez writes its generated C and the executable into a `.ez` cache folder next to your source.
+Each `.z` file is a module named after the file. `init()` is the program's entry point. Ez writes its generated C and the executable into a `.ez` cache folder next to your source.
 
 ## Commands
 

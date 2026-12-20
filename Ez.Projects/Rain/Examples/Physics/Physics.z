@@ -1,0 +1,313 @@
+using Rain
+using Ez.Math
+
+# Minimal Rain + Box3D example.
+# The world setup is the one from Box3D's Hello.z: a static ground box and
+# a few dynamic cubes. Each body is drawn with Rain's cube MeshPreset3D.
+
+# --- Physics world --- #
+
+var worldId B3.WorldId
+#var groundID B3.BodyId
+ref groundBox PhysicsBox!
+def groundSize Num = 40
+
+def boxCount Int = 1024
+def boxSpacing Num = 3
+
+# --- Rendering --- #
+
+var context Context
+var pipe RenderPipe
+
+ref camera Camera3D!
+var cameraTime Time
+var cameraHeight Num = 8
+var cameraRadius Num = 32
+def camearZoomSpeed Num = 3
+
+var cubePreset MeshPreset3D
+var cubeMesh MeshResource3D
+
+var prevTime Num = 0
+var frameTime Num = 0
+var frameFrac Num = 0
+#def frameStep Num = 0.06666 # 1 / 15hz
+#def frameStep Num = 0.03333 # 1 / 30hz
+def frameStep Num = 0.01666 # 1 / 60hz
+#def frameStep Num = 0.00833 # 1 / 120hz
+def subStepCount Int = 4
+
+def basePath = "Build/Shaders"
+def vertPath = "Unlit_VertColor.vert"
+def fragPath = "Unlit_VertColor.frag"
+
+# --- ECS bridge between Box3D bodies and Rain mesh instances --- #
+
+aspect PhysicsBody
+{
+	var me.rot Quat
+	var me.pos Vec3D
+	var me.id B3.BodyId
+}
+
+entity PhysicsBox
+{
+	var me.rot Quat
+	var me.pos Vec3D
+	var me.body PhysicsBody
+	
+	init(bodyID B3.BodyId)
+	{
+		me.rot = Quat.identity
+		me.pos = Vec3D.zero
+		me.body.rot = Quat.identity
+		me.body.pos = Vec3D.zero
+		me.body.id = bodyID
+	}
+	
+	func me.interpolateMatrix(scale Vec3D, frac Num) Mat4x4
+	{
+		return Mat4x4(
+			me.pos.lerp(me.body.pos, frac),
+			me.rot.slerp(me.body.rot, frac),
+			scale
+		)
+	}
+	
+	func me.extrapolateMatrix(scale Vec3D, frac Num) Mat4x4
+	{
+		var vel = me.body.pos - me.pos
+		#var ang = me.body.rot - me.rot
+		return Mat4x4(
+			me.body.pos.lerp(me.body.pos + vel, frac),
+			#me.body.rot.slerp(me.body.rot + ang, frac),
+			me.rot.slerp(me.body.rot, frac),
+			scale
+		)
+	}
+	
+	func me.extrapolateMatrix(scale Vec3D, frac Num, smooth Num) Mat4x4
+	{
+		var vel = (me.body.pos - me.pos) * smooth
+		#var ang = (me.body.rot - me.rot) * smooth
+		return Mat4x4(
+			(me.pos + vel).lerp(me.body.pos + vel, frac),
+			#(me.rot + ang).slerp(me.body.rot + ang, frac),
+			me.rot.slerp(me.body.rot, frac),
+			scale
+		)
+	}
+}
+
+# ---
+
+init()
+{
+	setupEngine("Physics")
+	setupAssets()
+	setupCamera()
+	setupPhysics()
+	
+	if camera and groundBox {
+		runLoop()
+		cleanup()
+	}
+}
+
+func getTime() Num
+{
+	return SDL.getTicks() / 1000.0
+}
+
+# ---
+
+func setupEngine(appName Text)
+{
+	context = Context(appName, 1920, 1080, 0)
+	pipe = RenderPipe(context, true, basePath, vertPath, fragPath, false, 0, 0)
+	prevTime = getTime()
+}
+
+func setupAssets()
+{
+	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
+	cubeMesh = MeshResource3D(context, cubePreset)
+		!? fatal "Mesh setup failed"
+}
+
+func setupCamera()
+{
+	camera = Camera3D(context, 0.35)
+}
+
+func setupPhysics()
+{
+	var worldDef = B3.defaultWorldDef()
+	worldDef.gravity = B3.Vec3(0.0, -10.0, 0.0)
+	worldId = B3.createWorld(worldDef)
+	
+	# Ground: a large static box centered at y = -10, just like Hello.z.
+	var groundBodyDef = B3.defaultBodyDef()
+	groundBodyDef.position = B3.Vec3(0.0, -10.0, 0.0)
+	var groundID = B3.createBody(worldId, groundBodyDef)
+	
+	var groundBoxHull = B3.makeBoxHull(groundSize, 10.0, groundSize)
+	var groundShapeDef = B3.defaultShapeDef()
+	B3.createHullShape(groundID, groundShapeDef, groundBoxHull.base)
+	
+	groundBox = PhysicsBox(groundID)
+	
+	# Dynamic cubes, also matching the Hello.z body/shape definitions.
+	for i = Int.countTo(boxCount)
+	{
+		var column = i % 3
+		var row = i / 3
+		var depthStep = 0.5
+		var depth_x = Num.sin(i * depthStep)
+		var depth_z = Num.cos(i * depthStep)
+		
+		var bodyDef = B3.defaultBodyDef()
+		bodyDef.type = B3.BodyType.dynamicBody
+		bodyDef.position = B3.Vec3((column - 1) * boxSpacing * depth_x, 4.0 + row * 2.5, depth_z * 5.0)
+		var bodyId = B3.createBody(worldId, bodyDef)
+		
+		var box = B3.makeCubeHull(1.0)
+		var shapeDef = B3.defaultShapeDef()
+		shapeDef.density = 1.0
+		shapeDef.baseMaterial.friction = 0.3
+		B3.createHullShape(bodyId, shapeDef, box.base)
+		
+		PhysicsBox(bodyId)
+	}
+}
+
+func cleanup()
+{
+	cleanupPhysics()
+}
+
+func cleanupPhysics()
+{
+	all box PhysicsBox { free box }
+	B3.destroyWorld(worldId)
+}
+
+# ---
+
+func runLoop()
+{
+	prime()
+	
+	for { # Run forever.
+		var event SDL.Event
+		for SDL.pollEvent(event) {
+			match event.type {
+				SDL.EventType.quit { return }
+				SDL.EventType.key_down {
+					if event.key.scancode == SDL.scancode_escape { return }
+				}
+			}
+		}
+		
+		var newTime = getTime()
+		var delta = newTime - prevTime
+		prevTime = newTime
+		
+		update(delta)
+		render()
+	}
+}
+
+# ---
+
+func prime()
+{
+	update(1) # Prime interpolation.
+}
+
+func update(delta Time)
+{
+	updateCamera(delta)
+	updatePhysics(delta)
+}
+
+func updateCamera(delta Time)
+{
+	cameraTime += delta * 0.5
+	cameraHeight += delta * 1.5
+	cameraRadius += delta * camearZoomSpeed
+	camera.place.position = Vec3D(
+		cameraTime.sin() * cameraRadius,
+		cameraTime.sin() * 10.0 + cameraHeight,
+		cameraTime.cos() * cameraRadius
+	)
+	camera.lookAt(Vec3D(0.0, 2.0, 0.0))
+}
+
+func updatePhysics(delta Time)
+{
+	# Box3D wants a fixed time step, so accumulate frame time.
+	frameTime += delta
+	if frameTime > 0.25 { frameTime = 0.25 }
+	for frameTime >= frameStep {
+		B3.worldStep(worldId, frameStep, subStepCount)
+		updateBoxes(frameTime)
+		frameTime = frameTime - frameStep
+	}
+	frameFrac = frameTime / frameStep
+}
+
+func updateBoxes(delta Time)
+{
+	all box PhysicsBox {
+		box.rot = box.body.rot
+		box.pos = box.body.pos
+	}
+	
+	all body PhysicsBody {
+		var rot = B3.bodyGetRotation(body.id)
+		var pos = B3.bodyGetPosition(body.id)
+		body.rot = Quat(rot.v.x, rot.v.y, rot.v.z, rot.s)
+		body.pos = Vec3D(pos.x, pos.y, pos.z)
+	}
+}
+
+# ---
+
+func render()
+{
+	var step = RenderStep(context)
+	if !step.hasTarget() {
+		step.submit()
+		return
+	}
+	step.begin(pipe, true, true)
+	
+	var pass = RenderPass(pipe, step)
+	#var renderPass = pass.renderPass
+	
+	# All bodies use the same cube mesh, so bind it once.
+	var vertexBinding = SDL.GPUBufferBinding(cubeMesh.vertexBuffer.gpu, 0)
+	var indexBinding = SDL.GPUBufferBinding(cubeMesh.indexBuffer.gpu, 0)
+	SDL.bindGPUVertexBuffers(pass.renderPass, 0, vertexBinding, 1)
+	SDL.bindGPUIndexBuffer(pass.renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+	
+	# Ground body: the cube preset spans -1..1, so scale it to the half extents.
+	drawBox(step, pass, camera.viewPort, groundBox, Vec3D(groundSize, 10.0, groundSize), frameFrac)
+	
+	# Dynamic bodies.
+	all box PhysicsBox { drawBox(step, pass, camera.viewPort, box, Vec3D.one, frameFrac) }
+	
+	pass.end()
+	step.submit()
+}
+
+func drawBox(step RenderStep, pass RenderPass, port ViewPort, box PhysicsBox, scale Vec3D, frac Num)
+{
+	var m = box.interpolateMatrix(scale, frac)
+	var mvp = port.viewProjectionMatrix.transform(m)
+	
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, mvp, GPU.sizeof(Mat4x4))
+	SDL.drawGPUIndexedPrimitives(pass.renderPass, cubeMesh.indexCount, 1, 0, 0, 0)
+}

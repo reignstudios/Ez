@@ -19,7 +19,7 @@ set "EZ_KEEP_CACHE=1"
 
 echo === Running Pass Tests ===
 for /d %%D in ("%~dp0Pass\*") do (
-	for %%F in ("%%D\*.ez") do (
+	for %%F in ("%%D\*.z") do (
 		call "%~dp0Run-Pass.bat" %%~nF %*
 		if !ERRORLEVEL! EQU 0 (
 			set /a PASS_COUNT+=1

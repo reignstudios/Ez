@@ -25,7 +25,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 	internal static string pathToSource(string cachePath, Module module)
 	{
 		var fileName = module.textPath('_');
-		var filePath = Path.Combine(cachePath, $"{fileName}.ez");
+		var filePath = Path.Combine(cachePath, $"{fileName}.z");
 		return filePath;
 	}
 

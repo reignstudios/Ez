@@ -131,7 +131,7 @@ public class Compiler
 	private static string[] getEzFiles(string path)
 	{
 		return Directory
-			.EnumerateFiles(path, "*.ez", SearchOption.AllDirectories)
+			.EnumerateFiles(path, "*.z", SearchOption.AllDirectories)
 			.Where(file => !Path.GetRelativePath(path, file).Split(Path.DirectorySeparatorChar).Any(
 				part => string.Equals(part, ".ez", OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)))
 			.ToArray();
@@ -226,7 +226,7 @@ public class Compiler
 		for (int i = 0; i < packageFileNames.Length; i++)
 		{
 			var relativePath = Path.GetRelativePath(path, packageFileNames[i]);
-			packageModuleNames[i] = Path.ChangeExtension(relativePath, null).Replace('.', Path.DirectorySeparatorChar); // Remove `.ez`	but keep full path.
+			packageModuleNames[i] = Path.ChangeExtension(relativePath, null).Replace('.', Path.DirectorySeparatorChar); // Remove `.z`	but keep full path.
 		}
 
 		for (int i = 0; i < packageFileNames.Length; i++)
