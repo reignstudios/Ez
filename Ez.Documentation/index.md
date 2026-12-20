@@ -30,9 +30,9 @@ These pages are a starting point. They introduce the parts of the language that 
 
 | Page | What it covers |
 |---|---|
-| [Getting started](getting-started.md) | Building the compiler and running a first program |
-| [Language basics](basics.md) | Naming, variables, functions, control flow |
-| [Types](types.md) | The type categories and when to use each |
-| [Ownership](ownership.md) | Owners, borrows, weak references, `free` |
-| [Entities and aspects](ecs.md) | The built-in ECS |
-| [Error handling](errors.md) | `fail`, `fault`, `fatal` and their operators |
+| [Getting started](GettingStarted.md) | Building the compiler and running a first program |
+| [Language basics](Basics.md) | Naming, variables, functions, control flow |
+| [Types](Types.md) | The type categories and when to use each |
+| [Ownership](Ownership.md) | Owners, borrows, weak references, `free` |
+| [Entities and aspects](ECS.md) | The built-in ECS |
+| [Error handling](Errors.md) | `fail`, `fault`, `fatal` and their operators |

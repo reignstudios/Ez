@@ -22,7 +22,7 @@ Ez is in active development and not ready for production use. The compiler is wr
 
 ## Documentation
 
-- [`DOCS.md`](DOCS.md): language documentation, starting with [Getting started](Ez.Documentation/getting-started.md).
+- [`DOCS.md`](DOCS.md): language documentation, starting with [Getting started](Ez.Documentation/GettingStarted.md).
 - [`SPEC.md`](SPEC.md): the language specification.
 - [`Ez.Examples`](Ez.Examples): example programs.
 
