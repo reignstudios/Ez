@@ -1,5 +1,6 @@
 # References
-- Read `SPEC.md` for the official Ez language design, type categories, and ownership/memory rules.
+- Read `SPEC.md` for the official Ez language design. It is an index; the rules live in `Ez.Specification/`, one file per feature category (types, bindings, ownership, memory, errors, and so on).
+- Read `DOCS.md` for the user-facing documentation in `Ez.Documentation/`, which is also the source for the website. Keep it in sync with the specification.
 
 # Rules
 - Keep `Ez.Tests` focused on Ez language features.

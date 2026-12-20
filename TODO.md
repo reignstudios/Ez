@@ -2,7 +2,7 @@
 
 ## Next
 
-Error handling (`PLAN_FINAL_3_ERRORS.md`):
+Error handling (`Ez.Specification/Errors.md`):
 
 - [x] Phase 3: `fatal`, `fail`, `!?`, failure forms.
 - [x] Phase 4: `error` types, `fault`, `!!`.
@@ -19,7 +19,7 @@ Error handling (`PLAN_FINAL_3_ERRORS.md`):
 
 Next steps:
 
-- [x] Phase 5: Rain migration (`PLAN_FINAL_3_ERRORS.md` section 8). Order: `Shader` (`init` fails instead of returning with `gpuShader = nil`), then pipeline and mesh creation, then `Context` (`setup() Bool` becomes a fallible `init` or a `setup()` that fails), then the examples (`if x == nil { ...; C.Lib.exit(n) }` becomes `!? { ... }` or `!! fatal ...`). Wrap raw C resources that are freed by hand on early returns in a `memory`/`object` type with `fini` (decision 8). Verify teardown on a forced failure of each.
+- [x] Phase 5: Rain migration. Order: `Shader` (`init` fails instead of returning with `gpuShader = nil`), then pipeline and mesh creation, then `Context` (`setup() Bool` becomes a fallible `init` or a `setup()` that fails), then the examples (`if x == nil { ...; C.Lib.exit(n) }` becomes `!? { ... }` or `!! fatal ...`). Wrap raw C resources that are freed by hand on early returns in a `memory`/`object` type with `fini` (decision 8). Verify teardown on a forced failure of each.
 - [x] Allow `aspect` types to declare `init` constructors (`Pass/Lifetime/AspectInit.ez`, `Fail/AspectInit`). Implemented as: the aspect's `__init` receives the address of its slot, so no value-returning constructor is emitted; this stays valid if aspect fields later become index-based properties over the SoA arrays. Not yet covered: construction inside a `piece` that holds aspects, an aspect field inherited from a base entity, and generic aspects. Original note: they follow the value-type calling conventions of `tuple`/`piece`: `[Default]`, `[Result]` or `[OutParam]`, never `[Sentinel]`, built directly in the ECS SoA slot. Aspects stay illegal as owning locals and parameters, so `me.field = T()` inside an entity `init` is the only construction site. A fallible aspect `init` then fails the enclosing entity `init`, and the row is never published.
 - [x] A fallible `init` on a type with a generic base (`Pass/Lifetime/FailInitGenericBase.ez`). This also fixed a derived type calling the `fini` of a generic base, and reading a field inherited from one, which failed in lowering even without `fail`.
 - [x] `??` on an optional borrow of an inline value (`Pass/Lifetime/NilHandlerInline.ez`). The choice is made between the two borrows, so `ref x = a ?? b` binds the original; both sides must be addressable for a `ref` binding.
@@ -82,3 +82,23 @@ Minor improvements that are not bugs: generated code size, compile times, `-O0` 
 - [ ] Replace the `Aspect[]` special case (`TypeName.isAspectArray`: the elements of the array are the values themselves, not references) with a general `isFlatArray` flag on `TypeDefine`. `aspect` types set it automatically; a `@FlatArray` attribute enables it on any other type. No use case outside `aspect` yet.
 
 - [ ] `memory` base `init`: settle how zeroing is chosen before implementing anything. Options: two base `init` overloads, one over `malloc` and one over `calloc` (needs no compile-time branching, which the compiler does not have yet for `def` parameters); a `def zero Bool` parameter (`me(size, zero)`); or always `calloc` unless the type is marked `@unsafe` (or similar). Rain's `Block<Item>` zeroes with a `memset` after `me(size)` today.
+
+## Carried over from the plan files
+
+Open items that were left in `PLAN_FINAL.md` and `PLAN_FINAL_2_CALLING.md`. The design they belong to now lives in `Ez.Specification/Errors.md` and `Ez.Specification/CallingConventions.md`.
+
+- [ ] The by-value wrapper `T(args)` is still emitted for inline types, although calls no longer use it.
+- [ ] The register-return rule is hard-coded to Windows x64; move it into the target profile when a second target is verified.
+- [ ] A global whose initializer is a constructor call (`var shared Pair = Pair(1, 2)`) is rejected with "initializer is not constant".
+- [ ] Globals are emitted in C at their source position, so a function above one that uses it fails to compile ("undeclared"). Declare globals before all function bodies. (Likely the same cause as the `'<Module>_seen' undeclared` issue above.)
+- [ ] Use semantic analysis to prevent conditions that would allow two pending errors of the same kind (decision 2).
+- [ ] Rename `@extern(...)` (`ExternAttribute`) to `@C(...)` (`CAttribute`), leaving room for per-backend overrides (`@GLSL(...)`, `@HLSL(...)`). An empty `@C` on a function selects the C calling convention while keeping Ez's name mangling; `@C("name", size, align)` gives exact interop details; an empty `@C` on a field, local or global lowers to the Ez name as the exact symbol.
+- [ ] Explicit `out t T` parameters, using the hidden-destination machinery.
+- [ ] Re-raising a caught error; `!!` handlers that produce a value.
+- [ ] Source file and line in errors.
+- [ ] Effect declarations for traits, function values and `@extern`. Until then, effectful functions cannot be used through them.
+- [ ] Chaining errors ("caused by") through `next`.
+- [ ] `in`/`out` of large `tuple`/`piece` values as an owning-reference move, behind an internal option (possibly a per-type attribute) for A/B benchmarks.
+- [ ] Phase 6 tuning, each measured on Rain first: small non-mutating struct receivers by value; large non-mutated struct parameters by `const` pointer; `restrict` on destinations; tagged pointers for nullable `[Sentinel]` results; folding single-use temporaries in the C printer; per-specialization effects for generic functions.
+- [ ] Shader backend (GLSL/HLSL) on the IR, with a target profile that rejects pointers, recursion, labelled breaks and fallible functions.
+- [ ] Document that an `all` loop inside an entity `init` can observe the half-built entity (unsupported).
