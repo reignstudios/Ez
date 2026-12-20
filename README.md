@@ -15,7 +15,7 @@
 
 </div>
 
-# Ez Language
+# E.z Language
 Ez is a fast, safe and simple programming language. It is strongly typed, compiles to native code through C, and runs without a runtime or garbage collector.
 
 ```ez
