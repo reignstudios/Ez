@@ -35,7 +35,7 @@ object Dust
 		me.elapsed = 0
 		me.accumulator = 0
 		me.initialized = false
-		me.compute = ComputePipe(device, "Build/Shaders/SPIRV/DustField.comp.spv", 1) !? fail
+		me.compute = ComputePipe(device, "bin/Shaders/SPIRV/DustField.comp.spv", 1) !? fail
 		me.graphics = createGraphics(context)
 		
 		var bytes UInt32 = particleCount * 3 * UInt32::Vec4D.memSize
@@ -103,7 +103,7 @@ object Dust
 
 func createGraphics(context Context) out GraphicsPipe
 {
-	var shaders = MeshShader(context.device, "Build/Shaders", "Dust.vert", "Dust.frag", 1, 0)
+	var shaders = MeshShader(context.device, "bin/Shaders", "Dust.vert", "Dust.frag", 1, 0)
 	var target = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(context.device, context.window))
 	target.blend_state.src_color_blendfactor = SDL.GPUBlendFactor.src_alpha
 	target.blend_state.dst_color_blendfactor = SDL.GPUBlendFactor.one_minus_src_alpha

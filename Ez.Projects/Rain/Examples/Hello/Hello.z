@@ -11,7 +11,7 @@ ref camera Camera3D!
 var triPreset MeshPreset3D
 var triMesh MeshResource3D
 
-def basePath = "Build/Shaders"
+def basePath = "bin/Shaders"
 def vertPath = "Unlit_VertColor.vert"
 def fragPath = "Unlit_VertColor.frag"
 

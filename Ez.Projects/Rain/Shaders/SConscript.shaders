@@ -10,7 +10,7 @@ build_args = '"$GLSLANG" -V "$SOURCE" -o "$TARGET"'
 
 shaders = []
 for source in sources:
-    build_path = f'#Build/Shaders/SPIRV/{source.name}.spv'
+    build_path = f'#bin/Shaders/SPIRV/{source.name}.spv'
     build_command = env.Command(build_path, source, build_args)
     shaders.extend(build_command)
 

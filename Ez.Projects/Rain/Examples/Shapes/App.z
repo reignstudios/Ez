@@ -16,7 +16,7 @@ func getTime() Time
 
 func setup(appName Text, width Int, height Int)
 {
-	def basePath = "Build/Shaders"
+	def basePath = "bin/Shaders"
 	def vertPath = "Unlit_VertColor.vert"
 	def fragPath = "Unlit_VertColor.frag"
 	

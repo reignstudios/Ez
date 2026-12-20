@@ -38,7 +38,7 @@ def frameStep Num = 0.01666 # 1 / 60hz
 #def frameStep Num = 0.00833 # 1 / 120hz
 def subStepCount Int = 4
 
-def basePath = "Build/Shaders"
+def basePath = "bin/Shaders"
 def vertPath = "Unlit_VertColor.vert"
 def fragPath = "Unlit_VertColor.frag"
 

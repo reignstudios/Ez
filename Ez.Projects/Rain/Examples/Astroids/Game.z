@@ -1,7 +1,7 @@
 using Rain
 using Ez.Math
 
-def shaderBasePath = "Build/Shaders"
+def shaderBasePath = "bin/Shaders"
 def shaderVertPath = "ShipPositionColorTransform.vert"
 def shaderFragPath = "ShipSolidColor.frag"
 
@@ -155,7 +155,7 @@ func run(
 	var rockPipe ComputePipe? = nil
 	var pipeline SDL.GPUComputePipeline* = nil
 	if computeRockField {
-		rockPipe = ComputePipe(device, "Build/Shaders/SPIRV/RockField.comp.spv", 1) !? fatal "Rock compute failed."
+		rockPipe = ComputePipe(device, "bin/Shaders/SPIRV/RockField.comp.spv", 1) !? fatal "Rock compute failed."
 		pipeline = rockPipe.gpu
 		usage += SDL.gpu_bufferusage_compute_storage_write
 	}
@@ -164,9 +164,9 @@ func run(
 	var transfer = TransferResource(device, bytes)
 	
 	var dust = DustField.Dust(context) !? fatal "Dust failed."
-	var smoke = SmokeTrail.Trail(context, "Build/Shaders/SPIRV/SmokeTrail.comp.spv", SmokeTrail.smokeCount) !? fatal "Smoke failed."
-	var lasers = SmokeTrail.Trail(context, "Build/Shaders/SPIRV/Laser.comp.spv", Laser.capacity) !? fatal "Lasers failed."
-	var debris = SmokeTrail.Trail(context, "Build/Shaders/SPIRV/RockDust.comp.spv", RockDust.capacity) !? fatal "Debris failed."
+	var smoke = SmokeTrail.Trail(context, "bin/Shaders/SPIRV/SmokeTrail.comp.spv", SmokeTrail.smokeCount) !? fatal "Smoke failed."
+	var lasers = SmokeTrail.Trail(context, "bin/Shaders/SPIRV/Laser.comp.spv", Laser.capacity) !? fatal "Lasers failed."
+	var debris = SmokeTrail.Trail(context, "bin/Shaders/SPIRV/RockDust.comp.spv", RockDust.capacity) !? fatal "Debris failed."
 	var projectile = loadMesh(context, "Media/Models/Projectile_Laser_001.glb")
 	
 	flightLoop(
