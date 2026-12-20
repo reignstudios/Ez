@@ -3,9 +3,7 @@
 Ez is a fast, safe, and simple programming language. It is strongly typed, compiles to native code through C, and runs without a runtime or garbage collector.
 
 ```ez
-init() {
-	IO.print("Hello, World!")
-}
+init() { IO.print("Hello, World!") }
 ```
 
 ## Highlights

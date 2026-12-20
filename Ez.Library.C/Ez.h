@@ -232,6 +232,7 @@ static inline void *Ez_fixed_calloc(size_t size, size_t alignment)
 }
 
 #endif
+
 /* --- Free scopes --- */
 
 /* A heap type registered with a `free` scope: the scope's exit destroys what the type lost above `marker`. */
