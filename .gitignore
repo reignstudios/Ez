@@ -29,3 +29,6 @@ bld/
 
 # Visual Studio cache.
 .vs/
+
+# JetBrains Rider / ReSharper per-user settings.
+*.DotSettings.user
