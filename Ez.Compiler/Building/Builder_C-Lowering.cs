@@ -146,6 +146,16 @@ public partial class Builder_C : IrNames
 		return Encoding.UTF8.GetString(stream.ToArray());
 	}
 
+	string IrNames.storageSymbol(TypeName type)
+	{
+		using var stream = new MemoryStream();
+		using (var writer = new StreamWriter(stream, leaveOpen: true))
+		{
+			this.writeTypeName(writer, type, DefineContext.Member);
+		}
+		return Encoding.UTF8.GetString(stream.ToArray());
+	}
+
 	string IrNames.pathSymbol(NamedDefine define)
 	{
 		using var stream = new MemoryStream();

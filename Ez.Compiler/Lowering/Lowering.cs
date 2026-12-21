@@ -10,6 +10,7 @@ internal interface IrNames
 	string pathSymbol(NamedDefine define);
 	string pathSymbolIn(NamedDefine define, TypeName context);
 	string typeSymbol(TypeName type);
+	string storageSymbol(TypeName type); // The C type of a field holding the type.
 	string structSymbol(TypeName type);
 	TypeName bindType(TypeName type);
 	TypeName calleeType(TypeName type, FuncDefine callee, TypeName? context, Generic[]? values);
@@ -1208,7 +1209,10 @@ internal sealed class Lowering
 		if (containsCall(freeAction.node)) throw unsupported("free operand");
 		var value = this.lowerValue(freeAction.node);
 		if (value.kind != IrValueKind.Read) throw unsupported("free operand");
-		this.lowerDrop(value.place!, typeName, actual, typeName.isOptional(), freeAction.usesKill);
+		// A raw array slot may still be zeroed storage, so a heap owner in one is tested first.
+		var testsNil = typeName.isOptional();
+		if (TakeAction.unwrapParentheses(freeAction.node) is Bracket && actual.isOwningHeapType()) testsNil = true;
+		this.lowerDrop(value.place!, typeName, actual, testsNil, freeAction.usesKill);
 	}
 
 	private void lowerFree(FreeAction freeAction)
@@ -2537,7 +2541,11 @@ internal sealed class Lowering
 				{
 					var argumentType = this.typeOf(argument);
 					this.lowerType(argumentType); // Rejects types this pass cannot spell yet.
-					lowered.Add(IrValue.ofSymbol(this.names.typeSymbol(argumentType!), IrType.voidType));
+					// A generic parameter stands for the storage of one item: a pointer for a heap type, not its allocation.
+					var argumentDefine = argument.getTypeDefine();
+					var isGenericParameter = argumentDefine is GenericDefine { valueType: null };
+					var typeText = isGenericParameter ? this.names.storageSymbol(argumentType!) : this.names.typeSymbol(argumentType!);
+					lowered.Add(IrValue.ofSymbol(typeText, IrType.voidType));
 				}
 				else
 				{

@@ -27,7 +27,7 @@ The bindings these operations act on are defined in [Bindings.md](Bindings.md). 
 	- Explicitly runs the destructor and releases heap memory.
 	- On stack bindings, valid only on `out` locals or `in` parameters (for the owning types `object`, `memory`, `error`, `piece` and `tuple`), **or** any `entity` reference.
 	- Also valid on an element of a raw array (`free items[i]`): it destroys the owner stored in that slot, unchecked.
-	- When the type of the target is a generic parameter, each specialization decides what `free` does: it destroys an owning type argument and does nothing for any other (a value type, a weak reference, a raw pointer). An optional heap item is tested against `nil` first.
+	- When the type of the target is a generic parameter, each specialization decides what `free` does: it destroys an owning type argument and does nothing for any other (a value type, a weak reference, a raw pointer). An optional heap item is tested against `nil` first, and so is any heap item in a raw array slot, so zeroed slots are safe to `free`.
 	- Tuple destruction releases owned `var` fields. Owning tuple locals and `in` parameters must have their `out` fields taken, freed, or proven nil before scope cleanup or before the tuple is taken or freed. A `var` tuple is destroyed automatically at scope exit.
 
 ## `free { ... }` scopes

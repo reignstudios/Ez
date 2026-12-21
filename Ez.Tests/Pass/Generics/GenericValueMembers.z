@@ -1,0 +1,29 @@
+# A type with a `def` value parameter calls its own members, and has a finalizer.
+var finalized Count = 0
+
+piece Fixed<Item, def count Count>
+{
+	var me.items Item[]
+
+	init() { me.items = RAM.callocFlex(C.sizeof(Item) * count) }
+	fini()
+	{
+		finalized = finalized + me.size()
+		RAM.freeFlex(me.items)
+	}
+
+	func me.size() Count { return me.limit() }
+	func me.limit() Count { return count }
+}
+
+init()
+{
+	if finalized == 0
+	{
+		var ints = Fixed<Int, 4>()
+		var nums = Fixed<Num, 2>()
+		if ints.size() != 4 { C.Lib.exit(1) }
+		if nums.size() != 2 { C.Lib.exit(2) }
+	}
+	if finalized != 6 { C.Lib.exit(3) }
+}

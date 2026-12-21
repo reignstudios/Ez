@@ -255,6 +255,7 @@ public class TypeDefine : KeyDefine
 				if (name.genericArgs[i].typeNode is GenericValueParameter value)
 				{
 					this.genericDefines[i] = new GenericDefine(ownModule, this, ownScope, new TypeName(value.token, null, null), i) { valueType = value.declaredType };
+					value.define = this.genericDefines[i]; // So the type's own name binds to each specialization's value.
 					continue;
 				}
 				if (name.genericArgs[i].typeNode is not TypeName paramTypeName ||
@@ -831,6 +832,7 @@ public class TypeDefine : KeyDefine
 					if (!varDef.isMember()) continue; // Skip globals.
 					if (varDef.isRef()) continue; // Skip ref bindings.
 					if (varDef.isOut()) continue; // Skip out bindings -- Safety enforced elsewhere.
+					if (varDef.hasAttribute<UnsafeAttribute>()) continue; // The type's own code manages an `@unsafe` field.
 
 					var varType = varDef.getTypeName()!;
 					if (varType.isWeak()) continue; // Skip weak references.
@@ -1805,7 +1807,7 @@ public class TypeDefine : KeyDefine
 				var sourceDefine = source.getTypeDefine();
 				if (targetDefine == null || sourceDefine == null || targetDefine is GenericDefine || sourceDefine is GenericDefine) continue;
 				if (sourceDefine == Compiler.cType_Void && source.hasPointerMarks() && target.hasPointerMarks()) continue;
-				if (UsedGenerics.typeNamesMatch(target, source)) continue;
+				if (UsedGenerics.assignmentMatches(target, source)) continue;
 				if (targetDefine.isNumeric && sourceDefine.isNumeric && !target.hasDecorations() && !source.hasDecorations()) continue;
 				throw new Compiler.Error($"Cannot assign `{source.token.toText()}` to `{target.token.toText()}` in generic specialization: {assignment.token.toError()}");
 			}

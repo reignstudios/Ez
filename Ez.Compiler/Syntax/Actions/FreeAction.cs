@@ -78,7 +78,8 @@ public class FreeAction : KeyAction
 		var binding = bindingName?.define as DataDefine;
 		this.clearsBinding = nodeTypeName?.isOptional() == true && binding != null && actualTypeDef.isOwningModifierAllowed();
 		if (this.keyToken.line >= 0 && actualTypeDef.isOwningModifierAllowed() &&
-			binding is VarDefine variable && (variable.isGlobal() || variable.isMember()) && !this.clearsBinding)
+			binding is VarDefine variable && (variable.isGlobal() || variable.isMember()) && !this.clearsBinding &&
+			!(variable.isMember() && variable.hasAttribute<UnsafeAttribute>())) // An `@unsafe` field is destroyed by hand.
 		{
 			throw new Compiler.Error($"`free` on an owning field or global requires an optional (`?`) binding: {this.keyToken.toError()}");
 		}

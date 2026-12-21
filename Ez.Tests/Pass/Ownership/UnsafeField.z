@@ -1,0 +1,46 @@
+# An `@unsafe` owning field is managed by its type: it is not dropped with the instance, and `take` moves it out.
+var dropped Int = 0
+
+object Obj
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + me.id }
+}
+
+object Slot
+{
+	var me.item Obj @unsafe
+	var me.full Bool
+
+	init(in item Obj)
+	{
+		me.item = take item
+		me.full = true
+	}
+
+	fini()
+	{
+		if me.full { free me.item }
+	}
+
+	func me.release() out Obj
+	{
+		me.full = false
+		return take me.item
+	}
+}
+
+init()
+{
+	if dropped == 0
+	{
+		var kept = Slot(Obj(1))
+		var emptied = Slot(Obj(2))
+		var moved = emptied.release()
+		if moved.id != 2 { C.Lib.exit(1) }
+		if dropped != 0 { C.Lib.exit(2) }
+	}
+	# Each object is destroyed exactly once.
+	if dropped != 3 { C.Lib.exit(3) }
+}

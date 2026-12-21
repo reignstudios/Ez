@@ -112,8 +112,24 @@ public class UsedGenerics
 
 	public static bool typeNamesMatch(TypeName a, TypeName b)
 	{
+		return typeNamesMatch(a, b, false);
+	}
+
+	// `a` is the target of an assignment from `b`. An optional (`?`) target also accepts the unmarked type,
+	// and a weak (`!`) target accepts the type under any mark.
+	public static bool assignmentMatches(TypeName a, TypeName b)
+	{
+		var ignoreMark = false;
+		if (a.isWeak()) ignoreMark = true;
+		else if (a.hasQuestionMark() && b.markToken == null) ignoreMark = true;
+		return typeNamesMatch(a, b, ignoreMark);
+	}
+
+	private static bool typeNamesMatch(TypeName a, TypeName b, bool ignoreMark)
+	{
 		if (a == b) return true;
-		if (a.markToken?.kind != b.markToken?.kind || a.isConst() != b.isConst()) return false;
+		if (!ignoreMark && a.markToken?.kind != b.markToken?.kind) return false;
+		if (a.isConst() != b.isConst()) return false;
 		
 		int pointerCount = a.pointerTokens?.Length ?? 0;
 		if (pointerCount != (b.pointerTokens?.Length ?? 0)) return false;

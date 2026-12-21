@@ -955,6 +955,8 @@ public class Compiler
 							foreach (var helper in iteratorModule.usedFuncDefines)
 							{
 								if (helper.keyToken.kind == Token.Kind.IterKeyword) continue;
+								// An expanded body never calls `_kill` itself, and declaring it needs the owner's struct.
+								if (helper.nameToken.isText(TypeDefine._kill_NameToken)) continue;
 								helper.isUsedByOtherModules = true;
 								iteratorHelpers.Add(helper);
 							}

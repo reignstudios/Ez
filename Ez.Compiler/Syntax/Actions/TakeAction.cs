@@ -86,6 +86,15 @@ public class TakeAction : KeyAction
 				throw new Compiler.Error($"Failed to resolve target type of `take`: {this.keyToken.toError()}");
 			}
 
+			// An `@unsafe` field is managed by hand: the value moves out and the storage is left as it was.
+			if (memberVar.hasAttribute<UnsafeAttribute>() && !memberVar.isGlobal())
+			{
+				if (fieldTypeName.isWeak() || fieldTypeName.hasPointerMarks())
+					throw new Compiler.Error($"`take` requires a strong-owned binding: {this.keyToken.toError()}");
+				this.isNullingField = false;
+				return;
+			}
+
 			validateFieldType(fieldTypeName, fieldTypeDef, this.keyToken);
 
 			var actualTypeDef = fieldTypeDef.getTypeDefine() ?? fieldTypeDef;

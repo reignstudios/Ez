@@ -393,6 +393,16 @@ public class Module : KeyDefine
 			var specializations = usedType.generics;
 			if (specializations == null || usedType.define.definition is not CodeScope { varDefines: not null } scope) continue;
 
+			// An iterator's body is expanded into the module that calls it, and may reach into a heap member.
+			var hasIterator = false;
+			if (scope.funcDefines != null)
+			{
+				foreach (var function in scope.funcDefines)
+				{
+					if (function.keyToken.kind == Token.Kind.IterKeyword) hasIterator = true;
+				}
+			}
+
 			processed.TryGetValue(usedType, out int first);
 			processed[usedType] = specializations.Length;
 			for (int i = first; i < specializations.Length; i++)
@@ -402,7 +412,8 @@ public class Module : KeyDefine
 					if (!member.isMember()) continue;
 					var name = member.getTypeName()?.substituteGenerics(usedType.define, specializations[i]);
 					var define = name?.getTypeDefine()?.getTypeDefine();
-					if (name == null || define == null || !name.hasConcreteGenericArgs() || name.isPointerWhenMember()) continue;
+					if (name == null || define == null || !name.hasConcreteGenericArgs()) continue;
+					if (name.isPointerWhenMember() && !hasIterator) continue;
 
 					var dependency = this.addUsedTypeDefine(define, pending);
 					if (dependency == null) continue;
