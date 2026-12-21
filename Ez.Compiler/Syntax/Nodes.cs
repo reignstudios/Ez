@@ -26,6 +26,7 @@ public abstract class Node
 		if (t != null) return t;
 		//if (this is T t) return t;
 
+		if (this is Bracket { indexCall: not null } indexed) return indexed.indexCall.findTail<T>();
 		if (this is Bracket bracket) return bracket.node.findTail<T>();
 		if (this is Parentheses paren) return paren.node.findTail<T>();
 		if (this is UnaryOperator uoper) return uoper.node.findTail<T>();
@@ -156,6 +157,7 @@ public abstract class Node
 			return callTypeDef.findScope();
 		}
 
+		if (this is Bracket { indexCall: not null } indexed) { return indexed.indexCall.findScope(); }
 		if (this is Bracket bracket) { return bracket.node.findScope(); }
 		if (this is Parentheses paren) { return paren.node.findScope(); }
 		if (this is UnaryOperator uoper) { return uoper.node.findScope(); }

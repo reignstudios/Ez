@@ -102,6 +102,10 @@ internal sealed class SpecializationBody(KeyDefine owner, UsedGenerics specializ
 				this.bindNode(paren.node);
 				break;
 
+			case Bracket { indexCall: not null } indexed:
+				this.bindNode(indexed.indexCall);
+				break;
+
 			case Bracket bracket:
 				// The `me` of a base call `me(args)` is not a resolved name.
 				var isBaseCall = bracket is Call { baseInitOwner: not null };

@@ -529,6 +529,7 @@ public class BinaryOperator : Operator
 		if (node.getTypeName()?.isConst() == true) return true;
 		if (node.findTail<Name>()?.define is ParamDefine { isSpecializationParameter: true }) return true;
 		if (node is DotOperator dot) return isConstTarget(dot.nodeA);
+		if (node is Bracket { indexCall: not null } indexed) return isConstTarget(indexed.node); // An index operator reaches into its receiver.
 		return false;
 	}
 

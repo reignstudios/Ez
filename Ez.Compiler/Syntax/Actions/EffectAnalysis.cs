@@ -314,6 +314,9 @@ internal static class EffectAnalysis
 			case Parentheses paren:
 				walk(paren.node, facts, cover, faultCover);
 				break;
+			case Bracket { indexCall: not null } indexed:
+				walk(indexed.indexCall, facts, cover, faultCover);
+				break;
 			case Bracket bracket:
 				walk(bracket.node, facts, cover, faultCover);
 				if (bracket.arguments != null)

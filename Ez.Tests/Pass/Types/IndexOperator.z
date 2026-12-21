@@ -1,0 +1,112 @@
+struct Vec
+{
+	var me.x Int
+	var me.y Int
+}
+
+object Obj
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	func me.twice() Int { return me.id * 2 }
+}
+
+# A checked view over a raw array. `box[i]` calls the index operator.
+piece Box<Item>
+{
+	var me.items Item[]
+	var me.count Count
+
+	init(count Count)
+	{
+		me.items = RAM.callocFlex(C.sizeof(Item) * count)
+		me.count = count
+	}
+
+	fini() { RAM.freeFlex(me.items) }
+
+	func me [](index Count) ref Item
+	{
+		if index >= me.count { fatal "Index out of bounds." }
+		return me.items[index]
+	}
+
+	func me.first() Item { return me[0] }
+}
+
+# An index operator may return any type, here a computed value.
+struct Evens
+{
+	var me.start Int
+	func me [](index Count) Int { return me.start + Int::index * 2 }
+}
+
+struct Tagged Evens
+{
+	var me.tag Int
+}
+
+func total(box Box<Int>) Int
+{
+	return box[0] + box[1] + box[2]
+}
+
+init()
+{
+	var box = Box<Int>(3)
+	box[1] = 5
+	box[2] = box[1] + 1
+	box[0] += 2
+	if box[1] != 5 { C.Lib.exit(1) }
+	if total(box) != 13 { C.Lib.exit(2) }
+
+	# A `ref` result is the element itself.
+	ref last = box[2]
+	last = 9
+	if box.items[2] != 9 { C.Lib.exit(3) }
+	if box.first() != 2 { C.Lib.exit(4) }
+
+	var i Count = 1
+	if box[i + 1] != 9 { C.Lib.exit(5) }
+	var signed Int = 1
+	if box[Count::signed] != 5 { C.Lib.exit(6) }
+
+	var vecs = Box<Vec>(2)
+	vecs[1].x = 4
+	vecs[1].y = vecs[1].x + 1
+	if vecs.items[1].y != 5 { C.Lib.exit(7) }
+
+	# An element of a heap type is a borrow.
+	var objs = Box<Obj>(2)
+	out held = Obj(21)
+	objs.items[0] = held
+	if objs[0].twice() != 42 { C.Lib.exit(8) }
+	ref borrowed = objs[0]
+	if borrowed.id != 21 { C.Lib.exit(9) }
+	free held
+
+	var evens Evens
+	evens.start = 10
+	if evens[3] != 16 { C.Lib.exit(10) }
+
+	# A derived type inherits the operator.
+	var tagged Tagged
+	tagged.start = 1
+	tagged.tag = 7
+	if tagged[2] + tagged.tag != 12 { C.Lib.exit(11) }
+
+	# An array of a type with an index operator: the first `[]` is raw, the second is the operator.
+	var boxes Box<Int>[] = RAM.callocFlex(C.sizeof(Box<Int>) * 2)
+	boxes[1].items = box.items
+	boxes[1].count = box.count
+	if boxes[1][2] != 9 { C.Lib.exit(12) }
+	RAM.freeFlex(boxes)
+
+	# Raw indexing chains the same way.
+	var rows Int[][] = RAM.callocFlex(C.sizeof(UIntPtr) * 2)
+	rows[1] = box.items
+	if rows[1][2] != 9 { C.Lib.exit(13) }
+	rows[1][0] = 3
+	if box[0] != 3 { C.Lib.exit(14) }
+	RAM.freeFlex(rows)
+}

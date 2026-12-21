@@ -28,7 +28,7 @@ A type name may start with `const`, followed by the name and any generic argumen
 - **Instance levels are implicit.** Trailing `*` marks are added (address-of) or removed (dereference) automatically in initializers, assignments, arguments, and returns. For `var a Int**`, `var x Int* = a` lowers to `x = *a`.
 - **Pointers bind, they do not store.** Assigning to a `T*` rebinds the pointer, so the value must have an address: `p = local` is allowed, `p = 7` and `p = a + b` are errors. Write through a pointer with a field (`p.x = 3`) or an index. A dedicated store-through syntax is undecided.
 - **Array levels are explicit.** Only `value[i]` crosses a `[]` mark. Apart from trailing `*` marks, the marks of the source and target must match, so `Int[]`, `Int[]*`, and `Int*[]` do not convert to `Int*`.
-- **Indexing** requires a `[]` mark (or a flexible member). It first dereferences any trailing `*` marks, then indexes the last `[]`; the result is an element of the type written before that `[]`. Indexing a pointer with only `*` marks is an error.
+- **Indexing** a pointer requires a `[]` mark (or a flexible member). A value without pointer marks can only be indexed when its type declares an index operator ([Expressions.md](Expressions.md)). It first dereferences any trailing `*` marks, then indexes the last `[]`; the result is an element of the type written before that `[]`. Indexing a pointer with only `*` marks is an error.
 
 	| Declaration | Expression | C |
 	|---|---|---|

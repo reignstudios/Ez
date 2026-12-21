@@ -48,11 +48,41 @@ struct Vec2
 }
 ```
 
-- `func me <op> (other T) Result { ... }` declares a binary operator; `func me - () Result { ... }` declares unary minus.
+- `func me <op> (other T) Result { ... }` declares a binary operator; `func me - () Result { ... }` declares unary minus. `<op>` is one of `+`, `-`, `*` and `/`. The index operator `[]` is described below.
 - Overloaded operators use the same precedence and associativity as the built-in ones, and their declared return type.
 - Operators may be overloaded on the right-hand type (`me * (n Num)` and `me * (v Vec2)`).
 - Derived types inherit base operators ([Types.md](Types.md), "Inheritance").
 - `struct` is planned to be the only category that allows mathematical operators ([Types.md](Types.md)).
 - Operator overloads must be total ([Errors.md](Errors.md)).
+
+### Index operator
+
+A type declares what `value[index]` means with a member function named `[]`:
+
+```Ez
+piece Box<Item>
+{
+	var me.items Item[]
+	var me.count Count
+
+	func me [](index Count) ref Item
+	{
+		if index >= me.count { fatal "Index out of bounds." }
+		return me.items[index]
+	}
+}
+
+var box = Box<Int>(3)
+box[1] = 5              # stores through the `ref` result
+var x = box[1] + 1
+```
+
+- `func me [](index Count) Result { ... }` declares the index operator. It takes exactly one `Count` parameter and must declare a return type, which may be any type and may carry a binding (`ref T`). A type declares at most one.
+- `value[index]` calls the operator when the type of `value` has no pointer marks and declares one, in the type or in a base. A pointer or array (`T[]`, a flexible member) is always indexed directly ([TypeMarks.md](TypeMarks.md)), so in `boxes[1][2]` with `boxes Box<Int>[]` the first index is raw and the second calls the operator.
+- The index follows the rules of an ordinary `Count` argument: a signed integer needs an explicit `Count::value`.
+- The expression has the operator's return type. With a `ref` result it names the element itself, so it can be assigned, compound-assigned, bound to a `ref`, and used as a receiver (`box[1].x = 4`). With a by-value result it is a temporary.
+- Storing through the operator follows the rules of its receiver: `box[i] = value` is an error when `box` is `const`.
+- A fresh owner cannot be stored through the operator (`objects[0] = Obj(1)`), because nothing would destroy the owner it replaces ([Bindings.md](Bindings.md), "Fresh owners"). A type that owns its elements provides functions that replace one.
+- The index operator is the checked way to reach an element: the declaring type is responsible for the bounds check. Raw array indexing stays unchecked.
 
 > **Review:** the library also declares binary operators without a return type, whose body mutates `me` (`func me + (n T) { me.x += n  me.y += n }` in `Ez.Library/Ez/Math-Vec2D.z`). `a + n` then leaves `a` unchanged and `a += n` updates it, so the body appears to run on a copy for `+` and in place for `+=`. This "injected return" form needs its rule written down.

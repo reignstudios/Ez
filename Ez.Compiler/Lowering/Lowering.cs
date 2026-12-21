@@ -1901,6 +1901,8 @@ internal sealed class Lowering
 			}
 		}
 
+		if (node is Bracket { indexCall: not null } indexed) return this.lowerCall(indexed.indexCall, null, true)!;
+
 		if (node is Bracket bracket && bracket.openToken.kind == Token.Kind.OpenBracket)
 		{
 			if (bracket.arguments == null || bracket.arguments.Length != 1) throw unsupported("index arguments");
@@ -2762,6 +2764,7 @@ internal sealed class Lowering
 		if (node is DotOperator dot) return dot.implicitInitializer != null || containsCall(dot.nodeA) || containsCall(dot.nodeB);
 		if (node is Bracket bracket)
 		{
+			if (bracket.indexCall != null) return true;
 			if (containsCall(bracket.node)) return true;
 			if (bracket.arguments != null)
 			{

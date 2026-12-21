@@ -483,6 +483,7 @@ public class TypeName : Name
 		if (source is Literal) return false;
 		if (source is Call or CopyAction or TakeAction or UnaryOperator) return false;
 		if (source is BinaryOperator binary) return binary.token.kind == Token.Kind.NilHandlerOperator && binary.hasMemoryAddress();
+		if (source is Bracket { indexCall: not null }) return false;
 		if (source is Bracket bracket) return isAddressable(bracket.node) || bracket.node.getTypeName()?.pointerTokens != null;
 		if (source is DotOperator dot)
 		{

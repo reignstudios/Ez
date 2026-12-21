@@ -19,7 +19,7 @@ The specification is the authority. When a documentation page and the specificat
 | [Memory.md](Specification/Memory.md) | Heap headers, lost and dead lists, weak-reference generations, allocators, regions (planned) |
 | [Construction.md](Specification/Construction.md) | Constructors, base calls `me(args)`, named initializers, finalizers (`fini`) |
 | [Functions.md](Specification/Functions.md) | Function declarations, aliases, overloads, receivers (`me`) |
-| [Expressions.md](Specification/Expressions.md) | Literals, operators and precedence, operator overloads |
+| [Expressions.md](Specification/Expressions.md) | Literals, operators and precedence, operator overloads, the index operator |
 | [Numerics.md](Specification/Numerics.md) | `@integer` and `@decimal`, literals, aliases, conversions, arithmetic, integer iterators |
 | [ControlFlow.md](Specification/ControlFlow.md) | `if`/`else`, `for`, `break`, `return`, conditions, `match`, inline iterators (`iter`, `yield`) |
 | [ECS.md](Specification/ECS.md) | Entity and aspect storage, `all` loops |
@@ -41,7 +41,7 @@ The specification is the authority. When a documentation page and the specificat
 | [index.md](Documentation/index.md) | What Ez is and its current status | |
 | [GettingStarted.md](Documentation/GettingStarted.md) | Building the compiler, Hello World, Driver commands | [CInterop.md](Specification/CInterop.md) |
 | [Basics.md](Documentation/Basics.md) | Naming, variables, functions, conditions, loops, iterators, `match` | [Modules.md](Specification/Modules.md), [Numerics.md](Specification/Numerics.md), [ControlFlow.md](Specification/ControlFlow.md) |
-| [Types.md](Documentation/Types.md) | Type categories, structs, objects, inheritance, generics, finalizers | [Types.md](Specification/Types.md), [Construction.md](Specification/Construction.md) |
+| [Types.md](Documentation/Types.md) | Type categories, structs, objects, inheritance, generics, the index operator, finalizers | [Types.md](Specification/Types.md), [Construction.md](Specification/Construction.md) |
 | [Ownership.md](Documentation/Ownership.md) | `var`, `ref`, `out`, `in`, `take`, `copy`, optional and weak references, free scopes | [Bindings.md](Specification/Bindings.md), [Ownership.md](Specification/Ownership.md), [TypeMarks.md](Specification/TypeMarks.md) |
 | [ECS.md](Documentation/ECS.md) | Aspects, entities, `all` loops | [ECS.md](Specification/ECS.md) |
 | [Errors.md](Documentation/Errors.md) | `fail`, `fault`, `fatal`, `!?`, `!!`, `??` | [Errors.md](Specification/Errors.md) |

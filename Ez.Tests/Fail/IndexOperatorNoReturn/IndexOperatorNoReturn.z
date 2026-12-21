@@ -1,0 +1,10 @@
+struct Box
+{
+	var me.value Int
+	func me [](index Count) { me.value = Int::index }
+}
+
+init()
+{
+	var box Box
+}

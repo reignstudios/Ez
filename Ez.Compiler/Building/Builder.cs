@@ -55,6 +55,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 				case Token.Kind.MinusOperator: writer.Write("_sub"); break;
 				case Token.Kind.MultiplyOperator: writer.Write("_mul"); break;
 				case Token.Kind.DivideOperator: writer.Write("_div"); break;
+				case Token.Kind.ArrayPtr: writer.Write("_index"); break;
 
 				default:
 					throw new Compiler.Error($"Invalid name token '{nameToken.kind}' - {nameToken.toError()}");

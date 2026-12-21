@@ -8,6 +8,9 @@ public class Bracket : Node
 	public Node[]? arguments;
 	private TypeName? elementType;
 
+	// Set when the receiver's type declares an index operator: `value[index]` is the call `value.[](index)`.
+	internal Call? indexCall;
+
 	public Bracket(Node node, Token openToken, Token closeToken, Node[]? arguments = null)
 	{
 		this.node = node;
@@ -35,6 +38,30 @@ public class Bracket : Node
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
+		if (this.openToken.kind == Token.Kind.OpenBracket && this is not Call)
+		{
+			// The receiver's type decides between raw indexing and an index operator, so it is resolved first.
+			this.node.resolveStatements(ownModule, ownScope, null, caller);
+			var indexDefine = this.findIndexOperator();
+			if (indexDefine != null)
+			{
+				this.resolveIndexCall(ownModule, ownScope, indexDefine);
+				return;
+			}
+
+			if (this.arguments != null)
+			{
+				foreach (var argument in this.arguments)
+				{
+					argument.resolveStatements(ownModule, ownScope, null, null);
+				}
+			}
+
+			this.validateIndexReceiver(this.node.getTypeName());
+			this.elementType = this.getElementType(this.node.getTypeName());
+			return;
+		}
+
 		// NOTE: Resolve arguments BEFORE name (for parameter matching).
 		if (this.arguments != null)
 		{
@@ -45,11 +72,50 @@ public class Bracket : Node
 		}
 
 		this.node.resolveStatements(ownModule, ownScope, null, caller);
-		if (this.openToken.kind == Token.Kind.OpenBracket)
+	}
+
+	// The index operator of the receiver's type or one of its bases. A pointer or array is indexed directly.
+	private FuncDefine? findIndexOperator()
+	{
+		if (this.node.isTypeName() || this.isFlexibleReceiver()) return null;
+		var type = this.node.getTypeName();
+		if (type == null || type.hasPointerMarks()) return null;
+
+		var define = type.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		if (define is GenericDefine) return null;
+
+		while (define != null)
 		{
-			this.validateIndexReceiver(this.node.getTypeName());
-			this.elementType = this.getElementType(this.node.getTypeName());
+			if (define.definition is CodeScope scope)
+			{
+				var found = scope.findIndexFuncDefine();
+				if (found != null) return found;
+			}
+			define = define.getBaseDefine();
 		}
+
+		return null;
+	}
+
+	private void resolveIndexCall(Module? ownModule, Scope? ownScope, FuncDefine indexDefine)
+	{
+		if (this.arguments == null || this.arguments.Length != 1)
+			throw new Compiler.Error($"An index operator takes exactly one index: {this.openToken.toError()}");
+
+		// The call keeps the position of the brackets for diagnostics.
+		var open = this.openToken;
+		open.kind = Token.Kind.OpenParameter;
+		var close = this.closeToken;
+		close.kind = Token.Kind.CloseParameter;
+
+		var method = new Name(indexDefine.nameToken) { define = indexDefine, isPrebound = true };
+		var call = new Call(new DotOperator(Token.DotOperator, this.node, method), open, close, this.arguments);
+		call.resolveStatements(ownModule, ownScope, null, null);
+		if (!indexDefine.hasMatchingParameters(call))
+			throw new Compiler.Error($"The index must be a `Count` value; convert another integer with `Count::value`: {this.openToken.toError()}");
+
+		this.indexCall = call;
 	}
 
 	private bool isFlexibleReceiver()
@@ -88,9 +154,9 @@ public class Bracket : Node
 		return marks.Length - 1 - arrayIndex;
 	}
 
-	public override bool isTypeName() { return this.node.isTypeName(); }
-	public override bool hasMemoryAddress() { return this.node.hasMemoryAddress(); }
-	public override TypeName? getTypeName() => this.elementType ?? this.node.getTypeName();
+	public override bool isTypeName() { return this.indexCall == null && this.node.isTypeName(); }
+	public override bool hasMemoryAddress() { return this.indexCall != null ? this.indexCall.hasMemoryAddress() : this.node.hasMemoryAddress(); }
+	public override TypeName? getTypeName() => this.indexCall != null ? this.indexCall.getTypeName() : this.elementType ?? this.node.getTypeName();
 
 	private TypeName? getElementType(TypeName? type)
 	{
@@ -106,6 +172,11 @@ public class Bracket : Node
 			usedGenerics = type.usedGenerics
 		};
 	}
-	public override TypeDefine? getTypeDefine() { return this.node.getTypeDefine(); }
-	public override int getPointerDepth(DefineContext context, int depth) { return this.node.getPointerDepth(context, depth - 1); } // NOTE: Decrement the pointer-depth here!
+	public override TypeDefine? getTypeDefine() { return this.indexCall != null ? this.indexCall.getTypeDefine() : this.node.getTypeDefine(); }
+
+	public override int getPointerDepth(DefineContext context, int depth)
+	{
+		if (this.indexCall != null) return this.indexCall.getPointerDepth(context, depth);
+		return this.node.getPointerDepth(context, depth - 1); // NOTE: Decrement the pointer-depth here!
+	}
 }

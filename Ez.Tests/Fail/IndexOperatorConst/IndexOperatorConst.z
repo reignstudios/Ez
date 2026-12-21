@@ -1,0 +1,18 @@
+piece Box
+{
+	var me.items Int[]
+	init() { me.items = RAM.callocFlex(C.sizeof(Int)) }
+	fini() { RAM.freeFlex(me.items) }
+	func me [](index Count) ref Int { return me.items[index] }
+}
+
+func write(box const Box)
+{
+	box[0] = 1
+}
+
+init()
+{
+	var box = Box()
+	write(box)
+}

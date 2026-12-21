@@ -701,9 +701,10 @@ public struct Parser
 
 	private Node tryParseBracketNode(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node node)
 	{
-		if (this.token.kind == Token.Kind.OpenBracket)
+		// Indexing chains: `grid[y][x]`.
+		while (this.token.kind == Token.Kind.OpenBracket)
 		{
-			return parseBracket(ownModule, ownDefine, ownScope, node);
+			node = parseBracket(ownModule, ownDefine, ownScope, node);
 		}
 
 		return node;
@@ -1395,6 +1396,7 @@ public struct Parser
 			case Token.Kind.MinusOperator:
 			case Token.Kind.MultiplyOperator:
 			case Token.Kind.DivideOperator:
+			case Token.Kind.ArrayPtr: // The index operator: `func me [](index Count) T`.
 				this.readNextToken();
 				break;
 
@@ -1404,6 +1406,16 @@ public struct Parser
 
 		var parameters = this.parseFuncParameters(ownModule, ownDefine, ownScope);
 		var returnDefine = this.tryParseFuncReturnDefine(ownModule, ownDefine, ownScope, nameToken);
+
+		if (nameToken.kind == Token.Kind.ArrayPtr)
+		{
+			if (keyToken.kind != Token.Kind.FuncKeyword || meToken == null || ownDefine is not TypeDefine)
+				throw new Compiler.Error($"The index operator is declared as a member function, `func me [](index Count) T`: {nameToken.toError()}");
+			if (parameters.Length != 1 || parameters[0].isSpecializationParameter || parameters[0] is VarArgsParamDefine)
+				throw new Compiler.Error($"The index operator takes exactly one `Count` parameter: {nameToken.toError()}");
+			if (returnDefine == null)
+				throw new Compiler.Error($"The index operator requires a return type: {nameToken.toError()}");
+		}
 		
 		if (keyToken.kind == Token.Kind.IterKeyword && (returnDefine == null || nameToken.kind != Token.Kind.LowerCaseWord))
 			throw new Compiler.Error($"`iter` requires a name and a yield type: {keyToken.toError()}");

@@ -1,0 +1,12 @@
+struct Box
+{
+	var me.value Int
+	func me [](index Count) Int { return me.value }
+}
+
+init()
+{
+	var box Box
+	var signed Int = 1
+	var result = box[signed]
+}

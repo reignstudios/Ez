@@ -315,6 +315,19 @@ public class CodeScope : Scope
 		return null;
 	}
 
+	public FuncDefine? findIndexFuncDefine()
+	{
+		if (this.funcDefines != null)
+		{
+			foreach (var funcDefine in this.funcDefines)
+			{
+				if (funcDefine.isIndexOperator()) return funcDefine;
+			}
+		}
+
+		return null;
+	}
+
 	public FuncDefine? findOperatorFuncDefine(Token.Kind operatorKind, TypeDefine typeDefA, TypeDefine typeDefB, TypeName? receiverType)
 	{
 		// Functions

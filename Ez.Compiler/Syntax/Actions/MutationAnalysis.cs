@@ -179,6 +179,9 @@ internal static class MutationAnalysis
 			case Parentheses paren:
 				walk(paren.node, facts);
 				break;
+			case Bracket { indexCall: not null } indexed:
+				walk(indexed.indexCall, facts);
+				break;
 			case Bracket bracket:
 				walk(bracket.node, facts);
 				if (bracket.arguments != null)

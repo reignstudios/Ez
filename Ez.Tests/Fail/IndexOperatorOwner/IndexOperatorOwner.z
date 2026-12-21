@@ -1,0 +1,19 @@
+object Obj
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+piece Box
+{
+	var me.items Obj[]
+	init() { me.items = RAM.callocFlex(C.sizeof(Obj)) }
+	fini() { RAM.freeFlex(me.items) }
+	func me [](index Count) ref Obj { return me.items[index] }
+}
+
+init()
+{
+	var box = Box()
+	box[0] = Obj(1)
+}

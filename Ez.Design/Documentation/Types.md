@@ -125,6 +125,43 @@ init()
 }
 ```
 
+## Indexing
+
+A type can say what `value[index]` means by declaring a function named `[]`. It takes one `Count` and returns whatever the type wants to hand out.
+
+```ez
+piece Scores
+{
+	var me.items Int[]
+	var me.count Count
+
+	init(count Count)
+	{
+		me.items = RAM.callocFlex(C.sizeof(Int) * count)
+		me.count = count
+	}
+
+	fini() { RAM.freeFlex(me.items) }
+
+	func me [](index Count) ref Int
+	{
+		if index >= me.count { fatal "Index out of bounds." }
+		return me.items[index]
+	}
+}
+
+init()
+{
+	var scores = Scores(3)
+	scores[0] = 10
+	scores[1] = scores[0] + 5
+}
+```
+
+Returning `ref Int` hands out the element itself, so `scores[0] = 10` writes into the array. The function is the place for the bounds check: indexing a raw array (`me.items[index]`) is unchecked, indexing through `[]` is as safe as the type makes it.
+
+An index is a `Count`. Convert a signed integer first: `scores[Count::i]`.
+
 ## Finalizers
 
 A type that is destroyed (`object`, `entity`, `aspect`, `piece`, `tuple`) can declare a `fini` body that runs just before it goes away.

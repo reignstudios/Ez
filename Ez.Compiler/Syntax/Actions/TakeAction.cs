@@ -1803,6 +1803,10 @@ public class TakeAction : KeyAction
 				if (call.baseInitOwner != null && fallibleInitMe != null) invalidated.assignField(fallibleInitMe);
 				break;
 
+			case Bracket { indexCall: not null } indexed:
+				analyzeExpr(indexed.indexCall, invalidated);
+				break;
+
 			case Bracket bracket:
 				analyzeExpr(bracket.node, invalidated);
 				if (bracket.arguments != null)

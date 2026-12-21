@@ -64,6 +64,12 @@ public class FuncDefine : KeyDefine
 		return this.returnDefine?.getPointerDepth(context, depth) ?? depth;
 	}
 
+	// `func me [](index Count) T`: called as `value[index]`.
+	internal bool isIndexOperator()
+	{
+		return this.nameToken.kind == Token.Kind.ArrayPtr;
+	}
+
 	internal bool hasVarArgs()
 	{
 		return this.parameters != null && this.parameters.Length != 0 && this.parameters[this.parameters.Length - 1] is VarArgsParamDefine;
@@ -363,6 +369,14 @@ public class FuncDefine : KeyDefine
 		}
 
 		this.returnDefine?.resolveStructure(ownModule, this.signatureScope(ownScope), null);
+
+		if (this.isIndexOperator())
+		{
+			var indexDefine = this.parameters![0].getTypeDefine();
+			var countDefine = Compiler.ezType_Count;
+			if (indexDefine != countDefine && (indexDefine?.getTypeDefine() ?? indexDefine) != (countDefine?.getTypeDefine() ?? countDefine))
+				throw new Compiler.Error($"The index operator takes exactly one `Count` parameter: {this.nameToken.toError()}");
+		}
 
 		base.resolveStructure(ownModule, ownScope, null);
 	}
