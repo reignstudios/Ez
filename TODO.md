@@ -112,3 +112,4 @@ Open items that were left in `PLAN_FINAL.md` and `PLAN_FINAL_2_CALLING.md`. The 
 - [ ] No `remove(item)` or `contains(item)` yet: generic code has no way to compare two `Item` values.
 - [ ] A module that calls an iterator of another module still declares every function the iterator's module uses (see `Compiler.cs`, "iteratorHelpers"); it should declare only what the expanded body reaches.
 - [ ] A generic field (`var me.item Item`) is not finalized at program exit through a global.
+- [ ] `copy` of a type that owns raw memory (a pointer field released by a `fini`, such as every library collection) is rejected (`Fail/CopyRawOwner`, `Fail/CopyRawOwnerField`). It needs a user-written copy: decide the syntax (see `PLAN_TEXT_PIECE.md`). A generic `copy item` of such a type argument is not checked yet.

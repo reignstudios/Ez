@@ -1,0 +1,12 @@
+# The copy of an object would copy its list, and the two lists would share one array.
+object Team
+{
+	var me.scores List<Int>
+	init() { me.scores = List<Int>() }
+}
+
+init()
+{
+	var first = Team()
+	var second = copy first
+}

@@ -172,6 +172,11 @@ public class CopyAction : KeyAction
 		var actualTypeDef = resolvedTypeDef.getTypeDefine() ?? resolvedTypeDef;
 		if (actualTypeDef is GenericDefine) return;
 
+		if (actualTypeDef.ownsRawMemory())
+		{
+			throw new Compiler.Error($"Cannot copy `{actualTypeDef.nameToken.toText()}`: it owns raw memory (a pointer field released by a `fini`), which the copy would share: {errorToken.toError()}");
+		}
+
 		switch (actualTypeDef.keyToken.kind)
 		{
 			case Token.Kind.ObjectKeyword:

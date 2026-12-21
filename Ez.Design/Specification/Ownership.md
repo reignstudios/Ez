@@ -12,6 +12,7 @@ The bindings these operations act on are defined in [Bindings.md](Bindings.md). 
 	- **Deep-copy types**: `object`, `entity`, `tuple`
 		- Recursively deep-copies owned `object` fields (preserving `nil` on optional `?` fields).
 		- Shallow-copying value fields, weak (`!`) bindings, and raw (`*`) pointers.
+	- **Raw owners**: a type that declares a `fini` next to a raw pointer field owns what the pointer refers to, and a shallow copy of the pointer would release it twice. `copy` of such a type, or of a type that owns one in a field, is a compile-time error. The library collections are raw owners. A user-written copy for these types is planned.
 	- **Shallow-copy types**: `enum`, `union`, `struct`, `trait`
 
 - **`take <target>`**:

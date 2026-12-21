@@ -994,6 +994,53 @@ public class TypeDefine : KeyDefine
 		}
 	}
 
+	private bool isCheckingRawMemory;
+
+	// True when a copy of the type would share raw memory that its finalizer releases: the type, a base or an owned
+	// field declares a `fini` next to a raw pointer field. The generated copy duplicates the pointer, not what it points at.
+	public bool ownsRawMemory()
+	{
+		if (this.isCheckingRawMemory || this.hasAttribute<ExternAttribute>()) return false;
+		this.isCheckingRawMemory = true;
+
+		try
+		{
+			TypeDefine? currentType = this;
+			while (currentType != null)
+			{
+				if (currentType.definition is CodeScope currentCodeDef && currentCodeDef.varDefines != null)
+				{
+					foreach (var varDef in currentCodeDef.varDefines)
+					{
+						if (!varDef.isMember() || varDef.isCompilerGenerated) continue;
+
+						var varTypeName = varDef.getTypeName();
+						if (varTypeName == null) continue;
+						if (varTypeName.hasPointerMarks())
+						{
+							if (currentType.finalizer != null) return true;
+							continue;
+						}
+						if (varTypeName.isWeak() || !varDef.isVar()) continue;
+
+						var varTypeDef = varDef.getTypeDefine();
+						var actualVarTypeDef = varTypeDef?.getTypeDefine() ?? varTypeDef;
+						if (actualVarTypeDef == null || actualVarTypeDef is GenericDefine) continue;
+						if (actualVarTypeDef.isOwningModifierAllowed() && actualVarTypeDef.ownsRawMemory()) return true;
+					}
+				}
+
+				currentType = currentType.getBaseDefine();
+			}
+
+			return false;
+		}
+		finally
+		{
+			this.isCheckingRawMemory = false;
+		}
+	}
+
 	public void validateBaseHierarchy()
 	{
 		var slow = this.getBaseDefine();

@@ -1,0 +1,13 @@
+# A copy would share the buffer that `fini` releases.
+piece Buffer
+{
+	var me.data C.Void*
+	init(size C.Size) { me.data = RAM.allocFlex(size) }
+	fini() { RAM.freeFlex(me.data) }
+}
+
+init()
+{
+	var first = Buffer(16)
+	var second = copy first
+}
