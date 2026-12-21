@@ -1,39 +1,40 @@
 init()
 {
-	var ints = List<Int>(4)
-	var nums = Some<Num>(8)
+	# A `List` keeps its items in order. `Some` and `Many` do not, so removing from them is cheaper.
+	var ints = List<Int>()
+	var nums = Some<Num>()
 	
-	for i = Int.countTo(Int::ints.count) { ints.items[i] = i + 1 }
-	for i = Int.countTo(Int::nums.count) { nums.items[i] = i * 2.5 }
+	for i = Int.countTo(4) { ints.add(i + 1) }
+	for i = Int.countTo(4) { nums.add(i * 2.5) }
 	
 	IO.write("ints.count: %i\n", ints.count)
 	IO.write("ints.capacity: %i\n", ints.capacity)
-	IO.write("ints.items[0]: %i\n", ints.items[0])
-	IO.write("ints.items[1]: %i\n", ints.items[1])
-	IO.write("ints.items[2]: %i\n", ints.items[2])
-	IO.write("ints.items[3]: %i\n", ints.items[3])
+	IO.write("ints[0]: %i\n", ints[0])
+	IO.write("ints[3]: %i\n", ints[3])
 	
 	IO.print("---")
 	
-	IO.write("nums.count: %i\n", nums.count)
-	IO.write("nums.items[0]: %.1f\n", nums.items[0])
-	IO.write("nums.items[1]: %.1f\n", nums.items[1])
-	IO.write("nums.items[2]: %.1f\n", nums.items[2])
-	IO.write("nums.items[3]: %.1f\n", nums.items[3])
+	# `list[i]` is checked: an index past the end is fatal.
+	ints[0] = 10
+	ints.insert(1, 20)
+	ints.removeAt(2) # The items after it move down.
 	
-	IO.print("---")
-	
-	IO.write("ints.count: %i\n", ints.count)
-	IO.write("ints.items: [ ")
+	IO.write("ints: [ ")
 	for i = ints.each() { IO.write("%i, ", i) }
 	IO.print("]")
 	
 	IO.print("---")
 	
+	nums.removeAt(0) # The last item takes its place.
+	
 	IO.write("nums.count: %i\n", nums.count)
-	IO.write("nums.items: [ ")
+	IO.write("nums: [ ")
 	for n = nums.each() { IO.write("%.1f, ", n) }
 	IO.print("]")
 	
 	IO.print("---")
+	
+	IO.write("popped: %i\n", ints.pop())
+	ints.clear()
+	IO.write("ints.count: %i\n", ints.count)
 }

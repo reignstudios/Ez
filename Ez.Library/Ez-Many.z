@@ -1,25 +1,47 @@
+# A growable array for a large number of items. It does not keep its items in order and grows fast.
+# `List`, `Some` and `Many` share one interface: swap the type name to compare behavior and performance.
 piece Many<Item>
 {
 	var me.items Item[]
 	var me.count Count
 	var me.capacity Count
 	
-	init(count Count)
+	# An empty set of items. Nothing is allocated until the first `add`.
+	init()
 	{
-		var itemsSize Count = C.sizeof(Item) * count
-		me.items = RAM.allocFlex(itemsSize)
-		me.count = count
-		me.capacity = count # TODO: Make "nearest power-of-two"?
-		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
+		me.items = nil
+		me.count = 0
+		me.capacity = 0
 	}
 	
+	# A set of `count` zeroed items.
+	init(count Count)
+	{
+		me.items = RAM.callocFlex(C.sizeof(Item) * count)
+		me.count = count
+		me.capacity = count
+	}
+	
+	# A set of `count` zeroed items with room for `capacity`.
 	init(count Count, capacity Count)
 	{
-		var itemsSize Count = C.sizeof(Item) * capacity
-		me.items = RAM.allocFlex(itemsSize)
+		if capacity < count { capacity = count }
+		me.items = RAM.callocFlex(C.sizeof(Item) * capacity)
 		me.count = count
 		me.capacity = capacity
-		C.String.memset(me.items, 0, itemsSize) # Zero used items memory.
+	}
+	
+	fini()
+	{
+		me.clear()
+		RAM.freeFlex(me.items)
+	}
+	
+	# The item at `index`. An index past the end is fatal.
+	func me [](index Count) ref Item
+	{
+		if index >= me.count { fatal "Many index out of bounds." }
+		return me.items[index]
 	}
 	
 	iter me.each() Item
@@ -32,14 +54,103 @@ piece Many<Item>
 		}
 	}
 	
-	func me.add(item Item)
+	func me.isEmpty() Bool { return me.count == 0 }
+	
+	func me.first() ref Item
 	{
-		# TODO: Add the item.
+		if me.count == 0 { fatal "Many is empty." }
+		return me.items[0]
 	}
 	
-	func me.removeAt(index Count)
+	func me.last() ref Item
 	{
-		# TODO: Remove the item by tail swap-out.
-		# NOTE: This will NOT retain order by design (speed > order).
+		if me.count == 0 { fatal "Many is empty." }
+		return me.items[me.count - 1]
+	}
+	
+	# Makes room for at least `capacity` items.
+	func me.reserve(capacity Count)
+	{
+		if capacity <= me.capacity { return }
+		me.items = RAM.reallocFlex(me.items, C.sizeof(Item) * capacity)
+		me.capacity = capacity
+	}
+	
+	# Replaces the item at `index`, destroying the one it held.
+	func me.set(index Count, in item Item)
+	{
+		if index >= me.count { fatal "Many index out of bounds." }
+		free me.items[index]
+		me.items[index] = take item
+	}
+	
+	# Adds the item at the end.
+	func me.add(in item Item)
+	{
+		if me.count == me.capacity { me.grow() }
+		me.items[me.count] = take item
+		me.count = me.count + 1
+	}
+	
+	# Adds the item at `index`, moving the items after it up by one.
+	func me.insert(index Count, in item Item)
+	{
+		if index > me.count { fatal "Many index out of bounds." }
+		if me.count == me.capacity { me.grow() }
+		if index < me.count
+		{
+			RAM.moveFlex(me.items, C.sizeof(Item), index + 1, index, me.count - index)
+		}
+		me.items[index] = take item
+		me.count = me.count + 1
+	}
+	
+	# Removes the item at `index`. A `Many` moves the last item into its place.
+	func me.removeAt(index Count) { me.removeBySwap(index) }
+	
+	# Removes the item at `index` by moving the items after it down by one.
+	func me.removeInOrder(index Count)
+	{
+		if index >= me.count { fatal "Many index out of bounds." }
+		free me.items[index]
+		me.count = me.count - 1
+		if index < me.count
+		{
+			RAM.moveFlex(me.items, C.sizeof(Item), index, index + 1, me.count - index)
+		}
+	}
+	
+	# Removes the item at `index` by moving the last item into its place.
+	func me.removeBySwap(index Count)
+	{
+		if index >= me.count { fatal "Many index out of bounds." }
+		free me.items[index]
+		me.count = me.count - 1
+		if index < me.count { me.items[index] = take me.items[me.count] }
+	}
+	
+	# Removes and returns the last item.
+	func me.pop() out Item
+	{
+		if me.count == 0 { fatal "Many is empty." }
+		me.count = me.count - 1
+		return take me.items[me.count]
+	}
+	
+	# Removes every item and keeps the memory.
+	func me.clear()
+	{
+		var i Count = 0
+		for i < me.count
+		{
+			free me.items[i]
+			i = i + 1
+		}
+		me.count = 0
+	}
+	
+	func me.grow()
+	{
+		if me.capacity < 64 { me.reserve(64) } else { me.reserve(me.capacity * 2) }
 	}
 }

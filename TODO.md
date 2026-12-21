@@ -103,3 +103,12 @@ Open items that were left in `PLAN_FINAL.md` and `PLAN_FINAL_2_CALLING.md`. The 
 - [ ] Phase 6 tuning, each measured on Rain first: small non-mutating struct receivers by value; large non-mutated struct parameters by `const` pointer; `restrict` on destinations; tagged pointers for nullable `[Sentinel]` results; folding single-use temporaries in the C printer; per-specialization effects for generic functions.
 - [ ] Shader backend (GLSL/HLSL) on the IR, with a target profile that rejects pointers, recursion, labelled breaks and fallible functions.
 - [ ] Document that an `all` loop inside an entity `init` can observe the half-built entity (unsupported).
+
+## Library collections
+- [ ] A generic type nested in a generic type (`piece Stack<Item> { object Link<Item> { ... } }`) is emitted once per specialization of the outer type, so two outer specializations redefine the same C functions. `StackLink` and `ChainLink` are declared at module level until this is fixed.
+- [ ] `list[i] = Obj()` is rejected for an owning item ("owned result must be assigned to an owning binding"); use `list.set(i, Obj())`, which destroys the old item. Assigning through a `ref` result of the index operator could do the same drop.
+- [ ] `List<Obj>(count)` creates zeroed slots of a non-optional owner: reading one before it is set is a `nil` dereference. `free` of such a slot is safe (it is tested), but a zeroed `piece` slot still runs its `fini` on zeroed storage. Either require `Item?` for the zeroed constructors or drop them for owning items.
+- [ ] `removeAt` picks its behavior by type (`List` in order, `Some`/`Many`/`Cache` by swap) and every array type also has the explicit `removeInOrder` and `removeBySwap`. Collapse `List`/`Some`/`Many` into one type with a `def intent` parameter once generics support default arguments.
+- [ ] No `remove(item)` or `contains(item)` yet: generic code has no way to compare two `Item` values.
+- [ ] A module that calls an iterator of another module still declares every function the iterator's module uses (see `Compiler.cs`, "iteratorHelpers"); it should declare only what the expanded body reaches.
+- [ ] A generic field (`var me.item Item`) is not finalized at program exit through a global.

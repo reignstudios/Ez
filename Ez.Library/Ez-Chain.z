@@ -1,37 +1,163 @@
+# A doubly-linked list: items are added and removed at both ends.
 piece Chain<Item>
 {
-	var me.link Link<Item>?
+	var me.head ChainLink<Item>?
+	ref me.tail ChainLink<Item>!
 	var me.count Count
 	
 	init()
 	{
-		me.link = nil
+		me.head = nil
+		me.tail = nil
 		me.count = 0
 	}
 	
-	func me.add(in item Item)
+	fini() { me.clear() }
+	
+	func me.isEmpty() Bool { return me.count == 0 }
+	
+	# Adds the item at the end.
+	func me.add(in item Item) { me.addLast(take item) }
+	
+	# Adds the item at the start.
+	func me.addFirst(in item Item)
 	{
-		me.link = Link<Item>(item, me.link)
+		out link = ChainLink<Item>(take item)
+		if me.head != nil
+		{
+			me.head.prev = link
+			link.next = take me.head
+		}
+		else
+		{
+			me.tail = link
+		}
+		me.head = take link
+		me.count = me.count + 1
 	}
 	
-	object Link<Item>
+	# Adds the item at the end.
+	func me.addLast(in item Item)
 	{
-		ref me.prev Link<Item>!
-		var me.next Link<Item>?
-		var me.item Item
-		
-		init(in item Item, in link Link<Item>?)
+		out link = ChainLink<Item>(take item)
+		ref last ChainLink<Item>! = me.tail
+		me.tail = link
+		if last != nil
 		{
-			if link != nil {
-				me.prev = link.prev
-				link.prev = me
-				me.next = link
-			} else {
-				me.prev = nil
-				me.next = nil
-			}
-			
-			me.item = take item # BUG: For some reason the `take` is required here!
+			link.prev = last
+			last.next = take link
 		}
+		else
+		{
+			me.head = take link
+		}
+		me.count = me.count + 1
+	}
+	
+	# Removes and returns the first item.
+	func me.removeFirst() out Item
+	{
+		var link = take me.head
+		if link == nil { fatal "Chain is empty." }
+		me.head = take link.next
+		if me.head != nil { me.head.prev = nil } else { me.tail = nil }
+		me.count = me.count - 1
+		return link.release()
+	}
+	
+	# Removes and returns the last item.
+	func me.removeLast() out Item
+	{
+		if me.tail == nil { fatal "Chain is empty." }
+		ref before ChainLink<Item>! = me.tail.prev
+		me.count = me.count - 1
+		if before != nil
+		{
+			var link = take before.next
+			me.tail = before
+			if link == nil { fatal "Chain is broken." }
+			return link.release()
+		}
+		var only = take me.head
+		me.tail = nil
+		if only == nil { fatal "Chain is broken." }
+		return only.release()
+	}
+	
+	# The first item.
+	func me.first() ref Item
+	{
+		if me.head == nil { fatal "Chain is empty." }
+		return me.head.item
+	}
+	
+	# The last item.
+	func me.last() ref Item
+	{
+		if me.tail == nil { fatal "Chain is empty." }
+		return me.tail.item
+	}
+	
+	# Removes every item, one link at a time so a long chain does not recurse.
+	func me.clear()
+	{
+		for me.head != nil
+		{
+			var link = take me.head
+			if link != nil { me.head = take link.next }
+		}
+		me.tail = nil
+		me.count = 0
+	}
+	
+	# Each item from first to last.
+	iter me.each() Item
+	{
+		ref link ChainLink<Item>? = me.head
+		for link != nil
+		{
+			yield link.item
+			link = link.next
+		}
+	}
+	
+	# Each item from last to first.
+	iter me.eachReverse() Item
+	{
+		ref link ChainLink<Item>! = me.tail
+		for link != nil
+		{
+			yield link.item
+			link = link.prev
+		}
+	}
+}
+
+# One item of a `Chain`. It owns the link after it and weakly refers to the one before.
+object ChainLink<Item>
+{
+	ref me.prev ChainLink<Item>!
+	var me.next ChainLink<Item>?
+	var me.item Item @unsafe # Moved out by `release`, so the link drops it by hand.
+	var me.full Bool
+	
+	init(in item Item)
+	{
+		me.prev = nil
+		me.next = nil
+		me.item = take item
+		me.full = true
+	}
+	
+	fini()
+	{
+		if me.full { free me.item }
+	}
+	
+	# Moves the item out and leaves the link empty.
+	func me.release() out Item
+	{
+		me.full = false
+		return take me.item
 	}
 }

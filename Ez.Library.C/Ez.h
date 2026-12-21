@@ -123,6 +123,7 @@ static inline void EzFixedAlloc_free(struct EzFixedAlloc *heap)
 #define Ez_flex_calloc(size) calloc(1, size)
 #define Ez_flex_realloc(ptr, size) realloc(ptr, size)
 #define Ez_flex_free(ptr) free(ptr)
+#define Ez_flex_move(items, itemSize, to, from, count) memmove((char*)(items) + (itemSize) * (to), (char*)(items) + (itemSize) * (from), (itemSize) * (count))
 
 #if defined(_MSC_VER)
 #define Ez_alignof(type) __alignof(type)

@@ -1,14 +1,36 @@
+# A growable array for a few items. It does not keep its items in order and never holds spare memory,
+# so every `add` and removal reallocates.
+# `List`, `Some` and `Many` share one interface: swap the type name to compare behavior and performance.
 piece Some<Item>
 {
 	var me.items Item[]
 	var me.count Count
 	
+	# An empty set of items. Nothing is allocated until the first `add`.
+	init()
+	{
+		me.items = nil
+		me.count = 0
+	}
+	
+	# A set of `count` zeroed items.
 	init(count Count)
 	{
-		var itemsSize Count = C.sizeof(Item) * count
-		me.items = RAM.allocFlex(itemsSize)
+		me.items = RAM.callocFlex(C.sizeof(Item) * count)
 		me.count = count
-		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
+	}
+	
+	fini()
+	{
+		me.clear()
+		RAM.freeFlex(me.items)
+	}
+	
+	# The item at `index`. An index past the end is fatal.
+	func me [](index Count) ref Item
+	{
+		if index >= me.count { fatal "Some index out of bounds." }
+		return me.items[index]
 	}
 	
 	iter me.each() Item
@@ -21,16 +43,108 @@ piece Some<Item>
 		}
 	}
 	
-	func me.add(item Item)
+	func me.isEmpty() Bool { return me.count == 0 }
+	
+	func me.first() ref Item
 	{
-		# TODO: Add the item.
-		# NOTE: This will ALWAYS reallocate memory (size > speed).
+		if me.count == 0 { fatal "Some is empty." }
+		return me.items[0]
 	}
 	
-	func me.removeAt(index Count)
+	func me.last() ref Item
 	{
-		# TODO: Remove the item by tail swap-out.
-		# NOTE: This will ALWAYS reallocate memory (size > speed).
-		# NOTE: This will NOT retain order by design (speed > order).
+		if me.count == 0 { fatal "Some is empty." }
+		return me.items[me.count - 1]
+	}
+	
+	# Replaces the item at `index`, destroying the one it held.
+	func me.set(index Count, in item Item)
+	{
+		if index >= me.count { fatal "Some index out of bounds." }
+		free me.items[index]
+		me.items[index] = take item
+	}
+	
+	# Adds the item at the end.
+	func me.add(in item Item)
+	{
+		me.resize(me.count + 1)
+		me.items[me.count] = take item
+		me.count = me.count + 1
+	}
+	
+	# Adds the item at `index`, moving the items after it up by one.
+	func me.insert(index Count, in item Item)
+	{
+		if index > me.count { fatal "Some index out of bounds." }
+		me.resize(me.count + 1)
+		if index < me.count
+		{
+			RAM.moveFlex(me.items, C.sizeof(Item), index + 1, index, me.count - index)
+		}
+		me.items[index] = take item
+		me.count = me.count + 1
+	}
+	
+	# Removes the item at `index`. A `Some` moves the last item into its place.
+	func me.removeAt(index Count) { me.removeBySwap(index) }
+	
+	# Removes the item at `index` by moving the items after it down by one.
+	func me.removeInOrder(index Count)
+	{
+		if index >= me.count { fatal "Some index out of bounds." }
+		free me.items[index]
+		me.count = me.count - 1
+		if index < me.count
+		{
+			RAM.moveFlex(me.items, C.sizeof(Item), index, index + 1, me.count - index)
+		}
+		me.resize(me.count)
+	}
+	
+	# Removes the item at `index` by moving the last item into its place.
+	func me.removeBySwap(index Count)
+	{
+		if index >= me.count { fatal "Some index out of bounds." }
+		free me.items[index]
+		me.count = me.count - 1
+		if index < me.count { me.items[index] = take me.items[me.count] }
+		me.resize(me.count)
+	}
+	
+	# Removes and returns the last item.
+	func me.pop() out Item
+	{
+		if me.count == 0 { fatal "Some is empty." }
+		me.count = me.count - 1
+		out item = take me.items[me.count]
+		me.resize(me.count)
+		return take item
+	}
+	
+	# Removes every item and releases the memory.
+	func me.clear()
+	{
+		var i Count = 0
+		for i < me.count
+		{
+			free me.items[i]
+			i = i + 1
+		}
+		me.count = 0
+		RAM.freeFlex(me.items)
+		me.items = nil
+	}
+	
+	# Fits the memory to exactly `count` items.
+	func me.resize(count Count)
+	{
+		if count == 0
+		{
+			RAM.freeFlex(me.items)
+			me.items = nil
+			return
+		}
+		me.items = RAM.reallocFlex(me.items, C.sizeof(Item) * count)
 	}
 }

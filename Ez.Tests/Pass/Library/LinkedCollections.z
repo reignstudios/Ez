@@ -1,0 +1,78 @@
+# `Stack` and `Chain`: linked lists that move their items in and out.
+var dropped Int = 0
+
+object Obj
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + me.id }
+}
+
+func testStack()
+{
+	var ints = Stack<Int>()
+	ints.push(1)
+	ints.push(2)
+	ints.push(3)
+	if ints.peek() != 3 { C.Lib.exit(1) }
+	var sum Int = 0
+	for value = ints.each() { sum = sum * 10 + value }
+	if sum != 321 { C.Lib.exit(2) }
+	if ints.pop() != 3 { C.Lib.exit(3) }
+	if ints.count != 2 { C.Lib.exit(4) }
+
+	if dropped == 0
+	{
+		var objs = Stack<Obj>()
+		objs.push(Obj(1))
+		objs.push(Obj(2))
+		objs.push(Obj(4))
+		var top = objs.pop()
+		if top.id != 4 { C.Lib.exit(5) }
+		if objs.peek().id != 2 { C.Lib.exit(6) }
+		if dropped != 0 { C.Lib.exit(7) }
+	}
+	if dropped != 7 { C.Lib.exit(8) }
+}
+
+func testChain()
+{
+	var ints = Chain<Int>()
+	ints.add(2)
+	ints.add(3)
+	ints.addFirst(1)
+	var sum Int = 0
+	for value = ints.each() { sum = sum * 10 + value }
+	if sum != 123 { C.Lib.exit(20 + 1) }
+	sum = 0
+	for value = ints.eachReverse() { sum = sum * 10 + value }
+	if sum != 321 { C.Lib.exit(20 + 2) }
+	if ints.removeFirst() != 1 { C.Lib.exit(20 + 3) }
+	if ints.removeLast() != 3 { C.Lib.exit(20 + 4) }
+	if ints.first() != 2 { C.Lib.exit(20 + 5) }
+	if ints.last() != 2 { C.Lib.exit(20 + 6) }
+	if ints.removeLast() != 2 { C.Lib.exit(20 + 7) }
+	if !ints.isEmpty() { C.Lib.exit(20 + 8) }
+	ints.add(9)
+	if ints.first() != 9 { C.Lib.exit(20 + 9) }
+
+	if dropped == 0
+	{
+		var objs = Chain<Obj>()
+		objs.add(Obj(1))
+		objs.add(Obj(2))
+		objs.addFirst(Obj(4))
+		var last = objs.removeLast()
+		if last.id != 2 { C.Lib.exit(20 + 10) }
+		if objs.last().id != 1 { C.Lib.exit(20 + 11) }
+		if dropped != 0 { C.Lib.exit(20 + 12) }
+	}
+	if dropped != 7 { C.Lib.exit(20 + 13) }
+}
+
+init()
+{
+	testStack()
+	dropped = 0
+	testChain()
+}

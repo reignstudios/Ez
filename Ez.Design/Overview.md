@@ -45,6 +45,7 @@ The specification is the authority. When a documentation page and the specificat
 | [Ownership.md](Documentation/Ownership.md) | `var`, `ref`, `out`, `in`, `take`, `copy`, optional and weak references, free scopes | [Bindings.md](Specification/Bindings.md), [Ownership.md](Specification/Ownership.md), [TypeMarks.md](Specification/TypeMarks.md) |
 | [ECS.md](Documentation/ECS.md) | Aspects, entities, `all` loops | [ECS.md](Specification/ECS.md) |
 | [Errors.md](Documentation/Errors.md) | `fail`, `fault`, `fatal`, `!?`, `!!`, `??` | [Errors.md](Specification/Errors.md) |
+| [Collections.md](Documentation/Collections.md) | The library collections: `List`, `Some`, `Many`, `Array`, `Cache`, `Stack`, `Chain` | |
 
 ### Documentation conventions
 

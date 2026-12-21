@@ -1,0 +1,81 @@
+# `List`: a growable array that keeps its items in order, and destroys the items it owns.
+var dropped Int = 0
+
+object Obj
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + me.id }
+}
+
+piece Part
+{
+	var me.id Int
+	var me.obj Obj
+	init(id Int) { me.id = id  me.obj = Obj(id * 10) }
+	fini() { dropped = dropped + me.id }
+}
+
+init()
+{
+	var ints = List<Int>()
+	var n Int = 0
+	for n < 10 { ints.add(n)  n = n + 1 }
+	if ints.count != 10 { C.Lib.exit(1) }
+	ints.removeAt(0)
+	if ints[0] != 1 { C.Lib.exit(2) }
+	if ints[8] != 9 { C.Lib.exit(3) }
+	ints.insert(1, 50)
+	if ints[1] != 50 { C.Lib.exit(4) }
+	if ints[2] != 2 { C.Lib.exit(5) }
+	if ints[9] != 9 { C.Lib.exit(6) }
+	ints.removeBySwap(0)
+	if ints[0] != 9 { C.Lib.exit(7) }
+	ints[0] = 3
+	var sum Int = 0
+	for value = ints.each() { sum = sum + value }
+	if sum != 3 + 50 + 2 + 3 + 4 + 5 + 6 + 7 + 8 { C.Lib.exit(8) }
+	if ints.pop() != 8 { C.Lib.exit(9) }
+
+	if dropped == 0
+	{
+		var objs = List<Obj>()
+		objs.add(Obj(1))
+		objs.add(Obj(2))
+		objs.add(Obj(4))
+		objs.add(Obj(8))
+		objs.add(Obj(16))
+		objs.insert(0, Obj(32))
+		if objs[0].id != 32 { C.Lib.exit(10) }
+		if objs[5].id != 16 { C.Lib.exit(11) }
+		objs.removeAt(1)
+		if dropped != 1 { C.Lib.exit(12) }
+		if objs[1].id != 2 { C.Lib.exit(13) }
+		out last = objs.pop()
+		free last
+		if dropped != 17 { C.Lib.exit(14) }
+		if objs.last().id != 8 { C.Lib.exit(15) }
+	}
+	if dropped != 63 { C.Lib.exit(16) }
+
+	dropped = 0
+	if dropped == 0
+	{
+		var parts = List<Part>()
+		parts.add(Part(1))
+		parts.add(Part(2))
+		parts.add(Part(3))
+		parts.insert(1, Part(4))
+		parts.removeAt(0)
+		if dropped != 11 { C.Lib.exit(17) }
+		if parts[0].id != 4 { C.Lib.exit(18) }
+		if parts[2].obj.id != 30 { C.Lib.exit(19) }
+		parts.clear()
+		if dropped != 110 { C.Lib.exit(20) }
+		var zeroed = List<Obj?>(3)
+		zeroed.set(1, Obj(1000))
+		var raw = List<Obj>(2)
+		raw.set(0, Obj(10000))
+	}
+	if dropped != 11110 { C.Lib.exit(21) }
+}

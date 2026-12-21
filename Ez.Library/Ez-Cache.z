@@ -1,3 +1,5 @@
+# A changing count of items in memory that is set once: room for `capacity` items and never more.
+# It does not keep its items in order.
 piece Cache<Item, def capacity Count>
 {
 	var me.items Item[]
@@ -5,9 +7,21 @@ piece Cache<Item, def capacity Count>
 	
 	init()
 	{
-		var itemsSize Count = C.sizeof(Item) * capacity
-		me.items = RAM.allocFlex(itemsSize)
-		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
+		me.items = RAM.callocFlex(C.sizeof(Item) * capacity)
+		me.count = 0
+	}
+	
+	fini()
+	{
+		me.clear()
+		RAM.freeFlex(me.items)
+	}
+	
+	# The item at `index`. An index past the end is fatal.
+	func me [](index Count) ref Item
+	{
+		if index >= me.count { fatal "Cache index out of bounds." }
+		return me.items[index]
 	}
 	
 	iter me.each() Item
@@ -18,5 +32,93 @@ piece Cache<Item, def capacity Count>
 			yield me.items[i]
 			i = i + 1
 		}
+	}
+	
+	func me.isEmpty() Bool { return me.count == 0 }
+	func me.isFull() Bool { return me.count == capacity }
+	
+	func me.first() ref Item
+	{
+		if me.count == 0 { fatal "Cache is empty." }
+		return me.items[0]
+	}
+	
+	func me.last() ref Item
+	{
+		if me.count == 0 { fatal "Cache is empty." }
+		return me.items[me.count - 1]
+	}
+	
+	# Replaces the item at `index`, destroying the one it held.
+	func me.set(index Count, in item Item)
+	{
+		if index >= me.count { fatal "Cache index out of bounds." }
+		free me.items[index]
+		me.items[index] = take item
+	}
+	
+	# Adds the item at the end. Adding to a full cache is fatal: test `isFull` first.
+	func me.add(in item Item)
+	{
+		if me.count == capacity { fatal "Cache is full." }
+		me.items[me.count] = take item
+		me.count = me.count + 1
+	}
+	
+	# Adds the item at `index`, moving the items after it up by one.
+	func me.insert(index Count, in item Item)
+	{
+		if index > me.count { fatal "Cache index out of bounds." }
+		if me.count == capacity { fatal "Cache is full." }
+		if index < me.count
+		{
+			RAM.moveFlex(me.items, C.sizeof(Item), index + 1, index, me.count - index)
+		}
+		me.items[index] = take item
+		me.count = me.count + 1
+	}
+	
+	# Removes the item at `index`. A `Cache` moves the last item into its place.
+	func me.removeAt(index Count) { me.removeBySwap(index) }
+	
+	# Removes the item at `index` by moving the items after it down by one.
+	func me.removeInOrder(index Count)
+	{
+		if index >= me.count { fatal "Cache index out of bounds." }
+		free me.items[index]
+		me.count = me.count - 1
+		if index < me.count
+		{
+			RAM.moveFlex(me.items, C.sizeof(Item), index, index + 1, me.count - index)
+		}
+	}
+	
+	# Removes the item at `index` by moving the last item into its place.
+	func me.removeBySwap(index Count)
+	{
+		if index >= me.count { fatal "Cache index out of bounds." }
+		free me.items[index]
+		me.count = me.count - 1
+		if index < me.count { me.items[index] = take me.items[me.count] }
+	}
+	
+	# Removes and returns the last item.
+	func me.pop() out Item
+	{
+		if me.count == 0 { fatal "Cache is empty." }
+		me.count = me.count - 1
+		return take me.items[me.count]
+	}
+	
+	# Removes every item.
+	func me.clear()
+	{
+		var i Count = 0
+		for i < me.count
+		{
+			free me.items[i]
+			i = i + 1
+		}
+		me.count = 0
 	}
 }

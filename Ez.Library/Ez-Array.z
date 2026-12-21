@@ -1,12 +1,29 @@
+# A set count of items, all present from the start as zeroed storage.
 piece Array<Item, def count Count>
 {
 	var me.items Item[]
 	
 	init()
 	{
-		var itemsSize Count = C.sizeof(Item) * count
-		me.items = RAM.allocFlex(itemsSize)
-		C.String.memset(me.items, 0, itemsSize) # Zero items memory.
+		me.items = RAM.callocFlex(C.sizeof(Item) * count)
+	}
+	
+	fini()
+	{
+		var i Count = 0
+		for i < count
+		{
+			free me.items[i]
+			i = i + 1
+		}
+		RAM.freeFlex(me.items)
+	}
+	
+	# The item at `index`. An index past the end is fatal.
+	func me [](index Count) ref Item
+	{
+		if index >= count { fatal "Array index out of bounds." }
+		return me.items[index]
 	}
 	
 	iter me.each() Item
@@ -17,5 +34,13 @@ piece Array<Item, def count Count>
 			yield me.items[i]
 			i = i + 1
 		}
+	}
+	
+	# Replaces the item at `index`, destroying the one it held.
+	func me.set(index Count, in item Item)
+	{
+		if index >= count { fatal "Array index out of bounds." }
+		free me.items[index]
+		me.items[index] = take item
 	}
 }

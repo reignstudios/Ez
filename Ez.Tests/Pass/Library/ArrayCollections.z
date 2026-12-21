@@ -1,0 +1,91 @@
+# `Some`, `Many`, `Array` and `Cache`.
+var dropped Int = 0
+
+object Obj
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + me.id }
+}
+
+piece Part
+{
+	var me.id Int
+	var me.obj Obj
+	init(id Int) { me.id = id  me.obj = Obj(id * 10) }
+	fini() { dropped = dropped + me.id }
+}
+
+init()
+{
+	# Some: unordered, exact memory.
+	if dropped == 0
+	{
+		var some = Some<Obj>()
+		some.add(Obj(1))
+		some.add(Obj(2))
+		some.add(Obj(4))
+		some.removeAt(0)
+		if dropped != 1 { C.Lib.exit(1) }
+		if some[0].id != 4 { C.Lib.exit(2) }
+		if some.count != 2 { C.Lib.exit(3) }
+		var item = some.pop()
+		if item.id != 2 { C.Lib.exit(4) }
+		some.insert(0, Obj(8))
+		if some[0].id != 8 { C.Lib.exit(5) }
+		some.removeInOrder(0)
+		some.removeAt(0)
+		if !some.isEmpty() { C.Lib.exit(6) }
+		some.add(Obj(16))
+	}
+	if dropped != 31 { C.Lib.exit(7) }
+
+	# Many: unordered, fast growth.
+	dropped = 0
+	if dropped == 0
+	{
+		var many = Many<Part>()
+		var n Int = 0
+		for n < 100 { many.add(Part(1))  n = n + 1 }
+		if many.count != 100 { C.Lib.exit(8) }
+		many.set(99, Part(2))
+		many.removeAt(0)
+		if many[0].id != 2 { C.Lib.exit(9) }
+		if dropped != 22 { C.Lib.exit(10) }
+	}
+	if dropped != 22 + 99 * 11 - 11 + 22 { C.Lib.exit(11) }
+
+	# Array: a set count.
+	dropped = 0
+	if dropped == 0
+	{
+		var ints = Array<Int, 4>()
+		ints[3] = 7
+		var sum Int = 0
+		for value = ints.each() { sum = sum + value }
+		if sum != 7 { C.Lib.exit(12) }
+		var objs = Array<Obj?, 3>()
+		objs.set(1, Obj(1))
+		objs.set(1, Obj(2))
+		if dropped != 1 { C.Lib.exit(13) }
+	}
+	if dropped != 3 { C.Lib.exit(14) }
+
+	# Cache: a changing count in set memory.
+	dropped = 0
+	if dropped == 0
+	{
+		var cache = Cache<Obj, 3>()
+		cache.add(Obj(1))
+		cache.add(Obj(2))
+		cache.add(Obj(4))
+		if !cache.isFull() { C.Lib.exit(15) }
+		cache.removeAt(0)
+		if cache[0].id != 4 { C.Lib.exit(16) }
+		cache.insert(0, Obj(8))
+		if cache.last().id != 2 { C.Lib.exit(17) }
+		var popped = cache.pop()
+		if popped.id != 2 { C.Lib.exit(18) }
+	}
+	if dropped != 15 { C.Lib.exit(19) }
+}
