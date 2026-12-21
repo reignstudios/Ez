@@ -71,7 +71,8 @@ internal sealed class SpecializationBody(KeyDefine owner, UsedGenerics specializ
 				return;
 
 			case FreeAction free:
-				this.bindNode(free.call);
+				if (free.isSpecialized) this.bindNode(free.node);
+				else this.bindNode(free.call);
 				return;
 
 			case TakeAction take:

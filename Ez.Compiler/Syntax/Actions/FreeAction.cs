@@ -6,6 +6,15 @@ public class FreeAction : KeyAction
 	internal Call? call;
 	internal bool clearsBinding;
 
+	// The operand's type is a generic parameter: what is dropped, if anything, is decided for each specialization.
+	internal bool isSpecialized;
+
+	// Set on the member drops of a `_kill` destructor, which destroy at once instead of deferring to a free scope.
+	internal bool usesKill;
+
+	// Set on a compiler-generated member drop: the type that declares the field, which may be a generic base.
+	internal TypeDefine? memberOwner;
+
 	public FreeAction(
 		Module? ownModule,
 		KeyDefine? ownDefine,
@@ -40,6 +49,23 @@ public class FreeAction : KeyAction
 		if (nodeTypeName != null && nodeTypeName.isWeak())
 		{
 			throw new Compiler.Error($"`free` cannot be used on weak `!` bindings: {this.keyToken.toError()}");
+		}
+
+		if (actualTypeDef is GenericDefine { valueType: null } && nodeTypeName != null && !nodeTypeName.hasPointerMarks())
+		{
+			if (CopyAction.findEnclosingGenericType(this.ownDefine) is TypeDefine genericOwner)
+			{
+				this.isSpecialized = true;
+				genericOwner.registerGenericFreeAction(this);
+				return;
+			}
+			if (this.memberOwner != null && this.ownDefine?.ownDefine is TypeDefine derived)
+			{
+				// A field inherited from a generic base by a type that is not generic itself.
+				this.isSpecialized = true;
+				derived.validateGenericFreeAction(this, null);
+				return;
+			}
 		}
 
 		if (actualTypeDef.freeFuncDefine == null || actualTypeDef.isAspect())

@@ -70,6 +70,8 @@ An optional mark (`T?`) cannot be combined with `in` or `out` on a `piece` or `t
 	- `out T` explicitly returns an owning binding.
 		- **Allowed types**: `object`, `memory`, `error`, `piece`, `tuple`
 
+- **Generic parameter types (`in item Item`, `out Item`)**: When the type of an `in` parameter or `out` return is a generic parameter, each specialization decides what it means. With an owning type argument (`object`, `memory`, `error`, `piece`, `tuple`) it is an ordinary `in` or `out` and moves the owner. With any other type argument (a value type, a weak reference, a raw pointer) there is no owner to move, so the value is passed or returned by value and the caller follows the rules of a plain parameter or result. Inside the generic body the binding is treated as an owner either way: it must be taken or freed.
+
 > **Note: `piece` and `tuple` borrow by default.** Although they use inline storage, `piece` and `tuple` **SHOULD** be borrowed by default as parameters and return types: an unmodified `x T` parameter or `T` return is a non-owning borrow (`ref`), never a copy or a move. The explicit `in` / `out` keywords are **REQUIRED** to move these bindings into or out of a function.
 
 ## Definite assignment, `@unsafe` and global facts

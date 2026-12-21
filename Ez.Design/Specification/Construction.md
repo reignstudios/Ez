@@ -40,6 +40,7 @@ Part of the [Ez language specification](../Overview.md).
 	- `aspect`: along with its owning `entity`, after the entity's own finalizer and before the slot is removed.
 	- `piece`: at the end of its lifetime. An owning field is always finalized with its enclosing owner. An owning local is finalized at scope exit, or when it is replaced by assignment, only if it holds a valid value.
 	- `tuple`: at the scope exit of a valid owning `var` local, or on an explicit `free`. A tuple whose ownership was transferred (`take`, `in` argument, `out` return) is finalized by its final owner only.
+- A field whose type is a generic parameter (`var me.item Item`) is dropped with its owner whenever the specialization stores an owning type there, exactly as a field declared with that type would be. It is not yet finalized at normal program termination when it is reached through an owning global.
 - A local is valid once its construction has succeeded and until its ownership is taken. A local that is unset, or whose `init` failed, is not finalized.
 - `piece` and `tuple` storage is inline and cannot wait on a lost list, so their finalizers run at the drop point even inside a `free { ... }` scope. Only their owned heap fields are deferred.
 - A failing `init` does not run the finalizer of the instance being built. Fields and aspects it had already built are complete values and are finalized as they are dropped.

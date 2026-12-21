@@ -72,6 +72,7 @@ public class TypeDefine : KeyDefine
 	
 	internal bool usesMemberTake;
 	internal CopyAction[]? genericCopyActions;
+	internal FreeAction[]? genericFreeActions;
 	internal TakeAction[]? genericTakeActions;
 	private bool isCheckingCopyMembers;
 	private bool isCheckingRecursion;
@@ -844,6 +845,15 @@ public class TypeDefine : KeyDefine
 						rootExpr,
 						new Name(varDef.nameToken)
 					);
+
+					if (actualVarTypeDef is GenericDefine { valueType: null })
+					{
+						// A field of a generic type owns whatever its specialization stores there.
+						// TODO: finalize such a field at program exit too (`exitOnly`).
+						if (exitOnly) continue;
+						funcCodeDef.addNode(new FreeAction(this.ownModule, destructor, funcCodeDef, Token.FreeKeyword, memberExpr) { usesKill = !deferHeapDrops, memberOwner = currentType });
+						continue;
+					}
 
 					var isInline = actualVarTypeDef.isOwningInlineType() || actualVarTypeDef.isAspect();
 					if (isInline || (actualVarTypeDef.isHeapType() && !actualVarTypeDef.hasAttribute<ExternAttribute>()))
@@ -1876,6 +1886,78 @@ public class TypeDefine : KeyDefine
 				this.validateGenericTakeAction(takeAction, typeName);
 			}
 		}
+
+		if (this.genericFreeActions != null)
+		{
+			foreach (var freeAction in this.genericFreeActions)
+			{
+				this.validateGenericFreeAction(freeAction, typeName);
+			}
+		}
+	}
+
+	// The concrete name a generic base is used as by this type, itself used as `selfName` when it is generic.
+	private TypeName? baseTypeNameOf(TypeDefine baseType, TypeName? selfName)
+	{
+		var define = this;
+		var name = selfName;
+		while (define != baseType)
+		{
+			var baseDefine = define.getBaseDefine();
+			if (baseDefine == null) return null;
+
+			TypeName? baseName = null;
+			if (baseDefine.isGeneric())
+			{
+				baseName = define.getBaseTypeName();
+				if (baseName == null) return null;
+				if (name != null) baseName = baseName.substituteGenerics(name);
+			}
+			define = baseDefine;
+			name = baseName;
+		}
+		return name;
+	}
+
+	internal void registerGenericFreeAction(FreeAction freeAction)
+	{
+		this.genericFreeActions = (this.genericFreeActions == null)
+			? [freeAction]
+			: this.genericFreeActions.Add(freeAction);
+
+		if (this.usedGenerics != null)
+		{
+			foreach (var usedGen in this.usedGenerics)
+			{
+				var contextTypeName = this.makeInstantiatedTypeName(usedGen);
+				this.validateGenericFreeAction(freeAction, contextTypeName);
+			}
+		}
+	}
+
+	// A `free` of a generic-typed value calls the destructor of whatever the specialization puts there.
+	internal void validateGenericFreeAction(FreeAction freeAction, TypeName? contextTypeName)
+	{
+		var subTypeName = freeAction.node.getTypeName();
+		if (freeAction.memberOwner != null && freeAction.memberOwner != this)
+		{
+			var baseName = this.baseTypeNameOf(freeAction.memberOwner, contextTypeName);
+			if (baseName != null) subTypeName = subTypeName?.substituteGenerics(baseName);
+		}
+		else if (contextTypeName != null)
+		{
+			subTypeName = subTypeName?.substituteGenerics(contextTypeName);
+		}
+		var subTypeDef = subTypeName?.getTypeDefine();
+		if (subTypeName == null || subTypeDef == null || subTypeName.isWeak() || subTypeName.hasPointerMarks()) return;
+
+		var actualSubTypeDef = subTypeDef.getTypeDefine() ?? subTypeDef;
+		var destructor = freeAction.usesKill ? actualSubTypeDef.killFuncDefine ?? actualSubTypeDef.freeFuncDefine : actualSubTypeDef.freeFuncDefine;
+		if (destructor == null || !actualSubTypeDef.isOwningModifierAllowed() || actualSubTypeDef.hasAttribute<ExternAttribute>()) return;
+
+		this.ownModule?.addUsedTypeDefine(actualSubTypeDef);
+		this.ownModule?.addUsedFuncDefine(destructor);
+		if (destructor.ownModule != this.ownModule) destructor.isUsedByOtherModules = true;
 	}
 
 	internal void registerGenericCopyAction(CopyAction copyAction)

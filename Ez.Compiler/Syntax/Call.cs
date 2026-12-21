@@ -34,7 +34,8 @@ public class Call : Bracket
 			var type = owner.getTypeDefine() ?? owner;
 			return type.isOwningModifierAllowed() && !type.hasAttribute<ExternAttribute>();
 		}
-		return this.funcDefine.returnDefine != null && this.funcDefine.returnDefine.isOut();
+		return this.funcDefine.returnDefine != null && this.funcDefine.returnDefine.isOut() &&
+			this.funcDefine.returnDefine.movesOwner(this.genericReturnTypeName);
 	}
 
 	// Marks the call that produces the value of `node` as owned by its destination.
@@ -290,7 +291,7 @@ public class Call : Bracket
 
 				CopyAction.validateOwningTarget(arg, param.getEffectiveKeyKind(paramTypeDef));
 				
-				if (param.isIn())
+				if (param.movesOwner(paramTypeName))
 				{
 					markOwnerConsumed(arg);
 					var source = TakeAction.unwrapParentheses(arg);

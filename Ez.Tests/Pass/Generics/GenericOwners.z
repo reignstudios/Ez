@@ -1,0 +1,171 @@
+# Generic code that owns its items: what is moved and destroyed is decided by each specialization.
+
+var dropped Int = 0
+
+object Obj
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + me.id }
+}
+
+piece Part
+{
+	var me.id Int
+	var me.obj Obj
+	init(id Int) { me.id = id  me.obj = Obj(id * 10) }
+	fini() { dropped = dropped + me.id }
+}
+
+struct Vec
+{
+	var me.x Int
+	var me.y Int
+	init(x Int, y Int) { me.x = x  me.y = y }
+}
+
+# A raw array of items. `free` and `take` on an element destroy and move whatever the specialization stores.
+piece Bag<Item>
+{
+	var me.items Item[]
+	var me.count Count
+
+	init(capacity Count)
+	{
+		me.items = RAM.allocFlex(C.sizeof(Item) * capacity)
+		me.count = 0
+	}
+
+	fini()
+	{
+		var i Count = 0
+		for i < me.count
+		{
+			free me.items[i]
+			i = i + 1
+		}
+		RAM.freeFlex(me.items)
+	}
+
+	# `in` moves an owner in; a value type is passed by value.
+	func me.add(in item Item)
+	{
+		me.items[me.count] = take item
+		me.count = me.count + 1
+	}
+
+	# `out` moves an owner out; a value type is returned by value.
+	func me.pop() out Item
+	{
+		me.count = me.count - 1
+		return take me.items[me.count]
+	}
+
+	func me.removeAt(index Count)
+	{
+		free me.items[index]
+		me.count = me.count - 1
+		if index != me.count { me.items[index] = take me.items[me.count] }
+	}
+
+	func me.last() ref Item { return me.items[me.count - 1] }
+}
+
+# Fields of a generic type are dropped with their owner.
+object Holder<Item>
+{
+	var me.item Item
+	var me.bag Bag<Item>
+
+	init(in item Item, in other Item)
+	{
+		me.item = take item
+		me.bag = Bag<Item>(2)
+		me.bag.add(take other)
+	}
+}
+
+piece Slot<Item>
+{
+	var me.item Item
+	init(in item Item) { me.item = take item }
+}
+
+init()
+{
+	# Value items: nothing is destroyed, and `in`/`out` pass by value.
+	var ints = Bag<Int>(4)
+	ints.add(5)
+	ints.add(6)
+	var sum = ints.pop() + 1
+	if sum != 7 { C.Lib.exit(1) }
+
+	var vecs = Bag<Vec>(2)
+	vecs.add(Vec(1, 2))
+	var vec = vecs.pop()
+	if vec.y != 2 { C.Lib.exit(2) }
+
+	# Heap items.
+	if dropped == 0
+	{
+		var objs = Bag<Obj>(4)
+		objs.add(Obj(1))
+		objs.add(Obj(2))
+		objs.add(Obj(4))
+		objs.removeAt(0)
+		if dropped != 1 { C.Lib.exit(3) }
+		out last = objs.pop()
+		if last.id != 2 { C.Lib.exit(4) }
+		free last
+		if dropped != 3 { C.Lib.exit(5) }
+	}
+	if dropped != 7 { C.Lib.exit(6) }
+
+	# Inline items with a finalizer and an owned field.
+	dropped = 0
+	if dropped == 0
+	{
+		var parts = Bag<Part>(4)
+		parts.add(Part(1))
+		parts.add(Part(2))
+		if parts.last().id != 2 { C.Lib.exit(7) }
+		out part = parts.pop()
+		if part.obj.id != 20 { C.Lib.exit(8) }
+		free part
+		if dropped != 22 { C.Lib.exit(9) }
+	}
+	if dropped != 33 { C.Lib.exit(10) }
+
+	# Weak items are not owned; an optional item may be `nil`.
+	dropped = 0
+	var strong = Obj(100)
+	if dropped == 0
+	{
+		var weak = Bag<Obj!>(2)
+		weak.add(strong)
+		var optional = Bag<Obj?>(2)
+		optional.add(nil)
+		optional.add(Obj(1))
+	}
+	if dropped != 1 { C.Lib.exit(11) }
+
+	# Generic fields of a heap type and of an inline type.
+	dropped = 0
+	if dropped == 0
+	{
+		var objHolder = Holder<Obj>(Obj(1), Obj(2))
+		var partHolder = Holder<Part>(Part(4), Part(5))
+		var intHolder = Holder<Int>(1, 2)
+		var slot = Slot<Obj>(Obj(200))
+	}
+	if dropped != 302 { C.Lib.exit(12) }
+
+	# Inside a free scope the heap items wait for the drain.
+	dropped = 0
+	free
+	{
+		if dropped == 0 { var deferred = Holder<Obj>(Obj(1), Obj(2)) }
+		if dropped != 0 { C.Lib.exit(13) }
+	}
+	if dropped != 3 { C.Lib.exit(14) }
+}

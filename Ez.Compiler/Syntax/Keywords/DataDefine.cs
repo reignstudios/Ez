@@ -36,8 +36,32 @@ public abstract class DataDefine : NamedDefine
 	public bool isIn() { return this.keyToken.kind == Token.Kind.InKeyword; }
 	public bool isOut() { return this.keyToken.kind == Token.Kind.OutKeyword; }
 
+	// `in` and `out` on a type that is a generic parameter move an owner where the specialization has one.
+	// A specialization with a value type (or a weak or raw pointer) passes it by value instead.
+	internal bool hasGenericOwnership()
+	{
+		return (this.isIn() || this.isOut()) && this.typeDefine is GenericDefine { valueType: null };
+	}
+
+	internal bool movesOwner(TypeName? resolvedTypeName)
+	{
+		if (!this.isIn() && !this.isOut()) return false;
+		if (!this.hasGenericOwnership() || resolvedTypeName == null) return true;
+		if (resolvedTypeName.isWeak() || resolvedTypeName.hasPointerMarks()) return false;
+
+		var resolved = resolvedTypeName.getTypeDefine();
+		resolved = resolved?.getTypeDefine() ?? resolved;
+		if (resolved == null || resolved is GenericDefine) return true;
+		return resolved.isOwningModifierAllowed();
+	}
+
 	public Token.Kind getEffectiveKeyKind(TypeDefine? resolvedTypeDef = null)
 	{
+		if (this.hasKeyToken() && resolvedTypeDef != null && this.hasGenericOwnership())
+		{
+			var resolved = resolvedTypeDef.getTypeDefine() ?? resolvedTypeDef;
+			if (resolved is not GenericDefine && !resolved.isOwningModifierAllowed()) return Token.Kind.VarKeyword;
+		}
 		if (this.hasKeyToken()) return this.keyToken.kind;
 
 		var checkTypeDef = (resolvedTypeDef ?? this.typeDefine)?.getTypeDefine() ?? (resolvedTypeDef ?? this.typeDefine);
@@ -164,6 +188,7 @@ public abstract class DataDefine : NamedDefine
 
 	protected void validateOwnedObjectModifier(Token.Kind modifierKind, string modifierText, string kindLabel, TypeName resolvedTypeName, TypeDefine actualTypeDef, Token errorToken)
 	{
+		if (this.hasGenericOwnership()) return;
 		if (this.keyToken.kind == modifierKind &&
 			(resolvedTypeName.isWeak() || resolvedTypeName.hasPointerMarks() || !actualTypeDef.isOwningModifierAllowed()))
 		{

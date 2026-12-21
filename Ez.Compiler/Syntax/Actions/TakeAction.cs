@@ -61,6 +61,14 @@ public class TakeAction : KeyAction
 			return;
 		}
 
+		// An element of a raw array is unchecked storage: the value moves out and the slot is left as it was.
+		// The code that owns the array is responsible for treating the slot as empty.
+		if (target is Bracket { indexCall: null, openToken.kind: Token.Kind.OpenBracket } and not Call)
+		{
+			this.isNullingField = false;
+			return;
+		}
+
 		var bindingName = target is DotOperator dot ? dot.nodeB as Name : target as Name;
 		if (bindingName?.define is VarDefine memberVar &&
 			(memberVar.isGlobal() || target is DotOperator && memberVar.isMember()))

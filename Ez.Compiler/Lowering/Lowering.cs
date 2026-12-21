@@ -1141,9 +1141,11 @@ internal sealed class Lowering
 	}
 
 	// Drops the owner held in `place`. `mayBeNil` tests a heap owner first.
-	private void lowerDrop(IrPlace place, TypeName typeName, TypeDefine actual, bool mayBeNil)
+	private void lowerDrop(IrPlace place, TypeName typeName, TypeDefine actual, bool mayBeNil, bool kill = false)
 	{
-		var symbol = this.names.calleeSymbol(actual.freeFuncDefine!, typeName, null);
+		var destructor = actual.freeFuncDefine!;
+		if (kill && actual.killFuncDefine != null) destructor = actual.killFuncDefine;
+		var symbol = this.names.calleeSymbol(destructor, typeName, null);
 		if (actual.isOwningInlineType())
 		{
 			this.statements.Add(IrStatement.drop(symbol, this.addressOf(place)));
@@ -1191,8 +1193,31 @@ internal sealed class Lowering
 		this.statements.Add(IrStatement.freeScope(body, exit));
 	}
 
+	// `free` of a value whose type is a generic parameter: the specialization decides whether there is an owner to drop.
+	private void lowerSpecializedFree(FreeAction freeAction)
+	{
+		var typeName = TakeAction.unwrapParentheses(freeAction.node) is DotOperator member ? this.memberTypeOf(member) : this.typeOf(freeAction.node);
+		if (typeName == null) throw unsupported("untyped free");
+		if (typeName.isWeak() || typeName.hasPointerMarks()) return;
+
+		var typeDefine = typeName.getTypeDefine();
+		var actual = typeDefine?.getTypeDefine() ?? typeDefine;
+		if (actual == null || !actual.isOwningModifierAllowed() || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) return;
+
+		// The operand is read for the test and the call, so it must not need statements.
+		if (containsCall(freeAction.node)) throw unsupported("free operand");
+		var value = this.lowerValue(freeAction.node);
+		if (value.kind != IrValueKind.Read) throw unsupported("free operand");
+		this.lowerDrop(value.place!, typeName, actual, typeName.isOptional(), freeAction.usesKill);
+	}
+
 	private void lowerFree(FreeAction freeAction)
 	{
+		if (freeAction.isSpecialized)
+		{
+			this.lowerSpecializedFree(freeAction);
+			return;
+		}
 		if (freeAction.call == null) throw unsupported("unresolved free");
 		var typeName = this.typeOf(freeAction.node);
 		if (typeName == null) throw unsupported("untyped free");
@@ -1996,6 +2021,21 @@ internal sealed class Lowering
 		return IrValue.read(IrPlace.ofGlobal(symbol, this.lowerType(this.typeOf(name))));
 	}
 
+	// The type of `owner.field` under the specialization being written.
+	private TypeName? memberTypeOf(DotOperator dot)
+	{
+		var fieldTypeName = this.typeOf(dot);
+		if (dot.nodeB is Name { define: VarDefine field } && field.isMember() && field.ownDefine is TypeDefine fieldOwner && fieldOwner.isGeneric())
+		{
+			// A field inherited from a generic base takes its type from the base as the receiver uses it.
+			var receiverName = this.typeOf(dot.nodeA);
+			var ownerName = this.baseContext(fieldOwner, receiverName);
+			if (ownerName != null && ownerName != receiverName && field.getTypeName() is TypeName declared)
+				fieldTypeName = this.bound(declared.substituteGenerics(ownerName));
+		}
+		return fieldTypeName;
+	}
+
 	private IrValue lowerDot(DotOperator dot)
 	{
 		if (dot.implicitInitializer != null) return this.lowerCall(dot.implicitInitializer, null, true)!;
@@ -2038,15 +2078,7 @@ internal sealed class Lowering
 			place = this.basePlace(place, depth);
 		}
 
-		var fieldTypeName = this.typeOf(dot);
-		if (fieldOwner.isGeneric())
-		{
-			// A field inherited from a generic base takes its type from the base as the receiver uses it.
-			var receiverName = this.typeOf(dot.nodeA);
-			var ownerName = this.baseContext(fieldOwner, receiverName);
-			if (ownerName != null && ownerName != receiverName && field.getTypeName() is TypeName declared)
-				fieldTypeName = this.bound(declared.substituteGenerics(ownerName));
-		}
+		var fieldTypeName = this.memberTypeOf(dot);
 		var fieldType = this.lowerType(fieldTypeName);
 		var externAttr = field.getAttribute<ExternAttribute>();
 		var symbol = externAttr != null ? externName(externAttr) : "_" + field.nameToken.toText();
