@@ -1,0 +1,69 @@
+# Replacing a `piece` field or a generic field drops the value it held.
+var dropped Int = 0
+
+object Obj
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + me.id }
+}
+
+piece Buf
+{
+	var me.id Int
+	var me.obj Obj
+	init(id Int) { me.id = id  me.obj = Obj(id * 10) }
+	fini() { dropped = dropped + me.id }
+	func me.grown() out Buf { return Buf(me.id + 1) }
+}
+
+object Holder
+{
+	var me.buf Buf
+	init()
+	{
+		me.buf = Buf(1)
+	}
+	func me.set(id Int) { me.buf = Buf(id) }
+	func me.grow() { me.buf = me.buf.grown() }
+}
+
+piece Outer
+{
+	var me.inner Buf
+	init() { me.inner = Buf(1)  me.inner = Buf(2) }
+}
+
+object Cell<Item>
+{
+	var me.item Item
+	init(in item Item) { me.item = take item }
+	func me.set(in item Item) { me.item = take item }
+}
+
+init()
+{
+	var h = Holder()
+	if dropped != 0 { C.Lib.exit(1) }
+	h.set(2)
+	if dropped != 11 { C.Lib.exit(2) }
+	h.grow()
+	if dropped != 33 { C.Lib.exit(3) }
+	if h.buf.id != 3 { C.Lib.exit(4) }
+	dropped = 0
+	var o = Outer()
+	if dropped != 11 { C.Lib.exit(5) }
+	o.inner = Buf(4)
+	if dropped != 33 { C.Lib.exit(6) }
+
+	dropped = 0
+	var c = Cell<Obj>(Obj(1))
+	c.set(Obj(2))
+	if dropped != 1 { C.Lib.exit(7) }
+	var p = Cell<Buf>(Buf(1))
+	p.set(Buf(2))
+	if dropped != 12 { C.Lib.exit(8) }
+	var i = Cell<Int>(1)
+	i.set(2)
+	if i.item != 2 { C.Lib.exit(9) }
+}

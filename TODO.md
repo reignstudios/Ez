@@ -45,7 +45,8 @@ Issues:
 	- [x] Non-optional owning heap fields (`var me.pipeline GraphicsPipe`) drop the old owner, without a test.
 	- [x] Every `init` tracks its own fields, so a second assignment to the same field drops the first.
 	- [ ] Elide the drop when the field was taken in an earlier statement: `var s = SplitTrio(me.root, x) ... me.root = merge(...)` and `var p = SplitPair(node.right, value); node.right = p.lower` in `CUB1.z` still test. Needs a per-path "field is nil" fact that calls and writes through other references invalidate.
-	- [ ] Inline owners (`piece`, `tuple`) held in a field still store without a drop.
+	- [x] A `piece` field, and a field of a generic type bound to an owner, drop the old value (`Pass/Lifetime/ReassignPieceField.z`).
+	- [ ] A `tuple` held in a field still stores without a drop.
 	- [ ] A method called from an `init` before the field's first assignment sees raw storage: an optional field is tested, a non-optional one is dropped outright. Assign the field first (`RenderPipe.init` assigns `me.depth = nil`); the compiler does not check this.
 - [ ] An `object` cannot own a `memory` field with a flexible array: the generated `_copy` is rejected with "Cannot copy a flexible array instance without its tail size" even when nothing copies the object. Either skip generating `_copy` for such types or reject only an actual `copy`. Worked around in Rain by keeping `Block<T>` values as locals.
 

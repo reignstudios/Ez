@@ -20,7 +20,7 @@ A binding keyword says what a name does with the value it refers to: `def` is a 
 	- Allowed for locals, globals, and type fields (`var me.field`). This includes `piece`, which is no longer limited to fields. A `tuple` remains local-only.
 	- Local owning `var` bindings cannot transfer ownership and **always** invoke destruction at every scope exit (end of block, `return`, `break`).
 	- Assigning to an owning `var` local destroys the owner it held. The new value is fully evaluated first, so it may read the old owner, and a failing value (`!?`) leaves the old owner in place. A local that is assigned on only some paths to the assignment is tested at run time.
-	- Assigning to an owning heap field, or to an optional (`?`) owning global, also destroys the owner it held, after the new value is fully evaluated. The first assignment to a field inside an `init` replaces nothing.
+	- Assigning to an owning field (an `object`, `entity` or `piece` field, or a field of a generic type bound to one of those), or to an optional (`?`) owning global, also destroys the owner it held, after the new value is fully evaluated. A `tuple` field does not do this yet. The first assignment to a field inside an `init` replaces nothing.
 	- The assigned value must be a fresh owner: a constructor or `out` result, `copy other`, or `take other`. A plain `owning = other` is not a special case. It is accepted only where the `take` can be implied, which requires `other` to be an `out` local or `in` parameter that is not read again before it is reassigned. Naming another `var` local or a borrowed parameter is an error, since it would leave two owners.
 
 ## `ref`

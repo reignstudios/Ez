@@ -1393,7 +1393,10 @@ public class TakeAction : KeyAction
 		if (!type.hasQuestionMark() && target.isGlobal()) return;
 		if (type.getTypeDefine() is not TypeDefine typeDef) return;
 		var actualType = typeDef.getTypeDefine() ?? typeDef;
-		if (actualType is GenericDefine || !actualType.isOwningHeapType() || actualType.hasAttribute<ExternAttribute>()) return;
+		// A field of a generic type holds an owner in some specializations; the lowering decides for each.
+		var genericType = actualType as GenericDefine;
+		if (genericType != null && genericType.valueType != null) return;
+		if (genericType == null && (!actualType.isOwningModifierAllowed() || actualType.hasAttribute<ExternAttribute>())) return;
 
 		// `a.b = f(a.b)`: the take left the target nil, so there is nothing to drop.
 		if (takesTarget(assignment.nodeB, lhs))
@@ -1405,7 +1408,8 @@ public class TakeAction : KeyAction
 		if (!target.isGlobal() && !holdsInitializedStorage((DotOperator)lhs, target, state)) return;
 
 		assignment.previousDrop = PreviousDrop.Always;
-		if (currentFlow != null) currentFlow.mayDestroy = true;
+		if (currentFlow != null && !actualType.isOwningInlineType() && (genericType == null || genericType.mayDropSpecializedOwner()))
+			currentFlow.mayDestroy = true;
 
 		if (actualType.freeFuncDefine is FuncDefine destructor)
 		{
