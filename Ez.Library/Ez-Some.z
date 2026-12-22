@@ -13,13 +13,6 @@ piece Some<Item>
 		me.count = 0
 	}
 	
-	# A set of `count` zeroed items.
-	init(count Count)
-	{
-		me.items = RAM.callocFlex(C.sizeof(Item) * count)
-		me.count = count
-	}
-	
 	fini()
 	{
 		me.clear()

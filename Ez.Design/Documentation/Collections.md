@@ -62,6 +62,7 @@ The difference between the three is what `removeAt` does and how memory is held:
 - A `List` moves the later items down by one, so the order stays the same.
 - A `Some` and a `Many` move the last item into the gap. That is faster, and the order changes.
 - A `Some` never holds spare memory. A `List` and a `Many` keep room to grow, and `reserve(capacity)` asks for it up front.
+- All three start empty. `List<Int>(100)` and `Many<Int>(100)` start empty too, with room for 100 items already allocated. No constructor creates items for you.
 
 When you need one behavior regardless of the type, say so: `removeInOrder(i)` and `removeBySwap(i)` exist on all three.
 
@@ -98,6 +99,8 @@ enemies[0] = Enemy(75)
 ## Array and Cache
 
 An `Array` has a set number of items. They all exist from the start, zeroed.
+
+`Array` is unsafe for now. An item starts as zeroed memory and is never constructed, so use it only with numeric items and optional (`T?`) items. The compiler does not check this yet.
 
 ```ez
 var grid = Array<Int, 64>()

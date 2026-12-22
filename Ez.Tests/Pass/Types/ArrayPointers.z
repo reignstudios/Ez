@@ -30,10 +30,9 @@ init()
 {
 	out raw = Memory(C.sizeof(Item))
 	free raw
-	out list = List<Int>(2, 4)
-	if list.count != 2 { C.Lib.exit(23) }
+	out list = List<Int>(4)
+	if list.count != 0 { C.Lib.exit(23) }
 	if list.capacity != 4 { C.Lib.exit(23) }
-	if list.items[1] != 0 { C.Lib.exit(23) }
 	free list
 	out fixed = FixedBuffer(17)
 	if fixed.value != 17 { C.Lib.exit(21) }

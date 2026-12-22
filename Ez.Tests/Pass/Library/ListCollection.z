@@ -72,10 +72,15 @@ init()
 		if parts[2].obj.id != 30 { C.Lib.exit(19) }
 		parts.clear()
 		if dropped != 110 { C.Lib.exit(20) }
-		var zeroed = List<Obj?>(3)
-		zeroed[1] = Obj(1000)
-		var raw = List<Obj>(2)
-		raw[0] = Obj(10000)
+		var optional = List<Obj?>(3)
+		if optional.count != 0 { C.Lib.exit(22) }
+		if optional.capacity != 3 { C.Lib.exit(23) }
+		optional.add(Obj(1000))
+		var reserved = List<Obj>(2)
+		reserved.add(Obj(10000))
+		if reserved.capacity != 2 { C.Lib.exit(24) }
+		reserved[0] = Obj(100000)
+		if dropped != 10110 { C.Lib.exit(25) }
 	}
-	if dropped != 11110 { C.Lib.exit(21) }
+	if dropped != 111110 { C.Lib.exit(21) }
 }

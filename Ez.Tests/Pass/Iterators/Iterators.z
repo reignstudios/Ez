@@ -70,9 +70,9 @@ init()
 		i = i + x
 	}
 	if i != 17 { C.Lib.exit(3) }
-	var list = List<Int>(2)
-	list[0] = 4
-	list[1] = 5
+	var list = List<Int>()
+	list.add(4)
+	list.add(5)
 	for item = list.each() { i = i + item }
 	if i != 26 { C.Lib.exit(4) }
 	if first() != 1 { C.Lib.exit(5) }

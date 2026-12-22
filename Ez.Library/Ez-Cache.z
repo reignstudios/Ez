@@ -7,7 +7,7 @@ piece Cache<Item, def capacity Count>
 	
 	init()
 	{
-		me.items = RAM.callocFlex(C.sizeof(Item) * capacity)
+		me.items = RAM.allocFlex(C.sizeof(Item) * capacity)
 		me.count = 0
 	}
 	
