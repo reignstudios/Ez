@@ -12,7 +12,7 @@ What was checked: statements about the compiler and library were checked against
 
 	```Ez
 	piece Text {
-		var me.characters C.Char[]
+		var me.string C.Char[]
 		var me.count Count
 	}
 	```
@@ -21,7 +21,7 @@ What was checked: statements about the compiler and library were checked against
 3. **The characters of a `Text` are immutable.** Concatenation produces a new value. Mutating a text is banned in safe code. Immutability is what makes sharing a buffer through a count sound, and it matches how text is mostly used. The compiler cannot enforce this yet (roadblock 2), but everything is designed for it.
 4. **`TextBuilder` is the mutable tool** for the cases that need one. It owns its buffer alone and is not counted.
 5. **Each character buffer has a small header at a negative offset** holding a reference count. `Text` manages it itself, in library code. There is no general-purpose counting and no `@shared` attribute.
-6. **`characters` points directly at a NUL-terminated string** and is never `nil`, so it is passed to C as it is.
+6. **The `string` field points directly at a NUL-terminated C string** and is never `nil`, so it is passed to C as it is. (It was called `characters` in earlier drafts; `string` matches the C term.)
 7. **A negative count marks a read-only literal.** Literals are emitted with the header in place.
 8. **Conversion to text is a constructor**, declared with `impl Text as Foo { init(f Foo) { ... } }` and called implicitly. The cast syntax (`::`) is not used, because a cast never produces an owner and a conversion to text does.
 9. **`=` assigns the binding** (option O5 of `PLAN_ASSIGNMENTS.md`): a `var` or `out` holds a value, a `ref` holds an address in every type category, so `=` on a `ref` re-aims it and never stores through.
@@ -36,8 +36,8 @@ What was checked: statements about the compiler and library were checked against
 
 ```
 buffer:  [ capacity 4 ][ refs 4 ][ characters ... ][ NUL ]
-                                 ^ Text.characters
-record:  { characters C.Char[], count Count }          16 bytes
+                                 ^ Text.string
+record:  { string C.Char[], count Count }          16 bytes
 ```
 
 - `refs` is a signed 32-bit value:
@@ -45,7 +45,7 @@ record:  { characters C.Char[], count Count }          16 bytes
 	- **0**: this record is the only holder.
 	- **n > 0**: n other records share the buffer.
 - With this encoding the literal test is a sign test and the sole-holder test is a compare with zero.
-- `capacity` is the number of characters the buffer can hold, not counting the NUL. It is 0 for a literal. With immutable text it has one use, the append shortcut of 2.2. If that shortcut is not wanted the word can be dropped or left as padding (question F4).
+- `capacity` is the number of characters the buffer can hold, not counting the NUL. It is 0 for a literal. With immutable text it has one use, the append shortcut of 2.2.
 - Field order stays as written. Both orders are 16 bytes with no padding, and neither is faster.
 - `count` is in the record, so length, emptiness and "lengths differ" never touch the buffer.
 
@@ -61,7 +61,7 @@ An increment that overflows 31 bits lands in the negative range and so turns the
 
 **`s += x` means `s = s + x`.** The new value is built, the old buffer is released at once, and the record is updated. A loop of n appends therefore holds at most two buffers at any time. It still copies O(n²) characters in total.
 
-**The append shortcut (recommended, question F4).** When `s` is the sole holder (`refs == 0`) and the buffer has room, `s += x` may write `x` after the existing characters and update `count`, growing with `reallocFlex` when needed. No other record can reach that buffer, and any `ref` to `s` sees the new value either way, so no safe code can tell the difference. It makes append loops amortized O(n) with no builder. It lives in `@unsafe` library code behind the `+=` lowering, and it is the only place a `Text` buffer is ever written after construction.
+**The append shortcut (accepted, to be benchmarked later).** When `s` is the sole holder (`refs == 0`) and the buffer has room, `s += x` may write `x` after the existing characters and update `count`, growing with `reallocFlex` when needed. No other record can reach that buffer, and any `ref` to `s` sees the new value either way, so no safe code can tell the difference. It makes append loops amortized O(n) with no builder. It lives in `@unsafe` library code behind the `+=` lowering, and it is the only place a `Text` buffer is ever written after construction.
 
 ### 2.3 Literals
 
@@ -69,23 +69,23 @@ An expression macro cannot build a literal: a C compound literal inside a functi
 
 ```c
 struct EzTextHeader { uint32_t capacity; int32_t refs; };
-struct EzText { char* characters; size_t count; };
+struct EzText { char* string; size_t count; };
 
-#define EZTEXT(name, string) \
-	static const struct { struct EzTextHeader header; char characters[sizeof(string)]; } \
-		name##_data = { { 0, -1 }, string }; \
-	static const struct EzText name = { (char*)name##_data.characters, sizeof(string) - 1 }
+#define EZTEXT(name, literal) \
+	static const struct { struct EzTextHeader header; char string[sizeof(literal)]; } \
+		name##_data = { { 0, -1 }, literal }; \
+	static const struct EzText name = { (char*)name##_data.string, sizeof(literal) - 1 }
 ```
 
 - Lowering collects the distinct literals of a module and emits one `EZTEXT(ez_text_N, "...")` each at file scope, before the function bodies. A literal expression then refers to `ez_text_N`. The same literal used twice in a module is defined once.
 - **TODO, later:** the same literal in two modules is still defined twice. Making it one definition across the program may need a shared literals translation unit. Not needed for correctness.
 - `name##_data` has no pointers, so it is pure read-only data. `name` is the record a `ref` can point at. It carries one load-time relocation.
-- `sizeof(string) - 1` gives the right `count` with escapes and embedded NULs.
+- `sizeof(literal) - 1` gives the right `count` with escapes and embedded NULs.
 - A literal whose target is a `C.Char*` or `C.Char[]` stays a bare C string literal, as today.
 
 ### 2.4 Empty text
 
-`Text()` allocates nothing: it points at one static empty literal, so `characters` is never `nil` and every `Text` is a valid C string.
+`Text()` allocates nothing: it points at one static empty literal, so `string` is never `nil` and every `Text` is a valid C string.
 
 The one way to get a zero-filled record is `Array<Text, n>`, whose storage is zeroed. That is why `Array` is unsafe for now (decision 12): it is meant for numeric and nullable items until the compiler can restrict it.
 
@@ -112,14 +112,14 @@ The last two rows are what section 6 would relax.
 
 ### 2.6 Immutability
 
-- Nothing outside `Text`'s own constructors, `copy` and `fini` writes `characters`, `count` or the buffer. `Text` has no mutating functions.
+- Nothing outside `Text`'s own constructors, `copy` and `fini` writes `string`, `count` or the buffer. `Text` has no mutating functions.
 - A `var` text can still be reassigned (`s = other`, `s += x`). That replaces the value in the record. It does not change a buffer anyone else holds.
 - Because nothing can write through a borrow, a literal's static record can be lent to any function with no further rule.
-- Enforcement needs a compiler feature that does not exist yet (roadblock 2). Until it does, the rule holds by convention: the library exposes no mutators, and user code that assigns `text.characters` or `text.count` directly is wrong.
+- Enforcement needs a compiler feature that does not exist yet (roadblock 2). Until it does, the rule holds by convention: the library exposes no mutators, and user code that assigns `text.string` or `text.count`, or writes a character through `text.string`, is wrong.
 
 ### 2.7 `TextBuilder`
 
-A separate mutable `piece` (`characters`, `count`, `capacity`) with `append`, `reserve` and `clear`. It is a sole owner, has no count, and its `copy` duplicates the characters. If it allocates its buffer with the `Text` header in front, `Text(builder)` can take the buffer over without copying and leave the builder empty. With the append shortcut most code will not need it. It remains the tool for editing in the middle, for reuse of one buffer across many texts, and for formatting.
+A separate mutable `piece` (`string`, `count`, `capacity`) with `append`, `reserve` and `clear`. It is a sole owner, has no count, and its `copy` duplicates the characters. If it allocates its buffer with the `Text` header in front, `Text(builder)` can take the buffer over without copying and leave the builder empty. With the append shortcut most code will not need it. It remains the tool for editing in the middle, for reuse of one buffer across many texts, and for formatting.
 
 ### 2.8 Conversion to text
 
@@ -136,7 +136,7 @@ func usage(f Foo) {
 }
 ```
 
-- `impl Text as Foo` adds a constructor to `Text` from outside `Text`'s module. Today a cross-module `impl` cannot add an `init`. The exception is for `Text`, or for any type marked with a tentative `@autocast` attribute.
+- `impl Text as Foo` adds a constructor to `Text` from outside `Text`'s module. Today a cross-module `impl` cannot add an `init`. The exception is for `Text`, or for any type marked with a tentative `@autoInit` attribute (construction, not a cast).
 - The constructor is visible under the `impl` visibility rule of `PLAN_MODULES.md` (decision 5 there): in the module that wrote it and its children, in modules that say `using` it, and through a named path.
 - **Implicit call:** where a `Text` owner is expected and the value's type has a visible conversion, the compiler calls it. That covers a `var` or field of type `Text`, an `in` argument, an `out` return, and an operand of a concatenation whose left end is already a `Text`.
 - It is not implicit for a borrowing parameter (`greet(foo)`): the result is a fresh owner with nowhere to live. That case belongs to section 6.
@@ -145,9 +145,9 @@ func usage(f Foo) {
 
 ### 2.9 C interop
 
-- `Text` to `const C.Char*` and `const C.Char[]`: implicit, and it is the `characters` field passed as it is. Nothing is checked on the C side, as with any pointer handed to C.
+- `Text` to `const C.Char*` and `const C.Char[]`: implicit, and it is the `string` field passed as it is. Nothing is checked on the C side, as with any pointer handed to C.
 - `C.Char*` to `Text`: explicit only, `Text(cstring)`, which copies. The two-way conversion of today (`TypeName.isTextual`, `isTextPointer`) must go, since a C string has no header.
-- **C variadics.** A variadic slot has no declared type to convert to, so the rule has to be stated on its own: a `Text` argument in a variadic position passes its `characters`. Without it, existing calls such as `IO.write("%s", name)` would pass a pointer to the record and print garbage silently.
+- **C variadics.** A variadic slot has no declared type to convert to, so the conversion above does not reach it. A general attribute covers it: `@toParam` marks the member the compiler passes when a value of the type appears in a `...` position. `Text` declares `var me.string C.Char[] @toParam`, so `IO.write("%s", name)` passes `name.string`. The attribute is valid on a field or on a function without parameters, and a type has at most one. Without it, a `Text` in a variadic position would pass a pointer to the record and print garbage silently.
 
 ## 3. Assignment rules
 
@@ -195,7 +195,7 @@ Roadblocks need work before `Text` can exist as designed. Gotchas need a rule, a
 3. **Cross-module `init` and implicit construction** for `impl Text as Foo` (2.8). Three pieces: an `impl` in another module may add an `init` to `Text`; the `impl` visibility rule of `PLAN_MODULES.md` phase 4, which is not implemented yet; and the implicit call during assignment, argument and operand checking.
 4. **Fresh operands inside a concatenation.** `a + foo + b` converts `foo` to a fresh `Text`, which must live until its characters are copied. The compiler holds it in a temporary inside the lowering of that one concatenation and releases it right after. User code can never borrow it. This is a narrow hidden owner, and it is needed in the simple system, not only in section 6. The alternative is to require every operand to be a `Text` already, which makes `"x = " + n` impossible.
 5. **`x[]` in expressions.** The lexer already produces `[]` as one token; the expression parser rejects it today (verified, "Unexpected token - ArrayPtr"). Reuse the token as an empty index after an expression.
-6. **C variadics** (2.9). Required before any existing `IO.write` call with a `Text` argument is migrated.
+6. **`@toParam` for C variadics** (2.9). Required before any existing `IO.write` call with a `Text` argument is migrated.
 
 ### Gotchas
 
@@ -241,7 +241,7 @@ Independent of `Text`, and first because `Text` code should be written under the
 
 ### Phase 3: the `Text` piece
 
-- `Ez-Text.z`: the record; the header accessors; `init()`, `init(cstring)`; `fini`; `copy`; the concatenation primitive; comparison; the append shortcut if F4 is accepted.
+- `Ez-Text.z`: the record; the header accessors; `init()`, `init(cstring)`; `fini`; `copy`; the concatenation primitive; comparison; the append shortcut.
 - Still named apart from the current `@extern` `Text` until phase 4 switches over, so the suite stays green.
 - Tests: sharing through `copy`, release at zero, a literal never counted or freed, allocation and free counts, self-append.
 
@@ -249,7 +249,7 @@ Independent of `Text`, and first because `Text` code should be written under the
 
 - `EZTEXT` in `Ez.h`; per-module literal collection with one definition per distinct literal (`Literals.cs`, `Lowering.lowerLiteral`, `IrPrinter_C`); bare C literals for `Char` pointer targets; literal globals (gotcha 13). Add the cross-module duplicate note to `TODO.md`.
 - A literal binds to an owner and to a borrow.
-- Conversions become one-way; `Text` in a variadic position; `match` and `==` compare `count` then `memcmp`.
+- Conversions become one-way; `@toParam`; `match` and `==` compare `count` then `memcmp`.
 - Replace the `@extern("char")` declaration, remove the `@extern` exemptions that existed only for `Text`, and migrate the roughly 20 sites.
 
 ### Phase 5: concatenation
@@ -300,11 +300,10 @@ None of these blocks phases 0 to 2. Each has a recommendation that the plan assu
 - **F1.** The syntax of a user-written copy on a `piece` or `tuple`: a `copy() { ... }` member beside `init` and `fini`, running on the new record with the source available? *Recommend that shape.*
 - **F2.** Literal records for borrows: static, as in 2.3, or built on the stack at the use (no relocation, two stores per use)? *Recommend static.*
 - **F3.** Header size: 8 bytes with 32-bit `capacity` and `refs` (4 GiB limit), or 16 bytes with pointer-sized fields? *Recommend 8.* For short texts it saves an allocator size class.
-- **F4.** The append shortcut for `s += x` on a sole holder (2.2)? *Recommend yes.* It is invisible to safe code and removes the O(n²) copying, so most code never needs `TextBuilder`. Without it the `capacity` word in the header has no use.
 - **F5.** `impl Text as Foo` reads against the direction of `impl Type as Trait` and `@as(Target)` (2.8). Keep it, or spell the source differently (for example `impl Text from Foo`)? *No strong recommendation; it is a naming point.*
 - **F6.** How immutability will be enforced (roadblock 2): a type flag, or field-level read-only access outside the type? Needed before phase 4 finishes.
 
-Answered on 2026-12-22 and folded in: `x[]` applies to `ref` as well as `T*`; `piece` and `tuple` get `copy`; `Text` is immutable with a separate `TextBuilder`; conversion uses `impl Text as`; the collections lose their `count` constructors.
+Answered on 2026-12-22 and folded in: the append shortcut is accepted; variadics use `@toParam`; the field is named `string`; `x[]` applies to `ref` as well as `T*`; `piece` and `tuple` get `copy`; `Text` is immutable with a separate `TextBuilder`; conversion uses `impl Text as`; the collections lose their `count` constructors.
 
 ## 8. The earlier plan files
 
