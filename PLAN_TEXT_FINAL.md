@@ -2,7 +2,7 @@
 
 Status: **the plan to follow**. Nothing here is implemented yet. It replaces the four proposal files, which stay in the repository as reference only (section 8).
 
-Section 1 is what is decided. Sections 2 and 3 specify `Text` and the assignment rules. Section 4 lists the roadblocks and gotchas found while checking this design. Section 5 is the phased implementation. Section 6 holds the two convenience rules that are deliberately postponed behind a re-evaluation. Section 7 lists the questions still open.
+Section 1 is what is decided. Sections 2 and 3 specify `Text` and the assignment rules. Section 4 lists the roadblocks and gotchas found while checking this design. Section 5 is the phased implementation. Section 6 holds the one convenience rule that is deliberately postponed behind a re-evaluation. Section 7 lists the questions still open.
 
 What was checked: statements about the compiler and library were checked against the repository at commit `f2868cb`, three of them with scratch programs (marked "verified"). The `EZTEXT` macro of 2.3 was compiled and run with GCC (`-std=c11 -pedantic`, no warnings); it was not tried with MSVC. Nothing is measured.
 
@@ -12,8 +12,8 @@ What was checked: statements about the compiler and library were checked against
 
 	```Ez
 	piece Text {
-		var me.string C.Char[]
-		var me.count Count
+		var me.string const C.Char[] @toParam @hidden
+		var me.count Count @hidden
 	}
 	```
 
@@ -23,12 +23,14 @@ What was checked: statements about the compiler and library were checked against
 5. **Each character buffer has a small header at a negative offset** holding a reference count. `Text` manages it itself, in library code. There is no general-purpose counting and no `@shared` attribute.
 6. **The `string` field points directly at a NUL-terminated C string** and is never `nil`, so it is passed to C as it is. (It was called `characters` in earlier drafts; `string` matches the C term.)
 7. **A negative count marks a read-only literal.** Literals are emitted with the header in place.
-8. **Conversion to text is a constructor**, declared with `impl Text as Foo { init(f Foo) { ... } }` and called implicitly. The cast syntax (`::`) is not used, because a cast never produces an owner and a conversion to text does.
+8. **Conversion to text is a constructor** marked `@autoInit`, written as an extension: `impl Text { init(f Foo) @autoInit { ... } }`. It is called implicitly. The cast syntax (`::`) is not used, because a cast never produces an owner and a conversion to text does.
 9. **`=` assigns the binding** (option O5 of `PLAN_ASSIGNMENTS.md`): a `var` or `out` holds a value, a `ref` holds an address in every type category, so `=` on a `ref` re-aims it and never stores through.
 10. **`x[]` is the "value of" syntax** on both `T*` and `ref`: `x[] = v` stores through, `x[]` reads through. It reuses the `[]` token the lexer already produces.
 11. **`piece` and `tuple` can declare `copy`.**
 12. **The collections lose their `count` constructors** (done with this plan, see phase 0). `Array` stays zero-filled and is documented as unsafe.
-13. **Postponed, to be re-evaluated after using the simple system**: hidden temporary owners (`ref x = "B" + c`) and automatic copies (`me.name = name`). See section 6.
+13. **A fresh `Text` may be lent**: `greet("B" + c)` and `ref x = "B" + c` are planned (2.10). They use the temporary machinery concatenation needs anyway.
+14. **Field access is hardened first**, as its own plan: [PLAN_ACCESS.md](PLAN_ACCESS.md). `string` is a `const C.Char[]`, so nothing outside `Text` can assign the field or write a character through it.
+15. **Postponed, to be re-evaluated after using the explicit form**: automatic copies (`me.name = name`). See section 6.
 
 ## 2. The `Text` type
 
@@ -37,7 +39,7 @@ What was checked: statements about the compiler and library were checked against
 ```
 buffer:  [ capacity 4 ][ refs 4 ][ characters ... ][ NUL ]
                                  ^ Text.string
-record:  { string C.Char[], count Count }          16 bytes
+record:  { string const C.Char[], count Count }          16 bytes
 ```
 
 - `refs` is a signed 32-bit value:
@@ -91,7 +93,7 @@ The one way to get a zero-filled record is `Array<Text, n>`, whose storage is ze
 
 There is no `Text?` owner: an optional piece cannot be an owning field (verified, "Optional inline types require a `ref` local or parameter"). Empty stands in for "none".
 
-### 2.5 Ownership rules in the simple system
+### 2.5 Ownership rules
 
 `Text` follows the ordinary piece rules, with no exceptions:
 
@@ -104,18 +106,18 @@ There is no `Text?` owner: an optional piece cannot be an owning field (verified
 | `init(in name Text) { me.name = name }` | move | 16-byte copy |
 | `var s = a + b + c` | one allocation, three copies | |
 | `s += x` | `s = s + x`; the old buffer is released at once | a new buffer, or in place with the shortcut |
-| `var t Text = foo` | conversion through `impl Text as Foo` | the conversion's cost |
+| `var t Text = foo` | conversion through an `@autoInit` constructor | the conversion's cost |
 | `me.name = name` (from a borrow) | **error**: write `copy name` or take it `in` | |
-| `greet(a + b)`, `ref x = a + b` | **error**: a fresh owner needs an owner. Assign to a `var` first. | |
+| `greet(a + b)`, `ref x = a + b` | a temporary owns the fresh text (2.10) | as building it into a `var` |
 
-The last two rows are what section 6 would relax.
+The `me.name = name` row is what section 6 would relax.
 
 ### 2.6 Immutability
 
 - Nothing outside `Text`'s own constructors, `copy` and `fini` writes `string`, `count` or the buffer. `Text` has no mutating functions.
 - A `var` text can still be reassigned (`s = other`, `s += x`). That replaces the value in the record. It does not change a buffer anyone else holds.
 - Because nothing can write through a borrow, a literal's static record can be lent to any function with no further rule.
-- Enforcement needs a compiler feature that does not exist yet (roadblock 2). Until it does, the rule holds by convention: the library exposes no mutators, and user code that assigns `text.string` or `text.count`, or writes a character through `text.string`, is wrong.
+- Enforcement comes from [PLAN_ACCESS.md](PLAN_ACCESS.md), which runs before the `Text` phases: fields are read-only outside the module that declares them, and `string` is declared `const C.Char[]`, so `name.string[0] = 'X'` is rejected as well. `Text`'s own `init`, `copy` and `fini`, and the append shortcut, write through an explicit cast in `@unsafe` code.
 
 ### 2.7 `TextBuilder`
 
@@ -125,29 +127,49 @@ A separate mutable `piece` (`string`, `count`, `capacity`) with `append`, `reser
 
 ```Ez
 struct Foo { ... }
-impl Text as Foo {
-	init(f Foo) { ... }       # Construct a `Text` from a `Foo`.
+impl Text {
+	init(f Foo) @autoInit { ... }   # Construct a `Text` from a `Foo`.
 }
 
 func usage(f Foo) {
 	var x Text = Text(f)      # explicit
 	var y Text = f            # implicit
 	var z Text = Foo()        # implicit
+	var s = "ABC" + f         # implicit, the same call as "ABC" + Text(f)
 }
 ```
 
-- `impl Text as Foo` adds a constructor to `Text` from outside `Text`'s module. Today a cross-module `impl` cannot add an `init`. The exception is for `Text`, or for any type marked with a tentative `@autoInit` attribute (construction, not a cast).
-- The constructor is visible under the `impl` visibility rule of `PLAN_MODULES.md` (decision 5 there): in the module that wrote it and its children, in modules that say `using` it, and through a named path.
-- **Implicit call:** where a `Text` owner is expected and the value's type has a visible conversion, the compiler calls it. That covers a `var` or field of type `Text`, an `in` argument, an `out` return, and an operand of a concatenation whose left end is already a `Text`.
-- It is not implicit for a borrowing parameter (`greet(foo)`): the result is a fresh owner with nowhere to live. That case belongs to section 6.
+- The extension form `impl Text { ... }` already exists. Two things are new. A cross-module `impl` may add an `init` when that `init` is marked `@autoInit`. And an `@autoInit` constructor is called implicitly.
+- **Only a marked constructor converts.** `Text(capacity)` and `Text(cstring)` are ordinary constructors and never run implicitly, so `var t Text = 5` is an error unless a conversion from that number type is visible.
+- An `@autoInit` constructor takes exactly one parameter. Conversions do not chain: at most one is applied to a value.
+- The constructor is visible under the `impl` visibility rule of `PLAN_MODULES.md` (decision 5 there): in the module that wrote it and its children, in modules that say `using` it, and through a named path. When no conversion is visible the error should say so and name the type.
+- **Implicit call:** wherever a `Text` is expected and the value's type has a visible conversion: a `var` or field of type `Text`, an argument, a return, and an operand of a concatenation whose left end is already a `Text`.
 - `Int`, `Num`, `Bool` and `Char` get their conversions from the library. Inside a concatenation the compiler may format them straight into the result, without an intermediate `Text`.
-- A reading note: in `impl Type as SomeTrait` the name after `as` is what the type is seen as, and in `@as(Target)` it is the conversion's target. Here it is the source. The plan keeps the syntax as given; question F5 records the mismatch.
+- This spelling does not touch `impl Type as SomeTrait`, so it does not depend on traits and a conversion from a trait-typed value stays possible.
+- `@autoInit` is usable by other types later. Nothing in the rule is specific to `Text`.
 
 ### 2.9 C interop
 
 - `Text` to `const C.Char*` and `const C.Char[]`: implicit, and it is the `string` field passed as it is. Nothing is checked on the C side, as with any pointer handed to C.
 - `C.Char*` to `Text`: explicit only, `Text(cstring)`, which copies. The two-way conversion of today (`TypeName.isTextual`, `isTextPointer`) must go, since a C string has no header.
 - **C variadics.** A variadic slot has no declared type to convert to, so the conversion above does not reach it. A general attribute covers it: `@toParam` marks the member the compiler passes when a value of the type appears in a `...` position. `Text` declares `var me.string C.Char[] @toParam`, so `IO.write("%s", name)` passes `name.string`. The attribute is valid on a field or on a function without parameters, and a type has at most one. Without it, a `Text` in a variadic position would pass a pointer to the record and print garbage silently.
+
+### 2.10 Fresh text as an operand, an argument or a `ref`
+
+A fresh `Text` (a constructor result, a conversion, a concatenation) is an owner and needs a destination that owns it. Three destinations are added, all built on one mechanism: a compiler-made owner that is dropped at a known point.
+
+- **An operand of a concatenation.** The concatenation takes a fresh operand as an `in` argument: it owns it and drops it once the characters are copied. Operands that are already texts are borrowed.
+
+	```Ez
+	var s = "x = " + n + name
+	# lowers to: tmp = Text(n); s = concat("x = ", tmp, name); drop tmp
+	```
+
+	This is [Bindings.md](Ez.Design/Specification/Bindings.md)'s existing rule (a fresh owner may go to an `in` argument) applied to a compiler-known operation. It is not a new kind of owner. The result of the concatenation is itself a fresh owner, like an `out` return.
+- **An argument to a borrowing parameter.** `greet("B" + c)` and `greet(foo)` (through a conversion): the temporary lives to the end of the statement. Refused when the call returns a borrow, which could point into the temporary.
+- **A `ref` declaration.** `ref x = "B" + c` declares a hidden `var` in the same scope and binds `x` to it. It is dropped at scope exit like any `var`. Re-aiming `x` later does not drop it early.
+
+The last two are the exception to "the compiler never creates hidden temporaries to hold an owner". The exception is granted to `Text` now and is meant to become a type attribute (tentative `@autovar`), so it is not a `Text` rule.
 
 ## 3. Assignment rules
 
@@ -191,9 +213,9 @@ Roadblocks need work before `Text` can exist as designed. Gotchas need a rule, a
 ### Roadblocks
 
 1. **`piece` and `tuple` cannot declare their own `copy`.** Since `689a3f6`, `copy` of a type that owns raw memory is a compile error, and so is `copy` of any type that owns one in a field. So without a user-written copy, `copy text` is rejected and every `object` with a `Text` field becomes uncopyable. The generated `_copy` of an owner must call the field's user copy. Decided: add it to both (phase 2).
-2. **Immutability cannot be enforced yet.** A field of a `piece` is writable from anywhere, and nothing marks a type as read-only outside its own constructors. The feature needed is small in concept: a type flag under which fields are writable through `me` only inside the type's own `init`, `copy` and `fini`, and `@unsafe` code. Until it exists the rule holds by convention (2.6). It should land before user code depends on `Text`, because a write to a shared or literal buffer corrupts other holders or faults.
-3. **Cross-module `init` and implicit construction** for `impl Text as Foo` (2.8). Three pieces: an `impl` in another module may add an `init` to `Text`; the `impl` visibility rule of `PLAN_MODULES.md` phase 4, which is not implemented yet; and the implicit call during assignment, argument and operand checking.
-4. **Fresh operands inside a concatenation.** `a + foo + b` converts `foo` to a fresh `Text`, which must live until its characters are copied. The compiler holds it in a temporary inside the lowering of that one concatenation and releases it right after. User code can never borrow it. This is a narrow hidden owner, and it is needed in the simple system, not only in section 6. The alternative is to require every operand to be a `Text` already, which makes `"x = " + n` impossible.
+2. **Immutability cannot be enforced yet.** A field of a `piece` is writable from anywhere, and `const` is not checked in conversions. [PLAN_ACCESS.md](PLAN_ACCESS.md) fixes both and runs before the `Text` phases.
+3. **Cross-module `init` and implicit construction** for `@autoInit` (2.8). Three pieces: an `impl` in another module may add an `@autoInit` constructor; the `impl` visibility rule of `PLAN_MODULES.md` phase 4, which is not implemented yet; and the implicit call during assignment, argument and operand checking.
+4. **Compiler-made owners for fresh text** (2.10). Concatenation operands need them from the start, since `"x = " + n` must work. The same mechanism then serves fresh arguments and `ref x = a + b`, which is why those are planned and no longer postponed.
 5. **`x[]` in expressions.** The lexer already produces `[]` as one token; the expression parser rejects it today (verified, "Unexpected token - ArrayPtr"). Reuse the token as an empty index after an expression.
 6. **`@toParam` for C variadics** (2.9). Required before any existing `IO.write` call with a `Text` argument is migrated.
 
@@ -204,7 +226,7 @@ Roadblocks need work before `Text` can exist as designed. Gotchas need a rule, a
 9. **A borrow follows the variable, not the value.** A `ref` to `bob.name` sees the new name after `bob.name` is assigned. The characters it saw before are gone, not changed. It is memory-safe, and it is ordinary aliasing, but it is not a snapshot. To keep a value, `copy` it (one increment).
 10. **`s += s` with the append shortcut.** Growing in place can move the buffer the right-hand side points into. Read the source after the growth decision. Needs its own test.
 11. **Chained `+`.** A fresh owner cannot be a receiver, so `a + b + c` needs the compiler to treat a `+` chain on `Text` as one n-ary operation: measure all operands, allocate once, copy each. It is allowed where the result goes to an owner. Allocation failure there is `fatal`, since operators must be total.
-12. **Every `me.name = name` becomes an error** in the simple system (about 20 sites in `Ez.Problem`, the examples and Rain), to be rewritten with `copy` or `in`. This is the cost section 6 would remove.
+12. **Every `me.name = name` becomes an error** (about 20 sites in `Ez.Problem`, the examples and Rain), to be rewritten with `copy` or `in`. This is the cost section 6 would remove.
 13. **Global text.** A global initialized with a constructor call is rejected today ("initializer is not constant"). A global initialized with a literal must lower to the static record's contents, which is a constant.
 14. **`capacity` and `refs` are 32 bits**, which caps a text at 4 GiB (question F3).
 15. **Counts are thread-local.** Immutability means a `Text` could later be shared read-only between threads by making its buffer immortal (a negative count), which the encoding already allows. Counting across threads is not planned.
@@ -219,6 +241,10 @@ Each phase ends with its own tests in `Ez.Tests` and a green suite. The specific
 - `List`, `Many` and `Some` no longer have constructors that take a `count` of zeroed items. `List` and `Many` have `init()` and `init(capacity Count)`; neither zeroes memory. `Some` holds no spare memory, so it has only `init()`.
 - `Cache` no longer zeroes its storage. `Array` still does, and is documented as unsafe.
 - `TODO.md` carries the note on restricting a generic parameter to zeroable types, as a general type-class restriction and not an `Array` rule.
+
+### Before phase 1: [PLAN_ACCESS.md](PLAN_ACCESS.md)
+
+Field access rules and `const` enforcement. A separate plan, done first.
 
 ### Phase 1: assignment rules
 
@@ -235,13 +261,12 @@ Independent of `Text`, and first because `Text` code should be written under the
 
 - A user-written `copy` member on `piece` and `tuple` (question F1 for the syntax), called by `copy value` and by the generated `_copy` of any owner that holds one. The raw-memory rejection stays for types without one.
 - The `take` check of gotcha 7.
-- The read-only type flag of roadblock 2, if it is ready. `Text` does not wait for it, but phase 4 should not finish without it.
 - Already done and relied on: dropping the old value when a piece field is replaced (`509860f`), the raw-copy rejection (`689a3f6`), collection cleanup and the `[]` and `[]=` operators.
 - Tests: a piece that owns a `malloc` buffer and counts frees through `copy`, an object that owns it and is copied, the new `Fail` cases.
 
 ### Phase 3: the `Text` piece
 
-- `Ez-Text.z`: the record; the header accessors; `init()`, `init(cstring)`; `fini`; `copy`; the concatenation primitive; comparison; the append shortcut.
+- `Ez-Text.z`: the record, with `var me.string const C.Char[] @toParam`; the header accessors; `init()`, `init(cstring)`; `fini`; `copy`; the concatenation primitive; comparison; the append shortcut.
 - Still named apart from the current `@extern` `Text` until phase 4 switches over, so the suite stays green.
 - Tests: sharing through `copy`, release at zero, a literal never counted or freed, allocation and free counts, self-append.
 
@@ -255,15 +280,16 @@ Independent of `Text`, and first because `Text` code should be written under the
 ### Phase 5: concatenation
 
 - A `+` or `+=` chain whose left end is a `Text` becomes one n-ary node; literal-only chains fold at compile time.
-- Only where the result has an owner (`var s = a + b`, `me.name = a + b`, `s += a + b`, an `in` argument, an `out` return).
-- Tests: one allocation per chain, folding, two live buffers at most in an append loop, the `Fail` cases `greet(a + b)` and `ref x = a + b`.
+- Fresh operands are taken and dropped by the concatenation (2.10).
+- Fresh text as an argument to a borrowing parameter and as the value of a `ref` declaration (2.10), with the `Fail` case for a call that returns a borrow.
+- Tests: one allocation per chain, folding, two live buffers at most in an append loop, each temporary dropped exactly once on every exit path (`return`, `break`, `fail`).
 
 ### Phase 6: conversion to text
 
-- `impl Text as Foo { init(f Foo) { ... } }`: cross-module `init` for `Text`, visibility through the `PLAN_MODULES.md` rule (its phase 4 must land first), explicit `Text(f)`.
-- Implicit construction at the sites listed in 2.8, with the concatenation temporary of roadblock 4.
+- `impl Text { init(f Foo) @autoInit { ... } }`: the attribute, a cross-module `init` when it carries it, visibility through the `PLAN_MODULES.md` rule (its phase 4 must land first), explicit `Text(f)`.
+- Implicit construction at the sites listed in 2.8.
 - Library conversions for `Int`, `Num`, `Bool` and `Char`, and the direct formatting of those inside a concatenation.
-- Tests: explicit and implicit forms, a conversion that is not visible (`Fail`), a conversion to a borrowing parameter (`Fail`), nesting.
+- Tests: explicit and implicit forms, a conversion that is not visible (`Fail`), an unmarked constructor that must not convert (`Fail`), no chaining (`Fail`), nesting.
 
 ### Phase 7: library and documentation
 
@@ -273,25 +299,17 @@ Independent of `Text`, and first because `Text` code should be written under the
 
 ### Phase 8: re-evaluation
 
-Stop here and use the simple system in Rain and the examples. Then decide on section 6 with real code in hand. Things to look at: how many `copy` and "assign to a `var` first" lines were written and whether they read as noise or as useful information, how often a fresh text is wanted as an argument, and whether any mistake was made that the explicit forms caught.
+Stop here and use the system in Rain and the examples. Then decide on section 6 with real code in hand. Things to look at: how many `copy` lines were written and whether they read as noise or as useful information, and whether any mistake was made that the explicit form caught.
 
-### Phase 9 (only if phase 8 says so): temporary owners and automatic copies
+### Phase 9 (only if phase 8 says so): automatic copies
 
 Section 6.
 
-## 6. Postponed: the two convenience rules
+## 6. Postponed: automatic copies
 
-Both are independent of the layout and the counting, and both can be added later without breaking a program written under the simple rules.
+Assigning a borrowed `Text` to an owner (`me.name = name`, `var s = name`) would imply `copy`. It is defensible only because the copy is one increment. It is independent of the layout and the counting, and it can be added later without breaking a program written under the explicit rule.
 
-- **Temporary owners.** `ref x = "B" + c` and `greet("B" + c)` would create a hidden `var` that owns the fresh text, in lowering. For a `ref` declaration it lives as long as the `ref`'s scope. For an argument it lives to the end of the statement, and it is refused when the call returns a borrow, which could point into the temporary. [Bindings.md](Ez.Design/Specification/Bindings.md) ("the compiler never creates hidden temporaries to hold an owner") gains a stated exception.
-- **Automatic copies.** Assigning a borrowed `Text` to an owner (`me.name = name`, `var s = name`) would imply `copy`. It is defensible only because the copy is one increment.
-
-If they are adopted, the aim is to make them type attributes and not `Text` rules, with tentative names:
-
-- `@autovar`: a fresh owner of this type bound to a borrow gets a hidden owner.
-- `@autocopy`: a borrow of this type assigned to an owner is copied.
-
-`@autocopy` should be accepted only on a type whose `copy` is constant-time, or it hides allocations. The argument for keeping the explicit forms is the one already made: `in`, `out` and `copy` are the fastest spellings and show exactly where memory work happens.
+If it is adopted, the aim is a type attribute and not a `Text` rule (tentative `@autocopy`: a borrow of this type assigned to an owner is copied). It should be accepted only on a type whose `copy` is constant-time, or it hides allocations. The argument for keeping the explicit form is the one already made: `in`, `out` and `copy` are the fastest spellings and show exactly where memory work happens.
 
 ## 7. Open questions
 
@@ -300,10 +318,8 @@ None of these blocks phases 0 to 2. Each has a recommendation that the plan assu
 - **F1.** The syntax of a user-written copy on a `piece` or `tuple`: a `copy() { ... }` member beside `init` and `fini`, running on the new record with the source available? *Recommend that shape.*
 - **F2.** Literal records for borrows: static, as in 2.3, or built on the stack at the use (no relocation, two stores per use)? *Recommend static.*
 - **F3.** Header size: 8 bytes with 32-bit `capacity` and `refs` (4 GiB limit), or 16 bytes with pointer-sized fields? *Recommend 8.* For short texts it saves an allocator size class.
-- **F5.** `impl Text as Foo` reads against the direction of `impl Type as Trait` and `@as(Target)` (2.8). Keep it, or spell the source differently (for example `impl Text from Foo`)? *No strong recommendation; it is a naming point.*
-- **F6.** How immutability will be enforced (roadblock 2): a type flag, or field-level read-only access outside the type? Needed before phase 4 finishes.
 
-Answered on 2026-12-22 and folded in: the append shortcut is accepted; variadics use `@toParam`; the field is named `string`; `x[]` applies to `ref` as well as `T*`; `piece` and `tuple` get `copy`; `Text` is immutable with a separate `TextBuilder`; conversion uses `impl Text as`; the collections lose their `count` constructors.
+Answered on 2026-12-22 and folded in: conversions are `@autoInit` constructors in a plain `impl Text { ... }`; fresh operands are taken by the concatenation, and fresh arguments and `ref x = a + b` are planned; enforcement is `PLAN_ACCESS.md` with `string` as a `const C.Char[]`; the append shortcut is accepted; variadics use `@toParam`; the field is named `string`; `x[]` applies to `ref` as well as `T*`; `piece` and `tuple` get `copy`; `Text` is immutable with a separate `TextBuilder`; conversion uses `impl Text as`; the collections lose their `count` constructors.
 
 ## 8. The earlier plan files
 
