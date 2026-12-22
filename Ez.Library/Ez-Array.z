@@ -11,16 +11,15 @@ piece Array<Item, def count Count>
 	fini()
 	{
 		var i Count = 0
-		for i < count
-		{
+		for i < count {
 			free me.items[i]
-			i = i + 1
+			i += 1
 		}
 		RAM.freeFlex(me.items)
 	}
 	
 	# The item at `index`. An index past the end is fatal.
-	func me [](index Count) ref Item
+	func me[](index Count) ref Item
 	{
 		if index >= count { fatal "Array index out of bounds." }
 		return me.items[index]
@@ -29,10 +28,9 @@ piece Array<Item, def count Count>
 	iter me.each() Item
 	{
 		var i Count = 0
-		for i < count
-		{
+		for i < count {
 			yield me.items[i]
-			i = i + 1
+			i += 1
 		}
 	}
 	

@@ -18,7 +18,7 @@ piece Cache<Item, def capacity Count>
 	}
 	
 	# The item at `index`. An index past the end is fatal.
-	func me [](index Count) ref Item
+	func me[](index Count) ref Item
 	{
 		if index >= me.count { fatal "Cache index out of bounds." }
 		return me.items[index]
@@ -27,10 +27,9 @@ piece Cache<Item, def capacity Count>
 	iter me.each() Item
 	{
 		var i Count = 0
-		for i < me.count
-		{
+		for i < me.count {
 			yield me.items[i]
-			i = i + 1
+			i += 1
 		}
 	}
 	
@@ -62,7 +61,7 @@ piece Cache<Item, def capacity Count>
 	{
 		if me.count == capacity { fatal "Cache is full." }
 		me.items[me.count] = take item
-		me.count = me.count + 1
+		me.count += 1
 	}
 	
 	# Adds the item at `index`, moving the items after it up by one.
@@ -70,12 +69,11 @@ piece Cache<Item, def capacity Count>
 	{
 		if index > me.count { fatal "Cache index out of bounds." }
 		if me.count == capacity { fatal "Cache is full." }
-		if index < me.count
-		{
+		if index < me.count {
 			RAM.moveFlex(me.items, C.sizeof(Item), index + 1, index, me.count - index)
 		}
 		me.items[index] = take item
-		me.count = me.count + 1
+		me.count += 1
 	}
 	
 	# Removes the item at `index`. A `Cache` moves the last item into its place.
@@ -86,9 +84,8 @@ piece Cache<Item, def capacity Count>
 	{
 		if index >= me.count { fatal "Cache index out of bounds." }
 		free me.items[index]
-		me.count = me.count - 1
-		if index < me.count
-		{
+		me.count -= 1
+		if index < me.count {
 			RAM.moveFlex(me.items, C.sizeof(Item), index, index + 1, me.count - index)
 		}
 	}
@@ -98,7 +95,7 @@ piece Cache<Item, def capacity Count>
 	{
 		if index >= me.count { fatal "Cache index out of bounds." }
 		free me.items[index]
-		me.count = me.count - 1
+		me.count -= 1
 		if index < me.count { me.items[index] = take me.items[me.count] }
 	}
 	
@@ -106,7 +103,7 @@ piece Cache<Item, def capacity Count>
 	func me.pop() out Item
 	{
 		if me.count == 0 { fatal "Cache is empty." }
-		me.count = me.count - 1
+		me.count -= 1
 		return take me.items[me.count]
 	}
 	
@@ -114,10 +111,9 @@ piece Cache<Item, def capacity Count>
 	func me.clear()
 	{
 		var i Count = 0
-		for i < me.count
-		{
+		for i < me.count {
 			free me.items[i]
-			i = i + 1
+			i += 1
 		}
 		me.count = 0
 	}

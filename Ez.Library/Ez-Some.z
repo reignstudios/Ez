@@ -27,7 +27,7 @@ piece Some<Item>
 	}
 	
 	# The item at `index`. An index past the end is fatal.
-	func me [](index Count) ref Item
+	func me[](index Count) ref Item
 	{
 		if index >= me.count { fatal "Some index out of bounds." }
 		return me.items[index]
@@ -38,7 +38,7 @@ piece Some<Item>
 		var i Count = 0
 		for i < me.count {
 			yield me.items[i]
-			i = i + 1
+			i += 1
 		}
 	}
 	
@@ -131,7 +131,7 @@ piece Some<Item>
 		var i Count = 0
 		for i < me.count {
 			free me.items[i]
-			i = i + 1
+			i += 1
 		}
 		me.count = 0
 		RAM.freeFlex(me.items)
