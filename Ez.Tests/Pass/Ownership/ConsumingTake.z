@@ -1,0 +1,120 @@
+# `take local.field` on a non-optional field moves the field out and destroys the rest of the instance.
+var dropped Int = 0
+
+object Obj
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + me.id }
+}
+
+piece Part
+{
+	var me.id Int
+	var me.obj Obj
+	init(id Int) { me.id = id  me.obj = Obj(id * 10) }
+	fini() { dropped = dropped + me.id }
+}
+
+object Pair
+{
+	var me.first Obj
+	var me.second Obj
+	var me.spare Obj?
+	init(a Int, b Int)
+	{
+		me.first = Obj(a)
+		me.second = Obj(b)
+		me.spare = Obj(a + b)
+	}
+}
+
+object Crate
+{
+	var me.part Part
+	var me.label Obj
+	init(id Int)
+	{
+		me.part = Part(id)
+		me.label = Obj(id * 100)
+	}
+}
+
+object Slot<Item>
+{
+	var me.item Item
+	var me.tag Obj
+	init(in item Item, tag Int)
+	{
+		me.item = take item
+		me.tag = Obj(tag)
+	}
+}
+
+func firstOf(a Int, b Int) out Obj
+{
+	var pair = Pair(a, b)
+	return take pair.first
+}
+
+init()
+{
+	# The other owning fields are destroyed at the `take`, the taken one lives on.
+	if dropped == 0
+	{
+		var first = firstOf(1, 2)
+		if dropped != 2 + 3 { C.Lib.exit(1) }
+		if first.id != 1 { C.Lib.exit(2) }
+	}
+	if dropped != 6 { C.Lib.exit(3) }
+
+	# An inline item moves out whole.
+	dropped = 0
+	if dropped == 0
+	{
+		var crate = Crate(1)
+		var part = take crate.part
+		if dropped != 100 { C.Lib.exit(4) }
+		if part.obj.id != 10 { C.Lib.exit(5) }
+	}
+	if dropped != 111 { C.Lib.exit(6) }
+
+	# A path that does not take leaves the instance to its normal cleanup.
+	dropped = 0
+	if dropped == 0
+	{
+		var pair = Pair(1, 2)
+		if dropped == 99
+		{
+			var unused = take pair.second
+		}
+	}
+	if dropped != 6 { C.Lib.exit(7) }
+
+	# The instance is finished at once, also inside a free scope: a weak reference sees it gone.
+	dropped = 0
+	free
+	{
+		var pair = Pair(4, 8)
+		ref watch Pair! = pair
+		var second = take pair.second
+		if watch != nil { C.Lib.exit(8) }
+		if second.id != 8 { C.Lib.exit(9) }
+	}
+	if dropped != 4 + 12 + 8 { C.Lib.exit(10) }
+
+	# Generic fields: each specialization moves what it stores.
+	dropped = 0
+	if dropped == 0
+	{
+		var parts = Slot<Part>(Part(3), 1)
+		var part = take parts.item
+		if part.id != 3 { C.Lib.exit(11) }
+		if dropped != 1 { C.Lib.exit(12) }
+		var objs = Slot<Obj>(Obj(16), 2)
+		var obj = take objs.item
+		if dropped != 3 { C.Lib.exit(13) }
+		if obj.id != 16 { C.Lib.exit(14) }
+	}
+	if dropped != 52 { C.Lib.exit(15) }
+}

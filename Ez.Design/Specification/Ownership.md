@@ -22,6 +22,9 @@ The bindings these operations act on are defined in [Bindings.md](Bindings.md). 
 	- An owning local declaration or owning return can also implicitly take an eligible field.
 	- Valid on `out` locals, `in` parameters, and optional (`?`) owning member fields (`var me.field T?`, or `out me.field T?` in a tuple).
 	- Invalidates `in`/`out` locals at compile time with zero runtime overhead, and nulls out (`nil`) optional member fields at runtime.
+	- **Consuming take**: `take local.field` on a non-optional owning field (or a field whose type is a generic parameter) moves the field out and destroys the rest of the instance: its other owning fields are dropped and its storage returns to the type's pool.
+		- `local` must be a `var` local of an `object` type, and the type and its bases must not declare a `fini`. The local is finished by the `take` and cannot be used afterwards; on a path that does not take, it is cleaned up as usual.
+		- The instance is destroyed at the `take`, also inside a `free { ... }` scope: it is not kept until the scope drains. A weak reference to it reads `nil` from then on. A `ref` borrow of it taken earlier in that scope no longer refers to the instance it borrowed (its storage stays valid, pooled memory), so the free-scope guarantee does not cover a consumed instance. Restricting the form to hidden types or to locals marked as temporary is planned.
 	- Also valid on an element of a raw array (`take items[i]`). The value moves out and the slot keeps its old bits; nothing tracks the slot, so the code that owns the array must treat it as empty. Like all raw array access this is unchecked.
 
 - **`free <target>`**:

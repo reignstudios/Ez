@@ -1061,7 +1061,7 @@ internal sealed class Lowering
 			}
 			if (!this.locals.TryGetValue(local, out var known)) throw unsupported("unknown cleanup local");
 
-			this.lowerDrop(IrPlace.ofLocal(known), typeName, actual, typeName.isOptional());
+			this.lowerDrop(IrPlace.ofLocal(known), typeName, actual, typeName.isOptional() || local.isConsumedByTake);
 		}
 	}
 
@@ -1118,6 +1118,77 @@ internal sealed class Lowering
 				this.lowerFieldDrop(field, typeName, actual);
 			}
 		}
+	}
+
+	// `take local.field` on a non-optional field: moves the field out, destroys the other owning fields, returns the
+	// storage to the type's pool right away (also inside a `free` scope) and leaves the local nil.
+	private IrValue lowerConsumingTake(TakeAction take)
+	{
+		var dot = TakeAction.unwrapParentheses(take.node) as DotOperator;
+		if (dot == null || take.consumedField == null) throw unsupported("consuming take");
+
+		var holderName = this.typeOf(dot.nodeA);
+		var holderDefine = holderName?.getTypeDefine();
+		var owner = holderDefine?.getTypeDefine() ?? holderDefine;
+		if (holderName == null || owner == null || owner.deadRoot == null || owner.isEntity() || owner.isError()) throw unsupported("consuming take owner");
+
+		var taken = this.spill(this.lowerValue(take.node));
+		var holder = this.lowerValue(dot.nodeA);
+		if (holder.kind != IrValueKind.Read || holder.type.kind != IrTypeKind.Pointer) throw unsupported("consuming take owner");
+		var instance = IrPlace.ofTarget(holder);
+
+		TypeDefine? type = owner;
+		TypeName? typeName = owner.isGeneric() ? holderName : null;
+		while (type != null)
+		{
+			if (type.definition is CodeScope scope && scope.varDefines != null)
+			{
+				foreach (var field in scope.varDefines)
+				{
+					if (field == take.consumedField) continue;
+					if (!field.isMember() || field.isRef() || field.isOut() || field.hasAttribute<UnsafeAttribute>()) continue;
+					var fieldName = field.getTypeName();
+					if (fieldName != null && typeName != null) fieldName = fieldName.substituteGenerics(typeName);
+					var fieldTypeName = this.bound(fieldName);
+					if (fieldTypeName == null || fieldTypeName.isWeak() || fieldTypeName.hasPointerMarks()) continue;
+					var fieldDefine = fieldTypeName.getTypeDefine();
+					var actual = fieldDefine?.getTypeDefine() ?? fieldDefine;
+					if (actual == null || !actual.isOwningModifierAllowed() || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) continue;
+
+					var place = instance;
+					var depth = owner.getBaseDepth(type);
+					if (depth < 0) throw unsupported("consuming take field");
+					if (depth > 0) place = this.basePlace(instance, depth);
+					var externAttr = field.getAttribute<ExternAttribute>();
+					var symbol = externAttr != null ? externName(externAttr) : "_" + field.nameToken.toText();
+					this.lowerDrop(IrPlace.ofField(place, symbol, this.lowerType(fieldTypeName)), fieldTypeName, actual, fieldTypeName.isOptional());
+				}
+			}
+
+			var baseDefine = type.getBaseDefine();
+			TypeName? baseName = null;
+			if (baseDefine != null && baseDefine.isGeneric())
+			{
+				baseName = type.getBaseTypeName();
+				if (baseName == null) throw unsupported("consuming take base");
+				if (typeName != null) baseName = baseName.substituteGenerics(typeName);
+			}
+			type = baseDefine;
+			typeName = baseName;
+		}
+
+		// The storage goes back to the dead list, as it does when the instance is destroyed.
+		var heapHeader = IrPlace.ofTarget(IrValue.cast(holder, IrType.pointer(this.namedType(owner.getHeapHeaderDefine()!, null))));
+		var genType = IrType.primitive("uintptr_t", IrNumeric.Unsigned, 8);
+		var generation = IrPlace.ofField(heapHeader, "_genID", genType);
+		this.statements.Add(IrStatement.assign(generation, IrValue.binary(IrBinaryOp.Add, IrValue.read(generation), IrValue.ofInteger(1, genType), genType)));
+		var deadSymbol = this.names.pathSymbolIn(owner.deadRoot, holderName);
+		this.function.addExtern(deadSymbol, voidPointerType);
+		var dead = IrPlace.ofGlobal(deadSymbol, voidPointerType);
+		this.statements.Add(IrStatement.assign(IrPlace.ofField(heapHeader, "_next", voidPointerType), IrValue.read(dead)));
+		this.statements.Add(IrStatement.assign(dead, IrValue.cast(holder, voidPointerType)));
+		this.statements.Add(IrStatement.assign(holder.place!, IrValue.ofNil(holder.type)));
+		return taken;
 	}
 
 	// Drops a field of `me` that a failing `init` had already assigned.
@@ -1898,6 +1969,7 @@ internal sealed class Lowering
 		if (node is TakeAction take)
 		{
 			// Taking an `out` local or `in` parameter is a compile-time transfer. Taking a field also clears it.
+			if (take.isConsuming) return this.lowerConsumingTake(take);
 			var source = this.lowerValue(take.node);
 			if (!take.isNullingField) return source;
 			if (source.kind != IrValueKind.Read || source.type.kind != IrTypeKind.Pointer) throw unsupported("take operand");

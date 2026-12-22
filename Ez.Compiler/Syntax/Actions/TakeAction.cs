@@ -6,6 +6,9 @@ public class TakeAction : KeyAction
 {
 	public Node node;
 	internal bool isNullingField;
+	internal bool isConsuming; // `take local.field` on a non-optional field: the rest of the instance is destroyed.
+	internal VarDefine? consumedLocal;
+	internal VarDefine? consumedField;
 
 	public TakeAction(
 		Module? ownModule,
@@ -95,6 +98,8 @@ public class TakeAction : KeyAction
 				return;
 			}
 
+			if (this.tryResolveConsumingTake(target, memberVar, fieldTypeName, fieldTypeDef)) return;
+
 			validateFieldType(fieldTypeName, fieldTypeDef, this.keyToken);
 
 			var actualTypeDef = fieldTypeDef.getTypeDefine() ?? fieldTypeDef;
@@ -120,6 +125,37 @@ public class TakeAction : KeyAction
 		}
 
 		throw new Compiler.Error($"`take` requires an `out` local, an `in` parameter, or an optional (`?`) owning field or global: {this.keyToken.toError()}");
+	}
+
+	// `take local.field` on a non-optional owning field moves the field out and destroys the rest of the instance,
+	// which ends the `var` local that owned it.
+	private bool tryResolveConsumingTake(Node target, VarDefine field, TypeName fieldTypeName, TypeDefine fieldTypeDef)
+	{
+		if (fieldTypeName.hasQuestionMark() || fieldTypeName.isWeak() || fieldTypeName.hasPointerMarks() || !field.isVar()) return false;
+		var actualFieldType = fieldTypeDef.getTypeDefine() ?? fieldTypeDef;
+		if (actualFieldType is not GenericDefine { valueType: null } && !actualFieldType.isOwningModifierAllowed()) return false;
+		if (target is not DotOperator { nodeA: Name holderName } || holderName is TypeName || holderName.isMe) return false;
+
+		if (holderName.define is not VarDefine holder || !holder.isLocal() || !holder.isVar() || holder.meToken != null || holder.isIteratorBinding)
+			throw new Compiler.Error($"`take` of a non-optional field consumes its owner, which must be a `var` local: {this.keyToken.toError()}");
+
+		var holderType = holder.getTypeDefine();
+		holderType = holderType?.getTypeDefine() ?? holderType;
+		if (holderType == null || holderType.keyToken.kind != Token.Kind.ObjectKeyword || holderType.hasAttribute<ExternAttribute>() || holderType.deadRoot == null)
+			throw new Compiler.Error($"`take` of a non-optional field consumes its owner, which must be an `object`: {this.keyToken.toError()}");
+
+		for (TypeDefine? type = holderType; type != null; type = type.getBaseDefine())
+		{
+			if (type.finalizer != null)
+				throw new Compiler.Error($"Cannot `take` a non-optional field of `{holderType.nameToken.toText()}`: its `fini` would run on an instance without the field: {this.keyToken.toError()}");
+		}
+
+		this.isConsuming = true;
+		this.isNullingField = false;
+		this.consumedLocal = holder;
+		this.consumedField = field;
+		holder.isConsumedByTake = true;
+		return true;
 	}
 
 	internal static TakeAction? tryImplicitTake(Node value, Module? module, KeyDefine? owner, CodeScope? scope, Token token)
@@ -1554,6 +1590,15 @@ public class TakeAction : KeyAction
 		{
 			case TakeAction takeAction:
 			{
+				if (takeAction.isConsuming)
+				{
+					// The field is read, then the local is finished: its other members are destroyed here.
+					analyzeExpr(takeAction.node, invalidated);
+					invalidated.Add(takeAction.consumedLocal!);
+					if (currentFlow != null) currentFlow.mayDestroy = true;
+					break;
+				}
+
 				var target = unwrapParentheses(takeAction.node);
 				if (target is Name { define: VarDefine local }) invalidated.read(local, takeAction.keyToken);
 				if (validityKey(target) is { } taken)
@@ -1842,6 +1887,10 @@ public class TakeAction : KeyAction
 			case Name name:
 				if (name.implicitInitializer is Call implicitCall) analyzeCallEffect(implicitCall.funcDefine, invalidated, implicitCall);
 				if (name is not TypeName && name.define is VarDefine localRead) invalidated.read(localRead, name.token);
+				if (name is not TypeName && name.define is VarDefine { isConsumedByTake: true } consumed && invalidated.Contains(consumed))
+				{
+					throw new Compiler.Error($"Cannot use `{name.token.toText()}` after a `take` of its field consumed it: {name.token.toError()}");
+				}
 				if (name is not TypeName &&
 					isTakeTrackedBinding(name.define, out var readTrackedDef) &&
 					invalidated.Contains(readTrackedDef))

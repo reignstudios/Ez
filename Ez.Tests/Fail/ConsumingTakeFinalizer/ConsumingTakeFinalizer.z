@@ -1,0 +1,19 @@
+# A type with a `fini` cannot be consumed: the finalizer would see an instance without the field.
+object Obj
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+object Pair
+{
+	var me.first Obj
+	init() { me.first = Obj(1) }
+	fini() { me.first.id = 0 }
+}
+
+init()
+{
+	var pair = Pair()
+	var first = take pair.first
+}

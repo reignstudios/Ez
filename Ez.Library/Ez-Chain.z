@@ -75,7 +75,7 @@ piece Chain<Item>
 		}
 		
 		me.count -= 1
-		return link.release()
+		return take link.item
 	}
 	
 	# Removes and returns the last item.
@@ -90,14 +90,14 @@ piece Chain<Item>
 			var link = take before.next
 			me.tail = before
 			if !link { fatal "Chain is broken." }
-			return link.release()
+			return take link.item
 		}
 		
 		var only = take me.head
 		me.tail = nil
 		
 		if !only { fatal "Chain is broken." }
-		return only.release()
+		return take only.item
 	}
 	
 	# The first item.
@@ -152,28 +152,12 @@ object ChainLink<Item>
 {
 	ref me.prev ChainLink<Item>!
 	var me.next ChainLink<Item>?
-	var me.item Item @unsafe # Moved out by `release`, so the link drops it by hand.
-	var me.full Bool
+	var me.item Item
 	
 	init(in item Item)
 	{
 		me.prev = nil
 		me.next = nil
 		me.item = take item
-		me.full = true
-	}
-	
-	fini()
-	{
-		if me.full {
-			free me.item
-		}
-	}
-	
-	# Moves the item out and leaves the link empty.
-	func me.release() out Item
-	{
-		me.full = false
-		return take me.item
 	}
 }

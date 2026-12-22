@@ -1,0 +1,20 @@
+# A consuming `take` ends the local.
+object Obj
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+object Pair
+{
+	var me.first Obj
+	var me.second Obj
+	init() { me.first = Obj(1)  me.second = Obj(2) }
+}
+
+init()
+{
+	var pair = Pair()
+	var first = take pair.first
+	if pair.second.id != 2 { C.Lib.exit(1) }
+}

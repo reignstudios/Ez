@@ -1,0 +1,23 @@
+# Only a `var` local can be consumed, not a field of something else.
+object Obj
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+object Pair
+{
+	var me.first Obj
+	init() { me.first = Obj(1) }
+}
+
+func steal(pair Pair) out Obj
+{
+	return take pair.first
+}
+
+init()
+{
+	var pair = Pair()
+	var first = steal(pair)
+}

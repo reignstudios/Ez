@@ -34,7 +34,7 @@ piece Stack<Item>
 		if !top { fatal "Stack is empty." }
 		me.link = take top.next
 		me.count -= 1
-		return top.release()
+		return take top.item
 	}
 	
 	# The top item.
@@ -69,25 +69,11 @@ piece Stack<Item>
 object StackLink<Item>
 {
 	var me.next StackLink<Item>?
-	var me.item Item @unsafe # Moved out by `release`, so the link drops it by hand.
-	var me.full Bool
+	var me.item Item
 	
 	init(in item Item, in next StackLink<Item>?)
 	{
 		me.item = take item
 		me.next = take next
-		me.full = true
-	}
-	
-	fini()
-	{
-		if me.full { free me.item }
-	}
-	
-	# Moves the item out and leaves the link empty.
-	func me.release() out Item
-	{
-		me.full = false
-		return take me.item
 	}
 }
