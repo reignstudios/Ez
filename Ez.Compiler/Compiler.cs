@@ -20,6 +20,16 @@ public class Compiler
 
 	internal static readonly Queue<(FuncDefine function, FuncDefine.ValueSpecialization arguments)> pendingFunctionSpecializations = new();
 
+	private static bool usesType(Module module, TypeDefine type)
+	{
+		if (module.usedTypeDefines == null) return false;
+		foreach (var used in module.usedTypeDefines)
+		{
+			if (used.define == type) return true;
+		}
+		return false;
+	}
+
 	private static void validateSpecializations()
 	{
 		while (pendingSpecializations.Count != 0 || pendingFunctionSpecializations.Count != 0)
@@ -957,6 +967,9 @@ public class Compiler
 								if (helper.keyToken.kind == Token.Kind.IterKeyword) continue;
 								// An expanded body never calls `_kill` itself, and declaring it needs the owner's struct.
 								if (helper.nameToken.isText(TypeDefine._kill_NameToken)) continue;
+								// A member of a type this module never names cannot be reached from the expanded body,
+								// and declaring it would need that type's struct (every specialization of it, when generic).
+								if (helper.ownDefine is TypeDefine helperOwner && !usesType(module, helperOwner)) continue;
 								helper.isUsedByOtherModules = true;
 								iteratorHelpers.Add(helper);
 							}
