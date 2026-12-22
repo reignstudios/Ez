@@ -1,0 +1,281 @@
+# Plan: lazy module loading
+
+Status: **plan, nothing implemented**. Written as the working plan for the implementation: each phase lists what changes, where, and how it is checked. Statements under "Today" were checked against the repository on 2026-12-22. Timings are from one machine and one run each.
+
+## 0. Goal
+
+Build only what the entry point reaches.
+
+1. Start from the entry module, load a module the first time something can name it, and run every pass (parse, resolve, validate, emit) over that set only.
+2. Sibling programs in one folder stop parsing and resolving each other. A package is not parsed in full for every program that uses it.
+3. A cached module directory (`tree.ini`) gives an at-a-glance view of the module tree with timestamps, so unchanged branches are trusted without reading their files.
+4. Name lookup stays as it is: children, siblings, then up, with no `using` needed for adjacent modules.
+5. A second `ez run` with no file changed writes nothing: no cache file, no C file, no object.
+
+Not a goal here: caching parsed or resolved modules between runs. Section 9 says what that would need; `tree.ini` is laid out so it can grow into it.
+
+## 1. Today
+
+### 1.1 Loading
+
+- `Compiler.addPackage` (`Ez.Compiler/Compiler.cs`) walks the whole package folder (`collectEzFiles`, skipping `bin` and `cache`), reads every `.z` file with `File.ReadAllText`, and builds the module tree from file names (`loadSourceFiles`).
+- A file name maps to a module path: `.` and folder separators split segments, and the text after the first `-` in a segment is dropped. `Ez/Math-Vec3D.z` and `Ez/Math.z` are both module `Ez.Math`; `A.B.z` at the root is module `A.B`.
+- `Compiler.parse` parses every module of every package. `Driver/Program.cs` then runs `injectPreResolve`, `resolveStructure`, `injectPostResolve`, `injectAllSetup`, `resolveStatements` (which ends in `validateSpecializations`) over every package.
+- `loadConfigFiles` reads the `.ini` beside every `.z` file. `Module.addConfig` calls `Compiler.addPackage` for each `[Ez] PackagePaths` entry, so a program loads the packages of every sibling too.
+- Only emission is selective: `selectBuildModules` follows `usedVarDefines` and `usedFuncDefines` outward from the entry module.
+
+### 1.2 Name lookup
+
+`CodeScope.findNameDefine` (`Ez.Compiler/Syntax/Definitions.cs`) searches, in order: child modules of the scope, generic parameters, types, functions, variables, parameters, the scopes named by `using`, the base type, then the enclosing scope with the same steps. At the package root it falls back to the `Ez` module. `Name.resolveStructure` then tries `Compiler.findPackageModule`, which returns the first top-level module with that name across all packages, in load order.
+
+So a module can reach, by an UpperCase word:
+
+1. its own declarations and child modules;
+2. the declarations and child modules of each enclosing module (this is "siblings, then up");
+3. the names of a module it is `using`;
+4. the top-level modules of every loaded package;
+5. the declarations and child modules of `Ez`;
+6. after a `.`, the children of whatever the left side named.
+
+### 1.3 Cost
+
+`ez check` in `Ez.Tests/Pass/Lifetime` (32 programs in one folder): 0.04s parse, 0.17s resolve, of which 0.12s is `resolveStatements`. The same passes for a folder with one tiny program: 0.03s parse, 0.12s resolve. Resolving unreachable modules costs more than parsing them, so the cut must apply to every pass. `gcc` still dominates a full build (about 0.7s for a two-module program).
+
+### 1.4 Leaks between siblings
+
+- Building `A.z` next to a `B.z` that uses `Some<Num>` puts the `Some<Num>` functions into A's `Ez.c` (checked in a scratch folder). Specializations are recorded on the generic's `TypeDefine` (`usedGenerics`) while every module is resolved, and are emitted into the module that declares the generic.
+- `FuncDefine.isUsedByOtherModules` (decides `static`) and the `AllAction` counter are set the same way.
+- An error in any `.z` file in the folder fails every build in the folder.
+- The C warnings fixed in `aa5220c` had this cause.
+
+### 1.5 Cache
+
+- `bin/cache/C/src/*.c`, `bin/cache/C/obj/*.o`, `bin/cache/C/build.ini`. All programs in a folder share them.
+- `BuildPlan` (`Ez.Compiler/Building/BuildPlan.cs`) reads `build.ini` and `save` rewrites it whole on every build. It holds the compile and link commands and the object timestamps.
+- `Builder_C` writes a `.c` file only when its bytes changed, and otherwise raises its time when the source is newer.
+
+## 2. Decisions (Philip, 2026-12-22)
+
+1. **Module names are UpperCase words.** The compiler will enforce it. The reachable set is found by scanning UpperCase words (phase 2).
+2. **The `-` rule for module files stays exactly as it is.** `Ez-List.z` is part of module `Ez`. It is how a large module is split and how generated code is added. UpperCase enforcement applies to the module name, which is the text before the `-`.
+3. **`tree.ini`** lives directly in the `cache` folder, one level above the per-entry folders, and holds timestamps that the compiler raises up the tree itself.
+4. **Clean repeat runs.** `tree.ini` and `build.ini` are rewritten only when their content changes.
+5. **`impl` carries the visibility of the module it is written in.** An `impl` in the type's own module is seen wherever the type is. An `impl` in another module is seen only where that module is already visible (through `using`, or the normal child and sibling lookup).
+6. **Per-entry cache folders**, directly inside `cache`. Each holds its own `src`, objects and `build.ini`.
+7. **`-reparse`** forces "parse everything", as `-rebuild` forces recompiling. `check` and `test` imply it (see question 10.1).
+
+## 3. Design
+
+### 3.1 The reachable set
+
+The passes stay global phases. The set of modules is settled before the first resolve pass.
+
+```
+set = { Ez, Ez.RAM, C, entry module, enclosing modules of each }
+work = set
+while work is not empty:
+    take module M from work
+    read M's .ini files; add their packages (top-level names only)
+    parse all files of M
+    for each UpperCase word W in M's tokens:
+        for each candidate module named W (3.2):
+            add it and its enclosing modules to set and work
+    for each module N already in set, and each UpperCase word W seen so far in any parsed module:
+        if N has a child module named W: add it
+```
+
+The last step covers `A.B` and names reached through `using A`: once `A` is in the set, any word that names a child of `A` pulls that child in, whichever module wrote the word. It is done by keeping one global set of seen words and, per module in the set, the list of its child names not yet loaded.
+
+This over-includes (a type that shares a name with an unrelated module loads that module). That costs time, never correctness: a loaded module that nothing uses is resolved and then dropped by `selectBuildModules`.
+
+### 3.2 Candidate modules for a word
+
+For a word `W` in module `M`:
+
+1. a child of `M` named `W`;
+2. a child named `W` of any enclosing module of `M` (this includes siblings);
+3. a top-level module named `W` in any loaded package;
+4. a child of `Ez` named `W`;
+5. a child named `W` of any module in the set (3.1, last step).
+
+Embedded modules (`module X { ... }`) are children of the module whose file they are written in. They are already parsed when their parent is, so they only need to be marked as in the set. `parseModuleKeyword` already rejects an embedded module that clashes with a file module.
+
+### 3.3 Finding the files of a module
+
+No package-wide walk. The files of module `P1.P2...Pn` in a package rooted at `R` are, for each split point `k` from 0 to n-1:
+
+- folder `R/P1/.../Pk`, files named `Pk+1.Pk+2...Pn.z` and `Pk+1...Pn-*.z`.
+
+The `-` suffix can also sit on an inner segment (`A-x.B.z` is module `A.B` today, because every segment is cut at its first `-`). Keep that behaviour: match each segment of a file name after cutting it at `-`.
+
+A module's children are found the same way: list the folders on its path and collect the next segment of every file and sub-folder name that continues the path. Folders named `bin` and `cache` are skipped as today.
+
+So loading `A.B` lists at most n folders. A module is always loaded whole (all its files), because the files share one scope: `using`, overloads and `impl` blocks in one file affect the others.
+
+### 3.4 Enclosing modules
+
+Lookup reads the declarations of every enclosing module, so each one is loaded whole. Its other children are not: they join only when a word names them.
+
+### 3.5 `impl` visibility
+
+Today `ImplBlock.attach` adds the members to the target type's own scope, so they are found from anywhere. New rule (decision 5):
+
+- An `impl` in the type's module: unchanged. Members go into the type's scope.
+- An `impl` in another module `X`: the members are found through the type only when the lookup starts in a scope that can see `X`: `X` itself, a module nested in `X`, a module that names `X` in a `using`, or a module for which `X` is an enclosing module's declaration scope.
+
+Implementation: keep cross-module members out of `typeScope.nodes` for lookup purposes. Store them on the type in a side list with their `extensionScope`. `findNameDefine` and `findMeFuncDefine` take the scope the lookup started from and accept a side-list member only when that scope sees the extension's module. Emission (`Builder_C-Definition.cs`, `Builder_C-TypeDefine.cs`) already skips members with an `extensionScope` in the type's own module.
+
+Open point: "normal child and sibling visibility" lets a module see a sibling module by name. It does not make the sibling's names available unqualified. I read decision 5 as: an extension in sibling `X` is visible without `using X`, because `X` itself is visible. Question 10.2.
+
+With this rule the reachable set is automatically enough: an extension can only be used from a module that can name `X`... except that seeing `X` as a sibling does not require writing the word `X`. So when an enclosing module is in the set and question 10.2 is answered "yes", a call `value.extra()` could need an `impl` in a sibling that no word names. `tree.ini` records, per file, the types its `impl` blocks extend (3.6); when a type's module is in the set, modules holding an `impl` for it that are visible from a module in the set are added. If 10.2 is answered "no, `using` is required", this lookup is not needed and the word scan suffices.
+
+### 3.6 `tree.ini`
+
+One file, `cache/tree.ini`, covering every package the folder's programs have loaded. Sketch:
+
+```
+[package D:\Projects\Ez\Ez.Library]
+stamp=<newest time below>
+
+[folder D:\Projects\Ez\Ez.Library\Ez]
+listed=<folder modified time when last listed>
+stamp=<newest time of the files and folders below>
+
+[file D:\Projects\Ez\Ez.Library\Ez-List.z]
+time=<modified time>
+size=<bytes>
+module=Ez
+embedded=<names of `module X { }` blocks, with nesting>
+entry=<yes when the file declares init()>
+impl=<types its impl blocks extend, as written>
+config=<time and size of the .ini beside it, if any>
+```
+
+Rules:
+
+- **Raised stamps.** A folder's own modified time changes only when a file is added, removed or renamed directly in it. Editing a file changes neither its folder's time nor any folder above (checked on NTFS). So the compiler computes `stamp` itself: the newest `time` of the files in the folder and of the `stamp` of its sub-folders. That is the "this branch changed" signal.
+- **What still has to be looked at.** Raising needs the file times, and those come from the file system. For every folder on the path of a module in the reachable set: one listing call returns names, times and sizes of its entries. No file is opened unless its `time` or `size` differs from `tree.ini`. Folders off those paths are not touched at all.
+- **Equality, not "newer".** A file is unchanged when `time` and `size` both match. A restored older file must count as changed.
+- **What the entries save.** `entry` lets the entry module be chosen without parsing the other top-level files. `embedded` and `impl` let 3.2 and 3.5 be answered for files that are not in the set. `stamp` is what a later interface cache keys on (section 9).
+- **Rewrite only on change** (decision 4). Build the new content in memory in a fixed order (packages, folders, files, each sorted by path with an ordinal comparison) and compare with the bytes on disk before writing. Write through a temporary file and a move, as `BuildPlan.save` does.
+- **Scope.** Entries are added as files are met; a file that was never reached has no entry. `-reparse` fills in everything.
+- **Other packages.** The library is used by every program. Its entries are stored in the `tree.ini` of the folder being built, keyed by absolute path. Nothing is written into the library folder. The cost is one copy per working folder.
+- **Stale or damaged file.** Any parse problem in `tree.ini`, or a compiler version mismatch (first line holds a format number), means "ignore it and rebuild it".
+
+### 3.7 Cache layout
+
+```
+bin/
+  A.exe
+  cache/
+    tree.ini
+    A/
+      C/
+        build.ini
+        src/*.c
+        obj/*.o
+    B/
+      C/ ...
+```
+
+- The entry folder is named after the entry module's full path with `.` kept (`Game.Main`).
+- I kept the language folder (`C`) inside the entry folder, because `Compiler.setupLanguageCachePath` and both builders create it. Question 10.3 asks whether you want it removed.
+- `build.ini` is rewritten only when its content changes: `BuildPlan.save` builds the text, compares with the file, and skips the write when equal.
+- Old `bin/cache/C` folders are left alone. They are not read.
+
+### 3.8 Packages and `.ini`
+
+- A module's `.ini` files are read when the module joins the set, before its words are scanned, so the top-level names of its packages are candidates for its own words.
+- A package is registered once per absolute path. Registering lists only its root folder.
+- Top-level name found in more than one package: today the first loaded wins. With lazy loading the load order follows discovery, so fix the order instead: the package of the module doing the lookup first, then the library, then the others in the order their `PackagePaths` entries were first read, breadth-first from the entry module. Report a clash between two non-library packages as an error. Question 10.4.
+- `[C]` settings (`IncludePaths`, `LibraryNames`, and so on) are gathered in `Builder_C_CC` from the modules being built. Check during phase 2 that they come only from modules in the build plan.
+
+### 3.9 Driver flags
+
+- `-reparse`: load and parse every module of every package, as today, and run the passes over all of them. Also rebuilds every `tree.ini` entry. This is the old code path, kept as the reference behaviour.
+- `-rebuild`: unchanged (recompile all C modules of this entry).
+- `check` and `test` imply `-reparse` (question 10.1 on whether `-rebuild` was also meant).
+- Help text and `Ez.Design/Documentation` are updated with both.
+
+Consequence to keep in mind: without `-reparse`, a file nothing reaches is never checked. `ez check` covers the folder because it implies `-reparse`.
+
+## 4. Phase 1: UpperCase module names
+
+1. `Parser.parseModuleKeyword`: the name token must be `Token.Kind.UpperCaseWord`; error otherwise. Restore the commented check.
+2. `Compiler.loadSourceFiles`: after cutting a segment at `-`, the remaining name must start with an upper-case letter and be a valid word. Error names the file. The text after `-` is free-form (decision 2).
+3. `newNameSourceToken`: remove the "detect lower-case/upper-case" note once 2 is in.
+4. Tests: `Fail/ModuleLowerCase` (embedded `module foo { }`), and a fail test with a lower-case file name. Check that no existing file in `Ez.Library`, `Ez.Tests`, `Ez.Examples`, `Ez.Projects` breaks the rule before enforcing; list any that do and ask before renaming.
+5. Spec: `Modules.md` states the rule and the `-` rule explicitly.
+
+Check: full suite.
+
+## 5. Phase 2: the reachable set, without `tree.ini`
+
+This phase gives the isolation and most of the speed. It lists folders directly each run.
+
+1. Split `addPackage` into "register package" (root folder listing, no file reads) and "load module" (find files per 3.3, read them, create the `Module` and its `SourceFile`s, read its `.ini`).
+2. Lexer support: a cheap way to get the UpperCase words of a module. The parser already tokenizes everything, so collect them during the parse into a per-module set (`Module.upperWords`). No second pass.
+3. New `Compiler.loadReachable(entry)` implementing 3.1, replacing the `addPackage` + `parse` pair in `Program.run` unless `-reparse` is given. Order inside the loop: load, read `.ini`, parse, scan.
+4. Entry module without a name: load and parse the top-level modules of the working package only, pick the one with `init()`, and keep the "multiple entry modules" error. The others stay parsed but are not put in the set (their words are not scanned). They must also be left out of the resolve passes: give `Module` an `isLoaded` flag that the pass drivers test, since `CodeScope.modules` holds every created module.
+5. Pass drivers (`injectPreResolve`, `resolveStructure`, `injectPostResolve`, `injectAllSetup`, `resolveStatements`, `validateSpecializations`, `ImplBlock.attachAll`) skip modules that are not in the set. A name that resolves to a module outside the set is a compiler bug in the scan: make it a hard internal error that names the word and both modules, so a missed candidate rule is found at once.
+6. `setupLibraryPackage`: `Ez`, `Ez.RAM` and `C` are in the initial set, so its lookups are unchanged. Check every other `Compiler.*Module` or `findModule` use for a module assumed to be present.
+7. `-reparse` runs the old path.
+8. Compare: for every test and example, the reachable build and the `-reparse` build must both pass, and the reachable build's emitted functions must be a subset of the other's. Add a temporary driver switch or script for this comparison; remove it when the phase is done.
+
+Tests (`Ez.Tests/Pass/Modules`, each in its own sub-folder where siblings matter):
+- a sibling with a syntax error does not break the build, and does break it with `-reparse` (fail test);
+- a sibling that uses another specialization of a library generic: the built program's C does not contain it;
+- a module reached only as `A.B.C`; one reached only through `using A` then `B`; one reached as a sibling; one reached through an enclosing module's sibling; an embedded module; a module split over `X.z`, `X-a.z` and `X.Y.z`;
+- a package named only in the `.ini` of a module that is not reached is not loaded.
+
+Check: full suite, Rain `Hello`, and the timing of `Pass/Lifetime` before and after.
+
+## 6. Phase 3: per-entry cache folders and clean repeat runs
+
+1. `Compiler.setupMainPackage` and `setupLanguageCachePath`: the cache path becomes `cache/<Entry>/<Language>`.
+2. `BuildPlan.save`: compare before writing.
+3. Audit a second run for writes: `.c` files (already compared), `build.ini`, the executable, anything `Builder_C` touches with `SetLastWriteTimeUtc`. Add a test script that runs `ez build` twice and fails when any file under `bin` has a new modified time after the second run.
+4. `Ez.Tests` runners and `.gitignore`: nothing should need to change, since the folders stay under `bin`. Confirm.
+5. Spec: `Modules.md` cache layout sentence.
+
+This phase must land together with phase 2 or before it. After phase 2, sibling programs produce different `Ez.c` files and would overwrite each other in a shared folder.
+
+## 7. Phase 4: `impl` visibility
+
+1. Implement 3.5 after question 10.2 is answered.
+2. Tests: extension seen with `using`; not seen without it from an unrelated module (fail test); seen from inside the extending module and its children; same-module `impl` seen everywhere. Update `Pass/Modules/ImplExtensions.z` and `ImplSource.z` if they rely on the old rule.
+3. Spec: `Types.md` "Type extensions", and the documentation page that mirrors it.
+
+Independent of the other phases. It can go first; it removes the one case where loading fewer modules would change which names resolve.
+
+## 8. Phase 5: `tree.ini`
+
+1. Reader and writer (3.6), with the format number and the compare-before-write rule.
+2. `loadReachable` uses it: a folder is listed once per run; a file whose `time` and `size` match is not opened unless its module is in the set. `entry`, `embedded` and `impl` answer the questions that phase 2 answered by parsing top-level files.
+3. Raised stamps are recomputed for every folder listed in the run and for its parents.
+4. `-reparse` rebuilds all entries.
+5. Tests: edit a file and see only its entries and parent stamps change; add a file to a split module (`X-new.z`) and see it picked up; delete a file; restore an older copy; delete `tree.ini`; corrupt `tree.ini`.
+
+Measure before and after. If phase 2 already lists only a handful of folders, this phase's gain is small until section 9 exists; it is still the place the stamps come from.
+
+## 9. Later: prototypes from lowering, and skipping unchanged modules
+
+- **Prototypes from what is called.** A module's "Used Functions" list comes from `usedFuncDefines`, filled during resolve and widened by the iterator helper import in `selectBuildModules`. Have lowering record the callees and globals each function refers to, per specialization, and declare exactly those. This removes the "iteratorHelpers" import and the `usesType` filter added in `aa5220c`. It is independent of phases 1 to 5.
+- **Skipping resolve and emission for unchanged modules.** This is the large saving at scale. It needs, per module, a stamp of its own files, the stamps of the modules it depends on, and the set of specializations requested from it. `tree.ini`'s raised stamps supply the first two. The third is why per-entry caches come first.
+- **Where specializations are emitted.** Emitting a specialization into the module that uses it would make a library module's C the same for every program, and so shareable between entries. Not needed for this plan.
+
+## 10. Open questions
+
+1. **`check` and `test` flags.** Your message says they should imply `-rebuild`. From the context I read that as `-reparse` (check everything, so a broken sibling is still reported). Should they also imply `-rebuild`? For `test` that would recompile all C on every run of the suite, which is most of its run time.
+2. **Sibling `impl` without `using`.** Is an extension written in sibling module `X` visible because `X` is visible by name, or only after `using X`? The second is simpler and needs no `impl` record in `tree.ini`.
+3. **Language folder.** `cache/<Entry>/C/...` or `cache/<Entry>/...` with no language level?
+4. **Same top-level name in two packages.** Error, or a fixed priority order?
+5. **A program in a sub-folder.** The entry folder name uses the module's full path. Is `cache/Game.Main/` fine, or should it nest as `cache/Game/Main/`?
+
+## 11. Order
+
+1. Phase 4 (`impl` visibility) and phase 1 (UpperCase) in either order; both are small and independent.
+2. Phase 3 (per-entry cache, clean repeat runs).
+3. Phase 2 (reachable set).
+4. Phase 5 (`tree.ini`).
+5. Section 9 items as separate work.
