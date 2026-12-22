@@ -119,7 +119,7 @@ Phases A1 and A2 are required before `Text` phase 4, and so is the unmarked row 
 
 ## 5. Open questions
 
-Answered on 2026-12-22 and folded in: packages are the boundary for siblings; `@hidden` and `@private` block reading as well as writing; a mutating call counts as a write; a cast that drops `const` needs `@unsafe` code, built in phase A2; `struct` and `union` fields default to `@public`.
+Answered on 2026-12-22 and folded in: packages are the boundary for siblings; `@hidden` and `@private` block reading as well as writing, and from outside the family `@private` is the same as `@hidden`; a mutating call counts as a write; a cast that drops `const` needs `@unsafe` code, built in phase A2; `struct` and `union` fields default to `@public`.
 
-- **A1.** `@private` is read here as "the declaring module and its children only", so a module outside the family cannot read a `@private` field either. The other reading hides it from siblings alone and leaves outsiders able to read it, which seems wrong. *The plan assumes the first.*
+- **A1.** The unmarked default is kept broad for now: siblings can write. It may be tightened later so that siblings cannot write each other's fields, with an explicit attribute (tentative `@local` or `@family`) to allow it. Phase A3's count should report sibling writes separately, so the cost of tightening is known.
 - **A2.** May a constructor defined by an `impl` in another module (an `@autoInit` conversion) assign the type's fields? Under the table it may not, so it has to build the value through the type's own constructors. *Recommend keeping it that way.*
