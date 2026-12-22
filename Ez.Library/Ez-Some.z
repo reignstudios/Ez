@@ -33,6 +33,14 @@ piece Some<Item>
 		return me.items[index]
 	}
 	
+	# Replaces the item at `index`, destroying the one it held.
+	func me[]=(index Count, in item Item)
+	{
+		if index >= me.count { fatal "Some index out of bounds." }
+		free me.items[index]
+		me.items[index] = take item
+	}
+	
 	iter me.each() Item
 	{
 		var i Count = 0
@@ -57,14 +65,6 @@ piece Some<Item>
 	{
 		if me.count == 0 { fatal "Some is empty." }
 		return me.items[me.count - 1]
-	}
-	
-	# Replaces the item at `index`, destroying the one it held.
-	func me []=(index Count, in item Item)
-	{
-		if index >= me.count { fatal "Some index out of bounds." }
-		free me.items[index]
-		me.items[index] = take item
 	}
 	
 	# Adds the item at the end.

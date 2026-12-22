@@ -44,6 +44,14 @@ piece Many<Item>
 		return me.items[index]
 	}
 	
+	# Replaces the item at `index`, destroying the one it held.
+	func me[]=(index Count, in item Item)
+	{
+		if index >= me.count { fatal "Many index out of bounds." }
+		free me.items[index]
+		me.items[index] = take item
+	}
+	
 	iter me.each() Item
 	{
 		var i Count = 0
@@ -76,14 +84,6 @@ piece Many<Item>
 		if capacity <= me.capacity { return }
 		me.items = RAM.reallocFlex(me.items, C.sizeof(Item) * capacity)
 		me.capacity = capacity
-	}
-	
-	# Replaces the item at `index`, destroying the one it held.
-	func me []=(index Count, in item Item)
-	{
-		if index >= me.count { fatal "Many index out of bounds." }
-		free me.items[index]
-		me.items[index] = take item
 	}
 	
 	# Adds the item at the end.

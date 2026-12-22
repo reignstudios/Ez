@@ -24,6 +24,14 @@ piece Cache<Item, def capacity Count>
 		return me.items[index]
 	}
 	
+	# Replaces the item at `index`, destroying the one it held.
+	func me[]=(index Count, in item Item)
+	{
+		if index >= me.count { fatal "Cache index out of bounds." }
+		free me.items[index]
+		me.items[index] = take item
+	}
+	
 	iter me.each() Item
 	{
 		var i Count = 0
@@ -48,14 +56,6 @@ piece Cache<Item, def capacity Count>
 		return me.items[me.count - 1]
 	}
 	
-	# Replaces the item at `index`, destroying the one it held.
-	func me []=(index Count, in item Item)
-	{
-		if index >= me.count { fatal "Cache index out of bounds." }
-		free me.items[index]
-		me.items[index] = take item
-	}
-	
 	# Adds the item at the end. Adding to a full cache is fatal: test `isFull` first.
 	func me.add(in item Item)
 	{
@@ -77,7 +77,10 @@ piece Cache<Item, def capacity Count>
 	}
 	
 	# Removes the item at `index`. A `Cache` moves the last item into its place.
-	func me.removeAt(index Count) { me.removeBySwap(index) }
+	func me.removeAt(index Count)
+	{
+		me.removeBySwap(index)
+	}
 	
 	# Removes the item at `index` by moving the items after it down by one.
 	func me.removeInOrder(index Count)
