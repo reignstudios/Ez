@@ -1,5 +1,7 @@
 # Plan: `Text` and shared immutable `memory` types
 
+> **Proposal only, superseded.** The plan to follow is [PLAN_TEXT_FINAL.md](PLAN_TEXT_FINAL.md). This file is kept for reference and is incorrect in places; section 8 of that file says where.
+
 Status: **draft for review**. Nothing here is implemented. Section 1 is the design as understood, section 2 is the validation pass (flaws and gotchas found), section 3 lists the decisions that need an answer, and section 4 is the implementation plan that follows from the recommended answers.
 
 The attribute is called `@shared` in this document as a placeholder for "`@ImmutableRC` or some such" (question Q1).

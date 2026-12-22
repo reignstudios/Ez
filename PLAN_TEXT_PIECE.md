@@ -1,5 +1,7 @@
 # Plan: `Text` as a `piece` (third alternative)
 
+> **Proposal only, superseded.** The plan to follow is [PLAN_TEXT_FINAL.md](PLAN_TEXT_FINAL.md). This file is kept for reference and is incorrect in places; section 8 of that file says where.
+
 Status: **draft for review, comparison document**. Nothing here is implemented. It stands beside [PLAN_TEXT.md](PLAN_TEXT.md) and [PLAN_TEXT_RC.md](PLAN_TEXT_RC.md) and uses their section numbers as reference points ("A 2.1" is section 2.1 of `PLAN_TEXT.md`, "RC 6a" is section 6, item (a) of `PLAN_TEXT_RC.md`). The assignment question (`=`, `=>`, `:=`) has its own file, [PLAN_ASSIGNMENTS.md](PLAN_ASSIGNMENTS.md).
 
 The three designs are named:

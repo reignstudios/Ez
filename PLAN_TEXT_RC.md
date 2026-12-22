@@ -1,5 +1,7 @@
 # Plan: `Text` as a ref-counted value type (alternative to `PLAN_TEXT.md`)
 
+> **Proposal only, superseded.** The plan to follow is [PLAN_TEXT_FINAL.md](PLAN_TEXT_FINAL.md). This file is kept for reference and is incorrect in places; section 8 of that file says where.
+
 Status: **draft for review, comparison document**. Nothing here is implemented. It stands beside [PLAN_TEXT.md](PLAN_TEXT.md) and uses the same section numbers of that file as reference points ("A 2.1" means section 2.1 of `PLAN_TEXT.md`).
 
 The two designs are named:

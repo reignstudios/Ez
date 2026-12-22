@@ -1,5 +1,7 @@
 # Plan: `=`, `=>` and `:=` (value assignment and reference rebinding)
 
+> **Proposal only, superseded.** The plan to follow is [PLAN_TEXT_FINAL.md](PLAN_TEXT_FINAL.md). This file is kept for reference and is incorrect in places; section 8 of that file says where.
+
 Status: **draft for review**. Nothing here is implemented. This file covers one question: should Ez separate "assign a value" from "re-aim a reference", and with which spelling. It refers to the three `Text` designs by letter:
 
 - **A**, borrow-first: [PLAN_TEXT.md](PLAN_TEXT.md).
