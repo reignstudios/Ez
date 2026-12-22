@@ -189,3 +189,29 @@ If you prefer to keep `=` for rebinding heap references because of what readers 
 - **Staging for `T*`:** an error release before the meaning changes (3.2).
 - **Specification:** [Expressions.md](Ez.Design/Specification/Expressions.md) (operator table), [Bindings.md](Ez.Design/Specification/Bindings.md) (`ref`), [TypeMarks.md](Ez.Design/Specification/TypeMarks.md) ("Pointers bind, they do not store" is replaced), and the documentation pages `Basics.md` and `Ownership.md`.
 - **Tests:** `Pass` tests for each row of the table in 3.1, including a generic function specialized on a `struct` and on an `object`; `Fail` tests for `=` on a heap `ref`, `=>` on a `var`, and the null store of 1.1. Migrate the roughly 30 existing lines.
+
+## 10. Addendum (2026-12-22): O5, `=` assigns the binding
+
+Raised in review after the finding that store-through on inline `ref` bindings was never an intended rule (it dates from the first `ref` commit, `ce28a1c`, and is stated nowhere in the specification).
+
+**The rule:** `=` assigns the binding named on the left, and the binding keyword says what that is.
+
+| Binding | What it holds | `x = v` |
+|---|---|---|
+| `var`, `out` (any category) | a value or an owned instance | assigns the value, or replaces the owner |
+| `ref`, weak `ref`, in every category | an address | re-aims it. Never stores through. |
+| `out` parameter (new for value types) | the caller's slot | assigns the caller's value |
+| `me` | the instance itself; never re-aimed outside an `@unsafe` `init` | in a `struct`, assigns the whole value |
+| a place expression (`list[i]`, `a.b`) | the element or field | assigns it |
+
+Consequences:
+
+- No new operator. Holes 1, 2 and 4 of section 1.1 close. Hole 3 (a whole-value store through `T*`) still needs a spelling, but it is confined to unsafe code.
+- Writing a caller's value type from a callee moves from `ref` parameters to `out` parameters. Today `out` is rejected on a `struct` (`Fail/OutStructType`), so this is new work, related to the open `TODO.md` item on explicit `out` parameters.
+- `r += 1` on a `ref` of a value type must be an error for the same reason `r = r + 1` is, or the two disagree.
+- `=` on a heap `ref` keeps today's meaning. The "reconstruct in place" reading is dropped.
+- Migration: the 4 out-style stores in the Astroids example, 4 test lines, and nothing else. The 9 `me = value` lines and indexed assignments keep working.
+
+Assessment: this meets the consistency goal at lower cost than O2 and answers the three objections to O3 in section 3.3 (`out` covers the parameter case, compound assignment is made to agree, and the silent `struct` case exists only in tests). Under Design C it supplies the rebind that design needs, so section 5's "required" for O2 should read "requires a consistent rebind", which O5 also provides. `=>` would then add no meaning, only emphasis, and should not be added as an optional second spelling.
+
+Open under O5: whether an `out` parameter must be assigned on every path (the Astroids function writes two of its four conditionally and reads one back), and the spelling for a store through `T*`.
