@@ -93,7 +93,7 @@ Notes:
 
 O3 gives the common spelling to rebinding, which is right for heap references. It goes wrong in three places:
 
-- **`ref` parameters of value types.** `func addToInt(ref target Int, delta Int) { target = target + delta }` is what a `ref Int` parameter is for. Under O3 that `=` would try to rebind `target` to a temporary and must become `:=`. For inline types, storing through is the common case, not the rare one. The search in section 4 agrees: among the assignments to `ref` locals it found, there are at least as many stores as rebinds.
+- **`ref` parameters of value types.** `func addToInt(ref target Int, delta Int) { target = target + delta }` is what a `ref Int` parameter is for. Under O3 that `=` would try to rebind `target` to a temporary and must become `:=`. For inline types, storing through is the common case, not the rare one. The search in section 4 agrees: among assignments to `ref` locals and parameters, stores and rebinds are about equal, before counting `me`.
 - **`+=` and `=` disagree.** `target += delta` can only mean a store. Under O3 `target = target + delta` means something else.
 - **A `struct` reference changes meaning silently.** `r = b` copies today and would rebind under O3. O2's silent case (`T*`) can be staged behind an error; this one is on the most ordinary kind of binding.
 
@@ -105,13 +105,21 @@ O4 is the safest transition and the noisiest end state. I would use it as the st
 
 ## 4. Size of the change
 
-A rough search of the 379 `.z` files in the repository for assignments (after the declaration) to `ref` locals, `ref` fields and `T*` variables found about 35 lines:
+A text search of the 379 `.z` files in the repository for assignments (after the declaration) to `me`, `ref` locals and parameters, `ref` fields and `T*` variables. Revised on 2026-12-22: the first version of this section missed `me = value` and some rebinds.
 
-- about 13 to `ref` locals and parameters, most of them stores through an inline `ref` (for example `impact = origin + travel * closest` in the Astroids example), which O2 leaves unchanged;
-- about 18 to `ref` fields (`me.peer = nil`, `me.prev = link.prev`, `me.ship = ship`), all rebinds, which become `=>`;
-- about 4 to `T*` variables, which become `=>`.
+Stores through a reference (unchanged under O2, respelled under O3):
 
-So O2 changes roughly 25 lines of existing Ez code and O3 changes roughly 10, with a silent case in each. Neither is a large migration. The decision should be made on the rule, not on the edit count.
+- 9 whole-value stores to `me` in `struct` code (`me = me.normal()` five times in `Math-Quat.z`, three `init` bodies in `Math-Mat4x4.z`, one in `Rain-View.z`).
+- 4 stores through out-style `ref` parameters in the Astroids example (`impact = origin + travel * closest`), and 4 in tests (`Bindings.z`, `IndexOperator.z`, `NumericRefMismatch`).
+- Not counted: assignments through a `ref` result, such as `list[i] = x` and `box[0] += 2`, which use the library's `func me[](index) ref Item`.
+
+Rebinds (respelled `=>` under O2, unchanged under O3):
+
+- about 8 to `ref` locals of heap types (`link = link.next` in `Ez-Chain.z` and `Ez-Stack.z`, `sphere = s` in the RayTrace example, weak locals in Rain examples and tests);
+- about 18 to `ref` fields (`me.peer = nil`, `me.prev = link.prev`, `me.ship = ship`);
+- about 4 to `T*` variables.
+
+So O2 changes roughly 30 lines of existing Ez code and O3 roughly 17, with a silent case in each. Neither is a large migration. The decision should be made on the rule, not on the edit count.
 
 ## 5. How each option meets each `Text` design
 
@@ -180,4 +188,4 @@ If you prefer to keep `=` for rebinding heap references because of what readers 
 - **Free scopes:** `validateRefEscape` applies to `=>` (and to declarations).
 - **Staging for `T*`:** an error release before the meaning changes (3.2).
 - **Specification:** [Expressions.md](Ez.Design/Specification/Expressions.md) (operator table), [Bindings.md](Ez.Design/Specification/Bindings.md) (`ref`), [TypeMarks.md](Ez.Design/Specification/TypeMarks.md) ("Pointers bind, they do not store" is replaced), and the documentation pages `Basics.md` and `Ownership.md`.
-- **Tests:** `Pass` tests for each row of the table in 3.1, including a generic function specialized on a `struct` and on an `object`; `Fail` tests for `=` on a heap `ref`, `=>` on a `var`, and the null store of 1.1. Migrate the roughly 25 existing lines.
+- **Tests:** `Pass` tests for each row of the table in 3.1, including a generic function specialized on a `struct` and on an `object`; `Fail` tests for `=` on a heap `ref`, `=>` on a `var`, and the null store of 1.1. Migrate the roughly 30 existing lines.
