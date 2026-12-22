@@ -1,0 +1,31 @@
+init()
+{
+	# Decode some messages.
+	decode("1337")
+	decode("h@ck3r")
+	
+	# Print odd number withing a total.
+	for x = odd(8) { IO.write("%i, ", x) }
+	IO.print("- Odd Numbers.")
+}
+
+iter odd(len Count) Count
+{
+	for i = Count.countTo(len) {
+		if i % 2 { yield i }
+	}
+}
+
+func decode(msg C.Char[])
+{
+	IO.write("Letters [ ")
+	for x = letters(msg) { IO.write("'%c',", x) }
+	IO.print(" ]")
+}
+
+iter letters(msg C.Char[]) C.Char
+{
+	for i = Count.countTo(C.String.strlen(msg)) {
+		yield msg[i]
+	}
+}

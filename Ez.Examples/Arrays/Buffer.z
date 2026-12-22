@@ -1,16 +1,16 @@
 init()
 {
-	def count = 32
-	var size = count * Int.memSize
+	def len = 32
+	var size = len * Int.memSize
 	var data Int[] = C.Lib.malloc(size)
 	
 	# Write
-	for i = Int.countTo(count) {
+	for i = Int.countTo(len) {
 		data[i] = i * 2
 	}
 	
 	# Print
-	for i = Int.countTo(count) {
+	for i = Int.countTo(len) {
 		IO.write("Index %i - ", i)
 		IO.write("Data %i\n", data[i])
 	}
