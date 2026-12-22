@@ -55,7 +55,7 @@ init()
 | `removeAt(i)` | Removes the item at `i` |
 | `pop()` | Removes and returns the last item |
 | `clear()` | Removes every item |
-| `each()` | Iterates the items |
+| `each()` | Iterates the items. The loop variable is the item itself, so changing it changes the collection |
 
 The difference between the three is what `removeAt` does and how memory is held:
 

@@ -48,7 +48,7 @@ public class ForAction : KeyAction
 	{
 		this.condition?.resolveStatements(ownModule, ownScope, null, caller);
 		if (this.iteratorCall != null)
-			this.binding!.setIteratorBindingType(this.iteratorCall.getTypeName()!);
+			this.binding!.setIteratorBindingType(this.iteratorCall.getTypeName()!, this.iteratorCall.funcDefine?.returnDefine?.isRef() == true);
 		this.definition.resolveStatements(ownModule, ownScope);
 	}
 }

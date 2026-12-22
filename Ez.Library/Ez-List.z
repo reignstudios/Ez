@@ -52,7 +52,7 @@ piece List<Item>
 		me.items[index] = take item
 	}
 	
-	iter me.each() Item
+	iter me.each() ref Item
 	{
 		var i Count = 0
 		for i < me.count {

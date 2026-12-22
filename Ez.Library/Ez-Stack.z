@@ -55,7 +55,7 @@ piece Stack<Item>
 	}
 	
 	# Each item from the top down.
-	iter me.each() Item
+	iter me.each() ref Item
 	{
 		ref link StackLink<Item>? = me.link
 		for link {

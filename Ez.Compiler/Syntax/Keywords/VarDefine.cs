@@ -15,8 +15,10 @@ public class VarDefine : DataDefine
 		return base.getPointerDepth(context, depth + (this.flexibleArrayToken != null ? 1 : 0));
 	}
 
-	internal void setIteratorBindingType(TypeName type)
+	// `byRef`: the iterator yields `ref T`, so the loop variable names the yielded item itself.
+	internal void setIteratorBindingType(TypeName type, bool byRef)
 	{
+		if (byRef) this.keyToken.kind = Token.Kind.RefKeyword;
 		this.typeName = type;
 		this.typeDefine = type.getTypeDefine();
 		this.isIteratorBinding = true;

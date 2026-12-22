@@ -1,0 +1,45 @@
+# An iterator that yields `ref` binds the loop variable to the item itself.
+var dropped Int = 0
+
+object Obj
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { dropped = dropped + me.id }
+}
+
+piece Part
+{
+	var me.id Int
+	var me.obj Obj
+	init(id Int) { me.id = id  me.obj = Obj(id * 10) }
+	fini() { dropped = dropped + me.id }
+}
+
+init()
+{
+	var ints = List<Int>()
+	ints.add(1)
+	ints.add(2)
+	for value = ints.each() { value = value * 10 }
+	if ints[0] + ints[1] != 30 { C.Lib.exit(1) }
+	var sum Int = 0
+	for value = ints.each() { sum = sum + value }
+	if sum != 30 { C.Lib.exit(2) }
+
+	if dropped == 0
+	{
+		var parts = Many<Part>()
+		parts.add(Part(1))
+		parts.add(Part(2))
+		for part = parts.each() { part.id = part.id + 1 }
+		if parts[0].id != 2 { C.Lib.exit(3) }
+		if dropped != 0 { C.Lib.exit(4) }
+		var objs = Chain<Obj>()
+		objs.add(Obj(100))
+		for obj = objs.each() { obj.id = obj.id + 100 }
+		for obj = objs.eachReverse() { sum = sum + obj.id }
+		if sum != 230 { C.Lib.exit(5) }
+	}
+	if dropped != 2 + 3 + 10 + 20 + 200 { C.Lib.exit(6) }
+}

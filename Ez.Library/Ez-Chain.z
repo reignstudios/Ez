@@ -127,7 +127,7 @@ piece Chain<Item>
 	}
 	
 	# Each item from first to last.
-	iter me.each() Item
+	iter me.each() ref Item
 	{
 		ref link = me.head
 		for link {
@@ -137,7 +137,7 @@ piece Chain<Item>
 	}
 	
 	# Each item from last to first.
-	iter me.eachReverse() Item
+	iter me.eachReverse() ref Item
 	{
 		ref link = me.tail
 		for link {

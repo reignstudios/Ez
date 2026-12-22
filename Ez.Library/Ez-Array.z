@@ -33,7 +33,7 @@ piece Array<Item, def count Count>
 		me.items[index] = take item
 	}
 	
-	iter me.each() Item
+	iter me.each() ref Item
 	{
 		var i Count = 0
 		for i < count {
