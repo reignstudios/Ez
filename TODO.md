@@ -106,7 +106,7 @@ Open items that were left in `PLAN_FINAL.md` and `PLAN_FINAL_2_CALLING.md`. The 
 
 ## Library collections
 - [ ] A generic type nested in a generic type (`piece Stack<Item> { object Link<Item> { ... } }`) is emitted once per specialization of the outer type, so two outer specializations redefine the same C functions. `StackLink` and `ChainLink` are declared at module level until this is fixed.
-- [ ] `list[i] = Obj()` is rejected for an owning item ("owned result must be assigned to an owning binding"); use `list.set(i, Obj())`, which destroys the old item. Assigning through a `ref` result of the index operator could do the same drop.
+- [x] `list[i] = Obj()` goes through the index setter (`func me []=(index Count, in item Item)`), which destroys the old item.
 - [ ] `List<Obj>(count)` creates zeroed slots of a non-optional owner: reading one before it is set is a `nil` dereference. `free` of such a slot is safe (it is tested), but a zeroed `piece` slot still runs its `fini` on zeroed storage. Either require `Item?` for the zeroed constructors or drop them for owning items.
 - [ ] `removeAt` picks its behavior by type (`List` in order, `Some`/`Many`/`Cache` by swap) and every array type also has the explicit `removeInOrder` and `removeBySwap`. Collapse `List`/`Some`/`Many` into one type with a `def intent` parameter once generics support default arguments.
 - [ ] No `remove(item)` or `contains(item)` yet: generic code has no way to compare two `Item` values.

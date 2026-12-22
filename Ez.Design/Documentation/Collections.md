@@ -47,11 +47,11 @@ init()
 |---|---|
 | `count` | The number of items |
 | `list[i]` | The item at `i` |
+| `list[i] = item` | Replaces the item at `i` and destroys the old one |
 | `first()`, `last()` | The first and the last item |
 | `isEmpty()` | `true` when there are no items |
 | `add(item)` | Adds at the end |
 | `insert(i, item)` | Adds at `i` and moves the later items up |
-| `set(i, item)` | Replaces the item at `i` and destroys the old one |
 | `removeAt(i)` | Removes the item at `i` |
 | `pop()` | Removes and returns the last item |
 | `clear()` | Removes every item |
@@ -89,10 +89,10 @@ init()
 }
 ```
 
-To replace an object in place, use `set`. It destroys the object that was there.
+To replace an object in place, assign to its index. The object that was there is destroyed.
 
 ```ez
-enemies.set(0, Enemy(75))
+enemies[0] = Enemy(75)
 ```
 
 ## Array and Cache

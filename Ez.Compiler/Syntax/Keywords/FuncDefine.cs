@@ -70,6 +70,12 @@ public class FuncDefine : KeyDefine
 		return this.nameToken.kind == Token.Kind.ArrayPtr;
 	}
 
+	// `func me []=(index Count, in item T)`: called as `value[index] = item`.
+	internal bool isIndexSetter()
+	{
+		return this.nameToken.kind == Token.Kind.ArraySet;
+	}
+
 	internal bool hasVarArgs()
 	{
 		return this.parameters != null && this.parameters.Length != 0 && this.parameters[this.parameters.Length - 1] is VarArgsParamDefine;
@@ -370,12 +376,12 @@ public class FuncDefine : KeyDefine
 
 		this.returnDefine?.resolveStructure(ownModule, this.signatureScope(ownScope), null);
 
-		if (this.isIndexOperator())
+		if (this.isIndexOperator() || this.isIndexSetter())
 		{
 			var indexDefine = this.parameters![0].getTypeDefine();
 			var countDefine = Compiler.ezType_Count;
 			if (indexDefine != countDefine && (indexDefine?.getTypeDefine() ?? indexDefine) != (countDefine?.getTypeDefine() ?? countDefine))
-				throw new Compiler.Error($"The index operator takes exactly one `Count` parameter: {this.nameToken.toError()}");
+				throw new Compiler.Error($"The index of an index operator is a `Count` parameter: {this.nameToken.toError()}");
 		}
 
 		base.resolveStructure(ownModule, ownScope, null);

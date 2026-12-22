@@ -73,9 +73,9 @@ init()
 		parts.clear()
 		if dropped != 110 { C.Lib.exit(20) }
 		var zeroed = List<Obj?>(3)
-		zeroed.set(1, Obj(1000))
+		zeroed[1] = Obj(1000)
 		var raw = List<Obj>(2)
-		raw.set(0, Obj(10000))
+		raw[0] = Obj(10000)
 	}
 	if dropped != 11110 { C.Lib.exit(21) }
 }

@@ -49,7 +49,7 @@ piece Cache<Item, def capacity Count>
 	}
 	
 	# Replaces the item at `index`, destroying the one it held.
-	func me.set(index Count, in item Item)
+	func me []=(index Count, in item Item)
 	{
 		if index >= me.count { fatal "Cache index out of bounds." }
 		free me.items[index]

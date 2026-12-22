@@ -35,7 +35,7 @@ piece Array<Item, def count Count>
 	}
 	
 	# Replaces the item at `index`, destroying the one it held.
-	func me.set(index Count, in item Item)
+	func me []=(index Count, in item Item)
 	{
 		if index >= count { fatal "Array index out of bounds." }
 		free me.items[index]

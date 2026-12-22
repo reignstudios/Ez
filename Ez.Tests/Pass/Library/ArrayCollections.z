@@ -48,7 +48,7 @@ init()
 		var n Int = 0
 		for n < 100 { many.add(Part(1))  n = n + 1 }
 		if many.count != 100 { C.Lib.exit(8) }
-		many.set(99, Part(2))
+		many[99] = Part(2)
 		many.removeAt(0)
 		if many[0].id != 2 { C.Lib.exit(9) }
 		if dropped != 22 { C.Lib.exit(10) }
@@ -65,8 +65,8 @@ init()
 		for value = ints.each() { sum = sum + value }
 		if sum != 7 { C.Lib.exit(12) }
 		var objs = Array<Obj?, 3>()
-		objs.set(1, Obj(1))
-		objs.set(1, Obj(2))
+		objs[1] = Obj(1)
+		objs[1] = Obj(2)
 		if dropped != 1 { C.Lib.exit(13) }
 	}
 	if dropped != 3 { C.Lib.exit(14) }

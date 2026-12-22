@@ -315,13 +315,13 @@ public class CodeScope : Scope
 		return null;
 	}
 
-	public FuncDefine? findIndexFuncDefine()
+	public FuncDefine? findIndexFuncDefine(bool setter)
 	{
 		if (this.funcDefines != null)
 		{
 			foreach (var funcDefine in this.funcDefines)
 			{
-				if (funcDefine.isIndexOperator()) return funcDefine;
+				if (setter ? funcDefine.isIndexSetter() : funcDefine.isIndexOperator()) return funcDefine;
 			}
 		}
 
@@ -608,8 +608,21 @@ public class CodeScope : Scope
 	public override void resolveStatements(Module? ownModule, Scope? ownScope)
 	{
 		// NOTE: Pass in self as scope instead of incoming parameter.
-		foreach (var node in this.nodes)
+		for (int i = 0; i < this.nodes.Length; ++i)
 		{
+			var node = this.nodes[i];
+
+			// `value[index] = item` calls the index setter of the receiver's type when it declares one.
+			if (node is BinaryOperator { token.kind: Token.Kind.EqualOperator, nodeA: Bracket target } assignment)
+			{
+				var setCall = target.tryMakeIndexSetCall(ownModule, this, assignment.nodeB);
+				if (setCall != null)
+				{
+					node = setCall;
+					this.nodes[i] = setCall;
+				}
+			}
+
 			node.resolveStatements(node is NamedDefine { extensionScope: not null } extension ? extension.ownModule : ownModule, this, null, null);
 			CopyAction.validateOwningTarget(node, Token.Kind.None);
 		}

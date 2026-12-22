@@ -124,6 +124,7 @@ public struct Token
 		ModuloEqualOperator,
 
 		ArrayPtr,
+		ArraySet, // `[]=`, the name of an index setter.
 
 		FailHandlerOperator,
 		NilHandlerOperator,

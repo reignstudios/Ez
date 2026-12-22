@@ -48,4 +48,4 @@ Carried over from `PLAN_FINAL.md` (decision 3) and `PLAN_FINAL_2_CALLING.md` (se
 
 ## Operator overloads
 
-See [Expressions.md](Expressions.md), which also covers the index operator (`func me [](index Count) T`).
+See [Expressions.md](Expressions.md), which also covers the index operator (`func me [](index Count) T`) and the index setter (`func me []=(index Count, in item T)`).

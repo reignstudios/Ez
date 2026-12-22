@@ -1398,6 +1398,13 @@ public struct Parser
 			case Token.Kind.DivideOperator:
 			case Token.Kind.ArrayPtr: // The index operator: `func me [](index Count) T`.
 				this.readNextToken();
+				if (this.token.kind == Token.Kind.EqualOperator)
+				{
+					// The index setter: `func me []=(index Count, in item T)`.
+					nameToken.kind = Token.Kind.ArraySet;
+					nameToken.last = this.token.last;
+					this.readNextToken();
+				}
 				break;
 
 			default:
@@ -1415,6 +1422,16 @@ public struct Parser
 				throw new Compiler.Error($"The index operator takes exactly one `Count` parameter: {nameToken.toError()}");
 			if (returnDefine == null)
 				throw new Compiler.Error($"The index operator requires a return type: {nameToken.toError()}");
+		}
+
+		if (nameToken.kind == Token.Kind.ArraySet)
+		{
+			if (keyToken.kind != Token.Kind.FuncKeyword || meToken == null || ownDefine is not TypeDefine)
+				throw new Compiler.Error($"The index setter is declared as a member function, `func me []=(index Count, in item T)`: {nameToken.toError()}");
+			if (parameters.Length != 2 || parameters[0].isSpecializationParameter || parameters[1].isSpecializationParameter || parameters[1] is VarArgsParamDefine)
+				throw new Compiler.Error($"The index setter takes a `Count` index and the value to store: {nameToken.toError()}");
+			if (returnDefine != null)
+				throw new Compiler.Error($"The index setter has no return type: {nameToken.toError()}");
 		}
 		
 		if (keyToken.kind == Token.Kind.IterKeyword && (returnDefine == null || nameToken.kind != Token.Kind.LowerCaseWord))

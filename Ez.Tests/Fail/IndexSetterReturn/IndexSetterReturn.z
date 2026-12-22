@@ -1,0 +1,7 @@
+struct Box
+{
+	var me.value Int
+	func me []=(index Count, value Int) Int { return value }
+}
+
+init() { }

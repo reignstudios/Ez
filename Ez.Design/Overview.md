@@ -19,7 +19,7 @@ The specification is the authority. When a documentation page and the specificat
 | [Memory.md](Specification/Memory.md) | Heap headers, lost and dead lists, weak-reference generations, allocators, regions (planned) |
 | [Construction.md](Specification/Construction.md) | Constructors, base calls `me(args)`, named initializers, finalizers (`fini`) |
 | [Functions.md](Specification/Functions.md) | Function declarations, aliases, overloads, receivers (`me`) |
-| [Expressions.md](Specification/Expressions.md) | Literals, operators and precedence, operator overloads, the index operator |
+| [Expressions.md](Specification/Expressions.md) | Literals, operators and precedence, operator overloads, the index operator and setter |
 | [Numerics.md](Specification/Numerics.md) | `@integer` and `@decimal`, literals, aliases, conversions, arithmetic, integer iterators |
 | [ControlFlow.md](Specification/ControlFlow.md) | `if`/`else`, `for`, `break`, `return`, conditions, `match`, inline iterators (`iter`, `yield`) |
 | [ECS.md](Specification/ECS.md) | Entity and aspect storage, `all` loops |

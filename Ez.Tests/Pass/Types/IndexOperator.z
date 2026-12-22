@@ -109,4 +109,52 @@ init()
 	rows[1][0] = 3
 	if box[0] != 3 { C.Lib.exit(14) }
 	RAM.freeFlex(rows)
+	testSetter()
+}
+
+# An index setter receives `value[index] = item`. Reads and compound assignments still use the index operator.
+var stored Int = 0
+
+piece Log
+{
+	var me.items Int[]
+	var me.writes Int
+
+	init()
+	{
+		me.items = RAM.callocFlex(C.sizeof(Int) * 4)
+		me.writes = 0
+	}
+
+	fini() { RAM.freeFlex(me.items) }
+
+	func me [](index Count) ref Int { return me.items[index] }
+
+	func me []=(index Count, value Int)
+	{
+		me.items[index] = value
+		me.writes = me.writes + 1
+	}
+}
+
+# A setter needs no index operator beside it.
+struct Sink
+{
+	var me.unused Int
+	func me []=(index Count, value Int) { stored = stored + value * Int::index }
+}
+
+func testSetter()
+{
+	var log = Log()
+	log[1] = 5
+	log[2] = log[1] + 1
+	if log.writes != 2 { C.Lib.exit(40) }
+	log[1] += 2
+	if log.writes != 2 { C.Lib.exit(41) }
+	if log[1] + log[2] != 13 { C.Lib.exit(42) }
+
+	var sink Sink
+	sink[3] = 7
+	if stored != 21 { C.Lib.exit(43) }
 }

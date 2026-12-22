@@ -42,7 +42,7 @@ public class Bracket : Node
 		{
 			// The receiver's type decides between raw indexing and an index operator, so it is resolved first.
 			this.node.resolveStatements(ownModule, ownScope, null, caller);
-			var indexDefine = this.findIndexOperator();
+			var indexDefine = this.findIndexOperator(false);
 			if (indexDefine != null)
 			{
 				this.resolveIndexCall(ownModule, ownScope, indexDefine);
@@ -75,7 +75,26 @@ public class Bracket : Node
 	}
 
 	// The index operator of the receiver's type or one of its bases. A pointer or array is indexed directly.
-	private FuncDefine? findIndexOperator()
+	// The call `receiver[index] = value` stands for when the receiver's type declares an index setter, else null.
+	internal Call? tryMakeIndexSetCall(Module? ownModule, Scope? ownScope, Node value)
+	{
+		if (this is Call || this.openToken.kind != Token.Kind.OpenBracket) return null;
+		if (this.arguments == null || this.arguments.Length != 1) return null;
+
+		this.node.resolveStatements(ownModule, ownScope, null, null);
+		var setDefine = this.findIndexOperator(true);
+		if (setDefine == null) return null;
+
+		var open = this.openToken;
+		open.kind = Token.Kind.OpenParameter;
+		var close = this.closeToken;
+		close.kind = Token.Kind.CloseParameter;
+
+		var method = new Name(setDefine.nameToken) { define = setDefine, isPrebound = true };
+		return new Call(new DotOperator(Token.DotOperator, this.node, method), open, close, new Node[] { this.arguments[0], value });
+	}
+
+	private FuncDefine? findIndexOperator(bool setter)
 	{
 		if (this.node.isTypeName() || this.isFlexibleReceiver()) return null;
 		var type = this.node.getTypeName();
@@ -89,7 +108,7 @@ public class Bracket : Node
 		{
 			if (define.definition is CodeScope scope)
 			{
-				var found = scope.findIndexFuncDefine();
+				var found = scope.findIndexFuncDefine(setter);
 				if (found != null) return found;
 			}
 			define = define.getBaseDefine();

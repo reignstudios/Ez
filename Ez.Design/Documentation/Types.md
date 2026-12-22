@@ -162,6 +162,16 @@ Returning `ref Int` hands out the element itself, so `scores[0] = 10` writes int
 
 An index is a `Count`. Convert a signed integer first: `scores[Count::i]`.
 
+A type can also declare `[]=`, which receives `value[index] = item`. Use it when storing needs more than a write, such as destroying the item that was there.
+
+```ez
+func me []=(index Count, value Int)
+{
+	if index >= me.count { fatal "Index out of bounds." }
+	me.items[index] = value
+}
+```
+
 ## Finalizers
 
 A type that is destroyed (`object`, `entity`, `aspect`, `piece`, `tuple`) can declare a `fini` body that runs just before it goes away.
