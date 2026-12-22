@@ -12,8 +12,8 @@ What was checked: statements about the compiler and library were checked against
 
 	```Ez
 	piece Text {
-		var me.string const C.Char[] @toParam @hidden
-		var me.count Count @hidden
+		var me.string const C.Char[] @toParam
+		var me.count Count
 	}
 	```
 
