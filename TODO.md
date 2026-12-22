@@ -33,7 +33,7 @@ Issues:
 - [ ] Pointer kinds (`*` vs `[]`) are not checked when either side is still a generic parameter, and the specialization-time assignment check (`TypeDefine.validateSpecialization`) does not compare kinds. A `T*` <- `T[]` mix inside a generic type can compile.
 - [ ] `Lowering.coerce` still ends with a silent `return value` for pointer mismatches; the pointer-kind check lives in the resolve pass only.
 - [ ] No syntax yet for storing a value through an instance pointer (`p = 7` is an error; an empty `p[]` was floated).
-- [ ] Conversions do not check `const`: a `const T*` can be assigned to a plain `T*`, dropping the protection (the C compiler only warns).
+- [x] Conversions check `const`: dropping it implicitly is an error in an initializer, an assignment, an argument and a return (`Pass/Types/ConstConversions.z`, `Fail/ConstDrop*`). See [TypeMarks.md](Ez.Design/Specification/TypeMarks.md), "`const` in conversions".
 - [ ] `const` applies to the whole type, so a `const` at an inner pointer level (C `T *const *`) cannot be written. See `Ez.Projects/libs/SDL3/FIXME.md`.
 
 - [ ] It's currently possible to assign a `struct` (and possibly other types) to a numeric literal, resulting in C compiler errors. This should be caught at resolve.

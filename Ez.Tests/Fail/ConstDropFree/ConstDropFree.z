@@ -1,0 +1,6 @@
+struct H { var me.items const Int[] }
+init()
+{
+	var h H
+	C.Lib.free(h.items)
+}

@@ -499,6 +499,34 @@ public class TypeName : Name
 		return source.hasMemoryAddress();
 	}
 
+	// `const` protects content, so the protection must survive a conversion: a `const` source cannot be bound by a
+	// destination that is not `const`. `binds` is false when the destination receives a copy of the value.
+	// Returns the error text, or null when allowed.
+	internal static string? findConstDropError(TypeName? target, Node source, bool binds)
+	{
+		if (target == null || target.isConst()) return null;
+		if (!binds && !target.hasPointerMarks()) return null;
+		source = TakeAction.unwrapParentheses(source);
+		if (source is Literal or CopyAction) return null;
+		if (source is BinaryOperator { token.kind: Token.Kind.CastOperator }) return null; // An explicit cast may drop `const`.
+		if (source is Call { producesOwnerResult: true }) return null;
+		if (!BinaryOperator.isConstTarget(source)) return null;
+
+		// A value read out of `const` storage is a copy, unless the destination points at it.
+		var sourceType = source.getTypeName();
+		if (sourceType == null) return null;
+		var sourceDefine = sourceType.getTypeDefine();
+		sourceDefine = sourceDefine?.getTypeDefine() ?? sourceDefine;
+		if (sourceDefine is GenericDefine) return null;
+		return $"Cannot convert `const {describeMarks(sourceType, false)}` to `{describeMarks(target, false)}`: the conversion drops `const`. Declare the destination `const`";
+	}
+
+	internal static void validateConst(TypeName? target, Node source, bool binds, Token token)
+	{
+		var error = findConstDropError(target, source, binds);
+		if (error != null) throw new Compiler.Error($"{error}: {token.toError()}");
+	}
+
 	internal static void validatePointerKinds(TypeName? target, Node source, Token token)
 	{
 		var error = findPointerKindError(target, source);

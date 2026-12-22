@@ -426,6 +426,9 @@ public class BinaryOperator : Operator
 					DataDefine.validateNilAssignment(assignmentType, this.nodeB, this.token);
 					DecimalLiteral.validateConversion(this.nodeB, assignmentType, this.token);
 					TypeName.validatePointerKinds(assignmentType, this.nodeB, this.token);
+					var assignedData = this.nodeA.findTail<Name>()?.define as DataDefine;
+					var assignBinds = assignedData != null && this.nodeA is Name && assignedData.bindsToSource(assignmentType);
+					TypeName.validateConst(assignmentType, this.nodeB, assignBinds, this.token);
 				}
 				if (this.token.line >= 0 &&
 					TakeAction.unwrapParentheses(this.nodeB) is not Literal { token.kind: Token.Kind.NoneLiteral } &&
@@ -530,6 +533,7 @@ public class BinaryOperator : Operator
 		if (node.findTail<Name>()?.define is ParamDefine { isSpecializationParameter: true }) return true;
 		if (node is DotOperator dot) return isConstTarget(dot.nodeA);
 		if (node is Bracket { indexCall: not null } indexed) return isConstTarget(indexed.node); // An index operator reaches into its receiver.
+		if (node is Bracket and not Call) return isConstTarget(((Bracket)node).node); // So does a raw index.
 		return false;
 	}
 

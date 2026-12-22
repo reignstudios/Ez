@@ -1,0 +1,48 @@
+struct Holder
+{
+	var me.items const Int[]
+}
+
+func sum(items const Int[], count Int) Int
+{
+	var total Int = 0
+	for i = Int.countTo(count) { total += items[i] }
+	return total
+}
+
+func view(data Int[]) const Int[] { return data }
+func peek(value const Int*) Int { return value }
+
+init()
+{
+	var data Int[] = C.Lib.malloc(3 * C.sizeof(Int))
+	data[0] = 1
+	data[1] = 2
+	data[2] = 3
+	
+	# Adding `const` is implicit: an initializer, an assignment, an argument and a return.
+	var items const Int[] = data
+	items = data
+	if sum(data, 3) != 6 { C.Lib.exit(1) }
+	if sum(view(data), 3) != 6 { C.Lib.exit(2) }
+	
+	var holder Holder
+	holder.items = data
+	
+	# A `const` value converts to another `const` binding.
+	var same const Int[] = holder.items
+	var first const Int* = holder.items[0]
+	ref second const Int = holder.items[1]
+	if peek(first) != 1 or second != 2 { C.Lib.exit(3) }
+	
+	# Reading a value out of `const` storage is a copy, so the copy is not `const`.
+	var value Int = holder.items[2]
+	value += 1
+	if value != 4 or same[2] != 3 { C.Lib.exit(4) }
+	
+	# The type of an inferred binding keeps `const`.
+	var inferred = holder.items
+	if inferred[0] != 1 { C.Lib.exit(5) }
+	
+	C.Lib.free(data)
+}

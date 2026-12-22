@@ -73,6 +73,20 @@ public abstract class DataDefine : NamedDefine
 		return Token.Kind.VarKeyword;
 	}
 
+	// True when this binding refers to the storage of the value it is given, instead of holding a copy of it.
+	internal bool bindsToSource(TypeName? resolvedTypeName)
+	{
+		var checkTypeName = resolvedTypeName ?? this.typeName;
+		if (checkTypeName == null) return false;
+		if (checkTypeName.hasPointerMarks()) return true;
+		if (this.isIndirectRef(checkTypeName)) return true;
+
+		var checkTypeDef = checkTypeName.getTypeDefine() ?? this.typeDefine;
+		checkTypeDef = checkTypeDef?.getTypeDefine() ?? checkTypeDef;
+		if (checkTypeDef == null || checkTypeDef is GenericDefine || !checkTypeDef.isPointerWhenMember()) return false;
+		return this.getEffectiveKeyKind(checkTypeDef) == Token.Kind.RefKeyword;
+	}
+
 	public override TypeName? getTypeName() { return this.typeName?.getTypeName(); }
 	public override TypeDefine? getTypeDefine() { return this.typeDefine; }
 
@@ -140,6 +154,8 @@ public abstract class DataDefine : NamedDefine
 
 			if (this.typeName != null) validateNilAssignment(this.typeName, this.assignment.node, this.nameToken);
 			if (this.typeName != null) TypeName.validatePointerKinds(this.typeName, this.assignment.node, this.nameToken);
+			if (this.typeName != null && !this.nameToken.isGenerated())
+				TypeName.validateConst(this.typeName, this.assignment.node, this.bindsToSource(this.typeName), this.nameToken);
 
 			// Lookup type name and define from assignment if it's not explicitly provided.
 			if (this.typeName == null)

@@ -16,7 +16,7 @@ init()
 	
 	var a UInt32 = 0
 	for a < scene.animationCount {
-		var anim Assimp.Animation* = scene.animations[a]
+		var anim const Assimp.Animation* = scene.animations[a]
 		
 		C.IO.puts("Animation:")
 		C.IO.puts(anim.name.data)
@@ -28,14 +28,14 @@ init()
 		
 		var c UInt32 = 0
 		for c < anim.channelCount {
-			var channel Assimp.NodeAnim* = anim.channels[c]
+			var channel const Assimp.NodeAnim* = anim.channels[c]
 			C.IO.puts(channel.nodeName.data)
 			IO.write("  Position keys: %u\n", channel.positionKeyCount)
 			IO.write("  Rotation keys: %u\n", channel.rotationKeyCount)
 			IO.write("  Scaling keys: %u\n", channel.scalingKeyCount)
 			
 			if channel.positionKeyCount > 0 {
-				var key Assimp.VectorKey[] = channel.positionKeys
+				var key const Assimp.VectorKey[] = channel.positionKeys
 				IO.write("    First position time: %f\n", key[0].time)
 				IO.write("    First position x: %f\n", key[0].value.x)
 				IO.write("    First position y: %f\n", key[0].value.y)
@@ -43,7 +43,7 @@ init()
 			}
 			
 			if channel.rotationKeyCount > 0 {
-				var key Assimp.QuatKey[] = channel.rotationKeys
+				var key const Assimp.QuatKey[] = channel.rotationKeys
 				IO.write("    First rotation time: %f\n", key[0].time)
 				IO.write("    First rotation w: %f\n", key[0].value.w)
 				IO.write("    First rotation x: %f\n", key[0].value.x)
@@ -52,7 +52,7 @@ init()
 			}
 			
 			if channel.scalingKeyCount > 0 {
-				var key Assimp.VectorKey[] = channel.scalingKeys
+				var key const Assimp.VectorKey[] = channel.scalingKeys
 				IO.write("    First scaling time: %f\n", key[0].time)
 				IO.write("    First scaling x: %f\n", key[0].value.x)
 				IO.write("    First scaling y: %f\n", key[0].value.y)

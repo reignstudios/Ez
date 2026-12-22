@@ -59,7 +59,7 @@ func loadMesh(context Context, path C.Char*) out MeshResource3D
 		fault Problem("No meshes in file.")
 	}
 	
-	var mesh Assimp.Mesh* = scene.meshes[0]
+	var mesh const Assimp.Mesh* = scene.meshes[0]
 	out resource = uploadMesh(context, mesh) !? {
 		IO.print("Could not upload mesh:")
 		C.IO.puts(path)
@@ -69,7 +69,7 @@ func loadMesh(context Context, path C.Char*) out MeshResource3D
 	return resource
 }
 
-func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
+func uploadMesh(context Context, mesh const Assimp.Mesh*) out MeshResource3D
 {
 	def maxVertexCount = 65536
 	def maxFaceCount = 1000000
@@ -82,7 +82,7 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 	
 	for i = UInt32.countTo(mesh.faceCount)
 	{
-		var face Assimp.Face* = mesh.faces[i]
+		var face const Assimp.Face* = mesh.faces[i]
 		if face.indexCount != 3 { fail }
 		if face.indices[0] >= mesh.vertexCount
 		or face.indices[1] >= mesh.vertexCount
@@ -94,26 +94,26 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 	var vertices StandardVertex3D[] = vertexBlock.items
 	var indices UInt16[] = indexBlock.items
 	
-	var textureCoords Assimp.Vector3D[] = mesh.textureCoords[0]
+	var textureCoords const Assimp.Vector3D[] = mesh.textureCoords[0]
 	
 	for i = UInt32.countTo(mesh.vertexCount)
 	{
-		var vertex Assimp.Vector3D* = mesh.vertices[i]
-		var normal Assimp.Vector3D* = mesh.normals[i]
+		var vertex const Assimp.Vector3D* = mesh.vertices[i]
+		var normal const Assimp.Vector3D* = mesh.normals[i]
 		vertices[i].position = Vec3D(vertex.x, vertex.y, vertex.z)
 		vertices[i].normal = Vec3D(normal.x, normal.y, normal.z)
 		vertices[i].tangent = Vec4D(0, 0, 0, 1)
 		vertices[i].uv = Vec2D(0, 0)
 		
 		if textureCoords {
-			var uv Assimp.Vector3D* = textureCoords[i]
+			var uv const Assimp.Vector3D* = textureCoords[i]
 			vertices[i].uv = Vec2D(uv.x, uv.y)
 		}
 		
 		if mesh.tangents and mesh.bitangents
 		{
-			var tangent Assimp.Vector3D* = mesh.tangents[i]
-			var bitangent Assimp.Vector3D* = mesh.bitangents[i]
+			var tangent const Assimp.Vector3D* = mesh.tangents[i]
+			var bitangent const Assimp.Vector3D* = mesh.bitangents[i]
 			var tangentVector = Vec3D(tangent.x, tangent.y, tangent.z)
 			var bitangentVector = Vec3D(bitangent.x, bitangent.y, bitangent.z)
 			var handedness Num = 1
@@ -128,7 +128,7 @@ func uploadMesh(context Context, mesh Assimp.Mesh*) out MeshResource3D
 	
 	for i = UInt32.countTo(mesh.faceCount)
 	{
-		var face Assimp.Face* = mesh.faces[i]
+		var face const Assimp.Face* = mesh.faces[i]
 		indices[i * 3] = UInt16::face.indices[0]
 		indices[i * 3 + 1] = UInt16::face.indices[1]
 		indices[i * 3 + 2] = UInt16::face.indices[2]

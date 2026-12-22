@@ -796,7 +796,7 @@ internal sealed class Lowering
 		var typeName = this.bound(funcDef.getTypeName());
 		if (typeName == null || funcDef.returnDefine == null) return IrType.voidType;
 		var type = this.lowerType(typeName);
-		return funcDef.returnDefine.isIndirectRef(typeName) ? IrType.pointer(type) : type;
+		return funcDef.returnDefine.isIndirectRef(typeName) ? borrowType(type, typeName) : type;
 	}
 
 	private IrType parameterType(ParamDefine parameter)
@@ -804,7 +804,15 @@ internal sealed class Lowering
 		if (parameter.isSpecializationParameter) throw unsupported("specialization parameter");
 		var typeName = this.bound(parameter.getTypeName());
 		var type = this.lowerType(typeName);
-		return parameter.isIndirectRef(typeName) ? IrType.pointer(type) : type;
+		return parameter.isIndirectRef(typeName) ? borrowType(type, typeName) : type;
+	}
+
+	// A borrow of an inline value: a pointer to it, which keeps the `const` of the borrowed type.
+	private static IrType borrowType(IrType type, TypeName? typeName)
+	{
+		if (typeName != null && typeName.isConst() && !type.isConst && type.kind != IrTypeKind.Pointer)
+			type = new IrType { kind = type.kind, name = type.name, numeric = type.numeric, size = type.size, isConst = true };
+		return IrType.pointer(type);
 	}
 
 	// `context` is the receiver's concrete type when the owner is generic, or null inside the owner itself.
@@ -1513,7 +1521,7 @@ internal sealed class Lowering
 		var typeName = this.bound(varDef.getTypeName());
 		var type = this.lowerType(typeName);
 		var isBorrow = varDef.isIndirectRef(typeName);
-		if (isBorrow) type = IrType.pointer(type);
+		if (isBorrow) type = borrowType(type, typeName);
 
 		var isMe = varDef.nameToken.kind == Token.Kind.MeKeyword;
 		var name = isMe ? "me" : "_" + varDef.nameToken.toText();

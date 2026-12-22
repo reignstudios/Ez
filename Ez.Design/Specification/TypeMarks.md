@@ -10,6 +10,19 @@ A type name may start with `const`, followed by the name and any generic argumen
 
 `ref` applies to both inline-storage and heap types. An inline-storage `ref` introduces one reference level; a heap type name already implies one reference level, so `ref` does not add another. Each `*` or `[]` suffix adds one level independently of that reference and of the `?` mark. For an inline `T`, `var a T*` has depth one and `ref b T?*` has depth two. For a heap `U`, `var x U*` and `ref y U?*` both have depth two. Existing storage restrictions still apply: for example, an `aspect` local borrows existing aspect storage.
 
+### `const` in conversions
+
+The protection of `const` survives a conversion.
+
+- **Adding `const` is implicit.** A `T[]` converts to a `const T[]` anywhere, and likewise for `T*` and for a borrow.
+- **Dropping `const` is never implicit.** It is an error to give a `const` value to a destination that is not `const` and that refers to the value's storage: an initializer, an assignment, an argument, a return, a `ref` or `T*` taken from an element or member reached through `const`, and the receiver of a mutating function. This includes a C parameter: a `const` buffer cannot be passed to `C.Lib.free` or `C.String.memset`, whose parameters are writable.
+- **A copy is not a conversion.** Reading a value out of `const` storage into a `var` of a value type copies it, and the copy is not `const`: `var n Int = items[0]`.
+- **Reached through `const`.** A member, an element or an index operator result reached through a `const` value is itself `const`, at any depth.
+- **An inferred type keeps `const`.** `var view = holder.items` declares a `const` pointer when the field is one.
+- **Dropping `const` takes an explicit cast** (`Int[]::items`), which is allowed only in `@unsafe` code; see "Casts".
+- A `const` binding can be assigned: `const` protects the content, so a constructor may build a buffer through a plain local and then assign it to a `const` field.
+- Not covered yet: a `const` at an inner pointer level cannot be written, a copy of a `const` struct that holds a plain pointer yields that pointer unprotected, and a function called on a `const` value may return a borrow that is not `const`.
+
 ## Raw pointers: `T*` and `T[]`
 
 - **`T*`**

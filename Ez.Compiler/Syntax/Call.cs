@@ -69,6 +69,8 @@ public class Call : Bracket
 		}
 	}
 
+	internal bool producesOwnerResult => this.producesOwner();
+
 	internal static bool isOwningKind(Token.Kind kind)
 	{
 		return kind == Token.Kind.VarKeyword || kind == Token.Kind.OutKeyword || kind == Token.Kind.InKeyword;
@@ -314,6 +316,9 @@ public class Call : Bracket
 						this.arguments[i] = arg = move;
 					}
 				}
+
+				if (this.openToken.line >= 0 && paramTypeName != null)
+					TypeName.validateConst(paramTypeName, arg, param.bindsToSource(paramTypeName), this.openToken);
 
 				var isNilArg =
 					(arg is Literal argLit) &&
