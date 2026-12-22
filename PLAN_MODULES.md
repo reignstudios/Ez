@@ -60,7 +60,7 @@ So a module can reach, by an UpperCase word:
 2. **The `-` rule for module files stays exactly as it is.** `Ez-List.z` is part of module `Ez`. It is how a large module is split and how generated code is added. UpperCase enforcement applies to the module name, which is the text before the `-`.
 3. **`tree.ini`** lives directly in the `cache` folder, one level above the per-entry folders, and holds timestamps that the compiler raises up the tree itself.
 4. **Clean repeat runs.** `tree.ini` and `build.ini` are rewritten only when their content changes.
-5. **`impl` carries the visibility of the module it is written in.** An `impl` in the type's own module is seen wherever the type is. An `impl` in another module `X` is seen only inside `X` and in modules that say `using X`. Seeing `X` by name as a sibling is not enough. No `impl` record is kept in `tree.ini`.
+5. **`impl` carries the visibility of the module it is written in.** An `impl` in the type's own module is seen wherever the type is. An `impl` in another module `X` is seen inside `X` and its child modules (children see what their parents see), in modules that say `using X`, and in an expression that travels through `X` by a named path (`Foo.Bar.thing.extension()` sees the extensions written in `Foo.Bar` and in `Foo`). Seeing `X` by name as a sibling, without going through it, is not enough. No `impl` record is kept in `tree.ini`.
 6. **Per-entry cache folders.** There is one `bin` folder, in the folder `ez` is run from. Inside it is `cache`. Inside `cache` are `tree.ini` and one folder per entry module. An entry folder holds `build.ini` and one folder per backend (`C` now, later `GLSL`, `HLSL`, `LLVM`, `WASM` and others), and the backend folder holds its own `src` and `obj`.
 7. **`-reparse`** forces "parse everything", as `-rebuild` forces recompiling. `check` and `test` imply `-reparse`. They do not imply `-rebuild`.
 8. **A top-level module name found in two packages is an error** for now. Supporting it needs package names, or root modules in place of package folders with project-level aliasing; that design is deferred (noted in `TODO.md`).
@@ -122,11 +122,17 @@ Lookup reads the declarations of every enclosing module, so each one is loaded w
 Today `ImplBlock.attach` adds the members to the target type's own scope, so they are found from anywhere. New rule (decision 5):
 
 - An `impl` in the type's module: unchanged. Members go into the type's scope and are seen wherever the type is.
-- An `impl` in another module `X`: the members are found through the type only when the lookup starts inside `X` (including modules nested in `X`) or in a scope that has `using X` in itself or an enclosing scope. Naming `X` as a sibling or child does not expose them.
+- An `impl` in another module `X`: the members are found through the type in three cases.
+	1. The lookup starts inside `X` or a module nested in `X` at any depth. Children see their parents' content as the parent does.
+	2. The starting scope, or a scope enclosing it, has `using X`. As in case 1, `using Foo.Bar` also brings in the extensions written in `Foo`, because `Bar` sees them.
+	3. The receiver is written as a named path through `X`: in `Foo.Bar.thing.extension()` the extensions written in `Foo.Bar` and in `Foo` are visible for that call. A direct path works as `using Foo.Bar` would for that one expression.
+- Naming `X` elsewhere in the module does not expose them, and a path does not carry over to a later statement: after `ref t = Foo.Bar.thing`, the call `t.extension()` needs case 1 or 2.
 
-Implementation: keep cross-module members out of the type scope's normal lookup lists. Store them on the type in a side list with their `extensionScope`. `findNameDefine` and `findMeFuncDefine` receive the scope the lookup started from and accept a side-list member only when that scope is inside the extension's module or reaches it through a `using`. `using` does not re-export, so only the `using` lines of the starting scope and its enclosing scopes count. Emission (`Builder_C-Definition.cs`, `Builder_C-TypeDefine.cs`) already skips members with an `extensionScope` when writing the type's own module.
+For case 3 the call needs to know the modules its receiver path went through. `DotOperator` resolution already walks the path left to right; record the last module it passed (and with it that module's enclosing modules) on the receiver node, and hand it to the member lookup as an extra visible module.
 
-Effect on the reachable set: none beyond the word scan. An extension can only be used from inside `X` or after `using X`, and `using X` writes the word `X`, so `X` is in the set whenever its extensions can be seen.
+Implementation: keep cross-module members out of the type scope's normal lookup lists. Store them on the type in a side list with their `extensionScope`. `findNameDefine` and `findMeFuncDefine` receive the scope the lookup started from and accept a side-list member only when one of the three cases holds. `using` does not re-export, so only the `using` lines of the starting scope and its enclosing scopes count. Emission (`Builder_C-Definition.cs`, `Builder_C-TypeDefine.cs`) already skips members with an `extensionScope` when writing the type's own module.
+
+Effect on the reachable set: none beyond the word scan. An extension can only be used from inside `X` or its children (which load `X` as an enclosing module), after `using X`, or through a path that names `X`. The last two write the word `X`, so `X` is in the set whenever its extensions can be seen.
 
 ### 3.6 `tree.ini`
 
@@ -246,7 +252,7 @@ This phase must land together with phase 2 or before it. After phase 2, sibling 
 ## 7. Phase 4: `impl` visibility
 
 1. Implement 3.5.
-2. Tests: extension seen with `using`; not seen without it from an unrelated module (fail test); not seen from a sibling that only names the module (fail test); seen from inside the extending module and its children; same-module `impl` seen everywhere. Update `Pass/Modules/ImplExtensions.z` and `ImplSource.z` if they rely on the old rule.
+2. Tests: extension seen with `using`; not seen without it from an unrelated module (fail test); not seen from a sibling that only names the module (fail test); seen through a named path (`Foo.Bar.thing.extension()`), including an extension written in `Foo`; not seen on a local that was bound from such a path (fail test); `using Foo.Bar` exposes an extension written in `Foo`; seen from inside the extending module and its children; same-module `impl` seen everywhere. Update `Pass/Modules/ImplExtensions.z` and `ImplSource.z` if they rely on the old rule.
 3. Spec: `Types.md` "Type extensions", and the documentation page that mirrors it.
 
 Independent of the other phases. It can go first; it removes the one case where loading fewer modules would change which names resolve.
