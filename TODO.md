@@ -119,3 +119,4 @@ Open items that were left in `PLAN_FINAL.md` and `PLAN_FINAL_2_CALLING.md`. The 
 
 ## Lazy module loading
 - [ ] Build only what the entry point reaches: UpperCase module names enforced, the reachable set found before the passes run, per-entry cache folders, `impl` visibility, `tree.ini` and the `-reparse` flag. The design, phases and open questions are in [PLAN_MODULES.md](PLAN_MODULES.md).
+- [ ] Revisit: a top-level module name found in two packages is an error for now. Supporting it needs package names, or "root modules" in place of package folders, with project-level re-aliasing.
