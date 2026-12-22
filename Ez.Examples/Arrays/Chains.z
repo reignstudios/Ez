@@ -16,4 +16,11 @@ init()
 	IO.write("nums: [ ")
 	for n = nums.each() { IO.write("%.1f, ", n) }
 	IO.print("]")
+	
+	var x = nums.pop()
+	IO.write("--> %.1f\n", x)
+	
+	IO.write("nums: [ ")
+	for n = nums.each() { IO.write("%.1f, ", n) }
+	IO.print("]")
 }
