@@ -36,14 +36,16 @@ piece Some<Item>
 	iter me.each() Item
 	{
 		var i Count = 0
-		for i < me.count
-		{
+		for i < me.count {
 			yield me.items[i]
 			i = i + 1
 		}
 	}
 	
-	func me.isEmpty() Bool { return me.count == 0 }
+	func me.isEmpty() Bool
+	{
+		return me.count == 0
+	}
 	
 	func me.first() ref Item
 	{
@@ -70,7 +72,7 @@ piece Some<Item>
 	{
 		me.resize(me.count + 1)
 		me.items[me.count] = take item
-		me.count = me.count + 1
+		me.count += 1
 	}
 	
 	# Adds the item at `index`, moving the items after it up by one.
@@ -78,25 +80,26 @@ piece Some<Item>
 	{
 		if index > me.count { fatal "Some index out of bounds." }
 		me.resize(me.count + 1)
-		if index < me.count
-		{
+		if index < me.count {
 			RAM.moveFlex(me.items, C.sizeof(Item), index + 1, index, me.count - index)
 		}
 		me.items[index] = take item
-		me.count = me.count + 1
+		me.count += 1
 	}
 	
 	# Removes the item at `index`. A `Some` moves the last item into its place.
-	func me.removeAt(index Count) { me.removeBySwap(index) }
+	func me.removeAt(index Count)
+	{
+		me.removeBySwap(index)
+	}
 	
 	# Removes the item at `index` by moving the items after it down by one.
 	func me.removeInOrder(index Count)
 	{
 		if index >= me.count { fatal "Some index out of bounds." }
 		free me.items[index]
-		me.count = me.count - 1
-		if index < me.count
-		{
+		me.count -= 1
+		if index < me.count {
 			RAM.moveFlex(me.items, C.sizeof(Item), index, index + 1, me.count - index)
 		}
 		me.resize(me.count)
@@ -107,7 +110,7 @@ piece Some<Item>
 	{
 		if index >= me.count { fatal "Some index out of bounds." }
 		free me.items[index]
-		me.count = me.count - 1
+		me.count -= 1
 		if index < me.count { me.items[index] = take me.items[me.count] }
 		me.resize(me.count)
 	}
@@ -116,7 +119,7 @@ piece Some<Item>
 	func me.pop() out Item
 	{
 		if me.count == 0 { fatal "Some is empty." }
-		me.count = me.count - 1
+		me.count -= 1
 		out item = take me.items[me.count]
 		me.resize(me.count)
 		return take item
@@ -126,8 +129,7 @@ piece Some<Item>
 	func me.clear()
 	{
 		var i Count = 0
-		for i < me.count
-		{
+		for i < me.count {
 			free me.items[i]
 			i = i + 1
 		}
@@ -139,8 +141,7 @@ piece Some<Item>
 	# Fits the memory to exactly `count` items.
 	func me.resize(count Count)
 	{
-		if count == 0
-		{
+		if count == 0 {
 			RAM.freeFlex(me.items)
 			me.items = nil
 			return

@@ -10,41 +10,46 @@ piece Stack<Item>
 		me.count = 0
 	}
 	
-	fini() { me.clear() }
+	fini()
+	{
+		me.clear()
+	}
 	
-	func me.isEmpty() Bool { return me.count == 0 }
+	func me.isEmpty() Bool
+	{
+		return me.count == 0
+	}
 	
 	# Adds the item on top.
 	func me.push(in item Item)
 	{
 		me.link = StackLink<Item>(take item, take me.link)
-		me.count = me.count + 1
+		me.count += 1
 	}
 	
 	# Removes and returns the top item.
 	func me.pop() out Item
 	{
 		var top = take me.link
-		if top == nil { fatal "Stack is empty." }
+		if !top { fatal "Stack is empty." }
 		me.link = take top.next
-		me.count = me.count - 1
+		me.count -= 1
 		return top.release()
 	}
 	
 	# The top item.
 	func me.peek() ref Item
 	{
-		if me.link == nil { fatal "Stack is empty." }
+		if !me.link { fatal "Stack is empty." }
 		return me.link.item
 	}
 	
 	# Removes every item, one link at a time so a long stack does not recurse.
 	func me.clear()
 	{
-		for me.link != nil
-		{
+		for me.link {
 			var top = take me.link
-			if top != nil { me.link = take top.next }
+			if top { me.link = take top.next }
 		}
 		me.count = 0
 	}
@@ -53,8 +58,7 @@ piece Stack<Item>
 	iter me.each() Item
 	{
 		ref link StackLink<Item>? = me.link
-		for link != nil
-		{
+		for link {
 			yield link.item
 			link = link.next
 		}

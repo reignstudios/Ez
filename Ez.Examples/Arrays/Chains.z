@@ -1,0 +1,19 @@
+init()
+{
+	var ints = Chain<Int>()
+	var nums = Stack<Num>()
+	
+	for i = Int.countTo(4) { ints.add(i + 1) }
+	for i = Int.countTo(4) { nums.push(i * 2.5) }
+	
+	IO.write("ints.count: %i\n", ints.count)
+	IO.write("nums.count: %i\n", nums.count)
+	
+	IO.write("ints: [ ")
+	for i = ints.each() { IO.write("%i, ", i) }
+	IO.print("]")
+	
+	IO.write("nums: [ ")
+	for n = nums.each() { IO.write("%.1f, ", n) }
+	IO.print("]")
+}

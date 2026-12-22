@@ -12,100 +12,116 @@ piece Chain<Item>
 		me.count = 0
 	}
 	
-	fini() { me.clear() }
+	fini()
+	{
+		me.clear()
+	}
 	
-	func me.isEmpty() Bool { return me.count == 0 }
+	func me.isEmpty() Bool
+	{
+		return me.count == 0
+	}
 	
 	# Adds the item at the end.
-	func me.add(in item Item) { me.addLast(take item) }
+	func me.add(in item Item)
+	{
+		me.addLast(take item)
+	}
 	
 	# Adds the item at the start.
 	func me.addFirst(in item Item)
 	{
 		out link = ChainLink<Item>(take item)
-		if me.head != nil
-		{
+		
+		if me.head {
 			me.head.prev = link
 			link.next = take me.head
-		}
-		else
-		{
+		} else {
 			me.tail = link
 		}
+		
 		me.head = take link
-		me.count = me.count + 1
+		me.count += 1
 	}
 	
 	# Adds the item at the end.
 	func me.addLast(in item Item)
 	{
 		out link = ChainLink<Item>(take item)
-		ref last ChainLink<Item>! = me.tail
+		ref last = me.tail
 		me.tail = link
-		if last != nil
-		{
+		
+		if last {
 			link.prev = last
 			last.next = take link
-		}
-		else
-		{
+		} else {
 			me.head = take link
 		}
-		me.count = me.count + 1
+		
+		me.count += 1
 	}
 	
 	# Removes and returns the first item.
 	func me.removeFirst() out Item
 	{
 		var link = take me.head
-		if link == nil { fatal "Chain is empty." }
+		if !link { fatal "Chain is empty." }
+		
 		me.head = take link.next
-		if me.head != nil { me.head.prev = nil } else { me.tail = nil }
-		me.count = me.count - 1
+		if me.head {
+			me.head.prev = nil
+		} else {
+			me.tail = nil
+		}
+		
+		me.count -= 1
 		return link.release()
 	}
 	
 	# Removes and returns the last item.
 	func me.removeLast() out Item
 	{
-		if me.tail == nil { fatal "Chain is empty." }
-		ref before ChainLink<Item>! = me.tail.prev
-		me.count = me.count - 1
-		if before != nil
-		{
+		if !me.tail { fatal "Chain is empty." }
+		
+		ref before = me.tail.prev
+		me.count -= 1
+		
+		if before {
 			var link = take before.next
 			me.tail = before
-			if link == nil { fatal "Chain is broken." }
+			if !link { fatal "Chain is broken." }
 			return link.release()
 		}
+		
 		var only = take me.head
 		me.tail = nil
-		if only == nil { fatal "Chain is broken." }
+		
+		if !only { fatal "Chain is broken." }
 		return only.release()
 	}
 	
 	# The first item.
 	func me.first() ref Item
 	{
-		if me.head == nil { fatal "Chain is empty." }
+		if !me.head { fatal "Chain is empty." }
 		return me.head.item
 	}
 	
 	# The last item.
 	func me.last() ref Item
 	{
-		if me.tail == nil { fatal "Chain is empty." }
+		if !me.tail { fatal "Chain is empty." }
 		return me.tail.item
 	}
 	
 	# Removes every item, one link at a time so a long chain does not recurse.
 	func me.clear()
 	{
-		for me.head != nil
-		{
+		for me.head {
 			var link = take me.head
-			if link != nil { me.head = take link.next }
+			if link { me.head = take link.next }
 		}
+		
 		me.tail = nil
 		me.count = 0
 	}
@@ -113,9 +129,8 @@ piece Chain<Item>
 	# Each item from first to last.
 	iter me.each() Item
 	{
-		ref link ChainLink<Item>? = me.head
-		for link != nil
-		{
+		ref link = me.head
+		for link {
 			yield link.item
 			link = link.next
 		}
@@ -124,9 +139,8 @@ piece Chain<Item>
 	# Each item from last to first.
 	iter me.eachReverse() Item
 	{
-		ref link ChainLink<Item>! = me.tail
-		for link != nil
-		{
+		ref link = me.tail
+		for link {
 			yield link.item
 			link = link.prev
 		}
@@ -151,7 +165,9 @@ object ChainLink<Item>
 	
 	fini()
 	{
-		if me.full { free me.item }
+		if me.full {
+			free me.item
+		}
 	}
 	
 	# Moves the item out and leaves the link empty.
