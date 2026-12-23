@@ -1779,7 +1779,7 @@ internal sealed class Lowering
 	private void lowerStore(IrPlace place, Node source, TypeName? targetTypeName, bool fresh = false)
 	{
 		var call = findCall(source);
-		if (call != null && !AsAttribute.allows(this.typeOf(source), targetTypeName))
+		if (call != null && !AutoCastAttribute.allows(this.typeOf(source), targetTypeName))
 		{
 			this.lowerCall(call, place, true, fresh);
 			return;
@@ -2533,7 +2533,7 @@ internal sealed class Lowering
 	{
 		var sourceDefine = source?.getTypeDefine();
 		var targetDefine = target.getTypeDefine();
-		return AsAttribute.allows(source, target) && sourceDefine?.isStruct() == true && targetDefine?.isStruct() == true &&
+		return AutoCastAttribute.allows(source, target) && sourceDefine?.isStruct() == true && targetDefine?.isStruct() == true &&
 			!sourceDefine.hasAttribute<ExternAttribute>() && !targetDefine.hasAttribute<ExternAttribute>() && !target.hasPointerMarks();
 	}
 
@@ -2542,7 +2542,7 @@ internal sealed class Lowering
 		var sourceLayout = MemoryLayout.resolve(sourceName);
 		var targetLayout = MemoryLayout.resolve(targetName);
 		if (sourceLayout.size != targetLayout.size || sourceLayout.alignment != targetLayout.alignment)
-			throw new Compiler.Error($"Aggregate `@as` requires equal size and alignment: {targetName.token.toError()}");
+			throw new Compiler.Error($"Aggregate `@autoCast` requires equal size and alignment: {targetName.token.toError()}");
 
 		return IrValue.reinterpret(this.lowerValue(source), this.lowerType(targetName));
 	}
@@ -3068,7 +3068,7 @@ internal sealed class Lowering
 
 	private IrValue lowerCoerced(Node source, TypeName? targetTypeName, IrType target)
 	{
-		if (targetTypeName != null && AsAttribute.allows(this.typeOf(source), targetTypeName))
+		if (targetTypeName != null && AutoCastAttribute.allows(this.typeOf(source), targetTypeName))
 		{
 			var sourceTypeName = this.typeOf(source);
 			if (isAggregateConversion(sourceTypeName, targetTypeName)) return this.lowerAggregateConversion(source, sourceTypeName!, targetTypeName);

@@ -1,11 +1,11 @@
 using Ez.RAM
 
-struct CastSmall @extern("int8_t") @as(CastWide)
+struct CastSmall @extern("int8_t") @autoCast(CastWide)
 struct CastWide @extern("int64_t")
 
 func readWide(value CastWide) Integer { return Integer::value }
 
-struct Direction<T> @as(CastVector<T>)
+struct Direction<T> @autoCast(CastVector<T>)
 {
 	var me.x T
 }

@@ -464,7 +464,7 @@ public class TypeDefine : KeyDefine
 		{
 			foreach (var attribute in this.attributes)
 			{
-				if (attribute is AsAttribute conversion)
+				if (attribute is AutoCastAttribute conversion)
 				{
 					conversion.target.resolveStructure(ownModule, new CodeScope { owner = this }, null);
 				}

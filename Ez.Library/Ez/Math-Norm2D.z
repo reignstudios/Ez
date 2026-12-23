@@ -1,7 +1,7 @@
 struct Norm2D = N2D<Num>
 #struct Normal2D = N2D<Number>
 
-struct N2D<T> @as(V2D<T>)
+struct N2D<T> @autoCast(V2D<T>)
 {
 	var me.x T
 	var me.y T

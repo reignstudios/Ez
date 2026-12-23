@@ -34,7 +34,7 @@ public sealed class HiddenAttribute : Attribute { }
 public sealed class PrivateAttribute : Attribute { }
 public sealed class PublicAttribute : Attribute { }
 
-public sealed class AsAttribute(Node target) : Attribute
+public sealed class AutoCastAttribute(Node target) : Attribute
 {
 	public readonly Node target = target;
 
@@ -45,7 +45,7 @@ public sealed class AsAttribute(Node target) : Attribute
 		
 		foreach (var attribute in attributes)
 		{
-			if (attribute is not AsAttribute conversion) continue;
+			if (attribute is not AutoCastAttribute conversion) continue;
 			var target = conversion.target.getTypeName()?.substituteGenerics(source);
 			if (target != null && UsedGenerics.typeNamesMatch(target, destination)) return true;
 		}

@@ -485,12 +485,12 @@ public class BinaryOperator : Operator
 			{
 				throw new Compiler.Error($"A cast that drops `const` is only allowed in `@unsafe` code; mark the enclosing function `@unsafe`: {this.token.toError()}");
 			}
-			if (sourceType != null && targetType != null && !AsAttribute.allows(sourceType, targetType))
+			if (sourceType != null && targetType != null && !AutoCastAttribute.allows(sourceType, targetType))
 			{
 				var sourcePointer = sourceType.getPointerDepth(DefineContext.Function, 0) > 0;
 				var targetPointer = targetType.getPointerDepth(DefineContext.Function, 0) > 0;
 				if ((!sourcePointer && isCastAggregate(source)) || (!targetPointer && isCastAggregate(target)))
-					throw new Compiler.Error($"Cannot cast an aggregate value with `::` without a matching `@as` conversion: {this.token.toError()}");
+					throw new Compiler.Error($"Cannot cast an aggregate value with `::` without a matching `@autoCast` conversion: {this.token.toError()}");
 				if ((sourcePointer && !targetPointer && target?.hasAttribute<DecimalAttribute>() == true) ||
 					(targetPointer && !sourcePointer && source?.hasAttribute<DecimalAttribute>() == true))
 					throw new Compiler.Error($"Cannot cast directly between a pointer and a decimal value: {this.token.toError()}");

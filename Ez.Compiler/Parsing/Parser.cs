@@ -1559,15 +1559,15 @@ public struct Parser
 
 	private Attribute parseAttribute()
 	{
-		if (this.token.kind == Token.Kind.LowerCaseWord && this.token.isText("as"))
+		if (this.token.kind == Token.Kind.LowerCaseWord && this.token.isText("autoCast"))
 		{
 			this.readNextToken();
 			if (this.token.kind != Token.Kind.OpenParameter)
-				throw new Compiler.Error($"Expected `(` after `@as`: {this.token.toError()}");
+				throw new Compiler.Error($"Expected `(` after `@autoCast`: {this.token.toError()}");
 			this.readNextToken();
-			var target = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected a type in `@as`: {this.token.toError()}");
+			var target = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected a type in `@autoCast`: {this.token.toError()}");
 			this.readAtrributeStop();
-			return new AsAttribute(target);
+			return new AutoCastAttribute(target);
 		}
 		switch (this.token.kind)
 		{

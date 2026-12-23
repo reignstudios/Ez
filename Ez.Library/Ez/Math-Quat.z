@@ -1,4 +1,4 @@
-struct Quat @as(Vec4D)
+struct Quat @autoCast(Vec4D)
 {
 	var me.x Num
 	var me.y Num

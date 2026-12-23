@@ -1,7 +1,7 @@
 struct Norm3D = N3D<Num>
 #struct Normal3D = N3D<Number>
 
-struct N3D<T> @as(V3D<T>)
+struct N3D<T> @autoCast(V3D<T>)
 {
 	var me.x T
 	var me.y T

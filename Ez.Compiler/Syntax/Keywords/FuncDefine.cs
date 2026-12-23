@@ -564,7 +564,7 @@ public class FuncDefine : KeyDefine
 								arg.hasMemoryAddress()))
 							return false;
 					}
-					if (!argTypeDef.hasAttribute<AsAttribute>()) continue;
+					if (!argTypeDef.hasAttribute<AutoCastAttribute>()) continue;
 				}
 				
 				if ((paramTypeDef is GenericDefine && argTypeDef.isNumeric) ||
@@ -580,7 +580,7 @@ public class FuncDefine : KeyDefine
 				if (paramTypeName!.isNilable() && argTypeName!.isNilable()) continue;
 
 				// Otherwise.. check if types match (including base-type inheritance)!
-				if (!param.isIndirectRef(paramTypeName) && AsAttribute.allows(arg.getTypeName(), paramTypeName)) continue;
+				if (!param.isIndirectRef(paramTypeName) && AutoCastAttribute.allows(arg.getTypeName(), paramTypeName)) continue;
 				if (!argTypeDef.isSameOrDerivedFrom(paramTypeDef)) return false;
 			}
 		}

@@ -469,7 +469,7 @@ public class TypeName : Name
 		var sourceDefine = sourceType.getTypeDefine()?.getTypeDefine();
 		if (targetDefine == null || sourceDefine == null || targetDefine is GenericDefine || sourceDefine is GenericDefine) return null;
 		if (targetDefine == Compiler.cType_Void || sourceDefine == Compiler.cType_Void) return null;
-		if (AsAttribute.allows(sourceType, target)) return null;
+		if (AutoCastAttribute.allows(sourceType, target)) return null;
 
 		var sourceMarks = sourceType.pointerTokens;
 		var flexible = source.findTail<Name>()?.define is VarDefine { flexibleArrayToken: not null } && source is Name or DotOperator;
