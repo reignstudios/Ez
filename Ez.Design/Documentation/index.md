@@ -1,7 +1,7 @@
 ---
 title: Overview
 description: What Ez is, what it is for, and where the language stands today.
-nav_order: 1
+nav_order: 10
 ---
 
 # Ez
@@ -20,18 +20,23 @@ init() { IO.print("Hello, World!") }
 
 ## Status
 
-Ez is in active development. The compiler is written in C# and emits C. Expect missing pieces and breaking changes. In particular, `Text` is still a thin wrapper over a C string, and the standard library is small.
+Ez is in active development. The compiler is written in C# and emits C. Expect missing pieces and breaking changes. The standard library is small: text, collections, vector math and the C standard library.
 
-These pages are a starting point. They introduce the parts of the language that have settled and leave the details to the language specification until each area is ready to document.
+## How these pages are organized
 
-## Where to go next
+Each page covers one feature: what it is, why it exists, an example that compiles, and its limits at a glance. The exact rules live in the [language specification](../Specification/Types.md), and every page links to the sections that hold them.
 
-| Page | What it covers |
+| Section | What it covers |
 |---|---|
 | [Getting started](GettingStarted.md) | Building the compiler and running a first program |
-| [Language basics](Basics.md) | Naming, variables, functions, control flow |
-| [Types](Types.md) | The type categories and when to use each |
-| [Ownership](Ownership.md) | Owners, borrows, weak references, `free` |
-| [Entities and aspects](ECS.md) | The built-in ECS |
-| [Error handling](Errors.md) | `fail`, `fault`, `fatal` and their operators |
-| [Text](Text.md) | Immutable text, joining, searching, `TextBuilder` |
+| [Basics](Basics/index.md) | Naming, variables, numbers, functions, control flow |
+| [Types](Types/index.md) | The type categories, their members, and when to use each |
+| [Ownership](Ownership/index.md) | Owners, borrows, moves, weak references, `free` |
+| [Errors](Errors/index.md) | `fail`, `fault`, `fatal` and their operators |
+| [Modules](Modules/index.md) | Files, packages, `using`, field access, the entry point |
+| [ECS](ECS/index.md) | Entities, aspects and `all` loops |
+| [Library](Library/index.md) | Text, collections, output, math, raw memory |
+| [C interop](C-Interop/index.md) | Pointers, `@extern`, variadic calls, layout |
+| [Tooling](Tooling/index.md) | The `ez` command, configuration, the build cache, C compilers |
+
+Two indexes list everything by name: the [keyword index](KeywordIndex.md) and the [attribute index](AttributeIndex.md).

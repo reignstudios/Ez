@@ -49,6 +49,9 @@ Typed decimal expressions may widen implicitly, but narrowing or converting them
 - **No arithmetic or order.** `+`, `-`, `*`, `/`, `%`, their compound forms, a leading `-` and `<`, `<=`, `>`, `>=` are errors on a `Bool`. `==` and `!=` compare two `Bool` values, and are errors between a `Bool` and a number.
 - **A number is not a condition.** `if`, `else`, the condition form of `for`, `!`, `and` and `or` take a `Bool` (or an optional or weak value, see [ControlFlow.md](ControlFlow.md)). A plain number there is an error that suggests `value != 0`. This includes the result of a C function that returns an integer.
 - **In overloads** a `Bool` matches only a `Bool` parameter, so `show(value Bool)` and `show(value Int)` are distinct.
+
+> **Review:** the compiler does not accept that pair today. Declaring `show(value Bool)` beside `show(value Int)` is rejected with "Overloads cannot differ only by numeric value parameter types" ([Functions.md](Functions.md), "Overloads"), because a `Bool` is declared as a numeric `struct`. Decide which is meant, and fix the other.
+
 - A boolean type gets none of the built-in numeric functions or integer iterators.
 
 ## Arithmetic

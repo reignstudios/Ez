@@ -1,7 +1,7 @@
 ---
 title: Getting started
 description: Build the Ez compiler and run your first program.
-nav_order: 2
+nav_order: 20
 ---
 
 # Getting started
@@ -9,7 +9,7 @@ nav_order: 2
 ## What you need
 
 - The .NET SDK, to build the compiler.
-- A C compiler on your `PATH`. GCC is the default; Clang and MSVC are also supported.
+- A C compiler on your `PATH`. GCC is the default; Clang and MSVC are also supported. See [C compilers](Tooling/CCompilers.md).
 - Windows x64. This is the platform Ez is developed and tested on.
 
 ## Build the compiler
@@ -28,7 +28,8 @@ Ez finds its standard library and C runtime header through two environment varia
 Create a file named `Hello.z`:
 
 ```ez
-init() {
+init()
+{
 	# A simple Ez program.
 	IO.print("Hello, World!")
 }
@@ -40,21 +41,34 @@ Then, from the folder that holds the file:
 ez run Hello
 ```
 
-Each `.z` file is a module named after the file. `init()` is the program's entry point. Ez writes the executable into a `bin` folder next to your source, and keeps its generated C and object files in `bin/cache`. Use `-build PATH` and `-cache PATH` to put them somewhere else.
+The file `Hello.z` is the module `Hello`, and `init()` is the program's [entry point](Modules/EntryPoint.md). A module name starts with an upper-case letter, and so does the file.
 
-## Commands
+## Where the output goes
+
+Ez writes the executable into a `bin` folder next to your source. The generated C and the object files go into a cache folder of their own for each program:
+
+```
+bin/
+  Hello.exe
+  cache/
+    Hello/
+      C/
+        src/
+        obj/
+```
+
+A second run with nothing changed writes nothing. Use `-build PATH` and `-cache PATH` to put the folders somewhere else. See [Build cache](Tooling/BuildCache.md).
+
+## The commands you will use
 
 | Command | What it does |
 |---|---|
-| `ez build <Module>` | Build the program |
-| `ez run <Module>` | Build the program and run it |
-| `ez check <Module>` | Check the program without writing or building anything |
-| `ez help` | List every command and option |
+| `ez run Hello` | Build the program and run it |
+| `ez build Hello` | Build the program |
+| `ez check Hello` | Check every source file in the folder without writing or building anything |
 
-A few useful options:
+A build reads only the modules your program uses, so an error in a file the program does not reach goes unreported. `ez check`, or the `-reparse` option on a build, reads every file. All commands and options are listed under [Driver](Tooling/Driver.md).
 
-| Option | Effect |
-|---|---|
-| `-GCC`, `-Clang`, `-MSVC` | Choose the C compiler |
-| `-debug`, `-safe`, `-fast` | Choose a build mode |
-| `-rebuild` | Ignore the cache and recompile everything |
+## Where to go next
+
+Start with the [Basics](Basics/index.md), then read [Types](Types/index.md) and [Ownership](Ownership/index.md), which is where Ez differs most from other languages.

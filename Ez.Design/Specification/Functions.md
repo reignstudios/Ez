@@ -36,7 +36,7 @@ struct Counter
 
 Functions in one scope may share a name when their parameter lists differ, as `IO.print(message Text)` and `IO.print(message const C.Char*)` do. Initializers overload the same way.
 
-Overloads in the same scope, including initializers, cannot differ solely in their numeric value parameter types. Numeric pointers and references retain their distinct types for overload declarations. A `Bool` parameter is distinct from a numeric one ([Numerics.md](Numerics.md)).
+Overloads in the same scope, including initializers, cannot differ solely in their numeric value parameter types. Numeric pointers and references retain their distinct types for overload declarations.
 
 ## Receivers (`me`)
 
