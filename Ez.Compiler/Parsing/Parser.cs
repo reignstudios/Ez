@@ -1296,12 +1296,8 @@ public struct Parser
 		this.readNextToken(true);
 
 		var nameToken = this.token;
-		//switch (nameToken.kind)
-		//{
-		//	case Token.Kind.LowerCaseWord:
-		//	case Token.Kind.UpperCaseWord: break; // Allow
-		//	default: throw new Compiler.Error($"Unexpected token after definition: {nameToken.toError()}");
-		//}
+		if (nameToken.kind != Token.Kind.UpperCaseWord)
+			throw new Compiler.Error($"A module name must be an UpperCase word: {nameToken.toError()}");
 
 		var existingModule = this.source.scope.modules?.FirstOrDefault(m => m.nameToken.isText(nameToken));
 		if (existingModule != null)

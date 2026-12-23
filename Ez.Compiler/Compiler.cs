@@ -278,6 +278,8 @@ public class Compiler
 
 		// Find or create the module for this segment.
 		var moduleName = pathSegments[pathSegmentIndex].Split('-')[0]; // Namespace by filename text BEFORE hypen.
+		if (!isModuleName(moduleName))
+			throw new Error($"A module name must be an UpperCase word, but `{moduleName}` is not: '{path}'\n - The text after a `-` in a file or folder name is free; the text before it names the module.");
 		var module = ownScope.modules?.FirstOrDefault(m => m.nameToken.isText(moduleName));
 		if (module == null)
 		{
@@ -478,8 +480,19 @@ public class Compiler
 	private static Token newNameSourceToken(string name)
 	{
 		var moduleNameSource = new Source(name);
-		var moduleNameToken = Token.TypeName(moduleNameSource); // TODO: Detect lower-case/upper-case.
+		var moduleNameToken = Token.TypeName(moduleNameSource);
 		return moduleNameToken;
+	}
+
+	// A module name is an UpperCase word: an upper-case letter, then letters, digits and `_`.
+	internal static bool isModuleName(string name)
+	{
+		if (name.Length == 0 || !Lexer.inCharacterSet(name[0], Lexer.UpperCaseWordChars)) return false;
+		for (var i = 1; i < name.Length; ++i)
+		{
+			if (!Lexer.inCharacterSet(name[i], Lexer.WordChars)) return false;
+		}
+		return true;
 	}
 
 	// ---

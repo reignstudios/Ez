@@ -1,0 +1,11 @@
+# A module name is an UpperCase word.
+
+module tools
+{
+	func two() Int { return 2 }
+}
+
+init()
+{
+	var n = tools.two()
+}

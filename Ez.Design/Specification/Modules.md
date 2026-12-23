@@ -7,6 +7,9 @@ Part of the [Ez language specification](../Overview.md).
 - **UpperCase** identifiers denote types and modules.
 - **lowerCase** identifiers denote variables, fields, parameters, functions, enum values, and value constants.
 - Each `.z` source file defines a module matching its file name; sibling files in a directory share a package/namespace hierarchy.
+- **A module name is an UpperCase word**: an upper-case letter followed by letters, digits and `_`. This holds for a module named by a file, by a folder, and by `module Name { ... }`. A `.z` file whose name breaks the rule is an error.
+- **A file or folder name maps to a module path.** A `.` and a folder separator both split the name into segments, and each segment names one module: `Ez/Math.z` and `Ez.Math.z` are both module `Ez.Math`.
+- **The text after the first `-` in a segment is not part of the module name.** `Ez-List.z` and `Ez-Text.z` are both part of module `Ez`, next to `Ez.z`. This is how a large module is split over several files, and how generated code is added to a module. The text after the `-` is free-form. All files of a module share one scope.
 - Each `.ini` config file which corresponds to an adjacent `.z` file provides additional configuration for the source (and its namespace).
 - Folders named `bin` or `cache` (lowercase) hold build output and are never searched for modules.
 - The executable is built into a `bin` folder in the working directory, or the `[Ez]` `BuildPath`. The build cache is the `cache` folder inside the build folder, or the `[Ez]` `CachePath`.
