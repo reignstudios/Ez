@@ -1,0 +1,10 @@
+# A new text lent to a call is dropped when the call returns, so the call cannot return a borrow.
+
+func first(text Text) Text { return text }
+
+init()
+{
+	var a Text = "a"
+	var b Text = "b"
+	ref joined = first(a + b)
+}

@@ -270,6 +270,146 @@ public class BinaryOperator : Operator
 	// For `=` on an owning local: whether the value it replaces is dropped. Set by the ownership analysis.
 	internal PreviousDrop previousDrop;
 
+	// `a + b + c` on texts. The root of a chain holds every operand and the call that makes the result;
+	// a chain of literals only is one literal instead.
+	internal Call? concatCall;
+	internal TextLiteral? foldedLiteral;
+	// `target += a + b`: what is appended, in order.
+	internal Node[]? appendOperands;
+
+	internal static bool isPlainText(TypeName? typeName)
+	{
+		if (typeName == null || typeName.hasPointerMarks() || typeName.isWeak() || typeName.hasQuestionMark()) return false;
+		var define = typeName.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		return define != null && define is not GenericDefine && define == Compiler.ezType_Text?.getTypeDefine();
+	}
+
+	// True when `node` makes a new `Text` that something must own: a constructor, an `out` result or a `+` chain.
+	internal static bool isFreshText(Node node)
+	{
+		node = TakeAction.unwrapParentheses(node);
+		if (node is BinaryOperator { concatCall: not null }) return true;
+		if (node is FailHandler failHandler) return isFreshText(failHandler.node);
+		if (node is FaultHandler faultHandler) return isFreshText(faultHandler.node);
+		if (!isPlainText(node.getTypeName())) return false;
+		if (node is DotOperator dot) node = dot.implicitInitializer ?? dot.nodeB;
+		if (node is Name { implicitInitializer: not null } name) node = name.implicitInitializer;
+		return node is Call call && call.producesOwnerResult;
+	}
+
+	private static void addTextOperand(System.Collections.Generic.List<Node> operands, Node node)
+	{
+		var operand = TakeAction.unwrapParentheses(node);
+		if (operand is BinaryOperator { concatCall: not null } inner)
+		{
+			// The inner chain is part of this one: its own result is never made.
+			inner.concatCall.ownerConsumed = true;
+			foreach (var innerOperand in inner.concatCall.concatOperands!) addTextOperand(operands, innerOperand);
+			return;
+		}
+		if (operand is BinaryOperator { foldedLiteral: not null } folded) operand = folded.foldedLiteral;
+
+		if (operand is TextLiteral literal && operands.Count != 0 && operands[operands.Count - 1] is TextLiteral previous)
+		{
+			// Two literals in a row are one literal. C joins adjacent string literals, which keeps their escapes apart.
+			var text = previous.token.toText() + " " + literal.token.toText();
+			var joined = new Token(new Source(text)) { kind = Token.Kind.TextLiteral, index = 0, last = text.Length, line = previous.token.line };
+			operands[operands.Count - 1] = new TextLiteral(joined);
+			return;
+		}
+		operands.Add(operand is TextLiteral ? operand : node);
+	}
+
+	private static FuncDefine findTextFunction(string name, int parameterCount, bool isInit)
+	{
+		var textDefine = Compiler.ezType_Text!.getTypeDefine()!;
+		if (textDefine.definition is CodeScope scope && scope.funcDefines != null)
+		{
+			foreach (var function in scope.funcDefines)
+			{
+				var isInitFunction = function.keyToken.kind == Token.Kind.InitKeyword;
+				if (isInitFunction != isInit) continue;
+				if (!isInit && !function.nameToken.isText(name)) continue;
+				var count = function.parameters == null ? 0 : function.parameters.Length;
+				if (count == parameterCount) return function;
+			}
+		}
+		throw new Compiler.Error($"The library `Text` has no `{name}`, which `+` on text needs.");
+	}
+
+	private static void useTextFunction(Module? ownModule, FuncDefine function)
+	{
+		if (ownModule == null) return;
+		ownModule.addUsedFuncDefine(function);
+		if (function.ownModule != ownModule) function.isUsedByOtherModules = true;
+	}
+
+	// `a + b` and `a += b` where `a` is a `Text`.
+	private void resolveTextConcat(Module? ownModule, Scope? ownScope)
+	{
+		if (!isPlainText(this.nodeB.getTypeName()))
+			throw new Compiler.Error($"Cannot add `{this.nodeB.getTypeName()?.token.toText()}` to a `Text`; convert it with `Text(value)` first: {this.token.toError()}");
+
+		var isAppend = this.token.kind == Token.Kind.PlusEqualOperator;
+		var operands = new System.Collections.Generic.List<Node>();
+		if (!isAppend) addTextOperand(operands, this.nodeA);
+		addTextOperand(operands, this.nodeB);
+
+		// A fresh operand is owned by the chain, which drops it once its characters are copied.
+		foreach (var operand in operands)
+		{
+			if (isFreshText(operand)) Call.markOwnerConsumed(operand);
+		}
+
+		var append = findTextFunction("append", 1, false);
+		useTextFunction(ownModule, append);
+		var textDefine = Compiler.ezType_Text!.getTypeDefine()!;
+		if (textDefine.freeFuncDefine != null) useTextFunction(ownModule, textDefine.freeFuncDefine);
+
+		if (isAppend)
+		{
+			// An operand that could be the target itself must be read before the target changes, so such a
+			// chain is built first and appended as one value.
+			var direct = true;
+			for (int i = 1; i < operands.Count; ++i)
+			{
+				if (operands[i] is not TextLiteral && !isFreshText(operands[i])) direct = false;
+			}
+			if (!direct)
+			{
+				var chain = new BinaryOperator(this.token, operands[0], operands[1]);
+				chain.makeConcatCall(ownModule, ownScope, operands);
+				chain.concatCall!.ownerConsumed = true;
+				operands = new System.Collections.Generic.List<Node> { chain };
+			}
+			this.appendOperands = operands.ToArray();
+			return;
+		}
+
+		if (operands.Count == 1 && operands[0] is TextLiteral literal)
+		{
+			this.foldedLiteral = literal;
+			return;
+		}
+		this.makeConcatCall(ownModule, ownScope, operands);
+	}
+
+	private void makeConcatCall(Module? ownModule, Scope? ownScope, System.Collections.Generic.List<Node> operands)
+	{
+		useTextFunction(ownModule, findTextFunction("reserve", 1, false));
+		var textDefine = Compiler.ezType_Text!.getTypeDefine()!;
+		var typeName = new Name(Token.Ez_Text) { define = textDefine, isPrebound = true };
+		this.concatCall = new Call(typeName, this.token, this.token)
+		{
+			funcDefine = findTextFunction("init", 0, true),
+			isImplicitInitializer = true,
+			concatOperands = operands.ToArray()
+		};
+		useTextFunction(ownModule, this.concatCall.funcDefine);
+		this.concatCall.resolveStatements(ownModule, ownScope, null, null);
+	}
+
 	public BinaryOperator(Token token, Node nodeA, Node nodeB) : base(token)
 	{
 		this.nodeA = nodeA;
@@ -364,6 +504,16 @@ public class BinaryOperator : Operator
 				throw new Compiler.Error($"`{callee.nameToken.toText()}` does not return a value: {this.token.toError()}");
 		}
 
+		// A new text compared with another is owned by the comparison, which drops it.
+		if (this.token.kind is Token.Kind.IsEqualOperator or Token.Kind.NotEqualOperator &&
+			isPlainText(this.nodeA.getTypeName()) && isPlainText(this.nodeB.getTypeName()))
+		{
+			if (isFreshText(this.nodeA)) Call.markOwnerConsumed(this.nodeA);
+			if (isFreshText(this.nodeB)) Call.markOwnerConsumed(this.nodeB);
+			var textDefine = Compiler.ezType_Text!.getTypeDefine()!;
+			if (textDefine.freeFuncDefine != null) useTextFunction(ownModule, textDefine.freeFuncDefine);
+		}
+
 		var operatorKind = this.token.kind;
 		switch (operatorKind)
 		{
@@ -426,6 +576,11 @@ public class BinaryOperator : Operator
 			if (nodeBTypeDef == null) throw new Compiler.Error($"Node B has no type definition - {token.toError()}");
 
 			if (nodeATypeDef is GenericDefine) return;
+			if (operatorKind == Token.Kind.PlusOperator && isPlainText(this.nodeA.getTypeName()))
+			{
+				this.resolveTextConcat(ownModule, ownScope);
+				return;
+			}
 			if (nodeATypeDef.isNumeric)
 			{
 				if (!nodeBTypeDef.isNumeric && nodeBTypeDef is not GenericDefine)
@@ -642,6 +797,7 @@ public class BinaryOperator : Operator
 		}
 
 		if (this.token.kind == Token.Kind.CastOperator) return this.nodeB.getTypeName();
+		if (this.concatCall != null || this.foldedLiteral != null) return Compiler.ezType_Text!.getTypeDefine()!.getTypeName();
 		if (this.token.kind == Token.Kind.NilHandlerOperator)
 		{
 			var sideType = this.nilHandlerSide().getTypeName();
@@ -740,7 +896,7 @@ public class BinaryOperator : Operator
 	{
 		// `a ?? b` selects one of two existing values.
 		if (this.token.kind == Token.Kind.NilHandlerOperator) return this.nodeA.hasMemoryAddress() && (FailHandler.isExit(this.nodeB) || this.nodeB.hasMemoryAddress());
-		return false;
+		return this.foldedLiteral != null; // A chain of literals is one literal.
 	}
 
 	public override int getPointerDepth(DefineContext context, int depth)

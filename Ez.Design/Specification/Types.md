@@ -90,6 +90,16 @@ The sections below are normative; the table is a summary.
 	- A C string does not convert to `Text` implicitly, since it has no header. `Text(cstring)` copies it.
 - **`@toParam`**: a field marked `@toParam` is what a value of its type passes in a C variadic (`...`) position. `Text.string` is marked, so `IO.write("%s", name)` passes the characters.
 - **Comparison**: `==`, `!=` and `match` compare the counts first and then the characters.
+- **Concatenation**: `a + b` makes a new text, a fresh owner like a constructor result.
+	- A chain (`a + b + c`, with or without parentheses) is one operation: one buffer of exactly the summed size, into which each operand is copied.
+	- Literals next to each other join at compile time. A chain of literals only is a literal and allocates nothing.
+	- `a += b` appends. A text that holds its buffer alone grows in place, doubling the buffer when it is full; otherwise it moves to a new buffer and lets go of the old one at once.
+	- Both operands must be texts.
+- **New text held by the compiler**: a new `Text` (a constructor result, an `out` result, a `+` chain) may be used in four places without a `var`. The compiler owns it and drops it, on a failure exit as well.
+	- An operand of `+`, `+=`, `==` or `!=`: dropped when the operation is done.
+	- An argument to a borrowing parameter (`greet(a + b)`): dropped when the call returns. The call must not return a borrow (a `ref` or unmarked `piece`/`tuple`, a raw pointer, or a tuple that holds a `ref`), which could refer to it.
+	- A `ref` declaration (`ref x = a + b`): a hidden `var` in the same scope owns it, and it is dropped at scope exit like any `var`. Re-aiming `x` does not drop it earlier.
+	- This is the exception to "the compiler never creates hidden temporaries to hold an owner" in [Bindings.md](Bindings.md). It is granted to `Text` only.
 
 ## `memory`
 - **Model intent**: Variable-sized heap instances with a single owner and no weak references. Used for buffers whose size is chosen at construction, such as transfer-data buffers. Like every Ez-managed heap instance, a `memory` instance lost inside a `free { ... }` scope stays alive until that scope drains, which keeps borrows of it safe from use-after-free there.

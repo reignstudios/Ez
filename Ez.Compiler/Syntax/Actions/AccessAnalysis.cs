@@ -142,7 +142,7 @@ internal static class AccessAnalysis
 	internal static bool refersToLiteral(Node place)
 	{
 		place = TakeAction.unwrapParentheses(place);
-		if (place is TextLiteral) return true;
+		if (place is TextLiteral or BinaryOperator { foldedLiteral: not null }) return true;
 		if (place is Bracket { isValueOf: true } valueOf) return refersToLiteral(valueOf.node);
 		return place is Name { define: DataDefine { refersToLiteral: true } } and not TypeName;
 	}

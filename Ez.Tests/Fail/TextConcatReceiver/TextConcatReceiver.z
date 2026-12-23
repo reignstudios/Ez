@@ -1,0 +1,8 @@
+# A new text is not a receiver: nothing would own it.
+
+init()
+{
+	var a Text = "a"
+	var b Text = "b"
+	var count = (a + b).count
+}

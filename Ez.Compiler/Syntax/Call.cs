@@ -24,6 +24,9 @@ public class Call : Bracket
 	// The reason the last overload was rejected for mixing array (`[]`) and instance (`*`) pointers.
 	internal string? pointerKindError;
 
+	// The operands of a text `+` chain, when this call makes its result. See `BinaryOperator.concatCall`.
+	internal Node[]? concatOperands;
+
 	// The module whose access rights apply to this call.
 	internal Module? accessModule;
 
@@ -39,6 +42,20 @@ public class Call : Bracket
 		}
 		return this.funcDefine.returnDefine != null && this.funcDefine.returnDefine.isOut() &&
 			this.funcDefine.returnDefine.movesOwner(this.genericReturnTypeName);
+	}
+
+	// True when the result may refer to storage an argument lent: a reference, a raw pointer, or a value that carries one.
+	private bool returnsBorrow()
+	{
+		var returnDefine = this.funcDefine?.returnDefine;
+		if (returnDefine == null || this.funcDefine!.keyToken.kind == Token.Kind.InitKeyword) return false;
+		var typeName = this.getTypeName() ?? returnDefine.getTypeName();
+		if (typeName == null) return false;
+		if (typeName.isWeak()) return false;
+		if (typeName.hasPointerMarks()) return true;
+		if (!returnDefine.isOut() && returnDefine.isIndirectRef(typeName)) return true;
+		// A heap instance cannot hold a reference to a temporary, so a reference to one is safe to return.
+		return FreeScope.carriesBorrow(typeName);
 	}
 
 	// Marks the call that produces the value of `node` as owned by its destination.
@@ -69,6 +86,10 @@ public class Call : Bracket
 		else if (node is Call call)
 		{
 			call.ownerConsumed = true;
+		}
+		else if (node is BinaryOperator { concatCall: not null } concat)
+		{
+			concat.concatCall.ownerConsumed = true;
 		}
 	}
 
@@ -300,6 +321,14 @@ public class Call : Bracket
 				var arg = this.arguments[i];
 
 				CopyAction.validateOwningTarget(arg, param.getEffectiveKeyKind(paramTypeDef));
+
+				if (param.isIndirectRef(paramTypeName) && BinaryOperator.isPlainText(paramTypeName) && BinaryOperator.isFreshText(arg))
+				{
+					// The temporary that owns a lent text is dropped when the call returns, so nothing borrowed may come back.
+					if (this.returnsBorrow())
+						throw new Compiler.Error($"Cannot pass a new `Text` to `{this.funcDefine.nameToken.toText()}`, which returns a borrow that could refer to it; assign the text to a `var` first: {this.openToken.toError()}");
+					markOwnerConsumed(arg);
+				}
 				
 				if (param.movesOwner(paramTypeName))
 				{
@@ -340,7 +369,8 @@ public class Call : Bracket
 						paramTypeName != null &&
 						paramTypeName.hasQuestionMark()
 					) &&
-					!arg.hasMemoryAddress())
+					!arg.hasMemoryAddress() &&
+					!(BinaryOperator.isPlainText(paramTypeName) && BinaryOperator.isFreshText(arg)))
 				{
 					throw new Compiler.Error($"`ref` parameter of a value type requires an addressable argument: {this.openToken.toError()}");
 				}

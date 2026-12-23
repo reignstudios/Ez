@@ -99,6 +99,21 @@ piece Text
 		return textHeader(me.string).refs == 0
 	}
 	
+	# Makes room for `capacity` characters in a buffer this record holds alone, keeping the characters.
+	# The compiler calls it once before the appends of a `+` chain, so a chain is one allocation.
+	func me.reserve(capacity Count) @unsafe
+	{
+		if capacity <= me.count { return } # Nothing to add, which includes the empty text.
+		var header = textHeader(me.string)
+		if header.refs == 0 and Count::header.capacity >= capacity { return }
+		var fresh = allocTextBuffer(capacity)
+		C.String.memcpy(fresh, me.string, me.count)
+		fresh[me.count] = 0
+		if header.refs > 0 { header.refs -= 1 }
+		else header.refs == 0 { RAM.freeFlex(header) }
+		me.string = fresh
+	}
+
 	# `me += other`. The value becomes the old characters followed by `other`.
 	# A sole holder with room appends in place; otherwise a new buffer replaces the old one, which is released at once.
 	func me.append(other Text) @unsafe

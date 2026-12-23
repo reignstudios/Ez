@@ -70,6 +70,7 @@ An optional mark (`T?`) cannot be combined with `in` or `out` on a `piece` or `t
 
 - A constructor of an owning type (`object`, `memory`, `error`, `piece`, `tuple`) and a call with an `out` return each produce a fresh owner. The result **must** go directly to an owning destination: a `var` or `out` binding (local, field, or global), an `in` argument, an `out` return, or `fault`. Anything else is a compile-time error, since nothing would destroy the value.
 - The compiler never creates hidden temporaries to hold an owner. A fresh owner cannot be discarded as a statement (`Part(1)`), bound to a `ref`, passed to a borrowing parameter (`peek(Obj(1))`), used as a receiver (`Part(1).get()`, `make(1).id`), or returned from a function without an `out` return. Assign it to a local first.
+	- **Exception:** a new `Text` may be an operand, an argument to a borrowing parameter, or the value of a `ref` declaration. See [Types.md](Types.md#text).
 - `entity` constructors are exempt: the ECS owns the instance, so the result is a borrow.
 
 ## Function parameters and return bindings

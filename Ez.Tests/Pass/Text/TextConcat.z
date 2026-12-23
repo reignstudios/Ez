@@ -1,0 +1,121 @@
+# `+` on texts: one buffer for a whole chain, literals fold, and new texts are owned by a temporary.
+
+func refsOf(text Text) Int @unsafe
+{
+	return Int::textHeader(text.string).refs
+}
+
+func capacityOf(text Text) Count @unsafe
+{
+	return Count::textHeader(text.string).capacity
+}
+
+func lengthOf(text Text) Count { return text.count }
+
+func sameChars(a Text, b Text) Bool { return UIntPtr::a.string == UIntPtr::b.string }
+
+func pick(flag Bool) Text
+{
+	if flag { return "yes" }
+	return "no"
+}
+
+func word(n Int) out Text
+{
+	if n == 1 { return Text("one") }
+	return Text("many")
+}
+
+func early(flag Bool) Int
+{
+	ref made = "a" + pick(flag)
+	if flag { return 1 }
+	for i = Int.countTo(3)
+	{
+		ref inner = made + "!"
+		if i == 1 { break }
+	}
+	return 2
+}
+
+init()
+{
+	var a Text = "Hello"
+	var b Text = "World"
+
+	# Two operands.
+	var two = a + b
+	if two != "HelloWorld" or two.count != 10 { C.Lib.exit(1) }
+	if refsOf(two) != 0 { C.Lib.exit(2) }
+
+	# A chain is one buffer of exactly the size needed.
+	var chain = a + ", " + b + "!"
+	if chain != "Hello, World!" { C.Lib.exit(3) }
+	if capacityOf(chain) != 13 { C.Lib.exit(4) }
+
+	# Literals fold at compile time: the result is a literal, not a new buffer.
+	var folded Text = "ab" + "cd" + "ef"
+	if folded != "abcdef" or refsOf(folded) >= 0 { C.Lib.exit(5) }
+	var mixed = a + "x" + "y"
+	if mixed != "Helloxy" { C.Lib.exit(6) }
+
+	# Parentheses do not change the result.
+	var grouped = a + (b + "?")
+	if grouped != "HelloWorld?" { C.Lib.exit(7) }
+
+	# A new text as an operand is dropped by the chain.
+	var built = "<" + Text("mid") + ">" + word(1)
+	if built != "<mid>one" { C.Lib.exit(8) }
+
+	# The operands may be the destination.
+	var grow Text = "ab"
+	grow = grow + grow
+	if grow != "abab" { C.Lib.exit(9) }
+	grow = "[" + grow + "]"
+	if grow != "[abab]" { C.Lib.exit(10) }
+
+	# `+=` appends in place once the text holds its own buffer.
+	var s Text = "x"
+	s += "y"
+	if s != "xy" or refsOf(s) != 0 { C.Lib.exit(11) }
+	s += a + b
+	if s != "xyHelloWorld" { C.Lib.exit(12) }
+	s += s
+	if s != "xyHelloWorldxyHelloWorld" { C.Lib.exit(13) }
+	var t Text = "q"
+	t += "-" + t + "-" + t
+	if t != "q-q-q" { C.Lib.exit(14) }
+	t += word(2)
+	if t != "q-q-qmany" { C.Lib.exit(15) }
+
+	# An append loop keeps one buffer, which doubles.
+	var loop = Text(4)
+	for i = Int.countTo(100) { loop += "ab" }
+	if loop.count != 200 or refsOf(loop) != 0 { C.Lib.exit(16) }
+
+	# A copy shares the buffer, and appending to one leaves the other alone.
+	var shared = copy two
+	if !sameChars(shared, two) or refsOf(two) != 1 { C.Lib.exit(17) }
+	shared += "!"
+	if two != "HelloWorld" or shared != "HelloWorld!" or refsOf(two) != 0 { C.Lib.exit(18) }
+
+	# A new text can be lent to a borrowing parameter.
+	if lengthOf(a + b) != 10 { C.Lib.exit(19) }
+	if lengthOf(Text("abc")) != 3 { C.Lib.exit(20) }
+	if lengthOf("a" + "b") != 2 { C.Lib.exit(21) }
+	if !(a + b == two) { C.Lib.exit(22) }
+
+	# A `ref` to a new text has a hidden owner in its scope.
+	ref joined = a + " " + b
+	if joined != "Hello World" { C.Lib.exit(23) }
+	ref made = Text("made")
+	if made.count != 4 { C.Lib.exit(24) }
+	if early(true) != 1 or early(false) != 2 { C.Lib.exit(25) }
+
+	# The empty text.
+	var none Text = ""
+	var still = none + none
+	if still.count != 0 or !still.isEmpty() { C.Lib.exit(26) }
+	var onlyA = none + a
+	if onlyA != "Hello" { C.Lib.exit(27) }
+}

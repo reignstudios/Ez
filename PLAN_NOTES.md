@@ -79,3 +79,23 @@ Judgement calls to review:
 - **The Assimp example (`Rain/Examples/Animation/Skinning.z`) keeps its path as a `const C.Char*`.** With `var path = "..."` it owns a `Text`, which makes it use module `Ez`. `Ez.c` holds the generic specializations of every loaded package, so it pulled in `Rain` and `SDL`, and the link failed because that example links only Assimp. This is an old weakness that the new `Text` exposes, not a `Text` bug. It is on `TODO.md`. **Any program on the Rain package path that uses `Ez` without linking SDL3 will hit it.**
 - A text literal now has members (`"abc".count`). Before, a literal on the left of a `.` was an internal error.
 - Not done here, as planned for later phases: `+` (phase 5), implicit conversions from numbers (phase 6), the element-borrow check and the documentation page (phase 7).
+
+## Text phase 5: concatenation and temporaries
+
+Done: `+` chains with one buffer per chain, compile-time folding of literals, `+=`, new operands dropped by the chain, a new text as an argument to a borrowing parameter, and `ref x = a + b` with a hidden `var`. `Pass/Text/TextConcat.z` and `Pass/Text/TextTemporaries.z` check the buffer size, the folding, and that every temporary is dropped exactly once on `return`, `break`, `fail` and `fault` (through the count of a shared buffer).
+
+How it is built, since the plan left that open:
+
+- A chain is lowered as `Text()`, then `reserve(total)`, then one `append` per operand. `reserve` is a new library function. I did not add a dedicated n-ary concat function, because `append` into a buffer of the right size already copies without growing.
+- **`+=` with several operands appends them one by one** (`s += a + b` is two appends, no temporary). When an operand after the first could be the target itself (`t += "-" + t`), the right side is built first and appended as one value, which costs one more buffer. Literals and new texts never alias, so they always take the direct path.
+- **An adjacent pair of literals is joined as C adjacent literals** (`"a" "b"`), which keeps escapes like `"\x1" + "f"` apart. The folded literal is its own entry in the literal table.
+
+Judgement calls to review:
+
+- **`==` and `!=` also take a new text as an operand** (`a + b == c`). The plan listed only `+`. Without it a comparison of a chain was an error about an unowned result.
+- **A lent argument is dropped when the call returns, not at the end of the statement.** The plan says "to the end of the statement". Since a call that returns a borrow is refused, nothing can still refer to it, so the earlier drop is safe and frees sooner. Tell me if you want the literal reading.
+- **"Returns a borrow" means**: a `ref` or unmarked `piece`/`tuple` result, a raw pointer, or a tuple with a `ref` field. A returned heap reference (`object`) is allowed, since a heap instance cannot hold a reference to a temporary. A function that stores a raw pointer to the text's characters into something that outlives the call is not caught, as with any pointer handed out.
+- **A new text is still not a receiver** (`(a + b).count`, `Text(raw).isEmpty()`). The plan did not ask for it. It reports the usual unowned-result error.
+- **`text += x` on a borrowed parameter** follows the assignment rules of phase 1: a `Text` parameter is a `ref`, so it is written `text[] += x`.
+- The hidden owner of `ref x = ...` is named `ez_owner_N`. It is an ordinary `var` to the ownership analysis, so `return`, `break` and failure exits drop it through the existing scope-exit lists.
+- The exception is hard-wired to `Text` (`BinaryOperator.isFreshText`). The plan's `@autovar` attribute is the place to generalize it.

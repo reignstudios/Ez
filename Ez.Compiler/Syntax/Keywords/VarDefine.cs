@@ -85,6 +85,14 @@ public class VarDefine : DataDefine
 			this.assignment.node is Literal assignLit &&
 			assignLit.token.kind == Token.Kind.NoneLiteral;
 
+		// `ref x = a + b`: a hidden `var` in the same scope owns the new text, and `x` refers to it.
+		if (this.isIndirectRef() && this.assignment != null && this.isLocal() && this.meToken == null &&
+			BinaryOperator.isPlainText(this.typeName) && BinaryOperator.isFreshText(this.assignment.node))
+		{
+			this.needsHiddenOwner = true;
+			return;
+		}
+
 		if (this.isIndirectRef() && this.assignment != null && !(isNilAssignment && this.typeName.hasQuestionMark()) && !this.assignment.node.hasMemoryAddress())
 		{
 			throw new Compiler.Error($"`ref` binding to a value type requires an addressable target: {this.nameToken.toError()}");
@@ -119,6 +127,30 @@ public class VarDefine : DataDefine
 			if (this.isLocal())
 				this.assignment.node = TakeAction.moveFromOwningField(this.assignment.node, this, ownModule, this.ownDefine, ownScope as CodeScope, this.nameToken);
 		}
+	}
+
+	internal bool needsHiddenOwner;
+	private static int hiddenOwnerCount;
+
+	// Splits `ref x = <new text>` into `var hidden = <new text>` and `ref x = hidden`. Returns the hidden `var`,
+	// which goes in front of this declaration.
+	internal VarDefine makeHiddenOwner(Module? ownModule, CodeScope scope)
+	{
+		this.needsHiddenOwner = false;
+		var text = "ez_owner_" + (++hiddenOwnerCount);
+		var nameToken = new Token(new Source(text)) { kind = Token.Kind.LowerCaseWord, index = 0, last = text.Length, line = this.nameToken.line };
+		var textDefine = Compiler.ezType_Text!.getTypeDefine()!;
+		var hidden = new VarDefine(ownModule, this.ownDefine, scope, Token.VarKeyword, null, nameToken, null, null, null);
+		hidden.typeName = textDefine.getTypeName();
+		hidden.typeDefine = textDefine;
+
+		// The value is already resolved, so it is moved over as it is.
+		hidden.assignment = this.assignment;
+		Call.markOwnerConsumed(hidden.assignment!.node);
+		var name = new Name(nameToken) { define = hidden, isPrebound = true };
+		this.assignment = new Assignment(hidden.assignment.equalToken, name);
+		BinaryOperator.recordBorrowSource(this, name);
+		return hidden;
 	}
 
 	// `@hidden`, `@private` and `@public` set who may read and write a field or a module-level `var`.

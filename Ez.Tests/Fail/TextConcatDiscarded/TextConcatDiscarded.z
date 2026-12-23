@@ -1,0 +1,8 @@
+# The result of a `+` chain is a new text, which something must own.
+
+init()
+{
+	var a Text = "a"
+	var b Text = "b"
+	a + b
+}

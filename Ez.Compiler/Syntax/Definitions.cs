@@ -643,6 +643,18 @@ public class CodeScope : Scope
 			}
 
 			node.resolveStatements(node is NamedDefine { extensionScope: not null } extension ? extension.ownModule : ownModule, this, null, null);
+
+			if (node is VarDefine { needsHiddenOwner: true } borrower)
+			{
+				var hidden = borrower.makeHiddenOwner(ownModule, this);
+				var withHidden = new Node[this.nodes.Length + 1];
+				for (int n = 0; n < i; ++n) withHidden[n] = this.nodes[n];
+				withHidden[i] = hidden;
+				for (int n = i; n < this.nodes.Length; ++n) withHidden[n + 1] = this.nodes[n];
+				this.nodes = withHidden;
+				this.varDefines = (this.varDefines == null) ? [hidden] : this.varDefines.Add(hidden);
+				++i;
+			}
 			CopyAction.validateOwningTarget(node, Token.Kind.None);
 		}
 	}

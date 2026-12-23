@@ -1,0 +1,103 @@
+# A new text that a statement owns is dropped exactly once on every way out of the statement.
+
+error Trouble { init() { } }
+
+func refsOf(text Text) Int @unsafe
+{
+	return Int::textHeader(text.string).refs
+}
+
+# A new record that shares the buffer of `text`, so the buffer's count shows whether it is still alive.
+func share(text Text) out Text { return copy text }
+
+func risky(flag Bool) out Text
+{
+	if flag { fail }
+	return Text("ok")
+}
+
+func faulty(flag Bool) out Text
+{
+	if flag { fault Trouble() }
+	return Text("ok")
+}
+
+func lengthOf(text Text) Count { return text.count }
+
+func lengthOfBoth(a Text, b Text) Count { return a.count + b.count }
+
+func joinOrFail(base Text, flag Bool) out Text
+{
+	return share(base) + "-" + risky(flag) + share(base) !? fail
+}
+
+func caughtFault(base Text, flag Bool) Int
+{
+	var joined = share(base) + faulty(flag) !! e Trouble { return 1 }
+	if joined != "baseok" { return 0 }
+	return 2
+}
+
+func viaReturn(base Text, flag Bool) Int
+{
+	ref held = share(base)
+	if flag { return 1 }
+	return 2
+}
+
+init()
+{
+	var base = Text("base")
+	if refsOf(base) != 0 { C.Lib.exit(1) }
+
+	# Operands of a chain.
+	var joined = share(base) + "+" + share(base)
+	if joined != "base+base" or refsOf(base) != 0 { C.Lib.exit(2) }
+
+	# A failing operand: the operands already made are dropped.
+	var kept = share(base) + risky(true) !? Text("failed")
+	if kept != "failed" or refsOf(base) != 0 { C.Lib.exit(3) }
+	var fine = share(base) + risky(false) !? Text("failed")
+	if fine != "baseok" or refsOf(base) != 0 { C.Lib.exit(4) }
+
+	# The failure leaves the function.
+	var passed = joinOrFail(base, true) !? Text("left")
+	if passed != "left" or refsOf(base) != 0 { C.Lib.exit(5) }
+	var whole = joinOrFail(base, false) !? Text("left")
+	if whole != "base-okbase" or refsOf(base) != 0 { C.Lib.exit(6) }
+
+	# A faulting operand.
+	if caughtFault(base, true) != 1 or caughtFault(base, false) != 2 or refsOf(base) != 0 { C.Lib.exit(7) }
+
+	# Lent arguments are dropped when the call returns.
+	if lengthOf(share(base)) != 4 or refsOf(base) != 0 { C.Lib.exit(8) }
+	if lengthOfBoth(share(base), share(base) + "!") != 9 or refsOf(base) != 0 { C.Lib.exit(9) }
+
+	# A handler inside the statement: the argument made before it is still alive for the call.
+	if lengthOfBoth(share(base), risky(true) !? Text("xy")) != 6 or refsOf(base) != 0 { C.Lib.exit(17) }
+
+	# A comparison drops its new operand.
+	if share(base) != base or refsOf(base) != 0 { C.Lib.exit(10) }
+
+	# `+=` drops its new operands.
+	var grown Text = "g"
+	grown += share(base) + share(base)
+	if grown != "gbasebase" or refsOf(base) != 0 { C.Lib.exit(11) }
+
+	# The hidden owner of a `ref` lives to the end of its scope, and is dropped on `return` and `break`.
+	if viaReturn(base, true) != 1 or viaReturn(base, false) != 2 or refsOf(base) != 0 { C.Lib.exit(12) }
+	for i = Int.countTo(3)
+	{
+		ref held = share(base)
+		if refsOf(base) != 1 { C.Lib.exit(13) }
+		if i == 1 { break }
+	}
+	if refsOf(base) != 0 { C.Lib.exit(14) }
+	if true
+	{
+		ref held = share(base) + "x"
+		ref other = share(base)
+		if refsOf(base) != 1 { C.Lib.exit(15) }
+	}
+	if refsOf(base) != 0 { C.Lib.exit(16) }
+}

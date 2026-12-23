@@ -635,6 +635,8 @@ internal sealed class Lowering
 		var outer = this.statements;
 		var body = new List<IrStatement>();
 		this.statements = body;
+		// A handler in the same statement only ends what was made inside the part it guards.
+		this.lowerPendingTextDrops(this.faultLabel >= 0 ? this.faultPendingMark : 0);
 		if (this.faultLabel >= 0)
 		{
 			body.Add(IrStatement.leave(this.faultLabel));
@@ -699,9 +701,12 @@ internal sealed class Lowering
 		this.statements = guarded;
 		var previous = this.faultLabel;
 		this.faultLabel = faultedLabel;
+		var previousFaultMark = this.faultPendingMark;
+		this.faultPendingMark = this.pendingTexts.Count;
 		if (slot != null) this.lowerStore(slot, guardedNode, typeName, true);
 		else this.lowerStatement(guardedNode);
 		this.faultLabel = previous;
+		this.faultPendingMark = previousFaultMark;
 		guarded.Add(IrStatement.leave(doneLabel));
 
 		var whole = new List<IrStatement>();
@@ -821,6 +826,7 @@ internal sealed class Lowering
 		var outer = this.statements;
 		var body = new List<IrStatement>();
 		this.statements = body;
+		this.lowerPendingTextDrops(this.failLabel >= 0 ? this.failPendingMark : 0);
 		if (this.failLabel >= 0)
 		{
 			body.Add(IrStatement.leave(this.failLabel));
@@ -848,9 +854,12 @@ internal sealed class Lowering
 		this.statements = guarded;
 		var previous = this.failLabel;
 		this.failLabel = failedLabel;
+		var previousFailMark = this.failPendingMark;
+		this.failPendingMark = this.pendingTexts.Count;
 		if (slot != null) this.lowerStore(slot, failHandler.node, typeName, true);
 		else this.lowerStatement(failHandler.node);
 		this.failLabel = previous;
+		this.failPendingMark = previousFailMark;
 		guarded.Add(IrStatement.leave(doneLabel));
 
 		var whole = new List<IrStatement>();
@@ -1522,6 +1531,117 @@ internal sealed class Lowering
 		this.statements.Add(IrStatement.switchOn(value, cases));
 	}
 
+	// Fresh texts that the statement being lowered still has to drop, in the order they were made.
+	private readonly List<IrPlace> pendingTexts = new List<IrPlace>();
+	private int failPendingMark; // How many were pending when the innermost `!?` began.
+	private int faultPendingMark; // The same for `!!`.
+
+	private TypeDefine textDefine()
+	{
+		return Compiler.ezType_Text!.getTypeDefine()!;
+	}
+
+	// Builds a fresh text in a temporary that stays pending until its user drops it.
+	private IrPlace lowerPendingText(Node source)
+	{
+		var temporary = IrPlace.ofLocal(this.function.addTemporary(this.textType()));
+		this.lowerStore(temporary, source, this.textDefine().getTypeName(), true);
+		this.pendingTexts.Add(temporary);
+		return temporary;
+	}
+
+	// Drops the pending texts from `first` on, newest first. They stay listed: a failure exit and the normal
+	// path each drop them once.
+	private void lowerPendingTextDrops(int first)
+	{
+		var define = this.textDefine();
+		for (int i = this.pendingTexts.Count - 1; i >= first; --i)
+		{
+			this.lowerDrop(this.pendingTexts[i], define.getTypeName()!, define, false);
+		}
+	}
+
+	private void releasePendingTexts(int mark)
+	{
+		this.lowerPendingTextDrops(mark);
+		this.pendingTexts.RemoveRange(mark, this.pendingTexts.Count - mark);
+	}
+
+	// The record of each operand of a chain. A fresh operand is built into a pending temporary.
+	private List<IrPlace> lowerTextOperands(Node[] operands)
+	{
+		var places = new List<IrPlace>();
+		foreach (var operand in operands)
+		{
+			if (BinaryOperator.isFreshText(operand))
+			{
+				places.Add(this.lowerPendingText(operand));
+				continue;
+			}
+			var value = this.lowerValue(operand);
+			if (value.type.kind == IrTypeKind.Pointer) places.Add(IrPlace.ofTarget(value));
+			else places.Add(this.placeOf(value));
+		}
+		return places;
+	}
+
+	private string textFunctionSymbol(string name)
+	{
+		var define = this.textDefine();
+		foreach (var function in ((CodeScope)define.definition!).funcDefines!)
+		{
+			if (function.keyToken.kind == Token.Kind.FuncKeyword && function.nameToken.isText(name))
+				return this.names.calleeSymbol(function, define.getTypeName(), null);
+		}
+		throw unsupported("text function");
+	}
+
+	// `a + b + c`: one buffer for the whole chain, then each operand is appended in place.
+	private IrValue? lowerTextConcat(Call call, IrPlace? result, bool needValue, bool fresh)
+	{
+		var mark = this.pendingTexts.Count;
+		var operands = this.lowerTextOperands(call.concatOperands!);
+		var countType = IrType.primitive("size_t", IrNumeric.Unsigned, 8);
+		IrValue total = IrValue.read(IrPlace.ofField(operands[0], "_count", countType));
+		for (int i = 1; i < operands.Count; ++i)
+		{
+			total = IrValue.binary(IrBinaryOp.Add, total, IrValue.read(IrPlace.ofField(operands[i], "_count", countType)), countType);
+		}
+
+		// The operands may read the destination (`s = s + x`), so it is only written once they are copied.
+		var type = this.textType();
+		var destination = result;
+		if (destination == null || !fresh || !IrType.same(destination.type, type))
+			destination = IrPlace.ofLocal(this.function.addTemporary(type));
+
+		this.lowerInvokeCore(call.funcDefine!, null, null, null, false, IrValue.addressOf(destination), null, null, false, false, call);
+		this.statements.Add(IrStatement.call(this.textFunctionSymbol("reserve"), new[] { this.addressOf(destination), total }, null));
+		var append = this.textFunctionSymbol("append");
+		foreach (var operand in operands)
+		{
+			this.statements.Add(IrStatement.call(append, new[] { this.addressOf(destination), this.addressOf(operand) }, null));
+		}
+		this.releasePendingTexts(mark);
+
+		if (result != null && destination != result) this.statements.Add(IrStatement.assign(result, IrValue.read(destination)));
+		if (!needValue) return null;
+		return IrValue.read(result ?? destination);
+	}
+
+	// `target += a + b`: each operand is appended to the target, which grows in place when it holds its buffer alone.
+	private void lowerTextAppend(BinaryOperator oper)
+	{
+		var mark = this.pendingTexts.Count;
+		var target = this.lowerPlace(oper.nodeA);
+		var operands = this.lowerTextOperands(oper.appendOperands!);
+		var append = this.textFunctionSymbol("append");
+		foreach (var operand in operands)
+		{
+			this.statements.Add(IrStatement.call(append, new[] { this.addressOf(target), this.addressOf(operand) }, null));
+		}
+		this.releasePendingTexts(mark);
+	}
+
 	// Leaves 0 in `order` when two texts are equal: the counts are compared first, then the characters.
 	private void lowerTextCompare(IrValue a, IrValue b, IrPlace order)
 	{
@@ -1544,11 +1664,11 @@ internal sealed class Lowering
 	// `a == b` and `a != b` on two texts.
 	private IrValue lowerTextEquality(BinaryOperator oper)
 	{
-		var a = this.lowerValue(oper.nodeA);
-		if (containsCall(oper.nodeB) && !this.isStable(a)) a = this.spill(a);
-		var b = this.lowerValue(oper.nodeB);
+		var mark = this.pendingTexts.Count;
+		var operands = this.lowerTextOperands(new[] { oper.nodeA, oper.nodeB });
 		var order = IrPlace.ofLocal(this.function.addTemporary(IrType.primitive("int", IrNumeric.Signed, 4)));
-		this.lowerTextCompare(a, b, order);
+		this.lowerTextCompare(IrValue.read(operands[0]), IrValue.read(operands[1]), order);
+		this.releasePendingTexts(mark);
 		var op = oper.token.kind == Token.Kind.IsEqualOperator ? IrBinaryOp.Equal : IrBinaryOp.NotEqual;
 		return IrValue.binary(op, IrValue.read(order), IrValue.ofInteger(0, order.type), this.boolType());
 	}
@@ -1619,6 +1739,7 @@ internal sealed class Lowering
 	{
 		node = TakeAction.unwrapParentheses(node);
 		if (node is Call call) return call;
+		if (node is BinaryOperator { concatCall: not null } concat) return concat.concatCall;
 		if (node is Name { implicitInitializer: not null } name) return name.implicitInitializer;
 		if (node is DotOperator dot)
 		{
@@ -1988,6 +2109,12 @@ internal sealed class Lowering
 			return;
 		}
 
+		if (oper.appendOperands != null)
+		{
+			this.lowerTextAppend(oper);
+			return;
+		}
+
 		IrBinaryOp op;
 		switch (oper.token.kind)
 		{
@@ -2322,6 +2449,8 @@ internal sealed class Lowering
 	private IrValue lowerBinary(BinaryOperator oper)
 	{
 		if (oper.token.kind == Token.Kind.CastOperator) return this.lowerCast(oper);
+		if (oper.foldedLiteral != null) return this.lowerTextLiteral(oper.foldedLiteral.token.toText());
+		if (oper.concatCall != null) return this.lowerCall(oper.concatCall, null, true)!;
 		if (oper.funcDefine != null) return this.lowerInvoke(oper.funcDefine, oper.nodeA, new[] { oper.nodeB }, null, true, null)!;
 		if (oper.token.kind is Token.Kind.IsEqualOperator or Token.Kind.NotEqualOperator && this.isTextOperand(oper.nodeA) && this.isTextOperand(oper.nodeB))
 			return this.lowerTextEquality(oper);
@@ -2564,6 +2693,7 @@ internal sealed class Lowering
 	{
 		if (call.funcDefine == null) throw unsupported("unresolved call");
 		if (call.isIteratorCall) throw unsupported("special call");
+		if (call.concatOperands != null) return this.lowerTextConcat(call, result, needValue, fresh);
 		if (call.baseInitOwner != null)
 		{
 			if (needValue) throw unsupported("base initializer as value");
@@ -2681,7 +2811,20 @@ internal sealed class Lowering
 	// `context` is the concrete type a generic owner is used as; `values` are the callee's specialization arguments.
 	// `copyReceiver` gives an operator its own copy of a struct receiver: operators build their result in `me`.
 	// `fresh` says `result` holds nothing yet, so a callee with a hidden destination may build directly in it.
+	// A fresh text lent to a borrowing parameter lives in a temporary until the call has returned.
 	private IrValue? lowerInvokeIn(FuncDefine callee, Node? meNode, Node[]? argumentNodes, IrPlace? result, bool needValue, IrValue? basePart, TypeName? context, Generic[]? values, bool copyReceiver = false, bool fresh = false, Call? site = null)
+	{
+		var mark = this.pendingTexts.Count;
+		var value = this.lowerInvokeCore(callee, meNode, argumentNodes, result, needValue, basePart, context, values, copyReceiver, fresh, site);
+		if (this.pendingTexts.Count > mark)
+		{
+			this.lowerPendingTextDrops(mark);
+			this.pendingTexts.RemoveRange(mark, this.pendingTexts.Count - mark);
+		}
+		return value;
+	}
+
+	private IrValue? lowerInvokeCore(FuncDefine callee, Node? meNode, Node[]? argumentNodes, IrPlace? result, bool needValue, IrValue? basePart, TypeName? context, Generic[]? values, bool copyReceiver, bool fresh, Call? site)
 	{
 		var isInit = callee.keyToken.kind == Token.Kind.InitKeyword;
 		var isFini = callee.keyToken.kind == Token.Kind.FiniKeyword;
@@ -2810,6 +2953,11 @@ internal sealed class Lowering
 
 			var isRef = parameter.isIndirectRef(typeName);
 			var type = this.lowerType(typeName);
+			if (isRef && this.isTextType(type) && BinaryOperator.isFreshText(argument))
+			{
+				lowered.Add(this.addressOf(this.lowerPendingText(argument)));
+				continue;
+			}
 			if (isRef) type = IrType.pointer(type);
 			lowered.Add(this.lowerCoerced(argument, isRef ? null : typeName, type));
 		}
@@ -3060,7 +3208,7 @@ internal sealed class Lowering
 		if (node is Parentheses parentheses) return containsCall(parentheses.node);
 		if (node is Name name) return name.implicitInitializer != null;
 		if (node is UnaryOperator unary) return unary.funcDefine != null || containsCall(unary.node);
-		if (node is BinaryOperator binary) return binary.funcDefine != null || containsCall(binary.nodeA) || containsCall(binary.nodeB);
+		if (node is BinaryOperator binary) return binary.funcDefine != null || binary.concatCall != null || containsCall(binary.nodeA) || containsCall(binary.nodeB);
 		if (node is DotOperator dot) return dot.implicitInitializer != null || containsCall(dot.nodeA) || containsCall(dot.nodeB);
 		if (node is Bracket bracket)
 		{

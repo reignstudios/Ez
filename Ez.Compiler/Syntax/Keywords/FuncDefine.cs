@@ -525,7 +525,9 @@ public class FuncDefine : KeyDefine
 				if (argTypeDef == null) throw new Compiler.Error("Argument TypeDefine is null.");
 
 				var isNilArg = arg is Literal argLit && argLit.token.kind == Token.Kind.NoneLiteral;
-				if (param.isIndirectRef(paramTypeName) && !(isNilArg && paramTypeName != null && paramTypeName.hasQuestionMark()) && !arg.hasMemoryAddress())
+				// A fresh text may be lent: a temporary owns it until the call returns.
+				var isLentText = BinaryOperator.isPlainText(paramTypeName) && BinaryOperator.isFreshText(arg);
+				if (param.isIndirectRef(paramTypeName) && !(isNilArg && paramTypeName != null && paramTypeName.hasQuestionMark()) && !arg.hasMemoryAddress() && !isLentText)
 				{
 					if (argTypeDef.isSameOrDerivedFrom(paramTypeDef)) call.temporaryArgumentParameter = param;
 					return false;

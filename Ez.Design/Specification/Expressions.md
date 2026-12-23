@@ -49,6 +49,7 @@ struct Vec2
 }
 ```
 
+- `+` and `+=` on `Text` are built in: see [Types.md](Types.md#text).
 - `func me <op> (other T) Result { ... }` declares a binary operator; `func me - () Result { ... }` declares unary minus. `<op>` is one of `+`, `-`, `*` and `/`. The index operator `[]` is described below.
 - Overloaded operators use the same precedence and associativity as the built-in ones, and their declared return type.
 - Operators may be overloaded on the right-hand type (`me * (n Num)` and `me * (v Vec2)`).
