@@ -25,11 +25,11 @@ init()
 {
 	var bits Bits
 	bits.fraction = 1.0
-	IO.print("`bits.whole`")    # The same four bytes, read as an integer.
+	IO.print(bits.whole)        # The same four bytes, read as an integer.
 
 	var other = bits            # Copied, like a struct.
 	other.whole = 0
-	IO.print("`bits.whole`")    # Unchanged.
+	IO.print(bits.whole)        # Unchanged.
 }
 ```
 

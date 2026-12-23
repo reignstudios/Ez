@@ -31,7 +31,7 @@ init()
 
 	free first                          # `third` moves into the slot of `first`.
 
-	all tag Tag { IO.print("`tag.id`") }    # The order is no longer the order of creation.
+	all tag Tag { IO.print(tag.id) }    # The order is no longer the order of creation.
 
 	ref fourth = Marker(4)              # Reuses the capacity that is already there.
 

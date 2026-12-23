@@ -172,14 +172,12 @@ Left over from the documentation restructure of 2026-12-23 (97 pages in nine fol
 
 Decisions to make. Each has a `> **Review:**` note in the specification that says what the compiler does today:
 
-- [ ] `union`: may it hold an owning `object` field? It is accepted today and the object is never destroyed (`Types.md`, "`union`").
-- [ ] Field types: may an `error` be a field, and should a `struct` be able to hold a `Text`? Today a `struct` holds only `enum`, `union` and `struct` fields (`Types.md`, last note).
-- [ ] `error` base types: `error Missing Problem` is accepted, and a typed `!!` handler for the base does not catch the derived error (`Types.md`, "`error`").
+- [ ] Field types: may an `error` be a field, and should a `struct` be able to hold a `Text`? Today a `struct` and a `union` hold only `enum`, `union` and `struct` fields and raw pointers (`Types.md`, last note).
+- [ ] `union`: it is unsafe everywhere by intent, but nothing enforces that: a union is declared and its fields are read without `@unsafe`. Decide whether using one should require `@unsafe` until the `kind` field exists (`Types.md`, "`union`").
 - [ ] `trait`: what a trait value holds. Nothing is implemented (`Types.md`, "`trait`").
-- [ ] Inheritance: must a base have the category of the derived type (`piece B A` with an `object A` is accepted), and what does redeclaring a base function mean (`Types.md`, "Inheritance")?
+- [ ] Inheritance: a `piece` now inherits only from a `piece`. Still open: must every other base have the category of the derived type (a `struct` with an `object` base passes `ez check` today), and what does redeclaring a base function mean (`Types.md`, "Inheritance")?
 - [ ] Operators: are they meant for `struct` only? They can be declared on an `object` and a `piece` today (`Expressions.md`, "Operator overloads").
 - [ ] Operators without a return type (`func me + (n T) { ... }`): for which categories, what `a += n` means for an operator that declares a return type, and whether unary minus gets the form (`Expressions.md`).
-- [ ] `Bool` overloads: the specification says `show(value Bool)` and `show(value Int)` are distinct; the compiler rejects the pair (`Numerics.md`, "`Bool`").
 - [ ] `match`: the default case, and whether an `enum` match must cover every value. Today there is neither (`ControlFlow.md`, "`match`").
 - [ ] `enum`: explicit values (`north = 1` is a syntax error today) and the underlying integer type (`Types.md`, "`enum`").
 - [ ] Build modes: what `-debug`, `-safe` and `-fast` each promise. Today `-fast` is `-O3`, `-safe` only adds `-fno-strict-aliasing`, and the default build is not optimized (`CInterop.md`, "Build modes").
@@ -194,7 +192,8 @@ Documentation intent to supply. These pages state no intent, or only part of one
 
 Found while checking the examples:
 
-- [ ] `IO.print(number)` fails in the C compiler ("implicit declaration of function 'EzText_me__free'") when the module drops no other `Text`: `init() { IO.print(3) }` is enough. `ez check` passes. The documentation examples print a formatted text instead.
+- [ ] `Text(65)` with a literal selects `init(value Char)` and gives `"A"`, while `Text(n)` with an `Int` variable and `var t Text = 65` give `"65"`. A number literal given to overloaded numeric constructors seems to take the first one declared.
+- [ ] `IO.printf("%s\n", Text(2.5))` is rejected with "Can't find name token - `printf`", while `IO.printf("%s\n", "a" + b)` compiles: an explicit constructor call in a variadic position is not matched.
 - [ ] `using Shapes` does not resolve a child module declared in the same file with `module Shapes { }`; the full path is needed.
 - [ ] `TextView == TextView` passes `ez check`; what it compares is untested and unspecified.
 - [ ] `Ez.Library/Ez-TestBuilder.z` holds `TextBuilder`; the file name looks like a typo.

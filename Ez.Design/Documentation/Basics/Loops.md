@@ -27,10 +27,10 @@ init()
 		if count == 0 { break }
 	}
 
-	for i = Int.countTo(3) { IO.print("`i`") }          # 0, 1, 2
-	for i = Int.countFrom(1, 4) { IO.print("`i`") }     # 1, 2, 3
-	for i = Int.countDown(3) { IO.print("`i`") }        # 3, 2, 1
-	for i = Int.countBack(1, 3) { IO.print("`i`") }     # 3, 2, 1
+	for i = Int.countTo(3) { IO.print(i) }          # 0, 1, 2
+	for i = Int.countFrom(1, 4) { IO.print(i) }     # 1, 2, 3
+	for i = Int.countDown(3) { IO.print(i) }        # 3, 2, 1
+	for i = Int.countBack(1, 3) { IO.print(i) }     # 3, 2, 1
 }
 ```
 
