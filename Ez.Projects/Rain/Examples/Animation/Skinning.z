@@ -4,7 +4,7 @@
 
 init()
 {
-	var path = "CppExample/simple/model.dae"
+	var path const C.Char* = "CppExample/simple/model.dae"
 	var scene = Assimp.importFile(path, Assimp.triangulate)
 	if scene == nil {
 		C.IO.puts(Assimp.getErrorString())

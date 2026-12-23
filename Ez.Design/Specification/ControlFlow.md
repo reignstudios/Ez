@@ -76,7 +76,7 @@ match someEnum {
 - **Shared branches**: values separated by whitespace (spaces or newlines) share the scope that follows them. Because whitespace separates values, a case that uses a binary operator must be parenthesized, as in `(2 + 2) { ... }`.
 - **Selection**: at most one branch runs, and there is no fall-through from one scope into the next. If no case matches, the statement does nothing.
 - **`break`**: a `match` is not a loop. `break` inside a branch leaves the enclosing loop.
-- **Lowering**: integer and `enum` operands lower to a C `switch`. `Text` operands lower to a chain of `if` statements that compare contents with `strcmp`, tried in source order.
+- **Lowering**: integer and `enum` operands lower to a C `switch`. `Text` operands lower to a chain of `if` statements that compare the counts and then the characters (`memcmp`), tried in source order.
 - **Future plans**: an expression form, and a static type-name switch over generic type arguments, resolved at compile time.
 - **To be decided**: the default-case syntax, and whether an `enum` match must cover every value.
 

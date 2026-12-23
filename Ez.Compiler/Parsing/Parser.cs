@@ -1579,6 +1579,11 @@ public struct Parser
 					this.readNextToken();
 					return new UnsafeAttribute();
 				}
+				else if (this.token.isText("toParam"))
+				{
+					this.readNextToken();
+					return new ToParamAttribute();
+				}
 				else if (this.token.isText("hidden"))
 				{
 					this.readNextToken();

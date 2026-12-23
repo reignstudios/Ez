@@ -1,15 +1,15 @@
 object Shader
 {
 	var me.device SDL.GPUDevice*
-	var me.fileName C.Char*
+	var me.fileName const C.Char*
 	var me.gpuShader SDL.GPUShader*
 	var me.gpuShaderStage SDL.GPUShaderStage
 	var me.gpuShaderInfo ShaderInfo
 	
 	init(
 		device SDL.GPUDevice*,
-		basePath C.Char*,
-		fileName C.Char*,
+		basePath const C.Char*,
+		fileName const C.Char*,
 		gpuShaderStage SDL.GPUShaderStage,
 		gpuShaderInfo ShaderInfo
 	) {

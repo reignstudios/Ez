@@ -73,7 +73,7 @@ object Animal
 
 	init(name Text, age Num)
 	{
-		me.name = name
+		me.name = copy name
 		me.age = age
 	}
 

@@ -43,6 +43,12 @@ public partial class Builder_C
 		}
 
 		if (varDef.flexibleArrayToken != null) writer.Write("[]");
+		// A global text that is given no value is the empty text.
+		if (includeInitializer && varDef.assignment == null && varDef.isGlobal() && !varDef.hasAttribute<ExternAttribute>() && isPlainText(varDef.getTypeName()))
+		{
+			writer.Write(" = EZTEXT_EMPTY_INIT");
+		}
+
 		if (includeInitializer && varDef.assignment != null)
 		{
 			this.writeAssignment(writer, varDef.assignment, varDef, context);
@@ -62,5 +68,13 @@ public partial class Builder_C
 
 		writer.Write('_');
 		this.writeToken(writer, parameter.nameToken);
+	}
+
+	private static bool isPlainText(TypeName? typeName)
+	{
+		if (typeName == null || typeName.hasPointerMarks() || typeName.isWeak() || typeName.hasQuestionMark()) return false;
+		var define = typeName.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		return define != null && define == Compiler.ezType_Text?.getTypeDefine();
 	}
 }

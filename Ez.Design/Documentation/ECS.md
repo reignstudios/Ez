@@ -31,7 +31,7 @@ entity Spaceship
 
 	init(name Text)
 	{
-		me.name = name
+		me.name = copy name
 		me.life.health = 100
 		me.place.position = Vec2D(1, 2)
 		me.motion.velocity = Vec2D(3, 3)

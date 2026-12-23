@@ -414,10 +414,31 @@ public class TypeName : Name
 		return true;
 	}
 
-	private static bool isTextPointer(TypeDefine define, int count)
+	// A `Text` converts to a C string and nothing converts to a `Text` on its own. Returns the error text, or null when
+	// neither side is a `Text` (`handled` false) or the conversion is allowed.
+	private static string? findTextConversionError(TypeName target, TypeDefine targetDefine, int targetCount, Node source, TypeName sourceType, TypeDefine sourceDefine, int sourceCount, out bool handled)
 	{
-		if (define == Compiler.ezType_Text?.getTypeDefine()) return count == 0;
-		return define == Compiler.cType_Char && count == 1;
+		var textDefine = Compiler.ezType_Text?.getTypeDefine();
+		var sourceIsText = textDefine != null && sourceDefine == textDefine && sourceCount == 0;
+		var targetIsText = textDefine != null && targetDefine == textDefine && targetCount == 0;
+		handled = sourceIsText || targetIsText;
+		if (!handled || (sourceIsText && targetIsText)) return null;
+
+		if (sourceIsText)
+		{
+			// The characters, as they are: `string` is a NUL-terminated C string.
+			if (targetDefine == Compiler.cType_Char && targetCount == 1)
+			{
+				if (!target.isConst() && source is not Literal)
+					return $"Cannot convert `Text` to `{describeMarks(target, false)}`: the characters of a `Text` cannot be written. Declare the destination `const`";
+				return null;
+			}
+			return $"Cannot convert `Text` to `{describeMarks(target, false)}`; a `Text` converts only to a `const C.Char*` or `const C.Char[]`";
+		}
+
+		if (sourceDefine == Compiler.cType_Char && sourceCount == 1)
+			return $"Cannot convert `{describeMarks(sourceType, false)}` to `Text` implicitly, since a C string has no text header; write `Text(value)`, which copies it";
+		return $"Cannot convert `{describeMarks(sourceType, false)}` to `Text`";
 	}
 
 	private static string describeMarks(TypeName type, bool flexible)
@@ -461,7 +482,10 @@ public class TypeName : Name
 		var targetMarks = target.pointerTokens;
 		var targetCount = targetMarks == null ? 0 : targetMarks.Length;
 
-		if (isTextPointer(targetDefine, targetCount) && isTextPointer(sourceDefine, sourceCount)) return null;
+		var textError = findTextConversionError(target, targetDefine, targetCount, source, sourceType, sourceDefine, sourceCount, out var isTextConversion);
+		if (isTextConversion) return textError;
+		// C strings convert between `Char*` and `Char[]`.
+		if (targetDefine == Compiler.cType_Char && sourceDefine == Compiler.cType_Char && targetCount == 1 && sourceCount == 1) return null;
 		var agrees = pointerMarksAgree(sourceMarks, sourceCount, targetMarks, targetCount);
 		if (!agrees)
 		{
@@ -565,13 +589,6 @@ public class TypeName : Name
 	public bool isEnum()
 	{
 		return (this.typeDefine != null && this.typeDefine.isEnum());
-	}
-
-	public bool isTextual()
-	{
-		if (this.typeDefine == Compiler.ezType_Text) return true;
-		if (this.typeDefine == Compiler.cType_Char && this.hasPointerMarks()) return true;
-		return false;
 	}
 
 	public bool isNilable()

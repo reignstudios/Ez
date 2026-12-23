@@ -1,0 +1,9 @@
+# A text literal cannot be passed to a function that changes its parameter.
+
+func extend(text Text, more Text) { text.append(more) }
+
+init()
+{
+	var more Text = "def"
+	extend("abc", more)
+}

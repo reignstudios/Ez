@@ -220,4 +220,8 @@ public sealed class BooleanLiteral(Token token) : Literal(token)
 	public readonly bool value = token.kind == Token.Kind.TrueLiteral;
 }
 
-public sealed class TextLiteral(Token token) : Literal(token) { }
+// A text literal is a static `Text` record, so it can be borrowed like a variable. Nothing may write it.
+public sealed class TextLiteral(Token token) : Literal(token)
+{
+	public override bool hasMemoryAddress() { return true; }
+}

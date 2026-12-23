@@ -20,7 +20,7 @@ object Image
 {
 	var me.surface Surface*
 	
-	init(path C.Char*)
+	init(path const C.Char*)
 	{
 		var decoded = loadImage(path)
 		if !decoded { fail }
@@ -36,7 +36,7 @@ object Image
 }
 
 # Loads an image file into a mipmapped GPU texture.
-func load(device SDL.GPUDevice*, path C.Char*) out TextureResource
+func load(device SDL.GPUDevice*, path const C.Char*) out TextureResource
 {
 	var image = Image(path) !? fail
 	out texture = upload(device, image.surface) !? fail

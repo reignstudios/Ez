@@ -25,7 +25,7 @@ piece RenderPipe
 	var me.depthTexture SDL.GPUTexture*
 	var me.graphicsPipeline SDL.GPUGraphicsPipeline*
 		
-	init(context Context, useDepth Bool, path C.Char*, vertName C.Char*, fragName C.Char*, standard Bool, vertexStorageCount UInt32, fragmentSamplers UInt32)
+	init(context Context, useDepth Bool, path const C.Char*, vertName const C.Char*, fragName const C.Char*, standard Bool, vertexStorageCount UInt32, fragmentSamplers UInt32)
 	{
 		me.depth = nil
 		me.depthTexture = nil

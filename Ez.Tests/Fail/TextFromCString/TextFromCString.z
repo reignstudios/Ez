@@ -1,0 +1,7 @@
+# A C string does not convert to a `Text` on its own: it has no text header.
+
+init()
+{
+	var raw const C.Char* = "abc"
+	var text Text = raw
+}

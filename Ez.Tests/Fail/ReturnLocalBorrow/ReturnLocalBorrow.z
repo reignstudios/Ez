@@ -1,0 +1,12 @@
+# An unmarked `piece` return is a borrow, and a local does not outlive the call.
+
+func make() Text
+{
+	var text = Text(8)
+	return text
+}
+
+init()
+{
+	ref text = make()
+}

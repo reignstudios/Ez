@@ -32,7 +32,7 @@ object ImportedScene
 {
 	var me.scene const Assimp.Scene*
 	
-	init(path C.Char*, flags UInt32)
+	init(path const C.Char*, flags UInt32)
 	{
 		me.scene = Assimp.importFile(path, flags)
 		if !me.scene {
@@ -47,7 +47,7 @@ object ImportedScene
 	}
 }
 
-func loadMesh(context Context, path C.Char*) out MeshResource3D
+func loadMesh(context Context, path const C.Char*) out MeshResource3D
 {
 	var flags = Assimp.triangulate + Assimp.generateNormals + Assimp.calculateTangentSpace
 	var imported = ImportedScene(path, flags)

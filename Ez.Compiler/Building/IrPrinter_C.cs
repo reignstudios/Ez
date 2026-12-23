@@ -37,11 +37,36 @@ internal sealed class IrPrinter_C
 		writer.WriteLine();
 	}
 
+	// One static record for each distinct text literal of the file.
+	internal void writeTextLiterals(TextWriter writer, List<string> literals, IrType textType)
+	{
+		if (literals.Count == 0) return;
+		writer.WriteLine();
+		writer.WriteLine("/* Text Literals */");
+		for (int i = 0; i < literals.Count; ++i)
+		{
+			writer.Write("EZTEXT(");
+			this.writeType(writer, textType);
+			writer.Write(", ");
+			writer.Write(Lowering.textLiteralSymbol(i));
+			writer.Write(", ");
+			writer.Write(literals[i]);
+			writer.WriteLine(");");
+		}
+	}
+
 	// Writes the initializer of a global.
 	internal void writeConstant(TextWriter writer, IrValue value)
 	{
 		// A compound literal is not a constant expression in C.
 		if (value.kind == IrValueKind.Nil && value.type.kind == IrTypeKind.Weak) writer.Write("{0}");
+		else if (value.kind == IrValueKind.Read && value.text != null && value.place!.kind == IrPlaceKind.Global)
+		{
+			// A text literal: the contents of its static record.
+			writer.Write("EZTEXT_INIT(");
+			writer.Write(value.place.symbol);
+			writer.Write(')');
+		}
 		else this.writeValue(writer, value, false);
 	}
 

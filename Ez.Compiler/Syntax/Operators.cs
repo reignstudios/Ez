@@ -387,6 +387,7 @@ public class BinaryOperator : Operator
 					throw new Compiler.Error($"`=` re-aims the `ref` `{boundName}`, so the right side must be a variable, field or element; to assign the value it refers to, write `{boundName}[] = ...`: {this.token.toError()}");
 				validateRebindLifetime(rebound, this.nodeB, this.token);
 				recordBorrowSource(rebound, this.nodeB);
+				if (AccessAnalysis.refersToLiteral(this.nodeB)) rebound.refersToLiteral = true;
 
 				// The binding now may refer to a place its module cannot write.
 				var blocked = AccessAnalysis.findBlocked(this.nodeB, AccessAnalysis.userModule(ownModule, ownScope));

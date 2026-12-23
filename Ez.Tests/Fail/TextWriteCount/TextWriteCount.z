@@ -1,6 +1,6 @@
 # The fields of a text are read-only outside the library.
 init()
 {
-	var name = NewText("Bob")
+	var name = Text("Bob")
 	name.count = 1
 }

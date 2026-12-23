@@ -62,3 +62,20 @@ Decisions made:
 - `Text(capacity)` builds an empty text with reserved room. Phase 5 uses it for the n-ary concatenation.
 - The empty text's characters come from `Ez_text_empty()` in `Ez.h` (a function-local static), so there is one per C file that uses it. Nothing compares the pointer.
 - **Compiler fix on the way:** reading a field through a pointer returned by a function of another module (`textHeader(s.string).refs`) did not emit the struct's layout in the using module's C file. A call now registers the type a returned pointer refers to.
+
+## Text phase 4: literals, conversions, the old `Text` is gone
+
+Done as planned: `Text` is the counted piece, literals are static `EZTEXT` records (one per distinct literal per C file), a literal with a `C.Char` pointer target stays a bare C literal, conversions are one-way, `@toParam`, and `==`, `!=` and `match` compare the count and then `memcmp`.
+
+Judgement calls to review:
+
+- **An unmarked `piece` or `tuple` return is now really a borrow.** The specification already said so, but the compiler returned such a value by copy. `func describe() Text { return "one" }` needed it, so the return is now the address of the storage, like a `ref` return. With it comes a new error: returning a borrow of a local of the function ("Cannot return a borrow of the local ..."). Nothing in the tests, examples or projects relied on the old behaviour.
+- **Nothing may write a literal.** A `ref` aimed at a literal (`ref x = "A"`), and a literal used as an argument or receiver, are rejected when the function changes that parameter or `me` ("Cannot change a text literal ..."). The check follows a `ref` only when it is aimed at a literal directly. A `ref` aimed at one through another `ref`, or a literal passed down two calls, is not followed. With immutable text nothing in `Text` except `append` changes a record, so this is narrow, but it is a hole until `append` moves to `TextBuilder` or becomes private.
+- **`C.Char*` and `C.Char[]` still convert to each other.** That rule used to come from the `Text` special case. I kept it for the two C kinds, because the C libraries rely on it.
+- **A global `Text` given no value is the empty text** (`EZTEXT_EMPTY_INIT`), so `string` is never `nil`. A global initialized with a literal uses `EZTEXT_INIT`. A global initialized with `Text(...)` is still rejected like every constructor call in a global.
+- **A `def value Text` generic argument can be returned as a borrow.** `Pass/Generics/GenericValues.z` returns one from a function with a `Text` return. It stands for a literal, so I allowed it.
+- **`IO.print` and `IO.write` take `const C.Char*`.** A `Text` converts on the way in, and a literal stays a bare C literal, so the generated C for these calls is unchanged.
+- **Migration**: `me.name = name` became `me.name = copy name` at 5 sites in the examples and 1 in the library (`Problem`). In Rain, the 18 `C.Char*` parameters and fields that only read a string became `const C.Char*`, since a `Text` does not convert to a writable C string.
+- **The Assimp example (`Rain/Examples/Animation/Skinning.z`) keeps its path as a `const C.Char*`.** With `var path = "..."` it owns a `Text`, which makes it use module `Ez`. `Ez.c` holds the generic specializations of every loaded package, so it pulled in `Rain` and `SDL`, and the link failed because that example links only Assimp. This is an old weakness that the new `Text` exposes, not a `Text` bug. It is on `TODO.md`. **Any program on the Rain package path that uses `Ez` without linking SDL3 will hit it.**
+- A text literal now has members (`"abc".count`). Before, a literal on the left of a `.` was an internal error.
+- Not done here, as planned for later phases: `+` (phase 5), implicit conversions from numbers (phase 6), the element-borrow check and the documentation page (phase 7).

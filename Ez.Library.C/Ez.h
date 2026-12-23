@@ -135,19 +135,24 @@ static inline void EzFixedAlloc_free(struct EzFixedAlloc *heap)
 
 /* In front of the characters of every text buffer. `refs` is negative for a literal, which is never counted or freed. */
 struct Ez_text_header { uint32_t capacity; int32_t refs; };
-struct Ez_text_record { const char* string; size_t count; };
 
-/* A text literal: read-only characters with the header in place, and the record that refers to them. */
-#define EZTEXT(name, literal) \
+/* A text literal: read-only characters with the header in place, and the record that refers to them.
+   `type` is the generated struct of `Ez.Text`: a pointer to the characters, then their count. */
+#define EZTEXT(type, name, literal) \
 	static const struct { struct Ez_text_header header; char string[sizeof(literal)]; } \
 		name##_data = { { 0, -1 }, literal }; \
-	static const struct Ez_text_record name = { name##_data.string, sizeof(literal) - 1 }
+	static type name = { name##_data.string, sizeof(literal) - 1 }
 
-/* The characters of the empty text. */
+/* The constant contents of a literal's record, for the initializer of a global. */
+#define EZTEXT_INIT(name) { name##_data.string, sizeof(name##_data.string) - 1 }
+
+/* The characters of the empty text, and the contents of a record that refers to them. */
+static const struct { struct Ez_text_header header; char string[1]; } Ez_text_empty_data = { { 0, -1 }, "" };
+#define EZTEXT_EMPTY_INIT { Ez_text_empty_data.string, 0 }
+
 static inline const char* Ez_text_empty(void)
 {
-	static const struct { struct Ez_text_header header; char string[1]; } data = { { 0, -1 }, "" };
-	return data.string;
+	return Ez_text_empty_data.string;
 }
 
 /* Outcome of a call that may fail: 0 success, 1 fail, 2 fault. */

@@ -7,6 +7,7 @@ public abstract class DataDefine : NamedDefine
 	protected TypeDefine? typeDefine;
 	public Assignment? assignment;
 	internal System.Collections.Generic.List<DataDefine>? borrowSources; // The locals and parameters whose storage a `ref` of an inline type has been aimed at.
+	internal bool refersToLiteral; // A `ref` that has been aimed at a text literal, which nothing may write.
 	internal VarDefine? readOnlySource; // A `ref` bound to a place its module may not write: the field that forbids it.
 
 	public DataDefine(
@@ -108,6 +109,12 @@ public abstract class DataDefine : NamedDefine
 		// Default (unmarked) parameters of pass-by-reference value-layout types (`piece`, `tuple`)
 		// are passed as non-owning borrows (`ref`) per Ez.Design/Specification/Bindings.md.
 		if (this is ParamDefine && !this.hasKeyToken() && checkTypeDef != null && checkTypeDef.isPointerWhenPassed())
+		{
+			return true;
+		}
+
+		// An unmarked `piece` or `tuple` return is a borrow as well.
+		if (this is ReturnDefine && !this.hasKeyToken() && !this.nameToken.isGenerated() && this.nameToken.kind != Token.Kind.InitKeyword && checkTypeDef != null && checkTypeDef is not GenericDefine && checkTypeDef.isPointerWhenPassed())
 		{
 			return true;
 		}

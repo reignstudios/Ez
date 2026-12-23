@@ -91,7 +91,10 @@ public class VarDefine : DataDefine
 		}
 
 		if (this.assignment != null && this.isLocal() && !this.nameToken.isGenerated() && this.isIndirectRef())
+		{
 			BinaryOperator.recordBorrowSource(this, this.assignment.node);
+			if (AccessAnalysis.refersToLiteral(this.assignment.node)) this.refersToLiteral = true;
+		}
 
 		if (this.assignment != null && this.isLocal() && !this.nameToken.isGenerated() && !this.typeName.isConst())
 		{

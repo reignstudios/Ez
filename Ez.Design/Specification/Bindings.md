@@ -89,6 +89,7 @@ An optional mark (`T?`) cannot be combined with `in` or `out` on a `piece` or `t
 - **Return types (`T`, `ref T`, `out T`)**:
 	- Unmodified `T` returns by value for value types or as a non-owning borrow (`ref`) for pass-by-reference types: `object`, `memory`, `error`, `entity`, `aspect`, `piece`, `tuple`
 	- `ref T` explicitly returns a non-owning borrow.
+	- A borrow of an inline type (`ref` of a value type, or an unmarked `piece` or `tuple`) is returned as the address of its storage. Returning a borrow of a local of the function is an error, since the local is destroyed on return.
 	- `out T` explicitly returns an owning binding.
 		- **Allowed types**: `object`, `memory`, `error`, `piece`, `tuple`
 

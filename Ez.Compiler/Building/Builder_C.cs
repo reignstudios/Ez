@@ -64,19 +64,27 @@ public partial class Builder_C : Builder
 	{
 		var sourcePath = pathToSource(cachePath, module);
 		using var stream = new MemoryStream();
+		using var headStream = new MemoryStream();
+
+		// The text literals a file uses are only known once its functions are written, and their records go before them.
+		if (this.lowering == null) this.lowering = new Lowering(this);
+		this.lowering.resetTextLiterals();
+		var textDefine = Compiler.ezType_Text?.getTypeDefine();
+		if (textDefine != null) module.addUsedTypeDefine(textDefine);
 
 		// Write module to output file.
 		{
+			using (var headWriter = new StreamWriter(headStream, leaveOpen: true))
 			using (var writer = new StreamWriter(stream, leaveOpen: true))
 			{
 				// Write the module header.
-				if (module == Compiler.mainModule) writer.WriteLine("#define EZ_DEFINE_FIXED_ALLOC_HEAP");
-				this.writeUseExterns(writer, module);
-				if (module.exitModules.Count != 0 || module.hasExitFinalizers) writer.WriteLine("#include <stdlib.h>");
+				if (module == Compiler.mainModule) headWriter.WriteLine("#define EZ_DEFINE_FIXED_ALLOC_HEAP");
+				this.writeUseExterns(headWriter, module);
+				if (module.exitModules.Count != 0 || module.hasExitFinalizers) headWriter.WriteLine("#include <stdlib.h>");
 
-				writer.WriteLine("#include <Ez.h>");
+				headWriter.WriteLine("#include <Ez.h>");
 
-				this.writeModuleUsedTypes(writer, module); // Write type definitions.
+				this.writeModuleUsedTypes(headWriter, module); // Write type definitions.
 				this.writeModuleUsedFunctions(writer, module); // Write function forward-declares.
 				this.writeModuleUsedGlobalVars(writer, module); // Write local variables from this module.
 				this.writeModuleUsedExternalGlobalVars(writer, module); // Write extern variables NOT from this module.
@@ -131,7 +139,13 @@ public partial class Builder_C : Builder
 				}
 			}
 		}
-		var generated = stream.ToArray();
+		using (var literalWriter = new StreamWriter(headStream, leaveOpen: true))
+		{
+			if (this.lowering.textLiterals.Count != 0)
+				this.irPrinter.writeTextLiterals(literalWriter, this.lowering.textLiterals, this.lowering.textType());
+		}
+		headStream.Write(stream.ToArray());
+		var generated = headStream.ToArray();
 		if (!File.Exists(sourcePath) || !generated.AsSpan().SequenceEqual(File.ReadAllBytes(sourcePath)))
 			File.WriteAllBytes(sourcePath, generated);
 		else if (File.GetLastWriteTimeUtc(sourcePath) <= module.latestSourceWriteUtc)

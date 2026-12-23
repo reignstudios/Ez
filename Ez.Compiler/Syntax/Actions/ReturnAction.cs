@@ -61,10 +61,29 @@ public class ReturnAction : KeyAction
 
 			if (funcDef.returnDefine.isIndirectRef() &&
 				!(isNilResult && (funcDef.returnDefine.getTypeName()?.hasQuestionMark() ?? false)) &&
-				!this.result.hasMemoryAddress())
+				!this.result.hasMemoryAddress() && !isTextValueParameter(this.result))
 			{
 				throw new Compiler.Error($"`ref` return of a value type requires an addressable target: {this.keyToken.toError()}");
 			}
+
+			// A borrow of a local's own storage does not survive the return.
+			if (funcDef.returnDefine.isIndirectRef() && !this.isYield && !this.keyToken.isGenerated() &&
+				BinaryOperator.findStorageRoot(this.result) is VarDefine { isCompilerGenerated: false } local && local.isLocal())
+			{
+				throw new Compiler.Error($"Cannot return a borrow of the local `{local.nameToken.toText()}`, which is destroyed when the function returns; declare the result `out` and return an owner: {this.keyToken.toError()}");
+			}
 		}
+	}
+
+	// A compile-time text value (`def value Text`) stands for a literal, which has static storage.
+	private static bool isTextValueParameter(Node result)
+	{
+		result = TakeAction.unwrapParentheses(result);
+		if (result is not Name name || name is TypeName) return false;
+		var isValue = name.define is GenericDefine { valueType: not null } || name.define is ParamDefine { isSpecializationParameter: true } || name.define is VarDefine { } constant && constant.isDef();
+		if (!isValue) return false;
+		var define = name.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		return define != null && define == Compiler.ezType_Text?.getTypeDefine();
 	}
 }

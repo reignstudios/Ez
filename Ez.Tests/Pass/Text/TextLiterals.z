@@ -1,0 +1,112 @@
+# Text literals are static records: never counted, never freed, and borrowed like variables.
+
+func refsOf(text Text) Int @unsafe
+{
+	return Int::textHeader(text.string).refs
+}
+
+func lengthOf(text Text) Count { return text.count }
+
+func cLength(cstring const C.Char*) Count { return C.String.strlen(cstring) }
+
+object Person
+{
+	var me.name Text
+	var me.title Text
+
+	init(name Text)
+	{
+		me.name = copy name
+		me.title = "Unknown"
+	}
+}
+
+# A global holds the contents of the literal's record; one given no value is the empty text.
+var title Text = "Global"
+var later Text
+
+func describe(kind Int) Text
+{
+	if kind == 1 { return "one" }
+	return "other"
+}
+
+func rank(word Text) Int
+{
+	match word
+	{
+		"low" { return 1 }
+		"mid" "middle" { return 2 }
+		"high" { return 3 }
+	}
+	return 0
+}
+
+init()
+{
+	# An owner that points at the literal.
+	var greeting Text = "Hello"
+	if greeting.count != 5 or greeting.string[1] != 'e' { C.Lib.exit(1) }
+	if refsOf(greeting) >= 0 { C.Lib.exit(2) }
+
+	# A borrow of the literal's record.
+	if lengthOf("four") != 4 { C.Lib.exit(3) }
+	ref borrowed = "sixsix"
+	if borrowed.count != 6 { C.Lib.exit(4) }
+
+	# A copy of a literal is not counted.
+	var again = copy greeting
+	if refsOf(again) >= 0 { C.Lib.exit(5) }
+
+	# Escapes count as one character.
+	var escaped Text = "a\nb"
+	if escaped.count != 3 { C.Lib.exit(6) }
+	var empty Text = ""
+	if empty.count != 0 or !empty.isEmpty() { C.Lib.exit(7) }
+
+	# A text converts to a C string, and a literal with a C target stays a C literal.
+	if cLength(greeting) != 5 { C.Lib.exit(8) }
+	if cLength("abc") != 3 { C.Lib.exit(9) }
+	var raw const C.Char* = greeting
+	var rawChars const C.Char[] = greeting
+	if rawChars[0] != 'H' { C.Lib.exit(10) }
+	var chars C.Char[] = "AB"
+	if chars[1] != 'B' { C.Lib.exit(11) }
+
+	# A C string becomes a text only through the constructor, which copies.
+	var copied = Text(raw)
+	if copied.count != 5 or refsOf(copied) != 0 { C.Lib.exit(12) }
+	if UIntPtr::copied.string == UIntPtr::greeting.string { C.Lib.exit(13) }
+
+	# Comparison is by content.
+	if copied != greeting { C.Lib.exit(14) }
+	if copied == "Hellp" { C.Lib.exit(15) }
+	if !(greeting == "Hello") { C.Lib.exit(16) }
+	if greeting == "Hell" { C.Lib.exit(17) }
+
+	if rank("low") != 1 or rank("middle") != 2 or rank("high") != 3 or rank("none") != 0 { C.Lib.exit(18) }
+	if rank(copied) != 0 { C.Lib.exit(19) }
+
+	var bob = Person("Bob")
+	if bob.name != "Bob" or bob.title != "Unknown" { C.Lib.exit(20) }
+	bob.title = "Captain"
+	if bob.title.count != 7 { C.Lib.exit(21) }
+
+	ref kind = describe(1)
+	if kind != "one" { C.Lib.exit(22) }
+
+	# Variadic C functions receive the characters.
+	var buffer C.Char* = C.Lib.malloc(64)
+	C.IO.snprintf(buffer, 64, "%s, %s!", greeting, "world")
+	var formatted = Text(buffer)
+	C.Lib.free(buffer)
+	if formatted != "Hello, world!" { C.Lib.exit(23) }
+
+	# A literal has the members of a text.
+	if "abc".count != 3 or "abc".isEmpty() or !"abc".equals("abc") { C.Lib.exit(24) }
+
+	if title != "Global" or !later.isEmpty() { C.Lib.exit(25) }
+	later = "set"
+	title = Text(raw)
+	if later.count != 3 or title != greeting { C.Lib.exit(26) }
+}

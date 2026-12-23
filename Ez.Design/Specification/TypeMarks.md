@@ -54,7 +54,7 @@ The protection of `const` survives a conversion.
 
 - **Array of one.** An instance converts implicitly to an array pointer of its type, as in passing a single struct to a `T[]` parameter with a count of one. This includes an element, so `data[i]` converts to a `T[]` that starts at that element.
 - **`Void`.** `Void*` and `Void[]` convert to and from any pointer of either kind. A `Void[]` cannot be indexed; cast it to a typed array first.
-- **C strings.** `Char*`, `Char[]`, and `Text` convert between one another. Indexing characters still requires `Char[]`.
+- **C strings.** `Char*` and `Char[]` convert between one another. Indexing characters still requires `Char[]`. A `Text` converts one way, to a `const C.Char*` or `const C.Char[]`; see [Types.md](Types.md#text).
 - **Casts.** `T[]::value` and `T*::value` convert between the kinds explicitly.
 - Compiler-generated code (such as ECS storage and `all` loops) follows the same rules. An entity type's aspect storage is an `Aspect[]` whose elements are the aspects themselves.
 

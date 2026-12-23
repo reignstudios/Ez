@@ -5,7 +5,7 @@ Part of the [Ez language specification](../Overview.md).
 ## Literals
 
 - Integer and decimal literals: see [Numerics.md](Numerics.md).
-- Text literals are written in double quotes (`"ABC"`); character literals in single quotes (`'A'`).
+- Text literals are written in double quotes (`"ABC"`); character literals in single quotes (`'A'`). A text literal is a `Text` with static storage, see [Types.md](Types.md#text). Where a `C.Char` pointer is expected it is a plain C string literal.
 - `true` and `false` are the `Bool` values. `nil` is the empty value of an optional (`T?`), weak (`T!`) or raw pointer binding.
 
 ## Operators

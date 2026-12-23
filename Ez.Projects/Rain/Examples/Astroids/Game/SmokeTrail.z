@@ -24,7 +24,7 @@ object Trail
 	var me.elapsed Num
 	var me.remainder Num
 
-	init(context Context, shader C.Char*, capacity UInt32)
+	init(context Context, shader const C.Char*, capacity UInt32)
 	{
 		me.device = context.device
 		me.capacity = capacity

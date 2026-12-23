@@ -1,10 +1,10 @@
 object Context
 {
-	var me.name C.Char*
+	var me.name const C.Char*
 	var me.window SDL.Window*
 	var me.device SDL.GPUDevice*
 	
-	init(name C.Char*, w Int, h Int, flags SDL.WindowFlags)
+	init(name const C.Char*, w Int, h Int, flags SDL.WindowFlags)
 	{
 		me.name = name
 		me.window = nil

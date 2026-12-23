@@ -142,6 +142,88 @@ internal sealed class Lowering
 		this.names = names;
 	}
 
+	// The distinct text literals of the C file being written, in order of first use. Each becomes one static record.
+	internal readonly List<string> textLiterals = new List<string>();
+	private readonly Dictionary<string, int> textLiteralIndex = new Dictionary<string, int>();
+	private static readonly IrType charType = IrType.primitive("char", IrNumeric.Signed, 1);
+	private static readonly IrType cStringType = IrType.pointer(constChar());
+
+	private static IrType constChar()
+	{
+		var type = IrType.primitive("char", IrNumeric.Signed, 1);
+		type.isConst = true;
+		return type;
+	}
+
+	internal void resetTextLiterals()
+	{
+		this.textLiterals.Clear();
+		this.textLiteralIndex.Clear();
+	}
+
+	internal static string textLiteralSymbol(int index) { return "ez_text_" + index; }
+
+	internal IrType textType()
+	{
+		var define = Compiler.ezType_Text?.getTypeDefine();
+		if (define == null) throw unsupported("no `Text` type");
+		return this.lowerType(define.getTypeName());
+	}
+
+	private bool isTextType(IrType type)
+	{
+		if (type.kind != IrTypeKind.Struct || type.name == null) return false;
+		var define = Compiler.ezType_Text?.getTypeDefine();
+		return define != null && this.namedDefines.TryGetValue(type.name, out var named) && named == define;
+	}
+
+	private static bool isCharPointer(IrType type)
+	{
+		return type.kind == IrTypeKind.Pointer && type.target!.kind == IrTypeKind.Primitive && type.target.name == "char";
+	}
+
+	// The static record of a text literal. The spelling rides along so a C string target can take the bare literal.
+	private IrValue lowerTextLiteral(string spelling)
+	{
+		if (!this.textLiteralIndex.TryGetValue(spelling, out var index))
+		{
+			index = this.textLiterals.Count;
+			this.textLiterals.Add(spelling);
+			this.textLiteralIndex[spelling] = index;
+		}
+		var value = IrValue.read(IrPlace.ofGlobal(textLiteralSymbol(index), this.textType()));
+		value.text = spelling;
+		return value;
+	}
+
+	// The characters of a `Text` value, as a C string.
+	private IrValue textCharacters(IrValue value)
+	{
+		if (value.kind == IrValueKind.Read && value.text != null) return IrValue.ofText(value.text, cStringType);
+		IrPlace record = value.type.kind == IrTypeKind.Pointer ? IrPlace.ofTarget(value) : this.placeOf(value);
+		return IrValue.read(IrPlace.ofField(record, "_string", cStringType));
+	}
+
+	private IrValue textCount(IrValue value)
+	{
+		IrPlace record = value.type.kind == IrTypeKind.Pointer ? IrPlace.ofTarget(value) : this.placeOf(value);
+		return IrValue.read(IrPlace.ofField(record, "_count", IrType.primitive("size_t", IrNumeric.Unsigned, 8)));
+	}
+
+	// The member a type passes in a C variadic position (`@toParam`), or null.
+	private static VarDefine? findToParam(TypeName? typeName)
+	{
+		if (typeName == null || typeName.hasPointerMarks() || typeName.isWeak()) return null;
+		var define = typeName.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		if (define == null || define is GenericDefine || define.definition is not CodeScope scope || scope.varDefines == null) return null;
+		foreach (var field in scope.varDefines)
+		{
+			if (field.isMember() && field.hasAttribute<ToParamAttribute>()) return field;
+		}
+		return null;
+	}
+
 	internal IrFunction lower(FuncDefine funcDef, LoweringMode mode)
 	{
 		var context = this.names.context();
@@ -1440,6 +1522,37 @@ internal sealed class Lowering
 		this.statements.Add(IrStatement.switchOn(value, cases));
 	}
 
+	// Leaves 0 in `order` when two texts are equal: the counts are compared first, then the characters.
+	private void lowerTextCompare(IrValue a, IrValue b, IrPlace order)
+	{
+		var zero = IrValue.ofInteger(0, order.type);
+		var one = IrValue.ofInteger(1, order.type);
+		var sameCount = IrValue.binary(IrBinaryOp.Equal, this.textCount(a), this.textCount(b), this.boolType());
+		var compare = IrStatement.call("memcmp", new[] { this.textCharacters(a), this.textCharacters(b), this.textCount(a) }, order);
+		this.statements.Add(IrStatement.branch(sameCount, new List<IrStatement> { compare }, new List<IrStatement> { IrStatement.assign(order, one) }));
+	}
+
+	private bool isTextOperand(Node node)
+	{
+		var typeName = this.typeOf(node);
+		if (typeName == null || typeName.hasPointerMarks() || typeName.isWeak()) return false;
+		var define = typeName.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		return define != null && define == Compiler.ezType_Text?.getTypeDefine();
+	}
+
+	// `a == b` and `a != b` on two texts.
+	private IrValue lowerTextEquality(BinaryOperator oper)
+	{
+		var a = this.lowerValue(oper.nodeA);
+		if (containsCall(oper.nodeB) && !this.isStable(a)) a = this.spill(a);
+		var b = this.lowerValue(oper.nodeB);
+		var order = IrPlace.ofLocal(this.function.addTemporary(IrType.primitive("int", IrNumeric.Signed, 4)));
+		this.lowerTextCompare(a, b, order);
+		var op = oper.token.kind == Token.Kind.IsEqualOperator ? IrBinaryOp.Equal : IrBinaryOp.NotEqual;
+		return IrValue.binary(op, IrValue.read(order), IrValue.ofInteger(0, order.type), this.boolType());
+	}
+
 	// Text has no `switch`: each case is a string comparison, and the next case is only tried when it differs.
 	private void lowerTextCases(MatchAction match, int index, IrValue value, IrPlace order)
 	{
@@ -1448,16 +1561,19 @@ internal sealed class Lowering
 
 		for (int i = 0; i < matchCase.values.Length; ++i)
 		{
-			var literal = this.coerce(this.lowerValue(matchCase.values[i]), value.type);
-			var compare = IrStatement.call("strcmp", new[] { value, literal }, order);
 			if (i == 0)
 			{
-				this.statements.Add(compare);
+				this.lowerTextCompare(value, this.lowerValue(matchCase.values[i]), order);
 			}
 			else
 			{
+				var outerStatements = this.statements;
+				var compare = new List<IrStatement>();
+				this.statements = compare;
+				this.lowerTextCompare(value, this.lowerValue(matchCase.values[i]), order);
+				this.statements = outerStatements;
 				var differs = IrValue.binary(IrBinaryOp.NotEqual, IrValue.read(order), zero, this.boolType());
-				this.statements.Add(IrStatement.branch(differs, new List<IrStatement> { compare }, null));
+				this.statements.Add(IrStatement.branch(differs, compare, null));
 			}
 		}
 
@@ -2061,7 +2177,8 @@ internal sealed class Lowering
 		if (literal is IntegerLiteral integer) return IrValue.ofInteger(integer.value, this.lowerType(literal.getTypeName()));
 		if (literal is DecimalLiteral) return IrValue.ofDecimal(literal.token.toText(), this.lowerType(literal.getTypeName()));
 		if (literal is BooleanLiteral boolean) return IrValue.ofBool(boolean.value, this.lowerType(literal.getTypeName()));
-		if (literal.token.kind is Token.Kind.CharLiteral or Token.Kind.TextLiteral)
+		if (literal.token.kind == Token.Kind.TextLiteral) return this.lowerTextLiteral(literal.token.toText());
+		if (literal.token.kind == Token.Kind.CharLiteral)
 			return IrValue.ofText(literal.token.toText(), this.lowerType(literal.getTypeName()));
 		throw unsupported("literal " + literal.token.kind);
 	}
@@ -2206,6 +2323,8 @@ internal sealed class Lowering
 	{
 		if (oper.token.kind == Token.Kind.CastOperator) return this.lowerCast(oper);
 		if (oper.funcDefine != null) return this.lowerInvoke(oper.funcDefine, oper.nodeA, new[] { oper.nodeB }, null, true, null)!;
+		if (oper.token.kind is Token.Kind.IsEqualOperator or Token.Kind.NotEqualOperator && this.isTextOperand(oper.nodeA) && this.isTextOperand(oper.nodeB))
+			return this.lowerTextEquality(oper);
 
 		IrBinaryOp op;
 		switch (oper.token.kind)
@@ -2637,7 +2756,20 @@ internal sealed class Lowering
 						if (!this.isStable(lowered[earlier])) lowered[earlier] = this.spill(lowered[earlier]);
 					}
 				}
-				lowered.Add(this.lowerValue(argument));
+				if (TakeAction.unwrapParentheses(argument) is TextLiteral bareArgument)
+				{
+					lowered.Add(IrValue.ofText(bareArgument.token.toText(), cStringType));
+					continue;
+				}
+				var variadic = this.lowerValue(argument);
+				var toParam = findToParam(this.typeOf(argument));
+				if (this.isTextType(variadic.type)) variadic = this.textCharacters(variadic);
+				else if (toParam != null)
+				{
+					var toParamType = this.lowerType(this.bound(toParam.getTypeName()));
+					variadic = IrValue.read(IrPlace.ofField(this.placeOf(variadic), "_" + toParam.nameToken.toText(), toParamType));
+				}
+				lowered.Add(variadic);
 				continue;
 			}
 
@@ -2788,6 +2920,8 @@ internal sealed class Lowering
 			if (isAggregateConversion(sourceTypeName, targetTypeName)) return this.lowerAggregateConversion(source, sourceTypeName!, targetTypeName);
 			return IrValue.cast(this.lowerValue(source), target);
 		}
+		// A text literal whose target is a C string stays a bare C literal: no record is made for it.
+		if (isCharPointer(target) && TakeAction.unwrapParentheses(source) is TextLiteral bare) return IrValue.ofText(bare.token.toText(), cStringType);
 		return this.coerce(this.lowerValue(source), target);
 	}
 
@@ -2831,6 +2965,10 @@ internal sealed class Lowering
 		}
 
 		var from = value.type;
+		// A `Text` passed where a C string is expected is its characters; a literal stays a bare C literal.
+		if (isCharPointer(target) && (this.isTextType(from) || (from.kind == IrTypeKind.Pointer && this.isTextType(from.target!))))
+			return this.textCharacters(value);
+
 		if (target.kind == IrTypeKind.Pointer)
 		{
 			var pointee = target.target!;

@@ -138,6 +138,15 @@ internal static class AccessAnalysis
 		return null;
 	}
 
+	// True when a write to `place` would change the static record of a text literal.
+	internal static bool refersToLiteral(Node place)
+	{
+		place = TakeAction.unwrapParentheses(place);
+		if (place is TextLiteral) return true;
+		if (place is Bracket { isValueOf: true } valueOf) return refersToLiteral(valueOf.node);
+		return place is Name { define: DataDefine { refersToLiteral: true } } and not TypeName;
+	}
+
 	private static string describe(VarDefine field)
 	{
 		var name = field.nameToken.toText();
@@ -159,6 +168,9 @@ internal static class AccessAnalysis
 	internal static void validateWrite(Node place, Module? user, Token token, string action = "an assignment")
 	{
 		if (token.isGenerated()) return; // Code the compiler makes is not checked.
+
+		if (!reportOnly && refersToLiteral(place))
+			throw new Compiler.Error($"Cannot change a text literal with {action}; `copy` it into a `var` first: {token.toError()}");
 
 		var blocked = findBlocked(place, user);
 		if (reportOnly)
@@ -219,7 +231,7 @@ internal static class AccessAnalysis
 		}
 
 		if (!parameter.isIndirectRef(parameterType)) return;
-		if (findBlocked(argument, user) == null && !(reportOnly && findWritten(argument) != null)) return;
+		if (findBlocked(argument, user) == null && !refersToLiteral(argument) && !(reportOnly && findWritten(argument) != null)) return;
 		borrowedArguments.Add(new BorrowedArgument(call, index, argument, user));
 	}
 

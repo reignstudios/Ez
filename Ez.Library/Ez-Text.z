@@ -1,6 +1,5 @@
 struct Char = C.Char
 struct Rune = C.UChar.Char8
-memory Text @extern("char") # TODO: Make actual `Text` memory type..
 
 # The header in front of the characters of every text buffer.
 struct TextHeader
@@ -28,9 +27,9 @@ func allocTextBuffer(capacity Count) C.Char[] @unsafe
 
 # Immutable text. The record holds a pointer to NUL-terminated characters and their count.
 # Records share a character buffer through a count kept in front of the characters, so a copy is one increment.
-piece NewText
+piece Text
 {
-	var me.string const C.Char[]
+	var me.string const C.Char[] @toParam
 	var me.count Count
 	
 	# The empty text. Nothing is allocated.
@@ -60,7 +59,7 @@ piece NewText
 	}
 	
 	# The characters of `a` followed by those of `b`.
-	init(a NewText, b NewText) @unsafe
+	init(a Text, b Text) @unsafe
 	{
 		var buffer = allocTextBuffer(a.count + b.count)
 		C.String.memcpy(buffer, a.string, a.count)
@@ -88,7 +87,7 @@ piece NewText
 		return me.count == 0
 	}
 	
-	func me.equals(other NewText) Bool
+	func me.equals(other Text) Bool
 	{
 		if me.count != other.count { return false }
 		return C.String.memcmp(me.string, other.string, me.count) == 0
@@ -102,7 +101,7 @@ piece NewText
 	
 	# `me += other`. The value becomes the old characters followed by `other`.
 	# A sole holder with room appends in place; otherwise a new buffer replaces the old one, which is released at once.
-	func me.append(other NewText) @unsafe
+	func me.append(other Text) @unsafe
 	{
 		if other.count == 0 { return }
 		var count = me.count + other.count
@@ -142,34 +141,3 @@ piece NewText
 		me.count = count
 	}
 }
-
-#memory Text
-#{
-#	var me.count Count
-#	var me.characters[] C.Char
-#	
-#	init(count Count)
-#	{
-#		var dataSize C.Size = Count.memSize
-#		var charsSize C.Size = count + 1
-#		me(dataSize + charsSize)
-#		me.count = count
-#		C.String.memset(me.characters, 0, charsSize) # Zero memory.
-#	}
-#	
-#	init(str C.Char*)
-#	{
-#		var strSize C.Size = C.String.strlen(str)
-#		var dataSize C.Size = Count.memSize
-#		var charsSize C.Size = strSize + 1
-#		me(dataSize + charsSize)
-#		me.count = strSize
-#		C.String.memset(me.characters, 0, charsSize) # Zero memory.
-#	}
-#	
-#	#func me + (t Text) out Text?
-#	#{
-#	#	out text = Text(me.count + t.count)
-#	#	return take text
-#	#}
-#}

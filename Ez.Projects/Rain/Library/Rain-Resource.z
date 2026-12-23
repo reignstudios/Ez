@@ -134,7 +134,7 @@ object ComputePipe
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUComputePipeline*
 	
-	init(device SDL.GPUDevice*, path C.Char*, buffers UInt32)
+	init(device SDL.GPUDevice*, path const C.Char*, buffers UInt32)
 	{
 		var size C.Size = 0
 		var code = SDLBlock(SDL.loadFile(path, size)) !? {

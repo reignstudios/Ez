@@ -1,0 +1,7 @@
+# The characters of a `Text` are read-only, so it converts only to a `const` C string.
+
+init()
+{
+	var text = Text(4)
+	var raw C.Char* = text
+}

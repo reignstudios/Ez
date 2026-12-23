@@ -165,6 +165,7 @@ public abstract class Node
 		if (this is TakeAction takeAction) { return takeAction.node.findScope(); }
 		if (this is FailHandler failHandler) { return failHandler.node.findScope(); }
 		if (this is FaultHandler faultHandler) { return faultHandler.node.findScope(); }
+		if (this is TextLiteral textLiteral && textLiteral.getTypeDefine() is TypeDefine textDefine) { return textDefine.findScope(); }
 
 		throw new Compiler.Error("Failed to find node scope.");
 	}

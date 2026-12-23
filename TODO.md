@@ -89,6 +89,8 @@ Minor improvements that are not bugs: generated code size, compile times, `-O0` 
 Open items that were left in `PLAN_FINAL.md` and `PLAN_FINAL_2_CALLING.md`. The design they belong to now lives in `Ez.Design/Specification/Errors.md` and `Ez.Design/Specification/CallingConventions.md`.
 
 - [ ] The by-value wrapper `T(args)` is still emitted for inline types, although calls no longer use it.
+- [ ] Text literals are collected per C file, so the same literal used in two modules is stored twice. Merge them at link time or in one shared file.
+- [ ] Generic specializations are emitted in the generic's module, so `Ez` depends on every loaded package that specializes one of its types. A program that uses `Ez` and only part of a package (the Assimp example on the Rain path) then links the whole package.
 - [ ] The register-return rule is hard-coded to Windows x64; move it into the target profile when a second target is verified.
 - [ ] A global whose initializer is a constructor call (`var shared Pair = Pair(1, 2)`) is rejected with "initializer is not constant".
 - [ ] Globals are emitted in C at their source position, so a function above one that uses it fails to compile ("undeclared"). Declare globals before all function bodies. (Likely the same cause as the `'<Module>_seen' undeclared` issue above.)

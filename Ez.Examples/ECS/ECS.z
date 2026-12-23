@@ -15,7 +15,7 @@ entity Spaceship
 	
 	init(name Text)
 	{
-		me.name = name
+		me.name = copy name
 		me.points = 0
 
 		me.life.health = 100

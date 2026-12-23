@@ -20,6 +20,9 @@ public class ExternAttribute : Attribute
 public class UnsetAttribute : Attribute { }
 public class UnsafeAttribute : Attribute {}
 
+// The member passed in place of a value of the type in a C variadic (`...`) position.
+public sealed class ToParamAttribute : Attribute { }
+
 // Field access, see `AccessAnalysis`.
 public sealed class HiddenAttribute : Attribute { }
 public sealed class PrivateAttribute : Attribute { }

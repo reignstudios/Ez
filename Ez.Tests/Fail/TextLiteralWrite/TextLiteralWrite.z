@@ -1,0 +1,8 @@
+# A `ref` to a text literal refers to a static record, which nothing may change.
+
+init()
+{
+	var more Text = "def"
+	ref text = "abc"
+	text.append(more)
+}

@@ -74,8 +74,25 @@ The sections below are normative; the table is a summary.
 	- Cannot be bound strongly via `var` or `out`.
 	- May only be referenced: a `ref` on the stack, or a weak `ref T!` binding anywhere.
 
+## `Text`
+`Text` is a library `piece` (`Ez.Library/Ez-Text.z`) with compiler support for its literals.
+
+- **Record**: `{ string const C.Char[], count Count }`. `string` points at a NUL-terminated C string and is never `nil`. `count` is the number of characters, without the NUL.
+- **Buffer**: the characters follow a header `{ capacity UInt32, refs Int32 }`. `refs` is negative for a literal (never counted, never freed), `0` when one record holds the buffer, and `n` when `n` other records share it. `copy` shares the buffer and adds one; destruction takes one away and frees the buffer at zero.
+- **Immutable characters**: `string` is `const`, so nothing outside `Text` writes a character. Changing a text makes a new value.
+- **Literals**: each distinct literal of a C file is one static record with the header in place (`EZTEXT` in `Ez.h`).
+	- A literal is addressable: it initializes or is assigned to an owner (`var a Text = "A"`, a field, a global), and it is borrowed like a variable (`greet("A")`, `ref x = "A"`).
+	- Nothing may change a literal. A `ref` aimed at one cannot be the receiver of a function that changes `me`, and a literal cannot be passed to a parameter the function changes.
+	- A literal whose target is a `C.Char` pointer, or that is passed in a C variadic position, is written as a bare C string literal and makes no record.
+	- A global `Text` initialized with a literal holds the contents of that record. A global `Text` given no value is the empty text.
+- **Conversions are one-way**:
+	- `Text` converts implicitly to `const C.Char*` and `const C.Char[]`, and gives its `string`. A non-`const` target is an error, except for a literal.
+	- A C string does not convert to `Text` implicitly, since it has no header. `Text(cstring)` copies it.
+- **`@toParam`**: a field marked `@toParam` is what a value of its type passes in a C variadic (`...`) position. `Text.string` is marked, so `IO.write("%s", name)` passes the characters.
+- **Comparison**: `==`, `!=` and `match` compare the counts first and then the characters.
+
 ## `memory`
-- **Model intent**: Variable-sized heap instances with a single owner and no weak references. Used for buffers whose size is chosen at construction, such as `Text` (immutable buffers, planned) and transfer-data buffers. Like every Ez-managed heap instance, a `memory` instance lost inside a `free { ... }` scope stays alive until that scope drains, which keeps borrows of it safe from use-after-free there.
+- **Model intent**: Variable-sized heap instances with a single owner and no weak references. Used for buffers whose size is chosen at construction, such as transfer-data buffers. Like every Ez-managed heap instance, a `memory` instance lost inside a `free { ... }` scope stays alive until that scope drains, which keeps borrows of it safe from use-after-free there.
 - **Memory storage**: One variable-sized heap allocation, with an implicit `Memory` header containing `next`.
 - **Memory management**: Automatically destructed (`_free`) when its owning `var` exits scope or via `free`. Uses `_lost` for deferred destruction in `free { ... }`. Destruction releases the allocation directly; there is no `_dead` list.
 - **Parameter type**: reference (`ref` default, `in`/`out` allowed)

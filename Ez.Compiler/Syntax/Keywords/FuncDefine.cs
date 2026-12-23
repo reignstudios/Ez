@@ -564,8 +564,9 @@ public class FuncDefine : KeyDefine
 
 				var argTypeName = argTypeDef.getTypeName();
 
-				// Special Exception: Match Ez Text to C Char* and visa-versa.
-				if (paramTypeName!.isTextual() && argTypeName!.isTextual()) continue;
+				// A `Text` is passed to a C string parameter as its characters. Nothing converts to a `Text` implicitly.
+				if (argTypeDef == Compiler.ezType_Text?.getTypeDefine() && arg.getTypeName()?.hasPointerMarks() != true &&
+					paramTypeDef == Compiler.cType_Char && paramTypeName!.pointerTokens is { Length: 1 }) continue;
 
 				// Special Exception: We allow `nil` to be passed to any nilable parameter.
 				if (paramTypeName!.isNilable() && argTypeName!.isNilable()) continue;

@@ -1,36 +1,36 @@
 # The text piece: records share a counted buffer, a literal-like empty text is never counted or freed.
 
-func refsOf(text NewText) Int @unsafe
+func refsOf(text Text) Int @unsafe
 {
 	return Int::textHeader(text.string).refs
 }
 
-func capacityOf(text NewText) Count @unsafe
+func capacityOf(text Text) Count @unsafe
 {
 	return Count::textHeader(text.string).capacity
 }
 
-func same(text NewText, expected const C.Char*) Bool
+func same(text Text, expected const C.Char*) Bool
 {
 	if text.count != C.String.strlen(expected) { return false }
 	return C.String.memcmp(text.string, expected, text.count) == 0
 }
 
-func add(ref text NewText, more const C.Char*)
+func add(ref text Text, more const C.Char*)
 {
-	var part = NewText(more)
+	var part = Text(more)
 	text.append(part)
 }
 
 object Person
 {
-	var me.name NewText
-	init(in name NewText) { me.name = take name }
+	var me.name Text
+	init(in name Text) { me.name = take name }
 }
 
 func checkEmpty()
 {
-	var empty = NewText()
+	var empty = Text()
 	if !empty.isEmpty() or empty.count != 0 { C.Lib.exit(1) }
 	if empty.string[0] != 0 { C.Lib.exit(2) }
 	if refsOf(empty) >= 0 { C.Lib.exit(3) }
@@ -41,7 +41,7 @@ func checkEmpty()
 
 func checkSharing()
 {
-	var a = NewText("Hello")
+	var a = Text("Hello")
 	if a.count != 5 or a.string[4] != 'o' or a.string[5] != 0 { C.Lib.exit(10) }
 	if refsOf(a) != 0 { C.Lib.exit(11) }
 	var b = copy a
@@ -59,9 +59,9 @@ func checkSharing()
 
 func checkConcat()
 {
-	var a = NewText("Hello")
-	var b = NewText(", world")
-	var joined = NewText(a, b)
+	var a = Text("Hello")
+	var b = Text(", world")
+	var joined = Text(a, b)
 	if joined.count != 12 { C.Lib.exit(20) }
 	if !same(joined, "Hello, world") { C.Lib.exit(21) }
 	if joined.equals(a) { C.Lib.exit(22) }
@@ -71,7 +71,7 @@ func checkConcat()
 func checkAppend()
 {
 	# A sole holder with room appends in place.
-	var s = NewText(16)
+	var s = Text(16)
 	var before = UIntPtr::s.string
 	add(s, "abc")
 	add(s, "def")
@@ -86,7 +86,7 @@ func checkAppend()
 	if refsOf(keep) != 0 or refsOf(s) != 0 { C.Lib.exit(34) }
 
 	# Appending a text to itself, with and without room.
-	var twice = NewText("xy")
+	var twice = Text("xy")
 	twice.append(twice)
 	if !same(twice, "xyxy") { C.Lib.exit(35) }
 	twice.append(twice)
@@ -94,12 +94,12 @@ func checkAppend()
 	if twice.count != 16 or twice.string[15] != 'y' or twice.string[16] != 0 { C.Lib.exit(36) }
 
 	# Appending to the empty text allocates.
-	var grown = NewText()
+	var grown = Text()
 	add(grown, "z")
 	if !same(grown, "z") or refsOf(grown) != 0 { C.Lib.exit(37) }
 
 	# A long loop stays correct while the buffer grows.
-	var long = NewText()
+	var long = Text()
 	for i = Int.countTo(1000) { add(long, "ab") }
 	if long.count != 2000 or long.string[1999] != 'b' { C.Lib.exit(38) }
 	if capacityOf(long) < 2000 { C.Lib.exit(39) }
@@ -107,7 +107,7 @@ func checkAppend()
 
 func checkOwner()
 {
-	var name = NewText("Bob")
+	var name = Text("Bob")
 	var bob = Person(copy name)
 	if refsOf(name) != 1 { C.Lib.exit(40) }
 	# Copying the owner shares the buffer once more.

@@ -84,7 +84,7 @@ To pass ownership around, create the value with `out`, mark the receiving parame
 object Fruit
 {
 	var me.kind Text
-	init(kind Text) { me.kind = kind }
+	init(kind Text) { me.kind = copy kind }
 }
 
 object Person
@@ -105,6 +105,8 @@ init()
 ```
 
 After `take apple`, the name `apple` can no longer be used. The compiler checks this, so there is no cost at run time. An `out` value that is neither taken nor freed is a compile error.
+
+A `Text` parameter such as `kind` is a borrow, so storing it in a field takes a `copy`. Copying a text is cheap: the copy shares the characters, which never change.
 
 ## Optional values
 
@@ -128,7 +130,7 @@ object Person
 
 	init(name Text)
 	{
-		me.name = name
+		me.name = copy name
 		me.friend = nil
 	}
 
