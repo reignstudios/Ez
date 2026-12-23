@@ -384,8 +384,6 @@ public struct Token
 	internal static readonly Source source_Ez_Text = new Source("Text");
 
 	internal static readonly Source source_Ez_IO = new Source("IO");
-	internal static readonly Source source_Ez_IO_write = new Source("write");
-	internal static readonly Source source_Ez_IO_print = new Source("print");
 
 	internal static readonly Source source_Ez_Memory = new Source("Memory");
 	internal static readonly Source source_Ez_Object = new Source("Object");
@@ -538,8 +536,6 @@ public struct Token
 	public static Token Ez_Text => new Token(source_Ez_Text) { kind = Kind.UpperCaseWord, last = source_Ez_Text.text.Length, line = noLine };
 	
 	public static Token Ez_IO => new Token(source_Ez_IO) { kind = Kind.UpperCaseWord, last = source_Ez_IO.text.Length, line = noLine };
-	public static Token Ez_IO_write => new Token(source_Ez_IO_write) { kind = Kind.LowerCaseWord, last = source_Ez_IO_write.text.Length, line = noLine };
-	public static Token Ez_IO_print => new Token(source_Ez_IO_print) { kind = Kind.LowerCaseWord, last = source_Ez_IO_print.text.Length, line = noLine };
 
 	// C Library
 	public static Token C => new Token(source_C) { kind = Kind.UpperCaseWord, last = source_C.text.Length, line = noLine };

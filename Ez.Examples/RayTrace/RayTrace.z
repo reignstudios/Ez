@@ -428,7 +428,7 @@ init()
 	
 	var stop Number = C.Time.clock()
 	var cps Number = C.Time.clocksPerSec
-	IO.write("Elapsed: %f Seconds\n", (stop - start) / cps)
+	IO.printf("Elapsed: %f Seconds\n", (stop - start) / cps)
 	
 	# Save PPM image.
 	image.saveToFile("Image.ppm")

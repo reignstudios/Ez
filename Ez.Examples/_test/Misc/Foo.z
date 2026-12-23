@@ -23,7 +23,7 @@ module World
 
 	func update(dt Number) {
 		a = dt
-		IO.write("World.update(Number): %f\n", a)
+		IO.printf("World.update(Number): %f\n", a)
 	}
 
 	func update(t Text) {
@@ -35,13 +35,13 @@ module World
 	func update(v Vector3D) {
 		c = v
 		IO.print("World.update(Vector3D):")
-		IO.write("X: %f\n", c.x)
-		IO.write("Y: %f\n", c.y)
-		IO.write("Z: %f\n", c.z)
+		IO.printf("X: %f\n", c.x)
+		IO.printf("Y: %f\n", c.y)
+		IO.printf("Z: %f\n", c.z)
 	}
 
 	func update(l Laptop) Person {
-		IO.write("Laptop: %f\n", l.weight)
+		IO.printf("Laptop: %f\n", l.weight)
 		return Person("Unknown")
 	}
 }
@@ -71,7 +71,7 @@ init()
 	World.update(Vector3D(2, 4, 8))
 
 	var l = Laptop(100)
-	IO.write("Laptop from world: %f\n", l.weight)
+	IO.printf("Laptop from world: %f\n", l.weight)
 
 	var p = World.update(l)
 	IO.print("Person from world:")

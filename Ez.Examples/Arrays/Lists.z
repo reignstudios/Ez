@@ -7,15 +7,15 @@ init()
 	for i = Int.countTo(4) { ints.add(i + 1) }
 	for i = Int.countTo(4) { nums.add(i * 2.5) }
 	
-	IO.write("ints.count: %i\n", ints.count)
-	IO.write("ints.capacity: %i\n", ints.capacity)
-	IO.write("ints[0]: %i\n", ints[0])
-	IO.write("ints[3]: %i\n", ints[3])
+	IO.printf("ints.count: %i\n", ints.count)
+	IO.printf("ints.capacity: %i\n", ints.capacity)
+	IO.printf("ints[0]: %i\n", ints[0])
+	IO.printf("ints[3]: %i\n", ints[3])
 	
 	IO.print("---")
 	
-	IO.write("ints: [ ")
-	for i = ints.each() { IO.write("%i, ", i) }
+	IO.printf("ints: [ ")
+	for i = ints.each() { IO.printf("%i, ", i) }
 	IO.print("] - pre")
 	
 	# `list[i]` is checked: an index past the end is fatal.
@@ -23,22 +23,22 @@ init()
 	ints.insert(1, 20)
 	ints.removeAt(2) # The items after it move down.
 	
-	IO.write("ints: [ ")
-	for i = ints.each() { IO.write("%i, ", i) }
+	IO.printf("ints: [ ")
+	for i = ints.each() { IO.printf("%i, ", i) }
 	IO.print("] - post")
 	
 	IO.print("---")
 	
 	nums.removeAt(0) # The last item takes its place.
 	
-	IO.write("nums.count: %i\n", nums.count)
-	IO.write("nums: [ ")
-	for n = nums.each() { IO.write("%.1f, ", n) }
+	IO.printf("nums.count: %i\n", nums.count)
+	IO.printf("nums: [ ")
+	for n = nums.each() { IO.printf("%.1f, ", n) }
 	IO.print("]")
 	
 	IO.print("---")
 	
-	IO.write("popped: %i\n", ints.pop())
+	IO.printf("popped: %i\n", ints.pop())
 	ints.clear()
-	IO.write("ints.count: %i\n", ints.count)
+	IO.printf("ints.count: %i\n", ints.count)
 }

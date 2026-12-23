@@ -89,7 +89,7 @@ The sections below are normative; the table is a summary.
 - **Conversions are one-way**:
 	- `Text` converts implicitly to `const C.Char*` and `const C.Char[]`, and gives its `string`. A non-`const` target is an error, except for a literal.
 	- A C string does not convert to `Text` implicitly, since it has no header. `Text(cstring)` copies it.
-- **`@toParam`**: a field marked `@toParam` is what a value of its type passes in a C variadic (`...`) position. `Text.string` is marked, so `IO.write("%s", name)` passes the characters.
+- **`@toParam`**: a field marked `@toParam` is what a value of its type passes in a C variadic (`...`) position. `Text.string` is marked, so `IO.printf("%s", name)` passes the characters.
 - **Comparison**: `==`, `!=` and `match` compare the counts first and then the characters.
 - **Concatenation**: `a + b` makes a new text, a fresh owner like a constructor result.
 	- A chain (`a + b + c`, with or without parentheses) is one operation: one buffer of exactly the summed size, into which each operand is copied.

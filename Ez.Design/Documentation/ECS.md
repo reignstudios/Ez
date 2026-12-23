@@ -71,13 +71,13 @@ An `all` loop runs its body for every matching set of aspects. Listing several a
 ```ez
 # Every Life, on spaceships and turrets alike.
 all l Life {
-	IO.write("Life: %.1f\n", l.health)
+	IO.printf("Life: %.1f\n", l.health)
 }
 
 # Only entities with both a place and a motion: spaceships.
 all p Place2D, m Motion2D {
-	IO.write("Position: %.1f, %.1f\n", p.position.x, p.position.y)
-	IO.write("Velocity: %.1f, %.1f\n", m.velocity.x, m.velocity.y)
+	IO.printf("Position: %.1f, %.1f\n", p.position.x, p.position.y)
+	IO.printf("Velocity: %.1f, %.1f\n", m.velocity.x, m.velocity.y)
 }
 ```
 
@@ -85,7 +85,7 @@ You can also loop over one entity type directly:
 
 ```ez
 all ship Spaceship {
-	IO.write("Spaceship %s\n", ship.name)
+	IO.printf("Spaceship %s\n", ship.name)
 }
 ```
 
@@ -108,7 +108,7 @@ entity Missile
 	func me.report()
 	{
 		if me.ship != nil {
-			IO.write("Missile of %s\n", me.ship.name)
+			IO.printf("Missile of %s\n", me.ship.name)
 		}
 	}
 }

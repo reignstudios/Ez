@@ -26,15 +26,15 @@ init()
 	var intBox = Box<Int>(123)
 	var textBox = Box<Text>("ABC")
 	
-	IO.write("%i\n", intBox.value)
-	IO.write("%s\n", textBox.value)
+	IO.printf("%i\n", intBox.value)
+	IO.printf("%s\n", textBox.value)
 	
 	var numData = Pack<Int,Num>(0, 456.7)
 	var textData = Pack<Int,Text>(1, "XYZ")
 	
-	IO.write("%i: ", numData.index)
-	IO.write("%f\n", numData.value)
+	IO.printf("%i: ", numData.index)
+	IO.printf("%f\n", numData.value)
 	
-	IO.write("%i: ", textData.index)
-	IO.write("%s\n", textData.value)
+	IO.printf("%i: ", textData.index)
+	IO.printf("%s\n", textData.value)
 }

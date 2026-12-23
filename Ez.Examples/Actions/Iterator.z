@@ -14,5 +14,5 @@ iter countTo(max Int) Int
 init()
 {
 	# Count to 10.
-	for i = countTo(10) { IO.write("Count %i\n", i) }
+	for i = countTo(10) { IO.printf("Count %i\n", i) }
 }

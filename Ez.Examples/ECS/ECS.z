@@ -73,10 +73,10 @@ func updateSpaceships()
 		ref place = ship.place
 		ref motion = ship.motion
 		
-		IO.write("Spaceship %s\n", ship.name)
-		IO.write("Spaceship.life.health: %.1f\n", life.health)
-		IO.write("Spaceship.place.position: %.1f, %.1f\n", place.position.x, place.position.y)
-		IO.write("Spaceship.motion.velocity: %.1f, %.1f\n", motion.velocity.x, motion.velocity.y)
+		IO.printf("Spaceship %s\n", ship.name)
+		IO.printf("Spaceship.life.health: %.1f\n", life.health)
+		IO.printf("Spaceship.place.position: %.1f, %.1f\n", place.position.x, place.position.y)
+		IO.printf("Spaceship.motion.velocity: %.1f, %.1f\n", motion.velocity.x, motion.velocity.y)
 		
 		var x Num = ship.index + 1
 		life.health = life.health - (25 * x)
@@ -95,11 +95,11 @@ func updateMissiles()
 		ref motion = missile.motion
 		
 		if missile.ship != nil {
-			IO.write("Missile of %s\n", missile.ship.name)
+			IO.printf("Missile of %s\n", missile.ship.name)
 		}
 		
-		IO.write("Missile.place.position: %.1f, %.1f\n", place.position.x, place.position.y)
-		IO.write("Missile.motion.velocity: %.1f, %.1f\n", motion.velocity.x, motion.velocity.y)
+		IO.printf("Missile.place.position: %.1f, %.1f\n", place.position.x, place.position.y)
+		IO.printf("Missile.motion.velocity: %.1f, %.1f\n", motion.velocity.x, motion.velocity.y)
 	}
 }
 
@@ -125,7 +125,7 @@ init()
 		
 		IO.print("-- all Life --")
 		all l Life {
-			IO.write("<<< LIFE: %.1f >>>\n", l.health)
+			IO.printf("<<< LIFE: %.1f >>>\n", l.health)
 		}
 		
 		IO.print("-- all Place, Motion --")
@@ -133,8 +133,8 @@ init()
 		{
 			IO.print("---")
 			
-			IO.write("Entity.place.position: %.1f, %.1f\n", p.position.x, p.position.y)
-			IO.write("Entity.motion.velocity: %.1f, %.1f\n", m.velocity.x, m.velocity.y)
+			IO.printf("Entity.place.position: %.1f, %.1f\n", p.position.x, p.position.y)
+			IO.printf("Entity.motion.velocity: %.1f, %.1f\n", m.velocity.x, m.velocity.y)
 		}
 		
 		IO.print("-- all Life, Place --")
@@ -151,8 +151,8 @@ init()
 		IO.print("-- all Place, Life --")
 		all p Place2D, l Life
 		{
-			IO.write(">>> Life: %.1f\n", l.health)
-			IO.write(">>> Pos: %.1f\n", p.position.y)
+			IO.printf(">>> Life: %.1f\n", l.health)
+			IO.printf(">>> Pos: %.1f\n", p.position.y)
 		}
 	}
 	
@@ -161,14 +161,14 @@ init()
 	IO.print("-- all Place --")
 	all p Place2D
 	{
-		IO.write(">>> Pos(x: %.1f, y: %.1f)\n", p.position.x, p.position.y)
+		IO.printf(">>> Pos(x: %.1f, y: %.1f)\n", p.position.x, p.position.y)
 	}
 	
 	IO.print("-- all Life, Place, Motion --")
 	all l Life, p Place2D, m Motion2D
 	{
-		IO.write("Life.health: %.1f\n", l.health)
-		IO.write("Place2D.position: %.1f, %.1f\n", p.position.x, p.position.y)
-		IO.write("Motion2D.velocity: %.1f, %.1f\n", m.velocity.x, m.velocity.y)
+		IO.printf("Life.health: %.1f\n", l.health)
+		IO.printf("Place2D.position: %.1f, %.1f\n", p.position.x, p.position.y)
+		IO.printf("Motion2D.velocity: %.1f, %.1f\n", m.velocity.x, m.velocity.y)
 	}
 }

@@ -144,6 +144,6 @@ init()
 	var stop Number = C.Time.clock()
 	var cps Number = C.Time.clocksPerSec
 	
-	IO.write("Elapsed: %.3f\n", (stop - start) / cps)
-	IO.write("Result: %i\n", res)
+	IO.printf("Elapsed: %.3f\n", (stop - start) / cps)
+	IO.printf("Result: %i\n", res)
 }

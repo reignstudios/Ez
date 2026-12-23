@@ -7,7 +7,7 @@ init()
 	var count Int = 0
 	for count < max {
 		count = count + 1 # Increment.
-		IO.write("Count %i\n", count)
+		IO.printf("Count %i\n", count)
 	}
 
 	IO.print("Count Complete!")

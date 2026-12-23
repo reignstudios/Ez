@@ -11,8 +11,8 @@ init()
 		C.Lib.exit(1)
 	}
 	
-	IO.write("Meshes: %u\n", scene.meshCount)
-	IO.write("Animations: %u\n", scene.animationCount)
+	IO.printf("Meshes: %u\n", scene.meshCount)
+	IO.printf("Animations: %u\n", scene.animationCount)
 	
 	var a UInt32 = 0
 	for a < scene.animationCount {
@@ -20,43 +20,43 @@ init()
 		
 		C.IO.puts("Animation:")
 		C.IO.puts(anim.name.data)
-		IO.write("  Duration: %f\n", anim.duration)
-		IO.write("  Ticks per second: %f\n", anim.ticksPerSecond)
-		IO.write("  Node channels: %u\n", anim.channelCount)
-		IO.write("  Mesh channels: %u\n", anim.meshChannelCount)
-		IO.write("  Morph mesh channels: %u\n", anim.morphMeshChannelCount)
+		IO.printf("  Duration: %f\n", anim.duration)
+		IO.printf("  Ticks per second: %f\n", anim.ticksPerSecond)
+		IO.printf("  Node channels: %u\n", anim.channelCount)
+		IO.printf("  Mesh channels: %u\n", anim.meshChannelCount)
+		IO.printf("  Morph mesh channels: %u\n", anim.morphMeshChannelCount)
 		
 		var c UInt32 = 0
 		for c < anim.channelCount {
 			var channel const Assimp.NodeAnim* = anim.channels[c]
 			C.IO.puts(channel.nodeName.data)
-			IO.write("  Position keys: %u\n", channel.positionKeyCount)
-			IO.write("  Rotation keys: %u\n", channel.rotationKeyCount)
-			IO.write("  Scaling keys: %u\n", channel.scalingKeyCount)
+			IO.printf("  Position keys: %u\n", channel.positionKeyCount)
+			IO.printf("  Rotation keys: %u\n", channel.rotationKeyCount)
+			IO.printf("  Scaling keys: %u\n", channel.scalingKeyCount)
 			
 			if channel.positionKeyCount > 0 {
 				var key const Assimp.VectorKey[] = channel.positionKeys
-				IO.write("    First position time: %f\n", key[0].time)
-				IO.write("    First position x: %f\n", key[0].value.x)
-				IO.write("    First position y: %f\n", key[0].value.y)
-				IO.write("    First position z: %f\n", key[0].value.z)
+				IO.printf("    First position time: %f\n", key[0].time)
+				IO.printf("    First position x: %f\n", key[0].value.x)
+				IO.printf("    First position y: %f\n", key[0].value.y)
+				IO.printf("    First position z: %f\n", key[0].value.z)
 			}
 			
 			if channel.rotationKeyCount > 0 {
 				var key const Assimp.QuatKey[] = channel.rotationKeys
-				IO.write("    First rotation time: %f\n", key[0].time)
-				IO.write("    First rotation w: %f\n", key[0].value.w)
-				IO.write("    First rotation x: %f\n", key[0].value.x)
-				IO.write("    First rotation y: %f\n", key[0].value.y)
-				IO.write("    First rotation z: %f\n", key[0].value.z)
+				IO.printf("    First rotation time: %f\n", key[0].time)
+				IO.printf("    First rotation w: %f\n", key[0].value.w)
+				IO.printf("    First rotation x: %f\n", key[0].value.x)
+				IO.printf("    First rotation y: %f\n", key[0].value.y)
+				IO.printf("    First rotation z: %f\n", key[0].value.z)
 			}
 			
 			if channel.scalingKeyCount > 0 {
 				var key const Assimp.VectorKey[] = channel.scalingKeys
-				IO.write("    First scaling time: %f\n", key[0].time)
-				IO.write("    First scaling x: %f\n", key[0].value.x)
-				IO.write("    First scaling y: %f\n", key[0].value.y)
-				IO.write("    First scaling z: %f\n", key[0].value.z)
+				IO.printf("    First scaling time: %f\n", key[0].time)
+				IO.printf("    First scaling x: %f\n", key[0].value.x)
+				IO.printf("    First scaling y: %f\n", key[0].value.y)
+				IO.printf("    First scaling z: %f\n", key[0].value.z)
 			}
 			
 			c = c + 1

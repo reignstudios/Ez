@@ -48,11 +48,11 @@ The return type follows the parameter list. A function with no return type retur
 
 ## Printing
 
-`IO.print` writes a line of text. `IO.write` takes a C `printf` format string. Text formatting is one of the areas still being designed.
+`IO.print` writes a line of text. `IO.printf` takes a C `printf` format string. Text formatting is one of the areas still being designed.
 
 ```ez
 IO.print("Count begin.")
-IO.write("Count %i\n", count)
+IO.printf("Count %i\n", count)
 ```
 
 ## Conditions
@@ -86,8 +86,8 @@ for count < 10 {
 `for name = iterator` runs the body once for each value an iterator produces. Integer types come with counting iterators:
 
 ```ez
-for i = Int.countTo(5) { IO.write("%i\n", i) }        # 0, 1, 2, 3, 4
-for i = Int.countFrom(1, 4) { IO.write("%i\n", i) }   # 1, 2, 3
+for i = Int.countTo(5) { IO.printf("%i\n", i) }        # 0, 1, 2, 3, 4
+for i = Int.countFrom(1, 4) { IO.printf("%i\n", i) }   # 1, 2, 3
 ```
 
 `break` leaves the loop.
@@ -106,7 +106,7 @@ iter evens(max Int) Int {
 }
 
 init() {
-	for n = evens(10) { IO.write("%i\n", n) }
+	for n = evens(10) { IO.printf("%i\n", n) }
 }
 ```
 

@@ -32,10 +32,10 @@ object Person Animal
 	func me.greeting()
 	{
 		IO.print("---")
-		IO.write("Hello, I am %s.\n", me.name)
-		IO.write("I'm %.0f years old.\n", me.age)
-		if me.fruit != nil { IO.write("I have a tasty %s.\n", me.fruit.kind) }
-		if me.friend != nil { IO.write("I'm friends with %s.\n", me.friend.name) }
+		IO.printf("Hello, I am %s.\n", me.name)
+		IO.printf("I'm %.0f years old.\n", me.age)
+		if me.fruit != nil { IO.printf("I have a tasty %s.\n", me.fruit.kind) }
+		if me.friend != nil { IO.printf("I'm friends with %s.\n", me.friend.name) }
 	}
 }
 

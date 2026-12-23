@@ -5,5 +5,5 @@ using @extern("stdio.h") # TODO: Use `Ez.C`
 # TODO: Alias `StdIO.puts`?
 func print(text const C.Char*) @extern("puts")
 
-# TODO: Alias these to `StdIO.printf`?
-func write(format const C.Char*, ...) @extern("printf")
+# Formatted output, C style.
+func printf(format const C.Char*, ...) @extern("printf")

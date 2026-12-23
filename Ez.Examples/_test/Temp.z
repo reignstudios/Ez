@@ -57,7 +57,7 @@ impl Ship
 	
 	fini()
 	{
-		IO.write("DEAD: %i\n", me.id)
+		IO.printf("DEAD: %i\n", me.id)
 	}
 }
 
@@ -70,9 +70,9 @@ init()
 	ref s4 = Ship(999, 40.0)
 	ref s5 = Ship(101, 45.0)
 	
-	all s Ship { IO.write("%i\n", s.id) }
-	all a Alive { IO.write("%i\n", a.days) }
-	all e Engine { IO.write("%.1f\n", e.fuel) }
+	all s Ship { IO.printf("%i\n", s.id) }
+	all a Alive { IO.printf("%i\n", a.days) }
+	all e Engine { IO.printf("%.1f\n", e.fuel) }
 	
 	print()
 	print(s1, s2, s3, s4, s5)
@@ -96,12 +96,12 @@ init()
 
 func print()
 {
-	IO.write("=== Count: %i ===\n", Ship.count)
+	IO.printf("=== Count: %i ===\n", Ship.count)
 	
 	all a Alive, e Engine {
 		IO.print(" --")
-		IO.write("   Alive.days: %i\n", a.days)
-		IO.write("  Engine.fuel: %.1f\n", e.fuel)
+		IO.printf("   Alive.days: %i\n", a.days)
+		IO.printf("  Engine.fuel: %.1f\n", e.fuel)
 	}
 	
 	IO.print("=== -------- ===")
@@ -110,10 +110,10 @@ func print()
 func print(s1 Ship, s2 Ship, s3 Ship, s4 Ship, s5 Ship)
 {
 	IO.print("vvv")
-	IO.write("Ship1 Fuel: %.1f\n", s1.engine.fuel)
-	IO.write("Ship2 Fuel: %.1f\n", s2.engine.fuel)
-	IO.write("Ship3 Fuel: %.1f\n", s3.engine.fuel)
-	IO.write("Ship4 Fuel: %.1f\n", s4.engine.fuel)
-	IO.write("Ship5 Fuel: %.1f\n", s5.engine.fuel)
+	IO.printf("Ship1 Fuel: %.1f\n", s1.engine.fuel)
+	IO.printf("Ship2 Fuel: %.1f\n", s2.engine.fuel)
+	IO.printf("Ship3 Fuel: %.1f\n", s3.engine.fuel)
+	IO.printf("Ship4 Fuel: %.1f\n", s4.engine.fuel)
+	IO.printf("Ship5 Fuel: %.1f\n", s5.engine.fuel)
 	IO.print("^^^")
 }

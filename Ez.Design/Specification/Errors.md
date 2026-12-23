@@ -39,7 +39,7 @@ var count = parse(text) !? 0
 var mesh = Mesh(device, path) !? fail
 
 var x = setup()
-	!! e SetupError { IO.write("Setup: %s\n", e.message) return }
+	!! e SetupError { IO.printf("Setup: %s\n", e.message) return }
 	!! fatal "crash"
 ```
 

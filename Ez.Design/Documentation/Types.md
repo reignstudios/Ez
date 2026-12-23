@@ -79,7 +79,7 @@ object Animal
 
 	func me.greet()
 	{
-		IO.write("Hello, I am %s.\n", me.name)
+		IO.printf("Hello, I am %s.\n", me.name)
 	}
 }
 
@@ -106,7 +106,7 @@ object Account
 # In a program that uses `Bank`:
 var account = Bank.Account()
 account.deposit(5)                      # fine
-IO.write("%i\n", account.balance)       # fine: reading
+IO.printf("%i\n", account.balance)       # fine: reading
 account.balance = 100                   # error: read-only outside its module family
 ```
 

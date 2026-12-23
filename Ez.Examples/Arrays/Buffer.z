@@ -11,8 +11,8 @@ init()
 	
 	# Print
 	for i = Int.countTo(len) {
-		IO.write("Index %i - ", i)
-		IO.write("Data %i\n", data[i])
+		IO.printf("Index %i - ", i)
+		IO.printf("Data %i\n", data[i])
 	}
 	
 	C.Lib.free(data)

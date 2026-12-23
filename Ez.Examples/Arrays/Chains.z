@@ -6,21 +6,21 @@ init()
 	for i = Int.countTo(4) { ints.add(i + 1) }
 	for i = Int.countTo(4) { nums.push(i * 2.5) }
 	
-	IO.write("ints.count: %i\n", ints.count)
-	IO.write("nums.count: %i\n", nums.count)
+	IO.printf("ints.count: %i\n", ints.count)
+	IO.printf("nums.count: %i\n", nums.count)
 	
-	IO.write("ints: [ ")
-	for i = ints.each() { IO.write("%i, ", i) }
+	IO.printf("ints: [ ")
+	for i = ints.each() { IO.printf("%i, ", i) }
 	IO.print("]")
 	
-	IO.write("nums: [ ")
-	for n = nums.each() { IO.write("%.1f, ", n) }
+	IO.printf("nums: [ ")
+	for n = nums.each() { IO.printf("%.1f, ", n) }
 	IO.print("]")
 	
 	var x = nums.pop()
-	IO.write("--> %.1f\n", x)
+	IO.printf("--> %.1f\n", x)
 	
-	IO.write("nums: [ ")
-	for n = nums.each() { IO.write("%.1f, ", n) }
+	IO.printf("nums: [ ")
+	for n = nums.each() { IO.printf("%.1f, ", n) }
 	IO.print("]")
 }

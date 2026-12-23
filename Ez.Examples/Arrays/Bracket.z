@@ -13,9 +13,9 @@ init()
 	var c = data[2]
 	
 	# Print
-	IO.write("%c\n", a)
-	IO.write("%c\n", b)
-	IO.write("%c\n", c)
+	IO.printf("%c\n", a)
+	IO.printf("%c\n", b)
+	IO.printf("%c\n", c)
 	
 	C.Lib.free(data)
 }

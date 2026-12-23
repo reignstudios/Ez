@@ -40,10 +40,10 @@ init()
 		B3.worldStep(worldId, timeStep, subStepCount)
 
 		var position = B3.bodyGetPosition(bodyId)
-		IO.write("%3i: ", i)
-		IO.write("%6.2f ", position.x)
-		IO.write("%6.2f ", position.y)
-		IO.write("%6.2f\n", position.z)
+		IO.printf("%3i: ", i)
+		IO.printf("%6.2f ", position.x)
+		IO.printf("%6.2f ", position.y)
+		IO.printf("%6.2f\n", position.z)
 
 		i = i + 1
 	}

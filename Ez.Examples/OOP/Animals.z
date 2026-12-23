@@ -12,8 +12,8 @@ object Animal
 	func me.greet()
 	{
 		IO.print("---")
-		IO.write("Hello, I am %s.\n", me.name)
-		IO.write("I am %.0f years old.\n", me.age)
+		IO.printf("Hello, I am %s.\n", me.name)
+		IO.printf("I am %.0f years old.\n", me.age)
 	}
 }
 
@@ -30,9 +30,9 @@ object Person Animal
 	func me.greet()
 	{
 		IO.print("---")
-		IO.write("Hello, I am %s.\n", me.name)
-		IO.write("I am %.0f years old.\n", me.age)
-		IO.write("I make $%.0fk a year.\n", me.salary)
+		IO.printf("Hello, I am %s.\n", me.name)
+		IO.printf("I am %.0f years old.\n", me.age)
+		IO.printf("I make $%.0fk a year.\n", me.salary)
 	}
 }
 
@@ -55,7 +55,7 @@ object President Person
 		IO.print("Lets begin the meeting.")
 		
 		if me.assistant != nil {
-			IO.write("This is my assistant, %s.\n", me.assistant.name)
+			IO.printf("This is my assistant, %s.\n", me.assistant.name)
 			IO.print("They are the best assistant. The very best.")
 		}
 	}

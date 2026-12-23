@@ -114,7 +114,7 @@ A type followed by `?` may be `nil`. Check it before use.
 
 ```ez
 if me.fruit != nil {
-	IO.write("I have a tasty %s.\n", me.fruit.kind)
+	IO.printf("I have a tasty %s.\n", me.fruit.kind)
 }
 ```
 
@@ -139,7 +139,7 @@ object Person
 	func me.describe()
 	{
 		if me.friend != nil {
-			IO.write("I'm friends with %s.\n", me.friend.name)
+			IO.printf("I'm friends with %s.\n", me.friend.name)
 		}
 	}
 }

@@ -5,7 +5,7 @@ init()
 	decode("h@ck3r")
 	
 	# Print odd number withing a total.
-	for x = odd(8) { IO.write("%i, ", x) }
+	for x = odd(8) { IO.printf("%i, ", x) }
 	IO.print("- Odd Numbers.")
 }
 
@@ -18,8 +18,8 @@ iter odd(len Count) Count
 
 func decode(msg C.Char[])
 {
-	IO.write("Letters [ ")
-	for x = letters(msg) { IO.write("'%c',", x) }
+	IO.printf("Letters [ ")
+	for x = letters(msg) { IO.printf("'%c',", x) }
 	IO.print(" ]")
 }
 

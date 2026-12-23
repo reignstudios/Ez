@@ -37,7 +37,7 @@ init()
 	ints[0] = 10      # 10, 2, 3, 4
 	ints.removeAt(1)  # 10, 3, 4
 
-	for value = ints.each() { IO.write("%i\n", value) }
+	for value = ints.each() { IO.printf("%i\n", value) }
 }
 ```
 
@@ -138,7 +138,7 @@ queue.addLast(2)
 queue.addFirst(0)
 
 var first = queue.removeFirst() # 0
-for value = queue.eachReverse() { IO.write("%i\n", value) } # 2, 1
+for value = queue.eachReverse() { IO.printf("%i\n", value) } # 2, 1
 ```
 
 | Type | Members |

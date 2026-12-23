@@ -63,7 +63,7 @@ A fault does not have to be handled where it happens. If you do nothing, it pass
 
 ```ez
 var result = parse(input)
-	!! e ParseError { IO.write("Bad input: %i\n", e.code) return }
+	!! e ParseError { IO.printf("Bad input: %i\n", e.code) return }
 	!! { IO.print("Something else went wrong.") return }
 ```
 
