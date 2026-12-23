@@ -113,6 +113,8 @@ The plans (`PLAN_ACCESS.md`, `PLAN_ASSIGNMENTS.md`, `PLAN_TEXT*.md`) and their n
 Decisions to make:
 
 - [ ] Revisit the format of a `Num` converted to `Text`. It is `%g` today (six significant digits, `1e+06`), kept for now. The likely better choice is the shortest form that reads back to the same number (`0.1`, `1000000`, `3.14159265`), which needs a shortest-round-trip routine in the library; fixed decimals are the other option.
+- [ ] Number formats inside the marks of a formatted text literal (digits after the point, width, padding), such as `` `price:.2` ``. Decide together with the `Num` format above. See `PLAN_TEXT_FORMAT.md`.
+- [ ] `@rawText` on a parameter, which refuses a formatted text literal as its argument. Needs attributes on parameters, which do not parse today.
 
 Known holes:
 
