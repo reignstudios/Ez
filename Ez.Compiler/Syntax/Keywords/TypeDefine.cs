@@ -449,6 +449,12 @@ public class TypeDefine : KeyDefine
 				throw new Compiler.Error($"`aspect` types cannot inherit from or serve as base for non-`aspect` types: {this.nameToken.toError()}");
 			}
 
+			// A `tuple` may hold `ref` and `out` fields, which only another `tuple` can inherit.
+			if (baseActualType != null && baseActualType.isTuple() && !this.isTuple())
+			{
+				throw new Compiler.Error($"Only a `tuple` can inherit from a `tuple`: {this.nameToken.toError()}");
+			}
+
 			this.validateBaseHierarchy();
 		}
 		else if (this.definition is CodeScope && !this.hasAttribute<ExternAttribute>())
@@ -1869,6 +1875,17 @@ public class TypeDefine : KeyDefine
 	{
 		if (this.definition is not CodeScope codeScope) return;
 		var typeName = this.makeInstantiatedTypeName(usedGen);
+
+		// A generic type may keep its argument in raw storage, which would take a `tuple` off the stack.
+		foreach (var argument in usedGen.arguments)
+		{
+			var argumentType = argument.typeName;
+			if (argumentType == null || argumentType.hasPointerMarks()) continue;
+			var argumentDefine = argumentType.getTypeDefine();
+			argumentDefine = argumentDefine?.getTypeDefine() ?? argumentDefine;
+			if (argumentDefine == null || argumentDefine is GenericDefine || !argumentDefine.isTuple()) continue;
+			throw new Compiler.Error($"A `tuple` can only be on the stack, so `{argumentDefine.nameToken.toText()}` cannot be a type argument of `{this.nameToken.toText()}`: {argumentType.token.toError()}");
+		}
 
 		if (this.genericAssignments != null)
 		{

@@ -1,0 +1,18 @@
+# A fixed array of a `tuple` in a field would take it off the stack too.
+
+tuple Pair
+{
+	var me.a Int
+	init(a Int) { me.a = a }
+}
+
+object Holder
+{
+	var me.items Array<Pair, 4>
+	init() { }
+}
+
+init()
+{
+	var holder = Holder()
+}

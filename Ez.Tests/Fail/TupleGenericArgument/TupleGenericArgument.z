@@ -1,0 +1,19 @@
+# A generic type may keep its argument in raw storage, which would take a `tuple` off the stack.
+
+tuple Pair
+{
+	var me.a Int
+	var me.b Int
+
+	init(a Int, b Int)
+	{
+		me.a = a
+		me.b = b
+	}
+}
+
+init()
+{
+	var list = List<Pair>()
+	list.add(Pair(1, 2))
+}

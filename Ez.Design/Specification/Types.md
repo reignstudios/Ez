@@ -171,6 +171,8 @@ The sections below are normative; the table is a summary.
 - **Additional rules**:
 	- Can **not** appear as type fields.
 	- Can **only** be on stack.
+	- Can **not** be a type argument of a generic type (`List<SomeTuple>`), which may keep its argument in raw storage. A raw pointer to one (`List<SomeTuple*>`) is unchecked, like every raw pointer.
+	- Only a `tuple` can inherit from a `tuple`: any other type would carry its `ref` and `out` fields off the stack. A `tuple` may inherit from a `piece`.
 
 ## `trait`
 - **Model intent**: Used to model polymorphism. Defines a vtable to be used with `object` or `entity` via `impl Type as SomeTrait { ... }` (see "Type extensions").

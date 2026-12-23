@@ -46,7 +46,7 @@ Issues:
 	- [x] Every `init` tracks its own fields, so a second assignment to the same field drops the first.
 	- [ ] Elide the drop when the field was taken in an earlier statement: `var s = SplitTrio(me.root, x) ... me.root = merge(...)` and `var p = SplitPair(node.right, value); node.right = p.lower` in `CUB1.z` still test. Needs a per-path "field is nil" fact that calls and writes through other references invalidate.
 	- [x] A `piece` field, and a field of a generic type bound to an owner, drop the old value (`Pass/Lifetime/ReassignPieceField.z`).
-	- [ ] A `tuple` held in a field still stores without a drop.
+	- [x] A `var` field of a `tuple` drops the old value; an `out` field must be handled before it is assigned again.
 	- [ ] A method called from an `init` before the field's first assignment sees raw storage: an optional field is tested, a non-optional one is dropped outright. Assign the field first (`RenderPipe.init` assigns `me.depth = nil`); the compiler does not check this.
 - [ ] An `object` cannot own a `memory` field with a flexible array: the generated `_copy` is rejected with "Cannot copy a flexible array instance without its tail size" even when nothing copies the object. Either skip generating `_copy` for such types or reject only an actual `copy`. Worked around in Rain by keeping `Block<T>` values as locals.
 
@@ -79,6 +79,7 @@ Minor improvements that are not bugs: generated code size, compile times, `-O0` 
 ## Future
 
 - [ ] Thread-local runtime state. These are plain globals today and must become thread-local (or otherwise isolated) once Ez's threading model is settled: `Ez__free_depth`, `Ez__lost_chain` and `Ez__lost_pool` in `Ez.h`, and each heap type's `_lost`, `_lost_depth` and `_dead` (`free { }` machinery), and the `entity`/`aspect` ECS storage and counts.
+- [ ] A `tuple` with a `ref` field can carry a borrow of a local out of its function: `func make() out View { var it = Item(); return View(it) }` compiles, and the caller reads a destroyed instance. `Fail/ReturnLocalBorrow` covers only a direct borrow. Needs the same per-function summaries as the next item, so a constructor or call records which arguments its result borrows.
 - [ ] `free { }` escape checks are local to the function: a borrow can still leave a scope through a callee (a `ref` field of an outer tuple written by a called function, or a borrowed call result stored by the callee). Needs per-function summaries.
 - [ ] Replace the `Aspect[]` special case (`TypeName.isAspectArray`: the elements of the array are the values themselves, not references) with a general `isFlatArray` flag on `TypeDefine`. `aspect` types set it automatically; a `@FlatArray` attribute enables it on any other type. No use case outside `aspect` yet.
 

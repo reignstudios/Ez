@@ -1,0 +1,31 @@
+# A `tuple` may hold a `ref` field. A `piece` that inherited it could be stored in a field.
+
+object Item { init() { } }
+
+tuple View
+{
+	ref me.item Item
+}
+
+piece Stored View
+{
+	var me.count Int
+
+	init(item Item)
+	{
+		me.item = item
+		me.count = 1
+	}
+}
+
+object Holder
+{
+	var me.stored Stored
+	init(item Item) { me.stored = Stored(item) }
+}
+
+init()
+{
+	var item = Item()
+	var holder = Holder(item)
+}
