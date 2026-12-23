@@ -640,7 +640,10 @@ public class CodeScope : Scope
 						bType.hasDecorations() ||
 						aType.getTypeDefine()?.getTypeDefine()?.isNumeric != true ||
 						bType.getTypeDefine()?.getTypeDefine()?.isNumeric != true) break;
-					
+
+					// A `Bool` is not a number: no call takes one for the other, so the pair is distinct.
+					if (!BoolRules.sameKind(aType.getTypeDefine()!.getTypeDefine()!, bType.getTypeDefine()!.getTypeDefine()!)) break;
+
 					differsByNumericType = true;
 				}
 				

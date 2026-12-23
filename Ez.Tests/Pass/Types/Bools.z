@@ -22,6 +22,17 @@ func asChar(value C.Char) Int
 	return Int::value
 }
 
+# A `Bool` parameter and a number parameter make two overloads: no call takes one for the other.
+func kindOf(value Bool) Int { return 1 }
+func kindOf(value Int) Int { return 2 }
+
+struct Reading
+{
+	var me.kind Int
+	init(value Bool) { me.kind = 1 }
+	init(value Int) { me.kind = 2 }
+}
+
 init()
 {
 	var yes = true
@@ -68,4 +79,10 @@ init()
 		running = loops < 3
 	}
 	if loops != 3 { C.Lib.exit(13) }
+
+	# Overloads that differ by `Bool` and a number.
+	if kindOf(yes) != 1 or kindOf(loops > 2) != 1 or kindOf(loops) != 2 or kindOf(7) != 2 { C.Lib.exit(14) }
+	var fromBool = Reading(true)
+	var fromInt = Reading(5)
+	if fromBool.kind != 1 or fromInt.kind != 2 { C.Lib.exit(15) }
 }

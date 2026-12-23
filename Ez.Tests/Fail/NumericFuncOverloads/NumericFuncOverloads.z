@@ -1,0 +1,7 @@
+# Two numbers are given to one another in a call, so overloads cannot differ only by them.
+# A `Bool` beside a number is fine (`Pass/Types/Bools.z`).
+func show(value Bool) {}
+func show(value Int) {}
+func show(value Num) {}
+
+init() {}
