@@ -226,6 +226,8 @@ The sections below are normative; the table is a summary.
 
 - A `memory` type cannot declare a base or be used as a base. Its implicit `Memory` header is the sole exception.
 
+> **Review:** whether a base must have the category of the derived type is not stated. The only written rules are the two for `tuple` and the one for `memory`. The compiler accepts a base of another category at resolution today (`piece B A` with an `object A`), and it accepts a derived type that declares a function with the name and parameters of a base function, without a rule for which one a call selects. Decide both.
+
 ## Type recursion
 
 - Direct or indirect self-containment across inline types (`struct`, `union`, `piece`) or non-marked strong `object` fields (`var me.field T`) is **banned** to prevent infinite layout or ownership recursion.
