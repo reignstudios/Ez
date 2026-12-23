@@ -1521,6 +1521,21 @@ public struct Parser
 					this.readNextToken();
 					return new UnsafeAttribute();
 				}
+				else if (this.token.isText("hidden"))
+				{
+					this.readNextToken();
+					return new HiddenAttribute();
+				}
+				else if (this.token.isText("private"))
+				{
+					this.readNextToken();
+					return new PrivateAttribute();
+				}
+				else if (this.token.isText("public"))
+				{
+					this.readNextToken();
+					return new PublicAttribute();
+				}
 				else if (this.token.isText(Lexer.integerAttribute)) return parseIntegerAttribute();
 				else if (this.token.isText(Lexer.decimalAttribute))
 				{

@@ -182,6 +182,8 @@ public class DotOperator : Operator
 		}
 		
 		this.nodeB.resolveStatements(ownModule, null, this.nodeA, caller);
+		if (this.nodeB is Name member and not TypeName)
+			AccessAnalysis.validateRead(member.define, AccessAnalysis.userModule(ownModule, ownScope), member.token);
 		
 		if (caller == null && this.nodeB is Name { define: FuncDefine { isInitializerDefine: true } function } && this.nodeA.isTypeName())
 		{
@@ -374,6 +376,12 @@ public class BinaryOperator : Operator
 		if (operatorKind != this.token.kind && this.token.line >= 0 && isConstTarget(this.nodeA))
 		{
 			throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}");
+		}
+
+		if (this.token.kind is Token.Kind.EqualOperator or Token.Kind.PlusEqualOperator or Token.Kind.MinusEqualOperator or
+			Token.Kind.MultiplyEqualOperator or Token.Kind.DivideEqualOperator or Token.Kind.ModuloEqualOperator)
+		{
+			AccessAnalysis.validateWrite(this.nodeA, AccessAnalysis.userModule(ownModule, ownScope), this.token);
 		}
 
 		var isMathOp = false;

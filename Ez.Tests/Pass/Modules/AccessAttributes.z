@@ -1,0 +1,83 @@
+# `@public` lets anyone write. `@private` is for the declaring module and its children.
+# `@hidden` is for the declaring module alone.
+
+module Bank
+{
+	piece Ledger
+	{
+		var me.count Int
+		init() { me.count = 0 }
+		func me.add() { me.count += 1 }
+	}
+	
+	object Account
+	{
+		var me.owner Int @public
+		var me.balance Int @private
+		var me.secret Int @hidden
+		var me.log Ledger @hidden
+		
+		init(owner Int)
+		{
+			me.owner = owner
+			me.balance = 0
+			me.secret = 7
+			me.log = Ledger()
+		}
+		
+		# A type exposes a hidden field by choice, through a function.
+		func me.total() Int { return me.balance + me.secret }
+		func me.entries() Int { return me.log.count }
+	}
+	
+	var rate Int @public = 1
+	var vault Int @private = 10
+	var key Int @hidden = 3
+	
+	func deposit(account Account, amount Int)
+	{
+		account.balance += amount
+		account.secret += 1
+		account.log.add()
+		key += 1
+	}
+	
+	# A child module sees and writes `@private`.
+	module Audit
+	{
+		func correct(account Account, balance Int)
+		{
+			account.balance = balance
+			vault += account.balance
+		}
+		func stored() Int { return vault }
+	}
+	
+	func unlock() Int { return key }
+}
+
+# A sibling module writes `@public` and unmarked fields only.
+module Shop
+{
+	func rename(account Bank.Account, owner Int) { account.owner = owner  Bank.rate = 2 }
+}
+
+init()
+{
+	var account = Bank.Account(1)
+	Bank.deposit(account, 5)
+	if account.total() != 13 or account.entries() != 1 { C.Lib.exit(1) }
+	
+	Bank.Audit.correct(account, 20)
+	if account.total() != 28 or Bank.Audit.stored() != 30 { C.Lib.exit(2) }
+	
+	# `@public` is written from anywhere, also from above the declaring module.
+	Shop.rename(account, 4)
+	account.owner += 1
+	Bank.rate += 1
+	if account.owner != 5 or Bank.rate != 3 or Bank.unlock() != 4 { C.Lib.exit(3) }
+	
+	# Compiler-made code is not checked: the copy and the cleanup reach the hidden fields.
+	var other = copy account
+	if other.total() != 28 or other.entries() != 1 { C.Lib.exit(4) }
+}

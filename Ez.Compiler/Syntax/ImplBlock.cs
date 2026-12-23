@@ -5,7 +5,13 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 	internal Node[] members = [];
 	
 	public override void resolveStructure(Module? module, Scope? scope, Node? context) { }
-	public override void resolveStatements(Module? module, Scope? scope, Node? context, Call? caller) { }
+	private TypeDefine? extendedType; // The type, when it belongs to another module.
+
+	public override void resolveStatements(Module? ownModule, Scope? scope, Node? context, Call? caller)
+	{
+		// The fields of the type are resolved by now, so their types can be declared for this module.
+		if (this.extendedType != null) module.addUsedTypeDefine(this.extendedType);
+	}
 	
 	internal static void attachAll(CodeScope scope)
 	{
@@ -44,7 +50,7 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 			throw new Compiler.Error($"`impl` requires an undecorated, non-generic type: {keyword.toError()}");
 		
 		bool sameModule = type.ownModule == module;
-		if (!sameModule) module.addUsedTypeDefine(type);
+		if (!sameModule) this.extendedType = type;
 		
 		var body = bodyParser.parseImplBody(module, type);
 		if (!sameModule) this.members = body.nodes;

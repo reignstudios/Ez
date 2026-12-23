@@ -1,0 +1,16 @@
+module Shapes
+{
+	object Circle
+	{
+		var me.radius Num
+		init(radius Num) { me.radius = radius }
+	}
+}
+
+# An `impl` has the access of the module it is written in, not of the type.
+impl Shapes.Circle
+{
+	func me.shrink() { me.radius = 0 }
+}
+
+init() { }

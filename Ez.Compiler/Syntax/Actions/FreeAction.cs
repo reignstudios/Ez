@@ -40,6 +40,7 @@ public class FreeAction : KeyAction
 	{
 		TakeAction.validateOwnershipOperand(this.node, this.keyToken);
 		this.node.resolveStatements(ownModule, ownScope, null, caller);
+		AccessAnalysis.validateWrite(this.node, AccessAnalysis.userModule(ownModule, ownScope), this.keyToken, "`free`");
 
 		var nodeTypeName = this.node.getTypeName();
 		var nodeTypeDef = this.node.getTypeDefine();

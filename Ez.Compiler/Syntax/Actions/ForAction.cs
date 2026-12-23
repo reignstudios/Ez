@@ -48,7 +48,14 @@ public class ForAction : KeyAction
 	{
 		this.condition?.resolveStatements(ownModule, ownScope, null, caller);
 		if (this.iteratorCall != null)
-			this.binding!.setIteratorBindingType(this.iteratorCall.getTypeName()!, this.iteratorCall.funcDefine?.returnDefine?.isRef() == true);
+		{
+			var byRef = this.iteratorCall.funcDefine?.returnDefine?.isRef() == true;
+			this.binding!.setIteratorBindingType(this.iteratorCall.getTypeName()!, byRef);
+			// Items yielded by reference from an inline collection are part of the collection.
+			var receiver = this.iteratorCall.node.findMeNode();
+			if (byRef && receiver != null && this.iteratorCall.funcDefine?.ownDefine is TypeDefine collection && !collection.isPointerWhenMember())
+				this.binding.readOnlySource = AccessAnalysis.findBlocked(receiver, AccessAnalysis.userModule(ownModule, ownScope));
+		}
 		this.definition.resolveStatements(ownModule, ownScope);
 	}
 }

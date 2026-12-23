@@ -1,0 +1,94 @@
+# A field is written by the module that declares it, its child modules and its sibling modules.
+# Everyone else reads it. The fields of a `struct` are `@public` by default.
+
+module Shapes
+{
+	object Circle
+	{
+		var me.radius Num
+		var me.center Point
+		
+		init(radius Num)
+		{
+			me.radius = radius
+			me.center = Point(0, 0)
+		}
+		
+		func me.grow(amount Num) { me.radius += amount }
+	}
+	
+	struct Point
+	{
+		var me.x Num
+		var me.y Num
+		init(x Num, y Num) { me.x = x  me.y = y }
+		func me.reset() { me.x = 0  me.y = 0 }
+	}
+	
+	var total Int = 0
+	
+	# The declaring module.
+	func shrink(circle Circle) { circle.radius = circle.radius - 1 }
+	
+	# A child module, at any depth.
+	module Tools
+	{
+		func double(circle Circle) { circle.radius = circle.radius * 2 }
+		
+		module Deep
+		{
+			func place(circle Circle) { circle.center.x = 5  total += 1 }
+		}
+	}
+}
+
+# A sibling module, and a module nested in a sibling.
+module Editor
+{
+	func resize(circle Shapes.Circle, radius Num) { circle.radius = radius  Shapes.total += 1 }
+	
+	module Panel
+	{
+		func center(circle Shapes.Circle) { circle.center.reset() }
+	}
+}
+
+# An `impl` has the access of the module it is written in: here it reads.
+impl Shapes.Circle
+{
+	func me.diameter() Num { return me.radius * 2 }
+}
+
+func change(ref point Shapes.Point) { point.x = 9 }
+func read(point Shapes.Point) Num { return point.x }
+
+init()
+{
+	var circle = Shapes.Circle(2)
+	Shapes.shrink(circle)
+	Shapes.Tools.double(circle)
+	if circle.radius != 2 { C.Lib.exit(1) }
+	
+	Shapes.Tools.Deep.place(circle)
+	if circle.center.x != 5 { C.Lib.exit(2) }
+	
+	Editor.resize(circle, 7)
+	Editor.Panel.center(circle)
+	if circle.radius != 7 or circle.center.x != 0 { C.Lib.exit(3) }
+	if Shapes.total != 2 { C.Lib.exit(4) }
+	
+	# This module is above `Shapes`: it reads the fields and changes them through functions.
+	circle.grow(1)
+	if circle.radius != 8 or circle.diameter() != 16 { C.Lib.exit(5) }
+	
+	# A read-only field can be borrowed and passed to a function that does not change it.
+	ref center = circle.center
+	if read(center) != 0 or read(circle.center) != 0 { C.Lib.exit(6) }
+	
+	# The fields of a `struct` are plain data: anyone writes them.
+	var point = Shapes.Point(1, 2)
+	point.x = 3
+	point.reset()
+	change(point)
+	if point.x != 9 { C.Lib.exit(7) }
+}

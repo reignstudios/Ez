@@ -24,6 +24,9 @@ public class Call : Bracket
 	// The reason the last overload was rejected for mixing array (`[]`) and instance (`*`) pointers.
 	internal string? pointerKindError;
 
+	// The module whose access rights apply to this call.
+	internal Module? accessModule;
+
 	// True when the call returns a fresh owner: a constructor of an owning type, or an `out` return.
 	internal bool producesOwner()
 	{
@@ -150,6 +153,7 @@ public class Call : Bracket
 			this.ownerRecorded = true;
 			ownerResults.Add(this);
 		}
+		this.accessModule = AccessAnalysis.userModule(ownModule, ownScope);
 		TakeAction.recordResolvedCall(this);
 		MutationAnalysis.recordCall(this);
 	}
@@ -318,7 +322,10 @@ public class Call : Bracket
 				}
 
 				if (this.openToken.line >= 0 && paramTypeName != null)
+				{
 					TypeName.validateConst(paramTypeName, arg, param.bindsToSource(paramTypeName), this.openToken);
+					AccessAnalysis.validateArgument(this, i, param, paramTypeName, arg, AccessAnalysis.userModule(ownModule, ownScope));
+				}
 
 				var isNilArg =
 					(arg is Literal argLit) &&

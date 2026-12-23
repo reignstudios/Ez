@@ -13,7 +13,7 @@ The specification is the authority. When a documentation page and the specificat
 |---|---|
 | [Modules.md](Specification/Modules.md) | Naming rules, comments, modules and packages, `using`, field access, the `init()` entry point |
 | [Types.md](Specification/Types.md) | The type categories (`enum`, `union`, `struct`, `object`, `entity`, `memory`, `error`, `aspect`, `piece`, `tuple`, `trait`), `impl` extensions, inheritance, recursion, type aliases and generic parameters |
-| [TypeMarks.md](Specification/TypeMarks.md) | `const`, `T?`, `T!`, `T*`, `T[]`, pointer kinds, flexible array members, casts (`Type::value`) and `@as` |
+| [TypeMarks.md](Specification/TypeMarks.md) | `const` and its conversions, `T?`, `T!`, `T*`, `T[]`, pointer kinds, flexible array members, casts (`Type::value`) and `@as` |
 | [Bindings.md](Specification/Bindings.md) | `def`, `var`, `ref`, `out`, fresh owners, parameters (`in`) and return bindings, definite assignment, `@unsafe` |
 | [Ownership.md](Specification/Ownership.md) | `copy`, `take`, `free`, and the definition of `free { ... }` scopes with their borrow rules |
 | [Memory.md](Specification/Memory.md) | Heap headers, lost and dead lists, weak-reference generations, allocators, regions (planned) |
@@ -41,7 +41,7 @@ The specification is the authority. When a documentation page and the specificat
 | [index.md](Documentation/index.md) | What Ez is and its current status | |
 | [GettingStarted.md](Documentation/GettingStarted.md) | Building the compiler, Hello World, Driver commands | [CInterop.md](Specification/CInterop.md) |
 | [Basics.md](Documentation/Basics.md) | Naming, variables, functions, conditions, loops, iterators, `match` | [Modules.md](Specification/Modules.md), [Numerics.md](Specification/Numerics.md), [ControlFlow.md](Specification/ControlFlow.md) |
-| [Types.md](Documentation/Types.md) | Type categories, structs, objects, inheritance, generics, the index operator, finalizers | [Types.md](Specification/Types.md), [Construction.md](Specification/Construction.md) |
+| [Types.md](Documentation/Types.md) | Type categories, structs, objects, field access, inheritance, generics, the index operator, finalizers | [Types.md](Specification/Types.md), [Construction.md](Specification/Construction.md), [Modules.md](Specification/Modules.md) |
 | [Ownership.md](Documentation/Ownership.md) | `var`, `ref`, `out`, `in`, `take`, `copy`, optional and weak references, free scopes | [Bindings.md](Specification/Bindings.md), [Ownership.md](Specification/Ownership.md), [TypeMarks.md](Specification/TypeMarks.md) |
 | [ECS.md](Documentation/ECS.md) | Aspects, entities, `all` loops | [ECS.md](Specification/ECS.md) |
 | [Errors.md](Documentation/Errors.md) | `fail`, `fault`, `fatal`, `!?`, `!!`, `??` | [Errors.md](Specification/Errors.md) |

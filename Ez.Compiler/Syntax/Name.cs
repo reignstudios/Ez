@@ -31,6 +31,8 @@ public class Name : Node
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		if (!this.isPrebound) this.resolveDefine(ownModule, ownScope, context, caller);
+		if (context == null && ownScope != null && this is not TypeName)
+			AccessAnalysis.validateRead(this.define, AccessAnalysis.userModule(ownModule, ownScope), this.token);
 		this.addToUsedDefines(ownModule);
 		if (caller == null && this.define is FuncDefine { isInitializerDefine: false } referencedFunction)
 		{

@@ -1,0 +1,35 @@
+module Shapes
+{
+	object Circle
+	{
+		var me.radius Num
+		var me.center Point
+		init(radius Num) { me.radius = radius  me.center = Point() }
+		func me.grow(amount Num) { me.radius += amount }
+	}
+	struct Point
+	{
+		var me.x Num
+		init() { me.x = 0 }
+		func me.reset() { me.x = 0 }
+	}
+	piece Path
+	{
+		var me.count Int
+		init() { me.count = 0 }
+		func me.extend() { me.count += 1 }
+	}
+	object Drawing
+	{
+		var me.path Path
+		init() { me.path = Path() }
+	}
+	var total Int = 0
+	module Inner { object Dot { var me.size Int  init() { me.size = 1 } } }
+}
+
+module Other
+{
+	func poke(dot Shapes.Inner.Dot) { dot.size = 2 }
+}
+init() { }

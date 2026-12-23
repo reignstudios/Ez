@@ -1,0 +1,5 @@
+init()
+{
+	var list = List<Int>()
+	list.count = 3
+}

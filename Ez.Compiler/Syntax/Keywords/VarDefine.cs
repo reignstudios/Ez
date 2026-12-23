@@ -10,6 +10,7 @@ public class VarDefine : DataDefine
 	internal bool isIteratorBinding;
 	internal bool isConsumedByTake; // Some path ends this local with a consuming `take`, which leaves it nil.
 	internal bool isFaultBinding; // The error a typed `!!` clause caught; it owns the error for the clause's block.
+	internal VarDefine? readOnlySource; // A `ref` local bound to a place its module may not write: the field that forbids it.
 
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
@@ -90,6 +91,21 @@ public class VarDefine : DataDefine
 			throw new Compiler.Error($"`ref` binding to a value type requires an addressable target: {this.nameToken.toError()}");
 		}
 
+		if (this.assignment != null && this.isLocal() && !this.nameToken.isGenerated() && !this.typeName.isConst())
+		{
+			// A binding that refers to a place its module may not write.
+			var user = AccessAnalysis.userModule(ownModule, ownScope);
+			if (this.typeName.hasPointerMarks())
+			{
+				if (AccessAnalysis.takesAddress(this.typeName, this.assignment.node))
+					AccessAnalysis.validateWrite(this.assignment.node, user, this.nameToken, "a writable pointer (declare it `const`)");
+			}
+			else if (this.isIndirectRef())
+			{
+				this.readOnlySource = AccessAnalysis.findBlocked(this.assignment.node, user);
+			}
+		}
+
 		if (this.assignment != null)
 		{
 			CopyAction.validateOwningTarget(this.assignment.node, this.getEffectiveKeyKind(this.typeDefine));
@@ -100,8 +116,25 @@ public class VarDefine : DataDefine
 		}
 	}
 
+	// `@hidden`, `@private` and `@public` set who may read and write a field or a module-level `var`.
+	private void validateAccessAttributes()
+	{
+		if (this.attributes == null) return;
+		int count = 0;
+		foreach (var attribute in this.attributes)
+		{
+			if (attribute is HiddenAttribute or PrivateAttribute or PublicAttribute) ++count;
+		}
+		if (count == 0) return;
+		if (count > 1)
+			throw new Compiler.Error($"A declaration takes at most one of `@hidden`, `@private` and `@public`: {this.nameToken.toError()}");
+		if (this.isDef() || this.isLocal())
+			throw new Compiler.Error($"`@hidden`, `@private` and `@public` apply to a field or a module-level `var`: {this.nameToken.toError()}");
+	}
+
 	private void validatePlacement()
 	{
+		this.validateAccessAttributes();
 		if (this.flexibleArrayToken is { } arrayToken && (
 			this.keyToken.kind != Token.Kind.VarKeyword ||
 			this.meToken == null ||

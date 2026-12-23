@@ -28,11 +28,44 @@ Part of the [Ez language specification](../Overview.md).
 
 A module can contain type declarations, `impl` blocks, functions (`func`), iterators (`iter`), globals (`var name Type = value`), constants (`def name = value`), nested modules (`module Name { ... }`), and one entry point.
 
-## Field and variable access (planned)
+## Field and variable access
 
-- Fields are externally read-only by default: code in modules above the defining module can read fields but cannot assign them. Fields remain mutable within the defining module.
-- Write access from sibling and child modules is still to be decided. The planned `@hidden`, `@private`, and `@public` attributes will refine access control.
-- The compiler does not yet enforce these rules. Library APIs can rely on the intended model when designing types whose constructors establish invariants.
+A field is read-only outside the module family that declares it. The same rule applies to a module-level `var`. Three attributes refine it.
+
+| Field is marked | Declaring module | Child modules | Sibling modules | Everyone else |
+|---|---|---|---|---|
+| (nothing) | write | write | write | read |
+| `@private` | write | write | none | none |
+| `@hidden` | write | none | none | none |
+| `@public` | write | write | write | write |
+
+- "Write" includes reading. "None" means the name cannot be used at all: the error says the field exists but is not visible.
+- **Child modules** are the modules nested in the declaring module, at any depth: a child sees what its parents see.
+- **Sibling modules** share the declaring module's parent, and a module nested in a sibling counts as one. A module *above* the declaring module is "everyone else": it reads the field and changes it through the type's functions.
+- **Packages.** Modules from different packages are never siblings. A program's module and the library module `Ez` are both at the top level, but in different packages, so a program reads the unmarked fields of a library type (`list.count`) and writes only the `@public` ones. Inside one package the sibling rule applies at every level, the top level included.
+- **`struct` and `union` fields are `@public` by default.** They are plain data. A field of one can still be marked `@private` or `@hidden`.
+- A declaration takes at most one of the three attributes. They are written after the type: `var me.balance Int @private`, `var total Int @public = 0`. They do not apply to a local or a `def`.
+- A type's own functions are in its declaring module. An `impl` written in another module has the access of that module, not of the type: it may read an unmarked field and may not assign it ([Types.md](Types.md), "Type extensions").
+- A generic type is checked where it is written, not where it is specialized.
+- A type exposes a hidden field by choice, through a function. That function has its own visibility.
+
+### What counts as a write
+
+- An assignment or a compound assignment to the field.
+- `take` or `free` of the field.
+- An assignment to a member of an inline field: `a.position.x = 1` writes `a.position`. This follows inline storage (`struct`, `union`, `piece`, `tuple`) to any depth and through an index operator of an inline collection.
+- A mutating call on an inline field: `world.enemies.add(e)` changes `world.enemies`. So `@public` means the same thing for an `Int` field and a `List` field.
+- Passing the field to a function that changes its parameter: a `ref` parameter, or a `piece` or `tuple` parameter, that the function assigns into or calls a mutating function on. A function without a body (a C function) is taken to write every borrowed parameter that is not `const`.
+- Taking the address of the field into a pointer that is not `const`: `var p Int* = a.count`, or passing the field where a `T*` parameter is expected. A `const T*` reads.
+- A `ref` local bound to a field that cannot be written is itself read-only: `ref c = a.position` followed by `c.x = 1` is the same error. So is a loop variable that an inline collection yields by reference.
+
+A field that holds a heap type is different: `a.child.value = 1` reads `a.child` and writes `value`, which is governed by the module that declares `value`. The same holds for an element reached through a pointer (`a.items[0] = 1` reads `items`); declare the pointer `const` to protect what it points at ([TypeMarks.md](TypeMarks.md)).
+
+### Compiler-made code
+
+The rules apply to what a user writes. Code the compiler makes is not checked: the generated copy and cleanup functions, a lowered operation, an inlined iterator body. Such code never hands a hidden value to user code.
+
+Not covered yet: a function can return a borrow of an inline field, and the caller can then write through that borrow.
 
 ## Program entry point
 

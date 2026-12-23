@@ -90,6 +90,50 @@ init()
 }   # `cat` is destroyed here
 ```
 
+## Field access
+
+Anyone can read a field, but only the module that declares the type can change it. More exactly: the declaring module, the modules nested in it, and its sibling modules in the same package. Everyone else goes through the type's functions.
+
+```ez
+# In module `Bank`:
+object Account
+{
+	var me.balance Int
+	init() { me.balance = 0 }
+	func me.deposit(amount Int) { me.balance += amount }
+}
+
+# In a program that uses `Bank`:
+var account = Bank.Account()
+account.deposit(5)                      # fine
+IO.write("%i\n", account.balance)       # fine: reading
+account.balance = 100                   # error: read-only outside its module family
+```
+
+This also holds for the library types: `list.count` can be read, and only `add` and the other `List` functions change it.
+
+Three attributes change the rule for one field. They go after the type.
+
+| Attribute | Who can read | Who can write |
+|---|---|---|
+| (none) | everyone | the declaring module, its child modules, its sibling modules |
+| `@public` | everyone | everyone |
+| `@private` | the declaring module and its child modules | the same |
+| `@hidden` | the declaring module | the same |
+
+```ez
+object Account
+{
+	var me.owner Text @public
+	var me.balance Int
+	var me.pin Int @hidden
+}
+```
+
+The fields of a `struct` and a `union` are `@public` unless marked otherwise, because they are plain data. The same attributes work on a module-level `var`.
+
+Changing a part of a field counts as changing the field. If `circle.center` is read-only for you, then `circle.center.x = 1` and a call that changes it, such as `circle.center.reset()`, are errors too.
+
 ## Inheritance
 
 A type can extend another type of the same category by naming it after its own name. The derived type gets the base's fields and methods, and can be used wherever the base is expected.

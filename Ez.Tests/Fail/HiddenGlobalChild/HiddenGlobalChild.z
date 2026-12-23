@@ -1,0 +1,13 @@
+module Bank
+{
+	object Account
+	{
+		var me.balance Int @private
+		var me.secret Int @hidden
+		init() { me.balance = 0  me.secret = 7 }
+	}
+	var vault Int @private = 10
+	var key Int @hidden = 3
+	module Audit { func peek() Int { return key } }
+}
+init() { }

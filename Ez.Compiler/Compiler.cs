@@ -621,6 +621,7 @@ public class Compiler
 		Call.ownerResults.Clear();
 		TakeAction.beginFunctionFlow();
 		MutationAnalysis.begin();
+		AccessAnalysis.begin();
 		EffectAnalysis.begin();
 
 		foreach (var package in packages)

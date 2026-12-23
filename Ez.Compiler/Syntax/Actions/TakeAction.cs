@@ -36,6 +36,7 @@ public class TakeAction : KeyAction
 		validateOwnershipOperand(this.node, this.keyToken);
 		this.node.resolveStatements(ownModule, ownScope, null, caller);
 		this.resolveTarget(ownModule);
+		AccessAnalysis.validateWrite(this.node, AccessAnalysis.userModule(ownModule, ownScope), this.keyToken, "`take`");
 	}
 
 	private void resolveTarget(Module? ownModule)

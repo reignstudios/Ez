@@ -151,7 +151,7 @@ The sections below are normative; the table is a summary.
 
 - A module-scope `impl Type { ... }` adds declarations to an existing non-generic type with a code body. The target may be module-qualified.
 - An `impl` in the type's module can add instance fields, globals, constants, and functions. An `impl` in another module can add globals, constants, and functions; it cannot add instance fields, initializers, or finalizers.
-- Cross-module extension functions can access the target's members through `me` and resolve module-level names in the module containing the `impl`.
+- Cross-module extension functions can access the target's members through `me` and resolve module-level names in the module containing the `impl`. They have the field access of that module, not of the type: an unmarked field can be read and not assigned, and a `@hidden` field cannot be named ([Modules.md](Modules.md)).
 
 ## Inheritance
 

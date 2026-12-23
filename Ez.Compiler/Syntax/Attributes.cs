@@ -20,6 +20,11 @@ public class ExternAttribute : Attribute
 public class UnsetAttribute : Attribute { }
 public class UnsafeAttribute : Attribute {}
 
+// Field access, see `AccessAnalysis`.
+public sealed class HiddenAttribute : Attribute { }
+public sealed class PrivateAttribute : Attribute { }
+public sealed class PublicAttribute : Attribute { }
+
 public sealed class AsAttribute(Node target) : Attribute
 {
 	public readonly Node target = target;
