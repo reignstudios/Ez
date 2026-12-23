@@ -6,13 +6,12 @@ Part of the [Ez language specification](../Overview.md).
 
 - **UpperCase** identifiers denote types and modules.
 - **lowerCase** identifiers denote variables, fields, parameters, functions, enum values, and value constants.
-- Each `.z` source file defines a module matching its file name; sibling files in a directory share a package/namespace hierarchy.
+- Each `.z` source file belongs to the module its name maps to (the rules follow). A folder of source files is the module that holds them as child modules.
 - **A module name is an UpperCase word**: an upper-case letter followed by letters, digits and `_`. This holds for a module named by a file, by a folder, and by `module Name { ... }`. A `.z` file whose name breaks the rule is an error.
 - **A file or folder name maps to a module path.** A `.` and a folder separator both split the name into segments, and each segment names one module: `Ez/Math.z` and `Ez.Math.z` are both module `Ez.Math`.
 - **The text after the first `-` in a segment is not part of the module name.** `Ez-List.z` and `Ez-Text.z` are both part of module `Ez`, next to `Ez.z`. This is how a large module is split over several files, and how generated code is added to a module. The text after the `-` is free-form. All files of a module share one scope.
-- Each `.ini` config file which corresponds to an adjacent `.z` file provides additional configuration for the source (and its namespace).
+- Each `.ini` config file which corresponds to an adjacent `.z` file provides additional configuration for the source (and its namespace). See "Configuration files".
 - A folder whose name is not a module name is never searched for modules. `bin` and `cache`, which hold build output by default, are two such folders.
-- Relative paths in `[Ez]` `PackagePaths` are resolved from the directory containing the `.ini` file.
 - A top-level module in a loaded package can be referenced by its qualified name (such as `SDL.Window`) without a `using` statement. `using` makes the target module's own names available unqualified; it does not re-export the target's imports or enclosing scopes.
 
 ## Packages
@@ -21,6 +20,18 @@ Part of the [Ez language specification](../Overview.md).
 - A package is registered once, however many `.ini` files name it.
 - The `.ini` of a module is read when the module is loaded ("Loading modules" below). A package that is named only in the `.ini` of a module the program does not load is not part of the program. A program that uses a package names it in the `.ini` of a module it loads; it does not get the packages of a package it merely lists.
 - **A top-level module name belongs to one package.** The same top-level name in two packages of a program is an error that names both folders. A module of the program can still share its name with a module *inside* a library module (a top-level `IO` beside the library's `Ez.IO`); lookup then finds the nearer one first.
+
+## Name lookup
+
+A name that is not found in the current scope is looked up in this order:
+
+1. the child modules of the current module;
+2. the enclosing modules and their children;
+3. the modules named by `using`;
+4. the top-level modules of every package;
+5. the library module `Ez`.
+
+The last step is why `IO.print` and `List` need no `using`: `Ez.IO` is a child of `Ez`, and `List` is declared in `Ez`.
 
 ## Loading modules
 
@@ -31,7 +42,7 @@ A build reads only what the entry module can reach. The intent is that a program
 - **The modules that enclose a loaded module are loaded too**, because lookup reads their declarations. Their other child modules are not.
 - **A child of a loaded module is loaded once its name is written.** That is: when an UpperCase word with the child's name appears anywhere in the source of a loaded module. The top-level modules of a package are the children of the package.
 - The rule is wider than name lookup on purpose. A type that shares its name with a module loads that module. This costs time and never changes meaning: a module that nothing uses is not built into the program.
-- A module can only be named by an UpperCase word, which is why the word is enough. Lookup itself is unchanged: child modules, enclosing modules and their children, `using`, the top-level modules of every package, then `Ez`.
+- A module can only be named by an UpperCase word, which is why the word is enough. Lookup itself is unchanged ("Name lookup" above).
 - **A module that nothing names is not read.** Its errors are not reported, it adds nothing to the generated code, and the packages its `.ini` names are not loaded.
 - `-reparse` loads every module of every package instead, and so reports the errors of every file. `ez check`, `ez test` and `ez parse` always do this: they cover the whole folder. `-reparse` does not recompile anything by itself; that is `-rebuild`.
 - A folder name without a source file below it is not a module. A folder of assets named `Shaders` does not hide a type named `Shaders`.
@@ -91,6 +102,28 @@ config=<time and size of the .ini beside it, if any>
 - The file is written in a fixed order and only when its content changes. A missing file, an unknown format number or a line that does not parse means the file is ignored and made again.
 - The entries of other packages, the library included, are stored here by absolute path. Nothing is written into a package folder.
 
+## Configuration files
+
+A `.ini` file beside a `.z` file of the same module configures that module. It is read when the module is loaded.
+
+- A line `[Section]` starts a section, `Key = value` sets a key, and a line that starts with `#` is a comment. Keys are not case-sensitive. A list is separated by commas.
+- A relative path is resolved from the folder that holds the `.ini` file.
+
+| Section | Key | Value |
+|---|---|---|
+| `[Ez]` | `PackagePaths` | A list of package folders the program uses ("Packages") |
+| `[Ez]` | `BuildPath` | The build folder, in place of `bin`. `-build PATH` on the command line wins. |
+| `[Ez]` | `CachePath` | The cache folder, in place of `cache` inside the build folder. `-cache PATH` wins. |
+| `[C]` | `Standard` | The C standard for the build: `C90`, `C99`, `C11`, `C17` or `C23`. Read from the entry module, and used when no `-C..` option is given. |
+| `[C]` | `IncludePaths` | A list of folders searched for C headers when this module is compiled |
+| `[C]` | `IncludeExtras` | A list of raw compiler options added when this module is compiled |
+| `[C]` | `LibraryPaths` | A list of folders searched for libraries at link time |
+| `[C]` | `LibraryNames` | A list of libraries to link, by name (`m` links `libm`) |
+| `[C]` | `LibraryExtras` | A list of raw linker options |
+| `[C]` | `RuntimeFiles` | A list of files copied into the build folder, such as a DLL the program loads. Read from the entry module. |
+
+The environment variable `EZLIB` names the library package folder (`Ez.Library`), and `EZLIBC` the folder of the C runtime header ([CInterop.md](CInterop.md)).
+
 ## Source text
 
 - A comment starts with `#` and runs to the end of the line.
@@ -105,6 +138,13 @@ config=<time and size of the .ini beside it, if any>
 ## Module-level declarations
 
 A module can contain type declarations, `impl` blocks, functions (`func`), iterators (`iter`), globals (`var name Type = value`), constants (`def name = value`), nested modules (`module Name { ... }`), and one entry point.
+
+- **Nested modules.** `module Name { ... }` declares a child module inside a file. It follows the rules of a child module named by a file or folder.
+- **Globals.** A module-level `var` is a global: `var total Int = 0`, or `var root Node?` without a value.
+	- The initializer must be a compile-time value ([Bindings.md](Bindings.md), `def`) and must be total ([Errors.md](Errors.md)). A constructor call is not accepted yet (`TODO.md`).
+	- A global declared without a value is assigned by code before it is read, usually from the entry point. An optional (`T?`) global starts as `nil`.
+	- A global is read and written from another module through its module name (`Settings.volume`), under the access rules below.
+	- Owning globals are finalized at normal program termination ([Construction.md](Construction.md), "Finalizers").
 
 ## Field and variable access
 

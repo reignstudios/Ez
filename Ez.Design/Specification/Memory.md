@@ -31,9 +31,7 @@ See [Ownership.md](Ownership.md) for the borrow rules that apply inside a free s
 ## Destruction and reuse
 
 - `_kill` releases owned members. For objects and entities it then increments `genID` and links the instance into the dead list. The generation change lets weak (`!`) bindings detect destruction.
-- `memory` instances follow object ownership and use the same lost-list mechanism. They allocate with `malloc` and release their storage with `free` when destroyed. Their header contains only `next`, and they cannot be weakly referenced.
-
-> **Review:** this says `memory` instances use `malloc`/`free`, while "Allocators" says flexible allocations go through `allocFlex` and `freeFlex` in `Ez.RAM`. Confirm which describes `memory` today.
+- `memory` instances follow object ownership and use the same lost-list mechanism. They allocate with the flexible allocator and release their storage through it when destroyed (`allocFlex` and `freeFlex`, see "Allocators"). Their header contains only `next`, and they cannot be weakly referenced.
 
 - Heap allocation takes an instance from the type's dead list when available, preserving its generation. When the list is empty, allocation takes fresh storage from the fixed allocator (the bump allocator `EzFixedAlloc` by default, `malloc` with `-allocC`; see "Allocators") and initializes `genID` to zero. Reused entities keep their existing backing-storage index.
 
@@ -41,7 +39,7 @@ See [Ownership.md](Ownership.md) for the borrow rules that apply inside a free s
 
 - Fresh `object` and `entity` instances use the page-backed bump allocator by default (`-allocEz`). `-allocC` uses `malloc` and provides its alignment guarantee. Both modes reuse instances from their type's freelist before allocating fresh storage. Generated C supplies the size and alignment of the concrete heap layout.
 - The bump allocator maps fixed 64 KiB regions. It terminates the process if a request cannot fit in one region, including the region header and worst-case alignment padding, or if the alignment is zero or not a power of two.
-- Allocator entry points live in `Ez.RAM`. Flexible allocations use `allocFlex`, `reallocFlex`, and `freeFlex`; `callocFlex` and `callocFixed` allocate zero-filled storage.
+- Allocator entry points live in `Ez.RAM`. Flexible allocations use `allocFlex`, `reallocFlex`, and `freeFlex`; `callocFlex` and `callocFixed` allocate zero-filled storage. The flexible allocator is C's `malloc`, `calloc`, `realloc` and `free` today, in both allocator modes.
 - `RAM.allocFixed(T)`, `RAM.callocFixed(T)`, `RAM.allocFlex(T)`, and `RAM.callocFlex(T)` allocate storage for one concrete `T` and return `C.Void*`. The fixed forms pass both `T.memSize` and `T.memAlignment` to the fixed allocator. For pointer-sized storage, pass an explicit pointer type or `Pointer`.
 
 ## Regions (planned)

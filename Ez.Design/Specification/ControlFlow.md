@@ -39,8 +39,6 @@ for item = list.each() { ... }    # run the body for each value an iterator yiel
 
 ## Conditions
 
-Carried over from `PLAN_DRAFT.md` (section 1) and `PLAN_FINAL_3_ERRORS.md` (section 2).
-
 One shared test for "is valid" is used by `if x`, `!x`, `x == nil`, `x != nil` and `??`:
 
 | Type | `x` means |
@@ -80,7 +78,7 @@ match someEnum {
 - **`break`**: a `match` is not a loop. `break` inside a branch leaves the enclosing loop.
 - **Lowering**: integer and `enum` operands lower to a C `switch`. `Text` operands lower to a chain of `if` statements that compare the counts and then the characters (`memcmp`), tried in source order.
 - **Future plans**: an expression form, and a static type-name switch over generic type arguments, resolved at compile time.
-- **To be decided**: the default-case syntax, and whether an `enum` match must cover every value.
+- **To be decided**: the default-case syntax, and whether an `enum` match must cover every value. Today there is no default case (an `else` branch is a syntax error) and an `enum` match need not cover every value.
 
 ## Inline iterators
 

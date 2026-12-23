@@ -14,6 +14,24 @@ Integer literals use the smallest fitting fixed-width Ez type, preferring a sign
 
 `Int`, `UInt`, and `Num` are fixed aliases for `Int32`, `UInt32`, and `Num32`. `Integer` and `Number` are fixed aliases for `Int64` and `Num64`.
 
+The library module `Ez` declares the numeric names as aliases of C types:
+
+| Name | Is | Notes |
+|---|---|---|
+| `Int8`, `Int16`, `Int32`, `Int64` | signed integers of that many bits | |
+| `UInt8`, `UInt16`, `UInt32`, `UInt64` | unsigned integers of that many bits | |
+| `Int`, `UInt` | `Int32`, `UInt32` | |
+| `Integer` | `Int64` | |
+| `IntPtr`, `UIntPtr` | integers the size of a pointer | |
+| `IntMax`, `UIntMax` | the widest integers of the target | |
+| `Count` | `C.Size`, an unsigned integer the size of a pointer | The type of a count, a size and an index ([Expressions.md](Expressions.md), "Index operator") |
+| `Byte` | `UInt8` | |
+| `Index` | `UInt16` | |
+| `Unit` | `C.Char` | |
+| `Num32`, `Num64` | C `float` and `double` | |
+| `Num`, `Number` | `Num32`, `Num64` | |
+| `Char` | `C.Char` | A character literal (`'A'`) |
+
 ## Conversions
 
 A decimal literal supplied directly to a `Num` initializer, assignment, value parameter, or return is rounded from its source spelling to `Num` precision. Parentheses and a leading minus preserve this behavior.

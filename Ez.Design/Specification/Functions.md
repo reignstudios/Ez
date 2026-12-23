@@ -34,11 +34,11 @@ struct Counter
 
 ## Overloads
 
-Overloads in the same scope, including initializers, cannot differ solely in their numeric value parameter types. Numeric pointers and references retain their distinct types for overload declarations.
+Functions in one scope may share a name when their parameter lists differ, as `IO.print(message Text)` and `IO.print(message const C.Char*)` do. Initializers overload the same way.
+
+Overloads in the same scope, including initializers, cannot differ solely in their numeric value parameter types. Numeric pointers and references retain their distinct types for overload declarations. A `Bool` parameter is distinct from a numeric one ([Numerics.md](Numerics.md)).
 
 ## Receivers (`me`)
-
-Carried over from `PLAN_FINAL.md` (decision 3) and `PLAN_FINAL_2_CALLING.md` (section 2).
 
 - `me` is a reference for every type category, including `struct`. Assigning `me.x` in a method changes the caller's value.
 - A method that assigns `me`, or calls a mutating method on `me`, is *mutating*. This is inferred from the body.

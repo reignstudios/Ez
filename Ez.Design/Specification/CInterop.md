@@ -4,9 +4,27 @@ Part of the [Ez language specification](../Overview.md).
 
 Raw pointers and casts are in [TypeMarks.md](TypeMarks.md). `@integer` and `@decimal` are in [Numerics.md](Numerics.md).
 
+## `@extern` declarations
+
+`@extern` binds an Ez declaration to something that C already defines. It is written after the declaration, like every attribute.
+
+```Ez
+using @extern("string.h")
+
+struct Div @extern("div_t", 8, 4)
+func strlen(str const Char*) Size @extern("strlen")
+```
+
+- `func name(parameters) Result @extern("symbol")` declares a C function. It has no body, and a call to it is a call to `symbol` with C's own calling convention ([CallingConventions.md](CallingConventions.md)).
+- `struct Name @extern("c type")` names a C type. With a name only the type is opaque: it can be used behind a pointer, and its layout is not known to Ez. With a size and an alignment (below) it can be held by value and queried.
+- `using @extern("header.h")` includes a C header in the generated code of the module, for the declarations that need it ([Modules.md](Modules.md)).
+- An `@extern` function cannot `fail` or `fault` ([Errors.md](Errors.md), "Effects"). It is taken to write every borrowed parameter that is not `const` ([Modules.md](Modules.md), "What counts as a write").
+- The library module `C` and its children (`C.Lib`, `C.IO`, `C.String`, `C.Math`, ...) declare the C standard library this way.
+- Renaming the attribute to `@C` is planned (`TODO.md`).
+
 ## Layout queries and `@extern` layouts
 
-- On Windows x64, `T.memSize` and `T.memAlignment` are Ez compile-time `Count` values. They describe the concrete instance, including inherited storage; an explicit pointer type describes the pointer instead. C's layout operators remain direct C mappings.
+- On Windows x64, `T.memSize` and `T.memAlignment` are Ez compile-time `Count` values. They describe the concrete instance, including inherited storage; an explicit pointer type describes the pointer instead. C's layout operators remain direct C mappings: `C.sizeof(T)`, `C.alignof(T)` and `C.offsetof(T, member)` are evaluated by the C compiler.
 - For layout queries, declare foreign layouts with `@extern("name", size, alignment)`. Both arguments must be integer compile-time expressions. Use `using Ez.RAM` to access target layout constants such as `RAM.addrSize` and `RAM.addrAlignment`. A name-only declaration can still be used for opaque types behind pointers.
 
 ## C variadic functions
@@ -19,10 +37,56 @@ An `@extern` `func` can end its parameter list with `...`, as in `func printf(fo
 
 `Ez.IO` has three functions. `IO.print(message Text)` writes the text and ends the line. `IO.write(message Text)` writes the text exactly. Both write by count and read no format, so a `%` is a character, and both have a `const C.Char*` overload that writes a C string without making a `Text` of it. `IO.printf(format const C.Char*, ...)` is C's `printf`, marked `@noFormat`.
 
+## Driver commands
+
+The driver is run as `ez <command> <Module> <options>`. The module is the entry module; without one the entry point is found as described in [Modules.md](Modules.md), "Program entry point".
+
+| Command | Does |
+|---|---|
+| `build` | Builds the program |
+| `run` | Builds the program and runs it |
+| `test` | Builds the program, runs it, and reports a failure of the run |
+| `check` | Parses and resolves the program. Writes nothing and builds nothing. |
+| `parse` | Parses only, without resolving names |
+| `write` | Writes the generated code without compiling or linking it |
+| `help` | Lists the commands and options |
+
+`check`, `test` and `parse` load every module of every package ([Modules.md](Modules.md), "Loading modules").
+
+| Option | Effect |
+|---|---|
+| `-rebuild` | Recompiles every C module, ignoring the cache |
+| `-reparse` | Loads every module of every package, not only those the entry module reaches |
+| `-single` | Compiles the C modules one at a time instead of in parallel |
+| `-build PATH` | Places the executable in `PATH` (default `bin`) |
+| `-cache PATH` | Uses `PATH` as the cache folder (default `cache`, inside the build folder) |
+| `-allocEz`, `-allocC` | Selects the fixed allocator ([Memory.md](Memory.md), "Allocators") |
+| `-GCC`, `-Clang`, `-MSVC` | Selects the C compiler driver (below) |
+| `-C90`, `-C99`, `-C11`, `-C17`, `-C23` | Selects the C standard (below) |
+| `-debug`, `-safe`, `-fast`, `-O0` to `-O3`, `-Ofast` | Selects the build mode (below) |
+| `-C`, `-Ez` | Selects the backend: build to C (the default) or to Ez source |
+
+## Build modes
+
+A build mode is a set of options for the C compiler. It changes nothing in what the Ez compiler checks or generates.
+
+| Option | GCC and Clang | MSVC |
+|---|---|---|
+| (none) | no optimization options | no optimization options |
+| `-debug` | `-Og` | `/Od /Z7` |
+| `-safe` | `-fno-strict-aliasing` | nothing |
+| `-fast` | the same as `-O3` | the same as `-O3` |
+| `-O0`, `-O1`, `-O2`, `-O3` | `-s -flto` and the level | `/Od`, `/O1`, `/O2`, `/O2` |
+| `-Ofast` | `-s -flto -Ofast` | `/O2 /fp:fast` |
+
+> **Review:** the three named modes have no stated promise. The table is what the driver passes today: `-safe` adds no run-time checks, `-fast` is plain `-O3`, and the default build is not optimized. Decide what `-debug`, `-safe` and `-fast` each guarantee.
+
 ## C compiler drivers
 
 - `-GCC` (default), `-Clang`, and `-MSVC` select the compiler driver used for both compilation and linking. The selected driver must be on `PATH`. For MSVC, use a Visual Studio Developer Command Prompt; MSVC supports `-C11` (default) and `-C17`. Raw `IncludeExtras` and `LibraryExtras` must use options accepted by the selected driver.
+- The C standard is chosen by `-C90`, `-C99`, `-C11`, `-C17` or `-C23`, or by `[C]` `Standard` in the entry module's `.ini` ([Modules.md](Modules.md), "Configuration files"). GCC and Clang default to C99 and compile with `-pedantic`.
 
 ## Runtime header
 
 - `EZLIBC` points to the directory containing the C runtime header, `Ez.h`.
+- `EZLIB` points to the library package, the `Ez.Library` folder.

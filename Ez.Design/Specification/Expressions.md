@@ -54,10 +54,14 @@ struct Vec2
 
 - `+` and `+=` on `Text` are built in: see [Types.md](Types.md#text).
 - `func me <op> (other T) Result { ... }` declares a binary operator; `func me - () Result { ... }` declares unary minus. `<op>` is one of `+`, `-`, `*` and `/`. The index operator `[]` is described below.
+- **A binary operator without a return type changes `me`**: `func me + (n Num) { me.x += n  me.y += n }`. Its result is a value of the declaring type.
+	- `a + n` runs the body on a copy of `a` and gives the copy; `a` is unchanged.
+	- `a += n` runs the body on `a` itself.
+	- The library's vector types (`Ez.Math`) are written this way. Unary minus has no such form and always declares its return type.
 - Overloaded operators use the same precedence and associativity as the built-in ones, and their declared return type.
 - Operators may be overloaded on the right-hand type (`me * (n Num)` and `me * (v Vec2)`).
 - Derived types inherit base operators ([Types.md](Types.md), "Inheritance").
-- `struct` is planned to be the only category that allows mathematical operators ([Types.md](Types.md)).
+- `struct` is planned to be the only category that allows mathematical operators ([Types.md](Types.md)). See the note below.
 - Operator overloads must be total ([Errors.md](Errors.md)).
 
 ### Index operator
@@ -94,4 +98,6 @@ var x = box[1] + 1
 - A fresh owner cannot be stored through the operator (`objects[0] = Obj(1)`), because nothing would destroy the owner it replaces ([Bindings.md](Bindings.md), "Fresh owners"). A type that owns its elements declares an index setter for that.
 - The index operator is the checked way to reach an element: the declaring type is responsible for the bounds check. Raw array indexing stays unchecked.
 
-> **Review:** the library also declares binary operators without a return type, whose body mutates `me` (`func me + (n T) { me.x += n  me.y += n }` in `Ez.Library/Ez/Math-Vec2D.z`). `a + n` then leaves `a` unchanged and `a += n` updates it, so the body appears to run on a copy for `+` and in place for `+=`. This "injected return" form needs its rule written down.
+> **Review:** the form without a return type is described above from what the compiler does today (checked with a `struct`). Still to decide: whether it is meant for `struct` only, what `a += n` means for an operator that declares a return type, and whether unary minus should get the same form (`TODO.md`).
+
+> **Review:** which categories may declare mathematical operators? The plan is `struct` only. Today the compiler accepts an operator declaration on other categories too (an `object` or a `piece`), and `Text`, a `piece`, has the built-in `+` and `+=`.

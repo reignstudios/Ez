@@ -25,6 +25,8 @@ The sections below are normative; the table is a summary.
 ## Common rules
 
 - Non-extern, non-primitive value types require at least one instance field or a base with storage. Enums require at least one enumerator. Type aliases use the layout of their target.
+- **Members.** Each category lists its "Allowed members". `var` is an instance field (`var me.x T`); in a type it is also how a type-level global is written. `iter` is a member iterator ([ControlFlow.md](ControlFlow.md)), `fini` a finalizer ([Construction.md](Construction.md)) and `copy` a user-written copy ([Ownership.md](Ownership.md)).
+- **`entity` in a field list** means a weak reference field (`ref me.target Ship!`). An entity is never strongly owned, so `var me.ship Ship` is an error in every category.
 
 ## `enum`
 - **Model intent**: Named integer constants.
@@ -35,24 +37,28 @@ The sections below are normative; the table is a summary.
 - **Additional notes**:
 	- Lowers directly to C enum.
 	- Must use `lowerCase` member names.
+	- A value cannot be given an explicit number (`north = 1` is a syntax error); values are numbered by C, from zero in the order written. The underlying integer type is the C compiler's choice.
+	- An enum value converts to and from an integer only by a cast (`Int::direction`, `Direction::1`).
 
 ## `union`
-- **Model intent**: Small "copy by default" data structures and GPU programming.
+- **Model intent**: Overlapping data: fields that share one storage, as in a C union.
 - **Memory storage**: inline (local, global, field)
 - **Memory management**: Never destructs. Forgotten when its owning `var` exits scope. Inherently **unsafe**!
 - **Parameter type**: copy (`in`/`out` **banned**)
-- **Allowed members**: `init`, `func`, `def`, `var`
+- **Allowed members**: `init`, `func`, `iter`, `def`, `var`
 - **Allowed field types**: `enum`, `union`, `struct`, `object`, `trait`
 - **Additional notes**: Lowers directly to C union.
+
+> **Review:** a `union` may declare an `object` field and a `struct` may not (`Fail/StructObjectField`). The compiler accepts `var me.item Item` in a `union` today. A union never destructs, so an object owned by one is never destroyed. Decide whether a `union` may hold an owner at all.
 
 ## `struct`
 - **Model intent**: Small "copy by default" data structures and GPU programming.
 - **Memory storage**: inline (local, global, field)
 - **Memory management**: Never destructs. Forgotten when its owning `var` exits scope.
 - **Parameter type**: copy (`in`/`out` **banned**)
-- **Allowed members**: `init`, `func`, `def`, `var`
+- **Allowed members**: `init`, `func`, `iter`, `def`, `var`
 - **Allowed field types**: `enum`, `union`, `struct`
-- **Additional rules**: Only type which allows mathematical operators (`+`, `-`, etc) -- planned.
+- **Additional rules**: Planned to be the only category that allows mathematical operators (`+`, `-`, etc). Not enforced: see the note under "Operator overloads" in [Expressions.md](Expressions.md).
 - **Additional notes**: Compiler may optimize into pass-by-reference for large structs (above cache line) **only** if not mutated within function.
 
 ## `object`
@@ -60,15 +66,15 @@ The sections below are normative; the table is a summary.
 - **Memory storage**: heap instance (local, global, field)
 - **Memory management**: Automatically destructed (`_free`) when its owning `var` exits scope or via `free` command (through owning binding).
 - **Parameter type**: reference (`ref` default, `in`/`out` allowed)
-- **Allowed members**: `init`, `func`, `def`, `var`
-- **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`
+- **Allowed members**: `init`, `fini`, `func`, `iter`, `def`, `var`
+- **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `memory`, `entity`, `trait`
 
 ## `entity`
 - **Model intent**: ECS-owned, multi-weak-ref complex structures and `aspect` owners.
 - **Memory storage**: heap instance (ECS SoA planned)
 - **Memory management**: Never automatically destructed. Must be explicitly destructed (`_free`) via `free` command (through **any** binding). Its `fini` runs just before its aspects are destroyed and its ECS slot is removed.
 - **Parameter type**: reference (`ref` default, `in`/`out` **banned**)
-- **Allowed members**: `init`, `func`, `def`, `var`
+- **Allowed members**: `init`, `fini`, `func`, `iter`, `def`, `var`
 - **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`, `aspect`
 - **Additional rules**:
 	- Cannot be bound strongly via `var` or `out`.
@@ -116,7 +122,7 @@ The sections below are normative; the table is a summary.
 - **Memory storage**: One variable-sized heap allocation, with an implicit `Memory` header containing `next`.
 - **Memory management**: Automatically destructed (`_free`) when its owning `var` exits scope or via `free`. Uses `_lost` for deferred destruction in `free { ... }`. Destruction releases the allocation directly; there is no `_dead` list.
 - **Parameter type**: reference (`ref` default, `in`/`out` allowed)
-- **Allowed members**: `init`, `fini`, `func`, `def`, `var`
+- **Allowed members**: `init`, `fini`, `func`, `iter`, `def`, `var`
 - **Inheritance**: Concrete types implicitly derive directly from `Memory`. Explicit bases and further derivation are not supported.
 - **Layout**: Fixed instance fields may be followed by one flexible array member. A flexible member is optional. `memory` is the only category that may declare one ([TypeMarks.md](TypeMarks.md)).
 - **Construction**: `me(size)` invokes the implicit `Memory` base constructor. `size` is the byte count beyond the `Memory` header, including the concrete type's fixed fields, any layout padding, and any trailing elements. Public constructor parameters can describe logical values such as count or capacity independently of the byte size.
@@ -129,21 +135,21 @@ The sections below are normative; the table is a summary.
 - **Memory storage**: Fixed-size heap instance from the fixed allocator, with an implicit `Ez.Error` header containing `kind` and `next`.
 - **Memory management**: Single owner. Destroyed when the handler that caught it exits, or by the entry point if unhandled. Uses a per-type freelist.
 - **Parameter type**: reference (`ref` default, `in`/`out` allowed)
-- **Allowed members**: `init`, `fini`, `func`, `def`, `var`
+- **Allowed members**: `init`, `fini`, `func`, `iter`, `def`, `var`
 - **Additional rules**:
 	- Carries the same restrictions as `memory`, except that it is fixed-size: it cannot be weakly referenced (`!`) and has no `genID`.
 	- `kind` identifies the concrete error type and is assigned automatically by the compiler.
 	- Failing to allocate an error is fatal.
 - **Future plans (speculative)**: `error` may be generalized into a base for fixed-size heap types that carry an OOP-style `kind` field assigned by type id, not dedicated to error handling. Nothing needs this yet.
 
-> **Review:** may an `error` type name another `error` as its base? `Ez.Library/Ez.z` declares `error Problem Error`, while the original plan said "no inheritance beyond the implicit root `Ez.Error`".
+> **Review:** may an `error` type name another `error` as its base? `Ez.Library/Ez.z` declares `error Problem Error`, while the original plan said "no inheritance beyond the implicit root `Ez.Error`". The compiler accepts a base today (`error Missing Problem`), and a typed `!!` handler still matches the exact type only, so a handler for the base does not catch the derived error.
 
 ## `aspect`
 - **Model intent**: ECS-component stored in efficient SoA lists directly tied to an `entity` type.
 - **Memory storage**: inline (ECS SoA **only**)
 - **Memory management**: Automatically destructed (`_free`) along with the `entity` which owns it. Its `fini` runs after the entity's and before the ECS slot is removed.
 - **Parameter type**: reference (`ref` default, `in`/`out` **banned**)
-- **Allowed members**: `init`, `func`, `def`, `var`
+- **Allowed members**: `init`, `fini`, `func`, `iter`, `def`, `var`
 - **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`
 - **Additional rules**:
 	- Cannot be bound strongly via `var` or `out`.
@@ -155,8 +161,8 @@ The sections below are normative; the table is a summary.
 - **Memory storage**: inline (local, global, field)
 - **Memory management**: Automatically destructed (`_free`) with the enclosing owner or at the owning local `var`'s scope exit: runs `fini`, then releases owned fields. Local `out` bindings must be explicitly taken or freed.
 - **Parameter type**: reference (`ref` default, `in`/`out` allowed)
-- **Allowed members**: `init`, `func`, `def`, `var`
-- **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`, `aspect` (**only** when `piece` used within `entity`)
+- **Allowed members**: `init`, `fini`, `copy`, `func`, `iter`, `def`, `var`
+- **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `memory`, `entity`, `trait`, `aspect` (**only** when `piece` used within `entity`)
 - **Additional rules**:
 	- Constructors produce an inline value whose owned fields transfer to the destination. `take` transfers ownership from an `out` local or `in` parameter and invalidates that binding.
 	- Fields cannot use `ref`, `in`, or `out` bindings. Pieces containing aspects remain tied to entity storage and may only be borrowed on the stack.
@@ -166,8 +172,8 @@ The sections below are normative; the table is a summary.
 - **Memory storage**: inline (local **only**)
 - **Memory management**: Automatically destructed (`_free`) when its owning `var` exits scope: runs `fini`, then releases owned `var` fields. Any `out` fields are **required** to be explicitly handled beforehand.
 - **Parameter type**: reference (`ref` default, `in`/`out` allowed)
-- **Allowed members**: `init`, `func`, `def`, `var`, `out`, `ref`
-- **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`
+- **Allowed members**: `init`, `fini`, `copy`, `func`, `iter`, `def`, `var`, `out`, `ref`
+- **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `memory`, `entity`, `trait`
 - **Additional rules**:
 	- Can **not** appear as type fields.
 	- Can **only** be on stack.
@@ -180,6 +186,9 @@ The sections below are normative; the table is a summary.
 - **Memory management**: Never destructs. Forgotten when its owning `var` exits scope.
 - **Parameter type**: copy (`in`/`out` **banned**)
 - **Allowed members**: `func`
+- **Status**: planned. The keyword parses, but `impl Type as SomeTrait` is not implemented and no test or library code uses a trait.
+
+> **Review:** what a trait value holds is not stated. It is described above as an inline value that is copied and never destructs, and also as a vtable used with `object` and `entity`. Decide what a `trait`-typed binding stores (an instance reference and a vtable?) before the category is implemented.
 
 ## Type extensions
 
@@ -227,4 +236,4 @@ The sections below are normative; the table is a summary.
 - A type alias names a type, optionally supplying type names or forwarding its own generic parameters, as in `struct WithInt<T> = Pair<T, Int>`.
 - A generic type may declare value parameters, as in `struct Box<T, def value Count>`. Supply a compatible literal (including a negative numeric literal) in a value slot, as in `Box<Int, 3>`. An enclosing generic type may forward one of its value parameters to another generic type. The parameter is read-only and has no runtime storage. Assignments that depend on a type parameter are checked when the type is specialized. Inside a generic type, `C.sizeof(T)` of a type parameter is the size of one stored `T`: a pointer for a heap type argument, the value itself otherwise.
 
-> **Review:** no "Allowed field types" list mentions `memory` or `error`. Which categories may hold an owning `memory` field (for example a `Text` field on a `struct`) still needs to be stated.
+> **Review:** the "Allowed field types" lists are not complete for `memory` and `error`. Today the compiler checks one list, the `struct` one: a `struct` field must be an `enum`, `union` or `struct`, so a `struct` cannot hold a `piece` and therefore cannot hold a `Text`. An `object`, `piece` or `tuple` accepts an owning `memory` field (added to their lists above). Whether an `error` may be a field, and whether a `struct` should be able to hold a `Text`, still need to be decided.

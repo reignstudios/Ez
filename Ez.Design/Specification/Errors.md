@@ -2,7 +2,7 @@
 
 Part of the [Ez language specification](../Overview.md).
 
-> **Review:** The original single-file specification never defined error handling; it only referred to `fail`, `fault`, `!?` and `error` in passing. This file carries the source-level rules over from `PLAN_FINAL.md` and `PLAN_FINAL_3_ERRORS.md` so they survive the removal of the plan files. `TODO.md` marks those phases as implemented. Treat it as the starting text for this chapter, not as reviewed specification.
+> **Review:** this chapter was written from the error-handling plans when they were removed, and has not been reviewed as specification text. The phases it describes are implemented and tested (`Ez.Tests/Pass/Lifetime`). Remove this note once the chapter has been read through.
 
 The C lowering of these rules is in [CallingConventions.md](CallingConventions.md).
 
