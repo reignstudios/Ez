@@ -455,6 +455,12 @@ public class TypeDefine : KeyDefine
 				throw new Compiler.Error($"Only a `tuple` can inherit from a `tuple`: {this.nameToken.toError()}");
 			}
 
+			// A `piece` is inline and owned in place, so its base is laid out and destroyed the same way: another `piece`.
+			if (baseActualType != null && baseActualType is not GenericDefine && this.keyToken.kind == Token.Kind.PieceKeyword && baseActualType.keyToken.kind != Token.Kind.PieceKeyword)
+			{
+				throw new Compiler.Error($"A `piece` can only inherit from another `piece`, and `{baseActualType.nameToken.toText()}` is declared as `{baseActualType.keyToken.toText()}`: {this.nameToken.toError()}");
+			}
+
 			this.validateBaseHierarchy();
 		}
 		else if (this.definition is CodeScope && !this.hasAttribute<ExternAttribute>())

@@ -1,0 +1,15 @@
+# A union holds what a struct holds. Nothing in a union is destroyed, so it cannot own an object.
+object Item
+{
+	var me.id Int
+}
+
+union BadHolder
+{
+	var me.item Item
+	var me.number Int
+}
+
+init()
+{
+}

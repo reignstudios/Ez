@@ -1,0 +1,14 @@
+# A `piece` can only inherit from another `piece`, not from a value type either.
+struct Base
+{
+	var me.id Int
+}
+
+piece Part Base
+{
+	var me.count Int
+}
+
+init()
+{
+}

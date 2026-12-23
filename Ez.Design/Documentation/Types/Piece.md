@@ -74,10 +74,11 @@ init()
 - `in` and `out` cannot be combined with `?` on a piece.
 - Its `fini` runs at the point it is dropped, even inside a `free { ... }` scope.
 - A piece cannot contain itself.
+- A piece can inherit only from another piece. See [Inheritance](Inheritance.md).
 
 ## Specification
 
-- [Type categories: `piece`](../../Specification/Types.md#piece)
+- [Type categories: `piece`](../../Specification/Types.md#piece) and [Inheritance](../../Specification/Types.md#inheritance)
 - [Bindings: Function parameters and return bindings](../../Specification/Bindings.md#function-parameters-and-return-bindings)
 - [Ownership operations: `copy`, `take` and `free`](../../Specification/Ownership.md#copy-take-and-free), for copying a piece and a user-written `copy`
 - [Type categories: `Text`](../../Specification/Types.md#text), the library's best-known piece

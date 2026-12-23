@@ -255,14 +255,13 @@ public class VarDefine : DataDefine
 					}
 					break;
 
+				// A union holds what a struct holds: plain values. Nothing in one is ever destroyed, so it cannot own.
 				case Token.Kind.UnionKeyword:
 					if (actualTypeDef.keyToken.kind != Token.Kind.EnumKeyword &&
 						actualTypeDef.keyToken.kind != Token.Kind.UnionKeyword &&
-						actualTypeDef.keyToken.kind != Token.Kind.StructKeyword &&
-						!actualTypeDef.isOwningHeapType() &&
-						actualTypeDef.keyToken.kind != Token.Kind.TraitKeyword)
+						actualTypeDef.keyToken.kind != Token.Kind.StructKeyword)
 					{
-						throw new Compiler.Error($"`union` types can only contain `enum`, `union`, `struct`, `object`, or `trait` member fields: {this.nameToken.toError()}");
+						throw new Compiler.Error($"`union` types can only contain `enum`, `union`, or `struct` member fields: {this.nameToken.toError()}");
 					}
 					break;
 

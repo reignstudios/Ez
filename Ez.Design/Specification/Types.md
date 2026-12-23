@@ -41,15 +41,14 @@ The sections below are normative; the table is a summary.
 	- An enum value converts to and from an integer only by a cast (`Int::direction`, `Direction::1`).
 
 ## `union`
-- **Model intent**: Overlapping data: fields that share one storage, as in a C union.
+- **Model intent**: Overlapping data: fields that share one storage, as in a C union. It exists for C interop: matching a union declared by a C library.
 - **Memory storage**: inline (local, global, field)
-- **Memory management**: Never destructs. Forgotten when its owning `var` exits scope. Inherently **unsafe**!
+- **Memory management**: Never destructs. Forgotten when its owning `var` exits scope. Inherently **unsafe**: nothing records which field was written last, so every use of a union is the programmer's care.
 - **Parameter type**: copy (`in`/`out` **banned**)
 - **Allowed members**: `init`, `func`, `iter`, `def`, `var`
-- **Allowed field types**: `enum`, `union`, `struct`, `object`, `trait`
+- **Allowed field types**: the same as a `struct`: `enum`, `union`, `struct`, and raw pointers (`T*`, `T[]`) to any type. A union never destructs, so it cannot hold an owner (an `object`, `piece` or `memory` field is an error).
 - **Additional notes**: Lowers directly to C union.
-
-> **Review:** a `union` may declare an `object` field and a `struct` may not (`Fail/StructObjectField`). The compiler accepts `var me.item Item` in a `union` today. A union never destructs, so an object owned by one is never destroyed. Decide whether a `union` may hold an owner at all.
+- **Future plans (speculative)**: a `kind` field that records which field is in use may make a union safe to use outside C interop.
 
 ## `struct`
 - **Model intent**: Small "copy by default" data structures and GPU programming.
@@ -57,7 +56,7 @@ The sections below are normative; the table is a summary.
 - **Memory management**: Never destructs. Forgotten when its owning `var` exits scope.
 - **Parameter type**: copy (`in`/`out` **banned**)
 - **Allowed members**: `init`, `func`, `iter`, `def`, `var`
-- **Allowed field types**: `enum`, `union`, `struct`
+- **Allowed field types**: `enum`, `union`, `struct`, and raw pointers (`T*`, `T[]`) to any type
 - **Additional rules**: Planned to be the only category that allows mathematical operators (`+`, `-`, etc). Not enforced: see the note under "Operator overloads" in [Expressions.md](Expressions.md).
 - **Additional notes**: Compiler may optimize into pass-by-reference for large structs (above cache line) **only** if not mutated within function.
 
@@ -140,9 +139,8 @@ The sections below are normative; the table is a summary.
 	- Carries the same restrictions as `memory`, except that it is fixed-size: it cannot be weakly referenced (`!`) and has no `genID`.
 	- `kind` identifies the concrete error type and is assigned automatically by the compiler.
 	- Failing to allocate an error is fatal.
+	- An `error` may name another `error` as its base (`error Missing Problem`) and inherits its fields and functions. The base does not widen a handler: a typed `!!` handler matches the exact type only ([Errors.md](Errors.md), "Error types").
 - **Future plans (speculative)**: `error` may be generalized into a base for fixed-size heap types that carry an OOP-style `kind` field assigned by type id, not dedicated to error handling. Nothing needs this yet.
-
-> **Review:** may an `error` type name another `error` as its base? `Ez.Library/Ez.z` declares `error Problem Error`, while the original plan said "no inheritance beyond the implicit root `Ez.Error`". The compiler accepts a base today (`error Missing Problem`), and a typed `!!` handler still matches the exact type only, so a handler for the base does not catch the derived error.
 
 ## `aspect`
 - **Model intent**: ECS-component stored in efficient SoA lists directly tied to an `entity` type.
@@ -225,8 +223,11 @@ The sections below are normative; the table is a summary.
 - Downcast is **not** supported by design. Use `trait` for polymorphism.
 
 - A `memory` type cannot declare a base or be used as a base. Its implicit `Memory` header is the sole exception.
+- A `piece` can only inherit from another `piece`. Any other base is an error.
+- Only a `tuple` can inherit from a `tuple`, and a `tuple` may inherit from a `piece` (see "`tuple`").
+- An `aspect` can only inherit from an `aspect`, and only an `aspect` can inherit from one.
 
-> **Review:** whether a base must have the category of the derived type is not stated. The only written rules are the two for `tuple` and the one for `memory`. The compiler accepts a base of another category at resolution today (`piece B A` with an `object A`), and it accepts a derived type that declares a function with the name and parameters of a base function, without a rule for which one a call selects. Decide both.
+> **Review:** two points are still open. (1) For the other categories, whether a base must have the category of the derived type is not stated, and the compiler does not check it: `ez check` accepts a `struct` or `union` with an `object`, `entity`, `error` or `piece` base (or with one another as base), an `object` or `error` with an `entity` base, an `error` with an `object` base, and a `tuple` with any base but an `aspect`. Several other mixes fail, but only by accident (an internal "Can't find name token" error). (2) The compiler accepts a derived type that declares a function with the name and parameters of a base function, without a rule for which one a call selects.
 
 ## Type recursion
 
@@ -238,4 +239,4 @@ The sections below are normative; the table is a summary.
 - A type alias names a type, optionally supplying type names or forwarding its own generic parameters, as in `struct WithInt<T> = Pair<T, Int>`.
 - A generic type may declare value parameters, as in `struct Box<T, def value Count>`. Supply a compatible literal (including a negative numeric literal) in a value slot, as in `Box<Int, 3>`. An enclosing generic type may forward one of its value parameters to another generic type. The parameter is read-only and has no runtime storage. Assignments that depend on a type parameter are checked when the type is specialized. Inside a generic type, `C.sizeof(T)` of a type parameter is the size of one stored `T`: a pointer for a heap type argument, the value itself otherwise.
 
-> **Review:** the "Allowed field types" lists are not complete for `memory` and `error`. Today the compiler checks one list, the `struct` one: a `struct` field must be an `enum`, `union` or `struct`, so a `struct` cannot hold a `piece` and therefore cannot hold a `Text`. An `object`, `piece` or `tuple` accepts an owning `memory` field (added to their lists above). Whether an `error` may be a field, and whether a `struct` should be able to hold a `Text`, still need to be decided.
+> **Review:** the "Allowed field types" lists are not complete for `memory` and `error`. Today the compiler checks one list, shared by `struct` and `union`: a field of either must be an `enum`, `union` or `struct` (or a raw pointer), so a `struct` cannot hold a `piece` and therefore cannot hold a `Text`. An `object`, `piece` or `tuple` accepts an owning `memory` field (added to their lists above). Whether an `error` may be a field, and whether a `struct` should be able to hold a `Text`, still need to be decided.

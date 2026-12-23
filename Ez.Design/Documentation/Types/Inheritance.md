@@ -53,7 +53,7 @@ init()
 
 - There is no downcast: a value known as the base type cannot be converted to a derived type.
 - A type has at most one base.
-- Give a type a base of its own category. Only a `tuple` can inherit from a `tuple`, and a `memory` type has no base and is no base.
+- Give a type a base of its own category. A `piece` can only inherit from a `piece`, only a `tuple` can inherit from a `tuple`, and a `memory` type has no base and is no base.
 - Finalizers run from the derived type to the base. See [Finalizers](Finalizers.md).
 - Whether a derived type may replace a function of its base is not decided yet. Give functions distinct names.
 

@@ -100,7 +100,7 @@ var pipe = Pipeline(context, shaders) !? {
 ## Error types
 
 - `error` is a dedicated type category: a fixed-size heap instance with a single owner, no weak references and no `genID`. See [Types.md](Types.md).
-- A typed handler matches the exact error type.
+- A typed handler matches the exact error type. This holds for an error with a base too ([Types.md](Types.md), "`error`"): with `error Missing Problem`, a fault of `Missing` is caught by `!! e Missing` and by a catch-all, and not by `!! e Problem`. This is by design for now. Checking that every fault a program can raise is handled somewhere before the entry point is planned and not implemented, and base-type matching may be reconsidered with it.
 
 ```Ez
 error SetupError

@@ -1,0 +1,14 @@
+# A `piece` can only inherit from another `piece`. An object is a heap instance with a header, which an inline value cannot embed.
+object Base
+{
+	var me.id Int
+}
+
+piece Part Base
+{
+	var me.count Int
+}
+
+init()
+{
+}

@@ -49,12 +49,12 @@ init()
 
 - An error has one owner and cannot be weakly referenced.
 - The handler borrows the error. It cannot keep it, and the error is destroyed when the handler exits.
-- A handler that names a type catches exactly that type.
+- A handler that names a type catches exactly that type. An error may have another error as its base, and a handler for the base does not catch it.
 - An error cannot be copied with `copy`.
 - An error may declare `fini`, which runs when it is destroyed.
 
 ## Specification
 
-- [Type categories: `error`](../../Specification/Types.md#error), including the open question about a base type
+- [Type categories: `error`](../../Specification/Types.md#error)
 - [Error handling: Error types](../../Specification/Errors.md#error-types)
 - [Error handling: Operators](../../Specification/Errors.md#operators)
