@@ -2,8 +2,8 @@ using @extern("stdio.h") # TODO: Use `Ez.C`
 
 #func read() Text # TODO: Alias `StdIO.fread`
 
-# Formatted output, C style. The format is a C string.
-func printf(format const C.Char*, ...) @extern("printf")
+# Formatted output, C style. The format is a C string, taken as written.
+func printf(format const C.Char*, ...) @extern("printf") @noFormat
 
 # Writes the text exactly as it is.
 func write(message Text) @unsafe

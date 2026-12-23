@@ -1,0 +1,6 @@
+# A text literal is not written between the marks of another.
+init()
+{
+	var name = "Bob"
+	IO.print("Hello `name + "!"` there")
+}

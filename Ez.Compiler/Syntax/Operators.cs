@@ -286,6 +286,8 @@ public class BinaryOperator : Operator
 	// a chain of literals only is one literal instead.
 	internal Call? concatCall;
 	internal TextLiteral? foldedLiteral;
+	// The chain was written as one formatted text literal, "Hello `name`!".
+	internal bool isFormattedText;
 	// `target += a + b`: what is appended, in order.
 	internal Node[]? appendOperands;
 

@@ -1,0 +1,14 @@
+# A `match` case is a constant.
+func pick(word Text, name Text) Int
+{
+	match word
+	{
+		"Hi `name`" { return 1 }
+	}
+	return 0
+}
+
+init()
+{
+	pick("Hi Bob", "Bob")
+}

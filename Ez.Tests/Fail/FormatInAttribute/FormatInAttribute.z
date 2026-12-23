@@ -1,0 +1,7 @@
+# An attribute takes a literal as written.
+func put(text const C.Char*) Int @extern("pu`ts`")
+
+init()
+{
+	put("x")
+}

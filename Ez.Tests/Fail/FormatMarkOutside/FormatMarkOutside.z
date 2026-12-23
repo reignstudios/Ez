@@ -1,0 +1,6 @@
+# A backtick has no meaning outside a text literal.
+init()
+{
+	var name = "Bob"
+	var other = `name`
+}

@@ -1,0 +1,5 @@
+# Two marks need a value between them.
+init()
+{
+	IO.print("Hello ``!")
+}

@@ -31,6 +31,9 @@ public sealed class AutoCopyAttribute : Attribute { }
 
 // Field access, see `AccessAnalysis`.
 public sealed class HiddenAttribute : Attribute { }
+
+// On a function: its text arguments are taken as written, so a formatted text literal is refused (a `printf` format).
+public sealed class NoFormatAttribute : Attribute { }
 public sealed class PrivateAttribute : Attribute { }
 public sealed class PublicAttribute : Attribute { }
 

@@ -11,6 +11,16 @@ public struct Parser
 	public int line;
 
 	public bool isDone { get; private set; }
+
+	// What the parser is in the middle of. Inside the format marks of a text literal the normal expression
+	// parsing runs, and the lexer stops at what cannot be there.
+	public enum Context
+	{
+		Code,
+		TextMark,
+	}
+
+	public Context context;
 	
 	public Parser(Package package, SourceFile source)
 	{
@@ -42,7 +52,19 @@ public struct Parser
 
 			var currentChar = source.text[this.index];
 			if (currentChar == Lexer.Comment) this.skipComment();
-			else if (Lexer.inCharacterSet(currentChar, Lexer.NewLineChars)) this.readNewLine(currentChar);
+			else if (Lexer.inCharacterSet(currentChar, Lexer.NewLineChars))
+			{
+				if (this.context == Context.TextMark)
+					throw new Compiler.Error($"A backtick in this text literal is never closed; write `\\{Lexer.FormatMark}` for the character itself {this.whereText(this.line)}");
+				this.readNewLine(currentChar);
+			}
+			else if (currentChar == Lexer.FormatMark)
+			{
+				if (this.context != Context.TextMark)
+					throw new Compiler.Error($"A backtick is only used inside a text literal, around a value to write into it {this.whereText(this.line)}");
+				this.readSingle();
+				this.token.kind = Token.Kind.TextMark;
+			}
 			else if (Lexer.inCharacterSet(currentChar, Lexer.WhiteSpaceChars)) this.readWhitespace();
 			else if (Lexer.inCharacterSet(currentChar, Lexer.NumberStartChars)) this.readNumberLiteral();
 			else if (Lexer.inCharacterSet(currentChar, Lexer.TextLiteralChars)) this.readTextLiteral(currentChar);
@@ -414,8 +436,22 @@ public struct Parser
 		}
 	}
 
+	private void rejectTextInTextMark()
+	{
+		if (this.context != Context.TextMark) return;
+		throw new Compiler.Error($"A text literal cannot be written between the backticks of another; give it a name first, and write the name there {this.whereText(this.line)}");
+	}
+
+	// Continues a formatted text literal after the mark that closes an expression.
+	private void readTextPiece()
+	{
+		var end = this.readTextBody(Lexer.TextMark, true, true);
+		this.token.kind = end == Lexer.FormatMark ? Token.Kind.TextPiece : Token.Kind.TextEnd;
+	}
+
 	private void readTextLiteral(char currentChar)
 	{
+		if (currentChar == Lexer.TextMark) this.rejectTextInTextMark();
 		this.incrementIndex(); // Skip open quote.
 
 		switch (currentChar)
@@ -426,7 +462,12 @@ public struct Parser
 				break;
 
 			case Lexer.TextMark:
-				this.readTextBody(Lexer.TextMark, false, true);
+				if (this.readTextBody(Lexer.TextMark, true, true) == Lexer.FormatMark)
+				{
+					// A formatted text: this is its first piece, and the parser reads on from here.
+					this.token.kind = Token.Kind.TextPiece;
+					return;
+				}
 				this.token.kind = Token.Kind.TextLiteral;
 				break;
 		}
@@ -465,17 +506,18 @@ public struct Parser
 			this.index++;
 		}
 
-		throw new Compiler.Error($"A literal that opens on line {this.line} is not closed before the end of its line; close it with `{close}`{this.sourceNameText()}");
+		throw new Compiler.Error($"A literal that opens on line {this.line} is not closed before the end of its line; close it with `{close}` {this.whereText(this.line)}");
 	}
 
-	private string sourceNameText()
+	private string whereText(int line)
 	{
-		return $" (in '{this.source.name}')";
+		return $"(line {line} in '{this.source.name}')";
 	}
 
 	// `r"..."` and `p"..."`: called with the prefix letter read and the index on the opening quote.
 	private void readPrefixedTextLiteral(char prefix)
 	{
+		this.rejectTextInTextMark();
 		this.incrementIndex(); // Skip open quote.
 		if (prefix == Lexer.RawTextPrefix)
 		{
@@ -736,6 +778,7 @@ public struct Parser
 			case Token.Kind.CharLiteral:
 			case Token.Kind.TextLiteral:
 			case Token.Kind.RawTextLiteral: return this.parseLiteral();
+			case Token.Kind.TextPiece: return this.parseFormattedText(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.ExclamationMark:
 			case Token.Kind.MinusOperator: return this.parseUniaryOperator(ownModule, ownDefine, ownScope);
@@ -1647,6 +1690,11 @@ public struct Parser
 					this.readNextToken();
 					return new UnsafeAttribute();
 				}
+				else if (this.token.isText("noFormat"))
+				{
+					this.readNextToken();
+					return new NoFormatAttribute();
+				}
 				else if (this.token.isText("autoInit"))
 				{
 					this.readNextToken();
@@ -1703,6 +1751,7 @@ public struct Parser
 		}
 
 		this.readNextToken();
+		this.rejectFormattedText("An attribute");
 		if (this.token.kind != Token.Kind.TextLiteral)
 		{
 			throw new Compiler.Error("Expected Text parameter in Attribute");
@@ -2029,6 +2078,7 @@ public struct Parser
 		var keyToken = this.token;
 		this.readNextToken();
 
+		this.rejectFormattedText("`fatal`");
 		if (this.token.kind != Token.Kind.TextLiteral)
 			throw new Compiler.Error($"`fatal` requires a text literal message: {keyToken.toError()}");
 		var message = this.token;
@@ -2236,6 +2286,57 @@ public struct Parser
 		}
 		this.readNextToken();
 		return literal;
+	}
+
+	// "Hello `name`!" is the chain `"Hello " + (name) + "!"`: the pieces are literals, and each expression between
+	// two marks is parsed like any other.
+	private Node parseFormattedText(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var line = this.token.line;
+		// The chain's operators carry the whole literal as their text, so an error shows it, with its line and file.
+		var whole = this.token;
+		whole.index--;
+		whole.kind = Token.Kind.PlusOperator;
+		var operands = new System.Collections.Generic.List<Node>();
+		// The first piece leads the chain even when it is empty, so the chain starts with a text.
+		operands.Add(makeTextLiteral(this.token.toText(), true, line));
+
+		var isEnd = false;
+		while (!isEnd)
+		{
+			this.context = Context.TextMark;
+			this.readNextToken();
+			if (this.token.kind == Token.Kind.TextMark)
+				throw new Compiler.Error($"Nothing is written between two backticks of this text literal; write `\\{Lexer.FormatMark}` for the character itself {this.whereText(line)}");
+			if (this.token.kind == Token.Kind.None)
+				throw new Compiler.Error($"A backtick in this text literal is never closed {this.whereText(line)}");
+
+			var expression = this.parseNode(ownModule, ownDefine, ownScope);
+			if (this.token.kind != Token.Kind.TextMark)
+				throw new Compiler.Error($"Expected the closing backtick of a value in a text literal: {this.token.toError()}");
+			this.context = Context.Code;
+			operands.Add(new Parentheses(expression));
+
+			this.readTextPiece();
+			isEnd = this.token.kind == Token.Kind.TextEnd;
+			if (this.token.length != 0) operands.Add(makeTextLiteral(this.token.toText(), true, line));
+		}
+		whole.last = this.index;
+		this.readNextToken();
+
+		Node chain = operands[0];
+		for (int i = 1; i < operands.Count; ++i)
+		{
+			chain = new BinaryOperator(whole, chain, operands[i]) { isFormattedText = true };
+		}
+		return chain;
+	}
+
+	// For a place that takes a text literal only.
+	private void rejectFormattedText(string place)
+	{
+		if (this.token.kind != Token.Kind.TextPiece) return;
+		throw new Compiler.Error($"{place} takes a text literal as written, and this one has backticks around a value; write it as `r\"...\"` or `p\"...\"` {this.whereText(this.token.line)}");
 	}
 
 	// A text literal of the given characters, spelled the way C reads it.

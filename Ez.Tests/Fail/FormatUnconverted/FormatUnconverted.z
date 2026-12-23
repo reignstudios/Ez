@@ -1,0 +1,11 @@
+# A value between the marks needs a conversion to `Text` in view.
+struct Point
+{
+	var me.x Int
+}
+
+init()
+{
+	var point Point
+	IO.print("At `point`")
+}

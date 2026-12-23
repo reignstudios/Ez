@@ -74,16 +74,16 @@ func putChar(char Int) Int @extern("putchar")
 
 func ungetc(char Int, stream File*) Int @extern("ungetc")
 
-func printf(format const Char*, ...) Int @extern("printf")
-func sprintf(str Char*, format const Char*, ...) Int @extern("sprintf")
-func snprintf(str Char*, n Size, format const Char*, ...) Int @extern("snprintf")
+func printf(format const Char*, ...) Int @extern("printf") @noFormat
+func sprintf(str Char*, format const Char*, ...) Int @extern("sprintf") @noFormat
+func snprintf(str Char*, n Size, format const Char*, ...) Int @extern("snprintf") @noFormat
 #func vprintf(str Char*, arg VAList) Int @extern("vprintf")
 #func vsprintf(str Char*, format Char*, arg VAList) Int @extern("vsprintf")
-func scanf(format const Char*, ...) Int @extern("scanf")
-func sscanf(str const Char*, format const Char*, ...) Int @extern("sscanf")
+func scanf(format const Char*, ...) Int @extern("scanf") @noFormat
+func sscanf(str const Char*, format const Char*, ...) Int @extern("sscanf") @noFormat
 
-func fprintf(stream File*, format const Char*, ...) Int @extern("fprintf")
-func fscanf(stream File*, format const Char*, ...) Int @extern("fscanf")
+func fprintf(stream File*, format const Char*, ...) Int @extern("fprintf") @noFormat
+func fscanf(stream File*, format const Char*, ...) Int @extern("fscanf") @noFormat
 
 #func vfprintf(stream File*, format Char* arg VAList) Int @extern("vfprintf")
 #func vfscanf(stream restrict File*, format restrict const Char*, arg VAList) Int @extern("vfscanf")

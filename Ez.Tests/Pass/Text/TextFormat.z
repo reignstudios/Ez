@@ -1,0 +1,107 @@
+# A text literal with backticks around a value is a formatted text: "Hello `name`!" is `"Hello " + (name) + "!"`.
+
+func refsOf(text Text) Int @unsafe { return Int::textHeader(text.string).refs }
+
+piece Person
+{
+	var me.name Text
+	var me.age Int
+
+	init(in name Text, age Int)
+	{
+		me.name = name
+		me.age = age
+	}
+}
+
+struct Point
+{
+	var me.x Int
+	var me.y Int
+}
+
+# A type of the program is written through its own conversion.
+impl Text
+{
+	init(point Point) @autoInit
+	{
+		me = "(" + point.x + ", " + point.y + ")"
+	}
+}
+
+func twice(value Int) Int
+{
+	return value * 2
+}
+
+func lengthOf(text Text) Int
+{
+	return Int::text.count
+}
+
+init()
+{
+	var name = "Bob"
+	var age = 45
+
+	# A name, in the middle, at the start and at the end.
+	var middle = "Hello `name`!"
+	if middle != "Hello Bob!" { C.Lib.exit(1) }
+	var start = "`name` is here"
+	if start != "Bob is here" { C.Lib.exit(2) }
+	var end = "here is `name`"
+	if end != "here is Bob" { C.Lib.exit(3) }
+	var only = "`name`"
+	if only != "Bob" { C.Lib.exit(4) }
+
+	# Numbers, a `Bool`, a character, and any expression: arithmetic, a call, a comparison, a cast.
+	var values = "`age` `age + 1` `twice(age)` `age > 40` `'x'` `Int::2.75`"
+	if values != "45 46 90 true x 2" { C.Lib.exit(5) }
+
+	# A member path, and a type with its own conversion.
+	var bob = Person("Bobby", 7)
+	var point Point
+	point.x = 3
+	point.y = 4
+	var members = "`bob.name` is `bob.age` at `point`"
+	if members != "Bobby is 7 at (3, 4)" { C.Lib.exit(6) }
+
+	# Two values side by side, and an escaped backtick beside a value.
+	var pair = "`name``age`"
+	if pair != "Bob45" { C.Lib.exit(7) }
+	var ticks = "\``name`\` is a name"
+	if ticks != p"`Bob` is a name" { C.Lib.exit(8) }
+
+	# The result is a new text of its own, and a text written into it is copied, not shared.
+	var base = "shared " + name
+	var before = refsOf(base)
+	var made = "<`base`>"
+	if made != "<shared Bob>" { C.Lib.exit(9) }
+	if refsOf(made) != 0 or refsOf(base) != before { C.Lib.exit(10) }
+
+	# As an argument it is lent until the call returns, and it compares like any text.
+	if lengthOf("`name` and `name`") != 11 { C.Lib.exit(11) }
+	if "Hello `name`!" != middle { C.Lib.exit(12) }
+
+	# It continues with `+`, as one chain.
+	var longer = "`name`" + " and " + "`age`" + '!'
+	if longer != "Bob and 45!" { C.Lib.exit(13) }
+	longer += " `twice(2)`"
+	if longer != "Bob and 45! 4" { C.Lib.exit(14) }
+
+	# Escapes work beside a value.
+	var lines = "`name`\n\t\"`age`\""
+	if lines.count != 9 { C.Lib.exit(15) }
+
+	# The prefixes turn the marks off.
+	if r"`name`".count != 6 or p"`name`".count != 6 { C.Lib.exit(16) }
+
+	# In a loop each pass makes and drops its own text.
+	var total = 0
+	for i = Int.countTo(3)
+	{
+		var line = "item `i` of `name`"
+		total += lengthOf(line)
+	}
+	if total != 39 { C.Lib.exit(17) }
+}

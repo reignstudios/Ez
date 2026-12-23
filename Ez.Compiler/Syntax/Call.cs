@@ -322,6 +322,16 @@ public class Call : Bracket
 			var count = System.Math.Min(this.arguments.Length, this.funcDefine.getFixedParameterCount());
 
 			// Variadic arguments have no binding, so they cannot take ownership.
+			// A `@noFormat` function takes its texts as written: a format would be made of run-time text.
+			if (this.funcDefine.hasAttribute<NoFormatAttribute>())
+			{
+				foreach (var argument in this.arguments)
+				{
+					if (TakeAction.unwrapParentheses(argument) is BinaryOperator { isFormattedText: true })
+						throw new Compiler.Error($"`{this.funcDefine.nameToken.toText()}` takes its text arguments as written (`@noFormat`), and this literal has backticks around a value; write it as `p\"...\"`, or `r\"...\"` to turn off its escapes too: {this.openToken.toError()}");
+				}
+			}
+
 			for (int i = count; i < this.arguments.Length; ++i)
 			{
 				CopyAction.validateOwningTarget(this.arguments[i], Token.Kind.None);

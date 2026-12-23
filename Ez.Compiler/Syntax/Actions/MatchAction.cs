@@ -141,6 +141,8 @@ public class MatchAction : KeyAction
 			foreach (var caseValue in matchCase.values)
 			{
 				var token = matchCase.definition.openToken;
+				if (TakeAction.unwrapParentheses(caseValue) is BinaryOperator { isFormattedText: true } formatted)
+					throw new Compiler.Error($"A `match` case must be a compile-time value, and a text literal with backticks around a value is built when it runs; write it as `r\"...\"` or `p\"...\"`: {formatted.token.toError()}");
 				if (!isCaseValue(caseValue))
 					throw new Compiler.Error($"A `match` case must be a compile-time value: {token.toError()}");
 

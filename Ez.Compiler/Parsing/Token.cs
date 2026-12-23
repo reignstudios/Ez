@@ -27,6 +27,11 @@ public struct Token
 		TextLiteral,
 		RawTextLiteral, // `r"..."`: the characters between the quotes, taken as written.
 
+		// A formatted text literal, "Hello `name`!", comes in pieces with an expression between each two.
+		TextPiece, // Characters that end at a format mark: an expression follows.
+		TextEnd, // Characters that end at the closing quote.
+		TextMark, // The format mark that closes an expression.
+
 		// Misc Keywords
 		MeKeyword,
 

@@ -1,0 +1,6 @@
+# A `printf` format is taken as written.
+init()
+{
+	var name = "Bob"
+	IO.printf("`name`: %%d\n", 3)
+}

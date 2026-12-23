@@ -158,6 +158,8 @@ public abstract class DataDefine : NamedDefine
 
 		if (this.assignment != null)
 		{
+			if (this.isDef() && TakeAction.unwrapParentheses(this.assignment.node) is BinaryOperator { isFormattedText: true })
+				throw new Compiler.Error($"A `def` is a compile-time value, and a text literal with backticks around a value is built when it runs; write it as `r\"...\"` or `p\"...\"`, or use a `var`: {this.nameToken.toError()}");
 			this.assignment.resolveStatements(ownModule, ownScope);
 			if (this.typeName != null && !this.nameToken.isGenerated())
 				this.assignment.node = AutoInit.convert(this.assignment.node, this.typeName, ownModule, ownScope, this.nameToken);
