@@ -271,7 +271,7 @@ static class Program
 		var libPackage = Compiler.addPackage(ezLibraryDir);
 		var mainPackage = Compiler.addPackage(workingDir);
 
-		timePass("├ #", "Parse syntax.", () => { mainModuleName = Compiler.parse(libPackage, mainPackage, mainModuleName, reparse); });
+		timePass("├ #", "Parse syntax.", () => { mainModuleName = Compiler.parse(libPackage, mainPackage, mainModuleName, reparse, buildDirectory, cacheDirectory); });
 
 		if (command == Command.Parse)
 		{
@@ -282,6 +282,7 @@ static class Program
 			Compiler.setupLibraryPackage(libPackage);
 			Compiler.setupMainPackage(mainPackage, mainModuleName, buildDirectory, cacheDirectory);
 			Compiler.setTargetCompiler(cCompiler);
+			if (writeFiles) Compiler.saveModuleTree(); // `check` writes nothing.
 
 			timeParse();
 

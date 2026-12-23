@@ -428,9 +428,9 @@ internal static class ModuleLoader
 			created.addConfig(new ConfigFile(configLines, folder.path));
 		}
 
-		foreach (var source in scope.sourceFiles)
+		for (var i = 0; i < files.Count; ++i)
 		{
-			scope.injectParsedSource(package, created, created, source, scope);
+			parseSource(package, created, scope, scope.sourceFiles[i], files[i]);
 		}
 		foreach (var source in scope.sourceFiles)
 		{
@@ -444,6 +444,41 @@ internal static class ModuleLoader
 		collectChildNames(package.path, path, 0, names);
 		addChildCandidates(created, names);
 		return created;
+	}
+
+	// Parses one file of `module` and records what it declares in the module tree.
+	private static void parseSource(Package package, Module module, SourceScope scope, SourceFile source, FolderEntry file)
+	{
+		var hadEntry = module.entryPoint != null;
+		var moduleCount = (scope.modules == null) ? 0 : scope.modules.Length;
+
+		scope.injectParsedSource(package, module, module, source, scope);
+
+		var embedded = new List<string>();
+		if (scope.modules != null)
+		{
+			for (var i = moduleCount; i < scope.modules.Length; ++i)
+			{
+				collectEmbeddedNames(scope.modules[i], "", embedded);
+			}
+		}
+
+		var folder = list(Path.GetDirectoryName(file.path)!);
+		folder.configs.TryGetValue(Path.ChangeExtension(file.name, configExtension), out var config);
+		ModuleTree.record(file, module.textPath(), string.Join(", ", embedded), !hadEntry && module.entryPoint != null, config);
+	}
+
+	private static void collectEmbeddedNames(Module module, string prefix, List<string> names)
+	{
+		var name = prefix + module.nameToken.toText();
+		names.Add(name);
+		if (module.definition is CodeScope scope && scope.modules != null)
+		{
+			foreach (var child in scope.modules)
+			{
+				collectEmbeddedNames(child, name + ".", names);
+			}
+		}
 	}
 
 	// Loads every module of every package, the packages their `.ini` files name included.
@@ -464,7 +499,8 @@ internal static class ModuleLoader
 	// --- Entry module
 
 	// The name of the one top-level module of `package` that declares an entry point.
-	// The top-level modules are parsed for this alone; only the chosen one is loaded.
+	// A top-level module whose files are unchanged since they were last parsed is answered by the module tree.
+	// The others are parsed for this alone; only the chosen module is loaded.
 	internal static string findEntryName(Package package)
 	{
 		var listing = list(package.path);
@@ -493,6 +529,16 @@ internal static class ModuleLoader
 		var files = new List<FolderEntry>();
 		collectModuleFiles(package.path, path, 0, files);
 
+		var unchanged = true;
+		var declares = false;
+		foreach (var file in files)
+		{
+			var known = ModuleTree.findUnchanged(file);
+			if (known == null) unchanged = false;
+			else if (known.entry) declares = true;
+		}
+		if (unchanged) return declares;
+
 		// Parsed into a module that is never added to the package, and dropped afterwards.
 		var packageScope = (CodeScope)package.definition!;
 		var probe = new Module(package, package, package, packageScope, newNameToken("module"), null, newNameToken(name), null);
@@ -503,11 +549,38 @@ internal static class ModuleLoader
 		foreach (var file in files)
 		{
 			var source = new SourceFile(file.path, File.ReadAllText(file.path), scope, file.time);
-			scope.injectParsedSource(package, probe, probe, source, scope);
+			parseSource(package, probe, scope, source, file);
 		}
 		Compiler.entityDefines = entities;
 
 		return probe.entryPoint != null;
+	}
+
+	// --- Module tree
+
+	// The `.ini` files of the top-level module `name`, read before the module is loaded: they can move the cache,
+	// and the module tree is read from the cache before anything is loaded.
+	internal static ConfigFile[] readConfigs(Package package, string name)
+	{
+		string[] path = [name];
+		var files = new List<FolderEntry>();
+		collectModuleFiles(package.path, path, 0, files);
+
+		var configs = new List<ConfigFile>();
+		foreach (var file in files)
+		{
+			var folder = list(Path.GetDirectoryName(file.path)!);
+			if (!folder.configs.TryGetValue(Path.ChangeExtension(file.name, configExtension), out var config)) continue;
+			configs.Add(new ConfigFile(File.ReadAllLines(config.path), folder.path));
+		}
+		return configs.ToArray();
+	}
+
+	// Updates the module tree with what this run listed and parsed, and writes it to `path` if it changed.
+	internal static void saveTree(string path)
+	{
+		ModuleTree.update(listings, registered);
+		ModuleTree.save(path);
 	}
 
 	// --- Diagnostics

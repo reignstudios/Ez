@@ -47,6 +47,7 @@ A build reads only what the entry module can reach. The intent is that a program
 	  A.exe
 	  B.exe
 	  cache/
+	    tree.ini
 	    A/
 	      build.ini
 	      C/
@@ -58,7 +59,37 @@ A build reads only what the entry module can reach. The intent is that a program
 
 - So two programs in one folder share `bin` and nothing else. The generated code of a library module depends on the program (which specializations of a generic type it uses), which is why it is not shared.
 - `build.ini` records the compile and link commands and the object timestamps, with one pair of sections per backend (`[C last]`, `[C modules]`).
-- **A build with nothing changed writes nothing**: no cache file, no generated source, no object, no executable.
+- **A build with nothing changed writes nothing**: no cache file, no generated source, no object, no executable. `ez check` and `ez parse` never write.
+
+### The module tree (`tree.ini`)
+
+`cache/tree.ini` is the build's record of the source files it has parsed, for the packages of every program in the working folder. It is a view of the module tree with timestamps, kept so that an unchanged branch can be trusted without reading its files.
+
+```
+format=1
+
+[package D:\Projects\Game]
+stamp=<newest time below>
+
+[folder D:\Projects\Game\World]
+stamp=<newest time of the source and .ini files in it and below it>
+
+[file D:\Projects\Game\World\Map.z]
+time=<modified time>
+size=<bytes>
+module=World.Map
+embedded=<the `module Name { }` blocks it declares, with nesting: A, A.B>
+entry=<yes when the file declares init()>
+config=<time and size of the .ini beside it, if any>
+```
+
+- **A file is unchanged when its time and size both equal the record.** "Newer" is not the test: a restored older file counts as changed.
+- **A record exists for a file that was parsed.** A file that no build has reached has none, and `-reparse` records every file. A record is dropped when its file changed or is gone.
+- **Stamps are raised by the compiler.** Editing a file changes neither the time of its folder nor of the folders above, so a folder's `stamp` is computed as the newest time of the files in it and of the stamps below it. A changed stamp means "something in this branch changed".
+- What still has to be looked at is the folders: each folder on the path of a loaded module is listed once per build, which gives the names, times and sizes of its files. A file is opened only when its module is loaded, and folders off those paths are not touched.
+- Today the records answer one question without opening a file: which top-level module declares the entry point, when the build is given no module name. The stamps are what a later cache of parsed or resolved modules is keyed on.
+- The file is written in a fixed order and only when its content changes. A missing file, an unknown format number or a line that does not parse means the file is ignored and made again.
+- The entries of other packages, the library included, are stored here by absolute path. Nothing is written into a package folder.
 
 ## Source text
 

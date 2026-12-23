@@ -1,0 +1,3 @@
+# `Split.extra` is in `Split-new.z`, which the test adds and removes.
+
+func four() Int { return Split.extra() + 1 }

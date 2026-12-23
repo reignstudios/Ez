@@ -275,59 +275,58 @@ public class Compiler
 		if (mainModule == null) throw new Error("No top-level module declares an init() entry point.");
 		if (mainModule.entryPoint == null) throw new Error($"Module '{mainModule.textPath()}' has no init() entry point.");
 		
-		string? buildPath = null;
-		string? cachePath = null;
-		
-		//ezType_Integer = null;
-		//ezType_Number = null;
-		
-		if (mainModule.configFiles != null)
+		resolveOutputPaths(mainModule.configFiles, buildDirectory, cacheDirectory, out var buildPath, out var cachePath);
+
+		workingBuildPath = buildPath;
+		workingCachePath = cachePath;
+	}
+
+	// Where the executable and the cache go, from the `.ini` files of the entry module and the command line.
+	// The executable goes to a local `bin` folder and the cache sits inside the build folder, unless told otherwise.
+	private static void resolveOutputPaths(ConfigFile[]? configs, string? buildDirectory, string? cacheDirectory, out string buildPath, out string cachePath)
+	{
+		string? configuredBuildPath = null;
+		string? configuredCachePath = null;
+
+		if (configs != null)
 		{
-			foreach (var config in mainModule.configFiles)
+			foreach (var config in configs)
 			{
 				var configuredBuild = config.getValue("Ez", "BuildPath");
 				if (buildDirectory == null && !string.IsNullOrWhiteSpace(configuredBuild))
 				{
-					buildPath = config.resolvePath(configuredBuild);
+					configuredBuildPath = config.resolvePath(configuredBuild);
 				}
 
 				var configuredCache = config.getValue("Ez", "CachePath");
 				if (cacheDirectory == null && !string.IsNullOrWhiteSpace(configuredCache))
 				{
-					cachePath = config.resolvePath(configuredCache);
+					configuredCachePath = config.resolvePath(configuredCache);
 				}
-
-				//var integer = config.getValue("Ez", Token.source_Ez_Integer.text);
-				//if (!string.IsNullOrWhiteSpace(integer))
-				//{
-				//	if (integer != Token.source_Ez_Int8.text &&
-				//		integer != Token.source_Ez_Int16.text &&
-				//		integer != Token.source_Ez_Int32.text &&
-				//		integer != Token.source_Ez_Int64.text)
-				//		throw new Error("[Ez] Integer must be Int8, Int16, Int32, or Int64.");
-				//	ezType_Integer = ezModule!.findTypeDefine(integer);
-				//}
-
-				//var number = config.getValue("Ez", Token.source_Ez_Number.text);
-				//if (!string.IsNullOrWhiteSpace(number))
-				//{
-				//	if (number != Token.source_Ez_Num32.text &&
-				//		number != Token.source_Ez_Num64.text)
-				//		throw new Error("[Ez] Number must be Num32 or Num64.");
-				//	ezType_Number = ezModule!.findTypeDefine(number);
-				//}
 			}
 		}
 
-		// The executable goes to a local `bin` folder and the cache sits inside the build folder, unless told otherwise.
-		if (buildDirectory != null) buildPath = Path.GetFullPath(buildDirectory, workingPath);
-		if (buildPath == null) buildPath = Path.Combine(workingPath, ModuleLoader.defaultBuildName);
+		if (buildDirectory != null) configuredBuildPath = Path.GetFullPath(buildDirectory, workingPath);
+		if (configuredBuildPath == null) configuredBuildPath = Path.Combine(workingPath, ModuleLoader.defaultBuildName);
 
-		if (cacheDirectory != null) cachePath = Path.GetFullPath(cacheDirectory, workingPath);
-		if (cachePath == null) cachePath = Path.Combine(buildPath, ModuleLoader.defaultCacheName);
+		if (cacheDirectory != null) configuredCachePath = Path.GetFullPath(cacheDirectory, workingPath);
+		if (configuredCachePath == null) configuredCachePath = Path.Combine(configuredBuildPath, ModuleLoader.defaultCacheName);
 
-		workingBuildPath = buildPath;
-		workingCachePath = cachePath;
+		buildPath = configuredBuildPath;
+		cachePath = configuredCachePath;
+	}
+
+	// The module tree is in the cache, and the entry module's `.ini` can move the cache.
+	private static string moduleTreePath(ConfigFile[]? configs, string? buildDirectory, string? cacheDirectory)
+	{
+		resolveOutputPaths(configs, buildDirectory, cacheDirectory, out _, out var cachePath);
+		return Path.Combine(cachePath, ModuleTree.fileName);
+	}
+
+	// Writes the module tree (`tree.ini`) to the cache, if it changed.
+	public static void saveModuleTree()
+	{
+		ModuleLoader.saveTree(Path.Combine(workingCachePath, ModuleTree.fileName));
 	}
 
 	// The library modules the compiler itself names: in the code it injects, and in `setupLibraryPackage`.
@@ -337,7 +336,7 @@ public class Compiler
 	// By default these are the modules the entry module can reach: the entry module and the library roots,
 	// then every module that a word in a loaded module can name. With `reparse`, every module of every package.
 	// Returns the name of the entry module when it was chosen here, which is when none was given.
-	public static string? parse(Package libraryPackage, Package programPackage, string? mainName, bool reparse)
+	public static string? parse(Package libraryPackage, Package programPackage, string? mainName, bool reparse, string? buildDirectory = null, string? cacheDirectory = null)
 	{
 		stage = Stage.Parse;
 
@@ -346,18 +345,30 @@ public class Compiler
 		Console.WriteLine("║ ┌─────────┘");
 
 		ModuleLoader.loadAll = reparse;
-		foreach (var root in libraryRoots)
-		{
-			ModuleLoader.loadPath(libraryPackage, root);
-		}
-
 		if (reparse)
 		{
+			// Every file is parsed, so the module tree is made anew.
+			ModuleTree.clear();
+			foreach (var root in libraryRoots)
+			{
+				ModuleLoader.loadPath(libraryPackage, root);
+			}
 			ModuleLoader.loadEverything();
 			return mainName;
 		}
 
-		if (mainName == null) mainName = ModuleLoader.findEntryName(programPackage);
+		// The module tree says which top-level module declares the entry point, when its files are unchanged.
+		if (mainName == null)
+		{
+			ModuleTree.load(moduleTreePath(null, buildDirectory, cacheDirectory));
+			mainName = ModuleLoader.findEntryName(programPackage);
+		}
+		ModuleTree.load(moduleTreePath(ModuleLoader.readConfigs(programPackage, mainName), buildDirectory, cacheDirectory));
+
+		foreach (var root in libraryRoots)
+		{
+			ModuleLoader.loadPath(libraryPackage, root);
+		}
 		string[] mainPath = [mainName];
 		if (ModuleLoader.loadPath(programPackage, mainPath) == null) throw new Error($"Module '{mainName}' was not found.");
 		ModuleLoader.loadPending();

@@ -1,0 +1,6 @@
+module Inner
+{
+	module Most { func zero() Int { return 0 } }
+}
+
+func one() Int { return 1 + Inner.Most.zero() }

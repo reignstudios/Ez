@@ -1,0 +1,6 @@
+# The working folder of the `ModuleTree` test, which copies it and then edits, adds and removes files.
+
+init()
+{
+	if Split.two() + Deep.Leaf.one() != 3 { C.Lib.exit(1) }
+}

@@ -1,0 +1,3 @@
+# Not part of the program. The test swaps this file for one of the same size that declares an entry point.
+
+func tool() Int { return 12345 }

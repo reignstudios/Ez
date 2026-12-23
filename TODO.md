@@ -37,7 +37,7 @@ Issues:
 - [ ] `const` applies to the whole type, so a `const` at an inner pointer level (C `T *const *`) cannot be written. See `Ez.Projects/libs/SDL3/FIXME.md`.
 
 - [ ] It's currently possible to assign a `struct` (and possibly other types) to a numeric literal, resulting in C compiler errors. This should be caught at resolve.
-- [ ] Declaring any `object` in a program pulls in the `Ez` module, whose generated C carries every specialization of a library generic in the package set (for example `Some<RenderPipe>` from `Rain-Render.z`), which then pulls in `Rain` and `SDL`. `Rain/Examples/Animation/Skinning.z` links only Assimp, so adding an `object` to it fails at link time with undefined `SDL_*` references. Specializations should only be emitted for modules the entry point reaches.
+- [ ] Declaring any `object` in a program pulls in the `Ez` module, whose generated C carries every specialization of a library generic in the package set (for example `Some<RenderPipe>` from `Rain-Render.z`), which then pulls in `Rain` and `SDL`. `Rain/Examples/Animation/Skinning.z` links only Assimp, so adding an `object` to it fails at link time with undefined `SDL_*` references. Specializations should only be emitted for modules the entry point reaches. Update 2026-12-23: a build now loads and resolves only the modules the entry module reaches, and `Skinning.z` built with an `object` added. `-reparse`, and so `ez test` and `ez check`, still resolves every module of every package.
 - [ ] `var x = T(args) !? return` followed by a statement on the next line fails with "Failed to get Name define's scope: TypeDefine is null" on the next use of `x`; `!? { return }` and `!? return false` work. The bare `return` probably takes the next line as its value.
 - [x] Assigning to an optional owning field or global drops the owner it held (`Pass/Lifetime/ReassignField.z`), matching locals (`Pass/Lifetime/Reassign.z`). The new value is complete first, then the target is tested against `nil` and dropped.
 - [ ] Reassigned owning fields, remaining work:
@@ -57,7 +57,7 @@ Issues:
 
 - [ ] The unary negative operator overload still declares and returns its type explicitly (`func me - () V3D<T> { return V3D<T>(-me.x, -me.y, -me.z) }` in `Ez.Library/Ez/Math-Vec3D.z` line 102, and the other vector/normal types), while the binary operators (`func me - (n T) { me.x -= n ... }`) use the injected return form. Align it once `me`-as-reference in `struct` has settled.
 - [ ] A module global declared after a type whose `init` uses it is emitted too late in the generated C (`'<Module>_seen' undeclared`); seen while writing `FailInitMore.z`, not yet investigated.
-- [ ] An `all` loop pulls every module in the package that declares an entity into the build (its `setup` is a dependency), so unrelated test modules in one folder are compiled together. Seen when `FailInitEntity.z` made every `Pass/Lifetime` test reference `ez_exit_FailInitEntity`.
+- [ ] An `all` loop pulls every module in the package that declares an entity into the build (its `setup` is a dependency), so unrelated test modules in one folder are compiled together. Seen when `FailInitEntity.z` made every `Pass/Lifetime` test reference `ez_exit_FailInitEntity`. Update 2026-12-23: a build no longer loads the unrelated modules; this remains under `-reparse`, which `ez test` implies.
 - [ ] Confusing diagnostic: calling a function with the wrong number (or types) of arguments reports `Failed to resolve Name: Can't find name token` on the function name, as if it did not exist (seen with `C.Math.powf(n)`, which takes two arguments). When a name exists but no overload matches, report the mismatch and list the candidates. Done for one case only: a temporary passed to a borrowing parameter of an inline type, or used as a receiver (`Fail/TemporaryPieceArgument`, `Fail/TemporaryReceiver`).
 - [ ] Improve Ez diagnostics for casts currently rejected by the C compiler.
 - [ ] Revisit generic call binding.
@@ -74,7 +74,13 @@ Minor improvements that are not bugs: generated code size, compile times, `-O0` 
 
 - [ ] Support forwarding dependent type arguments (`T` and `LayoutPair<T>`) to another generic function. Start with an ordinary Ez example, bind through the existing specialization path, and decide how overload resolution and diagnostics should work when a call depends on the concrete type. Generated allocations already pass concrete size and alignment to `Ez.RAM`, so this does not block allocator work.
 - [ ] Move the fixed allocator's bump and page-chain logic into Ez, keeping platform page mapping and unmapping behind the runtime boundary.
-- [ ] Make "lazy parsing" where `build.ini` holds module timestamps for entire project structure (`.z` files) and parses only files reached for from entry.
+- [ ] A top-level module name found in two packages is an error for now. Supporting it needs package names, or root modules in place of package folders with project-level aliasing.
+- [ ] Module loading, later steps (`Ez.Design/Specification/Modules.md`, "Loading modules" and "The module tree"):
+	- Prototypes from what is called: a module's "Used Functions" list comes from `usedFuncDefines`, filled during resolve and widened by the iterator helper import in `selectBuildModules`. Have lowering record the callees and globals each function refers to, per specialization, and declare exactly those. This removes the "iteratorHelpers" import and its `usesType` filter.
+	- Skip resolve and emission for unchanged modules. Needs, per module, a stamp of its own files, the stamps of the modules it depends on (both from `tree.ini`), and the set of specializations requested from it (which is why the cache is per entry module).
+	- Emit a specialization into the module that uses it, so a library module's C is the same for every program and can be shared between entry modules.
+	- The word rule loads more than is used: any word that names a child of a loaded module loads that child (`C.Math` loads `Ez.Math` too). A word after a `.` could be limited to the children of what the left side can name.
+	- `ez test` loads every module (`-reparse`), so the test suite runs the lazy path only in `Ez.Tests/Project`.
 
 ## Future
 

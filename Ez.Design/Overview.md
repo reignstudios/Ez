@@ -11,7 +11,7 @@ The specification is the authority. When a documentation page and the specificat
 
 | File | Covers |
 |---|---|
-| [Modules.md](Specification/Modules.md) | Naming rules, comments, modules and packages, `using`, field access, the `init()` entry point |
+| [Modules.md](Specification/Modules.md) | Naming rules, comments, modules and packages, which modules a build loads, build output and the cache, `using`, field access, the `init()` entry point |
 | [Types.md](Specification/Types.md) | The type categories (`enum`, `union`, `struct`, `object`, `entity`, `memory`, `error`, `aspect`, `piece`, `tuple`, `trait`), `impl` extensions and their visibility, `@autoInit` conversions, inheritance, recursion, type aliases and generic parameters |
 | [TypeMarks.md](Specification/TypeMarks.md) | `const` and its conversions, `T?`, `T!`, `T*`, `T[]`, pointer kinds and `p[]`, flexible array members, casts (`Type::value`) and `@autoCast` |
 | [Bindings.md](Specification/Bindings.md) | `def`, `var`, `ref`, `out`, assignment (`=` and `x[]`), fresh owners, parameters (`in`) and return bindings, definite assignment, `@unsafe` |

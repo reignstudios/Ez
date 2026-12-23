@@ -1,6 +1,22 @@
 # Plan: lazy module loading
 
-Status: **plan, nothing implemented**. Written as the working plan for the implementation: each phase lists what changes, where, and how it is checked. Statements under "Today" were checked against the repository on 2026-12-22. Timings are from one machine and one run each.
+Status: **implemented** on 2026-12-23 (phases 1 to 5). The rules are now in `Ez.Design/Specification/Modules.md` ("Packages", "Loading modules", "Build output"), and the section 9 items are in `TODO.md`. This file is kept for review and can be removed. The text below is the plan as written; where the implementation differs, it is listed here.
+
+Differences from the plan:
+
+- **No `isLoaded` flag** (phase 2, steps 4 and 5). A module that is not in the set has no `Module` object at all, so the passes need no test. To find the entry module without a name, the top-level modules are parsed into a module that is never added to the package and then dropped. A name that fails to resolve while a module of that name exists unloaded is reported as an internal error (`ModuleLoader.failIfUnloaded`).
+- **`-reparse` uses the same loader** with "load every module", not the old `addPackage` walk. Both modes keep modules and files in name order, so the order no longer depends on what was loaded first.
+- **`C.Lib` and `C.Math` are in the initial set** beside `Ez`, `Ez.RAM` and `C`, because the compiler injects code that names them.
+- **A folder whose name is not a module name is never searched**, under `-reparse` too. This generalizes the `bin` and `cache` rule. A `.z` file with such a name in a searched folder is an error.
+- **A folder without a source file below it is not a module**, so a folder of assets does not hide a type of the same name.
+- **A program file named like a module inside a library module** (`IO.z` beside `Ez.IO`) is not an error: only a top-level name in two packages is (decision 8 as written). Lookup finds the program's module first, as before.
+- **`ez parse` implies `-reparse`** as `check` and `test` do, since it has no entry module to start from.
+- **`ez check` and `ez parse` do not write `tree.ini`**: they write nothing.
+- **`tree.ini` has no `listed` time for folders.** A folder's own modified time changes when `bin` is created in it, which would make the second build of a new folder write the file again. Nothing read the value.
+- **Tests are scripts** in `Ez.Tests/Project` (`Run-Project.bat <Name>`), because `ez test` implies `-reparse` and so cannot show what a lazy build loads.
+- **`Skinning.ini` now names the Assimp package itself.** It used to get it through `Rain.ini`, and `Skinning.z` does not load `Rain`.
+
+Measured (one machine, one run): `ez write Reassign` in `Ez.Tests/Pass/Lifetime` (32 programs) takes 0.036s to parse and 0.117s to resolve, against 0.054s and 0.209s with `-reparse`. `tree.ini` makes no measurable difference yet.
 
 ## 0. Goal
 
