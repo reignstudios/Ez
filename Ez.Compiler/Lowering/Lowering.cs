@@ -2958,6 +2958,12 @@ internal sealed class Lowering
 				lowered.Add(this.addressOf(this.lowerPendingText(argument)));
 				continue;
 			}
+			// A fresh text lent to a C string parameter: the temporary holds it, and its characters are passed.
+			if (!isRef && isCharPointer(type) && BinaryOperator.isFreshText(argument))
+			{
+				lowered.Add(this.textCharacters(IrValue.read(this.lowerPendingText(argument))));
+				continue;
+			}
 			if (isRef) type = IrType.pointer(type);
 			lowered.Add(this.lowerCoerced(argument, isRef ? null : typeName, type));
 		}

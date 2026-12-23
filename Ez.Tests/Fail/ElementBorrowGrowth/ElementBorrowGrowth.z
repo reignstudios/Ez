@@ -1,0 +1,9 @@
+# A `ref` to a list item points into the list's items. A call that may move them ends its use.
+init()
+{
+	var names = List<Text>()
+	names.add(Text("a"))
+	ref first = names[0]
+	names.add(Text("b"))
+	IO.print(first)
+}

@@ -46,6 +46,7 @@ The specification is the authority. When a documentation page and the specificat
 | [ECS.md](Documentation/ECS.md) | Aspects, entities, `all` loops | [ECS.md](Specification/ECS.md) |
 | [Errors.md](Documentation/Errors.md) | `fail`, `fault`, `fatal`, `!?`, `!!`, `??` | [Errors.md](Specification/Errors.md) |
 | [Collections.md](Documentation/Collections.md) | The library collections: `List`, `Some`, `Many`, `Array`, `Cache`, `Stack`, `Chain` | |
+| [Text.md](Documentation/Text.md) | Immutable `Text`, `copy` and `in` guidance, joining, the library functions, `TextView`, `TextBuilder`, borrows of text and of list items | [Types.md](Specification/Types.md), [Bindings.md](Specification/Bindings.md) |
 
 ### Documentation conventions
 

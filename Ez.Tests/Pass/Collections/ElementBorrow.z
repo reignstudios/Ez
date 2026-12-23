@@ -1,0 +1,40 @@
+# A `ref` to a list item is used freely until the list may move its items, and again once it is re-aimed.
+
+piece Counter
+{
+	var me.value Int @public
+	init(value Int) { me.value = value }
+}
+
+init()
+{
+	var counters = List<Counter>()
+	counters.add(Counter(1))
+	counters.add(Counter(2))
+
+	# Reading and writing through the `ref` does not move anything.
+	ref first = counters[0]
+	first.value += 10
+	if counters[0].value != 11 or counters.count != 2 { C.Lib.exit(1) }
+
+	# After growth the `ref` is aimed again before it is used.
+	counters.add(Counter(3))
+	first = counters[0]
+	if first.value != 11 { C.Lib.exit(2) }
+
+	# A `ref` bound inside the loop is new on every pass.
+	var total = 0
+	for i = Int.countTo(3)
+	{
+		ref item = counters[Count::i]
+		total += item.value
+		counters.add(Counter(100))
+	}
+	if total != 16 or counters.count != 6 { C.Lib.exit(3) }
+
+	# Another list growing does not matter.
+	var others = List<Counter>()
+	ref kept = counters[1]
+	others.add(Counter(7))
+	if kept.value != 2 { C.Lib.exit(4) }
+}

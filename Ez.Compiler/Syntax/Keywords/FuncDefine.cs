@@ -417,6 +417,7 @@ public class FuncDefine : KeyDefine
 
 		TakeAction.registerFunction(this);
 		MutationAnalysis.registerFunction(this);
+		ElementBorrowAnalysis.registerFunction(this);
 		EffectAnalysis.registerFunction(this);
 	}
 

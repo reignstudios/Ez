@@ -621,6 +621,7 @@ public class Compiler
 		Call.ownerResults.Clear();
 		TakeAction.beginFunctionFlow();
 		MutationAnalysis.begin();
+		ElementBorrowAnalysis.begin();
 		AccessAnalysis.begin();
 		EffectAnalysis.begin();
 
@@ -666,6 +667,7 @@ public class Compiler
 		EffectAnalysis.resolve();
 		TakeAction.finishFunctionFlow();
 		MutationAnalysis.resolve();
+		ElementBorrowAnalysis.resolve();
 	}
 
 	private static void prepareExitRoots(Module module, CodeScope scope)

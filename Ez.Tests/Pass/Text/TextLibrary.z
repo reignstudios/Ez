@@ -1,0 +1,129 @@
+# The library functions of `Text`, the borrowed `TextView`, and the mutable `TextBuilder`.
+
+func checkSearch()
+{
+	var line = Text("key=value;key=other")
+	if line.find("key") != 0 or line.find("value") != 4 or line.find("nope") != -1 { C.Lib.exit(1) }
+	if line.findFrom("key", 1) != 10 or line.findFrom("key", 11) != -1 { C.Lib.exit(2) }
+	if !line.contains("=other") or line.contains("==") { C.Lib.exit(3) }
+	if !line.startsWith("key=") or line.startsWith("value") { C.Lib.exit(4) }
+	if !line.endsWith("other") or line.endsWith("key") { C.Lib.exit(5) }
+	if !line.startsWith("") or !line.endsWith("") or line.find("") != 0 { C.Lib.exit(6) }
+	if line.startsWith("key=value;key=other!") { C.Lib.exit(7) }
+}
+
+func checkCase()
+{
+	var mixed = Text("Hello, World 42!")
+	var upper = mixed.toUpper()
+	var lower = mixed.toLower()
+	if upper != "HELLO, WORLD 42!" or lower != "hello, world 42!" { C.Lib.exit(10) }
+	if mixed != "Hello, World 42!" { C.Lib.exit(11) }
+	var none = Text()
+	var still = none.toUpper()
+	if !still.isEmpty() { C.Lib.exit(12) }
+}
+
+func parse(text Text) Int
+{
+	return text.toInt() !? -999
+}
+
+func parseNum(text Text) Num64
+{
+	return text.toNum() !? -999.0
+}
+
+func checkNumbers()
+{
+	if parse("42") != 42 or parse("-17") != -17 or parse("+8") != 8 or parse("0") != 0 { C.Lib.exit(20) }
+	if parse("2147483647") != 2147483647 or parse("-2147483648") != -2147483648 { C.Lib.exit(21) }
+	if parse("2147483648") != -999 or parse("99999999999999999999") != -999 { C.Lib.exit(22) }
+	if parse("") != -999 or parse("-") != -999 or parse("12x") != -999 or parse(" 1") != -999 { C.Lib.exit(23) }
+
+	if parseNum("2.5") != 2.5 or parseNum("-0.25") != -0.25 or parseNum("7") != 7.0 { C.Lib.exit(24) }
+	if parseNum("1.5e2") != 150.0 or parseNum("25e-1") != 2.5 or parseNum(".5") != 0.5 { C.Lib.exit(25) }
+	if parseNum("") != -999.0 or parseNum(".") != -999.0 or parseNum("1.2.3") != -999.0 or parseNum("1e") != -999.0 { C.Lib.exit(26) }
+}
+
+func checkViews()
+{
+	var line = Text("name: Bob")
+	var key = line.view(0, 4)
+	var value = line.view(6, 3)
+	if key.count != 4 or !key.equals("name") or !value.equals("Bob") or value.equals("Bo") { C.Lib.exit(30) }
+	var empty = line.view(9, 0)
+	if !empty.isEmpty() { C.Lib.exit(31) }
+
+	# A view copies into a text of its own; a slice does both steps.
+	var owned = value.toText()
+	var sliced = line.slice(6, 3)
+	if owned != "Bob" or sliced != owned or owned.count != 3 { C.Lib.exit(32) }
+	var nothing = line.slice(0, 0)
+	if !nothing.isEmpty() { C.Lib.exit(33) }
+}
+
+func checkBuilder()
+{
+	var builder = TextBuilder()
+	if !builder.isEmpty() { C.Lib.exit(40) }
+	builder.append("Hello")
+	builder.add(' ')
+	builder.append("world")
+	if builder.count != 11 or builder.at(4) != 'o' { C.Lib.exit(41) }
+
+	# Editing in the middle.
+	builder.insert(5, ",")
+	builder.set(0, 'J')
+	builder.remove(8, 2)
+	var edited = builder.toText()
+	if edited != "Jello, wld" { C.Lib.exit(42) }
+
+	# The builder keeps its characters after `toText`, and a copy has its own.
+	var other = copy builder
+	other.append("!")
+	if builder.count != 10 or other.count != 11 { C.Lib.exit(43) }
+
+	# `take` hands the buffer over without copying and leaves the builder empty.
+	var before = UIntPtr::other.string
+	var taken = other.take()
+	if taken != "Jello, wld!" or UIntPtr::taken.string != before or !other.isEmpty() { C.Lib.exit(44) }
+	if !taken.isSoleHolder() { C.Lib.exit(45) }
+
+	# One buffer serves many texts.
+	var reused = TextBuilder(32)
+	var buffer = UIntPtr::reused.string
+	var total Count = 0
+	for i = Int.countTo(5)
+	{
+		reused.clear()
+		reused.append("item ")
+		reused.append(Text(i))
+		var made = reused.toText()
+		total += made.count
+	}
+	if total != 30 or UIntPtr::reused.string != buffer { C.Lib.exit(46) }
+
+	# A view of the builder appended to itself, across growth.
+	var twice = TextBuilder()
+	twice.append("abc")
+	for i = Int.countTo(4) { twice.appendView(twice.view(0, twice.count)) }
+	if twice.count != 48 or twice.at(47) != 'c' or twice.at(45) != 'a' { C.Lib.exit(47) }
+
+	# Growing by single characters.
+	var long = TextBuilder()
+	for i = Int.countTo(1000) { long.add('x') }
+	var longText = long.take()
+	if longText.count != 1000 or !longText.endsWith("xxx") { C.Lib.exit(48) }
+	var nothing = long.take()
+	if !nothing.isEmpty() { C.Lib.exit(49) }
+}
+
+init()
+{
+	checkSearch()
+	checkCase()
+	checkNumbers()
+	checkViews()
+	checkBuilder()
+}

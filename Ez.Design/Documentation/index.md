@@ -34,3 +34,4 @@ These pages are a starting point. They introduce the parts of the language that 
 | [Ownership](Ownership.md) | Owners, borrows, weak references, `free` |
 | [Entities and aspects](ECS.md) | The built-in ECS |
 | [Error handling](Errors.md) | `fail`, `fault`, `fatal` and their operators |
+| [Text](Text.md) | Immutable text, joining, searching, `TextBuilder` |

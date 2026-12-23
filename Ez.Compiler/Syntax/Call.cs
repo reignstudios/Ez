@@ -310,6 +310,13 @@ public class Call : Bracket
 			returnType.getTypeDefine() is TypeDefine pointee && pointee is not GenericDefine && (pointee.getTypeDefine() ?? pointee) is not GenericDefine)
 			ownModule?.addUsedTypeDefine(pointee.getTypeDefine() ?? pointee);
 
+		// A value returned by a function of another module is held here, which needs the type's layout in this module.
+		var plainReturn = this.funcDefine.returnDefine?.getTypeName();
+		if (plainReturn != null && plainReturn.genericArgs == null && !plainReturn.hasPointerMarks() &&
+			plainReturn.getTypeDefine() is TypeDefine held && held is not GenericDefine && (held.getTypeDefine() ?? held) is not GenericDefine &&
+			(held.getTypeDefine() ?? held).definition is CodeScope && !(held.getTypeDefine() ?? held).isGeneric())
+			ownModule?.addUsedTypeDefine(held.getTypeDefine() ?? held);
+
 		if (this.arguments != null && this.funcDefine.parameters != null)
 		{
 			var count = System.Math.Min(this.arguments.Length, this.funcDefine.getFixedParameterCount());
@@ -335,7 +342,9 @@ public class Call : Bracket
 
 				CopyAction.validateOwningTarget(arg, param.getEffectiveKeyKind(paramTypeDef));
 
-				if (param.isIndirectRef(paramTypeName) && BinaryOperator.isPlainText(paramTypeName) && BinaryOperator.isFreshText(arg))
+				// A C string parameter reads the characters of a lent text in the same way.
+				var isCharacters = paramTypeDef == Compiler.cType_Char && paramTypeName!.pointerTokens is { Length: 1 } && paramTypeName.isConst();
+				if (((param.isIndirectRef(paramTypeName) && BinaryOperator.isPlainText(paramTypeName)) || isCharacters) && BinaryOperator.isFreshText(arg))
 				{
 					// The temporary that owns a lent text is dropped when the call returns, so nothing borrowed may come back.
 					if (this.returnsBorrow())

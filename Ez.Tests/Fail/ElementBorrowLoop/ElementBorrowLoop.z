@@ -1,0 +1,12 @@
+# A `ref` bound before a loop is used again on the next pass, after the list has grown.
+init()
+{
+	var counts = List<Int>()
+	counts.add(1)
+	ref first = counts[0]
+	for i = Int.countTo(3)
+	{
+		if first > 5 { break }
+		counts.add(i)
+	}
+}

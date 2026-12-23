@@ -122,3 +122,35 @@ Judgement calls to review:
 - **Visibility through a path** looks at the whole receiver expression for a module name, so `X.shared.inner.area()` qualifies. Generic code and compiler-generated lookups (no origin scope) see every extension.
 - **`using Foo.Bar` shows extensions written in `Foo`**, as the plan asks. The reverse does not hold: `using Foo` does not show what `Foo.Bar` adds.
 - `using` needs the full module path from the file's module (`using ImplVisibility.Tools`), which is existing behaviour, not part of this change.
+
+## Text phase 7: library, element-borrow check, documentation
+
+Done: `TextBuilder`, `TextView`, the `Text` library functions, the element-borrow check, and the documentation page `Ez.Design/Documentation/Text.md`. Tests: `Pass/Text/TextLibrary.z`, `Pass/Collections/ElementBorrow.z`, and Fail tests `ElementBorrowGrowth`, `ElementBorrowLoop`, `TextLendCReturnsPointer`. Every example on the documentation page was compiled and run once as a scratch program.
+
+Library choices to review (the plan named the functions, not their shapes):
+
+- **`find` returns an `Int` index, or -1.** `findFrom(part, start)` is the second form, since ordinary functions are not overloaded by count the way constructors are. `contains`, `startsWith`, `endsWith` return `Bool`.
+- **`toUpper` / `toLower` are ASCII only** and return a new text.
+- **`toInt()` returns `Int` and `toNum()` returns `Num64`; both `fail`** when the whole text is not a number (no spaces allowed) or the integer does not fit. They are written in Ez, not on `strtol`/`strtod`, because those are commented out in `C/Lib.z` and need a `Char**`. `toNum` is exact for short decimals and can be off by a unit in the last place for long ones.
+- **`TextView` is a `struct`** (pointer and count, not NUL-terminated), from `text.view(start, count)` and `builder.view(start, count)`. Nothing checks that its source is unchanged while it is used. It does not convert to a C string or to a `Text`; `toText()` copies it.
+- **`slice(start, count)`** is the owning partner of `view`: a new text.
+- **`TextBuilder`**: `append(Text)`, `appendView(TextView)`, `add(Char)`, `insert`, `remove`, `set`, `at`, `clear`, `reserve`, `view`, `toText()` (copies) and `take()` (hands the buffer to a new `Text`, no copy, builder left empty). The plan spoke of `Text(builder)` taking the buffer over. A constructor parameter is a read-only borrow, so it cannot empty the builder; `take()` on the builder does it instead.
+- The builder has no `+=` and is not a `+` operand. It starts with no buffer and grows by doubling from 16.
+
+The element-borrow check (gotcha 8), as built:
+
+- A local `ref` aimed at `collection[index]` (through an index operator) is tracked with the collection's path (`names`, `me.names`).
+- A method "may move the items" when it assigns a pointer field of `me`, or calls a method on `me` that does. This is worked out from the bodies, so `List.add` and `List.reserve` count and `List.clear` or an item's own methods do not. No attribute is needed.
+- A use of the `ref` after such a call on the same path, or after the collection is assigned as a whole, is an error until the `ref` is re-aimed. Loop bodies are walked twice.
+- **Not caught, and documented as such**: growth inside another function that was passed the collection, a `ref` from `first()` / `last()` or a `for` loop variable, a `ref` held in a field, and a `TextView`. Branches are walked in order rather than merged, so a `ref` re-aimed in only one branch is treated as re-aimed.
+
+Two additions outside the plan's list, both needed to make the page's examples true:
+
+- **A new text can be lent to a `const C.Char*` parameter** (`IO.print("Hello, " + name)`). Phase 5 only lent to a `Text` parameter, so the most common use of `+` was an error. The same rule applies: the temporary is dropped when the call returns, and a call that returns a pointer is refused. A new text in a variadic position (`IO.write("%s", a + b)`) is still an error.
+- **A value returned by a function of another module now registers its type in the calling module.** `var key = line.view(0, 4)` produced C with an incomplete `struct EzTextView`, because nothing in the calling module named the type. This was an old gap for any non-generic `struct` returned across modules and held in an inferred `var`.
+
+Still open after phase 7, for the phase 8 review:
+
+- `names.add("a")` with a literal needs `Text("a")` or `copy`, since an `in` parameter takes an owner. This is the automatic-copy question of phase 8.
+- A new text is still not a receiver (`a.slice(0, 2).isEmpty()`, `Text("42").toInt()`).
+- `Bool` to `Text` (see phase 6).

@@ -54,6 +54,10 @@ init()
 	var joined = share(base) + "+" + share(base)
 	if joined != "base+base" or refsOf(base) != 0 { C.Lib.exit(2) }
 
+	# A new text lent to a C string parameter is held for the call and dropped after it.
+	if C.String.strlen(share(base) + "!") != 5 or refsOf(base) != 0 { C.Lib.exit(40) }
+	if C.String.strlen(Text(12345)) != 5 { C.Lib.exit(41) }
+
 	# A failing operand: the operands already made are dropped.
 	var kept = share(base) + risky(true) !? Text("failed")
 	if kept != "failed" or refsOf(base) != 0 { C.Lib.exit(3) }

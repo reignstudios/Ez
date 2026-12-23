@@ -201,4 +201,405 @@ piece Text
 		me.string = fresh
 		me.count = count
 	}
+
+	# A view of `count` characters from `start`. It borrows: use it only while this text is unchanged.
+	func me.view(start Count, count Count) TextView @unsafe
+	{
+		if start > me.count or count > me.count - start { fatal "Text view out of bounds." }
+		return TextView(me.string[start], count)
+	}
+
+	# A new text of `count` characters from `start`.
+	func me.slice(start Count, count Count) out Text @unsafe
+	{
+		if start > me.count or count > me.count - start { fatal "Text slice out of bounds." }
+		out result = Text()
+		if count == 0 { return result }
+		var buffer = allocTextBuffer(count)
+		C.String.memcpy(buffer, me.string[start], count)
+		buffer[count] = 0
+		result.string = buffer
+		result.count = count
+		return result
+	}
+
+	# The index of the first `part` at or after `start`, or -1 when there is none.
+	func me.findFrom(part Text, start Count) Int
+	{
+		if part.count > me.count { return -1 }
+		var last = me.count - part.count
+		var i = start
+		for i <= last
+		{
+			if C.String.memcmp(me.string[i], part.string, part.count) == 0 { return Int::i }
+			i += 1
+		}
+		return -1
+	}
+
+	# The index of the first `part`, or -1 when there is none.
+	func me.find(part Text) Int
+	{
+		return me.findFrom(part, 0)
+	}
+
+	func me.contains(part Text) Bool
+	{
+		return me.findFrom(part, 0) >= 0
+	}
+
+	func me.startsWith(part Text) Bool
+	{
+		if part.count > me.count { return false }
+		return C.String.memcmp(me.string, part.string, part.count) == 0
+	}
+
+	func me.endsWith(part Text) Bool
+	{
+		if part.count > me.count { return false }
+		return C.String.memcmp(me.string[me.count - part.count], part.string, part.count) == 0
+	}
+
+	# A new text with the letters `a` to `z` in upper case. Other characters are kept.
+	func me.toUpper() out Text @unsafe
+	{
+		out result = Text()
+		if me.count == 0 { return result }
+		var buffer = allocTextBuffer(me.count)
+		var i Count = 0
+		for i < me.count
+		{
+			var c Char = me.string[i]
+			if c >= 'a' and c <= 'z' { c = Char::(Int::c - 32) }
+			buffer[i] = c
+			i += 1
+		}
+		buffer[me.count] = 0
+		result.string = buffer
+		result.count = me.count
+		return result
+	}
+
+	# A new text with the letters `A` to `Z` in lower case. Other characters are kept.
+	func me.toLower() out Text @unsafe
+	{
+		out result = Text()
+		if me.count == 0 { return result }
+		var buffer = allocTextBuffer(me.count)
+		var i Count = 0
+		for i < me.count
+		{
+			var c Char = me.string[i]
+			if c >= 'A' and c <= 'Z' { c = Char::(Int::c + 32) }
+			buffer[i] = c
+			i += 1
+		}
+		buffer[me.count] = 0
+		result.string = buffer
+		result.count = me.count
+		return result
+	}
+
+	# The whole text as a decimal integer, with an optional sign. Fails when it is not one or does not fit.
+	func me.toInt() Int
+	{
+		var i Count = 0
+		var isNegative = false
+		if me.count > 0 and (me.string[0] == '-' or me.string[0] == '+')
+		{
+			isNegative = me.string[0] == '-'
+			i = 1
+		}
+		if i == me.count { fail }
+		var value Int64 = 0
+		for i < me.count
+		{
+			var c Char = me.string[i]
+			if c < '0' or c > '9' { fail }
+			value = value * 10 + Int64::(Int::c - 48)
+			if value > 2147483648 { fail }
+			i += 1
+		}
+		if isNegative { value = 0 - value }
+		else value > 2147483647 { fail }
+		return Int::value
+	}
+
+	# The whole text as a decimal number: an optional sign, digits, and an optional fraction and exponent. Fails when it is not one.
+	func me.toNum() Num64
+	{
+		var i Count = 0
+		var isNegative = false
+		if me.count > 0 and (me.string[0] == '-' or me.string[0] == '+')
+		{
+			isNegative = me.string[0] == '-'
+			i = 1
+		}
+		# The digits are read as one whole number, then scaled once by a power of ten, which keeps `0.25` exact.
+		var digits = 0
+		var power = 0
+		var value Num64 = 0.0
+		for i < me.count and me.string[i] >= '0' and me.string[i] <= '9'
+		{
+			value = value * 10.0 + Num64::(Int::me.string[i] - 48)
+			digits += 1
+			i += 1
+		}
+		if i < me.count and me.string[i] == '.'
+		{
+			i += 1
+			for i < me.count and me.string[i] >= '0' and me.string[i] <= '9'
+			{
+				value = value * 10.0 + Num64::(Int::me.string[i] - 48)
+				digits += 1
+				power -= 1
+				i += 1
+			}
+		}
+		if digits == 0 { fail }
+		if i < me.count and (me.string[i] == 'e' or me.string[i] == 'E')
+		{
+			i += 1
+			var isSmall = false
+			if i < me.count and (me.string[i] == '-' or me.string[i] == '+')
+			{
+				isSmall = me.string[i] == '-'
+				i += 1
+			}
+			if i == me.count { fail }
+			var exponent = 0
+			for i < me.count and me.string[i] >= '0' and me.string[i] <= '9'
+			{
+				if exponent < 1000 { exponent = exponent * 10 + (Int::me.string[i] - 48) }
+				i += 1
+			}
+			if isSmall { power -= exponent }
+			else { power += exponent }
+		}
+		var scale Num64 = 1.0
+		var steps = power
+		if steps < 0 { steps = 0 - steps }
+		for steps > 0
+		{
+			scale = scale * 10.0
+			steps -= 1
+		}
+		if power < 0 { value = value / scale }
+		else { value = value * scale }
+		if i != me.count { fail }
+		if isNegative { value = 0.0 - value }
+		return value
+	}
+}
+
+# A borrowed run of characters inside a `Text` or a `TextBuilder`: a pointer and a count, with no NUL at the end.
+# It owns nothing and is a plain value. It is valid only while what it was taken from is unchanged.
+struct TextView
+{
+	var me.string const C.Char[]
+	var me.count Count
+
+	init(string const C.Char[], count Count)
+	{
+		me.string = string
+		me.count = count
+	}
+
+	func me.isEmpty() Bool
+	{
+		return me.count == 0
+	}
+
+	func me.equals(other Text) Bool
+	{
+		if me.count != other.count { return false }
+		return C.String.memcmp(me.string, other.string, me.count) == 0
+	}
+
+	# A new text that holds a copy of the characters.
+	func me.toText() out Text @unsafe
+	{
+		out result = Text()
+		if me.count == 0 { return result }
+		var buffer = allocTextBuffer(me.count)
+		C.String.memcpy(buffer, me.string, me.count)
+		buffer[me.count] = 0
+		result.string = buffer
+		result.count = me.count
+		return result
+	}
+}
+
+# Mutable text. It holds its buffer alone, so it is edited in place and a `copy` duplicates the characters.
+# Use it to edit in the middle, to reuse one buffer for many texts, and to build a text in steps.
+piece TextBuilder
+{
+	var me.string C.Char[] # NUL-terminated, or nil while nothing is allocated.
+	var me.count Count
+	var me.capacity Count
+
+	init()
+	{
+		me.string = nil
+		me.count = 0
+		me.capacity = 0
+	}
+
+	# An empty builder with room for `capacity` characters.
+	init(capacity Count) @unsafe
+	{
+		me.string = allocTextBuffer(capacity)
+		me.string[0] = 0
+		me.count = 0
+		me.capacity = capacity
+	}
+
+	# The copy has its own characters.
+	copy() @unsafe
+	{
+		if me.string == nil { return }
+		var fresh = allocTextBuffer(me.capacity)
+		C.String.memcpy(fresh, me.string, me.count + 1)
+		me.string = fresh
+	}
+
+	fini() @unsafe
+	{
+		if me.string != nil { RAM.freeFlex(textHeader(me.string)) }
+	}
+
+	func me.isEmpty() Bool
+	{
+		return me.count == 0
+	}
+
+	# Makes room for at least `capacity` characters.
+	func me.reserve(capacity Count) @unsafe
+	{
+		if me.string != nil and capacity <= me.capacity { return }
+		if me.string == nil
+		{
+			me.string = allocTextBuffer(capacity)
+			me.string[0] = 0
+		}
+		else
+		{
+			var header TextHeader* = RAM.reallocFlex(textHeader(me.string), TextHeader.memSize + capacity + 1)
+			header.capacity = UInt32::capacity
+			me.string = C.Char[]::(UIntPtr::header + UIntPtr::TextHeader.memSize)
+		}
+		me.capacity = capacity
+	}
+
+	# Room for `extra` more characters, doubling the buffer when it is full.
+	func me.grow(extra Count) @unsafe
+	{
+		var needed = me.count + extra
+		if me.string != nil and needed <= me.capacity { return }
+		var capacity = me.capacity * 2
+		if capacity < needed { capacity = needed }
+		if capacity < 16 { capacity = 16 }
+		me.reserve(capacity)
+	}
+
+	# Removes every character and keeps the buffer.
+	func me.clear() @unsafe
+	{
+		me.count = 0
+		if me.string != nil { me.string[0] = 0 }
+	}
+
+	func me.append(text Text) @unsafe
+	{
+		if text.count == 0 { return }
+		me.grow(text.count)
+		C.String.memcpy(me.string[me.count], text.string, text.count)
+		me.count += text.count
+		me.string[me.count] = 0
+	}
+
+	func me.appendView(view TextView) @unsafe
+	{
+		if view.count == 0 { return }
+		# The view may be of this builder, whose buffer is about to move.
+		var offset = UIntPtr::view.string - UIntPtr::me.string
+		var isOwn = me.string != nil and offset <= UIntPtr::me.count
+		me.grow(view.count)
+		if isOwn { C.String.memmove(me.string[me.count], me.string[Count::offset], view.count) }
+		else { C.String.memcpy(me.string[me.count], view.string, view.count) }
+		me.count += view.count
+		me.string[me.count] = 0
+	}
+
+	func me.add(char Char) @unsafe
+	{
+		me.grow(1)
+		me.string[me.count] = char
+		me.count += 1
+		me.string[me.count] = 0
+	}
+
+	# Puts `text` in front of the character at `index`.
+	func me.insert(index Count, text Text) @unsafe
+	{
+		if index > me.count { fatal "TextBuilder index out of bounds." }
+		if text.count == 0 { return }
+		me.grow(text.count)
+		C.String.memmove(me.string[index + text.count], me.string[index], me.count - index + 1)
+		C.String.memcpy(me.string[index], text.string, text.count)
+		me.count += text.count
+	}
+
+	# Takes out `count` characters from `index`.
+	func me.remove(index Count, count Count) @unsafe
+	{
+		if index > me.count or count > me.count - index { fatal "TextBuilder range out of bounds." }
+		if count == 0 { return }
+		C.String.memmove(me.string[index], me.string[index + count], me.count - index - count + 1)
+		me.count -= count
+	}
+
+	func me.at(index Count) Char
+	{
+		if index >= me.count { fatal "TextBuilder index out of bounds." }
+		return me.string[index]
+	}
+
+	func me.set(index Count, char Char) @unsafe
+	{
+		if index >= me.count { fatal "TextBuilder index out of bounds." }
+		me.string[index] = char
+	}
+
+	# A view of `count` characters from `start`, valid until the builder is changed.
+	func me.view(start Count, count Count) TextView @unsafe
+	{
+		if start > me.count or count > me.count - start { fatal "TextBuilder view out of bounds." }
+		return TextView(me.string[start], count)
+	}
+
+	# A new text with a copy of the characters. The builder keeps its own.
+	func me.toText() out Text @unsafe
+	{
+		out result = Text()
+		if me.count == 0 { return result }
+		var buffer = allocTextBuffer(me.count)
+		C.String.memcpy(buffer, me.string, me.count + 1)
+		result.string = buffer
+		result.count = me.count
+		return result
+	}
+
+	# Hands the buffer over to a new text without copying, and leaves the builder empty.
+	func me.take() out Text @unsafe
+	{
+		out result = Text()
+		if me.count == 0 { return result }
+		result.string = me.string
+		result.count = me.count
+		me.string = nil
+		me.count = 0
+		me.capacity = 0
+		return result
+	}
 }
