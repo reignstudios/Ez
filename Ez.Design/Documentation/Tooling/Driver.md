@@ -1,0 +1,63 @@
+---
+title: Driver
+description: The commands and options of the ez command-line driver.
+nav_order: 9010
+---
+
+# Driver
+
+The driver is run as `ez <command> <Module> <options>`. The module is the one that holds the program's [entry point](../Modules/EntryPoint.md).
+
+| Command | What it does |
+|---|---|
+| `ez build <Module>` | Builds the program |
+| `ez run <Module>` | Builds the program and runs it |
+| `ez test <Module>` | Builds the program, runs it, and reports a failed run |
+| `ez check <Module>` | Checks the source. Writes nothing and builds nothing. |
+| `ez parse <Module>` | Parses the source without resolving names |
+| `ez write <Module>` | Writes the generated C without compiling it |
+| `ez help` | Lists every command and option |
+
+## Intent
+
+`build` and `run` are for working on a program: they read only what the program uses, so they stay fast in a folder that holds many programs. `check` is for the whole folder: it reads every file and reports every error, and it touches nothing on disk.
+
+## Example
+
+```
+ez run Game
+ez build Game -fast -Clang
+ez build Game -build out -cache out/tmp
+ez check Game
+ez build Game -reparse
+```
+
+## Options
+
+| Option | Effect |
+|---|---|
+| `-rebuild` | Recompiles every C module, ignoring the cache |
+| `-reparse` | Reads every module of every package, not only those the program reaches |
+| `-build PATH` | Puts the executable in `PATH` in place of `bin` |
+| `-cache PATH` | Uses `PATH` as the cache folder |
+| `-GCC`, `-Clang`, `-MSVC` | Chooses the [C compiler](CCompilers.md) |
+| `-C90`, `-C99`, `-C11`, `-C17`, `-C23` | Chooses the C standard |
+| `-debug`, `-safe`, `-fast` | Chooses a build mode |
+| `-O0`, `-O1`, `-O2`, `-O3`, `-Ofast` | Chooses the C optimization level directly |
+| `-single` | Compiles the C modules one at a time |
+| `-allocEz`, `-allocC` | Chooses the allocator for heap instances. `-allocEz` is the default. |
+
+## Limits at a glance
+
+- A build reads only the modules the entry module reaches. An error in a file the program does not use is reported by `check`, `test`, `parse` or `-reparse`.
+- `-reparse` reads more and recompiles nothing by itself. `-rebuild` is the option that recompiles.
+- Without a module name, the entry point is found only when exactly one top-level module of the folder declares one.
+- A build mode is a set of options for the C compiler. Today the default build is not optimized, `-fast` is the same as `-O3`, and `-safe` adds no run-time checks. What each mode should promise is not decided.
+- Use `-rebuild` when in doubt about the cache after changing whether a function can fail.
+
+## Specification
+
+- [C interop and toolchain: Driver commands](../../Specification/CInterop.md#driver-commands)
+- [C interop and toolchain: Build modes](../../Specification/CInterop.md#build-modes)
+- [Modules and naming: Loading modules](../../Specification/Modules.md#loading-modules), for what `-reparse` changes
+- [Error handling: Effects](../../Specification/Errors.md#effects), for when `-rebuild` is needed
