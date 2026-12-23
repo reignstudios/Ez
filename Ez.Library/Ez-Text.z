@@ -1,30 +1,3 @@
-struct Char = C.Char
-struct Rune = C.UChar.Char8
-
-# The header in front of the characters of every text buffer.
-struct TextHeader
-{
-	var me.capacity UInt32 # The characters the buffer can hold, not counting the NUL. 0 for a literal.
-	var me.refs Int32      # Negative: a literal, never counted or freed. 0: one holder. n: n other holders.
-}
-
-func emptyTextString() const C.Char[] @extern("Ez_text_empty")
-
-# The header of the buffer that `string` points into.
-func textHeader(string const C.Char[]) TextHeader* @unsafe
-{
-	return TextHeader*::(UIntPtr::string - UIntPtr::TextHeader.memSize)
-}
-
-# A buffer for `capacity` characters and the NUL, held by one record.
-func allocTextBuffer(capacity Count) C.Char[] @unsafe
-{
-	var header TextHeader* = RAM.allocFlex(TextHeader.memSize + capacity + 1)
-	header.capacity = UInt32::capacity
-	header.refs = 0
-	return C.Char[]::(UIntPtr::header + UIntPtr::TextHeader.memSize)
-}
-
 # Immutable text. The record holds a pointer to NUL-terminated characters and their count.
 # Records share a character buffer through a count kept in front of the characters, so a copy is one increment.
 piece Text
@@ -150,13 +123,17 @@ piece Text
 	func me.reserve(capacity Count) @unsafe
 	{
 		if capacity <= me.count { return } # Nothing to add, which includes the empty text.
+		
 		var header = textHeader(me.string)
 		if header.refs == 0 and Count::header.capacity >= capacity { return }
+		
 		var fresh = allocTextBuffer(capacity)
 		C.String.memcpy(fresh, me.string, me.count)
 		fresh[me.count] = 0
+		
 		if header.refs > 0 { header.refs -= 1 }
 		else header.refs == 0 { RAM.freeFlex(header) }
+		
 		me.string = fresh
 	}
 
@@ -165,6 +142,7 @@ piece Text
 	func me.append(other Text) @unsafe
 	{
 		if other.count == 0 { return }
+		
 		var count = me.count + other.count
 		var header = textHeader(me.string)
 		if header.refs == 0
@@ -213,8 +191,10 @@ piece Text
 	func me.slice(start Count, count Count) out Text @unsafe
 	{
 		if start > me.count or count > me.count - start { fatal "Text slice out of bounds." }
+		
 		out result = Text()
 		if count == 0 { return result }
+		
 		var buffer = allocTextBuffer(count)
 		C.String.memcpy(buffer, me.string[start], count)
 		buffer[count] = 0
@@ -227,6 +207,7 @@ piece Text
 	func me.findFrom(part Text, start Count) Int
 	{
 		if part.count > me.count { return -1 }
+		
 		var last = me.count - part.count
 		var i = start
 		for i <= last
@@ -265,6 +246,7 @@ piece Text
 	{
 		out result = Text()
 		if me.count == 0 { return result }
+		
 		var buffer = allocTextBuffer(me.count)
 		var i Count = 0
 		for i < me.count
@@ -311,6 +293,7 @@ piece Text
 			i = 1
 		}
 		if i == me.count { fail }
+		
 		var value Int64 = 0
 		for i < me.count
 		{
@@ -320,6 +303,7 @@ piece Text
 			if value > 2147483648 { fail }
 			i += 1
 		}
+		
 		if isNegative { value = 0 - value }
 		else value > 2147483647 { fail }
 		return Int::value
@@ -330,8 +314,7 @@ piece Text
 	{
 		var i Count = 0
 		var isNegative = false
-		if me.count > 0 and (me.string[0] == '-' or me.string[0] == '+')
-		{
+		if me.count > 0 and (me.string[0] == '-' or me.string[0] == '+') {
 			isNegative = me.string[0] == '-'
 			i = 1
 		}
@@ -345,6 +328,7 @@ piece Text
 			digits += 1
 			i += 1
 		}
+		
 		if i < me.count and me.string[i] == '.'
 		{
 			i += 1
@@ -356,7 +340,9 @@ piece Text
 				i += 1
 			}
 		}
+		
 		if digits == 0 { fail }
+		
 		if i < me.count and (me.string[i] == 'e' or me.string[i] == 'E')
 		{
 			i += 1
@@ -376,230 +362,23 @@ piece Text
 			if isSmall { power -= exponent }
 			else { power += exponent }
 		}
+		
 		var scale Num64 = 1.0
 		var steps = power
 		if steps < 0 { steps = 0 - steps }
+		
 		for steps > 0
 		{
 			scale = scale * 10.0
 			steps -= 1
 		}
+		
 		if power < 0 { value = value / scale }
 		else { value = value * scale }
+		
 		if i != me.count { fail }
 		if isNegative { value = 0.0 - value }
+		
 		return value
-	}
-}
-
-# A borrowed run of characters inside a `Text` or a `TextBuilder`: a pointer and a count, with no NUL at the end.
-# It owns nothing and is a plain value. It is valid only while what it was taken from is unchanged.
-struct TextView
-{
-	var me.string const C.Char[]
-	var me.count Count
-
-	init(string const C.Char[], count Count)
-	{
-		me.string = string
-		me.count = count
-	}
-
-	func me.isEmpty() Bool
-	{
-		return me.count == 0
-	}
-
-	func me.equals(other Text) Bool
-	{
-		if me.count != other.count { return false }
-		return C.String.memcmp(me.string, other.string, me.count) == 0
-	}
-
-	# A new text that holds a copy of the characters.
-	func me.toText() out Text @unsafe
-	{
-		out result = Text()
-		if me.count == 0 { return result }
-		var buffer = allocTextBuffer(me.count)
-		C.String.memcpy(buffer, me.string, me.count)
-		buffer[me.count] = 0
-		result.string = buffer
-		result.count = me.count
-		return result
-	}
-}
-
-# Mutable text. It holds its buffer alone, so it is edited in place and a `copy` duplicates the characters.
-# Use it to edit in the middle, to reuse one buffer for many texts, and to build a text in steps.
-piece TextBuilder
-{
-	var me.string C.Char[] # NUL-terminated, or nil while nothing is allocated.
-	var me.count Count
-	var me.capacity Count
-
-	init()
-	{
-		me.string = nil
-		me.count = 0
-		me.capacity = 0
-	}
-
-	# An empty builder with room for `capacity` characters.
-	init(capacity Count) @unsafe
-	{
-		me.string = allocTextBuffer(capacity)
-		me.string[0] = 0
-		me.count = 0
-		me.capacity = capacity
-	}
-
-	# The copy has its own characters.
-	copy() @unsafe
-	{
-		if me.string == nil { return }
-		var fresh = allocTextBuffer(me.capacity)
-		C.String.memcpy(fresh, me.string, me.count + 1)
-		me.string = fresh
-	}
-
-	fini() @unsafe
-	{
-		if me.string != nil { RAM.freeFlex(textHeader(me.string)) }
-	}
-
-	func me.isEmpty() Bool
-	{
-		return me.count == 0
-	}
-
-	# Makes room for at least `capacity` characters.
-	func me.reserve(capacity Count) @unsafe
-	{
-		if me.string != nil and capacity <= me.capacity { return }
-		if me.string == nil
-		{
-			me.string = allocTextBuffer(capacity)
-			me.string[0] = 0
-		}
-		else
-		{
-			var header TextHeader* = RAM.reallocFlex(textHeader(me.string), TextHeader.memSize + capacity + 1)
-			header.capacity = UInt32::capacity
-			me.string = C.Char[]::(UIntPtr::header + UIntPtr::TextHeader.memSize)
-		}
-		me.capacity = capacity
-	}
-
-	# Room for `extra` more characters, doubling the buffer when it is full.
-	func me.grow(extra Count) @unsafe
-	{
-		var needed = me.count + extra
-		if me.string != nil and needed <= me.capacity { return }
-		var capacity = me.capacity * 2
-		if capacity < needed { capacity = needed }
-		if capacity < 16 { capacity = 16 }
-		me.reserve(capacity)
-	}
-
-	# Removes every character and keeps the buffer.
-	func me.clear() @unsafe
-	{
-		me.count = 0
-		if me.string != nil { me.string[0] = 0 }
-	}
-
-	func me.append(text Text) @unsafe
-	{
-		if text.count == 0 { return }
-		me.grow(text.count)
-		C.String.memcpy(me.string[me.count], text.string, text.count)
-		me.count += text.count
-		me.string[me.count] = 0
-	}
-
-	func me.appendView(view TextView) @unsafe
-	{
-		if view.count == 0 { return }
-		# The view may be of this builder, whose buffer is about to move.
-		var offset = UIntPtr::view.string - UIntPtr::me.string
-		var isOwn = me.string != nil and offset <= UIntPtr::me.count
-		me.grow(view.count)
-		if isOwn { C.String.memmove(me.string[me.count], me.string[Count::offset], view.count) }
-		else { C.String.memcpy(me.string[me.count], view.string, view.count) }
-		me.count += view.count
-		me.string[me.count] = 0
-	}
-
-	func me.add(char Char) @unsafe
-	{
-		me.grow(1)
-		me.string[me.count] = char
-		me.count += 1
-		me.string[me.count] = 0
-	}
-
-	# Puts `text` in front of the character at `index`.
-	func me.insert(index Count, text Text) @unsafe
-	{
-		if index > me.count { fatal "TextBuilder index out of bounds." }
-		if text.count == 0 { return }
-		me.grow(text.count)
-		C.String.memmove(me.string[index + text.count], me.string[index], me.count - index + 1)
-		C.String.memcpy(me.string[index], text.string, text.count)
-		me.count += text.count
-	}
-
-	# Takes out `count` characters from `index`.
-	func me.remove(index Count, count Count) @unsafe
-	{
-		if index > me.count or count > me.count - index { fatal "TextBuilder range out of bounds." }
-		if count == 0 { return }
-		C.String.memmove(me.string[index], me.string[index + count], me.count - index - count + 1)
-		me.count -= count
-	}
-
-	func me.at(index Count) Char
-	{
-		if index >= me.count { fatal "TextBuilder index out of bounds." }
-		return me.string[index]
-	}
-
-	func me.set(index Count, char Char) @unsafe
-	{
-		if index >= me.count { fatal "TextBuilder index out of bounds." }
-		me.string[index] = char
-	}
-
-	# A view of `count` characters from `start`, valid until the builder is changed.
-	func me.view(start Count, count Count) TextView @unsafe
-	{
-		if start > me.count or count > me.count - start { fatal "TextBuilder view out of bounds." }
-		return TextView(me.string[start], count)
-	}
-
-	# A new text with a copy of the characters. The builder keeps its own.
-	func me.toText() out Text @unsafe
-	{
-		out result = Text()
-		if me.count == 0 { return result }
-		var buffer = allocTextBuffer(me.count)
-		C.String.memcpy(buffer, me.string, me.count + 1)
-		result.string = buffer
-		result.count = me.count
-		return result
-	}
-
-	# Hands the buffer over to a new text without copying, and leaves the builder empty.
-	func me.take() out Text @unsafe
-	{
-		out result = Text()
-		if me.count == 0 { return result }
-		result.string = me.string
-		result.count = me.count
-		me.string = nil
-		me.count = 0
-		me.capacity = 0
-		return result
 	}
 }

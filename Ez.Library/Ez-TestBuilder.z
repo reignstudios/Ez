@@ -1,0 +1,182 @@
+# Mutable text. It holds its buffer alone, so it is edited in place and a `copy` duplicates the characters.
+# Use it to edit in the middle, to reuse one buffer for many texts, and to build a text in steps.
+piece TextBuilder
+{
+	var me.string C.Char[] # NUL-terminated, or nil while nothing is allocated.
+	var me.count Count
+	var me.capacity Count
+
+	init()
+	{
+		me.string = nil
+		me.count = 0
+		me.capacity = 0
+	}
+
+	# An empty builder with room for `capacity` characters.
+	init(capacity Count) @unsafe
+	{
+		me.string = allocTextBuffer(capacity)
+		me.string[0] = 0
+		me.count = 0
+		me.capacity = capacity
+	}
+
+	# The copy has its own characters.
+	copy() @unsafe
+	{
+		if !me.string { return }
+		var fresh = allocTextBuffer(me.capacity)
+		C.String.memcpy(fresh, me.string, me.count + 1)
+		me.string = fresh
+	}
+
+	fini() @unsafe
+	{
+		if me.string {
+			RAM.freeFlex(textHeader(me.string))
+		}
+	}
+
+	func me.isEmpty() Bool
+	{
+		return me.count == 0
+	}
+
+	# Makes room for at least `capacity` characters.
+	func me.reserve(capacity Count) @unsafe
+	{
+		if me.string and capacity <= me.capacity { return }
+		if !me.string {
+			me.string = allocTextBuffer(capacity)
+			me.string[0] = 0
+		} else {
+			var header TextHeader* = RAM.reallocFlex(textHeader(me.string), TextHeader.memSize + capacity + 1)
+			header.capacity = UInt32::capacity
+			me.string = C.Char[]::(UIntPtr::header + UIntPtr::TextHeader.memSize)
+		}
+		
+		me.capacity = capacity
+	}
+
+	# Room for `extra` more characters, doubling the buffer when it is full.
+	func me.grow(extra Count) @unsafe
+	{
+		var needed = me.count + extra
+		if me.string and needed <= me.capacity { return }
+		
+		var capacity = me.capacity * 2
+		if capacity < needed { capacity = needed }
+		if capacity < 16 { capacity = 16 }
+		me.reserve(capacity)
+	}
+
+	# Removes every character and keeps the buffer.
+	func me.clear() @unsafe
+	{
+		me.count = 0
+		if me.string { me.string[0] = 0 }
+	}
+
+	func me.append(text Text) @unsafe
+	{
+		if text.count == 0 { return }
+		me.grow(text.count)
+		C.String.memcpy(me.string[me.count], text.string, text.count)
+		me.count += text.count
+		me.string[me.count] = 0
+	}
+
+	func me.appendView(view TextView) @unsafe
+	{
+		if view.count == 0 { return }
+		
+		# The view may be of this builder, whose buffer is about to move.
+		var offset = UIntPtr::view.string - UIntPtr::me.string
+		var isOwn = me.string and offset <= UIntPtr::me.count
+		
+		me.grow(view.count)
+		if isOwn { C.String.memmove(me.string[me.count], me.string[Count::offset], view.count) }
+		else { C.String.memcpy(me.string[me.count], view.string, view.count) }
+		me.count += view.count
+		me.string[me.count] = 0
+	}
+
+	func me.add(char Char) @unsafe
+	{
+		me.grow(1)
+		me.string[me.count] = char
+		me.count += 1
+		me.string[me.count] = 0
+	}
+
+	# Puts `text` in front of the character at `index`.
+	func me.insert(index Count, text Text) @unsafe
+	{
+		if index > me.count { fatal "TextBuilder index out of bounds." }
+		if text.count == 0 { return }
+		
+		me.grow(text.count)
+		C.String.memmove(me.string[index + text.count], me.string[index], me.count - index + 1)
+		C.String.memcpy(me.string[index], text.string, text.count)
+		me.count += text.count
+	}
+
+	# Takes out `count` characters from `index`.
+	func me.remove(index Count, count Count) @unsafe
+	{
+		if index > me.count or count > me.count - index { fatal "TextBuilder range out of bounds." }
+		if count == 0 { return }
+		
+		C.String.memmove(me.string[index], me.string[index + count], me.count - index - count + 1)
+		me.count -= count
+	}
+
+	func me.at(index Count) Char
+	{
+		if index >= me.count { fatal "TextBuilder index out of bounds." }
+		return me.string[index]
+	}
+
+	func me.set(index Count, char Char) @unsafe
+	{
+		if index >= me.count { fatal "TextBuilder index out of bounds." }
+		me.string[index] = char
+	}
+
+	# A view of `count` characters from `start`, valid until the builder is changed.
+	func me.view(start Count, count Count) TextView @unsafe
+	{
+		if start > me.count or count > me.count - start { fatal "TextBuilder view out of bounds." }
+		return TextView(me.string[start], count)
+	}
+
+	# A new text with a copy of the characters. The builder keeps its own.
+	func me.toText() out Text @unsafe
+	{
+		out result = Text()
+		if me.count == 0 { return result }
+		
+		var buffer = allocTextBuffer(me.count)
+		C.String.memcpy(buffer, me.string, me.count + 1)
+		result.string = buffer
+		result.count = me.count
+		return result
+	}
+
+	# Hands the buffer over to a new text without copying, and leaves the builder empty.
+	func me.take() out Text @unsafe
+	{
+		out result = Text()
+		if me.count == 0 { return result }
+		
+		result.string = me.string
+		result.count = me.count
+		
+		me.string = nil
+		me.count = 0
+		me.capacity = 0
+		
+		return result
+	}
+}

@@ -1,0 +1,26 @@
+struct Char = C.Char
+struct Rune = C.UChar.Char8
+
+# The header in front of the characters of every text buffer.
+struct TextHeader
+{
+	var me.capacity UInt32 # The characters the buffer can hold, not counting the NUL. 0 for a literal.
+	var me.refs Int32      # Negative: a literal, never counted or freed. 0: one holder. n: n other holders.
+}
+
+func emptyTextString() const C.Char[] @extern("Ez_text_empty")
+
+# The header of the buffer that `string` points into.
+func textHeader(string const C.Char[]) TextHeader* @unsafe
+{
+	return TextHeader*::(UIntPtr::string - UIntPtr::TextHeader.memSize)
+}
+
+# A buffer for `capacity` characters and the NUL, held by one record.
+func allocTextBuffer(capacity Count) C.Char[] @unsafe
+{
+	var header TextHeader* = RAM.allocFlex(TextHeader.memSize + capacity + 1)
+	header.capacity = UInt32::capacity
+	header.refs = 0
+	return C.Char[]::(UIntPtr::header + UIntPtr::TextHeader.memSize)
+}

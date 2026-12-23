@@ -1,0 +1,37 @@
+# A borrowed run of characters inside a `Text` or a `TextBuilder`: a pointer and a count, with no NUL at the end.
+# It owns nothing and is a plain value. It is valid only while what it was taken from is unchanged.
+struct TextView
+{
+	var me.string const C.Char[]
+	var me.count Count
+
+	init(string const C.Char[], count Count)
+	{
+		me.string = string
+		me.count = count
+	}
+
+	func me.isEmpty() Bool
+	{
+		return me.count == 0
+	}
+
+	func me.equals(other Text) Bool
+	{
+		if me.count != other.count { return false }
+		return C.String.memcmp(me.string, other.string, me.count) == 0
+	}
+
+	# A new text that holds a copy of the characters.
+	func me.toText() out Text @unsafe
+	{
+		out result = Text()
+		if me.count == 0 { return result }
+		var buffer = allocTextBuffer(me.count)
+		C.String.memcpy(buffer, me.string, me.count)
+		buffer[me.count] = 0
+		result.string = buffer
+		result.count = me.count
+		return result
+	}
+}

@@ -97,6 +97,7 @@ public partial class Builder_C : Builder
 				// Write C main function.
 				if (module == Compiler.mainModule)
 				{
+					writer.WriteLine();
 					this.writeComment(writer, "Program Entry", 0);
 
 					foreach (var exitModule in module.exitModules)
