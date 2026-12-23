@@ -165,3 +165,40 @@ Smaller gaps:
 
 ## Lazy module loading
 - [ ] Revisit: a top-level module name found in two packages is an error for now. Supporting it needs package names, or "root modules" in place of package folders, with project-level re-aliasing.
+
+## Documentation and specification
+
+Left over from the documentation restructure of 2026-12-23 (97 pages in nine folders under `Ez.Design/Documentation/`; rules in `Ez.Design/Specification/` only).
+
+Decisions to make. Each has a `> **Review:**` note in the specification that says what the compiler does today:
+
+- [ ] `union`: may it hold an owning `object` field? It is accepted today and the object is never destroyed (`Types.md`, "`union`").
+- [ ] Field types: may an `error` be a field, and should a `struct` be able to hold a `Text`? Today a `struct` holds only `enum`, `union` and `struct` fields (`Types.md`, last note).
+- [ ] `error` base types: `error Missing Problem` is accepted, and a typed `!!` handler for the base does not catch the derived error (`Types.md`, "`error`").
+- [ ] `trait`: what a trait value holds. Nothing is implemented (`Types.md`, "`trait`").
+- [ ] Inheritance: must a base have the category of the derived type (`piece B A` with an `object A` is accepted), and what does redeclaring a base function mean (`Types.md`, "Inheritance")?
+- [ ] Operators: are they meant for `struct` only? They can be declared on an `object` and a `piece` today (`Expressions.md`, "Operator overloads").
+- [ ] Operators without a return type (`func me + (n T) { ... }`): for which categories, what `a += n` means for an operator that declares a return type, and whether unary minus gets the form (`Expressions.md`).
+- [ ] `Bool` overloads: the specification says `show(value Bool)` and `show(value Int)` are distinct; the compiler rejects the pair (`Numerics.md`, "`Bool`").
+- [ ] `match`: the default case, and whether an `enum` match must cover every value. Today there is neither (`ControlFlow.md`, "`match`").
+- [ ] `enum`: explicit values (`north = 1` is a syntax error today) and the underlying integer type (`Types.md`, "`enum`").
+- [ ] Build modes: what `-debug`, `-safe` and `-fast` each promise. Today `-fast` is `-O3`, `-safe` only adds `-fno-strict-aliasing`, and the default build is not optimized (`CInterop.md`, "Build modes").
+- [ ] `Errors.md` and `CallingConventions.md` open with a note that they were written from the removed plans and have not been reviewed.
+
+Documentation intent to supply. These pages state no intent, or only part of one, because no file gives it:
+
+- [ ] `Types/Entity`: when should code that is not a game use an `entity` over an `object`?
+- [ ] `Tooling/Driver`: what the build modes are for (see the decision above).
+- [ ] `Basics/Numbers`: why `Int` is 32-bit and `Integer` 64-bit, and what `Index`, `Byte` and `Unit` are each for. The page explains `Count` only.
+- [ ] `Library/List`: how few is "a few" for `Some`. The page gives no number.
+
+Found while checking the examples:
+
+- [ ] `IO.print(number)` fails in the C compiler ("implicit declaration of function 'EzText_me__free'") when the module drops no other `Text`: `init() { IO.print(3) }` is enough. `ez check` passes. The documentation examples print a formatted text instead.
+- [ ] `using Shapes` does not resolve a child module declared in the same file with `module Shapes { }`; the full path is needed.
+- [ ] `TextView == TextView` passes `ez check`; what it compares is untested and unspecified.
+- [ ] `Ez.Library/Ez-TestBuilder.z` holds `TextBuilder`; the file name looks like a typo.
+- [ ] `Ez.Math`: `Mat4x4.rotate` has two overloads with empty bodies; `Mat4x4.transform(Vec3D)` ignores the position, so it transforms a direction and not a point; `Ray2D` and `Ray3D` are empty; the constants (pi and others) are commented out.
+- [ ] What an `all` loop sees of an entity created or freed while it runs is not specified (`ECS/AllLoops`).
+- [ ] The line under "Smaller gaps" that says a new text cannot be passed in a variadic position looks out of date: `IO.printf("%s\n", a + b)` compiles, and `CInterop.md` says the text is lent.
+- [ ] The website's keyword page coloured each keyword by kind (`{:.key}`). `KeywordIndex.md` is plain Markdown so that it also reads on GitHub, and the colours are gone.

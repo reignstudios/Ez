@@ -2,16 +2,24 @@
 
 This file is the index for the design of Ez. It covers two bodies of text:
 
-- The [specification](#specification) in [`Specification/`](Specification/) holds the formal rules, one file per feature category.
-- The [documentation](#documentation) in [`Documentation/`](Documentation/) is the user-facing guide, and the source material for the website.
+- The [specification](#specification-draft) in [`Specification/`](Specification/) holds the formal rules, one file per feature category.
+- The [documentation](#documentation) in [`Documentation/`](Documentation/) is the user-facing guide, one page per feature, and the source material for the website.
 
-The specification is the authority. When a documentation page and the specification disagree, fix the page.
+**The specification holds every rule, once. A documentation page explains and links.** A rule exists only if the specification states it, so a rule is written or changed there first, and the page that covers it is updated in the same commit. A page never restates a rule in full and never adds one. When a page and the specification disagree, the page is wrong.
+
+| | Specification | Documentation |
+|---|---|---|
+| Holds | Every rule, limit and lowering detail | What a feature is for, when to choose it, one compiling example, limits at a glance |
+| Authority | Final | None |
+| Change order | Edited first | Edited second, in the same commit |
+| Front matter | None: plain Markdown | `title`, `description`, `nav_order` |
+| Reader | Compiler work, and anyone who needs the exact rule | Someone learning or choosing a feature |
 
 ## Specification (Draft)
 
 | File | Covers |
 |---|---|
-| [Modules.md](Specification/Modules.md) | Naming rules, comments, modules and packages, which modules a build loads, build output and the cache, `using`, field access, the `init()` entry point |
+| [Modules.md](Specification/Modules.md) | Naming rules, comments, modules and packages, name lookup, which modules a build loads, build output and the cache, configuration files, `using`, globals, field access, the `init()` entry point |
 | [Types.md](Specification/Types.md) | The type categories (`enum`, `union`, `struct`, `object`, `entity`, `memory`, `error`, `aspect`, `piece`, `tuple`, `trait`), `impl` extensions and their visibility, `@autoInit` conversions, inheritance, recursion, type aliases and generic parameters |
 | [TypeMarks.md](Specification/TypeMarks.md) | `const` and its conversions, `T?`, `T!`, `T*`, `T[]`, pointer kinds and `p[]`, flexible array members, casts (`Type::value`) and `@autoCast` |
 | [Bindings.md](Specification/Bindings.md) | `def`, `var`, `ref`, `out`, assignment (`=` and `x[]`), fresh owners, parameters (`in`) and return bindings, definite assignment, `@unsafe` |
@@ -20,11 +28,11 @@ The specification is the authority. When a documentation page and the specificat
 | [Construction.md](Specification/Construction.md) | Constructors, base calls `me(args)`, named initializers, finalizers (`fini`) |
 | [Functions.md](Specification/Functions.md) | Function declarations, aliases, overloads, receivers (`me`) |
 | [Expressions.md](Specification/Expressions.md) | Literals, operators and precedence, operator overloads, the index operator and setter |
-| [Numerics.md](Specification/Numerics.md) | `@integer` and `@decimal`, literals, aliases, conversions, arithmetic, integer iterators |
+| [Numerics.md](Specification/Numerics.md) | `@integer` and `@decimal`, literals, aliases, conversions, `Bool`, arithmetic, built-in functions, integer iterators |
 | [ControlFlow.md](Specification/ControlFlow.md) | `if`/`else`, `for`, `break`, `return`, conditions, `match`, inline iterators (`iter`, `yield`) |
 | [ECS.md](Specification/ECS.md) | Entity and aspect storage, `all` loops |
 | [Errors.md](Specification/Errors.md) | `fail`, `fault`, `fatal`, the `!?`, `!!` and `??` operators, fallible `init`, `error` types |
-| [CInterop.md](Specification/CInterop.md) | `@extern` layouts, layout queries, C variadics, C compiler drivers |
+| [CInterop.md](Specification/CInterop.md) | `@extern` declarations and layouts, layout queries, C variadics, output, driver commands, build modes, C compiler drivers |
 | [CallingConventions.md](Specification/CallingConventions.md) | How the C backend passes values, results, failure status and errors |
 
 ### Specification conventions
@@ -33,24 +41,36 @@ The specification is the authority. When a documentation page and the specificat
 - "(planned)" marks a rule the compiler does not enforce or implement yet.
 - A blockquote starting with **Review:** marks text that conflicts with another part of the specification or needs a decision. Remove the note when the question is settled.
 - Rules are stated once. When two files need the same rule, one states it and the other links to it.
+- The files carry no Jekyll front matter. The website adds it when it copies them to `/Specification/`, taking each title from the file's first heading and the order from the table above.
+- Section headings are link targets of the documentation. Do not rename one without updating the links to it.
 
 ## Documentation
 
-| Page | Covers | Specification |
+The documentation is nine folders under [`Documentation/`](Documentation/), one page per feature, and four pages at the top.
+
+| Folder or page | Covers | Specification |
 |---|---|---|
-| [index.md](Documentation/index.md) | What Ez is and its current status | |
-| [GettingStarted.md](Documentation/GettingStarted.md) | Building the compiler, Hello World, Driver commands | [CInterop.md](Specification/CInterop.md) |
-| [Basics.md](Documentation/Basics.md) | Naming, variables, functions, conditions, loops, iterators, `match` | [Modules.md](Specification/Modules.md), [Numerics.md](Specification/Numerics.md), [ControlFlow.md](Specification/ControlFlow.md) |
-| [Types.md](Documentation/Types.md) | Type categories, structs, objects, field access, inheritance, generics, the index operator, finalizers | [Types.md](Specification/Types.md), [Construction.md](Specification/Construction.md), [Modules.md](Specification/Modules.md) |
-| [Ownership.md](Documentation/Ownership.md) | `var`, `ref`, `out`, `in`, `take`, `copy`, optional and weak references, free scopes | [Bindings.md](Specification/Bindings.md), [Ownership.md](Specification/Ownership.md), [TypeMarks.md](Specification/TypeMarks.md) |
-| [ECS.md](Documentation/ECS.md) | Aspects, entities, `all` loops | [ECS.md](Specification/ECS.md) |
-| [Errors.md](Documentation/Errors.md) | `fail`, `fault`, `fatal`, `!?`, `!!`, `??` | [Errors.md](Specification/Errors.md) |
-| [Collections.md](Documentation/Collections.md) | The library collections: `List`, `Some`, `Many`, `Array`, `Cache`, `Stack`, `Chain` | |
-| [Text.md](Documentation/Text.md) | Immutable `Text`, `copy` and `in` guidance, joining, the library functions, `TextView`, `TextBuilder`, borrows of text and of list items | [Types.md](Specification/Types.md), [Bindings.md](Specification/Bindings.md) |
+| [index.md](Documentation/index.md) | What Ez is, its status, the map of the folders | |
+| [GettingStarted.md](Documentation/GettingStarted.md) | Building the compiler, Hello World, where the output goes | [Modules.md](Specification/Modules.md) |
+| [KeywordIndex.md](Documentation/KeywordIndex.md) | Every keyword and symbol, linked to its page | |
+| [AttributeIndex.md](Documentation/AttributeIndex.md) | Every `@attribute`, where it is written, linked to its page | |
+| [Basics/](Documentation/Basics/index.md) | Naming, source text, variables, constants, numbers, `Bool`, functions, conditions, loops, iterators, `match`, operators, casts | [Modules.md](Specification/Modules.md), [Bindings.md](Specification/Bindings.md), [Numerics.md](Specification/Numerics.md), [Functions.md](Specification/Functions.md), [ControlFlow.md](Specification/ControlFlow.md), [Expressions.md](Specification/Expressions.md), [TypeMarks.md](Specification/TypeMarks.md) |
+| [Types/](Documentation/Types/index.md) | The eleven categories, members, construction, finalizers, inheritance, generics, aliases, extensions, conversions, operator overloads, indexing | [Types.md](Specification/Types.md), [Construction.md](Specification/Construction.md), [Functions.md](Specification/Functions.md), [Expressions.md](Specification/Expressions.md) |
+| [Ownership/](Documentation/Ownership/index.md) | `var`, `ref`, `in` and `out`, assignment, fresh owners, `take`, `copy`, `free`, free scopes, `T?`, `T!`, `const` | [Bindings.md](Specification/Bindings.md), [Ownership.md](Specification/Ownership.md), [TypeMarks.md](Specification/TypeMarks.md), [Memory.md](Specification/Memory.md) |
+| [Errors/](Documentation/Errors/index.md) | `fail`, `fault`, `fatal`, `??`, fallible `init`, totality | [Errors.md](Specification/Errors.md) |
+| [Modules/](Documentation/Modules/index.md) | Files, packages, `using`, field access, globals, the entry point | [Modules.md](Specification/Modules.md) |
+| [ECS/](Documentation/ECS/index.md) | `all` loops, aspect storage, references between entities | [ECS.md](Specification/ECS.md), [Types.md](Specification/Types.md) |
+| [Library/](Documentation/Library/index.md) | `Text`, formatting, `TextBuilder`, `TextView`, the collections, `IO`, `Math`, `RAM` | [Types.md](Specification/Types.md) for `Text`; the rest is the reference itself |
+| [C-Interop/](Documentation/C-Interop/index.md) | Raw pointers, `@extern`, variadics, text and C, `@unsafe`, layout | [TypeMarks.md](Specification/TypeMarks.md), [CInterop.md](Specification/CInterop.md), [Bindings.md](Specification/Bindings.md) |
+| [Tooling/](Documentation/Tooling/index.md) | The `ez` driver, configuration files, the build cache, C compilers | [CInterop.md](Specification/CInterop.md), [Modules.md](Specification/Modules.md) |
 
 ### Documentation conventions
 
-- The pages are the source material for the website. Each is a Markdown file with Jekyll front matter (`title`, `description`, `nav_order`) and can be copied or included into the site as it is. No `layout` is set, so the site's defaults decide it.
-- The documentation is a seed. It covers the settled parts of the language in a user-facing way and leaves the rest to the specification. Not yet covered: `union`, `memory`, `trait`, `piece` and `tuple` in depth, raw pointers, C interop, modules and packages, and `Text`.
-- Code samples use syntax taken from `Ez.Examples` and `Ez.Tests`. Keep them compilable.
-- Write for someone new to Ez: short sentences, one idea per section, an example for every feature.
+- **Page shape.** Every feature page has the same parts: what the feature is, its intent (why it exists and when to choose it), one example that compiles, "limits at a glance" (about five bullets), and links into the specification sections that hold its rules.
+- **The library pages are the exception.** The collections, `Math`, `IO` and `RAM` are library API and not language rules, so their pages are the reference and nothing in the specification duplicates them. `Text` keeps its specification section.
+- **Front matter.** Each page has Jekyll front matter: `title`, `description` and a numeric `nav_order`. No `layout` is set, so the site's defaults decide it. `nav_order` is one sequence for the whole site: the top-level pages are below 1000, then each folder has a block of 1000 in the order of the table above (Basics 1000, Types 2000, ...), in steps of 10.
+- **Folders.** Each folder has a lowercase `index.md` titled "Overview" that carries the block's first number, introduces the folder and links its pages. Other file names are PascalCase. Folders are one level deep.
+- **Links** between pages are relative `.md` links (`../Types/Struct.md`), and links into the specification are relative too (`../../Specification/Types.md#struct`). The website mounts the two folders as `/Docs/` and `/Specification/` and rewrites `.md` to `.html`.
+- **Examples.** Syntax comes from `Ez.Tests` and the current `Ez.Examples`. Every `ez` block is a program, or statements that compile when placed in `init()`. Build and run it before committing: `ez check` is not enough, since it does not run the C compiler. A line that is meant to be an error is written as a comment.
+- **Intent** is stated only where it is known. `TODO.md` lists the pages that still need it.
+- Write for someone new to Ez: short sentences, one idea per section.
