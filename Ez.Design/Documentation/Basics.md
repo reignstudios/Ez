@@ -48,12 +48,15 @@ The return type follows the parameter list. A function with no return type retur
 
 ## Printing
 
-`IO.print` writes a line of text. `IO.printf` takes a C `printf` format string. Text formatting is one of the areas still being designed.
+`IO.print` writes a line of text, and `IO.write` writes text without ending the line. A value between backticks is written into the text.
 
 ```ez
 IO.print("Count begin.")
-IO.printf("Count %i\n", count)
+IO.print("Count `count`")
+IO.print(count)
 ```
+
+`IO.printf` takes a C `printf` format string, for when its formats are wanted: `IO.printf("%5.2f\n", ratio)`. See [Text](Text.md) for more.
 
 ## Conditions
 

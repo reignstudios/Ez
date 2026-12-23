@@ -14,6 +14,45 @@ IO.print(name)
 if name.count == 3 { IO.print("short") }
 ```
 
+## Writing values into a text
+
+Put a value between backticks inside a literal, and it is written into the text.
+
+```ez
+var name = "Bob"
+var age = 45
+
+IO.print("Hello `name`!")                    # Hello Bob!
+IO.print("`name` is `age + 1` next year")    # Bob is 46 next year
+IO.print("Adult: `age >= 18`")               # Adult: true
+```
+
+Anything that fits on the line can go between the backticks: a name, a field such as `bob.name`, a call, a sum. The one thing that cannot is another text literal. Give that a name first.
+
+This is the `+` chain from "Joining" below, written a shorter way. `"Hello `name`!"` means `"Hello " + name + "!"`, so numbers, characters and `Bool` values convert on their own, and your own types do too once they have a conversion.
+
+It only happens in a literal. A text you read from a file or built yourself is never searched for backticks.
+
+To write a backtick itself, escape it, or switch the whole literal off with a prefix:
+
+```ez
+IO.print("Use \`name\` here")    # Use `name` here
+IO.print(p"Use `name` here\n")   # p: plain. Escapes work, backticks are just characters.
+IO.print(r"C:\new\`name`")       # r: raw. Every character is taken as written.
+```
+
+A literal with values in it is built when the program runs, so it cannot be a `def`, a `match` case or a global's starting value. Use `r"..."` or `p"..."` there.
+
+## Printing
+
+```ez
+IO.print("One line")              # writes the text and ends the line
+IO.write("No line end")           # writes exactly the text
+IO.printf("%5.2f\n", ratio)       # C's printf, for its formats
+```
+
+`IO.print` and `IO.write` take a text, so anything that converts to one can be printed directly: `IO.print(count)`. A `%` in the text is just a character. `IO.printf` reads a C format, and for that reason it does not accept a literal with values between backticks.
+
 ## A text never changes
 
 The characters of a text are never written once it exists. Changing a variable gives it a new value; it does not change the old characters. This is what makes a copy cheap: `copy` does not duplicate the characters, it shares them, and the characters are released when the last holder lets go.

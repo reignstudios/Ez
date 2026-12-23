@@ -6,6 +6,9 @@ Part of the [Ez language specification](../Overview.md).
 
 - Integer and decimal literals: see [Numerics.md](Numerics.md).
 - Text literals are written in double quotes (`"ABC"`); character literals in single quotes (`'A'`). A text literal is a `Text` with static storage, see [Types.md](Types.md#text). Where a `C.Char` pointer is expected it is a plain C string literal.
+- **Escapes**: a backslash escapes the next character. `\"` is a quote in a text literal and `\'` one in a character literal; a backslash before a backtick is one backtick; `\\`, `\n`, `\t` and the other C escapes mean what they mean in C. A literal ends on the line it starts on.
+- **Formatted text**: a text literal with an unescaped backtick is a formatted text, written ``"Hello `name`!"``. Each pair of backticks holds an expression, and the literal is the `+` chain ``"Hello " + (name) + "!"`` ([Types.md](Types.md#text)).
+- **Prefixes**: a lower-case letter directly before the opening quote, with no space. `r"..."` is raw: every character is taken as written, so a backslash is a backslash and a backtick is a backtick. `p"..."` is plain: escapes are read, and a backtick is a backtick. Any other letter before a quote is a name followed by a literal, as is a prefix letter followed by a space.
 - `true` and `false` are the `Bool` values. `nil` is the empty value of an optional (`T?`), weak (`T!`) or raw pointer binding.
 
 ## Operators

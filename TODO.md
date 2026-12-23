@@ -115,7 +115,8 @@ Decisions to make:
 - [ ] Revisit the format of a `Num` converted to `Text`. It is `%g` today (six significant digits, `1e+06`), kept for now. The likely better choice is the shortest form that reads back to the same number (`0.1`, `1000000`, `3.14159265`), which needs a shortest-round-trip routine in the library; fixed decimals are the other option.
 - [ ] Number formats inside the marks of a formatted text literal (digits after the point, width, padding), such as `` `price:.2` ``. Decide together with the `Num` format above. See `PLAN_TEXT_FORMAT.md`.
 - [ ] `IO.print`/`IO.write` without the buffer: when a function takes a compile-time argument list (`func print(def messages ...)`), pass a formatted text literal as its pieces and write each one in a compile-time loop, so nothing is allocated. See `PLAN_TEXT_FORMAT.md`, 3.7.
-- [ ] `@rawText` on a parameter, which refuses a formatted text literal as its argument. Needs attributes on parameters, which do not parse today.
+- [ ] `@noFormat` is on a whole function today, so `IO.printf("%s\n", "Hi `name`")` is refused although only the format matters. Once parameters can carry attributes (they do not parse today), move it to the format parameter.
+- [ ] A text literal between the backticks of another (`"a `pick("x")` b"`) is an error. A stack of parser contexts would allow it.
 
 Known holes:
 

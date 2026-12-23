@@ -1,6 +1,8 @@
 # Plan: formatted text literals, and `IO.print` / `IO.write` / `IO.printf`
 
-Status: **plan, nothing implemented**. Each phase lists what changes, where, and how it is checked. Section 6 holds the points that still need a decision; everything else follows what was agreed in the thread.
+Status: **implemented**, phases 1 to 5. Kept for review; the rules now live in `Ez.Design/Specification` (`Expressions.md`, `Types.md`, `CInterop.md`).
+
+What differs from the text below, as decided in the thread after it was written: both prefixes exist (`r"..."` raw, `p"..."` plain); one backtick is written as a backslash and a backtick; and the guard for `printf` formats is the function attribute `@noFormat`, not a rule about variadic functions. `IO.write` uses `printf("%.*s")`, since `C.IO.stdout` is not declared.
 
 ## 0. Goal
 
