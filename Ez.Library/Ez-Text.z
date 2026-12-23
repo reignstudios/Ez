@@ -2,6 +2,147 @@ struct Char = C.Char
 struct Rune = C.UChar.Char8
 memory Text @extern("char") # TODO: Make actual `Text` memory type..
 
+# The header in front of the characters of every text buffer.
+struct TextHeader
+{
+	var me.capacity UInt32 # The characters the buffer can hold, not counting the NUL. 0 for a literal.
+	var me.refs Int32      # Negative: a literal, never counted or freed. 0: one holder. n: n other holders.
+}
+
+func emptyTextString() const C.Char[] @extern("Ez_text_empty")
+
+# The header of the buffer that `string` points into.
+func textHeader(string const C.Char[]) TextHeader* @unsafe
+{
+	return TextHeader*::(UIntPtr::string - UIntPtr::TextHeader.memSize)
+}
+
+# A buffer for `capacity` characters and the NUL, held by one record.
+func allocTextBuffer(capacity Count) C.Char[] @unsafe
+{
+	var header TextHeader* = RAM.allocFlex(TextHeader.memSize + capacity + 1)
+	header.capacity = UInt32::capacity
+	header.refs = 0
+	return C.Char[]::(UIntPtr::header + UIntPtr::TextHeader.memSize)
+}
+
+# Immutable text. The record holds a pointer to NUL-terminated characters and their count.
+# Records share a character buffer through a count kept in front of the characters, so a copy is one increment.
+piece NewText
+{
+	var me.string const C.Char[]
+	var me.count Count
+	
+	# The empty text. Nothing is allocated.
+	init() @unsafe
+	{
+		me.string = emptyTextString()
+		me.count = 0
+	}
+	
+	# An empty text with room for `capacity` characters, for appending to.
+	init(capacity Count) @unsafe
+	{
+		var buffer = allocTextBuffer(capacity)
+		buffer[0] = 0
+		me.string = buffer
+		me.count = 0
+	}
+	
+	# A copy of the characters of a C string.
+	init(cstring const C.Char*) @unsafe
+	{
+		var count Count = C.String.strlen(cstring)
+		var buffer = allocTextBuffer(count)
+		C.String.memcpy(buffer, cstring, count + 1)
+		me.string = buffer
+		me.count = count
+	}
+	
+	# The characters of `a` followed by those of `b`.
+	init(a NewText, b NewText) @unsafe
+	{
+		var buffer = allocTextBuffer(a.count + b.count)
+		C.String.memcpy(buffer, a.string, a.count)
+		C.String.memcpy(buffer[a.count], b.string, b.count + 1)
+		me.string = buffer
+		me.count = a.count + b.count
+	}
+	
+	# The copy shares the buffer.
+	copy() @unsafe
+	{
+		var header = textHeader(me.string)
+		if header.refs >= 0 { header.refs = Int32::(UInt32::header.refs + 1) }
+	}
+	
+	fini() @unsafe
+	{
+		var header = textHeader(me.string)
+		if header.refs > 0 { header.refs -= 1 }
+		else header.refs == 0 { RAM.freeFlex(header) }
+	}
+	
+	func me.isEmpty() Bool
+	{
+		return me.count == 0
+	}
+	
+	func me.equals(other NewText) Bool
+	{
+		if me.count != other.count { return false }
+		return C.String.memcmp(me.string, other.string, me.count) == 0
+	}
+	
+	# True when no other record shares the buffer and it is not a literal.
+	func me.isSoleHolder() Bool @unsafe
+	{
+		return textHeader(me.string).refs == 0
+	}
+	
+	# `me += other`. The value becomes the old characters followed by `other`.
+	# A sole holder with room appends in place; otherwise a new buffer replaces the old one, which is released at once.
+	func me.append(other NewText) @unsafe
+	{
+		if other.count == 0 { return }
+		var count = me.count + other.count
+		var header = textHeader(me.string)
+		if header.refs == 0
+		{
+			var buffer C.Char[] = C.Char[]::me.string
+			if Count::header.capacity < count
+			{
+				# The buffer may move, and `other` may be this same text: its characters are read after the move.
+				var isSelf = other.string == me.string
+				var capacity = count * 2
+				header = RAM.reallocFlex(header, TextHeader.memSize + capacity + 1)
+				header.capacity = UInt32::capacity
+				buffer = C.Char[]::(UIntPtr::header + UIntPtr::TextHeader.memSize)
+				me.string = buffer
+				if isSelf
+				{
+					C.String.memcpy(buffer[me.count], buffer, other.count)
+					buffer[count] = 0
+					me.count = count
+					return
+				}
+			}
+			C.String.memmove(buffer[me.count], other.string, other.count)
+			buffer[count] = 0
+			me.count = count
+			return
+		}
+		
+		var fresh = allocTextBuffer(count)
+		C.String.memcpy(fresh, me.string, me.count)
+		C.String.memcpy(fresh[me.count], other.string, other.count)
+		fresh[count] = 0
+		if header.refs > 0 { header.refs -= 1 }
+		me.string = fresh
+		me.count = count
+	}
+}
+
 #memory Text
 #{
 #	var me.count Count

@@ -1,0 +1,6 @@
+# The characters of a text cannot be written.
+init()
+{
+	var name = NewText("Bob")
+	name.string[0] = 'R'
+}

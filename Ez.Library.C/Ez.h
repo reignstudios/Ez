@@ -131,6 +131,25 @@ static inline void EzFixedAlloc_free(struct EzFixedAlloc *heap)
 #define Ez_alignof(type) __alignof__(type)
 #endif
 
+/* --- Text --- */
+
+/* In front of the characters of every text buffer. `refs` is negative for a literal, which is never counted or freed. */
+struct Ez_text_header { uint32_t capacity; int32_t refs; };
+struct Ez_text_record { const char* string; size_t count; };
+
+/* A text literal: read-only characters with the header in place, and the record that refers to them. */
+#define EZTEXT(name, literal) \
+	static const struct { struct Ez_text_header header; char string[sizeof(literal)]; } \
+		name##_data = { { 0, -1 }, literal }; \
+	static const struct Ez_text_record name = { name##_data.string, sizeof(literal) - 1 }
+
+/* The characters of the empty text. */
+static inline const char* Ez_text_empty(void)
+{
+	static const struct { struct Ez_text_header header; char string[1]; } data = { { 0, -1 }, "" };
+	return data.string;
+}
+
 /* Outcome of a call that may fail: 0 success, 1 fail, 2 fault. */
 typedef unsigned char EzStatus;
 

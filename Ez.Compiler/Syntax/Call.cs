@@ -276,6 +276,10 @@ public class Call : Bracket
 		var returnType = this.genericReturnTypeName;
 		if (returnType != null && returnType.hasConcreteGenericArgs() && returnType.getTypeDefine() is TypeDefine returnDefine)
 			ownModule?.addUsedTypeDefine(returnDefine)?.findOrAddGenerics(returnType);
+		// A member read through a returned pointer needs the type's layout in this module.
+		else if (returnType != null && returnType.hasPointerMarks() && returnType.genericArgs == null &&
+			returnType.getTypeDefine() is TypeDefine pointee && pointee is not GenericDefine && (pointee.getTypeDefine() ?? pointee) is not GenericDefine)
+			ownModule?.addUsedTypeDefine(pointee.getTypeDefine() ?? pointee);
 
 		if (this.arguments != null && this.funcDefine.parameters != null)
 		{
