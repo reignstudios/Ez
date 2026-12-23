@@ -64,6 +64,14 @@ else { IO.print("small") }
 
 Combine conditions with `and` and `or`, and negate with `!`.
 
+A condition is a `Bool`, which is `true` or `false`. A `Bool` is not a number: `if count { }` is an error, so compare instead, and cast when a number is wanted.
+
+```ez
+var hasItems = count != 0
+if hasItems { IO.print("some") }
+var asNumber = Int::hasItems   # 1
+```
+
 ## Loops
 
 `for` followed by a condition loops while the condition holds:

@@ -1,0 +1,6 @@
+# `and` takes two `Bool` values.
+init()
+{
+	var count = 3
+	var both = count and true
+}

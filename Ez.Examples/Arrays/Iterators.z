@@ -12,7 +12,7 @@ init()
 iter odd(len Count) Count
 {
 	for i = Count.countTo(len) {
-		if i % 2 { yield i }
+		if i % 2 != 0 { yield i }
 	}
 }
 

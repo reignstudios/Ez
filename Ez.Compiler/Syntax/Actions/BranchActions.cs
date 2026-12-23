@@ -45,6 +45,7 @@ public abstract class BranchAction : KeyAction
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		this.condition?.resolveStatements(ownModule, ownScope, null, caller);
+		BoolRules.validateCondition(this.condition, this.keyToken);
 		this.definition.resolveStatements(ownModule, ownScope);
 	}
 }

@@ -1,0 +1,6 @@
+# Arithmetic is not defined for a `Bool`.
+init()
+{
+	var ready = true
+	var count = ready + 1
+}

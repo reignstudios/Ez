@@ -32,6 +32,9 @@ public class UnaryOperator : Operator
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		this.node.resolveStatements(ownModule, ownScope, null, caller);
+		if (this.token.kind == Token.Kind.ExclamationMark) BoolRules.validateCondition(this.node, this.token);
+		else if (this.token.kind == Token.Kind.MinusOperator && BoolRules.isBoolean(this.node.getTypeName()) && this.token.line >= 0)
+			throw new Compiler.Error($"`-` is not defined for a `Bool`: {this.token.toError()}");
 
 		var isMathOp = false;
 		switch (this.token.kind)
@@ -457,6 +460,8 @@ public class BinaryOperator : Operator
 		this.nodeB.resolveStatements(ownModule, ownScope, null, caller);
 		if (this.token.kind == Token.Kind.EqualOperator && this.token.line >= 0)
 			this.nodeB = AutoInit.convert(this.nodeB, this.nodeA.getTypeName(), ownModule, ownScope, this.token);
+		if (this.token.kind == Token.Kind.EqualOperator) BoolRules.validateConversion(this.nodeA.getTypeName(), this.nodeB, this.token);
+		else BoolRules.validateOperands(this.token, this.nodeA, this.nodeB);
 		// An owner of an `@autoCopy` type takes a copy of a value that keeps its own owner. Re-aiming a `ref` copies nothing.
 		if (this.token.kind == Token.Kind.EqualOperator && findRebound(this.nodeA) == null && isOwnerPlace(this.nodeA))
 			this.nodeB = AutoCopy.wrap(this.nodeB, this.nodeA.getTypeName(), ownModule, ownScope, this.token);

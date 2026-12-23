@@ -49,6 +49,8 @@ One shared test for "is valid" is used by `if x`, `!x`, `x == nil`, `x != nil` a
 | Optional (`T?`) | is not `nil` |
 | Weak (`T!`) | pointer is not null and the generation matches |
 
+A plain number is not a condition: `if count` is an error, and `count != 0` is written instead (see `Bool` in [Numerics.md](Numerics.md)).
+
 `!x` is the negation in each case. `T?` and `T!` are read as type marks only directly after a type name, so they do not collide with the prefix `!` operator or with `!?` and `!!`.
 
 ## `match`

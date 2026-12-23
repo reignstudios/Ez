@@ -1,0 +1,71 @@
+# `Bool` is a type of its own: stored like a `C.Char`, but not a number.
+
+struct Flags
+{
+	var me.ready Bool
+	var me.count Int
+}
+
+func isEven(value Int) Bool
+{
+	return value % 2 == 0
+}
+
+func both(a Bool, b Bool) Bool
+{
+	return a and b
+}
+
+# A `Bool` is handed to C as a `C.Char`, the type it is declared to cast to.
+func asChar(value C.Char) Int
+{
+	return Int::value
+}
+
+init()
+{
+	var yes = true
+	var no Bool = false
+	if !yes or no { C.Lib.exit(1) }
+
+	# Comparisons and `and`/`or`/`!` give a `Bool`.
+	var count = 4
+	var even = isEven(count)
+	var big = count > 100
+	if !even or big { C.Lib.exit(2) }
+	if !both(even, !big) { C.Lib.exit(3) }
+
+	# Two `Bool` values compare with `==` and `!=`.
+	if even == big { C.Lib.exit(4) }
+	if (even != big) != true { C.Lib.exit(5) }
+
+	# A number becomes a `Bool` by comparing it, and a `Bool` becomes a number by a cast.
+	var remainder = count % 3
+	var hasRemainder = remainder != 0
+	if !hasRemainder { C.Lib.exit(6) }
+	var total = Int::yes + Int::no + Int::even
+	if total != 2 { C.Lib.exit(7) }
+
+	# The one automatic conversion is to `C.Char`.
+	if asChar(yes) != 1 or asChar(no) != 0 { C.Lib.exit(8) }
+	var letter C.Char = even
+	if Int::letter != 1 { C.Lib.exit(9) }
+
+	# In a field, and the size of a `C.Char`.
+	var flags Flags
+	flags.ready = count == 4
+	if !flags.ready { C.Lib.exit(10) }
+	if C.sizeof(Bool) != C.sizeof(C.Char) { C.Lib.exit(11) }
+
+	# To text it is a word.
+	if "" + flags.ready != "true" { C.Lib.exit(12) }
+
+	var loops = 0
+	var running = true
+	for running
+	{
+		loops += 1
+		running = loops < 3
+	}
+	if loops != 3 { C.Lib.exit(13) }
+}

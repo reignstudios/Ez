@@ -1,0 +1,6 @@
+# A `Bool` is not a number; it needs a cast.
+init()
+{
+	var ready = true
+	var count Int = ready
+}

@@ -1,0 +1,7 @@
+# A number is not assigned to a `Bool`.
+init()
+{
+	var ready = true
+	var count = 3
+	ready = count
+}

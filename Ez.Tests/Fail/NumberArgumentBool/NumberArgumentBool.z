@@ -1,0 +1,11 @@
+# A `Bool` is not passed for a number.
+func twice(count Int) Int
+{
+	return count * 2
+}
+
+init()
+{
+	var ready = true
+	twice(ready)
+}

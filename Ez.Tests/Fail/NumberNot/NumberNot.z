@@ -1,0 +1,6 @@
+# `!` takes a `Bool`.
+init()
+{
+	var count = 3
+	var none = !count
+}

@@ -36,9 +36,9 @@ func setup()
 	# Spawn particle entities.
 	for i = Int.countTo(particleCount)
 	{
-		if i % 2 {
+		if i % 2 != 0 {
 			Particle3D(i, BasicShapes.triMesh)
-		} else i % 3 {
+		} else i % 3 != 0 {
 			Particle3D(i, BasicShapes.quadMesh)
 		} else {
 			Particle3D(i, BasicShapes.cubeMesh)

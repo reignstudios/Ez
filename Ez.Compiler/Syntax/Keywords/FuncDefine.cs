@@ -429,7 +429,7 @@ public class FuncDefine : KeyDefine
 		if (this.ownDefine == null) return false;
 		if (this.ownDefine is not TypeDefine ownTypeDef) return false;
 
-		if (ownTypeDef.isNumeric && typeDef.isNumeric) return true; // NOTE: Special exception - We ALWAYS match Numeric types (regardless of Int or Num).
+		if (ownTypeDef.isNumeric && typeDef.isNumeric && BoolRules.sameKind(ownTypeDef, typeDef)) return true; // NOTE: Special exception - We ALWAYS match Numeric types (regardless of Int or Num).
 		if (!typeDef.isSameOrDerivedFrom(ownTypeDef)) return false;
 
 		return true; // Match!
@@ -444,7 +444,7 @@ public class FuncDefine : KeyDefine
 		var paramTypeDef = param.getTypeName()?.substituteGenerics(receiverType)?.getTypeDefine();
 		if (paramTypeDef == null) throw new Compiler.Error($"Parameter TypeDefine is null: {param.nameToken.toText()}");
 
-		if (paramTypeDef.isNumeric && typeDef.isNumeric) return true; // NOTE: Special exception - We ALWAYS match Numeric types (regardless of Int or Num).
+		if (paramTypeDef.isNumeric && typeDef.isNumeric && BoolRules.sameKind(paramTypeDef, typeDef)) return true; // NOTE: Special exception - We ALWAYS match Numeric types (regardless of Int or Num).
 		if ((paramTypeDef.isNumeric && typeDef is GenericDefine { valueType: null }) ||
 			(typeDef.isNumeric && paramTypeDef is GenericDefine { valueType: null })) return true;
 		
@@ -520,6 +520,15 @@ public class FuncDefine : KeyDefine
 				if (paramTypeDef == Compiler.cType_Void) continue;
 
 				var arg = call.arguments[i];
+
+				// A `Bool` and a number do not match one another.
+				var boolError = BoolRules.findConversionError(paramTypeName, arg);
+				if (boolError != null)
+				{
+					call.pointerKindError = boolError;
+					return false;
+				}
+
 				if (DecimalLiteral.overflowsNum(arg, paramTypeName) || IntegerLiteral.overflowsInteger(arg, paramTypeName)) return false;
 				if (DecimalLiteral.losesDecimalPrecision(arg, paramTypeName)) return false;
 				

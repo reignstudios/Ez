@@ -47,8 +47,6 @@ internal static class AutoInit
 				continue;
 			}
 			if (parameterAlias == sourceAlias) return function;
-			// A `Bool` shares its layout with `Char`, and must not be written out as a character.
-			if (sourceAlias == Compiler.ezType_Bool || parameterAlias == Compiler.ezType_Bool) continue;
 			if (layoutMatch == null) layoutMatch = function;
 		}
 		if (layoutMatch != null)
@@ -67,7 +65,7 @@ internal static class AutoInit
 			var parameterType = function.parameters[0].getTypeName();
 			if (parameterType == null || !isPlain(parameterType)) continue;
 			var parameterAlias = parameterType.getTypeDefine();
-			if (parameterAlias == Compiler.ezType_Bool || actual(parameterAlias) != wider) continue;
+			if (actual(parameterAlias) != wider) continue;
 			if (!ExtensionAccess.allows(function))
 			{
 				hidden = function;
@@ -81,7 +79,8 @@ internal static class AutoInit
 
 	private static TypeDefine? widerInteger(TypeName sourceType, TypeDefine? sourceAlias, TypeDefine sourceDefine)
 	{
-		if (sourceAlias == Compiler.ezType_Bool) return null;
+		// A `Bool` is not a number, so it does not widen to one.
+		if (sourceDefine.isBoolean) return null;
 		var integer = sourceDefine.getAttribute<IntegerAttribute>();
 		if (integer == null) return null;
 		var size = MemoryLayout.resolve(sourceType).size;

@@ -1,0 +1,6 @@
+# A number is not a loop condition.
+init()
+{
+	var count = 3
+	for count { count -= 1 }
+}

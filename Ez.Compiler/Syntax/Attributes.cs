@@ -61,3 +61,6 @@ public sealed class IntegerAttribute(bool signed) : Attribute
 }
 
 public sealed class DecimalAttribute : Attribute { }
+
+// A truth value: stored like a small integer, but not a number. See `BoolRules`.
+public sealed class BooleanAttribute : Attribute { }

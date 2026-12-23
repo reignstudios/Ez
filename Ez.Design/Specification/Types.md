@@ -197,7 +197,7 @@ The sections below are normative; the table is a summary.
 - It is called implicitly where a value of its parameter's type is given and its own type is expected: the value of a `var`, global or field declaration with a written type, the right side of `=`, an argument, the value of a `return` from a function with an `out` result, and an operand of a `Text` `+` chain other than its left end.
 - At most one conversion is applied to a value: conversions do not chain. A constructor that is not marked is never called implicitly.
 - The result is a new value. Where the target is a `Text` it follows the rules of a new text held by the compiler, so `greet(point)` lends the converted text for the call.
-- A parameter of exactly the value's type is preferred, then a type alias of the same layout (never between `Bool` and `Char`), then, for an integer of another width, the 32 or 64 bit conversion of its sign.
+- A parameter of exactly the value's type is preferred, then a type alias of the same layout, then, for an integer of another width, the 32 or 64 bit conversion of its sign.
 - A conversion written in another module with `impl` is the one constructor a module may add to a type that is not its own. It follows the visibility rule of "Type extensions": it is used only where its module is in view, and the error for a value that was not converted names the module when one exists.
 - A plain value of an unrelated type given to a `piece` or `tuple` with no conversion in view is an error.
 

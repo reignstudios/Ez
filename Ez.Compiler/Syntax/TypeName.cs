@@ -168,7 +168,7 @@ public class TypeName : Name
 				{
 					var target = expected.getTypeDefine();
 					var source = argument.typeName?.getTypeDefine();
-					if (target == null || source == null || target is GenericDefine || target == source || (target.isNumeric && source.isNumeric)) continue;
+					if (target == null || source == null || target is GenericDefine || target == source || (target.isNumeric && source.isNumeric && BoolRules.sameKind(target, source))) continue;
 				}
 				throw new Compiler.Error($"Invalid generic argument {i + 1} for `{actualTypeDef.nameToken.toText()}`: {this.token.toError()}");
 			}

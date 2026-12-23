@@ -1,0 +1,7 @@
+# A `Bool` has no order.
+init()
+{
+	var a = true
+	var b = false
+	if a < b { C.Lib.exit(1) }
+}

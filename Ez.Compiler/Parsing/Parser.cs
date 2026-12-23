@@ -1610,6 +1610,11 @@ public struct Parser
 					return new PublicAttribute();
 				}
 				else if (this.token.isText(Lexer.integerAttribute)) return parseIntegerAttribute();
+				else if (this.token.isText("boolean"))
+				{
+					this.readNextToken();
+					return new BooleanAttribute();
+				}
 				else if (this.token.isText(Lexer.decimalAttribute))
 				{
 					this.readNextToken();

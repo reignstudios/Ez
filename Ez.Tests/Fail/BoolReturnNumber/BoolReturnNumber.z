@@ -1,0 +1,10 @@
+# A number is not returned as a `Bool`.
+func ready(count Int) Bool
+{
+	return count
+}
+
+init()
+{
+	ready(3)
+}

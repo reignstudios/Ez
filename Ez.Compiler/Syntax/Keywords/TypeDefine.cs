@@ -60,6 +60,7 @@ public class TypeDefine : KeyDefine
 	internal TypeName? aliasTargetTypeName;
 
 	public bool isNumeric;
+	public bool isBoolean; // `@boolean`: numeric storage, but not a number.
 
 	internal FuncDefine? copyFuncDefine;
 	internal FuncDefine? freeFuncDefine;
@@ -276,6 +277,14 @@ public class TypeDefine : KeyDefine
 		//// Assign base type token.
 		//this.baseNode = baseNode;
 
+		// A boolean is stored as a signed integer of its extern size.
+		this.isBoolean = this.hasAttribute<BooleanAttribute>();
+		if (this.isBoolean && !this.hasAttribute<IntegerAttribute>())
+		{
+			var withInteger = new List<Attribute>(this.attributes!);
+			withInteger.Add(new IntegerAttribute(true));
+			this.attributes = withInteger.ToArray();
+		}
 		var integer = this.getAttribute<IntegerAttribute>();
 		if (integer != null) integer.typeDefine = this;
 		this.isNumeric = integer != null || this.hasAttribute<DecimalAttribute>();
@@ -289,7 +298,7 @@ public class TypeDefine : KeyDefine
 
 	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
-		if (this.isNumeric) this.injectNumericFunctions();
+		if (this.isNumeric && !this.isBoolean) this.injectNumericFunctions();
 		if (this.hasFreeFunc()) this.injectFreeFuncDefs();
 		if (this.isEntity()) this.injectEntityVars();
 
@@ -1872,7 +1881,7 @@ public class TypeDefine : KeyDefine
 				if (targetDefine == null || sourceDefine == null || targetDefine is GenericDefine || sourceDefine is GenericDefine) continue;
 				if (sourceDefine == Compiler.cType_Void && source.hasPointerMarks() && target.hasPointerMarks()) continue;
 				if (UsedGenerics.assignmentMatches(target, source)) continue;
-				if (targetDefine.isNumeric && sourceDefine.isNumeric && !target.hasDecorations() && !source.hasDecorations()) continue;
+				if (targetDefine.isNumeric && sourceDefine.isNumeric && BoolRules.sameKind(targetDefine, sourceDefine) && !target.hasDecorations() && !source.hasDecorations()) continue;
 				throw new Compiler.Error($"Cannot assign `{source.token.toText()}` to `{target.token.toText()}` in generic specialization: {assignment.token.toError()}");
 			}
 		}

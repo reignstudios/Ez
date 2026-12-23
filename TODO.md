@@ -133,7 +133,6 @@ Smaller gaps:
 - [ ] The `me` rule for an `@unsafe` `init` (section 10 of the removed assignments plan) is not built. Nothing uses it.
 - [ ] Only constructors are ranked by how closely numeric arguments fit. Ordinary overloaded functions still take the first match.
 - [ ] A value of an unrelated type given to a `struct` or `object` still reaches the C compiler. `piece` and `tuple` targets are checked at resolution.
-- [ ] `Bool` is a type of its own (`@integer`, the size of `C.Char`, `@autoCast(C.Char)`), but as an integer type it still converts both ways with every number and allows arithmetic. Decide whether it should be stricter: conversion to C only, and no arithmetic.
 - [ ] `@autoCopy` trusts that the type's `copy` is constant-time. Nothing checks it.
 - [ ] `Text.toNum()` can be off by one unit in the last place for long decimals. `toUpper`/`toLower` are ASCII only.
 - [ ] The append shortcut of `Text` grows by doubling and has not been benchmarked.

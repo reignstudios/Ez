@@ -22,6 +22,17 @@ An integer literal implicitly converted to an integer type must fit the destinat
 Other integer expressions may implicitly convert to an integer type only if the destination can represent every value of the source type. Use a cast (`Type::value`) for a potentially lossy conversion.
 Typed decimal expressions may widen implicitly, but narrowing or converting them to an integer requires an explicit cast. Integer values may convert implicitly to decimal types even when the result rounds. An integer expression is evaluated using its integer operand types before its result is converted.
 
+## `Bool`
+
+`@boolean` marks a truth-value type. It also requires `@extern(name, size, alignment)` and is stored as an integer of that size, but it is not a number. The library declares one, `Bool`, with the size of a `C.Char`.
+
+- **No conversion with numbers.** A number is not given to a `Bool` and a `Bool` is not given to a number, in a declaration, an assignment, an argument or a return. This holds for literals too: `var ready Bool = 1` is an error. A number becomes a `Bool` by a comparison (`count != 0`), and a `Bool` becomes a number by a cast (`Int::ready`).
+- **One automatic conversion.** `Bool` is marked `@autoCast(C.Char)`, so it is handed to a `C.Char` as it is. Nothing converts to a `Bool` on its own, a `C.Char` included.
+- **No arithmetic or order.** `+`, `-`, `*`, `/`, `%`, their compound forms, a leading `-` and `<`, `<=`, `>`, `>=` are errors on a `Bool`. `==` and `!=` compare two `Bool` values, and are errors between a `Bool` and a number.
+- **A number is not a condition.** `if`, `else`, the condition form of `for`, `!`, `and` and `or` take a `Bool` (or an optional or weak value, see [ControlFlow.md](ControlFlow.md)). A plain number there is an error that suggests `value != 0`. This includes the result of a C function that returns an integer.
+- **In overloads** a `Bool` matches only a `Bool` parameter, so `show(value Bool)` and `show(value Int)` are distinct.
+- A boolean type gets none of the built-in numeric functions or integer iterators.
+
 ## Arithmetic
 
 Built-in binary arithmetic and bitwise expressions infer their result type from both numeric operands. Integer operands narrower than 32 bits promote to `Int32`; the wider integer type then determines the result, with unsigned winning at equal widths. For arithmetic with decimal operands, the widest decimal operand determines the result type. Overloaded operators use their declared return type.

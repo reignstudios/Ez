@@ -31,20 +31,20 @@ func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 	var keys const SDL.KeyState[] = SDL.getKeyboardState(nil)
 	
 	var turn = Vec3D(0, 0, 0)
-	if keys[SDL.scancode_w] { turn.x = turn.x + 1 }
-	if keys[SDL.scancode_s] { turn.x = turn.x - 1 }
-	if keys[SDL.scancode_a] { turn.y = turn.y + 1 }
-	if keys[SDL.scancode_d] { turn.y = turn.y - 1 }
-	if keys[SDL.scancode_q] { turn.z = turn.z - 1 }
-	if keys[SDL.scancode_e] { turn.z = turn.z + 1 }
+	if keys[SDL.scancode_w] != 0 { turn.x = turn.x + 1 }
+	if keys[SDL.scancode_s] != 0 { turn.x = turn.x - 1 }
+	if keys[SDL.scancode_a] != 0 { turn.y = turn.y + 1 }
+	if keys[SDL.scancode_d] != 0 { turn.y = turn.y - 1 }
+	if keys[SDL.scancode_q] != 0 { turn.z = turn.z - 1 }
+	if keys[SDL.scancode_e] != 0 { turn.z = turn.z + 1 }
 	
 	flight.throttle = 0
-	if keys[SDL.scancode_space] {
+	if keys[SDL.scancode_space] != 0 {
 		flight.throttle = 1
 	}
 	
-	flight.boosting = keys[SDL.scancode_lshift] or keys[SDL.scancode_rshift]
-	flight.firing = keys[SDL.scancode_lctrl] or keys[SDL.scancode_rctrl]
+	flight.boosting = keys[SDL.scancode_lshift] != 0 or keys[SDL.scancode_rshift] != 0
+	flight.firing = keys[SDL.scancode_lctrl] != 0 or keys[SDL.scancode_rctrl] != 0
 	
 	if gamepad != nil {
 		if turn.dot() > 1 {

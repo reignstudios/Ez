@@ -1,0 +1,5 @@
+# A number is not a `Bool`.
+init()
+{
+	var ready Bool = 1
+}

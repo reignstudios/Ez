@@ -47,6 +47,7 @@ public class ForAction : KeyAction
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		this.condition?.resolveStatements(ownModule, ownScope, null, caller);
+		if (this.iteratorCall == null && this.binding == null && this.condition is not BinaryOperator { token.kind: Token.Kind.EqualOperator }) BoolRules.validateCondition(this.condition, this.keyToken);
 		if (this.iteratorCall != null)
 		{
 			var byRef = this.iteratorCall.funcDefine?.returnDefine?.isRef() == true;

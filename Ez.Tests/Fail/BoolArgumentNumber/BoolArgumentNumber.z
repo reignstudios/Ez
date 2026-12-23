@@ -1,0 +1,11 @@
+# A number is not passed for a `Bool`.
+func show(ready Bool) Int
+{
+	return 1
+}
+
+init()
+{
+	var count = 3
+	var shown = show(count)
+}

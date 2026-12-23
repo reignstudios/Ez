@@ -1,0 +1,6 @@
+# A number is not a condition.
+init()
+{
+	var count = 3
+	if count { C.Lib.exit(1) }
+}

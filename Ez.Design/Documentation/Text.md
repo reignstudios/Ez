@@ -67,7 +67,7 @@ This is special to `Text`. Types whose copy does real work still ask for `copy`,
 var line = "Name: " + name + " (" + count + ")"
 ```
 
-Numbers and characters convert on their own inside a chain, as long as the chain starts with a text. Your own types can do the same with a conversion (see [Types](Types.md), "Conversions").
+Numbers, characters and `Bool` values (as `true` or `false`) convert on their own inside a chain, as long as the chain starts with a text. Your own types can do the same with a conversion (see [Types](Types.md), "Conversions").
 
 `+=` appends. A text that holds its characters alone grows in place, so appending in a loop is cheap.
 
