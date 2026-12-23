@@ -342,6 +342,7 @@ public class Call : Bracket
 					if (this.returnsBorrow())
 						throw new Compiler.Error($"Cannot pass a new `Text` to `{this.funcDefine.nameToken.toText()}`, which returns a borrow that could refer to it; assign the text to a `var` first: {this.openToken.toError()}");
 					markOwnerConsumed(this.arguments[i]);
+					BinaryOperator.useTextFinalizer(ownModule);
 				}
 			}
 
@@ -368,8 +369,9 @@ public class Call : Bracket
 					if (this.returnsBorrow())
 						throw new Compiler.Error($"Cannot pass a new `Text` to `{this.funcDefine.nameToken.toText()}`, which returns a borrow that could refer to it; assign the text to a `var` first: {this.openToken.toError()}");
 					markOwnerConsumed(arg);
+					BinaryOperator.useTextFinalizer(ownModule);
 				}
-				
+
 				if (param.movesOwner(paramTypeName))
 				{
 					markOwnerConsumed(arg);

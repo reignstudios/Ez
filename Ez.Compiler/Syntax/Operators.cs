@@ -352,6 +352,13 @@ public class BinaryOperator : Operator
 		throw new Compiler.Error($"The library `Text` has no `{name}`, which `+` on text needs.");
 	}
 
+	// A text lent to a call lives in a temporary that is dropped after it, so the module needs the finalizer of `Text`.
+	internal static void useTextFinalizer(Module? ownModule)
+	{
+		var textDefine = Compiler.ezType_Text!.getTypeDefine()!;
+		if (textDefine.freeFuncDefine != null) useTextFunction(ownModule, textDefine.freeFuncDefine);
+	}
+
 	private static void useTextFunction(Module? ownModule, FuncDefine function)
 	{
 		if (ownModule == null) return;
@@ -381,8 +388,7 @@ public class BinaryOperator : Operator
 
 		var append = findTextFunction("append", 1, false);
 		useTextFunction(ownModule, append);
-		var textDefine = Compiler.ezType_Text!.getTypeDefine()!;
-		if (textDefine.freeFuncDefine != null) useTextFunction(ownModule, textDefine.freeFuncDefine);
+		useTextFinalizer(ownModule);
 
 		if (isAppend)
 		{

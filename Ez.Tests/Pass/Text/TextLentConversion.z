@@ -1,0 +1,12 @@
+# A value converted to a `Text` for a call is held by a temporary and dropped when the call returns.
+# Nothing else in this module drops a `Text`: no `+`, no text variable. The module must still build.
+
+func lengthOf(text Text) Count { return text.count }
+
+init()
+{
+	IO.print(3)
+	if lengthOf(1234) != 4 { C.Lib.exit(1) }
+	if lengthOf(true) != 4 { C.Lib.exit(2) }
+	if lengthOf(Text(2.5)) != 3 { C.Lib.exit(3) }
+}
