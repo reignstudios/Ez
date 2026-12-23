@@ -1,6 +1,6 @@
 ---
 title: Overview
-description: The entity component system built into Ez: aspects, entities and all loops.
+description: The entity component system built into Ez, with aspects, entities and all loops.
 nav_order: 6000
 ---
 
