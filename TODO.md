@@ -106,6 +106,41 @@ Open items that were left in `PLAN_FINAL.md` and `PLAN_FINAL_2_CALLING.md`. The 
 - [ ] Shader backend (GLSL/HLSL) on the IR, with a target profile that rejects pointers, recursion, labelled breaks and fallible functions.
 - [ ] Document that an `all` loop inside an entity `init` can observe the half-built entity (unsupported).
 
+## Carried over from the access and text plans
+
+The plans (`PLAN_ACCESS.md`, `PLAN_ASSIGNMENTS.md`, `PLAN_TEXT*.md`) and their notes are removed. The design now lives in `Ez.Design/Specification/` (`Types.md` "`Text`", "Type extensions" and "Conversions", `Bindings.md`, `Ownership.md`, `TypeMarks.md`, `Modules.md`). These items were left open.
+
+Decisions to make:
+
+- [ ] Should the fields of an `aspect` be `@public` by default, like `struct` and `union`? Every Rain aspect field that was hit needed the attribute (`Place3D`, `Scale1D`, `Scale3D`, `Motion3D`, `MeshInstance3D.resource`).
+- [ ] The format of a `Num` converted to `Text`. It is `%g` today (six significant digits, `1e+06`). Alternatives: fixed decimals, or the shortest form that reads back to the same number.
+- [ ] `Bool` to `Text`. `Bool` and `Char` are the same C type, so `init(value Bool)` and `init(value Char)` collide in the generated C. Needs a real `Bool` type, or parameter names taken from the Ez alias in the mangled name. A `Bool` is refused today rather than written as a character.
+- [ ] `p += 1` on a `T*` is still pointer arithmetic. A `ref` asks for `r[] += 1`; decide whether an instance pointer should too.
+- [ ] A lent new text is dropped when its call returns, not at the end of the statement as the plan said. Safe, since a call that returns a borrow is refused. Change only if the literal reading is wanted.
+
+Known holes:
+
+- [ ] A function can return a borrow of an inline field, and its caller can write through the result, which goes around the field access rules. Needs `const` returns, or a per-function "returns a borrow of parameter N" fact.
+- [ ] `const`: a `const` struct that holds a plain pointer hands that pointer out when copied; a function called on a `const` value can return a borrow that is not `const`; variadic arguments are not checked. See `TypeMarks.md`.
+- [ ] A `ref` of a heap type can be re-aimed at a local of an inner scope. The check exists for inline types only.
+- [ ] The literal-write check is not followed through a second `ref` (`ref a = "A"`, `ref b = a`, then a write through `b`).
+- [ ] The element-borrow check (`ref t = list[i]` then `list.add(x)`) does not see growth inside a function that is passed the collection, nor a `ref` from `first()`, `last()`, a loop variable or a field. Branches are walked in order, not merged. A `TextView` is not checked at all.
+- [ ] A function that stores a raw pointer to the characters of a lent text into something that outlives the call is not caught.
+
+Smaller gaps:
+
+- [ ] A new text is not a receiver (`(a + b).count`, `Text("42").toInt()`, `line.slice(0, 2).isEmpty()`) and cannot be passed in a variadic position (`IO.write("%s", a + b)`). Both ask for a `var` first.
+- [ ] The compiler-held temporary is hard-wired to `Text` (`BinaryOperator.isFreshText`). Generalize with a type attribute (the plan's `@autovar`) when a second type needs it.
+- [ ] `x[]` on a call result (`list.at(i)[] = v`) is not supported; bind the result to a `ref` first.
+- [ ] `r[] = value` on a `ref` to a `piece`, in a generic body where the type is a parameter, does not drop the old value.
+- [ ] The moved-`ref` check is per function and not flow-sensitive: a `ref` re-aimed at something valid after the move is still rejected.
+- [ ] The `me` rule for an `@unsafe` `init` (section 10 of the removed assignments plan) is not built. Nothing uses it.
+- [ ] Only constructors are ranked by how closely numeric arguments fit. Ordinary overloaded functions still take the first match.
+- [ ] A value of an unrelated type given to a `struct` or `object` still reaches the C compiler. `piece` and `tuple` targets are checked at resolution.
+- [ ] `@autoCopy` trusts that the type's `copy` is constant-time. Nothing checks it.
+- [ ] `Text.toNum()` can be off by one unit in the last place for long decimals. `toUpper`/`toLower` are ASCII only.
+- [ ] The append shortcut of `Text` grows by doubling and has not been benchmarked.
+
 ## Library collections
 - [ ] A generic type nested in a generic type (`piece Stack<Item> { object Link<Item> { ... } }`) is emitted once per specialization of the outer type, so two outer specializations redefine the same C functions. `StackLink` and `ChainLink` are declared at module level until this is fixed.
 - [x] `list[i] = Obj()` goes through the index setter (`func me []=(index Count, in item Item)`), which destroys the old item.
@@ -115,11 +150,11 @@ Open items that were left in `PLAN_FINAL.md` and `PLAN_FINAL_2_CALLING.md`. The 
 - [ ] No `remove(item)` or `contains(item)` yet: generic code has no way to compare two `Item` values.
 - [ ] A module that calls an iterator of another module declares every function the iterator's module uses on a type this module also uses (see `Compiler.cs`, "iteratorHelpers"). Members of other types are left out, which removed the C warnings about undeclared structs; it should declare only what the expanded body reaches. See [PLAN_MODULES.md](PLAN_MODULES.md), section 9.
 - [ ] A generic field (`var me.item Item`) is not finalized at program exit through a global.
-- [ ] `copy` of a type that owns raw memory (a pointer field released by a `fini`, such as every library collection) is rejected (`Fail/CopyRawOwner`, `Fail/CopyRawOwnerField`). It needs a user-written copy: decide the syntax (see `PLAN_TEXT_PIECE.md`). A generic `copy item` of such a type argument is not checked yet.
+- [ ] `copy` of a type that owns raw memory (a pointer field released by a `fini`, such as every library collection) is rejected (`Fail/CopyRawOwner`, `Fail/CopyRawOwnerField`). A `piece` or `tuple` can now declare `copy() { ... }` (`Ownership.md`); the library collections do not have one yet. A generic `copy item` of such a type argument is not checked yet.
 - [ ] `dyn` binding (sketch): `func foo() dyn T` lets each use pick the binding, so `var x = foo()` and `ref y = foo()` compile two versions. Candidates: `[]` (returns `ref Item` so `list[i].x = 1` and `list[i] += 1` work, although a by-value read is cheaper for a small value type) and `each()` (yields `ref Item` for the same reason). One corner already works this way without a keyword: `in`/`out` on a generic `Item` pass by value when the type argument is not an owner (`DataDefine.movesOwner`, `getEffectiveKeyKind`).
 - [x] Consuming `take`: `take local.field` on a non-optional owning field of a `var` local destroys the rest of the instance at once, also inside a `free { }` scope (`Pass/Ownership/ConsumingTake.z`). `StackLink` and `ChainLink` use it in `pop` and the `remove` functions.
 - [ ] Consuming `take`, design notes: a `ref` borrow of the instance taken earlier in a `free { }` scope outlives it (memory-safe, the storage is pooled, but it no longer names the instance it borrowed). Two ways to close that: a `@temp` attribute on the `var` local that states its lifetime intent, or allowing the form only on a `var` binding of a `@hidden` type (planned for member definitions), so no outside `ref` can exist. Also open: it is limited to `object` types without a `fini`, and it is untested when the consumed type belongs to another module (the take refers to the type's pool root global directly; it is declared `extern`, so it should link).
 
 ## Lazy module loading
-- [ ] Build only what the entry point reaches: UpperCase module names enforced, the reachable set found before the passes run, per-entry cache folders, `impl` visibility, `tree.ini` and the `-reparse` flag. The design, phases and open questions are in [PLAN_MODULES.md](PLAN_MODULES.md).
+- [ ] Build only what the entry point reaches: UpperCase module names enforced, the reachable set found before the passes run, per-entry cache folders, `tree.ini` and the `-reparse` flag. The design, phases and open questions are in [PLAN_MODULES.md](PLAN_MODULES.md).
 - [ ] Revisit: a top-level module name found in two packages is an error for now. Supporting it needs package names, or "root modules" in place of package folders, with project-level re-aliasing.

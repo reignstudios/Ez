@@ -251,6 +251,8 @@ This phase must land together with phase 2 or before it. After phase 2, sibling 
 
 ## 7. Phase 4: `impl` visibility
 
+**Done** with the text work (`ExtensionAccess` in `Ez.Compiler/Syntax/ImplBlock.cs`, `Pass/Modules/ImplVisibility.z`, `Fail/ImplNotVisible`, `Fail/ImplNamedOnly`, `Fail/ImplPathNotCarried`). The steps are kept for reference.
+
 1. Implement 3.5.
 2. Tests: extension seen with `using`; not seen without it from an unrelated module (fail test); not seen from a sibling that only names the module (fail test); seen through a named path (`Foo.Bar.thing.extension()`), including an extension written in `Foo`; not seen on a local that was bound from such a path (fail test); `using Foo.Bar` exposes an extension written in `Foo`; seen from inside the extending module and its children; same-module `impl` seen everywhere. Update `Pass/Modules/ImplExtensions.z` and `ImplSource.z` if they rely on the old rule.
 3. Spec: `Types.md` "Type extensions", and the documentation page that mirrors it.

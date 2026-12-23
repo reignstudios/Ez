@@ -1,0 +1,78 @@
+# An object that a field or a list owns has one owner. Another owner gets it by `copy` or by a move; a `ref` borrows it.
+
+var finished Int
+
+object Leaf
+{
+	var me.id Int @public
+	init(id Int) { me.id = id }
+	fini() { finished += 1 }
+}
+
+object Thing
+{
+	var me.leaf Leaf @public
+	var me.maybe Leaf? @public
+	init()
+	{
+		me.leaf = Leaf(1)
+		me.maybe = Leaf(2)
+	}
+}
+
+tuple Pair
+{
+	var me.a Leaf @public
+	out me.b Leaf? @public
+	init()
+	{
+		me.a = Leaf(3)
+		me.b = Leaf(4)
+	}
+}
+
+func borrowAndCopy()
+{
+	var thing = Thing()
+	ref borrowed = thing.leaf
+	var copied = copy thing.leaf
+	if borrowed.id != 1 or copied.id != 1 { C.Lib.exit(1) }
+
+	var list = List<Leaf>()
+	list.add(Leaf(5))
+	ref item = list[0]
+	var itemCopy = copy list[0]
+	if item.id != 5 or itemCopy.id != 5 { C.Lib.exit(2) }
+}
+
+func moveOptional()
+{
+	# An optional owning field is moved out by the implied `take`, and reads `nil` afterwards.
+	var thing = Thing()
+	out moved = thing.maybe
+	if thing.maybe != nil or moved == nil { C.Lib.exit(3) }
+
+	var other = Thing()
+	other.maybe = moved
+	if other.maybe == nil or thing.leaf.id != 1 { C.Lib.exit(4) }
+}
+
+func moveTupleField()
+{
+	# So is the `out` field of a tuple.
+	var pair = Pair()
+	var moved = pair.b
+	if moved == nil or pair.a.id != 3 { C.Lib.exit(5) }
+}
+
+init()
+{
+	borrowAndCopy()
+	if finished != 5 { C.Lib.exit(10) } # Three leaves owned, and two copies.
+	finished = 0
+	moveOptional()
+	if finished != 4 { C.Lib.exit(11) } # Two leaves each, each dropped once.
+	finished = 0
+	moveTupleField()
+	if finished != 2 { C.Lib.exit(12) }
+}

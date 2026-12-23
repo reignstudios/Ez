@@ -23,7 +23,7 @@ The bindings these operations act on are defined in [Bindings.md](Bindings.md). 
 		- The values that keep their owner: a `var` local, a global, a borrowed parameter, a `ref`, a loop variable, a field, an item reached through an index operator that returns a borrow, `r[]`, and a literal given to an `in` parameter.
 		- Nothing changes for a value that hands its owner over: a new value (a constructor or `out` result), an explicit `copy` or `take`, and an `out` local or `in` parameter, which still move. Binding or re-aiming a `ref` copies nothing.
 		- It is meant for a type whose `copy` is constant-time. `Text` is marked: its copy is one increment, and a copy of a literal does nothing.
-		- A `piece` or `tuple` that is not marked keeps the explicit rule. In the same places, any value that keeps its owner (`var b = a`, `var c = thing.field`, `var e = list[0]`, `x = someRef`) is an error that asks for `copy`, or for a `ref` to borrow it. Without the error there would be two records of one value, and what it owns would be dropped twice.
+		- Every other owning type (`object`, `memory`, `error`, and a `piece` or `tuple` that is not marked) keeps the explicit rule. In the same places, any value that keeps its owner (`var b = a`, `var c = thing.field`, `var e = list[0]`, `x = someRef`) is an error that asks for `copy`, or for a `ref` to borrow it. Without the error there would be two owners of one value, and it, or what it owns, would be dropped twice. The exceptions are the fields that the implied `take` moves out: an optional owning field (`var me.field T?`) and an optional `out` field of a tuple, which read `nil` afterwards.
 
 - **`take <target>`**:
 	- Transfers ownership out of `<target>` into another binding, call, or return.

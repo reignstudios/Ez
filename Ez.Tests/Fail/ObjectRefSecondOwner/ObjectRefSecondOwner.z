@@ -1,0 +1,25 @@
+# An object behind a `ref` keeps its owner: assigning it to a field would make a second owner.
+object Leaf
+{
+	var me.id Int @public
+	init(id Int) { me.id = id }
+}
+
+object Thing
+{
+	var me.leaf Leaf @public
+	var me.maybe Leaf? @public
+	init()
+	{
+		me.leaf = Leaf(1)
+		me.maybe = Leaf(2)
+	}
+}
+
+init()
+{
+	var thing = Thing()
+	var other = Thing()
+	ref borrowed = thing.leaf
+	other.leaf = borrowed
+}

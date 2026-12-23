@@ -1,0 +1,23 @@
+# An object in a field keeps its owner: a `var` cannot become a second owner of it.
+object Leaf
+{
+	var me.id Int @public
+	init(id Int) { me.id = id }
+}
+
+object Thing
+{
+	var me.leaf Leaf @public
+	var me.maybe Leaf? @public
+	init()
+	{
+		me.leaf = Leaf(1)
+		me.maybe = Leaf(2)
+	}
+}
+
+init()
+{
+	var thing = Thing()
+	var second = thing.leaf
+}

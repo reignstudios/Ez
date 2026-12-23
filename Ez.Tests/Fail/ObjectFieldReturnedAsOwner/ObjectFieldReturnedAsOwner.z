@@ -1,0 +1,25 @@
+# A function with an `out` result cannot return an object that a field still owns.
+object Leaf
+{
+	var me.id Int @public
+	init(id Int) { me.id = id }
+}
+
+object Thing
+{
+	var me.leaf Leaf @public
+	var me.maybe Leaf? @public
+	init()
+	{
+		me.leaf = Leaf(1)
+		me.maybe = Leaf(2)
+	}
+}
+
+func give(thing Thing) out Leaf { return thing.leaf }
+
+init()
+{
+	var thing = Thing()
+	var second = give(thing)
+}
