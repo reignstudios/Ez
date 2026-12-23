@@ -162,6 +162,8 @@ func print(message const C.Char*)
 - `write` needs `stdout`. Either `C.IO.stdout` is switched on in `Ez.Library/C/IO.z`, or `write` uses `printf("%.*s", count, string)`. Phase 2 tries the first and falls back to the second.
 - Because the parameter is a `Text`, `IO.print(42)`, `IO.print(ready)` and `IO.print("Hi `name`")` all work through the existing conversions and lending.
 
+**Later: printing without the buffer.** `IO.print("Total: `count`")` builds one text and drops it after the call. Once a function can take a compile-time list of arguments (`func print(def messages ...)`), the compiler can hand a formatted literal to such a function as its pieces, `print("Total: ", count)`, and `print` loops over them at compile time, writing each one directly. Nothing is allocated and the call site reads the same. Two things in this plan keep that door open: the parser keeps the pieces as a flat operand list with the "came from a formatted literal" flag, and `print`/`write` promise only what is written, not that a `Text` is built. It is noted in `TODO.md`.
+
 **Guarding `printf` formats.** A formatted literal as a format argument would put run-time text into a format, where a `%` in a name breaks it. The plan refuses a formatted literal as the last fixed argument before `...` of a variadic function. That covers the whole `printf` family with no annotation and no edits. `@rawText` on a parameter stays in `TODO.md` until parameters can carry attributes. See question 3 for the other option, converting every format to a prefixed literal.
 
 ## 4. Phases
