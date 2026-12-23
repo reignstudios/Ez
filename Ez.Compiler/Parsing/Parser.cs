@@ -1579,6 +1579,11 @@ public struct Parser
 					this.readNextToken();
 					return new UnsafeAttribute();
 				}
+				else if (this.token.isText("autoInit"))
+				{
+					this.readNextToken();
+					return new AutoInitAttribute();
+				}
 				else if (this.token.isText("toParam"))
 				{
 					this.readNextToken();

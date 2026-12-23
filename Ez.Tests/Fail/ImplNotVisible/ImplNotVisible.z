@@ -1,0 +1,28 @@
+# An extension written in another module is not seen from a module that does not have it in view.
+
+module Geo
+{
+	struct Circle
+	{
+		var me.radius Int
+		init(radius Int) { me.radius = radius }
+	}
+}
+
+module Tools
+{
+	var shared Geo.Circle @public
+
+	impl Geo.Circle
+	{
+		func me.area() Int { return me.radius * me.radius * 3 }
+	}
+
+	func inside() Int { return shared.area() }
+}
+
+init()
+{
+	var circle = Geo.Circle(2)
+	var area = circle.area()
+}

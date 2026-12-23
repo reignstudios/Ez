@@ -49,6 +49,8 @@ public class ReturnAction : KeyAction
 			this.ownDefine is FuncDefine funcDef &&
 			funcDef.returnDefine != null)
 		{
+			if (funcDef.returnDefine.isOut() && !this.keyToken.isGenerated())
+				this.result = AutoInit.convert(this.result, funcDef.returnDefine.getTypeName(), ownModule, ownScope, this.keyToken);
 			FreeScope.validateReturnEscape(this, funcDef, ownScope);
 			CopyAction.validateOwningTarget(this.result, funcDef.returnDefine.getEffectiveKeyKind());
 			if (funcDef.returnDefine.isOut()) Call.markOwnerConsumed(this.result);

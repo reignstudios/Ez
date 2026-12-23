@@ -1,0 +1,90 @@
+# An `impl` written in another module is found through the type only where that module is in view:
+# inside it and its children, after `using` it, or through a path that names it.
+
+module Geo
+{
+	struct Circle
+	{
+		var me.radius Int
+		init(radius Int) { me.radius = radius }
+	}
+
+	# An `impl` in the type's own module is part of the type: it is seen wherever the type is.
+	impl Circle
+	{
+		func me.diameter() Int { return me.radius * 2 }
+	}
+}
+
+module Tools
+{
+	impl Geo.Circle
+	{
+		func me.area() Int { return me.radius * me.radius * 3 }
+	}
+
+	# 1. Inside the extending module.
+	func inside() Int
+	{
+		var circle = Geo.Circle(2)
+		return circle.area()
+	}
+
+	module Deep
+	{
+		var shared Geo.Circle @public
+
+		impl Geo.Circle
+		{
+			func me.twice() Int { return me.area() * 2 }
+		}
+
+		# 1. A child module sees what its parent sees.
+		func viaParent() Int
+		{
+			var circle = Geo.Circle(3)
+			return circle.area() + circle.twice()
+		}
+	}
+}
+
+module User
+{
+	using ImplVisibility.Tools
+
+	# 2. `using` the extending module.
+	func viaUsing() Int
+	{
+		var circle = Geo.Circle(4)
+		return circle.area()
+	}
+}
+
+module DeepUser
+{
+	using ImplVisibility.Tools.Deep
+
+	# 2. `using` a child also brings in what the child sees from its parent.
+	func viaUsing() Int
+	{
+		var circle = Geo.Circle(1)
+		return circle.area() + circle.twice()
+	}
+}
+
+init()
+{
+	if Tools.inside() != 12 { C.Lib.exit(1) }
+	if Tools.Deep.viaParent() != 81 { C.Lib.exit(2) }
+	if User.viaUsing() != 48 { C.Lib.exit(3) }
+	if DeepUser.viaUsing() != 9 { C.Lib.exit(4) }
+
+	# 3. A receiver written as a path through the extending module, including an extension of its parent.
+	Tools.Deep.shared.radius = 5
+	if Tools.Deep.shared.twice() != 150 { C.Lib.exit(5) }
+	if Tools.Deep.shared.area() != 75 { C.Lib.exit(6) }
+
+	# The type's own `impl` needs nothing.
+	var circle = Geo.Circle(6)
+	if circle.diameter() != 12 { C.Lib.exit(7) }
+}

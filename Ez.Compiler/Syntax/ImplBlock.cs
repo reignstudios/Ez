@@ -63,8 +63,10 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 			if (node is not VarDefine && node is not FuncDefine)
 				throw new Compiler.Error($"Only fields, globals, constants, and functions are allowed in `impl`: {keyword.toError()}");
 			
-			if (!sameModule && node is FuncDefine function && function.keyToken.kind is Token.Kind.InitKeyword or Token.Kind.FiniKeyword)
-				throw new Compiler.Error($"`init` and `fini` must be declared in the type's module: {function.keyToken.toError()}");
+			// A conversion (`init(value T) @autoInit`) is the one constructor another module may add.
+			if (!sameModule && node is FuncDefine function && function.keyToken.kind is Token.Kind.InitKeyword or Token.Kind.FiniKeyword &&
+				!(function.keyToken.kind == Token.Kind.InitKeyword && function.hasAttribute<AutoInitAttribute>()))
+				throw new Compiler.Error($"`init` and `fini` must be declared in the type's module, except an `init` marked `@autoInit`: {function.keyToken.toError()}");
 
 			var namedNode = (NamedDefine)node;
 			namedNode.ownScope = typeScope;
@@ -73,5 +75,109 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 			
 			typeScope.addNode(node);
 		}
+	}
+}
+
+// Who sees a member that an `impl` in another module added to a type.
+// The member is found through the type from inside the extending module and its child modules, from a scope
+// that says `using` that module (or a module inside it), and through a receiver path that names it.
+internal static class ExtensionAccess
+{
+	// The scope the name being resolved is written in, and the receiver it is looked up through.
+	// Null outside a name lookup, where every member is found.
+	private static Scope? origin;
+	private static Node? receiver;
+	private static bool active;
+
+	internal struct Saved
+	{
+		internal Scope? origin;
+		internal Node? receiver;
+		internal bool active;
+	}
+
+	internal static Saved enter(Scope? originScope, Node? receiverNode)
+	{
+		var saved = new Saved { origin = origin, receiver = receiver, active = active };
+		origin = originScope;
+		receiver = receiverNode;
+		active = originScope != null;
+		return saved;
+	}
+
+	internal static void leave(Saved saved)
+	{
+		origin = saved.origin;
+		receiver = saved.receiver;
+		active = saved.active;
+	}
+
+	// True when `module` is `outer` or is nested inside it.
+	private static bool isInside(Module? module, Module outer)
+	{
+		while (module != null)
+		{
+			if (module == outer) return true;
+			module = module.ownModule;
+		}
+		return false;
+	}
+
+	private static bool namesModule(Node? node, Module extender)
+	{
+		if (node == null) return false;
+		node = TakeAction.unwrapParentheses(node);
+		if (node is DotOperator dot) return namesModule(dot.nodeA, extender) || namesModule(dot.nodeB, extender);
+		if (node is Bracket bracket) return namesModule(bracket.node, extender);
+		if (node is Name { define: Module module }) return isInside(module, extender);
+		return false;
+	}
+
+	internal static bool allows(NamedDefine member)
+	{
+		if (!active || member.extensionScope == null) return true;
+		var extender = member.ownModule;
+		if (extender == null) return true;
+
+		for (Scope? scope = origin; scope != null; )
+		{
+			// 1. Written inside the extending module or one of its children.
+			if (scope.owner is Module module && isInside(module, extender)) return true;
+
+			// 2. `using` the extending module, or a module inside it, which sees what its parents see.
+			if (scope is CodeScope code && code.usingDefines != null)
+			{
+				foreach (var usingDefine in code.usingDefines)
+				{
+					if (usingDefine.define is Module used && isInside(used, extender)) return true;
+				}
+			}
+
+			// The body of an extension continues in the scope its `impl` was written in.
+			if (scope.owner is NamedDefine { extensionScope: not null } extension)
+			{
+				scope = extension.extensionScope;
+				continue;
+			}
+			scope = scope.owner?.ownScope;
+		}
+
+		// 3. The receiver is written as a path through the extending module.
+		return namesModule(receiver, extender);
+	}
+
+	internal static string describe(Token nameToken, TypeDefine? type)
+	{
+		if (type?.definition is not CodeScope scope) return "";
+		NamedDefine? hidden = null;
+		if (scope.funcDefines != null)
+			foreach (var function in scope.funcDefines)
+				if (function.extensionScope != null && function.nameToken.isText(nameToken)) hidden = function;
+		if (hidden == null && scope.varDefines != null)
+			foreach (var variable in scope.varDefines)
+				if (variable.extensionScope != null && variable.nameToken.isText(nameToken)) hidden = variable;
+		if (hidden?.ownModule == null) return "";
+		var path = hidden.ownModule.textPath();
+		return $". `{nameToken.toText()}` is an extension of `{type.nameToken.toText()}` written in module `{path}`: add `using {path}`, or reach the value through a path that names `{path}`.";
 	}
 }

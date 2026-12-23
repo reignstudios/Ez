@@ -1,0 +1,14 @@
+# A value with no conversion in view cannot be added to a text.
+
+struct Point
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+init()
+{
+	var point = Point(1)
+	var flag = true
+	var text = "p" + point
+}

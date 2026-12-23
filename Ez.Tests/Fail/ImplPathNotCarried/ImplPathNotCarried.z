@@ -1,0 +1,29 @@
+# A path through the extending module shows its extensions for that expression only, not for a binding made from it.
+
+module Geo
+{
+	struct Circle
+	{
+		var me.radius Int
+		init(radius Int) { me.radius = radius }
+	}
+}
+
+module Tools
+{
+	var shared Geo.Circle @public
+
+	impl Geo.Circle
+	{
+		func me.area() Int { return me.radius * me.radius * 3 }
+	}
+
+	func inside() Int { return shared.area() }
+}
+
+init()
+{
+	var direct = Tools.shared.area()
+	ref circle = Tools.shared
+	var area = circle.area()
+}

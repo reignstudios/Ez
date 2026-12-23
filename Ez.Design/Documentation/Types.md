@@ -216,6 +216,43 @@ func me []=(index Count, value Int)
 }
 ```
 
+## Extending a type
+
+`impl` adds functions to a type that already exists, even one from another module.
+
+```ez
+module Shapes
+{
+	impl Geo.Circle
+	{
+		func me.area() Num { return 3.14159 * me.radius * me.radius }
+	}
+}
+```
+
+An extension written in the type's own module is simply part of the type. One written in another module is seen only where that module is in view: inside it, in a scope that says `using Shapes`, or on a value reached through it (`Shapes.unit.area()`). So two packages can extend the same type without getting in each other's way.
+
+## Conversions
+
+A constructor marked `@autoInit` takes one value and converts it. It is called for you wherever its type is expected.
+
+```ez
+impl Text
+{
+	init(point Point) @autoInit
+	{
+		me = "(" + point.x + ", " + point.y + ")"
+	}
+}
+
+var label Text = point            # Same as Text(point).
+IO.print("At " + point)           # An operand of a text chain.
+```
+
+Numbers and characters already convert to `Text`, so `"Count: " + count` works. The chain must start with a text: write `"" + count`, or `Text(count)`.
+
+Only one conversion is ever applied to a value, and a constructor without `@autoInit` is never called for you. A conversion written in another module follows the same rule as any extension: it is used only where that module is in view.
+
 ## Finalizers
 
 A type that is destroyed (`object`, `entity`, `aspect`, `piece`, `tuple`) can declare a `fini` body that runs just before it goes away.

@@ -418,6 +418,7 @@ public class CodeScope : Scope
 			{
 				// Skip function if name does not match.
 				if (!funcDefine.nameToken.isText(nameToken)) continue;
+				if (!ExtensionAccess.allows(funcDefine)) continue;
 
 				// Don't match static and member functions.
 				if (funcDefine.isGlobal() != isGlobal) continue;
@@ -436,7 +437,7 @@ public class CodeScope : Scope
 		{
 			foreach (var varDefine in this.varDefines)
 			{
-				if (varDefine.nameToken.isText(nameToken) && varDefine.isMember() != isGlobal)
+				if (varDefine.nameToken.isText(nameToken) && varDefine.isMember() != isGlobal && ExtensionAccess.allows(varDefine))
 				{
 					return varDefine;
 				}

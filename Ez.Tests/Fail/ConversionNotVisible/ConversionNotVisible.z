@@ -1,0 +1,21 @@
+# A conversion written in another module is used only where that module is in view.
+
+struct Point
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+module Format
+{
+	impl Text
+	{
+		init(point Point) @autoInit { me = "p" + point.x }
+	}
+}
+
+init()
+{
+	var point = Point(1)
+	var text Text = point
+}

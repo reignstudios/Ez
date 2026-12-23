@@ -181,7 +181,16 @@ public class DotOperator : Operator
 			return;
 		}
 		
-		this.nodeB.resolveStatements(ownModule, null, this.nodeA, caller);
+		// The member is looked up from the scope this expression is written in, through the path on its left.
+		var savedAccess = ExtensionAccess.enter(ownScope, this.nodeA);
+		try
+		{
+			this.nodeB.resolveStatements(ownModule, null, this.nodeA, caller);
+		}
+		finally
+		{
+			ExtensionAccess.leave(savedAccess);
+		}
 		if (this.nodeB is Name member and not TypeName)
 			AccessAnalysis.validateRead(member.define, AccessAnalysis.userModule(ownModule, ownScope), member.token);
 		
@@ -348,8 +357,11 @@ public class BinaryOperator : Operator
 	// `a + b` and `a += b` where `a` is a `Text`.
 	private void resolveTextConcat(Module? ownModule, Scope? ownScope)
 	{
+		// The right side converts to a text when a conversion from its type is in view.
 		if (!isPlainText(this.nodeB.getTypeName()))
-			throw new Compiler.Error($"Cannot add `{this.nodeB.getTypeName()?.token.toText()}` to a `Text`; convert it with `Text(value)` first: {this.token.toError()}");
+			this.nodeB = AutoInit.convert(this.nodeB, Compiler.ezType_Text!.getTypeDefine()!.getTypeName(), ownModule, ownScope, this.token);
+		if (!isPlainText(this.nodeB.getTypeName()))
+			throw new Compiler.Error($"Cannot add `{this.nodeB.getTypeName()?.token.toText()}` to a `Text`: {this.token.toError()}");
 
 		var isAppend = this.token.kind == Token.Kind.PlusEqualOperator;
 		var operands = new System.Collections.Generic.List<Node>();
@@ -443,6 +455,8 @@ public class BinaryOperator : Operator
 		var slotInit = this.findAspectSlotInit(ownScope);
 		if (slotInit != null) slotInit.isAspectSlotInit = true;
 		this.nodeB.resolveStatements(ownModule, ownScope, null, caller);
+		if (this.token.kind == Token.Kind.EqualOperator && this.token.line >= 0)
+			this.nodeB = AutoInit.convert(this.nodeB, this.nodeA.getTypeName(), ownModule, ownScope, this.token);
 		if (slotInit != null && slotInit.funcDefine?.ownDefine is TypeDefine slotType && slotType.isAspect())
 		{
 			var slotField = this.nodeA.findTail<Name>()?.define as VarDefine;

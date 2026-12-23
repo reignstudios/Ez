@@ -1,0 +1,26 @@
+# Conversions do not chain: at most one is applied to a value.
+
+struct Point
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+struct Wrapper
+{
+	var me.x Int
+	init(point Point) @autoInit { me.x = point.x }
+}
+
+impl Text
+{
+	init(wrapper Wrapper) @autoInit { me = "w" + wrapper.x }
+}
+
+init()
+{
+	var point = Point(1)
+	var wrapper Wrapper = point
+	var direct Text = wrapper
+	var chained Text = point
+}

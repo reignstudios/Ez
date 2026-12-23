@@ -94,7 +94,8 @@ The sections below are normative; the table is a summary.
 	- A chain (`a + b + c`, with or without parentheses) is one operation: one buffer of exactly the summed size, into which each operand is copied.
 	- Literals next to each other join at compile time. A chain of literals only is a literal and allocates nothing.
 	- `a += b` appends. A text that holds its buffer alone grows in place, doubling the buffer when it is full; otherwise it moves to a new buffer and lets go of the old one at once.
-	- Both operands must be texts.
+	- The left end of a chain must be a text. Any other operand is a text or a value with a conversion to `Text` in view (see "Conversions"), so `"Count: " + count` works and `count + "!"` does not.
+- **Conversions to `Text`**: the library converts `Char`, the signed and unsigned integers (through their 32 or 64 bit form) and `Num32`/`Num64` (in the shortest `%g` form, six significant digits). `Bool` has no conversion yet. Any module adds its own with `impl Text { init(value Foo) @autoInit { ... } }`.
 - **New text held by the compiler**: a new `Text` (a constructor result, an `out` result, a `+` chain) may be used in four places without a `var`. The compiler owns it and drops it, on a failure exit as well.
 	- An operand of `+`, `+=`, `==` or `!=`: dropped when the operation is done.
 	- An argument to a borrowing parameter (`greet(a + b)`): dropped when the call returns. The call must not return a borrow (a `ref` or unmarked `piece`/`tuple`, a raw pointer, or a tuple that holds a `ref`), which could refer to it.
@@ -178,7 +179,23 @@ The sections below are normative; the table is a summary.
 
 - A module-scope `impl Type { ... }` adds declarations to an existing non-generic type with a code body. The target may be module-qualified.
 - An `impl` in the type's module can add instance fields, globals, constants, and functions. An `impl` in another module can add globals, constants, and functions; it cannot add instance fields, initializers, or finalizers.
+- A cross-module `impl` may add one kind of constructor: a conversion, an `init` marked `@autoInit` (see "Conversions").
+- **Visibility.** An `impl` written in the type's own module is part of the type and is found wherever the type is. A member added by an `impl` in another module `X` is found through the type only where `X` is in view:
+	- inside `X` and the modules nested in it;
+	- in a scope that says `using X`, or `using` a module nested in `X` (a child sees what its parents see, so `using Foo.Bar` also shows the extensions written in `Foo`);
+	- for one expression, through a receiver written as a path that names `X` or a module nested in it (`X.shared.area()`). A binding made from such a path (`ref c = X.shared`) does not carry it.
+	- Naming `X` somewhere else in the module does not bring its extensions into view. The error for a member that exists and is not in view names the module to `using`.
 - Cross-module extension functions can access the target's members through `me` and resolve module-level names in the module containing the `impl`. They have the field access of that module, not of the type: an unmarked field can be read and not assigned, and a `@hidden` field cannot be named ([Modules.md](Modules.md)).
+
+## Conversions
+
+- A constructor marked `@autoInit` is a conversion. It takes exactly one parameter, the value it converts. `Text(value)` calls it explicitly like any constructor.
+- It is called implicitly where a value of its parameter's type is given and its own type is expected: the value of a `var`, global or field declaration with a written type, the right side of `=`, an argument, the value of a `return` from a function with an `out` result, and an operand of a `Text` `+` chain other than its left end.
+- At most one conversion is applied to a value: conversions do not chain. A constructor that is not marked is never called implicitly.
+- The result is a new value. Where the target is a `Text` it follows the rules of a new text held by the compiler, so `greet(point)` lends the converted text for the call.
+- A parameter of exactly the value's type is preferred, then a type alias of the same layout (never between `Bool` and `Char`), then, for an integer of another width, the 32 or 64 bit conversion of its sign.
+- A conversion written in another module with `impl` is the one constructor a module may add to a type that is not its own. It follows the visibility rule of "Type extensions": it is used only where its module is in view, and the error for a value that was not converted names the module when one exists.
+- A plain value of an unrelated type given to a `piece` or `tuple` with no conversion in view is an error.
 
 ## Inheritance
 

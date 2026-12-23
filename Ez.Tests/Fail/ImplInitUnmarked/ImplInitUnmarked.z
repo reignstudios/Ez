@@ -1,0 +1,14 @@
+# Another module may add a constructor to a type only as a conversion marked `@autoInit`.
+
+struct Point
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+impl Text
+{
+	init(point Point) { me = "p" + point.x }
+}
+
+init() { }

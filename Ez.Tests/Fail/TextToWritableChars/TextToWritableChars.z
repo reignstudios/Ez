@@ -2,6 +2,6 @@
 
 init()
 {
-	var text = Text(4)
+	var text = Text("text")
 	var raw C.Char* = text
 }

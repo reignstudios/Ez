@@ -1,0 +1,12 @@
+# Only a constructor marked `@autoInit` converts: an ordinary one-parameter constructor is never called implicitly.
+
+piece Tag
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+init()
+{
+	var tag Tag = 5
+}

@@ -23,6 +23,9 @@ public class UnsafeAttribute : Attribute {}
 // The member passed in place of a value of the type in a C variadic (`...`) position.
 public sealed class ToParamAttribute : Attribute { }
 
+// A constructor that is called implicitly to convert its one parameter. See `AutoInit`.
+public sealed class AutoInitAttribute : Attribute { }
+
 // Field access, see `AccessAnalysis`.
 public sealed class HiddenAttribute : Attribute { }
 public sealed class PrivateAttribute : Attribute { }

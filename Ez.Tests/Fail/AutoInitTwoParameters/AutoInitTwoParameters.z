@@ -1,0 +1,14 @@
+# An `@autoInit` constructor converts one value, so it takes exactly one parameter.
+
+struct Point
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+impl Text
+{
+	init(point Point, suffix Int) @autoInit { me = "p" + point.x + suffix }
+}
+
+init() { }

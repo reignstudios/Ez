@@ -1,7 +1,0 @@
-# Only a text can be added to a text.
-
-init()
-{
-	var count Int = 5
-	var label = "Count: " + count
-}

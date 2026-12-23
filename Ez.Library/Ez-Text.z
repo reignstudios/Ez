@@ -39,15 +39,6 @@ piece Text
 		me.count = 0
 	}
 	
-	# An empty text with room for `capacity` characters, for appending to.
-	init(capacity Count) @unsafe
-	{
-		var buffer = allocTextBuffer(capacity)
-		buffer[0] = 0
-		me.string = buffer
-		me.count = 0
-	}
-	
 	# A copy of the characters of a C string.
 	init(cstring const C.Char*) @unsafe
 	{
@@ -68,6 +59,61 @@ piece Text
 		me.count = a.count + b.count
 	}
 	
+	# Conversions. A constructor marked `@autoInit` is called implicitly where a `Text` is expected,
+	# so `"Count: " + count` and `var label Text = 3.5` work. Other modules add their own with `impl Text`.
+	# `Bool` has no conversion yet: it is the same C type as `Char`, so the two constructors would collide.
+	init(value Char) @autoInit @unsafe
+	{
+		var buffer = allocTextBuffer(1)
+		buffer[0] = value
+		buffer[1] = 0
+		me.string = buffer
+		me.count = 1
+	}
+
+	init(value Int32) @autoInit @unsafe
+	{
+		var buffer = allocTextBuffer(11)
+		me.count = Count::C.IO.snprintf(buffer, 12, "%d", value)
+		me.string = buffer
+	}
+
+	init(value Int64) @autoInit @unsafe
+	{
+		var buffer = allocTextBuffer(20)
+		me.count = Count::C.IO.snprintf(buffer, 21, "%lld", value)
+		me.string = buffer
+	}
+
+	init(value UInt32) @autoInit @unsafe
+	{
+		var buffer = allocTextBuffer(10)
+		me.count = Count::C.IO.snprintf(buffer, 11, "%u", value)
+		me.string = buffer
+	}
+
+	init(value UInt64) @autoInit @unsafe
+	{
+		var buffer = allocTextBuffer(20)
+		me.count = Count::C.IO.snprintf(buffer, 21, "%llu", value)
+		me.string = buffer
+	}
+
+	# The shortest form that `%g` gives: six significant digits.
+	init(value Num32) @autoInit @unsafe
+	{
+		var buffer = allocTextBuffer(31)
+		me.count = Count::C.IO.snprintf(buffer, 32, "%g", Num64::value)
+		me.string = buffer
+	}
+
+	init(value Num64) @autoInit @unsafe
+	{
+		var buffer = allocTextBuffer(31)
+		me.count = Count::C.IO.snprintf(buffer, 32, "%g", value)
+		me.string = buffer
+	}
+
 	# The copy shares the buffer.
 	copy() @unsafe
 	{

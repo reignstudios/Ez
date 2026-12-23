@@ -71,7 +71,8 @@ func checkConcat()
 func checkAppend()
 {
 	# A sole holder with room appends in place.
-	var s = Text(16)
+	var s = Text()
+	s.reserve(16)
 	var before = UIntPtr::s.string
 	add(s, "abc")
 	add(s, "def")

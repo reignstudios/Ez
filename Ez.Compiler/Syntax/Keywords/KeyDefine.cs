@@ -360,10 +360,29 @@ public abstract class KeyDefine : NamedDefine
 		if (this.definition is not CodeScope defScope) throw new Compiler.Error($"Definition is not CodeScope: {nameToken.toText()}");
 		if (defScope.funcDefines == null) throw new Compiler.Error($"Definition scope has no functions: {nameToken.toText()}");
 
+		// Among the constructors that match, one whose numeric parameters have exactly the argument types wins,
+		// then one with types of the same layout, then the first that matches.
+		FuncDefine? best = null;
+		var bestFit = -1;
 		foreach (var funcDefine in defScope.funcDefines)
 		{
 			if (isInit && (funcDefine.keyToken.kind != Token.Kind.InitKeyword || funcDefine.nameToken.kind == Token.Kind.LowerCaseWord)) continue;
-			if (funcDefine.hasMatchingParameters(call)) return funcDefine;
+			if (!ExtensionAccess.allows(funcDefine)) continue;
+			if (!funcDefine.hasMatchingParameters(call)) continue;
+			var fit = funcDefine.numericFit(call);
+			if (fit > bestFit)
+			{
+				best = funcDefine;
+				bestFit = fit;
+			}
+			if (fit == 2) break;
+		}
+		if (best != null)
+		{
+			// A later candidate may have left its own failure notes on the call.
+			call.pointerKindError = null;
+			call.temporaryArgumentParameter = null;
+			return best;
 		}
 
 		if (call.pointerKindError != null) throw new Compiler.Error($"{call.pointerKindError}: {call.openToken.toError()}");

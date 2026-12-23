@@ -52,6 +52,26 @@ public class Name : Node
 
 	protected void resolveDefine(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
+		// A member name has no scope of its own: the `.` that holds it has set where the lookup starts.
+		if (ownScope == null)
+		{
+			this.resolveDefineIn(ownModule, ownScope, context, caller);
+			return;
+		}
+
+		var saved = ExtensionAccess.enter(ownScope, context);
+		try
+		{
+			this.resolveDefineIn(ownModule, ownScope, context, caller);
+		}
+		finally
+		{
+			ExtensionAccess.leave(saved);
+		}
+	}
+
+	private void resolveDefineIn(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
 		var searchScope = (context == null) ? ownScope : context.findScope();
 		if (searchScope == null) throw new Compiler.Error($"Failed to resolve define: No owning Scope - {this.token.toError()}");
 
@@ -100,7 +120,13 @@ public class Name : Node
 						throw new Compiler.Error($"A temporary value cannot be used as a receiver; assign it to a local first: {this.token.toError()}");
 					if (this.define == null && this.token.isText("as"))
 						throw new Compiler.Error($"`as` is not an operator; cast with `Type::value`: {this.token.toError()}");
-					if (this.define == null) throw new Compiler.Error($"Failed to resolve Name: Can't find name token - {this.token.toError()}");
+					if (this.define == null)
+					{
+						var contextType = context?.getTypeDefine();
+						contextType = contextType?.getTypeDefine() ?? contextType;
+						var hint = ExtensionAccess.describe(this.token, contextType);
+						throw new Compiler.Error($"Failed to resolve Name: Can't find name token - {this.token.toError()}{hint}");
+					}
 					break;
 
 				default:

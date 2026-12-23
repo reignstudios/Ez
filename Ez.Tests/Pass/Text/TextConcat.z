@@ -89,7 +89,7 @@ init()
 	if t != "q-q-qmany" { C.Lib.exit(15) }
 
 	# An append loop keeps one buffer, which doubles.
-	var loop = Text(4)
+	var loop = Text()
 	for i = Int.countTo(100) { loop += "ab" }
 	if loop.count != 200 or refsOf(loop) != 0 { C.Lib.exit(16) }
 

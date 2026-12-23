@@ -389,6 +389,7 @@ public class FuncDefine : KeyDefine
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
+		AutoInit.validate(this);
 		if (this.parameters != null)
 		{
 			foreach (var param in this.parameters)
@@ -526,12 +527,16 @@ public class FuncDefine : KeyDefine
 
 				var isNilArg = arg is Literal argLit && argLit.token.kind == Token.Kind.NoneLiteral;
 				// A fresh text may be lent: a temporary owns it until the call returns.
-				var isLentText = BinaryOperator.isPlainText(paramTypeName) && BinaryOperator.isFreshText(arg);
+				var isLentText = BinaryOperator.isPlainText(paramTypeName) &&
+					(BinaryOperator.isFreshText(arg) || (!this.hasAttribute<AutoInitAttribute>() && AutoInit.exists(paramTypeName, arg)));
 				if (param.isIndirectRef(paramTypeName) && !(isNilArg && paramTypeName != null && paramTypeName.hasQuestionMark()) && !arg.hasMemoryAddress() && !isLentText)
 				{
 					if (argTypeDef.isSameOrDerivedFrom(paramTypeDef)) call.temporaryArgumentParameter = param;
 					return false;
 				}
+
+				// The argument converts when a conversion to the parameter's type is in view.
+				if (!this.hasAttribute<AutoInitAttribute>() && AutoInit.exists(paramTypeName, arg)) continue;
 
 				var kindError = TypeName.findPointerKindError(paramTypeName, arg);
 				if (kindError != null)
@@ -580,5 +585,35 @@ public class FuncDefine : KeyDefine
 		}
 
 		return true; // Match!
+	}
+
+	// How closely the numeric arguments of `call` fit: 2 when each has exactly its parameter's type, 1 when each
+	// has a type of the same layout, 0 otherwise. Constructors with numeric overloads are told apart by it.
+	internal int numericFit(Call call)
+	{
+		var fit = 2;
+		if (this.parameters == null || call.arguments == null) return fit;
+		for (int i = 0; i < this.parameters.Length && i < call.arguments.Length; ++i)
+		{
+			var parameter = this.parameters[i];
+			if (parameter.isTypeParameter || parameter.isSpecializationParameter) continue;
+			var parameterAlias = parameter.getTypeName()?.getTypeDefine();
+			var argumentAlias = call.arguments[i].getTypeDefine();
+			var parameterDefine = parameterAlias?.getTypeDefine() ?? parameterAlias;
+			var argumentDefine = argumentAlias?.getTypeDefine() ?? argumentAlias;
+			if (parameterDefine == null || argumentDefine == null || !parameterDefine.isNumeric || !argumentDefine.isNumeric) continue;
+			// A value given where a pointer is expected is the loosest fit.
+			var parameterIsPointer = parameter.getTypeName()!.hasPointerMarks();
+			var argumentIsPointer = call.arguments[i].getTypeName()?.hasPointerMarks() == true;
+			if (parameterIsPointer != argumentIsPointer) return 0;
+			if (parameterAlias == argumentAlias) continue;
+			if (parameterDefine == argumentDefine)
+			{
+				if (fit > 1) fit = 1;
+				continue;
+			}
+			return 0;
+		}
+		return fit;
 	}
 }

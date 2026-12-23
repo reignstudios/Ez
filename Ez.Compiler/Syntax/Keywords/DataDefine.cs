@@ -159,6 +159,8 @@ public abstract class DataDefine : NamedDefine
 		if (this.assignment != null)
 		{
 			this.assignment.resolveStatements(ownModule, ownScope);
+			if (this.typeName != null && !this.nameToken.isGenerated())
+				this.assignment.node = AutoInit.convert(this.assignment.node, this.typeName, ownModule, ownScope, this.nameToken);
 			DecimalLiteral.validateConversion(this.assignment.node, this.typeName, this.nameToken);
 
 			if (this.typeName != null) validateNilAssignment(this.typeName, this.assignment.node, this.nameToken);

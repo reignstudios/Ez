@@ -99,3 +99,26 @@ Judgement calls to review:
 - **`text += x` on a borrowed parameter** follows the assignment rules of phase 1: a `Text` parameter is a `ref`, so it is written `text[] += x`.
 - The hidden owner of `ref x = ...` is named `ez_owner_N`. It is an ordinary `var` to the ownership analysis, so `return`, `break` and failure exits drop it through the existing scope-exit lists.
 - The exception is hard-wired to `Text` (`BinaryOperator.isFreshText`). The plan's `@autovar` attribute is the place to generalize it.
+
+## Text phase 6: `impl` visibility and `@autoInit` conversions
+
+Done: the `impl` visibility rule of `PLAN_MODULES.md` 3.5, `@autoInit` constructors, the implicit construction sites, and library conversions for `Char`, the integers and `Num32`/`Num64`. Tests: `Pass/Modules/ImplVisibility.z`, `Pass/Text/TextConversions.z`, and Fail tests `ImplNotVisible`, `ImplNamedOnly`, `ImplPathNotCarried`, `ImplInitUnmarked`, `ConversionNotVisible`, `ConversionUnmarked`, `ConversionNoChain`, `AutoInitTwoParameters`, `TextAddUnconverted` (which replaces `TextAddNumber`). Only the visibility rule of the module plan was done; the rest of `PLAN_MODULES.md` is untouched.
+
+How it is built:
+
+- Extension members still live in the type's scope. Lookups filter them by where the name is written (`ExtensionAccess` in `ImplBlock.cs`): the scope chain is walked for the extending module and for `using` of it, then the receiver path is checked.
+- A conversion call is inserted during resolution (`AutoInit.cs`), so ownership, temporaries and lowering see an ordinary constructor call.
+
+Judgement calls to review:
+
+- **`Text(capacity)` is gone.** With `Text(value Int)` as a conversion, `Text(16)` would have been ambiguous, and it now means the text "16". Reserve with `var s = Text()` then `s.reserve(16)`. Phase 7's `TextBuilder` is the better home for capacity.
+- **`Bool` has no conversion.** `Bool` and `Char` are the same C type, so `init(value Bool)` and `init(value Char)` produce the same C function name and collide. This needs either a real `Bool` type or parameter-type names from the Ez alias in the mangled name. A `Bool` is refused rather than written as a character.
+- **Which integer conversion is used**: the library has `Int32`, `Int64`, `UInt32`, `UInt64`. An alias of the same layout uses them directly (`Int`, `UInt`, `Count`). Other widths (`Int8`, `Byte`, `Index`) widen to the 32 bit form of their sign. A bare literal uses its inferred type (`Int32`, or `Int64` when it does not fit).
+- **`Num` prints with `%g`** (six significant digits, `0.5`, `2.25`, `1e+06`). The plan did not fix a format. Say if you want fixed decimals or a round-trip form.
+- **Constructor overloads are now ranked.** Before, the first matching `init` won, and an `Int64` argument matched `init(value Int32)`. Now an exact numeric type wins, then the same layout, then the first match, and a value given to a pointer parameter ranks last (`Text(letter)` picked `init(cstring)` by taking the character's address). This applies to constructors only, not to ordinary overloaded functions.
+- **Implicit sites**: a declaration with a written type, `=`, an argument, `return` from an `out` function, and a chain operand. `return` from a function with a plain value result does not convert, since for `Text` that result is a borrow.
+- **A value given to a `piece` or `tuple` of another type is now an error at resolution.** `var tag Tag = 5` used to reach the C compiler. I limited the new check to `piece` and `tuple` targets to keep the risk low; `struct` and `object` targets are as before.
+- **Left end of a chain**: `count + "!"` is still an error (it is numeric `+` with a text). The plan asked for a left end of `Text` only.
+- **Visibility through a path** looks at the whole receiver expression for a module name, so `X.shared.inner.area()` qualifies. Generic code and compiler-generated lookups (no origin scope) see every extension.
+- **`using Foo.Bar` shows extensions written in `Foo`**, as the plan asks. The reverse does not hold: `using Foo` does not show what `Foo.Bar` adds.
+- `using` needs the full module path from the file's module (`using ImplVisibility.Tools`), which is existing behaviour, not part of this change.

@@ -2,7 +2,7 @@
 
 func make() Text
 {
-	var text = Text(8)
+	var text = Text("local")
 	return text
 }
 

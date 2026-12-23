@@ -210,7 +210,15 @@ public class Call : Bracket
 		else if (name.define is KeyDefine keyDefine)
 		{
 			var targetKeyDefine = (keyDefine is TypeDefine td) ? (td.getTypeDefine() ?? td) : keyDefine;
-			this.funcDefine = targetKeyDefine.findFuncDefine(this, true);
+			var savedAccess = ExtensionAccess.enter(ownScope, this.node);
+			try
+			{
+				this.funcDefine = targetKeyDefine.findFuncDefine(this, true);
+			}
+			finally
+			{
+				ExtensionAccess.leave(savedAccess);
+			}
 
 			if (ownModule != null) ownModule.addUsedFuncDefine(this.funcDefine); // XXX: Should this be moved to the bottom as a "catch all"?
 		}
@@ -319,6 +327,11 @@ public class Call : Bracket
 				var paramTypeName = param.getTypeName()?.substituteGenerics(callGenericContext)?.substituteGenerics(this.funcDefine, functionBindings);
 				var paramTypeDef = paramTypeName?.getTypeDefine();
 				var arg = this.arguments[i];
+				if (this.openToken.line >= 0 && !this.isImplicitInitializer)
+				{
+					arg = AutoInit.convert(arg, paramTypeName, ownModule, ownScope, this.openToken);
+					this.arguments[i] = arg;
+				}
 
 				CopyAction.validateOwningTarget(arg, param.getEffectiveKeyKind(paramTypeDef));
 

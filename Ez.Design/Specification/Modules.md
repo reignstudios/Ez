@@ -45,7 +45,7 @@ A field is read-only outside the module family that declares it. The same rule a
 - **Packages.** Modules from different packages are never siblings. A program's module and the library module `Ez` are both at the top level, but in different packages, so a program reads the unmarked fields of a library type (`list.count`) and writes only the `@public` ones. Inside one package the sibling rule applies at every level, the top level included.
 - **`struct` and `union` fields are `@public` by default.** They are plain data. A field of one can still be marked `@private` or `@hidden`.
 - A declaration takes at most one of the three attributes. They are written after the type: `var me.balance Int @private`, `var total Int @public = 0`. They do not apply to a local or a `def`.
-- A type's own functions are in its declaring module. An `impl` written in another module has the access of that module, not of the type: it may read an unmarked field and may not assign it ([Types.md](Types.md), "Type extensions").
+- A type's own functions are in its declaring module. An `impl` written in another module has the access of that module, not of the type: it may read an unmarked field and may not assign it. What it adds is found only where that module is in view: inside it, after `using` it, or through a path that names it ([Types.md](Types.md), "Type extensions").
 - A generic type is checked where it is written, not where it is specialized.
 - A type exposes a hidden field by choice, through a function. That function has its own visibility.
 
