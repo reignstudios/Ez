@@ -5,6 +5,7 @@ public class CopyAction : KeyAction
 	public Node node;
 	internal Call? call;
 	internal bool isMemberCopy;
+	internal bool isAutomatic; // Written by the compiler for an `@autoCopy` type.
 	internal bool hasValidatedBindingKind;
 	internal Token.Kind validatedBindingKind = Token.Kind.None;
 

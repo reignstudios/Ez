@@ -161,6 +161,8 @@ public abstract class DataDefine : NamedDefine
 			this.assignment.resolveStatements(ownModule, ownScope);
 			if (this.typeName != null && !this.nameToken.isGenerated())
 				this.assignment.node = AutoInit.convert(this.assignment.node, this.typeName, ownModule, ownScope, this.nameToken);
+			if (this.getEffectiveKeyKind() is Token.Kind.VarKeyword or Token.Kind.OutKeyword or Token.Kind.InKeyword)
+				this.assignment.node = AutoCopy.wrap(this.assignment.node, this.typeName ?? this.assignment.node.getTypeName(), ownModule, ownScope, this.nameToken);
 			DecimalLiteral.validateConversion(this.assignment.node, this.typeName, this.nameToken);
 
 			if (this.typeName != null) validateNilAssignment(this.typeName, this.assignment.node, this.nameToken);

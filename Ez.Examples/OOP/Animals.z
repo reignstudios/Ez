@@ -5,7 +5,7 @@ object Animal
 	
 	init(name Text, age Num)
 	{
-		me.name = copy name
+		me.name = name
 		me.age = age
 	}
 	
@@ -69,7 +69,7 @@ object Airplane
 	
 	init(kind Text, fuel Num, speed Num)
 	{
-		me.kind = copy kind
+		me.kind = kind
 		me.fuel = fuel
 		me.speed = speed
 	}

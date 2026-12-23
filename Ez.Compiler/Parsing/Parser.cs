@@ -1584,6 +1584,11 @@ public struct Parser
 					this.readNextToken();
 					return new AutoInitAttribute();
 				}
+				else if (this.token.isText("autoCopy"))
+				{
+					this.readNextToken();
+					return new AutoCopyAttribute();
+				}
 				else if (this.token.isText("toParam"))
 				{
 					this.readNextToken();

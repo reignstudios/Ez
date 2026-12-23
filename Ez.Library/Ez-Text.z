@@ -1,6 +1,6 @@
 # Immutable text. The record holds a pointer to NUL-terminated characters and their count.
 # Records share a character buffer through a count kept in front of the characters, so a copy is one increment.
-piece Text
+piece Text @autoCopy
 {
 	var me.string const C.Char[] @toParam
 	var me.count Count

@@ -37,19 +37,27 @@ func greet(name Text)
 }
 ```
 
-A function that keeps the text needs a value of its own. Say so with `copy`, or take ownership with an `in` parameter when the caller is done with it.
+A function that keeps the text needs a value of its own. Just assign it. A text is copied for you wherever an owner takes one that already has an owner, because that copy is a single increment.
 
 ```ez
 object Person
 {
 	var me.name Text
-	init(name Text) { me.name = copy name }   # Share the caller's characters.
+	init(name Text) { me.name = name }   # Shares the caller's characters.
 }
 
-func store(in name Text) { names.add(take name) }   # The caller hands its text over.
+var bob = Person("Bob")      # A literal costs nothing at all.
+var label = bob.name         # Another holder of the same characters.
+names.add(bob.name)          # And another.
 ```
 
-Use a borrow when you only read, `copy` when you keep and the caller keeps too, and `in` when the caller is finished with the value.
+You can still write `copy` to make the sharing visible, and it means the same thing. An `in` parameter, or an `out` local, hands its text over instead of sharing it, which saves even the increment.
+
+```ez
+init(in name Text) { me.name = name }   # The caller's text moves in. Nothing is counted.
+```
+
+This is special to `Text`. Types whose copy does real work still ask for `copy`, so that the cost is always in view.
 
 ## Joining
 

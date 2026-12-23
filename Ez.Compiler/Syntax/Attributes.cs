@@ -26,6 +26,9 @@ public sealed class ToParamAttribute : Attribute { }
 // A constructor that is called implicitly to convert its one parameter. See `AutoInit`.
 public sealed class AutoInitAttribute : Attribute { }
 
+// A type whose values are copied without `copy` being written. See `AutoCopy`.
+public sealed class AutoCopyAttribute : Attribute { }
+
 // Field access, see `AccessAnalysis`.
 public sealed class HiddenAttribute : Attribute { }
 public sealed class PrivateAttribute : Attribute { }

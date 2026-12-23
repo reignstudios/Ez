@@ -5,9 +5,9 @@ object Animal
 	var me.name Text
 	var me.age Number
 	
-	init(name Text, age Number)
+	init(in name Text, age Number)
 	{
-		me.name = copy name
+		me.name = name
 		me.age = age
 	}
 	
@@ -19,7 +19,7 @@ object Person Animal
 	var me.fruit Fruit?
 	ref me.friend Person!
 
-	init(name Text, age Number)
+	init(in name Text, age Number)
 	{
 		me(name, age)
 		me.fruit = nil
@@ -42,7 +42,7 @@ object Person Animal
 object Fruit
 {
 	var me.kind Text
-	init(kind Text) { me.kind = copy kind }
+	init(kind Text) { me.kind = kind }
 }
 
 init()

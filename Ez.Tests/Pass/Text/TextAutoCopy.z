@@ -1,0 +1,105 @@
+# `Text` is marked `@autoCopy`: a text that keeps its owner is copied, without `copy`, where another owner takes it.
+# The copies are counted through the shared buffer.
+
+func refsOf(text Text) Int @unsafe { return Int::textHeader(text.string).refs }
+
+object Person
+{
+	var me.name Text @public
+	init(in name Text) { me.name = name }          # An `in` parameter hands its owner over: no copy.
+	func me.rename(name Text) { me.name = name }   # A borrow is copied.
+}
+
+piece Pair
+{
+	var me.first Text @public
+	var me.second Text @public
+	init(first Text, second Text)
+	{
+		me.first = first
+		me.second = second
+	}
+}
+
+func pick(a Text, b Text, wantFirst Bool) out Text
+{
+	if wantFirst { return a }
+	return b
+}
+
+func keep(in text Text) Count
+{
+	var count = text.count
+	free text
+	return count
+}
+
+func setThrough(target Text, value Text) { target[] = value }
+
+var shared Text
+
+init()
+{
+	var base = Text("base")
+
+	# A literal to an `in` parameter: nothing is allocated or counted.
+	var bob = Person("Bob")
+	if bob.name != "Bob" or refsOf(bob.name) >= 0 { C.Lib.exit(1) }
+
+	# A `var`, a field, an item and a `ref` given to an owner.
+	var ann = Person(base)
+	if refsOf(base) != 1 { C.Lib.exit(2) }
+	var fromVar = base
+	var fromField = ann.name
+	if refsOf(base) != 3 { C.Lib.exit(3) }
+	ref borrowed = base
+	var fromRef = borrowed
+	if refsOf(base) != 4 { C.Lib.exit(4) }
+
+	var names = List<Text>()
+	names.add(base)
+	names.add("literal")
+	var fromItem = names[0]
+	if refsOf(base) != 6 or names.count != 2 { C.Lib.exit(5) }
+	for name = names.each()
+	{
+		var each = name
+		if each.count == 4 and refsOf(base) != 7 { C.Lib.exit(6) }
+	}
+	if refsOf(base) != 6 { C.Lib.exit(7) }
+
+	# Assignment drops the old value and shares the new one.
+	bob.name = base
+	if refsOf(base) != 7 { C.Lib.exit(8) }
+	bob.rename(ann.name)
+	bob.rename("Robert")
+	if refsOf(base) != 6 or bob.name != "Robert" { C.Lib.exit(9) }
+	fromVar = "other"
+	if refsOf(base) != 5 { C.Lib.exit(10) }
+
+	# A borrowed parameter returned from an `out` function, an argument, a global and `r[]`.
+	var picked = pick(base, "no", true)
+	if refsOf(base) != 6 or picked != "base" { C.Lib.exit(11) }
+	if keep(base) != 4 or refsOf(base) != 6 { C.Lib.exit(12) }
+	shared = base
+	if refsOf(base) != 7 { C.Lib.exit(13) }
+	var target = Text("old")
+	setThrough(target, base)
+	if target != "base" or refsOf(base) != 8 { C.Lib.exit(14) }
+
+	# Fields of a piece.
+	var pair = Pair(base, "two")
+	if refsOf(base) != 9 or pair.second != "two" { C.Lib.exit(15) }
+
+	# An `out` local still moves, and an explicit `copy` or `take` is as before.
+	out moving = Text("moving")
+	var moved = moving
+	if refsOf(moved) != 0 { C.Lib.exit(16) }
+	var explicit = copy base
+	if refsOf(base) != 10 { C.Lib.exit(17) }
+
+	# A `ref` is still a borrow: nothing is copied.
+	ref again = base
+	again = ann.name
+	if refsOf(base) != 10 { C.Lib.exit(18) }
+}

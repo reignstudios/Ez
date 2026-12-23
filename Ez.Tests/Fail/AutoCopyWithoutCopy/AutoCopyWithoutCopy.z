@@ -1,0 +1,8 @@
+# `@autoCopy` is for a type that declares `copy`, so that the compiler has a copy to make.
+piece Handle @autoCopy
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+init() { }

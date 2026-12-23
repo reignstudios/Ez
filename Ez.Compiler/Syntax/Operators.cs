@@ -457,6 +457,9 @@ public class BinaryOperator : Operator
 		this.nodeB.resolveStatements(ownModule, ownScope, null, caller);
 		if (this.token.kind == Token.Kind.EqualOperator && this.token.line >= 0)
 			this.nodeB = AutoInit.convert(this.nodeB, this.nodeA.getTypeName(), ownModule, ownScope, this.token);
+		// An owner of an `@autoCopy` type takes a copy of a value that keeps its own owner. Re-aiming a `ref` copies nothing.
+		if (this.token.kind == Token.Kind.EqualOperator && findRebound(this.nodeA) == null && isOwnerPlace(this.nodeA))
+			this.nodeB = AutoCopy.wrap(this.nodeB, this.nodeA.getTypeName(), ownModule, ownScope, this.token);
 		if (slotInit != null && slotInit.funcDefine?.ownDefine is TypeDefine slotType && slotType.isAspect())
 		{
 			var slotField = this.nodeA.findTail<Name>()?.define as VarDefine;
@@ -737,6 +740,17 @@ public class BinaryOperator : Operator
 	}
 
 	// The `ref` of an inline type that `=` re-aims when `target` names it, or null. A `ref` holds an address in every category.
+	// True when assigning to `target` stores a value in an owner: a `var`, `out` or `in` binding, a field, or `r[]`.
+	private static bool isOwnerPlace(Node target)
+	{
+		target = TakeAction.unwrapParentheses(target);
+		if (target is Bracket bracket) return bracket.isValueOf;
+		var name = target as Name;
+		if (target is DotOperator dot) name = dot.nodeB as Name;
+		if (name == null || name is TypeName || name.define is not DataDefine data) return false;
+		return !data.isRef();
+	}
+
 	internal static DataDefine? findRebound(Node target)
 	{
 		target = TakeAction.unwrapParentheses(target);

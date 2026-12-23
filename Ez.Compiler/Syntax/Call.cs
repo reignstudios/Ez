@@ -369,10 +369,19 @@ public class Call : Bracket
 					if (source is not (CopyAction or TakeAction) && !producesOwnership && !isNil)
 					{
 						var scope = ownScope as CodeScope;
-						var move = TakeAction.tryImplicitTake(arg, ownModule, scope?.owner as KeyDefine, scope, this.openToken);
-						if (move == null)
-							throw new Compiler.Error($"An `in` argument requires `copy`, `take`, or a fresh owned value: {this.openToken.toError()}");
-						this.arguments[i] = arg = move;
+						// A value of an `@autoCopy` type that keeps its owner is copied; a binding that can hand its owner over is moved.
+						var copied = AutoCopy.wrap(arg, paramTypeName, ownModule, ownScope, this.openToken, true);
+						if (copied != arg)
+						{
+							this.arguments[i] = arg = copied;
+						}
+						else
+						{
+							var move = TakeAction.tryImplicitTake(arg, ownModule, scope?.owner as KeyDefine, scope, this.openToken);
+							if (move == null)
+								throw new Compiler.Error($"An `in` argument requires `copy`, `take`, or a fresh owned value: {this.openToken.toError()}");
+							this.arguments[i] = arg = move;
+						}
 					}
 				}
 

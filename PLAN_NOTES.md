@@ -151,6 +151,25 @@ Two additions outside the plan's list, both needed to make the page's examples t
 
 Still open after phase 7, for the phase 8 review:
 
-- `names.add("a")` with a literal needs `Text("a")` or `copy`, since an `in` parameter takes an owner. This is the automatic-copy question of phase 8.
+- `names.add("a")` with a literal needed `Text("a")` or `copy`. Solved by `@autoCopy` below.
 - A new text is still not a receiver (`a.slice(0, 2).isEmpty()`, `Text("42").toInt()`).
 - `Bool` to `Text` (see phase 6).
+
+## Text phases 8 and 9: automatic copies (`@autoCopy`)
+
+Asked for on 2026-12-22 after the review of phase 7: passing a literal to an `in` parameter needed an extra `out` local (`Ez.Examples/Person/Greet.z`).
+
+Done: a type attribute `@autoCopy`, set on `Text`. A value of a marked type that keeps its owner is copied where another owner takes it. `Greet.z` now passes `"Bob"` and `"Sue"` directly. Tests: `Pass/Text/TextAutoCopy.z` (counts every copy through the shared buffer), Fail tests `AutoCopyWithoutCopy` and `CopyNotAutomatic`.
+
+How it is built: the copy is inserted during resolution as an ordinary `copy` node (`AutoCopy.cs`), at the same four places as the conversions of phase 6. Ownership analysis and lowering see nothing new.
+
+Judgement calls to review:
+
+- **The name is `@autoCopy`**, to match `@autoInit` and `@toParam`. The plan's tentative name was `@autocopy`.
+- **Moves still move.** An `out` local or `in` parameter given to an owner hands its text over, as before, with no increment. Only a value that could not give its owner up is copied. So `init(in name Text) { me.name = name }` costs nothing, and `init(name Text) { me.name = name }` costs one increment.
+- **A literal to an `in` parameter is a copy of the literal**, which does nothing at run time: the record is passed as it is, never counted or freed.
+- **The attribute needs a declared `copy`** and is accepted on a `piece` or `tuple` only, since only they can declare one. Nothing checks that the `copy` is constant-time; that is the author's promise.
+- **This closed a hole in the explicit rule.** Before, `var s = bob.name`, `q.name = p.name`, `var e = names[0]` and `var b = someRef` compiled without `copy` and made a second record without running `copy`, so a `Text` buffer was released twice. Only a plain `var` or parameter name was refused. With `@autoCopy` all of these copy correctly for `Text`.
+- **The same hole is still open for a `piece` or `tuple` that is not marked**: reading one out of a field, an item or a `ref` into an owner is not refused and does not run its `copy`. It should become an error that asks for `copy`. I left it, because it is outside the text plan and may touch existing code; it is on this list for you.
+- I removed the now redundant `copy` from the examples I had migrated in phase 4 (`ECS.z`, `Animals.z`, `Greet.z`), from `Problem` in the library, and from the documentation examples. An explicit `copy` of a text is still valid and means the same.
+- A new text in a variadic position (`IO.write("%s", a + b)`) and a new text as a receiver are unchanged, still errors.

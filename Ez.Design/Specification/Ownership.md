@@ -18,6 +18,12 @@ The bindings these operations act on are defined in [Bindings.md](Bindings.md). 
 		- It runs for `copy value`, and inside the generated copy of any type that owns the piece or tuple in a field. A base type's `copy` runs before a derived one.
 		- It accepts attributes, such as `@unsafe`. Other type categories cannot declare one.
 	- **Shallow-copy types**: `enum`, `union`, `struct`, `trait`
+	- **Automatic copies (`@autoCopy`)**: a `piece` or `tuple` that declares `copy` may be marked `@autoCopy`. A value of such a type that keeps its owner is then copied, as if `copy` were written, where another owner takes it.
+		- The places: the value of a `var`, `out` or global declaration; the right side of `=` when the left is an owner (a `var`, `out` or `in` binding, a field, or `r[]`); an argument to an `in` parameter; and the value of a `return` from a function with an `out` result.
+		- The values that keep their owner: a `var` local, a global, a borrowed parameter, a `ref`, a loop variable, a field, an item reached through an index operator that returns a borrow, `r[]`, and a literal given to an `in` parameter.
+		- Nothing changes for a value that hands its owner over: a new value (a constructor or `out` result), an explicit `copy` or `take`, and an `out` local or `in` parameter, which still move. Binding or re-aiming a `ref` copies nothing.
+		- It is meant for a type whose `copy` is constant-time. `Text` is marked: its copy is one increment, and a copy of a literal does nothing.
+		- A `piece` or `tuple` that is not marked keeps the explicit rule: `var b = a` of a `var` local is an error that asks for `copy`.
 
 - **`take <target>`**:
 	- Transfers ownership out of `<target>` into another binding, call, or return.

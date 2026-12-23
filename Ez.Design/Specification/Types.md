@@ -79,6 +79,7 @@ The sections below are normative; the table is a summary.
 
 - **Record**: `{ string const C.Char[], count Count }`. `string` points at a NUL-terminated C string and is never `nil`. `count` is the number of characters, without the NUL.
 - **Buffer**: the characters follow a header `{ capacity UInt32, refs Int32 }`. `refs` is negative for a literal (never counted, never freed), `0` when one record holds the buffer, and `n` when `n` other records share it. `copy` shares the buffer and adds one; destruction takes one away and frees the buffer at zero.
+- **Automatic copies**: `Text` is marked `@autoCopy` ([Ownership.md](Ownership.md)), so `me.name = name`, `var s = bob.name`, `names.add(name)` and `Person("Bob")` to an `in` parameter copy without `copy` being written.
 - **Immutable characters**: `string` is `const`, so nothing outside `Text` writes a character. Changing a text makes a new value.
 - **Literals**: each distinct literal of a C file is one static record with the header in place (`EZTEXT` in `Ez.h`).
 	- A literal is addressable: it initializes or is assigned to an owner (`var a Text = "A"`, a field, a global), and it is borrowed like a variable (`greet("A")`, `ref x = "A"`).

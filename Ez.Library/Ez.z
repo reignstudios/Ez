@@ -64,7 +64,7 @@ error Error
 error Problem Error
 {
 	var me.message Text
-	init(message Text) { me.message = copy message }
+	init(message Text) { me.message = message }
 }
 
 #struct Weak<T Object|Entity>

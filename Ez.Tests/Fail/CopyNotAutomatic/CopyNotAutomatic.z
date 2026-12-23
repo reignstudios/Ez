@@ -1,0 +1,14 @@
+# A piece that is not marked `@autoCopy` is not copied for you: a `var` given to another owner needs `copy`.
+piece Counted
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	copy() { }
+	fini() { }
+}
+
+init()
+{
+	var a = Counted(1)
+	var b = a
+}

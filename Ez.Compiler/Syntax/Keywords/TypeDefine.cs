@@ -543,6 +543,7 @@ public class TypeDefine : KeyDefine
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
+		AutoCopy.validate(this);
 		if (this.hasAttribute<IntegerAttribute>() || this.hasAttribute<DecimalAttribute>())
 		{
 			if (!this.hasAttribute<ExternAttribute>())
