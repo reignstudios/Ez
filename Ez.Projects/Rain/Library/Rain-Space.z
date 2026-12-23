@@ -81,13 +81,13 @@
 
 # ---
 
-aspect Scale1D { var me.value Num @public }
-aspect Scale3D { var me.value Vec3D @public }
+aspect Scale1D { var me.value Num }
+aspect Scale3D { var me.value Vec3D }
 
 aspect Place3D
 {
-	var me.position Vec3D @public
-	var me.basis Basis3D @public
+	var me.position Vec3D
+	var me.basis Basis3D
 	
 	init()
 	{
@@ -98,8 +98,8 @@ aspect Place3D
 
 aspect Motion3D
 {
-	var me.linearVelocity Vec3D @public
-	var me.angularVelocity Vec3D @public
+	var me.linearVelocity Vec3D
+	var me.angularVelocity Vec3D
 	
 	init()
 	{

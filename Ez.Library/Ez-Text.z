@@ -34,7 +34,15 @@ piece Text @autoCopy
 	
 	# Conversions. A constructor marked `@autoInit` is called implicitly where a `Text` is expected,
 	# so `"Count: " + count` and `var label Text = 3.5` work. Other modules add their own with `impl Text`.
-	# `Bool` has no conversion yet: it is the same C type as `Char`, so the two constructors would collide.
+	# "true" or "false". Both are literals, which are never counted, so their characters are shared as they are.
+	init(value Bool) @autoInit @unsafe
+	{
+		var word Text = "false"
+		if value { word = "true" }
+		me.string = word.string
+		me.count = word.count
+	}
+
 	init(value Char) @autoInit @unsafe
 	{
 		var buffer = allocTextBuffer(1)

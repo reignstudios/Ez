@@ -130,7 +130,7 @@ object Account
 }
 ```
 
-The fields of a `struct` and a `union` are `@public` unless marked otherwise, because they are plain data. The same attributes work on a module-level `var`.
+The fields of a `struct` and a `union` are `@public` unless marked otherwise, because they are plain data. So are the fields of an `aspect`, which exists to be shared across the program. The same attributes work on a module-level `var`.
 
 Changing a part of a field counts as changing the field. If `circle.center` is read-only for you, then `circle.center.x = 1` and a call that changes it, such as `circle.center.reset()`, are errors too.
 

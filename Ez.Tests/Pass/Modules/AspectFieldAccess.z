@@ -1,0 +1,34 @@
+# The fields of an `aspect` are `@public` by default: a component is shared across the program.
+# A field can still be closed with `@private` or `@hidden`.
+
+module World
+{
+	aspect Health
+	{
+		var me.points Int
+		var me.armor Int @private
+
+		init(points Int)
+		{
+			me.points = points
+			me.armor = 1
+		}
+	}
+
+	entity Unit
+	{
+		var me.health Health
+		init(points Int) { me.health = Health(points) }
+	}
+
+	func harden(unit Unit) { unit.health.armor += 1 }
+	func armorOf(unit Unit) Int { return unit.health.armor }
+}
+
+init()
+{
+	ref unit = World.Unit(10)
+	unit.health.points -= 3
+	World.harden(unit)
+	if unit.health.points != 7 or World.armorOf(unit) != 2 { C.Lib.exit(1) }
+}

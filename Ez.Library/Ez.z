@@ -2,7 +2,8 @@
 #using @extern("stdlib.h")
 #using @extern("stdint.h")
 
-struct Bool    = C.Char # TODO: Make alias to `Ez.Unit`?
+# `true` or `false`. A type of its own, with the size of a `C.Char`, which it converts to and from.
+struct Bool @integer(true) @extern("char", RAM.byteSize, RAM.byteAlignment) @autoCast(C.Char)
 struct Unit    = C.Char
 struct Count   = C.Size # TODO: Make alias to `Ez.UIntPtr`?
 

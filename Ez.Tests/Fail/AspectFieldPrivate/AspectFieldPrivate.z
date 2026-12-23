@@ -1,0 +1,21 @@
+# An `aspect` field marked `@private` is closed to other module families, like any field.
+module World
+{
+	aspect Health
+	{
+		var me.armor Int @private
+		init() { me.armor = 1 }
+	}
+
+	entity Unit
+	{
+		var me.health Health
+		init() { me.health = Health() }
+	}
+}
+
+init()
+{
+	ref unit = World.Unit()
+	unit.health.armor = 5
+}

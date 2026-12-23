@@ -116,7 +116,7 @@ func vertexInputState(standard Bool, buffers SDL.GPUVertexBufferDescription[], a
 
 aspect MeshInstance3D
 {
-	ref me.resource MeshResource3D! @public
+	ref me.resource MeshResource3D!
 	#var me.material MeshMaterial!
 	
 	func pushTo(step RenderStep, port ViewPort, pos Vec3D) { pushTo(step, port, pos, Basis3D(), 1.0) }

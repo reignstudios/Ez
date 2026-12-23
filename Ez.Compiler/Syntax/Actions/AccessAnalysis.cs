@@ -62,10 +62,10 @@ internal static class AccessAnalysis
 		return ownModule;
 	}
 
-	// The fields of a `struct` and a `union` are plain data.
+	// The fields of a `struct` and a `union` are plain data. An `aspect` is a component shared across the program.
 	private static bool isPublicByDefault(VarDefine field)
 	{
-		return field.isMember() && field.ownDefine is TypeDefine owner && (owner.isStruct() || owner.isUnion());
+		return field.isMember() && field.ownDefine is TypeDefine owner && (owner.isStruct() || owner.isUnion() || owner.isAspect());
 	}
 
 	internal static bool canRead(VarDefine field, Module? user)

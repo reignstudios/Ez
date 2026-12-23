@@ -112,11 +112,7 @@ The plans (`PLAN_ACCESS.md`, `PLAN_ASSIGNMENTS.md`, `PLAN_TEXT*.md`) and their n
 
 Decisions to make:
 
-- [ ] Should the fields of an `aspect` be `@public` by default, like `struct` and `union`? Every Rain aspect field that was hit needed the attribute (`Place3D`, `Scale1D`, `Scale3D`, `Motion3D`, `MeshInstance3D.resource`).
-- [ ] The format of a `Num` converted to `Text`. It is `%g` today (six significant digits, `1e+06`). Alternatives: fixed decimals, or the shortest form that reads back to the same number.
-- [ ] `Bool` to `Text`. `Bool` and `Char` are the same C type, so `init(value Bool)` and `init(value Char)` collide in the generated C. Needs a real `Bool` type, or parameter names taken from the Ez alias in the mangled name. A `Bool` is refused today rather than written as a character.
-- [ ] `p += 1` on a `T*` is still pointer arithmetic. A `ref` asks for `r[] += 1`; decide whether an instance pointer should too.
-- [ ] A lent new text is dropped when its call returns, not at the end of the statement as the plan said. Safe, since a call that returns a borrow is refused. Change only if the literal reading is wanted.
+- [ ] Revisit the format of a `Num` converted to `Text`. It is `%g` today (six significant digits, `1e+06`), kept for now. The likely better choice is the shortest form that reads back to the same number (`0.1`, `1000000`, `3.14159265`), which needs a shortest-round-trip routine in the library; fixed decimals are the other option.
 
 Known holes:
 
@@ -137,6 +133,7 @@ Smaller gaps:
 - [ ] The `me` rule for an `@unsafe` `init` (section 10 of the removed assignments plan) is not built. Nothing uses it.
 - [ ] Only constructors are ranked by how closely numeric arguments fit. Ordinary overloaded functions still take the first match.
 - [ ] A value of an unrelated type given to a `struct` or `object` still reaches the C compiler. `piece` and `tuple` targets are checked at resolution.
+- [ ] `Bool` is a type of its own (`@integer`, the size of `C.Char`, `@autoCast(C.Char)`), but as an integer type it still converts both ways with every number and allows arithmetic. Decide whether it should be stricter: conversion to C only, and no arithmetic.
 - [ ] `@autoCopy` trusts that the type's `copy` is constant-time. Nothing checks it.
 - [ ] `Text.toNum()` can be off by one unit in the last place for long decimals. `toUpper`/`toLower` are ASCII only.
 - [ ] The append shortcut of `Text` grows by doubling and has not been benchmarked.

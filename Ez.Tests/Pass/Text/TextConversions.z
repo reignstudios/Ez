@@ -94,6 +94,14 @@ init()
 	# The explicit constructors are told apart by the exact type of their argument.
 	if Text(count) != "42" or Text(big) != "-9000000000" or Text(letter) != "x" { C.Lib.exit(13) }
 
+	# A `Bool` is a type of its own: it converts to a word, never to a character.
+	var yes = true
+	var isBig = count > 100
+	var words = "flags: " + yes + " " + isBig + " " + (count == 42)
+	if words != "flags: true false true" { C.Lib.exit(15) }
+	var no Text = false
+	if no != "false" or Text(yes) != "true" or lengthOf(yes) != 4 { C.Lib.exit(16) }
+
 	# A field of the value converts like any value.
 	var wrapper = Wrapper(point)
 	var inner Text = wrapper.point

@@ -540,6 +540,18 @@ public class BinaryOperator : Operator
 			case Token.Kind.DivideEqualOperator: operatorKind = Token.Kind.DivideOperator; break;
 		}
 
+		// A compound assignment on an instance pointer would move the pointer, where the value was meant.
+		var isCompound = operatorKind != this.token.kind || this.token.kind == Token.Kind.ModuloEqualOperator;
+		if (isCompound && this.token.line >= 0 && this.nodeA is not Bracket)
+		{
+			var leftMarks = this.nodeA.getTypeName()?.pointerTokens;
+			if (leftMarks != null && leftMarks.Length != 0 && TypeName.findLastArrayMark(leftMarks, leftMarks.Length) != leftMarks.Length - 1)
+			{
+				var written = this.nodeA.findTail<Name>()?.token.toText() ?? "p";
+				throw new Compiler.Error($"`{written}` is an instance pointer (`T*`); to change the value it points at, write `{written}[] {this.token.toText()} ...`. Pointer arithmetic needs an array pointer (`T[]`): {this.token.toError()}");
+			}
+		}
+
 		var rebound = findRebound(this.nodeA);
 		if (rebound != null && this.token.line >= 0)
 		{
