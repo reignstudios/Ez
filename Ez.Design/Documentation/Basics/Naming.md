@@ -34,7 +34,7 @@ init()
 {
 	var small Shapes.Circle
 	small.radius = Shapes.unitRadius
-	IO.print(Shapes.area(small))
+	IO.print("Area: `Shapes.area(small)`")
 }
 ```
 
