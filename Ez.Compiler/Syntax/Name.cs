@@ -122,6 +122,7 @@ public class Name : Node
 						throw new Compiler.Error($"`as` is not an operator; cast with `Type::value`: {this.token.toError()}");
 					if (this.define == null)
 					{
+						if (this.token.kind == Token.Kind.UpperCaseWord) ModuleLoader.failIfUnloaded(this.token);
 						var contextType = context?.getTypeDefine();
 						contextType = contextType?.getTypeDefine() ?? contextType;
 						var hint = ExtensionAccess.describe(this.token, contextType);

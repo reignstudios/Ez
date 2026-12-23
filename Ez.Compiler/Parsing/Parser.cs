@@ -633,6 +633,7 @@ public struct Parser
 	{
 		this.readWhile(Lexer.WordChars);
 		this.token.kind = Token.Kind.UpperCaseWord;
+		this.source.upperWords.Add(this.source.text.Substring(this.token.index, this.token.last - this.token.index));
 	}
 	#endregion
 

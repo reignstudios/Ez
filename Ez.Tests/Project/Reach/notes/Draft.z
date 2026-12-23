@@ -1,0 +1,3 @@
+# A folder that cannot name a module is never searched, so this file is never read.
+
+func broken( { return }

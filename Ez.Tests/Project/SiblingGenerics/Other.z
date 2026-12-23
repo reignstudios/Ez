@@ -1,0 +1,6 @@
+init()
+{
+	var numbers = List<Num>()
+	numbers.add(4.5)
+	if numbers.count != 1 { C.Lib.exit(1) }
+}

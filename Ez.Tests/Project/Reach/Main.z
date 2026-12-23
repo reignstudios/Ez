@@ -1,0 +1,29 @@
+# Every way a module can be named. A module that no loaded module names is not loaded.
+
+using Kit
+
+# The folder `Assets` holds no source file, so it is not a module and this type keeps its name.
+struct Assets
+{
+	var me.count Int
+	init() { me.count = 7 }
+}
+
+module Local
+{
+	func one() Int { return 1 }
+}
+
+init()
+{
+	var total = 0
+	total += Local.one()             # A `module Name { }` block.
+	total += Tools.two()             # `Kit.Tools`, through `using Kit`.
+	total += Side.three()            # A sibling at the top level.
+	total += Deep.Inner.Leaf.four()  # Named only by its full path.
+	total += Split.five()            # `Split.z` and `Split-more.z` are one module.
+	total += Split.Part.six()        # `Split.Part.z`.
+	var assets = Assets()
+	total += assets.count
+	if total != 28 { C.Lib.exit(1) }
+}

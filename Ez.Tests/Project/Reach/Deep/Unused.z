@@ -1,0 +1,1 @@
+func never() Int { return 0 }

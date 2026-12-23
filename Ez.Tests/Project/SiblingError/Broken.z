@@ -1,0 +1,3 @@
+# Not valid Ez: the build of `Main` must not read this file.
+
+func broken( { return }

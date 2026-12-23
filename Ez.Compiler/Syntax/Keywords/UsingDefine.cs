@@ -69,6 +69,7 @@ public class UsingDefine : AttributedNode
 		var module = Compiler.findPackageModule(name.token);
 		if (module != null) return module;
 
+		ModuleLoader.failIfUnloaded(name.token);
 		throw new Compiler.Error($"Failed to resolve using statement top '{name.token.toError()}': Was not found.");
 	}
 
@@ -85,6 +86,7 @@ public class UsingDefine : AttributedNode
 			}
 		}
 
+		ModuleLoader.failIfUnloaded(name.token);
 		throw new Compiler.Error($"Failed to resolve using statement '{name.token.toError()}': Was not found.");
 	}
 

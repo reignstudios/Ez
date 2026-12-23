@@ -16,6 +16,8 @@ public class Module : KeyDefine
 	// These are accumulated defines used by this module which are needed for C output.
 	public Package? ownPackage;
 	public ConfigFile[]? configFiles;
+	// The module's path inside its package when it is made from files; null for a `module Name { }` block.
+	internal string[]? filePath;
 
 	public ExternAttribute[]? usedUseExtern;
 	public UsedDefine<TypeDefine>[]? usedTypeDefines;
@@ -55,7 +57,7 @@ public class Module : KeyDefine
 		{
 			foreach (var packagePath in packagePaths)
 			{
-				Compiler.addPackage(configFile.resolvePath(packagePath));
+				Compiler.addPackage(configFile.resolvePath(packagePath), this.ownPackage);
 			}
 		}
 	}

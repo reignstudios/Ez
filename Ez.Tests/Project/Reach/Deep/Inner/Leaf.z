@@ -1,0 +1,8 @@
+# `Near` is a sibling of the enclosing module `Deep.Inner`, and `Extra` a block inside it.
+
+module Extra
+{
+	func three() Int { return 3 }
+}
+
+func four() Int { return Near.one() + Extra.three() }

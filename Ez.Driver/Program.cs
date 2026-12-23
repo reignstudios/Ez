@@ -68,6 +68,8 @@ static class Program
 		Console.WriteLine("  Building:");
 		Console.WriteLine("   -single  -- Build single-threaded.");
 		Console.WriteLine("   -rebuild -- Recompile all C modules.");
+		Console.WriteLine("   -reparse -- Load every module of every package, not only those the entry module reaches.");
+		Console.WriteLine("               (`test`, `check` and `parse` always do.)");
 		Console.WriteLine("   -allocC  -- Use C allocator (malloc/free).");
 		Console.WriteLine("   -allocEz -- Use Ez allocators (default).");
 		Console.WriteLine();
@@ -129,6 +131,7 @@ static class Program
 		var mainModuleLang = Compiler.Language.C;
 
 		var rebuild = false;
+		var reparse = false;
 		bool useParallel = true;
 
 		var cStandard = CStandard.Default;
@@ -144,6 +147,7 @@ static class Program
 			switch (arg)
 			{
 				case "-rebuild": rebuild = true; break;
+				case "-reparse": reparse = true; break;
 				case "-single": useParallel = false; break;
 				//case "-noWrite": writeFiles = false; break;
 				//case "-noBuild": buildFiles = false; break;
@@ -233,12 +237,17 @@ static class Program
 		{
 			//case Command.Build: break;
 			case Command.Run: runProgram = true; break;
-			case Command.Test: testProgram = true; break;
-			//case Command.Parse: parseOnly = true; break;
+			// `test`, `check` and `parse` cover the whole folder: a file nothing reaches is checked too.
+			case Command.Test:
+				testProgram = true;
+				reparse = true;
+				break;
+			case Command.Parse: reparse = true; break;
 			case Command.Write: buildFiles = false; break;
 			case Command.Check:
 				writeFiles = false;
 				buildFiles = false;
+				reparse = true;
 				break;
 		}
 
@@ -262,7 +271,7 @@ static class Program
 		var libPackage = Compiler.addPackage(ezLibraryDir);
 		var mainPackage = Compiler.addPackage(workingDir);
 
-		timePass("├ #", "Parse syntax.", Compiler.parse);
+		timePass("├ #", "Parse syntax.", () => { mainModuleName = Compiler.parse(libPackage, mainPackage, mainModuleName, reparse); });
 
 		if (command == Command.Parse)
 		{

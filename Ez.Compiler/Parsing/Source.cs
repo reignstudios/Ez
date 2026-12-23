@@ -20,6 +20,9 @@ public class SourceFile : Source
 
 	public readonly SourceScope scope; // !
 
+	// Every UpperCase word in the text, noted as it is read. A module can only be named by such a word.
+	internal readonly System.Collections.Generic.HashSet<string> upperWords = new();
+
 	public SourceFile(string path, string text, SourceScope scope, System.DateTime lastWriteUtc = default) : base(text)
 	{
 		this.path = path;

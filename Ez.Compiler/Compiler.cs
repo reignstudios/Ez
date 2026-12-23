@@ -138,33 +138,6 @@ public class Compiler
 
 	// ---
 
-	// Folders that hold build output by default; they are never searched for modules.
-	// The cache can hold generated `.z` files, which must not be read back as source.
-	private const string defaultBuildName = "bin";
-	private const string defaultCacheName = "cache";
-
-	private static string[] getEzFiles(string path)
-	{
-		var files = new List<string>();
-		collectEzFiles(path, files);
-		return files.ToArray();
-	}
-
-	private static void collectEzFiles(string path, List<string> files)
-	{
-		foreach (var file in Directory.EnumerateFiles(path, "*.z"))
-		{
-			files.Add(file);
-		}
-
-		foreach (var directory in Directory.EnumerateDirectories(path))
-		{
-			var name = Path.GetFileName(directory);
-			if (name == defaultBuildName || name == defaultCacheName) continue;
-			collectEzFiles(directory, files);
-		}
-	}
-
 	public static Module? findPackageModule(Token nameToken)
 	{
 		foreach (var package in packages)
@@ -195,13 +168,21 @@ public class Compiler
 		workingPath = path;
 	}
 
+	// Each entry module has its own folder in the cache, so the programs of one folder do not overwrite each other.
+	// It holds `build.ini` and one folder per backend.
+	private static string entryCachePath()
+	{
+		return Path.Combine(workingCachePath, mainModule!.textPath());
+	}
+
 	private static string setupLanguageCachePath(Language language)
 	{
+		var entryPath = entryCachePath();
 		string cachePath;
 		switch (language)
 		{
-			case Language.C: cachePath = Builder_C.setupPaths(workingCachePath); break;
-			case Language.Ez: cachePath = Builder_Ez.setupPaths(workingCachePath); break;
+			case Language.C: cachePath = Builder_C.setupPaths(entryPath); break;
+			case Language.Ez: cachePath = Builder_Ez.setupPaths(entryPath); break;
 			default: throw new Exception($"Failed to build: Invalid language - ${language.ToString()}");
 		}
 		return cachePath;
@@ -217,139 +198,11 @@ public class Compiler
 
 	// ---
 
-	public static Package addPackage(string path, bool isRelative = false)
+	// Registers a package folder. Its modules are loaded by `parse`, when something can name them.
+	// `dependent` is the package whose `.ini` named this one.
+	public static Package addPackage(string path, Package? dependent = null)
 	{
-		Console.Write("║ ├ ");
-		Console.WriteLine(path);
-
-		if (isRelative)
-		{
-			var dir = Directory.GetCurrentDirectory();
-			path = Path.GetFullPath(path, dir);
-		}
-
-		if (!Directory.Exists(path))
-		{
-			var dir = Directory.GetCurrentDirectory();
-			throw new Error($"Failed to add package: Path must be a directory\n - find '{path}'\n - from '{dir}'");
-		}
-
-		//var pathDirectory = path; // HACK TODO: Remove once we know this is the right direction!
-
-		var pathName = Path.GetFileNameWithoutExtension(path);
-		if (string.IsNullOrEmpty(pathName))
-		{
-			throw new Error("Failed to add package: Path name is invalid.");
-		}
-
-		var packageNameToken = newNameSourceToken(pathName);
-		var packageKeyToken = newNameSourceToken("package");
-
-		var package = new Package(packageKeyToken, packageNameToken, path);
-		package.setDefinition(new CodeScope());
-
-		var packageFileNames = getEzFiles(path);
-		var packageModuleNames = new List<string>(packageFileNames);
-
-		for (int i = 0; i < packageFileNames.Length; i++)
-		{
-			var relativePath = Path.GetRelativePath(path, packageFileNames[i]);
-			packageModuleNames[i] = Path.ChangeExtension(relativePath, null).Replace('.', Path.DirectorySeparatorChar); // Remove `.z`	but keep full path.
-		}
-
-		for (int i = 0; i < packageFileNames.Length; i++)
-		{
-			var pathSegments = packageModuleNames[i].Split(Path.DirectorySeparatorChar);
-			loadSourceFiles(package, package, packageFileNames[i], pathSegments, 0);
-		}
-
-		loadConfigFiles(package);
-		packages = packages.Add(package);
-		
-		return package;
-	}
-
-	private static void loadSourceFiles(Package ownPackage, Module ownModule, string path, string[] pathSegments, int pathSegmentIndex)
-	{
-		// Recursively find and create Module definitions per path.
-
-		var ownScope = ownModule.definition as CodeScope;
-		if (ownScope == null) throw new Error("loadSourceFilesRecursive: Definition is NOT a scope.");
-
-		// Find or create the module for this segment.
-		var moduleName = pathSegments[pathSegmentIndex].Split('-')[0]; // Namespace by filename text BEFORE hypen.
-		if (!isModuleName(moduleName))
-			throw new Error($"A module name must be an UpperCase word, but `{moduleName}` is not: '{path}'\n - The text after a `-` in a file or folder name is free; the text before it names the module.");
-		var module = ownScope.modules?.FirstOrDefault(m => m.nameToken.isText(moduleName));
-		if (module == null)
-		{
-			var moduleNameToken = newNameSourceToken(moduleName);
-			var moduleKeyToken = newNameSourceToken("module");
-			module = new Module(ownPackage, ownModule, ownModule, ownScope, moduleKeyToken, null, moduleNameToken, null);
-			module.setDefinition(new SourceScope());
-			ownScope.addNode(module);
-		}
-
-		// Do next load recurvise step.
-		var nextSegmentIndex = pathSegmentIndex + 1;
-		if (nextSegmentIndex >= pathSegments.Length)
-		{
-			loadModuleSourceFile(module, path);
-		}
-		else
-		{
-			// Recursively process the next segment.
-			loadSourceFiles(ownPackage, module, path, pathSegments, nextSegmentIndex);
-		}
-	}
-
-	private static void loadModuleSourceFile(Module module, string sourcePath)
-	{
-		var moduleScope = module.definition as SourceScope;
-		if (moduleScope == null) throw new Error("loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
-
-		var modified = File.GetLastWriteTimeUtc(sourcePath);
-		var moduleSource = new SourceFile(sourcePath, File.ReadAllText(sourcePath), moduleScope, modified);
-		if (moduleSource.lastWriteUtc > module.latestSourceWriteUtc) module.latestSourceWriteUtc = moduleSource.lastWriteUtc;
-		moduleScope.addSource(moduleSource);
-	}
-
-	private static void loadConfigFiles(Package package)
-	{
-		var packageScope = package.definition as CodeScope;
-		if (packageScope == null) throw new Error("loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
-		if (packageScope.modules == null) return; // Skip empty package.
-
-		foreach (var module in packageScope.modules)
-		{
-			loadModuleConfigFile(module);
-		}
-	}
-
-	private static void loadModuleConfigFile(Module module)
-	{
-		var moduleScope = module.definition as SourceScope;
-		if (moduleScope == null) throw new Error("loadModuleSourceFiles: Found module who's definition is NOT a ScourceScope.");
-
-		foreach (var sourceFile in moduleScope.sourceFiles)
-		{
-			var configPath = Path.ChangeExtension(sourceFile.path, ".ini");
-			if (!File.Exists(configPath)) continue;
-
-			var configLines = File.ReadAllLines(configPath);
-			if (configLines.Length == 0) continue; // Ignore empty config files.
-
-			var moduleConfig = new ConfigFile(configLines, Path.GetDirectoryName(Path.GetFullPath(configPath))!);
-			module.addConfig(moduleConfig);
-		}
-
-		if (moduleScope.modules != null)
-		{
-			foreach (var subModule in moduleScope.modules)
-			{
-				loadModuleConfigFile(subModule);
-			}
-		}
+		return ModuleLoader.registerPackage(path, dependent);
 	}
 
 	public static void setupLibraryPackage(Package package)
@@ -468,36 +321,23 @@ public class Compiler
 
 		// The executable goes to a local `bin` folder and the cache sits inside the build folder, unless told otherwise.
 		if (buildDirectory != null) buildPath = Path.GetFullPath(buildDirectory, workingPath);
-		if (buildPath == null) buildPath = Path.Combine(workingPath, defaultBuildName);
+		if (buildPath == null) buildPath = Path.Combine(workingPath, ModuleLoader.defaultBuildName);
 
 		if (cacheDirectory != null) cachePath = Path.GetFullPath(cacheDirectory, workingPath);
-		if (cachePath == null) cachePath = Path.Combine(buildPath, defaultCacheName);
+		if (cachePath == null) cachePath = Path.Combine(buildPath, ModuleLoader.defaultCacheName);
 
 		workingBuildPath = buildPath;
 		workingCachePath = cachePath;
 	}
 
-	private static Token newNameSourceToken(string name)
-	{
-		var moduleNameSource = new Source(name);
-		var moduleNameToken = Token.TypeName(moduleNameSource);
-		return moduleNameToken;
-	}
+	// The library modules the compiler itself names: in the code it injects, and in `setupLibraryPackage`.
+	private static readonly string[][] libraryRoots = [["Ez"], ["Ez", "RAM"], ["C"], ["C", "Lib"], ["C", "Math"]];
 
-	// A module name is an UpperCase word: an upper-case letter, then letters, digits and `_`.
-	internal static bool isModuleName(string name)
-	{
-		if (name.Length == 0 || !Lexer.inCharacterSet(name[0], Lexer.UpperCaseWordChars)) return false;
-		for (var i = 1; i < name.Length; ++i)
-		{
-			if (!Lexer.inCharacterSet(name[i], Lexer.WordChars)) return false;
-		}
-		return true;
-	}
-
-	// ---
-
-	public static void parse()
+	// Loads and parses the modules of the program.
+	// By default these are the modules the entry module can reach: the entry module and the library roots,
+	// then every module that a word in a loaded module can name. With `reparse`, every module of every package.
+	// Returns the name of the entry module when it was chosen here, which is when none was given.
+	public static string? parse(Package libraryPackage, Package programPackage, string? mainName, bool reparse)
 	{
 		stage = Stage.Parse;
 
@@ -505,41 +345,23 @@ public class Compiler
 		Console.WriteLine("║ .PARSING: │");
 		Console.WriteLine("║ ┌─────────┘");
 
-		foreach (var package in packages)
+		ModuleLoader.loadAll = reparse;
+		foreach (var root in libraryRoots)
 		{
-			parseModulesRecursive(package, package);
+			ModuleLoader.loadPath(libraryPackage, root);
 		}
-	}
 
-	private static void parseModulesRecursive(Module module, Package package)
-	{
-		Console.Write("║ ├─ ");
-		Console.WriteLine(module.textPath());
-
-		// Parse all sources.
-		if (module.definition is CodeScope moduleScope)
+		if (reparse)
 		{
-			if (module.definition is SourceScope moduleSourceScope)
-			{
-				foreach (var source in moduleSourceScope.sourceFiles)
-				{
-					moduleSourceScope.injectParsedSource(package, module, module, source, moduleScope);
-				}
-			}
+			ModuleLoader.loadEverything();
+			return mainName;
+		}
 
-			// Recursively parse sub modules.
-			if (moduleScope.modules != null)
-			{
-				foreach (var m in moduleScope.modules)
-				{
-					parseModulesRecursive(m, package);
-				}
-			}
-		}
-		else
-		{
-			throw new Error($"Failed to parse Module '{module.nameToken.toError()}': Invalid definition.");
-		}
+		if (mainName == null) mainName = ModuleLoader.findEntryName(programPackage);
+		string[] mainPath = [mainName];
+		if (ModuleLoader.loadPath(programPackage, mainPath) == null) throw new Error($"Module '{mainName}' was not found.");
+		ModuleLoader.loadPending();
+		return mainName;
 	}
 
 	// ---
@@ -839,7 +661,7 @@ public class Compiler
 
 		// Setup cache directory path for language.
 		var cachePath = setupLanguageCachePath(language); // TODO: Handle per-module in the future.
-		var buildPlan = language == Language.C && buildFiles ? new BuildPlan(cachePath, rebuild) : null;
+		var buildPlan = language == Language.C && buildFiles ? new BuildPlan(entryCachePath(), language.ToString(), rebuild) : null;
 
 		// Setup multi-threading options.
 		var maxThreads = Environment.ProcessorCount;
@@ -1100,8 +922,17 @@ public class Compiler
 					var sourcePath = config.resolvePath(runtimeFile);
 					var destinationPath = Path.Combine(workingBuildPath, Path.GetFileName(sourcePath));
 					var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-					if (!string.Equals(sourcePath, destinationPath, comparison))
-						File.Copy(sourcePath, destinationPath, overwrite: true);
+					if (string.Equals(sourcePath, destinationPath, comparison)) continue;
+
+					// A copy that is already in place is left alone, so a build that changes nothing writes nothing.
+					var sourceInfo = new FileInfo(sourcePath);
+					var destinationInfo = new FileInfo(destinationPath);
+					if (destinationInfo.Exists && sourceInfo.Exists &&
+						destinationInfo.Length == sourceInfo.Length &&
+						destinationInfo.LastWriteTimeUtc == sourceInfo.LastWriteTimeUtc) continue;
+
+					File.Copy(sourcePath, destinationPath, overwrite: true);
+					File.SetLastWriteTimeUtc(destinationPath, sourceInfo.LastWriteTimeUtc);
 				}
 			}
 		}
@@ -1188,6 +1019,15 @@ public static class ArrayExtensions
 		var newArray = new T[array.Length + 1];
 		newArray[0] = item;
 		array.CopyTo(newArray, 1);
+		return newArray;
+	}
+
+	public static T[] InsertAt<T>(this T[] array, int index, T item)
+	{
+		var newArray = new T[array.Length + 1];
+		Array.Copy(array, 0, newArray, 0, index);
+		newArray[index] = item;
+		Array.Copy(array, index, newArray, index + 1, array.Length - index);
 		return newArray;
 	}
 

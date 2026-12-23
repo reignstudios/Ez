@@ -117,6 +117,31 @@ public class CodeScope : Scope
 		}
 	}
 
+	// A module made from files goes before everything else in its parent, in name order,
+	// so the order of modules does not depend on the order they were loaded in.
+	internal void insertFileModule(Module module)
+	{
+		var name = module.nameToken.toText();
+
+		var nodeIndex = 0;
+		while (nodeIndex < this.nodes.Length &&
+			this.nodes[nodeIndex] is Module { filePath: not null } before &&
+			ModuleLoader.compareNames(before.nameToken.toText(), name) < 0) nodeIndex++;
+		this.nodes = this.nodes.InsertAt(nodeIndex, module);
+
+		if (this.modules == null)
+		{
+			this.modules = [module];
+			return;
+		}
+
+		var moduleIndex = 0;
+		while (moduleIndex < this.modules.Length &&
+			this.modules[moduleIndex].filePath != null &&
+			ModuleLoader.compareNames(this.modules[moduleIndex].nameToken.toText(), name) < 0) moduleIndex++;
+		this.modules = this.modules.InsertAt(moduleIndex, module);
+	}
+
 	private void tryAddDefine(Node node)
 	{
 		if (node is Module module) this.addModule(module);

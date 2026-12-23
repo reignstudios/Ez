@@ -1,0 +1,6 @@
+# `Main.ini` names two packages, and both have a top-level module `Shared`.
+
+init()
+{
+	if Shared.one() != 1 { C.Lib.exit(1) }
+}

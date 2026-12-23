@@ -11,10 +11,54 @@ Part of the [Ez language specification](../Overview.md).
 - **A file or folder name maps to a module path.** A `.` and a folder separator both split the name into segments, and each segment names one module: `Ez/Math.z` and `Ez.Math.z` are both module `Ez.Math`.
 - **The text after the first `-` in a segment is not part of the module name.** `Ez-List.z` and `Ez-Text.z` are both part of module `Ez`, next to `Ez.z`. This is how a large module is split over several files, and how generated code is added to a module. The text after the `-` is free-form. All files of a module share one scope.
 - Each `.ini` config file which corresponds to an adjacent `.z` file provides additional configuration for the source (and its namespace).
-- Folders named `bin` or `cache` (lowercase) hold build output and are never searched for modules.
-- The executable is built into a `bin` folder in the working directory, or the `[Ez]` `BuildPath`. The build cache is the `cache` folder inside the build folder, or the `[Ez]` `CachePath`.
+- A folder whose name is not a module name is never searched for modules. `bin` and `cache`, which hold build output by default, are two such folders.
 - Relative paths in `[Ez]` `PackagePaths` are resolved from the directory containing the `.ini` file.
 - A top-level module in a loaded package can be referenced by its qualified name (such as `SDL.Window`) without a `using` statement. `using` makes the target module's own names available unqualified; it does not re-export the target's imports or enclosing scopes.
+
+## Packages
+
+- A **package** is a folder of modules. A program has the library package, the package of the working folder, and the packages its `.ini` files name in `[Ez]` `PackagePaths`.
+- A package is registered once, however many `.ini` files name it.
+- The `.ini` of a module is read when the module is loaded ("Loading modules" below). A package that is named only in the `.ini` of a module the program does not load is not part of the program. A program that uses a package names it in the `.ini` of a module it loads; it does not get the packages of a package it merely lists.
+- **A top-level module name belongs to one package.** The same top-level name in two packages of a program is an error that names both folders. A module of the program can still share its name with a module *inside* a library module (a top-level `IO` beside the library's `Ez.IO`); lookup then finds the nearer one first.
+
+## Loading modules
+
+A build reads only what the entry module can reach. The intent is that a program pays for the modules it uses, and that the programs of one folder do not depend on each other.
+
+- The build starts from the entry module and the library modules the compiler itself relies on (`Ez`, `Ez.RAM`, `C`, `C.Lib`, `C.Math`).
+- **A module is loaded whole.** All its files are read, because they share one scope, and its `.ini` files are read with them.
+- **The modules that enclose a loaded module are loaded too**, because lookup reads their declarations. Their other child modules are not.
+- **A child of a loaded module is loaded once its name is written.** That is: when an UpperCase word with the child's name appears anywhere in the source of a loaded module. The top-level modules of a package are the children of the package.
+- The rule is wider than name lookup on purpose. A type that shares its name with a module loads that module. This costs time and never changes meaning: a module that nothing uses is not built into the program.
+- A module can only be named by an UpperCase word, which is why the word is enough. Lookup itself is unchanged: child modules, enclosing modules and their children, `using`, the top-level modules of every package, then `Ez`.
+- **A module that nothing names is not read.** Its errors are not reported, it adds nothing to the generated code, and the packages its `.ini` names are not loaded.
+- `-reparse` loads every module of every package instead, and so reports the errors of every file. `ez check`, `ez test` and `ez parse` always do this: they cover the whole folder. `-reparse` does not recompile anything by itself; that is `-rebuild`.
+- A folder name without a source file below it is not a module. A folder of assets named `Shaders` does not hide a type named `Shaders`.
+- The order of a module's files, and of the modules in their parent, is by name. It does not depend on what was loaded first or on the file system.
+
+## Build output
+
+- The executable is built into a `bin` folder in the working directory, or the `[Ez]` `BuildPath`. The build cache is the `cache` folder inside the build folder, or the `[Ez]` `CachePath`.
+- **Each entry module has its own folder in the cache**, named after the module. It holds `build.ini` and one folder per backend; the `C` backend keeps its generated sources in `src` and its objects in `obj`.
+
+	```
+	bin/
+	  A.exe
+	  B.exe
+	  cache/
+	    A/
+	      build.ini
+	      C/
+	        src/*.c
+	        obj/*.o
+	    B/
+	      ...
+	```
+
+- So two programs in one folder share `bin` and nothing else. The generated code of a library module depends on the program (which specializations of a generic type it uses), which is why it is not shared.
+- `build.ini` records the compile and link commands and the object timestamps, with one pair of sections per backend (`[C last]`, `[C modules]`).
+- **A build with nothing changed writes nothing**: no cache file, no generated source, no object, no executable.
 
 ## Source text
 
@@ -72,4 +116,4 @@ Not covered yet: a function can return a borrow of an inline field, and the call
 
 ## Program entry point
 
-A module can declare one program entry point with `init() { ... }`. It takes no parameters and returns no value. Without an explicit target, Ez selects the entry point only when exactly one top-level module in the project declares one. `func main()` is an ordinary function.
+A module can declare one program entry point with `init() { ... }`. It takes no parameters and returns no value. Without an explicit target, Ez selects the entry point only when exactly one top-level module in the working folder declares one. To find it, the top-level modules of the working folder are parsed, so a syntax error in one of them is reported even when the program does not use that module; naming the entry module (`ez build Main`) avoids this. `func main()` is an ordinary function.

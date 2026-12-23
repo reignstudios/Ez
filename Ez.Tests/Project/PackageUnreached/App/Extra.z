@@ -1,0 +1,6 @@
+# Reaches the package that `Extra.ini` names.
+
+init()
+{
+	if Thing.five() != 5 { C.Lib.exit(1) }
+}

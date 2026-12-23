@@ -40,6 +40,17 @@ for /d %%D in ("%~dp0Fail\*") do (
 	)
 )
 
+echo.
+echo === Running Project Tests ===
+for /d %%D in ("%~dp0Project\*") do (
+	call "%~dp0Run-Project.bat" %%~nxD
+	if !ERRORLEVEL! EQU 0 (
+		set /a PASS_COUNT+=1
+	) else (
+		set /a FAIL_COUNT+=1
+	)
+)
+
 if exist "!TEMP!\ez_test_out.txt" del /q "!TEMP!\ez_test_out.txt"
 
 echo.

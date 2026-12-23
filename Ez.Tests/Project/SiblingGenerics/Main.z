@@ -1,0 +1,8 @@
+# `Other.z` uses `List<Num>`; this program only uses `List<Int>`.
+
+init()
+{
+	var numbers = List<Int>()
+	numbers.add(4)
+	if numbers.count != 1 { C.Lib.exit(1) }
+}
