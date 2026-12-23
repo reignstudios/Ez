@@ -1,0 +1,96 @@
+---
+title: Overview
+description: The entity component system built into Ez: aspects, entities and all loops.
+nav_order: 6000
+---
+
+# ECS
+
+Ez has an entity component system (ECS) built into the language.
+
+- An **aspect** is a component: a small block of data such as a position or a health value.
+- An **entity** is a type made of aspects, plus any ordinary fields it needs.
+- An **`all` loop** visits every aspect of a kind, across every entity type that has one.
+
+## Intent
+
+In data-oriented code the same kind of data is stored together and processed in tight loops. The ECS gives that layout to types that are still written and used like ordinary objects: the fields of an entity read as fields, and the compiler keeps the aspects of each entity type in packed arrays.
+
+## Example
+
+```ez
+using Ez.Math
+
+aspect Life { var me.health Num }
+aspect Place2D { var me.position Vec2D }
+aspect Motion2D { var me.velocity Vec2D }
+
+entity Spaceship
+{
+	var me.name Text
+
+	var me.life Life
+	var me.place Place2D
+	var me.motion Motion2D
+
+	init(name Text)
+	{
+		me.name = name
+		me.life.health = 100
+		me.place.position = Vec2D(1, 2)
+		me.motion.velocity = Vec2D(3, 3)
+	}
+}
+
+entity Turret
+{
+	var me.life Life
+	var me.place Place2D
+
+	init()
+	{
+		me.life.health = 1000
+		me.place.position = Vec2D(999, 666)
+	}
+}
+
+init()
+{
+	ref ship = Spaceship("XWing")       # The ECS owns it. A `ref` holds it.
+	ref turret = Turret()
+
+	all place Place2D, motion Motion2D {    # Only spaceships have both.
+		place.position.x += motion.velocity.x
+		place.position.y += motion.velocity.y
+	}
+
+	all life Life {                         # Spaceships and turrets alike.
+		IO.print("Life: `life.health`")
+	}
+
+	free turret                             # An entity lives until it is freed.
+	IO.print("`ship.name` is at `ship.place.position.x`")
+}
+```
+
+## Limits at a glance
+
+- An entity is never owned by a variable. It is created into the ECS, held by `ref`, and removed with `free`.
+- An aspect exists only as a field of an entity.
+- A field that refers to another entity is a weak reference and is checked before use.
+- Entities still alive when the program ends are finalized then.
+
+## Pages
+
+| Page | What it covers |
+|---|---|
+| [All loops](AllLoops.md) | Visiting aspects or entities with `all` |
+| [Storage](Storage.md) | How aspects are stored, and what `free` does to the order |
+| [References](References.md) | Links between entities, and a `piece` that holds aspects |
+
+The two type categories have their own pages: [Entity](../Types/Entity.md) and [Aspect](../Types/Aspect.md).
+
+## Specification
+
+- [Entity component system](../../Specification/ECS.md)
+- [Type categories: `entity`](../../Specification/Types.md#entity) and [`aspect`](../../Specification/Types.md#aspect)
