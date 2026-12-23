@@ -2904,6 +2904,11 @@ internal sealed class Lowering
 					lowered.Add(IrValue.ofText(bareArgument.token.toText(), cStringType));
 					continue;
 				}
+				if (BinaryOperator.isFreshText(argument))
+				{
+					lowered.Add(this.textCharacters(IrValue.read(this.lowerPendingText(argument))));
+					continue;
+				}
 				var variadic = this.lowerValue(argument);
 				var toParam = findToParam(this.typeOf(argument));
 				if (this.isTextType(variadic.type)) variadic = this.textCharacters(variadic);

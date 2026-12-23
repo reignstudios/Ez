@@ -2,8 +2,26 @@ using @extern("stdio.h") # TODO: Use `Ez.C`
 
 #func read() Text # TODO: Alias `StdIO.fread`
 
-# TODO: Alias `StdIO.puts`?
-func print(text const C.Char*) @extern("puts")
-
-# Formatted output, C style.
+# Formatted output, C style. The format is a C string.
 func printf(format const C.Char*, ...) @extern("printf")
+
+# Writes the text exactly as it is.
+func write(message Text) @unsafe
+{
+	printf("%.*s", Int::message.count, message.string)
+}
+
+# Writes a C string exactly as it is, without making a `Text` of it.
+func write(message const C.Char*) @unsafe
+{
+	printf("%s", message)
+}
+
+# Writes the text and ends the line.
+func print(message Text) @unsafe
+{
+	printf("%.*s\n", Int::message.count, message.string)
+}
+
+# Writes a C string and ends the line, without making a `Text` of it.
+func print(message const C.Char*) @extern("puts")

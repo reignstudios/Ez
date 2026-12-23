@@ -325,6 +325,14 @@ public class Call : Bracket
 			for (int i = count; i < this.arguments.Length; ++i)
 			{
 				CopyAction.validateOwningTarget(this.arguments[i], Token.Kind.None);
+
+				// A new text in a variadic position is lent: a temporary holds it until the call returns.
+				if (BinaryOperator.isFreshText(this.arguments[i]))
+				{
+					if (this.returnsBorrow())
+						throw new Compiler.Error($"Cannot pass a new `Text` to `{this.funcDefine.nameToken.toText()}`, which returns a borrow that could refer to it; assign the text to a `var` first: {this.openToken.toError()}");
+					markOwnerConsumed(this.arguments[i]);
+				}
 			}
 
 			for (int i = 0; i < count; ++i)

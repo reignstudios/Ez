@@ -1,0 +1,36 @@
+# `IO.write` writes a text exactly, `IO.print` ends the line, and `IO.printf` is C's formatted output.
+# The output itself is not checked here; this shows what each one accepts.
+
+init()
+{
+	var name = "Bob"
+	var count = 3
+
+	# A literal, a text, and a new text, which is lent until the call returns.
+	IO.print("plain")
+	IO.print(name)
+	IO.print("Hello " + name)
+	IO.write("no line end, ")
+	IO.write(name + "\n")
+
+	# A `%` is only a character: the text is not a format.
+	IO.print("100%s done %d")
+
+	# An empty text, and values that convert to a text.
+	IO.print("")
+	IO.print(count)
+	IO.print(count > 2)
+	IO.print(2.5)
+	IO.print('x')
+
+	# A C string is written as it is, without a copy.
+	var raw const C.Char* = name.string
+	IO.print(raw)
+	IO.write(raw)
+	IO.write("\n")
+
+	# C formats, with a new text lent in a variadic position.
+	IO.printf("%d items\n", count)
+	IO.printf("%s has %d\n", name, count)
+	IO.printf("%s\n", "Hello " + name)
+}
