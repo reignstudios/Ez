@@ -563,19 +563,19 @@ func updateHits(
 				
 				if target < rockCount {
 					removed = i + 1
-					impact = origin + travel * closest
+					impact[] = origin + travel * closest
 					
 					ref rock = rocks[target]
 					var center = rock.center
 					var outward = impact - center
 					var scale = 32 / outward.dot().sqrt().max(0.001)
 					
-					impactMotion = outward * scale
+					impactMotion[] = outward * scale
 					
 					rock.hits += 1
 					if rock.hits >= 5 {
-						burst = rock.center
-						radius = rock.scale
+						burst[] = rock.center
+						radius[] = rock.scale
 						rock.hits = 0
 						rock.center = Vec3D(
 							camera.x + randomRange(-200, 200),

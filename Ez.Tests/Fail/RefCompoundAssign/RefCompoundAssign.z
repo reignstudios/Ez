@@ -1,0 +1,7 @@
+# A compound assignment on a `ref` of a value type would re-aim it: use `r[] += 1`.
+init()
+{
+	var count = 1
+	ref r = count
+	r += 1
+}

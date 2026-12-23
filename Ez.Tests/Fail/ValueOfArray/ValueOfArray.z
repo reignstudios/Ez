@@ -1,0 +1,6 @@
+# `[]` reads through an instance pointer. An array pointer is indexed.
+init()
+{
+	var items Int[] = C.Lib.malloc(C.sizeof(Int))
+	items[] = 1
+}

@@ -11,6 +11,9 @@ public class Bracket : Node
 	// Set when the receiver's type declares an index operator: `value[index]` is the call `value.[](index)`.
 	internal Call? indexCall;
 
+	// `value[]`: the value a pointer or a `ref` of an inline type points at.
+	internal bool isValueOf;
+
 	public Bracket(Node node, Token openToken, Token closeToken, Node[]? arguments = null)
 	{
 		this.node = node;
@@ -38,6 +41,13 @@ public class Bracket : Node
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
+		if (this.isValueOf)
+		{
+			this.node.resolveStatements(ownModule, ownScope, null, caller);
+			this.elementType = this.resolveValueOf();
+			return;
+		}
+
 		if (this.openToken.kind == Token.Kind.OpenBracket && this is not Call)
 		{
 			// The receiver's type decides between raw indexing and an index operator, so it is resolved first.
@@ -72,6 +82,53 @@ public class Bracket : Node
 		}
 
 		this.node.resolveStatements(ownModule, ownScope, null, caller);
+	}
+
+	// `p[]` crosses one instance pointer level; on a `ref` of an inline type it names the value referred to.
+	private TypeName resolveValueOf()
+	{
+		var type = this.node.getTypeName();
+		if (type == null || this.node.isTypeName())
+			throw new Compiler.Error($"`[]` needs a pointer or a `ref` of a value type before it: {this.openToken.toError()}");
+
+		var marks = type.pointerTokens;
+		if (marks != null && marks.Length > 0 && !this.isFlexibleReceiver())
+		{
+			if (marks[marks.Length - 1].kind == Token.Kind.ArrayPtr)
+				throw new Compiler.Error($"`[]` reads through an instance pointer (`*`); index an array pointer instead, such as `a[0]`: {this.openToken.toError()}");
+			if (marks.Length == 1 && type.getTypeDefine()?.getTypeDefine() == Compiler.cType_Void)
+				throw new Compiler.Error($"A `Void*` has no value to read or write; cast it to a typed pointer first: {this.openToken.toError()}");
+
+			return new TypeName(type.token, type.genericArgs, marks.Length == 1 ? null : marks[..(marks.Length - 1)],
+				type.markToken, type.qualifierTokens)
+			{
+				define = type.define,
+				typeDefine = type.typeDefine,
+				usedGenerics = type.usedGenerics
+			};
+		}
+
+		var data = this.findValueOfBinding();
+		if (data == null)
+			throw new Compiler.Error($"`[]` needs a pointer or a `ref` of a value type before it: {this.openToken.toError()}");
+
+		var define = type.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		if (define is GenericDefine) return type; // Checked for each specialization when it is lowered.
+		if (define != null && define.isPointerWhenMember())
+			throw new Compiler.Error($"`[]` is not available on a `ref` of `{define.nameToken.toText()}`: an instance is not a value. Assign its fields instead: {this.openToken.toError()}");
+		if (!data.isIndirectRef(type))
+			throw new Compiler.Error($"`[]` needs a pointer or a `ref` of a value type before it; `{data.nameToken.toText()}` holds its value directly: {this.openToken.toError()}");
+		return type;
+	}
+
+	// The `ref` binding a value-of expression reads through, when its receiver is one.
+	internal DataDefine? findValueOfBinding()
+	{
+		var receiver = TakeAction.unwrapParentheses(this.node);
+		if (receiver is Name { isMe: false } name and not TypeName) return name.define as DataDefine;
+		if (receiver is DotOperator { nodeB: Name member } && member is not TypeName && member.define is VarDefine field && field.isMember()) return field;
+		return null;
 	}
 
 	// The index operator of the receiver's type or one of its bases. A pointer or array is indexed directly.
@@ -174,7 +231,7 @@ public class Bracket : Node
 	}
 
 	public override bool isTypeName() { return this.indexCall == null && this.node.isTypeName(); }
-	public override bool hasMemoryAddress() { return this.indexCall != null ? this.indexCall.hasMemoryAddress() : this.node.hasMemoryAddress(); }
+	public override bool hasMemoryAddress() { return this.isValueOf ? true : this.indexCall != null ? this.indexCall.hasMemoryAddress() : this.node.hasMemoryAddress(); }
 	public override TypeName? getTypeName() => this.indexCall != null ? this.indexCall.getTypeName() : this.elementType ?? this.node.getTypeName();
 
 	private TypeName? getElementType(TypeName? type)
@@ -196,6 +253,7 @@ public class Bracket : Node
 	public override int getPointerDepth(DefineContext context, int depth)
 	{
 		if (this.indexCall != null) return this.indexCall.getPointerDepth(context, depth);
+		if (this.isValueOf && this.node.getTypeName()?.pointerTokens == null) return this.node.getPointerDepth(context, depth);
 		return this.node.getPointerDepth(context, depth - 1); // NOTE: Decrement the pointer-depth here!
 	}
 }

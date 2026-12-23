@@ -62,7 +62,7 @@ init()
 
 	# A `ref` result is the element itself.
 	ref last = box[2]
-	last = 9
+	last[] = 9
 	if box.items[2] != 9 { C.Lib.exit(3) }
 	if box.first() != 2 { C.Lib.exit(4) }
 

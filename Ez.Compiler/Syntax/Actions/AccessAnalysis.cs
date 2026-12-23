@@ -116,13 +116,19 @@ internal static class AccessAnalysis
 
 		if (place is Name name and not TypeName)
 		{
-			if (name.define is not VarDefine variable) return null;
-			if (variable.isGlobal() && !canWrite(variable, user)) return variable;
-			return variable.readOnlySource; // A `ref` bound to a place that cannot be written.
+			if (name.define is VarDefine variable && variable.isGlobal() && !canWrite(variable, user)) return variable;
+			return (name.define as DataDefine)?.readOnlySource; // A `ref` bound to a place that cannot be written.
 		}
 
 		if (place is Bracket bracket and not Call)
 		{
+			if (bracket.isValueOf)
+			{
+				// The value a `ref` points at. What a pointer refers to is other storage, guarded by `const`.
+				if (bracket.node.getTypeName()?.pointerTokens != null) return null;
+				if (TakeAction.unwrapParentheses(bracket.node) is Name { define: DataDefine bound } and not TypeName) return bound.readOnlySource;
+				return null;
+			}
 			// An index operator reaches into its receiver, and a flexible array is stored in its instance.
 			if (bracket.indexCall != null) return isInlineValue(bracket.node) ? findBlocked(bracket.node, user) : null;
 			if (bracket.node.findTail<Name>()?.define is VarDefine { flexibleArrayToken: not null }) return findBlocked(bracket.node, user);

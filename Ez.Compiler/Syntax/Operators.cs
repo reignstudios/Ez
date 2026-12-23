@@ -373,6 +373,26 @@ public class BinaryOperator : Operator
 			case Token.Kind.DivideEqualOperator: operatorKind = Token.Kind.DivideOperator; break;
 		}
 
+		var rebound = findRebound(this.nodeA);
+		if (rebound != null && this.token.line >= 0)
+		{
+			var boundName = rebound.nameToken.toText();
+			if (operatorKind != this.token.kind || this.token.kind == Token.Kind.ModuloEqualOperator)
+				throw new Compiler.Error($"`{boundName}` is a `ref` of a value type, which holds an address; to change the value it refers to, write `{boundName}[] {this.token.toText()} ...`: {this.token.toError()}");
+
+			if (this.token.kind == Token.Kind.EqualOperator)
+			{
+				var isNil = TakeAction.unwrapParentheses(this.nodeB) is Literal { token.kind: Token.Kind.NoneLiteral };
+				if (!isNil && !this.nodeB.hasMemoryAddress())
+					throw new Compiler.Error($"`=` re-aims the `ref` `{boundName}`, so the right side must be a variable, field or element; to assign the value it refers to, write `{boundName}[] = ...`: {this.token.toError()}");
+				validateRebindLifetime(rebound, this.nodeB, this.token);
+
+				// The binding now may refer to a place its module cannot write.
+				var blocked = AccessAnalysis.findBlocked(this.nodeB, AccessAnalysis.userModule(ownModule, ownScope));
+				if (blocked != null && rebound.readOnlySource == null && this.nodeA.getTypeName()?.isConst() != true) rebound.readOnlySource = blocked;
+			}
+		}
+
 		if (operatorKind != this.token.kind && this.token.line >= 0 && isConstTarget(this.nodeA))
 		{
 			throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}");
@@ -381,7 +401,7 @@ public class BinaryOperator : Operator
 		if (this.token.kind is Token.Kind.EqualOperator or Token.Kind.PlusEqualOperator or Token.Kind.MinusEqualOperator or
 			Token.Kind.MultiplyEqualOperator or Token.Kind.DivideEqualOperator or Token.Kind.ModuloEqualOperator)
 		{
-			AccessAnalysis.validateWrite(this.nodeA, AccessAnalysis.userModule(ownModule, ownScope), this.token);
+			if (rebound == null) AccessAnalysis.validateWrite(this.nodeA, AccessAnalysis.userModule(ownModule, ownScope), this.token);
 		}
 
 		var isMathOp = false;
@@ -466,8 +486,11 @@ public class BinaryOperator : Operator
 
 				if (this.nodeA.findTail<Name>()?.define is DataDefine targetData)
 				{
-					CopyAction.validateOwningTarget(this.nodeB, targetData.getEffectiveKeyKind());
-					if (Call.isOwningKind(targetData.getEffectiveKeyKind()) && this.nodeA.getTypeName()?.isWeak() != true)
+					// `r[] = value` assigns the value a `ref` points at, which is an owner's storage.
+					var targetKind = targetData.getEffectiveKeyKind();
+					if (TakeAction.unwrapParentheses(this.nodeA) is Bracket { isValueOf: true }) targetKind = Token.Kind.VarKeyword;
+					CopyAction.validateOwningTarget(this.nodeB, targetKind);
+					if (Call.isOwningKind(targetKind) && this.nodeA.getTypeName()?.isWeak() != true)
 						Call.markOwnerConsumed(this.nodeB);
 
 					// TODO: Make divide up this giant if condition logic!
@@ -475,7 +498,7 @@ public class BinaryOperator : Operator
 						this.nodeA.getTypeName() is TypeName owningType && !owningType.isWeak() && !owningType.hasPointerMarks() &&
 						owningType.getTypeDefine() is TypeDefine ownerType && (
 							ownerType.getTypeDefine() ?? ownerType).isOwningModifierAllowed() &&
-							targetData.getEffectiveKeyKind() is Token.Kind.VarKeyword or Token.Kind.OutKeyword or Token.Kind.InKeyword && (
+							targetKind is Token.Kind.VarKeyword or Token.Kind.OutKeyword or Token.Kind.InKeyword && (
 								TakeAction.unwrapParentheses(this.nodeB) is DotOperator ||
 								this.nodeA is DotOperator
 							) &&
@@ -533,12 +556,54 @@ public class BinaryOperator : Operator
 	private static bool isConstAssignment(Node target)
 	{
 		target = TakeAction.unwrapParentheses(target);
+		if (findRebound(target) is DataDefine and not ParamDefine { isSpecializationParameter: true }) return false; // Re-aimed, not written.
 		var type = target.getTypeName();
 		if (type == null || !type.isConst() || !type.hasPointerMarks()) return isConstTarget(target);
 		if (target.findTail<Name>()?.define is ParamDefine { isSpecializationParameter: true }) return true;
 		if (target is DotOperator dot) return isConstTarget(dot.nodeA);
 		if (target is Bracket bracket) return isConstTarget(bracket.node);
 		return false;
+	}
+
+	// The `ref` of an inline type that `=` re-aims when `target` names it, or null. A `ref` holds an address in every category.
+	internal static DataDefine? findRebound(Node target)
+	{
+		target = TakeAction.unwrapParentheses(target);
+		if (target is not Name { isMe: false } name || name is TypeName) return null;
+		if (name.define is not DataDefine data || data.nameToken.kind == Token.Kind.MeKeyword) return null;
+		if (data is VarDefine variable && !variable.isLocal()) return null;
+		if (data is ReturnDefine) return null;
+		return data.isIndirectRef(name.getTypeName()) ? data : null;
+	}
+
+	// A `ref` re-aimed at a local of an inner scope would outlive what it refers to.
+	private static void validateRebindLifetime(DataDefine rebound, Node source, Token token)
+	{
+		Node root = TakeAction.unwrapParentheses(source);
+		while (true)
+		{
+			if (root is DotOperator dot)
+			{
+				// A member reached through a reference is storage that the local does not hold.
+				var ownerType = dot.nodeA.getTypeName();
+				var ownerDefine = ownerType?.getTypeDefine();
+				ownerDefine = ownerDefine?.getTypeDefine() ?? ownerDefine;
+				if (ownerType == null || ownerType.isWeak() || ownerType.hasPointerMarks() || ownerDefine == null || ownerDefine.isPointerWhenMember()) return;
+				root = TakeAction.unwrapParentheses(dot.nodeA);
+			}
+			else break;
+		}
+		if (root is not Name { isMe: false, define: VarDefine local } name || name is TypeName || !local.isLocal()) return;
+		if (local.isIndirectRef(local.getTypeName())) return; // Another borrow: it refers to storage further out.
+
+		var targetScope = rebound.ownScope;
+		if (rebound is ParamDefine) return; // Checked by the scope walk below only for locals.
+		for (var scope = targetScope; scope != null; scope = scope.owner?.ownScope)
+		{
+			if (scope == local.ownScope) return;
+			if (scope.owner is FuncDefine) break;
+		}
+		throw new Compiler.Error($"`{rebound.nameToken.toText()}` would outlive `{local.nameToken.toText()}`, which is declared in an inner scope: {token.toError()}");
 	}
 
 	internal static bool isConstTarget(Node node)

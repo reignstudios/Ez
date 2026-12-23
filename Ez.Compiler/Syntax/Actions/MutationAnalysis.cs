@@ -154,6 +154,8 @@ internal static class MutationAnalysis
 			if (name is not TypeName && name.define is ParamDefine parameter && facts.parameters.TryGetValue(parameter, out var binding)) return binding;
 			return null;
 		}
+		// `r[]` is the storage `r` refers to. What a pointer refers to is other storage.
+		if (node is Bracket { isValueOf: true } valueOf) return valueOf.node.getTypeName()?.pointerTokens == null ? findRoot(valueOf.node, facts) : null;
 		if (node is not DotOperator dot) return null;
 
 		// A member reached through a reference is other storage.
@@ -282,7 +284,7 @@ internal static class MutationAnalysis
 			case BinaryOperator binary:
 				walk(binary.nodeA, facts);
 				walk(binary.nodeB, facts);
-				if (isAssignment(binary.token.kind))
+				if (isAssignment(binary.token.kind) && BinaryOperator.findRebound(binary.nodeA) == null) // Re-aiming a `ref` writes nothing.
 				{
 					var written = findRoot(binary.nodeA, facts);
 					if (written != null) written.isMutated = true;

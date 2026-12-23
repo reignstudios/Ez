@@ -1,0 +1,12 @@
+# A `ref` cannot be re-aimed at a local of an inner scope, which it would outlive.
+init()
+{
+	var count = 1
+	ref r = count
+	if count == 1
+	{
+		var inner = 2
+		r = inner
+	}
+	r[] = 3
+}

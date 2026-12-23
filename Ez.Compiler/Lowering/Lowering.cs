@@ -1847,7 +1847,17 @@ internal sealed class Lowering
 			var target = this.lowerPlace(oper.nodeA);
 			var targetTypeName = this.typeOf(oper.nodeA);
 
-			// Assigning to a `ref` field binds the borrow; assigning to a `ref` local stores through it.
+			// Assigning to a `ref` re-aims it: the store goes to the binding, never through it.
+			var reboundName = TakeAction.unwrapParentheses(oper.nodeA) as Name;
+			if (reboundName != null && reboundName is not TypeName && !reboundName.isMe && reboundName.define is DataDefine rebound &&
+				rebound.nameToken.kind != Token.Kind.MeKeyword && (rebound is ParamDefine || rebound is VarDefine { } reboundLocal && reboundLocal.isLocal()) &&
+				rebound.isIndirectRef(targetTypeName) &&
+				target.kind == IrPlaceKind.Target && target.value!.kind == IrValueKind.Read)
+			{
+				this.lowerStore(target.value.place!, oper.nodeB, null);
+				return;
+			}
+
 			if (TakeAction.unwrapParentheses(oper.nodeA) is DotOperator { nodeB: Name { define: VarDefine field } } &&
 				field.isMember() && field.isIndirectRef(targetTypeName) &&
 				target.kind == IrPlaceKind.Target && target.value!.kind == IrValueKind.Read)
@@ -2011,6 +2021,20 @@ internal sealed class Lowering
 		}
 
 		if (node is Bracket { indexCall: not null } indexed) return this.lowerCall(indexed.indexCall, null, true)!;
+
+		if (node is Bracket { isValueOf: true } valueOf)
+		{
+			var referred = this.lowerValue(valueOf.node);
+			if (this.typeOf(valueOf.node)?.pointerTokens != null)
+			{
+				if (referred.type.kind != IrTypeKind.Pointer) throw unsupported("value-of receiver");
+				return IrValue.read(IrPlace.ofTarget(referred));
+			}
+			// A `ref` of an inline type already reads as the storage it refers to.
+			if (referred.kind != IrValueKind.Read || referred.place!.kind != IrPlaceKind.Target)
+				throw new Compiler.Error($"`[]` needs a pointer or a `ref` of a value type before it: {valueOf.openToken.toError()}");
+			return referred;
+		}
 
 		if (node is Bracket bracket && bracket.openToken.kind == Token.Kind.OpenBracket)
 		{
@@ -2288,6 +2312,12 @@ internal sealed class Lowering
 		var target = this.lowerType(targetName);
 		var source = this.lowerValue(oper.nodeA);
 		if (target.kind == IrTypeKind.Pointer) source = borrowOf(source);
+		// A cast takes its operand as written. A place of the pointee's own type, such as an element, yields its address.
+		if (target.kind == IrTypeKind.Pointer && source.kind == IrValueKind.Read && source.type.kind != IrTypeKind.Pointer &&
+			IrType.same(source.type, target.target!))
+		{
+			return this.addressOf(source.place!);
+		}
 		if (source.kind == IrValueKind.Nil) return IrValue.ofNil(target);
 		return IrType.same(source.type, target) && !dropsConst(source.type, target) ? source : IrValue.cast(source, target);
 	}

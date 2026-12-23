@@ -1,0 +1,6 @@
+# A `var` holds its value directly.
+init()
+{
+	var count = 1
+	count[] = 2
+}

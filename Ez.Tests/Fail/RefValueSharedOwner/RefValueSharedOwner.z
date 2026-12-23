@@ -1,0 +1,15 @@
+# Assigning through a `ref` stores an owner: a `var` does not give its owner up.
+piece Slot
+{
+	var me.tag Int
+	init(tag Int) { me.tag = tag }
+	fini() { }
+}
+
+init()
+{
+	var a = Slot(1)
+	var b = Slot(2)
+	ref r = a
+	r[] = b
+}

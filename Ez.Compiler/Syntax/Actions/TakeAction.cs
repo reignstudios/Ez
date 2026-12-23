@@ -1359,12 +1359,18 @@ public class TakeAction : KeyAction
 
 	// A plain name assigned into an owning binding must give up its owner. An `out` local or `in` parameter
 	// does so through the implied take; a `var` local or a borrowed parameter cannot, and would leave two owners.
-	private static void rejectSharedOwner(Node value, DataDefine? destination, TypeName? type, Token token)
+	// `r[]` on a `ref` of an inline type: the storage of the owner that `r` refers to.
+	private static bool isRefValue(Node lhs)
+	{
+		return lhs is Bracket { isValueOf: true } valueOf && valueOf.node.getTypeName()?.pointerTokens == null;
+	}
+
+	private static void rejectSharedOwner(Node value, DataDefine? destination, TypeName? type, Token token, bool storesThrough = false)
 	{
 		if (token.isGenerated() || destination == null || destination.hasAttribute<UnsafeAttribute>()) return;
 		if (destination is VarDefine { isCompilerGenerated: true }) return;
 		if (type == null || type.isWeak() || type.hasPointerMarks()) return;
-		var kind = destination.getEffectiveKeyKind();
+		var kind = storesThrough ? Token.Kind.VarKeyword : destination.getEffectiveKeyKind();
 		if (kind is not (Token.Kind.VarKeyword or Token.Kind.OutKeyword or Token.Kind.InKeyword)) return;
 
 		var typeDefine = type.getTypeDefine();
@@ -1428,6 +1434,24 @@ public class TakeAction : KeyAction
 	private static void recordStoredDrop(BinaryOperator assignment, Node lhs, OwnershipState state)
 	{
 		if (assignment.token.isGenerated()) return;
+
+		if (isRefValue(lhs))
+		{
+			// The storage a `ref` refers to always holds a value: the old one is dropped once the new one is complete.
+			if (lhs.getTypeName() is not TypeName referred || referred.isWeak()) return;
+			var referredDef = referred.getTypeDefine();
+			referredDef = referredDef?.getTypeDefine() ?? referredDef;
+			if (referredDef == null || referredDef is GenericDefine || !referredDef.isOwningInlineType() || referredDef.hasAttribute<ExternAttribute>()) return;
+			assignment.previousDrop = PreviousDrop.Always;
+			if (referredDef.freeFuncDefine is FuncDefine referredDestructor)
+			{
+				analyzeCallEffect(referredDestructor, state);
+				var userModule = assignment.nodeA.findTail<Name>()?.define?.ownModule;
+				userModule?.addUsedFuncDefine(referredDestructor);
+				if (referredDestructor.ownModule != userModule) referredDestructor.isUsedByOtherModules = true;
+			}
+			return;
+		}
 
 		VarDefine? target = null;
 		if (lhs is Name { define: VarDefine global } && global.isGlobal()) target = global;
@@ -1769,7 +1793,7 @@ public class TakeAction : KeyAction
 					var destination = (lhs as Name)?.define as VarDefine;
 					analyzeOwningValue(binOp.nodeB, destination?.isLocal() == true ? destination : null, invalidated);
 					if (binOp.funcDefine == null)
-						rejectSharedOwner(binOp.nodeB, binOp.nodeA.findTail<Name>()?.define as DataDefine, lhs.getTypeName(), binOp.token);
+						rejectSharedOwner(binOp.nodeB, binOp.nodeA.findTail<Name>()?.define as DataDefine, lhs.getTypeName(), binOp.token, isRefValue(lhs));
 					var wasAssigned = destination == null || invalidated.mayBeAssigned(destination);
 					if (binOp.funcDefine == null && destination != null && lhs is not TypeName)
 					{

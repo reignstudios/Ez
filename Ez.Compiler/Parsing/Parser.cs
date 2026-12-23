@@ -702,8 +702,16 @@ public struct Parser
 	private Node tryParseBracketNode(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node node)
 	{
 		// Indexing chains: `grid[y][x]`.
-		while (this.token.kind == Token.Kind.OpenBracket)
+		// An empty index, `p[]`, is the value a pointer or `ref` points at.
+		while (this.token.kind == Token.Kind.OpenBracket || (this.token.kind == Token.Kind.ArrayPtr && !isTypeNode(node)))
 		{
+			if (this.token.kind == Token.Kind.ArrayPtr)
+			{
+				var valueToken = this.token;
+				this.readNextToken();
+				node = new Bracket(node, valueToken, valueToken, new Node[0]) { isValueOf = true };
+				continue;
+			}
 			node = parseBracket(ownModule, ownDefine, ownScope, node);
 		}
 

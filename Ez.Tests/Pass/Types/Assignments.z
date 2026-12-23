@@ -1,0 +1,152 @@
+# `=` assigns the binding: a `ref` is re-aimed, and `x[]` is the value a `ref` or pointer points at.
+
+struct Point
+{
+	var me.x Int
+	var me.y Int
+
+	init(x Int, y Int)
+	{
+		me.x = x
+		me.y = y
+	}
+}
+
+object Node
+{
+	var me.value Int
+
+	init(value Int) { me.value = value }
+}
+
+var dropped Int = 0
+
+piece Slot
+{
+	var me.tag Int
+
+	init(tag Int) { me.tag = tag }
+	fini() { dropped += 1 }
+}
+
+# The same code for a value type and an instance type: `=` re-aims in both.
+func second(T, ref a T, ref b T) ref T
+{
+	ref chosen = a
+	chosen = b
+	return chosen
+}
+
+func setBoth(ref a Int, ref b Int, value Int)
+{
+	ref target = a
+	target[] = value
+	target = b
+	target[] = value + 1
+}
+
+# A `ref` parameter is re-aimed like a local; the caller's argument is not written.
+func reaim(ref a Point, ref b Point)
+{
+	a = b
+	a.x = 50
+}
+
+init()
+{
+	# A `ref` of a struct is re-aimed by `=`.
+	var a = Point(1, 2)
+	var b = Point(3, 4)
+	ref r = a
+	r = b
+	if r.x != 3 { C.Lib.exit(1) }
+	if a.x != 1 { C.Lib.exit(2) }
+
+	# `r[] = v` assigns the value it refers to.
+	r[] = Point(7, 8)
+	if b.x != 7 or b.y != 8 { C.Lib.exit(3) }
+	if a.x != 1 { C.Lib.exit(4) }
+
+	# A field assignment still goes through the reference.
+	r.y = 9
+	if b.y != 9 { C.Lib.exit(5) }
+
+	# A `ref` of a number.
+	var count = 10
+	var other = 20
+	ref n = count
+	n[] += 5
+	if count != 15 { C.Lib.exit(6) }
+	n = other
+	n[] = n[] * 2
+	if other != 40 or count != 15 { C.Lib.exit(7) }
+	var read Int = n[]
+	if read != 40 { C.Lib.exit(8) }
+
+	setBoth(count, other, 100)
+	if count != 100 or other != 101 { C.Lib.exit(9) }
+
+	reaim(a, b)
+	if a.x != 1 or b.x != 50 { C.Lib.exit(10) }
+
+	# What used to be a null store is now a rebind.
+	ref maybe Point? = nil
+	maybe = a
+	if maybe.x != 1 { C.Lib.exit(11) }
+
+	# Generic code means the same for both kinds of type.
+	ref pickedPoint = second(Point, a, b)
+	if pickedPoint.x != 50 { C.Lib.exit(12) }
+	var first = Node(1)
+	var last = Node(2)
+	ref pickedNode = second(Node, first, last)
+	if pickedNode.value != 2 { C.Lib.exit(13) }
+
+	# Instance pointers: `p[]` is the pointee, one level for each `[]`.
+	var x Int = 5
+	var p Int* = x
+	p[] = 6
+	if x != 6 { C.Lib.exit(14) }
+	p[] += 1
+	if x != 7 { C.Lib.exit(15) }
+	var viaP Int = p[]
+	if viaP != 7 { C.Lib.exit(16) }
+	var pp Int** = p
+	pp[][] = 8
+	if x != 8 { C.Lib.exit(17) }
+	var y Int = 30
+	pp[] = y
+	p[] = 31
+	if y != 31 or x != 8 { C.Lib.exit(18) }
+
+	# A cast takes its operand as written.
+	var address = UIntPtr::p
+	var pointee = UIntPtr::(p[])
+	if pointee != 31 { C.Lib.exit(19) }
+	if address == 31 { C.Lib.exit(20) }
+	var items Int[] = C.Lib.malloc(2 * C.sizeof(Int))
+	items[0] = 44
+	items[1] = 55
+	var element = UIntPtr::(items[1])
+	if element != 55 { C.Lib.exit(21) }
+	var elementAddress = UIntPtr::(Int*::items[1])
+	if elementAddress != UIntPtr::items + UIntPtr::C.sizeof(Int) { C.Lib.exit(22) }
+	C.Lib.free(items)
+
+	# A loop variable yielded by reference.
+	var list = List<Int>()
+	list.add(1)
+	list.add(2)
+	for item = list.each() { item[] = item[] + 10 }
+	if list[0] != 11 or list[1] != 12 { C.Lib.exit(23) }
+
+	# Replacing a piece through a `ref` drops the old value.
+	var slotA = Slot(1)
+	var slotB = Slot(2)
+	ref slot = slotA
+	slot = slotB
+	if dropped != 0 { C.Lib.exit(24) }
+	slot[] = Slot(3)
+	if dropped != 1 { C.Lib.exit(25) }
+	if slotB.tag != 3 or slotA.tag != 1 { C.Lib.exit(26) }
+}

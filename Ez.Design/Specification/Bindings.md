@@ -31,6 +31,10 @@ A binding keyword says what a name does with the value it refers to: `def` is a 
 	- Never transfers ownership and **never** auto-frees at scope exit.
 	- An unmarked `ref` has zero runtime overhead (no Generation ID check) and is valid **only** on the stack (never on type fields except `tuple`).
 	- A weak `ref T!` is also valid on globals and type fields. It stores a Generation ID and must be checked against `nil` before use.
+	- **A `ref` holds an address, in every type category.** `r = other` re-aims it and never writes the value it referred to, whether the type is a `struct` or an `object`. The right side must therefore be a place (a variable, field or element), or `nil` for an optional `ref`.
+	- The value a `ref` of an inline type (`struct`, `enum`, `union`, `piece`, `tuple`, a number) refers to is written `r[]`: `r[] = value` assigns it, `r[] += 1` updates it, and `r[]` reads it. A plain read (`var v = r`, `r.x`, `r + 1`) and a field assignment (`r.x = 1`) go through the reference as before. `r[]` is not available on a `ref` of a heap type, where an instance is not a value. See "Assignment" below.
+	- A compound assignment directly on a `ref` of an inline type (`r += 1`) is an error for the same reason `r = r + 1` is one: write `r[] += 1`.
+	- A `ref` cannot be re-aimed at a local declared in a scope inside the one that declares the `ref`.
 
 ## `out`
 
@@ -43,6 +47,23 @@ A binding keyword says what a name does with the value it refers to: `def` is a 
 	- Never auto-frees on assignment either: an `out` local or `in` parameter that still holds an owner must be taken or freed before it is assigned again.
 
 An optional mark (`T?`) cannot be combined with `in` or `out` on a `piece` or `tuple`; see [TypeMarks.md](TypeMarks.md).
+
+## Assignment
+
+`=` assigns the binding or place on its left. What that means depends only on what the left side is, never on the type's category.
+
+| Left side | Holds | `x = v` |
+|---|---|---|
+| `var`, `out`, `in` | a value or an owned instance | assigns the value, or replaces the owner |
+| `ref` and weak `ref` | an address | re-aims it. Never stores through. |
+| `T*` | an address | re-aims it |
+| `me` in a `struct` | the value | assigns the whole value |
+| a place: `a.b`, `list[i]`, `r[]`, `p[]` | the field, element or referred value | assigns it |
+
+- `x[]` is the value a reference points at. It is valid on an instance pointer (`T*`, see [TypeMarks.md](TypeMarks.md)) and on a `ref` of an inline type, including a borrowed parameter and a loop variable yielded by reference (`for item = list.each() { item[] = 0 }`).
+- `r[] = value` on a `ref` to a `piece` or `tuple` replaces it: the value must be a fresh owner, and the old value is dropped once the new one is complete. This is not yet done in a generic body where the type is a parameter.
+- A `ref` bound to a field that the module cannot write ([Modules.md](Modules.md)) cannot be assigned through.
+- A `const` `ref` can be re-aimed; `r[] = value` on it is an error.
 
 ## Fresh owners
 

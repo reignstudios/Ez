@@ -21,7 +21,7 @@ init()
 	var ints = List<Int>()
 	ints.add(1)
 	ints.add(2)
-	for value = ints.each() { value = value * 10 }
+	for value = ints.each() { value[] = value * 10 }
 	if ints[0] + ints[1] != 30 { C.Lib.exit(1) }
 	var sum Int = 0
 	for value = ints.each() { sum = sum + value }

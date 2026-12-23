@@ -23,11 +23,12 @@ Listed from lowest to highest precedence. Operators on one row share a level.
 | 7 | `+` `-` | left | addition, subtraction |
 | 8 | `*` `/` `%` | left | multiplication, division, remainder |
 | 9 | `Type::operand` | | cast ([TypeMarks.md](TypeMarks.md)) |
-| 10 | `.` `()` `[]` | left | member access, call, indexing |
+| 10 | `.` `()` `[i]` `[]` | left | member access, call, indexing, value of a reference |
 
 - Unary `-` negates a number. Unary `!` negates a condition ([ControlFlow.md](ControlFlow.md), "Conditions").
 - Parentheses override precedence.
-- Assignment is a statement-level operation. What an assignment does to an owner it replaces is specified in [Bindings.md](Bindings.md).
+- Assignment is a statement-level operation. `=` assigns the binding or place on its left: a `ref` or pointer is re-aimed, and the value it points at is written `x[]` ([Bindings.md](Bindings.md), "Assignment"). What an assignment does to an owner it replaces is specified there too.
+- An empty index, `x[]`, is the value a pointer or a `ref` of an inline type points at ([TypeMarks.md](TypeMarks.md), "Pointer kinds"). It cannot collide with an index operator, which takes exactly one index.
 - Result types of the built-in arithmetic and bitwise operators are specified in [Numerics.md](Numerics.md).
 - Operands are evaluated left to right, each once ([CallingConventions.md](CallingConventions.md)).
 

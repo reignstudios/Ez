@@ -50,6 +50,32 @@ Use `ref` to borrow into a local name:
 ref friend = bob
 ```
 
+A `ref` holds an address, so assigning to it points it at something else. It never changes what it pointed at before, and this is the same for every kind of type:
+
+```ez
+var a = 1
+var b = 2
+ref number = a
+number = b       # number now refers to b; a is still 1
+```
+
+To change the value a `ref` refers to, write `[]` after it. This works for numbers, structs and the other inline types:
+
+```ez
+number[] = 10    # b is now 10
+number[] += 1    # b is now 11
+```
+
+The same goes for a `ref` parameter, and for a loop variable that refers to an element:
+
+```ez
+func reset(ref value Int) { value[] = 0 }
+
+for score = scores.each() { score[] = score * 2 }
+```
+
+Reading needs nothing extra: `number + 1` and `point.x` read through the reference, and `point.x = 5` writes the field.
+
 ## Moving ownership
 
 To pass ownership around, create the value with `out`, mark the receiving parameter `in`, and move it with `take`.

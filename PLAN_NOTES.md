@@ -36,3 +36,14 @@ Decisions made:
 - **`a.items[0] = x` through a plain pointer field is allowed**, as the plan says (it reads `items`). So the item arrays of `List`, `Many` and the others can be written from outside through `list.items[i]`. Making those fields `@hidden`, or `const` with an `@unsafe` cast inside the collection, would close it. Not done: it is outside both plans.
 - **Fix found on the way:** a cross-module `impl` on a type that has fields crashed the compiler (`Module.addUsedTypeDefine` ran before the fields were resolved). `Text` phase 6 depends on this working.
 - **Open question A2 of the plan** (may an `@autoInit` constructor in another module assign the type's fields): implemented as recommended, it may not.
+
+## Text phase 1: assignment rules
+
+- **The silent case.** `r = v` on a `ref` of a value type used to store through. When `v` is not a place (`r = r + 5`) the compiler now reports it and names the `r[] = ...` spelling. When `v` *is* a place (`burst = rock.center`) the line still compiles and now re-aims the `ref`, which is a silent change of meaning. I found those with a temporary report of every re-aim across the tests, examples and projects, and removed the report afterwards. The result was exactly the plan's count: four lines in Astroids `updateHits` (two of them silent) and four test lines. Code outside this repository written against the old rule has no such warning.
+- **`x[]` receivers.** A `ref` local, a `ref` or borrowed parameter, a `ref` field and a by-reference loop variable. Not yet a call result (`list.at(i)[] = v`); assign the call's result to a `ref` first.
+- **`r[] = value` on a `ref` to a `piece`** drops the old value and requires a fresh owner. In a generic body where the type is a parameter the drop is not emitted yet.
+- **A borrowed parameter is re-aimed too** (`func f(p Piece) { p = q }`), since it is a `ref` in all but name.
+- **Lifetime check added:** a `ref` local cannot be re-aimed at a local of an inner scope. The same hole exists today for a `ref` of a heap type and is not closed by this change.
+- **Access:** a `ref` that is re-aimed at a field its module cannot write becomes read-only for the whole function (it is not flow-sensitive).
+- **Casts.** `UIntPtr::p` and `UIntPtr::(p[])` already behaved as the plan says. `Int*::a[1]` used to cast the element's *value* to a pointer; it now yields the element's address, which happens whenever the operand is a place of exactly the pointee's type.
+- **`p += 1` on a `T*`** is unchanged and not covered by the new error (the plan only names `ref`). Worth a look: it should probably be an error as well, suggesting `p[] += 1`.

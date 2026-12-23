@@ -1,0 +1,13 @@
+# An instance is not a value: `[]` is not available on a `ref` of a heap type.
+object Node
+{
+	var me.value Int
+	init(value Int) { me.value = value }
+}
+
+init()
+{
+	var a = Node(1)
+	ref r = a
+	r[] = Node(2)
+}

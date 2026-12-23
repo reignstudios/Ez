@@ -81,8 +81,8 @@ public sealed class FreeScope(Module? module, KeyDefine? owner, CodeScope? scope
 			var type = local.getTypeName();
 			if (type == null || type.isWeak() || type.hasPointerMarks()) return;
 
-			// Assigning to a `ref` of an inline type stores through it and rebinds nothing.
-			var rebinds = local.isRef() && !local.isIndirectRef();
+			// Assigning to a `ref` re-aims it, in every type category.
+			var rebinds = local.isRef();
 			if (!rebinds && !carriesBorrow(type)) return;
 			if (free.declares(local)) return;
 

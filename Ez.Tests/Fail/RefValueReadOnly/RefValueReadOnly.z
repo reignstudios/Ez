@@ -1,0 +1,16 @@
+# A `ref` to a field that cannot be written here cannot be assigned through.
+module Bank
+{
+	object Account
+	{
+		var me.balance Int
+		init() { me.balance = 0 }
+	}
+}
+
+init()
+{
+	var account = Bank.Account()
+	ref balance = account.balance
+	balance[] = 5
+}

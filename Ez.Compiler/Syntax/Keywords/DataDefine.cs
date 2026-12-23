@@ -6,6 +6,7 @@ public abstract class DataDefine : NamedDefine
 	protected TypeName? typeName;
 	protected TypeDefine? typeDefine;
 	public Assignment? assignment;
+	internal VarDefine? readOnlySource; // A `ref` bound to a place its module may not write: the field that forbids it.
 
 	public DataDefine(
 		Module? ownModule,
