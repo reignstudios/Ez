@@ -57,10 +57,32 @@ internal static class AutoCopy
 		return false;
 	}
 
+	// A `piece` or `tuple` that is not marked `@autoCopy` is never duplicated silently: a second record of the
+	// same value would drop what the first one owns a second time.
+	private static void rejectSharedRecord(Node value, TypeName? target, Token where)
+	{
+		if (target == null || target.hasPointerMarks() || target.isWeak()) return;
+		var define = target.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		if (define == null || define is GenericDefine || !define.isOwningInlineType()) return;
+		if (define.hasAttribute<AutoCopyAttribute>() || define.hasAttribute<ExternAttribute>()) return;
+		var valueType = value.getTypeName();
+		if (valueType == null || valueType.hasPointerMarks() || valueType.isWeak()) return;
+		if (!keepsOwner(value, false)) return;
+		// A plain `var` or parameter name has its own, older error.
+		var plain = TakeAction.unwrapParentheses(value);
+		if (plain is Name { define: ParamDefine }) return;
+		if (plain is Name { define: VarDefine { isIteratorBinding: false } local } && local.isLocal() && local.isVar()) return;
+
+		var name = define.nameToken.toText();
+		throw new Compiler.Error($"This `{name}` keeps its owner, so giving it to another owner would make two owners of one value; use `copy` for a value of its own, or bind it with `ref` to borrow it: {where.toError()}");
+	}
+
 	// `value` as it is, or wrapped in a copy when it is given to an owner of an `@autoCopy` type.
 	internal static Node wrap(Node value, TypeName? target, Module? ownModule, Scope? ownScope, Token where, bool literalToo = false)
 	{
 		if (where.isGenerated() || where.line < 0) return value;
+		rejectSharedRecord(value, target, where);
 		if (!applies(target) || !applies(value.getTypeName())) return value;
 		if (!keepsOwner(value, literalToo)) return value;
 

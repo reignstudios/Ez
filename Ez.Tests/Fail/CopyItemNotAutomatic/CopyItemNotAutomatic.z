@@ -1,0 +1,17 @@
+# A piece read out of a list keeps its owner: a second owner needs `copy`.
+piece Counted
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	copy() { }
+	fini() { }
+}
+
+init()
+{
+	var list = List<Counted>()
+	list.add(Counted(1))
+	ref borrowed = list[0]
+	var mine = copy list[0]
+	var second = list[0]
+}

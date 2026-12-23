@@ -1,0 +1,22 @@
+# A piece read out of a field keeps its owner: a second owner needs `copy`.
+piece Counted
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	copy() { }
+	fini() { }
+}
+
+object Thing
+{
+	var me.counted Counted @public
+	init() { me.counted = Counted(1) }
+}
+
+init()
+{
+	var thing = Thing()
+	ref borrowed = thing.counted
+	var mine = copy thing.counted
+	var second = thing.counted
+}

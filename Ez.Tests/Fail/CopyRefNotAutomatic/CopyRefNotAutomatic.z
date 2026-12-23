@@ -1,0 +1,16 @@
+# A piece behind a `ref` keeps its owner: a second owner needs `copy`.
+piece Counted
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	copy() { }
+	fini() { }
+}
+
+init()
+{
+	var first = Counted(1)
+	ref borrowed = first
+	var second Counted = Counted(2)
+	second = borrowed
+}
