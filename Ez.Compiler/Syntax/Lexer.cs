@@ -129,6 +129,12 @@ public static class Lexer
 
 	public const char CharMark = '\'';
 	public const char TextMark = '\"';
+	public const char EscapeMark = '\\';
+	public const char FormatMark = '`';
+
+	// Directly before a text literal: `r"..."` is taken as written, `p"..."` keeps its escapes but has no format marks.
+	public const char RawTextPrefix = 'r';
+	public const char PlainTextPrefix = 'p';
 
 	// Parser Helpers
 	public static readonly char[] NewLineChars = { '\n', '\r' };

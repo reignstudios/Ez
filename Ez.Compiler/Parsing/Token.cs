@@ -25,6 +25,7 @@ public struct Token
 
 		CharLiteral,
 		TextLiteral,
+		RawTextLiteral, // `r"..."`: the characters between the quotes, taken as written.
 
 		// Misc Keywords
 		MeKeyword,

@@ -421,22 +421,89 @@ public struct Parser
 		switch (currentChar)
 		{
 			case Lexer.CharMark:
+				this.readTextBody(Lexer.CharMark, false, true);
 				this.token.kind = Token.Kind.CharLiteral;
-				this.readUntil(Lexer.CharMark, true);
 				break;
 
 			case Lexer.TextMark:
+				this.readTextBody(Lexer.TextMark, false, true);
 				this.token.kind = Token.Kind.TextLiteral;
-				this.readUntil(Lexer.TextMark, true);
 				break;
 		}
 
-		this.token.index--; // Decrement to include open quote (skipped above).
+		// Include both quotes.
+		this.token.index--;
+		this.token.last++;
+	}
+
+	// Reads the characters of a literal from the current index. The token covers them, without the mark that ends them,
+	// and the index is left after that mark. Returns the mark: `close`, or a format mark when `stopAtFormatMark` is set.
+	private char readTextBody(char close, bool stopAtFormatMark, bool hasEscapes)
+	{
+		this.token.line = this.line;
+		this.token.index = this.index;
+
+		while (this.index < this.source.text.Length)
+		{
+			var currentChar = this.source.text[this.index];
+			if (Lexer.inCharacterSet(currentChar, Lexer.NewLineChars)) break;
+
+			if (hasEscapes && currentChar == Lexer.EscapeMark && this.index + 1 < this.source.text.Length)
+			{
+				// An escaped character is never the end of the literal.
+				this.index += 2;
+				continue;
+			}
+
+			if (currentChar == close || (stopAtFormatMark && currentChar == Lexer.FormatMark))
+			{
+				this.token.last = this.index;
+				this.incrementIndex();
+				return currentChar;
+			}
+
+			this.index++;
+		}
+
+		throw new Compiler.Error($"A literal that opens on line {this.line} is not closed before the end of its line; close it with `{close}`{this.sourceNameText()}");
+	}
+
+	private string sourceNameText()
+	{
+		return $" (in '{this.source.name}')";
+	}
+
+	// `r"..."` and `p"..."`: called with the prefix letter read and the index on the opening quote.
+	private void readPrefixedTextLiteral(char prefix)
+	{
+		this.incrementIndex(); // Skip open quote.
+		if (prefix == Lexer.RawTextPrefix)
+		{
+			this.readTextBody(Lexer.TextMark, false, false);
+			this.token.kind = Token.Kind.RawTextLiteral;
+			return;
+		}
+
+		this.readTextBody(Lexer.TextMark, false, true);
+		this.token.kind = Token.Kind.TextLiteral;
+		this.token.index--;
+		this.token.last++;
 	}
 
 	private void readLowerCaseWord(bool isDefinition = false)
 	{
 		this.readWhile(Lexer.WordChars);
+
+		// A prefix letter directly before a quote belongs to the text literal that follows.
+		if (this.token.length == 1 && this.index < this.source.text.Length && this.source.text[this.index] == Lexer.TextMark)
+		{
+			var prefix = this.source.text[this.token.index];
+			if (prefix == Lexer.RawTextPrefix || prefix == Lexer.PlainTextPrefix)
+			{
+				this.readPrefixedTextLiteral(prefix);
+				return;
+			}
+		}
 
 		// Any word following a dot can NOT be a keyword.
 		if (this.token.kind == Token.Kind.DotOperator)
@@ -667,7 +734,8 @@ public struct Parser
 			case Token.Kind.Num64:
 
 			case Token.Kind.CharLiteral:
-			case Token.Kind.TextLiteral: return this.parseLiteral();
+			case Token.Kind.TextLiteral:
+			case Token.Kind.RawTextLiteral: return this.parseLiteral();
 
 			case Token.Kind.ExclamationMark:
 			case Token.Kind.MinusOperator: return this.parseUniaryOperator(ownModule, ownDefine, ownScope);
@@ -2151,9 +2219,57 @@ public struct Parser
 
 	private Literal parseLiteral()
 	{
-		var literal = Literal.create(this.token);
+		Literal literal;
+		if (this.token.kind == Token.Kind.RawTextLiteral)
+		{
+			literal = makeTextLiteral(this.token.toText(), false, this.token.line);
+		}
+		else if (this.token.kind == Token.Kind.TextLiteral && this.token.toText().Contains(Lexer.FormatMark))
+		{
+			// An escaped format mark is a plain one once the literal is read.
+			var written = this.token.toText();
+			literal = makeTextLiteral(written.Substring(1, written.Length - 2), true, this.token.line);
+		}
+		else
+		{
+			literal = Literal.create(this.token);
+		}
 		this.readNextToken();
 		return literal;
+	}
+
+	// A text literal of the given characters, spelled the way C reads it.
+	private static TextLiteral makeTextLiteral(string characters, bool hasEscapes, int line)
+	{
+		var spelling = new System.Text.StringBuilder();
+		spelling.Append(Lexer.TextMark);
+		for (int i = 0; i < characters.Length; ++i)
+		{
+			var character = characters[i];
+			if (character != Lexer.EscapeMark)
+			{
+				spelling.Append(character);
+				continue;
+			}
+
+			if (!hasEscapes)
+			{
+				// A raw literal: the mark is a character of the text.
+				spelling.Append(Lexer.EscapeMark).Append(Lexer.EscapeMark);
+				continue;
+			}
+
+			// An escape goes to C as it is, except the format mark, which C does not know.
+			++i;
+			if (i >= characters.Length) break;
+			if (characters[i] != Lexer.FormatMark) spelling.Append(Lexer.EscapeMark);
+			spelling.Append(characters[i]);
+		}
+		spelling.Append(Lexer.TextMark);
+
+		var text = spelling.ToString();
+		var token = new Token(new Source(text)) { kind = Token.Kind.TextLiteral, index = 0, last = text.Length, line = line };
+		return new TextLiteral(token);
 	}
 	#endregion
 }

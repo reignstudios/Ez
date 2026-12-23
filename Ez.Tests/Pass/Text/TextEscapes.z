@@ -1,0 +1,43 @@
+# Escapes in a literal, and the two prefixes: `r"..."` is taken as written, `p"..."` keeps its escapes.
+
+init()
+{
+	# An escaped quote is a character of the text.
+	var quoted = "say \"hi\""
+	if quoted.count != 8 { C.Lib.exit(1) }
+	if quoted.string[4] != '"' { C.Lib.exit(2) }
+
+	# The C escapes are one character each.
+	var escapes = "a\tb\\c\n"
+	if escapes.count != 6 { C.Lib.exit(3) }
+	if escapes.string[3] != '\\' { C.Lib.exit(4) }
+
+	# A quote in a character literal.
+	var mark = '\''
+	if Int::mark != 39 { C.Lib.exit(5) }
+
+	# A raw literal: a backslash is a backslash, and nothing is read as an escape.
+	var raw = r"C:\new\table"
+	if raw.count != 12 { C.Lib.exit(6) }
+	if raw.string[2] != '\\' or raw.string[3] != 'n' { C.Lib.exit(7) }
+	if raw != "C:\\new\\table" { C.Lib.exit(8) }
+
+	# A plain literal: escapes are read, and a backtick is a backtick.
+	var plain = p"use `name`\n"
+	if plain.count != 11 { C.Lib.exit(9) }
+	if plain.string[4] != '`' or plain.string[10] != '\n' { C.Lib.exit(10) }
+
+	# A raw literal keeps its backticks too.
+	var marks = r"`a` and `b`"
+	if marks.count != 11 { C.Lib.exit(11) }
+
+	# An escaped backtick is one backtick.
+	var escaped = "a \` b"
+	if escaped.count != 5 or escaped.string[2] != '`' { C.Lib.exit(12) }
+
+	# A name that is one of the prefix letters is still a name.
+	var r = 3
+	var p = 4
+	if r + p != 7 { C.Lib.exit(13) }
+	if r"x" + p"y" != "xy" { C.Lib.exit(14) }
+}
