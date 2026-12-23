@@ -2289,7 +2289,19 @@ internal sealed class Lowering
 		var source = this.lowerValue(oper.nodeA);
 		if (target.kind == IrTypeKind.Pointer) source = borrowOf(source);
 		if (source.kind == IrValueKind.Nil) return IrValue.ofNil(target);
-		return IrType.same(source.type, target) ? source : IrValue.cast(source, target);
+		return IrType.same(source.type, target) && !dropsConst(source.type, target) ? source : IrValue.cast(source, target);
+	}
+
+	// `const` does not change the representation, but C needs a cast to drop it from what a pointer refers to.
+	private static bool dropsConst(IrType from, IrType to)
+	{
+		while (from.kind == IrTypeKind.Pointer && to.kind == IrTypeKind.Pointer)
+		{
+			from = from.target!;
+			to = to.target!;
+			if (from.isConst && !to.isConst) return true;
+		}
+		return false;
 	}
 
 	// `a ?? b`: `b` is evaluated only when `a` is `nil` or a stale weak reference.

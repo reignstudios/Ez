@@ -40,6 +40,25 @@ public abstract class Scope : Definition
 	{
 		this.nodes = new Node[0];
 	}
+
+	// The function whose body holds this scope, or null at module or type level.
+	internal FuncDefine? findEnclosingFunction()
+	{
+		Scope? scope = this;
+		while (scope != null)
+		{
+			if (scope.owner is FuncDefine function) return function;
+			scope = scope.owner?.ownScope;
+		}
+		return null;
+	}
+
+	// True inside a function, constructor or finalizer marked `@unsafe`.
+	internal bool isUnsafeCode()
+	{
+		var function = this.findEnclosingFunction();
+		return function != null && function.hasAttribute<UnsafeAttribute>();
+	}
 }
 
 public class CodeScope : Scope

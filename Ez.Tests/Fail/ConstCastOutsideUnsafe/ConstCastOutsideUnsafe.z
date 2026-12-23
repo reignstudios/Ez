@@ -1,0 +1,7 @@
+struct H { var me.items const Int[] }
+
+init()
+{
+	var h H
+	var f Int[] = Int[]::h.items
+}

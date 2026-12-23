@@ -319,6 +319,13 @@ public class BinaryOperator : Operator
 			var targetType = this.nodeB.getTypeName();
 			source = source?.getTypeDefine();
 			target = target?.getTypeDefine();
+			if (this.token.line >= 0 && targetType != null && !targetType.isConst() && isConstTarget(this.nodeA) &&
+				target is not GenericDefine && (targetType.hasPointerMarks() || target?.isPointerWhenMember() == true) &&
+				TakeAction.unwrapParentheses(this.nodeA) is not Literal &&
+				ownScope?.isUnsafeCode() != true)
+			{
+				throw new Compiler.Error($"A cast that drops `const` is only allowed in `@unsafe` code; mark the enclosing function `@unsafe`: {this.token.toError()}");
+			}
 			if (sourceType != null && targetType != null && !AsAttribute.allows(sourceType, targetType))
 			{
 				var sourcePointer = sourceType.getPointerDepth(DefineContext.Function, 0) > 0;

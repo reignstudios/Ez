@@ -1,0 +1,40 @@
+piece Buffer
+{
+	var me.items const Int[]
+	var me.count Count
+	
+	init(count Count) @unsafe
+	{
+		# A constructor builds through a plain local, then assigns the `const` field.
+		var items Int[] = C.Lib.malloc(count * C.sizeof(Int))
+		for i = Count.countTo(count) { items[i] = Int::i }
+		me.items = items
+		me.count = count
+	}
+	
+	func me.double() @unsafe
+	{
+		# Dropping `const` takes an explicit cast, in `@unsafe` code.
+		var items Int[] = Int[]::me.items
+		for i = Count.countTo(me.count) { items[i] = items[i] * 2 }
+	}
+	
+	fini() @unsafe
+	{
+		C.Lib.free(C.Void*::me.items)
+	}
+}
+
+func last(buffer Buffer) Int @unsafe
+{
+	var items Int[] = Int[]::buffer.items
+	return items[buffer.count - 1]
+}
+
+init()
+{
+	var buffer = Buffer(4)
+	buffer.double()
+	if buffer.items[1] != 2 { C.Lib.exit(1) }
+	if last(buffer) != 6 { C.Lib.exit(2) }
+}

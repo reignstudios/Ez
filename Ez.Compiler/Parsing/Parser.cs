@@ -1368,7 +1368,8 @@ public struct Parser
 		
 		this.readNextToken(true);
 		
-		var function = new FuncDefine(ownModule, type, ownScope, keyword, Token.MeKeyword, TypeDefine.finiName, null, null, null);
+		var finiAttrs = this.tryParseAttributes();
+		var function = new FuncDefine(ownModule, type, ownScope, keyword, Token.MeKeyword, TypeDefine.finiName, null, null, finiAttrs);
 		if (this.tryParseDefinition(ownModule, function, ownScope) is not CodeScope body)
 			throw new Compiler.Error($"`fini` requires a body: {keyword.toError()}");
 		
