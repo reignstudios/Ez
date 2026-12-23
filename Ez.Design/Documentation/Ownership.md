@@ -153,6 +153,27 @@ If the friend is destroyed, `me.friend != nil` becomes false. There is never a d
 var twin = copy bob
 ```
 
+A `piece` or `tuple` that manages memory by hand can say what a copy means by declaring `copy`. It runs on the new value, after the fields have been copied over, so it only has to fix up what should not be shared:
+
+```ez
+piece Buffer
+{
+	var me.data Int[]
+	var me.count Count
+
+	copy()
+	{
+		var source = me.data
+		me.data = C.Lib.malloc(me.count * C.sizeof(Int))
+		for i = Count.countTo(me.count) { me.data[i] = source[i] }
+	}
+
+	fini() { C.Lib.free(me.data) }
+}
+```
+
+Without a `copy` of its own, a type like this cannot be copied at all, because two values would free the same memory.
+
 ## Free scopes
 
 Inside a `free { ... }` block, any heap value that would be destroyed is kept alive until the block ends and is then released in one batch. Blocks can nest: a value is released by the innermost block it was dropped in, so an inner block cleans up after itself without waiting for the outer one. Wrapping the body of a loop in one keeps memory use flat and lets freed instances be reused on the next pass.

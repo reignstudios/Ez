@@ -35,6 +35,7 @@ A binding keyword says what a name does with the value it refers to: `def` is a 
 	- The value a `ref` of an inline type (`struct`, `enum`, `union`, `piece`, `tuple`, a number) refers to is written `r[]`: `r[] = value` assigns it, `r[] += 1` updates it, and `r[]` reads it. A plain read (`var v = r`, `r.x`, `r + 1`) and a field assignment (`r.x = 1`) go through the reference as before. `r[]` is not available on a `ref` of a heap type, where an instance is not a value. See "Assignment" below.
 	- A compound assignment directly on a `ref` of an inline type (`r += 1`) is an error for the same reason `r = r + 1` is one: write `r[] += 1`.
 	- A `ref` cannot be re-aimed at a local declared in a scope inside the one that declares the `ref`.
+	- A `ref` of an inline type that was aimed at an `out` local or `in` parameter (or at a field inside one) cannot be used after that owner is moved or freed: the record it points at has gone. The check considers every place the `ref` was aimed at in the function, so re-aim a fresh `ref` if one of them is still valid.
 
 ## `out`
 

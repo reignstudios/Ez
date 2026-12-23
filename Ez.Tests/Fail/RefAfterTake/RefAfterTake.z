@@ -1,0 +1,14 @@
+# A `ref` to a record that has moved cannot be used.
+piece Slot
+{
+	var me.value Int
+	init(value Int) { me.value = value }
+}
+
+init()
+{
+	out a = Slot(1)
+	ref r = a
+	var b = take a
+	if r.value != 1 { C.Lib.exit(1) }
+}

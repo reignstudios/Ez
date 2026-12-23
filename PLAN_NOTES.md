@@ -47,3 +47,9 @@ Decisions made:
 - **Access:** a `ref` that is re-aimed at a field its module cannot write becomes read-only for the whole function (it is not flow-sensitive).
 - **Casts.** `UIntPtr::p` and `UIntPtr::(p[])` already behaved as the plan says. `Int*::a[1]` used to cast the element's *value* to a pointer; it now yields the element's address, which happens whenever the operand is a place of exactly the pointee's type.
 - **`p += 1` on a `T*`** is unchanged and not covered by the new error (the plan only names `ref`). Worth a look: it should probably be an error as well, suggesting `p[] += 1`.
+
+## Text phase 2: `copy` on `piece` and `tuple`
+
+- **Question F1, the shape of a user-written copy.** Implemented as `copy() { ... }` with no parameters, running on the **new** record after the compiler has copied every field from the source (the "postblit" shape). The source is "available" in the sense that the new record's fields still hold its values: a pointer field holds the source's pointer until the body replaces it. For `Text` this makes the copy one line (count the shared buffer). It cannot read a source field *after* overwriting the same field in `me`, which a local variable solves. If you would rather have the source as a named parameter (`copy(from Text)`), it is a small change in `parseCopyKeyword` and `injectCopyFuncDefAndCode`.
+- **Gotcha 7 (`ref` to a record that moves).** Instead of blocking the `take`, the *use* of the `ref` after the move is the error ("it refers to `a`, whose value was moved or freed"). That allows `ref r = a ... take a` when `r` is not used again, which blocking the `take` would reject. The set of things a `ref` was aimed at is per function and not flow-sensitive, so a `ref` re-aimed at something valid after the move is still rejected; declare a new `ref` there.
+- The check also fires for `free a` followed by a use of the `ref`.

@@ -1,0 +1,10 @@
+# A type declares at most one `copy`.
+piece Slot
+{
+	var me.value Int
+	init() { me.value = 0 }
+	copy() { me.value = 1 }
+	copy() { me.value = 2 }
+}
+
+init() { var s = Slot() }

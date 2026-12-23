@@ -386,6 +386,7 @@ public class BinaryOperator : Operator
 				if (!isNil && !this.nodeB.hasMemoryAddress())
 					throw new Compiler.Error($"`=` re-aims the `ref` `{boundName}`, so the right side must be a variable, field or element; to assign the value it refers to, write `{boundName}[] = ...`: {this.token.toError()}");
 				validateRebindLifetime(rebound, this.nodeB, this.token);
+				recordBorrowSource(rebound, this.nodeB);
 
 				// The binding now may refer to a place its module cannot write.
 				var blocked = AccessAnalysis.findBlocked(this.nodeB, AccessAnalysis.userModule(ownModule, ownScope));
@@ -577,24 +578,39 @@ public class BinaryOperator : Operator
 	}
 
 	// A `ref` re-aimed at a local of an inner scope would outlive what it refers to.
+	// The local or parameter whose own storage `place` is part of (`a`, `a.b.c` through inline fields), or null.
+	internal static DataDefine? findStorageRoot(Node place)
+	{
+		Node root = TakeAction.unwrapParentheses(place);
+		while (root is DotOperator dot)
+		{
+			// A member reached through a reference is storage that the local does not hold. So is what a `ref` field refers to.
+			if (dot.nodeB is Name { define: DataDefine member } && member.isRef()) return null;
+			var ownerType = dot.nodeA.getTypeName();
+			var ownerDefine = ownerType?.getTypeDefine();
+			ownerDefine = ownerDefine?.getTypeDefine() ?? ownerDefine;
+			if (ownerType == null || ownerType.isWeak() || ownerType.hasPointerMarks() || ownerDefine == null || ownerDefine.isPointerWhenMember()) return null;
+			root = TakeAction.unwrapParentheses(dot.nodeA);
+		}
+		if (root is not Name { isMe: false, define: DataDefine data } name || name is TypeName) return null;
+		if (data is VarDefine variable && !variable.isLocal()) return null;
+		if (data is ReturnDefine) return null;
+		if (data.isIndirectRef(data.getTypeName())) return null; // Another borrow: it refers to storage further out.
+		return data;
+	}
+
+	// A `ref` of an inline type bound to an owner's storage dangles once that owner is moved or freed.
+	internal static void recordBorrowSource(DataDefine borrow, Node source)
+	{
+		var root = findStorageRoot(source);
+		if (root == null) return;
+		if (borrow.borrowSources == null) borrow.borrowSources = new System.Collections.Generic.List<DataDefine>();
+		if (!borrow.borrowSources.Contains(root)) borrow.borrowSources.Add(root);
+	}
+
 	private static void validateRebindLifetime(DataDefine rebound, Node source, Token token)
 	{
-		Node root = TakeAction.unwrapParentheses(source);
-		while (true)
-		{
-			if (root is DotOperator dot)
-			{
-				// A member reached through a reference is storage that the local does not hold.
-				var ownerType = dot.nodeA.getTypeName();
-				var ownerDefine = ownerType?.getTypeDefine();
-				ownerDefine = ownerDefine?.getTypeDefine() ?? ownerDefine;
-				if (ownerType == null || ownerType.isWeak() || ownerType.hasPointerMarks() || ownerDefine == null || ownerDefine.isPointerWhenMember()) return;
-				root = TakeAction.unwrapParentheses(dot.nodeA);
-			}
-			else break;
-		}
-		if (root is not Name { isMe: false, define: VarDefine local } name || name is TypeName || !local.isLocal()) return;
-		if (local.isIndirectRef(local.getTypeName())) return; // Another borrow: it refers to storage further out.
+		if (findStorageRoot(source) is not VarDefine local) return;
 
 		var targetScope = rebound.ownScope;
 		if (rebound is ParamDefine) return; // Checked by the scope walk below only for locals.

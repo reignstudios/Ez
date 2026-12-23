@@ -6,6 +6,7 @@ public abstract class DataDefine : NamedDefine
 	protected TypeName? typeName;
 	protected TypeDefine? typeDefine;
 	public Assignment? assignment;
+	internal System.Collections.Generic.List<DataDefine>? borrowSources; // The locals and parameters whose storage a `ref` of an inline type has been aimed at.
 	internal VarDefine? readOnlySource; // A `ref` bound to a place its module may not write: the field that forbids it.
 
 	public DataDefine(

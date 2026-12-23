@@ -1,0 +1,9 @@
+# Only a `piece` or `tuple` declares `copy`.
+object Node
+{
+	var me.value Int
+	init() { me.value = 0 }
+	copy() { me.value = 1 }
+}
+
+init() { var n = Node() }

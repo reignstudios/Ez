@@ -90,6 +90,9 @@ public class VarDefine : DataDefine
 			throw new Compiler.Error($"`ref` binding to a value type requires an addressable target: {this.nameToken.toError()}");
 		}
 
+		if (this.assignment != null && this.isLocal() && !this.nameToken.isGenerated() && this.isIndirectRef())
+			BinaryOperator.recordBorrowSource(this, this.assignment.node);
+
 		if (this.assignment != null && this.isLocal() && !this.nameToken.isGenerated() && !this.typeName.isConst())
 		{
 			// A binding that refers to a place its module may not write.

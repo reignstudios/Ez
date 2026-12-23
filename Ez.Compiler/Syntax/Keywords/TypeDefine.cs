@@ -172,6 +172,8 @@ public class TypeDefine : KeyDefine
 	internal static readonly Token _free_NameToken = Token.Name("_free");
 	internal static readonly Token _kill_NameToken = Token.Name("_kill");
 	internal static readonly Token finiName = Token.Name("_fini");
+	internal static readonly Token copierName = Token.Name("_copied");
+	internal FuncDefine? copier; // The user-written `copy() { }` of a `piece` or `tuple`: it runs on the new record after its fields are copied.
 	internal FuncDefine? finalizer;
 	internal FuncDefine? exitFinalizer;
 	private bool plannedExitFinalizer;
@@ -1018,7 +1020,8 @@ public class TypeDefine : KeyDefine
 						if (varTypeName == null) continue;
 						if (varTypeName.hasPointerMarks())
 						{
-							if (currentType.finalizer != null) return true;
+							// A type that writes its own `copy` says what happens to the memory.
+							if (currentType.finalizer != null && currentType.copier == null) return true;
 							continue;
 						}
 						if (varTypeName.isWeak() || !varDef.isVar()) continue;
@@ -1318,6 +1321,19 @@ public class TypeDefine : KeyDefine
 			new Name(Token.MeKeyword),
 			new Name(_clone_NameToken)
 		);
+
+		// Ez: `_clone._copied()`, base first: the user-written `copy` adjusts the record whose fields were just copied.
+		var copiers = new List<FuncDefine>();
+		for (TypeDefine? type = this; type != null; type = type.getBaseDefine())
+		{
+			if (type.copier != null) copiers.Insert(0, type.copier);
+		}
+		foreach (var copierDefine in copiers)
+		{
+			var method = new Name(copierDefine.nameToken) { define = copierDefine, isPrebound = true };
+			var target = new DotOperator(Token.DotOperator, new Name(_clone_NameToken), method);
+			funcCodeDef.addNode(new Call(target, Token.OpenParameter, Token.CloseParameter));
+		}
 
 		// Ez: `return take _clone` (or `return _clone` for non-`out` return)
 		Node returnResult = (returnKeyToken != null && returnKeyToken.Value.kind == Token.Kind.OutKeyword)

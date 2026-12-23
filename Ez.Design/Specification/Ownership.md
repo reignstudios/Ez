@@ -12,7 +12,11 @@ The bindings these operations act on are defined in [Bindings.md](Bindings.md). 
 	- **Deep-copy types**: `object`, `entity`, `tuple`
 		- Recursively deep-copies owned `object` fields (preserving `nil` on optional `?` fields).
 		- Shallow-copying value fields, weak (`!`) bindings, and raw (`*`) pointers.
-	- **Raw owners**: a type that declares a `fini` next to a raw pointer field owns what the pointer refers to, and a shallow copy of the pointer would release it twice. `copy` of such a type, or of a type that owns one in a field, is a compile-time error. The library collections are raw owners. A user-written copy for these types is planned.
+	- **Raw owners**: a type that declares a `fini` next to a raw pointer field owns what the pointer refers to, and a shallow copy of the pointer would release it twice. `copy` of such a type, or of a type that owns one in a field, is a compile-time error. The library collections are raw owners. A `piece` or `tuple` that declares its own `copy` (below) is exempt, and so is every type that owns one.
+	- **A user-written `copy`**: a `piece` or `tuple` may declare one `copy() { ... }` member beside `init` and `fini`. It takes no parameters and returns nothing.
+		- It runs on the **new** record, as `me`, after every field has been copied from the source by the rules above. A raw pointer field therefore still holds the source's pointer when it starts, and the body decides what the copy owns: duplicate the memory and assign the field, or count a shared block.
+		- It runs for `copy value`, and inside the generated copy of any type that owns the piece or tuple in a field. A base type's `copy` runs before a derived one.
+		- It accepts attributes, such as `@unsafe`. Other type categories cannot declare one.
 	- **Shallow-copy types**: `enum`, `union`, `struct`, `trait`
 
 - **`take <target>`**:

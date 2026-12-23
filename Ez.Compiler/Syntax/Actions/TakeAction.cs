@@ -1922,6 +1922,15 @@ public class TakeAction : KeyAction
 				{
 					throw new Compiler.Error($"Cannot use `{name.token.toText()}` after ownership was transferred or freed: {name.token.toError()}");
 				}
+				if (name is not TypeName && name.define is DataDefine { borrowSources: not null } borrow)
+				{
+					// The record a `ref` points at has moved or been dropped.
+					foreach (var source in borrow.borrowSources)
+					{
+						if (isTakeTrackedBinding(source, out var movedSource) && invalidated.Contains(movedSource))
+							throw new Compiler.Error($"Cannot use `{name.token.toText()}`: it refers to `{source.nameToken.toText()}`, whose value was moved or freed: {name.token.toError()}");
+					}
+				}
 				break;
 		}
 	}

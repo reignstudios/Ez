@@ -1,0 +1,132 @@
+# A `piece` or `tuple` can declare `copy`: it runs on the new record after its fields are copied.
+
+var allocations Int = 0
+var releases Int = 0
+
+# Owns a `malloc` buffer. Its copy duplicates the buffer.
+piece Buffer
+{
+	var me.data Int[]
+	var me.count Count
+
+	init(count Count, fill Int)
+	{
+		me.count = count
+		me.data = C.Lib.malloc(count * C.sizeof(Int))
+		allocations += 1
+		for i = Count.countTo(count) { me.data[i] = fill }
+	}
+
+	copy()
+	{
+		var source = me.data
+		me.data = C.Lib.malloc(me.count * C.sizeof(Int))
+		allocations += 1
+		for i = Count.countTo(me.count) { me.data[i] = source[i] }
+	}
+
+	fini()
+	{
+		C.Lib.free(me.data)
+		releases += 1
+	}
+}
+
+# Shares one counted block: its copy only counts.
+piece Shared
+{
+	var me.refs Int[]
+
+	init()
+	{
+		me.refs = C.Lib.malloc(C.sizeof(Int))
+		me.refs[0] = 1
+	}
+
+	copy() { me.refs[0] = me.refs[0] + 1 }
+
+	fini()
+	{
+		me.refs[0] = me.refs[0] - 1
+		if me.refs[0] == 0
+		{
+			C.Lib.free(me.refs)
+			releases += 100
+		}
+	}
+}
+
+# An owner of a piece with a `copy` can be copied.
+object Holder
+{
+	var me.buffer Buffer
+	var me.tag Int
+
+	init(tag Int)
+	{
+		me.buffer = Buffer(2, tag)
+		me.tag = tag
+	}
+}
+
+tuple Pair
+{
+	var me.first Buffer
+	var me.label Int
+	copy() { me.label = me.label + 1 }
+}
+
+func checkBuffers()
+{
+	var a = Buffer(3, 7)
+	var b = copy a
+	b.data[0] = 9
+	if a.data[0] != 7 or b.data[0] != 9 or b.data[2] != 7 { C.Lib.exit(1) }
+	if allocations != 2 { C.Lib.exit(2) }
+}
+
+func checkShared()
+{
+	var a = Shared()
+	if a.refs[0] == 1
+	{
+		var b = copy a
+		var c = copy b
+		if a.refs[0] != 3 { C.Lib.exit(3) }
+	}
+	if a.refs[0] != 1 { C.Lib.exit(4) }
+	if releases != 2 { C.Lib.exit(5) }
+}
+
+func checkHolder()
+{
+	var first = Holder(5)
+	var second = copy first
+	second.buffer.data[1] = 6
+	if first.buffer.data[1] != 5 or second.buffer.data[0] != 5 { C.Lib.exit(6) }
+}
+
+func checkPair()
+{
+	var pair Pair
+	pair.first = Buffer(1, 4)
+	pair.label = 10
+	var other = copy pair
+	if other.label != 11 or other.first.data[0] != 4 { C.Lib.exit(7) }
+	other.first.data[0] = 8
+	if pair.first.data[0] != 4 { C.Lib.exit(8) }
+}
+
+init()
+{
+	checkBuffers()
+	if releases != 2 { C.Lib.exit(9) }
+	checkShared()
+	if releases != 102 { C.Lib.exit(10) }
+	releases = 0
+	allocations = 0
+	checkHolder()
+	if allocations != 2 or releases != 2 { C.Lib.exit(11) }
+	checkPair()
+	if allocations != 4 or releases != 4 { C.Lib.exit(12) }
+}

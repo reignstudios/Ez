@@ -624,7 +624,9 @@ public struct Parser
 			case Token.Kind.FailKeyword: return this.parseFailAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.FaultKeyword: return this.parseFaultAction(ownModule, ownDefine, ownScope);
 
-			case Token.Kind.CopyKeyword: return this.parseCopyAction(ownModule, ownDefine, ownScope);
+			case Token.Kind.CopyKeyword:
+				if (ownDefine is TypeDefine && this.isEmptyParameterListAhead()) return this.parseCopyKeyword(ownModule, ownDefine, ownScope);
+				return this.parseCopyAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.TakeKeyword: return this.parseTakeAction(ownModule, ownDefine, ownScope);
 			//case Token.Kind.SwapKeyword: return this.parseSwapAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.FreeKeyword: return this.parseFreeAction(ownModule, ownDefine, ownScope);
@@ -1384,6 +1386,54 @@ public struct Parser
 		function.setDefinition(body);
 		type.finalizer = function;
 		
+		return function;
+	}
+
+	// True when the text after the current token is `()`.
+	private bool isEmptyParameterListAhead()
+	{
+		var text = this.source.text;
+		int i = this.index;
+		while (i < text.Length && (text[i] == ' ' || text[i] == '\t')) ++i;
+		if (i >= text.Length || text[i] != '(') return false;
+		++i;
+		while (i < text.Length && (text[i] == ' ' || text[i] == '\t')) ++i;
+		return i < text.Length && text[i] == ')';
+	}
+
+	// `copy() { ... }` in a `piece` or `tuple`: runs on the new record after its fields were copied from the source.
+	private FuncDefine parseCopyKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var keyword = this.token;
+
+		if (ownDefine is not TypeDefine type || !type.isOwningInlineType() || type.hasAttribute<ExternAttribute>())
+			throw new Compiler.Error($"A `copy` member requires a non-extern `piece` or `tuple` type: {keyword.toError()}");
+
+		if (type.copier != null)
+			throw new Compiler.Error($"A type can declare only one `copy`: {keyword.toError()}");
+
+		this.readNextToken(true);
+
+		if (this.token.kind != Token.Kind.OpenParameter)
+			throw new Compiler.Error($"Expected `()` after `copy`: {this.token.toError()}");
+
+		this.readNextToken(true);
+
+		if (this.token.kind != Token.Kind.CloseParameter)
+			throw new Compiler.Error($"`copy` takes no parameters: the new record is `me`, with its fields already copied: {this.token.toError()}");
+
+		this.readNextToken(true);
+
+		var copyAttrs = this.tryParseAttributes();
+		var funcKeyword = keyword;
+		funcKeyword.kind = Token.Kind.FuncKeyword;
+		var function = new FuncDefine(ownModule, type, ownScope, funcKeyword, Token.MeKeyword, TypeDefine.copierName, null, null, copyAttrs);
+		if (this.tryParseDefinition(ownModule, function, ownScope) is not CodeScope body)
+			throw new Compiler.Error($"`copy` requires a body: {keyword.toError()}");
+
+		function.setDefinition(body);
+		type.copier = function;
+
 		return function;
 	}
 

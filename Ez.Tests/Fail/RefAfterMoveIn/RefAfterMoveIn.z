@@ -1,0 +1,19 @@
+# A `ref` into an `in` parameter cannot be used once the parameter is moved on.
+piece Slot
+{
+	var me.value Int
+	init(value Int) { me.value = value }
+}
+
+object Holder
+{
+	var me.slot Slot
+	init(in slot Slot)
+	{
+		ref r = slot.value
+		me.slot = take slot
+		if r != 1 { C.Lib.exit(1) }
+	}
+}
+
+init() { var h = Holder(Slot(1)) }
