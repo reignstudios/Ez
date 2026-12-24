@@ -366,8 +366,8 @@ This is the step I understand least, and it is the main objective, so this secti
 
 **A sketch to argue over** (the least settled part of the agenda; nothing here is decided):
 
-1. **Runtime state first.** Everything in the "Checked" list becomes per thread. This is the same re-homing that regions need (R.4: per type *and* region), so a thread's heap may simply be a region that a thread owns. One design for both.
-2. **Manual threads.** A thread is started with a function and owners moved into it (`in`), and joined for an owner moved out (`out`). In between, threads talk through a library channel that moves owners. Whether `thread` is a keyword, a category (`thread Worker { ... }` with a `ThreadBase` header, like the other categories) or a library type is open; a category would give the per-thread globals a natural home as its fields.
+1. **Runtime state first.** Everything in the "Checked" list becomes per thread. Regions need the same lists split per region, so the two should share that work (see R.5 for why a thread's heap is not simply a region).
+2. **Manual threads.** (Philip's leaning: a `thread` category, as the natural home of thread-local state, with plain globals staying a main-thread thing and some easy construct for thread-local globals, perhaps shaped like a generic module.) A thread is started with a function and owners moved into it (`in`), and joined for an owner moved out (`out`). In between, threads talk through a library channel that moves owners. Whether `thread` is a keyword, a category (`thread Worker { ... }` with a `ThreadBase` header, like the other categories) or a library type is open; a category would give the per-thread globals a natural home as its fields.
 3. **What may cross.** A built-in constraint name in the style of `Zeroable`, say `Sendable`, answered by the compiler: an owner whose graph holds no `ref` and no weak reference to the outside. A weak reference never crosses (its `genID` check would race with a kill on the other thread). A `Text` crosses as a literal or as a buffer held alone; a shared buffer is unshared at the boundary, because its count is not atomic.
 4. **Globals.** A global belongs to the thread that runs the entry point. Code reachable from another thread's entry function that touches a plain global is an error, found by the same call-tree facts that step A and step 3 introduce. A global marked as shared may be touched from any thread, inside `lock` only.
 5. **Parallel `all`.** A loop marked parallel splits its rows among workers that borrow the storage for the length of the loop. The body must be a loop of case 1 or case 3 of step 3 (frees are deferred, into a list per worker that is merged at the join), may write only the aspects it names as parameters, and may read others only where no parallel body writes them. `const` on a parameter marks a read. Those are checks on facts the compiler mostly has by then.
@@ -431,81 +431,64 @@ Each binding has its own globals (`Meshes.list` and `Images.list` are two lists)
 - A `region` declaration defines a named arena with its own fixed and flexible allocators. Regions can nest, and a type declares its region with `in RegionName`.
 - Raw pointers may refer within a region or outward to an enclosing one. Inward references are rejected, so an enclosing region cannot keep a pointer into a child that may be released first. Weak references within a region still support freelist recycling.
 
-**Questions, for when this is planned.**
-
-- **R.1 Per type or per instance?** `object Thing in Region` binds every `Thing` to one region. Is a region then a single global arena (one `Level`), or can there be several live instances of a region (two levels loaded), and how does a `Thing(...)` say which?
-- **R.2 What releases a region,** and what happens to owners and weak references into it at that moment? Dropping a whole arena without running each `fini` is the point of an arena, and it conflicts with "an owner's finalizer always runs".
-- **R.3 Owners across regions.** The planned rule covers raw pointers. May a `var` field in one region own an instance in another?
-- **R.4 Per-type lists.** `_lost`, `_dead` and the allocator are per type today. With regions they are per type and region, which is also the shape threading needs (per type and thread). The two should share one design.
-
-**Place in the order.** After threading's runtime-state design, since both re-home the same lists. Its own plan.
-
-## Step P (new): platforms and targets
-
-**Decided: the five items below are the content of this step.**
-
-**Asked for.** Ez has been developed and tested on one machine (Windows 11, x64). A Linux run was done before the IR backend and needed configuration changes that are still uncommitted and undocumented. A network tool ("AgentSSH") will give agents remote control of a range of hardware (x64, ARM64, 32-bit RISC-V and others) and systems (Windows versions, Linux distributions, macOS). The aim is to test and extend OS support and backend performance, and in particular to check the calling-convention size assumptions against the truth on each architecture. Higher priority than the language server and the port.
-
-**Checked.**
-
-- `CallingConventions.md`: the register-return rule is "exactly 1, 2, 4 or 8 bytes" for Windows x64, is hard-coded, and "unverified targets use the Windows rule". `[Result]` applies only to payloads of 4 bytes or less for the same reason. `TODO.md` already asks to move the rule into a target profile "when a second target is verified".
-- The test runners are Windows batch files (`Run-All.bat`, `Run-Pass.bat`, `Run-Fail.bat`, `Run-Project.bat` with a PowerShell script per project test). Nothing runs the suite on another system as it is.
-
-**What the step contains, as I see it.**
-
-1. Commit and document the Linux configuration changes.
-2. A test runner that works everywhere: the suite as a driver command (`ez test-all`, or the like) in place of batch files, so one command runs on every machine the tool reaches.
-3. A **target profile** in the compiler: pointer size, the register-return rule, alignment rules, the C compiler driver and its link arguments. The hard-coded Windows rule moves into it.
-4. A **probe program per target**: generated C that asks the target's own compiler how a struct of each size and shape is returned and passed, and prints the answer. The profile is then written from measurements and not from reading ABI documents, and the same probe is the regression test.
-5. Benchmarks per target for the choices the profile makes (`TODO.md`, "Phase 6 tuning").
-
-**Gotchas.**
-
-- **32-bit targets.** `Count` is `C.Size`, `genID` is pointer-sized, the entity `index` is `UInt32`, and the header layouts assume 64-bit pointers in places nobody has had to look at. Expect a first pass of plain bugs before any tuning.
-- **Returning in registers is not only about size.** On the System V x64 and ARM64 conventions it depends on the field types too (floating-point fields, two-register returns up to 16 bytes). The profile needs a rule per shape, which is another reason to measure.
-- **Thread-local storage and atomics** differ per compiler and C standard, so this step should come before threading (step 5), or at least its profile should.
-- The remote tool is not connected to this project yet, and running on other people's hardware needs its rules stated (what may be installed, what may be left behind).
-
-**Place in the order.** Independent of steps 1 to 4. Items 1 and 2 can be done at any time. The profile and the probes should precede threading and any second backend.
-
-## Step B (new): more backends, and shaders
-
-**Asked for.** LLVM, and GLSL/HLSL (or SPIR-V through LLVM), before heavy Rain development, so shaders are written in Ez and the feature grows with the engine. Two ideas for how a shader is declared: a new `shader` keyword for a "shader region", or module inheritance (a copy of globals and functions) with a base `module Shader @GPU` and the rule that a `module Effect Ez.Shader` is compiled by the GPU backend and limited in what it may contain (`struct`, `func vert()`, `func frag()`, ...).
-
-**Checked.** `TODO.md` already carries "Shader backend (GLSL/HLSL) on the IR, with a target profile that rejects pointers, recursion, labelled breaks and fallible functions", and plans to rename `@extern(...)` to `@C(...)` to leave room for `@GLSL(...)` and `@HLSL(...)`. Rain loads SPIR-V files today and builds its shaders with a separate script.
-
-**Decided: two steps, and only the shader backend comes before Rain.**
-
-- **Shaders** are a text backend like C: IR to GLSL or HLSL source, compiled by the existing shader compilers.
-- **LLVM is the last item of the whole agenda**, after Rain and after the port. It is an end goal: direct control, and compiling without an external C compiler. The C backend is always maintained as the portable target. Whether LLVM can also produce SPIR-V for shaders is unverified and is checked then; shaders do not wait for it.
-
-**Decided: `module Effect @GPU`**, a module attribute and an ordinary library module for the built-ins. Still open: a first-class `shader Effect { }` keyword as sugar for exactly this (the attribute plus the `using`), to be weighed when the step is planned.
+**The sketch (from Philip, 2026-12-24).** Not a specification; the intent to plan from.
 
 ```ez
-module Effect @GPU
+region World {
+	var state Int
+	region Gameplay { ... }
+	region BossFight { ... }
+}
+
+struct Item in World    # or `@in(World)`
 {
-	using Ez.Shader          # Built-ins: samplers, outputs, declared with @GLSL / @HLSL names.
+	ref other Item      # A direct reference is safe: same region.
+	init(other Item) { ... }
+}
 
-	struct VertIn { var me.position Vec3D  var me.color Vec4D }
+object Enemy in BossFight
+{
+	ref item Item       # Also direct: `Item` is in a region above.
+	ref other Enemy!    # Ordinary genID weak references work inside a region arena.
+	init(item Item) { ... }
+	func me.jump() { ... }
+}
 
-	func vert(in VertIn) VertOut { ... }
-	func frag(in VertOut) Vec4D { ... }
+object Problems in World
+{
+	ref item Item       # Works.
+	ref enemy Enemy!    # ERROR: cannot reference into a lower region.
+	fini() { ... }      # ERROR: a region type has no `fini`.
+}
+
+init() {
+	ref item = Item()
+	ref enemy = Enemy(item)
+	enemy.jump()         # Works.
+	free World.Gameplay  # Resets that arena: everything in it is gone at once.
+	enemy.jump()         # Still works: `Enemy` is not in `Gameplay`.
+	free World           # Resets the arena and every region inside it.
+	enemy.jump()         # Compile error: used after `free World`.
 }
 ```
 
-- `@GPU` on a module selects the shader backend for its contents and applies the profile (no pointers, recursion, heap types or fallible functions).
-- The built-ins live in a library module that is `using`-ed, declared the way C functions are declared today, with per-backend names. No copy of globals and functions is needed, so no module inheritance.
-- The real requirement is the reverse direction: a `struct` and a function declared *outside* (the vertex layout, `Vec3D`, `Mat4x4` and their operators) must be usable inside. So the shader backend compiles whatever the entry functions reach, and reports what does not fit the profile at the point of use.
+**What the sketch settles.**
 
-**Decided: module inheritance is deferred.** It is wanted for completeness and may be useful together with generic modules, but nothing planned needs it. It is its own feature when a need appears.
+- A region is a named, static arena, declared once, and regions nest by declaration. A type is bound to one region at its declaration. There are no region instances.
+- `free Region` resets the arena and every region inside it, without running anything per instance. A region type therefore cannot declare a `fini`.
+- References point within a region or outward to an enclosing one, never inward. Inside those limits a plain `ref` field is safe with no generation check, which is the point: the raw, zero-cost references that lifetime variables buy in Rust, from the same "released all at once" idea.
+- An instance is not owned by a binding. It is made and then referenced (`ref item = Item()`), like an entity.
+- Priority is low: Ez already pools objects and has `free { }`. This is an optimization for user code.
 
 **Questions, for when this is planned.**
 
-- **B.3** One source language out (HLSL or GLSL) and existing tools for the rest, or both from the start?
-- **B.4** Does a shader module produce files at build time, or data the program embeds? Rain's resource loading depends on it.
-- **B.5** `shader` keyword or attribute only (see above).
+- **R.1 A `struct` in a region.** A `struct` is a copied value with no `ref` fields today. `struct Item in World` is created once in the arena and reached by reference, and holds `ref` fields. Is `in Region` then a storage mode that any category takes on, or is a region `struct` really its own kind of type?
+- **R.2 Use after `free Region`.** The compile error in the sketch is visible inside one function. A `ref` held by a caller while a callee frees the region needs a call-tree fact, "may free region X", of the same family as step A's.
+- **R.3 Freeing one instance.** May `free enemy` release a single region instance to the type's dead list, as `Memory.md` suggests ("weak references within a region will still support freelist recycling"), or is a region reset the only release?
+- **R.4 Owners.** May a region type have `var` fields that own ordinary heap instances? With no `fini` and no per-instance work on reset, those would leak, so presumably not.
+- **R.5 Threads.** The idea that a thread's heap is "a region owned by a thread" (step 5) does not fit as it stands: these regions are static and have no instances. The two still share the work of splitting the per-type lists, and should be planned with that in view.
 
-**Place in the order.** The shader backend is independent of steps 2 to 5 and can come before Rain as asked. It needs attributes on modules and the `@C` rename first.
+**Place in the order.** After threading's runtime-state design. Its own plan. Not needed for Rain's core.
 
 ## Step 6: language server
 
