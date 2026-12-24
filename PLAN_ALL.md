@@ -330,6 +330,10 @@ Case 3 needs a fact per function, "may free an entity of type X", next to step A
 
 ## Step 4: `aspect` in `object` and `piece`, and the shared index
 
+**See `PLAN_PREFAB_DRAFT.md` (Philip's outline) and `PLAN_PREFAB.md` (analysis, roadblocks and questions).** The questions below were written before the draft; `PLAN_PREFAB.md` supersedes them where they overlap.
+
+**Decided so far (details in `PLAN_PREFAB.md`):** the node (a host's root or one of its anonymous sub-structure fields) is the unit an `all` loop matches; aspect fields stay pointers in the host for now, with index-based schemes behind an attribute later and the language rules written for the weakest scheme; sub-structure is either an anonymous node that shares its host's rows or a named `piece` with its own storage and injected `index`; `object` and `entity` hosts differ in ownership only and share the `free { }` rule for loops; the editor builds before Play and writes only its own generated files; a parent parameter in `all` loops is the direction for hierarchies.
+
 This is the step I understand least, and it is the main objective, so this section is mostly questions. What I took from the note:
 
 - The `index` leaves the `Entity` header. The first type in an inheritance chain that declares an `aspect` field gets an injected `index` field. A type with no aspects has none.
