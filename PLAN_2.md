@@ -21,12 +21,16 @@ Each line is a probe program run through `ez check`, and through the C build whe
 | `ref d Drawable = sprite` then `d.draw()` | `ez check` accepts it, with no `impl` anywhere. The C build fails: "Failed to write TypeDefine variables: No variables". |
 | `var me.shown Drawable` as a field, given a `Sprite` | Same: accepted by `ez check`, fails in the C build. |
 | `object Box<T Drawable>` | Parsed as two type parameters, `T` and `Drawable`. |
-| `func show(T Drawable, item T)` | Error: "Can't find name token - `T`". **There are no generic functions today**, only generic types. |
+| `func identity(T, value T) T`, called `identity(Int, 42)` | Works: a bare UpperCase parameter is a type parameter, and the caller writes the type argument (`Bindings.md`, "`def`"). `identity(42)` does not resolve. |
+| `func show(T Drawable, item T)` | Error: "Can't find name token - `T`". A type parameter cannot have a constraint. |
+| `item.draw()` in `func show(T, item T)` | Error: "TypeName define has no Scope", as in a generic type. |
 | `me.item.draw()` in `object Box<T>` | Error: "TypeName define has no Scope". A generic body is checked once, on the generic type, not per specialization. So a call on a `T` has nothing to resolve against: the constraint is what makes it possible. |
 | `me.a == me.b` in `struct Pair<T>` | `ez check` accepts it for any `T`. `Pair<Int>` works. `Pair<Point>` (a `struct`) fails in the C compiler: "invalid operands to binary ==". |
 | Operator overloads | Only `+`, `-`, `*`, `/` and the index operator. `==` cannot be declared for a type. |
 
-So this step builds four things that do not exist: the `impl ... as` form, constraints, generic functions, and trait bindings.
+So this step builds three things that do not exist: the `impl ... as` form, constraints (on generic types and on the type parameters functions already have), and trait bindings.
+
+**Correction (2026-12-25):** the first version of this plan said there are no generic functions. There are; my probe used the constraint form, which is what fails.
 
 ## The rules
 
@@ -89,11 +93,10 @@ Each stage ends with the suite passing, its rules in the specification, and its 
 - Lower the call per specialization to the implementing function. Specializations are already emitted one by one, so this is a lookup at emission.
 - Category constraints `Object` and `Entity`, and the header rename that frees those names (question 5).
 
-### Stage 2: generic functions
+### Stage 2: constraints on function type parameters
 
-- `func show(T Drawable, item T)`: a parameter written as an UpperCase name followed by a constraint declares a type parameter. The call `show(sprite)` infers `T` from the arguments (question 1).
-- Specialize a function per set of type arguments, with the machinery generic types use for their member functions.
-- This is the largest unknown of the step: the compiler has never specialized a free function. I will probe the size of it before starting Stage 1, so that the stages can be reordered if it is small or split off if it is large.
+- `func show(T Drawable, item T)`: the type parameter functions already have (`func show(T, item T)`) takes a constraint, with the rules and lowering of Stage 1.
+- The call stays as it is today, with the type argument written: `show(Sprite, sprite)` (question 1).
 
 ### Stage 3: the library uses it
 
@@ -128,7 +131,7 @@ Each stage ends with the suite passing, its rules in the specification, and its 
 
 ## Questions
 
-1. **How a generic function gets its type argument.** `func show(T Drawable, item T)` reads as if `T` were passed. **Recommended:** it is always inferred from the other arguments, and never written at the call (`show(sprite)`). A type parameter that no argument mentions is an error at the declaration. An unconstrained one is written with a constraint that allows everything; I would call it `Any` (`func swap(T Any, a T, b T)`).
+1. **The type argument of a generic function.** Today it is written at the call: `identity(Int, 42)`. With a constraint that reads `show(Sprite, sprite)`, where the argument already says the type. **Recommended:** keep the explicit form in this step, so nothing existing changes, and add inference (`show(sprite)`) as its own small feature afterwards, where every type parameter that an argument mentions may be left out. An unconstrained parameter stays the bare `T` of today.
 2. **May a trait function have a body, as a default?** It is accepted by accident today. Defaults are useful (`notEquals` from `equals`), and they raise the same "which one is called" questions as redeclared base functions. **Recommended:** an error in this step, revisited together with redeclared functions.
 3. **How a trait function declares effects.** A function's effects are found from its body today, and a trait function has none. **Recommended:** write them where a body would show them, as marks after the result: `func me.load(path Text) Mesh fail`, `func me.step() fault`. This is new syntax and it is the same form `@extern` functions and function values will need, so I want your eye on it before I build it.
 4. **Equality.** `==` cannot be overloaded today. **Recommended:** allow `func me == (other T) Bool` as an operator overload like `+`, with `!=` derived from it, and make the library trait just that operator: `trait Equal { func me == (other Me) Bool }`. Then generic code writes `a == b`, as it already tries to. This needs a name for "the implementing type" inside a trait; `Me` is my suggestion.
