@@ -607,6 +607,11 @@ module Effect @GPU
 
 **Added 2026-12-24: type mappings per backend.** `@extern` probably becomes `@C` (listed in `TODO.md`), so that `@GLSL(...)` and `@HLSL(...)` can each give their own mapping: `Vec3D` lowers directly to `vec3` in GLSL and `float3` in HLSL, and stays an ordinary Ez struct in the C backend (it is *not* an extern there). So the attribute is per backend, and a type may carry a mapping for one backend and none for another. Not fully settled; to decide in the shader backend's plan.
 
+**Added 2026-12-25: the target, and rebuilds.**
+
+- **Target objective: the Rain examples.** Their shaders are small and working, so the step is done when they are replaced by Ez versions, in whatever shape the questions above settle on, and the examples look the same.
+- **Later, not in the first pass: rebuild a shader only when the shader itself changes.** Shader compilation is heavy, and a `.z` file that holds a shader also changes for other reasons. So the build compares what the shader backend generated (the GLSL or HLSL text) with the last build, and runs the shader compiler only when that differs, not whenever the `.z` file is newer. The first pass rebuilds like normal code; this comes once everything works.
+
 ## Step 6: language server
 
 **Decided.** The editor work is a side quest that can start sooner than its place in the agenda: it was held back by error handling and the `Text` design, and both are now in place. Error highlighting comes first, since it needs only structured output from `ez check`.
