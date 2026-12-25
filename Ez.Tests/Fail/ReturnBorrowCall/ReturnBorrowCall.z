@@ -1,0 +1,26 @@
+# A function that returns a borrow of its parameter hands back a borrow of the local it was given.
+object Item
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+tuple View
+{
+	ref me.item Item
+	init(item Item) { me.item = item }
+}
+
+func same(item Item) Item { return item }
+
+func make() Item
+{
+	var it = Item(7)
+	return same(it)
+}
+
+init()
+{
+	ref item = make()
+	IO.print("`item.n`")
+}

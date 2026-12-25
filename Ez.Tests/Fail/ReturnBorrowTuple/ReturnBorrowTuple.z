@@ -1,0 +1,24 @@
+# A `tuple` with a `ref` field carries a borrow, so it cannot carry one of a local out of the function.
+object Item
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+tuple View
+{
+	ref me.item Item
+	init(item Item) { me.item = item }
+}
+
+func make() out View
+{
+	var it = Item(7)
+	return View(it)
+}
+
+init()
+{
+	var view = make()
+	IO.print("`view.item.n`")
+}

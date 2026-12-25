@@ -90,6 +90,7 @@ internal static class ElementBorrowAnalysis
 		}
 
 		BorrowStoreAnalysis.resolve(functions);
+		BorrowReturnAnalysis.resolve(functions);
 	}
 
 	private static bool has(Facts own, MovePath move)

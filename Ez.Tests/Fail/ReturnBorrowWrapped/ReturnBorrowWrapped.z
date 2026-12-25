@@ -1,0 +1,27 @@
+# The borrow is followed through a call and a local: `wrap` returns a `View` of its parameter.
+object Item
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+tuple View
+{
+	ref me.item Item
+	init(item Item) { me.item = item }
+}
+
+func wrap(item Item) out View { return View(item) }
+
+func make() out View
+{
+	var it = Item(7)
+	out view = wrap(it)
+	return view
+}
+
+init()
+{
+	var view = make()
+	IO.print("`view.item.n`")
+}

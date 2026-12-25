@@ -1,0 +1,31 @@
+# What a local owns is destroyed with it, so a borrow of its field does not survive the return either.
+object Item
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+tuple View
+{
+	ref me.item Item
+	init(item Item) { me.item = item }
+}
+
+object Box
+{
+	var me.item Item
+	init() { me.item = Item(7) }
+	func me.peek() Item { return me.item }
+}
+
+func make() Item
+{
+	var box = Box()
+	return box.peek()
+}
+
+init()
+{
+	ref item = make()
+	IO.print("`item.n`")
+}

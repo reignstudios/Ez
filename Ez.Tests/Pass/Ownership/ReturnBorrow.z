@@ -1,0 +1,62 @@
+# A borrow may leave a function when it refers to something the caller holds: a parameter, `me`, or what they carry.
+object Item
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+tuple View
+{
+	ref me.item Item
+	init(item Item) { me.item = item }
+}
+
+object Box
+{
+	var me.item Item
+	init(n Int) { me.item = Item(n) }
+	func me.peek() Item { return me.item }
+}
+
+func same(item Item) Item { return item }
+func pick(first Item, second Item, useFirst Bool) Item
+{
+	if useFirst { return same(first) }
+	return second
+}
+
+func wrap(item Item) out View { return View(item) }
+func inner(box Box) Item { return box.peek() }
+
+# What an `in` tuple carries came from the caller, so it can be handed back.
+func unwrap(in view View) Item
+{
+	ref item = view.item
+	free view
+	return item
+}
+
+func rewrap(in view View) out View
+{
+	ref item = view.item
+	free view
+	return View(item)
+}
+
+init()
+{
+	var first = Item(1)
+	var second = Item(2)
+	if pick(first, second, true).n != 1 { C.Lib.exit(1) }
+	if pick(first, second, false).n != 2 { C.Lib.exit(2) }
+
+	var view = wrap(first)
+	if view.item.n != 1 { C.Lib.exit(3) }
+
+	var box = Box(5)
+	if inner(box).n != 5 { C.Lib.exit(4) }
+
+	if unwrap(wrap(second)).n != 2 { C.Lib.exit(5) }
+	var again = rewrap(wrap(second))
+	if again.item.n != 2 { C.Lib.exit(6) }
+}
