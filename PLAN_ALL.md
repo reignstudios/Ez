@@ -119,7 +119,9 @@ Things the agenda does not mention and that I think belong on it are listed unde
 
 **Leftover from `TODO.md`.** `Skinning.z` frees its Assimp scene by hand. The module-dependency problem that blocked an owner type there was fixed on 2026-12-23 for lazy builds. Fold it into this step.
 
-## Step A: no destruction through a base type
+## Step A: no destruction through a base type (done)
+
+**Done.** The rules are in `Ez.Design/Specification/Types.md`, "Inheritance"; Philip confirmed the result on 2026-12-25, and the individual plan is removed. The step also built the per-function facts that follow a borrow through calls: growth of a collection inside a called function (`Bindings.md`), a borrow stored from inside a `free { }` scope (`Ownership.md`), a borrow of a local that leaves through a call or a `tuple` (`Bindings.md`), and a write through a function's borrowed result (`Modules.md`). What follows is the record of the discussion.
 
 **Checked.** Two holes, both with a small probe program:
 
