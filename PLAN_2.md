@@ -96,10 +96,11 @@ Each stage ends with the suite passing, its rules in the specification, and its 
 - Tests: `Fail/ConstraintNotImplemented`, `ConstraintNoMember`, `ConstraintForward`, `ConstraintCategory`, `ConstraintNotTrait`, `ConstraintInheritedFree`, `TraitImplEffect`, `GenericArgumentComma`, `Pass/Generics/Constraints.z`. Spec: `Types.md`. Pages: `Trait.md`, `Generics.md`.
 - Left open: a call to a function the trait does not have reports "Can't find name token"; the message should name the trait.
 
-### Stage 2: constraints on function type parameters
+### Stage 2: constraints on function type parameters (done)
 
-- `func show(T Drawable, item T)`: the type parameter functions already have (`func show(T, item T)`) takes a constraint, with the rules and lowering of Stage 1.
-- The call stays as it is today, with the type argument written: `show(Sprite, sprite)` (question 1).
+- `func show(T Drawable, item T)`: an UpperCase parameter name followed by a type is a type parameter with a constraint. The checks and the lowering are those of Stage 1.
+- The call is unchanged, with the type argument written: `show(Sprite, sprite)` (question 1).
+- Tests: `Fail/ConstraintFunction`, `Pass/Generics/FunctionConstraints.z`. Spec: `Bindings.md`, `Types.md`.
 
 ### Stage 3: the library uses it
 

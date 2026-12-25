@@ -1222,9 +1222,19 @@ public struct Parser
 		this.readNextToken();
 
 		var typeNode = this.tryParseTypeNode();
+
+		// A type parameter with a constraint: `func show(T Drawable, item T)`.
+		Node? constraintNode = null;
+		if (nameToken.kind == Token.Kind.UpperCaseWord && keyToken == null && typeNode != null)
+		{
+			constraintNode = typeNode;
+			typeNode = null;
+		}
+
 		var typeAttrs = this.tryParseAttributes();
 		var typeAssgn = this.tryParseAssignment(ownModule, ownDefine, ownScope);
 		var parameter = new ParamDefine(ownModule, ownDefine, ownScope, keyToken, null, nameToken, typeNode, typeAttrs, typeAssgn);
+		parameter.constraintNode = constraintNode;
 
 		if (this.token.kind == Token.Kind.CommaOperator)
 		{

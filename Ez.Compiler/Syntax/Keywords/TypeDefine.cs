@@ -37,7 +37,7 @@ public class GenericDefine : TypeDefine
 	}
 
 	// A type argument must fit the constraint. `owner` is the generic type, `token` the place the argument is written.
-	internal void validateArgument(Generic argument, TypeDefine owner, Token token)
+	internal void validateArgument(Generic argument, KeyDefine owner, Token token)
 	{
 		var wanted = this.getConstraint();
 		if (wanted == null) return;

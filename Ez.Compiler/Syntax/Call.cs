@@ -306,6 +306,7 @@ public class Call : Bracket
 					if (argument.typeName == null || argument.typeName.getTypeDefine() is GenericDefine ||
 						(argument.typeName.genericArgs != null && !argument.typeName.hasConcreteGenericArgs()))
 						throw new Compiler.Error($"Expected a concrete type for `{parameter.nameToken.toText()}`: {this.openToken.toError()}");
+					parameter.typeParameter?.validateArgument(argument, this.funcDefine, this.openToken);
 				}
 				else if (argument.value == null) throw new Compiler.Error($"Expected a compile-time literal for `{parameter.nameToken.toText()}`: {this.openToken.toError()}");
 				

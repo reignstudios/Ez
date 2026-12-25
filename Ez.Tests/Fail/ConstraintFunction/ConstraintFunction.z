@@ -1,0 +1,12 @@
+# The type argument of a function must implement the trait its type parameter is constrained to.
+trait Shape { func me.area() Num }
+
+object Plain { init() { } }
+
+func area(T Shape, item T) Num { return item.area() }
+
+init()
+{
+	var plain = Plain()
+	IO.print("`area(Plain, plain)`")
+}

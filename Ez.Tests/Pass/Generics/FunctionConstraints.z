@@ -1,0 +1,55 @@
+# A type parameter of a function with a constraint: `item` has the functions of the trait,
+# and each call runs the function of the type it names.
+module Shapes
+{
+	trait Shape
+	{
+		func me.area() Num
+		func me.scale(by Num)
+	}
+
+	struct Square
+	{
+		var me.side Num
+		init(side Num) { me.side = side }
+		func me.area() Num { return me.side * me.side }
+		func me.scale(by Num) { me.side = me.side * by }
+	}
+	impl Square as Shape { }
+
+	object Disc
+	{
+		var me.radius Num
+		init(radius Num) { me.radius = radius }
+		func me.area() Num { return 3 * me.radius * me.radius }
+	}
+	impl Disc as Shape
+	{
+		func me.scale(by Num) { me.radius = me.radius * by }
+	}
+}
+
+func doubled(T Shapes.Shape, ref item T) Num
+{
+	item.scale(2)
+	return item.area()
+}
+
+# Two type parameters, each with its constraint, and one without.
+func total(A Shapes.Shape, B Shapes.Shape, a A, b B) Num { return a.area() + b.area() }
+func pick(T, useFirst Bool, first T, second T) T
+{
+	if useFirst { return first }
+	return second
+}
+
+init()
+{
+	var square = Shapes.Square(1)
+	var disc = Shapes.Disc(1)
+	if doubled(Shapes.Square, square) != 4 { C.Lib.exit(1) }
+	if square.side != 2 { C.Lib.exit(2) }
+	if doubled(Shapes.Disc, disc) != 12 { C.Lib.exit(3) }
+	if total(Shapes.Square, Shapes.Disc, square, disc) != 16 { C.Lib.exit(4) }
+	if pick(Int, false, 1, 2) != 2 { C.Lib.exit(5) }
+}

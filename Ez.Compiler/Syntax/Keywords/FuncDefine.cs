@@ -49,7 +49,10 @@ public class FuncDefine : KeyDefine
 			{
 				if (!parameter.isSpecializationParameter) continue;
 				if (parameter.isTypeParameter)
+				{
 					parameter.typeParameter = new GenericDefine(ownModule, this, ownScope as CodeScope, new TypeName(parameter.nameToken, null, null), index);
+					parameter.typeParameter.constraintNode = parameter.constraintNode;
+				}
 				++index;
 			}
 		}

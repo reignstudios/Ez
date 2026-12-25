@@ -73,7 +73,7 @@ init()
 - Every function of the trait must be there, with the same parameters and result.
 - A trait may be limited to one category: `trait Killable Entity`.
 - A derived type implements what its base implements.
-- `<Item Shape>` constrains a type parameter. Each use (`Frame<Square>`) calls its type's own functions directly.
+- `<Item Shape>` constrains a type parameter. Each use (`Frame<Square>`) calls its type's own functions directly. A function takes one the same way: `func show(T Shape, item T)`.
 - A function that implements a trait function cannot `fail` or `fault` yet.
 
 ## Status

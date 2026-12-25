@@ -249,7 +249,7 @@ The sections below are normative; the table is a summary.
 ## Type aliases and generic parameters
 
 - A type alias names a type, optionally supplying type names or forwarding its own generic parameters, as in `struct WithInt<T> = Pair<T, Int>`.
-- **Constraints.** A type parameter may be followed by one constraint, as in `object Frame<Item Shape>`. Type parameters and type arguments are separated by `,`, so two names without one are a parameter and its constraint; on a type argument (`Pair<Int Num>`) that is an error.
+- **Constraints.** A type parameter may be followed by one constraint, as in `object Frame<Item Shape>`. The type parameter of a function takes one the same way, `func show(T Shape, item T)`, and the rules below apply to it with the call in the place of the type argument. Type parameters and type arguments are separated by `,`, so two names without one are a parameter and its constraint; on a type argument (`Pair<Int Num>`) that is an error.
 	- The constraint is a trait, or a category named by its header type: `Object` or `Entity`.
 	- A type argument must fit: it implements the trait, itself or through a base type, or it is a type of the category. A pointer type never fits. The error is reported where the argument is written and names the `impl` that is missing.
 	- A type parameter passed on as a type argument (`Frame<Item>` inside `object Pair<Item Shape>`) must be declared with the same constraint.
