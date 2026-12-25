@@ -1,0 +1,8 @@
+# A node holds one aspect of each type.
+aspect Place { var me.x Int  init() { me.x = 0 } }
+entity Ship
+{
+	var me.hull { var it.place Place  var it.hand Place }
+	init() { }
+}
+init() { Ship() }

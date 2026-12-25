@@ -793,6 +793,12 @@ public class TypeDefine : KeyDefine
 	internal readonly ConcurrentDictionary<UsedGenerics, MemoryLayout> specializedMemoryLayouts = new();
 
 	internal bool usesMe; // For a `trait`: a function names `Me`, so the trait is a constraint only.
+	// For an anonymous node (`var me.body { ... }`): the type it is part of, the type or node that holds its
+	// field, and the name of that field.
+	internal TypeDefine? nodeHost;
+	internal TypeDefine? nodeParent;
+	internal string? nodeField;
+
 	internal TypeDefine? traitCategory; // For a `trait` with a base: the header type of the category that may implement it.
 
 	// The traits this type implements itself, each by one `impl Type as Trait`.
@@ -1405,6 +1411,16 @@ public class TypeDefine : KeyDefine
 		return self;
 	}
 
+	// A `piece` that stays where it is: a node of its host, or one whose aspects are stored outside it.
+	// It is only ever borrowed.
+	public bool isPinnedPiece() { return this.nodeHost != null || this.hasAspectMembers(); }
+
+	internal string describePinned()
+	{
+		if (this.nodeHost != null) return $"A node of `{this.nodeHost.nameToken.toText()}` is part of it and";
+		return "A `piece` containing `aspect` fields";
+	}
+
 	public bool hasAspectMembers()
 	{
 		if (this.isCheckingCopyMembers) return false;
@@ -1929,32 +1945,138 @@ public class TypeDefine : KeyDefine
 		}
 	}
 
+	// One aspect field of a host, in the root or in a node, with the array that stores it for every instance.
+	internal sealed class AspectSlot
+	{
+		internal VarDefine field = null!;
+		internal VarDefine[] path = []; // The node fields from the host down to the field's node.
+		internal string arrayName = "";
+	}
+
+	// One place in a host's static structure: the root, or a node (`var me.body { ... }`) at some path.
+	internal sealed class HostNode
+	{
+		internal VarDefine[] path = [];
+		internal List<AspectSlot> slots = new();
+
+		internal AspectSlot? find(TypeDefine? aspect)
+		{
+			foreach (var slot in this.slots)
+			{
+				if (slot.field.getTypeDefine() == aspect) return slot;
+			}
+			return null;
+		}
+
+		internal string describe()
+		{
+			var text = "me";
+			foreach (var field in this.path) text += "." + field.nameToken.toText();
+			return text;
+		}
+	}
+
+	// The nodes of this host: the root first, then each node in declaration order, parents before children.
+	internal List<HostNode> hostNodes()
+	{
+		var nodes = new List<HostNode>();
+		collectHostNodes(this, [], nodes);
+		return nodes;
+	}
+
+	private static void collectHostNodes(TypeDefine type, VarDefine[] path, List<HostNode> nodes)
+	{
+		var node = new HostNode();
+		node.path = path;
+		nodes.Add(node);
+
+		var nested = new List<VarDefine>();
+		TypeDefine? current = type;
+		while (current != null)
+		{
+			if (current.definition is CodeScope code && code.varDefines != null)
+			{
+				foreach (var field in code.varDefines)
+				{
+					if (!field.isMember()) continue;
+					var fieldType = field.getTypeDefine();
+					if (fieldType == null) continue;
+					if (fieldType.isAspect())
+					{
+						var slot = new AspectSlot();
+						slot.field = field;
+						slot.path = path;
+						var name = "";
+						foreach (var step in path) name += "_" + step.nameToken.toText();
+						slot.arrayName = $"{name}_{field.nameToken.toText()}Array";
+						node.slots.Add(slot);
+					}
+					else if (fieldType.nodeHost != null)
+					{
+						nested.Add(field);
+					}
+				}
+			}
+
+			current = current.isEntity() ? current.getBaseDefine() : null;
+			if (current != null && !current.isEntity()) current = null;
+		}
+
+		foreach (var field in nested)
+		{
+			var deeper = new VarDefine[path.Length + 1];
+			System.Array.Copy(path, deeper, path.Length);
+			deeper[path.Length] = field;
+			collectHostNodes(field.getTypeDefine()!, deeper, nodes);
+		}
+	}
+
+	internal List<AspectSlot> aspectSlots()
+	{
+		var slots = new List<AspectSlot>();
+		foreach (var node in this.hostNodes()) slots.AddRange(node.slots);
+		return slots;
+	}
+
+	// `<instance>.body.chest.place` for a slot.
+	private static Node slotMember(Token instance, AspectSlot slot)
+	{
+		Node node = new Name(instance);
+		foreach (var step in slot.path) node = new DotOperator(Token.DotOperator, node, new Name(step.nameToken));
+		return new DotOperator(Token.DotOperator, node, new Name(slot.field.nameToken));
+	}
+
 	private void injectEntityAspectVars()
 	{
 		if (this.ownModule == null || this.definition is not CodeScope code) return;
 
 		// An `all` loop matches a node by the types of its aspects, so a node holds one aspect of each type.
-		var seenAspects = new List<VarDefine>();
-		foreach (var field in this.entityAspectFields())
+		foreach (var node in this.hostNodes())
 		{
-			foreach (var earlier in seenAspects)
+			var seenAspects = new List<VarDefine>();
+			foreach (var slot in node.slots)
 			{
-				if (earlier.getTypeDefine() != field.getTypeDefine()) continue;
-				var aspectName = field.getTypeDefine()!.nameToken.toText();
-				var first = earlier.ownDefine == this ? earlier.nameToken.toText() : $"{earlier.nameToken.toText()}` of `{(earlier.ownDefine as TypeDefine)?.nameToken.toText()}";
-				throw new Compiler.Error(
-					$"`{this.nameToken.toText()}` has two `{aspectName}` aspects in one place, `{first}` and `{field.nameToken.toText()}`. " +
-					$"An `all` loop over `{aspectName}` finds one per place, so the second would never be visited: {field.nameToken.toError()}");
+				var field = slot.field;
+				foreach (var earlier in seenAspects)
+				{
+					if (earlier.getTypeDefine() != field.getTypeDefine()) continue;
+					var aspectName = field.getTypeDefine()!.nameToken.toText();
+					var first = earlier.nameToken.toText();
+					if (node.path.Length == 0 && earlier.ownDefine != this) first = $"{first}` of `{(earlier.ownDefine as TypeDefine)?.nameToken.toText()}";
+					var place = node.path.Length == 0 ? "in one place" : $"in `{node.describe()}`";
+					throw new Compiler.Error(
+						$"`{this.nameToken.toText()}` has two `{aspectName}` aspects {place}, `{first}` and `{field.nameToken.toText()}`. " +
+						$"An `all` loop over `{aspectName}` finds one per place, so the second would never be visited. Give the second a node of its own (`var me.name {{ ... }}`): {field.nameToken.toError()}");
+				}
+				seenAspects.Add(field);
 			}
-			seenAspects.Add(field);
 		}
 
-		foreach (var field in this.entityAspectFields())
+		foreach (var slot in this.aspectSlots())
 		{
-			var fieldItemsName = field.getItemsName();
-			var fieldTypeDef = field.getTypeDefine()!;
+			var fieldTypeDef = slot.field.getTypeDefine()!;
 
-			var array = code.injectVarDefine(Token.Name(fieldItemsName), fieldTypeDef.nameToken, [Token.ArrayPointer], this.ownModule, this, true);
+			var array = code.injectVarDefine(Token.Name(slot.arrayName), fieldTypeDef.nameToken, [Token.ArrayPointer], this.ownModule, this, true);
 			array.resolveStructure(this.ownModule, code, null);
 		}
 	}
@@ -2050,11 +2172,11 @@ public class TypeDefine : KeyDefine
 			)
 		);
 		swap.addNode(assign(heapMember(entityMove_NameToken, entityIndex_NameToken.toText()), index()));
-		foreach (var field in this.entityAspectFields())
+		foreach (var slot in this.aspectSlots())
 		{
-			var array = Token.Name(field.getItemsName());
+			var array = Token.Name(slot.arrayName);
 			swap.addNode(assign(ecsSlot(array, index()), ecsSlot(array, new Name(entityCount_NameToken))));
-			swap.addNode(assign(heapMember(entityMove_NameToken, field.nameToken.toText()), ecsSlot(array, index())));
+			swap.addNode(assign(slotMember(entityMove_NameToken, slot), ecsSlot(array, index())));
 		}
 	}
 
@@ -2198,12 +2320,11 @@ public class TypeDefine : KeyDefine
 			);
 
 			// Add realloc calls to grow scope.
-			foreach (var varDef in this.entityAspectFields())
+			foreach (var slot in this.aspectSlots())
 			{
-				var varTypeDef = varDef.getTypeDefine()!;
+				var varTypeDef = slot.field.getTypeDefine()!;
 
-				var aspectArray_NameToken = Token.Name(varDef.getItemsName());
-				var varNameToken = varDef.nameToken;
+				var aspectArray_NameToken = Token.Name(slot.arrayName);
 				var varTypeToken = varTypeDef.nameToken;
 
 				// Ez: `aspectArray = Ez.RAM.reallocFlex(aspectArray, entityCapacity * C.Lib.sizeof(AspectType))`
@@ -2270,15 +2391,14 @@ public class TypeDefine : KeyDefine
 				)
 			);
 
-			foreach (var varDef in this.entityAspectFields())
+			foreach (var slot in this.aspectSlots())
 			{
-				var aspectArray_NameToken = Token.Name(varDef.getItemsName());
-				var varNameToken = varDef.nameToken;
+				var aspectArray_NameToken = Token.Name(slot.arrayName);
 
 				// Ez: `repairEntity.aspect = aspectArray[repairIndex]`
 				repairScope.addNode(
 					assign(
-						heapMember(repairEntity_NameToken, varNameToken.toText()),
+						slotMember(repairEntity_NameToken, slot),
 						ecsSlot(aspectArray_NameToken, new Name(repairIndex_NameToken))
 					)
 				);
@@ -2287,11 +2407,7 @@ public class TypeDefine : KeyDefine
 				nodes = nodes.Add(
 					new BinaryOperator(
 						Token.EqualOperator,
-						new DotOperator(
-							Token.DotOperator,
-							new Name(instanceNameToken),
-							new Name(varNameToken)
-						),
+						slotMember(instanceNameToken, slot),
 						new Bracket(
 							new Name(aspectArray_NameToken),
 							Token.OpenBracket,

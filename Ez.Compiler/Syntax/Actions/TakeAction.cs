@@ -949,6 +949,34 @@ public class TakeAction : KeyAction
 		state.setUp(initBasePart);
 	}
 
+	// A node (`var me.body { ... }`) has no type to construct it with, so it is never assigned as a whole:
+	// it gets its defaults before the first statement that uses a part of it.
+	private static bool defaultNodeField(VarDefine field, DotOperator dot, OwnershipState state)
+	{
+		if (field.getTypeDefine()?.nodeHost == null || setupStatement == null) return false;
+		var name = field.nameToken.toText();
+		if (setupDiscovery != null)
+		{
+			if (setupDiscovery.firstUse == null)
+			{
+				setupDiscovery.firstUse = dot.token;
+				setupDiscovery.firstUseWhere = $"before a part of `{name}` is used";
+			}
+			setupDiscovery.needed.Add(field);
+			state.setUp(field);
+			return true;
+		}
+		var kind = InitDefault.of(field, field.getTypeName(), out var defaultInit);
+		if (kind == InitDefaultKind.None)
+			throw new Compiler.Error($"The node `{name}` cannot get its defaults: {InitDefault.describeMissing(field, field.getTypeName())}: {dot.token.toError()}");
+		if (defaultInit != null) markUsedInit(defaultInit, state);
+		var setup = new InitSetup();
+		setup.fields.Add(field);
+		state.setUp(field);
+		recordSetupBefore(setupStatement, setup);
+		return true;
+	}
+
 	// A field read, or written in part, before it was assigned as a whole.
 	private static void recordFieldRead(DotOperator dot, OwnershipState state)
 	{
@@ -958,6 +986,7 @@ public class TakeAction : KeyAction
 		if (dot.nodeB is not Name { define: VarDefine field } || !isSetupField(field, owner)) return;
 		requireMemoryBase(owner, state, dot.token);
 		if (state.isSetUp(field)) return;
+		if (defaultNodeField(field, dot, state)) return;
 		if (setupDiscovery == null)
 		{
 			var name = field.nameToken.toText();

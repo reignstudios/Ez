@@ -175,6 +175,8 @@ public abstract class Node
 		if (this is FaultHandler faultHandler) { return faultHandler.node.findScope(); }
 		if (this is TextLiteral textLiteral && textLiteral.getTypeDefine() is TypeDefine textDefine) { return textDefine.findScope(); }
 
+		if (this is NodeHost nodeHost && nodeHost.host.definition is CodeScope hostScope) return hostScope;
+
 		throw new Compiler.Error("Failed to find node scope.");
 	}
 }

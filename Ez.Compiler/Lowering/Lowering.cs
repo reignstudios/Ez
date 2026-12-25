@@ -2325,6 +2325,7 @@ internal sealed class Lowering
 		if (node is BinaryOperator binary) return this.lowerBinary(binary);
 		if (node is DotOperator dot) return this.lowerDot(dot);
 		if (node is AllOwner allOwner) return this.lowerAllOwner(allOwner);
+		if (node is NodeHost nodeHost) return this.lowerNodeHost(nodeHost);
 
 		if (node is TakeAction take)
 		{
@@ -3414,6 +3415,24 @@ internal sealed class Lowering
 		return IrValue.binary(IrBinaryOp.NotEqual, value, IrValue.ofNil(value.type), this.boolType());
 	}
 
+	// `me` inside a node: the host, found from the address of the node, which is inline in it.
+	private IrValue lowerNodeHost(NodeHost nodeHost)
+	{
+		var node = this.addressOf(this.placeOf(this.lowerValue(nodeHost.it)));
+		var hostType = this.lowerType(nodeHost.host.getTypeName()!);
+		if (hostType.kind != IrTypeKind.Pointer) hostType = IrType.pointer(hostType);
+		var path = "";
+		foreach (var field in nodeHost.path)
+		{
+			if (path.Length != 0) path += ".";
+			path += "_" + field;
+		}
+		var host = IrValue.hostOf(node, path, hostType);
+		// A heap host is used through its pointer; an inline one (a `piece`) as the value it points at.
+		if (nodeHost.host.isStoreHeap()) return host;
+		return IrValue.read(IrPlace.ofTarget(host));
+	}
+
 	// The owner of an `all` loop's row: the instance from the entity type's array, with the table the row holds.
 	private IrValue lowerAllOwner(AllOwner owner)
 	{
@@ -3471,7 +3490,7 @@ internal sealed class Lowering
 		var symbol = tableName(this.names.pathSymbol(setup.entity), this.names.pathSymbol(setup.trait));
 		this.function.addExtern(symbol, IrType.tableType);
 		var table = this.placeOf(this.lowerValue(setup.table));
-		this.statements.Add(IrStatement.assign(table, IrValue.reinterpret(IrValue.ofSymbol(symbol, voidPointerType), table.type)));
+		this.statements.Add(IrStatement.assign(table, IrValue.reinterpret(IrValue.ofSymbol("(void*)" + symbol, voidPointerType), table.type)));
 	}
 
 	// The table of the functions with which `type` implements `trait`; the module of `type` defines it.

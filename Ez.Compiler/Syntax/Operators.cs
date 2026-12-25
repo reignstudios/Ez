@@ -745,7 +745,12 @@ public class BinaryOperator : Operator
 	private Call? findAspectSlotInit(Scope? ownScope)
 	{
 		if (this.token.kind != Token.Kind.EqualOperator) return null;
-		if (this.nodeA is not DotOperator { nodeA: Name { isMe: true } }) return null;
+		// `me.place`, or a field of a node of `me`: `me.body.chest.place`.
+		if (this.nodeA is not DotOperator target) return null;
+		var holder = target.nodeA;
+		while (holder is DotOperator { nodeB: Name { define: VarDefine step } } outer && step.getTypeDefine()?.nodeHost != null)
+			holder = outer.nodeA;
+		if (holder is not Name { isMe: true }) return null;
 
 		var value = TakeAction.unwrapParentheses(this.nodeB);
 		if (value is FailHandler failHandler) value = TakeAction.unwrapParentheses(failHandler.node);
@@ -754,7 +759,8 @@ public class BinaryOperator : Operator
 		var scope = ownScope;
 		while (scope?.owner is { } ownerNode && ownerNode is not FuncDefine && ownerNode.ownScope != scope)
 			scope = ownerNode.ownScope;
-		if (scope?.owner is not FuncDefine { keyToken.kind: Token.Kind.InitKeyword, ownDefine: TypeDefine owner } || !owner.isEntity()) return null;
+		if (scope?.owner is not FuncDefine { keyToken.kind: Token.Kind.InitKeyword, ownDefine: TypeDefine owner }) return null;
+		if (!owner.isEntity() && owner.nodeHost == null) return null;
 		return call;
 	}
 

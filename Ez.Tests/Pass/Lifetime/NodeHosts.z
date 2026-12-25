@@ -1,0 +1,81 @@
+# Nodes in an object and in a piece, and loops that free and create while they run.
+aspect Place
+{
+	var me.x Int
+	init() { me.x = 0 }
+	init(x Int) { me.x = x }
+}
+
+object Car
+{
+	var me.speed Int
+	var me.engine
+	{
+		var it.heat Int
+		func it.run() { it.heat = it.heat + me.speed }
+	}
+	init(speed Int) { me.speed = speed }
+}
+
+piece Gauge
+{
+	var me.scale Int
+	var me.needle
+	{
+		var it.at Int
+		func it.read() Int { return it.at * me.scale }
+	}
+	init(scale Int) { me.scale = scale  me.needle.at = 2 }
+}
+
+entity Bug
+{
+	var me.place Place
+	var me.tail { var it.place Place }
+	var me.gauge Gauge
+	init(x Int) { me.place = Place(x)  me.tail.place = Place(x + 1)  me.gauge = Gauge(x) }
+}
+
+var made Int = 0
+
+init()
+{
+	var car = Car(3)
+	car.engine.run()
+	car.engine.run()
+	if car.engine.heat != 6 { C.Lib.exit(1) }
+
+	var gauge = Gauge(5)
+	if gauge.needle.read() != 10 { C.Lib.exit(2) }
+
+	var i = 0
+	for i < 10 { Bug(i * 10)  i = i + 1 }
+
+	ref probe = Bug(1000)
+	if probe.gauge.needle.read() != 2000 { C.Lib.exit(3) }
+	free probe
+
+	# Free the owner while its nodes are still to come.
+	var seen = 0
+	all owner Entity, p Place
+	{
+		seen = seen + 1
+		if p.x == 30 or p.x == 71 { free owner }
+	}
+	if seen != 19 { C.Lib.exit(4) }
+	var left = 0
+	all p Place { left = left + 1 }
+	if left != 16 { C.Lib.exit(5) }
+
+	# Create during the loop: not visited, by either node's row.
+	var visits = 0
+	all p Place
+	{
+		visits = visits + 1
+		if made < 40 { Bug(5000)  made = made + 1 }
+	}
+	if visits != 16 { C.Lib.exit(6) }
+	left = 0
+	all p Place { left = left + 1 }
+	if left != 48 { C.Lib.exit(7) }
+}

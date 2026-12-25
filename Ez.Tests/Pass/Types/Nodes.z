@@ -1,0 +1,41 @@
+# A node (`var me.body { ... }`) is part of its host: `it` is the node and `me` is the host.
+entity Player
+{
+	var me.name Text
+	var me.score Int
+
+	var me.body
+	{
+		var it.armor Int
+		var it.chest
+		{
+			var it.rightArm
+			{
+				var it.holding Bool
+				func it.grab()
+				{
+					it.holding = true
+					me.score = me.score + 1
+				}
+			}
+		}
+		func it.total() Int { return it.armor + me.score }
+	}
+
+	init(name Text)
+	{
+		me.name = copy name
+		me.score = 10
+		me.body.armor = 5
+	}
+}
+
+init()
+{
+	ref player = Player("ann")
+	player.body.chest.rightArm.grab()
+	if !player.body.chest.rightArm.holding { C.Lib.exit(1) }
+	if player.score != 11 { C.Lib.exit(2) }
+	if player.body.total() != 16 { C.Lib.exit(3) }
+	free player
+}

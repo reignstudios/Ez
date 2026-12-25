@@ -498,6 +498,18 @@ internal sealed class IrPrinter_C
 				writer.Write(".ptr");
 				break;
 
+			case IrUnaryOp.HostOf:
+				writer.Write("((");
+				this.writeType(writer, value.type);
+				writer.Write(")((char*)(");
+				this.writeValue(writer, value.a!, false);
+				writer.Write(") - offsetof(");
+				this.writeType(writer, value.type.target!);
+				writer.Write(", ");
+				writer.Write(value.text);
+				writer.Write(")))");
+				break;
+
 			case IrUnaryOp.WeakPointer:
 				if (isTraitWeak(value.a!.type))
 				{

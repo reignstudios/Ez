@@ -556,7 +556,8 @@ public struct Parser
 
 		//var word = this.source.getTokenSpan(this.token);
 
-		if (this.token.isText(Lexer.meKeyword)) this.token.kind = Token.Kind.MeKeyword;
+		// `it` is the node being declared (`var me.body { ... }`); it is `me` to the node's own type.
+		if (this.token.isText(Lexer.meKeyword) || this.token.isText("it")) this.token.kind = Token.Kind.MeKeyword;
 
 		else if (isDefinition)
 		{
@@ -1269,10 +1270,24 @@ public struct Parser
 
 	// ---
 
+	// The anonymous nodes being parsed, outermost first: `var me.body { var it.chest { ... } }`.
+	private TypeDefine? nodeHost;
+	private readonly System.Collections.Generic.List<string> nodePath = new();
+
+	private void requireNodeWord(Token meToken, bool isDeclaration)
+	{
+		var isIt = meToken.isText("it");
+		if (isIt && this.nodePath.Count == 0)
+			throw new Compiler.Error($"`it` is the node being declared, inside `var me.name {{ ... }}`. There is none here: {meToken.toError()}");
+		if (!isIt && isDeclaration && this.nodePath.Count != 0)
+			throw new Compiler.Error($"Inside a node, a field or function of the node is declared with `it`. `me` is the `{this.nodeHost!.nameToken.toText()}` the node is part of: {meToken.toError()}");
+	}
+
 	private Token? tryParseDefineMeToken(bool needsDot = false)
 	{
 		var meToken = this.token;
 		if (meToken.kind != Token.Kind.MeKeyword) return null;
+		this.requireNodeWord(meToken, true);
 
 		this.readNextToken(true);
 
@@ -1328,12 +1343,46 @@ public struct Parser
 			this.readNextToken();
 		}
 		var typeName = this.tryParseTypeNode();
+		if (typeName == null && this.token.kind == Token.Kind.OpenBrace && meToken != null && arrayToken == null)
+			typeName = this.parseNodeType(ownModule, ownDefine, ownScope, nameToken);
 		var typeAttrs = this.tryParseAttributes();
 		var typeAssgn = this.tryParseAssignment(ownModule, ownDefine, ownScope);
 		var varDefine = new VarDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, typeName, typeAttrs, typeAssgn);
 		varDefine.flexibleArrayToken = arrayToken;
 
 		return varDefine;
+	}
+
+	// `var me.body { ... }`: an anonymous node of the host. It is a type of its own, stored inline in the host,
+	// that only this field has.
+	private Node parseNodeType(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Token nameToken)
+	{
+		if (ownDefine is not TypeDefine owner || ownScope == null)
+			throw new Compiler.Error($"A node (`var me.{nameToken.toText()} {{ ... }}`) is declared in a type: {nameToken.toError()}");
+		var isNested = owner.nodeHost != null;
+		if (!isNested && owner.keyToken.kind is not (Token.Kind.EntityKeyword or Token.Kind.ObjectKeyword or Token.Kind.PieceKeyword))
+			throw new Compiler.Error($"A node is part of an `entity`, an `object` or a `piece`, not of a `{owner.keyToken.toText()}`: {nameToken.toError()}");
+		if (owner.name.genericArgs != null)
+			throw new Compiler.Error($"A generic type cannot have nodes yet: {nameToken.toError()}");
+
+		var typeToken = Token.TypeName($"{owner.nameToken.toText()}_{nameToken.toText()}");
+		typeToken.line = nameToken.line;
+		var keyToken = Token.PieceKeyword;
+		keyToken.line = nameToken.line;
+		var node = new TypeDefine(ownModule, owner, ownScope, keyToken, null, new TypeName(typeToken, null, null), null, null);
+		node.nodeHost = isNested ? owner.nodeHost : owner;
+		node.nodeParent = owner;
+		node.nodeField = nameToken.toText();
+
+		var outerHost = this.nodeHost;
+		this.nodeHost = node.nodeHost;
+		this.nodePath.Add(node.nodeField);
+		node.setDefinition(this.parseLocalScope(ownModule, node));
+		this.nodePath.RemoveAt(this.nodePath.Count - 1);
+		this.nodeHost = outerHost;
+
+		ownScope.addNode(node);
+		return new TypeName(typeToken, null, null);
 	}
 
 	private Module parseModuleKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
@@ -1923,6 +1972,13 @@ public struct Parser
 		var wordToken = this.token;
 
 		this.readNextToken();
+
+		if (wordToken.kind == Token.Kind.MeKeyword)
+		{
+			this.requireNodeWord(wordToken, false);
+			// Inside a node, `me` is the host.
+			if (this.nodePath.Count != 0 && !wordToken.isText("it")) return new NodeHost(wordToken, this.nodeHost!, this.nodePath.ToArray());
+		}
 
 		return new Name(wordToken);
 	}

@@ -1,0 +1,13 @@
+# A node is never assigned as a whole.
+entity Player
+{
+	var me.score Int
+	var me.body
+	{
+		var it.armor Int
+		func it.total() Int { return it.armor + me.score }
+	}
+	init() { me.score = 1 }
+}
+
+init() { ref p = Player()  ref q = Player()  p.body = q.body }

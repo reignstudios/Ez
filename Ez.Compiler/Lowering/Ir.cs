@@ -156,7 +156,8 @@ internal sealed class IrPlace
 internal enum IrValueKind { Integer, Decimal, Bool, Nil, Text, Symbol, Read, AddressOf, Unary, Binary, Cast, Reinterpret }
 // TraitFrom: the trait reference of an instance pointer, with the table named by `text`.
 // TraitPointer: the instance a trait reference refers to.
-internal enum IrUnaryOp { Negate, Not, WeakIsValid, WeakFrom, WeakPointer, TraitFrom, TraitPointer }
+// HostOf: the host a node is inline in, from the node's address; `text` is the node's path of fields.
+internal enum IrUnaryOp { Negate, Not, WeakIsValid, WeakFrom, WeakPointer, TraitFrom, TraitPointer, HostOf }
 
 internal enum IrBinaryOp
 {
@@ -229,6 +230,11 @@ internal sealed class IrValue
 	internal static IrValue unary(IrUnaryOp op, IrValue a, IrType type)
 	{
 		return new IrValue(IrValueKind.Unary, type) { unaryOp = op, a = a };
+	}
+
+	internal static IrValue hostOf(IrValue node, string path, IrType type)
+	{
+		return new IrValue(IrValueKind.Unary, type) { unaryOp = IrUnaryOp.HostOf, a = node, text = path };
 	}
 
 	// A trait reference whose table is a value: the row of an `all` loop holds the table of its entity type.

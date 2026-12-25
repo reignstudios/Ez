@@ -28,6 +28,8 @@ public class AllAction : KeyAction
 	internal static readonly Token _entityType_NameToken = Token.Name("_entityType");
 	internal static readonly Token _entityGroup_NameToken = Token.Name("_entityGroup");
 	internal static readonly Token _entityCount_NameToken = Token.Name("_entityCount");
+	internal static readonly Token _sameHost_NameToken = Token.Name("_sameHost");
+	internal static readonly Token _hostCount_NameToken = Token.Name("_hostCount");
 	internal static readonly Token _entityIndex_NameToken = Token.Name("_entityIndex");
 
 	public AllAction(
@@ -122,6 +124,16 @@ public class AllAction : KeyAction
 
 		nodes = nodes.Add(entityTypeVarDef);
 
+		// Ez: `var hostCount Int = 0`: how many instances the first row of an entity type saw. Its other nodes
+		// visit no more than that, so an entity created during the loop is not visited by a later node's row.
+		nodes = nodes.Add(
+			new VarDefine(
+				this.ownModule, this.ownDefine, this.definition, Token.VarKeyword, null,
+				_hostCount_NameToken, new TypeName(Token.Ez_Int, null, null), null,
+				new Assignment(Token.EqualOperator, new IntegerLiteral(Token.ZeroLiteral))
+			)
+		);
+
 		var allStructTypeName = allStruct.getTypeName();
 		if (allStructTypeName == null) throw new Compiler.Error($"Failed to inject All setup: TypeName is null - {allStruct.nameToken.toText()}");
 
@@ -211,6 +223,32 @@ public class AllAction : KeyAction
 		entityTypeForScope.addNode(entityGroupVarDef);
 		entityTypeForScope.addNode(entityCountVarDef);
 		entityTypeForScope.addNode(entityIndexVarDef);
+
+		// Ez: `if entityGroup._sameHost == 0 { hostCount = entityCount }`
+		var firstRowScope = new LocalScope();
+		firstRowScope.addNode(new BinaryOperator(Token.EqualOperator, new Name(_hostCount_NameToken), new Name(_entityCount_NameToken)));
+		entityTypeForScope.addNode(
+			new IfAction(
+				this.ownModule, this.ownDefine, entityTypeForScope, Token.IfKeyword,
+				new BinaryOperator(
+					Token.IsEqualOperator,
+					new DotOperator(Token.DotOperator, new Name(_entityGroup_NameToken), new Name(_sameHost_NameToken)),
+					new IntegerLiteral(Token.ZeroLiteral)
+				),
+				firstRowScope
+			)
+		);
+
+		// Ez: `if hostCount < entityCount { entityCount = hostCount }`
+		var laterRowScope = new LocalScope();
+		laterRowScope.addNode(new BinaryOperator(Token.EqualOperator, new Name(_entityCount_NameToken), new Name(_hostCount_NameToken)));
+		entityTypeForScope.addNode(
+			new IfAction(
+				this.ownModule, this.ownDefine, entityTypeForScope, Token.IfKeyword,
+				new BinaryOperator(Token.LessThanOperator, new Name(_hostCount_NameToken), new Name(_entityCount_NameToken)),
+				laterRowScope
+			)
+		);
 
 		var storage = new System.Collections.Generic.List<Node>(); // Each array the loop reads, then where the row keeps it.
 
@@ -467,6 +505,14 @@ public class AllAction : KeyAction
 		allStructCode.addNode(countVarDef);
 		allStructCode.addNode(entityCountVarDef);
 
+		// Ez: `var me._sameHost Int`: the row is another node of the entity type of the row before it.
+		var sameHostVarDef = new VarDefine(
+			this.ownModule, allStruct, allStructCode, Token.VarKeyword, Token.MeKeyword,
+			_sameHost_NameToken, new TypeName(Token.Ez_Int, null, null), null, null
+		);
+		sameHostVarDef.isCompilerGenerated = true;
+		allStructCode.addNode(sameHostVarDef);
+
 		// Ez: `var me._owners Int*`, `var me._table Int*` (untyped: the entity type differs per row)
 		var ownerTrait = this.owner?.getTypeDefine();
 		ownerTrait = ownerTrait?.getTypeDefine() ?? ownerTrait;
@@ -533,15 +579,15 @@ public class AllAction : KeyAction
 		allStructCode.addNode(setupFuncDef);
 
 		// Build list of entity types which match aspect parameters.
-		var entityDefs = this.findMatchingEntityTypes();
-		if (entityDefs.Length == 0)
+		var entityDefs = this.findMatchingRows();
+		if (entityDefs.Count == 0)
 		{
 			// TODO: Don't throw error here.. instead make a warning and avoid generating anything.
 			throw new Compiler.Error("No entities match `all` statement parameters.");
 		}
 
 		// Ez: `count = 1`
-		var countLenText = entityDefs.Length.ToString();
+		var countLenText = entityDefs.Count.ToString();
 		setupFuncCode.addNode(
 			new BinaryOperator(
 				Token.EqualOperator,
@@ -595,9 +641,9 @@ public class AllAction : KeyAction
 			)
 		);
 
-		for (int i = 0; i < entityDefs.Length; i++)
+		for (int i = 0; i < entityDefs.Count; i++)
 		{
-			var entityDef = entityDefs[i];
+			var entityDef = entityDefs[i].entity;
 			var entityTypeName = entityDef.getTypeName();
 			if (entityTypeName == null) throw new Compiler.Error($"Failed to generate All action: Entity's type name is null - {entityDef.nameToken.toText()}");
 
@@ -645,6 +691,15 @@ public class AllAction : KeyAction
 				)
 			);
 
+			// Ez: `row._sameHost = 0|1`
+			setupFuncCode.addNode(
+				new BinaryOperator(
+					Token.EqualOperator,
+					new DotOperator(Token.DotOperator, new Name(rowVarDef.nameToken), new Name(_sameHost_NameToken)),
+					new IntegerLiteral(entityDefs[i].sameHost ? Token.OneLiteral : Token.ZeroLiteral)
+				)
+			);
+
 			// The row's owner: where the entity type keeps its instances, and its table of the trait.
 			if (ownerTrait != null)
 			{
@@ -666,9 +721,9 @@ public class AllAction : KeyAction
 				var entityVarToken = TypeDefine.entityArray_NameToken;
 				if (param.getTypeDefine()!.keyToken.kind != Token.Kind.EntityKeyword)
 				{
-					var entityVarDef = findMatchingEntityVarDef(param, entityDef);
-					if (entityVarDef == null) throw new Compiler.Error("Failed to find aspect var define in entity definition.");
-					entityVarToken = Token.Name(entityVarDef.getItemsName());
+					var slot = entityDefs[i].node?.find(param.getTypeDefine());
+					if (slot == null) throw new Compiler.Error("Failed to find aspect var define in entity definition.");
+					entityVarToken = Token.Name(slot.arrayName);
 				}
 
 				setupFuncCode.addNode(
@@ -719,17 +774,41 @@ public class AllAction : KeyAction
 			return false;
 		}
 
-		foreach (var param in this.parameters)
+		return this.matchingNodes(entity).Count != 0;
+	}
+
+	// The nodes of `entity` the loop visits: each one that has every aspect the loop names and none it leaves out.
+	// A loop that names no aspect visits each instance once, at its root.
+	private System.Collections.Generic.List<TypeDefine.HostNode> matchingNodes(TypeDefine entity)
+	{
+		var matches = new System.Collections.Generic.List<TypeDefine.HostNode>();
+		if (!this.ownerFits(entity)) return matches;
+
+		var excluded = this.excludedDefines();
+		foreach (var node in entity.hostNodes())
 		{
-			var paramType = param.getTypeDefine();
-			var found = false;
-			foreach (var field in entity.entityAspectFields())
+			var fits = true;
+			foreach (var left in excluded)
 			{
-				if (field.getTypeDefine() == paramType) { found = true; break; }
+				if (node.find(left) != null) { fits = false; break; }
 			}
-			if (!found) return false;
+			foreach (var param in this.parameters)
+			{
+				if (!fits) break;
+				if (node.find(param.getTypeDefine()) == null) fits = false;
+			}
+			if (fits) matches.Add(node);
+			if (this.parameters.Length == 0) break;
 		}
-		return true;
+		return matches;
+	}
+
+	// One row of the loop's table.
+	private sealed class Row
+	{
+		internal TypeDefine entity = null!;
+		internal TypeDefine.HostNode? node;
+		internal bool sameHost; // The row before this one is of the same entity type.
 	}
 
 	// The entity type as the loop's module names it: with its modules in front when it is declared in another one.
@@ -765,68 +844,43 @@ public class AllAction : KeyAction
 		return defines;
 	}
 
-	// True when the loop binds no owner, or `entity` implements the trait of the owner; and `entity` has none
-	// of the aspects the loop leaves out.
+	// True when the loop binds no owner, or `entity` implements the trait of the owner.
 	private bool ownerFits(TypeDefine entity)
 	{
-		foreach (var left in this.excludedDefines())
-		{
-			foreach (var field in entity.entityAspectFields())
-			{
-				if (field.getTypeDefine() == left) return false;
-			}
-		}
-
 		var trait = this.owner?.getTypeDefine();
 		trait = trait?.getTypeDefine() ?? trait;
 		if (trait == null) return true;
 		return entity.freeFuncDefine != null && !entity.isGeneric() && !InitDefault.isHeaderType(entity) && entity.findTraitImpl(trait) != null;
 	}
 
-	private TypeDefine[] findMatchingEntityTypes()
+	private System.Collections.Generic.List<Row> findMatchingRows()
 	{
+		var rows = new System.Collections.Generic.List<Row>();
 		if (this.parameters.Length == 1 && this.parameters[0].getTypeDefine() is TypeDefine entity && entity.keyToken.kind == Token.Kind.EntityKeyword)
 		{
-			return [entity];
+			var row = new Row();
+			row.entity = entity;
+			rows.Add(row);
+			return rows;
 		}
-
-		var entityDefs = new TypeDefine[] { };
 
 		foreach (var entityDef in Compiler.entityDefines)
 		{
-			if (entityDef.definition is not CodeScope entityCode) continue;
-			if (entityCode.varDefines == null) continue;
-			if (!this.ownerFits(entityDef)) continue;
+			if (entityDef.definition is not CodeScope) continue;
 
-			var isMatch = true;
-			foreach (var param in this.parameters)
+			var first = true;
+			foreach (var node in this.matchingNodes(entityDef))
 			{
-				var hasParam = false;
-				var paramTypeDef = param.getTypeDefine();
-				foreach (var entityVarDef in entityDef.entityAspectFields())
-				{
-					var entityVarTypeDef = entityVarDef.getTypeDefine();
-					if (entityVarTypeDef == paramTypeDef)
-					{
-						hasParam = true;
-						break;
-					}
-				}
-
-				if (!hasParam)
-				{
-					isMatch = false;
-					break;
-				}
-			}
-
-			if (isMatch)
-			{
-				entityDefs = entityDefs.Add(entityDef);
+				var row = new Row();
+				row.entity = entityDef;
+				row.node = node;
+				row.sameHost = !first;
+				rows.Add(row);
+				first = false;
 			}
 		}
 
-		return entityDefs;
+		return rows;
 	}
 
 	private static VarDefine? findMatchingEntityVarDef(ParamDefine parameter, TypeDefine entityDef)

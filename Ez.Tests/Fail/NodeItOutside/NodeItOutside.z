@@ -1,0 +1,3 @@
+# `it` is the node being declared; outside a node there is none.
+entity Ship { var me.hull Int  func me.hit() { it.hull = 1 }  init() { me.hull = 0 } }
+init() { Ship() }

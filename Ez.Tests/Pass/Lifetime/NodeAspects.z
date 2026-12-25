@@ -1,0 +1,105 @@
+# Aspects inside nodes: an `all` loop visits each node that has the aspects it names.
+aspect Place
+{
+	var me.x Int
+	init() { me.x = 0 }
+	init(x Int) { me.x = x }
+}
+
+aspect Motion
+{
+	var me.dx Int
+	init() { me.dx = 1 }
+}
+
+aspect Life
+{
+	var me.hp Int
+	init() { me.hp = 3 }
+}
+
+entity Player
+{
+	var me.name Text
+	var me.place Place
+	var me.motion Motion
+	var me.life Life
+
+	var me.body
+	{
+		var it.place Place
+		var it.motion Motion
+		var it.chest
+		{
+			var it.rightArm
+			{
+				var it.place Place
+				var it.motion Motion
+				func it.reach() Int { return it.place.x + me.place.x }
+			}
+		}
+	}
+
+	var me.gizmo
+	{
+		var it.place Place
+	}
+
+	init(name Text, x Int)
+	{
+		me.name = copy name
+		me.place = Place(x)
+		me.body.place = Place(x + 10)
+		me.body.chest.rightArm.place = Place(x + 20)
+		me.gizmo.place = Place(x + 30)
+	}
+}
+
+entity Rock
+{
+	var me.place Place
+	init(x Int) { me.place = Place(x) }
+}
+
+init()
+{
+	Player("ann", 1)
+	ref bob = Player("bob", 2)
+	Rock(100)
+	Player("cy", 3)
+
+	var places = 0
+	var sum = 0
+	all p Place { places = places + 1  sum = sum + p.x }
+	if places != 13 { C.Lib.exit(1) }
+	if sum != 100 + 4 * 6 + 3 * 60 { C.Lib.exit(2) }
+
+	var moving = 0
+	all p Place, m Motion { p.x = p.x + m.dx  moving = moving + 1 }
+	if moving != 9 { C.Lib.exit(3) }
+	if bob.body.chest.rightArm.place.x != 23 { C.Lib.exit(4) }
+	if bob.gizmo.place.x != 32 { C.Lib.exit(5) }
+	if bob.body.chest.rightArm.reach() != 26 { C.Lib.exit(6) }
+
+	# By node: only the root has a Life.
+	var lifeless = 0
+	all p Place, !Life { lifeless = lifeless + 1 }
+	if lifeless != 10 { C.Lib.exit(7) }
+
+	var hosts = 0
+	all owner Entity, p Place, m Motion { hosts = hosts + 1 }
+	if hosts != 9 { C.Lib.exit(8) }
+
+	free bob
+	places = 0
+	sum = 0
+	all p Place { places = places + 1  sum = sum + p.x }
+	if places != 9 { C.Lib.exit(9) }
+
+	# Growth: many more players, every pointer still right.
+	var i = 0
+	for i < 100 { Player("more", 1000)  i = i + 1 }
+	var arms = 0
+	all owner Entity, p Place, m Motion { arms = arms + 1 }
+	if arms != 306 { C.Lib.exit(10) }
+}

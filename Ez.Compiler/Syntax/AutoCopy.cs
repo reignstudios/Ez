@@ -81,6 +81,8 @@ internal static class AutoCopy
 			if ((field.isVar() || isTupleOut) && valueType.hasQuestionMark()) return;
 		}
 
+		if (define.nodeHost != null)
+			throw new Compiler.Error($"A node of `{define.nodeHost.nameToken.toText()}` is part of it and cannot be given to another owner; bind it with `ref` to borrow it: {where.toError()}");
 		var name = define.nameToken.toText();
 		var move = define.isOwningInlineType() ? "" : " `take` to move it out where that is allowed,";
 		throw new Compiler.Error($"This `{name}` keeps its owner, so giving it to another owner would make two owners of one value; use `copy` for a value of its own,{move} or bind it with `ref` to borrow it: {where.toError()}");

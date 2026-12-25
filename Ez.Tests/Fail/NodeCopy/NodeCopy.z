@@ -1,0 +1,13 @@
+# A node cannot be copied.
+entity Player
+{
+	var me.score Int
+	var me.body
+	{
+		var it.armor Int
+		func it.total() Int { return it.armor + me.score }
+	}
+	init() { me.score = 1 }
+}
+
+init() { ref p = Player()  ref b = p.body  var c = copy b }
