@@ -518,7 +518,7 @@ public class TakeAction : KeyAction
 		}
 		try
 		{
-			analyzeScope(codeScope, invalidated, null, frame);
+			if (analyzeScope(codeScope, invalidated, null, frame)) checkInitExit(invalidated, funcDef.nameToken);
 		}
 		finally
 		{
@@ -673,9 +673,19 @@ public class TakeAction : KeyAction
 		public bool fieldIsAssigned(VarDefine field) => fieldsAssigned.Contains(field);
 		public bool fieldMayBeAssigned(VarDefine field) => fieldsMaybeAssigned.Contains(field);
 
+		// Full setup of `me` in an `init`: every field of the type, and the base part (`InitSetup.basePart`).
+		private readonly HashSet<object> setupAll = new(); // Set up on every path.
+		private readonly HashSet<object> setupSome = new(); // Set up on some path.
+
+		public void setUp(object part) { setupAll.Add(part); setupSome.Add(part); }
+		public bool isSetUp(object part) => setupAll.Contains(part);
+		public bool mayBeSetUp(object part) => setupSome.Contains(part);
+
 		public OwnershipState() {}
 		public OwnershipState(OwnershipState other)
 		{
+			setupAll.UnionWith(other.setupAll);
+			setupSome.UnionWith(other.setupSome);
 			fieldsAssigned.UnionWith(other.fieldsAssigned);
 			fieldsMaybeAssigned.UnionWith(other.fieldsMaybeAssigned);
 			valid.UnionWith(other.valid);
@@ -693,7 +703,8 @@ public class TakeAction : KeyAction
 		public bool IsSubsetOf(OwnershipState other) => maybeConsumed.IsSubsetOf(other.maybeConsumed) && other.valid.IsSubsetOf(valid) &&
 			unset.IsSubsetOf(other.unset) && assigned.IsSubsetOf(other.assigned) &&
 			other.definitelyHandled.IsSubsetOf(definitelyHandled) &&
-			fieldsMaybeAssigned.IsSubsetOf(other.fieldsMaybeAssigned) && other.fieldsAssigned.IsSubsetOf(fieldsAssigned);
+			fieldsMaybeAssigned.IsSubsetOf(other.fieldsMaybeAssigned) && other.fieldsAssigned.IsSubsetOf(fieldsAssigned) &&
+			setupSome.IsSubsetOf(other.setupSome) && other.setupAll.IsSubsetOf(setupAll);
 		
 		public void merge(OwnershipState other)
 		{
@@ -704,6 +715,8 @@ public class TakeAction : KeyAction
 			definitelyHandled.IntersectWith(other.definitelyHandled);
 			fieldsAssigned.IntersectWith(other.fieldsAssigned);
 			fieldsMaybeAssigned.UnionWith(other.fieldsMaybeAssigned);
+			setupAll.IntersectWith(other.setupAll);
+			setupSome.UnionWith(other.setupSome);
 		}
 
 		public void replace(OwnershipState other)
@@ -722,6 +735,150 @@ public class TakeAction : KeyAction
 			fieldsAssigned.UnionWith(other.fieldsAssigned);
 			fieldsMaybeAssigned.Clear();
 			fieldsMaybeAssigned.UnionWith(other.fieldsMaybeAssigned);
+			setupAll.Clear();
+			setupAll.UnionWith(other.setupAll);
+			setupSome.Clear();
+			setupSome.UnionWith(other.setupSome);
+		}
+	}
+
+	// --- Full setup of `me` in an `init` (PLAN_1A). Report only for now: set EZ_INIT_REPORT to list what the rules would reject.
+
+	private static readonly object initBasePart = new();
+	private static readonly bool initReportEnabled = System.Environment.GetEnvironmentVariable("EZ_INIT_REPORT") != null;
+	private static readonly HashSet<string> initReported = new();
+	private static bool readsFieldOfMe; // The `me` being visited is the left side of a field access, not a use of the whole instance.
+
+	// The type whose `init` is being analyzed, when its fields are subject to the full-setup rules.
+	private static TypeDefine? setupOwner()
+	{
+		if (!initReportEnabled || collectingFlow) return null;
+		if (analyzedFunction == null || analyzedFunction.keyToken.kind != Token.Kind.InitKeyword) return null;
+		if (analyzedFunction.ownDefine is not TypeDefine owner || owner.isUnion() || owner.hasAttribute<ExternAttribute>()) return null;
+		return owner;
+	}
+
+	private static void initReport(string kind, TypeDefine owner, string what, Token where)
+	{
+		var line = $"[init-report] {kind} | {owner.nameToken.toText()} | {what} | {where.toError()}";
+		if (initReported.Add(line)) System.Console.Error.WriteLine(line);
+	}
+
+	private static bool isSetupField(VarDefine field, TypeDefine owner)
+	{
+		return field.meToken != null && !field.isDef() && field.flexibleArrayToken == null && field.ownDefine == owner;
+	}
+
+	// Whether a field left unassigned can be given a value by the compiler. A first approximation for the report.
+	private static bool hasDefaultSetup(VarDefine field)
+	{
+		if (field.isRef() || field.isOut()) return field.getTypeName()?.isWeak() == true || field.getTypeName()?.hasQuestionMark() == true;
+		if (field.getTypeName() is not TypeName type) return true;
+		if (type.isWeak() || type.hasQuestionMark() || type.hasPointerMarks()) return true;
+		var typeDef = type.getTypeDefine();
+		var actual = typeDef?.getTypeDefine() ?? typeDef;
+		if (actual == null || actual is GenericDefine) return true;
+		if (actual.isNumeric || actual.isEnum()) return true;
+		if (actual.hasAttribute<ExternAttribute>()) return false;
+		if (actual.definition is not CodeScope scope || scope.funcDefines == null) return true;
+		var hasInit = false;
+		foreach (var function in scope.funcDefines)
+		{
+			if (function.keyToken.kind != Token.Kind.InitKeyword) continue;
+			hasInit = true;
+			if (function.nameToken.kind != Token.Kind.LowerCaseWord && (function.parameters == null || function.parameters.Length == 0)) return true;
+		}
+		return !hasInit;
+	}
+
+	private static void recordFieldSetup(Node lhs, OwnershipState state)
+	{
+		if (setupOwner() is not TypeDefine owner) return;
+		if (lhs is not DotOperator dot || unwrapParentheses(dot.nodeA) is not Name { isMe: true }) return;
+		if (dot.nodeB is Name { define: VarDefine field } && isSetupField(field, owner)) state.setUp(field);
+	}
+
+	private static void recordInitCall(Call call, OwnershipState state)
+	{
+		if (setupOwner() is not TypeDefine owner || call.baseInitOwner == null) return;
+		// An expression can be visited more than once on one path; the call itself marks that it was counted.
+		if (state.mayBeSetUp(call)) return;
+		state.setUp(call);
+		if (call.isDelegatingInit)
+		{
+			if (owner.definition is CodeScope { varDefines: not null } scope)
+			{
+				foreach (var field in scope.varDefines)
+				{
+					if (!isSetupField(field, owner)) continue;
+					if (state.mayBeSetUp(field)) initReport("assigned before a delegating call", owner, field.nameToken.toText(), call.openToken);
+					state.setUp(field);
+				}
+			}
+			if (state.mayBeSetUp(initBasePart)) initReport("base call before a delegating call", owner, "me.base", call.openToken);
+			state.setUp(initBasePart);
+			return;
+		}
+		if (state.mayBeSetUp(initBasePart)) initReport("base call may run twice", owner, "me.base", call.openToken);
+		state.setUp(initBasePart);
+	}
+
+	private static bool needsBaseCall(TypeDefine owner)
+	{
+		if (owner == Compiler.ezType_Memory) return false;
+		if (owner.isMemory()) return true;
+		var baseType = owner.getBaseDefine();
+		if (baseType == null || baseType.definition is not CodeScope scope || scope.funcDefines == null) return false;
+		foreach (var function in scope.funcDefines)
+			if (function.keyToken.kind == Token.Kind.InitKeyword && function.nameToken.kind != Token.Kind.LowerCaseWord) return true;
+		return false;
+	}
+
+	private static void recordFieldRead(DotOperator dot, OwnershipState state)
+	{
+		if (setupOwner() is not TypeDefine owner || dot.token.isGenerated()) return;
+		if (unwrapParentheses(dot.nodeA) is not Name { isMe: true }) return;
+		if (dot.nodeB is not Name { define: VarDefine field } || !isSetupField(field, owner)) return;
+		if (!state.isSetUp(field)) initReport(hasDefaultSetup(field) ? "read before assignment (has default)" : "read before assignment (no default)", owner, field.nameToken.toText(), dot.token);
+	}
+
+	// `me` used as a whole: a function called on it, or `me` passed or stored.
+	private static void recordWholeUse(Name me, OwnershipState state)
+	{
+		if (setupOwner() is not TypeDefine owner) return;
+		if (owner.definition is CodeScope { varDefines: not null } scope)
+		{
+			foreach (var field in scope.varDefines)
+			{
+				if (!isSetupField(field, owner) || state.isSetUp(field)) continue;
+				if (state.mayBeSetUp(field)) initReport("whole use: field assigned on some paths", owner, field.nameToken.toText(), me.token);
+				else if (!hasDefaultSetup(field)) initReport("whole use: field without default not assigned yet", owner, field.nameToken.toText(), me.token);
+				else initReport("whole use: default written early", owner, field.nameToken.toText(), me.token);
+				state.setUp(field);
+			}
+		}
+		if (needsBaseCall(owner) && !state.isSetUp(initBasePart))
+		{
+			initReport("whole use before the base call", owner, "me.base", me.token);
+		}
+	}
+
+	private static void checkInitExit(OwnershipState state, Token where)
+	{
+		if (setupOwner() is not TypeDefine owner) return;
+		if (owner.definition is CodeScope { varDefines: not null } scope)
+		{
+			foreach (var field in scope.varDefines)
+			{
+				if (!isSetupField(field, owner) || state.isSetUp(field)) continue;
+				if (state.mayBeSetUp(field)) initReport("exit: field assigned on some paths", owner, field.nameToken.toText(), where);
+				else if (!hasDefaultSetup(field)) initReport("exit: field without default never assigned", owner, field.nameToken.toText(), where);
+				else initReport("exit: default injected", owner, field.nameToken.toText(), where);
+			}
+		}
+		if (needsBaseCall(owner) && !state.isSetUp(initBasePart))
+		{
+			initReport(state.mayBeSetUp(initBasePart) ? "exit: base call on some paths" : "exit: base call missing", owner, "me.base", where);
 		}
 	}
 
@@ -940,6 +1097,7 @@ public class TakeAction : KeyAction
 
 			returnAction.freeScopeExits.Clear();
 			returnAction.scopeExitFrees = frame.collect(invalidated, true, false, returnAction.freeScopeExits);
+			checkInitExit(invalidated, returnAction.keyToken);
 
 			if (currentFlow != null && returnAction.result is Node result &&
 				result.getTypeDefine()?.getTypeDefine() is TypeDefine resultType &&
@@ -1805,6 +1963,7 @@ public class TakeAction : KeyAction
 					}
 					if (binOp.funcDefine == null) recordStoredDrop(binOp, lhs, invalidated);
 					recordFieldAssignment(lhs, invalidated, binOp.token.isGenerated());
+					if (!binOp.token.isGenerated()) recordFieldSetup(lhs, invalidated);
 					if (validityKey(lhs) is { } assigned)
 					{
 						if (currentFlow != null && isGlobalFact(assigned) && assigned.binding is VarDefine global)
@@ -1861,8 +2020,13 @@ public class TakeAction : KeyAction
 					throw new Compiler.Error($"Cannot use `out` field `{readField.field.nameToken.toText()}` after ownership was transferred or freed: {dotOp.token.toError()}");
 				if (!dotOp.nodeA.isTypeName())
 				{
+					var isFieldAccess = dotOp.nodeB is Name { define: VarDefine };
+					if (isFieldAccess) recordFieldRead(dotOp, invalidated);
+					var outerReadsField = readsFieldOfMe;
+					readsFieldOfMe = isFieldAccess;
 					analyzeExpr(dotOp.nodeA, invalidated);
-					if (dotOp.nodeB is Name { define: VarDefine }) requireValid(dotOp.nodeA, invalidated, dotOp.token);
+					readsFieldOfMe = outerReadsField;
+					if (isFieldAccess) requireValid(dotOp.nodeA, invalidated, dotOp.token);
 				}
 				break;
 
@@ -1892,6 +2056,7 @@ public class TakeAction : KeyAction
 				analyzeCallEffect(call.funcDefine, invalidated, call);
 				recordFaultExit(call, invalidated);
 				if (call.baseInitOwner != null && fallibleInitMe != null) invalidated.assignField(fallibleInitMe);
+				recordInitCall(call, invalidated);
 				// The `init` a delegating call runs has set up every field.
 				if (call.isDelegatingInit && call.baseInitOwner!.definition is CodeScope { varDefines: not null } delegatedScope)
 				{
@@ -1916,6 +2081,7 @@ public class TakeAction : KeyAction
 				break;
 
 			case Name name:
+				if (name.isMe && !readsFieldOfMe && !name.token.isGenerated()) recordWholeUse(name, invalidated);
 				if (name.implicitInitializer is Call implicitCall) analyzeCallEffect(implicitCall.funcDefine, invalidated, implicitCall);
 				if (name is not TypeName && name.define is VarDefine localRead) invalidated.read(localRead, name.token);
 				if (name is not TypeName && name.define is VarDefine { isConsumedByTake: true } consumed && invalidated.Contains(consumed))

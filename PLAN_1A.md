@@ -122,12 +122,48 @@ The original list:
 - Tests: `Pass/Types` (base call, delegation, delegation into a base call, `memory`), `Fail` (member named `base`, `me.base` assigned, `me.base(...)` outside an `init`, the old form).
 - Spec: `Construction.md` "Base call", `Types.md` "Inheritance". Docs: the construction and inheritance pages.
 
-### Stage 2: track every field, and measure
+### Stage 2: track every field, and measure (done)
 
 - Widen `recordFieldAssignment` to every field of the `init`'s type (not only owning ones), and to every `init` (not only fallible ones) for the base part (`fallibleInitMe` becomes "the base part of this `init`").
 - Treat a delegating `me(args)` as assigning everything.
 - At each normal exit (`analyzeExit` for `return`, and the end of the body) compute the three states per field and for the base part.
 - **Report only, no errors yet.** A compiler switch prints every violation over the library, Rain, the examples and the tests: fields on some paths, fields on no path without a default, base calls not exactly once, direct reads before assignment, and whole uses of an incomplete `me`. This list is the real size of the migration and decides question 1. It goes into this file.
+
+**Done (report only).** `OwnershipState` carries "set up on every path" and "on some path" for every field of the `init`'s type and for the base part, and the analysis reports what the rules would reject when the environment variable `EZ_INIT_REPORT` is set (`TakeAction.cs`, "Full setup of `me`"). Nothing is rejected yet.
+
+**Measured** over the Rain library and its five examples, the library, the examples and every pass test (lines are distinct field and place pairs):
+
+| What | Count | Meaning |
+|---|---|---|
+| Default injected at an exit | 191 | Works as designed. Mostly types that set some fields and leave numbers and optionals alone. |
+| Field read or partly written before it is assigned, field has a default | 49 | See the question below. 22 are user lines; the rest are the same fields seen from generated code. |
+| Default written early, at a whole use of `me` | 33 | Works as designed. Mostly math types whose `init` calls a function on `me` to fill itself (`Quat`, `M4x4`, `Basis3D`). |
+| Real violations | 8 | Listed below. |
+
+The eight violations:
+
+- `Camera3D.init` (`Rain-Camera.z`) calls `me.perspective(...)` and `me.viewPort.reset()` before `me.base()`. The base call moves to the top.
+- `RenderPipe.init` (`Rain-Render.z`) calls `me.resizeDepth(context)` before `me.pipeline` is assigned, and `pipeline` has no default.
+- `RenderStep` (`Rain-Render.z`): `colorTargetInfo` and `depthTargetInfo` are `@extern` structs never assigned on some exit. They need the explicit `T()` value.
+- `MeshPreset3D` (`Rain-Mesh.z`): `vertexCount` and `indexCount` are assigned in some `match` cases only. This is the missing `match` default.
+- `DerivedItem` (`CopyTake.z`) and `DerivedUnit` (`EntityFree.z`), two tests, never call the base `init`.
+
+So the migration is small, and the whole-use rule costs two places.
+
+**Question raised by the measurement: partial writes.** The 49 are almost all one idiom, filling an inline field member by member before the field itself was ever assigned:
+
+```ez
+entity Spaceship
+{
+	var me.place Place
+	init(x Int)
+	{
+		me.place.x = x      # `place` was never assigned as a whole.
+	}
+}
+```
+
+It is how every entity fills its aspects today. Under the rules as written this is an error ("read before assignment"), and it must not simply pass, because a default written for `place` at the exit would overwrite `x`. **Proposed:** the first touch of a field that has a default writes the default there, exactly like a whole use of `me` does for all fields. `me.place.x = x` then means "default `place`, then set `x`". A field without a default stays an error. The cost is that reading a number before assigning it (`me.b = me.a + 1`) quietly gives zero where a local would be an error.
 
 ### Stage 3: defaults and their injection
 
