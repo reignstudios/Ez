@@ -280,5 +280,5 @@ Open, for the step's own plan:
 
 1. ~~**The parent parameter**: its syntax, what it holds, and what it may require of the ancestor (section 5).~~ **Decided 2026-12-25:** `up parent Place3D` for data (built), a trait implemented by a node for communication (not built). See `PLAN_ALL.md`, "Step 4".
 2. ~~**An edit-time goal** as a number (section 8).~~ **Decided 2026-12-25: no number.** Real-time editing is not a goal now. A short build on Play is accepted and can improve later; editor builds with extra diagnostics or dynamic exchange come as compile-time switches after "build to binary" is solid, once the pain points are known. The guiding rule is the compiler's own: a category states intent, intent sets guards that follow from what is fast, and as much as possible is caught at compile time. The high-level blocks should have a clear low-level form, so that people and agents are guided into the efficient shape.
-3. **Aspect requirements** as compile-time guards (section 9): wanted, and in what syntax?
-4. **Definitions in an `.ini`** (section 8): needed at all, beside the generated file?
+3. ~~**Aspect requirements** as compile-time guards (section 9).~~ **Decided 2026-12-25: later.** Not needed now. When a Rain type needs it, the form is `aspect Motion3D @needs(Place3D)`, an error for a node that has the first without the second.
+4. ~~**Definitions in an `.ini`** (section 8).~~ **Decided 2026-12-25: dropped.** It was an option to keep in mind, not a request. Not on any list.
