@@ -21,7 +21,7 @@ object Person Animal
 
 	init(name Text, age Number)
 	{
-		me(name, age)
+		me.base(name, age)
 		me.fruit = nil
 		me.friend = nil
 	}

@@ -1,0 +1,8 @@
+# An `init` cannot delegate to itself.
+object Thing
+{
+	var me.n Int
+	init(n Int) { me(n) }
+}
+
+init() {}

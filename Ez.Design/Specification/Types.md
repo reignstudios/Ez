@@ -124,7 +124,7 @@ The sections below are normative; the table is a summary.
 - **Allowed members**: `init`, `fini`, `func`, `iter`, `def`, `var`
 - **Inheritance**: Concrete types implicitly derive directly from `Memory`. Explicit bases and further derivation are not supported.
 - **Layout**: Fixed instance fields may be followed by one flexible array member. A flexible member is optional. `memory` is the only category that may declare one ([TypeMarks.md](TypeMarks.md)).
-- **Construction**: `me(size)` invokes the implicit `Memory` base constructor. `size` is the byte count beyond the `Memory` header, including the concrete type's fixed fields, any layout padding, and any trailing elements. Public constructor parameters can describe logical values such as count or capacity independently of the byte size.
+- **Construction**: `me.base(size)` invokes the implicit `Memory` base constructor. `size` is the byte count beyond the `Memory` header, including the concrete type's fixed fields, any layout padding, and any trailing elements. Public constructor parameters can describe logical values such as count or capacity independently of the byte size.
 - **Raw storage**: Direct construction with `Memory(size)` provides unsafe raw storage. Access to trailing elements is unchecked.
 - **Additional rules**:
 	- Cannot be weakly referenced (`!`): the header has no `genID`.

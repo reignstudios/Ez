@@ -10,7 +10,7 @@ Copied from "Planned in the plan files". The commit that finishes the step remov
 - [ ] A non-optional owning field assigned on only one path compiles and crashes at run time.
 - [ ] `T()` on a type without a matching `init` fails with the internal error "Failed to find FuncDefine of Call".
 - [ ] A method called from an `init` before a field's first assignment sees raw storage.
-- [ ] The constructor syntax changes to `me.base(args)` and `me(args)`.
+- [x] The constructor syntax changes to `me.base(args)` and `me(args)`. (Stage 1, done.)
 - [x] `var x = T(args) !? return` takes the next line as the value of the `return`. (Stage 0, done.)
 
 Also closed here, from `Construction.md`: "Enforcing the required base call on every execution path is deferred", and for `memory`, "accessing `me` before allocation, or omitting or repeating the call on an execution path, is currently unchecked and unsafe".
@@ -106,7 +106,13 @@ Each stage is one commit with its tests, the specification change first and the 
 - Find it in the handler parsing (`FailHandler`) and the `return` parsing; `!? { return }` already works.
 - Tests: `Pass/Lifetime` (a bare `!? return` followed by a statement, in a function and in the entry point).
 
-### Stage 1: `me.base(args)` and `me(args)`
+### Stage 1: `me.base(args)` and `me(args)` (done)
+
+**Done.** The parser turns `me.base(args)` into the base call (`Parser.parseCall`, `Call.isBaseCall`); a bare `me(args)` resolves to another unnamed `init` of the same type (`Call.isDelegatingInit`, `KeyDefine.tryFindInit`) and is lowered as a call on the same storage (`Lowering.lowerBaseInit`). The old form gets "to call the base constructor write `me.base(...)`". No member can be named `base`, and `me.base` without a call is an error. 22 call sites were migrated, and the Box3D bindings' fields named `base` became `jointDef` and `hull`. Tests: `Pass/Types/Delegation.z`, and `Fail/BaseMemberName`, `BaseFunctionName`, `BaseCallOutsideInit`, `BaseAsValue`, `BaseCallOldForm`, `DelegateToSelf`, `BaseCallNoBase`.
+
+Left for the later stages: "nothing may touch `me` before a delegating call, and at most one per path" is not checked yet (Stage 3, with the other path rules); a `memory` type cannot delegate (its storage comes from `me.base(size)`, so the delegated `init` would have to hand `me` back; an error for now).
+
+The original list:
 
 - **Parse and resolve.** `me.base(args)` becomes the base call (`Call.baseInitOwner` is set for it, as for `me(args)` today). `me(args)` now selects an `init` of the same type; it is new, and lowers to a call of the sibling internal initializer on the same storage.
 - **`base` is a protected name:** a user member named `base` is an error; `me.base` cannot be assigned, taken, freed, copied over or re-aimed; `me.base(args)` is only valid in an `init`; a type without a written base has no `me.base`, except `memory` (`me.base(size)`). Reading through `me.base.name(...)` belongs to step 2 of `PLAN_ALL.md` and is not built here.

@@ -16,7 +16,7 @@ memory Buffer
 	{
 		# Before the allocation there is nothing to release.
 		if stage == 0 { fail }
-		me(C.sizeof(Buffer) - C.sizeof(Memory))
+		me.base(C.sizeof(Buffer) - C.sizeof(Memory))
 		if stage == 1 { fail }
 		me.held = Tracked(1)
 		if stage == 2 { fail }

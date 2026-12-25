@@ -350,6 +350,8 @@ public class FuncDefine : KeyDefine
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
+		if (this.meToken != null && this.nameToken.isText(Lexer.baseName))
+			throw new Compiler.Error($"A member cannot be named `base`: `me.base` is the base part of a type: {this.nameToken.toError()}");
 		if (this.parameters != null)
 		{
 			foreach (var parameter in this.parameters)

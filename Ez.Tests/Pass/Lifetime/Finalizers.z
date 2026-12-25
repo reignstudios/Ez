@@ -7,7 +7,7 @@ object Resource {
 }
 
 object Derived Resource {
-	init() { me(2) }
+	init() { me.base(2) }
 	fini() { order = order * 10 + 1 }
 }
 

@@ -10,7 +10,7 @@ memory ItemBuffer
 	init(count Count)
 	{
 		var size C.Size = C.sizeof(ItemBuffer) - C.sizeof(Memory) + count * C.sizeof(Item)
-		me(size)
+		me.base(size)
 		me.count = count
 		me.items[count - 1].value = 42
 	}
@@ -21,7 +21,7 @@ memory FixedBuffer
 	var me.value Int
 	init(value Int)
 	{
-		me(C.sizeof(FixedBuffer) - C.sizeof(Memory))
+		me.base(C.sizeof(FixedBuffer) - C.sizeof(Memory))
 		me.value = value
 	}
 }

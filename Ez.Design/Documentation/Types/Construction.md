@@ -14,7 +14,8 @@ An `init` is where a type sets its fields, so that an instance is complete befor
 
 - **Overloads** take different arguments.
 - **Named initializers** say what they build: `Point.origin()` reads better than `Point(0, 0)`.
-- **A base call**, `me(args)`, lets a derived type hand part of the work to its base.
+- **A base call**, `me.base(args)`, lets a derived type hand part of the work to its base.
+- **A call to another `init` of the same type**, `me(args)`, lets one constructor build on another.
 
 ## Example
 
@@ -24,17 +25,13 @@ object Animal
 	var me.name Text
 	var me.legs Int
 
-	init(name Text)                             # Two overloads.
-	{
-		me.name = name
-		me.legs = 4
-	}
-
-	init(name Text, legs Int)
+	init(name Text, legs Int)                   # Two overloads.
 	{
 		me.name = name
 		me.legs = legs
 	}
+
+	init(name Text) { me(name, 4) }             # Runs the other `init` on this instance.
 
 	init bird(name Text) = Animal(name, 2)      # A named initializer that forwards.
 }
@@ -45,7 +42,7 @@ object Dog Animal
 
 	init(name Text, trick Text)
 	{
-		me(name)                                # Runs the base `init`.
+		me.base(name)                           # Runs the base `init`.
 		me.trick = trick
 	}
 }
@@ -76,6 +73,8 @@ init()
 ## Limits at a glance
 
 - A derived `init` calls its base `init` once when the base has one. That every path does so is not checked yet.
+- No member can be named `base`, and `me.base` has no use other than the call `me.base(args)`.
+- An `init` cannot call itself with `me(args)`, and a `memory` type cannot use `me(args)` yet.
 - Two overloads cannot differ only in which numeric type a value parameter has.
 - `Type.name` without parentheses builds a new value on every use.
 - An `init` may `fail`, except in a `struct` or `union`. See [Fallible init](../Errors/FallibleInit.md).

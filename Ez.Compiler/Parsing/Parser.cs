@@ -851,6 +851,12 @@ public struct Parser
 	private Call parseCall(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Node node)
 	{
 		var arguments = this.parseCallArguments(ownModule, ownDefine, ownScope, out var openToken, out var closeToken, Token.Kind.OpenParameter, Token.Kind.CloseParameter);
+
+		// `me.base(args)` is the base constructor call. `base` is not a member, so it has no other use.
+		if (node is DotOperator { nodeA: Name { isMe: true } meName, nodeB: Name baseName } && baseName is not TypeName && baseName.token.isText(Lexer.baseName))
+		{
+			return new Call(meName, openToken, closeToken, arguments) { isBaseCall = true };
+		}
 		return new Call(node, openToken, closeToken, arguments);
 	}
 

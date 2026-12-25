@@ -170,6 +170,9 @@ public class DotOperator : Operator
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
+		if (this.nodeA is Name { isMe: true } && this.nodeB is Name baseName && baseName is not TypeName && baseName.token.isText(Lexer.baseName))
+			throw new Compiler.Error($"`me.base` is only valid as the base constructor call `me.base(...)` inside an `init`: {baseName.token.toError()}");
+
 		this.nodeA.resolveStatements(ownModule, ownScope, null, caller);
 		
 		if (this.isMemoryLayoutQuery() && this.nodeA.getTypeName() is TypeName layoutType)

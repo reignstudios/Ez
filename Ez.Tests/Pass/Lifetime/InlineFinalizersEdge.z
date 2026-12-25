@@ -13,7 +13,7 @@ piece Part
 
 piece Wide Part
 {
-	init(id Int) { me(id) !? fail }
+	init(id Int) { me.base(id) !? fail }
 	fini() { order = order * 10 + 7 }
 }
 

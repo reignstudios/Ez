@@ -54,6 +54,8 @@ public class VarDefine : DataDefine
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
+		if (this.meToken != null && this.nameToken.isText(Lexer.baseName))
+			throw new Compiler.Error($"A member cannot be named `base`: `me.base` is the base part of a type: {this.nameToken.toError()}");
 		this.validatePlacement();
 		if (this.isDef() && this.assignment != null && !this.assignment.node.isCompileTimeValue())
 			throw new Compiler.Error($"A `def` initializer must be a compile-time value: {this.nameToken.toError()}");

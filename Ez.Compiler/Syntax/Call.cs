@@ -4,7 +4,11 @@ public class Call : Bracket
 {
 	public FuncDefine? funcDefine;
 	internal bool isIteratorCall;
+	// `me.base(args)` and `me(args)` inside an `init`: the type whose `init` holds the call.
+	// The first calls a constructor of the base type, the second another constructor of the same type.
 	internal TypeDefine? baseInitOwner;
+	internal bool isBaseCall; // Set by the parser for `me.base(args)`.
+	internal bool isDelegatingInit; // `me(args)`: runs another `init` of the same type on the same storage.
 	internal bool isAspectSlotInit;
 	internal bool isImplicitInitializer;
 
@@ -150,16 +154,51 @@ public class Call : Bracket
 			var scope = ownScope;
 			while (scope?.owner is { } ownerNode && ownerNode is not FuncDefine && ownerNode.ownScope != scope)
 				scope = ownerNode.ownScope;
-			if (scope?.owner is not FuncDefine { keyToken.kind: Token.Kind.InitKeyword, ownDefine: TypeDefine owner } ||
-				owner == Compiler.ezType_Memory || owner.getBaseDefine() is not TypeDefine baseType)
-				throw new Compiler.Error($"`me(...)` requires a base initializer: {this.openToken.toError()}");
-			this.baseInitOwner = owner;
-			this.genericContextTypeName = owner.getBaseTypeName();
-			this.hasGenericContext = true;
-			foreach (var argument in this.arguments ?? []) argument.resolveStatements(ownModule, ownScope, null, null);
-			this.funcDefine = baseType.findFuncDefine(this, true);
-			if (this.funcDefine.hasAttribute<ExternAttribute>())
-				throw new Compiler.Error($"An external constructor cannot initialize a base subobject: {this.openToken.toError()}");
+			if (scope?.owner is not FuncDefine { keyToken.kind: Token.Kind.InitKeyword, ownDefine: TypeDefine owner } enclosingInit)
+			{
+				if (this.isBaseCall) throw new Compiler.Error($"`me.base(...)` is only valid inside an `init`: {this.openToken.toError()}");
+				throw new Compiler.Error($"`me(...)` is only valid inside an `init`, where it calls another `init` of the same type: {this.openToken.toError()}");
+			}
+			if (this.arguments != null)
+			{
+				foreach (var argument in this.arguments) argument.resolveStatements(ownModule, ownScope, null, null);
+			}
+			if (this.isBaseCall)
+			{
+				if (owner == Compiler.ezType_Memory || owner.getBaseDefine() is not TypeDefine baseType)
+					throw new Compiler.Error($"`me.base(...)` requires a base type with an `init`: {this.openToken.toError()}");
+				this.baseInitOwner = owner;
+				this.genericContextTypeName = owner.getBaseTypeName();
+				this.hasGenericContext = true;
+				var baseInit = baseType.tryFindInit(this);
+				if (baseInit == null)
+					throw new Compiler.Error($"`me.base(...)`: the base of `{owner.nameToken.toText()}` has no `init` that takes these arguments: {this.openToken.toError()}");
+				this.funcDefine = baseInit;
+				if (this.funcDefine.hasAttribute<ExternAttribute>())
+					throw new Compiler.Error($"An external constructor cannot initialize a base subobject: {this.openToken.toError()}");
+			}
+			else
+			{
+				var sibling = owner.tryFindInit(this);
+				if (sibling == null || sibling == enclosingInit)
+				{
+					// The form this replaced: `me(args)` used to call the base constructor.
+					if (owner != Compiler.ezType_Memory && owner.getBaseDefine() is TypeDefine oldBase && oldBase.tryFindInit(this) != null)
+						throw new Compiler.Error($"`me(...)` calls another `init` of `{owner.nameToken.toText()}`, and none matches; to call the base constructor write `me.base(...)`: {this.openToken.toError()}");
+					if (sibling == enclosingInit)
+						throw new Compiler.Error($"`me(...)` calls the `init` it is written in: {this.openToken.toError()}");
+					throw new Compiler.Error($"`me(...)` calls another `init` of `{owner.nameToken.toText()}`, and none matches these arguments: {this.openToken.toError()}");
+				}
+				if (owner.isMemory())
+					throw new Compiler.Error($"A `memory` type cannot call another of its own `init`s with `me(...)` yet; its storage comes from `me.base(size)`: {this.openToken.toError()}");
+				this.baseInitOwner = owner;
+				this.isDelegatingInit = true;
+				// The receiver is `me` itself, so the call has the context any call on `me` has.
+				this.node.resolveStatements(ownModule, ownScope, null, null);
+				this.genericContextTypeName = this.node.getTypeName();
+				this.hasGenericContext = true;
+				this.funcDefine = sibling;
+			}
 			ownModule?.addUsedFuncDefine(this.funcDefine);
 		}
 		else if (!this.isImplicitInitializer) this.resolveOrdinaryCall(ownModule, ownScope);

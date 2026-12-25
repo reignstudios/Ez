@@ -23,7 +23,7 @@ memory Samples
 	init(count Count)
 	{
 		var size C.Size = C.sizeof(Samples) - C.sizeof(Memory) + count * C.sizeof(Num)
-		me(size)                # Allocates. `size` is every byte after the `Memory` header.
+		me.base(size)           # Allocates. `size` is every byte after the `Memory` header.
 		me.count = count
 		C.String.memset(me.items, 0, count * C.sizeof(Num))
 	}
@@ -51,7 +51,7 @@ init()
 
 ## Limits at a glance
 
-- The `init` must call `me(size)` exactly once, before it touches `me`. This is not checked.
+- The `init` must call `me.base(size)` exactly once, before it touches `me`. This is not checked.
 - Indexing the trailing array has no bounds check.
 - A memory type has one owner and cannot be weakly referenced.
 - It cannot declare a base or be used as one.

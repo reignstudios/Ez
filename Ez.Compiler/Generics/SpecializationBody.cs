@@ -108,7 +108,7 @@ internal sealed class SpecializationBody(KeyDefine owner, UsedGenerics specializ
 				break;
 
 			case Bracket bracket:
-				// The `me` of a base call `me(args)` is not a resolved name.
+				// The `me` of `me.base(args)` and of a delegating `me(args)` is not a resolved name.
 				var isBaseCall = bracket is Call { baseInitOwner: not null };
 				if (!isBaseCall) this.bindNode(bracket.node);
 				if (bracket.openToken.kind == Token.Kind.OpenBracket && bracket.node.getTypeDefine() is GenericDefine)

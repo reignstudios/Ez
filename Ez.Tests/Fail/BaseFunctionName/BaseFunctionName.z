@@ -1,0 +1,9 @@
+# `base` cannot be the name of a member function.
+object Thing
+{
+	var me.n Int
+	init() { me.n = 1 }
+	func me.base() Int { return me.n }
+}
+
+init() {}

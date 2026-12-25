@@ -32,7 +32,7 @@ entity DerivedEntry Entry
 	{
 		if stage == 0 { fail }
 		me.own = Tracked(value)
-		me(value, stage) !? fail
+		me.base(value, stage) !? fail
 		if stage == 2 { fail }
 	}
 

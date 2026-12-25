@@ -84,10 +84,11 @@ An `init` may `fail`. Inside a fallible `init`, owning fields of `me` are tracke
 | `aspect` | Fields are cleaned up. The enclosing entity `init` fails and the row is never published. |
 | `object` | Fields are cleaned up. The storage goes on the type's dead list and `genID` is incremented, in case `me` was stored weakly during `init`. |
 | `entity` | Fields and aspect values are cleaned up. The reserved slot is removed with the usual swap-remove. |
-| `memory` | Before `me(size)`: nothing to release. After: the allocation is released. |
+| `memory` | Before `me.base(size)`: nothing to release. After: the allocation is released. |
 
 - `fini` does not run for an instance whose `init` failed.
-- Base call `me(args)`: if the base fails, the derived fields assigned so far are cleaned up. If the derived `init` fails after the base succeeded, the base is fully destroyed, including its `fini`.
+- Base call `me.base(args)`: if the base fails, the derived fields assigned so far are cleaned up. If the derived `init` fails after the base succeeded, the base is fully destroyed, including its `fini`.
+- Delegating call `me(args)`: if the `init` it runs fails, that `init` has cleaned up what it built, and the delegating `init` fails with nothing more to release. After it succeeds, every field counts as assigned.
 - An `all` loop that runs inside an entity `init` could observe the half-built entity. This is unsupported.
 
 ```Ez

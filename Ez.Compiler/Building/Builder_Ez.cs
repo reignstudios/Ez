@@ -318,6 +318,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 	{
 		//this.writeName(call);
 		this.writeNode(writer, call.node, DefineContext.Function);
+		if (call.isBaseCall) writer.Write(".base");
 
 		writer.Write('(');
 		if (call.arguments != null)

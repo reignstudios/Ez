@@ -23,7 +23,7 @@ object Person Animal
 	
 	init(name Text, age Num, salary Num)
 	{
-		me(name, age)
+		me.base(name, age)
 		me.salary = salary
 	}
 	
@@ -44,7 +44,7 @@ object President Person
 	
 	init(name Text, age Num, rating Int, assistant Person?, in viehicle Airplane)
 	{
-		me(name, age, 500)
+		me.base(name, age, 500)
 		me.rating = rating
 		me.assistant = assistant
 		me.airplane = take viehicle

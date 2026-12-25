@@ -1,0 +1,8 @@
+# `me(args)` calls another `init` of the same type. The base constructor is `me.base(args)`.
+object Base { var me.a Int  init(a Int) { me.a = a } }
+object Derived Base
+{
+	init() { me(1) }
+}
+
+init() {}

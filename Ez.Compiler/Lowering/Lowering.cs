@@ -2750,7 +2750,8 @@ internal sealed class Lowering
 		return IrValue.read(result);
 	}
 
-	// `me(args)` inside an `init`: a `memory` type allocates through its base, other types initialize their base part.
+	// `me.base(args)` inside an `init`: a `memory` type allocates through its base, other types initialize their base part.
+	// `me(args)` runs another `init` of the same type.
 	private void lowerBaseInit(Call call, TypeDefine owner)
 	{
 		if (this.meVariable == null) throw unsupported("base receiver");
@@ -2761,6 +2762,14 @@ internal sealed class Lowering
 		{
 			var allocated = this.lowerInvokeIn(call.funcDefine!, null, call.arguments, null, true, null, context, call.valueSpecialization)!;
 			this.statements.Add(IrStatement.assign(me, IrValue.cast(allocated, me.type)));
+			return;
+		}
+
+		// `me(args)`: another `init` of the same type runs on the same storage.
+		if (call.isDelegatingInit)
+		{
+			if (me.type.kind != IrTypeKind.Pointer) throw unsupported("delegating initializer");
+			this.lowerInvokeIn(call.funcDefine!, null, call.arguments, null, false, IrValue.read(me), context, call.valueSpecialization, site: call);
 			return;
 		}
 

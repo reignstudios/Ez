@@ -154,7 +154,7 @@ func setupPhysics()
 	
 	var groundBoxHull = B3.makeBoxHull(groundSize, 10.0, groundSize)
 	var groundShapeDef = B3.defaultShapeDef()
-	B3.createHullShape(groundID, groundShapeDef, groundBoxHull.base)
+	B3.createHullShape(groundID, groundShapeDef, groundBoxHull.hull)
 	
 	groundBox = PhysicsBox(groundID)
 	
@@ -176,7 +176,7 @@ func setupPhysics()
 		var shapeDef = B3.defaultShapeDef()
 		shapeDef.density = 1.0
 		shapeDef.baseMaterial.friction = 0.3
-		B3.createHullShape(bodyId, shapeDef, box.base)
+		B3.createHullShape(bodyId, shapeDef, box.hull)
 		
 		PhysicsBox(bodyId)
 	}

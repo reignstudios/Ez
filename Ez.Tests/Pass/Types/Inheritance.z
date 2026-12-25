@@ -25,7 +25,7 @@ object Bar Foo
 	init(a Int, b Int)
 	{
 		me.b = b
-		me(a)
+		me.base(a)
 	}
 
 	func me.sumAB() Int
@@ -40,7 +40,7 @@ object Cat Bar
 
 	init(a Int, b Int, c Int)
 	{
-		me(a, b)
+		me.base(a, b)
 		me.c = c
 	}
 }
@@ -62,7 +62,7 @@ entity DerivedEntry Entry
 
 	init(value Int)
 	{
-		me(value)
+		me.base(value)
 	}
 }
 
@@ -80,7 +80,7 @@ struct InlineBase
 
 struct InlineDerived InlineBase
 {
-	init(value Int) { me(value) }
+	init(value Int) { me.base(value) }
 }
 
 init()

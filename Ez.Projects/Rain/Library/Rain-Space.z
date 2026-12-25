@@ -132,7 +132,7 @@ entity Movable3D Node3D
 	
 	init()
 	{
-		me()
+		me.base()
 		me.motion = Motion3D()
 	}
 	

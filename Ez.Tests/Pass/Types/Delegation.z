@@ -1,0 +1,98 @@
+# `me.base(args)` calls a constructor of the base type.
+# `me(args)` calls another constructor of the same type, on the same instance.
+
+var finis Int = 0
+
+object Actor
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+object Enemy Actor
+{
+	var me.hp Int
+	var me.label Text
+	
+	init(id Int, hp Int, label Text)
+	{
+		me.base(id)
+		me.hp = hp
+		me.label = label
+	}
+	
+	# Delegates, then changes one field. The text the first `init` stored is dropped by the assignment.
+	init(id Int)
+	{
+		me(id, 100, "plain")
+		me.label = "default"
+	}
+	
+	init() { me(7) }
+	
+	fini() { finis += 1 }
+}
+
+piece Range
+{
+	var me.low Int
+	var me.high Int
+	init(low Int, high Int) { me.low = low  me.high = high }
+	init(high Int) { me(0, high) }
+}
+
+struct Pair
+{
+	var me.a Int
+	var me.b Int
+	init(a Int, b Int) { me.a = a  me.b = b }
+	init(both Int) { me(both, both) }
+}
+
+# A delegated `init` that fails makes the delegating one fail.
+object Checked
+{
+	var me.value Int
+	init(value Int, limit Int)
+	{
+		if value > limit { fail }
+		me.value = value
+	}
+	init(value Int) { me(value, 10) !? fail }
+	fini() { finis += 10 }
+}
+
+func tryChecked(value Int) Int
+{
+	var checked = Checked(value) !? return -1
+	return checked.value
+}
+
+init()
+{
+	if true {
+		var full = Enemy(1, 50, "boss")
+		if full.id != 1 or full.hp != 50 { C.Lib.exit(1) }
+		
+		var plain = Enemy(2)
+		if plain.id != 2 or plain.hp != 100 { C.Lib.exit(2) }
+		if plain.label != "default" { C.Lib.exit(3) }
+		
+		var chained = Enemy()
+		if chained.id != 7 or chained.hp != 100 { C.Lib.exit(4) }
+	}
+	if finis != 3 { C.Lib.exit(5) }
+	
+	var range = Range(9)
+	if range.low != 0 or range.high != 9 { C.Lib.exit(6) }
+	
+	var pair = Pair(4)
+	if pair.a != 4 or pair.b != 4 { C.Lib.exit(7) }
+	
+	finis = 0
+	if tryChecked(5) != 5 { C.Lib.exit(8) }
+	if finis != 10 { C.Lib.exit(9) }
+	if tryChecked(50) != -1 { C.Lib.exit(10) }
+	# The failed instance was never built, so no finalizer ran for it.
+	if finis != 10 { C.Lib.exit(11) }
+}

@@ -30,7 +30,7 @@ object Dog Animal
 
 	init(name Text, trick Text)
 	{
-		me(name)                    # Runs the base `init`.
+		me.base(name)               # Runs the base `init`.
 		me.trick = trick
 	}
 

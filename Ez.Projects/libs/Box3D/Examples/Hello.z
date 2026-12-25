@@ -16,7 +16,7 @@ init()
 
 	var groundBox = B3.makeBoxHull(50.0, 10.0, 50.0)
 	var groundShapeDef = B3.defaultShapeDef()
-	B3.createHullShape(groundId, groundShapeDef, groundBox.base)
+	B3.createHullShape(groundId, groundShapeDef, groundBox.hull)
 
 	# Dynamic cube starting 4 meters up.
 	var bodyDef = B3.defaultBodyDef()
@@ -28,7 +28,7 @@ init()
 	var shapeDef = B3.defaultShapeDef()
 	shapeDef.density = 1.0
 	shapeDef.baseMaterial.friction = 0.3
-	B3.createHullShape(bodyId, shapeDef, dynamicBox.base)
+	B3.createHullShape(bodyId, shapeDef, dynamicBox.hull)
 
 	# Simulate 90 steps at 60 Hz.
 	var timeStep = 1.0 / 60.0

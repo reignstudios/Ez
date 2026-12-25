@@ -1,0 +1,9 @@
+# `me.base(...)` is only valid inside an `init`.
+object Base { var me.a Int  init(a Int) { me.a = a } }
+object Derived Base
+{
+	init() { me.base(1) }
+	func me.again() { me.base(2) }
+}
+
+init() {}

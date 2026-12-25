@@ -1,0 +1,8 @@
+# `me.base(...)` needs a base type.
+object Thing
+{
+	var me.n Int
+	init(n Int) { me.base(n)  me.n = n }
+}
+
+init() {}

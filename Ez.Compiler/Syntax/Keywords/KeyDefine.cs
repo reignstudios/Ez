@@ -355,6 +355,30 @@ public abstract class KeyDefine : NamedDefine
 	//	throw new Compiler.Error($"Failed to find FuncDefine by name: {name}");
 	//}
 
+	// The unnamed `init` that matches the call's arguments, or null. Leaves no failure notes on the call.
+	internal FuncDefine? tryFindInit(Call call)
+	{
+		if (this.definition is not CodeScope defScope || defScope.funcDefines == null) return null;
+
+		FuncDefine? best = null;
+		var bestFit = -1;
+		foreach (var funcDefine in defScope.funcDefines)
+		{
+			if (funcDefine.keyToken.kind != Token.Kind.InitKeyword || funcDefine.nameToken.kind == Token.Kind.LowerCaseWord) continue;
+			if (!ExtensionAccess.allows(funcDefine)) continue;
+			if (!funcDefine.hasMatchingParameters(call)) continue;
+			var fit = funcDefine.numericFit(call);
+			if (fit > bestFit)
+			{
+				best = funcDefine;
+				bestFit = fit;
+			}
+		}
+		call.pointerKindError = null;
+		call.temporaryArgumentParameter = null;
+		return best;
+	}
+
 	public FuncDefine findFuncDefine(Call call, bool isInit = false)
 	{
 		if (this.definition is not CodeScope defScope) throw new Compiler.Error($"Definition is not CodeScope: {nameToken.toText()}");

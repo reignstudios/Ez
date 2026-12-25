@@ -34,7 +34,7 @@ object Derived Base<Int>
 	{
 		if stage == 0 { fail }
 		me.own = Tracked(2)
-		me(stage * 10, stage) !? fail
+		me.base(stage * 10, stage) !? fail
 		if stage == 2 { fail }
 	}
 

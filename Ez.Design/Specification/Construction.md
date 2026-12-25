@@ -6,9 +6,11 @@ Part of the [Ez language specification](../Overview.md).
 
 ### Shared Rules
 - **Construction**: `Type(args)` obtains storage, runs the selected `init`, and returns the initialized instance. The internal initializer receives existing storage and does not return a value.
-- **Base call**: Inside an initializer, `me(args)` selects an initializer overload on the immediate base. It initializes that base subobject of the same instance.
+- **Base call**: Inside an initializer, `me.base(args)` selects an initializer overload on the immediate base. It initializes that base subobject of the same instance.
+- **Delegating call**: Inside an initializer, `me(args)` selects another unnamed initializer of the same type and runs it on the same instance. An initializer cannot select itself. A `memory` type cannot delegate yet.
+- **`base` is a protected name**: no member (field or function) can be named `base`. `me.base` is only valid as the call `me.base(args)` inside an `init`: it cannot be read, assigned, taken, freed, copied or re-aimed. A type without a written base type has no `me.base`, except a `memory` type (`me.base(size)`).
 - **Required call**: A derived initializer must invoke exactly one base initializer per construction when the base exposes initializers. Compiler-managed headers without a source initializer require no explicit call.
-- **Implementation status**: Inline and fixed-size heap constructors use a storage wrapper and an internal initializer with explicit base calls. Concrete `memory` constructors obtain storage at the `me(size)` call site. Owning fields of `me` are tracked through an `init`, including on its failure exits ([Errors.md](Errors.md)). Enforcing the required base call on every execution path is deferred.
+- **Implementation status**: Inline and fixed-size heap constructors use a storage wrapper and an internal initializer with explicit base calls. Concrete `memory` constructors obtain storage at the `me.base(size)` call site. Owning fields of `me` are tracked through an `init`, including on its failure exits ([Errors.md](Errors.md)). Enforcing the required base call on every execution path is deferred.
 
 ### Inline Storage (`struct`, `piece`, `tuple`)
 - **Construction**: The constructor wrapper creates an inline value, passes its address to the initializer, and returns the initialized value.
@@ -20,7 +22,7 @@ Part of the [Ez language specification](../Overview.md).
 
 ### Variable-Size Heap Storage (`memory`)
 - **Construction**: The `Memory` base constructor allocates `sizeof(Memory) + size` bytes and initializes the header. The concrete constructor treats that allocation as storage for its own type and runs its initializer on it.
-- **Base call**: Only `Memory` takes a required `size C.Size` parameter. Concrete constructors choose their own parameters and may compute the size in local variables before calling `me(size)`. The call evaluates its argument once and assigns the allocated storage to `me`. Accessing `me` before allocation, or omitting or repeating the call on an execution path, is currently unchecked and unsafe.
+- **Base call**: Only `Memory` takes a required `size C.Size` parameter. Concrete constructors choose their own parameters and may compute the size in local variables before calling `me.base(size)`. The call evaluates its argument once and assigns the allocated storage to `me`. Accessing `me` before allocation, or omitting or repeating the call on an execution path, is currently unchecked and unsafe.
 
 ## Named initializers
 

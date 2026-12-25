@@ -1,7 +1,7 @@
 memory Storage
 {
 	var me.items[] Int
-	init(size C.Size) { me(size) }
+	init(size C.Size) { me.base(size) }
 }
 
 init()

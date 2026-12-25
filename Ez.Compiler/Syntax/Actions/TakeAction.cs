@@ -1892,6 +1892,12 @@ public class TakeAction : KeyAction
 				analyzeCallEffect(call.funcDefine, invalidated, call);
 				recordFaultExit(call, invalidated);
 				if (call.baseInitOwner != null && fallibleInitMe != null) invalidated.assignField(fallibleInitMe);
+				// The `init` a delegating call runs has set up every field.
+				if (call.isDelegatingInit && call.baseInitOwner!.definition is CodeScope { varDefines: not null } delegatedScope)
+				{
+					foreach (var delegatedField in delegatedScope.varDefines)
+						if (isOwningField(delegatedField) || isAspectField(delegatedField)) invalidated.assignField(delegatedField);
+				}
 				break;
 
 			case Bracket { indexCall: not null } indexed:

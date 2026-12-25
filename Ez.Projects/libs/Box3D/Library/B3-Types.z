@@ -265,7 +265,7 @@ struct JointDef @extern("b3JointDef")
 
 struct DistanceJointDef @extern("b3DistanceJointDef")
 {
-	var me.base JointDef @extern("base")
+	var me.jointDef JointDef @extern("base")
 	var me.length Float @extern("length")
 	var me.enableSpring Bool @extern("enableSpring")
 	var me.lowerSpringForce Float @extern("lowerSpringForce")
@@ -284,7 +284,7 @@ func defaultDistanceJointDef() DistanceJointDef @extern("b3DefaultDistanceJointD
 
 struct MotorJointDef @extern("b3MotorJointDef")
 {
-	var me.base JointDef @extern("base")
+	var me.jointDef JointDef @extern("base")
 	var me.linearVelocity Vec3 @extern("linearVelocity")
 	var me.maxVelocityForce Float @extern("maxVelocityForce")
 	var me.angularVelocity Vec3 @extern("angularVelocity")
@@ -301,7 +301,7 @@ func defaultMotorJointDef() MotorJointDef @extern("b3DefaultMotorJointDef")
 
 struct MoverJointDef @extern("b3MoverJointDef")
 {
-	var me.base JointDef @extern("base")
+	var me.jointDef JointDef @extern("base")
 	var me.linearVelocity Vec3 @extern("linearVelocity")
 	var me.maxForce Float @extern("maxForce")
 }
@@ -310,7 +310,7 @@ func defaultMoverJointDef() MoverJointDef @extern("b3DefaultMoverJointDef")
 
 struct PogoJointDef @extern("b3PogoJointDef")
 {
-	var me.base JointDef @extern("base")
+	var me.jointDef JointDef @extern("base")
 	var me.normal Vec3 @extern("normal")
 	var me.hertz Float @extern("hertz")
 	var me.dampingRatio Float @extern("dampingRatio")
@@ -325,14 +325,14 @@ func defaultPogoJointDef() PogoJointDef @extern("b3DefaultPogoJointDef")
 
 struct FilterJointDef @extern("b3FilterJointDef")
 {
-	var me.base JointDef @extern("base")
+	var me.jointDef JointDef @extern("base")
 }
 
 func defaultFilterJointDef() FilterJointDef @extern("b3DefaultFilterJointDef")
 
 struct ParallelJointDef @extern("b3ParallelJointDef")
 {
-	var me.base JointDef @extern("base")
+	var me.jointDef JointDef @extern("base")
 	var me.hertz Float @extern("hertz")
 	var me.dampingRatio Float @extern("dampingRatio")
 	var me.maxTorque Float @extern("maxTorque")
@@ -342,7 +342,7 @@ func defaultParallelJointDef() ParallelJointDef @extern("b3DefaultParallelJointD
 
 struct MotionLockJointDef @extern("b3MotionLockJointDef")
 {
-	var me.base JointDef @extern("base")
+	var me.jointDef JointDef @extern("base")
 	var me.lockLinearX Bool @extern("lockLinearX")
 	var me.lockLinearY Bool @extern("lockLinearY")
 	var me.lockLinearZ Bool @extern("lockLinearZ")
@@ -353,7 +353,7 @@ func defaultMotionLockJointDef() MotionLockJointDef @extern("b3DefaultMotionLock
 
 struct PrismaticJointDef @extern("b3PrismaticJointDef")
 {
-	var me.base JointDef @extern("base")
+	var me.jointDef JointDef @extern("base")
 	var me.enableSpring Bool @extern("enableSpring")
 	var me.hertz Float @extern("hertz")
 	var me.dampingRatio Float @extern("dampingRatio")
@@ -370,7 +370,7 @@ func defaultPrismaticJointDef() PrismaticJointDef @extern("b3DefaultPrismaticJoi
 
 struct RevoluteJointDef @extern("b3RevoluteJointDef")
 {
-	var me.base JointDef @extern("base")
+	var me.jointDef JointDef @extern("base")
 	var me.targetAngle Float @extern("targetAngle")
 	var me.enableSpring Bool @extern("enableSpring")
 	var me.hertz Float @extern("hertz")
@@ -388,7 +388,7 @@ func defaultRevoluteJointDef() RevoluteJointDef @extern("b3DefaultRevoluteJointD
 
 struct SphericalJointDef @extern("b3SphericalJointDef")
 {
-	var me.base JointDef @extern("base")
+	var me.jointDef JointDef @extern("base")
 	var me.enableSpring Bool @extern("enableSpring")
 	var me.hertz Float @extern("hertz")
 	var me.dampingRatio Float @extern("dampingRatio")
@@ -407,7 +407,7 @@ func defaultSphericalJointDef() SphericalJointDef @extern("b3DefaultSphericalJoi
 
 struct TireJointDef @extern("b3TireJointDef")
 {
-	var me.base JointDef @extern("base")
+	var me.jointDef JointDef @extern("base")
 	var me.normal Vec3 @extern("normal")
 	var me.radius Float @extern("radius")
 	var me.halfWidth Float @extern("halfWidth")
@@ -434,7 +434,7 @@ func defaultTireJointDef() TireJointDef @extern("b3DefaultTireJointDef")
 
 struct WeldJointDef @extern("b3WeldJointDef")
 {
-	var me.base JointDef @extern("base")
+	var me.jointDef JointDef @extern("base")
 	var me.linearHertz Float @extern("linearHertz")
 	var me.angularHertz Float @extern("angularHertz")
 	var me.linearDampingRatio Float @extern("linearDampingRatio")
@@ -445,7 +445,7 @@ func defaultWeldJointDef() WeldJointDef @extern("b3DefaultWeldJointDef")
 
 struct WheelJointDef @extern("b3WheelJointDef")
 {
-	var me.base JointDef @extern("base")
+	var me.jointDef JointDef @extern("base")
 	var me.enableSuspensionSpring Bool @extern("enableSuspensionSpring")
 	var me.suspensionHertz Float @extern("suspensionHertz")
 	var me.suspensionDampingRatio Float @extern("suspensionDampingRatio")
@@ -906,7 +906,7 @@ struct HullData @extern("b3HullData")
 
 struct BoxHull @extern("b3BoxHull")
 {
-	var me.base HullData @extern("base")
+	var me.hull HullData @extern("base")
 	# The remaining fixed arrays are part of the C struct but are not
 	# representable as Ez fields yet. Use b3MakeBoxHull and pass &h.base.
 }

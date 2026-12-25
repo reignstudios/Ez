@@ -12,7 +12,7 @@ entity OrbitCamera Camera3D
 
 	init(context Context, fov Num)
 	{
-		me(context, fov)
+		me.base(context, fov)
 		
 		me.height = 0.5
 		me.rotation = 1

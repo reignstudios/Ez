@@ -62,6 +62,7 @@ public static class Lexer
 
 	public const string breakKeyword = "break";
 	public const string continueKeyword = "continue";
+	public const string baseName = "base"; // `me.base(args)`; not a keyword, but no member may take the name.
 	public const string returnKeyword = "return";
 	public const string yieldKeyword = "yield";
 	public const string fatalKeyword = "fatal";

@@ -32,7 +32,7 @@ object Derived Base
 	{
 		if stage == 0 { fail }
 		me.own = Tracked(2)
-		me(stage) !? fail
+		me.base(stage) !? fail
 		if stage == 2 { fail }
 	}
 

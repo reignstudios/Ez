@@ -1,0 +1,8 @@
+# `base` cannot be the name of a member: `me.base` is the base part of a type.
+object Thing
+{
+	var me.base Int
+	init() { me.base = 1 }
+}
+
+init() {}

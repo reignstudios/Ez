@@ -1,0 +1,9 @@
+# `me.base` is not a value: it cannot be read, assigned, taken or freed.
+object Base { var me.a Int  init(a Int) { me.a = a } }
+object Derived Base
+{
+	init() { me.base(1) }
+	func me.peek() Int { ref part = me.base  return part.a }
+}
+
+init() {}

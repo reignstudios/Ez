@@ -24,7 +24,7 @@ object Resource
 
 object Connection Resource
 {
-	init() { me(1) }
+	init() { me.base(1) }
 	fini() { IO.print("connection closed") }
 }
 
