@@ -1,14 +1,15 @@
 using Rain
 using Ez.Math
 
-# Two fleets, as a second look at the transform hierarchy of the Planets example.
+# Four motherships that shoot at each other, as a second look at the transform hierarchy of the Planets example.
 #
 # A `MotherShip` is one entity: a hull, two wings, and three fighters in each wing, as nodes.
 # - Places: every node is placed in the frame of the node above it, with `up parent Place3D?`, as in Planets.
+# - Reading upward: a fighter reads the `Hull` of its ship with `up hull Hull`, two nodes above it.
 # - Talking upward: a fighter that is hit tells the node above that can carry it, with `up wing Carrier`.
 #   The wing is a node that implements the trait. It counts its fighters, and tells the hull through `me`.
 # - Freeing in a loop: a ship with no fighters left shrinks and is freed by the loop that visits it.
-#   All its nodes go with it, and a new ship of that side arrives.
+#   All its nodes go with it. A new ship then grows in its ring, and picks a ship to shoot at.
 
 # --- Rendering --- #
 
@@ -22,17 +23,16 @@ var triPreset MeshPreset3D
 var triMesh MeshResource3D
 
 var prevTime Num = 0
-var fleetTime Num = 0
 
 def basePath = "bin/Shaders"
 def vertPath = "Unlit_VertColor.vert"
 def fragPath = "Unlit_VertColor.frag"
 
-def halfTurn Num = 3.14159265
-def fleetRadius Num = 7.0
-def fleetSpeed Num = 0.25
-def fighterSize Num = 0.35
-def hitChance Int = 12              # In a hundred, each time a fighter is shot at.
+def shipCount Int = 4
+def hullSize Num = 1.0
+def fighterSize Num = 0.4
+def reloadTime Num = 0.4
+def hitChance Int = 12              # In a hundred, for each ship that shoots at this one.
 
 # --- The prefab --- #
 
@@ -54,10 +54,20 @@ aspect Orbit
 
 aspect Hull
 {
-	var me.side Int
+	var me.ring Int                 # Which ring around the middle it flies in. Also what the others aim at.
+	var me.target Int               # The ring of the ship it shoots at.
 	var me.fighters Int
+	var me.underFire Int            # How many ships shoot at it.
+	var me.age Num                  # Grows from 0 to 1 as the ship arrives.
 	
-	init(side Int, fighters Int) { me.side = side  me.fighters = fighters }
+	init(ring Int, target Int)
+	{
+		me.ring = ring
+		me.target = target
+		me.fighters = 6
+		me.underFire = 0
+		me.age = 0.0
+	}
 }
 
 aspect Fighter
@@ -77,7 +87,7 @@ trait Carrier
 
 entity MotherShip Node3D
 {
-	var me.orbit Orbit                  # Around the middle of the battle.
+	var me.orbit Orbit                  # Its ring around the middle of the battle.
 	var me.scale Scale1D
 	var me.mesh MeshInstance3D
 	var me.hull Hull
@@ -122,43 +132,43 @@ entity MotherShip Node3D
 		var it.c { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
 	}
 	
-	init(side Int, hullMesh MeshResource3D, fighterMesh MeshResource3D)
+	init(ring Int, target Int, hullMesh MeshResource3D, fighterMesh MeshResource3D)
 	{
 		me.base()
-		me.orbit = Orbit(fleetRadius, fleetSpeed, side * halfTurn + fleetTime * fleetSpeed)
-		me.scale = Scale1D(0.9)
+		me.orbit = Orbit(3.5 + ring * 3.6, 0.4 - ring * 0.07, (C.Lib.rand() % 628) / 100.0)
+		me.scale = Scale1D(0.0)
 		me.mesh = MeshInstance3D(hullMesh)
-		me.hull = Hull(side, 6)
+		me.hull = Hull(ring, target)
 		
-		me.left.orbit = Orbit(2.4, 0.9, 0.0)
+		me.left.orbit = Orbit(1.7, 0.9, 0.0)
 		me.left.fighters = 3
-		me.left.a.orbit = Orbit(1.1, 2.5, 0.0)
-		me.left.b.orbit = Orbit(1.1, 2.5, 2.1)
-		me.left.c.orbit = Orbit(1.1, 2.5, 4.2)
-		me.left.a.scale = Scale1D(fighterSize)
-		me.left.b.scale = Scale1D(fighterSize)
-		me.left.c.scale = Scale1D(fighterSize)
+		me.left.a.orbit = Orbit(0.8, 2.5, 0.0)
+		me.left.b.orbit = Orbit(0.8, 2.5, 2.1)
+		me.left.c.orbit = Orbit(0.8, 2.5, 4.2)
+		me.left.a.scale = Scale1D(0.0)
+		me.left.b.scale = Scale1D(0.0)
+		me.left.c.scale = Scale1D(0.0)
 		me.left.a.mesh = MeshInstance3D(fighterMesh)
 		me.left.b.mesh = MeshInstance3D(fighterMesh)
 		me.left.c.mesh = MeshInstance3D(fighterMesh)
-		me.left.a.fighter = Fighter(0.6)
-		me.left.b.fighter = Fighter(1.3)
-		me.left.c.fighter = Fighter(2.0)
+		me.left.a.fighter = Fighter(0.1)
+		me.left.b.fighter = Fighter(0.3)
+		me.left.c.fighter = Fighter(0.5)
 		
-		me.right.orbit = Orbit(2.4, 0.9, halfTurn)
+		me.right.orbit = Orbit(1.7, 0.9, 3.14159265)
 		me.right.fighters = 3
-		me.right.a.orbit = Orbit(1.1, -2.5, 0.0)
-		me.right.b.orbit = Orbit(1.1, -2.5, 2.1)
-		me.right.c.orbit = Orbit(1.1, -2.5, 4.2)
-		me.right.a.scale = Scale1D(fighterSize)
-		me.right.b.scale = Scale1D(fighterSize)
-		me.right.c.scale = Scale1D(fighterSize)
+		me.right.a.orbit = Orbit(0.8, -2.5, 0.0)
+		me.right.b.orbit = Orbit(0.8, -2.5, 2.1)
+		me.right.c.orbit = Orbit(0.8, -2.5, 4.2)
+		me.right.a.scale = Scale1D(0.0)
+		me.right.b.scale = Scale1D(0.0)
+		me.right.c.scale = Scale1D(0.0)
 		me.right.a.mesh = MeshInstance3D(fighterMesh)
 		me.right.b.mesh = MeshInstance3D(fighterMesh)
 		me.right.c.mesh = MeshInstance3D(fighterMesh)
-		me.right.a.fighter = Fighter(0.9)
-		me.right.b.fighter = Fighter(1.6)
-		me.right.c.fighter = Fighter(2.3)
+		me.right.a.fighter = Fighter(0.2)
+		me.right.b.fighter = Fighter(0.4)
+		me.right.c.fighter = Fighter(0.6)
 	}
 }
 
@@ -178,9 +188,6 @@ init()
 	
 	camera = Camera3D(context, 0.35)
 	camera.lookFrom(Vec3D(0.0, 12.0, 20.0), Vec3D.zero)
-	
-	MotherShip(0, cubeMesh, triMesh)
-	MotherShip(1, cubeMesh, triMesh)
 	
 	prevTime = getTime()
 	runLoop()
@@ -229,12 +236,27 @@ func turnY(angle Num) Basis3D
 
 func update(delta Time)
 {
-	fleetTime += delta
-	
+	# New ships come first, so that `move` has placed them before they are drawn.
+	reinforce()
 	move(delta)
+	aim()
 	fight(delta)
 	sink(delta)
-	reinforce()
+}
+
+# A ship for every ring that has none. It shoots at one of the other rings.
+func reinforce()
+{
+	var ring = 0
+	for ring < shipCount {
+		var found = false
+		all hull Hull { if hull.ring == ring { found = true } }
+		if !found {
+			var target = (ring + 1 + C.Lib.rand() % (shipCount - 1)) % shipCount
+			MotherShip(ring, target, cubeMesh, triMesh)
+		}
+		ring += 1
+	}
 }
 
 func move(delta Time)
@@ -255,18 +277,40 @@ func move(delta Time)
 			place.position = offset
 		}
 	}
+	
+	# A new ship grows in.
+	all hull Hull, scale Scale1D
+	{
+		if hull.age < 1.0 {
+			hull.age += delta * 1.5
+			if hull.age > 1.0 { hull.age = 1.0 }
+			scale.value = hullSize * hull.age
+		}
+	}
+}
+
+# Each ship counts the ships that shoot at it. A ship that is still arriving does not shoot.
+func aim()
+{
+	all hull Hull
+	{
+		var count = 0
+		all other Hull { if other.target == hull.ring and other.age >= 1.0 { count += 1 } }
+		hull.underFire = count
+	}
 }
 
 func fight(delta Time)
 {
-	# Each fighter is shot at now and then. One that is hit tells its wing, the node above that is a `Carrier`.
-	all fighter Fighter, up wing Carrier
+	# Each fighter is shot at by the ships that aim at its ship, which it reads from the hull above.
+	# One that is hit tells its wing: the node above that is a `Carrier`.
+	all fighter Fighter, up wing Carrier, up hull Hull
 	{
-		if fighter.alive {
+		if fighter.alive and hull.age >= 1.0 {
 			fighter.reload -= delta
 			if fighter.reload <= 0.0 {
-				fighter.reload = 1.5
-				if C.Lib.rand() % 100 < hitChance {
+				fighter.reload = reloadTime
+				if C.Lib.rand() % 100 < hitChance * hull.underFire {
 					fighter.alive = false
 					wing.lost()
 				}
@@ -274,11 +318,12 @@ func fight(delta Time)
 		}
 	}
 	
-	# A fighter that was hit shrinks away.
-	all fighter Fighter, scale Scale1D
+	# A fighter grows in with its ship, and shrinks away when it was hit.
+	all fighter Fighter, scale Scale1D, up hull Hull
 	{
-		if !fighter.alive and scale.value > 0.0 {
-			scale.value -= delta * 0.5
+		if fighter.alive { scale.value = fighterSize * hull.age }
+		else {
+			scale.value -= delta * 1.5
 			if scale.value < 0.0 { scale.value = 0.0 }
 		}
 	}
@@ -290,22 +335,10 @@ func sink(delta Time)
 	all owner Entity, hull Hull, scale Scale1D
 	{
 		if hull.fighters <= 0 {
-			scale.value -= delta * 0.6
+			scale.value -= delta * 1.2
 			if scale.value <= 0.0 { free owner }
 		}
 	}
-}
-
-func reinforce()
-{
-	var ships0 = 0
-	var ships1 = 0
-	all hull Hull {
-		if hull.side == 0 { ships0 += 1 }
-		else { ships1 += 1 }
-	}
-	if ships0 == 0 { MotherShip(0, cubeMesh, triMesh) }
-	if ships1 == 0 { MotherShip(1, cubeMesh, triMesh) }
 }
 
 func render()
