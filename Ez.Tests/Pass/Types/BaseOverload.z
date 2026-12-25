@@ -1,0 +1,17 @@
+# A derived type may add an overload of a base function: other parameters make it another function.
+object Base
+{
+	func me.scale(n Int) Int { return n * 2 }
+}
+
+object Derived Base
+{
+	func me.scale(n Int, by Int) Int { return n * by }
+}
+
+init()
+{
+	var derived = Derived()
+	if derived.scale(3) != 6 { C.Lib.exit(1) }
+	if derived.scale(3, 5) != 15 { C.Lib.exit(2) }
+}

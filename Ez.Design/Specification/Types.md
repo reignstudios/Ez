@@ -222,12 +222,10 @@ The sections below are normative; the table is a summary.
 - Derived instances inherit base fields, methods, and operators, and implicitly upcast where a base type is expected.
 - Downcast is **not** supported by design. Use `trait` for polymorphism.
 
-- A `memory` type cannot declare a base or be used as a base. Its implicit `Memory` header is the sole exception.
-- A `piece` can only inherit from another `piece`. Any other base is an error.
-- Only a `tuple` can inherit from a `tuple`, and a `tuple` may inherit from a `piece` (see "`tuple`").
-- An `aspect` can only inherit from an `aspect`, and only an `aspect` can inherit from one.
-
-> **Review:** two points are still open. (1) For the other categories, whether a base must have the category of the derived type is not stated, and the compiler does not check it: `ez check` accepts a `struct` or `union` with an `object`, `entity`, `error` or `piece` base (or with one another as base), an `object` or `error` with an `entity` base, an `error` with an `object` base, and a `tuple` with any base but an `aspect`. Several other mixes fail, but only by accident (an internal "Can't find name token" error). (2) The compiler accepts a derived type that declares a function with the name and parameters of a base function, without a rule for which one a call selects.
+- **One category per chain**: a base has the category of the derived type. Inheritance embeds the base, shares its functions and lets a derived instance stand in for it, and all three need both types to be stored, passed and destroyed the same way. A `struct` with an `object` base, an `object` with an `entity` base, and every other mix is an error at the derived type.
+	- The one exception is a `tuple`, which may inherit from a `piece` (see "`tuple`"). Only a `tuple` can inherit from a `tuple`.
+	- A `memory` type cannot declare a base or be used as a base. Its implicit `Memory` header is the sole exception.
+- **A base function is not redeclared**: a derived type cannot declare a function (or iterator or operator) that a base type has with the same name and the same parameters. A function of the same name with other parameters is a further overload and is allowed. What redeclaring means is to be decided with `trait`.
 
 ## Type recursion
 

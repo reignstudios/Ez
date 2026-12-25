@@ -27,11 +27,11 @@ object Person Animal
 		me.salary = salary
 	}
 	
-	func me.greet()
+	# A derived type cannot declare a function its base has, so this one has its own name
+	# and builds on the inherited `greet`.
+	func me.introduce()
 	{
-		IO.print("---")
-		IO.printf("Hello, I am %s.\n", me.name)
-		IO.printf("I am %.0f years old.\n", me.age)
+		me.greet()
 		IO.printf("I make $%.0fk a year.\n", me.salary)
 	}
 }
@@ -84,16 +84,16 @@ init()
 	
 	var bob = Person("Bob", 39, 150.0)
 	var sue = Person("Sue", 27, 60.0)
-	bob.greet()
-	sue.greet()
+	bob.introduce()
+	sue.introduce()
 	
 	out jet = Airplane("747", 100, 5000)
 	var jim = President("Jim", 78, 99, sue, take jet)
-	jim.greet()
+	jim.introduce()
 	jim.meeting()
 	
 	ref guy Person! = bob
 	ref man President! = jim
-	if guy != nil { guy.greet() }
-	if man != nil { man.greet() }
+	if guy != nil { guy.introduce() }
+	if man != nil { man.introduce() }
 }

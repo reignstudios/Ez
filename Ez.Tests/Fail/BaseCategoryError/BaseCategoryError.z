@@ -1,0 +1,14 @@
+# A base has the category of the derived type: an `error` cannot extend an `object`.
+object Node
+{
+	var me.n Int
+}
+
+error Oops Node
+{
+}
+
+init()
+{
+	IO.print("never")
+}

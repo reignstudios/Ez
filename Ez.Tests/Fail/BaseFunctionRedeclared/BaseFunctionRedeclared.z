@@ -1,0 +1,16 @@
+# A derived type cannot declare a function that its base has with the same parameters.
+object Base
+{
+	func me.name() Int { return 1 }
+}
+
+object Derived Base
+{
+	func me.name() Int { return 2 }
+}
+
+init()
+{
+	var derived = Derived()
+	IO.print("`derived.name()`")
+}

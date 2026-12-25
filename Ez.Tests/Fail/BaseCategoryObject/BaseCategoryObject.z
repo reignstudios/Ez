@@ -1,0 +1,20 @@
+# A base has the category of the derived type: an `object` cannot extend an `entity`.
+aspect Life
+{
+	var me.n Int
+}
+
+entity Actor
+{
+	var me.life Life
+}
+
+object Thing Actor
+{
+}
+
+init()
+{
+	var thing = Thing()
+	IO.print("built")
+}

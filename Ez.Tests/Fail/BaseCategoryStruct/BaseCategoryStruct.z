@@ -1,0 +1,15 @@
+# A base has the category of the derived type: a `struct` cannot extend an `object`.
+object Node
+{
+	var me.n Int
+}
+
+struct Tag Node
+{
+}
+
+init()
+{
+	var tag = Tag()
+	IO.print("`tag.n`")
+}

@@ -502,6 +502,16 @@ public class TypeDefine : KeyDefine
 				throw new Compiler.Error($"A `piece` can only inherit from another `piece`, and `{baseActualType.nameToken.toText()}` is declared as `{baseActualType.keyToken.toText()}`: {this.nameToken.toError()}");
 			}
 
+			// A base is embedded, shares its functions and stands in for the derived type, so both are stored,
+			// passed and destroyed the same way: they have one category. A `tuple` may extend a `piece`.
+			if (baseActualType != null && baseActualType is not GenericDefine && baseActualType.keyToken.kind != this.keyToken.kind &&
+				!(this.isTuple() && baseActualType.keyToken.kind == Token.Kind.PieceKeyword))
+			{
+				var own = this.keyToken.toText();
+				var other = baseActualType.keyToken.toText();
+				throw new Compiler.Error($"`{this.nameToken.toText()}` is declared as `{own}`, so its base must be declared as `{own}` too, and `{baseActualType.nameToken.toText()}` is declared as `{other}`: {this.nameToken.toError()}");
+			}
+
 			this.validateBaseHierarchy();
 		}
 		else if (this.definition is CodeScope && !this.hasAttribute<ExternAttribute>())
@@ -603,8 +613,52 @@ public class TypeDefine : KeyDefine
 	// ---
 
 
+	// A derived type cannot declare a function a base type has: a call would pick one by the static type of the
+	// instance, without a rule that says so. What redeclaring means is decided with `trait`.
+	private void validateBaseFunctions()
+	{
+		if (this.definition is not CodeScope { funcDefines: not null } scope) return;
+		var baseType = this.getBaseDefine();
+		while (baseType != null && !InitDefault.isHeaderType(baseType))
+		{
+			if (baseType.definition is CodeScope { funcDefines: not null } baseScope)
+			{
+				foreach (var own in scope.funcDefines)
+				{
+					if (own.nameToken.isGenerated() || own.keyToken.isGenerated()) continue;
+					if (own.keyToken.kind == Token.Kind.InitKeyword || own.keyToken.kind == Token.Kind.FiniKeyword) continue;
+					foreach (var inherited in baseScope.funcDefines)
+					{
+						if (inherited.keyToken.kind != own.keyToken.kind || (inherited.meToken == null) != (own.meToken == null)) continue;
+						if (!inherited.nameToken.isText(own.nameToken) || !hasSameParameters(own, inherited)) continue;
+						throw new Compiler.Error($"`{this.nameToken.toText()}` cannot declare `{own.nameToken.toText()}`: its base `{baseType.nameToken.toText()}` has a function with this name and these parameters ({inherited.nameToken.toError()}). Give it another name: {own.nameToken.toError()}");
+					}
+				}
+			}
+			baseType = baseType.getBaseDefine();
+		}
+	}
+
+	private static bool hasSameParameters(FuncDefine first, FuncDefine second)
+	{
+		var firstCount = first.parameters == null ? 0 : first.parameters.Length;
+		var secondCount = second.parameters == null ? 0 : second.parameters.Length;
+		if (firstCount != secondCount) return false;
+		for (var i = 0; i < firstCount; ++i)
+		{
+			var a = first.parameters![i];
+			var b = second.parameters![i];
+			if (a.keyToken.kind != b.keyToken.kind) return false;
+			var aType = a.getTypeName();
+			var bType = b.getTypeName();
+			if (aType == null || bType == null || !UsedGenerics.typeNamesMatch(aType, bType)) return false;
+		}
+		return true;
+	}
+
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
+		this.validateBaseFunctions();
 		AutoCopy.validate(this);
 		if (this.hasAttribute<IntegerAttribute>() || this.hasAttribute<DecimalAttribute>())
 		{

@@ -41,11 +41,11 @@ Also found:
 
 Each stage ends with the suite green and a local commit, and Rain is rebuilt after any stage that changes what compiles.
 
-### Stage 0: one category per chain, and no redeclared base function
+### Stage 0: one category per chain, and no redeclared base function (done)
 
-- The check in `TypeDefine` that exists for `piece` becomes the general rule 1.
-- Rule 2, at the derived function.
-- Tests: one fail test per mix in the table of `PLAN_ALL.md`, one for a redeclared function. Spec: `Types.md`, "Inheritance"; the Review note there goes away.
+- Rule 1 in `TypeDefine.resolveStructure`, rule 2 in `TypeDefine.validateBaseFunctions`. A function of the same name with other parameters is an overload and stays legal.
+- Nothing in the tests, Rain or the documentation broke. `Ez.Examples/OOP/Animals.z` did (question 1, decided: an error): `Person.greet` is now `Person.introduce`, which calls the inherited `greet`.
+- Tests: `Fail/BaseCategoryStruct`, `Fail/BaseCategoryObject`, `Fail/BaseCategoryError`, `Fail/BaseFunctionRedeclared`, `Pass/Types/BaseOverload.z`. Spec: `Types.md`, "Inheritance"; the Review note is gone.
 
 ### Stage 1: `object` and `error` owning upcasts
 
@@ -85,6 +85,6 @@ Built on the mechanism of Stage 2, one at a time, each with its own tests:
 
 ## Questions
 
-1. **Redeclared functions and the OOP example.** `Ez.Examples/OOP/Animals.z` has `greet` in `Animal`, `Person` and `President`: each derived type redeclares it, and the call picks by the static type. Rule 2 makes that an error "for now". The example then has to rename them (`greetPerson`) or lose the base one, which reads worse than today. The alternative is to keep redeclaring legal with the rule the compiler already follows (the static type decides, no dispatch) and write that rule down. **Recommended:** keep the decision (an error for now) and change the example to call `me.base.greet()`-style helpers only once step 2 defines it; until then the derived types use distinct names. This is the less pleasant example, but it keeps step 2 free to decide.
+1. **Redeclared functions and the OOP example.** **Decided (2026-12-25): an error**, and the example uses another name.
 2. **Where rule 6 is reported.** The `free` is in the base type's module and the derived type may be in another. **Recommended:** report at the `free`, and name a derived type: "`found` may be a `Leaf` (line 2 in 'Game.z'), which would be destroyed as a `Node`".
 3. **Stage 4 in this step, or its own step?** The three other facts close real holes but are not about base types. **Recommended:** keep them here as Stage 4, since the mechanism is fresh, and review after Stage 3 whether to continue or go on to step 2.
