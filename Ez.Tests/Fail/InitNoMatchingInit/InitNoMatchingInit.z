@@ -1,0 +1,15 @@
+# `T()` on a type whose every `init` takes arguments names the constructors it has.
+struct Spot
+{
+	var me.x Int
+	var me.y Int
+
+	init(x Int, y Int) { me.x = x  me.y = y }
+	init(both Int) { me.x = both  me.y = both }
+}
+
+init()
+{
+	var spot = Spot()
+	IO.print("`spot.x`")
+}

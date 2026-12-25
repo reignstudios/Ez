@@ -954,8 +954,16 @@ public class TakeAction : KeyAction
 		if (usesInheritedField(dot, owner, state)) return;
 		if (dot.nodeB is not Name { define: VarDefine field } || !isSetupField(field, owner)) return;
 		requireMemoryBase(owner, state, dot.token);
-		// TODO: An error once the sources assign every field as a whole (PLAN_1A, stage 4). Until then the field counts as set up by hand.
-		if (!state.isSetUp(field)) state.setUp(field);
+		if (state.isSetUp(field)) return;
+		if (setupDiscovery == null)
+		{
+			var name = field.nameToken.toText();
+			if (state.mayBeSetUp(field))
+				throw new Compiler.Error($"`{name}` is assigned on some paths before it is used here but not on others: {dot.token.toError()}");
+
+			throw new Compiler.Error($"`{name}` is used before it is assigned. Assign it as a whole first (`me.{name} = ...`); its parts can be changed after that: {dot.token.toError()}");
+		}
+		state.setUp(field);
 	}
 
 	// The fields and the base part that still need their default where `state` stands, in declaration order.

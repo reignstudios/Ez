@@ -1,0 +1,18 @@
+# A field is read only after it is assigned, even when it has a default.
+object Counter
+{
+	var me.count Int
+	var me.next Int
+
+	init()
+	{
+		me.next = me.count + 1
+		me.count = 0
+	}
+}
+
+init()
+{
+	var counter = Counter()
+	IO.print("`counter.next`")
+}

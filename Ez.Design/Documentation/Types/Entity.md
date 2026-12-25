@@ -13,7 +13,11 @@ An entity is the one category that can have [aspect](Aspect.md) fields. The guid
 ## Example
 
 ```ez
-aspect Life { var me.health Num }
+aspect Life
+{
+	var me.health Num
+	init(health Num) { me.health = health }
+}
 
 entity Ship
 {
@@ -24,7 +28,7 @@ entity Ship
 	init(name Text)
 	{
 		me.name = name
-		me.life.health = 100
+		me.life = Life(100)
 		me.target = nil
 	}
 

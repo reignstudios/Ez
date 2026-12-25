@@ -15,12 +15,16 @@ A loop over one aspect touches one array from start to end, which is the access 
 ## Example
 
 ```ez
-aspect Tag { var me.id Int }
+aspect Tag
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
 
 entity Marker
 {
 	var me.tag Tag
-	init(id Int) { me.tag.id = id }
+	init(id Int) { me.tag = Tag(id) }
 }
 
 init()

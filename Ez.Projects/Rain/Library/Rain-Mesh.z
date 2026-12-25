@@ -119,6 +119,8 @@ aspect MeshInstance3D
 	ref me.resource MeshResource3D!
 	#var me.material MeshMaterial!
 	
+	init(resource MeshResource3D) { me.resource = resource }
+	
 	func pushTo(step RenderStep, port ViewPort, pos Vec3D) { pushTo(step, port, pos, Basis3D(), 1.0) }
 	func pushTo(step RenderStep, port ViewPort, pos Vec3D, basis Basis3D) { pushTo(step, port, pos, basis, 1.0) }
 	func pushTo(step RenderStep, port ViewPort, pos Vec3D, basis Basis3D, scale Num)
@@ -185,6 +187,9 @@ struct MeshPreset3D
 	init(kind Kind)
 	{
 		me.kind = kind
+		# A `match` has no default case yet, so the counts are assigned before it.
+		me.vertexCount = 0
+		me.indexCount = 0
 		match kind {
 			Kind.tri {
 				me.vertexCount = 3

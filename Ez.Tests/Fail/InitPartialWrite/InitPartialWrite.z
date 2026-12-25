@@ -1,0 +1,22 @@
+# A field is assigned as a whole before one of its parts is written.
+struct Spot
+{
+	var me.x Int
+	var me.y Int
+}
+
+object Marker
+{
+	var me.spot Spot
+
+	init(x Int)
+	{
+		me.spot.x = x
+	}
+}
+
+init()
+{
+	var marker = Marker(3)
+	IO.print("`marker.spot.x`")
+}

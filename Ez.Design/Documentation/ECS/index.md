@@ -21,9 +21,23 @@ In data-oriented code the same kind of data is stored together and processed in 
 ```ez
 using Ez.Math
 
-aspect Life { var me.health Num }
-aspect Place2D { var me.position Vec2D }
-aspect Motion2D { var me.velocity Vec2D }
+aspect Life
+{
+	var me.health Num
+	init(health Num) { me.health = health }
+}
+
+aspect Place2D
+{
+	var me.position Vec2D
+	init(position Vec2D) { me.position = position }
+}
+
+aspect Motion2D
+{
+	var me.velocity Vec2D
+	init(velocity Vec2D) { me.velocity = velocity }
+}
 
 entity Spaceship
 {
@@ -36,9 +50,9 @@ entity Spaceship
 	init(name Text)
 	{
 		me.name = name
-		me.life.health = 100
-		me.place.position = Vec2D(1, 2)
-		me.motion.velocity = Vec2D(3, 3)
+		me.life = Life(100)
+		me.place = Place2D(Vec2D(1, 2))
+		me.motion = Motion2D(Vec2D(3, 3))
 	}
 }
 
@@ -49,8 +63,8 @@ entity Turret
 
 	init()
 	{
-		me.life.health = 1000
-		me.place.position = Vec2D(999, 666)
+		me.life = Life(1000)
+		me.place = Place2D(Vec2D(999, 666))
 	}
 }
 

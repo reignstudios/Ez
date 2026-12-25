@@ -410,6 +410,34 @@ public abstract class KeyDefine : NamedDefine
 		}
 
 		if (call.pointerKindError != null) throw new Compiler.Error($"{call.pointerKindError}: {call.openToken.toError()}");
+		if (isInit)
+		{
+			// Name the constructors the type does have, so the caller can pick one.
+			var listed = "";
+			var count = 0;
+			foreach (var funcDefine in defScope.funcDefines)
+			{
+				if (funcDefine.keyToken.kind != Token.Kind.InitKeyword || funcDefine.nameToken.kind == Token.Kind.LowerCaseWord) continue;
+				if (!ExtensionAccess.allows(funcDefine)) continue;
+				var text = "";
+				if (funcDefine.parameters != null)
+				{
+					foreach (var parameter in funcDefine.parameters)
+					{
+						if (text.Length > 0) text += ", ";
+						text += parameter.nameToken.toText();
+						var parameterType = parameter.getTypeName();
+						if (parameterType != null) text += " " + parameterType.token.toText();
+					}
+				}
+				if (count > 0) listed += ", ";
+				listed += $"`init({text})`";
+				count++;
+			}
+			var typeText = this.nameToken.toText();
+			if (count == 0) throw new Compiler.Error($"`{typeText}` has no `init` to construct it with: {call.openToken.toError()}");
+			throw new Compiler.Error($"`{typeText}` has no `init` that takes these arguments. It has {listed}: {call.openToken.toError()}");
+		}
 		throw new Compiler.Error($"Failed to find FuncDefine of Call {call.openToken.toError()}");
 	}
 }

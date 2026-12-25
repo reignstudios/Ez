@@ -50,6 +50,7 @@ entity UnitEntity
 	{
 		me.tag = tag
 		me.target = nil
+		me.health = Health()
 		me.health.hp = hp
 	}
 }

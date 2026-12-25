@@ -67,6 +67,7 @@ init()
 - A type whose every `init` takes arguments has no default. A field of such a type must be assigned.
 - An `init()` that can fail is not a default.
 - A type that declares any `init` gets none from the compiler.
+- A field is assigned as a whole before it is read or changed in part: `me.size = Size()` comes before `me.size.width = 3`.
 - A function called on `me` needs a complete instance, so the defaults are written before the call. A field without a default must be assigned before it.
 - An external (`@extern`) type has a default only when an `init()` is written for it.
 - A local variable never takes a default. It is assigned before it is used.

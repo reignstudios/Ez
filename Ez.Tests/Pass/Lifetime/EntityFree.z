@@ -1,10 +1,11 @@
 aspect Position {
 	var me.x Int
+	init(x Int) { me.x = x }
 }
 
 entity Unit {
 	var me.position Position
-	init(x Int) { me.position.x = x }
+	init(x Int) { me.position = Position(x) }
 	func me.readX() Int { return me.position.x }
 }
 

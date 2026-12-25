@@ -81,31 +81,32 @@
 
 # ---
 
-aspect Scale1D { var me.value Num }
-aspect Scale3D { var me.value Vec3D }
+aspect Scale1D
+{
+	var me.value Num
+	
+	init() { me.value = 1.0 }
+	init(value Num) { me.value = value }
+}
+
+aspect Scale3D
+{
+	var me.value Vec3D
+	
+	init() { me.value = Vec3D(1.0) }
+	init(value Vec3D) { me.value = value }
+}
 
 aspect Place3D
 {
-	var me.position Vec3D
-	var me.basis Basis3D
-	
-	init()
-	{
-		me.position.reset()
-		me.basis.identity()
-	}
+	var me.position Vec3D   # Starts at the origin.
+	var me.basis Basis3D    # Starts as the identity.
 }
 
 aspect Motion3D
 {
-	var me.linearVelocity Vec3D
+	var me.linearVelocity Vec3D    # Both start at rest.
 	var me.angularVelocity Vec3D
-	
-	init()
-	{
-		me.linearVelocity.reset()
-		me.angularVelocity.reset()
-	}
 }
 
 # ---

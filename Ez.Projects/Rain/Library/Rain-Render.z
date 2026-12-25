@@ -103,6 +103,10 @@ tuple RenderStep
 			fault Problem("Failed to acquire CommandBuffer.")
 		}
 		
+		# SDL fills these three in.
+		me.swapchainTexture = nil
+		me.width = 0
+		me.height = 0
 		if !SDL.waitAndAcquireGPUSwapchainTexture(me.commandBuffer, context.window, me.swapchainTexture, me.width, me.height) {
 			SDL.log("WaitAndAcquireGPUSwapchainTexture failed: %s", SDL.getError())
 			SDL.cancelGPUCommandBuffer(me.commandBuffer)

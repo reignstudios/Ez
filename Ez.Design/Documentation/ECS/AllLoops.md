@@ -15,20 +15,29 @@ An `all` loop is how a system is written: "for everything that has a place and a
 ## Example
 
 ```ez
-aspect Health { var me.points Int }
-aspect Armor { var me.rating Int }
+aspect Health
+{
+	var me.points Int
+	init(points Int) { me.points = points }
+}
+
+aspect Armor
+{
+	var me.rating Int
+	init(rating Int) { me.rating = rating }
+}
 
 entity Soldier
 {
 	var me.health Health
 	var me.armor Armor
-	init() { me.health.points = 100  me.armor.rating = 2 }
+	init() { me.health = Health(100)  me.armor = Armor(2) }
 }
 
 entity Crate
 {
 	var me.health Health
-	init() { me.health.points = 10 }
+	init() { me.health = Health(10) }
 }
 
 init()

@@ -15,13 +15,17 @@ Game objects refer to each other all the time: a missile to its ship, a unit to 
 ## Example
 
 ```ez
-aspect Place { var me.x Num }
+aspect Place
+{
+	var me.x Num
+	init(x Num) { me.x = x }
+}
 
 entity Ship
 {
 	var me.name Text
 	var me.place Place
-	init(name Text) { me.name = name  me.place.x = 0 }
+	init(name Text) { me.name = name  me.place = Place(0) }
 }
 
 entity Missile
@@ -32,7 +36,7 @@ entity Missile
 	init(ship Ship)
 	{
 		me.ship = ship
-		me.place.x = ship.place.x
+		me.place = Place(ship.place.x)
 	}
 
 	func me.report()

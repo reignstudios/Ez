@@ -192,11 +192,12 @@ The three were built together, because each needs the others: a field of a type 
 
 **Not done, by choice:** `tuple`, `memory`, `error` and `union` types get no injected `init()` (a `union` was to be zero-filled; nothing needs it yet).
 
-### Stage 4: assign a field as a whole
+### Stage 4: assign a field as a whole (done)
 
-- A field read, or assigned in part (`me.place.x = x`), before it is assigned as a whole becomes an error (**decided**, see Stage 2). Today it counts as "set up by hand" and gets no default (`TakeAction.recordFieldRead`).
-- Migrate the sources: the 22 lines Stage 2 found (`Rain-Space.z`, `Rain-Mesh.z`, `Rain-Render.z`, the ECS example, the Rain examples, a few tests), and the documentation examples that fill an aspect field by field.
-- `T()` on a type with only constructors that take arguments gets a real message in place of "Failed to find FuncDefine of Call": it lists the constructors.
+- A field read, assigned in part (`me.place.x = x`) or passed to a function before it is assigned as a whole is an error (`TakeAction.recordFieldRead`): "`spot` is used before it is assigned. Assign it as a whole first (`me.spot = ...`); its parts can be changed after that".
+- Migrated: the aspects in `Rain-Space.z` (`Place3D` and `Motion3D` lost their `init` and take their defaults; `Scale1D` and `Scale3D` got `init()` with a scale of 1 and `init(value)`), `MeshInstance3D` got `init(resource)`, `MeshPreset3D.init` assigns its counts before the `match`, `RenderStep.init` assigns the three fields SDL fills in, the Shapes and Physics examples, the ECS example, three tests, and six documentation examples.
+- `T()` with arguments no `init` takes lists the constructors: "`Spot` has no `init` that takes these arguments. It has `init(x Int, y Int)`, `init(both Int)`".
+- Tests: `Fail/InitPartialWrite`, `Fail/InitReadBeforeAssign`, `Fail/InitNoMatchingInit`. Every documentation example that is a whole program (86) passes `ez check`.
 
 ### Stage 5: what is left of whole uses
 

@@ -41,8 +41,7 @@ entity Ship
 	init(health Int)
 	{
 		me.life = Life(health)          # Built in place, inside the entity's `init`.
-		me.place.x = 0                  # Without an `init`, assign the fields.
-		me.place.y = 0
+		                                # `place` has no `init`, so `x` and `y` start at 0.
 	}
 }
 
@@ -63,7 +62,7 @@ init()
 
 - An aspect exists only as a field of an entity, or of a [piece](Piece.md) used inside one. It is never a local or a global.
 - It is passed and held by `ref` on the stack only. `in` and `out` do not apply.
-- Its `init` runs only as `me.field = Aspect(args)` directly inside the entity's `init`.
+- Its `init` runs only as `me.field = Aspect(args)` directly inside the entity's `init`. An aspect field the entity's `init` leaves out takes its default. See [Default construction](Defaults.md).
 - It is destroyed with its entity. Its `fini` runs after the entity's.
 - Fields are `@public` unless marked otherwise.
 

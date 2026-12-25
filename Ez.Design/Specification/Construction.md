@@ -48,6 +48,7 @@ Storage is not zeroed when an instance is constructed, and a reused slot still h
 	- A `ref` or `out` field has no default, unless its type is `T?` or `T!`.
 	- An external (`@extern`) type has a default only when an `init()` is written for it.
 	- A flexible array is storage, not a value, and a field marked `@unset` is left as it is on purpose (padding in an external layout); both are exempt from the rule.
+- **Assigned as a whole**: A field is assigned as a whole (`me.place = Place3D(x, y)`) before it is read, before one of its parts is assigned (`me.place.x = x`), and before it is passed to a function. Doing any of these first is a compile error, also when the field has a default: the default is written only where the `init` leaves the field alone. After the assignment the parts can be changed freely.
 - **Order**: Defaults written at one point are written in declaration order, after the base part.
 - **Compiler-written `init()`**: A `struct`, `piece`, `object`, `entity` or `aspect` that declares no `init` gets `init() { }`, so every field takes its default. A type that declares any `init`, named ones included, gets none. An `init` in an `impl` of the type's own module counts as declared; an `@autoInit` conversion another module adds does not. External types never get one. When a field has no default, the type has no `init()`: constructing it as `Type()`, or leaving a field of that type to its default, is a compile error that names the type and the field.
 - **Base part**: An `init` that calls `me.base(args)` on no path has the base type's `init()` run for it. When the base type has no `init()`, that is a compile error asking for the call. A call on some paths only, or twice on one path, is a compile error. A field the base type declares belongs to the base part: reading or assigning it builds the base part first, so `me.base(args)` comes before any use of an inherited field.
@@ -57,7 +58,8 @@ Storage is not zeroed when an instance is constructed, and a reused slot still h
 - **Failure**: A default written before a later `fail` counts as assigned, so the failure exit cleans it up ([Errors.md](Errors.md)).
 - **Generic fields**: A field whose type is a generic parameter takes the default of the type each specialization binds it to. A specialization that binds it to a type without a default, in a type whose `init` leaves the field to its default, is a compile error that names both.
 - **Exempt**: A `union` (its fields share storage), and a named initializer that forwards (`init unit = T(1, 0)`), which builds through another initializer.
-- **Implementation status**: A field that is read, or assigned in part (`me.place.x = x`), before it is assigned as a whole is not rejected yet; it counts as set up by hand and gets no default. An `all` loop inside an entity `init` is not treated as a use of `me`.
+- **No matching `init`**: `Type(args)` with arguments no `init` of the type takes is a compile error that lists the constructors the type has.
+- **Implementation status**: An `all` loop inside an entity `init` is not treated as a use of `me`.
 
 ## Named initializers
 

@@ -11,6 +11,7 @@ object Tracked
 aspect Position
 {
 	var me.x Int
+	init(x Int) { me.x = x }
 }
 
 entity Unit
@@ -20,7 +21,7 @@ entity Unit
 
 	init(x Int, stage Int)
 	{
-		me.position.x = x
+		me.position = Position(x)
 		if stage == 0 { fail }
 		me.held = Tracked(x)
 		if stage == 1 { fail }

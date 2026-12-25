@@ -46,9 +46,11 @@ def fragPath = "Unlit_VertColor.frag"
 
 aspect PhysicsBody
 {
-	var me.rot Quat
-	var me.pos Vec3D
+	var me.rot Quat     # Starts as the identity.
+	var me.pos Vec3D    # Starts at the origin.
 	var me.id B3.BodyId
+	
+	init(id B3.BodyId) { me.id = id }
 }
 
 entity PhysicsBox
@@ -61,9 +63,7 @@ entity PhysicsBox
 	{
 		me.rot = Quat.identity
 		me.pos = Vec3D.zero
-		me.body.rot = Quat.identity
-		me.body.pos = Vec3D.zero
-		me.body.id = bodyID
+		me.body = PhysicsBody(bodyID)
 	}
 	
 	func me.interpolateMatrix(scale Vec3D, frac Num) Mat4x4
