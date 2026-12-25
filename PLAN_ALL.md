@@ -320,9 +320,9 @@ Chosen: `me.base`. No special case in the cast rule, nothing repeated, and one r
 - **Receivers.** Trait functions on a `struct` (copied receiver) or with `in me` need rules; the vtable form can avoid them by limiting itself to borrowing receivers.
 - **Weak conversion.** `ref x Trait! = someWeak` copies the `genID` and picks the vtable from the static type, so the same exact-type rule applies to weak fields of a base type.
 
-## Step 3: free and call "any entity"
+## Step 3: free and call "any entity" (done)
 
-**Built on 2026-12-25, waiting for Philip's check.** The rules are in `Ez.Design/Specification/ECS.md`, "ECS iteration". There was no separate plan file: the decisions below were enough.
+**Done; Philip confirmed and pushed on 2026-12-25.** The rules are in `Ez.Design/Specification/ECS.md`, "ECS iteration". There was no separate plan file: the decisions below were enough.
 
 - `all owner Entity, life Life` binds the owner as a trait binding. The loop's table holds, per entity type, where the type keeps its instances and its table of the trait (`AllOwner`, `AllOwnerSetup`). A user trait of `Entity` filters the types. The owner may be the only parameter.
 - `!Life` leaves out entity types (question settled: a loop may consist of an owner and exclusions; exclusions alone bind nothing and are an error).
