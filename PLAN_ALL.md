@@ -506,6 +506,75 @@ init() {
 
 **Place in the order.** After threading's runtime-state design. Its own plan. Not needed for Rain's core.
 
+## Step P (new): platforms and targets
+
+**Decided: the five items below are the content of this step.**
+
+**Asked for.** Ez has been developed and tested on one machine (Windows 11, x64). A Linux run was done before the IR backend and needed configuration changes that are still uncommitted and undocumented. A network tool ("AgentSSH") will give agents remote control of a range of hardware (x64, ARM64, 32-bit RISC-V and others) and systems (Windows versions, Linux distributions, macOS). The aim is to test and extend OS support and backend performance, and in particular to check the calling-convention size assumptions against the truth on each architecture. Higher priority than the language server and the port.
+
+**Checked.**
+
+- `CallingConventions.md`: the register-return rule is "exactly 1, 2, 4 or 8 bytes" for Windows x64, is hard-coded, and "unverified targets use the Windows rule". `[Result]` applies only to payloads of 4 bytes or less for the same reason. `TODO.md` already asks to move the rule into a target profile "when a second target is verified".
+- The test runners are Windows batch files (`Run-All.bat`, `Run-Pass.bat`, `Run-Fail.bat`, `Run-Project.bat` with a PowerShell script per project test). Nothing runs the suite on another system as it is.
+
+**What the step contains, as I see it.**
+
+1. Commit and document the Linux configuration changes.
+2. A test runner that works everywhere: the suite as a driver command (`ez test-all`, or the like) in place of batch files, so one command runs on every machine the tool reaches.
+3. A **target profile** in the compiler: pointer size, the register-return rule, alignment rules, the C compiler driver and its link arguments. The hard-coded Windows rule moves into it.
+4. A **probe program per target**: generated C that asks the target's own compiler how a struct of each size and shape is returned and passed, and prints the answer. The profile is then written from measurements and not from reading ABI documents, and the same probe is the regression test.
+5. Benchmarks per target for the choices the profile makes (`TODO.md`, "Phase 6 tuning").
+
+**Gotchas.**
+
+- **32-bit targets.** `Count` is `C.Size`, `genID` is pointer-sized, the entity `index` is `UInt32`, and the header layouts assume 64-bit pointers in places nobody has had to look at. Expect a first pass of plain bugs before any tuning.
+- **Returning in registers is not only about size.** On the System V x64 and ARM64 conventions it depends on the field types too (floating-point fields, two-register returns up to 16 bytes). The profile needs a rule per shape, which is another reason to measure.
+- **Thread-local storage and atomics** differ per compiler and C standard, so this step should come before threading (step 5), or at least its profile should.
+- The remote tool is not connected to this project yet, and running on other people's hardware needs its rules stated (what may be installed, what may be left behind).
+
+**Place in the order.** Independent of steps 1 to 4. Items 1 and 2 can be done at any time. The profile and the probes should precede threading and any second backend.
+
+## Step B (new): more backends, and shaders
+
+**Asked for.** LLVM, and GLSL/HLSL (or SPIR-V through LLVM), before heavy Rain development, so shaders are written in Ez and the feature grows with the engine. Two ideas for how a shader is declared: a new `shader` keyword for a "shader region", or module inheritance (a copy of globals and functions) with a base `module Shader @GPU` and the rule that a `module Effect Ez.Shader` is compiled by the GPU backend and limited in what it may contain (`struct`, `func vert()`, `func frag()`, ...).
+
+**Checked.** `TODO.md` already carries "Shader backend (GLSL/HLSL) on the IR, with a target profile that rejects pointers, recursion, labelled breaks and fallible functions", and plans to rename `@extern(...)` to `@C(...)` to leave room for `@GLSL(...)` and `@HLSL(...)`. Rain loads SPIR-V files today and builds its shaders with a separate script.
+
+**Decided: two steps, and only the shader backend comes before Rain.**
+
+- **Shaders** are a text backend like C: IR to GLSL or HLSL source, compiled by the existing shader compilers.
+- **LLVM is the last item of the whole agenda**, after Rain and after the port. It is an end goal: direct control, and compiling without an external C compiler. The C backend is always maintained as the portable target. Whether LLVM can also produce SPIR-V for shaders is unverified and is checked then; shaders do not wait for it.
+
+**Decided: `module Effect @GPU`**, a module attribute and an ordinary library module for the built-ins. Still open: a first-class `shader Effect { }` keyword as sugar for exactly this (the attribute plus the `using`), to be weighed when the step is planned.
+
+```ez
+module Effect @GPU
+{
+	using Ez.Shader          # Built-ins: samplers, outputs, declared with @GLSL / @HLSL names.
+
+	struct VertIn { var me.position Vec3D  var me.color Vec4D }
+
+	func vert(in VertIn) VertOut { ... }
+	func frag(in VertOut) Vec4D { ... }
+}
+```
+
+- `@GPU` on a module selects the shader backend for its contents and applies the profile (no pointers, recursion, heap types or fallible functions).
+- The built-ins live in a library module that is `using`-ed, declared the way C functions are declared today, with per-backend names. No copy of globals and functions is needed, so no module inheritance.
+- The real requirement is the reverse direction: a `struct` and a function declared *outside* (the vertex layout, `Vec3D`, `Mat4x4` and their operators) must be usable inside. So the shader backend compiles whatever the entry functions reach, and reports what does not fit the profile at the point of use.
+
+**Decided: module inheritance is deferred.** It is wanted for completeness and may be useful together with generic modules, but nothing planned needs it. It is its own feature when a need appears.
+
+**Questions, for when this is planned.**
+
+- **B.3** One source language out (HLSL or GLSL) and existing tools for the rest, or both from the start?
+- **B.4** Does a shader module produce files at build time, or data the program embeds? Rain's resource loading depends on it.
+- **B.5** `shader` keyword or attribute only (see above).
+
+**Place in the order.** The shader backend is independent of steps 2 to 5 and can come before Rain as asked. It needs attributes on modules and the `@C` rename first.
+
+**Added 2026-12-24: type mappings per backend.** `@extern` probably becomes `@C` (listed in `TODO.md`), so that `@GLSL(...)` and `@HLSL(...)` can each give their own mapping: `Vec3D` lowers directly to `vec3` in GLSL and `float3` in HLSL, and stays an ordinary Ez struct in the C backend (it is *not* an extern there). So the attribute is per backend, and a type may carry a mapping for one backend and none for another. Not fully settled; to decide in the shader backend's plan.
+
 ## Step 6: language server
 
 **Decided.** The editor work is a side quest that can start sooner than its place in the agenda: it was held back by error handling and the `Text` design, and both are now in place. Error highlighting comes first, since it needs only structured output from `ez check`.
@@ -556,6 +625,14 @@ Compiler behavior that differs from intent, found while checking the steps. Each
 - **`ref x = someWeakRef` infers `T!`, not `T`.** **Checked**: after `if !me.item { return 0 }`, `ref x = me.item` followed by `x.n` fails with "Check this `weak` reference against `nil` before dereferencing it", so `x` carries the `!` (and a `genID` on the stack). `ref x Item = me.item` with the type written works. Rain has the same case marked as a bug (`Rain-Mesh.z`, `MeshInstance3D.drawTo`). Intended: the inferred type is the bare `T`, a plain borrow, and binding it requires the weak reference to be checked first; `ref x! = ...` is the later opt-in for a weak local. Fix with step 1b, since Rain works around it.
 - **`var x Piece?`**: the specification allows it and the compiler rejects it (step 1b).
 - **`T()` on a type without an `init`** is an internal error (step 1a replaces it with the injected `init()`).
+
+## Small language features to place (added 2026-12-24)
+
+**Checked:** none of the three exists today. `continue` is a reserved word that fails to parse, a `match` has no default case, and a function cannot be used as a value (`var f = add` fails with "Can't find name token").
+
+- **`continue`.** Important for loops. Small: it is `break` with another target, and it runs the same scope-exit cleanup. In an `all` loop and an iterator loop it moves to the next item. **Proposed place:** right after step 1a, with the next item.
+- **A `match` default case.** Candidates from Philip: `else` as the last case inside the braces (`match x { 1 { ... } else { ... } }`), `_` as a case, or `else` after the closing brace. I lean to `else` inside the braces: `else` already means "otherwise" after `if`, and a case list that ends with it reads like an `if` chain. Decide together with "must an `enum` match cover every value" (`TODO.md`), since a default is what makes a complete match optional. Small.
+- **Function values** (function pointers). Philip's off-the-cuff shape: a named function type (`func Delegate(x Int) Int`) and a binding of it (`var f Delegate`). Not small: it needs a type form, what a value may capture (nothing at first, or a function plus a `me`?), how effects (`fail`, `fault`) are part of the type (`TODO.md` says effectful functions cannot be used through function values until effects are declared), and the "may free" assumption of step A. A function value is close to a trait with one function, so **proposed place:** designed inside the step 2 document, implemented after the static form of traits.
 
 ## Missing from the agenda
 
