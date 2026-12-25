@@ -27,18 +27,6 @@ entity Camera3D Node3D
 		me.viewPort.lookAt(me.place.position, target, up)
 	}
 	
-	func me.lookFrom(pos Vec3D)
-	{
-		me.moveTo(pos)
-		me.lookAt(Vec3D.zero)
-	}
-	
-	func me.lookFrom(pos Vec3D, up Norm3D)
-	{
-		me.moveTo(pos)
-		me.lookAt(Vec3D.zero, up)
-	}
-	
 	func me.lookFrom(pos Vec3D, target Vec3D)
 	{
 		me.moveTo(pos)

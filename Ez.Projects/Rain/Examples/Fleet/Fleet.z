@@ -1,0 +1,343 @@
+using Rain
+using Ez.Math
+
+# Two fleets, as a second look at the transform hierarchy of the Planets example.
+#
+# A `MotherShip` is one entity: a hull, two wings, and three fighters in each wing, as nodes.
+# - Places: every node is placed in the frame of the node above it, with `up parent Place3D?`, as in Planets.
+# - Talking upward: a fighter that is hit tells the node above that can carry it, with `up wing Carrier`.
+#   The wing is a node that implements the trait. It counts its fighters, and tells the hull through `me`.
+# - Freeing in a loop: a ship with no fighters left shrinks and is freed by the loop that visits it.
+#   All its nodes go with it, and a new ship of that side arrives.
+
+# --- Rendering --- #
+
+var context Context
+var pipe RenderPipe
+
+ref camera Camera3D!
+var cubePreset MeshPreset3D
+var cubeMesh MeshResource3D
+var triPreset MeshPreset3D
+var triMesh MeshResource3D
+
+var prevTime Num = 0
+var fleetTime Num = 0
+
+def basePath = "bin/Shaders"
+def vertPath = "Unlit_VertColor.vert"
+def fragPath = "Unlit_VertColor.frag"
+
+def halfTurn Num = 3.14159265
+def fleetRadius Num = 7.0
+def fleetSpeed Num = 0.25
+def fighterSize Num = 0.35
+def hitChance Int = 12              # In a hundred, each time a fighter is shot at.
+
+# --- The prefab --- #
+
+# Where a node is, seen from the node above it: on a circle around it, turning with it.
+aspect Orbit
+{
+	var me.radius Num
+	var me.speed Num
+	var me.angle Num
+	
+	init() { me.radius = 0.0  me.speed = 0.0  me.angle = 0.0 }
+	init(radius Num, speed Num, angle Num)
+	{
+		me.radius = radius
+		me.speed = speed
+		me.angle = angle
+	}
+}
+
+aspect Hull
+{
+	var me.side Int
+	var me.fighters Int
+	
+	init(side Int, fighters Int) { me.side = side  me.fighters = fighters }
+}
+
+aspect Fighter
+{
+	var me.alive Bool
+	var me.reload Num               # Until it is shot at again.
+	
+	init() { me.alive = true  me.reload = 1.0 }
+	init(reload Num) { me.alive = true  me.reload = reload }
+}
+
+# What a fighter reports to. A node implements it.
+trait Carrier
+{
+	func me.lost()
+}
+
+entity MotherShip Node3D
+{
+	var me.orbit Orbit                  # Around the middle of the battle.
+	var me.scale Scale1D
+	var me.mesh MeshInstance3D
+	var me.hull Hull
+	
+	var me.left
+	{
+		var it.place Place3D
+		var it.orbit Orbit              # Around the hull.
+		var it.fighters Int
+		
+		impl as Carrier
+		{
+			func it.lost()
+			{
+				it.fighters -= 1
+				me.hull.fighters -= 1   # `me` is the ship.
+			}
+		}
+		
+		var it.a { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
+		var it.b { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
+		var it.c { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
+	}
+	
+	var me.right
+	{
+		var it.place Place3D
+		var it.orbit Orbit
+		var it.fighters Int
+		
+		impl as Carrier
+		{
+			func it.lost()
+			{
+				it.fighters -= 1
+				me.hull.fighters -= 1
+			}
+		}
+		
+		var it.a { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
+		var it.b { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
+		var it.c { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
+	}
+	
+	init(side Int, hullMesh MeshResource3D, fighterMesh MeshResource3D)
+	{
+		me.base()
+		me.orbit = Orbit(fleetRadius, fleetSpeed, side * halfTurn + fleetTime * fleetSpeed)
+		me.scale = Scale1D(0.9)
+		me.mesh = MeshInstance3D(hullMesh)
+		me.hull = Hull(side, 6)
+		
+		me.left.orbit = Orbit(2.4, 0.9, 0.0)
+		me.left.fighters = 3
+		me.left.a.orbit = Orbit(1.1, 2.5, 0.0)
+		me.left.b.orbit = Orbit(1.1, 2.5, 2.1)
+		me.left.c.orbit = Orbit(1.1, 2.5, 4.2)
+		me.left.a.scale = Scale1D(fighterSize)
+		me.left.b.scale = Scale1D(fighterSize)
+		me.left.c.scale = Scale1D(fighterSize)
+		me.left.a.mesh = MeshInstance3D(fighterMesh)
+		me.left.b.mesh = MeshInstance3D(fighterMesh)
+		me.left.c.mesh = MeshInstance3D(fighterMesh)
+		me.left.a.fighter = Fighter(0.6)
+		me.left.b.fighter = Fighter(1.3)
+		me.left.c.fighter = Fighter(2.0)
+		
+		me.right.orbit = Orbit(2.4, 0.9, halfTurn)
+		me.right.fighters = 3
+		me.right.a.orbit = Orbit(1.1, -2.5, 0.0)
+		me.right.b.orbit = Orbit(1.1, -2.5, 2.1)
+		me.right.c.orbit = Orbit(1.1, -2.5, 4.2)
+		me.right.a.scale = Scale1D(fighterSize)
+		me.right.b.scale = Scale1D(fighterSize)
+		me.right.c.scale = Scale1D(fighterSize)
+		me.right.a.mesh = MeshInstance3D(fighterMesh)
+		me.right.b.mesh = MeshInstance3D(fighterMesh)
+		me.right.c.mesh = MeshInstance3D(fighterMesh)
+		me.right.a.fighter = Fighter(0.9)
+		me.right.b.fighter = Fighter(1.6)
+		me.right.c.fighter = Fighter(2.3)
+	}
+}
+
+# ---
+
+init()
+{
+	context = Context("Fleet", 1280, 720, SDL.window_resizable)
+	pipe = RenderPipe(context, true, basePath, vertPath, fragPath, false, 0, 0)
+	
+	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
+	cubeMesh = MeshResource3D(context, cubePreset)
+		!? fatal "Mesh setup failed"
+	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
+	triMesh = MeshResource3D(context, triPreset)
+		!? fatal "Mesh setup failed"
+	
+	camera = Camera3D(context, 0.35)
+	camera.lookFrom(Vec3D(0.0, 12.0, 20.0), Vec3D.zero)
+	
+	MotherShip(0, cubeMesh, triMesh)
+	MotherShip(1, cubeMesh, triMesh)
+	
+	prevTime = getTime()
+	runLoop()
+}
+
+func getTime() Num
+{
+	return SDL.getTicks() / 1000.0
+}
+
+func runLoop()
+{
+	for { # Run forever.
+		var event SDL.Event
+		for SDL.pollEvent(event) {
+			match event.type {
+				SDL.EventType.quit { return }
+				SDL.EventType.key_down {
+					if event.key.scancode == SDL.scancode_escape { return }
+				}
+			}
+		}
+		
+		var newTime = getTime()
+		var delta = newTime - prevTime
+		prevTime = newTime
+		
+		update(delta)
+		render()
+	}
+}
+
+# --- The hierarchy --- #
+
+# A turn around the up axis.
+func turnY(angle Num) Basis3D
+{
+	var c = angle.cos()
+	var s = angle.sin()
+	return Basis3D(
+		Vec3D(c, 0,-s),
+		Vec3D(0, 1, 0),
+		Vec3D(s, 0, c)
+	)
+}
+
+func update(delta Time)
+{
+	fleetTime += delta
+	
+	move(delta)
+	fight(delta)
+	sink(delta)
+	reinforce()
+}
+
+func move(delta Time)
+{
+	all orbit Orbit { orbit.angle += orbit.speed * delta }
+	
+	# Local to world, for every node of every ship: hull, then wing, then fighter.
+	all place Place3D, orbit Orbit, up parent Place3D?
+	{
+		var turn = turnY(orbit.angle)
+		var offset = turn.transform(Vec3D(orbit.radius, 0, 0))
+		if parent {
+			place.basis = parent.basis.transform(turn)
+			place.position = parent.position + parent.basis.transform(offset)
+		}
+		else {
+			place.basis = turn
+			place.position = offset
+		}
+	}
+}
+
+func fight(delta Time)
+{
+	# Each fighter is shot at now and then. One that is hit tells its wing, the node above that is a `Carrier`.
+	all fighter Fighter, up wing Carrier
+	{
+		if fighter.alive {
+			fighter.reload -= delta
+			if fighter.reload <= 0.0 {
+				fighter.reload = 1.5
+				if C.Lib.rand() % 100 < hitChance {
+					fighter.alive = false
+					wing.lost()
+				}
+			}
+		}
+	}
+	
+	# A fighter that was hit shrinks away.
+	all fighter Fighter, scale Scale1D
+	{
+		if !fighter.alive and scale.value > 0.0 {
+			scale.value -= delta * 0.5
+			if scale.value < 0.0 { scale.value = 0.0 }
+		}
+	}
+}
+
+func sink(delta Time)
+{
+	# A ship without fighters shrinks, and is then freed by the loop that visits it. Its nodes go with it.
+	all owner Entity, hull Hull, scale Scale1D
+	{
+		if hull.fighters <= 0 {
+			scale.value -= delta * 0.6
+			if scale.value <= 0.0 { free owner }
+		}
+	}
+}
+
+func reinforce()
+{
+	var ships0 = 0
+	var ships1 = 0
+	all hull Hull {
+		if hull.side == 0 { ships0 += 1 }
+		else { ships1 += 1 }
+	}
+	if ships0 == 0 { MotherShip(0, cubeMesh, triMesh) }
+	if ships1 == 0 { MotherShip(1, cubeMesh, triMesh) }
+}
+
+func render()
+{
+	var step = RenderStep(context)
+	if !step.hasTarget() {
+		step.submit()
+		return
+	}
+	step.begin(pipe, true, true)
+	
+	var pass = RenderPass(pipe, step)
+	
+	# `sink` frees entities by their trait, so the camera is checked: it is an entity too.
+	if camera {
+		# The hulls: every node that can be drawn and is not a fighter.
+		all place Place3D, scale Scale1D, mesh MeshInstance3D, !Fighter
+		{
+			MeshInstance3D.pushTo(step, camera.viewPort, place.position, place.basis, scale.value)
+			mesh.drawTo(pass)
+		}
+		
+		# The fighters that are still there.
+		all place Place3D, scale Scale1D, mesh MeshInstance3D, fighter Fighter
+		{
+			if scale.value > 0.0 {
+				MeshInstance3D.pushTo(step, camera.viewPort, place.position, place.basis, scale.value)
+				mesh.drawTo(pass)
+			}
+		}
+	}
+	
+	pass.end()
+	step.submit()
+}

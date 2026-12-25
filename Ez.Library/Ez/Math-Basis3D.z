@@ -53,9 +53,9 @@ struct Basis3D
 	
 	# ---
 	
-	func me.compose(b Basis3D) Basis3D
+	func me.transform(b Basis3D) Basis3D
 	{
-		# Construct `b` as seen from `me`.
+		# `b` as seen from outside `me`.
 		return Basis3D(
 			me.transform(b.x),
 			me.transform(b.y),

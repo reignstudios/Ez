@@ -25,6 +25,12 @@ Where I disagree is about what gives the benefit. The offset table is the smalle
 
 Of the three roadblocks I raised, two are now set aside by decision: aspect storage stays as pointers in the host for now (section 3), and aspect-holding sub-structure is anonymous only (section 4). The third stays: the edit loop of an editor that changes compiled types (section 8).
 
+## 0. The direction (Philip, 2026-12-25)
+
+**The fully static form is the focus.** Deeply nested nodes written out are not a pain point in practice, because the Rain editor generates them: it shows the nodes visually, stores its own metadata, and writes the structure into a `-gen.z` file with `impl`, with `def me.thing = ...` aliases so that hand-written code uses `me.thing` directly. That is what makes the prefab design work, and why the editor matters to it. A reusable node shape (a `piece` that `up` can pass through) may be discussed, but is not needed everywhere and the limited node form can stay for a while.
+
+To keep in view: generation removes repeated data, not repeated behaviour, so behaviour belongs in `all` loops over aspects and node functions are for the few places that need the host; a count decided at run time is separate entities with weak references; code written without the editor (tests, small examples) feels the repetition, which is accepted.
+
 ## 1. What the compiler did before step 4
 
 **Built since (2026-12-25):** nodes, `it`, rows per node, objects and named pieces as hosts, path names and `impl me.node`. `PLAN_ALL.md`, "Step 4", lists what was built and what is left. The three points below describe the compiler before that, and are fixed.

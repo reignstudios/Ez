@@ -108,7 +108,7 @@ init()
 		!? fatal "Mesh setup failed"
 	
 	camera = Camera3D(context, 0.35)
-	camera.lookFrom(Vec3D(0.0, 10.0, 18.0))
+	camera.lookFrom(Vec3D(0.0, 10.0, 18.0), Vec3D.zero)
 	
 	Sun(cubeMesh)
 	Planet(cubeMesh, 5.0, 0.5, 0.0)
@@ -171,7 +171,7 @@ func update(delta Time)
 		var turn = turnY(orbit.angle)
 		var offset = turn.transform(Vec3D(orbit.radius, 0, 0))
 		if parent {
-			place.basis = parent.basis.compose(turn)
+			place.basis = parent.basis.transform(turn)
 			place.position = parent.position + parent.basis.transform(offset)
 		}
 		else {
