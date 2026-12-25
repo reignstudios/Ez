@@ -157,9 +157,29 @@ Things the agenda does not mention and that I think belong on it are listed unde
 
 The compiler accepts these today only because nothing checks them, and several fail later with an internal error. This settles the first half of the Review note under "Inheritance" in `Types.md`; the second half (what redeclaring a base function means) is still open and belongs to step 2.
 
-## Step 2: `trait`
+## Step 2: `trait` (done)
 
-**Checked.** Only the keyword exists: it is lexed and parsed, and a field inside a `trait` is rejected. `impl Type as Trait` is in the specification but not parsed into anything, and no test or library file uses a trait. `Types.md` carries a Review note: a trait is described both as an inline value that is copied and never destructs, and as a vtable for `object`/`entity`.
+**Done.** The rules are in `Ez.Design/Specification/Types.md` ("`trait`", "`impl`"), `Bindings.md` (generic functions) and `Expressions.md` ("Equality"); Philip confirmed the result on 2026-12-25, and the individual plan is removed. What was built:
+
+- `trait`, `impl Type as Trait { }` (also written inside the type, as `impl as Trait { }`), and constraints on the type parameters of types and functions, with direct calls per specialization.
+- Trait bindings: a borrow, an owner (`var x Trait`, for an `object`) and a weak reference (`ref x Trait!`), each with the table of the instance's real type. `List<Shape>` holds owners of any shapes.
+- The built-in traits `Object` and `Entity`, which every type of the category implements, and the header types renamed to `ObjectBase`, `EntityBase`, `MemoryBase` and `ErrorBase`. A trait may name one as its base (`trait Killable Entity`).
+- The built-in constraints `Zeroable` and `Numeric`.
+- Three forms of a generic function, and no `foo<T>()`: `func example(def x Int)` called `example(123)`; `func example(T)` or `(T Trait)` called `example(Int)`; `func example(x <T>)` or `(x <T Trait>)` called `example(value)`.
+- `func me == (other T) Bool`, with `!=` as its opposite, `Me` in a trait, and the library trait `Equal`. A `struct` or `piece` whose fields all compare gets `==` from the compiler (2.7 below).
+- `impl List<Item Equal> { }`: functions of a generic type that exist where the argument fits. `indexOf`, `contains` and `remove` on `List`, `Some` and `Many`.
+
+**Still open after step 2.** Each behaves as recommended until it is decided; the smaller gaps are in `TODO.md`, "Left from step 2".
+
+- **A default body in a trait function.** An error today (`Fail/TraitFunctionBody`). Defaults raise the same "which one is called" question as redeclared base functions, so the two are decided together.
+- **How a trait function declares effects.** A function's effects are found from its body, and a trait function has none, so a function that may `fail` or `fault` cannot implement a trait function today (`Fail/TraitImplEffect`). Proposed: marks after the result, `func me.load(path Text) Mesh fail` and `func me.step() fault`. The same form is needed by `@extern` functions and by function values. Waiting for Philip's view.
+- **Function values** (`var f = add`). Their own small step; they share the effect declarations above and nothing else.
+- **A derived type that replaces a trait function of its base.** An error today, since a direct call would then depend on the static type. It waits for redeclared functions (the `me.base.name(...)` rule below).
+- **Asking a trait binding what it is** (deferred, below). The compiler port needs an answer.
+
+What follows is the record of the discussion.
+
+**Checked (before the step).** Only the keyword exists: it is lexed and parsed, and a field inside a `trait` is rejected. `impl Type as Trait` is in the specification but not parsed into anything, and no test or library file uses a trait. `Types.md` carries a Review note: a trait is described both as an inline value that is copied and never destructs, and as a vtable for `object`/`entity`.
 
 There are two uses under one keyword:
 
