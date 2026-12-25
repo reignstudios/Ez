@@ -1,0 +1,69 @@
+# A `piece` that declares no `==` compares field by field when every field compares.
+
+object Owner
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+struct Size
+{
+	var me.width Int
+	var me.height Int
+	init(width Int, height Int) { me.width = width  me.height = height }
+}
+
+piece Label
+{
+	var me.title Text
+	var me.note Text
+	var me.size Size
+	init(title Text, note Text) { me.title = copy title  me.note = copy note  me.size = Size(1, 2) }
+}
+
+# References compare as the instance they refer to.
+piece Link
+{
+	ref me.watch Owner!
+	var me.held Owner?
+	var me.label Label
+	init(to Owner)
+	{
+		me.watch = to
+		me.held = nil
+		me.label = Label("a", "b")
+	}
+}
+
+func same(a <T Equal>, b T) Bool { return a == b }
+
+init()
+{
+	var first = Label("door", "north")
+	var second = Label("door", "north")
+	var third = Label("door", "south")
+	if first != second { C.Lib.exit(1) }
+	if first == third { C.Lib.exit(2) }
+	second.size.height = 9
+	if first == second { C.Lib.exit(3) }
+	if !same(first, first) { C.Lib.exit(4) }
+	if same(first, third) { C.Lib.exit(5) }
+
+	var one = Owner(1)
+	var two = Owner(1)
+	var a = Link(one)
+	var b = Link(one)
+	var c = Link(two)
+	if a != b { C.Lib.exit(6) }
+	if a == c { C.Lib.exit(7) }
+	b.held = Owner(5)
+	if a == b { C.Lib.exit(8) }
+	b.held = nil
+	if a != b { C.Lib.exit(9) }
+
+	var labels = List<Label>()
+	labels.add(Label("x", "y"))
+	labels.add(Label("door", "south"))
+	if labels.indexOf(third) != 1 { C.Lib.exit(10) }
+	if labels.contains(first) { C.Lib.exit(11) }
+}

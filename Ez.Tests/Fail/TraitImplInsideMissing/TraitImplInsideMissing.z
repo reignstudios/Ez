@@ -1,0 +1,17 @@
+# An `impl as` inside a type must supply every function of the trait, like the one at module scope.
+trait Shape
+{
+	func me.area() Num
+	func me.scale(by Num)
+}
+
+struct Square
+{
+	var me.side Num
+	init(side Num) { me.side = side }
+	func me.area() Num { return me.side * me.side }
+
+	impl as Shape { }
+}
+
+init() { }

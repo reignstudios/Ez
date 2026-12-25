@@ -1,8 +1,9 @@
-# A `piece` compares with `==` only when it declares it.
+# A `piece` with a field that does not compare, here a list, compares with `==` only when it declares it.
 piece Dot
 {
 	var me.name Text
-	init(name Text) { me.name = name }
+	var me.marks List<Int>
+	init(name Text) { me.name = name  me.marks = List<Int>() }
 }
 
 init()

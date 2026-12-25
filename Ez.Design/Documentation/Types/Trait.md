@@ -73,7 +73,7 @@ init()
 ## At a glance
 
 - A trait holds function declarations only, without a body.
-- `impl Type as Trait` is written in the module of the type or of the trait, once for each pair.
+- `impl Type as Trait` is written in the module of the type or of the trait, once for each pair. Inside the type itself it is `impl as Trait { }`.
 - Every function of the trait must be there, with the same parameters and result.
 - A derived type implements what its base implements.
 - A binding of trait type refers to an `object` or an `entity`. `ref` borrows; `var`, `in` and `out` own; `ref x Shape!` is weak.

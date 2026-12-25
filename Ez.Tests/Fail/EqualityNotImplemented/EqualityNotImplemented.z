@@ -1,8 +1,9 @@
-# A `piece` is `Equal` only with an `impl`.
+# A `piece` that is not compared by its fields is `Equal` only with an `impl`.
 piece Dot
 {
 	var me.name Text
-	init(name Text) { me.name = name }
+	var me.marks List<Int>
+	init(name Text) { me.name = name  me.marks = List<Int>() }
 }
 
 func same(T Equal, a T, b T) Bool { return a == b }

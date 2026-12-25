@@ -1,8 +1,18 @@
 namespace Ez;
 
-internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalScope, Node target, Node? traitNode, Parser bodyParser) : Node
+internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalScope, Node? target, Node? traitNode, Parser bodyParser) : Node
 {
 	internal Node[] members = [];
+	internal TypeDefine? selfType; // For `impl as Trait { }` written inside a type: that type.
+	internal static readonly System.Collections.Generic.List<ImplBlock> inTypes = new();
+
+	// The blocks written inside types, once the module-scope ones are attached.
+	internal static void attachInTypes()
+	{
+		foreach (var block in inTypes) block.attach();
+		inTypes.Clear();
+	}
+
 	
 	public override void resolveStructure(Module? module, Scope? scope, Node? context) { }
 	private TypeDefine? extendedType; // The type, when it belongs to another module.
@@ -134,12 +144,13 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 			return;
 		}
 
-		target.resolveStructure(module, lexicalScope, null);
-		
-		if (target.getTypeDefine() is not TypeDefine { definition: CodeScope typeScope } type || type is GenericDefine)
+		target?.resolveStructure(module, lexicalScope, null);
+		var found = this.selfType ?? target?.getTypeDefine();
+
+		if (found is not TypeDefine { definition: CodeScope typeScope } type || type is GenericDefine)
 			throw new Compiler.Error($"`impl` requires a concrete type declaration with a body: {keyword.toError()}");
 		
-		if (type.isGeneric() || target.getTypeName()?.hasDecorations() == true)
+		if (type.isGeneric() || target?.getTypeName()?.hasDecorations() == true)
 			throw new Compiler.Error($"`impl` requires an undecorated, non-generic type: {keyword.toError()}");
 		
 		bool sameModule = type.ownModule == module;

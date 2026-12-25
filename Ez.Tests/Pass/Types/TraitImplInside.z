@@ -1,0 +1,61 @@
+# `impl as Trait { }` inside a type is the module-scope `impl Type as Trait { }` written where the type is.
+trait Shape
+{
+	func me.area() Num
+	func me.scale(by Num)
+}
+
+trait Named
+{
+	func me.name() Text
+}
+
+struct Square
+{
+	var me.side Num
+	init(side Num) { me.side = side }
+	func me.area() Num { return me.side * me.side }
+
+	# The type has `area`; the block writes the rest.
+	impl as Shape
+	{
+		func me.scale(by Num) { me.side = me.side * by }
+	}
+
+	impl as Named
+	{
+		func me.name() Text { return "square" }
+	}
+}
+
+object Disc
+{
+	var me.radius Num
+	init(radius Num) { me.radius = radius }
+	func me.area() Num { return 3 * me.radius * me.radius }
+	func me.scale(by Num) { me.radius = me.radius * by }
+
+	# Everything is there already.
+	impl as Shape { }
+}
+
+func doubled(shape <T Shape>) Num
+{
+	shape.scale(2)
+	return shape.area()
+}
+
+func total(shape Shape) Num { return shape.area() }
+
+init()
+{
+	var square = Square(2)
+	if doubled(square) != 16 { C.Lib.exit(1) }
+	square.scale(0.5)
+	if square.side != 1 { C.Lib.exit(2) }  # `doubled` scaled its own copy of the struct.
+	if square.name() != "square" { C.Lib.exit(3) }
+
+	var disc = Disc(1)
+	if doubled(disc) != 12 { C.Lib.exit(4) }
+	if total(disc) != 12 { C.Lib.exit(5) }
+}

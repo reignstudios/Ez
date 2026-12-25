@@ -1481,11 +1481,16 @@ public struct Parser
 	private ImplBlock parseImplKeyword(Module? module, KeyDefine? owner, CodeScope? scope)
 	{
 		var keyword = this.token;
-		if (module == null || owner is not Module || scope == null)
+		// Inside a type, `impl as Trait { ... }` implements the trait for that type.
+		var selfType = owner as TypeDefine;
+		if (module == null || (owner is not Module && selfType == null) || scope == null)
 			throw new Compiler.Error($"`impl` requires module scope: {keyword.toError()}");
 		this.readNextToken(true);
-		
-		var target = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected a type after `impl`: {keyword.toError()}");
+
+		Node? target = null;
+		if (selfType == null) target = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected a type after `impl`: {keyword.toError()}");
+		else if (this.token.kind != Token.Kind.LowerCaseWord || !this.token.isText("as"))
+			throw new Compiler.Error($"Inside a type, `impl` is written `impl as SomeTrait {{ ... }}`. An `impl` of another type goes at module scope: {keyword.toError()}");
 
 		// `impl Type as Trait { ... }` implements a trait for the type.
 		Node? trait = null;
@@ -1509,7 +1514,13 @@ public struct Parser
 		
 		if (depth != 0) throw new Compiler.Error($"Unclosed `impl` body: {keyword.toError()}");
 		
-		return new ImplBlock(keyword, module, scope, target, trait, bodyParser);
+		var block = new ImplBlock(keyword, module, scope, target, trait, bodyParser);
+		if (selfType != null)
+		{
+			block.selfType = selfType;
+			ImplBlock.inTypes.Add(block);
+		}
+		return block;
 	}
 
 	internal LocalScope parseImplBody(Module module, TypeDefine type) => this.parseLocalScope(module, type);

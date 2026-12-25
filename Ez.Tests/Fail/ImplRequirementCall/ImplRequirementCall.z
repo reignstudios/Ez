@@ -2,7 +2,8 @@
 piece Dot
 {
 	var me.name Text
-	init(name Text) { me.name = name }
+	var me.marks List<Int>
+	init(name Text) { me.name = name  me.marks = List<Int>() }
 }
 
 init()

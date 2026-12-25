@@ -425,6 +425,7 @@ public class Compiler
 				ImplBlock.attachAll(scope);
 			}
 		}
+		ImplBlock.attachInTypes();
 
 		foreach (var package in packages)
 		{

@@ -828,15 +828,18 @@ public class TypeDefine : KeyDefine
 	}
 
 	// The `impl` that makes this type implement `trait`: its own, or the one of a base type.
-	// A `struct` that declares no `==` compares field by field when every field is a number, a `Bool`, an enum
-	// or such a struct. `name` is the type as it is used, so the fields of a generic struct have their types.
+	// A `struct` or `piece` that declares no `==` compares field by field when every field compares: a number,
+	// a `Bool`, an enum, a `Text`, a reference to an `object` or `entity`, or such a struct or piece.
+	// `name` is the type as it is used, so the fields of a generic type have their types.
 	internal static bool comparesByFields(TypeName? name, int depth = 0)
 	{
 		if (name == null || depth > 16) return false;
 		if (name.hasPointerMarks() || name.isWeak() || name.hasQuestionMark()) return false;
 		var define = name.getTypeDefine();
 		define = define?.getTypeDefine() ?? define;
-		if (define == null || define is GenericDefine || !define.isStruct() || define.isNumeric || define.isBoolean) return false;
+		if (define == null || define is GenericDefine || define.isNumeric || define.isBoolean) return false;
+		if (!define.isStruct() && define.keyToken.kind != Token.Kind.PieceKeyword) return false;
+		if (define == Compiler.ezType_Text?.getTypeDefine()) return false; // Compared by its characters.
 		if (define.hasAttribute<ExternAttribute>() || define.getBaseDefine() != null || define.findEqualOperator() != null) return false;
 		if (define.definition is not CodeScope { varDefines: not null } scope) return false;
 
@@ -846,10 +849,24 @@ public class TypeDefine : KeyDefine
 			if (field.meToken == null) continue;
 			hasField = true;
 			var fieldType = field.getTypeName()?.substituteGenerics(name);
-			if (fieldType == null || fieldType.hasPointerMarks() || fieldType.isWeak() || fieldType.hasQuestionMark()) return false;
+			if (fieldType == null || fieldType.hasPointerMarks()) return false;
 			var fieldDefine = fieldType.getTypeDefine();
 			fieldDefine = fieldDefine?.getTypeDefine() ?? fieldDefine;
 			if (fieldDefine == null) return false;
+
+			// A reference to an `object` or `entity` compares as the instance.
+			var isInstance = fieldDefine is not GenericDefine && !fieldDefine.isTrait() && (fieldDefine.isObject() || fieldDefine.isEntity());
+			if (fieldType.isWeak() || fieldType.hasQuestionMark())
+			{
+				if (!isInstance) return false;
+				continue;
+			}
+			if (isInstance)
+			{
+				if (fieldDefine.findEqualOperator() != null) return false;
+				continue;
+			}
+			if (fieldDefine == Compiler.ezType_Text?.getTypeDefine()) continue;
 			if (fieldDefine is GenericDefine parameter)
 			{
 				// Inside generic code: the parameter must be known to compare.

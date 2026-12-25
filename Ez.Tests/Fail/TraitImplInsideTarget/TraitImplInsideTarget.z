@@ -1,0 +1,19 @@
+# Inside a type, `impl` names a trait only: the type is the one it is written in.
+struct Dot
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+struct Square
+{
+	var me.side Num
+	init(side Num) { me.side = side }
+
+	impl Dot
+	{
+		func me.twice() Int { return me.x * 2 }
+	}
+}
+
+init() { }

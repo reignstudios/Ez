@@ -2553,10 +2553,19 @@ internal sealed class Lowering
 			var fieldTypeName = this.bound(field.getTypeName()!.substituteGenerics(typeName))!;
 			var fieldType = this.lowerType(fieldTypeName);
 			var symbol = "_" + field.nameToken.toText();
+			// A `ref` field holds the address of what it borrows.
+			if (field.isIndirectRef(fieldTypeName)) fieldType = IrType.pointer(fieldType);
 			var fieldA = IrPlace.ofField(a, symbol, fieldType);
 			var fieldB = IrPlace.ofField(b, symbol, fieldType);
 			IrValue part;
-			if (fieldType.kind == IrTypeKind.Struct) part = this.lowerFieldEquality(fieldTypeName, fieldA, fieldB, boolType);
+			if (BinaryOperator.isPlainText(fieldTypeName) && fieldType.kind == IrTypeKind.Struct)
+			{
+				var order = IrPlace.ofLocal(this.function.addTemporary(IrType.primitive("int", IrNumeric.Signed, 4)));
+				this.lowerTextCompare(IrValue.read(fieldA), IrValue.read(fieldB), order);
+				part = IrValue.binary(IrBinaryOp.Equal, IrValue.read(order), IrValue.ofInteger(0, order.type), boolType);
+			}
+			else if (fieldType.kind == IrTypeKind.Struct) part = this.lowerFieldEquality(fieldTypeName, fieldA, fieldB, boolType);
+			else if (fieldType.kind == IrTypeKind.Weak) part = IrValue.binary(IrBinaryOp.WeakEqual, IrValue.read(fieldA), IrValue.read(fieldB), boolType);
 			else part = IrValue.binary(IrBinaryOp.Equal, IrValue.read(fieldA), IrValue.read(fieldB), boolType);
 			all = all == null ? part : IrValue.binary(IrBinaryOp.And, all, part, boolType);
 		}
@@ -2640,7 +2649,7 @@ internal sealed class Lowering
 			if (b.kind == IrValueKind.Nil && b.type.kind == IrTypeKind.Trait) b = IrValue.ofNil(voidPointerType);
 		}
 
-		// A `struct` without `==` is compared field by field.
+		// A `struct` or `piece` without `==` is compared field by field.
 		if (a.type.kind == IrTypeKind.Struct && b.type.kind == IrTypeKind.Struct)
 		{
 			var comparedType = this.typeOf(oper.nodeA);

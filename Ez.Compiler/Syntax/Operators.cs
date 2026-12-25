@@ -909,7 +909,7 @@ public class BinaryOperator : Operator
 		{
 			var name = a.nameToken.toText();
 			var other = b == a ? name : b.nameToken.toText();
-			var why = a.isStruct() && b == a ? " The compiler compares a `struct` by its fields only when each is a number, a `Bool`, an enum or such a `struct`." : "";
+			var why = (a.isStruct() || a.keyToken.kind == Token.Kind.PieceKeyword) && b == a ? $" The compiler compares a `{a.keyToken.toText()}` by its fields only when each one compares, and one of these does not." : "";
 			throw new Compiler.Error($"`{name}` has no `==` for a `{other}`.{why} Declare `func me == (other {other}) Bool` in `{name}`: {this.token.toError()}");
 		}
 	}

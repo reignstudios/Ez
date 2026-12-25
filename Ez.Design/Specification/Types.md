@@ -221,7 +221,7 @@ The sections below are normative; the table is a summary.
 `impl` has two forms:
 
 - `impl Type { ... }` extends an existing type with more declarations. The rules below describe this form.
-- `impl Type as SomeTrait { ... }` implements the trait `SomeTrait` for `Type` (see "`trait`" above).
+- `impl Type as SomeTrait { ... }` implements the trait `SomeTrait` for `Type` (see "`trait`" above). Inside the body of a type it is written without the type, `impl as SomeTrait { ... }`, and means the same for the type it is written in. No other `impl` is written inside a type.
 
 - A module-scope `impl Type { ... }` adds declarations to an existing non-generic type with a code body. The target may be module-qualified.
 - **A generic type** is extended with its type parameters written as it declares them, `impl List<Item> { ... }`. Such an `impl` holds functions and iterators only, and is written in the module of the type.
