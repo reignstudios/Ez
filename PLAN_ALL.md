@@ -41,9 +41,9 @@ Afterwards: work on Rain, then the port of the compiler from C# to Ez, including
 
 Things the agenda does not mention and that I think belong on it are listed under "Missing from the agenda" at the end.
 
-## Before step 1a: fix global order in the generated C
+## Before step 1a: global order in the generated C (done)
 
-**Decided.** Globals are emitted in C at their source position, so a function or an `init` written above a global that uses it fails in the C compiler (`'<Module>_counter' undeclared`). It is a bad bug and is fixed first, on its own, with a test: declare a module's globals before all function bodies. Listed in `TODO.md` under "Globals and generated C".
+**Done on 2026-12-24.** A function or an `init` written above a global that uses it failed in the C compiler (`'<Module>_counter' undeclared`), because a global is defined in C at its source position. Each module's C file now declares its globals (`extern`) before any function body (`Builder_C.writeModuleGlobalVarDeclarations`); the definitions stay where they were. Test: `Pass/Modules/GlobalOrder.z`. Rule: `Modules.md`, "Globals". Still open and separate: a type-level global in a generic type is undeclared in C (`TODO.md`).
 
 ## `TODO.md` and the plans
 

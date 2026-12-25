@@ -1,0 +1,49 @@
+# A global may be declared below the code that uses it: a function, a type's `init`,
+# a type's function and the entry point all read and write globals written further down.
+
+func bump() Int
+{
+	counter = counter + 1
+	return counter
+}
+
+object Thing
+{
+	var me.id Int
+	
+	init()
+	{
+		me.id = seen
+		seen = seen + 1
+	}
+	
+	func me.scaled() Int { return me.id * scale }
+}
+
+init()
+{
+	if bump() != 2 { C.Lib.exit(1) }
+	if bump() != 3 { C.Lib.exit(2) }
+	
+	var first = Thing()
+	var second = Thing()
+	if first.id != 4 { C.Lib.exit(3) }
+	if second.id != 5 { C.Lib.exit(4) }
+	if seen != 6 { C.Lib.exit(5) }
+	if second.scaled() != 15 { C.Lib.exit(6) }
+	
+	if pair.b != 0 { C.Lib.exit(7) }
+	pair.b = 9
+	if pair.b != 9 { C.Lib.exit(8) }
+}
+
+var counter Int = 1
+var seen Int = 4
+var scale Int = 3
+var pair Pair
+
+struct Pair
+{
+	var me.a Int
+	var me.b Int
+}

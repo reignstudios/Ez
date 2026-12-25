@@ -1,4 +1,4 @@
-namespace Ez;
+﻿namespace Ez;
 
 using System.IO;
 
@@ -163,6 +163,8 @@ public partial class Builder_C
 
 	private void writeModuleUsedGlobalVars(StreamWriter writer, Module module)
 	{
+		this.writeModuleGlobalVarDeclarations(writer, module);
+
 		if (module.definition is CodeScope scope)
 			foreach (var node in scope.nodes)
 				if (node is ImplBlock block)
@@ -199,6 +201,38 @@ public partial class Builder_C
 					this.activeGenerics = previousGenerics;
 				}
 			}
+		}
+	}
+
+	// A module's globals are defined at their source position, between its functions.
+	// Declaring them here lets a function written above a global use it.
+	private void writeModuleGlobalVarDeclarations(StreamWriter writer, Module module)
+	{
+		if (module.definition is not CodeScope scope) return;
+		if (scope.varDefines == null) return;
+
+		var hasDeclarations = false;
+
+		foreach (var varDefine in scope.varDefines)
+		{
+			if (varDefine.extensionScope != null) continue;
+			if (varDefine.meToken != null) continue;
+			if (varDefine.isDef()) continue;
+			if (varDefine.isIteratorBinding) continue;
+			if (varDefine.hasAttribute<ExternAttribute>()) continue; // Skip externs.
+
+			if (!hasDeclarations)
+			{
+				hasDeclarations = true;
+
+				writer.WriteLine();
+				this.writeComment(writer, "Global Declarations", 0);
+			}
+
+			writer.WriteLine();
+			writer.Write("extern ");
+			this.writeVarDefine(writer, varDefine, DefineContext.Member, false);
+			writer.Write(';');
 		}
 	}
 

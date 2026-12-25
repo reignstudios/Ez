@@ -144,6 +144,7 @@ A module can contain type declarations, `impl` blocks, functions (`func`), itera
 	- The initializer must be a compile-time value ([Bindings.md](Bindings.md), `def`) and must be total ([Errors.md](Errors.md)). A constructor call is not accepted yet (`TODO.md`).
 	- A global declared without a value is assigned by code before it is read, usually from the entry point. An optional (`T?`) global starts as `nil`.
 	- A global is read and written from another module through its module name (`Settings.volume`), under the access rules below.
+	- The position of a global in its module does not matter: a function, an `init` or a type's function may use a global that is declared further down or in another file of the module.
 	- Owning globals are finalized at normal program termination ([Construction.md](Construction.md), "Finalizers").
 
 ## Field and variable access

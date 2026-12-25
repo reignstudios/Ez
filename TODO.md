@@ -51,7 +51,6 @@ Values and ownership:
 
 Globals and generated C:
 
-- [ ] **Fix first** (before step 1a of `PLAN_ALL.md`). Globals are emitted in C at their source position, so a function or an `init` above a global that uses it fails to compile (`'<Module>_counter' undeclared`). Declare globals before all function bodies.
 - [ ] A global whose initializer is a constructor call (`var shared Pair = Pair(1, 2)`) is rejected with "Cannot lower global initializer (initializer is not constant)".
 - [ ] A type-level global in a generic type fails in C (`'<Type>_hits' undeclared`).
 - [ ] A generic type nested in a generic type (`piece Stack<Item> { object Link<Item> { ... } }`) is emitted once per specialization of the outer type, so two outer specializations redefine the same C functions. `StackLink` and `ChainLink` are declared at module level until this is fixed.
