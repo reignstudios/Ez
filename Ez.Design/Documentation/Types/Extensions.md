@@ -55,7 +55,7 @@ init()
 - It is found inside its module, where a scope is `using` that module, or through a path that names the module.
 - Merely naming the module somewhere else does not bring its extensions into view.
 - It has the field access of the module it is written in, not of the type. See [Access](../Modules/Access.md).
-- The target must be a non-generic type with a body.
+- A generic type is extended in its own module, with its type parameters written: `impl List<Item> { }`. A trait after a parameter, `impl List<Item Equal> { }`, makes the functions exist only where the item fits.
 
 ## Specification
 

@@ -70,6 +70,9 @@ init()
 | `removeAt(i)` | Removes the item at `i`, in the way of the type |
 | `removeInOrder(i)` | Removes the item at `i` and keeps the order, on all three |
 | `removeBySwap(i)` | Removes the item at `i` by moving the last item into its place, on all three |
+| `indexOf(item)` | The index of the first item equal to `item`, or `count` when there is none. Needs an item that compares with `==`. |
+| `contains(item)` | `true` when an item equal to `item` is there. Same need. |
+| `remove(item)` | Removes the first item equal to `item`, as `removeAt` does, and says whether there was one. Same need. |
 | `pop()` | Removes and returns the last item |
 | `clear()` | Removes every item. `List` and `Many` keep the memory; `Some` releases it. |
 | `reserve(capacity)` | Makes room for at least `capacity` items. `List` and `Many` only. |

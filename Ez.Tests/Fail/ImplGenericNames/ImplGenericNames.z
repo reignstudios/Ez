@@ -1,0 +1,13 @@
+# An `impl` of a generic type names the type parameters as the type declares them.
+piece Bag<Item>
+{
+	var me.count Int
+	init() { me.count = 0 }
+}
+
+impl Bag<Int>
+{
+	func me.total() Int { return me.count }
+}
+
+init() { }

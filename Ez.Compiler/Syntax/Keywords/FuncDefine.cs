@@ -403,6 +403,31 @@ public class FuncDefine : KeyDefine
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
+		if (this.requirements == null)
+		{
+			this.resolveOwnStatements(ownModule, ownScope, context, caller);
+			return;
+		}
+
+		// The body sees the type parameters with what the `impl` requires of them.
+		var previous = new TypeDefine?[this.requirements.Length];
+		for (int i = 0; i < this.requirements.Length; ++i)
+		{
+			previous[i] = this.requirements[i].parameter.scopedConstraint;
+			this.requirements[i].parameter.scopedConstraint = this.requirements[i].trait;
+		}
+		try
+		{
+			this.resolveOwnStatements(ownModule, ownScope, context, caller);
+		}
+		finally
+		{
+			for (int i = 0; i < this.requirements.Length; ++i) this.requirements[i].parameter.scopedConstraint = previous[i];
+		}
+	}
+
+	private void resolveOwnStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
+	{
 		AutoInit.validate(this);
 		if (this.parameters != null)
 		{
@@ -482,6 +507,55 @@ public class FuncDefine : KeyDefine
 		if (!this.hasMatchingParameter(0, typeBDefine, receiverType)) return false;
 
 		return true; // Match!
+	}
+
+	// What `impl List<Item Equal> { }` requires of a type parameter of the type for the functions written in it.
+	// Such a function exists only for the specializations whose type arguments fit.
+	internal sealed class Requirement(GenericDefine parameter, TypeDefine trait)
+	{
+		internal readonly GenericDefine parameter = parameter;
+		internal readonly TypeDefine trait = trait;
+	}
+	internal Requirement[]? requirements;
+	internal static readonly System.Collections.Generic.List<FuncDefine> withRequirements = new();
+
+	internal bool fitsSpecialization(UsedGenerics? specialization)
+	{
+		if (this.requirements == null || specialization == null) return true;
+		foreach (var requirement in this.requirements)
+		{
+			if (requirement.parameter.index >= specialization.arguments.Length) continue;
+			if (!GenericDefine.fitsTrait(specialization.arguments[requirement.parameter.index], requirement.trait)) return false;
+		}
+		return true;
+	}
+
+	// A call of a function with requirements: the type arguments of the receiver must fit.
+	internal void validateRequirements(TypeName? receiverType, Token token)
+	{
+		if (this.requirements == null) return;
+		var arguments = receiverType?.usedGenerics?.arguments ?? receiverType?.genericArgs;
+		foreach (var requirement in this.requirements)
+		{
+			var parameter = requirement.parameter;
+			var traitName = requirement.trait.nameToken.toText();
+			if (arguments == null || parameter.index >= arguments.Length)
+			{
+				// Called on the type itself, from one of its own functions.
+				if (parameter.getConstraint() == requirement.trait) continue;
+				throw new Compiler.Error($"`{this.nameToken.toText()}` requires `{parameter.nameToken.toText()}` to be `{traitName}`. Call it from a function written in an `impl` with that requirement: {token.toError()}");
+			}
+			var previous = parameter.scopedConstraint;
+			parameter.scopedConstraint = requirement.trait;
+			try
+			{
+				parameter.validateArgument(arguments[parameter.index], this, token);
+			}
+			finally
+			{
+				parameter.scopedConstraint = previous;
+			}
+		}
 	}
 
 	internal bool hasInferredParameters()

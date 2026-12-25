@@ -183,7 +183,8 @@ The sections below are normative; the table is a summary.
 - **Memory storage**: none. A trait has no fields and no instances.
 - **Allowed members**: `func`, as a declaration without a body: `func me.area() Num`.
 - **Declaring**:
-	- A trait holds member functions only, each written `func me.name(parameters) Result` and without a body. A body, a field, an `init`, a `def`, an `iter` or an operator in a trait is an error.
+	- A trait holds member functions only, each written `func me.name(parameters) Result` and without a body. A body, a field, an `init`, a `def`, an `iter` or an operator other than `==` in a trait is an error.
+	- **`Me`** names the type that implements the trait, as in `func me == (other Me) Bool`. A function that implements it takes its own type in that place, without marks. A trait that names `Me` is the constraint of a type parameter only: it cannot be the type of a binding, because a binding does not know the type of its instance.
 	- A trait may name a category as its base, `trait Killable Entity` or `trait Shown Object`. Only a type of that category implements it. A trait without a base is implemented by a type of any category. No other base is allowed, and a trait is never the base of a type.
 - **Implementing**:
 	- `impl Type as SomeTrait { ... }` makes `Type` implement the trait. It is written at module scope, in the module that declares `Type` or the module that declares `SomeTrait`, and once for each pair of type and trait. `Type` is not generic.
@@ -223,6 +224,10 @@ The sections below are normative; the table is a summary.
 - `impl Type as SomeTrait { ... }` implements the trait `SomeTrait` for `Type` (see "`trait`" above).
 
 - A module-scope `impl Type { ... }` adds declarations to an existing non-generic type with a code body. The target may be module-qualified.
+- **A generic type** is extended with its type parameters written as it declares them, `impl List<Item> { ... }`. Such an `impl` holds functions and iterators only, and is written in the module of the type.
+	- A type parameter may be followed by a trait, `impl List<Item Equal> { ... }`. That is a requirement of the functions in this `impl`, not of the type: inside them a value of `Item` has the functions of the trait, and they exist only for the specializations whose type argument fits ("Type aliases and generic parameters"). `List<Dot>` is a valid type whether or not `Dot` is `Equal`; calling `contains` on it is the error.
+	- A function of the type that is written outside such an `impl` cannot call one written inside it, since it is written for every type argument.
+	- A generic type cannot implement a trait yet (`impl List<Item> as SomeTrait`).
 - An `impl` in the type's module can add instance fields, globals, constants, and functions. An `impl` in another module can add globals, constants, and functions; it cannot add instance fields, initializers, or finalizers.
 - A cross-module `impl` may add one kind of constructor: a conversion, an `init` marked `@autoInit` (see "Conversions").
 - **Visibility.** An `impl` written in the type's own module is part of the type and is found wherever the type is. A member added by an `impl` in another module `X` is found through the type only where `X` is in view:

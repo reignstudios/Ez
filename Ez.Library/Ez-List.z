@@ -148,3 +148,33 @@ piece List<Item>
 		else { me.reserve(me.capacity * 2) }
 	}
 }
+
+# For a list whose items compare with `==`.
+impl List<Item Equal>
+{
+	# The index of the first item equal to `item`. Gives `me.count` when there is none.
+	func me.indexOf(item Item) Count
+	{
+		var i Count = 0
+		for i < me.count {
+			if me.items[i] == item { return i }
+			i += 1
+		}
+		return me.count
+	}
+
+	# Whether an item equal to `item` is in the list.
+	func me.contains(item Item) Bool
+	{
+		return me.indexOf(item) < me.count
+	}
+
+	# Removes the first item equal to `item`, as `removeAt` does. False when there is none.
+	func me.remove(item Item) Bool
+	{
+		var index = me.indexOf(item)
+		if index >= me.count { return false }
+		me.removeAt(index)
+		return true
+	}
+}

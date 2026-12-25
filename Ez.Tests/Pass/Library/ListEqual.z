@@ -1,0 +1,89 @@
+# `contains`, `indexOf` and `remove` exist on a list whose items compare with `==`.
+
+struct Point
+{
+	var me.x Int
+	var me.y Int
+	init(x Int, y Int) { me.x = x  me.y = y }
+	func me == (other Point) Bool { return me.x == other.x and me.y == other.y }
+}
+impl Point as Equal { }
+
+object Token
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+# A list of a type that does not compare still works; it only lacks these functions.
+struct Dot
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+init()
+{
+	var numbers = List<Int>()
+	numbers.add(4)
+	numbers.add(8)
+	numbers.add(15)
+	if !numbers.contains(8) { C.Lib.exit(1) }
+	if numbers.contains(9) { C.Lib.exit(2) }
+	if numbers.indexOf(15) != 2 { C.Lib.exit(3) }
+	if numbers.indexOf(16) != numbers.count { C.Lib.exit(4) }
+	if !numbers.remove(4) { C.Lib.exit(5) }
+	if numbers.remove(4) { C.Lib.exit(6) }
+	if numbers.count != 2 or numbers[0] != 8 { C.Lib.exit(7) }
+
+	var points = List<Point>()
+	points.add(Point(1, 2))
+	points.add(Point(3, 4))
+	if !points.contains(Point(3, 4)) { C.Lib.exit(8) }
+	if points.contains(Point(4, 3)) { C.Lib.exit(9) }
+	if !points.remove(Point(1, 2)) { C.Lib.exit(10) }
+	if points.count != 1 { C.Lib.exit(11) }
+
+	var names = List<Text>()
+	names.add("ann")
+	names.add("bob")
+	if names.indexOf("bob") != 1 { C.Lib.exit(12) }
+	if names.contains("cat") { C.Lib.exit(13) }
+	if !names.remove("ann") { C.Lib.exit(14) }
+	if names.count != 1 { C.Lib.exit(15) }
+
+	# Objects compare as instances.
+	var tokens = List<Token>()
+	tokens.add(Token(1))
+	tokens.add(Token(2))
+	ref second = tokens[1]
+	if tokens.indexOf(second) != 1 { C.Lib.exit(16) }
+	var loose = Token(2)
+	if tokens.contains(loose) { C.Lib.exit(17) }
+
+	# Weak references.
+	var watched = List<Token!>()
+	watched.add(tokens[0])
+	if !watched.contains(tokens[0]) { C.Lib.exit(18) }
+	if watched.contains(tokens[1]) { C.Lib.exit(19) }
+
+	# `Some` and `Many` have the same functions. Their `remove` moves the last item into the gap.
+	var some = Some<Int>()
+	some.add(1)
+	some.add(2)
+	some.add(3)
+	if some.indexOf(2) != 1 { C.Lib.exit(21) }
+	if !some.remove(1) { C.Lib.exit(22) }
+	if some[0] != 3 or some.contains(1) { C.Lib.exit(23) }
+
+	var many = Many<Point>()
+	many.add(Point(1, 1))
+	many.add(Point(2, 2))
+	if !many.contains(Point(2, 2)) { C.Lib.exit(24) }
+	if !many.remove(Point(1, 1)) { C.Lib.exit(25) }
+	if many.count != 1 { C.Lib.exit(26) }
+
+	var dots = List<Dot>()
+	dots.add(Dot(1))
+	if dots.count != 1 { C.Lib.exit(20) }
+}

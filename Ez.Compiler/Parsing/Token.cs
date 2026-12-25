@@ -397,6 +397,7 @@ public struct Token
 	internal static readonly Source source_Ez_Error = new Source("ErrorBase");
 	internal static readonly Source source_Ez_ObjectTrait = new Source("Object");
 	internal static readonly Source source_Ez_EntityTrait = new Source("Entity");
+	internal static readonly Source source_Ez_EqualTrait = new Source("Equal");
 
 	// C Library
 	internal static readonly Source source_C = new Source("C");

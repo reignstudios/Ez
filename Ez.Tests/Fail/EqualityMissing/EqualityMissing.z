@@ -1,0 +1,13 @@
+# A value type compares with `==` only when it declares it.
+struct Dot
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+init()
+{
+	var a = Dot(1)
+	var b = Dot(1)
+	if a == b { }
+}

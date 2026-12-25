@@ -51,7 +51,7 @@ init()
 - Operands are evaluated left to right, each once.
 - A [`Bool`](Bool.md) takes no arithmetic, and a number is not a logical operand.
 
-A type can give `+`, `-`, `*` and `/` a meaning of its own. See [Operator overloads](../Types/OperatorOverloads.md).
+A type can give `+`, `-`, `*`, `/` and `==` a meaning of its own. See [Operator overloads](../Types/OperatorOverloads.md).
 
 ## Specification
 

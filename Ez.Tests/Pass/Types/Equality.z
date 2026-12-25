@@ -1,0 +1,94 @@
+# A type declares `==`, and `!=` is its opposite.
+# Generic code compares values of a type parameter that is `Equal`.
+
+struct Point
+{
+	var me.x Int
+	var me.y Int
+	init(x Int, y Int) { me.x = x  me.y = y }
+	func me == (other Point) Bool { return me.x == other.x and me.y == other.y }
+}
+impl Point as Equal { }
+
+# An object with its own idea of equal.
+object Card
+{
+	var me.rank Int
+	init(rank Int) { me.rank = rank }
+	func me == (other Card) Bool { return me.rank == other.rank }
+}
+impl Card as Equal { }
+
+# An object without `==` compares as the instance.
+object Token
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+enum Suit { hearts  spades }
+
+func same(T Equal, a T, b T) Bool
+{
+	return a == b
+}
+
+func differ(a <T Equal>, b T) Bool
+{
+	return a != b
+}
+
+piece Pair<Item Equal>
+{
+	var me.first Item
+	var me.second Item
+	init(in first Item, in second Item) { me.first = take first  me.second = take second }
+	func me.isDouble() Bool { return me.first == me.second }
+}
+
+init()
+{
+	var a = Point(1, 2)
+	var b = Point(1, 2)
+	var c = Point(3, 2)
+	if a == b { } else { C.Lib.exit(1) }
+	if a != b { C.Lib.exit(2) }
+	if a == c { C.Lib.exit(3) }
+	if a != c { } else { C.Lib.exit(4) }
+
+	var ace = Card(1)
+	var other = Card(1)
+	var king = Card(13)
+	if ace != other { C.Lib.exit(5) }
+	if ace == king { C.Lib.exit(6) }
+
+	var one = Token(1)
+	var two = Token(1)
+	ref again = one
+	if one == two { C.Lib.exit(7) }
+	if one != again { C.Lib.exit(8) }
+
+	# Through a constraint.
+	if !same(Point, a, b) { C.Lib.exit(9) }
+	if same(Point, a, c) { C.Lib.exit(10) }
+	if !same(Card, ace, other) { C.Lib.exit(11) }
+	if !same(Int, 4, 4) { C.Lib.exit(12) }
+	if same(Num, 1.5, 2.5) { C.Lib.exit(13) }
+	if !same(Text, "ab", "ab") { C.Lib.exit(14) }
+	if same(Text, "ab", "ba") { C.Lib.exit(15) }
+	if !same(Suit, Suit.spades, Suit.spades) { C.Lib.exit(16) }
+	if same(Token, one, two) { C.Lib.exit(17) }
+	if !same(Token, one, again) { C.Lib.exit(18) }
+	if same(Bool, true, false) { C.Lib.exit(19) }
+
+	if differ(a, b) { C.Lib.exit(20) }
+	if !differ(a, c) { C.Lib.exit(21) }
+	if !differ(3, 4) { C.Lib.exit(22) }
+
+	var points = Pair<Point>(Point(5, 5), Point(5, 5))
+	if !points.isDouble() { C.Lib.exit(23) }
+	var numbers = Pair<Int>(1, 2)
+	if numbers.isDouble() { C.Lib.exit(24) }
+	var texts = Pair<Text>("x", "x")
+	if !texts.isDouble() { C.Lib.exit(25) }
+}

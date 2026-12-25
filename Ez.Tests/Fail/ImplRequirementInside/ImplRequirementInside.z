@@ -1,0 +1,12 @@
+# A function of the type itself cannot call one that requires more of its type parameter.
+piece Bag<Item>
+{
+	var me.items List<Item>
+	init() { me.items = List<Item>() }
+	func me.has(item Item) Bool { return me.items.contains(item) }
+}
+
+init()
+{
+	var bag = Bag<Int>()
+}

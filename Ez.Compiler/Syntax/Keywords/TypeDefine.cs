@@ -19,14 +19,39 @@ public class GenericDefine : TypeDefine
 
 	internal BuiltIn getBuiltInConstraint()
 	{
+		if (this.scopedConstraint != null) return BuiltIn.None;
 		this.getConstraint();
 		return this.builtIn;
+	}
+
+	// Inside a function of `impl List<Item Equal> { }`, and while one of its calls is checked: what that `impl`
+	// requires of this parameter.
+	internal TypeDefine? scopedConstraint;
+
+	// Whether a type argument fits `trait`, without reporting.
+	internal static bool fitsTrait(Generic argument, TypeDefine trait)
+	{
+		var name = argument.typeName;
+		var given = name?.getTypeDefine() ?? argument.typeNode.findTail<TypeName>()?.getTypeDefine();
+		given = given?.getTypeDefine() ?? given;
+		if (given == null) return false;
+		if (given is GenericDefine) return true;
+		var isReference = name != null && (name.hasPointerMarks() || name.isWeak() || name.hasQuestionMark());
+		if (trait == Compiler.ezTrait_Equal)
+		{
+			if (isReference) return true;
+			if (given.isNumeric || given.isBoolean || given.isEnum() || given.isTrait() || given == Compiler.ezType_Text?.getTypeDefine()) return true;
+			if ((given.isObject() || given.isEntity()) && given.findTraitImpl(trait) == null) return given.findEqualOperator() == null;
+		}
+		if (name != null && name.hasPointerMarks()) return false;
+		return given.findTraitImpl(trait) != null;
 	}
 
 	// What a type argument must be: a trait it implements, or the header type of its category (`Object`, `Entity`).
 	// Null without a constraint, and for a built-in one.
 	internal TypeDefine? getConstraint()
 	{
+		if (this.scopedConstraint != null) return this.scopedConstraint;
 		if (this.isConstraintResolved || this.constraintNode == null) return this.constraint;
 		this.isConstraintResolved = true;
 
@@ -59,7 +84,7 @@ public class GenericDefine : TypeDefine
 	internal void validateArgument(Generic argument, KeyDefine owner, Token token)
 	{
 		var wanted = this.getConstraint();
-		if (this.builtIn != BuiltIn.None)
+		if (this.builtIn != BuiltIn.None && this.scopedConstraint == null)
 		{
 			this.validateBuiltInArgument(argument, owner, token);
 			return;
@@ -74,6 +99,18 @@ public class GenericDefine : TypeDefine
 		var ownerName = owner.nameToken.toText();
 		var wantedName = wanted.nameToken.toText();
 		var marks = argument.typeName;
+		if (wanted == Compiler.ezTrait_Equal && given is not GenericDefine)
+		{
+			// A reference compares as the instance it refers to, and the built-in values compare themselves.
+			if (marks != null && (marks.hasPointerMarks() || marks.isWeak() || marks.hasQuestionMark())) return;
+			if (given.isNumeric || given.isBoolean || given.isEnum() || given.isTrait() || given == Compiler.ezType_Text?.getTypeDefine()) return;
+			if ((given.isObject() || given.isEntity()) && given.findTraitImpl(wanted) == null)
+			{
+				var own = given.findEqualOperator();
+				if (own == null) return; // Compared as the instance.
+				throw new Compiler.Error($"`{given.nameToken.toText()}` declares `==` ({own.nameToken.toError()}). Write `impl {given.nameToken.toText()} as {wantedName} {{ }}` so that `{ownerName}` compares with it: {token.toError()}");
+			}
+		}
 		if (marks != null && marks.hasPointerMarks())
 			throw new Compiler.Error($"`{ownerName}` requires `{parameter}` to be `{wantedName}`, and a pointer is not: {token.toError()}");
 
@@ -753,6 +790,7 @@ public class TypeDefine : KeyDefine
 	internal MemoryLayout? externLayout;
 	internal readonly ConcurrentDictionary<UsedGenerics, MemoryLayout> specializedMemoryLayouts = new();
 
+	internal bool usesMe; // For a `trait`: a function names `Me`, so the trait is a constraint only.
 	internal TypeDefine? traitCategory; // For a `trait` with a base: the header type of the category that may implement it.
 
 	// The traits this type implements itself, each by one `impl Type as Trait`.
@@ -788,6 +826,20 @@ public class TypeDefine : KeyDefine
 	}
 
 	// The `impl` that makes this type implement `trait`: its own, or the one of a base type.
+	// The `==` this type declares, itself or in a base type.
+	internal FuncDefine? findEqualOperator()
+	{
+		for (TypeDefine? type = this; type != null; type = type.getBaseDefine())
+		{
+			if (type.definition is not CodeScope { funcDefines: not null } scope) continue;
+			foreach (var function in scope.funcDefines)
+			{
+				if (function.nameToken.kind == Token.Kind.IsEqualOperator && function.meToken != null) return function;
+			}
+		}
+		return null;
+	}
+
 	internal bool isBuiltInTrait()
 	{
 		return this == Compiler.ezTrait_Object || this == Compiler.ezTrait_Entity;

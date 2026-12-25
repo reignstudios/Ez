@@ -64,6 +64,21 @@ struct Vec2
 - `struct` is planned to be the only category that allows mathematical operators ([Types.md](Types.md)). See the note below.
 - Operator overloads must be total ([Errors.md](Errors.md)).
 
+### Equality
+
+`==` and `!=` compare two values. What they compare depends on the type:
+
+- A number, a `Bool` and an `enum` compare by value, and a `Text` by its characters.
+- A reference compares as the instance it refers to: an optional (`Thing?`), a weak reference (`Thing!`), a pointer, and a binding of trait type.
+- An `object` or `entity` compares as the instance, unless its type declares `==`.
+- A `struct`, `piece`, `tuple` or `union` compares only when its type declares `==`. Without one, `a == b` is an error that names the declaration to write.
+- **Declaring it**: `func me == (other T) Bool { ... }`, a member function with one borrowed parameter and the result `Bool`. `a == b` calls it, and `a != b` is its opposite; `!=` is never declared. The parameter may be of another type, and a derived type inherits it.
+- A value compared with `nil`, and two values of which one is a reference, are compared as references, not through a declared `==`.
+- **In generic code**, two values of a type parameter compare only when the parameter is constrained to `Equal`, or to `Numeric`. `Equal` is the trait of the library that declares `func me == (other Me) Bool` ([Types.md](Types.md), "`trait`").
+	- These are `Equal` with no `impl`: numbers, `Bool`, enums, `Text`, every reference, and an `object` or `entity` that declares no `==` (compared as the instance).
+	- A type that declares `==` is `Equal` when it says so, `impl Point as Equal { }`. An `object` that declares `==` and has no such `impl` is rejected as a type argument, so generic code never compares it another way than `==` does.
+	- Each specialization calls its type's `==` directly, or compares the values where the type has none.
+
 ### Index operator
 
 A type declares what `value[index]` means with a member function named `[]`:

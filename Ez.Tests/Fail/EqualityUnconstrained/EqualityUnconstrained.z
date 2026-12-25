@@ -1,0 +1,10 @@
+# Comparing two values of a type parameter needs the constraint `Equal`.
+func same(T, a T, b T) Bool
+{
+	return a == b
+}
+
+init()
+{
+	var result = same(Int, 1, 2)
+}

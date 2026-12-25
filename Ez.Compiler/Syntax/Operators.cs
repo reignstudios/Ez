@@ -614,6 +614,8 @@ public class BinaryOperator : Operator
 				break;
 		}
 
+		if (operatorKind is Token.Kind.IsEqualOperator or Token.Kind.NotEqualOperator && this.token.line >= 0) this.resolveEquality(ownModule);
+
 		if (isMathOp)
 		{
 			var nodeATypeDef = this.nodeA.getTypeDefine()?.getTypeDefine(); // HACK TODO: Make `getActualTypeDefine()` to find aliased type.
@@ -847,10 +849,73 @@ public class BinaryOperator : Operator
 		return false;
 	}
 
+	private static bool isReference(TypeName name)
+	{
+		return name.hasPointerMarks() || name.isWeak() || name.hasQuestionMark();
+	}
+
+	// `a == b` and `a != b` on values of a type that declares `==`, or of a type parameter that is `Equal`,
+	// call that function. References, numbers, `Bool`, enums and `Text` compare as they always have.
+	private void resolveEquality(Module? ownModule)
+	{
+		var left = TakeAction.unwrapParentheses(this.nodeA);
+		var right = TakeAction.unwrapParentheses(this.nodeB);
+		if (left is Literal { token.kind: Token.Kind.NoneLiteral } || right is Literal { token.kind: Token.Kind.NoneLiteral }) return;
+		var aName = this.nodeA.getTypeName();
+		var bName = this.nodeB.getTypeName();
+		if (aName == null || bName == null || isReference(aName) || isReference(bName)) return;
+		var a = aName.getTypeDefine();
+		a = a?.getTypeDefine() ?? a;
+		var b = bName.getTypeDefine();
+		b = b?.getTypeDefine() ?? b;
+		if (a == null || b == null) return;
+
+		if (a is GenericDefine parameter)
+		{
+			if (parameter.valueType != null || b.isNumeric) return;
+			if (parameter.getBuiltInConstraint() == GenericDefine.BuiltIn.Numeric) return;
+			var trait = parameter.getConstraintTrait();
+			var declared = trait?.findEqualOperator();
+			if (declared == null)
+				throw new Compiler.Error($"`{this.token.toText()}` needs to know that `{parameter.nameToken.toText()}` can be compared. Declare the type parameter as `{parameter.nameToken.toText()} Equal`: {this.token.toError()}");
+			if (b != a)
+				throw new Compiler.Error($"`{this.token.toText()}` compares two values of `{parameter.nameToken.toText()}`: {this.token.toError()}");
+			this.funcDefine = declared;
+			return;
+		}
+		if (b is GenericDefine || a.isNumeric || a.isBoolean || a.isEnum() || a.isTrait()) return;
+		if (isPlainText(aName)) return;
+
+		FuncDefine? found = null;
+		for (TypeDefine? search = a; search != null && found == null; search = search.getBaseDefine())
+		{
+			if (search.definition is CodeScope scope) found = scope.findOperatorFuncDefine(Token.Kind.IsEqualOperator, a, b, aName);
+		}
+		if (found != null)
+		{
+			if (found.getTypeDefine() != Compiler.ezType_Bool)
+				throw new Compiler.Error($"`==` of `{a.nameToken.toText()}` must return a `Bool` ({found.nameToken.toError()}): {this.token.toError()}");
+			this.funcDefine = found;
+			ownModule!.addUsedFuncDefine(found);
+			if (found.ownModule != ownModule) found.isUsedByOtherModules = true;
+			return;
+		}
+
+		// An `object` or `entity` without `==` compares as the instance. A value type has nothing to compare with.
+		if (a.isAlias() || a.hasAttribute<ExternAttribute>()) return;
+		if (a.isStruct() || a.isUnion() || a.isTuple() || a.keyToken.kind == Token.Kind.PieceKeyword)
+		{
+			var name = a.nameToken.toText();
+			var other = b == a ? name : b.nameToken.toText();
+			throw new Compiler.Error($"`{name}` has no `==` for a `{other}`. Declare `func me == (other {other}) Bool` in `{name}`: {this.token.toError()}");
+		}
+	}
+
 	public override TypeName? getTypeName()
 	{
 		if (this.funcDefine != null)
 		{
+			if (this.funcDefine.nameToken.kind == Token.Kind.IsEqualOperator) return Compiler.ezType_Bool?.getTypeName();
 			return this.funcDefine.getTypeName()?.substituteGenerics(this.nodeA.getTypeName());
 		}
 
@@ -877,6 +942,7 @@ public class BinaryOperator : Operator
 	{
 		if (this.funcDefine != null)
 		{
+			if (this.funcDefine.nameToken.kind == Token.Kind.IsEqualOperator) return Compiler.ezType_Bool;
 			return this.funcDefine.getTypeDefine();
 		}
 

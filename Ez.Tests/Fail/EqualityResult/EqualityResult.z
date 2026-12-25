@@ -1,0 +1,13 @@
+# `==` returns a `Bool`.
+struct Dot
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+	func me == (other Dot) Int { return 1 }
+}
+
+init()
+{
+	var a = Dot(1)
+	if a == a { }
+}

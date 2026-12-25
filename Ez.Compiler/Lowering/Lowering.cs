@@ -2542,12 +2542,38 @@ internal sealed class Lowering
 		return IrValue.read(IrPlace.ofField(place, symbol, fieldType));
 	}
 
+	// `a == b` through a declared `==`. Null when the values compare without one: a type parameter bound to a
+	// number, a `Text`, a reference, or an `object` that declares none.
+	private IrValue? lowerEqualityCall(BinaryOperator oper)
+	{
+		var callee = oper.funcDefine!;
+		var context = this.typeOf(oper.nodeA);
+		if (callee.ownDefine is TypeDefine trait && trait.isTrait())
+		{
+			if (context == null || context.hasPointerMarks() || context.isWeak() || context.hasQuestionMark()) return null;
+			var define = context.getTypeDefine();
+			define = define?.getTypeDefine() ?? define;
+			var impl = define?.findTraitImpl(trait);
+			if (impl == null || !impl.functions.TryGetValue(callee, out var target)) return null;
+			callee = target;
+		}
+		var equal = this.lowerInvokeIn(callee, oper.nodeA, new[] { oper.nodeB }, null, true, null, context, null)!;
+		if (oper.token.kind == Token.Kind.NotEqualOperator) return IrValue.unary(IrUnaryOp.Not, equal, this.boolType());
+		return equal;
+	}
+
 	private IrValue lowerBinary(BinaryOperator oper)
 	{
 		if (oper.token.kind == Token.Kind.CastOperator) return this.lowerCast(oper);
 		if (oper.foldedLiteral != null) return this.lowerTextLiteral(oper.foldedLiteral.token.toText());
 		if (oper.concatCall != null) return this.lowerCall(oper.concatCall, null, true)!;
-		if (oper.funcDefine != null) return this.lowerInvoke(oper.funcDefine, oper.nodeA, new[] { oper.nodeB }, null, true, null)!;
+		if (oper.funcDefine != null)
+		{
+			if (oper.funcDefine.nameToken.kind != Token.Kind.IsEqualOperator)
+				return this.lowerInvoke(oper.funcDefine, oper.nodeA, new[] { oper.nodeB }, null, true, null)!;
+			var compared = this.lowerEqualityCall(oper);
+			if (compared != null) return compared;
+		}
 		if (oper.token.kind is Token.Kind.IsEqualOperator or Token.Kind.NotEqualOperator && this.isTextOperand(oper.nodeA) && this.isTextOperand(oper.nodeB))
 			return this.lowerTextEquality(oper);
 

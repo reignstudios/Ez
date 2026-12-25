@@ -64,6 +64,57 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 		return impl;
 	}
 
+	// `impl List<Item> { }` and `impl List<Item Equal> { }`: more functions for a generic type, written with its
+	// type parameters. A constraint after a parameter is a requirement of the functions in this `impl` only.
+	private void attachGeneric(TypeName genericTarget)
+	{
+		if (genericTarget.hasDecorations())
+			throw new Compiler.Error($"`impl` requires an undecorated type: {keyword.toError()}");
+		var type = lexicalScope.findNameDefine(genericTarget.token, true, null) as TypeDefine;
+		if (type == null || type is GenericDefine || type.definition is not CodeScope typeScope || type.genericDefines == null)
+			throw new Compiler.Error($"`impl {genericTarget.token.toText()}<...>` requires a generic type declaration with a body: {keyword.toError()}");
+		if (traitNode != null)
+			throw new Compiler.Error($"A generic type cannot implement a trait yet: {keyword.toError()}");
+		if (type.ownModule != module)
+			throw new Compiler.Error($"An `impl` of the generic type `{type.nameToken.toText()}` must be written in its module (`{type.ownModule?.textPath()}`) for now: {keyword.toError()}");
+
+		var arguments = genericTarget.genericArgs!;
+		var requirements = new System.Collections.Generic.List<FuncDefine.Requirement>();
+		var isNamed = arguments.Length == type.genericDefines.Length;
+		for (int i = 0; isNamed && i < arguments.Length; ++i)
+		{
+			var parameter = type.genericDefines[i];
+			if (arguments[i].typeNode is not TypeName written || written.genericArgs != null || written.hasDecorations() || !written.token.isText(parameter.nameToken))
+			{
+				isNamed = false;
+				break;
+			}
+			if (written.constraintNode == null) continue;
+			written.constraintNode.resolveStructure(module, lexicalScope, null);
+			var trait = written.constraintNode.getTypeDefine();
+			trait = trait?.getTypeDefine() ?? trait;
+			if (trait == null || !trait.isTrait() || written.constraintNode.getTypeName()?.hasDecorations() == true)
+				throw new Compiler.Error($"What an `impl` requires of `{parameter.nameToken.toText()}` must be a trait: {written.token.toError()}");
+			requirements.Add(new FuncDefine.Requirement(parameter, trait));
+		}
+		if (!isNamed)
+			throw new Compiler.Error($"An `impl` of a generic type names its type parameters as the type declares them, as in `impl {type.nameToken.toText()}<{type.genericDefines[0].nameToken.toText()}> {{ }}`: {keyword.toError()}");
+
+		var body = bodyParser.parseImplBody(module, type);
+		foreach (var node in body.nodes)
+		{
+			if (node is not FuncDefine { keyToken.kind: Token.Kind.FuncKeyword or Token.Kind.IterKeyword } function)
+				throw new Compiler.Error($"An `impl` of a generic type holds functions only: {keyword.toError()}");
+			if (requirements.Count != 0)
+			{
+				function.requirements = requirements.ToArray();
+				FuncDefine.withRequirements.Add(function);
+			}
+			function.ownScope = typeScope;
+			typeScope.addNode(function);
+		}
+	}
+
 	private void attach()
 	{
 		for (CodeScope? scope = lexicalScope; scope != null; scope = scope.owner?.ownScope as CodeScope)
@@ -77,6 +128,12 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 			}
 		}
 		
+		if (target is TypeName { genericArgs: not null } genericTarget)
+		{
+			this.attachGeneric(genericTarget);
+			return;
+		}
+
 		target.resolveStructure(module, lexicalScope, null);
 		
 		if (target.getTypeDefine() is not TypeDefine { definition: CodeScope typeScope } type || type is GenericDefine)

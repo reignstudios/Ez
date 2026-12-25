@@ -6,7 +6,7 @@ nav_order: 2200
 
 # Operator overloads
 
-A type declares an operator as a member function whose name is the operator: `func me + (other Vec2) Vec2`. The operators are `+`, `-`, `*` and `/`, and unary minus.
+A type declares an operator as a member function whose name is the operator: `func me + (other Vec2) Vec2`. The operators are `+`, `-`, `*` and `/`, unary minus, and `==`.
 
 ## Intent
 
@@ -33,6 +33,8 @@ struct Vec2
 
 	func me * (factor Num) { me.x *= factor  me.y *= factor }       # Changes `me`.
 	func me * (other Vec2) { me.x *= other.x  me.y *= other.y }     # Another right-hand type.
+
+	func me == (other Vec2) Bool { return me.x == other.x and me.y == other.y }
 }
 
 init()
@@ -46,13 +48,17 @@ init()
 	var back = -next
 	var scaled = next * velocity
 
+	if next != position { IO.print("moved") }  # `!=` is the opposite of `==`.
+
 	IO.print("`next.x` `velocity.x` `back.x` `scaled.x`")
 }
 ```
 
 ## Limits at a glance
 
-- Only `+`, `-`, `*`, `/` and unary minus can be declared. Comparison and the other operators cannot. For `[]` see [Indexing](Indexing.md).
+- Only `+`, `-`, `*`, `/`, unary minus and `==` can be declared. `<`, `>` and the other operators cannot. For `[]` see [Indexing](Indexing.md).
+- `==` returns a `Bool`, and `!=` is always its opposite. A `struct` or `piece` without `==` does not compare at all.
+- To let generic code such as `list.contains(item)` use your `==`, add `impl Vec2 as Equal { }`. See [Trait](Trait.md).
 - An overloaded operator keeps the precedence of the built-in one.
 - An operator must not `fail` or `fault`. See [Totality](../Errors/Totality.md).
 - Unary minus always declares its return type.
@@ -61,5 +67,6 @@ init()
 
 ## Specification
 
+- [Expressions and operators: Equality](../../Specification/Expressions.md#equality)
 - [Expressions and operators: Operator overloads](../../Specification/Expressions.md#operator-overloads), including the open questions on the form without a return type
 - [Expressions and operators: Operators](../../Specification/Expressions.md#operators), for precedence

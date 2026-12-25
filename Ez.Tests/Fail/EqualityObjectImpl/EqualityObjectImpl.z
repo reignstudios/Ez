@@ -1,0 +1,16 @@
+# An object that declares `==` says so with an `impl`, or generic code would compare instances instead.
+object Card
+{
+	var me.rank Int
+	init(rank Int) { me.rank = rank }
+	func me == (other Card) Bool { return me.rank == other.rank }
+}
+
+func same(T Equal, a T, b T) Bool { return a == b }
+
+init()
+{
+	var a = Card(1)
+	var b = Card(1)
+	var result = same(Card, a, b)
+}

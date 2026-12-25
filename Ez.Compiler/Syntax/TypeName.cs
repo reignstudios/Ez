@@ -64,6 +64,21 @@ public class TypeName : Name
 		this.genericArgs = genericArgs;
 	}
 
+	private bool isTraitMe;
+
+	private static TypeDefine? findEnclosingTrait(Scope? scope)
+	{
+		while (scope != null)
+		{
+			var owner = scope.owner;
+			if (owner is TypeDefine type) return type.isTrait() ? type : null;
+			if (owner is KeyDefine { ownDefine: TypeDefine ownerType }) return ownerType.isTrait() ? ownerType : null;
+			if (owner == null || owner.ownScope == scope) return null;
+			scope = owner.ownScope;
+		}
+		return null;
+	}
+
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		// Resolve generic arguments.
@@ -79,7 +94,15 @@ public class TypeName : Name
 		//base.resolveStructure(ownModule, ownScope);
 
 		// Resolve type-name defines during structure pass.
-		this.resolveDefine(ownModule, ownScope, context, null);
+		// Inside a trait, `Me` is the type that implements it. It is held as the trait until an `impl` says which.
+		var meTrait = this.genericArgs == null && context == null && this.token.toText() == "Me" ? findEnclosingTrait(ownScope) : null;
+		if (meTrait != null)
+		{
+			this.define = meTrait;
+			this.isTraitMe = true;
+			meTrait.usesMe = true;
+		}
+		else this.resolveDefine(ownModule, ownScope, context, null);
 
 		if (this.define is TypeDefine typeDef)
 		{
@@ -102,8 +125,8 @@ public class TypeName : Name
 			}
 		}
 
-		// Resolve name statements.
-		base.resolveStatements(ownModule, ownScope, context, caller);
+		// Resolve name statements. `Me` inside a trait is already bound to the trait.
+		if (!this.isTraitMe) base.resolveStatements(ownModule, ownScope, context, caller);
 
 		if (this.typeDefine == null)
 		{

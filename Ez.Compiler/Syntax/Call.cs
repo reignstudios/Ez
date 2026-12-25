@@ -286,6 +286,8 @@ public class Call : Bracket
 			this.hasExpandedArguments = true;
 		}
 
+		if (this.funcDefine.requirements != null) this.funcDefine.validateRequirements(this.getGenericContextTypeName(), this.openToken);
+
 		// Handle external use flag.
 		if ((this.funcDefine.keyToken.kind == Token.Kind.IterKeyword) != this.isIteratorCall)
 			throw new Compiler.Error($"Iterator calls are only allowed in `for name = iterator(...)`: {this.funcDefine.nameToken.toError()}");

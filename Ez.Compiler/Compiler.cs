@@ -101,6 +101,7 @@ public class Compiler
 	internal static TypeDefine? ezType_Error;
 	internal static TypeDefine? ezTrait_Object; // The trait every `object` implements.
 	internal static TypeDefine? ezTrait_Entity; // The trait every `entity` implements.
+	internal static TypeDefine? ezTrait_Equal; // `==`: what generic code asks of a type it compares.
 
 
 	private static readonly Token ezToken_uintPtr = Token.Name("UIntPtr");
@@ -253,6 +254,7 @@ public class Compiler
 		ezType_Error = ezModule.findTypeDefine(Token.source_Ez_Error.text);
 		ezTrait_Object = ezModule.findTypeDefine(Token.source_Ez_ObjectTrait.text);
 		ezTrait_Entity = ezModule.findTypeDefine(Token.source_Ez_EntityTrait.text);
+		ezTrait_Equal = ezModule.findTypeDefine(Token.source_Ez_EqualTrait.text);
 
 		// C types.
 		cType_Void = cModule.findTypeDefine(Token.source_C_Void.text);

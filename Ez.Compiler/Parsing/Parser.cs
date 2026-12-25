@@ -1618,6 +1618,7 @@ public struct Parser
 			case Token.Kind.MinusOperator:
 			case Token.Kind.MultiplyOperator:
 			case Token.Kind.DivideOperator:
+			case Token.Kind.IsEqualOperator: // `func me == (other T) Bool`. `!=` is its opposite.
 			case Token.Kind.ArrayPtr: // The index operator: `func me [](index Count) T`.
 				this.readNextToken();
 				if (this.token.kind == Token.Kind.EqualOperator)
@@ -1644,6 +1645,16 @@ public struct Parser
 				throw new Compiler.Error($"The index operator takes exactly one `Count` parameter: {nameToken.toError()}");
 			if (returnDefine == null)
 				throw new Compiler.Error($"The index operator requires a return type: {nameToken.toError()}");
+		}
+
+		if (nameToken.kind == Token.Kind.IsEqualOperator)
+		{
+			if (keyToken.kind != Token.Kind.FuncKeyword || meToken == null || ownDefine is not TypeDefine)
+				throw new Compiler.Error($"`==` is declared as a member function, `func me == (other T) Bool`: {nameToken.toError()}");
+			if (parameters.Length != 1 || parameters[0].isSpecializationParameter || parameters[0] is VarArgsParamDefine || parameters[0].isIn())
+				throw new Compiler.Error($"`==` takes exactly one borrowed parameter, the value to compare with: {nameToken.toError()}");
+			if (returnDefine == null)
+				throw new Compiler.Error($"`==` returns a `Bool`, as in `func me == (other T) Bool`: {nameToken.toError()}");
 		}
 
 		if (nameToken.kind == Token.Kind.ArraySet)
@@ -1675,7 +1686,8 @@ public struct Parser
 		if (ownDefine is TypeDefine { keyToken.kind: Token.Kind.TraitKeyword } trait)
 		{
 			// A trait lists what an implementing type offers. The functions are written by `impl Type as Trait`.
-			if (keyToken.kind != Token.Kind.FuncKeyword || meToken == null || nameToken.kind != Token.Kind.LowerCaseWord)
+			if (keyToken.kind != Token.Kind.FuncKeyword || meToken == null ||
+				(nameToken.kind != Token.Kind.LowerCaseWord && nameToken.kind != Token.Kind.IsEqualOperator))
 				throw new Compiler.Error($"A `trait` declares member functions only, as `func me.name(...)`: {nameToken.toError()}");
 			if (funcDefinition != null)
 				throw new Compiler.Error($"A function of a `trait` has no body: `{nameToken.toText()}` is written by each `impl ... as {trait.nameToken.toText()}`: {nameToken.toError()}");

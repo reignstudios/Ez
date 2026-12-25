@@ -1,0 +1,14 @@
+# `Equal` names `Me`, so it is a constraint and not the type of a binding.
+object Card
+{
+	var me.rank Int
+	init(rank Int) { me.rank = rank }
+	func me == (other Card) Bool { return me.rank == other.rank }
+}
+impl Card as Equal { }
+
+init()
+{
+	var card = Card(1)
+	ref any Equal = card
+}

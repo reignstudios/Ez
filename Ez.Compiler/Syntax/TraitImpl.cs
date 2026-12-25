@@ -27,6 +27,7 @@ internal sealed class TraitImpl
 	internal static void begin()
 	{
 		all.Clear();
+		FuncDefine.withRequirements.Clear();
 		inheritedUses.Clear();
 		moduleUses.Clear();
 	}
@@ -64,6 +65,8 @@ internal sealed class TraitImpl
 
 		var targetText = targetDefine.nameToken.toText();
 		var sourceText = sourceDefine.nameToken.toText();
+		if (targetDefine.isTrait() && targetDefine.usesMe)
+			throw new Compiler.Error($"`{targetText}` names `Me`, the type that implements it, so it is the constraint of a type parameter only and cannot be the type of a binding: {where.toError()}");
 		if (!targetDefine.isTrait())
 			throw new Compiler.Error($"A binding of the trait `{sourceText}` does not convert to `{targetText}`: it does not know the type of the instance it refers to: {where.toError()}");
 		if (sourceDefine.isTrait())
@@ -130,6 +133,27 @@ internal sealed class TraitImpl
 		foreach (var package in Compiler.packages)
 		{
 			if (package.definition is CodeScope scope) declareTables(scope);
+		}
+
+		// A function of `impl List<Item Equal> { }` is written for each specialization that fits, called or not,
+		// so the module of the type declares what those specializations call.
+		foreach (var function in FuncDefine.withRequirements)
+		{
+			if (function.ownDefine is not TypeDefine { usedGenerics: not null } owner) continue;
+			foreach (var specialization in owner.usedGenerics)
+			{
+				if (!function.fitsSpecialization(specialization)) continue;
+				foreach (var requirement in function.requirements!)
+				{
+					if (requirement.parameter.index >= specialization.arguments.Length) continue;
+					var argument = specialization.arguments[requirement.parameter.index];
+					var given = actualType(argument.typeName) ?? argument.typeNode.findTail<TypeName>()?.getTypeDefine();
+					given = given?.getTypeDefine() ?? given;
+					if (given == null || given is GenericDefine) continue;
+					var impl = given.findTraitImpl(requirement.trait);
+					if (impl != null) recordUse(owner.ownModule, impl);
+				}
+			}
 		}
 
 		foreach (var use in moduleUses)
@@ -227,11 +251,35 @@ internal sealed class TraitImpl
 			{
 				if (function.keyToken.kind != Token.Kind.FuncKeyword || function.meToken == null) continue;
 				if (!function.nameToken.isText(wanted.nameToken)) continue;
-				if (TypeDefine.hasSameParameters(function, wanted)) return function;
+				if (hasParametersOf(function, wanted, type)) return function;
 				sameName = function;
 			}
 		}
 		return null;
+	}
+
+	// As `TypeDefine.hasSameParameters`, with `Me` in the trait's function standing for `type`.
+	private static bool hasParametersOf(FuncDefine function, FuncDefine wanted, TypeDefine type)
+	{
+		if (wanted.ownDefine is not TypeDefine { usesMe: true } trait) return TypeDefine.hasSameParameters(function, wanted);
+		var count = function.parameters == null ? 0 : function.parameters.Length;
+		if (count != (wanted.parameters == null ? 0 : wanted.parameters.Length)) return false;
+		for (var i = 0; i < count; ++i)
+		{
+			var a = function.parameters![i];
+			var b = wanted.parameters![i];
+			if (a.keyToken.kind != b.keyToken.kind) return false;
+			var aType = a.getTypeName();
+			var bType = b.getTypeName();
+			if (aType == null || bType == null) return false;
+			if (actualType(bType) == trait)
+			{
+				if (actualType(aType) != type || aType.hasPointerMarks() || aType.isWeak() || aType.hasQuestionMark()) return false;
+				continue;
+			}
+			if (!UsedGenerics.typeNamesMatch(aType, bType)) return false;
+		}
+		return true;
 	}
 
 	private static bool hasSameResult(FuncDefine first, FuncDefine second)

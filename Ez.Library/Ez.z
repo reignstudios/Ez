@@ -67,6 +67,13 @@ error ErrorBase
 trait Object ObjectBase { }
 trait Entity EntityBase { }
 
+# A type whose values compare with `==`. `Me` is the type that implements it.
+# Numbers, `Bool`, enums, `Text` and references are `Equal` already.
+trait Equal
+{
+	func me == (other Me) Bool
+}
+
 error Problem ErrorBase
 {
 	var me.message Text

@@ -1,0 +1,13 @@
+# `contains` exists only on a list whose items compare with `==`.
+struct Dot
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+init()
+{
+	var dots = List<Dot>()
+	dots.add(Dot(1))
+	if dots.contains(Dot(1)) { }
+}

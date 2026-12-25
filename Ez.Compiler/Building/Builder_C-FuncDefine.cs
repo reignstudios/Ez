@@ -7,6 +7,9 @@ public partial class Builder_C
 {
 	public override void writeFuncDefine(StreamWriter writer, FuncDefine funcDef, int tabCount)
 	{
+		// A function of `impl List<Item Equal> { }` exists only for the specializations that fit.
+		if (funcDef.requirements != null && funcDef.ownDefine == this.activeGenericTypeDefine && !funcDef.fitsSpecialization(this.activeGenerics)) return;
+
 		if (funcDef.parameters?.Any(parameter => parameter.isSpecializationParameter) != true)
 		{
 			this.writeFunctionSpecialization(writer, funcDef, tabCount);
