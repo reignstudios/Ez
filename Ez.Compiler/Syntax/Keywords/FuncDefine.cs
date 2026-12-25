@@ -11,6 +11,14 @@ public class FuncDefine : KeyDefine
 	internal bool isAlias => this.aliasExpression != null;
 	internal bool isInitializerDefine;
 	internal Node? aliasExpression;
+	internal bool isInjectedInit; // The `init()` of a type that declares no `init`.
+	internal bool isInjectedInitUsed;
+	internal System.Collections.Generic.List<VarDefine>? genericDefaults; // Fields of a generic parameter's type this `init` leaves to their default.
+	internal System.Collections.Generic.List<FuncDefine>? defaultInits; // The `init()`s this `init` runs to give fields, or the base part, their default.
+	internal Compiler.Error? injectedInitError; // Why the compiler cannot write it; reported when it is used.
+	// Full setup of `me` (see `TakeAction`): the defaults written before a statement that uses `me` as a whole.
+	internal System.Collections.Generic.Dictionary<Node, InitSetup>? initSetupBefore;
+	internal bool isInitSetupAnalyzed;
 
 	public FuncDefine(
 		Module? ownModule,

@@ -1,0 +1,17 @@
+# A field of the base type belongs to the base part, which `me.base(...)` builds first.
+object Animal
+{
+	var me.legs Int
+	init(legs Int) { me.legs = legs }
+}
+
+object Dog Animal
+{
+	init()
+	{
+		me.legs = 3
+		me.base(4)
+	}
+}
+
+init() { var dog = Dog() }

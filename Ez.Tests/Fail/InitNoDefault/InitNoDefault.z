@@ -1,0 +1,15 @@
+# A field whose type has no `init()` has no default, so the `init` must assign it.
+object Part
+{
+	var me.size Int
+	init(size Int) { me.size = size }
+}
+
+object Thing
+{
+	var me.part Part
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+init() { var thing = Thing(1) }

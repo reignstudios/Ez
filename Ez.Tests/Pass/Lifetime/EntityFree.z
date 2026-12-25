@@ -9,7 +9,7 @@ entity Unit {
 }
 
 entity DerivedUnit Unit {
-	init(x Int) { me.position.x = x }
+	init(x Int) { me.base(x) }
 }
 
 init() {

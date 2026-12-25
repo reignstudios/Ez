@@ -1,0 +1,17 @@
+# `me.base(...)` runs on every path, or on none.
+object Animal
+{
+	var me.legs Int
+	init() { me.legs = 4 }
+	init(legs Int) { me.legs = legs }
+}
+
+object Dog Animal
+{
+	init(lame Bool)
+	{
+		if lame { me.base(3) }
+	}
+}
+
+init() { var dog = Dog(true) }

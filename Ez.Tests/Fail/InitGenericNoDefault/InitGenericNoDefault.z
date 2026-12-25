@@ -1,0 +1,14 @@
+# A field of a generic parameter's type is left to its default, and the type it is bound to here has none.
+object Part
+{
+	var me.size Int
+	init(size Int) { me.size = size }
+}
+
+object Box<T>
+{
+	var me.item T
+	init() { }
+}
+
+init() { var box = Box<Part>() }

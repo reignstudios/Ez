@@ -51,7 +51,7 @@ init()
 
 ## Limits at a glance
 
-- The `init` must call `me.base(size)` exactly once, before it touches `me`. This is not checked.
+- The `init` calls `me.base(size)` exactly once on every path, before it touches `me`.
 - Indexing the trailing array has no bounds check.
 - A memory type has one owner and cannot be weakly referenced.
 - It cannot declare a base or be used as one.

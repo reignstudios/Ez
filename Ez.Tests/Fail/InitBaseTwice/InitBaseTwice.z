@@ -1,0 +1,17 @@
+# The base part is built once.
+object Animal
+{
+	var me.legs Int
+	init(legs Int) { me.legs = legs }
+}
+
+object Dog Animal
+{
+	init()
+	{
+		me.base(4)
+		me.base(3)
+	}
+}
+
+init() { var dog = Dog() }

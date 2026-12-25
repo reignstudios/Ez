@@ -5,11 +5,11 @@ entity Camera3D Node3D
 	
 	init(context Context, fov Num)
 	{
+		me.base()
 		var viewSize = ViewSize(context)
 		me.viewPlanes = ViewPlanes(1, 1000)
 		me.perspective(viewSize, fov)
 		me.viewPort.reset()
-		me.base()
 	}
 	
 	func me.perspective(size ViewSize, fov Num)

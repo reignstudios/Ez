@@ -1,0 +1,101 @@
+# A type without an `init` gets `init() { }`. Generic fields, aspects and the base part take their defaults too,
+# and a use of `me` as a whole writes the defaults first.
+
+var built Int = 0
+
+object Leaf
+{
+	var me.v Int
+	init() { me.v = 7  built += 1 }
+}
+
+struct Pair
+{
+	var me.a Int
+	var me.b Int
+}
+
+# A generic field takes the default of the type it is bound to.
+object Box<T>
+{
+	var me.item T
+	var me.count Int
+	init() { }
+	init(count Int) { me.count = count }
+}
+
+aspect Life
+{
+	var me.hp Int
+	var me.max Int
+	init() { me.hp = 10 }
+	init(hp Int) { me.hp = hp  me.max = hp }
+}
+
+aspect Tag
+{
+	var me.code Int
+}
+
+entity Ship
+{
+	var me.life Life
+	var me.tag Tag
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+# No `init`: every field, aspects included, takes its default.
+entity Rock
+{
+	var me.life Life
+	var me.weight Int
+}
+
+# A function called on `me` needs `me` complete, so the defaults are written before the call and it may overwrite them.
+piece Filled
+{
+	var me.a Int
+	var me.b Int
+	var me.leaf Leaf
+	init() { me.fill() }
+	init(skip Bool)
+	{
+		if !skip { me.fill() }
+	}
+	init(times Int)
+	{
+		for i = Int.countTo(times) { me.bump() }
+	}
+	func me.fill() { me.a = 1  me.b = 2 }
+	func me.bump() { me.a += 1 }
+}
+
+init()
+{
+	var ints = Box<Int>()
+	if ints.item != 0 or ints.count != 0 { C.Lib.exit(1) }
+	var leaves = Box<Leaf>(3)
+	if leaves.item.v != 7 or leaves.count != 3 { C.Lib.exit(2) }
+	var texts = Box<Text>()
+	if texts.item != "" { C.Lib.exit(3) }
+	var pairs = Box<Pair>()
+	if pairs.item.a != 0 or pairs.item.b != 0 { C.Lib.exit(4) }
+	if built != 1 { C.Lib.exit(5) }
+
+	ref ship = Ship(4)
+	if ship.life.hp != 10 or ship.life.max != 0 or ship.tag.code != 0 or ship.n != 4 { C.Lib.exit(6) }
+	ref rock = Rock()
+	if rock.life.hp != 10 or rock.weight != 0 { C.Lib.exit(7) }
+
+	var filled = Filled()
+	if filled.a != 1 or filled.b != 2 or filled.leaf.v != 7 { C.Lib.exit(8) }
+	var skipped = Filled(true)
+	if skipped.a != 0 or skipped.b != 0 or skipped.leaf.v != 7 { C.Lib.exit(9) }
+	var unskipped = Filled(false)
+	if unskipped.a != 1 or unskipped.b != 2 { C.Lib.exit(10) }
+	var bumped = Filled(3)
+	if bumped.a != 3 or bumped.b != 0 or bumped.leaf.v != 7 { C.Lib.exit(11) }
+	var still = Filled(0)
+	if still.a != 0 or still.leaf.v != 7 { C.Lib.exit(12) }
+}

@@ -72,7 +72,9 @@ init()
 
 ## Limits at a glance
 
-- A derived `init` calls its base `init` once when the base has one. That every path does so is not checked yet.
+- Every field is set up when an `init` ends: assigned on every path, or left to its default on every path. See [Default construction](Defaults.md).
+- `me.base(args)` runs once on every path, or on none when the base type has an `init()`.
+- `me(args)` comes before anything else touches `me`.
 - No member can be named `base`, and `me.base` has no use other than the call `me.base(args)`.
 - An `init` cannot call itself with `me(args)`, and a `memory` type cannot use `me(args)` yet.
 - Two overloads cannot differ only in which numeric type a value parameter has.
@@ -83,5 +85,6 @@ init()
 ## Specification
 
 - [Construction and finalization: Constructors and base initialization](../../Specification/Construction.md#constructors-and-base-initialization)
+- [Construction and finalization: Full setup](../../Specification/Construction.md#full-setup)
 - [Construction and finalization: Named initializers](../../Specification/Construction.md#named-initializers)
 - [Functions: Overloads](../../Specification/Functions.md#overloads)

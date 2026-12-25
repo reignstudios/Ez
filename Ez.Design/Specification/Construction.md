@@ -9,8 +9,8 @@ Part of the [Ez language specification](../Overview.md).
 - **Base call**: Inside an initializer, `me.base(args)` selects an initializer overload on the immediate base. It initializes that base subobject of the same instance.
 - **Delegating call**: Inside an initializer, `me(args)` selects another unnamed initializer of the same type and runs it on the same instance. An initializer cannot select itself. A `memory` type cannot delegate yet.
 - **`base` is a protected name**: no member (field or function) can be named `base`. `me.base` is only valid as the call `me.base(args)` inside an `init`: it cannot be read, assigned, taken, freed, copied or re-aimed. A type without a written base type has no `me.base`, except a `memory` type (`me.base(size)`).
-- **Required call**: A derived initializer must invoke exactly one base initializer per construction when the base exposes initializers. Compiler-managed headers without a source initializer require no explicit call.
-- **Implementation status**: Inline and fixed-size heap constructors use a storage wrapper and an internal initializer with explicit base calls. Concrete `memory` constructors obtain storage at the `me.base(size)` call site. Owning fields of `me` are tracked through an `init`, including on its failure exits ([Errors.md](Errors.md)). Enforcing the required base call on every execution path is deferred.
+- **Required call**: The base part is built exactly once per construction. See "Full setup" below for what that asks of an initializer. Compiler-managed headers without a source initializer require no call.
+- **Implementation status**: Inline and fixed-size heap constructors use a storage wrapper and an internal initializer with explicit base calls. Concrete `memory` constructors obtain storage at the `me.base(size)` call site. Owning fields of `me` are tracked through an `init`, including on its failure exits ([Errors.md](Errors.md)).
 
 ### Inline Storage (`struct`, `piece`, `tuple`)
 - **Construction**: The constructor wrapper creates an inline value, passes its address to the initializer, and returns the initialized value.
@@ -22,7 +22,42 @@ Part of the [Ez language specification](../Overview.md).
 
 ### Variable-Size Heap Storage (`memory`)
 - **Construction**: The `Memory` base constructor allocates `sizeof(Memory) + size` bytes and initializes the header. The concrete constructor treats that allocation as storage for its own type and runs its initializer on it.
-- **Base call**: Only `Memory` takes a required `size C.Size` parameter. Concrete constructors choose their own parameters and may compute the size in local variables before calling `me.base(size)`. The call evaluates its argument once and assigns the allocated storage to `me`. Accessing `me` before allocation, or omitting or repeating the call on an execution path, is currently unchecked and unsafe.
+- **Base call**: Only `Memory` takes a required `size C.Size` parameter. Concrete constructors choose their own parameters and may compute the size in local variables before calling `me.base(size)`. The call evaluates its argument once and assigns the allocated storage to `me`. Using `me` before the call, and omitting or repeating the call on a path, are compile errors ("Full setup").
+
+## Full setup
+
+Storage is not zeroed when an instance is constructed, and a reused slot still holds what the previous instance left. So every field is given a value by a real write, either by the `init` or by the compiler.
+
+- **The rule**: At every exit of an `init` that is not a failure (the end of the body and every `return`), every field the type declares is set up, and the base part is built exactly once.
+- **Per field**: At such an exit a field is assigned on every path that reaches it, on no path, or on some paths.
+	- Every path: nothing is added.
+	- No path: the field's default is written. A field whose type has no default is a compile error that asks for an assignment.
+	- Some paths: a compile error. Assign the field on every path or on none.
+- **Defaults**:
+
+	| Type of the field | Default |
+	|---|---|
+	| A number | zero |
+	| `Bool` | `false` |
+	| An `enum` | its first value |
+	| `T?`, `T!`, a raw pointer | `nil` |
+	| Any other type | its `init()`: the unnamed initializer without parameters, written or compiler-written |
+
+	- A type whose every `init` takes arguments has no default.
+	- An `init()` that can fail is not a default: the field must be assigned, so that the failure is handled where it is visible.
+	- A `ref` or `out` field has no default, unless its type is `T?` or `T!`.
+	- An external (`@extern`) type has a default only when an `init()` is written for it.
+	- A flexible array is storage, not a value, and a field marked `@unset` is left as it is on purpose (padding in an external layout); both are exempt from the rule.
+- **Order**: Defaults written at one point are written in declaration order, after the base part.
+- **Compiler-written `init()`**: A `struct`, `piece`, `object`, `entity` or `aspect` that declares no `init` gets `init() { }`, so every field takes its default. A type that declares any `init`, named ones included, gets none. An `init` in an `impl` of the type's own module counts as declared; an `@autoInit` conversion another module adds does not. External types never get one. When a field has no default, the type has no `init()`: constructing it as `Type()`, or leaving a field of that type to its default, is a compile error that names the type and the field.
+- **Base part**: An `init` that calls `me.base(args)` on no path has the base type's `init()` run for it. When the base type has no `init()`, that is a compile error asking for the call. A call on some paths only, or twice on one path, is a compile error. A field the base type declares belongs to the base part: reading or assigning it builds the base part first, so `me.base(args)` comes before any use of an inherited field.
+- **`memory`**: `me.base(size)` runs exactly once on every path, before any use of `me`.
+- **Delegating call**: `me(args)` runs an `init` that sets up every field and the base part. It comes first: no field is assigned and no base call runs before it, and it runs at most once on a path. A later assignment to a field replaces the value and drops the old one.
+- **Using `me` as a whole**: Calling a function on `me`, passing `me`, or storing it needs a complete instance. The defaults still pending are written before the statement that holds the use, and from there every field is set up. A field without a default that is not assigned by then is a compile error, as is a field assigned on some paths only. When the use sits inside a branch or a loop, the defaults of the fields that statement does not assign are written before the whole statement.
+- **Failure**: A default written before a later `fail` counts as assigned, so the failure exit cleans it up ([Errors.md](Errors.md)).
+- **Generic fields**: A field whose type is a generic parameter takes the default of the type each specialization binds it to. A specialization that binds it to a type without a default, in a type whose `init` leaves the field to its default, is a compile error that names both.
+- **Exempt**: A `union` (its fields share storage), and a named initializer that forwards (`init unit = T(1, 0)`), which builds through another initializer.
+- **Implementation status**: A field that is read, or assigned in part (`me.place.x = x`), before it is assigned as a whole is not rejected yet; it counts as set up by hand and gets no default. An `all` loop inside an entity `init` is not treated as a use of `me`.
 
 ## Named initializers
 

@@ -1,0 +1,12 @@
+# A `memory` type has no storage before `me.base(size)`.
+memory Buffer
+{
+	var me.count Int
+	init(count Int)
+	{
+		me.count = count
+		me.base(C.sizeof(Buffer) - C.sizeof(Memory))
+	}
+}
+
+init() { var buffer = Buffer(4) }

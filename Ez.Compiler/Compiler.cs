@@ -827,7 +827,8 @@ public class Compiler
 
 				foreach (var helper in iteratorHelpers)
 				{
-					module.addUsedFuncDefine(helper);
+					// Passing a compiler-written `init()` along is not a use of it.
+					module.addUsedFuncDefine(helper, helper.isInjectedInit && !helper.isInjectedInitUsed);
 				}
 			}
 		}

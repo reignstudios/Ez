@@ -1,0 +1,14 @@
+# The base type has no `init()`, so the `init` must call `me.base(...)`.
+object Animal
+{
+	var me.legs Int
+	init(legs Int) { me.legs = legs }
+}
+
+object Dog Animal
+{
+	var me.name Text
+	init(name Text) { me.name = name }
+}
+
+init() { var dog = Dog("rex") }

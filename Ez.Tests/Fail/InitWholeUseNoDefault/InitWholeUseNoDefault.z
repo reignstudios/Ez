@@ -1,0 +1,19 @@
+# A function called on `me` needs `me` complete: a field without a default is assigned first.
+object Part
+{
+	var me.size Int
+	init(size Int) { me.size = size }
+}
+
+object Thing
+{
+	var me.part Part
+	init()
+	{
+		me.report()
+		me.part = Part(1)
+	}
+	func me.report() { }
+}
+
+init() { var thing = Thing() }

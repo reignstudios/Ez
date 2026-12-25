@@ -1,0 +1,14 @@
+# The `init` that `me(...)` calls sets up every field, so nothing is assigned before it.
+object Thing
+{
+	var me.n Int
+	var me.label Text
+	init(n Int, label Text) { me.n = n  me.label = label }
+	init(n Int)
+	{
+		me.label = "early"
+		me(n, "late")
+	}
+}
+
+init() { var thing = Thing(1) }

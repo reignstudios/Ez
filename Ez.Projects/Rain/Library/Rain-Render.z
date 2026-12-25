@@ -27,20 +27,13 @@ piece RenderPipe
 		
 	init(context Context, useDepth Bool, path const C.Char*, vertName const C.Char*, fragName const C.Char*, standard Bool, vertexStorageCount UInt32, fragmentSamplers UInt32)
 	{
-		me.depth = nil
-		me.depthTexture = nil
-		
 		# Load surface shaders. The pipeline keeps what it needs; they are released on exit.
 		var meshShader = MeshShader(context.device, path, vertName, fragName, vertexStorageCount, fragmentSamplers)
 		var vertShader = meshShader.vertexShader.gpuShader
 		var fragShader = meshShader.fragmentShader.gpuShader
 		
-		# Create depth texture.
 		var targetFormat = SDL.GPUTextureFormat.invalid
-		if useDepth {
-			targetFormat = SDL.GPUTextureFormat.d16_unorm
-			me.resizeDepth(context)
-		}
+		if useDepth { targetFormat = SDL.GPUTextureFormat.d16_unorm }
 		
 		# Create the pipelines.
 		var pipeTargetCount UInt32 = 1
@@ -59,6 +52,9 @@ piece RenderPipe
 				
 		me.pipeline = GraphicsPipe(context.device, pipeCreateInfo)
 		me.graphicsPipeline = me.pipeline.gpu
+		
+		# Create the depth texture. `me` is used as a whole here, so every field without a default is assigned above.
+		if useDepth { me.resizeDepth(context) }
 	}
 
 	func me.resizeDepth(context Context)
@@ -96,6 +92,10 @@ tuple RenderStep
 	{
 		# Fails when no command buffer or swapchain can be acquired.
 		# A step that was built must be submitted.
+		
+		# The targets are set by `begin`.
+		me.colorTargetInfo = SDL.GPUColorTargetInfo(nil)
+		me.depthTargetInfo = SDL.GPUDepthStencilTargetInfo(nil)
 		
 		me.commandBuffer = SDL.acquireGPUCommandBuffer(context.device)
 		if !me.commandBuffer {

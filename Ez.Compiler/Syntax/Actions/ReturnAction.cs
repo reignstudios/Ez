@@ -6,6 +6,7 @@ public class ReturnAction : KeyAction
 	public Node? result;
 	internal bool isYield => this.keyToken.kind == Token.Kind.YieldKeyword;
 	internal VarDefine[]? scopeExitFrees;
+	internal InitSetup? initSetup; // In an `init`: the defaults written at this exit.
 	internal readonly List<(int, FreeScope)> freeScopeExits = new();
 
 	public ReturnAction(

@@ -1,0 +1,18 @@
+# An `init()` that can fail is not a default.
+object Part
+{
+	var me.size Int
+	init()
+	{
+		if C.Lib.rand() < 0 { fail }
+		me.size = 1
+	}
+}
+
+object Thing
+{
+	var me.part Part
+	init(n Int) { }
+}
+
+init() { var thing = Thing(1) }

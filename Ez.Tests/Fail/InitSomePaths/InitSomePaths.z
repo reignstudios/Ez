@@ -1,0 +1,11 @@
+# A field is assigned on every path through an `init`, or on none.
+object Thing
+{
+	var me.n Int
+	init(big Bool)
+	{
+		if big { me.n = 100 }
+	}
+}
+
+init() { var thing = Thing(true) }

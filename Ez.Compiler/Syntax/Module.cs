@@ -142,8 +142,10 @@ public class Module : KeyDefine
 		return usedTypeDefine;
 	}
 
-	public void addUsedFuncDefine(FuncDefine funcDefine)
+	// `asDefault`: an `init()` that another `init` runs to give a field its default. That is a use only if that `init` is used.
+	public void addUsedFuncDefine(FuncDefine funcDefine, bool asDefault = false)
 	{
+		if (funcDefine.isInjectedInit && !asDefault) funcDefine.isInjectedInitUsed = true;
 		if (this.usedFuncDefines == null) this.usedFuncDefines = new FuncDefine[0];
 		if (this.usedFuncDefines.Contains(funcDefine)) return; // Already have it.
 
@@ -414,6 +416,17 @@ public class Module : KeyDefine
 					if (!member.isMember()) continue;
 					var name = member.getTypeName()?.substituteGenerics(usedType.define, specializations[i]);
 					var define = name?.getTypeDefine()?.getTypeDefine();
+					// A field of a generic parameter's type may be left to its default, which is the bound type's `init()`.
+					if (name != null && member.getTypeName()?.getTypeDefine() is GenericDefine)
+					{
+						var defaultInit = define == null ? null : InitDefault.findInit(define);
+						if (defaultInit != null && !name.isWeak() && !name.hasQuestionMark() && !name.hasPointerMarks())
+						{
+							this.addUsedFuncDefine(defaultInit, true);
+							usedType.define.ownModule?.addUsedFuncDefine(defaultInit, true);
+							if (defaultInit.ownModule != this || defaultInit.ownModule != usedType.define.ownModule) defaultInit.isUsedByOtherModules = true;
+						}
+					}
 					if (name == null || define == null || !name.hasConcreteGenericArgs()) continue;
 					if (name.isPointerWhenMember() && !hasIterator) continue;
 

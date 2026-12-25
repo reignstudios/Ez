@@ -1,0 +1,137 @@
+# A field an `init` never assigns takes its default: zero, `false`, the first `enum` value, `nil`, or the type's `init()`.
+
+var built Int = 0
+var dropped Int = 0
+
+enum Kind
+{
+	first
+	second
+}
+
+# No `init`: the compiler writes `init() { }`.
+struct Point
+{
+	var me.x Int
+	var me.y Int
+}
+
+piece Part
+{
+	var me.n Int
+	var me.label Text
+	init() { me.label = "part" }
+}
+
+object Leaf
+{
+	var me.v Int
+	init() { me.v = 7  built += 1 }
+	fini() { dropped += 1 }
+}
+
+object Holder
+{
+	var me.count Int
+	var me.ratio Num
+	var me.on Bool
+	var me.kind Kind
+	var me.maybe Leaf?
+	var me.leaf Leaf
+	var me.part Part
+	var me.point Point
+	var me.name Text
+
+	init(n Int)
+	{
+		# An early `return` takes the defaults too.
+		if n > 5 { return }
+		me.name = "small"
+		me.count = n
+	}
+
+	# Dirties every field, so that a reused slot would show what was left behind.
+	func me.dirty()
+	{
+		me.count = 99
+		me.ratio = 9.5
+		me.on = true
+		me.kind = Kind.second
+		me.maybe = Leaf()
+		me.point.x = 55
+		me.part.n = 44
+	}
+}
+
+# A default written before a failure is dropped by it.
+object Fragile
+{
+	var me.leaf Leaf
+	var me.n Int
+	init(n Int)
+	{
+		me.check()
+		if n < 0 { fail }
+		me.n = n
+	}
+	func me.check() { }
+}
+
+object Animal
+{
+	var me.legs Int
+	init() { me.legs = 4 }
+}
+
+# No `me.base()`: the base part is built by its `init()`.
+object Dog Animal
+{
+	var me.name Text
+	init(name Text) { me.name = name }
+}
+
+func tryFragile(n Int) Int
+{
+	var fragile = Fragile(n) !? return -1
+	return fragile.n
+}
+
+init()
+{
+	var point = Point()
+	if point.x != 0 or point.y != 0 { C.Lib.exit(1) }
+
+	if true {
+		var first = Holder(1)
+		first.dirty()
+	}
+	# The slot of `first` is reused here.
+	if true {
+		var second = Holder(9)
+		if second.count != 0 { C.Lib.exit(2) }
+		if second.ratio != 0.0 { C.Lib.exit(3) }
+		if second.on { C.Lib.exit(4) }
+		if second.kind != Kind.first { C.Lib.exit(5) }
+		if second.maybe != nil { C.Lib.exit(6) }
+		if second.leaf.v != 7 { C.Lib.exit(7) }
+		if second.part.n != 0 or second.part.label != "part" { C.Lib.exit(8) }
+		if second.point.x != 0 { C.Lib.exit(9) }
+		if second.name != "" { C.Lib.exit(10) }
+	}
+	if true {
+		var third = Holder(2)
+		if third.count != 2 or third.name != "small" { C.Lib.exit(11) }
+	}
+	# Three holders, each with a default leaf, and one leaf made by `dirty`.
+	if built != 4 or dropped != 4 { C.Lib.exit(12) }
+
+	built = 0
+	dropped = 0
+	if tryFragile(3) != 3 { C.Lib.exit(13) }
+	if built != 1 or dropped != 1 { C.Lib.exit(14) }
+	if tryFragile(-3) != -1 { C.Lib.exit(15) }
+	if built != 2 or dropped != 2 { C.Lib.exit(16) }
+
+	var dog = Dog("rex")
+	if dog.legs != 4 or dog.name != "rex" { C.Lib.exit(17) }
+}

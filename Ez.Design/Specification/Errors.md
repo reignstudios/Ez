@@ -77,6 +77,7 @@ An `init` may `fail`. Inside a fallible `init`, owning fields of `me` are tracke
 - At each failure exit, exactly the owning fields assigned on every path to that point are cleaned up.
 - An owning field assigned on only some paths to a failure exit is a compile error, as for locals.
 - Non-owning fields (numbers, structs, raw pointers) are not tracked.
+- A default the compiler wrote before the failure (when `me` was used as a whole, see "Full setup" in [Construction.md](Construction.md)) counts as assigned. A base part built by the base type's `init()` counts as built.
 
 | Storage | On failure |
 |---|---|

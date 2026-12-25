@@ -301,8 +301,49 @@ public class TypeDefine : KeyDefine
 		if (this.isNumeric && !this.isBoolean) this.injectNumericFunctions();
 		if (this.hasFreeFunc()) this.injectFreeFuncDefs();
 		if (this.isEntity()) this.injectEntityVars();
+		if (this.needsInjectedInit()) this.injectInit();
 
 		base.injectPreResolve(ownModule, ownScope, context);
+	}
+
+	// A type that declares no `init` gets `init() { }`: every field takes its default.
+	// An `init` in an `impl` of the type's own module counts as declared; one another module added does not.
+	private bool needsInjectedInit()
+	{
+		if (this is GenericDefine || this.isAlias() || this.isNumeric || this.ownModule == null) return false;
+		if (this.hasAttribute<ExternAttribute>() || InitDefault.isHeaderType(this)) return false;
+		switch (this.keyToken.kind)
+		{
+			case Token.Kind.StructKeyword:
+			case Token.Kind.PieceKeyword:
+			case Token.Kind.ObjectKeyword:
+			case Token.Kind.EntityKeyword:
+			case Token.Kind.AspectKeyword:
+				break;
+			default:
+				return false;
+		}
+		if (this.definition == null) return true;
+		if (this.definition is not CodeScope scope) return false;
+		if (scope.funcDefines != null)
+		{
+			foreach (var function in scope.funcDefines)
+			{
+				if (function.keyToken.kind == Token.Kind.InitKeyword && function.extensionScope == null) return false;
+			}
+		}
+		return true;
+	}
+
+	private void injectInit()
+	{
+		var module = this.ownModule!;
+		var scope = this.getOrCreateCodeScope();
+		var nodes = scope.injectTemplate(module.ownPackage!, module, this, $"<injected init of {this.nameToken.toText()}>", "init() { }");
+		foreach (var node in nodes)
+		{
+			if (node is FuncDefine function) function.isInjectedInit = true;
+		}
 	}
 
 	private void injectNumericFunctions()

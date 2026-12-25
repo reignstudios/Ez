@@ -167,29 +167,41 @@ It is how every entity fills its aspects today.
 
 **Decided: it is an error.** A field must be assigned as a whole before any part of it is read or written: `me.place = Place3D(x, y)`, or `me.place = Place3D()` followed by `me.place.x = x`. An aspect slot is already built in place by the calling convention, so this costs nothing and keeps one way of doing it; the injected `init()` of Stage 4 removes the pain of writing constructors for plain aspects. It also means a field is treated exactly like a local: no read before assignment, with or without a default. The default only fills a field that the `init` never touches. The 22 user lines migrate in Stage 4, once plain types have their injected `init()`.
 
-### Stage 3: defaults and their injection
+### Stage 3: defaults, the injected `init()` and whole uses (done)
 
-- One function answers "what is the default of this field's type" (`TypeDefine`): zero, `false`, first `enum` value, `nil`, the type's `init()`, zero-fill for `@extern`, or none. It is evaluated per specialization for generic types, and detects cycles.
-- The analysis records, per exit (and per first whole use, if question 1 is accepted), the fields that need a default there. Lowering writes them at those points (`Lowering.cs`, where the scope-exit frees of a `ReturnAction` are already emitted). A default of a type with `init()` is an ordinary constructor call into the field, so the module's used-function lists must include it (`addUsedFuncDefine`, as `withFieldFrees` does for destructors).
-- Failure exits are unchanged in shape: a field counts as assigned once its default is written, so the existing cleanup drops it.
-- Turn the errors on: some paths; no path and no default; base call missing or repeated; direct read before assignment.
-- Fix what Stage 2 listed, in the library, Rain, the examples and the tests.
-- Tests: `Pass/Lifetime/InitDefaults.z` (each kind of default, a `return` before the last assignment, a default written before a failure and dropped by it, a reused `object` slot that must read zero), `Pass/Generics` (a generic field with and without a default), `Fail` (one per error message, including a generic specialization and a base call on one path).
-- Spec: `Construction.md` (rules 1 to 3), `Errors.md` "Fallible `init`" (a default counts as assigned). Docs: the construction page and the fallible `init` page.
+The three were built together, because each needs the others: a field of a type without an `init` has a default only once that type has its injected `init()`, and a default written at the exit would overwrite what a helper called on `me` had filled in (`Quat`, `M4x4`, `Text` all construct that way), so the defaults have to move to the first whole use in the same change.
 
-### Stage 4: the injected `init()`
+**Done.**
 
-- A type whose scope declares no `init` gets one (`TypeDefine`, where `injectEntityVars` and the other injections run), with an empty body, so Stage 3 does the rest. A type with any `init`, named ones included, gets none. **Decided:** an `impl` block is exactly as if its members were written in the type, so an `init` in a same-module `impl` counts, and the injection is decided after the `impl` blocks are merged.
-- The error at the type for a field without a default, naming the field and saying "write an `init`".
+- `InitDefault.cs` answers "what is the default of this field": zero, `nil`, the type's `init()`, none, or "decided per specialization" for a generic parameter.
+- The analysis (`TakeAction.cs`, "Full setup of `me`") records what is still pending at every `return` and before every statement that uses `me` as a whole, and raises the errors: some paths, no default, base call missing, on some paths or repeated, `me(...)` not first or repeated, `memory` used before `me.base(size)`, a generic field bound to a type without a default.
+- Lowering writes the recorded defaults (`Lowering.lowerInitSetup`): base part first, then fields in declaration order.
+- A `struct`, `piece`, `object`, `entity` or `aspect` without an `init` gets `init() { }` (`TypeDefine.injectInit`).
+- Sources fixed: `Camera3D.init` calls `me.base()` first; `RenderPipe.init` creates its depth texture after the pipeline and no longer assigns `nil` by hand; `RenderStep.init` assigns its two SDL target infos; two tests call their base `init`; the aspect in `CopyTake.z` got an `init`.
+- Tests: `Pass/Lifetime/InitDefaults.z`, `Pass/Types/DefaultInit.z`, and fourteen `Fail/Init*` tests, one per message.
+- Spec: `Construction.md` "Full setup", `Errors.md`. Docs: new page `Types/Defaults.md`, `Types/Construction.md`, `Types/Memory.md`.
+
+**Decided while building, to confirm with Philip:**
+
+1. **An injected `init()` that cannot be written is an error where it is used, not at the type.** The plan said "at the type". Rain has types nothing constructs (`Renderer`, `RenderView`, which holds a `ViewPlanes` that needs arguments), and an error at the type would force an `init` on every such type. The message still names the type and the field; it appears once something writes `RenderView()` or leaves a `RenderView` field to its default.
+2. **The base part has a default too.** An `init` that never calls `me.base(...)` gets the base type's `init()`, like a field. Without a base `init()` it is the error "Call `me.base(...)`".
+3. **An inherited field is part of the base part.** Touching `me.baseField` before `me.base(...)` builds the base part first (or is an error when the base needs arguments), since the base `init` would otherwise overwrite the assignment.
+4. **A whole use inside a branch or a loop** writes the defaults of the fields that statement does not assign before the whole statement. Otherwise `if debug { me.print() }` would leave every unassigned field "set up on some paths", which is an error.
+5. **External types.** An `@extern` type has a default when an `init()` is written for it (the SDL bindings write many), and never gets an injected one. A field marked `@unset` (used for padding in `SDL-GPU.z`, undocumented until now) is exempt.
+6. **Default cycles** need no new check: `object A { var me.b B }` with `B` holding an `A` is already rejected as "infinite type recursion".
+
+**Not done, by choice:** `tuple`, `memory`, `error` and `union` types get no injected `init()` (a `union` was to be zero-filled; nothing needs it yet).
+
+### Stage 4: assign a field as a whole
+
+- A field read, or assigned in part (`me.place.x = x`), before it is assigned as a whole becomes an error (**decided**, see Stage 2). Today it counts as "set up by hand" and gets no default (`TakeAction.recordFieldRead`).
+- Migrate the sources: the 22 lines Stage 2 found (`Rain-Space.z`, `Rain-Mesh.z`, `Rain-Render.z`, the ECS example, the Rain examples, a few tests), and the documentation examples that fill an aspect field by field.
 - `T()` on a type with only constructors that take arguments gets a real message in place of "Failed to find FuncDefine of Call": it lists the constructors.
-- Tests: `Pass/Types/DefaultInit.z` (each category, nested defaults, an entity with aspects, a generic type), `Fail` (field without default, default cycle, `T()` with no empty constructor).
-- Spec: `Construction.md` (rule 4), `Types.md`. Docs: one new page, "Default construction".
 
-### Stage 5: whole uses of `me`
+### Stage 5: what is left of whole uses
 
-- Mark the whole uses in the analysis (`analyzeExpr`: a call with `me` as receiver or argument, `me` as a value, an `all` loop in an entity `init`), write the pending defaults there, and report the error for fields still unassigned.
-- Remove workarounds that only existed for this (`RenderPipe.init`'s early `me.depth = nil`).
-- Tests: `Pass/Lifetime/InitWholeUse.z`, `Fail/InitIncompleteUse`.
+- An `all` loop over its own type inside an entity `init` is a whole use.
+- Storing `me` weakly during an `init` is a whole use already (it is `me` as a value); add a test.
 
 ### After the last stage
 

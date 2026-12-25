@@ -1,0 +1,13 @@
+# A field assigned on one path only, before `me` is used as a whole.
+object Thing
+{
+	var me.n Int
+	init(big Bool)
+	{
+		if big { me.n = 100 }
+		me.report()
+	}
+	func me.report() { }
+}
+
+init() { var thing = Thing(true) }

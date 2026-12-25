@@ -1,0 +1,13 @@
+# Another `init` runs at most once.
+object Thing
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+	init()
+	{
+		me(1)
+		me(2)
+	}
+}
+
+init() { var thing = Thing() }

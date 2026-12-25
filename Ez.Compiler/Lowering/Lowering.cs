@@ -1290,6 +1290,82 @@ internal sealed class Lowering
 		return taken;
 	}
 
+	// Writes the defaults of the fields, and builds the base part, that an `init` left to the compiler at this point.
+	private void lowerInitSetup(InitSetup setup)
+	{
+		if (setup.fields.Count == 0 && !setup.basePart) return;
+		// An `init()` the compiler could not write is never called; its body stays empty.
+		if (this.currentFunction != null && this.currentFunction.isInjectedInit && this.currentFunction.injectedInitError != null) return;
+		if (this.mode == LoweringMode.Constructor || this.meVariable == null) throw unsupported("init defaults");
+		if (this.currentFunction?.ownDefine is not TypeDefine owner) throw unsupported("init defaults owner");
+		var me = IrPlace.ofTarget(IrValue.read(IrPlace.ofLocal(this.meVariable)));
+		if (me.type.kind != IrTypeKind.Struct) throw unsupported("init defaults owner");
+
+		if (setup.basePart)
+		{
+			var baseDefine = owner.getBaseDefine();
+			var baseInit = baseDefine == null ? null : InitDefault.findInit(baseDefine);
+			if (baseDefine == null || baseInit == null) throw unsupported("base default");
+			var context = this.bound(owner.getBaseTypeName());
+			var basePart = IrPlace.ofField(me, baseField, this.namedType(baseDefine, context));
+			this.lowerInvokeIn(baseInit, null, null, null, false, this.addressOf(basePart), context, null);
+		}
+
+		foreach (var field in setup.fields)
+		{
+			var typeName = this.bound(field.getTypeName());
+			var kind = InitDefault.of(field, typeName, out var init);
+			if (kind == InitDefaultKind.None || kind == InitDefaultKind.Unknown || typeName == null)
+			{
+				// Only a field of a generic parameter's type gets here: the analysis has rejected every other one.
+				var reason = InitDefault.describeMissing(field, typeName);
+				throw new Compiler.Error($"`{field.nameToken.toText()}` of `{owner.nameToken.toText()}` is left to its default, and here {reason}; assign it in the `init`: {field.nameToken.toError()}");
+			}
+
+			var fieldType = this.lowerType(typeName);
+			if (field.isIndirectRef(typeName)) fieldType = IrType.pointer(fieldType);
+			var externAttr = field.getAttribute<ExternAttribute>();
+			var symbol = externAttr != null ? externName(externAttr) : "_" + field.nameToken.toText();
+			var place = IrPlace.ofField(me, symbol, fieldType);
+
+			switch (kind)
+			{
+				case InitDefaultKind.Nil:
+					this.statements.Add(IrStatement.assign(place, IrValue.ofNil(fieldType)));
+					break;
+
+				case InitDefaultKind.Zero:
+					if (fieldType.kind == IrTypeKind.Primitive && fieldType.numeric == IrNumeric.Decimal)
+						this.statements.Add(IrStatement.assign(place, IrValue.ofDecimal("0.0", fieldType)));
+					else if (IrType.same(fieldType, this.boolType()))
+						this.statements.Add(IrStatement.assign(place, IrValue.ofBool(false, fieldType)));
+					else
+						this.statements.Add(IrStatement.assign(place, IrValue.ofInteger(0, fieldType)));
+					break;
+
+				case InitDefaultKind.Init:
+					// Reached through a generic parameter, the analysis could not report this where the type is used.
+					if (init!.injectedInitError != null) throw init.injectedInitError;
+					var define = typeName.getTypeDefine();
+					var actual = define?.getTypeDefine() ?? define;
+					if (actual != null && actual.isAspect() && fieldType.kind == IrTypeKind.Pointer)
+					{
+						// The field is bound to the aspect's slot; the default is built there.
+						this.lowerInvokeIn(init!, null, null, null, false, IrValue.read(place), typeName, null);
+					}
+					else if (isInlineInit(init!) && (fieldType.kind == IrTypeKind.Struct || fieldType.kind == IrTypeKind.Union))
+					{
+						this.lowerInvokeIn(init!, null, null, null, false, this.addressOf(place), typeName, null);
+					}
+					else
+					{
+						this.lowerInvokeIn(init!, null, null, place, true, null, typeName, null, false, true);
+					}
+					break;
+			}
+		}
+	}
+
 	// Drops a field of `me` that a failing `init` had already assigned.
 	private void lowerFieldDrop(VarDefine field, TypeName typeName, TypeDefine actual)
 	{
@@ -1441,6 +1517,11 @@ internal sealed class Lowering
 			var node = nodes[i];
 			var outerStatement = this.currentStatement;
 			this.currentStatement = node; // Left in place when lowering throws.
+			if (this.expansion == null && this.currentFunction?.initSetupBefore != null &&
+				this.currentFunction.initSetupBefore.TryGetValue(node, out var setupBefore))
+			{
+				this.lowerInitSetup(setupBefore);
+			}
 			if (node is IfAction ifAction)
 			{
 				// Gather the `else` nodes that follow this `if`.
@@ -2025,6 +2106,7 @@ internal sealed class Lowering
 			return;
 		}
 		if (returnAction.isYield) throw unsupported("yield");
+		if (returnAction.initSetup != null && returnAction.ownDefine == this.currentFunction) this.lowerInitSetup(returnAction.initSetup);
 
 		IrValue? value = null;
 		// The `return me` that ends an `init` belongs to the constructor, not to `__init`.
