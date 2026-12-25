@@ -22,7 +22,7 @@ Ownership is written down where it happens. A `var` is the common case and clean
 
 Ez has no borrow checker with lifetime annotations. In its place are a few local rules and two run-time tools:
 
-- The compiler refuses the borrows it can see going wrong inside one function: returning a borrow of a local, using a `ref` after its owner was moved or freed, using a `ref` to a list item after the list may have grown.
+- The compiler refuses the borrows it can see going wrong: returning a borrow of a local, directly or through a call or a `tuple`, using a `ref` after its owner was moved or freed, using a `ref` to a list item after the list may have grown, in the function itself or in one it calls.
 - A [`free { }` scope](FreeScopes.md) keeps every heap instance lost inside it alive until the scope ends, so a borrow taken inside it stays safe there.
 - A [weak reference](Weak.md) can outlive its target, and tells when the target is gone.
 

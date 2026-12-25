@@ -119,6 +119,7 @@ public class VarDefine : DataDefine
 			else if (this.isIndirectRef())
 			{
 				this.readOnlySource = AccessAnalysis.findBlocked(this.assignment.node, user);
+				this.borrowedCall = AccessAnalysis.findBorrowedCall(this.assignment.node);
 			}
 		}
 

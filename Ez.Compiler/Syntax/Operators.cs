@@ -587,6 +587,7 @@ public class BinaryOperator : Operator
 				// The binding now may refer to a place its module cannot write.
 				var blocked = AccessAnalysis.findBlocked(this.nodeB, AccessAnalysis.userModule(ownModule, ownScope));
 				if (blocked != null && rebound.readOnlySource == null && this.nodeA.getTypeName()?.isConst() != true) rebound.readOnlySource = blocked;
+				if (rebound.borrowedCall == null && this.nodeA.getTypeName()?.isConst() != true) rebound.borrowedCall = AccessAnalysis.findBorrowedCall(this.nodeB);
 			}
 		}
 

@@ -78,5 +78,6 @@ The runtime mechanism (lost lists, registrations and drain order) is specified i
 - A borrow taken inside a free scope cannot outlive it, since the scope may destroy its target when it drains. Inside a `free { ... }`:
 	- A `ref` local of a heap type, or a `tuple` local with a non-weak `ref` field, can only be assigned if it is declared inside that scope.
 	- A `ref` tuple field can only be assigned through a `var` local declared inside that scope.
+	- A call counts as such an assignment when the function may assign a non-weak `ref` field of what a parameter, or `me`, refers to, itself or through the functions it passes that parameter to. The argument given there must be a `var` local declared inside that scope. The error names the calls that lead to the assignment. A constructor only sets up its own new value, so it is not such a function.
 	- `return` and `yield` cannot produce a borrowed result (a `ref` return, an unmarked return of a pass-by-reference type, or a tuple carrying a `ref` field). Move the statement after the scope.
 	- Weak (`!`) references, raw pointers, and `nil` are exempt.

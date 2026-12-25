@@ -26,7 +26,7 @@ internal static class ElementBorrowAnalysis
 		public readonly List<Call> calls = new();
 	}
 
-	private static readonly List<FuncDefine> functions = new();
+	internal static readonly List<FuncDefine> functions = new();
 	private static readonly Dictionary<FuncDefine, Facts> facts = new();
 
 	internal static void begin()

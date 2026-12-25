@@ -177,14 +177,13 @@ A field is read-only outside the module family that declares it. The same rule a
 - Passing the field to a function that changes its parameter: a `ref` parameter, or a `piece` or `tuple` parameter, that the function assigns into or calls a mutating function on. A function without a body (a C function) is taken to write every borrowed parameter that is not `const`.
 - Taking the address of the field into a pointer that is not `const`: `var p Int* = a.count`, or passing the field where a `T*` parameter is expected. A `const T*` reads.
 - A `ref` local bound to a field that cannot be written is itself read-only: `ref c = a.position` followed by `c.x = 1` is the same error. So is a loop variable that an inline collection yields by reference.
+- A write through what a function returned by reference: when a function returns a borrow of an inline value that is, or is a part of, a field or module-level `var`, a write through that result writes that field. `drawing.pathOf().steps = 3` writes `Drawing.path` when `pathOf` returns `me.path`, and so does a write through `ref path = drawing.pathOf()`. Which fields a function's result may be a part of is followed through the functions it returns from. A function without a body is not followed, and neither is an index operator: an index operator of an inline collection writes the collection, as above.
 
 A field that holds a heap type is different: `a.child.value = 1` reads `a.child` and writes `value`, which is governed by the module that declares `value`. The same holds for an element reached through a pointer (`a.items[0] = 1` reads `items`); declare the pointer `const` to protect what it points at ([TypeMarks.md](TypeMarks.md)).
 
 ### Compiler-made code
 
 The rules apply to what a user writes. Code the compiler makes is not checked: the generated copy and cleanup functions, a lowered operation, an inlined iterator body. Such code never hands a hidden value to user code.
-
-Not covered yet: a function can return a borrow of an inline field, and the caller can then write through that borrow.
 
 ## Program entry point
 

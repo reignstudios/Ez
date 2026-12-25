@@ -1,0 +1,34 @@
+# A function that returns a borrow of an inline field does not make the field writable from outside.
+module Shapes
+{
+	struct Point
+	{
+		var me.x Num
+		init() { me.x = 0 }
+	}
+	piece Path
+	{
+		var me.steps Int @public
+		init() { me.steps = 0 }
+		func me.extend() { me.steps += 1 }
+	}
+	object Drawing
+	{
+		var me.center Point
+		var me.path Path
+		var me.open Path @public
+		init() { me.center = Point()  me.path = Path()  me.open = Path() }
+		func me.middle() ref Point { return me.center }
+		func me.pathOf() Path { return me.path }
+		func me.samePath() Path { return me.pathOf() }
+		func me.openPath() Path { return me.open }
+		func me.steps() Int { return me.path.steps }
+		func me.reset() { me.pathOf().steps = 0  me.middle().x = 0 }
+	}
+}
+
+init()
+{
+	var drawing = Shapes.Drawing()
+	drawing.middle().x = 4
+}

@@ -1,0 +1,49 @@
+# A borrowed result can be read anywhere, and written where the field it is a part of can be written.
+module Shapes
+{
+	struct Point
+	{
+		var me.x Num
+		init() { me.x = 0 }
+	}
+	piece Path
+	{
+		var me.steps Int @public
+		init() { me.steps = 0 }
+		func me.extend() { me.steps += 1 }
+	}
+	object Drawing
+	{
+		var me.center Point
+		var me.path Path
+		var me.open Path @public
+		init() { me.center = Point()  me.path = Path()  me.open = Path() }
+		func me.middle() ref Point { return me.center }
+		func me.pathOf() Path { return me.path }
+		func me.samePath() Path { return me.pathOf() }
+		func me.openPath() Path { return me.open }
+		func me.steps() Int { return me.path.steps }
+		func me.reset() { me.pathOf().steps = 0  me.middle().x = 0 }
+	}
+}
+
+init()
+{
+	var drawing = Shapes.Drawing()
+
+	# Reading through a borrowed result.
+	ref path = drawing.pathOf()
+	if path.steps != 0 { C.Lib.exit(1) }
+	if drawing.middle().x != 0 { C.Lib.exit(2) }
+
+	# `open` is `@public`, so what `openPath` returns can be changed.
+	ref open = drawing.openPath()
+	open.steps = 5
+	open.extend()
+	drawing.openPath().steps += 1
+	if drawing.open.steps != 7 { C.Lib.exit(3) }
+
+	# The declaring module writes through its own results.
+	drawing.reset()
+	if drawing.steps() != 0 { C.Lib.exit(4) }
+}

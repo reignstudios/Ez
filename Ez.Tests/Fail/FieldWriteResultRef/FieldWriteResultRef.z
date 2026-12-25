@@ -1,0 +1,36 @@
+# A `ref` bound to what a function returned is read-only when the result is a part of a field that cannot be written.
+# The borrow is followed through the calls: `samePath` returns what `pathOf` returns.
+module Shapes
+{
+	struct Point
+	{
+		var me.x Num
+		init() { me.x = 0 }
+	}
+	piece Path
+	{
+		var me.steps Int @public
+		init() { me.steps = 0 }
+		func me.extend() { me.steps += 1 }
+	}
+	object Drawing
+	{
+		var me.center Point
+		var me.path Path
+		var me.open Path @public
+		init() { me.center = Point()  me.path = Path()  me.open = Path() }
+		func me.middle() ref Point { return me.center }
+		func me.pathOf() Path { return me.path }
+		func me.samePath() Path { return me.pathOf() }
+		func me.openPath() Path { return me.open }
+		func me.steps() Int { return me.path.steps }
+		func me.reset() { me.pathOf().steps = 0  me.middle().x = 0 }
+	}
+}
+
+init()
+{
+	var drawing = Shapes.Drawing()
+	ref path = drawing.samePath()
+	path.steps = 3
+}

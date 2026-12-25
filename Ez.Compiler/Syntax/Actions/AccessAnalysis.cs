@@ -19,12 +19,22 @@ internal static class AccessAnalysis
 
 	private static readonly List<BorrowedArgument> borrowedArguments = new();
 
+	// A write through what a function returned by reference waits for the facts about that function.
+	private sealed record ResultWrite(Call call, Module? user, Token token, string action);
+
+	private static readonly List<ResultWrite> resultWrites = new();
+	private static readonly Dictionary<FuncDefine, List<VarDefine>> resultFields = new(); // The fields a function's result may be a part of.
+	private static bool resolving;
+
 	// Compiler development: report every write from outside the declaring module instead of rejecting any.
 	internal static readonly bool reportOnly = System.Environment.GetEnvironmentVariable("EZ_ACCESS_REPORT") == "1";
 
 	internal static void begin()
 	{
 		borrowedArguments.Clear();
+		resultWrites.Clear();
+		resultFields.Clear();
+		resolving = false;
 	}
 
 	internal static Relation relate(Module? declaring, Module? user)
@@ -138,6 +148,160 @@ internal static class AccessAnalysis
 		return null;
 	}
 
+	// The call whose result a write to `place` would change: `box.peek().n`, or a `ref` bound to such a result.
+	// The result is a borrow of an inline value, so it may be a part of a field of the function's receiver.
+	internal static Call? findBorrowedCall(Node place)
+	{
+		place = TakeAction.unwrapParentheses(place);
+
+		if (place is Call call) return returnsInlineBorrow(call) ? call : null;
+
+		if (place is DotOperator dot)
+		{
+			if (dot.nodeB is Call memberCall) return returnsInlineBorrow(memberCall) ? memberCall : null;
+			if (dot.nodeB is not Name { define: VarDefine field } || dot.nodeB is TypeName) return null;
+			if (field.isMember() && isInlineValue(dot.nodeA)) return findBorrowedCall(dot.nodeA);
+			return null;
+		}
+
+		if (place is Name name and not TypeName) return (name.define as DataDefine)?.borrowedCall;
+
+		if (place is Bracket bracket)
+		{
+			if (bracket.isValueOf)
+			{
+				if (bracket.node.getTypeName()?.pointerTokens != null) return null;
+				if (TakeAction.unwrapParentheses(bracket.node) is Name { define: DataDefine bound } and not TypeName) return bound.borrowedCall;
+				return null;
+			}
+			if (bracket.indexCall != null) return isInlineValue(bracket.node) ? findBorrowedCall(bracket.node) : null;
+		}
+
+		return null;
+	}
+
+	private static bool returnsInlineBorrow(Call call)
+	{
+		var function = call.funcDefine;
+		if (function == null || function.keyToken.kind != Token.Kind.FuncKeyword || call.openToken.isGenerated()) return false;
+		var result = function.returnDefine;
+		if (result == null || result.isOut()) return false;
+		return isInlineValue(call) && result.isIndirectRef(call.getTypeName());
+	}
+
+	// The fields and globals that the value of `node` is a part of, in the function that returns it.
+	private static bool addResultFields(Node node, List<VarDefine> fields, int depth)
+	{
+		if (depth > 12) return false;
+		node = TakeAction.unwrapParentheses(node);
+		var changed = false;
+
+		if (node is Call call)
+		{
+			if (call.funcDefine != null && resultFields.TryGetValue(call.funcDefine, out var known))
+			{
+				for (var i = 0; i < known.Count; ++i)
+				{
+					if (fields.Contains(known[i])) continue;
+					fields.Add(known[i]);
+					changed = true;
+				}
+			}
+			return changed;
+		}
+
+		if (node is DotOperator dot)
+		{
+			if (dot.nodeB is Call memberCall) return addResultFields(memberCall, fields, depth + 1);
+			if (dot.nodeB is not Name { define: VarDefine field } || dot.nodeB is TypeName) return false;
+			if (!fields.Contains(field))
+			{
+				fields.Add(field);
+				changed = true;
+			}
+			if (field.isMember() && isInlineValue(dot.nodeA) && addResultFields(dot.nodeA, fields, depth + 1)) changed = true;
+			return changed;
+		}
+
+		if (node is Name name and not TypeName)
+		{
+			if (name.define is not VarDefine variable) return false;
+			if (variable.isGlobal())
+			{
+				if (fields.Contains(variable)) return false;
+				fields.Add(variable);
+				return true;
+			}
+			// A `ref` local is a part of what it was bound to.
+			if (variable.isLocal() && variable.isRef() && variable.assignment != null) return addResultFields(variable.assignment.node, fields, depth + 1);
+			return false;
+		}
+
+		if (node is Bracket bracket)
+		{
+			if (bracket.isValueOf) return addResultFields(bracket.node, fields, depth + 1);
+			if (bracket.indexCall != null) return isInlineValue(bracket.node) && addResultFields(bracket.node, fields, depth + 1);
+			if (bracket.node.findTail<Name>()?.define is VarDefine { flexibleArrayToken: not null }) return addResultFields(bracket.node, fields, depth + 1);
+		}
+		return false;
+	}
+
+	private static void collectReturns(Node? node, List<ReturnAction> returns)
+	{
+		if (node == null) return;
+		if (node is ReturnAction { isYield: false, result: not null } action && !action.keyToken.isGenerated()) returns.Add(action);
+		foreach (var child in ElementBorrowAnalysis.children(node))
+		{
+			if (child is CodeScope scope)
+			{
+				foreach (var inner in scope.nodes) collectReturns(inner, returns);
+			}
+			else collectReturns((Node)child, returns);
+		}
+	}
+
+	// One fact per function: the fields its borrowed result may be a part of, solved over the calls.
+	private static void resolveResultFields()
+	{
+		var returnsOf = new Dictionary<FuncDefine, List<ReturnAction>>();
+		foreach (var function in ElementBorrowAnalysis.functions)
+		{
+			if (function.keyToken.kind != Token.Kind.FuncKeyword || function.returnDefine == null || function.returnDefine.isOut()) continue;
+			var returns = new List<ReturnAction>();
+			foreach (var node in ((CodeScope)function.definition!).nodes) collectReturns(node, returns);
+			if (returns.Count == 0) continue;
+			returnsOf[function] = returns;
+			resultFields[function] = new List<VarDefine>();
+		}
+
+		bool changed;
+		do
+		{
+			changed = false;
+			foreach (var entry in returnsOf)
+			{
+				foreach (var action in entry.Value)
+				{
+					if (addResultFields(action.result!, resultFields[entry.Key], 0)) changed = true;
+				}
+			}
+		} while (changed);
+	}
+
+	private static void validateResultWrite(ResultWrite write)
+	{
+		if (write.call.funcDefine == null || !resultFields.TryGetValue(write.call.funcDefine, out var fields)) return;
+		foreach (var field in fields)
+		{
+			if (canWrite(field, write.user)) continue;
+			var function = write.call.funcDefine.nameToken.toText();
+			var fix = field.isMember()
+				? $"Change it through a function of `{field.ownDefine?.nameToken.toText()}`, or mark the field `@public`"
+				: "Change it through a function of that module, or mark it `@public`";
+			throw new Compiler.Error($"Cannot write {describe(field)} with {write.action}: `{function}` returns a borrow of it, and it is read-only outside the module family that declares it. {fix}: {write.token.toError()}");
+		}
+	}
+
 	// True when a write to `place` would change the static record of a text literal.
 	internal static bool refersToLiteral(Node place)
 	{
@@ -181,7 +345,16 @@ internal static class AccessAnalysis
 				report("SIBLING", written, user, token, action);
 			return;
 		}
-		if (blocked == null) return;
+		if (blocked == null)
+		{
+			// A write through what a function returned by reference: checked once the facts about functions are known.
+			var borrowed = findBorrowedCall(place);
+			if (borrowed == null) return;
+			var write = new ResultWrite(borrowed, user, token, action);
+			if (resolving) validateResultWrite(write);
+			else resultWrites.Add(write);
+			return;
+		}
 
 		if (!canRead(blocked, user)) throw new Compiler.Error(describeHidden(blocked, token));
 		var fix = blocked.isMember()
@@ -231,7 +404,7 @@ internal static class AccessAnalysis
 		}
 
 		if (!parameter.isIndirectRef(parameterType)) return;
-		if (findBlocked(argument, user) == null && !refersToLiteral(argument) && !(reportOnly && findWritten(argument) != null)) return;
+		if (findBlocked(argument, user) == null && findBorrowedCall(argument) == null && !refersToLiteral(argument) && !(reportOnly && findWritten(argument) != null)) return;
 		borrowedArguments.Add(new BorrowedArgument(call, index, argument, user));
 	}
 
@@ -257,6 +430,11 @@ internal static class AccessAnalysis
 	// Runs after the mutation analysis.
 	internal static void resolve()
 	{
+		resolving = true;
+		resolveResultFields();
+		foreach (var write in resultWrites) validateResultWrite(write);
+		resultWrites.Clear();
+
 		foreach (var entry in borrowedArguments)
 		{
 			if (entry.call.funcDefine == null || !MutationAnalysis.mutatesParameter(entry.call.funcDefine, entry.index)) continue;

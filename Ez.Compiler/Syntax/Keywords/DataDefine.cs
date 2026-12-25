@@ -8,6 +8,7 @@ public abstract class DataDefine : NamedDefine
 	public Assignment? assignment;
 	internal System.Collections.Generic.List<DataDefine>? borrowSources; // The locals and parameters whose storage a `ref` of an inline type has been aimed at.
 	internal bool refersToLiteral; // A `ref` that has been aimed at a text literal, which nothing may write.
+	internal Call? borrowedCall; // A `ref` bound to (a part of) what this call returned by reference.
 	internal VarDefine? readOnlySource; // A `ref` bound to a place its module may not write: the field that forbids it.
 
 	public DataDefine(
