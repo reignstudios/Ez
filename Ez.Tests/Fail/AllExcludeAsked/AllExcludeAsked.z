@@ -1,0 +1,23 @@
+# A loop cannot ask for an aspect and leave it out.
+aspect Life
+{
+	var me.health Int
+	init(health Int) { me.health = health }
+}
+
+entity Ship
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+entity Rock
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+init()
+{
+	all life Life, !Life { }
+}

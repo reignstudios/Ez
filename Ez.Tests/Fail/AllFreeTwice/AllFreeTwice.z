@@ -1,0 +1,29 @@
+# The entity an `all` loop binds is freed once.
+aspect Life
+{
+	var me.health Int
+	init(health Int) { me.health = health }
+}
+
+entity Ship
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+entity Rock
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+init()
+{
+	all ship Ship
+	{
+		all rock Rock
+		{
+			if rock.life.health == 0 { free ship }
+		}
+	}
+}

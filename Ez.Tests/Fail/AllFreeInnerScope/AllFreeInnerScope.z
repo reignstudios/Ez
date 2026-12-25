@@ -1,0 +1,29 @@
+# A `free { }` scope inside the loop ends while the loop runs, so it does not hold the free back.
+aspect Life
+{
+	var me.health Int
+	init(health Int) { me.health = health }
+}
+
+entity Ship
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+entity Rock
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+init()
+{
+	all ship Ship
+	{
+		free
+		{
+			if ship.life.health == 0 { free ship }
+		}
+	}
+}

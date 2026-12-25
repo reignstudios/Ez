@@ -1,0 +1,29 @@
+# A free of an entity the loop may visit, other than the one it binds, needs a `free { }` scope around the loop.
+aspect Life
+{
+	var me.health Int
+	init(health Int) { me.health = health }
+}
+
+entity Ship
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+entity Rock
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+init()
+{
+	all ship Ship
+	{
+		all other Ship
+		{
+			if other.life.health == 0 { free other }
+		}
+	}
+}

@@ -519,6 +519,7 @@ public class Compiler
 		validateSpecializations();
 		
 		EffectAnalysis.resolve();
+		AllLoopAnalysis.resolve(EffectAnalysis.registered());
 		TraitImpl.finish();
 		TakeAction.finishFunctionFlow();
 		MutationAnalysis.resolve();

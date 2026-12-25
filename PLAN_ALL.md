@@ -322,6 +322,14 @@ Chosen: `me.base`. No special case in the cast rule, nothing repeated, and one r
 
 ## Step 3: free and call "any entity"
 
+**Built on 2026-12-25, waiting for Philip's check.** The rules are in `Ez.Design/Specification/ECS.md`, "ECS iteration". There was no separate plan file: the decisions below were enough.
+
+- `all owner Entity, life Life` binds the owner as a trait binding. The loop's table holds, per entity type, where the type keeps its instances and its table of the trait (`AllOwner`, `AllOwnerSetup`). A user trait of `Entity` filters the types. The owner may be the only parameter.
+- `!Life` leaves out entity types (question settled: a loop may consist of an owner and exclusions; exclusions alone bind nothing and are an error).
+- The three cases of a loop that frees (`AllLoopAnalysis`): a `free` of the loop's own entity is always allowed and the loop looks at the slot again (`AllAdvance`); any other free of an entity the loop may visit needs a `free { }` scope around the loop, proven in the function or through its callers, with an error at the entry point that names the path; a scope that ends inside the loop is an error. The facts are per function and per entity type (`kills`, `defers`), so a free of a type the loop cannot visit needs nothing.
+- Found on the way and fixed: a loop that freed its own entity skipped rows and visited stale ones, and creating an entity of a visited type inside a loop wrote through freed memory. A loop now never visits an entity created during it, finds its storage again after a pass that may have created one, and an aspect variable is rejected after such a creation.
+- Not done: see `TODO.md`, "Left from step 3".
+
 **Checked.** How aspect loops work today:
 
 - `all place Place2D, motion Motion2D { }` is lowered to a loop over a generated table with one row per entity type that has those aspects. A row holds a pointer to that type's live count and a pointer to each matching aspect array.

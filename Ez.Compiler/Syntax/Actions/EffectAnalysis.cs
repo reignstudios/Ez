@@ -49,6 +49,12 @@ internal static class EffectAnalysis
 		functions.TryAdd(function, new Facts());
 	}
 
+	// Every function with a body.
+	internal static IEnumerable<FuncDefine> registered()
+	{
+		return functions.Keys;
+	}
+
 	// The function is used as a value instead of being called.
 	internal static void recordFunctionEscape(FuncDefine function)
 	{

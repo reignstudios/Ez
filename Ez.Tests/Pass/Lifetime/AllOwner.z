@@ -1,0 +1,181 @@
+# An `all` loop binds the entity that owns the row, as a binding of `Entity` or of a trait of `Entity`.
+aspect Life
+{
+	var me.health Int
+	init(health Int) { me.health = health }
+}
+
+aspect Place
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+trait Named Entity
+{
+	func me.name() Text
+}
+
+var gone Int @public = 0
+
+entity Ship
+{
+	var me.life Life
+	var me.place Place
+	init(health Int) { me.life = Life(health)  me.place = Place(1) }
+	fini() { gone = gone + 1 }
+
+	impl as Named
+	{
+		func me.name() Text { return "ship" }
+	}
+}
+
+entity Rock
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+	fini() { gone = gone + 100 }
+}
+
+entity Star
+{
+	var me.place Place
+	init() { me.place = Place(7) }
+}
+
+func fill()
+{
+	Ship(0)
+	Ship(1)
+	Ship(0)
+	Ship(0)
+	Ship(1)
+	Ship(0)
+	Rock(0)
+	Rock(0)
+	Rock(1)
+}
+
+# Three are left, each visited once. Frees them.
+func check(code Int)
+{
+	var left = 0
+	all life Life
+	{
+		if life.health != 2 { C.Lib.exit(code) }
+		left = left + 1
+	}
+	if left != 3 { C.Lib.exit(code + 1) }
+	all owner Entity, life Life { free owner }
+	left = 0
+	all life Life { left = left + 1 }
+	if left != 0 { C.Lib.exit(code + 2) }
+	gone = 0
+}
+
+func sink(ship Ship) { free ship }
+
+init()
+{
+	Star()
+	fill()
+
+	# The owner, for every type that has the aspects.
+	var seen = 0
+	all owner Entity, life Life { seen = seen + 1 }
+	if seen != 9 { C.Lib.exit(1) }
+
+	# A trait keeps the types that implement it, and its functions can be called.
+	var named = 0
+	all who Named, life Life
+	{
+		if who.name() != "ship" { C.Lib.exit(2) }
+		named = named + 1
+	}
+	if named != 6 { C.Lib.exit(3) }
+
+	# The owner alone: every entity.
+	var every = 0
+	all thing Entity { every = every + 1 }
+	if every != 10 { C.Lib.exit(4) }
+
+	# `!Place` leaves out the types that have the aspect.
+	var rocks = 0
+	all owner Entity, life Life, !Place { rocks = rocks + 1 }
+	if rocks != 3 { C.Lib.exit(5) }
+	var plain = 0
+	all life Life, !Place { plain = plain + 1 }
+	if plain != 3 { C.Lib.exit(6) }
+	var stars = 0
+	all thing Entity, !Life { stars = stars + 1 }
+	if stars != 1 { C.Lib.exit(7) }
+
+	# A loop that frees the entity it binds visits every other row once.
+	all owner Entity, life Life
+	{
+		if life.health == 0 { free owner }
+		else { life.health = life.health + 1 }
+	}
+	if gone != 204 { C.Lib.exit(8) }
+	check(10)
+
+	fill()
+	all ship Ship
+	{
+		if ship.life.health == 0 { free ship }
+		else { ship.life.health = ship.life.health + 1 }
+	}
+	all rock Rock
+	{
+		if rock.life.health == 0 { free rock }
+		else { rock.life.health = rock.life.health + 1 }
+	}
+	if gone != 204 { C.Lib.exit(9) }
+	check(20)
+
+	# In a `free { }` scope nothing is removed until the scope ends.
+	fill()
+	free
+	{
+		all owner Entity, life Life
+		{
+			if life.health == 0 { free owner }
+			else { life.health = life.health + 1 }
+		}
+		if gone != 0 { C.Lib.exit(30) }
+	}
+	if gone != 204 { C.Lib.exit(31) }
+	check(40)
+
+	# A free through a call needs the scope around the loop.
+	fill()
+	free
+	{
+		all ship Ship
+		{
+			if ship.life.health == 0 { sink(ship) }
+			else { ship.life.health = ship.life.health + 1 }
+		}
+	}
+	all rock Rock
+	{
+		if rock.life.health == 0 { free rock }
+		else { rock.life.health = rock.life.health + 1 }
+	}
+	check(50)
+
+	# A free of an entity the loop cannot visit needs no scope, and `break` after `free` ends the inner loop.
+	fill()
+	all rock Rock
+	{
+		all ship Ship
+		{
+			if ship.life.health == 0 { free ship  break }
+		}
+	}
+	var ships = 0
+	all ship Ship { ships = ships + 1 }
+	if ships != 3 { C.Lib.exit(60) }
+	all thing Entity { free thing }
+}

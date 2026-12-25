@@ -6,7 +6,7 @@ nav_order: 6010
 
 # All loops
 
-An `all` loop runs its body once for every matching set of aspects, or once for every entity of one type.
+An `all` loop runs its body once for every matching set of aspects, or once for every entity of one type. It can also bind the entity that owns the aspects, whatever its type.
 
 ## Intent
 
@@ -59,19 +59,34 @@ init()
 		if each.health.points > 0 { break }
 	}
 
-	IO.print("`soldier.health.points` `crate.health.points` `count`")
+	var unarmored = 0
+	all health Health, !Armor {             # Has `Health` and no `Armor`: crates.
+		unarmored += 1
+	}
+
+	IO.print("`soldier.health.points` `crate.health.points` `count` `unarmored`")
+
+	crate.health.points = 0
+	all owner Entity, health Health {       # The entity that owns the aspect, of any type.
+		if health.points <= 0 { free owner }
+	}
+
+	var left = 0
+	all thing Entity { left += 1 }
+	IO.print("`left` left")
 	free soldier
-	free crate
 }
 ```
 
 ## Limits at a glance
 
-- A loop takes either one entity parameter or one or more aspect parameters, not both.
+- A loop takes either one entity parameter or one or more aspect parameters, not both. With aspects it may also bind the owner, as `Entity` or as a trait of `Entity`, and leave out entity types with `!Aspect`.
 - Each parameter is bound by `ref`, so the body changes the stored values.
 - `break` leaves the loop, as in a `for`.
+- The body may `free` the entity the loop binds. After that, nothing the loop binds is used on that path.
+- A free of any other entity the loop may visit needs a `free { }` scope around the loop.
+- An entity created during the loop is not visited by it, and an aspect variable is not used after the creation.
 - An `all` loop inside the `init` of an entity could see the entity half-built. This is not supported.
-- What a loop sees of an entity that is created or freed while the loop runs is not specified yet.
 
 ## Specification
 

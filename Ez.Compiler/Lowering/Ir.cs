@@ -231,6 +231,12 @@ internal sealed class IrValue
 		return new IrValue(IrValueKind.Unary, type) { unaryOp = op, a = a };
 	}
 
+	// A trait reference whose table is a value: the row of an `all` loop holds the table of its entity type.
+	internal static IrValue traitFromTable(IrValue instance, IrValue table, IrType type)
+	{
+		return new IrValue(IrValueKind.Unary, type) { unaryOp = IrUnaryOp.TraitFrom, a = instance, b = table };
+	}
+
 	internal static IrValue traitFrom(IrValue instance, string table, IrType type)
 	{
 		return new IrValue(IrValueKind.Unary, type) { unaryOp = IrUnaryOp.TraitFrom, a = instance, text = table };

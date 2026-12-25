@@ -1,0 +1,32 @@
+# A free through a call counts, and the scope may be around any call on the way to the loop.
+aspect Life
+{
+	var me.health Int
+	init(health Int) { me.health = health }
+}
+
+entity Ship
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+entity Rock
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+func sink(ship Ship) { free ship }
+
+func sweep()
+{
+	all ship Ship
+	{
+		if ship.life.health == 0 { sink(ship) }
+	}
+}
+
+func update() { sweep() }
+
+init() { update() }

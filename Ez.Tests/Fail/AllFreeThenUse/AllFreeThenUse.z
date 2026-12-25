@@ -1,0 +1,27 @@
+# After `free owner` the row may hold another entity, so nothing the loop binds is used on that path.
+aspect Life
+{
+	var me.health Int
+	init(health Int) { me.health = health }
+}
+
+entity Ship
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+entity Rock
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+init()
+{
+	all owner Entity, life Life
+	{
+		if life.health == 0 { free owner }
+		life.health = life.health - 1
+	}
+}

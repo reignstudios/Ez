@@ -1,0 +1,25 @@
+# Creating an entity the loop may visit can move the storage of its aspects, so an aspect the loop binds is not
+# used after it on that path.
+aspect Life
+{
+	var me.health Int
+	init(health Int) { me.health = health }
+}
+
+entity Ship
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+func spawn() { Ship(1) }
+
+init()
+{
+	Ship(3)
+	all life Life
+	{
+		if life.health == 3 { spawn() }
+		life.health = life.health - 1
+	}
+}

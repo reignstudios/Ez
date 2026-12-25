@@ -484,7 +484,12 @@ internal sealed class IrPrinter_C
 				writer.Write(value.a!.type.kind == IrTypeKind.Weak ? "EzTraitWeak_from(" : "EzTrait(");
 				this.writeValue(writer, value.a!, false);
 				writer.Write(", ");
-				writer.Write(value.text);
+				if (value.b != null)
+				{
+					writer.Write("(EzTraitFunction* const*)");
+					this.writeValue(writer, value.b, true);
+				}
+				else writer.Write(value.text);
 				writer.Write(')');
 				break;
 

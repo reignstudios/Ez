@@ -1,0 +1,83 @@
+# An entity created during an `all` loop is not visited by that loop, and the loop finds its storage again.
+aspect Life
+{
+	var me.health Int
+	init(health Int) { me.health = health }
+}
+
+entity Ship
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+func spawn(count Int)
+{
+	var i = 0
+	for i < count { Ship(7)  i = i + 1 }
+}
+
+init()
+{
+	Ship(1)
+	Ship(1)
+	var made = false
+	var visits = 0
+	all life Life
+	{
+		life.health = life.health + 1
+		visits = visits + 1
+		if !made
+		{
+			made = true
+			spawn(5000)
+		}
+	}
+	if visits != 2 { C.Lib.exit(1) }
+
+	var twos = 0
+	var total = 0
+	all life Life
+	{
+		total = total + 1
+		if life.health == 2 { twos = twos + 1 }
+	}
+	if total != 5002 or twos != 2 { C.Lib.exit(2) }
+
+	# The entity stays where it is, so it can be used after a creation.
+	made = false
+	visits = 0
+	all ship Ship
+	{
+		if !made
+		{
+			made = true
+			spawn(20000)
+		}
+		ship.life.health = 100
+		visits = visits + 1
+	}
+	if visits != 5002 { C.Lib.exit(3) }
+	var hundreds = 0
+	all life Life { if life.health == 100 { hundreds = hundreds + 1 } }
+	if hundreds != 5002 { C.Lib.exit(4) }
+
+	made = false
+	visits = 0
+	all owner Entity, life Life
+	{
+		life.health = 5
+		visits = visits + 1
+		if !made
+		{
+			made = true
+			spawn(60000)
+		}
+	}
+	if visits != 25002 { C.Lib.exit(5) }
+	var fives = 0
+	all life Life { if life.health == 5 { fives = fives + 1 } }
+	if fives != 25002 { C.Lib.exit(6) }
+	all owner Entity { free owner }
+
+}

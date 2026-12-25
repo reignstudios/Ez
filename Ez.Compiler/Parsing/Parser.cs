@@ -2134,19 +2134,32 @@ public struct Parser
 		var keyToken = this.token;
 		this.readNextToken();
 
-		var parameters = this.parseAllParameters(ownModule, ownDefine, ownScope);
+		var excluded = new System.Collections.Generic.List<Node>();
+		var parameters = this.parseAllParameters(ownModule, ownDefine, ownScope, excluded);
 		var definition = this.parseLocalScope(ownModule, ownDefine);
 		var allAction = new AllAction(ownModule, ownDefine, ownScope, keyToken, parameters, definition);
+		allAction.excluded = excluded.ToArray();
 		//if (definition != null) definition.owner = allAction;
 
 		return allAction;
 	}
 
-	private ParamDefine[] parseAllParameters(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	private ParamDefine[] parseAllParameters(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, System.Collections.Generic.List<Node> excluded)
 	{
 		var parameters = new ParamDefine[0];
 		while (!this.isDone && this.token.kind != Token.Kind.OpenBrace)
 		{
+			// `!Life` leaves out the entity types that have the aspect. It binds nothing.
+			if (this.token.kind == Token.Kind.ExclamationMark)
+			{
+				var mark = this.token;
+				this.readNextToken();
+				var type = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected an aspect type after `!` in an `all` loop: {mark.toError()}");
+				excluded.Add(type);
+				if (this.token.kind == Token.Kind.CommaOperator) this.readNextToken();
+				continue;
+			}
+
 			var parameter = this.parseFuncParameter(ownModule, ownDefine, ownScope, out var inferred);
 			if (inferred != null) throw new Compiler.Error($"An `all` loop cannot declare a type parameter: {inferred.nameToken.toError()}");
 			parameters = parameters.Add(parameter);

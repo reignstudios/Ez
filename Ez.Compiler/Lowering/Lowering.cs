@@ -1825,6 +1825,8 @@ internal sealed class Lowering
 		else if (node is BinaryOperator binary) this.lowerAssignment(binary);
 		else if (node is FreeScope freeScope) this.lowerFreeScope(freeScope);
 		else if (node is FreeAction freeAction) this.lowerFree(freeAction);
+		else if (node is AllOwnerSetup ownerSetup) this.lowerAllOwnerSetup(ownerSetup);
+		else if (node is AllAdvance advance) this.lowerAllAdvance(advance);
 		else if (findCall(node) is Call call) this.lowerCall(call, null, false);
 		else throw unsupported("statement " + node.GetType().Name);
 	}
@@ -2322,6 +2324,7 @@ internal sealed class Lowering
 		if (node is FaultHandler faultHandler) return this.lowerFaultHandler(faultHandler, true)!;
 		if (node is BinaryOperator binary) return this.lowerBinary(binary);
 		if (node is DotOperator dot) return this.lowerDot(dot);
+		if (node is AllOwner allOwner) return this.lowerAllOwner(allOwner);
 
 		if (node is TakeAction take)
 		{
@@ -3409,6 +3412,66 @@ internal sealed class Lowering
 	{
 		if (value.type.kind == IrTypeKind.Trait) value = IrValue.unary(IrUnaryOp.TraitPointer, value, voidPointerType);
 		return IrValue.binary(IrBinaryOp.NotEqual, value, IrValue.ofNil(value.type), this.boolType());
+	}
+
+	// The owner of an `all` loop's row: the instance from the entity type's array, with the table the row holds.
+	private IrValue lowerAllOwner(AllOwner owner)
+	{
+		var arrayAddress = IrValue.reinterpret(this.lowerValue(owner.owners), IrType.pointer(IrType.pointer(voidPointerType)));
+		var array = IrValue.read(IrPlace.ofTarget(arrayAddress));
+		var instance = IrValue.read(IrPlace.ofElement(array, this.lowerValue(owner.index), voidPointerType));
+		return IrValue.traitFromTable(instance, this.lowerValue(owner.table), this.lowerType(owner.trait));
+	}
+
+	// The end of a pass through an `all` loop's body (see `AllAdvance`).
+	private void lowerAllAdvance(AllAdvance advance)
+	{
+		var index = this.placeOf(this.lowerValue(advance.index));
+		var one = IrValue.ofInteger(1, index.type);
+
+		// `if live < count { count = live }`
+		var count = this.placeOf(this.lowerValue(advance.count));
+		var live = this.coerce(this.lowerValue(advance.live), count.type);
+		var shrink = new List<IrStatement>();
+		shrink.Add(IrStatement.assign(count, live));
+		this.statements.Add(IrStatement.branch(IrValue.binary(IrBinaryOp.Less, live, IrValue.read(count), this.boolType()), shrink, null));
+
+		if (advance.all.mayGrow)
+		{
+			for (var i = 0; i + 1 < advance.storage.Length; i += 2)
+			{
+				var array = this.placeOf(this.lowerValue(advance.storage[i]));
+				this.statements.Add(IrStatement.assign(array, this.coerce(this.lowerValue(advance.storage[i + 1]), array.type)));
+			}
+		}
+
+		if (advance.bound == null || advance.slot == null)
+		{
+			this.statements.Add(IrStatement.assign(index, IrValue.binary(IrBinaryOp.Add, IrValue.read(index), one, index.type)));
+			return;
+		}
+
+		// `index = index + 1`, unless the slot now holds another entity than the pass began with.
+		var bound = this.lowerValue(advance.bound);
+		var slot = this.lowerValue(advance.slot);
+		if (bound.type.kind == IrTypeKind.Trait) bound = IrValue.unary(IrUnaryOp.TraitPointer, bound, voidPointerType);
+		else bound = IrValue.reinterpret(bound, voidPointerType);
+		if (slot.type.kind == IrTypeKind.Trait) slot = IrValue.unary(IrUnaryOp.TraitPointer, this.spill(slot), voidPointerType);
+		else slot = IrValue.reinterpret(slot, voidPointerType);
+		var same = IrValue.cast(IrValue.binary(IrBinaryOp.Equal, bound, slot, this.boolType()), index.type);
+		this.statements.Add(IrStatement.assign(index, IrValue.binary(IrBinaryOp.Add, IrValue.read(index), same, index.type)));
+	}
+
+	private void lowerAllOwnerSetup(AllOwnerSetup setup)
+	{
+		var owners = this.placeOf(this.lowerValue(setup.owners));
+		var entities = this.placeOf(this.lowerValue(setup.entities));
+		this.statements.Add(IrStatement.assign(owners, IrValue.reinterpret(this.addressOf(entities), owners.type)));
+
+		var symbol = tableName(this.names.pathSymbol(setup.entity), this.names.pathSymbol(setup.trait));
+		this.function.addExtern(symbol, IrType.tableType);
+		var table = this.placeOf(this.lowerValue(setup.table));
+		this.statements.Add(IrStatement.assign(table, IrValue.reinterpret(IrValue.ofSymbol(symbol, voidPointerType), table.type)));
 	}
 
 	// The table of the functions with which `type` implements `trait`; the module of `type` defines it.

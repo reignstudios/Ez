@@ -1,0 +1,25 @@
+# The owner of an `all` loop is an entity, so its type is `Entity` or a trait of `Entity`.
+aspect Life
+{
+	var me.health Int
+	init(health Int) { me.health = health }
+}
+
+entity Ship
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+entity Rock
+{
+	var me.life Life
+	init(health Int) { me.life = Life(health) }
+}
+
+trait Shape { func me.area() Num }
+
+init()
+{
+	all shape Shape, life Life { }
+}

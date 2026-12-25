@@ -2,8 +2,21 @@ using Ez;
 
 public class AllAction : KeyAction
 {
-	public ParamDefine[] parameters;
+	public ParamDefine[] parameters; // The aspects, or the one entity type.
+	public ParamDefine? owner; // `all owner Entity, life Life`: the entity of the row, as a binding of a trait.
+	public Node[] excluded = []; // `!Life`: the entity types with this aspect are left out.
 	public LocalScope definition;
+	private static readonly System.Collections.Generic.Dictionary<TypeDefine, TypeDefine[]> excludedAspects = new(); // What each `All` type leaves out.
+
+	// Set when the loop is rewritten into plain loops.
+	internal LocalScope? body; // The scope that holds the bindings and the written statements.
+	internal readonly System.Collections.Generic.List<VarDefine> bindings = new(); // The variables of the loop.
+	internal VarDefine? entityBinding; // The one that is the entity itself: the owner, or the entity parameter.
+	internal bool mayGrow; // The body may create an entity the loop may visit (found by `AllLoopAnalysis`).
+
+	private static readonly System.Collections.Generic.Dictionary<TypeDefine, TypeDefine> ownerTraits = new(); // The trait of each `All` type that binds an owner.
+	internal static readonly Token _owners_NameToken = Token.Name("_owners");
+	internal static readonly Token _table_NameToken = Token.Name("_table");
 
 	private static int id; // Increments with each `all` action found.
 	private static TypeDefine[] allStructs = []; // Contains every `All` type generated.
@@ -199,6 +212,8 @@ public class AllAction : KeyAction
 		entityTypeForScope.addNode(entityCountVarDef);
 		entityTypeForScope.addNode(entityIndexVarDef);
 
+		var storage = new System.Collections.Generic.List<Node>(); // Each array the loop reads, then where the row keeps it.
+
 		// Ez: `ref paramArray Aspect = entityGroup.paramArray`
 		foreach (var param in this.parameters)
 		{
@@ -227,6 +242,8 @@ public class AllAction : KeyAction
 			);
 
 			entityTypeForScope.addNode(paramAspectVarDef);
+			storage.Add(new Name(paramAspectToken));
+			storage.Add(new DotOperator(Token.DotOperator, new Name(_entityGroup_NameToken), new Name(paramTypeVarDef.nameToken)));
 		}
 
 		// Ez: `for entityIndex < entityCount`
@@ -246,6 +263,8 @@ public class AllAction : KeyAction
 
 		entityIndexForScope.owner = entityIndexForAciton;
 		entityTypeForScope.addNode(entityIndexForAciton);
+
+		Node? entitySlot = null; // The slot of the entity the loop binds, read again after the body.
 
 		// Ez: `ref aspect Aspect = paramAspects[entityIndex]`
 		foreach (var param in this.parameters)
@@ -277,9 +296,48 @@ public class AllAction : KeyAction
 			);
 
 			paramVarDef.isAllBinding = true;
+			this.bindings.Add(paramVarDef);
+			if (param.getTypeDefine()!.keyToken.kind == Token.Kind.EntityKeyword)
+			{
+				this.entityBinding = paramVarDef;
+				entitySlot = new Bracket(new Name(paramAspectToken), Token.OpenBracket, Token.CloseBracket, new Node[] { new Name(_entityIndex_NameToken) });
+			}
 
 			// Add local vars to loop scope.
 			entityIndexForScope.addNode(paramVarDef);
+		}
+		this.body = entityIndexForScope;
+
+		// Ez: `ref owner Trait = { (*entityGroup._owners)[entityIndex], entityGroup._table }`
+		if (this.owner != null)
+		{
+			var ownerVarDef = new VarDefine(
+				this.ownModule,
+				this.ownDefine,
+				entityIndexForScope,
+				Token.RefKeyword, null,
+				this.owner.nameToken,
+				this.owner.getTypeName()!, null,
+				new Assignment(
+					Token.EqualOperator,
+					new AllOwner(
+						new DotOperator(Token.DotOperator, new Name(_entityGroup_NameToken), new Name(_owners_NameToken)),
+						new DotOperator(Token.DotOperator, new Name(_entityGroup_NameToken), new Name(_table_NameToken)),
+						new Name(_entityIndex_NameToken),
+						this.owner.getTypeName()!
+					)
+				)
+			);
+			ownerVarDef.isAllBinding = true;
+			entityIndexForScope.addNode(ownerVarDef);
+			this.bindings.Add(ownerVarDef);
+			this.entityBinding = ownerVarDef;
+			entitySlot = new AllOwner(
+				new DotOperator(Token.DotOperator, new Name(_entityGroup_NameToken), new Name(_owners_NameToken)),
+				new DotOperator(Token.DotOperator, new Name(_entityGroup_NameToken), new Name(_table_NameToken)),
+				new Name(_entityIndex_NameToken),
+				this.owner.getTypeName()!
+			);
 		}
 
 		// Move defintion nodes to inner for loop, and replace definition with nodes.
@@ -296,18 +354,18 @@ public class AllAction : KeyAction
 		this.definition.nodes = [];
 		this.definition.insertNodes(nodes);
 
-		// Ez: `entityIndex = entityIndex + 1`
-		entityIndexForScope.addNode(
-			new BinaryOperator(
-				Token.EqualOperator,
-				new Name(_entityIndex_NameToken),
-				new BinaryOperator(
-					Token.PlusOperator,
-					new Name(_entityIndex_NameToken),
-					new IntegerLiteral(Token.OneLiteral)
-				)
-			)
+		// The end of a pass: the count shrinks with what the body freed, the storage is looked up again when the
+		// body may have moved it, and the index moves on unless the slot holds another entity now.
+		var advance = new AllAdvance(
+			this,
+			new Name(_entityIndex_NameToken),
+			new Name(_entityCount_NameToken),
+			new DotOperator(Token.DotOperator, new Name(_entityGroup_NameToken), new Name(TypeDefine.entityCount_NameToken)),
+			this.entityBinding != null && entitySlot != null ? new Name(this.entityBinding.nameToken) : null,
+			entitySlot,
+			storage.ToArray()
 		);
+		entityIndexForScope.addNode(advance);
 
 		// Ez: `entityType = entityType + 1`
 		entityTypeForScope.addNode(
@@ -337,6 +395,8 @@ public class AllAction : KeyAction
 		// Look through existing all struct defines for a match.
 		foreach (var existingAllStruct in allStructs)
 		{
+			// The loop names the table without its module, so it shares one only with loops of its own module.
+			if (existingAllStruct.ownModule != this.ownModule) continue;
 			if (this.hasMatchingAspects(existingAllStruct))
 			{
 				return existingAllStruct;
@@ -406,6 +466,28 @@ public class AllAction : KeyAction
 		allStructCode.addNode(listVarDef);
 		allStructCode.addNode(countVarDef);
 		allStructCode.addNode(entityCountVarDef);
+
+		// Ez: `var me._owners Int*`, `var me._table Int*` (untyped: the entity type differs per row)
+		var ownerTrait = this.owner?.getTypeDefine();
+		ownerTrait = ownerTrait?.getTypeDefine() ?? ownerTrait;
+		if (ownerTrait != null)
+		{
+			foreach (var hidden in new[] { _owners_NameToken, _table_NameToken })
+			{
+				var hiddenVarDef = new VarDefine(
+					this.ownModule,
+					allStruct,
+					allStructCode,
+					Token.VarKeyword,
+					Token.MeKeyword,
+					hidden,
+					new TypeName(Token.Ez_Int, null, itemPtrMark),
+					null, null
+				);
+				hiddenVarDef.isCompilerGenerated = true;
+				allStructCode.addNode(hiddenVarDef);
+			}
+		}
 
 		// Ez: `var me.paramAspects AspectType[]*` (points at the entity type's backing array, which moves when it grows)
 		foreach (var param in this.parameters)
@@ -557,11 +639,25 @@ public class AllAction : KeyAction
 					),
 					new DotOperator(
 						Token.DotOperator,
-						entityTypeName,//new TypeName(entityTypeName.token, null, null),
+						this.entityPath(entityDef),
 						new Name(TypeDefine.entityCount_NameToken)
 					)
 				)
 			);
+
+			// The row's owner: where the entity type keeps its instances, and its table of the trait.
+			if (ownerTrait != null)
+			{
+				setupFuncCode.addNode(
+					new AllOwnerSetup(
+						new DotOperator(Token.DotOperator, new Name(rowVarDef.nameToken), new Name(_owners_NameToken)),
+						new DotOperator(Token.DotOperator, new Name(rowVarDef.nameToken), new Name(_table_NameToken)),
+						new DotOperator(Token.DotOperator, this.entityPath(entityDef), new Name(TypeDefine.entityArray_NameToken)),
+						entityDef,
+						ownerTrait
+					)
+				);
+			}
 
 			// Ez: `row.aspectsType = EntityType.aspectsType`
 			foreach (var param in this.parameters)
@@ -585,7 +681,7 @@ public class AllAction : KeyAction
 						),
 						new DotOperator(
 							Token.DotOperator,
-							entityTypeName,//new TypeName(entityTypeName.token, null, null),
+							this.entityPath(entityDef),
 							new Name(entityVarToken)
 						)
 					)
@@ -602,6 +698,8 @@ public class AllAction : KeyAction
 
 		// Add new struct to global list for reuse.
 		allStructs = allStructs.Add(allStruct);
+		if (ownerTrait != null) ownerTraits[allStruct] = ownerTrait;
+		excludedAspects[allStruct] = this.excludedDefines();
 
 		return allStruct;
 	}
@@ -609,6 +707,7 @@ public class AllAction : KeyAction
 	// True when the loop can reach an instance of this entity type.
 	internal bool mayVisit(TypeDefine entity)
 	{
+		if (!this.ownerFits(entity)) return false;
 		if (this.parameters.Length == 1 && this.parameters[0].getTypeDefine() is TypeDefine { } target && target.isEntity())
 		{
 			TypeDefine? type = entity;
@@ -633,6 +732,57 @@ public class AllAction : KeyAction
 		return true;
 	}
 
+	// The entity type as the loop's module names it: with its modules in front when it is declared in another one.
+	private Node entityPath(TypeDefine entity)
+	{
+		Node path = entity.getTypeName()!;
+		if (entity.ownModule == this.ownModule) return path;
+
+		var modules = new System.Collections.Generic.List<Module>();
+		var module = entity.ownDefine as Module ?? entity.ownModule;
+		while (module != null && module is not Package)
+		{
+			modules.Insert(0, module);
+			module = module.ownDefine as Module;
+		}
+		if (modules.Count == 0) return path;
+
+		Node front = new TypeName(modules[0].nameToken, null, null);
+		for (var i = 1; i < modules.Count; ++i)
+			front = new DotOperator(Token.DotOperator, front, new TypeName(modules[i].nameToken, null, null));
+		return new DotOperator(Token.DotOperator, front, path);
+	}
+
+	private TypeDefine[] excludedDefines()
+	{
+		var defines = new TypeDefine[] { };
+		foreach (var node in this.excluded)
+		{
+			var define = node.getTypeDefine();
+			define = define?.getTypeDefine() ?? define;
+			if (define != null) defines = defines.Add(define);
+		}
+		return defines;
+	}
+
+	// True when the loop binds no owner, or `entity` implements the trait of the owner; and `entity` has none
+	// of the aspects the loop leaves out.
+	private bool ownerFits(TypeDefine entity)
+	{
+		foreach (var left in this.excludedDefines())
+		{
+			foreach (var field in entity.entityAspectFields())
+			{
+				if (field.getTypeDefine() == left) return false;
+			}
+		}
+
+		var trait = this.owner?.getTypeDefine();
+		trait = trait?.getTypeDefine() ?? trait;
+		if (trait == null) return true;
+		return entity.freeFuncDefine != null && !entity.isGeneric() && !InitDefault.isHeaderType(entity) && entity.findTraitImpl(trait) != null;
+	}
+
 	private TypeDefine[] findMatchingEntityTypes()
 	{
 		if (this.parameters.Length == 1 && this.parameters[0].getTypeDefine() is TypeDefine entity && entity.keyToken.kind == Token.Kind.EntityKeyword)
@@ -646,6 +796,7 @@ public class AllAction : KeyAction
 		{
 			if (entityDef.definition is not CodeScope entityCode) continue;
 			if (entityCode.varDefines == null) continue;
+			if (!this.ownerFits(entityDef)) continue;
 
 			var isMatch = true;
 			foreach (var param in this.parameters)
@@ -726,8 +877,8 @@ public class AllAction : KeyAction
 		var memberCount = 0;
 		foreach (var varDef in allCode.varDefines)
 		{
-			var varTypeDef = varDef.getTypeDefine()!;
-			if (varTypeDef.keyToken.kind is Token.Kind.AspectKeyword or Token.Kind.EntityKeyword)
+			var varTypeDef = varDef.getTypeDefine();
+			if (varTypeDef != null && varTypeDef.keyToken.kind is Token.Kind.AspectKeyword or Token.Kind.EntityKeyword)
 			{
 				memberCount++;
 			}
@@ -744,6 +895,21 @@ public class AllAction : KeyAction
 		if (!this.hasMatchingAspectCount(allStruct))
 		{
 			return false;
+		}
+
+		// A table that binds an owner holds the rows of the types that implement its trait, and their tables.
+		ownerTraits.TryGetValue(allStruct, out var structTrait);
+		var ownTrait = this.owner?.getTypeDefine();
+		ownTrait = ownTrait?.getTypeDefine() ?? ownTrait;
+		if (structTrait != ownTrait) return false;
+
+		// And it leaves out the same aspects.
+		var ownExcluded = this.excludedDefines();
+		excludedAspects.TryGetValue(allStruct, out var structExcluded);
+		if ((structExcluded?.Length ?? 0) != ownExcluded.Length) return false;
+		foreach (var left in ownExcluded)
+		{
+			if (System.Array.IndexOf(structExcluded!, left) < 0) return false;
 		}
 
 		foreach (var param in this.parameters)
@@ -772,6 +938,50 @@ public class AllAction : KeyAction
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
+		// A parameter of trait type binds the entity that owns the row.
+		if (this.owner == null)
+		{
+			var kept = new ParamDefine[] { };
+			foreach (var param in this.parameters)
+			{
+				param.resolveStructure(ownModule, ownScope, null);
+				var paramType = param.getTypeDefine();
+				paramType = paramType?.getTypeDefine() ?? paramType;
+				if (paramType == null || !paramType.isTrait())
+				{
+					kept = kept.Add(param);
+					continue;
+				}
+				if (this.owner != null)
+					throw new Compiler.Error($"An `all` loop binds one owner, and `{this.owner.nameToken.toText()}` is it already: {param.nameToken.toError()}");
+				if (paramType != Compiler.ezTrait_Entity && (paramType.traitCategory == null || !paramType.traitCategory.isEntity()))
+					throw new Compiler.Error($"The owner in an `all` loop is an entity, so its type is `Entity` or a trait of `Entity` (`trait {paramType.nameToken.toText()} Entity`): {param.nameToken.toError()}");
+				if (param.getTypeName()!.hasDecorations())
+					throw new Compiler.Error($"The owner in an `all` loop is written as the trait alone: {param.nameToken.toError()}");
+				this.owner = param;
+			}
+			this.parameters = kept;
+		}
+
+		foreach (var node in this.excluded)
+		{
+			node.resolveStructure(ownModule, ownScope, null);
+			var left = node.getTypeDefine();
+			left = left?.getTypeDefine() ?? left;
+			var where = node.findSourceToken() ?? this.keyToken;
+			if (left == null || !left.isAspect() || node.getTypeName()?.hasDecorations() == true)
+				throw new Compiler.Error($"`!` in an `all` loop leaves out the entities that have an aspect, so it is followed by an aspect type: {where.toError()}");
+			foreach (var param in this.parameters)
+			{
+				if (param.getTypeDefine() == left)
+					throw new Compiler.Error($"`{param.nameToken.toText()}` asks for `{left.nameToken.toText()}` and `!{left.nameToken.toText()}` leaves it out, so the loop visits nothing: {where.toError()}");
+				if (param.getTypeDefine()?.keyToken.kind == Token.Kind.EntityKeyword)
+					throw new Compiler.Error($"A loop over one entity type cannot leave out an aspect: `{param.getTypeDefine()!.nameToken.toText()}` has it or does not: {where.toError()}");
+			}
+		}
+		if (this.excluded.Length != 0 && this.parameters.Length == 0 && this.owner == null)
+			throw new Compiler.Error($"An `all` loop that only leaves out aspects binds nothing. Bind the entity, as in `all owner Entity, !Life`: {this.keyToken.toError()}");
+
 		foreach (var param in this.parameters)
 		{
 			param.resolveStructure(ownModule, ownScope, null);
@@ -779,6 +989,10 @@ public class AllAction : KeyAction
 			if (!isParamEntityOrAspect(param))
 			{
 				throw new Compiler.Error($"`all` parameters must be aspect or entity types: {param.nameToken.toError()}");
+			}
+			if (param.getTypeDefine()!.keyToken.kind == Token.Kind.EntityKeyword && this.owner != null)
+			{
+				throw new Compiler.Error($"`{param.nameToken.toText()}` is the entity already, so the loop needs no owner `{this.owner.nameToken.toText()}`: {param.nameToken.toError()}");
 			}
 			if (param.getTypeDefine()!.keyToken.kind == Token.Kind.EntityKeyword && this.parameters.Length != 1)
 			{
@@ -796,6 +1010,7 @@ public class AllAction : KeyAction
 		{
 			param.resolveStatements(ownModule, ownScope, null, caller);
 		}
+		this.owner?.resolveStatements(ownModule, ownScope, null, caller);
 
 		this.definition.resolveStatements(ownModule, ownScope);
 	}
