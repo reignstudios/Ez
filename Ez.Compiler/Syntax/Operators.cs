@@ -187,6 +187,38 @@ public class DotOperator : Operator
 			return;
 		}
 		
+		this.expandPathAlias(ownModule, ownScope);
+		this.resolveMember(ownModule, ownScope, caller);
+	}
+
+	// `player.rightArm` where `rightArm` is `def me.rightArm = me.body.chest.rightArm`: the path is written out.
+	private void expandPathAlias(Module? ownModule, Scope? ownScope)
+	{
+		for (int depth = 0; depth < 16; ++depth)
+		{
+			if (this.nodeB is not Name name || name is TypeName || name.isPrebound || this.nodeA.isTypeName()) return;
+			var holder = this.nodeA.getTypeDefine();
+			holder = holder?.getTypeDefine() ?? holder;
+			var alias = holder?.findPathAlias(name.token);
+			if (alias == null) return;
+
+			Node inner = this.nodeA;
+			for (int i = 0; i + 1 < alias.path.Length; ++i)
+			{
+				var link = new DotOperator(this.token, inner, new Name(alias.path[i]));
+				// A step may itself be an alias.
+				link.expandPathAlias(ownModule, ownScope);
+				link.resolveMember(ownModule, ownScope, null);
+				inner = link;
+			}
+			this.nodeA = inner;
+			this.nodeB = new Name(alias.path[alias.path.Length - 1]);
+		}
+		throw new Compiler.Error($"The names declared with `def me.name = ...` lead back to each other: {this.token.toError()}");
+	}
+
+	private void resolveMember(Module? ownModule, Scope? ownScope, Call? caller)
+	{
 		// The member is looked up from the scope this expression is written in, through the path on its left.
 		var savedAccess = ExtensionAccess.enter(ownScope, this.nodeA);
 		try

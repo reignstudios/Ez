@@ -1,0 +1,11 @@
+# `impl me.node { }` extends a node that is declared.
+entity Ship
+{
+	var me.hull { var it.plates Int }
+	init() { }
+}
+impl Ship
+{
+	impl me.sail { var it.area Int }
+}
+init() { Ship() }

@@ -1322,7 +1322,48 @@ public struct Parser
 		return usingDefine;
 	}
 
-	private VarDefine parseVarKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	// `def me.rightArm = me.body.chest.rightArm`: a second name for a field at a path inside the type.
+	private Node parsePathAlias(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Token nameToken)
+	{
+		if (ownDefine is not TypeDefine owner || ownModule == null || ownScope == null)
+			throw new Compiler.Error($"`def me.{nameToken.toText()} = ...` names a path inside a type, so it is written in one: {nameToken.toError()}");
+		var equal = this.token;
+		this.readNextToken();
+
+		var start = this.token;
+		var startsHere = start.kind == Token.Kind.MeKeyword && start.isText("it") == (this.nodePath.Count != 0);
+		if (!startsHere)
+		{
+			var word = this.nodePath.Count != 0 ? "it" : "me";
+			throw new Compiler.Error($"`def {word}.{nameToken.toText()}` is another name for a field inside this type, so it is followed by a path from `{word}`, as in `= {word}.body.arm`: {equal.toError()}");
+		}
+		this.readNextToken();
+
+		var path = new System.Collections.Generic.List<Token>();
+		while (this.token.kind == Token.Kind.DotOperator)
+		{
+			this.readNextToken();
+			if (this.token.kind != Token.Kind.LowerCaseWord)
+				throw new Compiler.Error($"Expected a field name in the path of `{nameToken.toText()}`: {this.token.toError()}");
+			path.Add(this.token);
+			this.readNextToken();
+		}
+		if (path.Count == 0)
+			throw new Compiler.Error($"`{nameToken.toText()}` would be another name for `{start.toText()}` itself. Name a field inside it: {start.toError()}");
+
+		if (owner.pathAliases == null) owner.pathAliases = new();
+		foreach (var alias in owner.pathAliases)
+		{
+			if (alias.name.isText(nameToken))
+				throw new Compiler.Error($"`{nameToken.toText()}` is declared twice ({alias.name.toError()}): {nameToken.toError()}");
+		}
+		owner.pathAliases.Add(new TypeDefine.PathAlias { name = nameToken, path = path.ToArray() });
+
+		// Nothing is stored for it; an empty block stands where it was written.
+		return new ImplBlock(equal, ownModule, ownScope, null, null, this);
+	}
+
+	private Node parseVarKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
 		this.readNextToken(true);
@@ -1335,6 +1376,9 @@ public struct Parser
 		}
 
 		this.readNextToken();
+
+		if (keyToken.kind == Token.Kind.DefKeyword && meToken != null && this.token.kind == Token.Kind.EqualOperator)
+			return this.parsePathAlias(ownModule, ownDefine, ownScope, nameToken);
 
 		Token? arrayToken = null;
 		if (this.token.kind == Token.Kind.ArrayPtr)
@@ -1538,8 +1582,9 @@ public struct Parser
 
 		Node? target = null;
 		if (selfType == null) target = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected a type after `impl`: {keyword.toError()}");
+		else if (this.token.kind == Token.Kind.MeKeyword) return this.parseNodeImpl(module, selfType, scope, keyword);
 		else if (this.token.kind != Token.Kind.LowerCaseWord || !this.token.isText("as"))
-			throw new Compiler.Error($"Inside a type, `impl` is written `impl as SomeTrait {{ ... }}`. An `impl` of another type goes at module scope: {keyword.toError()}");
+			throw new Compiler.Error($"Inside a type, `impl` is written `impl as SomeTrait {{ ... }}`, or `impl me.node {{ ... }}` for a node of the type. An `impl` of another type goes at module scope: {keyword.toError()}");
 
 		// `impl Type as Trait { ... }` implements a trait for the type.
 		Node? trait = null;
@@ -1570,6 +1615,77 @@ public struct Parser
 			ImplBlock.inTypes.Add(block);
 		}
 		return block;
+	}
+
+	// `impl me.body.chest { ... }` inside a type or its `impl`: more fields and functions for a node, which
+	// has no name of its own to extend.
+	private ImplBlock parseNodeImpl(Module module, TypeDefine selfType, CodeScope scope, Token keyword)
+	{
+		var start = this.token;
+		this.requireNodeWord(start, false);
+		if (!start.isText("it") && selfType.nodeHost != null)
+			throw new Compiler.Error($"Inside a node, a deeper node is extended from `it`, as in `impl it.name {{ ... }}`: {start.toError()}");
+		this.readNextToken();
+
+		var node = selfType;
+		var written = start.toText();
+		while (this.token.kind == Token.Kind.DotOperator)
+		{
+			this.readNextToken();
+			var step = this.token;
+			if (step.kind != Token.Kind.LowerCaseWord)
+				throw new Compiler.Error($"Expected the name of a node after `{written}.`: {step.toError()}");
+			TypeDefine? next = null;
+			if (node.definition is CodeScope { typeDefines: not null } nodeScope)
+			{
+				foreach (var candidate in nodeScope.typeDefines)
+				{
+					if (candidate.nodeParent == node && candidate.nodeField == step.toText()) next = candidate;
+				}
+			}
+			// A node declared earlier in the block this `impl` is written in is not in its type's scope yet.
+			if (next == null && scope.typeDefines != null)
+			{
+				foreach (var candidate in scope.typeDefines)
+				{
+					if (candidate.nodeParent == node && candidate.nodeField == step.toText()) next = candidate;
+				}
+			}
+			if (next == null)
+				throw new Compiler.Error($"`{written}.{step.toText()}` is not a node of `{selfType.nameToken.toText()}` declared above this `impl`. A node is declared as `var {written}.{step.toText()} {{ ... }}`: {step.toError()}");
+			node = next;
+			written += "." + step.toText();
+			this.readNextToken();
+		}
+		if (node == selfType)
+			throw new Compiler.Error($"`impl {written}` names no node. Name one, as in `impl {written}.body {{ ... }}`: {start.toError()}");
+		if (this.token.kind != Token.Kind.OpenBrace)
+			throw new Compiler.Error($"Expected an `impl` body: {this.token.toError()}");
+		if (node.definition is not CodeScope target)
+			throw new Compiler.Error($"`impl` requires a node with a body: {keyword.toError()}");
+
+		// The body is parsed as the node's own: `it` is the node, `me` its host.
+		var path = new System.Collections.Generic.List<string>();
+		for (var up = node; up != null && up.nodeHost != null; up = up.nodeParent) path.Insert(0, up.nodeField!);
+		var outerHost = this.nodeHost;
+		var outerPath = this.nodePath.ToArray();
+		this.nodeHost = node.nodeHost;
+		this.nodePath.Clear();
+		this.nodePath.AddRange(path);
+		var body = this.parseLocalScope(module, node);
+		this.nodePath.Clear();
+		this.nodePath.AddRange(outerPath);
+		this.nodeHost = outerHost;
+
+		foreach (var member in body.nodes)
+		{
+			if (member is ImplBlock) continue;
+			if (member is not VarDefine && member is not FuncDefine && member is not TypeDefine { nodeHost: not null })
+				throw new Compiler.Error($"Only fields, nodes and functions are allowed in the `impl` of a node: {keyword.toError()}");
+			((NamedDefine)member).ownScope = target;
+			target.addNode(member);
+		}
+		return new ImplBlock(keyword, module, scope, null, null, this);
 	}
 
 	internal LocalScope parseImplBody(Module module, TypeDefine type) => this.parseLocalScope(module, type);

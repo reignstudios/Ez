@@ -1,0 +1,8 @@
+# A path name must lead to a field.
+entity Ship
+{
+	var me.hull { var it.plates Int }
+	def me.armor = me.hull.plating
+	init() { }
+}
+init() { Ship() }

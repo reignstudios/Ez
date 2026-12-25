@@ -1,0 +1,71 @@
+# `def me.name = me.path` is another name for a field inside the type, and `impl me.node { }` adds to a node.
+aspect Place
+{
+	var me.x Int
+	init() { me.x = 0 }
+}
+
+entity Player
+{
+	var me.score Int
+	def me.rightArm = me.body.chest.rightArm
+	def me.grip = me.rightArm.holding
+	var me.body
+	{
+		var it.chest
+		{
+			def it.arm = it.rightArm
+			var it.rightArm
+			{
+				var it.holding Bool
+				func it.grab() { it.holding = true }
+			}
+			func it.flex() { it.arm.grab() }
+		}
+	}
+	init() { me.score = 1 }
+	func me.update() Bool { me.rightArm.grab()  return me.rightArm.holding }
+}
+
+# What a generated file adds: fields, nodes and functions, for the type and for its nodes.
+impl Player
+{
+	var me.quest Int
+	var me.gizmo { var it.place Place }
+	def me.hand = me.rightArm.hand
+
+	impl me.body.chest.rightArm
+	{
+		var it.strength Int
+		var it.hand { var it.place Place  var it.fingers Int }
+		func it.lift() Int { return it.strength * 2 + me.score }
+	}
+
+	impl me.gizmo
+	{
+		func it.nudge() { it.place.x = it.place.x + 1 }
+	}
+}
+
+init()
+{
+	ref p = Player()
+	p.rightArm.grab()
+	if !p.grip { C.Lib.exit(1) }
+	p.grip = false
+	if p.body.chest.rightArm.holding { C.Lib.exit(2) }
+	if !p.update() { C.Lib.exit(3) }
+	p.grip = false
+	p.body.chest.flex()
+	if !p.grip { C.Lib.exit(4) }
+
+	p.rightArm.strength = 4
+	if p.rightArm.lift() != 9 { C.Lib.exit(5) }
+	p.hand.fingers = 5
+	if p.body.chest.rightArm.hand.fingers != 5 { C.Lib.exit(6) }
+	p.gizmo.nudge()
+	p.hand.place.x = 10
+	var sum = 0
+	all place Place { sum = sum + place.x }
+	if sum != 11 { C.Lib.exit(7) }
+}

@@ -163,6 +163,15 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 		
 		foreach (var node in body.nodes)
 		{
+			if (node is ImplBlock) continue; // `impl me.node { }` and `def me.name = me.path`: already attached.
+			if (node is TypeDefine { nodeHost: not null } nodeType)
+			{
+				// A node declared by a field of this `impl`.
+				if (!sameModule) throw new Compiler.Error($"An `impl` cannot add a node outside the type's module: {nodeType.nameToken.toError()}");
+				nodeType.ownScope = typeScope;
+				typeScope.addNode(nodeType);
+				continue;
+			}
 			if (node is VarDefine field && field.isMember() && !sameModule)
 				throw new Compiler.Error($"An `impl` cannot add an instance field outside the type's module: {field.nameToken.toError()}");
 			

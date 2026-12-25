@@ -1,0 +1,9 @@
+# A path name cannot take the name of a field.
+entity Ship
+{
+	var me.hull { var it.plates Int }
+	var me.plates Int
+	def me.plates = me.hull.plates
+	init() { me.plates = 0 }
+}
+init() { Ship() }

@@ -1,0 +1,8 @@
+# A path name is followed by a path from `me`.
+entity Ship
+{
+	var me.plates Int
+	def me.armor = 5
+	init() { me.plates = 0 }
+}
+init() { Ship() }

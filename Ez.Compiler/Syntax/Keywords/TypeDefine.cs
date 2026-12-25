@@ -637,6 +637,7 @@ public class TypeDefine : KeyDefine
 	{
 		this.validateBaseHierarchy();
 		this.validateTypeRecursion();
+		this.validatePathAliases();
 
 		if (this.isEntity()) this.injectEntityAspectVars();
 		else if (this.isAspectHost())
@@ -806,6 +807,97 @@ public class TypeDefine : KeyDefine
 	internal readonly ConcurrentDictionary<UsedGenerics, MemoryLayout> specializedMemoryLayouts = new();
 
 	internal bool usesMe; // For a `trait`: a function names `Me`, so the trait is a constraint only.
+	// `def me.name = me.path.to.field`: another name for a field at a path inside this type.
+	internal sealed class PathAlias
+	{
+		internal Token name;
+		internal Token[] path = [];
+	}
+
+	internal List<PathAlias>? pathAliases;
+
+	internal PathAlias? findPathAlias(Token name)
+	{
+		TypeDefine? type = this;
+		while (type != null)
+		{
+			if (type.pathAliases != null)
+			{
+				foreach (var alias in type.pathAliases)
+				{
+					if (alias.name.isText(name)) return alias;
+				}
+			}
+			type = type.getBaseDefine();
+		}
+		return null;
+	}
+
+	private VarDefine? findMemberField(Token name)
+	{
+		TypeDefine? type = this;
+		while (type != null)
+		{
+			if (type.definition is CodeScope scope && scope.varDefines != null)
+			{
+				foreach (var field in scope.varDefines)
+				{
+					if (field.isMember() && field.nameToken.isText(name)) return field;
+				}
+			}
+			type = type.getBaseDefine();
+		}
+		return null;
+	}
+
+	// Each path names fields that exist, and no alias takes the name of a field or a function.
+	private void validatePathAliases()
+	{
+		if (this.pathAliases == null) return;
+		foreach (var alias in this.pathAliases)
+		{
+			var name = alias.name.toText();
+			if (this.findMemberField(alias.name) != null)
+				throw new Compiler.Error($"`{name}` is already a field of `{this.nameToken.toText()}`, so it cannot also name a path: {alias.name.toError()}");
+			if (this.definition is CodeScope { funcDefines: not null } scope)
+			{
+				foreach (var function in scope.funcDefines)
+				{
+					if (function.meToken != null && function.nameToken.isText(alias.name))
+						throw new Compiler.Error($"`{name}` is already a function of `{this.nameToken.toText()}`, so it cannot also name a path: {alias.name.toError()}");
+				}
+			}
+
+			var current = this;
+			var written = this.nodeHost != null ? "it" : "me";
+			foreach (var step in alias.path)
+			{
+				var nested = current.findPathAlias(step);
+				var field = nested == null ? current.findMemberField(step) : null;
+				if (nested == null && field == null)
+					throw new Compiler.Error($"`{written}` has no field `{step.toText()}`, so `{name}` names nothing: {step.toError()}");
+				written += "." + step.toText();
+				if (nested != null)
+				{
+					// Another alias on the way: follow where it leads.
+					foreach (var inner in nested.path)
+					{
+						var innerField = current.findMemberField(inner);
+						var innerType = innerField?.getTypeDefine();
+						innerType = innerType?.getTypeDefine() ?? innerType;
+						if (innerType == null) break;
+						current = innerType;
+					}
+					continue;
+				}
+				var next = field!.getTypeDefine();
+				next = next?.getTypeDefine() ?? next;
+				if (next == null) break;
+				current = next;
+			}
+		}
+	}
+
 	// For an anonymous node (`var me.body { ... }`): the type it is part of, the type or node that holds its
 	// field, and the name of that field.
 	internal TypeDefine? nodeHost;
