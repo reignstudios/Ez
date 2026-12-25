@@ -1,0 +1,22 @@
+# A `ref` to an item cannot be used after a call that may grow the collection inside the function it is passed to.
+piece Thing
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+func fill(list List<Thing>, count Int)
+{
+	for i = Int.countTo(count) { list.add(Thing(i)) }
+}
+
+func refill(list List<Thing>) { fill(list, 100) }
+
+init()
+{
+	var list = List<Thing>()
+	list.add(Thing(1))
+	ref first = list[0]
+	refill(list)
+	IO.print("`first.n`")
+}

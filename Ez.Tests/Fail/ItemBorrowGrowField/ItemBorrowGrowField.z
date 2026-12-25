@@ -1,0 +1,22 @@
+# A function that grows a collection held in a field of its receiver moves the items a `ref` points at.
+piece Thing
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+object World
+{
+	var me.things List<Thing>
+	init() { me.things = List<Thing>() }
+	func me.spawn(n Int) { me.things.add(Thing(n)) }
+}
+
+init()
+{
+	var world = World()
+	world.spawn(1)
+	ref first = world.things[0]
+	world.spawn(2)
+	IO.print("`first.n`")
+}

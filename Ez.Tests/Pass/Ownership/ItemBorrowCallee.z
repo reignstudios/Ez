@@ -1,0 +1,34 @@
+# A `ref` to an item stays usable after calls that do not grow its collection.
+piece Thing
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+object World
+{
+	var me.things List<Thing>
+	var me.others List<Thing>
+	init() { me.things = List<Thing>()  me.others = List<Thing>() }
+	func me.spawnOther(n Int) { me.others.add(Thing(n)) }
+	func me.firstValue() Int { return me.things[0].n }
+}
+
+func firstValue(list List<Thing>) Int { return list[0].n }
+
+init()
+{
+	var list = List<Thing>()
+	list.add(Thing(3))
+	ref first = list[0]
+	if firstValue(list) != 3 { C.Lib.exit(1) }
+	if first.n != 3 { C.Lib.exit(2) }
+
+	var world = World()
+	world.things.add(Thing(5))
+	ref kept = world.things[0]
+	# Growing another collection of `world` leaves the items of `world.things` in place.
+	world.spawnOther(1)
+	if world.firstValue() != 5 { C.Lib.exit(3) }
+	if kept.n != 5 { C.Lib.exit(4) }
+}

@@ -5,17 +5,34 @@ using System.Collections.Generic;
 // A `ref` to an item of a collection (`ref t = names[i]`) points into the collection's item array.
 // A function that re-aims that array (`names.add(x)` when the list is full) leaves the `ref` pointing at freed memory.
 // Inside one function, this rejects a use of such a `ref` after a call that may move the items.
+// What a call may move is a fact per function: "may move the items of the collection at this path", where a path starts
+// at `me` or at a parameter. The facts are solved over the calls, so growth inside a callee is seen by its callers.
 internal static class ElementBorrowAnalysis
 {
+	private const int meRoot = -1;
+	private const int maxFields = 4;
+
+	// A collection a function may move the items of: `me`, a parameter, or a field path below one of them.
+	private sealed class MovePath
+	{
+		public int root;
+		public List<object> fields = new();
+		public Token by; // The assignment or call that moves, for the message.
+	}
+
+	private sealed class Facts
+	{
+		public readonly List<MovePath> moves = new();
+		public readonly List<Call> calls = new();
+	}
+
 	private static readonly List<FuncDefine> functions = new();
-	private static readonly Dictionary<FuncDefine, List<FuncDefine>> receiverCalls = new(); // Methods called on `me`.
-	private static readonly HashSet<FuncDefine> moving = new(); // Methods that may re-aim an array their receiver holds.
+	private static readonly Dictionary<FuncDefine, Facts> facts = new();
 
 	internal static void begin()
 	{
 		functions.Clear();
-		receiverCalls.Clear();
-		moving.Clear();
+		facts.Clear();
 	}
 
 	internal static void registerFunction(FuncDefine function)
@@ -25,28 +42,42 @@ internal static class ElementBorrowAnalysis
 
 	internal static void resolve()
 	{
-		// 1. A method moves items when it assigns a pointer field of `me`, or calls a method on `me` that does.
+		// 1. A function moves items when it assigns a pointer field of `me`, or calls a function that moves
+		//    the items of something reached from its own `me` or parameters.
 		foreach (var function in functions)
 		{
-			if (function.meToken == null || function.keyToken.kind != Token.Kind.FuncKeyword || function.ownDefine is not TypeDefine) continue;
-			var called = new List<FuncDefine>();
-			receiverCalls[function] = called;
-			if (findMoves((CodeScope)function.definition!, called)) moving.Add(function);
+			var found = new Facts();
+			facts[function] = found;
+			collect((CodeScope)function.definition!, function, found);
 		}
 
 		bool changed;
 		do
 		{
 			changed = false;
-			foreach (var entry in receiverCalls)
+			foreach (var function in functions)
 			{
-				if (moving.Contains(entry.Key)) continue;
-				foreach (var callee in entry.Value)
+				var own = facts[function];
+				foreach (var call in own.calls)
 				{
-					if (!moving.Contains(callee)) continue;
-					moving.Add(entry.Key);
-					changed = true;
-					break;
+					if (!facts.TryGetValue(call.funcDefine!, out var calleeFacts)) continue;
+					// By index: a function that calls itself adds to the list it reads.
+					var known = calleeFacts.moves.Count;
+					for (var m = 0; m < known; ++m)
+					{
+						var move = calleeFacts.moves[m];
+						var path = argumentPath(call, move, out _);
+						if (path == null) continue;
+						var root = rootOf(function, path[0]);
+						if (root == null) continue;
+						var lifted = new MovePath();
+						lifted.root = root.Value;
+						for (var k = 1; k < path.Count; ++k) lifted.fields.Add(path[k]);
+						lifted.by = call.node.findTail<Name>()?.token ?? call.openToken;
+						if (lifted.fields.Count > maxFields || has(own, lifted)) continue;
+						own.moves.Add(lifted);
+						changed = true;
+					}
 				}
 			}
 		} while (changed);
@@ -59,6 +90,45 @@ internal static class ElementBorrowAnalysis
 		}
 	}
 
+	private static bool has(Facts own, MovePath move)
+	{
+		foreach (var other in own.moves)
+		{
+			if (other.root != move.root || other.fields.Count != move.fields.Count) continue;
+			var same = true;
+			for (var i = 0; i < move.fields.Count; ++i)
+				if (!ReferenceEquals(other.fields[i], move.fields[i])) { same = false; break; }
+			if (same) return true;
+		}
+		return false;
+	}
+
+	// Whether the start of a path is the function's own `me` or one of its parameters.
+	private static int? rootOf(FuncDefine function, object first)
+	{
+		if (first is MeRoot) return function.meToken != null ? meRoot : null;
+		if (first is ParamDefine parameter && function.parameters != null)
+		{
+			for (var i = 0; i < function.parameters.Length; ++i)
+				if (function.parameters[i] == parameter) return i;
+		}
+		return null;
+	}
+
+	// The path in the caller of what a callee's fact names: the receiver or an argument, then the fact's fields.
+	private static List<object>? argumentPath(Call call, MovePath move, out string text)
+	{
+		text = "";
+		Node? expression = null;
+		if (move.root == meRoot) expression = call.node.findMeNode();
+		else if (call.arguments != null && move.root < call.arguments.Length) expression = call.arguments[move.root];
+		if (expression == null) return null;
+		var path = pathOf(expression, out text);
+		if (path == null) return null;
+		foreach (var field in move.fields) path.Add(field);
+		return path;
+	}
+
 	private static bool isMeField(Node node, out DataDefine? field)
 	{
 		field = null;
@@ -69,37 +139,33 @@ internal static class ElementBorrowAnalysis
 		return true;
 	}
 
-	private static bool findMoves(CodeScope scope, List<FuncDefine> called)
+	private static void collect(CodeScope scope, FuncDefine function, Facts found)
 	{
-		var found = false;
-		foreach (var node in scope.nodes)
-		{
-			if (findMoves(node, called)) found = true;
-		}
-		return found;
+		foreach (var node in scope.nodes) collect(node, function, found);
 	}
 
-	private static bool findMoves(Node? node, List<FuncDefine> called)
+	private static void collect(Node? node, FuncDefine function, Facts found)
 	{
-		if (node == null) return false;
-		var found = false;
-		if (node is BinaryOperator { token.kind: Token.Kind.EqualOperator } assign && isMeField(assign.nodeA, out var field))
+		if (node == null) return;
+		if (node is BinaryOperator { token.kind: Token.Kind.EqualOperator } assign && isMeField(assign.nodeA, out var field) &&
+			function.meToken != null && function.keyToken.kind == Token.Kind.FuncKeyword)
 		{
 			var type = field!.getTypeName();
-			if (type != null && type.hasPointerMarks()) found = true;
+			if (type != null && type.hasPointerMarks())
+			{
+				var move = new MovePath();
+				move.root = meRoot;
+				move.by = assign.token;
+				if (!has(found, move)) found.moves.Add(move);
+			}
 		}
-		if (node is Call { funcDefine: not null } call && call.node.findMeNode() is Node receiver && TakeAction.unwrapParentheses(receiver) is Name { isMe: true })
-			called.Add(call.funcDefine);
+		if (node is Call { funcDefine: not null } call) found.calls.Add(call);
 
 		foreach (var child in children(node))
 		{
-			if (child is CodeScope scope)
-			{
-				if (findMoves(scope, called)) found = true;
-			}
-			else if (findMoves((Node)child, called)) found = true;
+			if (child is CodeScope scope) collect(scope, function, found);
+			else collect((Node)child, function, found);
 		}
-		return found;
 	}
 
 	// The parts of a statement or expression, in the order they run.
@@ -155,6 +221,13 @@ internal static class ElementBorrowAnalysis
 			case Parentheses paren:
 				add(paren.node);
 				break;
+			case Call call:
+				add(call.node);
+				if (call.arguments != null)
+				{
+					foreach (var argument in call.arguments) add(argument);
+				}
+				break;
 			case Bracket { indexCall: not null } indexed:
 				add(indexed.indexCall);
 				break;
@@ -195,6 +268,10 @@ internal static class ElementBorrowAnalysis
 		public readonly Dictionary<DataDefine, Borrow> borrows = new();
 	}
 
+	// Stands for `me` at the start of a path.
+	private sealed class MeRoot { }
+	private static readonly MeRoot meMarker = new();
+
 	// `names`, `me.names`, `world.names`: the defines a plain path names, or null for any other expression.
 	private static List<object>? pathOf(Node node, out string text)
 	{
@@ -202,6 +279,11 @@ internal static class ElementBorrowAnalysis
 		node = TakeAction.unwrapParentheses(node);
 		if (node is Name name and not TypeName)
 		{
+			if (name.isMe)
+			{
+				text = "me";
+				return new List<object> { meMarker };
+			}
 			if (name.define == null) return null;
 			text = name.token.toText();
 			return new List<object> { name.define };
@@ -217,12 +299,13 @@ internal static class ElementBorrowAnalysis
 		return null;
 	}
 
-	private static bool samePath(List<object> a, List<object> b)
+	// True when `path` is `start` or lies below it: moving `world.names` also moves what `world.names.inner` holds.
+	private static bool startsWith(List<object> path, List<object> start)
 	{
-		if (a.Count != b.Count) return false;
-		for (int i = 0; i < a.Count; ++i)
+		if (path.Count < start.Count) return false;
+		for (int i = 0; i < start.Count; ++i)
 		{
-			if (!ReferenceEquals(a[i], b[i])) return false;
+			if (!ReferenceEquals(path[i], start[i])) return false;
 		}
 		return true;
 	}
@@ -286,10 +369,13 @@ internal static class ElementBorrowAnalysis
 
 			case Call { funcDefine: not null } call:
 				checkChildren(call, state);
-				if (moving.Contains(call.funcDefine) && call.node.findMeNode() is Node receiver)
+				if (facts.TryGetValue(call.funcDefine, out var calleeFacts))
 				{
-					var path = pathOf(receiver, out _);
-					if (path != null) markMoved(path, call.node.findTail<Name>()?.token ?? call.openToken, state);
+					foreach (var move in calleeFacts.moves)
+					{
+						var path = argumentPath(call, move, out _);
+						if (path != null) markMoved(path, call.node.findTail<Name>()?.token ?? call.openToken, state);
+					}
 				}
 				return;
 		}
@@ -310,7 +396,7 @@ internal static class ElementBorrowAnalysis
 	{
 		foreach (var borrow in state.borrows.Values)
 		{
-			if (borrow.isMoved || !samePath(borrow.collection, collection)) continue;
+			if (borrow.isMoved || !startsWith(borrow.collection, collection)) continue;
 			borrow.isMoved = true;
 			borrow.movedBy = by;
 		}
