@@ -1,0 +1,65 @@
+# A parameter that declares its own type parameter: `shape <T Shape>`.
+# The call does not write the type; it is the type of the argument.
+trait Shape
+{
+	func me.area() Num
+	func me.scale(by Num)
+}
+
+struct Square
+{
+	var me.side Num
+	init(side Num) { me.side = side }
+	func me.area() Num { return me.side * me.side }
+	func me.scale(by Num) { me.side = me.side * by }
+}
+impl Square as Shape { }
+
+object Disc
+{
+	var me.radius Num
+	init(radius Num) { me.radius = radius }
+	func me.area() Num { return 3 * me.radius * me.radius }
+	func me.scale(by Num) { me.radius = me.radius * by }
+}
+impl Disc as Shape { }
+
+func doubled(ref shape <T Shape>) Num
+{
+	shape.scale(2)
+	return shape.area()
+}
+
+# Without a constraint, and used again by the result.
+func same(value <T>) T
+{
+	return value
+}
+
+# Later parameters use the type the first one declares.
+func larger(a <T Shape>, b T) Num
+{
+	if a.area() > b.area() { return a.area() }
+	return b.area()
+}
+
+func total(first <A Shape>, second <B Shape>) Num
+{
+	return first.area() + second.area()
+}
+
+init()
+{
+	var square = Square(2)
+	if doubled(square) != 16 { C.Lib.exit(1) }
+	if square.side != 4 { C.Lib.exit(2) }
+
+	var disc = Disc(1)
+	if doubled(disc) != 12 { C.Lib.exit(3) }
+
+	if same(7) != 7 { C.Lib.exit(4) }
+	if same(square).side != 4 { C.Lib.exit(5) }
+
+	if larger(square, Square(5)) != 25 { C.Lib.exit(6) }
+	if total(square, disc) != 28 { C.Lib.exit(7) }
+}

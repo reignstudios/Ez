@@ -78,7 +78,7 @@ init()
 - A derived type implements what its base implements.
 - A binding of trait type refers to an `object` or an `entity`. `ref` borrows; `var`, `in` and `out` own; `ref x Shape!` is weak.
 - Through the binding only the functions of the trait are reached. Nothing converts back to the type, and a binding is not copied.
-- A `struct` or another value type uses a trait as a constraint: `<Item Shape>` on a type, `func show(T Shape, item T)` on a function. See [Generics](Generics.md).
+- A `struct` or another value type uses a trait as a constraint: `<Item Shape>` on a type, `func show(T Shape, item T)` or `func show(item <T Shape>)` on a function. See [Generics](Generics.md).
 - A trait may be limited to one category: `trait Killable Entity`. A binding of such a trait may be freed.
 - A function that implements a trait function cannot `fail` or `fault` yet.
 

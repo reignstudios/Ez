@@ -1154,7 +1154,8 @@ public struct Parser
 				break;
 			}
 
-			var parameter = this.parseFuncParameter(ownModule, ownDefine, ownScope);
+			var parameter = this.parseFuncParameter(ownModule, ownDefine, ownScope, out var inferred);
+			if (inferred != null) parameters = parameters.Add(inferred);
 			parameters = parameters.Add(parameter);
 		}
 
@@ -1203,8 +1204,11 @@ public struct Parser
 		return null;
 	}
 
-	private ParamDefine parseFuncParameter(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	// `inferred` is the type parameter a parameter declares for itself, `shape <T Shape>`. It goes before the
+	// parameter, and a call leaves its argument out.
+	private ParamDefine parseFuncParameter(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, out ParamDefine? inferred)
 	{
+		inferred = null;
 		var keyToken = this.tryParseParamKeyToken();
 
 		switch (this.token.kind)
@@ -1221,7 +1225,26 @@ public struct Parser
 
 		this.readNextToken();
 
-		var typeNode = this.tryParseTypeNode();
+		Node? typeNode;
+		if (nameToken.kind == Token.Kind.LowerCaseWord && this.token.kind == Token.Kind.LessThanOperator)
+		{
+			if (keyToken?.kind == Token.Kind.DefKeyword)
+				throw new Compiler.Error($"A `def` parameter cannot declare a type parameter: {this.token.toError()}");
+			this.readNextToken();
+			var typeToken = this.token;
+			if (typeToken.kind != Token.Kind.UpperCaseWord)
+				throw new Compiler.Error($"Expected the name of a type parameter, as in `{nameToken.toText()} <T>`: {typeToken.toError()}");
+			this.readNextToken();
+			Node? inferredConstraint = null;
+			if (this.token.kind != Token.Kind.GreaterThanOperator) inferredConstraint = this.tryParseTypeNode();
+			this.readNextExpectedToken(Token.Kind.GreaterThanOperator);
+
+			inferred = new ParamDefine(ownModule, ownDefine, ownScope, null, null, typeToken, null, null, null);
+			inferred.constraintNode = inferredConstraint;
+			inferred.isInferred = true;
+			typeNode = new TypeName(typeToken, null, null);
+		}
+		else typeNode = this.tryParseTypeNode();
 
 		// A type parameter with a constraint: `func show(T Drawable, item T)`.
 		Node? constraintNode = null;
@@ -2101,7 +2124,8 @@ public struct Parser
 		var parameters = new ParamDefine[0];
 		while (!this.isDone && this.token.kind != Token.Kind.OpenBrace)
 		{
-			var parameter = this.parseFuncParameter(ownModule, ownDefine, ownScope);
+			var parameter = this.parseFuncParameter(ownModule, ownDefine, ownScope, out var inferred);
+			if (inferred != null) throw new Compiler.Error($"An `all` loop cannot declare a type parameter: {inferred.nameToken.toError()}");
 			parameters = parameters.Add(parameter);
 		}
 

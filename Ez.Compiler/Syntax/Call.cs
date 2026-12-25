@@ -268,11 +268,22 @@ public class Call : Bracket
 
 	}
 
+	internal bool hasExpandedArguments; // `arguments` holds the type arguments the call left out.
+
 	private void validateCall(Module? ownModule, Scope? ownScope)
 	{
 		if (this.funcDefine == null)
 		{
 			throw new Compiler.Error("Failed to get FuncDefine from Defined node.");
+		}
+
+		// The type arguments the call leaves out (`shape <T Shape>`) take their places.
+		if (!this.hasExpandedArguments && this.funcDefine.hasInferredParameters())
+		{
+			var expanded = this.funcDefine.expandArguments(this.arguments);
+			if (expanded == null) throw new Compiler.Error($"The arguments do not fit `{this.funcDefine.nameToken.toText()}`: {this.openToken.toError()}");
+			this.arguments = expanded;
+			this.hasExpandedArguments = true;
 		}
 
 		// Handle external use flag.

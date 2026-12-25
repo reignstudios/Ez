@@ -52,6 +52,7 @@ init()
 - Two overloads cannot differ only in which numeric type a value parameter has.
 - An alias passes on compile-time values and its own parameters, nothing else.
 - A type parameter is given explicitly at the call: `identity(Int, 42)`.
+- A parameter may declare the type parameter itself, `func show(item <T>)`. The call is then `show(value)`, and `T` is the type of the argument.
 - A `def` parameter takes a literal, and the function is compiled once for each one.
 
 How a parameter borrows, receives or returns ownership is covered under [Ownership](../Ownership/index.md). Functions that belong to a type are under [Members](../Types/Members.md).

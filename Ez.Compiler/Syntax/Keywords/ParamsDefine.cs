@@ -4,6 +4,7 @@ public class ParamDefine : DataDefine
 {
 	internal GenericDefine? typeParameter;
 	internal Node? constraintNode; // For a type parameter: the constraint written after its name.
+	internal bool isInferred; // A type parameter declared by the parameter after it, `shape <T Shape>`: a call leaves it out.
 	internal bool isTypeParameter => this.nameToken.kind == Token.Kind.UpperCaseWord && this.typeNode == null && !this.hasKeyToken();
 	internal bool isSpecializationParameter => this.isTypeParameter || this.keyToken.kind == Token.Kind.DefKeyword;
 	public override TypeName? getTypeName() => this.typeParameter?.name ?? base.getTypeName();

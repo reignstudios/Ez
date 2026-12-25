@@ -1,0 +1,29 @@
+# A later parameter of the declared type takes the type the first argument gave.
+trait Shape
+{
+	func me.area() Num
+}
+
+struct Square
+{
+	var me.side Num
+	init(side Num) { me.side = side }
+	func me.area() Num { return me.side * me.side }
+}
+impl Square as Shape { }
+
+struct Dot
+{
+	var me.x Num
+	init() { me.x = 0 }
+}
+
+func show(shape <T Shape>) Num { return shape.area() }
+func larger(a <T Shape>, b T) Num { return a.area() + b.area() }
+
+init()
+{
+	var square = Square(1)
+	var dot = Dot()
+	var area = larger(square, dot)
+}

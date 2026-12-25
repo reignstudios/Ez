@@ -484,7 +484,80 @@ public class FuncDefine : KeyDefine
 		return true; // Match!
 	}
 
+	internal bool hasInferredParameters()
+	{
+		if (this.parameters == null) return false;
+		foreach (var parameter in this.parameters)
+		{
+			if (parameter.isInferred) return true;
+		}
+		return false;
+	}
+
+	// The arguments of a call with the type arguments it leaves out: the type of the argument after each one,
+	// without its marks. Null when the count does not fit.
+	internal Node[]? expandArguments(Node[]? arguments)
+	{
+		if (this.parameters == null) return null;
+		var inferredCount = 0;
+		foreach (var parameter in this.parameters)
+		{
+			if (parameter.isInferred) ++inferredCount;
+		}
+		var given = arguments == null ? 0 : arguments.Length;
+		var fixedCount = this.getFixedParameterCount();
+		if (this.hasVarArgs() ? given < fixedCount - inferredCount : given != fixedCount - inferredCount) return null;
+
+		var expanded = new Node[given + inferredCount];
+		var next = 0;
+		for (int i = 0; i < expanded.Length; ++i)
+		{
+			if (i < fixedCount && this.parameters[i].isInferred)
+			{
+				var type = arguments![next].getTypeName();
+				if (type == null || arguments[next].isTypeName()) return null;
+				expanded[i] = new TypeName(type.token, type.genericArgs, null, null, null)
+				{
+					define = type.define,
+					typeDefine = type.typeDefine,
+					usedGenerics = type.usedGenerics
+				};
+				continue;
+			}
+			expanded[i] = arguments![next];
+			++next;
+		}
+		return expanded;
+	}
+
 	public bool hasMatchingParameters(Call call)
+	{
+		if (!this.hasInferredParameters()) return this.hasMatchingGivenParameters(call);
+		if (call.hasExpandedArguments) return call.funcDefine == this && this.hasMatchingGivenParameters(call);
+
+		var given = call.arguments;
+		var expanded = this.expandArguments(given);
+		if (expanded == null)
+		{
+			// The type written where the function takes it from the argument.
+			if (given != null && given.Length == this.getFixedParameterCount())
+			{
+				for (int i = 0; i < given.Length; ++i)
+				{
+					if (!this.parameters![i].isInferred || !given[i].isTypeName()) continue;
+					call.pointerKindError = $"`{this.nameToken.toText()}` takes `{this.parameters[i].nameToken.toText()}` from its argument `{this.parameters[i + 1].nameToken.toText()}`, so the type is not written at the call";
+					break;
+				}
+			}
+			return false;
+		}
+		call.arguments = expanded;
+		var isMatch = this.hasMatchingGivenParameters(call);
+		call.arguments = given;
+		return isMatch;
+	}
+
+	private bool hasMatchingGivenParameters(Call call)
 	{
 		//Console.WriteLine($"> MATCHING: {call.openToken.toError()}");
 
@@ -620,6 +693,7 @@ public class FuncDefine : KeyDefine
 	{
 		var fit = 2;
 		if (this.parameters == null || call.arguments == null) return fit;
+		if (this.hasInferredParameters() && !call.hasExpandedArguments) return fit;
 		for (int i = 0; i < this.parameters.Length && i < call.arguments.Length; ++i)
 		{
 			var parameter = this.parameters[i];
