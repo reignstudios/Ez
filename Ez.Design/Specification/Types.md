@@ -182,7 +182,7 @@ The sections below are normative; the table is a summary.
 	- The path names fields only, and each must exist. A step may be another path name.
 	- The name cannot be that of a field or a function of the type.
 - **More for a node.** `impl me.body.chest { ... }`, written in the body of the type or in an `impl` of it ("Type extensions"), adds fields, nodes and functions to a node declared above it. Inside it `it` is that node. A deeper node is extended from inside with `impl it.name { ... }`.
-- **A node may implement a trait**, with `impl as SomeTrait { ... }` inside its braces. The functions are declared with `it`, and `me` in them is the host. A node is not converted to a binding of the trait where it is passed or assigned; the trait is reached from an `all` loop, as `up parent SomeTrait` ([ECS.md](ECS.md), "ECS iteration").
+- **A node may implement a trait**, with `impl as SomeTrait { ... }` inside its braces. The functions are declared with `it`, and `me` in them is the host. The short form is `var me.wing as SomeTrait { ... }`, or `as A, B` for several: the node implements each trait with the functions it declares and with the trait's default bodies ("`trait`" below). In a default body `me` is the node, and the host is not reached. A node is not converted to a binding of the trait where it is passed or assigned; the trait is reached from an `all` loop, as `up parent SomeTrait` ([ECS.md](ECS.md), "ECS iteration").
 - A node shares the rows of its host: see "Hosts and nodes" in [ECS.md](ECS.md).
 
 ## `tuple`
@@ -201,9 +201,15 @@ The sections below are normative; the table is a summary.
 ## `trait`
 - **Model intent**: One set of functions that several types provide, each in its own way. A type implements a trait with `impl Type as SomeTrait { ... }`.
 - **Memory storage**: none. A trait has no fields and no instances.
-- **Allowed members**: `func`, as a declaration without a body: `func me.area() Num`.
+- **Allowed members**: `func`, as a declaration without a body (`func me.area() Num`) or with a default body in braces.
 - **Declaring**:
-	- A trait holds member functions only, each written `func me.name(parameters) Result` and without a body. A body, a field, an `init`, a `def`, an `iter` or an operator other than `==` in a trait is an error.
+	- A trait holds member functions only, each written `func me.name(parameters) Result`. A field, an `init`, a `def`, an `iter` or an operator other than `==` in a trait is an error.
+	- **Default body.** A function of a trait may have a body in braces: `func me.tick() { me.count += 1 }`. The body is not part of the trait. Each type that implements the trait, and neither declares a member function of that name nor writes one in the `impl`, gets the function as its own member function, as if the text were written in the type. So:
+		- `me` in the body is the implementing type, also when that type is a node. The body may use anything that type has, its fields included; it is checked once for each type that takes it, and what a type lacks is an error that names the type.
+		- Names in the body are looked up from the type that takes it, not from the module of the trait.
+		- Each type has its own copy, called directly where the type is known. There is no shared code and no cost at run time.
+		- A type that has the function from a base type still gets the default, which then is the one the type uses.
+		- An alias (`func me.tick() = ...`) is not a default body and is an error.
 	- **`Me`** names the type that implements the trait, as in `func me == (other Me) Bool`. A function that implements it takes its own type in that place, without marks. A trait that names `Me` is the constraint of a type parameter only: it cannot be the type of a binding, because a binding does not know the type of its instance.
 	- A trait may name a category as its base, `trait Killable Entity` or `trait Shown Object`. Only a type of that category implements it. A trait without a base is implemented by a type of any category. No other base is allowed, and a trait is never the base of a type.
 - **Implementing**:

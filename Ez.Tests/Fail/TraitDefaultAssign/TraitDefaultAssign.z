@@ -1,0 +1,7 @@
+# A function of a trait is a declaration or has a body in braces. It is not an alias.
+trait Timed
+{
+	func me.tick() = me.other
+}
+
+init main() { }

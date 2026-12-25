@@ -116,9 +116,12 @@ public class Compiler
 
 	// ---
 
+	// A sentence added to an error raised while it is set: what the compiler was working on.
+	[System.ThreadStatic] internal static string? errorContext;
+
 	public class Error : Exception
 	{
-		public Error(string message) : base($"\n--- ---------- ---\nERROR in {stageString()}\n{message}\n--- ---------- ---")
+		public Error(string message) : base($"\n--- ---------- ---\nERROR in {stageString()}\n{message}{(errorContext != null ? "\n" + errorContext : "")}\n--- ---------- ---")
 		{ }
 
 		private static string stageString()

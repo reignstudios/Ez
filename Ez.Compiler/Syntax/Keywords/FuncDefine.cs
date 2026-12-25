@@ -14,6 +14,8 @@ public class FuncDefine : KeyDefine
 	internal ReturnAction? constructorReturn;
 	internal bool isAlias => this.aliasExpression != null;
 	internal bool isInitializerDefine;
+	internal Parser? defaultBody; // For a function of a trait that has a body: where it is written.
+	internal bool isTraitDefault; // A copy of such a function, in a type that implements the trait.
 	internal bool isDeclaration; // Written without a body: a C function, or a function of a `trait`.
 	internal Node? aliasExpression;
 	internal bool isInjectedInit; // The `init()` of a type that declares no `init`.
@@ -426,6 +428,16 @@ public class FuncDefine : KeyDefine
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
+		if (this.isTraitDefault && Compiler.errorContext == null)
+		{
+			// An error in a default body is an error of the type that took it.
+			var taker = this.ownDefine as TypeDefine;
+			var takerName = taker?.nodeHost != null ? $"the node `{taker.nodeField}` of `{taker.nodeHost.nameToken.toText()}`" : $"`{taker?.nameToken.toText()}`";
+			Compiler.errorContext = $"This is the default body of `{this.nameToken.toText()}` from a trait, as taken by {takerName}: it can only use what that type has.";
+			try { this.resolveStatements(ownModule, ownScope, context, caller); }
+			finally { Compiler.errorContext = null; }
+			return;
+		}
 		if (this.requirements == null)
 		{
 			this.resolveOwnStatements(ownModule, ownScope, context, caller);

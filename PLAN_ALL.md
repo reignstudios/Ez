@@ -171,7 +171,7 @@ The compiler accepts these today only because nothing checks them, and several f
 
 **Decided after step 2 (Philip, 2026-12-25), not built yet.** The smaller gaps are in `TODO.md`, "Left from step 2".
 
-- **A default body in a trait function** stays an error (`Fail/TraitFunctionBody`). A future consideration, not planned.
+- **A default body in a trait function** was an error at first. Built 2026-12-25 after the Fleet trial: each type that takes the default gets its own copy, checked in that type (`Pass/Types/TraitDefault`), and a node is declared with a trait as `var me.wing as Carrier { }`.
 - **Effects are declared with `@may(...)`**, written where attributes go: `func me.load(path Text) Mesh @may(fail)`, `func me.step() @may(fail, fault)`. It is the only form; `@does(...)` and `@not(...)` are idioms kept in mind and not built, since no attribute already means "does not".
 	- An implementation may do less than the trait function declares and never more. A call through the trait is handled as if it does everything declared.
 	- The same attribute serves `@extern` functions, function values, and later `@API`: a library is shipped with a generated `.z` header in which every exported function carries what the analysis found, as attributes that another Ez compiler reads. So `@may` must be able to carry every per-function fact, such as `@may(free A|B)` for the free-scope analysis and `@may(fatal)`.

@@ -1,0 +1,68 @@
+# A function of a trait may have a default body. A type that implements the trait without writing the function
+# gets it as its own, with `me` as that type. A node takes a trait with `var me.node as Trait { }`.
+
+trait Timed
+{
+	func me.limit() Int
+	func me.tick() { me.count += 1 }
+	func me.done() Bool { return me.count >= me.limit() }
+}
+
+aspect Place
+{
+	var me.x Int
+	init() { me.x = 0 }
+}
+
+object Clock
+{
+	var me.count Int
+	init() { me.count = 0 }
+}
+impl Clock as Timed { func me.limit() Int { return 2 } }
+
+entity Player
+{
+	var me.place Place
+	var me.total Int
+
+	var me.foo as Timed
+	{
+		var it.place Place
+		var it.hand { var it.place Place }
+		var it.count Int
+		func it.limit() Int { return 3 }
+	}
+	var me.bar as Timed
+	{
+		var it.place Place
+		var it.count Int
+		func it.limit() Int { return 1 }
+		func it.tick() { it.count += 10  me.total += 1 }
+	}
+
+	init() { me.total = 0  me.foo.count = 0  me.bar.count = 0 }
+}
+
+func run(timed Timed)
+{
+	timed.tick()
+	IO.print("done `timed.done()`")
+}
+
+init main()
+{
+	var clock = Clock()
+	clock.tick()
+	clock.tick()
+	IO.print("clock `clock.count` `clock.done()`")
+	run(clock)
+
+	ref player = Player()
+	player.foo.tick()
+	player.bar.tick()
+	IO.print("foo `player.foo.count` `player.foo.done()` bar `player.bar.count` `player.bar.done()` total `player.total`")
+
+	all place Place, up parent Timed { parent.tick() }
+	IO.print("foo `player.foo.count`")
+}

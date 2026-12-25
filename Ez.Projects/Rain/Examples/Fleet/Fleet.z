@@ -7,7 +7,7 @@ using Ez.Math
 # - Places: every node is placed in the frame of the node above it, with `up parent Place3D?`, as in Planets.
 # - Reading upward: a fighter reads the `Hull` of its ship with `up hull Hull`, two nodes above it.
 # - Talking upward: a fighter that is hit tells the node above that can carry it, with `up wing Carrier`.
-#   The wing is a node that implements the trait. It counts its fighters, and tells the hull through `me`.
+#   The wing is a node declared `as Carrier`. The trait's functions have default bodies, so both wings share them.
 # - Freeing in a loop: a ship with no fighters left shrinks and is freed by the loop that visits it.
 #   All its nodes go with it. A new ship then grows in its ring, and picks a ship to shoot at.
 
@@ -86,18 +86,35 @@ aspect Fighter
 		me.alive = true
 		me.reload = 1.0
 	}
-	
-	init(reload Num)
-	{
-		me.alive = true
-		me.reload = reload
-	}
+
 }
 
-# What a fighter reports to. A node implements it.
+# What a fighter reports to: a wing. The bodies are defaults: a node declared `as Carrier` gets these functions
+# as its own, with `me` as that node, so they use the fields the node has.
 trait Carrier
 {
-	func me.lost()
+	func me.form(angle Num)
+	{
+		me.orbit.radius = 1.7
+		me.orbit.speed = 0.9
+		me.orbit.angle = angle
+		me.fighters = 3
+	}
+	
+	func me.lost() { me.fighters -= 1 }
+}
+
+# A fighter of a wing.
+trait Fighting
+{
+	func me.launch(angle Num, speed Num, reload Num)
+	{
+		me.orbit.radius = 0.8
+		me.orbit.speed = speed
+		me.orbit.angle = angle
+		me.scale.value = 0.0
+		me.fighter.reload = reload
+	}
 }
 
 entity MotherShip Node3D
@@ -107,44 +124,26 @@ entity MotherShip Node3D
 	var me.mesh MeshInstance3D
 	var me.hull Hull
 	
-	var me.left
+	var me.left as Carrier
 	{
 		var it.place Place3D
 		var it.orbit Orbit              # Around the hull.
 		var it.fighters Int
 		
-		impl as Carrier
-		{
-			func it.lost()
-			{
-				it.fighters -= 1
-				me.hull.fighters -= 1   # `me` is the ship.
-			}
-		}
-		
-		var it.a { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
-		var it.b { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
-		var it.c { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
+		var it.a as Fighting { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
+		var it.b as Fighting { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
+		var it.c as Fighting { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
 	}
 	
-	var me.right
+	var me.right as Carrier
 	{
 		var it.place Place3D
 		var it.orbit Orbit
 		var it.fighters Int
 		
-		impl as Carrier
-		{
-			func it.lost()
-			{
-				it.fighters -= 1
-				me.hull.fighters -= 1
-			}
-		}
-		
-		var it.a { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
-		var it.b { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
-		var it.c { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
+		var it.a as Fighting { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
+		var it.b as Fighting { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
+		var it.c as Fighting { var it.place Place3D  var it.orbit Orbit  var it.scale Scale1D  var it.mesh MeshInstance3D  var it.fighter Fighter }
 	}
 	
 	init(ring Int, target Int, hullMesh MeshResource3D, fighterMesh MeshResource3D)
@@ -155,35 +154,23 @@ entity MotherShip Node3D
 		me.mesh = MeshInstance3D(hullMesh)
 		me.hull = Hull(ring, target)
 		
-		me.left.orbit = Orbit(1.7, 0.9, 0.0)
-		me.left.fighters = 3
-		me.left.a.orbit = Orbit(0.8, 2.5, 0.0)
-		me.left.b.orbit = Orbit(0.8, 2.5, 2.1)
-		me.left.c.orbit = Orbit(0.8, 2.5, 4.2)
-		me.left.a.scale = Scale1D(0.0)
-		me.left.b.scale = Scale1D(0.0)
-		me.left.c.scale = Scale1D(0.0)
+		# A mesh has no default, so the ship gives each fighter its mesh before anything else.
 		me.left.a.mesh = MeshInstance3D(fighterMesh)
 		me.left.b.mesh = MeshInstance3D(fighterMesh)
 		me.left.c.mesh = MeshInstance3D(fighterMesh)
-		me.left.a.fighter = Fighter(0.1)
-		me.left.b.fighter = Fighter(0.3)
-		me.left.c.fighter = Fighter(0.5)
-		
-		me.right.orbit = Orbit(1.7, 0.9, 3.14159265)
-		me.right.fighters = 3
-		me.right.a.orbit = Orbit(0.8, -2.5, 0.0)
-		me.right.b.orbit = Orbit(0.8, -2.5, 2.1)
-		me.right.c.orbit = Orbit(0.8, -2.5, 4.2)
-		me.right.a.scale = Scale1D(0.0)
-		me.right.b.scale = Scale1D(0.0)
-		me.right.c.scale = Scale1D(0.0)
 		me.right.a.mesh = MeshInstance3D(fighterMesh)
 		me.right.b.mesh = MeshInstance3D(fighterMesh)
 		me.right.c.mesh = MeshInstance3D(fighterMesh)
-		me.right.a.fighter = Fighter(0.2)
-		me.right.b.fighter = Fighter(0.4)
-		me.right.c.fighter = Fighter(0.6)
+		
+		me.left.form(0.0)
+		me.left.a.launch(0.0, 2.5, 0.1)
+		me.left.b.launch(2.1, 2.5, 0.3)
+		me.left.c.launch(4.2, 2.5, 0.5)
+		
+		me.right.form(3.14159265)
+		me.right.a.launch(0.0, -2.5, 0.2)
+		me.right.b.launch(2.1, -2.5, 0.4)
+		me.right.c.launch(4.2, -2.5, 0.6)
 	}
 }
 
@@ -328,6 +315,7 @@ func fight(delta Time)
 				if C.Lib.rand() % 100 < hitChance * hull.underFire {
 					fighter.alive = false
 					wing.lost()
+					hull.fighters -= 1
 				}
 			}
 		}

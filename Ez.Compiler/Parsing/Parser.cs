@@ -1387,8 +1387,22 @@ public struct Parser
 			this.readNextToken();
 		}
 		var typeName = this.tryParseTypeNode();
+		// `var me.wing as Carrier { ... }`: a node that implements the trait.
+		System.Collections.Generic.List<Node>? nodeTraits = null;
+		Token? asToken = null;
+		if (typeName == null && meToken != null && arrayToken == null && this.token.kind == Token.Kind.LowerCaseWord && this.token.isText("as"))
+		{
+			asToken = this.token;
+			nodeTraits = new System.Collections.Generic.List<Node>();
+			do {
+				this.readNextToken(true);
+				nodeTraits.Add(this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected a trait after `as`: {asToken.Value.toError()}"));
+			} while (this.token.kind == Token.Kind.CommaOperator);
+			if (this.token.kind != Token.Kind.OpenBrace)
+				throw new Compiler.Error($"`as` is followed by the node: `var me.{nameToken.toText()} as SomeTrait {{ ... }}`: {asToken.Value.toError()}");
+		}
 		if (typeName == null && this.token.kind == Token.Kind.OpenBrace && meToken != null && arrayToken == null)
-			typeName = this.parseNodeType(ownModule, ownDefine, ownScope, nameToken);
+			typeName = this.parseNodeType(ownModule, ownDefine, ownScope, nameToken, nodeTraits, asToken);
 		var typeAttrs = this.tryParseAttributes();
 		var typeAssgn = this.tryParseAssignment(ownModule, ownDefine, ownScope);
 		var varDefine = new VarDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, typeName, typeAttrs, typeAssgn);
@@ -1399,7 +1413,7 @@ public struct Parser
 
 	// `var me.body { ... }`: an anonymous node of the host. It is a type of its own, stored inline in the host,
 	// that only this field has.
-	private Node parseNodeType(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Token nameToken)
+	private Node parseNodeType(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Token nameToken, System.Collections.Generic.List<Node>? traits = null, Token? asToken = null)
 	{
 		if (ownDefine is not TypeDefine owner || ownScope == null)
 			throw new Compiler.Error($"A node (`var me.{nameToken.toText()} {{ ... }}`) is declared in a type: {nameToken.toError()}");
@@ -1424,6 +1438,18 @@ public struct Parser
 		node.setDefinition(this.parseLocalScope(ownModule, node));
 		this.nodePath.RemoveAt(this.nodePath.Count - 1);
 		this.nodeHost = outerHost;
+
+		if (traits != null && ownModule != null && node.definition is CodeScope nodeScope)
+		{
+			foreach (var trait in traits)
+			{
+				var block = new ImplBlock(asToken!.Value, ownModule, nodeScope, null, trait, this);
+				block.selfType = node;
+				block.hasNoBody = true;
+				ImplBlock.inTypes.Add(block);
+				nodeScope.addNode(block);
+			}
+		}
 
 		ownScope.addNode(node);
 		return new TypeName(typeToken, null, null);
@@ -1783,9 +1809,20 @@ public struct Parser
 		return function;
 	}
 
+	// A function of a trait that has a body, parsed again as a function of a type that implements the trait.
+	// `me` is that type, also when it is a node.
+	internal FuncDefine parseDefaultFunction(Module module, TypeDefine type, CodeScope typeScope)
+	{
+		this.nodePath = new System.Collections.Generic.List<string>();
+		this.nodeHost = null;
+		return this.parseFuncKeyword(module, type, typeScope);
+	}
+
 	private FuncDefine parseFuncKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
+		var inTrait = ownDefine is TypeDefine { keyToken.kind: Token.Kind.TraitKeyword };
+		var startParser = this;
 		this.readNextToken(true);
 
 		var meToken = this.tryParseDefineMeToken(false);
@@ -1863,7 +1900,21 @@ public struct Parser
 		
 		var funcAttrs = this.tryParseAttributes();
 		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, parameters, returnDefine, funcAttrs);
-		var funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);
+		Definition? funcDefinition = null;
+		if (inTrait && this.token.kind == Token.Kind.OpenBrace)
+		{
+			// A default body. It is not part of the trait: each type that implements the trait without writing
+			// this function gets the function, parsed from here as one of its own.
+			int depth = 0;
+			do {
+				if (this.token.kind == Token.Kind.OpenBrace) depth++;
+				if (this.token.kind == Token.Kind.CloseBrace) depth--;
+				this.readNextToken();
+			} while (!this.isDone && depth != 0);
+			if (depth != 0) throw new Compiler.Error($"Unclosed function body: {nameToken.toError()}");
+			funcDefine.defaultBody = startParser;
+		}
+		else funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);
 		funcDefine.isDeclaration = funcDefinition == null;
 
 		if (ownDefine is TypeDefine { keyToken.kind: Token.Kind.TraitKeyword } trait)
@@ -1873,7 +1924,7 @@ public struct Parser
 				(nameToken.kind != Token.Kind.LowerCaseWord && nameToken.kind != Token.Kind.IsEqualOperator))
 				throw new Compiler.Error($"A `trait` declares member functions only, as `func me.name(...)`: {nameToken.toError()}");
 			if (funcDefinition != null)
-				throw new Compiler.Error($"A function of a `trait` has no body: `{nameToken.toText()}` is written by each `impl ... as {trait.nameToken.toText()}`: {nameToken.toError()}");
+				throw new Compiler.Error($"A function of a `trait` is a declaration, or has a default body in braces: {nameToken.toError()}");
 		}
 		else if (funcDefinition == null && !hasExternAttribute(funcAttrs) && !hasExternAttribute(ownDefine?.attributes))
 		{

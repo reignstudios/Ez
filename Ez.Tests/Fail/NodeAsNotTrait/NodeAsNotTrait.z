@@ -1,0 +1,17 @@
+# `as` on a node names a trait.
+aspect Place
+{
+	var me.x Int
+	init() { me.x = 0 }
+}
+
+entity Player
+{
+	var me.place Place
+	var me.arm as Place
+	{
+		var it.place Place
+	}
+}
+
+init main() { Player() }

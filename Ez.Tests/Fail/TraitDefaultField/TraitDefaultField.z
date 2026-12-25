@@ -1,0 +1,25 @@
+# A default body is checked in each type that takes it, so it can only use what that type has.
+trait Timed
+{
+	func me.tick() { me.count += 1 }
+}
+
+object Clock
+{
+	var me.count Int
+	init() { me.count = 0 }
+}
+impl Clock as Timed { }
+
+object Stone
+{
+	var me.weight Int
+	init() { me.weight = 1 }
+}
+impl Stone as Timed { }
+
+init main()
+{
+	var stone = Stone()
+	stone.tick()
+}

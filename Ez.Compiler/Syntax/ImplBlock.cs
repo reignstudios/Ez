@@ -4,6 +4,7 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 {
 	internal Node[] members = [];
 	internal TypeDefine? selfType; // For `impl as Trait { }` written inside a type: that type.
+	internal bool hasNoBody; // For `var me.node as Trait { }`: the trait is implemented by what the node declares and by defaults.
 	internal static readonly System.Collections.Generic.List<ImplBlock> inTypes = new();
 
 	// The blocks written inside types, once the module-scope ones are attached.
@@ -158,10 +159,11 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 
 		if (traitNode != null) this.traitImpl = this.attachTrait(type);
 		
-		var body = bodyParser.parseImplBody(module, type);
-		if (!sameModule) this.members = body.nodes;
+		Node[] bodyNodes = [];
+		if (!this.hasNoBody) bodyNodes = bodyParser.parseImplBody(module, type).nodes;
+		if (!sameModule) this.members = bodyNodes;
 		
-		foreach (var node in body.nodes)
+		foreach (var node in bodyNodes)
 		{
 			if (node is ImplBlock) continue; // `impl me.node { }` and `def me.name = me.path`: already attached.
 			if (node is TypeDefine { nodeHost: not null } nodeType)
@@ -196,6 +198,37 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 			if (!sameModule) namedNode.extensionScope = lexicalScope;
 			
 			typeScope.addNode(node);
+		}
+
+		if (this.traitImpl != null) this.addDefaults(type, typeScope, sameModule);
+	}
+
+	// A function of the trait that has a default body, and that neither this `impl` nor the type writes,
+	// becomes a function of the type: the body is parsed again with `me` as the type.
+	private void addDefaults(TypeDefine type, CodeScope typeScope, bool sameModule)
+	{
+		var impl = this.traitImpl!;
+		if (impl.trait.definition is not CodeScope { funcDefines: not null } traitScope) return;
+		foreach (var declared in traitScope.funcDefines)
+		{
+			if (declared.defaultBody == null) continue;
+			var isWritten = false;
+			if (typeScope.funcDefines != null)
+			{
+				foreach (var own in typeScope.funcDefines)
+				{
+					if (own.meToken != null && own.nameToken.isText(declared.nameToken)) isWritten = true;
+				}
+			}
+			if (isWritten) continue;
+
+			var parser = declared.defaultBody.Value;
+			var copy = parser.parseDefaultFunction(module, type, typeScope);
+			copy.isTraitDefault = true;
+			impl.written.Add(copy);
+			copy.ownScope = typeScope;
+			if (!sameModule) copy.extensionScope = lexicalScope;
+			typeScope.addNode(copy);
 		}
 	}
 }

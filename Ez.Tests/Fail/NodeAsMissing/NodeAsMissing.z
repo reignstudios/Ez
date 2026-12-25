@@ -1,0 +1,25 @@
+# A node declared `as` a trait writes each function of the trait that has no default body.
+trait Timed
+{
+	func me.limit() Int
+	func me.tick() { me.count += 1 }
+}
+
+aspect Place
+{
+	var me.x Int
+	init() { me.x = 0 }
+}
+
+entity Player
+{
+	var me.place Place
+	var me.arm as Timed
+	{
+		var it.place Place
+		var it.count Int
+	}
+	init() { me.arm.count = 0 }
+}
+
+init main() { Player() }
