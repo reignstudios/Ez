@@ -534,6 +534,27 @@ init() {
 
 **Place in the order.** Independent of steps 1 to 4. Items 1 and 2 can be done at any time. The profile and the probes should precede threading and any second backend.
 
+**Added 2026-12-24: platform sections in configuration files.** What the Linux changes on Philip's machine come down to is a platform name as an optional part of the `[C]` section header. The plain section applies everywhere, and a named one only on that platform:
+
+```ini
+[C]            # Applies to all platforms.
+...
+
+[C.Linux]      # Applies to Linux only.
+IncludePaths = "/usr/include/SDL3/"
+LibraryPaths = "/usr/lib64/"
+LibraryNames = SDL3
+LibraryExtras = -lc -lm
+
+[C.Windows]    # Applies to Windows only.
+IncludePaths = "C:\MSYS64\ucrt64\include"
+LibraryPaths = "C:\MSYS64\ucrt64\lib"
+LibraryNames = SDL3
+LibraryExtras = -mwindows, -mconsole
+```
+
+This becomes a standard of the configuration reader and the builder. To settle in this step's plan: the list of platform names and whether they are matched without regard to case (the note used both `Linux` and `WINDOWS`), whether a named section adds to the plain one or replaces its keys, and whether an architecture can be named too (`[C.Linux.ARM64]`), which the target profile of this step would supply.
+
 ## Step B (new): more backends, and shaders
 
 **Asked for.** LLVM, and GLSL/HLSL (or SPIR-V through LLVM), before heavy Rain development, so shaders are written in Ez and the feature grows with the engine. Two ideas for how a shader is declared: a new `shader` keyword for a "shader region", or module inheritance (a copy of globals and functions) with a base `module Shader @GPU` and the rule that a `module Effect Ez.Shader` is compiled by the GPU backend and limited in what it may contain (`struct`, `func vert()`, `func frag()`, ...).
