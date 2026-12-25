@@ -55,7 +55,7 @@ Things the agenda does not mention and that I think belong on it are listed unde
 
 ## Step 1a: `init` exits and full setup (done)
 
-**Done.** The rules are in `Ez.Design/Specification/Construction.md`, "Full setup"; the stages and the choices made while building are in `PLAN_1A.md`, which stays until those choices are confirmed. What follows is the record of the discussion.
+**Done.** The rules are in `Ez.Design/Specification/Construction.md`, "Full setup"; Philip confirmed the result on 2026-12-25, and the individual plan is removed. What follows is the record of the discussion.
 
 **Checked.**
 
