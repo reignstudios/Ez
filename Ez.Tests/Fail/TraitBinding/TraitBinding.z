@@ -1,0 +1,17 @@
+# A binding of trait type is not implemented yet.
+trait Drawable { func me.draw() }
+
+object Sprite
+{
+	init() { }
+	func me.draw() { IO.print("sprite") }
+}
+
+impl Sprite as Drawable { }
+
+init()
+{
+	var sprite = Sprite()
+	ref shown Drawable = sprite
+	shown.draw()
+}

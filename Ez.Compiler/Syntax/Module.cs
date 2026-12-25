@@ -97,6 +97,7 @@ public class Module : KeyDefine
 	private UsedDefine<TypeDefine>? addUsedTypeDefine(TypeDefine typeDefine, Queue<UsedDefine<TypeDefine>>? pending)
 	{
 		if (typeDefine is GenericDefine) return null;
+		if (typeDefine.isTrait()) return null; // A trait has no storage and no code of its own.
 
 		if (this.usedTypeDefines == null) this.usedTypeDefines = new UsedDefine<TypeDefine>[0];
 

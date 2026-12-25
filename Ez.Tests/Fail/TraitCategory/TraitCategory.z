@@ -1,0 +1,12 @@
+# A trait of `Entity` is implemented by entities only.
+trait Killable Entity { func me.kill() }
+
+object Sprite
+{
+	init() { }
+	func me.kill() { }
+}
+
+impl Sprite as Killable { }
+
+init() { }

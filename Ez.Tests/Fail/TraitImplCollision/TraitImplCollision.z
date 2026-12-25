@@ -1,0 +1,15 @@
+# A function the type already has is the one the trait uses: the `impl` cannot write another.
+trait Drawable { func me.draw() }
+
+object Sprite
+{
+	init() { }
+	func me.draw() { IO.print("own") }
+}
+
+impl Sprite as Drawable
+{
+	func me.draw() { IO.print("trait") }
+}
+
+init() { }

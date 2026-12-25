@@ -1,0 +1,9 @@
+# An `impl ... as` is written in the module of the type or of the trait.
+module Render { trait Drawable { func me.draw() } }
+module Game { object Sprite { init() { } } }
+module Glue
+{
+	impl Game.Sprite as Render.Drawable { func me.draw() { IO.print("sprite") } }
+}
+
+init() { }

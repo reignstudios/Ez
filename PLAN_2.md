@@ -72,13 +72,14 @@ From `PLAN_ALL.md`, in the words the specification will use. "(new)" marks what 
 
 Each stage ends with the suite passing, its rules in the specification, and its own local commit.
 
-### Stage 0: declare and implement
+### Stage 0: declare and implement (done)
 
-- Parse a trait function as a declaration without a body (the "can reach its end" error goes away; a body is an error).
-- Parse `impl T as Trait { }` and record the pair. Rules 5 to 8: where it may be written, one per pair, every function supplied, no collision with the type's own function, inheritance from the base.
-- Trait base (`trait Killable Entity`).
-- A binding of trait type is an error for now ("not implemented yet"), instead of today's failure in the C build.
-- Nothing is lowered yet: an `impl` only adds functions, as `impl T { }` does.
+- A trait function is a declaration without a body; a body is an error (question 2, as recommended). Outside a trait and C declarations, a function without a body is now an error: it was silently an empty function before.
+- `impl T as Trait { }` parses and is recorded on the type (`TraitImpl`, `TypeDefine.traitImpls`, `findTraitImpl` follows the base types). Rules 5 to 8 are checked, and an `impl` may hold functions of the trait only.
+- `trait Killable Entity`: the base of a trait is `Object` or `Entity`, and only that category implements it.
+- A binding of trait type is an error ("not implemented yet") instead of a failure in the C build. A trait is left out of the generated C.
+- **Not done, see question 8:** a derived type that replaces a function of its base's `impl`.
+- Tests: `Fail/TraitFunctionBody`, `TraitMissingFunction`, `TraitWrongResult`, `TraitImplTwice`, `TraitImplExtra`, `TraitImplCollision`, `TraitImplOtherModule`, `TraitAsBase`, `TraitBaseType`, `TraitCategory`, `TraitBinding`, `FunctionNoBody`, `Pass/Types/TraitImpl.z`. Spec: `Types.md` ("`trait`", Review note removed), `Functions.md`. Page: `Documentation/Types/Trait.md`.
 
 ### Stage 1: constraints on generic types
 
@@ -134,3 +135,4 @@ Each stage ends with the suite passing, its rules in the specification, and its 
 5. **The header rename.** `Object` and `Entity` become the names of "any object" and "any entity", and the header types become `ObjectBase`, `EntityBase`, `MemoryBase`, `ErrorBase` (decided in step 3's text). Constraints (`T Object`) and trait bases (`trait Killable Entity`) need the names in this step. **Recommended:** do the rename in Stage 1; it touches 13 places in the `.z` sources.
 6. **A function that needs more of `Item` than the type does.** `List<Item>` takes any `Item`, and `contains` needs an `Item` with equality. **Recommended:** a constrained `impl`, `impl List<Item Equal> { func me.contains(item Item) Bool { ... } }`. The functions exist only for specializations whose argument fits. It reuses `impl` and the constraint syntax, and needs `impl` to accept a generic type, which it does not today.
 7. **Function values.** `TODO.md` places them "with step 2". They share the effect declarations of question 3 and nothing else. **Recommended:** their own small step right after this one, so this plan stays about traits.
+8. **A derived type that replaces a trait function of its base** (rule 8, second half). `impl Camera3D as Drawable { func me.draw() }` with `draw` already supplied by `Node3D` is a redeclared base function: `camera.draw()` and a `Node3D`-typed borrow of the same camera would call different functions, which is exactly what step A made an error. Through a trait binding it would be fine, since the vtable is exact. **Recommended:** keep it an error until redeclared functions are designed (the `me.base.name(...)` rule), so that a direct call never depends on the static type. Stage 0 does this.

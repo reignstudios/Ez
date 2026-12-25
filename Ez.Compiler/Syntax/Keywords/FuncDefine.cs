@@ -10,6 +10,7 @@ public class FuncDefine : KeyDefine
 	internal ReturnAction? constructorReturn;
 	internal bool isAlias => this.aliasExpression != null;
 	internal bool isInitializerDefine;
+	internal bool isDeclaration; // Written without a body: a C function, or a function of a `trait`.
 	internal Node? aliasExpression;
 	internal bool isInjectedInit; // The `init()` of a type that declares no `init`.
 	internal bool isInjectedInitUsed;
@@ -417,13 +418,16 @@ public class FuncDefine : KeyDefine
 		}
 
 		base.resolveStatements(ownModule, ownScope, null, caller);
-		if (this.keyToken.kind == Token.Kind.FuncKeyword && this.returnDefine != null && !this.hasAttribute<ExternAttribute>() &&
+		if (this.keyToken.kind == Token.Kind.FuncKeyword && this.returnDefine != null && !this.hasAttribute<ExternAttribute>() && !this.isDeclaration &&
 			this.definition is CodeScope body && (ReturnFlow.analyze(body) & ReturnFlow.Exit.Next) != 0)
 			throw new Compiler.Error($"Function can reach its end without returning a value: {this.nameToken.toError()}");
 		if (this.isAlias && this.keyToken.kind == Token.Kind.InitKeyword &&
 			this.constructorReturn?.result is Node result &&
 			result.getTypeDefine()?.getTypeDefine() != this.getTypeDefine()?.getTypeDefine())
 			throw new Compiler.Error($"An initializer alias must produce its enclosing type: {this.nameToken.toError()}");
+
+		// A function of a `trait` is a declaration: there is no body to analyze.
+		if (this.isDeclaration && this.ownDefine is TypeDefine { keyToken.kind: Token.Kind.TraitKeyword }) return;
 
 		TakeAction.registerFunction(this);
 		MutationAnalysis.registerFunction(this);

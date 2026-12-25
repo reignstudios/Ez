@@ -1,0 +1,12 @@
+# An `impl ... as` writes the functions of the trait and nothing else.
+trait Drawable { func me.draw() }
+
+object Sprite { init() { } }
+
+impl Sprite as Drawable
+{
+	func me.draw() { IO.print("sprite") }
+	func me.hide() { }
+}
+
+init() { }

@@ -1,0 +1,82 @@
+# A trait lists functions, and `impl Type as Trait` makes a type implement it:
+# with the functions the type has, or with ones written in the `impl`. Every category may implement a trait.
+module Shapes
+{
+	trait Shape
+	{
+		func me.area() Num
+		func me.scale(by Num)
+	}
+
+	# 1. The type has every function: the `impl` is empty.
+	struct Square
+	{
+		var me.side Num
+		init(side Num) { me.side = side }
+		func me.area() Num { return me.side * me.side }
+		func me.scale(by Num) { me.side = me.side * by }
+	}
+	impl Square as Shape { }
+
+	# 2. The type has one, the `impl` writes the other.
+	object Disc
+	{
+		var me.radius Num
+		init(radius Num) { me.radius = radius }
+		func me.area() Num { return 3 * me.radius * me.radius }
+	}
+	impl Disc as Shape
+	{
+		func me.scale(by Num) { me.radius = me.radius * by }
+	}
+
+	# 3. A derived type implements what its base implements.
+	object Ring Disc
+	{
+		var me.hole Num
+		init(radius Num, hole Num) { me.base(radius)  me.hole = hole }
+	}
+}
+
+module Game
+{
+	# 4. A trait of a category, and an `impl` written in the trait's module for a type of another module.
+	trait Killable Entity { func me.kill() }
+
+	impl Units.Unit as Killable
+	{
+		func me.kill() { me.alive = false }
+	}
+}
+
+module Units
+{
+	entity Unit
+	{
+		var me.alive Bool @public
+		init() { me.alive = true }
+	}
+}
+
+using TraitImpl.Game
+
+init()
+{
+	var square = Shapes.Square(2)
+	square.scale(3)
+	if square.area() != 36 { C.Lib.exit(1) }
+
+	var disc = Shapes.Disc(1)
+	disc.scale(2)
+	if disc.area() != 12 { C.Lib.exit(2) }
+
+	var ring = Shapes.Ring(1, 0.5)
+	ring.scale(2)
+	if ring.area() != 12 { C.Lib.exit(3) }
+
+	# A function written in an `impl` of another module is found where that module is in view.
+	ref unit = Units.Unit()
+	unit.kill()
+	if unit.alive { C.Lib.exit(4) }
+	free unit
+}

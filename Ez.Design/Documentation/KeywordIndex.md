@@ -36,7 +36,7 @@ Every keyword of Ez, with one line on what it does and a link to its page. The s
 | [`error`](Types/Error.md) | The value a `fault` carries. |
 | [`entity`](Types/Entity.md) | A type owned by the ECS and made of aspects. |
 | [`aspect`](Types/Aspect.md) | A component of an entity. |
-| [`trait`](Types/Trait.md) | Planned: polymorphism. |
+| [`trait`](Types/Trait.md) | A set of functions that types implement with `impl Type as Trait`. |
 | [`impl`](Types/Extensions.md) | Add members to a type that already exists. |
 | [`me`](Types/Members.md) | The instance, inside a type. |
 

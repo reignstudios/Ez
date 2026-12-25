@@ -1,0 +1,16 @@
+# The implementing function returns what the trait declares.
+trait Shape
+{
+	func me.area() Num
+}
+
+struct Square
+{
+	var me.side Int
+	init(side Int) { me.side = side }
+	func me.area() Int { return me.side * me.side }
+}
+
+impl Square as Shape { }
+
+init() { }

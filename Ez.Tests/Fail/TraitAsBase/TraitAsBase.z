@@ -1,0 +1,10 @@
+# A trait is implemented, not inherited.
+trait Drawable { func me.draw() }
+
+object Sprite Drawable
+{
+	init() { }
+	func me.draw() { IO.print("sprite") }
+}
+
+init() { }

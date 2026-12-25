@@ -139,7 +139,6 @@ Decisions to make. Each has a `> **Review:**` note in the specification that say
 - [ ] `enum`: explicit values (`north = 1` is a syntax error today) and the underlying integer type (`Types.md`, "`enum`").
 - [ ] Build modes: what `-debug`, `-safe` and `-fast` each promise. Today `-fast` is `-O3`, `-safe` only adds `-fno-strict-aliasing`, and the default build is not optimized (`CInterop.md`, "Build modes").
 - [ ] `Errors.md` and `CallingConventions.md` open with a note that they were written from the removed plans and have not been reviewed.
-- [ ] `Types.md` still carries the Review note on `trait`; it is settled in `PLAN_ALL.md` (step 2) and is to be rewritten when that step is implemented.
 
 Documentation intent to supply. These pages state no intent, or only part of one, because no file gives it:
 

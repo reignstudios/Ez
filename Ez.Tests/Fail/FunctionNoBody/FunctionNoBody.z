@@ -1,0 +1,4 @@
+# A function requires a body, unless it is a C function or a function of a `trait`.
+func twice(n Int) Int
+
+init() { IO.print("`twice(2)`") }

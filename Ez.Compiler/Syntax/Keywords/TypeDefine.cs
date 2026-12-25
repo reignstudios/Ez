@@ -504,7 +504,20 @@ public class TypeDefine : KeyDefine
 
 			// A base is embedded, shares its functions and stands in for the derived type, so both are stored,
 			// passed and destroyed the same way: they have one category. A `tuple` may extend a `piece`.
-			if (baseActualType != null && baseActualType is not GenericDefine && baseActualType.keyToken.kind != this.keyToken.kind &&
+			// The base of a `trait` names the category of the types that may implement it: `trait Killable Entity`.
+			if (this.isTrait())
+			{
+				if (baseActualType == null || !InitDefault.isHeaderType(baseActualType) ||
+					(baseActualType.keyToken.kind != Token.Kind.ObjectKeyword && baseActualType.keyToken.kind != Token.Kind.EntityKeyword))
+					throw new Compiler.Error($"The base of a `trait` is a category, `Object` or `Entity`, which limits the types that implement it: {this.nameToken.toError()}");
+				this.traitCategory = baseActualType;
+			}
+			else if (baseActualType != null && baseActualType.isTrait())
+			{
+				throw new Compiler.Error($"A `trait` is not a base type. Implement it with `impl {this.nameToken.toText()} as {baseActualType.nameToken.toText()} {{ }}`: {this.nameToken.toError()}");
+			}
+
+			if (!this.isTrait() && baseActualType != null && baseActualType is not GenericDefine && baseActualType.keyToken.kind != this.keyToken.kind &&
 				!(this.isTuple() && baseActualType.keyToken.kind == Token.Kind.PieceKeyword))
 			{
 				var own = this.keyToken.toText();
@@ -601,6 +614,30 @@ public class TypeDefine : KeyDefine
 	internal MemoryLayout? externLayout;
 	internal readonly ConcurrentDictionary<UsedGenerics, MemoryLayout> specializedMemoryLayouts = new();
 
+	internal TypeDefine? traitCategory; // For a `trait` with a base: the header type of the category that may implement it.
+
+	// The traits this type implements itself, each by one `impl Type as Trait`.
+	internal List<TraitImpl>? traitImpls;
+
+	internal bool isTrait()
+	{
+		return this.keyToken.kind == Token.Kind.TraitKeyword;
+	}
+
+	// The `impl` that makes this type implement `trait`: its own, or the one of a base type.
+	internal TraitImpl? findTraitImpl(TypeDefine trait)
+	{
+		for (TypeDefine? type = this; type != null; type = type.getBaseDefine())
+		{
+			if (type.traitImpls == null) continue;
+			foreach (var impl in type.traitImpls)
+			{
+				if (impl.trait == trait) return impl;
+			}
+		}
+		return null;
+	}
+
 	private sealed record AssignmentConstraint(TypeName target, TypeName source, Token token);
 	private List<AssignmentConstraint>? genericAssignments;
 
@@ -639,7 +676,7 @@ public class TypeDefine : KeyDefine
 		}
 	}
 
-	private static bool hasSameParameters(FuncDefine first, FuncDefine second)
+	internal static bool hasSameParameters(FuncDefine first, FuncDefine second)
 	{
 		var firstCount = first.parameters == null ? 0 : first.parameters.Length;
 		var secondCount = second.parameters == null ? 0 : second.parameters.Length;

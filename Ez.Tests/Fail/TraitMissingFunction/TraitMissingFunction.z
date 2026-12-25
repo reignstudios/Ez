@@ -1,0 +1,17 @@
+# An `impl ... as` must supply every function of the trait.
+trait Shape
+{
+	func me.area() Num
+	func me.scale(by Num)
+}
+
+struct Square
+{
+	var me.side Num
+	init(side Num) { me.side = side }
+	func me.area() Num { return me.side * me.side }
+}
+
+impl Square as Shape { }
+
+init() { }

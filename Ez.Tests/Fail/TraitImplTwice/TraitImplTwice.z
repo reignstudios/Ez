@@ -1,0 +1,13 @@
+# A type implements a trait once.
+trait Drawable { func me.draw() }
+
+object Sprite
+{
+	init() { }
+	func me.draw() { IO.print("sprite") }
+}
+
+impl Sprite as Drawable { }
+impl Sprite as Drawable { }
+
+init() { }

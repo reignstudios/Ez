@@ -41,6 +41,7 @@ Overloads in the same scope, including initializers, cannot differ solely in the
 ## Receivers (`me`)
 
 - `me` is a reference for every type category, including `struct`. Assigning `me.x` in a method changes the caller's value.
+- A function requires a body. The two exceptions are a C function (`@extern`) and a function declared in a `trait` ([Types.md](Types.md), "`trait`").
 - A method that assigns `me`, or calls a mutating method on `me`, is *mutating*. This is inferred from the body.
 - A mutating method needs a writable receiver. Calling one on a `const` binding or on a temporary is an error.
 - A non-mutating method accepts any receiver.

@@ -6,6 +6,8 @@ public partial class Builder_C
 {
 	public override void writeTypeDefine(StreamWriter writer, TypeDefine typeDefine, int tabCount)
 	{
+		if (typeDefine.isTrait()) return; // A trait has no storage and no code of its own.
+
 		if (typeDefine.definition is EnumScope enumScope)
 		{
 			// TODO: Handle extention function declarations here eventually..

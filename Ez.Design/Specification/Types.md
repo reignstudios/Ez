@@ -18,7 +18,7 @@ Every type is declared with one of these category keywords. The category fixes w
 | `error` | Owned payload of a `fault` | heap | borrow | when its handler exits |
 | `entity` | ECS-owned instance that owns aspects | heap (ECS) | borrow | explicit `free` only |
 | `aspect` | ECS component of an `entity` | ECS SoA only | borrow | with its entity |
-| `trait` | Polymorphism through a vtable | inline | copy | never |
+| `trait` | A set of functions that types implement | none | | |
 
 The sections below are normative; the table is a summary.
 
@@ -179,21 +179,26 @@ The sections below are normative; the table is a summary.
 	- Only a `tuple` can inherit from a `tuple`: any other type would carry its `ref` and `out` fields off the stack. A `tuple` may inherit from a `piece`.
 
 ## `trait`
-- **Model intent**: Used to model polymorphism. Defines a vtable to be used with `object` or `entity` via `impl Type as SomeTrait { ... }` (see "Type extensions").
-- **Memory storage**: inline
-- **Memory management**: Never destructs. Forgotten when its owning `var` exits scope.
-- **Parameter type**: copy (`in`/`out` **banned**)
-- **Allowed members**: `func`
-- **Status**: planned. The keyword parses, but `impl Type as SomeTrait` is not implemented and no test or library code uses a trait.
-
-> **Review:** what a trait value holds is not stated. It is described above as an inline value that is copied and never destructs, and also as a vtable used with `object` and `entity`. Decide what a `trait`-typed binding stores (an instance reference and a vtable?) before the category is implemented.
+- **Model intent**: One set of functions that several types provide, each in its own way. A type implements a trait with `impl Type as SomeTrait { ... }`.
+- **Memory storage**: none. A trait has no fields and no instances.
+- **Allowed members**: `func`, as a declaration without a body: `func me.area() Num`.
+- **Declaring**:
+	- A trait holds member functions only, each written `func me.name(parameters) Result` and without a body. A body, a field, an `init`, a `def`, an `iter` or an operator in a trait is an error.
+	- A trait may name a category as its base, `trait Killable Entity` or `trait Shown Object`. Only a type of that category implements it. A trait without a base is implemented by a type of any category. No other base is allowed, and a trait is never the base of a type.
+- **Implementing**:
+	- `impl Type as SomeTrait { ... }` makes `Type` implement the trait. It is written at module scope, in the module that declares `Type` or the module that declares `SomeTrait`, and once for each pair of type and trait. `Type` is not generic.
+	- Every function of the trait must be supplied: by a member function `Type` has, itself or from a base type, with the same name, the same parameters and the same result, or by one written in the `impl`. The error names the first function that is missing.
+	- The `impl` holds functions of the trait only. A function that `Type` already has, with that name and those parameters, is the one the trait uses: writing it again in the `impl` is an error, and so an `impl` for a type that has every function is empty.
+	- A function written in the `impl` is an ordinary member function of the type, as if it were written in `impl Type { ... }` in the same module ("Type extensions"): called directly, it is found where that module is in view.
+	- A derived type implements what its base types implement.
+- **Status**: declaring and implementing work. Using a trait is planned: as a constraint on a type parameter, and as the type of a binding that refers to any implementing `object` or `entity` and calls through a vtable. Until then a binding of trait type (a local, parameter, result or field) is an error.
 
 ## Type extensions
 
 `impl` has two forms:
 
 - `impl Type { ... }` extends an existing type with more declarations. The rules below describe this form.
-- `impl Type as SomeTrait { ... }` implements the trait `SomeTrait` for `Type`, supplying the functions of its vtable (planned).
+- `impl Type as SomeTrait { ... }` implements the trait `SomeTrait` for `Type` (see "`trait`" above).
 
 - A module-scope `impl Type { ... }` adds declarations to an existing non-generic type with a code body. The target may be module-qualified.
 - An `impl` in the type's module can add instance fields, globals, constants, and functions. An `impl` in another module can add globals, constants, and functions; it cannot add instance fields, initializers, or finalizers.

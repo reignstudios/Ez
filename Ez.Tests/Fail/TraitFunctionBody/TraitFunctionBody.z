@@ -1,0 +1,7 @@
+# A function of a `trait` is a declaration: it has no body.
+trait Drawable
+{
+	func me.draw() { IO.print("default") }
+}
+
+init() { }

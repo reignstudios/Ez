@@ -20,7 +20,7 @@ In Ez you choose a *category* when you declare a type. The category decides wher
 | [`error`](Error.md) | The value a `fault` carries | heap | reference | when its handler exits |
 | [`entity`](Entity.md) | An instance owned by the ECS, made of aspects | heap | reference | only by `free` |
 | [`aspect`](Aspect.md) | A component of an entity | the entity's storage | reference | with its entity |
-| [`trait`](Trait.md) | Polymorphism (planned) | | | |
+| [`trait`](Trait.md) | A set of functions that types implement | | | |
 
 ## Choosing a category
 

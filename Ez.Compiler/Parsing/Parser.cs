@@ -1447,6 +1447,16 @@ public struct Parser
 		this.readNextToken(true);
 		
 		var target = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected a type after `impl`: {keyword.toError()}");
+
+		// `impl Type as Trait { ... }` implements a trait for the type.
+		Node? trait = null;
+		if (this.token.kind == Token.Kind.LowerCaseWord && this.token.isText("as"))
+		{
+			var asToken = this.token;
+			this.readNextToken(true);
+			trait = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected a trait after `as`: {asToken.toError()}");
+		}
+
 		if (this.token.kind != Token.Kind.OpenBrace)
 			throw new Compiler.Error($"Expected an `impl` body: {this.token.toError()}");
 		
@@ -1460,7 +1470,7 @@ public struct Parser
 		
 		if (depth != 0) throw new Compiler.Error($"Unclosed `impl` body: {keyword.toError()}");
 		
-		return new ImplBlock(keyword, module, scope, target, bodyParser);
+		return new ImplBlock(keyword, module, scope, target, trait, bodyParser);
 	}
 
 	internal LocalScope parseImplBody(Module module, TypeDefine type) => this.parseLocalScope(module, type);
@@ -1621,6 +1631,20 @@ public struct Parser
 		var funcAttrs = this.tryParseAttributes();
 		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, parameters, returnDefine, funcAttrs);
 		var funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);
+		funcDefine.isDeclaration = funcDefinition == null;
+
+		if (ownDefine is TypeDefine { keyToken.kind: Token.Kind.TraitKeyword } trait)
+		{
+			// A trait lists what an implementing type offers. The functions are written by `impl Type as Trait`.
+			if (keyToken.kind != Token.Kind.FuncKeyword || meToken == null || nameToken.kind != Token.Kind.LowerCaseWord)
+				throw new Compiler.Error($"A `trait` declares member functions only, as `func me.name(...)`: {nameToken.toError()}");
+			if (funcDefinition != null)
+				throw new Compiler.Error($"A function of a `trait` has no body: `{nameToken.toText()}` is written by each `impl ... as {trait.nameToken.toText()}`: {nameToken.toError()}");
+		}
+		else if (funcDefinition == null && !hasExternAttribute(funcAttrs) && !hasExternAttribute(ownDefine?.attributes))
+		{
+			throw new Compiler.Error($"The function `{nameToken.toText()}` requires a body: {nameToken.toError()}");
+		}
 		
 		if (implicitOperatorReturn && funcDefinition is CodeScope operatorBody)
 			operatorBody.addNode(
@@ -1642,6 +1666,16 @@ public struct Parser
 	}
 
 	// ---
+
+	private static bool hasExternAttribute(Attribute[]? attributes)
+	{
+		if (attributes == null) return false;
+		foreach (var attribute in attributes)
+		{
+			if (attribute is ExternAttribute) return true;
+		}
+		return false;
+	}
 
 	private Token makeHiddenInvalidToken()
 	{

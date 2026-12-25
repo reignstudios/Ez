@@ -1,16 +1,18 @@
 namespace Ez;
 
-internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalScope, Node target, Parser bodyParser) : Node
+internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalScope, Node target, Node? traitNode, Parser bodyParser) : Node
 {
 	internal Node[] members = [];
 	
 	public override void resolveStructure(Module? module, Scope? scope, Node? context) { }
 	private TypeDefine? extendedType; // The type, when it belongs to another module.
+	private TraitImpl? traitImpl; // For `impl Type as Trait`.
 
 	public override void resolveStatements(Module? ownModule, Scope? scope, Node? context, Call? caller)
 	{
 		// The fields of the type are resolved by now, so their types can be declared for this module.
 		if (this.extendedType != null) module.addUsedTypeDefine(this.extendedType);
+		this.traitImpl?.validate();
 	}
 	
 	internal static void attachAll(CodeScope scope)
@@ -26,6 +28,38 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 				attachAll(child);
 			}
 		}
+	}
+
+	// `impl Type as Trait`: the trait, where the `impl` may be written, and one `impl` per pair.
+	private TraitImpl attachTrait(TypeDefine type)
+	{
+		traitNode!.resolveStructure(module, lexicalScope, null);
+		var trait = traitNode.getTypeDefine();
+		trait = trait?.getTypeDefine() ?? trait;
+		if (trait == null || !trait.isTrait() || traitNode.getTypeName()?.hasDecorations() == true)
+			throw new Compiler.Error($"`impl ... as` requires a trait: {keyword.toError()}");
+
+		var typeName = type.nameToken.toText();
+		var traitName = trait.nameToken.toText();
+
+		if (type.isTrait())
+			throw new Compiler.Error($"A `trait` cannot implement a trait: {keyword.toError()}");
+
+		if (module != type.ownModule && module != trait.ownModule)
+			throw new Compiler.Error($"`impl {typeName} as {traitName}` must be written in the module of `{typeName}` (`{type.ownModule?.textPath()}`) or of `{traitName}` (`{trait.ownModule?.textPath()}`): {keyword.toError()}");
+
+		if (type.traitImpls != null)
+		{
+			foreach (var other in type.traitImpls)
+			{
+				if (other.trait == trait)
+					throw new Compiler.Error($"`{typeName}` already implements `{traitName}` ({other.token.toError()}): {keyword.toError()}");
+			}
+		}
+
+		var impl = new TraitImpl(type, trait, module, keyword);
+		(type.traitImpls ??= new()).Add(impl);
+		return impl;
 	}
 
 	private void attach()
@@ -51,6 +85,8 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 		
 		bool sameModule = type.ownModule == module;
 		if (!sameModule) this.extendedType = type;
+
+		if (traitNode != null) this.traitImpl = this.attachTrait(type);
 		
 		var body = bodyParser.parseImplBody(module, type);
 		if (!sameModule) this.members = body.nodes;
@@ -62,6 +98,13 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 			
 			if (node is not VarDefine && node is not FuncDefine)
 				throw new Compiler.Error($"Only fields, globals, constants, and functions are allowed in `impl`: {keyword.toError()}");
+
+			if (this.traitImpl != null)
+			{
+				if (node is not FuncDefine { keyToken.kind: Token.Kind.FuncKeyword, meToken: not null } written)
+					throw new Compiler.Error($"An `impl ... as {this.traitImpl.trait.nameToken.toText()}` holds the member functions of the trait only: {((NamedDefine)node).nameToken.toError()}");
+				this.traitImpl.written.Add(written);
+			}
 			
 			// A conversion (`init(value T) @autoInit`) is the one constructor another module may add.
 			if (!sameModule && node is FuncDefine function && function.keyToken.kind is Token.Kind.InitKeyword or Token.Kind.FiniKeyword &&

@@ -1,0 +1,6 @@
+# The base of a trait names a category, not a type.
+object Node { init() { } }
+
+trait Drawable Node { func me.draw() }
+
+init() { }
