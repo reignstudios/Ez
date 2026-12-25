@@ -41,6 +41,18 @@ Afterwards: work on Rain, then the port of the compiler from C# to Ez, including
 
 Things the agenda does not mention and that I think belong on it are listed under "Missing from the agenda" at the end.
 
+## Before step 1a: fix global order in the generated C
+
+**Decided.** Globals are emitted in C at their source position, so a function or an `init` written above a global that uses it fails in the C compiler (`'<Module>_counter' undeclared`). It is a bad bug and is fixed first, on its own, with a test: declare a module's globals before all function bodies. Listed in `TODO.md` under "Globals and generated C".
+
+## `TODO.md` and the plans
+
+`TODO.md` opens with a section "Planned in the plan files", with one group of entries per step of this document. The rule, so that no entry is left dangling:
+
+- Each individual `PLAN_*` file starts with the `TODO.md` entries it resolves, copied in as its checklist.
+- The commit that finishes a step removes those entries from `TODO.md`. An entry the step did not resolve after all moves to the ordinary sections of `TODO.md`, with what was learned.
+- A bug found while working on a step goes into that step's plan if the step will fix it, and into `TODO.md` if not.
+
 ## Step 1a: `init` exits and full setup
 
 **Checked.**

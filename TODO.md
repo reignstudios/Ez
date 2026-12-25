@@ -4,7 +4,7 @@ Open items only: a finished item is removed. Every entry was checked against the
 
 ## Planned in the plan files
 
-The agenda and its decisions are in `PLAN_ALL.md` (steps 1a to 6) and `PLAN_PREFAB.md` (step 4). These items wait for their step and are not described twice.
+The agenda and its decisions are in `PLAN_ALL.md` (steps 1a to 6) and `PLAN_PREFAB.md` (step 4). These items wait for their step and are not described twice. Each individual plan starts from its entries here, and the commit that finishes a step removes them (`PLAN_ALL.md`, "`TODO.md` and the plans").
 
 - [ ] **Step 1a, full setup at every `init` exit.** A bare `return` in an `init` skips the fields below it and compiles today. A non-optional owning field assigned on only one path compiles and crashes at run time. `T()` on a type without a matching `init` fails with the internal error "Failed to find FuncDefine of Call". A method called from an `init` before a field's first assignment sees raw storage (`RenderPipe.init` assigns `me.depth = nil` first for this reason). The constructor syntax changes to `me.base(args)` and `me(args)`.
 - [ ] **Step 1a.** `var x = T(args) !? return` takes the next line as the value of the `return` ("An initializer cannot return a value", or "Failed to get Name define's scope" on the next use of `x`). `!? { return }` works.
@@ -18,6 +18,7 @@ The agenda and its decisions are in `PLAN_ALL.md` (steps 1a to 6) and `PLAN_PREF
 - [ ] **Step 5, threading.** These are plain globals and must become thread-local or otherwise isolated: `Ez__free_depth`, `Ez__lost_chain` and `Ez__lost_pool` in `Ez.h`, each heap type's `_lost`, `_lost_depth` and `_dead`, and the `entity`/`aspect` storage and counts.
 - [ ] **Step P, platforms.** The register-return rule is hard-coded to Windows x64; it moves into the target profile.
 - [ ] **Step B, backends.** Shader backend (GLSL/HLSL) on the IR, with a target profile that rejects pointers, recursion, labelled breaks and fallible functions. Rename `@extern(...)` (`ExternAttribute`) to `@C(...)` (`CAttribute`), leaving room for `@GLSL(...)` and `@HLSL(...)`: an empty `@C` on a function selects the C calling convention while keeping Ez's name mangling; `@C("name", size, align)` gives exact interop details; an empty `@C` on a field, local or global lowers to the Ez name as the exact symbol.
+- [ ] **Rain steps.** `$ID` as a stable name for a module or declaration, and script files (a file as a type body, included by ID): `PLAN_PREFAB.md`, section 10.
 - [ ] **Step 6, tools.** `Compiler.Error` is thrown at the first error and the compiler keeps its state in static fields; both block use as a library by a language server and by Rain's editor. The `Ez` backend (`Builder_Ez.cs`) needs tests of its own (print, parse again, compare).
 
 ## Issues
@@ -50,7 +51,7 @@ Values and ownership:
 
 Globals and generated C:
 
-- [ ] Globals are emitted in C at their source position, so a function or an `init` above a global that uses it fails to compile (`'<Module>_counter' undeclared`). Declare globals before all function bodies.
+- [ ] **Fix first** (before step 1a of `PLAN_ALL.md`). Globals are emitted in C at their source position, so a function or an `init` above a global that uses it fails to compile (`'<Module>_counter' undeclared`). Declare globals before all function bodies.
 - [ ] A global whose initializer is a constructor call (`var shared Pair = Pair(1, 2)`) is rejected with "Cannot lower global initializer (initializer is not constant)".
 - [ ] A type-level global in a generic type fails in C (`'<Type>_hits' undeclared`).
 - [ ] A generic type nested in a generic type (`piece Stack<Item> { object Link<Item> { ... } }`) is emitted once per specialization of the outer type, so two outer specializations redefine the same C functions. `StackLink` and `ChainLink` are declared at module level until this is fixed.
