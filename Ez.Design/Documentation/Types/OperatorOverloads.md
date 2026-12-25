@@ -57,7 +57,8 @@ init()
 ## Limits at a glance
 
 - Only `+`, `-`, `*`, `/`, unary minus and `==` can be declared. `<`, `>` and the other operators cannot. For `[]` see [Indexing](Indexing.md).
-- `==` returns a `Bool`, and `!=` is always its opposite. A `struct` or `piece` without `==` does not compare at all.
+- `==` returns a `Bool`, and `!=` is always its opposite.
+- A `struct` of plain values (numbers, `Bool`, enums, and such structs) compares field by field without declaring `==`, and needs no `impl ... as Equal`. Declare `==` to compare another way. A `piece` always declares its own.
 - To let generic code such as `list.contains(item)` use your `==`, add `impl Vec2 as Equal { }`. See [Trait](Trait.md).
 - An overloaded operator keeps the precedence of the built-in one.
 - An operator must not `fail` or `fault`. See [Totality](../Errors/Totality.md).

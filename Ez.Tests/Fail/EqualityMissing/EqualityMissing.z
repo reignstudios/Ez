@@ -1,13 +1,13 @@
-# A value type compares with `==` only when it declares it.
-struct Dot
+# A `piece` compares with `==` only when it declares it.
+piece Dot
 {
-	var me.x Int
-	init(x Int) { me.x = x }
+	var me.name Text
+	init(name Text) { me.name = name }
 }
 
 init()
 {
-	var a = Dot(1)
-	var b = Dot(1)
+	var a = Dot("a")
+	var b = Dot("a")
 	if a == b { }
 }

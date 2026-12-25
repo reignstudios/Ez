@@ -901,13 +901,16 @@ public class BinaryOperator : Operator
 			return;
 		}
 
-		// An `object` or `entity` without `==` compares as the instance. A value type has nothing to compare with.
+		// An `object` or `entity` without `==` compares as the instance. A `struct` of plain values compares field
+		// by field. Any other value type has nothing to compare with.
 		if (a.isAlias() || a.hasAttribute<ExternAttribute>()) return;
+		if (b == a && TypeDefine.comparesByFields(aName)) return;
 		if (a.isStruct() || a.isUnion() || a.isTuple() || a.keyToken.kind == Token.Kind.PieceKeyword)
 		{
 			var name = a.nameToken.toText();
 			var other = b == a ? name : b.nameToken.toText();
-			throw new Compiler.Error($"`{name}` has no `==` for a `{other}`. Declare `func me == (other {other}) Bool` in `{name}`: {this.token.toError()}");
+			var why = a.isStruct() && b == a ? " The compiler compares a `struct` by its fields only when each is a number, a `Bool`, an enum or such a `struct`." : "";
+			throw new Compiler.Error($"`{name}` has no `==` for a `{other}`.{why} Declare `func me == (other {other}) Bool` in `{name}`: {this.token.toError()}");
 		}
 	}
 

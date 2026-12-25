@@ -2542,6 +2542,27 @@ internal sealed class Lowering
 		return IrValue.read(IrPlace.ofField(place, symbol, fieldType));
 	}
 
+	private IrValue lowerFieldEquality(TypeName typeName, IrPlace a, IrPlace b, IrType boolType)
+	{
+		var define = typeName.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		IrValue? all = null;
+		foreach (var field in ((CodeScope)define!.definition!).varDefines!)
+		{
+			if (field.meToken == null) continue;
+			var fieldTypeName = this.bound(field.getTypeName()!.substituteGenerics(typeName))!;
+			var fieldType = this.lowerType(fieldTypeName);
+			var symbol = "_" + field.nameToken.toText();
+			var fieldA = IrPlace.ofField(a, symbol, fieldType);
+			var fieldB = IrPlace.ofField(b, symbol, fieldType);
+			IrValue part;
+			if (fieldType.kind == IrTypeKind.Struct) part = this.lowerFieldEquality(fieldTypeName, fieldA, fieldB, boolType);
+			else part = IrValue.binary(IrBinaryOp.Equal, IrValue.read(fieldA), IrValue.read(fieldB), boolType);
+			all = all == null ? part : IrValue.binary(IrBinaryOp.And, all, part, boolType);
+		}
+		return all ?? IrValue.ofInteger(1, boolType);
+	}
+
 	// `a == b` through a declared `==`. Null when the values compare without one: a type parameter bound to a
 	// number, a `Text`, a reference, or an `object` that declares none.
 	private IrValue? lowerEqualityCall(BinaryOperator oper)
@@ -2617,6 +2638,17 @@ internal sealed class Lowering
 			if (b.type.kind == IrTypeKind.Trait && b.kind != IrValueKind.Nil) b = IrValue.unary(IrUnaryOp.TraitPointer, b, voidPointerType);
 			if (a.kind == IrValueKind.Nil && a.type.kind == IrTypeKind.Trait) a = IrValue.ofNil(voidPointerType);
 			if (b.kind == IrValueKind.Nil && b.type.kind == IrTypeKind.Trait) b = IrValue.ofNil(voidPointerType);
+		}
+
+		// A `struct` without `==` is compared field by field.
+		if (a.type.kind == IrTypeKind.Struct && b.type.kind == IrTypeKind.Struct)
+		{
+			var comparedType = this.typeOf(oper.nodeA);
+			if (comparedType != null && TypeDefine.comparesByFields(comparedType))
+			{
+				var sameFields = this.lowerFieldEquality(comparedType, this.placeOf(a), this.placeOf(b), type);
+				return op == IrBinaryOp.Equal ? sameFields : IrValue.unary(IrUnaryOp.Not, sameFields, type);
+			}
 		}
 
 		var aNil = a.kind == IrValueKind.Nil;

@@ -41,6 +41,7 @@ public class GenericDefine : TypeDefine
 		{
 			if (isReference) return true;
 			if (given.isNumeric || given.isBoolean || given.isEnum() || given.isTrait() || given == Compiler.ezType_Text?.getTypeDefine()) return true;
+			if (TypeDefine.comparesByFields(name ?? argument.typeNode.findTail<TypeName>())) return true;
 			if ((given.isObject() || given.isEntity()) && given.findTraitImpl(trait) == null) return given.findEqualOperator() == null;
 		}
 		if (name != null && name.hasPointerMarks()) return false;
@@ -104,6 +105,7 @@ public class GenericDefine : TypeDefine
 			// A reference compares as the instance it refers to, and the built-in values compare themselves.
 			if (marks != null && (marks.hasPointerMarks() || marks.isWeak() || marks.hasQuestionMark())) return;
 			if (given.isNumeric || given.isBoolean || given.isEnum() || given.isTrait() || given == Compiler.ezType_Text?.getTypeDefine()) return;
+			if (TypeDefine.comparesByFields(marks ?? argument.typeNode.findTail<TypeName>())) return;
 			if ((given.isObject() || given.isEntity()) && given.findTraitImpl(wanted) == null)
 			{
 				var own = given.findEqualOperator();
@@ -826,6 +828,40 @@ public class TypeDefine : KeyDefine
 	}
 
 	// The `impl` that makes this type implement `trait`: its own, or the one of a base type.
+	// A `struct` that declares no `==` compares field by field when every field is a number, a `Bool`, an enum
+	// or such a struct. `name` is the type as it is used, so the fields of a generic struct have their types.
+	internal static bool comparesByFields(TypeName? name, int depth = 0)
+	{
+		if (name == null || depth > 16) return false;
+		if (name.hasPointerMarks() || name.isWeak() || name.hasQuestionMark()) return false;
+		var define = name.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		if (define == null || define is GenericDefine || !define.isStruct() || define.isNumeric || define.isBoolean) return false;
+		if (define.hasAttribute<ExternAttribute>() || define.getBaseDefine() != null || define.findEqualOperator() != null) return false;
+		if (define.definition is not CodeScope { varDefines: not null } scope) return false;
+
+		var hasField = false;
+		foreach (var field in scope.varDefines)
+		{
+			if (field.meToken == null) continue;
+			hasField = true;
+			var fieldType = field.getTypeName()?.substituteGenerics(name);
+			if (fieldType == null || fieldType.hasPointerMarks() || fieldType.isWeak() || fieldType.hasQuestionMark()) return false;
+			var fieldDefine = fieldType.getTypeDefine();
+			fieldDefine = fieldDefine?.getTypeDefine() ?? fieldDefine;
+			if (fieldDefine == null) return false;
+			if (fieldDefine is GenericDefine parameter)
+			{
+				// Inside generic code: the parameter must be known to compare.
+				if (parameter.getBuiltInConstraint() == GenericDefine.BuiltIn.Numeric || parameter.getConstraint() == Compiler.ezTrait_Equal) continue;
+				return false;
+			}
+			if (fieldDefine.isNumeric || fieldDefine.isBoolean || fieldDefine.isEnum()) continue;
+			if (!comparesByFields(fieldType, depth + 1)) return false;
+		}
+		return hasField;
+	}
+
 	// The `==` this type declares, itself or in a base type.
 	internal FuncDefine? findEqualOperator()
 	{

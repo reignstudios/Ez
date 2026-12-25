@@ -28,6 +28,31 @@ object Token
 
 enum Suit { hearts  spades }
 
+# A struct of plain values compares field by field, with nothing written.
+struct Size
+{
+	var me.width Int
+	var me.height Int
+	init(width Int, height Int) { me.width = width  me.height = height }
+}
+
+struct Box
+{
+	var me.size Size
+	var me.depth Num
+	var me.open Bool
+	var me.suit Suit
+	init(width Int, depth Num) { me.size = Size(width, 2)  me.depth = depth  me.open = true  me.suit = Suit.spades }
+}
+
+struct Span<T Numeric>
+{
+	var me.from T
+	var me.to T
+	init(from T, to T) { me.from = from  me.to = to }
+	func me.isEmpty() Bool { return me.from == me.to }
+}
+
 func same(T Equal, a T, b T) Bool
 {
 	return a == b
@@ -84,6 +109,29 @@ init()
 	if differ(a, b) { C.Lib.exit(20) }
 	if !differ(a, c) { C.Lib.exit(21) }
 	if !differ(3, 4) { C.Lib.exit(22) }
+
+	# Compared by fields.
+	var small = Size(1, 2)
+	if small != Size(1, 2) { C.Lib.exit(30) }
+	if small == Size(2, 1) { C.Lib.exit(31) }
+	var box = Box(1, 0.5)
+	var twin = Box(1, 0.5)
+	var wide = Box(9, 0.5)
+	if box != twin { C.Lib.exit(32) }
+	if box == wide { C.Lib.exit(33) }
+	twin.open = false
+	if box == twin { C.Lib.exit(34) }
+	if !same(Size, small, Size(1, 2)) { C.Lib.exit(35) }
+	if same(Box, box, wide) { C.Lib.exit(36) }
+	var span = Span<Num>(1, 2)
+	if span != Span<Num>(1, 2) { C.Lib.exit(37) }
+	if span == Span<Num>(1, 3) { C.Lib.exit(38) }
+	if !same(Span<Int>, Span<Int>(3, 4), Span<Int>(3, 4)) { C.Lib.exit(39) }
+	var sizes = List<Size>()
+	sizes.add(Size(1, 1))
+	sizes.add(Size(2, 2))
+	if sizes.indexOf(Size(2, 2)) != 1 { C.Lib.exit(40) }
+	if !sizes.remove(Size(1, 1)) or sizes.contains(Size(1, 1)) { C.Lib.exit(41) }
 
 	var points = Pair<Point>(Point(5, 5), Point(5, 5))
 	if !points.isDouble() { C.Lib.exit(23) }

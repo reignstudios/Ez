@@ -1,13 +1,15 @@
-# A value type is `Equal` only with an `impl`.
-struct Dot
+# A `piece` is `Equal` only with an `impl`.
+piece Dot
 {
-	var me.x Int
-	init(x Int) { me.x = x }
+	var me.name Text
+	init(name Text) { me.name = name }
 }
 
 func same(T Equal, a T, b T) Bool { return a == b }
 
 init()
 {
-	var result = same(Dot, Dot(1), Dot(1))
+	var a = Dot("a")
+	var b = Dot("a")
+	var result = same(Dot, a, b)
 }
