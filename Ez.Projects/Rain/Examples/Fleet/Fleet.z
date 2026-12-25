@@ -32,7 +32,7 @@ def shipCount Int = 4
 def hullSize Num = 1.0
 def fighterSize Num = 0.4
 def reloadTime Num = 0.4
-def hitChance Int = 12              # In a hundred, for each ship that shoots at this one.
+def hitChance Int = 9               # In a hundred, for each ship that shoots at this one.
 
 # --- The prefab --- #
 
@@ -187,7 +187,7 @@ init()
 		!? fatal "Mesh setup failed"
 	
 	camera = Camera3D(context, 0.35)
-	camera.lookFrom(Vec3D(0.0, 12.0, 20.0), Vec3D.zero)
+	camera.lookFrom(Vec3D(0.0, 14.0, 23.0), Vec3D.zero)
 	
 	prevTime = getTime()
 	runLoop()
