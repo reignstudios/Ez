@@ -462,6 +462,8 @@ This is the step I understand least, and it is the main objective, so this secti
 
 ## Step G (new): generic modules
 
+**The plan for this step is `PLAN_G.md`** (written 2026-12-25, with open questions).
+
 **Asked for.** A module with type parameters, and an alias that binds them:
 
 ```ez
