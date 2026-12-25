@@ -1,0 +1,57 @@
+# A derived entity is used through its base type wherever nothing frees it, and each type frees its own instances.
+var finished Int = 0
+
+entity Animal
+{
+	var me.legs Int
+	init(legs Int) { me.legs = legs }
+
+	func me.legCount() Int { return me.legs }
+	func me.leave() { free me }
+}
+
+entity Dog Animal
+{
+	init() { me.base(4) }
+	fini() { finished = finished + 1 }
+
+	func me.total() Int { return me.legCount() + 1 }
+}
+
+func legsOf(animal Animal) Int { return animal.legCount() }
+
+# Recursion does not confuse the facts: nothing here frees `animal`.
+func walk(animal Animal, steps Int) Int
+{
+	if steps == 0 { return animal.legs }
+	return walk(animal, steps - 1)
+}
+
+func remove(animal Animal) { free animal }
+func removeDog(dog Dog) { free dog }
+
+func dogs() Int
+{
+	var total = 0
+	all dog Dog { total = total + 1 }
+	return total
+}
+
+init()
+{
+	ref dog = Dog()
+	if legsOf(dog) != 4 { C.Lib.exit(1) }
+	if walk(dog, 3) != 4 { C.Lib.exit(2) }
+	if dog.total() != 5 { C.Lib.exit(3) }
+
+	# A base instance may be freed through its own type, by a function or by itself.
+	ref first = Animal(2)
+	ref second = Animal(6)
+	remove(first)
+	second.leave()
+
+	# A derived instance is freed as what it is.
+	removeDog(dog)
+	if finished != 1 { C.Lib.exit(4) }
+	if dogs() != 0 { C.Lib.exit(5) }
+}

@@ -54,12 +54,14 @@ Each stage ends with the suite green and a local commit, and Rain is rebuilt aft
 - Tests: `Fail/UpcastOwnerLocal`, `UpcastOwnerArgument`, `UpcastOwnerReturn`, `UpcastOwnerField`, `UpcastOwnerItem`, and `Pass/Ownership/UpcastBorrow.z`. Spec: `Types.md`, "Inheritance".
 - An `error` with a base is covered by the same rule. A typed `!!` handler matches the exact type and the entry point destroys by kind, so `fault Missing(...)` is unaffected.
 
-### Stage 2: per-parameter facts, and the entity rule
+### Stage 2: per-parameter facts, and the entity rule (done)
 
-- `FunctionFlow` gains "may free parameter N" and "may free `me`", with the token of the `free` and of the call that passes it on, solved with the existing fixed point.
-- Rule 4 at every upcast of an entity into a parameter, and rule 5.
-- The error names the chain.
-- Tests: direct, two calls deep, through `me`, recursion, a function value.
+- New `BaseFreeAnalysis.cs`. The ownership analysis reports each `free` and each call to it (`recordFree`, `recordCall`); it keeps "may free parameter N / `me`" per function with the cause, solves the facts over the calls, and checks every call that passes a derived entity as its base (`finish`, run at the end of `TakeAction.finishFunctionFlow`).
+- Rule 5 covers `@extern` functions without a body. Function values and trait calls do not exist yet; they join when they do.
+- The message names the chain: "`Dog` cannot be passed as its base `Animal` here: `retire` passes `animal` to `remove` (line 18), `remove` frees `animal` (line 13), so the entity would be destroyed as `Animal`, not as `Dog`".
+- Rejects nothing in the tests, Rain, the libs or the examples.
+- Tests: `Fail/EntityBaseFree`, `EntityBaseFreeChain`, `EntityBaseFreeMe`, `EntityBaseFreeInherited`, and `Pass/Lifetime/EntityBaseUse.z`. Spec: `Types.md`, "Inheritance".
+- **Found:** an unqualified call to an inherited function inside a derived entity (`legCount()` in place of `me.legCount()`) passes `ez check` and fails in lowering with "receiver mismatch". Added to `TODO.md`.
 
 ### Stage 3: stored references
 

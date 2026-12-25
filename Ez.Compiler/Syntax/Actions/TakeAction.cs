@@ -268,6 +268,7 @@ public class TakeAction : KeyAction
 
 	internal static void beginFunctionFlow()
 	{
+		BaseFreeAnalysis.begin();
 		functionFlows.Clear();
 		escapedFunctions.Clear();
 		resolvedCalls.Clear();
@@ -362,6 +363,7 @@ public class TakeAction : KeyAction
 		} while (changed);
 		foreach (var function in functionFlows.Keys) validateFunctionInvalidation(function);
 		validateDefaultInits();
+		BaseFreeAnalysis.finish();
 	}
 
 	private static void recordReturnFacts(Node result, OwnershipState state, bool hasCleanup,
@@ -1847,7 +1849,7 @@ public class TakeAction : KeyAction
 
 		var derived = source.nameToken.toText();
 		var name = target.nameToken.toText();
-		throw new Compiler.Error($"A `{derived}` cannot be given to an owner of type `{name}`: it would be destroyed as a `{name}`, without the `fini` and the fields of `{derived}`. Own it as a `{derived}`, and borrow it where a `{name}` is expected: {token.toError()}");
+		throw new Compiler.Error($"`{derived}` cannot be given to an owner of its base type `{name}`: the instance would be destroyed as `{name}`, without the `fini` and the fields of `{derived}`. Own it as `{derived}`, and borrow it where `{name}` is expected: {token.toError()}");
 	}
 
 	private static void rejectOwningUpcast(Node value, DataDefine? destination, TypeName? type, Token token)
@@ -2172,6 +2174,7 @@ public class TakeAction : KeyAction
 
 			case FreeAction freeAction:
 			{
+				BaseFreeAnalysis.recordFree(analyzedFunction, freeAction);
 				if (currentFlow != null)
 				{
 					currentFlow.mayDestroy = true;
@@ -2409,6 +2412,7 @@ public class TakeAction : KeyAction
 					}
 				}
 				rejectOwningUpcasts(call);
+				BaseFreeAnalysis.recordCall(analyzedFunction, call);
 				analyzeCallEffect(call.funcDefine, invalidated, call);
 				recordFaultExit(call, invalidated);
 				if (call.baseInitOwner != null && fallibleInitMe != null) invalidated.assignField(fallibleInitMe);

@@ -1,0 +1,25 @@
+# The fact "frees its parameter" follows the calls: `retire` passes `animal` on to `remove`.
+entity Animal
+{
+	var me.legs Int
+	init(legs Int) { me.legs = legs }
+}
+
+entity Dog Animal
+{
+	init() { me.base(4) }
+}
+
+func remove(animal Animal) { free animal }
+
+func retire(animal Animal, reason Int)
+{
+	ref leaving = animal
+	if reason > 0 { remove(leaving) }
+}
+
+init()
+{
+	ref dog = Dog()
+	retire(dog, 1)
+}

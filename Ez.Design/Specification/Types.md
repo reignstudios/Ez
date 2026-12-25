@@ -226,6 +226,11 @@ The sections below are normative; the table is a summary.
 	- The one exception is a `tuple`, which may inherit from a `piece` (see "`tuple`"). Only a `tuple` can inherit from a `tuple`.
 	- A `memory` type cannot declare a base or be used as a base. Its implicit `Memory` header is the sole exception.
 - **No owning upcast** (`object`, `error`): nothing is dispatched at run time, so an instance is destroyed as the type its owner names. An owner of a base type therefore cannot be given a derived instance: a `var` local, field or global, an `in` parameter, an `out` return, and an item of a collection of the base type (`List<Base>`) all reject it. Otherwise the derived `fini` would not run and the derived fields would not be dropped. Borrowing through a base type (`ref`, a plain parameter, a weak `Base!`) is not restricted. Code that must own "whatever this is" waits for `trait`.
+- **No `free` through a base type** (`entity`): an entity is freed through any binding, and it is destroyed as the type that binding names. So a derived entity cannot reach a `free` through a base-typed binding:
+	- The compiler keeps one fact for every function and parameter: "may `free` what this parameter (or `me`) refers to", either directly or by passing it to a function for which the fact holds. A `ref` local set from a parameter stands for that parameter.
+	- Passing a derived entity to a base-typed parameter for which the fact holds is a compile error at the call, as is calling a base function that may free `me` on a derived entity. The message names the chain: which function passes the parameter on, and which one frees it.
+	- An external function is assumed to free what it is given.
+	- A base type frees its own instances without restriction, and a function that takes the derived type (`func remove(dog Dog) { free dog }`) frees a derived instance as what it is.
 - **A base function is not redeclared**: a derived type cannot declare a function (or iterator or operator) that a base type has with the same name and the same parameters. A function of the same name with other parameters is a further overload and is allowed. What redeclaring means is to be decided with `trait`.
 
 ## Type recursion

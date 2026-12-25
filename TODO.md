@@ -58,6 +58,8 @@ Globals and generated C:
 
 Diagnostics and resolution:
 
+- [ ] An unqualified call to an inherited member function inside a derived `entity` (`func me.total() Int { return legCount() + 1 }`, with `legCount` declared in the base) passes `ez check` and fails in lowering: "Cannot lower function (receiver mismatch)". `me.legCount()` works.
+- [ ] A member function named `count` in an `entity` collides with the compiler's own `count` of the type: a call fails with "Func is unexpected name define - VarDefine". The injected storage names (`count`, `capacity`, `list`) should not be reachable as user names.
 - [ ] Confusing diagnostic: calling a function with the wrong number (or types) of arguments reports `Failed to resolve Name: Can't find name token` on the function name, as if it did not exist (seen with `C.Math.powf(n)`, which takes two arguments). When a name exists but no overload matches, report the mismatch and list the candidates. Done for one case only: a temporary passed to a borrowing parameter of an inline type, or used as a receiver (`Fail/TemporaryPieceArgument`, `Fail/TemporaryReceiver`).
 - [ ] `IO.printf("%s\n", Text(2.5))` is rejected with "Can't find name token - `printf`", while `IO.printf("%s\n", a + b)` compiles: an explicit constructor call in a variadic position is not matched.
 - [ ] `Text(65)` with a literal selects `init(value Char)` and gives `"A"`, while `Text(n)` with an `Int` variable and `var t Text = 65` give `"65"`. Constructors are ranked by how closely numeric arguments fit, but a literal seems to take the first one declared. (Ordinary functions can no longer be overloaded by numeric type alone, so this concerns constructors only.)

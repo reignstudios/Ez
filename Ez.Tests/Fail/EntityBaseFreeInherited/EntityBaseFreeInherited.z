@@ -1,0 +1,19 @@
+# Inside a derived type, a call to a base function that frees `me` runs on the derived entity.
+entity Animal
+{
+	var me.legs Int
+	init(legs Int) { me.legs = legs }
+	func me.leave() { free me }
+}
+
+entity Dog Animal
+{
+	init() { me.base(4) }
+	func me.runAway() { me.leave() }
+}
+
+init()
+{
+	ref dog = Dog()
+	dog.runAway()
+}

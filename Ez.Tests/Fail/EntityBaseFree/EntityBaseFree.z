@@ -1,0 +1,19 @@
+# A derived entity cannot be passed to a base-typed parameter that the function frees.
+entity Animal
+{
+	var me.legs Int
+	init(legs Int) { me.legs = legs }
+}
+
+entity Dog Animal
+{
+	init() { me.base(4) }
+}
+
+func remove(animal Animal) { free animal }
+
+init()
+{
+	ref dog = Dog()
+	remove(dog)
+}

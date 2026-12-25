@@ -1,0 +1,18 @@
+# A base function that frees `me` cannot be called on a derived entity.
+entity Animal
+{
+	var me.legs Int
+	init(legs Int) { me.legs = legs }
+	func me.leave() { free me }
+}
+
+entity Dog Animal
+{
+	init() { me.base(4) }
+}
+
+init()
+{
+	ref dog = Dog()
+	dog.leave()
+}
