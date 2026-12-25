@@ -85,7 +85,7 @@ So the analysis is an extension of working code, not a new pass. The new parts a
 
 **Decided: two rules.** (Stage 2 still measures how much existing code they touch.)
 
-1. **A direct read of a field needs it assigned on every path to that point.** `me.b = me.a + 1` before `me.a` is assigned is an error, exactly like a local. This is free: the state is already there.
+1. **A direct read of a field needs it assigned on every path to that point.** `me.b = me.a + 1` before `me.a` is assigned is an error, exactly like a local. This is free: the state is already there. The same holds for a part of a field: `me.place.x = x` before `me.place` is assigned is an error.
 2. **Using `me` as a whole needs it complete.** A function called on `me`, `me` passed as an argument, stored, or captured by an `all` loop over its own type are "whole uses". At the first whole use on a path, the pending defaults are written (the ones rule 2 above would have written at the exit), and from there every field is set up. A field with no default that is still unassigned at that point is an error: "assign `x` before `me` is used here".
 
 The effect is that the defaults move from "at the exit" to "at the first whole use, or at the exit, whichever comes first". The reason for writing defaults late (a failing `init` builds nothing it must clean up) is kept: a default written before a later failure is dropped by the existing failure-exit code, since it then counts as assigned.
@@ -163,7 +163,9 @@ entity Spaceship
 }
 ```
 
-It is how every entity fills its aspects today. Under the rules as written this is an error ("read before assignment"), and it must not simply pass, because a default written for `place` at the exit would overwrite `x`. **Proposed:** the first touch of a field that has a default writes the default there, exactly like a whole use of `me` does for all fields. `me.place.x = x` then means "default `place`, then set `x`". A field without a default stays an error. The cost is that reading a number before assigning it (`me.b = me.a + 1`) quietly gives zero where a local would be an error.
+It is how every entity fills its aspects today.
+
+**Decided: it is an error.** A field must be assigned as a whole before any part of it is read or written: `me.place = Place3D(x, y)`, or `me.place = Place3D()` followed by `me.place.x = x`. An aspect slot is already built in place by the calling convention, so this costs nothing and keeps one way of doing it; the injected `init()` of Stage 4 removes the pain of writing constructors for plain aspects. It also means a field is treated exactly like a local: no read before assignment, with or without a default. The default only fills a field that the `init` never touches. The 22 user lines migrate in Stage 4, once plain types have their injected `init()`.
 
 ### Stage 3: defaults and their injection
 

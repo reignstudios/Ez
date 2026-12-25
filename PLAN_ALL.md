@@ -558,7 +558,9 @@ LibraryPaths = "C:\MSYS64\ucrt64\lib"
 ...
 ```
 
-This becomes a standard of the configuration reader and the builder, and the names come from the target profile of this step. To settle in this step's plan: the lists of system and architecture names and whether they are matched without regard to case, and what happens when two levels give the same key (list keys such as `LibraryExtras` presumably add up; a single-value key would take the most specific level).
+This becomes a standard of the configuration reader and the builder, and the names come from the target profile of this step. To settle in this step's plan: the lists of system and architecture names and whether they are matched without regard to case, and how the levels combine for list keys.
+
+**Decided: a key given twice is a compile error.** The same key in two sections that both apply to the target (for example `LibraryExtras` in `[C]` and in `[C.Linux]`) collides; nothing is merged or overridden silently. So each key lives at exactly one level for a given target.
 
 ## Step B (new): more backends, and shaders
 
