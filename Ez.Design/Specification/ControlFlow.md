@@ -35,6 +35,7 @@ for item = list.each() { ... }    # run the body for each value an iterator yiel
 
 - `return value` ends the current function and produces its result. The value must satisfy the function's return binding ([Bindings.md](Bindings.md)).
 - Bare `return` ends a function that returns nothing. Inside an `iter` body it ends the iterator.
+- In a function that returns nothing (an `init`, an `iter`, a `func` without a return type), a `return` ends at the end of its line. What is written on the next line is the next statement, so `var x = T(args) !? return` can be followed by any statement. In a function that returns a value, the value may start on the next line.
 - Before control leaves, every owner still held by the scopes being exited is dropped, and any enclosing `free { ... }` scopes being exited drain.
 
 ## Conditions

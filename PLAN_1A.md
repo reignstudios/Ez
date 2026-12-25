@@ -11,7 +11,7 @@ Copied from "Planned in the plan files". The commit that finishes the step remov
 - [ ] `T()` on a type without a matching `init` fails with the internal error "Failed to find FuncDefine of Call".
 - [ ] A method called from an `init` before a field's first assignment sees raw storage.
 - [ ] The constructor syntax changes to `me.base(args)` and `me(args)`.
-- [ ] `var x = T(args) !? return` takes the next line as the value of the `return`.
+- [x] `var x = T(args) !? return` takes the next line as the value of the `return`. (Stage 0, done.)
 
 Also closed here, from `Construction.md`: "Enforcing the required base call on every execution path is deferred", and for `memory`, "accessing `me` before allocation, or omitting or repeating the call on an execution path, is currently unchecked and unsafe".
 
@@ -98,7 +98,9 @@ It also closes two entries of other steps for free: a weak reference to a half-b
 
 Each stage is one commit with its tests, the specification change first and the documentation page in the same commit (`AGENTS.md`). The full suite runs at the end of every stage.
 
-### Stage 0: the `!? return` parser bug
+### Stage 0: the `!? return` parser bug (done)
+
+**Done.** In a function that returns nothing, a `return` ends at the end of its line (`Parser.parseReturnAction`). A function that returns a value may still start the value on the next line, which the math library does. Test: `Pass/Lifetime/HandlerBareReturn.z`. Rule: `ControlFlow.md`, "`return`".
 
 - `var x = T(args) !? return` followed by a statement on the next line takes that statement as the value of the `return`. A bare `return` ends at the end of the line.
 - Find it in the handler parsing (`FailHandler`) and the `return` parsing; `!? { return }` already works.

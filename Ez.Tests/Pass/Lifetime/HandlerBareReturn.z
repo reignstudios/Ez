@@ -1,0 +1,44 @@
+# A bare `return` in a handler ends at the end of its line: the statement below it is not its value.
+
+var steps Int = 0
+
+object Thing
+{
+	var me.n Int
+	init(n Int)
+	{
+		if n < 0 { fail }
+		me.n = n
+	}
+}
+
+func build(n Int)
+{
+	var thing = Thing(n) !? return
+	steps += thing.n
+}
+
+func early(n Int)
+{
+	if n > 5 { return }
+	steps += 100
+}
+
+init()
+{
+	build(-1)
+	if steps != 0 { C.Lib.exit(1) }
+	build(3)
+	if steps != 3 { C.Lib.exit(2) }
+	early(9)
+	if steps != 3 { C.Lib.exit(3) }
+	early(1)
+	if steps != 103 { C.Lib.exit(4) }
+	
+	var last = Thing(4) !? return
+	steps += last.n
+	if steps != 107 { C.Lib.exit(5) }
+	
+	var none = Thing(-2) !? return
+	C.Lib.exit(6)
+}

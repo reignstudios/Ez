@@ -2065,8 +2065,15 @@ public struct Parser
 		var keyToken = this.token;
 		this.readNextToken();
 
-		var result = keyToken.kind == Token.Kind.ReturnKeyword && ownDefine?.keyToken.kind == Token.Kind.IterKeyword && this.token.line != keyToken.line
-			? null : this.tryParseOptionalNode(ownModule, ownDefine, ownScope);
+		// A `return` that produces no value ends at the end of its line: in an iterator, an `init`, and a function without a return type.
+		// What follows on the next line is the next statement, not its value.
+		var returnsNothing = ownDefine != null && (ownDefine.keyToken.kind == Token.Kind.IterKeyword || ownDefine.keyToken.kind == Token.Kind.InitKeyword ||
+			(ownDefine is FuncDefine { keyToken.kind: Token.Kind.FuncKeyword, returnDefine: null }));
+		Node? result = null;
+		if (!(keyToken.kind == Token.Kind.ReturnKeyword && returnsNothing && this.token.line != keyToken.line))
+		{
+			result = this.tryParseOptionalNode(ownModule, ownDefine, ownScope);
+		}
 		return new ReturnAction(ownModule, ownDefine, ownScope, keyToken, result);
 	}
 

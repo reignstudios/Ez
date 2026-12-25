@@ -634,6 +634,10 @@ Compiler behavior that differs from intent, found while checking the steps. Each
 - **A `match` default case.** Candidates from Philip: `else` as the last case inside the braces (`match x { 1 { ... } else { ... } }`), `_` as a case, or `else` after the closing brace. I lean to `else` inside the braces: `else` already means "otherwise" after `if`, and a case list that ends with it reads like an `if` chain. Decide together with "must an `enum` match cover every value" (`TODO.md`), since a default is what makes a complete match optional. Small.
 - **Function values** (function pointers). Philip's off-the-cuff shape: a named function type (`func Delegate(x Int) Int`) and a binding of it (`var f Delegate`). Not small: it needs a type form, what a value may capture (nothing at first, or a function plus a `me`?), how effects (`fail`, `fault`) are part of the type (`TODO.md` says effectful functions cannot be used through function values until effects are declared), and the "may free" assumption of step A. A function value is close to a trait with one function, so **proposed place:** designed inside the step 2 document, implemented after the static form of traits.
 
+## Math type names (added 2026-12-24)
+
+**Decided, not a priority.** The math primitives take the GLSL and Godot names in Ez's UpperCase form: `Vec2`, `Vec3`, `Mat4` and so on, in place of `Vec2D`, `Vec3D`, `Mat4x4`. Only the math primitives: `Node3D` and the like keep their names. The types are aliases, so the change itself is small, but the names run through the examples and the design documents, so it is its own phase, followed by a visual check of the Rain examples by Philip. Best done before Rain makes heavy use of them, and it pairs with the per-backend type mappings of step B.
+
 ## Missing from the agenda
 
 Items I would add, or at least place, since they are prerequisites or will interrupt the steps above:
