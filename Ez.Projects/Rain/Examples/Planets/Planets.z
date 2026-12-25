@@ -108,9 +108,7 @@ init()
 		!? fatal "Mesh setup failed"
 	
 	camera = Camera3D(context, 0.35)
-	if !camera { fatal "No camera." }
-	camera.place.position = Vec3D(0.0, 20.0, 28.0)
-	camera.lookAt(Vec3D(0.0, 0.0, 0.0))
+	camera.lookFrom(Vec3D(0.0, 10.0, 18.0))
 	
 	Sun(cubeMesh)
 	Planet(cubeMesh, 5.0, 0.5, 0.0)
@@ -155,13 +153,11 @@ func turnY(angle Num) Basis3D
 {
 	var c = angle.cos()
 	var s = angle.sin()
-	return Basis3D(Vec3D(c, 0.0, -s), Vec3D(0.0, 1.0, 0.0), Vec3D(s, 0.0, c))
-}
-
-# `inner` as seen from outside `outer`.
-func compose(outer Basis3D, inner Basis3D) Basis3D
-{
-	return Basis3D(outer.transform(inner.x), outer.transform(inner.y), outer.transform(inner.z))
+	return Basis3D(
+		Vec3D(c, 0,-s),
+		Vec3D(0, 1, 0),
+		Vec3D(s, 0, c)
+	)
 }
 
 func update(delta Time)
@@ -173,9 +169,9 @@ func update(delta Time)
 	all place Place3D, orbit Orbit, up parent Place3D?
 	{
 		var turn = turnY(orbit.angle)
-		var offset = turn.transform(Vec3D(orbit.radius, 0.0, 0.0))
+		var offset = turn.transform(Vec3D(orbit.radius, 0, 0))
 		if parent {
-			place.basis = compose(parent.basis, turn)
+			place.basis = parent.basis.compose(turn)
 			place.position = parent.position + parent.basis.transform(offset)
 		}
 		else {
