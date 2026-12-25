@@ -53,7 +53,9 @@ Things the agenda does not mention and that I think belong on it are listed unde
 - The commit that finishes a step removes those entries from `TODO.md`. An entry the step did not resolve after all moves to the ordinary sections of `TODO.md`, with what was learned.
 - A bug found while working on a step goes into that step's plan if the step will fix it, and into `TODO.md` if not.
 
-## Step 1a: `init` exits and full setup
+## Step 1a: `init` exits and full setup (done)
+
+**Done.** The rules are in `Ez.Design/Specification/Construction.md`, "Full setup"; the stages and the choices made while building are in `PLAN_1A.md`, which stays until those choices are confirmed. What follows is the record of the discussion.
 
 **Checked.**
 
@@ -652,7 +654,7 @@ Compiler behavior that differs from intent, found while checking the steps. Each
 
 - **`ref x = someWeakRef` infers `T!`, not `T`.** **Checked**: after `if !me.item { return 0 }`, `ref x = me.item` followed by `x.n` fails with "Check this `weak` reference against `nil` before dereferencing it", so `x` carries the `!` (and a `genID` on the stack). `ref x Item = me.item` with the type written works. Rain has the same case marked as a bug (`Rain-Mesh.z`, `MeshInstance3D.drawTo`). Intended: the inferred type is the bare `T`, a plain borrow, and binding it requires the weak reference to be checked first; `ref x! = ...` is the later opt-in for a weak local. Fix with step 1b, since Rain works around it.
 - **`var x Piece?`**: the specification allows it and the compiler rejects it (step 1b).
-- **`T()` on a type without an `init`** is an internal error (step 1a replaces it with the injected `init()`).
+- **`T()` on a type without an `init`** was an internal error. Done in step 1a: such a type gets an injected `init()`, and a call no `init` takes lists the constructors.
 
 ## Small language features to place (added 2026-12-24)
 

@@ -1,0 +1,78 @@
+# An `all` loop in an entity `init` reaches the entity being built, so the defaults are written before it.
+# Storing `me` weakly needs a complete instance as well.
+
+aspect Life
+{
+	var me.points Int
+}
+
+entity Unit
+{
+	var me.tag Int
+	var me.life Life
+	var me.rank Int
+	ref me.leader Unit!
+
+	init(tag Int)
+	{
+		me.tag = tag
+
+		# `life`, `rank` and `leader` are not assigned yet: their defaults are written here.
+		var total = 0
+		var ranks = 0
+		var skipped = 0
+		all unit Unit
+		{
+			if unit.tag != tag {
+				skipped = skipped + 1
+			} else {
+				total = total + unit.life.points
+				ranks = ranks + unit.rank
+				if unit.leader != nil { ranks = ranks + 100 }
+			}
+		}
+		if total != 0 { C.Lib.exit(1) }
+		if ranks != 0 { C.Lib.exit(2) }
+
+		me.rank = tag * 10
+	}
+}
+
+object Registry
+{
+	ref me.last Member!
+	init() { me.last = nil }
+}
+
+object Member
+{
+	var me.id Int
+	var me.score Int
+
+	init(registry Registry, id Int)
+	{
+		me.id = id
+		registry.last = me          # `score` is 0 from here.
+		if registry.last != nil
+		{
+			if registry.last.score != 0 { C.Lib.exit(3) }
+		}
+		me.score = 7
+	}
+}
+
+init()
+{
+	ref first = Unit(1)
+	ref second = Unit(2)
+	if first.rank != 10 { C.Lib.exit(4) }
+	if second.rank != 20 { C.Lib.exit(5) }
+	if second.life.points != 0 { C.Lib.exit(6) }
+
+	var registry = Registry()
+	var member = Member(registry, 3)
+	if member.score != 7 { C.Lib.exit(7) }
+
+	free first
+	free second
+}

@@ -1,0 +1,24 @@
+# An `all` loop in an entity `init` reaches the entity being built: a field without a default is assigned before it.
+aspect Life
+{
+	var me.points Int
+	init(points Int) { me.points = points }
+}
+
+entity Unit
+{
+	var me.life Life
+
+	init(points Int)
+	{
+		var total = 0
+		all life Life { total = total + life.points }
+		me.life = Life(points + total)
+	}
+}
+
+init()
+{
+	ref unit = Unit(3)
+	free unit
+}

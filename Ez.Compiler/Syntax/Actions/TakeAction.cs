@@ -772,6 +772,7 @@ public class TakeAction : KeyAction
 		internal bool needsBase;
 		internal bool hasInitCall;
 		internal Token? firstUse;
+		internal string firstUseWhere = "";
 	}
 	private static SetupDiscovery? setupDiscovery;
 
@@ -1046,10 +1047,26 @@ public class TakeAction : KeyAction
 	// `me` used as a whole: a function called on it, or `me` passed or stored. It must be complete, so the defaults are written first.
 	private static void recordWholeUse(Name me, OwnershipState state)
 	{
+		recordWholeUse(me.token, state, "before `me` is used here");
+	}
+
+	// An `all` loop in an entity `init` can reach the entity being built, which is in its storage already.
+	private static void recordAllLoop(AllAction loop, OwnershipState state)
+	{
+		if (setupOwner() is not TypeDefine owner || !owner.isEntity() || !loop.mayVisit(owner)) return;
+		recordWholeUse(loop.keyToken, state, "before this `all` loop, which visits the entity being built");
+	}
+
+	private static void recordWholeUse(Token token, OwnershipState state, string where)
+	{
 		if (setupOwner() is not TypeDefine owner || setupStatement == null) return;
 		if (setupDiscovery != null)
 		{
-			if (setupDiscovery.firstUse == null) setupDiscovery.firstUse = me.token;
+			if (setupDiscovery.firstUse == null)
+			{
+				setupDiscovery.firstUse = token;
+				setupDiscovery.firstUseWhere = where;
+			}
 			if (owner.definition is CodeScope { varDefines: not null } scope)
 			{
 				foreach (var field in scope.varDefines)
@@ -1066,7 +1083,7 @@ public class TakeAction : KeyAction
 			}
 			return;
 		}
-		recordSetupBefore(setupStatement, pendingSetup(owner, state, me.token, "before `me` is used here"));
+		recordSetupBefore(setupStatement, pendingSetup(owner, state, token, where));
 	}
 
 	private static void recordSetupBefore(Node statement, InitSetup setup)
@@ -1108,7 +1125,7 @@ public class TakeAction : KeyAction
 			setupStatement = nodes[index];
 		}
 		if (discovery.firstUse == null) return;
-		recordSetupBefore(nodes[index], pendingSetup(owner, state, discovery.firstUse.Value, "before `me` is used here", discovery));
+		recordSetupBefore(nodes[index], pendingSetup(owner, state, discovery.firstUse.Value, discovery.firstUseWhere, discovery));
 	}
 
 	private static void checkInitExit(OwnershipState state, ReturnAction? exit)
@@ -1547,6 +1564,7 @@ public class TakeAction : KeyAction
 
 			if (node is AllAction allAction)
 			{
+				recordAllLoop(allAction, invalidated);
 				analyzeLoop(null, allAction.definition, invalidated, frame, true);
 				continue;
 			}

@@ -199,14 +199,16 @@ The three were built together, because each needs the others: a field of a type 
 - `T()` with arguments no `init` takes lists the constructors: "`Spot` has no `init` that takes these arguments. It has `init(x Int, y Int)`, `init(both Int)`".
 - Tests: `Fail/InitPartialWrite`, `Fail/InitReadBeforeAssign`, `Fail/InitNoMatchingInit`. Every documentation example that is a whole program (86) passes `ez check`.
 
-### Stage 5: what is left of whole uses
+### Stage 5: what is left of whole uses (done)
 
-- An `all` loop over its own type inside an entity `init` is a whole use.
-- Storing `me` weakly during an `init` is a whole use already (it is `me` as a value); add a test.
+- An `all` loop in an entity `init` that can reach the entity being built is a whole use (`TakeAction.recordAllLoop`, `AllAction.mayVisit`): the defaults are written before the loop, and a field without a default must be assigned before it.
+- Storing `me` weakly during an `init` was a whole use already. Both are covered by `Pass/Lifetime/InitWholeUse.z`; the error by `Fail/InitAllLoopNoDefault`.
+- **Left for step 3** (`all` loops): a loop inside a function the `init` calls. It needs a per-function fact ("runs an `all` loop over these types"), which step 3 builds for creation and `free` during a loop anyway.
 
 ### After the last stage
 
-- Remove the resolved entries from `TODO.md` and the step from `PLAN_ALL.md`'s open list, and delete this file once its rules are in the specification.
+- Done: the resolved entries are out of `TODO.md`, and `PLAN_ALL.md` marks the step as done.
+- This file is deleted once Philip has confirmed the six choices under Stage 3.
 
 ## Gotchas
 

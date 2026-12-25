@@ -90,7 +90,7 @@ An `init` may `fail`. Inside a fallible `init`, owning fields of `me` are tracke
 - `fini` does not run for an instance whose `init` failed.
 - Base call `me.base(args)`: if the base fails, the derived fields assigned so far are cleaned up. If the derived `init` fails after the base succeeded, the base is fully destroyed, including its `fini`.
 - Delegating call `me(args)`: if the `init` it runs fails, that `init` has cleaned up what it built, and the delegating `init` fails with nothing more to release. After it succeeds, every field counts as assigned.
-- An `all` loop that runs inside an entity `init` could observe the half-built entity. This is unsupported.
+- An `all` loop inside an entity `init` can reach the entity being built; it counts as a use of `me` as a whole ("Full setup" in [Construction.md](Construction.md)).
 
 ```Ez
 var pipe = Pipeline(context, shaders) !? {

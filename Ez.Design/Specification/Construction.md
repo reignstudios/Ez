@@ -59,7 +59,7 @@ Storage is not zeroed when an instance is constructed, and a reused slot still h
 - **Generic fields**: A field whose type is a generic parameter takes the default of the type each specialization binds it to. A specialization that binds it to a type without a default, in a type whose `init` leaves the field to its default, is a compile error that names both.
 - **Exempt**: A `union` (its fields share storage), and a named initializer that forwards (`init unit = T(1, 0)`), which builds through another initializer.
 - **No matching `init`**: `Type(args)` with arguments no `init` of the type takes is a compile error that lists the constructors the type has.
-- **Implementation status**: An `all` loop inside an entity `init` is not treated as a use of `me`.
+- **`all` loops**: An entity is in its storage while its `init` runs, so an `all` loop in that `init` can reach it. A loop that can (its entity parameter is the type or a base of it, or the type holds every aspect the loop asks for) is a use of `me` as a whole: the pending defaults are written before the loop. A loop inside a function the `init` calls is not covered yet, and sees whatever the `init` has set up so far.
 
 ## Named initializers
 

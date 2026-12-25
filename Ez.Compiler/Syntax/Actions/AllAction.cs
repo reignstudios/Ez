@@ -604,6 +604,33 @@ public class AllAction : KeyAction
 		return allStruct;
 	}
 
+	// True when the loop can reach an instance of this entity type.
+	internal bool mayVisit(TypeDefine entity)
+	{
+		if (this.parameters.Length == 1 && this.parameters[0].getTypeDefine() is TypeDefine { } target && target.isEntity())
+		{
+			TypeDefine? type = entity;
+			while (type != null)
+			{
+				if (type == target) return true;
+				type = type.getBaseDefine();
+			}
+			return false;
+		}
+
+		foreach (var param in this.parameters)
+		{
+			var paramType = param.getTypeDefine();
+			var found = false;
+			foreach (var field in entity.entityAspectFields())
+			{
+				if (field.getTypeDefine() == paramType) { found = true; break; }
+			}
+			if (!found) return false;
+		}
+		return true;
+	}
+
 	private TypeDefine[] findMatchingEntityTypes()
 	{
 		if (this.parameters.Length == 1 && this.parameters[0].getTypeDefine() is TypeDefine entity && entity.keyToken.kind == Token.Kind.EntityKeyword)
