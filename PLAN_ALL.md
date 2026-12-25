@@ -538,22 +538,20 @@ init() {
 
 ```ini
 [C]            # Applies to all platforms.
-...
+LibraryNames = SDL3
 
 [C.Linux]      # Applies to Linux only.
 IncludePaths = "/usr/include/SDL3/"
 LibraryPaths = "/usr/lib64/"
-LibraryNames = SDL3
 LibraryExtras = -lc -lm
 
 [C.Windows]    # Applies to Windows only.
 IncludePaths = "C:\MSYS64\ucrt64\include"
 LibraryPaths = "C:\MSYS64\ucrt64\lib"
-LibraryNames = SDL3
 LibraryExtras = -mwindows, -mconsole
 ```
 
-This becomes a standard of the configuration reader and the builder. To settle in this step's plan: the list of platform names and whether they are matched without regard to case (the note used both `Linux` and `WINDOWS`), whether a named section adds to the plain one or replaces its keys, and whether an architecture can be named too (`[C.Linux.ARM64]`), which the target profile of this step would supply.
+This becomes a standard of the configuration reader and the builder. To settle in this step's plan: the list of platform names and whether they are matched without regard to case (the note used both `Linux` and `WINDOWS`), what happens when the plain section and a named one give the same key (the example shows a named section adding to the plain one: `LibraryNames` is shared), and whether an architecture can be named too (`[C.Linux.ARM64]`), which the target profile of this step would supply.
 
 ## Step B (new): more backends, and shaders
 
