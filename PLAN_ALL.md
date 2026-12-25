@@ -287,6 +287,7 @@ Chosen: `me.base`. No special case in the cast rule, nothing repeated, and one r
 
 **Questions.**
 
+- **2.7 (decided, Philip 2026-12-25) No per-type boilerplate for the obvious case.** A type must not need an attribute or an `impl` on every declaration to be usable by generic code, as Rust's `derive` lists require. The compiler supplies the obvious case (a `struct` of plain values compares field by field and is `Equal`), and an `impl` is written only for a type that wants its own meaning. The same holds for traits added later, such as hashing and ordering.
 - **2.6 (decided) Built-in constraint names.** The set "valid when zero-filled" is open (every `X?`, `X!` and raw pointer, plus the numeric types), so a `|` class cannot list it. The compiler answers a few constraint names itself (`Zeroable`, `Numeric`), used where a trait goes: `piece Array<Item Zeroable, def count Count>`. Mark patterns in a class (`Any?`) are not planned unless user code needs its own open sets.
 **Gotchas.**
 
