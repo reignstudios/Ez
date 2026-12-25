@@ -534,24 +534,27 @@ init() {
 
 **Place in the order.** Independent of steps 1 to 4. Items 1 and 2 can be done at any time. The profile and the probes should precede threading and any second backend.
 
-**Added 2026-12-24: platform sections in configuration files.** What the Linux changes on Philip's machine come down to is a platform name as an optional part of the `[C]` section header. The plain section applies everywhere, and a named one only on that platform:
+**Added 2026-12-24: platform sections in configuration files.** What the Linux changes on Philip's machine come down to is a platform and architecture as optional parts of the `[C]` section header. Keys shared by every platform sit in the plain section, and a named section applies only on that platform and architecture:
 
 ```ini
-[C]            # Applies to all platforms.
+[C]                # Applies to all platforms.
 LibraryNames = SDL3
 
-[C.Linux]      # Applies to Linux only.
+[C.Linux.X64]      # Linux, x86_64.
 IncludePaths = "/usr/include/SDL3/"
 LibraryPaths = "/usr/lib64/"
 LibraryExtras = -lc -lm
 
-[C.Windows]    # Applies to Windows only.
+[C.Windows.X64]    # Windows, x86_64.
 IncludePaths = "C:\MSYS64\ucrt64\include"
 LibraryPaths = "C:\MSYS64\ucrt64\lib"
 LibraryExtras = -mwindows, -mconsole
+
+[C.Windows.ARM64]  # Windows, ARM64.
+...
 ```
 
-This becomes a standard of the configuration reader and the builder. To settle in this step's plan: the list of platform names and whether they are matched without regard to case (the note used both `Linux` and `WINDOWS`), what happens when the plain section and a named one give the same key (the example shows a named section adding to the plain one: `LibraryNames` is shared), and whether an architecture can be named too (`[C.Linux.ARM64]`), which the target profile of this step would supply.
+This becomes a standard of the configuration reader and the builder, and the names come from the target profile of this step. To settle in this step's plan: the lists of platform and architecture names and whether they are matched without regard to case, whether a section may name the platform alone (`[C.Linux]`), and what happens when the plain section and a named one give the same key (the example shows a named section adding to the plain one).
 
 ## Step B (new): more backends, and shaders
 
