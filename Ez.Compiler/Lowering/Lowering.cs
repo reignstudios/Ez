@@ -938,7 +938,6 @@ internal sealed class Lowering
 
 		if (typeName.isWeak())
 		{
-			if (type.kind == IrTypeKind.Trait) throw unsupported("weak trait reference");
 			type = IrType.weak(type);
 		}
 		else
@@ -2511,7 +2510,7 @@ internal sealed class Lowering
 
 		// The storage that holds the fields.
 		var owner = this.lowerValue(dot.nodeA);
-		if (owner.type.kind == IrTypeKind.Weak) owner = IrValue.unary(IrUnaryOp.WeakPointer, owner, IrType.pointer(owner.type.target!));
+		if (owner.type.kind == IrTypeKind.Weak) owner = IrValue.unary(IrUnaryOp.WeakPointer, owner, strongType(owner.type));
 		IrPlace place;
 		if (owner.type.kind == IrTypeKind.Pointer) place = IrPlace.ofTarget(owner);
 		else place = this.placeOf(owner);
@@ -2585,11 +2584,14 @@ internal sealed class Lowering
 
 		if (op != IrBinaryOp.Equal && op != IrBinaryOp.NotEqual) return IrValue.binary(op, a, b, type);
 
-		// Trait references are compared by the instance they refer to.
-		if (a.type.kind == IrTypeKind.Trait && a.kind != IrValueKind.Nil) a = IrValue.unary(IrUnaryOp.TraitPointer, a, voidPointerType);
-		if (b.type.kind == IrTypeKind.Trait && b.kind != IrValueKind.Nil) b = IrValue.unary(IrUnaryOp.TraitPointer, b, voidPointerType);
-		if (a.kind == IrValueKind.Nil && a.type.kind == IrTypeKind.Trait) a = IrValue.ofNil(voidPointerType);
-		if (b.kind == IrValueKind.Nil && b.type.kind == IrTypeKind.Trait) b = IrValue.ofNil(voidPointerType);
+		// Trait references are compared by the instance they refer to. A weak one is compared as a weak reference, below.
+		if (a.type.kind != IrTypeKind.Weak && b.type.kind != IrTypeKind.Weak)
+		{
+			if (a.type.kind == IrTypeKind.Trait && a.kind != IrValueKind.Nil) a = IrValue.unary(IrUnaryOp.TraitPointer, a, voidPointerType);
+			if (b.type.kind == IrTypeKind.Trait && b.kind != IrValueKind.Nil) b = IrValue.unary(IrUnaryOp.TraitPointer, b, voidPointerType);
+			if (a.kind == IrValueKind.Nil && a.type.kind == IrTypeKind.Trait) a = IrValue.ofNil(voidPointerType);
+			if (b.kind == IrValueKind.Nil && b.type.kind == IrTypeKind.Trait) b = IrValue.ofNil(voidPointerType);
+		}
 
 		var aNil = a.kind == IrValueKind.Nil;
 		var bNil = b.kind == IrValueKind.Nil;
@@ -3248,13 +3250,20 @@ internal sealed class Lowering
 
 		if (target.kind == IrTypeKind.Weak)
 		{
-			if (value.type.kind == IrTypeKind.Weak) return value;
+			var toTrait = target.target!.kind == IrTypeKind.Trait;
+			if (value.type.kind == IrTypeKind.Weak)
+			{
+				// A weak reference of an implementing type keeps its generation and gains the table.
+				if (toTrait && value.type.target!.kind == IrTypeKind.Struct) return IrValue.traitFrom(value, this.tableSymbol(value.type.target, target.target), target);
+				return value;
+			}
+			if (toTrait) return IrValue.unary(IrUnaryOp.WeakFrom, this.coerce(value, target.target), target);
 			return IrValue.unary(IrUnaryOp.WeakFrom, borrowOf(value), target);
 		}
 
 		if (value.type.kind == IrTypeKind.Weak)
 		{
-			value = IrValue.unary(IrUnaryOp.WeakPointer, value, IrType.pointer(value.type.target!));
+			value = IrValue.unary(IrUnaryOp.WeakPointer, value, strongType(value.type));
 			if (IrType.same(value.type, target)) return value;
 		}
 
@@ -3320,6 +3329,12 @@ internal sealed class Lowering
 
 		if (from.numeric == target.numeric && from.size == target.size) return value;
 		return IrValue.cast(value, target);
+	}
+
+	// What a weak reference gives when it is used: a pointer to the instance, or the trait reference.
+	private static IrType strongType(IrType weak)
+	{
+		return weak.target!.kind == IrTypeKind.Trait ? weak.target : IrType.pointer(weak.target);
 	}
 
 	// True while a reference refers to an instance. A trait reference is tested by its instance.

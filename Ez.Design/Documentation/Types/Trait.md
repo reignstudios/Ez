@@ -76,7 +76,7 @@ init()
 - `impl Type as Trait` is written in the module of the type or of the trait, once for each pair.
 - Every function of the trait must be there, with the same parameters and result.
 - A derived type implements what its base implements.
-- A binding of trait type refers to an `object` or an `entity`. `ref` borrows; `var`, `in` and `out` own.
+- A binding of trait type refers to an `object` or an `entity`. `ref` borrows; `var`, `in` and `out` own; `ref x Shape!` is weak.
 - Through the binding only the functions of the trait are reached. Nothing converts back to the type, and a binding is not copied.
 - A `struct` or another value type uses a trait as a constraint: `<Item Shape>` on a type, `func show(T Shape, item T)` on a function. See [Generics](Generics.md).
 - A trait may be limited to one category: `trait Killable Entity`. A binding of such a trait may be freed.
@@ -84,7 +84,7 @@ init()
 
 ## Status
 
-Not there yet: a weak reference of trait type (`ref x Shape!`), a generic type behind a binding of a trait, and effects (`fail`, `fault`) on trait functions.
+Not there yet: a generic type behind a binding of a trait, and effects (`fail`, `fault`) on trait functions.
 
 ## Specification
 

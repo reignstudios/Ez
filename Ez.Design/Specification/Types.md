@@ -196,6 +196,7 @@ The sections below are normative; the table is a summary.
 - **A binding of trait type**: a local, a parameter, a result or a field may have a trait as its type, as in `ref shape Shape`. It refers to an instance of any `object` or `entity` type that implements the trait, and a call on it runs the function of that instance's type.
 	- **What it holds**: two words, the instance and the table of the instance's type. The instance stores nothing for it. One table exists for each implementing type and trait: the type's destructors, then the functions that implement the trait's.
 	- **Forms**: the rules of a binding of an `object` apply. `ref x Shape`, and a parameter `x Shape`, borrow. `var`, `out` and `in` own: the owner moves and is dropped as an owner of an `object` is, and destroying it destroys the instance as its own type, with its `fini` and its fields. `Shape?` is optional and compares with `nil`.
+	- **Weak**: `ref x Shape!` is a weak reference to an instance of any implementing type, with the rules of a weak reference: it holds the instance, its generation and the table, and it is checked before use. A weak reference of an implementing type is given to one and keeps its generation.
 	- **Conversion**: a value of an implementing type is given to a binding of the trait where it is assigned, passed or returned, with nothing written. An owner gives an owner, as in `var shape Shape = Square(2)`, and a borrow gives a borrow. These are errors: a value of a `struct` or another category that is not an `object` or `entity` (it uses the trait as a constraint); a type that does not implement the trait; a generic type (not supported yet); a binding of the trait given to a binding of the instance's type, because nothing converts back; and a binding of one trait given to a binding of another.
 	- **Members**: the functions of the trait, and nothing else. The fields of the instance are not reached through the binding.
 	- **Comparison**: `==` and `!=` compare the instances two bindings refer to.
@@ -209,7 +210,6 @@ The sections below are normative; the table is a summary.
 	- An entity of a derived type is not given to one when a function with which its base implements the trait may free `me`.
 - **A trait without that base**: a borrow of it may refer to an `object`, which its owner destroys, so `free` on a borrowed binding of it is an error. An owner of it cannot be given an entity.
 - **Not covered yet**:
-	- A weak reference of trait type (`ref x Shape!`) is an error.
 	- The instance an owning global of trait type holds is not finalized when the program exits.
 	- A generic type is not given to a binding of a trait.
 	- A binding of a trait cannot be asked which type its instance has.

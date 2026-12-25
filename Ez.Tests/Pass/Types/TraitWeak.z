@@ -1,0 +1,81 @@
+# A weak reference of trait type: it refers to an instance of any implementing type and is valid while that instance lives.
+trait Target
+{
+	func me.hurt(by Int)
+	func me.health() Int
+}
+
+object Crate
+{
+	var me.planks Int
+	init() { me.planks = 4 }
+	func me.hurt(by Int) { me.planks = me.planks - by }
+	func me.health() Int { return me.planks }
+}
+impl Crate as Target { }
+
+trait Killable Entity
+{
+	func me.hurt(by Int)
+	func me.health() Int
+}
+
+entity Rat
+{
+	var me.life Int
+	init() { me.life = 2 }
+	func me.hurt(by Int) { me.life = me.life - by }
+	func me.health() Int { return me.life }
+}
+impl Rat as Killable { }
+
+# A weak field: what a turret aims at may be destroyed by something else.
+object Turret
+{
+	ref me.aim Killable!
+	init() { me.aim = nil }
+
+	func me.fire() Bool
+	{
+		if !me.aim { return false }
+		me.aim.hurt(1)
+		return true
+	}
+}
+
+init()
+{
+	# An `object` behind a weak trait reference.
+	out crate = Crate()
+	ref weak Target! = crate
+	if weak { weak.hurt(1) } else { C.Lib.exit(1) }
+	if crate.planks != 3 { C.Lib.exit(2) }
+
+	# From a weak reference of the type itself, and compared with it.
+	ref typed Crate! = crate
+	ref again Target! = typed
+	if again != weak { C.Lib.exit(3) }
+	ref strong Target = crate
+	if weak != strong { C.Lib.exit(4) }
+
+	var other = Crate()
+	ref fallback Target = other
+	ref live = weak ?? fallback
+	if live.health() != 3 { C.Lib.exit(5) }
+
+	free crate
+	if weak { C.Lib.exit(6) }
+	if again { C.Lib.exit(7) }
+	ref stale = weak ?? fallback
+	if stale.health() != 4 { C.Lib.exit(8) }
+
+	# An entity behind a weak field.
+	var turret = Turret()
+	if turret.fire() { C.Lib.exit(9) }
+	ref rat = Rat()
+	turret.aim = rat
+	if !turret.fire() { C.Lib.exit(10) }
+	if rat.life != 1 { C.Lib.exit(11) }
+	free rat
+	if turret.fire() { C.Lib.exit(12) }
+}

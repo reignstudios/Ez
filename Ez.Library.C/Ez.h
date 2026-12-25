@@ -53,6 +53,43 @@ static inline struct EzTrait EzTrait(void *ptr, EzTraitFunction* const* table)
 	return ref;
 }
 
+/* A weak reference to an instance of any type that implements a trait. */
+struct EzTraitWeak
+{
+	void *ptr;
+	uintptr_t genID;
+	EzTraitFunction* const* table;
+};
+
+static inline struct EzTraitWeak EzTraitWeak(struct EzTrait trait)
+{
+	struct EzTraitWeak ref = { trait.ptr, trait.ptr ? *(const uintptr_t*)trait.ptr : 0, trait.table };
+	return ref;
+}
+
+/* From a weak reference of the implementing type: its generation is kept. */
+static inline struct EzTraitWeak EzTraitWeak_from(struct EzWeak weak, EzTraitFunction* const* table)
+{
+	struct EzTraitWeak ref = { weak.ptr, weak.genID, table };
+	return ref;
+}
+
+static inline int EzTraitWeak_isValid(struct EzTraitWeak ref)
+{
+	return ref.ptr && ref.genID == *(const uintptr_t*)ref.ptr;
+}
+
+static inline int EzTraitWeak_isEqual(struct EzTraitWeak a, struct EzTraitWeak b)
+{
+	return a.ptr == b.ptr && a.genID == b.genID;
+}
+
+static inline struct EzTrait EzTraitWeak_get(struct EzTraitWeak ref)
+{
+	struct EzTrait trait = { ref.ptr, ref.table };
+	return trait;
+}
+
 /* --- EzFixedAlloc --- */
 
 #if defined(_WIN32)

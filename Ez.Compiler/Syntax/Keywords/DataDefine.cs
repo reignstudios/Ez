@@ -212,9 +212,6 @@ public abstract class DataDefine : NamedDefine
 	protected void validateQuestionMark(TypeName resolvedTypeName, TypeDefine actualTypeDef, string kindLabel, Token errorToken)
 	{
 		// A binding of trait type refers to any implementing instance through a vtable. Only the static use exists so far.
-		if (actualTypeDef.isTrait() && resolvedTypeName.isWeak())
-			throw new Compiler.Error($"A weak reference of the trait type `{actualTypeDef.nameToken.toText()}` is not implemented yet: {errorToken.toError()}");
-
 		if (!resolvedTypeName.hasQuestionMark()) return;
 
 		if (actualTypeDef.isStoreInline() &&

@@ -122,7 +122,7 @@ internal sealed class IrPrinter_C
 				writer.Write("enum ");
 				writer.Write(type.name);
 				break;
-			case IrTypeKind.Weak: writer.Write("struct EzWeak"); break;
+			case IrTypeKind.Weak: writer.Write(weakName(type)); break;
 			case IrTypeKind.Trait: writer.Write("struct EzTrait"); break;
 			case IrTypeKind.Table: writer.Write("EzTraitFunction* const*"); break;
 			case IrTypeKind.Pointer:
@@ -383,7 +383,12 @@ internal sealed class IrPrinter_C
 
 			case IrValueKind.Bool: writer.Write(value.integer.IsZero ? '0' : '1'); break;
 			case IrValueKind.Nil:
-				if (value.type.kind == IrTypeKind.Weak) writer.Write("(struct EzWeak){0}");
+				if (value.type.kind == IrTypeKind.Weak)
+				{
+					writer.Write('(');
+					writer.Write(weakName(value.type));
+					writer.Write("){0}");
+				}
 				else if (value.type.kind == IrTypeKind.Trait) writer.Write("(struct EzTrait){0}");
 				else if (value.type.kind == IrTypeKind.Struct)
 				{
@@ -414,7 +419,7 @@ internal sealed class IrPrinter_C
 			case IrValueKind.Binary:
 				if (value.binaryOp == IrBinaryOp.WeakEqual)
 				{
-					writer.Write("EzWeak_isEqual(");
+					writer.Write(isTraitWeak(value.a!.type) ? "EzTraitWeak_isEqual(" : "EzWeak_isEqual(");
 					this.writeValue(writer, value.a!, false);
 					writer.Write(", ");
 					this.writeValue(writer, value.b!, false);
@@ -463,14 +468,20 @@ internal sealed class IrPrinter_C
 				break;
 
 			case IrUnaryOp.WeakIsValid:
+				writer.Write(isTraitWeak(value.a!.type) ? "EzTraitWeak_isValid(" : "EzWeak_isValid(");
+				this.writeValue(writer, value.a!, false);
+				writer.Write(')');
+				break;
+
 			case IrUnaryOp.WeakFrom:
-				writer.Write(value.unaryOp == IrUnaryOp.WeakIsValid ? "EzWeak_isValid(" : "EzWeak(");
+				writer.Write(isTraitWeak(value.type) ? "EzTraitWeak(" : "EzWeak(");
 				this.writeValue(writer, value.a!, false);
 				writer.Write(')');
 				break;
 
 			case IrUnaryOp.TraitFrom:
-				writer.Write("EzTrait(");
+				// From a weak reference of the implementing type: a weak trait reference.
+				writer.Write(value.a!.type.kind == IrTypeKind.Weak ? "EzTraitWeak_from(" : "EzTrait(");
 				this.writeValue(writer, value.a!, false);
 				writer.Write(", ");
 				writer.Write(value.text);
@@ -483,6 +494,13 @@ internal sealed class IrPrinter_C
 				break;
 
 			case IrUnaryOp.WeakPointer:
+				if (isTraitWeak(value.a!.type))
+				{
+					writer.Write("EzTraitWeak_get(");
+					this.writeValue(writer, value.a!, false);
+					writer.Write(')');
+					break;
+				}
 				writer.Write("((");
 				this.writeType(writer, value.type);
 				writer.Write(')');
@@ -503,6 +521,16 @@ internal sealed class IrPrinter_C
 		if (value.type.numeric == IrNumeric.Unsigned && value.type.size == 4) writer.Write('U');
 		else if (value.integer > long.MaxValue) writer.Write("ULL");
 		else if (value.integer < int.MinValue || value.integer > int.MaxValue) writer.Write("LL");
+	}
+
+	private static bool isTraitWeak(IrType type)
+	{
+		return type.kind == IrTypeKind.Weak && type.target!.kind == IrTypeKind.Trait;
+	}
+
+	private static string weakName(IrType type)
+	{
+		return isTraitWeak(type) ? "struct EzTraitWeak" : "struct EzWeak";
 	}
 
 	private static string binarySymbol(IrBinaryOp op)

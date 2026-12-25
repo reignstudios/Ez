@@ -16,8 +16,10 @@ public partial class Builder_C
 
 		if (context != DefineContext.Generic && resolvedTypeName.isWeak())
 		{
+			var weakDefine = resolvedTypeName.getTypeDefine();
+			weakDefine = weakDefine?.getTypeDefine() ?? weakDefine;
 			writer.Write("struct ");
-			writer.Write("EzWeak");
+			writer.Write(weakDefine != null && weakDefine.isTrait() ? "EzTraitWeak" : "EzWeak");
 			this.writeTypePointers(writer, resolvedTypeName);
 			return;
 		}
