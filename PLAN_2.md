@@ -30,7 +30,7 @@ Each line is a probe program run through `ez check`, and through the C build whe
 
 So this step builds three things that do not exist: the `impl ... as` form, constraints (on generic types and on the type parameters functions already have), and trait bindings.
 
-**Correction (2026-12-25):** the first version of this plan said there are no generic functions. There are; my probe used the constraint form, which is what fails.
+**Correction (2026-12-25):** the first version of this plan said there are no generic functions. There are; my probe used the constraint form, which is what fails. A function is generic in two ways today: a type parameter (`func identity(T, value T) T`, called `identity(Int, 42)`) and a `def` parameter (`func example(def x Int)`), which specializes on the literal supplied.
 
 ## The rules
 
