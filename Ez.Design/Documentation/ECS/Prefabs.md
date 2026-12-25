@@ -84,6 +84,12 @@ init()
 	all owner Entity, place Place { owned += 1 }    # Once for each node of an entity.
 	IO.print("`owned` owned")
 
+	var reach = 0
+	all place Place, up parent Place {          # The arm under the root, and the claw under the arm.
+		reach += place.x - parent.x
+	}
+	IO.print("reach `reach`")
+
 	free rover                                  # Its nodes and its wheels go with it.
 	places = 0
 	all place Place { places += 1 }
@@ -99,7 +105,8 @@ init()
 - An `object` with an aspect is visited like an entity, and its rows go when its owner drops it.
 - A loop that binds the owner (`all owner Entity, ...`) visits entities only. It skips the rows of pieces and objects.
 - Dropping an object that holds aspects inside a loop over those aspects is not checked yet.
-- There is no parent of a node at run time. Code reaches a parent by its path.
+- `up parent Place` in a loop binds the same or another aspect of the nearest node above, as a direct reference. A node with nothing above it is skipped, or gets `nil` with `up parent Place?`.
+- `up` stays inside one instance. It does not reach out of a named `piece` into the type that holds it.
 
 ## Specification
 

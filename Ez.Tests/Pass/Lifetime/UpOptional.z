@@ -1,0 +1,49 @@
+aspect Place
+{
+	var me.local Int
+	var me.world Int
+	init() { me.local = 0  me.world = 0 }
+	init(local Int) { me.local = local  me.world = 0 }
+}
+
+entity Rover
+{
+	var me.place Place
+	var me.arm
+	{
+		var it.place Place
+		var it.claw { var it.place Place }
+	}
+	init(x Int)
+	{
+		me.place = Place(x)
+		me.arm.place = Place(10)
+		me.arm.claw.place = Place(1)
+	}
+}
+
+entity Rock
+{
+	var me.place Place
+	init(x Int) { me.place = Place(x) }
+}
+
+init()
+{
+	ref a = Rover(100)
+	ref rock = Rock(7)
+
+	# One loop for the whole tree: a root has no parent.
+	var roots = 0
+	var passes = 0
+	all place Place, up parent Place?
+	{
+		if parent { place.world = parent.world + place.local }
+		else { place.world = place.local  roots = roots + 1 }
+		passes = passes + 1
+	}
+	if passes != 4 or roots != 2 { C.Lib.exit(1) }
+	if a.place.world != 100 or a.arm.place.world != 110 or a.arm.claw.place.world != 111 { C.Lib.exit(2) }
+	if rock.place.world != 7 { C.Lib.exit(3) }
+	IO.print("ok")
+}

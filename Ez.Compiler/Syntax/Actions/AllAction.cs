@@ -29,6 +29,7 @@ public class AllAction : KeyAction
 	internal static readonly Token _entityGroup_NameToken = Token.Name("_entityGroup");
 	internal static readonly Token _entityCount_NameToken = Token.Name("_entityCount");
 	internal static readonly Token _sameHost_NameToken = Token.Name("_sameHost");
+	private static readonly System.Collections.Generic.HashSet<TypeDefine> upStructs = new();
 	internal static readonly Token _hostCount_NameToken = Token.Name("_hostCount");
 	internal static readonly Token _entityIndex_NameToken = Token.Name("_entityIndex");
 
@@ -259,7 +260,8 @@ public class AllAction : KeyAction
 			var paramTypeName = param.getTypeName();
 			var paramAspectToken = Token.Name(param.getItemsName());
 
-			var paramTypeVarDef = findMatchingEntityVarDef(param, allStruct);
+			// A table with an `up` column belongs to this loop alone, so its columns have this loop's names.
+			var paramTypeVarDef = this.hasUp() ? findColumn(param, allStruct) : findMatchingEntityVarDef(param, allStruct);
 			if (paramTypeVarDef == null) throw new Compiler.Error($"Failed to find matching aspects for all parameter: {param.nameToken.toText()}");
 
 			var paramAspectVarDef = new VarDefine(
@@ -315,22 +317,20 @@ public class AllAction : KeyAction
 			};
 
 			var paramTypeName = param.getTypeName();
+			Node paramValue = new Bracket(
+				new Name(paramAspectToken),
+				Token.OpenBracket,
+				Token.CloseBracket,
+				new Node[] { new Name(_entityIndex_NameToken) }
+			);
 			var paramVarDef = new VarDefine(
 				this.ownModule,
 				this.ownDefine,
 				entityIndexForScope,
 				Token.RefKeyword, null,
 				param.nameToken,
-				new TypeName(paramTypeName!.token, null, null), null,
-				new Assignment(
-					Token.EqualOperator,
-					new Bracket(
-						new Name(paramAspectToken),
-						Token.OpenBracket,
-						Token.CloseBracket,
-						new Node[] { new Name(_entityIndex_NameToken) }
-					)
-				)
+				new TypeName(paramTypeName!.token, null, null, isOptionalUp(param) ? Token.QuestionMark : null), null,
+				new Assignment(Token.EqualOperator, isOptionalUp(param) ? new Literal(Token.NoneLiteral) : paramValue)
 			);
 
 			paramVarDef.isAllBinding = true;
@@ -343,6 +343,24 @@ public class AllAction : KeyAction
 
 			// Add local vars to loop scope.
 			entityIndexForScope.addNode(paramVarDef);
+
+			// Ez: `if entityGroup._no_parent == 0 { parent = parentArray[entityIndex] }`
+			if (isOptionalUp(param))
+			{
+				var foundScope = new LocalScope();
+				foundScope.addNode(new BinaryOperator(Token.EqualOperator, new Name(param.nameToken), paramValue));
+				entityIndexForScope.addNode(
+					new IfAction(
+						this.ownModule, this.ownDefine, entityIndexForScope, Token.IfKeyword,
+						new BinaryOperator(
+							Token.IsEqualOperator,
+							new DotOperator(Token.DotOperator, new Name(_entityGroup_NameToken), new Name(missingToken(param))),
+							new IntegerLiteral(Token.ZeroLiteral)
+						),
+						foundScope
+					)
+				);
+			}
 		}
 		this.body = entityIndexForScope;
 
@@ -535,6 +553,20 @@ public class AllAction : KeyAction
 			}
 		}
 
+		// Ez: `var me._no_parent Int` and `var me._empty_parent AspectType[]` (what the column points at when no node above has the aspect)
+		foreach (var param in this.parameters)
+		{
+			if (!isOptionalUp(param)) continue;
+			var missingVarDef = new VarDefine(this.ownModule, allStruct, allStructCode, Token.VarKeyword, Token.MeKeyword,
+				missingToken(param), new TypeName(Token.Ez_Int, null, null), null, null);
+			missingVarDef.isCompilerGenerated = true;
+			allStructCode.addNode(missingVarDef);
+			var emptyVarDef = new VarDefine(this.ownModule, allStruct, allStructCode, Token.VarKeyword, Token.MeKeyword,
+				emptyToken(param), new TypeName(param.getTypeName()!.token, null, [Token.ArrayPointer]), null, null);
+			emptyVarDef.isCompilerGenerated = true;
+			allStructCode.addNode(emptyVarDef);
+		}
+
 		// Ez: `var me.paramAspects AspectType[]*` (points at the entity type's backing array, which moves when it grows)
 		foreach (var param in this.parameters)
 		{
@@ -722,6 +754,30 @@ public class AllAction : KeyAction
 				if (param.getTypeDefine()!.keyToken.kind != Token.Kind.EntityKeyword)
 				{
 					var slot = entityDefs[i].node?.find(param.getTypeDefine());
+					if (param.isUp) slot = findAbove(entityDef, entityDefs[i].node!, param.getTypeDefine());
+					if (isOptionalUp(param))
+					{
+						// Ez: `row._no_parent = 0|1`
+						setupFuncCode.addNode(
+							new BinaryOperator(
+								Token.EqualOperator,
+								new DotOperator(Token.DotOperator, new Name(rowVarDef.nameToken), new Name(missingToken(param))),
+								new IntegerLiteral(slot == null ? Token.OneLiteral : Token.ZeroLiteral)
+							)
+						);
+					}
+					if (slot == null && isOptionalUp(param))
+					{
+						// Ez: `row.parentArray = row._empty_parent`, an array that is never read.
+						setupFuncCode.addNode(
+							new BinaryOperator(
+								Token.EqualOperator,
+								new DotOperator(Token.DotOperator, new Name(rowVarDef.nameToken), new Name(aspectsNameToken)),
+								new DotOperator(Token.DotOperator, new Name(rowVarDef.nameToken), new Name(emptyToken(param)))
+							)
+						);
+						continue;
+					}
 					if (slot == null) throw new Compiler.Error("Failed to find aspect var define in entity definition.");
 					entityVarToken = Token.Name(slot.arrayName);
 				}
@@ -755,6 +811,7 @@ public class AllAction : KeyAction
 		allStructs = allStructs.Add(allStruct);
 		if (ownerTrait != null) ownerTraits[allStruct] = ownerTrait;
 		excludedAspects[allStruct] = this.excludedDefines();
+		if (this.hasUp()) upStructs.Add(allStruct);
 
 		return allStruct;
 	}
@@ -795,12 +852,64 @@ public class AllAction : KeyAction
 			foreach (var param in this.parameters)
 			{
 				if (!fits) break;
-				if (node.find(param.getTypeDefine()) == null) fits = false;
+				if (param.isUp)
+				{
+					// A node with nothing above it that has the aspect is left out, unless the parameter is optional.
+					if (!isOptionalUp(param) && findAbove(entity, node, param.getTypeDefine()) == null) fits = false;
+				}
+				else if (node.find(param.getTypeDefine()) == null) fits = false;
 			}
 			if (fits) matches.Add(node);
 			if (this.parameters.Length == 0) break;
 		}
 		return matches;
+	}
+
+	// `up parent Place?`: nil where no node above has the aspect.
+	private static bool isOptionalUp(ParamDefine param) => param.isOptionalUp;
+
+	private static Token missingToken(ParamDefine param) => Token.Name("_no_" + param.nameToken.toText());
+	private static Token emptyToken(ParamDefine param) => Token.Name("_empty_" + param.nameToken.toText());
+
+	internal bool hasUp()
+	{
+		foreach (var param in this.parameters)
+		{
+			if (param.isUp) return true;
+		}
+		return false;
+	}
+
+	private static VarDefine? findColumn(ParamDefine param, TypeDefine allStruct)
+	{
+		if (allStruct.definition is not CodeScope { varDefines: not null } code) return null;
+		foreach (var column in code.varDefines)
+		{
+			if (column.nameToken.isText(param.getItemsName())) return column;
+		}
+		return null;
+	}
+
+	// The nearest node above `node` in `entity` that has the aspect, or null.
+	private static TypeDefine.AspectSlot? findAbove(TypeDefine entity, TypeDefine.HostNode node, TypeDefine? aspect)
+	{
+		TypeDefine.AspectSlot? best = null;
+		var bestDepth = -1;
+		foreach (var other in entity.hostNodes())
+		{
+			if (other.path.Length >= node.path.Length || other.path.Length <= bestDepth) continue;
+			var isAbove = true;
+			for (int i = 0; i < other.path.Length; ++i)
+			{
+				if (other.path[i] != node.path[i]) { isAbove = false; break; }
+			}
+			if (!isAbove) continue;
+			var slot = other.find(aspect);
+			if (slot == null) continue;
+			best = slot;
+			bestDepth = other.path.Length;
+		}
+		return best;
 	}
 
 	// One row of the loop's table.
@@ -943,6 +1052,9 @@ public class AllAction : KeyAction
 
 	private bool hasMatchingAspects(TypeDefine allStruct)
 	{
+		// A table with an `up` column is not shared: its columns are named after its loop's parameters.
+		if (this.hasUp() || upStructs.Contains(allStruct)) return false;
+
 		// NOTE: It's important to check matching counts first.
 		// Otherwise we will match with existing all-structs which contain MORE aspects then we're looking for and
 		// they will not match every entity type with ONLY the aspects we're currently trying to match.
@@ -1006,6 +1118,8 @@ public class AllAction : KeyAction
 					kept = kept.Add(param);
 					continue;
 				}
+				if (param.isUp)
+					throw new Compiler.Error($"`up` binds an aspect of the nearest node above. A trait after `up` is not supported yet: {param.nameToken.toError()}");
 				if (this.owner != null)
 					throw new Compiler.Error($"An `all` loop binds one owner, and `{this.owner.nameToken.toText()}` is it already: {param.nameToken.toError()}");
 				if (paramType != Compiler.ezTrait_Entity && (paramType.traitCategory == null || !paramType.traitCategory.isEntity()))
@@ -1036,6 +1150,7 @@ public class AllAction : KeyAction
 		if (this.excluded.Length != 0 && this.parameters.Length == 0 && this.owner == null)
 			throw new Compiler.Error($"An `all` loop that only leaves out aspects binds nothing. Bind the entity, as in `all owner Entity, !Life`: {this.keyToken.toError()}");
 
+		var own = 0;
 		foreach (var param in this.parameters)
 		{
 			param.resolveStructure(ownModule, ownScope, null);
@@ -1044,6 +1159,13 @@ public class AllAction : KeyAction
 			{
 				throw new Compiler.Error($"`all` parameters must be aspect or entity types: {param.nameToken.toError()}");
 			}
+			if (!param.isUp) ++own;
+			if (param.isUp && !param.getTypeDefine()!.isAspect())
+				throw new Compiler.Error($"`up` binds an aspect of the nearest node above, so `{param.nameToken.toText()}` is an aspect: {param.nameToken.toError()}");
+			if (param.isUp && param.getTypeName()!.hasDecorations())
+				throw new Compiler.Error($"An `up` parameter is written as the aspect alone, or with `?` to also visit the nodes that have nothing above them: {param.nameToken.toError()}");
+			if (!param.isUp && param.getTypeDefine()!.isAspect() && param.getTypeName()!.hasDecorations())
+				throw new Compiler.Error($"An aspect parameter of an `all` loop is written as the aspect alone: {param.nameToken.toError()}");
 			if (param.getTypeDefine()!.keyToken.kind == Token.Kind.EntityKeyword && this.owner != null)
 			{
 				throw new Compiler.Error($"`{param.nameToken.toText()}` is the entity already, so the loop needs no owner `{this.owner.nameToken.toText()}`: {param.nameToken.toError()}");
@@ -1053,6 +1175,9 @@ public class AllAction : KeyAction
 				throw new Compiler.Error($"An entity must be the only parameter of an `all` loop: {param.nameToken.toError()}");
 			}
 		}
+
+		if (this.hasUp() && own == 0)
+			throw new Compiler.Error($"An `up` parameter is found from the node the loop visits, so the loop also names an aspect of that node, as in `all place Place, up parent Place`: {this.keyToken.toError()}");
 
 		// NOTE: Do NOT resolve definition here as it gets resolved AFTER the injection process!
 		//this.definition.resolveStructure(ownModule, ownScope);

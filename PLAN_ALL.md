@@ -392,7 +392,9 @@ Case 3 needs a fact per function, "may free an entity of type X", next to step A
 
 **Not built, and why:**
 
-- **The parent parameter** of a loop (`PLAN_PREFAB.md` section 5) and **aspect requirements** (section 9): both wait for Philip's answers on syntax.
+- **The parent parameter, data form: built 2026-12-25.** `all place Place, up parent Place { ... }` binds an aspect of the nearest node above, as a direct reference; `up parent Place?` also visits the nodes with nothing above and gives `nil` there. Each `up` parameter finds its own node. A table with an `up` column is not shared between loops.
+- **The parent parameter, trait form: decided 2026-12-25, not built.** Data is reached directly (above). A trait after `up` (`up parent Jointed`) is for communication and is implemented by a *node*: `impl as Jointed` inside `var me.body { }`, with `it` as the node and `me` as the host. The root of a host is a node too, so `impl Player as Jointed` is the root's, and the owner of step 3 becomes the case "the root node". Traits on aspects are not planned. It needs trait bindings to inline nodes. Later, maybe: a `tuple` of aspects to say "these come from the same node above"; the loop compiled once per row so the trait call is direct.
+- **Aspect requirements** (`PLAN_PREFAB.md` section 9) wait for Philip's answer.
 - **Dropping an object host or a piece host inside a loop over its rows is not checked.** Step 3's analysis follows written `free` statements; an object is dropped implicitly. It is memory-safe (arrays keep their capacity) but the moved row can be visited twice or not at all. Closing this means following drops in `AllLoopAnalysis`, as the "may free" facts of step A already do for `fini`.
 - **A trait of `Object` as the owner of a loop**, so a loop can bind an object host. Today a loop with an owner visits entities only.
 - **A fallible `init` of a piece with aspects** is an error: the row it took cannot be given back yet.

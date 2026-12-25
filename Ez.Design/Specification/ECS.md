@@ -27,6 +27,13 @@ An `all` loop takes one of two forms. Each pass binds its variables by `ref`.
 		- The same owner is bound once for each of its nodes that match.
 		- A loop that binds an owner visits entities only. It skips the rows of an object host and of a `piece` with aspects, which have no entity to bind.
 	- **Leaving out**: `!Life` leaves out the nodes that have the aspect `Life`, and binds nothing: `all place Place, !Life { ... }`. It is written with an aspect or owner parameter, and names an aspect the loop does not ask for. Another node of the same host that has no `Life` is still visited.
+	- **From above**: `up` before a parameter binds an aspect of another node of the same host: the nearest node above the one the pass visits that has the aspect. `all place Place, up parent Place { place.world = parent.world + place.local }`. It is a direct reference with no check and no call, since the two nodes live and die together.
+		- "Above" follows the declaration: a node is above the nodes declared inside it, and the root of the host is above them all. A node above that lacks the aspect is passed over, so `up` may reach further than one step.
+		- A node with nothing above it that has the aspect is not visited by the loop. With `?` it is visited and the parameter is `nil` there: `up parent Place?`, checked with `if parent { ... }` before use.
+		- A loop may have several `up` parameters. Each finds its own nearest node, so two of them may come from different nodes.
+		- The loop also names at least one aspect of the node it visits. The type after `up` is an aspect; a trait there is not supported yet.
+		- Nodes above are visited first (declaration order), so a value passed down a tree, such as a world position, is complete for the parent when its children read it.
+		- `up` stays inside one host. It does not reach from a named `piece` with aspects into the type that holds it.
 - A loop cannot declare a type parameter, and its parameters are not `in`.
 
 ### What a loop sees while its body changes the storage

@@ -3,8 +3,17 @@
 public class ParamDefine : DataDefine
 {
 	internal GenericDefine? typeParameter;
+	internal bool isUp; // In an `all` loop: `up parent Place`, bound to the nearest node above.
+	internal bool isOptionalUp; // `up parent Place?`: nil where no node above has the aspect.
 	internal Node? constraintNode; // For a type parameter: the constraint written after its name.
 	internal bool isInferred; // A type parameter declared by the parameter after it, `shape <T Shape>`: a call leaves it out.
+	internal void takeOptionalUp()
+	{
+		if (this.typeNode is not TypeName upType || upType.markToken == null) return;
+		if (upType.markToken.Value.kind != Token.Kind.QuestionMark || upType.pointerTokens != null || upType.qualifierTokens != null) return;
+		upType.markToken = null;
+		this.isOptionalUp = true;
+	}
 	internal bool isTypeParameter => this.nameToken.kind == Token.Kind.UpperCaseWord && this.typeNode == null && !this.hasKeyToken();
 	internal bool isSpecializationParameter => this.isTypeParameter || this.keyToken.kind == Token.Kind.DefKeyword;
 	public override TypeName? getTypeName() => this.typeParameter?.name ?? base.getTypeName();

@@ -1,0 +1,6 @@
+# No node has a `Place` above it that also has a `Glow`.
+aspect Place { var me.x Int  init() { me.x = 0 } }
+entity Rover { var me.place Place  var me.arm { var it.place Place }  init() { } }
+aspect Glow { var me.x Int  init() { me.x = 0 } }
+entity Lamp { var me.glow Glow  init() { } }
+init() { Rover()  Lamp()  all glow Glow, up parent Place { glow.x = parent.x } }

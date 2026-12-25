@@ -1,0 +1,83 @@
+aspect Place
+{
+	var me.local Int
+	var me.world Int
+	init() { me.local = 0  me.world = 0 }
+	init(local Int) { me.local = local  me.world = 0 }
+}
+
+aspect Glow
+{
+	var me.level Int
+	init() { me.level = 0 }
+	init(level Int) { me.level = level }
+}
+
+entity Rover
+{
+	var me.place Place
+	var me.glow Glow
+	var me.arm
+	{
+		var it.place Place
+		var it.joint                    # No Place here: the claw looks past it.
+		{
+			var it.claw { var it.place Place  var it.glow Glow }
+		}
+	}
+	var me.mast { var it.place Place }
+	init(x Int)
+	{
+		me.place = Place(x)
+		me.arm.place = Place(10)
+		me.arm.joint.claw.place = Place(1)
+		me.mast.place = Place(5)
+		me.glow = Glow(x)
+	}
+}
+
+entity Rock
+{
+	var me.place Place
+	init(x Int) { me.place = Place(x) }
+}
+
+init()
+{
+	ref a = Rover(100)
+	ref b = Rover(200)
+	Rock(7)
+
+	# Roots have nothing above them.
+	all place Place, !Glow { place.world = place.local }
+	all owner Entity, place Place, glow Glow { place.world = place.local }
+
+	# Parents run before children: the rows are in declaration order.
+	var passes = 0
+	all place Place, up parent Place
+	{
+		place.world = parent.world + place.local
+		passes = passes + 1
+	}
+	if passes != 6 { C.Lib.exit(1) }
+	if a.arm.place.world != 110 { C.Lib.exit(2) }
+	if a.arm.joint.claw.place.world != 111 { C.Lib.exit(3) }
+	if b.mast.place.world != 205 { C.Lib.exit(4) }
+	if b.arm.joint.claw.place.world != 211 { C.Lib.exit(5) }
+
+	# Two `up` parameters, each from its own nearest node: the claw's Place comes from the arm, its Glow from the root.
+	var lit = 0
+	all glow Glow, up place Place, up light Glow
+	{
+		glow.level = light.level + place.local
+		lit = lit + 1
+	}
+	if lit != 2 { C.Lib.exit(6) }
+	if a.arm.joint.claw.glow.level != 110 or b.arm.joint.claw.glow.level != 210 { C.Lib.exit(7) }
+
+	free a
+	passes = 0
+	all place Place, up parent Place { passes = passes + 1 }
+	if passes != 3 { C.Lib.exit(8) }
+	IO.print("ok")
+}

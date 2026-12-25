@@ -81,6 +81,7 @@ init()
 ## Limits at a glance
 
 - A loop takes either one entity parameter or one or more aspect parameters, not both. With aspects it may also bind the owner, as `Entity` or as a trait of `Entity`, and leave out with `!Aspect`.
+- `up parent Place` binds an aspect of the nearest node above the one the pass visits. See [Prefabs](Prefabs.md).
 - The aspects of one pass come from one node. A type with several [nodes](Prefabs.md) is visited once for each node that matches.
 - Each parameter is bound by `ref`, so the body changes the stored values.
 - `break` leaves the loop, as in a `for`.

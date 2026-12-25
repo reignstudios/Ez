@@ -2334,8 +2334,21 @@ public struct Parser
 				continue;
 			}
 
+			// `up parent Place`: the aspect of the nearest node above the one the loop visits.
+			var isUp = false;
+			if (this.token.kind == Token.Kind.LowerCaseWord && this.token.isText("up"))
+			{
+				var probe = this;
+				probe.readNextToken();
+				isUp = probe.token.kind == Token.Kind.LowerCaseWord;
+				if (isUp) this.readNextToken();
+			}
+
 			var parameter = this.parseFuncParameter(ownModule, ownDefine, ownScope, out var inferred);
 			if (inferred != null) throw new Compiler.Error($"An `all` loop cannot declare a type parameter: {inferred.nameToken.toError()}");
+			parameter.isUp = isUp;
+			// The `?` of `up parent Place?` belongs to the binding the loop makes, not to the parameter.
+			if (isUp) parameter.takeOptionalUp();
 			parameters = parameters.Add(parameter);
 		}
 
