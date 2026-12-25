@@ -71,13 +71,16 @@ Each stage ends with the suite green and a local commit, and Rain is rebuilt aft
 - Rejects nothing in the tests, Rain, the libs or the examples.
 - Tests: `Fail/EntityStoredFree`, `Pass/Lifetime/EntityStoredFree.z`. Spec: `Types.md`, "Inheritance".
 
-### Stage 4: the other three per-parameter facts
+### Stage 4: the other per-function facts (done)
 
-Built on the mechanism of Stage 2, one at a time, each with its own tests:
+Four facts, each solved over the calls like the "may free" fact of Stage 2, each in its own commit:
 
-- "returns a borrow of parameter N" (through a `tuple` field as well): closes the `tuple` that carries a borrow of a local out of its function, and the borrow of an inline field that the caller writes through.
-- "stores parameter N beyond the call": lets a `free { }` scope see an escape through a callee.
-- "may grow parameter N": lets the element-borrow check see growth inside a callee.
+- **"May move the items of" a path below `me` or a parameter** (`ElementBorrowAnalysis`): the item-borrow check sees growth inside a called function, for a collection passed as an argument and for one held in a field of the receiver. Tests: `Fail/ItemBorrowGrowCallee`, `Fail/ItemBorrowGrowField`, `Pass/Ownership/ItemBorrowCallee.z`. Spec: `Bindings.md`.
+- **"May assign a `ref` field of" `me` or a parameter** (`BorrowStoreAnalysis`): inside a `free { }` scope such a parameter takes only a `var` local of the scope. Tests: `Fail/FreeScopeStoreCallee`, `Pass/Lifetime/FreeScopeStoreCallee.z`. Spec: `Ownership.md`.
+- **"The result may borrow" `me` or a parameter** (`BorrowReturnAnalysis`): a borrow of a local, or of an `in` parameter, cannot leave through a call, a `ref` local or a `tuple` with a `ref` field. Tests: `Fail/ReturnBorrowTuple`, `ReturnBorrowCall`, `ReturnBorrowWrapped`, `ReturnBorrowOwned`, `Pass/Ownership/ReturnBorrow.z`. Spec: `Bindings.md`.
+- **"The result is a part of" these fields** (`AccessAnalysis`): a write through a function's borrowed result is a write of the field it is a part of, under the field access rules. Tests: `Fail/FieldWriteResultBorrow`, `FieldWriteResultRef`, `FieldWriteResultCall`, `Pass/Modules/ResultBorrow.z`. Spec: `Modules.md`.
+- None of the four rejects anything in the tests, Rain, the libraries or the examples.
+- Left in `TODO.md`: the item-borrow check for a `ref` from `first()`, `last()`, a loop variable or a field, and for a collection reached through a global or a stored reference.
 
 ### After the last stage
 
@@ -93,5 +96,5 @@ Built on the mechanism of Stage 2, one at a time, each with its own tests:
 ## Questions
 
 1. **Redeclared functions and the OOP example.** **Decided (2026-12-25): an error**, and the example uses another name.
-2. **Where rule 6 is reported.** The `free` is in the base type's module and the derived type may be in another. **Recommended:** report at the `free`, and name a derived type: "`found` may be a `Leaf` (line 2 in 'Game.z'), which would be destroyed as a `Node`".
-3. **Stage 4 in this step, or its own step?** The three other facts close real holes but are not about base types. **Recommended:** keep them here as Stage 4, since the mechanism is fresh, and review after Stage 3 whether to continue or go on to step 2.
+2. **Where rule 6 is reported.** **Decided (2026-12-25): at the `free`.** The `free` is in the base type's module and the derived type may be in another. **Recommended:** report at the `free`, and name a derived type: "`found` may be a `Leaf` (line 2 in 'Game.z'), which would be destroyed as a `Node`".
+3. **Stage 4 in this step, or its own step?** **Decided (2026-12-25): in this step.** The three other facts close real holes but are not about base types. **Recommended:** keep them here as Stage 4, since the mechanism is fresh, and review after Stage 3 whether to continue or go on to step 2.
