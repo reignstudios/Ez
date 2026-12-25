@@ -168,6 +168,7 @@ public abstract class DataDefine : NamedDefine
 				this.assignment.node = AutoCopy.wrap(this.assignment.node, this.typeName ?? this.assignment.node.getTypeName(), ownModule, ownScope, this.nameToken);
 			DecimalLiteral.validateConversion(this.assignment.node, this.typeName, this.nameToken);
 			if (this.typeName != null) BoolRules.validateConversion(this.typeName, this.assignment.node, this.nameToken);
+			if (this.typeName != null) TraitImpl.validateConversion(this.typeName, this.assignment.node, this.nameToken);
 
 			if (this.typeName != null) validateNilAssignment(this.typeName, this.assignment.node, this.nameToken);
 			if (this.typeName != null) TypeName.validatePointerKinds(this.typeName, this.assignment.node, this.nameToken);
@@ -211,8 +212,8 @@ public abstract class DataDefine : NamedDefine
 	protected void validateQuestionMark(TypeName resolvedTypeName, TypeDefine actualTypeDef, string kindLabel, Token errorToken)
 	{
 		// A binding of trait type refers to any implementing instance through a vtable. Only the static use exists so far.
-		if (actualTypeDef.isTrait() && !errorToken.isGenerated())
-			throw new Compiler.Error($"A {kindLabel} of the trait type `{actualTypeDef.nameToken.toText()}` is not implemented yet. A trait can be implemented (`impl Type as {actualTypeDef.nameToken.toText()}`) and used as a constraint: {errorToken.toError()}");
+		if (actualTypeDef.isTrait() && resolvedTypeName.isWeak())
+			throw new Compiler.Error($"A weak reference of the trait type `{actualTypeDef.nameToken.toText()}` is not implemented yet: {errorToken.toError()}");
 
 		if (!resolvedTypeName.hasQuestionMark()) return;
 

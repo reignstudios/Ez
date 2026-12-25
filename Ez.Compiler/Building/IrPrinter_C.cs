@@ -59,7 +59,7 @@ internal sealed class IrPrinter_C
 	internal void writeConstant(TextWriter writer, IrValue value)
 	{
 		// A compound literal is not a constant expression in C.
-		if (value.kind == IrValueKind.Nil && value.type.kind == IrTypeKind.Weak) writer.Write("{0}");
+		if (value.kind == IrValueKind.Nil && (value.type.kind == IrTypeKind.Weak || value.type.kind == IrTypeKind.Trait)) writer.Write("{0}");
 		else if (value.kind == IrValueKind.Read && value.text != null && value.place!.kind == IrPlaceKind.Global)
 		{
 			// A text literal: the contents of its static record.
@@ -76,6 +76,13 @@ internal sealed class IrPrinter_C
 		writer.WriteLine(" {");
 		foreach (var global in function.externs)
 		{
+			if (global.type.kind == IrTypeKind.Table)
+			{
+				writer.Write("\textern EzTraitFunction* const ");
+				writer.Write(global.name);
+				writer.WriteLine("[];");
+				continue;
+			}
 			writer.Write("\textern ");
 			this.writeType(writer, global.type);
 			writer.Write(' ');
@@ -116,6 +123,8 @@ internal sealed class IrPrinter_C
 				writer.Write(type.name);
 				break;
 			case IrTypeKind.Weak: writer.Write("struct EzWeak"); break;
+			case IrTypeKind.Trait: writer.Write("struct EzTrait"); break;
+			case IrTypeKind.Table: writer.Write("EzTraitFunction* const*"); break;
 			case IrTypeKind.Pointer:
 				this.writeType(writer, type.target!);
 				writer.Write(type.isConst ? "* const" : "*");
@@ -152,6 +161,34 @@ internal sealed class IrPrinter_C
 				writer.Write(" = ");
 				this.writeValue(writer, statement.value!, false);
 				writer.WriteLine(';');
+				break;
+
+			case IrStatementKind.CallTable:
+				if (statement.place != null)
+				{
+					this.writePlace(writer, statement.place);
+					writer.Write(" = ");
+				}
+				// The entry is called as the function it is: its result, and the types of the arguments.
+				writer.Write("((");
+				this.writeType(writer, statement.type!);
+				writer.Write(" (*)(");
+				for (int i = 0; i < statement.arguments!.Length; ++i)
+				{
+					if (i != 0) writer.Write(", ");
+					this.writeType(writer, statement.arguments[i].type);
+				}
+				writer.Write("))");
+				this.writeValue(writer, statement.value!, true);
+				writer.Write(".table[");
+				writer.Write(statement.label);
+				writer.Write("])(");
+				for (int i = 0; i < statement.arguments.Length; ++i)
+				{
+					if (i != 0) writer.Write(", ");
+					this.writeValue(writer, statement.arguments[i], false);
+				}
+				writer.WriteLine(");");
 				break;
 
 			case IrStatementKind.Call:
@@ -347,6 +384,7 @@ internal sealed class IrPrinter_C
 			case IrValueKind.Bool: writer.Write(value.integer.IsZero ? '0' : '1'); break;
 			case IrValueKind.Nil:
 				if (value.type.kind == IrTypeKind.Weak) writer.Write("(struct EzWeak){0}");
+				else if (value.type.kind == IrTypeKind.Trait) writer.Write("(struct EzTrait){0}");
 				else if (value.type.kind == IrTypeKind.Struct)
 				{
 					writer.Write('(');
@@ -429,6 +467,19 @@ internal sealed class IrPrinter_C
 				writer.Write(value.unaryOp == IrUnaryOp.WeakIsValid ? "EzWeak_isValid(" : "EzWeak(");
 				this.writeValue(writer, value.a!, false);
 				writer.Write(')');
+				break;
+
+			case IrUnaryOp.TraitFrom:
+				writer.Write("EzTrait(");
+				this.writeValue(writer, value.a!, false);
+				writer.Write(", ");
+				writer.Write(value.text);
+				writer.Write(')');
+				break;
+
+			case IrUnaryOp.TraitPointer:
+				this.writeValue(writer, value.a!, true);
+				writer.Write(".ptr");
 				break;
 
 			case IrUnaryOp.WeakPointer:

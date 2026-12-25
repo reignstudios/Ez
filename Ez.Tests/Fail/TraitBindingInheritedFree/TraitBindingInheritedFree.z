@@ -1,0 +1,21 @@
+# A derived entity implements what its base implements, but is not given to a binding of the trait
+# where the base's function frees `me`: the entity would be destroyed as its base.
+trait Killable Entity { func me.kill() }
+
+entity Animal
+{
+	init() { }
+	func me.kill() { free me }
+}
+
+entity Dog Animal { init() { me.base() } }
+
+impl Animal as Killable { }
+
+func strike(target Killable) { target.kill() }
+
+init()
+{
+	ref dog = Dog()
+	strike(dog)
+}

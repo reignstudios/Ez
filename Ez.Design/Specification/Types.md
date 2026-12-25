@@ -192,8 +192,27 @@ The sections below are normative; the table is a summary.
 	- A function written in the `impl` is an ordinary member function of the type, as if it were written in `impl Type { ... }` in the same module ("Type extensions"): called directly, it is found where that module is in view.
 	- A derived type implements what its base types implement.
 - **Effects**: a function of a trait cannot declare that it may `fail` or `fault` yet, so a function that implements one must handle its own effects. One that may `fail` or `fault` is an error at the function.
-- **Using a trait**: as the constraint of a type parameter ("Type aliases and generic parameters").
-- **Status**: a binding of trait type, which refers to any implementing `object` or `entity` and calls through a vtable, is planned. Until then such a binding (a local, parameter, result or field) is an error.
+- **Using a trait**: as the constraint of a type parameter ("Type aliases and generic parameters"), which works for every category and calls directly, and as the type of a binding, below.
+- **A binding of trait type**: a local, a parameter, a result or a field may have a trait as its type, as in `ref shape Shape`. It refers to an instance of any `object` or `entity` type that implements the trait, and a call on it runs the function of that instance's type.
+	- **What it holds**: two words, the instance and the table of the instance's type. The instance stores nothing for it. One table exists for each implementing type and trait: the type's destructors, then the functions that implement the trait's.
+	- **Forms**: the rules of a binding of an `object` apply. `ref x Shape`, and a parameter `x Shape`, borrow. `var`, `out` and `in` own: the owner moves and is dropped as an owner of an `object` is, and destroying it destroys the instance as its own type, with its `fini` and its fields. `Shape?` is optional and compares with `nil`.
+	- **Conversion**: a value of an implementing type is given to a binding of the trait where it is assigned, passed or returned, with nothing written. An owner gives an owner, as in `var shape Shape = Square(2)`, and a borrow gives a borrow. These are errors: a value of a `struct` or another category that is not an `object` or `entity` (it uses the trait as a constraint); a type that does not implement the trait; a generic type (not supported yet); a binding of the trait given to a binding of the instance's type, because nothing converts back; and a binding of one trait given to a binding of another.
+	- **Members**: the functions of the trait, and nothing else. The fields of the instance are not reached through the binding.
+	- **Comparison**: `==` and `!=` compare the instances two bindings refer to.
+	- **Copy**: `copy` of a binding of trait type is an error. A trait does not say how its instances are copied.
+	- **Derived types**: an instance of a derived type is given with the table of the derived type: the functions of its base and its own destructors. A borrow through a base type is given with the table of the base type, which is the same for an `object`, because a borrow never destroys one.
+	- **As a type argument**: a generic type takes a trait as it takes an `object` type, so a `List<Shape>` holds owners of any shapes.
+	- **A call through a binding** may run any implementation. So it changes its receiver or an argument when any implementation does (`const`, and field access in [Modules.md](Modules.md)); it may grow a collection, store a borrow or return a part of a field when any implementation does ([Bindings.md](Bindings.md), [Ownership.md](Ownership.md)).
+- **A trait of `Entity`** (`trait Killable Entity`): a binding of it always borrows, since no binding owns an entity, and it may be freed with `free`, which destroys the entity as the type it was converted from. So the conversion counts as a `free` of the entity for the rule in "Inheritance", and an entity is given to a binding of a trait only where its exact type is known:
+	- A function that gives its parameter or `me` to a binding of a trait cannot be passed an entity of a derived type.
+	- An entity read from a field, a global or the result of a call is not given to one when its type has derived types.
+	- An entity of a derived type is not given to one when a function with which its base implements the trait may free `me`.
+- **A trait without that base**: a borrow of it may refer to an `object`, which its owner destroys, so `free` on a borrowed binding of it is an error. An owner of it cannot be given an entity.
+- **Not covered yet**:
+	- A weak reference of trait type (`ref x Shape!`) is an error.
+	- The instance an owning global of trait type holds is not finalized when the program exits.
+	- A generic type is not given to a binding of a trait.
+	- A binding of a trait cannot be asked which type its instance has.
 
 ## Type extensions
 

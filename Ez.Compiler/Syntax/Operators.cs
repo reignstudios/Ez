@@ -472,7 +472,8 @@ public class BinaryOperator : Operator
 		if (this.token.kind == Token.Kind.EqualOperator && this.token.line >= 0)
 			this.nodeB = AutoInit.convert(this.nodeB, this.nodeA.getTypeName(), ownModule, ownScope, this.token);
 		if (this.token.kind == Token.Kind.EqualOperator) BoolRules.validateConversion(this.nodeA.getTypeName(), this.nodeB, this.token);
-		else BoolRules.validateOperands(this.token, this.nodeA, this.nodeB);
+		if (this.token.kind == Token.Kind.EqualOperator) TraitImpl.validateConversion(this.nodeA.getTypeName(), this.nodeB, this.token);
+		if (this.token.kind != Token.Kind.EqualOperator) BoolRules.validateOperands(this.token, this.nodeA, this.nodeB);
 		// An owner of an `@autoCopy` type takes a copy of a value that keeps its own owner. Re-aiming a `ref` copies nothing.
 		if (this.token.kind == Token.Kind.EqualOperator && findRebound(this.nodeA) == null && isOwnerPlace(this.nodeA))
 			this.nodeB = AutoCopy.wrap(this.nodeB, this.nodeA.getTypeName(), ownModule, ownScope, this.token);

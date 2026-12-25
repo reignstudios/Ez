@@ -6,8 +6,6 @@ public partial class Builder_C
 {
 	public override void writeTypeDefine(StreamWriter writer, TypeDefine typeDefine, int tabCount)
 	{
-		if (typeDefine.isTrait()) return; // A trait has no storage and no code of its own.
-
 		if (typeDefine.definition is EnumScope enumScope)
 		{
 			// TODO: Handle extention function declarations here eventually..
@@ -45,7 +43,42 @@ public partial class Builder_C
 			this.writeScopeFuncDefines(writer, codeScope, tabCount); // NOTE: We'll only write types into headers.
 			if (typeDefine.isError() && typeDefine != Compiler.ezType_Error && typeDefine.freeFuncDefine != null)
 				this.writeErrorKind(writer, typeDefine);
+			this.writeTraitTables(writer, typeDefine);
 		}
+	}
+
+	// One table per trait the type implements, itself or through a base type: its destructors, then the functions
+	// that implement the trait's, in the order the trait declares them.
+	private void writeTraitTables(StreamWriter writer, TypeDefine typeDefine)
+	{
+		if (this.isHeader) return;
+		foreach (var impl in TraitImpl.tablesOf(typeDefine))
+		{
+			writer.WriteLine();
+			writer.Write("EzTraitFunction* const ");
+			writer.Write(Lowering.tableName(this.pathText(typeDefine), this.pathText(impl.trait)));
+			writer.WriteLine("[] = {");
+			this.writeTraitTableEntry(writer, typeDefine.freeFuncDefine!);
+			this.writeTraitTableEntry(writer, typeDefine.killFuncDefine ?? typeDefine.freeFuncDefine!);
+			foreach (var declared in impl.trait.traitFunctions()) this.writeTraitTableEntry(writer, impl.functions[declared]);
+			writer.WriteLine("};");
+		}
+	}
+
+	private void writeTraitTableEntry(StreamWriter writer, FuncDefine function)
+	{
+		writer.Write("\t(EzTraitFunction*)");
+		this.writeFuncName(writer, function);
+		writer.WriteLine(",");
+	}
+
+	private string pathText(NamedDefine define)
+	{
+		var text = new MemoryStream();
+		var pathWriter = new StreamWriter(text);
+		this.writePath(pathWriter, define);
+		pathWriter.Flush();
+		return System.Text.Encoding.UTF8.GetString(text.ToArray());
 	}
 
 	// The descriptor `!!` clauses compare against; it also lets the runtime destroy an error of unknown type.

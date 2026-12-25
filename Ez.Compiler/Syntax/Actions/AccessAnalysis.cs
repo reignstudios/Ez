@@ -274,6 +274,9 @@ internal static class AccessAnalysis
 			resultFields[function] = new List<VarDefine>();
 		}
 
+		var declared = TraitImpl.declaredFunctions();
+		foreach (var function in declared) resultFields[function] = new List<VarDefine>();
+
 		bool changed;
 		do
 		{
@@ -283,6 +286,21 @@ internal static class AccessAnalysis
 				foreach (var action in entry.Value)
 				{
 					if (addResultFields(action.result!, resultFields[entry.Key], 0)) changed = true;
+				}
+			}
+			// The result of a function of a trait is a part of whatever any of its implementations returns.
+			foreach (var function in declared)
+			{
+				var own = resultFields[function];
+				foreach (var target in TraitImpl.implementationsOf(function))
+				{
+					if (!resultFields.TryGetValue(target, out var targetFields)) continue;
+					foreach (var field in targetFields)
+					{
+						if (own.Contains(field)) continue;
+						own.Add(field);
+						changed = true;
+					}
 				}
 			}
 		} while (changed);

@@ -1,0 +1,33 @@
+# A binding of a trait carries the destructors of the static type, so an entity given to one must be exactly that type:
+# a function that converts its parameter cannot be passed a derived entity.
+trait Killable Entity
+{
+	func me.hurt(by Int)
+}
+
+entity Animal
+{
+	var me.health Int
+	init() { me.health = 10 }
+	func me.hurt(by Int) { me.health = me.health - by }
+}
+
+entity Dog Animal
+{
+	init() { me.base() }
+}
+
+impl Animal as Killable { }
+
+func strike(animal Animal)
+{
+	ref target Killable = animal
+	target.hurt(3)
+}
+
+init()
+{
+	ref dog = Dog()
+	strike(dog)
+	free dog
+}

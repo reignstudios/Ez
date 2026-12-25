@@ -1,0 +1,26 @@
+# A binding of one trait does not convert to another trait.
+trait Shape
+{
+	func me.area() Num
+	func me.scale(by Num)
+}
+
+object Square
+{
+	var me.side Num
+	init(side Num) { me.side = side }
+	func me.area() Num { return me.side * me.side }
+	func me.scale(by Num) { me.side = me.side * by }
+}
+impl Square as Shape { }
+
+trait Sized { func me.area() Num }
+impl Square as Sized { }
+
+init()
+{
+	var square = Square(1)
+	ref shape Shape = square
+	ref sized Sized = shape
+	IO.print("`sized.area()`")
+}

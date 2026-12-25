@@ -62,6 +62,11 @@ internal static class IrDump
 				writer.Write('!');
 				writeType(writer, type.target!);
 				break;
+			case IrTypeKind.Trait:
+				writer.Write("trait ");
+				writer.Write(type.name);
+				break;
+			case IrTypeKind.Table: writer.Write("table"); break;
 			default: writer.Write(type.name); break;
 		}
 	}
@@ -81,6 +86,25 @@ internal static class IrDump
 				writer.Write(" = ");
 				writeValue(writer, statement.value!);
 				writer.WriteLine();
+				break;
+
+			case IrStatementKind.CallTable:
+				if (statement.place != null)
+				{
+					writePlace(writer, statement.place);
+					writer.Write(" = ");
+				}
+				writer.Write("callTable ");
+				writeValue(writer, statement.value!);
+				writer.Write('[');
+				writer.Write(statement.label);
+				writer.Write("](");
+				for (int i = 0; i < statement.arguments!.Length; ++i)
+				{
+					if (i != 0) writer.Write(", ");
+					writeValue(writer, statement.arguments[i]);
+				}
+				writer.WriteLine(')');
 				break;
 
 			case IrStatementKind.Call:
@@ -263,6 +287,8 @@ internal static class IrDump
 			case IrUnaryOp.Not: return "not";
 			case IrUnaryOp.WeakIsValid: return "weakIsValid";
 			case IrUnaryOp.WeakFrom: return "weakFrom";
+			case IrUnaryOp.TraitFrom: return "traitFrom";
+			case IrUnaryOp.TraitPointer: return "traitPointer";
 			default: return "weakPointer";
 		}
 	}

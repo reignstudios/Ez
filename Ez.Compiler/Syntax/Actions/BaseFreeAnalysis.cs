@@ -15,6 +15,7 @@ internal static class BaseFreeAnalysis
 	// Why a parameter may be freed: a `free` of it, or a call that passes it to a parameter that may be freed.
 	private sealed class Cause
 	{
+		public TypeDefine? trait; // Set when the cause is a conversion to this trait.
 		public Token token;
 		public FuncDefine? callee;
 		public int calleeIndex;
@@ -47,6 +48,7 @@ internal static class BaseFreeAnalysis
 	// A `free` of an entity whose exact type is not known: it came from a field, a global or a call result.
 	private sealed class StoredFree
 	{
+		public TypeDefine? trait; // Set when the entity is not freed but converted to this trait.
 		public TypeDefine type = null!;
 		public Token name;
 		public Token token;
@@ -180,6 +182,40 @@ internal static class BaseFreeAnalysis
 		facts.frees.Add(index, cause);
 	}
 
+	// An entity given to a binding of trait type. The binding carries the functions and the destructors of the
+	// entity's static type, so this counts as a `free` of it: the instance must be exactly that type.
+	internal static void recordConversion(FuncDefine? function, Node value, TypeName? target, Token token)
+	{
+		if (function == null || token.isGenerated() || target == null || target.hasPointerMarks()) return;
+		var targetDefine = target.getTypeDefine();
+		var trait = targetDefine?.getTypeDefine() ?? targetDefine;
+		if (trait == null || !trait.isTrait()) return;
+		var source = entityOf(unwrap(value).getTypeName());
+		if (source == null) return;
+
+		var impl = source.findTraitImpl(trait);
+		if (impl != null && impl.type != source) TraitImpl.inheritedUses.Add(new TraitImpl.InheritedUse(source, impl, token));
+
+		var index = parameterOf(function, value);
+		if (index == noIndex)
+		{
+			if (hasExactType(function, value, source)) return;
+			var stored = new StoredFree();
+			stored.trait = trait;
+			stored.type = source;
+			stored.token = token;
+			stored.name = unwrap(value).findTail<Name>()?.token ?? token;
+			storedFrees.Add(stored);
+			return;
+		}
+		var facts = factsOf(function);
+		if (facts.frees.ContainsKey(index)) return;
+		var cause = new Cause();
+		cause.trait = trait;
+		cause.token = token;
+		facts.frees.Add(index, cause);
+	}
+
 	internal static void recordCall(FuncDefine? function, Call call)
 	{
 		var callee = call.funcDefine;
@@ -203,6 +239,7 @@ internal static class BaseFreeAnalysis
 		if (callee.parameters == null || call.arguments == null) return;
 		for (var i = 0; i < callee.parameters.Length && i < call.arguments.Length; ++i)
 		{
+			recordConversion(function, call.arguments[i], callee.parameters[i].getTypeName(), call.openToken);
 			var parameterType = entityOf(callee.parameters[i].getTypeName());
 			if (parameterType == null) continue;
 			recordArgument(function, call, call.arguments[i], call.arguments[i].getTypeName(), callee, i, parameterType);
@@ -279,7 +316,8 @@ internal static class BaseFreeAnalysis
 			if (text.Length > 0) text += ", ";
 			if (cause.callee == null)
 			{
-				text += $"`{functionName(function)}` frees `{parameterName(function, index)}` ({cause.token.toError()})";
+				if (cause.trait != null) text += $"`{functionName(function)}` gives `{parameterName(function, index)}` to a binding of the trait `{cause.trait.nameToken.toText()}` ({cause.token.toError()})";
+				else text += $"`{functionName(function)}` frees `{parameterName(function, index)}` ({cause.token.toError()})";
 				return text;
 			}
 			text += $"`{functionName(function)}` passes `{parameterName(function, index)}` to `{functionName(cause.callee)}` ({cause.token.toError()})";
@@ -332,6 +370,8 @@ internal static class BaseFreeAnalysis
 			if (derivedType == null) continue;
 			var name = stored.type.nameToken.toText();
 			var derived = derivedType.nameToken.toText();
+			if (stored.trait != null)
+				throw new Compiler.Error($"`{stored.name.toText()}` may refer to a `{derived}` ({derivedType.nameToken.toError()}), and a binding of the trait `{stored.trait.nameToken.toText()}` would treat it as `{name}`. Convert an entity where its exact type is known: a parameter, a local that holds what `{name}(...)` built, or the variable of an `all` loop: {stored.token.toError()}");
 			throw new Compiler.Error($"`{stored.name.toText()}` may refer to a `{derived}` ({derivedType.nameToken.toError()}), which this `free` would destroy as `{name}`. Free an entity through a binding of its exact type: a parameter, an `all` loop variable, or the local it was built into: {stored.token.toError()}");
 		}
 

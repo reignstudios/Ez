@@ -1,0 +1,23 @@
+# There is no way back from a binding of a trait to the type of the instance.
+trait Shape
+{
+	func me.area() Num
+	func me.scale(by Num)
+}
+
+object Square
+{
+	var me.side Num
+	init(side Num) { me.side = side }
+	func me.area() Num { return me.side * me.side }
+	func me.scale(by Num) { me.side = me.side * by }
+}
+impl Square as Shape { }
+
+init()
+{
+	var square = Square(1)
+	ref shape Shape = square
+	ref back Square = shape
+	IO.print("`back.side`")
+}

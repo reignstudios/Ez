@@ -1,0 +1,30 @@
+# A call through a binding of a trait may run any implementation, so it may grow the collection when one of them does.
+piece Thing
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+trait Filler { func me.fill(list List<Thing>) }
+
+object Doubler
+{
+	init() { }
+	func me.fill(list List<Thing>) { list.add(Thing(2)) }
+}
+impl Doubler as Filler { }
+
+func run(filler Filler)
+{
+	var list = List<Thing>()
+	list.add(Thing(1))
+	ref first = list[0]
+	filler.fill(list)
+	IO.print("`first.n`")
+}
+
+init()
+{
+	var doubler = Doubler()
+	run(doubler)
+}

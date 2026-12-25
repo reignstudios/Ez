@@ -25,6 +25,14 @@ public partial class Builder_C
 		var typeDefine = resolvedTypeName.getTypeDefine(); // Get the actual type define (ie, handle aliases).
 		if (typeDefine == null) throw new Compiler.Error($"TypeName's type define is null: {typeName.token.toError()}");
 
+		// A binding of trait type is the instance and the function table of its type.
+		if (context != DefineContext.Generic && (typeDefine.getTypeDefine() ?? typeDefine).isTrait())
+		{
+			writer.Write("struct EzTrait");
+			this.writeTypePointers(writer, resolvedTypeName);
+			return;
+		}
+
 		if (resolvedTypeName.genericArgs != null)
 		{
 			var prevSuppress = this.suppressGenericPathSuffix;

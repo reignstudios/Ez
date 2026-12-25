@@ -1,0 +1,35 @@
+# An entity read from a field may be of a derived type, so it is not given to a binding of a trait.
+trait Killable Entity
+{
+	func me.hurt(by Int)
+}
+
+entity Animal
+{
+	var me.health Int
+	init() { me.health = 10 }
+	func me.hurt(by Int) { me.health = me.health - by }
+}
+
+entity Dog Animal
+{
+	init() { me.base() }
+}
+
+impl Animal as Killable { }
+
+object Pen
+{
+	ref me.animal Animal!
+	init(animal Animal) { me.animal = animal }
+}
+
+func strike(target Killable) { target.hurt(3) }
+
+init()
+{
+	ref dog = Dog()
+	var pen = Pen(dog)
+	if pen.animal { strike(pen.animal) }
+	free dog
+}

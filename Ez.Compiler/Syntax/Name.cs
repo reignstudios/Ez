@@ -164,6 +164,10 @@ public class Name : Node
 		{
 			// Skip placeholder generic parameter defines.
 		}
+		else if (this.define is TypeDefine traitDefine && (traitDefine.getTypeDefine() ?? traitDefine).isTrait())
+		{
+			// A trait has no storage of its own to declare.
+		}
 		else if (this.define is TypeDefine typeDefine)
 		{
 			var actualTypeDef = typeDefine.getTypeDefine() ?? typeDefine;

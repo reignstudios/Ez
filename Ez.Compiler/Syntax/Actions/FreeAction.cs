@@ -77,6 +77,14 @@ public class FreeAction : KeyAction
 		var target = TakeAction.unwrapParentheses(this.node);
 		var bindingName = target is DotOperator dot ? dot.nodeB as Name : target as Name;
 		var binding = bindingName?.define as DataDefine;
+
+		// A borrow of a trait may refer to an `object`, which its owner destroys. Only a trait of `Entity` says otherwise.
+		if (this.keyToken.line >= 0 && actualTypeDef.isTrait() && actualTypeDef.isOwningHeapType() &&
+			target is Name { define: ParamDefine borrowed } && !borrowed.isIn())
+		{
+			var traitName = actualTypeDef.nameToken.toText();
+			throw new Compiler.Error($"`free` on a borrowed binding of the trait `{traitName}`: it may refer to an `object`, which its owner destroys. Take it as an `in` parameter, or declare the trait for entities (`trait {traitName} Entity`): {this.keyToken.toError()}");
+		}
 		this.clearsBinding = nodeTypeName?.isOptional() == true && binding != null && actualTypeDef.isOwningModifierAllowed();
 		if (this.keyToken.line >= 0 && actualTypeDef.isOwningModifierAllowed() &&
 			binding is VarDefine variable && (variable.isGlobal() || variable.isMember()) && !this.clearsBinding &&

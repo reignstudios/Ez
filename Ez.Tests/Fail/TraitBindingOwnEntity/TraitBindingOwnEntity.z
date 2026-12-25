@@ -1,0 +1,29 @@
+# An owner of trait type owns an `object`. No binding owns an entity.
+trait Shape
+{
+	func me.area() Num
+	func me.scale(by Num)
+}
+
+object Square
+{
+	var me.side Num
+	init(side Num) { me.side = side }
+	func me.area() Num { return me.side * me.side }
+	func me.scale(by Num) { me.side = me.side * by }
+}
+impl Square as Shape { }
+
+entity Blob
+{
+	init() { }
+	func me.area() Num { return 1 }
+	func me.scale(by Num) { }
+}
+impl Blob as Shape { }
+
+init()
+{
+	var shape Shape = Blob()
+	IO.print("`shape.area()`")
+}

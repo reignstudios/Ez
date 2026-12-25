@@ -41,9 +41,95 @@ internal sealed class TraitImpl
 		moduleUses.Add(new ModuleUse(module, impl));
 	}
 
+	private static TypeDefine? actualType(TypeName? typeName)
+	{
+		var define = typeName?.getTypeDefine();
+		return define?.getTypeDefine() ?? define;
+	}
+
+	// A value given to a binding of trait type, or a binding of trait type given to something else.
+	// The value must be an `object` or `entity` whose type implements the trait; nothing converts back.
+	internal static void validateConversion(TypeName? target, Node value, Token where)
+	{
+		if (where.isGenerated() || where.line < 0 || target == null) return;
+		value = TakeAction.unwrapParentheses(value);
+		if (value is Literal { token.kind: Token.Kind.NoneLiteral } || (value is not Call && value.isTypeName())) return;
+		var targetDefine = actualType(target);
+		var sourceName = value.getTypeName();
+		var sourceDefine = actualType(sourceName);
+		if (targetDefine == null || sourceDefine == null || sourceName == null || targetDefine == sourceDefine) return;
+		if (targetDefine is GenericDefine || sourceDefine is GenericDefine) return;
+		if (!targetDefine.isTrait() && !sourceDefine.isTrait()) return;
+		if (target.hasPointerMarks() || sourceName.hasPointerMarks()) return;
+
+		var targetText = targetDefine.nameToken.toText();
+		var sourceText = sourceDefine.nameToken.toText();
+		if (!targetDefine.isTrait())
+			throw new Compiler.Error($"A binding of the trait `{sourceText}` does not convert to `{targetText}`: it does not know the type of the instance it refers to: {where.toError()}");
+		if (sourceDefine.isTrait())
+			throw new Compiler.Error($"A binding of the trait `{sourceText}` does not convert to the trait `{targetText}`. Convert the instance where its own type is known: {where.toError()}");
+		if (!sourceDefine.isStoreHeap() || sourceDefine.isMemory())
+			throw new Compiler.Error($"A binding of the trait `{targetText}` refers to an `object` or an `entity`, and `{sourceText}` is declared as `{sourceDefine.keyToken.toText()}`. Use the trait as the constraint of a type parameter instead: {where.toError()}");
+		if (sourceDefine.findTraitImpl(targetDefine) == null)
+			throw new Compiler.Error($"`{sourceText}` does not implement `{targetText}`. Write `impl {sourceText} as {targetText} {{ }}`: {where.toError()}");
+		if (sourceDefine.isGeneric())
+			throw new Compiler.Error($"A generic type such as `{sourceText}` cannot be given to a binding of a trait yet: {where.toError()}");
+	}
+
+	// The traits `type` has a table for: an `object` or `entity` that is not generic, for each trait it implements
+	// itself or through a base type.
+	internal static List<TraitImpl> tablesOf(TypeDefine type)
+	{
+		var tables = new List<TraitImpl>();
+		if (type.isTrait() || !type.isStoreHeap() || type.isMemory() || type.isGeneric() || type.isAlias()) return tables;
+		if (type.hasAttribute<ExternAttribute>() || type.freeFuncDefine == null || InitDefault.isHeaderType(type)) return tables;
+		var current = type;
+		while (current != null)
+		{
+			if (current.traitImpls != null)
+			{
+				foreach (var impl in current.traitImpls) tables.Add(impl);
+			}
+			current = current.getBaseDefine();
+		}
+		return tables;
+	}
+
+	// The module of a type with tables declares the functions its tables hold.
+	private static void declareTables(CodeScope scope)
+	{
+		if (scope.typeDefines != null)
+		{
+			foreach (var type in scope.typeDefines)
+			{
+				foreach (var impl in tablesOf(type))
+				{
+					foreach (var target in impl.functions.Values)
+					{
+						type.ownModule?.addUsedFuncDefine(target);
+						if (target.ownModule != type.ownModule) target.isUsedByOtherModules = true;
+					}
+				}
+				if (type.definition is CodeScope body) declareTables(body);
+			}
+		}
+		if (scope.modules != null)
+		{
+			foreach (var module in scope.modules)
+			{
+				if (module.definition is CodeScope body) declareTables(body);
+			}
+		}
+	}
+
 	// Run once every `impl` is validated: the calling modules declare the functions they will call.
 	internal static void finish()
 	{
+		foreach (var package in Compiler.packages)
+		{
+			if (package.definition is CodeScope scope) declareTables(scope);
+		}
+
 		foreach (var use in moduleUses)
 		{
 			foreach (var target in use.impl.functions.Values)
@@ -62,6 +148,21 @@ internal sealed class TraitImpl
 		this.module = module;
 		this.token = token;
 		all.Add(this);
+	}
+
+	// Every function a trait declares that some type implements. A call through a binding of the trait may run
+	// any of its implementations, so what the analyses know of a declared function is what they know of all of those.
+	internal static List<FuncDefine> declaredFunctions()
+	{
+		var found = new List<FuncDefine>();
+		foreach (var impl in all)
+		{
+			foreach (var declared in impl.functions.Keys)
+			{
+				if (!found.Contains(declared)) found.Add(declared);
+			}
+		}
+		return found;
 	}
 
 	// The functions that implement a function of a trait, over every type that implements the trait.

@@ -1,0 +1,162 @@
+# A binding of trait type refers to an instance of any `object` that implements the trait, and a call on it
+# runs the function of that instance's type. `ref` borrows, `var` owns and destroys the instance as its own type.
+module Shapes
+{
+	trait Shape
+	{
+		func me.area() Num
+		func me.scale(by Num)
+		func me.name() Text
+	}
+
+	object Square
+	{
+		var me.side Num
+		init(side Num) { me.side = side }
+		fini() { Solids.destroyed = Solids.destroyed + 1 }
+		func me.area() Num { return me.side * me.side }
+		func me.scale(by Num) { me.side = me.side * by }
+		func me.name() Text { return "square" }
+	}
+	impl Square as Shape { }
+
+	# An `impl` written in the module of the trait, for a type of another module.
+	using TraitBindings.Solids
+	impl Disc as Shape
+	{
+		func me.scale(by Num) { me.radius = me.radius * by }
+	}
+}
+
+module Solids
+{
+	var destroyed Int @public = 0
+
+	object Disc
+	{
+		var me.radius Num
+		init(radius Num) { me.radius = radius }
+		fini() { destroyed = destroyed + 10 }
+		func me.area() Num { return 3 * me.radius * me.radius }
+		func me.name() Text { return "disc" }
+	}
+
+	# A derived type implements what its base implements, and is destroyed as itself.
+	object Ring Disc
+	{
+		init(radius Num) { me.base(radius) }
+		fini() { destroyed = destroyed + 100 }
+	}
+}
+
+using TraitBindings.Shapes
+using TraitBindings.Solids
+
+# An owner as a field, and an optional one.
+object Frame
+{
+	var me.shape Shape
+	var me.spare Shape?
+
+	init(in shape Shape)
+	{
+		me.shape = take shape
+		me.spare = nil
+	}
+
+	func me.area() Num { return me.shape.area() }
+}
+
+func doubled(shape Shape) Num
+{
+	shape.scale(2)
+	return shape.area()
+}
+
+func make(round Bool) out Shape
+{
+	if round { return Disc(2) }
+	return Square(2)
+}
+
+func larger(a Shape, b Shape) ref Shape
+{
+	if a.area() > b.area() { return a }
+	return b
+}
+
+func describe(shape Shape?) Text
+{
+	if shape == nil { return "nothing" }
+	return shape.name()
+}
+
+func borrows()
+{
+	var square = Square(1)
+	var disc = Disc(1)
+
+	ref shape Shape = square
+	if shape.area() != 1 { C.Lib.exit(1) }
+	shape = disc
+	if shape.area() != 3 { C.Lib.exit(2) }
+
+	if doubled(square) != 4 { C.Lib.exit(3) }
+	if square.side != 2 { C.Lib.exit(4) }
+	if doubled(disc) != 12 { C.Lib.exit(5) }
+
+	ref chosen = larger(square, disc)
+	if chosen.name() != "disc" { C.Lib.exit(6) }
+	if chosen != shape { C.Lib.exit(7) }
+	ref other Shape = square
+	if chosen == other { C.Lib.exit(8) }
+
+	# Through a borrow of the base type: the functions are the base's.
+	var ring = Ring(1)
+	ref base Disc = ring
+	ref viaBase Shape = base
+	if viaBase.area() != 3 { C.Lib.exit(9) }
+}
+
+func owners()
+{
+	var first Shape = Square(3)
+	if first.area() != 9 { C.Lib.exit(20) }
+
+	var made = make(true)
+	if made.name() != "disc" { C.Lib.exit(21) }
+	made = make(false)
+	if destroyed != 10 { C.Lib.exit(22) }
+	if made.name() != "square" { C.Lib.exit(23) }
+
+	var frame = Frame(Ring(1))
+	if frame.area() != 3 { C.Lib.exit(24) }
+	if describe(frame.spare) != "nothing" { C.Lib.exit(25) }
+	frame.spare = Square(1)
+	if describe(frame.spare) != "square" { C.Lib.exit(26) }
+	ref fallback = frame.spare ?? frame.shape
+	if fallback.name() != "square" { C.Lib.exit(27) }
+
+	var shapes = List<Shape>()
+	shapes.add(Square(1))
+	shapes.add(Disc(1))
+	shapes.add(Ring(1))
+	var total Num = 0
+	for shape = shapes.each() { total = total + shape.area() }
+	if total != 7 { C.Lib.exit(28) }
+	shapes.removeInOrder(1)
+	if destroyed != 20 { C.Lib.exit(29) }
+	if shapes.count != 2 or shapes[1].name() != "disc" { C.Lib.exit(30) }
+}
+
+init()
+{
+	borrows()
+	# `square`, `disc` and `ring` of `borrows`: 1 + 10 + 110.
+	if destroyed != 121 { C.Lib.exit(40) }
+
+	destroyed = 0
+	owners()
+	# The first disc and the removed one, then `shapes` (1 + 110), `frame` (110 + 1), `made` (1) and `first` (1).
+	if destroyed != 244 { C.Lib.exit(41) }
+}

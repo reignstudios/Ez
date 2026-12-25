@@ -103,7 +103,11 @@ public partial class Builder_C
 			if (funcDef.ownDefine is TypeDefine funcOwnTypeDef)
 			{
 				var ownExternAttr = funcOwnTypeDef.getAttribute<ExternAttribute>();
-				if (ownExternAttr != null)
+				if (funcOwnTypeDef.isTrait())
+				{
+					writer.Write("struct EzTrait");
+				}
+				else if (ownExternAttr != null)
 				{
 					this.writeExtern(writer, ownExternAttr);
 				}
@@ -112,7 +116,7 @@ public partial class Builder_C
 					this.writeTypeStart(writer, funcOwnTypeDef);
 				}
 
-				if (funcOwnTypeDef.isReceiverByReference()) writer.Write('*');
+				if (funcOwnTypeDef.isReceiverByReference() && !funcOwnTypeDef.isTrait()) writer.Write('*');
 			}
 			else
 			{

@@ -37,10 +37,33 @@ internal static class BorrowStoreAnalysis
 			collect((CodeScope)function.definition!, function, found);
 		}
 
+		var declared = TraitImpl.declaredFunctions();
+		foreach (var function in declared) facts[function] = new Facts();
+
 		bool changed;
 		do
 		{
 			changed = false;
+			// A function of a trait stores what any of its implementations stores.
+			foreach (var function in declared)
+			{
+				var own = facts[function];
+				foreach (var target in TraitImpl.implementationsOf(function))
+				{
+					if (!facts.TryGetValue(target, out var targetFacts)) continue;
+					foreach (var store in targetFacts.stores)
+					{
+						if (find(own, store.root) != null) continue;
+						var lifted = new Store();
+						lifted.root = store.root;
+						lifted.token = store.token;
+						lifted.callee = store.callee;
+						lifted.calleeRoot = store.calleeRoot;
+						own.stores.Add(lifted);
+						changed = true;
+					}
+				}
+			}
 			foreach (var function in functions)
 			{
 				var own = facts[function];

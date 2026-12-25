@@ -1,0 +1,31 @@
+# A binding of trait type refers to an `object` or an `entity`. A `struct` uses the trait as a constraint.
+trait Shape
+{
+	func me.area() Num
+	func me.scale(by Num)
+}
+
+object Square
+{
+	var me.side Num
+	init(side Num) { me.side = side }
+	func me.area() Num { return me.side * me.side }
+	func me.scale(by Num) { me.side = me.side * by }
+}
+impl Square as Shape { }
+
+struct Dot
+{
+	var me.n Num
+	init() { me.n = 1 }
+	func me.area() Num { return me.n }
+	func me.scale(by Num) { me.n = me.n * by }
+}
+impl Dot as Shape { }
+
+init()
+{
+	var dot = Dot()
+	ref shape Shape = dot
+	IO.print("`shape.area()`")
+}

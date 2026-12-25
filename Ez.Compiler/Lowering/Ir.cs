@@ -24,7 +24,9 @@ internal sealed class IrTarget
 
 // ---
 
-internal enum IrTypeKind { Void, Primitive, Struct, Union, Enum, Pointer, Weak }
+// Trait: a reference to an instance of any type that implements a trait, as the instance and its function table.
+// Table: the function table of one implementing type; it is only named, never stored.
+internal enum IrTypeKind { Void, Primitive, Struct, Union, Enum, Pointer, Weak, Trait, Table }
 internal enum IrNumeric { None, Signed, Unsigned, Decimal }
 
 internal sealed class IrType
@@ -58,6 +60,13 @@ internal sealed class IrType
 		return new IrType { kind = IrTypeKind.Weak, target = target };
 	}
 
+	internal static IrType trait(string name)
+	{
+		return new IrType { kind = IrTypeKind.Trait, name = name };
+	}
+
+	internal static readonly IrType tableType = new IrType { kind = IrTypeKind.Table };
+
 	// Structural equality. `const` is ignored: it does not change the representation.
 	internal static bool same(IrType a, IrType b)
 	{
@@ -66,6 +75,7 @@ internal sealed class IrType
 		switch (a.kind)
 		{
 			case IrTypeKind.Void: return true;
+			case IrTypeKind.Table: return true;
 			case IrTypeKind.Pointer:
 			case IrTypeKind.Weak:
 				return same(a.target!, b.target!);
@@ -144,7 +154,9 @@ internal sealed class IrPlace
 // ---
 
 internal enum IrValueKind { Integer, Decimal, Bool, Nil, Text, Symbol, Read, AddressOf, Unary, Binary, Cast, Reinterpret }
-internal enum IrUnaryOp { Negate, Not, WeakIsValid, WeakFrom, WeakPointer }
+// TraitFrom: the trait reference of an instance pointer, with the table named by `text`.
+// TraitPointer: the instance a trait reference refers to.
+internal enum IrUnaryOp { Negate, Not, WeakIsValid, WeakFrom, WeakPointer, TraitFrom, TraitPointer }
 
 internal enum IrBinaryOp
 {
@@ -219,6 +231,11 @@ internal sealed class IrValue
 		return new IrValue(IrValueKind.Unary, type) { unaryOp = op, a = a };
 	}
 
+	internal static IrValue traitFrom(IrValue instance, string table, IrType type)
+	{
+		return new IrValue(IrValueKind.Unary, type) { unaryOp = IrUnaryOp.TraitFrom, a = instance, text = table };
+	}
+
 	internal static IrValue binary(IrBinaryOp op, IrValue a, IrValue b, IrType type)
 	{
 		return new IrValue(IrValueKind.Binary, type) { binaryOp = op, a = a, b = b };
@@ -251,20 +268,21 @@ internal sealed class IrSwitchCase
 	}
 }
 
-internal enum IrStatementKind { Assign, Call, If, Switch, Loop, Block, Break, Continue, Return, Drop, FreeScope, Abort }
+internal enum IrStatementKind { Assign, Call, CallTable, If, Switch, Loop, Block, Break, Continue, Return, Drop, FreeScope, Abort }
 
 internal sealed class IrStatement
 {
 	internal IrStatementKind kind;
 	internal Token? token; // Source position, for diagnostics.
-	internal IrPlace? place; // Assign: destination. Call: result, or null.
-	internal IrValue? value; // Assign, If: condition, Switch: integer or enum operand, Return, Drop: argument.
+	internal IrPlace? place; // Assign: destination. Call, CallTable: result, or null.
+	internal IrValue? value; // Assign, If: condition, Switch: integer or enum operand, Return, Drop: argument. CallTable: the trait reference.
+	internal IrType? type; // CallTable: the type of the result.
 	internal List<IrSwitchCase>? cases; // Switch.
 	internal string? symbol; // Call and Drop: function.
 	internal IrValue[]? arguments; // Call.
 	internal List<IrStatement>? body; // If, Loop, Block, FreeScope.
 	internal List<IrStatement>? elseBody; // If. FreeScope: drains what was lost in the scope and leaves it.
-	internal int label; // Loop, Block, Break.
+	internal int label; // Loop, Block, Break. CallTable: the index of the function in the table.
 	internal string? text; // Abort: message literal.
 
 	private IrStatement(IrStatementKind kind)
@@ -280,6 +298,12 @@ internal sealed class IrStatement
 	internal static IrStatement call(string symbol, IrValue[] arguments, IrPlace? result)
 	{
 		return new IrStatement(IrStatementKind.Call) { symbol = symbol, arguments = arguments, place = result };
+	}
+
+	// Calls entry `slot` of the table a trait reference carries. The first argument is its instance.
+	internal static IrStatement callTable(IrValue trait, int slot, IrValue[] arguments, IrPlace? result, IrType resultType)
+	{
+		return new IrStatement(IrStatementKind.CallTable) { value = trait, label = slot, arguments = arguments, place = result, type = resultType };
 	}
 
 	internal static IrStatement branch(IrValue condition, List<IrStatement> body, List<IrStatement>? elseBody)

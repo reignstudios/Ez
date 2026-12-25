@@ -160,8 +160,10 @@ public class TypeDefine : KeyDefine
 
 	internal bool isStoreHeap()
 	{
+		// A binding of trait type refers to an instance on the heap, as a binding of an `object` or `entity` type does.
 		return this.keyToken.kind
-			is Token.Kind.ObjectKeyword
+			is Token.Kind.TraitKeyword
+			or Token.Kind.ObjectKeyword
 			or Token.Kind.EntityKeyword
 			or Token.Kind.ErrorKeyword
 			or Token.Kind.MemoryKeyword;
@@ -193,6 +195,8 @@ public class TypeDefine : KeyDefine
 
 	internal bool isOwningHeapType()
 	{
+		// `var x Trait` owns an `object` that implements the trait. An entity is never owned by a binding.
+		if (this.isTrait()) return this.traitCategory == null || !this.traitCategory.isEntity();
 		return this.keyToken.kind
 			is Token.Kind.ObjectKeyword
 			or Token.Kind.ErrorKeyword
@@ -694,6 +698,30 @@ public class TypeDefine : KeyDefine
 		return this.keyToken.kind == Token.Kind.TraitKeyword;
 	}
 
+	// The table of an implementing type starts with its two destructors, then holds the trait's functions as declared.
+	internal const int traitFixedSlots = 2;
+
+	internal List<FuncDefine> traitFunctions()
+	{
+		var functions = new List<FuncDefine>();
+		if (this.definition is CodeScope scope && scope.funcDefines != null)
+		{
+			foreach (var function in scope.funcDefines)
+			{
+				if (function != this.freeFuncDefine && function != this.killFuncDefine) functions.Add(function);
+			}
+		}
+		return functions;
+	}
+
+	internal int traitSlot(FuncDefine function)
+	{
+		if (function == this.freeFuncDefine) return 0;
+		if (function == this.killFuncDefine) return 1;
+		var index = this.traitFunctions().IndexOf(function);
+		return index < 0 ? -1 : index + traitFixedSlots;
+	}
+
 	// The `impl` that makes this type implement `trait`: its own, or the one of a base type.
 	internal TraitImpl? findTraitImpl(TypeDefine trait)
 	{
@@ -787,7 +815,8 @@ public class TypeDefine : KeyDefine
 
 	private bool hasFreeFunc()
 	{
-		return this.isOwningHeapType() ||
+		return this.isTrait() ||
+			this.isOwningHeapType() ||
 			this.isEntity() ||
 			this.isAspect() ||
 			this.isOwningInlineType();
@@ -799,6 +828,14 @@ public class TypeDefine : KeyDefine
 		if (this.definition is not CodeScope codeDef) return; // TODO: Throw error?
 
 		freeFuncDefine = this.injectDestructor(codeDef, _free_NameToken);
+		if (this.isTrait())
+		{
+			// Declarations: the table of the implementing type holds its destructors.
+			killFuncDefine = this.injectDestructor(codeDef, _kill_NameToken);
+			freeFuncDefine.isDeclaration = true;
+			killFuncDefine.isDeclaration = true;
+			return;
+		}
 		if (this.isOwningInlineType() || this.isAspect())
 		{
 			killFuncDefine = this.injectDestructor(codeDef, _kill_NameToken);
@@ -859,7 +896,7 @@ public class TypeDefine : KeyDefine
 		if (this.ownModule == null) return; // TODO: Throw error?
 		if (this.definition is not CodeScope) return; // TODO: Throw error?
 
-		if (this.freeFuncDefine == null) return;
+		if (this.freeFuncDefine == null || this.isTrait()) return;
 		if (this.isOwningInlineType() || this.isAspect())
 		{
 			if (this.killFuncDefine?.definition is CodeScope killCode && this.freeFuncDefine.definition is CodeScope freeCode)
@@ -1737,7 +1774,15 @@ public class TypeDefine : KeyDefine
 	}
 
 	public bool isDerivedFrom(TypeDefine? ancestor) { return this.getBaseDepth(ancestor) > 0; }
-	public bool isSameOrDerivedFrom(TypeDefine? ancestor) { return this.getBaseDepth(ancestor) >= 0; }
+	// True as well for a type that implements the trait `ancestor`: its instances convert to a binding of the trait.
+	public bool isSameOrDerivedFrom(TypeDefine? ancestor)
+	{
+		if (this.getBaseDepth(ancestor) >= 0) return true;
+		var trait = ancestor?.getTypeDefine() ?? ancestor;
+		if (trait == null || !trait.isTrait()) return false;
+		var own = this.getTypeDefine() ?? this;
+		return own.isStoreHeap() && !own.isTrait() && own.findTraitImpl(trait) != null;
+	}
 	
 	// ---
 
@@ -2351,6 +2396,7 @@ public class TypeDefine : KeyDefine
 	{
 		switch (this.keyToken.kind)
 		{
+			case Token.Kind.TraitKeyword:
 			case Token.Kind.ObjectKeyword:
 			case Token.Kind.MemoryKeyword:
 			case Token.Kind.EntityKeyword:

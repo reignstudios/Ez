@@ -1,0 +1,39 @@
+# A call through a binding of a trait may store a borrow when one of the implementations does.
+object Item
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+tuple Pair
+{
+	ref me.item Item
+	init(item Item) { me.item = item }
+}
+
+trait Aimer { func me.aim(pair Pair, item Item) }
+
+object Pointer
+{
+	init() { }
+	func me.aim(pair Pair, item Item) { pair.item = item }
+}
+impl Pointer as Aimer { }
+
+func run(aimer Aimer)
+{
+	var outer = Item(1)
+	var pair = Pair(outer)
+	free
+	{
+		var inner = Item(2)
+		aimer.aim(pair, inner)
+	}
+	IO.print("`pair.item.n`")
+}
+
+init()
+{
+	var pointer = Pointer()
+	run(pointer)
+}

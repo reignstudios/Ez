@@ -78,8 +78,8 @@ An optional mark (`T?`) cannot be combined with `in` or `out` on a `piece` or `t
 ## Function parameters and return bindings
 
 - **Default parameter (`x T`)**:
-	- Non-owning borrow (`ref`) for pass-by-reference types: `object`, `memory`, `error`, `entity`, `aspect`, `piece`, `tuple`
-	- Data-copy for pass-by-value types: `enum`, `union`, `struct`, `trait`
+	- Non-owning borrow (`ref`) for pass-by-reference types: `object`, `memory`, `error`, `entity`, `aspect`, `piece`, `tuple`, and a `trait` ([Types.md](Types.md), "`trait`")
+	- Data-copy for pass-by-value types: `enum`, `union`, `struct`
 
 - **`ref` parameter (`ref x T`)**: Explicit non-owning borrow.
 	- **Allowed types**: **all** types.

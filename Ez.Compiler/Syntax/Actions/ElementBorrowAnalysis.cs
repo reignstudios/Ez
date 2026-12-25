@@ -51,10 +51,28 @@ internal static class ElementBorrowAnalysis
 			collect((CodeScope)function.definition!, function, found);
 		}
 
+		var declared = TraitImpl.declaredFunctions();
+		foreach (var function in declared) facts[function] = new Facts();
+
 		bool changed;
 		do
 		{
 			changed = false;
+			// A function of a trait moves what any of its implementations moves.
+			foreach (var function in declared)
+			{
+				var own = facts[function];
+				foreach (var target in TraitImpl.implementationsOf(function))
+				{
+					if (!facts.TryGetValue(target, out var targetFacts)) continue;
+					foreach (var move in targetFacts.moves)
+					{
+						if (has(own, move)) continue;
+						own.moves.Add(move);
+						changed = true;
+					}
+				}
+			}
 			foreach (var function in functions)
 			{
 				var own = facts[function];

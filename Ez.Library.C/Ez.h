@@ -34,6 +34,25 @@ static inline int EzWeak_isEqual(struct EzWeak a, struct EzWeak b)
 	return a.ptr == b.ptr && a.genID == b.genID;
 }
 
+/* --- EzTrait --- */
+
+/* A function of a table is stored under this type and called as the function it is. */
+typedef void EzTraitFunction(void);
+
+/* A reference to an instance of any type that implements a trait: the instance, and the functions of its type.
+   Entry 0 of a table destroys the instance. */
+struct EzTrait
+{
+	void *ptr;
+	EzTraitFunction* const* table;
+};
+
+static inline struct EzTrait EzTrait(void *ptr, EzTraitFunction* const* table)
+{
+	struct EzTrait ref = { ptr, ptr ? table : 0 };
+	return ref;
+}
+
 /* --- EzFixedAlloc --- */
 
 #if defined(_WIN32)

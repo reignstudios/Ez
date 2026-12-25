@@ -147,8 +147,6 @@ public class Module : KeyDefine
 	public void addUsedFuncDefine(FuncDefine funcDefine, bool asDefault = false)
 	{
 		if (funcDefine.isInjectedInit && !asDefault) funcDefine.isInjectedInitUsed = true;
-		// A function of a trait is a declaration: the functions that implement it are recorded per specialization.
-		if (funcDefine.ownDefine is TypeDefine owner && owner.isTrait()) return;
 		if (this.usedFuncDefines == null) this.usedFuncDefines = new FuncDefine[0];
 		if (this.usedFuncDefines.Contains(funcDefine)) return; // Already have it.
 

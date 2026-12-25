@@ -1,6 +1,6 @@
 ---
 title: Trait
-description: A set of functions that several types provide, and impl Type as Trait to implement it.
+description: A set of functions that several types provide, impl Type as Trait to implement it, and bindings that refer to any implementing instance.
 nav_order: 2110
 ---
 
@@ -12,6 +12,8 @@ A `trait` names a set of functions. A type implements it with `impl Type as Trai
 
 A trait says what a type can do without saying what the type is. A `Square` and a `Disc` have nothing in common but that both have an area and can be scaled, and `Shape` gives that a name. The type keeps its own functions: where it already has what the trait asks for, the `impl` is empty, and where it does not, the `impl` writes the rest.
 
+A trait is used in two ways. As the type of a binding, `shape Shape`, one piece of code works with instances of different types and each call finds the right function as the program runs. As the constraint of a type parameter, `<Item Shape>`, the code is written once and compiled for each type, with direct calls.
+
 ## Example
 
 ```ez
@@ -21,7 +23,7 @@ trait Shape
 	func me.scale(by Num)
 }
 
-struct Square
+object Square
 {
 	var me.side Num
 	init(side Num) { me.side = side }
@@ -45,24 +47,26 @@ impl Disc as Shape
 	func me.scale(by Num) { me.radius = me.radius * by }
 }
 
-# A type parameter constrained to the trait: `me.item` has the functions of `Shape`.
-object Frame<Item Shape>
+# A borrow of any shape.
+func doubled(shape Shape) Num
 {
-	var me.item Item
-	init(in item Item) { me.item = take item }
-
-	func me.doubled() Num
-	{
-		me.item.scale(2)
-		return me.item.area()
-	}
+	shape.scale(2)
+	return shape.area()
 }
 
 init()
 {
-	var square = Frame<Square>(Square(2))
-	var disc = Frame<Disc>(Disc(1))
-	IO.print("square `square.doubled()`, disc `disc.doubled()`")
+	var square = Square(2)
+	IO.print("square `doubled(square)`")
+
+	# Owners of any shapes. Each is destroyed as its own type.
+	var shapes = List<Shape>()
+	shapes.add(Square(1))
+	shapes.add(Disc(1))
+
+	var total Num = 0
+	for shape = shapes.each() { total = total + shape.area() }
+	IO.print("total `total`")
 }
 ```
 
@@ -71,14 +75,16 @@ init()
 - A trait holds function declarations only, without a body.
 - `impl Type as Trait` is written in the module of the type or of the trait, once for each pair.
 - Every function of the trait must be there, with the same parameters and result.
-- A trait may be limited to one category: `trait Killable Entity`.
 - A derived type implements what its base implements.
-- `<Item Shape>` constrains a type parameter. Each use (`Frame<Square>`) calls its type's own functions directly. A function takes one the same way: `func show(T Shape, item T)`.
+- A binding of trait type refers to an `object` or an `entity`. `ref` borrows; `var`, `in` and `out` own.
+- Through the binding only the functions of the trait are reached. Nothing converts back to the type, and a binding is not copied.
+- A `struct` or another value type uses a trait as a constraint: `<Item Shape>` on a type, `func show(T Shape, item T)` on a function. See [Generics](Generics.md).
+- A trait may be limited to one category: `trait Killable Entity`. A binding of such a trait may be freed.
 - A function that implements a trait function cannot `fail` or `fault` yet.
 
 ## Status
 
-Declaring a trait, implementing it and using it as a constraint work. A **binding** of trait type, which refers to any implementing instance and decides at run time which function to call, is planned and is an error until then. There is no downcast.
+Not there yet: a weak reference of trait type (`ref x Shape!`), a generic type behind a binding of a trait, and effects (`fail`, `fault`) on trait functions.
 
 ## Specification
 

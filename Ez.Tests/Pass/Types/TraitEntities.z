@@ -1,0 +1,68 @@
+# A trait of `Entity`: only an `entity` implements it, a binding of it borrows, and it may be freed.
+# The entity is destroyed as its own type.
+var finished Int = 0
+
+trait Killable Entity
+{
+	func me.hurt(by Int)
+	func me.isAlive() Bool
+}
+
+entity Animal
+{
+	var me.health Int
+	init(health Int) { me.health = health }
+	fini() { finished = finished + 1 }
+	func me.hurt(by Int) { me.health = me.health - by }
+	func me.isAlive() Bool { return me.health > 0 }
+}
+
+entity Dog Animal
+{
+	init() { me.base(5) }
+	fini() { finished = finished + 10 }
+}
+
+entity Wall
+{
+	var me.cracks Int
+	init() { me.cracks = 0 }
+	fini() { finished = finished + 100 }
+}
+
+impl Animal as Killable { }
+impl Wall as Killable
+{
+	func me.hurt(by Int) { me.cracks = me.cracks + by }
+	func me.isAlive() Bool { return me.cracks < 3 }
+}
+
+# Returns true when the target was destroyed.
+func strike(target Killable, by Int) Bool
+{
+	target.hurt(by)
+	if target.isAlive() { return false }
+	free target
+	return true
+}
+
+init()
+{
+	ref animal = Animal(4)
+	ref dog = Dog()
+	ref wall = Wall()
+
+	if strike(animal, 1) { C.Lib.exit(1) }
+	if animal.health != 3 { C.Lib.exit(2) }
+	if strike(wall, 2) { C.Lib.exit(3) }
+
+	if !strike(animal, 3) { C.Lib.exit(4) }
+	if finished != 1 { C.Lib.exit(5) }
+
+	# The dog is destroyed as a `Dog`: both `fini` run.
+	if !strike(dog, 9) { C.Lib.exit(6) }
+	if finished != 12 { C.Lib.exit(7) }
+
+	if !strike(wall, 1) { C.Lib.exit(8) }
+	if finished != 112 { C.Lib.exit(9) }
+}

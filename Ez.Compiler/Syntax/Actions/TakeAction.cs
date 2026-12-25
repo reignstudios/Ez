@@ -1367,6 +1367,7 @@ public class TakeAction : KeyAction
 				analyzeOwningValue(returnAction.result, returnDefine, invalidated);
 				rejectSharedOwner(returnAction.result, returnDefine, returnDefine?.getTypeName(), returnAction.keyToken);
 				rejectOwningUpcast(returnAction.result, returnDefine, returnDefine?.getTypeName(), returnAction.keyToken);
+				BaseFreeAnalysis.recordConversion(analyzedFunction, returnAction.result, returnDefine?.getTypeName(), returnAction.keyToken);
 			}
 
 			returnAction.freeScopeExits.Clear();
@@ -1584,6 +1585,7 @@ public class TakeAction : KeyAction
 					}
 					rejectSharedOwner(varDefine.assignment.node, varDefine, varDefine.getTypeName(), varDefine.nameToken);
 					rejectOwningUpcast(varDefine.assignment.node, varDefine, varDefine.getTypeName(), varDefine.nameToken);
+					BaseFreeAnalysis.recordConversion(analyzedFunction, varDefine.assignment.node, varDefine.getTypeName(), varDefine.nameToken);
 				}
 				
 				invalidated.Remove(varDefine);
@@ -1835,6 +1837,18 @@ public class TakeAction : KeyAction
 		if (type == null || type.isWeak() || type.hasPointerMarks()) return;
 		var typeDefine = type.getTypeDefine();
 		var target = typeDefine?.getTypeDefine() ?? typeDefine;
+
+		// An owner of a trait owns an `object`. No binding owns an entity.
+		if (target != null && target.isTrait() && target.isOwningHeapType())
+		{
+			var given = unwrapParentheses(value).getTypeName();
+			var givenDefine = given?.getTypeDefine();
+			givenDefine = givenDefine?.getTypeDefine() ?? givenDefine;
+			if (given != null && !given.hasPointerMarks() && givenDefine != null && givenDefine.isEntity())
+				throw new Compiler.Error($"`{givenDefine.nameToken.toText()}` is an `entity`, which no binding owns, and this binding of the trait `{target.nameToken.toText()}` is an owner. Declare it with `ref`: {token.toError()}");
+			return;
+		}
+
 		if (target == null || target is GenericDefine || (!target.isObject() && !target.isError()) || InitDefault.isHeaderType(target)) return;
 
 		var valueType = unwrapParentheses(value).getTypeName();
@@ -2310,6 +2324,8 @@ public class TakeAction : KeyAction
 						rejectSharedOwner(binOp.nodeB, binOp.nodeA.findTail<Name>()?.define as DataDefine, lhs.getTypeName(), binOp.token, isRefValue(lhs));
 					if (binOp.funcDefine == null)
 						rejectOwningUpcast(binOp.nodeB, binOp.nodeA.findTail<Name>()?.define as DataDefine, lhs.getTypeName(), binOp.token);
+					if (binOp.funcDefine == null)
+						BaseFreeAnalysis.recordConversion(analyzedFunction, binOp.nodeB, lhs.getTypeName(), binOp.token);
 					var wasAssigned = destination == null || invalidated.mayBeAssigned(destination);
 					if (binOp.funcDefine == null && destination != null && lhs is not TypeName)
 					{

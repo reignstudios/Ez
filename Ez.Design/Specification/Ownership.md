@@ -17,8 +17,8 @@ The bindings these operations act on are defined in [Bindings.md](Bindings.md). 
 		- It runs on the **new** record, as `me`, after every field has been copied from the source by the rules above. A raw pointer field therefore still holds the source's pointer when it starts, and the body decides what the copy owns: duplicate the memory and assign the field, or count a shared block.
 		- It runs for `copy value`, and inside the generated copy of any type that owns the piece or tuple in a field. A base type's `copy` runs before a derived one.
 		- It accepts attributes, such as `@unsafe`. Other type categories cannot declare one.
-	- **Shallow-copy types**: `enum`, `union`, `struct`, `trait`
-	- **Not copyable**: `memory` and `error`. `copy` of one is a compile-time error.
+	- **Shallow-copy types**: `enum`, `union`, `struct`
+	- **Not copyable**: `memory`, `error` and a binding of `trait` type. `copy` of one is a compile-time error.
 	- **Automatic copies (`@autoCopy`)**: a `piece` or `tuple` that declares `copy` may be marked `@autoCopy`. A value of such a type that keeps its owner is then copied, as if `copy` were written, where another owner takes it.
 		- The places: the value of a `var`, `out` or global declaration; the right side of `=` when the left is an owner (a `var`, `out` or `in` binding, a field, or `r[]`); an argument to an `in` parameter; and the value of a `return` from a function with an `out` result.
 		- The values that keep their owner: a `var` local, a global, a borrowed parameter, a `ref`, a loop variable, a field, an item reached through an index operator that returns a borrow, `r[]`, and a literal given to an `in` parameter.

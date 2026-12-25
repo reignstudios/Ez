@@ -55,6 +55,7 @@ public class ReturnAction : KeyAction
 			if (funcDef.returnDefine.isOut() && !this.keyToken.isGenerated())
 				this.result = AutoCopy.wrap(this.result, funcDef.returnDefine.getTypeName(), ownModule, ownScope, this.keyToken);
 			BoolRules.validateConversion(funcDef.returnDefine.getTypeName(), this.result, this.keyToken);
+			TraitImpl.validateConversion(funcDef.returnDefine.getTypeName(), this.result, this.keyToken);
 			FreeScope.validateReturnEscape(this, funcDef, ownScope);
 			CopyAction.validateOwningTarget(this.result, funcDef.returnDefine.getEffectiveKeyKind());
 			if (funcDef.returnDefine.isOut()) Call.markOwnerConsumed(this.result);

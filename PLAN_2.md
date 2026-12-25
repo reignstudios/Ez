@@ -108,13 +108,19 @@ Each stage ends with the suite passing, its rules in the specification, and its 
 - `Zeroable` on `Array<Item, count>`, and `Numeric`, answered by the compiler.
 - The `==` on a `T` that fails in the C compiler today becomes a compile error without the constraint.
 
-### Stage 4: trait bindings
+### Stage 4: trait bindings (done, without weak references)
 
-- The three forms of rule 12 as locals, parameters, results and fields; the vtable per pair, emitted with the `impl`; calls through it; `var x Trait` dropping through the `free` entry.
-- The conversion rule (15) as one more case of `BaseFreeAnalysis`.
-- Weak trait references: `ref x Trait!` checks `genID` like any weak reference.
-- Effects of calls through a trait binding (rule 2).
-- The specification: `Types.md` (`trait` section, Review note removed, "Type extensions"), `Bindings.md`, `Ownership.md` (the shallow-copy lists name `trait` today, which is wrong for an owner), `Errors.md`; documentation pages for traits and constraints.
+- **Representation.** A binding of trait type is two words, `struct EzTrait { ptr, table }` in `Ez.h`, one C type for every trait. In the IR it is a type of kind `Trait`; `TraitFrom` builds one from an instance and a table symbol, `TraitPointer` reads the instance, and the statement `CallTable` calls an entry of the table as the function it is.
+- **Tables.** One per implementing type and trait, also for a type that implements through a base: `<Type>__as_<Trait>`, written by the module of the type after its functions (`Builder_C.writeTraitTables`), and declared `extern` in each function that converts. Entries 0 and 1 are the type's `_free` and `_kill`; the trait's functions follow in the order the trait declares them.
+- **Dispatch.** A function a trait declares, and the `_free` and `_kill` injected into a trait, are lowered as a small function that calls its entry (`Lowering.lowerDispatch`). So a call on a binding, a drop of an owner and the drop of a field are ordinary calls, and the ownership pass needed no new case.
+- **In the front end** a trait counts as a heap type (`isStoreHeap`, `isHeapType`) and, unless it is a trait of `Entity`, as an owning one (`isOwningHeapType`). A type that implements a trait counts as derived from it for the argument and assignment checks (`isSameOrDerivedFrom`).
+- **Rules checked**: what converts (`TraitImpl.validateConversion`, at a declaration, an assignment and a `return`; a call argument through the overload match), no copy, `free` only through a trait of `Entity` or an owner, an owner is not given an entity, and rule 15 for entities (`BaseFreeAnalysis.recordConversion`).
+- **Rule 15 is narrower than planned.** It applies to entities only. A borrow of an `object` through its base type converts freely: the table then holds the base's destructors, and a borrow never destroys an object.
+- **The step A facts through a trait call**: a function of a trait moves items, stores a borrow and returns a part of a field when any implementation does (`ElementBorrowAnalysis`, `BorrowStoreAnalysis`, `AccessAnalysis`; `MutationAnalysis` since stage 1).
+- **`List<Shape>` works**: generic code takes the size from the lowered type, so the gotcha below did not bite.
+- Tests: `Fail/TraitBindingWeak`, `TraitBindingStruct`, `TraitBindingNotImplemented`, `TraitBindingBack`, `TraitBindingOther`, `TraitBindingCopy`, `TraitBindingConst`, `TraitBindingFree`, `TraitBindingOwnEntity`, `TraitBindingEntityBase`, `TraitBindingEntityStored`, `TraitBindingInheritedFree`, `TraitCallGrow`, `TraitCallStore`, `Pass/Types/TraitBindings.z`, `Pass/Types/TraitEntities.z`. Spec: `Types.md` ("`trait`"), `Bindings.md`, `Ownership.md`. Pages: `Trait.md`, `Generics.md`.
+- **Left open** (in `TODO.md`): `ref x Trait!`, which step 3 needs for `all` loops over a trait; finalizing the instance of an owning global of trait type at program exit; a generic type behind a binding; effects (question 3).
+- **Found on the way, not part of this step** (in `TODO.md`): a `piece` local declared without a value is not checked for "assigned before use"; `free` on a borrowed `object` parameter is accepted.
 
 ### Not in this step
 

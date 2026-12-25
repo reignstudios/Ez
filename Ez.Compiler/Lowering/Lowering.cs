@@ -397,6 +397,11 @@ internal sealed class Lowering
 		switch (mode)
 		{
 			case LoweringMode.Body:
+				if (owner != null && owner.isTrait() && funcDef.isDeclaration)
+				{
+					this.lowerDispatch(funcDef, owner);
+					break;
+				}
 				if (owner != null && funcDef == owner.freeFuncDefine && owner.killFuncDefine != null && owner.lostRoot != null)
 					this.lowerFreeDeferral(owner);
 				this.lowerScope(body);
@@ -910,6 +915,7 @@ internal sealed class Lowering
 	private IrType receiverType(TypeDefine owner, TypeName? context)
 	{
 		var type = this.namedType(owner, context);
+		if (type.kind == IrTypeKind.Trait) return type; // The reference itself: an instance and its table.
 		return owner.isReceiverByReference() ? IrType.pointer(type) : type;
 	}
 
@@ -932,11 +938,12 @@ internal sealed class Lowering
 
 		if (typeName.isWeak())
 		{
+			if (type.kind == IrTypeKind.Trait) throw unsupported("weak trait reference");
 			type = IrType.weak(type);
 		}
 		else
 		{
-			if (typeDefine.isPointerWhenMember() && !typeName.isAspectArray()) ++pointerCount;
+			if (typeDefine.isPointerWhenMember() && !typeName.isAspectArray() && type.kind != IrTypeKind.Trait) ++pointerCount;
 			// `const` is enforced by the front end. C only needs it on what a pointer refers to.
 			if (typeName.isConst() && pointerCount != 0)
 			{
@@ -987,6 +994,14 @@ internal sealed class Lowering
 		if (typeDefine == Compiler.cType_Void) return IrType.voidType;
 
 		IrType type;
+		if (typeDefine.isTrait())
+		{
+			type = IrType.trait(this.names.pathSymbol(typeDefine));
+			this.namedDefines[type.name!] = typeDefine;
+			this.namedTypes[typeDefine] = type;
+			return type;
+		}
+
 		var externAttr = typeDefine.getAttribute<ExternAttribute>();
 		if (externAttr != null)
 		{
@@ -1399,7 +1414,7 @@ internal sealed class Lowering
 		}
 		else if (mayBeNil)
 		{
-			var isSet = IrValue.binary(IrBinaryOp.NotEqual, IrValue.read(place), IrValue.ofNil(place.type), this.boolType());
+			var isSet = this.isSetTest(IrValue.read(place));
 			this.statements.Add(IrStatement.branch(isSet, new List<IrStatement> { IrStatement.drop(symbol, IrValue.read(place)) }, null));
 		}
 		else
@@ -1494,7 +1509,7 @@ internal sealed class Lowering
 		}
 		this.statements = outer;
 
-		var isSet = IrValue.binary(IrBinaryOp.NotEqual, binding, IrValue.ofNil(binding.type), this.boolType());
+		var isSet = this.isSetTest(binding);
 		this.statements.Add(IrStatement.branch(isSet, body, null));
 	}
 
@@ -2570,6 +2585,12 @@ internal sealed class Lowering
 
 		if (op != IrBinaryOp.Equal && op != IrBinaryOp.NotEqual) return IrValue.binary(op, a, b, type);
 
+		// Trait references are compared by the instance they refer to.
+		if (a.type.kind == IrTypeKind.Trait && a.kind != IrValueKind.Nil) a = IrValue.unary(IrUnaryOp.TraitPointer, a, voidPointerType);
+		if (b.type.kind == IrTypeKind.Trait && b.kind != IrValueKind.Nil) b = IrValue.unary(IrUnaryOp.TraitPointer, b, voidPointerType);
+		if (a.kind == IrValueKind.Nil && a.type.kind == IrTypeKind.Trait) a = IrValue.ofNil(voidPointerType);
+		if (b.kind == IrValueKind.Nil && b.type.kind == IrTypeKind.Trait) b = IrValue.ofNil(voidPointerType);
+
 		var aNil = a.kind == IrValueKind.Nil;
 		var bNil = b.kind == IrValueKind.Nil;
 
@@ -2689,7 +2710,7 @@ internal sealed class Lowering
 		}
 
 		var first = this.lowerValue(oper.nodeA);
-		if (first.type.kind != IrTypeKind.Weak && first.type.kind != IrTypeKind.Pointer)
+		if (first.type.kind != IrTypeKind.Weak && first.type.kind != IrTypeKind.Pointer && first.type.kind != IrTypeKind.Trait)
 		{
 			// An optional borrow of an inline value: the test and the choice are made on the borrows.
 			var borrow = borrowOf(first);
@@ -2716,6 +2737,8 @@ internal sealed class Lowering
 			isInvalid = IrValue.unary(IrUnaryOp.Not, IrValue.unary(IrUnaryOp.WeakIsValid, a, this.boolType()), this.boolType());
 		else if (a.type.kind == IrTypeKind.Pointer)
 			isInvalid = IrValue.binary(IrBinaryOp.Equal, a, IrValue.ofNil(a.type), this.boolType());
+		else if (a.type.kind == IrTypeKind.Trait)
+			isInvalid = IrValue.binary(IrBinaryOp.Equal, IrValue.unary(IrUnaryOp.TraitPointer, a, voidPointerType), IrValue.ofNil(voidPointerType), this.boolType());
 		else
 			throw unsupported("`??` on an inline optional");
 
@@ -2738,6 +2761,7 @@ internal sealed class Lowering
 	{
 		var value = this.lowerValue(node);
 		if (value.type.kind == IrTypeKind.Weak) return IrValue.unary(IrUnaryOp.WeakIsValid, value, this.boolType());
+		if (value.type.kind == IrTypeKind.Trait) return IrValue.binary(IrBinaryOp.NotEqual, IrValue.unary(IrUnaryOp.TraitPointer, value, voidPointerType), IrValue.ofNil(voidPointerType), this.boolType());
 		return value;
 	}
 
@@ -2811,6 +2835,7 @@ internal sealed class Lowering
 		var type = this.typeOf(receiver);
 		var define = type?.getTypeDefine();
 		define = define?.getTypeDefine() ?? define;
+		if (define == trait) return declared; // A binding of the trait: the function it declares calls through the table.
 		var impl = define?.findTraitImpl(trait);
 		if (impl == null || !impl.functions.TryGetValue(declared, out var target))
 			throw unsupported($"`{declared.nameToken.toText()}` of the trait `{trait.nameToken.toText()}` for `{define?.nameToken.toText()}`");
@@ -3234,6 +3259,16 @@ internal sealed class Lowering
 		}
 
 		var from = value.type;
+		if (target.kind == IrTypeKind.Trait && from.kind == IrTypeKind.Pointer)
+		{
+			// An instance becomes a trait reference with the table of its own type.
+			var instance = value;
+			if (from.target!.kind == IrTypeKind.Pointer) instance = IrValue.read(IrPlace.ofTarget(value));
+			if (IrType.same(instance.type.target!, target)) return IrValue.read(IrPlace.ofTarget(instance));
+			if (instance.type.target!.kind != IrTypeKind.Struct) throw unsupported("conversion to a trait");
+			return IrValue.traitFrom(instance, this.tableSymbol(instance.type.target, target), target);
+		}
+
 		// A `Text` passed where a C string is expected is its characters; a literal stays a bare C literal.
 		if (isCharPointer(target) && (this.isTextType(from) || (from.kind == IrTypeKind.Pointer && this.isTextType(from.target!))))
 			return this.textCharacters(value);
@@ -3285,6 +3320,59 @@ internal sealed class Lowering
 
 		if (from.numeric == target.numeric && from.size == target.size) return value;
 		return IrValue.cast(value, target);
+	}
+
+	// True while a reference refers to an instance. A trait reference is tested by its instance.
+	private IrValue isSetTest(IrValue value)
+	{
+		if (value.type.kind == IrTypeKind.Trait) value = IrValue.unary(IrUnaryOp.TraitPointer, value, voidPointerType);
+		return IrValue.binary(IrBinaryOp.NotEqual, value, IrValue.ofNil(value.type), this.boolType());
+	}
+
+	// The table of the functions with which `type` implements `trait`; the module of `type` defines it.
+	private string tableSymbol(IrType type, IrType trait)
+	{
+		if (!this.namedDefines.TryGetValue(type.name!, out var typeDefine) || typeDefine.isGeneric()) throw unsupported("trait table of a generic type");
+		if (!this.namedDefines.TryGetValue(trait.name!, out var traitDefine)) throw unsupported("trait table");
+		var symbol = tableName(this.names.pathSymbol(typeDefine), this.names.pathSymbol(traitDefine));
+		this.function.addExtern(symbol, IrType.tableType);
+		return symbol;
+	}
+
+	internal static string tableName(string type, string trait)
+	{
+		return type + "__as_" + trait;
+	}
+
+	// The body of a function a trait declares: it calls the entry of the table the reference carries.
+	private void lowerDispatch(FuncDefine funcDef, TypeDefine trait)
+	{
+		var me = IrValue.read(IrPlace.ofLocal(this.meLocal!));
+		var instance = IrValue.unary(IrUnaryOp.TraitPointer, me, voidPointerType);
+		var arguments = new List<IrValue>();
+		arguments.Add(instance);
+		for (int i = 1; i < this.function.parameters.Count; ++i) arguments.Add(IrValue.read(IrPlace.ofLocal(this.function.parameters[i])));
+
+		var slot = trait.traitSlot(funcDef);
+		if (slot < 0) throw unsupported("trait function");
+		var resultType = this.function.returnType;
+		if (resultType.kind == IrTypeKind.Void)
+		{
+			var call = IrStatement.callTable(me, slot, arguments.ToArray(), null, resultType);
+			if (slot >= TypeDefine.traitFixedSlots) this.statements.Add(call);
+			else
+			{
+				// Destroying a reference that refers to nothing does nothing.
+				var body = new List<IrStatement>();
+				body.Add(call);
+				this.statements.Add(IrStatement.branch(IrValue.binary(IrBinaryOp.NotEqual, instance, IrValue.ofNil(voidPointerType), this.boolType()), body, null));
+			}
+			return;
+		}
+
+		var result = IrPlace.ofLocal(this.function.addTemporary(resultType));
+		this.statements.Add(IrStatement.callTable(me, slot, arguments.ToArray(), result, resultType));
+		this.statements.Add(IrStatement.ret(IrValue.read(result)));
 	}
 
 	// --- Stability
