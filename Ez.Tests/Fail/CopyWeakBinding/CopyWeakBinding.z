@@ -8,7 +8,7 @@ object Node
 	}
 }
 
-init()
+init main()
 {
 	var n = Node(10)
 	ref weakNode Node! = n

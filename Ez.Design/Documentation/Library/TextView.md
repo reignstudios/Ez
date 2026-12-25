@@ -17,7 +17,7 @@ The price is that a view is only as good as what it points into. It is a plain v
 ## Example
 
 ```ez
-init()
+init main()
 {
 	var line = Text("name: Bob")
 

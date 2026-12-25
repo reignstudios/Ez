@@ -18,7 +18,7 @@ func retire(animal Animal, reason Int)
 	if reason > 0 { remove(leaving) }
 }
 
-init()
+init main()
 {
 	ref dog = Dog()
 	retire(dog, 1)

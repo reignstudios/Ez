@@ -9,7 +9,7 @@ func check(value Int)
 	if value < 0 { fault ParseError(value) }
 }
 
-init()
+init main()
 {
 	check(1) !! { C.Lib.exit(1) } !! e ParseError { C.Lib.exit(2) }
 }

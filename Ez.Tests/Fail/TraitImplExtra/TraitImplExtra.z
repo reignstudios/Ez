@@ -9,4 +9,4 @@ impl Sprite as Drawable
 	func me.hide() { }
 }
 
-init() { }
+init main() { }

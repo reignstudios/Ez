@@ -57,7 +57,7 @@ object Log
 	}
 }
 
-init()
+init main()
 {
 	var log = Log()
 	var half = ratio(1, 2) !? Ratio(0, 1)

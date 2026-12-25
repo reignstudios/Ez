@@ -19,7 +19,7 @@ entity Rock
 
 trait Shape { func me.area() Num }
 
-init()
+init main()
 {
 	all shape Shape, life Life { }
 }

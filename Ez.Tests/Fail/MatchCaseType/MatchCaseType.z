@@ -10,7 +10,7 @@ enum Shape
 	square
 }
 
-init()
+init main()
 {
 	var color = Color.red
 	match color {

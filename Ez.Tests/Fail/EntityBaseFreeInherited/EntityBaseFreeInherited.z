@@ -12,7 +12,7 @@ entity Dog Animal
 	func me.runAway() { me.leave() }
 }
 
-init()
+init main()
 {
 	ref dog = Dog()
 	dog.runAway()

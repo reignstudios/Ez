@@ -1,5 +1,5 @@
 # `Extra.ini` names the package `../Lib`. `Main` does not reach `Extra`, so the package is not loaded.
 
-init()
+init main()
 {
 }

@@ -23,7 +23,7 @@ entity Ship
 	}
 }
 
-init()
+init main()
 {
 	ref a = Ship(1)
 	ref b = Ship(10)

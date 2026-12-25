@@ -12,4 +12,4 @@ impl Sprite as Drawable
 	func me.draw() { IO.print("trait") }
 }
 
-init() { }
+init main() { }

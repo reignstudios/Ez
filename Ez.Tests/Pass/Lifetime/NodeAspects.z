@@ -61,7 +61,7 @@ entity Rock
 	init(x Int) { me.place = Place(x) }
 }
 
-init()
+init main()
 {
 	Player("ann", 1)
 	ref bob = Player("bob", 2)

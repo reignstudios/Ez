@@ -15,7 +15,7 @@ struct Val
 	}
 }
 
-init()
+init main()
 {
 	var a = 10
 	var b = 4

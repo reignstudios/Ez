@@ -34,7 +34,7 @@ PackagePaths = ../Engine
 `Main.z` then uses its modules by name:
 
 ```
-init()
+init main()
 {
     Render.start()
 }

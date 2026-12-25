@@ -13,7 +13,7 @@ func change(value const Counter)
 	value.bumpTwice()
 }
 
-init()
+init main()
 {
 	change(Counter(1))
 }

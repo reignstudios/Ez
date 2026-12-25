@@ -24,7 +24,7 @@ entity Unit
 	}
 }
 
-init()
+init main()
 {
 	ref unit = Unit(1)
 	unit.reset(2)

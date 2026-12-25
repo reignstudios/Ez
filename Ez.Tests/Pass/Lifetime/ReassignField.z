@@ -62,7 +62,7 @@ func fill(holder Holder, id Int)
 	holder.item = made
 }
 
-init()
+init main()
 {
 	var holder = Holder()
 	holder.set(1)

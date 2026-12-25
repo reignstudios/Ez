@@ -15,7 +15,7 @@ object LayoutObject
 
 func layoutValue(def value Count) Count { return value }
 
-init()
+init main()
 {
 	if layoutValue(LayoutPair<Integer>.memSize) != C.sizeof(LayoutPair<Integer>) { C.Lib.exit(1) }
 	if layoutValue(LayoutPair<Integer>.memAlignment) != 8 { C.Lib.exit(2) }

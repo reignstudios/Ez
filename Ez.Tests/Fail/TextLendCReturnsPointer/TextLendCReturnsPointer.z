@@ -1,7 +1,7 @@
 # A new text cannot be lent to a function that returns a pointer, which could point into it.
 func same(text const C.Char*) const C.Char* { return text }
 
-init()
+init main()
 {
 	var name = Text("Bob")
 	var kept = same(name + "!")

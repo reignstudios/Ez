@@ -10,6 +10,6 @@ union BadHolder
 	var me.number Int
 }
 
-init()
+init main()
 {
 }

@@ -35,7 +35,7 @@ module Units
 	struct Soldier { var me.rank Int }
 }
 
-init()
+init main()
 {
 	var soldier Units.Soldier
 	soldier.rank = 1

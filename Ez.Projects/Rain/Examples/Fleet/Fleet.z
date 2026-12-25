@@ -189,7 +189,7 @@ entity MotherShip Node3D
 
 # ---
 
-init()
+init main()
 {
 	context = Context("Fleet", 1280, 720, SDL.window_resizable)
 	pipe = RenderPipe(context, true, basePath, vertPath, fragPath, false, 0, 0)

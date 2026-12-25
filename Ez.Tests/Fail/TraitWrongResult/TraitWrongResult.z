@@ -13,4 +13,4 @@ struct Square
 
 impl Square as Shape { }
 
-init() { }
+init main() { }

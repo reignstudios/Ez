@@ -16,7 +16,7 @@ impl Square as Shape { }
 
 func drop(shape Shape) { free shape }
 
-init()
+init main()
 {
 	var square = Square(1)
 	drop(square)

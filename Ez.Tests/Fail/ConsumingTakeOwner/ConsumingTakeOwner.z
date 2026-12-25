@@ -16,7 +16,7 @@ func steal(pair Pair) out Obj
 	return take pair.first
 }
 
-init()
+init main()
 {
 	var pair = Pair()
 	var first = steal(pair)

@@ -9,6 +9,6 @@ piece Part Base
 	var me.count Int
 }
 
-init()
+init main()
 {
 }

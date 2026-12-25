@@ -15,7 +15,7 @@ iter countTo(n Int) Int
 	}
 }
 
-init()
+init main()
 {
 	var total = 0
 	for value = countTo(3) { total = total + value }

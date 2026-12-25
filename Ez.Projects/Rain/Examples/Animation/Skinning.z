@@ -19,7 +19,7 @@ piece ImportedScene
 	}
 }
 
-init()
+init main()
 {
 	var path const C.Char* = "CppExample/simple/model.dae"
 	var imported = ImportedScene(path, Assimp.triangulate) !? {

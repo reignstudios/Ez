@@ -2,7 +2,7 @@
 # Creates a static ground box and a dynamic cube, steps the world 90 times
 # at 60 Hz, and prints the cube's position each step as it falls and rests.
 
-init()
+init main()
 {
 	# Create the physics world.
 	var worldDef = B3.defaultWorldDef()

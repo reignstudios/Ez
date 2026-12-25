@@ -1,4 +1,4 @@
 # An `up` parameter needs an aspect of the node the loop visits.
 aspect Place { var me.x Int  init() { me.x = 0 } }
 entity Rover { var me.place Place  var me.arm { var it.place Place }  init() { } }
-init() { Rover()  all up parent Place { parent.x = 1 } }
+init main() { Rover()  all up parent Place { parent.x = 1 } }

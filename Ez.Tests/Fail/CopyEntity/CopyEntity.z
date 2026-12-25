@@ -8,7 +8,7 @@ entity Ship
 	}
 }
 
-init()
+init main()
 {
 	ref s = Ship(1)
 	var s2 = copy s

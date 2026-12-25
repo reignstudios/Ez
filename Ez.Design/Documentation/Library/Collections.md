@@ -41,7 +41,7 @@ object Enemy
 	init(health Int) { me.health = health }
 }
 
-init()
+init main()
 {
 	var enemies = Many<Enemy>()
 	enemies.add(Enemy(100))             # The collection owns the enemy.

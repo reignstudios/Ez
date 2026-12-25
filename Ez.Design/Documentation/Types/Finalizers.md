@@ -35,7 +35,7 @@ piece Session
 	fini() { IO.print("session ended") }
 }
 
-init()
+init main()
 {
 	var session = Session()
 	IO.print("working")

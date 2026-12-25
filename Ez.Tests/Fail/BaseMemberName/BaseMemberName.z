@@ -5,4 +5,4 @@ object Thing
 	init() { me.base = 1 }
 }
 
-init() {}
+init main() {}

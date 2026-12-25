@@ -1,6 +1,6 @@
 # A new text is not a receiver: nothing would own it.
 
-init()
+init main()
 {
 	var a Text = "a"
 	var b Text = "b"

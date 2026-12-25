@@ -18,7 +18,7 @@ object Thing
 
 func give(thing Thing) out Leaf { return thing.leaf }
 
-init()
+init main()
 {
 	var thing = Thing()
 	var second = give(thing)

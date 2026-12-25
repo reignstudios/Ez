@@ -42,7 +42,7 @@ module Bank
 	}
 }
 
-init()
+init main()
 {
 	var account = Bank.Account("Bob")
 	account.deposit(5)                  # Changes the balance through the type.

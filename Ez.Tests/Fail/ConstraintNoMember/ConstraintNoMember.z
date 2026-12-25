@@ -6,4 +6,4 @@ object Box<Item>
 	func me.show() { me.item.draw() }
 }
 
-init() { }
+init main() { }

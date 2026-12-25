@@ -30,7 +30,7 @@ entity Ship
 
 func discard(in item Item) { free item }
 
-init()
+init main()
 {
 	out first = Item(1)
 	free first                  # Destroyed here. `first` cannot be used again.

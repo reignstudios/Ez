@@ -1,1 +1,1 @@
-init() { yield 1 }
+init main() { yield 1 }

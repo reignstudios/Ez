@@ -6,7 +6,7 @@ struct Dot
 	func me == (other Dot) Int { return 1 }
 }
 
-init()
+init main()
 {
 	var a = Dot(1)
 	if a == a { }

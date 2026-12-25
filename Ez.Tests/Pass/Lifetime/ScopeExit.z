@@ -35,7 +35,7 @@ func consumeBothPaths(in value ExitValue, early Bool)
 	else { free value }
 }
 
-init()
+init main()
 {
 	if readAtExit(true) != 42 { C.Lib.exit(1) }
 	if readAtExit(false) != 43 { C.Lib.exit(2) }

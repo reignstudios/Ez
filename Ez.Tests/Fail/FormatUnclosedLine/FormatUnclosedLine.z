@@ -1,5 +1,5 @@
 # A mark must be closed on its line.
-init()
+init main()
 {
 	var name = "Bob"
 	IO.print("Hello `name

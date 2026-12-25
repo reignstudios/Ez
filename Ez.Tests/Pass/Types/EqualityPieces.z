@@ -37,7 +37,7 @@ piece Link
 
 func same(a <T Equal>, b T) Bool { return a == b }
 
-init()
+init main()
 {
 	var first = Label("door", "north")
 	var second = Label("door", "north")

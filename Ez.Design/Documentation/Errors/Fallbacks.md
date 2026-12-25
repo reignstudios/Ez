@@ -33,7 +33,7 @@ func require(ready Bool) Int
 	return 1
 }
 
-init()
+init main()
 {
 	var first = Item(1)
 	var second = Item(2)

@@ -4,7 +4,7 @@ func twice(count Int) Int
 	return count * 2
 }
 
-init()
+init main()
 {
 	var ready = true
 	twice(ready)

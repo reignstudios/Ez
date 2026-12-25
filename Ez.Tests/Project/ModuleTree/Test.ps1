@@ -70,7 +70,7 @@ if (-not $named["[file $work\Tool.z]"].Contains("entry=no")) { Fail "Tool.z is n
 # A file with the same time and size is trusted without being read: the swapped file is not seen.
 $tool = Get-Item "Tool.z"
 $time = $tool.LastWriteTimeUtc
-$text = "init() {}".PadRight($tool.Length, " ")
+$text = "init main() {}".PadRight($tool.Length, " ")
 Set-Content "Tool.z" $text -NoNewline
 (Get-Item "Tool.z").LastWriteTimeUtc = $time
 Expect-Pass (Ez build) "a file with the same time and size is not read"

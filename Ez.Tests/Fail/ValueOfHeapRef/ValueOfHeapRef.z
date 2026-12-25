@@ -5,7 +5,7 @@ object Node
 	init(value Int) { me.value = value }
 }
 
-init()
+init main()
 {
 	var a = Node(1)
 	ref r = a

@@ -6,4 +6,4 @@ object Node
 	copy() { me.value = 1 }
 }
 
-init() { var n = Node() }
+init main() { var n = Node() }

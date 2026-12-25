@@ -16,7 +16,7 @@ object Thing
 	}
 }
 
-init()
+init main()
 {
 	var thing = Thing()
 	var second = thing.leaf

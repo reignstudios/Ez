@@ -1,5 +1,5 @@
 struct H { var me.items const Int[] }
-init()
+init main()
 {
 	var h H
 	var d Int[] = h.items

@@ -5,7 +5,7 @@ func change(holder const Holder)
 	holder.name = "x"
 }
 
-init()
+init main()
 {
 	var holder Holder
 	holder.name = "a"

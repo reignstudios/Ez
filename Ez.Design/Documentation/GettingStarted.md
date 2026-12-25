@@ -28,7 +28,7 @@ Ez finds its standard library and C runtime header through two environment varia
 Create a file named `Hello.z`:
 
 ```ez
-init()
+init main()
 {
 	# A simple Ez program.
 	IO.print("Hello, World!")
@@ -41,7 +41,7 @@ Then, from the folder that holds the file:
 ez run Hello
 ```
 
-The file `Hello.z` is the module `Hello`, and `init()` is the program's [entry point](Modules/EntryPoint.md). A module name starts with an upper-case letter, and so does the file.
+The file `Hello.z` is the module `Hello`, and `init main()` is the program's [entry point](Modules/EntryPoint.md). A module name starts with an upper-case letter, and so does the file.
 
 ## Where the output goes
 

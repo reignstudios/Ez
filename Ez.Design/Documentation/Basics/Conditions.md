@@ -31,7 +31,7 @@ func describe(count Int, item Item?)
 	if !item or count == 0 { IO.print("nothing to show") }
 }
 
-init()
+init main()
 {
 	var item = Item(7)
 	describe(2, item)

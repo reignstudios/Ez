@@ -1,5 +1,5 @@
 # The fields of a text are read-only outside the library.
-init()
+init main()
 {
 	var name = Text("Bob")
 	name.count = 1

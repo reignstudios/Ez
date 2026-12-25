@@ -40,7 +40,7 @@ entity Crate
 	init() { me.health = Health(10) }
 }
 
-init()
+init main()
 {
 	ref soldier = Soldier()
 	ref crate = Crate()

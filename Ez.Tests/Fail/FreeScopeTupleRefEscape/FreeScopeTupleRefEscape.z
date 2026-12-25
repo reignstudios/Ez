@@ -10,7 +10,7 @@ tuple View
 	init(item Item) { me.item = item }
 }
 
-init()
+init main()
 {
 	var first = Item(1)
 	var view = View(first)

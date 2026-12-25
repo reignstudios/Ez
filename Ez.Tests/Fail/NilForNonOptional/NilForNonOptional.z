@@ -1,6 +1,6 @@
 object Item {}
 
-init()
+init main()
 {
 	var item Item = nil
 }

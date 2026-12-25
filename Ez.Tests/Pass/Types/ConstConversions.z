@@ -13,7 +13,7 @@ func sum(items const Int[], count Int) Int
 func view(data Int[]) const Int[] { return data }
 func peek(value const Int*) Int { return value }
 
-init()
+init main()
 {
 	var data Int[] = C.Lib.malloc(3 * C.sizeof(Int))
 	data[0] = 1

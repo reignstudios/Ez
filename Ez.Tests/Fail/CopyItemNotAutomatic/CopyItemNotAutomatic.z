@@ -7,7 +7,7 @@ piece Counted
 	fini() { }
 }
 
-init()
+init main()
 {
 	var list = List<Counted>()
 	list.add(Counted(1))

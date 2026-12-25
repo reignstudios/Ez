@@ -10,4 +10,4 @@ object Sprite
 impl Sprite as Drawable { }
 impl Sprite as Drawable { }
 
-init() { }
+init main() { }

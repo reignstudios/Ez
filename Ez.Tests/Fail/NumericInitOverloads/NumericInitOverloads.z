@@ -4,4 +4,4 @@ struct Example
 	init(x Int64) {}
 }
 
-init() {}
+init main() {}

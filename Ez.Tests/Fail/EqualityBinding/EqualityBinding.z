@@ -7,7 +7,7 @@ object Card
 }
 impl Card as Equal { }
 
-init()
+init main()
 {
 	var card = Card(1)
 	ref any Equal = card

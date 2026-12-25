@@ -6,7 +6,7 @@ piece Bag<Item>
 	func me.has(item Item) Bool { return me.items.contains(item) }
 }
 
-init()
+init main()
 {
 	var bag = Bag<Int>()
 }

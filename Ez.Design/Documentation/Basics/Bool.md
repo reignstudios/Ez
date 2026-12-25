@@ -15,7 +15,7 @@ A `Bool` is not a number. Keeping the two apart catches the mistakes that come f
 ## Example
 
 ```ez
-init()
+init main()
 {
 	var count = 3
 	var hasItems = count != 0       # A number becomes a Bool by a comparison.

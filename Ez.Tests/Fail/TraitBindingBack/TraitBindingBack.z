@@ -14,7 +14,7 @@ object Square
 }
 impl Square as Shape { }
 
-init()
+init main()
 {
 	var square = Square(1)
 	ref shape Shape = square

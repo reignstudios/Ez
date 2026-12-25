@@ -54,7 +54,7 @@ func tuned(in drive Drive) out Drive    # `in` and `out` move a piece.
 	return take drive
 }
 
-init()
+init main()
 {
 	var car = Car()
 	car.drive.shift()

@@ -1,4 +1,4 @@
-init()
+init main()
 {
 	var one Int = 1
 	var p Int* = one

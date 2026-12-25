@@ -16,7 +16,7 @@ impl Square as Shape { }
 
 object Plain { init() { } }
 
-init()
+init main()
 {
 	var plain = Plain()
 	ref shape Shape = plain

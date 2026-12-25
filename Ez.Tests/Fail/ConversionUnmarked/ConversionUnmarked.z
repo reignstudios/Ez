@@ -6,7 +6,7 @@ piece Tag
 	init(id Int) { me.id = id }
 }
 
-init()
+init main()
 {
 	var tag Tag = 5
 }

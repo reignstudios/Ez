@@ -76,7 +76,7 @@ func check(code Int)
 
 func sink(ship Ship) { free ship }
 
-init()
+init main()
 {
 	Star()
 	fill()

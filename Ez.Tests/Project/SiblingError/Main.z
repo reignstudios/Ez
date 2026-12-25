@@ -1,6 +1,6 @@
 # `Broken.z` in this folder does not parse. Nothing here names it, so it is never read.
 
-init()
+init main()
 {
 	if 1 + 1 != 2 { C.Lib.exit(1) }
 }

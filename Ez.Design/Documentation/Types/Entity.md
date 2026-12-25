@@ -41,7 +41,7 @@ func describe(ship Ship)
 	else { IO.print("`ship.name` has no target") }
 }
 
-init()
+init main()
 {
 	ref hunter = Ship("Hunter")         # `ref`, never `var`: the ECS is the owner.
 	ref prey = Ship("Prey")

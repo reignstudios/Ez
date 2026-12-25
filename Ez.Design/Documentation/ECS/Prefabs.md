@@ -66,7 +66,7 @@ object Crate                            # An object may hold aspects too. It sti
 	init(x Int) { me.place = Place(x) }
 }
 
-init()
+init main()
 {
 	ref rover = Rover(100)
 	var crate = Crate(7)

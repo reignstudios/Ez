@@ -37,7 +37,7 @@ struct Vec2
 	func me == (other Vec2) Bool { return me.x == other.x and me.y == other.y }
 }
 
-init()
+init main()
 {
 	var position = Vec2(1, 2)
 	var velocity = Vec2(3, 4)

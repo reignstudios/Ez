@@ -6,7 +6,7 @@ piece LocalPiece
 
 func consume(in p LocalPiece) { free p }
 
-init()
+init main()
 {
 	out source = LocalPiece()
 	consume(take source)

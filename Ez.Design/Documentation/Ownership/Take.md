@@ -37,7 +37,7 @@ object Pair
 	init() { me.first = Item(1)  me.second = Item(2) }
 }
 
-init()
+init main()
 {
 	out item = Item(7)
 	var holder = Holder()

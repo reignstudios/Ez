@@ -17,7 +17,7 @@ It does not keep its items in order, like a [`Some`](List.md).
 ## Example
 
 ```ez
-init()
+init main()
 {
 	var recent = Cache<Int, 8>()
 

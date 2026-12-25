@@ -65,7 +65,7 @@ func moveTupleField()
 	if moved == nil or pair.a.id != 3 { C.Lib.exit(5) }
 }
 
-init()
+init main()
 {
 	borrowAndCopy()
 	if finished != 5 { C.Lib.exit(10) } # Three leaves owned, and two copies.

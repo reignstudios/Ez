@@ -6,7 +6,7 @@ func make() Text
 	return text
 }
 
-init()
+init main()
 {
 	ref text = make()
 }

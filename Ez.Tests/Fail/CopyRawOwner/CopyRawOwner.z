@@ -6,7 +6,7 @@ piece Buffer
 	fini() { RAM.freeFlex(me.data) }
 }
 
-init()
+init main()
 {
 	var first = Buffer(16)
 	var second = copy first

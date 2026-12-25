@@ -47,7 +47,7 @@ func build(stage Int) Int
 	return made.stage + made.item
 }
 
-init()
+init main()
 {
 	if build(0) != -1 { C.Lib.exit(2) }
 	if dropped != 0 { C.Lib.exit(3) }

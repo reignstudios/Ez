@@ -12,4 +12,4 @@ func check(flag Bool)
 	if flag { free bundle.item }
 }
 
-init() { check(false) }
+init main() { check(false) }

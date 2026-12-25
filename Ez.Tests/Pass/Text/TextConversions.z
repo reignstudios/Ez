@@ -44,7 +44,7 @@ func describe(point Point) out Text { return point }
 
 func number(value Int) out Text { return value }
 
-init()
+init main()
 {
 	var point = Point(3, 4)
 

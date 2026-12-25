@@ -9,4 +9,4 @@ memory Buffer
 	}
 }
 
-init() { var buffer = Buffer(4) }
+init main() { var buffer = Buffer(4) }

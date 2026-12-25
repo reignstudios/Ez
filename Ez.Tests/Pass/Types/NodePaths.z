@@ -47,7 +47,7 @@ impl Player
 	}
 }
 
-init()
+init main()
 {
 	ref p = Player()
 	p.rightArm.grab()

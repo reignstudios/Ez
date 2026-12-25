@@ -1,4 +1,4 @@
-init()
+init main()
 {
 	var scalar Int = 1
 	var result = scalar[0]

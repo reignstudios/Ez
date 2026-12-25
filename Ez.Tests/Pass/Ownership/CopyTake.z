@@ -147,7 +147,7 @@ func earlyOrReassign(in incoming Tag, early Bool) out Tag
 	return take reusable
 }
 
-init()
+init main()
 {
 	# 1. `take` on `in` param, `out` local, and optional `?` object fields
 	out root = forwardNode(TreeNode(9))

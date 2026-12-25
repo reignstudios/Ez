@@ -27,7 +27,7 @@ The size of a number is always visible in its type, and a conversion that could 
 ## Example
 
 ```ez
-init()
+init main()
 {
 	var count = 10                    # Int
 	var big Integer = 5000000000

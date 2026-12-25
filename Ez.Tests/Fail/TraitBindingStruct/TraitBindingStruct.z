@@ -23,7 +23,7 @@ struct Dot
 }
 impl Dot as Shape { }
 
-init()
+init main()
 {
 	var dot = Dot()
 	ref shape Shape = dot

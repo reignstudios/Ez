@@ -51,7 +51,7 @@ func nextLimit(counter Counter) Int
 	return counter.limit
 }
 
-init()
+init main()
 {
 	var seen = 0
 	for letter = letters()

@@ -139,7 +139,7 @@ func replaceLimit(value Int) Int
 	return r
 }
 
-init()
+init main()
 {
 	if (parse(4) !? -1 !! fatal "unexpected fault") != 8 { C.Lib.exit(2) }
 

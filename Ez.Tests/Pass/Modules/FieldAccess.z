@@ -62,7 +62,7 @@ impl Shapes.Circle
 func change(ref point Shapes.Point) { point.x = 9 }
 func read(point Shapes.Point) Num { return point.x }
 
-init()
+init main()
 {
 	var circle = Shapes.Circle(2)
 	Shapes.shrink(circle)

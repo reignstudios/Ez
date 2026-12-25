@@ -8,7 +8,7 @@ func pick(word Text, name Text) Int
 	return 0
 }
 
-init()
+init main()
 {
 	pick("Hi Bob", "Bob")
 }

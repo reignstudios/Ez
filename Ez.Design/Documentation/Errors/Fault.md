@@ -48,7 +48,7 @@ func classify(value Int) Int
 	return result
 }
 
-init()
+init main()
 {
 	IO.print("`classify(1)` `classify(-5)` `classify(500)`")
 	var config = parse(7) !! fatal "The configuration is broken."

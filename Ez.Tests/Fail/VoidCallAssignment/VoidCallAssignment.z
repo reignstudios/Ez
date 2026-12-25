@@ -1,6 +1,6 @@
 func nothing() { }
 
-init()
+init main()
 {
 	var ready = true
 	ready = nothing()

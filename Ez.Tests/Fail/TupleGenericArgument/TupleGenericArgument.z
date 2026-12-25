@@ -12,7 +12,7 @@ tuple Pair
 	}
 }
 
-init()
+init main()
 {
 	var list = List<Pair>()
 	list.add(Pair(1, 2))

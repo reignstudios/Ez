@@ -84,7 +84,7 @@ func total() Int
 	return n
 }
 
-init()
+init main()
 {
 	Rock(100)
 	var lamp = Lamp(1)

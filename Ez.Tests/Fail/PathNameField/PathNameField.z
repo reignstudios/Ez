@@ -6,4 +6,4 @@ entity Ship
 	def me.plates = me.hull.plates
 	init() { me.plates = 0 }
 }
-init() { Ship() }
+init main() { Ship() }

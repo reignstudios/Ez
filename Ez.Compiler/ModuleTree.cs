@@ -14,7 +14,7 @@ internal sealed class TreeFile
 	internal long size;
 	internal string module = "";   // The module the file is part of.
 	internal string embedded = ""; // The `module Name { }` blocks it declares, with their nesting: `A, A.B`.
-	internal bool entry;           // True when it declares `init()`.
+	internal bool entry;           // True when it declares `init main()`.
 	internal bool hasConfig;       // The `.ini` beside it, if any.
 	internal DateTime configTime;
 	internal long configSize;

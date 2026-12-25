@@ -8,6 +8,6 @@ func badTake(pt Point?)
 {
 }
 
-init()
+init main()
 {
 }

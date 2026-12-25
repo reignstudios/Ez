@@ -21,7 +21,7 @@ union Bits
 	var me.fraction Num32
 }
 
-init()
+init main()
 {
 	var bits Bits
 	bits.fraction = 1.0

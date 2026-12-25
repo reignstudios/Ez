@@ -11,7 +11,7 @@ object Derived Base
 
 func consume(in base Base) { free base }
 
-init()
+init main()
 {
 	consume(Derived())
 }

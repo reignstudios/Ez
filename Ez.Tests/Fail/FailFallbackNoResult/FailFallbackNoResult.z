@@ -3,7 +3,7 @@ func check(value Int)
 	if value < 0 { fail }
 }
 
-init()
+init main()
 {
 	check(-1) !? 0
 }

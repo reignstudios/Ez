@@ -90,7 +90,7 @@ time=<modified time>
 size=<bytes>
 module=World.Map
 embedded=<the `module Name { }` blocks it declares, with nesting: A, A.B>
-entry=<yes when the file declares init()>
+entry=<yes when the file declares init main()>
 config=<time and size of the .ini beside it, if any>
 ```
 
@@ -187,4 +187,4 @@ The rules apply to what a user writes. Code the compiler makes is not checked: t
 
 ## Program entry point
 
-A module can declare one program entry point with `init() { ... }`. It takes no parameters and returns no value. Without an explicit target, Ez selects the entry point only when exactly one top-level module in the working folder declares one. To find it, the top-level modules of the working folder are parsed, so a syntax error in one of them is reported even when the program does not use that module; naming the entry module (`ez build Main`) avoids this. `func main()` is an ordinary function.
+A module can declare one program entry point with `init main() { ... }`. It takes no parameters and returns no value. `main` is the only name an entry point can have, and an `init` at module level without it is an error. Without an explicit target, Ez selects the entry point only when exactly one top-level module in the working folder declares one. To find it, the top-level modules of the working folder are parsed, so a syntax error in one of them is reported even when the program does not use that module; naming the entry module (`ez build Main`) avoids this. `func main()` is an ordinary function.

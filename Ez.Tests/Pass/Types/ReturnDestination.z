@@ -41,7 +41,7 @@ func pick(first Bool, x Triple, y Triple) Triple
 	return y
 }
 
-init()
+init main()
 {
 	# A new local is built directly.
 	var x = rotate(Triple(1, 2, 3))

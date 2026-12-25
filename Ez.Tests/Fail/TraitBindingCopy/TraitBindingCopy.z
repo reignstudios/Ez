@@ -14,7 +14,7 @@ object Square
 }
 impl Square as Shape { }
 
-init()
+init main()
 {
 	var shape Shape = Square(1)
 	var second Shape = copy shape

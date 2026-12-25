@@ -62,7 +62,7 @@ module Shop
 	func rename(account Bank.Account, owner Int) { account.owner = owner  Bank.rate = 2 }
 }
 
-init()
+init main()
 {
 	var account = Bank.Account(1)
 	Bank.deposit(account, 5)

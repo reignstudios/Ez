@@ -17,7 +17,7 @@ entity Rock
 	init(health Int) { me.life = Life(health) }
 }
 
-init()
+init main()
 {
 	all first Entity, second Entity, life Life { }
 }

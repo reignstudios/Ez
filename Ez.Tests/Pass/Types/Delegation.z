@@ -68,7 +68,7 @@ func tryChecked(value Int) Int
 	return checked.value
 }
 
-init()
+init main()
 {
 	if true {
 		var full = Enemy(1, 50, "boss")

@@ -91,7 +91,7 @@ piece Slot<Item>
 	init(in item Item) { me.item = take item }
 }
 
-init()
+init main()
 {
 	# Value items: nothing is destroyed, and `in`/`out` pass by value.
 	var ints = Bag<Int>(4)

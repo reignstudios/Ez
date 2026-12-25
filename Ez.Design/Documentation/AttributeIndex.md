@@ -27,7 +27,7 @@ object Tank
 	init() { me.level = 0  me.code = 7 }
 }
 
-init()
+init main()
 {
 	var tank = Tank()
 	tank.level = 3

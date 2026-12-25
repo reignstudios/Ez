@@ -4,7 +4,7 @@ func show(ready Bool) Int
 	return 1
 }
 
-init()
+init main()
 {
 	var count = 3
 	var shown = show(count)

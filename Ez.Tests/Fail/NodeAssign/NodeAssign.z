@@ -10,4 +10,4 @@ entity Player
 	init() { me.score = 1 }
 }
 
-init() { ref p = Player()  ref q = Player()  p.body = q.body }
+init main() { ref p = Player()  ref q = Player()  p.body = q.body }

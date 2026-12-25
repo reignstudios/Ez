@@ -4,7 +4,7 @@ func choose(flag Bool) Int
 	else { return 0 }
 }
 
-init()
+init main()
 {
 	if choose(true) != 42 { C.Lib.exit(1) }
 	GlobalInitializerSource.value = 7

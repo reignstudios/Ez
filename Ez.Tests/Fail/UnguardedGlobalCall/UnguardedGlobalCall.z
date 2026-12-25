@@ -3,7 +3,7 @@ var item Item? = nil
 
 func read() Int { return item.value }
 
-init()
+init main()
 {
 	if item != nil { read() }
 	read()

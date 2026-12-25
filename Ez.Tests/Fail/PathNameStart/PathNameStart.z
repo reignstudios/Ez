@@ -5,4 +5,4 @@ entity Ship
 	def me.armor = 5
 	init() { me.plates = 0 }
 }
-init() { Ship() }
+init main() { Ship() }

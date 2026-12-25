@@ -16,7 +16,7 @@ piece Part
 	fini() { dropped = dropped + me.id }
 }
 
-init()
+init main()
 {
 	var ints = List<Int>()
 	ints.add(1)

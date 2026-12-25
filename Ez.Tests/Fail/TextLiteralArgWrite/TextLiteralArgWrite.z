@@ -2,7 +2,7 @@
 
 func extend(text Text, more Text) { text.append(more) }
 
-init()
+init main()
 {
 	var more Text = "def"
 	extend("abc", more)

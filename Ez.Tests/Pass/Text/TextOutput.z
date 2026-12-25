@@ -1,7 +1,7 @@
 # `IO.write` writes a text exactly, `IO.print` ends the line, and `IO.printf` is C's formatted output.
 # The output itself is not checked here; this shows what each one accepts.
 
-init()
+init main()
 {
 	var name = "Bob"
 	var count = 3

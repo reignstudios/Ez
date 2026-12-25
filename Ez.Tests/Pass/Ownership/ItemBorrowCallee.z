@@ -16,7 +16,7 @@ object World
 
 func firstValue(list List<Thing>) Int { return list[0].n }
 
-init()
+init main()
 {
 	var list = List<Thing>()
 	list.add(Thing(3))

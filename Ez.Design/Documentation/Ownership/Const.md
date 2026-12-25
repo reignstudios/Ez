@@ -27,7 +27,7 @@ func sum(items const Int[], count Int) Int
 	return total
 }
 
-init()
+init main()
 {
 	var data Int[] = C.Lib.malloc(3 * C.sizeof(Int))
 	data[0] = 1

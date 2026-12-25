@@ -16,7 +16,7 @@ piece Fixed<Item, def count Count>
 	func me.limit() Count { return count }
 }
 
-init()
+init main()
 {
 	if finalized == 0
 	{

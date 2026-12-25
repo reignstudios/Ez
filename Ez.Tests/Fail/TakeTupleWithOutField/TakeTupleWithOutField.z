@@ -11,4 +11,4 @@ func move(in bundle Bundle) out Bundle
 	return take bundle
 }
 
-init() { }
+init main() { }

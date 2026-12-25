@@ -23,7 +23,7 @@ func run(filler Filler)
 	IO.print("`first.n`")
 }
 
-init()
+init main()
 {
 	var doubler = Doubler()
 	run(doubler)

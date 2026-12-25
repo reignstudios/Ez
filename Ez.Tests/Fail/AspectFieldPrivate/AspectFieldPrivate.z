@@ -14,7 +14,7 @@ module World
 	}
 }
 
-init()
+init main()
 {
 	ref unit = World.Unit()
 	unit.health.armor = 5

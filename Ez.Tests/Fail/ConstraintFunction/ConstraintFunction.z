@@ -5,7 +5,7 @@ object Plain { init() { } }
 
 func area(T Shape, item T) Num { return item.area() }
 
-init()
+init main()
 {
 	var plain = Plain()
 	IO.print("`area(Plain, plain)`")

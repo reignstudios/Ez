@@ -14,7 +14,7 @@ tuple Pair
 func aim(pair Pair, item Item) { pair.item = item }
 func reaim(pair Pair, item Item) { aim(pair, item) }
 
-init()
+init main()
 {
 	var outer = Item(1)
 	var pair = Pair(outer)

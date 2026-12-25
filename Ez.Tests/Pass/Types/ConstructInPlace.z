@@ -37,7 +37,7 @@ func flipped() Pair
 	return Pair(shared.b, shared.a)
 }
 
-init()
+init main()
 {
 	# Rebuilding a live variable from its own fields reads the old value.
 	var x = Pair(3, 4)

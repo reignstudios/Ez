@@ -25,7 +25,7 @@ Since the interface is the same, changing your mind is a one-word edit.
 ## Example
 
 ```ez
-init()
+init main()
 {
 	var ints = List<Int>()
 

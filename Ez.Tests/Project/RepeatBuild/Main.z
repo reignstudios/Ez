@@ -1,6 +1,6 @@
 # Built twice by `Test.ps1`: the second build finds nothing to do and writes no file.
 
-init()
+init main()
 {
 	var numbers = List<Int>()
 	numbers.add(1)

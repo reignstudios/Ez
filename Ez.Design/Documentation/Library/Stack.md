@@ -15,7 +15,7 @@ A stack is for last-in, first-out work: an undo history, a list of things still 
 ## Example
 
 ```ez
-init()
+init main()
 {
 	var undo = Stack<Int>()
 	undo.push(1)

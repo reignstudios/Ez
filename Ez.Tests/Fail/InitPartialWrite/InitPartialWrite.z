@@ -15,7 +15,7 @@ object Marker
 	}
 }
 
-init()
+init main()
 {
 	var marker = Marker(3)
 	IO.print("`marker.spot.x`")

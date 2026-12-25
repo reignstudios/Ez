@@ -5,7 +5,7 @@ object Tracked
 	fini() { if me.id < 0 { fail } }
 }
 
-init()
+init main()
 {
 	var tracked = Tracked(1)
 }

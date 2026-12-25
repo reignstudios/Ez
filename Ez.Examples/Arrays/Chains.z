@@ -1,4 +1,4 @@
-init()
+init main()
 {
 	var ints = Chain<Int>()
 	var nums = Stack<Num>()

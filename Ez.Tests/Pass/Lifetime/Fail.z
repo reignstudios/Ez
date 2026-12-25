@@ -79,7 +79,7 @@ func checked(value Int) Int
 	return 0
 }
 
-init()
+init main()
 {
 	if checked(1) != 0 { C.Lib.exit(1) }
 	if checked(-1) != 1 { C.Lib.exit(2) }

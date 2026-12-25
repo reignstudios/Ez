@@ -1,5 +1,5 @@
 # A number is not a `Bool`.
-init()
+init main()
 {
 	var ready Bool = 1
 }

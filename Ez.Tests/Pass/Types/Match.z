@@ -98,7 +98,7 @@ func ownerInCase(code Int) Int
 	return outer.value
 }
 
-init()
+init main()
 {
 	if ofInt(0) != 10 { C.Lib.exit(1) }
 	if ofInt(1) != 11 { C.Lib.exit(2) }

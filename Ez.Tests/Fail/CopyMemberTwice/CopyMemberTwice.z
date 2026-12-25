@@ -7,4 +7,4 @@ piece Slot
 	copy() { me.value = 2 }
 }
 
-init() { var s = Slot() }
+init main() { var s = Slot() }

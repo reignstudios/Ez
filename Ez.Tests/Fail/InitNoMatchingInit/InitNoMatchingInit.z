@@ -8,7 +8,7 @@ struct Spot
 	init(both Int) { me.x = both  me.y = both }
 }
 
-init()
+init main()
 {
 	var spot = Spot()
 	IO.print("`spot.x`")

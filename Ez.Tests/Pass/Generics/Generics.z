@@ -25,7 +25,7 @@ object Box<Item>
 	}
 }
 
-init()
+init main()
 {
 	var b1 = Box<Int>(123)
 	var b2 = Box<Pair<Int, Int>>(Pair<Int, Int>(10, 32))

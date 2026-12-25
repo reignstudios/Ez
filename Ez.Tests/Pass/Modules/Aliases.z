@@ -31,7 +31,7 @@ struct Point
 	init negative = assume(-2)
 }
 
-init()
+init main()
 {
 	var a = Point.origin()
 	var b = Point.fromX(2)

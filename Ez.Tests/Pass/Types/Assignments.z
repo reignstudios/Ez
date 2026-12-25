@@ -52,7 +52,7 @@ func reaim(ref a Point, ref b Point)
 	a.x = 50
 }
 
-init()
+init main()
 {
 	# A `ref` of a struct is re-aimed by `=`.
 	var a = Point(1, 2)

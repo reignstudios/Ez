@@ -10,7 +10,7 @@ func parse(value Int) Int
 	return value * 2
 }
 
-init()
+init main()
 {
 	var seen = 0
 	var result = parse(1) !! e ParseError { seen = e.code }

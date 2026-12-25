@@ -4,7 +4,7 @@ object Item
 	init(value Int) { me.value = value }
 }
 
-init()
+init main()
 {
 	var first = Item(1)
 	ref kept = first

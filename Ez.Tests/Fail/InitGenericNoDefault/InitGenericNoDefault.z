@@ -11,4 +11,4 @@ object Box<T>
 	init() { }
 }
 
-init() { var box = Box<Part>() }
+init main() { var box = Box<Part>() }

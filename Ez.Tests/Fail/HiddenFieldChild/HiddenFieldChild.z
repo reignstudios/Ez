@@ -10,4 +10,4 @@ module Bank
 	var key Int @hidden = 3
 	module Audit { func peek(account Account) Int { return account.secret } }
 }
-init() { }
+init main() { }

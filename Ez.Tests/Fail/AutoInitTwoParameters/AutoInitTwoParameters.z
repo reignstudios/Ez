@@ -11,4 +11,4 @@ impl Text
 	init(point Point, suffix Int) @autoInit { me = "p" + point.x + suffix }
 }
 
-init() { }
+init main() { }

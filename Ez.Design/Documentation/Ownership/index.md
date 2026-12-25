@@ -46,7 +46,7 @@ object Basket
 
 func describe(fruit Fruit) { IO.print(fruit.kind) }         # Borrows.
 
-init()
+init main()
 {
 	var basket = Basket()           # Owned here, destroyed at the end of `init`.
 	out apple = Fruit("apple")      # Owned here, and must be handed on.

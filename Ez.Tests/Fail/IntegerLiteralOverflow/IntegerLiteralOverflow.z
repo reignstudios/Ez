@@ -1,4 +1,4 @@
-init()
+init main()
 {
 	var tooLarge Int8 = 128
 }

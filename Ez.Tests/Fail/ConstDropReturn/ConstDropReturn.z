@@ -1,6 +1,6 @@
 struct H { var me.items const Int[] }
 func give(h H) Int[] { return h.items }
-init()
+init main()
 {
 	var h H
 	var d const Int[] = give(h)

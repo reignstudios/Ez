@@ -3,4 +3,4 @@ object Node { init() { } }
 
 trait Drawable Node { func me.draw() }
 
-init() { }
+init main() { }

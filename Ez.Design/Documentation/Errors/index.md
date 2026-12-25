@@ -42,7 +42,7 @@ func half(value Int) Int
 	return value / 2
 }
 
-init()
+init main()
 {
 	var a = half(8) !? 0                    # 4
 	var b = half(3) !? 0                    # 0: the failure is answered here.

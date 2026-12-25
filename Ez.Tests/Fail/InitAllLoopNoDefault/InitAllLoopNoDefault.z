@@ -17,7 +17,7 @@ entity Unit
 	}
 }
 
-init()
+init main()
 {
 	ref unit = Unit(3)
 	free unit

@@ -38,7 +38,7 @@ func twice(T Numeric, value T) T
 	return value + value
 }
 
-init()
+init main()
 {
 	var samples = Samples<Int>()
 	samples.values[0] = 3

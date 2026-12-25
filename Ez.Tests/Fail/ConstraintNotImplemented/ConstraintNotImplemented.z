@@ -9,4 +9,4 @@ object Box<Item Drawable>
 	init(in item Item) { me.item = take item }
 }
 
-init() { var box = Box<Plain>(Plain()) }
+init main() { var box = Box<Plain>(Plain()) }

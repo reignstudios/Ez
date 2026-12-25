@@ -31,7 +31,7 @@ object Slot
 	}
 }
 
-init()
+init main()
 {
 	if dropped == 0
 	{

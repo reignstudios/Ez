@@ -24,7 +24,7 @@ func early(n Int)
 	steps += 100
 }
 
-init()
+init main()
 {
 	build(-1)
 	if steps != 0 { C.Lib.exit(1) }

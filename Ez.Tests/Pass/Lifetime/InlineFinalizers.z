@@ -41,7 +41,7 @@ func make(id Int) out Pack
 	return pack
 }
 
-init()
+init main()
 {
 	if order == 0 { var pack = Pack(1) }
 	if order != 1 { C.Lib.exit(1) }

@@ -4,7 +4,7 @@ piece Part
 	init(id Int) { me.id = id }
 }
 
-init()
+init main()
 {
 	Part(1)
 }

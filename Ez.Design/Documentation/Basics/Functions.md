@@ -35,7 +35,7 @@ func scale(value Int, def factor Int) Int        # A def parameter.
 	return value * factor
 }
 
-init()
+init main()
 {
 	show(addOne(2))
 	show("two")

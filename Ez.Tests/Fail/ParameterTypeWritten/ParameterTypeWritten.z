@@ -21,7 +21,7 @@ struct Dot
 func show(shape <T Shape>) Num { return shape.area() }
 func larger(a <T Shape>, b T) Num { return a.area() + b.area() }
 
-init()
+init main()
 {
 	var square = Square(1)
 	var area = show(Square, square)

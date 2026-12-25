@@ -12,7 +12,7 @@ func make() Counter
 	return Counter(40)
 }
 
-init()
+init main()
 {
 	make().bump()
 }

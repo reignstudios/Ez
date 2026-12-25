@@ -1,6 +1,6 @@
 # The result of a `+` chain is a new text, which something must own.
 
-init()
+init main()
 {
 	var a Text = "a"
 	var b Text = "b"

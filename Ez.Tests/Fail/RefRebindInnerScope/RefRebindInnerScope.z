@@ -1,5 +1,5 @@
 # A `ref` cannot be re-aimed at a local of an inner scope, which it would outlive.
-init()
+init main()
 {
 	var count = 1
 	ref r = count

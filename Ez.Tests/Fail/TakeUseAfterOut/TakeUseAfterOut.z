@@ -8,7 +8,7 @@ object Node
 	}
 }
 
-init()
+init main()
 {
 	out first = Node(10)
 	out second = take first

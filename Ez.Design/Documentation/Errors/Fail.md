@@ -27,7 +27,7 @@ func quarter(value Int) Int
 	return half(first) !? fail
 }
 
-init()
+init main()
 {
 	var a = half(8) !? 0                    # Use a value instead.
 	var b = quarter(6) !? -1                # -1: half of 3 fails.

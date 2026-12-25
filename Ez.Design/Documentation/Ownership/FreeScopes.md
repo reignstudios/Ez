@@ -25,7 +25,7 @@ object Item
 
 func work(item Item) { }
 
-init()
+init main()
 {
 	for i = Int.countTo(1000) {
 		free {

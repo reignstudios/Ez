@@ -3,7 +3,7 @@ func ready() Bool
 	return false
 }
 
-init()
+init main()
 {
 	var ok = ready() ?? 5
 	if !ok { C.Lib.exit(1) }

@@ -1,5 +1,5 @@
 # A `Bool` is not compared with a number.
-init()
+init main()
 {
 	var ready = true
 	if ready == 1 { C.Lib.exit(1) }

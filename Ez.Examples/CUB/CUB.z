@@ -118,7 +118,7 @@ object Tree
 	}
 }
 
-init()
+init main()
 {
 	# TODO: Make an Ez `Random.seed()` or `Math.randomize()` function to replace `C.Lib.randr()` call.
 	# TODO: Make an Ez `Stopwatch` or `Timer` to replace `C.Time.clock()` calls.

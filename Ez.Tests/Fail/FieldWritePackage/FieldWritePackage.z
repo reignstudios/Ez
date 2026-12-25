@@ -1,4 +1,4 @@
-init()
+init main()
 {
 	var list = List<Int>()
 	list.count = 3

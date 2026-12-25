@@ -6,7 +6,7 @@ object Thing
 	init() { me.n = 1 }
 }
 
-init()
+init main()
 {
 	var things = Array<Thing, 2>()
 }

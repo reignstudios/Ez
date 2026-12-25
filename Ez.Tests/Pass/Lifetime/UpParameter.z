@@ -42,7 +42,7 @@ entity Rock
 	init(x Int) { me.place = Place(x) }
 }
 
-init()
+init main()
 {
 	ref a = Rover(100)
 	ref b = Rover(200)

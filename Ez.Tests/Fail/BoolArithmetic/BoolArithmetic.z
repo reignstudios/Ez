@@ -1,5 +1,5 @@
 # Arithmetic is not defined for a `Bool`.
-init()
+init main()
 {
 	var ready = true
 	var count = ready + 1

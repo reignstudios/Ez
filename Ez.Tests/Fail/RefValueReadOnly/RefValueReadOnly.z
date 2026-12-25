@@ -8,7 +8,7 @@ module Bank
 	}
 }
 
-init()
+init main()
 {
 	var account = Bank.Account()
 	ref balance = account.balance

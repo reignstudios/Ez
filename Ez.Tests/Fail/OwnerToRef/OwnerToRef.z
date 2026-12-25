@@ -4,7 +4,7 @@ object Item
 	init(id Int) { me.id = id }
 }
 
-init()
+init main()
 {
 	ref item = Item(1)
 }

@@ -17,7 +17,7 @@ impl Text
 	init(wrapper Wrapper) @autoInit { me = "w" + wrapper.x }
 }
 
-init()
+init main()
 {
 	var point = Point(1)
 	var wrapper Wrapper = point

@@ -12,7 +12,7 @@ func make(id Int) out Item
 
 func peek(item Item) Int { return item.id }
 
-init()
+init main()
 {
 	var id = peek(make(1))
 }

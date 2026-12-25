@@ -5,6 +5,6 @@ object Shelf { var me.a Crate?  var me.list List<Crate>  init() { me.a = Crate(5
 piece Limb { var me.place Place  init() { } }
 object Arm { var me.limb Limb  init() { me.limb = Limb() } }
 object Body { var me.arm Arm?  init() { me.arm = Arm() } }
-init() { var body = Body()
+init main() { var body = Body()
 	all place Place {
 		body.arm = nil } }

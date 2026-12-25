@@ -6,4 +6,4 @@ struct Pair<First, Second>
 	init(first First, second Second) { me.first = first  me.second = second }
 }
 
-init() { var pair = Pair<Int Num>(1, 2) }
+init main() { var pair = Pair<Int Num>(1, 2) }

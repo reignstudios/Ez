@@ -10,7 +10,7 @@ func make(id Int) out Item
 	return item
 }
 
-init()
+init main()
 {
 	make(1)
 }

@@ -1,2 +1,2 @@
 iter values() { yield 1 }
-init() { }
+init main() { }

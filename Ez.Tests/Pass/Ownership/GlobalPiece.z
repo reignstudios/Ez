@@ -24,7 +24,7 @@ func consume(in value Counter)
 	free value
 }
 
-init()
+init main()
 {
 	if counter.value != 0 { C.Lib.exit(1) }
 	increment(counter)

@@ -24,7 +24,7 @@ object Holder
 	}
 }
 
-init()
+init main()
 {
 	ref leaf = Leaf()
 	var holder = Holder(leaf)

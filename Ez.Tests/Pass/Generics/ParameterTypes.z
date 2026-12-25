@@ -48,7 +48,7 @@ func total(first <A Shape>, second <B Shape>) Num
 	return first.area() + second.area()
 }
 
-init()
+init main()
 {
 	var square = Square(2)
 	if doubled(square) != 16 { C.Lib.exit(1) }

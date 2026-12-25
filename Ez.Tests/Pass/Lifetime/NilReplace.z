@@ -36,7 +36,7 @@ func reload(count Int) out Tracked
 	return resource
 }
 
-init()
+init main()
 {
 	out a = load(3)
 	if a == nil { C.Lib.exit(2) }

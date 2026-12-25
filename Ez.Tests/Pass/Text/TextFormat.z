@@ -39,7 +39,7 @@ func lengthOf(text Text) Int
 	return Int::text.count
 }
 
-init()
+init main()
 {
 	var name = "Bob"
 	var age = 45

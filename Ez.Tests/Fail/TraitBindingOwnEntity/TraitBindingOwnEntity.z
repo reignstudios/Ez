@@ -22,7 +22,7 @@ entity Blob
 }
 impl Blob as Shape { }
 
-init()
+init main()
 {
 	var shape Shape = Blob()
 	IO.print("`shape.area()`")

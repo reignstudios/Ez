@@ -37,7 +37,7 @@ func dogs() Int
 	return total
 }
 
-init()
+init main()
 {
 	ref dog = Dog()
 	if legsOf(dog) != 4 { C.Lib.exit(1) }

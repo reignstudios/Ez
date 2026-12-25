@@ -1,4 +1,4 @@
-init()
+init main()
 {
 	IO.print("Count Begin.")
 	

@@ -47,7 +47,7 @@ func workCode(value Int) Int
 	return result
 }
 
-init()
+init main()
 {
 	if workCode(-3) != -3 { C.Lib.exit(2) }
 	if cleanupCaught != -7 { C.Lib.exit(3) }

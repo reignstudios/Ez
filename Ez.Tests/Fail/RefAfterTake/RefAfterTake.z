@@ -5,7 +5,7 @@ piece Slot
 	init(value Int) { me.value = value }
 }
 
-init()
+init main()
 {
 	out a = Slot(1)
 	ref r = a

@@ -13,7 +13,7 @@ entity DerivedUnit Unit {
 	init(x Int) { me.base(x) }
 }
 
-init() {
+init main() {
 	ref first = DerivedUnit(1)
 	ref last = DerivedUnit(2)
 	ref weak DerivedUnit! = last

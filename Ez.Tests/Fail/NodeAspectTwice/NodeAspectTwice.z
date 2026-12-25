@@ -5,4 +5,4 @@ entity Ship
 	var me.hull { var it.place Place  var it.hand Place }
 	init() { }
 }
-init() { Ship() }
+init main() { Ship() }

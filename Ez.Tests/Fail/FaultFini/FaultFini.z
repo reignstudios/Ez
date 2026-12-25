@@ -11,7 +11,7 @@ object Holder
 	fini() { fault ParseError(me.id) }
 }
 
-init()
+init main()
 {
 	var holder = Holder(1)
 }

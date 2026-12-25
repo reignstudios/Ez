@@ -14,7 +14,7 @@ impl Animal as Killable { }
 
 func strike(target Killable) { target.kill() }
 
-init()
+init main()
 {
 	ref dog = Dog()
 	strike(dog)

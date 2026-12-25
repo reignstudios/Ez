@@ -44,7 +44,7 @@ struct Temperature
 	}
 }
 
-init()
+init main()
 {
 	var morning = Temperature(-2)
 	var noon = Temperature(9)

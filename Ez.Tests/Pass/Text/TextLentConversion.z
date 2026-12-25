@@ -3,7 +3,7 @@
 
 func lengthOf(text Text) Count { return text.count }
 
-init()
+init main()
 {
 	IO.print(3)
 	if lengthOf(1234) != 4 { C.Lib.exit(1) }

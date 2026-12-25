@@ -46,7 +46,7 @@ entity Missile
 	}
 }
 
-init()
+init main()
 {
 	ref ship = Ship("XWing")
 	ref missile = Missile(ship)

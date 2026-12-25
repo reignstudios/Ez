@@ -6,7 +6,7 @@ struct Total<T Numeric>
 	init() { me.sum = 0 }
 }
 
-init()
+init main()
 {
 	var total = Total<Bool>()
 }

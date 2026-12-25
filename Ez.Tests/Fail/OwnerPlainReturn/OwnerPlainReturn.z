@@ -9,7 +9,7 @@ func build(id Int) Item
 	return Item(id)
 }
 
-init()
+init main()
 {
 	var item = Item(1)
 }

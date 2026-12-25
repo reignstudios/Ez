@@ -5,4 +5,4 @@ entity Ship
 	def me.armor = me.hull.plating
 	init() { }
 }
-init() { Ship() }
+init main() { Ship() }

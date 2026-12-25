@@ -8,7 +8,7 @@ piece Dot
 
 func same(T Equal, a T, b T) Bool { return a == b }
 
-init()
+init main()
 {
 	var a = Dot("a")
 	var b = Dot("a")

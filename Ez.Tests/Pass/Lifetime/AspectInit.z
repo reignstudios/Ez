@@ -68,7 +68,7 @@ func sum() Int
 	return total
 }
 
-init()
+init main()
 {
 	if build(10, 5) != 35 { C.Lib.exit(1) }
 	if count() != 1 { C.Lib.exit(2) }

@@ -58,7 +58,7 @@ func nestedReturn() Int
 	return 0
 }
 
-init()
+init main()
 {
 	# Every owner alive at a `return` is dropped exactly once.
 	dropped = 0

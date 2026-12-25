@@ -4,7 +4,7 @@ func same(T, a T, b T) Bool
 	return a == b
 }
 
-init()
+init main()
 {
 	var result = same(Int, 1, 2)
 }

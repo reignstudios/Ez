@@ -16,4 +16,4 @@ object Holder
 	}
 }
 
-init() { var h = Holder(Slot(1)) }
+init main() { var h = Holder(Slot(1)) }

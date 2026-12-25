@@ -1,4 +1,4 @@
-init()
+init main()
 {
 	var numbers = List<Num>()
 	numbers.add(4.5)

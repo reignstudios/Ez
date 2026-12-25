@@ -43,7 +43,7 @@ func pick(T, useFirst Bool, first T, second T) T
 	return second
 }
 
-init()
+init main()
 {
 	var square = Shapes.Square(1)
 	var disc = Shapes.Disc(1)

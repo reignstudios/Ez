@@ -14,7 +14,7 @@ func make() out Base
 	return Derived()
 }
 
-init()
+init main()
 {
 	var made = make()
 	IO.print("`made.n`")

@@ -17,7 +17,7 @@ When the text is finished, `take()` hands the buffer to a new `Text` without cop
 ## Example
 
 ```ez
-init()
+init main()
 {
 	var builder = TextBuilder()
 	builder.append("Hello world")

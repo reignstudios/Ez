@@ -35,7 +35,7 @@ object Person
 	}
 }
 
-init()
+init main()
 {
 	var bob = Person("Bob")
 	out ann = Person("Ann")

@@ -9,7 +9,7 @@ impl Part
 	func me.get() Int { return me.id }
 }
 
-init()
+init main()
 {
 	var id = Part(1).get()
 }

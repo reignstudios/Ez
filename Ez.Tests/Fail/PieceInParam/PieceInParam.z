@@ -5,4 +5,4 @@ piece InvalidPiece
 	out me.item Item
 }
 
-init() { }
+init main() { }

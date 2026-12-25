@@ -18,7 +18,7 @@ object Parent
 	}
 }
 
-init()
+init main()
 {
 	var p = Parent(5)
 	out c = take p.child

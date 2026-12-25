@@ -7,7 +7,7 @@ piece Counted
 	fini() { }
 }
 
-init()
+init main()
 {
 	var a = Counted(1)
 	var b = a

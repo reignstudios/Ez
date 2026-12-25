@@ -44,7 +44,7 @@ func rocks() Int
 	return total
 }
 
-init()
+init main()
 {
 	ref rock = Rock(3)
 	var holder = Holder(rock)

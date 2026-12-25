@@ -57,7 +57,7 @@ struct Point
 	init onAxis(x Int) { me.x = x  me.y = 0 }   # A named initializer with a body.
 }
 
-init()
+init main()
 {
 	var cat = Animal("Tom")
 	var hen = Animal.bird("Hen")

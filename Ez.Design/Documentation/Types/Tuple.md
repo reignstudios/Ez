@@ -40,7 +40,7 @@ func split(code Int) out Halves
 	return Halves(Tag(code), Tag(code + 1))
 }
 
-init()
+init main()
 {
 	var halves = split(10)
 

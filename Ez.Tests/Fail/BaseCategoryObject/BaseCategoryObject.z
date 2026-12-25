@@ -13,7 +13,7 @@ object Thing Actor
 {
 }
 
-init()
+init main()
 {
 	var thing = Thing()
 	IO.print("built")

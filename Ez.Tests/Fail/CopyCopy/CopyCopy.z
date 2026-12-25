@@ -1,4 +1,4 @@
-init()
+init main()
 {
 	var number Int = 1
 	var another = copy (copy number)

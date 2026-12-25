@@ -1,2 +1,2 @@
 iter values() Int { yield 1 }
-init() { var value = values() }
+init main() { var value = values() }

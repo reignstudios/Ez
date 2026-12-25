@@ -92,7 +92,7 @@ func forwardTuple(in pt PairTuple) out PairTuple
 	return PairTuple(count, take left, take right, view)
 }
 
-init()
+init main()
 {
 	# 1. `piece` embedded in `object`, borrowed via `ref` on stack and passed by reference
 	var pkt = Packet(5, 50, 500)

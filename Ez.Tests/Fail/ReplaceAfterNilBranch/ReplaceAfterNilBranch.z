@@ -20,7 +20,7 @@ func load(count Int) out Tracked
 	return resource
 }
 
-init()
+init main()
 {
 	out a = load(1)
 	free a

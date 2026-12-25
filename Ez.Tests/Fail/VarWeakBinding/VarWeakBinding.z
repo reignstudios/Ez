@@ -4,7 +4,7 @@ object Node
 	init(val Int) { me.val = val }
 }
 
-init()
+init main()
 {
 	var n = Node(10)
 	var weakNode Node! = n

@@ -26,7 +26,7 @@ struct Point
 
 func reset(ref value Int) { value[] = 0 }
 
-init()
+init main()
 {
 	var a = 1
 	var b = 2

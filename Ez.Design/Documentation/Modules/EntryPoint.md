@@ -1,16 +1,16 @@
 ---
 title: Entry point
-description: The init() function where an Ez program starts, and how the compiler picks it.
+description: The init main() function where an Ez program starts, and how the compiler picks it.
 nav_order: 5060
 ---
 
 # Entry point
 
-A program starts in `init()`, written at module level. It takes no parameters and returns nothing.
+A program starts in `init main()`, written at module level. It takes no parameters and returns nothing.
 
 ## Intent
 
-`init` is already the word for "set this up" on a type, and a program is set up the same way. A module with an `init()` is a program, and a folder can hold several of them side by side.
+`init` is already the word for "set this up" on a type, and a program is set up the same way. The name `main` sets it apart from the `init()` of a type and makes it easy to search for. A module with an `init main()` is a program, and a folder can hold several of them side by side.
 
 ## Example
 
@@ -20,7 +20,7 @@ func main() Int             # An ordinary function. The name means nothing speci
 	return 42
 }
 
-init()
+init main()
 {
 	IO.print("Starting.")
 	IO.print("The answer is `main()`.")
@@ -37,9 +37,9 @@ ez run Main
 
 - A module declares at most one entry point.
 - Without a module name on the command line, the entry point is used only when exactly one top-level module of the working folder declares one.
-- A `fail` must not escape `init()`. That is a compile error.
+- A `fail` must not escape `init main()`. That is a compile error.
 - A `fault` that reaches the entry point prints the error's type name, cleans up and exits with a nonzero code.
-- When `init()` returns, live entities and owning globals are finalized.
+- When `init main()` returns, live entities and owning globals are finalized.
 
 ## Specification
 

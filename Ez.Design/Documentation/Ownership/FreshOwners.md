@@ -28,7 +28,7 @@ func make(id Int) out Part { return Part(id) }
 func peek(part Part) Int { return part.id }
 func keep(in part Part) { free part }
 
-init()
+init main()
 {
 	var part = make(1)          # To a `var`: fine.
 	keep(Part(2))               # To an `in` parameter: fine.

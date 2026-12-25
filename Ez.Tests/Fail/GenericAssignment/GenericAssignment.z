@@ -8,7 +8,7 @@ struct Box<Item, def value Count>
 	}
 }
 
-init()
+init main()
 {
 	var box Box<Text, 3>
 }

@@ -11,7 +11,7 @@ func write(box const Box)
 	box[0] = 1
 }
 
-init()
+init main()
 {
 	var box = Box()
 	write(box)

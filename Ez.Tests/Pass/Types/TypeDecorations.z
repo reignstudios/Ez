@@ -5,7 +5,7 @@ func check(value const Int, first const Int*, second const Int**)
 	if second != nil { C.Lib.exit(3) }
 }
 
-init()
+init main()
 {
 	check(7, nil, nil)
 }

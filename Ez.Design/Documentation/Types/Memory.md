@@ -40,7 +40,7 @@ memory Samples
 	}
 }
 
-init()
+init main()
 {
 	var samples = Samples(4)
 	samples.items[0] = 1.5

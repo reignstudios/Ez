@@ -4,7 +4,7 @@ func ready(count Int) Bool
 	return count
 }
 
-init()
+init main()
 {
 	ready(3)
 }

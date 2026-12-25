@@ -6,7 +6,7 @@ piece Dot
 	init(name Text) { me.name = name  me.marks = List<Int>() }
 }
 
-init()
+init main()
 {
 	var a = Dot("a")
 	var b = Dot("a")

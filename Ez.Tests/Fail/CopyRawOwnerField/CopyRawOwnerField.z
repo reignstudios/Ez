@@ -5,7 +5,7 @@ object Team
 	init() { me.scores = List<Int>() }
 }
 
-init()
+init main()
 {
 	var first = Team()
 	var second = copy first

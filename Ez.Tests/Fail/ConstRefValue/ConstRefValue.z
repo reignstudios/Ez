@@ -1,5 +1,5 @@
 # A `const` `ref` can be re-aimed, but the value it refers to cannot be assigned.
-init()
+init main()
 {
 	var a = 1
 	var b = 2

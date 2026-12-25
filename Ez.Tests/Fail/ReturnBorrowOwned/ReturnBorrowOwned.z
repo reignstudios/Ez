@@ -24,7 +24,7 @@ func make() Item
 	return box.peek()
 }
 
-init()
+init main()
 {
 	ref item = make()
 	IO.print("`item.n`")

@@ -9,4 +9,4 @@ module Bank
 	var vault Int @private = 10
 	var key Int @hidden = 3
 }
-init() { var amount = Bank.vault }
+init main() { var amount = Bank.vault }

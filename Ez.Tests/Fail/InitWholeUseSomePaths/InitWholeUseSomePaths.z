@@ -10,4 +10,4 @@ object Thing
 	func me.report() { }
 }
 
-init() { var thing = Thing(true) }
+init main() { var thing = Thing(true) }

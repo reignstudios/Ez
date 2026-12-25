@@ -19,7 +19,7 @@ The two kinds are the same thing to C and different things to Ez. Keeping them a
 ```ez
 func first(items Int[]) Int { return items[0] }
 
-init()
+init main()
 {
 	var data Int[] = C.Lib.malloc(3 * C.sizeof(Int))
 	data[0] = 5

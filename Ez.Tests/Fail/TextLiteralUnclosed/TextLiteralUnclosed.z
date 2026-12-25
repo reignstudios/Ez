@@ -1,5 +1,5 @@
 # A literal ends on its own line.
-init()
+init main()
 {
 	var open = "never closed
 	C.Lib.exit(0)

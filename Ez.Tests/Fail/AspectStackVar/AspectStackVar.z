@@ -13,7 +13,7 @@ entity Ship
 	}
 }
 
-init()
+init main()
 {
 	ref s = Ship()
 	var l Life = s.life

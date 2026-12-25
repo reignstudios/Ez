@@ -1,5 +1,5 @@
 # A `Bool` has no order.
-init()
+init main()
 {
 	var a = true
 	var b = false

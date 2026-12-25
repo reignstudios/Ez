@@ -119,7 +119,7 @@ func checkBuilder()
 	if !nothing.isEmpty() { C.Lib.exit(49) }
 }
 
-init()
+init main()
 {
 	checkSearch()
 	checkCase()

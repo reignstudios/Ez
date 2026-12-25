@@ -4,7 +4,7 @@ var item Item? = nil
 func clear() { item = nil }
 func read() Int { return item.value }
 
-init()
+init main()
 {
 	if item != nil
 	{

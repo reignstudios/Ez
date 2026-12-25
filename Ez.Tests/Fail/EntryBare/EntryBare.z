@@ -1,0 +1,5 @@
+# The entry point of a program has a name: `init main()`.
+init()
+{
+	print("x")
+}

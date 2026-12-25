@@ -102,7 +102,7 @@ entity PhysicsBox
 
 # ---
 
-init()
+init main()
 {
 	setupEngine("Physics")
 	setupAssets()

@@ -1,5 +1,5 @@
 # A `var` holds its value directly.
-init()
+init main()
 {
 	var count = 1
 	count[] = 2

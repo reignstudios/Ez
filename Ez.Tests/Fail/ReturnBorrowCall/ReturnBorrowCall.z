@@ -19,7 +19,7 @@ func make() Item
 	return same(it)
 }
 
-init()
+init main()
 {
 	ref item = make()
 	IO.print("`item.n`")

@@ -1,5 +1,5 @@
 # `p += 1` on an instance pointer would move the pointer; the value it points at is `p[]`.
-init()
+init main()
 {
 	var count Int = 1
 	var p Int* = count

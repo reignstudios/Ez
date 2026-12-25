@@ -2,7 +2,7 @@ func first(items Int[]) Int { return items[0] }
 
 func second(items Int[]) Int* { return items[1] }
 
-init()
+init main()
 {
 	var data Int[] = C.Lib.malloc(2 * C.sizeof(Int))
 	data[0] = 5

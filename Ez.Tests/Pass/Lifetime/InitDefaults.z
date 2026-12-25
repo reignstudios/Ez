@@ -96,7 +96,7 @@ func tryFragile(n Int) Int
 	return fragile.n
 }
 
-init()
+init main()
 {
 	var point = Point()
 	if point.x != 0 or point.y != 0 { C.Lib.exit(1) }

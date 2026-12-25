@@ -51,7 +51,7 @@ func buildOrFault(stage Int) Int
 	return result
 }
 
-init()
+init main()
 {
 	if build(0) != -1 { C.Lib.exit(2) }
 	if dropped != 0 { C.Lib.exit(3) }

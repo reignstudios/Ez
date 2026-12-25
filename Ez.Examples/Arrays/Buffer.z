@@ -1,4 +1,4 @@
-init()
+init main()
 {
 	def len = 32
 	var size = len * Int.memSize

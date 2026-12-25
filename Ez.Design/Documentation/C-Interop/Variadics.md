@@ -19,7 +19,7 @@ using @extern("stdio.h")
 
 func format(buffer C.Char*, size C.Size, format const C.Char*, ...) C.Int @extern("snprintf") @noFormat
 
-init()
+init main()
 {
 	var buffer C.Char[] = C.Lib.malloc(64)
 	var name = "Bob"

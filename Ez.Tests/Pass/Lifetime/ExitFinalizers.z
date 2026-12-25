@@ -18,7 +18,7 @@ entity Holder {
 	init(id Int) { me.resource = Resource(id) }
 }
 
-init() {
+init main() {
 	root = Check()
 	ref removed = Holder(1)
 	free removed

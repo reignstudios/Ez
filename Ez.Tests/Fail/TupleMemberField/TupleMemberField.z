@@ -9,6 +9,6 @@ object BadHolder
 	var me.pair Pair
 }
 
-init()
+init main()
 {
 }

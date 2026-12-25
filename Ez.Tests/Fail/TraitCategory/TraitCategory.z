@@ -9,4 +9,4 @@ object Sprite
 
 impl Sprite as Killable { }
 
-init() { }
+init main() { }

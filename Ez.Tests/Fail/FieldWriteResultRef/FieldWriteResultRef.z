@@ -28,7 +28,7 @@ module Shapes
 	}
 }
 
-init()
+init main()
 {
 	var drawing = Shapes.Drawing()
 	ref path = drawing.samePath()

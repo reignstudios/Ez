@@ -17,7 +17,7 @@ func make() out View
 	return View(it)
 }
 
-init()
+init main()
 {
 	var view = make()
 	IO.print("`view.item.n`")

@@ -10,4 +10,4 @@ module Bank
 	var key Int @hidden = 3
 	module Audit { func set(account Account) { account.secret = 1 } }
 }
-init() { }
+init main() { }

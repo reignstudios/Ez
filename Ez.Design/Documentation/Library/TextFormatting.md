@@ -32,7 +32,7 @@ impl Text
 	}
 }
 
-init()
+init main()
 {
 	var name = "Bob"
 	var age = 45

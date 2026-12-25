@@ -9,7 +9,7 @@ object Derived Base
 	func me.name() Int { return 2 }
 }
 
-init()
+init main()
 {
 	var derived = Derived()
 	IO.print("`derived.name()`")

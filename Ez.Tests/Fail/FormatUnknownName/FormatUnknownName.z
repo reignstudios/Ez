@@ -1,5 +1,5 @@
 # A name between the marks must exist.
-init()
+init main()
 {
 	IO.print("Hello `nobody`!")
 }

@@ -28,7 +28,7 @@ struct Counter
 	init(start Int) { me.total = start }
 }
 
-init()
+init main()
 {
 	def localExtra = 10
 	var counter = Counter(answer + bonus + Counter.step + localExtra)

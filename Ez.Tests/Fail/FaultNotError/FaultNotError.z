@@ -9,7 +9,7 @@ func check(value Int)
 	if value < 0 { fault Plain(value) }
 }
 
-init()
+init main()
 {
 	check(1) !! { C.Lib.exit(1) }
 }

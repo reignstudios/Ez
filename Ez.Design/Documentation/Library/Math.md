@@ -19,7 +19,7 @@ A normal (`Norm3D`) is a type of its own, apart from a vector (`Vec3D`). A funct
 ```ez
 using Ez.Math
 
-init()
+init main()
 {
 	var position = Vec3D(1, 2, 3)
 	var velocity = Vec3D(0, 4, 0)

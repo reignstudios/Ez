@@ -18,7 +18,7 @@ object Holder
 	}
 }
 
-init()
+init main()
 {
 	var holder = Holder()
 	ref item = holder.swap()

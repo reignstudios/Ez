@@ -68,7 +68,7 @@ piece Table
 	fini() @unsafe { C.Lib.free(C.Void*::me.items) }
 }
 
-init()
+init main()
 {
 	var slot = Slot(Item(2))
 	var item = slot.release()

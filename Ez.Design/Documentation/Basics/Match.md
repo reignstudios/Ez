@@ -27,7 +27,7 @@ func name(color Color) Text
 	return "unknown"
 }
 
-init()
+init main()
 {
 	var code = 4
 	match code {

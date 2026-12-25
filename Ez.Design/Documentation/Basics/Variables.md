@@ -15,7 +15,7 @@ A variable holds a value for the rest of its scope, and for a type that needs cl
 ## Example
 
 ```ez
-init()
+init main()
 {
 	var max Int = 10        # A written type.
 	var count = 0           # Inferred: Int.

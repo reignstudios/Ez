@@ -3,4 +3,4 @@ func choose(flag Bool) Int
 	if flag { return 1 }
 }
 
-init() {}
+init main() {}

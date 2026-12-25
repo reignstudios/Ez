@@ -1,5 +1,5 @@
 # A `ref` bound before a loop is used again on the next pass, after the list has grown.
-init()
+init main()
 {
 	var counts = List<Int>()
 	counts.add(1)

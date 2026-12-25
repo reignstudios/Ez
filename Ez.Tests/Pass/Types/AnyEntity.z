@@ -53,7 +53,7 @@ object Holder<Item Object>
 	init(in item Item) { me.item = take item }
 }
 
-init()
+init main()
 {
 	ref rat = Rat()
 	ref wall = Wall()

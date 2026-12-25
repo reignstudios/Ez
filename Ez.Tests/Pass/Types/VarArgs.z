@@ -1,6 +1,6 @@
 func three() Int { return 3 }
 
-init()
+init main()
 {
 	var buffer C.Char[] = C.Lib.malloc(64)
 

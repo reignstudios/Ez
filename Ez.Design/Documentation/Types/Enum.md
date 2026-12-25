@@ -33,7 +33,7 @@ func opposite(direction Direction) Direction
 	return Direction.east
 }
 
-init()
+init main()
 {
 	var heading = Direction.east
 	if opposite(heading) == Direction.west { IO.print("west") }

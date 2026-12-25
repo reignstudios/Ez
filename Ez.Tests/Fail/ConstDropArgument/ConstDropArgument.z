@@ -1,6 +1,6 @@
 struct H { var me.items const Int[] }
 func poke(p Int[]) { p[0] = 1 }
-init()
+init main()
 {
 	var h H
 	poke(h.items)

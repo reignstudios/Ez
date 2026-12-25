@@ -6,4 +6,4 @@ object Derived Base
 	func me.peek() Int { ref part = me.base  return part.a }
 }
 
-init() {}
+init main() {}

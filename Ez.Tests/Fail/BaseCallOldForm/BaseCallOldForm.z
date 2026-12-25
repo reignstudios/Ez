@@ -5,4 +5,4 @@ object Derived Base
 	init() { me(1) }
 }
 
-init() {}
+init main() {}

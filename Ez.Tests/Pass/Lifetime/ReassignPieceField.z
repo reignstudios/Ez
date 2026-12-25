@@ -41,7 +41,7 @@ object Cell<Item>
 	func me.set(in item Item) { me.item = take item }
 }
 
-init()
+init main()
 {
 	var h = Holder()
 	if dropped != 0 { C.Lib.exit(1) }

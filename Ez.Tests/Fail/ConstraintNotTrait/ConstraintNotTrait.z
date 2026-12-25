@@ -7,4 +7,4 @@ object Box<Item Sprite>
 	init(in item Item) { me.item = take item }
 }
 
-init() { var box = Box<Sprite>(Sprite()) }
+init main() { var box = Box<Sprite>(Sprite()) }

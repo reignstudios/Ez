@@ -54,7 +54,7 @@ object Window
 	}
 }
 
-init()
+init main()
 {
 	var size = Size()
 	var window = Window("Main")

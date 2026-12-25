@@ -1,5 +1,5 @@
 # `and` takes two `Bool` values.
-init()
+init main()
 {
 	var count = 3
 	var both = count and true

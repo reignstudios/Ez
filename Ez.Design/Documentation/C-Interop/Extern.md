@@ -27,7 +27,7 @@ func divide(x C.Int, y C.Int) DivResult @extern("div")
 func length(text const C.Char*) C.Size @extern("strlen")
 func absolute(value C.Int) C.Int @extern("abs")
 
-init()
+init main()
 {
 	var size = length("Hello")                  # 5
 	var distance = absolute(-7)                 # 7

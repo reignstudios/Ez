@@ -43,7 +43,7 @@ object Turret
 	}
 }
 
-init()
+init main()
 {
 	# An `object` behind a weak trait reference.
 	out crate = Crate()

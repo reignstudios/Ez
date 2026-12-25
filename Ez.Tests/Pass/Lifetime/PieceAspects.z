@@ -52,7 +52,7 @@ func total() Int
 	return n
 }
 
-init()
+init main()
 {
 	ref ann = Player(10)
 	# Player root, leftArm (1, 2), rightArm (15, 30).

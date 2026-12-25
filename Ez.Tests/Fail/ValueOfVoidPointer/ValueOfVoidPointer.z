@@ -1,5 +1,5 @@
 # A `Void*` has no value.
-init()
+init main()
 {
 	var raw C.Void* = C.Lib.malloc(4)
 	var x = raw[]

@@ -11,4 +11,4 @@ object Thing
 	}
 }
 
-init() { var thing = Thing(1) }
+init main() { var thing = Thing(1) }

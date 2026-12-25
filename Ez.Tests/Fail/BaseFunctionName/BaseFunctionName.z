@@ -6,4 +6,4 @@ object Thing
 	func me.base() Int { return me.n }
 }
 
-init() {}
+init main() {}

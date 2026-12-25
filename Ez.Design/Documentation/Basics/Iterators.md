@@ -37,7 +37,7 @@ struct Range
 	}
 }
 
-init()
+init main()
 {
 	for n = evens(6) { IO.print(n) }            # 0, 2, 4
 

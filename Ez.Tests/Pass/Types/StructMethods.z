@@ -38,7 +38,7 @@ func read(value const Counter) Int
 	return value.get()
 }
 
-init()
+init main()
 {
 	# A method's changes to `me` reach the caller's value.
 	var a = Counter(1)

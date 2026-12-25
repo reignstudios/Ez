@@ -50,7 +50,7 @@ piece Buffer
 	fini() { C.Lib.free(me.data) }
 }
 
-init()
+init main()
 {
 	var a = Item(1)
 	var b = copy a              # A deep copy: `b` has its own Tag.

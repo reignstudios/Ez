@@ -50,7 +50,7 @@ func sum() Int
 	return total
 }
 
-init()
+init main()
 {
 	if !build(1, 2) { C.Lib.exit(2) }
 	if count() != 1 { C.Lib.exit(3) }

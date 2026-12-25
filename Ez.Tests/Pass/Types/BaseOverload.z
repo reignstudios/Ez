@@ -9,7 +9,7 @@ object Derived Base
 	func me.scale(n Int, by Int) Int { return n * by }
 }
 
-init()
+init main()
 {
 	var derived = Derived()
 	if derived.scale(3) != 6 { C.Lib.exit(1) }

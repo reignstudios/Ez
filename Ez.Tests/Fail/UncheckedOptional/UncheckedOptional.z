@@ -2,4 +2,4 @@ object Item { var me.value Int }
 
 func read(item Item?) Int { return item.value }
 
-init() { }
+init main() { }

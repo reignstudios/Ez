@@ -32,4 +32,4 @@ module Other
 {
 	func poke(dot Shapes.Inner.Dot) { dot.size = 2 }
 }
-init() { }
+init main() { }

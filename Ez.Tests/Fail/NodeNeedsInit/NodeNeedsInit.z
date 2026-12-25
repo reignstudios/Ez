@@ -1,4 +1,4 @@
 # A field of a node that has no default is assigned by the `init` of the host.
 aspect Place { var me.x Int  init(x Int) { me.x = x } }
 entity Ship { var me.hull { var it.place Place }  init() { } }
-init() { Ship() }
+init main() { Ship() }

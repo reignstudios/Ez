@@ -6,4 +6,4 @@ module Glue
 	impl Game.Sprite as Render.Drawable { func me.draw() { IO.print("sprite") } }
 }
 
-init() { }
+init main() { }

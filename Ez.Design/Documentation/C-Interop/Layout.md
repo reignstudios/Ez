@@ -32,7 +32,7 @@ object Node
 	var me.tag Byte
 }
 
-init()
+init main()
 {
 	var pairSize = Pair<Integer>.memSize            # 16: the tag, padding, the value.
 	var pairAlign = Pair<Integer>.memAlignment      # 8

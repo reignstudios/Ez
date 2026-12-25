@@ -3,4 +3,4 @@ aspect Place { var me.x Int  init() { me.x = 0 }  init(x Int) { me.x = x } }
 object Crate { var me.place Place  init(x Int) { me.place = Place(x) } }
 entity Box { var me.crate Crate  init(x Int) { me.crate = Crate(x) } }
 object Shelf { var me.a Crate?  var me.list List<Crate>  init() { me.a = Crate(50)  me.list = List<Crate>() } }
-init() { var shelf = Shelf()  all place Place { shelf.list.clear() } }
+init main() { var shelf = Shelf()  all place Place { shelf.list.clear() } }

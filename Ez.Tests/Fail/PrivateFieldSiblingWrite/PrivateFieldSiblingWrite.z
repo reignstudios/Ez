@@ -10,4 +10,4 @@ module Bank
 	var key Int @hidden = 3
 }
 module Shop { func set(account Bank.Account) { account.balance = 1 } }
-init() { }
+init main() { }

@@ -60,7 +60,7 @@ module Units
 
 using TraitImpl.Game
 
-init()
+init main()
 {
 	var square = Shapes.Square(2)
 	square.scale(3)

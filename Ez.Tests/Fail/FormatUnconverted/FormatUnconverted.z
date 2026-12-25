@@ -4,7 +4,7 @@ struct Point
 	var me.x Int
 }
 
-init()
+init main()
 {
 	var point Point
 	IO.print("At `point`")

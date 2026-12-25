@@ -1,4 +1,4 @@
-init()
+init main()
 {
 	var data C.Void[] = C.Lib.malloc(4)
 	var p C.Void* = data[0]

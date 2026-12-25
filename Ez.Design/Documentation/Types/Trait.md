@@ -54,7 +54,7 @@ func doubled(shape Shape) Num
 	return shape.area()
 }
 
-init()
+init main()
 {
 	var square = Square(2)
 	IO.print("square `doubled(square)`")

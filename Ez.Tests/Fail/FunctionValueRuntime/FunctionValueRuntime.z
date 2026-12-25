@@ -1,6 +1,6 @@
 func get(def value Int) Int { return value }
 
-init()
+init main()
 {
 	var value Int = 3
 	get(value)

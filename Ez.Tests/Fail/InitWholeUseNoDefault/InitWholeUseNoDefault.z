@@ -16,4 +16,4 @@ object Thing
 	func me.report() { }
 }
 
-init() { var thing = Thing() }
+init main() { var thing = Thing() }

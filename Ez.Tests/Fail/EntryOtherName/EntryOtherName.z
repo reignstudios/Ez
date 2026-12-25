@@ -1,0 +1,5 @@
+# Only `main` names an entry point.
+init start()
+{
+	print("x")
+}

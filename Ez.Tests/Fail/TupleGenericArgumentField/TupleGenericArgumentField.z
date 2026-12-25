@@ -12,7 +12,7 @@ object Holder
 	init() { }
 }
 
-init()
+init main()
 {
 	var holder = Holder()
 }

@@ -3,4 +3,4 @@ object Holder { var me.value Value }
 
 func consume(in value Value) { free value }
 func misuse(holder Holder) { consume(holder.value) }
-init() {}
+init main() {}

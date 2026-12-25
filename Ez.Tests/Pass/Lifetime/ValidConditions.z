@@ -42,7 +42,7 @@ func idOf(id Int) Int
 	return -1
 }
 
-init()
+init main()
 {
 	if idOf(0) != -1 { C.Lib.exit(9) }
 	if idOf(5) != 5 { C.Lib.exit(10) }

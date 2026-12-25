@@ -393,7 +393,7 @@ var is_d_pressed Bool
 var is_r_pressed Bool
 var is_f_pressed Bool
 
-init()
+init main()
 {
 	var context = Context("SDL3 - Shapes")
 	if context.setup(viewWidth, viewHeight, SDL.window_resizable) != true { return }

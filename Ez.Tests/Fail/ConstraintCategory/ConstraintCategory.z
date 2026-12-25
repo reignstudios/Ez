@@ -11,4 +11,4 @@ object Slot<Item Object>
 	init(in item Item) { me.item = take item }
 }
 
-init() { var slot = Slot<Dot>(Dot()) }
+init main() { var slot = Slot<Dot>(Dot()) }

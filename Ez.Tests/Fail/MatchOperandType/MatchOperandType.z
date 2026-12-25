@@ -1,4 +1,4 @@
-init()
+init main()
 {
 	var ratio = 1.5
 	match ratio {

@@ -27,7 +27,7 @@ module Shapes
 	}
 }
 
-init()
+init main()
 {
 	var drawing = Shapes.Drawing()
 	drawing.middle().x = 4

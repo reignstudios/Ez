@@ -51,7 +51,7 @@ func total(box Box<Int>) Int
 	return box[0] + box[1] + box[2]
 }
 
-init()
+init main()
 {
 	var box = Box<Int>(3)
 	box[1] = 5

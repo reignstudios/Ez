@@ -10,4 +10,4 @@ impl Bag<Int>
 	func me.total() Int { return me.count }
 }
 
-init() { }
+init main() { }

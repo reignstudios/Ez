@@ -53,7 +53,7 @@ entity Rock
 	init() { }
 }
 
-init()
+init main()
 {
 	ref a = Rover(100)
 	ref b = Rover(200)

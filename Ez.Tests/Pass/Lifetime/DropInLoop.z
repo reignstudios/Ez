@@ -12,7 +12,7 @@ object Shelf
 	init() { me.a = Crate(50) }
 }
 
-init()
+init main()
 {
 	ref one = Box(1)
 	Box(2)

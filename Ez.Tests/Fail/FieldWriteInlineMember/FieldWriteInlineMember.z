@@ -28,7 +28,7 @@ module Shapes
 	module Inner { object Dot { var me.size Int  init() { me.size = 1 } } }
 }
 
-init()
+init main()
 {
 	var circle = Shapes.Circle(2)
 	circle.center.x = 3

@@ -17,7 +17,7 @@ The module `Ez.IO` writes to standard output. It has three functions: `print`, `
 ## Example
 
 ```ez
-init()
+init main()
 {
 	var name = "Bob"
 	var count = 3

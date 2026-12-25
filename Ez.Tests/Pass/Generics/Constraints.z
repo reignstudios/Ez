@@ -79,7 +79,7 @@ object Slot<Item Object>
 	init(in item Item) { me.item = take item }
 }
 
-init()
+init main()
 {
 	var square = Frame<Shapes.Square>(Shapes.Square(2), 5)
 	if square.area() != 4 { C.Lib.exit(1) }

@@ -30,7 +30,7 @@ module Shapes
 	}
 }
 
-init()
+init main()
 {
 	var small Shapes.Circle
 	small.radius = Shapes.unitRadius

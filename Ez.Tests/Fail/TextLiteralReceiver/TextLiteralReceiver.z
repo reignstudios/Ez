@@ -1,6 +1,6 @@
 # A text literal cannot be changed through a method either.
 
-init()
+init main()
 {
 	var more Text = "def"
 	"abc".append(more)

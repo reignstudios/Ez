@@ -4,4 +4,4 @@ trait Drawable
 	func me.draw() { IO.print("default") }
 }
 
-init() { }
+init main() { }

@@ -6,7 +6,7 @@ struct Point
 	init(x Int) { me.x = x }
 }
 
-init()
+init main()
 {
 	var point = Point(1)
 	var flag = true

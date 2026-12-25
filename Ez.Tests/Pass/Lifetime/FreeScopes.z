@@ -71,7 +71,7 @@ func loseRound()
 	var round = Round()
 }
 
-init()
+init main()
 {
 	free {
 		# The outer scope has already lost a `Round`; each inner scope still drains its own.

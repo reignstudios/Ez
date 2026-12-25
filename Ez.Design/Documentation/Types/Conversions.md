@@ -33,7 +33,7 @@ impl Text
 
 func show(label Text) { IO.print(label) }
 
-init()
+init main()
 {
 	var point = Point(3, 4)
 

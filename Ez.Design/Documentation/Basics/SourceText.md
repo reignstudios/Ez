@@ -16,7 +16,7 @@ The surface is kept small so that code reads the same wherever it is written. Th
 
 ```ez
 # A comment runs to the end of the line.
-init()
+init main()
 {
 	var ready = true    # A comment may follow a statement.
 	var count = 1  count += 1    # Two statements on one line.

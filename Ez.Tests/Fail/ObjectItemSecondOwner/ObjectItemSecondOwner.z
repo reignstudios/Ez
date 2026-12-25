@@ -16,7 +16,7 @@ object Thing
 	}
 }
 
-init()
+init main()
 {
 	var list = List<Leaf>()
 	list.add(Leaf(1))

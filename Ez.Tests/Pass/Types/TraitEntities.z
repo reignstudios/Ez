@@ -46,7 +46,7 @@ func strike(target Killable, by Int) Bool
 	return true
 }
 
-init()
+init main()
 {
 	ref animal = Animal(4)
 	ref dog = Dog()

@@ -6,7 +6,7 @@ struct Holder
 
 func first(holder const Holder) Int { return holder.items[0] }
 
-init()
+init main()
 {
 	var data Int[] = C.Lib.malloc(2 * C.sizeof(Int))
 	data[0] = 4

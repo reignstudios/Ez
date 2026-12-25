@@ -4,7 +4,7 @@ struct Box
 	func me [](index Count) { me.value = Int::index }
 }
 
-init()
+init main()
 {
 	var box Box
 }

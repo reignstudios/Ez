@@ -8,4 +8,4 @@ object Thing
 	}
 }
 
-init() { var thing = Thing(true) }
+init main() { var thing = Thing(true) }

@@ -2,7 +2,7 @@ func log(format Text, ...)
 {
 }
 
-init()
+init main()
 {
 	log("abc", 1)
 }

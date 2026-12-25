@@ -149,7 +149,7 @@ func owners()
 	if shapes.count != 2 or shapes[1].name() != "disc" { C.Lib.exit(30) }
 }
 
-init()
+init main()
 {
 	borrows()
 	# `square`, `disc` and `ring` of `borrows`: 1 + 10 + 110.

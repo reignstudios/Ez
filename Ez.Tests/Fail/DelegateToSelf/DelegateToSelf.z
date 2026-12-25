@@ -5,4 +5,4 @@ object Thing
 	init(n Int) { me(n) }
 }
 
-init() {}
+init main() {}

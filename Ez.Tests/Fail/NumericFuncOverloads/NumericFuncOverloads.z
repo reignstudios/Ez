@@ -4,4 +4,4 @@ func show(value Bool) {}
 func show(value Int) {}
 func show(value Num) {}
 
-init() {}
+init main() {}

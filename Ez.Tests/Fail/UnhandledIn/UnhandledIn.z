@@ -5,4 +5,4 @@ func consume(in item Item, release Bool)
 	if release { free item }
 }
 
-init() { }
+init main() { }

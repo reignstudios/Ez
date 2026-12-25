@@ -3,6 +3,6 @@ object Holder
 	ref me.value Int
 }
 
-init()
+init main()
 {
 }

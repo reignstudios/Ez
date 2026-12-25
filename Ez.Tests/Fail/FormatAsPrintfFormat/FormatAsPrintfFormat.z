@@ -1,5 +1,5 @@
 # A `printf` format is taken as written.
-init()
+init main()
 {
 	var name = "Bob"
 	IO.printf("`name`: %%d\n", 3)

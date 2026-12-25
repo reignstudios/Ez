@@ -1,5 +1,5 @@
 # The characters of a text cannot be written.
-init()
+init main()
 {
 	var name = Text("Bob")
 	name.string[0] = 'R'

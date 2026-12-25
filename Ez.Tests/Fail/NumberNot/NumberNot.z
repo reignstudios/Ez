@@ -1,5 +1,5 @@
 # `!` takes a `Bool`.
-init()
+init main()
 {
 	var count = 3
 	var none = !count

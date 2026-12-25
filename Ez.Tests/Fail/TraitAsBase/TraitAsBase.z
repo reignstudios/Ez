@@ -7,4 +7,4 @@ object Sprite Drawable
 	func me.draw() { IO.print("sprite") }
 }
 
-init() { }
+init main() { }

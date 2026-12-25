@@ -3,7 +3,7 @@ using Ez.Math
 
 ref camera CameraControls.OrbitCamera!
 
-init()
+init main()
 {
 	IO.print("Program start.")
 	

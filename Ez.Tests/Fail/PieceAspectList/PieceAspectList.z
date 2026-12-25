@@ -3,4 +3,4 @@ aspect Place { var me.x Int  init() { me.x = 0 }  init(x Int) { me.x = x } }
 piece Limb { var me.place Place  init() { }  init(x Int) { me.place = Place(x) } }
 entity Player { var me.arm Limb  var me.other Limb  init() { } }
 
-init() { var limbs = List<Limb>() }
+init main() { var limbs = List<Limb>() }

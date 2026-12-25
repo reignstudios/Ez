@@ -39,7 +39,7 @@ object Dog Animal
 
 func introduce(animal Animal) { animal.describe() }
 
-init()
+init main()
 {
 	var rex = Dog("Rex", "sit")
 

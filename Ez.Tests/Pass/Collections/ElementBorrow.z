@@ -6,7 +6,7 @@ piece Counter
 	init(value Int) { me.value = value }
 }
 
-init()
+init main()
 {
 	var counters = List<Counter>()
 	counters.add(Counter(1))

@@ -10,7 +10,7 @@ func make() out Item
 	return item
 }
 
-init()
+init main()
 {
 	var made = make()
 	C.Lib.exit(made.value)

@@ -15,7 +15,7 @@ Ez is a compiled, strongly typed programming language built around three ideas:
 It also has a built-in entity component system (ECS) for data-oriented code.
 
 ```ez
-init() { IO.print("Hello, World!") }
+init main() { IO.print("Hello, World!") }
 ```
 
 ## Status

@@ -31,7 +31,7 @@ func sum(pairs Pair[], count Count) Int
 	return total
 }
 
-init()
+init main()
 {
 	var pairs = Block<Pair>(4)
 	pairs.items[2].b = 5

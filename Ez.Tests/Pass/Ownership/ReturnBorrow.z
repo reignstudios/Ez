@@ -43,7 +43,7 @@ func rewrap(in view View) out View
 	return View(item)
 }
 
-init()
+init main()
 {
 	var first = Item(1)
 	var second = Item(2)

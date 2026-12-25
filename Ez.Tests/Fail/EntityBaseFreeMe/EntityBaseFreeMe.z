@@ -11,7 +11,7 @@ entity Dog Animal
 	init() { me.base(4) }
 }
 
-init()
+init main()
 {
 	ref dog = Dog()
 	dog.leave()

@@ -32,7 +32,7 @@ func run(aimer Aimer)
 	IO.print("`pair.item.n`")
 }
 
-init()
+init main()
 {
 	var pointer = Pointer()
 	run(pointer)

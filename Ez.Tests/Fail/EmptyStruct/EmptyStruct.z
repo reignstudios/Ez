@@ -2,4 +2,4 @@ struct Bar {
 	init() {}
 }
 
-init() {}
+init main() {}

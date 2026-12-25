@@ -396,7 +396,7 @@ object Sphere
 
 # ---
 
-init()
+init main()
 {
 	# Create scene.
 	var world = Scene(1, 5)

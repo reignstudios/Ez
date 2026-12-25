@@ -25,7 +25,7 @@ module World
 	func armorOf(unit Unit) Int { return unit.health.armor }
 }
 
-init()
+init main()
 {
 	ref unit = World.Unit(10)
 	unit.health.points -= 3

@@ -20,7 +20,7 @@ object Thing
 	func me.scaled() Int { return me.id * scale }
 }
 
-init()
+init main()
 {
 	if bump() != 2 { C.Lib.exit(1) }
 	if bump() != 3 { C.Lib.exit(2) }

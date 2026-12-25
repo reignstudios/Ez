@@ -1,6 +1,6 @@
 def limit = 10
 
-init()
+init main()
 {
 	limit = 20
 }

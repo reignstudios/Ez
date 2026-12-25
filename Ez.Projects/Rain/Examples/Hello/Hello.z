@@ -17,7 +17,7 @@ def fragPath = "Unlit_VertColor.frag"
 
 # ---
 
-init()
+init main()
 {
 	setup("Hello")
 	if !camera { return }

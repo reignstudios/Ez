@@ -11,4 +11,4 @@ object Dog Animal
 	init(name Text) { me.name = name }
 }
 
-init() { var dog = Dog("rex") }
+init main() { var dog = Dog("rex") }

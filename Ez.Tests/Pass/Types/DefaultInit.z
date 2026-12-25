@@ -71,7 +71,7 @@ piece Filled
 	func me.bump() { me.a += 1 }
 }
 
-init()
+init main()
 {
 	var ints = Box<Int>()
 	if ints.item != 0 or ints.count != 0 { C.Lib.exit(1) }

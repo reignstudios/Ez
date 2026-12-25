@@ -6,7 +6,7 @@ iter doubledValues() Int
 	yield doubled(4)
 }
 
-init()
+init main()
 {
 	var sum = 0
 	for value = doubledValues() { sum = sum + value }

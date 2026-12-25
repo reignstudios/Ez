@@ -6,4 +6,4 @@ object Derived Base
 	func me.again() { me.base(2) }
 }
 
-init() {}
+init main() {}

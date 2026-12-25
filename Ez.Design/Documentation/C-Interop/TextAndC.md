@@ -22,7 +22,7 @@ func shout(message const C.Char*)       # A function that takes a C string.
 	C.IO.puts(message)
 }
 
-init()
+init main()
 {
 	var name = Text("Bob")
 

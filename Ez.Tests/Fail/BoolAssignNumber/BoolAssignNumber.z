@@ -1,5 +1,5 @@
 # A number is not assigned to a `Bool`.
-init()
+init main()
 {
 	var ready = true
 	var count = 3

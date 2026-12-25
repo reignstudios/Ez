@@ -27,7 +27,7 @@ entity Marker
 	init(id Int) { me.tag = Tag(id) }
 }
 
-init()
+init main()
 {
 	ref first = Marker(1)
 	ref second = Marker(2)

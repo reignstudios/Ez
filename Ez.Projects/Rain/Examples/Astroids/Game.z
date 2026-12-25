@@ -5,7 +5,7 @@ def shaderBasePath = "bin/Shaders"
 def shaderVertPath = "ShipPositionColorTransform.vert"
 def shaderFragPath = "ShipSolidColor.frag"
 
-init()
+init main()
 {
 	var context = Context("Astroids - Flight Preview", 1920, 1080, 0)
 	var mesh = loadMesh(context, "Media/Models/PlayerShip_001.glb")

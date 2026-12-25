@@ -13,7 +13,7 @@ func sink(in n Node)
 	free n
 }
 
-init()
+init main()
 {
 	out item = Node(1)
 	var i = 0

@@ -4,4 +4,4 @@ func check(condition Bool)
 	if condition { value = 1 }
 }
 
-init() { check(false) }
+init main() { check(false) }

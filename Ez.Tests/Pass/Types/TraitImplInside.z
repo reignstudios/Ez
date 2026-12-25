@@ -47,7 +47,7 @@ func doubled(shape <T Shape>) Num
 
 func total(shape Shape) Num { return shape.area() }
 
-init()
+init main()
 {
 	var square = Square(2)
 	if doubled(square) != 16 { C.Lib.exit(1) }

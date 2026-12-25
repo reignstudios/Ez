@@ -25,7 +25,7 @@ func pick(a Item, b Item, id Int) Int
 	return found.id
 }
 
-init()
+init main()
 {
 	var first = Item(1)
 	var second = Item(2)

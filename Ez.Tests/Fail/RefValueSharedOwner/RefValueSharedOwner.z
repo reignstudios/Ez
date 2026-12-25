@@ -6,7 +6,7 @@ piece Slot
 	fini() { }
 }
 
-init()
+init main()
 {
 	var a = Slot(1)
 	var b = Slot(2)

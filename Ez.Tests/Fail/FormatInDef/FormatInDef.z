@@ -1,7 +1,7 @@
 # A `def` is a constant.
 def greeting = "Hi `1 + 2`"
 
-init()
+init main()
 {
 	IO.print(greeting)
 }

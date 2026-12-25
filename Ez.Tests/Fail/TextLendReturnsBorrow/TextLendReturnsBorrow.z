@@ -2,7 +2,7 @@
 
 func first(text Text) Text { return text }
 
-init()
+init main()
 {
 	var a Text = "a"
 	var b Text = "b"

@@ -14,4 +14,4 @@ object Dog Animal
 	}
 }
 
-init() { var dog = Dog() }
+init main() { var dog = Dog() }

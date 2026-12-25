@@ -15,7 +15,7 @@ tuple Pair
 func aim(pair Pair, item Item) { pair.item = item }
 func read(pair Pair) Int { return pair.item.n }
 
-init()
+init main()
 {
 	var first = Item(1)
 	var second = Item(2)

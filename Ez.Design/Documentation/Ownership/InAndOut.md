@@ -34,7 +34,7 @@ func relabel(in fruit Fruit, kind Text) out Fruit    # Receives one and returns 
 
 func discard(in fruit Fruit) { free fruit }  # Receives one and destroys it.
 
-init()
+init main()
 {
 	out apple = grow("apple")
 	out pear = relabel(take apple, "pear")   # `apple` cannot be used after this.

@@ -12,7 +12,7 @@ object World
 	func me.spawn(n Int) { me.things.add(Thing(n)) }
 }
 
-init()
+init main()
 {
 	var world = World()
 	world.spawn(1)

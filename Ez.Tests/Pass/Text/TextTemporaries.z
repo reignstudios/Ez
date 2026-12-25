@@ -45,7 +45,7 @@ func viaReturn(base Text, flag Bool) Int
 	return 2
 }
 
-init()
+init main()
 {
 	var base = Text("base")
 	if refsOf(base) != 0 { C.Lib.exit(1) }

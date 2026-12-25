@@ -30,7 +30,7 @@ entity Player
 	}
 }
 
-init()
+init main()
 {
 	ref player = Player("ann")
 	player.body.chest.rightArm.grab()

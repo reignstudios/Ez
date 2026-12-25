@@ -13,4 +13,4 @@ object Disk
 
 impl Disk as Loader { }
 
-init() { }
+init main() { }

@@ -42,7 +42,7 @@ func rank(word Text) Int
 	return 0
 }
 
-init()
+init main()
 {
 	# An owner that points at the literal.
 	var greeting Text = "Hello"

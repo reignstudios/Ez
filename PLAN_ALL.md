@@ -536,7 +536,7 @@ object Problems in World
 	fini() { ... }      # ERROR: a region type has no `fini`.
 }
 
-init() {
+init main() {
 	ref item = Item()
 	ref enemy = Enemy(item)
 	enemy.jump()         # Works.
@@ -728,7 +728,7 @@ Compiler behavior that differs from intent, found while checking the steps. Each
 
 ## Entry point and named initializers (added 2026-12-25, from Philip)
 
-- **`init main()` in place of the module-level `init()` as the entry point.** Reasons: the bare `init()` blends in with the `init()` of types; a module-level `init` may be wanted for general module setup once modules are generic or inherit (step G); a name is familiar to people from other languages; and an agent finds the entry point by searching for `init main`. A side benefit, not a request: several named entries the driver selects, as in `ez run Foo` and `ez run Foo.debug`. **Proposed place:** its own small phase before step G, since every test and example changes and the list only grows. The change to sources is mechanical. To decide then: what a module-level `init()` without a name means afterwards (an error, or module setup), and what the entry of a library module is.
+- **`init main()` is the entry point (built 2026-12-25).** It replaced the module-level `init()`, which is now an error that names the new form. Reasons: the bare `init()` blended in with the `init()` of types; a module-level `init` may be wanted for general module setup once modules are generic or inherit (step G); a name is familiar to people from other languages; and an agent finds the entry point by searching for `init main`. Only `main` is accepted. Not built, and not requested: several named entries the driver selects, as in `ez run Foo` and `ez run Foo.debug`. Open for step G: whether a module-level `init()` without a name comes back as module setup.
 - **A named initializer with and without arguments under one name**: `init left = Vec3D(-1, 0, 0)` and `init left(length Num) { ... }`, so that `Vec3D.left` and `Vec3D.left(8)` both read well. Not allowed today as far as is known; to check for holes when built (a name followed by `(` is the call, a bare name is the value; a future function value must not make `Vec3D.left` ambiguous). An API convenience, to place with the Rain work.
 
 ## Math type names (added 2026-12-24)

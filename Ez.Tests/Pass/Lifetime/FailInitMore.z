@@ -48,7 +48,7 @@ func node(stage Int) Int
 	return made.id
 }
 
-init()
+init main()
 {
 	if bundle(0) != -1 { C.Lib.exit(2) }
 	if dropped != 0 { C.Lib.exit(3) }

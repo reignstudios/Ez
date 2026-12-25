@@ -12,7 +12,7 @@ object Pair
 	fini() { me.first.id = 0 }
 }
 
-init()
+init main()
 {
 	var pair = Pair()
 	var first = take pair.first

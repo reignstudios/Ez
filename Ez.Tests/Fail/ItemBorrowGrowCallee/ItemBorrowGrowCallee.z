@@ -12,7 +12,7 @@ func fill(list List<Thing>, count Int)
 
 func refill(list List<Thing>) { fill(list, 100) }
 
-init()
+init main()
 {
 	var list = List<Thing>()
 	list.add(Thing(1))

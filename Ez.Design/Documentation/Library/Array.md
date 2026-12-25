@@ -15,7 +15,7 @@ Use an `Array` when the number of items is a fact of the design: the cells of a 
 ## Example
 
 ```ez
-init()
+init main()
 {
 	var grid = Array<Int, 64>()
 	grid[10] = 5

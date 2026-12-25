@@ -4,6 +4,6 @@ object Node
 	var me.next Node
 }
 
-init()
+init main()
 {
 }

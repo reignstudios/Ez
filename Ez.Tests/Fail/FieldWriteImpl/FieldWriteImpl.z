@@ -13,4 +13,4 @@ impl Shapes.Circle
 	func me.shrink() { me.radius = 0 }
 }
 
-init() { }
+init main() { }

@@ -1,4 +1,4 @@
-init()
+init main()
 {
 	var code = 1
 	match code {

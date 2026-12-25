@@ -1,4 +1,4 @@
 # A node may declare an `init()` of its own, for a field that has no default.
 aspect Place { var me.x Int  init(x Int) { me.x = x } }
 entity Ship { var me.hull { var it.place Place  init() { it.place = Place(1) } }  init() { } }
-init() { Ship()  var n = 0  all p Place { n = n + p.x }  if n != 1 { C.Lib.exit(1) } }
+init main() { Ship()  var n = 0  all p Place { n = n + p.x }  if n != 1 { C.Lib.exit(1) } }

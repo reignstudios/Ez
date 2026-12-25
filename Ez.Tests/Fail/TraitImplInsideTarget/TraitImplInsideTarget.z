@@ -16,4 +16,4 @@ struct Square
 	}
 }
 
-init() { }
+init main() { }

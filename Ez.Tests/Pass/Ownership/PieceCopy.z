@@ -117,7 +117,7 @@ func checkPair()
 	if pair.first.data[0] != 4 { C.Lib.exit(8) }
 }
 
-init()
+init main()
 {
 	checkBuffers()
 	if releases != 2 { C.Lib.exit(9) }

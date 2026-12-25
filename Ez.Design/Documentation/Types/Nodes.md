@@ -49,7 +49,7 @@ impl Car
 	}
 }
 
-init()
+init main()
 {
 	var car = Car(3)
 	car.engine.run()

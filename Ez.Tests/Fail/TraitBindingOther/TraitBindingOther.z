@@ -17,7 +17,7 @@ impl Square as Shape { }
 trait Sized { func me.area() Num }
 impl Square as Sized { }
 
-init()
+init main()
 {
 	var square = Square(1)
 	ref shape Shape = square

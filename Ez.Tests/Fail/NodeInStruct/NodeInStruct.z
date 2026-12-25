@@ -1,3 +1,3 @@
 # A node is part of an entity, an object or a piece.
 struct Size { var me.inner { var it.x Int } }
-init() { }
+init main() { }

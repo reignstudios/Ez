@@ -39,7 +39,7 @@ object Animal
 
 func introduce(animal Animal) { animal.greet() }    # Borrowed, not copied or moved.
 
-init()
+init main()
 {
 	var cat = Animal("Mittens", 6)
 	var dog = Animal("Rex", 3)

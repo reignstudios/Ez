@@ -72,7 +72,7 @@ module DeepUser
 	}
 }
 
-init()
+init main()
 {
 	if Tools.inside() != 12 { C.Lib.exit(1) }
 	if Tools.Deep.viaParent() != 81 { C.Lib.exit(2) }

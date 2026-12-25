@@ -18,7 +18,7 @@ piece Pair
 	}
 }
 
-init()
+init main()
 {
 	var pair = Pair(1) !? { return }
 	if pair.stage != 1 { C.Lib.exit(1) }

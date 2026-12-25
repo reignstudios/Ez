@@ -43,7 +43,7 @@ piece Scores
 	}
 }
 
-init()
+init main()
 {
 	var scores = Scores(3)
 	scores[0] = 10

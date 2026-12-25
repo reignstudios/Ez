@@ -10,4 +10,4 @@ entity Player
 	init() { me.score = 1 }
 }
 
-init() { ref p = Player()  var b = p.body }
+init main() { ref p = Player()  var b = p.body }

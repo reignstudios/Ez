@@ -4,4 +4,4 @@ struct Box
 	func me []=(index Count) { }
 }
 
-init() { }
+init main() { }

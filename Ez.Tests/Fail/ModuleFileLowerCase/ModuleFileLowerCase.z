@@ -1,5 +1,5 @@
 # The file `helper.z` in this folder would declare a module named `helper`, and a module name is an UpperCase word.
 
-init()
+init main()
 {
 }

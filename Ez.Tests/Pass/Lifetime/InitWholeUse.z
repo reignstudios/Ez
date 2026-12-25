@@ -61,7 +61,7 @@ object Member
 	}
 }
 
-init()
+init main()
 {
 	ref first = Unit(1)
 	ref second = Unit(2)

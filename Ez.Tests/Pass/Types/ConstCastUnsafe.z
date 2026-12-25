@@ -31,7 +31,7 @@ func last(buffer Buffer) Int @unsafe
 	return items[buffer.count - 1]
 }
 
-init()
+init main()
 {
 	var buffer = Buffer(4)
 	buffer.double()

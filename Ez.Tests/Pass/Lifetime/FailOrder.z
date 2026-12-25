@@ -68,7 +68,7 @@ func descend(depth Int, bad Int) Int
 	return descend(depth - 1, bad) + 1 !? fail
 }
 
-init()
+init main()
 {
 	if findState(0) != 0 { C.Lib.exit(1) }
 	if findState(1) != 1 { C.Lib.exit(2) }

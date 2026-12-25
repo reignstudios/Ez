@@ -14,7 +14,7 @@ module Format
 	}
 }
 
-init()
+init main()
 {
 	var point = Point(1)
 	var text Text = point

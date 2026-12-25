@@ -16,7 +16,7 @@ piece Part
 	fini() { dropped = dropped + me.id }
 }
 
-init()
+init main()
 {
 	# Some: unordered, exact memory.
 	if dropped == 0

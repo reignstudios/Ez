@@ -9,7 +9,7 @@ object Derived Base
 	var me.extra Text
 }
 
-init()
+init main()
 {
 	var kept Base = Derived()
 	IO.print("`kept.n`")

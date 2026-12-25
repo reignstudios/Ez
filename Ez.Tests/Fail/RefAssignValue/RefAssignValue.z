@@ -1,5 +1,5 @@
 # `=` re-aims a `ref`, so a value that is not a place cannot be assigned to it.
-init()
+init main()
 {
 	var count = 1
 	ref r = count

@@ -39,7 +39,7 @@ object Chain
 	}
 }
 
-init()
+init main()
 {
 	var target = Target(5)
 	var holder = Holder(target)

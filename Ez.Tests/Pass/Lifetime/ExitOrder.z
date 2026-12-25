@@ -18,7 +18,7 @@ var root Check
 var second Resource
 var third Resource
 
-init()
+init main()
 {
 	root = Check()
 	third = Resource(3)

@@ -1,6 +1,6 @@
 using Ez.Math
 
-init()
+init main()
 {
 	var q = Quat(Norm3D.front, 1.57079632679)
 	var basis = Basis3D(q)

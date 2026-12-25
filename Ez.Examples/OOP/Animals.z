@@ -75,7 +75,7 @@ object Airplane
 	}
 }
 
-init()
+init main()
 {
 	var cat = Animal("Mittens", 6)
 	var dog = Animal("Sparky", 12)

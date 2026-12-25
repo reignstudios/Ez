@@ -15,7 +15,7 @@ One keyword covers every loop, and the form after it says which kind it is. Coun
 ## Example
 
 ```ez
-init()
+init main()
 {
 	var count = 0
 	for count < 3 {                     # While the condition holds.

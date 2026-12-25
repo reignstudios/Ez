@@ -33,7 +33,7 @@ struct Reading
 	init(value Int) { me.kind = 2 }
 }
 
-init()
+init main()
 {
 	var yes = true
 	var no Bool = false

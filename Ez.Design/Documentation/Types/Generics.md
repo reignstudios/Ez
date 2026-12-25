@@ -47,7 +47,7 @@ object Slot<Item>
 	init(in item Item) { me.item = take item }  # Moves an owner in; passes a plain value.
 }
 
-init()
+init main()
 {
 	var pair = Pair<Int, Num>(1, 2.5)
 	var padded Padded<8>

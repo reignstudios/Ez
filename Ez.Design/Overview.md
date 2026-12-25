@@ -19,7 +19,7 @@ This file is the index for the design of Ez. It covers two bodies of text:
 
 | File | Covers |
 |---|---|
-| [Modules.md](Specification/Modules.md) | Naming rules, comments, modules and packages, name lookup, which modules a build loads, build output and the cache, configuration files, `using`, globals, field access, the `init()` entry point |
+| [Modules.md](Specification/Modules.md) | Naming rules, comments, modules and packages, name lookup, which modules a build loads, build output and the cache, configuration files, `using`, globals, field access, the `init main()` entry point |
 | [Types.md](Specification/Types.md) | The type categories (`enum`, `union`, `struct`, `object`, `entity`, `memory`, `error`, `aspect`, `piece`, `tuple`, `trait`), nodes, `impl` extensions and their visibility, `@autoInit` conversions, inheritance, recursion, type aliases and generic parameters |
 | [TypeMarks.md](Specification/TypeMarks.md) | `const` and its conversions, `T?`, `T!`, `T*`, `T[]`, pointer kinds and `p[]`, flexible array members, casts (`Type::value`) and `@autoCast` |
 | [Bindings.md](Specification/Bindings.md) | `def`, `var`, `ref`, `out`, assignment (`=` and `x[]`), fresh owners, parameters (`in`) and return bindings, definite assignment, `@unsafe` |
@@ -71,6 +71,6 @@ The documentation is nine folders under [`Documentation/`](Documentation/), one 
 - **Front matter.** Each page has Jekyll front matter: `title`, `description` and a numeric `nav_order`. No `layout` is set, so the site's defaults decide it. `nav_order` is one sequence for the whole site: the top-level pages are below 1000, then each folder has a block of 1000 in the order of the table above (Basics 1000, Types 2000, ...), in steps of 10.
 - **Folders.** Each folder has a lowercase `index.md` titled "Overview" that carries the block's first number, introduces the folder and links its pages. Other file names are PascalCase. Folders are one level deep.
 - **Links** between pages are relative `.md` links (`../Types/Struct.md`), and links into the specification are relative too (`../../Specification/Types.md#struct`). The website mounts the two folders as `/Docs/` and `/Specification/` and rewrites `.md` to `.html`.
-- **Examples.** Syntax comes from `Ez.Tests` and the current `Ez.Examples`. Every `ez` block is a program, or statements that compile when placed in `init()`. Build and run it before committing: `ez check` is not enough, since it does not run the C compiler. A line that is meant to be an error is written as a comment.
+- **Examples.** Syntax comes from `Ez.Tests` and the current `Ez.Examples`. Every `ez` block is a program, or statements that compile when placed in `init main()`. Build and run it before committing: `ez check` is not enough, since it does not run the C compiler. A line that is meant to be an error is written as a comment.
 - **Intent** is stated only where it is known. `TODO.md` lists the pages that still need it.
 - Write for someone new to Ez: short sentences, one idea per section.

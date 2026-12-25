@@ -9,7 +9,7 @@ object Derived Base
 	var me.extra Text
 }
 
-init()
+init main()
 {
 	var items = List<Base>()
 	items.add(Derived())

@@ -47,7 +47,7 @@ entity Ship
 
 func damage(life Life, amount Int) { life.health -= amount }    # Borrowed.
 
-init()
+init main()
 {
 	ref ship = Ship(100)
 	damage(ship.life, 30)

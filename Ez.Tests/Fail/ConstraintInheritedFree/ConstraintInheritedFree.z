@@ -18,7 +18,7 @@ object Pen<Item Killable>
 	func me.clear(item Item) { item.kill() }
 }
 
-init()
+init main()
 {
 	var pen = Pen<Dog>()
 	ref dog = Dog()

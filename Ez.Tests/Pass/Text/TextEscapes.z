@@ -1,6 +1,6 @@
 # Escapes in a literal, and the two prefixes: `r"..."` is taken as written, `p"..."` keeps its escapes.
 
-init()
+init main()
 {
 	# An escaped quote is a character of the text.
 	var quoted = "say \"hi\""

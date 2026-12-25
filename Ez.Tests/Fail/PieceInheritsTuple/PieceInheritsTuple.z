@@ -24,7 +24,7 @@ object Holder
 	init(item Item) { me.stored = Stored(item) }
 }
 
-init()
+init main()
 {
 	var item = Item()
 	var holder = Holder(item)

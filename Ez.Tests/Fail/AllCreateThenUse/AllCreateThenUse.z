@@ -14,7 +14,7 @@ entity Ship
 
 func spawn() { Ship(1) }
 
-init()
+init main()
 {
 	Ship(3)
 	all life Life

@@ -69,7 +69,7 @@ func early(id Int) Int
 	return 1
 }
 
-init()
+init main()
 {
 	# A failed `init` builds nothing, so there is nothing to finalize.
 	if build(-1) != -1 { C.Lib.exit(1) }

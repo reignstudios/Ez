@@ -1,5 +1,5 @@
 # A number is not a condition.
-init()
+init main()
 {
 	var count = 3
 	if count { C.Lib.exit(1) }

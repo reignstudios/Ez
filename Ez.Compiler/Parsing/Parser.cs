@@ -1523,8 +1523,11 @@ public struct Parser
 			if (module.entryPoint != null)
 				throw new Compiler.Error($"A module can only declare one entry point: {keyToken.toError()}");
 			this.readNextToken(true);
+			if (this.token.kind != Token.Kind.LowerCaseWord || this.token.toText() != "main")
+				throw new Compiler.Error($"The entry point of a program is written `init main()`: {keyToken.toError()}");
+			this.readNextToken(true);
 			if (this.token.kind != Token.Kind.OpenParameter || this.parseFuncParameters(ownModule, ownDefine, ownScope).Length != 0)
-				throw new Compiler.Error($"A module entry point must be declared as init(): {keyToken.toError()}");
+				throw new Compiler.Error($"The entry point takes no arguments: `init main()`: {keyToken.toError()}");
 			var entry = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, null, this.makeHiddenInvalidToken(), null, null, null);
 			if (this.token.kind != Token.Kind.OpenBrace)
 				throw new Compiler.Error($"A module entry point requires a body: {keyToken.toError()}");

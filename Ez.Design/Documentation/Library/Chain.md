@@ -15,7 +15,7 @@ A chain is the queue of the library: add at one end, take from the other. Like a
 ## Example
 
 ```ez
-init()
+init main()
 {
 	var queue = Chain<Int>()
 	queue.addLast(1)

@@ -1,6 +1,6 @@
 using Ez.Math
 
-init()
+init main()
 {
 	var a = Vec2D(1, 2)
 	var b = Vec2D(3, 4)

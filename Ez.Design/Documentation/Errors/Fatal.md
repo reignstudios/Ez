@@ -29,7 +29,7 @@ func half(value Int) Int
 	return value / 2
 }
 
-init()
+init main()
 {
 	var chosen = pick(3)
 	var halved = half(8) !? fatal "half: an even number was promised"

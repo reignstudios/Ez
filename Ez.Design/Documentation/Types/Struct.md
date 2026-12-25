@@ -31,7 +31,7 @@ func bumped(counter Counter) Counter
 	return counter
 }
 
-init()
+init main()
 {
 	var a = Counter(1)
 	a.bump()                # `me` is a reference in a method: a.x is now 2.

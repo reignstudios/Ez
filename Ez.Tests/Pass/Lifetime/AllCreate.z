@@ -17,7 +17,7 @@ func spawn(count Int)
 	for i < count { Ship(7)  i = i + 1 }
 }
 
-init()
+init main()
 {
 	Ship(1)
 	Ship(1)

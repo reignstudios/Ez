@@ -13,4 +13,4 @@ struct Outer<Item>
 	init(item Item) { me.holder = Holder<Item>(item) }
 }
 
-init() { }
+init main() { }

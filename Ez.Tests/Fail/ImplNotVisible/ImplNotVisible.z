@@ -21,7 +21,7 @@ module Tools
 	func inside() Int { return shared.area() }
 }
 
-init()
+init main()
 {
 	var circle = Geo.Circle(2)
 	var area = circle.area()

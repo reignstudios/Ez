@@ -12,4 +12,4 @@ entity Ship
 	init() { me.place = Place(1)  me.hand = Place(2) }
 }
 
-init() { Ship() }
+init main() { Ship() }

@@ -278,8 +278,8 @@ public class Compiler
 			}
 		}
 
-		if (mainModule == null) throw new Error("No top-level module declares an init() entry point.");
-		if (mainModule.entryPoint == null) throw new Error($"Module '{mainModule.textPath()}' has no init() entry point.");
+		if (mainModule == null) throw new Error("No top-level module declares an `init main()` entry point.");
+		if (mainModule.entryPoint == null) throw new Error($"Module '{mainModule.textPath()}' has no `init main()` entry point.");
 		
 		resolveOutputPaths(mainModule.configFiles, buildDirectory, cacheDirectory, out var buildPath, out var cachePath);
 

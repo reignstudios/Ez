@@ -26,7 +26,7 @@ memory FixedBuffer
 	}
 }
 
-init()
+init main()
 {
 	out raw = MemoryBase(C.sizeof(Item))
 	free raw

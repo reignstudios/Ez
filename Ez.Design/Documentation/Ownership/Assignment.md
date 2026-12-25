@@ -35,7 +35,7 @@ object Node
 	init(value Int) { me.value = value }
 }
 
-init()
+init main()
 {
 	var a = Point(1, 2)
 	var b = a               # A struct is copied: `b` is independent.

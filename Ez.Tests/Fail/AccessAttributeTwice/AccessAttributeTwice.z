@@ -3,4 +3,4 @@ object Account
 	var me.balance Int @private @public
 	init() { me.balance = 0 }
 }
-init() { }
+init main() { }

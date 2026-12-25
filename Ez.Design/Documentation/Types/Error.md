@@ -35,7 +35,7 @@ func parse(line Int) Int
 	return line * 2
 }
 
-init()
+init main()
 {
 	var value = parse(-1)
 		!! e ParseError { IO.print("line `e.line`: `e.message`")  return }

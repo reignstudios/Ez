@@ -23,7 +23,7 @@ The set is small on purpose. The logical operators are words, so they cannot be 
 ## Example
 
 ```ez
-init()
+init main()
 {
 	var a = 10
 	var b = 4

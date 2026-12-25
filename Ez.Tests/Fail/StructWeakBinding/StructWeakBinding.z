@@ -4,7 +4,7 @@ struct Vec2
 	var me.y Num
 }
 
-init()
+init main()
 {
 	ref v Vec2! = nil
 }

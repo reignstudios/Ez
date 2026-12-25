@@ -5,7 +5,7 @@ module tools
 	func two() Int { return 2 }
 }
 
-init()
+init main()
 {
 	var n = tools.two()
 }

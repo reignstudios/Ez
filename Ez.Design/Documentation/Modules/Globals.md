@@ -32,7 +32,7 @@ module Stats
 
 var current Session?                # No value yet: starts as nil.
 
-init()
+init main()
 {
 	current = Session(1)
 	Stats.record(5)

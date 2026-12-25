@@ -1,4 +1,4 @@
-init()
+init main()
 {
 	var a Int** = C.Lib.malloc(C.sizeof(UIntPtr))
 	var y Int* = a[0]

@@ -117,7 +117,7 @@ func checkOwner()
 	if !twin.name.equals(name) { C.Lib.exit(42) }
 }
 
-init()
+init main()
 {
 	checkEmpty()
 	checkSharing()

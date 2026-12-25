@@ -39,7 +39,7 @@ module Shapes
 	}
 }
 
-init()
+init main()
 {
 	var circle Geo.Circle
 	circle.radius = 2

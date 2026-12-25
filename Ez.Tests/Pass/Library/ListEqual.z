@@ -22,7 +22,7 @@ struct Dot
 	init(x Int) { me.x = x }
 }
 
-init()
+init main()
 {
 	var numbers = List<Int>()
 	numbers.add(4)

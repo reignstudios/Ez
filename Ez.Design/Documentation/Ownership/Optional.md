@@ -35,7 +35,7 @@ func find(node Node, value Int) ref Node?
 	return nil
 }
 
-init()
+init main()
 {
 	var head = Node(1)
 	head.next = Node(2)

@@ -38,7 +38,7 @@ object Material
 	fini() { IO.print("material released") }    # Does not run for a failed `init`.
 }
 
-init()
+init main()
 {
 	var material = Material(64, 0) !? {
 		IO.print("Could not build the material.")

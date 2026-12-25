@@ -1,6 +1,6 @@
 # `Other.z` uses `List<Num>`; this program only uses `List<Int>`.
 
-init()
+init main()
 {
 	var numbers = List<Int>()
 	numbers.add(4)

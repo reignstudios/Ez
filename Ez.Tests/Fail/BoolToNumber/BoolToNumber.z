@@ -1,5 +1,5 @@
 # A `Bool` is not a number; it needs a cast.
-init()
+init main()
 {
 	var ready = true
 	var count Int = ready

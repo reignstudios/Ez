@@ -16,7 +16,7 @@ impl Square as Shape { }
 
 func grow(shape const Shape) { shape.scale(2) }
 
-init()
+init main()
 {
 	var square = Square(1)
 	grow(square)

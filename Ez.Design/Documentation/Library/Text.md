@@ -30,7 +30,7 @@ func greet(name Text)                        # Borrows. Nothing is copied or cou
 	IO.print("Hello, " + name)
 }
 
-init()
+init main()
 {
 	var bob = Person("Bob")
 	greet(bob.name)

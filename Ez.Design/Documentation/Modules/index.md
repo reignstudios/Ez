@@ -31,7 +31,7 @@ module Geometry
 	}
 }
 
-init()
+init main()
 {
 	var a = Geometry.Point(1, 0)
 	var b = Geometry.Point(5, 0)
@@ -59,7 +59,7 @@ A name that is not in the current scope is searched for in the module's child mo
 | [Using](Using.md) | `using Module`, to drop the module name |
 | [Access](Access.md) | Who may read and write a field: `@public`, `@private`, `@hidden` |
 | [Globals](Globals.md) | Module-level `var` |
-| [Entry point](EntryPoint.md) | `init()`, where a program starts |
+| [Entry point](EntryPoint.md) | `init main()`, where a program starts |
 
 ## Specification
 

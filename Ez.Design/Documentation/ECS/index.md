@@ -68,7 +68,7 @@ entity Turret
 	}
 }
 
-init()
+init main()
 {
 	ref ship = Spaceship("XWing")       # The ECS owns it. A `ref` holds it.
 	ref turret = Turret()

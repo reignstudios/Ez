@@ -11,7 +11,7 @@ object Counter
 	}
 }
 
-init()
+init main()
 {
 	var counter = Counter()
 	IO.print("`counter.next`")

@@ -38,7 +38,7 @@ func early(flag Bool) Int
 	return 2
 }
 
-init()
+init main()
 {
 	var a Text = "Hello"
 	var b Text = "World"

@@ -38,7 +38,7 @@ func bump(ref a Slot?, ref b Slot)
 	chosen.id = chosen.id + 10
 }
 
-init()
+init main()
 {
 	var first = Slot(1)
 	var second = Slot(2)

@@ -4,7 +4,7 @@ struct Box
 	func me [](index Count) Int { return me.value }
 }
 
-init()
+init main()
 {
 	var box Box
 	var signed Int = 1

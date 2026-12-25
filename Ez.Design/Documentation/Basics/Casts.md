@@ -29,7 +29,7 @@ struct Degrees
 
 func show(degrees Degrees) { IO.print(degrees.value) }
 
-init()
+init main()
 {
 	var total Integer = 5000
 	var small = Int::total              # Narrowing.

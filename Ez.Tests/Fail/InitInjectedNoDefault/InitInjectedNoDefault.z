@@ -10,4 +10,4 @@ object Thing
 	var me.part Part
 }
 
-init() { var thing = Thing() }
+init main() { var thing = Thing() }

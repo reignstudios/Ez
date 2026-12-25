@@ -38,7 +38,7 @@ func setThrough(target Text, value Text) { target[] = value }
 
 var shared Text
 
-init()
+init main()
 {
 	var base = Text("base")
 

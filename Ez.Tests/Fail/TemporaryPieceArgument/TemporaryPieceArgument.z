@@ -6,7 +6,7 @@ piece Part
 
 func peek(part Part) Int { return part.id }
 
-init()
+init main()
 {
 	var id = peek(Part(1))
 }

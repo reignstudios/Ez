@@ -97,7 +97,7 @@ func explicitCopy() Int
 	return kept.id + other.id
 }
 
-init()
+init main()
 {
 	dropped = 0
 	if lastRead() != 1 { C.Lib.exit(17) }

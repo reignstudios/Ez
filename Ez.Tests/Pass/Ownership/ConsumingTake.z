@@ -57,7 +57,7 @@ func firstOf(a Int, b Int) out Obj
 	return take pair.first
 }
 
-init()
+init main()
 {
 	# The other owning fields are destroyed at the `take`, the taken one lives on.
 	if dropped == 0

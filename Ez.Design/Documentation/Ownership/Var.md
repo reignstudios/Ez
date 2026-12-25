@@ -30,7 +30,7 @@ func run(early Bool)
 	item = Item(2)              # Item 2 is built first, then item 1 is dropped.
 }                               # Item 2 is dropped here.
 
-init()
+init main()
 {
 	run(true)
 	run(false)

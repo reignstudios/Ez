@@ -32,7 +32,7 @@ struct IntPair = Pair<Int, Int>         # All arguments filled in.
 struct WithInt<T> = Pair<T, Int>        # One argument left open.
 struct Chained = WithInt<Int>           # An alias of an alias.
 
-init()
+init main()
 {
 	var best Score = 42
 	var a = IntPair(3, 4)

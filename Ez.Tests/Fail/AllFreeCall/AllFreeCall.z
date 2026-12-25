@@ -29,4 +29,4 @@ func sweep()
 
 func update() { sweep() }
 
-init() { update() }
+init main() { update() }

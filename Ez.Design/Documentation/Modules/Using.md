@@ -22,7 +22,7 @@ module Tools
 	func double(value Num) Num { return value * 2 }
 }
 
-init()
+init main()
 {
 	var a = Vec2D(1, 2)             # Without `using`: Ez.Math.Vec2D(1, 2).
 	var b = Vec2D(3, 4)

@@ -10,4 +10,4 @@ object Thing
 	}
 }
 
-init() { var thing = Thing() }
+init main() { var thing = Thing() }

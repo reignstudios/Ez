@@ -1,4 +1,4 @@
-init()
+init main()
 {
 	var data Int[] = C.Lib.malloc(C.sizeof(Int))
 	var a Int[]* = data

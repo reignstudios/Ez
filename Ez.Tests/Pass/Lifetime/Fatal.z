@@ -9,7 +9,7 @@ func check(value Int)
 	if value < 0 { fatal "check: negative value" }
 }
 
-init()
+init main()
 {
 	check(1)
 	if pick(3) != 3 { fatal "pick: wrong result" }
