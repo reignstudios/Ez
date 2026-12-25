@@ -43,7 +43,13 @@ aspect Orbit
 	var me.speed Num
 	var me.angle Num
 	
-	init() { me.radius = 0.0  me.speed = 0.0  me.angle = 0.0 }
+	init()
+	{
+		me.radius = 0.0
+		me.speed = 0.0
+		me.angle = 0.0
+	}
+	
 	init(radius Num, speed Num, angle Num)
 	{
 		me.radius = radius
@@ -75,8 +81,17 @@ aspect Fighter
 	var me.alive Bool
 	var me.reload Num               # Until it is shot at again.
 	
-	init() { me.alive = true  me.reload = 1.0 }
-	init(reload Num) { me.alive = true  me.reload = reload }
+	init()
+	{
+		me.alive = true
+		me.reload = 1.0
+	}
+	
+	init(reload Num)
+	{
+		me.alive = true
+		me.reload = reload
+	}
 }
 
 # What a fighter reports to. A node implements it.
