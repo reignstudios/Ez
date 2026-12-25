@@ -1933,6 +1933,22 @@ public class TypeDefine : KeyDefine
 	{
 		if (this.ownModule == null || this.definition is not CodeScope code) return;
 
+		// An `all` loop matches a node by the types of its aspects, so a node holds one aspect of each type.
+		var seenAspects = new List<VarDefine>();
+		foreach (var field in this.entityAspectFields())
+		{
+			foreach (var earlier in seenAspects)
+			{
+				if (earlier.getTypeDefine() != field.getTypeDefine()) continue;
+				var aspectName = field.getTypeDefine()!.nameToken.toText();
+				var first = earlier.ownDefine == this ? earlier.nameToken.toText() : $"{earlier.nameToken.toText()}` of `{(earlier.ownDefine as TypeDefine)?.nameToken.toText()}";
+				throw new Compiler.Error(
+					$"`{this.nameToken.toText()}` has two `{aspectName}` aspects in one place, `{first}` and `{field.nameToken.toText()}`. " +
+					$"An `all` loop over `{aspectName}` finds one per place, so the second would never be visited: {field.nameToken.toError()}");
+			}
+			seenAspects.Add(field);
+		}
+
 		foreach (var field in this.entityAspectFields())
 		{
 			var fieldItemsName = field.getItemsName();

@@ -1,0 +1,15 @@
+# An entity holds one aspect of each type: an `all` loop finds one per place.
+aspect Place
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+entity Ship
+{
+	var me.place Place
+	var me.hand Place
+	init() { me.place = Place(1)  me.hand = Place(2) }
+}
+
+init() { Ship() }
