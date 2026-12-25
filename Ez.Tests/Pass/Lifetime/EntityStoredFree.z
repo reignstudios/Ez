@@ -1,0 +1,64 @@
+# An entity is freed through a binding of its exact type: a stored reference of a type nothing derives from,
+# an `all` loop variable, or the local it was built into.
+var finished Int = 0
+
+entity Rock
+{
+	var me.size Int
+	init(size Int) { me.size = size }
+	fini() { finished = finished + 1 }
+}
+
+entity Node
+{
+	init() { }
+	fini() { finished = finished + 10 }
+}
+
+entity Leaf Node
+{
+	init() { me.base() }
+	fini() { finished = finished + 100 }
+}
+
+object Holder
+{
+	ref me.target Rock!
+	init(target Rock) { me.target = target }
+
+	# `Rock` has no derived type, so what `me.target` refers to is a `Rock`.
+	func me.drop()
+	{
+		if me.target
+		{
+			ref found Rock = me.target
+			free found
+		}
+	}
+}
+
+func rocks() Int
+{
+	var total = 0
+	all rock Rock { total = total + 1 }
+	return total
+}
+
+init()
+{
+	ref rock = Rock(3)
+	var holder = Holder(rock)
+	holder.drop()
+	if finished != 1 { C.Lib.exit(1) }
+	if rocks() != 0 { C.Lib.exit(2) }
+
+	# An `all` loop over `Node` visits the entities that are exactly a `Node`.
+	ref node = Node()
+	ref leaf = Leaf()
+	all each Node { free each }
+	if finished != 11 { C.Lib.exit(3) }
+
+	# A local holds what was built into it.
+	free leaf
+	if finished != 121 { C.Lib.exit(4) }
+}

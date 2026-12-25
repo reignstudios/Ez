@@ -63,9 +63,13 @@ Each stage ends with the suite green and a local commit, and Rain is rebuilt aft
 - Tests: `Fail/EntityBaseFree`, `EntityBaseFreeChain`, `EntityBaseFreeMe`, `EntityBaseFreeInherited`, and `Pass/Lifetime/EntityBaseUse.z`. Spec: `Types.md`, "Inheritance".
 - **Found:** an unqualified call to an inherited function inside a derived entity (`legCount()` in place of `me.legCount()`) passes `ez check` and fails in lowering with "receiver mismatch". Added to `TODO.md`.
 
-### Stage 3: stored references
+### Stage 3: stored references (done)
 
-- Rule 6. Needs "where did this binding come from", which the borrow tracking (`DataDefine.borrowSources`) already records for `ref` locals.
+- Rule 6 in `BaseFreeAnalysis` (`hasExactType`, `StoredFree`). Whether a type has derived types is decided in `finish`, with every module loaded.
+- Reported at the `free`, naming a derived type (question 2, as recommended; easy to move if Philip prefers the derived type's declaration): "`found` may refer to a `Leaf` (line 7), which this `free` would destroy as `Node`".
+- An `all` loop variable is marked (`VarDefine.isAllBinding`) and has an exact type.
+- Rejects nothing in the tests, Rain, the libs or the examples.
+- Tests: `Fail/EntityStoredFree`, `Pass/Lifetime/EntityStoredFree.z`. Spec: `Types.md`, "Inheritance".
 
 ### Stage 4: the other three per-parameter facts
 

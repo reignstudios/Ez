@@ -276,6 +276,8 @@ public class AllAction : KeyAction
 				)
 			);
 
+			paramVarDef.isAllBinding = true;
+
 			// Add local vars to loop scope.
 			entityIndexForScope.addNode(paramVarDef);
 		}

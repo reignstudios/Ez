@@ -1,0 +1,32 @@
+# A stored reference of a base entity type may refer to a derived entity, so it cannot be freed.
+entity Node
+{
+	init() { }
+}
+
+entity Leaf Node
+{
+	init() { me.base() }
+}
+
+object Holder
+{
+	ref me.target Node!
+	init(target Node) { me.target = target }
+
+	func me.drop()
+	{
+		if me.target
+		{
+			ref found Node = me.target
+			free found
+		}
+	}
+}
+
+init()
+{
+	ref leaf = Leaf()
+	var holder = Holder(leaf)
+	holder.drop()
+}

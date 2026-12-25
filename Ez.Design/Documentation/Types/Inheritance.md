@@ -55,7 +55,7 @@ init()
 - A type has at most one base.
 - A base has the category of its derived type: an `object` extends an `object`, an `entity` an `entity`. A `tuple` may also extend a `piece`, and a `memory` type has no base and is no base.
 - A derived `object` is borrowed where its base is expected, but never owned as its base: `var kept Base = Derived()` is an error, as is giving one to an `in Base` parameter or a `List<Base>`.
-- A derived `entity` cannot be passed to a function that frees its base-typed parameter, nor call a base function that frees `me`. Free it through its own type.
+- A derived `entity` cannot be passed to a function that frees its base-typed parameter, nor call a base function that frees `me`. Free it through its own type. A reference read from a field cannot be freed when its type has derived types.
 - Finalizers run from the derived type to the base. See [Finalizers](Finalizers.md).
 - A derived type cannot declare a function its base has with the same parameters. Give it another name, and call the inherited one from it if needed.
 

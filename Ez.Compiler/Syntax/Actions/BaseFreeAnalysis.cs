@@ -44,6 +44,16 @@ internal static class BaseFreeAnalysis
 		public readonly HashSet<(Call call, int index)> seen = new();
 	}
 
+	// A `free` of an entity whose exact type is not known: it came from a field, a global or a call result.
+	private sealed class StoredFree
+	{
+		public TypeDefine type = null!;
+		public Token name;
+		public Token token;
+	}
+
+	private static readonly List<StoredFree> storedFrees = new();
+	private static readonly HashSet<FreeAction> seenFrees = new();
 	private static readonly Dictionary<FuncDefine, Facts> functions = new();
 	private static readonly List<Upcast> upcasts = new();
 	private static readonly HashSet<(Call call, int index)> seenUpcasts = new();
@@ -53,6 +63,8 @@ internal static class BaseFreeAnalysis
 		functions.Clear();
 		upcasts.Clear();
 		seenUpcasts.Clear();
+		storedFrees.Clear();
+		seenFrees.Clear();
 	}
 
 	private static Facts factsOf(FuncDefine function)
@@ -97,6 +109,34 @@ internal static class BaseFreeAnalysis
 		return noIndex;
 	}
 
+	// True when the expression is known to refer to an instance of exactly its static type:
+	// the variable of an `all` loop, or a local that holds what a constructor of that type built here.
+	private static bool hasExactType(FuncDefine function, Node node, TypeDefine type)
+	{
+		for (var depth = 0; depth < 8; ++depth)
+		{
+			node = unwrap(node);
+			if (node is FailHandler failHandler) { node = failHandler.node; continue; }
+			if (node is FaultHandler faultHandler) { node = faultHandler.node; continue; }
+			if (node is Call call)
+			{
+				var built = call.funcDefine;
+				if (built == null || built.keyToken.kind != Token.Kind.InitKeyword || built.ownDefine is not TypeDefine owner) return false;
+				return (owner.getTypeDefine() ?? owner) == type;
+			}
+			if (node is not Name name || name is TypeName) return false;
+			// An `all` loop visits the storage of one exact type.
+			if (name.define is VarDefine { isAllBinding: true }) return true;
+			if (name.define is VarDefine local && local.isLocal() && local.assignment != null)
+			{
+				node = local.assignment.node;
+				continue;
+			}
+			return false;
+		}
+		return false;
+	}
+
 	private static TypeDefine? entityOf(TypeName? typeName)
 	{
 		if (typeName == null || typeName.hasPointerMarks()) return null;
@@ -122,7 +162,17 @@ internal static class BaseFreeAnalysis
 	{
 		if (function == null || free.keyToken.isGenerated()) return;
 		var index = parameterOf(function, free.node);
-		if (index == noIndex) return;
+		if (index == noIndex)
+		{
+			var freed = entityOf(unwrap(free.node).getTypeName());
+			if (freed == null || hasExactType(function, free.node, freed) || !seenFrees.Add(free)) return;
+			var stored = new StoredFree();
+			stored.type = freed;
+			stored.token = free.keyToken;
+			stored.name = unwrap(free.node) is Name freedName ? freedName.token : free.keyToken;
+			storedFrees.Add(stored);
+			return;
+		}
 		var facts = factsOf(function);
 		if (facts.frees.ContainsKey(index)) return;
 		var cause = new Cause();
@@ -267,6 +317,23 @@ internal static class BaseFreeAnalysis
 				}
 			}
 		} while (changed);
+
+		foreach (var stored in storedFrees)
+		{
+			// Whether a type has derived types is known only now, with every module loaded.
+			TypeDefine? derivedType = null;
+			foreach (var entity in Compiler.entityDefines)
+			{
+				var actual = entity.getTypeDefine() ?? entity;
+				if (!derivesFrom(actual, stored.type)) continue;
+				derivedType = actual;
+				break;
+			}
+			if (derivedType == null) continue;
+			var name = stored.type.nameToken.toText();
+			var derived = derivedType.nameToken.toText();
+			throw new Compiler.Error($"`{stored.name.toText()}` may refer to a `{derived}` ({derivedType.nameToken.toError()}), which this `free` would destroy as `{name}`. Free an entity through a binding of its exact type: a parameter, an `all` loop variable, or the local it was built into: {stored.token.toError()}");
+		}
 
 		foreach (var upcast in upcasts)
 		{
