@@ -2,14 +2,31 @@
 # Loads a `.dae` file, then prints the imported animation data.
 # No rendering yet.
 
+# Owns an imported scene, and releases it when it goes out of scope.
+piece ImportedScene
+{
+	var me.scene const Assimp.Scene*
+	
+	init(path const C.Char*, flags UInt32)
+	{
+		me.scene = Assimp.importFile(path, flags)
+		if !me.scene { fail }
+	}
+	
+	fini()
+	{
+		Assimp.releaseImport(me.scene)
+	}
+}
+
 init()
 {
 	var path const C.Char* = "CppExample/simple/model.dae"
-	var scene = Assimp.importFile(path, Assimp.triangulate)
-	if scene == nil {
+	var imported = ImportedScene(path, Assimp.triangulate) !? {
 		C.IO.puts(Assimp.getErrorString())
-		C.Lib.exit(1)
+		fatal "Assimp import failed."
 	}
+	var scene = imported.scene
 	
 	IO.printf("Meshes: %u\n", scene.meshCount)
 	IO.printf("Animations: %u\n", scene.animationCount)
@@ -64,6 +81,4 @@ init()
 		
 		a = a + 1
 	}
-	
-	Assimp.releaseImport(scene)
 }

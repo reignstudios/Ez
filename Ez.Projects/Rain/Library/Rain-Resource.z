@@ -18,7 +18,7 @@ memory Block<Item>
 }
 
 # Owns a block that SDL allocated and that must go back through `SDL.free`.
-object SDLBlock
+piece SDLBlock
 {
 	var me.data C.Void*
 	
@@ -31,7 +31,7 @@ object SDLBlock
 	fini() { SDL.free(me.data) }
 }
 
-object BufferResource
+piece BufferResource
 {
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUBuffer*
@@ -49,7 +49,7 @@ object BufferResource
 }
 
 # An upload transfer buffer.
-object TransferResource
+piece TransferResource
 {
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUTransferBuffer*
@@ -88,7 +88,7 @@ object TextureResource
 }
 
 # A linear, mipmapped sampler.
-object SamplerResource
+piece SamplerResource
 {
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUSampler*
@@ -111,7 +111,7 @@ object SamplerResource
 	fini() { SDL.releaseGPUSampler(me.device, me.gpu) }
 }
 
-object GraphicsPipe
+piece GraphicsPipe
 {
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUGraphicsPipeline*

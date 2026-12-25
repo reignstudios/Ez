@@ -28,7 +28,7 @@ init()
 	run(context, pipe, mesh, rock, albedoMap.gpu, normalMap.gpu, sampler.gpu)
 }
 
-object ImportedScene
+piece ImportedScene
 {
 	var me.scene const Assimp.Scene*
 	

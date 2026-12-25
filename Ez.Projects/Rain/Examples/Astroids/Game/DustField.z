@@ -17,7 +17,7 @@ struct DustVertexUniforms
 	var me.up Vec4D
 }
 
-object Dust
+piece Dust
 {
 	var me.compute ComputePipe
 	var me.graphics GraphicsPipe

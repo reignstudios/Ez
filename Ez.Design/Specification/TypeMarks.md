@@ -63,11 +63,12 @@ The protection of `const` survives a conversion.
 
 - Optional binding (nullable). `nil` is used for validity.
 - Requires a validity check before access.
-- Valid on types that pass by reference: `memory`, `object`, `entity`, `aspect`, `error`, `piece` and `tuple`.
-- Valid with both owning (`var`) and borrowing (`ref`) bindings: fields, locals, globals, parameters and returns. `var me.left Node?` is an optional owner; `ref found Item?` is an optional borrow.
-- Valid with `in` and `out` for heap types (`in lower Node?`, `out Node?`).
-- **Not** valid with `in` or `out` for `piece` and `tuple`. Their `in`/`out` lowering may pass small values by value, which leaves no room for `nil`. This can be revisited if `in x Tuple?` or `out y Piece?` is ever needed.
-- A `ref` local or parameter of a value type (`enum`, `union`, `struct`) may also be optional, because the `ref` adds a reference level.
+- A local set from a reference that is known to be valid at that point (`ref found = me.next` inside `if me.next != nil`) is valid too, and needs no check of its own. The same holds for a weak reference.
+- **Heap types** (`memory`, `object`, `entity`, `error`): valid with both owning (`var`) and borrowing (`ref`) bindings, on fields, locals, globals, parameters and returns. `var me.left Node?` is an optional owner; `ref found Item?` is an optional borrow. Valid with `in` and `out` (`in lower Node?`, `out Node?`).
+- **Inline types** (`piece`, `tuple`, `aspect`, and the value types `enum`, `union`, `struct`): valid only on a `ref` local or a `ref` parameter, where the `ref` adds the reference level that can be `nil`. Their storage sits inside its owner and has no room for `nil`, so:
+	- an optional owner (`var me.depth Res?` with a `piece` type) is a compile error. A resource that may be absent is an `object`, or the owner keeps a `Bool` next to it;
+	- an optional `ref` field or global of an inline type is a compile error;
+	- `in` and `out` cannot be optional for a `piece` or `tuple`: their lowering may pass small values by value. A factory that may find nothing fails (`fail`) in place of returning `nil`.
 - Raw pointers (`T*`, `T[]`) may hold `nil` without `?`.
 
 ## Weak: `T!`

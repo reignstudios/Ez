@@ -54,9 +54,8 @@ init()
 ## Limits at a glance
 
 - Using an optional value without a check is a compile error.
-- The mark is for the types that pass by reference: `object`, `memory`, `error`, `entity`, `aspect`, `piece` and `tuple`.
-- A value type (`struct`, `enum`, `union`) can be optional only behind a `ref`: `ref point Point?`. A `var` of a `struct` type is never `nil`.
-- A `piece` or `tuple` cannot be optional together with `in` or `out`.
+- The mark is for the heap types: `object`, `memory`, `error` and `entity`. These can be optional as a field, local, global, parameter or return.
+- A type stored inline (`piece`, `tuple`, `aspect`, `struct`, `enum`, `union`) can be optional only as a `ref` local or `ref` parameter: `ref point Point?`. A `var` of such a type is never `nil`, and a field of one cannot be optional.
 - `nil` given to a type without the mark is an error. A raw pointer may hold `nil` without it.
 
 `??` supplies a value when an optional one is `nil`. See [Fallbacks](../Errors/Fallbacks.md).

@@ -1574,6 +1574,11 @@ public class TakeAction : KeyAction
 				if (varDefine.assignment != null)
 				{
 					analyzeOwningValue(varDefine.assignment.node, varDefine.isLocal() ? varDefine : null, invalidated);
+					// A local set from a reference that was just checked is as valid as that reference.
+					if (varDefine.isLocal() && validityKey(varDefine.assignment.node) is { } sourceKey && invalidated.valid.Contains(sourceKey))
+					{
+						invalidated.valid.Add(new ValidityPath(null, varDefine));
+					}
 					rejectSharedOwner(varDefine.assignment.node, varDefine, varDefine.getTypeName(), varDefine.nameToken);
 				}
 				

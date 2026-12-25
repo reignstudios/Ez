@@ -144,7 +144,7 @@ func refreshGamepad(gamepad SDL.Gamepad*) SDL.Gamepad*
 	return opened
 }
 # Holds the open gamepad, if any, and closes it with its owner.
-object GamepadLink
+piece GamepadLink
 {
 	var me.gamepad SDL.Gamepad*
 	

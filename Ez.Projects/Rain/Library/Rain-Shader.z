@@ -1,4 +1,4 @@
-object Shader
+piece Shader
 {
 	var me.device SDL.GPUDevice*
 	var me.fileName const C.Char*

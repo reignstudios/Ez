@@ -96,7 +96,9 @@ Things the agenda does not mention and that I think belong on it are listed unde
 - **Globals** are outside this: a global declared without a value is "assigned by code before it is read" and nothing checks it.
 - The parser bug in `TODO.md` (`var x = T(args) !? return` takes the next line as the value of the `return`) should be fixed in the same pass.
 
-## Step 1b: Rain `object` to `piece`
+## Step 1b: Rain `object` to `piece` (done)
+
+**Done.** All eleven candidates are a `piece` now: `SDLBlock`, `BufferResource`, `TransferResource`, `SamplerResource`, `GraphicsPipe`, `Shader`, `Image`, `GamepadLink`, `Dust`, `Trail`, `ImportedScene`. Every use was a field or a local, so no source needed a change beyond the keyword, and none is held in a global (the gotcha below did not arise). `Skinning.z` owns its Assimp scene through a `piece ImportedScene`, as `Astroids/Game.z` does. `TypeMarks.md` now says what the compiler does for `T?` on an inline type. A local set from a checked weak or optional reference (`ref found = me.target`) no longer asks for a second check. The six types listed as staying an `object` stay.
 
 **Decided.** Convert only the types that can be a `piece` as they are used today. A type that is weakly referenced (`T!`) or held as an optional owner (`T?`) stays an `object`. The goal is that light types are light from the start, so the pattern is right for code written later; it is not to force every resource owner into a `piece`.
 

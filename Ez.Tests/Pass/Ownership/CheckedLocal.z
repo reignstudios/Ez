@@ -1,0 +1,52 @@
+# A local set from a weak or optional reference that was just checked needs no second check.
+
+object Target
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+object Holder
+{
+	ref me.target Target!
+	init(target Target) { me.target = target }
+
+	func me.read() Int
+	{
+		if me.target
+		{
+			ref found = me.target
+			return found.n
+		}
+		return 0
+	}
+}
+
+object Chain
+{
+	var me.next Chain?
+	var me.n Int
+	init(n Int) { me.n = n  me.next = nil }
+
+	func me.nextValue() Int
+	{
+		if me.next != nil
+		{
+			ref following = me.next
+			return following.n
+		}
+		return -1
+	}
+}
+
+init()
+{
+	var target = Target(5)
+	var holder = Holder(target)
+	if holder.read() != 5 { C.Lib.exit(1) }
+
+	var chain = Chain(1)
+	if chain.nextValue() != -1 { C.Lib.exit(2) }
+	chain.next = Chain(2)
+	if chain.nextValue() != 2 { C.Lib.exit(3) }
+}

@@ -12,7 +12,7 @@ struct SmokeUniforms
 	var me.rotation Vec4D
 }
 
-object Trail
+piece Trail
 {
 	var me.capacity UInt32
 	var me.bytes UInt32
