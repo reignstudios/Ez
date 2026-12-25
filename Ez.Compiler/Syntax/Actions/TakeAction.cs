@@ -1364,6 +1364,7 @@ public class TakeAction : KeyAction
 				var returnDefine = (returnAction.ownDefine as FuncDefine)?.returnDefine;
 				analyzeOwningValue(returnAction.result, returnDefine, invalidated);
 				rejectSharedOwner(returnAction.result, returnDefine, returnDefine?.getTypeName(), returnAction.keyToken);
+				rejectOwningUpcast(returnAction.result, returnDefine, returnDefine?.getTypeName(), returnAction.keyToken);
 			}
 
 			returnAction.freeScopeExits.Clear();
@@ -1580,6 +1581,7 @@ public class TakeAction : KeyAction
 						invalidated.valid.Add(new ValidityPath(null, varDefine));
 					}
 					rejectSharedOwner(varDefine.assignment.node, varDefine, varDefine.getTypeName(), varDefine.nameToken);
+					rejectOwningUpcast(varDefine.assignment.node, varDefine, varDefine.getTypeName(), varDefine.nameToken);
 				}
 				
 				invalidated.Remove(varDefine);
@@ -1819,6 +1821,59 @@ public class TakeAction : KeyAction
 	private static bool isRefValue(Node lhs)
 	{
 		return lhs is Bracket { isValueOf: true } valueOf && valueOf.node.getTypeName()?.pointerTokens == null;
+	}
+
+	// An owner always ends in a drop, and a drop through a base type destroys the instance as that base type:
+	// the derived `fini` does not run and the derived fields are not dropped. So an owner of a base type
+	// cannot be given a derived instance. Borrowing through a base type is unaffected.
+	private static void rejectOwningUpcast(Node value, Token.Kind destinationKind, TypeName? type, Token token)
+	{
+		if (token.isGenerated()) return;
+		if (destinationKind is not (Token.Kind.VarKeyword or Token.Kind.OutKeyword or Token.Kind.InKeyword)) return;
+		if (type == null || type.isWeak() || type.hasPointerMarks()) return;
+		var typeDefine = type.getTypeDefine();
+		var target = typeDefine?.getTypeDefine() ?? typeDefine;
+		if (target == null || target is GenericDefine || (!target.isObject() && !target.isError()) || InitDefault.isHeaderType(target)) return;
+
+		var valueType = unwrapParentheses(value).getTypeName();
+		if (valueType == null || valueType.hasPointerMarks()) return;
+		var valueDefine = valueType.getTypeDefine();
+		var source = valueDefine?.getTypeDefine() ?? valueDefine;
+		if (source == null || source == target || source is GenericDefine) return;
+
+		var baseType = source.getBaseDefine();
+		while (baseType != null && baseType != target) baseType = baseType.getBaseDefine();
+		if (baseType == null) return;
+
+		var derived = source.nameToken.toText();
+		var name = target.nameToken.toText();
+		throw new Compiler.Error($"A `{derived}` cannot be given to an owner of type `{name}`: it would be destroyed as a `{name}`, without the `fini` and the fields of `{derived}`. Own it as a `{derived}`, and borrow it where a `{name}` is expected: {token.toError()}");
+	}
+
+	private static void rejectOwningUpcast(Node value, DataDefine? destination, TypeName? type, Token token)
+	{
+		if (destination == null || destination.hasAttribute<UnsafeAttribute>()) return;
+		rejectOwningUpcast(value, destination.getEffectiveKeyKind(), type, token);
+	}
+
+	// The arguments of a call that its `in` parameters take over.
+	private static void rejectOwningUpcasts(Call call)
+	{
+		var parameters = call.funcDefine?.parameters;
+		if (parameters == null || call.arguments == null) return;
+		TypeName? receiverType = null;
+		if (call.node is DotOperator dot) receiverType = dot.nodeA.getTypeName();
+		else if (call.node is TypeName constructed) receiverType = constructed;
+		for (var i = 0; i < parameters.Length && i < call.arguments.Length; ++i)
+		{
+			var parameter = parameters[i];
+			if (!parameter.isIn()) continue;
+			var parameterType = parameter.getTypeName();
+			// `list.add(item)` on a `List<Base>`: the parameter has the type the receiver binds it to.
+			if (parameterType != null && receiverType != null && call.funcDefine!.ownDefine != null)
+				parameterType = parameterType.substituteGenerics(call.funcDefine.ownDefine, null, receiverType);
+			rejectOwningUpcast(call.arguments[i], Token.Kind.InKeyword, parameterType, call.openToken);
+		}
 	}
 
 	private static void rejectSharedOwner(Node value, DataDefine? destination, TypeName? type, Token token, bool storesThrough = false)
@@ -2250,6 +2305,8 @@ public class TakeAction : KeyAction
 					analyzeOwningValue(binOp.nodeB, destination?.isLocal() == true ? destination : null, invalidated);
 					if (binOp.funcDefine == null)
 						rejectSharedOwner(binOp.nodeB, binOp.nodeA.findTail<Name>()?.define as DataDefine, lhs.getTypeName(), binOp.token, isRefValue(lhs));
+					if (binOp.funcDefine == null)
+						rejectOwningUpcast(binOp.nodeB, binOp.nodeA.findTail<Name>()?.define as DataDefine, lhs.getTypeName(), binOp.token);
 					var wasAssigned = destination == null || invalidated.mayBeAssigned(destination);
 					if (binOp.funcDefine == null && destination != null && lhs is not TypeName)
 					{
@@ -2351,6 +2408,7 @@ public class TakeAction : KeyAction
 						analyzeExpr(arg, invalidated);
 					}
 				}
+				rejectOwningUpcasts(call);
 				analyzeCallEffect(call.funcDefine, invalidated, call);
 				recordFaultExit(call, invalidated);
 				if (call.baseInitOwner != null && fallibleInitMe != null) invalidated.assignField(fallibleInitMe);

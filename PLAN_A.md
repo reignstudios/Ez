@@ -47,11 +47,12 @@ Each stage ends with the suite green and a local commit, and Rain is rebuilt aft
 - Nothing in the tests, Rain or the documentation broke. `Ez.Examples/OOP/Animals.z` did (question 1, decided: an error): `Person.greet` is now `Person.introduce`, which calls the inherited `greet`.
 - Tests: `Fail/BaseCategoryStruct`, `Fail/BaseCategoryObject`, `Fail/BaseCategoryError`, `Fail/BaseFunctionRedeclared`, `Pass/Types/BaseOverload.z`. Spec: `Types.md`, "Inheritance"; the Review note is gone.
 
-### Stage 1: `object` and `error` owning upcasts
+### Stage 1: `object` and `error` owning upcasts (done)
 
-- Rule 3, in the places a value is given to an owner (the same places `rejectSharedOwner` looks at today).
-- Run report-only first over the tests, Rain and the examples, as in step 1a, to see what the rule rejects before switching it on.
-- Tests, spec (`Ownership.md`, `Types.md`), the Inheritance page.
+- Rule 3 in `TakeAction.rejectOwningUpcast`, at a `var` with a value, an assignment, a `return`, and the arguments of `in` parameters (with the receiver's type arguments applied, so `List<Base>.add(Derived())` is caught).
+- Measured first: the rule rejects nothing in the tests, Rain, the libs or the examples.
+- Tests: `Fail/UpcastOwnerLocal`, `UpcastOwnerArgument`, `UpcastOwnerReturn`, `UpcastOwnerField`, `UpcastOwnerItem`, and `Pass/Ownership/UpcastBorrow.z`. Spec: `Types.md`, "Inheritance".
+- An `error` with a base is covered by the same rule. A typed `!!` handler matches the exact type and the entry point destroys by kind, so `fault Missing(...)` is unaffected.
 
 ### Stage 2: per-parameter facts, and the entity rule
 

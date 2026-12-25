@@ -1,0 +1,16 @@
+# A collection of a base type owns its items, so a derived instance cannot be added to it.
+object Base
+{
+	var me.n Int
+}
+
+object Derived Base
+{
+	var me.extra Text
+}
+
+init()
+{
+	var items = List<Base>()
+	items.add(Derived())
+}

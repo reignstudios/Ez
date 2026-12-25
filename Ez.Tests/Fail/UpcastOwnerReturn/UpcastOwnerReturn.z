@@ -1,0 +1,21 @@
+# An `out` return of a base type hands its caller an owner, so a derived instance cannot be returned through it.
+object Base
+{
+	var me.n Int
+}
+
+object Derived Base
+{
+	var me.extra Text
+}
+
+func make() out Base
+{
+	return Derived()
+}
+
+init()
+{
+	var made = make()
+	IO.print("`made.n`")
+}

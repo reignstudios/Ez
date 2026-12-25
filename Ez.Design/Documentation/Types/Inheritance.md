@@ -54,6 +54,7 @@ init()
 - There is no downcast: a value known as the base type cannot be converted to a derived type.
 - A type has at most one base.
 - A base has the category of its derived type: an `object` extends an `object`, an `entity` an `entity`. A `tuple` may also extend a `piece`, and a `memory` type has no base and is no base.
+- A derived `object` is borrowed where its base is expected, but never owned as its base: `var kept Base = Derived()` is an error, as is giving one to an `in Base` parameter or a `List<Base>`.
 - Finalizers run from the derived type to the base. See [Finalizers](Finalizers.md).
 - A derived type cannot declare a function its base has with the same parameters. Give it another name, and call the inherited one from it if needed.
 

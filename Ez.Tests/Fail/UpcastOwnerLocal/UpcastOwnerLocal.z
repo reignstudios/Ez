@@ -1,0 +1,16 @@
+# An owner of a base type cannot be given a derived instance: it would be destroyed as the base type.
+object Base
+{
+	var me.n Int
+}
+
+object Derived Base
+{
+	var me.extra Text
+}
+
+init()
+{
+	var kept Base = Derived()
+	IO.print("`kept.n`")
+}

@@ -1,0 +1,17 @@
+# An `in` parameter of a base type takes over its argument, so a derived instance cannot be given to it.
+object Base
+{
+	var me.n Int
+}
+
+object Derived Base
+{
+	var me.extra Text
+}
+
+func consume(in base Base) { free base }
+
+init()
+{
+	consume(Derived())
+}

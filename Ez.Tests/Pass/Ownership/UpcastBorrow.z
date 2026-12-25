@@ -1,0 +1,32 @@
+# A derived instance is borrowed freely where its base type is expected; only owners are restricted.
+var finished Int = 0
+
+object Base
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+object Derived Base
+{
+	init(n Int) { me.base(n) }
+	fini() { finished = finished + 1 }
+}
+
+func read(base Base) Int { return base.n }
+
+func build()
+{
+	var derived = Derived(4)
+	ref seen Base = derived
+	ref weak Base! = derived
+	if read(derived) != 4 { C.Lib.exit(1) }
+	if seen.n != 4 { C.Lib.exit(2) }
+	if weak { if weak.n != 4 { C.Lib.exit(3) } }
+}
+
+init()
+{
+	build()
+	if finished != 1 { C.Lib.exit(4) }
+}

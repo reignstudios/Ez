@@ -1,0 +1,22 @@
+# An owning field of a base type cannot be given a derived instance.
+object Base
+{
+	var me.n Int
+}
+
+object Derived Base
+{
+	var me.extra Text
+}
+
+object Holder
+{
+	var me.item Base?
+	init() { me.item = nil }
+}
+
+init()
+{
+	var holder = Holder()
+	holder.item = Derived()
+}
