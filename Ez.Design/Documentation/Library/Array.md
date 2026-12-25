@@ -38,7 +38,7 @@ init()
 
 ## Limits at a glance
 
-- **`Array` is unsafe for now.** An item starts as zeroed memory and is never constructed, so use it only with numeric items and optional (`T?`) items. The compiler does not check this yet.
+- An item starts as zeroed storage and is never constructed, so the item type must be valid that way: a number, a `Bool`, an optional (`Thing?`), a weak reference or a pointer. Any other item type is a compile error. This is the constraint `Zeroable`.
 - An index past the end is a `fatal` error.
 - The count is a literal, written in the type: `Array<Int, 64>`.
 - There is no `count` member. The count is the one you wrote.

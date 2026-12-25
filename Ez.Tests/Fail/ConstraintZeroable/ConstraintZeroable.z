@@ -1,0 +1,12 @@
+# An `Array` starts as zeroed storage, so its item must be valid that way.
+
+object Thing
+{
+	var me.n Int
+	init() { me.n = 1 }
+}
+
+init()
+{
+	var things = Array<Thing, 2>()
+}

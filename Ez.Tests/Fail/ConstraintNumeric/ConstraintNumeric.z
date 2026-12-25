@@ -1,0 +1,12 @@
+# `Numeric` takes a number type only.
+
+struct Total<T Numeric>
+{
+	var me.sum T
+	init() { me.sum = 0 }
+}
+
+init()
+{
+	var total = Total<Bool>()
+}

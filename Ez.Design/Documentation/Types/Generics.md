@@ -67,6 +67,7 @@ init()
 - A `tuple` cannot be a type argument.
 - An assignment that depends on a type parameter is checked when the type is used with real arguments, not where it is written.
 - A type parameter can be constrained to a [trait](Trait.md), `<Item Shape>`, and then a value of it has the trait's functions. Without a constraint it has no members. A trait can also be the type argument itself: a `List<Shape>` holds owners of any shapes.
+- Two constraints are answered by the compiler: `<T Numeric>` takes a number type, and `<Item Zeroable>` takes a type that is valid as zeroed storage.
 - A function can take type and `def` parameters too. See [Functions](../Basics/Functions.md).
 
 ## Specification

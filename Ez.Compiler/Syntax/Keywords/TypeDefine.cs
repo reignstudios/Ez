@@ -12,11 +12,32 @@ public class GenericDefine : TypeDefine
 	private TypeDefine? constraint;
 	private bool isConstraintResolved;
 
+	// A constraint the compiler answers itself, named where a trait goes.
+	// Zeroable: a value that is valid as zeroed storage. Numeric: a number.
+	internal enum BuiltIn { None, Zeroable, Numeric }
+	private BuiltIn builtIn;
+
+	internal BuiltIn getBuiltInConstraint()
+	{
+		this.getConstraint();
+		return this.builtIn;
+	}
+
 	// What a type argument must be: a trait it implements, or the header type of its category (`Object`, `Entity`).
+	// Null without a constraint, and for a built-in one.
 	internal TypeDefine? getConstraint()
 	{
 		if (this.isConstraintResolved || this.constraintNode == null) return this.constraint;
 		this.isConstraintResolved = true;
+
+		if (this.constraintNode is TypeName { genericArgs: null } written && !written.hasDecorations())
+		{
+			switch (written.token.toText())
+			{
+				case "Zeroable": this.builtIn = BuiltIn.Zeroable; return null;
+				case "Numeric": this.builtIn = BuiltIn.Numeric; return null;
+			}
+		}
 
 		this.constraintNode.resolveStructure(this.ownModule, this.ownScope, null);
 		var define = this.constraintNode.getTypeDefine();
@@ -24,7 +45,7 @@ public class GenericDefine : TypeDefine
 		var isCategory = define != null && InitDefault.isHeaderType(define) &&
 			(define.keyToken.kind == Token.Kind.ObjectKeyword || define.keyToken.kind == Token.Kind.EntityKeyword);
 		if (define == null || this.constraintNode.getTypeName()?.hasDecorations() == true || (!define.isTrait() && !isCategory))
-			throw new Compiler.Error($"The constraint of `{this.nameToken.toText()}` must be a trait, `Object` or `Entity`: {this.nameToken.toError()}");
+			throw new Compiler.Error($"The constraint of `{this.nameToken.toText()}` must be a trait, `Object`, `Entity`, `Zeroable` or `Numeric`: {this.nameToken.toError()}");
 		this.constraint = define;
 		return define;
 	}
@@ -40,6 +61,11 @@ public class GenericDefine : TypeDefine
 	internal void validateArgument(Generic argument, KeyDefine owner, Token token)
 	{
 		var wanted = this.getConstraint();
+		if (this.builtIn != BuiltIn.None)
+		{
+			this.validateBuiltInArgument(argument, owner, token);
+			return;
+		}
 		if (wanted == null) return;
 
 		var given = argument.typeName?.getTypeDefine() ?? argument.typeNode.findTail<TypeName>()?.getTypeDefine();
@@ -76,6 +102,38 @@ public class GenericDefine : TypeDefine
 		}
 		throw new Compiler.Error($"`{given.nameToken.toText()}` does not implement `{wantedName}`, which `{ownerName}` requires of `{parameter}` ({this.nameToken.toError()}). Write `impl {given.nameToken.toText()} as {wantedName} {{ }}`: {token.toError()}");
 	}
+
+	private void validateBuiltInArgument(Generic argument, KeyDefine owner, Token token)
+	{
+		var name = argument.typeName;
+		var given = name?.getTypeDefine() ?? argument.typeNode.findTail<TypeName>()?.getTypeDefine();
+		given = given?.getTypeDefine() ?? given;
+		if (given == null) return;
+
+		var parameter = this.nameToken.toText();
+		var ownerName = owner.nameToken.toText();
+		var wantedName = this.builtIn == BuiltIn.Zeroable ? "Zeroable" : "Numeric";
+		var hasMarks = name != null && (name.hasPointerMarks() || name.isWeak() || name.hasQuestionMark());
+
+		if (given is GenericDefine forwarded && !hasMarks)
+		{
+			if (forwarded.getBuiltInConstraint() == this.builtIn) return;
+			// A number is valid as zeroed storage.
+			if (this.builtIn == BuiltIn.Zeroable && forwarded.getBuiltInConstraint() == BuiltIn.Numeric) return;
+			throw new Compiler.Error($"`{ownerName}` requires `{parameter}` to be `{wantedName}`. Declare the type parameter as `{forwarded.nameToken.toText()} {wantedName}`: {token.toError()}");
+		}
+
+		var givenName = name != null ? name.token.toText() : given.nameToken.toText();
+		if (this.builtIn == BuiltIn.Numeric)
+		{
+			if (!hasMarks && given.isNumeric && !given.isBoolean) return;
+			throw new Compiler.Error($"`{ownerName}` requires `{parameter}` to be `Numeric`, a number type, and `{givenName}` is not: {token.toError()}");
+		}
+
+		if (hasMarks || given.isNumeric || given.isBoolean) return;
+		throw new Compiler.Error($"`{ownerName}` requires `{parameter}` to be `Zeroable`: a number, a `Bool`, an optional (`{givenName}?`), a weak reference (`{givenName}!`) or a pointer. A value of it starts as zeroed storage, and a `{givenName}` is not valid that way: {token.toError()}");
+	}
+
 	private UsedGenerics[]? checkedDropSpecializations;
 	private bool specializationMayDropOwner = true;
 

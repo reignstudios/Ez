@@ -269,7 +269,10 @@ The sections below are normative; the table is a summary.
 
 - A type alias names a type, optionally supplying type names or forwarding its own generic parameters, as in `struct WithInt<T> = Pair<T, Int>`.
 - **Constraints.** A type parameter may be followed by one constraint, as in `object Frame<Item Shape>`. The type parameter of a function takes one the same way, `func show(T Shape, item T)`, and the rules below apply to it with the call in the place of the type argument. Type parameters and type arguments are separated by `,`, so two names without one are a parameter and its constraint; on a type argument (`Pair<Int Num>`) that is an error.
-	- The constraint is a trait, or a category named by its header type: `Object` or `Entity`.
+	- The constraint is a trait, a category named by its header type (`Object` or `Entity`), or one of the two names the compiler answers itself:
+		- `Zeroable`: a type whose value is valid as zeroed storage. That is a number type, a `Bool`, an optional (`Thing?`), a weak reference (`Thing!`) and a pointer. `Array<Item Zeroable, def count Count>` requires it, because its items start as zeroed storage.
+		- `Numeric`: a number type. A `Bool` is not one. A `Numeric` parameter fits where `Zeroable` is required.
+		- Neither gives a value members. They are names of the constraint position only, and a type of the same name declared elsewhere is not looked up there.
 	- A type argument must fit: it implements the trait, itself or through a base type, or it is a type of the category. A pointer type never fits. The error is reported where the argument is written and names the `impl` that is missing.
 	- A type parameter passed on as a type argument (`Frame<Item>` inside `object Pair<Item Shape>`) must be declared with the same constraint.
 	- Inside the generic type, a value whose type is a parameter constrained to a trait has the functions of that trait, and no other member. A value of an unconstrained parameter, or of one constrained to a category, has no members. The body is checked once, against the trait.

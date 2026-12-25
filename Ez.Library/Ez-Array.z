@@ -1,7 +1,6 @@
 # A set count of items, all present from the start as zeroed storage.
-# UNSAFE for now: an item starts as zeroed memory without being constructed, so use it only with numeric and
-# optional (`T?`) items. The compiler does not check this yet.
-piece Array<Item, def count Count>
+# An item starts as zeroed memory without being constructed, so its type must be `Zeroable`.
+piece Array<Item Zeroable, def count Count>
 {
 	var me.items Item[]
 	

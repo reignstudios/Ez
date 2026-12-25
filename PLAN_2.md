@@ -105,7 +105,7 @@ Each stage ends with the suite passing, its rules in the specification, and its 
 ### Stage 3: the library uses it
 
 - Equality and hashing as traits, and `contains(item)`, `remove(item)`, `indexOf(item)` on the collections (questions 4 and 6).
-- `Zeroable` on `Array<Item, count>`, and `Numeric`, answered by the compiler.
+- **Done:** `Zeroable` on `Array<Item, count>`, and `Numeric`, answered by the compiler (`GenericDefine.getBuiltInConstraint`, `validateBuiltInArgument`). Tests: `Fail/ConstraintZeroable`, `Fail/ConstraintNumeric`, `Pass/Generics/BuiltInConstraints.z`.
 - The `==` on a `T` that fails in the C compiler today becomes a compile error without the constraint.
 
 ### Stage 4: trait bindings (done)

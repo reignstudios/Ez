@@ -1,0 +1,69 @@
+# `Zeroable` and `Numeric` are constraints the compiler answers itself.
+# Zeroable: valid as zeroed storage (a number, a `Bool`, an optional, a weak reference, a pointer).
+# Numeric: a number, which is also `Zeroable`.
+
+object Thing
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+# A number passes on to a `Zeroable` parameter.
+piece Samples<T Numeric>
+{
+	var me.values Array<T, 4>
+	init() { me.values = Array<T, 4>() }
+
+	func me.sum() T
+	{
+		var total T = 0
+		var i Count = 0
+		for i < 4 {
+			total = total + me.values[i]
+			i += 1
+		}
+		return total
+	}
+}
+
+# The same constraint passes on as it is.
+piece Slots<Item Zeroable>
+{
+	var me.items Array<Item, 3>
+	init() { me.items = Array<Item, 3>() }
+}
+
+func twice(T Numeric, value T) T
+{
+	return value + value
+}
+
+init()
+{
+	var samples = Samples<Int>()
+	samples.values[0] = 3
+	samples.values[3] = 4
+	if samples.sum() != 7 { C.Lib.exit(1) }
+
+	var parts = Samples<Num>()
+	parts.values[1] = 0.5
+	if parts.sum() != 0.5 { C.Lib.exit(2) }
+
+	var slots = Slots<Thing?>()
+	if slots.items[0] { C.Lib.exit(3) }
+	slots.items[1] = Thing(5)
+	if slots.items[1] { } else { C.Lib.exit(4) }
+
+	var flags = Array<Bool, 2>()
+	if flags[0] { C.Lib.exit(5) }
+
+	out thing = Thing(1)
+	var weak = Slots<Thing!>()
+	if weak.items[0] { C.Lib.exit(6) }
+	weak.items[0] = thing
+	if weak.items[0] { } else { C.Lib.exit(7) }
+	free thing
+	if weak.items[0] { C.Lib.exit(8) }
+
+	if twice(Int, 4) != 8 { C.Lib.exit(9) }
+}
