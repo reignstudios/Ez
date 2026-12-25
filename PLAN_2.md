@@ -1,0 +1,136 @@
+# PLAN_2: `trait` (work in progress)
+
+The individual plan for step 2 of `PLAN_ALL.md`. The decisions are in `PLAN_ALL.md`, "Step 2: `trait`", and are not argued again here. This file says what the compiler does today, what the rules become, the order of the work, and what is still open.
+
+## What this step resolves in `TODO.md`
+
+- **Step 2, `trait`.** What a trait value holds; `remove(item)` and `contains(item)` on collections; the `Zeroable` constraint for `Array<Item, count>`; effect declarations for traits.
+- **`Types.md` still carries the Review note on `trait`.** Rewritten in this step.
+- **With step 2: function values.** Not in this plan (question 7).
+
+## What the compiler does today
+
+Each line is a probe program run through `ez check`, and through the C build where it says so.
+
+| Probe | Today |
+|---|---|
+| `trait Drawable { func me.draw() }` | Accepted. |
+| `trait Drawable { func me.area() Num }` | Error: "Function can reach its end without returning a value". A trait function is parsed as an ordinary function with an empty body. |
+| `trait Drawable { func me.draw() { IO.print("default") } }` | Accepted. Nothing says whether a trait function may have a body. |
+| `impl Sprite as Drawable { ... }` | Parse error: "Expected an `impl` body: `as`". |
+| `ref d Drawable = sprite` then `d.draw()` | `ez check` accepts it, with no `impl` anywhere. The C build fails: "Failed to write TypeDefine variables: No variables". |
+| `var me.shown Drawable` as a field, given a `Sprite` | Same: accepted by `ez check`, fails in the C build. |
+| `object Box<T Drawable>` | Parsed as two type parameters, `T` and `Drawable`. |
+| `func show(T Drawable, item T)` | Error: "Can't find name token - `T`". **There are no generic functions today**, only generic types. |
+| `me.item.draw()` in `object Box<T>` | Error: "TypeName define has no Scope". A generic body is checked once, on the generic type, not per specialization. So a call on a `T` has nothing to resolve against: the constraint is what makes it possible. |
+| `me.a == me.b` in `struct Pair<T>` | `ez check` accepts it for any `T`. `Pair<Int>` works. `Pair<Point>` (a `struct`) fails in the C compiler: "invalid operands to binary ==". |
+| Operator overloads | Only `+`, `-`, `*`, `/` and the index operator. `==` cannot be declared for a type. |
+
+So this step builds four things that do not exist: the `impl ... as` form, constraints, generic functions, and trait bindings.
+
+## The rules
+
+From `PLAN_ALL.md`, in the words the specification will use. "(new)" marks what this plan adds.
+
+**Declaring**
+
+1. A `trait` holds function declarations without a body: `func me.draw()`, `func me.area() Num`. No fields, no `init`.
+2. A trait function declares its effects (`fail`, `fault`) the way a function does, and every implementation must fit them: it may do less, never more. (new: see question 3 for the form.)
+3. A trait may name a category as its base: `trait Killable Entity`. Only types of that category implement it. Without a base, any category may implement the trait; a trait binding still exists only for `object` and `entity` (rule 12).
+4. (new) A trait function with a body is an error in this step (question 2).
+
+**Implementing**
+
+5. `impl T as Trait { ... }` implements the trait for `T`. It may be written in the module of `T` or the module of `Trait`, and once per pair.
+6. Every trait function must be supplied: by a function `T` already has with that name and those parameters, or by one written in the `impl`. Writing one in the `impl` that `T` already has is an error. An `impl` for a type that has them all is empty: `impl Sprite as Drawable { }`.
+7. A function written in an `impl T as Trait` is an ordinary function of that module when called directly on the type (the extension rule of `impl T { }`), and is reachable through the trait wherever the trait is used.
+8. A derived type implements what its base implements. It may write its own `impl` to replace functions.
+
+**Static use**
+
+9. A type parameter may be followed by one constraint: `object Box<T Drawable>`, `func show(T Drawable, item T)`. The constraint is a trait, a category (`Object`, `Entity`), or a built-in name (`Zeroable`, `Numeric`).
+10. Inside the generic body, a value of type `T` has the functions of its constraint and nothing else. The body is checked once against the trait. A specialization is an error when its type argument does not implement the trait; the error is reported where the argument is written.
+11. Calls through a constraint are direct calls to the implementing function. No vtable is involved and every category may be a type argument.
+
+**Dynamic use**
+
+12. A binding of trait type refers to an `object` or `entity` that implements the trait, and calls go through a vtable.
+
+| Form | Holds | Meaning |
+|---|---|---|
+| `ref x Trait` | instance pointer, vtable pointer | A borrow. |
+| `ref x Trait!` | instance pointer, `genID`, vtable pointer | A weak reference to any implementer. |
+| `var x Trait` | instance pointer, vtable pointer | An owner of any implementing `object`. Dropping it destroys the instance through the vtable. |
+
+13. The instance stores nothing. A vtable exists once per implementing type and trait, and is chosen where a value of a concrete type is converted to the trait.
+14. Every vtable has a `free` entry: the destructor of the concrete type.
+15. A conversion needs the exact type. An owner always has it (step A). A borrow of a type that has derived types converts only where the instance cannot be a derived one: in the "may free" fact of step A, a conversion to a trait counts as a free of that parameter, so the existing error and its chain apply.
+16. A borrow of a trait based on `Entity` may be freed. Any other trait borrow may not.
+17. There is no way back from a trait binding to the concrete type (no downcast).
+
+## Work, in order
+
+Each stage ends with the suite passing, its rules in the specification, and its own local commit.
+
+### Stage 0: declare and implement
+
+- Parse a trait function as a declaration without a body (the "can reach its end" error goes away; a body is an error).
+- Parse `impl T as Trait { }` and record the pair. Rules 5 to 8: where it may be written, one per pair, every function supplied, no collision with the type's own function, inheritance from the base.
+- Trait base (`trait Killable Entity`).
+- A binding of trait type is an error for now ("not implemented yet"), instead of today's failure in the C build.
+- Nothing is lowered yet: an `impl` only adds functions, as `impl T { }` does.
+
+### Stage 1: constraints on generic types
+
+- Parse `<T Drawable>`. Today that is two parameters, so the parser must tell `T Drawable` from `T, U`; the comma already separates parameters, so a second type name without a comma is the constraint.
+- Check the generic body against the constraint (rule 10): a call on a `T` resolves to the trait function.
+- Check each specialization's argument, including through an alias and a forwarded parameter (`struct WithInt<T Drawable> = Pair<T, Int>`).
+- Lower the call per specialization to the implementing function. Specializations are already emitted one by one, so this is a lookup at emission.
+- Category constraints `Object` and `Entity`, and the header rename that frees those names (question 5).
+
+### Stage 2: generic functions
+
+- `func show(T Drawable, item T)`: a parameter written as an UpperCase name followed by a constraint declares a type parameter. The call `show(sprite)` infers `T` from the arguments (question 1).
+- Specialize a function per set of type arguments, with the machinery generic types use for their member functions.
+- This is the largest unknown of the step: the compiler has never specialized a free function. I will probe the size of it before starting Stage 1, so that the stages can be reordered if it is small or split off if it is large.
+
+### Stage 3: the library uses it
+
+- Equality and hashing as traits, and `contains(item)`, `remove(item)`, `indexOf(item)` on the collections (questions 4 and 6).
+- `Zeroable` on `Array<Item, count>`, and `Numeric`, answered by the compiler.
+- The `==` on a `T` that fails in the C compiler today becomes a compile error without the constraint.
+
+### Stage 4: trait bindings
+
+- The three forms of rule 12 as locals, parameters, results and fields; the vtable per pair, emitted with the `impl`; calls through it; `var x Trait` dropping through the `free` entry.
+- The conversion rule (15) as one more case of `BaseFreeAnalysis`.
+- Weak trait references: `ref x Trait!` checks `genID` like any weak reference.
+- Effects of calls through a trait binding (rule 2).
+- The specification: `Types.md` (`trait` section, Review note removed, "Type extensions"), `Bindings.md`, `Ownership.md` (the shallow-copy lists name `trait` today, which is wrong for an owner), `Errors.md`; documentation pages for traits and constraints.
+
+### Not in this step
+
+- A redeclared base function with a required `me.base.name(...)` call.
+- Type classes with `|`, and `def` as a general type alias.
+- Asking a trait binding what it is (`match`, `@class`, tagged union).
+- `all` loops over a trait and the built-in `Entity` trait with `free` (step 3). Stage 4 builds the fat reference those loops bind.
+
+## Gotchas
+
+- **A trait binding as a type argument.** Generic code assumes a stored `T` is one pointer for a heap type (`C.sizeof(T)`). `List<Drawable>` stores owners of two words. The compiler port needs exactly this (a list of nodes), so Stage 4 must make it work or the plan must say when it does.
+- **Where a vtable is emitted.** With the `impl`, so in the module of the type or of the trait. For a generic type (`impl List<T> as Drawable`) it is per specialization, and specializations are emitted in the generic's module today, which `TODO.md` already lists as a problem. I would leave `impl` of a generic type out of the first pass.
+- **Receivers.** A trait function has a borrowing `me`. `in me` and a copied `struct` receiver work in the static form (a direct call) and are not allowed through a vtable.
+- **Two traits with the same function name** on one type: the direct call `sprite.update()` is ambiguous where both are in view, and the binding or constraint says which (decided, case 2 in `PLAN_ALL.md`). Inside a generic body with one constraint there is never an ambiguity.
+- **Constructors.** A constraint gives functions on a value. `T()` inside a generic body is not covered: a trait cannot declare an `init`. `Zeroable` is the only "can be made from nothing" in this step.
+- **`Text` and the numeric types** must implement the equality and hashing traits. They are library and built-in types, so the `impl`s live in `Ez`, and for the built-in numerics the compiler supplies them.
+- **Error quality.** "`Plain` does not implement `Drawable`: it has no `draw()`" must name the missing function, and where the constraint was declared.
+
+## Questions
+
+1. **How a generic function gets its type argument.** `func show(T Drawable, item T)` reads as if `T` were passed. **Recommended:** it is always inferred from the other arguments, and never written at the call (`show(sprite)`). A type parameter that no argument mentions is an error at the declaration. An unconstrained one is written with a constraint that allows everything; I would call it `Any` (`func swap(T Any, a T, b T)`).
+2. **May a trait function have a body, as a default?** It is accepted by accident today. Defaults are useful (`notEquals` from `equals`), and they raise the same "which one is called" questions as redeclared base functions. **Recommended:** an error in this step, revisited together with redeclared functions.
+3. **How a trait function declares effects.** A function's effects are found from its body today, and a trait function has none. **Recommended:** write them where a body would show them, as marks after the result: `func me.load(path Text) Mesh fail`, `func me.step() fault`. This is new syntax and it is the same form `@extern` functions and function values will need, so I want your eye on it before I build it.
+4. **Equality.** `==` cannot be overloaded today. **Recommended:** allow `func me == (other T) Bool` as an operator overload like `+`, with `!=` derived from it, and make the library trait just that operator: `trait Equal { func me == (other Me) Bool }`. Then generic code writes `a == b`, as it already tries to. This needs a name for "the implementing type" inside a trait; `Me` is my suggestion.
+5. **The header rename.** `Object` and `Entity` become the names of "any object" and "any entity", and the header types become `ObjectBase`, `EntityBase`, `MemoryBase`, `ErrorBase` (decided in step 3's text). Constraints (`T Object`) and trait bases (`trait Killable Entity`) need the names in this step. **Recommended:** do the rename in Stage 1; it touches 13 places in the `.z` sources.
+6. **A function that needs more of `Item` than the type does.** `List<Item>` takes any `Item`, and `contains` needs an `Item` with equality. **Recommended:** a constrained `impl`, `impl List<Item Equal> { func me.contains(item Item) Bool { ... } }`. The functions exist only for specializations whose argument fits. It reuses `impl` and the constraint syntax, and needs `impl` to accept a generic type, which it does not today.
+7. **Function values.** `TODO.md` places them "with step 2". They share the effect declarations of question 3 and nothing else. **Recommended:** their own small step right after this one, so this plan stays about traits.
