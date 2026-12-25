@@ -90,7 +90,7 @@ init()
 ## Limits at a glance
 
 - An entity is never owned by a variable. It is created into the ECS, held by `ref`, and removed with `free`.
-- An aspect exists only as a field of an entity.
+- An aspect exists only as a field: of an entity, or of an object or piece, which then has rows too. See [Prefabs](Prefabs.md).
 - A field that refers to another entity is a weak reference and is checked before use.
 - Entities still alive when the program ends are finalized then.
 
@@ -100,6 +100,7 @@ init()
 |---|---|
 | [All loops](AllLoops.md) | Visiting aspects or entities with `all` |
 | [Storage](Storage.md) | How aspects are stored, and what `free` does to the order |
+| [Prefabs](Prefabs.md) | One instance made of nodes that each have aspects |
 | [References](References.md) | Links between entities, and a `piece` that holds aspects |
 
 The two type categories have their own pages: [Entity](../Types/Entity.md) and [Aspect](../Types/Aspect.md).

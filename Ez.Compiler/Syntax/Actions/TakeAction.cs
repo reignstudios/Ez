@@ -1016,6 +1016,8 @@ public class TakeAction : KeyAction
 				if (kind == InitDefaultKind.None)
 				{
 					var reason = InitDefault.describeMissing(field, field.getTypeName());
+					if (analyzedFunction!.isInjectedInit && owner.nodeHost != null)
+						throw new Compiler.Error($"The node `{owner.nodeField}` of `{owner.nodeHost.nameToken.toText()}` needs an `init()` of its own that assigns `{name}`: {reason}: {field.nameToken.toError()}");
 					if (analyzedFunction!.isInjectedInit)
 						throw new Compiler.Error($"`{owner.nameToken.toText()}` needs an `init` that assigns `{name}`: {reason}: {field.nameToken.toError()}");
 					throw new Compiler.Error($"Assign `{name}` {point}: {reason}: {where.toError()}");

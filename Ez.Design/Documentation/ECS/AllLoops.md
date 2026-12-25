@@ -80,7 +80,8 @@ init()
 
 ## Limits at a glance
 
-- A loop takes either one entity parameter or one or more aspect parameters, not both. With aspects it may also bind the owner, as `Entity` or as a trait of `Entity`, and leave out entity types with `!Aspect`.
+- A loop takes either one entity parameter or one or more aspect parameters, not both. With aspects it may also bind the owner, as `Entity` or as a trait of `Entity`, and leave out with `!Aspect`.
+- The aspects of one pass come from one node. A type with several [nodes](Prefabs.md) is visited once for each node that matches.
 - Each parameter is bound by `ref`, so the body changes the stored values.
 - `break` leaves the loop, as in a `for`.
 - The body may `free` the entity the loop binds. After that, nothing the loop binds is used on that path.

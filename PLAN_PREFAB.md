@@ -25,7 +25,9 @@ Where I disagree is about what gives the benefit. The offset table is the smalle
 
 Of the three roadblocks I raised, two are now set aside by decision: aspect storage stays as pointers in the host for now (section 3), and aspect-holding sub-structure is anonymous only (section 4). The third stays: the edit loop of an editor that changes compiled types (section 8).
 
-## 1. What the compiler does today
+## 1. What the compiler did before step 4
+
+**Built since (2026-12-25):** nodes, `it`, rows per node, objects and named pieces as hosts, path names and `impl me.node`. `PLAN_ALL.md`, "Step 4", lists what was built and what is left. The three points below describe the compiler before that, and are fixed.
 
 **Checked** with probe programs on 2026-12-24.
 
@@ -103,7 +105,7 @@ entity Robot  { var me.arm Limb }
 - **In `all` loops** a `Limb` is matched as its own rows, once per instance, in addition to the nodes of hosts.
 - **Decided: loops with a host parameter skip piece rows for now.** `all e Entity, p Place3D` has no host to bind for a `Limb` row. If that proves confusing, a hidden `_host` field beside the index can record it later. Naming the injected field `_index` for pieces (hidden, like `_host`) keeps the design from being locked in.
 - **The parent parameter** (section 5) does not reach from a `Limb` into its host, since they are different storages with different indexes. What a parent parameter holds, and what it may require of the ancestor (its own aspect or trait requirements), is to be defined with it.
-- **Today** this form crashes at run time (section 1). It is to be implemented, not made an error.
+- **Built.** Before step 4 this form crashed at run time (section 1).
 
 A growable collection of aspect-holding pieces stays impossible by the "must not move" rule. The growable slot is a collection of hosts, the draft's "bucket node".
 
@@ -268,7 +270,7 @@ To settle then: extension or configuration, the spelling of the include, which c
 - Step 2: trait bindings. (The site record of section 4 would extend them, later.)
 - Step 3: `all` tables per node, trait parameters, `!T`, the three free cases.
 - Step 5: parallel loops are where a chunked scheme (section 3) would be compared.
-- Fix first: an aspect field in a named `piece` crashes today; it gets its own storage and index (section 4). Report a second aspect of one type in a node (section 2).
+- Fixed in step 4: an aspect field in a named `piece` crashed; it has its own storage and index now (section 4). A second aspect of one type in a node is reported (section 2).
 
 ## Questions
 

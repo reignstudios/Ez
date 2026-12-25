@@ -50,6 +50,7 @@ init()
 - The order an `all` loop visits can change after a `free`. Do not rely on it.
 - The arrays keep their capacity when entities are freed, for reuse.
 - Aspect fields inherited from a base entity type are stored with the derived type.
+- An aspect inside a [node](Prefabs.md) has its own array too, and shares the index of its entity.
 - The entity itself is a heap instance today. Storing the entity's own fields in arrays as well is planned.
 - An aspect's `fini` runs when its entity is freed, before the slot is removed.
 

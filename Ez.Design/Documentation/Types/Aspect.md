@@ -60,9 +60,9 @@ init()
 
 ## Limits at a glance
 
-- An aspect exists only as a field of an entity, or of a [piece](Piece.md) used inside one. It is never a local or a global.
+- An aspect exists only as a field: of an entity, or of an [object](Object.md), a [piece](Piece.md) or a [node](Nodes.md). It is never a local or a global.
 - It is passed and held by `ref` on the stack only. `in` and `out` do not apply.
-- Its `init` runs only as `me.field = Aspect(args)` directly inside the entity's `init`. An aspect field the entity's `init` leaves out takes its default. See [Default construction](Defaults.md).
+- Its `init` runs only as `me.field = Aspect(args)` directly inside the `init` of the type that holds it. An aspect field that `init` leaves out takes its default. See [Default construction](Defaults.md).
 - It is destroyed with its entity. Its `fini` runs after the entity's.
 - Fields are `@public` unless marked otherwise.
 

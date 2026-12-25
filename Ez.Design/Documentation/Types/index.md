@@ -43,6 +43,7 @@ In Ez you choose a *category* when you declare a type. The category decides wher
 | [Generics](Generics.md) | Type and value parameters |
 | [Aliases](Aliases.md) | A second name for a type |
 | [Extensions](Extensions.md) | `impl`, adding to a type that already exists |
+| [Nodes](Nodes.md) | A part of a type declared in place, and path names into it |
 | [Conversions](Conversions.md) | `@autoInit` constructors |
 | [Operator overloads](OperatorOverloads.md) | `+`, `-`, `*` and `/` on your own types |
 | [Indexing](Indexing.md) | `value[index]` on your own types |

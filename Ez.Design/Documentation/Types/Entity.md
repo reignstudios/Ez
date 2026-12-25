@@ -8,7 +8,7 @@ nav_order: 2090
 
 An `entity` is owned by the entity component system, not by a variable. Code holds it by reference, and it lives until it is freed.
 
-An entity is the one category that can have [aspect](Aspect.md) fields. The guide to using entities and aspects together is under [ECS](../ECS/index.md).
+An entity is the natural home of [aspect](Aspect.md) fields. The guide to using entities and aspects together is under [ECS](../ECS/index.md).
 
 ## Example
 

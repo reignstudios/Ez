@@ -17,7 +17,7 @@ Every type is declared with one of these category keywords. The category fixes w
 | `memory` | One variable-sized allocation, no weak references | heap | borrow | when its owner goes away |
 | `error` | Owned payload of a `fault` | heap | borrow | when its handler exits |
 | `entity` | ECS-owned instance that owns aspects | heap (ECS) | borrow | explicit `free` only |
-| `aspect` | ECS component of an `entity` | ECS SoA only | borrow | with its entity |
+| `aspect` | ECS component of a host (an `entity`, or an `object` or `piece` that declares one) | ECS SoA only | borrow | with its host |
 | `trait` | A set of functions that types implement | none | | |
 
 The sections below are normative; the table is a summary.
@@ -66,7 +66,9 @@ The sections below are normative; the table is a summary.
 - **Memory management**: Automatically destructed (`_free`) when its owning `var` exits scope or via `free` command (through owning binding).
 - **Parameter type**: reference (`ref` default, `in`/`out` allowed)
 - **Allowed members**: `init`, `fini`, `func`, `iter`, `def`, `var`
-- **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `memory`, `entity`, `trait`
+- **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `memory`, `entity`, `trait`, `aspect`
+- **Additional rules**:
+	- An object that declares an aspect field is a host: it has rows of aspects that `all` loops visit ([ECS.md](ECS.md), "Hosts and nodes"). It keeps its one owner.
 
 ## `entity`
 - **Model intent**: ECS-owned, multi-weak-ref complex structures and `aspect` owners.
@@ -143,16 +145,16 @@ The sections below are normative; the table is a summary.
 - **Future plans (speculative)**: `error` may be generalized into a base for fixed-size heap types that carry an OOP-style `kind` field assigned by type id, not dedicated to error handling. Nothing needs this yet.
 
 ## `aspect`
-- **Model intent**: ECS-component stored in efficient SoA lists directly tied to an `entity` type.
+- **Model intent**: ECS-component stored in efficient SoA lists directly tied to a host type: an `entity`, or an `object` or `piece` that declares one ([ECS.md](ECS.md), "Hosts and nodes").
 - **Memory storage**: inline (ECS SoA **only**)
-- **Memory management**: Automatically destructed (`_free`) along with the `entity` which owns it. Its `fini` runs after the entity's and before the ECS slot is removed.
+- **Memory management**: Automatically destructed (`_free`) along with the host which owns it. Its `fini` runs after the host's and before the ECS slot is removed.
 - **Parameter type**: reference (`ref` default, `in`/`out` **banned**)
 - **Allowed members**: `init`, `fini`, `func`, `iter`, `def`, `var`
 - **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `entity`, `trait`
 - **Additional rules**:
 	- Cannot be bound strongly via `var` or `out`.
 	- May only be referenced (`ref`) on stack.
-	- An `init` runs only as `me.field = Aspect(args)` directly inside the owning `entity`'s `init`, and builds the aspect in its slot. It may `fail`; handle it with `!?`. If the entity's `init` fails afterwards, the aspects already built are dropped and the row is never published.
+	- An `init` runs only as `me.field = Aspect(args)` directly inside the `init` of the host that owns it, and builds the aspect in its slot. The field may be in a node of the host: `me.body.place = Place(args)`. It may `fail`; handle it with `!?`. If the entity's `init` fails afterwards, the aspects already built are dropped and the row is never published.
 
 ## `piece`
 - **Model intent**: Inline substructure of another type which can be passed around efficiently via zero-overhead references (`ref`).
@@ -160,10 +162,26 @@ The sections below are normative; the table is a summary.
 - **Memory management**: Automatically destructed (`_free`) with the enclosing owner or at the owning local `var`'s scope exit: runs `fini`, then releases owned fields. Local `out` bindings must be explicitly taken or freed.
 - **Parameter type**: reference (`ref` default, `in`/`out` allowed)
 - **Allowed members**: `init`, `fini`, `copy`, `func`, `iter`, `def`, `var`
-- **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `memory`, `entity`, `trait`, `aspect` (**only** when `piece` used within `entity`)
+- **Allowed field types**: `enum`, `union`, `struct`, `piece`, `object`, `memory`, `entity`, `trait`, `aspect`
 - **Additional rules**:
 	- Constructors produce an inline value whose owned fields transfer to the destination. `take` transfers ownership from an `out` local or `in` parameter and invalidates that binding.
-	- Fields cannot use `ref`, `in`, or `out` bindings. Pieces containing aspects remain tied to entity storage and may only be borrowed on the stack.
+	- Fields cannot use `ref`, `in`, or `out` bindings.
+	- A piece that declares an aspect field is a host with its own storage, and stays where it is built: a field of an `entity`, an `object`, another `piece` or a node ([ECS.md](ECS.md), "Hosts and nodes").
+
+## Nodes
+
+- **A node** is a part of a type that is declared in place and has no type name: `var me.body { ... }`. It is declared in an `entity`, an `object` or a `piece`, or inside another node. The type it is part of is its *host*.
+	- A node holds fields, functions, aspects and further nodes. It is stored inline in its host, at a fixed place.
+	- **`it` is the node, `me` is the host.** Inside the braces of a node, its fields and functions are declared with `it` (`var it.armor Int`, `func it.grab()`), and `it` in a function body is the innermost node. `me` there is the host, so a function of a node can read and change the whole host (`me.score += 1`). `it` is a reserved word, and an error outside a node.
+	- A node cannot be generic, and its host cannot be a generic type.
+- **A node is never a value of its own.** It is reached through its host (`player.body.armor`) and can be borrowed (`ref body = player.body`). It cannot be held by a local, copied, assigned as a whole, passed as `in` or `out`, or be a type argument.
+- **Setup.** A node has no constructor to call. In the `init` of its host it gets the defaults of its fields before the first statement that uses a part of it, and its parts are then assigned (`me.body.armor = 5`, `me.body.place = Place(1)`).
+	- A field of a node that has no default ([Construction.md](Construction.md)) is assigned by an `init()` the node declares itself, which then runs in place of the defaults. It takes no arguments and has no name. Without one, such a field is an error.
+- **Path names.** `def me.rightArm = me.body.chest.rightArm` declares another name for a field at a path inside the type. `player.rightArm` then means `player.body.chest.rightArm`, as a value and as the target of an assignment; nothing is stored for it. Inside a node the path starts at `it` (`def it.arm = it.rightArm`).
+	- The path names fields only, and each must exist. A step may be another path name.
+	- The name cannot be that of a field or a function of the type.
+- **More for a node.** `impl me.body.chest { ... }`, written in the body of the type or in an `impl` of it ("Type extensions"), adds fields, nodes and functions to a node declared above it. Inside it `it` is that node. A deeper node is extended from inside with `impl it.name { ... }`.
+- A node shares the rows of its host: see "Hosts and nodes" in [ECS.md](ECS.md).
 
 ## `tuple`
 - **Model intent**: Stack-only transient type used to transfer ownership, references, and data as a unit.
@@ -221,7 +239,7 @@ The sections below are normative; the table is a summary.
 
 `impl` has two forms:
 
-- `impl Type { ... }` extends an existing type with more declarations. The rules below describe this form.
+- `impl Type { ... }` extends an existing type with more declarations. The rules below describe this form. Inside it, `var me.name { ... }` adds a node and `impl me.node { ... }` adds to one (see "Nodes" above); a node can only be added in the module of the type.
 - `impl Type as SomeTrait { ... }` implements the trait `SomeTrait` for `Type` (see "`trait`" above). Inside the body of a type it is written without the type, `impl as SomeTrait { ... }`, and means the same for the type it is written in. No other `impl` is written inside a type.
 
 - A module-scope `impl Type { ... }` adds declarations to an existing non-generic type with a code body. The target may be module-qualified.

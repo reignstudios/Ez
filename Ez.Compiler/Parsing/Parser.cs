@@ -1544,6 +1544,8 @@ public struct Parser
 		
 		var isDefine = isNamed && this.token.kind == Token.Kind.EqualOperator;
 		var parameters = isDefine ? null : this.parseFuncParameters(ownModule, ownDefine, ownScope);
+		if (ownDefine is TypeDefine { nodeHost: not null } && (isNamed || parameters == null || parameters.Length != 0))
+			throw new Compiler.Error($"A node is set up with its host, so its `init` takes no arguments and has no name: `init() {{ ... }}`: {keyToken.toError()}");
 		var typeNode = (ownDefine is TypeDefine ownerTypeDefine)
 			? ownerTypeDefine.makeSelfTypeName()
 			: throw new Compiler.Error($"Invalid hidden type node define: {this.token.toError()}");

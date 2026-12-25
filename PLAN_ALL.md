@@ -379,9 +379,25 @@ Case 3 needs a fact per function, "may free an entity of type X", next to step A
 - The generated table is injected into the module of the loop ("TODO: inject into `Ez` module instead"). With a vtable pointer per row it also depends on each entity type's `impl`, so the module-dependency problems in `TODO.md` ("an `all` loop pulls every module that declares an entity into the build") get worse before they get better.
 - An `all` loop inside an entity `init` can observe a half-built entity (unsupported, undocumented). With calls through a trait this becomes easier to hit.
 
-## Step 4: `aspect` in `object` and `piece`, and the shared index
+## Step 4: `aspect` in `object` and `piece`, and the shared index (compiler part built)
 
 **See `PLAN_PREFAB_DRAFT.md` (Philip's outline) and `PLAN_PREFAB.md` (analysis, roadblocks and questions).** The questions below were written before the draft; `PLAN_PREFAB.md` supersedes them where they overlap.
+
+**Built on 2026-12-25, waiting for Philip's check.** The rules are in `ECS.md` ("Hosts and nodes", "ECS iteration") and `Types.md` ("Nodes"); the pages are `Types/Nodes.md` and `ECS/Prefabs.md`.
+
+- **Nodes.** `var me.body { ... }` declares a node of an `entity`, `object` or `piece`, at any depth. Inside it `it` is the node and `me` the host; a function of a node receives the node and finds the host from it (the node is inline, so this is a constant offset). A node is only borrowed. It gets its defaults in the host's `init` before its first use, or runs an `init()` of its own.
+- **The node is the unit of an `all` loop.** Each aspect field of each node has its own array in the host type, and a loop's table has one row per node that matches. `!Aspect` leaves out by node. An entity created during the loop is not visited by a later node's row either. Two aspects of one type in a node are an error.
+- **Objects and named pieces with aspects are hosts.** They get their arrays, a hidden index and the same registration and swap-remove as an entity, only when they declare an aspect. An object host gives its rows back when dropped, or when its `init` fails. A piece host is built in a field of its host and never moves; every way to move or copy one is an error.
+- **`def me.rightArm = me.body.chest.rightArm`** is a path name: the compiler writes the path out wherever the name is used. **`impl me.body.chest { ... }`** adds fields, nodes and functions to a node, from the type's body or from an `impl` of it, which is what a generated file needs.
+
+**Not built, and why:**
+
+- **The parent parameter** of a loop (`PLAN_PREFAB.md` section 5) and **aspect requirements** (section 9): both wait for Philip's answers on syntax.
+- **Dropping an object host or a piece host inside a loop over its rows is not checked.** Step 3's analysis follows written `free` statements; an object is dropped implicitly. It is memory-safe (arrays keep their capacity) but the moved row can be visited twice or not at all. Closing this means following drops in `AllLoopAnalysis`, as the "may free" facts of step A already do for `fini`.
+- **A trait of `Object` as the owner of a loop**, so a loop can bind an object host. Today a loop with an owner visits entities only.
+- **A fallible `init` of a piece with aspects** is an error: the row it took cannot be given back yet.
+- **Aspect storage is still a pointer per aspect field** in the instance (decided, section 3 of the prefab plan). The offset or stride layout, and edit-time work (sections 6, 8, 10, 11), are later.
+- A generic host, an aspect field of a generic type, and a node in a generic type.
 
 **Decided so far (details in `PLAN_PREFAB.md`):** the node (a host's root or one of its anonymous sub-structure fields) is the unit an `all` loop matches; aspect fields stay pointers in the host for now, with index-based schemes behind an attribute later and the language rules written for the weakest scheme; sub-structure is either an anonymous node that shares its host's rows or a named `piece` with its own storage and injected `index`; `object` and `entity` hosts differ in ownership only and share the `free { }` rule for loops; the editor builds before Play and writes only its own generated files; a parent parameter in `all` loops is the direction for hierarchies.
 

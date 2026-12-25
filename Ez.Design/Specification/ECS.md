@@ -4,21 +4,34 @@ Part of the [Ez language specification](../Overview.md).
 
 The `entity` and `aspect` type categories are defined in [Types.md](Types.md). Their construction and finalization order is in [Construction.md](Construction.md).
 
-## ECS iteration
+## Hosts and nodes
 
-Each concrete entity type has separate backing arrays for its aspect fields, including fields inherited from base entity types.
+- **A host** is a type whose instances have rows of aspects: every `entity`, and an `object` or a named `piece` that declares an aspect field, in its root or in one of its nodes. An `object` or `piece` without aspects is not a host and pays nothing.
+	- Each concrete host type has its own backing arrays, one for each aspect field, including fields inherited from base types. Each instance has one index into them, and holds a pointer to each of its aspects.
+	- An entity and an object host differ in ownership only. An entity lives until it is freed. An object host has one owner, and its rows are removed when it is dropped.
+	- A host type cannot be generic.
+- **A node** is one place in the static structure of a host that holds fields and aspects: the root of the host, or a node declared inside it (`var me.body { ... }`, see "Nodes" in [Types.md](Types.md)). A node declared inside a host shares the host's rows and index; it has no storage of its own.
+	- A node holds at most one aspect of each type. A second one is an error: an `all` loop finds one per node, so it is given a node of its own.
+- **A named `piece` that declares an aspect** is a host by itself: its type has one storage for all its instances, whichever type they are a field of, and each instance has its own index. It is not a node of the type that holds it.
+	- Its storage must be able to find each instance again, so an instance never moves. It is built where it stays, as `me.field = Limb(args)` inside the `init` of the type or node that holds it, or by its default there. It cannot be a local, a global, an `in` or `out` parameter, a type argument (`List<Limb>`), copied, or assigned from another one. It can be borrowed (`ref limb = player.arm`, a plain parameter).
+	- Its `init` cannot fail yet.
+- An aspect is built as `me.field = Aspect(args)` inside the `init` of the host or node that holds it, or by its default ([Types.md](Types.md), "`aspect`").
+
+## ECS iteration
 
 An `all` loop takes one of two forms. Each pass binds its variables by `ref`.
 
 - **One entity type**: `all ship Ship { ... }` visits every `Ship`. The entity parameter is the only parameter.
-- **Aspects**: `all place Place, motion Motion { ... }` visits every entity whose type has all the aspects named, of any entity type.
-	- **The owner**: one parameter may have the type `Entity`, or a trait of `Entity` (`trait Killable Entity`). It binds the entity that owns the aspects of the pass, as a binding of that trait: `all owner Entity, life Life { ... }`. With a trait, only the entity types that implement it are visited, and the functions of the trait can be called. The body may `free` the owner. The owner may be the only parameter: `all thing Entity { ... }` visits every entity.
-	- **Leaving out**: `!Life` leaves out the entity types that have the aspect `Life`, and binds nothing: `all place Place, !Life { ... }`. It is written with an aspect or owner parameter, and names an aspect the loop does not ask for.
+- **Aspects**: `all place Place, motion Motion { ... }` visits every node that has all the aspects named, of any host type. The node is the unit: a host with three nodes that each have a `Place` and a `Motion` is visited three times, and the aspects of one pass always come from one node. Within one host type the nodes are visited in declaration order, the root first and each node before the nodes inside it.
+	- **The owner**: one parameter may have the type `Entity`, or a trait of `Entity` (`trait Killable Entity`). It binds the entity that owns the aspects of the pass, as a binding of that trait: `all owner Entity, life Life { ... }`. With a trait, only the entity types that implement it are visited, and the functions of the trait can be called. The body may `free` the owner. The owner may be the only parameter: `all thing Entity { ... }` visits every entity once.
+		- The same owner is bound once for each of its nodes that match.
+		- A loop that binds an owner visits entities only. It skips the rows of an object host and of a `piece` with aspects, which have no entity to bind.
+	- **Leaving out**: `!Life` leaves out the nodes that have the aspect `Life`, and binds nothing: `all place Place, !Life { ... }`. It is written with an aspect or owner parameter, and names an aspect the loop does not ask for. Another node of the same host that has no `Life` is still visited.
 - A loop cannot declare a type parameter, and its parameters are not `in`.
 
 ### What a loop sees while its body changes the storage
 
-- **An entity created during the loop is not visited by it.** The loop runs to the number of entities each type had when it reached that type, or fewer.
+- **An entity created during the loop is not visited by it.** The loop runs to the number of entities each type had when it reached that type, or fewer, for every node of the type.
 	- Creating an entity can move the storage of its type's aspects. After a call that may create an entity of a type the loop may visit, an aspect variable of the loop is not used again on that path. The entity itself does not move: the variable of an entity loop, and the owner, stay usable.
 - **`free` of the entity the loop binds** (`free ship`, `free owner`) is allowed anywhere, with or without a `free { }` scope. Removal moves the last entity of the type into the freed slot, and the loop visits that slot again, so every other entity is still visited once.
 	- After it, no variable of the loop is used on that path: the entity is gone and its row may hold another one. Inside a nested loop the `free` is followed by `break`, since it would otherwise run again for the same entity.
@@ -26,5 +39,6 @@ An `all` loop takes one of two forms. Each pass binds its variables by `ref`.
 	- The scope is around the loop in its function, or around a call on the way to it: a function with such a loop outside a scope must itself be called inside one. It is an error when the entry point or a `fini` reaches the loop with no scope on the way.
 	- A `free { }` scope inside the loop's body does not serve: it ends, and removes its entities, while the loop is still running. The same holds for a called function that frees inside a scope of its own. Both are errors when the entity may be one the loop visits.
 - A free of an entity whose type the loop cannot visit needs none of this.
+- **Dropping an object host, or a host of a `piece` with aspects, inside a loop that visits its rows** is not checked yet. It is memory-safe, since the arrays keep their capacity, but the row it moves can be visited twice or not at all in that loop.
 
 Each entity type tracks the number of live slots separately from its backing array capacity. When an entity is killed, its aspect destructors run before its slot is removed. Removal moves the last live entity and its aspect values into the vacated slot, updates the moved entity's slot index and aspect pointers, and retains the allocated capacity for reuse. Iteration order can therefore change after a `free`.

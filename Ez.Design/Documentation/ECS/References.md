@@ -64,7 +64,7 @@ init()
 - A field that holds an entity is always `ref me.name Type!`. A `var` field of an entity type is an error.
 - A weak reference is checked before use: `if me.ship { ... }`.
 - On the stack an entity is held by a plain `ref`, which is not checked. Do not use it after the entity is freed.
-- A `piece` used as a field of an entity may hold aspects, which groups them under one name. Such a piece stays tied to the entity and can only be borrowed on the stack.
+- A `piece` may hold aspects, which makes a reusable part. Such a piece is built in a field of its host and stays there. See [Prefabs](Prefabs.md).
 
 ## Specification
 

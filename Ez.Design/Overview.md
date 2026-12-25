@@ -20,7 +20,7 @@ This file is the index for the design of Ez. It covers two bodies of text:
 | File | Covers |
 |---|---|
 | [Modules.md](Specification/Modules.md) | Naming rules, comments, modules and packages, name lookup, which modules a build loads, build output and the cache, configuration files, `using`, globals, field access, the `init()` entry point |
-| [Types.md](Specification/Types.md) | The type categories (`enum`, `union`, `struct`, `object`, `entity`, `memory`, `error`, `aspect`, `piece`, `tuple`, `trait`), `impl` extensions and their visibility, `@autoInit` conversions, inheritance, recursion, type aliases and generic parameters |
+| [Types.md](Specification/Types.md) | The type categories (`enum`, `union`, `struct`, `object`, `entity`, `memory`, `error`, `aspect`, `piece`, `tuple`, `trait`), nodes, `impl` extensions and their visibility, `@autoInit` conversions, inheritance, recursion, type aliases and generic parameters |
 | [TypeMarks.md](Specification/TypeMarks.md) | `const` and its conversions, `T?`, `T!`, `T*`, `T[]`, pointer kinds and `p[]`, flexible array members, casts (`Type::value`) and `@autoCast` |
 | [Bindings.md](Specification/Bindings.md) | `def`, `var`, `ref`, `out`, assignment (`=` and `x[]`), fresh owners, parameters (`in`) and return bindings, definite assignment, `@unsafe` |
 | [Ownership.md](Specification/Ownership.md) | `copy`, `take`, `free`, and the definition of `free { ... }` scopes with their borrow rules |
@@ -30,7 +30,7 @@ This file is the index for the design of Ez. It covers two bodies of text:
 | [Expressions.md](Specification/Expressions.md) | Literals, operators and precedence, operator overloads, the index operator and setter |
 | [Numerics.md](Specification/Numerics.md) | `@integer` and `@decimal`, literals, aliases, conversions, `Bool`, arithmetic, built-in functions, integer iterators |
 | [ControlFlow.md](Specification/ControlFlow.md) | `if`/`else`, `for`, `break`, `return`, conditions, `match`, inline iterators (`iter`, `yield`) |
-| [ECS.md](Specification/ECS.md) | Entity and aspect storage, `all` loops |
+| [ECS.md](Specification/ECS.md) | Entity and aspect storage, hosts and nodes, `all` loops |
 | [Errors.md](Specification/Errors.md) | `fail`, `fault`, `fatal`, the `!?`, `!!` and `??` operators, fallible `init`, `error` types |
 | [CInterop.md](Specification/CInterop.md) | `@extern` declarations and layouts, layout queries, C variadics, output, driver commands, build modes, C compiler drivers |
 | [CallingConventions.md](Specification/CallingConventions.md) | How the C backend passes values, results, failure status and errors |
@@ -55,11 +55,11 @@ The documentation is nine folders under [`Documentation/`](Documentation/), one 
 | [KeywordIndex.md](Documentation/KeywordIndex.md) | Every keyword and symbol, linked to its page | |
 | [AttributeIndex.md](Documentation/AttributeIndex.md) | Every `@attribute`, where it is written, linked to its page | |
 | [Basics/](Documentation/Basics/index.md) | Naming, source text, variables, constants, numbers, `Bool`, functions, conditions, loops, iterators, `match`, operators, casts | [Modules.md](Specification/Modules.md), [Bindings.md](Specification/Bindings.md), [Numerics.md](Specification/Numerics.md), [Functions.md](Specification/Functions.md), [ControlFlow.md](Specification/ControlFlow.md), [Expressions.md](Specification/Expressions.md), [TypeMarks.md](Specification/TypeMarks.md) |
-| [Types/](Documentation/Types/index.md) | The eleven categories, members, construction, finalizers, inheritance, generics, aliases, extensions, conversions, operator overloads, indexing | [Types.md](Specification/Types.md), [Construction.md](Specification/Construction.md), [Functions.md](Specification/Functions.md), [Expressions.md](Specification/Expressions.md) |
+| [Types/](Documentation/Types/index.md) | The eleven categories, members, construction, finalizers, inheritance, generics, aliases, extensions, nodes, conversions, operator overloads, indexing | [Types.md](Specification/Types.md), [Construction.md](Specification/Construction.md), [Functions.md](Specification/Functions.md), [Expressions.md](Specification/Expressions.md) |
 | [Ownership/](Documentation/Ownership/index.md) | `var`, `ref`, `in` and `out`, assignment, fresh owners, `take`, `copy`, `free`, free scopes, `T?`, `T!`, `const` | [Bindings.md](Specification/Bindings.md), [Ownership.md](Specification/Ownership.md), [TypeMarks.md](Specification/TypeMarks.md), [Memory.md](Specification/Memory.md) |
 | [Errors/](Documentation/Errors/index.md) | `fail`, `fault`, `fatal`, `??`, fallible `init`, totality | [Errors.md](Specification/Errors.md) |
 | [Modules/](Documentation/Modules/index.md) | Files, packages, `using`, field access, globals, the entry point | [Modules.md](Specification/Modules.md) |
-| [ECS/](Documentation/ECS/index.md) | `all` loops, aspect storage, references between entities | [ECS.md](Specification/ECS.md), [Types.md](Specification/Types.md) |
+| [ECS/](Documentation/ECS/index.md) | `all` loops, aspect storage, prefabs, references between entities | [ECS.md](Specification/ECS.md), [Types.md](Specification/Types.md) |
 | [Library/](Documentation/Library/index.md) | `Text`, formatting, `TextBuilder`, `TextView`, the collections, `IO`, `Math`, `RAM` | [Types.md](Specification/Types.md) for `Text`; the rest is the reference itself |
 | [C-Interop/](Documentation/C-Interop/index.md) | Raw pointers, `@extern`, variadics, text and C, `@unsafe`, layout | [TypeMarks.md](Specification/TypeMarks.md), [CInterop.md](Specification/CInterop.md), [Bindings.md](Specification/Bindings.md) |
 | [Tooling/](Documentation/Tooling/index.md) | The `ez` driver, configuration files, the build cache, C compilers | [CInterop.md](Specification/CInterop.md), [Modules.md](Specification/Modules.md) |
