@@ -132,8 +132,7 @@ func setupEngine(appName Text)
 func setupAssets()
 {
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
-	cubeMesh = MeshResource3D(context, cubePreset)
-		!? fatal "Mesh setup failed"
+	cubeMesh = MeshResource3D(context, cubePreset) !? fatal "Mesh setup failed"
 }
 
 func setupCamera()
@@ -237,12 +236,14 @@ func updateCamera(delta Time)
 	cameraTime += delta * 0.5
 	cameraHeight += delta * 1.5
 	cameraRadius += delta * camearZoomSpeed
-	camera.place.position = Vec3D(
-		cameraTime.sin() * cameraRadius,
-		cameraTime.sin() * 10.0 + cameraHeight,
-		cameraTime.cos() * cameraRadius
+	camera.lookFrom(
+		Vec3D(
+			cameraTime.sin() * cameraRadius,
+			cameraTime.sin() * 10.0 + cameraHeight,
+			cameraTime.cos() * cameraRadius
+		),
+		Vec3D(0.0, 2.0, 0.0)
 	)
-	camera.lookAt(Vec3D(0.0, 2.0, 0.0))
 }
 
 func updatePhysics(delta Time)
