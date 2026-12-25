@@ -1,0 +1,37 @@
+# A `free { }` scope around the loop holds back the drop of an object with aspects, so every row is visited once.
+aspect Place { var me.x Int  init() { me.x = 0 }  init(x Int) { me.x = x } }
+object Crate { var me.place Place  init(x Int) { me.place = Place(x) } }
+entity Box
+{
+	var me.crate Crate
+	init(x Int) { me.crate = Crate(x) }
+}
+object Shelf
+{
+	var me.a Crate?
+	init() { me.a = Crate(50) }
+}
+
+init()
+{
+	ref one = Box(1)
+	Box(2)
+	Box(3)
+	var shelf = Shelf()
+
+	# The frees are held back, so every crate is still visited once.
+	var sum = 0
+	free
+	{
+		all place Place
+		{
+			if place.x == 1 { free one  shelf.a = nil }
+			sum = sum + place.x
+		}
+	}
+	if sum != 56 { C.Lib.exit(1) }
+	sum = 0
+	all place Place { sum = sum + place.x }
+	if sum != 5 { C.Lib.exit(2) }
+	IO.print("ok")
+}

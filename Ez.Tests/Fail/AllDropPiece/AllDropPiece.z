@@ -1,0 +1,10 @@
+# A piece with aspects goes with the object that holds it.
+aspect Place { var me.x Int  init() { me.x = 0 }  init(x Int) { me.x = x } }
+object Crate { var me.place Place  init(x Int) { me.place = Place(x) } }
+object Shelf { var me.a Crate?  var me.list List<Crate>  init() { me.a = Crate(50)  me.list = List<Crate>() } }
+piece Limb { var me.place Place  init() { } }
+object Arm { var me.limb Limb  init() { me.limb = Limb() } }
+object Body { var me.arm Arm?  init() { me.arm = Arm() } }
+init() { var body = Body()
+	all place Place {
+		body.arm = nil } }

@@ -104,7 +104,8 @@ init()
 - A named `piece` with an aspect has its own rows. It is built in a field of its host and stays there: no local, no copy, no collection of them.
 - An `object` with an aspect is visited like an entity, and its rows go when its owner drops it.
 - A loop that binds the owner (`all owner Entity, ...`) visits entities only. It skips the rows of pieces and objects.
-- Dropping an object that holds aspects inside a loop over those aspects is not checked yet.
+- Dropping an object that holds aspects counts as a `free` of it: a loop over those aspects that may drop one runs inside a `free { }` scope.
+- `up parent Jointed`, with a trait, binds the nearest node above that implements it. A node implements a trait with `impl as Jointed { }` inside its braces.
 - `up parent Place` in a loop binds the same or another aspect of the nearest node above, as a direct reference. A node with nothing above it is skipped, or gets `nil` with `up parent Place?`.
 - `up` stays inside one instance. It does not reach out of a named `piece` into the type that holds it.
 

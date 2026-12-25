@@ -1,0 +1,86 @@
+trait Jointed
+{
+	func me.reach() Int
+	func me.pull(by Int)
+}
+
+aspect Place
+{
+	var me.x Int
+	init() { me.x = 0 }
+	init(x Int) { me.x = x }
+}
+
+entity Rover
+{
+	var me.place Place
+	var me.score Int
+
+	var me.arm
+	{
+		var it.place Place
+		var it.length Int
+
+		impl as Jointed
+		{
+			func it.reach() Int { return it.length + me.score }     # `me` is the rover.
+			func it.pull(by Int) { it.length = it.length + by }
+		}
+
+		var it.wrist                    # Implements nothing: the claw looks past it, to the arm.
+		{
+			var it.place Place
+			var it.claw { var it.place Place }
+		}
+	}
+
+	init(score Int)
+	{
+		me.score = score
+		me.arm.length = 7
+	}
+}
+
+impl Rover as Jointed
+{
+	func me.reach() Int { return me.score }
+	func me.pull(by Int) { me.score = me.score + by }
+}
+
+entity Rock
+{
+	var me.place Place
+	init() { }
+}
+
+init()
+{
+	ref a = Rover(100)
+	ref b = Rover(200)
+	Rock()
+
+	# The arm is under the root; the wrist and the claw are under the arm. A rock has nothing above it.
+	var sum = 0
+	var passes = 0
+	all place Place, up parent Jointed
+	{
+		sum = sum + parent.reach()
+		passes = passes + 1
+	}
+	if passes != 6 { C.Lib.exit(1) }
+	if sum != 100 + 107 + 107 + 200 + 207 + 207 { C.Lib.exit(2) }
+
+	all place Place, up parent Jointed { parent.pull(1) }
+	if a.score != 101 or a.arm.length != 9 or b.arm.length != 9 { C.Lib.exit(3) }
+
+	# With `?` every node is visited.
+	passes = 0
+	var roots = 0
+	all place Place, up parent Jointed?
+	{
+		if parent { passes = passes + 1 }
+		else { roots = roots + 1 }
+	}
+	if passes != 6 or roots != 3 { C.Lib.exit(4) }
+	IO.print("ok")
+}

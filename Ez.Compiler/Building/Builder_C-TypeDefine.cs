@@ -58,8 +58,17 @@ public partial class Builder_C
 			writer.Write("EzTraitFunction* const ");
 			writer.Write(Lowering.tableName(this.pathText(typeDefine), this.pathText(impl.trait)));
 			writer.WriteLine("[] = {");
-			this.writeTraitTableEntry(writer, typeDefine.freeFuncDefine!);
-			this.writeTraitTableEntry(writer, typeDefine.killFuncDefine ?? typeDefine.freeFuncDefine!);
+			// A node is never destroyed through a trait reference: it goes with its host.
+			if (typeDefine.isStoreHeap())
+			{
+				this.writeTraitTableEntry(writer, typeDefine.freeFuncDefine!);
+				this.writeTraitTableEntry(writer, typeDefine.killFuncDefine ?? typeDefine.freeFuncDefine!);
+			}
+			else
+			{
+				writer.WriteLine("\t0,");
+				writer.WriteLine("\t0,");
+			}
 			foreach (var declared in impl.trait.traitFunctions()) this.writeTraitTableEntry(writer, impl.functions[declared]);
 			writer.WriteLine("};");
 		}

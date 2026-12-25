@@ -1,4 +1,4 @@
-# `up` binds an aspect.
+# `up` with a trait names a trait a node can implement, not `Entity`.
 aspect Place { var me.x Int  init() { me.x = 0 } }
 entity Rover { var me.place Place  var me.arm { var it.place Place }  init() { } }
 init() { Rover()  all place Place, up owner Entity { place.x = 1 } }

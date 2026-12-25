@@ -1272,7 +1272,7 @@ public struct Parser
 
 	// The anonymous nodes being parsed, outermost first: `var me.body { var it.chest { ... } }`.
 	private TypeDefine? nodeHost;
-	private readonly System.Collections.Generic.List<string> nodePath = new();
+	private System.Collections.Generic.List<string> nodePath = new();
 
 	private void requireNodeWord(Token meToken, bool isDeclaration)
 	{
@@ -1610,6 +1610,8 @@ public struct Parser
 		
 		if (depth != 0) throw new Compiler.Error($"Unclosed `impl` body: {keyword.toError()}");
 		
+		// The body is parsed later, from this copy: it keeps the node it was written in.
+		bodyParser.nodePath = new System.Collections.Generic.List<string>(this.nodePath);
 		var block = new ImplBlock(keyword, module, scope, target, trait, bodyParser);
 		if (selfType != null)
 		{

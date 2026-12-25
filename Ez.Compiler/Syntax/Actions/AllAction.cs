@@ -364,6 +364,35 @@ public class AllAction : KeyAction
 		}
 		this.body = entityIndexForScope;
 
+		// Ez: `ref parent Trait = { (*entityGroup._owners)[entityIndex] + entityGroup._offset_parent, entityGroup._table_parent }`
+		foreach (var param in this.upTraits)
+		{
+			var upTypeName = new TypeName(param.getTypeName()!.token, null, null, isOptionalUp(param) ? Token.QuestionMark : null);
+			var upVarDef = new VarDefine(
+				this.ownModule,
+				this.ownDefine,
+				entityIndexForScope,
+				Token.RefKeyword, null,
+				param.nameToken,
+				upTypeName, null,
+				new Assignment(
+					Token.EqualOperator,
+					new AllOwner(
+						new DotOperator(Token.DotOperator, new Name(_entityGroup_NameToken), new Name(_owners_NameToken)),
+						new DotOperator(Token.DotOperator, new Name(_entityGroup_NameToken), new Name(upTableToken(param))),
+						new Name(_entityIndex_NameToken),
+						upTypeName
+					)
+					{
+						offset = new DotOperator(Token.DotOperator, new Name(_entityGroup_NameToken), new Name(upOffsetToken(param)))
+					}
+				)
+			);
+			upVarDef.isAllBinding = true;
+			entityIndexForScope.addNode(upVarDef);
+			this.bindings.Add(upVarDef);
+		}
+
 		// Ez: `ref owner Trait = { (*entityGroup._owners)[entityIndex], entityGroup._table }`
 		if (this.owner != null)
 		{
@@ -534,9 +563,20 @@ public class AllAction : KeyAction
 		// Ez: `var me._owners Int*`, `var me._table Int*` (untyped: the entity type differs per row)
 		var ownerTrait = this.owner?.getTypeDefine();
 		ownerTrait = ownerTrait?.getTypeDefine() ?? ownerTrait;
-		if (ownerTrait != null)
+		var hiddenFields = new System.Collections.Generic.List<Token>();
+		if (ownerTrait != null || this.upTraits.Length != 0) hiddenFields.Add(_owners_NameToken);
+		if (ownerTrait != null) hiddenFields.Add(_table_NameToken);
+		foreach (var param in this.upTraits) hiddenFields.Add(upTableToken(param));
+		foreach (var param in this.upTraits)
 		{
-			foreach (var hidden in new[] { _owners_NameToken, _table_NameToken })
+			// Ez: `var me._offset_parent Int`: where the node is inside an instance.
+			var offsetVarDef = new VarDefine(this.ownModule, allStruct, allStructCode, Token.VarKeyword, Token.MeKeyword,
+				upOffsetToken(param), new TypeName(Token.Ez_Int, null, null), null, null);
+			offsetVarDef.isCompilerGenerated = true;
+			allStructCode.addNode(offsetVarDef);
+		}
+		{
+			foreach (var hidden in hiddenFields)
 			{
 				var hiddenVarDef = new VarDefine(
 					this.ownModule,
@@ -732,6 +772,26 @@ public class AllAction : KeyAction
 				)
 			);
 
+			// Each `up` trait: the table of the node above that implements it, and where that node is in an instance.
+			foreach (var param in this.upTraits)
+			{
+				var found = findAboveImpl(entityDef, entityDefs[i].node!, traitOf(param), out var upPath, out var upType);
+				setupFuncCode.addNode(
+					new AllOwnerSetup(
+						new DotOperator(Token.DotOperator, new Name(rowVarDef.nameToken), new Name(_owners_NameToken)),
+						new DotOperator(Token.DotOperator, new Name(rowVarDef.nameToken), new Name(upTableToken(param))),
+						new DotOperator(Token.DotOperator, this.entityPath(entityDef), new Name(TypeDefine.entityArray_NameToken)),
+						entityDef,
+						traitOf(param)
+					)
+					{
+						implementer = found ? upType : null,
+						path = upPath,
+						offset = new DotOperator(Token.DotOperator, new Name(rowVarDef.nameToken), new Name(upOffsetToken(param)))
+					}
+				);
+			}
+
 			// The row's owner: where the entity type keeps its instances, and its table of the trait.
 			if (ownerTrait != null)
 			{
@@ -859,6 +919,11 @@ public class AllAction : KeyAction
 				}
 				else if (node.find(param.getTypeDefine()) == null) fits = false;
 			}
+			foreach (var param in this.upTraits)
+			{
+				if (!fits) break;
+				if (!isOptionalUp(param) && !findAboveImpl(entity, node, traitOf(param), out _, out _)) fits = false;
+			}
 			if (fits) matches.Add(node);
 			if (this.parameters.Length == 0) break;
 		}
@@ -871,8 +936,41 @@ public class AllAction : KeyAction
 	private static Token missingToken(ParamDefine param) => Token.Name("_no_" + param.nameToken.toText());
 	private static Token emptyToken(ParamDefine param) => Token.Name("_empty_" + param.nameToken.toText());
 
+	internal ParamDefine[] upTraits = new ParamDefine[] { }; // `up parent Jointed`: bound to a node above, as a trait.
+
+	private static Token upTableToken(ParamDefine param) => Token.Name("_table_" + param.nameToken.toText());
+	private static Token upOffsetToken(ParamDefine param) => Token.Name("_offset_" + param.nameToken.toText());
+
+	// The nearest node above `node` whose type implements the trait: its path (empty for the root) and its type.
+	private static bool findAboveImpl(TypeDefine entity, TypeDefine.HostNode node, TypeDefine trait, out VarDefine[] path, out TypeDefine? type)
+	{
+		for (int depth = node.path.Length - 1; depth >= 0; --depth)
+		{
+			type = entity;
+			if (depth != 0)
+			{
+				type = node.path[depth - 1].getTypeDefine();
+				type = type?.getTypeDefine() ?? type;
+			}
+			if (type == null || type.findTraitImpl(trait) == null) continue;
+			path = new VarDefine[depth];
+			for (int i = 0; i < depth; ++i) path[i] = node.path[i];
+			return true;
+		}
+		path = new VarDefine[] { };
+		type = null;
+		return false;
+	}
+
+	private static TypeDefine traitOf(ParamDefine param)
+	{
+		var trait = param.getTypeDefine()!;
+		return trait.getTypeDefine() ?? trait;
+	}
+
 	internal bool hasUp()
 	{
+		if (this.upTraits.Length != 0) return true;
 		foreach (var param in this.parameters)
 		{
 			if (param.isUp) return true;
@@ -1119,7 +1217,13 @@ public class AllAction : KeyAction
 					continue;
 				}
 				if (param.isUp)
-					throw new Compiler.Error($"`up` binds an aspect of the nearest node above. A trait after `up` is not supported yet: {param.nameToken.toError()}");
+				{
+					// `up parent Jointed`: the nearest node above that implements the trait.
+					if (paramType.usesMe || paramType.isBuiltInTrait() || param.getTypeName()!.hasDecorations())
+						throw new Compiler.Error($"`up` with a trait binds the nearest node above that implements it, so it names a trait a node can implement (`trait Jointed {{ ... }}`), written alone or with `?`: {param.nameToken.toError()}");
+					this.upTraits = this.upTraits.Add(param);
+					continue;
+				}
 				if (this.owner != null)
 					throw new Compiler.Error($"An `all` loop binds one owner, and `{this.owner.nameToken.toText()}` is it already: {param.nameToken.toError()}");
 				if (paramType != Compiler.ezTrait_Entity && (paramType.traitCategory == null || !paramType.traitCategory.isEntity()))
@@ -1176,6 +1280,7 @@ public class AllAction : KeyAction
 			}
 		}
 
+		foreach (var param in this.upTraits) param.resolveStructure(ownModule, ownScope, null);
 		if (this.hasUp() && own == 0)
 			throw new Compiler.Error($"An `up` parameter is found from the node the loop visits, so the loop also names an aspect of that node, as in `all place Place, up parent Place`: {this.keyToken.toError()}");
 
@@ -1190,6 +1295,7 @@ public class AllAction : KeyAction
 			param.resolveStatements(ownModule, ownScope, null, caller);
 		}
 		this.owner?.resolveStatements(ownModule, ownScope, null, caller);
+		foreach (var param in this.upTraits) param.resolveStatements(ownModule, ownScope, null, caller);
 
 		this.definition.resolveStatements(ownModule, ownScope);
 	}

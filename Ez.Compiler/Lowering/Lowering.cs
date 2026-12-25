@@ -3448,6 +3448,20 @@ internal sealed class Lowering
 		var arrayAddress = IrValue.reinterpret(this.lowerValue(owner.owners), IrType.pointer(IrType.pointer(voidPointerType)));
 		var array = IrValue.read(IrPlace.ofTarget(arrayAddress));
 		var instance = IrValue.read(IrPlace.ofElement(array, this.lowerValue(owner.index), voidPointerType));
+		if (owner.offset != null)
+		{
+			// The node above, inside the instance. Where no node implements the trait the table is nil and so is the reference.
+			var table = this.spill(this.lowerValue(owner.table));
+			var bytes = IrValue.reinterpret(instance, IrType.pointer(charType));
+			var node = IrValue.reinterpret(this.addressOf(IrPlace.ofElement(bytes, this.lowerValue(owner.offset), charType)), voidPointerType);
+			var traitType = this.lowerType(owner.trait);
+			var result = this.function.addTemporary(traitType);
+			this.statements.Add(IrStatement.assign(IrPlace.ofLocal(result), IrValue.ofNil(traitType)));
+			var found = new List<IrStatement>();
+			found.Add(IrStatement.assign(IrPlace.ofLocal(result), IrValue.traitFromTable(node, table, traitType)));
+			this.statements.Add(IrStatement.branch(IrValue.binary(IrBinaryOp.NotEqual, IrValue.reinterpret(table, voidPointerType), IrValue.ofNil(voidPointerType), this.boolType()), found, null));
+			return IrValue.read(IrPlace.ofLocal(result));
+		}
 		return IrValue.traitFromTable(instance, this.lowerValue(owner.table), this.lowerType(owner.trait));
 	}
 
@@ -3495,6 +3509,34 @@ internal sealed class Lowering
 		var owners = this.placeOf(this.lowerValue(setup.owners));
 		var entities = this.placeOf(this.lowerValue(setup.entities));
 		this.statements.Add(IrStatement.assign(owners, IrValue.reinterpret(this.addressOf(entities), owners.type)));
+
+		if (setup.offset != null)
+		{
+			var tableField = this.placeOf(this.lowerValue(setup.table));
+			var offsetField = this.placeOf(this.lowerValue(setup.offset));
+			if (setup.implementer == null)
+			{
+				this.statements.Add(IrStatement.assign(tableField, IrValue.ofNil(tableField.type)));
+				this.statements.Add(IrStatement.assign(offsetField, IrValue.ofInteger(0, offsetField.type)));
+				return;
+			}
+			var upSymbol = tableName(this.names.pathSymbol(setup.implementer), this.names.pathSymbol(setup.trait));
+			this.function.addExtern(upSymbol, IrType.tableType);
+			this.statements.Add(IrStatement.assign(tableField, IrValue.reinterpret(IrValue.ofSymbol("(void*)" + upSymbol, voidPointerType), tableField.type)));
+			var where = "0";
+			if (setup.path != null && setup.path.Length != 0)
+			{
+				var fields = "";
+				foreach (var field in setup.path)
+				{
+					if (fields.Length != 0) fields += ".";
+					fields += "_" + field.nameToken.toText();
+				}
+				where = $"offsetof(struct {this.names.pathSymbol(setup.entity)}, {fields})";
+			}
+			this.statements.Add(IrStatement.assign(offsetField, IrValue.reinterpret(IrValue.ofSymbol(where, offsetField.type), offsetField.type)));
+			return;
+		}
 
 		var symbol = tableName(this.names.pathSymbol(setup.entity), this.names.pathSymbol(setup.trait));
 		this.function.addExtern(symbol, IrType.tableType);

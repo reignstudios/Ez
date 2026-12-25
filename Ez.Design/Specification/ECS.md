@@ -31,7 +31,9 @@ An `all` loop takes one of two forms. Each pass binds its variables by `ref`.
 		- "Above" follows the declaration: a node is above the nodes declared inside it, and the root of the host is above them all. A node above that lacks the aspect is passed over, so `up` may reach further than one step.
 		- A node with nothing above it that has the aspect is not visited by the loop. With `?` it is visited and the parameter is `nil` there: `up parent Place?`, checked with `if parent { ... }` before use.
 		- A loop may have several `up` parameters. Each finds its own nearest node, so two of them may come from different nodes.
-		- The loop also names at least one aspect of the node it visits. The type after `up` is an aspect; a trait there is not supported yet.
+		- **A trait after `up`** binds the nearest node above whose type implements it, as a binding of that trait: `all place Place, up parent Jointed { reach += parent.reach() }`. A node implements a trait with `impl as Jointed { ... }` inside its braces ([Types.md](Types.md), "Nodes"), and the root of a host with `impl Rover as Jointed`. A node above that does not implement the trait is passed over. With `?` the binding is `nil` where no node above implements it. The trait is one a node can implement: not `Entity`, `Object` or a trait that names `Me`.
+			- An aspect after `up` is a direct reference and is the form for data. A trait is for asking a node to do something: its function has the whole node and its host, and is called through the row's table.
+		- The loop also names at least one aspect of the node it visits.
 		- Nodes above are visited first (declaration order), so a value passed down a tree, such as a world position, is complete for the parent when its children read it.
 		- `up` stays inside one host. It does not reach from a named `piece` with aspects into the type that holds it.
 - A loop cannot declare a type parameter, and its parameters are not `in`.
@@ -46,6 +48,9 @@ An `all` loop takes one of two forms. Each pass binds its variables by `ref`.
 	- The scope is around the loop in its function, or around a call on the way to it: a function with such a loop outside a scope must itself be called inside one. It is an error when the entry point or a `fini` reaches the loop with no scope on the way.
 	- A `free { }` scope inside the loop's body does not serve: it ends, and removes its entities, while the loop is still running. The same holds for a called function that frees inside a scope of its own. Both are errors when the entity may be one the loop visits.
 - A free of an entity whose type the loop cannot visit needs none of this.
-- **Dropping an object host, or a host of a `piece` with aspects, inside a loop that visits its rows** is not checked yet. It is memory-safe, since the arrays keep their capacity, but the row it moves can be visited twice or not at all in that loop.
+- **Dropping an `object` or a `piece` that holds aspects** removes its rows, so it counts as a free of it. A `free { }` scope holds a drop back like a `free`, and the same rules apply: a loop that may visit the rows runs inside a scope when its body may drop one, and a scope inside the body does not serve.
+	- A value is dropped with what owns it. What may be dropped is decided by type, not by following each value: a local that owns one counts as dropped at the end of its block, an assignment to an owner (`shelf.crate = nil`) drops what it held, a `free` of an entity drops what the entity owns, and a function of a collection that destroys items (`list.clear()`, `list[0] = crate`) drops them. A call counts for what the called function may drop.
+	- "Owns" follows the fields of a type and its type arguments, so a `List<Crate>` owns crates, and an object that holds a `piece` with aspects owns the rows of that piece.
+	- A local that is moved away before its block ends still counts. The loop then needs a scope it would not strictly need.
 
 Each entity type tracks the number of live slots separately from its backing array capacity. When an entity is killed, its aspect destructors run before its slot is removed. Removal moves the last live entity and its aspect values into the vacated slot, updates the moved entity's slot index and aspect pointers, and retains the allocated capacity for reuse. Iteration order can therefore change after a `free`.

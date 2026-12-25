@@ -181,6 +181,7 @@ The sections below are normative; the table is a summary.
 	- The path names fields only, and each must exist. A step may be another path name.
 	- The name cannot be that of a field or a function of the type.
 - **More for a node.** `impl me.body.chest { ... }`, written in the body of the type or in an `impl` of it ("Type extensions"), adds fields, nodes and functions to a node declared above it. Inside it `it` is that node. A deeper node is extended from inside with `impl it.name { ... }`.
+- **A node may implement a trait**, with `impl as SomeTrait { ... }` inside its braces. The functions are declared with `it`, and `me` in them is the host. A node is not converted to a binding of the trait where it is passed or assigned; the trait is reached from an `all` loop, as `up parent SomeTrait` ([ECS.md](ECS.md), "ECS iteration").
 - A node shares the rows of its host: see "Hosts and nodes" in [ECS.md](ECS.md).
 
 ## `tuple`

@@ -9,6 +9,11 @@ using System.Collections.Generic;
 // visit can move the row the body is working on, so it must not land while the loop runs: the loop has to be
 // inside a `free { }` scope, which holds every free back until it ends.
 //
+// An `object` or a `piece` that holds aspects has rows too, and loses them when it is dropped: with the local
+// or the field that owns it, or with the entity or object it is a part of. A drop is held back by a `free { }`
+// scope like a `free`, so it is recorded as one. Where a value is dropped is decided by type, not by flow:
+// an owning local counts as dropped where it is declared, and an owning target of `=` as dropped there.
+//
 // Two facts per function, solved over the calls:
 //   kills:  entity types it may remove before it returns, whatever the caller does (a free inside its own scope).
 //   defers: entity types it frees outside a scope of its own. They land in the caller's scope, or at once.
@@ -20,6 +25,7 @@ internal static class AllLoopAnalysis
 		public Token token;
 		public bool scoped; // Inside a `free { }` of the function.
 		public bool innerScoped; // Per loop: inside a `free { }` that is itself inside the loop.
+		public HashSet<TypeDefine> itemHosts = none; // What the type arguments of the receiver own: `shelf.list.clear()`.
 	}
 
 	private sealed class Freed
@@ -28,6 +34,7 @@ internal static class AllLoopAnalysis
 		public Token token;
 		public bool innerScoped;
 		public bool isOwn; // `free` of the entity the loop binds, written in the loop itself.
+		public bool isDrop; // Not a `free`: an owner of an `object` or `piece` with rows goes or is assigned.
 	}
 
 	private sealed class Loop
@@ -48,6 +55,10 @@ internal static class AllLoopAnalysis
 		public readonly List<Use> calls = new();
 		public readonly List<Loop> loops = new();
 
+		// A function of a generic type that may destroy a value of a type parameter, as `List<Item>.clear()` does.
+		// The syntax of a generic type is analyzed once, so what that removes is known at each call only.
+		public bool dropsItems;
+
 		// Set when the function must be called inside a `free { }`: it holds a loop that needs one, or calls
 		// such a function outside one.
 		public bool needsScope;
@@ -61,6 +72,11 @@ internal static class AllLoopAnalysis
 	private static readonly Dictionary<FuncDefine, List<FuncDefine>> implementations = new(); // Trait function to what implements it.
 	private static readonly List<AllAction> pendingBodies = new();
 	private static readonly HashSet<TypeDefine> none = new();
+
+	private static bool isTypeParameter(TypeName? typeName)
+	{
+		return typeName != null && !typeName.hasPointerMarks() && typeName.getTypeDefine() is GenericDefine { valueType: null };
+	}
 
 	private static HashSet<TypeDefine> createdBy(FuncDefine function)
 	{
@@ -100,9 +116,10 @@ internal static class AllLoopAnalysis
 			var function = entry.Key;
 			if (function.keyToken.kind != Token.Kind.InitKeyword || function.ownDefine is not TypeDefine owner) continue;
 			var built = owner.getTypeDefine() ?? owner;
-			if (built.isEntity() && !built.isTrait()) entry.Value.creates.Add(built);
+			if (built.isStorageHost() && !built.isTrait()) entry.Value.creates.Add(built);
 		}
 
+		solveItems();
 		solve();
 
 		foreach (var entry in functions)
@@ -166,6 +183,18 @@ internal static class AllLoopAnalysis
 				recordFree(free, function, facts, depth, loops);
 				return;
 
+			case VarDefine { } local when !local.isMember() && !local.isRef() && !local.isAllBinding && !local.isCompilerGenerated:
+				foreach (var child in childrenOf(node)) walk(child, function, facts, depth, loops);
+				recordDrop(ownedHosts(local.getTypeName()), local.nameToken, facts, depth, loops);
+				if (isTypeParameter(local.getTypeName())) facts.dropsItems = true;
+				return;
+
+			case BinaryOperator { token.kind: Token.Kind.EqualOperator } assign when assign.token.line >= 0 && dropsTarget(assign.nodeA, function):
+				foreach (var child in childrenOf(node)) walk(child, function, facts, depth, loops);
+				recordDrop(ownedHosts(assign.nodeA.getTypeName()), assign.token, facts, depth, loops);
+				if (isTypeParameter(assign.nodeA.getTypeName())) facts.dropsItems = true;
+				return;
+
 			case BranchAction branch:
 				walk(branch.condition, function, facts, depth, loops);
 				walkScope(branch.definition, function, facts, depth, loops);
@@ -193,7 +222,7 @@ internal static class AllLoopAnalysis
 
 		foreach (var child in childrenOf(node)) walk(child, function, facts, depth, loops);
 
-		if (node is Call call) recordCall(call.funcDefine, call.openToken, facts, depth, loops);
+		if (node is Call call) recordCall(call.funcDefine, call.openToken, facts, depth, loops, itemHostsOf(call));
 		else if (node is DotOperator { implicitInitializer: not null } dot) recordCall(dot.implicitInitializer.funcDefine, dot.implicitInitializer.openToken, facts, depth, loops);
 		else if (node is Name { implicitInitializer: not null } name) recordCall(name.implicitInitializer.funcDefine, name.implicitInitializer.openToken, facts, depth, loops);
 	}
@@ -258,13 +287,26 @@ internal static class AllLoopAnalysis
 		return children;
 	}
 
-	private static void recordCall(FuncDefine? callee, Token token, Facts facts, int depth, List<Loop> loops)
+	// What the items of the collection a function is called on own.
+	private static HashSet<TypeDefine> itemHostsOf(Call call)
+	{
+		if (call.node is not DotOperator dot) return none;
+		var receiver = dot.nodeA.getTypeName();
+		if (receiver == null || receiver.genericArgs == null) return none;
+		var into = new HashSet<TypeDefine>();
+		foreach (var generic in receiver.genericArgs) addOwned(generic.typeName, into, new HashSet<TypeDefine>(), 0);
+		if (into.Count == 0) return none;
+		return into;
+	}
+
+	private static void recordCall(FuncDefine? callee, Token token, Facts facts, int depth, List<Loop> loops, HashSet<TypeDefine>? itemHosts = null)
 	{
 		if (callee == null) return;
 		var use = new Use();
 		use.callee = callee;
 		use.token = token;
 		use.scoped = depth > 0;
+		if (itemHosts != null) use.itemHosts = itemHosts;
 		facts.calls.Add(use);
 
 		foreach (var loop in loops)
@@ -273,14 +315,174 @@ internal static class AllLoopAnalysis
 			inLoop.callee = callee;
 			inLoop.token = token;
 			inLoop.innerScoped = depth > loop.depth;
+			if (itemHosts != null) inLoop.itemHosts = itemHosts;
 			loop.calls.Add(inLoop);
+		}
+	}
+
+	private static bool mayDropItems(Use use)
+	{
+		foreach (var target in targetsOf(use.callee))
+		{
+			if (functions.TryGetValue(target, out var called) && called.dropsItems) return true;
+		}
+		return false;
+	}
+
+	// Which functions of generic types may destroy an item, over their calls, and then what each call of one removes.
+	private static void solveItems()
+	{
+		bool changed;
+		do
+		{
+			changed = false;
+			foreach (var entry in functions)
+			{
+				var facts = entry.Value;
+				if (facts.dropsItems || entry.Key.ownDefine is not TypeDefine owner || !owner.isGeneric()) continue;
+				foreach (var use in facts.calls)
+				{
+					if (use.callee.ownDefine != entry.Key.ownDefine || !mayDropItems(use)) continue;
+					facts.dropsItems = true;
+					changed = true;
+					break;
+				}
+			}
+		} while (changed);
+
+		foreach (var entry in functions)
+		{
+			var facts = entry.Value;
+			foreach (var use in facts.calls)
+			{
+				if (use.itemHosts.Count == 0 || !mayDropItems(use)) continue;
+				if (use.scoped) facts.kills.UnionWith(use.itemHosts);
+				else facts.defers.UnionWith(use.itemHosts);
+			}
+			foreach (var loop in facts.loops)
+			{
+				foreach (var use in loop.calls)
+				{
+					if (use.itemHosts.Count == 0 || !mayDropItems(use)) continue;
+					var freed = new Freed();
+					freed.types = use.itemHosts;
+					freed.token = use.token;
+					freed.innerScoped = use.innerScoped;
+					freed.isDrop = true;
+					loop.frees.Add(freed);
+				}
+			}
+		}
+	}
+
+	// True when `target = value` drops what the target owned before.
+	private static bool dropsTarget(Node target, FuncDefine function)
+	{
+		target = TakeAction.unwrapParentheses(target);
+		if (target is Name { define: DataDefine named }) return !named.isRef();
+		if (target is DotOperator dot)
+		{
+			if (dot.nodeB is Name { define: DataDefine field } && field.isRef()) return false;
+
+			// In an `init`, a field of the instance being built holds nothing yet.
+			Node root = dot;
+			while (root is DotOperator inner) root = inner.nodeA;
+			if (function.keyToken.kind == Token.Kind.InitKeyword && (root is NodeHost || root is Name { token.kind: Token.Kind.MeKeyword })) return false;
+			return true;
+		}
+		return false; // An item of a raw array is not destroyed by `=`; a collection frees it first.
+	}
+
+	private static void recordDrop(HashSet<TypeDefine> types, Token token, Facts facts, int depth, List<Loop> loops)
+	{
+		if (types.Count == 0) return;
+		if (depth > 0) facts.kills.UnionWith(types);
+		else facts.defers.UnionWith(types);
+
+		foreach (var loop in loops)
+		{
+			var freed = new Freed();
+			freed.types = types;
+			freed.token = token;
+			freed.innerScoped = depth > loop.depth;
+			freed.isDrop = true;
+			loop.frees.Add(freed);
+		}
+	}
+
+	// The types with rows that go when a value of this type goes: an `object` or `piece` that holds aspects,
+	// and those it owns in turn, through its fields and its type arguments (`List<Crate>`).
+	private static HashSet<TypeDefine> ownedHosts(TypeName? typeName)
+	{
+		var into = new HashSet<TypeDefine>();
+		addOwned(typeName, into, new HashSet<TypeDefine>(), 0);
+		return into;
+	}
+
+	private static void addOwned(TypeName? typeName, HashSet<TypeDefine> into, HashSet<TypeDefine> seen, int depth)
+	{
+		if (typeName == null || depth > 16 || typeName.isWeak()) return;
+		if (typeName.genericArgs != null)
+		{
+			foreach (var generic in typeName.genericArgs) addOwned(generic.typeName, into, seen, depth + 1);
+		}
+		if (typeName.hasPointerMarks()) return;
+		var define = typeName.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		if (define != null) addOwnedType(define, into, seen, depth);
+	}
+
+	private static void addOwnedType(TypeDefine type, HashSet<TypeDefine> into, HashSet<TypeDefine> seen, int depth)
+	{
+		if (type is GenericDefine || type.isEntity() || type.isAspect()) return; // An entity is never owned.
+		if (type.isTrait())
+		{
+			// An owned trait binding may hold any object that implements it.
+			foreach (var host in Compiler.entityDefines)
+			{
+				if (!host.isEntity() && host.findTraitImpl(type) != null) addOwnedType(host, into, seen, depth + 1);
+			}
+			return;
+		}
+		if (!seen.Add(type)) return;
+		if (type.isAspectHost()) into.Add(type);
+		addOwnedFields(type, into, seen, depth);
+	}
+
+	private static void addOwnedFields(TypeDefine type, HashSet<TypeDefine> into, HashSet<TypeDefine> seen, int depth)
+	{
+		TypeDefine? current = type;
+		while (current != null)
+		{
+			if (current.definition is CodeScope { varDefines: not null } code)
+			{
+				foreach (var field in code.varDefines)
+				{
+					if (!field.isMember() || field.isRef()) continue;
+					addOwned(field.getTypeName(), into, seen, depth + 1);
+				}
+			}
+			current = current.getBaseDefine();
 		}
 	}
 
 	private static void recordFree(FreeAction free, FuncDefine function, Facts facts, int depth, List<Loop> loops)
 	{
 		var types = freedTypes(free.node);
-		if (types.Count == 0) return;
+		if (types.Count == 0)
+		{
+			// A `free` of a value that is not an entity, as a collection does to its items.
+			// An `init` that fails gives back the instance it was building, which no loop has seen.
+			if (function.keyToken.kind == Token.Kind.InitKeyword && TakeAction.unwrapParentheses(free.node) is Name { token.kind: Token.Kind.MeKeyword }) return;
+			if (isTypeParameter(free.node.getTypeName())) facts.dropsItems = true;
+			recordDrop(ownedHosts(free.node.getTypeName()), free.keyToken, facts, depth, loops);
+			return;
+		}
+
+		// What the entity owns goes with it.
+		var withOwned = new HashSet<TypeDefine>(types);
+		foreach (var type in types) addOwnedFields(type, withOwned, new HashSet<TypeDefine>(), 0);
+		types = withOwned;
 
 		if (depth > 0) facts.kills.UnionWith(types);
 		else facts.defers.UnionWith(types);
@@ -398,6 +600,7 @@ internal static class AllLoopAnalysis
 		{
 			if (!freed.innerScoped) continue;
 			var type = firstVisited(all, freed.types);
+			if (type != null && freed.isDrop) throw landsInside(all, type, freed.token, "this owner of one is dropped or assigned in a `free { }` scope inside the loop, so its rows are removed when that scope ends, while the loop is still running");
 			if (type != null) throw landsInside(all, type, freed.token, "this `free` is in a `free { }` scope inside the loop, so the entity is removed when that scope ends, while the loop is still running");
 		}
 		foreach (var use in loop.calls)
@@ -507,12 +710,12 @@ internal static class AllLoopAnalysis
 			if (facts.needLoop != null)
 			{
 				throw new Compiler.Error(
-					$"This `all` loop frees an entity it may be visiting ({facts.needFree.toError()}), other than by `free` of the entity it binds. " +
-					$"Removing an entity moves another one into its slot, under the loop. Write the loop inside a `free {{ }}` scope, " +
+					$"This `all` loop frees an entity it may be visiting, or drops an `object` or `piece` whose aspects it may be visiting ({facts.needFree.toError()}), other than by `free` of the entity it binds. " +
+					$"Removing one moves another into its slot, under the loop. Write the loop inside a `free {{ }}` scope, " +
 					$"so that nothing is removed until the scope ends: {loopToken.toError()}");
 			}
 			throw new Compiler.Error(
-				$"`{functionName(function)}`{path} holds an `all` loop that frees an entity it may be visiting ({facts.needFree.toError()}). " +
+				$"`{functionName(function)}`{path} holds an `all` loop that frees an entity it may be visiting, or drops an `object` or `piece` whose aspects it may be visiting ({facts.needFree.toError()}). " +
 				$"Removing an entity moves another one into its slot, under the loop, so the loop must run inside a `free {{ }}` scope " +
 				$"and nothing on this path is in one. Write `free {{ }}` around the loop or around one of these calls: {loopToken.toError()}");
 		}

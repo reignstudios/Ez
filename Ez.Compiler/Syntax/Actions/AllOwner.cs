@@ -8,6 +8,7 @@ internal sealed class AllOwner : Node
 	internal Node table; // The row's table of the trait for that entity type.
 	internal Node index;
 	internal TypeName trait;
+	internal Node? offset; // For `up parent Jointed`: where the node is inside the instance. Its table is nil where no node above implements the trait.
 
 	internal AllOwner(Node owners, Node table, Node index, TypeName trait)
 	{
@@ -22,6 +23,7 @@ internal sealed class AllOwner : Node
 		this.owners.resolveStructure(ownModule, ownScope, null);
 		this.table.resolveStructure(ownModule, ownScope, null);
 		this.index.resolveStructure(ownModule, ownScope, null);
+		this.offset?.resolveStructure(ownModule, ownScope, null);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
@@ -29,6 +31,7 @@ internal sealed class AllOwner : Node
 		this.owners.resolveStatements(ownModule, ownScope, null, caller);
 		this.table.resolveStatements(ownModule, ownScope, null, caller);
 		this.index.resolveStatements(ownModule, ownScope, null, caller);
+		this.offset?.resolveStatements(ownModule, ownScope, null, caller);
 	}
 
 	public override TypeName? getTypeName() { return this.trait; }
@@ -45,6 +48,12 @@ internal sealed class AllOwnerSetup : Node
 	internal TypeDefine entity;
 	internal TypeDefine trait;
 
+	// For `up parent Jointed`: the type of the node above whose table the row gets (nil when there is none),
+	// the fields from the instance to that node, and the row's field for where the node is.
+	internal TypeDefine? implementer;
+	internal VarDefine[]? path;
+	internal Node? offset;
+
 	internal AllOwnerSetup(Node owners, Node table, Node entities, TypeDefine entity, TypeDefine trait)
 	{
 		this.owners = owners;
@@ -59,6 +68,7 @@ internal sealed class AllOwnerSetup : Node
 		this.owners.resolveStructure(ownModule, ownScope, null);
 		this.table.resolveStructure(ownModule, ownScope, null);
 		this.entities.resolveStructure(ownModule, ownScope, null);
+		this.offset?.resolveStructure(ownModule, ownScope, null);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
@@ -66,6 +76,7 @@ internal sealed class AllOwnerSetup : Node
 		this.owners.resolveStatements(ownModule, ownScope, null, caller);
 		this.table.resolveStatements(ownModule, ownScope, null, caller);
 		this.entities.resolveStatements(ownModule, ownScope, null, caller);
+		this.offset?.resolveStatements(ownModule, ownScope, null, caller);
 	}
 }
 
