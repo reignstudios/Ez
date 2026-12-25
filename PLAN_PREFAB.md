@@ -31,6 +31,8 @@ Of the three roadblocks I raised, two are now set aside by decision: aspect stor
 
 To keep in view: generation removes repeated data, not repeated behaviour, so behaviour belongs in `all` loops over aspects and node functions are for the few places that need the host; a count decided at run time is separate entities with weak references; code written without the editor (tests, small examples) feels the repetition, which is accepted.
 
+**Repeated behaviour is the open part, and a reusable node shape is one candidate, not ruled out.** Another, as a hypothetical from Philip and not a request: give a trait function a default body and let a node take a trait as a kind of type class, `var me.foo as Timed { ... }`, so that each such node gets the default functions with no run-time cost. (Default trait bodies are an error today by decision; this would be the reason to revisit that.)
+
 ## 1. What the compiler did before step 4
 
 **Built since (2026-12-25):** nodes, `it`, rows per node, objects and named pieces as hosts, path names and `impl me.node`. `PLAN_ALL.md`, "Step 4", lists what was built and what is left. The three points below describe the compiler before that, and are fixed.
