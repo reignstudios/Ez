@@ -1,0 +1,123 @@
+# An object that holds aspects has rows of its own: `all` loops visit it, and it gives its rows back when it is dropped.
+aspect Place
+{
+	var me.x Int
+	init() { me.x = 0 }
+	init(x Int) { me.x = x }
+}
+
+aspect Glow
+{
+	var me.name Text
+	init(name Text) { me.name = copy name }
+}
+
+object Lamp
+{
+	var me.place Place
+	var me.glow Glow
+	var me.shade
+	{
+		var it.place Place
+	}
+	init(x Int)
+	{
+		me.place = Place(x)
+		me.glow = Glow("warm")
+		me.shade.place = Place(x + 1)
+	}
+}
+
+object FloorLamp Lamp
+{
+	var me.height Int
+	init(x Int) { me.base(x)  me.height = 2 }
+}
+
+entity Rock
+{
+	var me.place Place
+	init(x Int) { me.place = Place(x) }
+}
+
+object Fuse
+{
+	var me.place Place
+	var me.spare { var it.place Place }
+	init(x Int)
+	{
+		me.place = Place(x)
+		if x > 5 { fail }
+		me.spare.place = Place(x)
+	}
+}
+
+func tryFuse(x Int) Bool
+{
+	var fuse = Fuse(x) !? { return false }
+	return fuse.place.x == x
+}
+
+func keepFuse() Int
+{
+	var fuse = Fuse(2) !? { return 0 }
+	return count()
+}
+
+object Room
+{
+	var me.lamps List<Lamp>
+	init() { me.lamps = List<Lamp>() }
+}
+
+func count() Int
+{
+	var n = 0
+	all p Place { n = n + 1 }
+	return n
+}
+
+func total() Int
+{
+	var n = 0
+	all p Place { n = n + p.x }
+	return n
+}
+
+init()
+{
+	Rock(100)
+	var lamp = Lamp(1)
+	if count() != 3 { C.Lib.exit(1) }
+	if true
+	{
+		var other = Lamp(10)
+		var tall = FloorLamp(20)
+		if count() != 7 { C.Lib.exit(2) }
+		if total() != 100 + 3 + 21 + 41 { C.Lib.exit(3) }
+		var glows = 0
+		all g Glow, p Place { glows = glows + 1  if g.name != "warm" { C.Lib.exit(4) } }
+		if glows != 3 { C.Lib.exit(5) }
+	}
+	if count() != 3 { C.Lib.exit(6) }
+	if total() != 103 { C.Lib.exit(7) }
+
+	var room = Room()
+	var i = 0
+	for i < 50 { room.lamps.add(Lamp(i))  i = i + 1 }
+	if count() != 103 { C.Lib.exit(8) }
+	all p Place { p.x = p.x + 1 }
+	if lamp.place.x != 2 or lamp.shade.place.x != 3 { C.Lib.exit(9) }
+	if room.lamps[49].shade.place.x != 51 { C.Lib.exit(10) }
+	room.lamps.clear()
+	if count() != 3 { C.Lib.exit(11) }
+	if lamp.glow.name != "warm" { C.Lib.exit(12) }
+
+	# An object whose `init` fails gives its rows back.
+	if !tryFuse(1) { C.Lib.exit(13) }
+	if tryFuse(9) { C.Lib.exit(14) }
+	if tryFuse(8) { C.Lib.exit(15) }
+	if count() != 3 { C.Lib.exit(16) }
+	if keepFuse() != 5 { C.Lib.exit(17) }
+	if count() != 3 { C.Lib.exit(18) }
+}

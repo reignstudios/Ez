@@ -409,7 +409,16 @@ internal sealed class Lowering
 				break;
 
 			case LoweringMode.Initializer:
-				this.lowerNodes(body.nodes, setup);
+				if (funcDef.hostRegistration.Length != 0 && initReports(funcDef))
+					throw new Compiler.Error($"The `init` of `{owner!.nameToken.toText()}` can fail, and a `piece` that holds aspects cannot take back its row yet. Handle the failure inside the `init`: {funcDef.keyToken.toError()}");
+				var skipped = setup;
+				if (funcDef.delegates && funcDef.hostRegistration.Length != 0)
+				{
+					var both = new List<Node>(setup);
+					both.AddRange(funcDef.hostRegistration);
+					skipped = both.ToArray();
+				}
+				this.lowerNodes(body.nodes, skipped);
 				this.lowerCleanup(body.scopeExitFrees, null);
 				if (this.form == FailureForm.Direct) this.statements.Add(IrStatement.ret(IrValue.ofInteger(0, statusType)));
 				break;
@@ -450,7 +459,7 @@ internal sealed class Lowering
 						// The storage goes back to the dead list; `fini` does not run.
 						var failed = new List<IrStatement>();
 						var heapHeader = IrPlace.ofTarget(IrValue.cast(IrValue.read(me), IrType.pointer(this.namedType(owner.getHeapHeaderDefine()!, null))));
-						if (owner.isEntity())
+						if (owner.isStorageHost())
 						{
 							// The reserved slot is removed with the usual swap-remove.
 							if (owner.abortFuncDefine == null) throw unsupported("fallible entity constructor");

@@ -1,0 +1,7 @@
+# A piece that holds aspects is built in the init of its host, not later.
+aspect Place { var me.x Int  init() { me.x = 0 }  init(x Int) { me.x = x } }
+piece Limb { var me.place Place  init() { }  init(x Int) { me.place = Place(x) } }
+entity Player { var me.arm Limb  var me.other Limb  init() { } }
+
+func rebuild(p Player) { p.arm = Limb(3) }
+init() { ref p = Player()  rebuild(p) }

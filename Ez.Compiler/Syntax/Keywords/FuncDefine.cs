@@ -7,6 +7,10 @@ public class FuncDefine : KeyDefine
 
 	internal bool isUsedByOtherModules;
 	internal Node[] constructorSetup = [];
+	// For the `init` of a `piece` with aspects: the code that gives the instance its row. It runs once,
+	// so an `init` that calls another one with `me(...)` leaves it to that one.
+	internal Node[] hostRegistration = [];
+	internal bool delegates;
 	internal ReturnAction? constructorReturn;
 	internal bool isAlias => this.aliasExpression != null;
 	internal bool isInitializerDefine;
@@ -165,6 +169,18 @@ public class FuncDefine : KeyDefine
 
 	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
+		if (this.parameters != null)
+		{
+			foreach (var parameter in this.parameters)
+			{
+				if ((!parameter.isIn() && !parameter.isOut()) || parameter.getTypeName()?.hasPointerMarks() == true) continue;
+				var pinned = parameter.getTypeDefine();
+				pinned = pinned?.getTypeDefine() ?? pinned;
+				if (pinned != null && pinned is not GenericDefine && pinned.isPiece() && pinned.isPinnedPiece())
+					throw new Compiler.Error($"{pinned.describePinned()} stays where it is, so a function can borrow it (`{parameter.nameToken.toText()} {pinned.nameToken.toText()}`) and cannot take or give it: {parameter.nameToken.toError()}");
+			}
+		}
+
 		if (this.keyToken.kind == Token.Kind.InitKeyword && !this.isAlias && this.ownDefine is not Module)
 		{
 			if (this.ownDefine == null) throw new Compiler.Error("Failed to inject init setup code: OwnDefine is null");
@@ -213,6 +229,12 @@ public class FuncDefine : KeyDefine
 		var tyepName = this.getTypeName();
 		if (tyepName == null) throw new Compiler.Error("Failed to inject init setup code: Type node is null.");
 
+		if (this.ownDefine is TypeDefine { } pieceHost && pieceHost.isPiece() && pieceHost.isAspectHost())
+		{
+			this.hostRegistration = pieceHost.buildEntityRegistrationNodes(Token.MeKeyword, this, codeDef);
+			codeDef.insertNodes(this.hostRegistration);
+		}
+
 		// Ez: `var me Type`
 		var meVarDef = new VarDefine(
 			this.ownModule,
@@ -230,6 +252,7 @@ public class FuncDefine : KeyDefine
 		codeDef.insertNode(meVarDef);
 		this.constructorSetup = [meVarDef];
 		meVarDef.resolveStructure(this.ownModule, codeDef, null);
+		foreach (var node in this.hostRegistration) node.resolveStructure(this.ownModule, codeDef, null);
 	}
 
 	private void injectMeHeapVariable(CodeScope codeDef)

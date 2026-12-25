@@ -477,13 +477,14 @@ public class BinaryOperator : Operator
 		// An owner of an `@autoCopy` type takes a copy of a value that keeps its own owner. Re-aiming a `ref` copies nothing.
 		if (this.token.kind == Token.Kind.EqualOperator && findRebound(this.nodeA) == null && isOwnerPlace(this.nodeA))
 			this.nodeB = AutoCopy.wrap(this.nodeB, this.nodeA.getTypeName(), ownModule, ownScope, this.token);
-		if (slotInit != null && slotInit.funcDefine?.ownDefine is TypeDefine slotType && slotType.isAspect())
+		if (slotInit != null && slotInit.funcDefine?.ownDefine is TypeDefine slotType && (slotType.isAspect() || slotType.isAspectHost()) &&
+			slotInit.funcDefine.keyToken.kind == Token.Kind.InitKeyword)
 		{
 			var slotField = this.nodeA.findTail<Name>()?.define as VarDefine;
 			var fieldType = slotField?.getTypeDefine();
 			fieldType = fieldType?.getTypeDefine() ?? fieldType;
 			if (slotField == null || !slotField.isMember() || fieldType != slotType || this.nodeA.getTypeName()?.isWeak() == true)
-				throw new Compiler.Error($"An `aspect` can only be constructed into a field of its own type: {this.token.toError()}");
+				throw new Compiler.Error($"{(slotType.isAspect() ? "An `aspect`" : $"`{slotType.nameToken.toText()}` holds aspects, so it")} can only be constructed into a field of its own type: {this.token.toError()}");
 		}
 		if (this.token.kind == Token.Kind.CastOperator)
 		{
@@ -760,7 +761,7 @@ public class BinaryOperator : Operator
 		while (scope?.owner is { } ownerNode && ownerNode is not FuncDefine && ownerNode.ownScope != scope)
 			scope = ownerNode.ownScope;
 		if (scope?.owner is not FuncDefine { keyToken.kind: Token.Kind.InitKeyword, ownDefine: TypeDefine owner }) return null;
-		if (!owner.isEntity() && owner.nodeHost == null) return null;
+		if (!owner.isEntity() && !owner.isObject() && !owner.isPiece()) return null;
 		return call;
 	}
 

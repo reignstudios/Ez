@@ -193,6 +193,7 @@ public class Call : Bracket
 					throw new Compiler.Error($"A `memory` type cannot call another of its own `init`s with `me(...)` yet; its storage comes from `me.base(size)`: {this.openToken.toError()}");
 				this.baseInitOwner = owner;
 				this.isDelegatingInit = true;
+				enclosingInit.delegates = true;
 				// The receiver is `me` itself, so the call has the context any call on `me` has.
 				this.node.resolveStatements(ownModule, ownScope, null, null);
 				this.genericContextTypeName = this.node.getTypeName();
@@ -203,10 +204,12 @@ public class Call : Bracket
 		}
 		else if (!this.isImplicitInitializer) this.resolveOrdinaryCall(ownModule, ownScope);
 		this.validateCall(ownModule, ownScope);
-		if (!this.isAspectSlotInit && this.funcDefine != null && this.funcDefine.keyToken.kind == Token.Kind.InitKeyword &&
-			this.funcDefine.ownDefine is TypeDefine constructed && constructed.isAspect())
+		if (!this.isAspectSlotInit && this.baseInitOwner == null && this.funcDefine != null && this.funcDefine.keyToken.kind == Token.Kind.InitKeyword &&
+			this.funcDefine.ownDefine is TypeDefine constructed && (constructed.isAspect() || (constructed.isPiece() && constructed.isAspectHost())))
 		{
-			throw new Compiler.Error($"An `aspect` can only be constructed as `me.field = Aspect(...)` inside an `entity` `init`: {this.openToken.toError()}");
+			if (!constructed.isAspect())
+				throw new Compiler.Error($"`{constructed.nameToken.toText()}` holds aspects, so its storage must be able to find it again: it is built where it stays, as `me.field = {constructed.nameToken.toText()}(...)` inside the `init` of the type that holds it: {this.openToken.toError()}");
+			throw new Compiler.Error($"An `aspect` can only be constructed as `me.field = Aspect(...)` inside the `init` of the `entity` or `object` that holds it: {this.openToken.toError()}");
 		}
 		if (!this.ownerRecorded && this.openToken.line >= 0 && this.producesOwner())
 		{

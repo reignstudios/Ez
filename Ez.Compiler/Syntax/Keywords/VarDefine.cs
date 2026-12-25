@@ -299,9 +299,10 @@ public class VarDefine : DataDefine
 				if (actualTypeDef.hasAspectMembers() &&
 					this.ownDefine is TypeDefine ownerType &&
 					ownerType.keyToken.kind != Token.Kind.EntityKeyword &&
+					ownerType.keyToken.kind != Token.Kind.ObjectKeyword &&
 					ownerType.keyToken.kind != Token.Kind.PieceKeyword)
 				{
-					throw new Compiler.Error($"`piece` types containing `aspect` fields can only be used within `entity` types: {this.nameToken.toError()}");
+					throw new Compiler.Error($"`piece` types containing `aspect` fields can only be used within `entity`, `object` and `piece` types: {this.nameToken.toError()}");
 				}
 			}
 			else if (actualTypeDef.hasAspectMembers())
@@ -331,11 +332,11 @@ public class VarDefine : DataDefine
 			{
 				var isEntityOrPieceOwner = this.isVar() &&
 					this.ownDefine is TypeDefine ownerType &&
-					(ownerType.keyToken.kind == Token.Kind.EntityKeyword || ownerType.keyToken.kind == Token.Kind.PieceKeyword);
+					(ownerType.keyToken.kind == Token.Kind.EntityKeyword || ownerType.keyToken.kind == Token.Kind.ObjectKeyword || ownerType.keyToken.kind == Token.Kind.PieceKeyword);
 				var isTupleRef = this.isRef() && this.ownDefine is TypeDefine tupleType && tupleType.keyToken.kind == Token.Kind.TupleKeyword;
 				if (!isEntityOrPieceOwner && !isTupleRef)
 				{
-					throw new Compiler.Error($"`aspect` member fields can only be owned by `entity` types: {this.nameToken.toError()}");
+					throw new Compiler.Error($"An `aspect` field belongs to an `entity`, an `object` or a `piece`: {this.nameToken.toError()}");
 				}
 			}
 			else

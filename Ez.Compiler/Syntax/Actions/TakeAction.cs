@@ -511,7 +511,7 @@ public class TakeAction : KeyAction
 		if (Lowering.initReports(funcDef))
 		{
 			fallibleInitOwner = funcDef.ownDefine as TypeDefine;
-			if (fallibleInitOwner != null && fallibleInitOwner.abortFuncDefine != null)
+			if (fallibleInitOwner != null && fallibleInitOwner.abortFuncDefine != null && fallibleInitOwner.isStorageHost())
 			{
 				funcDef.ownModule?.addUsedFuncDefine(fallibleInitOwner.abortFuncDefine);
 				if (fallibleInitOwner.ownModule != funcDef.ownModule) fallibleInitOwner.abortFuncDefine.isUsedByOtherModules = true;

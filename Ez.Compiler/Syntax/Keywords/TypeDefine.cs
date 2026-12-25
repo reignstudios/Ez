@@ -84,6 +84,12 @@ public class GenericDefine : TypeDefine
 	// A type argument must fit the constraint. `owner` is the generic type, `token` the place the argument is written.
 	internal void validateArgument(Generic argument, KeyDefine owner, Token token)
 	{
+		var pinned = argument.typeName?.getTypeDefine() ?? argument.typeNode.findTail<TypeName>()?.getTypeDefine();
+		pinned = pinned?.getTypeDefine() ?? pinned;
+		if (pinned != null && pinned is not GenericDefine && pinned.isPiece() && pinned.isPinnedPiece() &&
+			argument.typeName?.hasPointerMarks() != true && argument.typeName?.isWeak() != true)
+			throw new Compiler.Error($"{pinned.describePinned()} stays where it is, so `{owner.nameToken.toText()}` cannot hold one: {token.toError()}");
+
 		var wanted = this.getConstraint();
 		if (this.builtIn != BuiltIn.None && this.scopedConstraint == null)
 		{
@@ -251,6 +257,7 @@ public class TypeDefine : KeyDefine
 	public bool isUnion() { return this.keyToken.kind == Token.Kind.UnionKeyword; }
 	public bool isStruct() { return this.keyToken.kind == Token.Kind.StructKeyword; }
 	public bool isObject() { return this.keyToken.kind == Token.Kind.ObjectKeyword; }
+	public bool isPiece() { return this.keyToken.kind == Token.Kind.PieceKeyword; }
 	public bool isEntity() { return this.keyToken.kind == Token.Kind.EntityKeyword; }
 	public bool isError() { return this.keyToken.kind == Token.Kind.ErrorKeyword; }
 	public bool isAspect() { return this.keyToken.kind == Token.Kind.AspectKeyword; }
@@ -632,6 +639,12 @@ public class TypeDefine : KeyDefine
 		this.validateTypeRecursion();
 
 		if (this.isEntity()) this.injectEntityAspectVars();
+		else if (this.isAspectHost())
+		{
+			this.injectAspectHostVars();
+			this.injectEntityAspectVars();
+			Compiler.addEntityDefine(this);
+		}
 		if (this.hasFreeFunc()) this.injectFreeFuncCode();
 		if (this.needsCopyFunc()) this.injectCopyFuncDefAndCode();
 
@@ -1046,7 +1059,8 @@ public class TypeDefine : KeyDefine
 		if (!this.isHeapType() || this.hasAttribute<ExternAttribute>()) return;
 		
 		killFuncDefine = this.injectDestructor(codeDef, _kill_NameToken);
-		if (this.isEntity()) abortFuncDefine = this.injectDestructor(codeDef, _abort_NameToken);
+		// For an object it is filled in, and used, only when the object turns out to hold aspects.
+		if (this.isEntity() || this.isObject()) abortFuncDefine = this.injectDestructor(codeDef, _abort_NameToken);
 				
 		Node makeRootType() => new DotOperator(
 			Token.DotOperator,
@@ -1108,12 +1122,20 @@ public class TypeDefine : KeyDefine
 				// `_free` drops owned members through their own `_free`, so each heap member defers while a free scope is active.
 				this.injectFinalizerCalls(freeCode);
 				this.injectFreeMemberCalls(freeCode, this, new Name(Token.MeKeyword), this.freeFuncDefine, true);
+				// A piece with aspects gives its row back where it is dropped.
+				if (this.isPiece() && this.isAspectHost())
+				{
+					this.injectEntityRemoval(killCode, this.killFuncDefine);
+					killCode.resolveStructure(this.ownModule, this.definition as CodeScope);
+					this.injectEntityRemoval(freeCode, this.freeFuncDefine);
+					freeCode.resolveStructure(this.ownModule, this.definition as CodeScope);
+				}
 			}
 			return;
 		}
 
 		if (this.abortFuncDefine != null && this.abortFuncDefine.definition is CodeScope abortCode &&
-			this != Compiler.ezType_Entity && this.deadRoot != null)
+			this != Compiler.ezType_Entity && this.deadRoot != null && this.isStorageHost())
 		{
 			this.injectEntityRemoval(abortCode, this.abortFuncDefine);
 			abortCode.resolveStructure(this.ownModule, this.definition as CodeScope);
@@ -1134,7 +1156,7 @@ public class TypeDefine : KeyDefine
 
 		// Walk this type, its base types, and embedded aspects to add owned-member drops.
 		this.injectFreeMemberCalls(funcCodeDef, this, new Name(Token.MeKeyword), destructor, false);
-		if (this.isEntity() && this != Compiler.ezType_Entity)
+		if ((this.isEntity() && this != Compiler.ezType_Entity) || this.isAspectHost())
 		{
 			this.injectEntityRemoval(funcCodeDef, destructor);
 			funcCodeDef.resolveStructure(this.ownModule, this.definition as CodeScope);
@@ -1242,7 +1264,7 @@ public class TypeDefine : KeyDefine
 			new ElseAction(this.ownModule, function, scope, Token.ElseKeyword, null, fresh)
 		];
 
-		if (isEntity)
+		if (isEntity || this.isAspectHost())
 		{
 			return [.. allocation, .. this.buildEntityRegistrationNodes(instance, function, scope)];
 		}
@@ -1919,7 +1941,8 @@ public class TypeDefine : KeyDefine
 		var sizeTypeNameToken = Compiler.ezType_Int!.nameToken;
 
 		// Inject `global` ECS backing arrays (`entityArray` and `entityCount`).
-		Token[] ptrMarks = [Token.ArrayPointer];
+		// A piece is stored inline in its host, so its array holds where each instance is.
+		Token[] ptrMarks = this.isPiece() ? [Token.MultiplyOperator, Token.ArrayPointer] : [Token.ArrayPointer];
 		var entityArrayVar = codeDef.injectVarDefine(entityArray_NameToken, this.nameToken, ptrMarks, this.ownModule, this, true);
 		var entityCountVar = codeDef.injectVarDefine(entityCount_NameToken, sizeTypeNameToken, null, this.ownModule, this, true);
 		codeDef.injectVarDefine(entityCapacity_NameToken, sizeTypeNameToken, null, this.ownModule, this, true);
@@ -1976,6 +1999,47 @@ public class TypeDefine : KeyDefine
 		}
 	}
 
+	// An `object` or a named `piece` that holds aspects, in its root or in a node: like an entity, it has rows
+	// of its own and an index into them.
+	internal bool isAspectHost()
+	{
+		if ((!this.isObject() && !this.isPiece()) || this.nodeHost != null || this.isGeneric() || InitDefault.isHeaderType(this)) return false;
+		return this.aspectSlots().Count != 0;
+	}
+
+	internal bool isStorageHost() { return this.isEntity() || this.isAspectHost(); }
+
+	internal static readonly Token hostIndex_NameToken = Token.Name("_index");
+
+	// The field that holds an instance's row: `index` of `EntityBase`, or the hidden one of an object with aspects.
+	internal Token indexToken()
+	{
+		return this.isEntity() ? entityIndex_NameToken : hostIndex_NameToken;
+	}
+
+	private void injectAspectHostVars()
+	{
+		if (this.ownModule == null || this.definition is not CodeScope code) return;
+		this.injectEntityVars();
+		foreach (var name in new[] { entityArray_NameToken, entityCount_NameToken, entityCapacity_NameToken })
+		{
+			foreach (var variable in code.varDefines!)
+			{
+				if (variable.isCompilerGenerated && variable.nameToken.isText(name)) variable.resolveStructure(this.ownModule, code, null);
+			}
+		}
+
+		// One index per instance; a derived type uses the one its base has.
+		var baseType = this.getBaseDefine();
+		while (baseType != null)
+		{
+			if (baseType.isAspectHost()) return;
+			baseType = baseType.getBaseDefine();
+		}
+		var index = code.injectVarDefine(hostIndex_NameToken, Compiler.ezType_Int!.nameToken, null, this.ownModule, this, false);
+		index.resolveStructure(this.ownModule, code, null);
+	}
+
 	// The nodes of this host: the root first, then each node in declaration order, parents before children.
 	internal List<HostNode> hostNodes()
 	{
@@ -2018,8 +2082,9 @@ public class TypeDefine : KeyDefine
 				}
 			}
 
-			current = current.isEntity() ? current.getBaseDefine() : null;
-			if (current != null && !current.isEntity()) current = null;
+			var inherits = current.isEntity() || current.isObject();
+			current = inherits ? current.getBaseDefine() : null;
+			if (current != null && InitDefault.isHeaderType(current)) current = null;
 		}
 
 		foreach (var field in nested)
@@ -2131,7 +2196,7 @@ public class TypeDefine : KeyDefine
 
 	private void injectEntityRemoval(CodeScope scope, FuncDefine destructor)
 	{
-		Node index() => heapMember(Token.MeKeyword, entityIndex_NameToken.toText());
+		Node index() => heapMember(Token.MeKeyword, this.indexToken().toText());
 		
 		scope.addNode(
 			assign(
@@ -2160,7 +2225,7 @@ public class TypeDefine : KeyDefine
 		);
 		swap.addNode(
 			new VarDefine(
-				this.ownModule, destructor, swap, Token.VarKeyword, null,
+				this.ownModule, destructor, swap, this.isPiece() ? Token.RefKeyword : Token.VarKeyword, null,
 				entityMove_NameToken,
 				new TypeName(this.nameToken, null, null) { define = this }, null,
 				new Assignment(Token.EqualOperator, ecsSlot(entityArray_NameToken, new Name(entityCount_NameToken)))) { isCompilerGenerated = true }
@@ -2168,10 +2233,10 @@ public class TypeDefine : KeyDefine
 		swap.addNode(
 			assign(
 				ecsSlot(entityArray_NameToken, index()),
-				new Name(entityMove_NameToken)
+				ecsSlot(entityArray_NameToken, new Name(entityCount_NameToken))
 			)
 		);
-		swap.addNode(assign(heapMember(entityMove_NameToken, entityIndex_NameToken.toText()), index()));
+		swap.addNode(assign(heapMember(entityMove_NameToken, this.indexToken().toText()), index()));
 		foreach (var slot in this.aspectSlots())
 		{
 			var array = Token.Name(slot.arrayName);
@@ -2191,7 +2256,7 @@ public class TypeDefine : KeyDefine
 				new DotOperator(
 					Token.DotOperator,
 					new Name(instanceNameToken),
-					new Name(entityIndex_NameToken)
+					new Name(this.indexToken())
 				),
 				new Name(entityCount_NameToken)
 			),
@@ -2264,7 +2329,7 @@ public class TypeDefine : KeyDefine
 						new DotOperator(
 							Token.DotOperator,
 							new Name(instanceNameToken),
-							new Name(entityIndex_NameToken)
+							new Name(this.indexToken())
 						)
 					}
 				),
@@ -2314,7 +2379,7 @@ public class TypeDefine : KeyDefine
 					this.ownModule, function, growScope,
 					Token.RefKeyword, null,
 					repairSlots_NameToken,
-					new TypeName(this.nameToken, null, [Token.ArrayPointer]), null,
+					new TypeName(this.nameToken, null, this.isPiece() ? [Token.MultiplyOperator, Token.ArrayPointer] : [Token.ArrayPointer]), null,
 					new Assignment(Token.EqualOperator, new Name(entityArray_NameToken))
 				)
 			);
@@ -2374,7 +2439,7 @@ public class TypeDefine : KeyDefine
 					new BinaryOperator(
 						Token.LessThanOperator,
 						new Name(repairIndex_NameToken),
-						heapMember(instanceNameToken, entityIndex_NameToken.toText())
+						heapMember(instanceNameToken, this.indexToken().toText())
 					),
 					repairScope
 				)
@@ -2417,7 +2482,7 @@ public class TypeDefine : KeyDefine
 								new DotOperator(
 									Token.DotOperator,
 									new Name(instanceNameToken),
-									new Name(entityIndex_NameToken)
+									new Name(this.indexToken())
 								)
 							}
 						)
