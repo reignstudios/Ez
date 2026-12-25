@@ -169,13 +169,17 @@ The compiler accepts these today only because nothing checks them, and several f
 - `func me == (other T) Bool`, with `!=` as its opposite, `Me` in a trait, and the library trait `Equal`. A `struct` or `piece` whose fields all compare gets `==` from the compiler (2.7 below).
 - `impl List<Item Equal> { }`: functions of a generic type that exist where the argument fits. `indexOf`, `contains` and `remove` on `List`, `Some` and `Many`.
 
-**Still open after step 2.** Each behaves as recommended until it is decided; the smaller gaps are in `TODO.md`, "Left from step 2".
+**Decided after step 2 (Philip, 2026-12-25), not built yet.** The smaller gaps are in `TODO.md`, "Left from step 2".
 
-- **A default body in a trait function.** An error today (`Fail/TraitFunctionBody`). Defaults raise the same "which one is called" question as redeclared base functions, so the two are decided together.
-- **How a trait function declares effects.** A function's effects are found from its body, and a trait function has none, so a function that may `fail` or `fault` cannot implement a trait function today (`Fail/TraitImplEffect`). Proposed: marks after the result, `func me.load(path Text) Mesh fail` and `func me.step() fault`. The same form is needed by `@extern` functions and by function values. Waiting for Philip's view.
-- **Function values** (`var f = add`). Their own small step; they share the effect declarations above and nothing else.
-- **A derived type that replaces a trait function of its base.** An error today, since a direct call would then depend on the static type. It waits for redeclared functions (the `me.base.name(...)` rule below).
-- **Asking a trait binding what it is** (deferred, below). The compiler port needs an answer.
+- **A default body in a trait function** stays an error (`Fail/TraitFunctionBody`). A future consideration, not planned.
+- **Effects are declared with `@may(...)`**, written where attributes go: `func me.load(path Text) Mesh @may(fail)`, `func me.step() @may(fail, fault)`. It is the only form; `@does(...)` and `@not(...)` are idioms kept in mind and not built, since no attribute already means "does not".
+	- An implementation may do less than the trait function declares and never more. A call through the trait is handled as if it does everything declared.
+	- The same attribute serves `@extern` functions, function values, and later `@API`: a library is shipped with a generated `.z` header in which every exported function carries what the analysis found, as attributes that another Ez compiler reads. So `@may` must be able to carry every per-function fact, such as `@may(free A|B)` for the free-scope analysis and `@may(fatal)`.
+- **Function values** (`var f = add`) are their own small step. A function type carries the same `@may(...)`; how a function type is written is still to design.
+- **A derived type that replaces a trait function of its base** stays an error, perhaps for good.
+- **Asking a trait binding what it is: `is`, with narrowing.** `if node is FuncDefine { node.resolve() }`: inside the block `node` has the type, by the analysis that already narrows an optional or weak reference (`if weak { ... }`), and with its limits: a local or parameter name, ended by an assignment to it, and a longer path is given a local name first. `match` narrows per case in the same way. There is no binding form (`is T name`, `name = x as T`) and `::` does not convert a trait binding down to a type, since that can fail.
+	- For a concrete type the test is one comparison of the table pointer, since each type has its own table per trait. `thing is OtherTrait` needs a lookup at run time and waits for a use.
+	- Needed by the compiler port, not before.
 
 What follows is the record of the discussion.
 
