@@ -1,0 +1,75 @@
+# A `free` only ends what it can free. A checked weak reference to another type stays checked.
+
+aspect Hull
+{
+	var me.hp Int
+	init(hp Int) { me.hp = hp }
+}
+
+trait Sinkable Entity
+{
+	func me.afloat() Bool
+}
+
+entity Ship
+{
+	var me.hull Hull
+	init(hp Int) { me.hull = Hull(hp) }
+}
+
+impl Ship as Sinkable { func me.afloat() Bool { return me.hull.hp > 0 } }
+
+entity Camera
+{
+	var me.zoom Int
+	init(zoom Int) { me.zoom = zoom }
+}
+
+ref camera Camera! = nil
+
+# Frees through the built-in `Entity`. The loop names `Hull`, which a `Camera` does not have.
+func sinkByAspect()
+{
+	all owner Entity, hull Hull { if hull.hp <= 0 { free owner } }
+}
+
+# Frees through a trait. `Camera` does not implement it.
+func sinkByTrait()
+{
+	all owner Sinkable, hull Hull { if !owner.afloat() { free owner } }
+}
+
+# A call through a trait runs one of its implementations, and none of them frees anything.
+func count() Int
+{
+	var afloat = 0
+	all owner Sinkable, hull Hull { if owner.afloat() { afloat += 1 } }
+	return afloat
+}
+
+func show()
+{
+	IO.print("zoom `camera.zoom`")
+}
+
+init main()
+{
+	camera = Camera(3)
+	Ship(0)
+	Ship(5)
+	Ship(-1)
+
+	sinkByAspect()
+	IO.print("zoom `camera.zoom`")
+	show()
+
+	Ship(0)
+	sinkByTrait()
+	IO.print("afloat `count()`, zoom `camera.zoom`")
+	show()
+
+	# In one function: a `free` of a ship leaves the camera checked.
+	ref ship = Ship(7)
+	free ship
+	IO.print("zoom `camera.zoom`")
+}

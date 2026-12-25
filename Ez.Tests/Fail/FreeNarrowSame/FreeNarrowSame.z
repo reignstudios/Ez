@@ -1,0 +1,27 @@
+# The loop can visit a `Ship`, so a weak reference to a `Ship` needs a check again after it.
+
+aspect Hull
+{
+	var me.hp Int
+	init(hp Int) { me.hp = hp }
+}
+
+entity Ship
+{
+	var me.hull Hull
+	init(hp Int) { me.hull = Hull(hp) }
+}
+
+ref flagship Ship! = nil
+
+func sink()
+{
+	all owner Entity, hull Hull { if hull.hp <= 0 { free owner } }
+}
+
+init main()
+{
+	flagship = Ship(0)
+	sink()
+	IO.print("`flagship.hull.hp`")
+}

@@ -253,7 +253,11 @@ public class TakeAction : KeyAction
 		public readonly Dictionary<FuncDefine, HashSet<ValidityPath>> calls = new();
 		public readonly HashSet<ValidityPath> entry = new();
 		public readonly HashSet<VarDefine> writes = new();
-		public bool mayDestroy;
+		// What the function may destroy: any instance at all, or instances of these types.
+		// `destroyCalls` are the functions that run when those instances go (`free`, `fini`).
+		public bool destroysAny;
+		public readonly HashSet<TypeDefine> destroys = new();
+		public readonly HashSet<FuncDefine> destroyCalls = new();
 		public bool unknownWrites;
 		public readonly HashSet<ValidityPath> whenTrue = new(), whenFalse = new();
 		public HashSet<ValidityPath>? trueReturns, falseReturns;
@@ -301,11 +305,22 @@ public class TakeAction : KeyAction
 						flow.unknownWrites = true;
 						changed = true;
 					}
-					if (effects.mayDestroy && !flow.mayDestroy)
+					changed |= mergeDestroys(flow, effects);
+				}
+				foreach (var callee in new List<FuncDefine>(flow.destroyCalls))
+				{
+					if (!functionFlows.TryGetValue(callee, out var effects))
 					{
-						flow.mayDestroy = true;
+						if (!flow.destroysAny) { flow.destroysAny = true; changed = true; }
+						continue;
+					}
+					foreach (var global in effects.writes) changed |= flow.writes.Add(global);
+					if (effects.unknownWrites && !flow.unknownWrites)
+					{
+						flow.unknownWrites = true;
 						changed = true;
 					}
+					changed |= mergeDestroys(flow, effects);
 				}
 			}
 		} while (changed);
@@ -449,6 +464,147 @@ public class TakeAction : KeyAction
 		finally { collectingFlow = false; currentFlow = null; }
 	}
 
+	private static bool mergeDestroys(FunctionFlow into, FunctionFlow from)
+	{
+		var changed = false;
+		if (from.destroysAny && !into.destroysAny)
+		{
+			into.destroysAny = true;
+			changed = true;
+		}
+		foreach (var type in from.destroys) changed |= into.destroys.Add(type);
+		foreach (var call in from.destroyCalls) changed |= into.destroyCalls.Add(call);
+		return changed;
+	}
+
+	// A value of this type goes: the type itself, and what it owns through its fields and type arguments.
+	private static void addDestroyed(FunctionFlow flow, TypeName? typeName, int depth = 0, bool viaField = false)
+	{
+		if (typeName == null || typeName.isWeak()) return;
+		if (depth > 16)
+		{
+			flow.destroysAny = true;
+			return;
+		}
+		if (typeName.genericArgs != null)
+		{
+			foreach (var generic in typeName.genericArgs) addDestroyed(flow, generic.typeName, depth + 1, viaField);
+		}
+		if (typeName.hasPointerMarks()) return;
+		var define = typeName.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		if (define == null)
+		{
+			flow.destroysAny = true; // A tuple or another type with no definition to walk.
+			return;
+		}
+		// A field whose type is a parameter of its own type is covered by the type arguments of the value.
+		if (viaField && define is GenericDefine) return;
+		addDestroyedType(flow, define, depth);
+	}
+
+	private static void addDestroyedType(FunctionFlow flow, TypeDefine type, int depth)
+	{
+		if (type is GenericDefine generic)
+		{
+			if (generic.valueType == null) flow.destroysAny = true; // A type parameter may be anything.
+			return;
+		}
+		if (type.isTrait() || type.keyToken.kind == Token.Kind.UnionKeyword)
+		{
+			flow.destroysAny = true; // An owned trait binding holds any type that implements it.
+			return;
+		}
+		if (!flow.destroys.Add(type)) return;
+
+		if (type.freeFuncDefine != null) flow.destroyCalls.Add(type.freeFuncDefine);
+		if (type.killFuncDefine != null) flow.destroyCalls.Add(type.killFuncDefine);
+
+		TypeDefine? current = type;
+		while (current != null)
+		{
+			if (current.definition is CodeScope code)
+			{
+				if (code.funcDefines != null)
+				{
+					foreach (var function in code.funcDefines)
+					{
+						if (function.keyToken.kind == Token.Kind.FiniKeyword) flow.destroyCalls.Add(function);
+					}
+				}
+				if (code.varDefines != null)
+				{
+					foreach (var field in code.varDefines)
+					{
+						if (!field.isMember() || field.isRef()) continue;
+						addDestroyed(flow, field.getTypeName(), depth + 1, true);
+					}
+				}
+			}
+			current = current.getBaseDefine();
+		}
+	}
+
+	// What a `free` of this expression may destroy.
+	private static void addFreed(FunctionFlow flow, Node node)
+	{
+		var types = AllLoopAnalysis.freedTypes(node);
+		if (types.Count == 0)
+		{
+			var define = node.getTypeName()?.getTypeDefine();
+			define = define?.getTypeDefine() ?? define;
+			if (define == null || define.isTrait()) flow.destroysAny = true;
+			else addDestroyed(flow, node.getTypeName());
+			return;
+		}
+
+		// The owner of an `all` loop is an entity the loop visits, so only a type that has the loop's aspects.
+		AllAction? loop = null;
+		if (unwrapParentheses(node) is Name { define: VarDefine binding }) loop = AllAction.loopOfOwner(binding);
+		foreach (var type in types)
+		{
+			if (loop != null && !loop.mayVisit(type)) continue;
+			addDestroyedType(flow, type, 0);
+		}
+	}
+
+	// Whether a weak reference of type `reference` may point at an instance of one of the destroyed types.
+	private static bool mayPointAt(TypeName? reference, FunctionFlow effects)
+	{
+		if (effects.destroysAny) return true;
+		if (effects.destroys.Count == 0) return false;
+		var define = reference?.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		if (define == null || define is GenericDefine || define.isTrait()) return true;
+		foreach (var destroyed in effects.destroys)
+		{
+			if (destroyed == define || destroyed.isDerivedFrom(define) || define.isDerivedFrom(destroyed)) return true;
+		}
+		return false;
+	}
+
+	// The destroy effects of one statement, with those of the functions that run for it.
+	private static FunctionFlow closeDestroys(FunctionFlow local)
+	{
+		foreach (var callee in new List<FuncDefine>(local.destroyCalls))
+		{
+			if (functionFlows.TryGetValue(callee, out var effects)) mergeDestroys(local, effects);
+			else local.destroysAny = true;
+		}
+		return local;
+	}
+
+	// After something was destroyed, a checked weak variable stays checked only if it cannot point at it.
+	private static void forgetDestroyed(OwnershipState state, FunctionFlow effects)
+	{
+		state.valid.RemoveWhere(path =>
+			path.parent != null ||
+			path.binding is not VarDefine variable ||
+			variable.getTypeName()?.isWeak() != true ||
+			mayPointAt(variable.getTypeName(), effects)
+		);
+	}
+
 	private static bool isGlobalFact(ValidityPath path) =>
 		(path.parent == null) &&
 		path.binding is VarDefine variable &&
@@ -456,6 +612,13 @@ public class TakeAction : KeyAction
 
 	private static void analyzeCallEffect(FuncDefine? callee, OwnershipState state, Call? call = null)
 	{
+		// A call through a trait runs one of the functions that implement it.
+		if (callee != null && !functionFlows.ContainsKey(callee) && AllLoopAnalysis.implementationsOf(callee) is { } targets)
+		{
+			foreach (var target in targets) analyzeCallEffect(target, state, call);
+			return;
+		}
+
 		if (collectingFlow && currentFlow != null && callee != null)
 		{
 			if (call != null) visitedCalls.Add(call);
@@ -474,8 +637,8 @@ public class TakeAction : KeyAction
 				path.binding is VarDefine global && (
 					effects.unknownWrites ||
 					effects.writes.Contains(global) ||
-					effects.mayDestroy &&
-					global.getTypeName()?.isWeak() == true
+					global.getTypeName()?.isWeak() == true &&
+					mayPointAt(global.getTypeName(), effects)
 				)
 			);
 		}
@@ -1408,7 +1571,7 @@ public class TakeAction : KeyAction
 									actualType is not GenericDefine parameter ||
 									parameter.mayDropSpecializedOwner()
 								))
-								currentFlow.mayDestroy = true;
+								addDestroyed(currentFlow, type);
 							
 							if (actualType.freeFuncDefine is FuncDefine destructor)
 							{
@@ -2042,7 +2205,7 @@ public class TakeAction : KeyAction
 				actualType is not GenericDefine parameter ||
 				parameter.mayDropSpecializedOwner()
 			))
-			currentFlow.mayDestroy = true;
+			addDestroyed(currentFlow, type);
 
 		if (actualType.freeFuncDefine is FuncDefine destructor)
 		{
@@ -2104,7 +2267,7 @@ public class TakeAction : KeyAction
 
 		assignment.previousDrop = PreviousDrop.Always;
 		if (currentFlow != null && !actualType.isOwningInlineType() && (genericType == null || genericType.mayDropSpecializedOwner()))
-			currentFlow.mayDestroy = true;
+			addDestroyed(currentFlow, type);
 
 		if (actualType.freeFuncDefine is FuncDefine destructor)
 		{
@@ -2245,7 +2408,7 @@ public class TakeAction : KeyAction
 					// The field is read, then the local is finished: its other members are destroyed here.
 					analyzeExpr(takeAction.node, invalidated);
 					invalidated.Add(takeAction.consumedLocal!);
-					if (currentFlow != null) currentFlow.mayDestroy = true;
+					if (currentFlow != null) currentFlow.destroysAny = true;
 					break;
 				}
 
@@ -2287,13 +2450,23 @@ public class TakeAction : KeyAction
 			case FreeAction freeAction:
 			{
 				BaseFreeAnalysis.recordFree(analyzedFunction, freeAction);
+				var freeEffects = new FunctionFlow();
+				addFreed(freeEffects, freeAction.node);
 				if (currentFlow != null)
 				{
-					currentFlow.mayDestroy = true;
+					mergeDestroys(currentFlow, freeEffects);
 					if (validityKey(freeAction.node) is { } freed && isGlobalFact(freed) && freed.binding is VarDefine global) currentFlow.writes.Add(global);
 				}
-				invalidated.valid.Clear();
-				if (freeAction.call != null) analyzeCallEffect(freeAction.call.funcDefine, invalidated);
+				forgetDestroyed(invalidated, closeDestroys(freeEffects));
+				// A `free` through a trait runs the `free` of whichever type it is: those are in `destroyCalls`.
+				var throughTrait = freeAction.call?.funcDefine is FuncDefine freeFunction &&
+					!functionFlows.ContainsKey(freeFunction) &&
+					freeFunction.ownDefine is TypeDefine freeOwner && freeOwner.isTrait();
+				if (throughTrait)
+				{
+					foreach (var destroyCall in new List<FuncDefine>(freeEffects.destroyCalls)) analyzeCallEffect(destroyCall, invalidated);
+				}
+				else if (freeAction.call != null) analyzeCallEffect(freeAction.call.funcDefine, invalidated);
 				var target = unwrapParentheses(freeAction.node);
 				if (target is Name { define: VarDefine local }) invalidated.read(local, freeAction.keyToken);
 				if (tryTupleField(target, out var field))

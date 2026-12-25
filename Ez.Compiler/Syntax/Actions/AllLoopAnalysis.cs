@@ -517,7 +517,7 @@ internal static class AllLoopAnalysis
 	}
 
 	// The entity types a `free` of this expression may remove.
-	private static HashSet<TypeDefine> freedTypes(Node node)
+	internal static HashSet<TypeDefine> freedTypes(Node node)
 	{
 		var types = new HashSet<TypeDefine>();
 		var define = node.getTypeName()?.getTypeDefine();
@@ -539,6 +539,13 @@ internal static class AllLoopAnalysis
 	}
 
 	// --- Solving
+
+	// The functions a call of this trait function may run, or null when it is not a trait function with implementations.
+	internal static List<FuncDefine>? implementationsOf(FuncDefine callee)
+	{
+		if (implementations.TryGetValue(callee, out var targets) && targets.Count != 0) return targets;
+		return null;
+	}
 
 	private static IEnumerable<FuncDefine> targetsOf(FuncDefine callee)
 	{

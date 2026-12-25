@@ -367,22 +367,19 @@ func render()
 	
 	var pass = RenderPass(pipe, step)
 	
-	# `sink` frees entities by their trait, so the camera is checked: it is an entity too.
-	if camera {
-		# The hulls: every node that can be drawn and is not a fighter.
-		all place Place3D, scale Scale1D, mesh MeshInstance3D, !Fighter
-		{
+	# The hulls: every node that can be drawn and is not a fighter.
+	all place Place3D, scale Scale1D, mesh MeshInstance3D, !Fighter
+	{
+		MeshInstance3D.pushTo(step, camera.viewPort, place.position, place.basis, scale.value)
+		mesh.drawTo(pass)
+	}
+	
+	# The fighters that are still there.
+	all place Place3D, scale Scale1D, mesh MeshInstance3D, fighter Fighter
+	{
+		if scale.value > 0.0 {
 			MeshInstance3D.pushTo(step, camera.viewPort, place.position, place.basis, scale.value)
 			mesh.drawTo(pass)
-		}
-		
-		# The fighters that are still there.
-		all place Place3D, scale Scale1D, mesh MeshInstance3D, fighter Fighter
-		{
-			if scale.value > 0.0 {
-				MeshInstance3D.pushTo(step, camera.viewPort, place.position, place.basis, scale.value)
-				mesh.drawTo(pass)
-			}
 		}
 	}
 	

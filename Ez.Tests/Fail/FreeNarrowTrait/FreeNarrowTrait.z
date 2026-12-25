@@ -1,0 +1,34 @@
+# `Camera` implements the trait the loop frees through, and has the aspect it names.
+
+aspect Hull
+{
+	var me.hp Int
+	init(hp Int) { me.hp = hp }
+}
+
+trait Sinkable Entity
+{
+	func me.afloat() Bool
+}
+
+entity Camera
+{
+	var me.hull Hull
+	init() { me.hull = Hull(0) }
+}
+
+impl Camera as Sinkable { func me.afloat() Bool { return me.hull.hp > 0 } }
+
+ref camera Camera! = nil
+
+func sink()
+{
+	all owner Sinkable, hull Hull { if !owner.afloat() { free owner } }
+}
+
+init main()
+{
+	camera = Camera()
+	sink()
+	IO.print("`camera.hull.hp`")
+}

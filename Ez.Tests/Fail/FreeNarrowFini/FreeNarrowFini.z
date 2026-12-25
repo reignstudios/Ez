@@ -1,0 +1,34 @@
+# A `Ship` that goes takes the camera with it in its `fini`, so freeing a `Ship` can end a `Camera`.
+
+entity Camera
+{
+	var me.zoom Int
+	init(zoom Int) { me.zoom = zoom }
+}
+
+ref camera Camera! = nil
+
+entity Ship
+{
+	var me.hp Int
+	init(hp Int) { me.hp = hp }
+	fini() { endCameras() }
+}
+
+func endCameras()
+{
+	all found Camera { free found }
+}
+
+func sink(ship Ship)
+{
+	free ship
+}
+
+init main()
+{
+	camera = Camera(3)
+	ref ship = Ship(0)
+	sink(ship)
+	IO.print("`camera.zoom`")
+}

@@ -1,0 +1,27 @@
+# A reference to the base type may hold a derived instance, so freeing the derived type ends it too.
+
+entity Node
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+entity Camera Node
+{
+	init() { me.base(1) }
+}
+
+ref root Node! = nil
+
+func drop(camera Camera)
+{
+	free camera
+}
+
+init main()
+{
+	ref camera = Camera()
+	root = camera
+	drop(camera)
+	IO.print("`root.id`")
+}

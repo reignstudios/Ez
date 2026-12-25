@@ -338,6 +338,7 @@ public class AllAction : KeyAction
 			if (param.getTypeDefine()!.keyToken.kind == Token.Kind.EntityKeyword)
 			{
 				this.entityBinding = paramVarDef;
+				ownerLoops[paramVarDef] = this;
 				entitySlot = new Bracket(new Name(paramAspectToken), Token.OpenBracket, Token.CloseBracket, new Node[] { new Name(_entityIndex_NameToken) });
 			}
 
@@ -417,6 +418,7 @@ public class AllAction : KeyAction
 			entityIndexForScope.addNode(ownerVarDef);
 			this.bindings.Add(ownerVarDef);
 			this.entityBinding = ownerVarDef;
+			ownerLoops[ownerVarDef] = this;
 			entitySlot = new AllOwner(
 				new DotOperator(Token.DotOperator, new Name(_entityGroup_NameToken), new Name(_owners_NameToken)),
 				new DotOperator(Token.DotOperator, new Name(_entityGroup_NameToken), new Name(_table_NameToken)),
@@ -874,6 +876,14 @@ public class AllAction : KeyAction
 		if (this.hasUp()) upStructs.Add(allStruct);
 
 		return allStruct;
+	}
+
+	// The loop a binding is the entity of, when it is one: its owner, or its entity parameter.
+	private static readonly System.Collections.Concurrent.ConcurrentDictionary<VarDefine, AllAction> ownerLoops = new();
+	internal static AllAction? loopOfOwner(VarDefine binding)
+	{
+		if (ownerLoops.TryGetValue(binding, out var loop)) return loop;
+		return null;
 	}
 
 	// True when the loop can reach an instance of this entity type.
