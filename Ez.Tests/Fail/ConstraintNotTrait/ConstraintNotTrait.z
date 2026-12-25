@@ -1,0 +1,10 @@
+# A constraint is a trait, `Object` or `Entity`.
+object Sprite { init() { } }
+
+object Box<Item Sprite>
+{
+	var me.item Item
+	init(in item Item) { me.item = take item }
+}
+
+init() { var box = Box<Sprite>(Sprite()) }

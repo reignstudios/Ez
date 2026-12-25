@@ -1,0 +1,12 @@
+# A type argument must implement the trait its type parameter is constrained to.
+trait Drawable { func me.draw() }
+
+object Plain { init() { } }
+
+object Box<Item Drawable>
+{
+	var me.item Item
+	init(in item Item) { me.item = take item }
+}
+
+init() { var box = Box<Plain>(Plain()) }

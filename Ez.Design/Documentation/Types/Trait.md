@@ -45,13 +45,24 @@ impl Disc as Shape
 	func me.scale(by Num) { me.radius = me.radius * by }
 }
 
+# A type parameter constrained to the trait: `me.item` has the functions of `Shape`.
+object Frame<Item Shape>
+{
+	var me.item Item
+	init(in item Item) { me.item = take item }
+
+	func me.doubled() Num
+	{
+		me.item.scale(2)
+		return me.item.area()
+	}
+}
+
 init()
 {
-	var square = Square(2)
-	var disc = Disc(1)
-	square.scale(2)
-	disc.scale(2)
-	IO.print("square `square.area()`, disc `disc.area()`")
+	var square = Frame<Square>(Square(2))
+	var disc = Frame<Disc>(Disc(1))
+	IO.print("square `square.doubled()`, disc `disc.doubled()`")
 }
 ```
 
@@ -62,12 +73,15 @@ init()
 - Every function of the trait must be there, with the same parameters and result.
 - A trait may be limited to one category: `trait Killable Entity`.
 - A derived type implements what its base implements.
+- `<Item Shape>` constrains a type parameter. Each use (`Frame<Square>`) calls its type's own functions directly.
+- A function that implements a trait function cannot `fail` or `fault` yet.
 
 ## Status
 
-Declaring and implementing a trait work. **Using** one is planned and not available yet: as a constraint on a type parameter of [generic](Generics.md) code, and as the type of a binding that refers to any implementing instance. Until then a binding of trait type is an error, and there is no downcast.
+Declaring a trait, implementing it and using it as a constraint work. A **binding** of trait type, which refers to any implementing instance and decides at run time which function to call, is planned and is an error until then. There is no downcast.
 
 ## Specification
 
 - [Type categories: `trait`](../../Specification/Types.md#trait)
 - [Type categories: Type extensions](../../Specification/Types.md#type-extensions)
+- [Type categories: Type aliases and generic parameters](../../Specification/Types.md#type-aliases-and-generic-parameters), for constraints

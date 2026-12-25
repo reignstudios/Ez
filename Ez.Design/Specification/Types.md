@@ -191,7 +191,9 @@ The sections below are normative; the table is a summary.
 	- The `impl` holds functions of the trait only. A function that `Type` already has, with that name and those parameters, is the one the trait uses: writing it again in the `impl` is an error, and so an `impl` for a type that has every function is empty.
 	- A function written in the `impl` is an ordinary member function of the type, as if it were written in `impl Type { ... }` in the same module ("Type extensions"): called directly, it is found where that module is in view.
 	- A derived type implements what its base types implement.
-- **Status**: declaring and implementing work. Using a trait is planned: as a constraint on a type parameter, and as the type of a binding that refers to any implementing `object` or `entity` and calls through a vtable. Until then a binding of trait type (a local, parameter, result or field) is an error.
+- **Effects**: a function of a trait cannot declare that it may `fail` or `fault` yet, so a function that implements one must handle its own effects. One that may `fail` or `fault` is an error at the function.
+- **Using a trait**: as the constraint of a type parameter ("Type aliases and generic parameters").
+- **Status**: a binding of trait type, which refers to any implementing `object` or `entity` and calls through a vtable, is planned. Until then such a binding (a local, parameter, result or field) is an error.
 
 ## Type extensions
 
@@ -247,6 +249,14 @@ The sections below are normative; the table is a summary.
 ## Type aliases and generic parameters
 
 - A type alias names a type, optionally supplying type names or forwarding its own generic parameters, as in `struct WithInt<T> = Pair<T, Int>`.
+- **Constraints.** A type parameter may be followed by one constraint, as in `object Frame<Item Shape>`. Type parameters and type arguments are separated by `,`, so two names without one are a parameter and its constraint; on a type argument (`Pair<Int Num>`) that is an error.
+	- The constraint is a trait, or a category named by its header type: `Object` or `Entity`.
+	- A type argument must fit: it implements the trait, itself or through a base type, or it is a type of the category. A pointer type never fits. The error is reported where the argument is written and names the `impl` that is missing.
+	- A type parameter passed on as a type argument (`Frame<Item>` inside `object Pair<Item Shape>`) must be declared with the same constraint.
+	- Inside the generic type, a value whose type is a parameter constrained to a trait has the functions of that trait, and no other member. A value of an unconstrained parameter, or of one constrained to a category, has no members. The body is checked once, against the trait.
+	- A call through a constraint is a direct call: each specialization calls the function that implements the trait for its type argument. Every category may be a type argument. A function written in an `impl ... as` is reached this way from any module, whether or not the `impl`'s module is in view.
+	- The call changes its receiver, for the rules on `const` and on field access, when any implementation of that trait function does.
+	- An entity type that implements the trait through a base type is rejected as a type argument when one of the base's implementing functions may free `me`, directly or through its calls: the entity would be destroyed as its base ("Inheritance").
 - A generic type may declare value parameters, as in `struct Box<T, def value Count>`. Supply a compatible literal (including a negative numeric literal) in a value slot, as in `Box<Int, 3>`. An enclosing generic type may forward one of its value parameters to another generic type. The parameter is read-only and has no runtime storage. Assignments that depend on a type parameter are checked when the type is specialized. Inside a generic type, `C.sizeof(T)` of a type parameter is the size of one stored `T`: a pointer for a heap type argument, the value itself otherwise.
 
 > **Review:** the "Allowed field types" lists are not complete for `memory` and `error`. Today the compiler checks one list, shared by `struct` and `union`: a field of either must be an `enum`, `union` or `struct` (or a raw pointer), so a `struct` cannot hold a `piece` and therefore cannot hold a `Text`. An `object`, `piece` or `tuple` accepts an owning `memory` field (added to their lists above). Whether an `error` may be a field, and whether a `struct` should be able to hold a `Text`, still need to be decided.

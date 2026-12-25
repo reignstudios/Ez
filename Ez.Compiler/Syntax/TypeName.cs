@@ -41,6 +41,7 @@ public class Generic
 public class TypeName : Name
 {
 	public Generic[]? genericArgs;
+	internal Node? constraintNode; // On a type parameter of a declaration, `<Item Drawable>`: what follows the name.
 	public Token[]? qualifierTokens;
 	public Token? markToken;
 	public Token[]? pointerTokens;
@@ -149,6 +150,16 @@ public class TypeName : Name
 		var actualTypeDef = this.define as TypeDefine;
 		if (actualTypeDef == null || actualTypeDef is GenericDefine) return;
 
+		// `Pair<Int Num>`: two names without a `,` are a parameter and its constraint, which belong on a declaration.
+		if (this.genericArgs != null)
+		{
+			foreach (var generic in this.genericArgs)
+			{
+				if (generic.typeNode is TypeName { constraintNode: Node constraint } constrained)
+					throw new Compiler.Error($"Expected `,` between the type arguments `{constrained.token.toText()}` and `{constraint.findTail<TypeName>()?.token.toText()}`: {constrained.token.toError()}");
+			}
+		}
+
 		if (actualTypeDef.isGeneric())
 		{
 			var expectedCount = actualTypeDef.genericDefines!.Length;
@@ -161,6 +172,7 @@ public class TypeName : Name
 			{
 				var argument = this.genericArgs![i];
 				var expected = actualTypeDef.genericDefines[i].valueType;
+				if (expected == null) actualTypeDef.genericDefines[i].validateArgument(argument, actualTypeDef, this.token);
 				if (expected == null && argument.typeNode is TypeName) continue;
 				// A qualified type such as `C.Char`.
 				if (expected == null && argument.typeNode is DotOperator qualified && qualified.findTail<TypeName>() != null) continue;

@@ -13,12 +13,82 @@ internal sealed class TraitImpl
 	internal readonly List<FuncDefine> written = new(); // The functions written in the `impl`.
 	internal readonly Dictionary<FuncDefine, FuncDefine> functions = new(); // Trait function to the function that implements it.
 
+	// A type used where a trait is required, which implements the trait through a base type.
+	internal sealed record InheritedUse(TypeDefine type, TraitImpl impl, Token token);
+
+	internal static readonly List<TraitImpl> all = new();
+	internal static readonly List<InheritedUse> inheritedUses = new();
+
+	// A module whose generated code calls the functions of an `impl`: the module of a generic type or function
+	// that is specialized with the implementing type.
+	private sealed record ModuleUse(Module module, TraitImpl impl);
+	private static readonly List<ModuleUse> moduleUses = new();
+
+	internal static void begin()
+	{
+		all.Clear();
+		inheritedUses.Clear();
+		moduleUses.Clear();
+	}
+
+	internal static void recordUse(Module? module, TraitImpl impl)
+	{
+		if (module == null) return;
+		foreach (var use in moduleUses)
+		{
+			if (use.module == module && use.impl == impl) return;
+		}
+		moduleUses.Add(new ModuleUse(module, impl));
+	}
+
+	// Run once every `impl` is validated: the calling modules declare the functions they will call.
+	internal static void finish()
+	{
+		foreach (var use in moduleUses)
+		{
+			foreach (var target in use.impl.functions.Values)
+			{
+				use.module.addUsedFuncDefine(target);
+				if (target.ownModule != use.module) target.isUsedByOtherModules = true;
+			}
+		}
+		validateEffects();
+	}
+
 	internal TraitImpl(TypeDefine type, TypeDefine trait, Module module, Token token)
 	{
 		this.type = type;
 		this.trait = trait;
 		this.module = module;
 		this.token = token;
+		all.Add(this);
+	}
+
+	// The functions that implement a function of a trait, over every type that implements the trait.
+	internal static List<FuncDefine> implementationsOf(FuncDefine declared)
+	{
+		var found = new List<FuncDefine>();
+		foreach (var impl in all)
+		{
+			if (impl.trait != declared.ownDefine) continue;
+			if (impl.functions.TryGetValue(declared, out var target)) found.Add(target);
+		}
+		return found;
+	}
+
+	// A trait function cannot declare effects yet, so a function that implements one has none.
+	private static void validateEffects()
+	{
+		foreach (var impl in all)
+		{
+			foreach (var entry in impl.functions)
+			{
+				var mayFail = EffectAnalysis.mayFail(entry.Value);
+				if (!mayFail && !EffectAnalysis.mayFault(entry.Value)) continue;
+				var effect = mayFail ? "fail" : "fault";
+				throw new Compiler.Error($"`{entry.Value.nameToken.toText()}` implements `{describe(entry.Key)}` of the trait `{impl.trait.nameToken.toText()}` and may `{effect}`. A function of a trait cannot declare effects yet, so its implementations must handle them: {entry.Value.nameToken.toError()}");
+			}
+		}
 	}
 
 	// `draw()`, `area() Num`, `scale(by Num)`: a trait function as its declaration reads.

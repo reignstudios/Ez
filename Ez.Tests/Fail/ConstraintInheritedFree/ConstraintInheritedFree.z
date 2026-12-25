@@ -1,0 +1,26 @@
+# A derived entity implements what its base implements, but not where the base's function frees `me`:
+# the entity would be destroyed as its base.
+trait Killable Entity { func me.kill() }
+
+entity Animal
+{
+	init() { }
+	func me.kill() { free me }
+}
+
+entity Dog Animal { init() { me.base() } }
+
+impl Animal as Killable { }
+
+object Pen<Item Killable>
+{
+	init() { }
+	func me.clear(item Item) { item.kill() }
+}
+
+init()
+{
+	var pen = Pen<Dog>()
+	ref dog = Dog()
+	pen.clear(dog)
+}

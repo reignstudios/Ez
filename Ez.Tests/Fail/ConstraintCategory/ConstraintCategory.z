@@ -1,0 +1,14 @@
+# `Object` as a constraint takes any `object`, and nothing else.
+struct Dot
+{
+	var me.n Int
+	init() { me.n = 0 }
+}
+
+object Slot<Item Object>
+{
+	var me.item Item
+	init(in item Item) { me.item = take item }
+}
+
+init() { var slot = Slot<Dot>(Dot()) }

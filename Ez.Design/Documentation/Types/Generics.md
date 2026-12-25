@@ -66,6 +66,7 @@ init()
 - `in` and `out` on a parameter of generic type mean "move" for an owning type argument and "pass by value" for any other. Inside the generic body the value is always treated as an owner: take it or free it.
 - A `tuple` cannot be a type argument.
 - An assignment that depends on a type parameter is checked when the type is used with real arguments, not where it is written.
+- A type parameter can be constrained to a [trait](Trait.md), `<Item Shape>`, and then a value of it has the trait's functions. Without a constraint it has no members.
 - A function can take type and `def` parameters too. See [Functions](../Basics/Functions.md).
 
 ## Specification

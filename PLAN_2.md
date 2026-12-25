@@ -85,13 +85,16 @@ Each stage ends with the suite passing, its rules in the specification, and its 
 - **Not done, see question 8:** a derived type that replaces a function of its base's `impl`.
 - Tests: `Fail/TraitFunctionBody`, `TraitMissingFunction`, `TraitWrongResult`, `TraitImplTwice`, `TraitImplExtra`, `TraitImplCollision`, `TraitImplOtherModule`, `TraitAsBase`, `TraitBaseType`, `TraitCategory`, `TraitBinding`, `FunctionNoBody`, `Pass/Types/TraitImpl.z`. Spec: `Types.md` ("`trait`", Review note removed), `Functions.md`. Page: `Documentation/Types/Trait.md`.
 
-### Stage 1: constraints on generic types
+### Stage 1: constraints on generic types (done)
 
-- Parse `<T Drawable>`. Today that is two parameters, so the parser must tell `T Drawable` from `T, U`; the comma already separates parameters, so a second type name without a comma is the constraint.
-- Check the generic body against the constraint (rule 10): a call on a `T` resolves to the trait function.
-- Check each specialization's argument, including through an alias and a forwarded parameter (`struct WithInt<T Drawable> = Pair<T, Int>`).
-- Lower the call per specialization to the implementing function. Specializations are already emitted one by one, so this is a lookup at emission.
-- Category constraints `Object` and `Entity`, and the header rename that frees those names (question 5).
+- `<Item Shape>` parses: a second type name without a `,` is the constraint. On a type argument it is an error that asks for the `,`.
+- The constraint is a trait, `Object` or `Entity` (the header types, under their current names; question 5 renames them).
+- A value of a constrained type parameter has the trait's functions; an unconstrained one reports that it has no members.
+- Each specialization's argument is checked where it is written, also for a forwarded parameter.
+- Lowering picks the implementing function per specialization (`Lowering.constrainedCallee`), and the module of the generic type declares and links against it.
+- Carried along: a trait call counts as mutating when any implementation is; an implementing function cannot `fail` or `fault` (rule 2, until question 3 is answered); a derived entity is rejected as an argument when the base's implementing function may free `me` (step A, through `BaseFreeAnalysis`).
+- Tests: `Fail/ConstraintNotImplemented`, `ConstraintNoMember`, `ConstraintForward`, `ConstraintCategory`, `ConstraintNotTrait`, `ConstraintInheritedFree`, `TraitImplEffect`, `GenericArgumentComma`, `Pass/Generics/Constraints.z`. Spec: `Types.md`. Pages: `Trait.md`, `Generics.md`.
+- Left open: a call to a function the trait does not have reports "Can't find name token"; the message should name the trait.
 
 ### Stage 2: constraints on function type parameters
 

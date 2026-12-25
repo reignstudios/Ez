@@ -1102,6 +1102,12 @@ public struct Parser
 			}
 		}
 
+		// A constraint on a type parameter: `<Item Drawable>`. Arguments are separated by `,`.
+		if (parameter is TypeName constrained && this.token.kind == Token.Kind.UpperCaseWord)
+		{
+			constrained.constraintNode = this.tryParseTypeNode();
+		}
+
 		if (this.token.kind == Token.Kind.CommaOperator)
 		{
 			this.readNextToken(); // Skip `,` operator for next parameter.

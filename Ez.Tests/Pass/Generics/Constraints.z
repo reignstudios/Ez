@@ -1,0 +1,107 @@
+# A type parameter with a constraint: a value of it has the functions of the trait, and each
+# specialization calls the function of its own type argument directly.
+module Shapes
+{
+	trait Shape
+	{
+		func me.area() Num
+		func me.scale(by Num)
+		func me.fits(width Num, height Num) Bool
+	}
+
+	struct Square
+	{
+		var me.side Num
+		init(side Num) { me.side = side }
+		func me.area() Num { return me.side * me.side }
+		func me.scale(by Num) { me.side = me.side * by }
+		func me.fits(width Num, height Num) Bool { return me.side <= width and me.side <= height }
+	}
+	impl Square as Shape { }
+
+	object Disc
+	{
+		var me.radius Num
+		init(radius Num) { me.radius = radius }
+		func me.area() Num { return 3 * me.radius * me.radius }
+	}
+
+	# Written here, and reached through the trait from any module.
+	impl Disc as Shape
+	{
+		func me.scale(by Num) { me.radius = me.radius * by }
+		func me.fits(width Num, height Num) Bool { return me.radius * 2 <= width and me.radius * 2 <= height }
+	}
+
+	# A derived type implements what its base implements.
+	object Ring Disc
+	{
+		init(radius Num) { me.base(radius) }
+	}
+}
+
+# An owner of any shape.
+object Frame<Item Shapes.Shape>
+{
+	var me.item Item
+	var me.width Num
+
+	init(in item Item, width Num)
+	{
+		me.item = take item
+		me.width = width
+	}
+
+	func me.area() Num { return me.item.area() }
+	func me.grow() { me.item.scale(2) }
+	func me.isInside() Bool { return me.item.fits(me.width, me.width) }
+}
+
+# A parameter passed on carries the same constraint.
+object Pair<Item Shapes.Shape>
+{
+	var me.first Frame<Item>
+	var me.second Frame<Item>
+
+	init(in first Item, in second Item)
+	{
+		me.first = Frame<Item>(take first, 10)
+		me.second = Frame<Item>(take second, 10)
+	}
+
+	func me.area() Num { return me.first.area() + me.second.area() }
+}
+
+# A category as a constraint.
+object Slot<Item Object>
+{
+	var me.item Item
+	init(in item Item) { me.item = take item }
+}
+
+init()
+{
+	var square = Frame<Shapes.Square>(Shapes.Square(2), 5)
+	if square.area() != 4 { C.Lib.exit(1) }
+	square.grow()
+	if square.area() != 16 { C.Lib.exit(2) }
+	if !square.isInside() { C.Lib.exit(3) }
+	square.grow()
+	if square.isInside() { C.Lib.exit(4) }
+
+	var disc = Frame<Shapes.Disc>(Shapes.Disc(1), 5)
+	if disc.area() != 3 { C.Lib.exit(5) }
+	disc.grow()
+	if disc.area() != 12 { C.Lib.exit(6) }
+	if !disc.isInside() { C.Lib.exit(7) }
+
+	var ring = Frame<Shapes.Ring>(Shapes.Ring(1), 5)
+	ring.grow()
+	if ring.area() != 12 { C.Lib.exit(8) }
+
+	var pair = Pair<Shapes.Square>(Shapes.Square(1), Shapes.Square(2))
+	if pair.area() != 5 { C.Lib.exit(9) }
+
+	var slot = Slot<Shapes.Disc>(Shapes.Disc(4))
+	if slot.item.radius != 4 { C.Lib.exit(10) }
+}

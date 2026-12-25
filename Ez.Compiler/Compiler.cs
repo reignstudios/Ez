@@ -411,6 +411,7 @@ public class Compiler
 		RamLayout.inject(ramModule!);
 
 
+		TraitImpl.begin();
 		foreach (var package in packages)
 		{
 			if (package.definition is CodeScope scope)
@@ -511,6 +512,7 @@ public class Compiler
 		validateSpecializations();
 		
 		EffectAnalysis.resolve();
+		TraitImpl.finish();
 		TakeAction.finishFunctionFlow();
 		MutationAnalysis.resolve();
 		ElementBorrowAnalysis.resolve();

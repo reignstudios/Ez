@@ -2796,7 +2796,26 @@ internal sealed class Lowering
 			if (built != null) return built;
 		}
 		if (initReports(call.funcDefine) && !((TypeDefine)call.funcDefine.ownDefine!).isHeapType()) throw unsupported("fallible init call");
-		return this.lowerInvokeIn(call.funcDefine, call.node.findMeNode(), call.arguments, result, needValue, null, context, call.valueSpecialization, false, fresh, call);
+		var callee = this.constrainedCallee(call, ref context);
+		return this.lowerInvokeIn(callee, call.node.findMeNode(), call.arguments, result, needValue, null, context, call.valueSpecialization, false, fresh, call);
+	}
+
+	// A call through a constraint names a function of the trait. The function that runs is the one that
+	// implements it for the type the parameter is bound to in the specialization being written.
+	private FuncDefine constrainedCallee(Call call, ref TypeName? context)
+	{
+		var declared = call.funcDefine!;
+		if (declared.ownDefine is not TypeDefine trait || !trait.isTrait()) return declared;
+
+		var receiver = call.node.findMeNode() ?? throw unsupported("trait call without a receiver");
+		var type = this.typeOf(receiver);
+		var define = type?.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		var impl = define?.findTraitImpl(trait);
+		if (impl == null || !impl.functions.TryGetValue(declared, out var target))
+			throw unsupported($"`{declared.nameToken.toText()}` of the trait `{trait.nameToken.toText()}` for `{define?.nameToken.toText()}`");
+		context = type;
+		return target;
 	}
 
 	// An `init` of a type stored inline, which has an `__init` that builds into storage the caller provides.

@@ -1,0 +1,16 @@
+# A function of a trait declares no effects yet, so a function that implements one cannot `fail` or `fault`.
+trait Loader { func me.load() Int }
+
+object Disk
+{
+	init() { }
+	func me.load() Int
+	{
+		fail
+		return 1
+	}
+}
+
+impl Disk as Loader { }
+
+init() { }

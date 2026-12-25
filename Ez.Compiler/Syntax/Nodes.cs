@@ -108,6 +108,14 @@ public abstract class Node
 			if (keyTypedDefine.definition is CodeScope keyTypedCodeScope) return keyTypedCodeScope;
 			if (keyTypedDefine.definition is Assignment keyTypedAssign) return keyTypedAssign.node.findScope();
 
+			// A value whose type is a type parameter has the functions of the parameter's constraint.
+			if (keyTypedDefine is GenericDefine typeParameter)
+			{
+				if (typeParameter.getConstraintTrait()?.definition is CodeScope traitScope) return traitScope;
+				var parameterName = typeParameter.nameToken.toText();
+				throw new Compiler.Error($"`{name.token.toText()}` is a `{parameterName}`, a type parameter without a trait as its constraint, so it has no members. Declare `{parameterName}` with a trait that has the function: {name.token.toError()}");
+			}
+
 			throw new Compiler.Error($"Failed to get Name define's scope: TypeName define has no Scope - {name.token.toError()}");
 		}
 

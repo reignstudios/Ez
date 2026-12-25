@@ -335,6 +335,20 @@ internal static class BaseFreeAnalysis
 			throw new Compiler.Error($"`{stored.name.toText()}` may refer to a `{derived}` ({derivedType.nameToken.toError()}), which this `free` would destroy as `{name}`. Free an entity through a binding of its exact type: a parameter, an `all` loop variable, or the local it was built into: {stored.token.toError()}");
 		}
 
+		// A derived entity used through a trait its base implements: the base's functions receive it as `me`.
+		foreach (var use in TraitImpl.inheritedUses)
+		{
+			if (!use.type.isEntity()) continue;
+			foreach (var target in use.impl.functions.Values)
+			{
+				if (!functions.TryGetValue(target, out var targetFacts) || !targetFacts.frees.ContainsKey(meIndex)) continue;
+				var derived = use.type.nameToken.toText();
+				var name = use.impl.type.nameToken.toText();
+				var trait = use.impl.trait.nameToken.toText();
+				throw new Compiler.Error($"`{derived}` implements `{trait}` through its base `{name}`, and {describeChain(target, meIndex)}, so the entity would be destroyed as `{name}`, not as `{derived}`: {use.token.toError()}");
+			}
+		}
+
 		foreach (var upcast in upcasts)
 		{
 			var derived = upcast.derived.nameToken.toText();

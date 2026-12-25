@@ -1,0 +1,9 @@
+# Type arguments are separated by `,`.
+struct Pair<First, Second>
+{
+	var me.first First
+	var me.second Second
+	init(first First, second Second) { me.first = first  me.second = second }
+}
+
+init() { var pair = Pair<Int Num>(1, 2) }

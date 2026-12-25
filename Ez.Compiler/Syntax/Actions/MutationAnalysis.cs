@@ -64,6 +64,15 @@ internal static class MutationAnalysis
 
 	internal static bool isMutating(FuncDefine function)
 	{
+		// A function of a trait changes its receiver when an implementation does.
+		if (function.ownDefine is TypeDefine trait && trait.isTrait())
+		{
+			foreach (var target in TraitImpl.implementationsOf(function))
+			{
+				if (isMutating(target)) return true;
+			}
+			return false;
+		}
 		return methods.TryGetValue(function, out var facts) && facts.hasReceiver && facts.isMutating;
 	}
 
@@ -73,6 +82,14 @@ internal static class MutationAnalysis
 		if (function.parameters == null || index >= function.parameters.Length) return false;
 		var parameter = function.parameters[index];
 		if (parameter.isSpecializationParameter || parameter is VarArgsParamDefine || !borrowsInline(parameter)) return false;
+		if (function.ownDefine is TypeDefine trait && trait.isTrait())
+		{
+			foreach (var target in TraitImpl.implementationsOf(function))
+			{
+				if (mutatesParameter(target, index)) return true;
+			}
+			return false;
+		}
 		// A function without a body, such as a C function, may write through any borrow that is not `const`.
 		if (function.definition is not CodeScope) return true;
 		return methods.TryGetValue(function, out var facts) && facts.parameters.TryGetValue(parameter, out var binding) && binding.isMutated;

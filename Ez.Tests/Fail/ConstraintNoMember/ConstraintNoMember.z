@@ -1,0 +1,9 @@
+# A value of an unconstrained type parameter has no members.
+object Box<Item>
+{
+	var me.item Item
+	init(in item Item) { me.item = take item }
+	func me.show() { me.item.draw() }
+}
+
+init() { }

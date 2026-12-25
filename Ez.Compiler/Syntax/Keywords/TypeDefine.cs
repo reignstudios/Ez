@@ -8,6 +8,74 @@ public class GenericDefine : TypeDefine
 {
 	public int index;
 	internal TypeName? valueType;
+	internal Node? constraintNode; // `<Item Drawable>`: the constraint as written.
+	private TypeDefine? constraint;
+	private bool isConstraintResolved;
+
+	// What a type argument must be: a trait it implements, or the header type of its category (`Object`, `Entity`).
+	internal TypeDefine? getConstraint()
+	{
+		if (this.isConstraintResolved || this.constraintNode == null) return this.constraint;
+		this.isConstraintResolved = true;
+
+		this.constraintNode.resolveStructure(this.ownModule, this.ownScope, null);
+		var define = this.constraintNode.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		var isCategory = define != null && InitDefault.isHeaderType(define) &&
+			(define.keyToken.kind == Token.Kind.ObjectKeyword || define.keyToken.kind == Token.Kind.EntityKeyword);
+		if (define == null || this.constraintNode.getTypeName()?.hasDecorations() == true || (!define.isTrait() && !isCategory))
+			throw new Compiler.Error($"The constraint of `{this.nameToken.toText()}` must be a trait, `Object` or `Entity`: {this.nameToken.toError()}");
+		this.constraint = define;
+		return define;
+	}
+
+	// The trait a value of this type parameter offers the functions of.
+	internal TypeDefine? getConstraintTrait()
+	{
+		var define = this.getConstraint();
+		return define != null && define.isTrait() ? define : null;
+	}
+
+	// A type argument must fit the constraint. `owner` is the generic type, `token` the place the argument is written.
+	internal void validateArgument(Generic argument, TypeDefine owner, Token token)
+	{
+		var wanted = this.getConstraint();
+		if (wanted == null) return;
+
+		var given = argument.typeName?.getTypeDefine() ?? argument.typeNode.findTail<TypeName>()?.getTypeDefine();
+		given = given?.getTypeDefine() ?? given;
+		if (given == null) return;
+
+		var parameter = this.nameToken.toText();
+		var ownerName = owner.nameToken.toText();
+		var wantedName = wanted.nameToken.toText();
+		var marks = argument.typeName;
+		if (marks != null && marks.hasPointerMarks())
+			throw new Compiler.Error($"`{ownerName}` requires `{parameter}` to be `{wantedName}`, and a pointer is not: {token.toError()}");
+
+		// A type parameter passed on must carry the same constraint.
+		if (given is GenericDefine forwarded)
+		{
+			if (forwarded.getConstraint() == wanted) return;
+			throw new Compiler.Error($"`{ownerName}` requires `{parameter}` to be `{wantedName}`. Declare the type parameter as `{forwarded.nameToken.toText()} {wantedName}`: {token.toError()}");
+		}
+
+		if (!wanted.isTrait())
+		{
+			if (given.keyToken.kind == wanted.keyToken.kind) return;
+			throw new Compiler.Error($"`{ownerName}` requires `{parameter}` to be an `{wanted.keyToken.toText()}`, and `{given.nameToken.toText()}` is declared as `{given.keyToken.toText()}`: {token.toError()}");
+		}
+
+		var impl = given.findTraitImpl(wanted);
+		if (impl != null)
+		{
+			// Implemented by a base type: the base's functions run on this type's instances (see `BaseFreeAnalysis`).
+			if (impl.type != given) TraitImpl.inheritedUses.Add(new TraitImpl.InheritedUse(given, impl, token));
+			TraitImpl.recordUse(owner.ownModule, impl);
+			return;
+		}
+		throw new Compiler.Error($"`{given.nameToken.toText()}` does not implement `{wantedName}`, which `{ownerName}` requires of `{parameter}` ({this.nameToken.toError()}). Write `impl {given.nameToken.toText()} as {wantedName} {{ }}`: {token.toError()}");
+	}
 	private UsedGenerics[]? checkedDropSpecializations;
 	private bool specializationMayDropOwner = true;
 
@@ -269,6 +337,8 @@ public class TypeDefine : KeyDefine
 				}
 
 				var genericDef = new GenericDefine(ownModule, this, ownScope, paramTypeName, i);
+				genericDef.constraintNode = paramTypeName.constraintNode;
+				paramTypeName.constraintNode = null;
 				this.genericDefines[i] = genericDef;
 				name.genericArgs[i].typeName = paramTypeName;
 			}
