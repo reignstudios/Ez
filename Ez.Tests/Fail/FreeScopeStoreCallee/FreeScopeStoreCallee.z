@@ -1,0 +1,27 @@
+# A function that assigns a `ref` field of its parameter cannot be given something that outlives the `free` scope.
+object Item
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+tuple Pair
+{
+	ref me.item Item
+	init(item Item) { me.item = item }
+}
+
+func aim(pair Pair, item Item) { pair.item = item }
+func reaim(pair Pair, item Item) { aim(pair, item) }
+
+init()
+{
+	var outer = Item(1)
+	var pair = Pair(outer)
+	free
+	{
+		var inner = Item(2)
+		reaim(pair, inner)
+	}
+	IO.print("`pair.item.n`")
+}

@@ -1,0 +1,35 @@
+# A function that assigns a `ref` field of its parameter may be given a `var` local of the `free` scope,
+# and anything at all outside a `free` scope.
+object Item
+{
+	var me.n Int
+	init(n Int) { me.n = n }
+}
+
+tuple Pair
+{
+	ref me.item Item
+	init(item Item) { me.item = item }
+}
+
+func aim(pair Pair, item Item) { pair.item = item }
+func read(pair Pair) Int { return pair.item.n }
+
+init()
+{
+	var first = Item(1)
+	var second = Item(2)
+	var pair = Pair(first)
+	aim(pair, second)
+	if read(pair) != 2 { C.Lib.exit(1) }
+
+	free
+	{
+		var inner = Item(3)
+		var scoped = Pair(first)
+		aim(scoped, inner)
+		if read(scoped) != 3 { C.Lib.exit(2) }
+		# Reading through a binding from outside stores nothing.
+		if read(pair) != 2 { C.Lib.exit(3) }
+	}
+}

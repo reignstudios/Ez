@@ -88,6 +88,8 @@ internal static class ElementBorrowAnalysis
 			var state = new State();
 			checkScope((CodeScope)function.definition!, state);
 		}
+
+		BorrowStoreAnalysis.resolve(functions);
 	}
 
 	private static bool has(Facts own, MovePath move)
@@ -169,7 +171,7 @@ internal static class ElementBorrowAnalysis
 	}
 
 	// The parts of a statement or expression, in the order they run.
-	private static List<object> children(Node node)
+	internal static List<object> children(Node node)
 	{
 		var list = new List<object>();
 		void add(object? child) { if (child != null) list.Add(child); }
