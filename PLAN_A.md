@@ -1,0 +1,90 @@
+# Plan A: no destruction through a base type
+
+The individual plan for step A of `PLAN_ALL.md`. The decisions are there ("Step A: no destruction through a base type"); this file turns them into stages and records what the compiler does today. It is deleted when the step is done and its rules are in the specification.
+
+## What this step resolves in `TODO.md`
+
+- **Step A, the base-free hole.** Freeing a derived instance through a base type; mixed-category chains; redeclared base functions.
+- **Step A, per-function facts.** Four holes that all need "what does this function do with its parameter": a `tuple` with a `ref` field that carries a borrow of a local out of its function, `free { }` escape checks that stop at the function boundary, a function that returns a borrow of an inline field, and the element-borrow check that does not see growth inside a callee.
+
+## What the compiler does today
+
+Probed on 2026-12-25, each with a small program.
+
+| Program | `ez check` | Built and run |
+|---|---|---|
+| `func kill(animal Animal) { free animal }` called with a `Dog` (`entity Dog Animal`) | passes | crashes (access violation) |
+| `ref found Node = me.target  free found`, where `me.target` is a `Node!` that holds a `Leaf` | passes | crashes (access violation) |
+| `func hold(in base Base) { free base }` called with `Derived()` | passes | `Derived`'s `fini` never runs |
+| `var kept Base = Derived()` | passes | `Derived`'s `fini` never runs |
+| `struct Tag Node` with `object Node` | passes | builds and runs; every copy duplicates the object header |
+| `object Thing Actor` with `entity Actor` | passes | fails in the C compiler |
+| `Derived` declares `func me.name()` that `Base` has too | passes | `derived.name()` calls the derived one, `ask(base Base)` calls the base one |
+
+Also found:
+
+- `free me.target` on a weak field is already an error ("`free` cannot be used on weak `!` bindings"). The stored-reference hole is reached through a local: `ref found Node = me.target`.
+- An `all` loop over an entity type visits exactly that type, not its derived types (`AllAction.findMatchingEntityTypes`), so `all node Node { free node }` is safe as it is.
+- The ownership analysis already keeps one record per function (`TakeAction.FunctionFlow`) and solves it over the calls to a fixed point. It holds one coarse fact, `mayDestroy` ("this function may destroy something"). Step A adds facts per parameter to this record; it does not need a new pass.
+- Inheritance in today's sources outside the tests: `error Problem Error`, three entity chains in Rain (`Camera3D Node3D`, `Movable3D Node3D`, `OrbitCamera Camera3D`), and the object chains of the two OOP examples. 21 test files declare a derived type.
+
+## The rules
+
+1. **One category per chain.** A base has the category of the derived type. The one exception is a `tuple` with a `piece` base. Every other mix is an error at the derived type.
+2. **A base function is not redeclared.** A derived type that declares a function with the name and parameters of a base function is an error, until step 2 decides what it means. (See question 1: `Ez.Examples/OOP` does this today.)
+3. **`object`, `error`: no owning upcast.** A derived value cannot be given to an owner of a base type: an `in` parameter, an `out` return, a `var` local, field or global, or an item of a collection of the base type. Borrowing upcasts stay free.
+4. **`entity`: no upcast into a parameter that is freed.** A derived entity cannot be passed to a base-typed parameter (or be the `me` of a base function) that the function may `free`, directly or through the calls it makes. The error is at the upcast and names the chain: "`kill` frees `animal` (line 13), and a `Dog` passed as an `Animal` would be destroyed as an `Animal`".
+5. **Calls the fact cannot see.** A function value, a C callback and a trait call assume that a base-typed parameter is freed.
+6. **`entity`: no `free` of a stored base reference.** `free x` is allowed when the exact type of `x` is known: its type has no derived type, or `x` is a parameter or `me` (rule 4 covers the callers), an `all` loop variable, or a local that owns a value built in this function. Otherwise (`x` came from a field, a global or a call result) it is an error when the type has derived types. (See question 2 for where this error is reported.)
+
+## Work, in order
+
+Each stage ends with the suite green and a local commit, and Rain is rebuilt after any stage that changes what compiles.
+
+### Stage 0: one category per chain, and no redeclared base function
+
+- The check in `TypeDefine` that exists for `piece` becomes the general rule 1.
+- Rule 2, at the derived function.
+- Tests: one fail test per mix in the table of `PLAN_ALL.md`, one for a redeclared function. Spec: `Types.md`, "Inheritance"; the Review note there goes away.
+
+### Stage 1: `object` and `error` owning upcasts
+
+- Rule 3, in the places a value is given to an owner (the same places `rejectSharedOwner` looks at today).
+- Run report-only first over the tests, Rain and the examples, as in step 1a, to see what the rule rejects before switching it on.
+- Tests, spec (`Ownership.md`, `Types.md`), the Inheritance page.
+
+### Stage 2: per-parameter facts, and the entity rule
+
+- `FunctionFlow` gains "may free parameter N" and "may free `me`", with the token of the `free` and of the call that passes it on, solved with the existing fixed point.
+- Rule 4 at every upcast of an entity into a parameter, and rule 5.
+- The error names the chain.
+- Tests: direct, two calls deep, through `me`, recursion, a function value.
+
+### Stage 3: stored references
+
+- Rule 6. Needs "where did this binding come from", which the borrow tracking (`DataDefine.borrowSources`) already records for `ref` locals.
+
+### Stage 4: the other three per-parameter facts
+
+Built on the mechanism of Stage 2, one at a time, each with its own tests:
+
+- "returns a borrow of parameter N" (through a `tuple` field as well): closes the `tuple` that carries a borrow of a local out of its function, and the borrow of an inline field that the caller writes through.
+- "stores parameter N beyond the call": lets a `free { }` scope see an escape through a callee.
+- "may grow parameter N": lets the element-borrow check see growth inside a callee.
+
+### After the last stage
+
+- Remove the two step A entries from `TODO.md`, mark the step done in `PLAN_ALL.md`, delete this file.
+
+## Gotchas
+
+- **Generic code.** `List<Animal>.add(Person(...))` is an owning upcast through a type argument; rule 3 has to look at the bound type.
+- **`error` chains.** `error Problem Error` derives from the header type, which is not a user base; rule 3 does not apply to header types, and a `fault` handler that catches by base kind is the designed use.
+- **`me` in a base function.** `func me.die() { free me }` on `Animal` is fine for an `Animal` and an error when called on a `Dog`. The error is at the call, not at the function.
+- **Whole program.** Whether a type "has derived types" depends on every module that is loaded. A library function that frees a stored `Node` is valid until some program derives from `Node`.
+
+## Questions
+
+1. **Redeclared functions and the OOP example.** `Ez.Examples/OOP/Animals.z` has `greet` in `Animal`, `Person` and `President`: each derived type redeclares it, and the call picks by the static type. Rule 2 makes that an error "for now". The example then has to rename them (`greetPerson`) or lose the base one, which reads worse than today. The alternative is to keep redeclaring legal with the rule the compiler already follows (the static type decides, no dispatch) and write that rule down. **Recommended:** keep the decision (an error for now) and change the example to call `me.base.greet()`-style helpers only once step 2 defines it; until then the derived types use distinct names. This is the less pleasant example, but it keeps step 2 free to decide.
+2. **Where rule 6 is reported.** The `free` is in the base type's module and the derived type may be in another. **Recommended:** report at the `free`, and name a derived type: "`found` may be a `Leaf` (line 2 in 'Game.z'), which would be destroyed as a `Node`".
+3. **Stage 4 in this step, or its own step?** The three other facts close real holes but are not about base types. **Recommended:** keep them here as Stage 4, since the mechanism is fresh, and review after Stage 3 whether to continue or go on to step 2.
