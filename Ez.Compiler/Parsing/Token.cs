@@ -391,10 +391,12 @@ public struct Token
 
 	internal static readonly Source source_Ez_IO = new Source("IO");
 
-	internal static readonly Source source_Ez_Memory = new Source("Memory");
-	internal static readonly Source source_Ez_Object = new Source("Object");
-	internal static readonly Source source_Ez_Entity = new Source("Entity");
-	internal static readonly Source source_Ez_Error = new Source("Error");
+	internal static readonly Source source_Ez_Memory = new Source("MemoryBase");
+	internal static readonly Source source_Ez_Object = new Source("ObjectBase");
+	internal static readonly Source source_Ez_Entity = new Source("EntityBase");
+	internal static readonly Source source_Ez_Error = new Source("ErrorBase");
+	internal static readonly Source source_Ez_ObjectTrait = new Source("Object");
+	internal static readonly Source source_Ez_EntityTrait = new Source("Entity");
 
 	// C Library
 	internal static readonly Source source_C = new Source("C");

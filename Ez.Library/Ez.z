@@ -38,32 +38,36 @@ struct Number  = C.Double # TODO: Make alias to `Ez.Num64`?
 
 # ---
 
-memory Memory
+memory MemoryBase
 {
 	var me.next C.Void*
 	init(size C.Size) {} # NOTE: Needed for code-injection.
 }
 
-object Object
+object ObjectBase
 {
 	var me.genID UIntPtr # NOTE: Must be first to cast to `Weak` in `isValid` call.
 	var me.next C.Void*
 }
 
-entity Entity
+entity EntityBase
 {
 	var me.genID UIntPtr # NOTE: Must be first to cast to `Weak` in `isValid` call.
 	var me.next C.Void* # TODO: Make `UInt32` and use as index with SoA entity storage.
 	var me.index UInt32
 }
 
-error Error
+error ErrorBase
 {
 	var me.kind C.Void* # NOTE: Must be first; points at the per-type `EzErrorKind` descriptor.
 	var me.next C.Void*
 }
 
-error Problem Error
+# Any object and any entity. Every `object` implements `Object` and every `entity` implements `Entity`.
+trait Object ObjectBase { }
+trait Entity EntityBase { }
+
+error Problem ErrorBase
 {
 	var me.message Text
 	init(message Text) { me.message = message }

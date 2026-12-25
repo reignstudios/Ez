@@ -5,7 +5,7 @@ memory Buffer
 	init(count Int)
 	{
 		me.count = count
-		me.base(C.sizeof(Buffer) - C.sizeof(Memory))
+		me.base(C.sizeof(Buffer) - C.sizeof(MemoryBase))
 	}
 }
 

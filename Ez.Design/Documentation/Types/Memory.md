@@ -22,8 +22,8 @@ memory Samples
 
 	init(count Count)
 	{
-		var size C.Size = C.sizeof(Samples) - C.sizeof(Memory) + count * C.sizeof(Num)
-		me.base(size)           # Allocates. `size` is every byte after the `Memory` header.
+		var size C.Size = C.sizeof(Samples) - C.sizeof(MemoryBase) + count * C.sizeof(Num)
+		me.base(size)           # Allocates. `size` is every byte after the `MemoryBase` header.
 		me.count = count
 		C.String.memset(me.items, 0, count * C.sizeof(Num))
 	}

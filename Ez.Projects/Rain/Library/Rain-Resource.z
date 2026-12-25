@@ -10,7 +10,7 @@ memory Block<Item>
 	
 	init(count Count)
 	{
-		var size C.Size = C.sizeof(Block<Item>) - C.sizeof(Memory) + count * C.sizeof(Item)
+		var size C.Size = C.sizeof(Block<Item>) - C.sizeof(MemoryBase) + count * C.sizeof(Item)
 		me.base(size)
 		me.count = count
 		C.String.memset(me.items, 0, count * C.sizeof(Item))

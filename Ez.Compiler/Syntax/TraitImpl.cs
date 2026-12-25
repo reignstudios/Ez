@@ -83,6 +83,8 @@ internal sealed class TraitImpl
 		var tables = new List<TraitImpl>();
 		if (type.isTrait() || !type.isStoreHeap() || type.isMemory() || type.isGeneric() || type.isAlias()) return tables;
 		if (type.hasAttribute<ExternAttribute>() || type.freeFuncDefine == null || InitDefault.isHeaderType(type)) return tables;
+		var builtIn = type.findBuiltInImpl();
+		if (builtIn != null) tables.Add(builtIn);
 		var current = type;
 		while (current != null)
 		{
@@ -141,13 +143,14 @@ internal sealed class TraitImpl
 		validateEffects();
 	}
 
-	internal TraitImpl(TypeDefine type, TypeDefine trait, Module module, Token token)
+	// `isWritten` is false for `Object` and `Entity`, which every type of the category implements without an `impl`.
+	internal TraitImpl(TypeDefine type, TypeDefine trait, Module module, Token token, bool isWritten = true)
 	{
 		this.type = type;
 		this.trait = trait;
 		this.module = module;
 		this.token = token;
-		all.Add(this);
+		if (isWritten) all.Add(this);
 	}
 
 	// Every function a trait declares that some type implements. A call through a binding of the trait may run
@@ -250,7 +253,7 @@ internal sealed class TraitImpl
 
 		var category = this.trait.traitCategory;
 		if (category != null && category.keyToken.kind != this.type.keyToken.kind)
-			throw new Compiler.Error($"`{traitName}` is a trait of `{category.nameToken.toText()}`, so only an `{category.keyToken.toText()}` implements it, and `{typeName}` is declared as `{this.type.keyToken.toText()}`: {this.token.toError()}");
+			throw new Compiler.Error($"`{traitName}` is a trait of `{(category.isEntity() ? "Entity" : "Object")}`, so only an `{category.keyToken.toText()}` implements it, and `{typeName}` is declared as `{this.type.keyToken.toText()}`: {this.token.toError()}");
 
 		// A function the type already has is the one the trait uses, so the `impl` cannot write another.
 		foreach (var function in this.written)

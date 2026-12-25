@@ -44,6 +44,8 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 
 		if (type.isTrait())
 			throw new Compiler.Error($"A `trait` cannot implement a trait: {keyword.toError()}");
+		if (trait.isBuiltInTrait())
+			throw new Compiler.Error($"Every `{trait.traitCategory?.keyToken.toText()}` implements `{traitName}`, so it is not written: {keyword.toError()}");
 
 		if (module != type.ownModule && module != trait.ownModule)
 			throw new Compiler.Error($"`impl {typeName} as {traitName}` must be written in the module of `{typeName}` (`{type.ownModule?.textPath()}`) or of `{traitName}` (`{trait.ownModule?.textPath()}`): {keyword.toError()}");

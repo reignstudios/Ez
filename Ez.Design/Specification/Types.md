@@ -118,14 +118,14 @@ The sections below are normative; the table is a summary.
 
 ## `memory`
 - **Model intent**: Variable-sized heap instances with a single owner and no weak references. Used for buffers whose size is chosen at construction, such as transfer-data buffers. Like every Ez-managed heap instance, a `memory` instance lost inside a `free { ... }` scope stays alive until that scope drains, which keeps borrows of it safe from use-after-free there.
-- **Memory storage**: One variable-sized heap allocation, with an implicit `Memory` header containing `next`.
+- **Memory storage**: One variable-sized heap allocation, with an implicit `MemoryBase` header containing `next`.
 - **Memory management**: Automatically destructed (`_free`) when its owning `var` exits scope or via `free`. Uses `_lost` for deferred destruction in `free { ... }`. Destruction releases the allocation directly; there is no `_dead` list.
 - **Parameter type**: reference (`ref` default, `in`/`out` allowed)
 - **Allowed members**: `init`, `fini`, `func`, `iter`, `def`, `var`
-- **Inheritance**: Concrete types implicitly derive directly from `Memory`. Explicit bases and further derivation are not supported.
+- **Inheritance**: Concrete types implicitly derive directly from `MemoryBase`. Explicit bases and further derivation are not supported.
 - **Layout**: Fixed instance fields may be followed by one flexible array member. A flexible member is optional. `memory` is the only category that may declare one ([TypeMarks.md](TypeMarks.md)).
-- **Construction**: `me.base(size)` invokes the implicit `Memory` base constructor. `size` is the byte count beyond the `Memory` header, including the concrete type's fixed fields, any layout padding, and any trailing elements. Public constructor parameters can describe logical values such as count or capacity independently of the byte size.
-- **Raw storage**: Direct construction with `Memory(size)` provides unsafe raw storage. Access to trailing elements is unchecked.
+- **Construction**: `me.base(size)` invokes the implicit `MemoryBase` base constructor. `size` is the byte count beyond the `MemoryBase` header, including the concrete type's fixed fields, any layout padding, and any trailing elements. Public constructor parameters can describe logical values such as count or capacity independently of the byte size.
+- **Raw storage**: Direct construction with `MemoryBase(size)` provides unsafe raw storage. Access to trailing elements is unchecked.
 - **Additional rules**:
 	- Cannot be weakly referenced (`!`): the header has no `genID`.
 
@@ -204,6 +204,7 @@ The sections below are normative; the table is a summary.
 	- **Derived types**: an instance of a derived type is given with the table of the derived type: the functions of its base and its own destructors. A borrow through a base type is given with the table of the base type, which is the same for an `object`, because a borrow never destroys one.
 	- **As a type argument**: a generic type takes a trait as it takes an `object` type, so a `List<Shape>` holds owners of any shapes.
 	- **A call through a binding** may run any implementation. So it changes its receiver or an argument when any implementation does (`const`, and field access in [Modules.md](Modules.md)); it may grow a collection, store a borrow or return a part of a field when any implementation does ([Bindings.md](Bindings.md), [Ownership.md](Ownership.md)).
+- **`Object` and `Entity`** are two traits of the library without functions. Every `object` implements `Object` and every `entity` implements `Entity`, with no `impl`; writing one is an error. So `ref target Entity!` refers weakly to any entity, `func remove(target Entity) { free target }` frees any entity, a `List<Object>` owns any objects, and `<Item Object>` constrains a type parameter to the category. They are also what the base of a trait names.
 - **A trait of `Entity`** (`trait Killable Entity`): a binding of it always borrows, since no binding owns an entity, and it may be freed with `free`, which destroys the entity as the type it was converted from. So the conversion counts as a `free` of the entity for the rule in "Inheritance", and an entity is given to a binding of a trait only where its exact type is known:
 	- A function that gives its parameter or `me` to a binding of a trait cannot be passed an entity of a derived type.
 	- An entity read from a field, a global or the result of a call is not given to one when its type has derived types.
@@ -250,7 +251,7 @@ The sections below are normative; the table is a summary.
 
 - **One category per chain**: a base has the category of the derived type. Inheritance embeds the base, shares its functions and lets a derived instance stand in for it, and all three need both types to be stored, passed and destroyed the same way. A `struct` with an `object` base, an `object` with an `entity` base, and every other mix is an error at the derived type.
 	- The one exception is a `tuple`, which may inherit from a `piece` (see "`tuple`"). Only a `tuple` can inherit from a `tuple`.
-	- A `memory` type cannot declare a base or be used as a base. Its implicit `Memory` header is the sole exception.
+	- A `memory` type cannot declare a base or be used as a base. Its implicit `MemoryBase` header is the sole exception.
 - **No owning upcast** (`object`, `error`): nothing is dispatched at run time, so an instance is destroyed as the type its owner names. An owner of a base type therefore cannot be given a derived instance: a `var` local, field or global, an `in` parameter, an `out` return, and an item of a collection of the base type (`List<Base>`) all reject it. Otherwise the derived `fini` would not run and the derived fields would not be dropped. Borrowing through a base type (`ref`, a plain parameter, a weak `Base!`) is not restricted. Code that must own "whatever this is" waits for `trait`.
 - **No `free` through a base type** (`entity`): an entity is freed through any binding, and it is destroyed as the type that binding names. So a derived entity cannot reach a `free` through a base-typed binding:
 	- The compiler keeps one fact for every function and parameter: "may `free` what this parameter (or `me`) refers to", either directly or by passing it to a function for which the fact holds. A `ref` local set from a parameter stands for that parameter.
@@ -269,7 +270,7 @@ The sections below are normative; the table is a summary.
 
 - A type alias names a type, optionally supplying type names or forwarding its own generic parameters, as in `struct WithInt<T> = Pair<T, Int>`.
 - **Constraints.** A type parameter may be followed by one constraint, as in `object Frame<Item Shape>`. The type parameter of a function takes one the same way, `func show(T Shape, item T)`, and the rules below apply to it with the call in the place of the type argument. Type parameters and type arguments are separated by `,`, so two names without one are a parameter and its constraint; on a type argument (`Pair<Int Num>`) that is an error.
-	- The constraint is a trait, a category named by its header type (`Object` or `Entity`), or one of the two names the compiler answers itself:
+	- The constraint is a trait, which includes `Object` and `Entity` for any type of that category, or one of the two names the compiler answers itself:
 		- `Zeroable`: a type whose value is valid as zeroed storage. That is a number type, a `Bool`, an optional (`Thing?`), a weak reference (`Thing!`) and a pointer. `Array<Item Zeroable, def count Count>` requires it, because its items start as zeroed storage.
 		- `Numeric`: a number type. A `Bool` is not one. A `Numeric` parameter fits where `Zeroable` is required.
 		- Neither gives a value members. They are names of the constraint position only, and a type of the same name declared elsewhere is not looked up there.

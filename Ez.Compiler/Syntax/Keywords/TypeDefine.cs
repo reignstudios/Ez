@@ -42,9 +42,7 @@ public class GenericDefine : TypeDefine
 		this.constraintNode.resolveStructure(this.ownModule, this.ownScope, null);
 		var define = this.constraintNode.getTypeDefine();
 		define = define?.getTypeDefine() ?? define;
-		var isCategory = define != null && InitDefault.isHeaderType(define) &&
-			(define.keyToken.kind == Token.Kind.ObjectKeyword || define.keyToken.kind == Token.Kind.EntityKeyword);
-		if (define == null || this.constraintNode.getTypeName()?.hasDecorations() == true || (!define.isTrait() && !isCategory))
+		if (define == null || this.constraintNode.getTypeName()?.hasDecorations() == true || !define.isTrait())
 			throw new Compiler.Error($"The constraint of `{this.nameToken.toText()}` must be a trait, `Object`, `Entity`, `Zeroable` or `Numeric`: {this.nameToken.toError()}");
 		this.constraint = define;
 		return define;
@@ -86,10 +84,13 @@ public class GenericDefine : TypeDefine
 			throw new Compiler.Error($"`{ownerName}` requires `{parameter}` to be `{wantedName}`. Declare the type parameter as `{forwarded.nameToken.toText()} {wantedName}`: {token.toError()}");
 		}
 
-		if (!wanted.isTrait())
+		// `Object` and `Entity`: any type of the category.
+		if (wanted.isBuiltInTrait())
 		{
-			if (given.keyToken.kind == wanted.keyToken.kind) return;
-			throw new Compiler.Error($"`{ownerName}` requires `{parameter}` to be an `{wanted.keyToken.toText()}`, and `{given.nameToken.toText()}` is declared as `{given.keyToken.toText()}`: {token.toError()}");
+			var category = wanted.traitCategory!;
+			if (given.keyToken.kind == category.keyToken.kind && !given.isTrait()) return;
+			if (given.isTrait() && given.traitCategory == category) return;
+			throw new Compiler.Error($"`{ownerName}` requires `{parameter}` to be an `{category.keyToken.toText()}`, and `{given.nameToken.toText()}` is declared as `{given.keyToken.toText()}`: {token.toError()}");
 		}
 
 		var impl = given.findTraitImpl(wanted);
@@ -639,8 +640,14 @@ public class TypeDefine : KeyDefine
 			// The base of a `trait` names the category of the types that may implement it: `trait Killable Entity`.
 			if (this.isTrait())
 			{
-				if (baseActualType == null || !InitDefault.isHeaderType(baseActualType) ||
-					(baseActualType.keyToken.kind != Token.Kind.ObjectKeyword && baseActualType.keyToken.kind != Token.Kind.EntityKeyword))
+				// `trait Killable Entity`. The two built-in traits name their header type instead.
+				if (baseActualType != null && baseActualType.isBuiltInTrait())
+				{
+					if (baseActualType == Compiler.ezTrait_Entity) baseActualType = Compiler.ezType_Entity;
+					else baseActualType = Compiler.ezType_Object;
+				}
+				else if (!this.isBuiltInTrait()) baseActualType = null;
+				if (baseActualType == null || (baseActualType != Compiler.ezType_Object && baseActualType != Compiler.ezType_Entity))
 					throw new Compiler.Error($"The base of a `trait` is a category, `Object` or `Entity`, which limits the types that implement it: {this.nameToken.toError()}");
 				this.traitCategory = baseActualType;
 			}
@@ -781,8 +788,33 @@ public class TypeDefine : KeyDefine
 	}
 
 	// The `impl` that makes this type implement `trait`: its own, or the one of a base type.
+	internal bool isBuiltInTrait()
+	{
+		return this == Compiler.ezTrait_Object || this == Compiler.ezTrait_Entity;
+	}
+
+	// How this type implements `Object` or `Entity`: every type of the category does, with no function to supply.
+	private TraitImpl? builtInImpl;
+
+	internal TraitImpl? findBuiltInImpl()
+	{
+		if (this.builtInImpl != null) return this.builtInImpl;
+		if (this.isTrait() || InitDefault.isHeaderType(this) || this is GenericDefine) return null;
+		TypeDefine? trait = null;
+		if (this.isObject()) trait = Compiler.ezTrait_Object;
+		else if (this.isEntity()) trait = Compiler.ezTrait_Entity;
+		if (trait == null || this.ownModule == null) return null;
+		this.builtInImpl = new TraitImpl(this, trait, this.ownModule, this.nameToken, false);
+		return this.builtInImpl;
+	}
+
 	internal TraitImpl? findTraitImpl(TypeDefine trait)
 	{
+		if (trait.isBuiltInTrait())
+		{
+			var builtIn = this.findBuiltInImpl();
+			return builtIn != null && builtIn.trait == trait ? builtIn : null;
+		}
 		for (TypeDefine? type = this; type != null; type = type.getBaseDefine())
 		{
 			if (type.traitImpls == null) continue;

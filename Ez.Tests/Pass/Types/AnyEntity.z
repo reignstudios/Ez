@@ -1,0 +1,91 @@
+# `Entity` and `Object` are traits every entity and every object implements.
+# A binding of one refers to any instance of the category.
+var gone Int @public = 0
+
+entity Rat
+{
+	var me.life Int
+	init() { me.life = 2 }
+	fini() { gone += 1 }
+}
+
+entity Wall
+{
+	var me.height Int
+	init() { me.height = 3 }
+	fini() { gone += 10 }
+}
+
+object Crate
+{
+	var me.planks Int
+	init() { me.planks = 4 }
+	fini() { gone += 100 }
+}
+
+object Barrel
+{
+	init() { }
+	fini() { gone += 1000 }
+}
+
+# Frees any entity.
+func remove(target Entity)
+{
+	free target
+}
+
+object Tracker
+{
+	ref me.target Entity!
+	init() { me.target = nil }
+	func me.isTracking() Bool
+	{
+		if me.target { return true }
+		return false
+	}
+}
+
+# A type parameter constrained to a category.
+object Holder<Item Object>
+{
+	var me.item Item
+	init(in item Item) { me.item = take item }
+}
+
+init()
+{
+	ref rat = Rat()
+	ref wall = Wall()
+
+	var tracker = Tracker()
+	if tracker.isTracking() { C.Lib.exit(1) }
+	tracker.target = rat
+	if !tracker.isTracking() { C.Lib.exit(2) }
+
+	remove(rat)
+	if gone != 1 { C.Lib.exit(3) }
+	if tracker.isTracking() { C.Lib.exit(4) }
+
+	tracker.target = wall
+	ref any Entity = wall
+	free any
+	if gone != 11 { C.Lib.exit(5) }
+	if tracker.isTracking() { C.Lib.exit(6) }
+
+	# Owners of any objects.
+	if true
+	{
+		var things = List<Object>()
+		things.add(Crate())
+		things.add(Barrel())
+		things.add(Crate())
+	}
+	if gone != 1211 { C.Lib.exit(7) }
+
+	if true
+	{
+		var holder = Holder<Crate>(Crate())
+	}
+	if gone != 1311 { C.Lib.exit(8) }
+}

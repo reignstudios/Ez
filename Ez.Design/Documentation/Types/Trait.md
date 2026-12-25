@@ -80,6 +80,7 @@ init()
 - Through the binding only the functions of the trait are reached. Nothing converts back to the type, and a binding is not copied.
 - A `struct` or another value type uses a trait as a constraint: `<Item Shape>` on a type, `func show(T Shape, item T)` or `func show(item <T Shape>)` on a function. See [Generics](Generics.md).
 - A trait may be limited to one category: `trait Killable Entity`. A binding of such a trait may be freed.
+- `Entity` and `Object` are traits themselves: every entity implements `Entity` and every object implements `Object`. `ref target Entity!` refers to any entity.
 - A function that implements a trait function cannot `fail` or `fault` yet.
 
 ## Status

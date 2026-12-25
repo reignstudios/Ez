@@ -9,7 +9,7 @@ memory ItemBuffer
 	var me.items[] Item
 	init(count Count)
 	{
-		var size C.Size = C.sizeof(ItemBuffer) - C.sizeof(Memory) + count * C.sizeof(Item)
+		var size C.Size = C.sizeof(ItemBuffer) - C.sizeof(MemoryBase) + count * C.sizeof(Item)
 		me.base(size)
 		me.count = count
 		me.items[count - 1].value = 42
@@ -21,14 +21,14 @@ memory FixedBuffer
 	var me.value Int
 	init(value Int)
 	{
-		me.base(C.sizeof(FixedBuffer) - C.sizeof(Memory))
+		me.base(C.sizeof(FixedBuffer) - C.sizeof(MemoryBase))
 		me.value = value
 	}
 }
 
 init()
 {
-	out raw = Memory(C.sizeof(Item))
+	out raw = MemoryBase(C.sizeof(Item))
 	free raw
 	out list = List<Int>(4)
 	if list.count != 0 { C.Lib.exit(23) }

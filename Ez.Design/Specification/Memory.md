@@ -9,10 +9,10 @@ This file covers the runtime side of `object`, `entity` and `memory`: instance h
 - Native heap types have a `_lost` root. Objects and entities also have a `_dead` root:
 	- `_lost`: The head of the single list of instances awaiting destruction. Each instance remains alive until the scope it was lost in exits.
 	- `_dead`: Destroyed instances available for allocation reuse.
-- Heap instances have a standard-library header as their inheritance root: `Object`, `Entity`, or `Memory`. Native heap types without an explicit base inherit the corresponding header implicitly.
+- Heap instances have a standard-library header as their inheritance root: `ObjectBase`, `EntityBase`, `MemoryBase`, or `ErrorBase` for an `error`. The header types are rarely written. The names `Object` and `Entity` are traits that mean any object and any entity ([Types.md](Types.md), "`trait`"). Native heap types without an explicit base inherit the corresponding header implicitly.
 	- `next`: A **Next Pointer** ("freelist") to the next `lost` or `dead` item.
-	- `genID` (`Object` and `Entity` only): A pointer-sized unsigned **Generation ID** (`UIntPtr`) used for weak (`!`) binding validity checks. A weak reference stores the target pointer and a snapshot of this generation. `x != nil` checks that the pointer is non-null and the generation still matches; `x == nil` is true for either a null or a stale weak reference.
-	- `index` (`Entity` only): The `UInt32` index in the concrete entity type's backing storage.
+	- `genID` (`ObjectBase` and `EntityBase` only): A pointer-sized unsigned **Generation ID** (`UIntPtr`) used for weak (`!`) binding validity checks. A weak reference stores the target pointer and a snapshot of this generation. `x != nil` checks that the pointer is non-null and the generation still matches; `x == nil` is true for either a null or a stale weak reference.
+	- `index` (`EntityBase` only): The `UInt32` index in the concrete entity type's backing storage.
 
 ## Drop points and `free { ... }` scopes
 

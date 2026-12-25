@@ -21,8 +21,8 @@ Part of the [Ez language specification](../Overview.md).
 - **Base call**: Passes the address of the embedded base subobject. It can occur anywhere in the initializer and does not allocate or register a second instance.
 
 ### Variable-Size Heap Storage (`memory`)
-- **Construction**: The `Memory` base constructor allocates `sizeof(Memory) + size` bytes and initializes the header. The concrete constructor treats that allocation as storage for its own type and runs its initializer on it.
-- **Base call**: Only `Memory` takes a required `size C.Size` parameter. Concrete constructors choose their own parameters and may compute the size in local variables before calling `me.base(size)`. The call evaluates its argument once and assigns the allocated storage to `me`. Using `me` before the call, and omitting or repeating the call on a path, are compile errors ("Full setup").
+- **Construction**: The `MemoryBase` base constructor allocates `sizeof(MemoryBase) + size` bytes and initializes the header. The concrete constructor treats that allocation as storage for its own type and runs its initializer on it.
+- **Base call**: Only `MemoryBase` takes a required `size C.Size` parameter. Concrete constructors choose their own parameters and may compute the size in local variables before calling `me.base(size)`. The call evaluates its argument once and assigns the allocated storage to `me`. Using `me` before the call, and omitting or repeating the call on a path, are compile errors ("Full setup").
 
 ## Full setup
 
