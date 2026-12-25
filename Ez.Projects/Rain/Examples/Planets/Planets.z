@@ -109,7 +109,7 @@ init()
 	
 	camera = Camera3D(context, 0.35)
 	if !camera { fatal "No camera." }
-	camera.place.position = Vec3D(0.0, 16.0, 22.0)
+	camera.place.position = Vec3D(0.0, 20.0, 28.0)
 	camera.lookAt(Vec3D(0.0, 0.0, 0.0))
 	
 	Sun(cubeMesh)
