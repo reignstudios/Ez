@@ -1,0 +1,208 @@
+using Rain
+using Ez.Math
+
+# A transform hierarchy as a prefab.
+#
+# A `Planet` is one entity with three nodes: the planet itself (its root, with the `Place3D` of `Node3D`),
+# its moon, and the satellite of the moon. Each node has an `Orbit`, which is its local transform, and a
+# `Place3D`, which is its place in the world. One `all` loop turns local into world for every node of every
+# planet: `up parent Place3D?` is the place of the node above, and nodes above are visited first.
+
+# --- Rendering --- #
+
+var context Context
+var pipe RenderPipe
+
+ref camera Camera3D!
+var cubePreset MeshPreset3D
+var cubeMesh MeshResource3D
+
+var prevTime Num = 0
+
+def basePath = "bin/Shaders"
+def vertPath = "Unlit_VertColor.vert"
+def fragPath = "Unlit_VertColor.frag"
+
+# --- The prefab --- #
+
+# Where a node is, seen from the node above it: on a circle around it, turning with it.
+aspect Orbit
+{
+	var me.radius Num
+	var me.speed Num    # Turns per second, in radians.
+	var me.angle Num
+	
+	init() { me.radius = 0.0  me.speed = 0.0  me.angle = 0.0 }
+	init(radius Num, speed Num, angle Num)
+	{
+		me.radius = radius
+		me.speed = speed
+		me.angle = angle
+	}
+}
+
+entity Planet Node3D
+{
+	var me.orbit Orbit                  # Around the sun, at the origin.
+	var me.scale Scale1D
+	var me.mesh MeshInstance3D
+	
+	var me.moon
+	{
+		var it.place Place3D
+		var it.orbit Orbit              # Around the planet.
+		var it.scale Scale1D
+		var it.mesh MeshInstance3D
+		
+		var it.satellite
+		{
+			var it.place Place3D
+			var it.orbit Orbit          # Around the moon.
+			var it.scale Scale1D
+			var it.mesh MeshInstance3D
+		}
+	}
+	
+	def me.satellite = me.moon.satellite
+	
+	init(mesh MeshResource3D, radius Num, speed Num, angle Num)
+	{
+		me.base()
+		me.orbit = Orbit(radius, speed, angle)
+		me.scale = Scale1D(0.6)
+		me.mesh = MeshInstance3D(mesh)
+		
+		me.moon.orbit = Orbit(1.8, speed * 3.0, angle)
+		me.moon.scale = Scale1D(0.3)
+		me.moon.mesh = MeshInstance3D(mesh)
+		
+		me.satellite.orbit = Orbit(0.7, speed * -7.0, angle)
+		me.satellite.scale = Scale1D(0.12)
+		me.satellite.mesh = MeshInstance3D(mesh)
+	}
+}
+
+# The sun has no orbit: it stays where a `Node3D` starts, at the origin.
+entity Sun Node3D
+{
+	var me.scale Scale1D
+	var me.mesh MeshInstance3D
+	
+	init(mesh MeshResource3D)
+	{
+		me.base()
+		me.scale = Scale1D(1.2)
+		me.mesh = MeshInstance3D(mesh)
+	}
+}
+
+# ---
+
+init()
+{
+	context = Context("Planets", 1280, 720, SDL.window_resizable)
+	pipe = RenderPipe(context, true, basePath, vertPath, fragPath, false, 0, 0)
+	
+	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
+	cubeMesh = MeshResource3D(context, cubePreset)
+		!? fatal "Mesh setup failed"
+	
+	camera = Camera3D(context, 0.35)
+	if !camera { fatal "No camera." }
+	camera.place.position = Vec3D(0.0, 16.0, 22.0)
+	camera.lookAt(Vec3D(0.0, 0.0, 0.0))
+	
+	Sun(cubeMesh)
+	Planet(cubeMesh, 5.0, 0.5, 0.0)
+	Planet(cubeMesh, 9.0, 0.3, 2.0)
+	Planet(cubeMesh, 13.0, 0.2, 4.0)
+	
+	prevTime = getTime()
+	runLoop()
+}
+
+func getTime() Num
+{
+	return SDL.getTicks() / 1000.0
+}
+
+func runLoop()
+{
+	for { # Run forever.
+		var event SDL.Event
+		for SDL.pollEvent(event) {
+			match event.type {
+				SDL.EventType.quit { return }
+				SDL.EventType.key_down {
+					if event.key.scancode == SDL.scancode_escape { return }
+				}
+			}
+		}
+		
+		var newTime = getTime()
+		var delta = newTime - prevTime
+		prevTime = newTime
+		
+		update(delta)
+		render()
+	}
+}
+
+# --- The hierarchy --- #
+
+# A turn around the up axis.
+func turnY(angle Num) Basis3D
+{
+	var c = angle.cos()
+	var s = angle.sin()
+	return Basis3D(Vec3D(c, 0.0, -s), Vec3D(0.0, 1.0, 0.0), Vec3D(s, 0.0, c))
+}
+
+# `inner` as seen from outside `outer`.
+func compose(outer Basis3D, inner Basis3D) Basis3D
+{
+	return Basis3D(outer.transform(inner.x), outer.transform(inner.y), outer.transform(inner.z))
+}
+
+func update(delta Time)
+{
+	all orbit Orbit { orbit.angle += orbit.speed * delta }
+	
+	# Local to world, for every node of every planet. The nodes above are visited first, so the place of
+	# the node above is complete when the one below reads it. A planet has no node above it.
+	all place Place3D, orbit Orbit, up parent Place3D?
+	{
+		var turn = turnY(orbit.angle)
+		var offset = turn.transform(Vec3D(orbit.radius, 0.0, 0.0))
+		if parent {
+			place.basis = compose(parent.basis, turn)
+			place.position = parent.position + parent.basis.transform(offset)
+		}
+		else {
+			place.basis = turn
+			place.position = offset
+		}
+	}
+}
+
+func render()
+{
+	var step = RenderStep(context)
+	if !step.hasTarget() {
+		step.submit()
+		return
+	}
+	step.begin(pipe, true, true)
+	
+	var pass = RenderPass(pipe, step)
+	
+	# Every node that can be drawn, of the sun and of the planets.
+	all place Place3D, scale Scale1D, mesh MeshInstance3D
+	{
+		MeshInstance3D.pushTo(step, camera.viewPort, place.position, place.basis, scale.value)
+		mesh.drawTo(pass)
+	}
+	
+	pass.end()
+	step.submit()
+}

@@ -67,7 +67,7 @@ init()
 - A node is declared in an `entity`, an `object` or a `piece`, or inside another node. Not in a generic type.
 - Inside a node, `it` is the node and `me` is the host. Fields and functions of the node are declared with `it`.
 - A node is reached through its host and can be borrowed. It is never a local, a copy, an argument that is taken, or an item of a collection.
-- A node is not constructed with arguments. In the host's `init` its fields start at their defaults and are then assigned. A node may declare an `init()` of its own for a field that has no default.
+- A node is not constructed with arguments. In the host's `init` its fields start at their defaults and are then assigned. A field that has no default must be assigned there, or by an `init()` the node declares itself.
 - A node may implement a trait with `impl as SomeTrait { }`. The trait is used from an `all` loop, with `up`; see [Prefabs](../ECS/Prefabs.md).
 - A `def` path name stores nothing, names fields only, and cannot reuse the name of a field or function.
 - `impl me.node` extends a node declared above it, in the module of the type.

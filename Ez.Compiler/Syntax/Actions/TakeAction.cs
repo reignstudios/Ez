@@ -904,6 +904,11 @@ public class TakeAction : KeyAction
 	private static void recordFieldSetup(Node lhs, OwnershipState state)
 	{
 		if (setupOwner() is not TypeDefine owner) return;
+		if (nodeFieldOfMe(lhs) is VarDefine nodeField && isRequiredNodeField(nodeField))
+		{
+			state.setUp(nodeField);
+			return;
+		}
 		if (lhs is not DotOperator dot || unwrapParentheses(dot.nodeA) is not Name { isMe: true }) return;
 		if (usesInheritedField(dot, owner, state)) return;
 		if (dot.nodeB is not Name { define: VarDefine field } || !isSetupField(field, owner)) return;
@@ -949,6 +954,46 @@ public class TakeAction : KeyAction
 		state.setUp(initBasePart);
 	}
 
+	// A field of a node that has no default, where the node declares no `init()` of its own: the node's defaults
+	// leave it out, and the `init` of the host assigns it (`me.moon.mesh = MeshInstance3D(mesh)`).
+	internal static bool isRequiredNodeField(VarDefine field)
+	{
+		if (field.ownDefine is not TypeDefine { nodeHost: not null } node || !isSetupField(field, node)) return false;
+		if (field.getTypeDefine()?.nodeHost != null) return false;
+		var written = InitDefault.findInit(node);
+		if (written != null && !written.isInjectedInit) return false;
+		return InitDefault.of(field, field.getTypeName(), out _) == InitDefaultKind.None;
+	}
+
+	// The fields of the nodes of `owner` that an `init` of it must assign, with the path each is written by.
+	private static void requiredNodeFields(TypeDefine owner, string path, List<(VarDefine field, string path)> into, int depth)
+	{
+		if (depth > 16 || owner.definition is not CodeScope { varDefines: not null } scope) return;
+		foreach (var field in scope.varDefines)
+		{
+			if (!isSetupField(field, owner)) continue;
+			var name = path + "." + field.nameToken.toText();
+			var type = field.getTypeDefine();
+			if (type != null && type.nodeHost != null)
+			{
+				var written = InitDefault.findInit(type);
+				if (written == null || written.isInjectedInit) requiredNodeFields(type, name, into, depth + 1);
+			}
+			else if (depth != 0 && isRequiredNodeField(field)) into.Add((field, name));
+		}
+	}
+
+	// `me.moon.mesh`: the field of a node of the instance an `init` is building, or null.
+	private static VarDefine? nodeFieldOfMe(Node node)
+	{
+		if (node is not DotOperator dot || dot.nodeB is not Name { define: VarDefine field }) return null;
+		if (field.ownDefine is not TypeDefine { nodeHost: not null }) return null;
+		Node root = dot.nodeA;
+		while (unwrapParentheses(root) is DotOperator inner) root = inner.nodeA;
+		if (unwrapParentheses(root) is not Name { isMe: true }) return null;
+		return field;
+	}
+
 	// A node (`var me.body { ... }`) has no type to construct it with, so it is never assigned as a whole:
 	// it gets its defaults before the first statement that uses a part of it.
 	private static bool defaultNodeField(VarDefine field, DotOperator dot, OwnershipState state)
@@ -981,6 +1026,8 @@ public class TakeAction : KeyAction
 	private static void recordFieldRead(DotOperator dot, OwnershipState state)
 	{
 		if (setupOwner() is not TypeDefine owner || dot.token.isGenerated()) return;
+		if (setupDiscovery == null && nodeFieldOfMe(dot) is VarDefine nodeField && isRequiredNodeField(nodeField) && !state.isSetUp(nodeField))
+			throw new Compiler.Error($"`{nodeField.nameToken.toText()}` is used before it is assigned. It has no default, so assign it as a whole first; its parts can be changed after that: {dot.token.toError()}");
 		if (unwrapParentheses(dot.nodeA) is not Name { isMe: true }) return;
 		if (usesInheritedField(dot, owner, state)) return;
 		if (dot.nodeB is not Name { define: VarDefine field } || !isSetupField(field, owner)) return;
@@ -1017,7 +1064,11 @@ public class TakeAction : KeyAction
 				{
 					var reason = InitDefault.describeMissing(field, field.getTypeName());
 					if (analyzedFunction!.isInjectedInit && owner.nodeHost != null)
-						throw new Compiler.Error($"The node `{owner.nodeField}` of `{owner.nodeHost.nameToken.toText()}` needs an `init()` of its own that assigns `{name}`: {reason}: {field.nameToken.toError()}");
+					{
+						// The defaults of a node leave out a field that has none: the `init` of the host assigns it.
+						state.setUp(field);
+						continue;
+					}
 					if (analyzedFunction!.isInjectedInit)
 						throw new Compiler.Error($"`{owner.nameToken.toText()}` needs an `init` that assigns `{name}`: {reason}: {field.nameToken.toError()}");
 					throw new Compiler.Error($"Assign `{name}` {point}: {reason}: {where.toError()}");
@@ -1036,6 +1087,22 @@ public class TakeAction : KeyAction
 			}
 		}
 		if (hoist != null && (!hoist.needsBase || hoist.hasInitCall || state.mayBeSetUp(initBasePart))) return setup;
+
+		// What the nodes left for this `init` to assign.
+		if (hoist == null && !(analyzedFunction!.isInjectedInit && owner.nodeHost != null) && !state.isSetUp(initDelegated))
+		{
+			var required = new List<(VarDefine field, string path)>();
+			requiredNodeFields(owner, owner.nodeHost != null ? "it" : "me", required, 0);
+			foreach (var entry in required)
+			{
+				if (Lowering.initReports(analyzedFunction!))
+					throw new Compiler.Error($"An `init` that can fail cannot build `{entry.path}` yet: `{entry.field.getTypeName()!.token.toText()}` has no `init()`, so the node cannot be given back half-built. Give the type an `init()`, or the node an `init()` of its own: {where.toError()}");
+				if (state.isSetUp(entry.field)) continue;
+				var reason = InitDefault.describeMissing(entry.field, entry.field.getTypeName());
+				throw new Compiler.Error($"Assign `{entry.path}` {point}: {reason}: {where.toError()}");
+			}
+		}
+
 		setup.basePart = pendingBase(owner, state, where, point);
 		return setup;
 	}

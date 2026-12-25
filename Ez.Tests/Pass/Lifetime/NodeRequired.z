@@ -1,0 +1,35 @@
+# A field of a node that has no default is assigned by the `init` of the host, at any depth.
+aspect Place { var me.x Int  init(x Int) { me.x = x } }
+struct Tag { var me.id Int  init(id Int) { me.id = id } }
+
+entity Ship
+{
+	var me.place Place
+	var me.hull
+	{
+		var it.place Place
+		var it.armor Int                # Has a default.
+		var it.tag Tag
+		var it.gun { var it.place Place }
+	}
+	init(x Int)
+	{
+		me.place = Place(x)
+		me.hull.armor = 4               # The node gets its defaults here; `place`, `tag` and `gun.place` wait.
+		me.hull.place = Place(x + 1)
+		me.hull.tag = Tag(x)
+		if x > 5 { me.hull.gun.place = Place(100) }
+		else { me.hull.gun.place = Place(x + 2) }
+	}
+}
+
+init()
+{
+	ref a = Ship(1)
+	ref b = Ship(10)
+	var sum = 0
+	all place Place { sum = sum + place.x }
+	if sum != 1 + 2 + 3 + 10 + 11 + 100 { C.Lib.exit(1) }
+	if a.hull.tag.id != 1 or b.hull.armor != 4 { C.Lib.exit(2) }
+	IO.print("ok")
+}

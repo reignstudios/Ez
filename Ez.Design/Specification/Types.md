@@ -176,7 +176,8 @@ The sections below are normative; the table is a summary.
 	- A node cannot be generic, and its host cannot be a generic type.
 - **A node is never a value of its own.** It is reached through its host (`player.body.armor`) and can be borrowed (`ref body = player.body`). It cannot be held by a local, copied, assigned as a whole, passed as `in` or `out`, or be a type argument.
 - **Setup.** A node has no constructor to call. In the `init` of its host it gets the defaults of its fields before the first statement that uses a part of it, and its parts are then assigned (`me.body.armor = 5`, `me.body.place = Place(1)`).
-	- A field of a node that has no default ([Construction.md](Construction.md)) is assigned by an `init()` the node declares itself, which then runs in place of the defaults. It takes no arguments and has no name. Without one, such a field is an error.
+	- A field of a node that has no default ([Construction.md](Construction.md)) is left out of the node's defaults, and the `init` of the host assigns it as a whole (`me.moon.mesh = MeshInstance3D(mesh)`): on every path before the `init` ends, and before a part of it is used. This holds at any depth (`me.moon.satellite.mesh`). An `init` that can fail cannot build such a field yet.
+	- A node may instead declare an `init()` of its own, which then runs in place of its defaults and assigns every such field. It takes no arguments and has no name.
 - **Path names.** `def me.rightArm = me.body.chest.rightArm` declares another name for a field at a path inside the type. `player.rightArm` then means `player.body.chest.rightArm`, as a value and as the target of an assignment; nothing is stored for it. Inside a node the path starts at `it` (`def it.arm = it.rightArm`).
 	- The path names fields only, and each must exist. A step may be another path name.
 	- The name cannot be that of a field or a function of the type.

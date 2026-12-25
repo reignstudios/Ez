@@ -1,0 +1,4 @@
+# A field of a node that has no default is assigned on every path of the host's `init`.
+aspect Place { var me.x Int  init(x Int) { me.x = x } }
+entity Ship { var me.hull { var it.place Place }  init(x Int) { if x > 0 { me.hull.place = Place(x) } } }
+init() { Ship(1) }

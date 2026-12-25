@@ -390,6 +390,8 @@ Case 3 needs a fact per function, "may free an entity of type X", next to step A
 - **Objects and named pieces with aspects are hosts.** They get their arrays, a hidden index and the same registration and swap-remove as an entity, only when they declare an aspect. An object host gives its rows back when dropped, or when its `init` fails. A piece host is built in a field of its host and never moves; every way to move or copy one is an error.
 - **`def me.rightArm = me.body.chest.rightArm`** is a path name: the compiler writes the path out wherever the name is used. **`impl me.body.chest { ... }`** adds fields, nodes and functions to a node, from the type's body or from an `impl` of it, which is what a generated file needs.
 
+**Found by the first Rain trial (`Examples/Planets`, 2026-12-25):** a node could not hold an aspect whose `init` takes arguments, such as `MeshInstance3D`, because a node only had defaults. Now such a field is left out of the node's defaults and the host's `init` assigns it, checked like a field of the host itself.
+
 **Not built, and why:**
 
 - **The parent parameter, data form: built 2026-12-25.** `all place Place, up parent Place { ... }` binds an aspect of the nearest node above, as a direct reference; `up parent Place?` also visits the nodes with nothing above and gives `nil` there. Each `up` parameter finds its own node. A table with an `up` column is not shared between loops.

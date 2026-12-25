@@ -1,0 +1,4 @@
+# A field of a node that has no default is assigned before a part of it is used.
+aspect Place { var me.x Int  init(x Int) { me.x = x } }
+entity Ship { var me.hull { var it.place Place }  init() { me.hull.place.x = 2  me.hull.place = Place(1) } }
+init() { Ship() }
