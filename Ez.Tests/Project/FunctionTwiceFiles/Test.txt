@@ -1,0 +1,6 @@
+# A function written in two files of one module with the same parameters is refused, and both are named.
+
+fail check Main
+output `title() Text` is written twice with the same parameters
+output Window.z
+output Window-Other.z

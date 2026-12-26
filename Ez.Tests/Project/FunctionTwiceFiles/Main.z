@@ -1,0 +1,4 @@
+init main()
+{
+	IO.print(Window.title())
+}

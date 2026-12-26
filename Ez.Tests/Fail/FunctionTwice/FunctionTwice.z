@@ -1,0 +1,9 @@
+# A function is written once for each list of parameters.
+func title() Text { return "one" }
+func title(n Int) Text { return "number" }
+func title() Text { return "two" }
+
+init main()
+{
+	IO.print(title())
+}

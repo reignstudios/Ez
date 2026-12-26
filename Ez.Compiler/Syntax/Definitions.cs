@@ -622,6 +622,26 @@ public class CodeScope : Scope
 			node.resolveStructure(node is NamedDefine { extensionScope: not null } extension ? extension.ownModule : ownModule, this, null);
 		}
 		this.validateNumericOverloads();
+		this.validateDuplicateFunctions();
+	}
+
+	// A function written twice with the same parameters would be one name twice in the generated code.
+	private void validateDuplicateFunctions()
+	{
+		if (this.funcDefines == null) return;
+		for (var i = 0; i < this.funcDefines.Length; ++i)
+		{
+			var first = this.funcDefines[i];
+			if (first.nameToken.isGenerated()) continue;
+			for (var j = 0; j < i; ++j)
+			{
+				var second = this.funcDefines[j];
+				if (second.nameToken.isGenerated()) continue;
+				if (first.keyToken.kind != second.keyToken.kind || (first.meToken == null) != (second.meToken == null)) continue;
+				if (!first.nameToken.isText(second.nameToken) || !TypeDefine.hasSameParameters(first, second)) continue;
+				throw new Compiler.Error($"`{TraitImpl.describe(first)}` is written twice with the same parameters ({second.nameToken.toError()}). Remove one, or give one other parameters: {first.nameToken.toError()}");
+			}
+		}
 	}
 
 	private void validateNumericOverloads()

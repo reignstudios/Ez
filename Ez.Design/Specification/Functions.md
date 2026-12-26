@@ -34,7 +34,7 @@ struct Counter
 
 ## Overloads
 
-Functions in one scope may share a name when their parameter lists differ, as `IO.print(message Text)` and `IO.print(message const C.Char*)` do. Initializers overload the same way.
+Functions in one scope may share a name when their parameter lists differ, as `IO.print(message Text)` and `IO.print(message const C.Char*)` do. Initializers overload the same way. A function written twice in one scope with the same name and the same parameters is an error, which names both; the files of a module are one scope.
 
 Overloads in the same scope, including initializers, cannot differ solely in their numeric value parameter types. Numeric pointers and references retain their distinct types for overload declarations. A `Bool` is not a number ([Numerics.md](Numerics.md), "`Bool`"), so a `Bool` parameter beside a number parameter makes two overloads: `show(value Bool)` and `show(value Int)` may both be declared.
 
