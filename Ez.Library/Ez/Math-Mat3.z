@@ -1,7 +1,7 @@
 struct Mat3 = M3x3<Num>
 #struct Matrix3x3 = M3x3<Number>
 
-struct M3x3<T>
+struct M3x3<T> @GLSL("mat3")
 {
 	var me.x V3D<T>
 	var me.y V3D<T>
@@ -16,7 +16,7 @@ struct M3x3<T>
 		me.z = V3D<T>(0, 0, 1)
 	}
 	
-	init(x V3D<T>, y V3D<T>, z V3D<T>)
+	init(x V3D<T>, y V3D<T>, z V3D<T>) @GLSL("mat3")
 	{
 		me.x = x
 		me.y = y
@@ -52,7 +52,7 @@ struct M3x3<T>
 		
 	# ---
 
-	func me.transform(v V3D<T>) V3D<T>
+	func me.transform(v V3D<T>) V3D<T> @GLSL("*")
 	{
 		return V3D<T>(
 			me.x.x * v.x + me.y.x * v.y + me.z.x * v.z,
@@ -61,7 +61,7 @@ struct M3x3<T>
 		)
 	}
 
-	func me.transform(m M3x3<T>) M3x3<T>
+	func me.transform(m M3x3<T>) M3x3<T> @GLSL("*")
 	{
 		return M3x3<T>(
 			me.transform(m.x),

@@ -1,10 +1,10 @@
 using Ez.Math
 
-# A variable of a shader module is handed to the GPU as its bytes. A `Vec3` followed by a number sits
-# elsewhere under the GPU's rules, so the struct is refused.
+# A variable of a shader module is handed to the GPU as its bytes. A `Vec3` after a number starts on
+# byte 4 in memory and on byte 16 under the GPU's rules, so the struct is refused.
 module Effect GPU.Shader
 {
-	struct Light { var me.direction Vec3  var me.strength Num }
+	struct Light { var me.strength Num  var me.direction Vec3 }
 	struct Surface { var me.position Vec4 }
 
 	var light Light

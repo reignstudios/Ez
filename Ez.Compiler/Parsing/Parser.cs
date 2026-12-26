@@ -2340,6 +2340,13 @@ public struct Parser
 		if (this.token.kind == Token.Kind.UpperCaseWord)
 		{
 			if (this.token.isText(Lexer.cAttribute)) return parseCAttribute();
+			if (this.token.isText(Lexer.glslAttribute))
+			{
+				this.readAttributeStart();
+				var shaderName = new GLSLAttribute(this.parseLiteral());
+				this.readAtrributeStop();
+				return shaderName;
+			}
 		}
 
 		throw new Compiler.Error($"Unknown Attribute - {this.token.toError()}"); ;

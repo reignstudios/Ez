@@ -48,6 +48,50 @@ internal sealed class ShaderStage
 	internal List<IrLocal> buffers = new(); // The `GPU.Buffer<T>` variables the stage reads, and
 	internal List<IrLocal> textures = new(); // the `GPU.Texture2D` ones, each in the order the module declares them.
 	internal Dictionary<string, string> intrinsics = new(); // Library functions the shader language has its own form for, by the name they are called by.
+	internal Dictionary<string, FuncDefine> mapped = new(); // Functions the shader language has itself (`@GLSL`), by the name they are called by.
+	private readonly Dictionary<string, string?> shaderNames = new();
+
+	// What the shader language calls a struct it has itself (`@GLSL("vec3")` on the type), or null.
+	internal string? shaderName(IrType type)
+	{
+		if (type.kind == IrTypeKind.Pointer) type = type.target!;
+		if (type.kind != IrTypeKind.Struct || type.name == null) return null;
+		if (this.shaderNames.TryGetValue(type.name, out var known)) return known;
+		var attribute = this.lowering.defineOf(type)?.getAttribute<GLSLAttribute>();
+		string? name = attribute == null ? null : attribute.name().Trim('"');
+		this.shaderNames[type.name] = name;
+		return name;
+	}
+
+	internal bool isShaderVector(IrType type)
+	{
+		var name = this.shaderName(type);
+		return name != null && name.StartsWith("vec");
+	}
+
+	internal bool isShaderMatrix(IrType type)
+	{
+		var name = this.shaderName(type);
+		return name != null && name.StartsWith("mat");
+	}
+
+	// A mapped call's arguments: whether the first is the value an `init` fills, and whether the last is where the result goes.
+	internal static void mappedShape(FuncDefine define, string symbol, int argumentCount, out bool fills, out bool hasResultPlace)
+	{
+		var declared = define.parameters == null ? 0 : define.parameters.Length;
+		var isInit = define.keyToken.kind == Token.Kind.InitKeyword;
+		fills = isInit && symbol.EndsWith(Lowering.initSuffix);
+		var expected = declared;
+		if (fills || (!isInit && define.meToken != null)) expected += 1;
+		hasResultPlace = argumentCount == expected + 1;
+	}
+
+	// `@GLSL("+=")`: an operator that changes its receiver.
+	internal static bool isCompound(string name)
+	{
+		return name.Length == 2 && name[1] == '=' && !char.IsLetter(name[0]) && name[0] != '=' && name[0] != '!' && name[0] != '<' && name[0] != '>';
+	}
+
 	internal List<string> writtenBuffers = new(); // Of the buffers: the ones a compute stage also writes, by symbol.
 	internal IrLocal? workIndex; // The `GPU.WorkIndex` parameter of a compute stage, when it has one.
 	internal const string bufferSet = "set";
@@ -203,7 +247,8 @@ internal sealed class ShaderStage
 		if (fields == null) throw this.refuse(function, statement, $"hold a `{symbol}`: it is not a struct of numbers");
 		this.fields[symbol] = fields;
 		foreach (var field in fields) this.checkType(function, statement, field.type, false);
-		this.structs.Add(type);
+		// A type the shader language has itself is not declared.
+		if (this.shaderName(type) == null) this.structs.Add(type);
 	}
 
 	private void checkBody(IrFunction function, List<IrStatement>? body, bool[] written)
@@ -258,7 +303,15 @@ internal sealed class ShaderStage
 		var symbol = statement.symbol!;
 		this.writes.TryGetValue(symbol, out var calleeWrites);
 		var writtenLocals = new List<IrLocal>();
-		if (calleeWrites == null && this.intrinsics.TryGetValue(symbol, out var intrinsic))
+		if (calleeWrites == null && this.mapped.TryGetValue(symbol, out var mappedDefine))
+		{
+			calleeWrites = new bool[statement.arguments!.Length];
+			mappedShape(mappedDefine, symbol, calleeWrites.Length, out var fills, out var hasResultPlace);
+			var mappedName = mappedDefine.getAttribute<GLSLAttribute>()!.name().Trim('"');
+			if (calleeWrites.Length != 0 && (fills || isCompound(mappedName))) calleeWrites[0] = true;
+			if (hasResultPlace) calleeWrites[calleeWrites.Length - 1] = true;
+		}
+		else if (calleeWrites == null && this.intrinsics.TryGetValue(symbol, out var intrinsic))
 		{
 			// The receiver is read. A struct result is written through the last argument.
 			calleeWrites = new bool[statement.arguments!.Length];
@@ -481,11 +534,7 @@ internal sealed class ShaderStage
 	private List<IrLocal>? vectorParts(IrType type)
 	{
 		if (type.kind != IrTypeKind.Struct) return null;
-		var define = this.lowering.defineOf(type);
-		if (define == null) return null;
-		var home = define.ownModule;
-		if (home == null || !home.nameToken.isText("Math") || home.ownModule != Compiler.ezModule) return null;
-		if (!define.nameToken.isText("V2D") && !define.nameToken.isText("V3D") && !define.nameToken.isText("V4D")) return null;
+		if (!this.isShaderVector(type)) return null;
 
 		this.fields.TryGetValue(type.name!, out var parts);
 		if (parts == null) parts = this.lowering.structFields(type);
@@ -646,62 +695,123 @@ internal sealed class ShaderStage
 
 	// --- The layout of a uniform
 
-	// The program hands a uniform over as the bytes it has in memory, and the shader reads them by the rules of `std140`.
-	// A struct whose fields sit elsewhere under those rules would be read wrong, so it is refused.
+	// The program hands a uniform or a buffer over as the bytes it has in memory, and the shader reads them by the GPU's rules:
+	// `std140` for a uniform and `std430` for a buffer. A struct whose numbers sit elsewhere under those rules would be read wrong,
+	// so it is refused.
+	internal const int memoryRules = 0;
+	internal const int uniformRules = 1; // std140
+	internal const int bufferRules = 2; // std430
+
 	internal void checkUniformLayouts()
 	{
-		foreach (var uniform in this.uniforms)
-		{
-			var memory = new List<int>();
-			var gpu = new List<int>();
-			var memorySize = this.layOut(uniform.type, false, 0, memory);
-			var gpuSize = this.layOut(uniform.type, true, 0, gpu);
-
-			var differs = -1;
-			for (int i = 0; i < memory.Count && differs < 0; ++i)
-			{
-				if (memory[i] != gpu[i]) differs = memory[i];
-			}
-			if (differs < 0 && memorySize != gpuSize) differs = memorySize < gpuSize ? memorySize : gpuSize;
-			if (differs >= 0)
-				throw new Compiler.Error($"`{this.globalName(uniform.name)}` is laid out differently for the GPU than in memory, from byte {differs} on. Under the GPU's rules (std140) a struct starts on a multiple of 16 bytes and a `Bool` takes 4: build it of `Vec4` and `Mat4`, or fill the gaps with fields. `{this.name()}` reads it: {this.token.toError()}");
-		}
+		foreach (var uniform in this.uniforms) this.checkLayout(uniform.name, uniform.type, uniformRules);
+		foreach (var buffer in this.buffers) this.checkLayout(buffer.name, this.elementOf(buffer.type), bufferRules);
 	}
 
-	private int alignmentOf(IrType type, bool gpu)
+	private void checkLayout(string symbol, IrType type, int rules)
+	{
+		var memory = new List<int>();
+		var gpu = new List<int>();
+		var memorySize = this.layOut(type, memoryRules, 0, memory);
+		var gpuSize = this.layOut(type, rules, 0, gpu);
+
+		var differs = -1;
+		for (int i = 0; i < memory.Count && differs < 0; ++i)
+		{
+			if (memory[i] != gpu[i]) differs = memory[i];
+		}
+		// One record follows another in a buffer, so there the whole size counts as well.
+		if (differs < 0 && memorySize != gpuSize) differs = memorySize < gpuSize ? memorySize : gpuSize;
+		if (differs < 0) return;
+
+		if (rules == uniformRules)
+			throw new Compiler.Error($"`{this.globalName(symbol)}` is laid out differently for the GPU than in memory, from byte {differs} on. Under the GPU's rules (std140) a `Vec3`, a `Vec4`, a matrix and a struct each start on a multiple of 16 bytes, a `Vec2` on a multiple of 8, and a `Bool` takes 4: order the fields so that they do, or fill the gaps with fields. `{this.name()}` reads it: {this.token.toError()}");
+		throw new Compiler.Error($"A record of `{this.globalName(symbol)}` is laid out differently for the GPU than in memory, from byte {differs} on. Under the GPU's rules (std430) a `Vec3`, a `Vec4` and a matrix each start on a multiple of 16 bytes, a `Vec2` on a multiple of 8, and a `Bool` takes 4: order the fields so that they do, or fill the gaps with fields. `{this.name()}` reads it: {this.token.toError()}");
+	}
+
+	// How many numbers a vector or one column of a matrix holds.
+	private int partCount(IrType type)
+	{
+		return this.fields.TryGetValue(type.name!, out var parts) ? parts.Count : this.lowering.structFields(type)!.Count;
+	}
+
+	private int alignmentOf(IrType type, int rules)
 	{
 		if (type.kind != IrTypeKind.Struct)
 		{
-			if (type.numeric == IrNumeric.None || isBool(type)) return gpu ? 4 : 1;
+			if (type.numeric == IrNumeric.None || isBool(type)) return rules != memoryRules ? 4 : 1;
 			return type.size;
 		}
 
-		var alignment = 1;
-		foreach (var field in this.fields[type.name!])
+		if (rules != memoryRules)
 		{
-			var inner = this.alignmentOf(field.type, gpu);
+			// A vector of two starts on a multiple of 8, one of three or four on a multiple of 16; a matrix as its columns do.
+			if (this.isShaderVector(type)) return this.partCount(type) == 2 ? 8 : 16;
+			if (this.isShaderMatrix(type)) return rules == uniformRules ? 16 : this.alignmentOf(this.columnsOf(type)[0].type, rules);
+		}
+
+		var alignment = 1;
+		foreach (var field in this.fieldsOf(type))
+		{
+			var inner = this.alignmentOf(field.type, rules);
 			if (inner > alignment) alignment = inner;
 		}
-		if (gpu) alignment = roundUp(alignment, 16);
+		if (rules == uniformRules) alignment = roundUp(alignment, 16);
 		return alignment;
 	}
 
+	private List<IrLocal> fieldsOf(IrType type)
+	{
+		if (this.fields.TryGetValue(type.name!, out var known)) return known;
+		var found = this.lowering.structFields(type)!;
+		this.fields[type.name!] = found;
+		return found;
+	}
+
+	private List<IrLocal> columnsOf(IrType type)
+	{
+		return this.fieldsOf(type);
+	}
+
 	// Adds the offset of each number in the type, in order, and returns the size of the type.
-	private int layOut(IrType type, bool gpu, int offset, List<int> leaves)
+	private int layOut(IrType type, int rules, int offset, List<int> leaves)
 	{
 		if (type.kind != IrTypeKind.Struct)
 		{
 			leaves.Add(offset);
-			return this.alignmentOf(type, gpu);
+			return this.alignmentOf(type, rules);
+		}
+
+		if (rules != memoryRules && this.isShaderVector(type))
+		{
+			// A vector takes its numbers and no more: what follows a `Vec3` may sit in its fourth place.
+			var count = this.partCount(type);
+			for (int i = 0; i < count; ++i) leaves.Add(offset + i * 4);
+			return count * 4;
+		}
+
+		if (rules != memoryRules && this.isShaderMatrix(type))
+		{
+			// Each column starts where a vector of its size does, and takes that much.
+			var columns = this.columnsOf(type);
+			var stride = this.alignmentOf(type, rules);
+			var at = offset;
+			foreach (var column in columns)
+			{
+				var count = this.partCount(column.type);
+				for (int i = 0; i < count; ++i) leaves.Add(at + i * 4);
+				at += roundUp(count * 4, stride);
+			}
+			return at - offset;
 		}
 
 		var end = offset;
-		foreach (var field in this.fields[type.name!])
+		foreach (var field in this.fieldsOf(type))
 		{
-			end = roundUp(end, this.alignmentOf(field.type, gpu));
-			end += this.layOut(field.type, gpu, end, leaves);
+			end = roundUp(end, this.alignmentOf(field.type, rules));
+			end += this.layOut(field.type, rules, end, leaves);
 		}
-		return roundUp(end - offset, this.alignmentOf(type, gpu));
+		return roundUp(end - offset, this.alignmentOf(type, rules));
 	}
 
 	private static int roundUp(int value, int alignment)

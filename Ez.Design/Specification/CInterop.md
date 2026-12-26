@@ -17,6 +17,7 @@ func strlen(str const Char*) Size @C("strlen")
 
 - `func name(parameters) Result @C("symbol")` declares a C function. It has no body, and a call to it is a call to `symbol` with C's own calling convention ([CallingConventions.md](CallingConventions.md)).
 - `struct Name @C("c type")` names a C type. With a name only the type is opaque: it can be used behind a pointer, and its layout is not known to Ez. With a size and an alignment (below) it can be held by value and queried.
+- `@GLSL("name")` is the same kind of attribute for the shader backend: it names what a type or a function is in a shader ([Shaders.md](Shaders.md)). It does not make the declaration a C one.
 - `using @C("header.h")` includes a C header in the generated code of the module, for the declarations that need it ([Modules.md](Modules.md)).
 - An `@C` function cannot `fail` or `fault` ([Errors.md](Errors.md), "Effects"). It is taken to write every borrowed parameter that is not `const` ([Modules.md](Modules.md), "What counts as a write").
 - The library module `C` and its children (`C.Lib`, `C.IO`, `C.String`, `C.Math`, ...) declare the C standard library this way.

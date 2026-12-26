@@ -1,7 +1,7 @@
 struct Mat4 = M4x4<Num>
 #struct Matrix4x4 = M4x4<Number>
 
-struct M4x4<T>
+struct M4x4<T> @GLSL("mat4")
 {
 	var me.x V4D<T>
 	var me.y V4D<T>
@@ -18,7 +18,7 @@ struct M4x4<T>
 		me.w = V4D<T>(0, 0, 0, 1)
 	}
 	
-	init(x V4D<T>, y V4D<T>, z V4D<T>, w V4D<T>)
+	init(x V4D<T>, y V4D<T>, z V4D<T>, w V4D<T>) @GLSL("mat4")
 	{
 		me.x = x
 		me.y = y
@@ -147,7 +147,7 @@ struct M4x4<T>
 	}
 	
 	# The matrix applied to a vector of four: what `matrix * vector` is in a shader.
-	func me.transform(v V4D<T>) V4D<T>
+	func me.transform(v V4D<T>) V4D<T> @GLSL("*")
 	{
 		return V4D<T>(
 			me.x.x * v.x + me.y.x * v.y + me.z.x * v.z + me.w.x * v.w,
@@ -157,7 +157,7 @@ struct M4x4<T>
 		)
 	}
 
-	func me.transform(m M4x4<T>) M4x4<T>
+	func me.transform(m M4x4<T>) M4x4<T> @GLSL("*")
 	{
 		var rowX = V4D<T>(me.x.x, me.y.x, me.z.x, me.w.x)
 		var rowY = V4D<T>(me.x.y, me.y.y, me.z.y, me.w.y)

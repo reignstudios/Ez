@@ -62,7 +62,7 @@ load(Shaders.Unlit)
 - **A stage takes at most one struct of its inputs, by value. Its fields are the inputs of the stage.**
 - **`vert` may also take a `GPU.VertexIndex`**, in any place among its parameters, once: `func vert(vertex Vertex, index GPU.VertexIndex) Surface`. The pipeline fills it: `index.vertex` is which vertex the stage runs for and `index.instance` which instance, both `Int32`. A vertex stage without inputs takes it alone. On `frag` it is an error.
 - **A stage gives back what it writes.** `vert` gives back a struct. `frag` gives back a struct, or one number or vector.
-- **An input or output is a number or a vector**: `Num32`, `Int32`, `UInt32`, or a `Vec2`, `Vec3` or `Vec4` of one of them (`Ez.Math.V2D`, `V3D`, `V4D`). Any other field type is an error.
+- **An input or output is a number or a vector**: `Num32`, `Int32`, `UInt32`, or a type the shader language has as a vector of them (`Vec2`, `Vec3`, `Vec4`). Any other field type is an error.
 - **Each field takes the next location, in the order the struct declares them**, starting at 0, for inputs and for outputs separately.
 - **`position` is the exception.** It takes no location.
 	- In the result of `vert` it is where the vertex is on screen, in clip space. It is a `Vec4` of `Num32`, and the result must have it.
@@ -77,7 +77,7 @@ load(Shaders.Unlit)
 - **It is a struct** other than a buffer or a texture ("Buffers and textures"). A variable of another type cannot be read by a stage yet.
 - **A stage only reads it.** A stage that writes it, itself or through a function it calls, is an error. A function no stage reaches may write it, which is how the program sets it on its own side.
 - **Its binding is its position among the uniforms the stage reads**, in the order the module declares them, starting at 0. Each stage counts for itself.
-- **Its layout on the GPU must be its layout in memory.** The GPU reads a uniform by the rules of std140: a struct starts on a multiple of 16 bytes and its size is a multiple of 16, and a `Bool` takes 4 bytes. A struct whose numbers sit at other offsets under those rules is an error, which names the first byte that differs. A struct made of `Vec4` and `Mat4` fields has one layout in both.
+- **Its layout on the GPU must be its layout in memory.** The GPU reads a uniform by the rules of std140: a `Vec3`, a `Vec4`, a matrix and a struct each start on a multiple of 16 bytes, a `Vec2` on a multiple of 8, a struct's size is a multiple of 16, and a `Bool` takes 4 bytes. A vector takes only its own numbers, so a number after a `Vec3` sits in its fourth place, as it does in memory. A struct whose numbers sit at other offsets under those rules is an error, which names the first byte that differs.
 - A stage cannot reach a variable of another module.
 
 ## Buffers and textures
@@ -91,7 +91,7 @@ var color = albedo.sample(surface.uv)
 ```
 
 - **A variable of the type `GPU.Buffer<T>` is a buffer of records**, which the program hands to the stage whole. A stage reads one record with `get(index)`, an `Int32` from 0, which gives a `T`. `T` is a struct a stage can reach.
-	- The GPU reads the records by the rules of std430, under which a struct of numbers of 4 bytes has the layout it has in memory.
+	- **A record's layout on the GPU must be its layout in memory**, as for a uniform. The GPU reads the records by the rules of std430, which are the rules above without the two about a struct: a struct starts where its widest part does. A record that differs is an error.
 - **A variable of the type `GPU.Texture2D` is a picture with its sampler.** A stage reads it with `sample(at)`, where `at` is a `Vec2` from (0, 0) to (1, 1), which gives a `Vec4`.
 - **A stage reads them through these functions only.** Reading a part of one (`models.count`) is an error. Only a compute stage writes a buffer, with `set`.
 - **Each has a binding in the stage that reads it**: the textures first and then the buffers, each kind in the order the module declares them, starting at 0. Uniforms count for themselves.
@@ -133,9 +133,34 @@ A stage and every function it calls, in any module, are written for the GPU. Eac
 
 A struct, a function with `me`, an operator, `if`, `for`, `match` on a number, and a call of a generic type's function (`Vec3`, `Mat4`) are all allowed.
 
+## Types and functions the shader language has
+
+```ez
+struct V3D<T> @GLSL("vec3")
+{
+	var me.x|y|z T
+
+	init(x T, y T, z T) @GLSL("vec3") { ... }
+	func me.dot(v V3D<T>) T @GLSL("dot") { ... }
+	func me * (n T) @GLSL("*=") { ... }
+}
+```
+
+- **`@GLSL("name")` after a type's name says the shader language has the type itself.** In a stage it is written as `name` and not declared. In the program the attribute means nothing: the type is the struct it is written as.
+	- Its fields are read and written as the parts of that type. For a vector (`vec2`, `vec3`, `vec4`) they are `x`, `y`, `z`, `w` in the order the fields are declared. For a matrix (`mat2`, `mat3`, `mat4`) each field is a column, in order.
+	- A vector of whole numbers is written as the shader language names it, from the type of its fields: `ivec3`, `uvec3`, `bvec3`.
+	- A swizzle of such a type is written as the shader language's own.
+- **`@GLSL("name")` after a function's signature says the shader language has the function itself.** The function keeps its body, which is what runs in the program; a stage writes the call as the shader language's and never reads the body. The two must mean the same, which is not checked.
+	- A name of letters is a function, called with the receiver first: `v.dot(w)` is `dot(v, w)`.
+	- An operator sign is written between its two values, or before its one: `@GLSL("*")` on `me.transform(v)` is `me * v`.
+	- An operator sign followed by `=` is for a function that changes its receiver, as the operators of a type do: `@GLSL("*=")`.
+	- On an `init` it is the type's own constructor, and the name is the type's. The type must have `@GLSL` as well.
+- A function without `@GLSL` is written out for the stage as any other, also when its type has `@GLSL`.
+- The library marks `Vec2`, `Vec3`, `Vec4`, `Mat3` and `Mat4` with their constructors, operators, `dot`, `cross`, `length`, `lerp` and `transform`, and the functions of a number: `abs`, `min`, `max`, `clamp`, `floor`, `ceil`, `sqrt`, `pow`, `exp`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`.
+
 ## What a build writes
 
-- **Each stage is written whole as GLSL** to `bin/cache/<Program>/GLSL/<Module.Path>.<stage>`, as in `Rain.Shaders.VertColor.vert`. The text holds every type and function the stage reaches. A library function is translated like any other: no vector type or function of the shader language stands in for it yet (planned).
+- **Each stage is written whole as GLSL** to `bin/cache/<Program>/GLSL/<Module.Path>.<stage>`, as in `Rain.Shaders.VertColor.vert`. The text holds every type and function the stage reaches, but for those the shader language has itself ("Types and functions the shader language has").
 - **`ez check` reads the stages and reports their errors.** It writes nothing.
 - **`ez build` turns each file into SPIR-V** with `glslangValidator`: `bin/Shaders/SPIRV/<Module.Path>.<stage>.spv`. A stage whose text has not changed is not compiled again.
 - The tool is found on the `PATH`, or at the path `EZ_GLSLANG` gives. A program with a shader module cannot be built without it.

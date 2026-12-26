@@ -176,9 +176,45 @@ internal sealed class IrPrinter_GLSL
 		{
 			case IrTypeKind.Void: writer.Write("void"); break;
 			case IrTypeKind.Pointer: this.writeType(writer, type.target!); break;
-			case IrTypeKind.Struct: writer.Write(identifier(type.name!)); break;
+			case IrTypeKind.Struct: writer.Write(this.structName(type)); break;
 			default: writer.Write(numberName(type)); break;
 		}
+	}
+
+	// A struct by its own name, or by the name the shader language has for it. A vector of whole numbers is `ivec` or `uvec`.
+	private string structName(IrType type)
+	{
+		var name = this.stage.shaderName(type);
+		if (name == null) return identifier(type.name!);
+		if (!name.StartsWith("vec")) return name;
+		var component = this.stage.fields[type.name!][0].type;
+		if (ShaderStage.isBool(component)) return "b" + name;
+		if (component.numeric == IrNumeric.Signed) return "i" + name;
+		if (component.numeric == IrNumeric.Unsigned) return "u" + name;
+		return name;
+	}
+
+	// A field of a struct. A vector the shader language has names its parts `x y z w`, and a matrix numbers its columns.
+	private void writeField(TextWriter writer, IrType owner, string symbol)
+	{
+		if (owner.kind == IrTypeKind.Pointer) owner = owner.target!;
+		if (this.stage.isShaderVector(owner))
+		{
+			writer.Write('.');
+			writer.Write(symbol.TrimStart('_'));
+			return;
+		}
+		if (this.stage.isShaderMatrix(owner))
+		{
+			var columns = this.stage.fields[owner.name!];
+			for (int i = 0; i < columns.Count; ++i)
+			{
+				if (columns[i].name == symbol) writer.Write($"[{i}]");
+			}
+			return;
+		}
+		writer.Write('.');
+		writer.Write(identifier(symbol));
 	}
 
 	private static string numberName(IrType type)
@@ -254,7 +290,7 @@ internal sealed class IrPrinter_GLSL
 			{
 				var source = slotName(slot, true);
 				writer.Write($"\tez_in._{identifier(slot.name)} = ");
-				if (slot.parts == null) writer.Write(source);
+				if (slot.parts == null || this.stage.shaderName(slot.type) != null) writer.Write(source);
 				else
 				{
 					this.writeType(writer, slot.type);
@@ -301,7 +337,7 @@ internal sealed class IrPrinter_GLSL
 		{
 			var source = slot.name == "" ? "ez_out" : $"ez_out._{identifier(slot.name)}";
 			writer.Write($"\t{slotName(slot, false)} = ");
-			if (slot.parts == null) writer.Write(source);
+			if (slot.parts == null || this.stage.shaderName(slot.type) != null) writer.Write(source);
 			else
 			{
 				writer.Write(slotTypeName(slot));
@@ -403,16 +439,21 @@ internal sealed class IrPrinter_GLSL
 				break;
 
 			case IrStatementKind.Call:
-				if (statement.place != null)
-				{
-					this.writePlace(writer, statement.place);
-					writer.Write(" = ");
-				}
 				var symbol = statement.symbol!;
+				if (this.stage.mapped.TryGetValue(symbol, out var mappedDefine))
+				{
+					this.writeMapped(writer, statement, mappedDefine, tabCount);
+					break;
+				}
 				if (this.stage.intrinsics.TryGetValue(symbol, out var intrinsic))
 				{
 					this.writeIntrinsic(writer, statement, intrinsic);
 					break;
+				}
+				if (statement.place != null)
+				{
+					this.writePlace(writer, statement.place);
+					writer.Write(" = ");
 				}
 				writer.Write(this.stage.externs.ContainsKey(symbol) ? builtin(symbol)! : identifier(symbol));
 				writer.Write('(');
@@ -566,6 +607,14 @@ internal sealed class IrPrinter_GLSL
 			return;
 		}
 
+		if (this.stage.shaderName(arguments[1].type) != null && this.stage.shaderName(result.type) != null)
+		{
+			this.writePlace(writer, result);
+			writer.Write($" = texture({identifier(receiver.symbol!)}, ");
+			this.writeValue(writer, arguments[1], false);
+			writer.WriteLine(");");
+			return;
+		}
 		writer.Write($"{{ vec4 ez_sample = texture({identifier(receiver.symbol!)}, vec2((");
 		this.writeValue(writer, arguments[1], false);
 		writer.Write(")._x, (");
@@ -575,6 +624,125 @@ internal sealed class IrPrinter_GLSL
 		writer.Write(" = ");
 		this.writeType(writer, result.type);
 		writer.WriteLine("(ez_sample.x, ez_sample.y, ez_sample.z, ez_sample.w); }");
+	}
+
+	// A call of a function the shader language has itself (`@GLSL("dot")`): its own function, operator or constructor.
+	private void writeMapped(TextWriter writer, IrStatement statement, FuncDefine define, int tabCount)
+	{
+		var name = define.getAttribute<GLSLAttribute>()!.name().Trim('"');
+		var arguments = statement.arguments!;
+		ShaderStage.mappedShape(define, statement.symbol!, arguments.Length, out var fills, out var hasResultPlace);
+
+		var first = fills ? 1 : 0;
+		var last = hasResultPlace ? arguments.Length - 1 : arguments.Length;
+		var isOperator = !char.IsLetter(name[0]);
+
+		if (ShaderStage.isCompound(name))
+		{
+			// `a += b`, and the changed value is also what the operator gives.
+			this.writeArgument(writer, arguments[0]);
+			writer.Write($" {name} ");
+			this.writeValue(writer, arguments[1], true);
+			writer.WriteLine(";");
+			if (!hasResultPlace && statement.place == null) return;
+			writeTabs(writer, tabCount);
+			if (hasResultPlace) this.writeArgument(writer, arguments[arguments.Length - 1]);
+			else this.writePlace(writer, statement.place!);
+			writer.Write(" = ");
+			this.writeArgument(writer, arguments[0]);
+			writer.WriteLine(";");
+			return;
+		}
+
+		IrType? resultType = null;
+		if (fills)
+		{
+			this.writeArgument(writer, arguments[0]);
+			resultType = arguments[0].type;
+			writer.Write(" = ");
+		}
+		else if (hasResultPlace)
+		{
+			this.writeArgument(writer, arguments[arguments.Length - 1]);
+			resultType = arguments[arguments.Length - 1].type;
+			writer.Write(" = ");
+		}
+		else if (statement.place != null)
+		{
+			this.writePlace(writer, statement.place);
+			resultType = statement.place.type;
+			writer.Write(" = ");
+		}
+
+		if (define.keyToken.kind == Token.Kind.InitKeyword)
+		{
+			// The type's own constructor. Parts of one vector, in any order, are a swizzle of it.
+			if (resultType == null) throw this.stage.refuse(this.function, statement, "make a value without using it");
+			if (resultType.kind == IrTypeKind.Pointer) resultType = resultType.target!;
+			var swizzle = this.swizzleOf(arguments, first, last);
+			if (swizzle != null) writer.Write(swizzle);
+			else
+			{
+				writer.Write(this.structName(resultType));
+				this.writeArguments(writer, arguments, first, last);
+			}
+		}
+		else if (isOperator && last - first == 1)
+		{
+			writer.Write(name);
+			this.writeValue(writer, this.valueOf(arguments[first]), true);
+		}
+		else if (isOperator)
+		{
+			this.writeValue(writer, this.valueOf(arguments[first]), true);
+			writer.Write($" {name} ");
+			this.writeValue(writer, this.valueOf(arguments[first + 1]), true);
+		}
+		else
+		{
+			writer.Write(name);
+			this.writeArguments(writer, arguments, first, last);
+		}
+		writer.WriteLine(";");
+	}
+
+	// An argument as a value: what is behind the address, where an address is handed.
+	private IrValue valueOf(IrValue argument)
+	{
+		if (argument.type.kind == IrTypeKind.Pointer && argument.kind == IrValueKind.AddressOf) return IrValue.read(argument.place!);
+		return argument;
+	}
+
+	private void writeArguments(TextWriter writer, IrValue[] arguments, int first, int last)
+	{
+		writer.Write('(');
+		for (int i = first; i < last; ++i)
+		{
+			if (i != first) writer.Write(", ");
+			this.writeArgument(writer, arguments[i]);
+		}
+		writer.Write(')');
+	}
+
+	// `v.zy` when every argument is one part of the same vector, else null.
+	private string? swizzleOf(IrValue[] arguments, int first, int last)
+	{
+		if (last - first < 2) return null;
+		string? owner = null;
+		var letters = "";
+		for (int i = first; i < last; ++i)
+		{
+			var argument = arguments[i];
+			if (argument.kind != IrValueKind.Read || argument.place!.kind != IrPlaceKind.Field) return null;
+			var parent = argument.place.parent!;
+			if (!this.stage.isShaderVector(parent.type)) return null;
+			var text = new StringWriter();
+			this.writePlace(text, parent);
+			if (owner != null && owner != text.ToString()) return null;
+			owner = text.ToString();
+			letters += argument.place.symbol!.TrimStart('_');
+		}
+		return owner + "." + letters;
 	}
 
 	private void writeArgument(TextWriter writer, IrValue argument)
@@ -592,8 +760,7 @@ internal sealed class IrPrinter_GLSL
 
 			case IrPlaceKind.Field:
 				this.writePlace(writer, place.parent!);
-				writer.Write('.');
-				writer.Write(identifier(place.symbol!));
+				this.writeField(writer, place.parent!.type, place.symbol!);
 				break;
 
 			case IrPlaceKind.Target:

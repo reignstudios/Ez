@@ -117,7 +117,7 @@ public partial class Builder_C
 		foreach (var call in calls)
 		{
 			var symbol = call.symbol!;
-			if (stage.done.Contains(symbol) || stage.externs.ContainsKey(symbol) || stage.intrinsics.ContainsKey(symbol)) continue;
+			if (stage.done.Contains(symbol) || stage.externs.ContainsKey(symbol) || stage.intrinsics.ContainsKey(symbol) || stage.mapped.ContainsKey(symbol)) continue;
 			if (path.Contains(symbol)) throw stage.refuse(function, call, "call a function that calls itself");
 			if (!stage.callers.ContainsKey(symbol))
 			{
@@ -138,6 +138,14 @@ public partial class Builder_C
 				if (intrinsic != null)
 				{
 					stage.intrinsics[symbol] = intrinsic;
+					continue;
+				}
+				if (define.hasAttribute<GLSLAttribute>())
+				{
+					// The shader language has this function itself: the call is written as its own.
+					if (define.keyToken.kind == Token.Kind.InitKeyword && (define.ownDefine is not TypeDefine made || !made.hasAttribute<GLSLAttribute>()))
+						throw new Compiler.Error($"`@GLSL` on an `init` means the type's own constructor in the shader language, so the type takes `@GLSL` with its name there as well: {define.keyToken.toError()}");
+					stage.mapped[symbol] = define;
 					continue;
 				}
 				if (define.hasAttribute<CAttribute>())

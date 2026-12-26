@@ -17,6 +17,22 @@ public class CAttribute : Attribute
 	}
 }
 
+// `@GLSL("name")`: what a type or a function is in a shader, where the shader language has its own.
+public class GLSLAttribute : Attribute
+{
+	public Literal nameLiteral;
+
+	public GLSLAttribute(Literal name)
+	{
+		this.nameLiteral = name;
+	}
+
+	internal string name()
+	{
+		return this.nameLiteral.token.toText();
+	}
+}
+
 public class UnsetAttribute : Attribute { }
 public class UnsafeAttribute : Attribute {}
 

@@ -1,7 +1,7 @@
 struct Vec3 = V3D<Num>
 #struct Vector3D = V3D<Number>
 
-struct V3D<T>
+struct V3D<T> @GLSL("vec3")
 {
 	var me.x|y|z T # Declared together, so any of them are read and written at once: `v.xy`, `v.zyx = other`.
 	
@@ -12,7 +12,7 @@ struct V3D<T>
 		me.z = 0.0
 	}
 	
-	init(n T)
+	init(n T) @GLSL("vec3")
 	{
 		me.x = n
 		me.y = n
@@ -40,7 +40,7 @@ struct V3D<T>
 		me.z = n.z
 	}
 	
-	init(v V2D<T>, z T)
+	init(v V2D<T>, z T) @GLSL("vec3")
 	{
 		me.x = v.x
 		me.y = v.y
@@ -61,7 +61,7 @@ struct V3D<T>
 		me.z = 0.0
 	}
 	
-	init(x T, y T, z T)
+	init(x T, y T, z T) @GLSL("vec3")
 	{
 		me.x = x
 		me.y = y
@@ -90,17 +90,17 @@ struct V3D<T>
 	
 	# ---
 	
-	func me - () V3D<T> { return V3D<T>(-me.x, -me.y, -me.z) }
+	func me - () V3D<T> @GLSL("-") { return V3D<T>(-me.x, -me.y, -me.z) }
 	
-	func me + (n T) { me.x += n  me.y += n  me.z += n }
-	func me - (n T) { me.x -= n  me.y -= n  me.z -= n }
-	func me * (n T) { me.x *= n  me.y *= n  me.z *= n }
-	func me / (n T) { me.x /= n  me.y /= n  me.z /= n }
+	func me + (n T) @GLSL("+=") { me.x += n  me.y += n  me.z += n }
+	func me - (n T) @GLSL("-=") { me.x -= n  me.y -= n  me.z -= n }
+	func me * (n T) @GLSL("*=") { me.x *= n  me.y *= n  me.z *= n }
+	func me / (n T) @GLSL("/=") { me.x /= n  me.y /= n  me.z /= n }
 	
-	func me + (v V3D<T>) { me.x += v.x  me.y += v.y  me.z += v.z }
-	func me - (v V3D<T>) { me.x -= v.x  me.y -= v.y  me.z -= v.z }
-	func me * (v V3D<T>) { me.x *= v.x  me.y *= v.y  me.z *= v.z }
-	func me / (v V3D<T>) { me.x /= v.x  me.y /= v.y  me.z /= v.z }
+	func me + (v V3D<T>) @GLSL("+=") { me.x += v.x  me.y += v.y  me.z += v.z }
+	func me - (v V3D<T>) @GLSL("-=") { me.x -= v.x  me.y -= v.y  me.z -= v.z }
+	func me * (v V3D<T>) @GLSL("*=") { me.x *= v.x  me.y *= v.y  me.z *= v.z }
+	func me / (v V3D<T>) @GLSL("/=") { me.x /= v.x  me.y /= v.y  me.z /= v.z }
 	
 	func me + (n N3D<T>) { me.x += n.x  me.y += n.y  me.z += n.z }
 	func me - (n N3D<T>) { me.x -= n.x  me.y -= n.y  me.z -= n.z }
@@ -114,7 +114,7 @@ struct V3D<T>
 		return me.dot(me)
 	}
 	
-	func me.dot(v V3D<T>) T
+	func me.dot(v V3D<T>) T @GLSL("dot")
 	{
 		return
 			(me.x * v.x) +
@@ -132,7 +132,7 @@ struct V3D<T>
 	
 	# ---
 	
-	func me.cross(v V3D<T>) V3D<T>
+	func me.cross(v V3D<T>) V3D<T> @GLSL("cross")
 	{
 		return V3D<T>(
 			(me.y * v.z) - (me.z * v.y),
@@ -152,7 +152,7 @@ struct V3D<T>
 	
 	# ---
 	
-	func me.length() T
+	func me.length() T @GLSL("length")
 	{
 		# TODO: Need to determine which `sqrt`/`sqrtf` to use here based off `T` type!
 		return C.Math.sqrtf(me.dot())
@@ -189,7 +189,7 @@ struct V3D<T>
 	
 	# ---
 	
-	func me.lerp(v V3D<T>, t T) V3D<T>
+	func me.lerp(v V3D<T>, t T) V3D<T> @GLSL("mix")
 	{
 		return V3D<T>(
 			me.x + (v.x - me.x) * t,

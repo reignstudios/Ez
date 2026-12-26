@@ -1,0 +1,68 @@
+using Ez.Math
+
+# `@GLSL` gives a type or a function the name the shader language has for it. In a stage the type is
+# that built-in type and the function that built-in function; in the program both are what they are written as.
+struct Pair @GLSL("vec2")
+{
+	var me.x|y Num
+
+	init(x Num, y Num) @GLSL("vec2")
+	{
+		me.x = x
+		me.y = y
+	}
+
+	# Mapped: the shader language's own `dot`.
+	func me.dot(other Pair) Num @GLSL("dot")
+	{
+		return me.x * other.x + me.y * other.y
+	}
+
+	# An operator that changes its receiver is mapped as the compound form.
+	func me * (n Num) @GLSL("*=") { me.x *= n  me.y *= n }
+
+	# Not mapped: written out for the shader as it is here, reading the parts of the built-in type.
+	func me.sum() Num { return me.x + me.y }
+}
+
+struct Light
+{
+	var me.spread Pair # A vector of two starts on a multiple of 8 bytes,
+	var me.strength Num
+	var me.falloff Num
+	var me.direction Vec3 # and one of three on a multiple of 16, as they do here.
+	var me.reach Num # After a `Vec3`, a number sits in its fourth place, in memory and on the GPU.
+}
+
+module Effect GPU.Shader
+{
+	struct Surface { var me.position Vec4  var me.uv Vec2 }
+
+	var light Light
+
+	func vert() Surface
+	{
+		var surface Surface
+		surface.position = Vec4(0.0, 0.0, 0.0, 1.0)
+		surface.uv = Vec2(0.5, 0.5)
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		var pair = Pair(surface.uv.x, surface.uv.y) * 2.0
+		var turned = pair.yx
+		var shade = pair.dot(light.spread) + turned.sum() * light.strength
+		var color = light.direction.zyx * shade.clamp(0.0, 1.0)
+		return Vec4(color.lerp(Vec3(1.0, 1.0, 1.0), light.reach), 1.0)
+	}
+}
+
+init main()
+{
+	# The same functions in the program.
+	var pair = Pair(1.0, 2.0) * 2.0
+	if pair.dot(Pair(1.0, 1.0)) != 6.0 { C.Lib.exit(1) }
+	if pair.yx.sum() != 6.0 { C.Lib.exit(2) }
+	if pair.yx.x != 4.0 { C.Lib.exit(3) }
+}

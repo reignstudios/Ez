@@ -1,0 +1,20 @@
+using Ez.Math
+
+# A buffer is handed to the GPU as its bytes too. Two `Vec3` in a row are 12 bytes apart in memory
+# and 16 under the GPU's rules, so the record is refused.
+module Effect GPU.Shader
+{
+	struct Model { var me.position Vec3  var me.turn Vec3 }
+	struct Surface { var me.position Vec4 }
+
+	var models GPU.Buffer<Model>
+
+	func vert(index GPU.VertexIndex) Surface
+	{
+		var surface Surface
+		surface.position = Vec4(models.get(index.instance).position, 1.0)
+		return surface
+	}
+}
+
+init main() { }

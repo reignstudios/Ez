@@ -547,20 +547,20 @@ public class TypeDefine : KeyDefine
 				func floor(n {{type}}) {{type}} = C.Math.floor{{suffix}}(n)
 				func round(n {{type}}) {{type}} = C.Math.round{{suffix}}(n)
 				
-				func me.abs() {{type}} { return C.Math.fabs{{suffix}}(me) }
-				func me.exp() {{type}} { return C.Math.exp{{suffix}}(me) }
-				func me.sin() {{type}} { return C.Math.sin{{suffix}}(me) }
-				func me.cos() {{type}} { return C.Math.cos{{suffix}}(me) }
-				func me.sqrt() {{type}} { return C.Math.sqrt{{suffix}}(me) }
-				func me.ceil() {{type}} { return C.Math.ceil{{suffix}}(me) }
-				func me.floor() {{type}} { return C.Math.floor{{suffix}}(me) }
+				func me.abs() {{type}} @GLSL("abs") { return C.Math.fabs{{suffix}}(me) }
+				func me.exp() {{type}} @GLSL("exp") { return C.Math.exp{{suffix}}(me) }
+				func me.sin() {{type}} @GLSL("sin") { return C.Math.sin{{suffix}}(me) }
+				func me.cos() {{type}} @GLSL("cos") { return C.Math.cos{{suffix}}(me) }
+				func me.sqrt() {{type}} @GLSL("sqrt") { return C.Math.sqrt{{suffix}}(me) }
+				func me.ceil() {{type}} @GLSL("ceil") { return C.Math.ceil{{suffix}}(me) }
+				func me.floor() {{type}} @GLSL("floor") { return C.Math.floor{{suffix}}(me) }
 				func me.round() {{type}} { return C.Math.round{{suffix}}(me) }
 
 				func tan(n {{type}}) {{type}} = C.Math.tan{{suffix}}(n)
-				func me.tan() {{type}} { return C.Math.tan{{suffix}}(me) }
+				func me.tan() {{type}} @GLSL("tan") { return C.Math.tan{{suffix}}(me) }
 
 				func pow(n {{type}}, e {{type}}) {{type}} = C.Math.pow{{suffix}}(n, e)
-				func me.pow(e {{type}}) {{type}} { return C.Math.pow{{suffix}}(me, e) }
+				func me.pow(e {{type}}) {{type}} @GLSL("pow") { return C.Math.pow{{suffix}}(me, e) }
 
 				func me.sin(n {{type}}) {{type}} { return C.Math.sin{{suffix}}(me) * n }
 				func me.cos(n {{type}}) {{type}} { return C.Math.cos{{suffix}}(me) * n }
@@ -569,22 +569,22 @@ public class TypeDefine : KeyDefine
 				func max(a {{type}}, b {{type}}) {{type}} = C.Math.fmax{{suffix}}(a, b)
 				func mod(a {{type}}, b {{type}}) {{type}} = C.Math.fmod{{suffix}}(a, b)
 
-				func me.min(n {{type}}) {{type}} { return C.Math.fmin{{suffix}}(me, n) }
-				func me.max(n {{type}}) {{type}} { return C.Math.fmax{{suffix}}(me, n) }
+				func me.min(n {{type}}) {{type}} @GLSL("min") { return C.Math.fmin{{suffix}}(me, n) }
+				func me.max(n {{type}}) {{type}} @GLSL("max") { return C.Math.fmax{{suffix}}(me, n) }
 				func me.mod(n {{type}}) {{type}} { return C.Math.fmod{{suffix}}(me, n) }
 
 				func clamp(n {{type}}, low {{type}}, high {{type}}) {{type}} { return C.Math.fmin{{suffix}}(C.Math.fmax{{suffix}}(n, low), high) }
-				func me.clamp(low {{type}}, high {{type}}) {{type}} { return C.Math.fmin{{suffix}}(C.Math.fmax{{suffix}}(me, low), high) }
+				func me.clamp(low {{type}}, high {{type}}) {{type}} @GLSL("clamp") { return C.Math.fmin{{suffix}}(C.Math.fmax{{suffix}}(me, low), high) }
 
 				func asin(n {{type}}) {{type}} = C.Math.asin{{suffix}}(n)
 				func acos(n {{type}}) {{type}} = C.Math.acos{{suffix}}(n)
 				func atan(n {{type}}) {{type}} = C.Math.atan{{suffix}}(n)
 				func atan(a {{type}}, b {{type}}) {{type}} = C.Math.atan2{{suffix}}(a, b)
 
-				func me.asin() {{type}} { return C.Math.asin{{suffix}}(me) }
-				func me.acos() {{type}} { return C.Math.acos{{suffix}}(me) }
-				func me.atan() {{type}} { return C.Math.atan{{suffix}}(me) }
-				func me.atan(n {{type}}) {{type}} { return C.Math.atan2{{suffix}}(me, n) }
+				func me.asin() {{type}} @GLSL("asin") { return C.Math.asin{{suffix}}(me) }
+				func me.acos() {{type}} @GLSL("acos") { return C.Math.acos{{suffix}}(me) }
+				func me.atan() {{type}} @GLSL("atan") { return C.Math.atan{{suffix}}(me) }
+				func me.atan(n {{type}}) {{type}} @GLSL("atan") { return C.Math.atan2{{suffix}}(me, n) }
 				""";
 			
 			scope.injectTemplate(module.ownPackage!, module, this, $"<injected {type} math>", math);
@@ -594,10 +594,10 @@ public class TypeDefine : KeyDefine
 			var text = $$"""
 				func min(a {{type}}, b {{type}}) {{type}} { if a < b { return a } return b }
 				func max(a {{type}}, b {{type}}) {{type}} { if a > b { return a } return b }
-				func me.min(n {{type}}) {{type}} { if me < n { return me } return n }
-				func me.max(n {{type}}) {{type}} { if me > n { return me } return n }
+				func me.min(n {{type}}) {{type}} @GLSL("min") { if me < n { return me } return n }
+				func me.max(n {{type}}) {{type}} @GLSL("max") { if me > n { return me } return n }
 				func clamp(n {{type}}, low {{type}}, high {{type}}) {{type}} { if n < low { return low } if n > high { return high } return n }
-				func me.clamp(low {{type}}, high {{type}}) {{type}} { if me < low { return low } if me > high { return high } return me }
+				func me.clamp(low {{type}}, high {{type}}) {{type}} @GLSL("clamp") { if me < low { return low } if me > high { return high } return me }
 				iter countTo(n {{type}}) {{type}}
 				{
 					var i {{type}} = 0

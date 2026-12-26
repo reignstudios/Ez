@@ -1,0 +1,29 @@
+using Ez.Math
+
+# `@GLSL` on an `init` says the type's own constructor in the shader language is meant,
+# so the type has a name there too.
+struct Pair
+{
+	var me.x|y Num
+
+	init(x Num, y Num) @GLSL("vec2")
+	{
+		me.x = x
+		me.y = y
+	}
+}
+
+module Effect GPU.Shader
+{
+	struct Surface { var me.position Vec4 }
+
+	func vert() Surface
+	{
+		var pair = Pair(1.0, 2.0)
+		var surface Surface
+		surface.position = Vec4(pair.x, pair.y, 0.0, 1.0)
+		return surface
+	}
+}
+
+init main() { }
