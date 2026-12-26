@@ -3,4 +3,24 @@
 # A module that takes this trait, or a trait under it, is a shader: `module Unlit GPU.Shader { ... }`.
 # The shader backend writes each of its stage functions (`vert`, `frag`) for the GPU.
 # An engine defines its own kinds of shader as traits under this one.
-trait Shader { }
+
+# The stages a shader may have, each by the name of its function.
+enum Stage { vert frag }
+
+# What a stage binds, as a graphics API counts it when the stage is loaded.
+struct Resources
+{
+	var me.samplers Int32
+	var me.uniformBuffers Int32
+	var me.storageBuffers Int32
+	var me.storageTextures Int32
+}
+
+# A shader module is handed to a parameter of this type by its name, as in `load(Shaders.Unlit)`.
+# The functions are what an engine asks of the shader it is given. The compiler writes them for every shader module.
+trait Shader
+{
+	func me.has(stage Stage) Bool            # Whether the module has the stage.
+	func me.path(stage Stage) Text           # The name of the stage's file, without a folder or an extension: `Shaders.Unlit.vert`.
+	func me.resources(stage Stage) Resources # What the stage binds.
+}

@@ -9,6 +9,17 @@ object MeshShader
 		me.vertexShader = Shader(device, basePath, vertName, SDL.GPUShaderStage.vertex, ShaderInfo(0, 1, vertexStorageCount, 0))
 		me.fragmentShader = Shader(device, basePath, fragName, SDL.GPUShaderStage.fragment, shaderInfo)
 	}
+
+	# For a shader written in Ez: its module names the two files and says what each stage binds.
+	init(device SDL.GPUDevice*, basePath const C.Char*, shader Ez.GPU.Shader)
+	{
+		var vert = shader.resources(Ez.GPU.Stage.vert)
+		var frag = shader.resources(Ez.GPU.Stage.frag)
+		var vertInfo = ShaderInfo(UInt32::vert.samplers, UInt32::vert.uniformBuffers, UInt32::vert.storageBuffers, UInt32::vert.storageTextures)
+		var fragInfo = ShaderInfo(UInt32::frag.samplers, UInt32::frag.uniformBuffers, UInt32::frag.storageBuffers, UInt32::frag.storageTextures)
+		me.vertexShader = Shader(device, basePath, shader.path(Ez.GPU.Stage.vert), SDL.GPUShaderStage.vertex, vertInfo)
+		me.fragmentShader = Shader(device, basePath, shader.path(Ez.GPU.Stage.frag), SDL.GPUShaderStage.fragment, fragInfo)
+	}
 }
 
 object MeshMaterial

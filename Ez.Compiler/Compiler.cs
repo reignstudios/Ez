@@ -431,8 +431,8 @@ public class Compiler
 		{
 			if (package.definition is CodeScope scope)
 			{
-				ImplBlock.attachAll(scope);
 				Module.attachTraits(scope);
+				ImplBlock.attachAll(scope);
 			}
 		}
 		ImplBlock.attachInTypes();
@@ -444,8 +444,8 @@ public class Compiler
 			{
 				if (module.definition is CodeScope scope)
 				{
-					ImplBlock.attachAll(scope);
 					Module.attachTraits(scope);
+					ImplBlock.attachAll(scope);
 				}
 			}
 			ImplBlock.attachInTypes();

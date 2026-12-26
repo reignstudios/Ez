@@ -75,9 +75,18 @@ public class Bracket : Node
 		// NOTE: Resolve arguments BEFORE name (for parameter matching).
 		if (this.arguments != null)
 		{
-			foreach (var argument in this.arguments)
+			for (int i = 0; i < this.arguments.Length; ++i)
 			{
-				argument.resolveStatements(ownModule, ownScope, null, null);
+				this.arguments[i].resolveStatements(ownModule, ownScope, null, null);
+
+				// A shader module named as an argument is handed over as its record.
+				var shaderValue = Module.tryShaderValue(this.arguments[i]);
+				if (shaderValue != null)
+				{
+					shaderValue.resolveStructure(ownModule, ownScope, null);
+					shaderValue.resolveStatements(ownModule, ownScope, null, null);
+					this.arguments[i] = shaderValue;
+				}
 			}
 		}
 

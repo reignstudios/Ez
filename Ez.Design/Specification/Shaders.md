@@ -34,7 +34,27 @@ trait LitShader GPU.Shader
 - **A default body is given to each module that does not write a function of that name.** The module gets the function as its own, as if the text were written in the module, under the rules of a default body of a trait ([Types.md](Types.md), "`trait`"): names in it are found from the module that takes it, so a type of the engine is named in full (`Engine.Surface`), and each module has its own copy.
 - This is how a kind fixes the stages and leaves one step open: `frag` as a default body that calls `light`, which each shader writes.
 - A kind of shader has no other base, and is not the base of another kind.
-- A shader is not a value yet: nothing can be handed to a parameter of a kind of shader (planned: the shader as a value the program hands to the engine).
+- A parameter cannot have a kind of shader as its type yet, only `GPU.Shader` ("The shader as a value").
+
+## The shader as a value
+
+```ez
+func load(shader GPU.Shader)
+{
+	if shader.has(GPU.Stage.vert) { open(shader.path(GPU.Stage.vert), shader.resources(GPU.Stage.vert)) }
+}
+
+load(Shaders.Unlit)
+```
+
+- **A shader module named as an argument is handed over as a value of `GPU.Shader`.** It is the one place a module is written as a value: any other module there is an error, and so is a shader module outside an argument.
+- **`GPU.Shader` declares what the value offers**, and the compiler writes it for every shader module. No module writes these functions.
+	- `has(stage) Bool`: whether the module has the stage. `GPU.Stage` is `vert` or `frag`.
+	- `path(stage) Text`: the name of the stage's file, the path of the module and the stage, without a folder or an extension: `Shaders.Unlit.vert`. It is empty for a stage the module does not have.
+	- `resources(stage) GPU.Resources`: how many `samplers`, `uniformBuffers`, `storageBuffers` and `storageTextures` the stage binds, as counted when the stage is written. All are zero for a stage the module does not have.
+- So an engine loads a shader from the module alone: no file name and no count is written by hand, and neither can disagree with the shader.
+- The value is a reference to one record of the module, made at its first use and kept until the program ends.
+- A type cannot implement `GPU.Shader`.
 
 ## Stages
 

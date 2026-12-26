@@ -1,0 +1,12 @@
+# A module is not a value. Only a shader module is handed to a parameter.
+module Tools
+{
+	func twice(value Int) Int { return value * 2 }
+}
+
+func use(count Int) { }
+
+init main()
+{
+	use(Tools)
+}

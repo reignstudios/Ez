@@ -1,0 +1,60 @@
+using Ez.Math
+
+# A shader module is handed to a parameter of the type `GPU.Shader` by its name.
+# What the parameter offers is written by the compiler for every shader module: its stages, their files and what each binds.
+module Shaders
+{
+	module Flat GPU.Shader
+	{
+		struct Camera { var me.transform Mat4 }
+		struct Vertex { var me.position Vec3 }
+		struct Surface { var me.position Vec4 }
+		var camera Camera
+
+		func vert(vertex Vertex) Surface
+		{
+			var surface Surface
+			surface.position = camera.transform.transform(Vec4(vertex.position, 1.0))
+			return surface
+		}
+
+		func frag(surface Surface) Vec4 { return Vec4(1.0, 1.0, 1.0, 1.0) }
+	}
+
+	# A shader of one stage.
+	module Tint GPU.Shader
+	{
+		struct Surface { var me.position Vec4 }
+		func frag(surface Surface) Vec4 { return Vec4(1.0, 0.5, 0.0, 1.0) }
+	}
+}
+
+func uniformsOf(shader GPU.Shader, stage GPU.Stage) Int32
+{
+	return shader.resources(stage).uniformBuffers
+}
+
+func check(shader GPU.Shader, hasVert Bool, failure Int32)
+{
+	if shader.has(GPU.Stage.vert) != hasVert { C.Lib.exit(failure) }
+	if !shader.has(GPU.Stage.frag) { C.Lib.exit(failure + 1) }
+}
+
+init main()
+{
+	# `vert` reads the camera, so it binds one uniform buffer. `frag` reads none.
+	if uniformsOf(Shaders.Flat, GPU.Stage.vert) != 1 { C.Lib.exit(1) }
+	if uniformsOf(Shaders.Flat, GPU.Stage.frag) != 0 { C.Lib.exit(2) }
+
+	check(Shaders.Flat, true, 10)
+	check(Shaders.Tint, false, 20)
+	show(Shaders.Flat)
+	show(Shaders.Tint)
+}
+
+# The file of a stage is named by the module's path and the stage.
+func show(shader GPU.Shader)
+{
+	if shader.has(GPU.Stage.vert) { IO.print(shader.path(GPU.Stage.vert)) }
+	IO.print(shader.path(GPU.Stage.frag))
+}

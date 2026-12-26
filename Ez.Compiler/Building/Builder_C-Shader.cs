@@ -9,6 +9,24 @@ public partial class Builder_C
 	// While a stage is collected: every function a lowered call names, by the name it is called by.
 	private Dictionary<string, FuncDefine>? shaderCallees;
 
+	// What each stage binds, for the record the program hands to an engine: `count(stage, resource)`.
+	// Resource 0 to 3 are samplers, uniform buffers, storage buffers and storage textures; 4 is whether the stage exists.
+	private void writeShaderCounts(System.IO.StreamWriter writer, Module module)
+	{
+		writer.WriteLine();
+		writer.WriteLine($"int32_t {module.shaderCountSymbol()}(int32_t stage, int32_t resource) {{");
+		for (int i = 0; i < ShaderStage.kinds.Length; ++i)
+		{
+			foreach (var stage in module.shaderStages)
+			{
+				if (stage.kind != ShaderStage.kinds[i]) continue;
+				writer.WriteLine($"\tif (stage == {i}) {{ static const int32_t counts[5] = {{ 0, {stage.uniforms.Count}, 0, 0, 1 }}; return (resource >= 0 && resource < 5) ? counts[resource] : 0; }}");
+			}
+		}
+		writer.WriteLine("\treturn 0;");
+		writer.WriteLine("}");
+	}
+
 	private void writeShaderStages(Module module)
 	{
 		if (module.definition is not CodeScope scope) return;

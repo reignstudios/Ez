@@ -95,6 +95,7 @@ public partial class Builder_C : Builder
 
 				this.writeModuleUsedTypes(headWriter, module); // Write type definitions.
 				this.writeModuleUsedFunctions(writer, module); // Write function forward-declares.
+				if (module.isShader) this.writeShaderCounts(writer, module);
 				this.writeModuleUsedGlobalVars(writer, module); // Write local variables from this module.
 				this.writeModuleUsedExternalGlobalVars(writer, module); // Write extern variables NOT from this module.
 

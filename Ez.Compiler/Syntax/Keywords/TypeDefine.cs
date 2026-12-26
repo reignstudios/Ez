@@ -923,9 +923,10 @@ public class TypeDefine : KeyDefine
 	}
 
 	// A trait for types declares functions with `me`. A kind of shader is taken by a module, which has no `me`.
+	// `GPU.Shader` itself declares what a shader offers as a value, with `me`.
 	private void validateTraitMembers()
 	{
-		var isShader = this.isShaderTrait();
+		var isShader = this.isShaderTrait() && !Compiler.isShaderRoot(this);
 		if (isShader && this.traitFields.Count != 0)
 			throw new Compiler.Error($"`{this.nameToken.toText()}` is a kind of shader, which a module takes, so it declares no field: {this.traitFields[0].name.toError()}");
 		if (this.definition is not CodeScope { funcDefines: not null } scope) return;

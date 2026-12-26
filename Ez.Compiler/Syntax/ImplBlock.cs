@@ -23,7 +23,7 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 	{
 		// The fields of the type are resolved by now, so their types can be declared for this module.
 		if (this.extendedType != null) module.addUsedTypeDefine(this.extendedType);
-		if (this.traitImpl != null && this.traitImpl.trait.isShaderTrait())
+		if (this.traitImpl != null && this.traitImpl.trait.isShaderTrait() && !this.traitImpl.type.nameToken.isText(Module.shaderValueType))
 			throw new Compiler.Error($"`{this.traitImpl.trait.nameToken.toText()}` is a kind of shader. A module takes it, as in `module Name {this.traitImpl.trait.nameToken.toText()} {{ ... }}`, and a type does not: {keyword.toError()}");
 		this.traitImpl?.validate();
 	}

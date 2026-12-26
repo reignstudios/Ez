@@ -139,15 +139,73 @@ public class Module : KeyDefine
 		this.traitDefine = define;
 		Compiler.shaderModules.Add(this);
 
-		if (define.definition is not CodeScope { funcDefines: not null } traitScope || this.definition is not CodeScope moduleScope) return;
+		if (this.definition is not CodeScope moduleScope) return;
+		this.injectShaderValue(moduleScope);
+		if (define.definition is not CodeScope { funcDefines: not null } traitScope) return;
 		foreach (var declared in traitScope.funcDefines)
 		{
-			if (declared.defaultBody == null || this.findOwnFunction(moduleScope, declared.nameToken) != null) continue;
+			if (declared.meToken != null || declared.defaultBody == null || this.findOwnFunction(moduleScope, declared.nameToken) != null) continue;
 			var copy = declared.defaultBody.Value.parseModuleDefaultFunction(this, moduleScope);
 			copy.isTraitDefault = true;
 			copy.ownScope = moduleScope;
 			moduleScope.addNode(copy);
 		}
+	}
+
+	// What a shader is as a value: one record of the module, which implements `GPU.Shader`, behind a function that lends it.
+	// `load(Shaders.Unlit)` hands it over. Its counts are known when the stages are written, so they come from a C function written then.
+	internal const string shaderValueType = "ShaderValue_";
+	internal const string shaderValueName = "shaderValue_";
+
+	internal string shaderCountSymbol()
+	{
+		return "EzShader_" + this.shownPath().Replace('.', '_') + "_count";
+	}
+
+	private void injectShaderValue(CodeScope moduleScope)
+	{
+		var text = new System.Text.StringBuilder();
+		// A trait refers to an `object`, and a module variable takes no constructor as its value, so the record is made at its first use.
+		text.Append($"object {shaderValueType} {{ var me.stages Int32 }}\n");
+		text.Append($"var shaderHeld_ {shaderValueType}?\n");
+		text.Append($"func {shaderValueName}() {shaderValueType}\n{{\n\tif shaderHeld_ == nil {{ shaderHeld_ = {shaderValueType}() }}\n\treturn shaderHeld_\n}}\n");
+		text.Append($"func shaderCount_(stage Int32, resource Int32) Int32 @C(\"{this.shaderCountSymbol()}\")\n");
+		text.Append($"impl {shaderValueType} as Ez.GPU.Shader\n{{\n");
+
+		text.Append("\tfunc me.has(stage Ez.GPU.Stage) Bool\n\t{\n");
+		for (int i = 0; i < ShaderStage.kinds.Length; ++i)
+			text.Append($"\t\tif stage == Ez.GPU.Stage.{ShaderStage.kinds[i]} {{ return shaderCount_({i}, 4) != 0 }}\n");
+		text.Append("\t\treturn false\n\t}\n");
+
+		text.Append("\tfunc me.path(stage Ez.GPU.Stage) Text\n\t{\n");
+		for (int i = 0; i < ShaderStage.kinds.Length; ++i)
+			text.Append($"\t\tif stage == Ez.GPU.Stage.{ShaderStage.kinds[i]} {{ return \"{this.shownPath()}.{ShaderStage.kinds[i]}\" }}\n");
+		text.Append("\t\treturn \"\"\n\t}\n");
+
+		text.Append("\tfunc me.resources(stage Ez.GPU.Stage) Ez.GPU.Resources\n\t{\n");
+		text.Append("\t\tvar index Int32 = 0\n");
+		for (int i = 1; i < ShaderStage.kinds.Length; ++i)
+			text.Append($"\t\tif stage == Ez.GPU.Stage.{ShaderStage.kinds[i]} {{ index = {i} }}\n");
+		text.Append("\t\tvar found Ez.GPU.Resources\n");
+		text.Append("\t\tfound.samplers = shaderCount_(index, 0)\n");
+		text.Append("\t\tfound.uniformBuffers = shaderCount_(index, 1)\n");
+		text.Append("\t\tfound.storageBuffers = shaderCount_(index, 2)\n");
+		text.Append("\t\tfound.storageTextures = shaderCount_(index, 3)\n");
+		text.Append("\t\treturn found\n\t}\n}\n");
+
+		moduleScope.injectTemplate(this.ownPackage!, this, this, $"<injected shader value of {this.nameToken.toText()}>", text.ToString());
+	}
+
+	// `Shaders.Unlit` written where a value is wanted: the module's record.
+	internal static Node? tryShaderValue(Node node)
+	{
+		Name? tail = node as Name;
+		if (node is DotOperator dot) tail = dot.nodeB as Name;
+		if (tail == null || tail.define is not Module named) return null;
+		if (named is not Module { isShader: true } shader)
+			throw new Compiler.Error($"`{named.nameToken.toText()}` is a module, which is not a value. Only a shader module is handed to a parameter, one of the type `GPU.Shader`: {tail.token.toError()}");
+		var module = new TypeName(shader.nameToken, null, null) { define = shader, isPrebound = true };
+		return new Call(new DotOperator(Token.DotOperator, module, new Name(Token.Name(shaderValueName))), Token.OpenParameter, Token.CloseParameter, System.Array.Empty<Node>());
 	}
 
 	private FuncDefine? findOwnFunction(CodeScope moduleScope, Token name)
@@ -175,7 +233,7 @@ public class Module : KeyDefine
 		if (trait.definition is not CodeScope { funcDefines: not null } traitScope || this.definition is not CodeScope moduleScope) return;
 		foreach (var declared in traitScope.funcDefines)
 		{
-			if (declared.nameToken.isGenerated()) continue; // The compiler's own.
+			if (declared.nameToken.isGenerated() || declared.meToken != null) continue; // The compiler's own, and what a shader value offers.
 			var own = this.findOwnFunction(moduleScope, declared.nameToken);
 			if (own == null)
 				throw new Compiler.Error($"`{this.nameToken.toText()}` takes `{trait.nameToken.toText()}`, which needs `func {TraitImpl.describe(declared)}` ({declared.nameToken.toError()}): {this.nameToken.toError()}");

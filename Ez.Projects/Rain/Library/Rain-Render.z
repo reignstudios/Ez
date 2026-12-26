@@ -29,6 +29,25 @@ piece RenderPipe
 	{
 		# Load surface shaders. The pipeline keeps what it needs; they are released on exit.
 		var meshShader = MeshShader(context.device, path, vertName, fragName, vertexStorageCount, fragmentSamplers)
+		me.pipeline = graphicsPipeOf(context, useDepth, meshShader, standard)
+		me.graphicsPipeline = me.pipeline.gpu
+		
+		# Create the depth texture. `me` is used as a whole here, so every field without a default is assigned above.
+		if useDepth { me.resizeDepth(context) }
+	}
+
+	# For a shader written in Ez: `RenderPipe(context, true, "bin/Shaders", Shaders.VertColor, false)`.
+	# The module gives the files of its stages and what each binds, so neither is written here.
+	init(context Context, useDepth Bool, path const C.Char*, shader Ez.GPU.Shader, standard Bool)
+	{
+		var meshShader = MeshShader(context.device, path, shader)
+		me.pipeline = graphicsPipeOf(context, useDepth, meshShader, standard)
+		me.graphicsPipeline = me.pipeline.gpu
+		if useDepth { me.resizeDepth(context) }
+	}
+
+	func graphicsPipeOf(context Context, useDepth Bool, meshShader MeshShader, standard Bool) out GraphicsPipe
+	{
 		var vertShader = meshShader.vertexShader.gpuShader
 		var fragShader = meshShader.fragmentShader.gpuShader
 		
@@ -50,11 +69,7 @@ piece RenderPipe
 		#pipeCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.fill
 		pipeCreateInfo.vertex_input_state = vertexInputState(standard, vertexBuffers.items, vertexAttributes.items)
 				
-		me.pipeline = GraphicsPipe(context.device, pipeCreateInfo)
-		me.graphicsPipeline = me.pipeline.gpu
-		
-		# Create the depth texture. `me` is used as a whole here, so every field without a default is assigned above.
-		if useDepth { me.resizeDepth(context) }
+		return GraphicsPipe(context.device, pipeCreateInfo)
 	}
 
 	func me.resizeDepth(context Context)

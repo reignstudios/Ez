@@ -15,8 +15,6 @@ def basePath = "bin/Shaders"
 
 # The shader is `Rain.Shaders.VertColor`, written in Ez (`Rain/Shaders-Unlit.z`). Its stages are built with the program.
 using Rain.Shaders
-def vertPath = "Rain.Shaders.VertColor.vert"
-def fragPath = "Rain.Shaders.VertColor.frag"
 
 # ---
 
@@ -31,7 +29,7 @@ init main()
 func setup(appName Text)
 {
 	context = Context(appName, 800, 600, 0)
-	pipe = RenderPipe(context, true, basePath, vertPath, fragPath, false, 0, 0)
+	pipe = RenderPipe(context, true, basePath, Shaders.VertColor, false)
 	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
 	triMesh = MeshResource3D(context, triPreset)
 		!? fatal "Mesh setup failed"
