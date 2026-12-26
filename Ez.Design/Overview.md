@@ -24,7 +24,7 @@ This file is the index for the design of Ez. It covers two bodies of text:
 | [TypeMarks.md](Specification/TypeMarks.md) | `const` and its conversions, `T?`, `T!`, `T*`, `T[]`, pointer kinds and `p[]`, flexible array members, casts (`Type::value`) and `@autoCast` |
 | [Bindings.md](Specification/Bindings.md) | `def`, `var`, `ref`, `out`, assignment (`=` and `x[]`), fresh owners, parameters (`in`) and return bindings, definite assignment, `@unsafe` |
 | [Ownership.md](Specification/Ownership.md) | `copy`, `take`, `free`, and the definition of `free { ... }` scopes with their borrow rules |
-| [Memory.md](Specification/Memory.md) | Heap headers, lost and dead lists, weak-reference generations, allocators, regions (planned) |
+| [Memory.md](Specification/Memory.md) | Heap headers, lost and dead lists, weak-reference generations, allocators, regions (set aside) |
 | [Construction.md](Specification/Construction.md) | Constructors, base calls `me.base(args)`, calls to another `init` `me(args)`, full setup and field defaults, the compiler-written `init()`, named initializers, finalizers (`fini`) |
 | [Functions.md](Specification/Functions.md) | Function declarations, aliases, overloads, receivers (`me`) |
 | [Expressions.md](Specification/Expressions.md) | Literals, operators and precedence, operator overloads, the index operator and setter |

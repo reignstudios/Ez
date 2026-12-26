@@ -34,7 +34,7 @@ Afterwards: work on Rain, then the port of the compiler from C# to Ez, including
 | G | Generic modules | New. Its own medium plan, after the static form of `trait` and before Rain. |
 | P | Platforms and targets | New. Other systems and architectures, a target profile, measured calling conventions. Before threading. |
 | B | Shader backend | New. Before heavy Rain work. |
-| R | Regions | New. Later and optional: after the runtime-state design of threading, around or after Rain's core. |
+| R | Regions | **Set aside by Philip (2026-12-26)**: not a planned feature. To revisit once more has been built with the core as it is. |
 | 5 | Threading | Isolated thread heaps; manual threads first, then parallel `all` loops, planned together. Its sketch should be agreed before step 4 freezes the ECS storage layout. |
 | last | LLVM backend | After Rain and the port. The C backend stays. |
 | side | Editor diagnostics, then the LSP in stages | Side quests that can start at any time, now that error handling and `Text` are in place. |
@@ -499,7 +499,9 @@ Each binding has its own globals (`Meshes.list` and `Images.list` are two lists)
 
 **Place in the order.** After the static form of `trait`, before Rain. It does not depend on steps 3 to 5 and they do not depend on it, except that its globals join the list of state that threading must place.
 
-## Step R (new): regions
+## Step R: regions (set aside)
+
+**Set aside (Philip, 2026-12-26).** "I have no clear plans for it, and I would rather keep the core features small and clean until we've built more with what we have now." It is off the agenda and nothing below is planned. The sketch stays as a record for when it is revisited.
 
 **Asked for.** `region` and `object Thing in Region`: a named arena that types allocate from. Not critical for the core of Rain; a neat alternative to lifetime variables in application code. Probably after Rain's core, possibly before.
 
@@ -727,7 +729,7 @@ Compiler behavior that differs from intent, found while checking the steps. Each
 **Checked:** none of the three exists today. `continue` is a reserved word that fails to parse, a `match` has no default case, and a function cannot be used as a value (`var f = add` fails with "Can't find name token").
 
 - **`continue`** (built 2026-12-26; rule in `ControlFlow.md`). Important for loops. Small: it is `break` with another target, and it runs the same scope-exit cleanup. In an `all` loop and an iterator loop it moves to the next item. **Proposed place:** right after step 1a, with the next item.
-- **A `match` default case.** Candidates from Philip: `else` as the last case inside the braces (`match x { 1 { ... } else { ... } }`), `_` as a case, or `else` after the closing brace. I lean to `else` inside the braces: `else` already means "otherwise" after `if`, and a case list that ends with it reads like an `if` chain. Decide together with "must an `enum` match cover every value" (`TODO.md`), since a default is what makes a complete match optional. Small.
+- **A `match` default case** (built 2026-12-26 as `else { }`, the last branch inside the braces; rule in `ControlFlow.md`). Candidates from Philip: `else` as the last case inside the braces (`match x { 1 { ... } else { ... } }`), `_` as a case, or `else` after the closing brace. I lean to `else` inside the braces: `else` already means "otherwise" after `if`, and a case list that ends with it reads like an `if` chain. Decide together with "must an `enum` match cover every value" (`TODO.md`), since a default is what makes a complete match optional. Small.
 - **Function values** (function pointers). Philip's off-the-cuff shape: a named function type (`func Delegate(x Int) Int`) and a binding of it (`var f Delegate`). Not small: it needs a type form, what a value may capture (nothing at first, or a function plus a `me`?), how effects (`fail`, `fault`) are part of the type (`TODO.md` says effectful functions cannot be used through function values until effects are declared), and the "may free" assumption of step A. A function value is close to a trait with one function, so **proposed place:** designed inside the step 2 document, implemented after the static form of traits.
 
 ## Entry point and named initializers (added 2026-12-25, from Philip)

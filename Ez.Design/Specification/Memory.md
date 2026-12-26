@@ -42,7 +42,9 @@ See [Ownership.md](Ownership.md) for the borrow rules that apply inside a free s
 - Allocator entry points live in `Ez.RAM`. Flexible allocations use `allocFlex`, `reallocFlex`, and `freeFlex`; `callocFlex` and `callocFixed` allocate zero-filled storage. The flexible allocator is C's `malloc`, `calloc`, `realloc` and `free` today, in both allocator modes.
 - `RAM.allocFixed(T)`, `RAM.callocFixed(T)`, `RAM.allocFlex(T)`, and `RAM.callocFlex(T)` allocate storage for one concrete `T` and return `C.Void*`. The fixed forms pass both `T.memSize` and `T.memAlignment` to the fixed allocator. For pointer-sized storage, pass an explicit pointer type or `Pointer`.
 
-## Regions (planned)
+## Regions (set aside)
+
+Regions are not on the agenda (2026-12-26): the core stays small until more is built with it. `region` stays a reserved word, and what follows is the idea as it stood.
 
 - A `region` declaration will define a named memory arena with its own fixed and flexible allocators. Regions can nest, and a type can declare its region with `in RegionName`.
 - Raw pointers may refer within the same region or outward to an enclosing region. The compiler will reject inward references so an enclosing region cannot retain a raw pointer into a child arena that may be released first. Weak references within a region will still support freelist recycling.
