@@ -2433,10 +2433,12 @@ public class TypeDefine : KeyDefine
 		};
 
 		var growScope = new LocalScope();
+		// Ez: `capacity = count * 2`. Doubling makes the cost of the copies the same for every entity, however many
+		// are created; the count is over the capacity by one here, so this is the old capacity doubled, plus two.
 		growScope.addNode(
 			assign(
 				new Name(entityCapacity_NameToken),
-				new Name(entityCount_NameToken)
+				new BinaryOperator(Token.MultiplyOperator, new Name(entityCount_NameToken), new IntegerLiteral(Token.TwoLiteral))
 			)
 		);
 		growScope.addNode(nodes[2]);
