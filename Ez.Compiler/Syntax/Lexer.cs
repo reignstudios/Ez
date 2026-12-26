@@ -76,7 +76,6 @@ public static class Lexer
 
 	// Attributes
 	public const string cAttribute = "C";
-	public const string gpuAttribute = "GPU";
 	public const string unsetAttribute = "unset";
 	public const string integerAttribute = "integer";
 	public const string decimalAttribute = "decimal";

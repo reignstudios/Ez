@@ -8,7 +8,8 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 	public enum Mode
 	{
 		Compile,
-		Console
+		Console,
+		Shader // Only the stages of a shader module, kept on the module as text.
 	}
 
 	public Builder(string cachePath, Module module, Mode mode = Mode.Compile)

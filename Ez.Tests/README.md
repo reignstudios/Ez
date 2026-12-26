@@ -18,6 +18,8 @@ It runs from any folder, on the `Ez.Tests` of the repository the compiler was bu
 | Fail | `Fail/<Name>/<Name>.z` | `ez check <Name>` fails |
 | Project | `Project/<Name>/Test.txt` | every step holds |
 
+`Pass/Shaders` holds programs with a shader module. Building one runs `glslangValidator`, so these tests need it on the machine (`Ez.Design/Specification/Shaders.md`, "What a build writes"). The fail tests and `Project/Shader` do not.
+
 ## Project tests
 
 These cover what the driver does around a program: which modules it loads, and what it writes to `bin`. The test works on a copy of its folder in `Ez.Tests/bin`, which stays there when the test fails.

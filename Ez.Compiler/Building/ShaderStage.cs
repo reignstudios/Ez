@@ -1,0 +1,606 @@
+namespace Ez;
+
+using System.Collections.Generic;
+
+// One input or output of a stage: a number or a vector, at a location or as what the pipeline itself reads.
+internal sealed class ShaderSlot
+{
+	internal string name = ""; // The field it is read from or written to. Empty when the stage's result is the value itself.
+	internal IrType type = IrType.voidType; // The field's type: a number, or a vector struct.
+	internal IrType component = IrType.voidType; // The number, or the number a vector is made of.
+	internal List<IrLocal>? parts; // The fields of a vector, in order; null for a number.
+	internal int location; // -1 for the position.
+	internal bool isPosition => this.location == -1;
+
+	internal int count => this.parts == null ? 1 : this.parts.Count;
+}
+
+// What one stage of a shader module reaches, in the order a shader language wants it: each thing after what it uses.
+// It holds no decision about how a shader language spells anything.
+internal sealed class ShaderStage
+{
+	internal const string vertex = "vert";
+	internal const string fragment = "frag";
+	internal static readonly string[] kinds = { vertex, fragment };
+	internal const string positionField = "position";
+
+	internal Module module;
+	internal string kind;
+	internal Token token; // The stage function's name.
+	internal IrFunction entry = null!;
+	internal List<IrFunction> functions = new(); // Each after the functions it calls; the entry last.
+	internal HashSet<string> done = new();
+	internal Dictionary<string, IrFunction> callers = new(); // For each function but the entry: the first function found to call it,
+	internal Dictionary<string, IrStatement> calls = new(); // and the call.
+	internal Dictionary<string, FuncDefine> externs = new(); // C functions called, by the name they are called by.
+	internal Dictionary<string, bool[]> writes = new(); // For each function: which of its pointer parameters it writes through.
+	internal List<IrType> structs = new(); // Each after the structs its fields are.
+	internal Dictionary<string, List<IrLocal>> fields = new();
+	internal List<IrLocal> uniforms = new(); // The module variables the stage reads, in the order the module declares them.
+	internal List<string> moduleGlobals = new(); // Every variable of the module, by symbol, in declaration order.
+	internal List<string> moduleGlobalNames = new(); // The same variables, as the module names them.
+
+	internal IrLocal? input; // The parameter that holds the inputs.
+	internal IrType? result; // What the stage gives back.
+	internal bool resultIsValue; // The result is one number or vector, not a struct of them.
+	internal List<ShaderSlot> inputs = new();
+	internal List<ShaderSlot> outputs = new();
+
+	internal string text = ""; // The stage as the shader language writes it.
+	internal string fileName => this.module.textPath('.') + "." + this.kind;
+
+	private Lowering lowering = null!;
+
+	internal ShaderStage(Module module, string kind, Token token)
+	{
+		this.module = module;
+		this.kind = kind;
+		this.token = token;
+	}
+
+	internal string name()
+	{
+		return $"{this.module.nameToken.toText()}.{this.kind}";
+	}
+
+	// The error for something a shader cannot hold, with where the stage reaches it.
+	internal Compiler.Error refuse(IrFunction function, IrStatement? statement, string what)
+	{
+		var where = statement?.token ?? function.token;
+		var place = where != null ? position(where.Value) : $"`{function.name}`";
+
+		// Outside the stage itself, the way there says more than the place: the calls that lead to it, outermost last.
+		var current = function;
+		while (this.callers.TryGetValue(current.name, out var caller))
+		{
+			var call = this.calls[current.name].token ?? caller.token;
+			if (call != null) place += $", called at {position(call.Value)}";
+			current = caller;
+		}
+		return new Compiler.Error($"A shader cannot {what}. `{this.name()}` reaches it at {place}");
+	}
+
+	private static string position(Token token)
+	{
+		var file = token.source is SourceFile sourceFile ? $" in '{sourceFile.name}'" : "";
+		return $"line {token.line}{file}";
+	}
+
+	// A variable of the module, as the module names it.
+	private string globalName(string symbol)
+	{
+		var index = this.moduleGlobals.IndexOf(symbol);
+		return index < 0 ? symbol : this.moduleGlobalNames[index];
+	}
+
+	// --- Calls
+
+	internal static void collectCalls(List<IrStatement>? body, List<IrStatement> calls)
+	{
+		if (body == null) return;
+		foreach (var statement in body)
+		{
+			if (statement.kind == IrStatementKind.Call) calls.Add(statement);
+			collectCalls(statement.body, calls);
+			collectCalls(statement.elseBody, calls);
+			if (statement.cases != null)
+			{
+				foreach (var switchCase in statement.cases) collectCalls(switchCase.body, calls);
+			}
+		}
+	}
+
+	// --- Checks
+
+	// Looks at everything the stage reaches: refuses what no shader has, and finds its structs, its uniforms,
+	// and which parameters each function writes through.
+	internal void check(Lowering lowering)
+	{
+		this.lowering = lowering;
+		foreach (var function in this.functions)
+		{
+			var written = new bool[function.parameters.Count];
+			this.writes[function.name] = written;
+
+			this.checkType(function, null, function.returnType, false);
+			foreach (var parameter in function.parameters) this.checkType(function, null, parameter.type, true);
+			foreach (var local in function.locals) this.checkType(function, null, local.type, false);
+			this.checkBody(function, function.body, written);
+		}
+	}
+
+	private void checkType(IrFunction function, IrStatement? statement, IrType type, bool isParameter)
+	{
+		switch (type.kind)
+		{
+			case IrTypeKind.Void: return;
+
+			case IrTypeKind.Primitive:
+				if (type.numeric == IrNumeric.None) return; // Bool.
+				if (type.size == 4) return;
+				if (type.size == 8) throw this.refuse(function, statement, "hold a 64-bit number; its numbers are `Int32`, `UInt32` and `Num32`");
+				throw this.refuse(function, statement, $"hold a `{type.name}`; its numbers are `Int32`, `UInt32` and `Num32`");
+
+			case IrTypeKind.Struct:
+				this.addStruct(function, statement, type);
+				return;
+
+			case IrTypeKind.Pointer:
+				if (!isParameter) throw this.refuse(function, statement, "keep a reference to a value in a local or a field");
+				if (type.target!.kind == IrTypeKind.Pointer) throw this.refuse(function, statement, "take a pointer");
+				this.checkType(function, statement, type.target, false);
+				return;
+
+			case IrTypeKind.Weak: throw this.refuse(function, statement, "hold a weak reference");
+			case IrTypeKind.Trait:
+			case IrTypeKind.Table: throw this.refuse(function, statement, "hold a trait reference");
+			case IrTypeKind.Union: throw this.refuse(function, statement, "hold a union");
+			case IrTypeKind.Enum: throw this.refuse(function, statement, "hold an enum yet");
+		}
+	}
+
+	private void addStruct(IrFunction function, IrStatement? statement, IrType type)
+	{
+		var symbol = type.name!;
+		if (this.fields.ContainsKey(symbol)) return;
+
+		var fields = this.lowering.structFields(type);
+		if (fields == null) throw this.refuse(function, statement, $"hold a `{symbol}`: it is not a struct of numbers");
+		this.fields[symbol] = fields;
+		foreach (var field in fields) this.checkType(function, statement, field.type, false);
+		this.structs.Add(type);
+	}
+
+	private void checkBody(IrFunction function, List<IrStatement>? body, bool[] written)
+	{
+		if (body == null) return;
+		foreach (var statement in body)
+		{
+			switch (statement.kind)
+			{
+				case IrStatementKind.Assign:
+					this.checkPlace(function, statement, statement.place!);
+					this.checkValue(function, statement, statement.value!);
+					this.markWrite(function, statement, statement.place!, written);
+					break;
+
+				case IrStatementKind.Call:
+					this.checkCall(function, statement, written);
+					break;
+
+				case IrStatementKind.If:
+				case IrStatementKind.Switch:
+					this.checkValue(function, statement, statement.value!);
+					break;
+
+				case IrStatementKind.Return:
+					if (statement.value != null) this.checkValue(function, statement, statement.value);
+					break;
+
+				case IrStatementKind.Loop:
+				case IrStatementKind.Block:
+				case IrStatementKind.Break:
+				case IrStatementKind.Continue:
+					break;
+
+				case IrStatementKind.CallTable: throw this.refuse(function, statement, "call through a trait reference");
+				case IrStatementKind.Drop:
+				case IrStatementKind.FreeScope: throw this.refuse(function, statement, "hold a value that owns memory");
+				case IrStatementKind.Abort: throw this.refuse(function, statement, "stop the program");
+			}
+
+			this.checkBody(function, statement.body, written);
+			this.checkBody(function, statement.elseBody, written);
+			if (statement.cases != null)
+			{
+				foreach (var switchCase in statement.cases) this.checkBody(function, switchCase.body, written);
+			}
+		}
+	}
+
+	private void checkCall(IrFunction function, IrStatement statement, bool[] written)
+	{
+		var symbol = statement.symbol!;
+		this.writes.TryGetValue(symbol, out var calleeWrites);
+		var writtenLocals = new List<IrLocal>();
+
+		for (int i = 0; i < statement.arguments!.Length; ++i)
+		{
+			var argument = statement.arguments[i];
+			if (argument.type.kind != IrTypeKind.Pointer)
+			{
+				this.checkValue(function, statement, argument);
+				continue;
+			}
+
+			if (calleeWrites == null) throw this.refuse(function, statement, $"hand a reference to the C function `{symbol}`");
+			var isWritten = i < calleeWrites.Length && calleeWrites[i];
+
+			// What a pointer parameter is handed: a place of the caller, or a pointer parameter of the caller passed on.
+			if (argument.kind == IrValueKind.AddressOf)
+			{
+				this.checkPlace(function, statement, argument.place!);
+				if (isWritten)
+				{
+					this.markWrite(function, statement, argument.place!, written);
+					// A written parameter is copied back when the call ends. Two of them on one value would overwrite each other.
+					var local = localOf(argument.place!);
+					if (local != null && writtenLocals.Contains(local))
+						throw this.refuse(function, statement, $"hand `{local.name}` to one call twice as a value the call changes");
+					if (local != null) writtenLocals.Add(local);
+				}
+			}
+			else if (argument.kind == IrValueKind.Read && argument.place!.kind == IrPlaceKind.Local)
+			{
+				var index = function.parameters.IndexOf(argument.place.local!);
+				if (index < 0) throw this.refuse(function, statement, "keep a reference to a value in a local or a field");
+				if (isWritten) written[index] = true;
+			}
+			else throw this.refuse(function, statement, "compute a reference to a value");
+		}
+
+		if (statement.place != null)
+		{
+			this.checkPlace(function, statement, statement.place);
+			this.markWrite(function, statement, statement.place, written);
+		}
+	}
+
+	// The local a place is in, or null.
+	private static IrLocal? localOf(IrPlace place)
+	{
+		while (true)
+		{
+			switch (place.kind)
+			{
+				case IrPlaceKind.Local: return place.local;
+				case IrPlaceKind.Field:
+					place = place.parent!;
+					break;
+				case IrPlaceKind.Target:
+					var pointer = place.value!;
+					if (pointer.kind == IrValueKind.AddressOf) place = pointer.place!;
+					else if (pointer.kind == IrValueKind.Read && pointer.place!.kind == IrPlaceKind.Local) return pointer.place.local;
+					else return null;
+					break;
+				default: return null;
+			}
+		}
+	}
+
+	// Marks the pointer parameter a place is reached through as written, when it is reached through one.
+	private void markWrite(IrFunction function, IrStatement statement, IrPlace place, bool[] written)
+	{
+		while (true)
+		{
+			switch (place.kind)
+			{
+				case IrPlaceKind.Local: return;
+				case IrPlaceKind.Global: throw this.refuse(function, statement, $"change `{this.globalName(place.symbol!)}`: what the program hands a shader is read only");
+				case IrPlaceKind.Field:
+					place = place.parent!;
+					break;
+
+				case IrPlaceKind.Target:
+					var pointer = place.value!;
+					if (pointer.kind == IrValueKind.AddressOf)
+					{
+						place = pointer.place!;
+						break;
+					}
+					if (pointer.kind == IrValueKind.Read && pointer.place!.kind == IrPlaceKind.Local)
+					{
+						var index = function.parameters.IndexOf(pointer.place.local!);
+						if (index >= 0) written[index] = true;
+						return;
+					}
+					throw this.refuse(function, statement, "compute a reference to a value");
+
+				default: throw this.refuse(function, statement, "index through a pointer");
+			}
+		}
+	}
+
+	private void checkPlace(IrFunction function, IrStatement statement, IrPlace place)
+	{
+		switch (place.kind)
+		{
+			case IrPlaceKind.Local: return;
+
+			case IrPlaceKind.Global:
+				if (!this.moduleGlobals.Contains(place.symbol!))
+					throw this.refuse(function, statement, $"reach `{place.symbol}`, a variable of another module");
+				this.checkType(function, statement, place.type, false);
+				if (place.type.kind != IrTypeKind.Struct)
+					throw this.refuse(function, statement, $"read `{this.globalName(place.symbol!)}` yet: a variable of a shader module is a struct, handed over by the program as one block");
+				foreach (var known in this.uniforms)
+				{
+					if (known.name == place.symbol) return;
+				}
+				this.uniforms.Add(new IrLocal(place.symbol!, place.type));
+				return;
+
+			case IrPlaceKind.Field:
+				this.checkPlace(function, statement, place.parent!);
+				return;
+
+			case IrPlaceKind.Target:
+				var pointer = place.value!;
+				if (pointer.kind == IrValueKind.AddressOf) this.checkPlace(function, statement, pointer.place!);
+				else if (pointer.kind != IrValueKind.Read || pointer.place!.kind != IrPlaceKind.Local || function.parameters.IndexOf(pointer.place.local!) < 0)
+					throw this.refuse(function, statement, "compute a reference to a value");
+				return;
+
+			case IrPlaceKind.Element: throw this.refuse(function, statement, "index through a pointer");
+		}
+	}
+
+	private void checkValue(IrFunction function, IrStatement statement, IrValue value)
+	{
+		switch (value.kind)
+		{
+			case IrValueKind.Integer:
+				if (value.integer < int.MinValue || value.integer > uint.MaxValue) throw this.refuse(function, statement, "hold a 64-bit number; its numbers are `Int32`, `UInt32` and `Num32`");
+				return;
+
+			case IrValueKind.Bool: return;
+			case IrValueKind.Decimal:
+				this.checkType(function, statement, value.type, false);
+				return;
+
+			case IrValueKind.Nil: throw this.refuse(function, statement, "hold `nil`");
+			case IrValueKind.Text: throw this.refuse(function, statement, "hold text");
+			case IrValueKind.Symbol: throw this.refuse(function, statement, $"hold `{value.text}` as a value");
+
+			case IrValueKind.Read:
+				this.checkPlace(function, statement, value.place!);
+				return;
+
+			case IrValueKind.AddressOf: throw this.refuse(function, statement, "keep a reference to a value in a local or a field");
+
+			case IrValueKind.Unary:
+				if (value.unaryOp != IrUnaryOp.Negate && value.unaryOp != IrUnaryOp.Not) throw this.refuse(function, statement, "hold a weak or trait reference");
+				this.checkValue(function, statement, value.a!);
+				return;
+
+			case IrValueKind.Binary:
+				if (value.binaryOp == IrBinaryOp.WeakEqual) throw this.refuse(function, statement, "hold a weak reference");
+				this.checkValue(function, statement, value.a!);
+				this.checkValue(function, statement, value.b!);
+				return;
+
+			case IrValueKind.Cast:
+				if (value.type.kind != IrTypeKind.Primitive) throw this.refuse(function, statement, "cast to anything but a number");
+				this.checkType(function, statement, value.type, false);
+				this.checkValue(function, statement, value.a!);
+				return;
+
+			case IrValueKind.Reinterpret: throw this.refuse(function, statement, "read the bytes of one type as another");
+		}
+	}
+
+	// --- Inputs and outputs
+
+	// `V2D`, `V3D` and `V4D` of `Ez.Math` are what a shader language has as vectors.
+	private List<IrLocal>? vectorParts(IrType type)
+	{
+		if (type.kind != IrTypeKind.Struct) return null;
+		var define = this.lowering.defineOf(type);
+		if (define == null) return null;
+		var home = define.ownModule;
+		if (home == null || !home.nameToken.isText("Math") || home.ownModule != Compiler.ezModule) return null;
+		if (!define.nameToken.isText("V2D") && !define.nameToken.isText("V3D") && !define.nameToken.isText("V4D")) return null;
+
+		this.fields.TryGetValue(type.name!, out var parts);
+		if (parts == null) parts = this.lowering.structFields(type);
+		if (parts == null || parts.Count < 2 || parts.Count > 4) return null;
+		foreach (var part in parts)
+		{
+			if (!isSlotNumber(part.type) || !IrType.same(part.type, parts[0].type)) return null;
+		}
+		return parts;
+	}
+
+	private static bool isSlotNumber(IrType type)
+	{
+		return type.kind == IrTypeKind.Primitive && type.numeric != IrNumeric.None && type.size == 4;
+	}
+
+	private ShaderSlot slotOf(string name, IrType type, string owner)
+	{
+		var slot = new ShaderSlot { name = name, type = type };
+		if (isSlotNumber(type))
+		{
+			slot.component = type;
+			return slot;
+		}
+
+		slot.parts = this.vectorParts(type);
+		if (slot.parts == null)
+		{
+			var which = name == "" ? $"The result of `{this.name()}`" : $"`{name}` of {owner}";
+			throw new Compiler.Error($"{which} is not a number or a vector (`Num32`, `Int32`, `UInt32`, `Vec2`, `Vec3`, `Vec4`), which is what goes into and out of a shader stage: {this.token.toError()}");
+		}
+		slot.component = slot.parts[0].type;
+		return slot;
+	}
+
+	private static string fieldName(IrLocal field)
+	{
+		return field.name.StartsWith("_") ? field.name.Substring(1) : field.name;
+	}
+
+	// The inputs of a stage are the fields of its parameter; its outputs are the fields of its result.
+	// Each takes the next location, in order. `position` is the exception: the pipeline reads and writes it itself.
+	internal void resolveInterface(FuncDefine define)
+	{
+		var parameterCount = define.parameters == null ? 0 : define.parameters.Length;
+		if (parameterCount > 1)
+			throw new Compiler.Error($"`{this.name()}` takes one parameter, a struct of its inputs: {this.token.toError()}");
+
+		this.result = this.entry.returnType.kind == IrTypeKind.Void ? null : this.entry.returnType;
+		foreach (var parameter in this.entry.parameters)
+		{
+			if (parameter.type.kind == IrTypeKind.Pointer)
+			{
+				if (this.result != null) throw new Compiler.Error($"`{this.name()}` takes its inputs by value, as one struct: {this.token.toError()}");
+				this.result = parameter.type.target;
+			}
+			else this.input = parameter;
+		}
+		if (this.result == null)
+			throw new Compiler.Error($"`{this.name()}` gives back what the stage writes: {this.token.toError()}");
+
+		if (this.input != null)
+		{
+			if (this.input.type.kind != IrTypeKind.Struct || this.vectorParts(this.input.type) != null)
+				throw new Compiler.Error($"`{this.name()}` takes a struct of its inputs, one field for each: {this.token.toError()}");
+
+			var location = 0;
+			foreach (var field in this.fields[this.input.type.name!])
+			{
+				var slot = this.slotOf(fieldName(field), field.type, "the inputs");
+				// What the vertex stage wrote as the position, the fragment stage reads as where the pixel is.
+				if (this.kind == fragment && slot.name == positionField) slot.location = -1;
+				else slot.location = location++;
+				this.checkPosition(slot);
+				this.inputs.Add(slot);
+			}
+		}
+
+		this.resultIsValue = this.result.kind != IrTypeKind.Struct || this.vectorParts(this.result) != null;
+		if (this.resultIsValue)
+		{
+			if (this.kind == vertex)
+				throw new Compiler.Error($"`{this.name()}` gives back a struct with a `position` field of `Vec4`, where the vertex is on screen: {this.token.toError()}");
+			this.outputs.Add(this.slotOf("", this.result, ""));
+		}
+		else
+		{
+			var location = 0;
+			var hasPosition = false;
+			foreach (var field in this.fields[this.result.name!])
+			{
+				var slot = this.slotOf(fieldName(field), field.type, "the result");
+				if (this.kind == vertex && slot.name == positionField)
+				{
+					slot.location = -1;
+					hasPosition = true;
+				}
+				else slot.location = location++;
+				this.checkPosition(slot);
+				this.outputs.Add(slot);
+			}
+			if (this.kind == vertex && !hasPosition)
+				throw new Compiler.Error($"The result of `{this.name()}` has a `position` field of `Vec4`, where the vertex is on screen: {this.token.toError()}");
+		}
+	}
+
+	private void checkPosition(ShaderSlot slot)
+	{
+		if (!slot.isPosition) return;
+		if (slot.count != 4 || slot.component.numeric != IrNumeric.Decimal)
+			throw new Compiler.Error($"`{positionField}` in `{this.name()}` is a `Vec4`: {this.token.toError()}");
+	}
+
+	// What the fragment stage reads at a location is what the vertex stage wrote there.
+	internal static void checkPair(ShaderStage vertexStage, ShaderStage fragmentStage)
+	{
+		foreach (var input in fragmentStage.inputs)
+		{
+			if (input.isPosition) continue;
+			ShaderSlot? source = null;
+			foreach (var output in vertexStage.outputs)
+			{
+				if (output.location == input.location) source = output;
+			}
+			if (source == null || source.count != input.count || !IrType.same(source.component, input.component))
+				throw new Compiler.Error($"`{fragmentStage.name()}` reads `{input.name}` as its input {input.location}, which `{vertexStage.name()}` does not write as the same type. Give `frag` the struct `vert` gives back: {fragmentStage.token.toError()}");
+		}
+	}
+
+	// --- The layout of a uniform
+
+	// The program hands a uniform over as the bytes it has in memory, and the shader reads them by the rules of `std140`.
+	// A struct whose fields sit elsewhere under those rules would be read wrong, so it is refused.
+	internal void checkUniformLayouts()
+	{
+		foreach (var uniform in this.uniforms)
+		{
+			var memory = new List<int>();
+			var gpu = new List<int>();
+			var memorySize = this.layOut(uniform.type, false, 0, memory);
+			var gpuSize = this.layOut(uniform.type, true, 0, gpu);
+
+			var differs = -1;
+			for (int i = 0; i < memory.Count && differs < 0; ++i)
+			{
+				if (memory[i] != gpu[i]) differs = memory[i];
+			}
+			if (differs < 0 && memorySize != gpuSize) differs = memorySize < gpuSize ? memorySize : gpuSize;
+			if (differs >= 0)
+				throw new Compiler.Error($"`{this.globalName(uniform.name)}` is laid out differently for the GPU than in memory, from byte {differs} on. Under the GPU's rules (std140) a struct starts on a multiple of 16 bytes and a `Bool` takes 4: build it of `Vec4` and `Mat4`, or fill the gaps with fields. `{this.name()}` reads it: {this.token.toError()}");
+		}
+	}
+
+	private int alignmentOf(IrType type, bool gpu)
+	{
+		if (type.kind != IrTypeKind.Struct)
+		{
+			if (type.numeric == IrNumeric.None) return gpu ? 4 : 1;
+			return type.size;
+		}
+
+		var alignment = 1;
+		foreach (var field in this.fields[type.name!])
+		{
+			var inner = this.alignmentOf(field.type, gpu);
+			if (inner > alignment) alignment = inner;
+		}
+		if (gpu) alignment = roundUp(alignment, 16);
+		return alignment;
+	}
+
+	// Adds the offset of each number in the type, in order, and returns the size of the type.
+	private int layOut(IrType type, bool gpu, int offset, List<int> leaves)
+	{
+		if (type.kind != IrTypeKind.Struct)
+		{
+			leaves.Add(offset);
+			return this.alignmentOf(type, gpu);
+		}
+
+		var end = offset;
+		foreach (var field in this.fields[type.name!])
+		{
+			end = roundUp(end, this.alignmentOf(field.type, gpu));
+			end += this.layOut(field.type, gpu, end, leaves);
+		}
+		return roundUp(end - offset, this.alignmentOf(type, gpu));
+	}
+
+	private static int roundUp(int value, int alignment)
+	{
+		return (value + alignment - 1) / alignment * alignment;
+	}
+}

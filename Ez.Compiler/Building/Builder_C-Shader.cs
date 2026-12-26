@@ -1,0 +1,196 @@
+namespace Ez;
+
+using System.Collections.Generic;
+
+// A shader stage is written whole: its text holds every function the stage reaches, from whichever module.
+// The functions are lowered here, with the names and specializations the C uses, and handed to the shader printer.
+public partial class Builder_C
+{
+	// While a stage is collected: every function a lowered call names, by the name it is called by.
+	private Dictionary<string, FuncDefine>? shaderCallees;
+
+	private void writeShaderStages(Module module)
+	{
+		if (module.definition is not CodeScope scope) return;
+		if (this.lowering == null) this.lowering = new Lowering(this);
+		this.lowering.resetTextLiterals();
+
+		module.shaderStages.Clear();
+		ShaderStage? vertexStage = null;
+		ShaderStage? fragmentStage = null;
+
+		foreach (var kind in ShaderStage.kinds)
+		{
+			FuncDefine? entry = null;
+			if (scope.funcDefines != null)
+			{
+				foreach (var function in scope.funcDefines)
+				{
+					if (function.keyToken.kind != Token.Kind.FuncKeyword || !function.nameToken.isText(kind)) continue;
+					if (entry != null) throw new Compiler.Error($"A shader has one `{kind}`: {function.nameToken.toError()}");
+					entry = function;
+				}
+			}
+			if (entry == null) continue;
+
+			var stage = this.collectShaderStage(module, scope, kind, entry);
+			if (kind == ShaderStage.vertex) vertexStage = stage;
+			else fragmentStage = stage;
+			module.shaderStages.Add(stage);
+		}
+
+		if (module.shaderStages.Count == 0)
+			throw new Compiler.Error($"A shader has a stage: a function named `{ShaderStage.vertex}` or `{ShaderStage.fragment}`. `{module.nameToken.toText()}` has neither: {module.nameToken.toError()}");
+		if (vertexStage != null && fragmentStage != null) ShaderStage.checkPair(vertexStage, fragmentStage);
+
+		foreach (var stage in module.shaderStages) stage.text = IrPrinter_GLSL.write(stage);
+	}
+
+	private ShaderStage collectShaderStage(Module module, CodeScope scope, string kind, FuncDefine entry)
+	{
+		var stage = new ShaderStage(module, kind, entry.nameToken);
+		if (scope.varDefines != null)
+		{
+			foreach (var variable in scope.varDefines)
+			{
+				if (variable.meToken != null || variable.isDef()) continue;
+				stage.moduleGlobals.Add(((IrNames)this).pathSymbol(variable));
+				stage.moduleGlobalNames.Add(variable.nameToken.toText());
+			}
+		}
+
+		var previousType = this.activeGenericTypeDefine;
+		var previousGenerics = this.activeGenerics;
+		this.activeGenericTypeDefine = null;
+		this.activeGenerics = null;
+		this.shaderCallees = new Dictionary<string, FuncDefine>();
+		try
+		{
+			var lowered = new Dictionary<string, IrFunction>();
+			stage.entry = this.lowering!.lower(entry, LoweringMode.Body);
+			lowered[stage.entry.name] = stage.entry;
+			this.visitShaderFunction(stage, stage.entry, lowered, new List<string>());
+
+			stage.check(this.lowering);
+			stage.resolveInterface(entry);
+			stage.checkUniformLayouts();
+		}
+		finally
+		{
+			this.shaderCallees = null;
+			this.activeGenericTypeDefine = previousType;
+			this.activeGenerics = previousGenerics;
+		}
+		return stage;
+	}
+
+	// Adds a function after every function it calls, lowering each the first time it is named.
+	private void visitShaderFunction(ShaderStage stage, IrFunction function, Dictionary<string, IrFunction> lowered, List<string> path)
+	{
+		path.Add(function.name);
+
+		var calls = new List<IrStatement>();
+		ShaderStage.collectCalls(function.body, calls);
+		foreach (var call in calls)
+		{
+			var symbol = call.symbol!;
+			if (stage.done.Contains(symbol) || stage.externs.ContainsKey(symbol)) continue;
+			if (path.Contains(symbol)) throw stage.refuse(function, call, "call a function that calls itself");
+			if (!stage.callers.ContainsKey(symbol))
+			{
+				stage.callers[symbol] = function;
+				stage.calls[symbol] = call;
+			}
+
+			if (!lowered.TryGetValue(symbol, out var callee))
+			{
+				var define = this.findShaderCallee(symbol);
+				if (define == null) throw stage.refuse(function, call, $"call `{symbol}`, which belongs to the program's runtime");
+				if (define.hasAttribute<CAttribute>())
+				{
+					if (!IrPrinter_GLSL.hasBuiltin(symbol)) throw stage.refuse(function, call, $"call the C function `{symbol}`");
+					stage.externs[symbol] = define;
+					continue;
+				}
+
+				this.lowerShaderCallee(symbol, define, lowered);
+				if (!lowered.TryGetValue(symbol, out callee))
+					throw new Compiler.Error($"The shader backend could not find the function called as `{symbol}`: {define.nameToken.toError()}");
+			}
+			this.visitShaderFunction(stage, callee, lowered, path);
+		}
+
+		path.RemoveAt(path.Count - 1);
+		stage.functions.Add(function);
+		stage.done.Add(function.name);
+	}
+
+	// An `init` is two functions: the one that provides the storage, and `__init`, which fills it.
+	private FuncDefine? findShaderCallee(string symbol)
+	{
+		if (this.shaderCallees!.TryGetValue(symbol, out var define)) return define;
+		if (symbol.EndsWith(Lowering.initSuffix) && this.shaderCallees.TryGetValue(symbol.Substring(0, symbol.Length - Lowering.initSuffix.Length), out define)) return define;
+		return null;
+	}
+
+	// Lowers the function behind a name. A function of a generic type is one function for each list of arguments
+	// the type is used with; the one that is meant is the one whose name it is.
+	private void lowerShaderCallee(string symbol, FuncDefine define, Dictionary<string, IrFunction> lowered)
+	{
+		if (define.parameters != null)
+		{
+			foreach (var parameter in define.parameters)
+			{
+				if (parameter.isSpecializationParameter)
+					throw new Compiler.Error($"A shader cannot yet call a function that takes a type or a `def` as a parameter: {define.nameToken.toError()}");
+			}
+		}
+
+		var baseSymbol = symbol;
+		if (!this.shaderCallees!.ContainsKey(symbol)) baseSymbol = symbol.Substring(0, symbol.Length - Lowering.initSuffix.Length);
+
+		var owner = define.ownDefine as TypeDefine;
+		var candidates = new List<UsedGenerics?>();
+		if (owner != null && owner.isGeneric())
+		{
+			if (owner.usedGenerics != null)
+			{
+				foreach (var specialization in owner.usedGenerics) candidates.Add(specialization);
+			}
+		}
+		else candidates.Add(null);
+
+		var previousType = this.activeGenericTypeDefine;
+		var previousGenerics = this.activeGenerics;
+		try
+		{
+			foreach (var candidate in candidates)
+			{
+				this.activeGenericTypeDefine = candidate == null ? null : owner;
+				this.activeGenerics = candidate;
+				if (define.requirements != null && candidate != null && !define.fitsSpecialization(candidate)) continue;
+				if (((IrNames)this).functionSymbol(define) != baseSymbol) continue;
+
+				var isInit = define.keyToken.kind == Token.Kind.InitKeyword && !define.isAlias && owner != null && !owner.isMemory();
+				if (isInit)
+				{
+					var constructor = this.lowering!.lower(define, LoweringMode.Constructor);
+					var initializer = this.lowering.lower(define, LoweringMode.Initializer);
+					lowered[constructor.name] = constructor;
+					lowered[initializer.name] = initializer;
+				}
+				else
+				{
+					var body = this.lowering!.lower(define, LoweringMode.Body);
+					lowered[body.name] = body;
+				}
+				return;
+			}
+		}
+		finally
+		{
+			this.activeGenericTypeDefine = previousType;
+			this.activeGenerics = previousGenerics;
+		}
+	}
+}

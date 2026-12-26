@@ -1,4 +1,4 @@
-# A module takes no attribute but `@GPU`.
+# A module takes no attribute.
 module Hidden @hidden
 {
 	func one() Int { return 1 }

@@ -1,0 +1,15 @@
+using Ez.Math
+
+# A shader has no text.
+module Effect GPU.Shader
+{
+	struct Surface { var me.position Vec4 }
+
+	func frag(surface Surface) Vec4
+	{
+		IO.print("here")
+		return surface.position
+	}
+}
+
+init main() { }

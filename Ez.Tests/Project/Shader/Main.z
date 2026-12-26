@@ -1,0 +1,31 @@
+using Ez.Math
+
+module Unlit GPU.Shader
+{
+	struct Camera { var me.transform Mat4 }
+	struct Vertex { var me.position Vec3  var me.color Vec4  var me.kind Int32 }
+	struct Surface { var me.position Vec4  var me.color Vec4  var me.kind Int32 }
+
+	var camera Camera
+
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = camera.transform.transform(Vec4(vertex.position, 1.0))
+		surface.color = vertex.color
+		surface.kind = vertex.kind
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		if surface.kind == 1 { return Vec4(1.0, 1.0, 1.0, 1.0) }
+		return surface.color
+	}
+}
+
+init main()
+{
+	var color = Unlit.frag(Unlit.Surface())
+	IO.print("`color.x`")
+}

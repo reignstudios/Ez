@@ -1,0 +1,24 @@
+using Ez.Math
+
+# What `frag` reads at a location is what `vert` wrote there.
+module Effect GPU.Shader
+{
+	struct Vertex { var me.position Vec3 }
+	struct Surface { var me.position Vec4  var me.color Vec4 }
+	struct Pixel { var me.shade Num }
+
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = Vec4(vertex.position, 1.0)
+		surface.color = surface.position
+		return surface
+	}
+
+	func frag(pixel Pixel) Vec4
+	{
+		return Vec4(pixel.shade, pixel.shade, pixel.shade, 1.0)
+	}
+}
+
+init main() { }

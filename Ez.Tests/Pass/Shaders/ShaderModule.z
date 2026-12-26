@@ -1,0 +1,63 @@
+using Ez.Math
+
+# A module that takes a trait under `GPU.Shader` is a shader: `vert` and `frag` are its stages, written for the GPU.
+# It is still a module of the program, so the program can run its functions, which is how a shader's math is tested.
+module Lit GPU.Shader
+{
+	struct Scene { var me.transform Mat4  var me.light Vec4 }
+	struct Vertex { var me.position Vec3  var me.normal Vec3 }
+	struct Surface { var me.position Vec4  var me.normal Vec3 }
+
+	var scene Scene
+
+	# No stage reaches this, so it is a function of the program only: a stage reads `scene` and never changes it.
+	func set(transform Mat4, light Vec4)
+	{
+		scene.transform = transform
+		scene.light = light
+	}
+
+	func shade(normal Vec3, toLight Vec3) Num
+	{
+		var amount = normal.dot(toLight) / (normal.length() * toLight.length())
+		if amount < 0.0 { return 0.0 }
+		return amount
+	}
+
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = scene.transform.transform(Vec4(vertex.position, 1.0))
+		surface.normal = vertex.normal
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		var amount = shade(surface.normal, Vec3(scene.light.x, scene.light.y, scene.light.z))
+		var color = Vec3(1.0, 0.5, 0.25) * amount
+		var steps Int32 = 0
+		for steps < 2 {
+			color = color + Vec3(0.25, 0.25, 0.25)
+			steps += 1
+		}
+		return Vec4(color, 1.0)
+	}
+}
+
+init main()
+{
+	if Lit.shade(Vec3(0.0, 1.0, 0.0), Vec3(0.0, 2.0, 0.0)) != 1.0 { C.Lib.exit(1) }
+	if Lit.shade(Vec3(0.0, 1.0, 0.0), Vec3(0.0, -2.0, 0.0)) != 0.0 { C.Lib.exit(2) }
+
+	Lit.set(Mat4(), Vec4(0.0, 4.0, 0.0, 0.0))
+	var vertex Lit.Vertex
+	vertex.position = Vec3(1.0, 2.0, 3.0)
+	vertex.normal = Vec3(0.0, 1.0, 0.0)
+
+	var surface = Lit.vert(vertex)
+	if surface.position.x != 1.0 or surface.position.z != 3.0 or surface.position.w != 1.0 { C.Lib.exit(3) }
+
+	var color = Lit.frag(surface)
+	if color.x != 1.5 or color.y != 1.0 or color.z != 0.75 or color.w != 1.0 { C.Lib.exit(4) }
+}

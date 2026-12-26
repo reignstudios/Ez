@@ -1,0 +1,16 @@
+using Ez.Math
+
+# A shader's numbers are 32 bits wide.
+module Effect GPU.Shader
+{
+	struct Surface { var me.position Vec4 }
+
+	func frag(surface Surface) Vec4
+	{
+		var count Int64 = 3
+		for count > 0 { count -= 1 }
+		return surface.position
+	}
+}
+
+init main() { }

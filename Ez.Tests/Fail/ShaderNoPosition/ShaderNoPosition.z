@@ -1,0 +1,17 @@
+using Ez.Math
+
+# The result of `vert` says where the vertex is, in a `position` field.
+module Effect GPU.Shader
+{
+	struct Vertex { var me.position Vec3 }
+	struct Surface { var me.color Vec4 }
+
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.color = Vec4(vertex.position, 1.0)
+		return surface
+	}
+}
+
+init main() { }

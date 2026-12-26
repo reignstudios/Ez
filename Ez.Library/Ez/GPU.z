@@ -1,0 +1,6 @@
+# What a shader is to the language.
+#
+# A module that takes this trait, or a trait under it, is a shader: `module Unlit GPU.Shader { ... }`.
+# The shader backend writes each of its stage functions (`vert`, `frag`) for the GPU.
+# An engine defines its own kinds of shader as traits under this one.
+trait Shader { }

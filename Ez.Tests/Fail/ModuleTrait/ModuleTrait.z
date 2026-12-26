@@ -1,0 +1,9 @@
+# The trait a module takes is one under `GPU.Shader`.
+trait Named { func me.name() Text }
+
+module Hidden Named
+{
+	func one() Int { return 1 }
+}
+
+init main() { IO.print("`Hidden.one()`") }

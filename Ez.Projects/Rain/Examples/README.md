@@ -10,7 +10,11 @@ ez run <Name>
 
 ## Shaders
 
-The examples load compiled shaders from `bin/Shaders` at run time. `ez` does not build them. Run `scons` in the example's folder to compile its shaders into `bin/Shaders`:
+The examples load compiled shaders from `bin/Shaders` at run time.
+
+`Hello` uses a shader written in Ez (`Rain.Shaders.VertColor`, in `Library/Rain/Shaders-Unlit.z`). `ez build` writes and compiles it with the program, which needs `glslangValidator` on the `PATH`. It has no `SConstruct`.
+
+The shaders of the other examples are still GLSL files, and `ez` does not build those. Run `scons` in the example's folder to compile them into `bin/Shaders`:
 
 ```
 scons

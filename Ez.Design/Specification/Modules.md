@@ -204,7 +204,7 @@ The environment variable `EZLIB` names the library package folder (`Ez.Library`)
 
 ## Module-level declarations
 
-A module can contain type declarations, `impl` blocks, functions (`func`), iterators (`iter`), globals (`var name Type = value`), constants (`def name = value`), nested modules (`module Name { ... }`), module aliases (`module Name = Some.Path`), generic modules (`module Name<T> { ... }`), and one entry point.
+A module can contain type declarations, `impl` blocks, functions (`func`), iterators (`iter`), globals (`var name Type = value`), constants (`def name = value`), nested modules (`module Name { ... }`), shader modules (`module Name GPU.Shader { ... }`), module aliases (`module Name = Some.Path`), generic modules (`module Name<T> { ... }`), and one entry point.
 
 - **Nested modules.** `module Name { ... }` declares a child module inside a file. It follows the rules of a child module named by a file or folder.
 - **Globals.** A module-level `var` is a global: `var total Int = 0`, or `var root Node?` without a value.
@@ -214,10 +214,10 @@ A module can contain type declarations, `impl` blocks, functions (`func`), itera
 	- The position of a global in its module does not matter: a function, an `init` or a type's function may use a global that is declared further down or in another file of the module.
 	- Owning globals are finalized at normal program termination ([Construction.md](Construction.md), "Finalizers").
 
-## Attributes of a module
+## A module that takes a trait
 
-- A module written with a body may take one attribute, `@GPU`, after its name: `module Effect @GPU { ... }`. It marks the module as a shader. No shader backend is built yet, so the module is compiled as any other.
-- Any other attribute on a module is an error.
+- A module written with a body may name one trait after its name: `module Unlit GPU.Shader { ... }`. The trait says what kind of module it is. The one kind there is, is a shader: a trait under `Ez.GPU.Shader` ([Shaders.md](Shaders.md)). Any other trait is an error.
+- A module takes no attribute.
 
 ## Module aliases
 

@@ -1,0 +1,75 @@
+---
+title: Shaders
+description: A module that takes `GPU.Shader` is a shader, and its `vert` and `frag` functions run on the GPU.
+nav_order: 5057
+---
+
+# Shaders
+
+A shader is written in Ez, as a module. `module Name GPU.Shader { ... }` makes the module a shader, and its functions named `vert` and `frag` are the vertex and fragment stages.
+
+## Intent
+
+A shader shares its types and its arithmetic with the program that feeds it, so both are written once, in one language, with one set of rules. A shader module is still a module: the program can call its functions, which is how the example below checks its lighting without a GPU.
+
+## Example
+
+```ez
+using Ez.Math
+
+module Lit GPU.Shader
+{
+	struct Scene { var me.transform Mat4  var me.light Vec4 }
+	struct Vertex { var me.position Vec3  var me.normal Vec3 }
+	struct Surface { var me.position Vec4  var me.normal Vec3 }
+
+	# What the program hands over: a uniform of each stage that reads it.
+	var scene Scene
+
+	func shade(normal Vec3, toLight Vec3) Num
+	{
+		var amount = normal.dot(toLight) / (normal.length() * toLight.length())
+		if amount < 0.0 { return 0.0 }
+		return amount
+	}
+
+	# The vertex stage. The fields of `Vertex` are its inputs, in order.
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = scene.transform.transform(Vec4(vertex.position, 1.0))   # Where the vertex is on screen.
+		surface.normal = vertex.normal                                             # Handed on to `frag`.
+		return surface
+	}
+
+	# The fragment stage. Its result is the color of the pixel.
+	func frag(surface Surface) Vec4
+	{
+		var amount = shade(surface.normal, Vec3(scene.light.x, scene.light.y, scene.light.z))
+		return Vec4(amount, amount, amount, 1.0)
+	}
+}
+
+init main()
+{
+	# The same function, run by the program.
+	IO.print("Facing the light: `Lit.shade(Vec3(0.0, 1.0, 0.0), Vec3(0.0, 2.0, 0.0))`")
+}
+```
+
+A build writes `Lit.vert` and `Lit.frag` as GLSL and compiles each to SPIR-V in `bin/Shaders/SPIRV`.
+
+## Limits at a glance
+
+- The stages are `vert` and `frag`. Compute stages, buffers and samplers are planned.
+- An input or output is a `Num32`, `Int32`, `UInt32`, or a `Vec2`, `Vec3` or `Vec4` of them.
+- The result of `vert` has a `position` field of `Vec4`.
+- A variable a stage reads is a struct, and a stage never writes it.
+- A uniform struct must have the same layout on the GPU as in memory. Build it of `Vec4` and `Mat4`.
+- A stage reaches no text, no 64-bit number, no reference, no type that owns memory, and no function that calls itself.
+- Building a program with a shader needs `glslangValidator`.
+
+## Specification
+
+- [Shaders](../../Specification/Shaders.md): [Stages](../../Specification/Shaders.md#stages), [Uniforms](../../Specification/Shaders.md#uniforms), [What a stage can reach](../../Specification/Shaders.md#what-a-stage-can-reach), [What a build writes](../../Specification/Shaders.md#what-a-build-writes)
+- [Modules and naming: A module that takes a trait](../../Specification/Modules.md#a-module-that-takes-a-trait)

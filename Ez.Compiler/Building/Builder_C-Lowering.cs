@@ -36,7 +36,15 @@ public partial class Builder_C : IrNames
 			this.writeSpecializedFuncName(writer, function, context);
 			this.writeValueSuffix(writer, values);
 		}
-		return Encoding.UTF8.GetString(stream.ToArray());
+		var symbol = Encoding.UTF8.GetString(stream.ToArray());
+		// A shader is written whole, so the functions its stages reach are found again by the names they are called by.
+		if (this.shaderCallees != null) this.shaderCallees[symbol] = function;
+		return symbol;
+	}
+
+	IrContext IrNames.typeContext(TypeDefine type, TypeName? name)
+	{
+		return new IrContext(type, type.isGeneric() ? this.getEmissionBindings(name) : null);
 	}
 
 	string IrNames.pathSymbolIn(NamedDefine define, TypeName context)

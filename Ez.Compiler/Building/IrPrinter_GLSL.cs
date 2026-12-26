@@ -1,0 +1,537 @@
+namespace Ez;
+
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+
+// Prints one shader stage as GLSL for Vulkan. It makes no decisions about what a shader may hold: `ShaderStage` has made them.
+//
+// The functions are the same IR the C is printed from. A pointer parameter is the one use of a pointer the checks let through,
+// and GLSL has it as a parameter that is copied in and back out (`inout`), or only in when the function never writes through it.
+internal sealed class IrPrinter_GLSL
+{
+	private readonly ShaderStage stage;
+	private IrFunction function = null!;
+	private readonly List<int> breakLabels = new(); // Enclosing loops, blocks and switches, innermost last. -1 is a switch.
+	private readonly List<bool> breakIsLoop = new();
+
+	// The set a uniform block is in is fixed by SDL's GPU API for each stage.
+	private const int vertexUniformSet = 1;
+	private const int fragmentUniformSet = 3;
+
+	private IrPrinter_GLSL(ShaderStage stage)
+	{
+		this.stage = stage;
+	}
+
+	internal static string write(ShaderStage stage)
+	{
+		var printer = new IrPrinter_GLSL(stage);
+		var writer = new StringWriter();
+		writer.NewLine = "\n";
+		printer.writeStage(writer);
+		return writer.ToString();
+	}
+
+	// The C functions a shader may call, and what GLSL calls them.
+	private static string? builtin(string cName)
+	{
+		switch (cName)
+		{
+			case "sqrtf": return "sqrt";
+			case "sinf": return "sin";
+			case "cosf": return "cos";
+			case "tanf": return "tan";
+			case "asinf": return "asin";
+			case "acosf": return "acos";
+			case "atanf": return "atan";
+			case "atan2f": return "atan";
+			case "powf": return "pow";
+			case "expf": return "exp";
+			case "logf": return "log";
+			case "floorf": return "floor";
+			case "ceilf": return "ceil";
+			case "fabsf": return "abs";
+			case "fminf": return "min";
+			case "fmaxf": return "max";
+			default: return null;
+		}
+	}
+
+	internal static bool hasBuiltin(string cName)
+	{
+		return builtin(cName) != null;
+	}
+
+	// ---
+
+	private void writeStage(TextWriter writer)
+	{
+		var stage = this.stage;
+		writer.WriteLine("#version 450");
+		writer.WriteLine($"// {stage.module.textPath('.')}.{stage.kind}: written by the Ez compiler. Do not edit.");
+
+		foreach (var type in stage.structs)
+		{
+			writer.WriteLine();
+			writer.WriteLine($"struct {identifier(type.name!)} {{");
+			foreach (var field in stage.fields[type.name!])
+			{
+				writer.Write('\t');
+				this.writeType(writer, field.type);
+				writer.WriteLine($" {identifier(field.name)};");
+			}
+			writer.WriteLine("};");
+		}
+
+		// A uniform is a block that holds the one variable, so the functions read it by its own name.
+		var set = stage.kind == ShaderStage.vertex ? vertexUniformSet : fragmentUniformSet;
+		var binding = 0;
+		foreach (var global in stage.moduleGlobals)
+		{
+			foreach (var uniform in stage.uniforms)
+			{
+				if (uniform.name != global) continue;
+				writer.WriteLine();
+				writer.Write($"layout(std140, set = {set}, binding = {binding++}) uniform {identifier(uniform.name)}_Block {{ ");
+				this.writeType(writer, uniform.type);
+				writer.WriteLine($" {identifier(uniform.name)}; }};");
+			}
+		}
+
+		if (stage.inputs.Count != 0 || stage.outputs.Count != 0) writer.WriteLine();
+		foreach (var slot in stage.inputs) this.writeSlot(writer, slot, true);
+		foreach (var slot in stage.outputs) this.writeSlot(writer, slot, false);
+
+		foreach (var function in stage.functions)
+		{
+			writer.WriteLine();
+			this.writeFunction(writer, function);
+		}
+
+		writer.WriteLine();
+		this.writeMain(writer);
+	}
+
+	private static string identifier(string name)
+	{
+		// GLSL keeps every name with two underscores in a row for itself.
+		while (name.Contains("__")) name = name.Replace("__", "_0_");
+		return name;
+	}
+
+	private void writeType(TextWriter writer, IrType type)
+	{
+		switch (type.kind)
+		{
+			case IrTypeKind.Void: writer.Write("void"); break;
+			case IrTypeKind.Pointer: this.writeType(writer, type.target!); break;
+			case IrTypeKind.Struct: writer.Write(identifier(type.name!)); break;
+			default: writer.Write(numberName(type)); break;
+		}
+	}
+
+	private static string numberName(IrType type)
+	{
+		switch (type.numeric)
+		{
+			case IrNumeric.Decimal: return "float";
+			case IrNumeric.Signed: return "int";
+			case IrNumeric.Unsigned: return "uint";
+			default: return "bool";
+		}
+	}
+
+	private static string slotTypeName(ShaderSlot slot)
+	{
+		if (slot.parts == null) return numberName(slot.component);
+		var prefix = "vec";
+		if (slot.component.numeric == IrNumeric.Signed) prefix = "ivec";
+		else if (slot.component.numeric == IrNumeric.Unsigned) prefix = "uvec";
+		return prefix + slot.count.ToString(CultureInfo.InvariantCulture);
+	}
+
+	// --- Inputs and outputs
+
+	private static string slotName(ShaderSlot slot, bool isInput)
+	{
+		if (slot.isPosition) return isInput ? "gl_FragCoord" : "gl_Position";
+		if (slot.name == "") return "out_value";
+		return (isInput ? "in_" : "out_") + identifier(slot.name);
+	}
+
+	private void writeSlot(TextWriter writer, ShaderSlot slot, bool isInput)
+	{
+		if (slot.isPosition) return;
+		writer.Write($"layout(location = {slot.location}) ");
+		// A whole number is not blended between the corners of a triangle.
+		var isBetweenStages = isInput == (this.stage.kind == ShaderStage.fragment);
+		if (isBetweenStages && slot.component.numeric != IrNumeric.Decimal) writer.Write("flat ");
+		writer.WriteLine($"{(isInput ? "in" : "out")} {slotTypeName(slot)} {slotName(slot, isInput)};");
+	}
+
+	private const string components = "xyzw";
+
+	// `main` fills the struct of inputs, calls the stage, and spreads its result over the outputs.
+	private void writeMain(TextWriter writer)
+	{
+		var stage = this.stage;
+		writer.WriteLine("void main() {");
+
+		if (stage.input != null)
+		{
+			writer.Write('\t');
+			this.writeType(writer, stage.input.type);
+			writer.WriteLine(" ez_in;");
+			foreach (var slot in stage.inputs)
+			{
+				var source = slotName(slot, true);
+				writer.Write($"\tez_in._{identifier(slot.name)} = ");
+				if (slot.parts == null) writer.Write(source);
+				else
+				{
+					this.writeType(writer, slot.type);
+					writer.Write('(');
+					for (int i = 0; i < slot.count; ++i)
+					{
+						if (i != 0) writer.Write(", ");
+						writer.Write($"{source}.{components[i]}");
+					}
+					writer.Write(')');
+				}
+				writer.WriteLine(';');
+			}
+		}
+
+		writer.Write('\t');
+		this.writeType(writer, stage.result!);
+		writer.WriteLine(" ez_out;");
+
+		writer.Write('\t');
+		var returnsValue = stage.entry.returnType.kind != IrTypeKind.Void;
+		if (returnsValue) writer.Write("ez_out = ");
+		writer.Write(identifier(stage.entry.name));
+		writer.Write('(');
+		for (int i = 0; i < stage.entry.parameters.Count; ++i)
+		{
+			if (i != 0) writer.Write(", ");
+			writer.Write(stage.entry.parameters[i].type.kind == IrTypeKind.Pointer ? "ez_out" : "ez_in");
+		}
+		writer.WriteLine(");");
+
+		foreach (var slot in stage.outputs)
+		{
+			var source = slot.name == "" ? "ez_out" : $"ez_out._{identifier(slot.name)}";
+			writer.Write($"\t{slotName(slot, false)} = ");
+			if (slot.parts == null) writer.Write(source);
+			else
+			{
+				writer.Write(slotTypeName(slot));
+				writer.Write('(');
+				for (int i = 0; i < slot.count; ++i)
+				{
+					if (i != 0) writer.Write(", ");
+					writer.Write($"{source}.{identifier(slot.parts[i].name)}");
+				}
+				writer.Write(')');
+			}
+			writer.WriteLine(';');
+		}
+
+		writer.WriteLine('}');
+	}
+
+	// --- Functions
+
+	private void writeFunction(TextWriter writer, IrFunction function)
+	{
+		this.function = function;
+		this.breakLabels.Clear();
+		this.breakIsLoop.Clear();
+		var written = this.stage.writes[function.name];
+
+		this.writeType(writer, function.returnType);
+		writer.Write($" {identifier(function.name)}(");
+		for (int i = 0; i < function.parameters.Count; ++i)
+		{
+			var parameter = function.parameters[i];
+			if (i != 0) writer.Write(", ");
+			if (parameter.type.kind == IrTypeKind.Pointer && written[i]) writer.Write("inout ");
+			this.writeType(writer, parameter.type);
+			writer.Write($" {identifier(parameter.name)}");
+		}
+		writer.WriteLine(") {");
+
+		foreach (var local in function.locals)
+		{
+			writer.Write('\t');
+			this.writeType(writer, local.type);
+			writer.WriteLine($" {identifier(local.name)};");
+		}
+		this.writeBody(writer, function.body, 1);
+		writer.WriteLine('}');
+	}
+
+	private void writeBody(TextWriter writer, List<IrStatement> body, int tabCount)
+	{
+		foreach (var statement in body) this.writeStatement(writer, statement, tabCount);
+	}
+
+	private static void writeTabs(TextWriter writer, int tabCount)
+	{
+		for (int i = 0; i < tabCount; ++i) writer.Write('\t');
+	}
+
+	private static bool leavesTo(List<IrStatement>? body, int label)
+	{
+		if (body == null) return false;
+		foreach (var statement in body)
+		{
+			if (statement.kind == IrStatementKind.Break && statement.label == label) return true;
+			if (leavesTo(statement.body, label) || leavesTo(statement.elseBody, label)) return true;
+			if (statement.cases != null)
+			{
+				foreach (var switchCase in statement.cases)
+				{
+					if (leavesTo(switchCase.body, label)) return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private void enter(int label, bool isLoop)
+	{
+		this.breakLabels.Add(label);
+		this.breakIsLoop.Add(isLoop);
+	}
+
+	private void leave()
+	{
+		this.breakLabels.RemoveAt(this.breakLabels.Count - 1);
+		this.breakIsLoop.RemoveAt(this.breakIsLoop.Count - 1);
+	}
+
+	private void writeStatement(TextWriter writer, IrStatement statement, int tabCount)
+	{
+		writeTabs(writer, tabCount);
+		switch (statement.kind)
+		{
+			case IrStatementKind.Assign:
+				this.writePlace(writer, statement.place!);
+				writer.Write(" = ");
+				this.writeValue(writer, statement.value!, false);
+				writer.WriteLine(';');
+				break;
+
+			case IrStatementKind.Call:
+				if (statement.place != null)
+				{
+					this.writePlace(writer, statement.place);
+					writer.Write(" = ");
+				}
+				var symbol = statement.symbol!;
+				writer.Write(this.stage.externs.ContainsKey(symbol) ? builtin(symbol)! : identifier(symbol));
+				writer.Write('(');
+				for (int i = 0; i < statement.arguments!.Length; ++i)
+				{
+					if (i != 0) writer.Write(", ");
+					this.writeArgument(writer, statement.arguments[i]);
+				}
+				writer.WriteLine(");");
+				break;
+
+			case IrStatementKind.If:
+				writer.Write("if (");
+				this.writeValue(writer, statement.value!, false);
+				writer.WriteLine(") {");
+				this.writeBody(writer, statement.body!, tabCount + 1);
+				writeTabs(writer, tabCount);
+				if (statement.elseBody != null)
+				{
+					writer.WriteLine("} else {");
+					this.writeBody(writer, statement.elseBody, tabCount + 1);
+					writeTabs(writer, tabCount);
+				}
+				writer.WriteLine('}');
+				break;
+
+			case IrStatementKind.Switch:
+				writer.Write("switch (");
+				this.writeValue(writer, statement.value!, false);
+				writer.WriteLine(") {");
+				this.enter(-1, false);
+				foreach (var switchCase in statement.cases!)
+				{
+					for (int i = 0; i < switchCase.values.Length; ++i)
+					{
+						writeTabs(writer, tabCount + 1);
+						writer.Write("case ");
+						this.writeValue(writer, switchCase.values[i], false);
+						writer.WriteLine(i + 1 == switchCase.values.Length ? ": {" : ":");
+					}
+					this.writeBody(writer, switchCase.body, tabCount + 2);
+					writeTabs(writer, tabCount + 2);
+					writer.WriteLine("break;");
+					writeTabs(writer, tabCount + 1);
+					writer.WriteLine('}');
+				}
+				this.leave();
+				writeTabs(writer, tabCount + 1);
+				writer.WriteLine("default: break;");
+				writeTabs(writer, tabCount);
+				writer.WriteLine('}');
+				break;
+
+			case IrStatementKind.Loop:
+				writer.WriteLine("while (true) {");
+				this.enter(statement.label, true);
+				this.writeBody(writer, statement.body!, tabCount + 1);
+				this.leave();
+				writeTabs(writer, tabCount);
+				writer.WriteLine('}');
+				break;
+
+			case IrStatementKind.Block:
+				// GLSL has no jump. A block that is left early is a loop that runs once.
+				if (leavesTo(statement.body, statement.label))
+				{
+					writer.WriteLine("do {");
+					this.enter(statement.label, false);
+					this.writeBody(writer, statement.body!, tabCount + 1);
+					this.leave();
+					writeTabs(writer, tabCount);
+					writer.WriteLine("} while (false);");
+				}
+				else
+				{
+					writer.WriteLine('{');
+					this.writeBody(writer, statement.body!, tabCount + 1);
+					writeTabs(writer, tabCount);
+					writer.WriteLine('}');
+				}
+				break;
+
+			case IrStatementKind.Break:
+				if (this.breakLabels.Count == 0 || this.breakLabels[this.breakLabels.Count - 1] != statement.label)
+					throw this.stage.refuse(this.function, statement, "leave an outer loop from inside an inner one");
+				writer.WriteLine("break;");
+				break;
+
+			case IrStatementKind.Continue:
+				// The next round of the loop: not of a block that was written as a loop that runs once.
+				for (int i = this.breakLabels.Count - 1; i >= 0; --i)
+				{
+					if (this.breakLabels[i] == -1) continue;
+					if (!this.breakIsLoop[i]) throw this.stage.refuse(this.function, statement, "start the next round of a loop from inside this block");
+					break;
+				}
+				writer.WriteLine("continue;");
+				break;
+
+			case IrStatementKind.Return:
+				writer.Write("return");
+				if (statement.value != null)
+				{
+					writer.Write(' ');
+					this.writeValue(writer, statement.value, false);
+				}
+				writer.WriteLine(';');
+				break;
+
+			default: throw this.stage.refuse(this.function, statement, "hold this statement");
+		}
+	}
+
+	// What a pointer parameter is handed is the value itself: GLSL copies it in, and back out when the function writes it.
+	private void writeArgument(TextWriter writer, IrValue argument)
+	{
+		if (argument.type.kind == IrTypeKind.Pointer && argument.kind == IrValueKind.AddressOf) this.writePlace(writer, argument.place!);
+		else this.writeValue(writer, argument, false);
+	}
+
+	private void writePlace(TextWriter writer, IrPlace place)
+	{
+		switch (place.kind)
+		{
+			case IrPlaceKind.Local: writer.Write(identifier(place.local!.name)); break;
+			case IrPlaceKind.Global: writer.Write(identifier(place.symbol!)); break;
+
+			case IrPlaceKind.Field:
+				this.writePlace(writer, place.parent!);
+				writer.Write('.');
+				writer.Write(identifier(place.symbol!));
+				break;
+
+			case IrPlaceKind.Target:
+				// Behind a pointer parameter is the parameter; behind the address of a place is the place.
+				if (place.value!.kind == IrValueKind.AddressOf) this.writePlace(writer, place.value.place!);
+				else this.writePlace(writer, place.value.place!);
+				break;
+
+			default: throw this.stage.refuse(this.function, null, "index through a pointer");
+		}
+	}
+
+	private void writeValue(TextWriter writer, IrValue value, bool nested)
+	{
+		switch (value.kind)
+		{
+			case IrValueKind.Integer:
+				var negative = nested && value.integer.Sign < 0;
+				if (negative) writer.Write('(');
+				writer.Write(value.integer.ToString(CultureInfo.InvariantCulture));
+				if (value.type.numeric == IrNumeric.Unsigned) writer.Write('u');
+				if (negative) writer.Write(')');
+				break;
+
+			case IrValueKind.Decimal:
+				var spelling = value.text!;
+				var isNegative = nested && spelling.StartsWith("-");
+				if (isNegative) writer.Write('(');
+				writer.Write(spelling);
+				if (!spelling.Contains('.') && !spelling.Contains('e') && !spelling.Contains('E')) writer.Write(".0");
+				if (isNegative) writer.Write(')');
+				break;
+
+			case IrValueKind.Bool: writer.Write(value.integer.IsZero ? "false" : "true"); break;
+			case IrValueKind.Read: this.writePlace(writer, value.place!); break;
+
+			case IrValueKind.Unary:
+				if (nested) writer.Write('(');
+				writer.Write(value.unaryOp == IrUnaryOp.Negate ? '-' : '!');
+				this.writeValue(writer, value.a!, true);
+				if (nested) writer.Write(')');
+				break;
+
+			case IrValueKind.Binary:
+				if (nested) writer.Write('(');
+				this.writeValue(writer, value.a!, true);
+				writer.Write(' ');
+				writer.Write(binarySymbol(value.binaryOp));
+				writer.Write(' ');
+				this.writeValue(writer, value.b!, true);
+				if (nested) writer.Write(')');
+				break;
+
+			case IrValueKind.Cast:
+				writer.Write(numberName(value.type));
+				writer.Write('(');
+				this.writeValue(writer, value.a!, false);
+				writer.Write(')');
+				break;
+
+			default: throw this.stage.refuse(this.function, null, "hold this value");
+		}
+	}
+
+	private static string binarySymbol(IrBinaryOp op)
+	{
+		switch (op)
+		{
+			case IrBinaryOp.And: return "&&";
+			case IrBinaryOp.Or: return "||";
+			default: return IrDump.binaryName(op);
+		}
+	}
+}

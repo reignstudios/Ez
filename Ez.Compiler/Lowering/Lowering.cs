@@ -7,6 +7,7 @@ internal interface IrNames
 {
 	string functionSymbol(FuncDefine function); // The function being written, under the active specialization.
 	string calleeSymbol(FuncDefine function, TypeName? context, Generic[]? values);
+	IrContext typeContext(TypeDefine type, TypeName? name); // The specialization a type is written under.
 	string pathSymbol(NamedDefine define);
 	string pathSymbolIn(NamedDefine define, TypeName context);
 	string typeSymbol(TypeName type);
@@ -82,7 +83,7 @@ internal sealed class Lowering
 	private bool meIsBorrow;
 	private LoweringMode mode;
 	private IrLocal? destination; // The hidden parameter the function writes its result through, if it has one.
-	private const string initSuffix = "__init";
+	internal const string initSuffix = "__init";
 	internal const string destinationName = "ez_result";
 	internal const string resultPrefix = "EzResult_";
 	private const string resultItem = "item";
@@ -293,6 +294,55 @@ internal sealed class Lowering
 		finally
 		{
 			this.names.setContext(context);
+		}
+	}
+
+	// The definition behind a named IR type, or null. For a backend that treats some library types as its own.
+	internal TypeDefine? defineOf(IrType type)
+	{
+		if (type.name == null || !this.namedDefines.TryGetValue(type.name, out var define)) return null;
+		return define;
+	}
+
+	// The fields of a struct type in order, named and typed as the IR reads them; null for a type the pass has not named.
+	// For a backend that writes its own type definitions.
+	internal List<IrLocal>? structFields(IrType type)
+	{
+		if (type.kind != IrTypeKind.Struct || type.name == null) return null;
+		if (!this.namedDefines.TryGetValue(type.name, out var define)) return null;
+		if (define.definition is not CodeScope scope) return null;
+		this.specializedNames.TryGetValue(type.name, out var typeName);
+
+		var outer = this.names.context();
+		this.names.setContext(this.names.typeContext(define, typeName));
+		try
+		{
+			var fields = new List<IrLocal>();
+			var baseDefine = define.getBaseDefine();
+			if (baseDefine != null)
+			{
+				var baseTypeName = this.bound(define.getBaseTypeName());
+				fields.Add(new IrLocal(baseField, this.namedType(baseDefine, baseTypeName)));
+			}
+			if (scope.varDefines != null)
+			{
+				foreach (var field in scope.varDefines)
+				{
+					if (field.meToken == null || field.isDef()) continue;
+					var fieldType = this.lowerType(this.bound(field.getTypeName()));
+					if (field.isIndirectRef()) fieldType = IrType.pointer(fieldType);
+					fields.Add(new IrLocal("_" + field.nameToken.toText(), fieldType));
+				}
+			}
+			return fields;
+		}
+		catch (IrUnsupported)
+		{
+			return null;
+		}
+		finally
+		{
+			this.names.setContext(outer);
 		}
 	}
 
@@ -1543,6 +1593,8 @@ internal sealed class Lowering
 			var node = nodes[i];
 			var outerStatement = this.currentStatement;
 			this.currentStatement = node; // Left in place when lowering throws.
+			var target = this.statements;
+			var first = target.Count;
 			if (this.expansion == null && this.currentFunction?.initSetupBefore != null &&
 				this.currentFunction.initSetupBefore.TryGetValue(node, out var setupBefore))
 			{
@@ -1564,6 +1616,26 @@ internal sealed class Lowering
 				this.lowerStatement(node);
 			}
 			this.currentStatement = outerStatement;
+
+			// What a statement lowers to carries where it was written, for a backend that refuses some of it.
+			var written = node.findSourceToken();
+			if (written != null && target == this.statements) markSource(target, first, written.Value);
+		}
+	}
+
+	private static void markSource(List<IrStatement>? statements, int first, Token token)
+	{
+		if (statements == null) return;
+		for (int i = first; i < statements.Count; ++i)
+		{
+			var statement = statements[i];
+			if (statement.token == null) statement.token = token;
+			markSource(statement.body, 0, token);
+			markSource(statement.elseBody, 0, token);
+			if (statement.cases != null)
+			{
+				foreach (var switchCase in statement.cases) markSource(switchCase.body, 0, token);
+			}
 		}
 	}
 

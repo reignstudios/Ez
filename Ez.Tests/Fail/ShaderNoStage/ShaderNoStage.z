@@ -1,0 +1,9 @@
+using Ez.Math
+
+# A shader has a stage.
+module Effect GPU.Shader
+{
+	func brighten(color Vec4) Vec4 { return color * 2.0 }
+}
+
+init main() { }

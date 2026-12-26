@@ -17,9 +17,6 @@ public class CAttribute : Attribute
 	}
 }
 
-// `module Effect @GPU`: the module is a shader, written by the shader backend. See `PLAN_B.md`.
-public sealed class GpuAttribute : Attribute { }
-
 public class UnsetAttribute : Attribute { }
 public class UnsafeAttribute : Attribute {}
 

@@ -1,0 +1,18 @@
+using Ez.Math
+
+# What the program hands a shader is read only inside its stages.
+module Effect GPU.Shader
+{
+	struct Tint { var me.color Vec4 }
+	struct Surface { var me.position Vec4 }
+
+	var tint Tint
+
+	func frag(surface Surface) Vec4
+	{
+		tint.color = surface.position
+		return tint.color
+	}
+}
+
+init main() { }

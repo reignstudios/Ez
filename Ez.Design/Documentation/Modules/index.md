@@ -60,6 +60,7 @@ A name that is not in the current scope is searched for in the module's child mo
 | [Access](Access.md) | Who may read and write a field: `@public`, `@private`, `@hidden` |
 | [Globals](Globals.md) | Module-level `var` |
 | [Generic modules](GenericModules.md) | `module Name<T> { }`, and `module Name = Some.Path` for a second name |
+| [Shaders](Shaders.md) | `module Name GPU.Shader { }`, a module whose `vert` and `frag` run on the GPU |
 | [Entry point](EntryPoint.md) | `init main()`, where a program starts |
 
 ## Specification

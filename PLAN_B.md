@@ -145,10 +145,22 @@ Each ends in a commit that leaves the suite and the examples working.
 | Phase | Content | Done when |
 |---|---|---|
 | **B1 Groundwork** (built 2026-12-26) | `@extern` to `@C` in the compiler, the library, the tests and the documents. A module may take an attribute; `@GPU` is accepted and does nothing yet. | Suite and examples as before. |
-| **B2 One pair, end to end** | The GLSL builder and printer for scalars, vectors, matrices, structs, functions, `if`, arithmetic. Entry functions, stage inputs and outputs, `@position`. The refusals of section 4. The driver runs the shader compiler. `Unlit_VertColor` in Ez. | Hello runs on the Ez shader and looks the same. |
+| **B2 One pair, end to end** (built 2026-12-26) | `module Name GPU.Shader { }` in place of `@GPU`. The collector, the stage checks and the GLSL printer, on the same IR as the C. Stage inputs and outputs, `position` by name. The refusals of section 4. One uniform block for each module variable, with the std140 layout check. The compiler runs `glslangValidator`. `Rain.Shaders.VertColor` in Ez. | Hello runs on the Ez shader and looks the same. |
 | **B3 Resources** | `@uniform`, `@buffer`, `@sampler`, sets and bindings, the layout check, `instanceIndex`, `texture`, `discard`. The first `@GLSL` mappings. `Unlit`, `Mesh`, `Dust` and the two ship shaders in Ez. | Planets, Fleet, Shapes and Physics look the same; Astroids except its compute effects. |
 | **B4 Compute** | `comp` entry points, the work group size, buffers that are written, `invocation`. The five compute shaders in Ez. | Astroids looks the same. |
 | **B5 Closing** | scons is no longer needed for shaders. A shader is rebuilt only when its GLSL changed. The counts of `ShaderInfo` come from the module. Specification and documentation pages. | The `.vert`, `.frag` and `.comp` files and their scons scripts are deleted. |
+
+### How B2 was built, and what it left for B3
+
+- **The files**: `Building/Builder_C-Shader.cs` lowers what a stage reaches, finding each callee again by the name it is called by. `Building/ShaderStage.cs` holds the checks, which know no shader language. `Building/IrPrinter_GLSL.cs` prints. `Building/ShaderCompiler.cs` runs the tool. The rules are in `Ez.Design/Specification/Shaders.md`.
+- **A pointer in the IR is an `inout` parameter**, or a plain one when the function never writes through it. That is what lets a uniform be the receiver of a function (`camera.transform.transform(v)`).
+- **`position` is found by name, not by an attribute**: in the result of `vert` and in the parameter of `frag`. An attribute can still be added if a shader needs a field of that name for something else.
+- **Every variable of a shader module is a uniform block.** `@uniform`, `@buffer` and `@sampler` come with B3, when there is more than one kind.
+- **The vectors of the stage interface are known by name** (`Ez.Math.V2D`, `V3D`, `V4D`), and the C math functions a shader may call are a table in the printer. Both become `@GLSL(...)` in the library with the mapping work.
+- **The program may call any function of a shader module, a stage included.** I had said a stage could not be called; nothing is gained by forbidding it, and it is how `Pass/Shaders/ShaderModule.z` tests a shader.
+- **Not done yet**: the trait checks nothing about the module (an engine trait with required functions is B3). Hello still names its two stages by file name in strings; the shader as a value (`load(s GPU.Shader)`) is B3. A helper in another module that changes rewrites the stage text, which is compared, so the stage is rebuilt; but a deleted `.spv` with unchanged text is only rebuilt because the file is missing, and stale `.spv` files of renamed shaders are not removed.
+- **`Rain.GPU` hides `Ez.GPU` inside Rain**, so the Rain shader is written `module VertColor Ez.GPU.Shader`. Rain's own shader traits will make this moot; otherwise `Rain.GPU` (one function, `sizeof`) could take another name.
+- **A pass test with a shader needs `glslangValidator`** on the machine that runs `ez suite`.
 
 B1 is mechanical and large in files touched. B2 is where the design is proven or changed. B3 is the bulk. B4 is small once B3 stands.
 

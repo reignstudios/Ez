@@ -1,0 +1,18 @@
+using Ez.Math
+
+# A variable of a shader module is handed to the GPU as its bytes. A `Vec3` followed by a number sits
+# elsewhere under the GPU's rules, so the struct is refused.
+module Effect GPU.Shader
+{
+	struct Light { var me.direction Vec3  var me.strength Num }
+	struct Surface { var me.position Vec4 }
+
+	var light Light
+
+	func frag(surface Surface) Vec4
+	{
+		return Vec4(light.direction, light.strength)
+	}
+}
+
+init main() { }

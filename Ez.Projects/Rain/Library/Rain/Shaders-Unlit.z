@@ -1,0 +1,27 @@
+using Ez.Math
+
+# Surfaces that are not lit.
+
+# Each vertex carries its own color, blended across the triangle.
+module VertColor Ez.GPU.Shader
+{
+	struct Camera { var me.transform Mat4 }
+	struct Vertex { var me.position Vec3  var me.color Vec4 }
+	struct Surface { var me.position Vec4  var me.color Vec4 }
+
+	# The matrix that takes a vertex of the mesh to the screen: uniform 0 of the vertex stage.
+	var camera Camera
+
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = camera.transform.transform(Vec4(vertex.position, 1.0))
+		surface.color = vertex.color
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		return surface.color
+	}
+}

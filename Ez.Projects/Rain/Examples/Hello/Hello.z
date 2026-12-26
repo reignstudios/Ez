@@ -12,8 +12,11 @@ var triPreset MeshPreset3D
 var triMesh MeshResource3D
 
 def basePath = "bin/Shaders"
-def vertPath = "Unlit_VertColor.vert"
-def fragPath = "Unlit_VertColor.frag"
+
+# The shader is `Rain.Shaders.VertColor`, written in Ez (`Rain/Shaders-Unlit.z`). Its stages are built with the program.
+using Rain.Shaders
+def vertPath = "Rain.Shaders.VertColor.vert"
+def fragPath = "Rain.Shaders.VertColor.frag"
 
 # ---
 

@@ -18,6 +18,9 @@ public partial class Builder_C : Builder
 	public Builder_C(string cachePath, Module module) : base(cachePath, module)
 	{}
 
+	public Builder_C(string cachePath, Module module, Mode mode) : base(cachePath, module, mode)
+	{}
+
 	// ---
 
 	internal static string setupPaths(string workingCachePath)
@@ -62,6 +65,12 @@ public partial class Builder_C : Builder
 
 	protected override void writeFile(string cachePath, Module module, Mode mode)
 	{
+		if (mode == Mode.Shader)
+		{
+			this.writeShaderStages(module);
+			return;
+		}
+
 		var sourcePath = pathToSource(cachePath, module);
 		using var stream = new MemoryStream();
 		using var headStream = new MemoryStream();

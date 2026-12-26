@@ -109,6 +109,7 @@ public class Compiler
 	// ---
 
 	internal static TypeDefine[] entityDefines = [];
+	internal static readonly List<Module> shaderModules = new(); // Every module that takes a trait under `GPU.Shader`.
 
 	// ---
 
@@ -672,6 +673,12 @@ public class Compiler
 			}
 		}
 
+		// A shader is checked as it is written, so it is written even when nothing is kept (`ez check`).
+		foreach (var shader in shaderModules)
+		{
+			new Builder_C("", shader, Builder.Mode.Shader);
+		}
+
 		if (!writeFiles && !buildFiles)
 		{
 			//Console.WriteLine();
@@ -735,6 +742,8 @@ public class Compiler
 			buildModules.AddRange(plan.modules);
 			linkedModules.AddRange(plan.linkedModules);
 		}
+
+		ShaderCompiler.writeStages(shaderModules, Path.Combine(entryCachePath(), "GLSL"), Path.Combine(workingBuildPath, "Shaders", "SPIRV"), buildFiles, rebuild);
 
 		if (buildFiles)
 		{

@@ -1,0 +1,30 @@
+# A shader module is written as GLSL beside the C of the program, one file for each stage.
+# Writing needs no shader compiler; building runs `glslangValidator` on each file.
+
+pass write Main
+file bin/cache/Main/GLSL/Main.Unlit.vert
+file bin/cache/Main/GLSL/Main.Unlit.frag
+no-file bin/Shaders
+
+# The inputs are the fields of the parameter, in order.
+text bin/cache/Main/GLSL layout(location = 0) in vec3 in_position;
+text bin/cache/Main/GLSL layout(location = 1) in vec4 in_color;
+text bin/cache/Main/GLSL layout(location = 2) in int in_kind;
+
+# `position` of the vertex result is where the vertex is; the other fields go on to the fragment stage.
+text bin/cache/Main/GLSL gl_Position = vec4(
+text bin/cache/Main/GLSL layout(location = 0) out vec4 out_color;
+text bin/cache/Main/GLSL layout(location = 1) flat out int out_kind;
+text bin/cache/Main/GLSL layout(location = 1) flat in int in_kind;
+text bin/cache/Main/GLSL gl_FragCoord
+
+# A variable of the module is a uniform of each stage that reads it. The fragment stage reads none.
+text bin/cache/Main/GLSL layout(std140, set = 1, binding = 0) uniform
+no-text bin/cache/Main/GLSL set = 3
+
+# A check writes nothing, and still reads the stages.
+snapshot bin
+replace Main.z if surface.kind == 1 => IO.print("x")  if surface.kind == 1
+fail check Main
+output A shader cannot call the C function `printf`
+unchanged

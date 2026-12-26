@@ -1,0 +1,21 @@
+using Ez.Math
+
+# A shader has no function that calls itself.
+module Effect GPU.Shader
+{
+	struct Surface { var me.position Vec4 }
+
+	func fade(amount Num, steps Int32) Num
+	{
+		if steps == 0 { return amount }
+		return fade(amount * 0.5, steps - 1)
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		var amount = fade(1.0, 3)
+		return Vec4(amount, amount, amount, 1.0)
+	}
+}
+
+init main() { }

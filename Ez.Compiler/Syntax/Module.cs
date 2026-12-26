@@ -40,6 +40,13 @@ public class Module : KeyDefine
 	internal CodeScope? bindingScope;
 	internal Token bindingToken;
 
+	// `module Name Some.Trait { }`: the trait the module takes, as written and as found.
+	internal Node? traitNode;
+	internal TypeDefine? traitDefine;
+	// A module that takes a trait under `Ez.GPU.Shader` is a shader: the shader backend writes its stages.
+	internal bool isShader => this.traitDefine != null;
+	internal readonly List<ShaderStage> shaderStages = new();
+
 	public CAttribute[]? usedUseExtern;
 	public UsedDefine<TypeDefine>[]? usedTypeDefines;
 	//public TypeDefine[]? usedTypeDefines;
@@ -90,9 +97,35 @@ public class Module : KeyDefine
 		//Console.Write("  ");
 		//Console.WriteLine(this.textPath());
 
+		this.resolveTrait();
+
 		var outer = this.enterBinding();
 		try { base.resolveStructure(this, ownScope, null); }
 		finally { Compiler.errorContext = outer; }
+	}
+
+	private void resolveTrait()
+	{
+		if (this.traitNode == null || this.traitDefine != null) return;
+
+		this.traitNode.resolveStructure(this.ownModule, this.ownScope, null);
+		var define = this.traitNode.getTypeDefine();
+		if (define == null || !define.isTrait() || this.traitNode.getTypeName()?.hasDecorations() == true)
+			throw new Compiler.Error($"What a module takes after its name is a trait, as in `module {this.nameToken.toText()} GPU.Shader {{ ... }}`: {this.nameToken.toError()}");
+
+		// The one kind of module there is: a shader. A trait that says nothing about shaders has no meaning on a module yet.
+		var isShaderTrait = false;
+		for (TypeDefine? type = define; type != null; type = type.getBaseDefine())
+		{
+			var home = type.ownModule;
+			if (type.nameToken.isText("Shader") && home != null && home.nameToken.isText("GPU") && home.ownModule == Compiler.ezModule)
+				isShaderTrait = true;
+		}
+		if (!isShaderTrait)
+			throw new Compiler.Error($"A module takes a trait under `GPU.Shader`, which makes it a shader. `{define.nameToken.toText()}` is not one: {this.nameToken.toError()}");
+
+		this.traitDefine = define;
+		Compiler.shaderModules.Add(this);
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)

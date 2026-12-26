@@ -1,0 +1,63 @@
+# Shaders
+
+A shader is a module of the program whose stage functions are also written for the GPU. This file holds what is built: one vertex and one fragment stage, with uniforms. Buffers, samplers, compute stages and the kinds of shader an engine defines are planned (`PLAN_B.md`).
+
+## A shader is a module that takes a trait
+
+```ez
+module Unlit GPU.Shader
+{
+	...
+}
+```
+
+- **A module written with a body may name one trait after its name.** The trait is `Ez.GPU.Shader` or a trait under it, and it makes the module a shader. Any other trait is an error. A generic module takes no trait.
+- **A module takes no attribute.** What kind of module it is, is said by the trait.
+- **A shader is still a module of the program.** Its types, functions and variables follow every rule of a module, and the program can call its functions, a stage function included. This is how a shader's arithmetic is tested.
+- A shader is read by a build like any module: only when the program names it ([Modules.md](Modules.md), "Loading modules").
+
+## Stages
+
+- **A stage is a function of the shader module with the name of the stage**: `vert` for the vertex stage, `frag` for the fragment stage. A shader has at least one of them, and one function of each name.
+- **A stage takes at most one parameter, a struct, by value. Its fields are the inputs of the stage.**
+- **A stage gives back what it writes.** `vert` gives back a struct. `frag` gives back a struct, or one number or vector.
+- **An input or output is a number or a vector**: `Num32`, `Int32`, `UInt32`, or a `Vec2`, `Vec3` or `Vec4` of one of them (`Ez.Math.V2D`, `V3D`, `V4D`). Any other field type is an error.
+- **Each field takes the next location, in the order the struct declares them**, starting at 0, for inputs and for outputs separately.
+- **`position` is the exception.** It takes no location.
+	- In the result of `vert` it is where the vertex is on screen, in clip space. It is a `Vec4` of `Num32`, and the result must have it.
+	- In the parameter of `frag` it is where the pixel is: the position `vert` wrote, as the pipeline hands it on.
+- **What `frag` reads at a location is what `vert` wrote there**, with the same type. A mismatch is an error. Giving `frag` the struct that `vert` gives back always matches.
+- A whole number that goes from `vert` to `frag` is not blended across the triangle: every pixel gets the value of one corner.
+
+## Uniforms
+
+- **A variable of a shader module that a stage reads is a uniform of that stage.** The program hands it to the GPU as the bytes it has in memory.
+- **It is a struct.** A variable of another type cannot be read by a stage yet.
+- **A stage only reads it.** A stage that writes it, itself or through a function it calls, is an error. A function no stage reaches may write it, which is how the program sets it on its own side.
+- **Its binding is its position among the uniforms the stage reads**, in the order the module declares them, starting at 0. Each stage counts for itself.
+- **Its layout on the GPU must be its layout in memory.** The GPU reads a uniform by the rules of std140: a struct starts on a multiple of 16 bytes and its size is a multiple of 16, and a `Bool` takes 4 bytes. A struct whose numbers sit at other offsets under those rules is an error, which names the first byte that differs. A struct made of `Vec4` and `Mat4` fields has one layout in both.
+- A stage cannot reach a variable of another module.
+
+## What a stage can reach
+
+A stage and every function it calls, in any module, are written for the GPU. Each of the following is an error at the place it is written, with the calls that lead there from the stage:
+
+- A 64-bit number, or a number narrower than 32 bits. `Bool` is allowed.
+- Text.
+- A reference kept in a local or a field (`ref`), a raw pointer, a weak reference, a trait reference, `nil`.
+- A type that owns memory (`object`, `entity`, `piece`, `memory`, `error`, a collection), a `union`, and an `enum` (planned).
+- A function that calls itself, directly or through others.
+- A function that takes a type or a `def` as a parameter (planned).
+- A C function, other than the ones a shader language has itself: `sqrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `pow`, `exp`, `log`, `floor`, `ceil`, `abs`, `min` and `max` of `Num32`.
+- `break` out of an outer loop from inside an inner one.
+- A call that hands one value to two parameters the function changes.
+
+A struct, a function with `me`, an operator, `if`, `for`, `match` on a number, and a call of a generic type's function (`Vec3`, `Mat4`) are all allowed.
+
+## What a build writes
+
+- **Each stage is written whole as GLSL** to `bin/cache/<Program>/GLSL/<Module.Path>.<stage>`, as in `Rain.Shaders.VertColor.vert`. The text holds every type and function the stage reaches. A library function is translated like any other: no vector type or function of the shader language stands in for it yet (planned).
+- **`ez check` reads the stages and reports their errors.** It writes nothing.
+- **`ez build` turns each file into SPIR-V** with `glslangValidator`: `bin/Shaders/SPIRV/<Module.Path>.<stage>.spv`. A stage whose text has not changed is not compiled again.
+- The tool is found on the `PATH`, or at the path `EZ_GLSLANG` gives. A program with a shader module cannot be built without it.
+- The set of a uniform block is the one SDL's GPU API expects: 1 in the vertex stage and 3 in the fragment stage.

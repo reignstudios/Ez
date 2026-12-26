@@ -146,6 +146,17 @@ struct M4x4<T>
 		)
 	}
 	
+	# The matrix applied to a vector of four: what `matrix * vector` is in a shader.
+	func me.transform(v V4D<T>) V4D<T>
+	{
+		return V4D<T>(
+			me.x.x * v.x + me.y.x * v.y + me.z.x * v.z + me.w.x * v.w,
+			me.x.y * v.x + me.y.y * v.y + me.z.y * v.z + me.w.y * v.w,
+			me.x.z * v.x + me.y.z * v.y + me.z.z * v.z + me.w.z * v.w,
+			me.x.w * v.x + me.y.w * v.y + me.z.w * v.z + me.w.w * v.w
+		)
+	}
+
 	func me.transform(m M4x4<T>) M4x4<T>
 	{
 		var rowX = V4D<T>(me.x.x, me.y.x, me.z.x, me.w.x)

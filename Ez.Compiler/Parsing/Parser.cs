@@ -1598,16 +1598,22 @@ public struct Parser
 				throw new Compiler.Error($"A generic module is declared in a module, not inside a type: {nameToken.toError()}");
 		}
 
+		// `module Name Some.Trait { }`: the module takes a trait. The trait says what kind of module it is.
+		Node? traitNode = null;
+		if (this.token.kind == Token.Kind.UpperCaseWord)
+		{
+			if (parameters != null)
+				throw new Compiler.Error($"A generic module takes no trait: {nameToken.toError()}");
+			traitNode = this.tryParseTypeNode();
+			if (this.token.kind != Token.Kind.OpenBrace)
+				throw new Compiler.Error($"A module that takes a trait is written with a body, as in `module {nameToken.toText()} GPU.Shader {{ ... }}`: {nameToken.toError()}");
+		}
+
 		var typeAttrs = this.tryParseAttributes();
 		if (typeAttrs != null)
-		{
-			foreach (var attribute in typeAttrs)
-			{
-				if (attribute is not GpuAttribute)
-					throw new Compiler.Error($"A module takes no attribute but `@GPU`, which makes it a shader: {nameToken.toError()}");
-			}
-		}
+			throw new Compiler.Error($"A module takes no attribute. What kind of module it is, is said by the trait after its name, as in `module {nameToken.toText()} GPU.Shader {{ ... }}`: {nameToken.toError()}");
 		var module = new Module(this.package, ownModule, ownDefine, ownScope, keyToken, null, nameToken, typeAttrs);
+		module.traitNode = traitNode;
 		//var module = (existingModule != null) ? existingModule : new Module(ownModule, ownDefine, scope, keyToken, null, nameToken, typeAttrs);
 
 		if (parameters != null)
@@ -2274,11 +2280,6 @@ public struct Parser
 		if (this.token.kind == Token.Kind.UpperCaseWord)
 		{
 			if (this.token.isText(Lexer.cAttribute)) return parseCAttribute();
-			if (this.token.isText(Lexer.gpuAttribute))
-			{
-				this.readNextToken();
-				return new GpuAttribute();
-			}
 		}
 
 		throw new Compiler.Error($"Unknown Attribute - {this.token.toError()}"); ;
