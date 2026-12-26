@@ -2,6 +2,20 @@
 
 **Status: a first plan, written 2026-12-26 for Philip to review. Nothing here is built.** It details "Step B" of `PLAN_ALL.md`. LLVM is not part of it: that stays the last item of the whole agenda.
 
+## Decided with Philip on 2026-12-26 (this replaces what differs below)
+
+- **A shader is a module that takes a trait under `GPU.Shader`**: `module Unlit GPU.Shader { ... }`. This replaces `@GPU`, which is removed again. No `shader` keyword, no `proc`, no attribute on the module.
+- **The library defines shader kinds, not the compiler.** `Ez.GPU` holds `trait Shader`. An engine adds its own: `trait StandardLitShader Shader { func vert() func frag() }`, `trait CustomLitShader Shader { func vert() func frag() func light() }`. A kind may supply `frag` as a default body that calls a `light` the module must write, which is what module inheritance was wanted for.
+- **Stages by name**: `vert`, `frag`, `comp`. The root trait cannot fix their signatures, since each shader has its own structs; an engine trait can.
+- **The root trait declares what the compiler fills in** and the module never writes: the path of a stage (`s.path(GPU.Stage.vert)`) and the resource counts of a stage. Proposed in place of one `getPath() Text`, because a module with two stages gives two files; waiting for Philip's yes.
+- **A shader is passed as a value of the trait**: `func load(s GPU.Shader)`, `func load(s CustomLitShader)`. At run time it is a reference to one constant record the compiler makes for the module. What the record holds may change; it is behind the trait name.
+- **One module, one set of files.** Shaders are written as block modules in ordinary files: `Shaders-Unlit.z` holds `module Unlit Shader { ... }`, so the shader is `Shaders.Unlit` and its files are `Shaders.Unlit.vert.spv` and so on. A whole file as a shader (a first line such as `impl as GPU.Shader`) is a separate, general feature for later.
+- **A trait on a module is a trait without `me`**: its functions are module functions. Written as its own rule, since it is not about shaders.
+- **A helper function of a shader module may be called by the program**; a stage function may not.
+- **Translate first, map later**, and the mapping is part of this step, not after it. **Swizzles**: real syntax wanted, built on `def me.xy`, reading first, after the first shader runs and before the bulk is ported.
+- **Resources as module-level `var`** with `@uniform`, `@buffer`, `@sampler`, the set never written: agreed.
+- **Names**: `Vec3`, `Mat4` (done). `@C` (done).
+
 ## The goal
 
 A shader is an Ez module. The compiler writes it as GLSL, a shader compiler turns that into SPIR-V, and Rain loads the file it loads today. **The step is done when every Rain shader is an Ez module and the examples look the same.**
