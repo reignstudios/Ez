@@ -34,6 +34,21 @@ LibraryNames = soundlib, m
 RuntimeFiles = vendor/bin/soundlib.dll
 ```
 
+A program that is built for more than one system gives what differs in sections for options:
+
+```
+# Game.ini
+[C]
+LibraryNames = SDL3
+
+[C.Linux]
+IncludePaths = /usr/include/SDL3
+
+[C.Windows]
+IncludePaths = C:/MSYS64/ucrt64/include
+LibraryPaths = C:/MSYS64/ucrt64/lib
+```
+
 ## Keys
 
 | Section | Key | Value |
@@ -41,6 +56,7 @@ RuntimeFiles = vendor/bin/soundlib.dll
 | `[Ez]` | `PackagePaths` | The [package](../Modules/Packages.md) folders the program uses |
 | `[Ez]` | `BuildPath` | The build folder, in place of `bin` |
 | `[Ez]` | `CachePath` | The cache folder, in place of `cache` in the build folder |
+| `[Ez]` | `Options` | The options the program declares, turned on with `-with` |
 | `[C]` | `Standard` | The C standard: `C90`, `C99`, `C11`, `C17` or `C23` |
 | `[C]` | `IncludePaths` | Folders to search for C headers |
 | `[C]` | `IncludeExtras` | Raw options for the C compiler |
@@ -62,10 +78,14 @@ Two environment variables tell the compiler where Ez itself is:
 - A relative path is resolved from the folder that holds the `.ini` file.
 - The `.ini` of a module is read only when the module is loaded. A program does not get the packages named by a module it never uses.
 - `-build` and `-cache` on the command line win over `BuildPath` and `CachePath`.
+- A section may be for options: `[C.Linux]`, `[C.Windows.X64]`, `[C.MSVC]`, `[Ez.Editor]`. It applies when all of them are on: the system and architecture of the target, the C compiler, and the options turned on with `-with`.
+- A key is given once. The same key in two sections that both apply is an error, so nothing is merged or overridden.
+- An option of your own is declared with `Options = Editor` in `[Ez]`. A section for a name nothing declares is an error.
 - `Standard` and `RuntimeFiles` are read from the entry module. Raw options must suit the C compiler in use.
 
 ## Specification
 
 - [Modules and naming: Configuration files](../../Specification/Modules.md#configuration-files)
+- [Modules and naming: Options and targets](../../Specification/Modules.md#options-and-targets)
 - [Modules and naming: Packages](../../Specification/Modules.md#packages)
 - [C interop and toolchain: Runtime header](../../Specification/CInterop.md#runtime-header)

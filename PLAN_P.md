@@ -19,9 +19,9 @@ The step has two halves. The first is what a program needs to differ per platfor
 **Decided: one vocabulary.** An option is a name that is on or off for a build. Everything in this plan that differs per platform is keyed by options.
 
 - **Platform options** are turned on by the target: one system (`Windows`, `Linux`, `MacOS`) and one architecture (`X64`, `X86`, `ARM64`, `ARM32`, `RV64`, `RV32`). The list grows with the targets we verify, and a name outside it is an error and not a silent "off".
-- **User options** are turned on by the program: `Editor`, `Demo`. Proposed: both `-with Editor` on the command line and `Options = Editor, Demo` in `[Ez]` of the entry module's `.ini`. A user option that has the name of a platform option is an error.
+- **User options** belong to the program: `Editor`, `Demo`. **Built:** `Options = Editor, Demo` in `[Ez]` of a configuration file *declares* them, and `-with Editor` on the command line turns one on. Declaring is what lets a misspelled option in a section header be an error: a name that is neither built in nor declared is refused. (The first proposal had `Options` turn them on; a default-on option can be added when one is wanted.) A user option that has the name of a platform option is an error.
 - **An option is an UpperCase word**, and is matched exactly. (Keys stay case-insensitive as today; section names with options are new, so they can be strict from the start.)
-- Proposed: the C compiler is an option too (`GCC`, `Clang`, `MSVC`), turned on by the driver's choice. `[C.MSVC]` is then the place for the options only that compiler takes.
+- **Built:** the C compiler is an option too (`GCC`, `Clang`, `MSVC`), turned on by the driver's choice. `[C.MSVC]` is then the place for the options only that compiler takes.
 
 ## 2. Configuration sections with options
 
@@ -43,7 +43,9 @@ LibraryExtras = -mwindows, -mconsole
 
 - **Decided: a key given twice is a compile error.** The same key in two sections that both apply collides, and the error names both sections. Nothing is merged or overridden.
 - This holds for every section: `[Ez.Linux]`, `[Defs.Windows]`.
-- Proposed: the options of a header may be written in any order (`[C.X64.Linux]` is `[C.Linux.X64]`), since "all of them are on" has no order.
+- **Built:** the options of a header may be written in any order (`[C.X64.Linux]` is `[C.Linux.X64]`), since "all of them are on" has no order.
+- **Built 2026-12-26** (`Target.cs`, `Parsing/Config.cs`; rules in `Modules.md`, "Options and targets"; test `Project/ConfigOptions`). A key twice in one section is an error as well. With `-target` for another machine the driver writes the C and stops before the C compiler.
+- **A consequence to know:** a list cannot be split between `[C]` and `[C.Windows]`. An example whose `IncludePaths` holds one Windows path and one path inside the repository gives the whole key per system. The `.ini` files of the examples are not converted yet: they wait for the Linux values (question 4).
 - This is also where the uncommitted Linux changes on Philip's machine go: they become `[C.Linux]` sections in the `.ini` files of the library and the examples.
 
 ## 3. Claimed files
@@ -187,7 +189,7 @@ What we look for beyond "it builds and runs":
 
 ## Order of work
 
-1. **Options and sections**: the target as a name, `-target`, `-with`, `[Section.Option]`, the collision error. The Linux configuration changes go in here.
+1. **Options and sections** (built 2026-12-26, except converting the examples' `.ini` files): the target as a name, `-target`, `-with`, `[Section.Option]`, the collision error. The Linux configuration changes go in here.
 2. **The target profile**: the `.ini` for Windows x64 with today's values, `Ez.RAM` and `MemoryLayout` reading it, host and target separated, the register rule by family, the layout asserts in the C.
 3. **The probe**, checked against the Windows x64 profile.
 4. **Claimed files.**

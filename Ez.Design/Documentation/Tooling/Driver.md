@@ -39,6 +39,8 @@ ez build Game -reparse
 | `-rebuild` | Recompiles every C module, ignoring the cache |
 | `-reparse` | Reads every module of every package, not only those the program reaches |
 | `-build PATH` | Puts the executable in `PATH` in place of `bin` |
+| `-target NAME` | Builds for a system and an architecture, as in `Linux.X64`. For another machine the C is written and not compiled |
+| `-with NAME` | Turns on an option that a [configuration file](Configuration.md) declares |
 | `-cache PATH` | Uses `PATH` as the cache folder |
 | `-GCC`, `-Clang`, `-MSVC` | Chooses the [C compiler](CCompilers.md) |
 | `-C90`, `-C99`, `-C11`, `-C17`, `-C23` | Chooses the C standard |

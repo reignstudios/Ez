@@ -73,6 +73,11 @@ static class Program
 		Console.WriteLine("   -allocC  -- Use C allocator (malloc/free).");
 		Console.WriteLine("   -allocEz -- Use Ez allocators (default).");
 		Console.WriteLine();
+		Console.WriteLine("   -target NAME -- Build for a system and an architecture, as in Linux.X64 (default: this machine).");
+		Console.WriteLine("                   Systems: Windows, Linux, MacOS. Architectures: X64, X86, ARM64, ARM32, RV64, RV32.");
+		Console.WriteLine("                   For another machine the C is written and not compiled.");
+		Console.WriteLine("   -with NAME   -- Turn on an option that a configuration file declares (`Options = NAME` in `[Ez]`).");
+		Console.WriteLine();
 		Console.WriteLine("   -build PATH -- Place the executable in PATH (default: bin).");
 		Console.WriteLine("   -cache PATH -- Use PATH as the cache directory (default: cache, inside the build directory).");
 		Console.WriteLine();
@@ -140,6 +145,7 @@ static class Program
 		var buildMode = BuildMode.Default;
 		string? buildDirectory = null;
 		string? cacheDirectory = null;
+		string? targetName = null;
 
 		for (var i = 1; i < args.Length; ++i)
 		{
@@ -180,6 +186,18 @@ static class Program
 					if (i + 1 >= args.Length || string.IsNullOrWhiteSpace(args[i + 1]) || args[i + 1].StartsWith('-'))
 						throw new Exception("-build requires an output directory.");
 					buildDirectory = args[++i];
+					break;
+
+				case "-target":
+					if (i + 1 >= args.Length || string.IsNullOrWhiteSpace(args[i + 1]) || args[i + 1].StartsWith('-'))
+						throw new Exception("-target requires a system and an architecture, as in `Linux.X64`.");
+					targetName = args[++i];
+					break;
+
+				case "-with":
+					if (i + 1 >= args.Length || string.IsNullOrWhiteSpace(args[i + 1]) || args[i + 1].StartsWith('-'))
+						throw new Exception("-with requires the name of an option.");
+					Target.enable(args[++i]);
 					break;
 
 				case "-cache":
@@ -249,6 +267,18 @@ static class Program
 				buildFiles = false;
 				reparse = true;
 				break;
+		}
+
+		// The target decides which sections of the configuration files apply, so it is set before any is read.
+		if (targetName != null) Target.set(targetName);
+		Target.setCompiler(cCompiler);
+		if (!Target.isHost && buildFiles)
+		{
+			// No cross compiler is set up: the C is written for the target and compiled there.
+			Console.WriteLine($"Target {Target.name} is not this machine: the C is written and not compiled.");
+			buildFiles = false;
+			runProgram = false;
+			testProgram = false;
 		}
 
 		// Get the working directory.

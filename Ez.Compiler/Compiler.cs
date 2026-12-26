@@ -197,7 +197,7 @@ public class Compiler
 	private static string executableBuildPath()
 	{
 		var mainModuleName = mainModule!.nameToken.toText();
-		if (OperatingSystem.IsWindows()) mainModuleName += ".exe";
+		if (Target.system == "Windows") mainModuleName += ".exe";
 
 		return Path.Combine(workingBuildPath, mainModuleName);
 	}
@@ -641,6 +641,7 @@ public class Compiler
 		CCompiler compiler = CCompiler.GCC)
 	{
 		stage = Stage.Build;
+		Target.validate();
 		
 		string? runtimePath = null;
 		if (language == Language.C && buildFiles)

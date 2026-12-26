@@ -425,7 +425,7 @@ internal static class ModuleLoader
 
 			var configLines = File.ReadAllLines(config.path);
 			if (configLines.Length == 0) continue; // Ignore empty config files.
-			created.addConfig(new ConfigFile(configLines, folder.path));
+			created.addConfig(new ConfigFile(configLines, folder.path, config.path));
 		}
 
 		for (var i = 0; i < files.Count; ++i)
@@ -571,7 +571,7 @@ internal static class ModuleLoader
 		{
 			var folder = list(Path.GetDirectoryName(file.path)!);
 			if (!folder.configs.TryGetValue(Path.ChangeExtension(file.name, configExtension), out var config)) continue;
-			configs.Add(new ConfigFile(File.ReadAllLines(config.path), folder.path));
+			configs.Add(new ConfigFile(File.ReadAllLines(config.path), folder.path, config.path));
 		}
 		return configs.ToArray();
 	}

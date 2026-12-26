@@ -108,12 +108,45 @@ A `.ini` file beside a `.z` file of the same module configures that module. It i
 
 - A line `[Section]` starts a section, `Key = value` sets a key, and a line that starts with `#` is a comment. Keys are not case-sensitive. A list is separated by commas.
 - A relative path is resolved from the folder that holds the `.ini` file.
+- A key is given once in a section. A second line for the same key is an error.
+
+### Options and targets
+
+- **An option** is an UpperCase word that is on or off for a build. The options that are on come from three places:
+	- **The target**: one system (`Windows`, `Linux`, `MacOS`) and one architecture (`X64`, `X86`, `ARM64`, `ARM32`, `RV64`, `RV32`). The target is the machine the driver runs on, or the one named with `-target`, as in `-target Linux.X64`.
+	- **The C compiler**: `GCC`, `Clang` or `MSVC`, whichever the build uses.
+	- **The program**: a name declared with `Options = Demo, Editor` in `[Ez]` of a configuration file, and turned on with `-with Demo` on the command line. `Options` is given in `[Ez]` itself, not in a section for options. A declared name cannot be one of the names above.
+- **A section for options.** A section header may name options after the section name, with a `.` before each: `[C.Linux]`, `[C.Linux.X64]`, `[Ez.Demo]`. The section applies when all its options are on. Their order does not matter. `[C]` has no options and always applies.
+	- A key is read from the section that applies and holds it. Every section in the table below can be written for options.
+	- **A key in two sections that both apply is an error** that names both. Nothing is merged and neither wins: `LibraryNames` in `[C]` and in `[C.Linux]` collide on Linux, so a key that differs for one target is given for each target and not in `[C]`.
+	- An option in a header that is neither a target or compiler option nor declared in a configuration file of the program is an error. A misspelled option is then reported, and is not a section that never applies.
+	- `-with` of a name that no loaded configuration file declares is an error.
+- **A target that is not this machine.** With `-target` for another system or architecture, the sections for that target apply and the C is written, and the driver stops before the C compiler.
+
+```ini
+[Ez]
+Options = Editor
+
+[C]
+LibraryNames = SDL3
+
+[C.Linux]
+IncludePaths = "/usr/include/SDL3/"
+
+[C.Windows.X64]
+IncludePaths = "C:\MSYS64\ucrt64\include"
+LibraryPaths = "C:\MSYS64\ucrt64\lib"
+
+[Ez.Editor]
+BuildPath = bin-editor
+```
 
 | Section | Key | Value |
 |---|---|---|
 | `[Ez]` | `PackagePaths` | A list of package folders the program uses ("Packages") |
 | `[Ez]` | `BuildPath` | The build folder, in place of `bin`. `-build PATH` on the command line wins. |
 | `[Ez]` | `CachePath` | The cache folder, in place of `cache` inside the build folder. `-cache PATH` wins. |
+| `[Ez]` | `Options` | A list of the options the program declares ("Options and targets") |
 | `[C]` | `Standard` | The C standard for the build: `C90`, `C99`, `C11`, `C17` or `C23`. Read from the entry module, and used when no `-C..` option is given. |
 | `[C]` | `IncludePaths` | A list of folders searched for C headers when this module is compiled |
 | `[C]` | `IncludeExtras` | A list of raw compiler options added when this module is compiled |
