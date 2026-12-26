@@ -1,0 +1,6 @@
+# `Window` is one module in several files. Which of them a build reads is chosen by `Window.ini`.
+init main()
+{
+	IO.print("window: `Window.title()`")
+	IO.print("shared: `Window.shared()`")
+}

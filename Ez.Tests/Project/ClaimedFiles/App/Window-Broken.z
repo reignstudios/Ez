@@ -1,0 +1,2 @@
+# Not read unless the option `Broken` is on, so its error is not seen.
+func broken() Int { return missingName }

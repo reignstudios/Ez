@@ -1,4 +1,4 @@
-namespace Ez;
+﻿namespace Ez;
 
 using System;
 using System.Collections.Generic;
@@ -370,6 +370,44 @@ internal static class ModuleLoader
 		return owner;
 	}
 
+	// Applies the claims of a module's configuration files to its files. A file that a section for options claims
+	// (`Claims = Window-Linux.z` in `[Ez.Linux]`) is part of the module only when a section that claims it applies:
+	// the others are taken out of `files`. A file that nothing claims always stays.
+	private static void applyClaims(List<FolderEntry> files)
+	{
+		var claims = new List<(string file, bool applies, string where)>();
+		foreach (var file in files)
+		{
+			var folder = list(Path.GetDirectoryName(file.path)!);
+			if (!folder.configs.TryGetValue(Path.ChangeExtension(file.name, configExtension), out var config)) continue;
+			var lines = File.ReadAllLines(config.path);
+			if (lines.Length == 0) continue;
+			new ConfigFile(lines, folder.path, config.path).collectClaims(claims);
+		}
+		if (claims.Count == 0) return;
+
+		var claimed = new HashSet<string>(pathComparer);
+		var kept = new HashSet<string>(pathComparer);
+		foreach (var claim in claims)
+		{
+			var found = false;
+			foreach (var file in files)
+			{
+				if (pathComparer.Equals(file.name, claim.file)) found = true;
+			}
+			if (!found)
+				throw new Compiler.Error($"`Claims` in {claim.where} names '{claim.file}', which is not a file of the module. A claim is the name of one of the module's own source files.");
+
+			claimed.Add(claim.file);
+			if (claim.applies) kept.Add(claim.file);
+		}
+
+		for (var i = files.Count - 1; i >= 0; --i)
+		{
+			if (claimed.Contains(files[i].name) && !kept.Contains(files[i].name)) files.RemoveAt(i);
+		}
+	}
+
 	// Loads the child module `name` of the loaded module `owner`, or returns null when no source file gives one.
 	private static Module? loadChild(Module owner, string name)
 	{
@@ -393,6 +431,7 @@ internal static class ModuleLoader
 
 		var files = new List<FolderEntry>();
 		collectModuleFiles(package.path, path, 0, files);
+		applyClaims(files);
 
 		if (existing != null)
 		{
@@ -528,6 +567,7 @@ internal static class ModuleLoader
 		string[] path = [name];
 		var files = new List<FolderEntry>();
 		collectModuleFiles(package.path, path, 0, files);
+		applyClaims(files);
 
 		var unchanged = true;
 		var declares = false;
@@ -565,6 +605,7 @@ internal static class ModuleLoader
 		string[] path = [name];
 		var files = new List<FolderEntry>();
 		collectModuleFiles(package.path, path, 0, files);
+		applyClaims(files);
 
 		var configs = new List<ConfigFile>();
 		foreach (var file in files)

@@ -123,6 +123,15 @@ A `.ini` file beside a `.z` file of the same module configures that module. It i
 	- `-with` of a name that no loaded configuration file declares is an error.
 - **A target that is not this machine.** With `-target` for another system or architecture, the sections for that target apply and the C is written, and the driver stops before the C compiler.
 
+### Claimed files
+
+- Every file `Name.z` and `Name-Anything.z` of a folder is part of the module `Name`. A configuration file of the module may **claim** some of them for options: `Claims = Window-Linux.z` in `[Ez.Linux]` of `Window.ini`.
+- **A claimed file is part of the module only when a section that claims it applies.** In any other build it is not read at all, so nothing in it is checked. A file that nothing claims is always part of the module.
+- A file may be claimed by several sections, as in `[Ez.Linux]` and `[Ez.MacOS]` for one file, and is part of the module when at least one of them applies. Two claimed files may both be part of one build.
+- A claim is the file name of one of the module's own source files. A name that is not one is an error in every build, whether or not the section applies.
+- `Claims` in `[Ez]` without options is an error, since it would claim nothing.
+- The `.ini` beside a claimed file that is not part of the build is not read either.
+
 ### The target profile
 
 - Each target has a profile: the file `targets/<System>.<Architecture>.ini` in the library package, as in `targets/Linux.X64.ini`. A target without a profile cannot be built for.
@@ -156,6 +165,7 @@ BuildPath = bin-editor
 | `[Ez]` | `BuildPath` | The build folder, in place of `bin`. `-build PATH` on the command line wins. |
 | `[Ez]` | `CachePath` | The cache folder, in place of `cache` inside the build folder. `-cache PATH` wins. |
 | `[Ez]` | `Options` | A list of the options the program declares ("Options and targets") |
+| `[Ez.Option]` | `Claims` | A list of the module's files that are part of it only in a build where the section applies ("Claimed files") |
 | `[C]` | `Standard` | The C standard for the build: `C90`, `C99`, `C11`, `C17` or `C23`. Read from the entry module, and used when no `-C..` option is given. |
 | `[C]` | `IncludePaths` | A list of folders searched for C headers when this module is compiled |
 | `[C]` | `IncludeExtras` | A list of raw compiler options added when this module is compiled |

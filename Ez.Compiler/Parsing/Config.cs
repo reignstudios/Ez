@@ -92,6 +92,24 @@ public class ConfigFile
 		{
 			if (section.name == "Ez" && section.options.Length != 0 && section.values.ContainsKey("Options"))
 				throw new Compiler.Error($"`Options` in `[{section.header}]` of '{this.where}': options are declared in `[Ez]`, for every target.");
+			if (section.name == "Ez" && section.options.Length == 0 && section.values.ContainsKey("Claims"))
+				throw new Compiler.Error($"`Claims` in `[Ez]` of '{this.where}' claims nothing: a file is claimed by a section for options, as in `[Ez.Linux]`. A file that nothing claims is always part of its module.");
+		}
+	}
+
+	// The files this configuration claims: each name in a `Claims` list of an `[Ez.Option]` section, with whether
+	// that section applies to this build. A file may be claimed by several sections.
+	internal void collectClaims(List<(string file, bool applies, string where)> claims)
+	{
+		foreach (var section in this.sections)
+		{
+			if (section.name != "Ez" || section.options.Length == 0) continue;
+			if (!section.values.TryGetValue("Claims", out var text)) continue;
+			foreach (var part in text.Split(','))
+			{
+				var file = part.Trim().Trim('"');
+				if (file.Length > 0) claims.Add((file, applies(section), $"`[{section.header}]` of '{this.where}'"));
+			}
 		}
 	}
 

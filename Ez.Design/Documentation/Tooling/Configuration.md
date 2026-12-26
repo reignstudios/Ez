@@ -57,6 +57,7 @@ LibraryPaths = C:/MSYS64/ucrt64/lib
 | `[Ez]` | `BuildPath` | The build folder, in place of `bin` |
 | `[Ez]` | `CachePath` | The cache folder, in place of `cache` in the build folder |
 | `[Ez]` | `Options` | The options the program declares, turned on with `-with` |
+| `[Ez.Linux]` | `Claims` | Files of the module that are read only when the section applies |
 | `[C]` | `Standard` | The C standard: `C90`, `C99`, `C11`, `C17` or `C23` |
 | `[C]` | `IncludePaths` | Folders to search for C headers |
 | `[C]` | `IncludeExtras` | Raw options for the C compiler |
@@ -81,11 +82,13 @@ Two environment variables tell the compiler where Ez itself is:
 - A section may be for options: `[C.Linux]`, `[C.Windows.X64]`, `[C.MSVC]`, `[Ez.Editor]`. It applies when all of them are on: the system and architecture of the target, the C compiler, and the options turned on with `-with`.
 - A key is given once. The same key in two sections that both apply is an error, so nothing is merged or overridden.
 - An option of your own is declared with `Options = Editor` in `[Ez]`. A section for a name nothing declares is an error.
+- A file per platform needs nothing in the source: `Claims = Window-Linux.z` in `[Ez.Linux]` of `Window.ini` makes that file part of `Window` on Linux only. A claimed file that is not part of the build is not read, so its errors are found with `-target`.
 - `Standard` and `RuntimeFiles` are read from the entry module. Raw options must suit the C compiler in use.
 
 ## Specification
 
 - [Modules and naming: Configuration files](../../Specification/Modules.md#configuration-files)
 - [Modules and naming: Options and targets](../../Specification/Modules.md#options-and-targets)
+- [Modules and naming: Claimed files](../../Specification/Modules.md#claimed-files)
 - [Modules and naming: Packages](../../Specification/Modules.md#packages)
 - [C interop and toolchain: Runtime header](../../Specification/CInterop.md#runtime-header)
