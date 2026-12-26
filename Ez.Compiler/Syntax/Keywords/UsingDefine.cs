@@ -40,8 +40,14 @@ public class UsingDefine : AttributedNode
 			throw new Compiler.Error("Failed to resolve using statement: Null definition.");
 		}
 
-		this.define = this.resolveDefinitionNode(this.definition, null);
+		// `using Lib.Table<Thing>` looks `Thing` up from here, which reads the `using` lines again: not this one.
+		if (this.isResolving || this.define != null) return;
+		this.isResolving = true;
+		try { this.define = this.resolveDefinitionNode(this.definition, null); }
+		finally { this.isResolving = false; }
 	}
+
+	private bool isResolving;
 
 	private KeyDefine? resolveDefinitionNode(Node node, KeyDefine? ownDefine)
 	{
@@ -69,6 +75,14 @@ public class UsingDefine : AttributedNode
 		var module = Compiler.findPackageModule(name.token);
 		if (module != null) return module;
 
+		// A module declared in a block, an alias, or a generic module with its arguments: found from here.
+		if (name is TypeName written && this.ownScope is CodeScope scope)
+		{
+			var found = ModuleBinding.usedDefine(scope.findNameDefine(name.token, true, null), written, this.ownModule, scope);
+			if (found is Module { isTemplate: true } template) throw ModuleBinding.unbound(written, template);
+			if (found is Module local) return local;
+		}
+
 		ModuleLoader.failIfUnloaded(name.token);
 		throw new Compiler.Error($"Failed to resolve using statement top '{name.token.toError()}': Was not found.");
 	}
@@ -81,7 +95,11 @@ public class UsingDefine : AttributedNode
 			{
 				if (module.nameToken.isText(name.token))
 				{
-					return module;
+					if (module.isAlias) return ModuleBinding.targetOf(module);
+					if (name is not TypeName written) return module;
+					var found = ModuleBinding.usedDefine(module, written, this.ownModule, this.ownScope as CodeScope);
+					if (found is Module { isTemplate: true } template) throw ModuleBinding.unbound(written, template);
+					return found as KeyDefine;
 				}
 			}
 		}

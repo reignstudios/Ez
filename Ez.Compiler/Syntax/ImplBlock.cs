@@ -59,7 +59,7 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 			throw new Compiler.Error($"Every `{trait.traitCategory?.keyToken.toText()}` implements `{traitName}`, so it is not written: {keyword.toError()}");
 
 		if (module != type.ownModule && module != trait.ownModule)
-			throw new Compiler.Error($"`impl {typeName} as {traitName}` must be written in the module of `{typeName}` (`{type.ownModule?.textPath()}`) or of `{traitName}` (`{trait.ownModule?.textPath()}`): {keyword.toError()}");
+			throw new Compiler.Error($"`impl {typeName} as {traitName}` must be written in the module of `{typeName}` (`{type.ownModule?.shownPath()}`) or of `{traitName}` (`{trait.ownModule?.shownPath()}`): {keyword.toError()}");
 
 		if (type.traitImpls != null)
 		{
@@ -87,7 +87,7 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 		if (traitNode != null)
 			throw new Compiler.Error($"A generic type cannot implement a trait yet: {keyword.toError()}");
 		if (type.ownModule != module)
-			throw new Compiler.Error($"An `impl` of the generic type `{type.nameToken.toText()}` must be written in its module (`{type.ownModule?.textPath()}`) for now: {keyword.toError()}");
+			throw new Compiler.Error($"An `impl` of the generic type `{type.nameToken.toText()}` must be written in its module (`{type.ownModule?.shownPath()}`) for now: {keyword.toError()}");
 
 		var arguments = genericTarget.genericArgs!;
 		var requirements = new System.Collections.Generic.List<FuncDefine.Requirement>();

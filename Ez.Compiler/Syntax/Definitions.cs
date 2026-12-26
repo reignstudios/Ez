@@ -70,12 +70,22 @@ public class CodeScope : Scope
 	public UsingDefine[]? usingDefines; // [!]
 	internal VarDefine[]? scopeExitFrees;
 
+	// In a module made from a generic one: what its type parameters, and its own name, stand for.
+	internal struct BoundName
+	{
+		internal string name;
+		internal NamedDefine define;
+	}
+	internal BoundName[]? boundNames;
+
 	public CodeScope() : base()
 	{ }
 
 	internal Node[] injectParsedSource(Package package, Module module, KeyDefine owner, SourceFile source, CodeScope? parseScope = null)
 	{
 		var parser = new Parser(package, source);
+		parser.lexModule = module;
+		parser.lexScope = parseScope ?? this;
 		parser.readNextToken();
 		var parsedNodes = new System.Collections.Generic.List<Node>();
 		while (!parser.isDone)
@@ -400,6 +410,14 @@ public class CodeScope : Scope
 			self.nameToken.isText(nameToken) && self.hasAttribute<IntegerAttribute>())
 			return self;
 
+		if (this.boundNames != null)
+		{
+			foreach (var bound in this.boundNames)
+			{
+				if (nameToken.isText(bound.name)) return bound.define;
+			}
+		}
+
 		// Modules
 		if (this.modules != null)
 		{
@@ -407,7 +425,7 @@ public class CodeScope : Scope
 			{
 				if (module.nameToken.isText(nameToken))
 				{
-					return module;
+					return module.isAlias ? ModuleBinding.targetOf(module) : module;
 				}
 			}
 		}

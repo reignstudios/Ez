@@ -1,0 +1,5 @@
+# Two aliases cannot name each other.
+module A = B
+module B = A
+
+init main() { }

@@ -1,0 +1,72 @@
+# Entities and aspects declared in a generic module belong to the module each list of arguments makes:
+# each has its own storage, and a loop inside visits only its own.
+aspect Life
+{
+	var me.left Int
+	init(left Int) { me.left = left }
+}
+
+struct Small { var me.v Int  init() { me.v = 1 } }
+struct Large { var me.v Int  init() { me.v = 2 } }
+
+module Pool<T>
+{
+	aspect Slot
+	{
+		var me.item T
+		init(item T) { me.item = item }
+	}
+
+	entity Holder
+	{
+		var me.slot Slot
+		var me.life Life
+		init(item T, left Int)
+		{
+			me.slot = Slot(item)
+			me.life = Life(left)
+		}
+	}
+
+	func add(item T, left Int) { Holder(item, left) }
+
+	func count() Int
+	{
+		var found = 0
+		all slot Slot { found += 1 }
+		return found
+	}
+
+	func sum() Int
+	{
+		var total = 0
+		all slot Slot { total += slot.item.v }
+		return total
+	}
+}
+
+module Smalls = Pool<Small>
+module Larges = Pool<Large>
+
+func check(a Int, b Int) { if a != b { C.Lib.exit(1) } }
+
+init main()
+{
+	Smalls.add(Small(), 1)
+	Smalls.add(Small(), 2)
+	Larges.add(Large(), 3)
+	check(Smalls.count(), 2)
+	check(Smalls.sum(), 2)
+	check(Larges.count(), 1)
+	check(Larges.sum(), 2)
+
+	# An aspect from outside the module is one aspect: this loop sees the holders of both.
+	var lives = 0
+	all life Life { lives += life.left }
+	check(lives, 6)
+
+	# A loop outside names an aspect of one of them by its path, and leaves the other alone.
+	all owner Entity, slot Smalls.Slot { free owner }
+	check(Smalls.count(), 0)
+	check(Larges.count(), 1)
+}

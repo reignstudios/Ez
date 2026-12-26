@@ -1,0 +1,27 @@
+# The contents are checked with each list of arguments: `Int` has no `v`.
+trait Sized { func me.size() Int }
+struct Thing { var me.v Int  init(v Int) { me.v = v }  impl as Sized { func me.size() Int { return me.v } } }
+struct Plain { var me.v Int  init(v Int) { me.v = v } }
+
+module Table<T Sized>
+{
+	var total Int = 0
+	func add(item T) { total += item.size() }
+}
+
+module Counter<T>
+{
+	var count Int = 0
+	func bump() { count += 1 }
+}
+
+module Bad<T>
+{
+	func show(item T) Int { return item.v }
+}
+
+init main()
+{
+	Bad<Thing>.show(Thing(1))
+	Bad<Int>.show(2)
+}

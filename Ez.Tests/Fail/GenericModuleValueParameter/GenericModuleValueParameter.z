@@ -1,0 +1,7 @@
+# A parameter of a generic module is a type.
+module Grid<T, def size Int>
+{
+	var count Int = 0
+}
+
+init main() { }

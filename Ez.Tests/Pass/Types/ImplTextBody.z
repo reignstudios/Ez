@@ -1,0 +1,32 @@
+# A body that is read later (an `impl`, a default body of a trait) may hold a text with values written into it.
+struct Entry
+{
+	var me.uses Int
+	init() { me.uses = 3 }
+}
+
+impl Entry
+{
+	func me.describe() out Text { return "`me.uses` of { `me.uses + 1` }" }
+}
+
+trait Shown
+{
+	func me.count() Int
+	func me.show() out Text { return "count `me.count()`" }
+}
+
+struct Box
+{
+	var me.v Int
+	init() { me.v = 5 }
+	impl as Shown { func me.count() Int { return me.v } }
+}
+
+init main()
+{
+	var entry = Entry()
+	if entry.describe() != "3 of { 4 }" { C.Lib.exit(1) }
+	var box = Box()
+	if box.show() != "count 5" { C.Lib.exit(2) }
+}

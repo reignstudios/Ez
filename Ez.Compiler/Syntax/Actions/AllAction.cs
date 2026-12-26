@@ -73,9 +73,11 @@ public class AllAction : KeyAction
 			Node targetTypeNode = allStructTypeName;
 			if (allStruct.ownModule != null && allStruct.ownModule != mainFunc.ownModule)
 			{
+				// The module may be one the entry module cannot name (a block inside another module, or a module
+				// made from a generic one), so the name stands for it and is not looked up.
 				targetTypeNode = new DotOperator(
 					Token.DotOperator,
-					new TypeName(allStruct.ownModule.nameToken, null, null),
+					new TypeName(allStruct.ownModule.nameToken, null, null) { define = allStruct.ownModule, isPrebound = true },
 					allStructTypeName
 				);
 			}
@@ -270,7 +272,7 @@ public class AllAction : KeyAction
 				entityTypeForScope,
 				Token.RefKeyword, null,
 				paramAspectToken,
-				new TypeName(paramTypeName!.token, null, [Token.ArrayPointer]), null,
+				sameType(paramTypeName!, [Token.ArrayPointer], null), null,
 				new Assignment(
 					Token.EqualOperator,
 					new DotOperator(
@@ -329,7 +331,7 @@ public class AllAction : KeyAction
 				entityIndexForScope,
 				Token.RefKeyword, null,
 				param.nameToken,
-				new TypeName(paramTypeName!.token, null, null, isOptionalUp(param) ? Token.QuestionMark : null), null,
+				sameType(paramTypeName!, null, isOptionalUp(param) ? Token.QuestionMark : null), null,
 				new Assignment(Token.EqualOperator, isOptionalUp(param) ? new Literal(Token.NoneLiteral) : paramValue)
 			);
 
@@ -369,7 +371,9 @@ public class AllAction : KeyAction
 		foreach (var param in this.upTraits)
 		{
 			var upTypeName = new TypeName(param.getTypeName()!.token, null, null, isOptionalUp(param) ? Token.QuestionMark : null);
-			upTypeName.boundType = traitOf(param); // The trait may be declared inside a type: `MotherShip.Craft`.
+			// The trait may be declared inside a type (`MotherShip.Craft`), so it is not looked up by its last name.
+			upTypeName.define = traitOf(param);
+			upTypeName.isPrebound = true;
 			var upVarDef = new VarDefine(
 				this.ownModule,
 				this.ownDefine,
@@ -605,7 +609,7 @@ public class AllAction : KeyAction
 			missingVarDef.isCompilerGenerated = true;
 			allStructCode.addNode(missingVarDef);
 			var emptyVarDef = new VarDefine(this.ownModule, allStruct, allStructCode, Token.VarKeyword, Token.MeKeyword,
-				emptyToken(param), new TypeName(param.getTypeName()!.token, null, [Token.ArrayPointer]), null, null);
+				emptyToken(param), sameType(param.getTypeName()!, [Token.ArrayPointer], null), null, null);
 			emptyVarDef.isCompilerGenerated = true;
 			allStructCode.addNode(emptyVarDef);
 		}
@@ -628,7 +632,7 @@ public class AllAction : KeyAction
 				Token.VarKeyword,
 				Token.MeKeyword,
 				paramVarNameToken,
-				new TypeName(paramTypeName.token, null, entitiesPtrMarks),
+				sameType(paramTypeName, entitiesPtrMarks, null),
 				null, null
 			);
 			paramVarDef.isCompilerGenerated = true;
@@ -949,6 +953,19 @@ public class AllAction : KeyAction
 
 	internal ParamDefine[] upTraits = new ParamDefine[] { }; // `up parent Jointed`: bound to a node above, as a trait.
 
+	// The type a parameter is written with, under other marks. The parameter may name it by a path
+	// (`slot Smalls.Slot`), so the new name stands for the same type and is not looked up again.
+	private static TypeName sameType(TypeName written, Token[]? pointers, Token? mark)
+	{
+		var name = new TypeName(written.token, null, pointers, mark);
+		if (written.define != null)
+		{
+			name.define = written.define;
+			name.isPrebound = true;
+		}
+		return name;
+	}
+
 	private static Token upTableToken(ParamDefine param) => Token.Name("_table_" + param.nameToken.toText());
 	private static Token upOffsetToken(ParamDefine param) => Token.Name("_offset_" + param.nameToken.toText());
 
@@ -1047,9 +1064,9 @@ public class AllAction : KeyAction
 		}
 		if (modules.Count == 0) return path;
 
-		Node front = new TypeName(modules[0].nameToken, null, null);
+		Node front = new TypeName(modules[0].nameToken, null, null) { define = modules[0], isPrebound = true };
 		for (var i = 1; i < modules.Count; ++i)
-			front = new DotOperator(Token.DotOperator, front, new TypeName(modules[i].nameToken, null, null));
+			front = new DotOperator(Token.DotOperator, front, new TypeName(modules[i].nameToken, null, null) { define = modules[i], isPrebound = true });
 		return new DotOperator(Token.DotOperator, front, path);
 	}
 

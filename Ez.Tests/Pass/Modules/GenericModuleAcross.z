@@ -1,0 +1,67 @@
+# A generic module of another module is named by its path or through `using`, and the arguments may be paths.
+using GenericModuleSource
+using GenericModuleSource.Counter<Thing>     # Brings the names of that one module in.
+
+struct Thing
+{
+	var me.v Int
+	init(v Int) { me.v = v }
+	impl as Sized { func me.size() Int { return me.v } }
+}
+
+struct Other
+{
+	var me.v Int
+	init(v Int) { me.v = v }
+	impl as GenericModuleSource.Sized { func me.size() Int { return me.v * 10 } }
+}
+
+module Things = GenericModuleSource.Table<GenericModuleAcross.Thing>
+module SameThings = Table<Thing>
+
+trait Tagged
+{
+	# A default body is read after the first pass, and can still name a module with its arguments.
+	func me.tag() Int { return Counter<Tagged>.bump() }
+}
+
+struct Label
+{
+	var me.v Int
+	init() { me.v = 0 }
+	impl as Tagged { }
+}
+
+impl Thing
+{
+	# So can the body of an `impl`.
+	func me.keep() { Table<Other>.add(Other(me.v)) }
+}
+
+module Pairs = Counter<Pair<Int>>
+module SamePairs = Counter<GenericModuleSource.Pair<Int32>>
+
+func check(a Int, b Int) { if a != b { C.Lib.exit(1) } }
+
+init main()
+{
+	Things.add(Thing(2))
+	SameThings.add(Thing(3))
+	check(Things.total, 5)
+	check(Int::GenericModuleSource.Table<Thing>.items.count, 2)
+
+	var four = Thing(4)
+	four.keep()
+	check(Table<Other>.total, 40)
+
+	bump()
+	check(bump(), 2)
+	check(GenericModuleSource.Counter<Thing>.count, 2)
+
+	var label = Label()
+	label.tag()
+	check(label.tag(), 2)
+
+	Pairs.bump()
+	check(SamePairs.bump(), 2)
+}

@@ -1,0 +1,20 @@
+# A generic type as an argument is written with its own arguments.
+trait Sized { func me.size() Int }
+struct Thing { var me.v Int  init(v Int) { me.v = v }  impl as Sized { func me.size() Int { return me.v } } }
+struct Plain { var me.v Int  init(v Int) { me.v = v } }
+
+module Table<T Sized>
+{
+	var total Int = 0
+	func add(item T) { total += item.size() }
+}
+
+module Counter<T>
+{
+	var count Int = 0
+	func bump() { count += 1 }
+}
+
+struct Wrap<T> { var me.v Int  init() { me.v = 1 } }
+
+init main() { Counter<Wrap>.bump() }

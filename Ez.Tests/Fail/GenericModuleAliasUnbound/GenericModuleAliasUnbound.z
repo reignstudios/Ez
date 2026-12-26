@@ -1,0 +1,20 @@
+# An alias names a module, so a generic one is written with its arguments.
+trait Sized { func me.size() Int }
+struct Thing { var me.v Int  init(v Int) { me.v = v }  impl as Sized { func me.size() Int { return me.v } } }
+struct Plain { var me.v Int  init(v Int) { me.v = v } }
+
+module Table<T Sized>
+{
+	var total Int = 0
+	func add(item T) { total += item.size() }
+}
+
+module Counter<T>
+{
+	var count Int = 0
+	func bump() { count += 1 }
+}
+
+module C = Counter
+
+init main() { C.bump() }

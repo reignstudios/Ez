@@ -1,0 +1,4 @@
+# A generic module is written with a body.
+module Same<T>
+
+init main() { }

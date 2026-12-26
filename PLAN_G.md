@@ -1,6 +1,8 @@
-# PLAN_G (work in progress)
+# PLAN_G (built 2026-12-26)
 
-Step G of `PLAN_ALL.md`: generic modules. Nothing here is built. Paragraphs marked **Decided** were settled earlier in `PLAN_ALL.md`; the rest is proposed and has questions at the end.
+Step G of `PLAN_ALL.md`: generic modules. **Built with approach A**, after the answers at the end. The rules are in `Ez.Design/Specification/Modules.md` ("Module aliases", "Generic modules"), the page is `Documentation/Modules/GenericModules.md`, and what is left is in `TODO.md` ("Left from step G"). The text below is the plan as it was agreed, kept for its reasons.
+
+**How it is built.** The parser keeps the body of `module Name<T> { }` as source and notes every `Name<Args>` it reads, with the scope it was read in. After parsing and before anything is attached or resolved, `ModuleBinding.bindWritten` makes one ordinary module for each distinct list of arguments (`Ez.Compiler/Generics/ModuleBinding.cs`): the body is parsed again as that module, and a lookup of `T` in it answers with the argument. The written name then stands for that module and is not looked up again, so no later pass knows about generic modules. Nothing is resolved per use: the cost is one module per distinct list of arguments.
 
 ## What is asked for
 
@@ -72,6 +74,14 @@ So a module block is already a full module, and what is missing is the parameter
 5. Specification (`Modules.md`, `Aliases` rules), one documentation page, and a small Rain trial: one resource table written as a generic module.
 
 Steps 1 and 2 are the feature for Rain's purposes. Step 3 is the part I am least sure of in size, because a binding can then appear anywhere a name can.
+
+## Answers (2026-12-26)
+
+- **Q1.** Approach A. Errors inside the body are reported for the arguments they were found with; that is acceptable until the general check exists.
+- **Q2.** `entity` and `aspect` inside a generic module are allowed, each module with its own storage. Tested.
+- **Q3.** No value parameters for now.
+- **Q4.** No module `init()` for setup. Not on the list unless a pattern asks for it.
+- **Q5.** `using Resources<Mesh>` follows the ordinary rule for `using`.
 
 ## Questions
 

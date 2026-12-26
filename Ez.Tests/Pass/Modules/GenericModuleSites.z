@@ -1,0 +1,118 @@
+# A generic module is named with its arguments wherever a module is named: in the type of a global, a field,
+# a parameter and a result, as an argument of a generic type, inside any block, and inside another generic module.
+struct Thing { var me.v Int  init(v Int) { me.v = v } }
+
+struct Pair<T>
+{
+	var me.a T
+	var me.b T
+	init(a T, b T) { me.a = a  me.b = b }
+}
+
+module Bank<T>
+{
+	struct Entry
+	{
+		var me.item T
+		init(item T) { me.item = item }
+	}
+
+	var count Int = 0
+	def limit Int = 8
+
+	func make(item T) Entry { count += 1  return Entry(item) }
+
+	# A generic module inside a generic module, and a plain one: each `Bank<...>` has its own.
+	module Vault<U>
+	{
+		var stored Int = 0
+		func store(a T, b U) { stored += 1 }
+	}
+
+	module Notes
+	{
+		var written Int = 0
+		func write(n Int) { written += n }
+	}
+}
+
+# A generic module that names another with its own parameters.
+module Both<A, B>
+{
+	func make(a A, b B)
+	{
+		Bank<A>.make(a)
+		Bank<B>.make(b)
+	}
+}
+
+var kept Bank<Thing>.Entry
+var many List<Bank<Thing>.Entry>
+
+struct Holder
+{
+	var me.entry Bank<Thing>.Entry
+	init() { me.entry = Bank<Thing>.make(Thing(1)) }
+	func me.again() Bank<Thing>.Entry { return Bank<Thing>.make(me.entry.item) }
+}
+
+entity Ship
+{
+	var me.hull
+	{
+		var it.size Int
+		func it.note() { Bank<Int>.make(it.size) }
+	}
+	init() { me.hull.size = 2 }
+}
+
+func show(entry Bank<Thing>.Entry) Int { return entry.item.v }
+func each(T, item T) Int { return Bank<Num>.limit }
+func check(a Int, b Int) { if a != b { C.Lib.exit(1) } }
+
+# An argument that is itself generic. An alias counts as the type it names, so these two are one module.
+module Pairs = Bank<Pair<Int>>
+module SamePairs = Bank<Pair<Int32>>
+module NumPairs = Bank<Pair<Num>>
+
+init main()
+{
+	kept = Bank<Thing>.Entry(Thing(0))
+	var holder = Holder()
+	var entry = holder.again()
+	many.add(entry)
+
+	if entry.item.v == 1
+	{
+		for i = Int.countTo(2)
+		{
+			Bank<Thing>.make(Thing(i))
+		}
+	}
+	check(Bank<Thing>.count, 4)
+
+	ref ship = Ship()
+	ship.hull.note()
+	check(Bank<Int>.count, 1)
+
+	Both<Thing, Int>.make(Thing(9), 9)
+	check(Bank<Thing>.count, 5)
+	check(Bank<Int>.count, 2)
+
+	Bank<Thing>.Vault<Int>.store(Thing(5), 6)
+	Bank<Thing>.Notes.write(2)
+	Bank<Int>.Notes.write(1)
+	check(Bank<Thing>.Vault<Int>.stored, 1)
+	check(Bank<Thing>.Notes.written, 2)
+	check(Bank<Int>.Notes.written, 1)
+
+	check(show(kept), 0)
+	check(Int::many.count, 1)
+	check(each(Int, 3), 8)
+
+	Pairs.make(Pair<Int>(1, 2))
+	SamePairs.make(Pair<Int>(3, 4))
+	NumPairs.make(Pair<Num>(1.0, 2.0))
+	check(Pairs.count, 2)
+	check(NumPairs.count, 1)
+}

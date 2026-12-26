@@ -133,11 +133,12 @@ The environment variable `EZLIB` names the library package folder (`Ez.Library`)
 ## `using`
 
 - `using Module` makes the names of `Module` available unqualified in the current module, as in `using Ez.Math`. It does not re-export them.
+- The module is named from a top-level module of a package (`using Ez.Math`), or by a name found from where the `using` is written: a nested module, a module alias, or a generic module with its arguments (`using Resources<Mesh>`). See "Module aliases" and "Generic modules".
 - `using @extern("header.h")` includes a C header for the module's `@extern` declarations ([CInterop.md](CInterop.md)).
 
 ## Module-level declarations
 
-A module can contain type declarations, `impl` blocks, functions (`func`), iterators (`iter`), globals (`var name Type = value`), constants (`def name = value`), nested modules (`module Name { ... }`), and one entry point.
+A module can contain type declarations, `impl` blocks, functions (`func`), iterators (`iter`), globals (`var name Type = value`), constants (`def name = value`), nested modules (`module Name { ... }`), module aliases (`module Name = Some.Path`), generic modules (`module Name<T> { ... }`), and one entry point.
 
 - **Nested modules.** `module Name { ... }` declares a child module inside a file. It follows the rules of a child module named by a file or folder.
 - **Globals.** A module-level `var` is a global: `var total Int = 0`, or `var root Node?` without a value.
@@ -146,6 +147,52 @@ A module can contain type declarations, `impl` blocks, functions (`func`), itera
 	- A global is read and written from another module through its module name (`Settings.volume`), under the access rules below.
 	- The position of a global in its module does not matter: a function, an `init` or a type's function may use a global that is declared further down or in another file of the module.
 	- Owning globals are finalized at normal program termination ([Construction.md](Construction.md), "Finalizers").
+
+## Module aliases
+
+- `module Name = Some.Path` gives a module a second name, as in `module Assets = Rain.Resources.Assets`.
+- **The alias and the module are one module.** `Name.count` and `Some.Path.count` are one global, and the access rules ("Field and variable access") are those of the module, whichever name is written.
+- The right side names a module by any path a module can be named by. The module may be declared further down or in another file, and it may be an alias itself. Aliases that name each other in a circle are an error.
+- An alias is declared where a nested module is declared, and is found by lookup like one.
+
+## Generic modules
+
+```ez
+module Resources<T Loadable>
+{
+	var list List<T>
+	func add(item T) { list.add(item) }
+}
+
+module Meshes = Resources<Mesh>
+module Images = Resources<Image>
+```
+
+- **Declaration.** `module Name<T, U> { ... }` declares a generic module: a module with type parameters. It is declared where a nested module is declared, in a file or in a module block, not inside a type. A module made of files cannot be generic.
+- **Naming it.** A generic module becomes a module when it is given one type for each parameter: `Resources<Mesh>`.
+	- It is named this way wherever a module is named: in front of a `.` in an expression or a type (`Resources<Mesh>.add(mesh)`, `var entry Resources<Mesh>.Entry`), after `using`, and on the right of a module alias, which is the usual form.
+	- `Resources` without arguments is an error outside its own body.
+- **One module for each list of arguments.** Each distinct list makes one module, with its own globals, functions and types. `Meshes.list` and `Images.list` above are two lists.
+	- The same arguments always name the same module, wherever and however often they are written. Two aliases with the same arguments are two names of one module and share its globals.
+	- An alias of a type counts as the type it names: `Resources<Int>` and `Resources<Int32>` are one module.
+- **Arguments** are complete types, written without marks (`?`, `!`, pointer marks): a type name, by its path where needed, with its own arguments when it is generic (`Resources<List<Mesh>>`).
+	- A value is not an argument, and a parameter is not a value (`TODO.md`).
+	- The type parameter of an enclosing generic type or function is not a complete type, so it cannot be an argument.
+- **Inside the body** a parameter stands for its argument, with everything that type has.
+	- The module's own name without arguments is the module being made: `Resources.list` inside `Resources<Mesh>` is `Meshes.list`.
+	- With arguments it names the module those arguments make, which may be another one (`Resources<Other>`).
+- **Contents.** The body holds what a module holds, except the entry point: globals, constants, functions, types with their `impl` blocks, traits, nested modules, other generic modules, and `entity` and `aspect` types.
+	- A type declared inside belongs to the module it is made in: `Resources<Mesh>.Entry` and `Resources<Image>.Entry` are two types.
+	- An `entity` or `aspect` declared inside has its own storage in each module, and an `all` loop over such an aspect visits that module's alone ([ECS.md](ECS.md), "ECS iteration"). An aspect declared outside is one aspect in all of them.
+	- Globals follow the rules of globals ("Module-level declarations") in each module.
+- **Constraints.** A parameter may be followed by what its argument must be, written as on a generic type ([Types.md](Types.md), "Type aliases and generic parameters"): `module Resources<T Loadable>`. The argument is checked against it where the module is named with its arguments, so a wrong argument is reported there and not inside the body.
+- **Checking.** The body is checked once for each list of arguments it is named with, as if it were written out with those types in place of the parameters.
+	- An error inside the body is reported with the arguments it was found with (`This is inside Resources<Mesh> ...`).
+	- A use of the argument that its type does not allow is an error for that list of arguments only. A constraint is what makes it an error of the caller.
+	- A generic module that nothing names with arguments is not checked, beyond its braces being balanced.
+	- The cost of a generic module is one module for each distinct list of arguments, in checking and in the code that is built. Naming it again with the same arguments costs nothing.
+- **Naming itself.** A generic module may name itself with other arguments. One that does so with a larger argument each time (`Deep<Wrap<T>>` inside `Deep<T>`) would never end, and is an error.
+- **Loading.** A generic module is part of the module it is declared in and is loaded with it ("Loading modules"). A module made from it is part of the program when something names it.
 
 ## Field and variable access
 

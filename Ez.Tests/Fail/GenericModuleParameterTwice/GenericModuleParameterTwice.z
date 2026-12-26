@@ -1,0 +1,4 @@
+# Each parameter has its own name.
+module Same<T, T> { var count Int = 0 }
+
+init main() { }

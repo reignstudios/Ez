@@ -332,7 +332,7 @@ internal static class AccessAnalysis
 	private static string describe(VarDefine field)
 	{
 		var name = field.nameToken.toText();
-		var moduleName = field.ownModule != null ? field.ownModule.textPath() : "?";
+		var moduleName = field.ownModule != null ? field.ownModule.shownPath() : "?";
 		if (field.isMember() && field.ownDefine != null)
 			return $"field `{name}` of `{field.ownDefine.nameToken.toText()}` (declared in module `{moduleName}`)";
 		return $"variable `{name}` (declared in module `{moduleName}`)";

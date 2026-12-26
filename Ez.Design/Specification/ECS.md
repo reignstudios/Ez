@@ -35,6 +35,7 @@ An `all` loop takes one of two forms. Each pass binds its variables by `ref`.
 			- An aspect after `up` is a direct reference and is the form for data. A trait is for asking a node to do something: its function has the whole node and its host, and is called through the row's table.
 		- **A trait without `up`** binds the node the pass visits itself, as a binding of that trait: `all fighter Fighter, craft Craft { craft.report() }`. The loop then visits only the nodes whose type implements the trait, next to having the aspects it names. It is written alone, without `?`, since the node is always there. A trait of `Entity` in this place is the owner, as before.
 		- The trait of either form may be one declared inside a type, named by its path: `craft MotherShip.Craft`.
+		- An aspect may be named by its path as well, as in `all slot Smalls.Slot`. This is how a loop names the aspect of one module made from a generic module ([Modules.md](Modules.md), "Generic modules").
 		- The loop also names at least one aspect of the node it visits.
 		- Nodes above are visited first (declaration order), so a value passed down a tree, such as a world position, is complete for the parent when its children read it.
 		- `up` stays inside one host. It does not reach from a named `piece` with aspects into the type that holds it.

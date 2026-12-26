@@ -1,0 +1,10 @@
+# A generic module that names itself with a larger argument each time never ends.
+struct Wrap<T> { var me.v Int  init() { me.v = 1 } }
+
+module Deep<T>
+{
+	var count Int = 0
+	func next() { Deep<Wrap<T>>.next() }
+}
+
+init main() { Deep<Int>.next() }

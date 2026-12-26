@@ -1,0 +1,14 @@
+# A module reads a field of another module's global whose type is generic: it needs that type as well.
+struct Thing { var me.v Int  init(v Int) { me.v = v } }
+
+module Other
+{
+	var items List<Thing>
+	func add(item Thing) { items.add(item) }
+}
+
+init main()
+{
+	Other.add(Thing(1))
+	if Other.items.count != 1 { C.Lib.exit(1) }
+}

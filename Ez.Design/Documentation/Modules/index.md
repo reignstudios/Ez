@@ -59,6 +59,7 @@ A name that is not in the current scope is searched for in the module's child mo
 | [Using](Using.md) | `using Module`, to drop the module name |
 | [Access](Access.md) | Who may read and write a field: `@public`, `@private`, `@hidden` |
 | [Globals](Globals.md) | Module-level `var` |
+| [Generic modules](GenericModules.md) | `module Name<T> { }`, and `module Name = Some.Path` for a second name |
 | [Entry point](EntryPoint.md) | `init main()`, where a program starts |
 
 ## Specification

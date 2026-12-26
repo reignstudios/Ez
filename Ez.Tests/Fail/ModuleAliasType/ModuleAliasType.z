@@ -1,0 +1,6 @@
+# `module Name = ...` names a module, not a type.
+struct Thing { var me.v Int  init() { me.v = 1 } }
+
+module M = Thing
+
+init main() { }

@@ -462,7 +462,7 @@ This is the step I understand least, and it is the main objective, so this secti
 
 ## Step G (new): generic modules
 
-**The plan for this step is `PLAN_G.md`** (written 2026-12-25, with open questions).
+**Built 2026-12-26** with approach A of `PLAN_G.md`: one ordinary module for each distinct list of arguments. Rules in `Specification/Modules.md`, "Module aliases" and "Generic modules". What is left is in `TODO.md`, "Left from step G".
 
 **Asked for.** A module with type parameters, and an alias that binds them:
 

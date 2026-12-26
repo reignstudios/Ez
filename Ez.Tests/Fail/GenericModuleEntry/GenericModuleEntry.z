@@ -1,0 +1,9 @@
+# A generic module cannot hold the entry point.
+module Run<T>
+{
+	init main() { }
+}
+
+module R = Run<Int>
+
+init main() { }

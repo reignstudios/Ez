@@ -19,6 +19,27 @@ public class Module : KeyDefine
 	// The module's path inside its package when it is made from files; null for a `module Name { }` block.
 	internal string[]? filePath;
 
+	// `module Name = Some.Path`: a second name for a module. A lookup answers with the module it names.
+	internal Node? aliasNode;
+	internal Module? aliasTarget;
+	internal bool isResolvingAlias;
+	internal bool isAlias => this.aliasNode != null;
+
+	// `module Name<T> { }`: kept as source. Each distinct list of arguments makes one ordinary module from it.
+	internal GenericDefine[]? typeParameters;
+	internal Parser? templateBody;
+	internal readonly List<Module> bindings = new();
+	internal bool isTemplate => this.typeParameters != null;
+
+	// For a module made from a generic one: that one, its arguments, and how it is written (`Resources<Mesh>`).
+	internal Module? templateOf;
+	internal string? bindingKey;
+	internal string? writtenName;
+	internal Generic[]? bindingArgs;
+	internal Module? bindingModule;
+	internal CodeScope? bindingScope;
+	internal Token bindingToken;
+
 	public ExternAttribute[]? usedUseExtern;
 	public UsedDefine<TypeDefine>[]? usedTypeDefines;
 	//public TypeDefine[]? usedTypeDefines;
@@ -67,7 +88,9 @@ public class Module : KeyDefine
 		//Console.Write("  ");
 		//Console.WriteLine(this.textPath());
 
-		base.resolveStructure(this, ownScope, null);
+		var outer = this.enterBinding();
+		try { base.resolveStructure(this, ownScope, null); }
+		finally { Compiler.errorContext = outer; }
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
@@ -75,7 +98,33 @@ public class Module : KeyDefine
 		//Console.Write("  ");
 		//Console.WriteLine(this.textPath());
 
-		base.resolveStatements(this, ownScope, null, caller);
+		var outer = this.enterBinding();
+		try { base.resolveStatements(this, ownScope, null, caller); }
+		finally { Compiler.errorContext = outer; }
+	}
+
+	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope, Node? context)
+	{
+		var outer = this.enterBinding();
+		try { base.injectPreResolve(ownModule, ownScope, context); }
+		finally { Compiler.errorContext = outer; }
+	}
+
+	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)
+	{
+		var outer = this.enterBinding();
+		try { base.injectPostResolve(ownModule, ownScope, context); }
+		finally { Compiler.errorContext = outer; }
+	}
+
+	// An error inside a module made from a generic one says which one it is, since the generic module is
+	// checked with each list of arguments it is named with. Returns the context to put back.
+	internal string? enterBinding()
+	{
+		var outer = Compiler.errorContext;
+		if (this.templateOf != null && outer == null)
+			Compiler.errorContext = $"This is inside `{this.writtenName}`: the generic module `{this.templateOf.nameToken.toText()}` is checked with the arguments it is named with, here those at {this.bindingToken.toError()}.";
+		return outer;
 	}
 
 	// ---
@@ -163,7 +212,16 @@ public class Module : KeyDefine
 		var varTypeDef = varDefine.getTypeDefine();
 		if (varTypeDef != null)
 		{
-			this.addUsedTypeDefine(varTypeDef);
+			var usedType = this.addUsedTypeDefine(varTypeDef);
+
+			// A global of a generic type that another module declares (`Other.items`, a `List<Thing>`):
+			// this module reads its fields, so it needs that specialization as well.
+			var varTypeName = varDefine.getTypeName();
+			if (usedType != null && varTypeName != null && varTypeName.hasConcreteGenericArgs())
+			{
+				(varTypeDef.getTypeDefine() ?? varTypeDef).findOrAddGenerics(varTypeName);
+				addUsedSpecialization(usedType, varTypeName, null);
+			}
 		}
 	}
 
@@ -193,6 +251,14 @@ public class Module : KeyDefine
 
 		result += this.nameToken.toText();
 		return result;
+	}
+
+	// The path as it is written in source, for messages: a module made from a generic one shows its arguments.
+	internal string shownPath()
+	{
+		var name = this.writtenName ?? this.nameToken.toText();
+		if (this.ownDefine is Module outer and not Package) return outer.shownPath() + "." + name;
+		return name;
 	}
 
 	// ---

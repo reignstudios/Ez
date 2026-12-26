@@ -1,0 +1,8 @@
+# A generic module is declared in a module, not inside a type.
+struct Holder
+{
+	var me.v Int
+	module Inner<T> { var count Int = 0 }
+}
+
+init main() { }

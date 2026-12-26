@@ -1,0 +1,35 @@
+# `module Name = Some.Path` is a second name for a module: both names reach the same globals and functions.
+module Store
+{
+	var count Int = 0
+	func add(n Int) { count += n }
+
+	module Inner
+	{
+		var depth Int = 3
+	}
+}
+
+module S = Store
+module Again = S                 # An alias of an alias names what that one names.
+module Deep = Store.Inner        # A path.
+module Late = Declared           # The module may be declared further down.
+
+module Declared
+{
+	func seven() Int { return 7 }
+}
+
+func check(a Int, b Int) { if a != b { C.Lib.exit(1) } }
+
+init main()
+{
+	S.add(2)
+	Again.add(3)
+	Store.add(1)
+	check(Store.count, 6)
+	check(S.count, 6)
+	check(Deep.depth, 3)
+	check(S.Inner.depth, 3)
+	check(Late.seven(), 7)
+}

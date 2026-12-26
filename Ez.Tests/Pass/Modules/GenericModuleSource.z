@@ -1,0 +1,29 @@
+# Generic modules for `GenericModuleAcross`, which names them from another module.
+trait Sized { func me.size() Int }
+
+module Table<T Sized>
+{
+	var items List<T>
+	var total Int = 0
+
+	func add(item T)
+	{
+		total += item.size()
+		items.add(item)
+	}
+}
+
+module Counter<T>
+{
+	var count Int = 0
+	func bump() Int { count += 1  return count }
+}
+
+struct Pair<T>
+{
+	var me.a T
+	var me.b T
+	init(a T, b T) { me.a = a  me.b = b }
+}
+
+init main() {}

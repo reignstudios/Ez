@@ -1,0 +1,9 @@
+# An alias is only a name: a global of the module is still read-only outside it.
+module Store
+{
+	var count Int = 0
+}
+
+module S = Store
+
+init main() { S.count = 2 }

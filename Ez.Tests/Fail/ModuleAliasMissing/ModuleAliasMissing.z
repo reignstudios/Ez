@@ -1,0 +1,4 @@
+# `module Name = ...` names a module that exists.
+module M = Missing
+
+init main() { }

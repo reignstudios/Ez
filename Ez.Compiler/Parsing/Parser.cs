@@ -21,6 +21,10 @@ public struct Parser
 	}
 
 	public Context context;
+
+	// The module and scope whose contents are being read: where a name written here is looked up from.
+	internal Module? lexModule;
+	internal CodeScope? lexScope;
 	
 	public Parser(Package package, SourceFile source)
 	{
@@ -946,6 +950,10 @@ public struct Parser
 	private LocalScope parseLocalScope(Module? ownModule, KeyDefine? ownDefine)
 	{
 		var localScope = new LocalScope();
+		var outerModule = this.lexModule;
+		var outerScope = this.lexScope;
+		this.lexModule = ownModule;
+		this.lexScope = localScope;
 
 		localScope.openToken = this.token;
 		this.readNextExpectedToken(Token.Kind.OpenBrace);
@@ -959,6 +967,8 @@ public struct Parser
 		localScope.closeToken = this.token;
 		this.readNextExpectedToken(Token.Kind.CloseBrace);
 
+		this.lexModule = outerModule;
+		this.lexScope = outerScope;
 		return localScope;
 	}
 
@@ -1497,14 +1507,114 @@ public struct Parser
 
 		this.readNextToken();
 
+		// `module Name<T, U Trait> { }`: a generic module. Its body is kept as source, and read once for each
+		// list of arguments it is named with.
+		Generic[]? parameters = null;
+		if (this.token.kind == Token.Kind.LessThanOperator)
+		{
+			var open = this.token;
+			parameters = this.tryParseGenericArgs();
+			if (parameters == null || parameters.Length == 0)
+				throw new Compiler.Error($"A generic module names its type parameters, as in `module {nameToken.toText()}<T> {{ ... }}`: {open.toError()}");
+			if (ownDefine is not Module)
+				throw new Compiler.Error($"A generic module is declared in a module, not inside a type: {nameToken.toError()}");
+		}
+
 		var typeAttrs = this.tryParseAttributes();
 		var module = new Module(this.package, ownModule, ownDefine, ownScope, keyToken, null, nameToken, typeAttrs);
 		//var module = (existingModule != null) ? existingModule : new Module(ownModule, ownDefine, scope, keyToken, null, nameToken, typeAttrs);
+
+		if (parameters != null)
+		{
+			if (this.token.kind != Token.Kind.OpenBrace)
+				throw new Compiler.Error($"A generic module is written with a body, as in `module {nameToken.toText()}<T> {{ ... }}`: {nameToken.toError()}");
+
+			module.typeParameters = new GenericDefine[parameters.Length];
+			for (int i = 0; i < parameters.Length; ++i)
+			{
+				if (parameters[i].typeNode is not TypeName parameter || parameter.genericArgs != null || parameter.hasDecorations())
+					throw new Compiler.Error($"A parameter of a generic module is a type name, with a trait after it when it has a constraint (`<T>`, `<T Loadable>`): {nameToken.toError()}");
+				for (int j = 0; j < i; ++j)
+				{
+					if (module.typeParameters[j].nameToken.isText(parameter.token))
+						throw new Compiler.Error($"`{nameToken.toText()}` names the parameter `{parameter.token.toText()}` twice: {parameter.token.toError()}");
+				}
+				var define = new GenericDefine(ownModule, module, ownScope, parameter, i);
+				define.constraintNode = parameter.constraintNode;
+				parameter.constraintNode = null;
+				module.typeParameters[i] = define;
+			}
+
+			module.templateBody = this;
+			this.skipBody("module body", nameToken);
+
+			module.setDefinition(null);
+			ModuleBinding.addTemplate(module);
+			return module;
+		}
+
+		// `module Name = Some.Path`: a second name for a module.
+		if (this.token.kind == Token.Kind.EqualOperator)
+		{
+			this.readNextToken();
+			module.aliasNode = this.tryParseTypeNode() ?? throw new Compiler.Error($"`module {nameToken.toText()} = ...` names a module, as in `module {nameToken.toText()} = Some.Path`: {this.token.toError()}");
+			if (module.aliasNode.findTail<TypeName>()!.hasDecorations())
+				throw new Compiler.Error($"`module {nameToken.toText()} = ...` names a module, written without marks: {nameToken.toError()}");
+			module.setDefinition(null);
+			ModuleBinding.addAlias(module);
+			return module;
+		}
+
 		var moduleDefinition = this.tryParseDefinition(module, module, ownScope); // NOTE: Pass `module` instead of `ownModule` so Definition points to new Module NOT it's parent.
 		if (moduleDefinition == null) throw new Compiler.Error($"Expected module definition: {nameToken.toError()}");
 		module.setDefinition(moduleDefinition);
 
 		return module;
+	}
+
+	// Passes over a `{ ... }` body that is read later, from a copy of the parser taken in front of it.
+	private void skipBody(string what, Token where)
+	{
+		int depth = 0;
+		do {
+			if (this.token.kind == Token.Kind.OpenBrace) depth++;
+			if (this.token.kind == Token.Kind.CloseBrace) depth--;
+			if (this.token.kind == Token.Kind.TextPiece) this.skipFormattedText();
+			else this.readNextToken();
+		} while (!this.isDone && depth != 0);
+
+		if (depth != 0) throw new Compiler.Error($"Unclosed {what}: {where.toError()}");
+	}
+
+	// The rest of a text literal that has values written into it, from its first piece on.
+	private void skipFormattedText()
+	{
+		var line = this.token.line;
+		var isEnd = false;
+		while (!isEnd)
+		{
+			this.context = Context.TextMark;
+			this.readNextToken();
+			while (this.token.kind != Token.Kind.TextMark)
+			{
+				if (this.token.kind == Token.Kind.None)
+					throw new Compiler.Error($"A backtick in this text literal is never closed {this.whereText(line)}");
+				this.readNextToken();
+			}
+			this.context = Context.Code;
+
+			this.readTextPiece();
+			isEnd = this.token.kind == Token.Kind.TextEnd;
+		}
+		this.readNextToken();
+	}
+
+	// The body of a generic module, read as the body of `module`: the module one list of arguments makes.
+	internal LocalScope parseModuleBody(Module module)
+	{
+		this.nodeHost = null;
+		this.nodePath = new System.Collections.Generic.List<string>();
+		return this.parseLocalScope(module, module);
 	}
 
 	private TypeDefine parseTypeKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
@@ -1655,14 +1765,7 @@ public struct Parser
 			throw new Compiler.Error($"Expected an `impl` body: {this.token.toError()}");
 		
 		var bodyParser = this;
-		int depth = 0;
-		do {
-			if (this.token.kind == Token.Kind.OpenBrace) depth++;
-			if (this.token.kind == Token.Kind.CloseBrace) depth--;
-			this.readNextToken();
-		} while (!this.isDone && depth != 0);
-		
-		if (depth != 0) throw new Compiler.Error($"Unclosed `impl` body: {keyword.toError()}");
+		this.skipBody("`impl` body", keyword);
 		
 		// The body is parsed later, from this copy: it keeps the node it was written in.
 		bodyParser.nodePath = new System.Collections.Generic.List<string>(this.nodePath);
@@ -1930,13 +2033,7 @@ public struct Parser
 		{
 			// A default body. It is not part of the trait: each type that implements the trait without writing
 			// this function gets the function, parsed from here as one of its own.
-			int depth = 0;
-			do {
-				if (this.token.kind == Token.Kind.OpenBrace) depth++;
-				if (this.token.kind == Token.Kind.CloseBrace) depth--;
-				this.readNextToken();
-			} while (!this.isDone && depth != 0);
-			if (depth != 0) throw new Compiler.Error($"Unclosed function body: {nameToken.toError()}");
+			this.skipBody("function body", nameToken);
 			funcDefine.defaultBody = startParser;
 		}
 		else funcDefinition = this.tryParseDefinition(ownModule, funcDefine, ownScope);
@@ -2236,7 +2333,11 @@ public struct Parser
 			throw new Compiler.Error($"A type mark must appear once, before pointer marks: {this.token.toError()}");
 		}
 
-		return new TypeName(nameToken, genericArgs, pointers, mark);
+		var typeName = new TypeName(nameToken, genericArgs, pointers, mark);
+		// It may name a generic module, which is made from its arguments before names are resolved.
+		if (genericArgs != null)
+			ModuleBinding.sites.Add(new ModuleBinding.Site { name = typeName, module = this.lexModule, scope = this.lexScope });
+		return typeName;
 	}
 
 	private Token? tryParseTypeOptionToken()
@@ -2572,6 +2673,7 @@ public struct Parser
 		this.readNextToken();
 
 		var nodeB = this.parseSingleNode(ownModule, ownDefine, ownScope);
+		if (nodeB is TypeName { genericArgs: not null } written) written.pathPrefix = nodeA;
 		return new DotOperator(operToken, nodeA, nodeB);
 	}
 
@@ -2650,6 +2752,7 @@ public struct Parser
 		var nodeB = this.parseTypeName();
 		if (nodeB == null) throw new Compiler.Error($"Invalid statement after type node operator: {this.token.toError()}");
 
+		if (nodeB.genericArgs != null) nodeB.pathPrefix = nodeA;
 		return new DotOperator(operatorToken, nodeA, nodeB);
 	}
 

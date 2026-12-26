@@ -1,0 +1,103 @@
+# A generic module is kept as source, and each distinct list of arguments makes one module from it:
+# its own globals, functions and types.
+trait Named { func me.name() Text }
+
+struct Mesh
+{
+	var me.size Int
+	init(size Int) { me.size = size }
+	impl as Named { func me.name() Text { return "mesh" } }
+}
+
+struct Image
+{
+	var me.width Int
+	init(width Int) { me.width = width }
+	impl as Named { func me.name() Text { return "image" } }
+}
+
+var ended Int = 0
+
+object Tracker
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	fini() { ended = ended * 10 + me.id }
+}
+
+# Declared first, so finalized last: both tables' trackers are gone by then.
+object Check
+{
+	init() {}
+	fini() { if ended != 21 { C.Lib.abort() } }
+}
+
+var last Check
+
+module Table<T Named>
+{
+	def limit Int = 8
+
+	# A type of the module: `Table<Mesh>.Entry` and `Table<Image>.Entry` are two types.
+	struct Entry
+	{
+		var me.item T
+		var me.uses Int
+		init(item T) { me.item = item  me.uses = 1 }
+	}
+
+	impl Entry
+	{
+		func me.describe() out Text { return "`me.item.name()` x`me.uses`" }
+	}
+
+	var entries List<Entry>
+	var loads Int = 0
+	var tracker Tracker
+
+	func open(id Int) { tracker = Tracker(id) }
+
+	func add(item T) Entry
+	{
+		var entry = Entry(item)
+		entries.add(entry)
+		loads += 1
+		return entry
+	}
+
+	# Inside, the module's name alone is this module.
+	func count() Int { return Int::Table.entries.count }
+}
+
+module Meshes = Table<Mesh>
+module Images = Table<Image>
+module MoreMeshes = Table<Mesh>      # The same arguments: the same module under another name.
+
+func check(a Int, b Int) { if a != b { C.Lib.exit(1) } }
+func size(entry Table<Mesh>.Entry) Int { return entry.item.size }
+
+init main()
+{
+	last = Check()
+	Meshes.open(1)
+	Images.open(2)
+
+	var entry Meshes.Entry = Meshes.add(Mesh(7))
+	MoreMeshes.add(Mesh(8))
+	Images.add(Image(640))
+
+	check(Meshes.count(), 2)
+	check(MoreMeshes.loads, 2)
+	check(Table<Mesh>.loads, 2)        # Named with its arguments, without an alias.
+	check(Images.count(), 1)
+	check(Images.loads, 1)
+	check(size(entry), 7)
+	check(Images.limit, 8)
+
+	entry.uses += 1
+	if entry.describe() != "mesh x2" { C.Lib.exit(2) }
+	for other = Images.entries.each()
+	{
+		if other.describe() != "image x1" { C.Lib.exit(3) }
+	}
+}

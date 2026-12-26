@@ -419,6 +419,9 @@ public class Compiler
 
 		RamLayout.inject(ramModule!);
 
+		// Each generic module named with arguments becomes a module, before anything is attached or resolved.
+		ModuleBinding.bindWritten();
+		ModuleBinding.takeUnattached();
 
 		TraitImpl.begin();
 		foreach (var package in packages)
@@ -429,6 +432,16 @@ public class Compiler
 			}
 		}
 		ImplBlock.attachInTypes();
+
+		// An `impl` or a default body read just now can name one more, which has `impl` blocks of its own.
+		while (ModuleBinding.bindWritten())
+		{
+			foreach (var module in ModuleBinding.takeUnattached())
+			{
+				if (module.definition is CodeScope scope) ImplBlock.attachAll(scope);
+			}
+			ImplBlock.attachInTypes();
+		}
 
 		foreach (var package in packages)
 		{
@@ -459,6 +472,8 @@ public class Compiler
 	public static void resolveStructure()
 	{
 		stage = Stage.Resolve;
+
+		ModuleBinding.validate();
 
 		foreach (var package in packages)
 		{

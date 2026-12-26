@@ -1,0 +1,29 @@
+# An argument is a complete type, not the type parameter of a generic type.
+trait Sized { func me.size() Int }
+struct Thing { var me.v Int  init(v Int) { me.v = v }  impl as Sized { func me.size() Int { return me.v } } }
+struct Plain { var me.v Int  init(v Int) { me.v = v } }
+
+module Table<T Sized>
+{
+	var total Int = 0
+	func add(item T) { total += item.size() }
+}
+
+module Counter<T>
+{
+	var count Int = 0
+	func bump() { count += 1 }
+}
+
+struct Holder<T>
+{
+	var me.v Int
+	init() { me.v = 1 }
+	func me.bump() { Counter<T>.bump() }
+}
+
+init main()
+{
+	var holder = Holder<Int>()
+	holder.bump()
+}
