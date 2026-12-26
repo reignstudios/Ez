@@ -58,6 +58,9 @@ public class VarDefine : DataDefine
 		if (this.meToken != null && this.nameToken.isText(Lexer.baseName))
 			throw new Compiler.Error($"A member cannot be named `base`: `me.base` is the base part of a type: {this.nameToken.toError()}");
 		this.validatePlacement();
+		// A value written on a field was passed to C as it stood. A field gets its value in an `init`.
+		if (this.meToken != null && !this.isDef() && this.assignment != null)
+			throw new Compiler.Error($"The field `{this.nameToken.toText()}` cannot be given a value where it is declared: assign it in an `init`: {this.nameToken.toError()}");
 		if (this.isDef() && this.assignment != null && !this.assignment.node.isCompileTimeValue())
 			throw new Compiler.Error($"A `def` initializer must be a compile-time value: {this.nameToken.toError()}");
 

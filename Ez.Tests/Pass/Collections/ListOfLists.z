@@ -1,0 +1,37 @@
+# A list whose items are lists: each inner list is moved in, and is freed with the outer one.
+var kept List<List<Int>>
+
+func check(a Int, b Int) { if a != b { C.Lib.exit(1) } }
+
+init main()
+{
+	var items = List<List<Int>>()
+
+	out numbers = List<Int>()
+	numbers.add(4)
+	numbers.add(5)
+	items.add(take numbers)
+	items.add(List<Int>())
+
+	var total = 0
+	var lists = 0
+	for inner = items.each()
+	{
+		lists += 1
+		for n = inner.each() { total += n }
+	}
+	check(lists, 2)
+	check(total, 9)
+	check(Int::items[0].count, 2)
+
+	# A local declared without a value is built later, on every path, before it is used.
+	out late List<Int>
+	if total == 9 { late = List<Int>() }
+	else { late = List<Int>(8) }
+	late.add(1)
+	check(Int::late.count, 1)
+
+	# A global is built when the program starts.
+	kept.add(take late)
+	check(Int::kept.count, 1)
+}

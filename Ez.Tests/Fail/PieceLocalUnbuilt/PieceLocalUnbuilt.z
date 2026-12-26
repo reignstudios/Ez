@@ -1,0 +1,6 @@
+# A `piece` is built by its `init`. A local declared without a value is not built, so it cannot be used.
+init main()
+{
+	var items List<Int>
+	items.add(4)
+}

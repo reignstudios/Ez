@@ -1,0 +1,11 @@
+# A field gets its value in an `init`, not where it is declared.
+entity Ship
+{
+	var me.hull
+	{
+		var it.size Int = 2
+	}
+	init() { }
+}
+
+init main() { }

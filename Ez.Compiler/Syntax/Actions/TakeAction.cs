@@ -831,7 +831,18 @@ public class TakeAction : KeyAction
 		public void read(VarDefine local, Token token)
 		{
 			if (unset.Contains(local))
-				throw new Compiler.Error($"Local `{local.nameToken.toText()}` must be assigned before use: {token.toError()}");
+			{
+				var hint = "";
+				var type = local.getTypeDefine();
+				type = type?.getTypeDefine() ?? type;
+				var typeName = local.getTypeName();
+				if (type != null && typeName != null && typeName.hasPointerMarks() != true && isBuiltByInit(type))
+				{
+					var name = local.nameToken.toText();
+					hint = $" A `piece` is built by its `init`: write `{local.keyToken.toText()} {name} = {type.nameToken.toText()}(...)`, with the type's arguments if it is generic.";
+				}
+				throw new Compiler.Error($"Local `{local.nameToken.toText()}` must be assigned before use.{hint} {token.toError()}");
+			}
 		}
 
 		public bool mayBeUnset(VarDefine local) => unset.Contains(local);
@@ -1427,11 +1438,12 @@ public class TakeAction : KeyAction
 			local.assignment != null)
 			return false;
 
-		// Inline aggregates can be initialized member by member.
+		// Inline aggregates can be initialized member by member, unless the type is built by an `init`.
 		var type = local.getTypeDefine();
 		type = type?.getTypeDefine() ?? type;
 		return
 			local.getTypeName()?.hasPointerMarks() == true ||
+			(type != null && isBuiltByInit(type)) ||
 			type?.isNumeric == true ||
 			type?.keyToken.kind is not (
 				Token.Kind.StructKeyword or
@@ -1439,6 +1451,15 @@ public class TakeAction : KeyAction
 				Token.Kind.PieceKeyword or
 				Token.Kind.TupleKeyword
 			);
+	}
+
+	// A `piece` owns what it holds, so it is a value only after an `init` ran: a function called on one that was
+	// never built works on whatever the stack held. A `struct`, `union` or `tuple` is plain data and may still be
+	// filled field by field, and an external type is filled by C.
+	private static bool isBuiltByInit(TypeDefine type)
+	{
+		if (type is GenericDefine || type.hasAttribute<ExternAttribute>()) return false;
+		return type.keyToken.kind == Token.Kind.PieceKeyword;
 	}
 
 	private static TypeDefine? tupleType(DataDefine binding)
