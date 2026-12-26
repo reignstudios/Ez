@@ -1,0 +1,154 @@
+# PLAN_B: shaders written in Ez
+
+**Status: a first plan, written 2026-12-26 for Philip to review. Nothing here is built.** It details "Step B" of `PLAN_ALL.md`. LLVM is not part of it: that stays the last item of the whole agenda.
+
+## The goal
+
+A shader is an Ez module. The compiler writes it as GLSL, a shader compiler turns that into SPIR-V, and Rain loads the file it loads today. **The step is done when every Rain shader is an Ez module and the examples look the same.**
+
+Three things make this worth more than a translation:
+
+- **One definition for both sides.** The uniform block, the instance record and the vertex layout are Ez structs, used by the program that fills them and by the shader that reads them. Today each is written twice, in Ez and in GLSL, and nothing checks that they agree.
+- **The library's math is the shader's math.** `Vec3D`, `Mat4x4` and their functions are used in a shader as they are anywhere else.
+- **Errors at compile time, in Ez terms.** What a GPU cannot do is refused where it is written, by the Ez compiler and not by a GLSL error about generated text.
+
+## What is there today
+
+**The shaders.** 15 files, about 840 lines of GLSL 450, built by `glslangValidator -V` through scons into `bin/Shaders/SPIRV/<File>.spv`:
+
+| Where | Files |
+|---|---|
+| `Rain/Shaders/Surface` | `Unlit_VertColor.vert`, `.frag` (13 lines together; used by Hello and others) |
+| `Rain/Examples/Astroids/Shaders` | `Unlit`, `Mesh`, `Dust` (`.vert` and `.frag` each), `ShipPositionColorTransform.vert`, `ShipSolidColor.frag` |
+| the same | five compute shaders: `DustField`, `RockField`, `RockDust`, `SmokeTrail`, `Laser` |
+
+**What they use.** `float`, `int`, `uint`, `bool`; `vec2/3/4`, `mat3`, `mat4`; swizzles (`.xyz`, `.rgb`, `v.xy *= k`); about twenty built-in functions (`normalize`, `mix`, `dot`, `sin`, `clamp`, `texture`, ...); uniform blocks (`std140`), storage buffers whose last member is an array without a length (`std430`), `sampler2D`; the built-ins `gl_Position`, `gl_VertexIndex`, `gl_InstanceIndex`, `gl_GlobalInvocationID`; one `discard`; helper functions; no loops worth the name and no recursion.
+
+**How Rain loads them.** `Rain-Shader.z` reads `<base>/SPIRV/<name>.spv`, with the entry point `main` and four counts written by hand at each use (`ShaderInfo(samplers, uniformBuffers, storageBuffers, storageTextures)`). SDL's GPU layer fixes which set a resource lives in by stage and kind, which is why the GLSL says `set = 1` for vertex uniforms and `set = 3` for fragment uniforms.
+
+**The compiler.**
+
+- Function bodies already go through a plain IR (`Lowering/Ir.cs`, `Lowering.cs`), and `IrPrinter_C.cs` (560 lines) writes it as C. A second printer for GLSL is the natural shape.
+- `IrTarget` in `Ir.cs` already has the four switches a shader needs (`hasPointers`, `hasLabelledBreak`, `hasRecursion`, `hasFailure`). **Nothing reads them yet**: only the C target exists.
+- Type definitions and module layout are written by `Builder_C-*.cs` straight from the syntax tree, not from the IR. A GLSL builder needs its own, much smaller, version of that.
+- A struct receiver (`func me + (v Vec3D)`) is passed by pointer in the C, and a large struct is returned through a destination pointer. GLSL has no pointers, but has `inout` and `out` parameters and returns any struct by value, so both have a direct form.
+- `@extern("name", size, alignment)` is one attribute (`ExternAttribute`), used in about 20 compiler files and 77 source and document files.
+- A module cannot take an attribute today.
+- `glslangValidator`, `glslc` and the SPIR-V tools are installed on the Windows machine and on the Linux laptop.
+
+## Decisions carried over from `PLAN_ALL.md`
+
+- A shader is `module Effect @GPU { ... }`: a module attribute, and an ordinary library module for the built-ins. No module inheritance.
+- The backend compiles whatever the entry functions reach, also from outside the module, and reports what does not fit at the point of use.
+- `@extern` becomes `@C`, so `@GLSL(...)` can give a type or function another spelling for that backend.
+- Rebuilding a shader only when its generated text changed comes after everything works.
+
+## Proposed answers to the three open questions
+
+- **B.3, one language out: GLSL only.** It is the path Rain has, on both machines. HLSL is a second printer later, when a platform needs it; nothing in the design below is GLSL-only except the printer and the `@GLSL` names.
+- **B.4, files at build time.** A shader module writes `bin/Shaders/SPIRV/<Module>.<stage>.spv`, where Rain looks today. Embedding the bytes in the program is a later option and changes nothing in the language.
+- **B.5, the attribute only.** `shader Effect { }` as sugar can be added when the shape has settled.
+
+## The design, in the order it has to be decided
+
+### 1. What a shader module looks like
+
+A sketch, for the smallest pair Rain has. The names and attributes are proposals.
+
+```ez
+module UnlitVertColor @GPU
+{
+	using Ez.Math
+	using Ez.GPU
+
+	struct Vertex  { var me.position Vec3D  var me.color Vec4D }
+	struct Surface { var me.position Vec4D @position  var me.color Vec4D }
+
+	func vert(vertex Vertex) Surface { ... }
+	func frag(surface Surface) Vec4D { return surface.color }
+}
+```
+
+- **Stages by name.** A function named `vert`, `frag` or `comp` at the top of a `@GPU` module is an entry point, and each gives one output file. A module may hold a vertex and a fragment stage that share their structs, which is the common case, or just one.
+- **Stage inputs and outputs are the parameter and the result.** The fields of the struct become locations 0, 1, 2 in the order written. What the vertex stage returns is what the fragment stage takes, so the pair is checked against each other by the ordinary type rules, where GLSL only fails at link time.
+- **Built-in values are fields with an attribute** (`@position`) or parameters of a built-in type (`vertexIndex`, `instanceIndex`, `invocation`). To settle in phase 2.
+
+### 2. Resources: uniforms, buffers, textures
+
+```ez
+struct Camera { var me.viewProjection Mat4x4  var me.model Mat4x4 }
+
+var camera Camera @uniform
+var instances InstanceData[] @buffer
+var albedo Texture2D @sampler
+```
+
+- A module-level `var` with `@uniform`, `@buffer` or `@sampler` is a resource. **The set is never written**: SDL fixes it by stage and kind, so the compiler assigns it. The binding is the order of declaration within its kind, or a number given in the attribute.
+- **The counts Rain needs are known to the compiler.** `ShaderInfo(0, 1, 1, 0)` written by hand at each use can become a value the shader module provides. How the program reads it is question 4 below.
+- **The layout is checked.** A uniform block follows `std140` and a buffer `std430`. The compiler knows the Ez layout of the same struct on the CPU side (`MemoryLayout`), so a struct whose two layouts differ is an error with the field that causes it, in place of a shader that reads the wrong bytes. This is the same idea as the layout asserts of step P.
+
+### 3. Types and functions per backend
+
+- `@C("name", size, alignment)` replaces `@extern` everywhere. A rename with no change in meaning.
+- `@GLSL("vec3")` on a type or function gives its GLSL spelling. A type may have one for GLSL and none for C: `Vec3D` stays an ordinary Ez struct in the C and is `vec3` in a shader.
+- **The hard part is the functions, not the types.** `Vec3D` has dozens of functions in the library. Two ways:
+	- **Translate them.** The library's `func dot(a, b)` is compiled into GLSL like any other function. Nothing to annotate, and always right. The GLSL is longer and leaves it to the driver's optimiser to see a dot product.
+	- **Map them.** `@GLSL("dot")` on the function makes the call a built-in. Shorter and faster GLSL, and one attribute per mapped function.
+	- **Proposed: both, in that order.** Everything translates by default, so any library function works in a shader on day one. Mapping is then an optimisation applied to the functions that matter, and a mapped type needs its field access and operators mapped as one decision (`vec3` has `.x` and `+`, so `Vec3D` maps cleanly).
+- What has no Ez form yet: swizzles (`v.xyz`). A function such as `v.xyz()` covers reading. Writing through a swizzle (`v.xy *= k`) appears once and can be written out.
+
+### 4. What a shader may not contain
+
+Refused with an error at the point of use, when reached from an entry function:
+
+- Pointers, `ref` bindings that outlive a call, weak references, trait bindings, `object`, `entity`, `piece` and anything that owns memory.
+- Recursion. Labelled `break`. `fail`, `fault`, `fatal` and calls that may fail.
+- Text, and C types other than the numbers.
+- 64-bit numbers, unless the target says it has them.
+
+Allowed: `struct`, `enum`, numbers and `Bool`, `def` constants, functions, `if`, `match`, loops, and arrays with a set count.
+
+A function that is fine on the CPU and reached from a shader is checked under these rules there. The error names the function, what it does that a shader cannot, and the path from the entry function that reached it.
+
+### 5. What the build does
+
+- A `@GPU` module is written by the GLSL builder into the cache (`bin/cache/<Entry>/GLSL/<Module>.vert`), one file for each stage.
+- The driver runs the shader compiler on each and writes the `.spv` into `bin/Shaders/SPIRV`. Which program that is comes from configuration, as the C compiler does (`[GLSL] Compiler = glslangValidator`), with a section for options where a system differs.
+- **The C side.** The structs of a `@GPU` module are used by the program, so they are written into the C as for any module. Its entry functions are not. A helper function that the program also calls is written on both sides.
+- A `@GPU` module is reached like any module: by a word in the program that names it. Whether naming it is also what loads it at run time is question 4.
+
+### 6. How it is tested
+
+- **Text tests** in `ez suite`: a small `@GPU` module, and the GLSL it must give, as project tests with `text` steps. They need no shader compiler.
+- **Validation** where `glslangValidator` is installed: the written GLSL must compile. A step that is skipped, and says so, where the tool is missing.
+- **Fail tests** for every refusal of section 4.
+- **The examples** are the real test, and the only one that needs eyes.
+
+## Phases
+
+Each ends in a commit that leaves the suite and the examples working.
+
+| Phase | Content | Done when |
+|---|---|---|
+| **B1 Groundwork** | `@extern` to `@C` in the compiler, the library, the tests and the documents. A module may take an attribute; `@GPU` is accepted and does nothing yet. | Suite and examples as before. |
+| **B2 One pair, end to end** | The GLSL builder and printer for scalars, vectors, matrices, structs, functions, `if`, arithmetic. Entry functions, stage inputs and outputs, `@position`. The refusals of section 4. The driver runs the shader compiler. `Unlit_VertColor` in Ez. | Hello runs on the Ez shader and looks the same. |
+| **B3 Resources** | `@uniform`, `@buffer`, `@sampler`, sets and bindings, the layout check, `instanceIndex`, `texture`, `discard`. The first `@GLSL` mappings. `Unlit`, `Mesh`, `Dust` and the two ship shaders in Ez. | Planets, Fleet, Shapes and Physics look the same; Astroids except its compute effects. |
+| **B4 Compute** | `comp` entry points, the work group size, buffers that are written, `invocation`. The five compute shaders in Ez. | Astroids looks the same. |
+| **B5 Closing** | scons is no longer needed for shaders. A shader is rebuilt only when its GLSL changed. The counts of `ShaderInfo` come from the module. Specification and documentation pages. | The `.vert`, `.frag` and `.comp` files and their scons scripts are deleted. |
+
+B1 is mechanical and large in files touched. B2 is where the design is proven or changed. B3 is the bulk. B4 is small once B3 stands.
+
+## What I need from Philip
+
+- **Review of this plan**, and above all the sketch in sections 1 and 2, since that is what shader code will look like.
+- **Eyes three times**: Hello after B2; Planets, Fleet, Shapes and Physics after B3; Astroids after B4. I build, run and take a screenshot of each myself first and compare with one taken before the change, so the ask is to confirm and not to find.
+- **The Linux laptop** once per phase, since the shader compiler and the GPU driver differ there.
+
+## Questions
+
+1. **Stages by function name** (`vert`, `frag`, `comp`), or by an attribute on any function (`func surface() @fragment`)? Names are less to write; attributes allow two fragment stages in one module.
+2. **Translate first, map later** for library functions (section 3): agreed? The alternative is to map the math types fully before the first shader runs, which delays B2.
+3. **Resources as module-level `var`** with `@uniform`, `@buffer`, `@sampler`, the set never written: agreed? This is the part most tied to SDL's rules, and another GPU layer would assign sets differently, which the compiler can do per target.
+4. **How does the program name its shader?** Today it is a file name in a string (`"Unlit_VertColor.vert"`). With the shader as a module, the program could name the module and get the path and the counts from it (`MeshShader(device, UnlitVertColor)`), which also lets the compiler know which shaders a program uses. That needs a way to pass a module, or a value the module provides. Worth settling before B3, not before B2.
+5. **Swizzles**: functions (`v.xyz()`) for now, or is a real swizzle syntax wanted as its own small language feature?
+6. **The `Vec3D` to `Vec3` rename** (`PLAN_ALL.md`, "Math type names") touches the same files as the `@GLSL` mappings. Do it inside B1, so shaders are written with the final names from the start?
