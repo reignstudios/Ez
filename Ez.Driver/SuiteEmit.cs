@@ -112,6 +112,8 @@ static class SuiteEmit
 		}
 		foreach (var folder in Directory.GetDirectories(from))
 		{
+			// Build output is never part of a test: a `bin` left by a run of `ez` in the folder stays behind.
+			if (Path.GetFileName(folder) == "bin") continue;
 			copyFolder(folder, Path.Combine(to, Path.GetFileName(folder)));
 		}
 	}
