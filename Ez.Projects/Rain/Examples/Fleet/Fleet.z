@@ -1,4 +1,5 @@
 using Rain
+using Rain.Shaders
 using Ez.Math
 
 # Four motherships that shoot at each other, as a second look at the transform hierarchy of the Planets example.
@@ -25,8 +26,6 @@ var triMesh MeshResource3D
 var prevTime Num = 0
 
 def basePath = "bin/Shaders"
-def vertPath = "Unlit_VertColor.vert"
-def fragPath = "Unlit_VertColor.frag"
 
 def shipCount Int = 4
 def hullSize Num = 1.0
@@ -202,7 +201,7 @@ entity MotherShip Node3D
 init main()
 {
 	context = Context("Fleet", 1280, 720, SDL.window_resizable)
-	pipe = RenderPipe(context, true, basePath, vertPath, fragPath, false, 0, 0)
+	pipe = RenderPipe(context, true, basePath, Shaders.VertColor, false)
 	
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
 	cubeMesh = MeshResource3D(context, cubePreset)

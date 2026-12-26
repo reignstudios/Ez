@@ -1,4 +1,5 @@
 using Rain
+using Rain.Shaders
 using Ez.Math
 
 # Minimal Rain + Box3D example.
@@ -39,8 +40,6 @@ def frameStep Num = 0.01666 # 1 / 60hz
 def subStepCount Int = 4
 
 def basePath = "bin/Shaders"
-def vertPath = "Unlit_VertColor.vert"
-def fragPath = "Unlit_VertColor.frag"
 
 # --- ECS bridge between Box3D bodies and Rain mesh instances --- #
 
@@ -125,7 +124,7 @@ func getTime() Num
 func setupEngine(appName Text)
 {
 	context = Context(appName, 1920, 1080, 0)
-	pipe = RenderPipe(context, true, basePath, vertPath, fragPath, false, 0, 0)
+	pipe = RenderPipe(context, true, basePath, Shaders.VertColor, false)
 	prevTime = getTime()
 }
 

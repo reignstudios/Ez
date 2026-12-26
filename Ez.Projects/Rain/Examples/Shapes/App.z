@@ -1,4 +1,5 @@
 using Rain
+using Rain.Shaders
 #using SDL3
 
 var context Context
@@ -17,11 +18,9 @@ func getTime() Time
 func setup(appName Text, width Int, height Int)
 {
 	def basePath = "bin/Shaders"
-	def vertPath = "Unlit_VertColor.vert"
-	def fragPath = "Unlit_VertColor.frag"
 	
 	context = Context(appName, width, height, SDL.window_resizable)
-	solidPipe = RenderPipe(context, true, basePath, vertPath, fragPath, false, 0, 0)
+	solidPipe = RenderPipe(context, true, basePath, Shaders.VertColor, false)
 	
 	setup_generated()
 	
