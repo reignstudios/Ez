@@ -194,7 +194,7 @@ What we look for beyond "it builds and runs":
 3. **The probe** (built 2026-12-25: `Ez.Utils/Probe/Probe.c`, with `Ez.Utils/README.md`). On Windows x64 with GCC its output gives exactly the stored profile, and it builds without warnings as C90 and as C23. Not yet run anywhere else.
 4. **Claimed files** (built 2026-12-25: `ConfigFile.collectClaims`, `ModuleLoader.applyClaims`, test `Project/ClaimedFiles`).
 5. **`$Name`** (built 2026-12-25: `Parser.readDef`, `Parsing/Defs.cs`, test `Project/Defs`). Lookup is the module's own `.ini` and then the target profile; the entry module overriding a library's value stays open (question 2). No profile holds a `[Defs]` value yet, so that half of the lookup is not exercised by a test.
-6. **`ez test` everywhere**, and the emit form for machines without .NET.
+6. **`ez test` everywhere**, and the emit form for machines without .NET. The emit form is built (2026-12-25) as a script and not as a driver command: `Ez.Tests\Emit-Pass.ps1 -Target Linux.X64 -Out Folder` writes the C of every pass test, the runtime header, the probe, the profile and `run.sh`, which needs a C compiler and a shell. Tried on Windows with GCC through a shell: 158 of 158 pass. Not built: one `ez test` that replaces the batch files where .NET runs, which waits for a first machine that has it.
 7. **The first other platform**, most likely Linux x64, through the three checks of section 8. Then ARM64 and macOS, then a 32-bit one.
 8. Specification and documentation with each item: `Modules.md` ("Configuration files"), `CallingConventions.md`, `CInterop.md`, and the Tooling pages.
 
