@@ -130,7 +130,7 @@ Each ends in a commit that leaves the suite and the examples working.
 
 | Phase | Content | Done when |
 |---|---|---|
-| **B1 Groundwork** | `@extern` to `@C` in the compiler, the library, the tests and the documents. A module may take an attribute; `@GPU` is accepted and does nothing yet. | Suite and examples as before. |
+| **B1 Groundwork** (built 2026-12-26) | `@extern` to `@C` in the compiler, the library, the tests and the documents. A module may take an attribute; `@GPU` is accepted and does nothing yet. | Suite and examples as before. |
 | **B2 One pair, end to end** | The GLSL builder and printer for scalars, vectors, matrices, structs, functions, `if`, arithmetic. Entry functions, stage inputs and outputs, `@position`. The refusals of section 4. The driver runs the shader compiler. `Unlit_VertColor` in Ez. | Hello runs on the Ez shader and looks the same. |
 | **B3 Resources** | `@uniform`, `@buffer`, `@sampler`, sets and bindings, the layout check, `instanceIndex`, `texture`, `discard`. The first `@GLSL` mappings. `Unlit`, `Mesh`, `Dust` and the two ship shaders in Ez. | Planets, Fleet, Shapes and Physics look the same; Astroids except its compute effects. |
 | **B4 Compute** | `comp` entry points, the work group size, buffers that are written, `invocation`. The five compute shaders in Ez. | Astroids looks the same. |

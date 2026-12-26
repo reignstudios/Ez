@@ -6,7 +6,7 @@ Raw pointers and casts are in [TypeMarks.md](TypeMarks.md). `@integer` and `@dec
 
 ## `@C` declarations
 
-`@C` binds an Ez declaration to something that C already defines. It is written after the declaration, like every attribute.
+`@C` binds an Ez declaration to something that C already defines. It is written after the declaration, like every attribute. An attribute that is for one backend is named in UpperCase after the backend. `@C` was written `@extern` before, which is now an error that says so.
 
 ```Ez
 using @C("string.h")

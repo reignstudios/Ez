@@ -214,6 +214,11 @@ A module can contain type declarations, `impl` blocks, functions (`func`), itera
 	- The position of a global in its module does not matter: a function, an `init` or a type's function may use a global that is declared further down or in another file of the module.
 	- Owning globals are finalized at normal program termination ([Construction.md](Construction.md), "Finalizers").
 
+## Attributes of a module
+
+- A module written with a body may take one attribute, `@GPU`, after its name: `module Effect @GPU { ... }`. It marks the module as a shader. No shader backend is built yet, so the module is compiled as any other.
+- Any other attribute on a module is an error.
+
 ## Module aliases
 
 - `module Name = Some.Path` gives a module a second name, as in `module Assets = Rain.Resources.Assets`.
