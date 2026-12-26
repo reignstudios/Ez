@@ -585,6 +585,15 @@ internal static class ModuleLoader
 		var scope = new SourceScope();
 		probe.setDefinition(scope);
 
+		// The configuration files, for a `$Name` in the source.
+		foreach (var file in files)
+		{
+			var folder = list(Path.GetDirectoryName(file.path)!);
+			if (!folder.configs.TryGetValue(Path.ChangeExtension(file.name, configExtension), out var config)) continue;
+			var configLines = File.ReadAllLines(config.path);
+			if (configLines.Length != 0) probe.addConfig(new ConfigFile(configLines, folder.path, config.path), false);
+		}
+
 		var entities = Compiler.entityDefines;
 		foreach (var file in files)
 		{

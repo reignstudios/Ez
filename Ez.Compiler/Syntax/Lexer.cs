@@ -140,6 +140,7 @@ public static class Lexer
 	// Parser Helpers
 	public static readonly char[] NewLineChars = { '\n', '\r' };
 	public static readonly char[] WhiteSpaceChars = { ' ', '\t' };
+	public const char DefMark = '$'; // `$Name`: a value from `[Defs]` of a configuration file.
 	public static readonly char[] OperatorChars = { '.', ',', ':', '=', '+', '-', '*', '%', '/', '|', '&', '?', '!', '<', '>', '@' };
 	public static readonly char[] ScopeChars = { '{', '}', '[', ']', '(', ')' };
 	public static readonly char[] TextLiteralChars = { '\'', '\"' };

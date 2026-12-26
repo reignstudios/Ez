@@ -34,9 +34,23 @@ public struct Parser
 		this.line = 1;
 	}
 
+	// The tokens of the value of a `$Name` that are still to be given out.
+	private System.Collections.Generic.List<Token>? defTokens;
+	private int defIndex;
+
 	#region Reading
 	public void readNextToken(bool isDefinition = false)
 	{
+		if (this.defTokens != null)
+		{
+			this.token = this.defTokens[this.defIndex];
+			this.defIndex += 1;
+			if (this.defIndex == this.defTokens.Count) this.defTokens = null;
+			return;
+		}
+		// The last token was of the value of a `$Name`: the next one is of this source again.
+		if (!ReferenceEquals(this.token.source, this.source)) this.token = new Token(this.source);
+
 		if (string.IsNullOrWhiteSpace(source.text))
 		{
 			//Console.WriteLine("INFO: Empty source file.");
@@ -68,6 +82,11 @@ public struct Parser
 					throw new Compiler.Error($"A backtick is only used inside a text literal, around a value to write into it {this.whereText(this.line)}");
 				this.readSingle();
 				this.token.kind = Token.Kind.TextMark;
+			}
+			else if (currentChar == Lexer.DefMark)
+			{
+				this.readDef();
+				return;
 			}
 			else if (Lexer.inCharacterSet(currentChar, Lexer.WhiteSpaceChars)) this.readWhitespace();
 			else if (Lexer.inCharacterSet(currentChar, Lexer.NumberStartChars)) this.readNumberLiteral();
@@ -632,6 +651,65 @@ public struct Parser
 		else if (this.token.isText(Lexer.falseLiteral)) this.token.kind = Token.Kind.FalseLiteral;
 
 		else this.token.kind = Token.Kind.LowerCaseWord;
+	}
+
+	// `$Name`: the value of `Name` from `[Defs]` of a configuration file stands here, as if it were written here.
+	// The value is one literal or one name, so what follows is parsed by the ordinary rules.
+	private void readDef()
+	{
+		var text = this.source.text;
+		var start = this.index + 1;
+		var next = start < text.Length ? text[start] : ' ';
+
+		if (next == '"')
+			throw new Compiler.Error($"`$\"...\"` is an ID, looked up in `[IDs]`, which is not built yet {this.whereText(this.line)}");
+
+		var end = start;
+		while (end < text.Length && Lexer.inCharacterSet(text[end], Lexer.WordChars)) end += 1;
+		var name = text.Substring(start, end - start);
+
+		if (name == "if" || name == "else" || name == "end")
+			throw new Compiler.Error($"`${name}` is reserved and not built: a file for one target is chosen with `Claims` in its configuration file {this.whereText(this.line)}");
+		if (name.Length == 0 || !Lexer.inCharacterSet(name[0], Lexer.UpperCaseWordChars))
+			throw new Compiler.Error($"A `$` is followed by the UpperCase name of a value in `[Defs]` of a configuration file, as in `$MaxPlayers` {this.whereText(this.line)}");
+
+		var value = Defs.find(this.lexModule, name, this.whereText(this.line));
+
+		// The value is read as source of this file, so an error in what it names is reported where the `$Name` is.
+		var valueSource = new SourceFile(this.source is SourceFile file ? file.path : "", value.text + " ", this.source.scope);
+		var reader = new Parser(this.package, valueSource);
+		var tokens = new System.Collections.Generic.List<Token>();
+		try
+		{
+			reader.readNextToken();
+			while (reader.token.kind != Token.Kind.None)
+			{
+				var token = reader.token;
+				token.line = this.line;
+				tokens.Add(token);
+				reader.readNextToken();
+			}
+		}
+		catch (Compiler.Error)
+		{
+			tokens.Clear();
+		}
+
+		if (!Defs.isOneValue(tokens))
+			throw new Compiler.Error($"`{name} = {value.text}` in {value.where}: the value of a `$` name is one literal (`8`, `1.5`, `\"text\"`, `true`) or one name (`Int8`, `Ez.Math.Vec3D`), which `${name}` then stands for {this.whereText(this.line)}");
+
+		foreach (var word in valueSource.upperWords)
+		{
+			this.source.upperWords.Add(word);
+		}
+
+		this.index = end;
+		this.token = tokens[0];
+		if (tokens.Count > 1)
+		{
+			this.defTokens = tokens;
+			this.defIndex = 1;
+		}
 	}
 
 	private void readUpperCaseWord()

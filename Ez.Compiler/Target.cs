@@ -110,6 +110,15 @@ public static class Target
 		return value;
 	}
 
+	internal static string profileFile => profilePath;
+
+	// The value of `name` in `[Defs]` of the profile, or null: what `$Name` stands for when no module gives it.
+	internal static string? def(string name)
+	{
+		if (profile == null) return null;
+		return profile.getValue("Defs", name);
+	}
+
 	internal static string executableSuffix()
 	{
 		if (profile == null) return system == "Windows" ? ".exe" : "";

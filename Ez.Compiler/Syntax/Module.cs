@@ -68,9 +68,11 @@ public class Module : KeyDefine
 		this.ownPackage = ownPackage;
 	}
 
-	public void addConfig(ConfigFile configFile)
+	// `registerPackages` is false for a module that is only parsed to look at it, and never becomes part of the program.
+	public void addConfig(ConfigFile configFile, bool registerPackages = true)
 	{
 		this.configFiles = (this.configFiles == null) ? [configFile] : this.configFiles.Add(configFile);
+		if (!registerPackages) return;
 
 		// Check for additional package references in config.
 		var packagePaths = configFile.getValueList("Ez", "PackagePaths");

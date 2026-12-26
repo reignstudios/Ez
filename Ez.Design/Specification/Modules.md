@@ -132,6 +132,17 @@ A `.ini` file beside a `.z` file of the same module configures that module. It i
 - `Claims` in `[Ez]` without options is an error, since it would claim nothing.
 - The `.ini` beside a claimed file that is not part of the build is not read either.
 
+### Values from a configuration file: `$Name`
+
+- `$Name` in the source stands for the value of `Name` in `[Defs]` of a configuration file, as if the value were written there. `Name` is an UpperCase word.
+- **The value is one literal** (a number, which may be negative, a text without values in backticks, a character, `true` or `false`) **or one name**, which may be a path (`Int8`, `Ez.Math.Vec2D.zero`). An expression, generic arguments or a mark is an error where the `$Name` is read.
+- What the value names is looked up by the ordinary rules from where the `$Name` is written, and an error in it is reported at that line.
+- **Lookup.** The name is looked up in `[Defs]`, and its sections for options (`[Defs.Linux]`), of the configuration files of the module the source file belongs to. When none of them gives it, it is looked up in the target profile. A name with no value for the build is an error that says where it was looked for: nothing stands for a missing value.
+- A name given in two sections that both apply, or in two configuration files of one module, is an error.
+- `$Name` is not read inside a comment or the characters of a text. Between the backticks of a text it is read as anywhere else.
+- A key in `[Defs]` that is not an UpperCase word is an error.
+- `$if`, `$else` and `$end` are reserved, and `$"..."` is reserved for IDs; each is an error today.
+
 ### The target profile
 
 - Each target has a profile: the file `targets/<System>.<Architecture>.ini` in the library package, as in `targets/Linux.X64.ini`. A target without a profile cannot be built for.
@@ -165,6 +176,7 @@ BuildPath = bin-editor
 | `[Ez]` | `BuildPath` | The build folder, in place of `bin`. `-build PATH` on the command line wins. |
 | `[Ez]` | `CachePath` | The cache folder, in place of `cache` inside the build folder. `-cache PATH` wins. |
 | `[Ez]` | `Options` | A list of the options the program declares ("Options and targets") |
+| `[Defs]` | any UpperCase name | The value `$Name` stands for in the source of the module ("Values from a configuration file") |
 | `[Ez.Option]` | `Claims` | A list of the module's files that are part of it only in a build where the section applies ("Claimed files") |
 | `[C]` | `Standard` | The C standard for the build: `C90`, `C99`, `C11`, `C17` or `C23`. Read from the entry module, and used when no `-C..` option is given. |
 | `[C]` | `IncludePaths` | A list of folders searched for C headers when this module is compiled |

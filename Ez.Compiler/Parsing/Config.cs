@@ -19,7 +19,7 @@ public class ConfigFile
 
 	private readonly List<Section> sections = new();
 	private readonly string directory;
-	private readonly string where; // For messages.
+	internal readonly string where; // For messages.
 
 	public ConfigFile(string[] lines, string directory, string? path = null)
 	{
@@ -92,6 +92,14 @@ public class ConfigFile
 		{
 			if (section.name == "Ez" && section.options.Length != 0 && section.values.ContainsKey("Options"))
 				throw new Compiler.Error($"`Options` in `[{section.header}]` of '{this.where}': options are declared in `[Ez]`, for every target.");
+			if (section.name == "Defs")
+			{
+				foreach (var key in section.values.Keys)
+				{
+					if (!Target.isOptionName(key))
+						throw new Compiler.Error($"`{key}` in `[{section.header}]` of '{this.where}': a name in `[Defs]` is an UpperCase word, written `${key}` in the source.");
+				}
+			}
 			if (section.name == "Ez" && section.options.Length == 0 && section.values.ContainsKey("Claims"))
 				throw new Compiler.Error($"`Claims` in `[Ez]` of '{this.where}' claims nothing: a file is claimed by a section for options, as in `[Ez.Linux]`. A file that nothing claims is always part of its module.");
 		}

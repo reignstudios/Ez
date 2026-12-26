@@ -1,0 +1,20 @@
+# `$Name` stands for the value of `Name` in `[Defs]` of the module's configuration file.
+struct Small = $SmallType
+def limit Count = $MaxPlayers
+
+object Team
+{
+	var me.scores Array<Int, $MaxPlayers>
+	init() { me.scores = Array<Int, $MaxPlayers>() }
+}
+
+init main()
+{
+	var small Small = 100
+	var team = Team()
+	team.scores[Count::3] = 7
+	var half $Real = $Half
+	var origin = $Origin
+	IO.print("limit `limit` small `small` score `team.scores[Count::3]` half `half` on `$On` low `$Low` zero `origin.x`")
+	IO.print("system `$System` mode `$Mode` other `Other.name()`")
+}
