@@ -111,6 +111,13 @@ public class Compiler
 	internal static TypeDefine[] entityDefines = [];
 	internal static readonly List<Module> shaderModules = new(); // Every module that takes a trait under `GPU.Shader`.
 
+	// `Ez.GPU.Shader`: the trait that makes a module a shader, and the base of every kind of shader.
+	internal static bool isShaderRoot(TypeDefine type)
+	{
+		var home = type.ownModule;
+		return type.isTrait() && type.nameToken.isText("Shader") && home != null && home.nameToken.isText("GPU") && home.ownModule == ezModule;
+	}
+
 	// ---
 
 	public enum Language { C, Ez }
@@ -425,6 +432,7 @@ public class Compiler
 			if (package.definition is CodeScope scope)
 			{
 				ImplBlock.attachAll(scope);
+				Module.attachTraits(scope);
 			}
 		}
 		ImplBlock.attachInTypes();
@@ -434,7 +442,11 @@ public class Compiler
 		{
 			foreach (var module in ModuleBinding.takeUnattached())
 			{
-				if (module.definition is CodeScope scope) ImplBlock.attachAll(scope);
+				if (module.definition is CodeScope scope)
+				{
+					ImplBlock.attachAll(scope);
+					Module.attachTraits(scope);
+				}
 			}
 			ImplBlock.attachInTypes();
 		}
@@ -485,6 +497,10 @@ public class Compiler
 	public static void resolveStatements()
 	{
 		stage = Stage.Resolve;
+
+		// A shader module is checked against the kind of shader it takes before any body is read,
+		// so a function it lacks is reported as that, and not as a name a default body cannot find.
+		foreach (var shader in shaderModules) shader.validateTrait();
 
 		Call.ownerResults.Clear();
 		TakeAction.beginFunctionFlow();

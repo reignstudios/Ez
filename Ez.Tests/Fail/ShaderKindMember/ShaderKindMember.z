@@ -1,0 +1,9 @@
+using Ez.Math
+
+# The functions of a kind of shader are functions of a module: they have no `me`.
+trait LitShader GPU.Shader
+{
+	func me.light(amount Num) Num
+}
+
+init main() { }

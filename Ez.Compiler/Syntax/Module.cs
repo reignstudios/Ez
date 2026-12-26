@@ -97,41 +97,99 @@ public class Module : KeyDefine
 		//Console.Write("  ");
 		//Console.WriteLine(this.textPath());
 
-		this.resolveTrait();
+		this.attachTrait();
 
 		var outer = this.enterBinding();
 		try { base.resolveStructure(this, ownScope, null); }
 		finally { Compiler.errorContext = outer; }
 	}
 
-	private void resolveTrait()
+	internal static void attachTraits(CodeScope scope)
 	{
-		if (this.traitNode == null || this.traitDefine != null) return;
+		if (scope.modules == null) return;
+		foreach (var module in scope.modules)
+		{
+			module.attachTrait();
+			if (module.definition is CodeScope child) attachTraits(child);
+		}
+	}
+
+	// Finds the trait the module takes, and gives the module the default bodies it does not write itself.
+	// This is done before anything is resolved, as for a type that takes a trait: the functions added are resolved with the rest.
+	private bool isTraitAttached;
+	private void attachTrait()
+	{
+		if (this.traitNode == null || this.isTraitAttached) return;
+		this.isTraitAttached = true;
+
+		for (CodeScope? scope = this.ownScope as CodeScope; scope != null; scope = scope.owner?.ownScope as CodeScope)
+		{
+			if (scope.usingDefines == null) continue;
+			foreach (var usingDefine in scope.usingDefines)
+			{
+				if (!usingDefine.hasAttribute<CAttribute>()) usingDefine.resolveDefinition();
+			}
+		}
 
 		this.traitNode.resolveStructure(this.ownModule, this.ownScope, null);
 		var define = this.traitNode.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
 		if (define == null || !define.isTrait() || this.traitNode.getTypeName()?.hasDecorations() == true)
 			throw new Compiler.Error($"What a module takes after its name is a trait, as in `module {this.nameToken.toText()} GPU.Shader {{ ... }}`: {this.nameToken.toError()}");
-
-		// The one kind of module there is: a shader. A trait that says nothing about shaders has no meaning on a module yet.
-		var isShaderTrait = false;
-		for (TypeDefine? type = define; type != null; type = type.getBaseDefine())
-		{
-			var home = type.ownModule;
-			if (type.nameToken.isText("Shader") && home != null && home.nameToken.isText("GPU") && home.ownModule == Compiler.ezModule)
-				isShaderTrait = true;
-		}
-		if (!isShaderTrait)
-			throw new Compiler.Error($"A module takes a trait under `GPU.Shader`, which makes it a shader. `{define.nameToken.toText()}` is not one: {this.nameToken.toError()}");
-
 		this.traitDefine = define;
 		Compiler.shaderModules.Add(this);
+
+		if (define.definition is not CodeScope { funcDefines: not null } traitScope || this.definition is not CodeScope moduleScope) return;
+		foreach (var declared in traitScope.funcDefines)
+		{
+			if (declared.defaultBody == null || this.findOwnFunction(moduleScope, declared.nameToken) != null) continue;
+			var copy = declared.defaultBody.Value.parseModuleDefaultFunction(this, moduleScope);
+			copy.isTraitDefault = true;
+			copy.ownScope = moduleScope;
+			moduleScope.addNode(copy);
+		}
+	}
+
+	private FuncDefine? findOwnFunction(CodeScope moduleScope, Token name)
+	{
+		if (moduleScope.funcDefines == null) return null;
+		foreach (var function in moduleScope.funcDefines)
+		{
+			if (function.keyToken.kind == Token.Kind.FuncKeyword && function.meToken == null && function.nameToken.isText(name)) return function;
+		}
+		return null;
+	}
+
+	// The trait is a kind of shader, and the module has every function it declares, as it declares it.
+	private bool isTraitValidated;
+	internal void validateTrait()
+	{
+		var trait = this.traitDefine;
+		if (trait == null || this.isTraitValidated) return;
+		this.isTraitValidated = true;
+
+		// The one kind of module there is: a shader. A trait that says nothing about shaders has no meaning on a module yet.
+		if (!trait.isShaderTrait())
+			throw new Compiler.Error($"A module takes a trait under `GPU.Shader`, which makes it a shader. `{trait.nameToken.toText()}` is not one: {this.nameToken.toError()}");
+
+		if (trait.definition is not CodeScope { funcDefines: not null } traitScope || this.definition is not CodeScope moduleScope) return;
+		foreach (var declared in traitScope.funcDefines)
+		{
+			if (declared.nameToken.isGenerated()) continue; // The compiler's own.
+			var own = this.findOwnFunction(moduleScope, declared.nameToken);
+			if (own == null)
+				throw new Compiler.Error($"`{this.nameToken.toText()}` takes `{trait.nameToken.toText()}`, which needs `func {TraitImpl.describe(declared)}` ({declared.nameToken.toError()}): {this.nameToken.toError()}");
+			if (!TypeDefine.hasSameParameters(own, declared) || !TraitImpl.hasSameResult(own, declared))
+				throw new Compiler.Error($"`{this.nameToken.toText()}` takes `{trait.nameToken.toText()}`, which has `func {TraitImpl.describe(declared)}` ({declared.nameToken.toError()}). The module writes it as `func {TraitImpl.describe(own)}`: {own.nameToken.toError()}");
+		}
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		//Console.Write("  ");
 		//Console.WriteLine(this.textPath());
+
+		this.validateTrait();
 
 		var outer = this.enterBinding();
 		try { base.resolveStatements(this, ownScope, null, caller); }

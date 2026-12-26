@@ -1,0 +1,17 @@
+using Ez.Math
+
+# A shader has every function its kind declares without a body.
+struct Surface { var me.position Vec4 }
+
+trait LitShader GPU.Shader
+{
+	func frag(surface Surface) Vec4
+	func light(amount Num) Num
+}
+
+module Toon LitShader
+{
+	func frag(surface Surface) Vec4 { return surface.position }
+}
+
+init main() { }

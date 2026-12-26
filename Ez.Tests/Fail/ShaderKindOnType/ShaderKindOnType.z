@@ -1,0 +1,16 @@
+using Ez.Math
+
+# A kind of shader is taken by a module, not by a type.
+trait LitShader GPU.Shader
+{
+	func light(amount Num) Num
+}
+
+struct Lamp { var me.power Num }
+
+impl Lamp as LitShader
+{
+	func me.light(amount Num) Num { return amount * me.power }
+}
+
+init main() { }

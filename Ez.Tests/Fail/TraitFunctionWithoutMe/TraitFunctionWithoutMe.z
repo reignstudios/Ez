@@ -1,0 +1,7 @@
+# A trait for types declares member functions. Only a kind of shader, which a module takes, declares functions without `me`.
+trait Named
+{
+	func name() Text
+}
+
+init main() { }

@@ -1,0 +1,18 @@
+using Ez.Math
+
+# A shader writes a function of its kind with the parameters and the result the kind gives it.
+struct Surface { var me.position Vec4 }
+
+trait LitShader GPU.Shader
+{
+	func frag(surface Surface) Vec4
+	func light(amount Num) Num
+}
+
+module Toon LitShader
+{
+	func frag(surface Surface) Vec4 { return surface.position }
+	func light(amount Num, extra Num) Num { return amount * extra }
+}
+
+init main() { }

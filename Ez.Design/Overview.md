@@ -34,7 +34,7 @@ This file is the index for the design of Ez. It covers two bodies of text:
 | [Errors.md](Specification/Errors.md) | `fail`, `fault`, `fatal`, the `!?`, `!!` and `??` operators, fallible `init`, `error` types |
 | [CInterop.md](Specification/CInterop.md) | `@C` declarations and layouts, layout queries, C variadics, output, driver commands, build modes, C compiler drivers |
 | [CallingConventions.md](Specification/CallingConventions.md) | How the C backend passes values, results, failure status and errors |
-| [Shaders.md](Specification/Shaders.md) | Shader modules (`module Name GPU.Shader`), the `vert` and `frag` stages, inputs and outputs, uniforms, what a stage can reach, the GLSL and SPIR-V a build writes |
+| [Shaders.md](Specification/Shaders.md) | Shader modules (`module Name GPU.Shader`), kinds of shader (`trait Name GPU.Shader`), the `vert` and `frag` stages, inputs and outputs, uniforms, what a stage can reach, the GLSL and SPIR-V a build writes |
 
 ### Specification conventions
 

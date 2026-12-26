@@ -691,7 +691,12 @@ public class TypeDefine : KeyDefine
 			// A base is embedded, shares its functions and stands in for the derived type, so both are stored,
 			// passed and destroyed the same way: they have one category. A `tuple` may extend a `piece`.
 			// The base of a `trait` names the category of the types that may implement it: `trait Killable Entity`.
-			if (this.isTrait())
+			if (this.isTrait() && baseActualType != null && Compiler.isShaderRoot(baseActualType))
+			{
+				// `trait LitShader GPU.Shader`: a kind of shader, which a shader module takes.
+				this.traitCategory = baseActualType;
+			}
+			else if (this.isTrait())
 			{
 				// `trait Killable Entity`. The two built-in traits name their header type instead.
 				if (baseActualType != null && baseActualType.isBuiltInTrait())
@@ -701,7 +706,7 @@ public class TypeDefine : KeyDefine
 				}
 				else if (!this.isBuiltInTrait()) baseActualType = null;
 				if (baseActualType == null || (baseActualType != Compiler.ezType_Object && baseActualType != Compiler.ezType_Entity))
-					throw new Compiler.Error($"The base of a `trait` is a category, `Object` or `Entity`, which limits the types that implement it: {this.nameToken.toError()}");
+					throw new Compiler.Error($"The base of a `trait` is a category: `Object` or `Entity`, which limits the types that implement it, or `GPU.Shader`, which makes it a kind of shader: {this.nameToken.toError()}");
 				this.traitCategory = baseActualType;
 			}
 			else if (baseActualType != null && baseActualType.isTrait())
@@ -733,6 +738,8 @@ public class TypeDefine : KeyDefine
 				};
 			}
 		}
+
+		if (this.isTrait()) this.validateTraitMembers();
 
 		var definitionScope = this.definition is Assignment ? new CodeScope { owner = this } : ownScope;
 		this.definition?.resolveStructure(ownModule, definitionScope);
@@ -908,6 +915,30 @@ public class TypeDefine : KeyDefine
 	internal string? nodeField;
 
 	internal TypeDefine? traitCategory; // For a `trait` with a base: the header type of the category that may implement it.
+
+	// `GPU.Shader`, or a trait with it as its base: what a shader module takes.
+	internal bool isShaderTrait()
+	{
+		return this.isTrait() && (Compiler.isShaderRoot(this) || (this.traitCategory != null && Compiler.isShaderRoot(this.traitCategory)));
+	}
+
+	// A trait for types declares functions with `me`. A kind of shader is taken by a module, which has no `me`.
+	private void validateTraitMembers()
+	{
+		var isShader = this.isShaderTrait();
+		if (isShader && this.traitFields.Count != 0)
+			throw new Compiler.Error($"`{this.nameToken.toText()}` is a kind of shader, which a module takes, so it declares no field: {this.traitFields[0].name.toError()}");
+		if (this.definition is not CodeScope { funcDefines: not null } scope) return;
+		foreach (var function in scope.funcDefines)
+		{
+			// Only what the trait writes: the compiler gives every trait functions of its own.
+			if (function.nameToken.isGenerated()) continue;
+			if (isShader && function.meToken != null)
+				throw new Compiler.Error($"`{this.nameToken.toText()}` is a kind of shader, which a module takes, so its functions are written without `me`, as `func {function.nameToken.toText()}(...)`: {function.nameToken.toError()}");
+			if (!isShader && function.meToken == null)
+				throw new Compiler.Error($"A `trait` declares member functions only, as `func me.name(...)`: {function.nameToken.toError()}");
+		}
+	}
 
 	// The traits this type implements itself, each by one `impl Type as Trait`.
 	internal List<TraitImpl>? traitImpls;

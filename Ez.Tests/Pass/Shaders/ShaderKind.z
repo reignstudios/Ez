@@ -1,0 +1,66 @@
+using Ez.Math
+
+# A kind of shader is a trait with `GPU.Shader` as its base. It says which functions a shader of the kind has,
+# and may write some of them itself: a module that takes it gets those it does not write.
+module Engine
+{
+	struct Vertex { var me.position Vec3  var me.normal Vec3 }
+	struct Surface { var me.position Vec4  var me.normal Vec3 }
+
+	trait LitShader GPU.Shader
+	{
+		func vert(vertex Vertex) Surface
+		func light(normal Vec3) Num
+
+		# Names in a default body are found from the module that takes it, so the engine's types are named in full.
+		func frag(surface Engine.Surface) Vec4
+		{
+			var amount = light(surface.normal)
+			return Vec4(amount, amount, amount, 1.0)
+		}
+	}
+}
+
+# Writes the two functions the kind asks for, and takes `frag` as the kind writes it.
+module Toon Engine.LitShader
+{
+	func vert(vertex Engine.Vertex) Engine.Surface
+	{
+		var surface Engine.Surface
+		surface.position = Vec4(vertex.position, 1.0)
+		surface.normal = vertex.normal
+		return surface
+	}
+
+	func light(normal Vec3) Num
+	{
+		if normal.y > 0.5 { return 1.0 }
+		return 0.25
+	}
+}
+
+# Writes `frag` itself, so the default is not used.
+module Flat Engine.LitShader
+{
+	func vert(vertex Engine.Vertex) Engine.Surface
+	{
+		var surface Engine.Surface
+		surface.position = Vec4(vertex.position, 1.0)
+		surface.normal = vertex.normal
+		return surface
+	}
+
+	func light(normal Vec3) Num { return 0.5 }
+	func frag(surface Engine.Surface) Vec4 { return Vec4(0.0, 0.0, 0.0, 1.0) }
+}
+
+init main()
+{
+	var surface Engine.Surface
+	surface.normal = Vec3(0.0, 1.0, 0.0)
+	if Toon.frag(surface).x != 1.0 { C.Lib.exit(1) }
+
+	surface.normal = Vec3(1.0, 0.0, 0.0)
+	if Toon.frag(surface).x != 0.25 { C.Lib.exit(2) }
+	if Flat.frag(surface).x != 0.0 { C.Lib.exit(3) }
+}

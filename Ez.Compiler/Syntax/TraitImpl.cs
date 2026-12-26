@@ -284,7 +284,7 @@ internal sealed class TraitImpl
 		return true;
 	}
 
-	private static bool hasSameResult(FuncDefine first, FuncDefine second)
+	internal static bool hasSameResult(FuncDefine first, FuncDefine second)
 	{
 		var a = first.returnDefine;
 		var b = second.returnDefine;

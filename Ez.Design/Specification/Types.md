@@ -216,7 +216,8 @@ The sections below are normative; the table is a summary.
 		- A type that has the function from a base type still gets the default, which then is the one the type uses.
 		- An alias (`func me.tick() = ...`) is not a default body and is an error.
 	- **`Me`** names the type that implements the trait, as in `func me == (other Me) Bool`. A function that implements it takes its own type in that place, without marks. A trait that names `Me` is the constraint of a type parameter only: it cannot be the type of a binding, because a binding does not know the type of its instance.
-	- A trait may name a category as its base, `trait Killable Entity` or `trait Shown Object`. Only a type of that category implements it. A trait without a base is implemented by a type of any category. No other base is allowed, and a trait is never the base of a type.
+	- A trait may name a category as its base, `trait Killable Entity` or `trait Shown Object`. Only a type of that category implements it. A trait without a base is implemented by a type of any category. A trait is never the base of a type.
+	- The one other base is `GPU.Shader`, as in `trait LitShader GPU.Shader`. It makes the trait a kind of shader, which a module takes and no type implements, and whose functions are written without `me` ([Shaders.md](Shaders.md), "Kinds of shader").
 - **Implementing**:
 	- `impl Type as SomeTrait { ... }` makes `Type` implement the trait. It is written at module scope, in the module that declares `Type` or the module that declares `SomeTrait`, and once for each pair of type and trait. `Type` is not generic.
 	- Every function of the trait must be supplied: by a member function `Type` has, itself or from a base type, with the same name, the same parameters and the same result, or by one written in the `impl`. The error names the first function that is missing.

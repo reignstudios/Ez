@@ -16,6 +16,26 @@ module Unlit GPU.Shader
 - **A shader is still a module of the program.** Its types, functions and variables follow every rule of a module, and the program can call its functions, a stage function included. This is how a shader's arithmetic is tested.
 - A shader is read by a build like any module: only when the program names it ([Modules.md](Modules.md), "Loading modules").
 
+## Kinds of shader
+
+```ez
+trait LitShader GPU.Shader
+{
+	func vert(vertex Vertex) Surface
+	func light(normal Vec3) Num
+	func frag(surface Engine.Surface) Vec4 { ... }
+}
+```
+
+- **A trait with `GPU.Shader` as its base is a kind of shader.** An engine declares one for each shape of shader it can draw with. `GPU.Shader` itself is the kind that asks for nothing.
+- **Its functions are functions of a module, written without `me`**, as declarations or with a default body. A function with `me`, or a field, is an error.
+- **A module takes the kind after its name**, `module Toon Engine.LitShader { ... }`, and is a shader. A type cannot take it: `impl Type as LitShader` is an error.
+- **The module has every function the kind declares**, with the same name, the same parameters and the same result. The error names the first that is missing or written differently.
+- **A default body is given to each module that does not write a function of that name.** The module gets the function as its own, as if the text were written in the module, under the rules of a default body of a trait ([Types.md](Types.md), "`trait`"): names in it are found from the module that takes it, so a type of the engine is named in full (`Engine.Surface`), and each module has its own copy.
+- This is how a kind fixes the stages and leaves one step open: `frag` as a default body that calls `light`, which each shader writes.
+- A kind of shader has no other base, and is not the base of another kind.
+- A shader is not a value yet: nothing can be handed to a parameter of a kind of shader (planned: the shader as a value the program hands to the engine).
+
 ## Stages
 
 - **A stage is a function of the shader module with the name of the stage**: `vert` for the vertex stage, `frag` for the fragment stage. A shader has at least one of them, and one function of each name.

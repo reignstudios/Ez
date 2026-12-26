@@ -62,6 +62,7 @@ A build writes `Lit.vert` and `Lit.frag` as GLSL and compiles each to SPIR-V in 
 ## Limits at a glance
 
 - The stages are `vert` and `frag`. Compute stages, buffers and samplers are planned.
+- An engine declares its kinds of shader as traits with `GPU.Shader` as their base: `trait LitShader GPU.Shader { func light(normal Vec3) Num ... }`. A module that takes one has each function the kind declares, and gets the ones the kind writes itself.
 - An input or output is a `Num32`, `Int32`, `UInt32`, or a `Vec2`, `Vec3` or `Vec4` of them.
 - The result of `vert` has a `position` field of `Vec4`.
 - A variable a stage reads is a struct, and a stage never writes it.
@@ -71,5 +72,5 @@ A build writes `Lit.vert` and `Lit.frag` as GLSL and compiles each to SPIR-V in 
 
 ## Specification
 
-- [Shaders](../../Specification/Shaders.md): [Stages](../../Specification/Shaders.md#stages), [Uniforms](../../Specification/Shaders.md#uniforms), [What a stage can reach](../../Specification/Shaders.md#what-a-stage-can-reach), [What a build writes](../../Specification/Shaders.md#what-a-build-writes)
+- [Shaders](../../Specification/Shaders.md): [Kinds of shader](../../Specification/Shaders.md#kinds-of-shader), [Stages](../../Specification/Shaders.md#stages), [Uniforms](../../Specification/Shaders.md#uniforms), [What a stage can reach](../../Specification/Shaders.md#what-a-stage-can-reach), [What a build writes](../../Specification/Shaders.md#what-a-build-writes)
 - [Modules and naming: A module that takes a trait](../../Specification/Modules.md#a-module-that-takes-a-trait)

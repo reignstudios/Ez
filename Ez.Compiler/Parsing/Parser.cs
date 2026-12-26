@@ -2038,6 +2038,12 @@ public struct Parser
 		return this.parseFuncKeyword(module, type, typeScope);
 	}
 
+	// A default body of a kind of shader, read as a function of the module that takes it.
+	internal FuncDefine parseModuleDefaultFunction(Module module, CodeScope moduleScope)
+	{
+		return this.parseFuncKeyword(module, module, moduleScope);
+	}
+
 	private FuncDefine parseFuncKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
 		var keyToken = this.token;
@@ -2134,7 +2140,8 @@ public struct Parser
 		if (ownDefine is TypeDefine { keyToken.kind: Token.Kind.TraitKeyword } trait)
 		{
 			// A trait lists what an implementing type offers. The functions are written by `impl Type as Trait`.
-			if (keyToken.kind != Token.Kind.FuncKeyword || meToken == null ||
+			// Whether a function is written with `me` depends on what takes the trait, a type or a module, which is known later.
+			if (keyToken.kind != Token.Kind.FuncKeyword || (meToken == null && nameToken.kind != Token.Kind.LowerCaseWord) ||
 				(nameToken.kind != Token.Kind.LowerCaseWord && nameToken.kind != Token.Kind.IsEqualOperator))
 				throw new Compiler.Error($"A `trait` declares member functions only, as `func me.name(...)`: {nameToken.toError()}");
 			if (funcDefinition != null)
