@@ -859,7 +859,12 @@ internal static class AllLoopAnalysis
 
 			visit(all, node, ref path);
 			chainEntry = path;
-			if (node is BreakAction) broke.add(path);
+			if (node is BreakAction { isContinue: true })
+			{
+				// The next pass of the innermost loop starts with what happened on the way here.
+				if (continued.Count != 0) continued[continued.Count - 1] = joined(continued[continued.Count - 1], path);
+			}
+			else if (node is BreakAction) broke.add(path);
 			if (node is ReturnAction or BreakAction or FailAction or FaultAction or FatalAction)
 			{
 				ends = true;
@@ -869,6 +874,15 @@ internal static class AllLoopAnalysis
 	}
 
 	// A loop inside the body: what happens in one pass reaches the top of the next.
+	// What each enclosing loop inside the `all` body has seen at its `continue` statements, innermost last.
+	private static readonly List<Path> continued = new();
+
+	private static Path joined(Path a, Path b)
+	{
+		a.add(b);
+		return a;
+	}
+
 	private static void flowLoop(AllAction all, Node? condition, IEnumerable<Node> nodes, ref Path path)
 	{
 		var entry = path;
@@ -877,11 +891,17 @@ internal static class AllLoopAnalysis
 			var inner = entry;
 			var innerBroke = new Path();
 			visit(all, condition, ref inner);
+			continued.Add(new Path());
 			flow(all, nodes, ref inner, ref innerBroke, out var innerEnds);
+			var again = continued[continued.Count - 1];
+			continued.RemoveAt(continued.Count - 1);
 			path.add(innerBroke);
 			var back = entry;
 			var changed = !innerEnds && back.add(inner);
 			if (!innerEnds) path.add(inner);
+			// A `continue` goes around as the end of the body does.
+			if (back.add(again)) changed = true;
+			path.add(again);
 			if (!changed) break;
 			entry = back;
 		}

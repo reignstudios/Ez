@@ -77,6 +77,7 @@ internal sealed class Lowering
 	private readonly HashSet<string> usedNames = new();
 	private readonly HashSet<string> addressed = new(); // Locals whose address escapes; a call may change them.
 	private readonly List<int> loops = new();
+	private readonly List<AllAdvance?> loopAdvances = new(); // What ends a pass of each loop, for an `all` loop.
 	private IrLocal? meLocal;
 	private TypeDefine? meOwner;
 	private IrLocal? meVariable; // The instance under construction in an `init`.
@@ -133,6 +134,7 @@ internal sealed class Lowering
 		internal IrContext context = null!;
 		internal Dictionary<NamedDefine, IrLocal> locals = null!;
 		internal ActiveYield? parent;
+		internal int continueLabel; // The end of the loop body written at this `yield`.
 	}
 
 	private IteratorExpansion? expansion;
@@ -266,6 +268,7 @@ internal sealed class Lowering
 			this.locals.Clear();
 			this.usedNames.Clear();
 			this.loops.Clear();
+			this.loopAdvances.Clear();
 			this.meLocal = null;
 			this.meOwner = null;
 			this.meVariable = null;
@@ -401,6 +404,7 @@ internal sealed class Lowering
 		this.locals.Clear();
 		this.usedNames.Clear();
 		this.loops.Clear();
+		this.loopAdvances.Clear();
 		this.meLocal = null;
 		this.meOwner = null;
 		this.meVariable = null;
@@ -2118,7 +2122,14 @@ internal sealed class Lowering
 		current.parent = previousYield;
 		this.activeYield = current;
 
+		// The body is a block of its own, so that a `continue` in it can leave it and let the iterator go on.
+		current.continueLabel = this.function.addLabel();
+		var yieldOuter = this.statements;
+		var yieldBody = new List<IrStatement>();
+		this.statements = yieldBody;
 		this.lowerScope(yielding.loop.definition);
+		this.statements = yieldOuter;
+		this.statements.Add(IrStatement.block(current.continueLabel, yieldBody));
 
 		this.activeYield = previousYield;
 		this.locals = iteratorLocals;
@@ -2152,6 +2163,12 @@ internal sealed class Lowering
 		var body = new List<IrStatement>();
 		this.statements = body;
 		this.loops.Add(label);
+		AllAdvance? loopAdvance = null;
+		foreach (var bodyNode in forAction.definition.nodes)
+		{
+			if (bodyNode is AllAdvance found) loopAdvance = found;
+		}
+		this.loopAdvances.Add(loopAdvance);
 
 		if (forAction.condition != null)
 		{
@@ -2161,12 +2178,31 @@ internal sealed class Lowering
 		this.lowerScope(forAction.definition);
 
 		this.loops.RemoveAt(this.loops.Count - 1);
+		this.loopAdvances.RemoveAt(this.loopAdvances.Count - 1);
 		this.statements = outer;
 		this.statements.Add(IrStatement.loop(label, body));
 	}
 
 	private void lowerBreak(BreakAction breakAction)
 	{
+		if (breakAction.isContinue)
+		{
+			this.lowerCleanup(breakAction.scopeExitFrees, breakAction.freeScopeExits);
+			if (breakAction.iteratorTarget != null)
+			{
+				// The loop body was written where the iterator yields: leaving it lets the iterator go on.
+				if (this.activeYield == null || this.activeYield.expansion.loop != breakAction.iteratorTarget)
+					throw new Compiler.Error("Missing expansion for iterator continue.");
+				this.statements.Add(IrStatement.leave(this.activeYield.continueLabel));
+				return;
+			}
+			if (this.loops.Count == 0) throw unsupported("continue outside loop");
+			// An `all` loop moves to its next row at the end of a pass, which a `continue` would skip.
+			var advance = this.loopAdvances[this.loopAdvances.Count - 1];
+			if (advance != null) this.lowerAllAdvance(advance);
+			this.statements.Add(IrStatement.next());
+			return;
+		}
 		if (breakAction.iteratorTarget != null)
 		{
 			this.lowerCleanup(breakAction.scopeExitFrees, breakAction.freeScopeExits);

@@ -1,0 +1,19 @@
+# What a pass gave away before its `continue` is gone in the next pass, as at the end of the body.
+object Crate { var me.weight Int  init(weight Int) { me.weight = weight } }
+
+init main()
+{
+	out crate = Crate(1)
+	var sum = 0
+	var i = 0
+	for i < 3
+	{
+		i = i + 1
+		sum = sum + crate.weight
+		if i == 1
+		{
+			var kept = take crate
+			continue
+		}
+	}
+}

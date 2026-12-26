@@ -92,7 +92,7 @@ These words are taken by the language and do nothing yet.
 
 | Keyword | Status |
 |---|---|
-| `continue` | Reserved for [loops](Basics/Loops.md). Not implemented. |
+| `continue` | Skips the rest of this pass of a [loop](Basics/Loops.md). |
 | `region` | Planned: a named memory arena. See the [specification](../Specification/Memory.md#regions-planned). |
 | `is`, `swap` | Reserved. No meaning yet. |
 

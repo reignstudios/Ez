@@ -28,6 +28,10 @@ init main()
 	}
 
 	for i = Int.countTo(3) { IO.print(i) }          # 0, 1, 2
+	for i = Int.countTo(4) {                        # 0, 1, 3
+		if i == 2 { continue }                      # Skips the rest of this pass.
+		IO.print(i)
+	}
 	for i = Int.countFrom(1, 4) { IO.print(i) }     # 1, 2, 3
 	for i = Int.countDown(3) { IO.print(i) }        # 3, 2, 1
 	for i = Int.countBack(1, 3) { IO.print(i) }     # 3, 2, 1
@@ -37,7 +41,7 @@ init main()
 ## Limits at a glance
 
 - `break` leaves the innermost loop. Inside a `match` branch it leaves the loop around the `match`.
-- `continue` is a reserved word and does not work yet.
+- `continue` skips the rest of this pass of the innermost loop, which then goes on with its next pass.
 - The loop variable of `for name = ...` exists only inside the body.
 - Whatever a loop body owns is cleaned up at the end of every pass.
 - `countTo` and `countFrom` stop before their limit. `countDown` stops before zero, and `countBack` includes both ends.

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 
 public class BreakAction : KeyAction
 {
+	// `continue`: the rest of this pass of the loop is skipped. It leaves the same scopes a `break` does.
+	internal bool isContinue;
 	internal ForAction? iteratorTarget;
 	internal VarDefine[]? scopeExitFrees;
 	internal readonly List<(int, FreeScope)> freeScopeExits = new();

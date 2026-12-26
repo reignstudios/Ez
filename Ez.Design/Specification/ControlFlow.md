@@ -29,7 +29,11 @@ for item = list.each() { ... }    # run the body for each value an iterator yiel
 - `break` leaves the innermost enclosing `for` or `all` loop. Inside a `match` branch it leaves the enclosing loop, since `match` is not a loop.
 - `return` inside a loop leaves the function.
 - Owners declared in the body are dropped at the end of every pass and on every way out of the loop.
-- `continue` is a reserved word and is not implemented yet.
+- `continue` skips the rest of this pass of the innermost enclosing `for` or `all` loop. The loop then goes on as it does at the end of its body: the condition is tested again, the iterator resumes after its `yield`, or the `all` loop moves to its next row.
+	- It leaves the scopes a `break` would leave, so the owners declared in them are dropped, and an open `free { ... }` scope inside the loop ends.
+	- Inside a `match` branch it belongs to the enclosing loop, as `break` does.
+	- What a pass gave away before its `continue` is gone in the next pass, as at the end of the body.
+	- `break` or `continue` outside a loop is an error.
 
 ## `return`
 

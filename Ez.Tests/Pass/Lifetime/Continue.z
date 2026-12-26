@@ -1,0 +1,123 @@
+# `continue` skips the rest of this pass of the innermost loop. It leaves the scopes a `break` would,
+# so what they own is dropped, and then the loop goes on: the condition is checked again, the iterator
+# resumes, or the `all` loop moves to its next row.
+var dropped Int @public = 0
+
+object Crate
+{
+	var me.weight Int
+	init(weight Int) { me.weight = weight }
+	fini() { dropped = dropped + 1 }
+}
+
+aspect Place { var me.x Int  init(x Int) { me.x = x } }
+entity Box { var me.place Place  init(x Int) { me.place = Place(x) } }
+
+iter countTo(n Int) Int
+{
+	var i = 0
+	for i < n
+	{
+		yield i
+		i = i + 1
+	}
+}
+
+iter pairs(n Int) Int
+{
+	for a = countTo(n) { yield a * 10 }
+}
+
+func isOdd(n Int) Bool { return n % 2 == 1 }
+
+init main()
+{
+	# A loop with a condition: the condition is checked again.
+	var i = 0
+	var sum = 0
+	for i < 10
+	{
+		i = i + 1
+		if isOdd(i) { continue }
+		sum = sum + i
+	}
+	if sum != 30 { C.Lib.exit(1) }
+
+	# An owner made in the pass is dropped at the `continue`, once.
+	i = 0
+	sum = 0
+	for i < 4
+	{
+		i = i + 1
+		var crate = Crate(i)
+		if i == 2 { continue }
+		sum = sum + crate.weight
+	}
+	if sum != 8 { C.Lib.exit(2) }
+	if dropped != 4 { C.Lib.exit(3) }
+
+	# An iterator loop: the iterator resumes after its `yield`.
+	sum = 0
+	for n = countTo(6)
+	{
+		if n == 3 { continue }
+		sum = sum + n
+	}
+	if sum != 12 { C.Lib.exit(4) }
+
+	# An iterator that runs another.
+	sum = 0
+	for n = pairs(4)
+	{
+		var crate = Crate(n)
+		if n == 20 { continue }
+		sum = sum + crate.weight
+	}
+	if sum != 40 { C.Lib.exit(5) }
+	if dropped != 8 { C.Lib.exit(6) }
+
+	# The innermost loop is the one that goes on.
+	sum = 0
+	for a = countTo(3)
+	{
+		var b = 0
+		for b < 3
+		{
+			b = b + 1
+			if b == 2 { continue }
+			sum = sum + 1
+		}
+		if a == 1 { continue }
+		sum = sum + 100
+	}
+	if sum != 206 { C.Lib.exit(7) }
+
+	# In a `match`, and after `!?`.
+	sum = 0
+	for n = countTo(4)
+	{
+		match n
+		{
+			1 { continue }
+			2 { sum = sum + 50 }
+		}
+		sum = sum + 1
+	}
+	if sum != 53 { C.Lib.exit(8) }
+
+	# An `all` loop moves to its next row.
+	Box(1)
+	Box(2)
+	Box(3)
+	sum = 0
+	var passes = 0
+	all place Place
+	{
+		passes = passes + 1
+		if passes > 3 { break }
+		if place.x == 2 { continue }
+		sum = sum + place.x
+	}
+	if sum != 4 { C.Lib.exit(9) }
+	if passes != 3 { C.Lib.exit(10) }
+}

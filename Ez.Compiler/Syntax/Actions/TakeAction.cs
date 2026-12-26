@@ -1529,6 +1529,15 @@ public class TakeAction : KeyAction
 		public ForAction? breakTarget() =>
 			loop ? iterator : parent?.breakTarget();
 
+		public bool inLoop()
+		{
+			for (ExitFrame? frame = this; frame != null; frame = frame.parent)
+			{
+				if (frame.loop) return true;
+			}
+			return false;
+		}
+
 		public void leaveLoopBindings(OwnershipState state)
 		{
 			for (ExitFrame? frame = this; frame != null; frame = frame.parent)
@@ -1620,6 +1629,8 @@ public class TakeAction : KeyAction
 	// The frame and loop an expression is analyzed under, for a `!?` handler that leaves the scope.
 	private static ExitFrame? activeFrame;
 	private static List<OwnershipState>? activeBreakStates;
+	// The states at the `continue` statements of the innermost loop being analyzed.
+	private static List<OwnershipState>? activeContinueStates;
 
 	private static bool analyzeScope(CodeScope scope, OwnershipState invalidated, List<OwnershipState>? loopBreakStates, ExitFrame frame)
 	{
@@ -1696,9 +1707,26 @@ public class TakeAction : KeyAction
 
 		if (node is BreakAction breakAction)
 		{
+			if (!frame.inLoop())
+			{
+				var word = breakAction.isContinue ? "continue" : "break";
+				throw new Compiler.Error($"`{word}` is written outside a loop: {breakAction.keyToken.toError()}");
+			}
 			breakAction.iteratorTarget = frame.breakTarget();
 			breakAction.freeScopeExits.Clear();
 			breakAction.scopeExitFrees = frame.collect(invalidated, true, true, breakAction.freeScopeExits);
+
+			if (breakAction.isContinue)
+			{
+				// The next pass starts with what this one has done so far.
+				if (activeContinueStates != null)
+				{
+					var continueState = new OwnershipState(invalidated);
+					frame.leaveLoopBindings(continueState);
+					activeContinueStates.Add(continueState);
+				}
+				return true;
+			}
 
 			if (loopBreakStates != null)
 			{
@@ -2043,18 +2071,27 @@ public class TakeAction : KeyAction
 		var entryState = new OwnershipState(invalidated);
 		var header = new OwnershipState(entryState);
 		var breakStates = new List<OwnershipState>();
+		var continueStates = new List<OwnershipState>();
 		while (true)
 		{
 			breakStates.Clear();
+			continueStates.Clear();
 			invalidated.replace(header);
 			if (condition != null) analyzeExpr(condition, invalidated);
 
 			var bodyState = new OwnershipState(invalidated);
 			refineNilCondition(condition, bodyState, true);
-			if (!analyzeScope(bodyScope, bodyState, breakStates, new ExitFrame(parent, true, iterator: iterator))) break;
+			var outerContinueStates = activeContinueStates;
+			activeContinueStates = continueStates;
+			bool reachesEnd;
+			try { reachesEnd = analyzeScope(bodyScope, bodyState, breakStates, new ExitFrame(parent, true, iterator: iterator)); }
+			finally { activeContinueStates = outerContinueStates; }
+			if (!reachesEnd && continueStates.Count == 0) break;
 
+			// The next pass starts from the end of the body and from each `continue`.
 			var nextHeader = new OwnershipState(entryState);
-			nextHeader.merge(bodyState);
+			if (reachesEnd) nextHeader.merge(bodyState);
+			foreach (var continueState in continueStates) nextHeader.merge(continueState);
 			if (nextHeader.IsSubsetOf(header)) break;
 			header.merge(nextHeader);
 		}

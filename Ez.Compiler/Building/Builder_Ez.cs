@@ -447,7 +447,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 
 	public override void writeBreakAction(StreamWriter writer, BreakAction returnAction, int tabCount)
 	{
-		writer.Write("break");
+		writer.Write(returnAction.isContinue ? "continue" : "break");
 	}
 
 	public override void writeReturnAction(StreamWriter writer, ReturnAction returnAction, int tabCount)

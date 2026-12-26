@@ -811,6 +811,10 @@ public struct Parser
 			case Token.Kind.AllKeyword: return this.parseAllAction(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.BreakKeyword: return this.parseBreakAction(ownModule, ownDefine, ownScope);
+			case Token.Kind.ContinueKeyword:
+				var continueAction = this.parseBreakAction(ownModule, ownDefine, ownScope);
+				continueAction.isContinue = true;
+				return continueAction;
 			case Token.Kind.ReturnKeyword: return this.parseReturnAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.YieldKeyword: return this.parseReturnAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.FatalKeyword: return this.parseFatalAction(ownModule, ownDefine, ownScope);
