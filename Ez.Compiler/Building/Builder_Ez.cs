@@ -403,6 +403,7 @@ public class Builder_Ez : Builder // TODO: Inherit from `StreamWriter` and `IBui
 		{
 			writer.WriteLine();
 			writeTabs(writer, tabCount + 1);
+			if (matchCase.isElse) writer.Write("else");
 			for (int i = 0; i < matchCase.values.Length; ++i)
 			{
 				if (i != 0) writer.Write(' ');

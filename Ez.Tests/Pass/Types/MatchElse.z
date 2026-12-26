@@ -1,0 +1,78 @@
+# `else { }` is the last branch of a `match`, taken when no other branch is.
+enum Color { red  blue  green }
+
+object Crate { var me.weight Int  init(weight Int) { me.weight = weight } }
+
+func ofInt(code Int) Int
+{
+	match code {
+		0 { return 10 }
+		1
+		2 { return 11 }
+		else { return 99 }
+	}
+	# Every branch returned, so the function needs no `return` here.
+}
+
+func ofColor(color Color) Int
+{
+	var result = 0
+	match color {
+		Color.red { result = 1 }
+		else { result = 7 }
+	}
+	return result
+}
+
+func ofText(word Text) Int
+{
+	match word {
+		"one" { return 1 }
+		"two" "deux" { return 2 }
+		else { return 0 }
+	}
+}
+
+# A `match` of only an `else` always takes it.
+func always(code Int) Int
+{
+	match code { else { return 5 } }
+}
+
+# An owner every branch gives away is gone after the `match`, and may be given away in each.
+func weigh(code Int) Int
+{
+	out crate = Crate(code)
+	var weight = 0
+	match code {
+		1 { var kept = take crate  weight = kept.weight }
+		else { var kept = take crate  weight = kept.weight * 10 }
+	}
+	return weight
+}
+
+init main()
+{
+	if ofInt(0) != 10 { C.Lib.exit(1) }
+	if ofInt(2) != 11 { C.Lib.exit(2) }
+	if ofInt(-4) != 99 { C.Lib.exit(3) }
+	if ofColor(Color.red) != 1 { C.Lib.exit(4) }
+	if ofColor(Color.green) != 7 { C.Lib.exit(5) }
+	if ofText("deux") != 2 { C.Lib.exit(6) }
+	if ofText("three") != 0 { C.Lib.exit(7) }
+	if always(3) != 5 { C.Lib.exit(8) }
+	if weigh(1) != 1 { C.Lib.exit(9) }
+	if weigh(4) != 40 { C.Lib.exit(10) }
+
+	# In a loop, with `break` and `continue` in the branches.
+	var sum = 0
+	for n = Int.countTo(6)
+	{
+		match n {
+			1 { continue }
+			4 { break }
+			else { sum = sum + n }
+		}
+	}
+	if sum != 5 { C.Lib.exit(11) }
+}

@@ -1847,18 +1847,21 @@ public class TakeAction : KeyAction
 			{
 				analyzeExpr(matchAction.value, invalidated);
 
-				// No case may match, so the entry state always reaches the end.
+				// No case may match, so the entry state reaches the end, unless an `else` takes every other value.
 				var entryState = new OwnershipState(invalidated);
-				var mergedState = new OwnershipState(entryState);
+				OwnershipState? mergedState = matchAction.elseCase() == null ? new OwnershipState(entryState) : null;
 				foreach (var matchCase in matchAction.cases)
 				{
 					var caseState = new OwnershipState(entryState);
 					if (analyzeScope(matchCase.definition, caseState, loopBreakStates, new ExitFrame(frame, false)))
 					{
-						mergedState.merge(caseState);
+						if (mergedState == null) mergedState = caseState;
+						else mergedState.merge(caseState);
 					}
 				}
 
+				// Every branch left: nothing after the `match` runs.
+				if (mergedState == null) return false;
 				invalidated.replace(mergedState);
 				continue;
 			}

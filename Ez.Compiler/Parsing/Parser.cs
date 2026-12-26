@@ -2612,6 +2612,18 @@ public struct Parser
 		var cases = new MatchCase[0];
 		while (!this.isDone && this.token.kind != Token.Kind.CloseBrace)
 		{
+			// `else { }` is the branch for every other value.
+			if (this.token.kind == Token.Kind.ElseKeyword)
+			{
+				this.readNextToken();
+				if (this.token.kind != Token.Kind.OpenBrace)
+					throw new Compiler.Error($"Expected `{{` after the `else` of a `match`: {this.token.toError()}");
+				var elseCase = new MatchCase(new Node[0], this.parseLocalScope(ownModule, ownDefine));
+				elseCase.isElse = true;
+				cases = cases.Add(elseCase);
+				continue;
+			}
+
 			// Values are separated by whitespace, so a binary operator must be parenthesized.
 			var values = new Node[0];
 			while (!this.isDone && this.token.kind != Token.Kind.OpenBrace)

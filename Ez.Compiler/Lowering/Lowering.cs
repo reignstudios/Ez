@@ -1702,8 +1702,14 @@ internal sealed class Lowering
 		if (value.type.kind != IrTypeKind.Enum && value.type.kind != IrTypeKind.Primitive) throw unsupported("match operand type");
 
 		var cases = new List<IrSwitchCase>();
+		List<IrStatement>? otherwise = null;
 		foreach (var matchCase in match.cases)
 		{
+			if (matchCase.isElse)
+			{
+				otherwise = this.lowerBlock(matchCase.definition);
+				continue;
+			}
 			var values = new IrValue[matchCase.values.Length];
 			for (int i = 0; i < values.Length; ++i)
 			{
@@ -1711,7 +1717,9 @@ internal sealed class Lowering
 			}
 			cases.Add(new IrSwitchCase(values, this.lowerBlock(matchCase.definition)));
 		}
-		this.statements.Add(IrStatement.switchOn(value, cases));
+		var switchStatement = IrStatement.switchOn(value, cases);
+		switchStatement.elseBody = otherwise;
+		this.statements.Add(switchStatement);
 	}
 
 	// Fresh texts that the statement being lowered still has to drop, in the order they were made.
@@ -1861,6 +1869,12 @@ internal sealed class Lowering
 	{
 		var matchCase = match.cases[index];
 		var zero = IrValue.ofInteger(0, order.type);
+		if (matchCase.isElse)
+		{
+			// Reached when every comparison before it differed.
+			this.statements.AddRange(this.lowerBlock(matchCase.definition));
+			return;
+		}
 
 		for (int i = 0; i < matchCase.values.Length; ++i)
 		{

@@ -8,6 +8,7 @@ public class MatchCase
 {
 	public Node[] values;
 	public LocalScope definition;
+	public bool isElse; // `else { }`: taken when no other branch is. It has no values and is written last.
 
 	public MatchCase(Node[] values, LocalScope definition)
 	{
@@ -125,6 +126,14 @@ public class MatchAction : KeyAction
 		return enumA != null && enumA == enumValueOf(b);
 	}
 
+	// The `else` branch, which is taken when no other is.
+	internal MatchCase? elseCase()
+	{
+		if (this.cases.Length == 0) return null;
+		var last = this.cases[this.cases.Length - 1];
+		return last.isElse ? last : null;
+	}
+
 	private void validate()
 	{
 		var typeName = this.value.getTypeName();
@@ -136,6 +145,11 @@ public class MatchAction : KeyAction
 			throw new Compiler.Error($"`match` requires an integer, `enum` or `Text` value: {this.keyToken.toError()}");
 
 		var seen = new List<Node>();
+		for (var index = 0; index < this.cases.Length; ++index)
+		{
+			if (this.cases[index].isElse && index + 1 != this.cases.Length)
+				throw new Compiler.Error($"`else` is the last branch of a `match`, and one comes after it: {this.cases[index + 1].definition.openToken.toError()}");
+		}
 		foreach (var matchCase in this.cases)
 		{
 			foreach (var caseValue in matchCase.values)

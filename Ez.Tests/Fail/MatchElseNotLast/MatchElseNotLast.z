@@ -1,0 +1,9 @@
+# `else` takes every other value, so it is the last branch.
+init main()
+{
+	var n = 1
+	match n {
+		else { n = 2 }
+		1 { n = 3 }
+	}
+}

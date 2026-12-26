@@ -243,9 +243,22 @@ internal sealed class IrPrinter_C
 					writeTabs(writer, tabCount + 1);
 					writer.WriteLine('}');
 				}
+				if (statement.elseBody != null)
+				{
+					writeTabs(writer, tabCount + 1);
+					writer.WriteLine("default: {");
+					this.writeBody(writer, statement.elseBody, tabCount + 2);
+					writeTabs(writer, tabCount + 2);
+					writer.WriteLine("break;");
+					writeTabs(writer, tabCount + 1);
+					writer.WriteLine('}');
+				}
+				else
+				{
+					writeTabs(writer, tabCount + 1);
+					writer.WriteLine("default: break;");
+				}
 				this.loopLabels.RemoveAt(this.loopLabels.Count - 1);
-				writeTabs(writer, tabCount + 1);
-				writer.WriteLine("default: break;");
 				writeTabs(writer, tabCount);
 				writer.WriteLine('}');
 				break;

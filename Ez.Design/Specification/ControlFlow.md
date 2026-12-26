@@ -73,17 +73,19 @@ match someEnum {
 	SomeEnum.foo
 	SomeEnum.bar { ... } # Both `foo` and `bar` go here.
 	SomeEnum.baz { ... } # Only `baz` goes here.
+	else { ... }         # Every other value goes here.
 }
 ```
 
 - **Operand types**: integer types (`@integer` structs), `enum` types, and `Text`. Optional, weak, and pointer-marked operands are rejected.
 - **Case values**: an integer literal, a `Text` literal, an enum value, a `def` constant, or another compile-time expression. A case must have the operand's kind: an enum case must belong to the operand's `enum`, an integer literal must fit the operand's type, and a `Text` case must be a literal. Repeating a literal or enum value is an error.
 - **Shared branches**: values separated by whitespace (spaces or newlines) share the scope that follows them. Because whitespace separates values, a case that uses a binary operator must be parenthesized, as in `(2 + 2) { ... }`.
-- **Selection**: at most one branch runs, and there is no fall-through from one scope into the next. If no case matches, the statement does nothing.
+- **Selection**: at most one branch runs, and there is no fall-through from one scope into the next. If no case matches, the `else` branch runs; without one the statement does nothing.
+- **`else { ... }`** is the branch for every value no case names. It is written last, and once. A `match` with an `else` always runs one branch: when every branch leaves (`return`, `break`, `continue`, `fail`, `fault`, `fatal`), nothing after the `match` runs, so a function whose branches all return needs no `return` after it, and an owner every branch gives away is gone after it.
 - **`break`**: a `match` is not a loop. `break` inside a branch leaves the enclosing loop.
 - **Lowering**: integer and `enum` operands lower to a C `switch`. `Text` operands lower to a chain of `if` statements that compare the counts and then the characters (`memcmp`), tried in source order.
 - **Future plans**: an expression form, and a static type-name switch over generic type arguments, resolved at compile time.
-- **To be decided**: the default-case syntax, and whether an `enum` match must cover every value. Today there is no default case (an `else` branch is a syntax error) and an `enum` match need not cover every value.
+- **To be decided**: whether an `enum` match must cover every value. Today it need not.
 
 ## Inline iterators
 

@@ -153,6 +153,12 @@ internal static class IrDump
 					writer.WriteLine();
 					writeBody(writer, switchCase.body, tabCount + 2);
 				}
+				if (statement.elseBody != null)
+				{
+					for (int i = 0; i <= tabCount; ++i) writer.Write('\t');
+					writer.WriteLine("else");
+					writeBody(writer, statement.elseBody, tabCount + 2);
+				}
 				break;
 
 			case IrStatementKind.Loop:

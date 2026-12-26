@@ -833,12 +833,14 @@ internal static class AllLoopAnalysis
 				{
 					visit(all, match.value, ref path);
 					var entry = path;
+					var allEnd = match.elseCase() != null;
 					foreach (var matchCase in match.cases)
 					{
 						var inner = entry;
 						flow(all, matchCase.definition.nodes, ref inner, ref broke, out var innerEnds);
-						if (!innerEnds) path.add(inner);
+						if (!innerEnds) { path.add(inner); allEnd = false; }
 					}
+					if (allEnd) { ends = true; return; }
 					chainEntry = path;
 					continue;
 				}

@@ -27,6 +27,15 @@ func name(color Color) Text
 	return "unknown"
 }
 
+func size(count Int) Text
+{
+	match count {
+		0 { return "none" }
+		1 { return "one" }
+		else { return "many" }              # Every other value.
+	}
+}
+
 init main()
 {
 	var code = 4
@@ -43,6 +52,7 @@ init main()
 	}
 
 	IO.print(name(Color.blue))
+	IO.print(size(12))
 }
 ```
 
@@ -50,7 +60,7 @@ init main()
 
 - `match` is a statement. It does not produce a value.
 - A case is a compile-time value: a literal, an enum value or a constant.
-- There is no default case yet. When nothing fits, nothing runs.
+- `else { }` is the branch for every other value, and is written last. Without one, nothing runs when nothing fits.
 - A `match` on an enum does not have to list every value.
 - `break` inside a branch leaves the loop around the `match`.
 

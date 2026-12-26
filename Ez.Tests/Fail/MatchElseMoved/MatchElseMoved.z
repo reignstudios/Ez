@@ -1,0 +1,14 @@
+# Without an `else` no branch may be taken, so an owner the branches give away may still be held after the `match`.
+# With one, every path gave it away.
+object Crate { var me.weight Int  init(weight Int) { me.weight = weight } }
+
+init main()
+{
+	out crate = Crate(1)
+	var n = 1
+	match n {
+		1 { var kept = take crate }
+		else { var kept = take crate }
+	}
+	var weight = crate.weight
+}
