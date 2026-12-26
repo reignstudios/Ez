@@ -704,6 +704,7 @@ public class Compiler
 
 		// Gather all modules in a flat list.
 		var buildModules = new List<Module>();
+		var linkedModules = new List<Module>();
 		foreach (var plan in buildPlans)
 		{
 			// Sort used types before emitting each module.
@@ -732,6 +733,7 @@ public class Compiler
 				}
 			}
 			buildModules.AddRange(plan.modules);
+			linkedModules.AddRange(plan.linkedModules);
 		}
 
 		if (buildFiles)
@@ -779,7 +781,7 @@ public class Compiler
 				//Console.WriteLine();
 				timer.Restart();
 
-				linkModules(language, cachePath, buildModules, cstd, mode, compiler, buildPlan);
+				linkModules(language, cachePath, buildModules, linkedModules, cstd, mode, compiler, buildPlan);
 				
 				reportBuildTime("╙ #", "Linking executable.", timer);
 			}
@@ -799,19 +801,22 @@ public class Compiler
 	{
 		public Package package;
 		public List<Module> modules;
+		public List<Module> linkedModules; // `modules`, and the modules that only declare C the program uses.
 	}
 
 	private static List<PackageBuildModules> selectBuildModules(Module entryModule)
 	{
 		var selected = new HashSet<Module> { entryModule };
+		var declaring = new HashSet<Module>(); // Owners of the `@extern` declarations in use: nothing to compile, but they say what to link.
 		var pending = new Queue<Module>();
 		pending.Enqueue(entryModule);
 
 		void addDependency(AttributedNode definition)
 		{
-			if (definition.ownModule is Module owner && !definition.hasAttribute<ExternAttribute>() && selected.Add(owner))
+			if (definition.ownModule is Module owner)
 			{
-				pending.Enqueue(owner);
+				if (definition.hasAttribute<ExternAttribute>()) declaring.Add(owner);
+				else if (selected.Add(owner)) pending.Enqueue(owner);
 			}
 		}
 
@@ -862,19 +867,21 @@ public class Compiler
 		foreach (var package in packages)
 		{
 			var modules = new List<Module>();
-			collectSelectedModules(package, modules);
+			var linkedModules = new List<Module>();
+			collectSelectedModules(package, modules, linkedModules);
 
-			if (modules.Count != 0)
+			if (linkedModules.Count != 0)
 			{
 				buildPlan.Add(new PackageBuildModules {
 					package = package,
-					modules = modules
+					modules = modules,
+					linkedModules = linkedModules
 				});
 			}
 		}
 		return buildPlan;
 
-		void collectSelectedModules(Module module, List<Module> modules)
+		void collectSelectedModules(Module module, List<Module> modules, List<Module> linkedModules)
 		{
 			if (module.definition is not CodeScope scope) return;
 			
@@ -882,12 +889,16 @@ public class Compiler
 			{
 				modules.Add(module);
 			}
+			if (selected.Contains(module) || declaring.Contains(module))
+			{
+				linkedModules.Add(module);
+			}
 
 			if (scope.modules != null)
 			{
 				foreach (var child in scope.modules)
 				{
-					collectSelectedModules(child, modules);
+					collectSelectedModules(child, modules, linkedModules);
 				}
 			}
 		}
@@ -920,7 +931,7 @@ public class Compiler
 		}
 	}
 
-	private static void linkModules(Language language, string cachePath, List<Module> modules, CStandard cstd, BuildMode mode, CCompiler compiler, BuildPlan buildPlan)
+	private static void linkModules(Language language, string cachePath, List<Module> modules, List<Module> linkedModules, CStandard cstd, BuildMode mode, CCompiler compiler, BuildPlan buildPlan)
 	{
 		stage = Stage.Link;
 
@@ -943,7 +954,7 @@ public class Compiler
 
 		switch (language)
 		{
-			case Language.C: Builder_C_CC.linkModulesToExecutable(cachePath, buildPath, linkModules, cstd, mode, compiler, buildPlan); break;
+			case Language.C: Builder_C_CC.linkModulesToExecutable(cachePath, buildPath, linkModules, linkedModules, cstd, mode, compiler, buildPlan); break;
 			default: throw new Error($"Failed to link executable: Invalid language option '{language.ToString()}'");
 		}
 

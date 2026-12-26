@@ -319,7 +319,7 @@ public static class Builder_C_CC
 		}
 	}
 
-	internal static void linkModulesToExecutable(string cachePath, string output, List<Module> modules, CStandard cstd, BuildMode mode, CCompiler compiler, BuildPlan plan)
+	internal static void linkModulesToExecutable(string cachePath, string output, List<Module> modules, List<Module> linkedModules, CStandard cstd, BuildMode mode, CCompiler compiler, BuildPlan plan)
 	{
 		var paths = "";
 		foreach (var module in modules)
@@ -328,7 +328,7 @@ public static class Builder_C_CC
 		}
 
 		var isMSVC = (compiler == CCompiler.MSVC);
-		var config = getLinkConfigArguments(modules, isMSVC);
+		var config = getLinkConfigArguments(linkedModules, isMSVC);
 		var arguments = isMSVC
 			? $"/nologo /Fe\"{output}\"{paths} /link{config}"
 			: $"{paths} {getStdCArgument(cstd)}{getDriverOptions(mode, compiler, true)}{config}{commonArgs} -o \"{output}\"";

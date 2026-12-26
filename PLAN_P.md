@@ -202,6 +202,8 @@ Items 1 to 6 need no other machine. Item 7 needs AgentSSH or a run by Philip.
 
 ## Picking up on Linux (written 2026-12-26)
 
+**Done on Linux x64 (Fedora 45, 2026-12-26):** steps 1 to 4. The probe passes with GCC 16.2.1 and Clang 23.1.8 and gives exactly the stored profile, which is now marked as measured. The compiler builds and `Hello` runs. The suite: 590 of 590 (pass and fail) with GCC, and 158 of 158 pass tests with Clang. The runners are `Ez.Tests/Run-Pass.sh`, `Run-Fail.sh` and `Run-All.sh`, which runs in parallel. One bug was found: a module that only declares C (`C.Math`) did not have its `LibraryNames` linked, which Windows hid because its C runtime holds the math functions. Not run: the project tests, which need `pwsh`. Next is step 5.
+
 For the session that continues this on a Linux machine. Items 1 to 6 above are built and were only ever run on Windows x64 with GCC. Nothing below has been tried.
 
 **What the machine needs:** `gcc` or `clang`, and the .NET 11 SDK to build the compiler (`Ez.Driver` targets `net11.0`). PowerShell (`pwsh`) is optional; see step 4.

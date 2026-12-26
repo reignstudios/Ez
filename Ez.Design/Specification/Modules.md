@@ -186,6 +186,8 @@ BuildPath = bin-editor
 | `[C]` | `LibraryExtras` | A list of raw linker options |
 | `[C]` | `RuntimeFiles` | A list of files copied into the build folder, such as a DLL the program loads. Read from the entry module. |
 
+The link keys (`LibraryPaths`, `LibraryNames`, `LibraryExtras`) are read from every module the program uses a function or variable of. A module that only declares C with `@extern` is one of them: it has nothing to compile, and still says what to link.
+
 The environment variable `EZLIB` names the library package folder (`Ez.Library`), and `EZLIBC` the folder of the C runtime header ([CInterop.md](CInterop.md)).
 
 ## Source text
