@@ -31,7 +31,7 @@ Of the three roadblocks I raised, two are now set aside by decision: aspect stor
 
 To keep in view: generation removes repeated data, not repeated behaviour, so behaviour belongs in `all` loops over aspects and node functions are for the few places that need the host; a count decided at run time is separate entities with weak references; code written without the editor (tests, small examples) feels the repetition, which is accepted.
 
-**Repeated behaviour is the open part, and a reusable node shape is one candidate, not ruled out.** Another, as a hypothetical from Philip and not a request: give a trait function a default body and let a node take a trait as a kind of type class, `var me.foo as Timed { ... }`, so that each such node gets the default functions with no run-time cost. (Default trait bodies are an error today by decision; this would be the reason to revisit that.)
+**Built 2026-12-26: a trait is the reusable node shape.** A trait may declare fields and default function bodies, and a node declared `var me.wing as Carrier { }` gets them as its own, at no run-time cost; `up` passes through such a node like any other, since it is an ordinary node (`Types.md`, "`trait`"; `Fleet.z`). The note that led to it: **Repeated behaviour is the open part, and a reusable node shape is one candidate, not ruled out.** Another, as a hypothetical from Philip and not a request: give a trait function a default body and let a node take a trait as a kind of type class, `var me.foo as Timed { ... }`, so that each such node gets the default functions with no run-time cost. (Default trait bodies are an error today by decision; this would be the reason to revisit that.)
 
 ## 1. What the compiler did before step 4
 

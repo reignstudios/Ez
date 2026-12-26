@@ -72,7 +72,8 @@ init main()
 
 ## At a glance
 
-- A trait holds functions only. One with a body in braces is a default: a type that does not write the function gets a copy as its own, with `me` as that type.
+- A function with a body in braces is a default: a type that does not write the function gets a copy as its own, with `me` as that type.
+- A trait may declare fields, `var me.count Int`. A type that takes the trait inside its own declaration gets them as its own.
 - `impl Type as Trait` is written in the module of the type or of the trait, once for each pair. Inside the type itself it is `impl as Trait { }`.
 - Every function of the trait must be there, with the same parameters and result.
 - A derived type implements what its base implements.

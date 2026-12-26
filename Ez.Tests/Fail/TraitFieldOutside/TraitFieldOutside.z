@@ -1,0 +1,16 @@
+# A trait that declares a field is taken where the type is declared, not by an `impl` at module scope.
+trait Timed
+{
+	var me.count Int
+	func me.tick() { me.count += 1 }
+}
+
+object Clock
+{
+	var me.id Int
+	init() { me.id = 1 }
+}
+
+impl Clock as Timed { }
+
+init main() { }

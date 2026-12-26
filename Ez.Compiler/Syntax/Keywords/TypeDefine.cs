@@ -815,6 +815,9 @@ public class TypeDefine : KeyDefine
 	}
 
 	internal List<PathAlias>? pathAliases;
+	// For a trait: the fields it declares, each parsed again in a type that takes the trait.
+	internal struct TraitField { internal Token name; internal Parser parser; }
+	internal readonly System.Collections.Generic.List<TraitField> traitFields = new();
 
 	internal PathAlias? findPathAlias(Token name)
 	{

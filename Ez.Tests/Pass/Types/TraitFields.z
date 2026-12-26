@@ -1,0 +1,59 @@
+# A trait may declare fields. A type that takes the trait where it is declared gets them as its own,
+# and the default bodies of the trait use them.
+
+aspect Place
+{
+	var me.x Int
+	init() { me.x = 0 }
+}
+
+trait Timed
+{
+	var me.place Place
+	var me.count Int
+
+	func me.limit() Int
+	func me.tick() { me.count += 1  me.place.x += 2 }
+}
+
+object Clock
+{
+	var me.id Int
+	impl as Timed { func me.limit() Int { return 2 } }
+	init() { me.id = 1  me.count = 5 }
+}
+
+entity Player
+{
+	var me.place Place
+
+	var me.foo as Timed
+	{
+		func it.limit() Int { return 3 }
+		var it.hand { var it.place Place }
+	}
+	var me.bar as Timed
+	{
+		func it.limit() Int { return 1 }
+	}
+
+	init() { me.foo.count = 0  me.bar.count = 10 }
+}
+
+init main()
+{
+	var clock = Clock()
+	clock.tick()
+	IO.print("clock `clock.count` `clock.place.x`")
+
+	ref player = Player()
+	player.foo.tick()
+	player.bar.tick()
+	IO.print("foo `player.foo.count` bar `player.bar.count`")
+
+	var sum = 0
+	all place Place { sum += place.x }
+	IO.print("sum `sum`")
+	all place Place, up parent Timed { parent.tick() }
+	IO.print("foo `player.foo.count` `player.foo.place.x`")
+}

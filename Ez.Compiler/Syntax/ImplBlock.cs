@@ -208,6 +208,24 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 	private void addDefaults(TypeDefine type, CodeScope typeScope, bool sameModule)
 	{
 		var impl = this.traitImpl!;
+		foreach (var declared in impl.trait.traitFields)
+		{
+			var fieldName = declared.name.toText();
+			if (this.selfType == null)
+				throw new Compiler.Error($"`{impl.trait.nameToken.toText()}` declares the field `{fieldName}`, so a type takes it where the type is declared: `impl as {impl.trait.nameToken.toText()} {{ }}` inside the type, or `var me.node as {impl.trait.nameToken.toText()} {{ }}` for a node: {keyword.toError()}");
+			if (typeScope.varDefines != null)
+			{
+				foreach (var own in typeScope.varDefines)
+				{
+					if (own.nameToken.isText(declared.name))
+						throw new Compiler.Error($"`{type.nameToken.toText()}` declares `{fieldName}` ({own.nameToken.toError()}), and `{impl.trait.nameToken.toText()}` gives it a field of that name ({declared.name.toError()}): {keyword.toError()}");
+				}
+			}
+			var fieldParser = declared.parser;
+			var field = (NamedDefine)fieldParser.parseTraitField(module, type, typeScope);
+			field.ownScope = typeScope;
+			typeScope.addNode(field);
+		}
 		if (impl.trait.definition is not CodeScope { funcDefines: not null } traitScope) return;
 		foreach (var declared in traitScope.funcDefines)
 		{

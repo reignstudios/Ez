@@ -1363,8 +1363,33 @@ public struct Parser
 		return new ImplBlock(equal, ownModule, ownScope, null, null, this);
 	}
 
+	// A field of a trait, parsed again as a field of a type that implements the trait.
+	internal Node parseTraitField(Module module, TypeDefine type, CodeScope typeScope)
+	{
+		this.nodePath = new System.Collections.Generic.List<string>();
+		this.nodeHost = null;
+		return this.parseVarKeyword(module, type, typeScope);
+	}
+
 	private Node parseVarKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
 	{
+		if (ownDefine is TypeDefine { keyToken.kind: Token.Kind.TraitKeyword } fieldTrait)
+		{
+			// A field of a trait is not part of the trait: each type that takes the trait gets the field,
+			// parsed from here as one of its own. An empty block stands where it was written.
+			var startParser = this;
+			var written = this.parseVarKeyword(ownModule, null, ownScope);
+			if (written is not VarDefine { meToken: not null } field || field.keyToken.kind != Token.Kind.VarKeyword)
+				throw new Compiler.Error($"A `trait` declares functions, and fields as `var me.name Type`: {startParser.token.toError()}");
+			foreach (var other in fieldTrait.traitFields)
+			{
+				if (other.name.isText(field.nameToken))
+					throw new Compiler.Error($"`{field.nameToken.toText()}` is declared twice ({other.name.toError()}): {field.nameToken.toError()}");
+			}
+			fieldTrait.traitFields.Add(new TypeDefine.TraitField { name = field.nameToken, parser = startParser });
+			return new ImplBlock(startParser.token, ownModule!, ownScope!, null, null, this);
+		}
+
 		var keyToken = this.token;
 		this.readNextToken(true);
 

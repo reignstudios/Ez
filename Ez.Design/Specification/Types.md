@@ -182,7 +182,7 @@ The sections below are normative; the table is a summary.
 	- The path names fields only, and each must exist. A step may be another path name.
 	- The name cannot be that of a field or a function of the type.
 - **More for a node.** `impl me.body.chest { ... }`, written in the body of the type or in an `impl` of it ("Type extensions"), adds fields, nodes and functions to a node declared above it. Inside it `it` is that node. A deeper node is extended from inside with `impl it.name { ... }`.
-- **A node may implement a trait**, with `impl as SomeTrait { ... }` inside its braces. The functions are declared with `it`, and `me` in them is the host. The short form is `var me.wing as SomeTrait { ... }`, or `as A, B` for several: the node implements each trait with the functions it declares and with the trait's default bodies ("`trait`" below). In a default body `me` is the node, and the host is not reached. A node is not converted to a binding of the trait where it is passed or assigned; the trait is reached from an `all` loop, as `up parent SomeTrait` ([ECS.md](ECS.md), "ECS iteration").
+- **A node may implement a trait**, with `impl as SomeTrait { ... }` inside its braces. The functions are declared with `it`, and `me` in them is the host. The short form is `var me.wing as SomeTrait { ... }`, or `as A, B` for several: the node gets the fields each trait declares, and implements the trait with the functions it declares and with the trait's default bodies ("`trait`" below). In a default body `me` is the node, and the host is not reached. A node is not converted to a binding of the trait where it is passed or assigned; the trait is reached from an `all` loop, as `up parent SomeTrait` ([ECS.md](ECS.md), "ECS iteration").
 - A node shares the rows of its host: see "Hosts and nodes" in [ECS.md](ECS.md).
 
 ## `tuple`
@@ -200,10 +200,15 @@ The sections below are normative; the table is a summary.
 
 ## `trait`
 - **Model intent**: One set of functions that several types provide, each in its own way. A type implements a trait with `impl Type as SomeTrait { ... }`.
-- **Memory storage**: none. A trait has no fields and no instances.
-- **Allowed members**: `func`, as a declaration without a body (`func me.area() Num`) or with a default body in braces.
+- **Memory storage**: none. A trait has no instances. A field it declares is stored in each type that takes the trait.
+- **Allowed members**: `func`, as a declaration without a body (`func me.area() Num`) or with a default body in braces, and `var me.name Type` fields.
 - **Declaring**:
-	- A trait holds member functions only, each written `func me.name(parameters) Result`. A field, an `init`, a `def`, an `iter` or an operator other than `==` in a trait is an error.
+	- A trait holds member functions only, each written `func me.name(parameters) Result`, and fields. An `init`, a `def`, an `iter`, a global or an operator other than `==` in a trait is an error.
+	- **Fields.** A trait may declare instance fields: `var me.count Int`. Like a default body, a field is not part of the trait. Each type that takes the trait gets the field as its own, as if it were written in the type after the type's own fields, with the default the declaration gives it. So:
+		- A trait with a field is taken where the type is declared: `impl as SomeTrait { }` inside the type, or `var me.node as SomeTrait { }` for a node. An `impl Type as SomeTrait` at module scope is an error, since it cannot add a field.
+		- A type that declares a field of that name itself is an error.
+		- A field may be of any type the taking type may hold. An `aspect` field makes the trait one for an `entity`, an `object`, a `piece` or a node, and the error for another type is the ordinary one for that field.
+		- A field is not reached through a binding of the trait or through a type parameter constrained by it. The functions of the trait are.
 	- **Default body.** A function of a trait may have a body in braces: `func me.tick() { me.count += 1 }`. The body is not part of the trait. Each type that implements the trait, and neither declares a member function of that name nor writes one in the `impl`, gets the function as its own member function, as if the text were written in the type. So:
 		- `me` in the body is the implementing type, also when that type is a node. The body may use anything that type has, its fields included; it is checked once for each type that takes it, and what a type lacks is an error that names the type.
 		- Names in the body are looked up from the type that takes it, not from the module of the trait.

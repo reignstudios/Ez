@@ -1,0 +1,15 @@
+# The trait gives the type a field, so the type does not declare one of that name.
+trait Timed
+{
+	var me.count Int
+	func me.tick() { me.count += 1 }
+}
+
+object Clock
+{
+	var me.count Int
+	impl as Timed { }
+	init() { me.count = 0 }
+}
+
+init main() { }
