@@ -1,0 +1,20 @@
+# The node of a row is always there, so its trait is written alone.
+aspect Place
+{
+	var me.x Int
+	init() { me.x = 0 }
+}
+
+trait Craft { func me.report() { IO.print("craft") } }
+
+entity Ship
+{
+	var me.place Place
+	var me.a as Craft { var it.place Place }
+}
+
+init main()
+{
+	Ship()
+	all place Place, craft Craft? { if craft { craft.report() } }
+}

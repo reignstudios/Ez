@@ -56,6 +56,9 @@ public class TypeName : Name
 		this.pointerTokens != null ||
 		this.qualifierTokens != null;
 
+	// For a name the compiler writes: the type it stands for, which is then not looked up by name.
+	internal TypeDefine? boundType;
+
 	public TypeName(Token token, Generic[]? genericArgs, Token[]? pointerTokens, Token? markToken = null, Token[]? qualifierTokens = null) : base(token)
 	{
 		this.pointerTokens = pointerTokens;
@@ -102,6 +105,7 @@ public class TypeName : Name
 			this.isTraitMe = true;
 			meTrait.usesMe = true;
 		}
+		else if (this.boundType != null) this.define = this.boundType;
 		else this.resolveDefine(ownModule, ownScope, context, null);
 
 		if (this.define is TypeDefine typeDef)
@@ -126,7 +130,7 @@ public class TypeName : Name
 		}
 
 		// Resolve name statements. `Me` inside a trait is already bound to the trait.
-		if (!this.isTraitMe) base.resolveStatements(ownModule, ownScope, context, caller);
+		if (!this.isTraitMe && this.boundType == null) base.resolveStatements(ownModule, ownScope, context, caller);
 
 		if (this.typeDefine == null)
 		{

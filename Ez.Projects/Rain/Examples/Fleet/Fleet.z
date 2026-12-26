@@ -30,7 +30,7 @@ def fragPath = "Unlit_VertColor.frag"
 
 def shipCount Int = 4
 def hullSize Num = 1.0
-def fighterSize Num = 0.4
+def fighterSize Num = 0.5
 def reloadTime Num = 0.4
 def hitChance Int = 9               # In a hundred, for each ship that shoots at this one.
 
@@ -43,18 +43,32 @@ aspect Orbit
 	var me.speed Num
 	var me.angle Num
 	
+	var me.height Num               # It also rises and falls this far,
+	var me.wave Num                 # at this rate.
+	var me.phase Num
+	
 	init()
 	{
 		me.radius = 0.0
 		me.speed = 0.0
 		me.angle = 0.0
+		me.height = 0.0
+		me.wave = 0.0
+		me.phase = 0.0
 	}
 	
-	init(radius Num, speed Num, angle Num)
+	func me.set(radius Num, speed Num, angle Num)
 	{
 		me.radius = radius
 		me.speed = speed
 		me.angle = angle
+	}
+	
+	func me.bob(height Num, wave Num)
+	{
+		me.height = height
+		me.wave = wave
+		me.phase = (C.Lib.rand() % 628) / 100.0
 	}
 }
 
@@ -80,13 +94,14 @@ aspect Fighter
 {
 	var me.alive Bool
 	var me.reload Num               # Until it is shot at again.
+	var me.last Vec3D               # Where it was a frame ago, to see where it is going.
 	
 	init()
 	{
 		me.alive = true
 		me.reload = 1.0
+		me.last = Vec3D.zero
 	}
-
 }
 
 # A wing of a ship, and what a fighter reports to. A node declared `as Carrier` gets these fields and functions
@@ -99,9 +114,8 @@ trait Carrier
 	
 	func me.form(angle Num)
 	{
-		me.orbit.radius = 1.7
-		me.orbit.speed = 0.9
-		me.orbit.angle = angle
+		me.orbit.set(2.2, 0.9, angle)
+		me.orbit.bob(0.5, 1.6)          # Faster than the ship.
 		me.fighters = 3
 	}
 	
@@ -119,11 +133,13 @@ entity MotherShip Node3D
 		var me.mesh MeshInstance3D
 		var me.fighter Fighter
 		
+		# What it says when it is hit. Each craft writes its own.
+		func me.report()
+		
 		func me.launch(angle Num, speed Num, reload Num)
 		{
-			me.orbit.radius = 0.8
-			me.orbit.speed = speed
-			me.orbit.angle = angle
+			me.orbit.set(1.0, speed, angle)
+			me.orbit.bob(0.35, 4.0)     # Faster than the wing.
 			me.scale.value = 0.0
 			me.fighter.reload = reload
 		}
@@ -136,22 +152,24 @@ entity MotherShip Node3D
 	
 	var me.left as Carrier
 	{
-		var it.a as Craft { }
-		var it.b as Craft { }
-		var it.c as Craft { }
+		var it.a as Craft { func it.report() { IO.print("Left A is hit") } }
+		var it.b as Craft { func it.report() { IO.print("Left B is hit") } }
+		var it.c as Craft { func it.report() { IO.print("Left C is hit") } }
 	}
 	
 	var me.right as Carrier
 	{
-		var it.a as Craft { }
-		var it.b as Craft { }
-		var it.c as Craft { }
+		var it.a as Craft { func it.report() { IO.print("Right A is hit") } }
+		var it.b as Craft { func it.report() { IO.print("Right B is hit") } }
+		var it.c as Craft { func it.report() { IO.print("Right C is hit") } }
 	}
 	
 	init(ring Int, target Int, hullMesh MeshResource3D, fighterMesh MeshResource3D)
 	{
 		me.base()
-		me.orbit = Orbit(3.5 + ring * 3.6, 0.4 - ring * 0.07, (C.Lib.rand() % 628) / 100.0)
+		me.orbit = Orbit()
+		me.orbit.set(3.5 + ring * 4.0, 0.4 - ring * 0.07, (C.Lib.rand() % 628) / 100.0)
+		me.orbit.bob(0.8, 0.7)          # Slowly.
 		me.scale = Scale1D(0.0)
 		me.mesh = MeshInstance3D(hullMesh)
 		me.hull = Hull(ring, target)
@@ -191,7 +209,7 @@ init main()
 		!? fatal "Mesh setup failed"
 	
 	camera = Camera3D(context, 0.35)
-	camera.lookFrom(Vec3D(0.0, 14.0, 23.0), Vec3D.zero)
+	camera.lookFrom(Vec3D(0.0, 15.0, 25.0), Vec3D.zero)
 	
 	prevTime = getTime()
 	runLoop()
@@ -265,13 +283,17 @@ func reinforce()
 
 func move(delta Time)
 {
-	all orbit Orbit { orbit.angle += orbit.speed * delta }
+	all orbit Orbit
+	{
+		orbit.angle += orbit.speed * delta
+		orbit.phase += orbit.wave * delta
+	}
 	
 	# Local to world, for every node of every ship: hull, then wing, then fighter.
 	all place Place3D, orbit Orbit, up parent Place3D?
 	{
 		var turn = turnY(orbit.angle)
-		var offset = turn.transform(Vec3D(orbit.radius, 0, 0))
+		var offset = turn.transform(Vec3D(orbit.radius, orbit.height * orbit.phase.sin(), 0))
 		if parent {
 			place.basis = parent.basis.transform(turn)
 			place.position = parent.position + parent.basis.transform(offset)
@@ -280,6 +302,14 @@ func move(delta Time)
 			place.basis = turn
 			place.position = offset
 		}
+	}
+	
+	# A craft points where it is going: its tip along the step it took, its face toward the camera.
+	all place Place3D, fighter Fighter
+	{
+		var step = place.position - fighter.last
+		if step.dot() > 0.0 { place.basis = Basis3D.alongY(step, Vec3D(0.0, 0.6, 1.0)) }
+		fighter.last = place.position
 	}
 	
 	# A new ship grows in.
@@ -307,8 +337,8 @@ func aim()
 func fight(delta Time)
 {
 	# Each fighter is shot at by the ships that aim at its ship, which it reads from the hull above.
-	# One that is hit tells its wing: the node above that is a `Carrier`.
-	all fighter Fighter, up wing Carrier, up hull Hull
+	# One that is hit says so itself, as the `Craft` it is, and tells its wing: the node above that is a `Carrier`.
+	all fighter Fighter, craft MotherShip.Craft, up wing Carrier, up hull Hull
 	{
 		if fighter.alive and hull.age >= 1.0 {
 			fighter.reload -= delta
@@ -316,6 +346,7 @@ func fight(delta Time)
 				fighter.reload = reloadTime
 				if C.Lib.rand() % 100 < hitChance * hull.underFire {
 					fighter.alive = false
+					craft.report()
 					wing.lost()
 					hull.fighters -= 1
 				}

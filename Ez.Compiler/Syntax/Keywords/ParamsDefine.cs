@@ -4,6 +4,7 @@ public class ParamDefine : DataDefine
 {
 	internal GenericDefine? typeParameter;
 	internal bool isUp; // In an `all` loop: `up parent Place`, bound to the nearest node above.
+	internal bool isOwnNode; // `craft Craft` in an `all` loop: the node of the row itself, as a trait it implements.
 	internal bool isOptionalUp; // `up parent Place?`: nil where no node above has the aspect.
 	internal Node? constraintNode; // For a type parameter: the constraint written after its name.
 	internal bool isInferred; // A type parameter declared by the parameter after it, `shape <T Shape>`: a call leaves it out.

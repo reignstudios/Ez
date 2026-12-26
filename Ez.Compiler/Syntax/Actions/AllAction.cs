@@ -369,6 +369,7 @@ public class AllAction : KeyAction
 		foreach (var param in this.upTraits)
 		{
 			var upTypeName = new TypeName(param.getTypeName()!.token, null, null, isOptionalUp(param) ? Token.QuestionMark : null);
+			upTypeName.boundType = traitOf(param); // The trait may be declared inside a type: `MotherShip.Craft`.
 			var upVarDef = new VarDefine(
 				this.ownModule,
 				this.ownDefine,
@@ -777,7 +778,7 @@ public class AllAction : KeyAction
 			// Each `up` trait: the table of the node above that implements it, and where that node is in an instance.
 			foreach (var param in this.upTraits)
 			{
-				var found = findAboveImpl(entityDef, entityDefs[i].node!, traitOf(param), out var upPath, out var upType);
+				var found = findAboveImpl(entityDef, entityDefs[i].node!, traitOf(param), param.isOwnNode, out var upPath, out var upType);
 				setupFuncCode.addNode(
 					new AllOwnerSetup(
 						new DotOperator(Token.DotOperator, new Name(rowVarDef.nameToken), new Name(_owners_NameToken)),
@@ -932,7 +933,7 @@ public class AllAction : KeyAction
 			foreach (var param in this.upTraits)
 			{
 				if (!fits) break;
-				if (!isOptionalUp(param) && !findAboveImpl(entity, node, traitOf(param), out _, out _)) fits = false;
+				if (!isOptionalUp(param) && !findAboveImpl(entity, node, traitOf(param), param.isOwnNode, out _, out _)) fits = false;
 			}
 			if (fits) matches.Add(node);
 			if (this.parameters.Length == 0) break;
@@ -952,9 +953,12 @@ public class AllAction : KeyAction
 	private static Token upOffsetToken(ParamDefine param) => Token.Name("_offset_" + param.nameToken.toText());
 
 	// The nearest node above `node` whose type implements the trait: its path (empty for the root) and its type.
-	private static bool findAboveImpl(TypeDefine entity, TypeDefine.HostNode node, TypeDefine trait, out VarDefine[] path, out TypeDefine? type)
+	// With `own`, the node itself and no other.
+	private static bool findAboveImpl(TypeDefine entity, TypeDefine.HostNode node, TypeDefine trait, bool own, out VarDefine[] path, out TypeDefine? type)
 	{
-		for (int depth = node.path.Length - 1; depth >= 0; --depth)
+		var first = own ? node.path.Length : node.path.Length - 1;
+		var last = own ? node.path.Length : 0;
+		for (int depth = first; depth >= last; --depth)
 		{
 			type = entity;
 			if (depth != 0)
@@ -1231,6 +1235,15 @@ public class AllAction : KeyAction
 					// `up parent Jointed`: the nearest node above that implements the trait.
 					if (paramType.usesMe || paramType.isBuiltInTrait() || param.getTypeName()!.hasDecorations())
 						throw new Compiler.Error($"`up` with a trait binds the nearest node above that implements it, so it names a trait a node can implement (`trait Jointed {{ ... }}`), written alone or with `?`: {param.nameToken.toError()}");
+					this.upTraits = this.upTraits.Add(param);
+					continue;
+				}
+				if (paramType.traitCategory == null && !paramType.isBuiltInTrait())
+				{
+					// `craft Craft`: the node of the row itself, as a trait it implements. Only such nodes are visited.
+					if (paramType.usesMe || param.getTypeName()!.hasDecorations())
+						throw new Compiler.Error($"A trait in an `all` loop binds the node that implements it, so it is a trait a node can implement, written alone: {param.nameToken.toError()}");
+					param.isOwnNode = true;
 					this.upTraits = this.upTraits.Add(param);
 					continue;
 				}

@@ -1,0 +1,14 @@
+using Ez.Math
+
+# `Basis3D.alongY` points `y` along a direction and turns `z` toward a second one.
+init main()
+{
+	var basis = Basis3D.alongY(Vec3D(0.0, 0.0, -3.0), Vec3D.up)
+	IO.print("y `basis.y.x` `basis.y.y` `basis.y.z`")
+	IO.print("z `basis.z.x` `basis.z.y` `basis.z.z`")
+	IO.print("x `basis.x.x` `basis.x.y` `basis.x.z`")
+
+	# The same direction as the one to turn toward still gives a whole basis.
+	var straight = Basis3D.alongY(Vec3D.up, Vec3D.up)
+	IO.print("length `straight.x.dot()` `straight.z.dot()`")
+}

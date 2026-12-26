@@ -83,6 +83,18 @@ struct Basis3D
 	
 	# ---
 	
+	# A basis whose `y` points along `direction`, with `z` as near to `toward` as it can be.
+	# For something drawn with its tip on `y` that should point where it goes and show its face to `toward`.
+	func alongY(direction Vec3D, toward Vec3D) Basis3D
+	{
+		var y = Vec3D(direction.normal())
+		var x = y.cross(toward)
+		if x.dot() == 0 { x = y.cross(Vec3D.right) }
+		if x.dot() == 0 { x = y.cross(Vec3D.front) }
+		x = Vec3D(x.normal())
+		return Basis3D(x, y, x.cross(y))
+	}
+	
 	func me.orthonormalize() Basis3D
 	{
 		var x = me.x.normal()

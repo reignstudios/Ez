@@ -1,0 +1,40 @@
+# A trait in an `all` loop binds the node of the row itself, as the trait it implements. Only such nodes are visited.
+# The trait may be declared inside a type.
+
+aspect Place
+{
+	var me.x Int
+	init() { me.x = 0 }
+}
+
+trait Wing { func me.lost() { IO.print("wing lost one") } }
+
+entity Ship
+{
+	trait Craft
+	{
+		var me.place Place
+		func me.report()
+	}
+
+	var me.place Place
+	var me.wing as Wing
+	{
+		var it.place Place
+		var it.a as Craft { func it.report() { IO.print("craft A") } }
+		var it.b as Craft { func it.report() { IO.print("craft B") } }
+	}
+}
+
+init main()
+{
+	Ship()
+	var count = 0
+	all place Place { count += 1 }
+	IO.print("places `count`")
+	all place Place, craft Ship.Craft, up wing Wing
+	{
+		craft.report()
+		wing.lost()
+	}
+}
