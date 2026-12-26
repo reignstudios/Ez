@@ -6,6 +6,6 @@ shadersDir = '../../Shaders/'
 surfaceDir = 'Shaders/' # Local Shaders.
 
 sources = Glob(surfaceDir + '*.vert') + Glob(surfaceDir + '*.frag') + Glob(surfaceDir + '*.comp')
-shaders = SConscript(shadersDir + 'SConscript.Shaders', exports=['env', 'sources'])
+shaders = SConscript(shadersDir + 'SConscript.shaders', exports=['env', 'sources'])
 
 Default(shaders)
