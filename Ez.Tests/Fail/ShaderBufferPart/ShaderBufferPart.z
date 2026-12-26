@@ -1,0 +1,19 @@
+using Ez.Math
+
+# A stage reads a buffer with `get`. Its parts belong to the program.
+module Lit GPU.Shader
+{
+	struct Model { var me.position Vec4 }
+	struct Surface { var me.position Vec4 }
+	var models GPU.Buffer<Model>
+
+	func vert(index GPU.VertexIndex) Surface
+	{
+		var surface Surface
+		surface.position = models.get(index.instance).position
+		if models.count == 0 { surface.position = Vec4(0.0, 0.0, 0.0, 1.0) }
+		return surface
+	}
+}
+
+init main() { }

@@ -158,6 +158,7 @@ public class DotOperator : Operator
 	{
 		this.nodeA.resolveStructure(ownModule, ownScope, null);
 		if (this.isMemoryLayoutQuery()) return;
+		if (this.nodeB is TypeName { genericArgs: not null } withArguments) withArguments.argumentScope = ownScope;
 		this.nodeB.resolveStructure(ownModule, null, this.nodeA);
 
 		if (this.nodeB is TypeName nodeBTypeName)

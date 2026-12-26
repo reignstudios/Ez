@@ -43,6 +43,30 @@ internal sealed class ShaderStage
 	internal IrLocal? input; // The parameter that holds the inputs.
 	internal IrType? result; // What the stage gives back.
 	internal bool resultIsValue; // The result is one number or vector, not a struct of them.
+	internal List<IrLocal> buffers = new(); // The `GPU.Buffer<T>` variables the stage reads, and
+	internal List<IrLocal> textures = new(); // the `GPU.Texture2D` ones, each in the order the module declares them.
+	internal Dictionary<string, string> intrinsics = new(); // Library functions the shader language has its own form for, by the name they are called by.
+	internal const string bufferGet = "get";
+	internal const string textureSample = "sample";
+
+	// A function of `Ez.GPU` that a stage does not call as a function: reading a buffer, sampling a texture.
+	internal static string? intrinsicOf(FuncDefine define)
+	{
+		if (define.ownDefine is not TypeDefine owner) return null;
+		var home = owner.ownModule;
+		if (home == null || !home.nameToken.isText("GPU") || home.ownModule != Compiler.ezModule) return null;
+		if (owner.nameToken.isText("Buffer") && define.nameToken.isText(bufferGet)) return bufferGet;
+		if (owner.nameToken.isText("Texture2D") && define.nameToken.isText(textureSample)) return textureSample;
+		return null;
+	}
+
+	// What a buffer holds: the type its `items` point at.
+	internal IrType elementOf(IrType buffer)
+	{
+		return this.lowering.structFields(buffer)![0].type.target!;
+	}
+
+	internal IrLocal? index; // The `GPU.VertexIndex` parameter of a vertex stage, when it has one.
 	internal List<ShaderSlot> inputs = new();
 	internal List<ShaderSlot> outputs = new();
 
@@ -223,6 +247,12 @@ internal sealed class ShaderStage
 		var symbol = statement.symbol!;
 		this.writes.TryGetValue(symbol, out var calleeWrites);
 		var writtenLocals = new List<IrLocal>();
+		if (calleeWrites == null && this.intrinsics.ContainsKey(symbol))
+		{
+			// The receiver is read. A struct result is written through the last argument.
+			calleeWrites = new bool[statement.arguments!.Length];
+			if (calleeWrites.Length > 1) calleeWrites[calleeWrites.Length - 1] = true;
+		}
 
 		for (int i = 0; i < statement.arguments!.Length; ++i)
 		{
@@ -330,6 +360,18 @@ internal sealed class ShaderStage
 			case IrPlaceKind.Global:
 				if (!this.moduleGlobals.Contains(place.symbol!))
 					throw this.refuse(function, statement, $"reach `{place.symbol}`, a variable of another module");
+				var isBuffer = this.isLibraryType(place.type, "Buffer");
+				if (isBuffer || this.isLibraryType(place.type, "Texture2D"))
+				{
+					var held = isBuffer ? this.buffers : this.textures;
+					foreach (var known in held)
+					{
+						if (known.name == place.symbol) return;
+					}
+					if (isBuffer) this.checkType(function, statement, this.elementOf(place.type), false);
+					held.Add(new IrLocal(place.symbol!, place.type));
+					return;
+				}
 				this.checkType(function, statement, place.type, false);
 				if (place.type.kind != IrTypeKind.Struct)
 					throw this.refuse(function, statement, $"read `{this.globalName(place.symbol!)}` yet: a variable of a shader module is a struct, handed over by the program as one block");
@@ -341,6 +383,8 @@ internal sealed class ShaderStage
 				return;
 
 			case IrPlaceKind.Field:
+				if (place.parent!.kind == IrPlaceKind.Global && (this.isLibraryType(place.parent.type, "Buffer") || this.isLibraryType(place.parent.type, "Texture2D")))
+					throw this.refuse(function, statement, $"read a part of `{this.globalName(place.parent.symbol!)}`: a buffer is read with `get(index)` and a texture with `sample(at)`");
 				this.checkPlace(function, statement, place.parent!);
 				return;
 
@@ -402,6 +446,15 @@ internal sealed class ShaderStage
 	// --- Inputs and outputs
 
 	// `V2D`, `V3D` and `V4D` of `Ez.Math` are what a shader language has as vectors.
+	// A struct of `Ez.GPU` that means something to the pipeline, by name.
+	internal bool isLibraryType(IrType type, string name)
+	{
+		if (type.kind != IrTypeKind.Struct) return false;
+		var define = this.lowering.defineOf(type);
+		var home = define?.ownModule;
+		return define != null && home != null && define.nameToken.isText(name) && home.nameToken.isText("GPU") && home.ownModule == Compiler.ezModule;
+	}
+
 	private List<IrLocal>? vectorParts(IrType type)
 	{
 		if (type.kind != IrTypeKind.Struct) return null;
@@ -454,14 +507,21 @@ internal sealed class ShaderStage
 	// Each takes the next location, in order. `position` is the exception: the pipeline reads and writes it itself.
 	internal void resolveInterface(FuncDefine define)
 	{
-		var parameterCount = define.parameters == null ? 0 : define.parameters.Length;
-		if (parameterCount > 1)
-			throw new Compiler.Error($"`{this.name()}` takes one parameter, a struct of its inputs: {this.token.toError()}");
-
 		this.result = this.entry.returnType.kind == IrTypeKind.Void ? null : this.entry.returnType;
 		foreach (var parameter in this.entry.parameters)
 		{
-			if (parameter.type.kind == IrTypeKind.Pointer)
+			if (this.isLibraryType(parameter.type, "VertexIndex"))
+			{
+				// Which vertex and which instance the stage is run for: the pipeline gives both.
+				if (this.kind != vertex || this.index != null)
+					throw new Compiler.Error($"`GPU.VertexIndex` is a parameter of `{vertex}`, once: {this.token.toError()}");
+				this.index = parameter;
+			}
+			else if (parameter.type.kind != IrTypeKind.Pointer && this.input != null)
+			{
+				throw new Compiler.Error($"`{this.name()}` takes one struct of its inputs: {this.token.toError()}");
+			}
+			else if (parameter.type.kind == IrTypeKind.Pointer)
 			{
 				if (this.result != null) throw new Compiler.Error($"`{this.name()}` takes its inputs by value, as one struct: {this.token.toError()}");
 				this.result = parameter.type.target;

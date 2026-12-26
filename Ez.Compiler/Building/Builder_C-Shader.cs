@@ -20,7 +20,7 @@ public partial class Builder_C
 			foreach (var stage in module.shaderStages)
 			{
 				if (stage.kind != ShaderStage.kinds[i]) continue;
-				writer.WriteLine($"\tif (stage == {i}) {{ static const int32_t counts[5] = {{ 0, {stage.uniforms.Count}, 0, 0, 1 }}; return (resource >= 0 && resource < 5) ? counts[resource] : 0; }}");
+				writer.WriteLine($"\tif (stage == {i}) {{ static const int32_t counts[5] = {{ {stage.textures.Count}, {stage.uniforms.Count}, {stage.buffers.Count}, 0, 1 }}; return (resource >= 0 && resource < 5) ? counts[resource] : 0; }}");
 			}
 		}
 		writer.WriteLine("\treturn 0;");
@@ -112,7 +112,7 @@ public partial class Builder_C
 		foreach (var call in calls)
 		{
 			var symbol = call.symbol!;
-			if (stage.done.Contains(symbol) || stage.externs.ContainsKey(symbol)) continue;
+			if (stage.done.Contains(symbol) || stage.externs.ContainsKey(symbol) || stage.intrinsics.ContainsKey(symbol)) continue;
 			if (path.Contains(symbol)) throw stage.refuse(function, call, "call a function that calls itself");
 			if (!stage.callers.ContainsKey(symbol))
 			{
@@ -124,6 +124,12 @@ public partial class Builder_C
 			{
 				var define = this.findShaderCallee(symbol);
 				if (define == null) throw stage.refuse(function, call, $"call `{symbol}`, which belongs to the program's runtime");
+				var intrinsic = ShaderStage.intrinsicOf(define);
+				if (intrinsic != null)
+				{
+					stage.intrinsics[symbol] = intrinsic;
+					continue;
+				}
 				if (define.hasAttribute<CAttribute>())
 				{
 					if (!IrPrinter_GLSL.hasBuiltin(symbol)) throw stage.refuse(function, call, $"call the C function `{symbol}`");

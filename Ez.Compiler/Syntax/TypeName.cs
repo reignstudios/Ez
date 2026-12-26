@@ -58,6 +58,8 @@ public class TypeName : Name
 
 	// `Some.Path.Name<Args>`: what is written before the `.`, noted by the parser for a name with arguments.
 	internal Node? pathPrefix;
+	// For such a name: where it is written. The name is looked up through the path, and its arguments from here.
+	internal Scope? argumentScope;
 
 	public TypeName(Token token, Generic[]? genericArgs, Token[]? pointerTokens, Token? markToken = null, Token[]? qualifierTokens = null) : base(token)
 	{
@@ -89,7 +91,7 @@ public class TypeName : Name
 		{
 			foreach (var generic in this.genericArgs)
 			{
-				generic.resolveStructure(ownModule, ownScope);
+				generic.resolveStructure(ownModule, ownScope ?? this.argumentScope);
 			}
 		}
 
@@ -126,7 +128,8 @@ public class TypeName : Name
 		{
 			foreach (var generic in this.genericArgs)
 			{
-				generic.resolveStatements(ownModule, ownScope, context, caller);
+				if (ownScope == null && this.argumentScope != null) generic.resolveStatements(ownModule, this.argumentScope, null, caller);
+				else generic.resolveStatements(ownModule, ownScope, context, caller);
 			}
 		}
 

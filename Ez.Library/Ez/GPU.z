@@ -16,6 +16,38 @@ struct Resources
 	var me.storageTextures Int32
 }
 
+# Which vertex a vertex stage is run for, and which instance: a second parameter of `vert`, filled in by the pipeline.
+struct VertexIndex
+{
+	var me.vertex Int32
+	var me.instance Int32
+}
+
+# A list of records the program hands to a stage, as a variable of a shader module: `var models GPU.Buffer<Model>`.
+# A stage reads one with `get`. In the program it refers to the records in memory, so the same functions run there.
+struct Buffer<T>
+{
+	var me.items T[]
+	var me.count Int32
+
+	init(items T[], count Int32)
+	{
+		me.items = items
+		me.count = count
+	}
+
+	func me.get(index Int32) T { return me.items[Count::index] }
+}
+
+# A picture the program hands to a stage, as a variable of a shader module: `var albedo GPU.Texture2D`.
+# A stage reads it with `sample`. The program has no pixels behind it, so there `sample` gives black.
+struct Texture2D
+{
+	var me.slot Int32
+
+	func me.sample(at Ez.Math.Vec2) Ez.Math.Vec4 { return Ez.Math.Vec4(0.0, 0.0, 0.0, 1.0) }
+}
+
 # A shader module is handed to a parameter of this type by its name, as in `load(Shaders.Unlit)`.
 # The functions are what an engine asks of the shader it is given. The compiler writes them for every shader module.
 trait Shader

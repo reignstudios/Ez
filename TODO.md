@@ -105,6 +105,7 @@ Minor improvements that are not bugs: generated code size, compile times, `-O0` 
 
 ## Deferred
 
+- [ ] **`rgba` for colors.** Swizzles are built on `var me.x|y|z|w T` (2026-12-26), so a `Vec4` used as a color has no `.rgb`. Philip's first thought is a distinct `Color` type that declares `r|g|b|a`, rather than second names for the same fields. Not a blocker; to be designed when more options are on the table.
 - [ ] Support forwarding dependent type arguments (`T` and `LayoutPair<T>`) to another generic function. Start with an ordinary Ez example, bind through the existing specialization path, and decide how overload resolution and diagnostics should work when a call depends on the concrete type. Generated allocations already pass concrete size and alignment to `Ez.RAM`, so this does not block allocator work.
 - [ ] Move the fixed allocator's bump and page-chain logic into Ez, keeping platform page mapping and unmapping behind the runtime boundary.
 - [ ] `memory` base `init`: settle how zeroing is chosen before implementing anything. Options: two base `init` overloads, one over `malloc` and one over `calloc` (needs no compile-time branching, which the compiler does not have yet for `def` parameters); a `def zero Bool` parameter (`me(size, zero)`); or always `calloc` unless the type is marked `@unsafe` (or similar). Rain's `Block<Item>` zeroes with a `memset` after `me(size)` today.

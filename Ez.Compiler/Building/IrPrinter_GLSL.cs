@@ -16,6 +16,8 @@ internal sealed class IrPrinter_GLSL
 	private readonly List<bool> breakIsLoop = new();
 
 	// The set a uniform block is in is fixed by SDL's GPU API for each stage.
+	private const int vertexResourceSet = 0; // Textures and buffers, by the sets SDL's GPU layer reads them from.
+	private const int fragmentResourceSet = 2;
 	private const int vertexUniformSet = 1;
 	private const int fragmentUniformSet = 3;
 
@@ -96,6 +98,30 @@ internal sealed class IrPrinter_GLSL
 				writer.Write($"layout(std140, set = {set}, binding = {binding++}) uniform {identifier(uniform.name)}_Block {{ ");
 				this.writeType(writer, uniform.type);
 				writer.WriteLine($" {identifier(uniform.name)}; }};");
+			}
+		}
+
+		// Textures and buffers share a set, the textures first, each kind in the order the module declares them.
+		var resourceSet = stage.kind == ShaderStage.vertex ? vertexResourceSet : fragmentResourceSet;
+		var resourceBinding = 0;
+		foreach (var global in stage.moduleGlobals)
+		{
+			foreach (var texture in stage.textures)
+			{
+				if (texture.name != global) continue;
+				writer.WriteLine();
+				writer.WriteLine($"layout(set = {resourceSet}, binding = {resourceBinding++}) uniform sampler2D {identifier(texture.name)};");
+			}
+		}
+		foreach (var global in stage.moduleGlobals)
+		{
+			foreach (var buffer in stage.buffers)
+			{
+				if (buffer.name != global) continue;
+				writer.WriteLine();
+				writer.Write($"layout(std430, set = {resourceSet}, binding = {resourceBinding++}) readonly buffer {identifier(buffer.name)}_Block {{ ");
+				this.writeType(writer, stage.elementOf(buffer.type));
+				writer.WriteLine($" {identifier(buffer.name)}[]; }};");
 			}
 		}
 
@@ -203,6 +229,15 @@ internal sealed class IrPrinter_GLSL
 			}
 		}
 
+		if (stage.index != null)
+		{
+			writer.Write('\t');
+			this.writeType(writer, stage.index.type);
+			writer.WriteLine(" ez_index;");
+			writer.WriteLine("\tez_index._vertex = gl_VertexIndex;");
+			writer.WriteLine("\tez_index._instance = gl_InstanceIndex;");
+		}
+
 		writer.Write('\t');
 		this.writeType(writer, stage.result!);
 		writer.WriteLine(" ez_out;");
@@ -215,7 +250,9 @@ internal sealed class IrPrinter_GLSL
 		for (int i = 0; i < stage.entry.parameters.Count; ++i)
 		{
 			if (i != 0) writer.Write(", ");
-			writer.Write(stage.entry.parameters[i].type.kind == IrTypeKind.Pointer ? "ez_out" : "ez_in");
+			var parameter = stage.entry.parameters[i];
+			if (parameter == stage.index) writer.Write("ez_index");
+			else writer.Write(parameter.type.kind == IrTypeKind.Pointer ? "ez_out" : "ez_in");
 		}
 		writer.WriteLine(");");
 
@@ -331,6 +368,11 @@ internal sealed class IrPrinter_GLSL
 					writer.Write(" = ");
 				}
 				var symbol = statement.symbol!;
+				if (this.stage.intrinsics.TryGetValue(symbol, out var intrinsic))
+				{
+					this.writeIntrinsic(writer, statement, intrinsic);
+					break;
+				}
 				writer.Write(this.stage.externs.ContainsKey(symbol) ? builtin(symbol)! : identifier(symbol));
 				writer.Write('(');
 				for (int i = 0; i < statement.arguments!.Length; ++i)
@@ -444,6 +486,39 @@ internal sealed class IrPrinter_GLSL
 	}
 
 	// What a pointer parameter is handed is the value itself: GLSL copies it in, and back out when the function writes it.
+	// `buffer.get(index)` is an element of the block, and `texture.sample(at)` is the shader language's own `texture`.
+	// The receiver is the first argument. A struct result is written through the last one.
+	private void writeIntrinsic(TextWriter writer, IrStatement statement, string intrinsic)
+	{
+		var arguments = statement.arguments!;
+		var receiver = arguments[0].kind == IrValueKind.AddressOf ? arguments[0].place : null;
+		if (receiver == null || receiver.kind != IrPlaceKind.Global || arguments.Length < 2)
+			throw this.stage.refuse(this.function, statement, $"call `{intrinsic}` on anything but a variable of its own module");
+
+		var result = statement.place;
+		if (result == null && arguments[arguments.Length - 1].kind == IrValueKind.AddressOf) result = arguments[arguments.Length - 1].place;
+		if (result == null) throw this.stage.refuse(this.function, statement, $"call `{intrinsic}` without using what it gives");
+
+		if (intrinsic == ShaderStage.bufferGet)
+		{
+			this.writePlace(writer, result);
+			writer.Write($" = {identifier(receiver.symbol!)}[");
+			this.writeValue(writer, arguments[1], false);
+			writer.WriteLine("];");
+			return;
+		}
+
+		writer.Write($"{{ vec4 ez_sample = texture({identifier(receiver.symbol!)}, vec2((");
+		this.writeValue(writer, arguments[1], false);
+		writer.Write(")._x, (");
+		this.writeValue(writer, arguments[1], false);
+		writer.Write(")._y)); ");
+		this.writePlace(writer, result);
+		writer.Write(" = ");
+		this.writeType(writer, result.type);
+		writer.WriteLine("(ez_sample.x, ez_sample.y, ez_sample.z, ez_sample.w); }");
+	}
+
 	private void writeArgument(TextWriter writer, IrValue argument)
 	{
 		if (argument.type.kind == IrTypeKind.Pointer && argument.kind == IrValueKind.AddressOf) this.writePlace(writer, argument.place!);

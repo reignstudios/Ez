@@ -1,0 +1,54 @@
+using Ez.Math
+
+# What a stage binds besides uniforms: a buffer of records, read with `get`, and a texture, read with `sample`.
+# Both are variables of the shader module, as a uniform is. A vertex stage may also take the index of its vertex and instance.
+module Lit GPU.Shader
+{
+	struct Model { var me.positionScale Vec4  var me.rotation Vec4 }
+	struct Camera { var me.transform Mat4 }
+	struct Vertex { var me.position Vec3  var me.uv Vec2 }
+	struct Surface { var me.position Vec4  var me.uv Vec2  var me.mode Int32 }
+
+	var camera Camera
+	var models GPU.Buffer<Model>
+	var albedo GPU.Texture2D
+
+	func vert(vertex Vertex, index GPU.VertexIndex) Surface
+	{
+		var model = models.get(index.instance)
+		var world = vertex.position * model.positionScale.w
+		world.xyz += model.positionScale.xyz
+
+		var surface Surface
+		surface.position = camera.transform.transform(Vec4(world, 1.0))
+		surface.uv = vertex.uv
+		surface.mode = index.vertex
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		var color = albedo.sample(surface.uv)
+		if surface.mode == 3 { color.xyz *= 0.5 }
+		return color
+	}
+}
+
+func check(shader GPU.Shader)
+{
+	# `vert` reads the camera and the buffer. `frag` reads the texture.
+	var vert = shader.resources(GPU.Stage.vert)
+	if vert.samplers != 0 { C.Lib.exit(1) }
+	if vert.uniformBuffers != 1 { C.Lib.exit(2) }
+	if vert.storageBuffers != 1 { C.Lib.exit(3) }
+
+	var frag = shader.resources(GPU.Stage.frag)
+	if frag.samplers != 1 { C.Lib.exit(4) }
+	if frag.uniformBuffers != 0 { C.Lib.exit(5) }
+	if frag.storageBuffers != 0 { C.Lib.exit(6) }
+}
+
+init main()
+{
+	check(Lit)
+}

@@ -1,0 +1,14 @@
+using Ez.Math
+
+# The index of the vertex and the instance is known to the vertex stage only.
+module Lit GPU.Shader
+{
+	struct Surface { var me.position Vec4 }
+
+	func frag(surface Surface, index GPU.VertexIndex) Vec4
+	{
+		return surface.position
+	}
+}
+
+init main() { }
