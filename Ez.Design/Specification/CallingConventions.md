@@ -26,15 +26,16 @@ Principle: the success value travels the same way whether or not the function ca
 | Borrow (`ref T`, default-borrow results) | pointer in return register |
 | Weak reference (`T!`) | destination (a two-word value) |
 
-"Small" is a per-target rule:
+"Small" is a rule of the target, named by `Returns` in `[ABI]` of the target profile ([Modules.md](Modules.md), "The target profile"):
 
-| Target | A struct is returned in registers when |
-|---|---|
-| Windows x64 | its size is exactly 1, 2, 4 or 8 bytes |
-| SysV AMD64 (Linux, macOS x64) | up to 16 bytes, by field class |
-| ARM64 | up to 16 bytes |
+| `Returns` | A `struct` or `union` is returned by value when | A value with its status (`[Result]`) when the value is | Used for |
+|---|---|---|---|
+| `Windows64` | its size is exactly 1, 2, 4 or 8 bytes | 4 bytes or less | Windows x64 |
+| `Registers16` | its size is 16 bytes or less | 8 bytes or less | System V x64 (Linux, macOS), ARM64 |
+| `Primitives` | never | never | a target whose convention is not known |
 
-Unverified targets use the Windows rule. The rule is currently hard-coded to Windows x64.
+- **The rule is a speed choice and not a correctness one.** A value that is not returned by value goes through a destination, and both are correct C on every target; the C compiler follows the platform's convention either way. A rule that does not match the platform costs a copy and never a wrong result.
+- The sizes are those the compiler computes from the target profile. `Registers16` does not look at the classes of the fields, so a few shapes the platform would return in memory are still returned by value in the C, which the C compiler then handles.
 
 ### Destinations
 

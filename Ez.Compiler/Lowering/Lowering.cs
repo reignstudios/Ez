@@ -534,9 +534,8 @@ internal sealed class Lowering
 		if (typeDefine.isTuple() || typeDefine.keyToken.kind == Token.Kind.PieceKeyword) return true;
 		if (!typeDefine.isStruct() && !typeDefine.isUnion()) return false;
 
-		// Windows x64 returns a struct in a register only when its size is 1, 2, 4 or 8 bytes.
-		var size = MemoryLayout.resolve(typeName).size;
-		return size != 1 && size != 2 && size != 4 && size != 8;
+		// Which sizes are returned by value is the choice of the target profile.
+		return !Target.returnsByValue(MemoryLayout.resolve(typeName).size);
 	}
 
 	// How `funcDef` reports a `fail`. `typeName` is its result type under the specialization in use, or null.
@@ -556,8 +555,8 @@ internal sealed class Lowering
 		var typeDefine = actual.getTypeDefine()?.getTypeDefine();
 		if (typeDefine != null && typeDefine.isPointerWhenMember()) return FailureForm.Sentinel;
 
-		// Windows x64 returns the `{ item, status }` pair in a register only when it totals 8 bytes or less.
-		if (MemoryLayout.resolve(actual).size <= 4) return FailureForm.Result;
+		// Whether the `{ item, status }` pair is returned by value is the choice of the target profile.
+		if (Target.resultByValue(MemoryLayout.resolve(actual).size)) return FailureForm.Result;
 		return FailureForm.OutParam;
 	}
 

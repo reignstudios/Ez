@@ -123,6 +123,15 @@ A `.ini` file beside a `.z` file of the same module configures that module. It i
 	- `-with` of a name that no loaded configuration file declares is an error.
 - **A target that is not this machine.** With `-target` for another system or architecture, the sections for that target apply and the C is written, and the driver stops before the C compiler.
 
+### The target profile
+
+- Each target has a profile: the file `targets/<System>.<Architecture>.ini` in the library package, as in `targets/Linux.X64.ini`. A target without a profile cannot be built for.
+- `[Layout]` gives the size and alignment, in bytes, of an address and of the C types `short`, `int`, `long`, `long long`, `float`, `double`, `long double` and `wchar_t`, as `LongSize` and `LongAlignment`. These are the values of `Ez.RAM.longSize` and the like, from which the `C` module declares its types ([CInterop.md](CInterop.md)), and every layout the compiler computes starts from them.
+- `[ABI]` `Returns` names how a `struct` is returned ([CallingConventions.md](CallingConventions.md), "How values travel").
+- `[Build]` `ExecutableSuffix` is what follows the program's name (`.exe`).
+- A profile is a configuration file, so a section may be for options: `[Layout.MSVC]` holds what differs under that compiler.
+- **The C checks the layouts.** For every type it writes, the C backend has the C compiler confirm the size the compiler computed, and under C11 or later the alignment too. A profile that does not describe the machine fails when the C is compiled, with the name of the type, and not when the program runs.
+
 ```ini
 [Ez]
 Options = Editor

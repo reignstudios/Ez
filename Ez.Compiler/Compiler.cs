@@ -197,7 +197,7 @@ public class Compiler
 	private static string executableBuildPath()
 	{
 		var mainModuleName = mainModule!.nameToken.toText();
-		if (Target.system == "Windows") mainModuleName += ".exe";
+		mainModuleName += Target.executableSuffix();
 
 		return Path.Combine(workingBuildPath, mainModuleName);
 	}
@@ -406,11 +406,6 @@ public class Compiler
 		stage = Stage.Inject;
 
 		AllAction.injectAllSetup();
-	}
-
-	public static void setTargetCompiler(CCompiler compiler)
-	{
-		RamLayout.useMsvcLayout = compiler == CCompiler.MSVC;
 	}
 
 	public static void injectPreResolve()

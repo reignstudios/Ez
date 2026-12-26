@@ -7,18 +7,26 @@ internal sealed record MemoryLayout(int size, int alignment)
 {
 	private static MemoryLayout pointer => new(RamLayout.addressSize, RamLayout.addressAlignment);
 	private static MemoryLayout weak => new(2 * RamLayout.addressSize, RamLayout.addressAlignment);
+	// A binding of a trait is the instance and the table of its type (`EzTrait`); a weak one adds the generation.
+	private static MemoryLayout trait => new(2 * RamLayout.addressSize, RamLayout.addressAlignment);
+	private static MemoryLayout traitWeak => new(3 * RamLayout.addressSize, RamLayout.addressAlignment);
+
+	private static bool isTraitBinding(TypeName type)
+	{
+		var define = type.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		return define != null && define is not GenericDefine && define.isTrait();
+	}
 
 	internal static MemoryLayout resolve(TypeName type)
 	{
-		if (!OperatingSystem.IsWindows() || System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture != System.Runtime.InteropServices.Architecture.X64)
-			throw new Compiler.Error($"Memory layout queries currently require the Windows x64 target: {type.token.toError()}");
-		
 		return resolve(type, new HashSet<(TypeDefine, UsedGenerics?)>());
 	}
 
 	private static MemoryLayout resolve(TypeName type, HashSet<(TypeDefine, UsedGenerics?)> active)
 	{
 		if (type.pointerTokens != null) return pointer;
+		if (isTraitBinding(type)) return type.isWeak() ? traitWeak : trait;
 		if (type.isWeak()) return weak;
 		if (type.define is TypeDefine alias && alias.aliasTargetTypeName != null)
 			return resolve(alias.aliasTargetTypeName.substituteGenerics(type), active);
@@ -68,6 +76,21 @@ internal sealed record MemoryLayout(int size, int alignment)
 		return null;
 	}
 
+	// The layout of a type as the C backend writes it: `bindings` is the specialization, for a generic type.
+	// Null when the compiler has no layout for it.
+	internal static MemoryLayout? tryOf(TypeDefine definition, UsedGenerics? bindings)
+	{
+		try
+		{
+			if (bindings == null) return definition.memoryLayout ??= calculate(definition, null, new HashSet<(TypeDefine, UsedGenerics?)>());
+			return definition.specializedMemoryLayouts.GetOrAdd(bindings, _ => calculate(definition, bindings, new HashSet<(TypeDefine, UsedGenerics?)>()));
+		}
+		catch (Compiler.Error)
+		{
+			return null;
+		}
+	}
+
 	private static MemoryLayout calculate(TypeDefine definition, UsedGenerics? bindings, HashSet<(TypeDefine, UsedGenerics?)> active)
 	{
 		var external = definition.getAttribute<ExternAttribute>();
@@ -111,8 +134,13 @@ internal sealed record MemoryLayout(int size, int alignment)
 			{
 				if (field.meToken == null || field.isDef() || field.isIteratorBinding) continue;
 				var type = field.getTypeName()!.substituteGenerics(definition, bindings);
-				var layout = type.isWeak() ? weak : field.isIndirectRef(type) || type.getTypeDefine()?.isPointerWhenMember() == true
-					? pointer : resolve(type, active);
+				// A pointer mark comes first: `Item[]` with a weak `Item` is one pointer, not a weak reference.
+				MemoryLayout layout;
+				if (type.pointerTokens != null) layout = pointer;
+				else if (isTraitBinding(type)) layout = type.isWeak() ? traitWeak : trait;
+				else if (type.isWeak()) layout = weak;
+				else if (field.isIndirectRef(type) || type.getTypeDefine()?.isPointerWhenMember() == true) layout = pointer;
+				else layout = resolve(type, active);
 				add(layout, field.flexibleArrayToken != null);
 			}
 		}

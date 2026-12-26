@@ -190,8 +190,8 @@ What we look for beyond "it builds and runs":
 ## Order of work
 
 1. **Options and sections** (built 2026-12-26, except converting the examples' `.ini` files): the target as a name, `-target`, `-with`, `[Section.Option]`, the collision error. The Linux configuration changes go in here.
-2. **The target profile**: the `.ini` for Windows x64 with today's values, `Ez.RAM` and `MemoryLayout` reading it, host and target separated, the register rule by family, the layout asserts in the C.
-3. **The probe**, checked against the Windows x64 profile.
+2. **The target profile** (built 2026-12-26): `Ez.Library/targets/<System>.<Arch>.ini`, `Ez.RAM` and `MemoryLayout` reading it, host and target separated, the register rule by family (`Returns = Windows64`, `Registers16` or `Primitives`), the layout asserts in the C (`EZ_LAYOUT` in `Ez.h`). The folder is lowerCase so it is never searched for modules. Windows x64 is the measured profile; Linux x64 and ARM64, macOS x64 and ARM64 and Windows ARM64 are written from the documented conventions and wait for the probe. The suite passes under all three return rules on Windows (`EZ_RETURNS` forces one, for compiler development). The asserts found two wrong layouts in the compiler on their first run: a weak item behind a pointer (`Item[]` with `Thing!`) was counted as a weak reference, and a trait binding in a field was counted as one pointer.
+3. **The probe** (built 2026-12-26: `Ez.Utils/Probe/Probe.c`, with `Ez.Utils/README.md`). On Windows x64 with GCC its output gives exactly the stored profile, and it builds without warnings as C90 and as C23. Not yet run anywhere else.
 4. **Claimed files.**
 5. **`$Name`.**
 6. **`ez test` everywhere**, and the emit form for machines without .NET.

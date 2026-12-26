@@ -289,6 +289,8 @@ static class Program
 		var ezLibraryDir = Environment.GetEnvironmentVariable("EZLIB", EnvironmentVariableTarget.Process);
 		if (ezLibraryDir == null) throw new Exception("ERROR - Failed to get Ez library directory.");
 
+		Target.loadProfile(ezLibraryDir);
+
 		var timer = Stopwatch.StartNew();
 		timeStart(timer);
 
@@ -311,7 +313,6 @@ static class Program
 		{
 			Compiler.setupLibraryPackage(libPackage);
 			Compiler.setupMainPackage(mainPackage, mainModuleName, buildDirectory, cacheDirectory);
-			Compiler.setTargetCompiler(cCompiler);
 			if (writeFiles) Compiler.saveModuleTree(); // `check` writes nothing.
 
 			timeParse();

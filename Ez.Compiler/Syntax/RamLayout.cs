@@ -6,11 +6,11 @@ using System.Globalization;
 
 internal static class RamLayout
 {
-	internal static bool useMsvcLayout;
-	internal const int addressSize = 8;
-	internal const int addressAlignment = 8;
-	internal const int intSize = 4;
-	internal const int intAlignment = 4;
+	// The sizes come from the profile of the target (`Target.layout`), not from the machine the compiler runs on.
+	internal static int addressSize => Target.layout("Address", "Size");
+	internal static int addressAlignment => Target.layout("Address", "Alignment");
+	internal static int intSize => Target.layout("Int", "Size");
+	internal static int intAlignment => Target.layout("Int", "Alignment");
 	
 	internal static void inject(Module module)
 	{
@@ -39,14 +39,14 @@ internal static class RamLayout
 		addLayout("addr", addressSize, addressAlignment);
 		addLayout("unit", 1, 1);
 		addLayout("byte", 1, 1);
-		addLayout("short", 2, 2);
+		addLayout("short", Target.layout("Short", "Size"), Target.layout("Short", "Alignment"));
 		addLayout("int", intSize, intAlignment);
-		addLayout("long", 4, 4);
-		addLayout("longLong", 8, 8);
-		addLayout("float", 4, 4);
-		addLayout("double", 8, 8);
-		addLayout("longDouble", useMsvcLayout ? 8 : 16, useMsvcLayout ? 8 : 16);
-		addLayout("wideChar", 2, 2);
+		addLayout("long", Target.layout("Long", "Size"), Target.layout("Long", "Alignment"));
+		addLayout("longLong", Target.layout("LongLong", "Size"), Target.layout("LongLong", "Alignment"));
+		addLayout("float", Target.layout("Float", "Size"), Target.layout("Float", "Alignment"));
+		addLayout("double", Target.layout("Double", "Size"), Target.layout("Double", "Alignment"));
+		addLayout("longDouble", Target.layout("LongDouble", "Size"), Target.layout("LongDouble", "Alignment"));
+		addLayout("wideChar", Target.layout("WideChar", "Size"), Target.layout("WideChar", "Alignment"));
 	}
 
 	internal static int evaluate(Node node, TypeDefine owner)

@@ -1,0 +1,12 @@
+struct Pair
+{
+	var me.a C.Long
+	var me.b C.Long
+	init() { me.a = 1  me.b = 2 }
+}
+
+init main()
+{
+	var pair = Pair()
+	if pair.a + pair.b != 3 { C.Lib.exit(1) }
+}

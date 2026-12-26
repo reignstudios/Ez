@@ -150,12 +150,31 @@ public partial class Builder_C
 		{
 			this.writeTypeStart(writer, typeDefine);
 			this.writeTypeDefineVars(writer, typeDefine, codeScope, 0);
+			this.writeLayoutCheck(writer, typeDefine, usedGenerics);
 
 			if (typeDefine.usesMemberTake)
 			{
 				this.writeMemberTakeHelper(writer, typeDefine);
 			}
 		}
+	}
+
+	// Has the C compiler confirm the size and alignment the compiler computed for the type, from the target profile.
+	// A profile that is wrong for the machine then fails when the C is compiled, with the name of the type.
+	private void writeLayoutCheck(StreamWriter writer, TypeDefine typeDefine, UsedGenerics? usedGenerics)
+	{
+		var layout = MemoryLayout.tryOf(typeDefine, usedGenerics);
+		if (layout == null) return;
+
+		writer.Write("EZ_LAYOUT(");
+		this.writeTypeStart(writer, typeDefine);
+		writer.Write(", ");
+		this.writePath(writer, typeDefine);
+		writer.Write(", ");
+		writer.Write(layout.size);
+		writer.Write(", ");
+		writer.Write(layout.alignment);
+		writer.WriteLine(");");
 	}
 
 	private void writeMemberTakeHelper(StreamWriter writer, TypeDefine typeDefine)

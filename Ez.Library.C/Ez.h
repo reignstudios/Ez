@@ -7,6 +7,20 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* --- Layout checks --- */
+
+/* The compiler computes the size and alignment of each type from the target profile, and the C it writes asks the
+   C compiler to confirm them. A failure here means the profile does not describe this machine or this C compiler:
+   run the probe (Ez.Utils/Probe) and compare. */
+#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+	#define EZ_LAYOUT(type, name, size, alignment) \
+		_Static_assert(sizeof(type) == (size), "Ez computed another size for " #name ": check the target profile"); \
+		_Static_assert(_Alignof(type) == (alignment), "Ez computed another alignment for " #name ": check the target profile")
+#else
+	#define EZ_LAYOUT(type, name, size, alignment) \
+		typedef char name##__size_is_not_what_Ez_computed[(sizeof(type) == (size)) ? 1 : -1]
+#endif
+
 /* --- EzWeak --- */
 
 struct EzWeak

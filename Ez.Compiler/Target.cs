@@ -25,6 +25,11 @@ public static class Target
 	// Every option a section header named, with the file it is in, to report a name that nothing declares.
 	private static readonly List<(string option, string where)> named = new();
 
+	// The profile of the target: `targets/<System>.<Architecture>.ini` in the library package.
+	private static ConfigFile? profile;
+	private static string profilePath = "";
+	private static string returns = "Primitives";
+
 	public static string name => system + "." + architecture;
 	public static bool isHost => system == hostSystem() && architecture == hostArchitecture();
 
@@ -74,6 +79,63 @@ public static class Target
 			case CCompiler.Clang: compiler = "Clang"; break;
 			case CCompiler.MSVC: compiler = "MSVC"; break;
 			default: compiler = "GCC"; break;
+		}
+	}
+
+	// Reads the profile of the target from the library folder. The target and the C compiler are set before this.
+	public static void loadProfile(string libraryDirectory)
+	{
+		profilePath = System.IO.Path.Combine(libraryDirectory, "targets", name + ".ini");
+		if (!System.IO.File.Exists(profilePath))
+			throw new Exception($"No profile for the target {name}: '{profilePath}' is missing. Run the probe (Ez.Utils/Probe) on the target and save what it prints there.");
+
+		profile = new ConfigFile(System.IO.File.ReadAllLines(profilePath), System.IO.Path.GetDirectoryName(profilePath)!, profilePath);
+
+		returns = profile.getValue("ABI", "Returns") ?? "Primitives";
+		// Compiler development: the rule is a speed choice, so the tests must pass under each of them on any machine.
+		var forced = Environment.GetEnvironmentVariable("EZ_RETURNS");
+		if (!string.IsNullOrEmpty(forced)) returns = forced;
+		if (returns != "Windows64" && returns != "Registers16" && returns != "Primitives")
+			throw new Exception($"`Returns = {returns}` in '{profilePath}': the rule is `Windows64`, `Registers16` or `Primitives`.");
+	}
+
+	// A size or alignment of the profile, in bytes: `layout("Long", "Size")`.
+	internal static int layout(string type, string what)
+	{
+		if (profile == null) throw new Compiler.Error("No target profile is loaded.");
+		var key = type + what;
+		var text = profile.getValue("Layout", key);
+		if (text == null || !int.TryParse(text, out var value) || value <= 0)
+			throw new Compiler.Error($"The target profile '{profilePath}' has no valid `{key}` in `[Layout]`.");
+		return value;
+	}
+
+	internal static string executableSuffix()
+	{
+		if (profile == null) return system == "Windows" ? ".exe" : "";
+		return profile.getValue("Build", "ExecutableSuffix") ?? "";
+	}
+
+	// True when a `struct` or `union` of `size` bytes is returned by value. Otherwise the caller passes a destination.
+	// Either is correct C on every target; this chooses the one that costs no copy.
+	internal static bool returnsByValue(int size)
+	{
+		switch (returns)
+		{
+			case "Windows64": return size == 1 || size == 2 || size == 4 || size == 8;
+			case "Registers16": return size <= 16;
+			default: return false;
+		}
+	}
+
+	// True when a value of `size` bytes and its status are returned together by value, as `{ item, status }`.
+	internal static bool resultByValue(int size)
+	{
+		switch (returns)
+		{
+			case "Windows64": return size <= 4;
+			case "Registers16": return size <= 8;
+			default: return false;
 		}
 	}
 
