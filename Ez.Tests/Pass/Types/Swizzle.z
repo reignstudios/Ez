@@ -88,8 +88,18 @@ func checkVectors()
 	if position.z != 1.0 { C.Lib.exit(35) }
 }
 
+# A function of the value a swizzle gives is called on it directly.
+func checkCall()
+{
+	var position = Vec3(1.0, 2.0, 3.0)
+	var other = Vec2(2.0, 1.0)
+	if position.xy.dot(other) != 4.0 { C.Lib.exit(40) }
+	if position.zx.dot(other) != 7.0 { C.Lib.exit(41) }
+}
+
 init main()
 {
+	checkCall()
 	checkOwn()
 	checkVectors()
 }

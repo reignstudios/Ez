@@ -45,6 +45,7 @@ struct V3D<T>
 	- **Its type is found, not written**: the type in the module of `v`'s type whose own fields declared together are that many, of that type. For `x|y|z T` in `V3D<T>`, `v.xy` is the `V2D<T>` that declares `x|y T`, and `v.zyx` is a `V3D<T>`. It is an error when no type of the module fits, and when two do.
 	- The value is built with the `init` of that type that takes one argument for each field.
 	- What is before the swizzle is read once for each letter, so it is a name or a path of names: `me.xy`, `ship.place.position.xz`. After a call it is an error; assign the result to a local first.
+	- A function of the value is called on it as on any value: `v.xy.dot(other)`.
 - **A swizzle is written as a whole**: `v.xy = other` assigns `v.x` and `v.y` from a value of the swizzle's type, and `v.xy *= 2` is `v.xy = v.xy * 2`, for `+=`, `-=`, `*=` and `/=`.
 	- The value is read whole before any field is written, so `v.xy = v.yx` swaps the two.
 	- A swizzle that names a field twice cannot be written.

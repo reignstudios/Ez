@@ -189,7 +189,8 @@ public class DotOperator : Operator
 		}
 		
 		this.expandPathAlias(ownModule, ownScope);
-		if (caller == null && this.tryResolveSwizzle(ownModule, ownScope)) return;
+		// A swizzle is a value, also where a function of it is called: `v.xyz.dot(n)`.
+		if ((caller == null || caller.node != this) && this.tryResolveSwizzle(ownModule, ownScope)) return;
 		this.resolveMember(ownModule, ownScope, caller);
 	}
 

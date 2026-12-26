@@ -1,0 +1,157 @@
+using Ez.Math
+
+# What Astroids draws its meshes with: the ship, the rocks (one record of a buffer each), the dust and the lasers.
+module Ship Ez.GPU.Shader
+{
+	struct Instance { var me.positionScale Vec4  var me.rotation Vec4 }
+
+	struct Vertex
+	{
+		var me.position Vec3
+		var me.normal Vec3
+		var me.tangent Vec4
+		var me.uv Vec2
+	}
+
+	struct Surface
+	{
+		var me.position Vec4
+		var me.color Vec4
+		var me.normal Vec3
+		var me.world Vec3
+		var me.uv Vec2
+		var me.mode Int32
+		var me.tangent Vec4
+	}
+
+	# `mesh.field.x` says what is drawn: 0 the ship, 1 a rock, 2 a dust cube, 3 unlit. `y` is the size of a dust cube.
+	var mesh MeshUniforms
+	var light Environment.FragmentUniforms
+	var instances Ez.GPU.Buffer<Instance>
+	var albedo Ez.GPU.Texture2D
+	var normalMap Ez.GPU.Texture2D
+
+	# Turns `v` about x, then y, then z, by the angles of `by`.
+	func turn(v Vec3, by Vec3) Vec3
+	{
+		var c = Vec3(C.Math.cosf(by.x), C.Math.cosf(by.y), C.Math.cosf(by.z))
+		var s = Vec3(C.Math.sinf(by.x), C.Math.sinf(by.y), C.Math.sinf(by.z))
+		var a = Vec3(v.x, c.x * v.y - s.x * v.z, s.x * v.y + c.x * v.z)
+		var b = Vec3(c.y * a.x + s.y * a.z, a.y, c.y * a.z - s.y * a.x)
+		return Vec3(c.z * b.x - s.z * b.y, s.z * b.x + c.z * b.y, b.z)
+	}
+
+	# A corner of a cube of 36 vertices, from the number of the vertex: six to a face, two faces to an axis.
+	func cubeCorner(vertex Int32) Vec3
+	{
+		var face = vertex / 6
+		var axis = face / 2
+		var sign = 1.0
+		if face % 2 == 1 { sign = -1.0 }
+
+		var u = -1.0
+		var v = -1.0
+		var corner = vertex % 6
+		if corner == 1 or corner == 2 or corner == 4 { u = 1.0 }
+		if corner == 2 or corner == 4 or corner == 5 { v = 1.0 }
+		u *= sign
+
+		if axis == 0 { return Vec3(sign, u, v) }
+		if axis == 1 { return Vec3(v, sign, u) }
+		return Vec3(u, v, sign)
+	}
+
+	func hidden() Surface
+	{
+		var surface Surface
+		surface.position = Vec4(2.0, 2.0, 2.0, 1.0)
+		surface.color = Vec4(0.0, 0.0, 0.0, 0.0)
+		surface.normal = Vec3(0.0, 0.0, 0.0)
+		surface.world = Vec3(0.0, 0.0, 0.0)
+		surface.uv = Vec2(0.0, 0.0)
+		surface.mode = 0
+		surface.tangent = Vec4(0.0, 0.0, 0.0, 0.0)
+		return surface
+	}
+
+	func vert(vertex Vertex, index Ez.GPU.VertexIndex) Surface
+	{
+		var surface = hidden()
+		surface.uv = vertex.uv
+		surface.mode = Int32::mesh.field.x
+		surface.color = mesh.tint
+
+		if mesh.field.x == 2.0
+		{
+			var particle = instances.get(index.instance).positionScale
+			if particle.w <= 0.0 { return hidden() }
+
+			var offset = cubeCorner(index.vertex)
+			surface.normal = offset * (1.0 / offset.length())
+			surface.world = particle.xyz + offset * (mesh.field.y * particle.w)
+			surface.position = mesh.transform.transform(Vec4(surface.world, 1.0))
+			return surface
+		}
+
+		if mesh.field.x == 0.0
+		{
+			var world = mesh.model.transform(Vec4(vertex.position, 1.0))
+			surface.position = mesh.transform.transform(world)
+			var normal = mesh.model.transform(Vec4(vertex.normal, 0.0))
+			var tangent = mesh.model.transform(Vec4(vertex.tangent.xyz, 0.0))
+			surface.normal = normal.xyz
+			surface.tangent = Vec4(tangent.xyz, vertex.tangent.w)
+			surface.world = world.xyz
+			return surface
+		}
+
+		var instance = instances.get(index.instance)
+		var scale = instance.positionScale.w
+		if scale <= 0.0 { return hidden() }
+
+		var by = instance.rotation.xyz
+		surface.world = turn(vertex.position, by) * scale + instance.positionScale.xyz
+		surface.position = mesh.transform.transform(Vec4(surface.world, 1.0))
+		surface.normal = turn(vertex.normal, by) * scale
+		surface.tangent = Vec4(turn(vertex.tangent.xyz, by) * scale, vertex.tangent.w)
+		return surface
+	}
+
+	func unit(v Vec3) Vec3 { return v * (1.0 / v.length()) }
+
+	func frag(surface Surface) Vec4
+	{
+		if surface.mode == 3 { return surface.color }
+
+		var toLight = unit(-light.lightDirection.xyz)
+		var normal = unit(surface.normal)
+		var base = surface.color.xyz
+
+		if surface.mode == 1
+		{
+			var tangent = surface.tangent.xyz - normal * surface.tangent.xyz.dot(normal)
+			if tangent.dot() > 0.000001
+			{
+				tangent = unit(tangent)
+				var bitangent = normal.cross(tangent) * surface.tangent.w
+				var texel = normalMap.sample(surface.uv)
+				var mapped = texel.xyz * 2.0 - 1.0
+				mapped.xy *= light.materialParams.x
+				normal = unit(tangent * mapped.x + bitangent * mapped.y + normal * mapped.z)
+			}
+			var paint = albedo.sample(surface.uv)
+			base = paint.xyz
+		}
+
+		var diffuse = C.Math.fmaxf(normal.dot(toLight), 0.0)
+		var toCamera = surface.world - light.cameraPositionFogDistance.xyz
+		var distance = toCamera.length()
+		var fog = (distance - light.cameraPositionFogDistance.w) / C.Math.fmaxf(light.fogColorFogFalloff.w, 0.0001)
+		fog = C.Math.fminf(C.Math.fmaxf(fog, 0.0), 1.0)
+
+		var lit = light.lightColorEnabled.xyz * (0.2 + diffuse)
+		var white = Vec3(1.0, 1.0, 1.0)
+		var shaded = base * white.lerp(lit, light.lightColorEnabled.w)
+		return Vec4(shaded.lerp(light.fogColorFogFalloff.xyz, fog), surface.color.w)
+	}
+}

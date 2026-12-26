@@ -2,8 +2,6 @@ using Rain
 using Ez.Math
 
 def shaderBasePath = "bin/Shaders"
-def shaderVertPath = "ShipPositionColorTransform.vert"
-def shaderFragPath = "ShipSolidColor.frag"
 
 init main()
 {
@@ -16,7 +14,7 @@ init main()
 		fatal "AlbedoMap load failed."
 	}
 	
-	var pipe = RenderPipe(context, true, shaderBasePath, shaderVertPath, shaderFragPath, true, 1, 2)
+	var pipe = RenderPipe(context, true, shaderBasePath, Shaders.Ship, true)
 	var normalMap = Texture.load(context.device, "Media/Textures/rock_boulder_dry_nor_gl_1k.png") !? {
 		SDL.log("Could not load rock normal map: %s", SDL.getError())
 		fatal "NormalMap load failed."
