@@ -517,7 +517,7 @@ internal sealed class Lowering
 	}
 
 	// True when the function writes its result through a hidden trailing destination instead of returning it:
-	// a `piece`, a `tuple`, a weak reference, or a `struct`/`union` the target does not return in a register.
+	// a `piece`, a `tuple`, or a weak reference or `struct`/`union` the target does not return in a register.
 	// `typeName` is the result type under the specialization in use.
 	internal static bool returnsThroughDestination(FuncDefine funcDef, TypeName typeName)
 	{
@@ -526,7 +526,8 @@ internal sealed class Lowering
 		if (funcDef.returnDefine == null || funcDef.returnDefine.isIndirectRef(typeName)) return false;
 		typeName = typeName.getTypeName() ?? typeName;
 		if (typeName.pointerTokens != null) return false;
-		if (typeName.isWeak()) return true;
+		// A weak reference is two or three words, which some targets return by value.
+		if (typeName.isWeak()) return !Target.returnsByValue(MemoryLayout.resolve(typeName).size);
 
 		var typeDefine = typeName.getTypeDefine()?.getTypeDefine();
 		if (typeDefine == null || typeDefine is GenericDefine) return false;
@@ -552,11 +553,14 @@ internal sealed class Lowering
 
 		var actual = typeName.getTypeName() ?? typeName;
 		if (actual.pointerTokens != null) return FailureForm.Sentinel;
+		// With a status a weak reference is more than two words, which no target returns by value.
+		if (actual.isWeak()) return FailureForm.OutParam;
 		var typeDefine = actual.getTypeDefine()?.getTypeDefine();
 		if (typeDefine != null && typeDefine.isPointerWhenMember()) return FailureForm.Sentinel;
 
 		// Whether the `{ item, status }` pair is returned by value is the choice of the target profile.
-		if (Target.resultByValue(MemoryLayout.resolve(actual).size)) return FailureForm.Result;
+		var layout = MemoryLayout.resolve(actual);
+		if (Target.resultByValue(layout.size, layout.alignment)) return FailureForm.Result;
 		return FailureForm.OutParam;
 	}
 

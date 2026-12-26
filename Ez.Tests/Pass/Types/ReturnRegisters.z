@@ -1,0 +1,107 @@
+# Results that fit the registers of some targets and need a destination on others: a weak reference,
+# and a value of 12 or 16 bytes from a function that can fail. The answers are the same either way.
+object Item
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+}
+
+struct Triple
+{
+	var me.a Int
+	var me.b Int
+	var me.c Int
+	init(a Int, b Int, c Int) { me.a = a  me.b = b  me.c = c }
+}
+
+struct Wide
+{
+	var me.a Int64
+	var me.b Int64
+	init(a Int64, b Int64) { me.a = a  me.b = b }
+}
+
+ref kept Item!
+
+func watch(item Item) Item!
+{
+	return item
+}
+
+func keptOr(item Item, useKept Bool) Item!
+{
+	if useKept { return kept }
+	return watch(item)
+}
+
+func watchOrFail(item Item, id Int) Item!
+{
+	if item.id != id { fail }
+	return item
+}
+
+func tripleOrFail(start Int) Triple
+{
+	if start < 0 { fail }
+	return Triple(start, start + 1, start + 2)
+}
+
+func wideOrFail(start Int64) Wide
+{
+	if start < 0 { fail }
+	return Wide(start, start + 1)
+}
+
+func sum(start Int) Int
+{
+	var triple = tripleOrFail(start) !? { return -1 }
+	return triple.a + triple.b + triple.c
+}
+
+func idOf(item Item!) Int
+{
+	if item { return item.id }
+	return -1
+}
+
+func weakID(item Item, id Int) Int
+{
+	ref found Item! = watchOrFail(item, id) !? { return -2 }
+	return idOf(found)
+}
+
+func wideSum(start Int64) Int64
+{
+	var wide = wideOrFail(start) !? { return -1 }
+	return wide.a + wide.b
+}
+
+init main()
+{
+	out first = Item(1)
+	var second = Item(2)
+
+	ref weak Item! = watch(first)
+	if !weak { C.Lib.exit(1) }
+	if idOf(weak) != 1 { C.Lib.exit(2) }
+
+	kept = watch(second)
+	weak = keptOr(first, true)
+	if idOf(weak) != 2 { C.Lib.exit(3) }
+	weak = keptOr(first, false)
+	if idOf(weak) != 1 { C.Lib.exit(4) }
+	if idOf(watch(second)) != 2 { C.Lib.exit(5) }
+
+	if weakID(first, 1) != 1 { C.Lib.exit(6) }
+	if weakID(first, 3) != -2 { C.Lib.exit(7) }
+
+	# The reference is stale once its target is gone, however it came back.
+	free first
+	if weak { C.Lib.exit(9) }
+
+	if sum(4) != 15 { C.Lib.exit(10) }
+	if sum(-4) != -1 { C.Lib.exit(11) }
+
+	if wideSum(40) != 81 { C.Lib.exit(14) }
+	if wideSum(-1) != -1 { C.Lib.exit(15) }
+}

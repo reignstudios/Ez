@@ -137,13 +137,17 @@ public static class Target
 		}
 	}
 
-	// True when a value of `size` bytes and its status are returned together by value, as `{ item, status }`.
-	internal static bool resultByValue(int size)
+	// True when a value and its status are returned together by value, as `{ item, status }`.
+	internal static bool resultByValue(int size, int alignment)
 	{
 		switch (returns)
 		{
 			case "Windows64": return size <= 4;
-			case "Registers16": return size <= 8;
+			case "Registers16":
+				// The pair is the value, one byte of status, and the padding up to the alignment of the value.
+				var pairSize = size + 1;
+				if (alignment > 1) pairSize = (pairSize + alignment - 1) / alignment * alignment;
+				return pairSize <= 16;
 			default: return false;
 		}
 	}
