@@ -204,6 +204,11 @@ Items 1 to 6 need no other machine. Item 7 needs AgentSSH or a run by Philip.
 
 **Done on Linux x64 (Fedora 45, 2026-12-26):** steps 1 to 4. The probe passes with GCC 16.2.1 and Clang 23.1.8 and gives exactly the stored profile, which is now marked as measured. The compiler builds and `Hello` runs. The suite (`ez suite`): 601 of 601 with GCC, project tests included, and 158 of 158 pass tests with Clang and from the emitted C. One bug was found: a module that only declares C (`C.Math`) did not have its `LibraryNames` linked, which Windows hid because its C runtime holds the math functions. Step 5: the Rain examples Hello, Planets, Fleet and Shapes run.
 
+**Struct returns measured on Linux x64 (2026-12-26, GCC 16.2.1 and Clang 23.1.8 at `-O2`, which agree on every shape).** 36 shapes, read from the assembly (a function without parameters that reads `%rdi` was handed a destination) and from Clang's IR (`sret`). Every struct or union of 16 bytes or less comes back in registers, whatever its fields: bytes, integers, floats, doubles, mixed, nested, a union, a lone `long double`. Everything of 17 bytes or more goes through a destination. So `Registers16` is exact for whether a destination is needed; the field classes only choose which registers. Two things Ez does not use yet, both a matter of speed:
+
+- A value with its status (`[Result]`) is in registers whenever the pair is 16 bytes or less, which includes a 12-byte value such as three `Float32`. The compiler stops at 8 bytes.
+- A weak reference (two words, 16 bytes) is in registers. The compiler always gives it a destination.
+
 For the session that continues this on a Linux machine. Items 1 to 6 above are built and were only ever run on Windows x64 with GCC. Nothing below has been tried.
 
 **What the machine needs:** `gcc` or `clang`, and the .NET 11 SDK to build the compiler (`Ez.Driver` targets `net11.0`).
