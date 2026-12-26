@@ -16,14 +16,8 @@ The examples load compiled shaders from `bin/Shaders` at run time.
 
 `Astroids` has its own shaders, also written in Ez (`Game/Shaders.z`): the one that draws its meshes, the one that draws its dust, and five compute stages that move its particles.
 
-The shaders of `Animation` are still GLSL files, and `ez` does not build those. Run `scons` in its folder to compile them into `bin/Shaders`:
+No example has a GLSL file or a `SConstruct`, and none needs `scons`. `bin` is not in the repository, so a fresh checkout has no shaders until `ez build` has run.
 
-```
-scons
-```
+**If an example stops at startup with `Unhandled fault: Problem`, the shaders are missing: build it again with `ez build`, and check that `glslangValidator` is found.** Do not copy shaders from another example's `bin`.
 
-Do this once, and again after a shader source changes. `bin` is not in the repository, so a fresh checkout has no shaders.
-
-**If an example stops at startup with `Unhandled fault: Problem`, the shaders are missing: run `scons` in its folder.** Do not copy shaders from another example's `bin`.
-
-`Animation` (`Skinning`) is a console program: it prints the animation data it read and exits.
+`Animation` (`Skinning`) is a console program: it prints the animation data it read and exits. It draws nothing and has no shader.

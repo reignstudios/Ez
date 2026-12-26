@@ -1,0 +1,14 @@
+# A build removes what an earlier build wrote for a stage the program no longer has:
+# its GLSL in the cache and the SPIR-V made from it.
+
+pass build Main
+file bin/Shaders/SPIRV/Main.Glow.vert.spv
+file bin/Shaders/SPIRV/Main.Glow.frag.spv
+
+replace Main.z module Glow => module Shine
+pass build Main
+file bin/Shaders/SPIRV/Main.Shine.vert.spv
+file bin/Shaders/SPIRV/Main.Shine.frag.spv
+no-file bin/Shaders/SPIRV/Main.Glow.vert.spv
+no-file bin/Shaders/SPIRV/Main.Glow.frag.spv
+no-file bin/cache/Main/GLSL/Main.Glow.frag

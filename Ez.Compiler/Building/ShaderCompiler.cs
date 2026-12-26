@@ -17,9 +17,29 @@ internal static class ShaderCompiler
 
 	internal static void writeStages(List<Module> shaders, string sourcePath, string outputPath, bool build, bool rebuild)
 	{
-		if (shaders.Count == 0) return;
+		if (shaders.Count == 0 && !Directory.Exists(sourcePath)) return;
 		Directory.CreateDirectory(sourcePath);
 		if (build) Directory.CreateDirectory(outputPath);
+
+		// A stage the program no longer has leaves its text here, written by an earlier build. On a build that text goes,
+		// and the compiled file made from it with it. A compiled file that did not come from here is never touched.
+		if (build)
+		{
+			var kept = new HashSet<string>();
+			foreach (var shader in shaders)
+			{
+				foreach (var stage in shader.shaderStages) kept.Add(stage.fileName);
+			}
+			foreach (var file in Directory.GetFiles(sourcePath))
+			{
+				var name = Path.GetFileName(file);
+				if (kept.Contains(name)) continue;
+				File.Delete(file);
+				var compiled = Path.Combine(outputPath, name + ".spv");
+				if (File.Exists(compiled)) File.Delete(compiled);
+				Console.WriteLine($"║ ║ -Removed: {name}");
+			}
+		}
 
 		foreach (var shader in shaders)
 		{

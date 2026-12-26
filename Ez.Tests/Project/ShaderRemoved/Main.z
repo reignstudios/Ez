@@ -1,0 +1,20 @@
+using Ez.Math
+
+module Glow GPU.Shader
+{
+	struct Surface { var me.position Vec4 }
+
+	func vert() Surface
+	{
+		var surface Surface
+		surface.position = Vec4(0.0, 0.0, 0.0, 1.0)
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		return Vec4(1.0, 1.0, 1.0, 1.0)
+	}
+}
+
+init main() { }
