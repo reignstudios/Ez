@@ -10,7 +10,8 @@ public partial class Builder_C
 	private Dictionary<string, FuncDefine>? shaderCallees;
 
 	// What each stage binds, for the record the program hands to an engine: `count(stage, resource)`.
-	// Resource 0 to 3 are samplers, uniform buffers, storage buffers and storage textures; 4 is whether the stage exists.
+	// Resource 0 to 3 are samplers, uniform buffers, storage buffers that are only read and storage textures; 4 is whether the stage exists;
+	// 5 is the buffers a compute stage writes, and 6 the size of its work group.
 	private void writeShaderCounts(System.IO.StreamWriter writer, Module module)
 	{
 		writer.WriteLine();
@@ -20,7 +21,9 @@ public partial class Builder_C
 			foreach (var stage in module.shaderStages)
 			{
 				if (stage.kind != ShaderStage.kinds[i]) continue;
-				writer.WriteLine($"\tif (stage == {i}) {{ static const int32_t counts[5] = {{ {stage.textures.Count}, {stage.uniforms.Count}, {stage.buffers.Count}, 0, 1 }}; return (resource >= 0 && resource < 5) ? counts[resource] : 0; }}");
+				var written = stage.writtenBuffers.Count;
+				var group = stage.kind == ShaderStage.compute ? ShaderStage.workGroup : 0;
+				writer.WriteLine($"\tif (stage == {i}) {{ static const int32_t counts[7] = {{ {stage.textures.Count}, {stage.uniforms.Count}, {stage.buffers.Count - written}, 0, 1, {written}, {group} }}; return (resource >= 0 && resource < 7) ? counts[resource] : 0; }}");
 			}
 		}
 		writer.WriteLine("\treturn 0;");
@@ -53,12 +56,12 @@ public partial class Builder_C
 
 			var stage = this.collectShaderStage(module, scope, kind, entry);
 			if (kind == ShaderStage.vertex) vertexStage = stage;
-			else fragmentStage = stage;
+			else if (kind == ShaderStage.fragment) fragmentStage = stage;
 			module.shaderStages.Add(stage);
 		}
 
 		if (module.shaderStages.Count == 0)
-			throw new Compiler.Error($"A shader has a stage: a function named `{ShaderStage.vertex}` or `{ShaderStage.fragment}`. `{module.nameToken.toText()}` has neither: {module.nameToken.toError()}");
+			throw new Compiler.Error($"A shader has a stage: a function named `{ShaderStage.vertex}`, `{ShaderStage.fragment}` or `{ShaderStage.compute}`. `{module.nameToken.toText()}` has none: {module.nameToken.toError()}");
 		if (vertexStage != null && fragmentStage != null) ShaderStage.checkPair(vertexStage, fragmentStage);
 
 		foreach (var stage in module.shaderStages) stage.text = IrPrinter_GLSL.write(stage);
@@ -84,6 +87,8 @@ public partial class Builder_C
 		this.shaderCallees = new Dictionary<string, FuncDefine>();
 		try
 		{
+			if (EffectAnalysis.mayFault(entry))
+				throw new Compiler.Error($"`{stage.name()}` can fault, which a shader has nowhere to report: {entry.nameToken.toError()}");
 			var lowered = new Dictionary<string, IrFunction>();
 			stage.entry = this.lowering!.lower(entry, LoweringMode.Body);
 			lowered[stage.entry.name] = stage.entry;
@@ -124,6 +129,11 @@ public partial class Builder_C
 			{
 				var define = this.findShaderCallee(symbol);
 				if (define == null) throw stage.refuse(function, call, $"call `{symbol}`, which belongs to the program's runtime");
+				// A shader has nowhere to report to: a function that can fault or fail stays in the program.
+				if (EffectAnalysis.mayFault(define))
+					throw stage.refuse(function, call, $"call `{define.nameToken.toText()}`, which can fault");
+				if (EffectAnalysis.mayFail(define))
+					throw stage.refuse(function, call, $"call `{define.nameToken.toText()}`, which can fail");
 				var intrinsic = ShaderStage.intrinsicOf(define);
 				if (intrinsic != null)
 				{

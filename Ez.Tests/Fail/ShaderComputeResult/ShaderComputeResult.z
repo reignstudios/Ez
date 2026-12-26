@@ -1,0 +1,14 @@
+using Ez.Math
+
+# A compute stage gives nothing back: what it computes it writes to a buffer.
+module Sum GPU.Shader
+{
+	var values GPU.Buffer<Vec4>
+
+	func comp(index GPU.WorkIndex) Vec4
+	{
+		return values.get(index.x)
+	}
+}
+
+init main() { }

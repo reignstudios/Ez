@@ -1,0 +1,18 @@
+using Ez.Math
+
+# Only a compute stage writes a buffer.
+module Lit GPU.Shader
+{
+	struct Surface { var me.position Vec4 }
+	var places GPU.Buffer<Vec4>
+
+	func vert(index GPU.VertexIndex) Surface
+	{
+		var surface Surface
+		surface.position = places.get(index.vertex)
+		places.set(index.vertex, surface.position)
+		return surface
+	}
+}
+
+init main() { }

@@ -24,7 +24,7 @@ piece Trail
 	var me.elapsed Num
 	var me.remainder Num
 
-	init(context Context, shader const C.Char*, capacity UInt32)
+	init(context Context, shader Ez.GPU.Shader, capacity UInt32)
 	{
 		me.device = context.device
 		me.capacity = capacity
@@ -32,7 +32,7 @@ piece Trail
 		me.cursor = 0
 		me.elapsed = 0
 		me.remainder = 0
-		me.pipeline = ComputePipe(me.device, shader, 2) !? fail
+		me.pipeline = ComputePipe(me.device, "bin/Shaders", shader) !? fail
 		me.instances = BufferResource(me.device, SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
 		me.state = BufferResource(me.device, SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
 		

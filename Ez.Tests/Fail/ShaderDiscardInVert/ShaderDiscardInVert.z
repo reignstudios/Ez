@@ -1,0 +1,17 @@
+using Ez.Math
+
+# Only the fragment stage has a pixel to leave out.
+module Lit GPU.Shader
+{
+	struct Surface { var me.position Vec4 }
+
+	func vert(index GPU.VertexIndex) Surface
+	{
+		if index.vertex > 2 { GPU.discard() }
+		var surface Surface
+		surface.position = Vec4(0.0, 0.0, 0.0, 1.0)
+		return surface
+	}
+}
+
+init main() { }

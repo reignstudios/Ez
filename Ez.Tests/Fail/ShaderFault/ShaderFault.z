@@ -1,0 +1,22 @@
+using Ez.Math
+
+# A shader has nowhere to report a fault, so a stage cannot reach a function that can fault.
+func checked(value Num) Num
+{
+	if value < 0.0 { fault Problem("Negative.") }
+	return value
+}
+
+module Lit GPU.Shader
+{
+	struct Surface { var me.position Vec4 }
+
+	func vert() Surface
+	{
+		var surface Surface
+		surface.position = Vec4(checked(1.0), 0.0, 0.0, 1.0)
+		return surface
+	}
+}
+
+init main() { }

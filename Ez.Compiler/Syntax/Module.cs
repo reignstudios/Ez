@@ -191,6 +191,8 @@ public class Module : KeyDefine
 		text.Append("\t\tfound.uniformBuffers = shaderCount_(index, 1)\n");
 		text.Append("\t\tfound.storageBuffers = shaderCount_(index, 2)\n");
 		text.Append("\t\tfound.storageTextures = shaderCount_(index, 3)\n");
+		text.Append("\t\tfound.writtenBuffers = shaderCount_(index, 5)\n");
+		text.Append("\t\tfound.workGroup = shaderCount_(index, 6)\n");
 		text.Append("\t\treturn found\n\t}\n}\n");
 
 		moduleScope.injectTemplate(this.ownPackage!, this, this, $"<injected shader value of {this.nameToken.toText()}>", text.ToString());

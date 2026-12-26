@@ -61,7 +61,7 @@ A build writes `Lit.vert` and `Lit.frag` as GLSL and compiles each to SPIR-V in 
 
 ## Limits at a glance
 
-- The stages are `vert` and `frag`. Compute stages are planned.
+- The stages are `vert`, `frag` and `comp`. A compute stage takes a `GPU.WorkIndex`, gives nothing back, and writes a buffer with `set(index, value)`.
 - Besides uniforms, a module variable can be a `GPU.Buffer<T>`, read with `get(index)`, or a `GPU.Texture2D`, read with `sample(at)`. `vert` may take a `GPU.VertexIndex` for the index of its vertex and instance.
 - A shader module is handed to a function by its name, `load(Shaders.Unlit)`, where the parameter is a `GPU.Shader`. The function asks it for the file of each stage and what the stage binds.
 - An engine declares its kinds of shader as traits with `GPU.Shader` as their base: `trait LitShader GPU.Shader { func light(normal Vec3) Num ... }`. A module that takes one has each function the kind declares, and gets the ones the kind writes itself.
@@ -74,5 +74,5 @@ A build writes `Lit.vert` and `Lit.frag` as GLSL and compiles each to SPIR-V in 
 
 ## Specification
 
-- [Shaders](../../Specification/Shaders.md): [Kinds of shader](../../Specification/Shaders.md#kinds-of-shader), [The shader as a value](../../Specification/Shaders.md#the-shader-as-a-value), [Buffers and textures](../../Specification/Shaders.md#buffers-and-textures), [Stages](../../Specification/Shaders.md#stages), [Uniforms](../../Specification/Shaders.md#uniforms), [What a stage can reach](../../Specification/Shaders.md#what-a-stage-can-reach), [What a build writes](../../Specification/Shaders.md#what-a-build-writes)
+- [Shaders](../../Specification/Shaders.md): [Kinds of shader](../../Specification/Shaders.md#kinds-of-shader), [The shader as a value](../../Specification/Shaders.md#the-shader-as-a-value), [Buffers and textures](../../Specification/Shaders.md#buffers-and-textures), [Compute stages](../../Specification/Shaders.md#compute-stages), [Stages](../../Specification/Shaders.md#stages), [Uniforms](../../Specification/Shaders.md#uniforms), [What a stage can reach](../../Specification/Shaders.md#what-a-stage-can-reach), [What a build writes](../../Specification/Shaders.md#what-a-build-writes)
 - [Modules and naming: A module that takes a trait](../../Specification/Modules.md#a-module-that-takes-a-trait)

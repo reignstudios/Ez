@@ -167,5 +167,45 @@ object ComputePipe
 		me.gpu = gpu
 	}
 	
+	# The compute stage of a shader written in Ez, which says itself what it binds: `ComputePipe(device, "bin/Shaders", Shaders.Smoke)`.
+	init(device SDL.GPUDevice*, basePath const C.Char*, shader Ez.GPU.Shader)
+	{
+		var fileName const C.Char* = shader.path(Ez.GPU.Stage.comp)
+		var pathBlock = Block<C.Char>(256)
+		var path C.Char* = pathBlock.items
+		SDL.snprintf(path, 256, "%s/SPIRV/%s.spv", basePath, fileName)
+
+		var size C.Size = 0
+		var code = SDLBlock(SDL.loadFile(path, size)) !? {
+			SDL.log("Could not load compute shader: %s", SDL.getError())
+			fail
+		}
+
+		var binds = shader.resources(Ez.GPU.Stage.comp)
+		var info SDL.GPUComputePipelineCreateInfo
+		info.code = code.data
+		info.code_size = size
+		info.entrypoint = "main"
+		info.format = SDL.gpu_shaderformat_spirv
+		info.num_samplers = UInt32::binds.samplers
+		info.num_readonly_storage_textures = UInt32::binds.storageTextures
+		info.num_readonly_storage_buffers = UInt32::binds.storageBuffers
+		info.num_readwrite_storage_textures = 0
+		info.num_readwrite_storage_buffers = UInt32::binds.writtenBuffers
+		info.num_uniform_buffers = UInt32::binds.uniformBuffers
+		info.threadcount_x = UInt32::binds.workGroup
+		info.threadcount_y = 1
+		info.threadcount_z = 1
+		info.props = 0
+
+		var gpu = SDL.createGPUComputePipeline(device, info)
+		if !gpu {
+			SDL.log("Could not create compute pipeline: %s", SDL.getError())
+			fail
+		}
+		me.device = device
+		me.gpu = gpu
+	}
+
 	fini() { SDL.releaseGPUComputePipeline(me.device, me.gpu) }
 }

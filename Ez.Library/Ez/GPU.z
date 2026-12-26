@@ -1,11 +1,11 @@
 # What a shader is to the language.
 #
 # A module that takes this trait, or a trait under it, is a shader: `module Unlit GPU.Shader { ... }`.
-# The shader backend writes each of its stage functions (`vert`, `frag`) for the GPU.
+# The shader backend writes each of its stage functions (`vert`, `frag`, `comp`) for the GPU.
 # An engine defines its own kinds of shader as traits under this one.
 
 # The stages a shader may have, each by the name of its function.
-enum Stage { vert frag }
+enum Stage { vert frag comp }
 
 # What a stage binds, as a graphics API counts it when the stage is loaded.
 struct Resources
@@ -14,13 +14,27 @@ struct Resources
 	var me.uniformBuffers Int32
 	var me.storageBuffers Int32
 	var me.storageTextures Int32
+	var me.writtenBuffers Int32 # Of a compute stage: the buffers it writes. `storageBuffers` are the ones it only reads.
+	var me.workGroup Int32 # Of a compute stage: how many items one group runs for. Zero for the other stages.
 }
+
+# Leaves the pixel as it was: `frag` stops there and writes nothing. In the program it does nothing.
+func discard() { }
 
 # Which vertex a vertex stage is run for, and which instance: a second parameter of `vert`, filled in by the pipeline.
 struct VertexIndex
 {
 	var me.vertex Int32
 	var me.instance Int32
+}
+
+# Which item a compute stage is run for: the parameter of `comp`, filled in by the pipeline.
+# The program asks for a number of groups along `x`, `y` and `z`, and each group runs `workGroup` items along `x`.
+struct WorkIndex
+{
+	var me.x Int32
+	var me.y Int32
+	var me.z Int32
 }
 
 # A list of records the program hands to a stage, as a variable of a shader module: `var models GPU.Buffer<Model>`.
@@ -37,6 +51,9 @@ struct Buffer<T>
 	}
 
 	func me.get(index Int32) T { return me.items[Count::index] }
+
+	# Writes a record. In a shader only a compute stage does.
+	func me.set(index Int32, value T) { me.items[Count::index] = value }
 }
 
 # A picture the program hands to a stage, as a variable of a shader module: `var albedo GPU.Texture2D`.

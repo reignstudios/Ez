@@ -1,10 +1,48 @@
 using Ez.Math
 
+# One thing drawn many times: where it is and its size (`w`, zero when it is not there), and how it is turned.
+struct Instance { var me.positionScale Vec4  var me.rotation Vec4 }
+
+# What a particle keeps besides: its velocity and age (`w`), and in `state.x` how long it lives.
+struct State { var me.velocityAge Vec4  var me.state Vec4 }
+
+# A speck of dust: an instance and its state in one record.
+struct Speck { var me.positionScale Vec4  var me.velocityAge Vec4  var me.state Vec4 }
+
+# A number from 0 to 1 that looks random, from a seed.
+func hash(seed Num) Num
+{
+	var wide Num = 43758.5453123
+	var value = seed.sin() * wide
+	return value - value.floor()
+}
+
+# From -1 to 1.
+func spread(seed Num) Num { return hash(seed) * 2.0 - 1.0 }
+
+# Whether a slot is one of the `spawn` slots from `start` on, in a ring of `count` slots.
+func isSpawn(index UInt32, count UInt32, start UInt32, spawn UInt32) Bool
+{
+	if spawn == 0 or count == 0 { return false }
+	var wrapped = index + count - start
+	if wrapped >= count { wrapped -= count }
+	return wrapped < spawn
+}
+
+# Moves a particle on by `seconds`, and ends it when it is older than it lives.
+func age(instance Instance, state State, seconds Num, shrink Num) Instance
+{
+	var moved = instance
+	if moved.positionScale.w <= 0.0 { return moved }
+	moved.positionScale.xyz += state.velocityAge.xyz * seconds
+	moved.positionScale.w = (moved.positionScale.w - seconds * shrink).max(0.0)
+	if state.velocityAge.w + seconds >= state.state.x { moved.positionScale.w = 0.0 }
+	return moved
+}
+
 # What Astroids draws its meshes with: the ship, the rocks (one record of a buffer each), the dust and the lasers.
 module Ship Ez.GPU.Shader
 {
-	struct Instance { var me.positionScale Vec4  var me.rotation Vec4 }
-
 	struct Vertex
 	{
 		var me.position Vec3
@@ -146,5 +184,221 @@ module Ship Ez.GPU.Shader
 		var lit = light.lightColorEnabled.xyz * (0.2 + diffuse)
 		var shaded = base * Vec3(1.0, 1.0, 1.0).lerp(lit, light.lightColorEnabled.w)
 		return Vec4(shaded.lerp(light.fogColorFogFalloff.xyz, fog.clamp(0.0, 1.0)), surface.color.w)
+	}
+}
+
+# The lasers: each flies straight until it is too old or the program takes it away.
+module Lasers Ez.GPU.Shader
+{
+	var step SmokeTrail.SmokeUniforms # timing: seconds, elapsed, the removed slot plus one.
+	var instances Ez.GPU.Buffer<Instance>
+	var states Ez.GPU.Buffer<State>
+
+	func comp(index Ez.GPU.WorkIndex)
+	{
+		var item = UInt32::index.x
+		if item >= step.count { return }
+
+		var state = states.get(index.x)
+		var instance = age(instances.get(index.x), state, step.timing.x, 0.0)
+		if instance.positionScale.w > 0.0 { state.velocityAge.w += step.timing.x }
+		if item + 1 == UInt32::step.timing.z { instance.positionScale.w = 0.0 }
+
+		if isSpawn(item, step.count, step.start, step.spawn)
+		{
+			instance.positionScale = Vec4(step.position.xyz, 0.6)
+			instance.rotation = step.rotation
+			state.velocityAge = Vec4(step.velocity.xyz, 0.0)
+			state.state = Vec4(1.5, 0.0, 0.0, 0.0)
+		}
+
+		instances.set(index.x, instance)
+		states.set(index.x, state)
+	}
+}
+
+# The smoke behind the ship: puffs that drift and shrink.
+module Smoke Ez.GPU.Shader
+{
+	var step SmokeTrail.SmokeUniforms # timing: seconds, elapsed.
+	var instances Ez.GPU.Buffer<Instance>
+	var states Ez.GPU.Buffer<State>
+
+	func comp(index Ez.GPU.WorkIndex)
+	{
+		var item = UInt32::index.x
+		if item >= step.count { return }
+
+		var state = states.get(index.x)
+		var instance = age(instances.get(index.x), state, step.timing.x, 0.35)
+		if instance.positionScale.w > 0.0 { state.velocityAge.w += step.timing.x }
+
+		if isSpawn(item, step.count, step.start, step.spawn)
+		{
+			var seed = Num::item + step.timing.y * 29.0
+			var offset = Vec3(spread(seed + 3.0), spread(seed + 4.0), spread(seed + 5.0)) * 0.08
+			var drift = Vec3(spread(seed + 6.0), hash(seed + 7.0), spread(seed + 8.0)) * 1.2
+
+			instance.positionScale = Vec4(step.position.xyz + offset, 0.45 + hash(seed + 2.0) * 0.25)
+			instance.rotation = Vec4(0.0, 0.0, 0.0, 0.0)
+			state.velocityAge = Vec4(step.velocity.xyz * 0.15 + drift, 0.0)
+			state.state = Vec4(0.8 + hash(seed + 1.0) * 0.8, 0.0, 0.0, 0.0)
+		}
+
+		instances.set(index.x, instance)
+		states.set(index.x, state)
+	}
+}
+
+# The dust of a broken rock: thrown outward from a ball of the rock's size.
+module RockDust Ez.GPU.Shader
+{
+	var step SmokeTrail.SmokeUniforms # timing: seconds, elapsed, the radius of the rock.
+	var instances Ez.GPU.Buffer<Instance>
+	var states Ez.GPU.Buffer<State>
+
+	func comp(index Ez.GPU.WorkIndex)
+	{
+		var item = UInt32::index.x
+		if item >= step.count { return }
+
+		var state = states.get(index.x)
+		var instance = age(instances.get(index.x), state, step.timing.x, 0.45)
+		if instance.positionScale.w > 0.0 { state.velocityAge.w += step.timing.x }
+
+		if isSpawn(item, step.count, step.start, step.spawn)
+		{
+			var seed = Num::item + step.timing.y * 37.0
+			var radius = step.timing.z
+			var toward = Vec3(spread(seed + 3.0), spread(seed + 4.0), spread(seed + 5.0))
+			toward = toward * (1.0 / toward.length())
+			var offset = toward * (hash(seed + 6.0) * radius)
+
+			instance.positionScale = Vec4(step.position.xyz + offset, 0.75 + hash(seed + 2.0) * 0.35)
+			instance.rotation = Vec4(0.0, 0.0, 0.0, 0.0)
+			state.velocityAge = Vec4(step.velocity.xyz * 0.1 + toward * (4.0 + radius * 0.75), 0.0)
+			state.state = Vec4(0.9 + hash(seed + 1.0) * 0.9, 0.0, 0.0, 0.0)
+		}
+
+		instances.set(index.x, instance)
+		states.set(index.x, state)
+	}
+}
+
+# The rocks, after the program has placed them: keeps each size above zero and each angle within one turn.
+module RockField Ez.GPU.Shader
+{
+	var step RockComputeUniforms
+	var instances Ez.GPU.Buffer<Instance>
+
+	func turnOf(angle Num) Num
+	{
+		var whole Num = 6.28318530718
+		return angle - whole * (angle / whole).floor()
+	}
+
+	func comp(index Ez.GPU.WorkIndex)
+	{
+		if UInt32::index.x >= step.count { return }
+
+		var instance = instances.get(index.x)
+		instance.positionScale.w = instance.positionScale.w.max(0.01)
+		instance.rotation = Vec4(turnOf(instance.rotation.x), turnOf(instance.rotation.y), turnOf(instance.rotation.z), 0.0)
+		instances.set(index.x, instance)
+	}
+}
+
+# The dust around the camera: specks that start on a disc and drift along it.
+module Dust Ez.GPU.Shader
+{
+	var step DustField.DustComputeUniforms # timing: seconds, elapsed, the radius of the disc.
+	var particles Ez.GPU.Buffer<Speck>
+
+	func comp(index Ez.GPU.WorkIndex)
+	{
+		var item = UInt32::index.x
+		if item >= step.count { return }
+
+		var particle = particles.get(index.x)
+		if particle.positionScale.w > 0.0
+		{
+			particle.positionScale.xyz += particle.velocityAge.xyz * step.timing.x
+			particle.velocityAge.w += step.timing.x
+			if particle.velocityAge.w >= particle.state.x { particle.positionScale.w = 0.0 }
+		}
+
+		if isSpawn(item, step.count, step.start, step.spawn)
+		{
+			var seed = Num::item + step.timing.y * 17.0
+			var disc = step.timing.z
+			var whole Num = 6.28318530718
+			var angle = hash(seed + 1.0) * whole
+			var radius = hash(seed + 2.0).sqrt() * disc
+			var height = spread(seed + 3.0)
+			var speed = 0.35 + hash(seed + 4.0) * 0.65
+			var scale = (0.35 + hash(seed + 6.0) * 0.55) * 0.75
+
+			particle.positionScale = Vec4(
+				step.center.x + angle.cos() * radius,
+				step.center.y + height * disc * 0.45,
+				step.center.z + angle.sin() * radius,
+				scale)
+			particle.velocityAge = Vec4(angle.cos() * speed * 0.12, height * 0.08, angle.sin() * speed * 0.12, 0.0)
+			particle.state = Vec4(0.5 + hash(seed + 5.0), 0.0, 0.0, 0.0)
+		}
+
+		particles.set(index.x, particle)
+	}
+}
+
+# Draws the dust: each speck is a round dot that faces the camera, six vertices without a mesh.
+module Specks Ez.GPU.Shader
+{
+	struct Surface
+	{
+		var me.position Vec4
+		var me.uv Vec2
+		var me.world Vec3
+		var me.alpha Num
+	}
+
+	var view DustField.DustVertexUniforms
+	var light Environment.FragmentUniforms
+	var particles Ez.GPU.Buffer<Speck>
+
+	func vert(index Ez.GPU.VertexIndex) Surface
+	{
+		# Two triangles: corners 0 1 2 and 0 2 3 of a square.
+		var corner = Vec2(-0.5, -0.5)
+		if index.vertex == 1 or index.vertex == 2 or index.vertex == 4 { corner.x = 0.5 }
+		if index.vertex == 2 or index.vertex == 4 or index.vertex == 5 { corner.y = 0.5 }
+
+		var particle = particles.get(index.instance)
+		var scale = particle.positionScale.w
+		var lifetime = particle.state.x
+		var age = particle.velocityAge.w
+		var fade = (lifetime * 0.3).max(0.001)
+		var fadeIn = (age / fade).clamp(0.0, 1.0)
+		var fadeOut = ((lifetime - age) / fade).clamp(0.0, 1.0)
+
+		var surface Surface
+		surface.world = particle.positionScale.xyz + view.right.xyz * (corner.x * 0.35 * scale) + view.up.xyz * (corner.y * 0.35 * scale)
+		surface.uv = corner + 0.5
+		surface.alpha = fadeIn * fadeOut
+		if scale < 0.0 { surface.alpha = 0.0 }
+		surface.position = view.projection.transform(Vec4(surface.world, 1.0))
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		var centered = surface.uv * 2.0 - 1.0
+		var circle = centered.dot()
+		if circle > 1.0 { Ez.GPU.discard() }
+
+		var distance = (surface.world - light.cameraPositionFogDistance.xyz).length()
+		var fog = ((distance - light.cameraPositionFogDistance.w) / light.fogColorFogFalloff.w.max(0.0001)).clamp(0.0, 1.0)
+		var base = Vec3(0.85, 0.88, 0.92) * (1.0 - circle * 0.5)
+		return Vec4(base.lerp(light.fogColorFogFalloff.xyz, fog), surface.alpha * (1.0 - circle * 0.35))
 	}
 }

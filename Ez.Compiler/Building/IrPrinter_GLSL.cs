@@ -18,6 +18,9 @@ internal sealed class IrPrinter_GLSL
 	// The set a uniform block is in is fixed by SDL's GPU API for each stage.
 	private const int vertexResourceSet = 0; // Textures and buffers, by the sets SDL's GPU layer reads them from.
 	private const int fragmentResourceSet = 2;
+	private const int computeReadSet = 0; // A compute stage: what it reads, the buffers it writes, its uniforms.
+	private const int computeWriteSet = 1;
+	private const int computeUniformSet = 2;
 	private const int vertexUniformSet = 1;
 	private const int fragmentUniformSet = 3;
 
@@ -88,6 +91,12 @@ internal sealed class IrPrinter_GLSL
 
 		// A uniform is a block that holds the one variable, so the functions read it by its own name.
 		var set = stage.kind == ShaderStage.vertex ? vertexUniformSet : fragmentUniformSet;
+		if (stage.kind == ShaderStage.compute)
+		{
+			set = computeUniformSet;
+			writer.WriteLine();
+			writer.WriteLine($"layout(local_size_x = {ShaderStage.workGroup}, local_size_y = 1, local_size_z = 1) in;");
+		}
 		var binding = 0;
 		foreach (var global in stage.moduleGlobals)
 		{
@@ -113,13 +122,28 @@ internal sealed class IrPrinter_GLSL
 				writer.WriteLine($"layout(set = {resourceSet}, binding = {resourceBinding++}) uniform sampler2D {identifier(texture.name)};");
 			}
 		}
+		if (stage.kind == ShaderStage.compute) resourceSet = computeReadSet;
 		foreach (var global in stage.moduleGlobals)
 		{
 			foreach (var buffer in stage.buffers)
 			{
-				if (buffer.name != global) continue;
+				if (buffer.name != global || stage.writtenBuffers.Contains(buffer.name)) continue;
 				writer.WriteLine();
 				writer.Write($"layout(std430, set = {resourceSet}, binding = {resourceBinding++}) readonly buffer {identifier(buffer.name)}_Block {{ ");
+				this.writeType(writer, stage.elementOf(buffer.type));
+				writer.WriteLine($" {identifier(buffer.name)}[]; }};");
+			}
+		}
+		// The buffers a compute stage writes have a set of their own, in the order the module declares them.
+		var writtenBinding = 0;
+		foreach (var global in stage.moduleGlobals)
+		{
+			if (!stage.writtenBuffers.Contains(global)) continue;
+			foreach (var buffer in stage.buffers)
+			{
+				if (buffer.name != global) continue;
+				writer.WriteLine();
+				writer.Write($"layout(std430, set = {computeWriteSet}, binding = {writtenBinding++}) buffer {identifier(buffer.name)}_Block {{ ");
 				this.writeType(writer, stage.elementOf(buffer.type));
 				writer.WriteLine($" {identifier(buffer.name)}[]; }};");
 			}
@@ -159,6 +183,7 @@ internal sealed class IrPrinter_GLSL
 
 	private static string numberName(IrType type)
 	{
+		if (ShaderStage.isBool(type)) return "bool";
 		switch (type.numeric)
 		{
 			case IrNumeric.Decimal: return "float";
@@ -203,6 +228,22 @@ internal sealed class IrPrinter_GLSL
 	{
 		var stage = this.stage;
 		writer.WriteLine("void main() {");
+		if (stage.kind == ShaderStage.compute)
+		{
+			if (stage.workIndex == null) writer.WriteLine($"\t{identifier(stage.entry.name)}();");
+			else
+			{
+				writer.Write('\t');
+				this.writeType(writer, stage.workIndex.type);
+				writer.WriteLine(" ez_index;");
+				writer.WriteLine("\tez_index._x = int(gl_GlobalInvocationID.x);");
+				writer.WriteLine("\tez_index._y = int(gl_GlobalInvocationID.y);");
+				writer.WriteLine("\tez_index._z = int(gl_GlobalInvocationID.z);");
+				writer.WriteLine($"\t{identifier(stage.entry.name)}(ez_index);");
+			}
+			writer.WriteLine("}");
+			return;
+		}
 
 		if (stage.input != null)
 		{
@@ -490,10 +531,27 @@ internal sealed class IrPrinter_GLSL
 	// The receiver is the first argument. A struct result is written through the last one.
 	private void writeIntrinsic(TextWriter writer, IrStatement statement, string intrinsic)
 	{
+		if (intrinsic == ShaderStage.discard)
+		{
+			writer.WriteLine("discard;");
+			return;
+		}
 		var arguments = statement.arguments!;
 		var receiver = arguments[0].kind == IrValueKind.AddressOf ? arguments[0].place : null;
 		if (receiver == null || receiver.kind != IrPlaceKind.Global || arguments.Length < 2)
 			throw this.stage.refuse(this.function, statement, $"call `{intrinsic}` on anything but a variable of its own module");
+
+		if (intrinsic == ShaderStage.bufferSet)
+		{
+			if (arguments.Length < 3) throw this.stage.refuse(this.function, statement, "call `set` without a record");
+			writer.Write($"{identifier(receiver.symbol!)}[");
+			this.writeValue(writer, arguments[1], false);
+			writer.Write("] = ");
+			if (arguments[2].kind == IrValueKind.AddressOf) this.writePlace(writer, arguments[2].place!);
+			else this.writeValue(writer, arguments[2], false);
+			writer.WriteLine(";");
+			return;
+		}
 
 		var result = statement.place;
 		if (result == null && arguments[arguments.Length - 1].kind == IrValueKind.AddressOf) result = arguments[arguments.Length - 1].place;

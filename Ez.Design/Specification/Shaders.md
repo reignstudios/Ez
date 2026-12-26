@@ -1,6 +1,6 @@
 # Shaders
 
-A shader is a module of the program whose stage functions are also written for the GPU. This file holds what is built: one vertex and one fragment stage, with uniforms, buffers and textures. Compute stages are planned (`PLAN_B.md`).
+A shader is a module of the program whose stage functions are also written for the GPU. This file holds what is built: a vertex, a fragment and a compute stage, with uniforms, buffers and textures.
 
 ## A shader is a module that takes a trait
 
@@ -49,16 +49,16 @@ load(Shaders.Unlit)
 
 - **A shader module named as an argument is handed over as a value of `GPU.Shader`.** It is the one place a module is written as a value: any other module there is an error, and so is a shader module outside an argument.
 - **`GPU.Shader` declares what the value offers**, and the compiler writes it for every shader module. No module writes these functions.
-	- `has(stage) Bool`: whether the module has the stage. `GPU.Stage` is `vert` or `frag`.
+	- `has(stage) Bool`: whether the module has the stage. `GPU.Stage` is `vert`, `frag` or `comp`.
 	- `path(stage) Text`: the name of the stage's file, the path of the module and the stage, without a folder or an extension: `Shaders.Unlit.vert`. It is empty for a stage the module does not have.
-	- `resources(stage) GPU.Resources`: how many `samplers`, `uniformBuffers`, `storageBuffers` and `storageTextures` the stage binds, as counted when the stage is written. All are zero for a stage the module does not have.
+	- `resources(stage) GPU.Resources`: how many `samplers`, `uniformBuffers`, `storageBuffers` and `storageTextures` the stage binds, as counted when the stage is written. For `comp` it also holds `writtenBuffers`, the buffers the stage writes (`storageBuffers` are then the ones it only reads), and `workGroup`. All are zero for a stage the module does not have.
 - So an engine loads a shader from the module alone: no file name and no count is written by hand, and neither can disagree with the shader.
 - The value is a reference to one record of the module, made at its first use and kept until the program ends.
 - A type cannot implement `GPU.Shader`.
 
 ## Stages
 
-- **A stage is a function of the shader module with the name of the stage**: `vert` for the vertex stage, `frag` for the fragment stage. A shader has at least one of them, and one function of each name.
+- **A stage is a function of the shader module with the name of the stage**: `vert` for the vertex stage, `frag` for the fragment stage, `comp` for a compute stage ("Compute stages"). A shader has at least one of them, and one function of each name. What follows here is about `vert` and `frag`.
 - **A stage takes at most one struct of its inputs, by value. Its fields are the inputs of the stage.**
 - **`vert` may also take a `GPU.VertexIndex`**, in any place among its parameters, once: `func vert(vertex Vertex, index GPU.VertexIndex) Surface`. The pipeline fills it: `index.vertex` is which vertex the stage runs for and `index.instance` which instance, both `Int32`. A vertex stage without inputs takes it alone. On `frag` it is an error.
 - **A stage gives back what it writes.** `vert` gives back a struct. `frag` gives back a struct, or one number or vector.
@@ -68,6 +68,7 @@ load(Shaders.Unlit)
 	- In the result of `vert` it is where the vertex is on screen, in clip space. It is a `Vec4` of `Num32`, and the result must have it.
 	- In the parameter of `frag` it is where the pixel is: the position `vert` wrote, as the pipeline hands it on.
 - **What `frag` reads at a location is what `vert` wrote there**, with the same type. A mismatch is an error. Giving `frag` the struct that `vert` gives back always matches.
+- **`GPU.discard()` in `frag` leaves the pixel as it was**: the stage stops there and writes nothing. In another stage it is an error, and in the program it does nothing.
 - A whole number that goes from `vert` to `frag` is not blended across the triangle: every pixel gets the value of one corner.
 
 ## Uniforms
@@ -92,10 +93,28 @@ var color = albedo.sample(surface.uv)
 - **A variable of the type `GPU.Buffer<T>` is a buffer of records**, which the program hands to the stage whole. A stage reads one record with `get(index)`, an `Int32` from 0, which gives a `T`. `T` is a struct a stage can reach.
 	- The GPU reads the records by the rules of std430, under which a struct of numbers of 4 bytes has the layout it has in memory.
 - **A variable of the type `GPU.Texture2D` is a picture with its sampler.** A stage reads it with `sample(at)`, where `at` is a `Vec2` from (0, 0) to (1, 1), which gives a `Vec4`.
-- **A stage reads them through these functions only.** Reading a part of one (`models.count`), or writing one, is an error.
+- **A stage reads them through these functions only.** Reading a part of one (`models.count`) is an error. Only a compute stage writes a buffer, with `set`.
 - **Each has a binding in the stage that reads it**: the textures first and then the buffers, each kind in the order the module declares them, starting at 0. Uniforms count for themselves.
 - **In the program they are ordinary values.** A `Buffer<T>` refers to records in memory and `get` reads one, so a function that reads a buffer runs in the program too. A `Texture2D` has no pixels there, and `sample` gives black.
 - `resources(stage)` counts each ("The shader as a value").
+
+## Compute stages
+
+```ez
+func comp(index GPU.WorkIndex)
+{
+	var particle = particles.get(index.x)
+	particle.position.xyz += particle.velocity.xyz * step.seconds
+	particles.set(index.x, particle)
+}
+```
+
+- **`comp` is run once for each item of the work the program asks for.** It has no inputs and gives nothing back: it reads uniforms, buffers and textures, and writes buffers.
+- **It takes a `GPU.WorkIndex`, or nothing.** `index.x`, `index.y` and `index.z` say which item this run is for, each an `Int32` from 0. Any other parameter, or a result, is an error.
+- **`buffer.set(index, value)` writes a record.** A buffer the stage calls `set` on is one it writes; the others it only reads. In `vert` and `frag`, `set` is an error.
+- **Items are run in groups of 64 along `x`**, which is `workGroup` in `resources(GPU.Stage.comp)`. The program asks for a number of groups, so a stage may be run for an item past the end of its data, and checks its index against a count it is handed.
+- **Bindings**: the buffers the stage writes count from 0 among themselves, in the order the module declares them. Textures and the buffers it only reads count together as in the other stages. Uniforms count for themselves.
+- A shader module may have `comp` alongside `vert` and `frag`, or alone.
 
 ## What a stage can reach
 
@@ -107,6 +126,7 @@ A stage and every function it calls, in any module, are written for the GPU. Eac
 - A type that owns memory (`object`, `entity`, `piece`, `memory`, `error`, a collection), a `union`, and an `enum` (planned).
 - A function that calls itself, directly or through others.
 - A function that takes a type or a `def` as a parameter (planned).
+- A function that can fault or fail: a shader has nowhere to report it.
 - A C function, other than the ones a shader language has itself: `sqrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `pow`, `exp`, `log`, `floor`, `ceil`, `abs`, `min` and `max` of `Num32`. A stage reaches them through the functions of the number itself (`angle.cos()`, `n.max(0.0)`, `n.clamp(0.0, 1.0)`), which is the form to write.
 - `break` out of an outer loop from inside an inner one.
 - A call that hands one value to two parameters the function changes.
@@ -119,4 +139,4 @@ A struct, a function with `me`, an operator, `if`, `for`, `match` on a number, a
 - **`ez check` reads the stages and reports their errors.** It writes nothing.
 - **`ez build` turns each file into SPIR-V** with `glslangValidator`: `bin/Shaders/SPIRV/<Module.Path>.<stage>.spv`. A stage whose text has not changed is not compiled again.
 - The tool is found on the `PATH`, or at the path `EZ_GLSLANG` gives. A program with a shader module cannot be built without it.
-- The set of a uniform block is the one SDL's GPU API expects: 1 in the vertex stage and 3 in the fragment stage. Textures and buffers are in set 0 in the vertex stage and set 2 in the fragment stage.
+- The set of a uniform block is the one SDL's GPU API expects: 1 in the vertex stage and 3 in the fragment stage. Textures and buffers are in set 0 in the vertex stage and set 2 in the fragment stage. In a compute stage, textures and the buffers it reads are in set 0, the buffers it writes in set 1 and uniforms in set 2.

@@ -14,13 +14,15 @@ The examples load compiled shaders from `bin/Shaders` at run time.
 
 `Hello`, `Shapes`, `Physics`, `Planets` and `Fleet` use a shader written in Ez (`Rain.Shaders.VertColor`, in `Library/Rain/Shaders-Unlit.z`), which they hand to the render pipe by name. `ez build` writes and compiles it with the program, which needs `glslangValidator` on the `PATH`. They have no `SConstruct`.
 
-`Astroids` draws its meshes with a shader written in Ez (`Game/Shaders.z`), but its dust and compute shaders, and the shaders of `Animation`, are still GLSL files, and `ez` does not build those. Run `scons` in the example's folder to compile them into `bin/Shaders`:
+`Astroids` has its own shaders, also written in Ez (`Game/Shaders.z`): the one that draws its meshes, the one that draws its dust, and five compute stages that move its particles.
+
+The shaders of `Animation` are still GLSL files, and `ez` does not build those. Run `scons` in its folder to compile them into `bin/Shaders`:
 
 ```
 scons
 ```
 
-Do this once for each of the two, and again after a shader source changes. `bin` is not in the repository, so a fresh checkout has no shaders.
+Do this once, and again after a shader source changes. `bin` is not in the repository, so a fresh checkout has no shaders.
 
 **If an example stops at startup with `Unhandled fault: Problem`, the shaders are missing: run `scons` in its folder.** Do not copy shaders from another example's `bin`.
 

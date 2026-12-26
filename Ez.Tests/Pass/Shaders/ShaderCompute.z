@@ -1,0 +1,60 @@
+using Ez.Math
+
+# A compute stage: `comp` runs once for each item, reads and writes buffers, and gives nothing back.
+struct Particle { var me.position Vec4  var me.velocity Vec4 }
+struct Step { var me.count UInt32  var me.start UInt32  var me.spawn UInt32  var me.padding UInt32  var me.timing Vec4 }
+
+# A function outside the shader module is shared by the stage and the program. `Bool` is a value in a stage as anywhere.
+func isLive(particle Particle) Bool
+{
+	var hasSize = particle.position.w > 0.0
+	return hasSize and particle.velocity.w < 10.0
+}
+
+module Drift GPU.Shader
+{
+	var step Step
+	var wind GPU.Buffer<Vec4>
+	var particles GPU.Buffer<Particle>
+
+	func moved(particle Particle, push Vec4) Particle
+	{
+		var next = particle
+		next.position.xyz += (particle.velocity.xyz + push.xyz) * step.timing.x
+		next.velocity.w += step.timing.x
+		return next
+	}
+
+	func comp(index GPU.WorkIndex)
+	{
+		if UInt32::index.x >= step.count { return }
+
+		var particle = particles.get(index.x)
+		if isLive(particle) { particle = moved(particle, wind.get(0)) }
+		particles.set(index.x, particle)
+	}
+}
+
+func check(shader GPU.Shader)
+{
+	if shader.has(GPU.Stage.vert) { C.Lib.exit(1) }
+	if !shader.has(GPU.Stage.comp) { C.Lib.exit(2) }
+
+	# The step is a uniform, `wind` is only read, and `particles` is written.
+	var comp = shader.resources(GPU.Stage.comp)
+	if comp.uniformBuffers != 1 { C.Lib.exit(3) }
+	if comp.storageBuffers != 1 { C.Lib.exit(4) }
+	if comp.writtenBuffers != 1 { C.Lib.exit(5) }
+	if comp.workGroup != 64 { C.Lib.exit(6) }
+}
+
+init main()
+{
+	check(Drift)
+
+	# The same function runs in the program.
+	var one Particle
+	one.position = Vec4(0.0, 0.0, 0.0, 1.0)
+	one.velocity = Vec4(1.0, 0.0, 0.0, 0.0)
+	if !isLive(one) { C.Lib.exit(7) }
+}

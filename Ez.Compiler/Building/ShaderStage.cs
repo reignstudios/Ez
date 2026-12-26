@@ -21,7 +21,9 @@ internal sealed class ShaderStage
 {
 	internal const string vertex = "vert";
 	internal const string fragment = "frag";
-	internal static readonly string[] kinds = { vertex, fragment };
+	internal const string compute = "comp";
+	internal static readonly string[] kinds = { vertex, fragment, compute };
+	internal const int workGroup = 64; // How many items one group of a compute stage runs for.
 	internal const string positionField = "position";
 
 	internal Module module;
@@ -46,16 +48,25 @@ internal sealed class ShaderStage
 	internal List<IrLocal> buffers = new(); // The `GPU.Buffer<T>` variables the stage reads, and
 	internal List<IrLocal> textures = new(); // the `GPU.Texture2D` ones, each in the order the module declares them.
 	internal Dictionary<string, string> intrinsics = new(); // Library functions the shader language has its own form for, by the name they are called by.
+	internal List<string> writtenBuffers = new(); // Of the buffers: the ones a compute stage also writes, by symbol.
+	internal IrLocal? workIndex; // The `GPU.WorkIndex` parameter of a compute stage, when it has one.
+	internal const string bufferSet = "set";
 	internal const string bufferGet = "get";
 	internal const string textureSample = "sample";
 
 	// A function of `Ez.GPU` that a stage does not call as a function: reading a buffer, sampling a texture.
+	internal const string discard = "discard";
+
 	internal static string? intrinsicOf(FuncDefine define)
 	{
+		// `GPU.discard()`: a function of the module itself.
+		if (define.meToken == null && define.nameToken.isText(discard) && define.ownModule is Module { } gpu && gpu.nameToken.isText("GPU") && gpu.ownModule == Compiler.ezModule && define.ownDefine is not TypeDefine)
+			return discard;
 		if (define.ownDefine is not TypeDefine owner) return null;
 		var home = owner.ownModule;
 		if (home == null || !home.nameToken.isText("GPU") || home.ownModule != Compiler.ezModule) return null;
 		if (owner.nameToken.isText("Buffer") && define.nameToken.isText(bufferGet)) return bufferGet;
+		if (owner.nameToken.isText("Buffer") && define.nameToken.isText(bufferSet)) return bufferSet;
 		if (owner.nameToken.isText("Texture2D") && define.nameToken.isText(textureSample)) return textureSample;
 		return null;
 	}
@@ -160,7 +171,7 @@ internal sealed class ShaderStage
 			case IrTypeKind.Void: return;
 
 			case IrTypeKind.Primitive:
-				if (type.numeric == IrNumeric.None) return; // Bool.
+				if (type.numeric == IrNumeric.None || isBool(type)) return;
 				if (type.size == 4) return;
 				if (type.size == 8) throw this.refuse(function, statement, "hold a 64-bit number; its numbers are `Int32`, `UInt32` and `Num32`");
 				throw this.refuse(function, statement, $"hold a `{type.name}`; its numbers are `Int32`, `UInt32` and `Num32`");
@@ -247,11 +258,23 @@ internal sealed class ShaderStage
 		var symbol = statement.symbol!;
 		this.writes.TryGetValue(symbol, out var calleeWrites);
 		var writtenLocals = new List<IrLocal>();
-		if (calleeWrites == null && this.intrinsics.ContainsKey(symbol))
+		if (calleeWrites == null && this.intrinsics.TryGetValue(symbol, out var intrinsic))
 		{
 			// The receiver is read. A struct result is written through the last argument.
 			calleeWrites = new bool[statement.arguments!.Length];
-			if (calleeWrites.Length > 1) calleeWrites[calleeWrites.Length - 1] = true;
+			if (intrinsic == discard)
+			{
+				if (this.kind != fragment) throw this.refuse(function, statement, $"call `GPU.discard`: only `{fragment}` has a pixel to leave out");
+			}
+			else if (intrinsic == bufferSet)
+			{
+				// Writing a record changes what the program handed over, which only a compute stage may do.
+				if (this.kind != compute) throw this.refuse(function, statement, $"write a buffer: only `{compute}` does, with `set`");
+				var receiver = statement.arguments[0];
+				if (receiver.kind == IrValueKind.AddressOf && receiver.place!.kind == IrPlaceKind.Global && !this.writtenBuffers.Contains(receiver.place.symbol!))
+					this.writtenBuffers.Add(receiver.place.symbol!);
+			}
+			else if (calleeWrites.Length > 1) calleeWrites[calleeWrites.Length - 1] = true;
 		}
 
 		for (int i = 0; i < statement.arguments!.Length; ++i)
@@ -474,6 +497,12 @@ internal sealed class ShaderStage
 		return parts;
 	}
 
+	// `Bool` is one byte in memory, and the shader language's own `bool` in a stage.
+	internal static bool isBool(IrType type)
+	{
+		return type.kind == IrTypeKind.Primitive && type.size == 1 && type.name == "char";
+	}
+
 	private static bool isSlotNumber(IrType type)
 	{
 		return type.kind == IrTypeKind.Primitive && type.numeric != IrNumeric.None && type.size == 4;
@@ -508,8 +537,24 @@ internal sealed class ShaderStage
 	internal void resolveInterface(FuncDefine define)
 	{
 		this.result = this.entry.returnType.kind == IrTypeKind.Void ? null : this.entry.returnType;
+		if (this.kind == compute)
+		{
+			// A compute stage has no inputs and gives nothing back: it reads and writes buffers.
+			foreach (var parameter in this.entry.parameters)
+			{
+				if (parameter.type.kind == IrTypeKind.Pointer) this.result = parameter.type.target;
+				else if (!this.isLibraryType(parameter.type, "WorkIndex") || this.workIndex != null)
+					throw new Compiler.Error($"`{this.name()}` takes a `GPU.WorkIndex`, which says which item it runs for, and nothing else: {this.token.toError()}");
+				else this.workIndex = parameter;
+			}
+			if (this.result != null)
+				throw new Compiler.Error($"`{this.name()}` gives nothing back. What it computes it writes to a buffer with `set`: {this.token.toError()}");
+			return;
+		}
 		foreach (var parameter in this.entry.parameters)
 		{
+			if (this.isLibraryType(parameter.type, "WorkIndex"))
+				throw new Compiler.Error($"`GPU.WorkIndex` is a parameter of `{compute}`: {this.token.toError()}");
 			if (this.isLibraryType(parameter.type, "VertexIndex"))
 			{
 				// Which vertex and which instance the stage is run for: the pipeline gives both.
@@ -627,7 +672,7 @@ internal sealed class ShaderStage
 	{
 		if (type.kind != IrTypeKind.Struct)
 		{
-			if (type.numeric == IrNumeric.None) return gpu ? 4 : 1;
+			if (type.numeric == IrNumeric.None || isBool(type)) return gpu ? 4 : 1;
 			return type.size;
 		}
 
