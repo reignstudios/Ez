@@ -114,7 +114,7 @@ trait Carrier
 	
 	func me.form(angle Num)
 	{
-		me.orbit.set(2.2, 0.9, angle)
+		me.orbit.set(3.2, 0.9, angle)
 		me.orbit.bob(0.5, 1.6)          # Faster than the ship.
 		me.fighters = 3
 	}
@@ -138,13 +138,14 @@ entity MotherShip Node3D
 		
 		func me.launch(angle Num, speed Num, reload Num)
 		{
-			me.orbit.set(1.0, speed, angle)
+			me.orbit.set(1.7, speed, angle)
 			me.orbit.bob(0.35, 4.0)     # Faster than the wing.
 			me.scale.value = 0.0
 			me.fighter.reload = reload
 		}
 	}
 	
+	var me.name Text
 	var me.orbit Orbit                  # Its ring around the middle of the battle.
 	var me.scale Scale1D
 	var me.mesh MeshInstance3D
@@ -152,21 +153,23 @@ entity MotherShip Node3D
 	
 	var me.left as Carrier
 	{
-		var it.a as Craft { func it.report() { IO.print("Left A is hit") } }
-		var it.b as Craft { func it.report() { IO.print("Left B is hit") } }
-		var it.c as Craft { func it.report() { IO.print("Left C is hit") } }
+		var it.a as Craft { func it.report() { IO.print("`me.name`'s left A is hit") } }
+		var it.b as Craft { func it.report() { IO.print("`me.name`'s left B is hit") } }
+		var it.c as Craft { func it.report() { IO.print("`me.name`'s left C is hit") } }
 	}
 	
 	var me.right as Carrier
 	{
-		var it.a as Craft { func it.report() { IO.print("Right A is hit") } }
-		var it.b as Craft { func it.report() { IO.print("Right B is hit") } }
-		var it.c as Craft { func it.report() { IO.print("Right C is hit") } }
+		var it.a as Craft { func it.report() { IO.print("`me.name`'s right A is hit") } }
+		var it.b as Craft { func it.report() { IO.print("`me.name`'s right B is hit") } }
+		var it.c as Craft { func it.report() { IO.print("`me.name`'s right C is hit") } }
 	}
 	
 	init(ring Int, target Int, hullMesh MeshResource3D, fighterMesh MeshResource3D)
 	{
 		me.base()
+		me.name = "Mothership `ring`"
+		
 		me.orbit = Orbit()
 		me.orbit.set(3.5 + ring * 4.0, 0.4 - ring * 0.07, (C.Lib.rand() % 628) / 100.0)
 		me.orbit.bob(0.8, 0.7)          # Slowly.
