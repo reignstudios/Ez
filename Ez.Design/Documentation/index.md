@@ -36,7 +36,7 @@ Each page covers one feature: what it is, why it exists, an example that compile
 | [Modules](Modules/index.md) | Files, packages, `using`, field access, the entry point |
 | [ECS](ECS/index.md) | Entities, aspects and `all` loops |
 | [Library](Library/index.md) | Text, collections, output, math, raw memory |
-| [C interop](C-Interop/index.md) | Pointers, `@extern`, variadic calls, layout |
+| [C interop](C-Interop/index.md) | Pointers, `@C`, variadic calls, layout |
 | [Tooling](Tooling/index.md) | The `ez` command, configuration, the build cache, C compilers |
 
 Two indexes list everything by name: the [keyword index](KeywordIndex.md) and the [attribute index](AttributeIndex.md).

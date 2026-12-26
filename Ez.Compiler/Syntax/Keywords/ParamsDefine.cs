@@ -72,7 +72,7 @@ public class ParamDefine : DataDefine
 	}
 }
 
-// The trailing `...` of an `@extern` C function: it has no name or type and accepts any remaining arguments.
+// The trailing `...` of an `@C` C function: it has no name or type and accepts any remaining arguments.
 public class VarArgsParamDefine : ParamDefine
 {
 	public VarArgsParamDefine(Module? ownModule, KeyDefine? ownDefine, Scope? ownScope, Token operToken)

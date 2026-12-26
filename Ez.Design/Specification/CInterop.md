@@ -4,32 +4,32 @@ Part of the [Ez language specification](../Overview.md).
 
 Raw pointers and casts are in [TypeMarks.md](TypeMarks.md). `@integer` and `@decimal` are in [Numerics.md](Numerics.md).
 
-## `@extern` declarations
+## `@C` declarations
 
-`@extern` binds an Ez declaration to something that C already defines. It is written after the declaration, like every attribute.
+`@C` binds an Ez declaration to something that C already defines. It is written after the declaration, like every attribute.
 
 ```Ez
-using @extern("string.h")
+using @C("string.h")
 
-struct Div @extern("div_t", 8, 4)
-func strlen(str const Char*) Size @extern("strlen")
+struct Div @C("div_t", 8, 4)
+func strlen(str const Char*) Size @C("strlen")
 ```
 
-- `func name(parameters) Result @extern("symbol")` declares a C function. It has no body, and a call to it is a call to `symbol` with C's own calling convention ([CallingConventions.md](CallingConventions.md)).
-- `struct Name @extern("c type")` names a C type. With a name only the type is opaque: it can be used behind a pointer, and its layout is not known to Ez. With a size and an alignment (below) it can be held by value and queried.
-- `using @extern("header.h")` includes a C header in the generated code of the module, for the declarations that need it ([Modules.md](Modules.md)).
-- An `@extern` function cannot `fail` or `fault` ([Errors.md](Errors.md), "Effects"). It is taken to write every borrowed parameter that is not `const` ([Modules.md](Modules.md), "What counts as a write").
+- `func name(parameters) Result @C("symbol")` declares a C function. It has no body, and a call to it is a call to `symbol` with C's own calling convention ([CallingConventions.md](CallingConventions.md)).
+- `struct Name @C("c type")` names a C type. With a name only the type is opaque: it can be used behind a pointer, and its layout is not known to Ez. With a size and an alignment (below) it can be held by value and queried.
+- `using @C("header.h")` includes a C header in the generated code of the module, for the declarations that need it ([Modules.md](Modules.md)).
+- An `@C` function cannot `fail` or `fault` ([Errors.md](Errors.md), "Effects"). It is taken to write every borrowed parameter that is not `const` ([Modules.md](Modules.md), "What counts as a write").
 - The library module `C` and its children (`C.Lib`, `C.IO`, `C.String`, `C.Math`, ...) declare the C standard library this way.
 - Renaming the attribute to `@C` is planned (`TODO.md`).
 
-## Layout queries and `@extern` layouts
+## Layout queries and `@C` layouts
 
 - `T.memSize` and `T.memAlignment` are Ez compile-time `Count` values, computed for the target of the build from its profile ([Modules.md](Modules.md), "The target profile"), and confirmed by the C compiler when the C is built. They describe the concrete instance, including inherited storage; an explicit pointer type describes the pointer instead. C's layout operators remain direct C mappings: `C.sizeof(T)`, `C.alignof(T)` and `C.offsetof(T, member)` are evaluated by the C compiler.
-- For layout queries, declare foreign layouts with `@extern("name", size, alignment)`. Both arguments must be integer compile-time expressions. The target layout constants, such as `RAM.addrSize` and `RAM.addrAlignment`, are in the library module `Ez.RAM` and are read as `RAM.addrSize`; their values come from the target profile. A name-only declaration can still be used for opaque types behind pointers.
+- For layout queries, declare foreign layouts with `@C("name", size, alignment)`. Both arguments must be integer compile-time expressions. The target layout constants, such as `RAM.addrSize` and `RAM.addrAlignment`, are in the library module `Ez.RAM` and are read as `RAM.addrSize`; their values come from the target profile. A name-only declaration can still be used for opaque types behind pointers.
 
 ## C variadic functions
 
-An `@extern` `func` can end its parameter list with `...`, as in `func printf(format const Char*, ...) Int @extern("printf")`. It must be the last parameter and follow at least one named parameter. A call must supply every named parameter and can pass any number of further values, which are not type-checked and are passed as written (C applies its default argument promotions). Variadic arguments cannot take ownership. Functions with an Ez body cannot declare `...`. A new `Text` in a variadic position (a `+` chain, a constructor result) is lent: a temporary holds it, its characters are passed, and it is dropped when the call returns.
+An `@C` `func` can end its parameter list with `...`, as in `func printf(format const Char*, ...) Int @C("printf")`. It must be the last parameter and follow at least one named parameter. A call must supply every named parameter and can pass any number of further values, which are not type-checked and are passed as written (C applies its default argument promotions). Variadic arguments cannot take ownership. Functions with an Ez body cannot declare `...`. A new `Text` in a variadic position (a `+` chain, a constructor result) is lent: a temporary holds it, its characters are passed, and it is dropped when the call returns.
 
 `@noFormat` on a function refuses a formatted text literal as any of its arguments ([Types.md](Types.md#text)). The C format functions carry it.
 

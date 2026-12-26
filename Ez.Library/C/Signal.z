@@ -1,4 +1,4 @@
-using @extern("signal.h")
+using @C("signal.h")
 
 # Library Types
 #struct SigAtomic @exter("sig_atomic_t")
@@ -16,5 +16,5 @@ using @extern("signal.h")
 #def SIGTERM SigAtomic* @exter("SIGTERM")
 
 # Library Functions
-#func signal(sig Int*, fun SignalFunc*) Int @extern("signal")
-func raise(sig Int) Int @extern("raise")
+#func signal(sig Int*, fun SignalFunc*) Int @C("signal")
+func raise(sig Int) Int @C("raise")

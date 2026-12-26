@@ -1,0 +1,7 @@
+# A module takes no attribute but `@GPU`.
+module Hidden @hidden
+{
+	func one() Int { return 1 }
+}
+
+init main() { IO.print("`Hidden.one()`") }

@@ -1,296 +1,296 @@
-using @extern("math.h")
+using @C("math.h")
 
 # Types
-#struct FloatT @extern("float_t") # C99
-#struct DoubleT @extern("double_t") # C99
+#struct FloatT @C("float_t") # C99
+#struct DoubleT @C("double_t") # C99
 
 # Defines
-#def HUGE_VAL  Double  @extern("HUGE_VAL")
-#def HUGE_VALF Float   @extern("HUGE_VALF") # C99
-#def HUGE_VALL LDouble @extern("HUGE_VALL") # C99
+#def HUGE_VAL  Double  @C("HUGE_VAL")
+#def HUGE_VALF Float   @C("HUGE_VALF") # C99
+#def HUGE_VALL LDouble @C("HUGE_VALL") # C99
 
-#def INFINITY Float @extern("INFINITY")
+#def INFINITY Float @C("INFINITY")
 
-#def NAN Float @extern("NAN")
+#def NAN Float @C("NAN")
 
 # Basic Operations.
-func fabs (n Double ) Double  @extern("fabs" )
-func fabsf(n Float  ) Float   @extern("fabsf") # C99
-func fabsl(n LDouble) LDouble @extern("fabsf") # C99
-#func fabsd32 (n Decimal32 ) Decimal32  @extern("fabsd32") # C23
-#func fabsd64 (n Decimal64 ) Decimal64  @extern("fabsd32") # C23
-#func fabsd128(n Decimal128) Decimal128 @extern("fabsd32") # C23
+func fabs (n Double ) Double  @C("fabs" )
+func fabsf(n Float  ) Float   @C("fabsf") # C99
+func fabsl(n LDouble) LDouble @C("fabsf") # C99
+#func fabsd32 (n Decimal32 ) Decimal32  @C("fabsd32") # C23
+#func fabsd64 (n Decimal64 ) Decimal64  @C("fabsd32") # C23
+#func fabsd128(n Decimal128) Decimal128 @C("fabsd32") # C23
 
-func fmod (x Double , y Double ) Double  @extern("fmod" )
-func fmodf(x Float  , y Float  ) Float   @extern("fmodf") # C99
-func fmodl(x LDouble, y LDouble) LDouble @extern("fmodl") # C99
+func fmod (x Double , y Double ) Double  @C("fmod" )
+func fmodf(x Float  , y Float  ) Float   @C("fmodf") # C99
+func fmodl(x LDouble, y LDouble) LDouble @C("fmodl") # C99
 
-func remainder (x Double , y Double ) Double  @extern("remainder" ) # C99
-func remainderf(x Float  , y Float  ) Float   @extern("remainderf") # C99
-func remainderl(x LDouble, y LDouble) LDouble @extern("remainderl") # C99
+func remainder (x Double , y Double ) Double  @C("remainder" ) # C99
+func remainderf(x Float  , y Float  ) Float   @C("remainderf") # C99
+func remainderl(x LDouble, y LDouble) LDouble @C("remainderl") # C99
 
-func remquo (x Double , y Double ) Double  @extern("remquo" ) # C99
-func remquof(x Float  , y Float  ) Float   @extern("remquof") # C99
-func remquol(x LDouble, y LDouble) LDouble @extern("remquol") # C99
+func remquo (x Double , y Double ) Double  @C("remquo" ) # C99
+func remquof(x Float  , y Float  ) Float   @C("remquof") # C99
+func remquol(x LDouble, y LDouble) LDouble @C("remquol") # C99
 
-func fma (x Double , y Double ) Double  @extern("fma" ) # C99
-func fmaf(x Float  , y Float  ) Float   @extern("fmaf") # C99
-func fmal(x LDouble, y LDouble) LDouble @extern("fmal") # C99
+func fma (x Double , y Double ) Double  @C("fma" ) # C99
+func fmaf(x Float  , y Float  ) Float   @C("fmaf") # C99
+func fmal(x LDouble, y LDouble) LDouble @C("fmal") # C99
 
-func fmax (x Double , y Double ) Double  @extern("fmax" ) # C99
-func fmaxf(x Float  , y Float  ) Float   @extern("fmaxf") # C99
-func fmaxl(x LDouble, y LDouble) LDouble @extern("fmaxl") # C99
+func fmax (x Double , y Double ) Double  @C("fmax" ) # C99
+func fmaxf(x Float  , y Float  ) Float   @C("fmaxf") # C99
+func fmaxl(x LDouble, y LDouble) LDouble @C("fmaxl") # C99
 
-func fmin (x Double , y Double ) Double  @extern("fmin" ) # C99
-func fminf(x Float  , y Float  ) Float   @extern("fminf") # C99
-func fminl(x LDouble, y LDouble) LDouble @extern("fminl") # C99
+func fmin (x Double , y Double ) Double  @C("fmin" ) # C99
+func fminf(x Float  , y Float  ) Float   @C("fminf") # C99
+func fminl(x LDouble, y LDouble) LDouble @C("fminl") # C99
 
-func fdim (x Double , y Double ) Double  @extern("fdim" ) # C99
-func fdimf(x Float  , y Float  ) Float   @extern("fdimf") # C99
-func fdiml(x LDouble, y LDouble) LDouble @extern("fdiml") # C99
+func fdim (x Double , y Double ) Double  @C("fdim" ) # C99
+func fdimf(x Float  , y Float  ) Float   @C("fdimf") # C99
+func fdiml(x LDouble, y LDouble) LDouble @C("fdiml") # C99
 
-func nan (str const Char*) Double  @extern("nan" ) # C99
-func nanf(str const Char*) Float   @extern("nanf") # C99
-func nanl(str const Char*) LDouble @extern("nanl") # C99
-#func nand32 (str Char*) Decimal32  @extern("nand32" ) # C23
-#func nand64 (str Char*) Decimal64  @extern("nand64" ) # C23
-#func nand128(str Char*) Decimal128 @extern("nand128") # C23
+func nan (str const Char*) Double  @C("nan" ) # C99
+func nanf(str const Char*) Float   @C("nanf") # C99
+func nanl(str const Char*) LDouble @C("nanl") # C99
+#func nand32 (str Char*) Decimal32  @C("nand32" ) # C23
+#func nand64 (str Char*) Decimal64  @C("nand64" ) # C23
+#func nand128(str Char*) Decimal128 @C("nand128") # C23
 
 # Exponetial Operations.
-func exp (n Double ) Double  @extern("exp" )
-func expf(n Float  ) Float   @extern("expf") # C99
-func expl(n LDouble) LDouble @extern("expl") # C99
+func exp (n Double ) Double  @C("exp" )
+func expf(n Float  ) Float   @C("expf") # C99
+func expl(n LDouble) LDouble @C("expl") # C99
 
-func exp2 (n Double ) Double  @extern("exp2" )
-func exp2f(n Float  ) Float   @extern("exp2f") # C99
-func exp2l(n LDouble) LDouble @extern("exp2l") # C99
+func exp2 (n Double ) Double  @C("exp2" )
+func exp2f(n Float  ) Float   @C("exp2f") # C99
+func exp2l(n LDouble) LDouble @C("exp2l") # C99
 
-func expm1 (n Double ) Double  @extern("expm1" )
-func expm1f(n Float  ) Float   @extern("expm1f") # C99
-func expm1l(n LDouble) LDouble @extern("expm1l") # C99
+func expm1 (n Double ) Double  @C("expm1" )
+func expm1f(n Float  ) Float   @C("expm1f") # C99
+func expm1l(n LDouble) LDouble @C("expm1l") # C99
 
-func log (n Double ) Double  @extern("log" )
-func logf(n Float  ) Float   @extern("logf") # C99
-func logl(n LDouble) LDouble @extern("logl") # C99
+func log (n Double ) Double  @C("log" )
+func logf(n Float  ) Float   @C("logf") # C99
+func logl(n LDouble) LDouble @C("logl") # C99
 
-func log10 (n Double ) Double  @extern("log10" )
-func log10f(n Float  ) Float   @extern("log10f") # C99
-func log10l(n LDouble) LDouble @extern("log10l") # C99
+func log10 (n Double ) Double  @C("log10" )
+func log10f(n Float  ) Float   @C("log10f") # C99
+func log10l(n LDouble) LDouble @C("log10l") # C99
 
-func log2 (n Double ) Double  @extern("log2" )
-func log2f(n Float  ) Float   @extern("log2f") # C99
-func log2l(n LDouble) LDouble @extern("log2l") # C99
+func log2 (n Double ) Double  @C("log2" )
+func log2f(n Float  ) Float   @C("log2f") # C99
+func log2l(n LDouble) LDouble @C("log2l") # C99
 
-func log1p (n Double ) Double  @extern("log1p" )
-func log1pf(n Float  ) Float   @extern("log1pf") # C99
-func log1pl(n LDouble) LDouble @extern("log1pl") # C99
+func log1p (n Double ) Double  @C("log1p" )
+func log1pf(n Float  ) Float   @C("log1pf") # C99
+func log1pl(n LDouble) LDouble @C("log1pl") # C99
 
 # Power Functions.
-func pow (x Double , y Double ) Double  @extern("pow" )
-func powf(x Float  , y Float  ) Float   @extern("powf") # C99
-func powl(x LDouble, y LDouble) LDouble @extern("powl") # C99
+func pow (x Double , y Double ) Double  @C("pow" )
+func powf(x Float  , y Float  ) Float   @C("powf") # C99
+func powl(x LDouble, y LDouble) LDouble @C("powl") # C99
 
-func sqrt (n Double ) Double  @extern("sqrt" )
-func sqrtf(n Float  ) Float   @extern("sqrtf") # C99
-func sqrtl(n LDouble) LDouble @extern("sqrtl") # C99
+func sqrt (n Double ) Double  @C("sqrt" )
+func sqrtf(n Float  ) Float   @C("sqrtf") # C99
+func sqrtl(n LDouble) LDouble @C("sqrtl") # C99
 
-func cbrt (n Double ) Double  @extern("cbrt" ) # C99
-func cbrtf(n Float  ) Float   @extern("cbrtf") # C99
-func cbrtl(n LDouble) LDouble @extern("cbrtl") # C99
+func cbrt (n Double ) Double  @C("cbrt" ) # C99
+func cbrtf(n Float  ) Float   @C("cbrtf") # C99
+func cbrtl(n LDouble) LDouble @C("cbrtl") # C99
 
-func hypot (x Double , y Double ) Double  @extern("hypot" ) # C99
-func hypotf(x Float  , y Float  ) Float   @extern("hypotf") # C99
-func hypotl(x LDouble, y LDouble) LDouble @extern("hypotl") # C99
+func hypot (x Double , y Double ) Double  @C("hypot" ) # C99
+func hypotf(x Float  , y Float  ) Float   @C("hypotf") # C99
+func hypotl(x LDouble, y LDouble) LDouble @C("hypotl") # C99
 
 # Trigonometric Functions.
-func sin (n Double ) Double  @extern("sin" )
-func sinf(n Float  ) Float   @extern("sinf") # C99
-func sinl(n LDouble) LDouble @extern("sinl") # C99
-#func sind32 (arg Char*) Decimal32  @extern("sind32" ) # C23
-#func sind64 (arg Char*) Decimal64  @extern("sind64" ) # C23
-#func sind128(arg Char*) Decimal128 @extern("sind128") # C23
+func sin (n Double ) Double  @C("sin" )
+func sinf(n Float  ) Float   @C("sinf") # C99
+func sinl(n LDouble) LDouble @C("sinl") # C99
+#func sind32 (arg Char*) Decimal32  @C("sind32" ) # C23
+#func sind64 (arg Char*) Decimal64  @C("sind64" ) # C23
+#func sind128(arg Char*) Decimal128 @C("sind128") # C23
 
-func cos (n Double ) Double  @extern("cos" )
-func cosf(n Float  ) Float   @extern("cosf") # C99
-func cosl(n LDouble) LDouble @extern("cosl") # C99
-#func cosd32 (arg Char*) Decimal32  @extern("cosd32" ) # C23
-#func cosd64 (arg Char*) Decimal64  @extern("cosd64" ) # C23
-#func cosd128(arg Char*) Decimal128 @extern("cosd128") # C23
+func cos (n Double ) Double  @C("cos" )
+func cosf(n Float  ) Float   @C("cosf") # C99
+func cosl(n LDouble) LDouble @C("cosl") # C99
+#func cosd32 (arg Char*) Decimal32  @C("cosd32" ) # C23
+#func cosd64 (arg Char*) Decimal64  @C("cosd64" ) # C23
+#func cosd128(arg Char*) Decimal128 @C("cosd128") # C23
 
-func tan (n Double ) Double  @extern("tan" )
-func tanf(n Float  ) Float   @extern("tanf") # C99
-func tanl(n LDouble) LDouble @extern("tanl") # C99
-#func tand32 (arg Char*) Decimal32  @extern("tand32" ) # C23
-#func tand64 (arg Char*) Decimal64  @extern("tand64" ) # C23
-#func tand128(arg Char*) Decimal128 @extern("tand128") # C23
+func tan (n Double ) Double  @C("tan" )
+func tanf(n Float  ) Float   @C("tanf") # C99
+func tanl(n LDouble) LDouble @C("tanl") # C99
+#func tand32 (arg Char*) Decimal32  @C("tand32" ) # C23
+#func tand64 (arg Char*) Decimal64  @C("tand64" ) # C23
+#func tand128(arg Char*) Decimal128 @C("tand128") # C23
 
-func asin (n Double ) Double  @extern("asin" )
-func asinf(n Float  ) Float   @extern("asinf") # C99
-func asinl(n LDouble) LDouble @extern("asinl") # C99
-#func asind32 (arg Char*) Decimal32  @extern("asind32" ) # C23
-#func asind64 (arg Char*) Decimal64  @extern("asind64" ) # C23
-#func asind128(arg Char*) Decimal128 @extern("asind128") # C23
+func asin (n Double ) Double  @C("asin" )
+func asinf(n Float  ) Float   @C("asinf") # C99
+func asinl(n LDouble) LDouble @C("asinl") # C99
+#func asind32 (arg Char*) Decimal32  @C("asind32" ) # C23
+#func asind64 (arg Char*) Decimal64  @C("asind64" ) # C23
+#func asind128(arg Char*) Decimal128 @C("asind128") # C23
 
-func acos (n Double ) Double  @extern("acos" )
-func acosf(n Float  ) Float   @extern("acosf") # C99
-func acosl(n LDouble) LDouble @extern("acosl") # C99
-#func acosd32 (arg Char*) Decimal32  @extern("acosd32" ) # C23
-#func acosd64 (arg Char*) Decimal64  @extern("acosd64" ) # C23
-#func acosd128(arg Char*) Decimal128 @extern("acosd128") # C23
+func acos (n Double ) Double  @C("acos" )
+func acosf(n Float  ) Float   @C("acosf") # C99
+func acosl(n LDouble) LDouble @C("acosl") # C99
+#func acosd32 (arg Char*) Decimal32  @C("acosd32" ) # C23
+#func acosd64 (arg Char*) Decimal64  @C("acosd64" ) # C23
+#func acosd128(arg Char*) Decimal128 @C("acosd128") # C23
 
-func atan (n Double ) Double  @extern("atan" )
-func atanf(n Float  ) Float   @extern("atanf") # C99
-func atanl(n LDouble) LDouble @extern("atanl") # C99
-#func atand32 (arg Char*) Decimal32  @extern("atand32" ) # C23
-#func atand64 (arg Char*) Decimal64  @extern("atand64" ) # C23
-#func atand128(arg Char*) Decimal128 @extern("atand128") # C23
+func atan (n Double ) Double  @C("atan" )
+func atanf(n Float  ) Float   @C("atanf") # C99
+func atanl(n LDouble) LDouble @C("atanl") # C99
+#func atand32 (arg Char*) Decimal32  @C("atand32" ) # C23
+#func atand64 (arg Char*) Decimal64  @C("atand64" ) # C23
+#func atand128(arg Char*) Decimal128 @C("atand128") # C23
 
-func atan2 (y Double , x Double ) Double  @extern("atan2" ) # C99
-func atan2f(y Float  , x Float  ) Float   @extern("atan2f") # C99
-func atan2l(y LDouble, x LDouble) LDouble @extern("atan2l") # C99
-#func atan2d32 (y Decimal32 , x Decimal32 ) Decimal32  @extern("atan2d32" ) # C23
-#func atan2d64 (y Decimal64 , x Decimal64 ) Decimal64  @extern("atan2d64" ) # C23
-#func atan2d128(y Decimal128, x Decimal128) Decimal128 @extern("atan2d128") # C23
+func atan2 (y Double , x Double ) Double  @C("atan2" ) # C99
+func atan2f(y Float  , x Float  ) Float   @C("atan2f") # C99
+func atan2l(y LDouble, x LDouble) LDouble @C("atan2l") # C99
+#func atan2d32 (y Decimal32 , x Decimal32 ) Decimal32  @C("atan2d32" ) # C23
+#func atan2d64 (y Decimal64 , x Decimal64 ) Decimal64  @C("atan2d64" ) # C23
+#func atan2d128(y Decimal128, x Decimal128) Decimal128 @C("atan2d128") # C23
 
 # Hyperbolic Functions.
-func sinh (n Double ) Double  @extern("sinh" )
-func sinhf(n Float  ) Float   @extern("sinhf") # C99
-func sinhl(n LDouble) LDouble @extern("sinhl") # C99
+func sinh (n Double ) Double  @C("sinh" )
+func sinhf(n Float  ) Float   @C("sinhf") # C99
+func sinhl(n LDouble) LDouble @C("sinhl") # C99
 
-func cosh (n Double ) Double  @extern("cosh" )
-func coshf(n Float  ) Float   @extern("coshf") # C99
-func coshl(n LDouble) LDouble @extern("coshl") # C99
+func cosh (n Double ) Double  @C("cosh" )
+func coshf(n Float  ) Float   @C("coshf") # C99
+func coshl(n LDouble) LDouble @C("coshl") # C99
 
-func tanh (n Double ) Double  @extern("tanh" )
-func tanhf(n Float  ) Float   @extern("tanhf") # C99
-func tanhl(n LDouble) LDouble @extern("tanhl") # C99
+func tanh (n Double ) Double  @C("tanh" )
+func tanhf(n Float  ) Float   @C("tanhf") # C99
+func tanhl(n LDouble) LDouble @C("tanhl") # C99
 
-func asinh (n Double ) Double  @extern("asinh" )
-func asinhf(n Float  ) Float   @extern("asinhf") # C99
-func asinhl(n LDouble) LDouble @extern("asinhl") # C99
+func asinh (n Double ) Double  @C("asinh" )
+func asinhf(n Float  ) Float   @C("asinhf") # C99
+func asinhl(n LDouble) LDouble @C("asinhl") # C99
 
-func acosh (n Double ) Double  @extern("acosh" )
-func acoshf(n Float  ) Float   @extern("acoshf") # C99
-func acoshl(n LDouble) LDouble @extern("acoshl") # C99
+func acosh (n Double ) Double  @C("acosh" )
+func acoshf(n Float  ) Float   @C("acoshf") # C99
+func acoshl(n LDouble) LDouble @C("acoshl") # C99
 
-func atanh (n Double ) Double  @extern("atanh" )
-func atanhf(n Float  ) Float   @extern("atanhf") # C99
-func atanhl(n LDouble) LDouble @extern("atanhl") # C99
+func atanh (n Double ) Double  @C("atanh" )
+func atanhf(n Float  ) Float   @C("atanhf") # C99
+func atanhl(n LDouble) LDouble @C("atanhl") # C99
 
 # Error Functions.
-func erf (n Double ) Double  @extern("erf" ) # C99
-func erff(n Float  ) Float   @extern("erff") # C99
-func erfl(n LDouble) LDouble @extern("erfl") # C99
+func erf (n Double ) Double  @C("erf" ) # C99
+func erff(n Float  ) Float   @C("erff") # C99
+func erfl(n LDouble) LDouble @C("erfl") # C99
 
-func erfc (n Double ) Double  @extern("erfc" ) # C99
-func erfcf(n Float  ) Float   @extern("erfcf") # C99
-func erfcl(n LDouble) LDouble @extern("erfcl") # C99
+func erfc (n Double ) Double  @C("erfc" ) # C99
+func erfcf(n Float  ) Float   @C("erfcf") # C99
+func erfcl(n LDouble) LDouble @C("erfcl") # C99
 
 # Gamma Functions.
-func tgamma (n Double ) Double  @extern("tgamma" ) # C99
-func tgammaf(n Float  ) Float   @extern("tgammaf") # C99
-func tgammal(n LDouble) LDouble @extern("tgammal") # C99
+func tgamma (n Double ) Double  @C("tgamma" ) # C99
+func tgammaf(n Float  ) Float   @C("tgammaf") # C99
+func tgammal(n LDouble) LDouble @C("tgammal") # C99
 
-func lgamma (n Double ) Double  @extern("lgamma" ) # C99
-func lgammaf(n Float  ) Float   @extern("lgammaf") # C99
-func lgammal(n LDouble) LDouble @extern("lgammal") # C99
+func lgamma (n Double ) Double  @C("lgamma" ) # C99
+func lgammaf(n Float  ) Float   @C("lgammaf") # C99
+func lgammal(n LDouble) LDouble @C("lgammal") # C99
 
 # Nearest Integer/Floating-point Operations.
-func ceil (n Double ) Double  @extern("ceil" )
-func ceilf(n Float  ) Float   @extern("ceilf") # C99
-func ceill(n LDouble) LDouble @extern("ceill") # C99
+func ceil (n Double ) Double  @C("ceil" )
+func ceilf(n Float  ) Float   @C("ceilf") # C99
+func ceill(n LDouble) LDouble @C("ceill") # C99
 
-func floor (n Double ) Double  @extern("floor" )
-func floorf(n Float  ) Float   @extern("floorf") # C99
-func floorl(n LDouble) LDouble @extern("floorl") # C99
+func floor (n Double ) Double  @C("floor" )
+func floorf(n Float  ) Float   @C("floorf") # C99
+func floorl(n LDouble) LDouble @C("floorl") # C99
 
-func trunc (n Double ) Double  @extern("trunc" ) # C99
-func truncf(n Float  ) Float   @extern("truncf") # C99
-func truncl(n LDouble) LDouble @extern("truncl") # C99
+func trunc (n Double ) Double  @C("trunc" ) # C99
+func truncf(n Float  ) Float   @C("truncf") # C99
+func truncl(n LDouble) LDouble @C("truncl") # C99
 
-func round (n Double ) Double  @extern("round" ) # C99
-func roundf(n Float  ) Float   @extern("roundf") # C99
-func roundl(n LDouble) LDouble @extern("roundl") # C99
+func round (n Double ) Double  @C("round" ) # C99
+func roundf(n Float  ) Float   @C("roundf") # C99
+func roundl(n LDouble) LDouble @C("roundl") # C99
 
-func lround (n Double ) Long @extern("lround" ) # C99
-func lroundf(n Float  ) Long @extern("lroundf") # C99
-func lroundl(n LDouble) Long @extern("lroundl") # C99
+func lround (n Double ) Long @C("lround" ) # C99
+func lroundf(n Float  ) Long @C("lroundf") # C99
+func lroundl(n LDouble) Long @C("lroundl") # C99
 
-func llround (n Double ) LLong @extern("llround" ) # C99
-func llroundf(n Float  ) LLong @extern("llroundf") # C99
-func llroundl(n LDouble) LLong @extern("llroundl") # C99
+func llround (n Double ) LLong @C("llround" ) # C99
+func llroundf(n Float  ) LLong @C("llroundf") # C99
+func llroundl(n LDouble) LLong @C("llroundl") # C99
 
-func nearbyint (n Double ) Double  @extern("nearbyint" ) # C99
-func nearbyintf(n Float  ) Float   @extern("nearbyintf") # C99
-func nearbyintl(n LDouble) LDouble @extern("nearbyintl") # C99
+func nearbyint (n Double ) Double  @C("nearbyint" ) # C99
+func nearbyintf(n Float  ) Float   @C("nearbyintf") # C99
+func nearbyintl(n LDouble) LDouble @C("nearbyintl") # C99
 
-func rint (n Double ) Double  @extern("rint" ) # C99
-func rintf(n Float  ) Float   @extern("rintf") # C99
-func rintl(n LDouble) LDouble @extern("rintl") # C99
+func rint (n Double ) Double  @C("rint" ) # C99
+func rintf(n Float  ) Float   @C("rintf") # C99
+func rintl(n LDouble) LDouble @C("rintl") # C99
 
-func lrint (n Double ) Long @extern("lrint" ) # C99
-func lrintf(n Float  ) Long @extern("lrintf") # C99
-func lrintl(n LDouble) Long @extern("lrintl") # C99
+func lrint (n Double ) Long @C("lrint" ) # C99
+func lrintf(n Float  ) Long @C("lrintf") # C99
+func lrintl(n LDouble) Long @C("lrintl") # C99
 
-func llrint (n Double ) LLong @extern("llrint" ) # C99
-func llrintf(n Float  ) LLong @extern("llrintf") # C99
-func llrintl(n LDouble) LLong @extern("llrintl") # C99
+func llrint (n Double ) LLong @C("llrint" ) # C99
+func llrintf(n Float  ) LLong @C("llrintf") # C99
+func llrintl(n LDouble) LLong @C("llrintl") # C99
 
 # Floating-point Manipulation Functions.
-func frexp (n Double , exp Int*) Double  @extern("frexp" )
-func frexpf(n Float  , exp Int*) Float   @extern("frexpf") # C99
-func frexpl(n LDouble, exp Int*) LDouble @extern("frexpl") # C99
+func frexp (n Double , exp Int*) Double  @C("frexp" )
+func frexpf(n Float  , exp Int*) Float   @C("frexpf") # C99
+func frexpl(n LDouble, exp Int*) LDouble @C("frexpl") # C99
 
-func ldexp (n Double , exp Int) Double  @extern("ldexp" )
-func ldexpf(n Float  , exp Int) Float   @extern("ldexpf") # C99
-func ldexpl(n LDouble, exp Int) LDouble @extern("ldexpl") # C99
+func ldexp (n Double , exp Int) Double  @C("ldexp" )
+func ldexpf(n Float  , exp Int) Float   @C("ldexpf") # C99
+func ldexpl(n LDouble, exp Int) LDouble @C("ldexpl") # C99
 
-func modf (n Double , iptr Double*) Double  @extern("modf" )
-func modff(n Float  , iptr Float*) Float   @extern("modff") # C99
-func modfl(n LDouble, iptr LDouble*) LDouble @extern("modfl") # C99
+func modf (n Double , iptr Double*) Double  @C("modf" )
+func modff(n Float  , iptr Float*) Float   @C("modff") # C99
+func modfl(n LDouble, iptr LDouble*) LDouble @C("modfl") # C99
 
-func scalbn (n Double , exp Int) Double  @extern("scalbn" ) # C99
-func scalbnf(n Float  , exp Int) Float   @extern("scalbnf") # C99
-func scalbnl(n LDouble, exp Int) LDouble @extern("scalbnl") # C99
+func scalbn (n Double , exp Int) Double  @C("scalbn" ) # C99
+func scalbnf(n Float  , exp Int) Float   @C("scalbnf") # C99
+func scalbnl(n LDouble, exp Int) LDouble @C("scalbnl") # C99
 
-func scalbln (n Double , exp Int) Double  @extern("scalbln" ) # C99
-func scalblnf(n Float  , exp Int) Float   @extern("scalblnf") # C99
-func scalblnl(n LDouble, exp Int) LDouble @extern("scalblnl") # C99
+func scalbln (n Double , exp Int) Double  @C("scalbln" ) # C99
+func scalblnf(n Float  , exp Int) Float   @C("scalblnf") # C99
+func scalblnl(n LDouble, exp Int) LDouble @C("scalblnl") # C99
 
-func ilogb (n Double ) LLong @extern("ilogb" ) # C99
-func ilogbf(n Float  ) LLong @extern("ilogbf") # C99
-func ilogbl(n LDouble) LLong @extern("ilogbl") # C99
+func ilogb (n Double ) LLong @C("ilogb" ) # C99
+func ilogbf(n Float  ) LLong @C("ilogbf") # C99
+func ilogbl(n LDouble) LLong @C("ilogbl") # C99
 
-func logb (n Double ) LLong @extern("logb" ) # C99
-func logbf(n Float  ) LLong @extern("logbf") # C99
-func logbl(n LDouble) LLong @extern("logbl") # C99
+func logb (n Double ) LLong @C("logb" ) # C99
+func logbf(n Float  ) LLong @C("logbf") # C99
+func logbl(n LDouble) LLong @C("logbl") # C99
 
-func nextAfter (from Double , to Double ) Double  @extern("nextafter" ) # C99
-func nextAfterf(from Float  , to Float  ) Float   @extern("nextafterf") # C99
-func nextAfterl(from LDouble, to LDouble) LDouble @extern("nextafterl") # C99
+func nextAfter (from Double , to Double ) Double  @C("nextafter" ) # C99
+func nextAfterf(from Float  , to Float  ) Float   @C("nextafterf") # C99
+func nextAfterl(from LDouble, to LDouble) LDouble @C("nextafterl") # C99
 
-func nextToward (from Double , to Double ) Double  @extern("nexttoward" ) # C99
-func nextTowardf(from Float  , to Float  ) Float   @extern("nexttowardf") # C99
-func nextTowardl(from LDouble, to LDouble) LDouble @extern("nexttowardl") # C99
+func nextToward (from Double , to Double ) Double  @C("nexttoward" ) # C99
+func nextTowardf(from Float  , to Float  ) Float   @C("nexttowardf") # C99
+func nextTowardl(from LDouble, to LDouble) LDouble @C("nexttowardl") # C99
 
-func copySign (x Double , y Double ) Double  @extern("copysign" ) # C99
-func copySignf(x Float  , y Float  ) Float   @extern("copysignf") # C99
-func copySignl(x LDouble, y LDouble) LDouble @extern("copysignl") # C99
+func copySign (x Double , y Double ) Double  @C("copysign" ) # C99
+func copySignf(x Float  , y Float  ) Float   @C("copysignf") # C99
+func copySignl(x LDouble, y LDouble) LDouble @C("copysignl") # C99
 
 # Classification and Comparison.
-#meta fpclassify(n Double) Double @extern("fpclassify") # C99
+#meta fpclassify(n Double) Double @C("fpclassify") # C99
 
-#meta isFinite(n Double) Bool @extern("isfinite") # C99
-#meta isiIf(n Double) Bool @extern("isinf") # C99
-#meta isNaN(n Double) Bool @extern("isnan") # C99
-#meta isNormal(n Double) Bool @extern("isnormal") # C99
-#meta signBit(n Double) Bool @extern("signbit") # C99
+#meta isFinite(n Double) Bool @C("isfinite") # C99
+#meta isiIf(n Double) Bool @C("isinf") # C99
+#meta isNaN(n Double) Bool @C("isnan") # C99
+#meta isNormal(n Double) Bool @C("isnormal") # C99
+#meta signBit(n Double) Bool @C("signbit") # C99
 
-#meta isGreater(x Double, y Double) Bool @extern("isgreater") # C99
-#meta isGreaterEqual(x Double, y Double) Bool @extern("isgreaterequal") # C99
+#meta isGreater(x Double, y Double) Bool @C("isgreater") # C99
+#meta isGreaterEqual(x Double, y Double) Bool @C("isgreaterequal") # C99
 
-#meta isLess(x Double, y Double) Bool @extern("isless") # C99
-#meta isLessEqual(x Double, y Double) Bool @extern("islessequal") # C99
-#meta isLessGreater(x Double, y Double) Bool @extern("islessgreater") # C99
+#meta isLess(x Double, y Double) Bool @C("isless") # C99
+#meta isLessEqual(x Double, y Double) Bool @C("islessequal") # C99
+#meta isLessGreater(x Double, y Double) Bool @C("islessgreater") # C99
 
-#meta isUnordered(x Double, y Double) Bool @extern("isunordered") # C99
+#meta isUnordered(x Double, y Double) Bool @C("isunordered") # C99

@@ -1599,6 +1599,14 @@ public struct Parser
 		}
 
 		var typeAttrs = this.tryParseAttributes();
+		if (typeAttrs != null)
+		{
+			foreach (var attribute in typeAttrs)
+			{
+				if (attribute is not GpuAttribute)
+					throw new Compiler.Error($"A module takes no attribute but `@GPU`, which makes it a shader: {nameToken.toError()}");
+			}
+		}
 		var module = new Module(this.package, ownModule, ownDefine, ownScope, keyToken, null, nameToken, typeAttrs);
 		//var module = (existingModule != null) ? existingModule : new Module(ownModule, ownDefine, scope, keyToken, null, nameToken, typeAttrs);
 
@@ -1938,7 +1946,7 @@ public struct Parser
 				!type.isOwningInlineType() &&
 				!type.isEntity() &&
 				!type.isAspect()
-			) || type.hasAttribute<ExternAttribute>())
+			) || type.hasAttribute<CAttribute>())
 			throw new Compiler.Error($"`fini` requires a non-extern object, memory, entity, aspect, piece, or tuple type: {keyword.toError()}");
 		
 		if (type.finalizer != null)
@@ -1984,7 +1992,7 @@ public struct Parser
 	{
 		var keyword = this.token;
 
-		if (ownDefine is not TypeDefine type || !type.isOwningInlineType() || type.hasAttribute<ExternAttribute>())
+		if (ownDefine is not TypeDefine type || !type.isOwningInlineType() || type.hasAttribute<CAttribute>())
 			throw new Compiler.Error($"A `copy` member requires a non-extern `piece` or `tuple` type: {keyword.toError()}");
 
 		if (type.copier != null)
@@ -2126,7 +2134,7 @@ public struct Parser
 			if (funcDefinition != null)
 				throw new Compiler.Error($"A function of a `trait` is a declaration, or has a default body in braces: {nameToken.toError()}");
 		}
-		else if (funcDefinition == null && !hasExternAttribute(funcAttrs) && !hasExternAttribute(ownDefine?.attributes))
+		else if (funcDefinition == null && !hasCAttribute(funcAttrs) && !hasCAttribute(ownDefine?.attributes))
 		{
 			throw new Compiler.Error($"The function `{nameToken.toText()}` requires a body: {nameToken.toError()}");
 		}
@@ -2152,12 +2160,12 @@ public struct Parser
 
 	// ---
 
-	private static bool hasExternAttribute(Attribute[]? attributes)
+	private static bool hasCAttribute(Attribute[]? attributes)
 	{
 		if (attributes == null) return false;
 		foreach (var attribute in attributes)
 		{
-			if (attribute is ExternAttribute) return true;
+			if (attribute is CAttribute) return true;
 		}
 		return false;
 	}
@@ -2205,7 +2213,8 @@ public struct Parser
 		switch (this.token.kind)
 		{
 			case Token.Kind.LowerCaseWord:
-				if (this.token.isText(Lexer.externAttribute)) return parseExternAttribute();
+				if (this.token.isText("extern"))
+					throw new Compiler.Error($"`@extern` is written `@C`: {this.token.toError()}");
 				else if (this.token.isText(Lexer.unsetAttribute)) return parseUnsetAttribute();
 				else if (this.token.isText("unsafe"))
 				{
@@ -2261,6 +2270,17 @@ public struct Parser
 				break;
 		}
 
+		// An attribute for one backend is its UpperCase name: `@C("name")` gives the C spelling.
+		if (this.token.kind == Token.Kind.UpperCaseWord)
+		{
+			if (this.token.isText(Lexer.cAttribute)) return parseCAttribute();
+			if (this.token.isText(Lexer.gpuAttribute))
+			{
+				this.readNextToken();
+				return new GpuAttribute();
+			}
+		}
+
 		throw new Compiler.Error($"Unknown Attribute - {this.token.toError()}"); ;
 	}
 
@@ -2289,12 +2309,12 @@ public struct Parser
 		else this.readNextToken();
 	}
 
-	private ExternAttribute parseExternAttribute()
+	private CAttribute parseCAttribute()
 	{
 		this.readAttributeStart();
 
 		var externName = this.parseLiteral();
-		var externAttr = new ExternAttribute(externName);
+		var externAttr = new CAttribute(externName);
 		if (this.token.kind == Token.Kind.CommaOperator)
 		{
 			this.readNextToken();

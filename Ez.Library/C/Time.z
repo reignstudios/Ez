@@ -1,13 +1,13 @@
-using @extern("time.h")
+using @C("time.h")
 
-struct Clock @integer(true) @extern("clock_t", 4, 4)
-struct Time  @integer(true) @extern("time_t", 8, 8)
+struct Clock @integer(true) @C("clock_t", 4, 4)
+struct Time  @integer(true) @C("time_t", 8, 8)
 
-var clocksPerSec Double @extern("CLOCKS_PER_SEC") # TODO: Make `def`
+var clocksPerSec Double @C("CLOCKS_PER_SEC") # TODO: Make `def`
 
-func clock() Clock @extern("clock")
+func clock() Clock @C("clock")
 
-func time(t Time*) Time @extern("time")
-func diffTime(a Time, b Time) Double @extern("difftime")
+func time(t Time*) Time @C("time")
+func diffTime(a Time, b Time) Double @C("difftime")
 
 # TODO: Add other functions.

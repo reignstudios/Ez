@@ -1,42 +1,42 @@
-using @extern("complex.h")
+using @C("complex.h")
 
-#def imaginary @extern("imaginary")
-#def complex @extern("complex")
+#def imaginary @C("imaginary")
+#def complex @C("complex")
 
-struct DoubleComplex @extern("double complex")
-struct DoubleImaginary @extern("double imaginary")
+struct DoubleComplex @C("double complex")
+struct DoubleImaginary @C("double imaginary")
 
 # Manipulation Functions
-func cmplx(real Double, imag Double) DoubleComplex @extern("CMPLX") # C11
+func cmplx(real Double, imag Double) DoubleComplex @C("CMPLX") # C11
 
-func creal(z DoubleComplex) Double @extern("creal")
-func cimag(z DoubleComplex) Double @extern("cimag")
-func cabs(z DoubleComplex) Double @extern("cabs")
-func carg(z DoubleComplex) Double @extern("carg")
+func creal(z DoubleComplex) Double @C("creal")
+func cimag(z DoubleComplex) Double @C("cimag")
+func cabs(z DoubleComplex) Double @C("cabs")
+func carg(z DoubleComplex) Double @C("carg")
 
-func conj(z DoubleComplex) DoubleComplex @extern("conj")
-func cproj(z DoubleComplex) DoubleComplex @extern("cproj")
+func conj(z DoubleComplex) DoubleComplex @C("conj")
+func cproj(z DoubleComplex) DoubleComplex @C("cproj")
 
 # Power Functions
-func cpow(x DoubleComplex, y DoubleComplex) DoubleComplex @extern("cpow")
-func csqrt(z DoubleComplex) DoubleComplex @extern("csqrt")
+func cpow(x DoubleComplex, y DoubleComplex) DoubleComplex @C("cpow")
+func csqrt(z DoubleComplex) DoubleComplex @C("csqrt")
 
 # Exponential Functions
-func cexp(z DoubleComplex) DoubleComplex @extern("cexp")
-func clog(z DoubleComplex) DoubleComplex @extern("clog")
+func cexp(z DoubleComplex) DoubleComplex @C("cexp")
+func clog(z DoubleComplex) DoubleComplex @C("clog")
 
 # Trigonometric Functions
-func csin(z DoubleComplex) DoubleComplex @extern("csin")
-func ccos(z DoubleComplex) DoubleComplex @extern("ccos")
-func ctan(z DoubleComplex) DoubleComplex @extern("ctan")
-func casin(z DoubleComplex) DoubleComplex @extern("casin")
-func cacos(z DoubleComplex) DoubleComplex @extern("cacos")
-func catan(z DoubleComplex) DoubleComplex @extern("catan")
+func csin(z DoubleComplex) DoubleComplex @C("csin")
+func ccos(z DoubleComplex) DoubleComplex @C("ccos")
+func ctan(z DoubleComplex) DoubleComplex @C("ctan")
+func casin(z DoubleComplex) DoubleComplex @C("casin")
+func cacos(z DoubleComplex) DoubleComplex @C("cacos")
+func catan(z DoubleComplex) DoubleComplex @C("catan")
 
 # Hyperbolic Functions
-func csinh(z DoubleComplex) DoubleComplex @extern("csinh")
-func ccosh(z DoubleComplex) DoubleComplex @extern("ccosh")
-func ctanh(z DoubleComplex) DoubleComplex @extern("ctanh")
-func casinh(z DoubleComplex) DoubleComplex @extern("casinh")
-func cacosh(z DoubleComplex) DoubleComplex @extern("cacosh")
-func catanh(z DoubleComplex) DoubleComplex @extern("catanh")
+func csinh(z DoubleComplex) DoubleComplex @C("csinh")
+func ccosh(z DoubleComplex) DoubleComplex @C("ccosh")
+func ctanh(z DoubleComplex) DoubleComplex @C("ctanh")
+func casinh(z DoubleComplex) DoubleComplex @C("casinh")
+func cacosh(z DoubleComplex) DoubleComplex @C("cacosh")
+func catanh(z DoubleComplex) DoubleComplex @C("catanh")

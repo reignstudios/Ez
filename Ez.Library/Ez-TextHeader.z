@@ -8,7 +8,7 @@ struct TextHeader
 	var me.refs Int32      # Negative: a literal, never counted or freed. 0: one holder. n: n other holders.
 }
 
-func emptyTextString() const C.Char[] @extern("Ez_text_empty")
+func emptyTextString() const C.Char[] @C("Ez_text_empty")
 
 # The header of the buffer that `string` points into.
 func textHeader(string const C.Char[]) TextHeader* @unsafe

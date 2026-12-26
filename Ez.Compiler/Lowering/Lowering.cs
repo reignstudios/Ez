@@ -316,7 +316,7 @@ internal sealed class Lowering
 		if (hasInitializer != (mode != LoweringMode.Body)) throw unsupported("function kind");
 		var isFini = funcDef.keyToken.kind == Token.Kind.FiniKeyword;
 		if (!isInit && !isFini && funcDef.keyToken.kind != Token.Kind.FuncKeyword) throw unsupported("function kind");
-		if (funcDef.hasAttribute<ExternAttribute>()) throw unsupported("extern");
+		if (funcDef.hasAttribute<CAttribute>()) throw unsupported("extern");
 		if (funcDef.definition is not CodeScope body) throw unsupported("no body");
 
 		var symbol = this.names.functionSymbol(funcDef);
@@ -522,7 +522,7 @@ internal sealed class Lowering
 	internal static bool returnsThroughDestination(FuncDefine funcDef, TypeName typeName)
 	{
 		if (funcDef.keyToken.kind != Token.Kind.FuncKeyword) return false;
-		if (funcDef.hasAttribute<ExternAttribute>()) return false; // Keeps its C calling convention.
+		if (funcDef.hasAttribute<CAttribute>()) return false; // Keeps its C calling convention.
 		if (funcDef.returnDefine == null || funcDef.returnDefine.isIndirectRef(typeName)) return false;
 		typeName = typeName.getTypeName() ?? typeName;
 		if (typeName.pointerTokens != null) return false;
@@ -531,7 +531,7 @@ internal sealed class Lowering
 
 		var typeDefine = typeName.getTypeDefine()?.getTypeDefine();
 		if (typeDefine == null || typeDefine is GenericDefine) return false;
-		if (typeDefine.isPointerWhenMember() || typeDefine.hasAttribute<ExternAttribute>()) return false;
+		if (typeDefine.isPointerWhenMember() || typeDefine.hasAttribute<CAttribute>()) return false;
 		if (typeDefine.isTuple() || typeDefine.keyToken.kind == Token.Kind.PieceKeyword) return true;
 		if (!typeDefine.isStruct() && !typeDefine.isUnion()) return false;
 
@@ -969,7 +969,7 @@ internal sealed class Lowering
 	// One IR type per specialization of a generic type, named by its C symbol.
 	private IrType specializedType(TypeDefine typeDefine, TypeName? typeName)
 	{
-		if (typeDefine.hasAttribute<ExternAttribute>()) throw unsupported("generic extern type");
+		if (typeDefine.hasAttribute<CAttribute>()) throw unsupported("generic extern type");
 
 		string symbol;
 		if (typeName != null && typeName.genericArgs != null)
@@ -1013,7 +1013,7 @@ internal sealed class Lowering
 			return type;
 		}
 
-		var externAttr = typeDefine.getAttribute<ExternAttribute>();
+		var externAttr = typeDefine.getAttribute<CAttribute>();
 		if (externAttr != null)
 		{
 			var numeric = IrNumeric.None;
@@ -1040,7 +1040,7 @@ internal sealed class Lowering
 		return type;
 	}
 
-	private static string externName(ExternAttribute externAttr)
+	private static string externName(CAttribute externAttr)
 	{
 		return externAttr.nameLiteral.token.toText().Trim('"');
 	}
@@ -1178,7 +1178,7 @@ internal sealed class Lowering
 			var actual = typeDefine?.getTypeDefine() ?? typeDefine;
 			if (typeName == null || actual == null) throw unsupported("untyped cleanup");
 			var isAspectField = local.isMember() && actual.isAspect();
-			if ((!actual.isOwningModifierAllowed() && !isAspectField) || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) continue;
+			if ((!actual.isOwningModifierAllowed() && !isAspectField) || actual.hasAttribute<CAttribute>() || actual.freeFuncDefine == null) continue;
 			if (local.isMember())
 			{
 				this.lowerFieldDrop(local, typeName, actual);
@@ -1239,7 +1239,7 @@ internal sealed class Lowering
 				if (typeName == null || typeName.isWeak() || typeName.hasPointerMarks()) continue;
 				var typeDefine = typeName.getTypeDefine();
 				var actual = typeDefine?.getTypeDefine() ?? typeDefine;
-				if (actual == null || !actual.isOwningModifierAllowed() || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) continue;
+				if (actual == null || !actual.isOwningModifierAllowed() || actual.hasAttribute<CAttribute>() || actual.freeFuncDefine == null) continue;
 				this.lowerFieldDrop(field, typeName, actual);
 			}
 		}
@@ -1278,13 +1278,13 @@ internal sealed class Lowering
 					if (fieldTypeName == null || fieldTypeName.isWeak() || fieldTypeName.hasPointerMarks()) continue;
 					var fieldDefine = fieldTypeName.getTypeDefine();
 					var actual = fieldDefine?.getTypeDefine() ?? fieldDefine;
-					if (actual == null || !actual.isOwningModifierAllowed() || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) continue;
+					if (actual == null || !actual.isOwningModifierAllowed() || actual.hasAttribute<CAttribute>() || actual.freeFuncDefine == null) continue;
 
 					var place = instance;
 					var depth = owner.getBaseDepth(type);
 					if (depth < 0) throw unsupported("consuming take field");
 					if (depth > 0) place = this.basePlace(instance, depth);
-					var externAttr = field.getAttribute<ExternAttribute>();
+					var externAttr = field.getAttribute<CAttribute>();
 					var symbol = externAttr != null ? externName(externAttr) : "_" + field.nameToken.toText();
 					this.lowerDrop(IrPlace.ofField(place, symbol, this.lowerType(fieldTypeName)), fieldTypeName, actual, fieldTypeName.isOptional());
 				}
@@ -1350,7 +1350,7 @@ internal sealed class Lowering
 
 			var fieldType = this.lowerType(typeName);
 			if (field.isIndirectRef(typeName)) fieldType = IrType.pointer(fieldType);
-			var externAttr = field.getAttribute<ExternAttribute>();
+			var externAttr = field.getAttribute<CAttribute>();
 			var symbol = externAttr != null ? externName(externAttr) : "_" + field.nameToken.toText();
 			var place = IrPlace.ofField(me, symbol, fieldType);
 
@@ -1407,7 +1407,7 @@ internal sealed class Lowering
 			place = this.basePlace(place, depth);
 		}
 
-		var externAttr = field.getAttribute<ExternAttribute>();
+		var externAttr = field.getAttribute<CAttribute>();
 		var symbol = externAttr != null ? externName(externAttr) : "_" + field.nameToken.toText();
 		var fieldPlace = IrPlace.ofField(place, symbol, this.lowerType(typeName));
 		this.lowerDrop(fieldPlace, typeName, actual, typeName.isOptional());
@@ -1442,7 +1442,7 @@ internal sealed class Lowering
 		if (typeName == null) return false;
 		var typeDefine = typeName.getTypeDefine();
 		var actual = typeDefine?.getTypeDefine() ?? typeDefine;
-		if (actual == null || !actual.isOwningModifierAllowed() || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) return false;
+		if (actual == null || !actual.isOwningModifierAllowed() || actual.hasAttribute<CAttribute>() || actual.freeFuncDefine == null) return false;
 		if (typeName.isWeak() || typeName.hasPointerMarks()) return false;
 
 		var incoming = IrPlace.ofLocal(this.function.addTemporary(target.type));
@@ -1475,7 +1475,7 @@ internal sealed class Lowering
 
 		var typeDefine = typeName.getTypeDefine();
 		var actual = typeDefine?.getTypeDefine() ?? typeDefine;
-		if (actual == null || !actual.isOwningModifierAllowed() || actual.hasAttribute<ExternAttribute>() || actual.freeFuncDefine == null) return;
+		if (actual == null || !actual.isOwningModifierAllowed() || actual.hasAttribute<CAttribute>() || actual.freeFuncDefine == null) return;
 
 		// The operand is read for the test and the call, so it must not need statements.
 		if (containsCall(freeAction.node)) throw unsupported("free operand");
@@ -2451,7 +2451,7 @@ internal sealed class Lowering
 		var substitute = this.names.specializationNode(define);
 		if (substitute != null) return this.coerce(this.lowerValue(substitute), this.lowerType(this.typeOf(name)));
 
-		var externAttr = define.getAttribute<ExternAttribute>();
+		var externAttr = define.getAttribute<CAttribute>();
 
 		if (define is ParamDefine parameter)
 		{
@@ -2544,7 +2544,7 @@ internal sealed class Lowering
 
 		var fieldTypeName = this.memberTypeOf(dot);
 		var fieldType = this.lowerType(fieldTypeName);
-		var externAttr = field.getAttribute<ExternAttribute>();
+		var externAttr = field.getAttribute<CAttribute>();
 		var symbol = externAttr != null ? externName(externAttr) : "_" + field.nameToken.toText();
 
 		// A flexible array reads as the address of its first element.
@@ -2722,7 +2722,7 @@ internal sealed class Lowering
 		var sourceDefine = source?.getTypeDefine();
 		var targetDefine = target.getTypeDefine();
 		return AutoCastAttribute.allows(source, target) && sourceDefine?.isStruct() == true && targetDefine?.isStruct() == true &&
-			!sourceDefine.hasAttribute<ExternAttribute>() && !targetDefine.hasAttribute<ExternAttribute>() && !target.hasPointerMarks();
+			!sourceDefine.hasAttribute<CAttribute>() && !targetDefine.hasAttribute<CAttribute>() && !target.hasPointerMarks();
 	}
 
 	private IrValue lowerAggregateConversion(Node source, TypeName sourceName, TypeName targetName)
@@ -2934,7 +2934,7 @@ internal sealed class Lowering
 		if (callee.keyToken.kind != Token.Kind.InitKeyword || callee.isAlias) return false;
 		if (callee.ownDefine is not TypeDefine owner) return false;
 		if (owner.isHeapType() || owner.isPointerWhenMember()) return false;
-		if (callee.hasAttribute<ExternAttribute>()) return false;
+		if (callee.hasAttribute<CAttribute>()) return false;
 		return callee.definition is CodeScope;
 	}
 

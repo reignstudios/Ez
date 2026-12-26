@@ -67,7 +67,7 @@ var x = setup()
 - `!?` removes the incoming fail and keeps the effects of its right side. A typed `!!` keeps *may fault*. A catch-all removes it unless the handler itself faults.
 - Aliases and forwarding initializers take the effect of their target.
 - A generic function has one inferred effect, the union over its specializations.
-- Effectful functions cannot be used through traits, function values or `@extern` yet.
+- Effectful functions cannot be used through traits, function values or `@C` yet.
 - The effect is part of a function's C signature. A body change in one module can therefore change a signature other modules call; use `-rebuild` when the state of the build cache is uncertain.
 
 ## Fallible `init`
@@ -125,6 +125,6 @@ Hand-written frees of raw C resources leak when a call in between faults. This i
 
 - Re-raising a caught error; `!!` handlers that produce a value.
 - Source file and line in errors.
-- Effect declarations for traits, function values and `@extern`.
+- Effect declarations for traits, function values and `@C`.
 - Chaining errors ("caused by").
 - Rejecting, by analysis, conditions that would let two errors of the same kind be pending at once.

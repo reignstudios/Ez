@@ -46,7 +46,7 @@ Storage is not zeroed when an instance is constructed, and a reused slot still h
 	- A type whose every `init` takes arguments has no default.
 	- An `init()` that can fail is not a default: the field must be assigned, so that the failure is handled where it is visible.
 	- A `ref` or `out` field has no default, unless its type is `T?` or `T!`.
-	- An external (`@extern`) type has a default only when an `init()` is written for it.
+	- An external (`@C`) type has a default only when an `init()` is written for it.
 	- A flexible array is storage, not a value, and a field marked `@unset` is left as it is on purpose (padding in an external layout); both are exempt from the rule.
 - **Assigned as a whole**: A field is assigned as a whole (`me.place = Place3D(x, y)`) before it is read, before one of its parts is assigned (`me.place.x = x`), and before it is passed to a function. Doing any of these first is a compile error, also when the field has a default: the default is written only where the `init` leaves the field alone. After the assignment the parts can be changed freely.
 - **Order**: Defaults written at one point are written in declaration order, after the base part.

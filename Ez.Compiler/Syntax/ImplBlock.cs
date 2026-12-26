@@ -134,7 +134,7 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 			{
 				foreach (var usingDefine in scope.usingDefines)
 				{
-					if (!usingDefine.hasAttribute<ExternAttribute>()) usingDefine.resolveDefinition();
+					if (!usingDefine.hasAttribute<CAttribute>()) usingDefine.resolveDefinition();
 				}
 			}
 		}

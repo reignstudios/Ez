@@ -196,7 +196,7 @@ public class VarDefine : DataDefine
 				throw new Compiler.Error($"Unexpected `me` on `def` constant: {this.nameToken.toError()}");
 			}
 
-			if (this.assignment == null && !this.hasAttribute<ExternAttribute>())
+			if (this.assignment == null && !this.hasAttribute<CAttribute>())
 			{
 				throw new Compiler.Error($"Expected assignment or `extern` attribute for `def` define: {this.nameToken.toError()}");
 			}

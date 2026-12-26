@@ -192,7 +192,7 @@ public class CopyAction : KeyAction
 			case Token.Kind.PieceKeyword:
 				if (actualTypeDef.nodeHost != null)
 					throw new Compiler.Error($"{actualTypeDef.describePinned()} cannot be copied: {errorToken.toError()}");
-				if (actualTypeDef.hasAspectMembers() || actualTypeDef.hasAttribute<ExternAttribute>())
+				if (actualTypeDef.hasAspectMembers() || actualTypeDef.hasAttribute<CAttribute>())
 					throw new Compiler.Error($"Cannot copy a `piece` containing `aspect` fields or using external storage: {errorToken.toError()}");
 				break;
 

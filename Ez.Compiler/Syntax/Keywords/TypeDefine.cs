@@ -490,7 +490,7 @@ public class TypeDefine : KeyDefine
 	private bool needsInjectedInit()
 	{
 		if (this is GenericDefine || this.isAlias() || this.isNumeric || this.ownModule == null) return false;
-		if (this.hasAttribute<ExternAttribute>() || InitDefault.isHeaderType(this)) return false;
+		if (this.hasAttribute<CAttribute>() || InitDefault.isHeaderType(this)) return false;
 		switch (this.keyToken.kind)
 		{
 			case Token.Kind.StructKeyword:
@@ -533,7 +533,7 @@ public class TypeDefine : KeyDefine
 		
 		if (this.hasAttribute<DecimalAttribute>())
 		{
-			var representation = this.getAttribute<ExternAttribute>()?.nameLiteral.token.toText().Trim('"');
+			var representation = this.getAttribute<CAttribute>()?.nameLiteral.token.toText().Trim('"');
 			var suffix = representation switch { "float" => "f", "double" => "", "long double" => "l", _ => null };
 			if (suffix == null) return;
 
@@ -719,7 +719,7 @@ public class TypeDefine : KeyDefine
 
 			this.validateBaseHierarchy();
 		}
-		else if (this.definition is CodeScope && !this.hasAttribute<ExternAttribute>())
+		else if (this.definition is CodeScope && !this.hasAttribute<CAttribute>())
 		{
 			var header = this.getHeapHeaderDefine();
 
@@ -774,7 +774,7 @@ public class TypeDefine : KeyDefine
 	private void validateNonEmptyLayout()
 	{
 		if (this.definition is Assignment ||
-			this.hasAttribute<ExternAttribute>() ||
+			this.hasAttribute<CAttribute>() ||
 			this.isNumeric) return;
 
 		switch (this.keyToken.kind)
@@ -954,7 +954,7 @@ public class TypeDefine : KeyDefine
 		if (define == null || define is GenericDefine || define.isNumeric || define.isBoolean) return false;
 		if (!define.isStruct() && define.keyToken.kind != Token.Kind.PieceKeyword) return false;
 		if (define == Compiler.ezType_Text?.getTypeDefine()) return false; // Compared by its characters.
-		if (define.hasAttribute<ExternAttribute>() || define.getBaseDefine() != null || define.findEqualOperator() != null) return false;
+		if (define.hasAttribute<CAttribute>() || define.getBaseDefine() != null || define.findEqualOperator() != null) return false;
 		if (define.definition is not CodeScope { varDefines: not null } scope) return false;
 
 		var hasField = false;
@@ -1106,7 +1106,7 @@ public class TypeDefine : KeyDefine
 		AutoCopy.validate(this);
 		if (this.hasAttribute<IntegerAttribute>() || this.hasAttribute<DecimalAttribute>())
 		{
-			if (!this.hasAttribute<ExternAttribute>())
+			if (!this.hasAttribute<CAttribute>())
 				throw new Compiler.Error($"Numeric type requires explicit extern size and alignment: {this.nameToken.toError()}");
 			this.externLayout = MemoryLayout.resolve(this.getTypeName()!);
 		}
@@ -1151,7 +1151,7 @@ public class TypeDefine : KeyDefine
 			return;
 		}
 		
-		if (!this.isHeapType() || this.hasAttribute<ExternAttribute>()) return;
+		if (!this.isHeapType() || this.hasAttribute<CAttribute>()) return;
 		
 		killFuncDefine = this.injectDestructor(codeDef, _kill_NameToken);
 		// For an object it is filled in, and used, only when the object turns out to hold aspects.
@@ -1439,7 +1439,7 @@ public class TypeDefine : KeyDefine
 					}
 
 					var isInline = actualVarTypeDef.isOwningInlineType() || actualVarTypeDef.isAspect();
-					if (isInline || (actualVarTypeDef.isHeapType() && !actualVarTypeDef.hasAttribute<ExternAttribute>()))
+					if (isInline || (actualVarTypeDef.isHeapType() && !actualVarTypeDef.hasAttribute<CAttribute>()))
 					{
 						Call memberKillCall;
 						if (exitOnly)
@@ -1591,7 +1591,7 @@ public class TypeDefine : KeyDefine
 	// field declares a `fini` next to a raw pointer field. The generated copy duplicates the pointer, not what it points at.
 	public bool ownsRawMemory()
 	{
-		if (this.isCheckingRawMemory || this.hasAttribute<ExternAttribute>()) return false;
+		if (this.isCheckingRawMemory || this.hasAttribute<CAttribute>()) return false;
 		this.isCheckingRawMemory = true;
 
 		try
@@ -1650,7 +1650,7 @@ public class TypeDefine : KeyDefine
 
 	public void validateTypeRecursion(TypeName? instantiatedSelfTypeName = null)
 	{
-		if (this is GenericDefine || this.isAlias() || this.isEnum() || this.hasAttribute<ExternAttribute>())
+		if (this is GenericDefine || this.isAlias() || this.isEnum() || this.hasAttribute<CAttribute>())
 		{
 			return;
 		}
@@ -1669,7 +1669,7 @@ public class TypeDefine : KeyDefine
 		if (actualTypeDef is GenericDefine ||
 			actualTypeDef.isAlias() ||
 			actualTypeDef.isEnum() ||
-			actualTypeDef.hasAttribute<ExternAttribute>() ||
+			actualTypeDef.hasAttribute<CAttribute>() ||
 			actualTypeDef.definition is not CodeScope)
 		{
 			return;
@@ -1799,7 +1799,7 @@ public class TypeDefine : KeyDefine
 	private bool needsCopyFunc()
 	{
 		if (this is GenericDefine) return false;
-		if (this.hasAttribute<ExternAttribute>()) return false;
+		if (this.hasAttribute<CAttribute>()) return false;
 		if (this.definition is not CodeScope) return false;
 
 		return this.keyToken.kind == Token.Kind.ObjectKeyword ||
@@ -2787,7 +2787,7 @@ public class TypeDefine : KeyDefine
 
 		var actualSubTypeDef = subTypeDef.getTypeDefine() ?? subTypeDef;
 		var destructor = freeAction.usesKill ? actualSubTypeDef.killFuncDefine ?? actualSubTypeDef.freeFuncDefine : actualSubTypeDef.freeFuncDefine;
-		if (destructor == null || !actualSubTypeDef.isOwningModifierAllowed() || actualSubTypeDef.hasAttribute<ExternAttribute>()) return;
+		if (destructor == null || !actualSubTypeDef.isOwningModifierAllowed() || actualSubTypeDef.hasAttribute<CAttribute>()) return;
 
 		this.ownModule?.addUsedTypeDefine(actualSubTypeDef);
 		this.ownModule?.addUsedFuncDefine(destructor);
@@ -2933,7 +2933,7 @@ public class TypeDefine : KeyDefine
 	public bool isReceiverByReference()
 	{
 		if (this.isPointerWhenPassed()) return true;
-		if (this.hasAttribute<ExternAttribute>()) return false;
+		if (this.hasAttribute<CAttribute>()) return false;
 		return this.isStruct() || this.isUnion();
 	}
 }

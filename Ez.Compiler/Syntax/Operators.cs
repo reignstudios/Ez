@@ -305,7 +305,7 @@ public class BinaryOperator : Operator
 {
 	private static bool isCastAggregate(TypeDefine? type)
 	{
-		return type != null && !type.isNumeric && !type.hasAttribute<ExternAttribute>() &&
+		return type != null && !type.isNumeric && !type.hasAttribute<CAttribute>() &&
 			(type.isStruct() || type.isUnion());
 	}
 
@@ -942,7 +942,7 @@ public class BinaryOperator : Operator
 
 		// An `object` or `entity` without `==` compares as the instance. A `struct` of plain values compares field
 		// by field. Any other value type has nothing to compare with.
-		if (a.isAlias() || a.hasAttribute<ExternAttribute>()) return;
+		if (a.isAlias() || a.hasAttribute<CAttribute>()) return;
 		if (b == a && TypeDefine.comparesByFields(aName)) return;
 		if (a.isStruct() || a.isUnion() || a.isTuple() || a.keyToken.kind == Token.Kind.PieceKeyword)
 		{

@@ -1,15 +1,15 @@
 # Flexible allocator.
-func allocFlex(size C.Size) C.Void* @extern("Ez_flex_alloc")
-func callocFlex(size C.Size) C.Void* @extern("Ez_flex_calloc")
-func reallocFlex(ptr C.Void*, size C.Size) C.Void* @extern("Ez_flex_realloc")
-func freeFlex(ptr C.Void*) @extern("Ez_flex_free")
+func allocFlex(size C.Size) C.Void* @C("Ez_flex_alloc")
+func callocFlex(size C.Size) C.Void* @C("Ez_flex_calloc")
+func reallocFlex(ptr C.Void*, size C.Size) C.Void* @C("Ez_flex_realloc")
+func freeFlex(ptr C.Void*) @C("Ez_flex_free")
 
 # Moves `count` items of `itemSize` bytes from index `from` to index `to` of the same array. The ranges may overlap.
-func moveFlex(items C.Void*, itemSize C.Size, to C.Size, from C.Size, count C.Size) @extern("Ez_flex_move")
+func moveFlex(items C.Void*, itemSize C.Size, to C.Size, from C.Size, count C.Size) @C("Ez_flex_move")
 
 # Fixed allocator.
-func allocFixed(size C.Size, alignment C.Size) C.Void* @extern("Ez_fixed_alloc")
-func callocFixed(size C.Size, alignment C.Size) C.Void* @extern("Ez_fixed_calloc")
+func allocFixed(size C.Size, alignment C.Size) C.Void* @C("Ez_fixed_alloc")
+func callocFixed(size C.Size, alignment C.Size) C.Void* @C("Ez_fixed_calloc")
 
 func allocFixed(T) C.Void*
 {

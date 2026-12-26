@@ -6,7 +6,7 @@ nav_order: 8030
 
 # Variadics
 
-An `@extern` function can end its parameter list with `...`, like C's `printf`. A call passes any number of further values after the named parameters.
+An `@C` function can end its parameter list with `...`, like C's `printf`. A call passes any number of further values after the named parameters.
 
 ## Intent
 
@@ -15,9 +15,9 @@ The `...` exists so that C's variadic functions can be called at all. It is a C 
 ## Example
 
 ```ez
-using @extern("stdio.h")
+using @C("stdio.h")
 
-func format(buffer C.Char*, size C.Size, format const C.Char*, ...) C.Int @extern("snprintf") @noFormat
+func format(buffer C.Char*, size C.Size, format const C.Char*, ...) C.Int @C("snprintf") @noFormat
 
 init main()
 {
@@ -37,7 +37,7 @@ A `Text` in a variadic position passes its characters, which is why `name` works
 
 ## Limits at a glance
 
-- `...` must be the last parameter, after at least one named one, and only on an `@extern` function.
+- `...` must be the last parameter, after at least one named one, and only on an `@C` function.
 - The extra arguments are not type-checked. A value that does not match the format is a bug the compiler cannot see.
 - C's promotions apply: a `Num` arrives as a `double`, a small integer as an `int`.
 - A variadic argument cannot take ownership.

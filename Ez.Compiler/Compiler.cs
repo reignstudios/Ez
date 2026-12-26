@@ -549,7 +549,7 @@ public class Compiler
 					!variable.isGlobal() ||
 					variable.isDef() ||
 					variable.isRef() ||
-					variable.hasAttribute<ExternAttribute>()) continue;
+					variable.hasAttribute<CAttribute>()) continue;
 				
 				var type = variable.getTypeName();
 				if (type == null || type.isWeak() || type.hasPointerMarks()) continue;
@@ -807,7 +807,7 @@ public class Compiler
 	private static List<PackageBuildModules> selectBuildModules(Module entryModule)
 	{
 		var selected = new HashSet<Module> { entryModule };
-		var declaring = new HashSet<Module>(); // Owners of the `@extern` declarations in use: nothing to compile, but they say what to link.
+		var declaring = new HashSet<Module>(); // Owners of the `@C` declarations in use: nothing to compile, but they say what to link.
 		var pending = new Queue<Module>();
 		pending.Enqueue(entryModule);
 
@@ -815,7 +815,7 @@ public class Compiler
 		{
 			if (definition.ownModule is Module owner)
 			{
-				if (definition.hasAttribute<ExternAttribute>()) declaring.Add(owner);
+				if (definition.hasAttribute<CAttribute>()) declaring.Add(owner);
 				else if (selected.Add(owner)) pending.Enqueue(owner);
 			}
 		}

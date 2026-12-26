@@ -1,14 +1,14 @@
-struct InitFlags @integer(false) @extern("SDL_InitFlags", 4, 4)
+struct InitFlags @integer(false) @C("SDL_InitFlags", 4, 4)
 
-def init_audio    InitFlags @extern("SDL_INIT_AUDIO"   ) # 0x00000010u # < `SDL_INIT_AUDIO` implies `SDL_INIT_EVENTS` */
-def init_video    InitFlags @extern("SDL_INIT_VIDEO"   ) # 0x00000020u # < `SDL_INIT_VIDEO` implies `SDL_INIT_EVENTS`, should be initialized on the main thread */
-def init_joystick InitFlags @extern("SDL_INIT_JOYSTICK") # 0x00000200u # < `SDL_INIT_JOYSTICK` implies `SDL_INIT_EVENTS` */
-def init_haptic   InitFlags @extern("SDL_INIT_HAPTIC"  ) # 0x00001000u
-def init_gamepad  InitFlags @extern("SDL_INIT_GAMEPAD" ) # 0x00002000u # < `SDL_INIT_GAMEPAD` implies `SDL_INIT_JOYSTICK` */
-def init_events   InitFlags @extern("SDL_INIT_EVENTS"  ) # 0x00004000u
-def init_sensor   InitFlags @extern("SDL_INIT_SENSOR"  ) # 0x00008000u # < `SDL_INIT_SENSOR` implies `SDL_INIT_EVENTS` */
-def init_camera   InitFlags @extern("SDL_INIT_CAMERA"  ) # 0x00010000u # < `SDL_INIT_CAMERA` implies `SDL_INIT_EVENTS` */
+def init_audio    InitFlags @C("SDL_INIT_AUDIO"   ) # 0x00000010u # < `SDL_INIT_AUDIO` implies `SDL_INIT_EVENTS` */
+def init_video    InitFlags @C("SDL_INIT_VIDEO"   ) # 0x00000020u # < `SDL_INIT_VIDEO` implies `SDL_INIT_EVENTS`, should be initialized on the main thread */
+def init_joystick InitFlags @C("SDL_INIT_JOYSTICK") # 0x00000200u # < `SDL_INIT_JOYSTICK` implies `SDL_INIT_EVENTS` */
+def init_haptic   InitFlags @C("SDL_INIT_HAPTIC"  ) # 0x00001000u
+def init_gamepad  InitFlags @C("SDL_INIT_GAMEPAD" ) # 0x00002000u # < `SDL_INIT_GAMEPAD` implies `SDL_INIT_JOYSTICK` */
+def init_events   InitFlags @C("SDL_INIT_EVENTS"  ) # 0x00004000u
+def init_sensor   InitFlags @C("SDL_INIT_SENSOR"  ) # 0x00008000u # < `SDL_INIT_SENSOR` implies `SDL_INIT_EVENTS` */
+def init_camera   InitFlags @C("SDL_INIT_CAMERA"  ) # 0x00010000u # < `SDL_INIT_CAMERA` implies `SDL_INIT_EVENTS` */
 
-func initialize(flags InitFlags) Bool @extern("SDL_Init")
-func initSubSystem(flags InitFlags) Bool @extern("SDL_InitSubSystem")
-func quit() @extern("SDL_Quit")
+func initialize(flags InitFlags) Bool @C("SDL_Init")
+func initSubSystem(flags InitFlags) Bool @C("SDL_InitSubSystem")
+func quit() @C("SDL_Quit")

@@ -38,7 +38,7 @@ public partial class Builder_C
 		{
 			if (usedType.define.isEnum()) continue; // Skip enums.
 			if (usedType.define.isAlias()) continue; // Skip aliases.
-			if (usedType.define.hasAttribute<ExternAttribute>()) continue; // Skip externs.
+			if (usedType.define.hasAttribute<CAttribute>()) continue; // Skip externs.
 			if (usedType.define.isGeneric() && usedType.generics == null) continue; // Skip uninstantiated generics.
 
 			if (!hasUsedTypes)
@@ -77,7 +77,7 @@ public partial class Builder_C
 			foreach (var usedType in module.usedTypeDefines)
 			{
 				if (usedType.define.isAlias()) continue; // Skip aliases.
-				if (usedType.define.hasAttribute<ExternAttribute>()) continue; // Skip externs.
+				if (usedType.define.hasAttribute<CAttribute>()) continue; // Skip externs.
 				if (usedType.define.isGeneric() && usedType.generics == null) continue; // Skip uninstantiated generics.
 
 				if (usedType.generics == null)
@@ -106,7 +106,7 @@ public partial class Builder_C
 		foreach (var usedType in module.usedTypeDefines)
 		{
 			if (!usedType.define.usesMemberTake) continue;
-			if (!usedType.define.hasAttribute<ExternAttribute>()) continue;
+			if (!usedType.define.hasAttribute<CAttribute>()) continue;
 
 			this.writeMemberTakeHelper(writer, usedType.define);
 		}
@@ -120,7 +120,7 @@ public partial class Builder_C
 
 		foreach (var funcDefine in module.usedFuncDefines)
 		{
-			if (funcDefine.hasAttribute<ExternAttribute>()) continue; // Skip externs.
+			if (funcDefine.hasAttribute<CAttribute>()) continue; // Skip externs.
 
 			if (funcDefine.ownDefine is TypeDefine ownerTypeDef && ownerTypeDef.isGeneric())
 			{
@@ -219,7 +219,7 @@ public partial class Builder_C
 			if (varDefine.meToken != null) continue;
 			if (varDefine.isDef()) continue;
 			if (varDefine.isIteratorBinding) continue;
-			if (varDefine.hasAttribute<ExternAttribute>()) continue; // Skip externs.
+			if (varDefine.hasAttribute<CAttribute>()) continue; // Skip externs.
 
 			if (!hasDeclarations)
 			{
@@ -247,7 +247,7 @@ public partial class Builder_C
 			if (varDefine.meToken != null) continue;
 			if (varDefine.isDef()) continue;
 			if (varDefine.ownModule == module) continue;
-			if (varDefine.hasAttribute<ExternAttribute>()) continue; // Skip externs.
+			if (varDefine.hasAttribute<CAttribute>()) continue; // Skip externs.
 
 			if (!hasUsedExternGlobalVars)
 			{

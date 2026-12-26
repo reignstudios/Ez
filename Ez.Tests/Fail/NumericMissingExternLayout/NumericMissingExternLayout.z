@@ -1,3 +1,3 @@
-struct Unsized @integer(false) @extern("uint32_t")
+struct Unsized @integer(false) @C("uint32_t")
 
 init main() {}

@@ -40,7 +40,7 @@ public class Module : KeyDefine
 	internal CodeScope? bindingScope;
 	internal Token bindingToken;
 
-	public ExternAttribute[]? usedUseExtern;
+	public CAttribute[]? usedUseExtern;
 	public UsedDefine<TypeDefine>[]? usedTypeDefines;
 	//public TypeDefine[]? usedTypeDefines;
 	public FuncDefine[]? usedFuncDefines;
@@ -131,9 +131,9 @@ public class Module : KeyDefine
 
 	// ---
 
-	public void addUsedUseExtern(ExternAttribute externAttr)
+	public void addUsedUseExtern(CAttribute externAttr)
 	{
-		if (this.usedUseExtern == null) this.usedUseExtern = new ExternAttribute[0];
+		if (this.usedUseExtern == null) this.usedUseExtern = new CAttribute[0];
 		//if (this.usedUseExtern.Contains(externAttr)) throw new Compiler.Error("Already have Use extern.");
 		if (this.usedUseExtern.Any(e => e.nameLiteral.token.isText(externAttr.nameLiteral.token))) throw new Compiler.Error("Already have Use extern.");
 

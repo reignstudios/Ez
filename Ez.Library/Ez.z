@@ -1,10 +1,10 @@
 # TODO: Remove these after C type aliases works.
-#using @extern("stdlib.h")
-#using @extern("stdint.h")
+#using @C("stdlib.h")
+#using @C("stdint.h")
 
 # `true` or `false`. Stored like a `C.Char` and passed to C as one, but not a number: it takes no arithmetic
 # and does not convert to or from a number. Write `value != 0` to make one, and `Int::flag` to count with one.
-struct Bool @boolean @extern("char", RAM.byteSize, RAM.byteAlignment) @autoCast(C.Char)
+struct Bool @boolean @C("char", RAM.byteSize, RAM.byteAlignment) @autoCast(C.Char)
 struct Unit    = C.Char
 struct Count   = C.Size # TODO: Make alias to `Ez.UIntPtr`?
 

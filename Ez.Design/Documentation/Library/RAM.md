@@ -81,7 +81,7 @@ The compiler supplies the size and alignment, in bytes, of the target's basic C 
 | `RAM.floatSize`, `RAM.doubleSize`, `RAM.longDoubleSize` and their `...Alignment` | the C decimal types |
 | `RAM.wideCharSize`, `RAM.wideCharAlignment` | `wchar_t` |
 
-They are what an `@extern` declaration with a layout is written with. See [Layout](../C-Interop/Layout.md).
+They are what an `@C` declaration with a layout is written with. See [Layout](../C-Interop/Layout.md).
 
 ## Limits at a glance
 
@@ -95,6 +95,6 @@ They are what an `@extern` declaration with a layout is written with. See [Layou
 ## Specification
 
 - [Heap management and allocation: Allocators](../../Specification/Memory.md#allocators)
-- [C interop and toolchain: Layout queries and `@extern` layouts](../../Specification/CInterop.md#layout-queries-and-extern-layouts)
+- [C interop and toolchain: Layout queries and `@C` layouts](../../Specification/CInterop.md#layout-queries-and-extern-layouts)
 - [Type marks and casts: Raw pointers](../../Specification/TypeMarks.md#raw-pointers-t-and-t)
 - [Ownership operations: `copy`, `take` and `free`](../../Specification/Ownership.md#copy-take-and-free), for raw owners

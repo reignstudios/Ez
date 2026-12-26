@@ -142,7 +142,7 @@ public class TakeAction : KeyAction
 
 		var holderType = holder.getTypeDefine();
 		holderType = holderType?.getTypeDefine() ?? holderType;
-		if (holderType == null || holderType.keyToken.kind != Token.Kind.ObjectKeyword || holderType.hasAttribute<ExternAttribute>() || holderType.deadRoot == null)
+		if (holderType == null || holderType.keyToken.kind != Token.Kind.ObjectKeyword || holderType.hasAttribute<CAttribute>() || holderType.deadRoot == null)
 			throw new Compiler.Error($"`take` of a non-optional field consumes its owner, which must be an `object`: {this.keyToken.toError()}");
 
 		for (TypeDefine? type = holderType; type != null; type = type.getBaseDefine())
@@ -366,7 +366,7 @@ public class TakeAction : KeyAction
 			foreach (var (function, flow) in functionFlows)
 			{
 				if (function.keyToken.kind == Token.Kind.FuncKeyword &&
-					!function.hasAttribute<ExternAttribute>() && !escapedFunctions.Contains(function) &&
+					!function.hasAttribute<CAttribute>() && !escapedFunctions.Contains(function) &&
 					incoming.TryGetValue(function, out var facts))
 					foreach (var fact in facts) changed |= flow.entry.Add(fact);
 			}
@@ -642,7 +642,7 @@ public class TakeAction : KeyAction
 				)
 			);
 		}
-		else if (callee?.hasAttribute<ExternAttribute>() != true)
+		else if (callee?.hasAttribute<CAttribute>() != true)
 		{
 			if (currentFlow != null) currentFlow.unknownWrites = true;
 			state.valid.RemoveWhere(isGlobalFact);
@@ -714,7 +714,7 @@ public class TakeAction : KeyAction
 		if (field.isIndirectRef(type)) return false;
 		if (type.getTypeDefine() is not TypeDefine typeDef) return false;
 		var actualType = typeDef.getTypeDefine() ?? typeDef;
-		return actualType.isOwningModifierAllowed() && !actualType.hasAttribute<ExternAttribute>();
+		return actualType.isOwningModifierAllowed() && !actualType.hasAttribute<CAttribute>();
 	}
 
 	private static void recordFieldAssignment(Node lhs, OwnershipState state, bool isGenerated)
@@ -1458,7 +1458,7 @@ public class TakeAction : KeyAction
 	// filled field by field, and an external type is filled by C.
 	private static bool isBuiltByInit(TypeDefine type)
 	{
-		if (type is GenericDefine || type.hasAttribute<ExternAttribute>()) return false;
+		if (type is GenericDefine || type.hasAttribute<CAttribute>()) return false;
 		return type.keyToken.kind == Token.Kind.PieceKeyword;
 	}
 
@@ -1582,7 +1582,7 @@ public class TakeAction : KeyAction
 						type.getTypeDefine() is TypeDefine typeDef)
 					{
 						var actualType = typeDef.getTypeDefine() ?? typeDef;
-						if (!local.isCompilerGenerated && (actualType is GenericDefine || (actualType.isOwningModifierAllowed() && !actualType.hasAttribute<ExternAttribute>())))
+						if (!local.isCompilerGenerated && (actualType is GenericDefine || (actualType.isOwningModifierAllowed() && !actualType.hasAttribute<CAttribute>())))
 						{
 							frees.Add(local);
 							// Inline storage cannot itself be a weak target. Its destructor's
@@ -1940,7 +1940,7 @@ public class TakeAction : KeyAction
 	private static void refineCallCondition(Node condition, OwnershipState state, bool outcome)
 	{
 		if (unwrapParentheses(condition) is Call { funcDefine: FuncDefine callee } &&
-			callee.ownDefine is not TypeDefine && !callee.hasAttribute<ExternAttribute>() &&
+			callee.ownDefine is not TypeDefine && !callee.hasAttribute<CAttribute>() &&
 			functionFlows.TryGetValue(callee, out var flow))
 			state.valid.UnionWith(outcome ? flow.whenTrue : flow.whenFalse);
 	}
@@ -2184,7 +2184,7 @@ public class TakeAction : KeyAction
 
 		var typeDefine = type.getTypeDefine();
 		var actualType = typeDefine?.getTypeDefine() ?? typeDefine;
-		if (actualType == null || actualType is GenericDefine || !actualType.isOwningModifierAllowed() || actualType.hasAttribute<ExternAttribute>()) return;
+		if (actualType == null || actualType is GenericDefine || !actualType.isOwningModifierAllowed() || actualType.hasAttribute<CAttribute>()) return;
 
 		if (unwrapParentheses(value) is not Name source || source is TypeName || source.isMe) return;
 		if (source.define is not DataDefine binding || binding == destination || binding.hasAttribute<UnsafeAttribute>()) return;
@@ -2209,7 +2209,7 @@ public class TakeAction : KeyAction
 		if (type.getTypeDefine() is not TypeDefine typeDef) return;
 
 		var actualType = typeDef.getTypeDefine() ?? typeDef;
-		if (actualType is not GenericDefine && (!actualType.isOwningModifierAllowed() || actualType.hasAttribute<ExternAttribute>())) return;
+		if (actualType is not GenericDefine && (!actualType.isOwningModifierAllowed() || actualType.hasAttribute<CAttribute>())) return;
 
 		PreviousDrop drop;
 		if (!state.mayBeUnset(local)) drop = PreviousDrop.Always;
@@ -2250,7 +2250,7 @@ public class TakeAction : KeyAction
 			if (lhs.getTypeName() is not TypeName referred || referred.isWeak()) return;
 			var referredDef = referred.getTypeDefine();
 			referredDef = referredDef?.getTypeDefine() ?? referredDef;
-			if (referredDef == null || referredDef is GenericDefine || !referredDef.isOwningInlineType() || referredDef.hasAttribute<ExternAttribute>()) return;
+			if (referredDef == null || referredDef is GenericDefine || !referredDef.isOwningInlineType() || referredDef.hasAttribute<CAttribute>()) return;
 			assignment.previousDrop = PreviousDrop.Always;
 			if (referredDef.freeFuncDefine is FuncDefine referredDestructor)
 			{
@@ -2275,7 +2275,7 @@ public class TakeAction : KeyAction
 		// A field of a generic type holds an owner in some specializations; the lowering decides for each.
 		var genericType = actualType as GenericDefine;
 		if (genericType != null && genericType.valueType != null) return;
-		if (genericType == null && (!actualType.isOwningModifierAllowed() || actualType.hasAttribute<ExternAttribute>())) return;
+		if (genericType == null && (!actualType.isOwningModifierAllowed() || actualType.hasAttribute<CAttribute>())) return;
 
 		// `a.b = f(a.b)`: the take left the target nil, so there is nothing to drop.
 		if (takesTarget(assignment.nodeB, lhs))

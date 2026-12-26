@@ -186,7 +186,7 @@ BuildPath = bin-editor
 | `[C]` | `LibraryExtras` | A list of raw linker options |
 | `[C]` | `RuntimeFiles` | A list of files copied into the build folder, such as a DLL the program loads. Read from the entry module. |
 
-The link keys (`LibraryPaths`, `LibraryNames`, `LibraryExtras`) are read from every module the program uses a function or variable of. A module that only declares C with `@extern` is one of them: it has nothing to compile, and still says what to link.
+The link keys (`LibraryPaths`, `LibraryNames`, `LibraryExtras`) are read from every module the program uses a function or variable of. A module that only declares C with `@C` is one of them: it has nothing to compile, and still says what to link.
 
 The environment variable `EZLIB` names the library package folder (`Ez.Library`), and `EZLIBC` the folder of the C runtime header ([CInterop.md](CInterop.md)).
 
@@ -200,7 +200,7 @@ The environment variable `EZLIB` names the library package folder (`Ez.Library`)
 
 - `using Module` makes the names of `Module` available unqualified in the current module, as in `using Ez.Math`. It does not re-export them.
 - The module is named from a top-level module of a package (`using Ez.Math`), or by a name found from where the `using` is written: a nested module, a module alias, or a generic module with its arguments (`using Resources<Mesh>`). See "Module aliases" and "Generic modules".
-- `using @extern("header.h")` includes a C header for the module's `@extern` declarations ([CInterop.md](CInterop.md)).
+- `using @C("header.h")` includes a C header for the module's `@C` declarations ([CInterop.md](CInterop.md)).
 
 ## Module-level declarations
 

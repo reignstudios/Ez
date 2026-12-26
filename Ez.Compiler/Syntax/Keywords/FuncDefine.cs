@@ -395,13 +395,13 @@ public class FuncDefine : KeyDefine
 			{
 				if (parameter.isSpecializationParameter && (
 						parameter.assignment != null ||
-						this.hasAttribute<ExternAttribute>() ||
+						this.hasAttribute<CAttribute>() ||
 						this.keyToken.kind == Token.Kind.IterKeyword
 					))
 					throw new Compiler.Error($"Invalid generic `def` parameter: {parameter.nameToken.toError()}");
 
-				if (parameter is VarArgsParamDefine && (this.keyToken.kind != Token.Kind.FuncKeyword || !this.hasAttribute<ExternAttribute>()))
-					throw new Compiler.Error($"`...` is only allowed in an `@extern` function: {parameter.nameToken.toError()}");
+				if (parameter is VarArgsParamDefine && (this.keyToken.kind != Token.Kind.FuncKeyword || !this.hasAttribute<CAttribute>()))
+					throw new Compiler.Error($"`...` is only allowed in an `@C` function: {parameter.nameToken.toError()}");
 			}
 		}
 		
@@ -481,7 +481,7 @@ public class FuncDefine : KeyDefine
 		}
 
 		base.resolveStatements(ownModule, ownScope, null, caller);
-		if (this.keyToken.kind == Token.Kind.FuncKeyword && this.returnDefine != null && !this.hasAttribute<ExternAttribute>() && !this.isDeclaration &&
+		if (this.keyToken.kind == Token.Kind.FuncKeyword && this.returnDefine != null && !this.hasAttribute<CAttribute>() && !this.isDeclaration &&
 			this.definition is CodeScope body && (ReturnFlow.analyze(body) & ReturnFlow.Exit.Next) != 0)
 			throw new Compiler.Error($"Function can reach its end without returning a value: {this.nameToken.toError()}");
 		if (this.isAlias && this.keyToken.kind == Token.Kind.InitKeyword &&

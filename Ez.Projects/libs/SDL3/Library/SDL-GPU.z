@@ -1,393 +1,393 @@
-def gpu_shaderformat_invalid  GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_INVALID" ) # 0
-def gpu_shaderformat_private  GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_PRIVATE" ) # 1u << 0
-def gpu_shaderformat_spirv    GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_SPIRV"   ) # 1u << 1
-def gpu_shaderformat_dxbc     GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_DXBC"    ) # 1u << 2
-def gpu_shaderformat_dxil     GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_DXIL"    ) # 1u << 3
-def gpu_shaderformat_msl      GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_MSL"     ) # 1u << 4
-def gpu_shaderformat_metallib GPUShaderFormat @extern("SDL_GPU_SHADERFORMAT_METALLIB") # 1u << 5
+def gpu_shaderformat_invalid  GPUShaderFormat @C("SDL_GPU_SHADERFORMAT_INVALID" ) # 0
+def gpu_shaderformat_private  GPUShaderFormat @C("SDL_GPU_SHADERFORMAT_PRIVATE" ) # 1u << 0
+def gpu_shaderformat_spirv    GPUShaderFormat @C("SDL_GPU_SHADERFORMAT_SPIRV"   ) # 1u << 1
+def gpu_shaderformat_dxbc     GPUShaderFormat @C("SDL_GPU_SHADERFORMAT_DXBC"    ) # 1u << 2
+def gpu_shaderformat_dxil     GPUShaderFormat @C("SDL_GPU_SHADERFORMAT_DXIL"    ) # 1u << 3
+def gpu_shaderformat_msl      GPUShaderFormat @C("SDL_GPU_SHADERFORMAT_MSL"     ) # 1u << 4
+def gpu_shaderformat_metallib GPUShaderFormat @C("SDL_GPU_SHADERFORMAT_METALLIB") # 1u << 5
 
-def gpu_bufferusage_vertex                GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_VERTEX"               ) # 1u << 0
-def gpu_bufferusage_index                 GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_INDEX"                ) # 1u << 1
-def gpu_bufferusage_indirect              GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_INDIRECT"             ) # 1u << 2
-def gpu_bufferusage_graphics_storage_read GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ") # 1u << 3
-def gpu_bufferusage_compute_storage_read  GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ" ) # 1u << 4
-def gpu_bufferusage_compute_storage_write GPUBufferUsageFlags @extern("SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE") # 1u << 5
+def gpu_bufferusage_vertex                GPUBufferUsageFlags @C("SDL_GPU_BUFFERUSAGE_VERTEX"               ) # 1u << 0
+def gpu_bufferusage_index                 GPUBufferUsageFlags @C("SDL_GPU_BUFFERUSAGE_INDEX"                ) # 1u << 1
+def gpu_bufferusage_indirect              GPUBufferUsageFlags @C("SDL_GPU_BUFFERUSAGE_INDIRECT"             ) # 1u << 2
+def gpu_bufferusage_graphics_storage_read GPUBufferUsageFlags @C("SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ") # 1u << 3
+def gpu_bufferusage_compute_storage_read  GPUBufferUsageFlags @C("SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ" ) # 1u << 4
+def gpu_bufferusage_compute_storage_write GPUBufferUsageFlags @C("SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE") # 1u << 5
 
-def gpu_textureusage_sampler                                 GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_SAMPLER")                                 # 1u << 0
-def gpu_textureusage_color_target                            GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COLOR_TARGET")                            # 1u << 1
-def gpu_textureusage_depth_stencil_target                    GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET")                    # 1u << 2
-def gpu_textureusage_graphics_storage_read                   GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ")                   # 1u << 3
-def gpu_textureusage_compute_storage_read                    GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_READ")                    # 1u << 4
-def gpu_textureusage_compute_storage_write                   GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_WRITE")                   # 1u << 5
-def gpu_textureusage_compute_storage_simultaneous_read_write GPUTextureUsageFlags @extern("SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_SIMULTANEOUS_READ_WRITE") # 1u << 6
+def gpu_textureusage_sampler                                 GPUTextureUsageFlags @C("SDL_GPU_TEXTUREUSAGE_SAMPLER")                                 # 1u << 0
+def gpu_textureusage_color_target                            GPUTextureUsageFlags @C("SDL_GPU_TEXTUREUSAGE_COLOR_TARGET")                            # 1u << 1
+def gpu_textureusage_depth_stencil_target                    GPUTextureUsageFlags @C("SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET")                    # 1u << 2
+def gpu_textureusage_graphics_storage_read                   GPUTextureUsageFlags @C("SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ")                   # 1u << 3
+def gpu_textureusage_compute_storage_read                    GPUTextureUsageFlags @C("SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_READ")                    # 1u << 4
+def gpu_textureusage_compute_storage_write                   GPUTextureUsageFlags @C("SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_WRITE")                   # 1u << 5
+def gpu_textureusage_compute_storage_simultaneous_read_write GPUTextureUsageFlags @C("SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_SIMULTANEOUS_READ_WRITE") # 1u << 6
 
-enum GPULoadOp @extern("SDL_GPULoadOp")
+enum GPULoadOp @C("SDL_GPULoadOp")
 {
-	load      @extern("SDL_GPU_LOADOP_LOAD")
-	clear     @extern("SDL_GPU_LOADOP_CLEAR")
-	dont_care @extern("SDL_GPU_LOADOP_DONT_CARE")
+	load      @C("SDL_GPU_LOADOP_LOAD")
+	clear     @C("SDL_GPU_LOADOP_CLEAR")
+	dont_care @C("SDL_GPU_LOADOP_DONT_CARE")
 }
 
-enum GPUStoreOp @extern("SDL_GPUStoreOp")
+enum GPUStoreOp @C("SDL_GPUStoreOp")
 {
-	store             @extern("SDL_GPU_STOREOP_STORE")
-	dont_care         @extern("SDL_GPU_STOREOP_DONT_CARE")
-	resolve           @extern("SDL_GPU_STOREOP_RESOLVE")
-	resolve_and_store @extern("SDL_GPU_STOREOP_RESOLVE_AND_STORE")
+	store             @C("SDL_GPU_STOREOP_STORE")
+	dont_care         @C("SDL_GPU_STOREOP_DONT_CARE")
+	resolve           @C("SDL_GPU_STOREOP_RESOLVE")
+	resolve_and_store @C("SDL_GPU_STOREOP_RESOLVE_AND_STORE")
 }
 
-enum GPUPrimitiveType @extern("SDL_GPUPrimitiveType")
+enum GPUPrimitiveType @C("SDL_GPUPrimitiveType")
 {
-	triangle_list  @extern("SDL_GPU_PRIMITIVETYPE_TRIANGLELIST")
-	triangle_strip @extern("SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP")
-	line_list      @extern("SDL_GPU_PRIMITIVETYPE_LINELIST")
-	line_strip     @extern("SDL_GPU_PRIMITIVETYPE_LINESTRIP")
-	point_list     @extern("SDL_GPU_PRIMITIVETYPE_POINTLIST")
+	triangle_list  @C("SDL_GPU_PRIMITIVETYPE_TRIANGLELIST")
+	triangle_strip @C("SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP")
+	line_list      @C("SDL_GPU_PRIMITIVETYPE_LINELIST")
+	line_strip     @C("SDL_GPU_PRIMITIVETYPE_LINESTRIP")
+	point_list     @C("SDL_GPU_PRIMITIVETYPE_POINTLIST")
 }
 
-enum GPUFillMode @extern("SDL_GPUFillMode")
+enum GPUFillMode @C("SDL_GPUFillMode")
 {
-	fill @extern("SDL_GPU_FILLMODE_FILL")
-	line @extern("SDL_GPU_FILLMODE_LINE")
+	fill @C("SDL_GPU_FILLMODE_FILL")
+	line @C("SDL_GPU_FILLMODE_LINE")
 }
 
-enum GPUCullMode @extern("SDL_GPUCullMode")
+enum GPUCullMode @C("SDL_GPUCullMode")
 {
-	none  @extern("SDL_GPU_CULLMODE_NONE")
-	front @extern("SDL_GPU_CULLMODE_FRONT")
-	back  @extern("SDL_GPU_CULLMODE_BACK")
+	none  @C("SDL_GPU_CULLMODE_NONE")
+	front @C("SDL_GPU_CULLMODE_FRONT")
+	back  @C("SDL_GPU_CULLMODE_BACK")
 }
 
-enum GPUFrontFace @extern("SDL_GPUFrontFace")
+enum GPUFrontFace @C("SDL_GPUFrontFace")
 {
-	counter_clockwise @extern("SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE")
-	clockwise         @extern("SDL_GPU_FRONTFACE_CLOCKWISE")
+	counter_clockwise @C("SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE")
+	clockwise         @C("SDL_GPU_FRONTFACE_CLOCKWISE")
 }
 
-enum GPUSampleCount @extern("SDL_GPUSampleCount")
+enum GPUSampleCount @C("SDL_GPUSampleCount")
 {
-	x1 @extern("SDL_GPU_SAMPLECOUNT_1")
-	x2 @extern("SDL_GPU_SAMPLECOUNT_2")
-	x4 @extern("SDL_GPU_SAMPLECOUNT_4")
-	x8 @extern("SDL_GPU_SAMPLECOUNT_8")
+	x1 @C("SDL_GPU_SAMPLECOUNT_1")
+	x2 @C("SDL_GPU_SAMPLECOUNT_2")
+	x4 @C("SDL_GPU_SAMPLECOUNT_4")
+	x8 @C("SDL_GPU_SAMPLECOUNT_8")
 }
 
-enum GPUCompareOp @extern("SDL_GPUCompareOp")
+enum GPUCompareOp @C("SDL_GPUCompareOp")
 {
-	invalid          @extern("SDL_GPU_COMPAREOP_INVALID")
-	never            @extern("SDL_GPU_COMPAREOP_NEVER")
-	less             @extern("SDL_GPU_COMPAREOP_LESS")
-	equal            @extern("SDL_GPU_COMPAREOP_EQUAL")
-	less_or_equal    @extern("SDL_GPU_COMPAREOP_LESS_OR_EQUAL")
-	greater          @extern("SDL_GPU_COMPAREOP_GREATER")
-	not_equal        @extern("SDL_GPU_COMPAREOP_NOT_EQUAL")
-	greater_or_equal @extern("SDL_GPU_COMPAREOP_GREATER_OR_EQUAL")
-	always           @extern("SDL_GPU_COMPAREOP_ALWAYS")
+	invalid          @C("SDL_GPU_COMPAREOP_INVALID")
+	never            @C("SDL_GPU_COMPAREOP_NEVER")
+	less             @C("SDL_GPU_COMPAREOP_LESS")
+	equal            @C("SDL_GPU_COMPAREOP_EQUAL")
+	less_or_equal    @C("SDL_GPU_COMPAREOP_LESS_OR_EQUAL")
+	greater          @C("SDL_GPU_COMPAREOP_GREATER")
+	not_equal        @C("SDL_GPU_COMPAREOP_NOT_EQUAL")
+	greater_or_equal @C("SDL_GPU_COMPAREOP_GREATER_OR_EQUAL")
+	always           @C("SDL_GPU_COMPAREOP_ALWAYS")
 }
 
-enum GPUStencilOp @extern("SDL_GPUStencilOp")
+enum GPUStencilOp @C("SDL_GPUStencilOp")
 {
-	invalid             @extern("SDL_GPU_STENCILOP_INVALID")
-	keep                @extern("SDL_GPU_STENCILOP_KEEP")
-	zero                @extern("SDL_GPU_STENCILOP_ZERO")
-	replace             @extern("SDL_GPU_STENCILOP_REPLACE")
-	increment_and_clamp @extern("SDL_GPU_STENCILOP_INCREMENT_AND_CLAMP")
-	decrement_and_clamp @extern("SDL_GPU_STENCILOP_DECREMENT_AND_CLAMP")
-	invert              @extern("SDL_GPU_STENCILOP_INVERT")
-	increment_and_wrap  @extern("SDL_GPU_STENCILOP_INCREMENT_AND_WRAP")
-	decrement_and_wrap  @extern("SDL_GPU_STENCILOP_DECREMENT_AND_WRAP")
+	invalid             @C("SDL_GPU_STENCILOP_INVALID")
+	keep                @C("SDL_GPU_STENCILOP_KEEP")
+	zero                @C("SDL_GPU_STENCILOP_ZERO")
+	replace             @C("SDL_GPU_STENCILOP_REPLACE")
+	increment_and_clamp @C("SDL_GPU_STENCILOP_INCREMENT_AND_CLAMP")
+	decrement_and_clamp @C("SDL_GPU_STENCILOP_DECREMENT_AND_CLAMP")
+	invert              @C("SDL_GPU_STENCILOP_INVERT")
+	increment_and_wrap  @C("SDL_GPU_STENCILOP_INCREMENT_AND_WRAP")
+	decrement_and_wrap  @C("SDL_GPU_STENCILOP_DECREMENT_AND_WRAP")
 }
 
-enum GPUTextureFormat @extern("SDL_GPUTextureFormat")
+enum GPUTextureFormat @C("SDL_GPUTextureFormat")
 {
-	invalid            @extern("SDL_GPU_TEXTUREFORMAT_INVALID")
+	invalid            @C("SDL_GPU_TEXTUREFORMAT_INVALID")
 
 	# Unsigned Normalized Float Color Formats #
-	a8_unorm           @extern("SDL_GPU_TEXTUREFORMAT_A8_UNORM")
-	r8_unorm           @extern("SDL_GPU_TEXTUREFORMAT_R8_UNORM")
-	r8g8_unorm         @extern("SDL_GPU_TEXTUREFORMAT_R8G8_UNORM")
-	r8g8b8a8_unorm     @extern("SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM")
-	r16_unorm          @extern("SDL_GPU_TEXTUREFORMAT_R16_UNORM")
-	r16g16_unorm       @extern("SDL_GPU_TEXTUREFORMAT_R16G16_UNORM")
-	r16g16b16a16_unorm @extern("SDL_GPU_TEXTUREFORMAT_R16G16B16A16_UNORM")
-	r10g10b10a2_unorm  @extern("SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM")
-	b5g6r5_unorm       @extern("SDL_GPU_TEXTUREFORMAT_B5G6R5_UNORM")
-	b5g5r5a1_unorm     @extern("SDL_GPU_TEXTUREFORMAT_B5G5R5A1_UNORM")
-	b4g4r4a4_unorm     @extern("SDL_GPU_TEXTUREFORMAT_B4G4R4A4_UNORM")
-	b8g8r8a8_unorm     @extern("SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM")
+	a8_unorm           @C("SDL_GPU_TEXTUREFORMAT_A8_UNORM")
+	r8_unorm           @C("SDL_GPU_TEXTUREFORMAT_R8_UNORM")
+	r8g8_unorm         @C("SDL_GPU_TEXTUREFORMAT_R8G8_UNORM")
+	r8g8b8a8_unorm     @C("SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM")
+	r16_unorm          @C("SDL_GPU_TEXTUREFORMAT_R16_UNORM")
+	r16g16_unorm       @C("SDL_GPU_TEXTUREFORMAT_R16G16_UNORM")
+	r16g16b16a16_unorm @C("SDL_GPU_TEXTUREFORMAT_R16G16B16A16_UNORM")
+	r10g10b10a2_unorm  @C("SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM")
+	b5g6r5_unorm       @C("SDL_GPU_TEXTUREFORMAT_B5G6R5_UNORM")
+	b5g5r5a1_unorm     @C("SDL_GPU_TEXTUREFORMAT_B5G5R5A1_UNORM")
+	b4g4r4a4_unorm     @C("SDL_GPU_TEXTUREFORMAT_B4G4R4A4_UNORM")
+	b8g8r8a8_unorm     @C("SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM")
 
 	# Compressed Unsigned Normalized Float Color Formats #
-	bc1_rgba_unorm @extern("SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM")
-	bc2_rgba_unorm @extern("SDL_GPU_TEXTUREFORMAT_BC2_RGBA_UNORM")
-	bc3_rgba_unorm @extern("SDL_GPU_TEXTUREFORMAT_BC3_RGBA_UNORM")
-	bc4_r_unorm    @extern("SDL_GPU_TEXTUREFORMAT_BC4_R_UNORM")
-	bc5_rg_unorm   @extern("SDL_GPU_TEXTUREFORMAT_BC5_RG_UNORM")
-	bc7_rgba_unorm @extern("SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM")
+	bc1_rgba_unorm @C("SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM")
+	bc2_rgba_unorm @C("SDL_GPU_TEXTUREFORMAT_BC2_RGBA_UNORM")
+	bc3_rgba_unorm @C("SDL_GPU_TEXTUREFORMAT_BC3_RGBA_UNORM")
+	bc4_r_unorm    @C("SDL_GPU_TEXTUREFORMAT_BC4_R_UNORM")
+	bc5_rg_unorm   @C("SDL_GPU_TEXTUREFORMAT_BC5_RG_UNORM")
+	bc7_rgba_unorm @C("SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM")
 
 	# Compressed Signed Float Color Formats #
-	bc6h_rgb_float @extern("SDL_GPU_TEXTUREFORMAT_BC6H_RGB_FLOAT")
+	bc6h_rgb_float @C("SDL_GPU_TEXTUREFORMAT_BC6H_RGB_FLOAT")
 
 	# Compressed Unsigned Float Color Formats #
-	bc6h_rgb_ufloat @extern("SDL_GPU_TEXTUREFORMAT_BC6H_RGB_UFLOAT")
+	bc6h_rgb_ufloat @C("SDL_GPU_TEXTUREFORMAT_BC6H_RGB_UFLOAT")
 
 	# Signed Normalized Float Color Formats  #
-	r8_snorm           @extern("SDL_GPU_TEXTUREFORMAT_R8_SNORM")
-	r8g8_snorm         @extern("SDL_GPU_TEXTUREFORMAT_R8G8_SNORM")
-	r8g8b8a8_snorm     @extern("SDL_GPU_TEXTUREFORMAT_R8G8B8A8_SNORM")
-	r16_snorm          @extern("SDL_GPU_TEXTUREFORMAT_R16_SNORM")
-	r16g16_snorm       @extern("SDL_GPU_TEXTUREFORMAT_R16G16_SNORM")
-	r16g16b16a16_snorm @extern("SDL_GPU_TEXTUREFORMAT_R16G16B16A16_SNORM")
+	r8_snorm           @C("SDL_GPU_TEXTUREFORMAT_R8_SNORM")
+	r8g8_snorm         @C("SDL_GPU_TEXTUREFORMAT_R8G8_SNORM")
+	r8g8b8a8_snorm     @C("SDL_GPU_TEXTUREFORMAT_R8G8B8A8_SNORM")
+	r16_snorm          @C("SDL_GPU_TEXTUREFORMAT_R16_SNORM")
+	r16g16_snorm       @C("SDL_GPU_TEXTUREFORMAT_R16G16_SNORM")
+	r16g16b16a16_snorm @C("SDL_GPU_TEXTUREFORMAT_R16G16B16A16_SNORM")
 
 	# Signed Float Color Formats #
-	r16_float          @extern("SDL_GPU_TEXTUREFORMAT_R16_FLOAT")
-	r16g16_float       @extern("SDL_GPU_TEXTUREFORMAT_R16G16_FLOAT")
-	r16g16b16a16_float @extern("SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT")
-	r32_float          @extern("SDL_GPU_TEXTUREFORMAT_R32_FLOAT")
-	r32g32_float       @extern("SDL_GPU_TEXTUREFORMAT_R32G32_FLOAT")
-	r32g32b32a32_float @extern("SDL_GPU_TEXTUREFORMAT_R32G32B32A32_FLOAT")
+	r16_float          @C("SDL_GPU_TEXTUREFORMAT_R16_FLOAT")
+	r16g16_float       @C("SDL_GPU_TEXTUREFORMAT_R16G16_FLOAT")
+	r16g16b16a16_float @C("SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT")
+	r32_float          @C("SDL_GPU_TEXTUREFORMAT_R32_FLOAT")
+	r32g32_float       @C("SDL_GPU_TEXTUREFORMAT_R32G32_FLOAT")
+	r32g32b32a32_float @C("SDL_GPU_TEXTUREFORMAT_R32G32B32A32_FLOAT")
 
 	# Unsigned Float Color Formats #
-	r11g11b10_ufloat @extern("SDL_GPU_TEXTUREFORMAT_R11G11B10_UFLOAT")
+	r11g11b10_ufloat @C("SDL_GPU_TEXTUREFORMAT_R11G11B10_UFLOAT")
 
 	# Unsigned Integer Color Formats #
-	r8_uint           @extern("SDL_GPU_TEXTUREFORMAT_R8_UINT")
-	r8g8_uint         @extern("SDL_GPU_TEXTUREFORMAT_R8G8_UINT")
-	r8g8b8a8_uint     @extern("SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UINT")
-	r16_uint          @extern("SDL_GPU_TEXTUREFORMAT_R16_UINT")
-	r16g16_uint       @extern("SDL_GPU_TEXTUREFORMAT_R16G16_UINT")
-	r16g16b16a16_uint @extern("SDL_GPU_TEXTUREFORMAT_R16G16B16A16_UINT")
-	r32_uint          @extern("SDL_GPU_TEXTUREFORMAT_R32_UINT")
-	r32g32_uint       @extern("SDL_GPU_TEXTUREFORMAT_R32G32_UINT")
-	r32g32b32a32_uint @extern("SDL_GPU_TEXTUREFORMAT_R32G32B32A32_UINT")
+	r8_uint           @C("SDL_GPU_TEXTUREFORMAT_R8_UINT")
+	r8g8_uint         @C("SDL_GPU_TEXTUREFORMAT_R8G8_UINT")
+	r8g8b8a8_uint     @C("SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UINT")
+	r16_uint          @C("SDL_GPU_TEXTUREFORMAT_R16_UINT")
+	r16g16_uint       @C("SDL_GPU_TEXTUREFORMAT_R16G16_UINT")
+	r16g16b16a16_uint @C("SDL_GPU_TEXTUREFORMAT_R16G16B16A16_UINT")
+	r32_uint          @C("SDL_GPU_TEXTUREFORMAT_R32_UINT")
+	r32g32_uint       @C("SDL_GPU_TEXTUREFORMAT_R32G32_UINT")
+	r32g32b32a32_uint @C("SDL_GPU_TEXTUREFORMAT_R32G32B32A32_UINT")
 
 	# Signed Integer Color Formats #
-	r8_int           @extern("SDL_GPU_TEXTUREFORMAT_R8_INT")
-	r8g8_int         @extern("SDL_GPU_TEXTUREFORMAT_R8G8_INT")
-	r8g8b8a8_int     @extern("SDL_GPU_TEXTUREFORMAT_R8G8B8A8_INT")
-	r16_int          @extern("SDL_GPU_TEXTUREFORMAT_R16_INT")
-	r16g16_int       @extern("SDL_GPU_TEXTUREFORMAT_R16G16_INT")
-	r16g16b16a16_int @extern("SDL_GPU_TEXTUREFORMAT_R16G16B16A16_INT")
-	r32_int          @extern("SDL_GPU_TEXTUREFORMAT_R32_INT")
-	r32g32_int       @extern("SDL_GPU_TEXTUREFORMAT_R32G32_INT")
-	r32g32b32a32_int @extern("SDL_GPU_TEXTUREFORMAT_R32G32B32A32_INT")
+	r8_int           @C("SDL_GPU_TEXTUREFORMAT_R8_INT")
+	r8g8_int         @C("SDL_GPU_TEXTUREFORMAT_R8G8_INT")
+	r8g8b8a8_int     @C("SDL_GPU_TEXTUREFORMAT_R8G8B8A8_INT")
+	r16_int          @C("SDL_GPU_TEXTUREFORMAT_R16_INT")
+	r16g16_int       @C("SDL_GPU_TEXTUREFORMAT_R16G16_INT")
+	r16g16b16a16_int @C("SDL_GPU_TEXTUREFORMAT_R16G16B16A16_INT")
+	r32_int          @C("SDL_GPU_TEXTUREFORMAT_R32_INT")
+	r32g32_int       @C("SDL_GPU_TEXTUREFORMAT_R32G32_INT")
+	r32g32b32a32_int @C("SDL_GPU_TEXTUREFORMAT_R32G32B32A32_INT")
 
 	# SRGB Unsigned Normalized Color Formats #
-	r8g8b8a8_unorm_srgb @extern("SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB")
-	b8g8r8a8_unorm_srgb @extern("SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB")
+	r8g8b8a8_unorm_srgb @C("SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB")
+	b8g8r8a8_unorm_srgb @C("SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB")
 
 	# Compressed SRGB Unsigned Normalized Color Formats #
-	bc1_rgba_unorm_srgb @extern("SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM_SRGB")
-	bc2_rgba_unorm_srgb @extern("SDL_GPU_TEXTUREFORMAT_BC2_RGBA_UNORM_SRGB")
-	bc3_rgba_unorm_srgb @extern("SDL_GPU_TEXTUREFORMAT_BC3_RGBA_UNORM_SRGB")
-	bc7_rgba_unorm_srgb @extern("SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM_SRGB")
+	bc1_rgba_unorm_srgb @C("SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM_SRGB")
+	bc2_rgba_unorm_srgb @C("SDL_GPU_TEXTUREFORMAT_BC2_RGBA_UNORM_SRGB")
+	bc3_rgba_unorm_srgb @C("SDL_GPU_TEXTUREFORMAT_BC3_RGBA_UNORM_SRGB")
+	bc7_rgba_unorm_srgb @C("SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM_SRGB")
 
 	# Depth Formats #
-	d16_unorm         @extern("SDL_GPU_TEXTUREFORMAT_D16_UNORM")
-	d24_unorm         @extern("SDL_GPU_TEXTUREFORMAT_D24_UNORM")
-	d32_float         @extern("SDL_GPU_TEXTUREFORMAT_D32_UNORM")
-	d24_unorm_s8_uint @extern("SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT")
-	d32_float_s8_uint @extern("SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT")
+	d16_unorm         @C("SDL_GPU_TEXTUREFORMAT_D16_UNORM")
+	d24_unorm         @C("SDL_GPU_TEXTUREFORMAT_D24_UNORM")
+	d32_float         @C("SDL_GPU_TEXTUREFORMAT_D32_UNORM")
+	d24_unorm_s8_uint @C("SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT")
+	d32_float_s8_uint @C("SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT")
 
 	# Compressed ASTC Normalized Float Color Formats #
-	astc_4x4_unorm   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_4x4_UNORM")
-	astc_5x4_unorm   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_5x4_UNORM")
-	astc_5x5_unorm   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_5x5_UNORM")
-	astc_6x5_unorm   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_6x5_UNORM")
-	astc_6x6_unorm   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_6x6_UNORM")
-	astc_8x5_unorm   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_8x5_UNORM")
-	astc_8x6_unorm   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_8x6_UNORM")
-	astc_8x8_unorm   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_8x8_UNORM")
-	astc_10x5_unorm  @extern("SDL_GPU_TEXTUREFORMAT_ASTC_10x5_UNORM")
-	astc_10x6_unorm  @extern("SDL_GPU_TEXTUREFORMAT_ASTC_10x6_UNORM")
-	astc_10x8_unorm  @extern("SDL_GPU_TEXTUREFORMAT_ASTC_10x8_UNORM")
-	astc_10x10_unorm @extern("SDL_GPU_TEXTUREFORMAT_ASTC_10x10_UNORM")
-	astc_12x10_unorm @extern("SDL_GPU_TEXTUREFORMAT_ASTC_12x10_UNORM")
-	astc_12x12_unorm @extern("SDL_GPU_TEXTUREFORMAT_ASTC_12x12_UNORM")
+	astc_4x4_unorm   @C("SDL_GPU_TEXTUREFORMAT_ASTC_4x4_UNORM")
+	astc_5x4_unorm   @C("SDL_GPU_TEXTUREFORMAT_ASTC_5x4_UNORM")
+	astc_5x5_unorm   @C("SDL_GPU_TEXTUREFORMAT_ASTC_5x5_UNORM")
+	astc_6x5_unorm   @C("SDL_GPU_TEXTUREFORMAT_ASTC_6x5_UNORM")
+	astc_6x6_unorm   @C("SDL_GPU_TEXTUREFORMAT_ASTC_6x6_UNORM")
+	astc_8x5_unorm   @C("SDL_GPU_TEXTUREFORMAT_ASTC_8x5_UNORM")
+	astc_8x6_unorm   @C("SDL_GPU_TEXTUREFORMAT_ASTC_8x6_UNORM")
+	astc_8x8_unorm   @C("SDL_GPU_TEXTUREFORMAT_ASTC_8x8_UNORM")
+	astc_10x5_unorm  @C("SDL_GPU_TEXTUREFORMAT_ASTC_10x5_UNORM")
+	astc_10x6_unorm  @C("SDL_GPU_TEXTUREFORMAT_ASTC_10x6_UNORM")
+	astc_10x8_unorm  @C("SDL_GPU_TEXTUREFORMAT_ASTC_10x8_UNORM")
+	astc_10x10_unorm @C("SDL_GPU_TEXTUREFORMAT_ASTC_10x10_UNORM")
+	astc_12x10_unorm @C("SDL_GPU_TEXTUREFORMAT_ASTC_12x10_UNORM")
+	astc_12x12_unorm @C("SDL_GPU_TEXTUREFORMAT_ASTC_12x12_UNORM")
 
 	# Compressed SRGB ASTC Normalized Float Color Formats #
-	astc_4x4_unorm_srgb   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_4x4_UNORM_SRGB")
-	astc_5x4_unorm_srgb   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_5x4_UNORM_SRGB")
-	astc_5x5_unorm_srgb   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_5x5_UNORM_SRGB")
-	astc_6x5_unorm_srgb   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_6x5_UNORM_SRGB")
-	astc_6x6_unorm_srgb   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_6x6_UNORM_SRGB")
-	astc_8x5_unorm_srgb   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_8x5_UNORM_SRGB")
-	astc_8x6_unorm_srgb   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_8x6_UNORM_SRGB")
-	astc_8x8_unorm_srgb   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_8x8_UNORM_SRGB")
-	astc_10x5_unorm_srgb  @extern("SDL_GPU_TEXTUREFORMAT_ASTC_10x5_UNORM_SRGB")
-	astc_10x6_unorm_srgb  @extern("SDL_GPU_TEXTUREFORMAT_ASTC_10x6_UNORM_SRGB")
-	astc_10x8_unorm_srgb  @extern("SDL_GPU_TEXTUREFORMAT_ASTC_10x8_UNORM_SRGB")
-	astc_10x10_unorm_srgb @extern("SDL_GPU_TEXTUREFORMAT_ASTC_10x10_UNORM_SRGB")
-	astc_12x10_unorm_srgb @extern("SDL_GPU_TEXTUREFORMAT_ASTC_12x10_UNORM_SRGB")
-	astc_12x12_unorm_srgb @extern("SDL_GPU_TEXTUREFORMAT_ASTC_12x12_UNORM_SRGB")
+	astc_4x4_unorm_srgb   @C("SDL_GPU_TEXTUREFORMAT_ASTC_4x4_UNORM_SRGB")
+	astc_5x4_unorm_srgb   @C("SDL_GPU_TEXTUREFORMAT_ASTC_5x4_UNORM_SRGB")
+	astc_5x5_unorm_srgb   @C("SDL_GPU_TEXTUREFORMAT_ASTC_5x5_UNORM_SRGB")
+	astc_6x5_unorm_srgb   @C("SDL_GPU_TEXTUREFORMAT_ASTC_6x5_UNORM_SRGB")
+	astc_6x6_unorm_srgb   @C("SDL_GPU_TEXTUREFORMAT_ASTC_6x6_UNORM_SRGB")
+	astc_8x5_unorm_srgb   @C("SDL_GPU_TEXTUREFORMAT_ASTC_8x5_UNORM_SRGB")
+	astc_8x6_unorm_srgb   @C("SDL_GPU_TEXTUREFORMAT_ASTC_8x6_UNORM_SRGB")
+	astc_8x8_unorm_srgb   @C("SDL_GPU_TEXTUREFORMAT_ASTC_8x8_UNORM_SRGB")
+	astc_10x5_unorm_srgb  @C("SDL_GPU_TEXTUREFORMAT_ASTC_10x5_UNORM_SRGB")
+	astc_10x6_unorm_srgb  @C("SDL_GPU_TEXTUREFORMAT_ASTC_10x6_UNORM_SRGB")
+	astc_10x8_unorm_srgb  @C("SDL_GPU_TEXTUREFORMAT_ASTC_10x8_UNORM_SRGB")
+	astc_10x10_unorm_srgb @C("SDL_GPU_TEXTUREFORMAT_ASTC_10x10_UNORM_SRGB")
+	astc_12x10_unorm_srgb @C("SDL_GPU_TEXTUREFORMAT_ASTC_12x10_UNORM_SRGB")
+	astc_12x12_unorm_srgb @C("SDL_GPU_TEXTUREFORMAT_ASTC_12x12_UNORM_SRGB")
 
 	# Compressed ASTC Signed Float Color Formats #
-	astc_4x4_float   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_4x4_FLOAT")
-	astc_5x4_float   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_5x4_FLOAT")
-	astc_5x5_float   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_5x5_FLOAT")
-	astc_6x5_float   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_6x5_FLOAT")
-	astc_6x6_float   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_6x6_FLOAT")
-	astc_8x5_float   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_8x5_FLOAT")
-	astc_8x6_float   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_8x6_FLOAT")
-	astc_8x8_float   @extern("SDL_GPU_TEXTUREFORMAT_ASTC_8x8_FLOAT")
-	astc_10x5_float  @extern("SDL_GPU_TEXTUREFORMAT_ASTC_10x5_FLOAT")
-	astc_10x6_float  @extern("SDL_GPU_TEXTUREFORMAT_ASTC_10x6_FLOAT")
-	astc_10x8_float  @extern("SDL_GPU_TEXTUREFORMAT_ASTC_10x8_FLOAT")
-	astc_10x10_float @extern("SDL_GPU_TEXTUREFORMAT_ASTC_10x10_FLOAT")
-	astc_12x10_float @extern("SDL_GPU_TEXTUREFORMAT_ASTC_12x10_FLOAT")
-	astc_12x12_float @extern("SDL_GPU_TEXTUREFORMAT_ASTC_12x12_FLOAT")
+	astc_4x4_float   @C("SDL_GPU_TEXTUREFORMAT_ASTC_4x4_FLOAT")
+	astc_5x4_float   @C("SDL_GPU_TEXTUREFORMAT_ASTC_5x4_FLOAT")
+	astc_5x5_float   @C("SDL_GPU_TEXTUREFORMAT_ASTC_5x5_FLOAT")
+	astc_6x5_float   @C("SDL_GPU_TEXTUREFORMAT_ASTC_6x5_FLOAT")
+	astc_6x6_float   @C("SDL_GPU_TEXTUREFORMAT_ASTC_6x6_FLOAT")
+	astc_8x5_float   @C("SDL_GPU_TEXTUREFORMAT_ASTC_8x5_FLOAT")
+	astc_8x6_float   @C("SDL_GPU_TEXTUREFORMAT_ASTC_8x6_FLOAT")
+	astc_8x8_float   @C("SDL_GPU_TEXTUREFORMAT_ASTC_8x8_FLOAT")
+	astc_10x5_float  @C("SDL_GPU_TEXTUREFORMAT_ASTC_10x5_FLOAT")
+	astc_10x6_float  @C("SDL_GPU_TEXTUREFORMAT_ASTC_10x6_FLOAT")
+	astc_10x8_float  @C("SDL_GPU_TEXTUREFORMAT_ASTC_10x8_FLOAT")
+	astc_10x10_float @C("SDL_GPU_TEXTUREFORMAT_ASTC_10x10_FLOAT")
+	astc_12x10_float @C("SDL_GPU_TEXTUREFORMAT_ASTC_12x10_FLOAT")
+	astc_12x12_float @C("SDL_GPU_TEXTUREFORMAT_ASTC_12x12_FLOAT")
 }
 
-enum GPUBlendFactor @extern("SDL_GPUBlendFactor")
+enum GPUBlendFactor @C("SDL_GPUBlendFactor")
 {
-	invalid                  @extern("SDL_GPU_BLENDFACTOR_INVALID")
-	zero                     @extern("SDL_GPU_BLENDFACTOR_ZERO")
-	one                      @extern("SDL_GPU_BLENDFACTOR_ONE")
-	src_color                @extern("SDL_GPU_BLENDFACTOR_SRC_COLOR")
-	one_minus_src_color      @extern("SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_COLOR")
-	dst_color                @extern("SDL_GPU_BLENDFACTOR_DST_COLOR")
-	one_minus_dst_color      @extern("SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_COLOR")
-	src_alpha                @extern("SDL_GPU_BLENDFACTOR_SRC_ALPHA")
-	one_minus_src_alpha      @extern("SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA")
-	dst_alpha                @extern("SDL_GPU_BLENDFACTOR_DST_ALPHA")
-	one_minus_dst_alpha      @extern("SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_ALPHA")
-	constant_color           @extern("SDL_GPU_BLENDFACTOR_CONSTANT_COLOR")
-	one_minus_constant_color @extern("SDL_GPU_BLENDFACTOR_ONE_MINUS_CONSTANT_COLOR")
-	src_alpha_saturate       @extern("SDL_GPU_BLENDFACTOR_SRC_ALPHA_SATURATE")
+	invalid                  @C("SDL_GPU_BLENDFACTOR_INVALID")
+	zero                     @C("SDL_GPU_BLENDFACTOR_ZERO")
+	one                      @C("SDL_GPU_BLENDFACTOR_ONE")
+	src_color                @C("SDL_GPU_BLENDFACTOR_SRC_COLOR")
+	one_minus_src_color      @C("SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_COLOR")
+	dst_color                @C("SDL_GPU_BLENDFACTOR_DST_COLOR")
+	one_minus_dst_color      @C("SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_COLOR")
+	src_alpha                @C("SDL_GPU_BLENDFACTOR_SRC_ALPHA")
+	one_minus_src_alpha      @C("SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA")
+	dst_alpha                @C("SDL_GPU_BLENDFACTOR_DST_ALPHA")
+	one_minus_dst_alpha      @C("SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_ALPHA")
+	constant_color           @C("SDL_GPU_BLENDFACTOR_CONSTANT_COLOR")
+	one_minus_constant_color @C("SDL_GPU_BLENDFACTOR_ONE_MINUS_CONSTANT_COLOR")
+	src_alpha_saturate       @C("SDL_GPU_BLENDFACTOR_SRC_ALPHA_SATURATE")
 }
 
-enum GPUBlendOp @extern("SDL_GPUBlendOp")
+enum GPUBlendOp @C("SDL_GPUBlendOp")
 {
-	invalid          @extern("SDL_GPU_BLENDOP_INVALID")
-	add              @extern("SDL_GPU_BLENDOP_ADD")
-	subtract         @extern("SDL_GPU_BLENDOP_SUBTRACT")
-	reverse_subtract @extern("SDL_GPU_BLENDOP_REVERSE_SUBTRACT")
-	min              @extern("SDL_GPU_BLENDOP_MIN")
-	max              @extern("SDL_GPU_BLENDOP_MAX")
+	invalid          @C("SDL_GPU_BLENDOP_INVALID")
+	add              @C("SDL_GPU_BLENDOP_ADD")
+	subtract         @C("SDL_GPU_BLENDOP_SUBTRACT")
+	reverse_subtract @C("SDL_GPU_BLENDOP_REVERSE_SUBTRACT")
+	min              @C("SDL_GPU_BLENDOP_MIN")
+	max              @C("SDL_GPU_BLENDOP_MAX")
 }
 
-enum GPUVertexInputRate @extern("SDL_GPUVertexInputRate")
+enum GPUVertexInputRate @C("SDL_GPUVertexInputRate")
 {
-	vertex   @extern("SDL_GPU_VERTEXINPUTRATE_VERTEX")
-	instance @extern("SDL_GPU_VERTEXINPUTRATE_INSTANCE")
+	vertex   @C("SDL_GPU_VERTEXINPUTRATE_VERTEX")
+	instance @C("SDL_GPU_VERTEXINPUTRATE_INSTANCE")
 }
 
-enum GPUVertexElementFormat @extern("SDL_GPUVertexElementFormat")
+enum GPUVertexElementFormat @C("SDL_GPUVertexElementFormat")
 {
-	invalid @extern("SDL_GPU_VERTEXELEMENTFORMAT_INVALID")
+	invalid @C("SDL_GPU_VERTEXELEMENTFORMAT_INVALID")
 
 	# 32-bit Signed Integers #
-	int  @extern("SDL_GPU_VERTEXELEMENTFORMAT_INT")
-	int2 @extern("SDL_GPU_VERTEXELEMENTFORMAT_INT2")
-	int3 @extern("SDL_GPU_VERTEXELEMENTFORMAT_INT3")
-	int4 @extern("SDL_GPU_VERTEXELEMENTFORMAT_INT4")
+	int  @C("SDL_GPU_VERTEXELEMENTFORMAT_INT")
+	int2 @C("SDL_GPU_VERTEXELEMENTFORMAT_INT2")
+	int3 @C("SDL_GPU_VERTEXELEMENTFORMAT_INT3")
+	int4 @C("SDL_GPU_VERTEXELEMENTFORMAT_INT4")
 
 	# 32-bit Unsigned Integers #
-	uint  @extern("SDL_GPU_VERTEXELEMENTFORMAT_UINT")
-	uint2 @extern("SDL_GPU_VERTEXELEMENTFORMAT_UINT2")
-	uint3 @extern("SDL_GPU_VERTEXELEMENTFORMAT_UINT3")
-	uint4 @extern("SDL_GPU_VERTEXELEMENTFORMAT_UINT4")
+	uint  @C("SDL_GPU_VERTEXELEMENTFORMAT_UINT")
+	uint2 @C("SDL_GPU_VERTEXELEMENTFORMAT_UINT2")
+	uint3 @C("SDL_GPU_VERTEXELEMENTFORMAT_UINT3")
+	uint4 @C("SDL_GPU_VERTEXELEMENTFORMAT_UINT4")
 
 	# 32-bit Floats #
-	float  @extern("SDL_GPU_VERTEXELEMENTFORMAT_FLOAT")
-	float2 @extern("SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2")
-	float3 @extern("SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3")
-	float4 @extern("SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4")
+	float  @C("SDL_GPU_VERTEXELEMENTFORMAT_FLOAT")
+	float2 @C("SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2")
+	float3 @C("SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3")
+	float4 @C("SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4")
 
 	# 8-bit Signed Integers #
-	byte2 @extern("SDL_GPU_VERTEXELEMENTFORMAT_BYTE2")
-	byte4 @extern("SDL_GPU_VERTEXELEMENTFORMAT_BYTE4")
+	byte2 @C("SDL_GPU_VERTEXELEMENTFORMAT_BYTE2")
+	byte4 @C("SDL_GPU_VERTEXELEMENTFORMAT_BYTE4")
 
 	# 8-bit Unsigned Integers #
-	ubyte2 @extern("SDL_GPU_VERTEXELEMENTFORMAT_UBYTE2")
-	ubyte4 @extern("SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4")
+	ubyte2 @C("SDL_GPU_VERTEXELEMENTFORMAT_UBYTE2")
+	ubyte4 @C("SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4")
 
 	# 8-bit Signed Normalized #
-	byte2_norm @extern("SDL_GPU_VERTEXELEMENTFORMAT_BYTE2_NORM")
-	byte4_norm @extern("SDL_GPU_VERTEXELEMENTFORMAT_BYTE4_NORM")
+	byte2_norm @C("SDL_GPU_VERTEXELEMENTFORMAT_BYTE2_NORM")
+	byte4_norm @C("SDL_GPU_VERTEXELEMENTFORMAT_BYTE4_NORM")
 
 	# 8-bit Unsigned Normalized #
-	ubyte2_norm @extern("SDL_GPU_VERTEXELEMENTFORMAT_UBYTE2_NORM")
-	ubyte4_norm @extern("SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM")
+	ubyte2_norm @C("SDL_GPU_VERTEXELEMENTFORMAT_UBYTE2_NORM")
+	ubyte4_norm @C("SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM")
 
 	# 16-bit Signed Integers #
-	short2 @extern("SDL_GPU_VERTEXELEMENTFORMAT_SHORT2")
-	short4 @extern("SDL_GPU_VERTEXELEMENTFORMAT_SHORT4")
+	short2 @C("SDL_GPU_VERTEXELEMENTFORMAT_SHORT2")
+	short4 @C("SDL_GPU_VERTEXELEMENTFORMAT_SHORT4")
 
 	# 16-bit Unsigned Integers #
-	ushort2 @extern("SDL_GPU_VERTEXELEMENTFORMAT_USHORT2")
-	ushort4 @extern("SDL_GPU_VERTEXELEMENTFORMAT_USHORT4")
+	ushort2 @C("SDL_GPU_VERTEXELEMENTFORMAT_USHORT2")
+	ushort4 @C("SDL_GPU_VERTEXELEMENTFORMAT_USHORT4")
 
 	# 16-bit Signed Normalized #
-	short2_norm @extern("SDL_GPU_VERTEXELEMENTFORMAT_SHORT2_NORM")
-	short4_norm @extern("SDL_GPU_VERTEXELEMENTFORMAT_SHORT4_NORM")
+	short2_norm @C("SDL_GPU_VERTEXELEMENTFORMAT_SHORT2_NORM")
+	short4_norm @C("SDL_GPU_VERTEXELEMENTFORMAT_SHORT4_NORM")
 
 	# 16-bit Unsigned Normalized #
-	ushort2_norm @extern("SDL_GPU_VERTEXELEMENTFORMAT_USHORT2_NORM")
-	ushort4_norm @extern("SDL_GPU_VERTEXELEMENTFORMAT_USHORT4_NORM")
+	ushort2_norm @C("SDL_GPU_VERTEXELEMENTFORMAT_USHORT2_NORM")
+	ushort4_norm @C("SDL_GPU_VERTEXELEMENTFORMAT_USHORT4_NORM")
 
 	# 16-bit Floats #
-	half2 @extern("SDL_GPU_VERTEXELEMENTFORMAT_HALF2")
-	half4 @extern("SDL_GPU_VERTEXELEMENTFORMAT_HALF4")
+	half2 @C("SDL_GPU_VERTEXELEMENTFORMAT_HALF2")
+	half4 @C("SDL_GPU_VERTEXELEMENTFORMAT_HALF4")
 }
 
-enum GPUShaderStage @extern("SDL_GPUShaderStage")
+enum GPUShaderStage @C("SDL_GPUShaderStage")
 {
-	vertex   @extern("SDL_GPU_SHADERSTAGE_VERTEX")
-	fragment @extern("SDL_GPU_SHADERSTAGE_FRAGMENT")
+	vertex   @C("SDL_GPU_SHADERSTAGE_VERTEX")
+	fragment @C("SDL_GPU_SHADERSTAGE_FRAGMENT")
 }
 
-enum GPUVertexInputRate @extern("SDL_GPUVertexInputRate")
+enum GPUVertexInputRate @C("SDL_GPUVertexInputRate")
 {
-	vertex   @extern("SDL_GPU_VERTEXINPUTRATE_VERTEX")
-	instance @extern("SDL_GPU_VERTEXINPUTRATE_INSTANCE")
+	vertex   @C("SDL_GPU_VERTEXINPUTRATE_VERTEX")
+	instance @C("SDL_GPU_VERTEXINPUTRATE_INSTANCE")
 }
 
-enum GPUTransferBufferUsage @extern("SDL_GPUTransferBufferUsage")
+enum GPUTransferBufferUsage @C("SDL_GPUTransferBufferUsage")
 {
-	upload   @extern("SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD")
-	download @extern("SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD")
+	upload   @C("SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD")
+	download @C("SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD")
 }
 
-enum GPUIndexElementSize @extern("SDL_GPUIndexElementSize")
+enum GPUIndexElementSize @C("SDL_GPUIndexElementSize")
 {
-	u16bit @extern("SDL_GPU_INDEXELEMENTSIZE_16BIT")
-	u32bit @extern("SDL_GPU_INDEXELEMENTSIZE_32BIT")
+	u16bit @C("SDL_GPU_INDEXELEMENTSIZE_16BIT")
+	u32bit @C("SDL_GPU_INDEXELEMENTSIZE_32BIT")
 }
 
-struct GPUDevice @extern("SDL_GPUDevice")
-struct GPUBuffer @extern("SDL_GPUBuffer")
-struct GPUShader @extern("SDL_GPUShader")
-struct GPUTexture @extern("SDL_GPUTexture")
-struct GPUCopyPass @extern("SDL_GPUCopyPass")
-struct GPURenderPass @extern("SDL_GPURenderPass")
-struct GPUShaderFormat @extern("SDL_GPUShaderFormat", 4, 4) @integer(false) #@sizeOf(UInt32)
-struct GPUCommandBuffer @extern("SDL_GPUCommandBuffer")
-struct GPUTransferBuffer @extern("SDL_GPUTransferBuffer")
-struct GPUBufferUsageFlags @extern("SDL_GPUBufferUsageFlags", 4, 4) @integer(false) #@sizeOf(UInt32)
-struct GPUTextureUsageFlags @extern("SDL_GPUTextureUsageFlags", 4, 4) @integer(false) #@sizeOf(UInt32)
-struct GPUGraphicsPipeline @extern("SDL_GPUGraphicsPipeline")
-struct GPUColorComponentFlags @extern("SDL_GPUColorComponentFlags", 1, 1) @integer(false) #@sizeOf(UInt8)
+struct GPUDevice @C("SDL_GPUDevice")
+struct GPUBuffer @C("SDL_GPUBuffer")
+struct GPUShader @C("SDL_GPUShader")
+struct GPUTexture @C("SDL_GPUTexture")
+struct GPUCopyPass @C("SDL_GPUCopyPass")
+struct GPURenderPass @C("SDL_GPURenderPass")
+struct GPUShaderFormat @C("SDL_GPUShaderFormat", 4, 4) @integer(false) #@sizeOf(UInt32)
+struct GPUCommandBuffer @C("SDL_GPUCommandBuffer")
+struct GPUTransferBuffer @C("SDL_GPUTransferBuffer")
+struct GPUBufferUsageFlags @C("SDL_GPUBufferUsageFlags", 4, 4) @integer(false) #@sizeOf(UInt32)
+struct GPUTextureUsageFlags @C("SDL_GPUTextureUsageFlags", 4, 4) @integer(false) #@sizeOf(UInt32)
+struct GPUGraphicsPipeline @C("SDL_GPUGraphicsPipeline")
+struct GPUColorComponentFlags @C("SDL_GPUColorComponentFlags", 1, 1) @integer(false) #@sizeOf(UInt8)
 
-struct GPUColorTargetInfo @extern("SDL_GPUColorTargetInfo")
+struct GPUColorTargetInfo @C("SDL_GPUColorTargetInfo")
 {
-	var me.texture GPUTexture*         @extern("texture")
+	var me.texture GPUTexture*         @C("texture")
 
-	var me.mip_level UInt32            @extern("mip_level")
-	var me.layer_or_depth_plane UInt32 @extern("layer_or_depth_plane")
-	var me.clear_color FColor          @extern("clear_color")
+	var me.mip_level UInt32            @C("mip_level")
+	var me.layer_or_depth_plane UInt32 @C("layer_or_depth_plane")
+	var me.clear_color FColor          @C("clear_color")
 
-	var me.load_op GPULoadOp           @extern("load_op")
-	var me.store_op GPUStoreOp         @extern("store_op")
+	var me.load_op GPULoadOp           @C("load_op")
+	var me.store_op GPUStoreOp         @C("store_op")
 
-	var me.resolve_texture GPUTexture* @extern("resolve_texture")
-	var me.resolve_mip_level UInt32    @extern("resolve_mip_level")
-	var me.resolve_layer UInt32        @extern("resolve_layer")
+	var me.resolve_texture GPUTexture* @C("resolve_texture")
+	var me.resolve_mip_level UInt32    @C("resolve_mip_level")
+	var me.resolve_layer UInt32        @C("resolve_layer")
 
-	var me.cycle Bool                  @extern("cycle")
-	var me.cycle_resolve_texture Bool  @extern("cycle_resolve_texture")
+	var me.cycle Bool                  @C("cycle")
+	var me.cycle_resolve_texture Bool  @C("cycle_resolve_texture")
 
-	var me.padding1 UInt8 @unset @extern("padding1")
-	var me.padding2 UInt8 @unset @extern("padding2")
+	var me.padding1 UInt8 @unset @C("padding1")
+	var me.padding2 UInt8 @unset @C("padding2")
 
 	init(texture GPUTexture*)
 	{
@@ -409,22 +409,22 @@ struct GPUColorTargetInfo @extern("SDL_GPUColorTargetInfo")
 	}
 }
 
-struct GPUDepthStencilTargetInfo @extern("SDL_GPUDepthStencilTargetInfo")
+struct GPUDepthStencilTargetInfo @C("SDL_GPUDepthStencilTargetInfo")
 {
-	var me.texture GPUTexture*         @extern("texture")
-	var me.clear_depth C.Float         @extern("clear_depth")
+	var me.texture GPUTexture*         @C("texture")
+	var me.clear_depth C.Float         @C("clear_depth")
 
-	var me.load_op GPULoadOp           @extern("load_op")
-	var me.store_op GPUStoreOp         @extern("store_op")
+	var me.load_op GPULoadOp           @C("load_op")
+	var me.store_op GPUStoreOp         @C("store_op")
 
-	var me.stencil_load_op GPULoadOp   @extern("stencil_load_op")
-	var me.stencil_store_op GPUStoreOp @extern("stencil_store_op")
+	var me.stencil_load_op GPULoadOp   @C("stencil_load_op")
+	var me.stencil_store_op GPUStoreOp @C("stencil_store_op")
 
-	var me.cycle Bool                  @extern("cycle")
+	var me.cycle Bool                  @C("cycle")
 
-	var me.clear_stencil UInt8         @extern("clear_stencil")
-	#var me.mip_level UInt8             @extern("mip_level")
-	#var me.layer UInt8                 @extern("layer")
+	var me.clear_stencil UInt8         @C("clear_stencil")
+	#var me.mip_level UInt8             @C("mip_level")
+	#var me.layer UInt8                 @C("layer")
 
 	init(texture GPUTexture*)
 	{
@@ -445,12 +445,12 @@ struct GPUDepthStencilTargetInfo @extern("SDL_GPUDepthStencilTargetInfo")
 	}
 }
 
-struct GPUVertexBufferDescription @extern("SDL_GPUVertexBufferDescription")
+struct GPUVertexBufferDescription @C("SDL_GPUVertexBufferDescription")
 {
-	var me.slot UInt32                   @extern("slot")
-	var me.pitch UInt32                  @extern("pitch")
-	var me.input_rate GPUVertexInputRate @extern("input_rate")
-	var me.instance_step_rate UInt32     @extern("instance_step_rate")
+	var me.slot UInt32                   @C("slot")
+	var me.pitch UInt32                  @C("pitch")
+	var me.input_rate GPUVertexInputRate @C("input_rate")
+	var me.instance_step_rate UInt32     @C("instance_step_rate")
 
 	init(slot UInt32, pitch UInt32, input_rate GPUVertexInputRate, step_rate UInt32)
 	{
@@ -461,12 +461,12 @@ struct GPUVertexBufferDescription @extern("SDL_GPUVertexBufferDescription")
 	}
 }
 
-struct GPUVertexAttribute @extern("SDL_GPUVertexAttribute")
+struct GPUVertexAttribute @C("SDL_GPUVertexAttribute")
 {
-	var me.location UInt32               @extern("location")
-	var me.buffer_slot UInt32            @extern("buffer_slot")
-	var me.format GPUVertexElementFormat @extern("format")
-	var me.offset UInt32                 @extern("offset")
+	var me.location UInt32               @C("location")
+	var me.buffer_slot UInt32            @C("buffer_slot")
+	var me.format GPUVertexElementFormat @C("format")
+	var me.offset UInt32                 @C("offset")
 
 	init(location UInt32, slot UInt32, format GPUVertexElementFormat, offset UInt32)
 	{
@@ -477,12 +477,12 @@ struct GPUVertexAttribute @extern("SDL_GPUVertexAttribute")
 	}
 }
 
-struct GPUVertexInputState @extern("SDL_GPUVertexInputState")
+struct GPUVertexInputState @C("SDL_GPUVertexInputState")
 {
-	var me.vertex_buffer_descriptions const GPUVertexBufferDescription[] @extern("vertex_buffer_descriptions")
-	var me.num_vertex_buffers UInt32                              @extern("num_vertex_buffers")
-	var me.vertex_attributes const GPUVertexAttribute[]                  @extern("vertex_attributes")
-	var me.num_vertex_attributes UInt32                           @extern("num_vertex_attributes")
+	var me.vertex_buffer_descriptions const GPUVertexBufferDescription[] @C("vertex_buffer_descriptions")
+	var me.num_vertex_buffers UInt32                              @C("num_vertex_buffers")
+	var me.vertex_attributes const GPUVertexAttribute[]                  @C("vertex_attributes")
+	var me.num_vertex_attributes UInt32                           @C("num_vertex_attributes")
 
 	init(buffer_descriptions GPUVertexBufferDescription[], num_vertex_buffers UInt32, vertex_attributes GPUVertexAttribute[], num_vertex_attributes UInt32)
 	{
@@ -493,19 +493,19 @@ struct GPUVertexInputState @extern("SDL_GPUVertexInputState")
 	}
 }
 
-struct GPURasterizerState @extern("SDL_GPURasterizerState")
+struct GPURasterizerState @C("SDL_GPURasterizerState")
 {
-	var me.fill_mode GPUFillMode              @extern("fill_mode")
-	var me.cull_mode GPUCullMode              @extern("cull_mode")
-	var me.front_face GPUFrontFace            @extern("front_face")
-	var me.depth_bias_constant_factor C.Float @extern("depth_bias_constant_factor")
-	var me.depth_bias_clamp C.Float           @extern("depth_bias_clamp")
-	var me.depth_bias_slope_factor C.Float    @extern("depth_bias_slope_factor")
-	var me.enable_depth_bias Bool             @extern("enable_depth_bias")
-	var me.enable_depth_clip Bool             @extern("enable_depth_clip")
+	var me.fill_mode GPUFillMode              @C("fill_mode")
+	var me.cull_mode GPUCullMode              @C("cull_mode")
+	var me.front_face GPUFrontFace            @C("front_face")
+	var me.depth_bias_constant_factor C.Float @C("depth_bias_constant_factor")
+	var me.depth_bias_clamp C.Float           @C("depth_bias_clamp")
+	var me.depth_bias_slope_factor C.Float    @C("depth_bias_slope_factor")
+	var me.enable_depth_bias Bool             @C("enable_depth_bias")
+	var me.enable_depth_clip Bool             @C("enable_depth_clip")
 
-	var me.padding1 UInt8 @unset @extern("padding1")
-	var me.padding2 UInt8 @unset @extern("padding2")
+	var me.padding1 UInt8 @unset @C("padding1")
+	var me.padding2 UInt8 @unset @C("padding2")
 
 	init(fill_mode GPUFillMode, cull_mode GPUCullMode)
 	{
@@ -520,15 +520,15 @@ struct GPURasterizerState @extern("SDL_GPURasterizerState")
 	}
 }
 
-struct GPUMultisampleState @extern("SDL_GPUMultisampleState")
+struct GPUMultisampleState @C("SDL_GPUMultisampleState")
 {
-	var me.sample_count GPUSampleCount   @extern("sample_count")
-	var me.sample_mask UInt32            @extern("sample_mask")
-	var me.enable_mask Bool              @extern("enable_mask")
-	var me.enable_alpha_to_coverage Bool @extern("enable_alpha_to_coverage")
+	var me.sample_count GPUSampleCount   @C("sample_count")
+	var me.sample_mask UInt32            @C("sample_mask")
+	var me.enable_mask Bool              @C("enable_mask")
+	var me.enable_alpha_to_coverage Bool @C("enable_alpha_to_coverage")
 
-	var me.padding2 UInt8 @unset @extern("padding2")
-	var me.padding3 UInt8 @unset @extern("padding3")
+	var me.padding2 UInt8 @unset @C("padding2")
+	var me.padding3 UInt8 @unset @C("padding3")
 
 	init() {
 		me.sample_count = GPUSampleCount.x1
@@ -538,12 +538,12 @@ struct GPUMultisampleState @extern("SDL_GPUMultisampleState")
 	}
 }
 
-struct GPUStencilOpState @extern("SDL_GPUStencilOpState")
+struct GPUStencilOpState @C("SDL_GPUStencilOpState")
 {
-	var me.fail_op GPUStencilOp       @extern("fail_op")
-	var me.pass_op GPUStencilOp       @extern("pass_op")
-	var me.depth_fail_op GPUStencilOp @extern("depth_fail_op")
-	var me.compare_op GPUCompareOp    @extern("compare_op")
+	var me.fail_op GPUStencilOp       @C("fail_op")
+	var me.pass_op GPUStencilOp       @C("pass_op")
+	var me.depth_fail_op GPUStencilOp @C("depth_fail_op")
+	var me.compare_op GPUCompareOp    @C("compare_op")
 
 	init() {
 		me.fail_op = GPUStencilOp.invalid
@@ -553,23 +553,23 @@ struct GPUStencilOpState @extern("SDL_GPUStencilOpState")
 	}
 }
 
-struct GPUDepthStencilState @extern("SDL_GPUDepthStencilState")
+struct GPUDepthStencilState @C("SDL_GPUDepthStencilState")
 {
-	var me.compare_op GPUCompareOp               @extern("compare_op")
+	var me.compare_op GPUCompareOp               @C("compare_op")
 
-	var me.back_stencil_state GPUStencilOpState  @extern("back_stencil_state")
-	var me.front_stencil_state GPUStencilOpState @extern("front_stencil_state")
+	var me.back_stencil_state GPUStencilOpState  @C("back_stencil_state")
+	var me.front_stencil_state GPUStencilOpState @C("front_stencil_state")
 
-	var me.compare_mask UInt8                    @extern("compare_mask")
-	var me.write_mask UInt8                      @extern("write_mask")
+	var me.compare_mask UInt8                    @C("compare_mask")
+	var me.write_mask UInt8                      @C("write_mask")
 
-	var me.enable_depth_test Bool                @extern("enable_depth_test")
-	var me.enable_depth_write Bool               @extern("enable_depth_write")
-	var me.enable_stencil_test Bool              @extern("enable_stencil_test")
+	var me.enable_depth_test Bool                @C("enable_depth_test")
+	var me.enable_depth_write Bool               @C("enable_depth_write")
+	var me.enable_stencil_test Bool              @C("enable_stencil_test")
 
-	var me.padding1 UInt8 @unset @extern("padding1")
-	var me.padding2 UInt8 @unset @extern("padding2")
-	var me.padding3 UInt8 @unset @extern("padding3")
+	var me.padding1 UInt8 @unset @C("padding1")
+	var me.padding2 UInt8 @unset @C("padding2")
+	var me.padding3 UInt8 @unset @C("padding3")
 
 	init(compare_op GPUCompareOp, depth_test Bool, depth_write Bool, stencil_test Bool)
 	{
@@ -587,23 +587,23 @@ struct GPUDepthStencilState @extern("SDL_GPUDepthStencilState")
 	}
 }
 
-struct GPUColorTargetBlendState @extern("SDL_GPUColorTargetBlendState")
+struct GPUColorTargetBlendState @C("SDL_GPUColorTargetBlendState")
 {
-	var me.src_color_blendfactor GPUBlendFactor    @extern("src_color_blendfactor")
-	var me.dst_color_blendfactor GPUBlendFactor    @extern("dst_color_blendfactor")
-	var me.color_blend_op GPUBlendOp               @extern("color_blend_op")
+	var me.src_color_blendfactor GPUBlendFactor    @C("src_color_blendfactor")
+	var me.dst_color_blendfactor GPUBlendFactor    @C("dst_color_blendfactor")
+	var me.color_blend_op GPUBlendOp               @C("color_blend_op")
 
-	var me.src_alpha_blendfactor GPUBlendFactor    @extern("src_alpha_blendfactor")
-	var me.dst_alpha_blendfactor GPUBlendFactor    @extern("dst_alpha_blendfactor")
-	var me.alpha_blend_op GPUBlendOp               @extern("alpha_blend_op")
+	var me.src_alpha_blendfactor GPUBlendFactor    @C("src_alpha_blendfactor")
+	var me.dst_alpha_blendfactor GPUBlendFactor    @C("dst_alpha_blendfactor")
+	var me.alpha_blend_op GPUBlendOp               @C("alpha_blend_op")
 
-	var me.color_write_mask GPUColorComponentFlags @extern("color_write_mask")
+	var me.color_write_mask GPUColorComponentFlags @C("color_write_mask")
 
-	var me.enable_blend Bool                       @extern("enable_blend")
-	var me.enable_color_write_mask Bool            @extern("enable_color_write_mask")
+	var me.enable_blend Bool                       @C("enable_blend")
+	var me.enable_color_write_mask Bool            @C("enable_color_write_mask")
 
-	var me.padding1 UInt8 @unset @extern("padding1")
-	var me.padding2 UInt8 @unset @extern("padding2")
+	var me.padding1 UInt8 @unset @C("padding1")
+	var me.padding2 UInt8 @unset @C("padding2")
 
 	init() {
 		me.src_color_blendfactor = GPUBlendFactor.invalid
@@ -621,10 +621,10 @@ struct GPUColorTargetBlendState @extern("SDL_GPUColorTargetBlendState")
 	}
 }
 
-struct GPUColorTargetDescription @extern("SDL_GPUColorTargetDescription")
+struct GPUColorTargetDescription @C("SDL_GPUColorTargetDescription")
 {
-	var me.format GPUTextureFormat              @extern("format")
-	var me.blend_state GPUColorTargetBlendState @extern("blend_state")
+	var me.format GPUTextureFormat              @C("format")
+	var me.blend_state GPUColorTargetBlendState @C("blend_state")
 
 	init(format GPUTextureFormat) {
 		me.format = format
@@ -632,16 +632,16 @@ struct GPUColorTargetDescription @extern("SDL_GPUColorTargetDescription")
 	}
 }
 
-struct GPUGraphicsPipelineTargetInfo @extern("SDL_GPUGraphicsPipelineTargetInfo")
+struct GPUGraphicsPipelineTargetInfo @C("SDL_GPUGraphicsPipelineTargetInfo")
 {
-	var me.color_target_descriptions const GPUColorTargetDescription[] @extern("color_target_descriptions")
-	var me.num_color_targets UInt32                             @extern("num_color_targets")
-	var me.depth_stencil_format GPUTextureFormat                @extern("depth_stencil_format")
-	var me.has_depth_stencil_target Bool                        @extern("has_depth_stencil_target")
+	var me.color_target_descriptions const GPUColorTargetDescription[] @C("color_target_descriptions")
+	var me.num_color_targets UInt32                             @C("num_color_targets")
+	var me.depth_stencil_format GPUTextureFormat                @C("depth_stencil_format")
+	var me.has_depth_stencil_target Bool                        @C("has_depth_stencil_target")
 
-	var me.padding1 UInt8 @unset @extern("padding1")
-	var me.padding2 UInt8 @unset @extern("padding2")
-	var me.padding3 UInt8 @unset @extern("padding3")
+	var me.padding1 UInt8 @unset @C("padding1")
+	var me.padding2 UInt8 @unset @C("padding2")
+	var me.padding3 UInt8 @unset @C("padding3")
 
 	init(num_color_targets UInt32, color_target_descriptions GPUColorTargetDescription[], depth_stencil_format GPUTextureFormat, has_depth_stencil_target Bool)
 	{
@@ -652,19 +652,19 @@ struct GPUGraphicsPipelineTargetInfo @extern("SDL_GPUGraphicsPipelineTargetInfo"
 	}
 }
 
-struct GPUGraphicsPipelineCreateInfo @extern("SDL_GPUGraphicsPipelineCreateInfo")
+struct GPUGraphicsPipelineCreateInfo @C("SDL_GPUGraphicsPipelineCreateInfo")
 {
-	var me.vertex_shader GPUShader*                  @extern("vertex_shader")
-	var me.fragment_shader GPUShader*                @extern("fragment_shader")
+	var me.vertex_shader GPUShader*                  @C("vertex_shader")
+	var me.fragment_shader GPUShader*                @C("fragment_shader")
 
-	var me.vertex_input_state GPUVertexInputState    @extern("vertex_input_state")
-	var me.primitive_type GPUPrimitiveType           @extern("primitive_type")
-	var me.rasterizer_state GPURasterizerState       @extern("rasterizer_state")
-	var me.multisample_state GPUMultisampleState     @extern("multisample_state")
-	var me.depth_stencil_state GPUDepthStencilState  @extern("depth_stencil_state")
+	var me.vertex_input_state GPUVertexInputState    @C("vertex_input_state")
+	var me.primitive_type GPUPrimitiveType           @C("primitive_type")
+	var me.rasterizer_state GPURasterizerState       @C("rasterizer_state")
+	var me.multisample_state GPUMultisampleState     @C("multisample_state")
+	var me.depth_stencil_state GPUDepthStencilState  @C("depth_stencil_state")
 
-	var me.target_info GPUGraphicsPipelineTargetInfo @extern("target_info")
-	var me.props PropertiesID                        @extern("props")
+	var me.target_info GPUGraphicsPipelineTargetInfo @C("target_info")
+	var me.props PropertiesID                        @C("props")
 
 	init(vertex_shader GPUShader*, fragment_shader GPUShader*, rasterizer_state GPURasterizerState, depth_stencil_state GPUDepthStencilState, target_info GPUGraphicsPipelineTargetInfo)
 	{
@@ -682,21 +682,21 @@ struct GPUGraphicsPipelineCreateInfo @extern("SDL_GPUGraphicsPipelineCreateInfo"
 	}
 }
 
-struct GPUShaderCreateInfo @extern("SDL_GPUShaderCreateInfo")
+struct GPUShaderCreateInfo @C("SDL_GPUShaderCreateInfo")
 {
-	var me.code_size C.Size            @extern("code_size")
-	var me.code const UInt8[]                @extern("code")
-	var me.entrypoint const C.Char[]         @extern("entrypoint")
+	var me.code_size C.Size            @C("code_size")
+	var me.code const UInt8[]                @C("code")
+	var me.entrypoint const C.Char[]         @C("entrypoint")
 
-	var me.format GPUShaderFormat      @extern("format")
-	var me.stage GPUShaderStage        @extern("stage")
+	var me.format GPUShaderFormat      @C("format")
+	var me.stage GPUShaderStage        @C("stage")
 
-	var me.num_samplers UInt32         @extern("num_samplers")
-	var me.num_storage_textures UInt32 @extern("num_storage_textures")
-	var me.num_storage_buffers UInt32  @extern("num_storage_buffers")
-	var me.num_uniform_buffers UInt32  @extern("num_uniform_buffers")
+	var me.num_samplers UInt32         @C("num_samplers")
+	var me.num_storage_textures UInt32 @C("num_storage_textures")
+	var me.num_storage_buffers UInt32  @C("num_storage_buffers")
+	var me.num_uniform_buffers UInt32  @C("num_uniform_buffers")
 
-	var me.props PropertiesID          @extern("props")
+	var me.props PropertiesID          @C("props")
 
 	init() {
 		me.code_size = 0
@@ -715,11 +715,11 @@ struct GPUShaderCreateInfo @extern("SDL_GPUShaderCreateInfo")
 	}
 }
 
-struct GPUBufferCreateInfo @extern("SDL_GPUBufferCreateInfo")
+struct GPUBufferCreateInfo @C("SDL_GPUBufferCreateInfo")
 {
-	var me.usage GPUBufferUsageFlags @extern("usage")
-	var me.size UInt32               @extern("size")
-	var me.props PropertiesID        @extern("props")
+	var me.usage GPUBufferUsageFlags @C("usage")
+	var me.size UInt32               @C("size")
+	var me.props PropertiesID        @C("props")
 
 	init(usage GPUBufferUsageFlags, size UInt32)
 	{
@@ -729,11 +729,11 @@ struct GPUBufferCreateInfo @extern("SDL_GPUBufferCreateInfo")
 	}
 }
 
-struct GPUTransferBufferCreateInfo @extern("SDL_GPUTransferBufferCreateInfo")
+struct GPUTransferBufferCreateInfo @C("SDL_GPUTransferBufferCreateInfo")
 {
-	var me.usage GPUTransferBufferUsage @extern("usage")
-	var me.size UInt32                  @extern("size")
-	var me.props PropertiesID           @extern("props")
+	var me.usage GPUTransferBufferUsage @C("usage")
+	var me.size UInt32                  @C("size")
+	var me.props PropertiesID           @C("props")
 
 	init(usage GPUTransferBufferUsage, size UInt32)
 	{
@@ -743,10 +743,10 @@ struct GPUTransferBufferCreateInfo @extern("SDL_GPUTransferBufferCreateInfo")
 	}
 }
 
-struct GPUTransferBufferLocation @extern("SDL_GPUTransferBufferLocation")
+struct GPUTransferBufferLocation @C("SDL_GPUTransferBufferLocation")
 {
-	var me.transfer_buffer GPUTransferBuffer* @extern("transfer_buffer")
-	var me.offset UInt32                      @extern("offset")
+	var me.transfer_buffer GPUTransferBuffer* @C("transfer_buffer")
+	var me.offset UInt32                      @C("offset")
 
 	init(buffer GPUTransferBuffer*, offset UInt32)
 	{
@@ -755,11 +755,11 @@ struct GPUTransferBufferLocation @extern("SDL_GPUTransferBufferLocation")
 	}
 }
 
-struct GPUBufferRegion @extern("SDL_GPUBufferRegion")
+struct GPUBufferRegion @C("SDL_GPUBufferRegion")
 {
-	var me.buffer GPUBuffer* @extern("buffer")
-	var me.offset UInt32     @extern("offset")
-	var me.size UInt32       @extern("size")
+	var me.buffer GPUBuffer* @C("buffer")
+	var me.offset UInt32     @C("offset")
+	var me.size UInt32       @C("size")
 
 	init(buffer GPUBuffer*, offset UInt32, size UInt32)
 	{
@@ -769,10 +769,10 @@ struct GPUBufferRegion @extern("SDL_GPUBufferRegion")
 	}
 }
 
-struct GPUBufferBinding @extern("SDL_GPUBufferBinding")
+struct GPUBufferBinding @C("SDL_GPUBufferBinding")
 {
-	var me.buffer GPUBuffer* @extern("buffer")
-	var me.offset UInt32     @extern("offset")
+	var me.buffer GPUBuffer* @C("buffer")
+	var me.offset UInt32     @C("offset")
 
 	init(buffer GPUBuffer*, offset UInt32)
 	{
@@ -781,148 +781,148 @@ struct GPUBufferBinding @extern("SDL_GPUBufferBinding")
 	}
 }
 
-enum GPUTextureType @extern("SDL_GPUTextureType")
+enum GPUTextureType @C("SDL_GPUTextureType")
 {
-	type_2D        @extern("SDL_GPU_TEXTURETYPE_2D")
-	type_2D_array  @extern("SDL_GPU_TEXTURETYPE_2D_ARRAY")
-	type_3D        @extern("SDL_GPU_TEXTURETYPE_3D")
-	cube           @extern("SDL_GPU_TEXTURETYPE_CUBE")
-	cube_array     @extern("SDL_GPU_TEXTURETYPE_CUBE_ARRAY")
+	type_2D        @C("SDL_GPU_TEXTURETYPE_2D")
+	type_2D_array  @C("SDL_GPU_TEXTURETYPE_2D_ARRAY")
+	type_3D        @C("SDL_GPU_TEXTURETYPE_3D")
+	cube           @C("SDL_GPU_TEXTURETYPE_CUBE")
+	cube_array     @C("SDL_GPU_TEXTURETYPE_CUBE_ARRAY")
 }
 
-struct GPUTextureCreateInfo @extern("SDL_GPUTextureCreateInfo")
+struct GPUTextureCreateInfo @C("SDL_GPUTextureCreateInfo")
 {
-	var me.type GPUTextureType         @extern("type")
-	var me.format GPUTextureFormat     @extern("format")
-	var me.usage GPUTextureUsageFlags  @extern("usage")
-	var me.width UInt32                @extern("width")
-	var me.height UInt32               @extern("height")
-	var me.layer_count_or_depth UInt32 @extern("layer_count_or_depth")
-	var me.num_levels UInt32           @extern("num_levels")
-	var me.sample_count GPUSampleCount @extern("sample_count")
-	var me.props PropertiesID          @extern("props")
+	var me.type GPUTextureType         @C("type")
+	var me.format GPUTextureFormat     @C("format")
+	var me.usage GPUTextureUsageFlags  @C("usage")
+	var me.width UInt32                @C("width")
+	var me.height UInt32               @C("height")
+	var me.layer_count_or_depth UInt32 @C("layer_count_or_depth")
+	var me.num_levels UInt32           @C("num_levels")
+	var me.sample_count GPUSampleCount @C("sample_count")
+	var me.props PropertiesID          @C("props")
 }
 
-func createGPUDevice(format GPUShaderFormat, debug_mode Bool, name const C.Char*) GPUDevice* @extern("SDL_CreateGPUDevice")
-func destroyGPUDevice(device GPUDevice*) @extern("SDL_DestroyGPUDevice")
+func createGPUDevice(format GPUShaderFormat, debug_mode Bool, name const C.Char*) GPUDevice* @C("SDL_CreateGPUDevice")
+func destroyGPUDevice(device GPUDevice*) @C("SDL_DestroyGPUDevice")
 
-func claimWindowForGPUDevice(device GPUDevice*, window Window*) Bool @extern("SDL_ClaimWindowForGPUDevice")
-func releaseWindowFromGPUDevice(device GPUDevice*, window Window*) @extern("SDL_ReleaseWindowFromGPUDevice")
-func getGPUSwapchainTextureFormat(device GPUDevice*, window Window*) GPUTextureFormat @extern("SDL_GetGPUSwapchainTextureFormat")
+func claimWindowForGPUDevice(device GPUDevice*, window Window*) Bool @C("SDL_ClaimWindowForGPUDevice")
+func releaseWindowFromGPUDevice(device GPUDevice*, window Window*) @C("SDL_ReleaseWindowFromGPUDevice")
+func getGPUSwapchainTextureFormat(device GPUDevice*, window Window*) GPUTextureFormat @C("SDL_GetGPUSwapchainTextureFormat")
 
-func createGPUBuffer(device GPUDevice*, createinfo const GPUBufferCreateInfo*) GPUBuffer* @extern("SDL_CreateGPUBuffer")
-func releaseGPUBuffer(device GPUDevice*, buffer GPUBuffer*) @extern("SDL_ReleaseGPUBuffer")
+func createGPUBuffer(device GPUDevice*, createinfo const GPUBufferCreateInfo*) GPUBuffer* @C("SDL_CreateGPUBuffer")
+func releaseGPUBuffer(device GPUDevice*, buffer GPUBuffer*) @C("SDL_ReleaseGPUBuffer")
 
-func createGPUTexture(device GPUDevice*, createinfo const GPUTextureCreateInfo*) GPUTexture* @extern("SDL_CreateGPUTexture")
-func releaseGPUTexture(device GPUDevice*, texture GPUTexture*) @extern("SDL_ReleaseGPUTexture")
+func createGPUTexture(device GPUDevice*, createinfo const GPUTextureCreateInfo*) GPUTexture* @C("SDL_CreateGPUTexture")
+func releaseGPUTexture(device GPUDevice*, texture GPUTexture*) @C("SDL_ReleaseGPUTexture")
 
-func createGPUTransferBuffer(device GPUDevice*, createinfo const GPUTransferBufferCreateInfo*) GPUTransferBuffer* @extern("SDL_CreateGPUTransferBuffer")
-func releaseGPUTransferBuffer(device GPUDevice*, transfer_buffer GPUTransferBuffer*) @extern("SDL_ReleaseGPUTransferBuffer")
-func mapGPUTransferBuffer(device GPUDevice*, transfer_buffer GPUTransferBuffer*, cycle Bool) C.Void[] @extern("SDL_MapGPUTransferBuffer")
-func unmapGPUTransferBuffer(device GPUDevice*, transfer_buffer GPUTransferBuffer*) @extern("SDL_UnmapGPUTransferBuffer")
+func createGPUTransferBuffer(device GPUDevice*, createinfo const GPUTransferBufferCreateInfo*) GPUTransferBuffer* @C("SDL_CreateGPUTransferBuffer")
+func releaseGPUTransferBuffer(device GPUDevice*, transfer_buffer GPUTransferBuffer*) @C("SDL_ReleaseGPUTransferBuffer")
+func mapGPUTransferBuffer(device GPUDevice*, transfer_buffer GPUTransferBuffer*, cycle Bool) C.Void[] @C("SDL_MapGPUTransferBuffer")
+func unmapGPUTransferBuffer(device GPUDevice*, transfer_buffer GPUTransferBuffer*) @C("SDL_UnmapGPUTransferBuffer")
 
-func createGPUShader(device GPUDevice*, createinfo const GPUShaderCreateInfo*) GPUShader* @extern("SDL_CreateGPUShader")
-func releaseGPUShader(device GPUDevice*, shader GPUShader*) @extern("SDL_ReleaseGPUShader")
-func getGPUShaderFormats(device GPUDevice*) GPUShaderFormat @extern("SDL_GetGPUShaderFormats")
+func createGPUShader(device GPUDevice*, createinfo const GPUShaderCreateInfo*) GPUShader* @C("SDL_CreateGPUShader")
+func releaseGPUShader(device GPUDevice*, shader GPUShader*) @C("SDL_ReleaseGPUShader")
+func getGPUShaderFormats(device GPUDevice*) GPUShaderFormat @C("SDL_GetGPUShaderFormats")
 
-func createGPUGraphicsPipeline(device GPUDevice*, createinfo const GPUGraphicsPipelineCreateInfo*) GPUGraphicsPipeline* @extern("SDL_CreateGPUGraphicsPipeline")
-func releaseGPUGraphicsPipeline(device GPUDevice*, graphics_pipeline GPUGraphicsPipeline*) @extern("SDL_ReleaseGPUGraphicsPipeline")
+func createGPUGraphicsPipeline(device GPUDevice*, createinfo const GPUGraphicsPipelineCreateInfo*) GPUGraphicsPipeline* @C("SDL_CreateGPUGraphicsPipeline")
+func releaseGPUGraphicsPipeline(device GPUDevice*, graphics_pipeline GPUGraphicsPipeline*) @C("SDL_ReleaseGPUGraphicsPipeline")
 
-func bindGPUGraphicsPipeline(render_pass GPURenderPass*, graphics_pipeline GPUGraphicsPipeline*) @extern("SDL_BindGPUGraphicsPipeline")
-func bindGPUVertexBuffers(render_pass GPURenderPass*, first_slot UInt32, bindings const GPUBufferBinding[], num_bindings UInt32) @extern("SDL_BindGPUVertexBuffers")
-func bindGPUIndexBuffer(render_pass GPURenderPass*, binding const GPUBufferBinding*, index_element_size GPUIndexElementSize) @extern("SDL_BindGPUIndexBuffer")
-func drawGPUPrimitives(render_pass GPURenderPass*, num_vertices UInt32, num_instances UInt32, first_vertex UInt32, first_instance UInt32) @extern("SDL_DrawGPUPrimitives")
-func drawGPUIndexedPrimitives(render_pass GPURenderPass*, num_indices UInt32, num_instances UInt32, first_index UInt32, vertex_offset Int32, first_instance UInt32) @extern("SDL_DrawGPUIndexedPrimitives")
+func bindGPUGraphicsPipeline(render_pass GPURenderPass*, graphics_pipeline GPUGraphicsPipeline*) @C("SDL_BindGPUGraphicsPipeline")
+func bindGPUVertexBuffers(render_pass GPURenderPass*, first_slot UInt32, bindings const GPUBufferBinding[], num_bindings UInt32) @C("SDL_BindGPUVertexBuffers")
+func bindGPUIndexBuffer(render_pass GPURenderPass*, binding const GPUBufferBinding*, index_element_size GPUIndexElementSize) @C("SDL_BindGPUIndexBuffer")
+func drawGPUPrimitives(render_pass GPURenderPass*, num_vertices UInt32, num_instances UInt32, first_vertex UInt32, first_instance UInt32) @C("SDL_DrawGPUPrimitives")
+func drawGPUIndexedPrimitives(render_pass GPURenderPass*, num_indices UInt32, num_instances UInt32, first_index UInt32, vertex_offset Int32, first_instance UInt32) @C("SDL_DrawGPUIndexedPrimitives")
 
-func acquireGPUCommandBuffer(device GPUDevice*) GPUCommandBuffer* @extern("SDL_AcquireGPUCommandBuffer")
+func acquireGPUCommandBuffer(device GPUDevice*) GPUCommandBuffer* @C("SDL_AcquireGPUCommandBuffer")
 
-func beginGPUCopyPass(command_buffer GPUCommandBuffer*) GPUCopyPass* @extern("SDL_BeginGPUCopyPass")
-func uploadToGPUBuffer(copy_pass GPUCopyPass*, source const GPUTransferBufferLocation*, destination const GPUBufferRegion*, cycle Bool) @extern("SDL_UploadToGPUBuffer")
+func beginGPUCopyPass(command_buffer GPUCommandBuffer*) GPUCopyPass* @C("SDL_BeginGPUCopyPass")
+func uploadToGPUBuffer(copy_pass GPUCopyPass*, source const GPUTransferBufferLocation*, destination const GPUBufferRegion*, cycle Bool) @C("SDL_UploadToGPUBuffer")
 
-func endGPUCopyPass(copy_pass GPUCopyPass*) @extern("SDL_EndGPUCopyPass")
+func endGPUCopyPass(copy_pass GPUCopyPass*) @C("SDL_EndGPUCopyPass")
 
-func waitAndAcquireGPUSwapchainTexture(command_buffer GPUCommandBuffer*, window Window*, swapchain_texture GPUTexture**, swapchain_texture_width UInt32*, swapchain_texture_height UInt32*) Bool @extern("SDL_WaitAndAcquireGPUSwapchainTexture")
+func waitAndAcquireGPUSwapchainTexture(command_buffer GPUCommandBuffer*, window Window*, swapchain_texture GPUTexture**, swapchain_texture_width UInt32*, swapchain_texture_height UInt32*) Bool @C("SDL_WaitAndAcquireGPUSwapchainTexture")
 
-func beginGPURenderPass(command_buffer GPUCommandBuffer*, color_target_infos const GPUColorTargetInfo[], num_color_targets UInt32, depth_stencil_target_info const GPUDepthStencilTargetInfo*) GPURenderPass* @extern("SDL_BeginGPURenderPass")
-func endGPURenderPass(render_pass GPURenderPass*) @extern("SDL_EndGPURenderPass")
-func submitGPUCommandBuffer(command_buffer GPUCommandBuffer*) Bool @extern("SDL_SubmitGPUCommandBuffer")
-func cancelGPUCommandBuffer(command_buffer GPUCommandBuffer*) Bool @extern("SDL_CancelGPUCommandBuffer")
+func beginGPURenderPass(command_buffer GPUCommandBuffer*, color_target_infos const GPUColorTargetInfo[], num_color_targets UInt32, depth_stencil_target_info const GPUDepthStencilTargetInfo*) GPURenderPass* @C("SDL_BeginGPURenderPass")
+func endGPURenderPass(render_pass GPURenderPass*) @C("SDL_EndGPURenderPass")
+func submitGPUCommandBuffer(command_buffer GPUCommandBuffer*) Bool @C("SDL_SubmitGPUCommandBuffer")
+func cancelGPUCommandBuffer(command_buffer GPUCommandBuffer*) Bool @C("SDL_CancelGPUCommandBuffer")
 
-func pushGPUVertexUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data const C.Void*, length UInt32) @extern("SDL_PushGPUVertexUniformData")
-func pushGPUFragmentUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data const C.Void*, length UInt32) @extern("SDL_PushGPUFragmentUniformData")
-func bindGPUVertexStorageBuffers(pass GPURenderPass*, firstSlot UInt32, buffers GPUBuffer*[], count UInt32) @extern("SDL_BindGPUVertexStorageBuffers")
-func randf() C.Float @extern("SDL_randf")
+func pushGPUVertexUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data const C.Void*, length UInt32) @C("SDL_PushGPUVertexUniformData")
+func pushGPUFragmentUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data const C.Void*, length UInt32) @C("SDL_PushGPUFragmentUniformData")
+func bindGPUVertexStorageBuffers(pass GPURenderPass*, firstSlot UInt32, buffers GPUBuffer*[], count UInt32) @C("SDL_BindGPUVertexStorageBuffers")
+func randf() C.Float @C("SDL_randf")
 
-struct GPUComputePipeline @extern("SDL_GPUComputePipeline") {}
-struct GPUComputePass     @extern("SDL_GPUComputePass") {}
+struct GPUComputePipeline @C("SDL_GPUComputePipeline") {}
+struct GPUComputePass     @C("SDL_GPUComputePass") {}
 
-struct GPUComputePipelineCreateInfo @extern("SDL_GPUComputePipelineCreateInfo")
+struct GPUComputePipelineCreateInfo @C("SDL_GPUComputePipelineCreateInfo")
 {
-	var me.code_size C.Size                      @extern("code_size")
-	var me.code const UInt8[]                          @extern("code")
-	var me.entrypoint const C.Char[]                   @extern("entrypoint")
-	var me.format GPUShaderFormat                @extern("format")
-	var me.num_samplers UInt32                   @extern("num_samplers")
-	var me.num_readonly_storage_textures UInt32  @extern("num_readonly_storage_textures")
-	var me.num_readonly_storage_buffers UInt32   @extern("num_readonly_storage_buffers")
-	var me.num_readwrite_storage_textures UInt32 @extern("num_readwrite_storage_textures")
-	var me.num_readwrite_storage_buffers UInt32  @extern("num_readwrite_storage_buffers")
-	var me.num_uniform_buffers UInt32            @extern("num_uniform_buffers")
-	var me.threadcount_x UInt32                  @extern("threadcount_x")
-	var me.threadcount_y UInt32                  @extern("threadcount_y")
-	var me.threadcount_z UInt32                  @extern("threadcount_z")
-	var me.props PropertiesID                    @extern("props")
+	var me.code_size C.Size                      @C("code_size")
+	var me.code const UInt8[]                          @C("code")
+	var me.entrypoint const C.Char[]                   @C("entrypoint")
+	var me.format GPUShaderFormat                @C("format")
+	var me.num_samplers UInt32                   @C("num_samplers")
+	var me.num_readonly_storage_textures UInt32  @C("num_readonly_storage_textures")
+	var me.num_readonly_storage_buffers UInt32   @C("num_readonly_storage_buffers")
+	var me.num_readwrite_storage_textures UInt32 @C("num_readwrite_storage_textures")
+	var me.num_readwrite_storage_buffers UInt32  @C("num_readwrite_storage_buffers")
+	var me.num_uniform_buffers UInt32            @C("num_uniform_buffers")
+	var me.threadcount_x UInt32                  @C("threadcount_x")
+	var me.threadcount_y UInt32                  @C("threadcount_y")
+	var me.threadcount_z UInt32                  @C("threadcount_z")
+	var me.props PropertiesID                    @C("props")
 }
 
-struct GPUStorageBufferReadWriteBinding @extern("SDL_GPUStorageBufferReadWriteBinding")
+struct GPUStorageBufferReadWriteBinding @C("SDL_GPUStorageBufferReadWriteBinding")
 {
-	var me.buffer GPUBuffer* @extern("buffer")
-	var me.cycle Bool        @extern("cycle")
+	var me.buffer GPUBuffer* @C("buffer")
+	var me.cycle Bool        @C("cycle")
 }
 
-func createGPUComputePipeline(device GPUDevice*, info const GPUComputePipelineCreateInfo*) GPUComputePipeline* @extern("SDL_CreateGPUComputePipeline")
-func releaseGPUComputePipeline(device GPUDevice*, pipeline GPUComputePipeline*) @extern("SDL_ReleaseGPUComputePipeline")
-func beginGPUComputePass(command GPUCommandBuffer*, textures const C.Void[], textureCount UInt32, buffers const GPUStorageBufferReadWriteBinding[], bufferCount UInt32) GPUComputePass* @extern("SDL_BeginGPUComputePass")
-func bindGPUComputePipeline(pass GPUComputePass*, pipeline GPUComputePipeline*) @extern("SDL_BindGPUComputePipeline")
-func pushGPUComputeUniformData(command GPUCommandBuffer*, slot UInt32, data const C.Void*, size UInt32) @extern("SDL_PushGPUComputeUniformData")
-func dispatchGPUCompute(pass GPUComputePass*, x UInt32, y UInt32, z UInt32) @extern("SDL_DispatchGPUCompute")
-func endGPUComputePass(pass GPUComputePass*) @extern("SDL_EndGPUComputePass")
+func createGPUComputePipeline(device GPUDevice*, info const GPUComputePipelineCreateInfo*) GPUComputePipeline* @C("SDL_CreateGPUComputePipeline")
+func releaseGPUComputePipeline(device GPUDevice*, pipeline GPUComputePipeline*) @C("SDL_ReleaseGPUComputePipeline")
+func beginGPUComputePass(command GPUCommandBuffer*, textures const C.Void[], textureCount UInt32, buffers const GPUStorageBufferReadWriteBinding[], bufferCount UInt32) GPUComputePass* @C("SDL_BeginGPUComputePass")
+func bindGPUComputePipeline(pass GPUComputePass*, pipeline GPUComputePipeline*) @C("SDL_BindGPUComputePipeline")
+func pushGPUComputeUniformData(command GPUCommandBuffer*, slot UInt32, data const C.Void*, size UInt32) @C("SDL_PushGPUComputeUniformData")
+func dispatchGPUCompute(pass GPUComputePass*, x UInt32, y UInt32, z UInt32) @C("SDL_DispatchGPUCompute")
+func endGPUComputePass(pass GPUComputePass*) @C("SDL_EndGPUComputePass")
 
-struct GPUSampler @extern("SDL_GPUSampler") {}
-struct GPUSamplerCreateInfo @extern("SDL_GPUSamplerCreateInfo")
+struct GPUSampler @C("SDL_GPUSampler") {}
+struct GPUSamplerCreateInfo @C("SDL_GPUSamplerCreateInfo")
 {
-	var me.min_filter UInt32  @extern("min_filter")
-	var me.mag_filter UInt32  @extern("mag_filter")
-	var me.mipmap_mode UInt32 @extern("mipmap_mode")
-	var me.max_lod C.Float    @extern("max_lod")
+	var me.min_filter UInt32  @C("min_filter")
+	var me.mag_filter UInt32  @C("mag_filter")
+	var me.mipmap_mode UInt32 @C("mipmap_mode")
+	var me.max_lod C.Float    @C("max_lod")
 }
 
-def gpuFilterLinear UInt32 @extern("SDL_GPU_FILTER_LINEAR")
-def gpuMipmapLinear UInt32 @extern("SDL_GPU_SAMPLERMIPMAPMODE_LINEAR")
+def gpuFilterLinear UInt32 @C("SDL_GPU_FILTER_LINEAR")
+def gpuMipmapLinear UInt32 @C("SDL_GPU_SAMPLERMIPMAPMODE_LINEAR")
 
-struct GPUTextureTransferInfo @extern("SDL_GPUTextureTransferInfo")
+struct GPUTextureTransferInfo @C("SDL_GPUTextureTransferInfo")
 {
-	var me.transfer_buffer GPUTransferBuffer* @extern("transfer_buffer")
-	var me.offset UInt32         @extern("offset")
-	var me.pixels_per_row UInt32 @extern("pixels_per_row")
-	var me.rows_per_layer UInt32 @extern("rows_per_layer")
+	var me.transfer_buffer GPUTransferBuffer* @C("transfer_buffer")
+	var me.offset UInt32         @C("offset")
+	var me.pixels_per_row UInt32 @C("pixels_per_row")
+	var me.rows_per_layer UInt32 @C("rows_per_layer")
 }
 
-struct GPUTextureRegion @extern("SDL_GPUTextureRegion", 40, 8)
+struct GPUTextureRegion @C("SDL_GPUTextureRegion", 40, 8)
 {
-	var me.texture GPUTexture* @extern("texture")
-	var me.w UInt32 @extern("w")
-	var me.h UInt32 @extern("h")
-	var me.d UInt32 @extern("d")
+	var me.texture GPUTexture* @C("texture")
+	var me.w UInt32 @C("w")
+	var me.h UInt32 @C("h")
+	var me.d UInt32 @C("d")
 }
-struct GPUTextureSamplerBinding @extern("SDL_GPUTextureSamplerBinding")
+struct GPUTextureSamplerBinding @C("SDL_GPUTextureSamplerBinding")
 {
-	var me.texture GPUTexture* @extern("texture")
-	var me.sampler GPUSampler* @extern("sampler")
+	var me.texture GPUTexture* @C("texture")
+	var me.sampler GPUSampler* @C("sampler")
 }
 
-func createGPUSampler(device GPUDevice*, info const GPUSamplerCreateInfo*) GPUSampler* @extern("SDL_CreateGPUSampler")
-func releaseGPUSampler(device GPUDevice*, sampler GPUSampler*) @extern("SDL_ReleaseGPUSampler")
-func uploadToGPUTexture(pass GPUCopyPass*, source const GPUTextureTransferInfo*, target const GPUTextureRegion*, cycle Bool) @extern("SDL_UploadToGPUTexture")
-func generateMipmapsForGPUTexture(command GPUCommandBuffer*, texture GPUTexture*) @extern("SDL_GenerateMipmapsForGPUTexture")
-func bindGPUFragmentSamplers(pass GPURenderPass*, slot UInt32, bindings const GPUTextureSamplerBinding[], count UInt32) @extern("SDL_BindGPUFragmentSamplers")
+func createGPUSampler(device GPUDevice*, info const GPUSamplerCreateInfo*) GPUSampler* @C("SDL_CreateGPUSampler")
+func releaseGPUSampler(device GPUDevice*, sampler GPUSampler*) @C("SDL_ReleaseGPUSampler")
+func uploadToGPUTexture(pass GPUCopyPass*, source const GPUTextureTransferInfo*, target const GPUTextureRegion*, cycle Bool) @C("SDL_UploadToGPUTexture")
+func generateMipmapsForGPUTexture(command GPUCommandBuffer*, texture GPUTexture*) @C("SDL_GenerateMipmapsForGPUTexture")
+func bindGPUFragmentSamplers(pass GPURenderPass*, slot UInt32, bindings const GPUTextureSamplerBinding[], count UInt32) @C("SDL_BindGPUFragmentSamplers")

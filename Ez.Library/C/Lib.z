@@ -1,73 +1,73 @@
-using @extern("stdlib.h")
+using @C("stdlib.h")
 
 # Library Defines
-#def EXIT_SUCCESS Int @extern("EXIT_SUCCESS") = 0
-#def EXIT_FAILUTE Int @extern("EXIT_FAILUTE") = 1
+#def EXIT_SUCCESS Int @C("EXIT_SUCCESS") = 0
+#def EXIT_FAILUTE Int @C("EXIT_FAILUTE") = 1
 
 # Library Types
-struct Div @extern("div_t", 8, 4)
-struct LDiv @extern("ldiv_t", 8, 4)
-struct LLDiv @extern("lldiv_t", 16, 8) # C99
-#struct OnceFlag @extern("once_flag")
+struct Div @C("div_t", 8, 4)
+struct LDiv @C("ldiv_t", 8, 4)
+struct LLDiv @C("lldiv_t", 16, 8) # C99
+#struct OnceFlag @C("once_flag")
 
 # Library Functions
-#func call_once(flag OnceFlag*, func Function*) @extern("call_once")
+#func call_once(flag OnceFlag*, func Function*) @C("call_once")
 
-func abs(n Int) Int @extern("abs")
-func labs(n Long) LInt @extern("labs")
-func llabs(n LLong) LLong @extern("llabs")
+func abs(n Int) Int @C("abs")
+func labs(n Long) LInt @C("labs")
+func llabs(n LLong) LLong @C("llabs")
 
-func div(x Int, y Int) Div @extern("div")
-func ldiv(x Long, y Long) LDiv @extern("ldiv")
-func lldiv(x LLong, y LLong) LLDiv @extern("lldiv") # C99
+func div(x Int, y Int) Div @C("div")
+func ldiv(x Long, y Long) LDiv @C("ldiv")
+func lldiv(x LLong, y LLong) LLDiv @C("lldiv") # C99
 
-func atof(str const Char*) Double @extern("atof")
-func atoi(str const Char*) Int @extern("atoi")
-func atol(str const Char*) LInt @extern("atol")
-func atoll(str const Char*) LLong @extern("atoll")
+func atof(str const Char*) Double @C("atof")
+func atoi(str const Char*) Int @C("atoi")
+func atol(str const Char*) LInt @C("atol")
+func atoll(str const Char*) LLong @C("atoll")
 
-#func strtod(nptr restrict const Char*, endptr restrict Char**) Double @extern("strtod")
-#func strtof(nptr restrict const Char*, endptr restrict Char**) Float @extern("strtof")
-#func strtold(nptr restrict const Char*, endptr restrict Char**) LDouble @extern("strtold")
+#func strtod(nptr restrict const Char*, endptr restrict Char**) Double @C("strtod")
+#func strtof(nptr restrict const Char*, endptr restrict Char**) Float @C("strtof")
+#func strtold(nptr restrict const Char*, endptr restrict Char**) LDouble @C("strtold")
 
-#func strtol(nptr restrict const Char*, endptr restrict Char**, base Int) LInt @extern("strtol")
-#func strtoul(nptr restrict const Char*, endptr restrict Char**, base Int) ULInt @extern("strtoul")
-#func strtoull(nptr restrict const Char*, endptr restrict Char**, base Int) ULLInt @extern("strtoull")
+#func strtol(nptr restrict const Char*, endptr restrict Char**, base Int) LInt @C("strtol")
+#func strtoul(nptr restrict const Char*, endptr restrict Char**, base Int) ULInt @C("strtoul")
+#func strtoull(nptr restrict const Char*, endptr restrict Char**, base Int) ULLInt @C("strtoull")
 
-func malloc(size Size) Void* @extern("malloc")
-func calloc(nitems Size, size Size) Void* @extern("calloc")
-func realloc(ptr Void*, size Size) Void* @extern("realloc")
-func aligned_alloc(alignment Size, size Size) Void* @extern("aligned_alloc")
+func malloc(size Size) Void* @C("malloc")
+func calloc(nitems Size, size Size) Void* @C("calloc")
+func realloc(ptr Void*, size Size) Void* @C("realloc")
+func aligned_alloc(alignment Size, size Size) Void* @C("aligned_alloc")
 
-func free(ptr Void*) @extern("free")
-func free_sized(ptr Void*, size Size) @extern("free_sized")
-func free_aligned_sized(ptr Void*, alignment Size, size Size) @extern("free_aligned_sized")
+func free(ptr Void*) @C("free")
+func free_sized(ptr Void*, size Size) @C("free_sized")
+func free_aligned_sized(ptr Void*, alignment Size, size Size) @C("free_aligned_sized")
 
-func abort() @extern("abort")
-func exit(status Int) @extern("exit")
-func atexit(function Void*) Int @extern("atexit")
+func abort() @C("abort")
+func exit(status Int) @C("exit")
+func atexit(function Void*) Int @C("atexit")
 
-#func quick_exit(status Int) @extern("quick_exit")
-#func at_quick_exit(function Void*) @extern("at_quick_exit")
+#func quick_exit(status Int) @C("quick_exit")
+#func at_quick_exit(function Void*) @C("at_quick_exit")
 
-func getenv(name const Char*) Char* @extern("getenv")
-func system(string const Char*) Int @extern("system")
+func getenv(name const Char*) Char* @C("getenv")
+func system(string const Char*) Int @C("system")
 
-#func bsearch(key Void*, base Void*, nitems Size, size Size, compar CompareFunc*) Void* @extern("bsearch")
-#func qsort(base Void*, nitems Size, size Size, compar CompareFunc*) @extern("qsort")
+#func bsearch(key Void*, base Void*, nitems Size, size Size, compar CompareFunc*) Void* @C("bsearch")
+#func qsort(base Void*, nitems Size, size Size, compar CompareFunc*) @C("qsort")
 
-func rand() Int @extern("rand")
-func srand(seed UInt) @extern("srand")
+func rand() Int @C("rand")
+func srand(seed UInt) @C("srand")
 
-func mblen(str const Char*, n Size) Int @extern("mblen")
-func mbtowc(pwc WChar*, str const Char*, n Size) Int @extern("mbtowc")
-func mbstowcs(pwcs WChar[], str const Char*, n Size) Size @extern("mbstowcs")
-func wcstombs(str Char*, pwcs const WChar[], n Size) Size @extern("wcstombs")
-func wctomb(str Char*, wchar WChar) Int @extern("wctomb")
+func mblen(str const Char*, n Size) Int @C("mblen")
+func mbtowc(pwc WChar*, str const Char*, n Size) Int @C("mbtowc")
+func mbstowcs(pwcs WChar[], str const Char*, n Size) Size @C("mbstowcs")
+func wcstombs(str Char*, pwcs const WChar[], n Size) Size @C("wcstombs")
+func wctomb(str Char*, wchar WChar) Int @C("wctomb")
 
-#func strfromd(s restrict Char*, n Size, format restrict const Char*, fp Double) Int @extern("strfromd")
-#func strfromf(s restrict Char*, n Size, format restrict const Char*, fp Float) Int @extern("strfromf")
-#func strfroml(s restrict Char*, n Size, format restrict const Char*, fp LDouble) Int @extern("strfroml")
+#func strfromd(s restrict Char*, n Size, format restrict const Char*, fp Double) Int @C("strfromd")
+#func strfromf(s restrict Char*, n Size, format restrict const Char*, fp Float) Int @C("strfromf")
+#func strfroml(s restrict Char*, n Size, format restrict const Char*, fp LDouble) Int @C("strfroml")
 
 
 

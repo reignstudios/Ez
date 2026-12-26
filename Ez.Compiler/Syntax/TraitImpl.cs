@@ -87,7 +87,7 @@ internal sealed class TraitImpl
 		// A node, and a `piece` that holds aspects, has tables too: a loop binds it with `up parent Jointed`.
 		var isInlineHost = type.isPiece() && !type.isGeneric() && (type.nodeHost != null || type.isAspectHost());
 		if (type.isTrait() || (!type.isStoreHeap() && !isInlineHost) || type.isMemory() || type.isGeneric() || type.isAlias()) return tables;
-		if (type.hasAttribute<ExternAttribute>() || (type.freeFuncDefine == null && !isInlineHost) || InitDefault.isHeaderType(type)) return tables;
+		if (type.hasAttribute<CAttribute>() || (type.freeFuncDefine == null && !isInlineHost) || InitDefault.isHeaderType(type)) return tables;
 		var builtIn = isInlineHost ? null : type.findBuiltInImpl();
 		if (builtIn != null) tables.Add(builtIn);
 		var current = type;

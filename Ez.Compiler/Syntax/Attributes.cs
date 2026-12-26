@@ -5,17 +5,20 @@ public abstract class Attribute
 	// Base type for all Attributes.
 }
 
-public class ExternAttribute : Attribute
+public class CAttribute : Attribute
 {
 	public Literal nameLiteral;
 	internal Node? sizeExpression;
 	internal Node? alignmentExpression;
 
-	public ExternAttribute(Literal name)
+	public CAttribute(Literal name)
 	{
 		this.nameLiteral = name;
 	}
 }
+
+// `module Effect @GPU`: the module is a shader, written by the shader backend. See `PLAN_B.md`.
+public sealed class GpuAttribute : Attribute { }
 
 public class UnsetAttribute : Attribute { }
 public class UnsafeAttribute : Attribute {}

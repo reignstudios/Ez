@@ -1,7 +1,7 @@
 using Ez.RAM
 
-struct CastSmall @extern("int8_t") @autoCast(CastWide)
-struct CastWide @extern("int64_t")
+struct CastSmall @C("int8_t") @autoCast(CastWide)
+struct CastWide @C("int64_t")
 
 func readWide(value CastWide) Integer { return Integer::value }
 

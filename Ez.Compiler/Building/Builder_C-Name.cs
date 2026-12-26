@@ -12,7 +12,7 @@ public partial class Builder_C
 			throw new Compiler.Error($"Name's define is null: {name.token.toError()}");
 		}
 
-		var externAttr = name.define.getAttribute<ExternAttribute>();
+		var externAttr = name.define.getAttribute<CAttribute>();
 		if (externAttr != null)
 		{
 			this.writeExtern(writer, externAttr);

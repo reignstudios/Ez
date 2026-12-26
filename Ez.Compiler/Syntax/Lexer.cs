@@ -75,7 +75,8 @@ public static class Lexer
 	public const string freeKeyword = "free";
 
 	// Attributes
-	public const string externAttribute = "extern";
+	public const string cAttribute = "C";
+	public const string gpuAttribute = "GPU";
 	public const string unsetAttribute = "unset";
 	public const string integerAttribute = "integer";
 	public const string decimalAttribute = "decimal";

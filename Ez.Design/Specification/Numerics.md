@@ -4,7 +4,7 @@ Part of the [Ez language specification](../Overview.md).
 
 ## Declaring numeric types
 
-`@integer(signed)` marks an integer type and takes a Boolean signedness flag. Bare `@decimal` marks a floating-point type. Both require `@extern(name, size, alignment)`; its constant size and alignment expressions describe the target representation in bytes.
+`@integer(signed)` marks an integer type and takes a Boolean signedness flag. Bare `@decimal` marks a floating-point type. Both require `@C(name, size, alignment)`; its constant size and alignment expressions describe the target representation in bytes.
 
 ## Literals
 
@@ -42,7 +42,7 @@ Typed decimal expressions may widen implicitly, but narrowing or converting them
 
 ## `Bool`
 
-`@boolean` marks a truth-value type. It also requires `@extern(name, size, alignment)` and is stored as an integer of that size, but it is not a number. The library declares one, `Bool`, with the size of a `C.Char`.
+`@boolean` marks a truth-value type. It also requires `@C(name, size, alignment)` and is stored as an integer of that size, but it is not a number. The library declares one, `Bool`, with the size of a `C.Char`.
 
 - **No conversion with numbers.** A number is not given to a `Bool` and a `Bool` is not given to a number, in a declaration, an assignment, an argument or a return. This holds for literals too: `var ready Bool = 1` is an error. A number becomes a `Bool` by a comparison (`count != 0`), and a `Bool` becomes a number by a cast (`Int::ready`).
 - **One automatic conversion.** `Bool` is marked `@autoCast(C.Char)`, so it is handed to a `C.Char` as it is. Nothing converts to a `Bool` on its own, a `C.Char` included.

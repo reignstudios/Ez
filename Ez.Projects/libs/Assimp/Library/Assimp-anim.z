@@ -1,5 +1,5 @@
 # This file maps to `Assimp_C/include/assimp/anim.h`
-using @extern("assimp/anim.h")
+using @C("assimp/anim.h")
 
 # ---
 # NOTE: `aiString` (types.h) and `aiQuaternion` (quaternion.h) are included by
@@ -7,114 +7,114 @@ using @extern("assimp/anim.h")
 
 # `aiString::data` is a `char[AI_MAXLEN]` inline array. Ez has no fixed-size array
 # fields yet, so it is exposed as a raw pointer for reading the string buffer.
-struct String @extern("struct aiString")
+struct String @C("struct aiString")
 {
-	var me.length UInt32 @extern("length")
-	var me.data C.Char[] @extern("data")
+	var me.length UInt32 @C("length")
+	var me.data C.Char[] @C("data")
 }
 
-struct Quaternion @extern("struct aiQuaternion")
+struct Quaternion @C("struct aiQuaternion")
 {
-	var me.w C.Float @extern("w")
-	var me.x C.Float @extern("x")
-	var me.y C.Float @extern("y")
-	var me.z C.Float @extern("z")
+	var me.w C.Float @C("w")
+	var me.x C.Float @C("x")
+	var me.y C.Float @C("y")
+	var me.z C.Float @C("z")
 }
 
 # ---
 
-enum AnimInterpolation @extern("enum aiAnimInterpolation")
+enum AnimInterpolation @C("enum aiAnimInterpolation")
 {
-	step            @extern("aiAnimInterpolation_Step")
-	linear          @extern("aiAnimInterpolation_Linear")
-	sphericalLinear @extern("aiAnimInterpolation_Spherical_Linear")
-	cubicSpline     @extern("aiAnimInterpolation_Cubic_Spline")
-	force32Bit      @extern("_aiAnimInterpolation_Force32Bit")
+	step            @C("aiAnimInterpolation_Step")
+	linear          @C("aiAnimInterpolation_Linear")
+	sphericalLinear @C("aiAnimInterpolation_Spherical_Linear")
+	cubicSpline     @C("aiAnimInterpolation_Cubic_Spline")
+	force32Bit      @C("_aiAnimInterpolation_Force32Bit")
 }
 
 # A time-value pair specifying a certain 3D vector for the given time.
-struct VectorKey @extern("struct aiVectorKey")
+struct VectorKey @C("struct aiVectorKey")
 {
-	var me.time C.Double @extern("mTime")
-	var me.value Vector3D @extern("mValue")
-	var me.interpolation AnimInterpolation @extern("mInterpolation")
+	var me.time C.Double @C("mTime")
+	var me.value Vector3D @C("mValue")
+	var me.interpolation AnimInterpolation @C("mInterpolation")
 }
 
 # A time-value pair specifying a rotation for the given time.
-struct QuatKey @extern("struct aiQuatKey")
+struct QuatKey @C("struct aiQuatKey")
 {
-	var me.time C.Double @extern("mTime")
-	var me.value Quaternion @extern("mValue")
-	var me.interpolation AnimInterpolation @extern("mInterpolation")
+	var me.time C.Double @C("mTime")
+	var me.value Quaternion @C("mValue")
+	var me.interpolation AnimInterpolation @C("mInterpolation")
 }
 
 # Binds a anim-mesh to a specific point in time.
-struct MeshKey @extern("struct aiMeshKey")
+struct MeshKey @C("struct aiMeshKey")
 {
-	var me.time C.Double @extern("mTime")
-	var me.value UInt32 @extern("mValue")
+	var me.time C.Double @C("mTime")
+	var me.value UInt32 @C("mValue")
 }
 
 # Binds a morph anim mesh to a specific point in time.
-struct MeshMorphKey @extern("struct aiMeshMorphKey")
+struct MeshMorphKey @C("struct aiMeshMorphKey")
 {
-	var me.time C.Double @extern("mTime")
-	var me.values UInt32[] @extern("mValues")
-	var me.weights C.Double[] @extern("mWeights")
-	var me.valueCount UInt32 @extern("mNumValuesAndWeights")
+	var me.time C.Double @C("mTime")
+	var me.values UInt32[] @C("mValues")
+	var me.weights C.Double[] @C("mWeights")
+	var me.valueCount UInt32 @C("mNumValuesAndWeights")
 }
 
 # ---
 
-enum AnimBehaviour @extern("enum aiAnimBehaviour")
+enum AnimBehaviour @C("enum aiAnimBehaviour")
 {
-	default   @extern("aiAnimBehaviour_DEFAULT")
-	constant  @extern("aiAnimBehaviour_CONSTANT")
-	linear    @extern("aiAnimBehaviour_LINEAR")
-	repeat    @extern("aiAnimBehaviour_REPEAT")
-	force32Bit @extern("_aiAnimBehaviour_Force32Bit")
+	default   @C("aiAnimBehaviour_DEFAULT")
+	constant  @C("aiAnimBehaviour_CONSTANT")
+	linear    @C("aiAnimBehaviour_LINEAR")
+	repeat    @C("aiAnimBehaviour_REPEAT")
+	force32Bit @C("_aiAnimBehaviour_Force32Bit")
 }
 
 # Describes the animation of a single node.
-struct NodeAnim @extern("struct aiNodeAnim")
+struct NodeAnim @C("struct aiNodeAnim")
 {
-	var me.nodeName String @extern("mNodeName")
-	var me.positionKeyCount UInt32 @extern("mNumPositionKeys")
-	var me.positionKeys VectorKey[] @extern("mPositionKeys")
-	var me.rotationKeyCount UInt32 @extern("mNumRotationKeys")
-	var me.rotationKeys QuatKey[] @extern("mRotationKeys")
-	var me.scalingKeyCount UInt32 @extern("mNumScalingKeys")
-	var me.scalingKeys VectorKey[] @extern("mScalingKeys")
-	var me.preState AnimBehaviour @extern("mPreState")
-	var me.postState AnimBehaviour @extern("mPostState")
+	var me.nodeName String @C("mNodeName")
+	var me.positionKeyCount UInt32 @C("mNumPositionKeys")
+	var me.positionKeys VectorKey[] @C("mPositionKeys")
+	var me.rotationKeyCount UInt32 @C("mNumRotationKeys")
+	var me.rotationKeys QuatKey[] @C("mRotationKeys")
+	var me.scalingKeyCount UInt32 @C("mNumScalingKeys")
+	var me.scalingKeys VectorKey[] @C("mScalingKeys")
+	var me.preState AnimBehaviour @C("mPreState")
+	var me.postState AnimBehaviour @C("mPostState")
 }
 
 # Describes vertex-based animations for a single mesh or a group of meshes.
-struct MeshAnim @extern("struct aiMeshAnim")
+struct MeshAnim @C("struct aiMeshAnim")
 {
-	var me.name String @extern("mName")
-	var me.keyCount UInt32 @extern("mNumKeys")
-	var me.keys MeshKey[] @extern("mKeys")
+	var me.name String @C("mName")
+	var me.keyCount UInt32 @C("mNumKeys")
+	var me.keys MeshKey[] @C("mKeys")
 }
 
 # Describes a morphing animation of a given mesh.
-struct MeshMorphAnim @extern("struct aiMeshMorphAnim")
+struct MeshMorphAnim @C("struct aiMeshMorphAnim")
 {
-	var me.name String @extern("mName")
-	var me.keyCount UInt32 @extern("mNumKeys")
-	var me.keys MeshMorphKey[] @extern("mKeys")
+	var me.name String @C("mName")
+	var me.keyCount UInt32 @C("mNumKeys")
+	var me.keys MeshMorphKey[] @C("mKeys")
 }
 
 # An animation consists of key-frame data for a number of nodes.
-struct Animation @extern("struct aiAnimation")
+struct Animation @C("struct aiAnimation")
 {
-	var me.name String @extern("mName")
-	var me.duration C.Double @extern("mDuration")
-	var me.ticksPerSecond C.Double @extern("mTicksPerSecond")
-	var me.channelCount UInt32 @extern("mNumChannels")
-	var me.channels NodeAnim*[] @extern("mChannels")
-	var me.meshChannelCount UInt32 @extern("mNumMeshChannels")
-	var me.meshChannels MeshAnim*[] @extern("mMeshChannels")
-	var me.morphMeshChannelCount UInt32 @extern("mNumMorphMeshChannels")
-	var me.morphMeshChannels MeshMorphAnim*[] @extern("mMorphMeshChannels")
+	var me.name String @C("mName")
+	var me.duration C.Double @C("mDuration")
+	var me.ticksPerSecond C.Double @C("mTicksPerSecond")
+	var me.channelCount UInt32 @C("mNumChannels")
+	var me.channels NodeAnim*[] @C("mChannels")
+	var me.meshChannelCount UInt32 @C("mNumMeshChannels")
+	var me.meshChannels MeshAnim*[] @C("mMeshChannels")
+	var me.morphMeshChannelCount UInt32 @C("mNumMorphMeshChannels")
+	var me.morphMeshChannels MeshMorphAnim*[] @C("mMorphMeshChannels")
 }

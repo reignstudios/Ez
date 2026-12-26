@@ -93,7 +93,7 @@ internal sealed record MemoryLayout(int size, int alignment)
 
 	private static MemoryLayout calculate(TypeDefine definition, UsedGenerics? bindings, HashSet<(TypeDefine, UsedGenerics?)> active)
 	{
-		var external = definition.getAttribute<ExternAttribute>();
+		var external = definition.getAttribute<CAttribute>();
 		if (definition.externLayout is MemoryLayout cached) return cached;
 		
 		if (external != null)

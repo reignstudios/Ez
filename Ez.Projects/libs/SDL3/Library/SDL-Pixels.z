@@ -1,9 +1,9 @@
-struct FColor @extern("SDL_FColor")
+struct FColor @C("SDL_FColor")
 {
-	var me.r C.Float @extern("r")
-	var me.g C.Float @extern("g")
-	var me.b C.Float @extern("b")
-	var me.a C.Float @extern("a")
+	var me.r C.Float @C("r")
+	var me.g C.Float @C("g")
+	var me.b C.Float @C("b")
+	var me.a C.Float @C("a")
 
 	init() {
 		me.r = 0.0

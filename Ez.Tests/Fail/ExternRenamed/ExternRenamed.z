@@ -1,0 +1,4 @@
+# `@extern` was renamed: the C spelling of a declaration is given with `@C`.
+func puts(text const C.Char*) C.Int @extern("puts")
+
+init main() { puts("x") }

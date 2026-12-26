@@ -1,4 +1,4 @@
-func format(text C.Char*, ..., size C.Size) C.Int @extern("snprintf")
+func format(text C.Char*, ..., size C.Size) C.Int @C("snprintf")
 
 init main()
 {

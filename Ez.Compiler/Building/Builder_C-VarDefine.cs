@@ -44,7 +44,7 @@ public partial class Builder_C
 
 		if (varDef.flexibleArrayToken != null) writer.Write("[]");
 		// A global text that is given no value is the empty text.
-		if (includeInitializer && varDef.assignment == null && varDef.isGlobal() && !varDef.hasAttribute<ExternAttribute>() && isPlainText(varDef.getTypeName()))
+		if (includeInitializer && varDef.assignment == null && varDef.isGlobal() && !varDef.hasAttribute<CAttribute>() && isPlainText(varDef.getTypeName()))
 		{
 			writer.Write(" = EZTEXT_EMPTY_INIT");
 		}

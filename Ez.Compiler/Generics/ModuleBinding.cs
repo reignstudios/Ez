@@ -135,7 +135,7 @@ internal static class ModuleBinding
 			if (outer.usingDefines == null) continue;
 			foreach (var usingDefine in outer.usingDefines)
 			{
-				if (usingDefine.define == null && !usingDefine.hasAttribute<ExternAttribute>()) usingDefine.resolveDefinition();
+				if (usingDefine.define == null && !usingDefine.hasAttribute<CAttribute>()) usingDefine.resolveDefinition();
 			}
 		}
 

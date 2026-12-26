@@ -37,7 +37,7 @@ init main()
 - `using` covers the names of that one module. It does not pass on what that module itself uses, and not the names of its enclosing modules.
 - It applies to the module it is written in, not to the modules that use that module.
 - `using` also brings the [extensions](../Types/Extensions.md) and [conversions](../Types/Conversions.md) of the module into view.
-- `using @extern("header.h")` is a different statement: it includes a C header. See [Extern](../C-Interop/Extern.md).
+- `using @C("header.h")` is a different statement: it includes a C header. See [Extern](../C-Interop/Extern.md).
 
 ## Specification
 

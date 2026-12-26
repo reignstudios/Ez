@@ -1,4 +1,4 @@
 #extern SDL_DECLSPEC void SDLCALL SDL_Log(SDL_PRINTF_FORMAT_STRING const char *fmt, ...) SDL_PRINTF_VARARG_FUNC(1);
-func log(fmt const C.Char*) @extern("SDL_Log")
-func log(fmt const C.Char*, arg C.Int) @extern("SDL_Log")
-func log(fmt const C.Char*, arg const C.Char*) @extern("SDL_Log")
+func log(fmt const C.Char*) @C("SDL_Log")
+func log(fmt const C.Char*, arg C.Int) @C("SDL_Log")
+func log(fmt const C.Char*, arg const C.Char*) @C("SDL_Log")

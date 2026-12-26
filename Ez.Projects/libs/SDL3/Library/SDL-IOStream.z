@@ -1,1 +1,1 @@
-func loadFile(file const C.Char*, datasize C.Size*) C.Void* @extern("SDL_LoadFile")
+func loadFile(file const C.Char*, datasize C.Size*) C.Void* @C("SDL_LoadFile")

@@ -65,7 +65,7 @@ internal static class AutoCopy
 		var define = target.getTypeDefine();
 		define = define?.getTypeDefine() ?? define;
 		if (define == null || define is GenericDefine || !define.isOwningModifierAllowed()) return;
-		if (define.hasAttribute<AutoCopyAttribute>() || define.hasAttribute<ExternAttribute>()) return;
+		if (define.hasAttribute<AutoCopyAttribute>() || define.hasAttribute<CAttribute>()) return;
 		var valueType = value.getTypeName();
 		if (valueType == null || valueType.hasPointerMarks() || valueType.isWeak()) return;
 		if (!keepsOwner(value, false)) return;

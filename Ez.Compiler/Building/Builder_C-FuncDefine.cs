@@ -58,7 +58,7 @@ public partial class Builder_C
 	{
 		if (funcDef.keyToken.kind == Token.Kind.IterKeyword) return;
 		// Skip if function is extern.
-		if (funcDef.hasAttribute<ExternAttribute>()) return;
+		if (funcDef.hasAttribute<CAttribute>()) return;
 		var initOwner = funcDef.keyToken.kind == Token.Kind.InitKeyword && !funcDef.isAlias ? funcDef.ownDefine as TypeDefine : null;
 		if (initOwner?.isMemory() == true && initOwner != Compiler.ezType_Memory) initOwner = null;
 		if (initOwner != null && funcDef.definition is CodeScope initBody)
@@ -105,7 +105,7 @@ public partial class Builder_C
 		{
 			if (funcDef.ownDefine is TypeDefine funcOwnTypeDef)
 			{
-				var ownExternAttr = funcOwnTypeDef.getAttribute<ExternAttribute>();
+				var ownExternAttr = funcOwnTypeDef.getAttribute<CAttribute>();
 				if (funcOwnTypeDef.isTrait())
 				{
 					writer.Write("struct EzTrait");

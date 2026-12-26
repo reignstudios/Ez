@@ -1,1 +1,1 @@
-using @extern("wchar.h") # C11
+using @C("wchar.h") # C11

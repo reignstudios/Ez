@@ -70,7 +70,7 @@ init main()
 - Whether a function may fail or fault is inferred from its body. Nothing is declared.
 - A function may do both. `!?` never catches a fault, and `!!` never catches a fail.
 - Whatever a function owns when it fails or faults is cleaned up, as on a `return`.
-- A function that may fail or fault cannot be used through an `@extern` declaration or a function value yet.
+- A function that may fail or fault cannot be used through an `@C` declaration or a function value yet.
 - The inferred effect is part of how a function is compiled, so after a change that adds or removes one, `-rebuild` settles a doubtful build cache.
 
 ## Specification

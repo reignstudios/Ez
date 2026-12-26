@@ -26,7 +26,7 @@ public class UsingDefine : AttributedNode
 	public void resolveDefinition()
 	{
 		// Find and add to used extern attributes.
-		var externAttr = this.getAttribute<ExternAttribute>();
+		var externAttr = this.getAttribute<CAttribute>();
 		if (externAttr != null)
 		{
 			if (ownModule == null) throw new Compiler.Error("Owner module required.");

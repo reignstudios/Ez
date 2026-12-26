@@ -1,24 +1,24 @@
-def pi_d C.Double @extern("SDL_PI_D")
-def pi_f C.Float @extern("SDL_PI_F")
+def pi_d C.Double @C("SDL_PI_D")
+def pi_f C.Float @C("SDL_PI_F")
 
-func free(mem C.Void*) @extern("SDL_free")
-func malloc(size C.Size) C.Void* @extern("SDL_malloc")
-func calloc(nmemb C.Size, size C.Size) C.Void* @extern("SDL_calloc")
-func realloc(mem C.Void*, size C.Size) C.Void* @extern("SDL_realloc")
+func free(mem C.Void*) @C("SDL_free")
+func malloc(size C.Size) C.Void* @C("SDL_malloc")
+func calloc(nmemb C.Size, size C.Size) C.Void* @C("SDL_calloc")
+func realloc(mem C.Void*, size C.Size) C.Void* @C("SDL_realloc")
 
-func strstr(haystack const C.Char*, needle const C.Char*) C.Char* @extern("SDL_strstr")
-func snprintf(text C.Char*, maxlen C.Size, fmt const C.Char*, ...) C.Int @extern("SDL_snprintf") @noFormat
+func strstr(haystack const C.Char*, needle const C.Char*) C.Char* @C("SDL_strstr")
+func snprintf(text C.Char*, maxlen C.Size, fmt const C.Char*, ...) C.Int @C("SDL_snprintf") @noFormat
 
-func min(a C.Double, b C.Double) C.Double @extern("SDL_min")
-func max(a C.Double, b C.Double) C.Double @extern("SDL_max")
-func minf(a C.Float, b C.Float) C.Float @extern("SDL_min")
-func maxf(a C.Float, b C.Float) C.Float @extern("SDL_max")
+func min(a C.Double, b C.Double) C.Double @C("SDL_min")
+func max(a C.Double, b C.Double) C.Double @C("SDL_max")
+func minf(a C.Float, b C.Float) C.Float @C("SDL_min")
+func maxf(a C.Float, b C.Float) C.Float @C("SDL_max")
 
-func clamp(x C.Double, a C.Double, b C.Double) C.Float @extern("SDL_clamp")
-func clampf(x C.Float, a C.Float, b C.Float) C.Float @extern("SDL_clamp")
+func clamp(x C.Double, a C.Double, b C.Double) C.Float @C("SDL_clamp")
+func clampf(x C.Float, a C.Float, b C.Float) C.Float @C("SDL_clamp")
 
-func sin(x C.Double) C.Double @extern("SDL_sin")
-func cos(x C.Double) C.Double @extern("SDL_cos")
+func sin(x C.Double) C.Double @C("SDL_sin")
+func cos(x C.Double) C.Double @C("SDL_cos")
 
-func sinf(x C.Float) C.Float @extern("SDL_sinf")
-func cosf(x C.Float) C.Float @extern("SDL_cosf")
+func sinf(x C.Float) C.Float @C("SDL_sinf")
+func cosf(x C.Float) C.Float @C("SDL_cosf")

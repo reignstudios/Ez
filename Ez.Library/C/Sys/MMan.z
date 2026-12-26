@@ -1,21 +1,21 @@
-struct Offset @extern("off_t")
+struct Offset @C("off_t")
 
-#func mlock(addr const Void*, len Size) Int @extern("mlock")
-#func mlockall(flags Int) Int @extern("mlockall")
+#func mlock(addr const Void*, len Size) Int @C("mlock")
+#func mlockall(flags Int) Int @C("mlockall")
 
-func mmap(addr Void*, len Size, prot Int, flags Int, fildes Int, off Offset) Void* @extern("mmap")
-func munmap(addr Void*, len Size) Int @extern("munmap")
+func mmap(addr Void*, len Size, prot Int, flags Int, fildes Int, off Offset) Void* @C("mmap")
+func munmap(addr Void*, len Size) Int @C("munmap")
 
-func mprotect(addr Void*, len Size, prot Int) Int @extern("mprotect")
-func msync(addr Void*, len Size, flags Int) Int @extern("msync")
+func mprotect(addr Void*, len Size, prot Int) Int @C("mprotect")
+func msync(addr Void*, len Size, flags Int) Int @C("msync")
 
-#func munlock(addr const Void*, len Size) Int @extern("munlock")
-#func munlockall() Int @extern("munlockall")
+#func munlock(addr const Void*, len Size) Int @C("munlock")
+#func munlockall() Int @C("munlockall")
 
-#func posix_madvise(addr Void*, len Size, advise Int) Int @extern("posix_madvise")
-#func posix_mem_offset(addr const Void* @restrict, len Size, off Offset* @restrict, contig_len Size* @restrict, fildes Int* @restrict) Int @extern("posix_mem_offset")
-#func posix_typed_mem_get_info(fildes Int, info PosixTypedMemInfo*) Int @extern("posix_typed_mem_get_info")
-#func posix_typed_mem_open(name const Char*, oflag Int, tflag Int) Int @extern("posix_typed_mem_open")
+#func posix_madvise(addr Void*, len Size, advise Int) Int @C("posix_madvise")
+#func posix_mem_offset(addr const Void* @restrict, len Size, off Offset* @restrict, contig_len Size* @restrict, fildes Int* @restrict) Int @C("posix_mem_offset")
+#func posix_typed_mem_get_info(fildes Int, info PosixTypedMemInfo*) Int @C("posix_typed_mem_get_info")
+#func posix_typed_mem_open(name const Char*, oflag Int, tflag Int) Int @C("posix_typed_mem_open")
 
-#func shm_open(name const Char*, oflag Int, mode Mode) Int @extern("shm_open")
-#func shm_unlink(name const Char*) Int @extern("shm_unlink")
+#func shm_open(name const Char*, oflag Int, mode Mode) Int @C("shm_open")
+#func shm_unlink(name const Char*) Int @C("shm_unlink")

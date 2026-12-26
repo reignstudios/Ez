@@ -1,4 +1,4 @@
-using @extern("inttypes.h")
+using @C("inttypes.h")
 
 # Library Macros
 #def PRIxMAX
@@ -10,7 +10,7 @@ using @extern("inttypes.h")
 #def SCNuLEAST32
 
 # Library Functions
-#func strtoimax(str Text, endPtr Void*, base IntMax) @extern("strtoimax")
-#func strtoumax(str Text, endPtr Void*, base UIntMax) @extern("strtoumax")
-#func wcstoimax(wcs Text, endPtr Void*, base IntMax) @extern("wcstoimax")
-#func wcstoumax(wcs Text, endPtr Void*, base UIntMax) @extern("wcstoumax")
+#func strtoimax(str Text, endPtr Void*, base IntMax) @C("strtoimax")
+#func strtoumax(str Text, endPtr Void*, base UIntMax) @C("strtoumax")
+#func wcstoimax(wcs Text, endPtr Void*, base IntMax) @C("wcstoimax")
+#func wcstoumax(wcs Text, endPtr Void*, base UIntMax) @C("wcstoumax")

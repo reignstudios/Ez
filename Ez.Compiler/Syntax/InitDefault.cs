@@ -73,7 +73,7 @@ internal static class InitDefault
 		var name = typeName.token.toText();
 		if (actual == null) return $"`{name}` has no default";
 		var found = findInit(actual);
-		if (found == null && actual.hasAttribute<ExternAttribute>()) return $"the external type `{name}` has no `init()`";
+		if (found == null && actual.hasAttribute<CAttribute>()) return $"the external type `{name}` has no `init()`";
 		if (found != null) return $"the `init()` of `{name}` can fail, so it is not a default";
 		return $"`{name}` has no `init()`";
 	}

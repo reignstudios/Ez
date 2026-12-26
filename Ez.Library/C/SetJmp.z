@@ -1,8 +1,8 @@
-using @extern("setjmp.h")
+using @C("setjmp.h")
 
 # Library Types
-struct JmpBuf @extern("jmp_buf", 256, 16)
+struct JmpBuf @C("jmp_buf", 256, 16)
 
 # Library Functions
-func setJmp(environment JmpBuf) Int @extern("setjmp")
-func longJmp(environment JmpBuf value Int) @extern("longjmp")
+func setJmp(environment JmpBuf) Int @C("setjmp")
+func longJmp(environment JmpBuf value Int) @C("longjmp")

@@ -132,7 +132,7 @@ public abstract class Builder // TODO: Make this an `IBuilder` interface.
 		foreach (var c in tokenSpan) writer.Write(c);
 	}
 
-	protected void writeExtern(StreamWriter writer, ExternAttribute externAttr)
+	protected void writeExtern(StreamWriter writer, CAttribute externAttr)
 	{
 		//if (token.kind != Token.Kind.TextLiteral) return;
 		var insideToken = externAttr.nameLiteral.token;

@@ -1,19 +1,19 @@
-using @extern("SDL3_image/SDL_image.h")
+using @C("SDL3_image/SDL_image.h")
 
-struct Surface @extern("SDL_Surface")
+struct Surface @C("SDL_Surface")
 {
-	var me.w UInt32 @extern("w")
-	var me.h UInt32 @extern("h")
-	var me.pitch UInt32 @extern("pitch")
-	var me.pixels C.Void* @extern("pixels")
+	var me.w UInt32 @C("w")
+	var me.h UInt32 @C("h")
+	var me.pitch UInt32 @C("pitch")
+	var me.pixels C.Void* @C("pixels")
 }
 
-def rgba32 UInt32 @extern("SDL_PIXELFORMAT_RGBA32")
+def rgba32 UInt32 @C("SDL_PIXELFORMAT_RGBA32")
 
-func convert(surface Surface*, format UInt32) Surface* @extern("SDL_ConvertSurface")
-func destroy(surface Surface*) @extern("SDL_DestroySurface")
+func convert(surface Surface*, format UInt32) Surface* @C("SDL_ConvertSurface")
+func destroy(surface Surface*) @C("SDL_DestroySurface")
 
-func loadImage(path const C.Char*) Surface* @extern("IMG_Load")
+func loadImage(path const C.Char*) Surface* @C("IMG_Load")
 
 # A decoded image converted to RGBA, destroyed with its owner.
 piece Image

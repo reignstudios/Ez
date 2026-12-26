@@ -1,38 +1,38 @@
 # Box3D id.h — opaque handle types. All ids are null when zero-initialized.
 
-struct WorldId @extern("b3WorldId")
+struct WorldId @C("b3WorldId")
 {
-	var me.index1 UInt16 @extern("index1")
-	var me.generation UInt16 @extern("generation")
+	var me.index1 UInt16 @C("index1")
+	var me.generation UInt16 @C("generation")
 }
 
-struct BodyId @extern("b3BodyId")
+struct BodyId @C("b3BodyId")
 {
-	var me.index1 Int32 @extern("index1")
-	var me.world0 UInt16 @extern("world0")
-	var me.generation UInt16 @extern("generation")
+	var me.index1 Int32 @C("index1")
+	var me.world0 UInt16 @C("world0")
+	var me.generation UInt16 @C("generation")
 }
 
-struct ShapeId @extern("b3ShapeId")
+struct ShapeId @C("b3ShapeId")
 {
-	var me.index1 Int32 @extern("index1")
-	var me.world0 UInt16 @extern("world0")
-	var me.generation UInt16 @extern("generation")
+	var me.index1 Int32 @C("index1")
+	var me.world0 UInt16 @C("world0")
+	var me.generation UInt16 @C("generation")
 }
 
-struct JointId @extern("b3JointId")
+struct JointId @C("b3JointId")
 {
-	var me.index1 Int32 @extern("index1")
-	var me.world0 UInt16 @extern("world0")
-	var me.generation UInt16 @extern("generation")
+	var me.index1 Int32 @C("index1")
+	var me.world0 UInt16 @C("world0")
+	var me.generation UInt16 @C("generation")
 }
 
-struct ContactId @extern("b3ContactId")
+struct ContactId @C("b3ContactId")
 {
-	var me.index1 Int32 @extern("index1")
-	var me.world0 UInt16 @extern("world0")
-	var me.padding Int16 @extern("padding")
-	var me.generation UInt32 @extern("generation")
+	var me.index1 Int32 @C("index1")
+	var me.world0 UInt16 @C("world0")
+	var me.padding Int16 @C("padding")
+	var me.generation UInt32 @C("generation")
 }
 
 # The b3Store*/b3Load* helpers in id.h are static inline, so they have no

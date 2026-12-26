@@ -1,2 +1,2 @@
-func delay(ms UInt32) @extern("SDL_Delay")
-func getTicks() UInt64 @extern("SDL_GetTicks")
+func delay(ms UInt32) @C("SDL_Delay")
+func getTicks() UInt64 @C("SDL_GetTicks")

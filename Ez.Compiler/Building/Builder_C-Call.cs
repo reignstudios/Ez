@@ -6,7 +6,7 @@ public partial class Builder_C
 {
 	private void writeCallFuncName(StreamWriter writer, FuncDefine funcDefine)
 	{
-		var funcExtern = funcDefine.getAttribute<ExternAttribute>();
+		var funcExtern = funcDefine.getAttribute<CAttribute>();
 		if (funcExtern != null)
 		{
 			this.writeExtern(writer, funcExtern);

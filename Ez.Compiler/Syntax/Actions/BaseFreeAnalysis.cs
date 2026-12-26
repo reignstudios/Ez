@@ -330,7 +330,7 @@ internal static class BaseFreeAnalysis
 	// A call whose body the compiler cannot see is assumed to free what it is given.
 	private static bool isUnseen(FuncDefine callee)
 	{
-		return callee.hasAttribute<ExternAttribute>() && callee.definition is not CodeScope;
+		return callee.hasAttribute<CAttribute>() && callee.definition is not CodeScope;
 	}
 
 	internal static void finish()

@@ -13,7 +13,7 @@ public partial class Builder_C
 
 	// ---
 
-	private void addModuleUseExterns(List<ExternAttribute> usedExterns, NamedDefine namedDefine)
+	private void addModuleUseExterns(List<CAttribute> usedExterns, NamedDefine namedDefine)
 	{
 		var ownModule = namedDefine.ownModule;
 
@@ -30,7 +30,7 @@ public partial class Builder_C
 		}
 	}
 
-	private void writeUseExtern(StreamWriter writer, ExternAttribute externAttr)
+	private void writeUseExtern(StreamWriter writer, CAttribute externAttr)
 	{
 		writer.Write("#include ");
 		this.writeLiteral(writer, externAttr.nameLiteral);
@@ -39,7 +39,7 @@ public partial class Builder_C
 
 	private void writeUseExterns(StreamWriter writer, Module module)
 	{
-		var usedExterns = new List<ExternAttribute>();
+		var usedExterns = new List<CAttribute>();
 
 		// Add externs from used types.
 		if (module.usedTypeDefines != null)

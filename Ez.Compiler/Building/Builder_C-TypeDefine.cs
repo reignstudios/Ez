@@ -179,7 +179,7 @@ public partial class Builder_C
 
 	private void writeMemberTakeHelper(StreamWriter writer, TypeDefine typeDefine)
 	{
-		void writeSlotPtrType(ExternAttribute? externAttr)
+		void writeSlotPtrType(CAttribute? externAttr)
 		{
 			if (externAttr != null)
 			{
@@ -192,7 +192,7 @@ public partial class Builder_C
 			writer.Write('*');
 		}
 
-		var externAttr = typeDefine.getAttribute<ExternAttribute>();
+		var externAttr = typeDefine.getAttribute<CAttribute>();
 
 		writer.Write("static ");
 		writeSlotPtrType(externAttr);

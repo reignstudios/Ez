@@ -42,7 +42,7 @@ public class Call : Bracket
 		{
 			if (this.funcDefine.ownDefine is not TypeDefine owner) return false;
 			var type = owner.getTypeDefine() ?? owner;
-			return type.isOwningModifierAllowed() && !type.hasAttribute<ExternAttribute>();
+			return type.isOwningModifierAllowed() && !type.hasAttribute<CAttribute>();
 		}
 		return this.funcDefine.returnDefine != null && this.funcDefine.returnDefine.isOut() &&
 			this.funcDefine.returnDefine.movesOwner(this.genericReturnTypeName);
@@ -174,7 +174,7 @@ public class Call : Bracket
 				if (baseInit == null)
 					throw new Compiler.Error($"`me.base(...)`: the base of `{owner.nameToken.toText()}` has no `init` that takes these arguments: {this.openToken.toError()}");
 				this.funcDefine = baseInit;
-				if (this.funcDefine.hasAttribute<ExternAttribute>())
+				if (this.funcDefine.hasAttribute<CAttribute>())
 					throw new Compiler.Error($"An external constructor cannot initialize a base subobject: {this.openToken.toError()}");
 			}
 			else

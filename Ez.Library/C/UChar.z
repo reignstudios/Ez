@@ -1,9 +1,9 @@
-using @extern("uchar.h") # C11
+using @C("uchar.h") # C11
 
-struct MBState @extern("mbstate_t", 8, 4)
-struct Char8   @extern("char8_t", 1, 1)
-struct Char16  @extern("char16_t", 2, 2)
-struct Char32  @extern("char32_t", 4, 4)
+struct MBState @C("mbstate_t", 8, 4)
+struct Char8   @C("char8_t", 1, 1)
+struct Char16  @C("char16_t", 2, 2)
+struct Char32  @C("char32_t", 4, 4)
 
 #func mbrtoc8(pc8 restrict Char8*, s const restrict C.Char*, n C.Size, ps restrict MBState*) C.Size
 #func mbrtoc16(pc16 restrict Char16*, s const restrict C.Char*, n C.Size, ps restrict MBState*) C.Size

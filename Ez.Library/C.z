@@ -1,45 +1,45 @@
-using @extern("stddef.h")
-using @extern("stdalign.h") # TODO: Don't inlucde in C23.
+using @C("stddef.h")
+using @C("stdalign.h") # TODO: Don't inlucde in C23.
 
-struct Void @extern("void")
+struct Void @C("void")
 
-struct Size  @integer(false) @extern("size_t", Ez.RAM.addrSize, Ez.RAM.addrAlignment)
-struct WChar @integer(false) @extern("wchar_t", Ez.RAM.wideCharSize, Ez.RAM.wideCharAlignment)
+struct Size  @integer(false) @C("size_t", Ez.RAM.addrSize, Ez.RAM.addrAlignment)
+struct WChar @integer(false) @C("wchar_t", Ez.RAM.wideCharSize, Ez.RAM.wideCharAlignment)
 
-struct PtrDiff  @integer(true) @extern("ptrdiff_t", Ez.RAM.addrSize, Ez.RAM.addrAlignment)
-struct NullPtr @extern("nullptr_t")
-struct MaxAlign @extern("max_align_t")
+struct PtrDiff  @integer(true) @C("ptrdiff_t", Ez.RAM.addrSize, Ez.RAM.addrAlignment)
+struct NullPtr @C("nullptr_t")
+struct MaxAlign @C("max_align_t")
 
-struct Char  @integer(true) @extern("char", Ez.RAM.byteSize, Ez.RAM.byteAlignment)
-struct SChar @integer(true) @extern("signed char", Ez.RAM.byteSize, Ez.RAM.byteAlignment)
-struct UChar @integer(false) @extern("unsigned char", Ez.RAM.byteSize, Ez.RAM.byteAlignment)
+struct Char  @integer(true) @C("char", Ez.RAM.byteSize, Ez.RAM.byteAlignment)
+struct SChar @integer(true) @C("signed char", Ez.RAM.byteSize, Ez.RAM.byteAlignment)
+struct UChar @integer(false) @C("unsigned char", Ez.RAM.byteSize, Ez.RAM.byteAlignment)
 
-struct Short  @integer(true) @extern("short", Ez.RAM.shortSize, Ez.RAM.shortAlignment)
-struct UShort @integer(false) @extern("unsigned short", Ez.RAM.shortSize, Ez.RAM.shortAlignment)
+struct Short  @integer(true) @C("short", Ez.RAM.shortSize, Ez.RAM.shortAlignment)
+struct UShort @integer(false) @C("unsigned short", Ez.RAM.shortSize, Ez.RAM.shortAlignment)
 
-struct Int   @integer(true) @extern("int", Ez.RAM.intSize, Ez.RAM.intAlignment)
-struct LInt  @integer(true) @extern("long int", Ez.RAM.longSize, Ez.RAM.longAlignment)
-struct LLInt @integer(true) @extern("long long int", Ez.RAM.longLongSize, Ez.RAM.longLongAlignment)
+struct Int   @integer(true) @C("int", Ez.RAM.intSize, Ez.RAM.intAlignment)
+struct LInt  @integer(true) @C("long int", Ez.RAM.longSize, Ez.RAM.longAlignment)
+struct LLInt @integer(true) @C("long long int", Ez.RAM.longLongSize, Ez.RAM.longLongAlignment)
 
-struct Long  @integer(true) @extern("long", Ez.RAM.longSize, Ez.RAM.longAlignment)
-struct LLong @integer(true) @extern("long long", Ez.RAM.longLongSize, Ez.RAM.longLongAlignment)
+struct Long  @integer(true) @C("long", Ez.RAM.longSize, Ez.RAM.longAlignment)
+struct LLong @integer(true) @C("long long", Ez.RAM.longLongSize, Ez.RAM.longLongAlignment)
 
-struct UInt  @integer(false) @extern("unsigned int", Ez.RAM.intSize, Ez.RAM.intAlignment)
-struct ULInt @integer(false) @extern("unsigned long int", Ez.RAM.longSize, Ez.RAM.longAlignment)
+struct UInt  @integer(false) @C("unsigned int", Ez.RAM.intSize, Ez.RAM.intAlignment)
+struct ULInt @integer(false) @C("unsigned long int", Ez.RAM.longSize, Ez.RAM.longAlignment)
 
-struct ULong  @integer(false) @extern("unsigned long", Ez.RAM.longSize, Ez.RAM.longAlignment)
-struct ULLong @integer(false) @extern("unsigned long long", Ez.RAM.longLongSize, Ez.RAM.longLongAlignment)
+struct ULong  @integer(false) @C("unsigned long", Ez.RAM.longSize, Ez.RAM.longAlignment)
+struct ULLong @integer(false) @C("unsigned long long", Ez.RAM.longLongSize, Ez.RAM.longLongAlignment)
 
-struct Float   @decimal @extern("float", Ez.RAM.floatSize, Ez.RAM.floatAlignment)
-struct Double  @decimal @extern("double", Ez.RAM.doubleSize, Ez.RAM.doubleAlignment)
-struct LDouble @decimal @extern("long double", Ez.RAM.longDoubleSize, Ez.RAM.longDoubleAlignment)
+struct Float   @decimal @C("float", Ez.RAM.floatSize, Ez.RAM.floatAlignment)
+struct Double  @decimal @C("double", Ez.RAM.doubleSize, Ez.RAM.doubleAlignment)
+struct LDouble @decimal @C("long double", Ez.RAM.longDoubleSize, Ez.RAM.longDoubleAlignment)
 
-#struct Decimal32  @extern("_Decimal32") # C23
-#struct Decimal64  @extern("_Decimal64") # C23
-#struct Decimal128 @extern("_Decimal128") # C23
+#struct Decimal32  @C("_Decimal32") # C23
+#struct Decimal64  @C("_Decimal64") # C23
+#struct Decimal128 @C("_Decimal128") # C23
 
 # NOTE: Currently these work because `Void` matches ANYTHING.
 # TODO: In the future these need to take in a `Type` kind explicitly.
-func sizeof(type Void) Size @extern("sizeof")
-func alignof(type Void) Size @extern("Ez_alignof")
-func offsetof(type Void, memberDesignator Int) Size @extern("offsetof")
+func sizeof(type Void) Size @C("sizeof")
+func alignof(type Void) Size @C("Ez_alignof")
+func offsetof(type Void, memberDesignator Int) Size @C("offsetof")

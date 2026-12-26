@@ -1,8 +1,8 @@
-using @extern("string.h")
+using @C("string.h")
 
-func strlen(str const Char*) Size @extern("strlen")
+func strlen(str const Char*) Size @C("strlen")
 
-func memcpy(dest Void*, src const Void*, count Size) Void* @extern("memcpy")
-func memmove(dest Void*, src const Void*, count Size) Void* @extern("memmove")
-func memset(dest Void*, ch Int, count Size) Void* @extern("memset")
-func memcmp(lhs const Void*, rhs const Void*, count Size) Int @extern("memcmp")
+func memcpy(dest Void*, src const Void*, count Size) Void* @C("memcpy")
+func memmove(dest Void*, src const Void*, count Size) Void* @C("memmove")
+func memset(dest Void*, ch Int, count Size) Void* @C("memset")
+func memcmp(lhs const Void*, rhs const Void*, count Size) Int @C("memcmp")

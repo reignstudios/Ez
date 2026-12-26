@@ -1,53 +1,53 @@
-using @extern("assimp/cimport.h")
-using @extern("assimp/scene.h")
-using @extern("assimp/postprocess.h")
+using @C("assimp/cimport.h")
+using @C("assimp/scene.h")
+using @C("assimp/postprocess.h")
 
-struct Scene @extern("struct aiScene")
+struct Scene @C("struct aiScene")
 {
-	var me.meshCount UInt32 @extern("mNumMeshes")
-	var me.meshes Mesh*[] @extern("mMeshes")
-	var me.textureCount UInt32 @extern("mNumTextures")
-	var me.textures EmbeddedTexture*[] @extern("mTextures")
-	var me.animationCount UInt32 @extern("mNumAnimations")
-	var me.animations Animation*[] @extern("mAnimations")
+	var me.meshCount UInt32 @C("mNumMeshes")
+	var me.meshes Mesh*[] @C("mMeshes")
+	var me.textureCount UInt32 @C("mNumTextures")
+	var me.textures EmbeddedTexture*[] @C("mTextures")
+	var me.animationCount UInt32 @C("mNumAnimations")
+	var me.animations Animation*[] @C("mAnimations")
 }
 
-struct Mesh @extern("struct aiMesh")
+struct Mesh @C("struct aiMesh")
 {
-	var me.vertexCount UInt32 @extern("mNumVertices")
-	var me.vertices Vector3D[] @extern("mVertices")
-	var me.normals Vector3D[] @extern("mNormals")
-	var me.tangents Vector3D[] @extern("mTangents")
-	var me.bitangents Vector3D[] @extern("mBitangents")
-	var me.textureCoords Vector3D[][] @extern("mTextureCoords")
-	var me.faceCount UInt32 @extern("mNumFaces")
-	var me.faces Face[] @extern("mFaces")
+	var me.vertexCount UInt32 @C("mNumVertices")
+	var me.vertices Vector3D[] @C("mVertices")
+	var me.normals Vector3D[] @C("mNormals")
+	var me.tangents Vector3D[] @C("mTangents")
+	var me.bitangents Vector3D[] @C("mBitangents")
+	var me.textureCoords Vector3D[][] @C("mTextureCoords")
+	var me.faceCount UInt32 @C("mNumFaces")
+	var me.faces Face[] @C("mFaces")
 }
 
-struct Vector3D @extern("struct aiVector3D")
+struct Vector3D @C("struct aiVector3D")
 {
-	var me.x C.Float @extern("x")
-	var me.y C.Float @extern("y")
-	var me.z C.Float @extern("z")
+	var me.x C.Float @C("x")
+	var me.y C.Float @C("y")
+	var me.z C.Float @C("z")
 }
 
-struct Face @extern("struct aiFace")
+struct Face @C("struct aiFace")
 {
-	var me.indexCount UInt32 @extern("mNumIndices")
-	var me.indices UInt32[] @extern("mIndices")
+	var me.indexCount UInt32 @C("mNumIndices")
+	var me.indices UInt32[] @C("mIndices")
 }
 
-struct EmbeddedTexture @extern("struct aiTexture")
+struct EmbeddedTexture @C("struct aiTexture")
 {
-	var me.width UInt32 @extern("mWidth")
-	var me.height UInt32 @extern("mHeight")
-	var me.data C.Void* @extern("pcData")
+	var me.width UInt32 @C("mWidth")
+	var me.height UInt32 @C("mHeight")
+	var me.data C.Void* @C("pcData")
 }
 
-def generateNormals UInt32 @extern("aiProcess_GenNormals")
-def calculateTangentSpace UInt32 @extern("aiProcess_CalcTangentSpace")
-def triangulate UInt32 @extern("aiProcess_Triangulate")
+def generateNormals UInt32 @C("aiProcess_GenNormals")
+def calculateTangentSpace UInt32 @C("aiProcess_CalcTangentSpace")
+def triangulate UInt32 @C("aiProcess_Triangulate")
 
-func importFile(path const C.Char*, flags UInt32) const Scene* @extern("aiImportFile")
-func releaseImport(scene const Scene*) @extern("aiReleaseImport")
-func getErrorString() const C.Char* @extern("aiGetErrorString")
+func importFile(path const C.Char*, flags UInt32) const Scene* @C("aiImportFile")
+func releaseImport(scene const Scene*) @C("aiReleaseImport")
+func getErrorString() const C.Char* @C("aiGetErrorString")

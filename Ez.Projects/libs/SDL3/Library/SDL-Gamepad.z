@@ -1,25 +1,25 @@
-struct Gamepad @extern("SDL_Gamepad") {}
-struct JoystickID @integer(false) @extern("SDL_JoystickID", 4, 4)
+struct Gamepad @C("SDL_Gamepad") {}
+struct JoystickID @integer(false) @C("SDL_JoystickID", 4, 4)
 
-enum GamepadAxis @extern("SDL_GamepadAxis")
+enum GamepadAxis @C("SDL_GamepadAxis")
 {
-	leftX @extern("SDL_GAMEPAD_AXIS_LEFTX")
-	leftY @extern("SDL_GAMEPAD_AXIS_LEFTY")
-	leftTrigger @extern("SDL_GAMEPAD_AXIS_LEFT_TRIGGER")
-	rightTrigger @extern("SDL_GAMEPAD_AXIS_RIGHT_TRIGGER")
+	leftX @C("SDL_GAMEPAD_AXIS_LEFTX")
+	leftY @C("SDL_GAMEPAD_AXIS_LEFTY")
+	leftTrigger @C("SDL_GAMEPAD_AXIS_LEFT_TRIGGER")
+	rightTrigger @C("SDL_GAMEPAD_AXIS_RIGHT_TRIGGER")
 }
 
-enum GamepadButton @extern("SDL_GamepadButton")
+enum GamepadButton @C("SDL_GamepadButton")
 {
-	south @extern("SDL_GAMEPAD_BUTTON_SOUTH")
-	east @extern("SDL_GAMEPAD_BUTTON_EAST")
-	back @extern("SDL_GAMEPAD_BUTTON_BACK")
+	south @C("SDL_GAMEPAD_BUTTON_SOUTH")
+	east @C("SDL_GAMEPAD_BUTTON_EAST")
+	back @C("SDL_GAMEPAD_BUTTON_BACK")
 }
 
-func hasGamepad() Bool @extern("SDL_HasGamepad")
-func getGamepads(count C.Int*) JoystickID[] @extern("SDL_GetGamepads")
-func openGamepad(id JoystickID) Gamepad* @extern("SDL_OpenGamepad")
-func closeGamepad(gamepad Gamepad*) @extern("SDL_CloseGamepad")
-func gamepadConnected(gamepad Gamepad*) Bool @extern("SDL_GamepadConnected")
-func getGamepadAxis(gamepad Gamepad*, axis GamepadAxis) Int16 @extern("SDL_GetGamepadAxis")
-func getGamepadButton(gamepad Gamepad*, button GamepadButton) Bool @extern("SDL_GetGamepadButton")
+func hasGamepad() Bool @C("SDL_HasGamepad")
+func getGamepads(count C.Int*) JoystickID[] @C("SDL_GetGamepads")
+func openGamepad(id JoystickID) Gamepad* @C("SDL_OpenGamepad")
+func closeGamepad(gamepad Gamepad*) @C("SDL_CloseGamepad")
+func gamepadConnected(gamepad Gamepad*) Bool @C("SDL_GamepadConnected")
+func getGamepadAxis(gamepad Gamepad*, axis GamepadAxis) Int16 @C("SDL_GetGamepadAxis")
+func getGamepadButton(gamepad Gamepad*, button GamepadButton) Bool @C("SDL_GetGamepadButton")
