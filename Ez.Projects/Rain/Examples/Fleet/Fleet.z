@@ -207,6 +207,7 @@ init main()
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
 	cubeMesh = MeshResource3D(context, cubePreset)
 		!? fatal "Mesh setup failed"
+	
 	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
 	triMesh = MeshResource3D(context, triPreset)
 		!? fatal "Mesh setup failed"
@@ -275,7 +276,9 @@ func reinforce()
 	var ring = 0
 	for ring < shipCount {
 		var found = false
-		all hull Hull { if hull.ring == ring { found = true } }
+		all hull Hull {
+			if hull.ring == ring { found = true }
+		}
 		if !found {
 			var target = (ring + 1 + C.Lib.rand() % (shipCount - 1)) % shipCount
 			MotherShip(ring, target, cubeMesh, triMesh)
@@ -360,7 +363,9 @@ func fight(delta Time)
 	# A fighter grows in with its ship, and shrinks away when it was hit.
 	all fighter Fighter, scale Scale1D, up hull Hull
 	{
-		if fighter.alive { scale.value = fighterSize * hull.age }
+		if fighter.alive {
+			scale.value = fighterSize * hull.age
+		}
 		else {
 			scale.value -= delta * 1.5
 			if scale.value < 0.0 { scale.value = 0.0 }
