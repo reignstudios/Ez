@@ -58,7 +58,7 @@ Built-in binary arithmetic and bitwise expressions infer their result type from 
 
 ## Built-in functions
 
-Integer types provide static `min(a, b)` and `max(a, b)` using integer comparisons. Decimal types backed by C `float`, `double`, or `long double` provide `min`, `max`, `sqrt`, `floor`, `ceil`, and `round`, mapped to the corresponding C math functions for their representation.
+Integer types provide static `min(a, b)`, `max(a, b)` and `clamp(n, low, high)` using integer comparisons. Decimal types backed by C `float`, `double`, or `long double` provide `min`, `max`, `clamp`, `sqrt`, `floor`, `ceil`, and `round`, mapped to the corresponding C math functions for their representation. Each is also a function of the value: `n.max(0.0)`, `n.clamp(0.0, 1.0)`, `angle.cos()`.
 
 ## Integer iterators
 

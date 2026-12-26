@@ -14,4 +14,13 @@ init main()
 	if C.LDouble.max(2.0, 4.0) != 4.0 { C.Lib.exit(3) }
 	if Int.min(-2, 1) != -2 { C.Lib.exit(4) }
 	if UInt64.max(9007199254740992, 9007199254740993) != 9007199254740993 { C.Lib.exit(5) }
+
+	# `clamp` keeps a number between two others, as a function of the type and of the value.
+	var high = 7.5
+	if high.clamp(0.0, 1.0) != 1.0 { C.Lib.exit(20) }
+	if Num.clamp(-2.0, 0.0, 1.0) != 0.0 { C.Lib.exit(21) }
+	var count = 12
+	if count.clamp(0, 10) != 10 { C.Lib.exit(22) }
+	if Int.clamp(-3, 0, 10) != 0 { C.Lib.exit(23) }
+	if Int.clamp(4, 0, 10) != 4 { C.Lib.exit(24) }
 }

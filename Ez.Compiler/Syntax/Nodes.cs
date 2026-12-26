@@ -72,7 +72,8 @@ public abstract class Node
 		if (this is DotOperator dotOper)
 		{
 			var x = dotOper.nodeA.findTail<TypeName>();
-			if (x != null) return null;
+			// A value a type makes (`Vec3(1, 2, 3).length()`) is a receiver; the type alone is not.
+			if (x != null && TakeAction.unwrapParentheses(dotOper.nodeA) is not Call) return null;
 			//if (dotOper.nodeA is TypeName) return null;
 			return dotOper.nodeA; // NOTE: Me of Call is Node A!
 		}

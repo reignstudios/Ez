@@ -107,7 +107,7 @@ A stage and every function it calls, in any module, are written for the GPU. Eac
 - A type that owns memory (`object`, `entity`, `piece`, `memory`, `error`, a collection), a `union`, and an `enum` (planned).
 - A function that calls itself, directly or through others.
 - A function that takes a type or a `def` as a parameter (planned).
-- A C function, other than the ones a shader language has itself: `sqrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `pow`, `exp`, `log`, `floor`, `ceil`, `abs`, `min` and `max` of `Num32`.
+- A C function, other than the ones a shader language has itself: `sqrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `pow`, `exp`, `log`, `floor`, `ceil`, `abs`, `min` and `max` of `Num32`. A stage reaches them through the functions of the number itself (`angle.cos()`, `n.max(0.0)`, `n.clamp(0.0, 1.0)`), which is the form to write.
 - `break` out of an outer loop from inside an inner one.
 - A call that hands one value to two parameters the function changes.
 

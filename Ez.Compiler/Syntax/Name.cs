@@ -107,7 +107,8 @@ public class Name : Node
 					else
 					{
 						var contextName = context.findTail<Name>();
-						var isGlobal = (contextName != null) && (contextName is TypeName);
+						// After a type, a name is a function of the type. After a value the type makes (`Vec3(1, 2, 3).length()`), it is a member.
+						var isGlobal = (contextName != null) && (contextName is TypeName) && TakeAction.unwrapParentheses(context) is not Call;
 
 						this.define = searchCodeScope.findNameDefine(this.token, isGlobal, caller);
 					}

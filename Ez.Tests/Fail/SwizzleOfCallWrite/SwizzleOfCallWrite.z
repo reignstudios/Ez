@@ -1,0 +1,9 @@
+using Ez.Math
+
+# A swizzle of a computed value can be read. Writing it would change a copy, so it is an error.
+func make() Vec3 { return Vec3(1.0, 2.0, 3.0) }
+
+init main()
+{
+	make().xy = Vec2(4.0, 5.0)
+}

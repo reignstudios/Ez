@@ -237,8 +237,8 @@ public class DotOperator : Operator
 			fields.Add(found);
 		}
 
-		if (!isPlainPath(this.nodeA))
-			throw new Compiler.Error($"`.{text}` reads its value once for each letter, so what is before it must be a name or a path of names. Assign the value to a local first: {name.token.toError()}");
+		// What is before the letters is read once. A name or a path of names is read where it is; any other value is held first.
+		this.swizzleHeld = !isPlainPath(this.nodeA);
 
 		var element = fields[0].getTypeName()?.substituteGenerics(holderName!);
 		if (element == null) return false;
@@ -252,6 +252,7 @@ public class DotOperator : Operator
 			arguments[i] = new DotOperator(this.token, this.nodeA, new Name(letterToken));
 		}
 		var call = new Call(resultType, name.token, name.token, arguments);
+		if (this.swizzleHeld) call.heldNode = this.nodeA;
 		call.resolveStructure(ownModule, ownScope, null);
 		call.resolveStatements(ownModule, ownScope, null, null);
 		// The name stands for no one member; it is given the first field so that nothing finds it without one.
@@ -262,6 +263,9 @@ public class DotOperator : Operator
 		this.resolvedTypeName = call.getTypeName();
 		return true;
 	}
+
+	// Set for a swizzle of a computed value (`make().xy`): the value is computed once and held, and each letter reads what is held.
+	internal bool swizzleHeld;
 
 	private static bool isPlainPath(Node node)
 	{
@@ -641,6 +645,8 @@ public class BinaryOperator : Operator
 
 		var fields = swizzle.swizzleFields;
 		var written = ((Name)swizzle.nodeB).token;
+		if (swizzle.swizzleHeld)
+			throw new Compiler.Error($"`.{written.toText()}` follows a computed value here, so writing it would change a copy. Assign the value to a local first: {written.toError()}");
 		for (int i = 0; i < fields.Count; ++i)
 			for (int j = 0; j < i; ++j)
 				if (fields[i] == fields[j])

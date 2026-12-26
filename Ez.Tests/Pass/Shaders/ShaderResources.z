@@ -28,8 +28,10 @@ module Lit GPU.Shader
 
 	func frag(surface Surface) Vec4
 	{
+		# What a call gives is swizzled and called on as any value, and a number has its own math functions.
 		var color = albedo.sample(surface.uv)
-		if surface.mode == 3 { color.xyz *= 0.5 }
+		var tone = albedo.sample(surface.uv).xyz.length().clamp(0.0, 1.0)
+		if surface.mode == 3 { color.xyz *= tone.max(0.5) * surface.uv.x.cos() }
 		return color
 	}
 }

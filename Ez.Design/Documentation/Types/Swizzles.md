@@ -45,8 +45,8 @@ init main()
 - Each field declared together has a name of one letter.
 - The type of a swizzle is found in the module of the type it is read from. It is an error when no type there declares that many fields together, and when two do.
 - A swizzle that names a field twice (`v.xx`) can be read and not written.
-- A swizzle follows a name or a path of names, not a call.
-- A swizzle is a value: it cannot be borrowed with `ref`, and a function is not called on it directly.
+- A swizzle is written to only after a name or a path of names. After a computed value (`make().xy`) it is read only.
+- A swizzle is a value: it cannot be borrowed with `ref`, and a function that changes its receiver is not called on it.
 
 ## Specification
 

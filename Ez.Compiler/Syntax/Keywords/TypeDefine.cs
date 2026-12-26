@@ -573,6 +573,9 @@ public class TypeDefine : KeyDefine
 				func me.max(n {{type}}) {{type}} { return C.Math.fmax{{suffix}}(me, n) }
 				func me.mod(n {{type}}) {{type}} { return C.Math.fmod{{suffix}}(me, n) }
 
+				func clamp(n {{type}}, low {{type}}, high {{type}}) {{type}} { return C.Math.fmin{{suffix}}(C.Math.fmax{{suffix}}(n, low), high) }
+				func me.clamp(low {{type}}, high {{type}}) {{type}} { return C.Math.fmin{{suffix}}(C.Math.fmax{{suffix}}(me, low), high) }
+
 				func asin(n {{type}}) {{type}} = C.Math.asin{{suffix}}(n)
 				func acos(n {{type}}) {{type}} = C.Math.acos{{suffix}}(n)
 				func atan(n {{type}}) {{type}} = C.Math.atan{{suffix}}(n)
@@ -593,6 +596,8 @@ public class TypeDefine : KeyDefine
 				func max(a {{type}}, b {{type}}) {{type}} { if a > b { return a } return b }
 				func me.min(n {{type}}) {{type}} { if me < n { return me } return n }
 				func me.max(n {{type}}) {{type}} { if me > n { return me } return n }
+				func clamp(n {{type}}, low {{type}}, high {{type}}) {{type}} { if n < low { return low } if n > high { return high } return n }
+				func me.clamp(low {{type}}, high {{type}}) {{type}} { if me < low { return low } if me > high { return high } return me }
 				iter countTo(n {{type}}) {{type}}
 				{
 					var i {{type}} = 0

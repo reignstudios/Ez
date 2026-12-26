@@ -2410,8 +2410,12 @@ internal sealed class Lowering
 		return value.place!;
 	}
 
+	// Values computed ahead of the node that reads them, by the node.
+	private readonly Dictionary<Node, IrValue> heldValues = new();
+
 	private IrValue lowerValue(Node node)
 	{
+		if (this.heldValues.Count != 0 && this.heldValues.TryGetValue(node, out var heldValue)) return heldValue;
 		if (node is Parentheses parentheses) return this.lowerValue(parentheses.node);
 		if (node is Literal literal) return this.lowerLiteral(literal);
 		if (node is TypeName) throw unsupported("type as value");
@@ -2968,6 +2972,15 @@ internal sealed class Lowering
 	private IrValue? lowerCall(Call call, IrPlace? result, bool needValue, bool fresh = false)
 	{
 		if (call.funcDefine == null) throw unsupported("unresolved call");
+		if (call.heldNode != null && !this.heldValues.ContainsKey(call.heldNode))
+		{
+			// The swizzle of a computed value: compute it once, and let each letter read what is held.
+			var heldNode = call.heldNode;
+			this.heldValues[heldNode] = this.spill(this.lowerValue(heldNode));
+			var swizzled = this.lowerCall(call, result, needValue, fresh);
+			this.heldValues.Remove(heldNode);
+			return swizzled;
+		}
 		if (call.isIteratorCall) throw unsupported("special call");
 		if (call.concatOperands != null) return this.lowerTextConcat(call, result, needValue, fresh);
 		if (call.baseInitOwner != null)

@@ -34,8 +34,8 @@ module Ship Ez.GPU.Shader
 	# Turns `v` about x, then y, then z, by the angles of `by`.
 	func turn(v Vec3, by Vec3) Vec3
 	{
-		var c = Vec3(C.Math.cosf(by.x), C.Math.cosf(by.y), C.Math.cosf(by.z))
-		var s = Vec3(C.Math.sinf(by.x), C.Math.sinf(by.y), C.Math.sinf(by.z))
+		var c = Vec3(by.x.cos(), by.y.cos(), by.z.cos())
+		var s = Vec3(by.x.sin(), by.y.sin(), by.z.sin())
 		var a = Vec3(v.x, c.x * v.y - s.x * v.z, s.x * v.y + c.x * v.z)
 		var b = Vec3(c.y * a.x + s.y * a.z, a.y, c.y * a.z - s.y * a.x)
 		return Vec3(c.z * b.x - s.z * b.y, s.z * b.x + c.z * b.y, b.z)
@@ -97,10 +97,8 @@ module Ship Ez.GPU.Shader
 		{
 			var world = mesh.model.transform(Vec4(vertex.position, 1.0))
 			surface.position = mesh.transform.transform(world)
-			var normal = mesh.model.transform(Vec4(vertex.normal, 0.0))
-			var tangent = mesh.model.transform(Vec4(vertex.tangent.xyz, 0.0))
-			surface.normal = normal.xyz
-			surface.tangent = Vec4(tangent.xyz, vertex.tangent.w)
+			surface.normal = mesh.model.transform(Vec4(vertex.normal, 0.0)).xyz
+			surface.tangent = Vec4(mesh.model.transform(Vec4(vertex.tangent.xyz, 0.0)).xyz, vertex.tangent.w)
 			surface.world = world.xyz
 			return surface
 		}
@@ -134,24 +132,19 @@ module Ship Ez.GPU.Shader
 			{
 				tangent = unit(tangent)
 				var bitangent = normal.cross(tangent) * surface.tangent.w
-				var texel = normalMap.sample(surface.uv)
-				var mapped = texel.xyz * 2.0 - 1.0
+				var mapped = normalMap.sample(surface.uv).xyz * 2.0 - 1.0
 				mapped.xy *= light.materialParams.x
 				normal = unit(tangent * mapped.x + bitangent * mapped.y + normal * mapped.z)
 			}
-			var paint = albedo.sample(surface.uv)
-			base = paint.xyz
+			base = albedo.sample(surface.uv).xyz
 		}
 
-		var diffuse = C.Math.fmaxf(normal.dot(toLight), 0.0)
-		var toCamera = surface.world - light.cameraPositionFogDistance.xyz
-		var distance = toCamera.length()
-		var fog = (distance - light.cameraPositionFogDistance.w) / C.Math.fmaxf(light.fogColorFogFalloff.w, 0.0001)
-		fog = C.Math.fminf(C.Math.fmaxf(fog, 0.0), 1.0)
+		var diffuse = normal.dot(toLight).max(0.0)
+		var distance = (surface.world - light.cameraPositionFogDistance.xyz).length()
+		var fog = (distance - light.cameraPositionFogDistance.w) / light.fogColorFogFalloff.w.max(0.0001)
 
 		var lit = light.lightColorEnabled.xyz * (0.2 + diffuse)
-		var white = Vec3(1.0, 1.0, 1.0)
-		var shaded = base * white.lerp(lit, light.lightColorEnabled.w)
-		return Vec4(shaded.lerp(light.fogColorFogFalloff.xyz, fog), surface.color.w)
+		var shaded = base * Vec3(1.0, 1.0, 1.0).lerp(lit, light.lightColorEnabled.w)
+		return Vec4(shaded.lerp(light.fogColorFogFalloff.xyz, fog.clamp(0.0, 1.0)), surface.color.w)
 	}
 }

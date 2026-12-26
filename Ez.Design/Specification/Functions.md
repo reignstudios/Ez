@@ -44,6 +44,7 @@ Overloads in the same scope, including initializers, cannot differ solely in the
 - A function requires a body. The two exceptions are a C function (`@C`) and a function declared in a `trait` ([Types.md](Types.md), "`trait`").
 - A method that assigns `me`, or calls a mutating method on `me`, is *mutating*. This is inferred from the body.
 - A mutating method needs a writable receiver. Calling one on a `const` binding or on a temporary is an error.
+- A temporary is a receiver for any other function: the result of a call (`make().length()`), of an operator (`(a - b).length()`), or a value a type makes (`Vec3(1.0, 2.0, 2.0).length()`).
 - A non-mutating method accepts any receiver.
 - Syntax for an intentionally `const` `me` is deferred.
 

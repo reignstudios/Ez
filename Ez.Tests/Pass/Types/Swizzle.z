@@ -97,8 +97,35 @@ func checkCall()
 	if position.zx.dot(other) != 7.0 { C.Lib.exit(41) }
 }
 
+var made = 0
+
+func make() Vec3
+{
+	made += 1
+	return Vec3(1.0, 2.0, 3.0)
+}
+
+# A swizzle of a computed value computes it once. A value a type makes is a receiver like any other.
+func checkComputed()
+{
+	var flat = make().zx
+	if flat.x != 3.0 or flat.y != 1.0 { C.Lib.exit(50) }
+	if made != 1 { C.Lib.exit(51) }
+
+	var sum = (Vec3(1.0, 1.0, 1.0) + Vec3(1.0, 2.0, 3.0)).yz
+	if sum.x != 3.0 or sum.y != 4.0 { C.Lib.exit(52) }
+
+	if make().xy.dot(Vec2(1.0, 1.0)) != 3.0 { C.Lib.exit(53) }
+	if made != 2 { C.Lib.exit(54) }
+
+	if Vec3(1.0, 2.0, 2.0).length() != 3.0 { C.Lib.exit(55) }
+	var mixed = Vec3(0.0, 0.0, 0.0).lerp(Vec3(2.0, 4.0, 6.0), 0.5)
+	if mixed.y != 2.0 { C.Lib.exit(56) }
+}
+
 init main()
 {
+	checkComputed()
 	checkCall()
 	checkOwn()
 	checkVectors()

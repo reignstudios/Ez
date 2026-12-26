@@ -2,6 +2,9 @@ namespace Ez;
 
 public class Call : Bracket
 {
+	// Set on the call a swizzle of a computed value becomes: the value, which every argument reads and which is computed once.
+	internal Node? heldNode;
+
 	public FuncDefine? funcDefine;
 	internal bool isIteratorCall;
 	// `me.base(args)` and `me(args)` inside an `init`: the type whose `init` holds the call.
