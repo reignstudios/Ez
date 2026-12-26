@@ -3,8 +3,7 @@ struct Vec2 = V2D<Num>
 
 struct V2D<T>
 {
-	var me.x T
-	var me.y T
+	var me.x|y T # Declared together, so any of them are read and written at once: `v.xy`, `v.zyx = other`.
 	
 	init()
 	{

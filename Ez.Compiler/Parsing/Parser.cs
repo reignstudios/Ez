@@ -1493,6 +1493,9 @@ public struct Parser
 		if (keyToken.kind == Token.Kind.DefKeyword && meToken != null && this.token.kind == Token.Kind.EqualOperator)
 			return this.parsePathAlias(ownModule, ownDefine, ownScope, nameToken);
 
+		if (this.token.kind == Token.Kind.BitOrOperator)
+			return this.parseFieldGroup(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken);
+
 		Token? arrayToken = null;
 		if (this.token.kind == Token.Kind.ArrayPtr)
 		{
@@ -1522,6 +1525,56 @@ public struct Parser
 		varDefine.flexibleArrayToken = arrayToken;
 
 		return varDefine;
+	}
+
+	// `var me.x|y|z T`: fields of one type declared together, which can be read and written in any combination, as `v.zy`.
+	// Each is a field as `var me.x T` declares it. The last is returned; the others are added to the type here, in order.
+	private Node parseFieldGroup(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Token keyToken, Token? meToken, Token firstName)
+	{
+		var bar = this.token;
+		if (keyToken.kind != Token.Kind.VarKeyword || meToken == null || ownDefine is not TypeDefine || ownScope == null)
+			throw new Compiler.Error($"Only the fields of a type are declared together, as `var me.x|y|z Type`: {bar.toError()}");
+
+		var names = new System.Collections.Generic.List<Token> { firstName };
+		while (this.token.kind == Token.Kind.BitOrOperator)
+		{
+			this.readNextToken();
+			if (this.token.kind != Token.Kind.LowerCaseWord)
+				throw new Compiler.Error($"Expected the name of a field after `|`: {this.token.toError()}");
+			names.Add(this.token);
+			this.readNextToken();
+		}
+		for (int i = 0; i < names.Count; ++i)
+		{
+			if (names[i].toText().Length != 1)
+				throw new Compiler.Error($"Fields declared together are named by one letter each, so that `value.{names[0].toText()[0]}{names[names.Count - 1].toText()[0]}` names two of them: {names[i].toError()}");
+			for (int j = 0; j < i; ++j)
+			{
+				if (names[j].isText(names[i]))
+					throw new Compiler.Error($"`{names[i].toText()}` is declared twice: {names[i].toError()}");
+			}
+		}
+
+		// The type is read once for each field, so that each has a type node of its own.
+		var typeStart = this;
+		var group = new System.Collections.Generic.List<VarDefine>();
+		for (int i = 0; i < names.Count; ++i)
+		{
+			var each = typeStart;
+			var typeName = each.tryParseTypeNode();
+			if (typeName == null)
+				throw new Compiler.Error($"Fields declared together have one type, written after them: `var me.{names[0].toText()}|{names[1].toText()} Type`: {bar.toError()}");
+			var attributes = each.tryParseAttributes();
+			if (each.token.kind == Token.Kind.EqualOperator)
+				throw new Compiler.Error($"Fields declared together take no value; assign each in `init`: {each.token.toError()}");
+
+			var field = new VarDefine(ownModule, ownDefine, ownScope, keyToken, meToken, names[i], typeName, attributes, null);
+			field.swizzleGroup = group;
+			group.Add(field);
+			if (i + 1 < names.Count) ownScope.addNode(field);
+			else this = each;
+		}
+		return group[group.Count - 1];
 	}
 
 	// `var me.body { ... }`: an anonymous node of the host. It is a type of its own, stored inline in the host,

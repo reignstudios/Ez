@@ -1,0 +1,95 @@
+using Ez.Math
+
+# Fields declared together, `var me.x|y|z T`, are fields as `var me.x T` declares them.
+# Any of them can be read at once, in any order, as a value of the type that declares that many together,
+# and written at once when no field is named twice.
+struct Pair<T>
+{
+	var me.a|b T
+	init(a T, b T) { me.a = a  me.b = b }
+	func me * (n T) Pair<T> { return Pair<T>(me.a * n, me.b * n) }
+	func me + (other Pair<T>) Pair<T> { return Pair<T>(me.a + other.a, me.b + other.b) }
+}
+
+struct Triple<T>
+{
+	var me.a|b|c T
+	init(a T, b T, c T) { me.a = a  me.b = b  me.c = c }
+
+	# A swizzle inside the type that declares the fields.
+	func me.flip() { me.ac = me.ca }
+	func me.sum() T { var front = me.ab  return front.a + front.b + me.c }
+}
+
+struct Holder { var me.triple Triple<Int> }
+
+func checkOwn()
+{
+	var triple = Triple<Int>(1, 2, 3)
+
+	# Reading: two fields are a `Pair`, three are a `Triple`, and a field may be named twice.
+	var pair = triple.ca
+	if pair.a != 3 { C.Lib.exit(1) }
+	if pair.b != 1 { C.Lib.exit(2) }
+	var back = triple.cba
+	if back.a != 3 { C.Lib.exit(3) }
+	if back.c != 1 { C.Lib.exit(4) }
+	var wide = pair.aba
+	if wide.c != 3 { C.Lib.exit(5) }
+	if triple.sum() != 6 { C.Lib.exit(6) }
+
+	# Writing.
+	triple.ab = Pair<Int>(10, 20)
+	if triple.a != 10 { C.Lib.exit(7) }
+	if triple.b != 20 { C.Lib.exit(8) }
+	if triple.c != 3 { C.Lib.exit(9) }
+
+	# The value is read whole before any field is written.
+	triple.ab = triple.ba
+	if triple.a != 20 { C.Lib.exit(10) }
+	if triple.b != 10 { C.Lib.exit(11) }
+
+	triple.ca *= 2
+	if triple.c != 6 { C.Lib.exit(12) }
+	if triple.a != 40 { C.Lib.exit(13) }
+
+	triple.bc += Pair<Int>(1, 1)
+	if triple.b != 11 { C.Lib.exit(14) }
+	if triple.c != 7 { C.Lib.exit(15) }
+
+	# Through a path.
+	var holder Holder
+	holder.triple = triple
+	holder.triple.cba = triple
+	if holder.triple.c != 40 { C.Lib.exit(16) }
+	if holder.triple.bb.a != 11 { C.Lib.exit(17) }
+
+	triple.flip()
+	if triple.a != 7 { C.Lib.exit(18) }
+	if triple.c != 40 { C.Lib.exit(19) }
+}
+
+# The vectors of the library declare their fields together.
+func checkVectors()
+{
+	var position = Vec3(1.0, 2.0, 3.0)
+	var flat = position.xy
+	if flat.y != 2.0 { C.Lib.exit(30) }
+
+	var color = Vec4(position.zyx, 1.0)
+	if color.x != 3.0 { C.Lib.exit(31) }
+
+	color.xyz = Vec3(0.5, 0.25, 0.125)
+	if color.z != 0.125 { C.Lib.exit(32) }
+	if color.w != 1.0 { C.Lib.exit(33) }
+
+	position.xz = flat.yx
+	if position.x != 2.0 { C.Lib.exit(34) }
+	if position.z != 1.0 { C.Lib.exit(35) }
+}
+
+init main()
+{
+	checkOwn()
+	checkVectors()
+}

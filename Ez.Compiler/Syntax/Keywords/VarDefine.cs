@@ -4,6 +4,9 @@ public class VarDefine : DataDefine
 {
 	public Token? flexibleArrayToken;
 
+	// `var me.x|y|z T`: the fields declared together, in order. Each of them holds the same list.
+	internal System.Collections.Generic.List<VarDefine>? swizzleGroup;
+
 	internal bool reportedUnset;
 	internal bool needsNilInit; // An assignment tests whether it replaces an owner, so the local must start as nil.
 	internal bool isCompilerGenerated;

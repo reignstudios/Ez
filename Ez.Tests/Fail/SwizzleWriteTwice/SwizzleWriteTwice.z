@@ -1,0 +1,8 @@
+using Ez.Math
+
+# A swizzle that names a field twice can be read, and not written.
+init main()
+{
+	var position = Vec3(1.0, 2.0, 3.0)
+	position.xx = Vec2(4.0, 5.0)
+}

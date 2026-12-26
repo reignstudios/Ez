@@ -135,6 +135,11 @@ internal sealed class SpecializationBody(KeyDefine owner, UsedGenerics specializ
 					this.bindNode(dot.nodeA);
 					break;
 				}
+				if (dot.swizzleFields != null && dot.implicitInitializer != null)
+				{
+					this.bindNode(dot.implicitInitializer);
+					break;
+				}
 				this.bindNode(dot.nodeA);
 				this.bindNode(dot.nodeB);
 				break;

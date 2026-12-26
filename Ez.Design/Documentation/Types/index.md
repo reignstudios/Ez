@@ -36,6 +36,7 @@ In Ez you choose a *category* when you declare a type. The category decides wher
 | Page | What it covers |
 |---|---|
 | [Members](Members.md) | Fields, member functions, type-level functions and constants |
+| [Swizzles](Swizzles.md) | Fields declared together (`var me.x\|y\|z T`), read and written several at once (`v.xy`) |
 | [Construction](Construction.md) | `init`, overloads, named initializers, base calls |
 | [Default construction](Defaults.md) | What a field gets when an `init` does not assign it, and the `init()` the compiler writes |
 | [Finalizers](Finalizers.md) | `fini` and when it runs |

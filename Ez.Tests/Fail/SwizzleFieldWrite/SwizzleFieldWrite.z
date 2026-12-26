@@ -1,0 +1,8 @@
+using Ez.Math
+
+# A swizzle is a value made of the fields it names: writing a part of it would change a copy.
+init main()
+{
+	var position = Vec3(1.0, 2.0, 3.0)
+	position.xy.x = 5.0
+}

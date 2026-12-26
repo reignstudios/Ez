@@ -1,0 +1,8 @@
+using Ez.Math
+
+# Two fields are written from a value of two fields.
+init main()
+{
+	var position = Vec3(1.0, 2.0, 3.0)
+	position.xy = Vec3(4.0, 5.0, 6.0)
+}

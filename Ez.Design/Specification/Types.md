@@ -25,8 +25,31 @@ The sections below are normative; the table is a summary.
 ## Common rules
 
 - Non-extern, non-primitive value types require at least one instance field or a base with storage. Enums require at least one enumerator. Type aliases use the layout of their target.
-- **Members.** Each category lists its "Allowed members". `var` is an instance field (`var me.x T`); in a type it is also how a type-level global is written. `iter` is a member iterator ([ControlFlow.md](ControlFlow.md)), `fini` a finalizer ([Construction.md](Construction.md)) and `copy` a user-written copy ([Ownership.md](Ownership.md)).
+- **Members.** Each category lists its "Allowed members". `var` is an instance field (`var me.x T`, or several of one type as `var me.x|y|z T`, see "Fields declared together"); in a type it is also how a type-level global is written. `iter` is a member iterator ([ControlFlow.md](ControlFlow.md)), `fini` a finalizer ([Construction.md](Construction.md)) and `copy` a user-written copy ([Ownership.md](Ownership.md)).
 - **`entity` in a field list** means a weak reference field (`ref me.target Ship!`). An entity is never strongly owned, so `var me.ship Ship` is an error in every category.
+
+## Fields declared together
+
+```ez
+struct V3D<T>
+{
+	var me.x|y|z T
+}
+```
+
+- **`var me.x|y|z T` declares the fields `x`, `y` and `z`**, each exactly as `var me.x T` would, in that order, and marks them as declared together. A type has them as fields in every other respect.
+	- Each name is one letter, and none is written twice. The line has one type and no value.
+	- It is written in a type, with `me`.
+- **A swizzle reads several of them at once.** `v.zy` is a value made of `v.z` and `v.y`, in the order written. A field may be named twice (`v.xx`), and more fields may be named than the type has (`v.xyx`).
+	- A name is a swizzle when the type has no member and no path name of that name, it has two letters or more, and every letter is a field of one line of fields declared together.
+	- **Its type is found, not written**: the type in the module of `v`'s type whose own fields declared together are that many, of that type. For `x|y|z T` in `V3D<T>`, `v.xy` is the `V2D<T>` that declares `x|y T`, and `v.zyx` is a `V3D<T>`. It is an error when no type of the module fits, and when two do.
+	- The value is built with the `init` of that type that takes one argument for each field.
+	- What is before the swizzle is read once for each letter, so it is a name or a path of names: `me.xy`, `ship.place.position.xz`. After a call it is an error; assign the result to a local first.
+- **A swizzle is written as a whole**: `v.xy = other` assigns `v.x` and `v.y` from a value of the swizzle's type, and `v.xy *= 2` is `v.xy = v.xy * 2`, for `+=`, `-=`, `*=` and `/=`.
+	- The value is read whole before any field is written, so `v.xy = v.yx` swaps the two.
+	- A swizzle that names a field twice cannot be written.
+	- Each field is written under the rules of writing it alone ([Modules.md](Modules.md), "Access").
+- A swizzle is a value and not a place: it cannot be borrowed with `ref`, a function cannot be called on it (assign it to a local first), and a field of it cannot be written (`v.xy.x = 1` is an error).
 
 ## `enum`
 - **Model intent**: Named integer constants.

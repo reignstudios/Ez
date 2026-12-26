@@ -1,0 +1,9 @@
+using Ez.Math
+
+# A swizzle reads what is before it once for each letter, so it follows a name or a path of names, not a call.
+func make() Vec3 { return Vec3(1.0, 2.0, 3.0) }
+
+init main()
+{
+	var flat = make().xy
+}

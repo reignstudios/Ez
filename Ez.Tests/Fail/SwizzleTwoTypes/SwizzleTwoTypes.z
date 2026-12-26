@@ -1,0 +1,14 @@
+# Two types of the module declare two `Int` fields together, so the type of `triple.ab` is not known.
+struct Pair { var me.a|b Int  init(a Int, b Int) { me.a = a  me.b = b } }
+struct Size { var me.w|h Int  init(w Int, h Int) { me.w = w  me.h = h } }
+struct Triple
+{
+	var me.a|b|c Int
+	init() { me.a = 0  me.b = 0  me.c = 0 }
+}
+
+init main()
+{
+	var triple = Triple()
+	var pair = triple.ab
+}

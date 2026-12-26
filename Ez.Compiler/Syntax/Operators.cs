@@ -188,7 +188,124 @@ public class DotOperator : Operator
 		}
 		
 		this.expandPathAlias(ownModule, ownScope);
+		if (caller == null && this.tryResolveSwizzle(ownModule, ownScope)) return;
 		this.resolveMember(ownModule, ownScope, caller);
+	}
+
+	// `v.zy`, where `z` and `y` are fields declared together (`var me.x|y|z T`): a value made of those fields, in that order.
+	// Its type is the type, in the module of `v`'s type, whose own fields declared together are that many of that type.
+	internal System.Collections.Generic.List<VarDefine>? swizzleFields;
+
+	private bool tryResolveSwizzle(Module? ownModule, Scope? ownScope)
+	{
+		// Resolved again: start from the name as it was written.
+		if (this.swizzleFields != null && this.nodeB is Name written)
+		{
+			this.nodeB = new Name(written.token);
+			this.swizzleFields = null;
+			this.implicitInitializer = null;
+		}
+		if (this.nodeB is not Name name || name is TypeName || name.isPrebound || this.nodeA.isTypeName()) return false;
+		var text = name.token.toText();
+		if (text.Length < 2) return false;
+
+		var holderName = this.nodeA.getTypeName();
+		var holder = holderName?.getTypeDefine();
+		holder = holder?.getTypeDefine() ?? holder;
+		if (holder == null || holder.definition is not CodeScope holderScope || holderScope.varDefines == null) return false;
+
+		// A member of that name wins.
+		foreach (var member in holderScope.varDefines)
+			if (member.nameToken.isText(name.token)) return false;
+		if (holderScope.funcDefines != null)
+			foreach (var member in holderScope.funcDefines)
+				if (member.nameToken.isText(name.token)) return false;
+		if (holder.findPathAlias(name.token) != null) return false;
+
+		var fields = new System.Collections.Generic.List<VarDefine>();
+		foreach (var letter in text)
+		{
+			VarDefine? found = null;
+			foreach (var member in holderScope.varDefines)
+			{
+				if (member is VarDefine { swizzleGroup: not null } field && field.nameToken.toText().Length == 1 && field.nameToken.toText()[0] == letter) found = field;
+			}
+			if (found == null) return false;
+			if (fields.Count != 0 && found.swizzleGroup != fields[0].swizzleGroup) return false;
+			fields.Add(found);
+		}
+
+		if (!isPlainPath(this.nodeA))
+			throw new Compiler.Error($"`.{text}` reads its value once for each letter, so what is before it must be a name or a path of names. Assign the value to a local first: {name.token.toError()}");
+
+		var element = fields[0].getTypeName()?.substituteGenerics(holderName!);
+		if (element == null) return false;
+		var resultType = findSwizzleType(holder, element, fields.Count, name.token);
+
+		var arguments = new Node[fields.Count];
+		for (int i = 0; i < fields.Count; ++i)
+		{
+			var letterToken = Token.Name(fields[i].nameToken.toText());
+			letterToken.line = name.token.line;
+			arguments[i] = new DotOperator(this.token, this.nodeA, new Name(letterToken));
+		}
+		var call = new Call(resultType, name.token, name.token, arguments);
+		call.resolveStructure(ownModule, ownScope, null);
+		call.resolveStatements(ownModule, ownScope, null, null);
+		// The name stands for no one member; it is given the first field so that nothing finds it without one.
+		name.define = fields[0];
+		name.isPrebound = true;
+		this.implicitInitializer = call;
+		this.swizzleFields = fields;
+		this.resolvedTypeName = call.getTypeName();
+		return true;
+	}
+
+	private static bool isPlainPath(Node node)
+	{
+		if (node is Name and not TypeName) return true;
+		if (node is DotOperator dot) return dot.implicitInitializer == null && isPlainPath(dot.nodeA) && dot.nodeB is Name and not TypeName;
+		return false;
+	}
+
+	private static TypeName findSwizzleType(TypeDefine holder, TypeName element, int count, Token where)
+	{
+		var elementDefine = element.getTypeDefine();
+		elementDefine = elementDefine?.getTypeDefine() ?? elementDefine;
+		TypeName? result = null;
+		TypeDefine? first = null;
+		var candidates = (holder.ownModule?.definition as CodeScope)?.typeDefines;
+		if (candidates != null)
+		{
+			foreach (var candidate in candidates)
+			{
+				if (candidate.definition is not CodeScope { varDefines: not null } scope) continue;
+				System.Collections.Generic.List<VarDefine>? group = null;
+				foreach (var member in scope.varDefines)
+					if (member is VarDefine { swizzleGroup: not null } field) { group = field.swizzleGroup; break; }
+				if (group == null || group.Count != count) continue;
+
+				var fieldDefine = group[0].getTypeName()?.getTypeDefine();
+				TypeName? made = null;
+				if (fieldDefine is GenericDefine parameter && parameter.ownDefine == candidate && candidate.genericDefines != null && candidate.genericDefines.Length == 1)
+				{
+					made = new TypeName(candidate.nameToken, new[] { new Generic(element) { typeName = element } }, null) { define = candidate, typeDefine = candidate, isPrebound = true };
+				}
+				else if (candidate.genericDefines == null && fieldDefine != null && (fieldDefine.getTypeDefine() ?? fieldDefine) == elementDefine)
+				{
+					made = new TypeName(candidate.nameToken, null, null) { define = candidate, typeDefine = candidate, isPrebound = true };
+				}
+				if (made == null) continue;
+
+				if (first != null)
+					throw new Compiler.Error($"`.{where.toText()}` names {count} fields of `{element.token.toText()}`, and both `{first.nameToken.toText()}` and `{candidate.nameToken.toText()}` declare that many together, so its type is not known: {where.toError()}");
+				first = candidate;
+				result = made;
+			}
+		}
+		if (result == null)
+			throw new Compiler.Error($"`.{where.toText()}` names {count} fields of `{element.token.toText()}`, and no type in the module of `{holder.nameToken.toText()}` declares that many together (`var me.a|b Type`), so it has no type: {where.toError()}");
+		return result;
 	}
 
 	// `player.rightArm` where `rightArm` is `def me.rightArm = me.body.chest.rightArm`: the path is written out.
@@ -495,9 +612,82 @@ public class BinaryOperator : Operator
 		//this.nodeB.resolveStructure(ownModule, ownScope, null);
 	}
 
+	// `v.xy = value`, `v.xy *= k`: the fields written, in order, the value they are written from, and its fields in the same order.
+	internal Node[]? swizzleTargets;
+	internal Node? swizzleValue;
+	internal System.Collections.Generic.List<VarDefine>? swizzleSources;
+
+	private bool tryResolveSwizzleWrite(Module? ownModule, Scope? ownScope, Call? caller)
+	{
+		Token? plain = null;
+		switch (this.token.kind)
+		{
+			case Token.Kind.EqualOperator: break;
+			case Token.Kind.PlusEqualOperator: plain = Token.PlusOperator; break;
+			case Token.Kind.MinusEqualOperator: plain = Token.MinusOperator; break;
+			case Token.Kind.MultiplyEqualOperator: plain = Token.MultiplyOperator; break;
+			case Token.Kind.DivideEqualOperator: plain = Token.DivideOperator; break;
+			default: return false;
+		}
+		// A field of a swizzle is a field of a copy.
+		for (var inner = (this.nodeA as DotOperator)?.nodeA; inner is DotOperator link; inner = link.nodeA)
+		{
+			if (link.swizzleFields != null)
+				throw new Compiler.Error($"`.{((Name)link.nodeB).token.toText()}` is a value made of the fields it names, so writing a part of it would change a copy. Write the field itself, or the swizzle as a whole: {this.token.toError()}");
+		}
+		if (this.nodeA is not DotOperator { swizzleFields: not null, implicitInitializer: not null } swizzle) return false;
+
+		var fields = swizzle.swizzleFields;
+		var written = ((Name)swizzle.nodeB).token;
+		for (int i = 0; i < fields.Count; ++i)
+			for (int j = 0; j < i; ++j)
+				if (fields[i] == fields[j])
+					throw new Compiler.Error($"`.{written.toText()}` names `{fields[i].nameToken.toText()}` twice, so it can be read and not written: {written.toError()}");
+
+		var type = swizzle.getTypeName();
+		var typeDefine = type?.getTypeDefine();
+		typeDefine = typeDefine?.getTypeDefine() ?? typeDefine;
+		System.Collections.Generic.List<VarDefine>? sources = null;
+		if (typeDefine?.definition is CodeScope { varDefines: not null } typeScope)
+			foreach (var member in typeScope.varDefines)
+				if (member is VarDefine { swizzleGroup: not null } field) { sources = field.swizzleGroup; break; }
+		if (type == null || sources == null || sources.Count != fields.Count) return false;
+
+		this.nodeB.resolveStatements(ownModule, ownScope, null, caller);
+		Node value;
+		if (plain == null)
+		{
+			this.nodeB = AutoInit.convert(this.nodeB, type, ownModule, ownScope, this.token);
+			value = this.nodeB;
+		}
+		else
+		{
+			var operatorToken = plain.Value;
+			operatorToken.line = this.token.line;
+			value = new BinaryOperator(operatorToken, swizzle, this.nodeB);
+			value.resolveStatements(ownModule, ownScope, null, null);
+		}
+
+		var valueType = value.getTypeName();
+		if (valueType == null || valueType.hasPointerMarks() || !UsedGenerics.typeNamesMatch(type, valueType))
+			throw new Compiler.Error($"`.{written.toText()}` is a `{type.token.toText()}` of {fields.Count} fields, and the value written to it is a `{valueType?.token.toText()}`: {this.token.toError()}");
+
+		this.swizzleTargets = swizzle.implicitInitializer.arguments;
+		foreach (var target in this.swizzleTargets!)
+		{
+			if (this.token.line >= 0 && isConstTarget(target))
+				throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}");
+			AccessAnalysis.validateWrite(target, AccessAnalysis.userModule(ownModule, ownScope), this.token);
+		}
+		this.swizzleValue = value;
+		this.swizzleSources = sources;
+		return true;
+	}
+
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		this.nodeA.resolveStatements(ownModule, ownScope, null, caller);
+		if (this.tryResolveSwizzleWrite(ownModule, ownScope, caller)) return;
 		var slotInit = this.findAspectSlotInit(ownScope);
 		if (slotInit != null) slotInit.isAspectSlotInit = true;
 		this.nodeB.resolveStatements(ownModule, ownScope, null, caller);

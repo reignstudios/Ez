@@ -1,0 +1,12 @@
+# The type of a swizzle is the type that declares that many fields together. Here no type declares two.
+struct Triple
+{
+	var me.a|b|c Int
+	init() { me.a = 0  me.b = 0  me.c = 0 }
+}
+
+init main()
+{
+	var triple = Triple()
+	var pair = triple.ab
+}

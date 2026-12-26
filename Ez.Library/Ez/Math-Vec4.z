@@ -3,10 +3,7 @@ struct Vec4 = V4D<Num>
 
 struct V4D<T>
 {
-	var me.x T
-	var me.y T
-	var me.z T
-	var me.w T
+	var me.x|y|z|w T # Declared together, so any of them are read and written at once: `v.xy`, `v.zyx = other`.
 
 	init()
 	{

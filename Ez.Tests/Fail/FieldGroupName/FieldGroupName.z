@@ -1,0 +1,7 @@
+# Fields declared together are named by one letter each.
+struct Size
+{
+	var me.width|height Int
+}
+
+init main() { }

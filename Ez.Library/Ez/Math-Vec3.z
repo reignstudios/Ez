@@ -3,9 +3,7 @@ struct Vec3 = V3D<Num>
 
 struct V3D<T>
 {
-	var me.x T
-	var me.y T
-	var me.z T
+	var me.x|y|z T # Declared together, so any of them are read and written at once: `v.xy`, `v.zyx = other`.
 	
 	init()
 	{
@@ -89,20 +87,6 @@ struct V3D<T>
 		me.y = 0.0
 		me.z = 0.0
 	}
-	
-	# ---
-	
-	#def me.xx = V2D<T>(me.x, me.x)
-	#def me.xy = V2D<T>(me.x, me.y)
-	#def me.xz = V2D<T>(me.x, me.z)
-	#
-	#def me.yx = V2D<T>(me.y, me.x)
-	#def me.yy = V2D<T>(me.y, me.y)
-	#def me.yz = V2D<T>(me.y, me.z)
-	#
-	#def me.zx = V2D<T>(me.z, me.x)
-	#def me.zy = V2D<T>(me.z, me.y)
-	#def me.zz = V2D<T>(me.z, me.z)
 	
 	# ---
 	

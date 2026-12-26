@@ -2261,6 +2261,19 @@ internal sealed class Lowering
 
 	private void lowerAssignment(BinaryOperator oper)
 	{
+		if (oper.swizzleTargets != null)
+		{
+			// The value is made whole first, so `v.xy = v.yx` reads both fields before it writes either.
+			var whole = this.placeOf(this.spill(this.lowerValue(oper.swizzleValue!)));
+			for (int i = 0; i < oper.swizzleTargets.Length; ++i)
+			{
+				var field = this.lowerPlace(oper.swizzleTargets[i]);
+				var source = IrPlace.ofField(whole, "_" + oper.swizzleSources![i].nameToken.toText(), field.type);
+				this.statements.Add(IrStatement.assign(field, IrValue.read(source)));
+			}
+			return;
+		}
+
 		if (oper.token.kind == Token.Kind.EqualOperator)
 		{
 			var target = this.lowerPlace(oper.nodeA);
