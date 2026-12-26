@@ -94,13 +94,13 @@ aspect Fighter
 {
 	var me.alive Bool
 	var me.reload Num               # Until it is shot at again.
-	var me.last Vec3D               # Where it was a frame ago, to see where it is going.
+	var me.last Vec3               # Where it was a frame ago, to see where it is going.
 	
 	init()
 	{
 		me.alive = true
 		me.reload = 1.0
-		me.last = Vec3D.zero
+		me.last = Vec3.zero
 	}
 }
 
@@ -213,7 +213,7 @@ init main()
 		!? fatal "Mesh setup failed"
 	
 	camera = Camera3D(context, 0.35)
-	camera.lookFrom(Vec3D(0.0, 15.0, 25.0), Vec3D.zero)
+	camera.lookFrom(Vec3(0.0, 15.0, 25.0), Vec3.zero)
 	
 	prevTime = getTime()
 	runLoop()
@@ -254,9 +254,9 @@ func turnY(angle Num) Basis3D
 	var c = angle.cos()
 	var s = angle.sin()
 	return Basis3D(
-		Vec3D(c, 0,-s),
-		Vec3D(0, 1, 0),
-		Vec3D(s, 0, c)
+		Vec3(c, 0,-s),
+		Vec3(0, 1, 0),
+		Vec3(s, 0, c)
 	)
 }
 
@@ -299,7 +299,7 @@ func move(delta Time)
 	all place Place3D, orbit Orbit, up parent Place3D?
 	{
 		var turn = turnY(orbit.angle)
-		var offset = turn.transform(Vec3D(orbit.radius, orbit.height * orbit.phase.sin(), 0))
+		var offset = turn.transform(Vec3(orbit.radius, orbit.height * orbit.phase.sin(), 0))
 		if parent {
 			place.basis = parent.basis.transform(turn)
 			place.position = parent.position + parent.basis.transform(offset)
@@ -314,7 +314,7 @@ func move(delta Time)
 	all place Place3D, fighter Fighter
 	{
 		var step = place.position - fighter.last
-		if step.dot() > 0.0 { place.basis = Basis3D.alongY(step, Vec3D(0.0, 0.6, 1.0)) }
+		if step.dot() > 0.0 { place.basis = Basis3D.alongY(step, Vec3(0.0, 0.6, 1.0)) }
 		fighter.last = place.position
 	}
 	

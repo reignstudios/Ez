@@ -9,7 +9,7 @@ A shader is an Ez module. The compiler writes it as GLSL, a shader compiler turn
 Three things make this worth more than a translation:
 
 - **One definition for both sides.** The uniform block, the instance record and the vertex layout are Ez structs, used by the program that fills them and by the shader that reads them. Today each is written twice, in Ez and in GLSL, and nothing checks that they agree.
-- **The library's math is the shader's math.** `Vec3D`, `Mat4x4` and their functions are used in a shader as they are anywhere else.
+- **The library's math is the shader's math.** `Vec3`, `Mat4` and their functions are used in a shader as they are anywhere else.
 - **Errors at compile time, in Ez terms.** What a GPU cannot do is refused where it is written, by the Ez compiler and not by a GLSL error about generated text.
 
 ## What is there today
@@ -31,7 +31,7 @@ Three things make this worth more than a translation:
 - Function bodies already go through a plain IR (`Lowering/Ir.cs`, `Lowering.cs`), and `IrPrinter_C.cs` (560 lines) writes it as C. A second printer for GLSL is the natural shape.
 - `IrTarget` in `Ir.cs` already has the four switches a shader needs (`hasPointers`, `hasLabelledBreak`, `hasRecursion`, `hasFailure`). **Nothing reads them yet**: only the C target exists.
 - Type definitions and module layout are written by `Builder_C-*.cs` straight from the syntax tree, not from the IR. A GLSL builder needs its own, much smaller, version of that.
-- A struct receiver (`func me + (v Vec3D)`) is passed by pointer in the C, and a large struct is returned through a destination pointer. GLSL has no pointers, but has `inout` and `out` parameters and returns any struct by value, so both have a direct form.
+- A struct receiver (`func me + (v Vec3)`) is passed by pointer in the C, and a large struct is returned through a destination pointer. GLSL has no pointers, but has `inout` and `out` parameters and returns any struct by value, so both have a direct form.
 - `@extern("name", size, alignment)` is one attribute (`ExternAttribute`), used in about 20 compiler files and 77 source and document files.
 - A module cannot take an attribute today.
 - `glslangValidator`, `glslc` and the SPIR-V tools are installed on the Windows machine and on the Linux laptop.
@@ -61,11 +61,11 @@ module UnlitVertColor @GPU
 	using Ez.Math
 	using Ez.GPU
 
-	struct Vertex  { var me.position Vec3D  var me.color Vec4D }
-	struct Surface { var me.position Vec4D @position  var me.color Vec4D }
+	struct Vertex  { var me.position Vec3  var me.color Vec4 }
+	struct Surface { var me.position Vec4 @position  var me.color Vec4 }
 
 	func vert(vertex Vertex) Surface { ... }
-	func frag(surface Surface) Vec4D { return surface.color }
+	func frag(surface Surface) Vec4 { return surface.color }
 }
 ```
 
@@ -76,7 +76,7 @@ module UnlitVertColor @GPU
 ### 2. Resources: uniforms, buffers, textures
 
 ```ez
-struct Camera { var me.viewProjection Mat4x4  var me.model Mat4x4 }
+struct Camera { var me.viewProjection Mat4  var me.model Mat4 }
 
 var camera Camera @uniform
 var instances InstanceData[] @buffer
@@ -90,11 +90,11 @@ var albedo Texture2D @sampler
 ### 3. Types and functions per backend
 
 - `@C("name", size, alignment)` replaces `@extern` everywhere. A rename with no change in meaning.
-- `@GLSL("vec3")` on a type or function gives its GLSL spelling. A type may have one for GLSL and none for C: `Vec3D` stays an ordinary Ez struct in the C and is `vec3` in a shader.
-- **The hard part is the functions, not the types.** `Vec3D` has dozens of functions in the library. Two ways:
+- `@GLSL("vec3")` on a type or function gives its GLSL spelling. A type may have one for GLSL and none for C: `Vec3` stays an ordinary Ez struct in the C and is `vec3` in a shader.
+- **The hard part is the functions, not the types.** `Vec3` has dozens of functions in the library. Two ways:
 	- **Translate them.** The library's `func dot(a, b)` is compiled into GLSL like any other function. Nothing to annotate, and always right. The GLSL is longer and leaves it to the driver's optimiser to see a dot product.
 	- **Map them.** `@GLSL("dot")` on the function makes the call a built-in. Shorter and faster GLSL, and one attribute per mapped function.
-	- **Proposed: both, in that order.** Everything translates by default, so any library function works in a shader on day one. Mapping is then an optimisation applied to the functions that matter, and a mapped type needs its field access and operators mapped as one decision (`vec3` has `.x` and `+`, so `Vec3D` maps cleanly).
+	- **Proposed: both, in that order.** Everything translates by default, so any library function works in a shader on day one. Mapping is then an optimisation applied to the functions that matter, and a mapped type needs its field access and operators mapped as one decision (`vec3` has `.x` and `+`, so `Vec3` maps cleanly).
 - What has no Ez form yet: swizzles (`v.xyz`). A function such as `v.xyz()` covers reading. Writing through a swizzle (`v.xy *= k`) appears once and can be written out.
 
 ### 4. What a shader may not contain
@@ -151,4 +151,4 @@ B1 is mechanical and large in files touched. B2 is where the design is proven or
 3. **Resources as module-level `var`** with `@uniform`, `@buffer`, `@sampler`, the set never written: agreed? This is the part most tied to SDL's rules, and another GPU layer would assign sets differently, which the compiler can do per target.
 4. **How does the program name its shader?** Today it is a file name in a string (`"Unlit_VertColor.vert"`). With the shader as a module, the program could name the module and get the path and the counts from it (`MeshShader(device, UnlitVertColor)`), which also lets the compiler know which shaders a program uses. That needs a way to pass a module, or a value the module provides. Worth settling before B3, not before B2.
 5. **Swizzles**: functions (`v.xyz()`) for now, or is a real swizzle syntax wanted as its own small language feature?
-6. **The `Vec3D` to `Vec3` rename** (`PLAN_ALL.md`, "Math type names") touches the same files as the `@GLSL` mappings. Do it inside B1, so shaders are written with the final names from the start?
+6. **The `Vec3D` to `Vec3` rename** (`PLAN_ALL.md`, "Math type names"): answered yes, and done on 2026-12-26.

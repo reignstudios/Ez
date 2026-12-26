@@ -78,8 +78,8 @@ var maxDepth Int = 6
 
 struct Ray
 {
-	var me.position Vec3D
-	var me.direction Vec3D
+	var me.position Vec3
+	var me.direction Vec3
 	
 	struct Hit
 	{
@@ -93,13 +93,13 @@ struct Ray
 		}
 	}
 	
-	init(pos Vec3D, dir Vec3D)
+	init(pos Vec3, dir Vec3)
 	{
 		me.position = pos
 		me.direction = dir
 	}
 	
-	func me.trace(scene Scene, depth Int) Vec3D
+	func me.trace(scene Scene, depth Int) Vec3
 	{
 		var nearest Num = C.Floats.flt_max
 		ref sphere Sphere? = nil
@@ -120,7 +120,7 @@ struct Ray
 		}
 		
 		# Return black if no hit.
-		if sphere == nil { return Vec3D() }
+		if sphere == nil { return Vec3() }
 		
 		# Otherwise, get hit point and normal.
 		var hitPoint = me.position + (me.direction * nearest)
@@ -134,7 +134,7 @@ struct Ray
 		}
 		
 		# Gather color from all lights.
-		var rayColor = Vec3D()
+		var rayColor = Vec3()
 		var reflRatio = sphere.reflection
 		var reflRatioInv = 1.0 - reflRatio
 		
@@ -327,7 +327,7 @@ object Scene
 	
 	func me.render(image Image)
 	{
-		var eye = Vec3D()
+		var eye = Vec3()
 		
 		var widthf Num = image.width
 		var heightf Num = image.height
@@ -346,7 +346,7 @@ object Scene
 			{
 				var x_dir Num = ((x - widthf_half) / widthf) * w
 				
-				var dir = Vec3D(x_dir, y_dir, -1.0)
+				var dir = Vec3(x_dir, y_dir, -1.0)
 				var ray = Ray(eye, dir.normal())
 				var color = ray.trace(me, 0)
 				
@@ -361,10 +361,10 @@ object Scene
 
 object Light
 {
-	var me.color Vec3D
-	var me.position Vec3D
+	var me.color Vec3
+	var me.position Vec3
 	
-	init(position Vec3D, color Vec3D)
+	init(position Vec3, color Vec3)
 	{
 		me.position = position
 		me.color = color
@@ -373,13 +373,13 @@ object Light
 
 object Sphere
 {
-	var me.color Vec3D
-	var me.center Vec3D
+	var me.color Vec3
+	var me.center Vec3
 	var me.radius Num
 	var me.reflection Num
 	var me.transparency Num
 	
-	init(c Vec3D, r Num, clr Vec3D, refl Num, trans Num)
+	init(c Vec3, r Num, clr Vec3, refl Num, trans Num)
 	{
 		me.center = c
 		me.radius = r
@@ -388,7 +388,7 @@ object Sphere
 		me.transparency = trans
 	}
 	
-	func me.normalTowards(pos Vec3D) Vec3D
+	func me.normalTowards(pos Vec3) Vec3
 	{
 		return (pos - me.center).normal()
 	}
@@ -400,22 +400,22 @@ init main()
 {
 	# Create scene.
 	var world = Scene(1, 5)
-	world.lights[0] = Light(Vec3D(-10, 20, 30), Vec3D(2, 2, 2))
-	world.spheres[0] = Sphere(Vec3D(0, -10002, -20), 10000, Vec3D(0.8, 0.8, 0.8), 0, 0)
-	world.spheres[1] = Sphere(Vec3D(0, 2, -20), 4, Vec3D(0.8, 0.5, 0.5), 0.5, 0)
-	world.spheres[2] = Sphere(Vec3D(5, 0, -15), 2, Vec3D(0.3, 0.8, 0.8), 0.2, 0)
-	world.spheres[3] = Sphere(Vec3D(-5, 0, -15), 2, Vec3D(0.3, 0.5, 0.8), 0.2, 0)
-	world.spheres[4] = Sphere(Vec3D(-2, -1, -10), 1, Vec3D(0.1, 0.1, 0.1), 0.1, 0.8)
+	world.lights[0] = Light(Vec3(-10, 20, 30), Vec3(2, 2, 2))
+	world.spheres[0] = Sphere(Vec3(0, -10002, -20), 10000, Vec3(0.8, 0.8, 0.8), 0, 0)
+	world.spheres[1] = Sphere(Vec3(0, 2, -20), 4, Vec3(0.8, 0.5, 0.5), 0.5, 0)
+	world.spheres[2] = Sphere(Vec3(5, 0, -15), 2, Vec3(0.3, 0.8, 0.8), 0.2, 0)
+	world.spheres[3] = Sphere(Vec3(-5, 0, -15), 2, Vec3(0.3, 0.5, 0.8), 0.2, 0)
+	world.spheres[4] = Sphere(Vec3(-2, -1, -10), 1, Vec3(0.1, 0.1, 0.1), 0.1, 0.8)
 	# var world = Scene(
 	# 	List[Light]([
-	# 		Light(Vec3D(-10, 20, 30), Vec3D(2, 2, 2))
+	# 		Light(Vec3(-10, 20, 30), Vec3(2, 2, 2))
 	# 	]),
 	# 	List[Sphere]([
-	# 		Sphere(Vec3D(0, -10002, -20), 10000, Vec3D(0.8, 0.8, 0.8)),
-	# 		Sphere(Vec3D(0, 2, -20), 4, Vec3D(0.8, 0.5, 0.5), 0.5),
-	# 		Sphere(Vec3D(5, 0, -15), 2, Vec3D(0.3, 0.8, 0.8), 0.2),
-	# 		Sphere(Vec3D(-5, 0, -15), 2, Vec3D(0.3, 0.5, 0.8), 0.2),
-	# 		Sphere(Vec3D(-2, -1, -10), 1, Vec3D(0.1, 0.1, 0.1), 0.1, 0.8)
+	# 		Sphere(Vec3(0, -10002, -20), 10000, Vec3(0.8, 0.8, 0.8)),
+	# 		Sphere(Vec3(0, 2, -20), 4, Vec3(0.8, 0.5, 0.5), 0.5),
+	# 		Sphere(Vec3(5, 0, -15), 2, Vec3(0.3, 0.8, 0.8), 0.2),
+	# 		Sphere(Vec3(-5, 0, -15), 2, Vec3(0.3, 0.5, 0.8), 0.2),
+	# 		Sphere(Vec3(-2, -1, -10), 1, Vec3(0.1, 0.1, 0.1), 0.1, 0.8)
 	# 	])
 	# )
 	

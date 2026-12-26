@@ -6,7 +6,7 @@ struct Plane3D
 	# ---
 
 	# Stored equation is dot(normal, point) = offset.
-	init(point Vec3D, normal Norm3D)
+	init(point Vec3, normal Norm3D)
 	{
 		me.normal = normal
 		me.offset = normal.x * point.x + normal.y * point.y + normal.z * point.z
@@ -14,15 +14,15 @@ struct Plane3D
 	
 	# ---
 	
-	func me.signedDistance(point Vec3D) Num
+	func me.signedDistance(point Vec3) Num
 	{
 		return me.normal.x * point.x + me.normal.y * point.y + me.normal.z * point.z - me.offset
 	}
 
-	func me.project(point Vec3D) Vec3D
+	func me.project(point Vec3) Vec3
 	{
 		var distance = me.signedDistance(point)
-		return Vec3D(point.x - distance * me.normal.x,
+		return Vec3(point.x - distance * me.normal.x,
 			point.y - distance * me.normal.y, point.z - distance * me.normal.z)
 	}
 }

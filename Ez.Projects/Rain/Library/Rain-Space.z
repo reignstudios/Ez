@@ -1,5 +1,5 @@
-#aspect Absolute_Location3D = Vec3D
-#aspect Relative_Position3D = Vec3D
+#aspect Absolute_Location3D = Vec3
+#aspect Relative_Position3D = Vec3
 
 #aspect Absolute_Rotation_Basis3D = Basis3D
 #aspect Relative_Rotation_Basis3D = Basis3D
@@ -7,14 +7,14 @@
 #aspect Absolute_Rotation_Quat3D = Quat3D
 #aspect Relative_Rotation_Quat3D = Quat3D
 
-#aspect Absolute_Rotation_Orbit3D = Vec3D
-#aspect Relative_Rotation_Orbit3D = Vec3D
+#aspect Absolute_Rotation_Orbit3D = Vec3
+#aspect Relative_Rotation_Orbit3D = Vec3
 
 #aspect Absolute_Scale1D = Num
 #aspect Relative_Scale1D = Num
 
-#aspect Absolute_Scale3D = Vec3D
-#aspect Relative_Scale3D = Vec3D
+#aspect Absolute_Scale3D = Vec3
+#aspect Relative_Scale3D = Vec3
 
 #trait Absolute_Locatable3D { var me.location Absolute_Location3D }
 #trait Relative_Locatable3D { var me.location Relative_Location3D }
@@ -91,22 +91,22 @@ aspect Scale1D
 
 aspect Scale3D
 {
-	var me.value Vec3D
+	var me.value Vec3
 	
-	init() { me.value = Vec3D(1.0) }
-	init(value Vec3D) { me.value = value }
+	init() { me.value = Vec3(1.0) }
+	init(value Vec3) { me.value = value }
 }
 
 aspect Place3D
 {
-	var me.position Vec3D   # Starts at the origin.
+	var me.position Vec3   # Starts at the origin.
 	var me.basis Basis3D    # Starts as the identity.
 }
 
 aspect Motion3D
 {
-	var me.linearVelocity Vec3D    # Both start at rest.
-	var me.angularVelocity Vec3D
+	var me.linearVelocity Vec3    # Both start at rest.
+	var me.angularVelocity Vec3
 }
 
 # ---
@@ -121,7 +121,7 @@ entity Node3D
 		me.place = Place3D()
 	}
 	
-	func me.moveTo(pos Vec3D)
+	func me.moveTo(pos Vec3)
 	{
 		me.place.position = pos
 	}
@@ -137,12 +137,12 @@ entity Movable3D Node3D
 		me.motion = Motion3D()
 	}
 	
-	func me.push(force Vec3D)
+	func me.push(force Vec3)
 	{
 		me.motion.linearVelocity += force
 	}
 	
-	func me.spin(torque Vec3D)
+	func me.spin(torque Vec3)
 	{
 		me.motion.angularVelocity += torque
 	}

@@ -9,7 +9,7 @@ struct N3D<T> @autoCast(V3D<T>)
 	
 	#init(x T, y T, z T)
 	#{
-	#	me = N3D<T>(Vec3D(x, y, z))
+	#	me = N3D<T>(Vec3(x, y, z))
 	#}
 	
 	init(v V3D<T>)

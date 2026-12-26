@@ -10,7 +10,7 @@ nav_order: 5030
 
 ## Intent
 
-A qualified name such as `Ez.Math.Vec2D` says exactly where a type comes from, and it gets long. `using` is for the modules a file works with all the time.
+A qualified name such as `Ez.Math.Vec2` says exactly where a type comes from, and it gets long. `using` is for the modules a file works with all the time.
 
 ## Example
 
@@ -24,8 +24,8 @@ module Tools
 
 init main()
 {
-	var a = Vec2D(1, 2)             # Without `using`: Ez.Math.Vec2D(1, 2).
-	var b = Vec2D(3, 4)
+	var a = Vec2(1, 2)             # Without `using`: Ez.Math.Vec2(1, 2).
+	var b = Vec2(3, 4)
 	var sum = a + b
 
 	IO.print("Double: `Tools.double(sum.x)`")   # A module is always reachable by name.

@@ -100,29 +100,29 @@ func uploadMesh(context Context, mesh const Assimp.Mesh*) out MeshResource3D
 	{
 		var vertex const Assimp.Vector3D* = mesh.vertices[i]
 		var normal const Assimp.Vector3D* = mesh.normals[i]
-		vertices[i].position = Vec3D(vertex.x, vertex.y, vertex.z)
-		vertices[i].normal = Vec3D(normal.x, normal.y, normal.z)
-		vertices[i].tangent = Vec4D(0, 0, 0, 1)
-		vertices[i].uv = Vec2D(0, 0)
+		vertices[i].position = Vec3(vertex.x, vertex.y, vertex.z)
+		vertices[i].normal = Vec3(normal.x, normal.y, normal.z)
+		vertices[i].tangent = Vec4(0, 0, 0, 1)
+		vertices[i].uv = Vec2(0, 0)
 		
 		if textureCoords {
 			var uv const Assimp.Vector3D* = textureCoords[i]
-			vertices[i].uv = Vec2D(uv.x, uv.y)
+			vertices[i].uv = Vec2(uv.x, uv.y)
 		}
 		
 		if mesh.tangents and mesh.bitangents
 		{
 			var tangent const Assimp.Vector3D* = mesh.tangents[i]
 			var bitangent const Assimp.Vector3D* = mesh.bitangents[i]
-			var tangentVector = Vec3D(tangent.x, tangent.y, tangent.z)
-			var bitangentVector = Vec3D(bitangent.x, bitangent.y, bitangent.z)
+			var tangentVector = Vec3(tangent.x, tangent.y, tangent.z)
+			var bitangentVector = Vec3(bitangent.x, bitangent.y, bitangent.z)
 			var handedness Num = 1
 			
 			if vertices[i].normal.cross(tangentVector).dot(bitangentVector) < 0 {
 				handedness = -1
 			}
 			
-			vertices[i].tangent = Vec4D(tangent.x, tangent.y, tangent.z, handedness)
+			vertices[i].tangent = Vec4(tangent.x, tangent.y, tangent.z, handedness)
 		}
 	}
 	
@@ -267,7 +267,7 @@ func flightLoop(
 		def lookDis = 6.0
 		var lookOff = flight.basis.z * lookDis
 		var look = flight.position + lookOff
-		var view = Mat4x4.lookAt(flight.camera, look, Norm3D(flight.basis.y))
+		var view = Mat4.lookAt(flight.camera, look, Norm3D(flight.basis.y))
 		
 		var instances RockInstance[] = SDL.mapGPUTransferBuffer(context.device, transfer, true)
 		if !instances { return }
@@ -288,12 +288,12 @@ func flightLoop(
 		if !step.hasTarget() or !depthReady {
 			SDL.unmapGPUTransferBuffer(context.device, transfer)
 		} else {
-			var burst = Vec3D.zero
+			var burst = Vec3.zero
 			var radius Num = 0.0
-			var impact = Vec3D.zero
-			var impactMotion = Vec3D.zero
+			var impact = Vec3.zero
+			var impactMotion = Vec3.zero
 			var removed = updateHits(shots, rocks, flight.camera, dt, burst, radius, impact, impactMotion)
-			var shipModel = Mat4x4(flight.position, flight.basis)
+			var shipModel = Mat4(flight.position, flight.basis)
 			
 			for i = UInt32.countTo(rockCount)
 			{
@@ -302,7 +302,7 @@ func flightLoop(
 				var velocity = rock.velocity
 				
 				center = center + velocity * dt
-				rock.center = Vec3D(
+				rock.center = Vec3(
 					wrapRock(center.x, flight.camera.x),
 					wrapRock(center.y, flight.camera.y),
 					wrapRock(center.z, flight.camera.z)
@@ -313,8 +313,8 @@ func flightLoop(
 				var basis = rock.basis
 				var position = rock.center
 				ref instance = instances[i]
-				instance.positionScale = Vec4D(position, rock.scale)
-				instance.rotation = Vec4D(
+				instance.positionScale = Vec4(position, rock.scale)
+				instance.rotation = Vec4(
 					basis.y.z.atan(basis.z.z),
 					-basis.x.z.min(1).max(-1).asin(),
 					basis.x.y.atan(basis.x.x), 0
@@ -332,16 +332,16 @@ func flightLoop(
 			
 			if pipeline { dispatchRocks(step.commandBuffer, pipeline, buffer) }
 			
-			var forward = Vec3D(-view.x.z, -view.y.z, -view.z.z)
+			var forward = Vec3(-view.x.z, -view.y.z, -view.z.z)
 			dust.update(step.commandBuffer, flight.camera, forward, dt)
 			smoke.update(step.commandBuffer, flight, dt)
 			
 			if removed != 0 {
 				smoke.dispatch(
 					step.commandBuffer, 0, 8, 0,
-					Vec4D(impact.x, impact.y, impact.z, 0),
-					Vec4D(impactMotion.x, impactMotion.y, impactMotion.z, 0),
-					Vec4D(0, 0, 0, 0)
+					Vec4(impact.x, impact.y, impact.z, 0),
+					Vec4(impactMotion.x, impactMotion.y, impactMotion.z, 0),
+					Vec4(0, 0, 0, 0)
 				)
 			}
 			
@@ -369,20 +369,20 @@ func flightLoop(
 			var aspRatio =
 				Num::step.width /
 				Num::step.height
-			var projection = Mat4x4.perspective(0.85, aspRatio, 0.1, 500.0)
+			var projection = Mat4.perspective(0.85, aspRatio, 0.1, 500.0)
 			var viewProjection = projection.transform(view)
-			drawMesh(step, pass, mesh, viewProjection, Vec4D(0.43, 0.75, 1, 1), shipModel, 0, 1)
-			drawMesh(step, pass, rock, viewProjection, Vec4D(1, 1, 1, 1), shipModel, 1, rockCount)
+			drawMesh(step, pass, mesh, viewProjection, Vec4(0.43, 0.75, 1, 1), shipModel, 0, 1)
+			drawMesh(step, pass, rock, viewProjection, Vec4(1, 1, 1, 1), shipModel, 1, rockCount)
 			
-			var right = Vec3D(view.x.x, view.y.x, view.z.x)
-			var up = Vec3D(view.x.y, view.y.y, view.z.y)
+			var right = Vec3(view.x.x, view.y.x, view.z.x)
+			var up = Vec3(view.x.y, view.y.y, view.z.y)
 			var laserInstances = lasers.instances.gpu
 			
 			SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, laserInstances, 1)
 			
-			drawMesh(step, pass, projectile, viewProjection, Vec4D(0, 1, 0, 1), shipModel, 3, Laser.capacity)
-			drawParticles(step, pass, smoke, viewProjection, Vec4D(1, 1, 1, 1), 0.3)
-			drawParticles(step, pass, debris, viewProjection, Vec4D(1, 1, 1, 1), 1.5)
+			drawMesh(step, pass, projectile, viewProjection, Vec4(0, 1, 0, 1), shipModel, 3, Laser.capacity)
+			drawParticles(step, pass, smoke, viewProjection, Vec4(1, 1, 1, 1), 0.3)
+			drawParticles(step, pass, debris, viewProjection, Vec4(1, 1, 1, 1), 1.5)
 			
 			dust.draw(step.commandBuffer, pass.renderPass, viewProjection, right, up, environment)
 			pass.end()
@@ -396,13 +396,13 @@ func drawMesh(
 	step RenderStep,
 	pass RenderPass,
 	mesh MeshResource3D,
-	transform Mat4x4,
-	tint Vec4D,
-	model Mat4x4,
+	transform Mat4,
+	tint Vec4,
+	model Mat4,
 	instanced UInt32,
 	count UInt32)
 {
-	var uniforms = MeshUniforms(transform, model, tint, Vec4D(Num::instanced, 0, 0, 0))
+	var uniforms = MeshUniforms(transform, model, tint, Vec4(Num::instanced, 0, 0, 0))
 	
 	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, UInt32::MeshUniforms.memSize)
 	
@@ -416,12 +416,12 @@ func drawMesh(
 
 struct MeshUniforms
 {
-	var me.transform Mat4x4
-	var me.model Mat4x4
-	var me.tint Vec4D
-	var me.field Vec4D
+	var me.transform Mat4
+	var me.model Mat4
+	var me.tint Vec4
+	var me.field Vec4
 
-	init(transform Mat4x4, model Mat4x4, tint Vec4D, field Vec4D)
+	init(transform Mat4, model Mat4, tint Vec4, field Vec4)
 	{
 		me.transform = transform
 		me.model = model
@@ -433,9 +433,9 @@ struct MeshUniforms
 struct RockMotion
 {
 	var me.hits UInt32
-	var me.center Vec3D
-	var me.velocity Vec3D
-	var me.angular Vec3D
+	var me.center Vec3
+	var me.velocity Vec3
+	var me.angular Vec3
 	var me.basis Basis3D
 	var me.scale Num
 }
@@ -445,9 +445,9 @@ func randomRange(low Num, high Num) Num
 	return low + (high - low) * SDL.randf()
 }
 
-func randomVector(low Num, high Num) Vec3D
+func randomVector(low Num, high Num) Vec3
 {
-	return Vec3D(
+	return Vec3(
 		randomRange(low, high),
 		randomRange(low, high),
 		randomRange(low, high)
@@ -461,7 +461,7 @@ func wrapRock(value Num, center Num) Num
 	return center - rockRange + offset
 }
 
-func rotateRock(ref rock RockMotion, angular Vec3D, dt Num)
+func rotateRock(ref rock RockMotion, angular Vec3, dt Num)
 {
 	var speed = angular.dot().sqrt()
 	if speed > 0 {
@@ -472,8 +472,8 @@ func rotateRock(ref rock RockMotion, angular Vec3D, dt Num)
 
 struct RockInstance
 {
-	var me.positionScale Vec4D
-	var me.rotation Vec4D
+	var me.positionScale Vec4
+	var me.rotation Vec4
 }
 
 def rockGroupSize UInt32 = 64
@@ -507,12 +507,12 @@ func dispatchRocks(command SDL.GPUCommandBuffer*, pipeline SDL.GPUComputePipelin
 	SDL.endGPUComputePass(pass)
 }
 
-func drawParticles(step RenderStep, pass RenderPass, smoke SmokeTrail.Trail, projection Mat4x4, tint Vec4D, halfSize Num)
+func drawParticles(step RenderStep, pass RenderPass, smoke SmokeTrail.Trail, projection Mat4, tint Vec4, halfSize Num)
 {
 	var instances = smoke.instances.gpu
 	SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, instances, 1)
 	
-	var uniforms = MeshUniforms(projection, projection, tint, Vec4D(2, halfSize, 0, 0))
+	var uniforms = MeshUniforms(projection, projection, tint, Vec4(2, halfSize, 0, 0))
 	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, UInt32::MeshUniforms.memSize)
 	SDL.drawGPUPrimitives(pass.renderPass, 36, smoke.capacity, 0, 0)
 }
@@ -520,12 +520,12 @@ func drawParticles(step RenderStep, pass RenderPass, smoke SmokeTrail.Trail, pro
 func updateHits(
 	shots Laser.Shot[],
 	rocks RockMotion[],
-	camera Vec3D,
+	camera Vec3,
 	dt Num,
-	ref burst Vec3D,
+	ref burst Vec3,
 	ref radius Num,
-	ref impact Vec3D,
-	ref impactMotion Vec3D)
+	ref impact Vec3,
+	ref impactMotion Vec3)
 	UInt32
 {
 	var removed UInt32 = 0
@@ -577,7 +577,7 @@ func updateHits(
 						burst[] = rock.center
 						radius[] = rock.scale
 						rock.hits = 0
-						rock.center = Vec3D(
+						rock.center = Vec3(
 							camera.x + randomRange(-200, 200),
 							camera.y + randomRange(-200, 200),
 							camera.z + 200

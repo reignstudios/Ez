@@ -36,9 +36,9 @@ init main()
 
 func checkVectorOperators()
 {
-	var a = Vec3D(2, 3, 4)
-	var b = Vec3D(5, 6, 7)
-	var combined = a * 2.0 + b * Vec3D(3)
+	var a = Vec3(2, 3, 4)
+	var b = Vec3(5, 6, 7)
+	var combined = a * 2.0 + b * Vec3(3)
 	if combined.x != 19 or combined.y != 24 or combined.z != 29 { C.Lib.exit(4) }
 	if a.x != 2 or b.x != 5 { C.Lib.exit(5) }
 	var increased = a + 1.0

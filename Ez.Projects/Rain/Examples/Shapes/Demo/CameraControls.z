@@ -124,7 +124,7 @@ func renderStep(step RenderStep)
 	var pos_x = distance * rotation.cos()
 	var pos_z = distance * rotation.sin()
 	
-	camera.place.position = Vec3D(pos_x, height, pos_z)
-	camera.lookAt(Vec3D.zero)
+	camera.place.position = Vec3(pos_x, height, pos_z)
+	camera.lookAt(Vec3.zero)
 	camera.pushTo(step)
 }

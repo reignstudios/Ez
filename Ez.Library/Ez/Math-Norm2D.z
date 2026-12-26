@@ -53,7 +53,7 @@ struct N2D<T> @autoCast(V2D<T>)
 	
 	# ---
 	
-	func me.dot(v Vec3D) T
+	func me.dot(v Vec3) T
 	{
 		return
 			(me.x * v.x) +

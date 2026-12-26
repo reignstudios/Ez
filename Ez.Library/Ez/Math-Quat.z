@@ -1,4 +1,4 @@
-struct Quat @autoCast(Vec4D)
+struct Quat @autoCast(Vec4)
 {
 	var me.x Num
 	var me.y Num
@@ -127,7 +127,7 @@ struct Quat @autoCast(Vec4D)
 	
 	func me.normal() Quat
 	{
-		var vec = Vec4D::me # <------- BUG: Using `ref` here *SHOULD* work but doesn't!
+		var vec = Vec4::me # <------- BUG: Using `ref` here *SHOULD* work but doesn't!
 		#var x = me.x
 		#var y = me.y
 		#var z = me.z
@@ -228,12 +228,12 @@ struct Quat @autoCast(Vec4D)
 	#	)
 	#}
 
-	func me.transform(v Vec3D) Vec3D
+	func me.transform(v Vec3) Vec3
 	{
-		var axis = Vec3D(me.x, me.y, me.z)
+		var axis = Vec3(me.x, me.y, me.z)
 		var first = axis.cross(v)
 		var second = axis.cross(first)
-		return Vec3D(
+		return Vec3(
 			v.x + 2.0 * (me.w * first.x + second.x),
 			v.y + 2.0 * (me.w * first.y + second.y),
 			v.z + 2.0 * (me.w * first.z + second.z)
@@ -242,7 +242,7 @@ struct Quat @autoCast(Vec4D)
 
 	func me.transform(n Norm3D) Norm3D
 	{
-		var axis = Vec3D(me.x, me.y, me.z)
+		var axis = Vec3(me.x, me.y, me.z)
 		var first = axis.cross(n)
 		var second = axis.cross(first)
 		return Norm3D.assume( # TODO: Find out if this can be assumed normalized.

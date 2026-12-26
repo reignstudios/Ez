@@ -1,4 +1,4 @@
-struct Vec4D = V4D<Num>
+struct Vec4 = V4D<Num>
 #struct Vector4D = V4D<Number>
 
 struct V4D<T>

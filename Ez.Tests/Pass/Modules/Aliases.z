@@ -40,7 +40,7 @@ init main()
 	var e = WithInt<Int>(5, 6)
 	var f = Chained(7, 8)
 	checkOne(f.second - 7)
-	if Vec3D.up.y != 1 { C.Lib.exit(1) }
+	if Vec3.up.y != 1 { C.Lib.exit(1) }
 	if Point.negative.x != -2 or Norm2D.neg.x != -1 or Norm3D.zero.z != 0 { C.Lib.exit(1) }
 	if addOne(b.x) != 3 or a.x != 0 or c.x != 1 or d.second != 4 or e.first != 5 { C.Lib.exit(1) }
 }

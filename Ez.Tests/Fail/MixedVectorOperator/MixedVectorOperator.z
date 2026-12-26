@@ -2,8 +2,8 @@ using Ez.Math
 
 init main()
 {
-	var a = Vec2D(1, 2)
-	var b = Vec2D(3, 4)
+	var a = Vec2(1, 2)
+	var b = Vec2(3, 4)
 	var v = a
 	v = a.x + b
 }

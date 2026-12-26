@@ -1,8 +1,8 @@
 struct Basis3D
 {
-	var me.x Vec3D
-	var me.y Vec3D
-	var me.z Vec3D
+	var me.x Vec3
+	var me.y Vec3
+	var me.z Vec3
 	
 	init identity = Basis3D()
 
@@ -11,7 +11,7 @@ struct Basis3D
 		me.identity()
 	}
 
-	init(x Vec3D, y Vec3D, z Vec3D)
+	init(x Vec3, y Vec3, z Vec3)
 	{
 		me.x = x
 		me.y = y
@@ -20,16 +20,16 @@ struct Basis3D
 	
 	#init(x Norm3D, y Norm3D, z Norm3D)
 	#{
-	#	me.x = Vec3D(x)
-	#	me.y = Vec3D(y)
-	#	me.z = Vec3D(z)
+	#	me.x = Vec3(x)
+	#	me.y = Vec3(y)
+	#	me.z = Vec3(z)
 	#}
 	
 	init(q Quat)
 	{
-		me.x = q.transform(Vec3D(1, 0, 0))
-		me.y = q.transform(Vec3D(0, 1, 0))
-		me.z = q.transform(Vec3D(0, 0, 1))
+		me.x = q.transform(Vec3(1, 0, 0))
+		me.y = q.transform(Vec3(0, 1, 0))
+		me.z = q.transform(Vec3(0, 0, 1))
 	}
 	
 	#init(q Quat)
@@ -39,16 +39,16 @@ struct Basis3D
 	#	var y Num = n.y
 	#	var z Num = n.z
 	#	var w Num = n.w
-	#	me.x = Vec3D(1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y))
-	#	me.y = Vec3D(2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x))
-	#	me.z = Vec3D(2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y))
+	#	me.x = Vec3(1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y))
+	#	me.y = Vec3(2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x))
+	#	me.z = Vec3(2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y))
 	#}
 	
 	func me.identity()
 	{
-		me.x = Vec3D(1, 0, 0)
-		me.y = Vec3D(0, 1, 0)
-		me.z = Vec3D(0, 0, 1)
+		me.x = Vec3(1, 0, 0)
+		me.y = Vec3(0, 1, 0)
+		me.z = Vec3(0, 0, 1)
 	}
 	
 	# ---
@@ -63,9 +63,9 @@ struct Basis3D
 		)
 	}
 	
-	func me.transform(v Vec3D) Vec3D
+	func me.transform(v Vec3) Vec3
 	{
-		return Vec3D(
+		return Vec3(
 			me.x.x * v.x + me.y.x * v.y + me.z.x * v.z,
 			me.x.y * v.x + me.y.y * v.y + me.z.y * v.z,
 			me.x.z * v.x + me.y.z * v.y + me.z.z * v.z
@@ -85,13 +85,13 @@ struct Basis3D
 	
 	# A basis whose `y` points along `direction`, with `z` as near to `toward` as it can be.
 	# For something drawn with its tip on `y` that should point where it goes and show its face to `toward`.
-	func alongY(direction Vec3D, toward Vec3D) Basis3D
+	func alongY(direction Vec3, toward Vec3) Basis3D
 	{
-		var y = Vec3D(direction.normal())
+		var y = Vec3(direction.normal())
 		var x = y.cross(toward)
-		if x.dot() == 0 { x = y.cross(Vec3D.right) }
-		if x.dot() == 0 { x = y.cross(Vec3D.front) }
-		x = Vec3D(x.normal())
+		if x.dot() == 0 { x = y.cross(Vec3.right) }
+		if x.dot() == 0 { x = y.cross(Vec3.front) }
+		x = Vec3(x.normal())
 		return Basis3D(x, y, x.cross(y))
 	}
 	

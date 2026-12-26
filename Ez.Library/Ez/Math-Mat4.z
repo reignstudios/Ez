@@ -1,4 +1,4 @@
-struct Mat4x4 = M4x4<Num>
+struct Mat4 = M4x4<Num>
 #struct Matrix4x4 = M4x4<Number>
 
 struct M4x4<T>

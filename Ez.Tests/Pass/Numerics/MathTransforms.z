@@ -10,47 +10,47 @@ init main()
 	var half = identity.slerp(q, 0.5)
 	var halfBasis = Basis3D(half)
 	if C.Math.fabs(halfBasis.x.y - 0.70710678) > 0.0001 { C.Lib.exit(2) }
-	var rotate = Mat3x3(Vec3D(0, 1, 0), Vec3D(-1, 0, 0), Vec3D(0, 0, 1))
-	var scale = Mat3x3(Vec3D(2, 0, 0), Vec3D(0, 3, 0), Vec3D(0, 0, 1))
+	var rotate = Mat3(Vec3(0, 1, 0), Vec3(-1, 0, 0), Vec3(0, 0, 1))
+	var scale = Mat3(Vec3(2, 0, 0), Vec3(0, 3, 0), Vec3(0, 0, 1))
 	var combined = rotate.transform(scale)
-	var result = combined.transform(Vec3D(1, 0, 0))
+	var result = combined.transform(Vec3(1, 0, 0))
 	if result.y != 2 { C.Lib.exit(3) }
-	var v = Vec3D(2, -4, 0)
-	var normal = Norm3D(Vec3D(0, 3, 0))
+	var v = Vec3(2, -4, 0)
+	var normal = Norm3D(Vec3(0, 3, 0))
 	var reflected = v.reflect(normal)
 	var middle = v.lerp(reflected, 0.5)
 	if middle.y != 0 { C.Lib.exit(4) }
-	var line = Line3D(Vec3D(0, 0, 0), Vec3D(2, 0, 0))
-	var closest = line.closestPoint(Vec3D(3, 4, 5))
+	var line = Line3D(Vec3(0, 0, 0), Vec3(2, 0, 0))
+	var closest = line.closestPoint(Vec3(3, 4, 5))
 	if closest.x != 3 { C.Lib.exit(5) }
 	if closest.y != 0 { C.Lib.exit(6) }
-	var plane = Plane3D(Vec3D(0, 2, 0), normal)
-	var projected = plane.project(Vec3D(3, 4, 5))
+	var plane = Plane3D(Vec3(0, 2, 0), normal)
+	var projected = plane.project(Vec3(3, 4, 5))
 	if projected.y != 2 { C.Lib.exit(7) }
-	var normal2 = Norm2D(Vec2D(3, 0))
-	var input2 = Vec2D(2, 3)
+	var normal2 = Norm2D(Vec2(3, 0))
+	var input2 = Vec2(2, 3)
 	var reflected2 = input2.reflect(normal2)
 	if reflected2.x != -2 { C.Lib.exit(8) }
-	var skewed = Basis3D(Vec3D(2, 0, 0), Vec3D(3, 4, 0), Vec3D(0, 0, -2))
+	var skewed = Basis3D(Vec3(2, 0, 0), Vec3(3, 4, 0), Vec3(0, 0, -2))
 	var clean = skewed.orthonormalize()
 	if clean.z.z != 1 { C.Lib.exit(13) }
-	var rotated = q.transform(Norm3D(Vec3D(1, 0, 0)))
+	var rotated = q.transform(Norm3D(Vec3(1, 0, 0)))
 	if C.Math.fabsf(rotated.y - 1) > 0.00001 { C.Lib.exit(14) }
-	var rotatedByBasis = basis.transform(Vec3D(1, 0, 0))
+	var rotatedByBasis = basis.transform(Vec3(1, 0, 0))
 	if C.Math.fabsf(rotatedByBasis.y - rotated.y) > 0.00001 { C.Lib.exit(15) }
-	var model = Mat4x4(Vec3D(5, 6, 7), basis)
-	var scaled = Mat4x4(Vec3D(5, 6, 7), Basis3D(Vec3D(1, 0, 0), Vec3D(0, 1, 0), Vec3D(0, 0, 1)), 2.0)
+	var model = Mat4(Vec3(5, 6, 7), basis)
+	var scaled = Mat4(Vec3(5, 6, 7), Basis3D(Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1)), 2.0)
 	if scaled.x.x != 2 or scaled.y.y != 2 or scaled.z.z != 2 { C.Lib.exit(27) }
-	var translated = model.translate(Vec3D(2, 0, 0))
+	var translated = model.translate(Vec3(2, 0, 0))
 	if C.Math.fabsf(translated.w.x - 5) > 0.00001 { C.Lib.exit(17) }
 	if C.Math.fabsf(translated.w.y - 8) > 0.00001 { C.Lib.exit(18) }
 	var raw = Quat(0, 3, 0, 4)
 	if C.Math.fabs(raw.y - 0.6) > 0.00001 { C.Lib.exit(21) }
-	var zeroNorm = Norm3D(Vec3D(0, 0, 0))
+	var zeroNorm = Norm3D(Vec3(0, 0, 0))
 	if zeroNorm.y != 1 { C.Lib.exit(23) }
-	var view = Mat4x4.lookAt(Vec3D(0, 3, 4), Vec3D(0, 0, 0), Norm3D.up)
+	var view = Mat4.lookAt(Vec3(0, 3, 4), Vec3(0, 0, 0), Norm3D.up)
 	if C.Math.fabsf(view.x.x - 1) > 0.00001 { C.Lib.exit(24) }
 	if C.Math.fabsf(view.y.y * view.y.y + view.z.y * view.z.y - 1) > 0.00001 { C.Lib.exit(25) }
-	var verticalView = Mat4x4.lookAt(Vec3D(0, 5, 0), Vec3D(0, 0, 0), Norm3D.up)
+	var verticalView = Mat4.lookAt(Vec3(0, 5, 0), Vec3(0, 0, 0), Norm3D.up)
 	if C.Math.fabsf(verticalView.x.y - 1) > 0.00001 { C.Lib.exit(26) }
 }

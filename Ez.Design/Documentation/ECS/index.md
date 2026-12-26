@@ -29,14 +29,14 @@ aspect Life
 
 aspect Place2D
 {
-	var me.position Vec2D
-	init(position Vec2D) { me.position = position }
+	var me.position Vec2
+	init(position Vec2) { me.position = position }
 }
 
 aspect Motion2D
 {
-	var me.velocity Vec2D
-	init(velocity Vec2D) { me.velocity = velocity }
+	var me.velocity Vec2
+	init(velocity Vec2) { me.velocity = velocity }
 }
 
 entity Spaceship
@@ -51,8 +51,8 @@ entity Spaceship
 	{
 		me.name = name
 		me.life = Life(100)
-		me.place = Place2D(Vec2D(1, 2))
-		me.motion = Motion2D(Vec2D(3, 3))
+		me.place = Place2D(Vec2(1, 2))
+		me.motion = Motion2D(Vec2(3, 3))
 	}
 }
 
@@ -64,7 +64,7 @@ entity Turret
 	init()
 	{
 		me.life = Life(1000)
-		me.place = Place2D(Vec2D(999, 666))
+		me.place = Place2D(Vec2(999, 666))
 	}
 }
 

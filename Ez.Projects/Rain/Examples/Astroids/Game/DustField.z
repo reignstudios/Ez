@@ -6,15 +6,15 @@ struct DustComputeUniforms
 	var me.start UInt32
 	var me.spawn UInt32
 	var me.padding UInt32
-	var me.timing Vec4D
-	var me.center Vec4D
+	var me.timing Vec4
+	var me.center Vec4
 }
 
 struct DustVertexUniforms
 {
-	var me.projection Mat4x4
-	var me.right Vec4D
-	var me.up Vec4D
+	var me.projection Mat4
+	var me.right Vec4
+	var me.up Vec4
 }
 
 piece Dust
@@ -38,7 +38,7 @@ piece Dust
 		me.compute = ComputePipe(device, "bin/Shaders/SPIRV/DustField.comp.spv", 1) !? fail
 		me.graphics = createGraphics(context)
 		
-		var bytes UInt32 = particleCount * 3 * UInt32::Vec4D.memSize
+		var bytes UInt32 = particleCount * 3 * UInt32::Vec4.memSize
 		me.particles = BufferResource(device, SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, bytes) !? fail
 		me.initial = TransferResource(device, bytes)
 		
@@ -49,12 +49,12 @@ piece Dust
 		me.initial.unmap()
 	}
 
-	func me.update(command SDL.GPUCommandBuffer*, camera Vec3D, forward Vec3D, dt Num)
+	func me.update(command SDL.GPUCommandBuffer*, camera Vec3, forward Vec3, dt Num)
 	{
 		if !me.initialized {
 			var copyPass = SDL.beginGPUCopyPass(command)
 			var source = SDL.GPUTransferBufferLocation(me.initial.gpu, 0)
-			var destination = SDL.GPUBufferRegion(me.particles.gpu, 0, particleCount * 3 * UInt32::Vec4D.memSize)
+			var destination = SDL.GPUBufferRegion(me.particles.gpu, 0, particleCount * 3 * UInt32::Vec4.memSize)
 			SDL.uploadToGPUBuffer(copyPass, source, destination, false)
 			SDL.endGPUCopyPass(copyPass)
 			me.initialized = true
@@ -70,8 +70,8 @@ piece Dust
 		uniforms.start = me.cursor
 		uniforms.spawn = count
 		uniforms.padding = 0
-		uniforms.timing = Vec4D(dt, me.elapsed, 50, 0)
-		uniforms.center = Vec4D(camera.x + forward.x * 25, camera.y + forward.y * 25, camera.z + forward.z * 25, 0)
+		uniforms.timing = Vec4(dt, me.elapsed, 50, 0)
+		uniforms.center = Vec4(camera.x + forward.x * 25, camera.y + forward.y * 25, camera.z + forward.z * 25, 0)
 		me.cursor = (me.cursor + count) % particleCount
 		
 		var binding SDL.GPUStorageBufferReadWriteBinding
@@ -85,12 +85,12 @@ piece Dust
 		SDL.endGPUComputePass(pass)
 	}
 
-	func me.draw(command SDL.GPUCommandBuffer*, pass SDL.GPURenderPass*, projection Mat4x4, right Vec3D, up Vec3D, environment Environment.FragmentUniforms)
+	func me.draw(command SDL.GPUCommandBuffer*, pass SDL.GPURenderPass*, projection Mat4, right Vec3, up Vec3, environment Environment.FragmentUniforms)
 	{
 		var vertex DustVertexUniforms
 		vertex.projection = projection
-		vertex.right = Vec4D(right.x, right.y, right.z, 0)
-		vertex.up = Vec4D(up.x, up.y, up.z, 0)
+		vertex.right = Vec4(right.x, right.y, right.z, 0)
+		vertex.up = Vec4(up.x, up.y, up.z, 0)
 		SDL.bindGPUGraphicsPipeline(pass, me.graphics.gpu)
 		
 		var particles = me.particles.gpu

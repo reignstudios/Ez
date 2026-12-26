@@ -6,10 +6,10 @@ struct SmokeUniforms
 	var me.start UInt32
 	var me.spawn UInt32
 	var me.padding UInt32
-	var me.timing Vec4D
-	var me.position Vec4D
-	var me.velocity Vec4D
-	var me.rotation Vec4D
+	var me.timing Vec4
+	var me.position Vec4
+	var me.velocity Vec4
+	var me.rotation Vec4
 }
 
 piece Trail
@@ -28,7 +28,7 @@ piece Trail
 	{
 		me.device = context.device
 		me.capacity = capacity
-		me.bytes = capacity * 2 * UInt32::Vec4D.memSize
+		me.bytes = capacity * 2 * UInt32::Vec4.memSize
 		me.cursor = 0
 		me.elapsed = 0
 		me.remainder = 0
@@ -84,20 +84,20 @@ piece Trail
 		var forward = flight.basis.z
 		var position = flight.position
 		var velocity = flight.velocity
-		var origin = Vec4D(position - forward)
-		var motion = Vec4D(velocity * 0.25 - forward * speed)
+		var origin = Vec4(position - forward)
+		var motion = Vec4(velocity * 0.25 - forward * speed)
 		
-		me.dispatch(command, dt, count, 0, origin, motion, Vec4D.zero)
+		me.dispatch(command, dt, count, 0, origin, motion, Vec4.zero)
 	}
 
-	func me.dispatch(command SDL.GPUCommandBuffer*, dt Num, count UInt32, radius Num, origin Vec4D, motion Vec4D, rotation Vec4D)
+	func me.dispatch(command SDL.GPUCommandBuffer*, dt Num, count UInt32, radius Num, origin Vec4, motion Vec4, rotation Vec4)
 	{
 		var uniforms SmokeUniforms
 		uniforms.count = me.capacity
 		uniforms.start = me.cursor
 		uniforms.spawn = count
 		uniforms.padding = 0
-		uniforms.timing = Vec4D(dt, me.elapsed, radius, 0)
+		uniforms.timing = Vec4(dt, me.elapsed, radius, 0)
 		uniforms.position = origin
 		uniforms.velocity = motion
 		uniforms.rotation = rotation

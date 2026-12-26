@@ -307,21 +307,21 @@ var meshShape = MeshShape3D.tri
 			var pos_x = distance * SDL.cosf(rotation)
 			var pos_z = distance * SDL.sinf(rotation)
 			
-			var proj = Mat4x4.perspective(
+			var proj = Mat4.perspective(
 				0.35 * SDL.pi_f,#75.0 * SDL.pi_f / 180.0,
 				viewWidth / viewHeight,
 				viewPlanes.near,
 				viewPlanes.far
 			)
 			
-			var view = Mat4x4.lookAt(
-				Vec3D(pos_x, height, pos_z),
-				Vec3D(0, 0, 0),
-				Vec3D(0, 1, 0)
+			var view = Mat4.lookAt(
+				Vec3(pos_x, height, pos_z),
+				Vec3(0, 0, 0),
+				Vec3(0, 1, 0)
 			)
 			
 			var viewProj = proj.transform(view)
-			SDL.pushGPUVertexUniformData(commandBuffer, 0, viewProj, C.sizeof(Mat4x4))
+			SDL.pushGPUVertexUniformData(commandBuffer, 0, viewProj, C.sizeof(Mat4))
 			SDL.pushGPUFragmentUniformData(commandBuffer, 0, viewPlanes, C.sizeof(ViewPlanes))
 			
 			# Render pass.

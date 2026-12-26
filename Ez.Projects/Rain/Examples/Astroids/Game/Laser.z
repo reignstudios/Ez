@@ -2,8 +2,8 @@ def capacity UInt32 = 256
 
 struct Shot
 {
-	var me.position Vec3D
-	var me.velocity Vec3D
+	var me.position Vec3
+	var me.velocity Vec3
 	var me.life Num
 }
 
@@ -25,9 +25,9 @@ func update(
 	var forward = basis.z
 	var position = flight.position
 	var velocity = flight.velocity
-	var origin = Vec4D(position + forward)
-	var motion = Vec4D(velocity + forward * 200.0)
-	var rotation = Vec4D(
+	var origin = Vec4(position + forward)
+	var motion = Vec4(velocity + forward * 200.0)
+	var rotation = Vec4(
 		basis.y.z.atan(basis.z.z),
 		-basis.x.z.min(1).max(-1).asin(),
 		basis.x.y.atan(basis.x.x)
@@ -35,8 +35,8 @@ func update(
 	
 	for i = UInt32.countTo(count) {
 		var index = (pool.cursor + i) % capacity
-		shots[index].position = Vec3D(origin.x, origin.y, origin.z)
-		shots[index].velocity = Vec3D(motion.x, motion.y, motion.z)
+		shots[index].position = Vec3(origin.x, origin.y, origin.z)
+		shots[index].velocity = Vec3(motion.x, motion.y, motion.z)
 		shots[index].life = 1.5
 	}
 	

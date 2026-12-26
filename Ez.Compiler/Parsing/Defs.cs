@@ -46,7 +46,7 @@ internal static class Defs
 		return new Value { text = text.Trim(), where = where };
 	}
 
-	// True for one literal, or one name that may be a path: `8`, `-8`, `"text"`, `true`, `Int8`, `Ez.Math.Vec3D`.
+	// True for one literal, or one name that may be a path: `8`, `-8`, `"text"`, `true`, `Int8`, `Ez.Math.Vec3`.
 	internal static bool isOneValue(List<Token> tokens)
 	{
 		if (tokens.Count == 0) return false;

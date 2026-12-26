@@ -34,9 +34,9 @@ struct ViewPlanes
 
 piece ViewPort
 {
-	var me.viewMatrix Mat4x4
-	var me.viewProjectionMatrix Mat4x4
-	var me.projectionMatrix Mat4x4
+	var me.viewMatrix Mat4
+	var me.viewProjectionMatrix Mat4
+	var me.projectionMatrix Mat4
 	
 	init() { me.reset() }
 	
@@ -47,7 +47,7 @@ piece ViewPort
 	
 	func me.perspective(size ViewSize, planes ViewPlanes, fov Num)
 	{
-		me.projectionMatrix = Mat4x4.perspective(
+		me.projectionMatrix = Mat4.perspective(
 			fov * SDL.pi_f,
 			size.width / size.height,
 			planes.near,
@@ -57,25 +57,25 @@ piece ViewPort
 	
 	func me.reset()
 	{
-		me.viewMatrix = Mat4x4.identity
+		me.viewMatrix = Mat4.identity
 		me.viewProjectionMatrix = me.projectionMatrix.transform(me.viewMatrix)
 	}
 	
-	func me.lookAt(position Vec3D, target Vec3D)
+	func me.lookAt(position Vec3, target Vec3)
 	{
-		me.viewMatrix = Mat4x4.lookAt(position, target, Norm3D.up)
+		me.viewMatrix = Mat4.lookAt(position, target, Norm3D.up)
 		me.viewProjectionMatrix = me.projectionMatrix.transform(me.viewMatrix)
 	}
 	
-	func me.lookAt(position Vec3D, target Vec3D, up Norm3D)
+	func me.lookAt(position Vec3, target Vec3, up Norm3D)
 	{
-		me.viewMatrix = Mat4x4.lookAt(position, target, up)
+		me.viewMatrix = Mat4.lookAt(position, target, up)
 		me.viewProjectionMatrix = me.projectionMatrix.transform(me.viewMatrix)
 	}
 	
 	func me.pushTo(step RenderStep)
 	{
 		#var viewProj = me.projectionMatrix.transform(me.viewMatrix)
-		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, me.viewProjectionMatrix, GPU.sizeof(Mat4x4))
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, me.viewProjectionMatrix, GPU.sizeof(Mat4))
 	}
 }

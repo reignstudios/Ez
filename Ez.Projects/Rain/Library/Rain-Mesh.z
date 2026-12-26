@@ -121,13 +121,13 @@ aspect MeshInstance3D
 	
 	init(resource MeshResource3D) { me.resource = resource }
 	
-	func pushTo(step RenderStep, port ViewPort, pos Vec3D) { pushTo(step, port, pos, Basis3D(), 1.0) }
-	func pushTo(step RenderStep, port ViewPort, pos Vec3D, basis Basis3D) { pushTo(step, port, pos, basis, 1.0) }
-	func pushTo(step RenderStep, port ViewPort, pos Vec3D, basis Basis3D, scale Num)
+	func pushTo(step RenderStep, port ViewPort, pos Vec3) { pushTo(step, port, pos, Basis3D(), 1.0) }
+	func pushTo(step RenderStep, port ViewPort, pos Vec3, basis Basis3D) { pushTo(step, port, pos, basis, 1.0) }
+	func pushTo(step RenderStep, port ViewPort, pos Vec3, basis Basis3D, scale Num)
 	{
-		var modelMatrix = Mat4x4(pos, basis, scale)
+		var modelMatrix = Mat4(pos, basis, scale)
 		var modelViewProjMatrix = port.viewProjectionMatrix.transform(modelMatrix)
-		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjMatrix, GPU.sizeof(Mat4x4))
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjMatrix, GPU.sizeof(Mat4))
 	}
 	
 	func me.drawTo(pass RenderPass)
@@ -334,8 +334,8 @@ struct MeshPreset3D
 
 struct StandardVertex3D
 {
-	var me.position Ez.Math.Vec3D
-	var me.normal Ez.Math.Vec3D
-	var me.tangent Ez.Math.Vec4D
-	var me.uv Ez.Math.Vec2D
+	var me.position Ez.Math.Vec3
+	var me.normal Ez.Math.Vec3
+	var me.tangent Ez.Math.Vec4
+	var me.uv Ez.Math.Vec2
 }

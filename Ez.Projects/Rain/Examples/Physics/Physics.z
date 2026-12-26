@@ -47,7 +47,7 @@ def fragPath = "Unlit_VertColor.frag"
 aspect PhysicsBody
 {
 	var me.rot Quat     # Starts as the identity.
-	var me.pos Vec3D    # Starts at the origin.
+	var me.pos Vec3    # Starts at the origin.
 	var me.id B3.BodyId
 	
 	init(id B3.BodyId) { me.id = id }
@@ -56,30 +56,30 @@ aspect PhysicsBody
 entity PhysicsBox
 {
 	var me.rot Quat
-	var me.pos Vec3D
+	var me.pos Vec3
 	var me.body PhysicsBody
 	
 	init(bodyID B3.BodyId)
 	{
 		me.rot = Quat.identity
-		me.pos = Vec3D.zero
+		me.pos = Vec3.zero
 		me.body = PhysicsBody(bodyID)
 	}
 	
-	func me.interpolateMatrix(scale Vec3D, frac Num) Mat4x4
+	func me.interpolateMatrix(scale Vec3, frac Num) Mat4
 	{
-		return Mat4x4(
+		return Mat4(
 			me.pos.lerp(me.body.pos, frac),
 			me.rot.slerp(me.body.rot, frac),
 			scale
 		)
 	}
 	
-	func me.extrapolateMatrix(scale Vec3D, frac Num) Mat4x4
+	func me.extrapolateMatrix(scale Vec3, frac Num) Mat4
 	{
 		var vel = me.body.pos - me.pos
 		#var ang = me.body.rot - me.rot
-		return Mat4x4(
+		return Mat4(
 			me.body.pos.lerp(me.body.pos + vel, frac),
 			#me.body.rot.slerp(me.body.rot + ang, frac),
 			me.rot.slerp(me.body.rot, frac),
@@ -87,11 +87,11 @@ entity PhysicsBox
 		)
 	}
 	
-	func me.extrapolateMatrix(scale Vec3D, frac Num, smooth Num) Mat4x4
+	func me.extrapolateMatrix(scale Vec3, frac Num, smooth Num) Mat4
 	{
 		var vel = (me.body.pos - me.pos) * smooth
 		#var ang = (me.body.rot - me.rot) * smooth
-		return Mat4x4(
+		return Mat4(
 			(me.pos + vel).lerp(me.body.pos + vel, frac),
 			#(me.rot + ang).slerp(me.body.rot + ang, frac),
 			me.rot.slerp(me.body.rot, frac),
@@ -237,12 +237,12 @@ func updateCamera(delta Time)
 	cameraHeight += delta * 1.5
 	cameraRadius += delta * camearZoomSpeed
 	camera.lookFrom(
-		Vec3D(
+		Vec3(
 			cameraTime.sin() * cameraRadius,
 			cameraTime.sin() * 10.0 + cameraHeight,
 			cameraTime.cos() * cameraRadius
 		),
-		Vec3D(0.0, 2.0, 0.0)
+		Vec3(0.0, 2.0, 0.0)
 	)
 }
 
@@ -270,7 +270,7 @@ func updateBoxes(delta Time)
 		var rot = B3.bodyGetRotation(body.id)
 		var pos = B3.bodyGetPosition(body.id)
 		body.rot = Quat(rot.v.x, rot.v.y, rot.v.z, rot.s)
-		body.pos = Vec3D(pos.x, pos.y, pos.z)
+		body.pos = Vec3(pos.x, pos.y, pos.z)
 	}
 }
 
@@ -295,20 +295,20 @@ func render()
 	SDL.bindGPUIndexBuffer(pass.renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
 	
 	# Ground body: the cube preset spans -1..1, so scale it to the half extents.
-	drawBox(step, pass, camera.viewPort, groundBox, Vec3D(groundSize, 10.0, groundSize), frameFrac)
+	drawBox(step, pass, camera.viewPort, groundBox, Vec3(groundSize, 10.0, groundSize), frameFrac)
 	
 	# Dynamic bodies.
-	all box PhysicsBox { drawBox(step, pass, camera.viewPort, box, Vec3D.one, frameFrac) }
+	all box PhysicsBox { drawBox(step, pass, camera.viewPort, box, Vec3.one, frameFrac) }
 	
 	pass.end()
 	step.submit()
 }
 
-func drawBox(step RenderStep, pass RenderPass, port ViewPort, box PhysicsBox, scale Vec3D, frac Num)
+func drawBox(step RenderStep, pass RenderPass, port ViewPort, box PhysicsBox, scale Vec3, frac Num)
 {
 	var m = box.interpolateMatrix(scale, frac)
 	var mvp = port.viewProjectionMatrix.transform(m)
 	
-	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, mvp, GPU.sizeof(Mat4x4))
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, mvp, GPU.sizeof(Mat4))
 	SDL.drawGPUIndexedPrimitives(pass.renderPass, cubeMesh.indexCount, 1, 0, 0, 0)
 }

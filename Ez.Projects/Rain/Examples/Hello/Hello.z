@@ -35,8 +35,8 @@ func setup(appName Text)
 	
 	# Static camera looking straight at the triangle.
 	camera = Camera3D(context, 0.35)
-	camera.moveTo(Vec3D(0, 0, 3))
-	camera.lookAt(Vec3D.zero)
+	camera.moveTo(Vec3(0, 0, 3))
+	camera.lookAt(Vec3.zero)
 }
 
 #func isSetup() Bool {
@@ -88,7 +88,7 @@ func render()
 	SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
 	
 	var modelViewProjection = camera.viewPort.viewProjectionMatrix
-	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjection, UInt32::Mat4x4.memSize)
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjection, UInt32::Mat4.memSize)
 	SDL.drawGPUIndexedPrimitives(renderPass, triMesh.indexCount, 1, 0, 0, 0)
 	
 	pass.end()

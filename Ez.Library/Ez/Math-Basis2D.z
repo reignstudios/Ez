@@ -1,7 +1,7 @@
 struct Basis2D
 {
-	var me.x Vec2D
-	var me.y Vec2D
+	var me.x Vec2
+	var me.y Vec2
 	
 	init identity = Basis2D()
 	
@@ -10,7 +10,7 @@ struct Basis2D
 		me.identity()
 	}
 
-	init(x Vec2D, y Vec2D)
+	init(x Vec2, y Vec2)
 	{
 		me.x = x
 		me.y = y
@@ -18,21 +18,21 @@ struct Basis2D
 	
 	#init(x Norm2D, y Norm2D)
 	#{
-	#	me.x = Vec2D(x)
-	#	me.y = Vec2D(y)
+	#	me.x = Vec2(x)
+	#	me.y = Vec2(y)
 	#}
 	
 	func me.identity()
 	{
-		me.x = Vec2D(1, 0)
-		me.y = Vec2D(0, 1)
+		me.x = Vec2(1, 0)
+		me.y = Vec2(0, 1)
 	}
 	
 	# ---
 	
-	func me.transform(v Vec2D) Vec2D
+	func me.transform(v Vec2) Vec2
 	{
-		return Vec2D(
+		return Vec2(
 			me.x.x * v.x + me.y.x * v.y,
 			me.x.y * v.x + me.y.y * v.y
 		)

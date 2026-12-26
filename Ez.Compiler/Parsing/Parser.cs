@@ -696,7 +696,7 @@ public struct Parser
 		}
 
 		if (!Defs.isOneValue(tokens))
-			throw new Compiler.Error($"`{name} = {value.text}` in {value.where}: the value of a `$` name is one literal (`8`, `1.5`, `\"text\"`, `true`) or one name (`Int8`, `Ez.Math.Vec3D`), which `${name}` then stands for {this.whereText(this.line)}");
+			throw new Compiler.Error($"`{name} = {value.text}` in {value.where}: the value of a `$` name is one literal (`8`, `1.5`, `\"text\"`, `true`) or one name (`Int8`, `Ez.Math.Vec3`), which `${name}` then stands for {this.whereText(this.line)}");
 
 		foreach (var word in valueSource.upperWords)
 		{

@@ -17,23 +17,23 @@ entity Camera3D Node3D
 		me.viewPort.perspective(size, me.viewPlanes, fov)
 	}
 	
-	func me.lookAt(target Vec3D)
+	func me.lookAt(target Vec3)
 	{
 		me.viewPort.lookAt(me.place.position, target)
 	}
 	
-	func me.lookAt(target Vec3D, up Norm3D)
+	func me.lookAt(target Vec3, up Norm3D)
 	{
 		me.viewPort.lookAt(me.place.position, target, up)
 	}
 	
-	func me.lookFrom(pos Vec3D, target Vec3D)
+	func me.lookFrom(pos Vec3, target Vec3)
 	{
 		me.moveTo(pos)
 		me.lookAt(target)
 	}
 	
-	func me.lookFrom(pos Vec3D, target Vec3D, up Norm3D)
+	func me.lookFrom(pos Vec3, target Vec3, up Norm3D)
 	{
 		me.moveTo(pos)
 		me.lookAt(target, up)

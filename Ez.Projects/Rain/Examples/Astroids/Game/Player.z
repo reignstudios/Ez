@@ -1,21 +1,21 @@
 struct Flight
 {
-	var me.position Vec3D
-	var me.velocity Vec3D
-	var me.turnRate Vec3D
+	var me.position Vec3
+	var me.velocity Vec3
+	var me.turnRate Vec3
 	var me.basis Basis3D
-	var me.camera Vec3D
+	var me.camera Vec3
 	var me.throttle Num
 	var me.firing Bool
 	var me.boosting Bool
 
 	init()
 	{
-		me.position = Vec3D(0, 0, 0)
-		me.velocity = Vec3D(0, 0, 0)
-		me.turnRate = Vec3D(0, 0, 0)
+		me.position = Vec3(0, 0, 0)
+		me.velocity = Vec3(0, 0, 0)
+		me.turnRate = Vec3(0, 0, 0)
 		me.basis = Basis3D()
-		me.camera = Vec3D(0, 4, -8)
+		me.camera = Vec3(0, 4, -8)
 		me.throttle = 0
 		me.firing = false
 		me.boosting = false
@@ -30,7 +30,7 @@ func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 {
 	var keys const SDL.KeyState[] = SDL.getKeyboardState(nil)
 	
-	var turn = Vec3D(0, 0, 0)
+	var turn = Vec3(0, 0, 0)
 	if keys[SDL.scancode_w] != 0 { turn.x = turn.x + 1 }
 	if keys[SDL.scancode_s] != 0 { turn.x = turn.x - 1 }
 	if keys[SDL.scancode_a] != 0 { turn.y = turn.y + 1 }

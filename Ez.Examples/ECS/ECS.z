@@ -8,14 +8,14 @@ aspect Life
 
 aspect Place2D
 {
-	var me.position Vec2D
-	init(position Vec2D) { me.position = position }
+	var me.position Vec2
+	init(position Vec2) { me.position = position }
 }
 
 aspect Motion2D
 {
-	var me.velocity Vec2D
-	init(velocity Vec2D) { me.velocity = velocity }
+	var me.velocity Vec2
+	init(velocity Vec2) { me.velocity = velocity }
 }
 
 entity Spaceship
@@ -33,8 +33,8 @@ entity Spaceship
 		me.points = 0
 
 		me.life = Life(100)
-		me.place = Place2D(Vec2D(1, 2))
-		me.motion = Motion2D(Vec2D(3, 3))
+		me.place = Place2D(Vec2(1, 2))
+		me.motion = Motion2D(Vec2(3, 3))
 	}
 	
 	func me.update() { } # TODO
@@ -50,8 +50,8 @@ entity Missile
 	init(ship Spaceship)
 	{
 		me.ship = ship
-		me.place = Place2D(Vec2D(4, 5))
-		me.motion = Motion2D(Vec2D(6, 6))
+		me.place = Place2D(Vec2(4, 5))
+		me.motion = Motion2D(Vec2(6, 6))
 	}
 	
 	func me.update() { } # TODO
@@ -71,7 +71,7 @@ entity Turret
 	init()
 	{
 		me.life = Life(1000)
-		me.place = Place2D(Vec2D(999, 666))
+		me.place = Place2D(Vec2(999, 666))
 	}
 }
 
@@ -157,7 +157,7 @@ init main()
 			if l.health <= 0.0
 			{
 				l.health = 100.0
-				p.position = Vec2D(0, 0)
+				p.position = Vec2(0, 0)
 				IO.print("<<::: RESET :::>>")
 			}
 		}

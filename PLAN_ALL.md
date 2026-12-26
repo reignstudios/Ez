@@ -737,6 +737,8 @@ Compiler behavior that differs from intent, found while checking the steps. Each
 
 ## Math type names (added 2026-12-24)
 
+**Done on 2026-12-26**, with phase B1 of `PLAN_B.md`: `Vec2`, `Vec3`, `Vec4`, `Mat2`, `Mat3`, `Mat4`, and their files in `Ez.Library/Ez`. The generic forms behind them keep their names (`V3D<T>`, `M4x4<T>`), as do `Norm3D`, `Point3D` and the rest. The website repository still shows the old names.
+
 **Decided, not a priority.** The math primitives take the GLSL and Godot names in Ez's UpperCase form: `Vec2`, `Vec3`, `Mat4` and so on, in place of `Vec2D`, `Vec3D`, `Mat4x4`. Only the math primitives: `Node3D` and the like keep their names. The types are aliases, so the change itself is small, but the names run through the examples and the design documents, so it is its own phase, followed by a visual check of the Rain examples by Philip. Best done before Rain makes heavy use of them, and it pairs with the per-backend type mappings of step B.
 
 ## Missing from the agenda

@@ -135,7 +135,7 @@ A `.ini` file beside a `.z` file of the same module configures that module. It i
 ### Values from a configuration file: `$Name`
 
 - `$Name` in the source stands for the value of `Name` in `[Defs]` of a configuration file, as if the value were written there. `Name` is an UpperCase word.
-- **The value is one literal** (a number, which may be negative, a text without values in backticks, a character, `true` or `false`) **or one name**, which may be a path (`Int8`, `Ez.Math.Vec2D.zero`). An expression, generic arguments or a mark is an error where the `$Name` is read.
+- **The value is one literal** (a number, which may be negative, a text without values in backticks, a character, `true` or `false`) **or one name**, which may be a path (`Int8`, `Ez.Math.Vec2.zero`). An expression, generic arguments or a mark is an error where the `$Name` is read.
 - What the value names is looked up by the ordinary rules from where the `$Name` is written, and an error in it is reported at that line.
 - **Lookup.** The name is looked up in `[Defs]`, and its sections for options (`[Defs.Linux]`), of the configuration files of the module the source file belongs to. When none of them gives it, it is looked up in the target profile. A name with no value for the build is an error that says where it was looked for: nothing stands for a missing value.
 - A name given in two sections that both apply, or in two configuration files of one module, is an error.
