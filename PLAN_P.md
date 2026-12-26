@@ -1,0 +1,207 @@
+# PLAN_P (work in progress)
+
+Step P of `PLAN_ALL.md`: platforms and targets. Nothing here is built. Paragraphs marked **Decided** were settled with Philip (2026-12-24 and 2026-12-26); the rest is proposed, with questions at the end.
+
+The step has two halves. The first is what a program needs to differ per platform: options, configuration sections, claimed files and `$Name`. The second is what the compiler needs to know about a platform: a target profile, a probe that measures it, and a way to run the tests there.
+
+## What the compiler assumes today (checked 2026-12-26)
+
+- **Sizes are constants of the compiler.** `RamLayout.cs` holds `addressSize = 8`, `long` as 4 bytes, `wchar_t` as 2, `long double` as 16 (8 under MSVC), and injects them into `Ez.RAM` as `def` constants (`Ez.RAM.longSize`). `C.z` builds its types from those (`struct Long @extern("long", Ez.RAM.longSize, ...)`). On Linux `long` is 8 and `wchar_t` is 4, so these are wrong there.
+- **Layout queries refuse every other platform.** `MemoryLayout.resolve` throws "Memory layout queries currently require the Windows x64 target" unless the *host* is Windows x64. The register rule calls it for every function that returns a `struct` or `union`, so such a program does not compile on another host at all.
+- **The register rule is written into the lowering.** `Lowering.cs`: a struct is returned by value when its size is exactly 1, 2, 4 or 8 bytes, and a result with a status when the value is 4 bytes or less.
+- **Host and target are one thing.** `OperatingSystem.IsWindows()` decides the `.exe` suffix and the Clang arguments. Nothing names a target.
+- **`Ez.h`** already has both paths for what it needs from the system (`VirtualAlloc` and `mmap`), behind `#if defined(_WIN32)`.
+- **Tests** run from Windows batch files. `ez test` exists as a driver command.
+- **Configuration** has `[Ez]` and `[C]` sections with no platform part.
+
+## 1. Options
+
+**Decided: one vocabulary.** An option is a name that is on or off for a build. Everything in this plan that differs per platform is keyed by options.
+
+- **Platform options** are turned on by the target: one system (`Windows`, `Linux`, `MacOS`) and one architecture (`X64`, `X86`, `ARM64`, `ARM32`, `RV64`, `RV32`). The list grows with the targets we verify, and a name outside it is an error and not a silent "off".
+- **User options** are turned on by the program: `Editor`, `Demo`. Proposed: both `-with Editor` on the command line and `Options = Editor, Demo` in `[Ez]` of the entry module's `.ini`. A user option that has the name of a platform option is an error.
+- **An option is an UpperCase word**, and is matched exactly. (Keys stay case-insensitive as today; section names with options are new, so they can be strict from the start.)
+- Proposed: the C compiler is an option too (`GCC`, `Clang`, `MSVC`), turned on by the driver's choice. `[C.MSVC]` is then the place for the options only that compiler takes.
+
+## 2. Configuration sections with options
+
+**Decided** (2026-12-24): a section header may carry options after its name, and applies when all of them are on.
+
+```ini
+[C]                # Every build.
+LibraryNames = SDL3
+
+[C.Linux]          # Linux, any architecture.
+IncludePaths = "/usr/include/SDL3/"
+
+[C.Linux.X64]      # Linux on x86_64.
+LibraryPaths = "/usr/lib64/"
+
+[C.Windows]
+LibraryExtras = -mwindows, -mconsole
+```
+
+- **Decided: a key given twice is a compile error.** The same key in two sections that both apply collides, and the error names both sections. Nothing is merged or overridden.
+- This holds for every section: `[Ez.Linux]`, `[Defs.Windows]`.
+- Proposed: the options of a header may be written in any order (`[C.X64.Linux]` is `[C.Linux.X64]`), since "all of them are on" has no order.
+- This is also where the uncommitted Linux changes on Philip's machine go: they become `[C.Linux]` sections in the `.ini` files of the library and the examples.
+
+## 3. Claimed files
+
+**Decided: the `.ini` chooses files, and the language gains nothing.** Every `Name-Anything.z` belongs to module `Name` today and is always loaded. One added rule: a file that a section with options *claims* is loaded only when a section that claims it applies.
+
+```ini
+# Window.ini, beside Window.z
+[Ez.Linux]
+Claims = Window-Linux.z
+
+[Ez.Windows]
+Claims = Window-Win32.z
+
+[Ez.Editor]
+Claims = Window-Gizmos.z
+```
+
+- **Key name: `Claims`**, and "claim" is the word used in the compiler and the documentation. (Philip's suggestion; `Exclusives` was the other candidate.)
+- A file that nothing claims is always loaded, as now.
+- A file may be claimed by several sections (`[Ez.Linux]` and `[Ez.MacOS]` for one POSIX file). It is loaded when at least one of them applies. This is the one place where the same value under two applying sections is not a collision.
+- `Claims` in a section without options is an error: it would claim nothing.
+- A claim names a file of the module the `.ini` belongs to, by its file name. A name that matches no file is an error, on every platform, so a renamed file is caught where it is renamed.
+- Every file still parses as a whole. A claimed file that is not loaded is not read at all, so an error in `Window-Linux.z` is found on Linux, or by `ez check -target Linux.X64` from Windows (section 6).
+- This is what `Ez.RAM` does today by injection: platform values supplied from outside the source. After this step those can be an ordinary claimed file or `[Defs]` values.
+
+## 4. `$`: looked up outside the source
+
+**Decided: what follows the `$` chooses the table.**
+
+| Written | Looked up in | Built in |
+|---|---|---|
+| `$Name` (an UpperCase word) | `[Defs]` sections | this step |
+| `$"ABC123"` (a text) | `[IDs]` sections | the Rain steps (`PLAN_PREFAB.md`, section 10, which writes it `$ID"..."`; this form replaces it) |
+| `$if`, `$else`, `$end` (lowerCase) | options | not built: section 5 |
+
+### `$Name`
+
+```ini
+# Thing.ini
+[Defs]
+MaxPlayers = 8
+
+[Defs.Linux]
+ConfigThing = Int8
+
+[Defs.Windows]
+ConfigThing = Int16
+```
+
+```ez
+struct Thing = $ConfigThing
+var players Array<Player, $MaxPlayers>
+```
+
+- `$Name` stands where a literal or a name stands, and is replaced by the value before the parser sees it. After that it is ordinary source: the name is looked up by the ordinary rules, from where the `$Name` is written.
+- **The value is one literal** (a number, a text, `true`, `false`) **or one name**, which may be a path (`Ez.Math.Vec3D`). Nothing longer: no expressions, no generic arguments, no marks. A value that is longer is an error in the `.ini`.
+- A `$Name` with no value for the target is an error that says which sections were looked at. There is no "empty" default.
+- Collisions follow section 2.
+- Proposed lookup: the `.ini` of the module the source file belongs to, then the target profile (section 6), which is where the compiler's own values live. An entry module that overrides a library's value is a real use (a game sets a library's limit), and is left open: question 2.
+- **Cache.** The value is part of the parsed text, so the cache of a build is per set of options and `[Defs]` values. Today it is per entry module.
+
+## 5. The preprocessor (outline only, not built)
+
+**Decided: reserved now, built only when a roadblock needs it**, that is, when the alternative is a hacky workaround. `$if`, `$else` and `$end` are reserved so nothing else takes the names.
+
+```ez
+$if Windows
+init main()
+$else
+func entryPoint() C.Int
+$end
+{
+	...
+}
+```
+
+- The condition is one option, or `!Option`. No expressions, no `$define`, no values, no `$elif`.
+- Each of the three stands alone on its line.
+- It works on lines before the lexer: skipped lines are not read, so they are outside every scope by construction. That is the property claimed files have for a whole file, here for a chunk.
+- It reads the options of section 1. It adds no vocabulary.
+- The cost: a skipped chunk is invisible to the compiler and to tools, so it is checked only where it is taken.
+- Open when it is built: whether it nests.
+
+## 6. The target profile
+
+A target is a system and an architecture: `Windows.X64`, `Linux.ARM64`. The profile is everything the compiler knows about one.
+
+- **Host and target are separate.** `ez build Game -target Linux.X64` on Windows writes the C for Linux and stops before the C compiler, unless a cross compiler is configured. Without `-target` the target is the host. This matters more than it looks: .NET does not run on every machine we want to reach (32-bit RISC-V), so for some targets the only way is to write the C here and compile it there.
+- **The profile is an `.ini` file**, one per target, in the library package (proposed: `Ez.Library/Targets/Linux.X64.ini`). It is the "platform `.ini`" Philip described: `[Defs]` values the compiler and the library read.
+- **What is in it:**
+	- Sizes and alignments of the C types: `char`, `short`, `int`, `long`, `long long`, `float`, `double`, `long double`, a pointer, `size_t`, `wchar_t`. These replace the constants in `RamLayout.cs`, and `Ez.RAM.longSize` and the others get their values from it.
+	- Whether `char` is signed, and the byte order.
+	- The alignment of 8-byte numbers inside a struct, which is not always 8 (it is 4 on 32-bit x86 Linux). `MemoryLayout` assumes natural alignment today.
+	- The register rule, by family (below).
+	- The executable suffix, and the C compiler's default name and link arguments.
+- **`MemoryLayout`** loses its Windows-only guard and computes from the profile. 32-bit targets then show the places that assume an 8-byte pointer (`Count` is `C.Size`, `genID` is pointer-sized, the header layouts): expect a pass of plain bugs there.
+- **The generated C checks the compiler's layouts.** For every type whose size the compiler computed and used (`T.memSize`, an allocation, the register rule), the C gets a compile-time assert that `sizeof` and the alignment agree. A wrong profile then fails at C compile time with the type's name, on every platform, and not as memory corruption at run time. This is the main safety net of the step, and it is cheap.
+
+### The register rule is a speed choice, not a correctness one
+
+This changes what we need to measure. Ez chooses between returning a struct by value and passing a destination pointer. Both are correct C on every platform; the C compiler does the right thing either way. A wrong rule costs a copy, and never a wrong result. So:
+
+- The rule comes from the platform's documented convention, by family. There are few: Windows x64 (1, 2, 4 or 8 bytes), System V x64 and the two ARM64 conventions (up to 16 bytes, with field classes), RISC-V (up to two registers), and the 32-bit ones (mostly "nothing but primitives").
+- A target whose family is unknown uses "primitives only", which is always correct.
+- The benchmark of `TODO.md` ("Phase 6 tuning") says whether a rule is worth refining. That is optional work per target, not a gate.
+
+An earlier note in `PLAN_ALL.md` wanted the probe to measure how each struct shape is returned. That cannot be asked of a C compiler from inside a C program in a portable way; it means reading assembly per architecture. Given the paragraph above it is not needed.
+
+## 7. The probe
+
+**Asked for by Philip: one small C program that gives a snapshot of a platform in one run, as a step before any Ez-made C is built there.** Proposed place: `Ez.Utils/Probe/Probe.c`, one file, C90 with a few guarded extras, no dependencies.
+
+- **It prints a target profile.** The output is the `.ini` of section 6, ready to save as `Targets/<System>.<Arch>.ini`. Measuring a new platform and adding it are the same act, and running it on a known platform and comparing with the stored file is the regression test.
+- **What it measures:**
+	- Every size and alignment listed in section 6, the signedness of `char`, the byte order.
+	- The padding of a handful of struct shapes (a byte then an 8-byte number, a byte then a pointer, an 8-byte number in a union, a flexible array at the end), which is what tells us the in-struct alignments.
+	- What the compiler calls itself and which C standard it runs as.
+	- Whether the pieces `Ez.h` needs are there: `mmap` or `VirtualAlloc` and the page size, a thread-local keyword (for step 5), 64-bit integers, `atexit`.
+- **It is also the smoke test.** It allocates and frees through the same calls `Ez.h` uses, returns a few structs by value and through a pointer and checks the contents, and exits with 0 or with a number that names the check that failed. If the probe fails on a machine, nothing of Ez is tried there until it passes.
+- **First check here:** on Windows x64 its output must give exactly the constants in `RamLayout.cs` today.
+
+## 8. What we test for on each platform
+
+Not every edge case. Three things, in this order, and each stops the next if it fails:
+
+1. **The probe passes and its profile is stored.** This answers "is the C environment what we think it is".
+2. **The pass suite builds and runs.** The tests check themselves and report by exit code, so "run" needs nothing clever. The layout asserts of section 6 are checked by the C compiler along the way. This answers "does Ez-made C behave the same there".
+3. **One real program**: an example from `Ez.Examples` everywhere, and a Rain example where the machine has a screen and SDL3 with a GPU.
+
+What we do not run per platform: the fail suite and the project tests. They test the compiler, which runs on the host, and give the same answer everywhere.
+
+What we look for beyond "it builds and runs":
+
+- A size or alignment that differs from the profile (caught by 1 and by the asserts).
+- 32-bit: values that were quietly 64-bit (`Count`, IDs, indexes).
+- A different C compiler or standard library complaining about C that GCC on Windows accepts.
+- Byte order, if we reach a big-endian machine; nothing is known to depend on it, and nothing has checked.
+
+**Running the suite where .NET is not available.** Proposed: `ez test -target X -emit Folder` writes the C of every pass test and one small shell script that compiles and runs them and prints the failures. The folder is copied to the machine. Where .NET runs, `ez test` does the same directly, and replaces the batch files so one command works on every system.
+
+## Order of work
+
+1. **Options and sections**: the target as a name, `-target`, `-with`, `[Section.Option]`, the collision error. The Linux configuration changes go in here.
+2. **The target profile**: the `.ini` for Windows x64 with today's values, `Ez.RAM` and `MemoryLayout` reading it, host and target separated, the register rule by family, the layout asserts in the C.
+3. **The probe**, checked against the Windows x64 profile.
+4. **Claimed files.**
+5. **`$Name`.**
+6. **`ez test` everywhere**, and the emit form for machines without .NET.
+7. **The first other platform**, most likely Linux x64, through the three checks of section 8. Then ARM64 and macOS, then a 32-bit one.
+8. Specification and documentation with each item: `Modules.md` ("Configuration files"), `CallingConventions.md`, `CInterop.md`, and the Tooling pages.
+
+Items 1 to 6 need no other machine. Item 7 needs AgentSSH or a run by Philip.
+
+## Questions
+
+1. **User options**: both `-with Editor` and `[Ez] Options = ...` in the entry `.ini`, as proposed?
+2. **`[Defs]` lookup**: only the module's own `.ini` and the target profile, or may the entry module's `.ini` override a library's value?
+3. **The C compiler as an option** (`[C.MSVC]`): yes?
+4. **The uncommitted Linux changes**: can they be committed as they are, so item 1 starts from them?
+5. **Remote machines**: what may be installed and what may be left behind on the machines AgentSSH reaches? The probe and the emitted tests need only a C compiler and a shell.

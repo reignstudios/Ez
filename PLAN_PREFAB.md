@@ -191,6 +191,8 @@ So a change in the editor is always a regeneration and a build. The design explo
 
 ## 10. `$ID`
 
+**Changed 2026-12-26** (`PLAN_P.md`, section 4): the form is `$"ABC123"`, looked up in `[IDs]`, so that `$Name` can be a `[Defs]` value. Read `$ID"..."` below as `$"..."`.
+
 **Decided: an ID is a stable name for a module or a declaration**, as proposed below.
 
 **The need** (clarified): the editor moves and renames files freely. A resource is a pair of files, a `.z` and an `.ini` that holds its ID. Generated code must keep referring to it wherever it is moved. What the resource holds can be a text value, an object constructor, or anything else.

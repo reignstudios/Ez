@@ -569,6 +569,8 @@ init main() {
 
 ## Step P (new): platforms and targets
 
+**The plan for this step is `PLAN_P.md`** (written 2026-12-26). It keeps the five items below and adds what a program needs to differ per platform: options, `[Section.Option]`, claimed files (`Claims = ...`), `$Name` from `[Defs]`, and the outline of a minimal `$if`/`$else`/`$end` that is reserved and not built. It also changes item 4: the probe measures sizes, alignments and the C environment and prints the target profile; it does not measure how structs are returned, because that rule is a speed choice and never a correctness one.
+
 **Decided: the five items below are the content of this step.**
 
 **Asked for.** Ez has been developed and tested on one machine (Windows 11, x64). A Linux run was done before the IR backend and needed configuration changes that are still uncommitted and undocumented. A network tool ("AgentSSH") will give agents remote control of a range of hardware (x64, ARM64, 32-bit RISC-V and others) and systems (Windows versions, Linux distributions, macOS). The aim is to test and extend OS support and backend performance, and in particular to check the calling-convention size assumptions against the truth on each architecture. Higher priority than the language server and the port.
