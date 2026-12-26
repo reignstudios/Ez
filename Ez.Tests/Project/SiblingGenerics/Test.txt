@@ -1,0 +1,10 @@
+# Two programs in one folder do not see each other's use of a library generic,
+# and each has its own cache folder.
+pass run Main
+pass run Other
+file bin/cache/Main/build.ini
+file bin/cache/Other/build.ini
+text bin/cache/Other/C/src EzList_CFloat
+no-text bin/cache/Main/C/src EzList_CFloat
+text bin/cache/Main/C/src EzList_CIntsInt32
+no-text bin/cache/Other/C/src EzList_CIntsInt32

@@ -1,0 +1,13 @@
+# The `.ini` of a module is read when the module is loaded. A package named only there is not loaded before.
+in App
+pass run Main
+no-loaded Extra
+no-output PackageUnreached/Lib
+
+pass run Extra
+output PackageUnreached/Lib
+loaded Thing
+no-loaded Unused
+
+pass run Main -reparse
+loaded Thing Unused

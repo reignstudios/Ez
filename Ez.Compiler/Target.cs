@@ -166,6 +166,12 @@ public static class Target
 		return Array.IndexOf(systems, option) >= 0 || Array.IndexOf(architectures, option) >= 0 || Array.IndexOf(compilers, option) >= 0;
 	}
 
+	// True for the name of a system or an architecture.
+	public static bool isMachineOption(string option)
+	{
+		return Array.IndexOf(systems, option) >= 0 || Array.IndexOf(architectures, option) >= 0;
+	}
+
 	internal static bool isOptionName(string text)
 	{
 		if (text.Length == 0 || text[0] < 'A' || text[0] > 'Z') return false;

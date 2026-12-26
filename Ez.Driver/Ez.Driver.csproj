@@ -10,6 +10,8 @@
 		<!--<ImplicitUsings>enable</ImplicitUsings>-->
 		<Nullable>enable</Nullable>
 		<PublishAot>true</PublishAot>
+		<!-- A compiler run is too short to earn back the cost of profiling its own code. -->
+		<TieredPGO>false</TieredPGO>
 		<InvariantGlobalization>true</InvariantGlobalization>
 		<PackageIcon>Assets\Ez.png</PackageIcon>
 		<ApplicationIcon>Assets\Ez.ico</ApplicationIcon>

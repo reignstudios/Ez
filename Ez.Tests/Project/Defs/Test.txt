@@ -1,0 +1,50 @@
+# `$Name` in the source is the value of `Name` in `[Defs]` of the module's configuration file.
+
+# A name only an option gives.
+in App
+fail check Main
+output `$Mode` has no value for the target
+
+pass run Main -with Demo
+output limit 8 small 100 score 7 half 0.5 on true low -3 zero 0
+on Windows output system windows mode demo other other
+on Linux output system linux mode demo other other
+
+# For another target the C is written and not compiled: the value read shows in the C.
+pass write Main -with Demo -target Linux.X64 -build bin-linux
+text bin-linux/cache "linux"
+no-text bin-linux/cache "windows"
+pass write Main -with Demo -target Windows.X64 -build bin-windows
+text bin-windows/cache "windows"
+no-text bin-windows/cache "linux"
+
+# A name with no value.
+in Bad/Missing
+fail check Main
+output `$Nothing` has no value for the target
+
+# A value that is an expression, and one with generic arguments.
+in Bad/Long
+fail check Main
+output Sum = 1 + 2
+in Bad/Generic
+fail check Main
+output ListType = List
+
+# A lowerCase name in the source, and a lowerCase key.
+in Bad/Lower
+fail check Main
+output UpperCase name
+in Bad/Key
+fail check Main
+output UpperCase word
+
+in Bad/Reserved
+fail check Main
+output is reserved
+
+# A name in two sections that both apply, on the target where they do.
+in Bad/Twice
+fail check Main -target Windows.X64
+output Sum
+output both apply to this build

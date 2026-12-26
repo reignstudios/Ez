@@ -1,0 +1,19 @@
+# Sizes come from the profile of the target, and the C that is written asks the C compiler to confirm them.
+# A C `long` is 4 bytes on Windows and 8 on the others.
+pass build Main -rebuild
+on Windows text bin/cache EZ_LAYOUT(struct MainPair, MainPair, 8, 4);
+on Linux.X64 text bin/cache EZ_LAYOUT(struct MainPair, MainPair, 16, 8);
+on Linux.ARM64 text bin/cache EZ_LAYOUT(struct MainPair, MainPair, 16, 8);
+
+# For another target the C is written and not compiled.
+pass write Main -target Windows.X64 -build bin-windows
+text bin-windows/cache EZ_LAYOUT(struct MainPair, MainPair, 8, 4);
+pass write Main -target Linux.X64 -build bin-linux
+text bin-linux/cache EZ_LAYOUT(struct MainPair, MainPair, 16, 8);
+
+# A target without a profile.
+fail write Main -target Linux.RV32 -build bin-rv32
+output No profile for the target Linux.RV32
+
+# Under C11 the alignment is checked as well as the size.
+pass build Main -rebuild -C11

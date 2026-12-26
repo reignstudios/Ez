@@ -1,0 +1,59 @@
+# `bin/cache/tree.ini` records the files that were parsed, with their time and size, and a stamp for every
+# folder that is raised to the newest time below it.
+in Source
+
+# `check` reads every file and writes nothing. `Next.z` needs `Split.extra`.
+fail check Main
+no-file bin
+
+# A build records what it parsed, and nothing about a module it did not load.
+pass build Main
+record Deep/Leaf.z embedded=Inner, Inner.Most
+record Main.z entry=yes
+no-record Tool.z
+
+# An edit changes the record of the file and the stamps above it, and nothing else.
+tree
+append Deep/Leaf.z # edited
+pass build Main
+tree-changed file Deep/Leaf.z, folder Deep, folder ., package .
+
+# A file added to a module is picked up, and a file that is removed loses its record.
+fail build Main -reparse
+create Split-new.z func extra() Int { return 3 }
+pass build Main -reparse
+record Split-new.z module=Split
+record Next.z
+delete Split-new.z
+delete Next.z
+pass build Main
+no-record Split-new.z
+no-record Next.z
+
+# Without a module name, the top-level modules are parsed to find the entry point, and then recorded.
+pass build
+record Tool.z entry=no
+
+# A file with the same time and size is trusted without being read: the swapped file is not seen.
+swap Tool.z init main() {}
+pass build
+
+# An older time counts as a change, as a restored file has one: the file is parsed again.
+age Tool.z
+fail build
+output Multiple entry modules
+delete Tool.z
+
+# A missing or damaged `tree.ini` is made again as it was, and so is one of another format.
+delete bin/cache/tree.ini
+pass build Main
+keep bin/cache/tree.ini
+delete bin/cache/tree.ini
+pass build Main
+same bin/cache/tree.ini
+create bin/cache/tree.ini format=1\n[file broken
+pass build Main
+same bin/cache/tree.ini
+replace bin/cache/tree.ini format=1 => format=0
+pass build Main
+same bin/cache/tree.ini

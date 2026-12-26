@@ -1,0 +1,7 @@
+# A file that nothing reaches is not read, so its errors do not stop the build.
+pass run Main
+no-loaded Broken
+
+# `-reparse`, and with it `check`, reads every file.
+fail build Main -reparse
+fail check Main

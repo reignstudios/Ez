@@ -1,0 +1,8 @@
+# A top-level module name belongs to one package.
+in App
+fail build Main
+output found in two packages
+
+# Also with every module loaded.
+fail check Main
+output found in two packages

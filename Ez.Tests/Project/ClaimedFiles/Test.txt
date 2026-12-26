@@ -1,0 +1,47 @@
+# A file that a section for options claims is part of its module only when such a section applies.
+in App
+
+pass run Main
+output shared: 7
+on Windows output window: windows
+on Linux.X64 output window: linux
+on Linux.ARM64 output window: posix
+on MacOS output window: posix
+
+# For another target the C is written and not compiled: which file was read shows in the C.
+pass write Main -target Windows.X64 -build bin-windows
+text bin-windows/cache "windows"
+no-text bin-windows/cache "linux"
+no-text bin-windows/cache "posix"
+
+pass write Main -target Linux.X64 -build bin-linux
+text bin-linux/cache "linux"
+no-text bin-linux/cache "windows"
+no-text bin-linux/cache "posix"
+
+# The file two sections claim, through each of them.
+pass write Main -target MacOS.ARM64 -build bin-macos
+text bin-macos/cache "posix"
+pass write Main -target Linux.ARM64 -build bin-arm
+text bin-arm/cache "posix"
+
+# A claimed file that is not part of the build is not read at all. An option of the program claims a broken one.
+pass check Main
+fail check Main -with Broken
+output missingName
+
+# A build with nothing changed still writes nothing.
+pass build Main
+snapshot bin
+pass build Main
+unchanged
+
+# A claim of a file that is not there.
+in Missing
+fail check Main
+output is not a file of the module
+
+# A claim in a section without options.
+in Plain
+fail check Main
+output claims nothing

@@ -11,7 +11,7 @@ The step has two halves. The first is what a program needs to differ per platfor
 - **The register rule is written into the lowering.** `Lowering.cs`: a struct is returned by value when its size is exactly 1, 2, 4 or 8 bytes, and a result with a status when the value is 4 bytes or less.
 - **Host and target are one thing.** `OperatingSystem.IsWindows()` decides the `.exe` suffix and the Clang arguments. Nothing names a target.
 - **`Ez.h`** already has both paths for what it needs from the system (`VirtualAlloc` and `mmap`), behind `#if defined(_WIN32)`.
-- **Tests** run from Windows batch files. `ez test` exists as a driver command.
+- **Tests** ran from Windows batch files (`ez suite` since 2026-12-26).
 - **Configuration** has `[Ez]` and `[C]` sections with no platform part.
 
 ## 1. Options
@@ -185,7 +185,7 @@ What we look for beyond "it builds and runs":
 - A different C compiler or standard library complaining about C that GCC on Windows accepts.
 - Byte order, if we reach a big-endian machine; nothing is known to depend on it, and nothing has checked.
 
-**Running the suite where .NET is not available.** Proposed: `ez test -target X -emit Folder` writes the C of every pass test and one small shell script that compiles and runs them and prints the failures. The folder is copied to the machine. Where .NET runs, `ez test` does the same directly, and replaces the batch files so one command works on every system.
+**Running the suite where .NET is not available.** **Built** as `ez suite -emit Folder -target X`: it writes the C of every pass test and one small shell script that compiles and runs them and prints the failures. The folder is copied to the machine. Where .NET runs, `ez suite` runs the tests directly.
 
 ## Order of work
 
@@ -194,7 +194,7 @@ What we look for beyond "it builds and runs":
 3. **The probe** (built 2026-12-25: `Ez.Utils/Probe/Probe.c`, with `Ez.Utils/README.md`). On Windows x64 with GCC its output gives exactly the stored profile, and it builds without warnings as C90 and as C23. Not yet run anywhere else.
 4. **Claimed files** (built 2026-12-25: `ConfigFile.collectClaims`, `ModuleLoader.applyClaims`, test `Project/ClaimedFiles`).
 5. **`$Name`** (built 2026-12-25: `Parser.readDef`, `Parsing/Defs.cs`, test `Project/Defs`). Lookup is the module's own `.ini` and then the target profile; the entry module overriding a library's value stays open (question 2). No profile holds a `[Defs]` value yet, so that half of the lookup is not exercised by a test.
-6. **`ez test` everywhere**, and the emit form for machines without .NET. The emit form is built (2026-12-25) as a script and not as a driver command: `Ez.Tests\Emit-Pass.ps1 -Target Linux.X64 -Out Folder` writes the C of every pass test, the runtime header, the probe, the profile and `run.sh`, which needs a C compiler and a shell. Tried on Windows with GCC through a shell: 158 of 158 pass. Not built: one `ez test` that replaces the batch files where .NET runs, which waits for a first machine that has it.
+6. **One test runner everywhere** (built 2026-12-26: `ez suite`, in `Ez.Driver/Suite.cs`, `ProjectTest.cs` and `SuiteEmit.cs`; described in `Ez.Tests/README.md`). It replaces the batch, PowerShell and shell runners, and `-emit` writes the C of the pass tests for a machine without .NET. The project tests are lists of steps (`Test.txt`) and run on Linux too. Not yet run on Windows.
 7. **The first other platform**, most likely Linux x64, through the three checks of section 8. Then ARM64 and macOS, then a 32-bit one.
 8. Specification and documentation with each item: `Modules.md` ("Configuration files"), `CallingConventions.md`, `CInterop.md`, and the Tooling pages.
 
@@ -202,21 +202,21 @@ Items 1 to 6 need no other machine. Item 7 needs AgentSSH or a run by Philip.
 
 ## Picking up on Linux (written 2026-12-26)
 
-**Done on Linux x64 (Fedora 45, 2026-12-26):** steps 1 to 4. The probe passes with GCC 16.2.1 and Clang 23.1.8 and gives exactly the stored profile, which is now marked as measured. The compiler builds and `Hello` runs. The suite: 590 of 590 (pass and fail) with GCC, and 158 of 158 pass tests with Clang. The runners are `Ez.Tests/Run-Pass.sh`, `Run-Fail.sh` and `Run-All.sh`, which runs in parallel. One bug was found: a module that only declares C (`C.Math`) did not have its `LibraryNames` linked, which Windows hid because its C runtime holds the math functions. Not run: the project tests, which need `pwsh`. Next is step 5.
+**Done on Linux x64 (Fedora 45, 2026-12-26):** steps 1 to 4. The probe passes with GCC 16.2.1 and Clang 23.1.8 and gives exactly the stored profile, which is now marked as measured. The compiler builds and `Hello` runs. The suite (`ez suite`): 601 of 601 with GCC, project tests included, and 158 of 158 pass tests with Clang and from the emitted C. One bug was found: a module that only declares C (`C.Math`) did not have its `LibraryNames` linked, which Windows hid because its C runtime holds the math functions. Step 5: the Rain examples Hello, Planets, Fleet and Shapes run.
 
 For the session that continues this on a Linux machine. Items 1 to 6 above are built and were only ever run on Windows x64 with GCC. Nothing below has been tried.
 
-**What the machine needs:** `gcc` or `clang`, and the .NET 11 SDK to build the compiler (`Ez.Driver` targets `net11.0`). PowerShell (`pwsh`) is optional; see step 4.
+**What the machine needs:** `gcc` or `clang`, and the .NET 11 SDK to build the compiler (`Ez.Driver` targets `net11.0`).
 
 **In this order; each stops the next if it fails (section 8):**
 
 1. **The probe.** `cc Ez.Utils/Probe/Probe.c -o probe && ./probe`. It must exit with 0 and end in `Checks = passed`. Compare what it prints with `Ez.Library/targets/Linux.X64.ini`, which was written from the documented convention and not measured. Where they differ the probe is right: replace the file with the probe's output and change its header line to say it was measured.
 2. **Build the compiler.** `dotnet build Ez.Driver/Ez.Driver.csproj -c Release`. The program is `Ez.Driver/bin/ez`. Set `EZLIB` to the `Ez.Library` folder and `EZLIBC` to `Ez.Library.C`.
 3. **One program.** A folder `Hello` with `Hello.z` holding `init main() { IO.print("hello") }`, then `ez run Hello` in it. Expect trouble here first: the driver has only ever started a C compiler on Windows (`Ez.Compiler/Building/Builder_C_CC.cs`), and `Ez.h` has a Linux branch for its page allocator that has never been compiled.
-4. **The pass suite.** The runners are Windows batch files (`Ez.Tests/Run-*.bat`), so there is no runner for Linux yet. A pass test is: in `Ez.Tests/Pass/<Group>`, `ez test <Name>` exits with 0. A small `Run-Pass.sh` and `Run-All.sh` beside the batch files is the next piece to write (order of work, item 6). The fail tests (`Run-Fail.bat`) and the project tests (`Run-Project.ps1`, which needs `pwsh`) test the compiler and not the platform, and come after.
+4. **The suite.** `ez suite` runs every test.
 5. **A real program**: one from `Ez.Examples`, then a Rain example (`Ez.Projects/Rain/Examples/Hello`) if SDL3 with a GPU is there. The examples' `.ini` files give Windows paths in `[C]`: move those to `[C.Windows]` and add `[C.Linux]`. Shaders are built with `scons` in the example folder; without them a Rain example stops with "Unhandled fault: Problem".
 
-**Without .NET on the machine:** on Windows, `Ez.Tests\Emit-Pass.ps1 -Target Linux.X64 -Out Folder` writes the C of all pass tests with a `run.sh`; copy the folder over and run `sh run.sh`. That covers steps 1 and 4 and not the compiler itself.
+**Without .NET on the machine:** on another machine, `ez suite -emit Folder -target Linux.X64` writes the C of all pass tests with a `run.sh`; copy the folder over and run `sh run.sh`. That covers steps 1 and 4 and not the compiler itself.
 
 **What to send back:** the output of the probe, the first error of each step that fails with the command that gave it, and the summary line of the suite.
 

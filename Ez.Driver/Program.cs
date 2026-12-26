@@ -81,6 +81,9 @@ static class Program
 		Console.WriteLine("   -build PATH -- Place the executable in PATH (default: bin).");
 		Console.WriteLine("   -cache PATH -- Use PATH as the cache directory (default: cache, inside the build directory).");
 		Console.WriteLine();
+		Console.WriteLine("  Compiler development:");
+		Console.WriteLine("   $ ez suite <Test>..  -- Run the tests of the Ez repository (`ez suite -help`).");
+		Console.WriteLine();
 	}
 
 	static void Main(string[] args)
@@ -116,6 +119,10 @@ static class Program
 			case "parse": command = Command.Parse; break;
 			case "check": command = Command.Check; break;
 			case "write": command = Command.Write; break;
+
+			case "suite": // Compiler development: runs the tests of the repository.
+				Environment.ExitCode = Suite.run(args);
+				return;
 
 			case "selftest": // Compiler development: checks the IR printers on hand-built IR.
 				IrSelfTest.write(Console.Out, args.Length > 1 && args[1] == "-C");

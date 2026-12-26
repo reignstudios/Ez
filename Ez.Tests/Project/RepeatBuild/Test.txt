@@ -1,0 +1,9 @@
+# A build with nothing changed writes nothing: no cache file, no C file, no object, no executable.
+pass build Main
+snapshot bin
+pass build Main
+unchanged
+
+# A program that is run writes nothing either.
+pass run Main
+unchanged

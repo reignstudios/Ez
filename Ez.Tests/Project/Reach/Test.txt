@@ -1,0 +1,9 @@
+# Only the modules that a loaded module can name are loaded.
+pass run Main
+loaded Main Kit Kit.Tools Side Deep Deep.Inner Deep.Inner.Leaf Deep.Near Split Split.Part
+no-loaded Unused Kit.Unused Deep.Unused Assets
+
+# `-reparse` loads them all, and still skips the folder `notes`, which cannot name a module.
+pass run Main -reparse
+loaded Unused Kit.Unused Deep.Unused Deep.Inner.Leaf Split.Part
+no-loaded Assets

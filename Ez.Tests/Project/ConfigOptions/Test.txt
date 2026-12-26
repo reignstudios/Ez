@@ -1,0 +1,64 @@
+# Sections of a configuration file that are for options: `[Ez.Linux]`, `[C.MSVC]`, `[Ez.Demo]`.
+# Which section applied is seen by where the build goes.
+
+# A section for the system.
+in Sections
+pass write Main -target Linux.X64
+file out-linux
+
+# A section for the system and the architecture, and its options in any order.
+pass write Main -target Windows.X64
+file out-windows-x64
+pass write Main -target ARM64.Windows
+file out-windows-arm64
+
+# No section applies.
+no-file bin
+pass write Main -target MacOS.ARM64
+file bin
+
+# A build for another machine writes the C and stops.
+on Windows pass build Main -target Linux.X64
+on Windows output not this machine
+on Windows no-file out-linux/Main
+on Windows no-file out-linux/Main.exe
+on Linux pass build Main -target Windows.X64
+on Linux output not this machine
+on Linux no-file out-windows-x64/Main
+on Linux no-file out-windows-x64/Main.exe
+
+# A target without an architecture, and an unknown one.
+fail write Main -target Linux
+fail write Main -target Linux.Amiga
+
+# A key in two sections that both apply, and the same file where only one applies.
+in Collide
+fail write Main -target Linux.X64
+output both apply to this build
+pass write Main -target MacOS.X64
+file out
+
+# A section for an option nothing declares.
+in Unknown
+fail write Main
+output is for the option `Linx`
+
+# A key twice in one section.
+in Twice
+fail write Main
+output is given twice
+
+# A declared option that is off, one that is on, and one with a system.
+in User
+pass write Main -target MacOS.X64
+file bin
+no-file out-demo
+pass write Main -target MacOS.X64 -with Demo
+file out-demo
+pass write Main -target Linux.X64 -with Editor
+file out-cache-editor
+
+# An option nothing declares, and an option of the target given with `-with`.
+fail write Main -with Missing
+output no configuration file declares the option
+fail write Main -with Linux

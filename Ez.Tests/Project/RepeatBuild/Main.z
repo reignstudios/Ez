@@ -1,4 +1,4 @@
-# Built twice by `Test.ps1`: the second build finds nothing to do and writes no file.
+# Built twice by `Test.txt`: the second build finds nothing to do and writes no file.
 
 init main()
 {

@@ -578,7 +578,7 @@ init main() {
 **Checked.**
 
 - `CallingConventions.md`: the register-return rule is "exactly 1, 2, 4 or 8 bytes" for Windows x64, is hard-coded, and "unverified targets use the Windows rule". `[Result]` applies only to payloads of 4 bytes or less for the same reason. `TODO.md` already asks to move the rule into a target profile "when a second target is verified".
-- The test runners are Windows batch files (`Run-All.bat`, `Run-Pass.bat`, `Run-Fail.bat`, `Run-Project.bat` with a PowerShell script per project test). Nothing runs the suite on another system as it is.
+- The test runners were Windows batch files and PowerShell scripts. **Built 2026-12-26:** `ez suite` replaces them on every system (`Ez.Tests/README.md`).
 
 **What the step contains, as I see it.**
 
