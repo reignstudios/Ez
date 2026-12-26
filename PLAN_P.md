@@ -200,6 +200,34 @@ What we look for beyond "it builds and runs":
 
 Items 1 to 6 need no other machine. Item 7 needs AgentSSH or a run by Philip.
 
+## Picking up on Linux (written 2026-12-26)
+
+For the session that continues this on a Linux machine. Items 1 to 6 above are built and were only ever run on Windows x64 with GCC. Nothing below has been tried.
+
+**What the machine needs:** `gcc` or `clang`, and the .NET 11 SDK to build the compiler (`Ez.Driver` targets `net11.0`). PowerShell (`pwsh`) is optional; see step 4.
+
+**In this order; each stops the next if it fails (section 8):**
+
+1. **The probe.** `cc Ez.Utils/Probe/Probe.c -o probe && ./probe`. It must exit with 0 and end in `Checks = passed`. Compare what it prints with `Ez.Library/targets/Linux.X64.ini`, which was written from the documented convention and not measured. Where they differ the probe is right: replace the file with the probe's output and change its header line to say it was measured.
+2. **Build the compiler.** `dotnet build Ez.Driver/Ez.Driver.csproj -c Release`. The program is `Ez.Driver/bin/ez`. Set `EZLIB` to the `Ez.Library` folder and `EZLIBC` to `Ez.Library.C`.
+3. **One program.** A folder `Hello` with `Hello.z` holding `init main() { IO.print("hello") }`, then `ez run Hello` in it. Expect trouble here first: the driver has only ever started a C compiler on Windows (`Ez.Compiler/Building/Builder_C_CC.cs`), and `Ez.h` has a Linux branch for its page allocator that has never been compiled.
+4. **The pass suite.** The runners are Windows batch files (`Ez.Tests/Run-*.bat`), so there is no runner for Linux yet. A pass test is: in `Ez.Tests/Pass/<Group>`, `ez test <Name>` exits with 0. A small `Run-Pass.sh` and `Run-All.sh` beside the batch files is the next piece to write (order of work, item 6). The fail tests (`Run-Fail.bat`) and the project tests (`Run-Project.ps1`, which needs `pwsh`) test the compiler and not the platform, and come after.
+5. **A real program**: one from `Ez.Examples`, then a Rain example (`Ez.Projects/Rain/Examples/Hello`) if SDL3 with a GPU is there. The examples' `.ini` files give Windows paths in `[C]`: move those to `[C.Windows]` and add `[C.Linux]`. Shaders are built with `scons` in the example folder; without them a Rain example stops with "Unhandled fault: Problem".
+
+**Without .NET on the machine:** on Windows, `Ez.Tests\Emit-Pass.ps1 -Target Linux.X64 -Out Folder` writes the C of all pass tests with a `run.sh`; copy the folder over and run `sh run.sh`. That covers steps 1 and 4 and not the compiler itself.
+
+**What to send back:** the output of the probe, the first error of each step that fails with the command that gave it, and the summary line of the suite.
+
+**Things a new session would otherwise have to find out:**
+
+- `AGENTS.md` holds the rules of the repository: the specification first and each rule once, C# in the plain style that ports to Ez, the tests to run.
+- Philip pushes. Commit locally and do not push or open a pull request unless he asks.
+- Ignore `Ez.Examples/_test`.
+- `ez test`, `ez check` and `ez parse` read every file of the folder; `ez build`, `ez run` and `ez write` read only what the program reaches.
+- `EZ_RETURNS=Primitives` (or `Windows64`, `Registers16`) forces the rule for returning a struct, to tell a wrong profile from a wrong compiler.
+- A layout the compiler computed wrongly shows as a failed `EZ_LAYOUT` line when the C is compiled, with the name of the type. That is the check working: fix `Ez.Compiler/Syntax/MemoryLayout.cs` or the profile, not the assert.
+- Known and in `TODO.md`: the fixed-size numbers declare their alignment as their size, which is wrong inside a struct on 32-bit x86; `Registers16` ignores field classes.
+
 ## Questions
 
 1. **User options**: both `-with Editor` and `[Ez] Options = ...` in the entry `.ini`, as proposed?
