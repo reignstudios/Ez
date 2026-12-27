@@ -1,0 +1,24 @@
+# Entities are created on the main thread only.
+using Ez.Threads
+aspect Place
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+entity Ship
+{
+	var me.place Place
+	init(x Int) { me.place = Place(x) }
+}
+
+func spawn(x Int) { ref ship = Ship(x) }
+
+init main()
+{
+	ref ship = Ship(1)
+	all place Place by 64
+	{
+		spawn(place.x)
+	}
+}

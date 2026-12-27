@@ -1,0 +1,110 @@
+# `all ... by` hands the rows to the workers in pieces. Each row is visited once, whatever the piece size, and the
+# body reads plain locals of the function around the loop.
+using Ez.Threads
+
+aspect Place
+{
+	var me.x Int
+	var me.y Int
+	init(x Int) { me.x = x  me.y = 0 }
+}
+
+aspect Speed
+{
+	var me.step Int
+	init(step Int) { me.step = step }
+}
+
+struct Wind
+{
+	var me.push Int
+	var me.lift Int
+}
+
+entity Ship
+{
+	var me.place Place
+	var me.speed Speed
+	init(x Int, step Int) { me.place = Place(x)  me.speed = Speed(step) }
+}
+
+entity Rock
+{
+	var me.place Place
+	init(x Int) { me.place = Place(x) }
+}
+
+var visits Int @shared = 0
+
+func twice(value Int) Int { return value * 2 }
+
+func checkShips(count Int, moved Int) Bool
+{
+	var ok = true
+	var seen = 0
+	all place Place, speed Speed
+	{
+		if place.x != seen + moved * speed.step { ok = false }
+		seen += 1
+	}
+	return ok and seen == count
+}
+
+init main()
+{
+	def ships = 5000
+	def rocks = 333
+	for i = Int.countTo(ships) { ref ship = Ship(i, i % 7 + 1) }
+	for i = Int.countTo(rocks) { ref rock = Rock(i) }
+
+	# A piece of 64 rows, and a local read by every thread.
+	var wind = Wind()
+	wind.push = 3
+	wind.lift = 2
+	var rounds = 4
+	all place Place, speed Speed by 64
+	{
+		for round = Int.countTo(rounds)
+		{
+			if round == 3 { break }
+			place.x += wind.push * speed.step
+		}
+		place.y = twice(wind.lift)
+	}
+	if !checkShips(ships, 9) { C.Lib.exit(1) }
+
+	# The runtime picks the size. Both entity types have a `Place`.
+	all place Place by *
+	{
+		place.y += 1
+		lock visits { visits += 1 }
+	}
+	lock visits { if visits != ships + rocks { C.Lib.exit(2) } }
+
+	var wrong = 0
+	var total = 0
+	all place Place
+	{
+		total += 1
+		if place.y != 5 and place.y != 1 { wrong += 1 }
+	}
+	if wrong != 0 or total != ships + rocks { C.Lib.exit(3) }
+
+	# One row in a piece, and `continue`.
+	all place Place, speed Speed by 1
+	{
+		if speed.step == 1 { continue }
+		place.y = 0 - 1
+	}
+	var skipped = 0
+	all place Place, speed Speed
+	{
+		if speed.step == 1
+		{
+			if place.y != 5 { C.Lib.exit(4) }
+			skipped += 1
+		}
+		else { if place.y != 0 - 1 { C.Lib.exit(5) } }
+	}
+	if skipped != 715 { C.Lib.exit(6) }
+}

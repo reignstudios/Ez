@@ -1,0 +1,28 @@
+# Entities are looped over on the main thread only: a task cannot reach an `all` loop.
+using Ez.Threads
+aspect Place
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+entity Ship
+{
+	var me.place Place
+	init(x Int) { me.place = Place(x) }
+}
+
+func raise() { all place Place { place.x += 1 } }
+
+object Mover
+{
+	init() { }
+	impl as Task { func me.run() { raise() } }
+}
+
+init main()
+{
+	ref ship = Ship(1)
+	var thread = Thread<Mover>(Mover())
+	thread.await()
+}

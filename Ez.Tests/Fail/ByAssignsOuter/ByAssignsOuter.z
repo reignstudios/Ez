@@ -1,0 +1,23 @@
+# The body of an `all ... by` loop runs on several threads at once, so it assigns nothing declared outside it.
+using Ez.Threads
+aspect Place
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+entity Ship
+{
+	var me.place Place
+	init(x Int) { me.place = Place(x) }
+}
+
+init main()
+{
+	ref ship = Ship(1)
+	var total = 0
+	all place Place by 64
+	{
+		total += place.x
+	}
+}

@@ -187,6 +187,11 @@ internal sealed class IrValue
 		this.type = type;
 	}
 
+	internal IrValue shallowCopy()
+	{
+		return (IrValue)this.MemberwiseClone();
+	}
+
 	internal static IrValue ofInteger(BigInteger value, IrType type)
 	{
 		return new IrValue(IrValueKind.Integer, type) { integer = value };
@@ -384,6 +389,7 @@ internal sealed class IrFunction
 	internal List<IrLocal> locals = new(); // Names are unique within the function.
 	internal List<IrLocal> externs = new(); // Globals the body uses that the module may not declare.
 	internal List<IrStatement> body = new();
+	internal List<IrFunction> outlined = new(); // The bodies of its `all ... by` loops, which the workers run.
 
 	private int labelCount;
 	private int temporaryCount;

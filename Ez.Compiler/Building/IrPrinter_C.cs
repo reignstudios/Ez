@@ -74,6 +74,11 @@ internal sealed class IrPrinter_C
 	internal void writeBody(TextWriter writer, IrFunction function)
 	{
 		writer.WriteLine(" {");
+		foreach (var worker in function.outlined)
+		{
+			writer.Write('\t');
+			this.writeFunction(writer, worker, true);
+		}
 		foreach (var global in function.externs)
 		{
 			if (global.type.kind == IrTypeKind.Table)
@@ -99,6 +104,14 @@ internal sealed class IrPrinter_C
 		}
 		this.writeBody(writer, function.body, 1);
 		writer.Write('}');
+
+		// The body of an `all ... by` loop is a function of its own, written after the one that holds the loop.
+		foreach (var worker in function.outlined)
+		{
+			writer.WriteLine();
+			writer.WriteLine();
+			this.writeFunction(writer, worker, false);
+		}
 	}
 
 	// ---

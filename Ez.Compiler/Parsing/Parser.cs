@@ -2691,9 +2691,27 @@ public struct Parser
 
 		var excluded = new System.Collections.Generic.List<Node>();
 		var parameters = this.parseAllParameters(ownModule, ownDefine, ownScope, excluded);
+
+		// `by 64` and `by *`: the rows are handed to the workers in pieces.
+		var isBy = this.isByClauseAhead();
+		var byToken = this.token;
+		Node? by = null;
+		if (isBy)
+		{
+			this.readNextToken();
+			if (this.token.kind == Token.Kind.MultiplyOperator) this.readNextToken();
+			else by = this.tryParseOptionalNode(ownModule, ownDefine, ownScope) ?? throw new Compiler.Error($"Expected a number of rows or `*` after `by`: {byToken.toError()}");
+		}
+
 		var definition = this.parseLocalScope(ownModule, ownDefine);
 		var allAction = new AllAction(ownModule, ownDefine, ownScope, keyToken, parameters, definition);
 		allAction.excluded = excluded.ToArray();
+		if (isBy)
+		{
+			allAction.isBy = true;
+			allAction.byToken = byToken;
+			allAction.by = by;
+		}
 		//if (definition != null) definition.owner = allAction;
 
 		return allAction;
@@ -2704,6 +2722,7 @@ public struct Parser
 		var parameters = new ParamDefine[0];
 		while (!this.isDone && this.token.kind != Token.Kind.OpenBrace)
 		{
+			if (this.isByClauseAhead()) break;
 			// `!Life` leaves out the entity types that have the aspect. It binds nothing.
 			if (this.token.kind == Token.Kind.ExclamationMark)
 			{
@@ -2841,6 +2860,16 @@ public struct Parser
 
 	// `lock` is a statement only where a name follows it, inside a function: `lock count {`, `lock n = Stats.count {`.
 	// Anywhere else it is an ordinary name.
+	// In the header of an `all` loop, `by` starts the clause when a parameter cannot: a parameter named `by`
+	// is followed by its type.
+	private bool isByClauseAhead()
+	{
+		if (this.token.kind != Token.Kind.LowerCaseWord || !this.token.isText("by")) return false;
+		var probe = this;
+		probe.readNextToken();
+		return probe.token.kind != Token.Kind.UpperCaseWord && probe.token.kind != Token.Kind.ConstKeyword;
+	}
+
 	private bool isLockStatementAhead(KeyDefine? ownDefine)
 	{
 		if (ownDefine is not FuncDefine || !this.token.isText("lock")) return false;

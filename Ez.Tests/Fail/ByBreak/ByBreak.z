@@ -1,0 +1,23 @@
+# The rows of an `all ... by` loop run on several threads, so `break` cannot end it.
+using Ez.Threads
+aspect Place
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+entity Ship
+{
+	var me.place Place
+	init(x Int) { me.place = Place(x) }
+}
+
+init main()
+{
+	ref ship = Ship(1)
+	all place Place by 64
+	{
+		if place.x == 1 { break }
+		place.x = 2
+	}
+}

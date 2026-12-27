@@ -252,6 +252,16 @@ all place Place3D, orbit Orbit by 64        # Pieces of 64 rows, handed to the w
 all place Place3D, orbit Orbit by * { ... }   # The runtime picks the size.
 ```
 
+**Built 2026-12-27** (`Lowering.lowerByLoop`, the checks in `ThreadAnalysis.cs`, `Ez_all_run` in `Ez.h`; tests `Pass/Threads/AllBy` and nine under `Fail`: `ByAssignsOuter`, `ByReadsObject`, `ByGlobal`, `ByUpWrites`, `ByCreates`, `ByReturn`, `ByBreak`, `ByInsideLock`, `TaskLoopsEntities`). How it was built, and how it differs from the text below:
+
+- **The loop becomes a C function of its own**, written after the function that holds it. Every worker and the calling thread run all of it, and each takes the pieces that are its: piece `p` of an entity type's rows belongs to thread `p % threads`. Nothing is queued for each piece, and no thread takes another's pieces when it runs out, so rows of very unequal cost are evened out only by pieces being small (`by *` makes four for each thread).
+- **What the body reads of the function around it is reached through a pointer**, which holds because that function waits. So the body may read plain locals, and may assign none: the compiler refuses both an assignment and a read of anything that is not plain data.
+- **A total cannot be summed in a local.** It goes through a `@shared` variable today, which is a lock for each row that adds. A sum that each thread keeps and the loop adds up at the end is the obvious next thing to design.
+- **Freeing an entity in the body is an error**, not deferred to a list for each worker.
+- **The `up` rule is by type**: an `up` parameter of an aspect type that the loop also binds. The compiler does not yet find what a body writes.
+- **Measured on this machine (32 cores)**: 200000 rows, a body of 2000 multiplications, five passes: 12.8 s without `by`, 0.49 s with `by *`.
+- Not supported yet: a `by` loop in an iterator, in a generic type's function, or inside another `by` loop.
+
 - **An `all` without `by` runs on one thread.** `by` takes a number of rows or `*`. The slot can take more later. (An attribute after the last parameter, `@parallel`, would read as that parameter's.)
 - The rows are split among the shared workers, which borrow the storage for the length of the loop.
 - **The compiler finds what the body writes.** It may write and read only the aspects the loop names. A `const` in the header (`orbit const Orbit`) as a written promise is in `TODO.md` until it is needed.

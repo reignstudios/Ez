@@ -1,0 +1,24 @@
+# A loop that reads through `up` the aspect it writes cannot take `by`.
+using Ez.Threads
+aspect Place
+{
+	var me.local Int
+	var me.world Int
+	init(local Int) { me.local = local  me.world = 0 }
+}
+
+entity Rover
+{
+	var me.place Place
+	var me.arm { var it.place Place }
+	init(x Int) { me.place = Place(x)  me.arm.place = Place(10) }
+}
+
+init main()
+{
+	ref rover = Rover(1)
+	all place Place, up parent Place? by 64
+	{
+		if parent { place.world = parent.world + place.local }
+	}
+}

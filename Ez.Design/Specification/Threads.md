@@ -87,6 +87,7 @@ Not followed by these facts yet: a function that is run without a call being wri
 
 - **What the `run` of a `Task` can reach touches no module-level `var` that is not `@shared`.** The error names the variable, the task and the calls that lead to it.
 - A `def`, and a variable of C (`@C`), are not counted.
+- **The storage of entities is the main thread's.** What the `run` of a `Task` can reach has no `all` loop, creates no entity, and frees no entity and no owner of aspects.
 - The same limit as above applies: a function that is run without a written call is not followed.
 
 ## What may move to another thread
@@ -100,3 +101,35 @@ A task moves to its thread with everything it holds, so **the type of a task mus
 - **`@sends` on a type** says it may move although it holds a raw pointer; its author answers for it. Its type arguments are still checked. The collections and `Text` are marked so.
 - **`@stays` on a type** says it may not move although its fields could (a window, a device of a library with a main-thread rule).
 - The error names the field and the reason.
+
+## `all ... by`
+
+```ez
+all place Place, speed Speed by 64      # Pieces of 64 rows.
+{
+	place.x += wind.push * speed.step
+}
+
+all place Place by * { place.y += 1 }   # The size of a piece is picked when the loop runs.
+```
+
+- **An `all` loop without `by` runs on one thread.** With `by`, the rows are handed in pieces to the workers that every `Tasks` shares, and to the thread that runs the loop. The statement ends when every row has been visited.
+- `by` takes a number of rows (an integer expression, read once before the loop; less than 1 counts as 1) or `*`. With `*` a piece is the rows of one entity type divided by four times the number of threads, and at least one row.
+- `by` is a word with this meaning only after the last parameter of an `all` loop, where no type follows it.
+- Each row is visited once. The order of the rows, and which thread runs a row, are not defined.
+- The module that holds the loop names `Ez.Threads` (`using Ez.Threads`).
+
+**The body runs on several threads at once**, so these are errors:
+
+- **Assigning what is declared outside the loop**: a local or a parameter of the function around it, and a field of `me`. A body writes to the aspects the loop names. A total is kept in a `@shared` variable, or counted by a loop without `by`.
+- **Reading what is declared outside the loop when it is not plain data** (a number, a `Bool`, an `enum`, a `struct` of those). An object, a collection and a `Text` are read into plain locals before the loop. `me` counts as declared outside.
+- **`up` with an aspect type the loop also binds** (`all place Place, up parent Place by 64`): a row would read its parent's aspect while another thread writes it. Assigning through an `up` binding is an error in every `by` loop.
+- `return`, `fail` and `yield` in the body, a `fail` or `fault` of a call that the body does not handle, and a `break` that would end the loop. `continue` skips a row.
+- An `all` loop in the body, creating an entity, and freeing one, written in the body or in what it calls.
+- A global that is not `@shared`, read in the body or in what it calls. A `@shared` variable is used inside a `lock`, as everywhere.
+- A call that may wait for a thread or for tasks.
+- The loop written inside a `lock`: it waits for the workers, and its body may need the lock.
+
+Not supported yet: a `by` loop in an iterator, in a function of a generic type, and inside another `by` loop.
+
+Not checked: a function the body calls with a `ref` to a local declared outside the loop, or to the aspect of an `up` binding, may write through it.

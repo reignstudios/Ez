@@ -1,0 +1,28 @@
+# Nothing in the body of an `all ... by` loop leaves the function around it.
+using Ez.Threads
+aspect Place
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+entity Ship
+{
+	var me.place Place
+	init(x Int) { me.place = Place(x) }
+}
+
+func find(wanted Int) Bool
+{
+	all place Place by 64
+	{
+		if place.x == wanted { return true }
+	}
+	return false
+}
+
+init main()
+{
+	ref ship = Ship(1)
+	if find(1) { IO.print("found") }
+}

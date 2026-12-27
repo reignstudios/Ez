@@ -19,10 +19,18 @@ internal static class ThreadAnalysis
 		public readonly List<Call> calls = new();
 	}
 
+	// The body of an `all ... by` loop, which runs on the workers.
+	private sealed class ByBlock
+	{
+		public AllAction all = null!;
+		public readonly List<Call> calls = new();
+	}
+
 	private sealed class Facts
 	{
 		public readonly List<Call> calls = new();
 		public readonly List<LockBlock> blocks = new();
+		public readonly List<ByBlock> loops = new();
 		public readonly List<(VarDefine global, Token token)> globals = new();
 
 		public bool mayLock;
@@ -40,6 +48,8 @@ internal static class ThreadAnalysis
 	{
 		functions.Clear();
 		resolvingLockTarget = false;
+		walkingBy = null;
+		hasBy = false;
 	}
 
 	private static Facts factsOf(FuncDefine function)
@@ -177,6 +187,10 @@ internal static class ThreadAnalysis
 
 		validateTasks();
 		validateReach();
+		foreach (var entry in functions)
+		{
+			foreach (var loop in entry.Value.loops) validateByCalls(loop);
+		}
 	}
 
 	// The functions a call may run: the one it names, or every implementation of a trait's function.
@@ -316,6 +330,166 @@ internal static class ThreadAnalysis
 		}
 	}
 
+	// --- `all ... by`
+
+	private static ByBlock? walkingBy;
+	private static bool hasBy; // The program has an `all ... by` loop.
+
+	// Once the modules of the program are known: a `by` loop makes it a program with threads.
+	internal static void validateProgram()
+	{
+		if (hasBy) Compiler.usesThreads = true;
+	}
+
+	private static int userLoops; // The loops of the program around the node being walked, inside the `by` body.
+
+	// At the header, once its parameters are resolved.
+	internal static void validateBy(AllAction all)
+	{
+		var where = all.byToken.toError();
+		hasBy = true;
+
+		// The loop is a use of `Ez.Threads`, whose workers run it: what that module links is linked.
+		FuncDefine? workers = null;
+		Module? module = null;
+		try { module = Compiler.ezModule?.findModule("Threads"); }
+		catch (Compiler.Error) { } // Not loaded: no module of the program names it.
+		if (module?.definition is CodeScope { funcDefines: not null } threads)
+		{
+			foreach (var candidate in threads.funcDefines)
+			{
+				if (candidate.nameToken.toText() == "workers") workers = candidate;
+			}
+		}
+		if (workers == null) throw new Compiler.Error($"An `all ... by` loop runs on the workers of `Ez.Threads`. Add `using Ez.Threads`: {where}");
+		all.ownModule?.addUsedFuncDefine(workers);
+		if (all.ownDefine is FuncDefine function)
+		{
+			if (function.keyToken.kind == Token.Kind.IterKeyword)
+				throw new Compiler.Error($"An `all ... by` loop in an iterator is not supported yet: {where}");
+			if (function.ownDefine is TypeDefine { genericDefines.Length: > 0 })
+				throw new Compiler.Error($"An `all ... by` loop in a generic type is not supported yet: {where}");
+		}
+
+		// A row that reads its parent's aspect while another thread writes that parent's row.
+		foreach (var up in all.parameters)
+		{
+			if (!up.isUp) continue;
+			var upType = up.getTypeDefine();
+			foreach (var other in all.parameters)
+			{
+				if (other.isUp || other.getTypeDefine() != upType || upType == null) continue;
+				throw new Compiler.Error($"This loop reads `{upType.nameToken.toText()}` of the node above through `up {up.nameToken.toText()}` and may write it through `{other.nameToken.toText()}`, so its rows cannot run at the same time. Remove `by`: {where}");
+			}
+		}
+	}
+
+	private static bool isDeclaredInside(DataDefine variable, AllAction all)
+	{
+		for (var scope = variable.ownScope; scope != null; )
+		{
+			if (scope == all.definition) return true;
+			var owner = scope.owner;
+			if (owner == null || owner is FuncDefine || owner.ownScope == scope) return false;
+			scope = owner.ownScope;
+		}
+		return false;
+	}
+
+	private static bool isUpBinding(DataDefine variable, AllAction all)
+	{
+		foreach (var parameter in all.parameters)
+		{
+			if (parameter.isUp && parameter.nameToken.isText(variable.nameToken)) return true;
+		}
+		return false;
+	}
+
+	private static Name? rootOf(Node? node)
+	{
+		for (;;)
+		{
+			node = TakeAction.unwrapParentheses(node!);
+			if (node is DotOperator dot) node = dot.nodeA;
+			else if (node is Bracket bracket and not Call) node = bracket.node;
+			else break;
+		}
+		return node as Name;
+	}
+
+	private static bool isAssignment(Token token)
+	{
+		switch (token.kind)
+		{
+			case Token.Kind.EqualOperator:
+			case Token.Kind.PlusEqualOperator:
+			case Token.Kind.MinusEqualOperator:
+			case Token.Kind.MultiplyEqualOperator:
+			case Token.Kind.DivideEqualOperator:
+			case Token.Kind.ModuloEqualOperator:
+				return true;
+		}
+		return false;
+	}
+
+	// A name in the body of a `by` loop. The body reads what is around the loop only when it is plain data,
+	// and assigns none of it.
+	private static void checkByName(Name name, FuncDefine function, bool isAssigned)
+	{
+		var all = walkingBy!.all;
+		var by = $"`all ... by` ({all.byToken.toError()})";
+		if (name is TypeName) return;
+
+		DataDefine? outer = null;
+		var isMe = name.isMe;
+		if (!isMe && name.define is DataDefine data)
+		{
+			if (data is VarDefine global && isProgramGlobal(global))
+			{
+				if (!global.hasAttribute<SharedAttribute>())
+					throw new Compiler.Error($"`{name.token.toText()}` is a global that is not `@shared`, and the body of an {by} runs on other threads. Read it into a local before the loop, or mark it `@shared` and use it inside a `lock`: {name.token.toError()}");
+				return;
+			}
+			if (data.isMember()) isMe = true;
+			else if (data.isLocal() && !isDeclaredInside(data, all)) outer = data;
+			else if (isAssigned && isUpBinding(data, all))
+				throw new Compiler.Error($"`{name.token.toText()}` is the node above, which other rows of the {by} read at the same time, so it is not assigned here: {name.token.toError()}");
+		}
+
+		if (isMe)
+		{
+			if (function.ownDefine is not TypeDefine owner) return;
+			if (isAssigned)
+				throw new Compiler.Error($"The body of an {by} runs on several threads at once, so it does not assign a field of `me`. Write to an aspect the loop names: {name.token.toError()}");
+			var reason = notPlain(owner.selfTypeName, 0);
+			if (reason != null)
+				throw new Compiler.Error($"The body of an {by} runs on other threads and reads what is around the loop only when it is plain data, and {reason}. Read the field of `me` into a local before the loop: {name.token.toError()}");
+			return;
+		}
+		if (outer == null) return;
+
+		var text = outer.nameToken.toText();
+		if (isAssigned)
+			throw new Compiler.Error($"`{text}` is declared outside the {by}, whose body runs on several threads at once, so it is not assigned here. Write to an aspect the loop names: {name.token.toError()}");
+		var why = notPlain(outer.getTypeName(), 0);
+		if (why != null)
+			throw new Compiler.Error($"The body of an {by} runs on other threads and reads what is around the loop only when it is plain data (numbers, `Bool`, an `enum`, a `struct` of those), and {why}: {name.token.toError()}");
+	}
+
+	private static void validateByCalls(ByBlock loop)
+	{
+		var by = $"`all ... by` ({loop.all.byToken.toError()})";
+		foreach (var call in loop.calls)
+		{
+			foreach (var callee in targetsOf(call))
+			{
+				if (functions.TryGetValue(callee, out var facts) && facts.mayWait)
+					throw new Compiler.Error($"This call may wait for a thread, in the body of an {by} ({waitChain(callee)}). The body runs on the workers, which a wait would hold up: {call.openToken.toError()}");
+				reach(callee, $"the body of an {by}", new HashSet<FuncDefine>(), new List<FuncDefine>());
+			}
+		}
+	}
+
 	// --- Reach
 
 	private static void validateReach()
@@ -327,31 +501,35 @@ internal static class ThreadAnalysis
 			{
 				var seen = new HashSet<FuncDefine>();
 				var path = new List<FuncDefine>();
-				reach(entry, impl, seen, path);
+				reach(entry, $"the task `{impl.type.nameToken.toText()}`", seen, path);
 			}
 		}
 	}
 
-	private static void reach(FuncDefine function, TraitImpl task, HashSet<FuncDefine> seen, List<FuncDefine> path)
+	private static void reach(FuncDefine function, string who, HashSet<FuncDefine> seen, List<FuncDefine> path)
 	{
 		if (!seen.Add(function)) return;
 		if (!functions.TryGetValue(function, out var facts)) return;
 		path.Add(function);
+		var route = "";
+		foreach (var step in path)
+		{
+			if (route.Length != 0) route += ", which calls ";
+			route += $"`{step.nameToken.toText()}`";
+		}
 		if (facts.globals.Count != 0)
 		{
 			var (global, token) = facts.globals[0];
-			var route = "";
-			foreach (var step in path)
-			{
-				if (route.Length != 0) route += ", which calls ";
-				route += $"`{step.nameToken.toText()}`";
-			}
 			var name = global.nameToken.toText();
-			throw new Compiler.Error($"`{name}` is a global that is not `@shared`, and the task `{task.type.nameToken.toText()}` can reach it on its thread through {route}. Mark it `var {name} ... @shared` and use it inside `lock {name} {{ }}`, or keep it in the task: {token.toError()}");
+			throw new Compiler.Error($"`{name}` is a global that is not `@shared`, and {who} can reach it on another thread through {route}. Mark it `var {name} ... @shared` and use it inside `lock {name} {{ }}`, or pass the value in: {token.toError()}");
 		}
+		// The storage of entities is the main thread's.
+		var entities = AllLoopAnalysis.entityUse(function);
+		if (entities != null)
+			throw new Compiler.Error($"`{function.nameToken.toText()}` {entities}, and {who} can reach it on another thread through {route}. Entities are created, freed and looped over on the main thread only: {function.nameToken.toError()}");
 		foreach (var call in facts.calls)
 		{
-			foreach (var callee in targetsOf(call)) reach(callee, task, seen, path);
+			foreach (var callee in targetsOf(call)) reach(callee, who, seen, path);
 		}
 		path.RemoveAt(path.Count - 1);
 	}
@@ -405,19 +583,51 @@ internal static class ThreadAnalysis
 				break;
 			case ForAction loop:
 				walk(loop.condition, facts, function, inside);
+				var isUserLoop = walkingBy != null && !loop.keyToken.isGenerated();
+				if (isUserLoop) userLoops += 1;
 				walkScope(loop.definition, facts, function, inside);
+				if (isUserLoop) userLoops -= 1;
 				break;
 			case AllAction all:
-				walkScope(all.definition, facts, function, inside);
+				if (walkingBy != null)
+					throw new Compiler.Error($"An `all` loop is written in the body of an `all ... by` ({walkingBy.all.byToken.toError()}), which runs on other threads. Entities are looped over on the main thread only: {all.keyToken.toError()}");
+				if (!all.isBy)
+				{
+					walkScope(all.definition, facts, function, inside);
+					break;
+				}
+				// The loop waits for the workers, and its body may lock.
+				if (inside != null)
+					throw new Compiler.Error($"An `all ... by` loop is written inside `lock {lockedNames(inside.node)}`. It waits for the workers, and its body may need the lock: run the loop after the block: {all.byToken.toError()}");
+				if (!facts.mayWait)
+				{
+					facts.mayWait = true;
+					facts.waitCause = all.byToken;
+				}
+				var byBlock = new ByBlock();
+				byBlock.all = all;
+				facts.loops.Add(byBlock);
+				walkingBy = byBlock;
+				userLoops = 0;
+				walkScope(all.definition, facts, function, null);
+				walkingBy = null;
+				break;
+			case BreakAction leave:
+				if (walkingBy != null && !leave.isContinue && userLoops == 0)
+					throw new Compiler.Error($"The rows of an `all ... by` ({walkingBy.all.byToken.toError()}) run on several threads at once, so `break` cannot end the loop. Use `continue` to skip a row: {leave.keyToken.toError()}");
 				break;
 
 			case VarDefine variable:
 				walk(variable.assignment?.node, facts, function, inside);
 				break;
 			case ReturnAction ret:
+				if (walkingBy != null)
+					throw new Compiler.Error($"The body of an `all ... by` ({walkingBy.all.byToken.toError()}) runs on other threads, so nothing in it leaves the function around the loop: no `return`, `fail` or `yield`: {ret.keyToken.toError()}");
 				walk(ret.result, facts, function, inside);
 				break;
 			case FreeAction free:
+				if (walkingBy != null && AllLoopAnalysis.freedTypes(free.node).Count != 0)
+					throw new Compiler.Error($"An entity is freed in the body of an `all ... by` ({walkingBy.all.byToken.toError()}), which runs on other threads. Entities are freed on the main thread only: mark the row and free it in a loop without `by`: {free.keyToken.toError()}");
 				walk(free.node, facts, function, inside);
 				break;
 			case TakeAction take:
@@ -446,15 +656,26 @@ internal static class ThreadAnalysis
 				walk(unary.node, facts, function, inside);
 				break;
 			case BinaryOperator binary:
+				if (walkingBy != null && isAssignment(binary.token))
+				{
+					var target = rootOf(binary.nodeA);
+					if (target != null) checkByName(target, function, true);
+				}
 				walk(binary.nodeA, facts, function, inside);
 				walk(binary.nodeB, facts, function, inside);
 				break;
 			case DotOperator dot:
 				walk(dot.nodeA, facts, function, inside);
-				walk(dot.nodeB, facts, function, inside);
+				// The name after the dot is a field of what is before it, not a name of its own.
+				if (dot.nodeB is Name field and not TypeName)
+				{
+					if (field.implicitInitializer != null) recordCall(field.implicitInitializer, facts, inside);
+				}
+				else walk(dot.nodeB, facts, function, inside);
 				if (dot.implicitInitializer != null) recordCall(dot.implicitInitializer, facts, inside);
 				break;
 			case Name name:
+				if (walkingBy != null) checkByName(name, function, false);
 				if (name.implicitInitializer != null) recordCall(name.implicitInitializer, facts, inside);
 				break;
 		}
@@ -463,6 +684,12 @@ internal static class ThreadAnalysis
 	private static void recordCall(Call call, Facts facts, LockBlock? inside)
 	{
 		facts.calls.Add(call);
+		if (walkingBy != null)
+		{
+			walkingBy.calls.Add(call);
+			if (call.funcDefine is { keyToken.kind: Token.Kind.InitKeyword, ownDefine: TypeDefine made } && made.isEntity())
+				throw new Compiler.Error($"An entity is created in the body of an `all ... by` ({walkingBy.all.byToken.toError()}), which runs on other threads. Entities are created on the main thread only: {call.openToken.toError()}");
+		}
 		if (inside != null) inside.calls.Add(call);
 		if (call.funcDefine != null && isWaitCall(call.funcDefine) && !facts.mayWait)
 		{

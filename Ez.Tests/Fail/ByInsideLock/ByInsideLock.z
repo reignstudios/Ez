@@ -1,0 +1,24 @@
+# An `all ... by` loop waits for the workers, so it is not written inside a `lock`.
+using Ez.Threads
+aspect Place
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+entity Ship
+{
+	var me.place Place
+	init(x Int) { me.place = Place(x) }
+}
+
+var count Int @shared = 0
+
+init main()
+{
+	ref ship = Ship(1)
+	lock count
+	{
+		all place Place by 64 { place.x = 2 }
+	}
+}

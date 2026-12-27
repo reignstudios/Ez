@@ -78,6 +78,16 @@ internal static class AllLoopAnalysis
 		return typeName != null && !typeName.hasPointerMarks() && typeName.getTypeDefine() is GenericDefine { valueType: null };
 	}
 
+	// What a function does to the storage of entities, in words, or null. Code on another thread may do none of it.
+	internal static string? entityUse(FuncDefine function)
+	{
+		if (!functions.TryGetValue(function, out var facts)) return null;
+		if (facts.loops.Count != 0) return "has an `all` loop";
+		if (facts.creates.Count != 0) return "creates an entity";
+		if (facts.kills.Count != 0 || facts.defers.Count != 0) return "frees an entity, or an owner of aspects";
+		return null;
+	}
+
 	private static HashSet<TypeDefine> createdBy(FuncDefine function)
 	{
 		if (functions.TryGetValue(function, out var facts)) return facts.creates;

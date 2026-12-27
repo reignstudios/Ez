@@ -27,5 +27,6 @@ The standard library is small. It lives in the module `Ez`, whose names are foun
 | [RAM](RAM.md) | The allocators and the layout constants |
 | [Threads](Threads.md) | Running a task on another thread |
 | [Shared data and lock](SharedData.md) | `@shared` variables and the `lock` statement |
+| [Parallel all loops](ParallelLoops.md) | `all ... by`: the rows of a loop on every core |
 
 The C standard library is declared in the module `C`. See [C interop](../C-Interop/index.md).

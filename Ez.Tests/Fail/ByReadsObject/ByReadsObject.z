@@ -1,0 +1,23 @@
+# The body of an `all ... by` loop reads what is around the loop only when it is plain data.
+using Ez.Threads
+aspect Place
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+entity Ship
+{
+	var me.place Place
+	init(x Int) { me.place = Place(x) }
+}
+
+init main()
+{
+	ref ship = Ship(1)
+	var names = List<Int>()
+	all place Place by 64
+	{
+		names.add(place.x)
+	}
+}

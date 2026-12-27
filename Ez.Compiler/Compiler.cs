@@ -907,6 +907,7 @@ public class Compiler
 				});
 			}
 		}
+		ThreadAnalysis.validateProgram();
 		return buildPlan;
 
 		void collectSelectedModules(Module module, List<Module> modules, List<Module> linkedModules)

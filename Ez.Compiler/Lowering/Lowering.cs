@@ -1946,6 +1946,7 @@ internal sealed class Lowering
 		if (node is VarDefine varDef) this.lowerLocal(varDef);
 		else if (node is MatchAction matchAction) this.lowerMatch(matchAction);
 		else if (node is ForAction forAction) this.lowerLoop(forAction);
+		else if (node is AllAction { isBy: true } byLoop) this.lowerByLoop(byLoop);
 		else if (node is AllAction allAction) this.lowerScope(allAction.definition); // Already rewritten into plain loops.
 		else if (node is BreakAction breakAction) this.lowerBreak(breakAction);
 		else if (node is ReturnAction returnAction) this.lowerReturn(returnAction);
@@ -2214,12 +2215,20 @@ internal sealed class Lowering
 			if (bodyNode is AllAdvance found) loopAdvance = found;
 		}
 		this.loopAdvances.Add(loopAdvance);
+		var isSliced = loopAdvance != null && this.sliceLoop == loopAdvance.all;
+		if (isSliced)
+		{
+			this.statements = outer;
+			this.lowerSliceStart(loopAdvance!);
+			this.statements = body;
+		}
 
 		if (forAction.condition != null)
 		{
 			var condition = this.lowerTruth(forAction.condition);
 			body.Add(IrStatement.branch(IrValue.unary(IrUnaryOp.Not, condition, this.boolType()), new List<IrStatement> { IrStatement.leave(label) }, null));
 		}
+		if (isSliced) this.lowerSliceFilter(loopAdvance!);
 		this.lowerScope(forAction.definition);
 
 		this.loops.RemoveAt(this.loops.Count - 1);
@@ -3653,6 +3662,216 @@ internal sealed class Lowering
 	}
 
 	// The end of a pass through an `all` loop's body (see `AllAdvance`).
+	// --- `all ... by`
+	//
+	// The loop, already rewritten into plain loops over the rows of each entity type, becomes a function of its
+	// own. Every worker runs all of it, and each takes the pieces of rows that are its: piece `p` of a type's
+	// rows belongs to slice `p % slices`. What the body reads of the function around it is reached through a
+	// pointer, which holds while that function waits for the loop.
+
+	private AllAction? sliceLoop;
+	private IrLocal sliceLocal = null!;
+	private IrLocal slicesLocal = null!;
+	private IrLocal pieceLocal = null!; // The rows in one piece.
+	private IrLocal pieceEndLocal = null!; // The end of the piece being worked on.
+	private IrLocal? pieceGiven; // The piece size written in the header, read in the function around the loop.
+
+	private void lowerByLoop(AllAction all)
+	{
+		if (this.sliceLoop != null) throw new Compiler.Error($"An `all ... by` loop inside another is not supported: {all.byToken.toError()}");
+		if (this.expansion != null) throw new Compiler.Error($"An `all ... by` loop in an iterator is not supported yet: {all.byToken.toError()}");
+
+		var around = this.function;
+		var size = this.sizeType();
+
+		this.pieceGiven = null;
+		if (all.by != null)
+		{
+			this.pieceGiven = around.addTemporary(size);
+			this.statements.Add(IrStatement.assign(IrPlace.ofLocal(this.pieceGiven), this.coerce(this.lowerValue(all.by), size)));
+		}
+
+		var outerCount = around.locals.Count;
+		var worker = new IrFunction($"{around.name}__by{around.outlined.Count}", IrType.voidType);
+		worker.isLocal = false;
+		worker.token = all.byToken;
+		worker.externs = around.externs;
+		var context = worker.addParameter("ez_context", IrType.pointer(voidPointerType));
+		this.sliceLocal = worker.addParameter("ez_slice", size);
+		this.slicesLocal = worker.addParameter("ez_slices", size);
+		this.pieceLocal = around.addLocal($"ez_piece{around.outlined.Count}", size);
+		this.pieceEndLocal = around.addLocal($"ez_pieceEnd{around.outlined.Count}", size);
+
+		var outer = this.statements;
+		var outerLoops = new List<int>(this.loops);
+		var outerAdvances = new List<AllAdvance?>(this.loopAdvances);
+		var body = new List<IrStatement>();
+		this.statements = body;
+		this.loops.Clear();
+		this.loopAdvances.Clear();
+		this.sliceLoop = all;
+
+		if (this.pieceGiven != null) body.Add(IrStatement.call("Ez_all_given", new[] { IrValue.read(IrPlace.ofLocal(this.pieceGiven)) }, IrPlace.ofLocal(this.pieceLocal)));
+		else body.Add(IrStatement.assign(IrPlace.ofLocal(this.pieceLocal), IrValue.ofInteger(1, size)));
+		body.Add(IrStatement.assign(IrPlace.ofLocal(this.pieceEndLocal), IrValue.ofInteger(0, size)));
+		this.lowerScope(all.definition);
+
+		this.sliceLoop = null;
+		this.statements = outer;
+		this.loops.Clear();
+		this.loops.AddRange(outerLoops);
+		this.loopAdvances.Clear();
+		this.loopAdvances.AddRange(outerAdvances);
+
+		// What the body declared moves with it.
+		var own = new HashSet<IrLocal>();
+		for (var i = outerCount; i < around.locals.Count; ++i) own.Add(around.locals[i]);
+		worker.locals.AddRange(around.locals.GetRange(outerCount, around.locals.Count - outerCount));
+		around.locals.RemoveRange(outerCount, around.locals.Count - outerCount);
+		foreach (var parameter in worker.parameters) own.Add(parameter);
+
+		var labels = new HashSet<int>();
+		collectLabels(body, labels);
+		var captured = new List<IrLocal>();
+		var pointers = new Dictionary<IrLocal, IrLocal>();
+		this.outline(body, own, labels, captured, pointers, worker, all);
+
+		var prologue = new List<IrStatement>();
+		for (var i = 0; i < captured.Count; ++i)
+		{
+			var entry = IrPlace.ofElement(IrValue.read(IrPlace.ofLocal(context)), IrValue.ofInteger(i, size), voidPointerType);
+			var pointer = pointers[captured[i]];
+			prologue.Add(IrStatement.assign(IrPlace.ofLocal(pointer), IrValue.cast(IrValue.read(entry), pointer.type)));
+		}
+		worker.body.AddRange(prologue);
+		worker.body.AddRange(body);
+		around.outlined.Add(worker);
+
+		// `context = Ez_all_context(n)`, an address in each entry, `Ez_all_run(worker, context)`.
+		var contextType = IrType.pointer(voidPointerType);
+		var held = IrPlace.ofLocal(around.addTemporary(contextType));
+		this.statements.Add(IrStatement.call("Ez_all_context", new[] { IrValue.ofInteger(captured.Count, size) }, held));
+		for (var i = 0; i < captured.Count; ++i)
+		{
+			var entry = IrPlace.ofElement(IrValue.read(held), IrValue.ofInteger(i, size), voidPointerType);
+			this.statements.Add(IrStatement.assign(entry, IrValue.cast(IrValue.addressOf(IrPlace.ofLocal(captured[i])), voidPointerType)));
+		}
+		this.statements.Add(IrStatement.call("Ez_all_run", new[] { IrValue.ofSymbol(worker.name, voidPointerType), IrValue.read(held) }, null));
+	}
+
+	// Before a loop over the rows of one entity type: no piece is being worked on, and `by *` picks its size.
+	private void lowerSliceStart(AllAdvance advance)
+	{
+		var size = this.sizeType();
+		this.statements.Add(IrStatement.assign(IrPlace.ofLocal(this.pieceEndLocal), IrValue.ofInteger(0, size)));
+		if (this.pieceGiven != null) return;
+		var count = IrValue.cast(this.lowerValue(advance.count), size);
+		this.statements.Add(IrStatement.call("Ez_all_piece", new[] { count, IrValue.read(IrPlace.ofLocal(this.slicesLocal)) }, IrPlace.ofLocal(this.pieceLocal)));
+	}
+
+	// At the start of a pass: `if index >= pieceEnd { p = index / piece; if p % slices != slice { index = (p + 1) * piece; continue } pieceEnd = (p + 1) * piece }`
+	private void lowerSliceFilter(AllAdvance advance)
+	{
+		var size = this.sizeType();
+		var truth = this.boolType();
+		var index = this.placeOf(this.lowerValue(advance.index));
+		var row = IrValue.cast(IrValue.read(index), size);
+		var piece = IrValue.read(IrPlace.ofLocal(this.pieceLocal));
+		var pieceEnd = IrPlace.ofLocal(this.pieceEndLocal);
+
+		var number = IrPlace.ofLocal(this.function.addTemporary(size));
+		var next = IrValue.binary(IrBinaryOp.Multiply, IrValue.binary(IrBinaryOp.Add, IrValue.read(number), IrValue.ofInteger(1, size), size), piece, size);
+		var others = new List<IrStatement>();
+		others.Add(IrStatement.assign(index, IrValue.cast(next, index.type)));
+		others.Add(IrStatement.next());
+
+		var find = new List<IrStatement>();
+		find.Add(IrStatement.assign(number, IrValue.binary(IrBinaryOp.Divide, row, piece, size)));
+		var owner = IrValue.binary(IrBinaryOp.Modulo, IrValue.read(number), IrValue.read(IrPlace.ofLocal(this.slicesLocal)), size);
+		find.Add(IrStatement.branch(IrValue.binary(IrBinaryOp.NotEqual, owner, IrValue.read(IrPlace.ofLocal(this.sliceLocal)), truth), others, null));
+		find.Add(IrStatement.assign(pieceEnd, next));
+
+		this.statements.Add(IrStatement.branch(IrValue.binary(IrBinaryOp.GreaterEqual, row, IrValue.read(pieceEnd), truth), find, null));
+	}
+
+	private static void collectLabels(List<IrStatement>? statements, HashSet<int> labels)
+	{
+		if (statements == null) return;
+		foreach (var statement in statements)
+		{
+			if (statement.kind == IrStatementKind.Loop || statement.kind == IrStatementKind.Block) labels.Add(statement.label);
+			collectLabels(statement.body, labels);
+			collectLabels(statement.elseBody, labels);
+			if (statement.cases != null)
+			{
+				foreach (var switchCase in statement.cases) collectLabels(switchCase.body, labels);
+			}
+		}
+	}
+
+	// Rewrites the statements of a `by` loop for the function they move to: a local of the function around the
+	// loop is reached through a pointer.
+	private void outline(List<IrStatement>? statements, HashSet<IrLocal> own, HashSet<int> labels, List<IrLocal> captured, Dictionary<IrLocal, IrLocal> pointers, IrFunction worker, AllAction all)
+	{
+		if (statements == null) return;
+		foreach (var statement in statements)
+		{
+			if (statement.kind == IrStatementKind.Return || (statement.kind == IrStatementKind.Break && !labels.Contains(statement.label)))
+			{
+				var where = statement.token != null ? statement.token.Value.toError() : all.byToken.toError();
+				throw new Compiler.Error($"The body of an `all ... by` loop runs on other threads, so nothing in it leaves the function around the loop: no `return`, and no `fail` or `fault` that is not handled in the body: {where}");
+			}
+			if (statement.place != null) statement.place = this.outlinePlace(statement.place, own, captured, pointers, worker);
+			if (statement.value != null) statement.value = this.outlineValue(statement.value, own, captured, pointers, worker);
+			if (statement.arguments != null)
+			{
+				for (var i = 0; i < statement.arguments.Length; ++i) statement.arguments[i] = this.outlineValue(statement.arguments[i], own, captured, pointers, worker);
+			}
+			this.outline(statement.body, own, labels, captured, pointers, worker, all);
+			this.outline(statement.elseBody, own, labels, captured, pointers, worker, all);
+			if (statement.cases != null)
+			{
+				foreach (var switchCase in statement.cases) this.outline(switchCase.body, own, labels, captured, pointers, worker, all);
+			}
+		}
+	}
+
+	private IrPlace outlinePlace(IrPlace place, HashSet<IrLocal> own, List<IrLocal> captured, Dictionary<IrLocal, IrLocal> pointers, IrFunction worker)
+	{
+		switch (place.kind)
+		{
+			case IrPlaceKind.Local:
+				if (own.Contains(place.local!)) return place;
+				if (!pointers.TryGetValue(place.local!, out var pointer))
+				{
+					pointer = worker.addLocal($"ez_of_{place.local!.name}", IrType.pointer(place.local.type));
+					pointers.Add(place.local, pointer);
+					captured.Add(place.local);
+				}
+				return IrPlace.ofTarget(IrValue.read(IrPlace.ofLocal(pointer)));
+			case IrPlaceKind.Field:
+				return IrPlace.ofField(this.outlinePlace(place.parent!, own, captured, pointers, worker), place.symbol!, place.type);
+			case IrPlaceKind.Element:
+				return IrPlace.ofElement(this.outlineValue(place.value!, own, captured, pointers, worker), this.outlineValue(place.index!, own, captured, pointers, worker), place.type);
+			case IrPlaceKind.Target:
+				var target = IrPlace.ofTarget(this.outlineValue(place.value!, own, captured, pointers, worker));
+				target.type = place.type;
+				return target;
+			default:
+				return place;
+		}
+	}
+
+	private IrValue outlineValue(IrValue value, HashSet<IrLocal> own, List<IrLocal> captured, Dictionary<IrLocal, IrLocal> pointers, IrFunction worker)
+	{
+		if (value.place == null && value.a == null && value.b == null) return value;
+		var copy = (IrValue)value.shallowCopy();
+		if (value.place != null) copy.place = this.outlinePlace(value.place, own, captured, pointers, worker);
+		if (value.a != null) copy.a = this.outlineValue(value.a, own, captured, pointers, worker);
+		if (value.b != null) copy.b = this.outlineValue(value.b, own, captured, pointers, worker);
+		return copy;
+	}
+
 	private void lowerAllAdvance(AllAdvance advance)
 	{
 		var index = this.placeOf(this.lowerValue(advance.index));

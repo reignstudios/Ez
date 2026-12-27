@@ -1,0 +1,30 @@
+# The body of an `all ... by` loop touches no global that is not `@shared`, also not through a call.
+using Ez.Threads
+aspect Place
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+entity Ship
+{
+	var me.place Place
+	init(x Int) { me.place = Place(x) }
+}
+
+var limit Int = 10
+
+func clamp(value Int) Int
+{
+	if value > limit { return limit }
+	return value
+}
+
+init main()
+{
+	ref ship = Ship(1)
+	all place Place by *
+	{
+		place.x = clamp(place.x)
+	}
+}

@@ -528,11 +528,18 @@ static inline void Ez_thread_close(void *started)
 
 struct EzTaskGroup { size_t pending; };
 
+/* The body of an `all ... by` loop: it runs the rows that belong to `slice` of `slices`. */
+typedef void EzAllBody(void **context, size_t slice, size_t slices);
+
 struct EzQueuedTask
 {
 	struct EzQueuedTask *next;
 	struct EzTrait task;
 	struct EzTaskGroup *group;
+	EzAllBody *body; /* Not NULL: one slice of a loop, in place of a task. */
+	void **context;
+	size_t slice;
+	size_t slices;
 };
 
 struct EzWorkers
@@ -592,7 +599,8 @@ static void *Ez__worker_entry(void *unused)
 		if (Ez__workers.first == NULL) Ez__workers.last = NULL;
 		Ez__workers_unlock();
 
-		((void (*)(void*))queued->task.table[2])(queued->task.ptr);
+		if (queued->body != NULL) queued->body(queued->context, queued->slice, queued->slices);
+		else ((void (*)(void*))queued->task.table[2])(queued->task.ptr);
 
 		Ez__workers_lock();
 		if (--queued->group->pending == 0) Ez__workers_wakeAll(groupDone);
@@ -649,6 +657,7 @@ static inline void Ez_tasks_add(void *opened, struct EzTrait task)
 	queued->next = NULL;
 	queued->task = task;
 	queued->group = (struct EzTaskGroup*)opened;
+	queued->body = NULL;
 
 	Ez__workers_lock();
 	if (Ez__workers.count == 0) Ez__workers_start();
@@ -667,6 +676,67 @@ static inline void Ez_tasks_await(void *opened)
 	Ez__workers_lock();
 	while (group->pending != 0) Ez__workers_wait(groupDone);
 	Ez__workers_unlock();
+}
+
+/* --- `all ... by` --- */
+
+/* Where the loop keeps the address of each local its body reads. */
+static inline void **Ez_all_context(size_t count)
+{
+	void **context = (void**)malloc(sizeof(void*) * (count != 0 ? count : 1));
+	if (context == NULL) abort();
+	return context;
+}
+
+/* `by 64`: the size written in the header, kept to what a row index can hold. */
+static inline size_t Ez_all_given(size_t piece)
+{
+	if (piece == 0) return 1;
+	return piece < 0x40000000u ? piece : 0x40000000u;
+}
+
+/* `by *`: the rows of one entity type in a piece. Four pieces for each slice evens out rows of unequal cost. */
+static inline size_t Ez_all_piece(size_t rows, size_t slices)
+{
+	size_t piece = rows / (slices * 4);
+	return piece != 0 ? piece : 1;
+}
+
+/* Runs the loop on the workers and on the calling thread, and returns when every slice has ended. */
+static inline void Ez_all_run(EzAllBody *body, void **context)
+{
+	struct EzTaskGroup group;
+	struct EzQueuedTask *queued;
+	size_t slices, i;
+
+	Ez__workers_lock();
+	if (Ez__workers.count == 0) Ez__workers_start();
+	slices = Ez__workers.count + 1;
+	group.pending = 0;
+	for (i = 1; i < slices; ++i)
+	{
+		queued = (struct EzQueuedTask*)malloc(sizeof(struct EzQueuedTask));
+		if (queued == NULL) abort();
+		queued->next = NULL;
+		queued->group = &group;
+		queued->body = body;
+		queued->context = context;
+		queued->slice = i;
+		queued->slices = slices;
+		group.pending += 1;
+		if (Ez__workers.last != NULL) Ez__workers.last->next = queued;
+		else Ez__workers.first = queued;
+		Ez__workers.last = queued;
+	}
+	Ez__workers_wakeAll(hasWork);
+	Ez__workers_unlock();
+
+	body(context, 0, slices);
+
+	Ez__workers_lock();
+	while (group.pending != 0) Ez__workers_wait(groupDone);
+	Ez__workers_unlock();
+	free(context);
 }
 
 static inline void Ez_tasks_close(void *opened)

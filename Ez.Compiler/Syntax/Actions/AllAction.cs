@@ -13,6 +13,9 @@ public class AllAction : KeyAction
 	internal readonly System.Collections.Generic.List<VarDefine> bindings = new(); // The variables of the loop.
 	internal VarDefine? entityBinding; // The one that is the entity itself: the owner, or the entity parameter.
 	internal bool mayGrow; // The body may create an entity the loop may visit (found by `AllLoopAnalysis`).
+	internal bool isBy; // `by 64` or `by *`: the rows are handed to the workers in pieces.
+	internal Token byToken;
+	internal Node? by; // The number of rows in a piece; null for `*`.
 
 	private static readonly System.Collections.Generic.Dictionary<TypeDefine, TypeDefine> ownerTraits = new(); // The trait of each `All` type that binds an owner.
 	internal static readonly Token _owners_NameToken = Token.Name("_owners");
@@ -1233,6 +1236,8 @@ public class AllAction : KeyAction
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
+		this.by?.resolveStructure(ownModule, ownScope, null);
+
 		// A parameter of trait type binds the entity that owns the row.
 		if (this.owner == null)
 		{
@@ -1336,6 +1341,8 @@ public class AllAction : KeyAction
 		}
 		this.owner?.resolveStatements(ownModule, ownScope, null, caller);
 		foreach (var param in this.upTraits) param.resolveStatements(ownModule, ownScope, null, caller);
+		this.by?.resolveStatements(ownModule, ownScope, null, caller);
+		if (this.isBy) ThreadAnalysis.validateBy(this);
 
 		this.definition.resolveStatements(ownModule, ownScope);
 	}
