@@ -3,11 +3,23 @@ using @C("time.h")
 struct Clock @integer(true) @C("clock_t", 4, 4)
 struct Time  @integer(true) @C("time_t", 8, 8)
 
-var clocksPerSec Double @C("CLOCKS_PER_SEC") # TODO: Make `def`
+var clocksPerSec Clock @C("CLOCKS_PER_SEC") # TODO: Make `def`
 
 func clock() Clock @C("clock")
 
 func time(t Time*) Time @C("time")
 func diffTime(a Time, b Time) Double @C("difftime")
+
+# A time as seconds and nanoseconds.
+struct TimeSpec @C("struct timespec")
+{
+	var me.seconds Time @C("tv_sec")
+	var me.nanoseconds Long @C("tv_nsec")
+}
+
+var timeUTC Int @C("TIME_UTC") # TODO: Make `def`
+
+# Fills `ts` with the time of the wall clock. Gives `base`, or 0 when it fails.
+func timespecGet(ts TimeSpec*, base Int) Int @C("timespec_get") # C11
 
 # TODO: Add other functions.
