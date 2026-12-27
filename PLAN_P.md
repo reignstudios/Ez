@@ -79,7 +79,7 @@ Claims = Window-Gizmos.z
 | Written | Looked up in | Built in |
 |---|---|---|
 | `$Name` (an UpperCase word) | `[Defs]` sections | this step |
-| `$"ABC123"` (a text) | `[IDs]` sections | the Rain steps (`PLAN_PREFAB.md`, section 10, which writes it `$ID"..."`; this form replaces it) |
+| `$"ABC123"` (a text) | `[IDs]` sections | the Rain steps (`PLAN_ALL.md`, "Rain: `$ID`, script files, and the compiler as a library", which writes it `$ID"..."`; this form replaces it) |
 | `$if`, `$else`, `$end` (lowerCase) | options | not built: section 5 |
 
 ### `$Name`
@@ -165,7 +165,7 @@ An earlier note in `PLAN_ALL.md` wanted the probe to measure how each struct sha
 	- The padding of a handful of struct shapes (a byte then an 8-byte number, a byte then a pointer, an 8-byte number in a union, a flexible array at the end), which is what tells us the in-struct alignments.
 	- What the compiler calls itself and which C standard it runs as.
 	- Whether the pieces `Ez.h` needs are there: `mmap` or `VirtualAlloc` and the page size, a thread-local keyword (for step 5), 64-bit integers, `atexit`.
-- **For step 5** (built 2026-12-27; `PLAN_5.md`, 5a). Checks 40 to 44 and the `[Probe]` lines `Threads`, `StaticLock`, `Cores` and `ThreadLocalCost`. On Windows x64 with GCC 16.2 (MinGW-w64, MSYS2) the cost is about 1.2 times a plain read, at `-O0` and `-O2`: this GCC does not emulate thread-local storage with a call. On Linux x64 (Fedora 45, glibc 2.44, 8 cores, 2026-12-27) the pthread half passes with GCC 16.2.1 and Clang 23.1.8, at `-O0` and `-O2`, linked with `-pthread` and without it (this glibc holds the threads itself): `Threads = pthread`, `StaticLock = PTHREAD_MUTEX_INITIALIZER` of 40 bytes, and a cost of 0.93 to 1.00 times a plain read (1.2 to 1.9 nanoseconds for either). A build with `-DPROBE_NO_THREADS` passes too, and the emitted `run.sh` passes its 168 tests with both compilers. Beside the thread-local keyword, the probe reports:
+- **For step 5** (built 2026-12-27; `Threads.md`, "State for each thread"). Checks 40 to 44 and the `[Probe]` lines `Threads`, `StaticLock`, `Cores` and `ThreadLocalCost`. On Windows x64 with GCC 16.2 (MinGW-w64, MSYS2) the cost is about 1.2 times a plain read, at `-O0` and `-O2`: this GCC does not emulate thread-local storage with a call. On Linux x64 (Fedora 45, glibc 2.44, 8 cores, 2026-12-27) the pthread half passes with GCC 16.2.1 and Clang 23.1.8, at `-O0` and `-O2`, linked with `-pthread` and without it (this glibc holds the threads itself): `Threads = pthread`, `StaticLock = PTHREAD_MUTEX_INITIALIZER` of 40 bytes, and a cost of 0.93 to 1.00 times a plain read (1.2 to 1.9 nanoseconds for either). A build with `-DPROBE_NO_THREADS` passes too, and the emitted `run.sh` passes its 168 tests with both compilers. Beside the thread-local keyword, the probe reports:
 	- what one read of a thread-local variable costs next to a plain global (a timed loop, printed as a ratio), since MinGW emulates thread-local storage with a call;
 	- that a lock with a constant initial value exists and works (`SRWLOCK_INIT`, `PTHREAD_MUTEX_INITIALIZER`), which `@shared` relies on;
 	- that a thread can be started and waited for, and what is needed to link it (`-pthread`);

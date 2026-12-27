@@ -1,6 +1,6 @@
 # Threads
 
-A program starts threads through the library module `Ez.Threads`. This file holds what is built. The whole design, and the order of the parts still to come, is in `PLAN_5.md`.
+A program starts threads through the library module `Ez.Threads`. This file holds what is built. What is left open is in `TODO.md`, "Left from step 5".
 
 **Not built yet:** a `@shared` variable that holds more than plain data, where a value would be sent as it passes into or out of a `lock`.
 
@@ -10,7 +10,7 @@ A program starts threads through the library module `Ez.Threads`. This file hold
 - An `object` made on one thread may be freed on another. Its storage joins the freed list of the thread that frees it.
 - The flexible allocator (`RAM.allocFlex`) is C's `malloc`, which is safe from any thread. A block may be freed by another thread than the one that allocated it.
 - The storage of `entity` and `aspect` types belongs to the main thread. A task does not create, free or loop over entities.
-- When a thread ends, the pages of its fixed allocator stay mapped, since instances in them may live on. What it had freed is not handed to another thread yet (`PLAN_5.md`, 5a).
+- When a thread ends, the pages of its fixed allocator stay mapped, since instances in them may live on. What it had freed is not handed to another thread yet.
 
 ## `Task`
 
