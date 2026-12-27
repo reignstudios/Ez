@@ -1,0 +1,13 @@
+# `send` is for a value that is owned.
+object Crate
+{
+	var me.size Int
+	init() { me.size = 1 }
+}
+
+init main()
+{
+	var crate = Crate()
+	ref weak Crate! = crate
+	send weak
+}

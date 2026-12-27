@@ -830,6 +830,11 @@ public struct Parser
 
 			case Token.Kind.LowerCaseWord:
 				if (this.isLockStatementAhead(ownDefine)) return this.parseLockAction(ownModule, ownDefine, ownScope);
+				if (this.token.isText("send"))
+				{
+					if (ownDefine is TypeDefine && this.isEmptyParameterListAhead()) return this.parseSendKeyword(ownModule, ownDefine, ownScope);
+					if (this.isSendStatementAhead(ownDefine)) return this.parseSendAction(ownModule, ownDefine, ownScope);
+				}
 				return this.parseName(ownModule, ownDefine, ownScope);
 			case Token.Kind.MeKeyword: return this.parseName(ownModule, ownDefine, ownScope);
 			//case Token.Kind.UpperCaseWord: return this.parseTypeName();
@@ -2086,6 +2091,52 @@ public struct Parser
 		type.copier = function;
 
 		return function;
+	}
+
+	// `send() { ... }` in a `piece` or `tuple`: runs before a value goes to another thread, after its fields were sent.
+	private FuncDefine parseSendKeyword(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var keyword = this.token;
+
+		if (ownDefine is not TypeDefine type || !type.isOwningInlineType() || type.hasAttribute<CAttribute>())
+			throw new Compiler.Error($"A `send` member requires a non-extern `piece` or `tuple` type: {keyword.toError()}");
+
+		if (type.sender != null)
+			throw new Compiler.Error($"A type can declare only one `send`: {keyword.toError()}");
+
+		this.readNextToken(true);
+		this.readNextToken(true);
+		this.readNextToken(true);
+
+		var sendAttrs = this.tryParseAttributes();
+		var funcKeyword = keyword;
+		funcKeyword.kind = Token.Kind.FuncKeyword;
+		var function = new FuncDefine(ownModule, type, ownScope, funcKeyword, Token.MeKeyword, TypeDefine.senderName, null, null, sendAttrs);
+		if (this.tryParseDefinition(ownModule, function, ownScope) is not CodeScope body)
+			throw new Compiler.Error($"`send` requires a body: {keyword.toError()}");
+
+		function.setDefinition(body);
+		type.sender = function;
+
+		return function;
+	}
+
+	// `send x`: `send` is a word with this meaning only at the start of a statement in a function, before a name
+	// on the same line.
+	private bool isSendStatementAhead(KeyDefine? ownDefine)
+	{
+		if (ownDefine is not FuncDefine) return false;
+		var probe = this;
+		probe.readNextToken();
+		return probe.token.line == this.token.line && (probe.token.kind == Token.Kind.LowerCaseWord || probe.token.kind == Token.Kind.MeKeyword);
+	}
+
+	private KeyAction parseSendAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var keyToken = this.token;
+		this.readNextToken();
+		var node = this.parseNode(ownModule, ownDefine, ownScope);
+		return new SendAction(ownModule, ownDefine, ownScope, keyToken, node);
 	}
 
 	// A function of a trait that has a body, parsed again as a function of a type that implements the trait.

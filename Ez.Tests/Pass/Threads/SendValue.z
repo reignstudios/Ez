@@ -1,0 +1,88 @@
+# `send x` makes a value ready to go to another thread: every `Text` in it that shares its buffer with another
+# holder takes a buffer of its own. It follows fields, objects and collections, and a type's own `send()`.
+func sameBuffer(a Text, b Text) Bool @unsafe { return a.string == b.string }
+
+piece Tag
+{
+	var me.name Text
+	var me.size Int
+	init(name Text, size Int) { me.name = name  me.size = size }
+}
+
+object Crate
+{
+	var me.tag Tag
+	var me.note Text
+	var me.inner Crate?
+	init(name Text) { me.tag = Tag(name, 1)  me.note = name  me.inner = nil }
+}
+
+# A collection of the program: it keeps its values behind a pointer, so it says how they are sent.
+piece Pair<Value> @sends
+{
+	var me.values Value[]
+
+	init(in first Value, in second Value)
+	{
+		me.values = RAM.allocFlex(C.sizeof(Value) * 2)
+		me.values[0] = take first
+		me.values[1] = take second
+	}
+
+	send()
+	{
+		send me.values[0]
+		send me.values[1]
+	}
+
+	fini()
+	{
+		free me.values[0]
+		free me.values[1]
+		RAM.freeFlex(me.values)
+	}
+
+	func me[](index Count) ref Value { return me.values[index] }
+}
+
+init main()
+{
+	var base Text = Text("ab", "cd")
+	var other = base
+	if !sameBuffer(base, other) { C.Lib.exit(1) }
+	send other
+	if sameBuffer(base, other) { C.Lib.exit(2) }
+	if other != "abcd" { C.Lib.exit(3) }
+
+	# One holder: the buffer stays.
+	var alone Text = Text("x", "y")
+	send alone
+	if alone != "xy" { C.Lib.exit(4) }
+
+	var crate = Crate(base)
+	crate.inner = Crate(base)
+	send crate
+	if sameBuffer(crate.note, base) or sameBuffer(crate.tag.name, base) { C.Lib.exit(5) }
+	if sameBuffer(crate.note, crate.tag.name) { C.Lib.exit(6) }
+	ref inner = crate.inner
+	if inner != nil { if sameBuffer(inner.note, base) { C.Lib.exit(7) } }
+
+	var names = List<Text>()
+	names.add(base)
+	names.add("literal")
+	send names
+	if sameBuffer(names[0], base) { C.Lib.exit(8) }
+	if names[0] != "abcd" or names[1] != "literal" { C.Lib.exit(9) }
+
+	var pair = Pair<Text>(copy base, copy base)
+	send pair
+	if sameBuffer(pair[0], base) or sameBuffer(pair[1], base) { C.Lib.exit(10) }
+	if pair[0] != "abcd" or pair[1] != "abcd" { C.Lib.exit(11) }
+
+	# Numbers have nothing to send.
+	var numbers = List<Int>()
+	numbers.add(3)
+	send numbers
+	if numbers[0] != 3 { C.Lib.exit(12) }
+	if base != "abcd" { C.Lib.exit(13) }
+}

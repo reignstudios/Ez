@@ -2,7 +2,7 @@
 
 A program starts threads through the library module `Ez.Threads`. This file holds what is built. The whole design, and the order of the parts still to come, is in `PLAN_5.md`.
 
-**Not built yet:** making each `Text` that crosses to another thread single-held (`_send`, in `PLAN_5.md`). The share count of a `Text` is not safe between threads, so until this is built **a `Text` given to a task must not be held by anyone else**: build it for the task, or `take` it in. The same holds for a `Text` inside a collection the task is given, and for a `Text` read from a task that its thread is still using (which `await()` rules out).
+**Not built yet:** a `@shared` variable that holds more than plain data, where a value would be sent as it passes into or out of a `lock`.
 
 ## State for each thread
 
@@ -101,6 +101,39 @@ A task moves to its thread with everything it holds, so **the type of a task mus
 - **`@sends` on a type** says it may move although it holds a raw pointer; its author answers for it. Its type arguments are still checked. The collections and `Text` are marked so.
 - **`@stays` on a type** says it may not move although its fields could (a window, a device of a library with a main-thread rule).
 - The error names the field and the reason.
+
+## `send`
+
+Moving an owner to another thread hands over a pointer: an owner has one holder. A `Text` can have several holders in one thread, which share its buffer through a count that is not safe between threads. So **before a value goes to another thread, each `Text` in it takes a buffer that no one else holds**. That is what sending a value means.
+
+```ez
+send task               # A statement: makes `task`, and everything it owns, ready to go.
+
+piece List<Item> @sends
+{
+	var me.items Item[]
+	var me.count Count
+
+	send()              # A member, beside `init`, `fini` and `copy`.
+	{
+		var i Count = 0
+		for i < me.count {
+			send me.items[i]
+			i += 1
+		}
+	}
+}
+```
+
+- **`send x`** runs on a value that is owned: a local, a parameter, a field, an item. It changes the value in place and gives nothing back. On a weak reference or a raw pointer it is an error. `send` is a word with this meaning only at the start of a statement in a function, before a name on the same line.
+- **What it does is written by the compiler for each `object`, `piece` and `tuple`**: it sends each field the record owns (not a `ref`, a weak reference, a raw pointer or an `@unsafe` field), an owned object through its pointer, then runs the `send()` members, a base type's first. Where nothing in a type needs sending (numbers, a `struct`, an owner of only those), no call is written.
+- **`send()` is a member a `piece` or `tuple` may declare once**, with no parameters and no result. It runs on the record as `me`, after its fields were sent. It is for what the compiler does not follow: values behind a raw pointer.
+- **A type marked `@sends` that has a `fini` and keeps values of a type parameter behind a raw pointer must declare `send()`.** Without it the values would cross unsent, so it is an error. A collection of the program follows the same rule as those of the library.
+- `Text` declares `send()`: a literal, and a buffer with one holder, stay as they are, and a buffer with other holders is left to them while this `Text` copies the bytes into its own. So the cost of a send is one test for each `Text`, and a copy only for the ones that were shared.
+- A send is linear in the value, as a copy and a drop are.
+- **Where the library sends**: `Thread` and `Tasks` send a task when they take it. A task read after `await()` is not sent: its thread has ended, or no longer holds it.
+
+Not followed yet: an owner held through a trait (`var me.shape Shape`), and a `Chain` or `Stack` is sent link by link through calls, one deep for each link.
 
 ## `all ... by`
 

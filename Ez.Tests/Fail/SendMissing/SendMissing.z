@@ -1,0 +1,12 @@
+# A type marked `@sends` that keeps its values behind a pointer declares `send()`.
+piece Holder<Value> @sends
+{
+	var me.values Value[]
+	init() { me.values = nil }
+	fini() { RAM.freeFlex(me.values) }
+}
+
+init main()
+{
+	var holder = Holder<Text>()
+}

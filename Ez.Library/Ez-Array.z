@@ -9,6 +9,16 @@ piece Array<Item Zeroable, def count Count> @sends
 		me.items = RAM.callocFlex(C.sizeof(Item) * count)
 	}
 	
+	# Before the collection goes to another thread: each item is made ready to go.
+	send()
+	{
+		var i Count = 0
+		for i < count {
+			send me.items[i]
+			i += 1
+		}
+	}
+	
 	fini()
 	{
 		var i Count = 0

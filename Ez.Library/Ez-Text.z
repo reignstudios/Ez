@@ -102,6 +102,20 @@ piece Text @autoCopy @sends
 		if header.refs >= 0 { header.refs = Int32::(UInt32::header.refs + 1) }
 	}
 	
+	# Before the text goes to another thread. A buffer that another text holds too stays with them, and this text
+	# takes its own, so that no two threads count on one buffer.
+	send() @unsafe
+	{
+		var header = textHeader(me.string)
+		if header.refs > 0
+		{
+			var buffer = allocTextBuffer(me.count)
+			C.String.memcpy(buffer, me.string, me.count + 1)
+			header.refs -= 1
+			me.string = buffer
+		}
+	}
+	
 	fini() @unsafe
 	{
 		var header = textHeader(me.string)

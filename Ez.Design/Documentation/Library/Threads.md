@@ -71,7 +71,7 @@ init main()
 - Every `Tasks` of a program shares one set of workers. Use `Thread` for work that should have a thread to itself, such as one that waits on a file or the network.
 - A task works on its own fields. What it shares with other threads is a [`@shared` variable](SharedData.md); any other global it could reach is a compile error.
 - A task holds only what may move to its thread: values and owners. A `ref`, a weak reference, a raw pointer or an entity in a task is a compile error.
-- A `Text` given to a task must not be held by anyone else, for now: build it for the task or `take` it in. The compiler does not check this yet.
+- A `Text` in a task that someone else also holds is copied once when the task is handed over, so that no two threads count on one buffer. A `Text` held by the task alone is not copied.
 - The task cannot be reached while its thread runs. `await()` is the only way to it.
 - A `Thread` that goes out of scope waits for its thread to end.
 - A task does not create, free or loop over entities.

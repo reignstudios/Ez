@@ -351,6 +351,11 @@ public class TypeDefine : KeyDefine
 	internal static readonly Token _kill_NameToken = Token.Name("_kill");
 	internal static readonly Token finiName = Token.Name("_fini");
 	internal static readonly Token copierName = Token.Name("_copied");
+	internal static readonly Token senderName = Token.Name("_sent");
+	internal FuncDefine? sender; // The user-written `send() { }` of a `piece` or `tuple`: it runs after the fields were sent.
+	internal static readonly Token _send_NameToken = Token.Name("_send");
+	internal FuncDefine? sendFuncDefine; // Makes a value ready to go to another thread. See `SendAction`.
+	internal SendAction[]? genericSendActions;
 	internal FuncDefine? copier; // The user-written `copy() { }` of a `piece` or `tuple`: it runs on the new record after its fields are copied.
 	internal FuncDefine? finalizer;
 	internal FuncDefine? exitFinalizer;
@@ -653,6 +658,7 @@ public class TypeDefine : KeyDefine
 		}
 		if (this.hasFreeFunc()) this.injectFreeFuncCode();
 		if (this.needsCopyFunc()) this.injectCopyFuncDefAndCode();
+		this.injectSendFuncCode();
 
 		base.injectPostResolve(ownModule, ownScope, context);
 	}
@@ -1174,6 +1180,7 @@ public class TypeDefine : KeyDefine
 		if (this.definition is not CodeScope codeDef) return; // TODO: Throw error?
 
 		freeFuncDefine = this.injectDestructor(codeDef, _free_NameToken);
+		if (this.hasSendFunc()) sendFuncDefine = this.injectDestructor(codeDef, _send_NameToken);
 		if (this.isTrait())
 		{
 			// Declarations: the table of the implementing type holds its destructors.
@@ -1220,6 +1227,131 @@ public class TypeDefine : KeyDefine
 		deadRoot = codeDef.injectVarDefine(_dead_NameToken, makeRootType(), this.ownModule, this, true);
 		deadRoot.isCompilerGenerated = true;
 		deadRoot.isThreadLocal = !this.isEntity();
+	}
+
+	// An `object`, a `piece` and a `tuple` may go to another thread. An entity and an aspect stay with the storage.
+	private bool hasSendFunc()
+	{
+		if (this is GenericDefine || this.hasAttribute<CAttribute>() || this.definition is not CodeScope) return false;
+		if (this.isTrait() || this.isEntity() || this.isAspect() || this.isMemory()) return false;
+		return this.isOwningInlineType() || this.keyToken.kind == Token.Kind.ObjectKeyword;
+	}
+
+	// `_send`: sends each owned field, then runs the `send()` members, base first.
+	private void injectSendFuncCode()
+	{
+		if (this.sendFuncDefine?.definition is not CodeScope body) return;
+		// A raw owner keeps its items where the compiler does not look, so it says itself how they are sent.
+		if (this.hasAttribute<SendsAttribute>() && this.sender == null && this.finalizer != null && this.definition is CodeScope ownScope && ownScope.varDefines != null)
+		{
+			foreach (var varDef in ownScope.varDefines)
+			{
+				if (!varDef.isMember()) continue;
+				var varType = varDef.getTypeName();
+				if (varType == null || (varDef.flexibleArrayToken == null && !varType.hasPointerMarks())) continue;
+				var itemDefine = varDef.getTypeDefine();
+				if ((itemDefine?.getTypeDefine() ?? itemDefine) is not GenericDefine { valueType: null } item) continue;
+				throw new Compiler.Error($"`{this.nameToken.toText()}` is marked `@sends` and keeps values of `{item.nameToken.toText()}` behind `{varDef.nameToken.toText()}`, where the compiler does not follow them. Declare `send() {{ ... }}` beside `fini`, with a `send` of each value: {this.nameToken.toError()}");
+			}
+		}
+		for (TypeDefine? currentType = this; currentType != null; currentType = currentType.getBaseDefine())
+		{
+			if (currentType.definition is not CodeScope currentCodeDef || currentCodeDef.varDefines == null) continue;
+			foreach (var varDef in currentCodeDef.varDefines)
+			{
+				if (!isSentField(varDef)) continue;
+				var memberExpr = new DotOperator(Token.DotOperator, new Name(Token.MeKeyword), new Name(varDef.nameToken));
+				body.addNode(new SendAction(this.ownModule, this.sendFuncDefine, body, Token.Name("send"), memberExpr) { memberOwner = currentType });
+			}
+		}
+		var senders = new List<FuncDefine>();
+		for (TypeDefine? type = this; type != null; type = type.getBaseDefine())
+		{
+			if (type.sender != null) senders.Insert(0, type.sender);
+		}
+		foreach (var senderDefine in senders)
+		{
+			var method = new Name(senderDefine.nameToken) { define = senderDefine, isPrebound = true };
+			var target = new DotOperator(Token.DotOperator, new Name(Token.MeKeyword), method);
+			body.addNode(new Call(target, Token.OpenParameter, Token.CloseParameter));
+		}
+	}
+
+	// A field whose value the record owns. An `@unsafe` field is the business of the type's own `send()`.
+	private static bool isSentField(VarDefine varDef)
+	{
+		if (!varDef.isMember() || varDef.isRef() || varDef.isOut() || varDef.hasAttribute<UnsafeAttribute>()) return false;
+		var varType = varDef.getTypeName();
+		if (varType == null || varType.isWeak() || varType.hasPointerMarks()) return false;
+		return varDef.getTypeDefine() != null;
+	}
+
+	// True when a value of this type may hold something that `_send` has to change: a type with a `send()` in it.
+	// A type parameter counts, since what it stands for is not known here.
+	internal static bool needsSend(TypeName? typeName, HashSet<TypeDefine>? seen = null)
+	{
+		if (typeName == null || typeName.isWeak() || typeName.hasPointerMarks()) return false;
+		var define = typeName.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		if (define == null) return false;
+		if (define is GenericDefine generic) return generic.valueType == null;
+		if (define.sendFuncDefine == null) return false;
+		seen ??= new HashSet<TypeDefine>();
+		if (!seen.Add(define)) return false;
+		for (TypeDefine? type = define; type != null; type = type.getBaseDefine())
+		{
+			if (type.sender != null) return true;
+			if (type.definition is not CodeScope scope || scope.varDefines == null) continue;
+			foreach (var varDef in scope.varDefines)
+			{
+				if (isSentField(varDef) && needsSend(varDef.getTypeName(), seen)) return true;
+			}
+		}
+		return false;
+	}
+
+	internal static void useSend(Module? module, TypeName typeName, TypeDefine actual)
+	{
+		if (actual.sendFuncDefine == null || !needsSend(typeName)) return;
+		module?.addUsedTypeDefine(actual);
+		module?.addUsedFuncDefine(actual.sendFuncDefine);
+		if (actual.sendFuncDefine.ownModule != module) actual.sendFuncDefine.isUsedByOtherModules = true;
+	}
+
+	internal void registerGenericSendAction(SendAction sendAction)
+	{
+		this.genericSendActions = (this.genericSendActions == null)
+			? [sendAction]
+			: this.genericSendActions.Add(sendAction);
+
+		if (this.usedGenerics != null)
+		{
+			foreach (var usedGen in this.usedGenerics)
+			{
+				var contextTypeName = this.makeInstantiatedTypeName(usedGen);
+				this.validateGenericSendAction(sendAction, contextTypeName);
+			}
+		}
+	}
+
+	// A `send` of a generic-typed value runs the `_send` of whatever the specialization puts there.
+	internal void validateGenericSendAction(SendAction sendAction, TypeName? contextTypeName)
+	{
+		var subTypeName = sendAction.node.getTypeName();
+		if (sendAction.memberOwner != null && sendAction.memberOwner != this)
+		{
+			var baseName = this.baseTypeNameOf(sendAction.memberOwner, contextTypeName);
+			if (baseName != null) subTypeName = subTypeName?.substituteGenerics(baseName);
+		}
+		else if (contextTypeName != null)
+		{
+			subTypeName = subTypeName?.substituteGenerics(contextTypeName);
+		}
+		var subTypeDef = subTypeName?.getTypeDefine();
+		if (subTypeName == null || subTypeDef == null || subTypeName.isWeak() || subTypeName.hasPointerMarks()) return;
+		var actualSubTypeDef = subTypeDef.getTypeDefine() ?? subTypeDef;
+		if (actualSubTypeDef is GenericDefine) return;
+		useSend(this.ownModule, subTypeName, actualSubTypeDef);
 	}
 
 	private FuncDefine injectDestructor(CodeScope codeDef, Token name)
@@ -2766,6 +2898,14 @@ public class TypeDefine : KeyDefine
 			foreach (var freeAction in this.genericFreeActions)
 			{
 				this.validateGenericFreeAction(freeAction, typeName);
+			}
+		}
+
+		if (this.genericSendActions != null)
+		{
+			foreach (var sendAction in this.genericSendActions)
+			{
+				this.validateGenericSendAction(sendAction, typeName);
 			}
 		}
 	}

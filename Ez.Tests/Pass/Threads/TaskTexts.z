@@ -1,0 +1,54 @@
+# A task that holds a `Text` gets a buffer of its own when it is handed over, so the tasks and the main thread
+# can each copy and drop their text without counting on one buffer from several threads.
+using Ez.Threads
+
+object Reader
+{
+	var me.title Text
+	var me.words List<Text>
+	var me.length Int
+
+	init(title Text)
+	{
+		me.title = title
+		me.words = List<Text>()
+		me.words.add(title)
+		me.length = 0
+	}
+
+	impl as Task
+	{
+		func me.run()
+		{
+			for round = Int.countTo(20000)
+			{
+				var held = me.title
+				var word = me.words[0]
+				me.length = Int::(held.count + word.count)
+			}
+		}
+	}
+}
+
+init main()
+{
+	var title Text = Text("long", " title")
+	var readers = Tasks<Reader>()
+	for i = Int.countTo(64) { readers.add(Reader(title)) }
+
+	# The main thread counts on its own buffer meanwhile.
+	for round = Int.countTo(20000)
+	{
+		var mine = title
+		if mine.count != 10 { C.Lib.exit(1) }
+	}
+
+	var lone = Thread<Reader>(Reader(title))
+	if lone.await().length != 20 { C.Lib.exit(2) }
+
+	for reader = readers.each()
+	{
+		if reader.length != 20 or reader.title != "long title" { C.Lib.exit(3) }
+	}
+	if readers.count() != 64 or title != "long title" { C.Lib.exit(4) }
+}

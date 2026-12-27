@@ -1572,6 +1572,38 @@ internal sealed class Lowering
 		this.lowerDrop(value.place!, typeName, actual, testsNil, freeAction.usesKill);
 	}
 
+	// `send x`: the `_send` of the type of `x` as this specialization has it, when there is something in it to send.
+	private void lowerSend(SendAction sendAction)
+	{
+		var typeName = TakeAction.unwrapParentheses(sendAction.node) is DotOperator member ? this.memberTypeOf(member) : this.typeOf(sendAction.node);
+		if (typeName == null) throw unsupported("untyped send");
+		if (typeName.isWeak() || typeName.hasPointerMarks()) return;
+
+		var typeDefine = typeName.getTypeDefine();
+		var actual = typeDefine?.getTypeDefine() ?? typeDefine;
+		if (actual == null || actual.sendFuncDefine == null || !TypeDefine.needsSend(typeName)) return;
+
+		// The operand is read for the test and the call, so it must not need statements.
+		if (containsCall(sendAction.node)) throw unsupported("send operand");
+		var value = this.lowerValue(sendAction.node);
+		if (value.kind != IrValueKind.Read) throw unsupported("send operand");
+		var place = value.place!;
+		var symbol = this.names.calleeSymbol(actual.sendFuncDefine, typeName, null);
+		if (actual.isOwningInlineType())
+		{
+			this.statements.Add(IrStatement.drop(symbol, this.addressOf(place)));
+		}
+		else if (typeName.isOptional() || TakeAction.unwrapParentheses(sendAction.node) is Bracket)
+		{
+			var isSet = this.isSetTest(IrValue.read(place));
+			this.statements.Add(IrStatement.branch(isSet, new List<IrStatement> { IrStatement.drop(symbol, IrValue.read(place)) }, null));
+		}
+		else
+		{
+			this.statements.Add(IrStatement.drop(symbol, IrValue.read(place)));
+		}
+	}
+
 	private void lowerFree(FreeAction freeAction)
 	{
 		if (freeAction.isSpecialized)
@@ -1959,6 +1991,7 @@ internal sealed class Lowering
 		else if (node is BinaryOperator binary) this.lowerAssignment(binary);
 		else if (node is FreeScope freeScope) this.lowerFreeScope(freeScope);
 		else if (node is FreeAction freeAction) this.lowerFree(freeAction);
+		else if (node is SendAction sendAction) this.lowerSend(sendAction);
 		else if (node is AllOwnerSetup ownerSetup) this.lowerAllOwnerSetup(ownerSetup);
 		else if (node is AllAdvance advance) this.lowerAllAdvance(advance);
 		else if (findCall(node) is Call call) this.lowerCall(call, null, false);

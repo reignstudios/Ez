@@ -23,6 +23,7 @@ object Thread<T Task>
 	init(in task T)
 	{
 		me.task = take task
+		send me.task        # Every `Text` in the task gets a buffer no other thread counts on.
 		ref job Task = me.task
 		me.started = startThread(job)
 		if me.started == nil { fatal "The system gave no thread." }
@@ -70,6 +71,7 @@ object Tasks<T Task>
 	# Takes the task and queues it for the workers.
 	func me.add(in task T)
 	{
+		send task
 		me.items.add(take task)
 		ref job Task = me.items.last()
 		addTask(me.opened, job)

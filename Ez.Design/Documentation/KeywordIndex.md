@@ -94,6 +94,7 @@ These words are taken by the language and do nothing yet.
 |---|---|
 | `continue` | Skips the rest of this pass of a [loop](Basics/Loops.md). |
 | `by` | After the parameters of an `all` loop: [the rows run on every core](Library/ParallelLoops.md), in pieces of a number of rows or `*`. |
+| `send` | As `send x`, makes a value [ready to go to another thread](Library/Threads.md); as `send() { }` in a type, says how. A word with this meaning only at the start of a statement, or of a member. |
 | `lock` | Holds one or more [`@shared` variables](Library/SharedData.md) for a block. A word with this meaning only at the start of a statement. |
 | `region` | Reserved. A named memory arena, set aside for now. See the [specification](../Specification/Memory.md#regions-set-aside). |
 | `is`, `swap` | Reserved. No meaning yet. |

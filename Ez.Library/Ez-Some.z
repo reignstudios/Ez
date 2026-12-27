@@ -13,6 +13,16 @@ piece Some<Item> @sends
 		me.count = 0
 	}
 	
+	# Before the collection goes to another thread: each item is made ready to go.
+	send()
+	{
+		var i Count = 0
+		for i < me.count {
+			send me.items[i]
+			i += 1
+		}
+	}
+	
 	fini()
 	{
 		me.clear()
