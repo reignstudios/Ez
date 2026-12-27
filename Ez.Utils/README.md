@@ -7,11 +7,12 @@ Small tools that are not part of the compiler.
 `Probe/Probe.c` is one C file with no dependencies. Build it with the C compiler Ez will use on a machine and run it there:
 
 ```
-cc Probe.c -o probe && ./probe > Linux.X64.ini
+cc -pthread Probe.c -o probe && ./probe > Linux.X64.ini
 ```
 
 - It prints the **target profile** the compiler reads: the sizes and alignments of the C types, and how a struct is returned. Save the output as `Ez.Library/targets/<System>.<Architecture>.ini`. On a machine that already has a profile, the output should match it.
-- It is a **smoke test** of what the Ez runtime (`Ez.h`) needs from the system: struct returns, 64-bit numbers, page and heap allocation, `atexit`, a thread-local variable. It exits with 0 when every check passed, and otherwise with the number of the first check that failed.
+- It is a **smoke test** of what the Ez runtime (`Ez.h`) needs from the system: struct returns, 64-bit numbers, page and heap allocation, `atexit`, a thread-local variable, a lock that needs no setup, and threads that start and can be waited for. It exits with 0 when every check passed, and otherwise with the number of the first check that failed.
+- Its `[Probe]` section holds what step 5 (threading) needs to know: the thread-local keyword, the kind of lock, the number of cores, and what a read of a thread-local variable costs beside a read of a plain global (`ThreadLocalCost`, a ratio; the three timed lines differ from run to run). Where a system has no threads, build with `-DPROBE_NO_THREADS`.
 
 `Probe/run.sh` is the script that `ez suite -emit FOLDER` places beside the C of the pass tests: it runs the probe, then compiles and runs the tests.
 

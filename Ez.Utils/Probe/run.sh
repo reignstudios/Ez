@@ -7,9 +7,14 @@ CFLAGS=${CFLAGS:--std=c11 -w -D_DEFAULT_SOURCE}
 cd "$(dirname "$0")" || exit 1
 
 echo "=== Probe ==="
-if ! $CC Probe.c -o probe.out 2> probe.log; then
-	echo "  [FAIL] the probe does not compile: see probe.log"
-	exit 1
+# The probe starts threads. Older C libraries need `-pthread` to link them, and a compiler that does not know
+# the option gets a second try without it.
+if ! $CC -pthread Probe.c -o probe.out 2> probe.log; then
+	if ! $CC Probe.c -o probe.out 2> probe.log; then
+		echo "  [FAIL] the probe does not compile: see probe.log"
+		echo "         (on a system without threads, build it with -DPROBE_NO_THREADS)"
+		exit 1
+	fi
 fi
 ./probe.out > probe.ini
 probeExit=$?

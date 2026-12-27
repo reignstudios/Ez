@@ -165,7 +165,7 @@ An earlier note in `PLAN_ALL.md` wanted the probe to measure how each struct sha
 	- The padding of a handful of struct shapes (a byte then an 8-byte number, a byte then a pointer, an 8-byte number in a union, a flexible array at the end), which is what tells us the in-struct alignments.
 	- What the compiler calls itself and which C standard it runs as.
 	- Whether the pieces `Ez.h` needs are there: `mmap` or `VirtualAlloc` and the page size, a thread-local keyword (for step 5), 64-bit integers, `atexit`.
-- **For step 5, to add before the probe is run on the new machines** (2026-12-27; `PLAN_5.md`, 5a). The probe reports the thread-local keyword today. It should also report:
+- **For step 5** (built 2026-12-27; `PLAN_5.md`, 5a). Checks 40 to 44 and the `[Probe]` lines `Threads`, `StaticLock`, `Cores` and `ThreadLocalCost`. On Windows x64 with GCC 16.2 (MinGW-w64, MSYS2) the cost is about 1.2 times a plain read, at `-O0` and `-O2`: this GCC does not emulate thread-local storage with a call. The pthread half is written and has not been compiled anywhere yet. Beside the thread-local keyword, the probe reports:
 	- what one read of a thread-local variable costs next to a plain global (a timed loop, printed as a ratio), since MinGW emulates thread-local storage with a call;
 	- that a lock with a constant initial value exists and works (`SRWLOCK_INIT`, `PTHREAD_MUTEX_INITIALIZER`), which `@shared` relies on;
 	- that a thread can be started and waited for, and what is needed to link it (`-pthread`);
@@ -226,7 +226,7 @@ For the session that continues this on a Linux machine. Items 1 to 6 above are b
 
 **In this order; each stops the next if it fails (section 8):**
 
-1. **The probe.** `cc Ez.Utils/Probe/Probe.c -o probe && ./probe`. It must exit with 0 and end in `Checks = passed`. Compare what it prints with `Ez.Library/targets/Linux.X64.ini`, which was written from the documented convention and not measured. Where they differ the probe is right: replace the file with the probe's output and change its header line to say it was measured.
+1. **The probe.** `cc -pthread Ez.Utils/Probe/Probe.c -o probe && ./probe`. It must exit with 0 and end in `Checks = passed`. Compare what it prints with `Ez.Library/targets/Linux.X64.ini`, which was written from the documented convention and not measured. Where they differ the probe is right: replace the file with the probe's output and change its header line to say it was measured.
 2. **Build the compiler.** `dotnet build Ez.Driver/Ez.Driver.csproj -c Release`. The program is `Ez.Driver/bin/ez`. Set `EZLIB` to the `Ez.Library` folder and `EZLIBC` to `Ez.Library.C`.
 3. **One program.** A folder `Hello` with `Hello.z` holding `init main() { IO.print("hello") }`, then `ez run Hello` in it. Expect trouble here first: the driver has only ever started a C compiler on Windows (`Ez.Compiler/Building/Builder_C_CC.cs`), and `Ez.h` has a Linux branch for its page allocator that has never been compiled.
 4. **The suite.** `ez suite` runs every test.

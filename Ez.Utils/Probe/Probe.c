@@ -2,7 +2,7 @@
 
    Build it with the C compiler Ez will use there, and run it:
 
-       cc Probe.c -o probe && ./probe > Linux.X64.ini
+       cc -pthread Probe.c -o probe && ./probe > Linux.X64.ini
        cl Probe.c && Probe.exe > Windows.X64.ini
 
    What it prints is the target profile the Ez compiler reads (Ez.Library/targets/<System>.<Architecture>.ini):
@@ -17,12 +17,16 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #if defined(_WIN32)
 	#include <windows.h>
 #else
 	#include <sys/mman.h>
 	#include <unistd.h>
+	#if !defined(PROBE_NO_THREADS)
+		#include <pthread.h>
+	#endif
 #endif
 
 /* --- What the machine is --- */
@@ -160,6 +164,132 @@ static void pageFree(void *page, size_t size)
 #endif
 }
 
+/* --- Threads, as step 5 (threading) will use them. Build with -DPROBE_NO_THREADS where there are none. --- */
+
+#define PROBE_WORKERS 4
+#define PROBE_STEPS 20000
+
+/* A lock that needs no setup: `@shared` keeps one beside a variable, as a constant in the program's data. */
+#if defined(PROBE_NO_THREADS)
+	#define PROBE_THREADS_NAME "none"
+#elif defined(_WIN32)
+	#define PROBE_THREADS_NAME "Windows"
+	#define PROBE_LOCK_NAME "SRWLOCK_INIT"
+	static SRWLOCK sharedLock = SRWLOCK_INIT;
+	static void lockShared(void) { AcquireSRWLockExclusive(&sharedLock); }
+	static void unlockShared(void) { ReleaseSRWLockExclusive(&sharedLock); }
+#else
+	#define PROBE_THREADS_NAME "pthread"
+	#define PROBE_LOCK_NAME "PTHREAD_MUTEX_INITIALIZER"
+	static pthread_mutex_t sharedLock = PTHREAD_MUTEX_INITIALIZER;
+	static void lockShared(void) { pthread_mutex_lock(&sharedLock); }
+	static void unlockShared(void) { pthread_mutex_unlock(&sharedLock); }
+#endif
+
+static int coreCount(void)
+{
+#if defined(_WIN32)
+	SYSTEM_INFO info;
+	GetSystemInfo(&info);
+	return (int)info.dwNumberOfProcessors;
+#elif defined(_SC_NPROCESSORS_ONLN)
+	return (int)sysconf(_SC_NPROCESSORS_ONLN);
+#else
+	return 0;
+#endif
+}
+
+#if !defined(PROBE_NO_THREADS)
+static long sharedCount = 0;
+static int workersWrong = 0;
+
+/* Each worker has its own `perThread`, which starts at 5 whatever the main thread did to its own. */
+static void work(void)
+{
+	int i;
+	int wrong = perThread != 5;
+	for (i = 0; i < PROBE_STEPS; ++i)
+	{
+		perThread += 1;
+		lockShared();
+		sharedCount += 1;
+		unlockShared();
+	}
+	if (perThread != 5 + PROBE_STEPS) wrong = 1;
+	if (wrong)
+	{
+		lockShared();
+		workersWrong += 1;
+		unlockShared();
+	}
+}
+
+#if defined(_WIN32)
+static DWORD WINAPI workEntry(LPVOID unused) { (void)unused; work(); return 0; }
+#else
+static void *workEntry(void *unused) { (void)unused; work(); return NULL; }
+#endif
+
+static void runThreadChecks(void)
+{
+	int i;
+	int started = 0;
+	int joined = 0;
+	int before = perThread;
+#if defined(_WIN32)
+	HANDLE workers[PROBE_WORKERS];
+	for (i = 0; i < PROBE_WORKERS; ++i)
+	{
+		workers[i] = CreateThread(NULL, 0, workEntry, NULL, 0, NULL);
+		if (workers[i] != NULL) started += 1;
+	}
+	for (i = 0; i < PROBE_WORKERS; ++i)
+	{
+		if (workers[i] != NULL && WaitForSingleObject(workers[i], INFINITE) == WAIT_OBJECT_0) joined += 1;
+		if (workers[i] != NULL) CloseHandle(workers[i]);
+	}
+#else
+	pthread_t workers[PROBE_WORKERS];
+	int made[PROBE_WORKERS];
+	for (i = 0; i < PROBE_WORKERS; ++i)
+	{
+		made[i] = pthread_create(&workers[i], NULL, workEntry, NULL) == 0;
+		if (made[i]) started += 1;
+	}
+	for (i = 0; i < PROBE_WORKERS; ++i)
+	{
+		if (made[i] && pthread_join(workers[i], NULL) == 0) joined += 1;
+	}
+#endif
+	check(40, started == PROBE_WORKERS);
+	check(41, joined == PROBE_WORKERS);
+	check(42, sharedCount == (long)PROBE_WORKERS * PROBE_STEPS); /* The lock held. */
+	check(43, workersWrong == 0);                                /* Each thread had its own variable. */
+	check(44, perThread == before);                              /* And left the main thread's alone. */
+}
+#endif
+
+/* What one read of a thread-local variable costs beside one of a plain global. Each read is made by a function
+   called through a pointer the C compiler cannot see through, so the address is found again for every read, as it
+   is in a generated function that touches the runtime's state once. */
+static int plainValue = 5;
+static int readPlain(void) { return plainValue; }
+static int readPerThread(void) { return perThread; }
+static int (*volatile readPlainCall)(void) = readPlain;
+static int (*volatile readPerThreadCall)(void) = readPerThread;
+
+#define PROBE_READS 20000000L
+
+static double timeReads(int (*volatile *call)(void))
+{
+	long i;
+	long sum = 0;
+	clock_t start = clock();
+	for (i = 0; i < PROBE_READS; ++i) sum += (*call)();
+	if (sum == 0) return 0.0;
+	return (double)(clock() - start) * 1000000000.0 / CLOCKS_PER_SEC / (double)PROBE_READS;
+}
+
 static void runChecks(void)
 {
 	struct S24 big;
@@ -221,6 +351,11 @@ static void runChecks(void)
 	check(30, atexit(atExit1) == 0);
 	perThread += 1;
 	check(31, perThread == 6);
+
+	/* 40 to 49: threads. */
+#if !defined(PROBE_NO_THREADS)
+	runThreadChecks();
+#endif
 }
 
 int main(void)
@@ -229,8 +364,13 @@ int main(void)
 	int littleEndian = *(unsigned char *)&one == 1;
 	int charSigned = ((char)-1) < 0;
 	const char *returns = "Primitives";
+	double plainRead;
+	double perThreadRead;
 
 	runChecks();
+	timeReads(&readPlainCall); /* Once unmeasured, to warm up. */
+	plainRead = timeReads(&readPlainCall);
+	perThreadRead = timeReads(&readPerThreadCall);
 
 	/* How a struct is returned is a speed choice of the Ez compiler, taken from the platform's documented
 	   convention; it is not measured here, and `Primitives` is always correct. */
@@ -283,6 +423,17 @@ int main(void)
 	printf("MaxAlignment = %d\n", ALIGN_OF(long double) > ALIGN_OF(long long) ? ALIGN_OF(long double) : ALIGN_OF(long long));
 	printf("PageSize = %ld\n", pageSize());
 	printf("ThreadLocal = %s\n", PROBE_THREAD_LOCAL_NAME);
+	printf("Threads = %s\n", PROBE_THREADS_NAME);
+#if !defined(PROBE_NO_THREADS)
+	printf("StaticLock = %s\n", PROBE_LOCK_NAME);
+	printf("StaticLockSize = %d\n", SIZE_OF(sharedLock));
+#endif
+	printf("Cores = %d\n", coreCount());
+	/* Timed, so these three differ from run to run. A call that reads a plain global, and one that reads a
+	   thread-local variable, in nanoseconds; then the second over the first. */
+	printf("PlainReadNanoseconds = %.2f\n", plainRead);
+	printf("ThreadLocalReadNanoseconds = %.2f\n", perThreadRead);
+	printf("ThreadLocalCost = %.2f\n", plainRead > 0.0 ? perThreadRead / plainRead : 0.0);
 	/* Padding: a byte, an 8-byte number, a byte. 24 where an 8-byte number is aligned to 8; 16 where it is 4. */
 	printf("MixedStructSize = %d\n", SIZE_OF(struct Mixed));
 	printf("Struct12Size = %d\n", SIZE_OF(struct S12));
