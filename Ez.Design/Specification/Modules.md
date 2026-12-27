@@ -115,12 +115,12 @@ A `.ini` file beside a `.z` file of the same module configures that module. It i
 - **An option** is an UpperCase word that is on or off for a build. The options that are on come from three places:
 	- **The target**: one system (`Windows`, `Linux`, `MacOS`) and one architecture (`X64`, `X86`, `ARM64`, `ARM32`, `RV64`, `RV32`). The target is the machine the driver runs on, or the one named with `-target`, as in `-target Linux.X64`.
 	- **The C compiler**: `GCC`, `Clang` or `MSVC`, whichever the build uses.
-	- **The program**: a name declared with `Options = Demo, Editor` in `[Ez]` of a configuration file, and turned on with `-with Demo` on the command line. `Options` is given in `[Ez]` itself, not in a section for options. A declared name cannot be one of the names above.
+	- **The program**: a name declared with `Options = Demo, Editor` in `[Ez]` of a configuration file, and turned on with `-use Demo` on the command line. `Options` is given in `[Ez]` itself, not in a section for options. A declared name cannot be one of the names above.
 - **A section for options.** A section header may name options after the section name, with a `.` before each: `[C.Linux]`, `[C.Linux.X64]`, `[Ez.Demo]`. The section applies when all its options are on. Their order does not matter. `[C]` has no options and always applies.
 	- A key is read from the section that applies and holds it. Every section in the table below can be written for options.
 	- **A key in two sections that both apply is an error** that names both. Nothing is merged and neither wins: `LibraryNames` in `[C]` and in `[C.Linux]` collide on Linux, so a key that differs for one target is given for each target and not in `[C]`.
 	- An option in a header that is neither a target or compiler option nor declared in a configuration file of the program is an error. A misspelled option is then reported, and is not a section that never applies.
-	- `-with` of a name that no loaded configuration file declares is an error.
+	- `-use` of a name that no loaded configuration file declares is an error.
 - **A target that is not this machine.** With `-target` for another system or architecture, the sections for that target apply and the C is written, and the driver stops before the C compiler.
 
 ### Claimed files
@@ -179,6 +179,7 @@ BuildPath = bin-editor
 | `[Defs]` | any UpperCase name | The value `$Name` stands for in the source of the module ("Values from a configuration file") |
 | `[Ez.Option]` | `Claims` | A list of the module's files that are part of it only in a build where the section applies ("Claimed files") |
 | `[C]` | `Standard` | The C standard for the build: `C90`, `C99`, `C11`, `C17` or `C23`. Read from the entry module, and used when no `-C..` option is given. |
+| `[C]` | `InlineLimit` | A whole number above 0: the size up to which the C compiler inlines a function. Read from the entry module, and given to every module ([CallingConventions.md](CallingConventions.md), "Inlining"). |
 | `[C]` | `IncludePaths` | A list of folders searched for C headers when this module is compiled |
 | `[C]` | `IncludeExtras` | A list of raw compiler options added when this module is compiled |
 | `[C]` | `LibraryPaths` | A list of folders searched for libraries at link time |

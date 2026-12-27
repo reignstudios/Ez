@@ -11,7 +11,7 @@ struct N2D<T> @autoCast(V2D<T>)
 	#	me = N2D<T>(V2D<T>(x, y))
 	#}
 	
-	init(v V2D<T>)
+	init(v V2D<T>) @inline
 	{
 		# Optional prescaling for extreme finite inputs. Zero still falls back to +Z.
 		#var scale = C.Math.fabsf(x)
@@ -32,7 +32,7 @@ struct N2D<T> @autoCast(V2D<T>)
 		}
 	}
 	
-	init assume(x T, y T)
+	init assume(x T, y T) @inline
 	{
 		me.x = x
 		me.y = y
@@ -49,18 +49,18 @@ struct N2D<T> @autoCast(V2D<T>)
 	init up    = assume( 0.0, 1.0)
 	init down  = assume( 0.0,-1.0)
 	
-	func me - () N2D<T> { return N2D<T>.assume(-me.x, -me.y) }
+	func me - () N2D<T> @inline { return N2D<T>.assume(-me.x, -me.y) }
 	
 	# ---
 	
-	func me.dot(v Vec3) T
+	func me.dot(v Vec3) T @inline
 	{
 		return
 			(me.x * v.x) +
 			(me.y * v.y)
 	}
 	
-	func me.dot(v N2D<T>) T
+	func me.dot(v N2D<T>) T @inline
 	{
 		return
 			(me.x * v.x) +

@@ -12,7 +12,7 @@ internal sealed class IrPrinter_C
 
 	internal void writeFunction(TextWriter writer, IrFunction function, bool declarationOnly)
 	{
-		if (function.isLocal) writer.Write("static ");
+		if (function.isLocal) writer.Write("static inline ");
 		this.writeType(writer, function.returnType);
 		writer.Write(' ');
 		writer.Write(function.name);

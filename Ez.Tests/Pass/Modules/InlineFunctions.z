@@ -1,0 +1,55 @@
+using Ez.Math
+
+# `@inline` on a function, an operator, an `init` and a function that may fail: each call gives what a plain one gives.
+struct Pair
+{
+	var me.a Int
+	var me.b Int
+
+	init(a Int, b Int) @inline
+	{
+		me.a = a
+		me.b = b
+	}
+
+	func me + (other Pair) @inline { me.a += other.a  me.b += other.b }
+
+	func me.sum() Int @inline { return me.a + me.b }
+
+	# One `@inline` function that calls another.
+	func me.twice() Int @inline { return me.sum() * 2 }
+}
+
+func half(n Int) Int @inline
+{
+	if n % 2 != 0 { fail }
+	return n / 2
+}
+
+# A plain function may call itself through an `@inline` one.
+func countDown(n Int) Int
+{
+	if n <= 0 { return 0 }
+	return step(n) + 1
+}
+
+func step(n Int) Int @inline { return countDown(n - 1) }
+
+init main()
+{
+	var pair = Pair(1, 2) + Pair(3, 4)
+	if pair.sum() != 10 { fatal "wrong result" }
+	if pair.twice() != 20 { fatal "wrong result" }
+
+	var whole = half(8) !? 0
+	var odd = half(7) !? -1
+	if whole != 4 or odd != -1 { fatal "wrong result" }
+
+	if countDown(5) != 5 { fatal "wrong result" }
+
+	# The library's vector functions are `@inline`, and called from this module.
+	var v = Vec3(1.0, 2.0, 2.0) + Vec3(0.0, 0.0, 0.0)
+	if v.length() != 3.0 { fatal "wrong result" }
+
+	IO.print("inline ok")
+}

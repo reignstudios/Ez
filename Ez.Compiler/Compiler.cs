@@ -553,6 +553,7 @@ public class Compiler
 		EffectAnalysis.resolve();
 		AllLoopAnalysis.resolve(EffectAnalysis.registered());
 		ThreadAnalysis.resolve(EffectAnalysis.registered());
+		ThreadAnalysis.validateInline();
 		TraitImpl.finish();
 		TakeAction.finishFunctionFlow();
 		MutationAnalysis.resolve();
@@ -690,6 +691,19 @@ public class Compiler
 					case "C23": cstd = CStandard.C23; break;
 					default: throw new Error($"Invalid [C] Standard '{standard}'. Expected C90, C99, C11, C17, or C23.");
 				}
+			}
+		}
+
+		Builder_C_CC.inlineLimit = 0;
+		if (language == Language.C && mainModule.configFiles != null)
+		{
+			foreach (var config in mainModule.configFiles)
+			{
+				var limit = config.getValue("C", "InlineLimit")?.Trim();
+				if (string.IsNullOrEmpty(limit)) continue;
+				if (!int.TryParse(limit, out var limitValue) || limitValue < 1)
+					throw new Error($"Invalid [C] InlineLimit '{limit}'. Expected a whole number above 0.");
+				Builder_C_CC.inlineLimit = limitValue;
 			}
 		}
 

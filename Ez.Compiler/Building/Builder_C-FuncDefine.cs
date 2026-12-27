@@ -72,8 +72,7 @@ public partial class Builder_C
 		if (failureForm == FailureForm.OutParam) viaDestination = true;
 		if (failureForm == FailureForm.Result) this.writeResultStruct(writer, funcTypeName!, tabCount);
 
-		// Static (C term - file local)
-		if (!funcDef.isUsedByOtherModules) writer.Write("static ");
+		this.writeLinkage(writer, funcDef);
 
 		// Type
 		if (failureForm == FailureForm.Direct || failureForm == FailureForm.OutParam) writer.Write("EzStatus");
@@ -228,9 +227,20 @@ public partial class Builder_C
 		}
 	}
 
+	// What stands before the result type. A function of this file alone is `static inline`: the C compiler inlines a
+	// function declared `inline` up to a far larger size than one that is not. One other modules call stays as it is, and
+	// `-flto` inlines it. `@inline` asks for every call to be replaced (the `EZ_INLINE` macros of `Ez.h`): the shared form
+	// is written on the definition only, and keeps the symbol of the function.
+	private void writeLinkage(StreamWriter writer, FuncDefine function)
+	{
+		var forced = function.hasAttribute<InlineAttribute>();
+		if (!function.isUsedByOtherModules) writer.Write(forced ? "EZ_INLINE_LOCAL " : "static inline ");
+		else if (forced && !this.isHeader) writer.Write("EZ_INLINE_SHARED ");
+	}
+
 	private void writeInitializer(StreamWriter writer, FuncDefine function, TypeDefine owner, CodeScope body, int tabCount)
 	{
-		if (!function.isUsedByOtherModules) writer.Write("static ");
+		this.writeLinkage(writer, function);
 		writer.Write(Lowering.initReports(function) ? "EzStatus " : "void ");
 		this.writeFuncName(writer, function);
 		this.writeValueSuffix(writer, this.activeFunctionValues);

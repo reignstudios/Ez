@@ -1,0 +1,18 @@
+# `@inline` needs a body: a function of a trait without one has nothing to put in place of a call.
+trait Shape
+{
+	func me.area() Int @inline
+}
+
+object Square
+{
+	var me.side Int
+	init(side Int) { me.side = side }
+	impl as Shape { func me.area() Int { return me.side * me.side } }
+}
+
+init main()
+{
+	var square = Square(2)
+	if square.area() != 4 { fatal "wrong result" }
+}

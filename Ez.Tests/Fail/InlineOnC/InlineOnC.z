@@ -1,0 +1,7 @@
+# `@inline` is for a function written in Ez.
+func absolute(n Int) Int @C("abs") @inline
+
+init main()
+{
+	if absolute(-1) != 1 { fatal "wrong result" }
+}

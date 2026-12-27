@@ -2349,6 +2349,11 @@ public struct Parser
 					this.readNextToken();
 					return new NoFormatAttribute();
 				}
+				else if (this.token.isText("inline"))
+				{
+					this.readNextToken();
+					return new InlineAttribute();
+				}
 				else if (this.token.isText("autoInit"))
 				{
 					this.readNextToken();

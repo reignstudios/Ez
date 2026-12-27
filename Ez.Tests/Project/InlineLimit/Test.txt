@@ -1,0 +1,14 @@
+# `InlineLimit` in `[C]` of the entry module's configuration file reaches the command of every module and the link.
+in App
+pass run Main -O2
+output sum 5
+text bin/cache inline-insns-auto=500
+
+# Without an optimized mode the limit is still given, and the program is the same.
+pass run Main -rebuild
+output sum 5
+
+# A value that is not a whole number above 0.
+in Bad
+fail build Main
+output InlineLimit

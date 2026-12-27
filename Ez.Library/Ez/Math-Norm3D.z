@@ -12,7 +12,7 @@ struct N3D<T> @autoCast(V3D<T>)
 	#	me = N3D<T>(Vec3(x, y, z))
 	#}
 	
-	init(v V3D<T>)
+	init(v V3D<T>) @inline
 	{
 		# Optional prescaling for extreme finite inputs. Zero still falls back to +Z.
 		#var scale = C.Math.fabsf(x)
@@ -36,7 +36,7 @@ struct N3D<T> @autoCast(V3D<T>)
 		}
 	}
 	
-	init assume(x T, y T, z T)
+	init assume(x T, y T, z T) @inline
 	{
 		me.x = x
 		me.y = y
@@ -56,11 +56,11 @@ struct N3D<T> @autoCast(V3D<T>)
 	init front = assume( 0.0, 0.0, 1.0)
 	init back  = assume( 0.0, 0.0,-1.0)
 	
-	func me - () N3D<T> { return N3D<T>.assume(-me.x, -me.y, -me.z) }
+	func me - () N3D<T> @inline { return N3D<T>.assume(-me.x, -me.y, -me.z) }
 	
 	# ---
 	
-	func me.dot(v V3D<T>) T
+	func me.dot(v V3D<T>) T @inline
 	{
 		return
 			(me.x * v.x) +
@@ -68,7 +68,7 @@ struct N3D<T> @autoCast(V3D<T>)
 			(me.z * v.z)
 	}
 	
-	func me.dot(v N3D<T>) T
+	func me.dot(v N3D<T>) T @inline
 	{
 		return
 			(me.x * v.x) +
@@ -78,7 +78,7 @@ struct N3D<T> @autoCast(V3D<T>)
 	
 	# ---
 	
-	func me.cross(v V3D<T>) V3D<T>
+	func me.cross(v V3D<T>) V3D<T> @inline
 	{
 		return V3D<T>(
 			(me.y * v.z) - (me.z * v.y),
@@ -87,7 +87,7 @@ struct N3D<T> @autoCast(V3D<T>)
 		)
 	}
 	
-	func me.cross(n N3D<T>) V3D<T>
+	func me.cross(n N3D<T>) V3D<T> @inline
 	{
 		return V3D<T>(
 			(me.y * n.z) - (me.z * n.y),
@@ -98,7 +98,7 @@ struct N3D<T> @autoCast(V3D<T>)
 	
 	# ---
 	
-	func me.reflect(n N3D<T>) N3D<T>
+	func me.reflect(n N3D<T>) N3D<T> @inline
 	{
 		var scale T = 2.0 * (
 			me.x * n.x +

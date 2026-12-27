@@ -28,6 +28,13 @@ struct Counter
 - `return value` ends the function with a result; bare `return` ends a function that returns nothing.
 - Functions can be used before their declaration in the module.
 
+## `@inline`
+
+- `@inline` after the parameter list and result of a function asks that every call of it is replaced by its body: `func me.dot(v Vec3) Num @inline { ... }`. It is written on a `func`, an operator or an `init` that has a body. It changes nothing in what the function means or in what the compiler checks.
+- **Errors**: `@inline` on a C function (`@C`), on an iterator (which is always part of its loop), or on a function without a body, such as one a `trait` declares.
+- **A function cannot reach itself through `@inline` functions only**: `even` calls `odd` calls `even`, all `@inline`, is an error that names the chain. A chain with one function that is not `@inline` is allowed.
+- A function without `@inline` may still be inlined: that is left to the C compiler. How each form is written in C, and what a C compiler does with it, is in [CallingConventions.md](CallingConventions.md), "Inlining".
+
 ## Function aliases
 
 - `func addOne(y Int) Int = add(1, y)` forwards a call. Each argument must be a compile-time value or a parameter of the alias. A value-returning alias declares its return type.

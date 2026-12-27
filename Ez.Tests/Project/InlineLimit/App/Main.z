@@ -1,0 +1,6 @@
+func add(a Int, b Int) Int { return a + b }
+
+init main()
+{
+	IO.print("sum `add(2, 3)`")
+}

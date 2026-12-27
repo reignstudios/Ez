@@ -27,7 +27,7 @@ text bin-arm/cache "posix"
 
 # A claimed file that is not part of the build is not read at all. An option of the program claims a broken one.
 pass check Main
-fail check Main -with Broken
+fail check Main -use Broken
 output missingName
 
 # A build with nothing changed still writes nothing.

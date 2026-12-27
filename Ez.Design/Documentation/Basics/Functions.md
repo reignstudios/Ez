@@ -54,11 +54,13 @@ init main()
 - A type parameter is given explicitly at the call: `identity(Int, 42)`.
 - A parameter may declare the type parameter itself, `func show(item <T>)`. The call is then `show(value)`, and `T` is the type of the argument.
 - A `def` parameter takes a literal, and the function is compiled once for each one.
+- `@inline` after the result asks that every call is replaced by the body. It suits a small function that is called very often.
 
 How a parameter borrows, receives or returns ownership is covered under [Ownership](../Ownership/index.md). Functions that belong to a type are under [Members](../Types/Members.md).
 
 ## Specification
 
 - [Functions](../../Specification/Functions.md): [Declarations](../../Specification/Functions.md#declarations), [Function aliases](../../Specification/Functions.md#function-aliases), [Overloads](../../Specification/Functions.md#overloads)
+- [Functions: `@inline`](../../Specification/Functions.md#inline)
 - [Bindings: `def`](../../Specification/Bindings.md#def), for type and `def` parameters
 - [Bindings: Function parameters and return bindings](../../Specification/Bindings.md#function-parameters-and-return-bindings)

@@ -21,6 +21,23 @@
 		typedef char name##__size_is_not_what_Ez_computed[(sizeof(type) == (size)) ? 1 : -1]
 #endif
 
+/* --- Inlining --- */
+
+/* What the compiler writes before a function marked `@inline`: every call of it is to be replaced by its body.
+   LOCAL is for a function of one file. SHARED is for one that other files call: it is written on the definition,
+   where C99's `extern inline` keeps the symbol of the function, and `-flto` inlines it into the other files.
+   MSVC has no such form for a function with a symbol, so there the linker decides (`/GL` and `/LTCG`). */
+#if (defined(__GNUC__) || defined(__clang__)) && defined(__STDC_VERSION__) && __STDC_VERSION__ >= 199901L
+	#define EZ_INLINE_LOCAL static inline __attribute__((always_inline))
+	#define EZ_INLINE_SHARED extern inline __attribute__((always_inline))
+#elif defined(_MSC_VER)
+	#define EZ_INLINE_LOCAL static __forceinline
+	#define EZ_INLINE_SHARED
+#else
+	#define EZ_INLINE_LOCAL static inline
+	#define EZ_INLINE_SHARED
+#endif
+
 /* --- Threads --- */
 
 /* The state that each thread has for itself: its heap of fixed blocks, each type's lists of freed and lost

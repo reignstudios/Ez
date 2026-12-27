@@ -210,6 +210,35 @@ internal static class ThreadAnalysis
 	}
 
 	// The functions a call may run: the one it names, or every implementation of a trait's function.
+	// An `@inline` function that reaches itself through `@inline` functions only has no body to put in place of the call.
+	internal static void validateInline()
+	{
+		foreach (var entry in functions)
+		{
+			if (!entry.Key.hasAttribute<InlineAttribute>()) continue;
+			var path = new List<FuncDefine>();
+			if (!inlineReaches(entry.Key, entry.Key, new HashSet<FuncDefine>(), path)) continue;
+			var route = $"`{entry.Key.nameToken.toText()}`";
+			foreach (var step in path) route += $", which calls `{step.nameToken.toText()}`";
+			throw new Compiler.Error($"`@inline` cannot be on a function that calls itself: {route}. Remove `@inline` from one of them: {entry.Key.nameToken.toError()}");
+		}
+	}
+
+	private static bool inlineReaches(FuncDefine from, FuncDefine target, HashSet<FuncDefine> seen, List<FuncDefine> path)
+	{
+		if (!functions.TryGetValue(from, out var facts)) return false;
+		foreach (var call in facts.calls)
+		{
+			var callee = call.funcDefine;
+			if (callee == null || !callee.hasAttribute<InlineAttribute>()) continue;
+			path.Add(callee);
+			if (callee == target) return true;
+			if (seen.Add(callee) && inlineReaches(callee, target, seen, path)) return true;
+			path.RemoveAt(path.Count - 1);
+		}
+		return false;
+	}
+
 	private static IEnumerable<FuncDefine> targetsOf(Call call)
 	{
 		var callee = call.funcDefine;

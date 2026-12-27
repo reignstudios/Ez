@@ -1,4 +1,4 @@
-﻿namespace Ez;
+namespace Ez;
 
 public abstract class Attribute
 {
@@ -58,6 +58,22 @@ public sealed class StaysAttribute : Attribute { }
 
 // On a function: its text arguments are taken as written, so a formatted text literal is refused (a `printf` format).
 public sealed class NoFormatAttribute : Attribute { }
+
+// On a function: every call of it is replaced by its body, where the C compiler can do that. See `InlineAttribute.validate`.
+public sealed class InlineAttribute : Attribute
+{
+	internal static void validate(FuncDefine function)
+	{
+		if (!function.hasAttribute<InlineAttribute>()) return;
+		var name = function.nameToken.toText();
+		if (function.hasAttribute<CAttribute>())
+			throw new Compiler.Error($"`@inline` is for a function written in Ez, and `{name}` is a C function: {function.nameToken.toError()}");
+		if (function.keyToken.kind == Token.Kind.IterKeyword)
+			throw new Compiler.Error($"`@inline` is not written on an iterator, which is always part of the loop that uses it: {function.nameToken.toError()}");
+		if (function.isDeclaration || function.definition is not CodeScope)
+			throw new Compiler.Error($"`@inline` needs a function with a body, and `{name}` has none: {function.nameToken.toError()}");
+	}
+}
 public sealed class PrivateAttribute : Attribute { }
 public sealed class PublicAttribute : Attribute { }
 

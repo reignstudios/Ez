@@ -389,6 +389,7 @@ public class FuncDefine : KeyDefine
 	{
 		if (this.meToken != null && this.nameToken.isText(Lexer.baseName))
 			throw new Compiler.Error($"A member cannot be named `base`: `me.base` is the base part of a type: {this.nameToken.toError()}");
+		InlineAttribute.validate(this);
 		if (this.parameters != null)
 		{
 			foreach (var parameter in this.parameters)

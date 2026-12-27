@@ -76,7 +76,7 @@ static class Program
 		Console.WriteLine("   -target NAME -- Build for a system and an architecture, as in Linux.X64 (default: this machine).");
 		Console.WriteLine("                   Systems: Windows, Linux, MacOS. Architectures: X64, X86, ARM64, ARM32, RV64, RV32.");
 		Console.WriteLine("                   For another machine the C is written and not compiled.");
-		Console.WriteLine("   -with NAME   -- Turn on an option that a configuration file declares (`Options = NAME` in `[Ez]`).");
+		Console.WriteLine("   -use NAME    -- Turn on an option that a configuration file declares (`Options = NAME` in `[Ez]`).");
 		Console.WriteLine();
 		Console.WriteLine("   -build PATH -- Place the executable in PATH (default: bin).");
 		Console.WriteLine("   -cache PATH -- Use PATH as the cache directory (default: cache, inside the build directory).");
@@ -201,9 +201,9 @@ static class Program
 					targetName = args[++i];
 					break;
 
-				case "-with":
+				case "-use":
 					if (i + 1 >= args.Length || string.IsNullOrWhiteSpace(args[i + 1]) || args[i + 1].StartsWith('-'))
-						throw new Exception("-with requires the name of an option.");
+						throw new Exception("-use requires the name of an option.");
 					Target.enable(args[++i]);
 					break;
 

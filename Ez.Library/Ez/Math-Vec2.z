@@ -5,25 +5,25 @@ struct V2D<T> @GLSL("vec2")
 {
 	var me.x|y T # Declared together, so any of them are read and written at once: `v.xy`, `v.zyx = other`.
 	
-	init()
+	init() @inline
 	{
 		me.x = 0.0
 		me.y = 0.0
 	}
 	
-	init(n T) @GLSL("vec2")
+	init(n T) @GLSL("vec2") @inline
 	{
 		me.x = n
 		me.y = n
 	}
 	
-	init(n N2D<T>)
+	init(n N2D<T>) @inline
 	{
 		me.x = n.x
 		me.y = n.y
 	}
 	
-	init(x T, y T) @GLSL("vec2")
+	init(x T, y T) @GLSL("vec2") @inline
 	{
 		me.x = x
 		me.y = y
@@ -40,7 +40,7 @@ struct V2D<T> @GLSL("vec2")
 	init up    = V2D<T>( 0.0, 1.0)
 	init down  = V2D<T>( 0.0,-1.0)
 	
-	func me.reset()
+	func me.reset() @inline
 	{
 		me.x = 0.0
 		me.y = 0.0
@@ -48,40 +48,40 @@ struct V2D<T> @GLSL("vec2")
 	
 	# ---
 	
-	func me - () V2D<T> @GLSL("-") { return V2D<T>(-me.x, -me.y) }
+	func me - () V2D<T> @GLSL("-") @inline { return V2D<T>(-me.x, -me.y) }
 	
-	func me + (n T) @GLSL("+=") { me.x += n  me.y += n }
-	func me - (n T) @GLSL("-=") { me.x -= n  me.y -= n }
-	func me * (n T) @GLSL("*=") { me.x *= n  me.y *= n }
-	func me / (n T) @GLSL("/=") { me.x /= n  me.y /= n }
+	func me + (n T) @GLSL("+=") @inline { me.x += n  me.y += n }
+	func me - (n T) @GLSL("-=") @inline { me.x -= n  me.y -= n }
+	func me * (n T) @GLSL("*=") @inline { me.x *= n  me.y *= n }
+	func me / (n T) @GLSL("/=") @inline { me.x /= n  me.y /= n }
 	
-	func me + (v V2D<T>) @GLSL("+=") { me.x += v.x  me.y += v.y }
-	func me - (v V2D<T>) @GLSL("-=") { me.x -= v.x  me.y -= v.y }
-	func me * (v V2D<T>) @GLSL("*=") { me.x *= v.x  me.y *= v.y }
-	func me / (v V2D<T>) @GLSL("/=") { me.x /= v.x  me.y /= v.y }
+	func me + (v V2D<T>) @GLSL("+=") @inline { me.x += v.x  me.y += v.y }
+	func me - (v V2D<T>) @GLSL("-=") @inline { me.x -= v.x  me.y -= v.y }
+	func me * (v V2D<T>) @GLSL("*=") @inline { me.x *= v.x  me.y *= v.y }
+	func me / (v V2D<T>) @GLSL("/=") @inline { me.x /= v.x  me.y /= v.y }
 	
-	func me + (n N2D<T>) { me.x += n.x  me.y += n.y }
-	func me - (n N2D<T>) { me.x -= n.x  me.y -= n.y }
-	func me * (n N2D<T>) { me.x *= n.x  me.y *= n.y }
-	func me / (n N2D<T>) { me.x /= n.x  me.y /= n.y }
+	func me + (n N2D<T>) @inline { me.x += n.x  me.y += n.y }
+	func me - (n N2D<T>) @inline { me.x -= n.x  me.y -= n.y }
+	func me * (n N2D<T>) @inline { me.x *= n.x  me.y *= n.y }
+	func me / (n N2D<T>) @inline { me.x /= n.x  me.y /= n.y }
 	
 	# ---
 	
-	func me.dot() T
+	func me.dot() T @inline
 	{
 		return
 			(me.x * me.x) +
 			(me.y * me.y)
 	}
 	
-	func me.dot(v V2D<T>) T @GLSL("dot")
+	func me.dot(v V2D<T>) T @GLSL("dot") @inline
 	{
 		return
 			(me.x * v.x) +
 			(me.y * v.y)
 	}
 	
-	func me.cross(v V2D<T>) T
+	func me.cross(v V2D<T>) T @inline
 	{
 		return
 			(me.x * v.y) -
@@ -90,13 +90,13 @@ struct V2D<T> @GLSL("vec2")
 	
 	# ---
 	
-	func me.length() T @GLSL("length")
+	func me.length() T @GLSL("length") @inline
 	{
 		# TODO: Need to determine which `sqrt`/`sqrtf` to use here based off `T` type!
 		return C.Math.sqrtf(me.dot())
 	}
 	
-	func me.normal() N2D<T>
+	func me.normal() N2D<T> @inline
 	{
 		var length = me.length()
 		if length != 0 {
@@ -110,7 +110,7 @@ struct V2D<T> @GLSL("vec2")
 	
 	# ---
 	
-	func me.lerp(v V2D<T>, t T) V2D<T> @GLSL("mix")
+	func me.lerp(v V2D<T>, t T) V2D<T> @GLSL("mix") @inline
 	{
 		return V2D<T>(
 			me.x + (v.x - me.x) * t,
@@ -137,7 +137,7 @@ struct V2D<T> @GLSL("vec2")
 		)
 	}
 	
-	func me.reflect(n N2D<T>) V2D<T>
+	func me.reflect(n N2D<T>) V2D<T> @inline
 	{
 		var scale T = 2.0 * (
 			me.x * n.x +

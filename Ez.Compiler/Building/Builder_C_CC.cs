@@ -47,6 +47,9 @@ public static class Builder_C_CC
 
 	private static readonly string commonArgs = "";
 
+	// `[C]` `InlineLimit` of the entry module: the size up to which the C compiler inlines a function. 0 leaves its own limit.
+	internal static int inlineLimit;
+
 	private static readonly string C90Arg = "-std=c90 -pedantic";
 	private static readonly string C99Arg = "-std=c99 -pedantic";
 	private static readonly string C11Arg = "-std=c11 -pedantic";
@@ -352,6 +355,15 @@ public static class Builder_C_CC
 		
 		if (!linking || windowsClang) options = options.Replace(" -s", "");
 		if (linking && windowsClang) options += " -fuse-ld=lld"; // LLVM bitcode must be linked by an LLVM-aware linker on Windows.
+
+		// The limit goes to every module and to the link, where `-flto` does the inlining between modules.
+		if (inlineLimit > 0)
+		{
+			if (compiler == CCompiler.GCC) options += $" --param max-inline-insns-single={inlineLimit} --param max-inline-insns-auto={inlineLimit}";
+			else if (!linking) options += $" -mllvm -inline-threshold={inlineLimit}";
+			else if (windowsClang) options += $" -Xlinker /mllvm:-inline-threshold={inlineLimit}";
+			else options += $" -Wl,-plugin-opt=-inline-threshold={inlineLimit}";
+		}
 		
 		return options;
 	}

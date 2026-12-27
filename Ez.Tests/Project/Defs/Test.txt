@@ -5,16 +5,16 @@ in App
 fail check Main
 output `$Mode` has no value for the target
 
-pass run Main -with Demo
+pass run Main -use Demo
 output limit 8 small 100 score 7 half 0.5 on true low -3 zero 0
 on Windows output system windows mode demo other other
 on Linux output system linux mode demo other other
 
 # For another target the C is written and not compiled: the value read shows in the C.
-pass write Main -with Demo -target Linux.X64 -build bin-linux
+pass write Main -use Demo -target Linux.X64 -build bin-linux
 text bin-linux/cache "linux"
 no-text bin-linux/cache "windows"
-pass write Main -with Demo -target Windows.X64 -build bin-windows
+pass write Main -use Demo -target Windows.X64 -build bin-windows
 text bin-windows/cache "windows"
 no-text bin-windows/cache "linux"
 

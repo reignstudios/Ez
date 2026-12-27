@@ -53,12 +53,12 @@ in User
 pass write Main -target MacOS.X64
 file bin
 no-file out-demo
-pass write Main -target MacOS.X64 -with Demo
+pass write Main -target MacOS.X64 -use Demo
 file out-demo
-pass write Main -target Linux.X64 -with Editor
+pass write Main -target Linux.X64 -use Editor
 file out-cache-editor
 
-# An option nothing declares, and an option of the target given with `-with`.
-fail write Main -with Missing
+# An option nothing declares, and an option of the target given with `-use`.
+fail write Main -use Missing
 output no configuration file declares the option
-fail write Main -with Linux
+fail write Main -use Linux

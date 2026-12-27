@@ -19,7 +19,7 @@ The step has two halves. The first is what a program needs to differ per platfor
 **Decided: one vocabulary.** An option is a name that is on or off for a build. Everything in this plan that differs per platform is keyed by options.
 
 - **Platform options** are turned on by the target: one system (`Windows`, `Linux`, `MacOS`) and one architecture (`X64`, `X86`, `ARM64`, `ARM32`, `RV64`, `RV32`). The list grows with the targets we verify, and a name outside it is an error and not a silent "off".
-- **User options** belong to the program: `Editor`, `Demo`. **Built:** `Options = Editor, Demo` in `[Ez]` of a configuration file *declares* them, and `-with Editor` on the command line turns one on. Declaring is what lets a misspelled option in a section header be an error: a name that is neither built in nor declared is refused. (The first proposal had `Options` turn them on; a default-on option can be added when one is wanted.) A user option that has the name of a platform option is an error.
+- **User options** belong to the program: `Editor`, `Demo`. **Built:** `Options = Editor, Demo` in `[Ez]` of a configuration file *declares* them, and `-use Editor` on the command line turns one on. Declaring is what lets a misspelled option in a section header be an error: a name that is neither built in nor declared is refused. (The first proposal had `Options` turn them on; a default-on option can be added when one is wanted.) A user option that has the name of a platform option is an error.
 - **An option is an UpperCase word**, and is matched exactly. (Keys stay case-insensitive as today; section names with options are new, so they can be strict from the start.)
 - **Built:** the C compiler is an option too (`GCC`, `Clang`, `MSVC`), turned on by the driver's choice. `[C.MSVC]` is then the place for the options only that compiler takes.
 
@@ -203,7 +203,7 @@ Kept small on purpose, so that dependencies do not stall it as Box3D and Assimp 
 
 ## Order of work
 
-1. **Options and sections** (built 2026-12-25, except converting the examples' `.ini` files): the target as a name, `-target`, `-with`, `[Section.Option]`, the collision error. The Linux configuration changes go in here.
+1. **Options and sections** (built 2026-12-25, except converting the examples' `.ini` files): the target as a name, `-target`, `-use`, `[Section.Option]`, the collision error. The Linux configuration changes go in here.
 2. **The target profile** (built 2026-12-25): `Ez.Library/targets/<System>.<Arch>.ini`, `Ez.RAM` and `MemoryLayout` reading it, host and target separated, the register rule by family (`Returns = Windows64`, `Registers16` or `Primitives`), the layout asserts in the C (`EZ_LAYOUT` in `Ez.h`). The folder is lowerCase so it is never searched for modules. Windows x64 is the measured profile; Linux x64 and ARM64, macOS x64 and ARM64 and Windows ARM64 are written from the documented conventions and wait for the probe. The suite passes under all three return rules on Windows (`EZ_RETURNS` forces one, for compiler development). The asserts found two wrong layouts in the compiler on their first run: a weak item behind a pointer (`Item[]` with `Thing!`) was counted as a weak reference, and a trait binding in a field was counted as one pointer.
 3. **The probe** (built 2026-12-25: `Ez.Utils/Probe/Probe.c`, with `Ez.Utils/README.md`). On Windows x64 with GCC its output gives exactly the stored profile, and it builds without warnings as C90 and as C23. Not yet run anywhere else.
 4. **Claimed files** (built 2026-12-25: `ConfigFile.collectClaims`, `ModuleLoader.applyClaims`, test `Project/ClaimedFiles`).
@@ -248,7 +248,7 @@ For the session that continues this on a Linux machine. Items 1 to 6 above are b
 
 ## Questions
 
-1. **User options**: both `-with Editor` and `[Ez] Options = ...` in the entry `.ini`, as proposed?
+1. **User options**: both `-use Editor` and `[Ez] Options = ...` in the entry `.ini`, as proposed?
 2. **`[Defs]` lookup**: only the module's own `.ini` and the target profile, or may the entry module's `.ini` override a library's value?
 3. **The C compiler as an option** (`[C.MSVC]`): yes?
 4. **The uncommitted Linux changes**: can they be committed as they are, so item 1 starts from them?

@@ -18,7 +18,7 @@ public static class Target
 	private static string compiler = "GCC";
 
 	// The options of the program itself. A name is declared with `Options = ...` in `[Ez]` of a configuration file,
-	// and turned on with `-with Name`.
+	// and turned on with `-use Name`.
 	private static readonly HashSet<string> enabled = new(StringComparer.Ordinal);
 	private static readonly HashSet<string> declared = new(StringComparer.Ordinal);
 
@@ -152,11 +152,11 @@ public static class Target
 		}
 	}
 
-	// `-with Name`.
+	// `-use Name`.
 	public static void enable(string option)
 	{
-		if (!isOptionName(option)) throw new Exception($"-with `{option}`: an option is an UpperCase word.");
-		if (isBuiltIn(option)) throw new Exception($"-with `{option}`: `{option}` is set by the target or the C compiler, not with `-with`.");
+		if (!isOptionName(option)) throw new Exception($"-use `{option}`: an option is an UpperCase word.");
+		if (isBuiltIn(option)) throw new Exception($"-use `{option}`: `{option}` is set by the target or the C compiler, not with `-use`.");
 		enabled.Add(option);
 	}
 
@@ -214,7 +214,7 @@ public static class Target
 		foreach (var option in enabled)
 		{
 			if (!declared.Contains(option))
-				throw new Compiler.Error($"-with `{option}`: no configuration file declares the option. Add `Options = {option}` to `[Ez]` of the entry module's `.ini`.");
+				throw new Compiler.Error($"-use `{option}`: no configuration file declares the option. Add `Options = {option}` to `[Ez]` of the entry module's `.ini`.");
 		}
 	}
 }

@@ -110,6 +110,14 @@ struct EzError { const struct EzErrorKind* kind; struct EzError* next; };
 - A typed handler compares `e->kind == &SetupError__kind`. A catch-all, a replacement fault and the entry point destroy an error through its descriptor without knowing its type.
 - One error per fault. The `next` field also serves the per-type freelist once the error is destroyed.
 
+## Inlining
+
+- **A function that only its own module calls is written `static inline`.** The word matters to the C compiler: GCC inlines a function declared `inline` up to a far larger size than one that is not (200 against 30 instructions at `-O3`). A function other modules call is written without it and keeps its symbol; `-flto` (`/GL` and `/LTCG` for MSVC) inlines it between modules in the optimized build modes.
+- **`@inline`** ([Functions.md](Functions.md), "`@inline`") is written with a macro of `Ez.h`:
+	- `EZ_INLINE_LOCAL` for a function of one module: `static inline __attribute__((always_inline))` for GCC and Clang, `static __forceinline` for MSVC.
+	- `EZ_INLINE_SHARED` for one that other modules call, on its definition only: `extern inline __attribute__((always_inline))` for GCC and Clang, which keeps the symbol of the function (C99). Calls in its own module are always replaced. Calls from another module are replaced in a build with `-flto`, and are ordinary calls in a build without it. MSVC has no such form for a function with a symbol, so the macro is empty there and the linker decides.
+- **`InlineLimit`** in `[C]` of the entry module's configuration file ([Modules.md](Modules.md), "Configuration files") is the size up to which the C compiler inlines a function that is not `@inline`. It is given to every module and to the link: `--param max-inline-insns-single` and `--param max-inline-insns-auto` for GCC, `-inline-threshold` for Clang. The two count differently, so one number does not mean the same for both. MSVC has no such limit and ignores it; `-O3` there passes `/Ob3`.
+
 ## Later tuning
 
 Each item is to be measured before it becomes the default.

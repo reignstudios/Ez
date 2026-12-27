@@ -101,7 +101,7 @@ static class Suite
 
 				case "-build":
 				case "-cache":
-				case "-with":
+				case "-use":
 					throw new Exception($"`{arg}` is not an option of `ez suite`.");
 
 				default:
