@@ -1,0 +1,175 @@
+# PLAN_EDITOR (for review)
+
+A small GUI in Rain built from prefabs, and after it a small tool that makes Rain part of how a program is put together. Agreed with Philip on 2026-12-27 as the direction; everything below is my proposal until he has read it.
+
+**The goals, in his words:** explore prefab design, and explore "Rain as part of the program construction process". Not a goal: a finished GUI, or a perfect bridge between Rain and the compiler.
+
+**Rules that hold throughout.**
+
+- Static structure is a prefab. A menu tree (Title, then Gameplay and Settings, then Input and Credits) is nodes of one host. What is loaded from disk or made at run time is not, and is out of scope here.
+- Repeating elements such as a button are named `piece` types.
+- **Y is up everywhere**, in the GUI as in 3D. The origin of a window is its bottom left corner, and a rectangle is given by its bottom left corner and its size. Units are pixels.
+- Godot's names are the source when a name is needed (`Control`, `Panel`, `Button`, `Label`).
+- Rain's current code is not a source of truth. Commit in steps. Expect refactoring after the review.
+
+## 1. What is there today
+
+**Checked** on 2026-12-27.
+
+- `Rain/GUI.z` is empty. `Rain/Editor.z` prints "TODO".
+- Rain draws 3D meshes only: `Place3D`, `Scale1D`, `MeshInstance3D`, a `RenderPipe` with depth, and one Ez shader (`Shaders.VertColor`) that takes a color per vertex. `MeshPreset3D` has a `quad`. `ViewPort.orthographic` is an empty function.
+- `SDL.Event` reads key events only. The mouse payloads (`motion`, `button`, `wheel`) are commented out in `SDL-Events.z`.
+- There is no text drawing of any kind.
+- Fleet and Planets show the prefab features that are built: nodes, `as Trait` nodes, `up parent Place3D?`, `up wing Carrier`.
+- The driver has `build`, `run`, `check`, `parse`, `write` and `test`. Nothing prints what a module declares, and errors are text for people.
+
+## 2. The first target
+
+**A button in a panel**, in a new example `Rain/Examples/Menu`. One window. A panel is drawn as a colored rectangle. A button inside it is a second rectangle that changes color when the mouse is over it and when it is pressed. A click prints a line and changes the color of the panel. The panel is placed relative to the window and the button relative to the panel, so moving the panel moves the button. Resizing the window keeps both in place from the bottom left.
+
+No text, no layout containers, no keyboard focus, no clipping, no textures. A `Label` is the first thing after the review (section 6).
+
+```ez
+# The intended shape. Names are proposals.
+entity Menu
+{
+	var me.place Place2D                # The root: the window's bottom left corner.
+
+	var me.panel as GUI.Panel           # A node.
+	{
+		var it.start GUI.Button         # A piece.
+	}
+
+	init()
+	{
+		me.panel.bounds = ControlBounds2D(Vec2(40, 40), Vec2(300, 200))
+		me.panel.start = GUI.Button(Vec2(20, 20), Vec2(120, 40))
+	}
+}
+```
+
+## 3. The parts
+
+All four are aspects, in the root `Rain` module beside `Place3D`. The controls are in `Rain.GUI`.
+
+| Name | Kind | Holds | Written by |
+|---|---|---|---|
+| `Place2D` | aspect | `position Vec2`: the bottom left corner in window pixels | the layout loop |
+| `ControlBounds2D` | aspect | `offset Vec2` from the corner of the node above, and `size Vec2` | the program |
+| `MeshInstance2D` | aspect | a weak reference to a `MeshResource2D`, and a `color Vec4` | the program |
+| `InputRect2D` | aspect | `hovered`, `pressed`, `clicked` | the input loop |
+| `MeshResource2D` | object | the GPU buffers of a unit quad (0,0 to 1,1) | made once |
+| `GUI.Panel` | trait for a node | `place`, `bounds`, `mesh` | |
+| `GUI.Button` | piece | `place`, `bounds`, `mesh`, `input`, and three colors | |
+
+Three loops do the work, each a plain `all` loop in `Rain.GUI`:
+
+```ez
+# Layout: top down, like `move` in Fleet.
+all place Place2D, bounds ControlBounds2D, up parent Place2D?
+{
+	if parent { place.position = parent.position + bounds.offset }
+	else { place.position = bounds.offset }
+}
+
+# Input: after layout, once a frame, from the mouse state.
+all place Place2D, bounds ControlBounds2D, input InputRect2D { ... }
+
+# Drawing: one quad for each, scaled to its size.
+all place Place2D, bounds ControlBounds2D, mesh MeshInstance2D { ... }
+```
+
+**Draw order** is the order of the rows: nodes of a host in declaration order, so a parent before its children. Between a host and its pieces the order is not something the language promises (section 4). The first demo turns depth testing off and draws panels in one loop and buttons in a second (`!InputRect2D`, then with it), as Fleet does for hulls and fighters. That is a stopgap, and "what decides draw order" is a question for the review.
+
+**Why `Place2D` is separate from the bounds.** `Place2D` is the resolved place and nothing else, so a sprite or a 2D game object can use it without being a control. I did not add rotation or scale to it; a control does not need them, and a `Basis2D` can join when something does.
+
+## 4. Roadblocks I expect, stated before starting
+
+**1. A button that is a `piece` cannot see the panel that holds it.** This is the important one. `ECS.md` says: "`up` stays inside one host. It does not reach from a named `piece` with aspects into the type that holds it", and a piece with aspects "is not a node of the type that holds it". So the layout loop above gives every button a `nil` parent, and the button is placed against the window, not against its panel. A loop that binds the owner skips pieces as well.
+
+The ways out, in the order I would try them:
+
+- **A. Let `up` cross from the root of a piece into the node that holds it.** A language change. The piece already has an injected index; it would also record its holder (the hidden `_host` that the prefab plan left room for) and which node of it. This is what makes "a button is a piece" work as you described it, and I think it is the right answer if pieces with aspects stay. It costs a word or two per piece instance.
+- **B. Make the button a trait**: `var it.start as GUI.Button { }`. It works today, `up` reaches the panel, and since 2026-12-26 a trait is the reusable node shape. It costs nothing new. What is lost: a trait cannot be constructed with arguments, and it is not a type one can hold a list of.
+- **C. The host places its buttons by hand** in its `init` or in a function of its own. It works today and is exactly the repetition a prefab should remove.
+
+Your note from 2026-12-26 says whether a `piece` with aspects stays an ECS feature is to be looked at again. A GUI is a good test for that question, so the plan is: build the button as a piece first, show the wall with a small test, then build B beside it in the same example, and decide A at the review with both in front of us. I will not start A on my own.
+
+**2. A node takes no constructor arguments.** Its fields start at their defaults and the host's `init` assigns them. `MeshInstance3D` has no default, and Fleet assigns six of them by hand. Every panel will need the same. A default that reads a shared resource (the unit quad) may be enough; if not, this is the second language point for the review.
+
+**3. A click has to reach code.** With a piece there is no function per instance, so the first demo polls: `if me.panel.start.input.clicked { ... }`. With a trait the node can write its own function, as `Craft.report` does in Fleet. Function values would be the usual answer and are not in the language; I do not plan around them.
+
+**4. Per-instance color.** `VertColor` takes its color from the vertices. A second small Ez shader (`Shaders.Flat`: one matrix and one color as uniforms) is needed. It is a few lines, and a use of the shader module design outside the first example.
+
+**5. `Ez.GPU` and `Rain.GPU` collide** (open in `TODO.md`). A second shader in Rain meets it again. I will write `Ez.GPU.Shader` as the existing one does and leave the rename to you.
+
+## 5. Steps to the demo
+
+Each step ends with something that runs, and a local commit.
+
+| Step | What | Done when |
+|---|---|---|
+| G1 | Mouse events in `SDL-Events.z` (`motion`, `button`), and a small `Rain.Input` that holds the mouse position (flipped to Y up) and button state for a frame | A test program prints position and clicks, with Y growing upward |
+| G2 | `ViewPort.orthographic` for a window in pixels with Y up; `MeshResource2D`; `Shaders.Flat`; a 2D `RenderPipe` without depth | One colored rectangle at a place and size given in pixels, correct after a resize |
+| G3 | `Place2D`, `ControlBounds2D`, `MeshInstance2D`, the layout and draw loops | A hand-written entity with a rectangle in a rectangle, as nodes |
+| G4 | `InputRect2D` and the input loop | The inner rectangle reacts to hover, press and click |
+| G5 | `GUI.Panel` as a trait and `GUI.Button` as a piece; then the button as a trait beside it (roadblock 1) | `Examples/Menu` as in section 2, with a note in the file on what each form could and could not do |
+| G6 | `ez suite` tests in `Ez.Tests` for any language behaviour this leaned on that has no test yet (a piece with aspects under `up`, for one). Rain itself is not in the suite. | The suite passes |
+
+**The review is after G5.** I stop there and report: the demo, the list of what was awkward, and the questions of section 4 with what the code showed.
+
+What I will not do before the review: any change to the language or the compiler, beyond fixing a bug that blocks a step (with a test, and said in the commit).
+
+## 6. After the review: the tool
+
+This part is a sketch. It will change with what the demo shows, so it has less detail on purpose.
+
+**The idea to prove.** A scene the user edits is data in a Rain file. On Build, Rain writes the Ez that declares it, next to the user's code, and the driver builds both. The user's code is never written to.
+
+**E1. A scene file and a generator, with no window.**
+
+```ini
+; Menu.rain  (Rain's own format, not an Ez configuration file)
+[Menu]
+Kind = entity
+
+[Menu.panel]
+As = Rain.GUI.Panel
+Offset = 40, 40
+Size = 300, 200
+
+[Menu.panel.start]
+Type = Rain.GUI.Button
+Offset = 20, 20
+Size = 120, 40
+```
+
+From it the tool writes `Menu-gen.z`: the `entity Menu` with its nodes and an `init` that assigns the values. The user's `Menu.z` adds behaviour with `impl Menu { impl me.panel { ... } }`, which is legal today. Then it runs `ez build`.
+
+**Decided here, since you left it to me: the tool is a console program written in Ez, and it talks to the driver by starting it as a process** (your option B). Reasons: it is the least machinery, it is the shape the thin language server was going to have, and an Ez program that reads a file, writes a file and starts a process is a fair test of the library (`Ez.Files`, `Ez.OS`). AOT linking of the C# compiler (option A) would put work into a bridge that the port to Ez replaces. If the Ez library turns out to be too thin for the text handling, the fallback is to say so and fill the library, not to move the tool to C#.
+
+E1 needs nothing new from the driver: a wrong trait name in the scene file is an ordinary compile error in `Menu-gen.z`.
+
+**E2. What the driver gives back, as data.** Two additions, both small, and both are what the language server needs too:
+
+- **Diagnostics as data**: `ez check` and `ez build` with a switch that prints each error as one line of fields (file, line, column, end, message). This is stage L1 of the language server in `PLAN_ALL.md`, and for Rain it is how an error in a generated file can be shown against the scene node it came from.
+- **`ez describe <Module>`**: prints the declarations of a module as lines of fields (category, name, base or trait, fields with their types). This is how the tool learns which traits, pieces and aspects exist, so that a GUI can offer them. It is "viewing user code through the tree" in its smallest form.
+
+The output is one record per line with tab-separated fields, because Ez has no JSON reader and such lines are trivial to read in any language. A JSON form can be added for VS Code when the server is written.
+
+**On starting the language server side by side:** I would not write the server itself in this plan. The shared part is the two driver additions above, and they are in. A C# server on top of them is a separate small piece of work with no bearing on prefabs, and it can start whenever you want it, from the same outputs.
+
+**E3. A window for the tool, built from Rain's own GUI.** A tree of the scene's nodes, the fields of the selected node, and a Play button. This needs `Label` and text entry, so it waits for the GUI to grow: an 8 by 8 bitmap font in a texture first, then `Label`, then a one-line `LineEdit`. This is where the editor becomes its own first real user of the prefab GUI.
+
+**Open for E1, to answer by trying:**
+
+- Can a generated node declared `as Trait` have its required function written by the user in an `impl me.node` block of another file? If not, that is the case body files were designed for, and the first concrete reason to build them.
+- IDs (`[Ez] ID`, `@ID`, `$"..."`): not needed while nothing moves. E1 uses names. They come in when the tool can rename or move a scene.
+- Where a scene's values live: assigned in a generated `init`, or as defaults on generated fields. Tied to roadblock 2.
+
+## 7. Questions for the review of this plan
+
+1. Roadblock 1: is the order "piece first, show the wall, trait beside it, decide at the review" what you want, or do you already know you want A (`up` out of a piece)?
+2. Is "no text in the first demo" acceptable, or should `Label` with a bitmap font be part of it?
+3. The tool as an Ez console program over the driver's standard output: agreed?
+4. Names: `ControlBounds2D` (yours) holds an offset and a size. Would you rather split it (`Offset2D`, `Size2D`) so that a size can be used alone?
