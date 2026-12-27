@@ -1,127 +1,228 @@
-# PLAN_5: threading (draft for discussion)
+# PLAN_5: threading
 
-Step 5 of `PLAN_ALL.md`. Nothing here is built, and nothing below "Already decided" is decided. Every code sample is a proposal and does not compile today.
+Step 5 of `PLAN_ALL.md`. Rewritten on 2026-12-27 from the design talk between Philip and Claude (`DRAFT_THREADS.md` and `PLAN_THREADS.md`, working notes that are not committed). Nothing here is built. Code samples show the intended language and do not compile today.
 
-## Already decided (from `PLAN_ALL.md`)
+**Order (Philip, 2026-12-27):** the platform probes of `PLAN_P.md` come first, since 5a depends on what each target offers. See "Order of work".
 
-- **Isolated by default.** Each thread has its own heap: its own per-type lists, allocator state and `free { }` state, with no guard on any of them. Values cross between threads by transfer of an owner. Sharing is the marked exception, and `lock` exists for it.
-- **Manual threads and parallel `all` loops are planned together**, the manual form first.
-- Philip's leaning: a `thread` category as the home of thread-local state, with plain globals staying a main-thread thing.
-
-## Philip's principles for this step (2026-12-26)
-
-Whatever form is chosen stands on these. Philip is open to standard practice for locks and parallel iteration, as other languages have them.
+## Principles (Philip, 2026-12-26)
 
 - **Thread-local heaps.** Needed for the share count of `Text`, among others.
 - **Single ownership tracks lifetime, and a lifetime is bound where a thing is declared**, so the checks are made at compile time and cost nothing when the program runs: as convenient as possible, with hard boundaries.
 - **No accidental foot-guns.** What is shared between threads needs a lock, and the compiler must be able to prove the lock is held.
-- **The category states the intent.** More keywords are acceptable if they help. A trait may do it instead, as `GPU.Shader` does for shaders: a `Thread` trait for a `module`, which isolates its global state and its root owners from other threads, in a way the compiler can guard and a user can extend. See "5b, second form".
+- **The category, or a trait, states the intent.** Standard practice is welcome for locks and parallel iteration.
+- **Restrictions that fit the common case first** (2026-12-27). Improvements come when we run into a barrier ourselves.
 
-## What exists today
-
-**Checked** in `Ez.Library.C/Ez.h` and the generated C (2026-12-26):
-
-- Process-wide runtime state: `Ez__failed`, `Ez__faulted`, `Ez__fault` (the pending error), `Ez__free_depth`, `Ez__lost_chain`, `Ez__lost_pool`, and the fixed allocator `EzFixedAlloc_heap`.
-- Per heap type, in the generated C: `_lost`, `_lost_depth` and `_dead` lists.
-- Per `entity` and `aspect` type: the storage arrays, their counts, and the `all` tables.
-- `Text` shares its buffer with a count that is not atomic.
-- Nothing in the compiler, the library or the C runtime starts a thread, uses thread-local storage or an atomic. The only neighbour is `C/Signal.z`.
-- The build has a `[C] Standard` setting (C90 to C23). Thread-local storage is `_Thread_local` from C11, and `__thread` or `__declspec(thread)` as an extension before that.
-
-## Proposal
-
-Four parts, each usable when it is built. 5a changes no language rule.
-
-### 5a. Runtime state for each thread
-
-- Everything in the first three bullets above is declared through one macro, `EZ_THREAD`, which is `_Thread_local`, `__thread` or `__declspec(thread)` by compiler and standard.
-- **A program that starts no thread pays nothing.** The compiler sees the whole program, so it knows whether any `thread` type is constructed. If none is, `EZ_THREAD` is empty and the C is what it is today.
-- **To measure before choosing**: MinGW GCC on Windows emulates thread-local storage with a function call for each access, which could be felt in `free` and in every error check. If it is, the state moves into one struct for each thread, and generated functions fetch its pointer once. The step P profile says which form a target uses.
-- A freed object goes to the dead list of the thread that freed it. With owners moving between threads, memory migrates: a thread that only receives and frees grows its lists, and one that only makes and sends never reuses. Proposed answer: a thread hands its lists back to a shared pool when it ends, and a list over a size limit is trimmed to it. This needs a lock only at those two moments.
-
-### 5b. A `thread` is a category
+## The design on one page
 
 ```ez
-thread Loader
+using Ez.Threads
+
+var count Int @shared = 0              # Shared between threads. Usable only inside `lock`.
+
+object Counter
 {
-	var me.pending List<Text>     # This thread's own state: what a "thread-local global" is.
-	var me.cache MeshCache
+	var me.steps Int                   # Input: moves in with the object.
+	var me.done Int                    # Result: read after the thread has ended.
+	init(steps Int) { me.steps = steps  me.done = 0 }
 
-	init(paths List<Text>)        # Runs on the thread that starts it. The arguments move in.
+	impl as Task
 	{
-		me.pending = paths
-	}
-
-	func me.run() List<Mesh>      # Runs on the new thread. What it gives back moves out.
-	{
-		var meshes List<Mesh>
-		for path in me.pending { meshes.add(me.cache.load(path)) }
-		return meshes
+		func me.run()
+		{
+			for i = Int.countTo(me.steps)
+			{
+				lock count { count += 1 }
+				me.done += 1
+			}
+		}
 	}
 }
 
 init main()
 {
-	var loader = Loader(paths)    # Starts the thread.
-	var meshes = loader.join()    # Waits, and takes what `run` gave back.
+	var pool = TaskPool<Counter>()
+	for i = Int.countTo(10) { pool.add(Counter(3)) }
+
+	var done = 0
+	for task = pool.each() { done += task.done }       # Waits for every task first.
+
+	lock count { IO.print("Final count: `count`, steps done: `done`") }
 }
 ```
 
-- **The fields are the thread's state.** They are made on the starting thread by `init`, then belong to the new thread until `join`. This is the answer to "an easy construct for thread-local globals": they are fields, reached through `me`, and no new kind of variable is needed.
-- **Constructing starts it; `join()` ends it.** A thread value that goes out of scope without `join` is joined there, as an owner is dropped there. There is no detached thread.
-- **`run` is the one entry.** Its result type is what `join()` gives. With no result, `join()` gives nothing.
-- **A fault that leaves `run` arrives at `join()`**, which is then a function that may fault (question 5.5 of `PLAN_ALL.md`, answered the obvious way). The same for `fail`.
-- **Talking while it runs**: a library type, `Channel<T>`, with `send(value)` that moves the value in and `receive()` that moves it out. A channel is a field of the thread or an argument of its `init`. It is the only library type in this plan that holds a lock inside.
+- **Locking is the language's**: one attribute, `@shared`, and one statement, `lock`. There is no lock type in the library.
+- **A thread is the library's**: a trait, `Task`, and two types, `Thread<T Task>` and `TaskPool<T Task>`, in `Ez.Threads`. There is no `thread` category.
+- **The compiler's part is three facts about functions and one about types**: what a thread can reach, what may lock, what may wait; and what is `Sendable`.
 
-### 5b, second form: a module with the `Thread` trait
+## 5a. Runtime state for each thread
 
-Philip's idea (2026-12-26), in the shape `GPU.Shader` already has:
+**Checked** (2026-12-26) in `Ez.Library.C/Ez.h` and the generated C: the process-wide state is `Ez__failed`, `Ez__faulted`, `Ez__fault`, `Ez__free_depth`, `Ez__lost_chain`, `Ez__lost_pool` and the fixed allocator `EzFixedAlloc_heap`; each heap type's `_lost`, `_lost_depth` and `_dead` lists; each `entity` and `aspect` type's storage, counts and `all` tables. Nothing starts a thread or uses thread-local storage today.
+
+- All of the first two groups is declared through one macro, `EZ_THREAD`: `_Thread_local`, `__thread` or `__declspec(thread)` by compiler and standard.
+- **A program that starts no thread pays nothing.** The compiler sees the whole program, so it knows whether any type implements `Task`. If none does, `EZ_THREAD` is empty and the C is what it is today.
+- **To measure before choosing** (the probe, `PLAN_P.md`): MinGW GCC on Windows emulates thread-local storage with a function call for each access, which could be felt in `free` and in every error check. If it is, the state moves into one struct for each thread, and generated functions fetch its pointer once.
+- **Memory moves between heaps.** A block is freed into the lists of the thread that frees it. A thread that ends hands its lists to a shared pool, and a list over a size limit is trimmed to it. Those two moments are the only ones that take a lock.
+- **Entity and aspect storage stays the main thread's.** Code a thread can reach may not create, free or loop over entities until 5e.
+
+## 5b. `Task`, `Thread` and `TaskPool`
 
 ```ez
-module Loader Thread
-{
-	var pending List<Text>        # A module variable here belongs to this thread, and to no other.
-	var cache MeshCache
+# Ez/Threads.z
+trait Task { func me.run() }
 
-	func run() List<Mesh>         # The entry, found by name as `vert` and `frag` are.
+object Thread<T Task>
+{
+	var me.task T @hidden               # Nobody outside this module can name it while the thread runs.
+
+	init(in task T) { ... }             # The task moves in. Starts the thread.
+	func me.await() ref T { ... }       # Waits until the thread has ended, then lends the task.
+	fini() { ... }                      # Waits too: a thread is never left running behind its owner.
+}
+
+object TaskPool<T Task>
+{
+	init() { ... }                      # One worker for each core but the main one.
+	func me.add(in task T) { ... }      # Queues the task.
+	func me.await() { ... }             # Waits until every task has run.
+	iter me.each() ref T { ... }        # Waits, then lends each task.
+	fini() { ... }
+}
+```
+
+- **The task's fields are the thread's own state**: inputs, working data, results. A task is an object, so several workers of one kind are several objects, and no thread-local variable is needed.
+- **The task cannot be reached while it runs.** `await()` is the only way to it, and it waits first. It can be called any number of times.
+- **No function values and no closures are needed.** A closure in other languages is the code plus what it captured; here the trait function is the code and the object's fields are what it carries.
+- **The compiler knows `Ez.Threads.Task` by type**, as it knows `GPU.Shader`. Where a type writes `impl as Task`:
+	- the type must be `Sendable` (5d);
+	- its `run` is a thread entry: what it can reach is checked by the reach rule (5c);
+	- `run` cannot `fail` or `fault` out, by the rule every trait function has today. When `@may(fault)` exists for trait functions, a fault that leaves `run` arrives at `await()`.
+- **Why generic and not a trait-typed owner**: `run` is called directly, and `await()` lends the task with its real type. Ez has no downcast.
+
+## 5c. Shared values: `@shared` and `lock`
+
+### `@shared`
+
+```ez
+var count Int @shared = 0
+var best Score @shared                 # A struct of plain data.
+```
+
+- **Only a module-level `var` takes it.** So a shared value is always a global, its life is the program's, and nothing is counted.
+- **The compiler keeps a lock beside the variable.** It is a constant in the program's data (Windows and pthreads both have a constant initial value for one), so it exists before `main` runs and needs no setup.
+- **The name may be used only inside a `lock` of it**, on every thread, the main one included. This is the rule a checked optional follows: outside the block the name can do nothing, inside it is the value. Assigning it is a use like any other.
+- **The type is plain data at first**: numbers, `Bool`, an `enum`, a `struct` of those, a fixed array of those. A type that holds a `Text` or an owner follows with `_send` (5d).
+- **Later, if needed**: a lock kind of the program's own, as `@shared(SpinLock)` naming a type with `lock()` and `unlock()`.
+
+### `lock`
+
+```ez
+lock count { count += 1 }
+
+lock count, best                       # Several at once: always taken in one fixed order.
+{
+	if count > best.value { best.value = count }
+}
+
+lock n = Stats.count { n += 1 }        # A shorter name for a long path. The same statement.
+```
+
+- The lock is released on every way out of the block: its end, `return`, `break`, `continue`, `fail`, `fault`.
+- A borrow of the value does not outlive the block: it may not be assigned to a `ref` declared outside, or returned. Handing the value to a function as a parameter is how a helper works on it:
+
+```ez
+func raise(score ref Score, value Int) { if value > score.value { score.value = value } }
+
+func finish(value Int) { lock best { raise(best, value) } }
+```
+
+- `lock` has the shape of `for name = ... { }`: something bound for a block. A later `use name = ... { }` would be the third of that family, with its own word.
+
+### The three rules
+
+Each function gets two facts of the kind the compiler already keeps ("may free X", "may fault"): **may lock**, true when it has a `lock` statement or calls a function that has; and **may wait**, the same for `await`.
+
+1. **Inside a `lock` block nothing may lock**: no `lock` statement, and no call of a function that may lock. The error names the function and the line of its `lock`.
+2. **Several locks are taken in one statement**, in an order the compiler fixes (the order the variables are declared in the program).
+3. **Inside a `lock` block nothing may wait** for a thread.
+
+What they give:
+
+- **No deadlock between `lock` statements, proven at compile time.** A thread holds the locks of at most one statement, and a statement takes them in a fixed order. Taking a lock twice, and taking two in opposite orders, cannot be written.
+- **No hidden lock in a call made under a lock.**
+- **Locks rise.** When a helper locks and its caller holds a lock, the compiler asks for what is wanted anyway: lock once, higher up, and hand the values down as parameters. A function that takes `score ref Score` says in its signature what it works on, and cannot lock.
+
+What they cost: logging or counting from inside a lock is refused when the logger locks too. It is done after the block, or both are locked together. If rule 1 proves too strict, it can be relaxed to "when the order is provable" without breaking a program that compiles.
+
+A lock inside the C runtime or a library's C code (the allocator, a queue's own mutex) is not a `lock` statement and takes no part. Those are leaf locks that call nothing back.
+
+### What a thread can reach
+
+**The reach rule: code that the `run` of a `Task` can reach may touch a global only if it is `@shared`**, and then inside `lock`. A plain global, and a type-level `var`, belong to the main thread. The error names the global and the path of calls from `run`.
+
+- A `def` is not a global and is read from anywhere.
+- The facts are of the kind step A and step 3 introduced ("may free X"), with one more: "touches global G". A call through a trait takes the union of the functions it may reach.
+- "Tracking what code a thread can reach will be important information for us in other ways going forward" (Philip). It is kept as a set of functions, not only as an error check.
+- **To check when this is built**: which functions of `Ez.Library` touch a plain global, since those become main-thread functions. `IO` through C's `stdio` is safe from any thread.
+
+## 5d. `Sendable` and `_send`
+
+**`Sendable` is a question the compiler answers about a type from its fields**, as it answers `Zeroable`. Nobody writes it on a type, and nothing is checked when the program runs. It is used as a constraint: `Channel<T Sendable>`, and every `Task`.
+
+- **Never sendable**: a `ref`, a weak reference to something outside the value, a raw pointer, an entity.
+- **Two attributes for what the compiler cannot see**:
+	- `@sends` on a type that holds a raw pointer its author knows may move (a handle of a C library that is safe on any thread).
+	- The reverse, for a type that must stay on its thread although its fields look movable: a window, a GPU device (SDL's main-thread rule). The name is open; Rain needs it.
+
+**Being sendable costs nothing. Crossing costs something for `Text` only.** An owner has one holder by the rules of the language, so moving it to another thread is handing over a pointer. A `Text` can have several holders in one thread, through its count, which is not atomic. So where a value crosses, each `Text` in it must have one holder: a literal and a buffer with one holder are left as they are, and a buffer with several holders has its bytes copied, once.
+
+**`_send` is the function the compiler writes for each type to do that**, beside `_copy`, `_free` and `_kill`. It walks the value that crosses, never the shared value it came from, and is linear in it, as `_copy` and `_free` are. For a type with no `Text` in it the function is empty and no call is written.
+
+Where it is written:
+
+```ez
+var names List<Text> @shared
+
+func first() Text
+{
+	lock names { return names[0] }      # _send here, on this one Text. Its bytes are copied: the list still holds it.
+}
+
+func add(name Text)
+{
+	lock names { names.add(name) }      # _send here, on `name`. The caller still holds it: its bytes are copied.
+}
+
+func addMine(in name Text)
+{
+	lock names { names.add(take name) } # _send here. One holder: one check, no copy.
+}
+
+func snapshot() List<Text>
+{
+	lock names { return copy names }    # _send here, on the new list: every entry is checked and copied.
+}                                       # The `copy` is written, so the cost is visible.
+
+func longest() Int
+{
+	lock names
 	{
-		var meshes List<Mesh>
-		for path in pending { meshes.add(cache.load(path)) }
-		return meshes
+		var most = 0
+		for name = names.each() { most = most.max(name.count) }
+		return most                     # An Int. Nothing is sent.
 	}
 }
 ```
 
-- **The module's variables are the thread's state**, so "global state" and "root owners" have a home that is isolated by where they are declared. Code outside the module cannot name them, which is the hard boundary; functions of the module called from another thread are an error by the same call-tree facts as in 5c.
-- **It reuses what exists**: a module kind with entry functions found by name, checked as a whole, as a shader module is. A user can write a trait of `Thread` (a worker with a queue, a job pool) the way `GPU.CustomLitShader` extends `GPU.Shader`.
-- **What differs from the category form**: a module is one thing, so `module Loader Thread` is one thread, not a type that can be made several times. Several workers of one kind need a generic module (`module Worker<T> Thread`, step G) or a count on the trait. The category form makes several by constructing several.
-- **How it is started and handed its input** is open: `Loader.start(paths)` with the arguments moved into the module's variables, and `Loader.join()` for the result, is the direct translation.
-
-Both forms give the same guarantees. The choice is between "a thread is a value you make" and "a thread is a place in the program". Question 1 asks which.
-
-### 5c. What may cross, and globals
-
-- **`Sendable`** is a constraint the compiler answers, as it does `Zeroable`: a value type of numbers, or an owner whose whole graph holds no `ref`, no weak reference to outside the graph, and no pointer. The arguments of a thread's `init`, the result of `run` and the `T` of a `Channel<T>` must be `Sendable`.
-	- A weak reference never crosses: its check would race with a free on the other thread.
-	- A `Text` crosses as a literal, or as a buffer that is unshared at the boundary, because its count is not atomic.
-	- An `entity` never crosses: its storage belongs to one thread (see 5d for how workers still read it).
-- **A plain global belongs to the main thread.** Code that `run` can reach and that reads or writes a plain global is an error, which names the global and the path of calls. The call-tree facts are the ones step A and step 3 already keep for each function ("may free X"); this adds "touches global G".
-	- A module constant (`def`) is not a global and is read from anywhere.
-- **A shared global is marked, and touched only inside `lock`:**
-
 ```ez
-var scores List<Int> @shared
-
-func add(score Int)
-{
-	lock scores { scores.add(score) }
-}
+var paths = readPaths()                 # A thousand Texts, each held by this list alone.
+var thread = Thread<Loader>(Loader(take paths))    # _send here, on the Loader: a thousand count checks, no copy.
 ```
 
-- `lock name { }` takes the lock of that one global. Two names take both in a fixed order, so two blocks cannot wait on each other. This answers question 5.3 with "one lock for each shared global, named at the block", which keeps the cost visible where it is paid.
-- A shared global's type must be `Sendable`, since any thread may come to hold what is in it.
+- **The crossings**: a value given to an `in` parameter whose type is a `Sendable` type parameter (starting a thread, adding to a pool, a channel's `send`), and a value that passes into or out of a `lock` block of a shared value that is not plain data.
+- A task coming back through `await()` needs no `_send`: its thread has ended, so nobody else holds what it made.
+- **Order**: plain data in `@shared` needs no `_send`, so 5c is built first with that limit. `_send` is needed for a task that holds a `Text` at all, so it comes with or right after 5b.
 
-### 5d. Parallel `all`
+## 5e. Parallel `all` (still a sketch)
 
 ```ez
 all place Place3D, const orbit Orbit @parallel
@@ -130,37 +231,53 @@ all place Place3D, const orbit Orbit @parallel
 }
 ```
 
-- The rows are split among a pool of workers, which borrow the storage for the length of the loop. The loop ends when every worker has.
-- **What the body may do**, all checked from facts the compiler has:
-	- Write only the aspects it names without `const`. Read only those it names.
-	- Not call anything that touches a plain global, starts an `all` loop over an aspect it writes, or makes an entity.
-	- A `free` of an entity is deferred, as in cases 1 and 3 of step 3: each worker keeps a list, and the lists are merged after the loop.
-	- A parent binding (`up parent Place3D?`) may be read only. Whether a body that writes `place` may read its parent's `place` is question 4.
-- The pool is the runtime's, made at the first parallel loop, with one worker for each core but the main one.
-- `@parallel` on the loop is a placeholder spelling. See question 5.
+- The rows are split among the workers of the pool, which borrow the storage for the length of the loop.
+- The body may write only the aspects it names without `const`, and read only those it names. It may not touch a plain global, create an entity, or start an `all` loop over an aspect it writes. A `free` of an entity is deferred, as in cases 1 and 3 of step 3: each worker keeps a list, merged after the loop.
+- The body is thread code, so the reach rule and the three `lock` rules apply to it as they do to a `run`.
+- `@parallel` is a placeholder spelling.
+
+## Channels
+
+A library type, `Channel<T Sendable>`, with `send(in value T)` and `receive() out T`, for talking to a thread while it runs. Its lock is inside its C code. Not needed for the first version: a task carries its input in and its result out.
+
+## What is not in the design, and why
+
+| Dropped | Why |
+|---|---|
+| A `thread` category | A thread has no storage rule of its own. Everything it needs is about crossing (types) or reach (functions). A category would add a row to every table of the type rules for a type most programs declare a few times. |
+| `module Loader Thread` | One module is one thread. A task object gives the same isolation and can be made several times. It can return as sugar over a task. |
+| A `Shared<T>` type, a `Lock` guard, a `Lockable` trait | The statement does their work, and a statement's held region is its block, which is what makes the three rules provable. A guard is a value that can move. |
+| A counted shared value (Rust's `Arc`) | A second counted type beside `Text`, and two owners of one value. A shared value is a global. |
+| Function values as a thread's entry | A bare function carries no inputs, so every input becomes a global. |
+| Atomic counts for `Text` | Costs every program. Heaps are per thread instead. |
+
+Kept open on purpose: scoped threads that borrow a local (a real lifetime rule, and probably another `tuple`), and per-thread globals reached without passing the task along (`@perThread`). Neither is blocked by this design.
+
+A general rule came out of the talk that threading no longer depends on: **a borrow read from a `tuple` that has a `fini` ends with that tuple.** It is right for guards a program writes itself (a mapped buffer, a scope object). It breaks nothing that exists (checked 2026-12-27: no tuple in the library, the examples, Rain or the tests has both a borrow and a `fini`). It is recorded in `TODO.md`.
 
 ## Order of work
 
-| Part | Gives | Needs from Philip |
+| Part | Gives | Needs first |
 |---|---|---|
-| 5a | Runtime state for each thread; a measured cost on each compiler | Nothing |
-| 5b | `thread`, `join`, `Channel<T>`, with a C thread layer for Windows and pthreads | Questions 1 and 2 |
-| 5c | `Sendable`, the global rule, `@shared` and `lock` | Question 3 |
-| 5d | Parallel `all` on the pool | Questions 4 and 5 |
+| P | The probe run on each platform, with what it says about threads (`PLAN_P.md`, section 7) | AgentSSH |
+| 5a | Runtime state for each thread, at a measured cost | P: which thread-local form each target has |
+| 5b | `Task`, `Thread`, `TaskPool`, a C layer for Windows threads and pthreads | 5a. A constructor that finds its type argument makes `Thread(Counter(3))` possible, and is not required |
+| 5c | `@shared`, `lock`, the three rules, the reach rule; plain data only | 5b for a test with two threads. The checks themselves need only the compiler |
+| 5d | `Sendable`, `_send`, `@sends` | 5b |
+| 5e | Parallel `all` | 5c, 5d, and the two questions below |
 
-Tests are run under a thread checker (`-fsanitize=thread` with Clang on Linux) from 5b on, since a suite that passes proves little about races.
+- 5c's compile-time rules can be built and tested before any thread exists, since they are checks on source.
+- From 5b on, the thread tests run under a thread checker (`-fsanitize=thread` with Clang on Linux): a suite that passes proves little about races.
 
 ## Gotchas
 
-- SDL and the GPU API have main-thread rules that Rain must keep whatever Ez allows: the window, events and most GPU calls stay on the main thread. A loader thread hands bytes back; the main thread uploads them.
-- Linux is needed to test pthreads and the checker. Philip's Linux laptop covers that until AgentSSH is free.
-- `Ez.Library.C` gains its first system-specific file pair (Windows threads and pthreads). Step P's "claimed files" would be the clean way to select it, and is not built; a `#if` in one C file does until then.
+- SDL and the GPU API have main-thread rules whatever Ez allows: the window, events and most GPU calls stay on the main thread. A loader task hands bytes back, and the main thread uploads them.
+- `Ez.Library.C` gains its first system-specific code (Windows threads and pthreads). Step P's claimed files select it.
+- `@shared` data is locked even on the main thread before any thread exists. An uncontended lock is a few nanoseconds; one rule for every thread is worth that.
 
-## Questions
+## Open questions
 
-1. **Which form is a thread**: the category (`thread Name { fields, init, run }`, a value that can be made several times) or a module with the `Thread` trait (`module Name Thread { variables, run }`, one isolated place)? In both, the thread's own state replaces a separate thread-local variable.
-2. **Should constructing start the thread**, or should it be `var loader = Loader(paths)` then `loader.start()`? Starting at construction has no "made but not started" state to check for. A separate start lets a program make its threads first and start them together.
-3. **Shared globals: `@shared` with `lock name { }`, as above?** The other choice is no shared globals at all at first, and channels only. That is less to build and may be all Rain needs.
-4. **In a parallel loop, may a body read its parent's aspect when the loop writes that aspect** (`place` and `up parent Place3D?` in Fleet)? Allowing it means the loop runs level by level down the tree. Refusing it means transform updates stay on one thread, which is the loop Rain would most like to split.
-5. **How is a parallel loop marked?** `@parallel` after the bindings, a word before them (`parallel all place Place3D`), or nothing, with the compiler splitting every loop whose body passes the checks?
-6. **Which parts do you want first?** 5a and 5b are useful alone (loading assets off the main thread). 5d is the payoff for Rain and the largest.
+1. **Parallel `all`: may a body read its parent's aspect when the loop writes that aspect** (`place` and `up parent Place3D?` in Fleet)? Allowing it means the loop runs level by level down the tree. Refusing it keeps transform updates on one thread.
+2. **How is a parallel loop marked**: `@parallel`, a word before `all`, or nothing, with the compiler splitting every loop whose body passes the checks?
+3. **`TaskPool`: how many workers, and may a program make more than one pool?**
+4. **The name of the "stays on its thread" attribute.**

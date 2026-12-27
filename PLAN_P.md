@@ -165,6 +165,11 @@ An earlier note in `PLAN_ALL.md` wanted the probe to measure how each struct sha
 	- The padding of a handful of struct shapes (a byte then an 8-byte number, a byte then a pointer, an 8-byte number in a union, a flexible array at the end), which is what tells us the in-struct alignments.
 	- What the compiler calls itself and which C standard it runs as.
 	- Whether the pieces `Ez.h` needs are there: `mmap` or `VirtualAlloc` and the page size, a thread-local keyword (for step 5), 64-bit integers, `atexit`.
+- **For step 5, to add before the probe is run on the new machines** (2026-12-27; `PLAN_5.md`, 5a). The probe reports the thread-local keyword today. It should also report:
+	- what one read of a thread-local variable costs next to a plain global (a timed loop, printed as a ratio), since MinGW emulates thread-local storage with a call;
+	- that a lock with a constant initial value exists and works (`SRWLOCK_INIT`, `PTHREAD_MUTEX_INITIALIZER`), which `@shared` relies on;
+	- that a thread can be started and waited for, and what is needed to link it (`-pthread`);
+	- the number of cores.
 - **It is also the smoke test.** It allocates and frees through the same calls `Ez.h` uses, returns a few structs by value and through a pointer and checks the contents, and exits with 0 or with a number that names the check that failed. If the probe fails on a machine, nothing of Ez is tried there until it passes.
 - **First check here:** on Windows x64 its output must give exactly the constants in `RamLayout.cs` today.
 
@@ -186,6 +191,15 @@ What we look for beyond "it builds and runs":
 - Byte order, if we reach a big-endian machine; nothing is known to depend on it, and nothing has checked.
 
 **Running the suite where .NET is not available.** **Built** as `ez suite -emit Folder -target X`: it writes the C of every pass test and one small shell script that compiles and runs them and prints the failures. The folder is copied to the machine. Where .NET runs, `ez suite` runs the tests directly.
+
+## The first pass on the AgentSSH machines (Philip, 2026-12-27)
+
+Kept small on purpose, so that dependencies do not stall it as Box3D and Assimp did on the Linux laptop:
+
+- **Run**: the probe (with the thread items of section 7), the test suite, and the `Ez.Examples` builds. That is the data the C optimisation work and step 5 need.
+- **Skip**: the Rain examples that need other libraries, `Animation`, `Astroids` and `Physics`, on every new platform. On macOS, every Rain example, until there is a shader backend SDL3 can use there (Metal).
+- **A second pass, later**: the HLSL backend, which can be tested on Windows here, and the Metal one, grouped into one task that uses AgentSSH again.
+- Step 5 waits for this pass: 5a needs to know which thread-local form each target has.
 
 ## Order of work
 
