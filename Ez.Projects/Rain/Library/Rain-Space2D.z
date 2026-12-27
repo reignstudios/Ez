@@ -1,0 +1,61 @@
+# 2D space. Y is up, as in 3D: a place is measured from the bottom left corner of the window, in pixels.
+
+# Where a node is: its bottom left corner in the window. Written by the layout loop of `GUI`.
+aspect Place2D
+{
+	var me.position Vec2    # Starts at the origin.
+}
+
+# The rectangle of a control: its bottom left corner measured from that of the node above, and its size.
+aspect ControlBounds2D
+{
+	var me.offset Vec2
+	var me.size Vec2
+	
+	init()
+	{
+		me.offset = Vec2.zero
+		me.size = Vec2.zero
+	}
+	
+	init(offset Vec2, size Vec2)
+	{
+		me.offset = offset
+		me.size = size
+	}
+	
+	func me.set(offset Vec2, size Vec2)
+	{
+		me.offset = offset
+		me.size = size
+	}
+}
+
+# What the mouse does to a rectangle. Written by the input loop of `GUI`, once a frame.
+aspect InputRect2D
+{
+	var me.hovered Bool     # The mouse is over it.
+	var me.pressed Bool     # The button went down over it and is still held.
+	var me.clicked Bool     # The button came up over it this frame, after going down over it.
+}
+
+# A window seen flat: one unit is one pixel, the origin is its bottom left corner and y is up.
+struct ViewPort2D
+{
+	var me.size Vec2
+	
+	init(size ViewSize) { me.size = Vec2(size.width, size.height) }
+	
+	# Takes the unit square (0,0 to 1,1) to the rectangle at `position` with `size`, on screen.
+	func me.transform(position Vec2, size Vec2) Mat4
+	{
+		var sx = 2.0 / me.size.x
+		var sy = 2.0 / me.size.y
+		return Mat4(
+			Vec4(size.x * sx, 0, 0, 0),
+			Vec4(0, size.y * sy, 0, 0),
+			Vec4(0, 0, 1, 0),
+			Vec4(position.x * sx - 1.0, position.y * sy - 1.0, 0, 1)
+		)
+	}
+}

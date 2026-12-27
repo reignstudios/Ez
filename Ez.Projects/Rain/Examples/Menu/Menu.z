@@ -1,0 +1,95 @@
+using Rain
+using Rain.Shaders
+using Ez.Math
+
+# A button in a panel: the smallest GUI made of prefab nodes.
+#
+# The whole menu is one entity. The panel and the button are nodes of it, each declared `as` a trait of `Rain.GUI`,
+# which gives the node its aspects: a place, a rectangle, a mesh, and for the button what the mouse does to it.
+# The loops of `GUI` then find every such node by its aspects, whatever host it is part of.
+# - Layout: a node is placed against the node above it, with `up parent Place2D?`.
+# - A click: the button node writes `pressed()` itself, and `GUI` calls it through the trait.
+#
+# Y is up. The origin is the bottom left corner of the window.
+
+var context Context
+var pipe RenderPipe
+
+def basePath = "bin/Shaders"
+
+entity Menu
+{
+	var me.place Place2D                    # The root: the bottom left corner of the window.
+	var me.clicks Int
+	
+	var me.panel as GUI.Panel
+	{
+		var it.start as GUI.Button
+		{
+			# The user code of this demo.
+			func it.pressed()
+			{
+				me.clicks += 1
+				IO.print("Clicked `me.clicks`")
+				if me.clicks % 2 == 1 { me.panel.mesh.color = Vec4(0.30, 0.22, 0.12, 1.0) }
+				else { me.panel.mesh.color = Vec4(0.16, 0.18, 0.22, 1.0) }
+			}
+		}
+	}
+	
+	init()
+	{
+		me.clicks = 0
+		me.panel.bounds.set(Vec2(40, 40), Vec2(300, 200))
+		me.panel.mesh.color = Vec4(0.16, 0.18, 0.22, 1.0)
+		me.panel.start.bounds.set(Vec2(20, 20), Vec2(120, 40))
+	}
+}
+
+init main()
+{
+	context = Context("Menu", 800, 600, SDL.window_resizable)
+	pipe = RenderPipe(context, basePath, Shaders.Flat)
+	GUI.setup(context)
+	
+	Menu()
+	run()
+}
+
+func run()
+{
+	for {
+		var viewSize = context.getViewSize()
+		
+		Input.beginFrame()
+		var event SDL.Event
+		for SDL.pollEvent(event) {
+			match event.type {
+				SDL.EventType.quit { return }
+				SDL.EventType.key_down {
+					if event.key.scancode == SDL.scancode_escape { return }
+				}
+			}
+			Input.handle(event, viewSize.height)
+		}
+		
+		GUI.update()
+		render(viewSize)
+	}
+}
+
+func render(viewSize ViewSize)
+{
+	var step = RenderStep(context)
+	if !step.hasTarget() {
+		step.submit()
+		return
+	}
+	step.begin(pipe, true, false)
+	
+	var pass = RenderPass(pipe, step, false)
+	GUI.draw(step, pass, viewSize)
+	pass.end()
+	
+	step.submit()
+}

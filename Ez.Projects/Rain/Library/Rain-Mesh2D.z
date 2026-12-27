@@ -1,0 +1,87 @@
+# A corner of a 2D mesh. `Shaders.Flat` reads it.
+struct MeshVertex2D
+{
+	var me.x C.Float
+	var me.y C.Float
+	
+	init(x C.Float, y C.Float)
+	{
+		me.x = x
+		me.y = y
+	}
+}
+
+# The GPU buffers of a 2D mesh. `init(context)` makes the unit square, 0,0 to 1,1.
+object MeshResource2D
+{
+	var me.vertexBuffer BufferResource
+	var me.indexBuffer BufferResource
+	var me.indexCount UInt32
+	
+	init(context Context)
+	{
+		var device = context.device
+		var vertexSize = 4 * GPU.sizeof(MeshVertex2D)
+		var indexSize = 6 * GPU.sizeof(UInt16)
+		
+		me.vertexBuffer = BufferResource(device, SDL.gpu_bufferusage_vertex, vertexSize) !? fail
+		me.indexBuffer = BufferResource(device, SDL.gpu_bufferusage_index, indexSize) !? fail
+		me.indexCount = 6
+		
+		var transfer = TransferResource(device, vertexSize + indexSize)
+		var data = UIntPtr::SDL.mapGPUTransferBuffer(device, transfer.gpu, false)
+		var verts = MeshVertex2D[]::data
+		var indices = UInt16[]::(data + vertexSize)
+		
+		verts[0] = MeshVertex2D(0, 0)
+		verts[1] = MeshVertex2D(1, 0)
+		verts[2] = MeshVertex2D(1, 1)
+		verts[3] = MeshVertex2D(0, 1)
+		
+		indices[0] = 0
+		indices[1] = 1
+		indices[2] = 2
+		indices[3] = 0
+		indices[4] = 2
+		indices[5] = 3
+		transfer.unmap()
+		
+		var command = SDL.acquireGPUCommandBuffer(device)
+		if !command { fail }
+		
+		var pass = SDL.beginGPUCopyPass(command)
+		var vertexLocation = SDL.GPUTransferBufferLocation(transfer.gpu, 0)
+		var indexLocation = SDL.GPUTransferBufferLocation(transfer.gpu, vertexSize)
+		var vertexRegion = SDL.GPUBufferRegion(me.vertexBuffer.gpu, 0, vertexSize)
+		var indexRegion = SDL.GPUBufferRegion(me.indexBuffer.gpu, 0, indexSize)
+		SDL.uploadToGPUBuffer(pass, vertexLocation, vertexRegion, false)
+		SDL.uploadToGPUBuffer(pass, indexLocation, indexRegion, false)
+		SDL.endGPUCopyPass(pass)
+		
+		if !SDL.submitGPUCommandBuffer(command) { fail }
+	}
+	
+	func me.bindTo(pass RenderPass)
+	{
+		var vertexBinding = SDL.GPUBufferBinding(me.vertexBuffer.gpu, 0)
+		var indexBinding = SDL.GPUBufferBinding(me.indexBuffer.gpu, 0)
+		SDL.bindGPUVertexBuffers(pass.renderPass, 0, vertexBinding, 1)
+		SDL.bindGPUIndexBuffer(pass.renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+	}
+	
+	func me.drawTo(pass RenderPass)
+	{
+		SDL.drawGPUIndexedPrimitives(pass.renderPass, me.indexCount, 1, 0, 0, 0)
+	}
+}
+
+# Something flat that is drawn: a mesh in one color, stretched over the rectangle of its node.
+# Without a `resource` it is the unit square of whoever draws it (`GUI` has one).
+aspect MeshInstance2D
+{
+	ref me.resource MeshResource2D!
+	var me.color Vec4
+	
+	init() { me.color = Vec4(1, 1, 1, 1) }
+	init(color Vec4) { me.color = color }
+}

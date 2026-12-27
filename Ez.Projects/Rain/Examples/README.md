@@ -6,13 +6,13 @@ Each folder is one program. Build and run it from inside its folder:
 ez run <Name>
 ```
 
-`<Name>` is the name of the folder's `.ini` file: `Demo` in `Shapes`, `Game` in `Astroids`, `Physics`, `Hello`, `Planet` in `Planets`, `Fleet`, and `Skinning` in `Animation`.
+`<Name>` is the name of the folder's `.ini` file: `Demo` in `Shapes`, `Game` in `Astroids`, `Physics`, `Hello`, `Planet` in `Planets`, `Fleet`, `Menu`, and `Skinning` in `Animation`.
 
 ## Shaders
 
 The examples load compiled shaders from `bin/Shaders` at run time.
 
-`Hello`, `Shapes`, `Physics`, `Planets` and `Fleet` use a shader written in Ez (`Rain.Shaders.VertColor`, in `Library/Rain/Shaders-Unlit.z`), which they hand to the render pipe by name. `ez build` writes and compiles it with the program, which needs `glslangValidator` on the `PATH`. They have no `SConstruct`.
+`Hello`, `Shapes`, `Physics`, `Planets` and `Fleet` use a shader written in Ez (`Rain.Shaders.VertColor`, in `Library/Rain/Shaders-Unlit.z`), which they hand to the render pipe by name. `Menu` uses `Rain.Shaders.Flat` (`Library/Rain/Shaders-Flat.z`) the same way. `ez build` writes and compiles it with the program, which needs `glslangValidator` on the `PATH`. They have no `SConstruct`.
 
 `Astroids` has its own shaders, also written in Ez (`Game/Shaders.z`): the one that draws its meshes, the one that draws its dust, and five compute stages that move its particles.
 

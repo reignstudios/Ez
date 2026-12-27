@@ -1,0 +1,40 @@
+using Ez.Math
+
+# The mouse, as it is for one frame. Y is up: the origin is the bottom left corner of the window.
+#
+# Each frame: `beginFrame()`, then `handle(event, viewHeight)` for every event, then read.
+
+var mousePosition Vec2
+var mouseDown Bool          # The left button is held.
+var mousePressed Bool       # It went down this frame.
+var mouseReleased Bool      # It came up this frame.
+
+func beginFrame()
+{
+	mousePressed = false
+	mouseReleased = false
+}
+
+# `viewHeight` is the height of the window, which turns SDL's y (down from the top) into y up.
+func handle(event SDL.Event, viewHeight Num)
+{
+	match event.type {
+		SDL.EventType.mouse_motion {
+			mousePosition = Vec2(event.motion.x, viewHeight - event.motion.y)
+		}
+		SDL.EventType.mouse_button_down {
+			mousePosition = Vec2(event.button.x, viewHeight - event.button.y)
+			if event.button.button == SDL.button_left {
+				mouseDown = true
+				mousePressed = true
+			}
+		}
+		SDL.EventType.mouse_button_up {
+			mousePosition = Vec2(event.button.x, viewHeight - event.button.y)
+			if event.button.button == SDL.button_left {
+				mouseDown = false
+				mouseReleased = true
+			}
+		}
+	}
+}

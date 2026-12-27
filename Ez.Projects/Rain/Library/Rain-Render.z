@@ -46,6 +46,39 @@ piece RenderPipe
 		if useDepth { me.resizeDepth(context) }
 	}
 
+	# For 2D: no depth, both faces drawn, and the corners of `MeshVertex2D`.
+	# `RenderPipe(context, "bin/Shaders", Shaders.Flat)`.
+	init(context Context, path const C.Char*, shader Ez.GPU.Shader)
+	{
+		var meshShader = MeshShader(context.device, path, shader)
+		me.pipeline = graphicsPipeOf2D(context, meshShader)
+		me.graphicsPipeline = me.pipeline.gpu
+	}
+
+	func graphicsPipeOf2D(context Context, meshShader MeshShader) out GraphicsPipe
+	{
+		var vertShader = meshShader.vertexShader.gpuShader
+		var fragShader = meshShader.fragmentShader.gpuShader
+		
+		var pipeTargetCount UInt32 = 1
+		var pipeTargetFormat = SDL.getGPUSwapchainTextureFormat(context.device, context.window)
+		var pipeTargetDescs = Block<SDL.GPUColorTargetDescription>(pipeTargetCount)
+		pipeTargetDescs.items[0] = SDL.GPUColorTargetDescription(pipeTargetFormat)
+
+		var vertexBuffers = Block<SDL.GPUVertexBufferDescription>(1)
+		var vertexAttributes = Block<SDL.GPUVertexAttribute>(1)
+		vertexBuffers.items[0] = SDL.GPUVertexBufferDescription(0, GPU.sizeof(MeshVertex2D), SDL.GPUVertexInputRate.vertex, 0)
+		vertexAttributes.items[0] = SDL.GPUVertexAttribute(0, 0, SDL.GPUVertexElementFormat.float2, 0)
+		
+		var pipeDrawState = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.none)
+		var pipeDepthState = SDL.GPUDepthStencilState(SDL.GPUCompareOp.less, false, false, false)
+		var pipeTargetInfo = SDL.GPUGraphicsPipelineTargetInfo(pipeTargetCount, pipeTargetDescs.items, SDL.GPUTextureFormat.invalid, false)
+		var pipeCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertShader, fragShader, pipeDrawState, pipeDepthState, pipeTargetInfo)
+		pipeCreateInfo.vertex_input_state = SDL.GPUVertexInputState(vertexBuffers.items, 1, vertexAttributes.items, 1)
+		
+		return GraphicsPipe(context.device, pipeCreateInfo)
+	}
+
 	func graphicsPipeOf(context Context, useDepth Bool, meshShader MeshShader, standard Bool) out GraphicsPipe
 	{
 		var vertShader = meshShader.vertexShader.gpuShader
@@ -166,6 +199,14 @@ tuple RenderPass
 	init(pipe RenderPipe, step RenderStep)
 	{
 		me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, 1, step.depthTargetInfo)
+		SDL.bindGPUGraphicsPipeline(me.renderPass, pipe.graphicsPipeline)
+	}
+	
+	# A pass with no depth target, for a 2D pipe. After `step.begin(pipe, clearColor, false)`.
+	init(pipe RenderPipe, step RenderStep, useDepth Bool)
+	{
+		if useDepth { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, 1, step.depthTargetInfo) }
+		else { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, 1, nil) }
 		SDL.bindGPUGraphicsPipeline(me.renderPass, pipe.graphicsPipeline)
 	}
 	

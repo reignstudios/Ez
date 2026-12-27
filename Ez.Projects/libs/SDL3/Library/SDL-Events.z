@@ -188,8 +188,8 @@ union Event @C("SDL_Event", 128, 8)
 	#var me.edit_candidates TextEditingCandidatesEvent @C("edit_candidates")
 	#var me.text TextInputEvent            @C("text")
 	#var me.mdevice MouseDeviceEvent       @C("mdevice")
-	#var me.motion MouseMotionEvent        @C("motion")
-	#var me.button MouseButtonEvent        @C("button")
+	var me.motion MouseMotionEvent         @C("motion")
+	var me.button MouseButtonEvent         @C("button")
 	#var me.wheel MouseWheelEvent          @C("wheel")
 	#var me.jdevice JoyDeviceEvent         @C("jdevice")
 	#var me.jaxis JoyAxisEvent             @C("jaxis")
@@ -233,6 +233,41 @@ struct KeyboardEvent @C("SDL_KeyboardEvent")
 	var me.raw UInt16        @C("raw")
 	var me.down Bool         @C("down")
 	var me.repeat Bool       @C("repeat")
+}
+
+struct MouseID @C("SDL_MouseID", 4, 4) @integer(false)
+
+# The window coordinates of SDL have their origin at the top left, with y growing downward.
+struct MouseMotionEvent @C("SDL_MouseMotionEvent")
+{
+	var me.type EventType    @C("type")
+	var me.reserved UInt32   @C("reserved")
+	var me.timestamp UInt64  @C("timestamp")
+	var me.windowID WindowID @C("windowID")
+	var me.which MouseID     @C("which")
+	var me.state UInt32      @C("state")
+	var me.x C.Float         @C("x")
+	var me.y C.Float         @C("y")
+	var me.xrel C.Float      @C("xrel")
+	var me.yrel C.Float      @C("yrel")
+}
+
+def button_left UInt8 @C("SDL_BUTTON_LEFT")
+def button_middle UInt8 @C("SDL_BUTTON_MIDDLE")
+def button_right UInt8 @C("SDL_BUTTON_RIGHT")
+
+struct MouseButtonEvent @C("SDL_MouseButtonEvent")
+{
+	var me.type EventType    @C("type")
+	var me.reserved UInt32   @C("reserved")
+	var me.timestamp UInt64  @C("timestamp")
+	var me.windowID WindowID @C("windowID")
+	var me.which MouseID     @C("which")
+	var me.button UInt8      @C("button")
+	var me.down Bool         @C("down")
+	var me.clicks UInt8      @C("clicks")
+	var me.x C.Float         @C("x")
+	var me.y C.Float         @C("y")
 }
 
 struct GamepadButtonEvent @C("SDL_GamepadButtonEvent")

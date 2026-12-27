@@ -1,6 +1,6 @@
-# PLAN_EDITOR (for review)
+# PLAN_EDITOR
 
-A small GUI in Rain built from prefabs, and after it a small tool that makes Rain part of how a program is put together. Agreed with Philip on 2026-12-27 as the direction; everything below is my proposal until he has read it.
+A small GUI in Rain built from prefabs, and after it a small tool that makes Rain part of how a program is put together. Agreed with Philip on 2026-12-27 as the direction. He has read it in outline and said to start; the detailed review comes at the demo. His decisions since are in the next section and override what is below them.
 
 **The goals, in his words:** explore prefab design, and explore "Rain as part of the program construction process". Not a goal: a finished GUI, or a perfect bridge between Rain and the compiler.
 
@@ -11,6 +11,17 @@ A small GUI in Rain built from prefabs, and after it a small tool that makes Rai
 - **Y is up everywhere**, in the GUI as in 3D. The origin of a window is its bottom left corner, and a rectangle is given by its bottom left corner and its size. Units are pixels.
 - Godot's names are the source when a name is needed (`Control`, `Panel`, `Button`, `Label`).
 - Rain's current code is not a source of truth. Commit in steps. Expect refactoring after the review.
+
+## 0. Decided on 2026-12-27, after the first draft
+
+- **Roadblocks are met with B and C first**: traits define features (B), and the editor writes the repetition (C). So the button is a trait for a node, not a piece. "`up` out of a piece" (A) is not ruled out; it is looked at again when there is a working example to compare against, since going from B and C to A is easier than the reverse. Any first-class feature may be added if the demo shows the need, with run-time overhead kept as small as possible.
+- **No change to the C backend that costs at run time** without telling Philip and saying exactly what was added.
+- **Three things the tool needs, to be in the plan:**
+	1. The Ez backend (`Builder_Ez.cs`) tested, at least minimally. It has not been exercised for a long time.
+	2. An `.ini` reader and writer in Ez, copied from the C# one (`Parsing/Config.cs`) and cut to what is needed. The editor's resource files are saved and loaded with it, and the generated code can be rebuilt in full from them. The two are merged at the port.
+	3. A dummy piece of user code: the button's handler prints "Clicked".
+- The existing Rain code is prototype work. The GUI starts now because it is apart from the 3D pipeline; it uses the same buffer and shader code with 2D data and 2D viewports.
+- It may be messy. Review and refactoring come after the demo.
 
 ## 1. What is there today
 

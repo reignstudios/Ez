@@ -1,0 +1,110 @@
+using Ez.Math
+
+# A small GUI made of prefab nodes. A control is a node of some host that takes one of the traits below.
+# Its rectangle is measured from the node above it, in pixels, with y up.
+#
+# Each frame the program calls `update(viewSize)` after it has handed its events to `Input`,
+# and `draw(step, pass, viewSize)` inside a render pass of a 2D pipe.
+
+# A colored rectangle that holds other controls.
+trait Panel
+{
+	var me.place Place2D
+	var me.bounds ControlBounds2D
+	var me.mesh MeshInstance2D
+}
+
+# A colored rectangle that can be clicked. Each button writes what a click does.
+trait Button
+{
+	var me.place Place2D
+	var me.bounds ControlBounds2D
+	var me.mesh MeshInstance2D
+	var me.input InputRect2D
+	
+	func me.pressed()
+}
+
+# A `def` cannot hold a vector yet, so the colors of a button are functions.
+func buttonColor() Vec4 { return Vec4(0.25, 0.45, 0.80, 1.0) }
+func buttonHoverColor() Vec4 { return Vec4(0.35, 0.58, 0.95, 1.0) }
+func buttonPressedColor() Vec4 { return Vec4(0.15, 0.30, 0.60, 1.0) }
+
+# The unit square every control is drawn with.
+var quad MeshResource2D
+
+func setup(context Context)
+{
+	quad = MeshResource2D(context) !? fatal "GUI setup failed"
+}
+
+func update()
+{
+	layout()
+	input()
+}
+
+# Places every control against the node above it: parents first, since the rows of a host run in the order its nodes are declared.
+func layout()
+{
+	all place Place2D, bounds ControlBounds2D, up parent Place2D?
+	{
+		if parent { place.position = parent.position + bounds.offset }
+		else { place.position = bounds.offset }
+	}
+}
+
+func input()
+{
+	var mouse = Input.mousePosition
+	all place Place2D, bounds ControlBounds2D, input InputRect2D
+	{
+		var inside =
+			mouse.x >= place.position.x and mouse.x < place.position.x + bounds.size.x and
+			mouse.y >= place.position.y and mouse.y < place.position.y + bounds.size.y
+		
+		input.hovered = inside
+		input.clicked = false
+		if Input.mousePressed and inside { input.pressed = true }
+		if Input.mouseReleased {
+			if input.pressed and inside { input.clicked = true }
+			input.pressed = false
+		}
+	}
+	
+	all input InputRect2D, mesh MeshInstance2D, button Button
+	{
+		if input.pressed { mesh.color = buttonPressedColor() }
+		else input.hovered { mesh.color = buttonHoverColor() }
+		else { mesh.color = buttonColor() }
+		
+		if input.clicked { button.pressed() }
+	}
+}
+
+# Draws every control. What can be clicked is drawn after what cannot, so a button is over its panel.
+# A stopgap: see `PLAN_EDITOR.md`, "Draw order".
+func draw(step RenderStep, pass RenderPass, viewSize ViewSize)
+{
+	var port = ViewPort2D(viewSize)
+	quad.bindTo(pass)
+	
+	all place Place2D, bounds ControlBounds2D, mesh MeshInstance2D, !InputRect2D
+	{
+		drawQuad(step, pass, port, place.position, bounds.size, mesh.color)
+	}
+	
+	all place Place2D, bounds ControlBounds2D, mesh MeshInstance2D, input InputRect2D
+	{
+		drawQuad(step, pass, port, place.position, bounds.size, mesh.color)
+	}
+}
+
+func drawQuad(step RenderStep, pass RenderPass, port ViewPort2D, position Vec2, size Vec2, color Vec4)
+{
+	var data Shaders.Flat.Draw
+	data.transform = port.transform(position, size)
+	data.color = color
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, data, GPU.sizeof(Shaders.Flat.Draw))
+	quad.drawTo(pass)
+}

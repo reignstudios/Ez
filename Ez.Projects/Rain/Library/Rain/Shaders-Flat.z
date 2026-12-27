@@ -1,0 +1,25 @@
+using Ez.Math
+
+# One color for the whole mesh, for 2D. The program hands over where the mesh goes and its color with each draw.
+module Flat Ez.GPU.Shader
+{
+	struct Draw { var me.transform Mat4  var me.color Vec4 }
+	struct Vertex { var me.position Vec2 }
+	struct Surface { var me.position Vec4  var me.color Vec4 }
+
+	# Uniform 0 of the vertex stage.
+	var draw Draw
+
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = draw.transform.transform(Vec4(vertex.position.x, vertex.position.y, 0.0, 1.0))
+		surface.color = draw.color
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		return surface.color
+	}
+}
