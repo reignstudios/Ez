@@ -183,6 +183,8 @@ A lock inside the C runtime or a library's C code (the allocator, a queue's own 
 
 ## 5d. `Sendable` and `_send`
 
+**Built 2026-12-27: the question, asked at `impl as Task`** (`ThreadAnalysis.notSendable`; `@sends` and `@stays`; the collections and `Text` are marked `@sends`; tests `Fail/TaskHoldsRef` and `Fail/TaskHoldsPointer`). **Not built: `_send`**, so a `Text` that is given to a task while someone else holds it is still a race on its count, and `@shared` still takes plain data only. `Sendable` is not yet a name that can be written as a constraint.
+
 **`Sendable` is a question the compiler answers about a type from its fields**, as it answers `Zeroable`. Nobody writes it on a type, and nothing is checked when the program runs. It is used as a constraint: `Channel<T Sendable>`, and every `Task`.
 
 - **Never sendable**: a `ref`, a weak reference to something outside the value, a raw pointer, an entity.

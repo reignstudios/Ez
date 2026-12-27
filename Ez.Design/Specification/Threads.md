@@ -2,7 +2,7 @@
 
 A program starts threads through the library module `Ez.Threads`. This file holds what is built. The whole design, and the order of the parts still to come, is in `PLAN_5.md`.
 
-**Not built yet, so not checked by the compiler today:** that a task holds only what may cross to another thread (`Sendable`). Until it is, a task must not hold a `ref`, a weak reference or a raw pointer to something outside itself, and a `Text` or a collection it is given must not be held by anyone else.
+**Not built yet:** making each `Text` that crosses to another thread single-held (`_send`, in `PLAN_5.md`). The share count of a `Text` is not safe between threads, so until this is built **a `Text` given to a task must not be held by anyone else**: build it for the task, or `take` it in. The same holds for a `Text` inside a collection the task is given, and for a `Text` read from a task that its thread is still using (which `await()` rules out).
 
 ## State for each thread
 
@@ -88,3 +88,15 @@ Not followed by these facts yet: a function that is run without a call being wri
 - **What the `run` of a `Task` can reach touches no module-level `var` that is not `@shared`.** The error names the variable, the task and the calls that lead to it.
 - A `def`, and a variable of C (`@C`), are not counted.
 - The same limit as above applies: a function that is run without a written call is not followed.
+
+## What may move to another thread
+
+A task moves to its thread with everything it holds, so **the type of a task must be able to move**. The compiler answers this from the type's fields, at the `impl as Task`. Nothing is written on a type to allow it, and nothing is checked when the program runs.
+
+- A type may move when each of its fields may, and so may its base type.
+- **These may not**: a `ref` field (a weak reference is one), a raw pointer, an `entity` and an `aspect`.
+- A number, a `Bool`, an `enum`, a `Text` and an owner of a type that may move, may.
+- A generic type may move when its type arguments may: `List<Int>` does, and a `List` of a `struct` that holds a raw pointer does not.
+- **`@sends` on a type** says it may move although it holds a raw pointer; its author answers for it. Its type arguments are still checked. The collections and `Text` are marked so.
+- **`@stays` on a type** says it may not move although its fields could (a window, a device of a library with a main-thread rule).
+- The error names the field and the reason.

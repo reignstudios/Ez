@@ -2323,6 +2323,16 @@ public struct Parser
 					this.readNextToken();
 					return new SharedAttribute();
 				}
+				else if (this.token.isText("sends"))
+				{
+					this.readNextToken();
+					return new SendsAttribute();
+				}
+				else if (this.token.isText("stays"))
+				{
+					this.readNextToken();
+					return new StaysAttribute();
+				}
 				else if (this.token.isText("private"))
 				{
 					this.readNextToken();

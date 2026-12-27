@@ -1,5 +1,5 @@
 # A doubly-linked list: items are added and removed at both ends.
-piece Chain<Item>
+piece Chain<Item> @sends
 {
 	var me.head ChainLink<Item>?
 	ref me.tail ChainLink<Item>!

@@ -1,0 +1,22 @@
+# A task moves to its thread with everything it holds. A weak reference to something outside it does not move.
+using Ez.Threads
+
+object Board
+{
+	var me.total Int
+	init() { me.total = 0 }
+}
+
+object Player
+{
+	ref me.board Board!
+	init(ref board Board) { me.board = board }
+	impl as Task { func me.run() { } }
+}
+
+init main()
+{
+	var board = Board()
+	var thread = Thread<Player>(Player(board))
+	thread.await()
+}

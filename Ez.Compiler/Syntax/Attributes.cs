@@ -51,6 +51,11 @@ public sealed class HiddenAttribute : Attribute { }
 // On a module-level `var`: shared between threads, and used only inside a `lock` of it. See `ThreadAnalysis`.
 public sealed class SharedAttribute : Attribute { }
 
+// On a type. `@sends`: it may move to another thread although it holds a raw pointer, when its type arguments may.
+// `@stays`: it must stay on its thread although its fields could move.
+public sealed class SendsAttribute : Attribute { }
+public sealed class StaysAttribute : Attribute { }
+
 // On a function: its text arguments are taken as written, so a formatted text literal is refused (a `printf` format).
 public sealed class NoFormatAttribute : Attribute { }
 public sealed class PrivateAttribute : Attribute { }

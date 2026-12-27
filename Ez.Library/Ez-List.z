@@ -1,6 +1,6 @@
 # A growable array that keeps its items in order.
 # `List`, `Some` and `Many` share one interface: swap the type name to compare behavior and performance.
-piece List<Item>
+piece List<Item> @sends
 {
 	var me.items Item[]
 	var me.count Count

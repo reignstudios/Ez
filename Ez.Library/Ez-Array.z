@@ -1,6 +1,6 @@
 # A set count of items, all present from the start as zeroed storage.
 # An item starts as zeroed memory without being constructed, so its type must be `Zeroable`.
-piece Array<Item Zeroable, def count Count>
+piece Array<Item Zeroable, def count Count> @sends
 {
 	var me.items Item[]
 	

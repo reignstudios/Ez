@@ -1,5 +1,5 @@
 # A singly-linked list: items are added to and removed from the top.
-piece Stack<Item>
+piece Stack<Item> @sends
 {
 	var me.link StackLink<Item>?
 	var me.count Count

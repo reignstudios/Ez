@@ -1,7 +1,7 @@
 # A growable array for a few items. It does not keep its items in order and never holds spare memory,
 # so every `add` and removal reallocates.
 # `List`, `Some` and `Many` share one interface: swap the type name to compare behavior and performance.
-piece Some<Item>
+piece Some<Item> @sends
 {
 	var me.items Item[]
 	var me.count Count

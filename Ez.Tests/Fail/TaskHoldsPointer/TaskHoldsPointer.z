@@ -1,0 +1,20 @@
+# A raw pointer does not move to another thread, also not inside a list the task holds.
+using Ez.Threads
+
+struct Handle
+{
+	var me.address C.Void*
+}
+
+object Reader
+{
+	var me.handles List<Handle>
+	init() { me.handles = List<Handle>() }
+	impl as Task { func me.run() { } }
+}
+
+init main()
+{
+	var thread = Thread<Reader>(Reader())
+	thread.await()
+}

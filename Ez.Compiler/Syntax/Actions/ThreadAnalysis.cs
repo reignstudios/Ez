@@ -175,6 +175,7 @@ internal static class ThreadAnalysis
 			foreach (var block in entry.Value.blocks) validateBlock(block);
 		}
 
+		validateTasks();
 		validateReach();
 	}
 
@@ -251,6 +252,67 @@ internal static class ThreadAnalysis
 				if (facts.mayWait)
 					throw new Compiler.Error($"This call may wait for a thread, inside `lock {lockedNames(block.node)}` ({waitChain(callee)}). The thread may need the lock: wait after the block: {call.openToken.toError()}");
 			}
+		}
+	}
+
+	// --- Sendable
+
+	// A task moves to another thread with everything it holds. Why a value of this type may not, or null.
+	// A type may move when each of its fields may. A `ref`, a weak reference, a raw pointer and an entity may not.
+	// `@sends` on a type says it may although it holds a pointer (a collection: when its type arguments may),
+	// and `@stays` says it may not although its fields could.
+	internal static string? notSendable(TypeName? typeName, HashSet<TypeDefine> seen)
+	{
+		if (typeName == null) return null;
+		if (typeName.hasPointerMarks()) return "a raw pointer does not move to another thread";
+		if (typeName.isWeak()) return "a weak reference does not move to another thread";
+		if (typeName.genericArgs != null)
+		{
+			foreach (var argument in typeName.genericArgs)
+			{
+				var reason = notSendable(argument.typeName, seen);
+				if (reason != null) return reason;
+			}
+		}
+		var define = typeName.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		if (define == null || define is GenericDefine) return null;
+		return notSendable(define, seen);
+	}
+
+	private static string? notSendable(TypeDefine define, HashSet<TypeDefine> seen)
+	{
+		var name = define.nameToken.toText();
+		if (define.hasAttribute<StaysAttribute>()) return $"`{name}` is marked `@stays`";
+		if (define.hasAttribute<SendsAttribute>()) return null;
+		if (define.definition is EnumScope || define.hasAttribute<CAttribute>() || define.isTrait()) return null;
+		if (define.isEntity() || define.isAspect()) return $"`{name}` is an `{define.keyToken.toText()}`, which belongs to the main thread";
+		if (!seen.Add(define)) return null;
+
+		for (TypeDefine? current = define; current != null && !InitDefault.isHeaderType(current); current = current.getBaseDefine())
+		{
+			if (current.hasAttribute<StaysAttribute>()) return $"`{current.nameToken.toText()}` is marked `@stays`";
+			if (current.definition is not CodeScope { varDefines: not null } body) continue;
+			foreach (var field in body.varDefines)
+			{
+				if (!field.isMember() || field.isCompilerGenerated) continue;
+				var where = $" (field `{field.nameToken.toText()}` of `{current.nameToken.toText()}`)";
+				if (field.isRef()) return "a `ref` does not move to another thread" + where;
+				var reason = notSendable(field.getTypeName(), seen);
+				if (reason != null) return reason.Contains(" (field ") ? reason : reason + where;
+			}
+		}
+		return null;
+	}
+
+	private static void validateTasks()
+	{
+		foreach (var impl in TraitImpl.all)
+		{
+			if (!isThreadsModule(impl.trait.ownModule) || impl.trait.nameToken.toText() != "Task") continue;
+			var reason = notSendable(impl.type, new HashSet<TypeDefine>());
+			if (reason != null)
+				throw new Compiler.Error($"A task moves to its thread with everything it holds, and {reason}. Keep a value or an owner in `{impl.type.nameToken.toText()}` instead: {impl.token.toError()}");
 		}
 	}
 

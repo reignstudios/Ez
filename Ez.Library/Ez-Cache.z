@@ -1,6 +1,6 @@
 # A changing count of items in memory that is set once: room for `capacity` items and never more.
 # It does not keep its items in order.
-piece Cache<Item, def capacity Count>
+piece Cache<Item, def capacity Count> @sends
 {
 	var me.items Item[]
 	var me.count Count

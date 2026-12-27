@@ -43,6 +43,8 @@ init main()
 | [`@private`](Modules/Access.md) | a field or a module-level `var` | Only the declaring module and its child modules see it. |
 | [`@hidden`](Modules/Access.md) | a field or a module-level `var` | Only the declaring module sees it. |
 | [`@shared`](Library/SharedData.md) | a module-level `var` | Shared between threads, and used only inside a `lock` of it. |
+| [`@sends`](Library/Threads.md) | a type | It may move to another thread although it holds a raw pointer. |
+| [`@stays`](Library/Threads.md) | a type | It stays on its thread: a task cannot hold it. |
 
 ## Conversions and copies
 

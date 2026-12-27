@@ -1,6 +1,6 @@
 # Mutable text. It holds its buffer alone, so it is edited in place and a `copy` duplicates the characters.
 # Use it to edit in the middle, to reuse one buffer for many texts, and to build a text in steps.
-piece TextBuilder
+piece TextBuilder @sends
 {
 	var me.string C.Char[] # NUL-terminated, or nil while nothing is allocated.
 	var me.count Count
