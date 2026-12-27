@@ -72,11 +72,11 @@ init main()
 
 ## 5b. `Task`, `Thread` and `Tasks`
 
-**Built 2026-12-27: `Task` and `Thread`** (`Ez.Library/Ez/Threads.z`, the C layer at the end of `Ez.h`, tests `Pass/Threads/ThreadTask` and `ThreadHeaps`). A thread is started with the task as a reference of the trait, and the C entry calls entry 2 of its table. Not built: `Tasks`, and the checks the compiler makes at `impl as Task`.
+**Built 2026-12-27: `Task` and `Thread`** (`Ez.Library/Ez/Threads.z`, the C layer at the end of `Ez.h`, tests `Pass/Threads/ThreadTask` and `ThreadHeaps`). A thread is started with the task as a reference of the trait, and the C entry calls entry 2 of its table. `Tasks` and the shared workers were built the same day (test `Pass/Threads/TasksPool`): one queue and one lock for the program, in `Ez.h`. `Task` is declared `trait Task Object`, since a reference of a trait is to an `object` or `entity` only (`Fail/TaskStruct`). Not built: the checks the compiler makes at `impl as Task`. A waiting thread does not help with queued tasks, so a task must not wait for a `Tasks` itself: with every worker waiting, nothing would run. Rule 3 of 5c will refuse that inside a `lock`; outside one it is not refused yet.
 
 ```ez
 # Ez/Threads.z
-trait Task { func me.run() }
+trait Task Object { func me.run() }
 
 object Thread<T Task>
 {

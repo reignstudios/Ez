@@ -1,0 +1,20 @@
+# A thread holds its task as a reference of the trait `Task`, which only an `object` has. A `struct` as a task
+# is an error.
+using Ez.Threads
+
+struct Twice
+{
+	var me.value Int
+	init(value Int) { me.value = value }
+
+	impl as Task
+	{
+		func me.run() { me.value = me.value * 2 }
+	}
+}
+
+init main()
+{
+	var thread = Thread<Twice>(Twice(2))
+	thread.await()
+}

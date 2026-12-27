@@ -3508,6 +3508,11 @@ internal sealed class Lowering
 			if (instance.type.target!.kind != IrTypeKind.Struct) throw unsupported("conversion to a trait");
 			return IrValue.traitFrom(instance, this.tableSymbol(instance.type.target, target), target);
 		}
+		// A value held in place (a `struct` field of an instance) becomes a trait reference to where it is.
+		if (target.kind == IrTypeKind.Trait && from.kind == IrTypeKind.Struct && value.kind == IrValueKind.Read)
+		{
+			return IrValue.traitFrom(this.addressOf(value.place!), this.tableSymbol(from, target), target);
+		}
 
 		// A `Text` passed where a C string is expected is its characters; a literal stays a bare C literal.
 		if (isCharPointer(target) && (this.isTextType(from) || (from.kind == IrTypeKind.Pointer && this.isTextType(from.target!))))
@@ -3700,6 +3705,11 @@ internal sealed class Lowering
 	{
 		if (!this.namedDefines.TryGetValue(type.name!, out var typeDefine) || typeDefine.isGeneric()) throw unsupported("trait table of a generic type");
 		if (!this.namedDefines.TryGetValue(trait.name!, out var traitDefine)) throw unsupported("trait table");
+		// Reached through generic code, where the type is only known once it is expanded (`Thread<T Task>`).
+		if (TraitImpl.tablesOf(typeDefine).Count == 0)
+		{
+			throw new Compiler.Error($"A reference of the trait `{traitDefine.nameToken.toText()}` is to an `object` or an `entity`, and `{typeDefine.nameToken.toText()}` is neither: {typeDefine.nameToken.toError()}");
+		}
 		var symbol = tableName(this.names.pathSymbol(typeDefine), this.names.pathSymbol(traitDefine));
 		this.function.addExtern(symbol, IrType.tableType);
 		return symbol;

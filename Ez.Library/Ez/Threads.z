@@ -1,7 +1,8 @@
 # Threads. A program that has this module in it keeps its runtime state for each thread.
 
-# What a thread runs: an object that carries its inputs in and its results out.
-trait Task
+# What a thread runs: an `object` that carries its inputs in and its results out. (A thread holds its task
+# as a reference of this trait, which only an `object` has.)
+trait Task Object
 {
 	func me.run()
 }
@@ -37,5 +38,67 @@ object Thread<T Task>
 	{
 		awaitThread(me.started)
 		return me.task
+	}
+}
+
+func openTasks() C.Void* @C("Ez_tasks_open")
+func addTask(tasks C.Void*, task Task) @C("Ez_tasks_add")
+func awaitTasks(tasks C.Void*) @C("Ez_tasks_await")
+func closeTasks(tasks C.Void*) @C("Ez_tasks_close")
+
+# The number of worker threads that run the tasks of every `Tasks`: one for each core but the main one.
+func workers() C.Size @C("Ez_tasks_workers")
+
+# Tasks of one kind, run by the program's worker threads. A task starts as soon as a worker is free, and is
+# reached again once every task has run.
+object Tasks<T Task>
+{
+	var me.items List<T> @hidden
+	var me.opened C.Void* @hidden
+
+	init()
+	{
+		me.items = List<T>()
+		me.opened = openTasks()
+	}
+
+	fini()
+	{
+		closeTasks(me.opened)
+	}
+
+	# Takes the task and queues it for the workers.
+	func me.add(in task T)
+	{
+		me.items.add(take task)
+		ref job Task = me.items.last()
+		addTask(me.opened, job)
+	}
+
+	# Waits until every task has run.
+	func me.await()
+	{
+		awaitTasks(me.opened)
+	}
+
+	# Waits until every task has run, then gives their number.
+	func me.count() Count
+	{
+		awaitTasks(me.opened)
+		return me.items.count
+	}
+
+	# Waits until every task has run, then removes them all.
+	func me.clear()
+	{
+		awaitTasks(me.opened)
+		me.items.clear()
+	}
+
+	# Waits until every task has run, then lends each in the order they were added.
+	iter me.each() ref T
+	{
+		awaitTasks(me.opened)
+		for item = me.items.each() { yield item }
 	}
 }

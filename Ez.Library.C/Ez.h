@@ -498,5 +498,159 @@ static inline void Ez_thread_close(void *started)
 	free(started);
 }
 
+/* --- Workers (Ez.Threads.Tasks) --- */
+
+/* One set of worker threads for the program, one for each core but the main one, started when the first task is
+   added. Every `Tasks` hands its work to them. One lock guards the queue and every group's count. */
+
+struct EzTaskGroup { size_t pending; };
+
+struct EzQueuedTask
+{
+	struct EzQueuedTask *next;
+	struct EzTrait task;
+	struct EzTaskGroup *group;
+};
+
+struct EzWorkers
+{
+#if defined(_WIN32)
+	SRWLOCK lock;
+	CONDITION_VARIABLE hasWork;
+	CONDITION_VARIABLE groupDone;
+#else
+	pthread_mutex_t lock;
+	pthread_cond_t hasWork;
+	pthread_cond_t groupDone;
+#endif
+	struct EzQueuedTask *first;
+	struct EzQueuedTask *last;
+	size_t count; /* Zero until the workers are started. */
+};
+
+#ifdef EZ_DEFINE_FIXED_ALLOC_HEAP
+#if defined(_WIN32)
+struct EzWorkers Ez__workers = { SRWLOCK_INIT, CONDITION_VARIABLE_INIT, CONDITION_VARIABLE_INIT, NULL, NULL, 0 };
+#else
+struct EzWorkers Ez__workers = { PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER, PTHREAD_COND_INITIALIZER, NULL, NULL, 0 };
+#endif
+#else
+extern struct EzWorkers Ez__workers;
+#endif
+
+#if defined(_WIN32)
+#define Ez__workers_lock() AcquireSRWLockExclusive(&Ez__workers.lock)
+#define Ez__workers_unlock() ReleaseSRWLockExclusive(&Ez__workers.lock)
+#define Ez__workers_wait(condition) SleepConditionVariableSRW(&Ez__workers.condition, &Ez__workers.lock, INFINITE, 0)
+#define Ez__workers_wake(condition) WakeConditionVariable(&Ez__workers.condition)
+#define Ez__workers_wakeAll(condition) WakeAllConditionVariable(&Ez__workers.condition)
+#else
+#define Ez__workers_lock() pthread_mutex_lock(&Ez__workers.lock)
+#define Ez__workers_unlock() pthread_mutex_unlock(&Ez__workers.lock)
+#define Ez__workers_wait(condition) pthread_cond_wait(&Ez__workers.condition, &Ez__workers.lock)
+#define Ez__workers_wake(condition) pthread_cond_signal(&Ez__workers.condition)
+#define Ez__workers_wakeAll(condition) pthread_cond_broadcast(&Ez__workers.condition)
+#endif
+
+#if defined(_WIN32)
+static DWORD WINAPI Ez__worker_entry(LPVOID unused)
+#else
+static void *Ez__worker_entry(void *unused)
+#endif
+{
+	(void)unused;
+	Ez__workers_lock();
+	for (;;)
+	{
+		struct EzQueuedTask *queued;
+		while (Ez__workers.first == NULL) Ez__workers_wait(hasWork);
+		queued = Ez__workers.first;
+		Ez__workers.first = queued->next;
+		if (Ez__workers.first == NULL) Ez__workers.last = NULL;
+		Ez__workers_unlock();
+
+		((void (*)(void*))queued->task.table[2])(queued->task.ptr);
+
+		Ez__workers_lock();
+		if (--queued->group->pending == 0) Ez__workers_wakeAll(groupDone);
+		free(queued);
+	}
+	return 0;
+}
+
+/* The number of workers. They are not started by asking. */
+static inline size_t Ez_tasks_workers(void)
+{
+	size_t cores = Ez_thread_cores();
+	return cores > 1 ? cores - 1 : 1;
+}
+
+/* With the lock held. */
+static inline void Ez__workers_start(void)
+{
+	size_t wanted = Ez_tasks_workers();
+	size_t i;
+	for (i = 0; i < wanted; ++i)
+	{
+#if defined(_WIN32)
+		HANDLE handle = CreateThread(NULL, 0, Ez__worker_entry, NULL, 0, NULL);
+		if (handle == NULL) break;
+		CloseHandle(handle);
+#else
+		pthread_t handle;
+		if (pthread_create(&handle, NULL, Ez__worker_entry, NULL) != 0) break;
+		pthread_detach(handle);
+#endif
+		Ez__workers.count += 1;
+	}
+	if (Ez__workers.count == 0)
+	{
+		fprintf(stderr, "The system gave no thread.\n");
+		abort();
+	}
+}
+
+static inline void *Ez_tasks_open(void)
+{
+	struct EzTaskGroup *group = (struct EzTaskGroup*)malloc(sizeof(struct EzTaskGroup));
+	if (group == NULL) abort();
+	group->pending = 0;
+	return group;
+}
+
+/* Queues the task for the workers. */
+static inline void Ez_tasks_add(void *opened, struct EzTrait task)
+{
+	struct EzQueuedTask *queued = (struct EzQueuedTask*)malloc(sizeof(struct EzQueuedTask));
+	if (queued == NULL) abort();
+	queued->next = NULL;
+	queued->task = task;
+	queued->group = (struct EzTaskGroup*)opened;
+
+	Ez__workers_lock();
+	if (Ez__workers.count == 0) Ez__workers_start();
+	queued->group->pending += 1;
+	if (Ez__workers.last != NULL) Ez__workers.last->next = queued;
+	else Ez__workers.first = queued;
+	Ez__workers.last = queued;
+	Ez__workers_wake(hasWork);
+	Ez__workers_unlock();
+}
+
+/* Returns once every task of the group has run. */
+static inline void Ez_tasks_await(void *opened)
+{
+	struct EzTaskGroup *group = (struct EzTaskGroup*)opened;
+	Ez__workers_lock();
+	while (group->pending != 0) Ez__workers_wait(groupDone);
+	Ez__workers_unlock();
+}
+
+static inline void Ez_tasks_close(void *opened)
+{
+	Ez_tasks_await(opened);
+	free(opened);
+}
+
 #endif
 #endif

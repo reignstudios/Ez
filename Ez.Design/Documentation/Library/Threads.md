@@ -6,7 +6,7 @@ nav_order: 7120
 
 # Threads
 
-`Ez.Threads` starts threads. A thread runs a `Task`: an object that carries its inputs in and its results out.
+`Ez.Threads` starts threads. A thread runs a `Task`: an object that carries its inputs in and its results out. `Thread` runs one task on a thread of its own, and `Tasks` hands many to the program's worker threads.
 
 ## Intent
 
@@ -39,6 +39,13 @@ init main()
 
 	IO.print(small.await().sum)                    # 499500
 	IO.print(large.await().sum)                    # 49995000
+
+	var tasks = Tasks<Summer>()                    # Many tasks, run by the worker threads.
+	for i = Int.countTo(100) { tasks.add(Summer(i)) }
+
+	var total = 0
+	for task = tasks.each() { total += task.sum }  # Waits for all of them first.
+	IO.print(total)                                # 161700
 }
 ```
 
@@ -49,10 +56,19 @@ init main()
 | `trait Task` | `func me.run()`: what the thread does |
 | `Thread<T>(task)` | Takes the task and starts a thread that runs it |
 | `await()` | Waits until the thread has ended, then lends the task |
+| `Tasks<T>()` | An empty set of tasks |
+| `add(task)` | Takes the task and queues it for the workers |
+| `await()` | Waits until every task has run |
+| `each()` | Waits, then lends each task in the order they were added |
+| `count()` | Waits, then gives the number of tasks |
+| `clear()` | Waits, then frees every task |
 | `Threads.cores()` | The number of threads the machine runs at once |
+| `Threads.workers()` | The number of worker threads: one for each core but the main one |
 
 ## Limits at a glance
 
+- A task is an `object`.
+- Every `Tasks` of a program shares one set of workers. Use `Thread` for work that should have a thread to itself, such as one that waits on a file or the network.
 - A task works on its own fields. The compiler does not yet stop a task from touching a global or from holding a reference to something outside itself; both are errors in waiting until those checks are built.
 - The task cannot be reached while its thread runs. `await()` is the only way to it.
 - A `Thread` that goes out of scope waits for its thread to end.

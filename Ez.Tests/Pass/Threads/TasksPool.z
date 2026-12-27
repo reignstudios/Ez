@@ -1,0 +1,74 @@
+# `Tasks` hands tasks of one kind to the program's worker threads. `each()` waits until every task has run
+# and lends them in the order they were added. Two `Tasks` share the same workers.
+using Ez.Threads
+
+object Square
+{
+	var me.value Int
+	var me.result Int
+	init(value Int) { me.value = value  me.result = 0 }
+
+	impl as Task
+	{
+		func me.run()
+		{
+			var parts = List<Int>()
+			for i = Int.countTo(me.value) { parts.add(me.value) }
+			for part = parts.each() { me.result += part }
+		}
+	}
+}
+
+object Twice
+{
+	var me.value Int
+	var me.result Int
+	init(value Int) { me.value = value  me.result = 0 }
+
+	impl as Task
+	{
+		func me.run() { me.result = me.value * 2 }
+	}
+}
+
+init main()
+{
+	if workers() < 1 { C.Lib.exit(1) }
+
+	var squares = Tasks<Square>()
+	var doubles = Tasks<Twice>()
+	for i = Int.countTo(200)
+	{
+		squares.add(Square(i))
+		doubles.add(Twice(i))
+	}
+
+	var index = 0
+	for square = squares.each()
+	{
+		if square.result != index * index { C.Lib.exit(2) }
+		index += 1
+	}
+	if index != 200 { C.Lib.exit(3) }
+
+	index = 0
+	for twice = doubles.each()
+	{
+		if twice.result != index * 2 { C.Lib.exit(4) }
+		index += 1
+	}
+	if doubles.count() != 200 { C.Lib.exit(5) }
+
+	# Used again after `clear()`, many times over.
+	for round = Int.countTo(50)
+	{
+		squares.clear()
+		for i = Int.countTo(20) { squares.add(Square(round)) }
+		squares.await()
+		for square = squares.each() { if square.result != round * round { C.Lib.exit(6) } }
+	}
+
+	# Tasks that were never awaited are waited for when their `Tasks` is freed.
+	var late = Tasks<Square>()
+	for i = Int.countTo(50) { late.add(Square(100)) }
+}
