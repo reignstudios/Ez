@@ -1,0 +1,28 @@
+# A global handed to a function that changes what it is given is assigned, so the body of an `all ... by` loop
+# does not read it.
+using Ez.Threads
+aspect Place
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+entity Ship
+{
+	var me.place Place
+	init(x Int) { me.place = Place(x) }
+}
+
+var limit Int = 10
+
+func raise(ref value Int) { value[] += 1 }
+
+init main()
+{
+	ref ship = Ship(1)
+	all place Place by *
+	{
+		raise(limit)
+		place.x = limit
+	}
+}

@@ -24,6 +24,20 @@ internal static class ThreadAnalysis
 	{
 		public AllAction all = null!;
 		public readonly List<Call> calls = new();
+		public readonly List<(VarDefine global, Token token)> globalReads = new(); // In the body, and in what it calls.
+		public readonly List<(VarDefine global, Token token)> globalWrites = new(); // In the body.
+		public readonly List<PendingWrite> pending = new();
+		public readonly HashSet<FuncDefine> reached = new();
+	}
+
+	// A global handed to a function, which is a write when the function changes what it is given.
+	// `index` is the argument, or -1 for the receiver. Settled in `finish`, once `MutationAnalysis` knows.
+	private sealed class PendingWrite
+	{
+		public VarDefine global = null!;
+		public Token token;
+		public FuncDefine? callee;
+		public int index;
 	}
 
 	private sealed class Facts
@@ -32,6 +46,8 @@ internal static class ThreadAnalysis
 		public readonly List<LockBlock> blocks = new();
 		public readonly List<ByBlock> loops = new();
 		public readonly List<(VarDefine global, Token token)> globals = new();
+		public readonly List<(VarDefine global, Token token)> globalWrites = new();
+		public readonly List<PendingWrite> pending = new();
 
 		public bool mayLock;
 		public Token lockCause; // The `lock`, or the call that may lock.
@@ -446,8 +462,8 @@ internal static class ThreadAnalysis
 		{
 			if (data is VarDefine global && isProgramGlobal(global))
 			{
-				if (!global.hasAttribute<SharedAttribute>())
-					throw new Compiler.Error($"`{name.token.toText()}` is a global that is not `@shared`, and the body of an {by} runs on other threads. Read it into a local before the loop, or mark it `@shared` and use it inside a `lock`: {name.token.toError()}");
+				// Read here, and checked in `finish`: nothing the body can reach may assign it.
+				if (!global.hasAttribute<SharedAttribute>()) walkingBy.globalReads.Add((global, name.token));
 				return;
 			}
 			if (data.isMember()) isMe = true;
@@ -485,7 +501,7 @@ internal static class ThreadAnalysis
 			{
 				if (functions.TryGetValue(callee, out var facts) && facts.mayWait)
 					throw new Compiler.Error($"This call may wait for a thread, in the body of an {by} ({waitChain(callee)}). The body runs on the workers, which a wait would hold up: {call.openToken.toError()}");
-				reach(callee, $"the body of an {by}", new HashSet<FuncDefine>(), new List<FuncDefine>());
+				reach(callee, $"the body of an {by}", loop.reached, new List<FuncDefine>(), loop);
 			}
 		}
 	}
@@ -501,12 +517,13 @@ internal static class ThreadAnalysis
 			{
 				var seen = new HashSet<FuncDefine>();
 				var path = new List<FuncDefine>();
-				reach(entry, $"the task `{impl.type.nameToken.toText()}`", seen, path);
+				reach(entry, $"the task `{impl.type.nameToken.toText()}`", seen, path, null);
 			}
 		}
 	}
 
-	private static void reach(FuncDefine function, string who, HashSet<FuncDefine> seen, List<FuncDefine> path)
+	// `loop` is the `by` loop whose body is followed. Its body may read a global, so those are gathered for `finish`.
+	private static void reach(FuncDefine function, string who, HashSet<FuncDefine> seen, List<FuncDefine> path, ByBlock? loop)
 	{
 		if (!seen.Add(function)) return;
 		if (!functions.TryGetValue(function, out var facts)) return;
@@ -517,7 +534,11 @@ internal static class ThreadAnalysis
 			if (route.Length != 0) route += ", which calls ";
 			route += $"`{step.nameToken.toText()}`";
 		}
-		if (facts.globals.Count != 0)
+		if (loop != null)
+		{
+			foreach (var used in facts.globals) loop.globalReads.Add(used);
+		}
+		else if (facts.globals.Count != 0)
 		{
 			var (global, token) = facts.globals[0];
 			var name = global.nameToken.toText();
@@ -529,7 +550,7 @@ internal static class ThreadAnalysis
 			throw new Compiler.Error($"`{function.nameToken.toText()}` {entities}, and {who} can reach it on another thread through {route}. Entities are created, freed and looped over on the main thread only: {function.nameToken.toError()}");
 		foreach (var call in facts.calls)
 		{
-			foreach (var callee in targetsOf(call)) reach(callee, who, seen, path);
+			foreach (var callee in targetsOf(call)) reach(callee, who, seen, path, loop);
 		}
 		path.RemoveAt(path.Count - 1);
 	}
@@ -618,9 +639,14 @@ internal static class ThreadAnalysis
 				break;
 
 			case VarDefine variable:
+				// A `ref` or a pointer to a global may be written through.
+				if (variable.assignment != null && variable.isLocal() && (variable.isIndirectRef() || variable.getTypeName()?.hasPointerMarks() == true))
+					noteWrite(globalRoot(variable.assignment.node), variable.nameToken, facts);
 				walk(variable.assignment?.node, facts, function, inside);
 				break;
 			case ReturnAction ret:
+				if (function.returnDefine != null && (function.returnDefine.isIndirectRef() || function.returnDefine.getTypeName()?.hasPointerMarks() == true))
+					noteWrite(globalRoot(ret.result), ret.keyToken, facts);
 				if (walkingBy != null)
 					throw new Compiler.Error($"The body of an `all ... by` ({walkingBy.all.byToken.toError()}) runs on other threads, so nothing in it leaves the function around the loop: no `return`, `fail` or `yield`: {ret.keyToken.toError()}");
 				walk(ret.result, facts, function, inside);
@@ -628,9 +654,11 @@ internal static class ThreadAnalysis
 			case FreeAction free:
 				if (walkingBy != null && AllLoopAnalysis.freedTypes(free.node).Count != 0)
 					throw new Compiler.Error($"An entity is freed in the body of an `all ... by` ({walkingBy.all.byToken.toError()}), which runs on other threads. Entities are freed on the main thread only: mark the row and free it in a loop without `by`: {free.keyToken.toError()}");
+				noteWrite(globalRoot(free.node), free.keyToken, facts);
 				walk(free.node, facts, function, inside);
 				break;
 			case TakeAction take:
+				noteWrite(globalRoot(take.node), take.keyToken, facts);
 				walk(take.node, facts, function, inside);
 				break;
 			case CopyAction copy:
@@ -656,10 +684,18 @@ internal static class ThreadAnalysis
 				walk(unary.node, facts, function, inside);
 				break;
 			case BinaryOperator binary:
-				if (walkingBy != null && isAssignment(binary.token))
+				if (isAssignment(binary.token))
 				{
-					var target = rootOf(binary.nodeA);
-					if (target != null) checkByName(target, function, true);
+					noteWrite(globalRoot(binary.nodeA), binary.token, facts);
+					// A `ref` or a pointer that is aimed at a global may be written through.
+					var targetType = binary.nodeA.getTypeName();
+					var aimed = TakeAction.unwrapParentheses(binary.nodeA) is Name { define: DataDefine holder } && holder.isIndirectRef();
+					if (aimed || targetType?.hasPointerMarks() == true) noteWrite(globalRoot(binary.nodeB), binary.token, facts);
+					if (walkingBy != null)
+					{
+						var target = rootOf(binary.nodeA);
+						if (target != null) checkByName(target, function, true);
+					}
 				}
 				walk(binary.nodeA, facts, function, inside);
 				walk(binary.nodeB, facts, function, inside);
@@ -669,6 +705,8 @@ internal static class ThreadAnalysis
 				// The name after the dot is a field of what is before it, not a name of its own.
 				if (dot.nodeB is Name field and not TypeName)
 				{
+					// A global named through its module.
+					if (walkingBy != null && field.define is VarDefine named && isProgramGlobal(named)) checkByName(field, function, false);
 					if (field.implicitInitializer != null) recordCall(field.implicitInitializer, facts, inside);
 				}
 				else walk(dot.nodeB, facts, function, inside);
@@ -681,9 +719,130 @@ internal static class ThreadAnalysis
 		}
 	}
 
+	// The global that `node` names, or names a part of. A `@shared` one is not followed: a `lock` guards it.
+	private static VarDefine? globalRoot(Node? node)
+	{
+		while (node != null)
+		{
+			node = TakeAction.unwrapParentheses(node);
+			if (node is DotOperator dot)
+			{
+				if (dot.nodeB is Name tail and not TypeName && tail.define is VarDefine named && isProgramGlobal(named))
+					return named.hasAttribute<SharedAttribute>() ? null : named;
+				node = dot.nodeA;
+			}
+			else if (node is Bracket bracket and not Call) node = bracket.node;
+			else break;
+		}
+		if (node is Name name and not TypeName && name.define is VarDefine global && isProgramGlobal(global) && !global.hasAttribute<SharedAttribute>()) return global;
+		return null;
+	}
+
+	private static void noteWrite(VarDefine? global, Token token, Facts facts)
+	{
+		if (global == null) return;
+		facts.globalWrites.Add((global, token));
+		if (walkingBy != null) walkingBy.globalWrites.Add((global, token));
+	}
+
+	// A global handed to a call, as an argument or as the receiver.
+	private static void notePasses(Call call, Facts facts)
+	{
+		if (call.arguments != null)
+		{
+			for (var i = 0; i < call.arguments.Length; ++i) notePass(globalRoot(call.arguments[i]), call, i, facts);
+		}
+		notePass(globalRoot(call.node.findMeNode()), call, -1, facts);
+	}
+
+	private static void notePass(VarDefine? global, Call call, int index, Facts facts)
+	{
+		if (global == null) return;
+		var pass = new PendingWrite();
+		pass.global = global;
+		pass.token = call.openToken;
+		pass.callee = call.funcDefine;
+		pass.index = index;
+		facts.pending.Add(pass);
+		if (walkingBy != null) walkingBy.pending.Add(pass);
+	}
+
+	private static bool returnsBorrow(FuncDefine function)
+	{
+		var result = function.returnDefine;
+		return result != null && (result.isIndirectRef() || result.getTypeName()?.hasPointerMarks() == true);
+	}
+
+	// True when the call may change the global it was handed, or hands back a way to.
+	private static bool isWrite(PendingWrite pass)
+	{
+		var callee = pass.callee;
+		if (callee == null) return true;
+		if (pass.index < 0)
+		{
+			return MutationAnalysis.isMutating(callee) || returnsBorrow(callee);
+		}
+		if (callee.parameters == null || callee.parameters.Length == 0) return true;
+		var parameter = callee.parameters[pass.index < callee.parameters.Length ? pass.index : callee.parameters.Length - 1];
+		if (parameter is VarArgsParamDefine) return false;
+		if (pass.index >= callee.parameters.Length) return true;
+		var type = parameter.getTypeName();
+		if (type == null) return true;
+		if (type.isConst()) return false;
+		if (type.hasPointerMarks() || parameter.isOut()) return true;
+		if (!parameter.isIndirectRef(type)) return false;
+		return MutationAnalysis.mutatesParameter(callee, pass.index) || returnsBorrow(callee);
+	}
+
+	private static void settle(List<PendingWrite> pending, List<(VarDefine global, Token token)> writes)
+	{
+		foreach (var pass in pending)
+		{
+			if (isWrite(pass)) writes.Add((pass.global, pass.token));
+		}
+	}
+
+	// Runs after `MutationAnalysis`. The body of an `all ... by` reads a global when nothing it can reach assigns it:
+	// while the loop runs, the only other code that runs is a task, which reaches no global of this kind.
+	internal static void finish()
+	{
+		foreach (var facts in functions.Values)
+		{
+			settle(facts.pending, facts.globalWrites);
+			foreach (var loop in facts.loops) settle(loop.pending, loop.globalWrites);
+		}
+		foreach (var facts in functions.Values)
+		{
+			foreach (var loop in facts.loops) validateByGlobals(loop);
+		}
+	}
+
+	private static void validateByGlobals(ByBlock loop)
+	{
+		if (loop.globalReads.Count == 0) return;
+		var by = $"`all ... by` ({loop.all.byToken.toError()})";
+		var written = new Dictionary<VarDefine, Token>();
+		foreach (var (global, token) in loop.globalWrites) written.TryAdd(global, token);
+		foreach (var function in loop.reached)
+		{
+			if (!functions.TryGetValue(function, out var facts)) continue;
+			foreach (var (global, token) in facts.globalWrites) written.TryAdd(global, token);
+		}
+		foreach (var (global, token) in loop.globalReads)
+		{
+			var name = global.nameToken.toText();
+			if (written.TryGetValue(global, out var where))
+				throw new Compiler.Error($"`{name}` is a global that the body of an {by} can change, at {where.toError()}, while its other threads read it. Assign it before the loop, or mark it `var {name} ... @shared` and use it inside `lock {name} {{ }}`: {token.toError()}");
+			var reason = notPlain(global.getTypeName(), 0);
+			if (reason != null)
+				throw new Compiler.Error($"The body of an {by} runs on other threads and reads a global only when it is plain data (numbers, `Bool`, an `enum`, a `struct` of those), and {reason}. Read what it needs of `{name}` into a local before the loop: {token.toError()}");
+		}
+	}
+
 	private static void recordCall(Call call, Facts facts, LockBlock? inside)
 	{
 		facts.calls.Add(call);
+		notePasses(call, facts);
 		if (walkingBy != null)
 		{
 			walkingBy.calls.Add(call);

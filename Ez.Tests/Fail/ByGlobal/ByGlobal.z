@@ -1,4 +1,4 @@
-# The body of an `all ... by` loop touches no global that is not `@shared`, also not through a call.
+# The body of an `all ... by` loop reads a global only when nothing it can reach assigns it, also not through a call.
 using Ez.Threads
 aspect Place
 {
@@ -16,7 +16,11 @@ var limit Int = 10
 
 func clamp(value Int) Int
 {
-	if value > limit { return limit }
+	if value > limit
+	{
+		limit += 1
+		return limit
+	}
 	return value
 }
 

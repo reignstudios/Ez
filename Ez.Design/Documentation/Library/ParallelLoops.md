@@ -65,6 +65,7 @@ init main()
 
 - The body writes to the aspects the loop names, and to nothing declared outside the loop.
 - What it reads from outside the loop is plain data: a number, a `Bool`, an `enum`, a `struct` of those.
+- It reads a global only when nothing the body can reach changes that global.
 - No `return`, no `fail`, and no `break` out of the loop. `continue` skips a row.
 - No entity is created or freed, and no other `all` loop runs, in the body or in what it calls.
 - A loop that reads through `up` the aspect it writes cannot take `by`.

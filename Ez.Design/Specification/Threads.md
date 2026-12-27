@@ -126,10 +126,10 @@ all place Place by * { place.y += 1 }   # The size of a piece is picked when the
 - **`up` with an aspect type the loop also binds** (`all place Place, up parent Place by 64`): a row would read its parent's aspect while another thread writes it. Assigning through an `up` binding is an error in every `by` loop.
 - `return`, `fail` and `yield` in the body, a `fail` or `fault` of a call that the body does not handle, and a `break` that would end the loop. `continue` skips a row.
 - An `all` loop in the body, creating an entity, and freeing one, written in the body or in what it calls.
-- A global that is not `@shared`, read in the body or in what it calls. A `@shared` variable is used inside a `lock`, as everywhere.
+- **A global that is not `@shared`, when the body can change it.** The body, and what it calls, reads a global of plain data that nothing the body can reach changes: while the loop runs, the only other code running is a task, which reaches no such global. A global is changed by an assignment, by `take` and `free`, by a call that changes the argument or the receiver it is given, by a `ref` or a pointer aimed at it, and by any function without a body that is given it through a `ref` or a pointer. A `@shared` variable is used inside a `lock`, as everywhere.
 - A call that may wait for a thread or for tasks.
 - The loop written inside a `lock`: it waits for the workers, and its body may need the lock.
 
 Not supported yet: a `by` loop in an iterator, in a function of a generic type, and inside another `by` loop.
 
-Not checked: a function the body calls with a `ref` to a local declared outside the loop, or to the aspect of an `up` binding, may write through it.
+Not checked: a function of C that changes a global of the program without being given it, and a function the body calls with a `ref` to a local declared outside the loop, or to the aspect of an `up` binding, may write through it.

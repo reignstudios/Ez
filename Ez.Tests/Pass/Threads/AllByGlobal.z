@@ -1,0 +1,62 @@
+# The body of an `all ... by` loop reads a global of plain data that nothing it can reach assigns: directly,
+# through a call, and handed to a function that only reads it. The global is assigned before and between the loops.
+using Ez.Threads
+
+aspect Spot
+{
+	var me.x Int
+	var me.y Int
+	init(x Int) { me.x = x  me.y = 0 }
+}
+
+entity Buoy
+{
+	var me.spot Spot
+	init(x Int) { me.spot = Spot(x) }
+}
+
+struct Tide
+{
+	var me.rise Int
+	var me.pull Int
+}
+
+var waveTime Int
+var tide Tide
+def waveStep Int = 3
+
+func lifted(value Int) Int { return value + tide.rise }
+func pulled(ref from Tide, value Int) Int { return value + from.pull }
+
+func advance(steps Int)
+{
+	waveTime += steps
+	all spot Spot by 32
+	{
+		spot.x += waveTime * waveStep
+		spot.y = pulled(tide, lifted(spot.y))
+	}
+}
+
+init main()
+{
+	def buoys = 3000
+	for i = Int.countTo(buoys) { ref buoy = Buoy(i) }
+
+	tide.rise = 2
+	tide.pull = 5
+	advance(1)
+	tide.rise = 10
+	advance(2)
+
+	# x: i + 1*3 + 3*3. y: (0 + 2 + 5) + 10 + 5.
+	var seen = 0
+	var wrong = 0
+	all spot Spot
+	{
+		if spot.x != seen + 12 or spot.y != 22 { wrong += 1 }
+		seen += 1
+	}
+	if seen != buoys { C.Lib.exit(1) }
+	if wrong != 0 { C.Lib.exit(2) }
+}

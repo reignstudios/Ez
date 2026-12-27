@@ -1,0 +1,24 @@
+# The body of an `all ... by` loop reads a global only when it is plain data. A `Text` counts its holders.
+using Ez.Threads
+aspect Place
+{
+	var me.x Int
+	init(x Int) { me.x = x }
+}
+
+entity Ship
+{
+	var me.place Place
+	init(x Int) { me.place = Place(x) }
+}
+
+var title Text = "ship"
+
+init main()
+{
+	ref ship = Ship(1)
+	all place Place by *
+	{
+		place.x = Int::title.count
+	}
+}

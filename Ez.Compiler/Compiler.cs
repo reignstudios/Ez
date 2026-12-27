@@ -556,6 +556,7 @@ public class Compiler
 		TraitImpl.finish();
 		TakeAction.finishFunctionFlow();
 		MutationAnalysis.resolve();
+		ThreadAnalysis.finish();
 		ElementBorrowAnalysis.resolve();
 	}
 

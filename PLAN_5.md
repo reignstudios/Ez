@@ -266,7 +266,8 @@ all place Place3D, orbit Orbit by * { ... }   # The runtime picks the size.
 - The rows are split among the shared workers, which borrow the storage for the length of the loop.
 - **The compiler finds what the body writes.** It may write and read only the aspects the loop names. A `const` in the header (`orbit const Orbit`) as a written promise is in `TODO.md` until it is needed.
 - **A loop whose body reads, through `up`, an aspect the loop writes cannot take `by`** (the transform loop of Fleet). Running such a loop level by level down the tree can come later.
-- The body may not touch a plain global, create an entity, or start an `all` loop over an aspect it writes. A `free` of an entity is deferred, as in cases 1 and 3 of step 3: each worker keeps a list, merged after the loop.
+- **Built 2026-12-27, asked for by Philip: the body reads a plain-data global that nothing it can reach changes** (`ThreadAnalysis.finish`, which runs after `MutationAnalysis`; tests `Pass/Threads/AllByGlobal`, `Fail/ByGlobal`, `Fail/ByGlobalRef`, `Fail/ByGlobalText`). A task still reaches no plain global, because the main thread runs on beside it.
+- The body may not change a plain global, create an entity, or start an `all` loop over an aspect it writes. A `free` of an entity is deferred, as in cases 1 and 3 of step 3: each worker keeps a list, merged after the loop.
 - The body is thread code, so the reach rule and the three `lock` rules apply to it as they do to a `run`.
 
 **Where this leads** (not planned, recorded so the door stays open): whole tasks running in parallel on different aspects. The compiler knows from each `all` header which aspects a body reads and writes, so a task's claim needs no syntax: it is the union of its loops. `Tasks` would run two tasks together when their claims do not clash, and queue creating and freeing until they have ended. Until then, code a thread can reach may not create, free or loop over entities.
