@@ -1,0 +1,36 @@
+# An object whose `init` can fail gives its storage back to its type's freed list, which each thread has its own.
+using Ez.Threads
+
+object Part
+{
+	var me.id Int
+	init(id Int)
+	{
+		if id < 0 { fail }
+		me.id = id
+	}
+}
+
+object Maker
+{
+	var me.made Int
+	init() { me.made = 0 }
+	impl as Task
+	{
+		func me.run()
+		{
+			for i = Int.countTo(1000)
+			{
+				var part = Part(i % 2 - 1) !? { continue }
+				me.made += 1
+			}
+		}
+	}
+}
+
+init main()
+{
+	var tasks = Tasks<Maker>()
+	for i = Int.countTo(8) { tasks.add(Maker()) }
+	for task = tasks.each() { if task.made != 500 { C.Lib.exit(1) } }
+}

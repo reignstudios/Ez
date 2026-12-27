@@ -528,7 +528,7 @@ internal sealed class Lowering
 						if (!owner.isEntity())
 						{
 							var deadSymbol = this.names.pathSymbolIn(owner.deadRoot, resultTypeName);
-							this.function.addExtern(deadSymbol, voidPointerType);
+							this.function.addExtern(deadSymbol, voidPointerType, true);
 							var dead = IrPlace.ofGlobal(deadSymbol, voidPointerType);
 							failed.Add(IrStatement.assign(IrPlace.ofField(heapHeader, "_next", voidPointerType), IrValue.read(dead)));
 							failed.Add(IrStatement.assign(dead, IrValue.cast(IrValue.read(me), voidPointerType)));
@@ -1393,7 +1393,7 @@ internal sealed class Lowering
 		var generation = IrPlace.ofField(heapHeader, "_genID", genType);
 		this.statements.Add(IrStatement.assign(generation, IrValue.binary(IrBinaryOp.Add, IrValue.read(generation), IrValue.ofInteger(1, genType), genType)));
 		var deadSymbol = this.names.pathSymbolIn(owner.deadRoot, holderName);
-		this.function.addExtern(deadSymbol, voidPointerType);
+		this.function.addExtern(deadSymbol, voidPointerType, true);
 		var dead = IrPlace.ofGlobal(deadSymbol, voidPointerType);
 		this.statements.Add(IrStatement.assign(IrPlace.ofField(heapHeader, "_next", voidPointerType), IrValue.read(dead)));
 		this.statements.Add(IrStatement.assign(dead, IrValue.cast(holder, voidPointerType)));

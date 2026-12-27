@@ -90,6 +90,7 @@ internal sealed class IrLocal
 {
 	internal string name;
 	internal IrType type;
+	internal bool isThreadLocal; // An extern the runtime keeps for each thread.
 
 	internal IrLocal(string name, IrType type)
 	{
@@ -414,13 +415,13 @@ internal sealed class IrFunction
 		return local;
 	}
 
-	internal void addExtern(string name, IrType type)
+	internal void addExtern(string name, IrType type, bool isThreadLocal = false)
 	{
 		foreach (var known in this.externs)
 		{
 			if (known.name == name) return;
 		}
-		this.externs.Add(new IrLocal(name, type));
+		this.externs.Add(new IrLocal(name, type) { isThreadLocal = isThreadLocal });
 	}
 
 	internal IrLocal addTemporary(IrType type)

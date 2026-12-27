@@ -88,7 +88,7 @@ internal sealed class IrPrinter_C
 				writer.WriteLine("[];");
 				continue;
 			}
-			writer.Write("\textern ");
+			writer.Write(global.isThreadLocal ? "\textern EZ_THREAD " : "\textern ");
 			this.writeType(writer, global.type);
 			writer.Write(' ');
 			writer.Write(global.name);
