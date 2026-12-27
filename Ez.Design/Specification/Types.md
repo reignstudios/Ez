@@ -331,6 +331,9 @@ struct V3D<T>
 ## Type aliases and generic parameters
 
 - A type alias names a type, optionally supplying type names or forwarding its own generic parameters, as in `struct WithInt<T> = Pair<T, Int>`.
+- **A type declared inside a generic type is an error for now.** Declare it beside the generic type, with the type parameters it needs, as `StackLink<Item>` is beside `Stack<Item>`.
+- A `ref` field whose type is a type parameter (`ref me.value T`) holds the reference itself when the argument is a heap type, and the address of the value when it is an inline type.
+- A type-level `var` of a generic type belongs to each specialization: `Tally<Int>` and `Tally<Num>` do not share one.
 - **Constraints.** A type parameter may be followed by one constraint, as in `object Frame<Item Shape>`. The type parameter of a function takes one the same way, `func show(T Shape, item T)`, and the rules below apply to it with the call in the place of the type argument. Type parameters and type arguments are separated by `,`, so two names without one are a parameter and its constraint; on a type argument (`Pair<Int Num>`) that is an error.
 	- The constraint is a trait, which includes `Object` and `Entity` for any type of that category, or one of the two names the compiler answers itself:
 		- `Zeroable`: a type whose value is valid as zeroed storage. That is a number type, a `Bool`, an optional (`Thing?`), a weak reference (`Thing!`) and a pointer. `Array<Item Zeroable, def count Count>` requires it, because its items start as zeroed storage.
