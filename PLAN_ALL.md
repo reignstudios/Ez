@@ -433,7 +433,7 @@ This is the step I understand least, and it is the main objective, so this secti
 
 ## Step 5: threading
 
-**Designed on 2026-12-27: see `PLAN_5.md`**, which replaces the sketch and the questions below. In short: `@shared` on a module `var` and a `lock` statement with three rules that make a deadlock between locks impossible to write; a thread runs an object through `trait Task` (`Thread<T Task>`, `TaskPool<T Task>` in `Ez.Threads`), with no `thread` category; `Sendable` is answered by the compiler and `_send` is written where a value crosses. The first pass of step P comes before it.
+**Designed on 2026-12-27: see `PLAN_5.md`**, which replaces the sketch and the questions below. In short: `@shared` on a module `var` and a `lock` statement with three rules that make a deadlock between locks impossible to write; a thread runs an object through `trait Task` (`Thread<T Task>`, `Tasks<T Task>` in `Ez.Threads`), with no `thread` category; `Sendable` is answered by the compiler and `_send` is written where a value crosses. The first pass of step P comes before it.
 
 **Checked.** Global runtime state today: `Ez__free_depth`, `Ez__lost_chain`, `Ez__lost_pool` and the pending error `Ez__fault` in `Ez.h`; each heap type's `_lost`, `_lost_depth` and `_dead` lists; the bump allocator's regions; every entity type's arrays and counts; the `all` tables; and the non-atomic share count of `Text`. `TODO.md` lists most of these under "Thread-local runtime state".
 
