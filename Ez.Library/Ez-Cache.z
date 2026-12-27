@@ -11,6 +11,12 @@ piece Cache<Item, def capacity Count> @sends
 		me.count = 0
 	}
 	
+	fini()
+	{
+		me.clear()
+		RAM.freeFlex(me.items)
+	}
+	
 	# Before the collection goes to another thread: each item is made ready to go.
 	send()
 	{
@@ -19,12 +25,6 @@ piece Cache<Item, def capacity Count> @sends
 			send me.items[i]
 			i += 1
 		}
-	}
-	
-	fini()
-	{
-		me.clear()
-		RAM.freeFlex(me.items)
 	}
 	
 	# The item at `index`. An index past the end is fatal.
