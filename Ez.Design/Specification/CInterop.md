@@ -77,8 +77,8 @@ A build mode is a set of options for the C compiler. It changes nothing in what 
 | `-debug` | `-Og` | `/Od /Z7` |
 | `-safe` | `-fno-strict-aliasing` | nothing |
 | `-fast` | the same as `-O3` | the same as `-O3` |
-| `-O0`, `-O1`, `-O2`, `-O3` | `-s -flto` and the level | `/Od`, `/O1`, `/O2`, `/O2` |
-| `-Ofast` | `-s -flto -Ofast` | `/O2 /fp:fast` |
+| `-O0`, `-O1`, `-O2`, `-O3` | `-s -flto` and the level | `/Od`, `/O1 /GL`, `/O2 /GL`, `/O2 /Ob3 /GL`; the link gets `/LTCG` with `/GL` |
+| `-Ofast` | `-s -flto -Ofast` | `/O2 /Ob3 /GL /fp:fast` |
 
 > **Review:** the three named modes have no stated promise. The table is what the driver passes today: `-safe` adds no run-time checks, `-fast` is plain `-O3`, and the default build is not optimized. Decide what `-debug`, `-safe` and `-fast` each guarantee.
 

@@ -330,7 +330,7 @@ public static class Builder_C_CC
 		var isMSVC = (compiler == CCompiler.MSVC);
 		var config = getLinkConfigArguments(linkedModules, isMSVC);
 		var arguments = isMSVC
-			? $"/nologo /Fe\"{output}\"{paths} /link{config}"
+			? $"/nologo /Fe\"{output}\"{paths} /link{Builder_C_MSVC.linkOptions(mode)}{config}"
 			: $"{paths} {getStdCArgument(cstd)}{getDriverOptions(mode, compiler, true)}{config}{commonArgs} -o \"{output}\"";
 		
 		var command = BuildPlan.command(executableName(compiler), arguments);
