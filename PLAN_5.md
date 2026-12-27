@@ -68,7 +68,11 @@ init main()
 - **For the optimisation phase, not now** (Philip): a switch for one shared fixed heap with a lock at each allocation, to measure against this, beside other switches for A/B comparison. `TODO.md`.
 - **Entity and aspect storage stays the main thread's.** Code a thread can reach may not create, free or loop over entities until 5e.
 
+**Built 2026-12-27**, except the handing over at a thread's end: `EZ_THREAD` in `Ez.h` on the fixed heap, the open `free` scopes and the raised errors, and on each heap type's `_lost`, `_lost_depth` and `_dead` (`VarDefine.isThreadLocal`). The compiler writes `#define EZ_THREADS` at the top of every file when `Ez.Threads` is among the built modules (`Compiler.usesThreads`). `Ez__failed` and `Ez__faulted` are only addresses and stay as they are. A thread that ends leaves its pages mapped and what it had freed unused: taking those over needs each type's lists to be reachable from one place, which they are not while they are separate variables. Workers of `Tasks` live as long as the program, so this is felt only by a program that starts and ends many `Thread`s.
+
 ## 5b. `Task`, `Thread` and `Tasks`
+
+**Built 2026-12-27: `Task` and `Thread`** (`Ez.Library/Ez/Threads.z`, the C layer at the end of `Ez.h`, tests `Pass/Threads/ThreadTask` and `ThreadHeaps`). A thread is started with the task as a reference of the trait, and the C entry calls entry 2 of its table. Not built: `Tasks`, and the checks the compiler makes at `impl as Task`.
 
 ```ez
 # Ez/Threads.z

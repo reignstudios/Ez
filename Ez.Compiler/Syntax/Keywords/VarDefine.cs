@@ -10,6 +10,7 @@ public class VarDefine : DataDefine
 	internal bool reportedUnset;
 	internal bool needsNilInit; // An assignment tests whether it replaces an owner, so the local must start as nil.
 	internal bool isCompilerGenerated;
+	internal bool isThreadLocal; // Each thread has its own (a heap type's lists of freed and lost instances).
 	internal bool isIteratorBinding;
 	internal bool isAllBinding; // The variable of an `all` loop: one item of one entity type's storage.
 	internal bool isConsumedByTake; // Some path ends this local with a consuming `take`, which leaves it nil.

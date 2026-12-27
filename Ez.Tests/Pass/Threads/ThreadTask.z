@@ -1,0 +1,47 @@
+# A thread runs a task: an object that carries its input in and its result out. `await()` waits until the
+# thread has ended and lends the task. Each thread has its own heap, so the tasks make and free objects freely.
+using Ez.Threads
+
+object Box
+{
+	var me.value Int
+	init(value Int) { me.value = value }
+}
+
+object Counter
+{
+	var me.steps Int
+	var me.sum Int
+	var me.report Text
+	init(steps Int) { me.steps = steps  me.sum = 0  me.report = "" }
+
+	impl as Task
+	{
+		func me.run()
+		{
+			for i = Int.countTo(me.steps)
+			{
+				var box = Box(i)
+				me.sum += box.value
+			}
+			me.report = "sum `me.sum`"
+		}
+	}
+}
+
+init main()
+{
+	var a = Thread<Counter>(Counter(1000))
+	var b = Thread<Counter>(Counter(2000))
+
+	if a.await().sum != 499500 { C.Lib.exit(1) }
+	if b.await().sum != 1999000 { C.Lib.exit(2) }
+	if a.await().report != "sum 499500" { C.Lib.exit(3) }      # `await()` may be called again.
+	if cores() < 1 { C.Lib.exit(4) }
+
+	# A thread that is never awaited is waited for when it is freed.
+	for i = Int.countTo(8)
+	{
+		var short = Thread<Counter>(Counter(10))
+	}
+}

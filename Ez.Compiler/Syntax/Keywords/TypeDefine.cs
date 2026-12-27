@@ -1203,6 +1203,7 @@ public class TypeDefine : KeyDefine
 		// The head of the lost list. Each `free` scope the type is registered with owns what lies above its marker.
 		lostRoot = codeDef.injectVarDefine(_lost_NameToken, makeRootType(), this.ownModule, this, true);
 		lostRoot.isCompilerGenerated = true;
+		lostRoot.isThreadLocal = !this.isEntity();
 
 		// The free depth of the scope this type is currently registered with, or zero.
 		var depthType = new DotOperator(
@@ -1212,11 +1213,13 @@ public class TypeDefine : KeyDefine
 		);
 		lostDepth = codeDef.injectVarDefine(_lost_depth_NameToken, depthType, this.ownModule, this, true);
 		lostDepth.isCompilerGenerated = true;
+		lostDepth.isThreadLocal = !this.isEntity();
 		
 		if (this.isMemory()) return;
 		
 		deadRoot = codeDef.injectVarDefine(_dead_NameToken, makeRootType(), this.ownModule, this, true);
 		deadRoot.isCompilerGenerated = true;
+		deadRoot.isThreadLocal = !this.isEntity();
 	}
 
 	private FuncDefine injectDestructor(CodeScope codeDef, Token name)

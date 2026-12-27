@@ -1,0 +1,60 @@
+# Objects made on one thread and freed on another. Each task builds a list of objects on its thread; the
+# main thread reads and frees them, and makes its own in between. A freed block joins the heap of the
+# thread that freed it.
+using Ez.Threads
+
+object Item
+{
+	var me.value Int
+	var me.label Text
+	init(value Int) { me.value = value  me.label = "item `value`" }
+}
+
+object Maker
+{
+	var me.first Int
+	var me.items List<Item>
+	init(first Int) { me.first = first  me.items = List<Item>() }
+
+	impl as Task
+	{
+		func me.run()
+		{
+			for round = Int.countTo(20)
+			{
+				# Made and freed on this thread, so later rounds take freed blocks.
+				var scratch = List<Item>()
+				for i = Int.countTo(50) { scratch.add(Item(i)) }
+			}
+			for i = Int.countTo(100) { me.items.add(Item(me.first + i)) }
+		}
+	}
+}
+
+init main()
+{
+	var total = 0
+	for round = Int.countTo(10)
+	{
+		var threads = List<Thread<Maker>>()
+		for t = Int.countTo(8) { threads.add(Thread<Maker>(Maker(t * 1000))) }
+
+		var mine = List<Item>()
+		for i = Int.countTo(100) { mine.add(Item(i)) }
+
+		for thread = threads.each()
+		{
+			ref maker = thread.await()
+			if maker.items.count != 100 { C.Lib.exit(1) }
+			for item = maker.items.each()
+			{
+				total += item.value
+				if item.label != "item `item.value`" { C.Lib.exit(2) }
+			}
+		}
+	}
+	# Each round: 8 makers, each the sum of first..first+99.
+	var expected = 0
+	for t = Int.countTo(8) { expected += t * 1000 * 100 + 4950 }
+	if total != expected * 10 { C.Lib.exit(3) }
+}

@@ -109,6 +109,7 @@ public class Compiler
 	// ---
 
 	internal static TypeDefine[] entityDefines = [];
+	internal static bool usesThreads; // `Ez.Threads` is part of the program: the runtime keeps its state for each thread.
 	internal static readonly List<Module> shaderModules = new(); // Every module that takes a trait under `GPU.Shader`.
 
 	// `Ez.GPU.Shader`: the trait that makes a module a shader, and the base of every kind of shader.
@@ -913,6 +914,7 @@ public class Compiler
 			if (selected.Contains(module))
 			{
 				modules.Add(module);
+				if (module.textPath() == "Ez.Threads") usesThreads = true;
 			}
 			if (selected.Contains(module) || declaring.Contains(module))
 			{

@@ -39,6 +39,7 @@ See [Ownership.md](Ownership.md) for the borrow rules that apply inside a free s
 
 - Fresh `object` and `entity` instances use the page-backed bump allocator by default (`-allocEz`). `-allocC` uses `malloc` and provides its alignment guarantee. Both modes reuse instances from their type's freelist before allocating fresh storage. Generated C supplies the size and alignment of the concrete heap layout.
 - The bump allocator maps fixed 64 KiB regions. It terminates the process if a request cannot fit in one region, including the region header and worst-case alignment padding, or if the alignment is zero or not a power of two.
+- In a program with threads each thread has its own pages and its own freelists ([Threads.md](Threads.md), "State for each thread").
 - Allocator entry points live in `Ez.RAM`. Flexible allocations use `allocFlex`, `reallocFlex`, and `freeFlex`; `callocFlex` and `callocFixed` allocate zero-filled storage. The flexible allocator is C's `malloc`, `calloc`, `realloc` and `free` today, in both allocator modes.
 - `RAM.allocFixed(T)`, `RAM.callocFixed(T)`, `RAM.allocFlex(T)`, and `RAM.callocFlex(T)` allocate storage for one concrete `T` and return `C.Void*`. The fixed forms pass both `T.memSize` and `T.memAlignment` to the fixed allocator. For pointer-sized storage, pass an explicit pointer type or `Pointer`.
 

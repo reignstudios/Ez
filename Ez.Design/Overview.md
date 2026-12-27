@@ -35,6 +35,7 @@ This file is the index for the design of Ez. It covers two bodies of text:
 | [CInterop.md](Specification/CInterop.md) | `@C` declarations and layouts, layout queries, C variadics, output, driver commands, build modes, C compiler drivers |
 | [CallingConventions.md](Specification/CallingConventions.md) | How the C backend passes values, results, failure status and errors |
 | [Shaders.md](Specification/Shaders.md) | Shader modules (`module Name GPU.Shader`), kinds of shader (`trait Name GPU.Shader`), the `vert` and `frag` stages, inputs and outputs, uniforms, what a stage can reach, the GLSL and SPIR-V a build writes |
+| [Threads.md](Specification/Threads.md) | `Ez.Threads`: the runtime's state for each thread, `Task`, `Thread<T Task>` and `await()`. What is not built yet is named there |
 
 ### Specification conventions
 
@@ -61,7 +62,7 @@ The documentation is nine folders under [`Documentation/`](Documentation/), one 
 | [Errors/](Documentation/Errors/index.md) | `fail`, `fault`, `fatal`, `??`, fallible `init`, totality | [Errors.md](Specification/Errors.md) |
 | [Modules/](Documentation/Modules/index.md) | Files, packages, `using`, field access, globals, generic modules, shaders, the entry point | [Modules.md](Specification/Modules.md), [Shaders.md](Specification/Shaders.md) |
 | [ECS/](Documentation/ECS/index.md) | `all` loops, aspect storage, prefabs, references between entities | [ECS.md](Specification/ECS.md), [Types.md](Specification/Types.md) |
-| [Library/](Documentation/Library/index.md) | `Text`, formatting, `TextBuilder`, `TextView`, the collections, `IO`, `Math`, `RAM` | [Types.md](Specification/Types.md) for `Text`; the rest is the reference itself |
+| [Library/](Documentation/Library/index.md) | `Text`, formatting, `TextBuilder`, `TextView`, the collections, `IO`, `Math`, `RAM`, `Threads` | [Types.md](Specification/Types.md) for `Text`, [Threads.md](Specification/Threads.md); the rest is the reference itself |
 | [C-Interop/](Documentation/C-Interop/index.md) | Raw pointers, `@C`, variadics, text and C, `@unsafe`, layout | [TypeMarks.md](Specification/TypeMarks.md), [CInterop.md](Specification/CInterop.md), [Bindings.md](Specification/Bindings.md) |
 | [Tooling/](Documentation/Tooling/index.md) | The `ez` driver, configuration files, the build cache, C compilers | [CInterop.md](Specification/CInterop.md), [Modules.md](Specification/Modules.md) |
 

@@ -21,6 +21,21 @@
 		typedef char name##__size_is_not_what_Ez_computed[(sizeof(type) == (size)) ? 1 : -1]
 #endif
 
+/* --- Threads --- */
+
+/* The state that each thread has for itself: its heap of fixed blocks, each type's lists of freed and lost
+   instances, its open `free` scopes and its raised errors. The compiler defines EZ_THREADS at the top of every file
+   of a program that has `Ez.Threads` in it; a program that does not pays nothing. */
+#if !defined(EZ_THREADS)
+	#define EZ_THREAD
+#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L && !defined(__STDC_NO_THREADS__)
+	#define EZ_THREAD _Thread_local
+#elif defined(_MSC_VER)
+	#define EZ_THREAD __declspec(thread)
+#else
+	#define EZ_THREAD __thread
+#endif
+
 /* --- EzWeak --- */
 
 struct EzWeak
@@ -256,9 +271,9 @@ struct EzErrorHeader
 
 /* Raised errors that no handler has taken yet, newest first. */
 #ifdef EZ_DEFINE_FIXED_ALLOC_HEAP
-struct EzErrorHeader *Ez__fault = NULL;
+EZ_THREAD struct EzErrorHeader *Ez__fault = NULL;
 #else
-extern struct EzErrorHeader *Ez__fault;
+extern EZ_THREAD struct EzErrorHeader *Ez__fault;
 #endif
 
 static inline void Ez__fault_raise(void *error)
@@ -307,11 +322,12 @@ static inline int Ez__fault_report(void)
 
 #else
 
-/* The generated entry module owns the heap; all modules share it. */
+/* The generated entry module owns the heap; all modules share it. Each thread has its own: an instance made on
+   one thread may be freed on another, and then joins the freed list of the thread that freed it. */
 #ifdef EZ_DEFINE_FIXED_ALLOC_HEAP
-struct EzFixedAlloc EzFixedAlloc_heap = {0};
+EZ_THREAD struct EzFixedAlloc EzFixedAlloc_heap = {0};
 #else
-extern struct EzFixedAlloc EzFixedAlloc_heap;
+extern EZ_THREAD struct EzFixedAlloc EzFixedAlloc_heap;
 #endif
 
 static inline void *Ez_fixed_alloc(size_t size, size_t alignment)
@@ -344,13 +360,13 @@ struct EzLostEntry
 
 /* The number of active `free` scopes, the registrations of all of them (innermost first), and spare entries. */
 #ifdef EZ_DEFINE_FIXED_ALLOC_HEAP
-size_t Ez__free_depth = 0;
-struct EzLostEntry *Ez__lost_chain = NULL;
-struct EzLostEntry *Ez__lost_pool = NULL;
+EZ_THREAD size_t Ez__free_depth = 0;
+EZ_THREAD struct EzLostEntry *Ez__lost_chain = NULL;
+EZ_THREAD struct EzLostEntry *Ez__lost_pool = NULL;
 #else
-extern size_t Ez__free_depth;
-extern struct EzLostEntry *Ez__lost_chain;
-extern struct EzLostEntry *Ez__lost_pool;
+extern EZ_THREAD size_t Ez__free_depth;
+extern EZ_THREAD struct EzLostEntry *Ez__lost_chain;
+extern EZ_THREAD struct EzLostEntry *Ez__lost_pool;
 #endif
 
 /* Called by a type's `_free` the first time it loses an instance in the innermost scope. */
@@ -397,4 +413,90 @@ static inline void Ez__lost_drain(struct EzLostEntry *mark)
 
 	--Ez__free_depth;
 }
+
+/* --- Threads (Ez.Threads) --- */
+
+#if defined(EZ_THREADS)
+
+#if !defined(_WIN32)
+#include <pthread.h>
+#include <unistd.h>
+#endif
+
+/* The number of threads the machine runs at once. */
+static inline size_t Ez_thread_cores(void)
+{
+#if defined(_WIN32)
+	SYSTEM_INFO info;
+	GetSystemInfo(&info);
+	return info.dwNumberOfProcessors > 0 ? (size_t)info.dwNumberOfProcessors : 1;
+#elif defined(_SC_NPROCESSORS_ONLN)
+	long count = sysconf(_SC_NPROCESSORS_ONLN);
+	return count > 0 ? (size_t)count : 1;
+#else
+	return 1;
+#endif
+}
+
+/* A started thread and the task it runs. `task` is a reference of the trait `Ez.Threads.Task`: its table
+   starts with the two destructors of the type, and entry 2 is `run`, the first function of the trait. */
+struct EzThread
+{
+	struct EzTrait task;
+	int waited;
+#if defined(_WIN32)
+	HANDLE handle;
+#else
+	pthread_t handle;
+#endif
+};
+
+#if defined(_WIN32)
+static DWORD WINAPI Ez_thread_entry(LPVOID argument)
+#else
+static void *Ez_thread_entry(void *argument)
+#endif
+{
+	struct EzThread *thread = (struct EzThread*)argument;
+	((void (*)(void*))thread->task.table[2])(thread->task.ptr);
+	return 0;
+}
+
+/* Starts a thread that runs the task. Returns NULL when the system gives no thread. */
+static inline void *Ez_thread_start(struct EzTrait task)
+{
+	struct EzThread *thread = (struct EzThread*)malloc(sizeof(struct EzThread));
+	if (thread == NULL) return NULL;
+	thread->task = task;
+	thread->waited = 0;
+#if defined(_WIN32)
+	thread->handle = CreateThread(NULL, 0, Ez_thread_entry, thread, 0, NULL);
+	if (thread->handle == NULL) { free(thread); return NULL; }
+#else
+	if (pthread_create(&thread->handle, NULL, Ez_thread_entry, thread) != 0) { free(thread); return NULL; }
+#endif
+	return thread;
+}
+
+/* Returns once the thread has ended. May be called again. */
+static inline void Ez_thread_await(void *started)
+{
+	struct EzThread *thread = (struct EzThread*)started;
+	if (thread == NULL || thread->waited) return;
+	thread->waited = 1;
+#if defined(_WIN32)
+	WaitForSingleObject(thread->handle, INFINITE);
+	CloseHandle(thread->handle);
+#else
+	pthread_join(thread->handle, NULL);
+#endif
+}
+
+static inline void Ez_thread_close(void *started)
+{
+	Ez_thread_await(started);
+	free(started);
+}
+
+#endif
 #endif

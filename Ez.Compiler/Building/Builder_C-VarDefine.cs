@@ -17,6 +17,7 @@ public partial class Builder_C
 		var varTypeName = varDef.getTypeName();
 		if (varTypeName == null) throw new Compiler.Error($"VarDefine's TypeName is null: {varDef.nameToken.toError()}");
 
+		if (varDef.isThreadLocal) writer.Write("EZ_THREAD ");
 		this.writeTypeName(writer, varTypeName, DefineContext.Member);
 		if (varDef.isIndirectRef()) writer.Write('*');
 		writer.Write(' ');

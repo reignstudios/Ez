@@ -1,0 +1,41 @@
+# Threads. A program that has this module in it keeps its runtime state for each thread.
+
+# What a thread runs: an object that carries its inputs in and its results out.
+trait Task
+{
+	func me.run()
+}
+
+func startThread(task Task) C.Void* @C("Ez_thread_start")
+func awaitThread(thread C.Void*) @C("Ez_thread_await")
+func closeThread(thread C.Void*) @C("Ez_thread_close")
+
+# The number of threads the machine runs at once.
+func cores() C.Size @C("Ez_thread_cores")
+
+# A thread that runs one task. The task moves in, and is reached again through `await()`, once the thread has ended.
+object Thread<T Task>
+{
+	var me.task T @hidden
+	var me.started C.Void* @hidden
+
+	init(in task T)
+	{
+		me.task = take task
+		ref job Task = me.task
+		me.started = startThread(job)
+		if me.started == nil { fatal "The system gave no thread." }
+	}
+
+	fini()
+	{
+		closeThread(me.started)
+	}
+
+	# Waits until the thread has ended, then lends the task.
+	func me.await() ref T
+	{
+		awaitThread(me.started)
+		return me.task
+	}
+}
