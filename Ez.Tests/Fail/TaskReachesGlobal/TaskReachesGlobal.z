@@ -1,0 +1,19 @@
+# What the `run` of a task can reach touches no global that is not `@shared`.
+using Ez.Threads
+
+var total Int = 0
+
+func add(value Int) { total += value }
+
+object Adder
+{
+	var me.value Int
+	init(value Int) { me.value = value }
+	impl as Task { func me.run() { add(me.value) } }
+}
+
+init main()
+{
+	var thread = Thread<Adder>(Adder(2))
+	thread.await()
+}

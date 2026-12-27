@@ -1,0 +1,5 @@
+# `@shared` is for a module-level `var`.
+init main()
+{
+	var count Int @shared = 0
+}

@@ -828,8 +828,10 @@ public struct Parser
 			//case Token.Kind.SwapKeyword: return this.parseSwapAction(ownModule, ownDefine, ownScope);
 			case Token.Kind.FreeKeyword: return this.parseFreeAction(ownModule, ownDefine, ownScope);
 
-			case Token.Kind.MeKeyword:
-			case Token.Kind.LowerCaseWord: return this.parseName(ownModule, ownDefine, ownScope);
+			case Token.Kind.LowerCaseWord:
+				if (this.isLockStatementAhead(ownDefine)) return this.parseLockAction(ownModule, ownDefine, ownScope);
+				return this.parseName(ownModule, ownDefine, ownScope);
+			case Token.Kind.MeKeyword: return this.parseName(ownModule, ownDefine, ownScope);
 			//case Token.Kind.UpperCaseWord: return this.parseTypeName();
 			case Token.Kind.UpperCaseWord: return this.parseTypeName();
 
@@ -2316,6 +2318,11 @@ public struct Parser
 					this.readNextToken();
 					return new HiddenAttribute();
 				}
+				else if (this.token.isText("shared"))
+				{
+					this.readNextToken();
+					return new SharedAttribute();
+				}
 				else if (this.token.isText("private"))
 				{
 					this.readNextToken();
@@ -2820,6 +2827,49 @@ public struct Parser
 
 		var node = this.parsePostfixNode(ownModule, ownDefine, ownScope);
 		return new TakeAction(ownModule, ownDefine, ownScope, keyToken, node);
+	}
+
+	// `lock` is a statement only where a name follows it, inside a function: `lock count {`, `lock n = Stats.count {`.
+	// Anywhere else it is an ordinary name.
+	private bool isLockStatementAhead(KeyDefine? ownDefine)
+	{
+		if (ownDefine is not FuncDefine || !this.token.isText("lock")) return false;
+		var probe = this;
+		probe.readNextToken();
+		return probe.token.line == this.token.line && (probe.token.kind == Token.Kind.LowerCaseWord || probe.token.kind == Token.Kind.UpperCaseWord);
+	}
+
+	// `lock a, b { }` and `lock n = a { }`, where `n` is a short name for `a` inside the block.
+	private KeyAction parseLockAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var keyToken = this.token;
+		this.readNextToken();
+
+		var targets = new System.Collections.Generic.List<Node>();
+		var names = new System.Collections.Generic.List<BinaryOperator>();
+		while (!this.isDone && this.token.kind != Token.Kind.OpenBrace)
+		{
+			var target = this.tryParseOptionalNode(ownModule, ownDefine, ownScope) ?? throw new Compiler.Error($"Expected the `@shared` variable to lock: {keyToken.toError()}");
+			if (target is BinaryOperator { token.kind: Token.Kind.EqualOperator } named)
+			{
+				if (named.nodeA is not Name { token.kind: Token.Kind.LowerCaseWord }) throw new Compiler.Error($"Expected `lock name = variable`: {keyToken.toError()}");
+				names.Add(named);
+				target = named.nodeB;
+			}
+			targets.Add(target);
+			if (this.token.kind == Token.Kind.CommaOperator) this.readNextToken();
+			else if (this.token.kind != Token.Kind.OpenBrace) throw new Compiler.Error($"Expected `,` or `{{` after a locked variable: {this.token.toError()}");
+		}
+		if (targets.Count == 0) throw new Compiler.Error($"Expected the `@shared` variable to lock: {keyToken.toError()}");
+
+		var body = this.parseLocalScope(ownModule, ownDefine);
+		// A short name is a `ref` to the variable, declared first in the block.
+		for (var i = names.Count - 1; i >= 0; --i)
+		{
+			var name = (Name)names[i].nodeA;
+			body.insertNode(new VarDefine(ownModule, ownDefine, body, Token.RefKeyword, null, name.token, null, null, new Assignment(names[i].token, names[i].nodeB)));
+		}
+		return new FreeScope(ownModule, ownDefine, ownScope, keyToken, body) { lockTargets = targets.ToArray() };
 	}
 
 	private KeyAction parseFreeAction(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)

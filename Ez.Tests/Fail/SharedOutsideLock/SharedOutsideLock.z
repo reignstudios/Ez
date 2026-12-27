@@ -1,0 +1,8 @@
+# A `@shared` variable is used only inside a `lock` of it, also where it is only read into a text.
+var count Int @shared = 0
+
+init main()
+{
+	lock count { count += 1 }
+	IO.print("count `count`")
+}

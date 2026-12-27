@@ -69,7 +69,8 @@ init main()
 
 - A task is an `object`.
 - Every `Tasks` of a program shares one set of workers. Use `Thread` for work that should have a thread to itself, such as one that waits on a file or the network.
-- A task works on its own fields. The compiler does not yet stop a task from touching a global or from holding a reference to something outside itself; both are errors in waiting until those checks are built.
+- A task works on its own fields. What it shares with other threads is a [`@shared` variable](SharedData.md); any other global it could reach is a compile error.
+- The compiler does not yet stop a task from holding a reference to something outside itself, or a `Text` that someone else still holds. Both are errors in waiting until that check is built.
 - The task cannot be reached while its thread runs. `await()` is the only way to it.
 - A `Thread` that goes out of scope waits for its thread to end.
 - A task does not create, free or loop over entities.

@@ -2,7 +2,7 @@
 
 A program starts threads through the library module `Ez.Threads`. This file holds what is built. The whole design, and the order of the parts still to come, is in `PLAN_5.md`.
 
-**Not built yet, so not checked by the compiler today:** that a task holds only what may cross to another thread (`Sendable`), that code a thread can reach touches no plain global, and shared variables (`@shared`, `lock`). Until those are built, a task must work on its own fields only.
+**Not built yet, so not checked by the compiler today:** that a task holds only what may cross to another thread (`Sendable`). Until it is, a task must not hold a `ref`, a weak reference or a raw pointer to something outside itself, and a `Text` or a collection it is given must not be held by anyone else.
 
 ## State for each thread
 
@@ -37,3 +37,54 @@ trait Task Object { func me.run() }
 - `each()` waits in the same way, then lends each task (`ref T`) in the order they were added. `count()` waits, then gives their number. `clear()` waits, then frees them all, and the `Tasks` can be used again.
 - No task is reached while one of them may still run: every member that reaches a task waits first.
 - A `Tasks` that is freed waits for its tasks first.
+
+## `@shared`
+
+```ez
+var count Int @shared = 0
+var score Score @shared
+```
+
+- `@shared` marks a module-level `var` as shared between threads. It is an error on a local, a field, a `def` and a variable of C.
+- The compiler keeps a lock beside the variable. The lock is a constant in the program's data: it exists before the entry point runs and needs no setup.
+- **The name is used only inside a `lock` of it**, on every thread, the main one included, and also where it is only read. Outside one, naming it is an error. Assigning it is a use like any other.
+- **It holds plain data for now**: a number, a `Bool`, an `enum`, or a `struct` of those. A `Text`, a collection, an owner, a reference and a pointer are errors until `Sendable` is built.
+- In a program without `Ez.Threads` the lock is one byte and locking does nothing.
+
+## `lock`
+
+```ez
+lock count { count += 1 }
+
+lock count, score                      # Several at once.
+{
+	if count > score.best { score.best = count }
+}
+
+lock n = Stats.count { n += 1 }        # A short name for the variable inside the block.
+```
+
+- `lock` takes one or more `@shared` variables and a block. It waits until no other thread holds any of them, runs the block, and releases them on every way out: the end of the block, `return`, `break`, `continue`, `fail` and `fault`.
+- `lock name = variable` declares `name` in the block as a `ref` to the variable. The two forms mix: `lock n = count, score { }`.
+- **Several variables are taken in one fixed order**, whatever order they are written in. A variable is named once in a statement.
+- `lock` is a word with this meaning only at the start of a statement inside a function, where a name follows it. Elsewhere it is an ordinary name.
+- **A borrow of a locked variable does not outlive the block.** It is not assigned to a `ref` declared outside the block, and it is not the `ref` result of a `return` inside it. Passing the variable to a function as a `ref` parameter is how a helper works on it.
+- **The block is a `free` scope** ([Ownership.md](Ownership.md)): an `object` freed inside it is destroyed when the block is left, after the locks are released. So a destructor never runs under the lock.
+
+### The three rules
+
+The compiler keeps two facts for each function, solved over the calls: it **may lock** when it has a `lock` or calls a function that may lock, and it **may wait** when it waits for a thread or for tasks (`await()`, `each()`, `count()`, `clear()`, and the freeing of a `Thread` or `Tasks`) or calls a function that may. A call of a trait's function counts as a call of every function that implements it.
+
+1. **Inside a `lock` nothing may lock.** A `lock` written in the block is an error, and so is a call of a function that may lock. The error names the function and where its `lock` is.
+2. **So several variables are locked by one statement**, which takes them in a fixed order.
+3. **Inside a `lock` nothing may wait.** The thread waited for may need the lock.
+
+A thread therefore holds the locks of at most one statement, taken in one order: two `lock` statements cannot wait for each other. When a helper locks and its caller wants a lock too, the lock moves to the caller, which passes the values down.
+
+Not followed by these facts yet: a function that is run without a call being written (a `fini`, an operator, `_copy`). A `lock` or a wait in one of those is not seen from a `lock` block that runs it.
+
+## What a thread can reach
+
+- **What the `run` of a `Task` can reach touches no module-level `var` that is not `@shared`.** The error names the variable, the task and the calls that lead to it.
+- A `def`, and a variable of C (`@C`), are not counted.
+- The same limit as above applies: a function that is run without a written call is not followed.

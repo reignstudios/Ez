@@ -1,0 +1,11 @@
+# A borrow of a locked value does not outlive the `lock`.
+struct Score { var me.best Int }
+var score Score @shared
+
+init main()
+{
+	var other = Score()
+	ref kept = other
+	lock score { kept = score }
+	kept.best = 1
+}

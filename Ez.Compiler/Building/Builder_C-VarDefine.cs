@@ -6,6 +6,13 @@ public partial class Builder_C
 {
 	public override void writeVarDefine(StreamWriter writer, VarDefine varDef, DefineContext context, int tabCount)
 	{
+		// The lock of a `@shared` variable is a constant in the program's data, so it needs no setup.
+		if (varDef.hasAttribute<SharedAttribute>() && varDef.isGlobal() && !varDef.isDef())
+		{
+			writer.Write("struct EzLock ");
+			this.writePath(writer, varDef);
+			writer.WriteLine("__lock = EZ_LOCK_INIT;");
+		}
 		this.writeVarDefine(writer, varDef, context, true);
 	}
 

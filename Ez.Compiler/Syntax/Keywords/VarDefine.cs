@@ -183,6 +183,7 @@ public class VarDefine : DataDefine
 	private void validatePlacement()
 	{
 		this.validateAccessAttributes();
+		ThreadAnalysis.validateShared(this);
 		if (this.flexibleArrayToken is { } arrayToken && (
 			this.keyToken.kind != Token.Kind.VarKeyword ||
 			this.meToken == null ||
@@ -231,6 +232,7 @@ public class VarDefine : DataDefine
 
 		var actualTypeDef = resolvedTypeDefine.getTypeDefine() ?? resolvedTypeDefine;
 		if (actualTypeDef is GenericDefine) return;
+		ThreadAnalysis.validateSharedType(this, resolvedTypeName);
 
 		if (this.isDef())
 		{

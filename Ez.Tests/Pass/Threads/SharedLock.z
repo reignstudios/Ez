@@ -1,0 +1,83 @@
+# A `@shared` variable is shared between threads and used only inside a `lock` of it. Ten tasks count on
+# one number; without the lock the total would come out short. Several variables are locked by one
+# statement, and `lock name = variable` gives a short name.
+using Ez.Threads
+
+struct Score
+{
+	var me.best Int
+	var me.rounds Int
+}
+
+var count Int @shared = 0
+var score Score @shared
+var steps Int @shared @public = 0
+
+object Counter
+{
+	var me.steps Int
+	var me.done Int
+	init(steps Int) { me.steps = steps  me.done = 0 }
+
+	impl as Task
+	{
+		func me.run()
+		{
+			for i = Int.countTo(me.steps)
+			{
+				lock count { count += 1 }
+				me.done += 1
+			}
+			lock n = count, score
+			{
+				raise(score, n)
+				score.rounds += 1
+			}
+		}
+	}
+}
+
+# A helper works on what its caller locked, and cannot lock.
+func raise(ref score Score, value Int)
+{
+	if value > score.best { score.best = value }
+}
+
+# Every way out of the block releases the lock.
+func firstOver(limit Int) Int
+{
+	for i = Int.countTo(100)
+	{
+		lock steps
+		{
+			steps += 1
+			if steps > limit { return steps }
+			if i == 50 { break }
+			if i < 3 { continue }
+		}
+	}
+	return 0
+}
+
+init main()
+{
+	lock score { score.best = 0  score.rounds = 0 }
+
+	var tasks = Tasks<Counter>()
+	for i = Int.countTo(10) { tasks.add(Counter(20000)) }
+
+	var done = 0
+	for task = tasks.each() { done += task.done }
+	if done != 200000 { C.Lib.exit(1) }
+
+	lock count { if count != 200000 { C.Lib.exit(2) } }
+	lock score
+	{
+		if score.rounds != 10 { C.Lib.exit(3) }
+		if score.best != 200000 { C.Lib.exit(4) }
+	}
+
+	if firstOver(5) != 6 { C.Lib.exit(5) }
+	if firstOver(1000) != 0 { C.Lib.exit(6) }
+	lock steps { if steps != 57 { C.Lib.exit(7) } }
+}

@@ -109,6 +109,14 @@ object Tasks<T Task>
 
 ## 5c. Shared values: `@shared` and `lock`
 
+**Built 2026-12-27** (`ThreadAnalysis.cs`; the `lock` block is a `FreeScope` with `lockTargets`; `struct EzLock` in `Ez.h`; tests `Pass/Threads/SharedLock` and eight under `Fail`: `SharedOutsideLock`, `SharedLocal`, `SharedNotPlain`, `LockInsideLock`, `LockCallLocks`, `LockAwait`, `LockBorrowEscapes`, `TaskReachesGlobal`). How it differs from the text below:
+
+- **A `lock` block is a `free` scope too.** That gave every way out of the block, and the rule that a borrow does not leave it, from code that existed. Its effect: an object freed inside the block is destroyed when the block is left, after the locks are released.
+- **The fixed order of several locks is by the variable's full name**, not by where it is declared.
+- **`lock` is not a reserved word.** It starts a statement only inside a function, where a name follows it on the same line.
+- **Not followed by "may lock", "may wait" and the reach rule**: a function that runs without a written call (a `fini`, an operator, `_copy`).
+- A type-level `var` is not counted as a global by the reach rule yet.
+
 ### `@shared`
 
 ```ez
@@ -139,7 +147,7 @@ lock n = Stats.count { n += 1 }        # A shorter name for a long path. The sam
 - A borrow of the value does not outlive the block: it may not be assigned to a `ref` declared outside, or returned. Handing the value to a function as a parameter is how a helper works on it:
 
 ```ez
-func raise(score ref Score, value Int) { if value > score.value { score.value = value } }
+func raise(ref score Score, value Int) { if value > score.value { score.value = value } }
 
 func finish(value Int) { lock best { raise(best, value) } }
 ```
@@ -158,7 +166,7 @@ What they give:
 
 - **No deadlock between `lock` statements, proven at compile time.** A thread holds the locks of at most one statement, and a statement takes them in a fixed order. Taking a lock twice, and taking two in opposite orders, cannot be written.
 - **No hidden lock in a call made under a lock.**
-- **Locks rise.** When a helper locks and its caller holds a lock, the compiler asks for what is wanted anyway: lock once, higher up, and hand the values down as parameters. A function that takes `score ref Score` says in its signature what it works on, and cannot lock.
+- **Locks rise.** When a helper locks and its caller holds a lock, the compiler asks for what is wanted anyway: lock once, higher up, and hand the values down as parameters. A function that takes `ref score Score` says in its signature what it works on, and cannot lock.
 
 What they cost: logging or counting from inside a lock is refused when the logger locks too. It is done after the block, or both are locked together. If rule 1 proves too strict, it can be relaxed to "when the order is provable" without breaking a program that compiles.
 

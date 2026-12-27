@@ -1,0 +1,19 @@
+# Inside a `lock` nothing may wait for a thread: the thread may need the lock.
+using Ez.Threads
+
+var count Int @shared = 0
+
+object Counter
+{
+	init() { }
+	impl as Task { func me.run() { lock count { count += 1 } } }
+}
+
+init main()
+{
+	var thread = Thread<Counter>(Counter())
+	lock count
+	{
+		thread.await()
+	}
+}

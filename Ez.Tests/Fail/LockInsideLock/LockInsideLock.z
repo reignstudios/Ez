@@ -1,0 +1,11 @@
+# Inside a `lock` nothing may lock. Two variables are locked by one statement.
+var count Int @shared = 0
+var total Int @shared = 0
+
+init main()
+{
+	lock count
+	{
+		lock total { total += count }
+	}
+}

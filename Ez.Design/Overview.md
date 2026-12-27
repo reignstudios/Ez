@@ -35,7 +35,7 @@ This file is the index for the design of Ez. It covers two bodies of text:
 | [CInterop.md](Specification/CInterop.md) | `@C` declarations and layouts, layout queries, C variadics, output, driver commands, build modes, C compiler drivers |
 | [CallingConventions.md](Specification/CallingConventions.md) | How the C backend passes values, results, failure status and errors |
 | [Shaders.md](Specification/Shaders.md) | Shader modules (`module Name GPU.Shader`), kinds of shader (`trait Name GPU.Shader`), the `vert` and `frag` stages, inputs and outputs, uniforms, what a stage can reach, the GLSL and SPIR-V a build writes |
-| [Threads.md](Specification/Threads.md) | `Ez.Threads`: the runtime's state for each thread, `Task`, `Thread<T Task>` and `await()`. What is not built yet is named there |
+| [Threads.md](Specification/Threads.md) | `Ez.Threads`: the runtime's state for each thread, `Task`, `Thread<T Task>`, `Tasks<T Task>`; `@shared` variables, the `lock` statement and its three rules; what a thread can reach. What is not built yet is named there |
 
 ### Specification conventions
 

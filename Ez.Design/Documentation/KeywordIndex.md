@@ -93,6 +93,7 @@ These words are taken by the language and do nothing yet.
 | Keyword | Status |
 |---|---|
 | `continue` | Skips the rest of this pass of a [loop](Basics/Loops.md). |
+| `lock` | Holds one or more [`@shared` variables](Library/SharedData.md) for a block. A word with this meaning only at the start of a statement. |
 | `region` | Reserved. A named memory arena, set aside for now. See the [specification](../Specification/Memory.md#regions-set-aside). |
 | `is`, `swap` | Reserved. No meaning yet. |
 

@@ -1147,8 +1147,32 @@ internal sealed class Lowering
 	private readonly Dictionary<FreeScope, IrLocal> freeScopeMarks = new();
 
 	// Entering a free scope only remembers the chain head; types register themselves when first dropped.
+	private static readonly IrType lockType = IrType.named(IrTypeKind.Struct, "EzLock");
+
+	// The lock the compiler keeps beside a `@shared` variable.
+	private IrValue lockOf(VarDefine variable)
+	{
+		var symbol = this.names.pathSymbol(variable) + "__lock";
+		this.function.addExtern(symbol, lockType);
+		return IrValue.ofSymbol("&" + symbol, IrType.pointer(lockType));
+	}
+
+	// The locks of one statement are always taken in the same order, whatever order they are written in.
+	private List<VarDefine> orderedLocks(FreeScope scope)
+	{
+		var ordered = new List<VarDefine>(scope.locks);
+		ordered.Sort((a, b) => string.CompareOrdinal(this.names.pathSymbol(a), this.names.pathSymbol(b)));
+		return ordered;
+	}
+
 	private void lowerFreeEnter(FreeScope scope)
 	{
+		if (scope.isLock())
+		{
+			foreach (var variable in this.orderedLocks(scope))
+				this.statements.Add(IrStatement.call("Ez_lock", new[] { this.lockOf(variable) }, null));
+		}
+
 		var mark = this.function.addTemporary(lostEntryType);
 		this.freeScopeMarks[scope] = mark;
 		this.statements.Add(IrStatement.assign(IrPlace.ofLocal(mark), IrValue.read(IrPlace.ofGlobal(lostChainSymbol, lostEntryType))));
@@ -1162,6 +1186,13 @@ internal sealed class Lowering
 	private void lowerFreeExit(FreeScope scope)
 	{
 		if (!this.freeScopeMarks.TryGetValue(scope, out var mark)) throw unsupported("free scope exit");
+		// What was freed under a lock is destroyed after it is released, so a destructor never runs under it.
+		if (scope.isLock())
+		{
+			var ordered = this.orderedLocks(scope);
+			for (var i = ordered.Count - 1; i >= 0; --i)
+				this.statements.Add(IrStatement.call("Ez_unlock", new[] { this.lockOf(ordered[i]) }, null));
+		}
 		this.statements.Add(IrStatement.call("Ez__lost_drain", new[] { IrValue.read(IrPlace.ofLocal(mark)) }, null));
 	}
 

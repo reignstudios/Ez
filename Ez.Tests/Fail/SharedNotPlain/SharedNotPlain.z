@@ -1,0 +1,7 @@
+# A `@shared` variable holds plain data for now.
+var names List<Text> @shared
+
+init main()
+{
+	lock names { names.add("a") }
+}

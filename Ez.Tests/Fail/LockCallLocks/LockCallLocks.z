@@ -1,0 +1,15 @@
+# Inside a `lock` no call may lock, also not two calls down.
+var count Int @shared = 0
+var lines Int @shared = 0
+
+func note() { lock lines { lines += 1 } }
+func report() { note() }
+
+init main()
+{
+	lock count
+	{
+		count += 1
+		report()
+	}
+}

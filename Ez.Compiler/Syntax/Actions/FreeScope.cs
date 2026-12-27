@@ -2,11 +2,49 @@ using Ez;
 
 public sealed class FreeScope(Module? module, KeyDefine? owner, CodeScope? scope, Token token, LocalScope body) : BranchAction(module, owner, scope, token, null, body)
 {
+	// For `lock a, b { }`: what is locked, as written. The block is a `free` scope too: what is freed in it
+	// is destroyed when it is left, after the locks are released.
+	internal Node[]? lockTargets;
+	internal readonly System.Collections.Generic.List<VarDefine> locks = new(); // The `@shared` variables, in the order they are taken.
+
+	internal bool isLock() { return this.lockTargets != null; }
+
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
-		if (this.ownDefine is not FuncDefine) throw new Compiler.Error($"`free` scopes must be inside a function: {this.keyToken.toError()}");
+		if (this.ownDefine is not FuncDefine) throw new Compiler.Error($"`{this.keyToken.toText()}` scopes must be inside a function: {this.keyToken.toError()}");
+
+		if (this.lockTargets != null && this.locks.Count == 0)
+		{
+			foreach (var target in this.lockTargets)
+			{
+				ThreadAnalysis.resolvingLockTarget = true;
+				target.resolveStatements(ownModule, ownScope, null, null);
+				ThreadAnalysis.resolvingLockTarget = false;
+
+				Node tail = TakeAction.unwrapParentheses(target);
+				if (tail is DotOperator dot) tail = dot.nodeB;
+				if (tail is not Name { define: VarDefine variable } || tail is TypeName || !variable.hasAttribute<SharedAttribute>())
+					throw new Compiler.Error($"`lock` takes a module-level `var` that is marked `@shared`: {this.keyToken.toError()}");
+				if (this.locks.Contains(variable))
+					throw new Compiler.Error($"`{variable.nameToken.toText()}` is named twice in this `lock`: {this.keyToken.toError()}");
+				this.locks.Add(variable);
+			}
+		}
 
 		base.resolveStatements(ownModule, ownScope, context, caller);
+	}
+
+	// True when `scope` is inside a `lock` that holds `variable`, in the same function.
+	internal static bool isLocked(Scope? scope, VarDefine variable)
+	{
+		while (scope != null)
+		{
+			var owner = scope.owner;
+			if (owner == null || owner is FuncDefine) return false;
+			if (owner is FreeScope free && free.locks.Contains(variable)) return true;
+			scope = owner.ownScope;
+		}
+		return false;
 	}
 
 	// The innermost `free` scope around `scope` in the same function, or null.
@@ -86,7 +124,7 @@ public sealed class FreeScope(Module? module, KeyDefine? owner, CodeScope? scope
 			if (!rebinds && !carriesBorrow(type)) return;
 			if (free.declares(local)) return;
 
-			throw new Compiler.Error($"A `ref` assigned inside a `free` scope cannot outlive it; `{local.nameToken.toText()}` is declared outside the scope: {token.toError()}");
+			throw new Compiler.Error($"A `ref` assigned inside a `{free.keyToken.toText()}` scope cannot outlive it; `{local.nameToken.toText()}` is declared outside the scope: {token.toError()}");
 		}
 
 		if (target is DotOperator dot && dot.nodeB is Name { define: VarDefine field } && field.isMember() && field.isRef())
@@ -100,7 +138,7 @@ public sealed class FreeScope(Module? module, KeyDefine? owner, CodeScope? scope
 			if (root is Name { isMe: false, define: VarDefine owner } rootName && rootName is not TypeName &&
 				owner.isVar() && free.declares(owner)) return;
 
-			throw new Compiler.Error($"A `ref` field assigned inside a `free` scope cannot outlive it; its tuple must be a `var` local of the scope: {token.toError()}");
+			throw new Compiler.Error($"A `ref` field assigned inside a `{free.keyToken.toText()}` scope cannot outlive it; its tuple must be a `var` local of the scope: {token.toError()}");
 		}
 	}
 
@@ -110,7 +148,8 @@ public sealed class FreeScope(Module? module, KeyDefine? owner, CodeScope? scope
 		var returnDefine = function.returnDefine;
 		if (action.result == null || returnDefine == null || action == function.constructorReturn || action.keyToken.isGenerated()) return;
 		if (TakeAction.unwrapParentheses(action.result) is Literal { token.kind: Token.Kind.NoneLiteral }) return;
-		if (findEnclosing(scope) == null) return;
+		var enclosing = findEnclosing(scope);
+		if (enclosing == null) return;
 
 		var type = returnDefine.getTypeName();
 		if (type == null || type.isWeak() || type.hasPointerMarks()) return;
@@ -122,6 +161,8 @@ public sealed class FreeScope(Module? module, KeyDefine? owner, CodeScope? scope
 		var isBorrow = !returnDefine.isOut() && (returnDefine.isRef() || actual.isPointerWhenPassed());
 		if (!isBorrow && !carriesBorrow(type)) return;
 
+		if (enclosing.isLock())
+			throw new Compiler.Error($"A `ref` result cannot leave a `lock` scope: what it refers to is no longer locked. Return a value, or take the lock in the caller: {action.keyToken.toError()}");
 		throw new Compiler.Error($"A `ref` result cannot leave a `free` scope, which drains first; move the `{action.keyToken.toText()}` after the scope: {action.keyToken.toError()}");
 	}
 }

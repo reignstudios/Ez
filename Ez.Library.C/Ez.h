@@ -36,6 +36,29 @@
 	#define EZ_THREAD __thread
 #endif
 
+/* --- Locks (`@shared` and `lock`) --- */
+
+/* The lock the compiler keeps beside a `@shared` variable. It is a constant in the program's data, so it exists
+   before the entry point runs. In a program without threads it is one byte and locking does nothing. */
+#if !defined(EZ_THREADS)
+struct EzLock { char unused; };
+#define EZ_LOCK_INIT { 0 }
+#define Ez_lock(lock) ((void)(lock))
+#define Ez_unlock(lock) ((void)(lock))
+#elif defined(_WIN32)
+#include <windows.h>
+struct EzLock { SRWLOCK lock; };
+#define EZ_LOCK_INIT { SRWLOCK_INIT }
+#define Ez_lock(shared) AcquireSRWLockExclusive(&(shared)->lock)
+#define Ez_unlock(shared) ReleaseSRWLockExclusive(&(shared)->lock)
+#else
+#include <pthread.h>
+struct EzLock { pthread_mutex_t lock; };
+#define EZ_LOCK_INIT { PTHREAD_MUTEX_INITIALIZER }
+#define Ez_lock(shared) pthread_mutex_lock(&(shared)->lock)
+#define Ez_unlock(shared) pthread_mutex_unlock(&(shared)->lock)
+#endif
+
 /* --- EzWeak --- */
 
 struct EzWeak

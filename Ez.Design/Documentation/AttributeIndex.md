@@ -42,6 +42,7 @@ init main()
 | [`@public`](Modules/Access.md) | a field or a module-level `var` | Anyone may write it. |
 | [`@private`](Modules/Access.md) | a field or a module-level `var` | Only the declaring module and its child modules see it. |
 | [`@hidden`](Modules/Access.md) | a field or a module-level `var` | Only the declaring module sees it. |
+| [`@shared`](Library/SharedData.md) | a module-level `var` | Shared between threads, and used only inside a `lock` of it. |
 
 ## Conversions and copies
 

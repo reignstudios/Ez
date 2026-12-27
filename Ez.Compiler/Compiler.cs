@@ -509,6 +509,7 @@ public class Compiler
 		ElementBorrowAnalysis.begin();
 		AccessAnalysis.begin();
 		EffectAnalysis.begin();
+		ThreadAnalysis.begin();
 
 		foreach (var package in packages)
 		{
@@ -551,6 +552,7 @@ public class Compiler
 		
 		EffectAnalysis.resolve();
 		AllLoopAnalysis.resolve(EffectAnalysis.registered());
+		ThreadAnalysis.resolve(EffectAnalysis.registered());
 		TraitImpl.finish();
 		TakeAction.finishFunctionFlow();
 		MutationAnalysis.resolve();

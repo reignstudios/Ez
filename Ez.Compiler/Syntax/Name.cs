@@ -34,6 +34,7 @@ public class Name : Node
 		if (context == null && ownScope != null && this is not TypeName)
 			AccessAnalysis.validateRead(this.define, AccessAnalysis.userModule(ownModule, ownScope), this.token);
 		this.addToUsedDefines(ownModule);
+		ThreadAnalysis.recordName(this, ownScope);
 		if (caller == null && this.define is FuncDefine { isInitializerDefine: false } referencedFunction)
 		{
 			TakeAction.recordFunctionEscape(referencedFunction);
