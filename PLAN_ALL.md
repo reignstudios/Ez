@@ -35,7 +35,7 @@ Afterwards: work on Rain, then the port of the compiler from C# to Ez, including
 | P | Platforms and targets | New. Other systems and architectures, a target profile, measured calling conventions. Before threading. |
 | B | Shader backend | New. Before heavy Rain work. |
 | R | Regions | **Set aside by Philip (2026-12-26)**: not a planned feature. To revisit once more has been built with the core as it is. |
-| 5 | Threading | Isolated thread heaps; manual threads first, then parallel `all` loops, planned together. Its sketch should be agreed before step 4 freezes the ECS storage layout. |
+| 5 | Threading | **Built 2026-12-27.** Isolated thread heaps; manual threads first, then parallel `all` loops, planned together. Its sketch should be agreed before step 4 freezes the ECS storage layout. |
 | last | LLVM backend | After Rain and the port. The C backend stays. |
 | side | Editor diagnostics, then the LSP in stages | Side quests that can start at any time, now that error handling and `Text` are in place. |
 
@@ -431,7 +431,9 @@ This is the step I understand least, and it is the main objective, so this secti
 - Weak references and `genID` should be unaffected, but the header layouts change, and `isValid` relies on `genID` being first.
 - The Rain types this is for (`Node3D`, `Place3D`, `Motion3D`, `MeshInstance3D`) are the best test: I suggest the plan for this step starts from the prefab you want to be able to write in Rain, as Ez source, and works backwards.
 
-## Step 5: threading
+## Step 5: threading (built)
+
+**Built on 2026-12-27.** The rules are in `Ez.Design/Specification/Threads.md`; `PLAN_5.md` keeps the design and, in each part, a note on how what was built differs. Built: runtime state for each thread; `Task`, `Thread` and `Tasks`; `@shared` and `lock` with the three rules and the reach rule; what may move to another thread, with `@sends` and `@stays`; `send x` and the `send()` member; `all ... by`, whose body may read a plain global that nothing it reaches changes. Left: `TODO.md`, "Left from step 5", and the proposal for a `@shared` variable of more than plain data.
 
 **Designed on 2026-12-27: see `PLAN_5.md`**, which replaces the sketch and the questions below. In short: `@shared` on a module `var` and a `lock` statement with three rules that make a deadlock between locks impossible to write; a thread runs an object through `trait Task` (`Thread<T Task>`, `Tasks<T Task>` in `Ez.Threads`), with no `thread` category; `Sendable` is answered by the compiler and `_send` is written where a value crosses. The first pass of step P comes before it.
 
@@ -753,6 +755,21 @@ Items I would add, or at least place, since they are prerequisites or will inter
 - **Per-function summaries.** Step A needs "may free parameter N". `TODO.md` needs "result borrows parameter N" and "stores parameter N" for the borrow escapes (a `tuple` with a `ref` field leaving its function, escapes from `free { }` through a callee, a returned borrow of an inline field). Getters and setters by index (4.6) and fat trait references (2.1) add new borrow shapes. One mechanism, built in step A, should serve all of them.
 - **Where specializations and generated tables are emitted** (`TODO.md`, "Module loading, later steps"). Vtables, `all` tables with vtable pointers, and prefab tables all add program-wide generated data. A rule for where it lives should come before the third kind is added.
 - **Diagnostics quality** in general (the "Can't find name token" family). Every step above adds rules whose errors people must be able to read, and step A depends on it (A.3).
+
+## Where things stand (2026-12-27)
+
+**The planned first-class language features are built**: steps 1a, 1b, A, 2, 3, 4, G, B (GLSL) and 5. What follows is building the Ez library and Rain with them, and fixing what that turns up.
+
+Next, in Philip's order: an optimisation step whose goal post is a threaded ray tracing benchmark against Rust, C++ and C# (`TODO.md`, "For the optimisation step after step 5"); then Rain.
+
+Still open as steps:
+
+- **Step P, first pass on other systems**: set aside until the test machines are free. The probe, the suite and `Ez.Examples` on Linux and macOS, without Rain's Animation, Astroids and Physics, and without Rain at all on macOS.
+- **Step B, second pass**: HLSL and Metal shaders. LLVM is last.
+- **Step 6**: editor diagnostics and the language server, which need the compiler to report more than its first error and to keep no static state.
+- **The port** of the compiler to Ez, which needs a map type and an answer to "is this node a `FuncDefine`".
+
+Language features that are designed or named and not built: `@may(fail)` on trait and C functions, function values, `is`, `@needs(Aspect)`, the `$Name` and `$if` preprocessor, named initializers with and without arguments, channels, and a trait kept out of the table. Each is in `TODO.md`.
 
 ## Questions to go through next
 
