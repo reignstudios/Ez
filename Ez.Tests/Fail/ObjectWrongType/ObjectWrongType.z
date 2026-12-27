@@ -1,0 +1,8 @@
+# An `object` takes an instance of its own type, or of one derived from it.
+object Thing { var me.n Int  init(n Int) { me.n = n } }
+object Other { var me.n Int  init(n Int) { me.n = n } }
+
+init main()
+{
+	var thing Thing = Other(3)
+}

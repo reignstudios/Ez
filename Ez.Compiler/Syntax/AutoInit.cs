@@ -122,7 +122,8 @@ internal static class AutoInit
 		{
 			// Nothing else turns a value into a piece or tuple of another type, so say so here.
 			var targetDefine = target == null || !isPlain(target) ? null : actual(target.getTypeDefine());
-			if (targetDefine != null && targetDefine is not GenericDefine && targetDefine.isOwningInlineType() && isUnrelatedTo(source, targetDefine))
+			if (targetDefine != null && targetDefine is not GenericDefine && takesOnlyItsOwn(targetDefine) && isUnrelatedTo(source, targetDefine) &&
+				!AutoCastAttribute.allows(TakeAction.unwrapParentheses(source).getTypeName(), target))
 			{
 				var plain = TakeAction.unwrapParentheses(source);
 				var name = (plain is Literal literal ? literal.getInferredTypeName() : plain.getTypeName())!.token.toText();
@@ -149,9 +150,19 @@ internal static class AutoInit
 	}
 
 	// True for a value of a known plain type that is not `target` or derived from it.
+	// A type whose values come only from the type itself or from one derived from it: a `piece`, a `tuple`,
+	// an `object`, an `entity`, and a `struct` of the program. A number type of C takes other numbers.
+	private static bool takesOnlyItsOwn(TypeDefine target)
+	{
+		if (target.isOwningInlineType()) return true;
+		if (target.hasAttribute<CAttribute>() || target.isNumeric || target.isBoolean || target.isTrait()) return false;
+		return target.isStruct() || target.isEntity() || target.keyToken.kind == Token.Kind.ObjectKeyword;
+	}
+
 	private static bool isUnrelatedTo(Node source, TypeDefine target)
 	{
 		source = TakeAction.unwrapParentheses(source);
+		if (source.getTypeDefine() is TypeDefine given && (actual(given)?.isTrait() == true)) return false;
 		if (source is Literal { token.kind: Token.Kind.NoneLiteral } || (source is not Call && source.isTypeName())) return false;
 		var type = source.getTypeName();
 		if (type == null || type.hasPointerMarks()) return false;

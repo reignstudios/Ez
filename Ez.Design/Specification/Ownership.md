@@ -42,6 +42,7 @@ The bindings these operations act on are defined in [Bindings.md](Bindings.md). 
 	- Explicitly runs the destructor and releases heap memory.
 	- On stack bindings, valid only on `out` locals or `in` parameters (for the owning types `object`, `memory`, `error`, `piece` and `tuple`), **or** any `entity` reference.
 	- A freed `out` local or `in` parameter cannot be read again until it is assigned.
+	- **Not valid on a parameter that borrows** an `object` (one that is not `in`): the caller's owner destroys the instance. An `entity` has no owner, so a borrowed one can be freed.
 	- Also valid on an optional (`?`) owning field (`free holder.item`): the owner is destroyed and the field reads `nil` afterwards. Freeing a field that is already `nil` does nothing.
 	- Also valid on an element of a raw array (`free items[i]`): it destroys the owner stored in that slot, unchecked.
 	- When the type of the target is a generic parameter, each specialization decides what `free` does: it destroys an owning type argument and does nothing for any other (a value type, a weak reference, a raw pointer). An optional heap item is tested against `nil` first, and so is any heap item in a raw array slot, so zeroed slots are safe to `free`.

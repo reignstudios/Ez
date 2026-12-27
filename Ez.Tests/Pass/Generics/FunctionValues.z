@@ -57,6 +57,7 @@ init main()
 	if add(1, 2) != 3 { C.Lib.exit(2) }
 	if add(1, 3) != 4 { C.Lib.exit(3) }
 	var offset Offset<Int>
+	offset.data = 0
 	if offset.get(5, Int) != 5 { C.Lib.exit(4) }
 	if identity(Int, 6) != 6 { C.Lib.exit(5) }
 	if identity(Num, 2.5) != 2.5 { C.Lib.exit(6) }

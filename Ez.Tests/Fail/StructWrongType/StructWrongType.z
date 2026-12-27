@@ -1,0 +1,7 @@
+# A `struct` takes a value of its own type.
+struct Pair { var me.a Int  var me.b Int }
+
+init main()
+{
+	var pair Pair = 5
+}

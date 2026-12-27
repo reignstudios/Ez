@@ -302,7 +302,7 @@ struct V3D<T>
 - The result is a new value. Where the target is a `Text` it follows the rules of a new text held by the compiler, so `greet(point)` lends the converted text for the call.
 - A parameter of exactly the value's type is preferred, then a type alias of the same layout, then, for an integer of another width, the 32 or 64 bit conversion of its sign.
 - A conversion written in another module with `impl` is the one constructor a module may add to a type that is not its own. It follows the visibility rule of "Type extensions": it is used only where its module is in view, and the error for a value that was not converted names the module when one exists.
-- A plain value of an unrelated type given to a `piece` or `tuple` with no conversion in view is an error.
+- A plain value of an unrelated type given to a `piece`, a `tuple`, a `struct`, an `object` or an `entity` with no conversion in view is an error. A type is related to itself and to the types it derives from.
 
 ## Inheritance
 

@@ -1,0 +1,8 @@
+# A local of a `struct` that was declared without a value is not read before something was assigned to it.
+struct Counter { var me.n Int }
+
+init main()
+{
+	var counter Counter
+	IO.print("`counter.n`")
+}

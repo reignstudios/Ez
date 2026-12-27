@@ -814,8 +814,16 @@ public class TakeAction : KeyAction
 		private readonly HashSet<VarDefine> unset = new();
 		private readonly HashSet<VarDefine> assigned = new();
 
+		// A local of a `struct`, `union` or `tuple` declared without a value. It may be filled field by field, or by
+		// a function it is lent to, so it is read only after the first of those.
+		private readonly HashSet<VarDefine> blank = new();
+		public void fill(VarDefine local) { blank.Remove(local); }
+		public bool isBlank(VarDefine local) => blank.Contains(local);
+
 		public void declare(VarDefine local)
 		{
+			if (tracksBlank(local)) blank.Add(local);
+			else blank.Remove(local);
 			if (!tracksAssignment(local)) return;
 
 			unset.Add(local);
@@ -830,6 +838,11 @@ public class TakeAction : KeyAction
 
 		public void read(VarDefine local, Token token)
 		{
+			if (blank.Contains(local))
+			{
+				var name = local.nameToken.toText();
+				throw new Compiler.Error($"Local `{name}` is read before anything was assigned to it. Assign it (`{name} = ...`), or a field of it, first: {token.toError()}");
+			}
 			if (unset.Contains(local))
 			{
 				var hint = "";
@@ -847,7 +860,7 @@ public class TakeAction : KeyAction
 
 		public bool mayBeUnset(VarDefine local) => unset.Contains(local);
 		public bool mayBeAssigned(VarDefine local) => !unset.Contains(local) || assigned.Contains(local);
-		public void leave(VarDefine local) { unset.Remove(local); assigned.Remove(local); }
+		public void leave(VarDefine local) { unset.Remove(local); assigned.Remove(local); blank.Remove(local); }
 
 		private readonly HashSet<object> maybeConsumed = new();
 		private readonly HashSet<object> definitelyHandled = new();
@@ -878,6 +891,7 @@ public class TakeAction : KeyAction
 			valid.UnionWith(other.valid);
 			unset.UnionWith(other.unset);
 			assigned.UnionWith(other.assigned);
+			blank.UnionWith(other.blank);
 			maybeConsumed.UnionWith(other.maybeConsumed);
 			definitelyHandled.UnionWith(other.definitelyHandled);
 		}
@@ -888,7 +902,7 @@ public class TakeAction : KeyAction
 		public void Add(object binding) { maybeConsumed.Add(binding); definitelyHandled.Add(binding); }
 		public void Remove(object binding) { maybeConsumed.Remove(binding); definitelyHandled.Remove(binding); }
 		public bool IsSubsetOf(OwnershipState other) => maybeConsumed.IsSubsetOf(other.maybeConsumed) && other.valid.IsSubsetOf(valid) &&
-			unset.IsSubsetOf(other.unset) && assigned.IsSubsetOf(other.assigned) &&
+			unset.IsSubsetOf(other.unset) && assigned.IsSubsetOf(other.assigned) && blank.IsSubsetOf(other.blank) &&
 			other.definitelyHandled.IsSubsetOf(definitelyHandled) &&
 			fieldsMaybeAssigned.IsSubsetOf(other.fieldsMaybeAssigned) && other.fieldsAssigned.IsSubsetOf(fieldsAssigned) &&
 			setupSome.IsSubsetOf(other.setupSome) && other.setupAll.IsSubsetOf(setupAll);
@@ -897,6 +911,7 @@ public class TakeAction : KeyAction
 		{
 			valid.IntersectWith(other.valid);
 			unset.UnionWith(other.unset);
+			blank.UnionWith(other.blank);
 			assigned.UnionWith(other.assigned);
 			maybeConsumed.UnionWith(other.maybeConsumed);
 			definitelyHandled.IntersectWith(other.definitelyHandled);
@@ -912,6 +927,8 @@ public class TakeAction : KeyAction
 			valid.UnionWith(other.valid);
 			unset.Clear();
 			unset.UnionWith(other.unset);
+			blank.Clear();
+			blank.UnionWith(other.blank);
 			assigned.Clear();
 			assigned.UnionWith(other.assigned);
 			maybeConsumed.Clear();
@@ -1427,6 +1444,68 @@ public class TakeAction : KeyAction
 			throw new Compiler.Error($"Internal: an `init` body has no final exit to write defaults at: {where.toError()}");
 	}
 
+	private static bool tracksBlank(VarDefine local)
+	{
+		if (local.hasAttribute<UnsafeAttribute>() || !local.isLocal() || local.isCompilerGenerated || local.isIteratorBinding ||
+			local.isFaultBinding || local.meToken != null || local.assignment != null || local.isRef() || local.nameToken.isGenerated())
+			return false;
+		var typeName = local.getTypeName();
+		if (typeName == null || typeName.hasPointerMarks() || local.flexibleArrayToken != null) return false;
+		var type = local.getTypeDefine();
+		type = type?.getTypeDefine() ?? type;
+		if (type == null || type is GenericDefine || type.hasAttribute<CAttribute>() || type.isNumeric) return false;
+		if (type.keyToken.kind is not (Token.Kind.StructKeyword or Token.Kind.UnionKeyword or Token.Kind.TupleKeyword)) return false;
+		// A type without fields has nothing to read.
+		for (var current = type; current != null; current = current.getBaseDefine())
+		{
+			if (current.definition is not CodeScope scope || scope.varDefines == null) continue;
+			foreach (var field in scope.varDefines)
+			{
+				if (field.isMember()) return true;
+			}
+		}
+		return false;
+	}
+
+	// The local that `node` names, or names a part of.
+	private static VarDefine? rootLocal(Node? node)
+	{
+		while (node != null)
+		{
+			node = unwrapParentheses(node);
+			if (node is DotOperator dot) node = dot.nodeA;
+			else if (node is Bracket bracket and not Call) node = bracket.node;
+			else break;
+		}
+		return node is Name name and not TypeName ? name.define as VarDefine : null;
+	}
+
+	// A blank local that a call is lent may be filled by it: as a `ref` or pointer argument, or as the receiver of
+	// a function that gives nothing back.
+	private static void fillLent(Call call, OwnershipState state)
+	{
+		var callee = call.funcDefine;
+		if (call.arguments != null)
+		{
+			for (var i = 0; i < call.arguments.Length; ++i)
+			{
+				var lent = rootLocal(call.arguments[i]);
+				if (lent == null || !state.isBlank(lent)) continue;
+				var byValue = false;
+				if (callee?.parameters != null && i < callee.parameters.Length && callee.parameters[i] is not VarArgsParamDefine)
+				{
+					var parameter = callee.parameters[i];
+					var type = parameter.getTypeName();
+					byValue = type != null && !type.hasPointerMarks() && (type.isConst() || !parameter.isIndirectRef(type));
+				}
+				if (!byValue) state.fill(lent);
+			}
+		}
+		if (call.node is DotOperator receiver && rootLocal(receiver.nodeA) is VarDefine target && state.isBlank(target) &&
+			(callee == null || callee.returnDefine?.getTypeName() == null || callee.isIndexSetter()))
+			state.fill(target);
+	}
+
 	private static bool tracksAssignment(VarDefine local)
 	{
 		if (local.hasAttribute<UnsafeAttribute>() ||
@@ -1888,6 +1967,10 @@ public class TakeAction : KeyAction
 
 			if (node is VarDefine varDefine)
 			{
+				// A `ref` or a pointer to a blank local may fill it.
+				if (varDefine.assignment != null && (varDefine.isRef() || varDefine.getTypeName()?.hasPointerMarks() == true) &&
+					rootLocal(varDefine.assignment.node) is VarDefine borrowedBlank)
+					invalidated.fill(borrowedBlank);
 				if (varDefine.assignment != null)
 				{
 					analyzeOwningValue(varDefine.assignment.node, varDefine.isLocal() ? varDefine : null, invalidated);
@@ -2651,7 +2734,10 @@ public class TakeAction : KeyAction
 				{
 					var lhs = unwrapParentheses(binOp.nodeA);
 					var destination = (lhs as Name)?.define as VarDefine;
+					// A pointer aimed at a blank local may fill it.
+					if (lhs.getTypeName()?.hasPointerMarks() == true && rootLocal(binOp.nodeB) is VarDefine aimed) invalidated.fill(aimed);
 					analyzeOwningValue(binOp.nodeB, destination?.isLocal() == true ? destination : null, invalidated);
+					if (rootLocal(lhs) is VarDefine filled) invalidated.fill(filled);
 					if (binOp.funcDefine == null)
 						rejectSharedOwner(binOp.nodeB, binOp.nodeA.findTail<Name>()?.define as DataDefine, lhs.getTypeName(), binOp.token, isRefValue(lhs));
 					if (binOp.funcDefine == null)
@@ -2737,6 +2823,7 @@ public class TakeAction : KeyAction
 				break;
 
 			case Call call:
+				fillLent(call, invalidated);
 				if (call.node is DotOperator { nodeB: Call } qualifiedCall)
 					analyzeExpr(qualifiedCall.nodeB, invalidated);
 				if (call.node is DotOperator callDot)
@@ -2774,6 +2861,8 @@ public class TakeAction : KeyAction
 				break;
 
 			case Bracket { indexCall: not null } indexed:
+				// A setter (`local[i] = value`) may fill a blank local.
+				if (indexed.indexCall.funcDefine?.returnDefine?.getTypeName() == null && rootLocal(indexed.node) is VarDefine indexedBlank) invalidated.fill(indexedBlank);
 				analyzeExpr(indexed.indexCall, invalidated);
 				break;
 

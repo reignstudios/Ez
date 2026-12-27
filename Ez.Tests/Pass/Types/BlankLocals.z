@@ -1,0 +1,48 @@
+# A local of a `struct` or `tuple` declared without a value is filled field by field, by a function it is lent
+# to, or through a setter, and is read after that.
+struct Spot
+{
+	var me.x Int
+	var me.y Int
+	func me.set(x Int, y Int) { me.x = x  me.y = y }
+	func me.sum() Int { return me.x + me.y }
+}
+
+struct Slots
+{
+	var me.first Int
+	func me []=(index Count, value Int) { me.first = value }
+}
+
+tuple Span { var me.from Int  var me.to Int }
+
+func fill(ref spot Spot) { spot[].x = 5  spot[].y = 6 }
+
+init main()
+{
+	var byField Spot
+	byField.x = 1
+	byField.y = 2
+	if byField.sum() != 3 { C.Lib.exit(1) }
+
+	var byCall Spot
+	byCall.set(3, 4)
+	if byCall.sum() != 7 { C.Lib.exit(2) }
+
+	var lent Spot
+	fill(lent)
+	if lent.sum() != 11 { C.Lib.exit(3) }
+
+	var slots Slots
+	slots[0] = 9
+	if slots.first != 9 { C.Lib.exit(4) }
+
+	var span Span
+	span.from = 1
+	span.to = 4
+	if span.to - span.from != 3 { C.Lib.exit(5) }
+
+	var whole Spot
+	whole = byField
+	if whole.sum() != 3 { C.Lib.exit(6) }
+}

@@ -27,7 +27,9 @@ init main()
 	if first.data != 123 { C.Lib.exit(1) }
 	if second.data != 2 { C.Lib.exit(2) }
 	var fraction Fraction<-2.5>
+	fraction.data = 0
 	if fraction.get() != -2.5 { C.Lib.exit(3) }
 	var message Message<"ABC">
+	message.data = 0
 	if C.String.strlen(message.get()) != 3 { C.Lib.exit(4) }
 }

@@ -85,6 +85,13 @@ public class FreeAction : KeyAction
 			var traitName = actualTypeDef.nameToken.toText();
 			throw new Compiler.Error($"`free` on a borrowed binding of the trait `{traitName}`: it may refer to an `object`, which its owner destroys. Take it as an `in` parameter, or declare the trait for entities (`trait {traitName} Entity`): {this.keyToken.toError()}");
 		}
+		// A parameter that is not `in` borrows: the caller's owner destroys the instance.
+		if (this.keyToken.line >= 0 && !actualTypeDef.isTrait() && !actualTypeDef.isEntity() && actualTypeDef.isOwningModifierAllowed() &&
+			target is Name { define: ParamDefine lent } && !lent.isIn() && !lent.isOut())
+		{
+			var lentName = lent.nameToken.toText();
+			throw new Compiler.Error($"`free` on the borrowed parameter `{lentName}`: its owner destroys it. Take it as `in {lentName} {actualTypeDef.nameToken.toText()}` to own it here: {this.keyToken.toError()}");
+		}
 		this.clearsBinding = nodeTypeName?.isOptional() == true && binding != null && actualTypeDef.isOwningModifierAllowed();
 		if (this.keyToken.line >= 0 && actualTypeDef.isOwningModifierAllowed() &&
 			binding is VarDefine variable && (variable.isGlobal() || variable.isMember()) && !this.clearsBinding &&

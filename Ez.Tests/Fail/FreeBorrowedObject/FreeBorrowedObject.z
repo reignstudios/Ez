@@ -1,0 +1,10 @@
+# A parameter that is not `in` borrows an `object`: its owner destroys it, so `free` on it is an error.
+object Thing { var me.n Int  init(n Int) { me.n = n } }
+
+func drop(thing Thing) { free thing }
+
+init main()
+{
+	var thing = Thing(1)
+	drop(thing)
+}

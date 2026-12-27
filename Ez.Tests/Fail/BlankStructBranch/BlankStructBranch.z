@@ -1,0 +1,10 @@
+# Filled on one path only, a local of a `struct` is still not read.
+struct Counter { var me.n Int }
+
+init main()
+{
+	var counter Counter
+	var argc = C.Lib.rand()
+	if argc > 100 { counter.n = 1 }
+	var copy = counter
+}
