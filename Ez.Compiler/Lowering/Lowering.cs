@@ -332,8 +332,10 @@ internal sealed class Lowering
 				foreach (var field in scope.varDefines)
 				{
 					if (field.meToken == null || field.isDef()) continue;
-					var fieldType = this.lowerType(this.bound(field.getTypeName()));
-					if (field.isIndirectRef()) fieldType = IrType.pointer(fieldType);
+					var fieldTypeName = this.bound(field.getTypeName());
+					var fieldType = this.lowerType(fieldTypeName);
+					// A `ref` to what a type parameter stands for: a heap type is a reference already.
+					if (field.isIndirectRef(fieldTypeName)) fieldType = IrType.pointer(fieldType);
 					fields.Add(new IrLocal("_" + field.nameToken.toText(), fieldType));
 				}
 			}

@@ -665,6 +665,10 @@ public class TypeDefine : KeyDefine
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
+		// Each specialization of the outer type would write the inner one again.
+		if (this is not GenericDefine && this.ownDefine is TypeDefine outer && outer.isGeneric() && !this.nameToken.isGenerated() && this.nameToken.line >= 0)
+			throw new Compiler.Error($"A type declared inside a generic type is not supported yet. Declare `{this.nameToken.toText()}` beside `{outer.nameToken.toText()}`, with the type parameters it needs: {this.nameToken.toError()}");
+
 		if (this.genericDefines != null)
 			foreach (var parameter in this.genericDefines)
 				parameter.valueType?.resolveStructure(ownModule, this.definition as CodeScope ?? ownScope, null);

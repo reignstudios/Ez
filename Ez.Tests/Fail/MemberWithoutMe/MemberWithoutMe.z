@@ -1,0 +1,18 @@
+# A member function is called through a value, also one that the base type declares.
+object Animal
+{
+	var me.legs Int
+	init(n Int) { me.legs = n }
+	func me.legCount() Int { return me.legs }
+}
+
+object Dog Animal
+{
+	init() { me.base(4) }
+	func me.total() Int { return legCount() + 1 }
+}
+
+init main()
+{
+	var dog = Dog()
+}

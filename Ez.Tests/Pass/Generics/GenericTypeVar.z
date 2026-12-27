@@ -1,0 +1,17 @@
+# A type-level `var` in a generic type: each specialization has its own.
+piece Tally<Item>
+{
+	var hits Int
+	var me.item Item
+	init(in item Item) { me.item = take item  hits += 1 }
+	func me.seen() Int { return hits }
+}
+
+init main()
+{
+	var a = Tally<Int>(1)
+	var b = Tally<Int>(2)
+	var c = Tally<Num>(2.0)
+	if a.seen() != 2 or b.seen() != 2 { C.Lib.exit(1) }
+	if c.seen() != 1 { C.Lib.exit(2) }
+}

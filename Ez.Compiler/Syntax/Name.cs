@@ -128,6 +128,8 @@ public class Name : Node
 						var contextType = context?.getTypeDefine();
 						contextType = contextType?.getTypeDefine() ?? contextType;
 						var hint = ExtensionAccess.describe(this.token, contextType);
+						var near = describeNamesake(this.token, searchCodeScope, context, caller);
+						if (near != null) throw new Compiler.Error(near);
 						throw new Compiler.Error($"Failed to resolve Name: Can't find name token - {this.token.toError()}{hint}");
 					}
 					break;
@@ -215,5 +217,50 @@ public class Name : Node
 			var errorMessage = (define == null) ? "" : $"{define.nameToken} - {define.GetType().Name}";
 			throw new Compiler.Error($"Failed to add Used Define - {errorMessage}");
 		}
+	}
+	// A name that was not found although something of that name is in view: says what is there, and why it
+	// did not fit.
+	private static string? describeNamesake(Token token, CodeScope scope, Node? context, Call? caller)
+	{
+		var found = new System.Collections.Generic.List<NamedDefine>();
+		scope.findNamesake(token, found, new System.Collections.Generic.HashSet<CodeScope>(), context == null);
+		if (found.Count == 0) return null;
+		var name = token.toText();
+
+		// Written without a receiver, and a member of the type around it.
+		if (context == null)
+		{
+			foreach (var define in found)
+			{
+				var isMember = define is FuncDefine { meToken: not null, keyToken.kind: Token.Kind.FuncKeyword } || define is VarDefine { meToken: not null };
+				if (isMember && define.ownDefine is TypeDefine owner)
+					return $"`{name}` is a member of `{owner.nameToken.toText()}`, which is reached through a value: write `me.{name}`: {token.toError()}";
+			}
+		}
+		if (caller == null) return null;
+
+		var signatures = "";
+		var count = 0;
+		foreach (var define in found)
+		{
+			if (define is not FuncDefine function) continue;
+			if (++count > 4) { signatures += ", ..."; break; }
+			var text = "";
+			if (function.parameters != null)
+			{
+				foreach (var parameter in function.parameters)
+				{
+					if (text.Length != 0) text += ", ";
+					text += parameter.nameToken.toText();
+					var type = parameter.getTypeName();
+					if (type != null) text += " " + type.token.toText();
+				}
+			}
+			if (signatures.Length != 0) signatures += ", ";
+			signatures += $"`{name}({text})`";
+		}
+		if (count == 0) return null;
+		var given = caller.arguments == null ? 0 : caller.arguments.Length;
+		return $"No `{name}` takes the {given} argument{(given == 1 ? "" : "s")} given here. Declared: {signatures}: {token.toError()}";
 	}
 }

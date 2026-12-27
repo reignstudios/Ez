@@ -403,6 +403,43 @@ public class CodeScope : Scope
 		return null;
 	}
 
+	// For the error of a name that was not found: everything of that name that can be seen from here, whatever
+	// its kind and its parameters.
+	internal void findNamesake(Token nameToken, System.Collections.Generic.List<NamedDefine> found, System.Collections.Generic.HashSet<CodeScope> seen, bool searchEnclosing)
+	{
+		if (!seen.Add(this) || seen.Count > 64) return;
+		if (this.funcDefines != null)
+		{
+			foreach (var funcDefine in this.funcDefines)
+			{
+				if (funcDefine.nameToken.isText(nameToken) && !funcDefine.nameToken.isGenerated()) found.Add(funcDefine);
+			}
+		}
+		if (this.varDefines != null)
+		{
+			foreach (var varDefine in this.varDefines)
+			{
+				if (varDefine.nameToken.isText(nameToken) && !varDefine.nameToken.isGenerated()) found.Add(varDefine);
+			}
+		}
+		if (this.usingDefines != null && searchEnclosing)
+		{
+			foreach (var usingDefine in this.usingDefines)
+			{
+				if (usingDefine.define?.definition is CodeScope usingScope) usingScope.findNamesake(nameToken, found, seen, false);
+			}
+		}
+		if (this.owner is TypeDefine typeDef && typeDef.getBaseDefine()?.definition is CodeScope baseScope)
+			baseScope.findNamesake(nameToken, found, seen, false);
+		if (!searchEnclosing || this.owner == null) return;
+		if (this.owner is Package)
+		{
+			if (Compiler.ezModule?.definition is CodeScope ezCode) ezCode.findNamesake(nameToken, found, seen, false);
+			return;
+		}
+		if (this.owner.ownScope is CodeScope ownerScope) ownerScope.findNamesake(nameToken, found, seen, true);
+	}
+
 	public NamedDefine? findNameDefine(Token nameToken, bool isGlobal, Call? caller, bool searchImportsAndEnclosing = true)
 	{
 		// An enclosing type can share its name with a sibling module (for example, C.WChar).
@@ -518,7 +555,8 @@ public class CodeScope : Scope
 			var typeBaseDef = typeDef.getBaseDefine();
 			if (typeBaseDef != null && typeBaseDef.definition is CodeScope typeBaseScope)
 			{
-				var result = typeBaseScope.findNameDefine(nameToken, false, caller);
+				// A member of the base is reached through a value (`me.name`), as a member of the type itself is.
+				var result = typeBaseScope.findNameDefine(nameToken, isGlobal, caller, false);
 				if (result != null) return result;
 			}
 		}

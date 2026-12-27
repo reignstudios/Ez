@@ -26,7 +26,11 @@ public partial class Builder_C
 
 		if (varDef.isThreadLocal) writer.Write("EZ_THREAD ");
 		this.writeTypeName(writer, varTypeName, DefineContext.Member);
-		if (varDef.isIndirectRef()) writer.Write('*');
+		// A `ref` to what a type parameter stands for: a heap type is a reference already.
+		var boundTypeName = varTypeName;
+		if (this.activeGenerics != null && this.activeGenericTypeDefine != null)
+			boundTypeName = varTypeName.substituteGenerics(this.activeGenericTypeDefine, this.activeGenerics) ?? varTypeName;
+		if (varDef.isIndirectRef(boundTypeName)) writer.Write('*');
 		writer.Write(' ');
 
 		if (varDef.nameToken.kind == Token.Kind.MeKeyword)

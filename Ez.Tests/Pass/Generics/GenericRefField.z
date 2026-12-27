@@ -1,0 +1,25 @@
+# A `ref` field of a type parameter in a generic `tuple`: with an `object` as the argument the field is the
+# reference itself, and with a `struct` it is the address of the value.
+object Lamp { var me.watts Int  init(watts Int) { me.watts = watts } }
+struct Dial { var me.level Int }
+
+tuple Lent<T>
+{
+	ref me.value T
+	init(ref value T) { me.value = value }
+}
+
+init main()
+{
+	var lamp = Lamp(40)
+	var lentLamp = Lent<Lamp>(lamp)
+	if lentLamp.value.watts != 40 { C.Lib.exit(1) }
+	lamp.watts = 60
+	if lentLamp.value.watts != 60 { C.Lib.exit(2) }
+
+	var dial Dial
+	dial.level = 3
+	var lentDial = Lent<Dial>(dial)
+	dial.level = 7
+	if lentDial.value.level != 7 { C.Lib.exit(3) }
+}
