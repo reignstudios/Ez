@@ -686,12 +686,38 @@ static inline void Ez_tasks_add(void *opened, struct EzTrait task)
 	Ez__workers_unlock();
 }
 
-/* Returns once every task of the group has run. */
+/* Returns once every task of the group has run. The calling thread does not only wait: it runs the tasks of the
+   group that no worker has started yet, so a machine with four cores runs four tasks at once and not three.
+   It takes no task of another group, which could keep it long after its own group has ended. */
 static inline void Ez_tasks_await(void *opened)
 {
 	struct EzTaskGroup *group = (struct EzTaskGroup*)opened;
 	Ez__workers_lock();
-	while (group->pending != 0) Ez__workers_wait(groupDone);
+	while (group->pending != 0)
+	{
+		struct EzQueuedTask *before = NULL;
+		struct EzQueuedTask *queued = Ez__workers.first;
+		while (queued != NULL && (queued->group != group || queued->body != NULL))
+		{
+			before = queued;
+			queued = queued->next;
+		}
+		if (queued == NULL)
+		{
+			Ez__workers_wait(groupDone);
+			continue;
+		}
+		if (before != NULL) before->next = queued->next;
+		else Ez__workers.first = queued->next;
+		if (Ez__workers.last == queued) Ez__workers.last = before;
+		Ez__workers_unlock();
+
+		((void (*)(void*))queued->task.table[2])(queued->task.ptr);
+
+		Ez__workers_lock();
+		group->pending -= 1;
+		free(queued);
+	}
 	Ez__workers_unlock();
 }
 

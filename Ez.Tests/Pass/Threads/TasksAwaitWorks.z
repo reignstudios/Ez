@@ -1,0 +1,52 @@
+# The thread that waits for a `Tasks` runs its tasks too, and only its own: three `Tasks` are filled in turn,
+# so the tasks of each lie between those of the others in the queue, and they are waited for last to first.
+using Ez.Threads
+
+object Sum
+{
+	var me.count Int
+	var me.result Int
+	init(count Int) { me.count = count  me.result = 0 }
+
+	impl as Task
+	{
+		func me.run()
+		{
+			for i = Int.countTo(me.count) { me.result += i }
+		}
+	}
+}
+
+func check(tasks Tasks<Sum>, step Int) Bool
+{
+	var index = 0
+	for sum = tasks.each()
+	{
+		var count = index * step
+		if sum.result != count * (count - 1) / 2 { return false }
+		index += 1
+	}
+	return index == 300
+}
+
+init main()
+{
+	for round = Int.countTo(3)
+	{
+		var first = Tasks<Sum>()
+		var second = Tasks<Sum>()
+		var third = Tasks<Sum>()
+		for i = Int.countTo(300)
+		{
+			first.add(Sum(i))
+			second.add(Sum(i * 2))
+			third.add(Sum(i * 3))
+		}
+
+		third.await()
+		if !check(third, 3) { C.Lib.exit(1) }
+		if !check(first, 1) { C.Lib.exit(2) }
+		if !check(second, 2) { C.Lib.exit(3) }
+	}
+	IO.print("tasks ok")
+}

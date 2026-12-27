@@ -33,7 +33,7 @@ trait Task Object { func me.run() }
 
 - `Tasks<T>()` holds tasks of one kind. `add(task)` takes the task (`in`) and queues it for the program's worker threads; it starts as soon as a worker is free.
 - **The workers are shared.** There is one set for the program, one thread for each core but the main one and at least one, started when the first task is added to any `Tasks`. `Threads.workers()` is their number. Tasks start in the order they were added, over all `Tasks` together.
-- `await()` returns once every task that was added has run.
+- `await()` returns once every task that was added has run. **The thread that waits also works**: it runs the tasks of this `Tasks` that no worker has started yet, one after another, so a machine with four cores runs four tasks at once. It runs no task of another `Tasks`. The same holds wherever a `Tasks` is waited for (`each()`, `count()`, `clear()`, and when it is freed). A task may therefore run on the thread that added it, and still has the limits of a task ("What a thread can reach").
 - `each()` waits in the same way, then lends each task (`ref T`) in the order they were added. `count()` waits, then gives their number. `clear()` waits, then frees them all, and the `Tasks` can be used again.
 - No task is reached while one of them may still run: every member that reaches a task waits first.
 - A `Tasks` that is freed waits for its tasks first.

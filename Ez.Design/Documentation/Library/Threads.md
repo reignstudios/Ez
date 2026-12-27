@@ -58,7 +58,7 @@ init main()
 | `await()` | Waits until the thread has ended, then lends the task |
 | `Tasks<T>()` | An empty set of tasks |
 | `add(task)` | Takes the task and queues it for the workers |
-| `await()` | Waits until every task has run |
+| `await()` | Waits until every task has run, and runs tasks itself while it waits |
 | `each()` | Waits, then lends each task in the order they were added |
 | `count()` | Waits, then gives the number of tasks |
 | `clear()` | Waits, then frees every task |
