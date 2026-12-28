@@ -169,15 +169,8 @@ object Generator
 		me.code += indent + "var " + owner + "." + name + " as " + section.get("As", "GUI.Panel") + "\n"
 		me.code += indent + "{\n"
 		
-		# The functions the trait asks of this node. Each calls a function of the scene, which the user writes.
-		var i Count = 0
-		for i < section.keys.count {
-			if section.keys[i].startsWith("On ") {
-				var function = section.keys[i].slice(3, section.keys[i].count - 3)
-				me.code += indent + "\tfunc it." + function + "() { me." + section.values[i] + "() }\n"
-			}
-			i += 1
-		}
+		# A function the trait asks of this node is not written here: the user writes it in their own file,
+		# in `impl me.path.to.node { }` inside an `impl` of the scene.
 		
 		# The values of the node, assigned by the scene's `init` through its path.
 		var target = Text("\t\tme.")

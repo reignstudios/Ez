@@ -36,7 +36,7 @@ A small GUI in Rain built from prefabs, and after it a small tool that makes Rai
 
 ## 2. The first target
 
-**A button in a panel**, in a new example `Rain/Examples/Menu`. One window. A panel is drawn as a colored rectangle. A button inside it is a second rectangle that changes color when the mouse is over it and when it is pressed. A click prints a line and changes the color of the panel. The panel is placed relative to the window and the button relative to the panel, so moving the panel moves the button. Resizing the window keeps both in place from the bottom left.
+**A button in a panel**, in a new example `Rain/Examples/GUI/Menu`. One window. A panel is drawn as a colored rectangle. A button inside it is a second rectangle that changes color when the mouse is over it and when it is pressed. A click prints a line and changes the color of the panel. The panel is placed relative to the window and the button relative to the panel, so moving the panel moves the button. Resizing the window keeps both in place from the bottom left.
 
 No text, no layout containers, no keyboard focus, no clipping, no textures. A `Label` is the first thing after the review (section 6).
 
@@ -189,12 +189,14 @@ The output is one record per line with tab-separated fields, because Ez has no J
 
 **Built.**
 
-- `Rain/Examples/Menu`: the button in a panel, written by hand. One entity, two nodes (`as GUI.Panel`, `as GUI.Button`), four aspects, three `all` loops in `Rain.GUI`. `ez run Menu`.
+- `Rain/Examples/GUI/Menu`: the button in a panel, written by hand. One entity, two nodes (`as GUI.Panel`, `as GUI.Button`), four aspects, three `all` loops in `Rain.GUI`. `ez run Menu`.
 - `Rain.Ini` (`Library/Rain/Ini.z`): the `.ini` reader and writer in Ez. Sections and keys keep their order, so a file that is loaded and saved reads the same. Comments are dropped on save.
 - `Rain/Tools/Editor`: the editor as a console program in Ez. `Editor gen Title` writes `Title-gen.z` from `Title.ini`; `Editor set Title panel/start Size "200, 60"` changes the resource, saves it and writes the code again; `Editor play Title App` writes the code and runs `ez run App`. An unchanged generated file is not written, so a build has nothing to do.
-- `Rain/Examples/Title`: the same menu made that way. `Title.ini` is the resource, `Title-gen.z` is generated (the entity `Scene` with its nodes and its `init`), `Title.z` is the user's half (`impl Scene` with a field and the click handler), `App.z` is the main loop. `Check.z` runs the scene with no window and clicks the button through `Rain.Input`.
+- `Rain/Examples/GUI/Title`: the same menu made that way. `Title.ini` is the resource, `Title-gen.z` is generated (the entity `Scene` with its nodes and its `init`), `Title.z` is the user's half (`impl Scene` with a field and the click handler), `App.z` is the main loop. `Check.z` runs the scene with no window and clicks the button through `Rain.Input`.
 
-**How a click reaches user code.** The resource says `On pressed = startPressed`. The generated node writes the function its trait asks for, and it calls a function of the scene: `func it.pressed() { me.startPressed() }`. The user writes `startPressed` in `impl Scene`. A missing one is an ordinary compile error in the generated file. This is roadblock answers B and C together, and it needed nothing new from the language.
+**How a click reaches user code** (changed 2026-12-28, after Philip's first look). The user writes the function the trait asks for directly on the node, from their own file: `impl Scene { impl me.panel.start { func it.pressed() { ... } } }`. This is built already, deep path included, and the generated file declares the node with empty braces. A missing function is a compile error at the node in the generated file. The first version had the resource name a function (`On pressed = startPressed`) and the generated node forward to it; that is removed.
+
+Not built, and the next thing wanted: `impl me.start { }` through a path name the editor writes (`def me.start = me.panel.start`). Today it is refused: "`me.start` is not a node of `Scene` declared above this `impl`". Without it the user's code names the full path, and breaks when the editor moves the node.
 
 **Checked.** `Check` prints "Clicked 1" for a click on the button and counts none for a click beside it. The window was checked by sending mouse messages to it and capturing it: that worked on the first run (hover, press, click, panel recolored) and not on later runs, where SDL ignored the posted messages, so the capture shows drawing and layout reliably and clicks only once. Philip should click it himself.
 
@@ -221,3 +223,14 @@ The output is one record per line with tab-separated fields, because Ez has no J
 **My view on it:** the tool is an Ez program and cannot call the C# backend, so it writes its Ez as text, and for the shapes an editor generates (a type, its nodes, an `init` of assignments) that is a page of code. I would not repair `Builder_Ez.cs` for the editor. Its value is for the port and for tools that rewrite code, and it should then be rebuilt on the parsed tree with a print, parse, compare test in the suite. This is Philip's call; nothing was changed in the backend.
 
 **Not started:** `ez describe` and diagnostics as data (E2), a window for the tool (E3), IDs, body files.
+
+## 9. Pain points to expect at scale (2026-12-28)
+
+1. **User code holds node paths.** `impl me.panel.start` breaks when the node is moved or renamed in the editor. An editor-written path name (`def`) that `impl` accepts fixes the move; a rename needs the ID (`@ID`) on the node.
+2. **The error for a missing function names `Scene_panel_start`**, the compiler's own name for the node, and points into the generated file. It should say `me.panel.start` and, better, point at the resource.
+3. **Every value is an assignment in one `init`.** A scene of 200 nodes is a 400-line `init`, and one changed value rebuilds the module. Defaults on generated fields, or data the scene loads, would be the answers to weigh.
+4. **One trait function for each event of each node.** A button has `pressed`; a slider has three or four. Every node must write all of them, since a trait function without a body is required. Default bodies that do nothing make them optional, at the cost of a call that does nothing.
+5. **A handler can only be a function of that node.** Two buttons that do the same thing write it twice, or both call a function of the scene.
+6. **The user's state has no `init`** (point 5 of section 8). The first scene with a field that is not default-valued hits it.
+7. **One scene is one type.** A button used in ten scenes with the same look is ten sets of assignments. That is the case for the `piece` form, or for a trait with defaults, and where "`up` out of a piece" comes back.
+8. **Draw order and input order** follow row order, which nothing in the scene controls (section 3).
