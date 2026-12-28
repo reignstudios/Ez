@@ -30,6 +30,7 @@ ez build Game -GCC -C11 -debug
 
 - The chosen compiler must be on `PATH`. It is used for compiling and for linking.
 - GCC and Clang use C99 unless told otherwise, and compile with `-pedantic`. MSVC supports C11, its default, and C17.
+- Under GCC and Clang a C math function does not set `errno` ([C compiler drivers](../../Specification/CInterop.md#c-compiler-drivers)).
 - The C standard can also be set for a program with `Standard` in its [configuration file](Configuration.md).
 - Raw options in a configuration file (`IncludeExtras`, `LibraryExtras`) are passed as written, so they must be ones the chosen compiler accepts.
 - Layout queries and the calling convention are worked out for Windows x64 only, so far.

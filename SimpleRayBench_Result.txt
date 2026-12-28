@@ -1,0 +1,342 @@
+SimpleRayBench on Linux: Ez, C and Rust
+=======================================
+Date: 2026-12-27
+
+RESULT IN ONE LINE
+Rust is fastest (18.92 s). Ez under GCC is second (19.92 s, 5.3% behind), ahead of
+both C builds. Over half of Ez's gap to Rust is that Ez renders on 7 threads and
+Rust on 8; with both on 7 threads Rust leads by 2.3%.
+
+
+MACHINE
+  CPU       AMD Ryzen 5 7520U, 4 cores / 8 threads (CPU pairs 0-1, 2-3, 4-5, 6-7 share a core)
+  OS        Fedora Silverblue 45, Linux 7.3.11-300.fc45.x86_64
+  Power     on AC, scaling governor "performance"
+  GCC       16.2.1 20261029 (Red Hat 16.2.1-3)
+  Clang     23.1.8 (Fedora 23.1.8-2.fc45), linked by ld.bfd with the LLVMgold plugin (no lld installed)
+  rustc     1.100.1 (Fedora 1.100.1-1.fc45)
+  Ez        commit fe415cae
+  Benchmark SimpleRayBench commit 798a6dc, 200 frames of 512 x 512
+
+
+WHAT WAS BUILT
+  Ez (in SimpleRayBench/Ez, 8 binaries):
+      ez build Benchmark -O3 -use <Tuple|Params> [-Clang]
+    each once as the project is, and once with this added to [C] of Benchmark.ini:
+      InlineLimit = 4000
+    Benchmark.ini also has "[C] Standard = C11" (needed on Linux for timespec_get).
+    The driver compiles every module with -flto -O3 and, with the limit:
+      GCC    --param max-inline-insns-single=4000 --param max-inline-insns-auto=4000
+      Clang  -mllvm -inline-threshold=4000, and -Wl,-plugin-opt=-inline-threshold=4000 at the link
+  C, as C/GCC/build.sh and C/Clang/build.sh:
+      gcc   -std=c11 -O3 -flto -pthread GCC.c   -lm
+      clang -std=c11 -O3       -pthread Clang.c -lm
+  Rust: cargo is not installed, so rustc was called with the release profile of Cargo.toml:
+      rustc --edition 2021 -C opt-level=3 -C lto=fat -C codegen-units=1 -C panic=abort src/main.rs
+    (the crate has no dependencies, so this is what "cargo build --release" does)
+
+
+METHOD
+  3 rounds; each round runs all 11 binaries once, in the order of the raw table below,
+  so heat or background load would spread over all of them. Nothing else was running.
+  "Render" is the "Render Time" the program prints (rendering only, not writing the file).
+  "CPU" is user CPU seconds of the whole process (/usr/bin/time).
+  "Threads busy" is CPU / wall time of the process.
+
+
+RESULTS (average of 3 runs, sorted by render time)
+
+  Build                          Render s   min     max     CPU s   Threads busy   vs Rust
+  -----------------------------  --------  ------  ------  ------  ------------   -------
+  Rust                             18.92    18.90   18.94   150.1      7.8          --
+  Ez GCC   Params                  19.92    19.82   19.98   137.7      6.7         +5.3%
+  Ez GCC   Tuple                   19.93    19.90   19.97   137.8      6.7         +5.3%
+  Ez GCC   Tuple  InlineLimit      19.95    19.94   19.96   138.1      6.7         +5.4%
+  Ez GCC   Params InlineLimit      19.96    19.92   19.99   138.0      6.7         +5.5%
+  C  Clang                         20.23    20.21   20.25   160.6      7.8         +6.9%
+  Ez Clang Params                  21.85    21.81   21.91   150.8      6.8        +15.5%
+  Ez Clang Params InlineLimit      21.86    21.81   21.89   150.8      6.8        +15.5%
+  Ez Clang Tuple                   21.89    21.87   21.94   151.2      6.8        +15.7%
+  Ez Clang Tuple  InlineLimit      21.94    21.92   21.97   151.4      6.8        +16.0%
+  C  GCC                           23.10    23.07   23.14   183.4      7.8        +22.1%
+
+  Runs of one binary differ by at most 0.16 s (0.8%), so differences under about 1% are noise.
+
+  Extra run, to separate thread count from code speed (2 runs):
+  Rust limited to 7 CPUs (taskset -c 0-6; it then starts 7 threads)
+                                   19.47    19.46   19.48   134.5      6.8
+
+
+WHAT THE NUMBERS SHOW (measured)
+
+  1. Ez renders on 7 threads here, Rust and C on 8.
+     The Ez program prints "Thread Count: 7" (Int::workers()); the process has 8 threads and
+     7 of them are busy. The main thread waits in Tasks.await(). Rust and C render on the
+     calling thread too. TODO.md already records this ("Tasks.await() leaves the waiting
+     thread idle") with the note that it would matter on a machine with few cores. It does:
+         Rust, 8 threads    18.92 s
+         Rust, 7 threads    19.47 s     (+0.55 s for losing one thread)
+         Ez GCC, 7 threads  19.92 s     (+0.45 s, 2.3%, behind Rust at equal threads)
+     So of Ez's 1.00 s gap to Rust, 0.55 s is the idle thread and 0.45 s is the code.
+     The 8th thread is the second half of a core already in use, which is why it gives
+     only 2.9% and not 1/8.
+
+  2. InlineLimit = 4000 changes nothing on this machine.
+     GCC: the binary is different and larger (35976 against 27784 bytes) and times the same.
+     Clang: the binary is byte for byte the same with and without the limit, for both
+     versions. The option does reach the compiler and the link (a made-up option in the same
+     place is rejected by LLVMgold), but Clang 23 already inlines everything of the module
+     except Frame.run and the recursive Scene.trace. On Windows the limit gave 2% (GCC) and
+     15% (Clang 22) according to TODO.md; that did not carry over.
+
+  3. Tuple and Params time the same under each compiler (within 0.3%).
+
+  4. Ez under GCC is faster than both C builds, and uses the least CPU of all 11
+     (137.7 s; Rust 150.1 on 8 threads, 134.5 on 7).
+
+  5. Clang builds Ez's C 9.7% slower than GCC does (21.85 against 19.92 s). For the
+     hand-written C it is the other way round: GCC is 14% slower than Clang.
+
+  6. The movie (image.ppm, md5) is the same for all 8 Ez builds and Rust (edaaa0f15ec0...),
+     and the same for the two C builds (d857db39f4b7...), but the C movie is not the one of
+     Ez and Rust. Not looked into.
+
+
+WHY RUST IS STILL AHEAD (speculation, except where marked measured)
+
+  a. The idle thread: measured, see 1. It is the larger part (0.55 of 1.00 s) and is specific
+     to a machine with few cores. On the 16 core Windows PC one thread in 32 is too little
+     to see, which fits TODO.md's "31 or 32 workers measure the same".
+     Tried afterwards on a scratch copy of Ez.h (await() runs queued tasks of its group on
+     the waiting thread; Ez GCC Params, 3 runs): 19.75 s, 154.0 CPU s, same movie. That is
+     only 0.26 s better than 7 threads (20.01 s in that session), where Rust gains 0.55 s
+     from its 8th thread. So on 8 threads each, Rust leads Ez by 4.3% (18.92 against 19.75).
+     Upstream Ez has its own fix for the idle thread that this machine had not pulled yet;
+     these numbers are from the scratch version, not from that fix.
+
+  b. The remaining 2.3% at equal threads is smaller than what TODO.md calls "the last 6% to
+     Rust" on Windows, and no cause was found here either. Candidates, none tested:
+       - Rust tells LLVM that references do not alias (noalias on &T and &mut T). The
+         generated C passes plain pointers, so the C compiler must assume a store through
+         one may change what another points to, and reloads values in the hot loop.
+         "restrict" on ref parameters would be the C counterpart.
+         TESTED AFTERWARDS, NO GAIN: "restrict" added by hand to every pointer parameter
+         (me, ref parameters, ez_result) of all 49 functions of Benchmark.c that have one,
+         Params version, 3 interleaved runs against the same C without it:
+             GCC    20.01 s without, 20.06 s with
+             Clang  22.04 s without, 21.99 s with
+         The binaries differ and the movie is the same. So aliasing between the pointers
+         of this module is not where the time goes.
+       - struct parameters passed by value are copied (TODO.md measured 5% for Ray on Windows
+         before the port used "ref"; smaller structs such as vectors and colours still go
+         by value).
+       - Different compilers: Rust is LLVM, the best Ez build is GCC. But Ez's C through
+         LLVM (Clang) is slower still, not closer to Rust, so "LLVM is better at this code"
+         does not explain it by itself; LLVM does better from Rust's IR than from Ez's C.
+
+  c. Things particular to this Linux setup that could move the Clang numbers and were not
+     tested: Clang's LTO goes through ld.bfd and the LLVMgold plugin here (lld is not
+     installed), where Windows used lld; and all builds target baseline x86-64 (no
+     -march=native; TODO.md saw 10% from -march=x86-64-v3 on Windows).
+
+  Not explained: why the hand-written C under GCC is the slowest build here (183 CPU s
+  against 160 for the same source under Clang).
+
+
+RAW RUNS
+  round  binary                       render s      wall s  user s  sys s   image.ppm md5 (first 12)
+  1      ez-gcc-Params                19.819684     20.48   137.10  0.50    edaaa0f15ec0
+  1      ez-gcc-Tuple                 19.904863     20.57   137.44  0.54    edaaa0f15ec0
+  1      ez-gcc-Params-inline4000     19.920888     20.58   137.77  0.52    edaaa0f15ec0
+  1      ez-gcc-Tuple-inline4000      19.946212     20.61   137.98  0.51    edaaa0f15ec0
+  1      ez-clang-Params              21.805494     22.10   150.83  0.55    edaaa0f15ec0
+  1      ez-clang-Tuple               21.877648     22.18   151.00  0.57    edaaa0f15ec0
+  1      ez-clang-Params-inline4000   21.889693     22.19   150.89  0.55    edaaa0f15ec0
+  1      ez-clang-Tuple-inline4000    21.918757     22.21   151.25  0.52    edaaa0f15ec0
+  1      c-gcc                        23.089421     23.57   183.20  0.74    d857db39f4b7
+  1      c-clang                      20.207798     20.60   160.40  0.66    d857db39f4b7
+  1      rust                         18.921500     19.26   149.98  0.59    edaaa0f15ec0
+  2      ez-gcc-Params                19.980723     20.64   138.11  0.58    edaaa0f15ec0
+  2      ez-gcc-Tuple                 19.931986     20.59   137.87  0.49    edaaa0f15ec0
+  2      ez-gcc-Params-inline4000     19.974506     20.63   138.10  0.54    edaaa0f15ec0
+  2      ez-gcc-Tuple-inline4000      19.944847     20.60   138.03  0.53    edaaa0f15ec0
+  2      ez-clang-Params              21.842572     22.14   150.76  0.55    edaaa0f15ec0
+  2      ez-clang-Tuple               21.866459     22.16   151.30  0.53    edaaa0f15ec0
+  2      ez-clang-Params-inline4000   21.809216     22.10   150.66  0.53    edaaa0f15ec0
+  2      ez-clang-Tuple-inline4000    21.967726     22.27   151.42  0.54    edaaa0f15ec0
+  2      c-gcc                        23.067730     23.54   183.44  0.63    d857db39f4b7
+  2      c-clang                      20.220229     20.61   160.67  0.60    d857db39f4b7
+  2      rust                         18.901892     19.23   150.12  0.58    edaaa0f15ec0
+  3      ez-gcc-Params                19.967004     20.63   137.95  0.54    edaaa0f15ec0
+  3      ez-gcc-Tuple                 19.966511     20.63   137.96  0.55    edaaa0f15ec0
+  3      ez-gcc-Params-inline4000     19.992465     20.65   138.20  0.51    edaaa0f15ec0
+  3      ez-gcc-Tuple-inline4000      19.956211     20.62   138.22  0.51    edaaa0f15ec0
+  3      ez-clang-Params              21.905128     22.20   150.91  0.53    edaaa0f15ec0
+  3      ez-clang-Tuple               21.939221     22.24   151.19  0.58    edaaa0f15ec0
+  3      ez-clang-Params-inline4000   21.875994     22.17   150.90  0.54    edaaa0f15ec0
+  3      ez-clang-Tuple-inline4000    21.926211     22.22   151.42  0.52    edaaa0f15ec0
+  3      c-gcc                        23.138246     23.61   183.66  0.68    d857db39f4b7
+  3      c-clang                      20.254816     20.65   160.81  0.62    d857db39f4b7
+  3      rust                         18.939303     19.26   150.20  0.59    edaaa0f15ec0
+
+  Rust on 7 CPUs (taskset -c 0-6):  19.477544 (wall 19.89, user 134.50)
+                                    19.462937 (wall 19.81, user 134.45)
+
+
+==========================================================================================
+SECOND SESSION, same day: Ez at commit 758dd404 (Tasks.await() runs tasks while it waits)
+==========================================================================================
+Everything above was measured at Ez commit fe415cae, where the waiting thread was idle.
+The eight Ez variants were rebuilt at 758dd404 and timed again the same way (3 interleaved
+rounds), with the same Rust binary as the reference. The C builds were not run again.
+Ez still prints "Thread Count: 7" (the number of workers); 8 threads are now busy.
+
+  Build                          Render s   min     max     CPU s   vs Rust
+  -----------------------------  --------  ------  ------  ------   -------
+  Rust                             19.07    18.98   19.12   150.0     --
+  Ez GCC   Tuple                   19.68    19.60   19.78   155.6    +3.2%
+  Ez GCC   Params                  19.71    19.62   19.84   155.6    +3.4%
+  Ez GCC   Params InlineLimit      19.74    19.64   19.86   155.9    +3.5%
+  Ez GCC   Tuple  InlineLimit      19.80    19.70   19.93   155.4    +3.8%
+  Ez Clang Params InlineLimit      21.59    21.53   21.67   170.6   +13.2%
+  Ez Clang Tuple                   21.60    21.55   21.69   170.4   +13.3%
+  Ez Clang Tuple  InlineLimit      21.68    21.58   21.74   171.3   +13.7%
+  Ez Clang Params                  21.69    21.66   21.73   170.8   +13.7%
+
+  Rust itself measured 19.07 s in this session against 18.92 in the first, so compare
+  within a session. Runs of one binary differ by up to 0.23 s (1.2%) here.
+
+THEORIES TESTED IN THIS SESSION
+
+  Allocation inside Ez's timer (Ez creates the 200 frames after starting its timer, Rust
+  allocates before): RULED OUT. A scratch copy of the port that prints the time after the
+  add loop gives 0.0014 to 0.0035 s.
+
+  sqrt and errno (C's sqrtf must set errno, Rust's sqrt need not): RULED OUT. The generated
+  C of the Params version, GCC, compiled by hand with and without -fno-math-errno on every
+  module and the link, 3 interleaved rounds:
+      without   19.88  19.69  19.67   (average 19.74 s, CPU 155.7)
+      with      19.94  19.69  19.68   (average 19.77 s, CPU 155.7)
+      Rust      19.22  18.98  18.97   (average 19.06 s, CPU 150.1)
+
+  restrict: ruled out, see above (first session).
+
+STILL OPEN
+  Ez under GCC is 3.2% behind Rust on 8 threads and was 2.3% behind on 7. The eighth
+  thread (the second half of a core) takes 0.55 s off Rust and about 0.26 s off Ez, and
+  Ez's CPU time goes from about Rust's (138 against 134.5) to above it (155.6 against 150.0).
+  Why is not known.
+
+RAW RUNS, SECOND SESSION (round, binary, render s, wall s, user s, sys s)
+  1  ez-gcc-Params                19.616437     20.27 155.38 0.54
+  1  ez-gcc-Tuple                 19.600608     20.25 155.28 0.58
+  1  ez-gcc-Params-inline4000     19.643343     20.29 155.66 0.56
+  1  ez-gcc-Tuple-inline4000      19.766974     20.42 154.87 0.62
+  1  ez-clang-Params              21.674210     21.98 170.69 0.57
+  1  ez-clang-Tuple               21.694023     21.99 169.52 0.58
+  1  ez-clang-Params-inline4000   21.666744     21.96 169.81 0.60
+  1  ez-clang-Tuple-inline4000    21.736147     22.03 170.72 0.61
+  1  rust                         19.090158194  19.42 149.47 0.57
+  2  ez-gcc-Params                19.835471     20.48 155.16 0.60
+  2  ez-gcc-Tuple                 19.777890     20.43 155.33 0.62
+  2  ez-gcc-Params-inline4000     19.860114     20.52 155.34 0.65
+  2  ez-gcc-Tuple-inline4000      19.928450     20.58 154.94 0.60
+  2  ez-clang-Params              21.733643     22.03 170.76 0.56
+  2  ez-clang-Tuple               21.547598     21.84 170.78 0.59
+  2  ez-clang-Params-inline4000   21.527703     21.82 170.88 0.61
+  2  ez-clang-Tuple-inline4000    21.582812     21.88 171.34 0.58
+  2  rust                         18.984812309  19.31 150.62 0.54
+  3  ez-gcc-Params                19.678180     20.33 156.38 0.59
+  3  ez-gcc-Tuple                 19.653147     20.31 156.31 0.59
+  3  ez-gcc-Params-inline4000     19.717550     20.37 156.68 0.57
+  3  ez-gcc-Tuple-inline4000      19.698876     20.35 156.49 0.59
+  3  ez-clang-Params              21.658873     21.96 171.09 0.56
+  3  ez-clang-Tuple               21.570023     21.86 170.93 0.60
+  3  ez-clang-Params-inline4000   21.569787     21.86 171.04 0.55
+  3  ez-clang-Tuple-inline4000    21.716399     22.02 171.91 0.58
+  3  rust                         19.121444639  19.45 149.78 0.56
+
+
+THIRD SESSION, same day: where the remaining gap is (Ez at 758dd404, GCC, Params; one run each)
+  Both programs restricted with taskset. Rust starts as many threads as it has CPUs; Ez
+  starts its usual 8 and they share the CPUs given (which costs nothing: see the first row).
+
+  CPUs given                         Ez render s   Rust render s   Ez CPU s   Rust CPU s
+  ---------------------------------  -----------   -------------   --------   ----------
+  one CPU (0)                           79.39          79.59         79.4        79.3
+  two separate cores (0 and 2)          40.17          40.33         80.3        80.3
+  both threads of one core (0 and 1)    74.49          71.92        148.6       143.2
+
+  On whole cores Ez and Rust are equal (Ez 0.3 to 0.4% ahead, inside the noise). The gap
+  appears only when two threads share a core: Rust is 3.5% faster there, the same size as
+  the gap on all 8 threads (3.2%). Two threads on one core do the work of 1.107 cores for
+  Rust and 1.066 for Ez.
+  So the code GCC makes from Ez's C is as fast as Rust's by itself and loses more when a
+  core is shared. Why is not measured (perf is not installed). A guess: it runs more
+  instructions that load and store (struct arguments by value, results through ez_result)
+  for the same arithmetic, which is free while a thread has the core to itself and not
+  when it shares the core's load and store capacity with a second thread.
+  This corrects "STILL OPEN" above: the gap is not there on 7 threads because of the code,
+  it is there because 6 of those 7 threads share a core too.
+
+
+FOURTH SESSION, same day: hardware counters (perf 7.3.11 in the toolbox container "perf-tools")
+  Same binaries as the third session, on two separate cores (taskset -c 0,2), user space
+  only, one run each. Whole render of 200 frames.
+
+  Counter                                   Ez GCC Params      Rust            Ez / Rust
+  ----------------------------------------  ---------------   ---------------  ---------
+  cycles                                    343.3 billion     343.3 billion      1.00
+  instructions                              917.5 billion     852.0 billion      1.08
+  loads dispatched  (ls_dispatch.ld)        168.2 billion     116.8 billion      1.44
+  stores dispatched (ls_dispatch.store)      11.9 billion       5.3 billion      2.24
+  store-to-load forwards (ls_stlf)           17.7 billion       2.4 billion      7.3
+  mispredicted branches                     276.7 million     274.2 million      1.01
+  L1 data cache load misses                  28.9 million      25.8 million      1.12
+
+  This confirms the guess of the third session. For the same picture the Ez build runs 8%
+  more instructions, 44% more loads and over twice the stores, and reads back a value it
+  has just stored 7 times as often. On a whole core that costs nothing: the cycles are the
+  same to 4 digits. On a shared core the two threads divide the core's load and store
+  capacity, and the build with more memory traffic loses more (3.5%, third session).
+
+  Where: with debug information, 98% of the time is in two functions, Scene.renderFrame
+  and Scene.trace, with everything else inlined into them. Sampling the store-to-load
+  forwards by line of the generated C puts 40% at Benchmark.c:696 and 14% at
+  Ez_Math.c:1832, which are "d.dot()" in Ray.hitSphereNumerator (the sphere test of the
+  shadow and fog loops), 9% in the loop of Scene.isInShadow and 7% in the fog loop.
+  The machine code there reads operands from stack slots (movss 0x24(%rsp), mulss 0x6c(%rsp)).
+  NOT determined: whether those slots are struct values the compiler kept in memory (a
+  receiver is passed as a pointer, "&_d", and "d.dot()" passes "*me" by value as well), or
+  registers spilled because two very large functions hold more live values than the 16
+  vector registers. The line numbers of sampled events are approximate after inlining.
+  Not done: the same sampling for the Rust binary, and the counters on a shared core.
+
+
+FIFTH SESSION, same day: hand tests on the generated C with the counters
+  Ez GCC Params, generated C compiled by hand, two separate cores (taskset -c 0,2), one run
+  each, billions. The movie is the same in every row.
+
+  Build                                         instr.   cycles   loads   stores   forwards
+  --------------------------------------------  ------   ------   -----   ------   --------
+  unchanged                                      917.5    343.2   168.2    11.9      17.8
+  receivers by value (80 methods of V?D, N?D,    917.5    342.8   168.2    11.9      17.8
+    Color: "struct T me" in place of "T* me")
+  noinline on Scene.isInShadow                   999.1    379.7   242.0    26.5      78.1
+  noinline on Obj.blocksLight                   1138.8    381.3   286.9    39.8     133.8
+  noinline on Scene.gatherFog and gatherLight    924.4    345.0   185.2    14.6      28.6
+  Rust, for comparison (fourth session)          852.0    343.3   116.8     5.3       2.4
+
+  Receivers by value change nothing: GCC sees through the pointer once the method is
+  inlined. Less inlining is worse each time, so the stack traffic is not from two functions
+  grown too large.
+
+  The hottest loop, read in the machine code of both (perf annotate): the test of one
+  sphere inside the fog and shadow loops. GCC, from Ez's C: every float loaded and computed
+  alone (subss 0x4(%rdx), subss 0x8(%rdx), subss 0xc(%rdx), mulss ...), 5 loads for each
+  sphere, and the fog brightness sum kept on the stack (addss 0x10(%rsp), movss to
+  0x10(%rsp) on every step). Rust: x and y loaded and computed as a pair (movsd, subps,
+  mulps), 4 loads for each sphere, and the sum in a register (xmm15). Neither has a call,
+  a struct copy or a check in the loop. So what is left is how the two C compilers lay out
+  the same arithmetic, as far as this loop shows; the rest of the two functions was not
+  compared.
