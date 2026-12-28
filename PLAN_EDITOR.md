@@ -184,3 +184,40 @@ The output is one record per line with tab-separated fields, because Ez has no J
 2. Is "no text in the first demo" acceptable, or should `Label` with a bitmap font be part of it?
 3. The tool as an Ez console program over the driver's standard output: agreed?
 4. Names: `ControlBounds2D` (yours) holds an offset and a size. Would you rather split it (`Offset2D`, `Size2D`) so that a size can be used alone?
+
+## 8. What the work showed (2026-12-27)
+
+**Built.**
+
+- `Rain/Examples/Menu`: the button in a panel, written by hand. One entity, two nodes (`as GUI.Panel`, `as GUI.Button`), four aspects, three `all` loops in `Rain.GUI`. `ez run Menu`.
+- `Rain.Ini` (`Library/Rain/Ini.z`): the `.ini` reader and writer in Ez. Sections and keys keep their order, so a file that is loaded and saved reads the same. Comments are dropped on save.
+- `Rain/Tools/Editor`: the editor as a console program in Ez. `Editor gen Title` writes `Title-gen.z` from `Title.ini`; `Editor set Title panel/start Size "200, 60"` changes the resource, saves it and writes the code again; `Editor play Title App` writes the code and runs `ez run App`. An unchanged generated file is not written, so a build has nothing to do.
+- `Rain/Examples/Title`: the same menu made that way. `Title.ini` is the resource, `Title-gen.z` is generated (the entity `Scene` with its nodes and its `init`), `Title.z` is the user's half (`impl Scene` with a field and the click handler), `App.z` is the main loop. `Check.z` runs the scene with no window and clicks the button through `Rain.Input`.
+
+**How a click reaches user code.** The resource says `On pressed = startPressed`. The generated node writes the function its trait asks for, and it calls a function of the scene: `func it.pressed() { me.startPressed() }`. The user writes `startPressed` in `impl Scene`. A missing one is an ordinary compile error in the generated file. This is roadblock answers B and C together, and it needed nothing new from the language.
+
+**Checked.** `Check` prints "Clicked 1" for a click on the button and counts none for a click beside it. The window was checked by sending mouse messages to it and capturing it: that worked on the first run (hover, press, click, panel recolored) and not on later runs, where SDL ignored the posted messages, so the capture shows drawing and layout reliably and clicks only once. Philip should click it himself.
+
+**What was awkward or missing, in the order met.**
+
+1. **A `def` cannot hold a `Vec4`** ("must be a compile-time value"). The button colors are functions.
+2. **`Panel` and `Button` repeat `place`, `bounds` and `mesh`.** Not tried: a trait built on another trait, which is what a `Control` would be.
+3. **A node takes no arguments**, so every rectangle is set in the host's `init`. The editor now writes those lines, which is answer C working as meant.
+4. **Draw order is a stopgap** (section 3). Nothing in a prefab says "over" or "under".
+5. **A field added in an `impl` cannot be given a value where it is declared** ("assign it in an `init`"), and the `init` is in the generated file. So the user's half of a scene can only add fields that start at their default. The resource has a `Ready = name` key in `[Rain]` that makes the generated `init` call a function of the user's; it is the only way in today.
+6. **`init main()` takes no arguments.** The tool reads the C runtime's `__argc` and `__argv`, which exist on Windows only.
+7. **`Ez.Files` and `Ez.OS` are empty.** The tool and `Rain.Ini` use `C.IO.fopen`, `fgets`, `fputs` and `C.Lib.system`. There is no way to list a folder, so the tool cannot find the resources of a project by itself.
+8. **`Text` has no `trim` and no `split`**; both are in `Rain.Ini` for now. `find` gives an `Int` (-1 for none) and every index is a `Count`, so a search is followed by `Count::at` each time.
+9. **A compiler bug, not fixed, worked around.** A module that uses a type of another module only through inference (`for section = file.sections.each()` with `section` an `Ini.Section`, never named) writes C that does not compile: "invalid use of undefined type `struct RainIniSection`", and the `List<Text>` functions it calls are not declared. Naming the type once in the module (a parameter `section Ini.Section`) makes it build. Seen in `Tools/Editor/Editor.z`; not yet reduced to a small test.
+10. **The compiler reads `Title.ini` too**, as the configuration of the module `Title`. It ignores the sections it does not know, but a dot in a header means options (`[C.Linux]`), so a node path is written with a slash: `[Node panel/start]`.
+11. **A guard that worked**: a global of `Rain.Input` cannot be assigned from another module. `Check.z` had to go through functions (`Input.moveMouse`, `pressMouse`), which is better anyway.
+
+**The Ez backend** (`ez write <Name> -Ez`), run over the 15 programs of `Ez.Examples`:
+
+- 7 print without an error (`Hello`, `Blank`, `Iterator`, `While`, `Bracket`, `Buffer`, `Iterators`). The other 8 stop at "Unhandled node type: SendAction", in the library's own modules.
+- None of the printed files is the program again. The backend prints the tree after injection and lowering: a file is wrapped in `module Name { }`, `init main()` is printed as `init()`, every type category is printed as `type`, an `init` shows its injected `var me` and `return me`, and compiler-written functions (`_sent`) are printed with the rest.
+- So it is not a round trip today, and making it one means printing the tree as parsed, before injection, for every construct of the language.
+
+**My view on it:** the tool is an Ez program and cannot call the C# backend, so it writes its Ez as text, and for the shapes an editor generates (a type, its nodes, an `init` of assignments) that is a page of code. I would not repair `Builder_Ez.cs` for the editor. Its value is for the port and for tools that rewrite code, and it should then be rebuilt on the parsed tree with a print, parse, compare test in the suite. This is Philip's call; nothing was changed in the backend.
+
+**Not started:** `ez describe` and diagnostics as data (E2), a window for the tool (E3), IDs, body files.

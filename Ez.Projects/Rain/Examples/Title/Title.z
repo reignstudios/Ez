@@ -1,0 +1,19 @@
+using Rain
+using Ez.Math
+
+# The user's half of the scene `Title`. The editor writes the other half, 'Title-gen.z', from 'Title.ini':
+# the entity `Scene` with its nodes. What the scene does is written here, and the editor never touches this file.
+
+impl Scene
+{
+	var me.clicks Int                   # Starts at 0.
+	
+	# The resource names this function for the button `panel/start`: `On pressed = startPressed`.
+	func me.startPressed()
+	{
+		me.clicks += 1
+		IO.print("Clicked `me.clicks`")
+		if me.clicks % 2 == 1 { me.panel.mesh.color = Vec4(0.30, 0.22, 0.12, 1.0) }
+		else { me.panel.mesh.color = Vec4(0.16, 0.18, 0.22, 1.0) }
+	}
+}

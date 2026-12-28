@@ -1,0 +1,178 @@
+# An `.ini` file, read and written. A cut-down copy of the compiler's own reader (`Ez.Compiler/Parsing/Config.cs`),
+# to be merged with it when the compiler is ported to Ez.
+#
+# What it keeps: sections, `Key = value` lines, `#` comments, and the order of both, so that a file that is loaded
+# and saved again reads the same. What it drops: options after a section name (`[C.Linux]`) and everything about
+# targets. A header is one text, dots and all. Comments are not kept.
+
+# A value with no leading or trailing blanks.
+func trim(text Text) out Text
+{
+	var start Count = 0
+	var end Count = text.count
+	for start < end and isBlank(text.string[start]) { start += 1 }
+	for end > start and isBlank(text.string[end - 1]) { end -= 1 }
+	return text.slice(start, end - start)
+}
+
+func isBlank(c Char) Bool
+{
+	return c == ' ' or c == '\t' or c == '\r' or c == '\n'
+}
+
+# The parts of a list value, `a, b, c`, each trimmed.
+func split(text Text, separator Text) out List<Text>
+{
+	out parts = List<Text>()
+	var start Count = 0
+	for {
+		var at = text.findFrom(separator, start)
+		if at < 0 { break }
+		parts.add(trim(text.slice(start, Count::at - start)))
+		start = Count::at + separator.count
+	}
+	parts.add(trim(text.slice(start, text.count - start)))
+	return parts
+}
+
+object Section
+{
+	var me.header Text
+	var me.keys List<Text>
+	var me.values List<Text>
+	
+	init(header Text)
+	{
+		me.header = header
+		me.keys = List<Text>()
+		me.values = List<Text>()
+	}
+	
+	func me.indexOf(key Text) Int
+	{
+		var i Count = 0
+		for i < me.keys.count {
+			if me.keys[i] == key { return Int::i }
+			i += 1
+		}
+		return -1
+	}
+	
+	func me.has(key Text) Bool { return me.indexOf(key) >= 0 }
+	
+	# The value of `key`, or `fallback` when the section does not have it.
+	func me.get(key Text, fallback Text) out Text
+	{
+		var i = me.indexOf(key)
+		if i < 0 { return copy fallback }
+		return copy me.values[Count::i]
+	}
+	
+	func me.set(key Text, value Text)
+	{
+		var i = me.indexOf(key)
+		if i < 0 {
+			me.keys.add(copy key)
+			me.values.add(copy value)
+		}
+		else { me.values[Count::i] = copy value }
+	}
+}
+
+object File
+{
+	var me.sections List<Section>
+	
+	init() { me.sections = List<Section>() }
+	
+	# Reads a file. Fails when it cannot be opened.
+	init(path Text)
+	{
+		me.sections = List<Section>()
+		
+		var stream = C.IO.fopen(path, "r")
+		if !stream { fail }
+		
+		var buffer = C.Char*::C.Lib.malloc(4096)
+		var current = -1
+		for C.IO.fgets(buffer, 4096, stream) != nil {
+			var line = trim(Text(buffer))
+			if line.isEmpty() or line.startsWith("#") { continue }
+			
+			if line.startsWith("[") and line.endsWith("]") {
+				var header = trim(line.slice(1, line.count - 2))
+				current = me.indexOf(header)
+				if current < 0 {
+					me.sections.add(Section(header))
+					current = Int::me.sections.count - 1
+				}
+				continue
+			}
+			
+			var equals = line.find("=")
+			if current >= 0 and equals > 0 {
+				var key = trim(line.slice(0, Count::equals))
+				var value = trim(line.slice(Count::equals + 1, line.count - Count::equals - 1))
+				me.sections[Count::current].set(key, value)
+			}
+		}
+		
+		C.Lib.free(buffer)
+		C.IO.fclose(stream)
+	}
+	
+	func me.indexOf(header Text) Int
+	{
+		var i Count = 0
+		for i < me.sections.count {
+			if me.sections[i].header == header { return Int::i }
+			i += 1
+		}
+		return -1
+	}
+	
+	func me.has(header Text) Bool { return me.indexOf(header) >= 0 }
+	
+	# The section with this header. It is added when the file does not have it.
+	func me.section(header Text) ref Section
+	{
+		var i = me.indexOf(header)
+		if i < 0 {
+			me.sections.add(Section(header))
+			i = Int::me.sections.count - 1
+		}
+		return me.sections[Count::i]
+	}
+	
+	func me.get(header Text, key Text, fallback Text) out Text
+	{
+		var i = me.indexOf(header)
+		if i < 0 { return copy fallback }
+		return me.sections[Count::i].get(key, fallback)
+	}
+	
+	func me.set(header Text, key Text, value Text)
+	{
+		me.section(header).set(key, value)
+	}
+	
+	# Writes the file: sections and keys in the order they have. Fails when it cannot be opened.
+	func me.save(path Text)
+	{
+		var stream = C.IO.fopen(path, "w")
+		if !stream { fail }
+		
+		var first = true
+		for section = me.sections.each() {
+			if !first { C.IO.fputs("\n", stream) }
+			first = false
+			C.IO.fputs("[" + section.header + "]\n", stream)
+			var i Count = 0
+			for i < section.keys.count {
+				C.IO.fputs(section.keys[i] + " = " + section.values[i] + "\n", stream)
+				i += 1
+			}
+		}
+		C.IO.fclose(stream)
+	}
+}

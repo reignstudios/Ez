@@ -1,0 +1,35 @@
+using Rain
+using Ez.Math
+
+# The scene `Title` without a window: it moves the mouse over the button and clicks, and prints what happened.
+# `ez run Check`, after the editor has written 'Title-gen.z'. Nothing here needs a GPU.
+
+init main()
+{
+	ref scene = Title.Scene()
+	
+	GUI.update()
+	IO.print("Button at `scene.panel.start.place.position.x`, `scene.panel.start.place.position.y`")
+	
+	# Over the button, button down.
+	Input.beginFrame()
+	Input.moveMouse(scene.panel.start.place.position + Vec2(5, 5))
+	Input.pressMouse()
+	GUI.update()
+	IO.print("Hovered `scene.panel.start.input.hovered`, pressed `scene.panel.start.input.pressed`")
+	
+	# Button up: a click.
+	Input.beginFrame()
+	Input.releaseMouse()
+	GUI.update()
+	
+	# Away from it, down and up: no click.
+	Input.beginFrame()
+	Input.moveMouse(Vec2(1, 1))
+	Input.pressMouse()
+	GUI.update()
+	Input.beginFrame()
+	Input.releaseMouse()
+	GUI.update()
+	IO.print("Clicks `scene.clicks`")
+}

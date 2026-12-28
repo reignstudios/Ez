@@ -6,13 +6,15 @@ Each folder is one program. Build and run it from inside its folder:
 ez run <Name>
 ```
 
-`<Name>` is the name of the folder's `.ini` file: `Demo` in `Shapes`, `Game` in `Astroids`, `Physics`, `Hello`, `Planet` in `Planets`, `Fleet`, `Menu`, and `Skinning` in `Animation`.
+`<Name>` is the name of the folder's `.ini` file: `Demo` in `Shapes`, `Game` in `Astroids`, `Physics`, `Hello`, `Planet` in `Planets`, `Fleet`, `Menu`, `App` in `Title`, and `Skinning` in `Animation`.
+
+`Title` is `Menu` with its scene made by the editor tool (`Rain/Tools/Editor`, built with `ez build Editor` in its folder). `Title-gen.z` is written from `Title.ini` by `Editor gen Title`, run in the `Title` folder, and is in the repository so that the example builds without the tool. `ez run Check` there runs the scene with no window.
 
 ## Shaders
 
 The examples load compiled shaders from `bin/Shaders` at run time.
 
-`Hello`, `Shapes`, `Physics`, `Planets` and `Fleet` use a shader written in Ez (`Rain.Shaders.VertColor`, in `Library/Rain/Shaders-Unlit.z`), which they hand to the render pipe by name. `Menu` uses `Rain.Shaders.Flat` (`Library/Rain/Shaders-Flat.z`) the same way. `ez build` writes and compiles it with the program, which needs `glslangValidator` on the `PATH`. They have no `SConstruct`.
+`Hello`, `Shapes`, `Physics`, `Planets` and `Fleet` use a shader written in Ez (`Rain.Shaders.VertColor`, in `Library/Rain/Shaders-Unlit.z`), which they hand to the render pipe by name. `Menu` and `Title` use `Rain.Shaders.Flat` (`Library/Rain/Shaders-Flat.z`) the same way. `ez build` writes and compiles it with the program, which needs `glslangValidator` on the `PATH`. They have no `SConstruct`.
 
 `Astroids` has its own shaders, also written in Ez (`Game/Shaders.z`): the one that draws its meshes, the one that draws its dust, and five compute stages that move its particles.
 

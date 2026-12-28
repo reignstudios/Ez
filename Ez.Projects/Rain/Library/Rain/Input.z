@@ -15,26 +15,35 @@ func beginFrame()
 	mouseReleased = false
 }
 
+# What `handle` does for each kind of event. A test calls these directly, with no window.
+func moveMouse(position Vec2) { mousePosition = position }
+
+func pressMouse()
+{
+	mouseDown = true
+	mousePressed = true
+}
+
+func releaseMouse()
+{
+	mouseDown = false
+	mouseReleased = true
+}
+
 # `viewHeight` is the height of the window, which turns SDL's y (down from the top) into y up.
 func handle(event SDL.Event, viewHeight Num)
 {
 	match event.type {
 		SDL.EventType.mouse_motion {
-			mousePosition = Vec2(event.motion.x, viewHeight - event.motion.y)
+			moveMouse(Vec2(event.motion.x, viewHeight - event.motion.y))
 		}
 		SDL.EventType.mouse_button_down {
-			mousePosition = Vec2(event.button.x, viewHeight - event.button.y)
-			if event.button.button == SDL.button_left {
-				mouseDown = true
-				mousePressed = true
-			}
+			moveMouse(Vec2(event.button.x, viewHeight - event.button.y))
+			if event.button.button == SDL.button_left { pressMouse() }
 		}
 		SDL.EventType.mouse_button_up {
-			mousePosition = Vec2(event.button.x, viewHeight - event.button.y)
-			if event.button.button == SDL.button_left {
-				mouseDown = false
-				mouseReleased = true
-			}
+			moveMouse(Vec2(event.button.x, viewHeight - event.button.y))
+			if event.button.button == SDL.button_left { releaseMouse() }
 		}
 	}
 }
