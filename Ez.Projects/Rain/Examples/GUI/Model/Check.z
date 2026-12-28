@@ -1,0 +1,42 @@
+using Rain
+using Ez.Math
+
+# The scene `Yard` without a window: it clicks rows of the outline through `Rain.Input`, and prints what the model shows.
+# `ez run Check`, after the editor has written 'Yard-gen.z'. Nothing is drawn, so the meshes are never made.
+
+func click(at Vec2)
+{
+	Input.beginFrame()
+	Input.moveMouse(at)
+	Input.pressMouse()
+	GUI.update()
+	Input.beginFrame()
+	Input.releaseMouse()
+	GUI.update()
+}
+
+func show(scene Yard.Scene)
+{
+	Model.update(0.5)
+	IO.print("left `scene.ship.left.shown.visible`, left a `scene.ship.left.a.shown.visible`, right a `scene.ship.right.a.shown.visible`, light `scene.outline.row1.light.mesh.color.x`")
+}
+
+init main()
+{
+	ref scene = Yard.Scene()
+	GUI.layout()
+	show(scene)
+	IO.print("left a at `scene.ship.left.a.place.position.x`, `scene.ship.left.a.place.position.z`")
+	
+	# The second row is the left wing. Turning it off hides its two craft with it.
+	click(scene.outline.row1.toggle.place.position + Vec2(3, 3))
+	show(scene)
+	click(scene.outline.row1.toggle.place.position + Vec2(3, 3))
+	show(scene)
+	
+	# The user's button.
+	click(scene.halt.place.position + Vec2(3, 3))
+	IO.print("spin `scene.ship.local.spin`")
+	click(scene.halt.place.position + Vec2(3, 3))
+	IO.print("spin `scene.ship.local.spin`")
+}

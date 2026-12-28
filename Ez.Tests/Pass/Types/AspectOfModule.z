@@ -1,0 +1,21 @@
+# An aspect of another module, written with its module where the entity declares the field.
+module Kit
+{
+	aspect Mark { var me.n Int }
+	trait Tagged { var me.mark Kit.Mark }
+}
+
+entity Thing
+{
+	var me.mark Kit.Mark
+	var me.part as Kit.Tagged { }
+	init() { me.mark = Kit.Mark()  me.mark.n = 2  me.part.mark.n = 3 }
+}
+
+init main()
+{
+	Thing()
+	var sum = 0
+	all mark Kit.Mark { sum += mark.n }
+	IO.print("sum `sum`")
+}

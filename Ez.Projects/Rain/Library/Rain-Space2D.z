@@ -44,6 +44,7 @@ aspect InputRect2D
 aspect DragHandle2D
 {
 	var me.moved Vec2       # How far it has been dragged in all.
+	var me.held Bool        # It was held in the frame before this one.
 }
 
 # A window seen flat: one unit is one pixel, the origin is its bottom left corner and y is up.

@@ -8,7 +8,7 @@ ez run <Name>
 
 `<Name>` is the name of the folder's `.ini` file: `Demo` in `Shapes`, `Game` in `Astroids`, `Physics`, `Hello`, `Planet` in `Planets`, `Fleet`, and `Skinning` in `Animation`. The GUI examples are grouped in `GUI`: `Menu` in `GUI/Menu`, and `App` in `GUI/Title` and in `GUI/Panels`.
 
-`Title` is `Menu` with its scene made by the editor tool (`Rain/Tools/Editor`, built with `ez build Editor` in its folder). `Title-gen.z` is written from `Title.ini` by `Editor gen Title`, run in the `GUI/Title` folder, and is in the repository so that the example builds without the tool. `ez run Check` there runs the scene with no window. `Panels` is made the same way from `Desk.ini`: three windows that are dragged by their bars.
+`Title` is `Menu` with its scene made by the editor tool (`Rain/Tools/Editor`, built with `ez build Editor` in its folder). `Title-gen.z` is written from `Title.ini` by `Editor gen Title`, run in the `GUI/Title` folder, and is in the repository so that the example builds without the tool. `ez run Check` there runs the scene with no window. `Panels` is made the same way from `Desk.ini`: three windows that are dragged by their bars. `Model` (`App` in `GUI/Model`, from `Yard.ini`) draws a ship of parts in 3D with a window that lists the parts and hides or shows each.
 
 ## Shaders
 

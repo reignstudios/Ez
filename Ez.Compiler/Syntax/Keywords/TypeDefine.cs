@@ -2412,7 +2412,9 @@ public class TypeDefine : KeyDefine
 		{
 			var fieldTypeDef = slot.field.getTypeDefine()!;
 
-			var array = code.injectVarDefine(Token.Name(slot.arrayName), fieldTypeDef.nameToken, [Token.ArrayPointer], this.ownModule, this, true);
+			// The aspect may be of another module, written with its module (`var me.mark Kit.Mark`): its name is bound here.
+			var arrayType = new TypeName(fieldTypeDef.nameToken, null, [Token.ArrayPointer]) { define = fieldTypeDef, isPrebound = true };
+			var array = code.injectVarDefine(Token.Name(slot.arrayName), arrayType, this.ownModule, this, true);
 			array.resolveStructure(this.ownModule, code, null);
 		}
 	}
@@ -2694,7 +2696,7 @@ public class TypeDefine : KeyDefine
 										),
 										Token.OpenParameter,
 										Token.CloseParameter,
-										new Node[] { new TypeName(varTypeToken, null, null) }
+										new Node[] { new TypeName(varTypeToken, null, null) { define = varTypeDef, isPrebound = true } }
 									)
 								)
 							}

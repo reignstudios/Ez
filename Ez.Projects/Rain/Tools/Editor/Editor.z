@@ -93,6 +93,35 @@ func vector(name Text, value Text) out Text
 	return name + "(" + value + ")"
 }
 
+# `ship/left/a` as `ship.left.a`.
+func dotted(path Text) out Text
+{
+	out text = Text("")
+	var from Count = 0
+	for {
+		var slash = path.findFrom("/", from)
+		if slash < 0 { break }
+		text += path.slice(from, Count::slash - from) + "."
+		from = Count::slash + 1
+	}
+	text += path.slice(from, path.count - from)
+	return text
+}
+
+# How many nodes `path` is below `root`: 0 for `root` itself.
+func depthBelow(root Text, path Text) Int
+{
+	var depth = 0
+	var from = root.count
+	for {
+		var slash = path.findFrom("/", from)
+		if slash < 0 { break }
+		depth += 1
+		from = Count::slash + 1
+	}
+	return depth
+}
+
 func tabs(depth Int) out Text
 {
 	out text = Text("")
@@ -186,20 +215,18 @@ object Generator
 		# in `impl me.path.to.node { }` inside an `impl` of the scene.
 		
 		# The values of the node, assigned by the scene's `init` through its path.
-		var target = Text("\t\tme.")
-		var from Count = 0
-		for {
-			var slash = path.findFrom("/", from)
-			if slash < 0 { break }
-			target += path.slice(from, Count::slash - from) + "."
-			from = Count::slash + 1
-		}
-		target += path.slice(from, path.count - from)
+		var target = "\t\tme." + dotted(path)
 		
 		# `Name = teal` gives the node a name of its own in the scene: `def me.teal = me.colors.cool.teal`.
 		if section.has("Name") {
 			me.names += "\tdef me." + section.get("Name", "") + " = " + target.slice(2, target.count - 2) + "\n"
 		}
+		
+		# A part of a model (`Rain.Model`). Its mesh has no default, so it comes before the part is used.
+		if section.has("Mesh") { me.setup += target + ".mesh = MeshInstance3D(Model." + section.get("Mesh", "cube") + ")\n" }
+		if section.has("Position") { me.setup += target + ".local.position = " + vector("Vec3", section.get("Position", "0, 0, 0")) + "\n" }
+		if section.has("Spin") { me.setup += target + ".local.spin = " + section.get("Spin", "0") + "\n" }
+		if section.has("Scale") { me.setup += target + ".scale.value = " + section.get("Scale", "1") + "\n" }
 		
 		if section.has("Offset") or section.has("Size") {
 			me.setup += target + ".bounds.set(" + vector("Vec2", section.get("Offset", "0, 0")) + ", " + vector("Vec2", section.get("Size", "0, 0")) + ")\n"
@@ -208,7 +235,53 @@ object Generator
 			me.setup += target + ".mesh.color = " + vector("Vec4", section.get("Color", "1, 1, 1, 1")) + "\n"
 		}
 		
+		# `Outline = ship`: this control lists the parts of the model at that node, one row each.
+		if section.has("Outline") { me.outline(file, path, section.get("Outline", ""), depth + 1) }
+		
 		me.nodes(file, path, depth + 1)
 		me.code += indent + "}\n"
+	}
+	
+	# A row for each part at `root` and below it, under the control at `path`: a light that shows whether the
+	# part is drawn, and a button that turns it on and off. The rows are written here in full, the button's
+	# function too, since they follow from the model and hold nothing of the user's.
+	func me.outline(file Ini.File, path Text, root Text, depth Int)
+	{
+		var index = 0
+		for section = file.sections.each() { index = me.outlineRow(section, path, root, depth, index) }
+	}
+	
+	func me.outlineRow(section Ini.Section, path Text, root Text, depth Int, index Int) Int
+	{
+		if !section.has("Mesh") { return index }
+		var isRoot = section.header == "Node " + root
+		if !isRoot and !section.header.startsWith("Node " + root + "/") { return index }
+		
+		var part = section.header.slice(5, section.header.count - 5)
+		var below = depthBelow(root, part)
+		var indent = tabs(depth)
+		var row = Text("row`index`")
+		var control = "me." + dotted(path)
+		
+		me.code += indent + "\n"
+		me.code += indent + "var it." + row + " as GUI.Panel        # " + part + "\n"
+		me.code += indent + "{\n"
+		me.code += indent + "\tvar it.light as GUI.Panel { }\n"
+		me.code += indent + "\tvar it.toggle as GUI.Button\n"
+		me.code += indent + "\t{\n"
+		me.code += indent + "\t\tfunc it.pressed() { Model.toggle(me." + dotted(part) + ".shown, " + control + "." + row + ".light.mesh) }\n"
+		me.code += indent + "\t}\n"
+		me.code += indent + "}\n"
+		
+		# Rows run down from under the bar, each further in for a part deeper in the model.
+		var target = "\t\t" + control + "." + row
+		var inset = Text("`8 + below * 14`")
+		var width = control + ".bounds.size.x - " + Text("`16 + below * 14`")
+		me.setup += target + ".bounds.set(Vec2(" + inset + ", " + control + ".bounds.size.y - " + Text("`58 + index * 30`") + "), Vec2(" + width + ", 26))\n"
+		me.setup += target + ".mesh.color = Vec4(0.10, 0.11, 0.13, 1)\n"
+		me.setup += target + ".light.bounds.set(Vec2(5, 5), Vec2(16, 16))\n"
+		me.setup += target + ".light.mesh.color = Model.lightOn()\n"
+		me.setup += target + ".toggle.bounds.set(Vec2(26, 4), Vec2(" + width + " - 31, 18))\n"
+		return index + 1
 	}
 }

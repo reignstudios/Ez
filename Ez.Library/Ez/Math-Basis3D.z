@@ -83,6 +83,18 @@ struct Basis3D
 	
 	# ---
 	
+	# A turn around the up axis by `angle`, in radians.
+	func aroundY(angle Num) Basis3D
+	{
+		var c = angle.cos()
+		var s = angle.sin()
+		return Basis3D(
+			Vec3(c, 0,-s),
+			Vec3(0, 1, 0),
+			Vec3(s, 0, c)
+		)
+	}
+	
 	# A basis whose `y` points along `direction`, with `z` as near to `toward` as it can be.
 	# For something drawn with its tip on `y` that should point where it goes and show its face to `toward`.
 	func alongY(direction Vec3, toward Vec3) Basis3D

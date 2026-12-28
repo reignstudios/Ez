@@ -1,0 +1,86 @@
+using Rain
+using Rain.Shaders
+using Ez.Math
+
+# A model and the window that lists it, in one scene: see `Yard.ini`, `Yard-gen.z` and `Yard.z`.
+# The ship is drawn in 3D. Each row of the window stands for one part of it, and its button hides or shows that part.
+#
+# Write the scene's code and run, from this folder:  ..\..\..\Tools\Editor\bin\Editor.exe play Yard App
+#
+# Y is up in both: in the window the origin is its bottom left corner.
+
+var context Context
+var pipe3D RenderPipe
+var pipe2D RenderPipe
+ref camera Camera3D!
+
+var prevTime Num = 0
+
+def basePath = "bin/Shaders"
+
+init main()
+{
+	context = Context("Model", 1000, 660, SDL.window_resizable)
+	pipe3D = RenderPipe(context, true, basePath, Shaders.VertColor, false)
+	pipe2D = RenderPipe(context, basePath, Shaders.Flat)
+	GUI.setup(context)
+	Model.setup(context)
+	
+	camera = Camera3D(context, 0.35)
+	camera.lookFrom(Vec3(0.0, 9.0, 16.0), Vec3.zero)
+	
+	Yard.Scene()
+	GUI.layout()
+	
+	prevTime = SDL.getTicks() / 1000.0
+	run()
+}
+
+func run()
+{
+	for {
+		var viewSize = context.getViewSize()
+		
+		Input.beginFrame()
+		var event SDL.Event
+		for SDL.pollEvent(event) {
+			match event.type {
+				SDL.EventType.quit { return }
+				SDL.EventType.key_down {
+					if event.key.scancode == SDL.scancode_escape { return }
+				}
+			}
+			Input.handle(event, viewSize.height)
+		}
+		
+		var newTime = SDL.getTicks() / 1000.0
+		var delta = newTime - prevTime
+		prevTime = newTime
+		
+		GUI.update()
+		Model.update(delta)
+		render(viewSize)
+	}
+}
+
+# One frame: the model with depth, then the controls over it without.
+func render(viewSize ViewSize)
+{
+	var step = RenderStep(context)
+	if !step.hasTarget() {
+		step.submit()
+		return
+	}
+	
+	step.begin(pipe3D, true, true)
+	var pass3D = RenderPass(pipe3D, step)
+	Model.draw(step, pass3D, camera.viewPort)
+	pass3D.end()
+	
+	step.begin(pipe2D, false, false)
+	var pass2D = RenderPass(pipe2D, step, false)
+	GUI.draw(step, pass2D, viewSize)
+	pass2D.end()
+	
+	step.submit()
+}

@@ -58,24 +58,29 @@ func setup(context Context)
 	quad = MeshResource2D(context) !? fatal "GUI setup failed"
 }
 
+# The mouse is read against the places of the last frame, which is what was on screen when it clicked. What a
+# click or a drag moves is then placed in this frame.
 func update()
 {
+	input()
 	drag()
 	layout()
-	input()
 }
 
 # A bar that is held moves the control above it by as much as the mouse moved. Before `layout`, so that everything
-# under that control follows in the same frame. A program with no drag bar has nothing for this loop: 'GUI.ini'
+# under that control follows in the same frame. `setup` of a scene is followed by one `layout()`, or its first frame
+# has every control at the origin. A program with no drag bar has nothing for this loop: 'GUI.ini'
 # allows that.
 func drag()
 {
 	all input InputRect2D, handle DragHandle2D, up owner ControlBounds2D
 	{
-		if input.pressed {
+		# Not in the frame it is first held: the mouse came to the bar in that one.
+		if input.pressed and handle.held {
 			owner.offset += Input.mouseDelta
 			handle.moved += Input.mouseDelta
 		}
+		handle.held = input.pressed
 	}
 }
 

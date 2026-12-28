@@ -297,3 +297,30 @@ Still open from section 9: a value for a field declared in an `impl`, values of 
 
 **One trait per event.** It works today for nodes, with no pointer to a node: an `all` loop takes a trait as a parameter and visits only the nodes that implement it (`all input InputRect2D, button Button`). The table is found per row, so a node costs nothing for it. So `impl as SliderChanged { }` in the nodes that care, and one loop per event in the library, is possible now. With `EmptyAll = Allow` a program where no node handles an event still builds. What is missing is only a reference to a node as a trait outside a loop (Philip's fat pointer: instance and offset, three words when weak). Nothing in the GUI so far needs one.
 
+## 14. The Model demo (2026-12-28)
+
+`Rain/Examples/GUI/Model`: one generated scene that holds a ship of seven parts, drawn in 3D, and a window that lists the parts, one row each. `Yard.ini` is the resource, `Yard-gen.z` is generated, `Yard.z` is the user's half, `Check.z` clicks rows with no window.
+
+- **The model is a prefab** as in Fleet: a part is a node that takes `Model.Part` (`Rain.Model`), placed from the part above it with `up parent Place3D?`. The resource gives a part its `Mesh`, `Position`, `Scale` and `Spin`.
+- **The window is made from the model.** `Outline = ship` on a control tells the tool to write a row for each part under `ship`: a light and a button, set in by the part's depth. The button's function is generated too (`Model.toggle(me.ship.left.shown, me.outline.row1.light.mesh)`), since a row follows from the model and holds nothing of the user's. A part that is off hides the parts under it, with `up parent Shown?`.
+- **Both in one type.** The 2D and the 3D nodes are nodes of one entity, and nothing keeps them apart but their aspects: the layout loop sees `Place2D`, the model loop `Place3D`. A generated function reaches from a row to a part through `me`.
+- **One frame, two passes**: `step.begin(pipe3D, true, true)` and a pass with depth, then `step.begin(pipe2D, false, false)` and a pass without. No change to the render code was needed.
+- **The user's half** is one button that stops the ship, a field, and `ready()`, which the generated `init` calls (`Ready = ready`).
+
+**Checked** with `ez run Check`: turning the left wing off hides its two craft and not the right ones, the row's light changes, turning it on restores them, and the user's button stops and starts the spin. One frame was captured and shows the ship and the outline together. Clicking with the real mouse is for Philip.
+
+**Also changed.**
+
+- `GUI.update()` runs input, drag, layout. A drag starts the frame after the bar is first held, or the window jumps by the distance the mouse came.
+- `Basis3D.aroundY(angle)` in `Ez.Library` (the `turnY` of Fleet and Planets, which still have their own).
+- Compiler fix: an aspect written with its module in a host of another module (`var me.mark Kit.Mark`). Two generated type names were looked up by their last name. Test: `AspectOfModule`.
+
+**What it showed.**
+
+1. **The names of a trait's fields are read from the taker**, and here it hurt: `Model.Part` must write `Model.Local3D` for an aspect of its own module, and it works only because the program says `using Rain`. This should change before more library traits are written.
+2. **The outline is static.** It lists the parts the resource had when the code was written. That is right for a model that is one prefab, and it is the wall for anything that is created at run time: a list of the ships of Fleet cannot be made this way. That list is the first control that needs rows made at run time, so it is the next real test of "static first, dynamic by opt-in".
+3. **Generated functions are the editor's answer to "one piece of data, two views"**, and they grow fast: one function per row. A row that knew its part (an `up` from a 2D node to a 3D one, or a reference to a node) would need none. This is the same missing thing as Philip's fat pointer, seen from the editor.
+4. **A row cannot show its part's name**, with no text. The indent carries the structure and nothing else.
+5. **Rows are named `row0`, `row1`**, by their place in the resource. A part added in the middle renames the rows after it; user code that extends a row would break. Names from the part's path would hold.
+6. **A mesh has no default**, so a part cannot be built without `Model.setup` having run, except that nothing checks it: `Check` builds parts on meshes that were never made, and would crash if it drew.
+

@@ -1,0 +1,31 @@
+using Rain
+using Ez.Math
+
+# The user's half of the scene `Yard`. The editor writes the other half, 'Yard-gen.z', from 'Yard.ini':
+# the ship, the window that lists its parts, and what each row of that window does.
+#
+# What is left for this file is what the resource cannot say: the button at the foot of the window stops
+# the ship and starts it again.
+
+impl Scene
+{
+	var me.halted Bool                  # Starts false.
+	var me.speed Num
+	
+	# Called by the scene's `init`, after the editor's values are set.
+	func me.ready()
+	{
+		me.speed = me.ship.local.spin
+	}
+	
+	impl me.halt
+	{
+		func it.pressed()
+		{
+			me.halted = !me.halted
+			if me.halted { me.ship.local.spin = 0.0 }
+			else { me.ship.local.spin = me.speed }
+			IO.print("halted `me.halted`")
+		}
+	}
+}

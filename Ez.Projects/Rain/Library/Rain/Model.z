@@ -1,0 +1,98 @@
+using Ez.Math
+
+# A model made of prefab nodes. A part is a node of some host that takes `Part`: a mesh at a place that is
+# measured from the part above it. Parts in parts make the model.
+#
+# Each frame the program calls `update(delta)`, and `draw(step, pass, port)` inside a render pass of a 3D pipe.
+
+# Where a part is, seen from the part above it, and how it turns around its up axis.
+aspect Local3D
+{
+	var me.position Vec3
+	var me.turn Num             # The angle now, in radians.
+	var me.spin Num             # Radians a second.
+}
+
+# Whether a part is drawn. A part that is off hides the parts under it too.
+aspect Shown
+{
+	var me.on Bool              # What was asked for this part.
+	var me.visible Bool         # What comes of it: on, and everything above it on.
+	
+	init()
+	{
+		me.on = true
+		me.visible = true
+	}
+}
+
+trait Part
+{
+	var me.place Place3D
+	var me.local Model.Local3D          # Named from the program that takes the trait.
+	var me.scale Scale1D
+	var me.mesh MeshInstance3D
+	var me.shown Model.Shown
+}
+
+# The meshes a part can have.
+var cubePreset MeshPreset3D
+var cube MeshResource3D
+var triPreset MeshPreset3D
+var tri MeshResource3D
+
+func setup(context Context)
+{
+	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
+	cube = MeshResource3D(context, cubePreset) !? fatal "Model setup failed"
+	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
+	tri = MeshResource3D(context, triPreset) !? fatal "Model setup failed"
+}
+
+func update(delta Num)
+{
+	all local Local3D { local.turn += local.spin * delta }
+	
+	# Local to world, parents first.
+	all place Place3D, local Local3D, up parent Place3D?
+	{
+		var turn = Basis3D.aroundY(local.turn)
+		if parent {
+			place.basis = parent.basis.transform(turn)
+			place.position = parent.position + parent.basis.transform(local.position)
+		}
+		else {
+			place.basis = turn
+			place.position = local.position
+		}
+	}
+	
+	all shown Shown, up parent Shown?
+	{
+		if parent { shown.visible = shown.on and parent.visible }
+		else { shown.visible = shown.on }
+	}
+}
+
+func draw(step RenderStep, pass RenderPass, port ViewPort)
+{
+	all place Place3D, scale Scale1D, mesh MeshInstance3D, shown Shown
+	{
+		if shown.visible {
+			MeshInstance3D.pushTo(step, port, place.position, place.basis, scale.value)
+			mesh.drawTo(pass)
+		}
+	}
+}
+
+# The colors of the light beside a part's row: on, and off.
+func lightOn() Vec4 { return Vec4(0.35, 0.85, 0.45, 1.0) }
+func lightOff() Vec4 { return Vec4(0.30, 0.12, 0.12, 1.0) }
+
+# Turns a part on or off, and shows it on the rectangle that stands for it.
+func toggle(shown Shown, light MeshInstance2D)
+{
+	shown.on = !shown.on
+	if shown.on { light.color = lightOn() }
+	else { light.color = lightOff() }
+}
