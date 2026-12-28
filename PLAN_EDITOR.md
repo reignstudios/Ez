@@ -324,3 +324,16 @@ Still open from section 9: a value for a field declared in an `impl`, values of 
 5. **Rows are named `row0`, `row1`**, by their place in the resource. A part added in the middle renames the rows after it; user code that extends a row would break. Names from the part's path would hold.
 6. **A mesh has no default**, so a part cannot be built without `Model.setup` having run, except that nothing checks it: `Check` builds parts on meshes that were never made, and would crash if it drew.
 
+## 15. Theory: the mesh cache and the split of the transform (2026-12-28, nothing decided)
+
+Philip's direction: `Model.draw()` should read a mesh instance cache and not walk every part; `Shown.visible` goes, and `Shown.on` says whether the cache holds the part; the transform walk is **not** to be changed yet; `up parent Place3D?` costs a check per row; the transform might split into `LocalPlace3D`/`WorldPlace3D` (1) or into position and rotation as well (2), with a dirty marker of some name. No code is written for this yet.
+
+My notes:
+
+- **A cache entry cannot refer to a node.** Nothing in the language refers to a node from outside a loop. So a cache today holds values (a world matrix and a mesh), filled every frame by a gather loop that still visits every row: it splits "what is seen" from "draw it" and gives sorting, batching and culling a place, and it does not skip hidden branches. A cache whose entries stay (added when a part turns on, removed when it turns off) needs a reference to a node, and turning a branch off needs "every node under this one", which no loop gives either.
+- **The optional `up` is not a check per row in principle.** Rows come in groups of one node of one host type, and whether a group has a node above is known when the program is compiled. The check can be made once per group. To verify in the generated C.
+- **Version 1 removes the optional.** A root has `WorldPlace3D` only; a part has `LocalPlace3D` and `WorldPlace3D`. `all world WorldPlace3D, local LocalPlace3D, up parent WorldPlace3D` visits exactly the parts that have a parent, since an `up` that is not optional matches only those. Open: a prefab used both as a root and as a part has a local place and no parent, and no loop can ask for "nothing above" (`!up`).
+- **Version 2** pays in every loop that composes a transform (four parameters and two `up`), and gains where a system reads positions alone (culling, broad phase). Aspects are already stored one array each, so version 1 loses nothing there. From memory, not looked up: Unity's Entities went from split components to one `LocalTransform`, and Bevy has `Transform` and `GlobalTransform`.
+- **A dirty marker shared by several systems has the question of who clears it.** A counter of the last change, which each reader compares with what it last saw, has no such question.
+- The cache, the dirty list, a row that knows its part (section 14) and a handler on a node all ask for the same thing: **a reference to a node**.
+
