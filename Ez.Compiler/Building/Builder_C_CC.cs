@@ -50,6 +50,11 @@ public static class Builder_C_CC
 	// `[C]` `InlineLimit` of the entry module: the size up to which the C compiler inlines a function. 0 leaves its own limit.
 	internal static int inlineLimit;
 
+	// `-fast`: the small settings for speed that change nothing in what a program computes. Today that is one,
+	// an inline limit of `fastInlineLimit` where no configuration file gives one. The level is chosen by the driver.
+	public static bool fast;
+	internal const int fastInlineLimit = 4000;
+
 	private static readonly string C90Arg = "-std=c90 -pedantic";
 	private static readonly string C99Arg = "-std=c99 -pedantic";
 	private static readonly string C11Arg = "-std=c11 -pedantic";

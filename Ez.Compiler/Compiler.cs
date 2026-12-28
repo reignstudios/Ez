@@ -695,7 +695,7 @@ public class Compiler
 			}
 		}
 
-		Builder_C_CC.inlineLimit = 0;
+		Builder_C_CC.inlineLimit = Builder_C_CC.fast ? Builder_C_CC.fastInlineLimit : 0;
 		if (language == Language.C && mainModule.configFiles != null)
 		{
 			foreach (var config in mainModule.configFiles)

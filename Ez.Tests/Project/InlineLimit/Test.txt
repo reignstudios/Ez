@@ -12,3 +12,31 @@ output sum 5
 in Bad
 fail build Main
 output InlineLimit
+
+# `-fast` is `-O3` with an inline limit of 4000, and the limit of the configuration file wins.
+in App
+pass run Main -fast
+output sum 5
+text bin/cache inline-insns-auto=500
+no-text bin/cache inline-insns-auto=4000
+text bin/cache -O3
+
+in Plain
+pass run Main -fast
+output sum 5
+text bin/cache inline-insns-auto=4000
+text bin/cache -O3
+
+# A level given beside `-fast` is the level, in either order, and the limit stays.
+pass run Main -fast -O2
+text bin/cache inline-insns-auto=4000
+text bin/cache -O2
+no-text bin/cache -O3
+pass run Main -O1 -fast
+text bin/cache inline-insns-auto=4000
+text bin/cache -O1
+no-text bin/cache -O2
+
+# `-O3` alone gives no limit.
+pass run Main -O3
+no-text bin/cache inline-insns

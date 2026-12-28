@@ -76,11 +76,15 @@ A build mode is a set of options for the C compiler. It changes nothing in what 
 | (none) | no optimization options | no optimization options |
 | `-debug` | `-Og` | `/Od /Z7` |
 | `-safe` | `-fno-strict-aliasing` | nothing |
-| `-fast` | the same as `-O3` | the same as `-O3` |
+| `-fast` | `-O3`, and an inline limit of 4000 | `-O3` |
 | `-O0`, `-O1`, `-O2`, `-O3` | `-s -flto` and the level | `/Od`, `/O1 /GL`, `/O2 /GL`, `/O2 /Ob3 /GL`; the link gets `/LTCG` with `/GL` |
 | `-Ofast` | `-s -flto -Ofast` | `/O2 /Ob3 /GL /fp:fast` |
 
-> **Review:** the three named modes have no stated promise. The table is what the driver passes today: `-safe` adds no run-time checks, `-fast` is plain `-O3`, and the default build is not optimized. Decide what `-debug`, `-safe` and `-fast` each guarantee.
+- **`-fast` is the fastest build that computes the same.** It is `-O3` and the small settings that were measured to help and change nothing in what a program computes; it never includes `-Ofast` or another option that changes floating point results. Today it adds one setting: an `InlineLimit` of 4000 ([CallingConventions.md](CallingConventions.md), "Inlining").
+	- **A configuration file wins where it gives the setting**: `InlineLimit` in `[C]` of the entry module is used in place of 4000.
+	- **A level given beside it wins for the level** and the settings stay: `-fast -Ofast` is `-Ofast` with the inline limit, `-fast -O2` is `-O2` with it. The order of the two does not matter.
+
+> **Review:** `-debug` and `-safe` have no stated promise. The table is what the driver passes today: `-safe` adds no run-time checks, and the default build is not optimized. Decide what the two guarantee.
 
 ## C compiler drivers
 

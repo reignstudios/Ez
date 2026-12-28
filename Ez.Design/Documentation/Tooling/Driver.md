@@ -54,7 +54,7 @@ ez build Game -reparse
 - A build reads only the modules the entry module reaches. An error in a file the program does not use is reported by `check`, `test`, `parse` or `-reparse`.
 - `-reparse` reads more and recompiles nothing by itself. `-rebuild` is the option that recompiles.
 - Without a module name, the entry point is found only when exactly one top-level module of the folder declares one.
-- A build mode is a set of options for the C compiler. Today the default build is not optimized, `-fast` is the same as `-O3`, and `-safe` adds no run-time checks. What each mode should promise is not decided.
+- A build mode is a set of options for the C compiler. Today the default build is not optimized and `-safe` adds no run-time checks; what those should promise is not decided. `-fast` is `-O3` with the small settings that make a program faster and compute the same.
 - Use `-rebuild` when in doubt about the cache after changing whether a function can fail.
 
 ## Specification

@@ -64,6 +64,7 @@ static class Program
 		Console.WriteLine("   -O2     -- Compile with -O2 optimization.");
 		Console.WriteLine("   -O3     -- Compile with -O3 optimization.");
 		Console.WriteLine("   -Ofast  -- Compile with -Ofast optimization.");
+		Console.WriteLine("   -fast   -- -O3 and an inline limit of 4000. A level given beside it is used in place of -O3.");
 		Console.WriteLine();
 		Console.WriteLine("  Building:");
 		Console.WriteLine("   -single  -- Build single-threaded.");
@@ -150,6 +151,7 @@ static class Program
 		var allocator = FixedAllocator.Ez;
 		var cCompiler = CCompiler.GCC;
 		var buildMode = BuildMode.Default;
+		Builder_C_CC.fast = false;
 		string? buildDirectory = null;
 		string? cacheDirectory = null;
 		string? targetName = null;
@@ -178,7 +180,7 @@ static class Program
 				case "-C17": cStandard = CStandard.C17; break;
 				case "-C23": cStandard = CStandard.C23; break;
 
-				case "-fast": buildMode = BuildMode.O3; break;
+				case "-fast": Builder_C_CC.fast = true; break;
 				case "-safe": buildMode = BuildMode.safe; break;
 				case "-debug": buildMode = BuildMode.debug; break;
 				case "-O0": buildMode = BuildMode.O0; break;
@@ -251,6 +253,9 @@ static class Program
 					break;
 			}
 		}
+
+		// `-fast` is `-O3` and the small settings of `Builder_C_CC.fast`. A level given beside it is the level used.
+		if (Builder_C_CC.fast && buildMode == BuildMode.Default) buildMode = BuildMode.O3;
 
 		//var parseOnly = false;
 		bool writeFiles = true;
