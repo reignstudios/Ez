@@ -68,19 +68,34 @@ Second session, 2026-12-27. Both built with Clang 23 at `-O3`, same movie, two s
 
 ## On the Windows PC
 
-2026-12-28. Ryzen 9 3950X (16 cores, 32 threads; CPUs 0-1, 2-3, ... are pairs), Windows 11, MSYS2 GCC 16.2, Clang 22 of Visual Studio, Ez at `7f8f0f5`. Ez built with `ez build Benchmark -O3 -use Tuple`. Pinned with `start /affinity`.
+2026-12-28, measured again after `dot()` of `V3D` and `V4D` was written out (Ez at `cdccb05`). Ryzen 9 3950X (16 cores, 32 threads; CPUs 0-1, 2-3, ... are pairs), Windows 11, MSYS2 GCC 16.2, Clang 22 and MSVC 14.52 of Visual Studio. Ez built with `ez build Benchmark -O3 -use Tuple`. Pinned with `start /affinity`. Every movie is the same one.
 
-| Run | Ez (GCC) | Rust | Rust ahead by |
-|---|---|---|---|
-| One CPU (mask `4`), two runs | 53.86 and 54.27 s | 50.98 and 51.38 s | 5.6% |
-| Eight separate cores (mask `5555`), best of three | 7.07 s | 6.71 s | 5.4% |
-| Eight cores, both threads of each (mask `FFFF`) | 6.56 s | 6.09 s | 7.7% |
-| One thread for each of the 16 cores (mask `55555555`), best of four | 3.78 s | 3.46 s | 9.2% |
-| Everything, best of five | 3.75 s | 3.40 s | 10% |
+All 32 threads, best of five in one session:
 
-- **Rust is ahead on one CPU here**, where the two were equal on the Linux machine. So on this PC the difference is in the code that MSYS2's GCC makes, before any sharing of cores. The hand-written C under clang-cl takes 58.5 s on one CPU.
-- **The second thread of a core gives nothing here**: 16 threads on 16 cores take 3.78 s and all 32 take 3.75.
-- **`InlineLimit = 4000` helps here** and did not on Linux: GCC 3.75 to 3.55 s, Clang 4.09 to 3.69. With one thread for each core it gave nothing (3.78 both).
+| Build | Time |
+|---|---|
+| Rust | 3.25 s |
+| Ez, Clang, `InlineLimit = 4000` | 3.50 s |
+| Ez, GCC, `InlineLimit = 4000` | 3.53 s |
+| Ez, GCC (`-use Params`: 3.54) | 3.55 s |
+| Hand-written C, clang-cl | 3.72 s |
+| Ez, Clang | 4.06 s |
+| Ez, MSVC | 5.50 s |
+
+Pinned:
+
+| Run | Ez (GCC) | Ez (Clang, limit) | Rust | Rust ahead of Ez (GCC) by |
+|---|---|---|---|---|
+| One CPU (mask `4`), two runs | 53.76 and 54.46 s | 52.84 and 53.44 s | 50.96 and 51.27 s | 5.5% |
+| Eight separate cores (mask `5555`), best of three | 7.09 s | 6.98 s | 6.68 s | 6.1% |
+| Eight cores, both threads of each (mask `FFFF`) | 6.53 s | 6.41 s | 6.03 s | 8.3% |
+| One thread for each of the 16 cores (mask `55555555`), best of four | 3.78 s | 3.73 s | 3.50 s | 8.0% |
+
+- **The `dot()` fix changes nothing here.** GCC 3.56 s before and 3.55 after, Clang 4.05 and 4.06, in one session. On the Linux machine it gave Clang 5%.
+- **Rust is ahead on one CPU here**, where the two were equal on the Linux machine. So on this PC the difference is in the code the C compilers make for Windows, before any sharing of cores, and it is there under GCC and under Clang.
+- **The second thread of a core gives almost nothing here**: 16 threads on 16 cores take 3.78 s, all 32 take 3.55.
+- **`InlineLimit = 4000` is what Clang needs here** (4.06 to 3.50 s), and did nothing on Linux. Under GCC it gave 0.5% in this session and 2% to 5% in earlier ones, so it is not shown to help there.
+- **The machine has two speeds**: the same binaries ran 5% slower two hours earlier (Rust 3.40 s, Ez under GCC 3.75). Compare inside one session only.
 - Not done: a Linux build of the same commit on this processor, which would say whether it is the compiler build or the system.
 
 ## How to repeat it on another machine
