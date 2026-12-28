@@ -256,3 +256,12 @@ Added for it: `GUI.DragBar` and the aspect `DragHandle2D`, `GUI.Windows.drag()`,
 7. **A callback runs after the layout of its frame**, so what it moves is drawn in place one frame late. The order of the loops is the program's, and a GUI wants "input, callbacks, layout, draw".
 8. **Every button has the same color**, because the button loop writes the color of each one every frame from three fixed colors. A style per node is the next aspect.
 
+## 11. Decided on 2026-12-28
+
+- **How strict a part of the code is checked is set for a module, in its `.ini`.** Two cases of one idea, that whole sections of a program run under stricter or more relaxed rules:
+	- **An `all` loop that matches nothing.** Strict is the default: it is an error. A module's configuration can allow it, and the loop then runs zero times. `Rain.GUI` allows it. If it must be narrowed to one loop or function later, that is an attribute.
+	- **"A `free { }` wraps this."** A `free { }` is meant for the top of engine code (the inside of the game loop), written by those who know why. Everything below it should be able to assume that memory is safe to free, with further scopes only as valves for memory pressure. A module's configuration would say that it is always entered inside a `free { }`; the checks that ask for a scope are then skipped inside it, and the rule is enforced where the core program enters it. **To design, not built.** Open: how entry is checked (a call from a module without the mark must be inside a scope, and a call through a trait binding hides its target).
+- **A trait may declare nodes.** A node of the trait is copied into each taker, like its fields and default bodies, with no cost at run time. Limits, accepted: such a trait is taken only by an `entity`, `object`, `piece` or node (found by looking at its members); the taker reaches into a copied node with `impl it.name { }`; the nodes are not reached through a trait binding or a trait parameter of an `all` loop; a name that collides with one of the taker is an error. To be removed or merged later if it goes unused.
+- **Windows that come to the front are the dynamic layer.** Static structure is the default and not a requirement: what must be reordered at run time opts in, as separate hosts with an order of their own. What is inside each window stays static.
+- **Callbacks stay immediate.** The one-frame lag is the order of the passes: input first (against the places of the last frame, which is what was clicked), then drag, then layout, then draw.
+
