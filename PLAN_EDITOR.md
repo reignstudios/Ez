@@ -286,3 +286,14 @@ A step of `impl me.path { }` may be a `def` path name that leads to a node (`Typ
 
 Still open from section 9: a value for a field declared in an `impl`, values of the resource as names for user code, events nobody handles, and the dynamic layer for windows.
 
+## 13. Thoughts for the next discussion (2026-12-28, nothing decided)
+
+**User state and setup in a generated scene.** Three ways, with what a probe showed:
+
+- **A function the generated `init` calls** (`me.ready()`, the `Ready` key the tool has). Works today. The user's fields must have defaults, since the field is declared in an `impl` and takes no value there, and the call comes after the editor's assignments.
+- **A value where the field is declared in an `impl`** (`var me.speed Num = 2.5`). A compiler change. Only constants, as Philip says.
+- **The user's type derives from the generated one** (`entity Scene SceneBase { init() { me.base() ... } }`). Probed: fields, `me.base()` and the rows of the base's nodes all work. But the derived type cannot write `impl me.panel { func it.pressed() }` for a node of the base: the node belongs to `SceneBase`, and its functions are fixed there. So the handlers would have to live in the base, where `me` is `SceneBase` and the user's fields are out of reach. Inheritance takes away the thing `impl me.path` gave.
+- A fourth, which keeps one type: **the user writes the `init`, and the editor's half is a function** the tool generates (`func me.build()`), which the user's `init` must call first. That is the "base call" without a base type. It needs one rule: an `init` may hand the setting of nodes to a member function, which today's "assigned on every path of the `init`" check does not see through.
+
+**One trait per event.** It works today for nodes, with no pointer to a node: an `all` loop takes a trait as a parameter and visits only the nodes that implement it (`all input InputRect2D, button Button`). The table is found per row, so a node costs nothing for it. So `impl as SliderChanged { }` in the nodes that care, and one loop per event in the library, is possible now. With `EmptyAll = Allow` a program where no node handles an event still builds. What is missing is only a reference to a node as a trait outside a loop (Philip's fat pointer: instance and offset, three words when weak). Nothing in the GUI so far needs one.
+
