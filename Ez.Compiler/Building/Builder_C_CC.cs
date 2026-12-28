@@ -356,6 +356,10 @@ public static class Builder_C_CC
 		if (!linking || windowsClang) options = options.Replace(" -s", "");
 		if (linking && windowsClang) options += " -fuse-ld=lld"; // LLVM bitcode must be linked by an LLVM-aware linker on Windows.
 
+		// A C math function does not set `errno`. With it, Clang keeps a call to `sqrtf` for a negative argument inside a loop
+		// and spills around it. It goes to every module and to the link: GCC does not inline between modules that differ in it.
+		options += " -fno-math-errno";
+
 		// The limit goes to every module and to the link, where `-flto` does the inlining between modules.
 		if (inlineLimit > 0)
 		{

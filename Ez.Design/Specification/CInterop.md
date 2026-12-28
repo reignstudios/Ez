@@ -86,6 +86,7 @@ A build mode is a set of options for the C compiler. It changes nothing in what 
 
 - `-GCC` (default), `-Clang`, and `-MSVC` select the compiler driver used for both compilation and linking. The selected driver must be on `PATH`. For MSVC, use a Visual Studio Developer Command Prompt; MSVC supports `-C11` (default) and `-C17`. Raw `IncludeExtras` and `LibraryExtras` must use options accepted by the selected driver.
 - The C standard is chosen by `-C90`, `-C99`, `-C11`, `-C17` or `-C23`, or by `[C]` `Standard` in the entry module's `.ini` ([Modules.md](Modules.md), "Configuration files"). GCC and Clang default to C99 and compile with `-pedantic`.
+- GCC and Clang compile every module and link with `-fno-math-errno`, in every build mode: a C math function (`sqrt`, `pow`) does not set `errno`, which lets the C compiler use the instruction of the processor with no call left for the error case. MSVC has no such option. Every module gets the same setting, since GCC does not inline between modules that differ in it; a module must not turn it back on with `IncludeExtras`.
 
 ## Runtime header
 
