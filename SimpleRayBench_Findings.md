@@ -53,10 +53,27 @@ Second session, 2026-12-27. Both built with Clang 23 at `-O3`, same movie, two s
 
 ## Open
 
-1. **Is the 6% on the Windows PC the same effect?** The 3950X has two threads on each core as well. Run both programs with one thread for each core (see below). If they are equal there, it is.
-2. **Why Clang builds Ez's C slower than GCC:** mostly answered above (`errno` 3.5%, pairing 2%). The driver now passes `-fno-math-errno` to every module and the link under GCC and Clang (Clang through `ez build -O3`: 21.6 to 21.8 s before, 20.7 to 20.9 after; GCC 19.8 as before). Not measured on Windows.
+1. **Answered 2026-12-28: the 6% on the Windows PC is not the same effect.** There Rust leads on whole cores too ("On the Windows PC" below). What differs between the two machines is not found.
+2. **Why Clang builds Ez's C slower than GCC:** mostly answered above (`errno` 3.5%, pairing 2%). The driver now passes `-fno-math-errno` to every module and the link under GCC and Clang (Clang through `ez build -O3`: 21.6 to 21.8 s before, 20.7 to 20.9 after; GCC 19.8 as before). On Windows: GCC unchanged (3.75 s both), Clang 4.32 s before and 4.09 to 4.27 after.
 3. **Can GCC be brought to pack the vector arithmetic?** Not tried: `-march=x86-64-v3`, `-ftree-slp-vectorize` cost model options, or vector types in the C that Ez writes for its math types.
-4. **Settled: the hand-written C does the same work.** Its movie differed in 92 bytes of 157 million, each by 1, from one rounding: the fog line multiplied `fogBrightness * volumeFogStep * .1f` first and the colour by the product, where Rust and Ez multiply the colour by each in turn. With that line of `C/Common/Benchmark.h` written in Rust's order (changed in the SimpleRayBench working copy, not committed) the movie is the one of Ez and Rust under Clang and GCC, and the times do not move (Clang 20.24 s, GCC 23.36 s). So it is a fair point of comparison. Still not looked at: why it is the slowest build under GCC.
+4. **Settled: the hand-written C does the same work.** Its movie differed in 92 bytes of 157 million, each by 1, from one rounding: the fog line multiplied `fogBrightness * volumeFogStep * .1f` first and the colour by the product, where Rust and Ez multiply the colour by each in turn. With that line of `C/Common/Benchmark.h` written in Rust's order (SimpleRayBench commit `a515993`; rebuilt on Windows with clang-cl, the movie matches there too) the movie is the one of Ez and Rust under Clang and GCC, and the times do not move (Clang 20.24 s, GCC 23.36 s). So it is a fair point of comparison. Still not looked at: why it is the slowest build under GCC.
+
+## On the Windows PC
+
+2026-12-28. Ryzen 9 3950X (16 cores, 32 threads; CPUs 0-1, 2-3, ... are pairs), Windows 11, MSYS2 GCC 16.2, Clang 22 of Visual Studio, Ez at `7f8f0f5`. Ez built with `ez build Benchmark -O3 -use Tuple`. Pinned with `start /affinity`.
+
+| Run | Ez (GCC) | Rust | Rust ahead by |
+|---|---|---|---|
+| One CPU (mask `4`), two runs | 53.86 and 54.27 s | 50.98 and 51.38 s | 5.6% |
+| Eight separate cores (mask `5555`), best of three | 7.07 s | 6.71 s | 5.4% |
+| Eight cores, both threads of each (mask `FFFF`) | 6.56 s | 6.09 s | 7.7% |
+| One thread for each of the 16 cores (mask `55555555`), best of four | 3.78 s | 3.46 s | 9.2% |
+| Everything, best of five | 3.75 s | 3.40 s | 10% |
+
+- **Rust is ahead on one CPU here**, where the two were equal on the Linux machine. So on this PC the difference is in the code that MSYS2's GCC makes, before any sharing of cores. The hand-written C under clang-cl takes 58.5 s on one CPU.
+- **The second thread of a core gives nothing here**: 16 threads on 16 cores take 3.78 s and all 32 take 3.75.
+- **`InlineLimit = 4000` helps here** and did not on Linux: GCC 3.75 to 3.55 s, Clang 4.09 to 3.69. With one thread for each core it gave nothing (3.78 both).
+- Not done: a Linux build of the same commit on this processor, which would say whether it is the compiler build or the system.
 
 ## How to repeat it on another machine
 
