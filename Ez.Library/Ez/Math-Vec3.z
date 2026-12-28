@@ -111,7 +111,10 @@ struct V3D<T> @GLSL("vec3")
 	
 	func me.dot() T @inline
 	{
-		return me.dot(me)
+		return
+			(me.x * me.x) +
+			(me.y * me.y) +
+			(me.z * me.z)
 	}
 	
 	func me.dot(v V3D<T>) T @GLSL("dot") @inline
