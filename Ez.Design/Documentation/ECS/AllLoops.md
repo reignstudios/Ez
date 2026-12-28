@@ -88,6 +88,7 @@ init main()
 - The body may `free` the entity the loop binds. After that, nothing the loop binds is used on that path.
 - A free of any other entity the loop may visit needs a `free { }` scope around the loop.
 - An entity created during the loop is not visited by it, and an aspect variable is not used after the creation.
+- A loop that matches nothing in the program is an error, unless the [configuration](../Tooling/Configuration.md) of its module allows it.
 - An `all` loop inside the `init` of an entity could see the entity half-built. This is not supported.
 
 ## Specification

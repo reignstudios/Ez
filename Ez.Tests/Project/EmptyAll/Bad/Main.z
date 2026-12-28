@@ -1,0 +1,11 @@
+aspect Glow { var me.level Int }
+aspect Mark { var me.n Int }
+entity Thing { var me.mark Mark }
+
+init main()
+{
+	Thing()
+	var count = 0
+	all glow Glow { count += 1 }
+	IO.print("glowing `count`")
+}

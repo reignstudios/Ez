@@ -70,7 +70,7 @@ init main()
 - A node is not constructed with arguments. In the host's `init` its fields start at their defaults and are then assigned. A field that has no default must be assigned there, or by an `init()` the node declares itself.
 - A node may implement a trait with `impl as SomeTrait { }`, or be declared with it: `var me.wing as SomeTrait { }`. The node then gets the trait's fields and default functions, so several nodes share one shape. The trait is used from an `all` loop, with `up`; see [Prefabs](../ECS/Prefabs.md).
 - A `def` path name stores nothing, names fields only, and cannot reuse the name of a field or function.
-- `impl me.node` extends a node declared above it, in the module of the type.
+- `impl me.node` extends a node of the type, in the module of the type: one the type declares, or one a trait gives it.
 
 ## Specification
 

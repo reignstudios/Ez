@@ -482,6 +482,28 @@ public class AllAction : KeyAction
 		//base.injectPostResolve(ownModule, ownScope, context);
 	}
 
+	// Whether a loop of `module` may match nothing: `EmptyAll = Allow` in `[Ez]` of its `.ini`, or of a module it is in.
+	private static bool allowsEmptyAll(Module? module)
+	{
+		while (module != null)
+		{
+			if (module.configFiles != null)
+			{
+				foreach (var config in module.configFiles)
+				{
+					var value = config.getValue("Ez", "EmptyAll");
+					if (value == null) continue;
+					value = value.Trim();
+					if (value == "Allow") return true;
+					if (value == "Error") return false;
+					throw new Compiler.Error($"`EmptyAll = {value}` in `[Ez]` of '{config.where}': the value is `Allow` or `Error`.");
+				}
+			}
+			module = module.ownModule;
+		}
+		return false;
+	}
+
 	private TypeDefine findOrMakeAllStruct()
 	{
 		if (this.ownModule == null) throw new Compiler.Error("FAiled to find All struct: Module is null");
@@ -662,11 +684,11 @@ public class AllAction : KeyAction
 
 		// Build list of entity types which match aspect parameters.
 		var entityDefs = this.findMatchingRows();
-		if (entityDefs.Count == 0)
+		if (entityDefs.Count == 0 && !allowsEmptyAll(this.ownModule))
 		{
-			// TODO: Don't throw error here.. instead make a warning and avoid generating anything.
-			throw new Compiler.Error("No entities match `all` statement parameters.");
+			throw new Compiler.Error($"This `all` loop matches nothing: no node of the program has what it names. A module whose loops may match nothing says so with `EmptyAll = Allow` in `[Ez]` of its `.ini`: {this.keyToken.toError()}");
 		}
+		// With no rows the table is empty and the loop runs zero times.
 
 		// Ez: `count = 1`
 		var countLenText = entityDefs.Count.ToString();

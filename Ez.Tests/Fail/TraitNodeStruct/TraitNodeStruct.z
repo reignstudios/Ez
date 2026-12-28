@@ -1,0 +1,13 @@
+# A trait that declares a node is one for an `entity`, an `object`, a `piece` or a node: a `struct` has no nodes.
+trait Window
+{
+	var me.bar { var it.weight Int }
+}
+
+struct Frame
+{
+	var me.width Int
+	impl as Window { }
+}
+
+init main() { }

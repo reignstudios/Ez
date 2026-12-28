@@ -4,8 +4,7 @@ using Ez.Math
 # Its rectangle is measured from the node above it, in pixels, with y up.
 #
 # Each frame the program calls `update(viewSize)` after it has handed its events to `Input`,
-# and `draw(step, pass, viewSize)` inside a render pass of a 2D pipe. A program with drag bars calls
-# `GUI.Windows.drag()` before `update()`.
+# and `draw(step, pass, viewSize)` inside a render pass of a 2D pipe.
 
 # A colored rectangle that holds other controls.
 trait Panel
@@ -36,6 +35,16 @@ trait DragBar
 	var me.handle DragHandle2D
 }
 
+# A panel with a bar that moves it. The bar is a node the trait declares, so each window has one: `window.bar`.
+# The trait is named from the program that takes it, which is why the bar is written `GUI.DragBar` here.
+trait Window
+{
+	var me.place Place2D
+	var me.bounds ControlBounds2D
+	var me.mesh MeshInstance2D
+	var me.bar as GUI.DragBar { }
+}
+
 # A `def` cannot hold a vector yet, so the colors of a button are functions.
 func buttonColor() Vec4 { return Vec4(0.25, 0.45, 0.80, 1.0) }
 func buttonHoverColor() Vec4 { return Vec4(0.35, 0.58, 0.95, 1.0) }
@@ -51,8 +60,23 @@ func setup(context Context)
 
 func update()
 {
+	drag()
 	layout()
 	input()
+}
+
+# A bar that is held moves the control above it by as much as the mouse moved. Before `layout`, so that everything
+# under that control follows in the same frame. A program with no drag bar has nothing for this loop: 'GUI.ini'
+# allows that.
+func drag()
+{
+	all input InputRect2D, handle DragHandle2D, up owner ControlBounds2D
+	{
+		if input.pressed {
+			owner.offset += Input.mouseDelta
+			handle.moved += Input.mouseDelta
+		}
+	}
 }
 
 # Places every control against the node above it: parents first, since the rows of a host run in the order its nodes are declared.

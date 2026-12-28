@@ -39,6 +39,7 @@ An `all` loop takes one of two forms. Each pass binds its variables by `ref`.
 		- The loop also names at least one aspect of the node it visits.
 		- Nodes above are visited first (declaration order), so a value passed down a tree, such as a world position, is complete for the parent when its children read it.
 		- `up` stays inside one host. It does not reach from a named `piece` with aspects into the type that holds it.
+- **A loop that matches nothing is an error.** When no node of the program has all the aspects a loop names, with the nodes above that its `up` parameters ask for, the loop is refused where it is written: it is most often a wrong name. A module that offers loops for whatever a program declares, as a library does, allows it with `EmptyAll = Allow` in `[Ez]` of its configuration file ([Modules.md](Modules.md), "Configuration files"). Such a loop runs zero times.
 - A loop cannot declare a type parameter, and its parameters are not `in`.
 
 ### What a loop sees while its body changes the storage

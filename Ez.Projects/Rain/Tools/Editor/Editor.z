@@ -165,9 +165,19 @@ object Generator
 		var owner = Text("me")
 		if depth > 1 { owner = "it" }
 		
-		me.code += indent + "\n"
-		me.code += indent + "var " + owner + "." + name + " as " + section.get("As", "GUI.Panel") + "\n"
-		me.code += indent + "{\n"
+		# A node without `As` is one that a trait of the node above declares (the `bar` of a `GUI.Window`):
+		# it is there already, and only its values and the nodes under it are written.
+		var isDeclared = section.has("As")
+		if isDeclared {
+			me.code += indent + "\n"
+			me.code += indent + "var " + owner + "." + name + " as " + section.get("As", "GUI.Panel") + "\n"
+			me.code += indent + "{\n"
+		}
+		else {
+			me.code += indent + "\n"
+			me.code += indent + "impl " + owner + "." + name + "\n"
+			me.code += indent + "{\n"
+		}
 		
 		# A function the trait asks of this node is not written here: the user writes it in their own file,
 		# in `impl me.path.to.node { }` inside an `impl` of the scene.

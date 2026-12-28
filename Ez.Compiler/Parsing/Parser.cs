@@ -1372,6 +1372,10 @@ public struct Parser
 	// The anonymous nodes being parsed, outermost first: `var me.body { var it.chest { ... } }`.
 	private TypeDefine? nodeHost;
 	private System.Collections.Generic.List<string> nodePath = new();
+	// A field of a trait is read twice: where the trait declares it, to check how it is written, and once
+	// for each type that takes the trait, as a field of that type.
+	private bool isTraitDeclaration; // The first reading: a node's braces are passed over.
+	private TypeDefine? traitTaker; // The later readings: the type that takes the trait, which is `me` in a node the trait declares.
 
 	private void requireNodeWord(Token meToken, bool isDeclaration)
 	{
@@ -1467,6 +1471,7 @@ public struct Parser
 	{
 		this.nodePath = new System.Collections.Generic.List<string>();
 		this.nodeHost = null;
+		this.traitTaker = type;
 		return this.parseVarKeyword(module, type, typeScope);
 	}
 
@@ -1477,7 +1482,9 @@ public struct Parser
 			// A field of a trait is not part of the trait: each type that takes the trait gets the field,
 			// parsed from here as one of its own. An empty block stands where it was written.
 			var startParser = this;
+			this.isTraitDeclaration = true;
 			var written = this.parseVarKeyword(ownModule, null, ownScope);
+			this.isTraitDeclaration = false;
 			if (written is not VarDefine { meToken: not null } field || field.keyToken.kind != Token.Kind.VarKeyword)
 				throw new Compiler.Error($"A `trait` declares functions, and fields as `var me.name Type`: {startParser.token.toError()}");
 			foreach (var other in fieldTrait.traitFields)
@@ -1592,6 +1599,12 @@ public struct Parser
 	// that only this field has.
 	private Node parseNodeType(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, Token nameToken, System.Collections.Generic.List<Node>? traits = null, Token? asToken = null)
 	{
+		if (this.isTraitDeclaration)
+		{
+			// A node of a trait is not part of the trait: each type that takes the trait gets the node, read from here as its own.
+			this.skipBody("node", nameToken);
+			return new TypeName(Token.TypeName("_TraitNode"), null, null);
+		}
 		if (ownDefine is not TypeDefine owner || ownScope == null)
 			throw new Compiler.Error($"A node (`var me.{nameToken.toText()} {{ ... }}`) is declared in a type: {nameToken.toError()}");
 		var isNested = owner.nodeHost != null;
@@ -1610,7 +1623,9 @@ public struct Parser
 		node.nodeField = nameToken.toText();
 
 		var outerHost = this.nodeHost;
-		this.nodeHost = node.nodeHost;
+		// In a node that a trait declares, `me` is the type that takes the trait, as in a default body.
+		if (this.traitTaker != null) this.nodeHost = outerHost ?? owner;
+		else this.nodeHost = node.nodeHost;
 		this.nodePath.Add(node.nodeField);
 		node.setDefinition(this.parseLocalScope(ownModule, node));
 		this.nodePath.RemoveAt(this.nodePath.Count - 1);
@@ -1938,6 +1953,33 @@ public struct Parser
 	// has no name of its own to extend.
 	private ImplBlock parseNodeImpl(Module module, TypeDefine selfType, CodeScope scope, Token keyword)
 	{
+		var ownPath = this.nodePath;
+		var startParser = this;
+		startParser.nodePath = new System.Collections.Generic.List<string>(ownPath);
+		var block = this.parseNodeImplNow(module, selfType, scope, keyword, false);
+		if (block != null) return block;
+
+		// The node is not there yet. A trait the type takes may declare it, and those nodes are made when the
+		// `impl` blocks are attached: this one is read again then (`ImplBlock.attachPendingNodes`).
+		this = startParser;
+		this.nodePath = ownPath;
+		while (this.token.kind != Token.Kind.OpenBrace && !this.isDone) this.readNextToken();
+		if (this.token.kind != Token.Kind.OpenBrace)
+			throw new Compiler.Error($"Expected an `impl` body: {this.token.toError()}");
+		this.skipBody("`impl` body", keyword);
+		ImplBlock.pendingNodes.Add(new ImplBlock.PendingNode { parser = startParser, module = module, selfType = selfType, scope = scope, keyword = keyword });
+		return new ImplBlock(keyword, module, scope, null, null, this);
+	}
+
+	// Reads a pending `impl me.node { }` again. False when the node is still not there; with `isFinal` that is the error.
+	internal bool parsePendingNodeImpl(Module module, TypeDefine selfType, CodeScope scope, Token keyword, bool isFinal)
+	{
+		this.nodePath = new System.Collections.Generic.List<string>(this.nodePath);
+		return this.parseNodeImplNow(module, selfType, scope, keyword, isFinal) != null;
+	}
+
+	private ImplBlock? parseNodeImplNow(Module module, TypeDefine selfType, CodeScope scope, Token keyword, bool isFinal)
+	{
 		var start = this.token;
 		this.requireNodeWord(start, false);
 		if (!start.isText("it") && selfType.nodeHost != null)
@@ -1969,7 +2011,10 @@ public struct Parser
 				}
 			}
 			if (next == null)
-				throw new Compiler.Error($"`{written}.{step.toText()}` is not a node of `{selfType.nameToken.toText()}` declared above this `impl`. A node is declared as `var {written}.{step.toText()} {{ ... }}`: {step.toError()}");
+			{
+				if (!isFinal) return null;
+				throw new Compiler.Error($"`{written}.{step.toText()}` is not a node of `{selfType.nameToken.toText()}`. A node is declared as `var {written}.{step.toText()} {{ ... }}`, or by a trait the type takes: {step.toError()}");
+			}
 			node = next;
 			written += "." + step.toText();
 			this.readNextToken();
@@ -1982,11 +2027,12 @@ public struct Parser
 			throw new Compiler.Error($"`impl` requires a node with a body: {keyword.toError()}");
 
 		// The body is parsed as the node's own: `it` is the node, `me` its host.
+		// Inside a node that a trait declares, `me` stays the type that takes the trait.
 		var path = new System.Collections.Generic.List<string>();
-		for (var up = node; up != null && up.nodeHost != null; up = up.nodeParent) path.Insert(0, up.nodeField!);
+		for (var up = node; up != null && up != this.traitTaker && up.nodeHost != null; up = up.nodeParent) path.Insert(0, up.nodeField!);
 		var outerHost = this.nodeHost;
 		var outerPath = this.nodePath.ToArray();
-		this.nodeHost = node.nodeHost;
+		this.nodeHost = this.traitTaker ?? node.nodeHost;
 		this.nodePath.Clear();
 		this.nodePath.AddRange(path);
 		var body = this.parseLocalScope(module, node);

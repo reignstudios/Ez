@@ -10,8 +10,55 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 	// The blocks written inside types, once the module-scope ones are attached.
 	internal static void attachInTypes()
 	{
-		foreach (var block in inTypes) block.attach();
+		// Attaching a trait that declares a node adds the blocks of that node to the list.
+		for (int i = 0; i < inTypes.Count; ++i)
+		{
+			// What is written for a node comes before the defaults of the traits the node takes.
+			attachPendingNodes(false);
+			inTypes[i].attach();
+		}
 		inTypes.Clear();
+		attachPendingNodes(false);
+	}
+
+	// An `impl me.node { }` whose node was not there when it was read: a trait the type takes may declare the node.
+	internal struct PendingNode
+	{
+		internal Parser parser;
+		internal Module module;
+		internal TypeDefine selfType;
+		internal CodeScope scope;
+		internal Token keyword;
+	}
+	internal static readonly System.Collections.Generic.List<PendingNode> pendingNodes = new();
+
+	// Reads each pending `impl me.node { }` again, now that more nodes are there. With `isFinal`, one whose node is
+	// still missing is the error.
+	internal static void attachPendingNodes(bool isFinal)
+	{
+		var isChanged = true;
+		while (isChanged)
+		{
+			isChanged = false;
+			for (int i = 0; i < pendingNodes.Count; ++i)
+			{
+				var pending = pendingNodes[i];
+				var parser = pending.parser;
+				if (!parser.parsePendingNodeImpl(pending.module, pending.selfType, pending.scope, pending.keyword, false)) continue;
+				pendingNodes.RemoveAt(i);
+				i--;
+				isChanged = true;
+			}
+			// A body read just now may hold a node that takes a trait.
+			if (isChanged && isFinal && inTypes.Count != 0) attachInTypes();
+		}
+		if (isFinal && pendingNodes.Count != 0)
+		{
+			var pending = pendingNodes[0];
+			pendingNodes.Clear();
+			var parser = pending.parser;
+			parser.parsePendingNodeImpl(pending.module, pending.selfType, pending.scope, pending.keyword, true);
+		}
 	}
 
 	

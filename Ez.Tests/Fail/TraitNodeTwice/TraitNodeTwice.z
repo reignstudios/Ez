@@ -1,0 +1,16 @@
+# The trait gives the type a node, so the type does not declare a field or a node of that name.
+trait Window
+{
+	var me.bar { var it.weight Int }
+}
+
+entity Desk
+{
+	var me.a as Window
+	{
+		var it.bar { var it.width Int }
+	}
+	init() { }
+}
+
+init main() { }

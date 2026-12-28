@@ -1,0 +1,66 @@
+# A trait may declare nodes. Each type that takes the trait gets the node as its own: `me` in the node is that type,
+# the taker adds to it with `impl it.name { }`, and its rows are found by `all` like those of any node.
+aspect Mark { var me.n Int }
+
+trait Bar
+{
+	var me.mark Mark
+	func me.grab() Int
+}
+
+trait Window
+{
+	var me.mark Mark
+	var me.total Int
+	var me.bar as Bar
+	{
+		var it.weight Int
+		func it.grab() Int
+		{
+			me.total += it.weight
+			return me.total
+		}
+	}
+	var me.foot
+	{
+		var it.mark Mark
+		func it.stamp() { me.mark.n = 9 }
+	}
+	func me.pull() Int { return me.bar.grab() }
+}
+
+entity Desk
+{
+	var me.score Int
+	var me.a as Window
+	{
+		impl it.bar { var it.extra Int }
+	}
+	var me.b as Window { }
+	init()
+	{
+		me.a.bar.weight = 3
+		me.b.bar.weight = 5
+	}
+}
+
+impl Desk
+{
+	impl me.b.foot { func it.kick() { me.score += 100 } }
+}
+
+init main()
+{
+	ref desk = Desk()
+	desk.a.bar.extra = 1
+	IO.print("a `desk.a.pull()` `desk.a.pull()`, b `desk.b.bar.grab()`")
+	desk.a.foot.stamp()
+	desk.b.foot.kick()
+	IO.print("a.mark `desk.a.mark.n`, b.mark `desk.b.mark.n`, score `desk.score`")
+	var count = 0
+	all mark Mark { count += 1 }
+	IO.print("`count` marks")
+	var above = 0
+	all mark Mark, up parent Mark { above += 1 }
+	IO.print("`above` with a mark above")
+}

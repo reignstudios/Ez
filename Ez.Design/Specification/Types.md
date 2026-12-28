@@ -205,7 +205,7 @@ struct V3D<T>
 - **Path names.** `def me.rightArm = me.body.chest.rightArm` declares another name for a field at a path inside the type. `player.rightArm` then means `player.body.chest.rightArm`, as a value and as the target of an assignment; nothing is stored for it. Inside a node the path starts at `it` (`def it.arm = it.rightArm`).
 	- The path names fields only, and each must exist. A step may be another path name.
 	- The name cannot be that of a field or a function of the type.
-- **More for a node.** `impl me.body.chest { ... }`, written in the body of the type or in an `impl` of it ("Type extensions"), adds fields, nodes and functions to a node declared above it. Inside it `it` is that node. A deeper node is extended from inside with `impl it.name { ... }`.
+- **More for a node.** `impl me.body.chest { ... }`, written in the body of the type or in an `impl` of it ("Type extensions"), adds fields, nodes and functions to a node of the type: one the type declares, or one it gets from a trait ("`trait`" below). Inside it `it` is that node. A deeper node is extended from inside with `impl it.name { ... }`.
 - **A node may implement a trait**, with `impl as SomeTrait { ... }` inside its braces. The functions are declared with `it`, and `me` in them is the host. The short form is `var me.wing as SomeTrait { ... }`, or `as A, B` for several: the node gets the fields each trait declares, and implements the trait with the functions it declares and with the trait's default bodies ("`trait`" below). In a default body `me` is the node, and the host is not reached. A node is not converted to a binding of the trait where it is passed or assigned; the trait is reached from an `all` loop, as `up parent SomeTrait` ([ECS.md](ECS.md), "ECS iteration").
 - A node shares the rows of its host: see "Hosts and nodes" in [ECS.md](ECS.md).
 
@@ -225,14 +225,20 @@ struct V3D<T>
 ## `trait`
 - **Model intent**: One set of functions that several types provide, each in its own way. A type implements a trait with `impl Type as SomeTrait { ... }`.
 - **Memory storage**: none. A trait has no instances. A field it declares is stored in each type that takes the trait.
-- **Allowed members**: `func`, as a declaration without a body (`func me.area() Num`) or with a default body in braces, and `var me.name Type` fields.
+- **Allowed members**: `func`, as a declaration without a body (`func me.area() Num`) or with a default body in braces, `var me.name Type` fields, and nodes (`var me.name { ... }`).
 - **Declaring**:
-	- A trait holds member functions only, each written `func me.name(parameters) Result`, and fields. An `init`, a `def`, an `iter`, a global or an operator other than `==` in a trait is an error.
+	- A trait holds member functions only, each written `func me.name(parameters) Result`, fields and nodes. An `init`, a `def`, an `iter`, a global or an operator other than `==` in a trait is an error.
 	- **Fields.** A trait may declare instance fields: `var me.count Int`. Like a default body, a field is not part of the trait. Each type that takes the trait gets the field as its own, as if it were written in the type after the type's own fields, with the default the declaration gives it. So:
 		- A trait with a field is taken where the type is declared: `impl as SomeTrait { }` inside the type, or `var me.node as SomeTrait { }` for a node. An `impl Type as SomeTrait` at module scope is an error, since it cannot add a field.
 		- A type that declares a field of that name itself is an error.
 		- A field may be of any type the taking type may hold. An `aspect` field makes the trait one for an `entity`, an `object`, a `piece` or a node, and the error for another type is the ordinary one for that field.
 		- A field is not reached through a binding of the trait or through a type parameter constrained by it. The functions of the trait are.
+	- **Nodes.** A trait may declare nodes ("Nodes" above): `var me.bar { ... }`, or `var me.bar as OtherTrait { ... }`. A node is a field of the trait, and all that holds for a field holds for it: each type that takes the trait gets the node as its own, at a fixed place inside it, and nothing is shared or looked up at run time. Also:
+		- Such a trait is one for an `entity`, an `object`, a `piece` or a node, since only those have nodes. A node of a trait that a node takes is a node inside that node.
+		- Inside the node `it` is the node, and **`me` is the type that takes the trait**, as in a default body. So with a node as the taker, `me` is that node and not its host.
+		- The taker adds to the node as to any node of its own: `impl it.bar { ... }` inside a node that takes the trait, `impl me.bar { ... }` in a type that does, or by its whole path from the host (`impl me.window.bar { ... }`). The `impl` may be written above or below the `as`.
+		- A node of the trait that takes a trait is given the functions that trait asks for where the node is declared in the trait, or by the taker in such an `impl`.
+		- The rows of the node are rows of the taker's host ([ECS.md](ECS.md), "Hosts and nodes"), in the order the nodes come to be in the type: the node follows what the taker itself declares.
 	- **Default body.** A function of a trait may have a body in braces: `func me.tick() { me.count += 1 }`. The body is not part of the trait. Each type that implements the trait, and neither declares a member function of that name nor writes one in the `impl`, gets the function as its own member function, as if the text were written in the type. So:
 		- `me` in the body is the implementing type, also when that type is a node. The body may use anything that type has, its fields included; it is checked once for each type that takes it, and what a type lacks is an error that names the type.
 		- Names in the body are looked up from the type that takes it, not from the module of the trait.

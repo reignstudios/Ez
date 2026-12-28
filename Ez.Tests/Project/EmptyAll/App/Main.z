@@ -1,0 +1,10 @@
+using Kit
+
+entity Thing { var me.mark Mark }
+
+init main()
+{
+	Thing()
+	Thing()
+	IO.print("glowing `Kit.glowing()`, marked `Kit.marked()`")
+}

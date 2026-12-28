@@ -40,7 +40,6 @@ func run()
 			Input.handle(event, viewSize.height)
 		}
 		
-		GUI.Windows.drag()
 		GUI.update()
 		render(viewSize)
 	}

@@ -1,0 +1,18 @@
+# An `impl` of a node names a node the type declares or gets from a trait. `lid` is neither.
+trait Window
+{
+	var me.bar { var it.weight Int }
+}
+
+entity Desk
+{
+	var me.a as Window { }
+	init() { }
+}
+
+impl Desk
+{
+	impl me.a.lid { var it.open Bool }
+}
+
+init main() { }

@@ -451,6 +451,7 @@ public class Compiler
 			}
 			ImplBlock.attachInTypes();
 		}
+		ImplBlock.attachPendingNodes(true);
 
 		foreach (var package in packages)
 		{

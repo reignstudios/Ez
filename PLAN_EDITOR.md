@@ -265,3 +265,16 @@ Added for it: `GUI.DragBar` and the aspect `DragHandle2D`, `GUI.Windows.drag()`,
 - **Windows that come to the front are the dynamic layer.** Static structure is the default and not a requirement: what must be reordered at run time opts in, as separate hosts with an order of their own. What is inside each window stays static.
 - **Callbacks stay immediate.** The one-frame lag is the order of the passes: input first (against the places of the last frame, which is what was clicked), then drag, then layout, then draw.
 
+**Built the same day.**
+
+- `EmptyAll = Allow` in `[Ez]` of a module's `.ini` (`ECS.md`, "ECS iteration"; `Modules.md`, "Configuration files"). It holds for the module and the modules in it, and not for those that use it. `Rain/GUI.ini` sets it, the drag loop is back in `GUI.update()`, and `Rain.GUI.Windows` is gone. The error now names the loop's file and line. Test: `Project/EmptyAll`.
+- Nodes in traits (`Types.md`, "`trait`"). `GUI.Window` is a panel that declares its `bar`, and the three windows of Panels take it. In a node that a trait declares, `me` is the type that takes the trait, as in a default body. An `impl me.node { }` may now be written before the node is there, since a trait's nodes are made when the `impl` blocks are attached; a node that never appears is the same error as before. Tests: `TraitNodes`, `TraitNodeTwice`, `TraitNodeStruct`, `TraitNodeMissing`.
+- In the resource, a node without `As` is one a trait above declares: the tool writes `impl it.bar { }` for it and its values.
+- No cost at run time in either: the first changes a compile-time check, and the second is read as if the node were written in the taker.
+
+**Seen on the way.**
+
+- A trait's fields and nodes are read from the place of the taker, so `GUI.Window` writes its bar as `GUI.DragBar`, a name that only resolves because the program says `using Rain`. A library trait should resolve its own names from its own module.
+- The node of a trait comes after what the taker declares, so the bar of a window is drawn and hit after its rows. It does not show here, and it will when the order within a window matters.
+- An aspect named with its module in an entity of another module (`var me.mark Kit.Mark`) fails with "Can't find name token"; with `using Kit` it works. Not reduced.
+

@@ -7,10 +7,10 @@ entity Scene
 {
 	var me.place Place2D
 	
-	var me.tools as GUI.Panel
+	var me.tools as GUI.Window
 	{
 		
-		var it.bar as GUI.DragBar
+		impl it.bar
 		{
 		}
 		
@@ -39,10 +39,10 @@ entity Scene
 		}
 	}
 	
-	var me.colors as GUI.Panel
+	var me.colors as GUI.Window
 	{
 		
-		var it.bar as GUI.DragBar
+		impl it.bar
 		{
 		}
 		
@@ -75,10 +75,10 @@ entity Scene
 		}
 	}
 	
-	var me.log as GUI.Panel
+	var me.log as GUI.Window
 	{
 		
-		var it.bar as GUI.DragBar
+		impl it.bar
 		{
 		}
 		

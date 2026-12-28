@@ -178,6 +178,7 @@ BuildPath = bin-editor
 | `[Ez]` | `Options` | A list of the options the program declares ("Options and targets") |
 | `[Defs]` | any UpperCase name | The value `$Name` stands for in the source of the module ("Values from a configuration file") |
 | `[Ez.Option]` | `Claims` | A list of the module's files that are part of it only in a build where the section applies ("Claimed files") |
+| `[Ez]` | `EmptyAll` | `Allow` or `Error`: whether an `all` loop of the module may match nothing ([ECS.md](ECS.md), "ECS iteration"). `Error` when it is not given. It holds for the module and the modules in it, and a module in it may say otherwise. It does not reach the modules that use this one. |
 | `[C]` | `Standard` | The C standard for the build: `C90`, `C99`, `C11`, `C17` or `C23`. Read from the entry module, and used when no `-C..` option is given. |
 | `[C]` | `InlineLimit` | A whole number above 0: the size up to which the C compiler inlines a function. Read from the entry module, and given to every module ([CallingConventions.md](CallingConventions.md), "Inlining"). |
 | `[C]` | `IncludePaths` | A list of folders searched for C headers when this module is compiled |

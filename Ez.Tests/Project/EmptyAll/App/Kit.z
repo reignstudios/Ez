@@ -1,0 +1,17 @@
+# A library module: its loop names an aspect that the program may not use.
+aspect Glow { var me.level Int }
+aspect Mark { var me.n Int }
+
+func glowing() Int
+{
+	var count = 0
+	all glow Glow { count += 1 }
+	return count
+}
+
+func marked() Int
+{
+	var count = 0
+	all mark Mark { count += 1 }
+	return count
+}

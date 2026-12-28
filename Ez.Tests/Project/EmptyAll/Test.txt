@@ -1,0 +1,20 @@
+# An `all` loop that matches nothing is an error, unless the configuration of its module allows it.
+in Strict
+fail check Main
+output matches nothing
+output Main.z
+
+# `EmptyAll = Allow` in `[Ez]` of a module: its loop that matches nothing runs zero times. Its other loops are as ever.
+in App
+pass run Main
+output glowing 0, marked 2
+
+# The option is the module's own: the program's loops stay strict.
+append Main.z func none() { all glow Glow { } }
+fail check Main
+output matches nothing
+
+# A value that is not one of the two.
+in Bad
+fail check Main
+output EmptyAll
