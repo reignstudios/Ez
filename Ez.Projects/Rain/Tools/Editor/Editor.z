@@ -108,11 +108,13 @@ object Generator
 {
 	var me.code Text        # The declarations of the nodes.
 	var me.setup Text       # What the `init` of the scene assigns.
+	var me.names Text       # A path name for each node the resource names.
 	
 	init()
 	{
 		me.code = ""
 		me.setup = ""
+		me.names = ""
 	}
 	
 	func me.write(file Ini.File, resource Text)
@@ -126,6 +128,7 @@ object Generator
 		
 		me.nodes(file, "", 1)
 		text += me.code
+		if !me.names.isEmpty() { text += "\t\n\t# The nodes the resource names. User code extends a node by this name, and is not changed when the node moves.\n" + me.names }
 		
 		text += "\t\n\tinit()\n\t{\n"
 		text += me.setup
@@ -192,6 +195,11 @@ object Generator
 			from = Count::slash + 1
 		}
 		target += path.slice(from, path.count - from)
+		
+		# `Name = teal` gives the node a name of its own in the scene: `def me.teal = me.colors.cool.teal`.
+		if section.has("Name") {
+			me.names += "\tdef me." + section.get("Name", "") + " = " + target.slice(2, target.count - 2) + "\n"
+		}
 		
 		if section.has("Offset") or section.has("Size") {
 			me.setup += target + ".bounds.set(" + vector("Vec2", section.get("Offset", "0, 0")) + ", " + vector("Vec2", section.get("Size", "0, 0")) + ")\n"

@@ -1,0 +1,42 @@
+# An `impl` of a node may name it by a path name: `def me.hand = me.body.arm.hand`, then `impl me.hand { }`.
+# The path name may lead through another one, start at `it` inside a node, and be declared in another `impl`.
+trait Grip { func me.hold() Int }
+
+entity Robot
+{
+	var me.score Int
+	var me.body
+	{
+		var it.arm
+		{
+			var it.hand as Grip { var it.force Int }
+			def it.grip = it.hand
+		}
+		impl it.arm.grip { var it.worn Int }
+	}
+	def me.arm = me.body.arm
+	def me.hand = me.arm.hand
+	init() { me.body.arm.hand.force = 4 }
+}
+
+impl Robot
+{
+	impl me.hand
+	{
+		func it.hold() Int
+		{
+			me.score += it.force
+			return me.score
+		}
+	}
+	impl me.tool { var it.sharp Bool }
+	def me.tool = me.body.arm.hand
+}
+
+init main()
+{
+	ref robot = Robot()
+	robot.hand.worn = 2
+	robot.tool.sharp = true
+	IO.print("hold `robot.hand.hold()` `robot.body.arm.hand.hold()`, worn `robot.body.arm.hand.worn`, sharp `robot.hand.sharp`")
+}

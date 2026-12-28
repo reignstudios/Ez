@@ -1,0 +1,10 @@
+# A path name in an `impl` must lead to a node. `reach` leads to a field.
+entity Robot
+{
+	var me.arm { var it.reach Int }
+	def me.reach = me.arm.reach
+	impl me.reach { var it.extra Int }
+	init() { }
+}
+
+init main() { }

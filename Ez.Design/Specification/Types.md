@@ -206,6 +206,7 @@ struct V3D<T>
 	- The path names fields only, and each must exist. A step may be another path name.
 	- The name cannot be that of a field or a function of the type.
 - **More for a node.** `impl me.body.chest { ... }`, written in the body of the type or in an `impl` of it ("Type extensions"), adds fields, nodes and functions to a node of the type: one the type declares, or one it gets from a trait ("`trait`" below). Inside it `it` is that node. A deeper node is extended from inside with `impl it.name { ... }`.
+	- A step of the path may be a path name that leads to a node: with `def me.rightArm = me.body.chest.rightArm`, `impl me.rightArm { ... }` extends that node. So code that extends a node by a path name is not changed when the node moves and the path name is kept.
 - **A node may implement a trait**, with `impl as SomeTrait { ... }` inside its braces. The functions are declared with `it`, and `me` in them is the host. The short form is `var me.wing as SomeTrait { ... }`, or `as A, B` for several: the node gets the fields each trait declares, and implements the trait with the functions it declares and with the trait's default bodies ("`trait`" below). In a default body `me` is the node, and the host is not reached. A node is not converted to a binding of the trait where it is passed or assigned; the trait is reached from an `all` loop, as `up parent SomeTrait` ([ECS.md](ECS.md), "ECS iteration").
 - A node shares the rows of its host: see "Hosts and nodes" in [ECS.md](ECS.md).
 

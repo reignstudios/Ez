@@ -1978,6 +1978,40 @@ public struct Parser
 		return this.parseNodeImplNow(module, selfType, scope, keyword, isFinal) != null;
 	}
 
+	// The node that `name` means in `node`: a node declared there, or the node a path name of it
+	// (`def me.name = me.path`) leads to. Null when there is none.
+	private static TypeDefine? findNodeStep(TypeDefine node, string name, CodeScope scope, int depth)
+	{
+		if (node.definition is CodeScope { typeDefines: not null } nodeScope)
+		{
+			foreach (var candidate in nodeScope.typeDefines)
+			{
+				if (candidate.nodeParent == node && candidate.nodeField == name) return candidate;
+			}
+		}
+		// A node declared earlier in the block this `impl` is written in is not in its type's scope yet.
+		if (scope.typeDefines != null)
+		{
+			foreach (var candidate in scope.typeDefines)
+			{
+				if (candidate.nodeParent == node && candidate.nodeField == name) return candidate;
+			}
+		}
+		if (node.pathAliases == null || depth > 32) return null;
+		foreach (var alias in node.pathAliases)
+		{
+			if (!alias.name.isText(name)) continue;
+			var target = node;
+			foreach (var field in alias.path)
+			{
+				target = findNodeStep(target, field.toText(), scope, depth + 1);
+				if (target == null) return null;
+			}
+			return target;
+		}
+		return null;
+	}
+
 	private ImplBlock? parseNodeImplNow(Module module, TypeDefine selfType, CodeScope scope, Token keyword, bool isFinal)
 	{
 		var start = this.token;
@@ -1994,26 +2028,11 @@ public struct Parser
 			var step = this.token;
 			if (step.kind != Token.Kind.LowerCaseWord)
 				throw new Compiler.Error($"Expected the name of a node after `{written}.`: {step.toError()}");
-			TypeDefine? next = null;
-			if (node.definition is CodeScope { typeDefines: not null } nodeScope)
-			{
-				foreach (var candidate in nodeScope.typeDefines)
-				{
-					if (candidate.nodeParent == node && candidate.nodeField == step.toText()) next = candidate;
-				}
-			}
-			// A node declared earlier in the block this `impl` is written in is not in its type's scope yet.
-			if (next == null && scope.typeDefines != null)
-			{
-				foreach (var candidate in scope.typeDefines)
-				{
-					if (candidate.nodeParent == node && candidate.nodeField == step.toText()) next = candidate;
-				}
-			}
+			var next = findNodeStep(node, step.toText(), scope, 0);
 			if (next == null)
 			{
 				if (!isFinal) return null;
-				throw new Compiler.Error($"`{written}.{step.toText()}` is not a node of `{selfType.nameToken.toText()}`. A node is declared as `var {written}.{step.toText()} {{ ... }}`, or by a trait the type takes: {step.toError()}");
+				throw new Compiler.Error($"`{written}.{step.toText()}` is not a node of `{selfType.nameToken.toText()}`. A node is declared as `var {written}.{step.toText()} {{ ... }}` or by a trait the type takes, and a path name (`def`) may lead to one: {step.toError()}");
 			}
 			node = next;
 			written += "." + step.toText();

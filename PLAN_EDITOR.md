@@ -278,3 +278,11 @@ Added for it: `GUI.DragBar` and the aspect `DragHandle2D`, `GUI.Windows.drag()`,
 - The node of a trait comes after what the taker declares, so the bar of a window is drawn and hit after its rows. It does not show here, and it will when the order within a window matters.
 - An aspect named with its module in an entity of another module (`var me.mark Kit.Mark`) fails with "Can't find name token"; with `using Kit` it works. Not reduced.
 
+## 12. `impl` through a path name (2026-12-28)
+
+A step of `impl me.path { }` may be a `def` path name that leads to a node (`Types.md`, "Nodes"). The resource gives a node a name with `Name = teal`, the tool writes `def me.teal = me.colors.cool.teal` into the generated file, and the user writes `impl me.teal { func it.pressed() { ... } }`. Tests: `NodeImplPathName`, `NodeImplPathField`.
+
+**Checked**: with `violet` moved in the resource from `colors/cool` to `log/state`, the tool wrote the new `def`, and Panels built with `Desk.z` untouched. So the user's file now depends on the names the resource gives, and no longer on where a node is.
+
+Still open from section 9: a value for a field declared in an `impl`, values of the resource as names for user code, events nobody handles, and the dynamic layer for windows.
+

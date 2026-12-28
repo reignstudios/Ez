@@ -5,7 +5,8 @@ using Ez.Math
 # 'Desk-gen.z', from 'Desk.ini', and never touches this file.
 #
 # Every button is a node declared `as GUI.Button`, which asks for `pressed()`. Each is written here on its node,
-# by the node's path in the scene.
+# by the name the resource gives the node (`Name = teal`, which the editor writes as `def me.teal = me.colors.cool.teal`).
+# So a button that the editor moves to another row or window needs no change here.
 
 impl Scene
 {
@@ -24,7 +25,7 @@ impl Scene
 	
 	# --- The window `tools` moves the other two. --- #
 	
-	impl me.tools.move.left
+	impl me.moveLeft
 	{
 		func it.pressed()
 		{
@@ -33,7 +34,7 @@ impl Scene
 		}
 	}
 	
-	impl me.tools.move.right
+	impl me.moveRight
 	{
 		func it.pressed()
 		{
@@ -43,7 +44,7 @@ impl Scene
 	}
 	
 	# The places are those of the resource, written again here: user code cannot read 'Desk.ini'.
-	impl me.tools.arrange.gather
+	impl me.gather
 	{
 		func it.pressed()
 		{
@@ -53,7 +54,7 @@ impl Scene
 		}
 	}
 	
-	impl me.tools.arrange.spread
+	impl me.spread
 	{
 		func it.pressed()
 		{
@@ -65,15 +66,15 @@ impl Scene
 	
 	# --- The window `colors` tints the window `log`. --- #
 	
-	impl me.colors.warm.red     { func it.pressed() { me.tint(Vec4(0.45, 0.16, 0.14, 1))  me.note("red") } }
-	impl me.colors.warm.amber   { func it.pressed() { me.tint(Vec4(0.45, 0.33, 0.10, 1))  me.note("amber") } }
-	impl me.colors.cool.teal    { func it.pressed() { me.tint(Vec4(0.10, 0.36, 0.36, 1))  me.note("teal") } }
-	impl me.colors.cool.blue    { func it.pressed() { me.tint(Vec4(0.12, 0.22, 0.45, 1))  me.note("blue") } }
-	impl me.colors.cool.violet  { func it.pressed() { me.tint(Vec4(0.30, 0.16, 0.45, 1))  me.note("violet") } }
+	impl me.red { func it.pressed() { me.tint(Vec4(0.45, 0.16, 0.14, 1))  me.note("red") } }
+	impl me.amber { func it.pressed() { me.tint(Vec4(0.45, 0.33, 0.10, 1))  me.note("amber") } }
+	impl me.teal { func it.pressed() { me.tint(Vec4(0.10, 0.36, 0.36, 1))  me.note("teal") } }
+	impl me.blue { func it.pressed() { me.tint(Vec4(0.12, 0.22, 0.45, 1))  me.note("blue") } }
+	impl me.violet { func it.pressed() { me.tint(Vec4(0.30, 0.16, 0.45, 1))  me.note("violet") } }
 	
 	# --- The window `log`. --- #
 	
-	impl me.log.state.clear
+	impl me.clear
 	{
 		func it.pressed()
 		{

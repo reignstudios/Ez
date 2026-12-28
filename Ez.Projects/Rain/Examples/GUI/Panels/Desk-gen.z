@@ -91,6 +91,18 @@ entity Scene
 		}
 	}
 	
+	# The nodes the resource names. User code extends a node by this name, and is not changed when the node moves.
+	def me.moveLeft = me.tools.move.left
+	def me.moveRight = me.tools.move.right
+	def me.gather = me.tools.arrange.gather
+	def me.spread = me.tools.arrange.spread
+	def me.red = me.colors.warm.red
+	def me.amber = me.colors.warm.amber
+	def me.teal = me.colors.cool.teal
+	def me.blue = me.colors.cool.blue
+	def me.violet = me.colors.cool.violet
+	def me.clear = me.log.state.clear
+	
 	init()
 	{
 		me.tools.bounds.set(Vec2(30, 380), Vec2(240, 170))
