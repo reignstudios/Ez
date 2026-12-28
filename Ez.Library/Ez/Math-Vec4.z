@@ -132,7 +132,11 @@ struct V4D<T> @GLSL("vec4")
 	
 	func me.dot() T @inline
 	{
-		return me.dot(me)
+		return
+			(me.x * me.x) +
+			(me.y * me.y) +
+			(me.z * me.z) +
+			(me.w * me.w)
 	}
 	
 	func me.dot(v V4D<T>) T @GLSL("dot") @inline
