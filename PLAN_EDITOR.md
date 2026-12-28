@@ -234,3 +234,25 @@ Not built, and the next thing wanted: `impl me.start { }` through a path name th
 6. **The user's state has no `init`** (point 5 of section 8). The first scene with a field that is not default-valued hits it.
 7. **One scene is one type.** A button used in ten scenes with the same look is ten sets of assignments. That is the case for the `piece` form, or for a trait with defaults, and where "`up` out of a piece" comes back.
 8. **Draw order and input order** follow row order, which nothing in the scene controls (section 3).
+
+## 10. The Panels test (2026-12-28)
+
+`Rain/Examples/GUI/Panels`: three windows in one scene, each a panel with a drag bar and one or two rows of buttons. 21 nodes, three deep (`tools/move/left`), ten buttons with ten callbacks. `Desk.ini` is the resource, `Desk-gen.z` is generated, `Desk.z` holds every callback, `Check.z` clicks and drags with no window. Rectangles only.
+
+Added for it: `GUI.DragBar` and the aspect `DragHandle2D`, `GUI.Windows.drag()`, `Input.mouseDelta`, `SDL.captureMouse`, and "only the topmost rectangle under the mouse is hovered".
+
+**Checked** with `ez run Check`: a click on `colors/cool/teal` and on `tools/move/right` runs each callback; dragging the bar of `log` by 50, 30 moves the window and the button inside it; with `log` moved over `colors`, a click where both windows are reaches the button of `log` only. The window was captured once and shows the three windows as laid out. Dragging with the real mouse is for Philip to try.
+
+**How `impl me.path` held up.** Well. Ten callbacks on ten nodes in one file read clearly, the one-line form (`impl me.colors.cool.teal { func it.pressed() { ... } }`) is short enough to list, and a callback reaches any other window through `me`. Nothing about the count or the depth got in the way. What does not hold up is below.
+
+**What it showed.**
+
+1. **A library `all` loop that matches no node of the program is a compile error.** `GUI.update()` first called the drag loop, and Menu and Title, which have no drag bar, stopped building: "No entities match `all` statement parameters", with no file or line. The guard is right for a program's own loop and wrong for a library's: every optional feature of Rain would break every program that does not use it. Worked around by putting the loop in a module of its own (`Rain.GUI.Windows`) that only Panels reaches. This is the most important finding of the test, and it needs a rule: probably that such a loop is an error only in the program's own package, or only under a switch.
+2. **A trait cannot declare a node** ("A node is declared in a type"; checked with a probe). So "a window is a panel with a bar" is not one shape. Each window in the resource is written out as its panel, its bar and its rows, and the tool writes each out again. That is answer C doing the work, and it means the editor needs its own notion of a template. A trait that could carry nodes would make the template a language thing.
+3. **User code repeats the scene's paths and values.** A button moved from one row to another breaks `impl me.tools.move.left`. `gather` and `spread` write window positions that are in the resource, because user code cannot read the resource. Path names written by the editor (`def`) and generated `def`s for values would answer both.
+4. **A node name can be a keyword.** A row named `all` made the generated file fail to parse. The tool must refuse such a name, and needs the compiler's word list for that.
+5. **No window can come to the front.** Rows are drawn in declaration order, so `log` is always over `colors`, whichever was touched last. Order between the nodes of one host is fixed when it is compiled. A depth value per window (an aspect the draw loop reads, with a depth buffer) would do it without changing the language. Hit testing has the same order and would need the same value.
+6. **"Topmost" is found by counting rows in two loops** that must visit the same rows in the same order. It works, and it leans on an order the specification calls unspecified between hosts.
+7. **A callback runs after the layout of its frame**, so what it moves is drawn in place one frame late. The order of the loops is the program's, and a GUI wants "input, callbacks, layout, draw".
+8. **Every button has the same color**, because the button loop writes the color of each one every frame from three fixed colors. A style per node is the next aspect.
+

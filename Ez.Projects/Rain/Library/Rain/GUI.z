@@ -4,7 +4,8 @@ using Ez.Math
 # Its rectangle is measured from the node above it, in pixels, with y up.
 #
 # Each frame the program calls `update(viewSize)` after it has handed its events to `Input`,
-# and `draw(step, pass, viewSize)` inside a render pass of a 2D pipe.
+# and `draw(step, pass, viewSize)` inside a render pass of a 2D pipe. A program with drag bars calls
+# `GUI.Windows.drag()` before `update()`.
 
 # A colored rectangle that holds other controls.
 trait Panel
@@ -23,6 +24,16 @@ trait Button
 	var me.input InputRect2D
 	
 	func me.pressed()
+}
+
+# A colored rectangle that moves the control it is in when it is dragged: the bar of a window.
+trait DragBar
+{
+	var me.place Place2D
+	var me.bounds ControlBounds2D
+	var me.mesh MeshInstance2D
+	var me.input InputRect2D
+	var me.handle DragHandle2D
 }
 
 # A `def` cannot hold a vector yet, so the colors of a button are functions.
@@ -54,14 +65,32 @@ func layout()
 	}
 }
 
+func contains(place Place2D, bounds ControlBounds2D, point Vec2) Bool
+{
+	return
+		point.x >= place.position.x and point.x < place.position.x + bounds.size.x and
+		point.y >= place.position.y and point.y < place.position.y + bounds.size.y
+}
+
 func input()
 {
 	var mouse = Input.mousePosition
+	
+	# Only the topmost rectangle under the mouse is hovered. Rows are drawn in order, so the last one that
+	# holds the mouse is the one on top. The two loops below visit the same rows in the same order.
+	var index = 0
+	var top = -1
 	all place Place2D, bounds ControlBounds2D, input InputRect2D
 	{
-		var inside =
-			mouse.x >= place.position.x and mouse.x < place.position.x + bounds.size.x and
-			mouse.y >= place.position.y and mouse.y < place.position.y + bounds.size.y
+		if contains(place, bounds, mouse) { top = index }
+		index += 1
+	}
+	
+	index = 0
+	all input InputRect2D
+	{
+		var inside = index == top
+		index += 1
 		
 		input.hovered = inside
 		input.clicked = false
@@ -82,19 +111,13 @@ func input()
 	}
 }
 
-# Draws every control. What can be clicked is drawn after what cannot, so a button is over its panel.
-# A stopgap: see `PLAN_EDITOR.md`, "Draw order".
+# Draws every control, in the order of the rows: a node after the node it is in, and a later node of a host over an earlier one.
 func draw(step RenderStep, pass RenderPass, viewSize ViewSize)
 {
 	var port = ViewPort2D(viewSize)
 	quad.bindTo(pass)
 	
-	all place Place2D, bounds ControlBounds2D, mesh MeshInstance2D, !InputRect2D
-	{
-		drawQuad(step, pass, port, place.position, bounds.size, mesh.color)
-	}
-	
-	all place Place2D, bounds ControlBounds2D, mesh MeshInstance2D, input InputRect2D
+	all place Place2D, bounds ControlBounds2D, mesh MeshInstance2D
 	{
 		drawQuad(step, pass, port, place.position, bounds.size, mesh.color)
 	}

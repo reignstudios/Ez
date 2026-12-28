@@ -39,6 +39,13 @@ aspect InputRect2D
 	var me.clicked Bool     # The button came up over it this frame, after going down over it.
 }
 
+# Marks a rectangle that moves the control above it when it is dragged: the bar of a window.
+# With an `InputRect2D` in the same node. `GUI` moves the nearest node above that has a `ControlBounds2D`.
+aspect DragHandle2D
+{
+	var me.moved Vec2       # How far it has been dragged in all.
+}
+
 # A window seen flat: one unit is one pixel, the origin is its bottom left corner and y is up.
 struct ViewPort2D
 {

@@ -1,0 +1,63 @@
+using Rain
+using Rain.Shaders
+using Ez.Math
+
+# Three windows that can be dragged by their bars, each with rows of buttons: see `Desk.ini`, `Desk-gen.z` and `Desk.z`.
+#
+# Write the scene's code and run, from this folder:  ..\..\..\Tools\Editor\bin\Editor.exe play Desk App
+#
+# Y is up. The origin is the bottom left corner of the window.
+
+var context Context
+var pipe RenderPipe
+
+def basePath = "bin/Shaders"
+
+init main()
+{
+	context = Context("Panels", 800, 600, SDL.window_resizable)
+	pipe = RenderPipe(context, basePath, Shaders.Flat)
+	GUI.setup(context)
+	
+	Desk.Scene()
+	run()
+}
+
+func run()
+{
+	for {
+		var viewSize = context.getViewSize()
+		
+		Input.beginFrame()
+		var event SDL.Event
+		for SDL.pollEvent(event) {
+			match event.type {
+				SDL.EventType.quit { return }
+				SDL.EventType.key_down {
+					if event.key.scancode == SDL.scancode_escape { return }
+				}
+			}
+			Input.handle(event, viewSize.height)
+		}
+		
+		GUI.Windows.drag()
+		GUI.update()
+		render(viewSize)
+	}
+}
+
+func render(viewSize ViewSize)
+{
+	var step = RenderStep(context)
+	if !step.hasTarget() {
+		step.submit()
+		return
+	}
+	step.begin(pipe, true, false)
+	
+	var pass = RenderPass(pipe, step, false)
+	GUI.draw(step, pass, viewSize)
+	pass.end()
+	
+	step.submit()
+}

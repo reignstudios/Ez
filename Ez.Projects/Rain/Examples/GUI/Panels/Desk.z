@@ -1,0 +1,85 @@
+using Rain
+using Ez.Math
+
+# The user's half of the scene `Desk`: what each of its ten buttons does. The editor writes the other half,
+# 'Desk-gen.z', from 'Desk.ini', and never touches this file.
+#
+# Every button is a node declared `as GUI.Button`, which asks for `pressed()`. Each is written here on its node,
+# by the node's path in the scene.
+
+impl Scene
+{
+	var me.presses Int                  # Starts at 0.
+	
+	func me.note(what Text)
+	{
+		me.presses += 1
+		IO.print("`me.presses`: `what`")
+	}
+	
+	func me.tint(color Vec4)
+	{
+		me.log.mesh.color = color
+	}
+	
+	# --- The window `tools` moves the other two. --- #
+	
+	impl me.tools.move.left
+	{
+		func it.pressed()
+		{
+			me.colors.bounds.offset.x -= 20
+			me.note("colors left")
+		}
+	}
+	
+	impl me.tools.move.right
+	{
+		func it.pressed()
+		{
+			me.colors.bounds.offset.x += 20
+			me.note("colors right")
+		}
+	}
+	
+	# The places are those of the resource, written again here: user code cannot read 'Desk.ini'.
+	impl me.tools.arrange.gather
+	{
+		func it.pressed()
+		{
+			me.colors.bounds.offset = Vec2(60, 350)
+			me.log.bounds.offset = Vec2(90, 320)
+			me.note("gather")
+		}
+	}
+	
+	impl me.tools.arrange.spread
+	{
+		func it.pressed()
+		{
+			me.colors.bounds.offset = Vec2(300, 380)
+			me.log.bounds.offset = Vec2(165, 150)
+			me.note("spread")
+		}
+	}
+	
+	# --- The window `colors` tints the window `log`. --- #
+	
+	impl me.colors.warm.red     { func it.pressed() { me.tint(Vec4(0.45, 0.16, 0.14, 1))  me.note("red") } }
+	impl me.colors.warm.amber   { func it.pressed() { me.tint(Vec4(0.45, 0.33, 0.10, 1))  me.note("amber") } }
+	impl me.colors.cool.teal    { func it.pressed() { me.tint(Vec4(0.10, 0.36, 0.36, 1))  me.note("teal") } }
+	impl me.colors.cool.blue    { func it.pressed() { me.tint(Vec4(0.12, 0.22, 0.45, 1))  me.note("blue") } }
+	impl me.colors.cool.violet  { func it.pressed() { me.tint(Vec4(0.30, 0.16, 0.45, 1))  me.note("violet") } }
+	
+	# --- The window `log`. --- #
+	
+	impl me.log.state.clear
+	{
+		func it.pressed()
+		{
+			me.tint(Vec4(0.20, 0.21, 0.25, 1))
+			me.presses = 0
+			IO.print("cleared")
+		}
+	}
+}

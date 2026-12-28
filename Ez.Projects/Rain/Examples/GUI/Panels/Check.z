@@ -1,0 +1,59 @@
+using Rain
+using Ez.Math
+
+# The scene `Desk` without a window: it clicks buttons and drags a bar through `Rain.Input`, and prints what happened.
+# `ez run Check`, after the editor has written 'Desk-gen.z'.
+
+func click(at Vec2)
+{
+	Input.beginFrame()
+	Input.moveMouse(at)
+	Input.pressMouse()
+	GUI.Windows.drag()
+	GUI.update()
+	Input.beginFrame()
+	Input.releaseMouse()
+	GUI.Windows.drag()
+	GUI.update()
+}
+
+init main()
+{
+	ref scene = Desk.Scene()
+	GUI.Windows.drag()
+	GUI.update()
+	
+	click(scene.colors.cool.teal.place.position + Vec2(3, 3))
+	click(scene.tools.move.right.place.position + Vec2(3, 3))
+	GUI.update()        # A callback runs after the layout of its frame, so what it moved is placed in the next one.
+	IO.print("colors at `scene.colors.place.position.x`, `scene.colors.place.position.y`")
+	
+	# Drag the bar of `log` by 50, 30 in two steps.
+	Input.beginFrame()
+	Input.moveMouse(scene.log.bar.place.position + Vec2(5, 5))
+	Input.pressMouse()
+	GUI.Windows.drag()
+	GUI.update()
+	Input.beginFrame()
+	Input.moveMouse(Input.mousePosition + Vec2(20, 10))
+	GUI.Windows.drag()
+	GUI.update()
+	Input.beginFrame()
+	Input.moveMouse(Input.mousePosition + Vec2(30, 20))
+	GUI.Windows.drag()
+	GUI.update()
+	Input.beginFrame()
+	Input.releaseMouse()
+	GUI.Windows.drag()
+	GUI.update()
+	IO.print("log at `scene.log.place.position.x`, `scene.log.place.position.y`; its button at `scene.log.state.clear.place.position.x`, `scene.log.state.clear.place.position.y`")
+	
+	# `gather` puts `log` over `colors`. A click where both have a button reaches the one on top only.
+	click(scene.tools.arrange.gather.place.position + Vec2(3, 3))
+	GUI.Windows.drag()
+	GUI.update()
+	var spot = scene.log.state.clear.place.position + Vec2(3, 3)
+	IO.print("under the click: colors `GUI.contains(scene.colors.place, scene.colors.bounds, spot)`, log `GUI.contains(scene.log.place, scene.log.bounds, spot)`")
+	click(spot)
+	IO.print("presses `scene.presses`")
+}

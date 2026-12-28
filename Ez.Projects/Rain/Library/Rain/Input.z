@@ -5,6 +5,7 @@ using Ez.Math
 # Each frame: `beginFrame()`, then `handle(event, viewHeight)` for every event, then read.
 
 var mousePosition Vec2
+var mouseDelta Vec2          # How far it moved this frame.
 var mouseDown Bool          # The left button is held.
 var mousePressed Bool       # It went down this frame.
 var mouseReleased Bool      # It came up this frame.
@@ -13,10 +14,15 @@ func beginFrame()
 {
 	mousePressed = false
 	mouseReleased = false
+	mouseDelta = Vec2.zero
 }
 
 # What `handle` does for each kind of event. A test calls these directly, with no window.
-func moveMouse(position Vec2) { mousePosition = position }
+func moveMouse(position Vec2)
+{
+	mouseDelta += position - mousePosition
+	mousePosition = position
+}
 
 func pressMouse()
 {
@@ -39,11 +45,17 @@ func handle(event SDL.Event, viewHeight Num)
 		}
 		SDL.EventType.mouse_button_down {
 			moveMouse(Vec2(event.button.x, viewHeight - event.button.y))
-			if event.button.button == SDL.button_left { pressMouse() }
+			if event.button.button == SDL.button_left {
+				pressMouse()
+				SDL.captureMouse(true)       # A drag goes on outside the window.
+			}
 		}
 		SDL.EventType.mouse_button_up {
 			moveMouse(Vec2(event.button.x, viewHeight - event.button.y))
-			if event.button.button == SDL.button_left { releaseMouse() }
+			if event.button.button == SDL.button_left {
+				releaseMouse()
+				SDL.captureMouse(false)
+			}
 		}
 	}
 }
