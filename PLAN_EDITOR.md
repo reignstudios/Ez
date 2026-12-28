@@ -337,3 +337,12 @@ My notes:
 - **A dirty marker shared by several systems has the question of who clears it.** A counter of the last change, which each reader compares with what it last saw, has no such question.
 - The cache, the dirty list, a row that knows its part (section 14) and a handler on a node all ask for the same thing: **a reference to a node**.
 
+**Agreed since (2026-12-28):** the cache holds values (a matrix and a mesh), which threading needs anyway, and may be a `tuple` over a frame allocator; the `on` check is folded into a pass that runs anyway; a dirty flag for transforms only; version 1 (grouped local and world places); `!up WorldPlace3D` for "nothing above"; all examples are changed in one step. Still open: how a branch is hidden without a stored bit, and whether scale joins the local place.
+
+**Worlds, as a theory.** Philip's rough idea: a `world` that a loop names first and that switches the loop to other rows. My reading of what the storage allows:
+
+- Every node of a host shares one index, so a host is in or out as a whole. A node cannot leave alone.
+- If the set of worlds is known when the program is compiled (a small enum on the host: running, cached, editing), each host type keeps its rows sorted into one segment per world. A loop that names a world runs one segment, with a start and an end known per row group: nothing is paid per row, and nothing at all by a type with no such field. Changing world swaps the instance across segment borders, as a free already swaps one row.
+- Worlds made at run time, in a number not known (two levels loaded, a server and a client) need storage per world instance and a table looked up per row group. That is another feature, and a larger one.
+- Holes: one key per host (two keys would need a segment per pair); a change of world moves rows, so inside an `all` loop it falls under the rules of a free; a loop that names no world must mean something for hosts that have the field (all segments is the simple answer); a library loop wants to leave a world out (`!Stage.cached`) more than to name one, so that hosts without the field are still visited.
+
