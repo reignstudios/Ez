@@ -421,3 +421,59 @@ if state.isEmpty() { }                  # isFull(): every value of the type.
 - Setting a flag from a `Bool` takes four lines (`if cond { state.on(x) } else { state.off(x) }`), twice in `Model.update`. A `state.set(bits, Bool)` would make each one line. Not added: it was not in what we agreed.
 - `|` and `&` between two values of a plain `enum` compile today and give a number that is no value of it (`Direction.north | Direction.east`). Left alone, since the C enums of SDL are joined that way; for an `enum` of Ez it looks like a hole.
 - A `@flags` enum of 17 to 32 values inside a shader function is not refused and would write a type name GLSL does not know. Smaller ones are refused with the usual message.
+
+## 20. `@mode`, a draft for review (2026-12-29, not built)
+
+```ez
+enum Stage @mode { running  loading  cached }
+
+entity Ship
+{
+	var me.stage Stage                  # In the root of a host, once. Starts as `running`, the first value.
+	var me.place Place
+}
+
+all place Place { }                         # Every host with a Place, whatever its stage.
+all place Place, Stage.running { }          # Ships that are running. A host with no Stage is not visited.
+all place Place, Stage.running|loading { }
+all place Place, !Stage.cached { }          # Everything but cached ships. A host with no Stage is visited.
+
+ship.stage = Stage.cached                   # Moves the rows of the ship to the cached list.
+```
+
+**Declaring.**
+- A `@mode` enum is an ordinary `enum` everywhere but in the root of a host (`entity`, or an `object` or `piece` with aspects). A field of it there is the mode of the host: the compiler keeps one list of rows per value, for that host type.
+- One field per `@mode` enum in a host, in the root and not in a node, since every node of a host shares one index. A derived type inherits it and has lists of its own.
+- Two different `@mode` enums in one host give a list per pair. The number of lists of one host type is capped (64).
+
+**Loops.**
+- `Stage.running` as a parameter of a loop binds nothing and asks for hosts in that mode, as an aspect parameter asks for the aspect. `|` joins values of one enum.
+- `!Stage.cached` leaves those out and keeps hosts that have no `Stage`, which is what a library loop wants.
+- A loop that names no mode runs every list. The stage is read through the owner (`all ship Ship { ship.stage }`).
+
+**Changing.**
+- `ship.stage = value` is always allowed and `ship.stage` reads the new value at once.
+- Outside an `all` loop and a `free { }` scope the rows move at the assignment. Inside either, the move waits until the outermost of them ends. So a loop never has a row moved under it, and never meets the same host twice because it moved to a list the loop had not reached.
+- Until the move, loops still find the host in its old list while `ship.stage` already reads the new value. That is the one place the two disagree.
+- A host that is freed while its move waits is freed and not moved.
+
+**What it costs.**
+- A host type with no mode field: nothing, in memory or time.
+- A host with one: a count, a capacity and the arrays once per list. One more byte per instance (the list it is stored in, beside the mode that was asked). Creating and freeing pick the list by that byte: one index more.
+- A loop runs one range per list it visits where it ran one before. Nothing per row.
+- A change is one removal (the last row of the old list fills the gap) and one append: two copies of each aspect of the host, and the aspect pointers of two instances written again.
+
+**Not in this step.** A function that differs by mode; a node that exists in one mode only; moving many hosts at once.
+
+**Holes.**
+1. A change at once moves the aspects of the host, so a `ref` to one of them taken before it points at the old place. This hole is in the language today for `free`, found while writing this:
+
+	```ez
+	ref place = second.place
+	free first              # Moves the row of `second` into the gap.
+	place.x = 50            # Writes the slot `second` left: `second.place.x` is still 2.
+	```
+
+	It compiles and runs. The fix is the same for both and is its own piece of work: after a statement that may move rows of a type, a `ref` to an aspect of that type is not used again, as the rule for creating inside a loop already says for the loop's variables.
+2. "Waits until the loop ends" needs a place to do the moves at the end of each outermost loop whose body may change a mode. The compiler knows which loops those are, so the others pay nothing.
+3. A loop over `Stage.running` that sets `ship.stage = Stage.cached` and then calls a function with its own loop over `Stage.running` finds the ship there again, since it has not moved yet. A body that minds asks `ship.stage`.
