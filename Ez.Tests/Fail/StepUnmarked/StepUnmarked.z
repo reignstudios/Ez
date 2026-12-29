@@ -1,0 +1,7 @@
+# A step says whether it must be written: `@optional` or `@required`.
+object Thing
+{
+	var me.count Int
+	init() { step setup }
+}
+init main() { var thing = Thing() }

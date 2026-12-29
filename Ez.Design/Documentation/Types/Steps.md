@@ -30,13 +30,13 @@ object Thing
 	{
 		me.count = start
 		step setup @required            # The program does not build without its body.
-		step ready                      # Not written below, so nothing happens here.
+		step ready @optional            # Not written below, so nothing happens here.
 	}
 
 	func me.grow(by Int) Int
 	{
 		me.count += by
-		step grown
+		step grown @optional
 		return me.count
 	}
 }
@@ -67,7 +67,7 @@ init main()
 - Its body is written once, in the same module: in the type or an `impl` of it, or in the module for a function of the module.
 - Every function of one name has the same steps.
 - The body uses `me`, what the type or module has, and the function's parameters. It does not use the function's locals, and does not `return`.
-- A step is optional unless it is marked `@required`.
+- A step is marked `@optional` or `@required`. A required step without a body is an error.
 - Nothing calls a step. To run the same statements from two places, write a function.
 - `step` is a keyword only before a name. A variable may still be called `step`.
 

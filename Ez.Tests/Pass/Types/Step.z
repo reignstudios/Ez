@@ -15,31 +15,31 @@ object Thing
 		var doubled = start * 2
 		me.count = doubled
 		step setup @required
-		step late
-		step never                  # Not written: nothing happens here.
+		step late @optional
+		step never @optional        # Not written: nothing happens here.
 		me.count += me.mesh.id
 	}
 
 	# Every function of one name has the step, and each gets the body.
 	func me.grow(by Int) Int
 	{
-		step before
+		step before @optional
 		me.count += by
-		step after
+		step after @optional
 		return me.count
 	}
 	func me.grow(by Int, times Int) Int
 	{
-		step before
+		step before @optional
 		me.count += by * times
-		step after
+		step after @optional
 		return me.count
 	}
 
 	# A function of the type, without `me`.
 	func twice(start Int) Int
 	{
-		step counted
+		step counted @optional
 		return start * 2
 	}
 }
@@ -69,7 +69,7 @@ entity Ship
 		func it.fill(amount Int)
 		{
 			it.load = amount
-			step filled
+			step filled @optional
 		}
 	}
 	impl me.wing { step it.fill.filled { me.total += it.load } }

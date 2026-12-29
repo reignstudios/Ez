@@ -602,3 +602,12 @@ Limits, known:
 	- Only the working folder is asked, never a package. That is the whole of the safety so far: building a program you downloaded can still run what its `.ini` says.
 	- The tool must be built once (`ez build Editor` in `Rain/Editor`), or the build of a scene fails with the shell's "not recognized" error. The key is under `[Ez.Windows]` because the path ends in `.exe`.
 - **`step`**: PLAN_NODES section 12.
+
+## 27. Fixed: the GUI examples crashed on exit (2026-12-29)
+
+Philip saw the GUI examples hang for two or three seconds when closed. They crashed (exit code `0xC0000005`), and the seconds were Windows reporting it.
+
+- **Cause.** Module variables are destroyed module by module, the program's first and the modules it uses after. `GUI.quad`, `GUI.font` and the meshes of `Rain.Model` are variables of library modules, made from the program's `context`. So the context destroyed the device, and then those resources released themselves on it.
+- **Fix, in the library.** `Rain.closedDevice` holds the device of the context closed last, and each GPU owner releases only when `isOpen(me.device)`. Nothing leaks: the device releases what it has when it is destroyed. Limit: one closed device is remembered, enough for one context a program.
+- **What it says about the language.** The order is right for a library that stands alone, and wrong for a library variable that holds what the program made. Other ways out: the program owns the resources (`var gui GUI.Resources` after `context`), or the library has a `close()` the program must call. Both put the burden on every program. Worth a thought in review; no compiler change was made.
+- Checked: all eleven Rain examples close in under 80 ms with exit code 0 (before: 1.7 s and the crash code for the GUI ones).

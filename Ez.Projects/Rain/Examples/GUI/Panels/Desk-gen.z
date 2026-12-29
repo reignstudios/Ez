@@ -137,6 +137,6 @@ entity Scene
 		me.log.state.bounds.set(Vec2(10, 92), Vec2(220, 40))
 		me.log.state.mesh.color = Vec4(0.10, 0.11, 0.13, 1)
 		me.log.state.clear.bounds.set(Vec2(8, 6), Vec2(204, 28))
-		step ready
+		step ready @optional
 	}
 }

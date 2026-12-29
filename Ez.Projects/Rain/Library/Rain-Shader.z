@@ -45,7 +45,7 @@ piece Shader
 		me.gpuShader = gpuShader
 	}
 	
-	fini() { SDL.releaseGPUShader(me.device, me.gpuShader) }
+	fini() { if isOpen(me.device) { SDL.releaseGPUShader(me.device, me.gpuShader) } }
 }
 
 struct ShaderInfo

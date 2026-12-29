@@ -3,7 +3,7 @@ object Mesh { var me.id Int  init(id Int) { me.id = id } }
 object Thing
 {
 	var me.count Int
-	func me.grow() { step grown }
+	func me.grow() { step grown @optional }
 	step grow.grown { me.count += 1 }
 }
 init main() { var thing = Thing() }

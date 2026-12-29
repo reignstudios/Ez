@@ -2250,11 +2250,13 @@ public struct Parser
 		{
 			this.readNextToken();
 			if (isMarked || this.token.kind != Token.Kind.LowerCaseWord || !(this.token.isText("required") || this.token.isText("optional")))
-				throw new Compiler.Error($"A `step` is marked `@required` or `@optional`, and is optional when it has neither: {this.token.toError()}" + Compiler.guide("step"));
+				throw new Compiler.Error($"A `step` is marked `@required` or `@optional`, once: {this.token.toError()}" + Compiler.guide("step"));
 			point.isRequired = this.token.isText("required");
 			isMarked = true;
 			this.readNextToken();
 		}
+		if (!isMarked)
+			throw new Compiler.Error($"Say whether the step must be written: `step {point.nameToken.toText()} @optional` or `step {point.nameToken.toText()} @required`: {point.nameToken.toError()}" + Compiler.guide("step"));
 		point.module = ownModule;
 		point.function = (FuncDefine)ownDefine!;
 		point.scope = ownScope!;

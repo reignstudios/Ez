@@ -5,7 +5,7 @@ object Thing
 	var me.count Int
 	func me.grow() Int
 	{
-		step before
+		step before @optional
 		return me.count
 	}
 	step me.grow.before { return 3 }

@@ -3,7 +3,7 @@ object Mesh { var me.id Int  init(id Int) { me.id = id } }
 object Thing
 {
 	var me.count Int
-	init() { step setup }
+	init() { step setup @optional }
 	step me.other { me.count = 1 }
 }
 init main() { var thing = Thing() }

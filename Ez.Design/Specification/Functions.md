@@ -71,11 +71,11 @@ object Thing
 	init()
 	{
 		step setup @required            # The program does not build without its body.
-		step ready                      # Optional.
+		step ready @optional
 	}
 
-	func me.update() { step moved }
-	func count() Int { step counted  return 3 }
+	func me.update() { step moved @optional }
+	func count() Int { step counted @optional  return 3 }
 }
 
 impl Thing                              # In another file of the module, as a rule.
@@ -86,8 +86,8 @@ impl Thing                              # In another file of the module, as a ru
 }
 ```
 
-- **The point.** `step name` is a statement at the top of the body of a function: an `init` of a type, a function of a type with or without `me`, a function of a node, or a function of a module. It is not written inside a branch, a loop or another block. A name is used once in a function.
-	- A step is optional. `@required` after the name makes it an error to leave the body out, and the error says what to write. `@optional` may be written and changes nothing.
+- **The point.** `step name @optional` or `step name @required` is a statement at the top of the body of a function: an `init` of a type, a function of a type with or without `me`, a function of a node, or a function of a module. It is not written inside a branch, a loop or another block. A name is used once in a function.
+	- One of the two is written, so the place says what it expects. `@optional`: without a body nothing happens there. `@required`: leaving the body out is an error, which says what to write.
 	- **Every function of one name has the same steps**: when one overload has a step, each overload has it, and so has each `init` without a name. A call then runs the step whichever one is chosen.
 - **The body** names the step by its function, as the function is written:
 
@@ -108,5 +108,5 @@ impl Thing                              # In another file of the module, as a ru
 	- It does **not** use a local of the function, and it does not `return`: both are errors. The two are written apart, and neither depends on a name the other chose.
 	- A local the body declares is a local of the function from there on, so it must not have the name of one the function declares.
 - **Nothing calls a step.** It has no name outside its function, and cannot be called, passed or taken.
-- **Cost.** None. A step that is written is the statements themselves, with no call. A step that is not written is nothing.
+- **Cost.** None. A step that is written is the statements themselves, with no call. An optional step that is not written is nothing.
 - `step` is a keyword only in these two places. Elsewhere it is a name, so a variable may be called `step`.

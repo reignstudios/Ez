@@ -1,6 +1,6 @@
 # Owners for raw SDL and GPU resources. Each one releases its resource in `fini`.
-# A GPU owner must not outlive the `Context` whose device created it: declare the
-# context first, so it is destroyed last.
+# A GPU owner should not outlive the `Context` whose device created it: declare the context first, so it is
+# destroyed last. One that does outlive it (a variable of a library module) releases nothing: see `isOpen`.
 
 # A zeroed scratch array, released with its owner.
 memory Block<Item>
@@ -45,7 +45,7 @@ piece BufferResource
 		me.gpu = gpu
 	}
 	
-	fini() { SDL.releaseGPUBuffer(me.device, me.gpu) }
+	fini() { if isOpen(me.device) { SDL.releaseGPUBuffer(me.device, me.gpu) } }
 }
 
 # An upload transfer buffer.
@@ -64,7 +64,7 @@ piece TransferResource
 		me.gpu = gpu
 	}
 	
-	fini() { SDL.releaseGPUTransferBuffer(me.device, me.gpu) }
+	fini() { if isOpen(me.device) { SDL.releaseGPUTransferBuffer(me.device, me.gpu) } }
 	
 	func me.map(cycle Bool) C.Void[] { return SDL.mapGPUTransferBuffer(me.device, me.gpu, cycle) }
 	func me.unmap() { SDL.unmapGPUTransferBuffer(me.device, me.gpu) }
@@ -84,7 +84,7 @@ object TextureResource
 		me.gpu = gpu
 	}
 	
-	fini() { SDL.releaseGPUTexture(me.device, me.gpu) }
+	fini() { if isOpen(me.device) { SDL.releaseGPUTexture(me.device, me.gpu) } }
 }
 
 # A linear, mipmapped sampler.
@@ -108,7 +108,7 @@ piece SamplerResource
 		me.gpu = gpu
 	}
 	
-	fini() { SDL.releaseGPUSampler(me.device, me.gpu) }
+	fini() { if isOpen(me.device) { SDL.releaseGPUSampler(me.device, me.gpu) } }
 }
 
 piece GraphicsPipe
@@ -125,7 +125,7 @@ piece GraphicsPipe
 		me.gpu = gpu
 	}
 	
-	fini() { SDL.releaseGPUGraphicsPipeline(me.device, me.gpu) }
+	fini() { if isOpen(me.device) { SDL.releaseGPUGraphicsPipeline(me.device, me.gpu) } }
 }
 
 # A compute pipeline loaded from a SPIR-V file, with `buffers` read-write storage buffers.
@@ -207,5 +207,5 @@ object ComputePipe
 		me.gpu = gpu
 	}
 
-	fini() { SDL.releaseGPUComputePipeline(me.device, me.gpu) }
+	fini() { if isOpen(me.device) { SDL.releaseGPUComputePipeline(me.device, me.gpu) } }
 }

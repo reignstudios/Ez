@@ -1,3 +1,9 @@
+# The device of the context that was closed last. A resource that is destroyed after its context must not be
+# released on it: the device released everything it had when it was destroyed. That happens to a resource in a
+# variable of a module the program uses (`GUI.font`), since the program's variables are destroyed first.
+var closedDevice SDL.GPUDevice* = nil
+func isOpen(device SDL.GPUDevice*) Bool { return device != closedDevice }
+
 object Context
 {
 	var me.name const C.Char*
@@ -34,12 +40,14 @@ object Context
 			SDL.destroyWindow(me.window)
 			fault Problem("SDL claim window failed.")
 		}
+		if closedDevice == me.device { closedDevice = nil }     # A new device at the address of an old one.
 	}
 	
 	fini()
 	{
 		SDL.releaseWindowFromGPUDevice(me.device, me.window)
 		SDL.destroyGPUDevice(me.device)
+		closedDevice = me.device
 		SDL.destroyWindow(me.window)
 		SDL.quit()
 	}

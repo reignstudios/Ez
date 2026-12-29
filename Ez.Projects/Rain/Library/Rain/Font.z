@@ -160,7 +160,7 @@ object FontResource
 		if !SDL.submitGPUCommandBuffer(command) { fail }
 	}
 	
-	fini() { SDL.releaseGPUSampler(me.device, me.sampler) }
+	fini() { if isOpen(me.device) { SDL.releaseGPUSampler(me.device, me.sampler) } }
 	
 	# Binds the font as texture 0 of the fragment stage (`Shaders.Sprite.image`).
 	func me.bindTo(pass RenderPass)

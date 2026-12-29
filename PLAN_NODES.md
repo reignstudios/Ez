@@ -372,3 +372,5 @@ impl Scene
 - **Every function of one name has the same steps** (Philip: "all calls have a consistent step surface"). An overload without the step is an error that names both. Each overload gets the body, so the body can only use a parameter they all have.
 - A named `init load()` is `step me.load.name`. If a type has both an `init load` and a `func me.load`, the body names both. Not probed.
 - Still not built: steps with parameters, a step in a branch or loop, `Claims`.
+
+**Later the same day:** the choice is required. A step is written `step name @optional` or `step name @required`, and a bare `step name` is an error. Philip left it to me. Why: the points are few (a tool or a library writes them) and the bodies many, so the word costs little, and the reader of a point sees what happens when nobody writes the body, where a default would be silent.

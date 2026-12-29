@@ -6,7 +6,7 @@ object Thing
 	init()
 	{
 		var doubled = 4
-		step setup
+		step setup @optional
 		me.count += doubled
 	}
 	step me.setup { me.count = doubled }
