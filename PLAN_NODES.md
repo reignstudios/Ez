@@ -225,3 +225,86 @@ Open:
 - Is `it.field = value` in a declaration body acceptable to read? The alternative is a keyword (`set it.scale.value = 0.5`) or values on the line of the node (`var it.left as Model.Part { } = ...`), which I find worse.
 - Should rule 3 allow a call of a function that is marked as running at compile time, when there is such a thing?
 - Should the host's root take such lines too (`me.clicks = 0` in the type body)? That is the field default the language refuses today.
+
+### Philip's answers (2026-12-29)
+
+- `it.field = value` reads well, better than a keyword.
+- A call of a function that runs at compile time is allowed on the right side once there is such a thing. Not now. His idea for later, after the port to Ez: build such functions into a dynamic library that the compiler loads and calls, which also caches them.
+- The root of a host takes such lines too, for consistency. Where the field is declared in the same place, the value is written on the declaration (`var me.field Type = value`). The bare line (`me.field = value`) is for a field declared elsewhere (a trait, another file), and says so by its form.
+- A reservation: defaults are only a partial answer. They can hide a write that is then overwritten, and above all they cannot hold a value worked out while the program runs. So setup must not lean on them alone. See section 11.
+
+## 11. `step`: a named part of a function that another file writes (theory, 2026-12-29)
+
+Philip's sketch:
+
+```ez
+# Generated:
+object Thing
+{
+	init()
+	{
+		step setup @required
+		...
+		step setupLate @optional
+	}
+}
+
+# The user's file:
+impl Thing
+{
+	init.setup { ... }              # Cannot be called from anywhere.
+}
+```
+
+What it is next to what exists:
+
+| | A function the `init` calls (`Ready = ready`, today) | A trait function | `step` |
+|---|---|---|---|
+| Can be called from elsewhere | Yes | Yes | No |
+| Required or optional, checked | No (a missing one is "no such function") | Yes (a default body makes it optional) | Yes |
+| May assign a field that has no default, and counts as assigned | No: the check of an `init` does not look into a call | No | **Yes**, since the body is part of the `init` |
+| May `fail` the `init` | No | No | Yes |
+| An empty one costs | A call | A call | Nothing |
+
+So it is not "a trait with another name". The third and fourth rows are what neither a function nor a trait can give, and they are the open problems of the editor plan: the user's fields have no `init` (section 8, point 5), a mesh has no default (section 14, point 6), and a value that needs logic at run time has no place in a generated `init`.
+
+It has a known relative: partial methods of C#, made for exactly this split between generated and hand-written code. Declared in one part, written in another, private, and a call to one that nobody wrote is removed.
+
+Rules I would start from:
+
+1. `step name` is written in the body of an `init` or a function of a type, at the top level of the body (not in a branch or a loop, at first).
+2. The body is written once, in the type's module, in the type or an `impl` of it: `init.setup { }`, and `update.before { }` for a step of `func me.update()`. Written twice is an error that names both. A step of a node's function is written in `impl me.path { }`.
+3. The body is compiled as if it stood where the `step` is. It sees `me` and the parameters of the function, and **not** its locals, so the two files do not depend on each other's names. It may assign fields, `fail` where the function may, and `return` is an error in it.
+4. `@required`: no body is an error at the `step`. `@optional`: no body is nothing.
+5. No cost at run time: the body is placed inline, or is a static function called once.
+
+With section 10 this gives each side its tool: **value lines are data the editor owns** (it can read them, change them and write them back), and **steps are code the person or the agent owns**. A scene then reads:
+
+```ez
+# Yard-gen.z
+entity Scene
+{
+	var me.ship as Model.Part { it.local.position = Vec3(3, 0, 0) }
+
+	init()
+	{
+		step meshes @required       # The user builds what has no default.
+		step ready @optional
+	}
+}
+
+# Yard.z
+impl Scene
+{
+	var me.speed Num
+	init.meshes { me.ship.mesh = MeshInstance3D(Model.cube) }
+	init.ready { me.speed = 0.4 }   # A field of the user with a start value worked out here.
+}
+```
+
+Open:
+
+- Is `init.setup { }` the form, or `step init.setup { }` so that a search for `step` finds both ends?
+- A step with parameters of its own (`step place(index)`), so that the function hands over a local on purpose.
+- Steps in a branch or a loop.
+- Whether the claim of a file (`Claims`) should say who may write a step.
