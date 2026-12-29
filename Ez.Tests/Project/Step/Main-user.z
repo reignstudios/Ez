@@ -1,0 +1,12 @@
+impl Thing
+{
+	var me.mine Int
+	step init.setup
+	{
+		var id = 30 + start
+		me.mesh = Mesh(id)
+		me.mine = 7
+	}
+	step init.late { me.late = me.mine + 1 }
+	step grow.after { me.late += by }
+}

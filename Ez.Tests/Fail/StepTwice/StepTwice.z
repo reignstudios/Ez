@@ -1,0 +1,10 @@
+# A step is written once.
+object Mesh { var me.id Int  init(id Int) { me.id = id } }
+object Thing
+{
+	var me.count Int
+	init() { step setup }
+	step init.setup { me.count = 1 }
+}
+impl Thing { step init.setup { me.count = 2 } }
+init main() { var thing = Thing() }

@@ -111,6 +111,20 @@ public class CodeScope : Scope
 		this.tryAddDefine(node);
 	}
 
+	// Puts `with` where `old` is, in order.
+	internal void replaceNode(Node old, System.Collections.Generic.List<Node> with)
+	{
+		var result = new Node[this.nodes.Length - 1 + with.Count];
+		var at = 0;
+		foreach (var node in this.nodes)
+		{
+			if (node != old) { result[at++] = node;  continue; }
+			foreach (var added in with) result[at++] = added;
+		}
+		this.nodes = result;
+		foreach (var added in with) this.tryAddDefine(added);
+	}
+
 	public void insertNode(Node node)
 	{
 		this.nodes = this.nodes.Insert(node);

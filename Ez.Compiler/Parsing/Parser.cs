@@ -830,6 +830,11 @@ public struct Parser
 
 			case Token.Kind.LowerCaseWord:
 				if (this.isLockStatementAhead(ownDefine)) return this.parseLockAction(ownModule, ownDefine, ownScope);
+				if (this.token.isText("step"))
+				{
+					if (this.isStepPointAhead(ownDefine)) return this.parseStepPoint(ownModule, ownDefine, ownScope);
+					if (this.isStepBodyAhead(ownDefine)) return this.parseStepBody(ownModule, ownDefine, ownScope);
+				}
 				if (this.token.isText("send"))
 				{
 					if (ownDefine is TypeDefine && this.isEmptyParameterListAhead()) return this.parseSendKeyword(ownModule, ownDefine, ownScope);
@@ -1772,6 +1777,8 @@ public struct Parser
 			else this.readNextToken();
 		} while (!this.isDone && depth != 0);
 
+		// The file ends at the brace that closes the body, with no line end after it.
+		if (depth == 1 && this.isDone && this.token.kind == Token.Kind.CloseBrace) depth = 0;
 		if (depth != 0) throw new Compiler.Error($"Unclosed {what}: {where.toError()}");
 	}
 
@@ -2206,6 +2213,113 @@ public struct Parser
 
 	// `send x`: `send` is a word with this meaning only at the start of a statement in a function, before a name
 	// on the same line.
+	// `step name` in a function: a part of it that is written elsewhere. `step` is a word like any other
+	// where it is not followed by a name on its line, so a variable may still be called `step`.
+	private bool isStepPointAhead(KeyDefine? ownDefine)
+	{
+		if (ownDefine is not FuncDefine) return false;
+		var probe = this;
+		probe.readNextToken();
+		if (probe.token.line != this.token.line || probe.token.kind != Token.Kind.LowerCaseWord) return false;
+		probe.readNextToken();
+		return probe.token.line != this.token.line || probe.token.kind == Token.Kind.AttributeOperator || probe.token.kind == Token.Kind.CloseBrace;
+	}
+
+	// `step init.name { ... }` or `step function.name { ... }` in a type: the body of a step.
+	private bool isStepBodyAhead(KeyDefine? ownDefine)
+	{
+		if (ownDefine is not TypeDefine) return false;
+		var probe = this;
+		probe.readNextToken();
+		if (probe.token.line != this.token.line) return false;
+		if (probe.token.kind != Token.Kind.LowerCaseWord && probe.token.kind != Token.Kind.InitKeyword) return false;
+		probe.readNextToken();
+		return probe.token.kind == Token.Kind.DotOperator;
+	}
+
+	private Node parseStepPoint(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var point = new StepPoint();
+		point.keyToken = this.token;
+		this.readNextToken();
+		point.nameToken = this.token;
+		this.readNextToken();
+		var isMarked = false;
+		while (this.token.kind == Token.Kind.AttributeOperator)
+		{
+			this.readNextToken();
+			if (isMarked || this.token.kind != Token.Kind.LowerCaseWord || !(this.token.isText("required") || this.token.isText("optional")))
+				throw new Compiler.Error($"A `step` is marked `@required` or `@optional`, and `@required` when it has neither: {this.token.toError()}" + Compiler.guide("step"));
+			point.isOptional = this.token.isText("optional");
+			isMarked = true;
+			this.readNextToken();
+		}
+		point.module = ownModule;
+		point.function = (FuncDefine)ownDefine!;
+		point.scope = ownScope!;
+		StepPoint.points.Add(point);
+		return point;
+	}
+
+	private Node parseStepBody(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var body = new StepPoint.Body();
+		body.keyToken = this.token;
+		this.readNextToken();
+		body.functionToken = this.token;
+		this.readNextToken();
+		this.readNextToken(); // The dot.
+		if (this.token.kind != Token.Kind.LowerCaseWord)
+			throw new Compiler.Error($"Expected the name of a step, as in `step init.setup {{ ... }}`: {this.token.toError()}" + Compiler.guide("step"));
+		body.nameToken = this.token;
+		this.readNextToken();
+		if (this.token.kind != Token.Kind.OpenBrace)
+			throw new Compiler.Error($"The body of a step is written in braces: `step {body.functionToken.toText()}.{body.nameToken.toText()} {{ ... }}`: {this.token.toError()}" + Compiler.guide("step"));
+		body.module = ownModule;
+		body.type = (TypeDefine)ownDefine!;
+		// The list of nodes being read is shared and changes after this: the body keeps its own, for `it`.
+		var kept = this;
+		kept.nodePath = new System.Collections.Generic.List<string>(this.nodePath);
+		body.parser = kept;
+		var start = this;
+		this.skipBody("step", body.nameToken);
+		StepPoint.bodies.Add(body);
+		// An empty block stands where the body was written: its statements become part of the function.
+		return new ImplBlock(body.keyToken, ownModule!, ownScope!, null, null, start);
+	}
+
+	// The statements of a step's body, read as statements of `function` in its scope. The parser is at the `{`.
+	internal System.Collections.Generic.List<Node> parseStepStatements(Module? module, FuncDefine function, CodeScope scope)
+	{
+		this.lexModule = module;
+		this.lexScope = scope;
+		this.readNextExpectedToken(Token.Kind.OpenBrace);
+		var statements = new System.Collections.Generic.List<Node>();
+		while (!this.isDone && this.token.kind != Token.Kind.CloseBrace)
+		{
+			statements.Add(this.parseNode(module, function, scope));
+		}
+		return statements;
+	}
+
+	// A step's body does not return from the function it is part of, and does not use its locals.
+	internal void checkStepBody(System.Collections.Generic.HashSet<string> locals, Token nameToken)
+	{
+		int depth = 0;
+		var before = Token.Kind.OpenBrace;
+		do {
+			if (this.token.kind == Token.Kind.OpenBrace) depth++;
+			if (this.token.kind == Token.Kind.CloseBrace) depth--;
+			if (this.token.kind == Token.Kind.ReturnKeyword)
+				throw new Compiler.Error($"A step is a part of its function and cannot return from it: {this.token.toError()}" + Compiler.guide("step"));
+			if (this.token.kind == Token.Kind.LowerCaseWord && before != Token.Kind.DotOperator && locals.Contains(this.token.toText()))
+				throw new Compiler.Error($"`{this.token.toText()}` is a local of the function the step `{nameToken.toText()}` is part of. A step uses `me` and what the type has, not the locals of its function: {this.token.toError()}" + Compiler.guide("step"));
+			before = this.token.kind;
+			if (this.token.kind == Token.Kind.TextPiece) this.skipFormattedText();
+			else this.readNextToken();
+		} while (!this.isDone && depth != 0);
+	}
+
 	private bool isSendStatementAhead(KeyDefine? ownDefine)
 	{
 		if (ownDefine is not FuncDefine) return false;

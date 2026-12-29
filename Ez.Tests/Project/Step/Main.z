@@ -1,0 +1,35 @@
+object Mesh { var me.id Int  init(id Int) { me.id = id } }
+
+object Thing
+{
+	var me.mesh Mesh                # No default: an `init` must assign it.
+	var me.count Int
+	var me.late Int
+
+	init(start Int)
+	{
+		var doubled = start * 2
+		me.count = doubled
+		step setup
+		step late @optional
+		step never @optional
+		me.count += me.mesh.id
+	}
+
+	func me.grow(by Int) Int
+	{
+		step before @optional
+		me.count += by
+		step after @required
+		return me.count
+	}
+}
+init main()
+{
+	var thing = Thing(4)
+	IO.print("count `thing.count` late `thing.late` mesh `thing.mesh.id`")
+	IO.print("grow `thing.grow(5)` late `thing.late`")
+	var step = 3
+	step += 1
+	IO.print("step `step`")
+}

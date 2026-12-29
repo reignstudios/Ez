@@ -305,7 +305,7 @@ Still open from section 9: a value for a field declared in an `impl`, values of 
 - **The window is made from the model.** `Outline = ship` on a control tells the tool to write a row for each part under `ship`: a light and a button, set in by the part's depth. The button's function is generated too (`Model.toggle(me.ship.left.shown, me.outline.row1.light.mesh)`), since a row follows from the model and holds nothing of the user's. A part that is off hides the parts under it, with `up parent Shown?`.
 - **Both in one type.** The 2D and the 3D nodes are nodes of one entity, and nothing keeps them apart but their aspects: the layout loop sees `Place2D`, the model loop `Place3D`. A generated function reaches from a row to a part through `me`.
 - **One frame, two passes**: `step.begin(pipe3D, true, true)` and a pass with depth, then `step.begin(pipe2D, false, false)` and a pass without. No change to the render code was needed.
-- **The user's half** is one button that stops the ship, a field, and `ready()`, which the generated `init` calls (`Ready = ready`).
+- **The user's half** is one button that stops the ship, a field, and a step of the generated `init` (`step init.ready { ... }`; until 2026-12-29 a function `ready()` named by a `Ready` key, see PLAN_NODES section 12).
 
 **Checked** with `ez run Check`: turning the left wing off hides its two craft and not the right ones, the row's light changes, turning it on restores them, and the user's button stops and starts the spin. One frame was captured and shows the ship and the outline together. Clicking with the real mouse is for Philip.
 
@@ -593,3 +593,12 @@ Limits, known:
 - No clipping, no wrapping, no alignment: a text starts at the bottom left corner of its node and runs on.
 - ASCII only. A character the font lacks is drawn as `?`.
 - A real font needs SDL3_ttf. Its headers are installed here already; a font file is not.
+
+## 26. Built: the tool's place, build commands, and `step` (2026-12-29)
+
+- **The tool is `Rain/Editor/RainTool.z`** (was `Rain/Tools/Editor/Editor.z`). Philip asked for `Rain.z`. That name is not possible today: a program's entry file is a top-level module, and the package it uses has the top-level module `Rain` ("found in two packages"). A key for the name of the program that is written (so `RainTool.z` builds `Rain.exe`) would give the name he wants. Not built.
+- **`ExecBeforeBuild` and `ExecAfterBuild`** in `[Ez]` of a `.ini` of the working folder (`Specification/Modules.md`, "Commands around a build"). The three scenes use the first on Windows: `ez run App` writes `Yard-gen.z` from `Yard.ini` and then builds. The tool leaves an unchanged file alone, so the build cache is not disturbed.
+	- It runs on **every** build, not only when the resource changed. The tool is fast and decides itself. "Only when the module changed" needs the driver to know what the command reads, which it does not.
+	- Only the working folder is asked, never a package. That is the whole of the safety so far: building a program you downloaded can still run what its `.ini` says.
+	- The tool must be built once (`ez build RainTool` in `Rain/Editor`), or the build of a scene fails with the shell's "not recognized" error. The key is under `[Ez.Windows]` because the path ends in `.exe`.
+- **`step`**: PLAN_NODES section 12.

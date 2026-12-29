@@ -1,0 +1,11 @@
+# A step is written at the top of a body, not in a branch.
+object Mesh { var me.id Int  init(id Int) { me.id = id } }
+object Thing
+{
+	var me.count Int
+	init(big Bool)
+	{
+		if big { step setup @optional }
+	}
+}
+init main() { var thing = Thing(true) }

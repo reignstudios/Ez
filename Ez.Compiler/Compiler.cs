@@ -492,6 +492,7 @@ public class Compiler
 			ImplBlock.attachInTypes();
 		}
 		ImplBlock.attachPendingNodes(true);
+		StepPoint.fillAll();
 
 		foreach (var package in packages)
 		{

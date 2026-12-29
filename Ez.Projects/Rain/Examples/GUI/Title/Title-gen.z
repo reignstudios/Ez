@@ -33,5 +33,6 @@ entity Scene
 		me.panel.title.bounds.set(Vec2(20, 160), Vec2(260, 24))
 		me.panel.title.text.text = "Rain Title"
 		me.panel.title.text.size = 3
+		step ready @optional
 	}
 }

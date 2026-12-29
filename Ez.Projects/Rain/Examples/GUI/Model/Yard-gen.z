@@ -211,6 +211,6 @@ entity Scene
 		me.outline.halt.bounds.set(Vec2(8, 8), Vec2(234, 26))
 		me.outline.halt.name.bounds.set(Vec2(8, 5), Vec2(100, 16))
 		me.outline.halt.name.text.text = "Toggle Rotation"
-		me.ready()
+		step ready @optional
 	}
 }

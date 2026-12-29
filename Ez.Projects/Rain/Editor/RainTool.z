@@ -173,8 +173,9 @@ object Generator
 		
 		text += "\t\n\tinit()\n\t{\n"
 		text += me.setup
-		var ready = file.get("Rain", "Ready", "")
-		if !ready.isEmpty() { text += "\t\tme." + ready + "()\n" }
+		# The user's half of the scene may add to the `init` here, after the values of the resource are set:
+		# `step init.ready { ... }` in an `impl` of the scene.
+		text += "\t\tstep ready @optional\n"
 		text += "\t}\n}\n"
 		
 		# An unchanged file is left alone, so that a build has nothing to do.

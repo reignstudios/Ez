@@ -1,0 +1,75 @@
+# `step name` in a function is a part of it that is written elsewhere in the type's module, as
+# `step function.name { ... }`. The body is read as statements of the function where the `step` is.
+object Mesh { var me.id Int  init(id Int) { me.id = id } }
+
+object Thing
+{
+	var me.mesh Mesh                # No default: an `init` must assign it, and the step does.
+	var me.count Int
+	var me.late Int
+
+	init(start Int)
+	{
+		var doubled = start * 2
+		me.count = doubled
+		step setup                  # Required.
+		step late @optional
+		step never @optional        # Not written: nothing happens here.
+		me.count += me.mesh.id
+	}
+
+	func me.grow(by Int) Int
+	{
+		step before @optional
+		me.count += by
+		step after @required
+		return me.count
+	}
+}
+
+impl Thing
+{
+	var me.mine Int
+
+	step init.setup
+	{
+		var id = 30 + start         # A parameter of the function is seen. Its locals are not.
+		me.mesh = Mesh(id)
+		me.mine = 7
+	}
+	step init.late { me.late = me.mine + 1 }
+	step grow.after { me.late += by }
+}
+
+# A node's function takes a step too, written in an `impl` of the node.
+entity Ship
+{
+	var me.total Int
+	var me.wing
+	{
+		var it.load Int
+		func it.fill(amount Int)
+		{
+			it.load = amount
+			step filled @optional
+		}
+	}
+	impl me.wing { step fill.filled { me.total += it.load } }
+}
+
+init main()
+{
+	var thing = Thing(4)
+	if thing.count != 42 or thing.late != 8 or thing.mesh.id != 34 { C.Lib.exit(1) }
+	if thing.grow(5) != 47 or thing.late != 13 { C.Lib.exit(2) }
+
+	ref ship = Ship()
+	ship.wing.fill(6)
+	if ship.total != 6 { C.Lib.exit(3) }
+
+	var step = 3                    # `step` is a name where no name follows it.
+	step += 1
+	if step != 4 { C.Lib.exit(4) }
+	IO.print("step `thing.count` `ship.total`")
+	free ship
+}

@@ -1,0 +1,14 @@
+# A step does not use the locals of the function it is part of.
+object Mesh { var me.id Int  init(id Int) { me.id = id } }
+object Thing
+{
+	var me.count Int
+	init()
+	{
+		var doubled = 4
+		step setup
+		me.count += doubled
+	}
+	step init.setup { me.count = doubled }
+}
+init main() { var thing = Thing() }

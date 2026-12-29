@@ -1,0 +1,13 @@
+# A step of a function is written in another file of the module, in an `impl` of the type.
+# The body is part of the `init`: it assigns a field that has no default, and reads a parameter.
+pass run Main
+output count 42 late 8 mesh 34
+output grow 47 late 13
+
+# `step` is still a name where no name follows it.
+output step 4
+
+# Without the body of a required step the program does not build, and the error says what to write.
+create Main-user.z impl Thing { var me.mine Int  step grow.after { me.late += by } }
+fail check Main
+output step init.setup

@@ -35,11 +35,8 @@ impl Scene
 	var me.halted Bool                  # Starts false.
 	var me.speed Num
 	
-	# Called by the scene's `init`, after the editor's values are set.
-	func me.ready()
-	{
-		me.speed = me.ship.spin.speed
-	}
+	# A part of the scene's `init`, after the editor's values are set.
+	step init.ready { me.speed = me.ship.spin.speed }
 	
 	impl me.halt
 	{

@@ -308,3 +308,44 @@ Open:
 - A step with parameters of its own (`step place(index)`), so that the function hands over a local on purpose.
 - Steps in a branch or a loop.
 - Whether the claim of a file (`Claims`) should say who may write a step.
+
+## 12. Decided and built: `step`, and no value lines (2026-12-29)
+
+Philip's answers to sections 10 and 11:
+
+- **Value lines are dropped for now.** `it.field = value` in a definition body is not built. A step of the `init` covers the case (it can assign a field that has no default, with a value worked out at run time), and one path is better than two. Section 10 stays as a record of the idea.
+- **The body is written `step init.setup { ... }`**, with the keyword in front, so a search for `step` finds both ends.
+
+Built as section 11 says, with these details (rules in `Specification/Functions.md`, "Steps"; page `Types/Steps.md`; term `step`):
+
+```ez
+entity Scene                            # Yard-gen.z, written by the tool
+{
+	init()
+	{
+		me.ship.spin.speed = 0.4
+		step ready @optional            # The tool always writes it. It costs nothing when not used.
+	}
+}
+
+impl Scene                              # Yard.z, the person's half
+{
+	var me.speed Num
+	step init.ready { me.speed = me.ship.spin.speed }
+}
+```
+
+- A step is at the top of the body of an `init` or member function (also of a node's function). Not in a branch or a loop.
+- The body sees `me`, the type's members and the function's parameters. A local of the function is an error, and so is `return`.
+- `@required` is the default. A required step without a body is an error that says what to write.
+- The body is read as statements of the function, so there is no call, and "assigned on every path" sees its assignments.
+- `step` is a keyword only before a name on the same line. `var step = 3` still works (Astroids uses that name).
+
+**How it is done, and what is weak in it.** A function is parsed before the `impl` blocks are attached, so the `step` is a placeholder first, and once all `impl` blocks are attached the body's text is parsed in the function's scope in its place (`Ez.Compiler/Syntax/Step.cs`). Two things are done on tokens and are therefore rough:
+
+- "Uses no local of the function" is a check of the body's words against the names of the function's top-level locals. A local of an inner block of the function is not seen by the body anyway. A member reached without `me.` that has the name of a local would be refused wrongly; none can exist today since members are written `me.name`.
+- A local the body declares is a local of the function after the step. The rule says so, and a clash is the usual "declared twice" error, but a block of its own would be cleaner. It is not one because a field assigned inside a block did not need to differ from one assigned at the top, and I did not want to find out mid-way. Worth a look in review.
+
+**Not built:** steps with parameters, a step in a branch or a loop, a step in a function that is not of a type, and `Claims` deciding who may write a body (today: anything in the type's module).
+
+**The tool** writes `step ready @optional` at the end of every generated `init`. The `Ready` key is gone.
