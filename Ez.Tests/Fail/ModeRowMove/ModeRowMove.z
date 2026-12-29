@@ -1,0 +1,20 @@
+# A change of mode outside a scope moves rows at once, so a `ref` to an aspect of the type may refer to where it was.
+enum Stage @mode { running  loading  cached }
+
+aspect Place { var me.x Int }
+
+entity Ship
+{
+	var me.stage Stage
+	var me.place Place
+	init(x Int) { me.place = Place()  me.place.x = x }
+}
+
+init main()
+{
+	ref first = Ship(1)
+	ref second = Ship(2)
+	ref place = second.place
+	first.stage = Stage.cached
+	place.x = 4
+}

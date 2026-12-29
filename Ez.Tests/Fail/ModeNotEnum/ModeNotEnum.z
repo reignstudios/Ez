@@ -1,0 +1,4 @@
+# `@mode` is written on an `enum`.
+struct Stage @mode { var me.value Int }
+
+init main() { }

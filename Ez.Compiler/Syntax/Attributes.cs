@@ -56,6 +56,9 @@ public sealed class SharedAttribute : Attribute { }
 // `@flags` on an `enum`: each value is one bit, and a variable holds a set of them. See `Flags`.
 public sealed class FlagsAttribute : Attribute { }
 
+// `@mode` on an `enum`: a field of it in the root of a host sorts the rows of the host type by value. See `Mode`.
+public sealed class ModeAttribute : Attribute { }
+
 public sealed class SendsAttribute : Attribute { }
 public sealed class StaysAttribute : Attribute { }
 

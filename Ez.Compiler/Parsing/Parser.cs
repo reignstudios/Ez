@@ -2453,6 +2453,11 @@ public struct Parser
 					this.readNextToken();
 					return new FlagsAttribute();
 				}
+				else if (this.token.isText("mode"))
+				{
+					this.readNextToken();
+					return new ModeAttribute();
+				}
 				else if (this.token.isText("sends"))
 				{
 					this.readNextToken();
@@ -2821,7 +2826,8 @@ public struct Parser
 
 		var excluded = new System.Collections.Generic.List<Node>();
 		var excludedAbove = new System.Collections.Generic.List<Node>();
-		var parameters = this.parseAllParameters(ownModule, ownDefine, ownScope, excluded, excludedAbove);
+		var modes = new System.Collections.Generic.List<AllAction.ModeFilter>();
+		var parameters = this.parseAllParameters(ownModule, ownDefine, ownScope, excluded, excludedAbove, modes);
 
 		// `by 64` and `by *`: the rows are handed to the workers in pieces.
 		var isBy = this.isByClauseAhead();
@@ -2838,6 +2844,7 @@ public struct Parser
 		var allAction = new AllAction(ownModule, ownDefine, ownScope, keyToken, parameters, definition);
 		allAction.excluded = excluded.ToArray();
 		allAction.excludedAbove = excludedAbove.ToArray();
+		allAction.modes = modes.ToArray();
 		if (isBy)
 		{
 			allAction.isBy = true;
@@ -2849,7 +2856,53 @@ public struct Parser
 		return allAction;
 	}
 
-	private ParamDefine[] parseAllParameters(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, System.Collections.Generic.List<Node> excluded, System.Collections.Generic.List<Node> excludedAbove)
+	// `Stage.running` or `Stage.running|loading` in an `all` loop: the hosts in those modes. Null when what follows is not one.
+	private AllAction.ModeFilter? tryParseAllMode(bool isExcluded)
+	{
+		// A type, with its modules in front, then `.` and a name in lower case.
+		var probe = this;
+		if (probe.token.kind != Token.Kind.UpperCaseWord) return null;
+		var path = new System.Collections.Generic.List<Token>();
+		while (probe.token.kind == Token.Kind.UpperCaseWord)
+		{
+			path.Add(probe.token);
+			probe.readNextToken();
+			if (probe.token.kind != Token.Kind.DotOperator) return null;
+			probe.readNextToken();
+		}
+		if (probe.token.kind != Token.Kind.LowerCaseWord) return null;
+
+		var filter = new AllAction.ModeFilter();
+		filter.isExcluded = isExcluded;
+		filter.token = path[0];
+		Node type = new TypeName(path[0], null, null);
+		this.readNextToken();
+		for (var i = 1; i < path.Count; ++i)
+		{
+			this.readNextToken(); // `.`
+			type = new DotOperator(Token.DotOperator, type, new TypeName(path[i], null, null));
+			this.readNextToken();
+		}
+		filter.type = type;
+		this.readNextToken(); // `.`
+
+		var values = new System.Collections.Generic.List<Token>();
+		values.Add(this.token);
+		this.readNextToken();
+		while (this.token.kind == Token.Kind.BitOrOperator)
+		{
+			var bar = this.token;
+			this.readNextToken();
+			if (this.token.kind != Token.Kind.LowerCaseWord)
+				throw new Compiler.Error($"Expected a value of the enum after `|`, as in `Stage.running|loading`: {bar.toError()}" + Compiler.guide("mode"));
+			values.Add(this.token);
+			this.readNextToken();
+		}
+		filter.values = values.ToArray();
+		return filter;
+	}
+
+	private ParamDefine[] parseAllParameters(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, System.Collections.Generic.List<Node> excluded, System.Collections.Generic.List<Node> excludedAbove, System.Collections.Generic.List<AllAction.ModeFilter> modes)
 	{
 		var parameters = new ParamDefine[0];
 		while (!this.isDone && this.token.kind != Token.Kind.OpenBrace)
@@ -2863,9 +2916,25 @@ public struct Parser
 				// `!up Place`: leaves out the nodes that have a node above with the aspect.
 				var isAbove = this.token.kind == Token.Kind.LowerCaseWord && this.token.isText("up");
 				if (isAbove) this.readNextToken();
+				// `!Stage.cached` leaves out the hosts in that mode.
+				var leftMode = isAbove ? null : this.tryParseAllMode(true);
+				if (leftMode != null)
+				{
+					modes.Add(leftMode);
+					if (this.token.kind == Token.Kind.CommaOperator) this.readNextToken();
+					continue;
+				}
 				var type = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected an aspect type after `!` in an `all` loop: {mark.toError()}" + Compiler.guide("all"));
 				if (isAbove) excludedAbove.Add(type);
 				else excluded.Add(type);
+				if (this.token.kind == Token.Kind.CommaOperator) this.readNextToken();
+				continue;
+			}
+
+			var mode = this.tryParseAllMode(false);
+			if (mode != null)
+			{
+				modes.Add(mode);
 				if (this.token.kind == Token.Kind.CommaOperator) this.readNextToken();
 				continue;
 			}

@@ -35,6 +35,7 @@ internal static partial class AllLoopAnalysis
 		public bool innerScoped;
 		public bool isOwn; // `free` of the entity the loop binds, written in the loop itself.
 		public bool isDrop; // Not a `free`: an owner of an `object` or `piece` with rows goes or is assigned.
+		public bool isMode; // Not a `free`: the mode of a host is changed, which moves its row to another range.
 	}
 
 	private sealed class Loop
@@ -52,6 +53,10 @@ internal static partial class AllLoopAnalysis
 		public readonly HashSet<TypeDefine> kills = new();
 		public readonly HashSet<TypeDefine> defers = new();
 		public readonly HashSet<TypeDefine> creates = new(); // Entity types it may construct.
+
+		// Host types it may change the mode of. The row moves at once with no `free { }` open, and when the outermost
+		// one ends otherwise, so a scope inside a function never makes this a removal "before it returns".
+		public readonly HashSet<TypeDefine> moves = new();
 		public readonly List<Use> calls = new();
 		public readonly List<Loop> loops = new();
 
@@ -66,6 +71,7 @@ internal static partial class AllLoopAnalysis
 		public FuncDefine? needCallee;
 		public Loop? needLoop;
 		public Token needFree; // The free that the loop must hold back.
+		public bool needIsMode; // It is a change of mode, not a free.
 	}
 
 	private static readonly Dictionary<FuncDefine, Facts> functions = new();
@@ -85,6 +91,7 @@ internal static partial class AllLoopAnalysis
 		if (facts.loops.Count != 0) return "has an `all` loop";
 		if (facts.creates.Count != 0) return "creates an entity";
 		if (facts.kills.Count != 0 || facts.defers.Count != 0) return "frees an entity, or an owner of aspects";
+		if (facts.moves.Count != 0) return "changes the mode of a host";
 		return null;
 	}
 
@@ -198,6 +205,19 @@ internal static partial class AllLoopAnalysis
 				foreach (var child in childrenOf(node)) walk(child, function, facts, depth, loops);
 				recordDrop(ownedHosts(local.getTypeName()), local.nameToken, facts, depth, loops);
 				if (isTypeParameter(local.getTypeName())) facts.dropsItems = true;
+				return;
+
+			case BinaryOperator { token.kind: Token.Kind.EqualOperator, modeHost: not null } change:
+				foreach (var child in childrenOf(node)) walk(child, function, facts, depth, loops);
+				facts.moves.Add(change.modeHost);
+				foreach (var around in loops)
+				{
+					var moved = new Freed();
+					moved.types = new HashSet<TypeDefine> { change.modeHost };
+					moved.token = change.token;
+					moved.isMode = true;
+					around.frees.Add(moved);
+				}
 				return;
 
 			case BinaryOperator { token.kind: Token.Kind.EqualOperator } assign when assign.token.line >= 0 && dropsTarget(assign.nodeA, function):
@@ -580,6 +600,7 @@ internal static partial class AllLoopAnalysis
 						if (!functions.TryGetValue(target, out var called)) continue;
 						if (addAll(facts.kills, called.kills)) changed = true;
 						if (addAll(facts.creates, called.creates)) changed = true;
+						if (addAll(facts.moves, called.moves)) changed = true;
 						if (use.scoped)
 						{
 							if (addAll(facts.kills, called.defers)) changed = true;
@@ -641,6 +662,7 @@ internal static partial class AllLoopAnalysis
 			var type = firstVisited(all, freed.types);
 			if (type == null) continue;
 			need(facts, loop, all.keyToken, null, freed.token);
+			facts.needIsMode = freed.isMode;
 			return;
 		}
 		foreach (var use in loop.calls)
@@ -649,8 +671,10 @@ internal static partial class AllLoopAnalysis
 			foreach (var target in targetsOf(use.callee))
 			{
 				if (!functions.TryGetValue(target, out var called)) continue;
-				if (firstVisited(all, called.defers) == null) continue;
+				var defers = firstVisited(all, called.defers) != null;
+				if (!defers && firstVisited(all, called.moves) == null) continue;
 				need(facts, loop, all.keyToken, null, use.token);
+				facts.needIsMode = !defers;
 				return;
 			}
 		}
@@ -699,6 +723,7 @@ internal static partial class AllLoopAnalysis
 					{
 						if (!functions.TryGetValue(target, out var called) || !called.needsScope) continue;
 						need(facts, null, use.token, target, called.needFree);
+						facts.needIsMode = called.needIsMode;
 						changed = true;
 						break;
 					}
@@ -725,6 +750,13 @@ internal static partial class AllLoopAnalysis
 			}
 
 			var loopToken = current.needToken;
+			if (facts.needIsMode)
+			{
+				var who = facts.needLoop != null ? "This `all` loop" : $"`{functionName(function)}`{path} holds an `all` loop that";
+				throw new Compiler.Error(
+					$"{who} changes the mode of a host it may be visiting ({facts.needFree.toError()}). The row of the host moves to the range of its new mode, " +
+					$"which would move rows under the loop. Write the loop inside a `free {{ }}` scope: the rows then move when the outermost scope ends: {loopToken.toError()}" + Compiler.guide("mode"));
+			}
 			if (facts.needLoop != null)
 			{
 				throw new Compiler.Error(

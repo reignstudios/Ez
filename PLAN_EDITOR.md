@@ -489,3 +489,35 @@ Hole 1 of section 20, closed before `@mode` since a change of mode moves rows mo
 - Nothing in the tests or the Rain examples broke the rule.
 - Left: `me` inside a function of an aspect, and a `ref` field of a `tuple`.
 - For `@mode`: a change of mode at once becomes one more thing that "may move rows of a type", and a held one joins what the end of the scope moves.
+
+## 22. Built: `@mode` (2026-12-29)
+
+Rules: `ECS.md`, "Modes: `@mode`". Page: `ECS/Modes.md`. Term: `mode`. Code: `Mode.cs`, `TypeDefine_Mode.cs`, `AllAction.cs`, `Ez.h`.
+
+What differs from the draft in section 20, and why:
+
+- **One set of arrays, split into ranges**, in place of arrays per list. The first value is the last range, so a new host is appended as before.
+
+	```
+	[ cached ... | loading ... | running ... ]
+	 0            _modeStart1   _modeStart2    count
+	```
+
+	- A loop that names no mode is unchanged: one range, the same code. Creating is unchanged but for one compare (`>=` for `>`): the arrays keep a spare row.
+	- A change of mode moves one row per value it passes, plus the row itself out to the spare row and back. A free of a host that is not in the first value pays the same way.
+	- The generated `_mode` of a host is straight code, one block per value, no loop and no table.
+- **A loop does not hold moves back by itself.** A change of mode in a loop that may visit the host needs a `free { }` around the loop, by the rule and the analysis a `free` of another entity already has. Left for later: the loop as a scope of its own, which needs exit code on each `break` and `return`.
+- **Held moves wait for the outermost scope**, as drafted. One list per thread of (function, instance), in `Ez.h` under `EZ_MODES`, which the compiler defines only for a program with a mode host. Each instance has two bytes: the range its row is in, and whether it waits.
+- **Cut for now**, each with its own error: two modes in one host, a mode in a type that is derived from, a mode in a `piece`, a mode in a loop with `by`.
+
+Runtime additions to the C, all only in a program with a mode host:
+
+- `Ez__lost_drain` (the end of a `free { }`): one compare more, and the run of the held list when the outermost scope ends.
+- Creating a mode host: `count >= capacity` in place of `count > capacity`, and three stores (range, waits, mode).
+- Freeing a mode host: one compare per value, and a row move per range after its own.
+
+Checked: `Pass/Lifetime/Mode` and `ModeStress` (five values, nodes, 280 hosts created, changed at once and held, freed both ways, every range checked after each step), twelve fail tests, the page's example, every Rain example, `ez suite` 740 of 740.
+
+Found on the way, not from this work: an `all` loop does not see an `object` with aspects of a module resolved after the loop's module. In `TODO.md`.
+
+Next for the editor: `Shown.on` in `Rain.Model` is the case a mode was drafted for (a hidden part still pays for its row in every loop). It is a set of two flags today, so it becomes a mode only if "on" and "visible" are folded into one enum of three or four values.

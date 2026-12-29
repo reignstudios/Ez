@@ -73,3 +73,69 @@ An aspect is stored in a row of its host type, and a row can move: removing a ho
 - Not checked yet: `me` inside a function of an aspect, and a reference to an aspect kept in a `ref` field of a `tuple`.
 
 Each entity type tracks the number of live slots separately from its backing array capacity. When a new entity does not fit, the capacity becomes twice the new count, and the entity array and every aspect array move together. When an entity is killed, its aspect destructors run before its slot is removed. Removal moves the last live entity and its aspect values into the vacated slot, updates the moved entity's slot index and aspect pointers, and retains the allocated capacity for reuse. Iteration order can therefore change after a `free`.
+
+## Modes: `@mode`
+
+An `enum` written with `@mode` sorts the rows of a host type. A field of it in the root of a host is the **mode** of the host, the rows of the host type are kept together by mode, and an `all` loop can ask for the hosts in a mode and run only those rows.
+
+```ez
+enum Stage @mode { running  loading  cached }
+
+entity Ship
+{
+	var me.stage Stage
+	var me.place Place
+}
+
+all place Place, Stage.running { }      # The places of the ships that are running.
+ship.stage = Stage.cached               # Moves the rows of the ship to the cached ones.
+```
+
+### Declaring
+
+- `@mode` is written on an `enum` of Ez with 2 to 64 values. It is not combined with `@flags`.
+- The enum is an ordinary `enum` everywhere: as a local, a parameter, a field of a `struct`. It is a mode only as a field in the root of a host: an `entity`, or an `object` that holds aspects.
+- A host has at most one mode field. A field of a `@mode` enum inside a node is an error, since every node of a host shares one row.
+- A new host starts in the first value of the enum. An `init` may set another, and then sets it on every path, as for any field.
+- Not built yet, and an error: two mode fields in one host, a mode field in a type that others derive from, and a mode field in a `piece`.
+
+### Loops
+
+- `Stage.running` as a parameter of an `all` loop binds nothing. It asks for the hosts in that mode, as an aspect parameter asks for the aspect.
+- `|` joins values of one enum: `Stage.running|loading`. The enum is named once in a loop.
+- `!Stage.cached` leaves the hosts in that mode out. `!Stage.cached|loading` leaves out both.
+- A host type with no field of the enum is in none of its values: a loop that asks for a value does not visit it, and a loop that leaves values out does.
+- A loop that names no mode visits every row, as it does without `@mode`.
+- A mode alone binds nothing: the loop also names an aspect, the entity or an owner (`all ship Ship, Stage.running`).
+- The mode of the host a loop visits is read through the entity or the owner (`ship.stage`).
+- Not built yet: a mode in a loop with `by`.
+
+### Changing the mode
+
+- `ship.stage = value` is allowed anywhere, and `ship.stage` reads the new value at once.
+- **Outside a `free { }` scope** the rows of the host move at the assignment.
+- **Inside a `free { }` scope** the rows move when the outermost scope ends. Until then loops still find the host in its old mode, while `ship.stage` already reads the new one. This is the one place where the two disagree.
+	- A host whose mode is changed several times moves once, to the last value.
+	- A host that is freed while it waits is freed and not moved.
+- **Inside an `all` loop that may visit the host**, the loop runs inside a `free { }` scope, as for a `free` of an entity other than the one the loop binds (see [What a loop sees while its body changes the storage](#what-a-loop-sees-while-its-body-changes-the-storage)). The rows then move after the loop.
+	- The scope is around the loop in its function, or around a call on the way to it.
+	- A scope inside the body serves when another one is around the loop, since the rows wait for the outermost.
+- A change of mode moves rows, so it counts for [a reference to an aspect](#a-reference-to-an-aspect-after-its-row-may-have-moved): at the assignment outside a scope, and at the end of the scope inside one.
+- Code on another thread does not change a mode, as it does not create or free an entity.
+
+### Storage and cost
+
+- The rows of a host type stay in the arrays the type has without a mode. They are kept in one range per value, the first value last:
+
+	```
+	[ cached ... | loading ... | running ... ]
+	```
+
+- A host type with no mode field costs nothing, in memory or in time.
+- A host type with one has one integer per value (where its range starts), and two bytes in each instance.
+- Creating a host appends a row, as without a mode. The arrays keep one row spare, where a row waits while it changes range.
+- A loop that names no mode runs one range per host type, as without a mode. A loop that names values runs one range for each run of values that are written side by side in the enum.
+- A change of mode moves one row for each value it passes on the way, and the row itself out to the spare row and back: from `running` to `cached` above, two rows and the row itself. Moving a row copies each aspect of the host once.
+- Freeing a host moves one row for each range after its own, where it moved one row before. Freeing a host in the first value costs what it did.
+- So the value most hosts are created in and freed from is written first, and values a host moves between often are written side by side.
+- A program with a mode checks for held moves when its outermost `free { }` ends. A program with none does not.

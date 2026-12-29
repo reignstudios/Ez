@@ -1,0 +1,23 @@
+# A host has one mode for now.
+enum Stage @mode { running  loading  cached }
+
+aspect Place { var me.x Int }
+
+entity Ship
+{
+	var me.stage Stage
+	var me.place Place
+	init(x Int) { me.place = Place()  me.place.x = x }
+}
+
+enum Team @mode { red  blue }
+
+entity Rock
+{
+	var me.stage Stage
+	var me.team Team
+	var me.place Place
+	init() { me.place = Place() }
+}
+
+init main() { Rock() }

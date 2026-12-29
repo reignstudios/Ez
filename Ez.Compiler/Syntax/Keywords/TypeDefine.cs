@@ -220,7 +220,7 @@ public class GenericDefine : TypeDefine
 	}
 }
 
-public class TypeDefine : KeyDefine
+public partial class TypeDefine : KeyDefine
 {
 	public TypeName name;
 	public GenericDefine[]? genericDefines;
@@ -490,6 +490,7 @@ public class TypeDefine : KeyDefine
 			Flags.validate(this);
 			if (this.ownModule != null) Flags.inject(this, this.ownModule);
 		}
+		Mode.validate(this);
 		if (this.hasFreeFunc()) this.injectFreeFuncDefs();
 		if (this.isEntity()) this.injectEntityVars();
 		if (this.needsInjectedInit()) this.injectInit();
@@ -663,6 +664,7 @@ public class TypeDefine : KeyDefine
 			this.injectEntityAspectVars();
 			Compiler.addEntityDefine(this);
 		}
+		this.injectMode();
 		if (this.hasFreeFunc()) this.injectFreeFuncCode();
 		if (this.needsCopyFunc()) this.injectCopyFuncDefAndCode();
 		this.injectSendFuncCode();
@@ -1212,6 +1214,8 @@ public class TypeDefine : KeyDefine
 		killFuncDefine = this.injectDestructor(codeDef, _kill_NameToken);
 		// For an object it is filled in, and used, only when the object turns out to hold aspects.
 		if (this.isEntity() || this.isObject()) abortFuncDefine = this.injectDestructor(codeDef, _abort_NameToken);
+		// Filled in, and used, only when the type turns out to have a mode.
+		if (this.isEntity() || this.isObject()) modeFuncDefine = this.injectDestructor(codeDef, Mode.func_NameToken);
 				
 		Node makeRootType() => new DotOperator(
 			Token.DotOperator,
@@ -2478,7 +2482,8 @@ public class TypeDefine : KeyDefine
 	private void injectEntityRemoval(CodeScope scope, FuncDefine destructor)
 	{
 		Node index() => heapMember(Token.MeKeyword, this.indexToken().toText());
-		
+
+		this.injectModeRemoval(scope, destructor);
 		scope.addNode(
 			assign(
 				new Name(entityCount_NameToken),
@@ -2633,14 +2638,16 @@ public class TypeDefine : KeyDefine
 			nodes[1],
 			new IfAction(
 				this.ownModule, function, scope, Token.IfKeyword,
+				// A host with a mode keeps one slot spare past the last row, where a row waits while it changes range.
 				new BinaryOperator(
-					Token.GreaterThanOperator,
+					this.modeField != null ? Token.GreaterThanOrEqualOperator : Token.GreaterThanOperator,
 					new Name(entityCount_NameToken),
 					new Name(entityCapacity_NameToken)
 				),
 				growScope
 			),
-			nodes[3]
+			nodes[3],
+			.. this.modeRegistrationNodes(instanceNameToken)
 		];
 
 		if (this.definition is CodeScope)

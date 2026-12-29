@@ -100,6 +100,7 @@ init main()
 |---|---|
 | [All loops](AllLoops.md) | Visiting aspects or entities with `all` |
 | [Storage](Storage.md) | How aspects are stored, and what `free` does to the order |
+| [Modes](Modes.md) | Sorting hosts by a mode (`@mode`), so a loop visits only the modes it names |
 | [Prefabs](Prefabs.md) | One instance made of nodes that each have aspects |
 | [References](References.md) | Links between entities, and a `piece` that holds aspects |
 

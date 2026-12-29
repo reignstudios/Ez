@@ -1,0 +1,4 @@
+# A `@mode` enum has at least two values.
+enum Stage @mode { only }
+
+init main() { }

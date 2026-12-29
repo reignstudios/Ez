@@ -1,0 +1,140 @@
+# The rows of a host with a mode stay sorted by mode through creation, changes at once, changes held by a scope and frees.
+enum Stage @mode { a  b  c  d  e }
+
+aspect Tag
+{
+	var me.id Int
+	var me.stage Int    # What the mode was set to, to check each range against.
+}
+
+aspect Extra { var me.twice Int }
+
+entity Unit
+{
+	var me.stage Stage
+	var me.tag Tag
+	var me.arm { var it.extra Extra }
+
+	init(id Int)
+	{
+		me.tag = Tag()
+		me.tag.id = id
+		me.tag.stage = 0
+		me.arm.extra = Extra()
+		me.arm.extra.twice = id * 2
+	}
+}
+
+entity Rock
+{
+	var me.tag Tag
+	init() { me.tag = Tag()  me.tag.id = -1  me.tag.stage = -1 }
+}
+
+var seed Int64 = 12345
+
+func next() Int
+{
+	seed = (seed * 1103515245 + 12345) % 2147483648
+	return Int::(seed / 65536)
+}
+
+func stageOf(number Int) Stage
+{
+	match number % 5 {
+		0 { return Stage.a }
+		1 { return Stage.b }
+		2 { return Stage.c }
+		3 { return Stage.d }
+	}
+	return Stage.e
+}
+
+func set(unit Unit, number Int)
+{
+	unit.stage = stageOf(number)
+	unit.tag.stage = number % 5
+}
+
+func verify(step Int)
+{
+	var total = 0
+	all unit Unit {
+		if unit.tag.id * 2 != unit.arm.extra.twice { C.Lib.exit(10 + step) }
+		if Int::unit.stage != unit.tag.stage { C.Lib.exit(20 + step) }
+		total += 1
+	}
+
+	var a = 0
+	var b = 0
+	var c = 0
+	var d = 0
+	var e = 0
+	all tag Tag, Stage.a { if tag.stage != 0 { C.Lib.exit(30 + step) }  a += 1 }
+	all tag Tag, Stage.b { if tag.stage != 1 { C.Lib.exit(30 + step) }  b += 1 }
+	all tag Tag, Stage.c { if tag.stage != 2 { C.Lib.exit(30 + step) }  c += 1 }
+	all tag Tag, Stage.d { if tag.stage != 3 { C.Lib.exit(30 + step) }  d += 1 }
+	all unit Unit, Stage.e { if unit.tag.stage != 4 { C.Lib.exit(30 + step) }  e += 1 }
+	if a + b + c + d + e != total { C.Lib.exit(40 + step) }
+
+	var some = 0
+	all tag Tag, Stage.a|c|e { if tag.stage % 2 != 0 { C.Lib.exit(50 + step) }  some += 1 }
+	if some != a + c + e { C.Lib.exit(60 + step) }
+
+	# A host with no `Stage` is left in by `!`, and left out when a value is asked for.
+	var rest = 0
+	var rocks = 0
+	all tag Tag, !Stage.b|c { if tag.stage == 1 or tag.stage == 2 { C.Lib.exit(70 + step) }  if tag.id == -1 { rocks += 1 }  rest += 1 }
+	if rocks != 2 { C.Lib.exit(80 + step) }
+	if rest != total - b - c + 2 { C.Lib.exit(90 + step) }
+
+	# The rows of a node are in the same ranges.
+	var arms = 0
+	all extra Extra, Stage.d { arms += 1 }
+	if arms != d { C.Lib.exit(100 + step) }
+}
+
+init main()
+{
+	Rock()
+	ref kept = Unit(1000)
+	Rock()
+	var id = 0
+	var round = 0
+	for round < 40 {
+		var made = 0
+		for made < 7 {
+			id += 1
+			ref unit = Unit(id)
+			if next() % 2 == 0 { set(unit, next()) }    # At once.
+			made += 1
+		}
+		verify(1)
+
+		set(kept, next())
+		verify(2)
+
+		# Held until the scope ends: some are changed twice, and some are freed while they wait.
+		free {
+			all unit Unit {
+				var roll = next() % 10
+				if roll < 5 { set(unit, next()) }
+				if roll == 2 { set(unit, next()) }
+				if (roll == 3 or roll == 7) and unit.tag.id != 1000 { free unit }
+			}
+		}
+		verify(3)
+
+		# A free at once, of a host in any range.
+		all unit Unit, !Stage.a {
+			if next() % 6 == 0 and unit.tag.id != 1000 { free unit }
+		}
+		verify(4)
+		round += 1
+	}
+
+	var left = 0
+	all unit Unit { left += 1 }
+	IO.print("mode stress: `id` made, kept `kept.tag.id`")
+	if left == 0 { C.Lib.exit(1) }
+}

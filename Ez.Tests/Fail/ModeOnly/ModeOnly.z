@@ -1,0 +1,17 @@
+# A mode binds nothing: the loop also names an aspect or the entity.
+enum Stage @mode { running  loading  cached }
+
+aspect Place { var me.x Int }
+
+entity Ship
+{
+	var me.stage Stage
+	var me.place Place
+	init(x Int) { me.place = Place()  me.place.x = x }
+}
+
+init main()
+{
+	Ship(1)
+	all Stage.running { }
+}

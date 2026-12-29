@@ -647,6 +647,7 @@ public class BinaryOperator : Operator
 
 	// `v.xy = value`, `v.xy *= k`: the fields written, in order, the value they are written from, and its fields in the same order.
 	internal Node[]? swizzleTargets;
+	internal TypeDefine? modeHost; // `ship.stage = value`: the host whose row moves to the range of the new mode. See `Mode`.
 	internal Node? swizzleValue;
 	internal System.Collections.Generic.List<VarDefine>? swizzleSources;
 
@@ -732,6 +733,15 @@ public class BinaryOperator : Operator
 		if (this.token.kind == Token.Kind.EqualOperator) TraitImpl.validateConversion(this.nodeA.getTypeName(), this.nodeB, this.token);
 		if (this.token.kind != Token.Kind.EqualOperator) BoolRules.validateOperands(this.token, this.nodeA, this.nodeB);
 		if (this.token.kind != Token.Kind.EqualOperator) Flags.validateOperands(this.token, this.nodeA, this.nodeB);
+		if (this.token.kind == Token.Kind.EqualOperator && this.token.line >= 0 && !this.token.isGenerated())
+		{
+			this.modeHost = Mode.hostOfAssignment(this.nodeA);
+			if (this.modeHost != null && this.modeHost.modeFuncDefine != null && ownModule != null)
+			{
+				ownModule.addUsedFuncDefine(this.modeHost.modeFuncDefine);
+				if (this.modeHost.ownModule != ownModule) this.modeHost.modeFuncDefine.isUsedByOtherModules = true;
+			}
+		}
 		// An owner of an `@autoCopy` type takes a copy of a value that keeps its own owner. Re-aiming a `ref` copies nothing.
 		if (this.token.kind == Token.Kind.EqualOperator && findRebound(this.nodeA) == null && isOwnerPlace(this.nodeA))
 			this.nodeB = AutoCopy.wrap(this.nodeB, this.nodeA.getTypeName(), ownModule, ownScope, this.token);

@@ -1,0 +1,19 @@
+# A call counts for what the function may change the mode of.
+enum Stage @mode { running  loading  cached }
+
+aspect Place { var me.x Int }
+
+entity Ship
+{
+	var me.stage Stage
+	var me.place Place
+	init(x Int) { me.place = Place()  me.place.x = x }
+}
+
+func park(ship Ship) { ship.stage = Stage.cached }
+
+init main()
+{
+	Ship(1)
+	all ship Ship { park(ship) }
+}

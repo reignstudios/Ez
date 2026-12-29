@@ -88,6 +88,7 @@ public partial class Builder_C : Builder
 			{
 				// Write the module header.
 				if (Compiler.usesThreads) headWriter.WriteLine("#define EZ_THREADS");
+				if (Compiler.usesModes) headWriter.WriteLine("#define EZ_MODES");
 				if (module == Compiler.mainModule) headWriter.WriteLine("#define EZ_DEFINE_FIXED_ALLOC_HEAP");
 				this.writeUseExterns(headWriter, module);
 				if (module.exitModules.Count != 0 || module.hasExitFinalizers) headWriter.WriteLine("#include <stdlib.h>");

@@ -12,7 +12,7 @@ using System.Collections.Generic;
 // The variables of an `all` loop are not handled here: `checkBody` does, with the rules of a loop.
 internal static partial class AllLoopAnalysis
 {
-	private enum MoveKind { Created, Freed, Drained }
+	private enum MoveKind { Created, Freed, Drained, Mode }
 
 	private struct Stale
 	{
@@ -155,6 +155,15 @@ internal static partial class AllLoopAnalysis
 	{
 		if (types.Count == 0) return;
 		if (borrows.held.Count == 0) moved(borrows, path, types, token, MoveKind.Freed);
+		else borrows.held[borrows.held.Count - 1].UnionWith(types);
+	}
+
+	// A change of mode moves the row at once with no `free { }` open, and when the outermost one ends otherwise:
+	// no later than when the innermost one of this function ends.
+	private static void modeChanged(Borrows borrows, Dictionary<DataDefine, Stale> path, HashSet<TypeDefine> types, Token token)
+	{
+		if (types.Count == 0) return;
+		if (borrows.held.Count == 0) moved(borrows, path, types, token, MoveKind.Mode);
 		else borrows.held[borrows.held.Count - 1].UnionWith(types);
 	}
 
@@ -364,6 +373,10 @@ internal static partial class AllLoopAnalysis
 				if (fini != null) movedByCall(borrows, fini, free.keyToken, path);
 			}
 		}
+		else if (node is BinaryOperator { token.kind: Token.Kind.EqualOperator, modeHost: not null } change)
+		{
+			modeChanged(borrows, path, new HashSet<TypeDefine> { change.modeHost }, change.token);
+		}
 		else if (node is BinaryOperator { token.kind: Token.Kind.EqualOperator } assign && assign.token.line >= 0 && dropsTarget(assign.nodeA, borrows.function))
 		{
 			removed(borrows, path, ownedHosts(assign.nodeA.getTypeName()), assign.token);
@@ -378,6 +391,7 @@ internal static partial class AllLoopAnalysis
 			moved(borrows, path, called.creates, token, MoveKind.Created);
 			moved(borrows, path, called.kills, token, MoveKind.Freed); // Removed by a scope of its own, before it returns.
 			removed(borrows, path, called.defers, token);
+			modeChanged(borrows, path, called.moves, token);
 		}
 	}
 
@@ -395,7 +409,10 @@ internal static partial class AllLoopAnalysis
 				why = $"a `{stale.type}` may have been created ({stale.token.toError()}), which can move the rows of its type";
 				break;
 			case MoveKind.Drained:
-				why = $"a `free {{ }}` scope ended that may remove a `{stale.type}` ({stale.token.toError()}), which moves another row into its place";
+				why = $"a `free {{ }}` scope ended that may remove a `{stale.type}` or move it to another mode ({stale.token.toError()}), which moves rows of its type";
+				break;
+			case MoveKind.Mode:
+				why = $"the mode of a `{stale.type}` may have changed ({stale.token.toError()}), which moves rows of its type";
 				break;
 			default:
 				why = $"a `{stale.type}` may have been removed ({stale.token.toError()}), which moves another row into its place";

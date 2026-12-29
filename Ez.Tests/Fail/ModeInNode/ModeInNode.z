@@ -1,0 +1,20 @@
+# The mode belongs to the whole host: every node of a host shares one row.
+enum Stage @mode { running  loading  cached }
+
+aspect Place { var me.x Int }
+
+entity Ship
+{
+	var me.stage Stage
+	var me.place Place
+	init(x Int) { me.place = Place()  me.place.x = x }
+}
+
+entity Rock
+{
+	var me.place Place
+	var me.arm { var it.stage Stage  var it.place Place }
+	init() { me.place = Place()  me.arm.place = Place() }
+}
+
+init main() { Rock() }

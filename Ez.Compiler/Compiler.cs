@@ -109,6 +109,7 @@ public class Compiler
 	// ---
 
 	internal static TypeDefine[] entityDefines = [];
+	internal static bool usesModes; // A host of the program has a mode: the runtime keeps the list of held moves.
 	internal static bool usesThreads; // `Ez.Threads` is part of the program: the runtime keeps its state for each thread.
 	internal static readonly List<Module> shaderModules = new(); // Every module that takes a trait under `GPU.Shader`.
 

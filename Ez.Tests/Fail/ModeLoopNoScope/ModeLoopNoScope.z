@@ -1,0 +1,17 @@
+# A change of mode moves a row, which would move rows under the loop: the loop runs inside a `free { }`.
+enum Stage @mode { running  loading  cached }
+
+aspect Place { var me.x Int }
+
+entity Ship
+{
+	var me.stage Stage
+	var me.place Place
+	init(x Int) { me.place = Place()  me.place.x = x }
+}
+
+init main()
+{
+	Ship(1)
+	all ship Ship { ship.stage = Stage.cached }
+}

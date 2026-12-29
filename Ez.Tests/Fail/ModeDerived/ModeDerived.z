@@ -1,0 +1,15 @@
+# A type with a mode cannot be derived from yet.
+enum Stage @mode { running  loading  cached }
+
+aspect Place { var me.x Int }
+
+entity Ship
+{
+	var me.stage Stage
+	var me.place Place
+	init(x Int) { me.place = Place()  me.place.x = x }
+}
+
+entity Fast Ship { init() { base(1) } }
+
+init main() { Fast() }

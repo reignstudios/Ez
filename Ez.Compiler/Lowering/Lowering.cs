@@ -2004,6 +2004,7 @@ internal sealed class Lowering
 		else if (node is SendAction sendAction) this.lowerSend(sendAction);
 		else if (node is AllOwnerSetup ownerSetup) this.lowerAllOwnerSetup(ownerSetup);
 		else if (node is AllAdvance advance) this.lowerAllAdvance(advance);
+		else if (node is ModeRuntime modeRuntime) this.lowerModeRuntime(modeRuntime);
 		else if (findCall(node) is Call call) this.lowerCall(call, null, false);
 		else throw unsupported("statement " + node.GetType().Name);
 	}
@@ -2404,6 +2405,20 @@ internal sealed class Lowering
 				var source = IrPlace.ofField(whole, "_" + oper.swizzleSources![i].nameToken.toText(), field.type);
 				this.statements.Add(IrStatement.assign(field, IrValue.read(source)));
 			}
+			return;
+		}
+
+		if (oper.token.kind == Token.Kind.EqualOperator && oper.modeHost != null)
+		{
+			// The mode is stored, and `_mode` of the host moves its row to the range of the new value.
+			var field = this.lowerPlace(oper.nodeA);
+			var host = field;
+			while (host.kind == IrPlaceKind.Field && host.parent != null) host = host.parent;
+			if (host.kind != IrPlaceKind.Target || host.value == null) throw unsupported("mode assignment");
+			host.value = this.spill(host.value);
+			this.lowerStore(field, oper.nodeB, this.typeOf(oper.nodeA), false);
+			var symbol = this.names.calleeSymbol(oper.modeHost.modeFuncDefine!, oper.modeHost.getTypeName(), null);
+			this.statements.Add(IrStatement.call(symbol, new[] { host.value }, null));
 			return;
 		}
 
@@ -4019,6 +4034,39 @@ internal sealed class Lowering
 		else slot = IrValue.reinterpret(slot, voidPointerType);
 		var same = IrValue.cast(IrValue.binary(IrBinaryOp.Equal, bound, slot, this.boolType()), index.type);
 		this.statements.Add(IrStatement.assign(index, IrValue.binary(IrBinaryOp.Add, IrValue.read(index), same, index.type)));
+	}
+
+	// See `ModeRuntime`.
+	private void lowerModeRuntime(ModeRuntime node)
+	{
+		var held = this.placeOf(this.lowerValue(node.held));
+		var me = IrValue.reinterpret(this.lowerValue(node.instance), voidPointerType);
+		var zero = IrValue.ofInteger(0, held.type);
+		if (node.isDrop)
+		{
+			var drop = new List<IrStatement>
+			{
+				IrStatement.assign(held, zero),
+				IrStatement.call("Ez__mode_drop", new[] { me }, null)
+			};
+			this.statements.Add(IrStatement.branch(IrValue.binary(IrBinaryOp.NotEqual, IrValue.read(held), zero, this.boolType()), drop, null));
+			return;
+		}
+
+		var size = this.sizeType();
+		var depth = IrPlace.ofGlobal(freeDepthSymbol, size);
+		var move = IrValue.cast(IrValue.ofSymbol(this.names.functionSymbol(node.move), killPointerType), killPointerType);
+		var add = new List<IrStatement>
+		{
+			IrStatement.assign(held, IrValue.ofInteger(1, held.type)),
+			IrStatement.call("Ez__mode_hold", new[] { move, me }, null)
+		};
+		var wait = new List<IrStatement>
+		{
+			IrStatement.branch(IrValue.binary(IrBinaryOp.Equal, IrValue.read(held), zero, this.boolType()), add, null),
+			IrStatement.ret(null)
+		};
+		this.statements.Add(IrStatement.branch(IrValue.binary(IrBinaryOp.NotEqual, IrValue.read(depth), IrValue.ofInteger(0, size), this.boolType()), wait, null));
 	}
 
 	private void lowerAllOwnerSetup(AllOwnerSetup setup)

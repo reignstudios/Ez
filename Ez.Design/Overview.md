@@ -32,7 +32,7 @@ A third folder, [`Terminology/`](Terminology/README.md), holds the terms of `ez 
 | [Expressions.md](Specification/Expressions.md) | Literals, operators and precedence, operator overloads, the index operator and setter |
 | [Numerics.md](Specification/Numerics.md) | `@integer` and `@decimal`, literals, aliases, conversions, `Bool`, arithmetic, built-in functions, integer iterators |
 | [ControlFlow.md](Specification/ControlFlow.md) | `if`/`else`, `for`, `break`, `return`, conditions, `match`, inline iterators (`iter`, `yield`) |
-| [ECS.md](Specification/ECS.md) | Entity and aspect storage, hosts and nodes, `all` loops |
+| [ECS.md](Specification/ECS.md) | Entity and aspect storage, hosts and nodes, `all` loops, modes |
 | [Errors.md](Specification/Errors.md) | `fail`, `fault`, `fatal`, the `!?`, `!!` and `??` operators, fallible `init`, `error` types |
 | [CInterop.md](Specification/CInterop.md) | `@C` declarations and layouts, layout queries, C variadics, output, driver commands, `ez guide` and `ez init`, `ez find`, `ez search`, build modes, C compiler drivers |
 | [CallingConventions.md](Specification/CallingConventions.md) | How the C backend passes values, results, failure status and errors |
@@ -63,7 +63,7 @@ The documentation is nine folders under [`Documentation/`](Documentation/), one 
 | [Ownership/](Documentation/Ownership/index.md) | `var`, `ref`, `in` and `out`, assignment, fresh owners, `take`, `copy`, `free`, free scopes, `T?`, `T!`, `const` | [Bindings.md](Specification/Bindings.md), [Ownership.md](Specification/Ownership.md), [TypeMarks.md](Specification/TypeMarks.md), [Memory.md](Specification/Memory.md) |
 | [Errors/](Documentation/Errors/index.md) | `fail`, `fault`, `fatal`, `??`, fallible `init`, totality | [Errors.md](Specification/Errors.md) |
 | [Modules/](Documentation/Modules/index.md) | Files, packages, `using`, field access, globals, generic modules, shaders, the entry point | [Modules.md](Specification/Modules.md), [Shaders.md](Specification/Shaders.md) |
-| [ECS/](Documentation/ECS/index.md) | `all` loops, aspect storage, prefabs, references between entities | [ECS.md](Specification/ECS.md), [Types.md](Specification/Types.md) |
+| [ECS/](Documentation/ECS/index.md) | `all` loops, aspect storage, modes, prefabs, references between entities | [ECS.md](Specification/ECS.md), [Types.md](Specification/Types.md) |
 | [Library/](Documentation/Library/index.md) | `Text`, formatting, `TextBuilder`, `TextView`, the collections, `IO`, `Math`, `RAM`, `Threads` | [Types.md](Specification/Types.md) for `Text`, [Threads.md](Specification/Threads.md); the rest is the reference itself |
 | [C-Interop/](Documentation/C-Interop/index.md) | Raw pointers, `@C`, variadics, text and C, `@unsafe`, layout | [TypeMarks.md](Specification/TypeMarks.md), [CInterop.md](Specification/CInterop.md), [Bindings.md](Specification/Bindings.md) |
 | [Tooling/](Documentation/Tooling/index.md) | The `ez` driver, `ez guide`, `ez find` and `ez search`, configuration files, the build cache, C compilers | [CInterop.md](Specification/CInterop.md), [Modules.md](Specification/Modules.md) |

@@ -409,6 +409,59 @@ extern EZ_THREAD struct EzLostEntry *Ez__lost_chain;
 extern EZ_THREAD struct EzLostEntry *Ez__lost_pool;
 #endif
 
+/* --- Modes (`@mode`) --- */
+
+/* A host whose mode was changed inside a `free` scope: its row moves when the outermost scope ends. */
+#if defined(EZ_MODES)
+struct EzModeHeld
+{
+	void (*move)(void*);    /* The `_mode` of the host's type. */
+	void *item;
+};
+
+#ifdef EZ_DEFINE_FIXED_ALLOC_HEAP
+EZ_THREAD struct EzModeHeld *Ez__mode_list = NULL;
+EZ_THREAD size_t Ez__mode_count = 0;
+EZ_THREAD size_t Ez__mode_capacity = 0;
+#else
+extern EZ_THREAD struct EzModeHeld *Ez__mode_list;
+extern EZ_THREAD size_t Ez__mode_count;
+extern EZ_THREAD size_t Ez__mode_capacity;
+#endif
+
+static inline void Ez__mode_hold(void (*move)(void*), void *item)
+{
+	if (Ez__mode_count == Ez__mode_capacity)
+	{
+		Ez__mode_capacity = Ez__mode_capacity ? Ez__mode_capacity * 2 : 16;
+		Ez__mode_list = (struct EzModeHeld*)Ez_flex_realloc(Ez__mode_list, Ez__mode_capacity * sizeof(struct EzModeHeld));
+	}
+	Ez__mode_list[Ez__mode_count].move = move;
+	Ez__mode_list[Ez__mode_count].item = item;
+	++Ez__mode_count;
+}
+
+/* A host that waits is removed: it is not moved. */
+static inline void Ez__mode_drop(void *item)
+{
+	for (size_t i = 0; i < Ez__mode_count; ++i)
+	{
+		if (Ez__mode_list[i].item != item) continue;
+		Ez__mode_list[i] = Ez__mode_list[--Ez__mode_count];
+		return;
+	}
+}
+
+static inline void Ez__mode_drain(void)
+{
+	while (Ez__mode_count != 0)
+	{
+		struct EzModeHeld held = Ez__mode_list[--Ez__mode_count];
+		held.move(held.item);
+	}
+}
+#endif
+
 /* Called by a type's `_free` the first time it loses an instance in the innermost scope. */
 static inline void Ez__lost_register(void **lost, size_t *depth, void (*kill)(void*), size_t link)
 {
@@ -452,6 +505,9 @@ static inline void Ez__lost_drain(struct EzLostEntry *mark)
 	}
 
 	--Ez__free_depth;
+#if defined(EZ_MODES)
+	if (Ez__free_depth == 0 && Ez__mode_count != 0) Ez__mode_drain();
+#endif
 }
 
 /* --- Threads (Ez.Threads) --- */

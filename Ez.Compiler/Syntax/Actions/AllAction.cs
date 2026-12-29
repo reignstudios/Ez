@@ -7,6 +7,107 @@ public class AllAction : KeyAction
 	public Node[] excluded = []; // `!Life`: the entity types with this aspect are left out.
 	public Node[] excludedAbove = []; // `!up Place`: the nodes that have a node above with this aspect are left out.
 	public LocalScope definition;
+
+	// `Stage.running|loading` and `!Stage.cached`: the loop visits the hosts in these modes, or leaves them out. See `Mode`.
+	public sealed class ModeFilter
+	{
+		internal Node type = null!;
+		internal Token[] values = [];
+		internal bool isExcluded;
+		internal Token token;
+		internal TypeDefine? define; // The `@mode` enum.
+		internal ulong bits; // The values named, one bit each.
+	}
+	public ModeFilter[] modes = [];
+	private static readonly System.Collections.Generic.Dictionary<TypeDefine, string> modeKeys = new(); // The modes each `All` type asks for.
+	internal static readonly Token _start_NameToken = Token.Name("_start");
+	internal static readonly Token _zero_NameToken = Token.Name("_zero");
+
+	// What tells two loops with other modes apart: they do not share a table.
+	private string modeKey()
+	{
+		var key = "";
+		foreach (var filter in this.modes)
+			key += $"{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(filter.define!)}{(filter.isExcluded ? "!" : ":")}{filter.bits};";
+		return key;
+	}
+
+	// The ranges of `entity` the loop visits, each as the first and last range (see `Mode`). Null when the loop visits
+	// every row of the type, and empty when it visits none.
+	private System.Collections.Generic.List<int[]>? modeRuns(TypeDefine entity)
+	{
+		if (this.modes.Length == 0) return null;
+		var own = entity.modeEnum();
+		var count = entity.modeCount();
+		ulong allowed = ulong.MaxValue;
+		var limited = false;
+		foreach (var filter in this.modes)
+		{
+			if (filter.define != own)
+			{
+				// A host with no such mode is in none of its values: asked for, it is not visited; left out, it stays.
+				if (!filter.isExcluded) return new System.Collections.Generic.List<int[]>();
+				continue;
+			}
+			limited = true;
+			if (filter.isExcluded) allowed &= ~filter.bits;
+			else allowed &= filter.bits;
+		}
+		if (!limited) return null;
+
+		// Value `i` is range `count - 1 - i`. Ranges side by side are visited as one.
+		var runs = new System.Collections.Generic.List<int[]>();
+		var first = -1;
+		for (var range = 0; range <= count; ++range)
+		{
+			var isIn = range < count && (allowed & (1UL << (count - 1 - range))) != 0;
+			if (isIn && first < 0) first = range;
+			if (!isIn && first >= 0)
+			{
+				runs.Add(new[] { first, range - 1 });
+				first = -1;
+			}
+		}
+		if (runs.Count == 1 && runs[0][0] == 0 && runs[0][1] == count - 1) return null;
+		return runs;
+	}
+
+	private void resolveModes(Module? ownModule, Scope? ownScope)
+	{
+		foreach (var filter in this.modes)
+		{
+			filter.type.resolveStructure(ownModule, ownScope, null);
+			var define = filter.type.getTypeDefine();
+			define = define?.getTypeDefine() ?? define;
+			if (define == null || !define.isMode())
+				throw new Compiler.Error($"`{filter.token.toText()}.{filter.values[0].toText()}` in an `all` loop asks for the hosts in a mode, so `{filter.token.toText()}` is a `@mode` enum: {filter.token.toError()}" + Compiler.guide("mode"));
+			filter.define = define;
+			filter.bits = 0;
+			foreach (var value in filter.values)
+			{
+				var index = Mode.valueIndex(define, value);
+				if (index < 0)
+					throw new Compiler.Error($"`{define.nameToken.toText()}` has no value `{value.toText()}`: {value.toError()}" + Compiler.guide("mode"));
+				if ((filter.bits & (1UL << index)) != 0)
+					throw new Compiler.Error($"`{value.toText()}` is named twice: {value.toError()}" + Compiler.guide("mode"));
+				filter.bits |= 1UL << index;
+			}
+			foreach (var other in this.modes)
+			{
+				if (other == filter) break;
+				if (other.define == define)
+					throw new Compiler.Error($"The loop names `{define.nameToken.toText()}` twice. Join the values with `|`, as in `{define.nameToken.toText()}.{other.values[0].toText()}|{filter.values[0].toText()}`: {filter.token.toError()}" + Compiler.guide("mode"));
+			}
+			var full = Mode.valueCount(define) == 64 ? ulong.MaxValue : (1UL << Mode.valueCount(define)) - 1;
+			if (filter.isExcluded && filter.bits == full)
+				throw new Compiler.Error($"The loop leaves out every value of `{define.nameToken.toText()}`, so it visits no host that has one. Leave out fewer: {filter.token.toError()}" + Compiler.guide("mode"));
+		}
+		if (this.modes.Length == 0) return;
+		if (this.parameters.Length == 0 && this.owner == null && this.upTraits.Length == 0)
+			throw new Compiler.Error($"An `all` loop that only names a mode binds nothing. Bind an aspect or the entity, as in `all ship Ship, {this.modes[0].token.toText()}.{this.modes[0].values[0].toText()}`: {this.keyToken.toError()}" + Compiler.guide("mode"));
+		if (this.isBy)
+			throw new Compiler.Error($"An `all` loop with `by` cannot name a mode yet: {this.byToken.toError()}" + Compiler.guide("mode"));
+	}
 	private static readonly System.Collections.Generic.Dictionary<TypeDefine, TypeDefine[]> excludedAspects = new(); // What each `All` type leaves out.
 	private static readonly System.Collections.Generic.Dictionary<TypeDefine, TypeDefine[]> excludedAboveAspects = new(); // And what it leaves out by the nodes above.
 
@@ -224,7 +325,10 @@ public class AllAction : KeyAction
 			null,
 			new Assignment(
 				Token.EqualOperator,
-				new IntegerLiteral(Token.ZeroLiteral)
+				// A loop that names a mode starts where the range of the row starts.
+				this.modes.Length != 0
+					? new DotOperator(Token.DotOperator, new Name(_entityGroup_NameToken), new Name(_start_NameToken))
+					: new IntegerLiteral(Token.ZeroLiteral)
 			)
 		);
 
@@ -586,6 +690,19 @@ public class AllAction : KeyAction
 		allStructCode.addNode(countVarDef);
 		allStructCode.addNode(entityCountVarDef);
 
+		if (this.modes.Length != 0)
+		{
+			// Ez: `var me._start Int*` (where the range of the row starts) and `var _zero Int` (for a range that starts at the first row)
+			var startVarDef = new VarDefine(this.ownModule, allStruct, allStructCode, Token.VarKeyword, Token.MeKeyword,
+				_start_NameToken, new TypeName(Token.Ez_Int, null, itemPtrMark), null, null);
+			startVarDef.isCompilerGenerated = true;
+			allStructCode.addNode(startVarDef);
+			var zeroVarDef = new VarDefine(this.ownModule, allStruct, allStructCode, Token.VarKeyword, null,
+				_zero_NameToken, new TypeName(Token.Ez_Int, null, null), null, null);
+			zeroVarDef.isCompilerGenerated = true;
+			allStructCode.addNode(zeroVarDef);
+		}
+
 		// Ez: `var me._sameHost Int`: the row is another node of the entity type of the row before it.
 		var sameHostVarDef = new VarDefine(
 			this.ownModule, allStruct, allStructCode, Token.VarKeyword, Token.MeKeyword,
@@ -792,10 +909,25 @@ public class AllAction : KeyAction
 					new DotOperator(
 						Token.DotOperator,
 						this.entityPath(entityDef),
-						new Name(TypeDefine.entityCount_NameToken)
+						// The row ends where the next range starts, or with the last row of the type.
+						new Name(entityDefs[i].endRange >= 0 ? Mode.startToken(entityDefs[i].endRange) : TypeDefine.entityCount_NameToken)
 					)
 				)
 			);
+
+			if (this.modes.Length != 0)
+			{
+				// Ez: `row._start = EntityType._modeStart1`, or `row._start = _zero`
+				Node start = new Name(_zero_NameToken);
+				if (entityDefs[i].startRange > 0) start = new DotOperator(Token.DotOperator, this.entityPath(entityDef), new Name(Mode.startToken(entityDefs[i].startRange)));
+				setupFuncCode.addNode(
+					new BinaryOperator(
+						Token.EqualOperator,
+						new DotOperator(Token.DotOperator, new Name(rowVarDef.nameToken), new Name(_start_NameToken)),
+						start
+					)
+				);
+			}
 
 			// Ez: `row._sameHost = 0|1`
 			setupFuncCode.addNode(
@@ -905,6 +1037,7 @@ public class AllAction : KeyAction
 		allStructs = allStructs.Add(allStruct);
 		if (ownerTrait != null) ownerTraits[allStruct] = ownerTrait;
 		excludedAspects[allStruct] = this.excludedDefines();
+		modeKeys[allStruct] = this.modeKey();
 		excludedAboveAspects[allStruct] = definesOf(this.excludedAbove);
 		if (this.hasUp()) upStructs.Add(allStruct);
 
@@ -923,6 +1056,8 @@ public class AllAction : KeyAction
 	internal bool mayVisit(TypeDefine entity)
 	{
 		if (!this.ownerFits(entity)) return false;
+		var visited = this.modeRuns(entity);
+		if (visited != null && visited.Count == 0) return false;
 		if (this.parameters.Length == 1 && this.parameters[0].getTypeDefine() is TypeDefine { } target && target.isEntity())
 		{
 			TypeDefine? type = entity;
@@ -943,6 +1078,8 @@ public class AllAction : KeyAction
 	{
 		var matches = new System.Collections.Generic.List<TypeDefine.HostNode>();
 		if (!this.ownerFits(entity)) return matches;
+		var visited = this.modeRuns(entity);
+		if (visited != null && visited.Count == 0) return matches; // The loop asks for a mode the type does not have.
 
 		var excluded = this.excludedDefines();
 		foreach (var node in entity.hostNodes())
@@ -1079,6 +1216,15 @@ public class AllAction : KeyAction
 		internal TypeDefine entity = null!;
 		internal TypeDefine.HostNode? node;
 		internal bool sameHost; // The row before this one is of the same entity type.
+		internal int startRange; // With a mode: the range the row starts with. Zero is the first row of the type.
+		internal int endRange = -1; // And the range after its last one, or -1 when it ends with the last row of the type.
+	}
+
+	private void setRange(Row row, int[]? run)
+	{
+		if (run == null) return;
+		row.startRange = run[0];
+		if (run[1] + 1 < row.entity.modeCount()) row.endRange = run[1] + 1;
 	}
 
 	// The entity type as the loop's module names it: with its modules in front when it is declared in another one.
@@ -1130,9 +1276,15 @@ public class AllAction : KeyAction
 		var rows = new System.Collections.Generic.List<Row>();
 		if (this.parameters.Length == 1 && this.parameters[0].getTypeDefine() is TypeDefine entity && entity.keyToken.kind == Token.Kind.EntityKeyword)
 		{
-			var row = new Row();
-			row.entity = entity;
-			rows.Add(row);
+			var runs = this.modeRuns(entity);
+			if (runs == null) runs = new System.Collections.Generic.List<int[]> { null! };
+			foreach (var run in runs)
+			{
+				var row = new Row();
+				row.entity = entity;
+				this.setRange(row, run);
+				rows.Add(row);
+			}
 			return rows;
 		}
 
@@ -1140,15 +1292,22 @@ public class AllAction : KeyAction
 		{
 			if (entityDef.definition is not CodeScope) continue;
 
-			var first = true;
-			foreach (var node in this.matchingNodes(entityDef))
+			// With a mode, the nodes of the type are visited once for each run of ranges.
+			var runs = this.modeRuns(entityDef);
+			if (runs == null) runs = new System.Collections.Generic.List<int[]> { null! };
+			foreach (var run in runs)
 			{
-				var row = new Row();
-				row.entity = entityDef;
-				row.node = node;
-				row.sameHost = !first;
-				rows.Add(row);
-				first = false;
+				var first = true;
+				foreach (var node in this.matchingNodes(entityDef))
+				{
+					var row = new Row();
+					row.entity = entityDef;
+					row.node = node;
+					row.sameHost = !first;
+					this.setRange(row, run);
+					rows.Add(row);
+					first = false;
+				}
 			}
 		}
 
@@ -1231,6 +1390,10 @@ public class AllAction : KeyAction
 		var ownTrait = this.owner?.getTypeDefine();
 		ownTrait = ownTrait?.getTypeDefine() ?? ownTrait;
 		if (structTrait != ownTrait) return false;
+
+		// It asks for the same modes.
+		modeKeys.TryGetValue(allStruct, out var structModes);
+		if ((structModes ?? "") != this.modeKey()) return false;
 
 		// And it leaves out the same aspects.
 		var ownExcluded = this.excludedDefines();
@@ -1380,6 +1543,7 @@ public class AllAction : KeyAction
 		}
 
 		foreach (var param in this.upTraits) param.resolveStructure(ownModule, ownScope, null);
+		this.resolveModes(ownModule, ownScope);
 		if (this.hasUp() && own == 0)
 			throw new Compiler.Error($"An `up` parameter is found from the node the loop visits, so the loop also names an aspect of that node, as in `all place Place, up parent Place`: {this.keyToken.toError()}" + Compiler.guide("all"));
 

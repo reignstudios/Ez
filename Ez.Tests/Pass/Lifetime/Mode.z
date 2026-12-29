@@ -1,0 +1,159 @@
+# `@mode`: a field of the enum in the root of a host sorts the rows of the host type, and a loop asks for the hosts in a mode.
+enum Stage @mode { running  loading  cached }
+
+aspect Place { var me.x Int }
+
+entity Ship
+{
+	var me.stage Stage
+	var me.place Place
+	var me.arm { var it.place Place }
+
+	init(x Int)
+	{
+		me.place = Place()
+		me.place.x = x
+		me.arm.place = Place()
+		me.arm.place.x = x * 10
+	}
+}
+
+# A host with no mode.
+entity Rock
+{
+	var me.place Place
+	init(x Int) { me.place = Place()  me.place.x = x }
+}
+
+# An `object` with aspects is a host too. Its mode is set in `init`, on every path.
+object Crate
+{
+	var me.stage Stage
+	var me.place Place
+
+	init(x Int)
+	{
+		me.place = Place()
+		me.place.x = x
+		if x > 500 { me.stage = Stage.cached } else { me.stage = Stage.running }
+	}
+}
+
+entity Probe
+{
+	var me.stage Stage
+	var me.place Place
+
+	init(x Int)
+	{
+		me.place = Place()
+		me.place.x = x
+		me.stage = Stage.loading
+		if x < 0 { fail }
+	}
+}
+
+func probe(x Int) Bool
+{
+	ref made = Probe(x) !? { return false }
+	return true
+}
+
+# The sum of `x` over the places in each mode, and over all of them.
+var running = 0
+var loading = 0
+var cached = 0
+var every = 0
+
+func sum()
+{
+	running = 0
+	loading = 0
+	cached = 0
+	every = 0
+	all place Place, Stage.running { running += place.x }
+	all place Place, Stage.loading { loading += place.x }
+	all place Place, Stage.cached { cached += place.x }
+	all place Place { every += place.x }
+}
+
+func expect(code Int, wantRunning Int, wantLoading Int, wantCached Int, wantEvery Int)
+{
+	sum()
+	if running != wantRunning { C.Lib.exit(code) }
+	if loading != wantLoading { C.Lib.exit(code + 1) }
+	if cached != wantCached { C.Lib.exit(code + 2) }
+	if every != wantEvery { C.Lib.exit(code + 3) }
+}
+
+init main()
+{
+	ref a = Ship(1)
+	ref b = Ship(2)
+	ref c = Ship(3)
+	Rock(1000)
+
+	# A new host is in the first value. A host with no mode is in none.
+	expect(10, 66, 0, 0, 1066)
+	if a.stage != Stage.running { C.Lib.exit(1) }
+
+	# Outside a scope the rows move at the assignment.
+	b.stage = Stage.cached
+	c.stage = Stage.loading
+	expect(20, 11, 33, 22, 1066)
+	b.stage = Stage.cached      # The mode it already has: nothing moves.
+	expect(30, 11, 33, 22, 1066)
+
+	# Joined values, and values left out. `!` keeps the hosts that have no such mode.
+	var joined = 0
+	all place Place, Stage.running|cached { joined += place.x }
+	if joined != 33 { C.Lib.exit(2) }
+	var rest = 0
+	all place Place, !Stage.cached { rest += place.x }
+	if rest != 1044 { C.Lib.exit(3) }
+	var ships = 0
+	all ship Ship, Stage.loading|cached { ships += ship.place.x }
+	if ships != 5 { C.Lib.exit(4) }
+
+	# Inside a scope the mode reads back at once, and the rows move when the scope ends.
+	free {
+		a.stage = Stage.cached
+		if a.stage != Stage.cached { C.Lib.exit(5) }
+		expect(40, 11, 33, 22, 1066)
+		all ship Ship, Stage.loading { ship.stage = Stage.running }
+		expect(50, 11, 33, 22, 1066)
+	}
+	expect(60, 33, 0, 33, 1066)
+
+	# A host that is freed while it waits is freed and not moved.
+	free {
+		c.stage = Stage.cached
+		free c
+		b.stage = Stage.loading
+		b.stage = Stage.cached      # Back to where its row is.
+	}
+	expect(70, 0, 0, 33, 1033)
+
+	# An object as the host, dropped at the end of its block.
+	var crate = Crate(100)
+	var stored = Crate(600)
+	expect(80, 100, 0, 633, 1733)
+	if true {
+		var short = Crate(40)
+		short.stage = Stage.loading
+		crate.stage = Stage.loading
+		expect(90, 0, 140, 633, 1773)
+	}
+	expect(100, 0, 100, 633, 1733)
+
+	# A mode set in an `init` that then fails: the row is given back.
+	if !probe(7) { C.Lib.exit(6) }
+	if probe(-7) { C.Lib.exit(7) }
+	free { if probe(-8) { C.Lib.exit(8) } }
+	expect(110, 0, 107, 633, 1740)
+
+	free a
+	free b
+	expect(120, 0, 107, 600, 1707)
+	IO.print("mode `crate.place.x` `stored.place.x`")
+}
