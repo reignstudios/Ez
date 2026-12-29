@@ -69,7 +69,7 @@ func update()
 
 # A bar that is held moves the control above it by as much as the mouse moved. Before `layout`, so that everything
 # under that control follows in the same frame. `setup` of a scene is followed by one `layout()`, or its first frame
-# has every control at the origin. A program with no drag bar has nothing for this loop: 'GUI.ini'
+# has every control at the origin. A program with no drag bar has nothing for this loop: 'Rain.ini'
 # allows that.
 func drag()
 {
