@@ -536,3 +536,42 @@ From the discussion of the same day:
 - **Trait inheritance does not exist** (a trait's base is a category). `as A, B` on a node covers the cases seen.
 - **E2 follows `PLAN_ISP.md`** (`ez define`, errors as data, one pass shared with `ez find` and `ez search`), and is not designed apart from it.
 - Order by biggest blocker: rows made at run time, then text (a bitmap font first; SDL3_ttf and audio libraries need Philip to install them).
+
+## 24. Rows made at run time, a draft for review (2026-12-29, not built, not probed)
+
+The case: a window that lists the ships of Fleet, which come and go. The outline of section 14 cannot do it, since its rows are nodes written when the code is generated.
+
+The wall: a row made at run time is a host of its own, and `up` reaches only inside one host. So a row cannot be laid out "under" the list node of the window by the loops there are.
+
+**A. A row is an entity, and the list hands its place over as a value.** Library only, nothing new in the language.
+
+```ez
+# The scene (generated): the list is an ordinary static node.
+var it.ships as GUI.List { }                    # Has aspect List2D: a channel number, a row height.
+
+# The user's row type, written once for all rows.
+entity ShipRow
+{
+	ref me.ship MotherShip!                     # What the row shows.
+	var me.row as GUI.ListRow                   # Has aspect ListRow2D: a channel, an order.
+	{
+		var it.pick as GUI.Button { func it.pressed() { if me.ship { Game.select(me.ship) } } }
+	}
+	init(list GUI.Channel, ship MotherShip) { me.ship = ship  me.row.slot.channel = list }
+}
+
+# In GUI.update(), two loops and a small table of values in between:
+all place Place2D, list List2D { slots[list.channel] = Slot(place, list.rowHeight) }
+all place Place2D, row ListRow2D { place.offset = slots[row.channel].at(row.order) }
+```
+
+- Cost: one visit per list and one per row each frame. No nested loop, no reference, no check per row.
+- One handler serves every row, and `me` is the row with its own weak link. This removes the generated function per row.
+- A row whose ship is gone frees itself in a loop of the user (`all row ShipRow { if !row.ship { free row } }`).
+- Open: who gives `order` (a counter per channel each frame follows storage order, which changes when a row is freed; a key from the user is stable). No clipping and no scrolling yet.
+
+**B. A fixed set of static rows that show a moving part of the data.** The resource says `Rows = 12`; the tool writes twelve row nodes; each frame row `i` shows item `i + scroll` of a list the user keeps. Nothing is created or freed, and it is what long lists want anyway. The user must keep the list, and a handler gets an index, not a thing.
+
+**C. A weak reference to an aspect of another host** (`ref me.under Place2D!`), so that `up` could cross hosts. This is the reference to a node again. It costs a check and an indirection per row, and rows move. Not proposed.
+
+My choice: A first, as the test of "static first, dynamic by opt-in", with B noted for lists that scroll. A hidden row or a pooled one is a case for `@mode` on `ShipRow`.
