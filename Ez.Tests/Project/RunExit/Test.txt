@@ -1,0 +1,8 @@
+# `ez run` reports the exit code of a program that fails, and exits with it.
+fail run Main
+output ran
+output Program exited with non-zero code: 3
+
+# A crash is named as one. The program itself prints nothing about it.
+fail run Crash
+output crashed

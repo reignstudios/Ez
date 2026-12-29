@@ -1,0 +1,5 @@
+init main()
+{
+	IO.print("ran")
+	C.String.memset(nil, 0, 64)
+}

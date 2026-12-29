@@ -1122,9 +1122,10 @@ public class Compiler
 				process.WaitForExit();
 
 				if (errors.Length != 0) Console.Error.Write(errors);
-				if (testProgram && process.ExitCode != 0)
+				// A program that crashes as it closes prints nothing itself, so `run` says it too.
+				if (process.ExitCode != 0)
 				{
-					Console.Error.WriteLine($"Program exited with non-zero code: {process.ExitCode}");
+					Console.Error.WriteLine($"Program exited with non-zero code: {process.ExitCode}{exitCodeNote(process.ExitCode)}");
 				}
 
 				if (testProgram && process.ExitCode == 0 && errors.Length != 0)
@@ -1143,6 +1144,34 @@ public class Compiler
 	}
 
 	// ---
+
+	// What an exit code means when the system, not the program, chose it: a crash.
+	private static string exitCodeNote(int code)
+	{
+		if (OperatingSystem.IsWindows())
+		{
+			switch ((uint)code)
+			{
+				case 0xC0000005: return " (0xC0000005: the program crashed on a read or write of memory it does not have)";
+				case 0xC00000FD: return " (0xC00000FD: the program crashed, its stack is full)";
+				case 0xC0000374: return " (0xC0000374: the program crashed, its heap is damaged)";
+				case 0xC0000409: return " (0xC0000409: the program was stopped by a safety check of the system)";
+				case 0xC0000094: return " (0xC0000094: the program crashed on a division by zero)";
+				case 0xC000001D: return " (0xC000001D: the program crashed on an instruction the processor does not have)";
+			}
+			if ((uint)code >= 0xC0000000) return $" (0x{(uint)code:X8}: the program crashed)";
+			return "";
+		}
+		switch (code)
+		{
+			case 128 + 11: return " (the program crashed on a read or write of memory it does not have)";
+			case 128 + 6: return " (the program was aborted)";
+			case 128 + 8: return " (the program crashed on an arithmetic error)";
+			case 128 + 4: return " (the program crashed on an instruction the processor does not have)";
+			case 128 + 7: return " (the program crashed on a bad address)";
+		}
+		return "";
+	}
 
 	internal static void addEntityDefine(TypeDefine entityDefine)
 	{

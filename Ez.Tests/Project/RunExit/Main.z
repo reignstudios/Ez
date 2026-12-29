@@ -1,0 +1,1 @@
+init main() { IO.print("ran")  C.Lib.exit(3) }

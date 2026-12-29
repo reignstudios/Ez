@@ -11,7 +11,7 @@ The driver is run as `ez <command> <Module> <options>`. The module is the one th
 | Command | What it does |
 |---|---|
 | `ez build <Module>` | Builds the program |
-| `ez run <Module>` | Builds the program and runs it |
+| `ez run <Module>` | Builds the program and runs it, and reports an exit code that is not 0 |
 | `ez test <Module>` | Builds the program, runs it, and reports a failed run |
 | `ez check <Module>` | Checks the source. Writes nothing and builds nothing. |
 | `ez parse <Module>` | Parses the source without resolving names |

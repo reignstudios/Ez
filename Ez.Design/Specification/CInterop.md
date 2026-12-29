@@ -45,7 +45,7 @@ The driver is run as `ez <command> <Module> <options>`. The module is the entry 
 | Command | Does |
 |---|---|
 | `build` | Builds the program |
-| `run` | Builds the program and runs it |
+| `run` | Builds the program and runs it. When the program exits with a code that is not 0, the driver prints the code on the error stream, says so when the code is one the system gives a crash, and exits with that code. |
 | `test` | Builds the program, runs it, and reports a failure of the run |
 | `check` | Parses and resolves the program. Writes nothing and builds nothing. |
 | `parse` | Parses only, without resolving names |
