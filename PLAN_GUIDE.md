@@ -39,10 +39,10 @@ Chosen without being asked, and easy to change: the field is `Desc` (the first e
 
 1. **Review the `GUIDE:` terms.** They were chosen by rule, not one by one. A wrong one misleads, so a pass over the 349 is worth doing, starting with the terms a file gave (`impl` 28, `all` 28, `trait` 20, `ref` 19, `thread` 13). The 405 errors without a term are mostly parse errors ("Expected ...") and internal ones.
 2. **Sharper `Spec` references.** A seeded record has the sections its page lists, which is sometimes one too many. Each record is cheap to tighten when someone lands on the wrong section.
-3. **The benchmark** (`Ez.Utils/GuideBench`), when usage allows. Twelve more rule questions are to be written first. Its `Invalid Term` log is the source of the next `Also` names.
+3. **The benchmark: first pass run** (2026-12-28, 180 sessions on Sonnet; numbers in `Ez.Utils/GuideBench/README.md`). On one-rule questions there is no saving in turns or time: about three turns with or without `ez guide`. Agents ran it in only 29 of the 120 sessions that could. Where they did, the section they cited was right 29 times of 29, against 71% without. So the gain measured is exactness, and the open problem is that agents mostly skip the command. Next: the program and fix tasks, which test the `GUIDE:` lines; a smaller model; a block that gets used.
 4. **The two numbers that need no agent** (read saved by sections, coverage of backticked words): not scripted yet.
-5. **`ez guide -text`**: print the section itself under the record, so one turn gives the rules and no file is read. Worth deciding after the benchmark shows what the plain record gives.
+5. **`ez guide -text`: built** after the first two arms. It prints the sections themselves under the record, and the `AGENTS.md` block now names it. In its own arm it was used too rarely (9 of 60 sessions) to say what it gives.
 6. **Index pages from Terminology.** `KeywordIndex.md` and `AttributeIndex.md` hold the same links as the terms and are kept in agreement by the check. They could be written by the driver instead, which would make Terminology the one source.
-7. **A release has to ship `Ez.Design`** (or set `EZDESIGN`) for `ez guide` to work outside the repository.
-8. **How much `ez init` does.** Only `AGENTS.md` now. Whether it should also start a program (`Main.z`, a configuration file) is open.
-9. **A glossary on the website** from the same files. The website copies `Documentation/` and `Specification/` only, so `Terminology/` changes nothing there. `Tooling/Guide.md` is a new page and appears with the next copy.
+7. **A release ships `Ez.Design`. Decided** as a design goal; no release yet, and the project structure is refactored first. One shared place for `EZLIB`, `EZLIBC` and `EZDESIGN` is a `TODO.md` item.
+8. **`ez init` should also start a program. Decided**, later (`TODO.md`).
+9. **A glossary on the website** from the same files. **Decided:** yes (`TODO.md`). The website copies `Documentation/` and `Specification/` only, so `Terminology/` changes nothing there. `Tooling/Guide.md` is a new page and appears with the next copy.

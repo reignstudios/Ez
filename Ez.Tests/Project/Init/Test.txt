@@ -7,7 +7,7 @@ pass init
 output Wrote AGENTS.md
 file AGENTS.md
 text . <!-- ez:begin -->
-text . ez guide <term>
+text . ez guide <term> -text
 text . GUIDE: ez guide <term>
 text . <!-- ez:end -->
 
@@ -23,7 +23,7 @@ keep AGENTS.md
 pass init
 output was not changed
 output <!-- ez:begin -->
-output ez guide <term>
+output ez guide <term> -text
 same AGENTS.md
 no-text . ez:begin
 

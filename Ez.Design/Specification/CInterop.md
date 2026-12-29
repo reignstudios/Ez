@@ -75,13 +75,14 @@ Two commands take no module and build nothing. They are for a reader of the desi
 | Command | Does |
 |---|---|
 | `guide <term>..` | Prints where each term is explained, specified and handled by the compiler |
+| `guide <term>.. -text` | The same, and under each term the text of its sections of the specification |
 | `guide` | Lists every term with its kind and its sign |
 | `guide -check` | Checks every reference of the terms and exits with 1 when one is wrong |
 | `init` | Writes `AGENTS.md` in the working folder |
 
 **Terms.** A term is a record of a file in `Ez.Design/Terminology` (`Keywords.ini`, `Symbols.ini`, `TypeMarks.ini`, `Attributes.ini`, `Concepts.ini`, `Tooling.ini`, `Library.ini`); the name of the file is the kind of its terms. The name of a term is a plain word of letters and digits. A term that is written with a symbol in a program has a word for a name and the symbol as its `Sign`: `weak` for `T!`, `handleFail` for `!?`, `autoCast` for `@autoCast`. A record holds references and one line that says what the term is. It never holds a rule.
 
-**Lookup.** All the words after `guide` are tried together as one term (`ez guide free scope`). When that is no term, each word is looked up alone. A word matches the name of a term, then a name without regard to case, then one of the other names a record lists (`Also`), then a sign.
+**Lookup.** All the words after `guide` are tried together as one term (`ez guide free scope`). When that is no term, each word is looked up alone. A word written with `-` in front that is no option of `guide` is looked up without it, so `ez guide -reparse` finds the term of that driver option. A word matches the name of a term, then a name without regard to case, then one of the other names a record lists (`Also`), then a sign.
 
 **Output.** One block for each term, with one key on each line:
 
@@ -100,6 +101,7 @@ See  = object, piece, tuple, copy
 - A `Spec` reference names a section by the anchor of its heading. The lines of that section are read from the file when the command runs, so they are never stored and never out of date. A section ends before the next heading of the same level or above.
 - `Code` is printed only when the file is on the machine.
 - `See` names related terms.
+- With `-text`, each section a `Spec` line names follows the block, under a line `--- File.md#anchor (lines a-b) ---`, as it stands in the file. The reader then has the rules and opens nothing.
 
 A word that is no term prints `Invalid Term`, the word as `Term`, and a `Near` line with up to five close names when there are any. The command then exits with 1.
 

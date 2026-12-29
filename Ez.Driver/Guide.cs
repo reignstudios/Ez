@@ -33,18 +33,20 @@ static class Guide
 	{
 		var words = new List<string>();
 		var check = false;
+		var text = false;
 		for (var i = 1; i < args.Length; ++i)
 		{
 			switch (args[i])
 			{
 				case "-check": check = true; break;
+				case "-text": text = true; break;
 				case "-h":
 				case "-help":
 					printHelp();
 					return 0;
 				default:
-					if (args[i].StartsWith('-')) throw new Exception($"`{args[i]}` is not an option of `ez guide`.");
-					words.Add(args[i]);
+					// An option of the driver is looked up as the word it is: `ez guide -reparse`.
+					if (args[i].TrimStart('-').Length != 0) words.Add(args[i].TrimStart('-'));
 					break;
 			}
 		}
@@ -63,7 +65,7 @@ static class Guide
 		var joined = find(string.Join(" ", words));
 		if (joined != null)
 		{
-			print(joined);
+			print(joined, text);
 			return 0;
 		}
 
@@ -74,7 +76,7 @@ static class Guide
 			var term = find(words[i]);
 			if (term != null)
 			{
-				print(term);
+				print(term, text);
 				continue;
 			}
 
@@ -93,6 +95,7 @@ static class Guide
 		Console.WriteLine("  Prints where a term of Ez is explained, specified and handled by the compiler.");
 		Console.WriteLine();
 		Console.WriteLine("   $ ez guide <term>..  -- A term is a plain word: struct, weak, autoCast, freeScope.");
+		Console.WriteLine("   $ ez guide <term> -text  -- Print the sections of the specification too, so no file needs reading.");
 		Console.WriteLine("   $ ez guide           -- List every term.");
 		Console.WriteLine("   $ ez guide -check    -- Check every reference of `Ez.Design/Terminology`.");
 		Console.WriteLine();
@@ -284,8 +287,9 @@ static class Guide
 
 	// --- Output ---
 
-	private static void print(Term term)
+	private static void print(Term term, bool withText)
 	{
+		var sections = new List<string>();
 		Console.WriteLine($"[{term.kind}]");
 		Console.WriteLine($"Term = {term.name}");
 		if (term.sign.Length != 0) Console.WriteLine($"Sign = {term.sign}");
@@ -300,8 +304,21 @@ static class Guide
 			var path = Path.Combine(designPath, "Specification", file);
 			var lines = "";
 			// The lines are read from the file now, so they are right whatever was edited since.
-			if (anchor.Length != 0 && File.Exists(path) && findSection(File.ReadAllLines(path), anchor, out var first, out var last))
-				lines = $" (lines {first}-{last})";
+			if (anchor.Length != 0 && File.Exists(path))
+			{
+				var fileLines = File.ReadAllLines(path);
+				if (findSection(fileLines, anchor, out var first, out var last))
+				{
+					lines = $" (lines {first}-{last})";
+					if (withText)
+					{
+						var section = new StringBuilder();
+						section.Append($"--- {file}#{anchor} (lines {first}-{last}) ---\n");
+						for (var i = first; i <= last; ++i) section.Append(fileLines[i - 1]).Append('\n');
+						sections.Add(section.ToString());
+					}
+				}
+			}
 			Console.WriteLine($"Spec = \"{slashes(path)}{(anchor.Length != 0 ? "#" + anchor : "")}\"{lines}");
 		}
 		foreach (var code in term.code)
@@ -311,6 +328,13 @@ static class Guide
 			if (File.Exists(path)) Console.WriteLine($"Code = \"{slashes(path)}\"");
 		}
 		if (term.see.Length != 0) Console.WriteLine($"See  = {string.Join(", ", term.see)}");
+
+		// `-text`: the sections themselves, so that no file needs to be read.
+		foreach (var section in sections)
+		{
+			Console.WriteLine();
+			Console.Write(section);
+		}
 	}
 
 	private static void printList()

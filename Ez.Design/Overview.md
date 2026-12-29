@@ -86,4 +86,5 @@ The documentation is nine folders under [`Documentation/`](Documentation/), one 
 - **Find a rule with `ez guide` first.** It names the section and its lines, so the whole file need not be read.
 - **A new keyword, attribute or documentation page gets a term** in the same commit. `ez guide -check` reports a keyword of the compiler or an entry of the two index pages that has none.
 - **A heading of the specification that is renamed** breaks the references to it. `ez guide -check` names each one, in the terms and in the documentation pages.
+- **A wrong reference is fixed where it is found.** A term that leads to a section without the rule, a word that should have found a term, a `Code` file that no longer handles it, or a `GUIDE:` line with the wrong term: correct it in the same commit as the work that met it, and report what was corrected.
 - **`Desc` is one line that says what the term is.** A sentence about what a program may or must do is a rule and belongs in the specification.

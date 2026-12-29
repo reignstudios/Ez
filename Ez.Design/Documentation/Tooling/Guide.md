@@ -31,6 +31,7 @@ See  = optional, ref, object, fallback
 ```
 
 ```
+ez guide weak -text       # the same, and the text of those sections
 ez guide                  # every term, with its kind and its sign
 ez guide free scope       # words together are tried as one term
 ez guide struct object    # otherwise each word is a term
@@ -42,6 +43,7 @@ ez init                   # writes AGENTS.md
 
 - A term is a plain word. A symbol has a word for a name: `weak` for `T!`, `optional` for `T?`, `handleFail` for `!?`, `autoCast` for `@autoCast`. A shell changes `@`, `*`, `?` and `!` before the driver sees them, so type the word.
 - A word that is no term prints `Invalid Term` and the nearest names, and the command exits with 1.
+- `-text` prints the sections themselves under the record, so the rules arrive in one step and no file is opened.
 - The line numbers are read from the file each time. Nothing stores them.
 - `Code` is printed only where the compiler's source is on the machine.
 - `ez init` never changes an `AGENTS.md` that is already there. It prints the text to add.

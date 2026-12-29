@@ -1,10 +1,10 @@
 <!-- ez:begin -->
 # Ez guide
 
-Ez looks up its own rules. Run `ez guide` before you search or read the design files:
+Ez looks up its own rules. Run `ez guide` first, in place of a search of the design files:
 
-- `ez guide <term>` prints where a term is explained (`Docs`), where its rules are (`Spec`, with the lines of the section) and where the compiler handles it (`Code`). Read those lines and nothing else.
-- A term is a plain word: `ez guide struct`, `ez guide weak`, `ez guide autoCast`. Never type a symbol or an `@`, since a shell changes them. `ez guide` alone lists every term beside the symbol it stands for (`weak` is `T!`, `handleFail` is `!?`).
+- `ez guide <term> -text` prints the rules of a term: the sections of the specification that hold them, word for word, so no file needs to be read or searched. Above them it names the page that explains the term (`Docs`), each section with its lines (`Spec`) and where the compiler handles it (`Code`). Without `-text` it prints only those references.
+- A term is a plain word: `ez guide struct -text`, `ez guide weak -text`, `ez guide autoCast`. Never type a symbol or an `@`, since a shell changes them. `ez guide` alone lists every term beside the symbol it stands for (`weak` is `T!`, `handleFail` is `!?`).
 - `Invalid Term` means there is no such term. The `Near` line under it names the closest ones.
 - A compiler error may end with a line `GUIDE: ez guide <term>`. Run that command before you change the code: it leads to the rule that was broken.
 - `Spec` holds the rule and is final. `Docs` explains it with one example that compiles.
@@ -15,7 +15,7 @@ Ez looks up its own rules. Run `ez guide` before you search or read the design f
 - Read `Ez.Design/Overview.md` for the official Ez language design. It is an index of both the specification and the documentation.
 - The rules live in `Ez.Design/Specification/`, one file per feature category (types, bindings, ownership, memory, errors, and so on).
 - The user-facing documentation lives in `Ez.Design/Documentation/`, one page per feature in nine folders. It is also the source for the website.
-- The terms of `ez guide` live in `Ez.Design/Terminology/` (format in its `README.md`). A new keyword, attribute, documentation page or named concept gets a term in the same commit, and `ez guide -check` must pass. A record holds references and never a rule.
+- The terms of `ez guide` live in `Ez.Design/Terminology/` (format in its `README.md`). A new keyword, attribute, documentation page or named concept gets a term in the same commit, and `ez guide -check` must pass. A record holds references and never a rule. When `ez guide` sends you to the wrong place (a section that does not hold the rule, a missing `Also`, a stale `Code` file, a `GUIDE:` line that names the wrong term), fix the record or the error in the same piece of work, and say in your report what you corrected.
 - **Write every rule in the specification, once.** A documentation page gives intent, one compiling example and limits at a glance, and links to the specification section that holds the rules; it never restates or adds a rule. Change the specification first, then the page, in the same commit.
 
 # Testing

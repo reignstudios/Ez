@@ -23,6 +23,17 @@ output [Concept]
 pass guide constructor
 output Term = init
 
+# `-text` prints the section itself, and without it the section is not printed.
+pass guide weak -text
+output --- TypeMarks.md#weak-t (lines
+output ## Weak: `T!`
+pass guide weak
+no-output ## Weak
+
+# An option of the driver is a term without its `-`.
+pass guide -reparse
+output Term = driver
+
 # Several terms.
 pass guide struct object
 output Term = struct
@@ -42,9 +53,6 @@ pass guide
 output handleFail
 output Symbol
 output struct
-
-# An option it does not have.
-fail guide -nothing
 
 # Every reference of every term leads somewhere.
 pass guide -check

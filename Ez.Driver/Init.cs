@@ -13,10 +13,10 @@ static class Init
 		"<!-- ez:begin -->\n" +
 		"# Ez guide\n" +
 		"\n" +
-		"Ez looks up its own rules. Run `ez guide` before you search or read the design files:\n" +
+		"Ez looks up its own rules. Run `ez guide` first, in place of a search of the design files:\n" +
 		"\n" +
-		"- `ez guide <term>` prints where a term is explained (`Docs`), where its rules are (`Spec`, with the lines of the section) and where the compiler handles it (`Code`). Read those lines and nothing else.\n" +
-		"- A term is a plain word: `ez guide struct`, `ez guide weak`, `ez guide autoCast`. Never type a symbol or an `@`, since a shell changes them. `ez guide` alone lists every term beside the symbol it stands for (`weak` is `T!`, `handleFail` is `!?`).\n" +
+		"- `ez guide <term> -text` prints the rules of a term: the sections of the specification that hold them, word for word, so no file needs to be read or searched. Above them it names the page that explains the term (`Docs`), each section with its lines (`Spec`) and where the compiler handles it (`Code`). Without `-text` it prints only those references.\n" +
+		"- A term is a plain word: `ez guide struct -text`, `ez guide weak -text`, `ez guide autoCast`. Never type a symbol or an `@`, since a shell changes them. `ez guide` alone lists every term beside the symbol it stands for (`weak` is `T!`, `handleFail` is `!?`).\n" +
 		"- `Invalid Term` means there is no such term. The `Near` line under it names the closest ones.\n" +
 		"- A compiler error may end with a line `GUIDE: ez guide <term>`. Run that command before you change the code: it leads to the rule that was broken.\n" +
 		"- `Spec` holds the rule and is final. `Docs` explains it with one example that compiles.\n" +
