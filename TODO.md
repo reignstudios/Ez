@@ -33,6 +33,8 @@ The order of work is in `PLAN_ALL.md`. These items are what the built steps left
 - [ ] **A glossary on the website from `Ez.Design/Terminology`** (Philip, 2026-12-28: yes). Each term with its sign, its line and links to its page and its sections. The website copies `Documentation/` and `Specification/` only today. With it, `KeywordIndex.md` and `AttributeIndex.md` can be written from the same records, which makes Terminology the one source.
 - [ ] **Rain steps.** `$ID` as a stable name for a module or declaration, and script files (a file as a type body, included by ID): `PLAN_ALL.md`, "Rain: `$ID`, script files, and the compiler as a library".
 - [ ] **Step 6, tools.** `Compiler.Error` is thrown at the first error and the compiler keeps its state in static fields; both block use as a library by a language server and by Rain's editor. The `Ez` backend (`Builder_Ez.cs`) needs tests of its own (print, parse again, compare).
+- [ ] **The Ez ISP** (`PLAN_ISP.md`): a proposal, not built. Stage 1 is jump to definition alone; then the dropdown on `.`, then error underlining.
+- [ ] **Refactoring tools** in the ISP (rename, and the like). Not wanted for now (Philip, 2026-12-28); revisit after the three ISP stages.
 
 ## Issues
 
