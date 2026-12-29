@@ -97,10 +97,36 @@ aspect Scale3D
 	init(value Vec3) { me.value = value }
 }
 
-aspect Place3D
+# Where a node is in the world. This is what is drawn.
+aspect WorldPlace3D
 {
 	var me.position Vec3   # Starts at the origin.
 	var me.basis Basis3D    # Starts as the identity.
+}
+
+# Where a node is, seen from the nearest node above it that has a place. `updatePlaces()` makes the
+# `WorldPlace3D` of the same node from it. A node with a local place and nothing above it is placed in the world as it is.
+aspect LocalPlace3D
+{
+	var me.position Vec3
+	var me.basis Basis3D
+}
+
+# Local to world, for every node that has both places. A node above is visited before the nodes under it,
+# so its place in the world is complete when they read it. A node with a world place only is left as it is.
+func updatePlaces()
+{
+	all world WorldPlace3D, local LocalPlace3D, !up WorldPlace3D
+	{
+		world.basis = local.basis
+		world.position = local.position
+	}
+	
+	all world WorldPlace3D, local LocalPlace3D, up parent WorldPlace3D
+	{
+		world.basis = parent.basis.transform(local.basis)
+		world.position = parent.position + parent.basis.transform(local.position)
+	}
 }
 
 aspect Motion3D
@@ -114,11 +140,11 @@ aspect Motion3D
 entity Node3D
 {
 	#var me.parent Node3D!
-	var me.place Place3D
+	var me.place WorldPlace3D
 	
 	init()
 	{
-		me.place = Place3D()
+		me.place = WorldPlace3D()
 	}
 	
 	func me.moveTo(pos Vec3)

@@ -3,14 +3,14 @@ using Ez.Math
 # A model made of prefab nodes. A part is a node of some host that takes `Part`: a mesh at a place that is
 # measured from the part above it. Parts in parts make the model.
 #
-# Each frame the program calls `update(delta)`, and `draw(step, pass, port)` inside a render pass of a 3D pipe.
+# Each frame the program calls `update(delta)`, which places the parts and gathers what is seen into `cache`,
+# and `draw(step, pass, port)` inside a render pass of a 3D pipe, which draws the cache.
 
-# Where a part is, seen from the part above it, and how it turns around its up axis.
-aspect Local3D
+# A part that turns around its up axis. It writes the turn into the local place of its node.
+aspect Spin3D
 {
-	var me.position Vec3
-	var me.turn Num             # The angle now, in radians.
-	var me.spin Num             # Radians a second.
+	var me.angle Num            # Now, in radians.
+	var me.speed Num            # Radians a second.
 }
 
 # Whether a part is drawn. A part that is off hides the parts under it too.
@@ -28,12 +28,15 @@ aspect Shown
 
 trait Part
 {
-	var me.place Place3D
-	var me.local Model.Local3D          # Named from the program that takes the trait.
+	var me.place WorldPlace3D
+	var me.local LocalPlace3D
+	var me.spin Model.Spin3D            # Named from the program that takes the trait.
 	var me.scale Scale1D
 	var me.mesh MeshInstance3D
 	var me.shown Model.Shown
 }
+
+func start() { cache = MeshCache3D() }
 
 # The meshes a part can have.
 var cubePreset MeshPreset3D
@@ -41,48 +44,45 @@ var cube MeshResource3D
 var triPreset MeshPreset3D
 var tri MeshResource3D
 
+# Makes the meshes. Without a context (a program that draws nothing) only `start()` is called.
 func setup(context Context)
 {
+	start()
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
 	cube = MeshResource3D(context, cubePreset) !? fatal "Model setup failed"
 	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
 	tri = MeshResource3D(context, triPreset) !? fatal "Model setup failed"
 }
 
+# What `update` found to draw this frame.
+var cache MeshCache3D
+
 func update(delta Num)
 {
-	all local Local3D { local.turn += local.spin * delta }
-	
-	# Local to world, parents first.
-	all place Place3D, local Local3D, up parent Place3D?
+	all spin Spin3D, local LocalPlace3D
 	{
-		var turn = Basis3D.aroundY(local.turn)
-		if parent {
-			place.basis = parent.basis.transform(turn)
-			place.position = parent.position + parent.basis.transform(local.position)
-		}
-		else {
-			place.basis = turn
-			place.position = local.position
-		}
+		spin.angle += spin.speed * delta
+		local.basis = Basis3D.aroundY(spin.angle)
 	}
 	
-	all shown Shown, up parent Shown?
+	updatePlaces()
+	
+	# A part that is off hides the parts under it. One stored result is needed for that: a part cannot ask
+	# further up than the part above it.
+	all shown Shown, !up Shown { shown.visible = shown.on }
+	all shown Shown, up parent Shown { shown.visible = shown.on and parent.visible }
+	
+	# What is seen this frame goes into the cache, as values.
+	cache.clear()
+	all place WorldPlace3D, scale Scale1D, mesh MeshInstance3D, shown Shown
 	{
-		if parent { shown.visible = shown.on and parent.visible }
-		else { shown.visible = shown.on }
+		if shown.visible { cache.add(place, scale.value, mesh) }
 	}
 }
 
 func draw(step RenderStep, pass RenderPass, port ViewPort)
 {
-	all place Place3D, scale Scale1D, mesh MeshInstance3D, shown Shown
-	{
-		if shown.visible {
-			MeshInstance3D.pushTo(step, port, place.position, place.basis, scale.value)
-			mesh.drawTo(pass)
-		}
-	}
+	cache.drawTo(step, pass, port)
 }
 
 # The colors of the light beside a part's row: on, and off.

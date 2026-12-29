@@ -74,7 +74,7 @@ func render(viewSize ViewSize)
 	
 	step.begin(pipe3D, true, true)
 	var pass3D = RenderPass(pipe3D, step)
-	Model.draw(step, pass3D, camera.viewPort)
+	if camera { Model.draw(step, pass3D, camera.viewPort) }
 	pass3D.end()
 	
 	step.begin(pipe2D, false, false)

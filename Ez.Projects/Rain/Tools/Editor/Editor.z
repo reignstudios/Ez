@@ -225,7 +225,7 @@ object Generator
 		# A part of a model (`Rain.Model`). Its mesh has no default, so it comes before the part is used.
 		if section.has("Mesh") { me.setup += target + ".mesh = MeshInstance3D(Model." + section.get("Mesh", "cube") + ")\n" }
 		if section.has("Position") { me.setup += target + ".local.position = " + vector("Vec3", section.get("Position", "0, 0, 0")) + "\n" }
-		if section.has("Spin") { me.setup += target + ".local.spin = " + section.get("Spin", "0") + "\n" }
+		if section.has("Spin") { me.setup += target + ".spin.speed = " + section.get("Spin", "0") + "\n" }
 		if section.has("Scale") { me.setup += target + ".scale.value = " + section.get("Scale", "1") + "\n" }
 		
 		if section.has("Offset") or section.has("Size") {

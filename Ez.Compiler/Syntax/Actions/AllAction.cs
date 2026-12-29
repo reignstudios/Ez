@@ -5,8 +5,10 @@ public class AllAction : KeyAction
 	public ParamDefine[] parameters; // The aspects, or the one entity type.
 	public ParamDefine? owner; // `all owner Entity, life Life`: the entity of the row, as a binding of a trait.
 	public Node[] excluded = []; // `!Life`: the entity types with this aspect are left out.
+	public Node[] excludedAbove = []; // `!up Place`: the nodes that have a node above with this aspect are left out.
 	public LocalScope definition;
 	private static readonly System.Collections.Generic.Dictionary<TypeDefine, TypeDefine[]> excludedAspects = new(); // What each `All` type leaves out.
+	private static readonly System.Collections.Generic.Dictionary<TypeDefine, TypeDefine[]> excludedAboveAspects = new(); // And what it leaves out by the nodes above.
 
 	// Set when the loop is rewritten into plain loops.
 	internal LocalScope? body; // The scope that holds the bindings and the written statements.
@@ -903,6 +905,7 @@ public class AllAction : KeyAction
 		allStructs = allStructs.Add(allStruct);
 		if (ownerTrait != null) ownerTraits[allStruct] = ownerTrait;
 		excludedAspects[allStruct] = this.excludedDefines();
+		excludedAboveAspects[allStruct] = definesOf(this.excludedAbove);
 		if (this.hasUp()) upStructs.Add(allStruct);
 
 		return allStruct;
@@ -948,6 +951,10 @@ public class AllAction : KeyAction
 			foreach (var left in excluded)
 			{
 				if (node.find(left) != null) { fits = false; break; }
+			}
+			foreach (var left in definesOf(this.excludedAbove))
+			{
+				if (findAbove(entity, node, left) != null) { fits = false; break; }
 			}
 			foreach (var param in this.parameters)
 			{
@@ -1095,10 +1102,12 @@ public class AllAction : KeyAction
 		return new DotOperator(Token.DotOperator, front, path);
 	}
 
-	private TypeDefine[] excludedDefines()
+	private TypeDefine[] excludedDefines() { return definesOf(this.excluded); }
+
+	private static TypeDefine[] definesOf(Node[] nodes)
 	{
 		var defines = new TypeDefine[] { };
-		foreach (var node in this.excluded)
+		foreach (var node in nodes)
 		{
 			var define = node.getTypeDefine();
 			define = define?.getTypeDefine() ?? define;
@@ -1231,6 +1240,13 @@ public class AllAction : KeyAction
 		{
 			if (System.Array.IndexOf(structExcluded!, left) < 0) return false;
 		}
+		var ownAbove = definesOf(this.excludedAbove);
+		excludedAboveAspects.TryGetValue(allStruct, out var structAbove);
+		if ((structAbove?.Length ?? 0) != ownAbove.Length) return false;
+		foreach (var left in ownAbove)
+		{
+			if (System.Array.IndexOf(structAbove!, left) < 0) return false;
+		}
 
 		foreach (var param in this.parameters)
 		{
@@ -1318,7 +1334,23 @@ public class AllAction : KeyAction
 					throw new Compiler.Error($"A loop over one entity type cannot leave out an aspect: `{param.getTypeDefine()!.nameToken.toText()}` has it or does not: {where.toError()}");
 			}
 		}
-		if (this.excluded.Length != 0 && this.parameters.Length == 0 && this.owner == null)
+		foreach (var node in this.excludedAbove)
+		{
+			node.resolveStructure(ownModule, ownScope, null);
+			var left = node.getTypeDefine();
+			left = left?.getTypeDefine() ?? left;
+			var where = node.findSourceToken() ?? this.keyToken;
+			if (left == null || !left.isAspect() || node.getTypeName()?.hasDecorations() == true)
+				throw new Compiler.Error($"`!up` in an `all` loop leaves out the nodes that have a node above with an aspect, so it is followed by an aspect type: {where.toError()}");
+			foreach (var param in this.parameters)
+			{
+				if (param.isUp && param.getTypeDefine() == left && !isOptionalUp(param))
+					throw new Compiler.Error($"`up {param.nameToken.toText()}` asks for a `{left.nameToken.toText()}` above and `!up {left.nameToken.toText()}` leaves those out, so the loop visits nothing: {where.toError()}");
+				if (param.getTypeDefine()?.keyToken.kind == Token.Kind.EntityKeyword)
+					throw new Compiler.Error($"A loop over one entity type visits each entity once, at its root, which has nothing above it: {where.toError()}");
+			}
+		}
+		if (this.excluded.Length + this.excludedAbove.Length != 0 && this.parameters.Length == 0 && this.owner == null)
 			throw new Compiler.Error($"An `all` loop that only leaves out aspects binds nothing. Bind the entity, as in `all owner Entity, !Life`: {this.keyToken.toError()}");
 
 		var own = 0;

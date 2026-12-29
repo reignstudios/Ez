@@ -1,0 +1,44 @@
+# `!up Place` leaves out the nodes that have a `Place` above them: the loop visits the topmost ones only.
+# With `up parent Place` in a second loop, every node is visited by exactly one of the two, and neither asks.
+aspect Place { var me.x Int }
+aspect Local { var me.x Int }
+
+entity Ship
+{
+	var me.place Place
+	var me.local Local
+	var me.wing
+	{
+		var it.place Place
+		var it.local Local
+		var it.craft { var it.place Place  var it.local Local }
+	}
+	var me.loose { var it.pod { var it.place Place  var it.local Local } }
+	init()
+	{
+		me.place = Place()
+		me.local = Local()
+		me.local.x = 100
+		me.wing.local.x = 10
+		me.wing.craft.local.x = 1
+		me.loose.pod.local.x = 5000
+	}
+}
+
+init main()
+{
+	ref ship = Ship()
+	var roots = 0
+	all place Place, local Local, !up Place
+	{
+		place.x = local.x
+		roots += 1
+	}
+	var parts = 0
+	all place Place, local Local, up parent Place
+	{
+		place.x = parent.x + local.x
+		parts += 1
+	}
+	IO.print("roots `roots`, parts `parts`: `ship.place.x` `ship.wing.place.x` `ship.wing.craft.place.x` `ship.loose.pod.place.x`")
+}

@@ -5,7 +5,8 @@ using Ez.Math
 # Four motherships that shoot at each other, as a second look at the transform hierarchy of the Planets example.
 #
 # A `MotherShip` is one entity: a hull, two wings, and three fighters in each wing, as nodes.
-# - Places: every node is placed in the frame of the node above it, with `up parent Place3D?`, as in Planets.
+# - Places: every node has a local place, in the frame of the node above it, which `Rain.updatePlaces()`
+#   turns into its place in the world, as in Planets.
 # - Reading upward: a fighter reads the `Hull` of its ship with `up hull Hull`, two nodes above it.
 # - Talking upward: a fighter that is hit tells the node above that can carry it, with `up wing Carrier`.
 #   The wing is a node declared `as Carrier`. The trait gives it its fields and functions, so both wings share them.
@@ -107,7 +108,8 @@ aspect Fighter
 # as its own: in the bodies `me` is that node.
 trait Carrier
 {
-	var me.place Place3D
+	var me.place WorldPlace3D
+	var me.local LocalPlace3D
 	var me.orbit Orbit                  # Around the hull.
 	var me.fighters Int
 	
@@ -126,7 +128,8 @@ entity MotherShip Node3D
 	# A fighter of a wing. Only a `MotherShip` has them, so the trait is declared inside it.
 	trait Craft
 	{
-		var me.place Place3D
+		var me.place WorldPlace3D
+		var me.local LocalPlace3D
 		var me.orbit Orbit              # Around the wing.
 		var me.scale Scale1D
 		var me.mesh MeshInstance3D
@@ -145,6 +148,7 @@ entity MotherShip Node3D
 	}
 	
 	var me.name Text
+	var me.local LocalPlace3D
 	var me.orbit Orbit                  # Its ring around the middle of the battle.
 	var me.scale Scale1D
 	var me.mesh MeshInstance3D
@@ -247,18 +251,6 @@ func runLoop()
 
 # --- The hierarchy --- #
 
-# A turn around the up axis.
-func turnY(angle Num) Basis3D
-{
-	var c = angle.cos()
-	var s = angle.sin()
-	return Basis3D(
-		Vec3(c, 0,-s),
-		Vec3(0, 1, 0),
-		Vec3(s, 0, c)
-	)
-}
-
 func update(delta Time)
 {
 	# New ships come first, so that `move` has placed them before they are drawn.
@@ -294,23 +286,18 @@ func move(delta Time)
 		orbit.phase += orbit.wave * delta
 	}
 	
-	# Local to world, for every node of every ship: hull, then wing, then fighter.
-	all place Place3D, orbit Orbit, up parent Place3D?
+	# Each orbit as a place seen from the node above: turned, out along the turned x axis, and up and down.
+	all local LocalPlace3D, orbit Orbit
 	{
-		var turn = turnY(orbit.angle)
-		var offset = turn.transform(Vec3(orbit.radius, orbit.height * orbit.phase.sin(), 0))
-		if parent {
-			place.basis = parent.basis.transform(turn)
-			place.position = parent.position + parent.basis.transform(offset)
-		}
-		else {
-			place.basis = turn
-			place.position = offset
-		}
+		local.basis = Basis3D.aroundY(orbit.angle)
+		local.position = local.basis.transform(Vec3(orbit.radius, orbit.height * orbit.phase.sin(), 0))
 	}
 	
+	# Local to world, for every node of every ship: hull, then wing, then fighter.
+	updatePlaces()
+	
 	# A craft points where it is going: its tip along the step it took, its face toward the camera.
-	all place Place3D, fighter Fighter
+	all place WorldPlace3D, fighter Fighter
 	{
 		var step = place.position - fighter.last
 		if step.dot() > 0.0 { place.basis = Basis3D.alongY(step, Vec3(0.0, 0.6, 1.0)) }
@@ -396,14 +383,14 @@ func render()
 	var pass = RenderPass(pipe, step)
 	
 	# The hulls: every node that can be drawn and is not a fighter.
-	all place Place3D, scale Scale1D, mesh MeshInstance3D, !Fighter
+	all place WorldPlace3D, scale Scale1D, mesh MeshInstance3D, !Fighter
 	{
 		MeshInstance3D.pushTo(step, camera.viewPort, place.position, place.basis, scale.value)
 		mesh.drawTo(pass)
 	}
 	
 	# The fighters that are still there.
-	all place Place3D, scale Scale1D, mesh MeshInstance3D, fighter Fighter
+	all place WorldPlace3D, scale Scale1D, mesh MeshInstance3D, fighter Fighter
 	{
 		if scale.value > 0.0 {
 			MeshInstance3D.pushTo(step, camera.viewPort, place.position, place.basis, scale.value)

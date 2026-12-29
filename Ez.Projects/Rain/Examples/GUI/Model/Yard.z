@@ -15,7 +15,7 @@ impl Scene
 	# Called by the scene's `init`, after the editor's values are set.
 	func me.ready()
 	{
-		me.speed = me.ship.local.spin
+		me.speed = me.ship.spin.speed
 	}
 	
 	impl me.halt
@@ -23,8 +23,8 @@ impl Scene
 		func it.pressed()
 		{
 			me.halted = !me.halted
-			if me.halted { me.ship.local.spin = 0.0 }
-			else { me.ship.local.spin = me.speed }
+			if me.halted { me.ship.spin.speed = 0.0 }
+			else { me.ship.spin.speed = me.speed }
 			IO.print("halted `me.halted`")
 		}
 	}

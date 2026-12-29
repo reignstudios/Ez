@@ -2811,7 +2811,8 @@ public struct Parser
 		this.readNextToken();
 
 		var excluded = new System.Collections.Generic.List<Node>();
-		var parameters = this.parseAllParameters(ownModule, ownDefine, ownScope, excluded);
+		var excludedAbove = new System.Collections.Generic.List<Node>();
+		var parameters = this.parseAllParameters(ownModule, ownDefine, ownScope, excluded, excludedAbove);
 
 		// `by 64` and `by *`: the rows are handed to the workers in pieces.
 		var isBy = this.isByClauseAhead();
@@ -2827,6 +2828,7 @@ public struct Parser
 		var definition = this.parseLocalScope(ownModule, ownDefine);
 		var allAction = new AllAction(ownModule, ownDefine, ownScope, keyToken, parameters, definition);
 		allAction.excluded = excluded.ToArray();
+		allAction.excludedAbove = excludedAbove.ToArray();
 		if (isBy)
 		{
 			allAction.isBy = true;
@@ -2838,7 +2840,7 @@ public struct Parser
 		return allAction;
 	}
 
-	private ParamDefine[] parseAllParameters(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, System.Collections.Generic.List<Node> excluded)
+	private ParamDefine[] parseAllParameters(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope, System.Collections.Generic.List<Node> excluded, System.Collections.Generic.List<Node> excludedAbove)
 	{
 		var parameters = new ParamDefine[0];
 		while (!this.isDone && this.token.kind != Token.Kind.OpenBrace)
@@ -2849,8 +2851,12 @@ public struct Parser
 			{
 				var mark = this.token;
 				this.readNextToken();
+				// `!up Place`: leaves out the nodes that have a node above with the aspect.
+				var isAbove = this.token.kind == Token.Kind.LowerCaseWord && this.token.isText("up");
+				if (isAbove) this.readNextToken();
 				var type = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected an aspect type after `!` in an `all` loop: {mark.toError()}");
-				excluded.Add(type);
+				if (isAbove) excludedAbove.Add(type);
+				else excluded.Add(type);
 				if (this.token.kind == Token.Kind.CommaOperator) this.readNextToken();
 				continue;
 			}

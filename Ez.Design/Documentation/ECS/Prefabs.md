@@ -99,7 +99,7 @@ init main()
 
 ## Limits at a glance
 
-- An `all` loop visits nodes: a host is visited once for each of its nodes that has the aspects the loop names, and `!Aspect` leaves out nodes, not whole hosts.
+- An `all` loop visits nodes: a host is visited once for each of its nodes that has the aspects the loop names, and `!Aspect` leaves out nodes, not whole hosts. `!up Aspect` leaves out the nodes that have one above with the aspect.
 - A node holds one aspect of each type. A second one goes in a node of its own.
 - A named `piece` with an aspect has its own rows. It is built in a field of its host and stays there: no local, no copy, no collection of them.
 - An `object` with an aspect is visited like an entity, and its rows go when its owner drops it.

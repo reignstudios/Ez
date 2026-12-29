@@ -1,0 +1,51 @@
+using Ez.Math
+
+# What is drawn this frame, as values: a pass that visits the nodes anyway fills it, and the draw reads it
+# from end to end without going back to the nodes. So what is hidden costs the draw nothing, and the
+# list could be sorted, culled or sent to the GPU as it is.
+
+# A struct holds values only, so a draw keeps the GPU's own handles of the mesh and not a reference to the
+# `MeshResource3D`. The resource must outlive the frame, which a mesh that is drawn does.
+struct MeshDraw3D
+{
+	var me.transform Mat4               # Model to world.
+	var me.vertices SDL.GPUBuffer*
+	var me.indices SDL.GPUBuffer*
+	var me.indexCount UInt32
+}
+
+object MeshCache3D
+{
+	var me.draws List<MeshDraw3D>
+	
+	init() { me.draws = List<MeshDraw3D>() }
+	
+	# At the start of a frame. The memory is kept.
+	func me.clear() { me.draws.clear() }
+	
+	func me.add(place WorldPlace3D, scale Num, mesh MeshInstance3D)
+	{
+		if !mesh.resource { return }
+		var draw MeshDraw3D
+		draw.transform = Mat4(place.position, place.basis, scale)
+		draw.vertices = mesh.resource.vertexBuffer.gpu
+		draw.indices = mesh.resource.indexBuffer.gpu
+		draw.indexCount = mesh.resource.indexCount
+		me.draws.add(draw)
+	}
+	
+	func me.drawTo(step RenderStep, pass RenderPass, port ViewPort)
+	{
+		for draw = me.draws.each()
+		{
+			var matrix = port.viewProjectionMatrix.transform(draw.transform)
+			SDL.pushGPUVertexUniformData(step.commandBuffer, 0, matrix, GPU.sizeof(Mat4))
+			
+			var vertexBinding = SDL.GPUBufferBinding(draw.vertices, 0)
+			var indexBinding = SDL.GPUBufferBinding(draw.indices, 0)
+			SDL.bindGPUVertexBuffers(pass.renderPass, 0, vertexBinding, 1)
+			SDL.bindGPUIndexBuffer(pass.renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+			SDL.drawGPUIndexedPrimitives(pass.renderPass, draw.indexCount, 1, 0, 0, 0)
+		}
+	}
+}

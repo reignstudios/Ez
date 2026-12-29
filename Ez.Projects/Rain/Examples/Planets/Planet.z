@@ -4,10 +4,10 @@ using Ez.Math
 
 # A transform hierarchy as a prefab.
 #
-# A `Planet` is one entity with three nodes: the planet itself (its root, with the `Place3D` of `Node3D`),
-# its moon, and the satellite of the moon. Each node has an `Orbit`, which is its local transform, and a
-# `Place3D`, which is its place in the world. One `all` loop turns local into world for every node of every
-# planet: `up parent Place3D?` is the place of the node above, and nodes above are visited first.
+# A `Planet` is one entity with three nodes: the planet itself (its root, with the `WorldPlace3D` of `Node3D`),
+# its moon, and the satellite of the moon. Each node has an `Orbit`, which says where it is on its circle,
+# a `LocalPlace3D`, which is that as a place seen from the node above, and a `WorldPlace3D`, its place in
+# the world. `Rain.updatePlaces()` turns local into world for every node of every planet, nodes above first.
 
 # --- Rendering --- #
 
@@ -42,20 +42,23 @@ aspect Orbit
 
 entity Planet Node3D
 {
+	var me.local LocalPlace3D
 	var me.orbit Orbit                  # Around the sun, at the origin.
 	var me.scale Scale1D
 	var me.mesh MeshInstance3D
 	
 	var me.moon
 	{
-		var it.place Place3D
+		var it.place WorldPlace3D
+		var it.local LocalPlace3D
 		var it.orbit Orbit              # Around the planet.
 		var it.scale Scale1D
 		var it.mesh MeshInstance3D
 		
 		var it.satellite
 		{
-			var it.place Place3D
+			var it.place WorldPlace3D
+			var it.local LocalPlace3D
 			var it.orbit Orbit          # Around the moon.
 			var it.scale Scale1D
 			var it.mesh MeshInstance3D
@@ -147,37 +150,19 @@ func runLoop()
 
 # --- The hierarchy --- #
 
-# A turn around the up axis.
-func turnY(angle Num) Basis3D
-{
-	var c = angle.cos()
-	var s = angle.sin()
-	return Basis3D(
-		Vec3(c, 0,-s),
-		Vec3(0, 1, 0),
-		Vec3(s, 0, c)
-	)
-}
-
 func update(delta Time)
 {
 	all orbit Orbit { orbit.angle += orbit.speed * delta }
 	
-	# Local to world, for every node of every planet. The nodes above are visited first, so the place of
-	# the node above is complete when the one below reads it. A planet has no node above it.
-	all place Place3D, orbit Orbit, up parent Place3D?
+	# Each orbit as a place seen from the node above: turned, and out along the turned x axis.
+	all local LocalPlace3D, orbit Orbit
 	{
-		var turn = turnY(orbit.angle)
-		var offset = turn.transform(Vec3(orbit.radius, 0, 0))
-		if parent {
-			place.basis = parent.basis.transform(turn)
-			place.position = parent.position + parent.basis.transform(offset)
-		}
-		else {
-			place.basis = turn
-			place.position = offset
-		}
+		local.basis = Basis3D.aroundY(orbit.angle)
+		local.position = local.basis.transform(Vec3(orbit.radius, 0, 0))
 	}
+	
+	# Local to world. A planet has no node above it, so its local place is its place in the world.
+	updatePlaces()
 }
 
 func render()
@@ -192,7 +177,7 @@ func render()
 	var pass = RenderPass(pipe, step)
 	
 	# Every node that can be drawn, of the sun and of the planets.
-	all place Place3D, scale Scale1D, mesh MeshInstance3D
+	all place WorldPlace3D, scale Scale1D, mesh MeshInstance3D
 	{
 		MeshInstance3D.pushTo(step, camera.viewPort, place.position, place.basis, scale.value)
 		mesh.drawTo(pass)

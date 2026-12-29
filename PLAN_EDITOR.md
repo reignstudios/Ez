@@ -363,3 +363,16 @@ My notes for the next round:
 - **A function that differs by mode** is free inside an `all` loop for the same reason: a trait's table is found per row group, and a segment is a row group. Called from outside a loop it is a branch on the mode.
 - **The assignment that moves memory.** A change of mode can follow the rule of a free exactly: at once outside a `free { }` scope, held to the end of the scope inside one, and always held inside an `all` loop. Then `me.stage = Stage.cached` is a cheap write plus "put me on the list", nothing after it is blocked, and the rows move where frees are drained. The open point is what `me.stage` reads between the write and the move.
 
+## 17. Built: the place split, `!up` and the mesh cache (2026-12-29)
+
+Settled before it: `@mode` is an attribute of an `enum` and nothing else for now (no `mode` blocks, no change inside a node tree); it starts as one list per mode, a change follows the rules of a `free` and is read back at once; a function that differs by mode is not called from outside a loop; flags are `enum State @flags` with `bits.on(a)`, `bits.off(a)`, `bits.has(a)` and `|`. Neither is built yet. Order: this step, then `@flags`, then `@mode`.
+
+- **`!up Aspect`** in an `all` loop (`ECS.md`, "ECS iteration"): leaves out the nodes that have a node above with the aspect. With `up parent Aspect` in a second loop, every node is visited by one of the two and neither asks per node. Tests: `UpNone`, `UpNoneBoth`. Nothing at run time: it only picks rows.
+- **`WorldPlace3D` and `LocalPlace3D`** replace `Place3D` (`Rain-Space.z`). `Rain.updatePlaces()` is the two loops: a node with a local place and nothing above takes it as its world place, and every other one is composed with the world place above. A node with a world place only is left alone. Scale stays apart and is not inherited.
+- **Planets, Fleet and Model** write a local place from their own data (`Orbit`, `Spin3D`) and call `updatePlaces()`. Their own `turnY` is gone for `Basis3D.aroundY`. Shapes is a rename. Captured frames of Model, Fleet and Planets look right; Philip checks them moving.
+- **`MeshCache3D`** (`Rain-MeshCache.z`): a list of `MeshDraw3D` values, a matrix and the GPU's handles of the mesh. `Model.update()` fills it from the parts that are visible, and `Model.draw()` reads it. A `struct` cannot hold a reference, so a draw holds the handles and not the `MeshResource3D`. It is an `object` with a `List` for now, not a `tuple` over a frame allocator.
+- **`visible` stays** as the one stored result, written by `!up Shown` and `up parent Shown` loops.
+- `EmptyAll = Allow` moved to `Rain.ini`, for all of Rain: `updatePlaces()` is in the root module, which every program loads.
+
+**Seen on the way.** `Model.draw(step, pass, camera.viewPort)` with a weak `camera` was accepted while `draw` held an `all` loop, and is refused now that it does not ("check this weak reference"). The refusal is right; that it was accepted before looks like a hole in the check. Not reduced.
+

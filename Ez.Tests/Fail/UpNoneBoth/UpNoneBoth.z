@@ -1,0 +1,14 @@
+# `up parent Place` asks for a `Place` above and `!up Place` leaves those out, so the loop visits nothing.
+aspect Place { var me.x Int }
+entity Ship
+{
+	var me.place Place
+	var me.wing { var it.place Place }
+	init() { me.place = Place() }
+}
+
+init main()
+{
+	Ship()
+	all place Place, up parent Place, !up Place { place.x = parent.x }
+}

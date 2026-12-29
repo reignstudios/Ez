@@ -17,7 +17,7 @@ aspect ParticleID
 entity Particle3D
 {
 	var me.item ParticleID
-	var me.place Place3D
+	var me.place WorldPlace3D
 	var me.scale Scale1D
 	#var me.motion Motion3D
 	var me.mesh MeshInstance3D
@@ -54,7 +54,7 @@ func update(delta Time)
 	#killTimerUpdate(delta)
 	
 	# Update particle entities in a waveform.
-	all item ParticleID, place Place3D, scale Scale1D
+	all item ParticleID, place WorldPlace3D, scale Scale1D
 	{
 		var i Num = item.id
 		var t Num = waveTime + (i * 0.5)
@@ -69,7 +69,7 @@ func update(delta Time)
 func renderPass(step RenderStep, pass RenderPass)
 {
 	# Draw particle entities to render frame.
-	all item ParticleID, place Place3D, scale Scale1D, mesh MeshInstance3D
+	all item ParticleID, place WorldPlace3D, scale Scale1D, mesh MeshInstance3D
 	{
 		MeshInstance3D.pushTo(step, camera.viewPort, place.position, Basis3D.identity, scale.value)
 		mesh.drawTo(pass)

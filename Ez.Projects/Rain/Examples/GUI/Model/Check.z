@@ -23,6 +23,7 @@ func show(scene Yard.Scene)
 
 init main()
 {
+	Model.start()
 	ref scene = Yard.Scene()
 	GUI.layout()
 	show(scene)
@@ -36,7 +37,7 @@ init main()
 	
 	# The user's button.
 	click(scene.halt.place.position + Vec2(3, 3))
-	IO.print("spin `scene.ship.local.spin`")
+	IO.print("spin `scene.ship.spin.speed`")
 	click(scene.halt.place.position + Vec2(3, 3))
-	IO.print("spin `scene.ship.local.spin`")
+	IO.print("spin `scene.ship.spin.speed`")
 }
