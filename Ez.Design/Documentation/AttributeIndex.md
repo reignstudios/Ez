@@ -66,6 +66,20 @@ init main()
 | Attribute | Written on | Effect |
 |---|---|---|
 | [`@inline`](Basics/Functions.md) | a `func`, operator or `init` with a body | Every call of the function is replaced by its body. |
+| [`@required`](Types/Steps.md) | a `step` in a function | The body of the step must be written, or the program does not build. A step has this or `@optional`: without a body, nothing happens there. |
+
+## Enums
+
+| Attribute | Written on | Effect |
+|---|---|---|
+| [`@flags`](Types/Flags.md) | an `enum` | Its values are bits, and a variable holds a set of them. |
+| [`@mode`](ECS/Modes.md) | an `enum` | A field of it is the mode of a host, and an `all` loop asks for the hosts in a mode. |
+
+## Shaders
+
+| Attribute | Written on | Effect |
+|---|---|---|
+| [`@GLSL("name")`](Modules/Shaders.md) | a type or a function | What it is in a shader, where the shader language has its own. |
 
 ## C interop
 
@@ -95,6 +109,10 @@ These three declare the built-in kinds of number. The library uses them; a progr
 - `@autoCopy`: [Ownership operations: `copy`, `take` and `free`](../Specification/Ownership.md#copy-take-and-free)
 - `@unsafe`: [Bindings: Definite assignment, `@unsafe` and global facts](../Specification/Bindings.md#definite-assignment-unsafe-and-global-facts)
 - `@inline`: [Functions: `@inline`](../Specification/Functions.md#inline)
+- `@required` and `@optional`: [Functions: Steps](../Specification/Functions.md#steps-step)
+- `@flags`: [Type categories: Flags](../Specification/Types.md#flags-flags)
+- `@mode`: [ECS: Modes](../Specification/ECS.md#modes-mode)
+- `@GLSL`: [Shaders](../Specification/Shaders.md#types-and-functions-the-shader-language-has)
 - `@C`: [C interop and toolchain: `@C` declarations](../Specification/CInterop.md#c-declarations) and [Layout queries and `@C` layouts](../Specification/CInterop.md#layout-queries-and-c-layouts)
 - `@toParam` and `@noFormat`: [Type categories: `Text`](../Specification/Types.md#text) and [C interop and toolchain: C variadic functions](../Specification/CInterop.md#c-variadic-functions)
 - `@integer`, `@decimal`, `@boolean`: [Numeric types: Declaring numeric types](../Specification/Numerics.md#declaring-numeric-types) and [`Bool`](../Specification/Numerics.md#bool)

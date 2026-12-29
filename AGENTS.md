@@ -15,7 +15,14 @@ Ez looks up its own rules. Run `ez guide` first, in place of a search of the des
 - Read `Ez.Design/Overview.md` for the official Ez language design. It is an index of both the specification and the documentation.
 - The rules live in `Ez.Design/Specification/`, one file per feature category (types, bindings, ownership, memory, errors, and so on).
 - The user-facing documentation lives in `Ez.Design/Documentation/`, one page per feature in nine folders. It is also the source for the website.
-- The terms of `ez guide` live in `Ez.Design/Terminology/` (format in its `README.md`). A new keyword, attribute, documentation page or named concept gets a term in the same commit, and `ez guide -check` must pass. A record holds references and never a rule. When `ez guide` sends you to the wrong place (a section that does not hold the rule, a missing `Also`, a stale `Code` file, a `GUIDE:` line that names the wrong term), fix the record or the error in the same piece of work, and say in your report what you corrected.
+- The terms of `ez guide` live in `Ez.Design/Terminology/` (format in its `README.md`). A record holds references and never a rule.
+- **A new feature is not done until `ez guide` finds every word of it.** In the commit that adds it:
+	- Each new keyword, attribute, configuration key, command, documentation page and named concept gets a term, or an `Also` on the term it belongs to. An attribute gets a term of its own with its `Sign` (`@required`), also when it only goes with one keyword.
+	- List the words a reader could type for it: each word the feature adds to the language, the name in each error message it raises, and what other languages call it. Run `ez guide <word>` for each. `Invalid Term`, or the term of something else, is a gap: fix it then.
+	- When a word is already the name of another term (`optional` is `T?`), put the new term in the `See` of that one.
+	- A new attribute or keyword also gets its row in `Documentation/AttributeIndex.md` or `KeywordIndex.md`.
+	- `ez guide -check` must pass.
+- When `ez guide` sends you to the wrong place (a section that does not hold the rule, a missing `Also`, a stale `Code` file, a `GUIDE:` line that names the wrong term), fix the record or the error in the same piece of work, and say in your report what you corrected.
 - **Write every rule in the specification, once.** A documentation page gives intent, one compiling example and limits at a glance, and links to the specification section that holds the rules; it never restates or adds a rule. Change the specification first, then the page, in the same commit.
 
 # Testing
