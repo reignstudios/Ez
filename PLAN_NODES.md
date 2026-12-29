@@ -94,6 +94,12 @@ Ez.Nodes.changes()                                   # Need 2: what was set, as 
 
 B everywhere, and one library type for a part of a tree that really is made at run time in the editing build (a new node tried out before the rebuild makes it real). It would be a host of its own, with the limits of section 24 option A. To be looked at only if the rebuild of B hurts.
 
+**Philip's answer (2026-12-29):** B is the place to start, and A stays open as a later step, perhaps beside B for good. Corrections to the list against A:
+
+- A second set of ECS machinery is real work, but it is hidden from user code. Its cost today is keeping it in step while the first still changes, which is the reason to do it later.
+- "The build a person debugs is not the build that ships" was wrong as an argument. The cycle is Editing (dynamic) → Debugging (static, with debug logging and code lines) → Testing (final builds) → Release, so the static build is tested for a long time before it ships.
+- The pain of a rebuild is the reload and the return to where one was. A hot reload might hide it; Philip doubts it would work with the ECS arrays or be cleaner.
+
 **My view:** B first. It gets needs 1 to 4, costs release nothing, keeps one compiler path, and its first step (the description) is wanted by the language server and by agents anyway. A is the fallback if the rebuild for need 5 proves too slow to live with, and by then the description from B is what A's tree would be built from.
 
 ## 5. The metadata as a language feature
