@@ -376,3 +376,23 @@ Settled before it: `@mode` is an attribute of an `enum` and nothing else for now
 
 **Seen on the way.** `Model.draw(step, pass, camera.viewPort)` with a weak `camera` was accepted while `draw` held an `all` loop, and is refused now that it does not ("check this weak reference"). The refusal is right; that it was accepted before looks like a hole in the check. Not reduced.
 
+## 18. `@flags`, a draft for review (2026-12-29, not built)
+
+```ez
+enum Shown @flags { on  visible  selected }
+
+var state Shown                         # Starts empty.
+state = Shown.on | Shown.visible
+state.on(Shown.selected)
+state.off(Shown.on)
+if state.has(Shown.visible) { ... }
+```
+
+- The values are bits: 1, 2, 4, in the order written. A variable of the type holds any set of them, and starts empty.
+- It is stored in the smallest unsigned integer that holds the values: a byte up to 8, then 16, 32, 64. More than 64 is an error. (An ordinary `enum` keeps the size C gives it.)
+- `a | b` joins two sets, and is a constant when both sides are. `on(x)` adds, `off(x)` takes away, `has(x)` is true when every bit of `x` is set, `any(x)` when one is. `==` compares the whole set.
+- No `match` on it, and no arithmetic. It converts to and from an integer by a cast, as an `enum` does.
+- At run time each of these is one instruction on an integer. Nothing else is stored.
+
+To decide: whether an empty set is written (`Shown.none`, `Shown()`), and whether `any` is wanted now.
+
