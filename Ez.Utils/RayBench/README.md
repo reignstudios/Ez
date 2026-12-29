@@ -1,6 +1,16 @@
-# SimpleRayBench: Ez against Rust, findings so far
+# RayBench
 
-Written 2026-12-27 from one machine. Every run and number behind this page is in `SimpleRayBench_Result.txt`. This page is the summary, and the list of what to repeat on other machines.
+The record of Ez measured against Rust, C and C# on SimpleRayBench, a threaded ray tracing benchmark, and how to measure it again. It is run by hand, never by `ez suite`: a round takes minutes, and the numbers only compare inside one session on one machine.
+
+- The benchmark is `github.com/zezba9000/SimpleRayBench`. Its Ez version is the `Ez` folder there (`Benchmark.z` and its parts), built with `ez build Benchmark -O3 -use Tuple`.
+- **Use this page before an optimisation of the generated C is tried:** "Tried, with no gain" lists what was already measured, "How to repeat it" gives the commands and the counters, and the tables are the numbers to compare a new build against.
+- `Results-2026-12-27-Linux.txt` holds every run and command of the first Linux session.
+- `ByValue.py` is the script of one experiment (small struct receivers passed by value in the generated C). It knows the type names of this benchmark and is kept as a pattern for the next experiment of its kind.
+- What is still open is in `TODO.md`, "Left open by the SimpleRayBench port".
+
+# Findings: Ez against Rust
+
+Written 2026-12-27 and 2026-12-28, on two machines. This is the summary, and the list of what to repeat on other machines.
 
 ## Where it stands
 
@@ -144,75 +154,10 @@ To look at the hot loop, build the generated C (`bin/cache/Benchmark/C/src/*.c`)
 All on a copy of `bin/cache/Benchmark/C/src`, compiled with the flags from `build.ini` (`-std=c11 -flto -O3 -D_DEFAULT_SOURCE -I Ez.Library.C`, linked with `-lm -lpthread`), next to an unchanged copy built the same way.
 
 - `restrict`: added after the `*` of every pointer parameter in the function definitions of `Benchmark.c`.
-- Receivers by value: in every non-`void` method of `EzMathV?D_CFloat`, `EzMathN?D_CFloat` and `BenchmarkColor`, `struct T* me` became `struct T me`, `me->` became `me.`, `(*me)` became `me`, and each call lost the `&` of its first argument (or gained a `*`).
+- Receivers by value (`ByValue.py`, run as `python3 ByValue.py <copy of bin/cache/Benchmark/C/src>`; it rewrites the `.c` files in place): in every non-`void` method of `EzMathV?D_CFloat`, `EzMathN?D_CFloat` and `BenchmarkColor`, `struct T* me` became `struct T me`, `me->` became `me.`, `(*me)` became `me`, and each call lost the `&` of its first argument (or gained a `*`).
 - Less inlining: `static inline` replaced by `__attribute__((noinline)) static` on the named functions.
 
 The movie (`md5sum image.ppm`) stayed the same in every test, which is the check that an edit did not change what is computed.
-
-## Appendix: the script of the receivers-by-value test
-
-Run as `python3 byvalue.py <copy of bin/cache/Benchmark/C/src>`. It rewrites the `.c` files in place. For this experiment only: it knows the type names of this benchmark.
-
-```python
-# Experiment only: rewrites generated C so the receiver of small struct methods is passed by value.
-import re, sys, glob, os
-d = sys.argv[1]
-files = sorted(glob.glob(os.path.join(d, '*.c')))
-src = {f: open(f).read() for f in files}
-TYPES = r'(?:EzMath[VN][234]D_CFloat|BenchmarkColor)'
-defre = re.compile(r'^((?:EZ_INLINE_\w+ |static inline )?(?!void)[\w ]+?\**\s*)(' + TYPES + r'_me_\w+)\((struct ' + TYPES + r')\* me([,)])', re.M)
-# 1. pick functions: non-void methods of the small types; a non-operator must not write `me`.
-names = set()
-skipped = set()
-for f, s in src.items():
-    for m in defre.finditer(s):
-        name = m.group(2)
-        end = s.find('\n', m.end())
-        line = s[m.start():end]
-        if line.rstrip().endswith('{'):
-            body = s[end:s.find('\n}\n', end)]
-            isOperator = '_me__' in name
-            if not isOperator and re.search(r'me->\w+\s*(=[^=]|[-+*/]=)|\(\*me\)\s*=[^=]', body):
-                skipped.add(name); continue
-            names.add(name)
-names -= skipped
-callre = re.compile(r'\b(' + '|'.join(sorted(map(re.escape, names), key=len, reverse=True)) + r')\(')
-out = {}
-for f, s in src.items():
-    res = []; pos = 0; inside = False
-    lines = s.split('\n')
-    new = []
-    for line in lines:
-        m = defre.match(line)
-        isDef = False
-        if m and m.group(2) in names:
-            line = line[:m.start(3)] + m.group(3) + ' me' + line[m.end(3) + len('* me'):]
-            isDef = True
-            if line.rstrip().endswith('{'): inside = True
-        elif inside and line == '}':
-            inside = False
-        if inside and not isDef:
-            line = line.replace('(*me)', 'me').replace('me->', 'me.')
-        # calls
-        def fix(mm, line=line):
-            return mm.group(0)
-        i = 0; buf = ''
-        start = len(m.group(1)) + len(m.group(2)) + 1 if isDef else 0
-        buf = line[:start]; i = start
-        while True:
-            mm = callre.search(line, i)
-            if not mm: buf += line[i:]; break
-            buf += line[i:mm.end()]
-            j = mm.end()
-            if line.startswith('&', j): j += 1
-            elif inside and re.match(r'me\s*[,)]', line[j:]): pass
-            else: buf += '*'
-            i = j
-        new.append(buf)
-    out[f] = '\n'.join(new)
-for f, s in out.items(): open(f, 'w').write(s)
-print(len(names), 'functions by value;', len(skipped), 'left:', sorted(skipped))
-```
 
 ## Where to pick up
 

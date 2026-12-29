@@ -19,3 +19,7 @@ cc -pthread Probe.c -o probe && ./probe > Linux.X64.ini
 `Probe/Returns.sh` measures how the C compilers of a machine return a struct: it compiles a list of shapes with `gcc` and `clang` and prints, for each, whether it comes back in registers or through a destination. The answer is what `Returns` in the target profile should agree with. It reads Clang's IR on every architecture, and the assembly on x86_64 with the System V convention; other architectures are to be added as they are measured.
 
 Run the probe on a new machine before anything of Ez is tried there. See `PLAN_P.md`, sections 7 and 8.
+
+## RayBench
+
+`RayBench/README.md` is the record of Ez measured against Rust, C and C# on the SimpleRayBench ray tracer: the numbers on two machines, what was tried on the generated C and gave nothing, and the commands to measure it again. Read it before an optimisation of the generated C is tried. It is run by hand.
