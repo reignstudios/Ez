@@ -40,6 +40,8 @@ public abstract class NamedDefine : AttributedNode
 		this.nameToken = nameToken;
 
 		this.nameNode = new Name(this.nameToken);
+
+		if (NameIndex.parsed != null) NameIndex.parsed.Add(this); // `ez find` reads the definitions of a parse.
 	}
 
 	public bool hasKeyToken() { return this.keyToken.kind != Token.Kind.None; }

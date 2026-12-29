@@ -34,7 +34,7 @@ A third folder, [`Terminology/`](Terminology/README.md), holds the terms of `ez 
 | [ControlFlow.md](Specification/ControlFlow.md) | `if`/`else`, `for`, `break`, `return`, conditions, `match`, inline iterators (`iter`, `yield`) |
 | [ECS.md](Specification/ECS.md) | Entity and aspect storage, hosts and nodes, `all` loops |
 | [Errors.md](Specification/Errors.md) | `fail`, `fault`, `fatal`, the `!?`, `!!` and `??` operators, fallible `init`, `error` types |
-| [CInterop.md](Specification/CInterop.md) | `@C` declarations and layouts, layout queries, C variadics, output, driver commands, `ez guide` and `ez init`, build modes, C compiler drivers |
+| [CInterop.md](Specification/CInterop.md) | `@C` declarations and layouts, layout queries, C variadics, output, driver commands, `ez guide` and `ez init`, `ez find`, build modes, C compiler drivers |
 | [CallingConventions.md](Specification/CallingConventions.md) | How the C backend passes values, results, failure status and errors |
 | [Shaders.md](Specification/Shaders.md) | Shader modules (`module Name GPU.Shader`), kinds of shader (`trait Name GPU.Shader`), the `vert` and `frag` stages, inputs and outputs, uniforms, what a stage can reach, the GLSL and SPIR-V a build writes |
 | [Threads.md](Specification/Threads.md) | `Ez.Threads`: the runtime's state for each thread, `Task`, `Thread<T Task>`, `Tasks<T Task>`; `@shared` variables, the `lock` statement and its three rules; what a thread can reach; what may move to another thread (`@sends`, `@stays`); `all ... by`. What is not built yet is named there |
@@ -66,7 +66,7 @@ The documentation is nine folders under [`Documentation/`](Documentation/), one 
 | [ECS/](Documentation/ECS/index.md) | `all` loops, aspect storage, prefabs, references between entities | [ECS.md](Specification/ECS.md), [Types.md](Specification/Types.md) |
 | [Library/](Documentation/Library/index.md) | `Text`, formatting, `TextBuilder`, `TextView`, the collections, `IO`, `Math`, `RAM`, `Threads` | [Types.md](Specification/Types.md) for `Text`, [Threads.md](Specification/Threads.md); the rest is the reference itself |
 | [C-Interop/](Documentation/C-Interop/index.md) | Raw pointers, `@C`, variadics, text and C, `@unsafe`, layout | [TypeMarks.md](Specification/TypeMarks.md), [CInterop.md](Specification/CInterop.md), [Bindings.md](Specification/Bindings.md) |
-| [Tooling/](Documentation/Tooling/index.md) | The `ez` driver, `ez guide`, configuration files, the build cache, C compilers | [CInterop.md](Specification/CInterop.md), [Modules.md](Specification/Modules.md) |
+| [Tooling/](Documentation/Tooling/index.md) | The `ez` driver, `ez guide`, `ez find`, configuration files, the build cache, C compilers | [CInterop.md](Specification/CInterop.md), [Modules.md](Specification/Modules.md) |
 
 ### Documentation conventions
 

@@ -1,0 +1,66 @@
+# `ez find`: from a name to the file and line that define it, in the package of the working folder.
+
+# The program is a valid one.
+in App
+pass check Main
+
+# A type, a field, an enum value, a local, a parameter and the entry point, each with its kind and its line.
+pass find Point x green total count main
+output [Find]
+output Name = Point
+output Type = "
+output Main.z" (line 1)
+output Var  = "
+output Main.z" (line 3) in Main.Point
+output Value = "
+output Main.z" (line 10) in Main.Color
+output Main.z" (line 17) in Main.Point.sum
+output Param = "
+output Main.z" (line 22) in Main
+output Main.z" (line 27) in Main
+pass find point
+output Main.z" (line 29) in Main.main
+
+# A function of an `impl` is found, under the type it is written for.
+pass find sum
+output Func = "
+output Main.z" (line 15) in Main.Point
+
+# Every definition of a name is printed.
+pass find helper
+output Main.z" (line 22) in Main
+output Kit/Tools.z" (line 1) in Kit.Tools
+
+# A module made from a file is found at the first line of the file.
+pass find Tools
+output Module = "
+output Kit/Tools.z" (line 1) in Kit
+
+# Only the folder is parsed: a name of the library is not found, and the command fails.
+fail find List
+output Not Found
+output Name = List
+
+# A name is matched as it is written.
+fail find Sum
+no-output [Find]
+fail find POINT
+output Not Found
+
+# Every word is a name and none is an option: the program is not run.
+fail find helper Point -run
+output Name = helper
+output Name = Point
+output Invalid Name
+output Name = -run
+no-output PROJECT
+fail find 9lives Kit.Tools
+output Name = 9lives
+output Name = Kit.Tools
+no-output [Find]
+
+# A module that does not parse is named, and the others are still read.
+in Bad
+pass find Fine
+output Type = "
+output Skipped = Broken:

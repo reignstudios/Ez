@@ -52,6 +52,7 @@ The driver is run as `ez <command> <Module> <options>`. The module is the entry 
 | `write` | Writes the generated code without compiling or linking it |
 | `help` | Lists the commands and options |
 | `guide`, `init` | Print where a term is documented, and write `AGENTS.md`: see [`ez guide` and `ez init`](#ez-guide-and-ez-init) |
+| `find <name>..` | Prints where each name is defined in the working folder: see [`ez find`](#ez-find) |
 
 `check`, `test` and `parse` load every module of every package ([Modules.md](Modules.md), "Loading modules").
 
@@ -112,6 +113,42 @@ A word that is no term prints `Invalid Term`, the word as `Term`, and a `Near` l
 **`GUIDE:` lines.** An error of the compiler may end with the line `GUIDE: ez guide <term>`, after its message and its context. The term is the one whose rule the program broke.
 
 **`init`** writes `AGENTS.md` with one block, between the lines `<!-- ez:begin -->` and `<!-- ez:end -->`, that tells an agent to use `ez guide` and what a `GUIDE:` line is. A file that is already there is never changed: when it holds the block as `init` writes it, the command says so, and otherwise it prints the block to be added by hand. It exits with 0 in each case.
+
+## `ez find`
+
+`ez find <name>..` prints the file and the line of every definition of each name. It takes no module and builds nothing.
+
+**What is read.** The package of the working folder: every module a source file below the folder gives, whether or not an entry module reaches it. Nothing else is read: not the library, and not a package a configuration file names. The sources are parsed and no name is resolved, so `find` needs no `EZLIB` and a program that does not resolve is still searched. When `EZLIB` is set, a `$Name` in a source is read from the target profile as in a build.
+
+**Names.** Every word after `find` is a name. No word is an option: `ez find run -run` looks up `run`, and `-run` is an invalid name. A name is one word of letters, digits and `_` that starts with a letter. It is matched as it is written, so `Point` and `point` are two names. A path (`Kit.Tools`) is not a name.
+
+**What is found.** Every definition the folder holds under that name, each as one of these kinds:
+
+| Kind | Is |
+|---|---|
+| `Module` | A module. One made from files is at line 1 of each of its files; a `module Name { }` block is at its name. |
+| `Type` | A type of any category, an alias, a trait or a node |
+| `Generic` | A type parameter |
+| `Func` | A function, an iterator or a named `init`. The entry point is found as `main`, at its `init`. |
+| `Var` | A global, a constant, a field, a local, or a path name of a type (`def me.name = me.path`) |
+| `Param` | A parameter |
+| `Return` | A named return |
+| `Value` | A value of an enum |
+
+A definition written in an `impl` is found under the type the `impl` is written for. Code the compiler writes itself is never found. A use of a name is not a definition and is not printed.
+
+**Output.** One block for each name, in the order the names were given. A line of the block has the kind, the file as an absolute path written with `/`, the line counted from 1, and after `in` the path of what holds the definition. The lines are in the order of the files and then of the lines.
+
+```
+[Find]
+Name = helper
+Func = "D:/App/Kit/Tools.z" (line 1) in Kit.Tools
+Func = "D:/App/Main.z" (line 22) in Main
+```
+
+A name with no definition prints `Not Found` and the name. A word that is no name prints `Invalid Name` and the word. In both cases the other names are still looked up, and the command exits with 1.
+
+**A module that does not parse** is named on a `Skipped` line after the blocks, with its error. The definitions read before the error are kept, and every other module is still read. A `Skipped` line does not change the exit code.
 
 ## Build modes
 

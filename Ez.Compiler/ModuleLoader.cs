@@ -535,6 +535,39 @@ internal static class ModuleLoader
 		}
 	}
 
+	// Loads every module of `package` alone, for `ez find`. A module that does not parse is added to `problems`,
+	// and the others are still loaded.
+	internal static void loadPackage(Package package, List<string> problems)
+	{
+		var paths = new List<string[]>();
+		collectReadableModulePaths(package.path, package.filePath!, paths, problems);
+		foreach (var path in paths)
+		{
+			try { loadPath(package, path); }
+			catch (Compiler.Error error) { problems.Add($"{string.Join(".", path)}: {error.Message.Trim()}"); }
+		}
+	}
+
+	// As `collectAllModulePaths`, but a folder that cannot be listed is a problem and the others are still read.
+	private static void collectReadableModulePaths(string folder, string[] prefix, List<string[]> paths, List<string> problems)
+	{
+		FolderListing listing;
+		try { listing = list(folder); }
+		catch (Compiler.Error error)
+		{
+			problems.Add($"'{folder}': {error.Message.Trim()}");
+			return;
+		}
+		foreach (var source in listing.sources)
+		{
+			paths.Add(join(prefix, source.segments));
+		}
+		foreach (var child in listing.folders)
+		{
+			collectReadableModulePaths(child.path, join(prefix, child.segments), paths, problems);
+		}
+	}
+
 	// --- Entry module
 
 	// The name of the one top-level module of `package` that declares an entry point.

@@ -36,6 +36,7 @@ static class Program
 		Console.WriteLine("   check  -- Check ONLY (no write or build).");
 		Console.WriteLine("   write  -- Write ONLY (no build or link).");
 		Console.WriteLine("   guide  -- Print where a term is documented: `ez guide struct` (`ez guide` lists the terms).");
+		Console.WriteLine("   find   -- Print where a name is defined in this folder: `ez find Whatever`.");
 		Console.WriteLine("   init   -- Write AGENTS.md: how an agent uses `ez guide`.");
 		Console.WriteLine();
 		Console.WriteLine("   -fast   -- Compile with domain optimization.");
@@ -129,6 +130,10 @@ static class Program
 
 			case "guide": // Where a term is explained, specified and handled: needs no program and no library.
 				Environment.ExitCode = Guide.run(args);
+				return;
+
+			case "find": // Where a name is defined in the working folder: parses it and reads no library.
+				Environment.ExitCode = Find.run(args);
 				return;
 
 			case "init": // Writes the `AGENTS.md` that tells an agent to use `ez guide`.

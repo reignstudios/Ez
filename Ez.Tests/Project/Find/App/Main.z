@@ -1,0 +1,32 @@
+struct Point
+{
+	var me.x Int
+	var me.y Int
+}
+
+enum Color
+{
+	red
+	green
+}
+
+impl Point
+{
+	func me.sum() Int
+	{
+		var total = me.x + me.y
+		return total
+	}
+}
+
+func helper(count Int) Int
+{
+	return count
+}
+
+init main()
+{
+	var point = Point()
+	point.x = 1
+	IO.print("`point.sum()` `helper(3)` `Kit.Tools.helper()`")
+}
