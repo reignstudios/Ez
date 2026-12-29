@@ -1,0 +1,2 @@
+# `Main-gen.z` is written by the command of `Main.ini` before the program is read.
+init main() { IO.print("made `made`") }

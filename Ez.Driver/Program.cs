@@ -329,6 +329,9 @@ static class Program
 		//Console.WriteLine($"Ez directory: '{ezLibraryDir}'");
 		//Console.WriteLine($"Working directory: '{workingDir}'");
 
+		// A command of the folder that writes sources runs before any source is read.
+		BuildCommands.run(workingDir, BuildCommands.beforeKey);
+
 		// Compile from current direction with main-module name.
 		Compiler.setDirectory(workingDir);
 		var libPackage = Compiler.addPackage(ezLibraryDir);
@@ -349,6 +352,8 @@ static class Program
 			timeParse();
 
 			Compiler.build(mainModuleLang, cStandard, buildMode, writeFiles, buildFiles, useParallel, rebuild, allocator, cCompiler);
+
+			if (buildFiles) BuildCommands.run(workingDir, BuildCommands.afterKey);
 
 			timeStop(timer);
 

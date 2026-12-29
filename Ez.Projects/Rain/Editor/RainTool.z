@@ -2,9 +2,9 @@ using Rain
 
 # Rain Editor, as a console tool. It keeps a scene in a resource file and writes the Ez that declares it.
 #
-#   Editor gen <Resource>                       Writes <Resource>-gen.z from <Resource>.ini.
-#   Editor set <Resource> <node> <Key> <value>  Changes one value of a node, saves the resource, and writes the code.
-#   Editor play <Resource> <Entry>              Writes the code, then runs `ez run <Entry>`.
+#   RainTool gen <Resource>                       Writes <Resource>-gen.z from <Resource>.ini.
+#   RainTool set <Resource> <node> <Key> <value>  Changes one value of a node, saves the resource, and writes the code.
+#   RainTool play <Resource> <Entry>              Writes the code, then runs `ez run <Entry>`.
 #
 # It is run in the folder of the resource. `<node>` is a path, as in the resource: `panel/start`.
 #
@@ -56,9 +56,9 @@ init main()
 
 func usage()
 {
-	IO.print("Editor gen <Resource>")
-	IO.print("Editor set <Resource> <node> <Key> <value>")
-	IO.print("Editor play <Resource> <Entry>")
+	IO.print("RainTool gen <Resource>")
+	IO.print("RainTool set <Resource> <node> <Key> <value>")
+	IO.print("RainTool play <Resource> <Entry>")
 }
 
 # --- Files --- #

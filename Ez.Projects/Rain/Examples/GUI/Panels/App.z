@@ -4,7 +4,7 @@ using Ez.Math
 
 # Three windows that can be dragged by their bars, each with rows of buttons: see `Desk.ini`, `Desk-gen.z` and `Desk.z`.
 #
-# Write the scene's code and run, from this folder:  ..\..\..\Tools\Editor\bin\Editor.exe play Desk App
+# Write the scene's code and run, from this folder:  ..\..\..\Editor\bin\RainTool.exe play Desk App
 #
 # Y is up. The origin is the bottom left corner of the window.
 

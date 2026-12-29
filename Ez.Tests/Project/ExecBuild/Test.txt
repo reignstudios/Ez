@@ -1,0 +1,19 @@
+# `ExecBeforeBuild` in `[Ez]` of a configuration file of the working folder runs before the program is read:
+# the file it writes is part of the build.
+in App
+pass run Main
+output made 7
+file Main-gen.z
+file after.txt
+
+# A check reads the program too, so the first command runs. Nothing is built, so the second does not.
+pass check Main
+output echo def made
+no-output echo built
+
+# A command that fails stops the build, and the message names the key and the file.
+in Fails
+fail build Main
+output ExecBeforeBuild
+output Main.ini
+output exit code 3

@@ -5,7 +5,7 @@ using Ez.Math
 # A model and the window that lists it, in one scene: see `Yard.ini`, `Yard-gen.z` and `Yard.z`.
 # The ship is drawn in 3D. Each row of the window stands for one part of it, and its button hides or shows that part.
 #
-# Write the scene's code and run, from this folder:  ..\..\..\Tools\Editor\bin\Editor.exe play Yard App
+# Write the scene's code and run, from this folder:  ..\..\..\Editor\bin\RainTool.exe play Yard App
 #
 # Y is up in both: in the window the origin is its bottom left corner.
 

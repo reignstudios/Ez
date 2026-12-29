@@ -179,6 +179,8 @@ BuildPath = bin-editor
 | `[Defs]` | any UpperCase name | The value `$Name` stands for in the source of the module ("Values from a configuration file") |
 | `[Ez.Option]` | `Claims` | A list of the module's files that are part of it only in a build where the section applies ("Claimed files") |
 | `[Ez]` | `EmptyAll` | `Allow` or `Error`: whether an `all` loop of the module may match nothing ([ECS.md](ECS.md), "ECS iteration"). `Error` when it is not given. It holds for the module and the modules in it, and a module in it may say otherwise. It does not reach the modules that use this one. |
+| `[Ez]` | `ExecBeforeBuild` | A command the driver runs before it reads the program ("Commands around a build") |
+| `[Ez]` | `ExecAfterBuild` | A command the driver runs after it has built the program ("Commands around a build") |
 | `[C]` | `Standard` | The C standard for the build: `C90`, `C99`, `C11`, `C17` or `C23`. Read from the entry module, and used when no `-C..` option is given. |
 | `[C]` | `InlineLimit` | A whole number above 0: the size up to which the C compiler inlines a function. Read from the entry module, and given to every module ([CallingConventions.md](CallingConventions.md), "Inlining"). |
 | `[C]` | `IncludePaths` | A list of folders searched for C headers when this module is compiled |
@@ -191,6 +193,24 @@ BuildPath = bin-editor
 The link keys (`LibraryPaths`, `LibraryNames`, `LibraryExtras`) are read from every module the program uses a function or variable of. A module that only declares C with `@C` is one of them: it has nothing to compile, and still says what to link.
 
 The environment variable `EZLIB` names the library package folder (`Ez.Library`), and `EZLIBC` the folder of the C runtime header ([CInterop.md](CInterop.md)).
+
+### Commands around a build
+
+A configuration file in the working folder may name a command for the driver to run, so that a tool which writes sources (a generator) is part of `ez build` and `ez run`:
+
+```ini
+[Ez]
+ExecBeforeBuild = "../Tools/bin/Gen" Scene
+ExecAfterBuild = echo built
+```
+
+- **`ExecBeforeBuild`** runs before any source is read, for every command that reads the program: `build`, `run`, `test`, `check`, `parse` and `write`. A file it writes is part of that build.
+- **`ExecAfterBuild`** runs after the program is built, and before it is run by `run` or `test`. A command that builds nothing (`check`) does not run it.
+- The value is one command, given whole to the shell of the system (`cmd /c` on Windows, `/bin/sh -c` elsewhere), in the working folder. A section with a system (`[Ez.Windows]`) gives a command for that system only.
+- Every `.ini` file of the working folder that has the key is asked, in the order of their names, whether or not the program uses the module it belongs to. So a folder that holds several programs runs the commands of all of them.
+- **Only the working folder is asked.** The configuration file of a package, or of a module in a folder below, cannot make the driver run a command.
+- The command runs on every such build: the driver does not ask whether anything changed. A generator should leave a file alone when it would write the same text, so that a build with nothing changed writes nothing.
+- A command that cannot be started, or that ends with a code other than 0, stops the build with an error that names the key, the file and the command.
 
 ## Source text
 
