@@ -4,9 +4,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 
-// From a name to the places that define it, for `ez find`.
+// From a name to the places that define it, for `ez find` and `ez search`.
 //
-// `load` parses every module of one package folder and nothing else: no library, no package an `.ini` names, and
+// `loadResolved` (`ez search`) reads the library and the program as `ez check` does and resolves their structure.
+//
+// `load` (`ez find`) parses every module of one package folder and nothing else: no library, no package an `.ini` names, and
 // no name is resolved. `find` then answers from the definitions the parser made (`NamedDefine`), each with the
 // file and the line of its name.
 public static class NameIndex
@@ -19,6 +21,7 @@ public static class NameIndex
 		public string path = ""; // The source file.
 		public int line; // Counted from 1.
 		public int column; // Counted from 1.
+		public int uses; // `loadResolved` only: how many files of the program name what holds the definition.
 	}
 
 	// Every definition the parser makes while this is set. Set only by `load`.
@@ -52,7 +55,152 @@ public static class NameIndex
 		}
 	}
 
-	// The places that define `name`, in the order they were read. The name is matched as it is written.
+	// For `ez search`: loads the library, the package folder `path` and every package its `.ini` files name, as
+	// `ez check` does, and resolves their structure. Statements are not resolved. The places are then every
+	// definition the resolved structure holds: no parameter and no local. Returns the error that stopped the compiler, or
+	// null; what the structure held when it stopped is still collected.
+	public static string? loadResolved(string libraryPath, string path)
+	{
+		string? problem = null;
+		Package? program = null;
+		var output = Console.Out;
+		Console.SetOut(TextWriter.Null);
+		try
+		{
+			Compiler.setDirectory(path);
+			var library = Compiler.addPackage(libraryPath);
+			program = Compiler.addPackage(path);
+			Compiler.parse(library, program, null, true);
+			Compiler.setupLibraryPackage(library);
+			Compiler.injectPreResolve();
+			Compiler.resolveStructure();
+		}
+		catch (Compiler.Error error) { problem = error.Message.Trim(); }
+		finally { Console.SetOut(output); }
+
+		var words = new Dictionary<string, int>();
+		if (program != null) countWords(program, words);
+
+		var seen = new HashSet<string>();
+		var visited = new HashSet<Definition>();
+		foreach (var package in Compiler.packages)
+		{
+			collectStructure(package, "", "", words, seen, visited);
+		}
+		places.Sort(compareUses);
+		return problem;
+	}
+
+	// In how many source files of the program each UpperCase word is written.
+	private static void countWords(Module owner, Dictionary<string, int> words)
+	{
+		if (owner.definition is SourceScope sources)
+		{
+			foreach (var source in sources.sourceFiles)
+			{
+				foreach (var word in source.upperWords)
+				{
+					words.TryGetValue(word, out var count);
+					words[word] = count + 1;
+				}
+			}
+		}
+		if (owner.definition is not CodeScope scope || scope.modules == null) return;
+		foreach (var module in scope.modules)
+		{
+			if (!module.isAlias) countWords(module, words);
+		}
+	}
+
+	// The definitions of `owner`, and of everything it holds. `ownerPath` is the path of `owner` and `ownerWord`
+	// the nearest type or module name in it, which is what a program writes to reach a definition here.
+	private static void collectStructure(KeyDefine owner, string ownerPath, string ownerWord, Dictionary<string, int> words, HashSet<string> seen, HashSet<Definition> visited)
+	{
+		if (owner.definition == null || !visited.Add(owner.definition)) return;
+		words.TryGetValue(ownerWord, out var uses);
+
+		if (owner.definition is EnumScope enumScope)
+		{
+			if (enumScope.valueDefines == null) return;
+			foreach (var value in enumScope.valueDefines) addPlace("Value", value.nameToken, ownerPath, uses, seen);
+			return;
+		}
+		if (owner.definition is not CodeScope scope) return;
+
+		if (scope.modules != null)
+		{
+			foreach (var module in scope.modules)
+			{
+				if (module.isAlias) continue;
+				var name = module.nameToken.toText();
+				var path = (ownerPath.Length == 0) ? name : ownerPath + "." + name;
+				words.TryGetValue(name, out var moduleUses);
+				if (module.filePath != null && module.definition is SourceScope sources)
+				{
+					foreach (var source in sources.sourceFiles)
+					{
+						if (seen.Add(source.path + ":module")) places.Add(new Place { kind = "Module", name = name, owner = ownerPath, path = source.path, line = 1, column = 1, uses = moduleUses });
+					}
+				}
+				else addPlace("Module", module.nameToken, ownerPath, moduleUses, seen);
+				collectStructure(module, path, name, words, seen, visited);
+			}
+		}
+		if (scope.typeDefines != null)
+		{
+			foreach (var type in scope.typeDefines)
+			{
+				var name = type.nameToken.toText();
+				var path = (ownerPath.Length == 0) ? name : ownerPath + "." + name;
+				words.TryGetValue(name, out var typeUses);
+				addPlace((type is GenericDefine) ? "Generic" : "Type", type.nameToken, ownerPath, typeUses, seen);
+				if (type.genericDefines != null)
+				{
+					foreach (var generic in type.genericDefines) addPlace("Generic", generic.nameToken, path, typeUses, seen);
+				}
+				if (type.pathAliases != null)
+				{
+					foreach (var alias in type.pathAliases) addPlace("Var", alias.name, path, typeUses, seen);
+				}
+				collectStructure(type, path, name, words, seen, visited);
+			}
+		}
+		if (scope.funcDefines != null)
+		{
+			foreach (var function in scope.funcDefines)
+			{
+				if (owner is Module { entryPoint: not null } entryModule && entryModule.entryPoint == function)
+				{
+					if (function.keyToken.source is SourceFile entrySource && seen.Add(entrySource.path + ":" + function.keyToken.index))
+						places.Add(new Place { kind = "Func", name = "main", owner = ownerPath, path = entrySource.path, line = function.keyToken.line, column = columnOf(function.keyToken), uses = uses });
+					continue;
+				}
+				addPlace("Func", function.nameToken, ownerPath, uses, seen);
+			}
+		}
+		if (scope.varDefines != null)
+		{
+			foreach (var variable in scope.varDefines) addPlace("Var", variable.nameToken, ownerPath, uses, seen);
+		}
+	}
+
+	// Adds the place of a name the user wrote. A name the compiler made has no place.
+	private static void addPlace(string kind, Token token, string owner, int uses, HashSet<string> seen)
+	{
+		if (token.isGenerated() || token.source is not SourceFile source) return;
+		if (token.kind != Token.Kind.LowerCaseWord && token.kind != Token.Kind.UpperCaseWord) return;
+		if (!seen.Add(source.path + ":" + token.index)) return;
+		places.Add(new Place { kind = kind, name = token.toText(), owner = owner, path = source.path, line = token.line, column = columnOf(token), uses = uses });
+	}
+
+	// The most used first, then as `comparePlaces`.
+	private static int compareUses(Place a, Place b)
+	{
+		if (a.uses != b.uses) return b.uses - a.uses;
+		return comparePlaces(a, b);
+	}
+
+	// The places that define `name`, in the order `load` or `loadResolved` left them. The name is matched as it is written.
 	public static List<Place> find(string name)
 	{
 		var found = new List<Place>();

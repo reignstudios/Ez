@@ -1,0 +1,49 @@
+# `ez search`: from a name to the file and line that define it, in the program and the packages it loads.
+
+# The program is a valid one.
+in App
+pass check Main
+
+# A name of the library is found in the library's file, which `ez find` does not read.
+pass search List print
+output [Search]
+output Name = List
+output Ez.Library/Ez-List.z" (line
+output Ez.Library/Ez/IO.z" (line
+fail find List
+output Not Found
+
+# A name of the program, and the entry point.
+pass search Point x main
+output Main.z" (line 1) in Main
+output Main.z" (line 3) in Main.Point
+output Main.z" (line 20) in Main
+
+# A function of an `impl` is in the structure of its type, beside the library's functions of that name.
+pass search add
+output Main.z" (line 8) in Main.Point
+output Ez.Library/Ez-List.z" (line
+
+# Every definition of a name. The one in the module the program writes by name is there too.
+pass search helper
+output Kit/Tools.z" (line 1) in Kit.Tools
+output Main.z" (line 15) in Main
+
+# A parameter and a local are not structure.
+fail search count total
+no-output Main.z
+
+# Every word is a name and none is an option, and a name is matched as it is written.
+fail search Point -run point
+output Name = Point
+output Invalid Name
+output Name = -run
+output Not Found
+output Name = point
+no-output PROJECT
+
+# A program whose structure does not resolve: what was read is searched, and the error is named.
+in Stop
+pass search BadHolder
+output Type = "
+output Stopped = `struct` types can only contain

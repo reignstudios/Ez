@@ -20,6 +20,7 @@ The driver is run as `ez <command> <Module> <options>`. The module is the one th
 | `ez guide <term>` | Prints where a term is explained and specified. See [Guide](Guide.md). |
 | `ez init` | Writes an `AGENTS.md` that tells an agent to use `ez guide` |
 | `ez find <name>` | Prints where a name is defined in the working folder. See [Find](Find.md). |
+| `ez search <name>` | Prints where a name is defined in the program and its libraries. See [Find](Find.md). |
 
 ## Intent
 

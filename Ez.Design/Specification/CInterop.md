@@ -53,6 +53,7 @@ The driver is run as `ez <command> <Module> <options>`. The module is the entry 
 | `help` | Lists the commands and options |
 | `guide`, `init` | Print where a term is documented, and write `AGENTS.md`: see [`ez guide` and `ez init`](#ez-guide-and-ez-init) |
 | `find <name>..` | Prints where each name is defined in the working folder: see [`ez find`](#ez-find) |
+| `search <name>..` | Prints where each name is defined in the program and every package it loads: see [`ez search`](#ez-search) |
 
 `check`, `test` and `parse` load every module of every package ([Modules.md](Modules.md), "Loading modules").
 
@@ -149,6 +150,24 @@ Func = "D:/App/Main.z" (line 22) in Main
 A name with no definition prints `Not Found` and the name. A word that is no name prints `Invalid Name` and the word. In both cases the other names are still looked up, and the command exits with 1.
 
 **A module that does not parse** is named on a `Skipped` line after the blocks, with its error. The definitions read before the error are kept, and every other module is still read. A `Skipped` line does not change the exit code.
+
+## `ez search`
+
+`ez search <name>..` prints the file and the line of every definition of each name, in the program of the working folder and in every package it loads. It is `ez find` over more: the library and the packages of the configuration files are read too, so a name the program takes from a library is found in the library's file.
+
+**What is read.** What `check` reads: every module of the library, of the package of the working folder, and of each package a configuration file names. `search` needs `EZLIB`. It needs no entry module, so it also works in a folder that holds several programs.
+
+**How far the compiler goes.** The sources are parsed and their structure is resolved, and there the compiler stops: no statement is resolved, and nothing is written or built. So the structure searched is the one a build has: each `impl` is attached to its type.
+
+**Names** are as in `ez find`: every word after `search` is a name, none is an option, and a name is matched as it is written.
+
+**What is found.** The definitions of the structure: a module, a type, a type parameter, a function, a global, a constant, a field, a path name, a value of an enum, and the entry point as `main`. The kinds are those of `ez find`. A parameter and a local are not part of the structure and are not found; `ez find` finds them in the working folder.
+
+**Output.** As `ez find`, under the header `[Search]`. `Not Found` and `Invalid Name` are the same, and so is the exit code.
+
+**Order.** The definitions of one name are printed with the one the program most likely means first. A definition is counted by the files of the working folder that write the name of what holds it: the type for a member, the module for what a module holds, and its own name for a type or a module. The higher count comes first; definitions with the same count are in the order of the files and then of the lines. The count is taken from the words of the sources and not from resolved uses, so it is a hint and not a fact.
+
+**A program that does not resolve.** The compiler stops at its first error. The definitions of the structure it had by then are still searched, and a line `Stopped` with the error follows the blocks: a name may be missing or `Not Found` because of it. A `Stopped` line does not change the exit code.
 
 ## Build modes
 
