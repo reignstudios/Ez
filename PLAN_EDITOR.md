@@ -346,3 +346,20 @@ My notes:
 - Worlds made at run time, in a number not known (two levels loaded, a server and a client) need storage per world instance and a table looked up per row group. That is another feature, and a larger one.
 - Holes: one key per host (two keys would need a segment per pair); a change of world moves rows, so inside an `all` loop it falls under the rules of a free; a loop that names no world must mean something for hosts that have the field (all segments is the simple answer); a library loop wants to leave a world out (`!Stage.cached`) more than to name one, so that hosts without the field are still visited.
 
+## 16. Modes (theory, 2026-12-29, nothing built)
+
+Philip's turn of the "worlds" idea: not a keyword and not the word "world". An `enum` with an attribute (`enum Stage @mode { running loading cached }`) that the compiler keeps the rows of a host sorted by. Agreed so far:
+
+- The set is fixed when the program is compiled. Worlds made at run time are a later, more dynamic escape if ever needed.
+- It is per host (`entity`, `object`), since all nodes of a host share one index and are made in one go.
+- A loop that names no mode visits every segment. A loop leaves modes out with `!Stage.cached`, and several with `!Stage.cached|loading`.
+- A change of mode moves rows, as a free does. Moving many at once (a level that finished loading) is a later addition.
+- `visible` stays. `on` and `visible` want to be bits of one value: `enum State @flags { ... }`, combined with `|`. Flags do not exist yet.
+
+My notes for the next round:
+
+- **Several modes on one host cost nothing per row.** With `Stage` (2 values) and `Team` (2 values) the rows are kept in four segments, one per pair. A loop over one stage reads two neighbouring segments as one range; a loop over one team reads two ranges. So a loop pays per range, and a change pays up to one swap per segment border it crosses. The limit is the product of the sizes, which should be capped.
+- **A node that exists in one mode only** (Philip's older `mode Special { var me.specialStuff { ... } }`) fits the same storage: its rows are the rows of that segment and no others, so a loop over it runs that segment without being told. Entering the mode builds the node and leaving drops it.
+- **A function that differs by mode** is free inside an `all` loop for the same reason: a trait's table is found per row group, and a segment is a row group. Called from outside a loop it is a branch on the mode.
+- **The assignment that moves memory.** A change of mode can follow the rule of a free exactly: at once outside a `free { }` scope, held to the end of the scope inside one, and always held inside an `all` loop. Then `me.stage = Stage.cached` is a cheap write plus "put me on the list", nothing after it is blocked, and the rows move where frees are drained. The open point is what `me.stage` reads between the write and the move.
+
