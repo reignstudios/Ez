@@ -19,6 +19,59 @@ static class Definition
 		internal int length;
 	}
 
+	internal sealed class Problem
+	{
+		internal string message = "";
+		internal string path = "";
+		internal int line; // Counted from 1.
+		internal int column;
+		internal int length;
+	}
+
+	// The errors of the program the file belongs to, as `ez errors <File>` gives them: one, since the compiler
+	// stops at its first. An error without a place is logged and left out.
+	internal static List<Problem> check(string file)
+	{
+		var problems = new List<Problem>();
+		var folder = programFolder(file);
+		var arguments = new List<string> { "errors", file };
+		foreach (var option in Program.defineOptions)
+		{
+			if (option == "-noBuildSteps") arguments.Add(option);
+		}
+
+		var watch = Stopwatch.StartNew();
+		var lines = run(folder, arguments);
+		if (lines == null) return problems;
+		var notes = "";
+		foreach (var text in lines)
+		{
+			var fields = text.Split('\t');
+			if (fields.Length < 11 || fields[0] != "Error" && fields[0] != "Invalid") continue;
+			notes += $"\n  {fields[1]}";
+			if (!int.TryParse(fields[9], out var line) || !int.TryParse(fields[10], out var column)) continue;
+			problems.Add(new Problem { message = fields[1], path = fields[8], line = line, column = column, length = wordLength(fields[8], line, column) });
+		}
+		Protocol.log($"errors {file} in '{folder}': {problems.Count} shown, {watch.ElapsedMilliseconds} ms{notes}");
+		return problems;
+	}
+
+	// How many characters the word at a place has, and 1 when there is no word: what gets the underline.
+	private static int wordLength(string path, int line, int column)
+	{
+		try
+		{
+			var lines = File.ReadAllLines(path);
+			if (line < 1 || line > lines.Length) return 1;
+			var text = lines[line - 1];
+			var end = column - 1;
+			while (end < text.Length && (char.IsLetterOrDigit(text[end]) || text[end] == '_')) end++;
+			if (end > column - 1) return end - (column - 1);
+		}
+		catch (Exception) { }
+		return 1;
+	}
+
 	internal static List<Place> find(string file, int line, int column)
 	{
 		var places = new List<Place>();

@@ -12,6 +12,7 @@ using System.IO;
 // - `search <name>..`    the definitions of a name in every package, the most used by the program first.
 // - `describe <path>..`  a module, type or node and all it holds, one record a line for a program to read.
 // - `define <File> <line> <column>`  what the name at a position resolved to, as records.
+// - `errors <File>`      the errors of the program a file belongs to, as records.
 // For the first three every word after the command is a name or a path, and none is an option.
 static class Find
 {
@@ -24,6 +25,7 @@ static class Find
 			return 0;
 		}
 		if (command == "define") return runDefine(args);
+		if (command == "errors") return runErrors(args);
 
 		load(false, "");
 
@@ -144,6 +146,44 @@ static class Find
 		return (places.Count == 0) ? 1 : 0;
 	}
 
+	// `ez errors <File>`: the errors of the program the file belongs to, each as a record of the kind `Error`.
+	// Nothing is printed for a program without one. `-noBuildSteps` as for `define`.
+	private static int runErrors(string[] args)
+	{
+		var words = new List<string>();
+		var buildSteps = true;
+		for (var i = 1; i < args.Length; ++i)
+		{
+			if (args[i] == "-noBuildSteps") buildSteps = false;
+			else words.Add(args[i]);
+		}
+		if (words.Count != 1 || !File.Exists(words[0]))
+		{
+			printRecord(new NameIndex.Place { kind = "Invalid", name = "ez errors <File>, with a file that is there" });
+			return 1;
+		}
+
+		var result = 0;
+		if (buildSteps)
+		{
+			try { BuildCommands.run(Directory.GetCurrentDirectory(), BuildCommands.beforeKey, true); }
+			catch (Exception error)
+			{
+				printRecord(new NameIndex.Place { kind = "Error", name = error.Message.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ') });
+				result = 1;
+			}
+		}
+
+		load(true, Path.GetFullPath(words[0]));
+		foreach (var problem in NameIndex.problems)
+		{
+			problem.kind = "Error";
+			printRecord(problem);
+			result = 1;
+		}
+		return result;
+	}
+
 	private static void load(bool statements, string file)
 	{
 		var library = Environment.GetEnvironmentVariable("EZLIB");
@@ -188,6 +228,7 @@ static class Find
 		Console.WriteLine("   $ ez describe <path>..  -- A module, type or node (`Rain.GUI`, `Scene`) and all it holds.");
 		Console.WriteLine("   $ ez define <File> <line> <column>  -- What the name at that place resolved to.");
 		Console.WriteLine("                              Resolves statements too. -noSearchFallback, -noBuildSteps.");
+		Console.WriteLine("   $ ez errors <File>      -- The errors of the program the file belongs to. -noBuildSteps.");
 		Console.WriteLine();
 		Console.WriteLine("  `describe` and `define` print one record a line, with tabs between the fields");
 		Console.WriteLine("  kind, name, owner, category, type, type category, base, traits, file, line, column.");

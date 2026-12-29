@@ -53,13 +53,14 @@ The driver is run as `ez <command> <Module> <options>`. The module is the entry 
 | `help` | Lists the commands and options |
 | `guide`, `init` | Print where a term is documented, and write `AGENTS.md`: see [`ez guide` and `ez init`](#ez-guide-and-ez-init) |
 | `find`, `search`, `describe`, `define` | Print where a name is defined, what a module, type or node holds, and what the name at a position means: see [`ez find`, `ez search`, `ez describe` and `ez define`](#ez-find-ez-search-ez-describe-and-ez-define) |
+| `errors <File>` | Prints the errors of the program a file belongs to, as records: see [Errors as records](#errors-as-records--records-and-ez-errors) |
 
 `check`, `test` and `parse` load every module of every package ([Modules.md](Modules.md), "Loading modules").
 
 | Option | Effect |
 |---|---|
 | `-rebuild` | Recompiles every C module, ignoring the cache |
-| `-records` | Prints nothing but the error, as one record ([Errors as records](#errors-as-records--records)) |
+| `-records` | Prints nothing but the error, as one record ([Errors as records](#errors-as-records--records-and-ez-errors)) |
 | `-reparse` | Loads every module of every package, not only those the entry module reaches |
 | `-single` | Compiles the C modules one at a time instead of in parallel |
 | `-build PATH` | Places the executable in `PATH` (default `bin`) |
@@ -229,22 +230,25 @@ Where no name is, or no definition is found, the command prints `NotFound` and e
 | `-noSearchFallback` | A name that did not resolve is not looked up by name: `NotFound` |
 | `-noBuildSteps` | `ExecBeforeBuild` is not run |
 
-### Errors as records: `-records`
+### Errors as records: `-records` and `ez errors`
 
 `-records` after `check`, `build`, `run` or `test` makes the command print nothing of its own. When it fails, it prints one record of the kind `Error` in the form above: the message on one line as the name, and the file, line and column the message names. The exit code is unchanged. What a program run by `run` or `test` prints is not held back.
+
+`ez errors <File>` prints the errors of the program the file belongs to, each as a record of the kind `Error`, and nothing for a program without one. It reads and resolves what `define` does, needs no entry module, and builds nothing. `ExecBeforeBuild` runs first unless `-noBuildSteps` is given. It exits with 1 when it printed an error. The compiler stops at its first error, so there is one, and one more for each module that did not parse.
 
 ## The Ez ISP
 
 `ez-isp` is the server an editor starts to ask about Ez sources. It speaks the Language Server Protocol over its standard input and output, and holds no compiler: each question is one run of `ez`, whose records it turns into the answer. What it writes to standard error is a log for the editor to show.
 
 ```
-ez-isp [-ez <path>] [-noSearchFallback] [-noBuildSteps]
+ez-isp [-ez <path>] [-noSearchFallback] [-noBuildSteps] [-noErrors]
 ```
 
 | Option | Does |
 |---|---|
 | `-ez <path>` | Runs this driver. Without it: `ez` on the `PATH`. |
-| `-noSearchFallback`, `-noBuildSteps` | Passed on to `ez define` |
+| `-noSearchFallback`, `-noBuildSteps` | Passed on to `ez define`, and the second to `ez errors` |
+| `-noErrors` | A saved file is not checked |
 
 The driver needs `EZLIB`, which the server takes from the editor that started it.
 
@@ -252,13 +256,14 @@ The driver needs `EZLIB`, which the server takes from the editor that started it
 
 | Message | Answer |
 |---|---|
-| `initialize` | It gives definitions, and wants no text of open files |
+| `initialize` | It gives definitions, wants no text of open files, and wants to be told of a save |
+| `textDocument/didSave` | It runs `ez errors` for the file and sends `textDocument/publishDiagnostics` for the file each error is in, which may be another one. An error shown before is taken away. An error that names no place is only logged. |
 | `textDocument/definition` | The places `ez define` gives for that position: none, one, or several after a `Fallback` |
 | `shutdown`, `exit` | It ends, with 0 after a `shutdown` and with 1 without one |
 | Any other request | The error "method not found" |
 | Any other notification | Nothing |
 
-- **Saved files only.** The server reads no text from the editor. An answer is about the files as they are on disk.
+- **Saved files only.** The server reads no text from the editor. An answer is about the files as they are on disk, and nothing runs while a file is typed.
 - **The working folder of `ez`** is the folder of the program the file belongs to: the highest folder reached from the file through folders that hold `.z` files. A configuration file does not mark it, since a module may have one of its own.
 - **A run of `ez` that takes more than 30 seconds** is stopped, and the answer is empty.
 

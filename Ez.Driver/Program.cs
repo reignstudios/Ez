@@ -97,7 +97,7 @@ static class Program
 	{
 		// An unhandled exception goes through the slow runtime crash path; report it directly instead.
 		// `-records`: nothing is printed but the error, as one record (`ez guide describe`).
-		records = Array.IndexOf(args, "-records") >= 0 && args.Length > 0 && args[0] != "find" && args[0] != "search" && args[0] != "describe" && args[0] != "define";
+		records = Array.IndexOf(args, "-records") >= 0 && args.Length > 0 && args[0] != "find" && args[0] != "search" && args[0] != "describe" && args[0] != "define" && args[0] != "errors";
 		var output = Console.Out;
 		if (records) Console.SetOut(TextWriter.Null);
 		try
@@ -156,6 +156,7 @@ static class Program
 			case "search": // Where a name is defined in the program and the packages it loads.
 			case "describe": // What a module, type or node holds, as records for a program to read.
 			case "define": // What the name at a position of a file resolved to, as records.
+			case "errors": // The errors of the program a file belongs to, as records.
 				Environment.ExitCode = Find.run(args);
 				return;
 

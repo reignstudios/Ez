@@ -8,15 +8,17 @@ using System.Text.Json;
 // The Ez ISP: a server an editor starts and asks about Ez sources, over standard input and output in the
 // Language Server Protocol. It is a thin shell: each question is passed to `ez`, which holds the compiler.
 //
-// Stage 1 answers one question, `textDocument/definition`. Files are read as they are saved: the server keeps
-// no text of its own.
+// It answers one question, `textDocument/definition`, and on `textDocument/didSave` it checks the program and
+// shows its error. Files are read as they are saved: the server keeps no text of its own.
 //
-//   ez-isp [-ez <path>] [-noSearchFallback] [-noBuildSteps]
+//   ez-isp [-ez <path>] [-noSearchFallback] [-noBuildSteps] [-noErrors]
 static class Program
 {
 	internal static string ezPath = "ez";
 	internal static int timeout = 30000; // Milliseconds one run of `ez` may take.
 	internal static readonly List<string> defineOptions = new(); // Passed on to `ez define`.
+	private static bool checkOnSave = true;
+	private static string shownIn = ""; // The address of the file that has the error shown now, or "".
 
 	static int Main(string[] args)
 	{
@@ -31,9 +33,12 @@ static class Program
 				case "-noBuildSteps": // `ExecBeforeBuild` of the program's folder is not run first.
 					defineOptions.Add(args[i]);
 					break;
+				case "-noErrors": // A saved file is not checked.
+					checkOnSave = false;
+					break;
 				default:
 					Console.Error.WriteLine($"ez-isp: no such option: {args[i]}");
-					Console.Error.WriteLine("  ez-isp [-ez <path>] [-noSearchFallback] [-noBuildSteps]");
+					Console.Error.WriteLine("  ez-isp [-ez <path>] [-noSearchFallback] [-noBuildSteps] [-noErrors]");
 					return 1;
 			}
 		}
@@ -65,6 +70,7 @@ static class Program
 					{
 						case "initialize": initialize(id); break;
 						case "textDocument/definition": definition(id, root); break;
+						case "textDocument/didSave": if (checkOnSave) saved(root); break;
 						case "shutdown":
 							asked = true;
 							Protocol.send(writer => { Protocol.writeId(writer, id); writer.WriteNull("result"); });
@@ -93,12 +99,64 @@ static class Program
 			Protocol.writeId(writer, id);
 			writer.WriteStartObject("result");
 			writer.WriteStartObject("capabilities");
-			writer.WriteNumber("textDocumentSync", 0);
+			// No text of an open file is wanted, only the word that one was saved.
+			writer.WriteStartObject("textDocumentSync");
+			writer.WriteBoolean("openClose", false);
+			writer.WriteNumber("change", 0);
+			writer.WriteBoolean("save", checkOnSave);
+			writer.WriteEndObject();
 			writer.WriteBoolean("definitionProvider", true);
 			writer.WriteEndObject();
 			writer.WriteStartObject("serverInfo");
 			writer.WriteString("name", "ez-isp");
 			writer.WriteEndObject();
+			writer.WriteEndObject();
+		});
+	}
+
+	// A file was saved: its program is checked, and the error is shown where it is, which may be another file.
+	// The error shown before is taken away.
+	private static void saved(JsonElement root)
+	{
+		var uri = root.GetProperty("params").GetProperty("textDocument").GetProperty("uri").GetString() ?? "";
+		var file = new Uri(uri);
+		if (!file.IsFile) return;
+		var problems = Definition.check(pathOf(file));
+
+		var address = "";
+		if (problems.Count != 0) address = new Uri(problems[0].path).AbsoluteUri;
+		if (shownIn.Length != 0 && shownIn != address) publish(shownIn, new List<Definition.Problem>());
+		if (address.Length != 0) publish(address, problems);
+		shownIn = address;
+	}
+
+	private static void publish(string address, List<Definition.Problem> problems)
+	{
+		Protocol.send(writer =>
+		{
+			writer.WriteString("method", "textDocument/publishDiagnostics");
+			writer.WriteStartObject("params");
+			writer.WriteString("uri", address);
+			writer.WriteStartArray("diagnostics");
+			foreach (var problem in problems)
+			{
+				writer.WriteStartObject();
+				writer.WriteStartObject("range");
+				writer.WriteStartObject("start");
+				writer.WriteNumber("line", problem.line - 1);
+				writer.WriteNumber("character", problem.column - 1);
+				writer.WriteEndObject();
+				writer.WriteStartObject("end");
+				writer.WriteNumber("line", problem.line - 1);
+				writer.WriteNumber("character", problem.column - 1 + problem.length);
+				writer.WriteEndObject();
+				writer.WriteEndObject();
+				writer.WriteNumber("severity", 1);
+				writer.WriteString("source", "ez");
+				writer.WriteString("message", problem.message);
+				writer.WriteEndObject();
+			}
+			writer.WriteEndArray();
 			writer.WriteEndObject();
 		});
 	}

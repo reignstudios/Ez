@@ -40,6 +40,7 @@ ez describe Scene.panel     # one node and what it holds
 ez describe Rain.GUI        # a module of a library
 ez define Main.z 24 18      # what the name at line 24, column 18 of Main.z means
 ez check Main -records      # nothing but the error, as one record with its file, line and column
+ez errors Main.z            # the same record, for the program Main.z belongs to, with no entry module named
 ```
 
 A record of `ez describe` has eleven fields with a tab between them: kind, name, owner, category, type, type category, base, traits, file, line, column.

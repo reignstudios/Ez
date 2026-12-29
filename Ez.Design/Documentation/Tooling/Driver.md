@@ -23,6 +23,7 @@ The driver is run as `ez <command> <Module> <options>`. The module is the one th
 | `ez search <name>` | Prints where a name is defined in the program and its libraries. See [Find](Find.md). |
 | `ez describe <path>` | Prints a module, type or node and all it holds, as records. See [Find](Find.md). |
 | `ez define <File> <line> <column>` | Prints what the name at a position means, as records. See [Find](Find.md). |
+| `ez errors <File>` | Prints the errors of the program a file belongs to, as records. See [Find](Find.md). |
 
 ## Intent
 

@@ -1,6 +1,6 @@
 # Plan: the Ez ISP and the VS Code extension
 
-Status: **stage 1, jump to definition, is built** (2026-12-29): `ez define`, errors as records (`-records`), the server `Ez.ISP`, and `extension.js` in `D:\Projects\Ez-VSCode`. It is checked from a terminal and against a stand-in for VS Code, and **not yet in VS Code itself**: that is [What you do](#what-you-do). Your decisions are recorded in [Decisions](#decisions).
+Status: **Waiting for Ez Compiler Port.** Jump to definition and the error underline on save are built and in use (2026-12-29). The rest, in [Waiting for the port](#waiting-for-the-port), comes back when the compiler is ported from C# to Ez. Your decisions are recorded in [Decisions](#decisions).
 
 A word on names: "ISP" here is the Ez server in `Ez.ISP`. The protocol an editor speaks to such a server is the Language Server Protocol, written LSP below.
 
@@ -148,11 +148,29 @@ Without them a jump runs `ExecBeforeBuild` first (your answer 4), and falls back
 - **A module that is a folder without a file of its own** (`Kit` in `Kit.Tools`) has no place to jump to.
 - **The program's folder is found from the file:** the highest folder reached through folders that hold `.z` files. A program kept inside another program's folder would be read as part of the outer one.
 
-## Later stages, in your order
+## The error on save
 
-**Stage 2: the dropdown on `.`** The hard part is not the list, it is that the file is half typed when the list is wanted, and the parser stops at the first thing it cannot read. It needs: the unsaved text passed to the compiler; a parser that survives the statement being typed (or a server that cuts that statement out before parsing); the type of the expression left of the `.`; and an answer in well under half a second, which likely means the in-process compiler. This is the stage that drives the "compiler as a library" work. It gets its own plan section before it is built.
+**Built** on 2026-12-29, as the last piece before the wait. When a `.z` file is saved, the extension tells the server, the server runs `ez errors <File>` for the program the file belongs to, and VS Code underlines the error where it is, which may be another file. The next save takes it away or moves it. Nothing runs while you type.
 
-**Stage 3: error underlining.** The driver's part is built: `ez check Main -records` prints the error as one record (message, file, line, column), for the Rain editor as well. What is left is in `Ez.ISP`: run it on save and send `textDocument/publishDiagnostics`. It needs to know the entry module of the program, which `ez define` gets around by choosing one. One underline at a time until the compiler can go on after an error. `PLAN_ALL.md` proposed doing this first for that reason; it is third here because that is your order, and it can move up at any time without changing the rest.
+- One error at a time, since the compiler stops at its first.
+- It costs one run of `ez` for each save, in the background, about as long as a jump.
+- `-noErrors` in `ez.isp.arguments` switches it off.
+- Checked from a terminal and against the stand-in for VS Code, not in VS Code itself.
+
+## Waiting for the port
+
+You tried stage 1 and it does what you wanted; a jump takes 1 to 2 seconds for you. That is the cost of one process and a full read and resolve for each question, and it does not get much better in this shape. So the rest waits for the compiler's port from C# to Ez, after which the server can hold a compiler and answer from memory.
+
+| Waits | Why it waits |
+|---|---|
+| The dropdown on `.` | Needs an answer in well under half a second while a file is half typed: unsaved text, a parser that survives the statement being typed, and a compiler held in memory |
+| A faster jump | The same: a compiler that stays loaded between questions |
+| Jumps that stay exact after an error | The compiler must go on after its first error. Until then names after it are answered by name, or not at all with `-noSearchFallback`. |
+| More than one underline | The same |
+| A jump from a field a trait declares | Its code is resolved once for each type that takes the trait, so the name in the trait itself resolves to nothing |
+| A jump to a module that is a folder | It has no file of its own to jump to |
+| Switching the fallback back on | You run with `-noSearchFallback` to see what fails to resolve, and report it. If nothing unexpected shows after some use, take the option out of `ez.isp.arguments`. |
+| A suite test for the server | A project test can run only `ez` today |
 
 **Not planned:** highlighting (the grammar does it), refactoring tools (`TODO.md`).
 
@@ -160,7 +178,7 @@ Without them a jump runs `ExecBeforeBuild` first (your answer 4), and falls back
 
 I installed nothing and changed nothing outside the two repositories. To connect them:
 
-1. **Check the server is built.** It is, at `D:\Projects\Ez\Ez.ISP\bin\ez-isp.exe`. To build it yourself: `dotnet build Ez.ISP` (it is also in `Ez.sln`). Rebuild `Ez.Driver` too if your `ez.exe` is older than this commit.
+1. **Build the server and the driver:** `dotnet build Ez.ISP` and `dotnet build Ez.Driver` (both are in `Ez.sln`). **Close VS Code first**: while it runs, it holds `ez-isp.exe` open and the build cannot replace it.
 2. **Tell VS Code where the server is.** In its settings (JSON):
    ```
    "ez.isp.path": "D:\\Projects\\Ez\\Ez.ISP\\bin\\ez-isp.exe",

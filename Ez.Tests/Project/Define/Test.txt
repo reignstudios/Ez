@@ -65,6 +65,15 @@ output Error\t
 output Broke/Main.z\t9\t
 no-output ERROR in
 
+# `ez errors`: the same record without an entry module named, and nothing for a program without an error.
+fail errors Main.z
+output Error\t
+output Broke/Main.z\t9\t
+in App
+pass errors Kit/Tools.z
+no-output Error
+in Broke
+
 # Before the error the names resolved.
 pass define Main.z 8 15
 output Func\thelper\tMain\tfunc\t
