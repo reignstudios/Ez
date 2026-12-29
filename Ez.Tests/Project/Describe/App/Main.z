@@ -32,8 +32,11 @@ entity Scene
 
 func total(scenes List<Scene>, extra Scene?) Int
 {
+	step counted @optional
 	return 0
 }
+
+step total.counted { }
 
 init main()
 {

@@ -11,6 +11,7 @@ public class Name : Node
 	public Name(Token token) : base()
 	{
 		this.token = token;
+		if (NameIndex.uses != null) NameIndex.noteUse(this); // `ez define` finds the name at a position.
 	}
 
 	public bool isMe => (this.token.kind == Token.Kind.MeKeyword);

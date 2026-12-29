@@ -37,30 +37,58 @@ public static class NameIndex
 	// Every record, in the order of the walk: a type, then what it holds.
 	private static readonly List<Place> places = new();
 
-	// The modules that did not parse, each with its error. The other modules were still read.
-	public static readonly List<string> problems = new();
+	// What went wrong, as records with the error as the name and the place the error names: `Skipped` for a
+	// module that did not parse (the other modules were still read), and `Stopped` for the error that stopped the
+	// compiler after parsing (what it had by then was still walked).
+	public static readonly List<Place> problems = new();
 
-	// The error that stopped the compiler after parsing, or null. What the structure held by then was walked.
-	public static string? stopped;
+	// Every name and every call the compiler makes while this is set, for `defined`. Set by `load` with `statements`.
+	internal static List<Name>? uses;
+	private static List<Call>? calls;
 
-	// Loads and walks, once for a process. `libraryPath` is the folder `EZLIB` names.
-	public static void load(string libraryPath, string path)
+	internal static void noteUse(Name name) { lock (uses!) uses.Add(name); }
+	internal static void noteCall(Call call) { lock (uses!) calls!.Add(call); }
+
+	// Loads and walks, once for a process. `libraryPath` is the folder `EZLIB` names. With `statements` the
+	// statements are resolved too, as `ez check` does, and each use of a name is kept for `defined`.
+	// `file` is then the file that is asked about: of several programs in the folder, the one it belongs to is the
+	// program that is resolved.
+	public static void load(string libraryPath, string path, bool statements = false, string file = "")
 	{
 		Package? program = null;
+		var skipped = new List<Compiler.Error>();
 		var output = Console.Out;
 		Console.SetOut(TextWriter.Null);
+		if (statements)
+		{
+			uses = new List<Name>();
+			calls = new List<Call>();
+		}
 		try
 		{
 			Compiler.setDirectory(path);
 			var library = Compiler.addPackage(libraryPath);
 			program = Compiler.addPackage(path);
-			Compiler.parseReadable(library, problems);
+			Compiler.parseReadable(library, skipped);
 			Compiler.setupLibraryPackage(library);
 			Compiler.injectPreResolve();
 			Compiler.resolveStructure();
+			if (statements)
+			{
+				Compiler.injectPostResolve();
+				// A folder with no entry point (a library) has no `main` for the setup of `all` loops to go in.
+				if (chooseEntry(program, file)) Compiler.injectAllSetup();
+				Compiler.resolveStatements();
+			}
 		}
-		catch (Compiler.Error error) { stopped = error.Message.Trim(); }
+		catch (Compiler.Error error) { problems.Add(problemOf("Stopped", error.Message, error.place)); }
+		catch (Exception error) when (statements)
+		{
+			// The compiler is not made to go on in a program with a module left out; what resolved is still used.
+			problems.Add(problemOf("Stopped", error.Message, null));
+		}
 		finally { Console.SetOut(output); }
+		foreach (var error in skipped) problems.Insert(0, problemOf("Skipped", error.Message, error.place));
 
 		var words = new Dictionary<string, int>();
 		if (program != null) countWords(program, words);
@@ -71,6 +99,89 @@ public static class NameIndex
 			walk.inProgram = package == program;
 			collect(package, "", "", walk);
 		}
+		collectSteps();
+	}
+
+	// The steps: each `step name` in a function, and each body written for one. Both are records of the kind
+	// `Step` held by the function; the first has `@required` or `@optional` as its type.
+	private static void collectSteps()
+	{
+		var functions = new List<Place>();
+		foreach (var place in places)
+		{
+			if (place.kind == "Func") functions.Add(place);
+		}
+		var added = new HashSet<string>();
+		foreach (var point in StepPoint.filledPoints)
+		{
+			var function = placeOf(functions, point.function);
+			if (function == null) continue;
+			addStep(point.nameToken, function, point.isRequired ? "@required" : "@optional", added);
+			foreach (var body in StepPoint.filledBodies)
+			{
+				if (body.nameToken.isText(point.nameToken) && body.names(point.function)) addStep(body.nameToken, function, "", added);
+			}
+		}
+	}
+
+	private static void addStep(Token token, Place function, string type, HashSet<string> added)
+	{
+		if (token.isGenerated() || token.source is not SourceFile source) return;
+		var owner = function.fullPath();
+		if (!added.Add(source.path + ":" + token.index + ":" + owner)) return;
+		places.Add(new Place { kind = "Step", name = token.toText(), owner = owner, path = source.path, line = token.line, column = columnOf(token), inProgram = function.inProgram, uses = function.uses, category = "step", type = type });
+	}
+
+	// The record of a function: the one at its name, or at its keyword when it has no name.
+	private static Place? placeOf(List<Place> functions, FuncDefine function)
+	{
+		var token = function.nameToken;
+		if (token.kind != Token.Kind.LowerCaseWord || token.isGenerated()) token = function.keyToken;
+		if (token.isGenerated() || token.source is not SourceFile source) return null;
+		var column = columnOf(token);
+		foreach (var place in functions)
+		{
+			if (place.line == token.line && place.column == column && place.path == source.path) return place;
+		}
+		return null;
+	}
+
+	// Makes one top-level module of the program its entry module: the one `file` belongs to when that declares an
+	// entry point, or else the first that does. False when none does.
+	private static bool chooseEntry(Package program, string file)
+	{
+		if (program.definition is not CodeScope { modules: not null } scope) return false;
+		Module? chosen = null;
+		foreach (var module in scope.modules)
+		{
+			if (module.entryPoint == null) continue;
+			if (chosen == null) chosen = module;
+			if (file.Length != 0 && holdsFile(module, file))
+			{
+				chosen = module;
+				break;
+			}
+		}
+		if (chosen == null) return false;
+		Compiler.setupMainPackage(program, chosen.nameToken.toText());
+		return true;
+	}
+
+	private static bool holdsFile(Module module, string file)
+	{
+		if (module.definition is SourceScope sources)
+		{
+			foreach (var source in sources.sourceFiles)
+			{
+				if (ModuleLoader.pathComparer.Equals(source.path, file)) return true;
+			}
+		}
+		if (module.definition is not CodeScope { modules: not null } scope) return false;
+		foreach (var child in scope.modules)
+		{
+			if (!child.isAlias && holdsFile(child, file)) return true;
+		}
+		return false;
 	}
 
 	// --- What the commands ask for
@@ -109,6 +220,135 @@ public static class NameIndex
 		}
 		return found;
 	}
+
+	// The records of what the name at a position of a file resolved to. `line` and `column` count from 1, and the
+	// position may be anywhere in the name. Needs `load` with `statements`. Empty when no name is there, or when
+	// the name did not resolve.
+	public static List<Place> defined(string file, int line, int column)
+	{
+		var found = new List<Place>();
+		var seen = new HashSet<NamedDefine>();
+		file = Path.GetFullPath(file);
+
+		// A call knows which function of that name it means.
+		foreach (var call in calls!)
+		{
+			if (call.funcDefine == null || call.isImplicitInitializer || call.funcDefine.isInjectedInit) continue; // An `init` the compiler wrote: the type.
+			var callee = call.node.findTail<Name>();
+			if (callee == null || !isAt(callee.token, file, line, column)) continue;
+			if (seen.Add(call.funcDefine)) addDefined(found, call.funcDefine);
+		}
+		if (found.Count != 0) return found;
+
+		foreach (var name in uses!)
+		{
+			if (!isAt(name.token, file, line, column)) continue;
+			NamedDefine? define = name.define;
+			if (define == null && name is TypeName typeName) define = typeName.typeDefine;
+			if (define == null || !seen.Add(define)) continue;
+			addDefined(found, define);
+		}
+		if (found.Count != 0) return found;
+
+		// The position is on a definition itself.
+		foreach (var place in places)
+		{
+			if (ModuleLoader.pathComparer.Equals(place.path, file) && place.line == line && column >= place.column && column < place.column + place.name.Length) found.Add(place);
+		}
+		return found;
+	}
+
+	// The word at a position of a file, or "" when there is none.
+	public static string wordAt(string file, int line, int column)
+	{
+		if (!File.Exists(file)) return "";
+		var lines = File.ReadAllText(file).Split('\n');
+		if (line < 1 || line > lines.Length) return "";
+		var text = lines[line - 1];
+		var at = column - 1;
+		if (at < 0 || at >= text.Length || !Lexer.inCharacterSet(text[at], Lexer.WordChars)) return "";
+		var start = at;
+		while (start > 0 && Lexer.inCharacterSet(text[start - 1], Lexer.WordChars)) start--;
+		var end = at;
+		while (end + 1 < text.Length && Lexer.inCharacterSet(text[end + 1], Lexer.WordChars)) end++;
+		return text.Substring(start, end - start + 1);
+	}
+
+	private static bool isAt(Token token, string file, int line, int column)
+	{
+		if (token.isGenerated() || token.line != line || token.source is not SourceFile source) return false;
+		if (!ModuleLoader.pathComparer.Equals(source.path, file)) return false;
+		var start = columnOf(token);
+		return column >= start && column < start + token.length;
+	}
+
+	// The record of `define`: the one the walk made at its name, or one made here for a local.
+	private static void addDefined(List<Place> found, NamedDefine define)
+	{
+		// A module made from files has no name in a source: its records are its files.
+		if (define is Module { filePath: not null } module)
+		{
+			var path = pathOf(module);
+			foreach (var place in places)
+			{
+				if (place.kind == "Module" && place.fullPath() == path) found.Add(place);
+			}
+			return;
+		}
+
+		var token = define.nameToken;
+		if (token.kind != Token.Kind.LowerCaseWord && token.kind != Token.Kind.UpperCaseWord) token = define.keyToken; // An `init`.
+		// A node has a type the compiler named: its place is the field that declares it.
+		if (define is TypeDefine { nodeHost: not null, nodeParent: not null, nodeField: not null } node && node.nodeParent.definition is CodeScope { varDefines: not null } parentScope)
+		{
+			foreach (var field in parentScope.varDefines)
+			{
+				if (field.nameToken.isText(node.nodeField)) token = field.nameToken;
+			}
+		}
+		if (token.isGenerated() || token.source is not SourceFile source) return; // Written by the compiler.
+
+		var line = token.line;
+		var column = columnOf(token);
+		foreach (var place in places)
+		{
+			if (place.line != line || place.column != column || place.path != source.path) continue;
+			found.Add(place);
+			return;
+		}
+
+		var kind = "Var";
+		if (define is ParamDefine) kind = "Param";
+		else if (define is FuncDefine) kind = "Func";
+		else if (define is GenericDefine) kind = "Generic";
+		else if (define is TypeDefine) kind = "Type";
+		var made = new Place { kind = kind, name = token.toText(), owner = pathOf(define.ownDefine), path = source.path, line = line, column = column };
+		if (define is DataDefine data) describeData(made, data);
+		found.Add(made);
+	}
+
+	// The message of a compiler error on one line, without its frame and its `GUIDE:` line, and its place.
+	private static Place problemOf(string kind, string message, Token? token)
+	{
+		var text = "";
+		foreach (var line in message.Replace("--- ---------- ---", "\n").Split('\n'))
+		{
+			var part = line.Trim();
+			if (part.Length == 0 || part.StartsWith("ERROR in ") || part.StartsWith("GUIDE: ")) continue;
+			text += (text.Length == 0) ? part : " " + part;
+		}
+		var place = new Place { kind = kind, name = text.Replace('\t', ' ') };
+		if (token != null && !token.Value.isGenerated() && token.Value.source is SourceFile source)
+		{
+			place.path = source.path;
+			place.line = token.Value.line;
+			place.column = columnOf(token.Value);
+		}
+		return place;
+	}
+
+	// The error of a failed `ez check`, as a record of the kind `Error`.
+	public static Place errorOf(Compiler.Error error) { return problemOf("Error", error.Message, error.place); }
 
 	// The order of the files, then of the lines.
 	public static int compareFiles(Place a, Place b)

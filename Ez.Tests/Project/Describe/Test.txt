@@ -35,6 +35,10 @@ output Param\tscenes\tMain.total\t\tList<Scene>\t
 output Param\textra\tMain.total\t\tScene?\t
 output Func\tmain\tMain\tinit\t
 
+# A step: where the function has it, with whether it is required, and where its body is written.
+output Step\tcounted\tMain.total\tstep\t@optional\t
+output Step\tcounted\tMain.total\tstep\t\t
+
 # A type of the library.
 pass describe Ez.List
 output Type\tList\tEz\t

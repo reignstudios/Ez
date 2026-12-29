@@ -67,6 +67,10 @@ internal sealed class StepPoint : Node
 	internal static readonly System.Collections.Generic.List<StepPoint> points = new();
 	internal static readonly System.Collections.Generic.List<Body> bodies = new();
 
+	// The steps `fillAll` has filled, kept for the records of the steps (`NameIndex`).
+	internal static readonly System.Collections.Generic.List<StepPoint> filledPoints = new();
+	internal static readonly System.Collections.Generic.List<Body> filledBodies = new();
+
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		throw new Compiler.Error($"A `step` is written in the body of a function: {this.keyToken.toError()}" + Compiler.guide("step"));
@@ -189,6 +193,8 @@ internal sealed class StepPoint : Node
 				throw new Compiler.Error($"No function has the step `{body.path()}`: {body.nameToken.toError()}" + Compiler.guide("step"));
 		}
 
+		filledPoints.AddRange(points);
+		filledBodies.AddRange(bodies);
 		points.Clear();
 		bodies.Clear();
 	}

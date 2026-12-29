@@ -1,0 +1,12 @@
+func helper() Int
+{
+	return 1
+}
+
+init main()
+{
+	var first = helper()
+	var wrong Int = "text"
+	var second = helper()
+	IO.print("`first` `second`")
+}

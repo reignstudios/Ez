@@ -52,13 +52,14 @@ The driver is run as `ez <command> <Module> <options>`. The module is the entry 
 | `write` | Writes the generated code without compiling or linking it |
 | `help` | Lists the commands and options |
 | `guide`, `init` | Print where a term is documented, and write `AGENTS.md`: see [`ez guide` and `ez init`](#ez-guide-and-ez-init) |
-| `find`, `search`, `describe` | Print where a name is defined, and what a module, type or node holds: see [`ez find`, `ez search` and `ez describe`](#ez-find-ez-search-and-ez-describe) |
+| `find`, `search`, `describe`, `define` | Print where a name is defined, what a module, type or node holds, and what the name at a position means: see [`ez find`, `ez search`, `ez describe` and `ez define`](#ez-find-ez-search-ez-describe-and-ez-define) |
 
 `check`, `test` and `parse` load every module of every package ([Modules.md](Modules.md), "Loading modules").
 
 | Option | Effect |
 |---|---|
 | `-rebuild` | Recompiles every C module, ignoring the cache |
+| `-records` | Prints nothing but the error, as one record ([Errors as records](#errors-as-records--records)) |
 | `-reparse` | Loads every module of every package, not only those the entry module reaches |
 | `-single` | Compiles the C modules one at a time instead of in parallel |
 | `-build PATH` | Places the executable in `PATH` (default `bin`) |
@@ -114,21 +115,22 @@ A word that is no term prints `Invalid Term`, the word as `Term`, and a `Near` l
 
 **`init`** writes `AGENTS.md` with one block, between the lines `<!-- ez:begin -->` and `<!-- ez:end -->`, that tells an agent to use `ez guide` and what a `GUIDE:` line is. A file that is already there is never changed: when it holds the block as `init` writes it, the command says so, and otherwise it prints the block to be added by hand. It exits with 0 in each case.
 
-## `ez find`, `ez search` and `ez describe`
+## `ez find`, `ez search`, `ez describe` and `ez define`
 
-Three commands look a program up. They take no module and build nothing. All three read the program in the same way and walk it once; they differ in which definitions they print and in what form.
+Four commands look a program up. They take no module and build nothing. All four read the program in the same way and walk it once; they differ in which definitions they print and in what form.
 
 | Command | Prints |
 |---|---|
 | `find <name>..` | Every definition of each name in the working folder |
 | `search <name>..` | Every definition of each name in the program and every package it loads, the one the program most likely means first |
 | `describe <path>..` | A module, a type or a node and all it holds, one record a line, for a program to read |
+| `define <File> <line> <column>` | What the name at a position of a file means, as records |
 
 **What is read.** What `check` reads: every module of the library, of the package of the working folder, and of each package a configuration file names. The commands need `EZLIB`. They need no entry module, so they also work in a folder that holds several programs.
 
-**How far the compiler goes.** The sources are parsed and their structure is resolved, and there the compiler stops: no statement is resolved, and nothing is written or built. So the structure is the one a build has: each `impl` is attached to its type, and a node has the fields its traits give it.
+**How far the compiler goes.** The sources are parsed and their structure is resolved, and there the compiler stops: no statement is resolved, and nothing is written or built. `define` alone goes on and resolves the statements, as `check` does. So the structure is the one a build has: each `impl` is attached to its type, and a node has the fields its traits give it.
 
-**Words.** Every word after the command is a name or a path. No word is an option: `ez find run -run` looks up `run`, and `-run` is an invalid name. A name is one word of letters, digits and `_` that starts with a letter, matched as it is written, so `Point` and `point` are two names. `find` and `search` take names. `describe` takes paths: a name, or names with a `.` between them.
+**Words.** For `find`, `search` and `describe` every word after the command is a name or a path. No word is an option: `ez find run -run` looks up `run`, and `-run` is an invalid name. A name is one word of letters, digits and `_` that starts with a letter, matched as it is written, so `Point` and `point` are two names. `find` and `search` take names. `describe` takes paths: a name, or names with a `.` between them.
 
 **What is found.** The definitions of the structure, each as one of these kinds:
 
@@ -142,12 +144,13 @@ Three commands look a program up. They take no module and build nothing. All thr
 | `Var` | A global, a constant, a field, or a path name of a type (`def me.name = me.path`) |
 | `Param` | A parameter |
 | `Value` | A value of an enum |
+| `Step` | A step: the `step name` in a function, and the body written for it. Both are held by the function. |
 
-A local is not part of the structure and is not found. Code the compiler writes itself is never found. A use of a name is not a definition and is not printed.
+A local is not part of the structure and is not found; `define` alone gives one. Code the compiler writes itself is never found. A use of a name is not a definition and is not printed.
 
 **The owner** of a definition is the path of what holds it: `Main.Point` for a field of `Point` in `Main`, `Main.total` for a parameter of `total`. A node is named by its field, so the owner of what a node holds is the path of fields that leads to it: `Desk.Scene.tools.move` for the node `move` of the node `tools` of `Scene`. The node above a node is therefore the last name of its owner.
 
-**A module that does not parse** is named on a `Skipped` line with its error, and every other module is still read. **A structure that does not resolve** stops the compiler at its first error: what it had by then is still walked, and a `Stopped` line names the error. In both cases a name may be missing because of it. Neither line changes the exit code.
+**A module that does not parse** is named on a `Skipped` line with its error, and every other module is still read. **A program that does not resolve** stops the compiler at its first error: what it had by then is still walked, and a `Stopped` line names the error. In both cases a name may be missing because of it. Neither line changes the exit code.
 
 ### `find` and `search`
 
@@ -179,8 +182,8 @@ A field that a trait declares is one definition, in the trait, however many type
 | 1. Kind | A kind of the table above |
 | 2. Name | The name |
 | 3. Owner | The path of what holds it, empty at the top |
-| 4. Category | The keyword of the declaration: `module`, `struct`, `entity`, `trait`, `func`, `init`, `var`, `def`, `in` |
-| 5. Type | The type as it is written: of a field or a parameter, what a function returns, what an alias stands for, or the path a path name leads to |
+| 4. Category | The keyword of the declaration: `module`, `struct`, `entity`, `trait`, `func`, `init`, `var`, `def`, `in`, `step` |
+| 5. Type | The type as it is written: of a field or a parameter, what a function returns, what an alias stands for, or the path a path name leads to. For the `step name` in a function: `@required` or `@optional`. |
 | 6. Type category | The keyword of that type when it resolved: `aspect`, `piece`, `struct`; `generic` for a type parameter |
 | 7. Base | What a type is declared from |
 | 8. Traits | The traits a type or a node implements, each by its path, with a space between two |
@@ -188,9 +191,77 @@ A field that a trait declares is one definition, in the trait, however many type
 | 10. Line | Counted from 1 |
 | 11. Column | Counted from 1 |
 
-A field that does not apply is empty. The records of one path are in the order of the structure: a type, then what it holds. A field that a trait declares is printed for the trait and again for each type and node that takes it, each time at its place in the trait.
+A field that does not apply is empty. A later version may add fields after the eleventh, and never between them. The records of one path are in the order of the structure: a type, then what it holds, with the steps last. A field that a trait declares is printed for the trait and again for each type and node that takes it, each time at its place in the trait.
 
-Four more kinds report what is not a definition. Each has its text as the name and its other fields empty: `NotFound` (a path that means nothing), `Invalid` (a word that is no path), `Skipped` and `Stopped` (the lines of that name above). After `NotFound` or `Invalid` the other paths are still described, and the command exits with 1.
+Other kinds report what is not a definition. Each has its text as the name:
+
+| Kind | Name | Place |
+|---|---|---|
+| `NotFound` | A path or a word that means nothing | None |
+| `Invalid` | A word that is no path, or what is wrong with the arguments | None |
+| `Skipped` | The error of a module that did not parse | The file, line and column the error names, when it names one |
+| `Stopped` | The error that stopped the compiler | The same |
+| `Fallback` | The word that `define` looked up by name | None |
+| `Error` | The error of a command run with `-records` | The same as `Skipped` |
+
+After `NotFound` or `Invalid` the other paths are still described, and the command exits with 1.
+
+### `define`
+
+`define <File> <line> <column>` prints the record of what the name at that position of the file means: where a jump to its definition goes. The line and the column are counted from 1, a tab is one column, and the position may be anywhere in the name. The records have the form of `describe`.
+
+- **The program** is the one of the working folder. When the folder holds several, the one the file belongs to is resolved.
+- **A use** gives the definition it resolved to: a local, a parameter, a field after a `.`, a type, a module, a name inside a text. A local has the function as its owner.
+- **A call** gives the one function of that name the call means.
+- **A type called to make a value** (`Point()`) gives the `init` that runs, or the type when the compiler wrote that `init`.
+- **A module made from files** gives one record for each of its files.
+- **A definition** gives itself.
+- **`ExecBeforeBuild`** of the working folder runs first, as for a build, and what it prints is dropped. When it fails, a `Stopped` record says so and the lookup goes on.
+
+**When the name did not resolve**, because an error stopped the compiler before it or the name is in code that is resolved once for each type that takes it (a field a trait declares), the word is looked up by name as `search` does. A `Fallback` record with the word comes first, then every definition of that word.
+
+Where no name is, or no definition is found, the command prints `NotFound` and exits with 1.
+
+`define` has two options, which may stand anywhere after the command:
+
+| Option | Does |
+|---|---|
+| `-noSearchFallback` | A name that did not resolve is not looked up by name: `NotFound` |
+| `-noBuildSteps` | `ExecBeforeBuild` is not run |
+
+### Errors as records: `-records`
+
+`-records` after `check`, `build`, `run` or `test` makes the command print nothing of its own. When it fails, it prints one record of the kind `Error` in the form above: the message on one line as the name, and the file, line and column the message names. The exit code is unchanged. What a program run by `run` or `test` prints is not held back.
+
+## The Ez ISP
+
+`ez-isp` is the server an editor starts to ask about Ez sources. It speaks the Language Server Protocol over its standard input and output, and holds no compiler: each question is one run of `ez`, whose records it turns into the answer. What it writes to standard error is a log for the editor to show.
+
+```
+ez-isp [-ez <path>] [-noSearchFallback] [-noBuildSteps]
+```
+
+| Option | Does |
+|---|---|
+| `-ez <path>` | Runs this driver. Without it: `ez` on the `PATH`. |
+| `-noSearchFallback`, `-noBuildSteps` | Passed on to `ez define` |
+
+The driver needs `EZLIB`, which the server takes from the editor that started it.
+
+**What it answers:**
+
+| Message | Answer |
+|---|---|
+| `initialize` | It gives definitions, and wants no text of open files |
+| `textDocument/definition` | The places `ez define` gives for that position: none, one, or several after a `Fallback` |
+| `shutdown`, `exit` | It ends, with 0 after a `shutdown` and with 1 without one |
+| Any other request | The error "method not found" |
+| Any other notification | Nothing |
+
+- **Saved files only.** The server reads no text from the editor. An answer is about the files as they are on disk.
+- **The working folder of `ez`** is the folder of the program the file belongs to: the highest folder reached from the file through folders that hold `.z` files. A configuration file does not mark it, since a module may have one of its own.
+- **A run of `ez` that takes more than 30 seconds** is stopped, and the answer is empty.
+
 
 ## Build modes
 

@@ -44,6 +44,7 @@ static class Program
 		Console.WriteLine("   -fast   -- Compile with domain optimization.");
 		Console.WriteLine("   -safe   -- Compile with sanity checking.");
 		Console.WriteLine("   -debug  -- Compile with debugging.");
+		Console.WriteLine("   -records -- Print nothing but the error, as one record with its file, line and column.");
 		Console.WriteLine();
 	}
 
@@ -95,16 +96,33 @@ static class Program
 	static void Main(string[] args)
 	{
 		// An unhandled exception goes through the slow runtime crash path; report it directly instead.
+		// `-records`: nothing is printed but the error, as one record (`ez guide describe`).
+		records = Array.IndexOf(args, "-records") >= 0 && args.Length > 0 && args[0] != "find" && args[0] != "search" && args[0] != "describe" && args[0] != "define";
+		var output = Console.Out;
+		if (records) Console.SetOut(TextWriter.Null);
 		try
 		{
 			run(args);
 		}
+		catch (Compiler.Error error) when (records)
+		{
+			Console.SetOut(output);
+			Find.printRecord(NameIndex.errorOf(error));
+			Environment.ExitCode = 1;
+		}
 		catch (Exception error)
 		{
-			Console.Error.WriteLine($"Unhandled exception. {error}");
+			if (records)
+			{
+				Console.SetOut(output);
+				Find.printRecord(new NameIndex.Place { kind = "Error", name = error.Message.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ') });
+			}
+			else Console.Error.WriteLine($"Unhandled exception. {error}");
 			Environment.ExitCode = 1;
 		}
 	}
+
+	static bool records;
 
 	static void run(string[] args)
 	{
@@ -137,6 +155,7 @@ static class Program
 			case "find": // Where a name is defined in the working folder.
 			case "search": // Where a name is defined in the program and the packages it loads.
 			case "describe": // What a module, type or node holds, as records for a program to read.
+			case "define": // What the name at a position of a file resolved to, as records.
 				Environment.ExitCode = Find.run(args);
 				return;
 
@@ -180,6 +199,7 @@ static class Program
 			var arg = args[i];
 			switch (arg)
 			{
+				case "-records": break; // Read in `Main`.
 				case "-rebuild": rebuild = true; break;
 				case "-reparse": reparse = true; break;
 				case "-single": useParallel = false; break;
@@ -330,7 +350,7 @@ static class Program
 		//Console.WriteLine($"Working directory: '{workingDir}'");
 
 		// A command of the folder that writes sources runs before any source is read.
-		BuildCommands.run(workingDir, BuildCommands.beforeKey);
+		BuildCommands.run(workingDir, BuildCommands.beforeKey, records);
 
 		// Compile from current direction with main-module name.
 		Compiler.setDirectory(workingDir);

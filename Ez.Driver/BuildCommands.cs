@@ -12,7 +12,8 @@ static class BuildCommands
 	internal const string beforeKey = "ExecBeforeBuild";
 	internal const string afterKey = "ExecAfterBuild";
 
-	internal static void run(string workingDir, string key)
+	// With `quiet`, nothing is printed and what the command prints is dropped: for a command whose output is data.
+	internal static void run(string workingDir, string key, bool quiet = false)
 	{
 		var paths = Directory.GetFiles(workingDir, "*.ini");
 		Array.Sort(paths, StringComparer.Ordinal);
@@ -34,11 +35,13 @@ static class BuildCommands
 			if (command.Length == 0) continue;
 
 			var name = Path.GetFileName(path);
-			Console.WriteLine($"║ ├ > {command}");
+			if (!quiet) Console.WriteLine($"║ ├ > {command}");
 
 			var info = new ProcessStartInfo();
 			info.WorkingDirectory = workingDir;
 			info.UseShellExecute = false;
+			info.RedirectStandardOutput = quiet;
+			info.RedirectStandardError = quiet;
 			if (OperatingSystem.IsWindows())
 			{
 				info.FileName = "cmd.exe";
@@ -56,6 +59,12 @@ static class BuildCommands
 			{
 				using var process = Process.Start(info);
 				if (process == null) throw new Exception("the command did not start");
+				if (quiet)
+				{
+					process.ErrorDataReceived += (sender, data) => { };
+					process.BeginErrorReadLine();
+					process.StandardOutput.ReadToEnd();
+				}
 				process.WaitForExit();
 				code = process.ExitCode;
 			}

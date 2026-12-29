@@ -215,8 +215,12 @@ public struct Token
 		return this.source.text.Substring(this.index, this.length);
 	}
 
+	// The token the last message named, on this thread: an error takes it as its place (`Compiler.Error.place`).
+	[ThreadStatic] internal static Token? lastShown;
+
 	public string toError()
 	{
+		lastShown = this;
 		var sourceText = (source is SourceFile sourceFile) ? $" in '{sourceFile.name}'" : "";
 		return $"`{toText()}` (line {line}{sourceText})";
 	}

@@ -64,4 +64,5 @@ no-output [Find]
 in Bad
 pass find Fine
 output Type = "
-output Skipped = Broken:
+output Skipped = 
+output in 'Broken.z')

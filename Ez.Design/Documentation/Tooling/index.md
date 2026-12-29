@@ -22,7 +22,8 @@ One command does the whole job. There is no project file to write before the fir
 |---|---|
 | [Driver](Driver.md) | Every command and option of `ez` |
 | [Guide](Guide.md) | `ez guide`: from a term to its documentation and its rules |
-| [Find](Find.md) | `ez find`, `ez search` and `ez describe`: from a name to the file and line that define it, and what a type holds |
+| [Find](Find.md) | `ez find`, `ez search`, `ez describe` and `ez define`: from a name to the file and line that define it, and what a type holds |
+| [ISP](ISP.md) | `ez-isp`: the server an editor starts for a jump to a definition |
 | [Configuration](Configuration.md) | `.ini` files and the `EZLIB` and `EZLIBC` variables |
 | [Build cache](BuildCache.md) | What is written to `bin` and `cache`, and what is rebuilt |
 | [C compilers](CCompilers.md) | GCC, Clang and MSVC, and the C standard |

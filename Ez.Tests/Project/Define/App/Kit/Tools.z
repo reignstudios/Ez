@@ -1,0 +1,4 @@
+func helper() Int
+{
+	return 4
+}

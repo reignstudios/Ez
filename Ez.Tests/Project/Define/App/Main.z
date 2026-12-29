@@ -1,0 +1,26 @@
+struct Point
+{
+	var me.x Int
+}
+
+impl Point
+{
+	func me.add(count Int) Int
+	{
+		var total = me.x + count
+		return total
+	}
+}
+
+func helper() Int
+{
+	return 1
+}
+
+init main()
+{
+	var point = Point()
+	var list = List<Int>()
+	list.add(point.add(Kit.Tools.helper()))
+	IO.print("`list.count` `helper()`")
+}

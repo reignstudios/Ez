@@ -142,7 +142,14 @@ public class Compiler
 	public class Error : Exception
 	{
 		public Error(string message) : base($"\n--- ---------- ---\nERROR in {stageString()}\n{withoutGuide(message)}{(errorContext != null ? "\n" + errorContext : "")}{guideLine(message)}\n--- ---------- ---")
-		{ }
+		{
+			// Where the error is: the token its message named last, which is the one a message ends with.
+			this.place = Token.lastShown;
+			Token.lastShown = null;
+		}
+
+		// The token the error is about, when its message named one. For an error given as data (`NameIndex`).
+		public readonly Token? place;
 
 		// The guide line of a message is printed last, after the context.
 		private static string withoutGuide(string message)
@@ -435,7 +442,7 @@ public class Compiler
 
 	// As `parse` with `reparse`, for the commands that look a program up: nothing is printed, and a module that
 	// does not parse is added to `problems` while the others are still loaded.
-	internal static void parseReadable(Package libraryPackage, System.Collections.Generic.List<string> problems)
+	internal static void parseReadable(Package libraryPackage, System.Collections.Generic.List<Error> problems)
 	{
 		stage = Stage.Parse;
 		ModuleLoader.loadAll = true;

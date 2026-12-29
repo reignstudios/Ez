@@ -131,6 +131,7 @@ public class Call : Bracket
 	{
 		//this.node = node;
 		//this.arguments = arguments;
+		if (NameIndex.uses != null) NameIndex.noteCall(this); // `ez define` takes the function a call resolved to.
 	}
 
 	//public override void resolveStructure(Module? ownModule, Scope? ownScope)

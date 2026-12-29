@@ -1,0 +1,80 @@
+# `ez define <File> <line> <column>`: what the name at a position resolved to, one record a line with tabs
+# between the fields. And `-records`: the error of a command as one record.
+
+in App
+pass check Main
+
+# A local, a parameter and a field: where each is declared.
+pass define Main.z 24 12
+output Var\tpoint\tMain\t
+output Main.z\t22\t6
+pass define Main.z 10 22
+output Param\tcount\tMain.Point.add\t\tInt\t
+pass define Main.z 10 18
+output Var\tx\tMain.Point\tvar\tInt\t
+
+# The position may be anywhere in the name.
+pass define Main.z 24 14
+output Var\tpoint\tMain\t
+
+# A call means one function of its name: the `add` of the list, and the `add` of the point.
+pass define Main.z 24 7
+output Func\tadd\tEz.List\tfunc\t
+output Ez.Library/Ez-List.z\t
+no-output Main.Point
+pass define Main.z 24 18
+output Func\tadd\tMain.Point\tfunc\tInt\t
+no-output Ez.List
+
+# A function of another module, and the module, which is its file.
+pass define Main.z 24 36
+output Func\thelper\tKit.Tools\tfunc\t
+no-output Func\thelper\tMain\t
+pass define Main.z 24 26
+output Module\tTools\tKit\tmodule\t
+output Kit/Tools.z\t1\t1
+
+# A type: where it is declared. A type with an `init` that is written: that `init`.
+pass define Main.z 22 15
+output Type\tPoint\tMain\tstruct\t
+pass define Main.z 23 13
+output Func\tinit\tEz.List\tinit\t
+pass define Main.z 3 12
+output Type\tInt\tEz\t
+
+# A name inside a text.
+pass define Main.z 25 29
+output Func\thelper\tMain\tfunc\t
+
+# On a definition: that definition. On no name: nothing, and the command fails.
+pass define Main.z 15 7
+output Func\thelper\tMain\tfunc\t
+fail define Main.z 21 1
+output NotFound\t
+fail define Main.z
+output Invalid\t
+fail define None.z 1 1
+output Invalid\tNo such file
+
+in Broke
+fail check Main
+
+# The error as one record: its message, and the file, line and column it names.
+fail check Main -records
+output Error\t
+output Broke/Main.z\t9\t
+no-output ERROR in
+
+# Before the error the names resolved.
+pass define Main.z 8 15
+output Func\thelper\tMain\tfunc\t
+output Stopped\t
+no-output Fallback
+
+# After it they did not: every definition of the word, after a `Fallback` record. Without the fallback: nothing.
+pass define Main.z 10 16
+output Fallback\thelper\t
+output Func\thelper\tMain\tfunc\t
+fail define Main.z 10 16 -noSearchFallback
+output NotFound\thelper\t
+no-output Func\t

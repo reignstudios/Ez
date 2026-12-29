@@ -537,7 +537,7 @@ internal static class ModuleLoader
 
 	// As `loadEverything`, for the commands that look a program up (`NameIndex`): a module that does not parse is
 	// added to `problems`, and the others are still loaded.
-	internal static void loadEverythingReadable(List<string> problems)
+	internal static void loadEverythingReadable(List<Compiler.Error> problems)
 	{
 		for (var i = 0; i < registered.Count; ++i)
 		{
@@ -547,19 +547,19 @@ internal static class ModuleLoader
 			foreach (var path in paths)
 			{
 				try { loadPath(package, path); }
-				catch (Compiler.Error error) { problems.Add($"{string.Join(".", path)}: {error.Message.Trim()}"); }
+				catch (Compiler.Error error) { problems.Add(error); }
 			}
 		}
 	}
 
 	// As `collectAllModulePaths`, but a folder that cannot be listed is a problem and the others are still read.
-	private static void collectReadableModulePaths(string folder, string[] prefix, List<string[]> paths, List<string> problems)
+	private static void collectReadableModulePaths(string folder, string[] prefix, List<string[]> paths, List<Compiler.Error> problems)
 	{
 		FolderListing listing;
 		try { listing = list(folder); }
 		catch (Compiler.Error error)
 		{
-			problems.Add($"'{folder}': {error.Message.Trim()}");
+			problems.Add(error);
 			return;
 		}
 		foreach (var source in listing.sources)
