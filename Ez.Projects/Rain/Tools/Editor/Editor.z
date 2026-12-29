@@ -225,7 +225,6 @@ object Generator
 		# A part of a model (`Rain.Model`). Its mesh has no default, so it comes before the part is used.
 		if section.has("Mesh") { me.setup += target + ".mesh = MeshInstance3D(Model." + section.get("Mesh", "cube") + ")\n" }
 		if section.has("Position") { me.setup += target + ".local.position = " + vector("Vec3", section.get("Position", "0, 0, 0")) + "\n" }
-		if section.has("Spin") { me.setup += target + ".spin.speed = " + section.get("Spin", "0") + "\n" }
 		if section.has("Scale") { me.setup += target + ".scale.value = " + section.get("Scale", "1") + "\n" }
 		
 		if section.has("Offset") or section.has("Size") {
@@ -233,6 +232,13 @@ object Generator
 		}
 		if section.has("Color") {
 			me.setup += target + ".mesh.color = " + vector("Vec4", section.get("Color", "1, 1, 1, 1")) + "\n"
+		}
+		
+		# A key with a dot names a field of the node, of any trait the node takes: `spin.speed = 0.4`.
+		var at Count = 0
+		for at < section.keys.count {
+			if section.keys[at].contains(".") { me.setup += target + "." + section.keys[at] + " = " + section.values[at] + "\n" }
+			at += 1
 		}
 		
 		# `Outline = ship`: this control lists the parts of the model at that node, one row each.

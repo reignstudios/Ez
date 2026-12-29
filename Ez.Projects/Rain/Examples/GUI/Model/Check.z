@@ -17,6 +17,7 @@ func click(at Vec2)
 
 func show(scene Yard.Scene)
 {
+	Yard.update(0.5)
 	Model.update(0.5)
 	IO.print("left `scene.ship.left.shown.state.has(Model.Showing.visible)`, left a `scene.ship.left.a.shown.state.has(Model.Showing.visible)`, right a `scene.ship.right.a.shown.state.has(Model.Showing.visible)`, light `scene.outline.row1.light.mesh.color.x`")
 }

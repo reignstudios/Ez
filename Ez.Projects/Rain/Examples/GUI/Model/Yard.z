@@ -7,6 +7,29 @@ using Ez.Math
 # What is left for this file is what the resource cannot say: the button at the foot of the window stops
 # the ship and starts it again.
 
+# A part that turns around its up axis: a node that is `as Model.Part, Spinning`. This is behaviour of this
+# program, so it is here and not in `Rain.Model`. The resource sets the speed with the key `spin.speed`.
+aspect Spin3D
+{
+	var me.angle Num            # Now, in radians.
+	var me.speed Num            # Radians a second.
+}
+
+trait Spinning
+{
+	var me.spin Spin3D
+}
+
+# Called each frame before `Model.update`, which places the parts from their local places.
+func update(delta Num)
+{
+	all spin Spin3D, local LocalPlace3D
+	{
+		spin.angle += spin.speed * delta
+		local.basis = Basis3D.aroundY(spin.angle)
+	}
+}
+
 impl Scene
 {
 	var me.halted Bool                  # Starts false.

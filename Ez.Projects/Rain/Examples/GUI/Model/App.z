@@ -58,6 +58,7 @@ func run()
 		prevTime = newTime
 		
 		GUI.update()
+		Yard.update(delta)
 		Model.update(delta)
 		render(viewSize)
 	}

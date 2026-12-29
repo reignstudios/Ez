@@ -7,10 +7,10 @@ entity Scene
 {
 	var me.place Place2D
 	
-	var me.ship as Model.Part, Model.Spinning
+	var me.ship as Model.Part, Spinning
 	{
 		
-		var it.left as Model.Part, Model.Spinning
+		var it.left as Model.Part, Spinning
 		{
 			
 			var it.a as Model.Part
@@ -22,7 +22,7 @@ entity Scene
 			}
 		}
 		
-		var it.right as Model.Part, Model.Spinning
+		var it.right as Model.Part, Spinning
 		{
 			
 			var it.a as Model.Part
@@ -120,8 +120,8 @@ entity Scene
 		me.ship.spin.speed = 0.4
 		me.ship.left.mesh = MeshInstance3D(Model.cube)
 		me.ship.left.local.position = Vec3(-3.2, 0, 0)
-		me.ship.left.spin.speed = 1.2
 		me.ship.left.scale.value = 0.5
+		me.ship.left.spin.speed = 1.2
 		me.ship.left.a.mesh = MeshInstance3D(Model.tri)
 		me.ship.left.a.local.position = Vec3(0, 0, 2.4)
 		me.ship.left.a.scale.value = 0.5
@@ -130,8 +130,8 @@ entity Scene
 		me.ship.left.b.scale.value = 0.5
 		me.ship.right.mesh = MeshInstance3D(Model.cube)
 		me.ship.right.local.position = Vec3(3.2, 0, 0)
-		me.ship.right.spin.speed = -1.2
 		me.ship.right.scale.value = 0.5
+		me.ship.right.spin.speed = -1.2
 		me.ship.right.a.mesh = MeshInstance3D(Model.tri)
 		me.ship.right.a.local.position = Vec3(0, 0, 2.4)
 		me.ship.right.a.scale.value = 0.5

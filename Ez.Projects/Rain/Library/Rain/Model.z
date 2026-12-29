@@ -6,13 +6,6 @@ using Ez.Math
 # Each frame the program calls `update(delta)`, which places the parts and gathers what is seen into `cache`,
 # and `draw(step, pass, port)` inside a render pass of a 3D pipe, which draws the cache.
 
-# A part that turns around its up axis. It writes the turn into the local place of its node.
-aspect Spin3D
-{
-	var me.angle Num            # Now, in radians.
-	var me.speed Num            # Radians a second.
-}
-
 # Whether a part is drawn. A part that is off hides the parts under it too.
 enum Showing @flags
 {
@@ -34,12 +27,6 @@ trait Part
 	var me.scale Scale1D
 	var me.mesh MeshInstance3D
 	var me.shown Shown
-}
-
-# A part that turns: `var me.wing as Model.Part, Model.Spinning { }`.
-trait Spinning
-{
-	var me.spin Spin3D
 }
 
 func start() { cache = MeshCache3D() }
@@ -65,12 +52,6 @@ var cache MeshCache3D
 
 func update(delta Num)
 {
-	all spin Spin3D, local LocalPlace3D
-	{
-		spin.angle += spin.speed * delta
-		local.basis = Basis3D.aroundY(spin.angle)
-	}
-	
 	updatePlaces()
 	
 	# A part that is off hides the parts under it. One stored result is needed for that: a part cannot ask
