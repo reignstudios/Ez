@@ -169,3 +169,58 @@ Rows = 12                   ; The static bound.
 ## 9. Known state of memory safety (2026-12-29)
 
 No open memory bug is known to me in what nodes use. Closed this week: a `ref` to an aspect after its row may have moved (`ez guide rowMove`), and a loop that missed an `object` host of a later module. Open and not memory: a module that uses a type of another module only through inference writes C that does not compile (`TODO.md`).
+
+## 10. A node's values as data, a draft for review (2026-12-29, not built)
+
+Today the values of a scene are statements in one generated `init`, far from the nodes they belong to:
+
+```ez
+var me.ship as Model.Part
+{
+	var it.left as Model.Part { }
+}
+
+init()
+{
+	me.ship.left.local.position = Vec3(-3.2, 0, 0)     # 7 parts: 24 such lines. 200 nodes: about 400.
+	me.ship.left.scale.value = 0.5
+}
+```
+
+The draft: a node says its own values.
+
+```ez
+var me.ship as Model.Part
+{
+	var it.left as Model.Part
+	{
+		it.local.position = Vec3(-3.2, 0, 0)
+		it.scale.value = 0.5
+	}
+}
+
+impl me.halt { it.speed = 2.5 }             # The same line in an `impl` of a node, also from the user's file.
+```
+
+Rules, as I would write them:
+
+1. **Where**: in the braces of a node, and of an `impl me.path { }`. Not in the body of a type itself for now (that is a default for a field of any type, a wider question).
+2. **Left side**: a path of fields from the node, written with `it`. It ends at a field that can be assigned.
+3. **Right side**: a value known when the program is compiled: a literal, a `def`, a value of an `enum`, a text without parts that run, and a `struct` built from such values (`Vec3(-3.2, 0, 0)`). Not a call that runs, and nothing of `me` or `it`.
+4. **When**: after the defaults of the node are set and before the first statement of the host's `init`. So an `init` reads the value and may change it, and a human-written `init` wins over a generated value without a rule of its own.
+5. **Twice**: the same field given a value in two places of one host is an error that names both. (Later the claim of a file may decide instead.)
+6. **A field without a default** (a mesh) that gets a value this way counts as assigned. A mesh is not a constant today (`MeshInstance3D(Model.cube)` reads a global), so it stays in the `init` until a mesh can be named as data.
+7. **Cost**: none new. The compiler writes the same assignments at the start of the `init` that the tool writes today. A table of values is possible later and changes nothing in the rules.
+
+What it gives:
+
+- The generated `init` goes away for values. A change of one value changes one line next to its node, which reads well in a diff, and Git is the history.
+- **A value is a thing the language has**: `ez describe` gives it with its file and line, so "saved value or set by user code" is known without reading an `init` (section 8, step 1).
+- The user's own fields in an `impl` get a start value (the open point of `PLAN_EDITOR.md` section 13), so `ready()` is needed less.
+- The editing build can compare a field with its value line and write back only what changed.
+
+Open:
+
+- Is `it.field = value` in a declaration body acceptable to read? The alternative is a keyword (`set it.scale.value = 0.5`) or values on the line of the node (`var it.left as Model.Part { } = ...`), which I find worse.
+- Should rule 3 allow a call of a function that is marked as running at compile time, when there is such a thing?
+- Should the host's root take such lines too (`me.clicks = 0` in the type body)? That is the field default the language refuses today.
