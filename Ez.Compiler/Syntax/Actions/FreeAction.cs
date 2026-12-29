@@ -44,12 +44,12 @@ public class FreeAction : KeyAction
 
 		var nodeTypeName = this.node.getTypeName();
 		var nodeTypeDef = this.node.getTypeDefine();
-		if (nodeTypeDef == null) throw new Compiler.Error("Free action's node has no TypeDefine");
+		if (nodeTypeDef == null) throw new Compiler.Error("Free action's node has no TypeDefine" + Compiler.guide("free"));
 
 		var actualTypeDef = nodeTypeDef.getTypeDefine() ?? nodeTypeDef;
 		if (nodeTypeName != null && nodeTypeName.isWeak())
 		{
-			throw new Compiler.Error($"`free` cannot be used on weak `!` bindings: {this.keyToken.toError()}");
+			throw new Compiler.Error($"`free` cannot be used on weak `!` bindings: {this.keyToken.toError()}" + Compiler.guide("free"));
 		}
 
 		if (actualTypeDef is GenericDefine { valueType: null } && nodeTypeName != null && !nodeTypeName.hasPointerMarks())
@@ -71,7 +71,7 @@ public class FreeAction : KeyAction
 
 		if (actualTypeDef.freeFuncDefine == null || actualTypeDef.isAspect())
 		{
-			throw new Compiler.Error($"`free` is only valid on `object`, `entity`, or `tuple` instances: {this.keyToken.toError()}");
+			throw new Compiler.Error($"`free` is only valid on `object`, `entity`, or `tuple` instances: {this.keyToken.toError()}" + Compiler.guide("free"));
 		}
 
 		var target = TakeAction.unwrapParentheses(this.node);
@@ -83,21 +83,21 @@ public class FreeAction : KeyAction
 			target is Name { define: ParamDefine borrowed } && !borrowed.isIn())
 		{
 			var traitName = actualTypeDef.nameToken.toText();
-			throw new Compiler.Error($"`free` on a borrowed binding of the trait `{traitName}`: it may refer to an `object`, which its owner destroys. Take it as an `in` parameter, or declare the trait for entities (`trait {traitName} Entity`): {this.keyToken.toError()}");
+			throw new Compiler.Error($"`free` on a borrowed binding of the trait `{traitName}`: it may refer to an `object`, which its owner destroys. Take it as an `in` parameter, or declare the trait for entities (`trait {traitName} Entity`): {this.keyToken.toError()}" + Compiler.guide("free"));
 		}
 		// A parameter that is not `in` borrows: the caller's owner destroys the instance.
 		if (this.keyToken.line >= 0 && !actualTypeDef.isTrait() && !actualTypeDef.isEntity() && actualTypeDef.isOwningModifierAllowed() &&
 			target is Name { define: ParamDefine lent } && !lent.isIn() && !lent.isOut())
 		{
 			var lentName = lent.nameToken.toText();
-			throw new Compiler.Error($"`free` on the borrowed parameter `{lentName}`: its owner destroys it. Take it as `in {lentName} {actualTypeDef.nameToken.toText()}` to own it here: {this.keyToken.toError()}");
+			throw new Compiler.Error($"`free` on the borrowed parameter `{lentName}`: its owner destroys it. Take it as `in {lentName} {actualTypeDef.nameToken.toText()}` to own it here: {this.keyToken.toError()}" + Compiler.guide("free"));
 		}
 		this.clearsBinding = nodeTypeName?.isOptional() == true && binding != null && actualTypeDef.isOwningModifierAllowed();
 		if (this.keyToken.line >= 0 && actualTypeDef.isOwningModifierAllowed() &&
 			binding is VarDefine variable && (variable.isGlobal() || variable.isMember()) && !this.clearsBinding &&
 			!(variable.isMember() && variable.hasAttribute<UnsafeAttribute>())) // An `@unsafe` field is destroyed by hand.
 		{
-			throw new Compiler.Error($"`free` on an owning field or global requires an optional (`?`) binding: {this.keyToken.toError()}");
+			throw new Compiler.Error($"`free` on an owning field or global requires an optional (`?`) binding: {this.keyToken.toError()}" + Compiler.guide("free"));
 		}
 		if (target is Name targetName &&
 			targetName is not TypeName &&
@@ -110,7 +110,7 @@ public class FreeAction : KeyAction
 			{
 				if (!targetData.isOut() && !targetData.isIn())
 				{
-					throw new Compiler.Error($"`free` on a local `{actualTypeDef.keyToken.toText()}` binding is only valid on `out` locals or `in` parameters (not `{targetData.keyToken.toText()}`): {this.keyToken.toError()}");
+					throw new Compiler.Error($"`free` on a local `{actualTypeDef.keyToken.toText()}` binding is only valid on `out` locals or `in` parameters (not `{targetData.keyToken.toText()}`): {this.keyToken.toError()}" + Compiler.guide("free"));
 				}
 			}
 		}

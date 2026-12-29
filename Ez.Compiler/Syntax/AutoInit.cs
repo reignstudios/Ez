@@ -128,7 +128,7 @@ internal static class AutoInit
 				var plain = TakeAction.unwrapParentheses(source);
 				var name = (plain is Literal literal ? literal.getInferredTypeName() : plain.getTypeName())!.token.toText();
 				var targetName = targetDefine.nameToken.toText();
-				throw new Compiler.Error($"Cannot convert `{name}` to `{targetName}`: no conversion from `{name}` is in view.{describeHidden(hidden)} Write one as `impl {targetName} {{ init(value {name}) @autoInit {{ ... }} }}`: {where.toError()}");
+				throw new Compiler.Error($"Cannot convert `{name}` to `{targetName}`: no conversion from `{name}` is in view.{describeHidden(hidden)} Write one as `impl {targetName} {{ init(value {name}) @autoInit {{ ... }} }}`: {where.toError()}" + Compiler.guide("autoInit"));
 			}
 			return source;
 		}
@@ -175,8 +175,8 @@ internal static class AutoInit
 	{
 		if (!function.hasAttribute<AutoInitAttribute>()) return;
 		if (function.keyToken.kind != Token.Kind.InitKeyword)
-			throw new Compiler.Error($"`@autoInit` marks a constructor (`init`): {function.nameToken.toError()}");
+			throw new Compiler.Error($"`@autoInit` marks a constructor (`init`): {function.nameToken.toError()}" + Compiler.guide("autoInit"));
 		if (function.parameters == null || function.parameters.Length != 1)
-			throw new Compiler.Error($"An `@autoInit` constructor takes exactly one parameter, the value it converts: {function.keyToken.toError()}");
+			throw new Compiler.Error($"An `@autoInit` constructor takes exactly one parameter, the value it converts: {function.keyToken.toError()}" + Compiler.guide("autoInit"));
 	}
 }

@@ -388,7 +388,7 @@ public class FuncDefine : KeyDefine
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		if (this.meToken != null && this.nameToken.isText(Lexer.baseName))
-			throw new Compiler.Error($"A member cannot be named `base`: `me.base` is the base part of a type: {this.nameToken.toError()}");
+			throw new Compiler.Error($"A member cannot be named `base`: `me.base` is the base part of a type: {this.nameToken.toError()}" + Compiler.guide("construction"));
 		InlineAttribute.validate(this);
 		if (this.parameters != null)
 		{
@@ -399,10 +399,10 @@ public class FuncDefine : KeyDefine
 						this.hasAttribute<CAttribute>() ||
 						this.keyToken.kind == Token.Kind.IterKeyword
 					))
-					throw new Compiler.Error($"Invalid generic `def` parameter: {parameter.nameToken.toError()}");
+					throw new Compiler.Error($"Invalid generic `def` parameter: {parameter.nameToken.toError()}" + Compiler.guide("def"));
 
 				if (parameter is VarArgsParamDefine && (this.keyToken.kind != Token.Kind.FuncKeyword || !this.hasAttribute<CAttribute>()))
-					throw new Compiler.Error($"`...` is only allowed in an `@C` function: {parameter.nameToken.toError()}");
+					throw new Compiler.Error($"`...` is only allowed in an `@C` function: {parameter.nameToken.toError()}" + Compiler.guide("variadic"));
 			}
 		}
 		

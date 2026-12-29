@@ -159,8 +159,8 @@ public class Call : Bracket
 				scope = ownerNode.ownScope;
 			if (scope?.owner is not FuncDefine { keyToken.kind: Token.Kind.InitKeyword, ownDefine: TypeDefine owner } enclosingInit)
 			{
-				if (this.isBaseCall) throw new Compiler.Error($"`me.base(...)` is only valid inside an `init`: {this.openToken.toError()}");
-				throw new Compiler.Error($"`me(...)` is only valid inside an `init`, where it calls another `init` of the same type: {this.openToken.toError()}");
+				if (this.isBaseCall) throw new Compiler.Error($"`me.base(...)` is only valid inside an `init`: {this.openToken.toError()}" + Compiler.guide("construction"));
+				throw new Compiler.Error($"`me(...)` is only valid inside an `init`, where it calls another `init` of the same type: {this.openToken.toError()}" + Compiler.guide("construction"));
 			}
 			if (this.arguments != null)
 			{
@@ -169,13 +169,13 @@ public class Call : Bracket
 			if (this.isBaseCall)
 			{
 				if (owner == Compiler.ezType_Memory || owner.getBaseDefine() is not TypeDefine baseType)
-					throw new Compiler.Error($"`me.base(...)` requires a base type with an `init`: {this.openToken.toError()}");
+					throw new Compiler.Error($"`me.base(...)` requires a base type with an `init`: {this.openToken.toError()}" + Compiler.guide("construction"));
 				this.baseInitOwner = owner;
 				this.genericContextTypeName = owner.getBaseTypeName();
 				this.hasGenericContext = true;
 				var baseInit = baseType.tryFindInit(this);
 				if (baseInit == null)
-					throw new Compiler.Error($"`me.base(...)`: the base of `{owner.nameToken.toText()}` has no `init` that takes these arguments: {this.openToken.toError()}");
+					throw new Compiler.Error($"`me.base(...)`: the base of `{owner.nameToken.toText()}` has no `init` that takes these arguments: {this.openToken.toError()}" + Compiler.guide("construction"));
 				this.funcDefine = baseInit;
 				if (this.funcDefine.hasAttribute<CAttribute>())
 					throw new Compiler.Error($"An external constructor cannot initialize a base subobject: {this.openToken.toError()}");
@@ -187,13 +187,13 @@ public class Call : Bracket
 				{
 					// The form this replaced: `me(args)` used to call the base constructor.
 					if (owner != Compiler.ezType_Memory && owner.getBaseDefine() is TypeDefine oldBase && oldBase.tryFindInit(this) != null)
-						throw new Compiler.Error($"`me(...)` calls another `init` of `{owner.nameToken.toText()}`, and none matches; to call the base constructor write `me.base(...)`: {this.openToken.toError()}");
+						throw new Compiler.Error($"`me(...)` calls another `init` of `{owner.nameToken.toText()}`, and none matches; to call the base constructor write `me.base(...)`: {this.openToken.toError()}" + Compiler.guide("construction"));
 					if (sibling == enclosingInit)
-						throw new Compiler.Error($"`me(...)` calls the `init` it is written in: {this.openToken.toError()}");
-					throw new Compiler.Error($"`me(...)` calls another `init` of `{owner.nameToken.toText()}`, and none matches these arguments: {this.openToken.toError()}");
+						throw new Compiler.Error($"`me(...)` calls the `init` it is written in: {this.openToken.toError()}" + Compiler.guide("construction"));
+					throw new Compiler.Error($"`me(...)` calls another `init` of `{owner.nameToken.toText()}`, and none matches these arguments: {this.openToken.toError()}" + Compiler.guide("construction"));
 				}
 				if (owner.isMemory())
-					throw new Compiler.Error($"A `memory` type cannot call another of its own `init`s with `me(...)` yet; its storage comes from `me.base(size)`: {this.openToken.toError()}");
+					throw new Compiler.Error($"A `memory` type cannot call another of its own `init`s with `me(...)` yet; its storage comes from `me.base(size)`: {this.openToken.toError()}" + Compiler.guide("memory"));
 				this.baseInitOwner = owner;
 				this.isDelegatingInit = true;
 				enclosingInit.delegates = true;
@@ -212,7 +212,7 @@ public class Call : Bracket
 		{
 			if (!constructed.isAspect())
 				throw new Compiler.Error($"`{constructed.nameToken.toText()}` holds aspects, so its storage must be able to find it again: it is built where it stays, as `me.field = {constructed.nameToken.toText()}(...)` inside the `init` of the type that holds it: {this.openToken.toError()}");
-			throw new Compiler.Error($"An `aspect` can only be constructed as `me.field = Aspect(...)` inside the `init` of the `entity` or `object` that holds it: {this.openToken.toError()}");
+			throw new Compiler.Error($"An `aspect` can only be constructed as `me.field = Aspect(...)` inside the `init` of the `entity` or `object` that holds it: {this.openToken.toError()}" + Compiler.guide("aspect"));
 		}
 		if (!this.ownerRecorded && this.openToken.line >= 0 && this.producesOwner())
 		{
@@ -399,7 +399,7 @@ public class Call : Bracket
 				if (BinaryOperator.isFreshText(this.arguments[i]))
 				{
 					if (this.returnsBorrow())
-						throw new Compiler.Error($"Cannot pass a new `Text` to `{this.funcDefine.nameToken.toText()}`, which returns a borrow that could refer to it; assign the text to a `var` first: {this.openToken.toError()}");
+						throw new Compiler.Error($"Cannot pass a new `Text` to `{this.funcDefine.nameToken.toText()}`, which returns a borrow that could refer to it; assign the text to a `var` first: {this.openToken.toError()}" + Compiler.guide("Text"));
 					markOwnerConsumed(this.arguments[i]);
 					BinaryOperator.useTextFinalizer(ownModule);
 				}
@@ -426,7 +426,7 @@ public class Call : Bracket
 				{
 					// The temporary that owns a lent text is dropped when the call returns, so nothing borrowed may come back.
 					if (this.returnsBorrow())
-						throw new Compiler.Error($"Cannot pass a new `Text` to `{this.funcDefine.nameToken.toText()}`, which returns a borrow that could refer to it; assign the text to a `var` first: {this.openToken.toError()}");
+						throw new Compiler.Error($"Cannot pass a new `Text` to `{this.funcDefine.nameToken.toText()}`, which returns a borrow that could refer to it; assign the text to a `var` first: {this.openToken.toError()}" + Compiler.guide("Text"));
 					markOwnerConsumed(arg);
 					BinaryOperator.useTextFinalizer(ownModule);
 				}
@@ -458,7 +458,7 @@ public class Call : Bracket
 						{
 							var move = TakeAction.tryImplicitTake(arg, ownModule, scope?.owner as KeyDefine, scope, this.openToken);
 							if (move == null)
-								throw new Compiler.Error($"An `in` argument requires `copy`, `take`, or a fresh owned value: {this.openToken.toError()}");
+								throw new Compiler.Error($"An `in` argument requires `copy`, `take`, or a fresh owned value: {this.openToken.toError()}" + Compiler.guide("copy"));
 							this.arguments[i] = arg = move;
 						}
 					}
@@ -482,7 +482,7 @@ public class Call : Bracket
 					!arg.hasMemoryAddress() &&
 					!(BinaryOperator.isPlainText(paramTypeName) && BinaryOperator.isFreshText(arg)))
 				{
-					throw new Compiler.Error($"`ref` parameter of a value type requires an addressable argument: {this.openToken.toError()}");
+					throw new Compiler.Error($"`ref` parameter of a value type requires an addressable argument: {this.openToken.toError()}" + Compiler.guide("ref"));
 				}
 			}
 		}

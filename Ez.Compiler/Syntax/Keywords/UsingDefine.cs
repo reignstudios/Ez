@@ -29,7 +29,7 @@ public class UsingDefine : AttributedNode
 		var externAttr = this.getAttribute<CAttribute>();
 		if (externAttr != null)
 		{
-			if (ownModule == null) throw new Compiler.Error("Owner module required.");
+			if (ownModule == null) throw new Compiler.Error("Owner module required." + Compiler.guide("using"));
 
 			ownModule.addUsedUseExtern(externAttr);
 			return; // Externs don't have a define to resolve.

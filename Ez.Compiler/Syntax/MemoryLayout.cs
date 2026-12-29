@@ -33,16 +33,16 @@ internal sealed record MemoryLayout(int size, int alignment)
 		
 		var definition = type.getTypeDefine();
 		if (definition == null || definition is GenericDefine)
-			throw new Compiler.Error($"Memory layout requires a concrete type: {type.token.toError()}");
+			throw new Compiler.Error($"Memory layout requires a concrete type: {type.token.toError()}" + Compiler.guide("layout"));
 		
 		var bindings = type.usedGenerics;
 		if (definition.isGeneric() && bindings == null) bindings = findSpecialization(definition, type);
 		if (definition.isGeneric() && bindings == null)
-			throw new Compiler.Error($"Memory layout requires a concrete specialization: {type.token.toError()}");
+			throw new Compiler.Error($"Memory layout requires a concrete specialization: {type.token.toError()}" + Compiler.guide("layout"));
 		
 		var key = (definition, bindings);
 		if (!active.Add(key))
-			throw new Compiler.Error($"Recursive by-value memory layout: {type.token.toError()}");
+			throw new Compiler.Error($"Recursive by-value memory layout: {type.token.toError()}" + Compiler.guide("layout"));
 		
 		try
 		{
@@ -103,16 +103,16 @@ internal sealed record MemoryLayout(int size, int alignment)
 				var externSize = RamLayout.evaluate(external.sizeExpression, definition);
 				var externAlignment = RamLayout.evaluate(external.alignmentExpression, definition);
 				if (externSize <= 0 || externAlignment <= 0 || (externAlignment & (externAlignment - 1)) != 0 || externSize % externAlignment != 0)
-					throw new Compiler.Error($"Invalid extern size or alignment: {definition.nameToken.toError()}");
+					throw new Compiler.Error($"Invalid extern size or alignment: {definition.nameToken.toError()}" + Compiler.guide("layout"));
 				
 				return new MemoryLayout(externSize, externAlignment);
 			}
 			
-			throw new Compiler.Error($"Extern type requires explicit size and alignment: {definition.nameToken.toError()}");
+			throw new Compiler.Error($"Extern type requires explicit size and alignment: {definition.nameToken.toError()}" + Compiler.guide("layout"));
 		}
 		
 		if (definition.definition is EnumScope) return new MemoryLayout(RamLayout.intSize, RamLayout.intAlignment);
-		if (definition.definition is not CodeScope scope) throw new Compiler.Error($"Type has no concrete memory layout: {definition.nameToken.toError()}");
+		if (definition.definition is not CodeScope scope) throw new Compiler.Error($"Type has no concrete memory layout: {definition.nameToken.toError()}" + Compiler.guide("layout"));
 
 		int size = 0;
 		int alignment = 1;

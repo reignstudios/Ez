@@ -570,7 +570,7 @@ internal sealed class ShaderStage
 		if (slot.parts == null)
 		{
 			var which = name == "" ? $"The result of `{this.name()}`" : $"`{name}` of {owner}";
-			throw new Compiler.Error($"{which} is not a number or a vector (`Num32`, `Int32`, `UInt32`, `Vec2`, `Vec3`, `Vec4`), which is what goes into and out of a shader stage: {this.token.toError()}");
+			throw new Compiler.Error($"{which} is not a number or a vector (`Num32`, `Int32`, `UInt32`, `Vec2`, `Vec3`, `Vec4`), which is what goes into and out of a shader stage: {this.token.toError()}" + Compiler.guide("shader"));
 		}
 		slot.component = slot.parts[0].type;
 		return slot;
@@ -593,42 +593,42 @@ internal sealed class ShaderStage
 			{
 				if (parameter.type.kind == IrTypeKind.Pointer) this.result = parameter.type.target;
 				else if (!this.isLibraryType(parameter.type, "WorkIndex") || this.workIndex != null)
-					throw new Compiler.Error($"`{this.name()}` takes a `GPU.WorkIndex`, which says which item it runs for, and nothing else: {this.token.toError()}");
+					throw new Compiler.Error($"`{this.name()}` takes a `GPU.WorkIndex`, which says which item it runs for, and nothing else: {this.token.toError()}" + Compiler.guide("shader"));
 				else this.workIndex = parameter;
 			}
 			if (this.result != null)
-				throw new Compiler.Error($"`{this.name()}` gives nothing back. What it computes it writes to a buffer with `set`: {this.token.toError()}");
+				throw new Compiler.Error($"`{this.name()}` gives nothing back. What it computes it writes to a buffer with `set`: {this.token.toError()}" + Compiler.guide("shader"));
 			return;
 		}
 		foreach (var parameter in this.entry.parameters)
 		{
 			if (this.isLibraryType(parameter.type, "WorkIndex"))
-				throw new Compiler.Error($"`GPU.WorkIndex` is a parameter of `{compute}`: {this.token.toError()}");
+				throw new Compiler.Error($"`GPU.WorkIndex` is a parameter of `{compute}`: {this.token.toError()}" + Compiler.guide("shader"));
 			if (this.isLibraryType(parameter.type, "VertexIndex"))
 			{
 				// Which vertex and which instance the stage is run for: the pipeline gives both.
 				if (this.kind != vertex || this.index != null)
-					throw new Compiler.Error($"`GPU.VertexIndex` is a parameter of `{vertex}`, once: {this.token.toError()}");
+					throw new Compiler.Error($"`GPU.VertexIndex` is a parameter of `{vertex}`, once: {this.token.toError()}" + Compiler.guide("shader"));
 				this.index = parameter;
 			}
 			else if (parameter.type.kind != IrTypeKind.Pointer && this.input != null)
 			{
-				throw new Compiler.Error($"`{this.name()}` takes one struct of its inputs: {this.token.toError()}");
+				throw new Compiler.Error($"`{this.name()}` takes one struct of its inputs: {this.token.toError()}" + Compiler.guide("shader"));
 			}
 			else if (parameter.type.kind == IrTypeKind.Pointer)
 			{
-				if (this.result != null) throw new Compiler.Error($"`{this.name()}` takes its inputs by value, as one struct: {this.token.toError()}");
+				if (this.result != null) throw new Compiler.Error($"`{this.name()}` takes its inputs by value, as one struct: {this.token.toError()}" + Compiler.guide("shader"));
 				this.result = parameter.type.target;
 			}
 			else this.input = parameter;
 		}
 		if (this.result == null)
-			throw new Compiler.Error($"`{this.name()}` gives back what the stage writes: {this.token.toError()}");
+			throw new Compiler.Error($"`{this.name()}` gives back what the stage writes: {this.token.toError()}" + Compiler.guide("shader"));
 
 		if (this.input != null)
 		{
 			if (this.input.type.kind != IrTypeKind.Struct || this.vectorParts(this.input.type) != null)
-				throw new Compiler.Error($"`{this.name()}` takes a struct of its inputs, one field for each: {this.token.toError()}");
+				throw new Compiler.Error($"`{this.name()}` takes a struct of its inputs, one field for each: {this.token.toError()}" + Compiler.guide("shader"));
 
 			var location = 0;
 			foreach (var field in this.fields[this.input.type.name!])
@@ -646,7 +646,7 @@ internal sealed class ShaderStage
 		if (this.resultIsValue)
 		{
 			if (this.kind == vertex)
-				throw new Compiler.Error($"`{this.name()}` gives back a struct with a `position` field of `Vec4`, where the vertex is on screen: {this.token.toError()}");
+				throw new Compiler.Error($"`{this.name()}` gives back a struct with a `position` field of `Vec4`, where the vertex is on screen: {this.token.toError()}" + Compiler.guide("shader"));
 			this.outputs.Add(this.slotOf("", this.result, ""));
 		}
 		else
@@ -666,7 +666,7 @@ internal sealed class ShaderStage
 				this.outputs.Add(slot);
 			}
 			if (this.kind == vertex && !hasPosition)
-				throw new Compiler.Error($"The result of `{this.name()}` has a `position` field of `Vec4`, where the vertex is on screen: {this.token.toError()}");
+				throw new Compiler.Error($"The result of `{this.name()}` has a `position` field of `Vec4`, where the vertex is on screen: {this.token.toError()}" + Compiler.guide("shader"));
 		}
 	}
 
@@ -674,7 +674,7 @@ internal sealed class ShaderStage
 	{
 		if (!slot.isPosition) return;
 		if (slot.count != 4 || slot.component.numeric != IrNumeric.Decimal)
-			throw new Compiler.Error($"`{positionField}` in `{this.name()}` is a `Vec4`: {this.token.toError()}");
+			throw new Compiler.Error($"`{positionField}` in `{this.name()}` is a `Vec4`: {this.token.toError()}" + Compiler.guide("shader"));
 	}
 
 	// What the fragment stage reads at a location is what the vertex stage wrote there.
@@ -689,7 +689,7 @@ internal sealed class ShaderStage
 				if (output.location == input.location) source = output;
 			}
 			if (source == null || source.count != input.count || !IrType.same(source.component, input.component))
-				throw new Compiler.Error($"`{fragmentStage.name()}` reads `{input.name}` as its input {input.location}, which `{vertexStage.name()}` does not write as the same type. Give `frag` the struct `vert` gives back: {fragmentStage.token.toError()}");
+				throw new Compiler.Error($"`{fragmentStage.name()}` reads `{input.name}` as its input {input.location}, which `{vertexStage.name()}` does not write as the same type. Give `frag` the struct `vert` gives back: {fragmentStage.token.toError()}" + Compiler.guide("shader"));
 		}
 	}
 
@@ -725,8 +725,8 @@ internal sealed class ShaderStage
 		if (differs < 0) return;
 
 		if (rules == uniformRules)
-			throw new Compiler.Error($"`{this.globalName(symbol)}` is laid out differently for the GPU than in memory, from byte {differs} on. Under the GPU's rules (std140) a `Vec3`, a `Vec4`, a matrix and a struct each start on a multiple of 16 bytes, a `Vec2` on a multiple of 8, and a `Bool` takes 4: order the fields so that they do, or fill the gaps with fields. `{this.name()}` reads it: {this.token.toError()}");
-		throw new Compiler.Error($"A record of `{this.globalName(symbol)}` is laid out differently for the GPU than in memory, from byte {differs} on. Under the GPU's rules (std430) a `Vec3`, a `Vec4` and a matrix each start on a multiple of 16 bytes, a `Vec2` on a multiple of 8, and a `Bool` takes 4: order the fields so that they do, or fill the gaps with fields. `{this.name()}` reads it: {this.token.toError()}");
+			throw new Compiler.Error($"`{this.globalName(symbol)}` is laid out differently for the GPU than in memory, from byte {differs} on. Under the GPU's rules (std140) a `Vec3`, a `Vec4`, a matrix and a struct each start on a multiple of 16 bytes, a `Vec2` on a multiple of 8, and a `Bool` takes 4: order the fields so that they do, or fill the gaps with fields. `{this.name()}` reads it: {this.token.toError()}" + Compiler.guide("shader"));
+		throw new Compiler.Error($"A record of `{this.globalName(symbol)}` is laid out differently for the GPU than in memory, from byte {differs} on. Under the GPU's rules (std430) a `Vec3`, a `Vec4` and a matrix each start on a multiple of 16 bytes, a `Vec2` on a multiple of 8, and a `Bool` takes 4: order the fields so that they do, or fill the gaps with fields. `{this.name()}` reads it: {this.token.toError()}" + Compiler.guide("shader"));
 	}
 
 	// How many numbers a vector or one column of a matrix holds.

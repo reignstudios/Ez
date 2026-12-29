@@ -38,10 +38,10 @@ public class SendAction : KeyAction
 
 		var typeName = this.node.getTypeName();
 		var typeDefine = this.node.getTypeDefine();
-		if (typeName == null || typeDefine == null) throw new Compiler.Error($"`send` needs a value: {this.keyToken.toError()}");
+		if (typeName == null || typeDefine == null) throw new Compiler.Error($"`send` needs a value: {this.keyToken.toError()}" + Compiler.guide("send"));
 		if (typeName.isWeak() || typeName.hasPointerMarks())
 		{
-			if (isWritten) throw new Compiler.Error($"`send` is for a value that is owned, not for a weak reference or a pointer: {this.keyToken.toError()}");
+			if (isWritten) throw new Compiler.Error($"`send` is for a value that is owned, not for a weak reference or a pointer: {this.keyToken.toError()}" + Compiler.guide("send"));
 			return;
 		}
 

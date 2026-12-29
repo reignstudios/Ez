@@ -15,6 +15,8 @@ This file is the index for the design of Ez. It covers two bodies of text:
 | Front matter | None: plain Markdown | `title`, `description`, `nav_order` |
 | Reader | Compiler work, and anyone who needs the exact rule | Someone learning or choosing a feature |
 
+A third folder, [`Terminology/`](Terminology/README.md), holds the terms of `ez guide`: for each keyword, symbol, attribute and concept, where it is explained and where its rules are. **It holds no rule**, only references and one line that says what a term is. `ez guide -check` verifies every reference, and `ez suite` runs it. See [Terminology](#terminology).
+
 ## Specification (Draft)
 
 | File | Covers |
@@ -32,7 +34,7 @@ This file is the index for the design of Ez. It covers two bodies of text:
 | [ControlFlow.md](Specification/ControlFlow.md) | `if`/`else`, `for`, `break`, `return`, conditions, `match`, inline iterators (`iter`, `yield`) |
 | [ECS.md](Specification/ECS.md) | Entity and aspect storage, hosts and nodes, `all` loops |
 | [Errors.md](Specification/Errors.md) | `fail`, `fault`, `fatal`, the `!?`, `!!` and `??` operators, fallible `init`, `error` types |
-| [CInterop.md](Specification/CInterop.md) | `@C` declarations and layouts, layout queries, C variadics, output, driver commands, build modes, C compiler drivers |
+| [CInterop.md](Specification/CInterop.md) | `@C` declarations and layouts, layout queries, C variadics, output, driver commands, `ez guide` and `ez init`, build modes, C compiler drivers |
 | [CallingConventions.md](Specification/CallingConventions.md) | How the C backend passes values, results, failure status and errors |
 | [Shaders.md](Specification/Shaders.md) | Shader modules (`module Name GPU.Shader`), kinds of shader (`trait Name GPU.Shader`), the `vert` and `frag` stages, inputs and outputs, uniforms, what a stage can reach, the GLSL and SPIR-V a build writes |
 | [Threads.md](Specification/Threads.md) | `Ez.Threads`: the runtime's state for each thread, `Task`, `Thread<T Task>`, `Tasks<T Task>`; `@shared` variables, the `lock` statement and its three rules; what a thread can reach; what may move to another thread (`@sends`, `@stays`); `all ... by`. What is not built yet is named there |
@@ -64,7 +66,7 @@ The documentation is nine folders under [`Documentation/`](Documentation/), one 
 | [ECS/](Documentation/ECS/index.md) | `all` loops, aspect storage, prefabs, references between entities | [ECS.md](Specification/ECS.md), [Types.md](Specification/Types.md) |
 | [Library/](Documentation/Library/index.md) | `Text`, formatting, `TextBuilder`, `TextView`, the collections, `IO`, `Math`, `RAM`, `Threads` | [Types.md](Specification/Types.md) for `Text`, [Threads.md](Specification/Threads.md); the rest is the reference itself |
 | [C-Interop/](Documentation/C-Interop/index.md) | Raw pointers, `@C`, variadics, text and C, `@unsafe`, layout | [TypeMarks.md](Specification/TypeMarks.md), [CInterop.md](Specification/CInterop.md), [Bindings.md](Specification/Bindings.md) |
-| [Tooling/](Documentation/Tooling/index.md) | The `ez` driver, configuration files, the build cache, C compilers | [CInterop.md](Specification/CInterop.md), [Modules.md](Specification/Modules.md) |
+| [Tooling/](Documentation/Tooling/index.md) | The `ez` driver, `ez guide`, configuration files, the build cache, C compilers | [CInterop.md](Specification/CInterop.md), [Modules.md](Specification/Modules.md) |
 
 ### Documentation conventions
 
@@ -76,3 +78,12 @@ The documentation is nine folders under [`Documentation/`](Documentation/), one 
 - **Examples.** Syntax comes from `Ez.Tests` and the current `Ez.Examples`. Every `ez` block is a program, or statements that compile when placed in `init main()`. Build and run it before committing: `ez check` is not enough, since it does not run the C compiler. A line that is meant to be an error is written as a comment.
 - **Intent** is stated only where it is known. `TODO.md` lists the pages that still need it.
 - Write for someone new to Ez: short sentences, one idea per section.
+
+## Terminology
+
+`ez guide <term>` prints the record of a term. The records are in seven files of [`Terminology/`](Terminology/), one for each kind of term; [`Terminology/README.md`](Terminology/README.md) has the format.
+
+- **Find a rule with `ez guide` first.** It names the section and its lines, so the whole file need not be read.
+- **A new keyword, attribute or documentation page gets a term** in the same commit. `ez guide -check` reports a keyword of the compiler or an entry of the two index pages that has none.
+- **A heading of the specification that is renamed** breaks the references to it. `ez guide -check` names each one, in the terms and in the documentation pages.
+- **`Desc` is one line that says what the term is.** A sentence about what a program may or must do is a rule and belongs in the specification.

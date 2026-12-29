@@ -37,6 +37,6 @@ public class FaultAction : KeyAction
 		var type = this.value.getTypeDefine();
 		if (type != null) type = type.getTypeDefine() ?? type;
 		if (type == null || !type.isError())
-			throw new Compiler.Error($"`fault` requires a value of an `error` type: {this.keyToken.toError()}");
+			throw new Compiler.Error($"`fault` requires a value of an `error` type: {this.keyToken.toError()}" + Compiler.guide("fault"));
 	}
 }

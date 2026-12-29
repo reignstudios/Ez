@@ -1,0 +1,56 @@
+# `ez guide`: from a term to where it is explained and specified.
+
+# A keyword: its kind, its page, its section with the lines, and the compiler's file.
+pass guide struct
+output [Keyword]
+output Term = struct
+output Documentation/Types/Struct.md"
+output Specification/Types.md#struct" (lines
+output Ez.Compiler/Syntax/Keywords/TypeDefine.cs"
+
+# A symbol is found by its word, and without regard to case.
+pass guide weak
+output [TypeMark]
+output Sign = T!
+output Specification/TypeMarks.md#weak-t" (lines
+pass guide AUTOCAST
+output Term = autoCast
+
+# Another name of a term, and words that are one term together.
+pass guide free scope
+output Term = freeScope
+output [Concept]
+pass guide constructor
+output Term = init
+
+# Several terms.
+pass guide struct object
+output Term = struct
+output Term = object
+
+# No such term: the first line says so, near names follow, and the command fails.
+fail guide strct
+output Invalid Term
+output Near = struct
+fail guide struct qqqqqq
+output Term = struct
+output Invalid Term
+no-output Near =
+
+# The list of every term.
+pass guide
+output handleFail
+output Symbol
+output struct
+
+# An option it does not have.
+fail guide -nothing
+
+# Every reference of every term leads somewhere.
+pass guide -check
+output 0 problems
+
+# A compiler error names the term whose rule was broken.
+in Error
+fail check Main
+output GUIDE: ez guide struct

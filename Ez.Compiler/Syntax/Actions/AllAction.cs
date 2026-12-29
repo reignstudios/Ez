@@ -56,7 +56,7 @@ public class AllAction : KeyAction
 		{
 			if (param.isIn())
 			{
-				throw new Compiler.Error($"`in` modifier is not valid on `all` loop parameters: {param.nameToken.toError()}");
+				throw new Compiler.Error($"`in` modifier is not valid on `all` loop parameters: {param.nameToken.toError()}" + Compiler.guide("all"));
 			}
 		}
 
@@ -498,7 +498,7 @@ public class AllAction : KeyAction
 					value = value.Trim();
 					if (value == "Allow") return true;
 					if (value == "Error") return false;
-					throw new Compiler.Error($"`EmptyAll = {value}` in `[Ez]` of '{config.where}': the value is `Allow` or `Error`.");
+					throw new Compiler.Error($"`EmptyAll = {value}` in `[Ez]` of '{config.where}': the value is `Allow` or `Error`." + Compiler.guide("all"));
 				}
 			}
 			module = module.ownModule;
@@ -508,8 +508,8 @@ public class AllAction : KeyAction
 
 	private TypeDefine findOrMakeAllStruct()
 	{
-		if (this.ownModule == null) throw new Compiler.Error("FAiled to find All struct: Module is null");
-		if (this.ownModule.definition is not CodeScope moduleCode) throw new Compiler.Error("FAiled to find All struct: Module definition is not CodeScope");
+		if (this.ownModule == null) throw new Compiler.Error("FAiled to find All struct: Module is null" + Compiler.guide("all"));
+		if (this.ownModule.definition is not CodeScope moduleCode) throw new Compiler.Error("FAiled to find All struct: Module definition is not CodeScope" + Compiler.guide("all"));
 
 		// Look through existing all struct defines for a match.
 		foreach (var existingAllStruct in allStructs)
@@ -688,7 +688,7 @@ public class AllAction : KeyAction
 		var entityDefs = this.findMatchingRows();
 		if (entityDefs.Count == 0 && !allowsEmptyAll(this.ownModule))
 		{
-			throw new Compiler.Error($"This `all` loop matches nothing: no node of the program has what it names. A module whose loops may match nothing says so with `EmptyAll = Allow` in `[Ez]` of its `.ini`: {this.keyToken.toError()}");
+			throw new Compiler.Error($"This `all` loop matches nothing: no node of the program has what it names. A module whose loops may match nothing says so with `EmptyAll = Allow` in `[Ez]` of its `.ini`: {this.keyToken.toError()}" + Compiler.guide("all"));
 		}
 		// With no rows the table is empty and the loop runs zero times.
 
@@ -1294,7 +1294,7 @@ public class AllAction : KeyAction
 				{
 					// `up parent Jointed`: the nearest node above that implements the trait.
 					if (paramType.usesMe || paramType.isBuiltInTrait() || param.getTypeName()!.hasDecorations())
-						throw new Compiler.Error($"`up` with a trait binds the nearest node above that implements it, so it names a trait a node can implement (`trait Jointed {{ ... }}`), written alone or with `?`: {param.nameToken.toError()}");
+						throw new Compiler.Error($"`up` with a trait binds the nearest node above that implements it, so it names a trait a node can implement (`trait Jointed {{ ... }}`), written alone or with `?`: {param.nameToken.toError()}" + Compiler.guide("all"));
 					this.upTraits = this.upTraits.Add(param);
 					continue;
 				}
@@ -1302,17 +1302,17 @@ public class AllAction : KeyAction
 				{
 					// `craft Craft`: the node of the row itself, as a trait it implements. Only such nodes are visited.
 					if (paramType.usesMe || param.getTypeName()!.hasDecorations())
-						throw new Compiler.Error($"A trait in an `all` loop binds the node that implements it, so it is a trait a node can implement, written alone: {param.nameToken.toError()}");
+						throw new Compiler.Error($"A trait in an `all` loop binds the node that implements it, so it is a trait a node can implement, written alone: {param.nameToken.toError()}" + Compiler.guide("all"));
 					param.isOwnNode = true;
 					this.upTraits = this.upTraits.Add(param);
 					continue;
 				}
 				if (this.owner != null)
-					throw new Compiler.Error($"An `all` loop binds one owner, and `{this.owner.nameToken.toText()}` is it already: {param.nameToken.toError()}");
+					throw new Compiler.Error($"An `all` loop binds one owner, and `{this.owner.nameToken.toText()}` is it already: {param.nameToken.toError()}" + Compiler.guide("all"));
 				if (paramType != Compiler.ezTrait_Entity && (paramType.traitCategory == null || !paramType.traitCategory.isEntity()))
-					throw new Compiler.Error($"The owner in an `all` loop is an entity, so its type is `Entity` or a trait of `Entity` (`trait {paramType.nameToken.toText()} Entity`): {param.nameToken.toError()}");
+					throw new Compiler.Error($"The owner in an `all` loop is an entity, so its type is `Entity` or a trait of `Entity` (`trait {paramType.nameToken.toText()} Entity`): {param.nameToken.toError()}" + Compiler.guide("all"));
 				if (param.getTypeName()!.hasDecorations())
-					throw new Compiler.Error($"The owner in an `all` loop is written as the trait alone: {param.nameToken.toError()}");
+					throw new Compiler.Error($"The owner in an `all` loop is written as the trait alone: {param.nameToken.toError()}" + Compiler.guide("all"));
 				this.owner = param;
 			}
 			this.parameters = kept;
@@ -1325,13 +1325,13 @@ public class AllAction : KeyAction
 			left = left?.getTypeDefine() ?? left;
 			var where = node.findSourceToken() ?? this.keyToken;
 			if (left == null || !left.isAspect() || node.getTypeName()?.hasDecorations() == true)
-				throw new Compiler.Error($"`!` in an `all` loop leaves out the entities that have an aspect, so it is followed by an aspect type: {where.toError()}");
+				throw new Compiler.Error($"`!` in an `all` loop leaves out the entities that have an aspect, so it is followed by an aspect type: {where.toError()}" + Compiler.guide("all"));
 			foreach (var param in this.parameters)
 			{
 				if (param.getTypeDefine() == left)
-					throw new Compiler.Error($"`{param.nameToken.toText()}` asks for `{left.nameToken.toText()}` and `!{left.nameToken.toText()}` leaves it out, so the loop visits nothing: {where.toError()}");
+					throw new Compiler.Error($"`{param.nameToken.toText()}` asks for `{left.nameToken.toText()}` and `!{left.nameToken.toText()}` leaves it out, so the loop visits nothing: {where.toError()}" + Compiler.guide("all"));
 				if (param.getTypeDefine()?.keyToken.kind == Token.Kind.EntityKeyword)
-					throw new Compiler.Error($"A loop over one entity type cannot leave out an aspect: `{param.getTypeDefine()!.nameToken.toText()}` has it or does not: {where.toError()}");
+					throw new Compiler.Error($"A loop over one entity type cannot leave out an aspect: `{param.getTypeDefine()!.nameToken.toText()}` has it or does not: {where.toError()}" + Compiler.guide("all"));
 			}
 		}
 		foreach (var node in this.excludedAbove)
@@ -1341,17 +1341,17 @@ public class AllAction : KeyAction
 			left = left?.getTypeDefine() ?? left;
 			var where = node.findSourceToken() ?? this.keyToken;
 			if (left == null || !left.isAspect() || node.getTypeName()?.hasDecorations() == true)
-				throw new Compiler.Error($"`!up` in an `all` loop leaves out the nodes that have a node above with an aspect, so it is followed by an aspect type: {where.toError()}");
+				throw new Compiler.Error($"`!up` in an `all` loop leaves out the nodes that have a node above with an aspect, so it is followed by an aspect type: {where.toError()}" + Compiler.guide("all"));
 			foreach (var param in this.parameters)
 			{
 				if (param.isUp && param.getTypeDefine() == left && !isOptionalUp(param))
-					throw new Compiler.Error($"`up {param.nameToken.toText()}` asks for a `{left.nameToken.toText()}` above and `!up {left.nameToken.toText()}` leaves those out, so the loop visits nothing: {where.toError()}");
+					throw new Compiler.Error($"`up {param.nameToken.toText()}` asks for a `{left.nameToken.toText()}` above and `!up {left.nameToken.toText()}` leaves those out, so the loop visits nothing: {where.toError()}" + Compiler.guide("all"));
 				if (param.getTypeDefine()?.keyToken.kind == Token.Kind.EntityKeyword)
-					throw new Compiler.Error($"A loop over one entity type visits each entity once, at its root, which has nothing above it: {where.toError()}");
+					throw new Compiler.Error($"A loop over one entity type visits each entity once, at its root, which has nothing above it: {where.toError()}" + Compiler.guide("all"));
 			}
 		}
 		if (this.excluded.Length + this.excludedAbove.Length != 0 && this.parameters.Length == 0 && this.owner == null)
-			throw new Compiler.Error($"An `all` loop that only leaves out aspects binds nothing. Bind the entity, as in `all owner Entity, !Life`: {this.keyToken.toError()}");
+			throw new Compiler.Error($"An `all` loop that only leaves out aspects binds nothing. Bind the entity, as in `all owner Entity, !Life`: {this.keyToken.toError()}" + Compiler.guide("all"));
 
 		var own = 0;
 		foreach (var param in this.parameters)
@@ -1360,28 +1360,28 @@ public class AllAction : KeyAction
 
 			if (!isParamEntityOrAspect(param))
 			{
-				throw new Compiler.Error($"`all` parameters must be aspect or entity types: {param.nameToken.toError()}");
+				throw new Compiler.Error($"`all` parameters must be aspect or entity types: {param.nameToken.toError()}" + Compiler.guide("all"));
 			}
 			if (!param.isUp) ++own;
 			if (param.isUp && !param.getTypeDefine()!.isAspect())
-				throw new Compiler.Error($"`up` binds an aspect of the nearest node above, so `{param.nameToken.toText()}` is an aspect: {param.nameToken.toError()}");
+				throw new Compiler.Error($"`up` binds an aspect of the nearest node above, so `{param.nameToken.toText()}` is an aspect: {param.nameToken.toError()}" + Compiler.guide("all"));
 			if (param.isUp && param.getTypeName()!.hasDecorations())
-				throw new Compiler.Error($"An `up` parameter is written as the aspect alone, or with `?` to also visit the nodes that have nothing above them: {param.nameToken.toError()}");
+				throw new Compiler.Error($"An `up` parameter is written as the aspect alone, or with `?` to also visit the nodes that have nothing above them: {param.nameToken.toError()}" + Compiler.guide("all"));
 			if (!param.isUp && param.getTypeDefine()!.isAspect() && param.getTypeName()!.hasDecorations())
-				throw new Compiler.Error($"An aspect parameter of an `all` loop is written as the aspect alone: {param.nameToken.toError()}");
+				throw new Compiler.Error($"An aspect parameter of an `all` loop is written as the aspect alone: {param.nameToken.toError()}" + Compiler.guide("all"));
 			if (param.getTypeDefine()!.keyToken.kind == Token.Kind.EntityKeyword && this.owner != null)
 			{
-				throw new Compiler.Error($"`{param.nameToken.toText()}` is the entity already, so the loop needs no owner `{this.owner.nameToken.toText()}`: {param.nameToken.toError()}");
+				throw new Compiler.Error($"`{param.nameToken.toText()}` is the entity already, so the loop needs no owner `{this.owner.nameToken.toText()}`: {param.nameToken.toError()}" + Compiler.guide("all"));
 			}
 			if (param.getTypeDefine()!.keyToken.kind == Token.Kind.EntityKeyword && this.parameters.Length != 1)
 			{
-				throw new Compiler.Error($"An entity must be the only parameter of an `all` loop: {param.nameToken.toError()}");
+				throw new Compiler.Error($"An entity must be the only parameter of an `all` loop: {param.nameToken.toError()}" + Compiler.guide("all"));
 			}
 		}
 
 		foreach (var param in this.upTraits) param.resolveStructure(ownModule, ownScope, null);
 		if (this.hasUp() && own == 0)
-			throw new Compiler.Error($"An `up` parameter is found from the node the loop visits, so the loop also names an aspect of that node, as in `all place Place, up parent Place`: {this.keyToken.toError()}");
+			throw new Compiler.Error($"An `up` parameter is found from the node the loop visits, so the loop also names an aspect of that node, as in `all place Place, up parent Place`: {this.keyToken.toError()}" + Compiler.guide("all"));
 
 		// NOTE: Do NOT resolve definition here as it gets resolved AFTER the injection process!
 		//this.definition.resolveStructure(ownModule, ownScope);

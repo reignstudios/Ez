@@ -213,7 +213,7 @@ internal static class BorrowStoreAnalysis
 				// A `var` local of the scope is destroyed with it, so what it holds does not outlive the scope.
 				if (!name.isMe && name.define is VarDefine local && local.isVar() && free.declares(local)) continue;
 				var chain = describe(call.funcDefine, store.root);
-				throw new Compiler.Error($"`{name.token.toText()}` outlives this `free` scope, and {chain}. A borrow taken in the scope may refer to an instance the scope destroys; pass a `var` local of the scope: {call.openToken.toError()}");
+				throw new Compiler.Error($"`{name.token.toText()}` outlives this `free` scope, and {chain}. A borrow taken in the scope may refer to an instance the scope destroys; pass a `var` local of the scope: {call.openToken.toError()}" + Compiler.guide("ref"));
 			}
 		}
 

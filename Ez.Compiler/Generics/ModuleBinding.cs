@@ -94,7 +94,7 @@ internal static class ModuleBinding
 
 		var name = alias.nameToken.toText();
 		if (alias.isResolvingAlias)
-			throw new Compiler.Error($"The module alias `{name}` names itself: {alias.nameToken.toError()}");
+			throw new Compiler.Error($"The module alias `{name}` names itself: {alias.nameToken.toError()}" + Compiler.guide("genericModule"));
 
 		alias.isResolvingAlias = true;
 		var found = earlyResolve(alias.aliasNode!, alias.ownModule, alias.ownScope as CodeScope);
@@ -104,7 +104,7 @@ internal static class ModuleBinding
 		{
 			var written = alias.aliasNode!.findTail<TypeName>()?.token.toText();
 			if (found == null && alias.aliasNode.findTail<TypeName>() is TypeName missing) ModuleLoader.failIfUnloaded(missing.token);
-			throw new Compiler.Error($"`module {name} = ...` names a module, and `{written}` is not one: {alias.nameToken.toError()}");
+			throw new Compiler.Error($"`module {name} = ...` names a module, and `{written}` is not one: {alias.nameToken.toError()}" + Compiler.guide("genericModule"));
 		}
 		if (target.isTemplate)
 			throw unbound(alias.aliasNode!.findTail<TypeName>()!, target);
@@ -183,7 +183,7 @@ internal static class ModuleBinding
 		var arguments = name.genericArgs!;
 		var parameters = template.typeParameters!;
 		if (arguments.Length != parameters.Length)
-			throw new Compiler.Error($"`{text}` takes {parameters.Length} argument(s), and {arguments.Length} are written: {name.token.toError()}");
+			throw new Compiler.Error($"`{text}` takes {parameters.Length} argument(s), and {arguments.Length} are written: {name.token.toError()}" + Compiler.guide("genericModule"));
 
 		var key = "";
 		var label = text;
@@ -194,18 +194,18 @@ internal static class ModuleBinding
 			var node = arguments[i].typeNode;
 			var tail = node.findTail<TypeName>();
 			if ((node is not TypeName && node is not DotOperator) || tail == null || tail.hasDecorations() || tail.constraintNode != null)
-				throw new Compiler.Error($"An argument of the generic module `{text}` is a type, written without marks: {name.token.toError()}");
+				throw new Compiler.Error($"An argument of the generic module `{text}` is a type, written without marks: {name.token.toError()}" + Compiler.guide("genericModule"));
 
 			var argumentKey = typeKey(node, module, scope, out var type);
 			if (type == null)
 			{
 				ModuleLoader.failIfUnloaded(tail.token);
-				throw new Compiler.Error($"`{tail.token.toText()}` names no type, and an argument of the generic module `{text}` is a type: {tail.token.toError()}");
+				throw new Compiler.Error($"`{tail.token.toText()}` names no type, and an argument of the generic module `{text}` is a type: {tail.token.toError()}" + Compiler.guide("genericModule"));
 			}
 			if (type is GenericDefine)
-				throw new Compiler.Error($"`{tail.token.toText()}` is a type parameter, and an argument of the generic module `{text}` is a complete type: {tail.token.toError()}");
+				throw new Compiler.Error($"`{tail.token.toText()}` is a type parameter, and an argument of the generic module `{text}` is a complete type: {tail.token.toError()}" + Compiler.guide("genericModule"));
 			if (type.isGeneric() && tail.genericArgs == null)
-				throw new Compiler.Error($"`{tail.token.toText()}` is a generic type, so it is written with its arguments as an argument of `{text}`: {tail.token.toError()}");
+				throw new Compiler.Error($"`{tail.token.toText()}` is a generic type, so it is written with its arguments as an argument of `{text}`: {tail.token.toError()}" + Compiler.guide("genericModule"));
 
 			types[i] = type;
 			key += argumentKey + ";";
@@ -249,7 +249,7 @@ internal static class ModuleBinding
 		made.Add(result);
 
 		if (template.bindings.Count > 200)
-			throw new Compiler.Error($"`{template.nameToken.toText()}` is named with more than 200 different lists of arguments. A generic module that names itself with a larger argument each time never ends: {name.token.toError()}");
+			throw new Compiler.Error($"`{template.nameToken.toText()}` is named with more than 200 different lists of arguments. A generic module that names itself with a larger argument each time never ends: {name.token.toError()}" + Compiler.guide("genericModule"));
 
 		var parser = template.templateBody!.Value;
 		LocalScope body;
@@ -259,7 +259,7 @@ internal static class ModuleBinding
 		result.setDefinition(body);
 
 		if (result.entryPoint != null)
-			throw new Compiler.Error($"A generic module cannot hold the entry point `init main()`: {template.nameToken.toError()}");
+			throw new Compiler.Error($"A generic module cannot hold the entry point `init main()`: {template.nameToken.toError()}" + Compiler.guide("entryPoint"));
 
 		// Inside, each parameter is its argument, and the module's own name is this module.
 		var parameters = template.typeParameters!;

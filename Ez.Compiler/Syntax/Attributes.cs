@@ -67,11 +67,11 @@ public sealed class InlineAttribute : Attribute
 		if (!function.hasAttribute<InlineAttribute>()) return;
 		var name = function.nameToken.toText();
 		if (function.hasAttribute<CAttribute>())
-			throw new Compiler.Error($"`@inline` is for a function written in Ez, and `{name}` is a C function: {function.nameToken.toError()}");
+			throw new Compiler.Error($"`@inline` is for a function written in Ez, and `{name}` is a C function: {function.nameToken.toError()}" + Compiler.guide("inline"));
 		if (function.keyToken.kind == Token.Kind.IterKeyword)
-			throw new Compiler.Error($"`@inline` is not written on an iterator, which is always part of the loop that uses it: {function.nameToken.toError()}");
+			throw new Compiler.Error($"`@inline` is not written on an iterator, which is always part of the loop that uses it: {function.nameToken.toError()}" + Compiler.guide("inline"));
 		if (function.isDeclaration || function.definition is not CodeScope)
-			throw new Compiler.Error($"`@inline` needs a function with a body, and `{name}` has none: {function.nameToken.toError()}");
+			throw new Compiler.Error($"`@inline` needs a function with a body, and `{name}` has none: {function.nameToken.toError()}" + Compiler.guide("inline"));
 	}
 }
 public sealed class PrivateAttribute : Attribute { }

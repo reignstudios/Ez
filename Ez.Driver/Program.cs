@@ -35,6 +35,8 @@ static class Program
 		Console.WriteLine("   parse  -- Parse ONLY (no symbol resolve).");
 		Console.WriteLine("   check  -- Check ONLY (no write or build).");
 		Console.WriteLine("   write  -- Write ONLY (no build or link).");
+		Console.WriteLine("   guide  -- Print where a term is documented: `ez guide struct` (`ez guide` lists the terms).");
+		Console.WriteLine("   init   -- Write AGENTS.md: how an agent uses `ez guide`.");
 		Console.WriteLine();
 		Console.WriteLine("   -fast   -- Compile with domain optimization.");
 		Console.WriteLine("   -safe   -- Compile with sanity checking.");
@@ -123,6 +125,14 @@ static class Program
 
 			case "suite": // Compiler development: runs the tests of the repository.
 				Environment.ExitCode = Suite.run(args);
+				return;
+
+			case "guide": // Where a term is explained, specified and handled: needs no program and no library.
+				Environment.ExitCode = Guide.run(args);
+				return;
+
+			case "init": // Writes the `AGENTS.md` that tells an agent to use `ez guide`.
+				Environment.ExitCode = Init.run(args);
 				return;
 
 			case "selftest": // Compiler development: checks the IR printers on hand-built IR.

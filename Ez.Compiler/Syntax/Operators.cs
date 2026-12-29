@@ -172,7 +172,7 @@ public class DotOperator : Operator
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
 		if (this.nodeA is Name { isMe: true } && this.nodeB is Name baseName && baseName is not TypeName && baseName.token.isText(Lexer.baseName))
-			throw new Compiler.Error($"`me.base` is only valid as the base constructor call `me.base(...)` inside an `init`: {baseName.token.toError()}");
+			throw new Compiler.Error($"`me.base` is only valid as the base constructor call `me.base(...)` inside an `init`: {baseName.token.toError()}" + Compiler.guide("construction"));
 
 		this.nodeA.resolveStatements(ownModule, ownScope, null, caller);
 		
@@ -507,7 +507,7 @@ public class BinaryOperator : Operator
 				if (count == parameterCount) return function;
 			}
 		}
-		throw new Compiler.Error($"The library `Text` has no `{name}`, which `+` on text needs.");
+		throw new Compiler.Error($"The library `Text` has no `{name}`, which `+` on text needs." + Compiler.guide("Text"));
 	}
 
 	// A text lent to a call lives in a temporary that is dropped after it, so the module needs the finalizer of `Text`.
@@ -684,7 +684,7 @@ public class BinaryOperator : Operator
 		foreach (var target in this.swizzleTargets!)
 		{
 			if (this.token.line >= 0 && isConstTarget(target))
-				throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}");
+				throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}" + Compiler.guide("const"));
 			AccessAnalysis.validateWrite(target, AccessAnalysis.userModule(ownModule, ownScope), this.token);
 		}
 		this.swizzleValue = value;
@@ -714,7 +714,7 @@ public class BinaryOperator : Operator
 			var fieldType = slotField?.getTypeDefine();
 			fieldType = fieldType?.getTypeDefine() ?? fieldType;
 			if (slotField == null || !slotField.isMember() || fieldType != slotType || this.nodeA.getTypeName()?.isWeak() == true)
-				throw new Compiler.Error($"{(slotType.isAspect() ? "An `aspect`" : $"`{slotType.nameToken.toText()}` holds aspects, so it")} can only be constructed into a field of its own type: {this.token.toError()}");
+				throw new Compiler.Error($"{(slotType.isAspect() ? "An `aspect`" : $"`{slotType.nameToken.toText()}` holds aspects, so it")} can only be constructed into a field of its own type: {this.token.toError()}" + Compiler.guide("aspect"));
 		}
 		if (this.token.kind == Token.Kind.CastOperator)
 		{
@@ -731,14 +731,14 @@ public class BinaryOperator : Operator
 				TakeAction.unwrapParentheses(this.nodeA) is not Literal &&
 				ownScope?.isUnsafeCode() != true)
 			{
-				throw new Compiler.Error($"A cast that drops `const` is only allowed in `@unsafe` code; mark the enclosing function `@unsafe`: {this.token.toError()}");
+				throw new Compiler.Error($"A cast that drops `const` is only allowed in `@unsafe` code; mark the enclosing function `@unsafe`: {this.token.toError()}" + Compiler.guide("const"));
 			}
 			if (sourceType != null && targetType != null && !AutoCastAttribute.allows(sourceType, targetType))
 			{
 				var sourcePointer = sourceType.getPointerDepth(DefineContext.Function, 0) > 0;
 				var targetPointer = targetType.getPointerDepth(DefineContext.Function, 0) > 0;
 				if ((!sourcePointer && isCastAggregate(source)) || (!targetPointer && isCastAggregate(target)))
-					throw new Compiler.Error($"Cannot cast an aggregate value with `::` without a matching `@autoCast` conversion: {this.token.toError()}");
+					throw new Compiler.Error($"Cannot cast an aggregate value with `::` without a matching `@autoCast` conversion: {this.token.toError()}" + Compiler.guide("cast"));
 				if ((sourcePointer && !targetPointer && target?.hasAttribute<DecimalAttribute>() == true) ||
 					(targetPointer && !sourcePointer && source?.hasAttribute<DecimalAttribute>() == true))
 					throw new Compiler.Error($"Cannot cast directly between a pointer and a decimal value: {this.token.toError()}");
@@ -750,9 +750,9 @@ public class BinaryOperator : Operator
 		{
 			var leftType = this.nodeA.getTypeName();
 			if (leftType == null || !(leftType.isOptional() || leftType.isWeak() || isBoolType(leftType)))
-				throw new Compiler.Error($"`??` needs a `Bool`, optional or weak value on its left: {this.token.toError()}");
+				throw new Compiler.Error($"`??` needs a `Bool`, optional or weak value on its left: {this.token.toError()}" + Compiler.guide("fallback"));
 			if (isBoolType(leftType) && !FailHandler.isExit(this.nodeB) && !isBoolType(this.nodeB.getTypeName()))
-				throw new Compiler.Error($"`??` on a `Bool` needs a `Bool` fallback or a path-ending statement: {this.token.toError()}");
+				throw new Compiler.Error($"`??` on a `Bool` needs a `Bool` fallback or a path-ending statement: {this.token.toError()}" + Compiler.guide("fallback"));
 			return;
 		}
 
@@ -811,7 +811,7 @@ public class BinaryOperator : Operator
 			{
 				var isNil = TakeAction.unwrapParentheses(this.nodeB) is Literal { token.kind: Token.Kind.NoneLiteral };
 				if (!isNil && !this.nodeB.hasMemoryAddress())
-					throw new Compiler.Error($"`=` re-aims the `ref` `{boundName}`, so the right side must be a variable, field or element; to assign the value it refers to, write `{boundName}[] = ...`: {this.token.toError()}");
+					throw new Compiler.Error($"`=` re-aims the `ref` `{boundName}`, so the right side must be a variable, field or element; to assign the value it refers to, write `{boundName}[] = ...`: {this.token.toError()}" + Compiler.guide("ref"));
 				validateRebindLifetime(rebound, this.nodeB, this.token);
 				recordBorrowSource(rebound, this.nodeB);
 				if (AccessAnalysis.refersToLiteral(this.nodeB)) rebound.refersToLiteral = true;
@@ -825,7 +825,7 @@ public class BinaryOperator : Operator
 
 		if (operatorKind != this.token.kind && this.token.line >= 0 && isConstTarget(this.nodeA))
 		{
-			throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}");
+			throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}" + Compiler.guide("const"));
 		}
 
 		if (this.token.kind is Token.Kind.EqualOperator or Token.Kind.PlusEqualOperator or Token.Kind.MinusEqualOperator or
@@ -911,14 +911,14 @@ public class BinaryOperator : Operator
 				}
 				if (this.token.line >= 0 && isConstAssignment(this.nodeA))
 				{
-					throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}");
+					throw new Compiler.Error($"Cannot assign to a `const` binding: {this.token.toError()}" + Compiler.guide("const"));
 				}
 
 				if (this.token.line >= 0) FreeScope.validateRefEscape(this.nodeA, this.nodeB, ownScope, this.token);
 
 				if (this.nodeA.findTail<Name>()?.define is GenericDefine { valueType: not null })
 				{
-					throw new Compiler.Error($"Cannot assign to a generic `def` parameter: {this.token.toError()}");
+					throw new Compiler.Error($"Cannot assign to a generic `def` parameter: {this.token.toError()}" + Compiler.guide("def"));
 				}
 
 				if (this.nodeA.findTail<Name>()?.define is DataDefine targetData)
@@ -949,13 +949,13 @@ public class BinaryOperator : Operator
 					{
 						if (targetVar.isDef())
 						{
-							throw new Compiler.Error($"Cannot assign to `def` constant: {this.token.toError()}");
+							throw new Compiler.Error($"Cannot assign to `def` constant: {this.token.toError()}" + Compiler.guide("def"));
 						}
 
 						if (this.token.line >= 0 && !targetVar.isCompilerGenerated && targetVar.isMember() && targetVar.isAspect() &&
 							!this.isAspectConstruction(ownScope))
 						{
-							throw new Compiler.Error($"Cannot overwrite an `entity`'s owned `aspect` member directly; mutate its fields instead: {this.token.toError()}");
+							throw new Compiler.Error($"Cannot overwrite an `entity`'s owned `aspect` member directly; mutate its fields instead: {this.token.toError()}" + Compiler.guide("entity"));
 						}
 					}
 				}

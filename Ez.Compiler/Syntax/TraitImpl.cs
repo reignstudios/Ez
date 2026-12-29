@@ -66,17 +66,17 @@ internal sealed class TraitImpl
 		var targetText = targetDefine.nameToken.toText();
 		var sourceText = sourceDefine.nameToken.toText();
 		if (targetDefine.isTrait() && targetDefine.usesMe)
-			throw new Compiler.Error($"`{targetText}` names `Me`, the type that implements it, so it is the constraint of a type parameter only and cannot be the type of a binding: {where.toError()}");
+			throw new Compiler.Error($"`{targetText}` names `Me`, the type that implements it, so it is the constraint of a type parameter only and cannot be the type of a binding: {where.toError()}" + Compiler.guide("trait"));
 		if (!targetDefine.isTrait())
-			throw new Compiler.Error($"A binding of the trait `{sourceText}` does not convert to `{targetText}`: it does not know the type of the instance it refers to: {where.toError()}");
+			throw new Compiler.Error($"A binding of the trait `{sourceText}` does not convert to `{targetText}`: it does not know the type of the instance it refers to: {where.toError()}" + Compiler.guide("trait"));
 		if (sourceDefine.isTrait())
-			throw new Compiler.Error($"A binding of the trait `{sourceText}` does not convert to the trait `{targetText}`. Convert the instance where its own type is known: {where.toError()}");
+			throw new Compiler.Error($"A binding of the trait `{sourceText}` does not convert to the trait `{targetText}`. Convert the instance where its own type is known: {where.toError()}" + Compiler.guide("trait"));
 		if (!sourceDefine.isStoreHeap() || sourceDefine.isMemory())
-			throw new Compiler.Error($"A binding of the trait `{targetText}` refers to an `object` or an `entity`, and `{sourceText}` is declared as `{sourceDefine.keyToken.toText()}`. Use the trait as the constraint of a type parameter instead: {where.toError()}");
+			throw new Compiler.Error($"A binding of the trait `{targetText}` refers to an `object` or an `entity`, and `{sourceText}` is declared as `{sourceDefine.keyToken.toText()}`. Use the trait as the constraint of a type parameter instead: {where.toError()}" + Compiler.guide("trait"));
 		if (sourceDefine.findTraitImpl(targetDefine) == null)
-			throw new Compiler.Error($"`{sourceText}` does not implement `{targetText}`. Write `impl {sourceText} as {targetText} {{ }}`: {where.toError()}");
+			throw new Compiler.Error($"`{sourceText}` does not implement `{targetText}`. Write `impl {sourceText} as {targetText} {{ }}`: {where.toError()}" + Compiler.guide("trait"));
 		if (sourceDefine.isGeneric())
-			throw new Compiler.Error($"A generic type such as `{sourceText}` cannot be given to a binding of a trait yet: {where.toError()}");
+			throw new Compiler.Error($"A generic type such as `{sourceText}` cannot be given to a binding of a trait yet: {where.toError()}" + Compiler.guide("trait"));
 	}
 
 	// The traits `type` has a table for: an `object` or `entity` that is not generic, for each trait it implements
@@ -216,7 +216,7 @@ internal sealed class TraitImpl
 				var mayFail = EffectAnalysis.mayFail(entry.Value);
 				if (!mayFail && !EffectAnalysis.mayFault(entry.Value)) continue;
 				var effect = mayFail ? "fail" : "fault";
-				throw new Compiler.Error($"`{entry.Value.nameToken.toText()}` implements `{describe(entry.Key)}` of the trait `{impl.trait.nameToken.toText()}` and may `{effect}`. A function of a trait cannot declare effects yet, so its implementations must handle them: {entry.Value.nameToken.toError()}");
+				throw new Compiler.Error($"`{entry.Value.nameToken.toText()}` implements `{describe(entry.Key)}` of the trait `{impl.trait.nameToken.toText()}` and may `{effect}`. A function of a trait cannot declare effects yet, so its implementations must handle them: {entry.Value.nameToken.toError()}" + Compiler.guide("trait"));
 			}
 		}
 	}
@@ -303,7 +303,7 @@ internal sealed class TraitImpl
 
 		var category = this.trait.traitCategory;
 		if (category != null && category.keyToken.kind != this.type.keyToken.kind)
-			throw new Compiler.Error($"`{traitName}` is a trait of `{(category.isEntity() ? "Entity" : "Object")}`, so only an `{category.keyToken.toText()}` implements it, and `{typeName}` is declared as `{this.type.keyToken.toText()}`: {this.token.toError()}");
+			throw new Compiler.Error($"`{traitName}` is a trait of `{(category.isEntity() ? "Entity" : "Object")}`, so only an `{category.keyToken.toText()}` implements it, and `{typeName}` is declared as `{this.type.keyToken.toText()}`: {this.token.toError()}" + Compiler.guide("trait"));
 
 		// A function the type already has is the one the trait uses, so the `impl` cannot write another.
 		foreach (var function in this.written)
@@ -316,7 +316,7 @@ internal sealed class TraitImpl
 					if (other == function || other.keyToken.kind != Token.Kind.FuncKeyword || other.meToken == null) continue;
 					if (!other.nameToken.isText(function.nameToken) || !TypeDefine.hasSameParameters(other, function)) continue;
 					if (owner == this.type)
-						throw new Compiler.Error($"`{typeName}` already has `{describe(other)}` ({other.nameToken.toError()}), and `{traitName}` uses that function. Remove this one: {function.nameToken.toError()}");
+						throw new Compiler.Error($"`{typeName}` already has `{describe(other)}` ({other.nameToken.toError()}), and `{traitName}` uses that function. Remove this one: {function.nameToken.toError()}" + Compiler.guide("trait"));
 					throw new Compiler.Error($"`{typeName}` has `{describe(other)}` from its base `{owner.nameToken.toText()}` ({other.nameToken.toError()}), and `{traitName}` uses that function. Replacing a base function is not supported yet: {function.nameToken.toError()}");
 				}
 			}
@@ -333,10 +333,10 @@ internal sealed class TraitImpl
 					var hint = sameName != null
 						? $" Its `{sameName.nameToken.toText()}` has other parameters ({sameName.nameToken.toError()})."
 						: "";
-					throw new Compiler.Error($"`{typeName}` does not implement `{traitName}`: it has no `{describe(wanted)}`.{hint} Write the function in `{typeName}` or in this `impl`: {this.token.toError()}");
+					throw new Compiler.Error($"`{typeName}` does not implement `{traitName}`: it has no `{describe(wanted)}`.{hint} Write the function in `{typeName}` or in this `impl`: {this.token.toError()}" + Compiler.guide("trait"));
 				}
 				if (!hasSameResult(found, wanted))
-					throw new Compiler.Error($"`{typeName}` does not implement `{traitName}`: `{found.nameToken.toText()}` must return what the trait declares, `{describe(wanted)}`: {found.nameToken.toError()}");
+					throw new Compiler.Error($"`{typeName}` does not implement `{traitName}`: `{found.nameToken.toText()}` must return what the trait declares, `{describe(wanted)}`: {found.nameToken.toError()}" + Compiler.guide("trait"));
 				this.functions[wanted] = found;
 			}
 		}
@@ -344,7 +344,7 @@ internal sealed class TraitImpl
 		foreach (var function in this.written)
 		{
 			if (this.functions.ContainsValue(function)) continue;
-			throw new Compiler.Error($"`{describe(function)}` is not a function of the trait `{traitName}`. An `impl ... as {traitName}` writes the functions of the trait only; put this one in `impl {typeName} {{ }}`: {function.nameToken.toError()}");
+			throw new Compiler.Error($"`{describe(function)}` is not a function of the trait `{traitName}`. An `impl ... as {traitName}` writes the functions of the trait only; put this one in `impl {typeName} {{ }}`: {function.nameToken.toError()}" + Compiler.guide("trait"));
 		}
 	}
 }

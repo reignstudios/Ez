@@ -316,7 +316,7 @@ internal static class AccessAnalysis
 			var fix = field.isMember()
 				? $"Change it through a function of `{field.ownDefine?.nameToken.toText()}`, or mark the field `@public`"
 				: "Change it through a function of that module, or mark it `@public`";
-			throw new Compiler.Error($"Cannot write {describe(field)} with {write.action}: `{function}` returns a borrow of it, and it is read-only outside the module family that declares it. {fix}: {write.token.toError()}");
+			throw new Compiler.Error($"Cannot write {describe(field)} with {write.action}: `{function}` returns a borrow of it, and it is read-only outside the module family that declares it. {fix}: {write.token.toError()}" + Compiler.guide("access"));
 		}
 	}
 
@@ -352,7 +352,7 @@ internal static class AccessAnalysis
 		if (token.isGenerated()) return; // Code the compiler makes is not checked.
 
 		if (!reportOnly && refersToLiteral(place))
-			throw new Compiler.Error($"Cannot change a text literal with {action}; `copy` it into a `var` first: {token.toError()}");
+			throw new Compiler.Error($"Cannot change a text literal with {action}; `copy` it into a `var` first: {token.toError()}" + Compiler.guide("copy"));
 
 		var blocked = findBlocked(place, user);
 		if (reportOnly)
@@ -378,7 +378,7 @@ internal static class AccessAnalysis
 		var fix = blocked.isMember()
 			? $"Change it through a function of `{blocked.ownDefine?.nameToken.toText()}`, or mark the field `@public`"
 			: "Change it through a function of that module, or mark it `@public`";
-		throw new Compiler.Error($"Cannot write {describe(blocked)} with {action}: it is read-only outside the module family that declares it. {fix}: {token.toError()}");
+		throw new Compiler.Error($"Cannot write {describe(blocked)} with {action}: it is read-only outside the module family that declares it. {fix}: {token.toError()}" + Compiler.guide("access"));
 	}
 
 	// Report mode: the first field or global on the path, whatever its access.

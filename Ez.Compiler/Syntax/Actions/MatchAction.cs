@@ -142,13 +142,13 @@ public class MatchAction : KeyAction
 
 		var kind = kindOf(typeName);
 		if (kind == MatchKind.None)
-			throw new Compiler.Error($"`match` requires an integer, `enum` or `Text` value: {this.keyToken.toError()}");
+			throw new Compiler.Error($"`match` requires an integer, `enum` or `Text` value: {this.keyToken.toError()}" + Compiler.guide("match"));
 
 		var seen = new List<Node>();
 		for (var index = 0; index < this.cases.Length; ++index)
 		{
 			if (this.cases[index].isElse && index + 1 != this.cases.Length)
-				throw new Compiler.Error($"`else` is the last branch of a `match`, and one comes after it: {this.cases[index + 1].definition.openToken.toError()}");
+				throw new Compiler.Error($"`else` is the last branch of a `match`, and one comes after it: {this.cases[index + 1].definition.openToken.toError()}" + Compiler.guide("match"));
 		}
 		foreach (var matchCase in this.cases)
 		{
@@ -156,24 +156,24 @@ public class MatchAction : KeyAction
 			{
 				var token = matchCase.definition.openToken;
 				if (TakeAction.unwrapParentheses(caseValue) is BinaryOperator { isFormattedText: true } formatted)
-					throw new Compiler.Error($"A `match` case must be a compile-time value, and a text literal with backticks around a value is built when it runs; write it as `r\"...\"` or `p\"...\"`: {formatted.token.toError()}");
+					throw new Compiler.Error($"A `match` case must be a compile-time value, and a text literal with backticks around a value is built when it runs; write it as `r\"...\"` or `p\"...\"`: {formatted.token.toError()}" + Compiler.guide("match"));
 				if (!isCaseValue(caseValue))
-					throw new Compiler.Error($"A `match` case must be a compile-time value: {token.toError()}");
+					throw new Compiler.Error($"A `match` case must be a compile-time value: {token.toError()}" + Compiler.guide("match"));
 
 				var caseTypeName = caseValue.getTypeName();
 				var isSameType = kindOf(caseTypeName) == kind;
 				if (kind == MatchKind.Enum && actualTypeDefine(caseTypeName) != typeDefine) isSameType = false;
 				if (kind == MatchKind.Text && TakeAction.unwrapParentheses(caseValue) is not TextLiteral) isSameType = false;
 				if (!isSameType)
-					throw new Compiler.Error($"A `match` case must have the type of the matched value, `{typeName!.token.toText()}`: {token.toError()}");
+					throw new Compiler.Error($"A `match` case must have the type of the matched value, `{typeName!.token.toText()}`: {token.toError()}" + Compiler.guide("match"));
 
 				if (kind == MatchKind.Integer && IntegerLiteral.overflowsInteger(caseValue, typeName))
-					throw new Compiler.Error($"A `match` case is outside the range of `{typeName!.token.toText()}`: {token.toError()}");
+					throw new Compiler.Error($"A `match` case is outside the range of `{typeName!.token.toText()}`: {token.toError()}" + Compiler.guide("match"));
 
 				foreach (var earlier in seen)
 				{
 					if (isSameCase(earlier, caseValue))
-						throw new Compiler.Error($"Duplicate `match` case: {token.toError()}");
+						throw new Compiler.Error($"Duplicate `match` case: {token.toError()}" + Compiler.guide("match"));
 				}
 				seen.Add(caseValue);
 			}

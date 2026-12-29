@@ -141,7 +141,7 @@ internal static class MutationAnalysis
 			if (receiver == null) continue;
 
 			if (BinaryOperator.isConstTarget(receiver))
-				throw new Compiler.Error($"Cannot call a mutating method on a `const` binding: {call.openToken.toError()}");
+				throw new Compiler.Error($"Cannot call a mutating method on a `const` binding: {call.openToken.toError()}" + Compiler.guide("const"));
 
 			var owner = (TypeDefine)call.funcDefine.ownDefine!;
 			if (!owner.isPointerWhenMember() && isTemporary(receiver))

@@ -144,7 +144,7 @@ public partial class Builder_C
 				{
 					// The shader language has this function itself: the call is written as its own.
 					if (define.keyToken.kind == Token.Kind.InitKeyword && (define.ownDefine is not TypeDefine made || !made.hasAttribute<GLSLAttribute>()))
-						throw new Compiler.Error($"`@GLSL` on an `init` means the type's own constructor in the shader language, so the type takes `@GLSL` with its name there as well: {define.keyToken.toError()}");
+						throw new Compiler.Error($"`@GLSL` on an `init` means the type's own constructor in the shader language, so the type takes `@GLSL` with its name there as well: {define.keyToken.toError()}" + Compiler.guide("GLSL"));
 					stage.mapped[symbol] = define;
 					continue;
 				}
@@ -184,7 +184,7 @@ public partial class Builder_C
 			foreach (var parameter in define.parameters)
 			{
 				if (parameter.isSpecializationParameter)
-					throw new Compiler.Error($"A shader cannot yet call a function that takes a type or a `def` as a parameter: {define.nameToken.toError()}");
+					throw new Compiler.Error($"A shader cannot yet call a function that takes a type or a `def` as a parameter: {define.nameToken.toError()}" + Compiler.guide("def"));
 			}
 		}
 

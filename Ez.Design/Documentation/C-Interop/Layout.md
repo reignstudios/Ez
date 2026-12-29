@@ -59,6 +59,6 @@ init main()
 
 ## Specification
 
-- [C interop and toolchain: Layout queries and `@C` layouts](../../Specification/CInterop.md#layout-queries-and-extern-layouts)
+- [C interop and toolchain: Layout queries and `@C` layouts](../../Specification/CInterop.md#layout-queries-and-c-layouts)
 - [Numeric types: Declaring numeric types](../../Specification/Numerics.md#declaring-numeric-types), for the layout of a number type
 - [Heap management and allocation: Allocators](../../Specification/Memory.md#allocators)

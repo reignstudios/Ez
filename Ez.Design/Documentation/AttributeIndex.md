@@ -95,6 +95,6 @@ These three declare the built-in kinds of number. The library uses them; a progr
 - `@autoCopy`: [Ownership operations: `copy`, `take` and `free`](../Specification/Ownership.md#copy-take-and-free)
 - `@unsafe`: [Bindings: Definite assignment, `@unsafe` and global facts](../Specification/Bindings.md#definite-assignment-unsafe-and-global-facts)
 - `@inline`: [Functions: `@inline`](../Specification/Functions.md#inline)
-- `@C`: [C interop and toolchain: `@C` declarations](../Specification/CInterop.md#extern-declarations) and [Layout queries and `@C` layouts](../Specification/CInterop.md#layout-queries-and-extern-layouts)
+- `@C`: [C interop and toolchain: `@C` declarations](../Specification/CInterop.md#c-declarations) and [Layout queries and `@C` layouts](../Specification/CInterop.md#layout-queries-and-c-layouts)
 - `@toParam` and `@noFormat`: [Type categories: `Text`](../Specification/Types.md#text) and [C interop and toolchain: C variadic functions](../Specification/CInterop.md#c-variadic-functions)
 - `@integer`, `@decimal`, `@boolean`: [Numeric types: Declaring numeric types](../Specification/Numerics.md#declaring-numeric-types) and [`Bool`](../Specification/Numerics.md#bool)

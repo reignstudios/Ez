@@ -558,7 +558,7 @@ internal static class ModuleLoader
 			entry = name;
 		}
 
-		if (entry == null) throw new Compiler.Error("No top-level module declares an `init main()` entry point.");
+		if (entry == null) throw new Compiler.Error("No top-level module declares an `init main()` entry point." + Compiler.guide("entryPoint"));
 		return entry;
 	}
 

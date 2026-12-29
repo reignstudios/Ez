@@ -1,0 +1,31 @@
+# `ez init`: writes an AGENTS.md that tells an agent to use `ez guide`.
+
+# No file yet: it is written, with the block between its two marks.
+in Fresh
+no-file AGENTS.md
+pass init
+output Wrote AGENTS.md
+file AGENTS.md
+text . <!-- ez:begin -->
+text . ez guide <term>
+text . GUIDE: ez guide <term>
+text . <!-- ez:end -->
+
+# A second run finds the block and writes nothing.
+keep AGENTS.md
+pass init
+output holds the current block
+same AGENTS.md
+
+# A file of the user is never changed: the block is printed to be added by hand.
+in Present
+keep AGENTS.md
+pass init
+output was not changed
+output <!-- ez:begin -->
+output ez guide <term>
+same AGENTS.md
+no-text . ez:begin
+
+# An argument it does not have.
+fail init Main

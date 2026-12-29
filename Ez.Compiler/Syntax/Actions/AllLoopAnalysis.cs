@@ -804,8 +804,8 @@ internal static class AllLoopAnalysis
 				{
 					var entity = all.entityBinding!.nameToken.toText();
 					if (path.freed.Value.Equals(free.keyToken))
-						throw new Compiler.Error($"This `free {entity}` is inside a loop, so it may run again for the same entity. Leave that loop after it, with `break`: {free.keyToken.toError()}");
-					throw new Compiler.Error($"`{entity}` may be freed already ({path.freed.Value.toError()}): {free.keyToken.toError()}");
+						throw new Compiler.Error($"This `free {entity}` is inside a loop, so it may run again for the same entity. Leave that loop after it, with `break`: {free.keyToken.toError()}" + Compiler.guide("freeScope"));
+					throw new Compiler.Error($"`{entity}` may be freed already ({path.freed.Value.toError()}): {free.keyToken.toError()}" + Compiler.guide("all"));
 				}
 				path.freed = free.keyToken;
 				continue;

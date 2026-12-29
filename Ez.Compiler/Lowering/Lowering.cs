@@ -466,7 +466,7 @@ internal sealed class Lowering
 
 			case LoweringMode.Initializer:
 				if (funcDef.hostRegistration.Length != 0 && initReports(funcDef))
-					throw new Compiler.Error($"The `init` of `{owner!.nameToken.toText()}` can fail, and a `piece` that holds aspects cannot take back its row yet. Handle the failure inside the `init`: {funcDef.keyToken.toError()}");
+					throw new Compiler.Error($"The `init` of `{owner!.nameToken.toText()}` can fail, and a `piece` that holds aspects cannot take back its row yet. Handle the failure inside the `init`: {funcDef.keyToken.toError()}" + Compiler.guide("init"));
 				var skipped = setup;
 				if (funcDef.delegates && funcDef.hostRegistration.Length != 0)
 				{
@@ -1432,7 +1432,7 @@ internal sealed class Lowering
 			{
 				// Only a field of a generic parameter's type gets here: the analysis has rejected every other one.
 				var reason = InitDefault.describeMissing(field, typeName);
-				throw new Compiler.Error($"`{field.nameToken.toText()}` of `{owner.nameToken.toText()}` is left to its default, and here {reason}; assign it in the `init`: {field.nameToken.toError()}");
+				throw new Compiler.Error($"`{field.nameToken.toText()}` of `{owner.nameToken.toText()}` is left to its default, and here {reason}; assign it in the `init`: {field.nameToken.toError()}" + Compiler.guide("init"));
 			}
 
 			var fieldType = this.lowerType(typeName);
@@ -2601,7 +2601,7 @@ internal sealed class Lowering
 			}
 			// A `ref` of an inline type already reads as the storage it refers to.
 			if (referred.kind != IrValueKind.Read || referred.place!.kind != IrPlaceKind.Target)
-				throw new Compiler.Error($"`[]` needs a pointer or a `ref` of a value type before it: {valueOf.openToken.toError()}");
+				throw new Compiler.Error($"`[]` needs a pointer or a `ref` of a value type before it: {valueOf.openToken.toError()}" + Compiler.guide("ref"));
 			return referred;
 		}
 
@@ -2944,7 +2944,7 @@ internal sealed class Lowering
 		var sourceLayout = MemoryLayout.resolve(sourceName);
 		var targetLayout = MemoryLayout.resolve(targetName);
 		if (sourceLayout.size != targetLayout.size || sourceLayout.alignment != targetLayout.alignment)
-			throw new Compiler.Error($"Aggregate `@autoCast` requires equal size and alignment: {targetName.token.toError()}");
+			throw new Compiler.Error($"Aggregate `@autoCast` requires equal size and alignment: {targetName.token.toError()}" + Compiler.guide("autoCast"));
 
 		return IrValue.reinterpret(this.lowerValue(source), this.lowerType(targetName));
 	}
@@ -3713,7 +3713,7 @@ internal sealed class Lowering
 
 	private void lowerByLoop(AllAction all)
 	{
-		if (this.sliceLoop != null) throw new Compiler.Error($"An `all ... by` loop inside another is not supported: {all.byToken.toError()}");
+		if (this.sliceLoop != null) throw new Compiler.Error($"An `all ... by` loop inside another is not supported: {all.byToken.toError()}" + Compiler.guide("by"));
 		if (this.expansion != null) throw new Compiler.Error($"An `all ... by` loop in an iterator is not supported yet: {all.byToken.toError()}");
 
 		var around = this.function;
@@ -3854,7 +3854,7 @@ internal sealed class Lowering
 			if (statement.kind == IrStatementKind.Return || (statement.kind == IrStatementKind.Break && !labels.Contains(statement.label)))
 			{
 				var where = statement.token != null ? statement.token.Value.toError() : all.byToken.toError();
-				throw new Compiler.Error($"The body of an `all ... by` loop runs on other threads, so nothing in it leaves the function around the loop: no `return`, and no `fail` or `fault` that is not handled in the body: {where}");
+				throw new Compiler.Error($"The body of an `all ... by` loop runs on other threads, so nothing in it leaves the function around the loop: no `return`, and no `fail` or `fault` that is not handled in the body: {where}" + Compiler.guide("by"));
 			}
 			if (statement.place != null) statement.place = this.outlinePlace(statement.place, own, captured, pointers, worker);
 			if (statement.value != null) statement.value = this.outlineValue(statement.value, own, captured, pointers, worker);

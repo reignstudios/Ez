@@ -11,7 +11,7 @@ public sealed class FreeScope(Module? module, KeyDefine? owner, CodeScope? scope
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
-		if (this.ownDefine is not FuncDefine) throw new Compiler.Error($"`{this.keyToken.toText()}` scopes must be inside a function: {this.keyToken.toError()}");
+		if (this.ownDefine is not FuncDefine) throw new Compiler.Error($"`{this.keyToken.toText()}` scopes must be inside a function: {this.keyToken.toError()}" + Compiler.guide("freeScope"));
 
 		if (this.lockTargets != null && this.locks.Count == 0)
 		{
@@ -24,9 +24,9 @@ public sealed class FreeScope(Module? module, KeyDefine? owner, CodeScope? scope
 				Node tail = TakeAction.unwrapParentheses(target);
 				if (tail is DotOperator dot) tail = dot.nodeB;
 				if (tail is not Name { define: VarDefine variable } || tail is TypeName || !variable.hasAttribute<SharedAttribute>())
-					throw new Compiler.Error($"`lock` takes a module-level `var` that is marked `@shared`: {this.keyToken.toError()}");
+					throw new Compiler.Error($"`lock` takes a module-level `var` that is marked `@shared`: {this.keyToken.toError()}" + Compiler.guide("lock"));
 				if (this.locks.Contains(variable))
-					throw new Compiler.Error($"`{variable.nameToken.toText()}` is named twice in this `lock`: {this.keyToken.toError()}");
+					throw new Compiler.Error($"`{variable.nameToken.toText()}` is named twice in this `lock`: {this.keyToken.toError()}" + Compiler.guide("freeScope"));
 				this.locks.Add(variable);
 			}
 		}
@@ -124,7 +124,7 @@ public sealed class FreeScope(Module? module, KeyDefine? owner, CodeScope? scope
 			if (!rebinds && !carriesBorrow(type)) return;
 			if (free.declares(local)) return;
 
-			throw new Compiler.Error($"A `ref` assigned inside a `{free.keyToken.toText()}` scope cannot outlive it; `{local.nameToken.toText()}` is declared outside the scope: {token.toError()}");
+			throw new Compiler.Error($"A `ref` assigned inside a `{free.keyToken.toText()}` scope cannot outlive it; `{local.nameToken.toText()}` is declared outside the scope: {token.toError()}" + Compiler.guide("ref"));
 		}
 
 		if (target is DotOperator dot && dot.nodeB is Name { define: VarDefine field } && field.isMember() && field.isRef())
@@ -138,7 +138,7 @@ public sealed class FreeScope(Module? module, KeyDefine? owner, CodeScope? scope
 			if (root is Name { isMe: false, define: VarDefine owner } rootName && rootName is not TypeName &&
 				owner.isVar() && free.declares(owner)) return;
 
-			throw new Compiler.Error($"A `ref` field assigned inside a `{free.keyToken.toText()}` scope cannot outlive it; its tuple must be a `var` local of the scope: {token.toError()}");
+			throw new Compiler.Error($"A `ref` field assigned inside a `{free.keyToken.toText()}` scope cannot outlive it; its tuple must be a `var` local of the scope: {token.toError()}" + Compiler.guide("ref"));
 		}
 	}
 
@@ -162,7 +162,7 @@ public sealed class FreeScope(Module? module, KeyDefine? owner, CodeScope? scope
 		if (!isBorrow && !carriesBorrow(type)) return;
 
 		if (enclosing.isLock())
-			throw new Compiler.Error($"A `ref` result cannot leave a `lock` scope: what it refers to is no longer locked. Return a value, or take the lock in the caller: {action.keyToken.toError()}");
-		throw new Compiler.Error($"A `ref` result cannot leave a `free` scope, which drains first; move the `{action.keyToken.toText()}` after the scope: {action.keyToken.toError()}");
+			throw new Compiler.Error($"A `ref` result cannot leave a `lock` scope: what it refers to is no longer locked. Return a value, or take the lock in the caller: {action.keyToken.toError()}" + Compiler.guide("ref"));
+		throw new Compiler.Error($"A `ref` result cannot leave a `free` scope, which drains first; move the `{action.keyToken.toText()}` after the scope: {action.keyToken.toError()}" + Compiler.guide("ref"));
 	}
 }

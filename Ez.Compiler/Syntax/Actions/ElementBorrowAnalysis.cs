@@ -385,7 +385,7 @@ internal static class ElementBorrowAnalysis
 
 			case Name name:
 				if (name is not TypeName && name.define is DataDefine data && state.borrows.TryGetValue(data, out var borrow) && borrow.isMoved)
-					throw new Compiler.Error($"Cannot use `{name.token.toText()}`: it refers to an item of `{borrow.collectionText}`, and `{borrow.movedBy.toText()}` on line {borrow.movedBy.line} may have moved the items. Index `{borrow.collectionText}` again after that call: {name.token.toError()}");
+					throw new Compiler.Error($"Cannot use `{name.token.toText()}`: it refers to an item of `{borrow.collectionText}`, and `{borrow.movedBy.toText()}` on line {borrow.movedBy.line} may have moved the items. Index `{borrow.collectionText}` again after that call: {name.token.toError()}" + Compiler.guide("ref"));
 				return;
 
 			case Call { funcDefine: not null } call:

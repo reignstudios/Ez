@@ -125,13 +125,38 @@ public class Compiler
 
 	// ---
 
+	// The last line of an error that names a term: `GUIDE: ez guide take`. Written at the end of the message,
+	// as in `new Error($"...{token.toError()}" + guide("take"))`. `ez guide -check` reads these calls from the
+	// source and reports a word that is no term of `Ez.Design/Terminology`.
+	internal const string guideMark = "\nGUIDE: ez guide ";
+
+	public static string guide(string term)
+	{
+		return guideMark + term;
+	}
+
 	// A sentence added to an error raised while it is set: what the compiler was working on.
 	[System.ThreadStatic] internal static string? errorContext;
 
 	public class Error : Exception
 	{
-		public Error(string message) : base($"\n--- ---------- ---\nERROR in {stageString()}\n{message}{(errorContext != null ? "\n" + errorContext : "")}\n--- ---------- ---")
+		public Error(string message) : base($"\n--- ---------- ---\nERROR in {stageString()}\n{withoutGuide(message)}{(errorContext != null ? "\n" + errorContext : "")}{guideLine(message)}\n--- ---------- ---")
 		{ }
+
+		// The guide line of a message is printed last, after the context.
+		private static string withoutGuide(string message)
+		{
+			var at = message.IndexOf(guideMark, StringComparison.Ordinal);
+			if (at < 0) return message;
+			return message.Substring(0, at);
+		}
+
+		private static string guideLine(string message)
+		{
+			var at = message.IndexOf(guideMark, StringComparison.Ordinal);
+			if (at < 0) return "";
+			return message.Substring(at);
+		}
 
 		private static string stageString()
 		{
@@ -290,8 +315,8 @@ public class Compiler
 			}
 		}
 
-		if (mainModule == null) throw new Error("No top-level module declares an `init main()` entry point.");
-		if (mainModule.entryPoint == null) throw new Error($"Module '{mainModule.textPath()}' has no `init main()` entry point.");
+		if (mainModule == null) throw new Error("No top-level module declares an `init main()` entry point." + Compiler.guide("entryPoint"));
+		if (mainModule.entryPoint == null) throw new Error($"Module '{mainModule.textPath()}' has no `init main()` entry point." + Compiler.guide("entryPoint"));
 		
 		resolveOutputPaths(mainModule.configFiles, buildDirectory, cacheDirectory, out var buildPath, out var cachePath);
 

@@ -751,7 +751,7 @@ public struct Parser
 		{
 			var castToken = this.token;
 			if (!isTypeNode(node))
-				throw new Compiler.Error($"`::` requires a type on its left, as in `Type::value`: {castToken.toError()}");
+				throw new Compiler.Error($"`::` requires a type on its left, as in `Type::value`: {castToken.toError()}" + Compiler.guide("cast"));
 			this.readNextToken();
 			var operand = this.parsePostfixNode(ownModule, ownDefine, ownScope);
 			return new BinaryOperator(castToken, operand, node);
@@ -843,7 +843,7 @@ public struct Parser
 			case Token.Kind.ConstKeyword:
 				var constType = this.tryParseTypeNode()!;
 				if (this.token.kind != Token.Kind.CastOperator)
-					throw new Compiler.Error($"Expected `::` after a `const` type in an expression: {this.token.toError()}");
+					throw new Compiler.Error($"Expected `::` after a `const` type in an expression: {this.token.toError()}" + Compiler.guide("cast"));
 				return constType;
 
 			case Token.Kind.NoneLiteral:
@@ -1249,7 +1249,7 @@ public struct Parser
 			if (this.token.kind == Token.Kind.VarArgsOperator)
 			{
 				if (parameters.Length == 0)
-					throw new Compiler.Error($"A named parameter is required before `...`: {this.token.toError()}");
+					throw new Compiler.Error($"A named parameter is required before `...`: {this.token.toError()}" + Compiler.guide("variadic"));
 				parameters = parameters.Add(this.parseVarArgsParameter(ownModule, ownDefine, ownScope));
 				break;
 			}
@@ -1268,7 +1268,7 @@ public struct Parser
 	{
 		var operToken = this.readNextExpectedToken(Token.Kind.VarArgsOperator);
 		if (this.token.kind != Token.Kind.CloseParameter)
-			throw new Compiler.Error($"`...` must be the last parameter: {operToken.toError()}");
+			throw new Compiler.Error($"`...` must be the last parameter: {operToken.toError()}" + Compiler.guide("variadic"));
 
 		return new VarArgsParamDefine(ownModule, ownDefine, ownScope, operToken);
 	}
@@ -1329,7 +1329,7 @@ public struct Parser
 		if (nameToken.kind == Token.Kind.LowerCaseWord && this.token.kind == Token.Kind.LessThanOperator)
 		{
 			if (keyToken?.kind == Token.Kind.DefKeyword)
-				throw new Compiler.Error($"A `def` parameter cannot declare a type parameter: {this.token.toError()}");
+				throw new Compiler.Error($"A `def` parameter cannot declare a type parameter: {this.token.toError()}" + Compiler.guide("def"));
 			this.readNextToken();
 			var typeToken = this.token;
 			if (typeToken.kind != Token.Kind.UpperCaseWord)
@@ -1486,7 +1486,7 @@ public struct Parser
 			var written = this.parseVarKeyword(ownModule, null, ownScope);
 			this.isTraitDeclaration = false;
 			if (written is not VarDefine { meToken: not null } field || field.keyToken.kind != Token.Kind.VarKeyword)
-				throw new Compiler.Error($"A `trait` declares functions, and fields as `var me.name Type`: {startParser.token.toError()}");
+				throw new Compiler.Error($"A `trait` declares functions, and fields as `var me.name Type`: {startParser.token.toError()}" + Compiler.guide("trait"));
 			foreach (var other in fieldTrait.traitFields)
 			{
 				if (other.name.isText(field.nameToken))
@@ -1584,7 +1584,7 @@ public struct Parser
 				throw new Compiler.Error($"Fields declared together have one type, written after them: `var me.{names[0].toText()}|{names[1].toText()} Type`: {bar.toError()}");
 			var attributes = each.tryParseAttributes();
 			if (each.token.kind == Token.Kind.EqualOperator)
-				throw new Compiler.Error($"Fields declared together take no value; assign each in `init`: {each.token.toError()}");
+				throw new Compiler.Error($"Fields declared together take no value; assign each in `init`: {each.token.toError()}" + Compiler.guide("init"));
 
 			var field = new VarDefine(ownModule, ownDefine, ownScope, keyToken, meToken, names[i], typeName, attributes, null);
 			field.swizzleGroup = group;
@@ -1609,7 +1609,7 @@ public struct Parser
 			throw new Compiler.Error($"A node (`var me.{nameToken.toText()} {{ ... }}`) is declared in a type: {nameToken.toError()}");
 		var isNested = owner.nodeHost != null;
 		if (!isNested && owner.keyToken.kind is not (Token.Kind.EntityKeyword or Token.Kind.ObjectKeyword or Token.Kind.PieceKeyword))
-			throw new Compiler.Error($"A node is part of an `entity`, an `object` or a `piece`, not of a `{owner.keyToken.toText()}`: {nameToken.toError()}");
+			throw new Compiler.Error($"A node is part of an `entity`, an `object` or a `piece`, not of a `{owner.keyToken.toText()}`: {nameToken.toError()}" + Compiler.guide("entity"));
 		if (owner.name.genericArgs != null)
 			throw new Compiler.Error($"A generic type cannot have nodes yet: {nameToken.toError()}");
 
@@ -1856,10 +1856,10 @@ public struct Parser
 				throw new Compiler.Error($"A module can only declare one entry point: {keyToken.toError()}");
 			this.readNextToken(true);
 			if (this.token.kind != Token.Kind.LowerCaseWord || this.token.toText() != "main")
-				throw new Compiler.Error($"The entry point of a program is written `init main()`: {keyToken.toError()}");
+				throw new Compiler.Error($"The entry point of a program is written `init main()`: {keyToken.toError()}" + Compiler.guide("entryPoint"));
 			this.readNextToken(true);
 			if (this.token.kind != Token.Kind.OpenParameter || this.parseFuncParameters(ownModule, ownDefine, ownScope).Length != 0)
-				throw new Compiler.Error($"The entry point takes no arguments: `init main()`: {keyToken.toError()}");
+				throw new Compiler.Error($"The entry point takes no arguments: `init main()`: {keyToken.toError()}" + Compiler.guide("entryPoint"));
 			var entry = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, null, this.makeHiddenInvalidToken(), null, null, null);
 			if (this.token.kind != Token.Kind.OpenBrace)
 				throw new Compiler.Error($"A module entry point requires a body: {keyToken.toError()}");
@@ -1880,7 +1880,7 @@ public struct Parser
 		var isDefine = isNamed && this.token.kind == Token.Kind.EqualOperator;
 		var parameters = isDefine ? null : this.parseFuncParameters(ownModule, ownDefine, ownScope);
 		if (ownDefine is TypeDefine { nodeHost: not null } && (isNamed || parameters == null || parameters.Length != 0))
-			throw new Compiler.Error($"A node is set up with its host, so its `init` takes no arguments and has no name: `init() {{ ... }}`: {keyToken.toError()}");
+			throw new Compiler.Error($"A node is set up with its host, so its `init` takes no arguments and has no name: `init() {{ ... }}`: {keyToken.toError()}" + Compiler.guide("init"));
 		var typeNode = (ownDefine is TypeDefine ownerTypeDefine)
 			? ownerTypeDefine.makeSelfTypeName()
 			: throw new Compiler.Error($"Invalid hidden type node define: {this.token.toError()}");
@@ -1914,14 +1914,14 @@ public struct Parser
 		// Inside a type, `impl as Trait { ... }` implements the trait for that type.
 		var selfType = owner as TypeDefine;
 		if (module == null || (owner is not Module && selfType == null) || scope == null)
-			throw new Compiler.Error($"`impl` requires module scope: {keyword.toError()}");
+			throw new Compiler.Error($"`impl` requires module scope: {keyword.toError()}" + Compiler.guide("impl"));
 		this.readNextToken(true);
 
 		Node? target = null;
-		if (selfType == null) target = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected a type after `impl`: {keyword.toError()}");
+		if (selfType == null) target = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected a type after `impl`: {keyword.toError()}" + Compiler.guide("impl"));
 		else if (this.token.kind == Token.Kind.MeKeyword) return this.parseNodeImpl(module, selfType, scope, keyword);
 		else if (this.token.kind != Token.Kind.LowerCaseWord || !this.token.isText("as"))
-			throw new Compiler.Error($"Inside a type, `impl` is written `impl as SomeTrait {{ ... }}`, or `impl me.node {{ ... }}` for a node of the type. An `impl` of another type goes at module scope: {keyword.toError()}");
+			throw new Compiler.Error($"Inside a type, `impl` is written `impl as SomeTrait {{ ... }}`, or `impl me.node {{ ... }}` for a node of the type. An `impl` of another type goes at module scope: {keyword.toError()}" + Compiler.guide("impl"));
 
 		// `impl Type as Trait { ... }` implements a trait for the type.
 		Node? trait = null;
@@ -1933,7 +1933,7 @@ public struct Parser
 		}
 
 		if (this.token.kind != Token.Kind.OpenBrace)
-			throw new Compiler.Error($"Expected an `impl` body: {this.token.toError()}");
+			throw new Compiler.Error($"Expected an `impl` body: {this.token.toError()}" + Compiler.guide("impl"));
 		
 		var bodyParser = this;
 		this.skipBody("`impl` body", keyword);
@@ -1965,7 +1965,7 @@ public struct Parser
 		this.nodePath = ownPath;
 		while (this.token.kind != Token.Kind.OpenBrace && !this.isDone) this.readNextToken();
 		if (this.token.kind != Token.Kind.OpenBrace)
-			throw new Compiler.Error($"Expected an `impl` body: {this.token.toError()}");
+			throw new Compiler.Error($"Expected an `impl` body: {this.token.toError()}" + Compiler.guide("impl"));
 		this.skipBody("`impl` body", keyword);
 		ImplBlock.pendingNodes.Add(new ImplBlock.PendingNode { parser = startParser, module = module, selfType = selfType, scope = scope, keyword = keyword });
 		return new ImplBlock(keyword, module, scope, null, null, this);
@@ -2041,9 +2041,9 @@ public struct Parser
 		if (node == selfType)
 			throw new Compiler.Error($"`impl {written}` names no node. Name one, as in `impl {written}.body {{ ... }}`: {start.toError()}");
 		if (this.token.kind != Token.Kind.OpenBrace)
-			throw new Compiler.Error($"Expected an `impl` body: {this.token.toError()}");
+			throw new Compiler.Error($"Expected an `impl` body: {this.token.toError()}" + Compiler.guide("impl"));
 		if (node.definition is not CodeScope target)
-			throw new Compiler.Error($"`impl` requires a node with a body: {keyword.toError()}");
+			throw new Compiler.Error($"`impl` requires a node with a body: {keyword.toError()}" + Compiler.guide("impl"));
 
 		// The body is parsed as the node's own: `it` is the node, `me` its host.
 		// Inside a node that a trait declares, `me` stays the type that takes the trait.
@@ -2063,7 +2063,7 @@ public struct Parser
 		{
 			if (member is ImplBlock) continue;
 			if (member is not VarDefine && member is not FuncDefine && member is not TypeDefine { nodeHost: not null })
-				throw new Compiler.Error($"Only fields, nodes and functions are allowed in the `impl` of a node: {keyword.toError()}");
+				throw new Compiler.Error($"Only fields, nodes and functions are allowed in the `impl` of a node: {keyword.toError()}" + Compiler.guide("impl"));
 			((NamedDefine)member).ownScope = target;
 			target.addNode(member);
 		}
@@ -2082,27 +2082,27 @@ public struct Parser
 				!type.isEntity() &&
 				!type.isAspect()
 			) || type.hasAttribute<CAttribute>())
-			throw new Compiler.Error($"`fini` requires a non-extern object, memory, entity, aspect, piece, or tuple type: {keyword.toError()}");
+			throw new Compiler.Error($"`fini` requires a non-extern object, memory, entity, aspect, piece, or tuple type: {keyword.toError()}" + Compiler.guide("fini"));
 		
 		if (type.finalizer != null)
-			throw new Compiler.Error($"A type can declare only one `fini`: {keyword.toError()}");
+			throw new Compiler.Error($"A type can declare only one `fini`: {keyword.toError()}" + Compiler.guide("fini"));
 		
 		this.readNextToken(true);
 		
 		if (this.token.kind != Token.Kind.OpenParameter)
-			throw new Compiler.Error($"Expected `()` after `fini`: {this.token.toError()}");
+			throw new Compiler.Error($"Expected `()` after `fini`: {this.token.toError()}" + Compiler.guide("fini"));
 		
 		this.readNextToken(true);
 		
 		if (this.token.kind != Token.Kind.CloseParameter)
-			throw new Compiler.Error($"`fini` takes no parameters: {this.token.toError()}");
+			throw new Compiler.Error($"`fini` takes no parameters: {this.token.toError()}" + Compiler.guide("fini"));
 		
 		this.readNextToken(true);
 		
 		var finiAttrs = this.tryParseAttributes();
 		var function = new FuncDefine(ownModule, type, ownScope, keyword, Token.MeKeyword, TypeDefine.finiName, null, null, finiAttrs);
 		if (this.tryParseDefinition(ownModule, function, ownScope) is not CodeScope body)
-			throw new Compiler.Error($"`fini` requires a body: {keyword.toError()}");
+			throw new Compiler.Error($"`fini` requires a body: {keyword.toError()}" + Compiler.guide("fini"));
 		
 		function.setDefinition(body);
 		type.finalizer = function;
@@ -2128,20 +2128,20 @@ public struct Parser
 		var keyword = this.token;
 
 		if (ownDefine is not TypeDefine type || !type.isOwningInlineType() || type.hasAttribute<CAttribute>())
-			throw new Compiler.Error($"A `copy` member requires a non-extern `piece` or `tuple` type: {keyword.toError()}");
+			throw new Compiler.Error($"A `copy` member requires a non-extern `piece` or `tuple` type: {keyword.toError()}" + Compiler.guide("copy"));
 
 		if (type.copier != null)
-			throw new Compiler.Error($"A type can declare only one `copy`: {keyword.toError()}");
+			throw new Compiler.Error($"A type can declare only one `copy`: {keyword.toError()}" + Compiler.guide("copy"));
 
 		this.readNextToken(true);
 
 		if (this.token.kind != Token.Kind.OpenParameter)
-			throw new Compiler.Error($"Expected `()` after `copy`: {this.token.toError()}");
+			throw new Compiler.Error($"Expected `()` after `copy`: {this.token.toError()}" + Compiler.guide("copy"));
 
 		this.readNextToken(true);
 
 		if (this.token.kind != Token.Kind.CloseParameter)
-			throw new Compiler.Error($"`copy` takes no parameters: the new record is `me`, with its fields already copied: {this.token.toError()}");
+			throw new Compiler.Error($"`copy` takes no parameters: the new record is `me`, with its fields already copied: {this.token.toError()}" + Compiler.guide("copy"));
 
 		this.readNextToken(true);
 
@@ -2150,7 +2150,7 @@ public struct Parser
 		funcKeyword.kind = Token.Kind.FuncKeyword;
 		var function = new FuncDefine(ownModule, type, ownScope, funcKeyword, Token.MeKeyword, TypeDefine.copierName, null, null, copyAttrs);
 		if (this.tryParseDefinition(ownModule, function, ownScope) is not CodeScope body)
-			throw new Compiler.Error($"`copy` requires a body: {keyword.toError()}");
+			throw new Compiler.Error($"`copy` requires a body: {keyword.toError()}" + Compiler.guide("copy"));
 
 		function.setDefinition(body);
 		type.copier = function;
@@ -2164,10 +2164,10 @@ public struct Parser
 		var keyword = this.token;
 
 		if (ownDefine is not TypeDefine type || !type.isOwningInlineType() || type.hasAttribute<CAttribute>())
-			throw new Compiler.Error($"A `send` member requires a non-extern `piece` or `tuple` type: {keyword.toError()}");
+			throw new Compiler.Error($"A `send` member requires a non-extern `piece` or `tuple` type: {keyword.toError()}" + Compiler.guide("send"));
 
 		if (type.sender != null)
-			throw new Compiler.Error($"A type can declare only one `send`: {keyword.toError()}");
+			throw new Compiler.Error($"A type can declare only one `send`: {keyword.toError()}" + Compiler.guide("send"));
 
 		this.readNextToken(true);
 		this.readNextToken(true);
@@ -2178,7 +2178,7 @@ public struct Parser
 		funcKeyword.kind = Token.Kind.FuncKeyword;
 		var function = new FuncDefine(ownModule, type, ownScope, funcKeyword, Token.MeKeyword, TypeDefine.senderName, null, null, sendAttrs);
 		if (this.tryParseDefinition(ownModule, function, ownScope) is not CodeScope body)
-			throw new Compiler.Error($"`send` requires a body: {keyword.toError()}");
+			throw new Compiler.Error($"`send` requires a body: {keyword.toError()}" + Compiler.guide("send"));
 
 		function.setDefinition(body);
 		type.sender = function;
@@ -2289,7 +2289,7 @@ public struct Parser
 		}
 		
 		if (keyToken.kind == Token.Kind.IterKeyword && (returnDefine == null || nameToken.kind != Token.Kind.LowerCaseWord))
-			throw new Compiler.Error($"`iter` requires a name and a yield type: {keyToken.toError()}");
+			throw new Compiler.Error($"`iter` requires a name and a yield type: {keyToken.toError()}" + Compiler.guide("iter"));
 		
 		var implicitOperatorReturn =
 			returnDefine == null &&
@@ -2318,9 +2318,9 @@ public struct Parser
 			// Whether a function is written with `me` depends on what takes the trait, a type or a module, which is known later.
 			if (keyToken.kind != Token.Kind.FuncKeyword || (meToken == null && nameToken.kind != Token.Kind.LowerCaseWord) ||
 				(nameToken.kind != Token.Kind.LowerCaseWord && nameToken.kind != Token.Kind.IsEqualOperator))
-				throw new Compiler.Error($"A `trait` declares member functions only, as `func me.name(...)`: {nameToken.toError()}");
+				throw new Compiler.Error($"A `trait` declares member functions only, as `func me.name(...)`: {nameToken.toError()}" + Compiler.guide("trait"));
 			if (funcDefinition != null)
-				throw new Compiler.Error($"A function of a `trait` is a declaration, or has a default body in braces: {nameToken.toError()}");
+				throw new Compiler.Error($"A function of a `trait` is a declaration, or has a default body in braces: {nameToken.toError()}" + Compiler.guide("trait"));
 		}
 		else if (funcDefinition == null && !hasCAttribute(funcAttrs) && !hasCAttribute(ownDefine?.attributes))
 		{
@@ -2339,7 +2339,7 @@ public struct Parser
 			);
 		
 		if (keyToken.kind == Token.Kind.IterKeyword && funcDefinition is not CodeScope)
-			throw new Compiler.Error($"`iter` requires a body: {keyToken.toError()}");
+			throw new Compiler.Error($"`iter` requires a body: {keyToken.toError()}" + Compiler.guide("iter"));
 		
 		funcDefine.setDefinition(funcDefine.lowerAlias(funcDefinition));
 
@@ -2392,9 +2392,9 @@ public struct Parser
 		{
 			this.readNextToken();
 			if (this.token.kind != Token.Kind.OpenParameter)
-				throw new Compiler.Error($"Expected `(` after `@autoCast`: {this.token.toError()}");
+				throw new Compiler.Error($"Expected `(` after `@autoCast`: {this.token.toError()}" + Compiler.guide("autoCast"));
 			this.readNextToken();
-			var target = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected a type in `@autoCast`: {this.token.toError()}");
+			var target = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected a type in `@autoCast`: {this.token.toError()}" + Compiler.guide("autoCast"));
 			this.readAtrributeStop();
 			return new AutoCastAttribute(target);
 		}
@@ -2402,7 +2402,7 @@ public struct Parser
 		{
 			case Token.Kind.LowerCaseWord:
 				if (this.token.isText("extern"))
-					throw new Compiler.Error($"`@extern` is written `@C`: {this.token.toError()}");
+					throw new Compiler.Error($"`@extern` is written `@C`: {this.token.toError()}" + Compiler.guide("C"));
 				else if (this.token.isText(Lexer.unsetAttribute)) return parseUnsetAttribute();
 				else if (this.token.isText("unsafe"))
 				{
@@ -2603,7 +2603,7 @@ public struct Parser
 			this.readNextToken();
 			if (this.token.kind == Token.Kind.ConstKeyword)
 			{
-				throw new Compiler.Error($"Duplicate `const`: {this.token.toError()}");
+				throw new Compiler.Error($"Duplicate `const`: {this.token.toError()}" + Compiler.guide("const"));
 			}
 		}
 
@@ -2770,7 +2770,7 @@ public struct Parser
 					throw new Compiler.Error($"Expected `{{` after a `match` case: {this.token.toError()}");
 				values = values.Add(this.parseNode(ownModule, ownDefine, ownScope, int.MaxValue));
 			}
-			if (values.Length == 0) throw new Compiler.Error($"Expected a `match` case value: {this.token.toError()}");
+			if (values.Length == 0) throw new Compiler.Error($"Expected a `match` case value: {this.token.toError()}" + Compiler.guide("match"));
 
 			var definition = this.parseLocalScope(ownModule, ownDefine);
 			cases = cases.Add(new MatchCase(values, definition));
@@ -2822,7 +2822,7 @@ public struct Parser
 		{
 			this.readNextToken();
 			if (this.token.kind == Token.Kind.MultiplyOperator) this.readNextToken();
-			else by = this.tryParseOptionalNode(ownModule, ownDefine, ownScope) ?? throw new Compiler.Error($"Expected a number of rows or `*` after `by`: {byToken.toError()}");
+			else by = this.tryParseOptionalNode(ownModule, ownDefine, ownScope) ?? throw new Compiler.Error($"Expected a number of rows or `*` after `by`: {byToken.toError()}" + Compiler.guide("by"));
 		}
 
 		var definition = this.parseLocalScope(ownModule, ownDefine);
@@ -2854,7 +2854,7 @@ public struct Parser
 				// `!up Place`: leaves out the nodes that have a node above with the aspect.
 				var isAbove = this.token.kind == Token.Kind.LowerCaseWord && this.token.isText("up");
 				if (isAbove) this.readNextToken();
-				var type = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected an aspect type after `!` in an `all` loop: {mark.toError()}");
+				var type = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected an aspect type after `!` in an `all` loop: {mark.toError()}" + Compiler.guide("all"));
 				if (isAbove) excludedAbove.Add(type);
 				else excluded.Add(type);
 				if (this.token.kind == Token.Kind.CommaOperator) this.readNextToken();
@@ -2872,7 +2872,7 @@ public struct Parser
 			}
 
 			var parameter = this.parseFuncParameter(ownModule, ownDefine, ownScope, out var inferred);
-			if (inferred != null) throw new Compiler.Error($"An `all` loop cannot declare a type parameter: {inferred.nameToken.toError()}");
+			if (inferred != null) throw new Compiler.Error($"An `all` loop cannot declare a type parameter: {inferred.nameToken.toError()}" + Compiler.guide("all"));
 			parameter.isUp = isUp;
 			// The `?` of `up parent Place?` belongs to the binding the loop makes, not to the parameter.
 			if (isUp) parameter.takeOptionalUp();
@@ -2914,7 +2914,7 @@ public struct Parser
 
 		this.rejectFormattedText("`fatal`");
 		if (this.token.kind != Token.Kind.TextLiteral)
-			throw new Compiler.Error($"`fatal` requires a text literal message: {keyToken.toError()}");
+			throw new Compiler.Error($"`fatal` requires a text literal message: {keyToken.toError()}" + Compiler.guide("fatal"));
 		var message = this.token;
 		this.readNextToken();
 
@@ -2935,7 +2935,7 @@ public struct Parser
 		this.readNextToken();
 
 		var value = this.tryParseOptionalNode(ownModule, ownDefine, ownScope);
-		if (value == null) throw new Compiler.Error($"`fault` requires an error value: {keyToken.toError()}");
+		if (value == null) throw new Compiler.Error($"`fault` requires an error value: {keyToken.toError()}" + Compiler.guide("fault"));
 		return new FaultAction(ownModule, ownDefine, ownScope, keyToken, value);
 	}
 
@@ -2961,7 +2961,7 @@ public struct Parser
 
 		var handler = this.parseNode(ownModule, ownDefine, ownScope, binaryPrecedence(operToken.kind) + 1);
 		if (!FailHandler.isExit(handler))
-			throw new Compiler.Error($"`!!` needs a typed clause, a block, or `return`, `break`, `fail`, `fault` or `fatal`: {operToken.toError()}");
+			throw new Compiler.Error($"`!!` needs a typed clause, a block, or `return`, `break`, `fail`, `fault` or `fatal`: {operToken.toError()}" + Compiler.guide("handleFault"));
 		return new FaultHandler(ownModule, ownDefine, ownScope, operToken, nodeA, null, handler, null);
 	}
 
@@ -3015,7 +3015,7 @@ public struct Parser
 		var names = new System.Collections.Generic.List<BinaryOperator>();
 		while (!this.isDone && this.token.kind != Token.Kind.OpenBrace)
 		{
-			var target = this.tryParseOptionalNode(ownModule, ownDefine, ownScope) ?? throw new Compiler.Error($"Expected the `@shared` variable to lock: {keyToken.toError()}");
+			var target = this.tryParseOptionalNode(ownModule, ownDefine, ownScope) ?? throw new Compiler.Error($"Expected the `@shared` variable to lock: {keyToken.toError()}" + Compiler.guide("shared"));
 			if (target is BinaryOperator { token.kind: Token.Kind.EqualOperator } named)
 			{
 				if (named.nodeA is not Name { token.kind: Token.Kind.LowerCaseWord }) throw new Compiler.Error($"Expected `lock name = variable`: {keyToken.toError()}");
@@ -3026,7 +3026,7 @@ public struct Parser
 			if (this.token.kind == Token.Kind.CommaOperator) this.readNextToken();
 			else if (this.token.kind != Token.Kind.OpenBrace) throw new Compiler.Error($"Expected `,` or `{{` after a locked variable: {this.token.toError()}");
 		}
-		if (targets.Count == 0) throw new Compiler.Error($"Expected the `@shared` variable to lock: {keyToken.toError()}");
+		if (targets.Count == 0) throw new Compiler.Error($"Expected the `@shared` variable to lock: {keyToken.toError()}" + Compiler.guide("shared"));
 
 		var body = this.parseLocalScope(ownModule, ownDefine);
 		// A short name is a `ref` to the variable, declared first in the block.

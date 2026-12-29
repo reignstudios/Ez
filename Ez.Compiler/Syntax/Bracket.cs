@@ -98,7 +98,7 @@ public class Bracket : Node
 	{
 		var type = this.node.getTypeName();
 		if (type == null || this.node.isTypeName())
-			throw new Compiler.Error($"`[]` needs a pointer or a `ref` of a value type before it: {this.openToken.toError()}");
+			throw new Compiler.Error($"`[]` needs a pointer or a `ref` of a value type before it: {this.openToken.toError()}" + Compiler.guide("ref"));
 
 		var marks = type.pointerTokens;
 		if (marks != null && marks.Length > 0 && !this.isFlexibleReceiver())
@@ -119,15 +119,15 @@ public class Bracket : Node
 
 		var data = this.findValueOfBinding();
 		if (data == null)
-			throw new Compiler.Error($"`[]` needs a pointer or a `ref` of a value type before it: {this.openToken.toError()}");
+			throw new Compiler.Error($"`[]` needs a pointer or a `ref` of a value type before it: {this.openToken.toError()}" + Compiler.guide("ref"));
 
 		var define = type.getTypeDefine();
 		define = define?.getTypeDefine() ?? define;
 		if (define is GenericDefine) return type; // Checked for each specialization when it is lowered.
 		if (define != null && define.isPointerWhenMember())
-			throw new Compiler.Error($"`[]` is not available on a `ref` of `{define.nameToken.toText()}`: an instance is not a value. Assign its fields instead: {this.openToken.toError()}");
+			throw new Compiler.Error($"`[]` is not available on a `ref` of `{define.nameToken.toText()}`: an instance is not a value. Assign its fields instead: {this.openToken.toError()}" + Compiler.guide("ref"));
 		if (!data.isIndirectRef(type))
-			throw new Compiler.Error($"`[]` needs a pointer or a `ref` of a value type before it; `{data.nameToken.toText()}` holds its value directly: {this.openToken.toError()}");
+			throw new Compiler.Error($"`[]` needs a pointer or a `ref` of a value type before it; `{data.nameToken.toText()}` holds its value directly: {this.openToken.toError()}" + Compiler.guide("ref"));
 		return type;
 	}
 

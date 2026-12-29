@@ -1,7 +1,21 @@
+<!-- ez:begin -->
+# Ez guide
+
+Ez looks up its own rules. Run `ez guide` before you search or read the design files:
+
+- `ez guide <term>` prints where a term is explained (`Docs`), where its rules are (`Spec`, with the lines of the section) and where the compiler handles it (`Code`). Read those lines and nothing else.
+- A term is a plain word: `ez guide struct`, `ez guide weak`, `ez guide autoCast`. Never type a symbol or an `@`, since a shell changes them. `ez guide` alone lists every term beside the symbol it stands for (`weak` is `T!`, `handleFail` is `!?`).
+- `Invalid Term` means there is no such term. The `Near` line under it names the closest ones.
+- A compiler error may end with a line `GUIDE: ez guide <term>`. Run that command before you change the code: it leads to the rule that was broken.
+- `Spec` holds the rule and is final. `Docs` explains it with one example that compiles.
+<!-- ez:end -->
+
 # References
+- The block above is the one `ez init` writes, word for word (`Ez.Driver/Init.cs` holds it, and `ez guide -check` compares). Change it there first. In this repository `Code` in the output of `ez guide` names where the compiler handles the term.
 - Read `Ez.Design/Overview.md` for the official Ez language design. It is an index of both the specification and the documentation.
 - The rules live in `Ez.Design/Specification/`, one file per feature category (types, bindings, ownership, memory, errors, and so on).
 - The user-facing documentation lives in `Ez.Design/Documentation/`, one page per feature in nine folders. It is also the source for the website.
+- The terms of `ez guide` live in `Ez.Design/Terminology/` (format in its `README.md`). A new keyword, attribute, documentation page or named concept gets a term in the same commit, and `ez guide -check` must pass. A record holds references and never a rule.
 - **Write every rule in the specification, once.** A documentation page gives intent, one compiling example and limits at a glance, and links to the specification section that holds the rules; it never restates or adds a rule. Change the specification first, then the page, in the same commit.
 
 # Testing

@@ -74,7 +74,7 @@ public class FaultHandler : ScopedNode
 			var type = this.binding.getTypeDefine();
 			if (type != null) type = type.getTypeDefine() ?? type;
 			if (type == null || !type.isError() || type == Compiler.ezType_Error)
-				throw new Compiler.Error($"A typed `!!` clause needs an `error` type: {this.binding.nameToken.toError()}");
+				throw new Compiler.Error($"A typed `!!` clause needs an `error` type: {this.binding.nameToken.toError()}" + Compiler.guide("handleFault"));
 		}
 	}
 

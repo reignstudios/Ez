@@ -160,7 +160,7 @@ public abstract class DataDefine : NamedDefine
 		if (this.assignment != null)
 		{
 			if (this.isDef() && TakeAction.unwrapParentheses(this.assignment.node) is BinaryOperator { isFormattedText: true })
-				throw new Compiler.Error($"A `def` is a compile-time value, and a text literal with backticks around a value is built when it runs; write it as `r\"...\"` or `p\"...\"`, or use a `var`: {this.nameToken.toError()}");
+				throw new Compiler.Error($"A `def` is a compile-time value, and a text literal with backticks around a value is built when it runs; write it as `r\"...\"` or `p\"...\"`, or use a `var`: {this.nameToken.toError()}" + Compiler.guide("def"));
 			this.assignment.resolveStatements(ownModule, ownScope);
 			if (this.typeName != null && !this.nameToken.isGenerated())
 				this.assignment.node = AutoInit.convert(this.assignment.node, this.typeName, ownModule, ownScope, this.nameToken);
@@ -206,7 +206,7 @@ public abstract class DataDefine : NamedDefine
 	{
 		if (this.typeName == null || !this.typeName.isWeak() || this.isRef()) return;
 
-		throw new Compiler.Error($"A weak `!` binding must be declared with `ref`: {errorToken.toError()}");
+		throw new Compiler.Error($"A weak `!` binding must be declared with `ref`: {errorToken.toError()}" + Compiler.guide("ref"));
 	}
 
 	protected void validateQuestionMark(TypeName resolvedTypeName, TypeDefine actualTypeDef, string kindLabel, Token errorToken)
@@ -217,7 +217,7 @@ public abstract class DataDefine : NamedDefine
 		if (actualTypeDef.isStoreInline() &&
 			(!this.isRef() || (this is not ParamDefine && (this is not VarDefine local || local.isMember()))))
 		{
-			throw new Compiler.Error($"Optional inline types require a `ref` local or parameter: {resolvedTypeName.token.toError()}");
+			throw new Compiler.Error($"Optional inline types require a `ref` local or parameter: {resolvedTypeName.token.toError()}" + Compiler.guide("ref"));
 		}
 	}
 
@@ -227,7 +227,7 @@ public abstract class DataDefine : NamedDefine
 		if (this.keyToken.kind == modifierKind &&
 			(resolvedTypeName.isWeak() || resolvedTypeName.hasPointerMarks() || !actualTypeDef.isOwningModifierAllowed()))
 		{
-			throw new Compiler.Error($"`{modifierText}` {kindLabel} can only be used with owned `object` or `tuple` types: {errorToken.toError()}");
+			throw new Compiler.Error($"`{modifierText}` {kindLabel} can only be used with owned `object` or `tuple` types: {errorToken.toError()}" + Compiler.guide("object"));
 		}
 	}
 

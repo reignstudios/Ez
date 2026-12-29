@@ -60,13 +60,13 @@ public class VarDefine : DataDefine
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		if (this.meToken != null && this.nameToken.isText(Lexer.baseName))
-			throw new Compiler.Error($"A member cannot be named `base`: `me.base` is the base part of a type: {this.nameToken.toError()}");
+			throw new Compiler.Error($"A member cannot be named `base`: `me.base` is the base part of a type: {this.nameToken.toError()}" + Compiler.guide("construction"));
 		this.validatePlacement();
 		// A value written on a field was passed to C as it stood. A field gets its value in an `init`.
 		if (this.meToken != null && !this.isDef() && this.assignment != null)
 			throw new Compiler.Error($"The field `{this.nameToken.toText()}` cannot be given a value where it is declared: assign it in an `init`: {this.nameToken.toError()}");
 		if (this.isDef() && this.assignment != null && !this.assignment.node.isCompileTimeValue())
-			throw new Compiler.Error($"A `def` initializer must be a compile-time value: {this.nameToken.toError()}");
+			throw new Compiler.Error($"A `def` initializer must be a compile-time value: {this.nameToken.toError()}" + Compiler.guide("def"));
 
 		base.resolveStructure(ownModule, ownScope, context);
 
@@ -105,7 +105,7 @@ public class VarDefine : DataDefine
 
 		if (this.isIndirectRef() && this.assignment != null && !(isNilAssignment && this.typeName.hasQuestionMark()) && !this.assignment.node.hasMemoryAddress())
 		{
-			throw new Compiler.Error($"`ref` binding to a value type requires an addressable target: {this.nameToken.toError()}");
+			throw new Compiler.Error($"`ref` binding to a value type requires an addressable target: {this.nameToken.toError()}" + Compiler.guide("ref"));
 		}
 
 		if (this.assignment != null && this.isLocal() && !this.nameToken.isGenerated() && this.isIndirectRef())
@@ -175,9 +175,9 @@ public class VarDefine : DataDefine
 		}
 		if (count == 0) return;
 		if (count > 1)
-			throw new Compiler.Error($"A declaration takes at most one of `@hidden`, `@private` and `@public`: {this.nameToken.toError()}");
+			throw new Compiler.Error($"A declaration takes at most one of `@hidden`, `@private` and `@public`: {this.nameToken.toError()}" + Compiler.guide("hidden"));
 		if (this.isDef() || this.isLocal())
-			throw new Compiler.Error($"`@hidden`, `@private` and `@public` apply to a field or a module-level `var`: {this.nameToken.toError()}");
+			throw new Compiler.Error($"`@hidden`, `@private` and `@public` apply to a field or a module-level `var`: {this.nameToken.toError()}" + Compiler.guide("hidden"));
 	}
 
 	private void validatePlacement()
@@ -192,18 +192,18 @@ public class VarDefine : DataDefine
 			this.ownDefine is not TypeDefine owner ||
 				owner.getFlexibleVarDefine() != this
 			)
-		) throw new Compiler.Error($"A flexible array must be the final, uninitialized `var` field of a `memory` type: {arrayToken.toError()}");
+		) throw new Compiler.Error($"A flexible array must be the final, uninitialized `var` field of a `memory` type: {arrayToken.toError()}" + Compiler.guide("memory"));
 
 		if (this.isDef())
 		{
 			if (this.meToken != null)
 			{
-				throw new Compiler.Error($"Unexpected `me` on `def` constant: {this.nameToken.toError()}");
+				throw new Compiler.Error($"Unexpected `me` on `def` constant: {this.nameToken.toError()}" + Compiler.guide("def"));
 			}
 
 			if (this.assignment == null && !this.hasAttribute<CAttribute>())
 			{
-				throw new Compiler.Error($"Expected assignment or `extern` attribute for `def` define: {this.nameToken.toError()}");
+				throw new Compiler.Error($"Expected assignment or `extern` attribute for `def` define: {this.nameToken.toError()}" + Compiler.guide("def"));
 			}
 		}
 		else if (this.isRef() || this.isOut())
@@ -238,11 +238,11 @@ public class VarDefine : DataDefine
 		{
 			if (resolvedTypeName.isWeak())
 			{
-				throw new Compiler.Error($"`def` constant cannot use weak `!` binding: {this.nameToken.toError()}");
+				throw new Compiler.Error($"`def` constant cannot use weak `!` binding: {this.nameToken.toError()}" + Compiler.guide("def"));
 			}
 			if (resolvedTypeName.hasQuestionMark())
 			{
-				throw new Compiler.Error($"`def` constant cannot use optional `?` binding: {this.nameToken.toError()}");
+				throw new Compiler.Error($"`def` constant cannot use optional `?` binding: {this.nameToken.toError()}" + Compiler.guide("def"));
 			}
 			return;
 		}
@@ -264,7 +264,7 @@ public class VarDefine : DataDefine
 						actualTypeDef.keyToken.kind != Token.Kind.UnionKeyword &&
 						actualTypeDef.keyToken.kind != Token.Kind.StructKeyword)
 					{
-						throw new Compiler.Error($"`struct` types can only contain `enum`, `union`, or `struct` member fields: {this.nameToken.toError()}");
+						throw new Compiler.Error($"`struct` types can only contain `enum`, `union`, or `struct` member fields: {this.nameToken.toError()}" + Compiler.guide("struct"));
 					}
 					break;
 
@@ -274,12 +274,12 @@ public class VarDefine : DataDefine
 						actualTypeDef.keyToken.kind != Token.Kind.UnionKeyword &&
 						actualTypeDef.keyToken.kind != Token.Kind.StructKeyword)
 					{
-						throw new Compiler.Error($"`union` types can only contain `enum`, `union`, or `struct` member fields: {this.nameToken.toError()}");
+						throw new Compiler.Error($"`union` types can only contain `enum`, `union`, or `struct` member fields: {this.nameToken.toError()}" + Compiler.guide("union"));
 					}
 					break;
 
 				case Token.Kind.TraitKeyword:
-					throw new Compiler.Error($"`trait` types cannot declare member fields: {this.nameToken.toError()}");
+					throw new Compiler.Error($"`trait` types cannot declare member fields: {this.nameToken.toError()}" + Compiler.guide("trait"));
 			}
 		}
 
@@ -287,11 +287,11 @@ public class VarDefine : DataDefine
 		{
 			if (this.isMember())
 			{
-				throw new Compiler.Error($"`tuple` types cannot be used as member fields: {this.nameToken.toError()}");
+				throw new Compiler.Error($"`tuple` types cannot be used as member fields: {this.nameToken.toError()}" + Compiler.guide("tuple"));
 			}
 			if (!this.isLocal())
 			{
-				throw new Compiler.Error($"`tuple` types can only be bound on the stack: {this.nameToken.toError()}");
+				throw new Compiler.Error($"`tuple` types can only be bound on the stack: {this.nameToken.toError()}" + Compiler.guide("tuple"));
 			}
 		}
 		else if (actualTypeDef.keyToken.kind == Token.Kind.PieceKeyword)
@@ -311,12 +311,12 @@ public class VarDefine : DataDefine
 					ownerType.keyToken.kind != Token.Kind.ObjectKeyword &&
 					ownerType.keyToken.kind != Token.Kind.PieceKeyword)
 				{
-					throw new Compiler.Error($"`piece` types containing `aspect` fields can only be used within `entity`, `object` and `piece` types: {this.nameToken.toError()}");
+					throw new Compiler.Error($"`piece` types containing `aspect` fields can only be used within `entity`, `object` and `piece` types: {this.nameToken.toError()}" + Compiler.guide("piece"));
 				}
 			}
 			else if (actualTypeDef.hasAspectMembers())
 			{
-				throw new Compiler.Error($"`piece` types containing `aspect` fields cannot be bound as global variables: {this.nameToken.toError()}");
+				throw new Compiler.Error($"`piece` types containing `aspect` fields cannot be bound as global variables: {this.nameToken.toError()}" + Compiler.guide("piece"));
 			}
 		}
 		else if (actualTypeDef.keyToken.kind == Token.Kind.EntityKeyword)
@@ -325,7 +325,7 @@ public class VarDefine : DataDefine
 			var isValidEntityBinding = this.isRef() || (this.isVar() && resolvedTypeName.isWeak());
 			if (!isValidEntityBinding)
 			{
-				throw new Compiler.Error($"`entity` types cannot be strongly owned; use `ref` on the stack or a weak `ref T!` binding: {this.nameToken.toError()}");
+				throw new Compiler.Error($"`entity` types cannot be strongly owned; use `ref` on the stack or a weak `ref T!` binding: {this.nameToken.toError()}" + Compiler.guide("entity"));
 			}
 		}
 		else if (actualTypeDef.keyToken.kind == Token.Kind.AspectKeyword)
@@ -334,7 +334,7 @@ public class VarDefine : DataDefine
 			{
 				if (!this.isRef())
 				{
-					throw new Compiler.Error($"`aspect` types on the stack can only be borrowed via `ref`: {this.nameToken.toError()}");
+					throw new Compiler.Error($"`aspect` types on the stack can only be borrowed via `ref`: {this.nameToken.toError()}" + Compiler.guide("aspect"));
 				}
 			}
 			else if (this.isMember())
@@ -345,12 +345,12 @@ public class VarDefine : DataDefine
 				var isTupleRef = this.isRef() && this.ownDefine is TypeDefine tupleType && tupleType.keyToken.kind == Token.Kind.TupleKeyword;
 				if (!isEntityOrPieceOwner && !isTupleRef)
 				{
-					throw new Compiler.Error($"An `aspect` field belongs to an `entity`, an `object` or a `piece`: {this.nameToken.toError()}");
+					throw new Compiler.Error($"An `aspect` field belongs to an `entity`, an `object` or a `piece`: {this.nameToken.toError()}" + Compiler.guide("aspect"));
 				}
 			}
 			else
 			{
-				throw new Compiler.Error($"`aspect` types cannot be bound as global variables: {this.nameToken.toError()}");
+				throw new Compiler.Error($"`aspect` types cannot be bound as global variables: {this.nameToken.toError()}" + Compiler.guide("aspect"));
 			}
 		}
 	}

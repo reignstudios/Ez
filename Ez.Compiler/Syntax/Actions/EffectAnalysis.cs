@@ -123,7 +123,7 @@ internal static class EffectAnalysis
 				foreach (var call in facts.openCalls)
 				{
 					if (!mayFail(call.funcDefine)) continue;
-					throw new Compiler.Error($"This call may fail and must be handled with `!?` ({describe(call.funcDefine!)}): {call.openToken.toError()}");
+					throw new Compiler.Error($"This call may fail and must be handled with `!?` ({describe(call.funcDefine!)}): {call.openToken.toError()}" + Compiler.guide("handleFail"));
 				}
 			}
 
@@ -149,17 +149,17 @@ internal static class EffectAnalysis
 		{
 			case Token.Kind.FuncKeyword:
 				if (function.nameToken.kind != Token.Kind.LowerCaseWord)
-					throw new Compiler.Error($"An operator must be total; it cannot `{effect}`: {where}");
+					throw new Compiler.Error($"An operator must be total; it cannot `{effect}`: {where}" + Compiler.guide("totality"));
 				break;
 			case Token.Kind.IterKeyword:
-				throw new Compiler.Error($"An iterator must be total; it cannot `{effect}`: {where}");
+				throw new Compiler.Error($"An iterator must be total; it cannot `{effect}`: {where}" + Compiler.guide("totality"));
 			case Token.Kind.FiniKeyword:
-				throw new Compiler.Error($"A `fini` must be total; it cannot `{effect}`: {where}");
+				throw new Compiler.Error($"A `fini` must be total; it cannot `{effect}`: {where}" + Compiler.guide("fini"));
 			case Token.Kind.InitKeyword:
 				if (function.ownDefine is Module)
 				{
 					if (effect == "fault") break; // Reported by the entry point at run time.
-					throw new Compiler.Error($"A `fail` cannot escape the entry point: {where}");
+					throw new Compiler.Error($"A `fail` cannot escape the entry point: {where}" + Compiler.guide("fail"));
 				}
 				if (function.ownDefine is TypeDefine initOwner && !function.isAlias &&
 					(initOwner.isTuple() || initOwner.isAspect() || initOwner.keyToken.kind == Token.Kind.PieceKeyword))
@@ -169,11 +169,11 @@ internal static class EffectAnalysis
 					break;
 				throw new Compiler.Error($"A fallible `init` is not supported yet for this kind of type: {where}");
 			default:
-				throw new Compiler.Error($"`{effect}` is not allowed here: {where}");
+				throw new Compiler.Error($"`{effect}` is not allowed here: {where}" + Compiler.guide("totality"));
 		}
 
 		if (escaped.Contains(function))
-			throw new Compiler.Error($"A function that may {effect} cannot be used as a value yet: {function.nameToken.toError()}");
+			throw new Compiler.Error($"A function that may {effect} cannot be used as a value yet: {function.nameToken.toError()}" + Compiler.guide("totality"));
 	}
 
 	private static void validateHandler(Handler handler)
@@ -185,16 +185,16 @@ internal static class EffectAnalysis
 			if (mayFail(call.funcDefine)) covers = true;
 		}
 		if (!covers)
-			throw new Compiler.Error($"`!?` has no call that may fail on its left: {node.token.toError()}");
+			throw new Compiler.Error($"`!?` has no call that may fail on its left: {node.token.toError()}" + Compiler.guide("handleFail"));
 
 		if (node.block != null)
 		{
 			if ((ReturnFlow.analyze(node.block) & ReturnFlow.Exit.Next) != 0)
-				throw new Compiler.Error($"A `!?` block must end the path with `return`, `break`, `fail`, `fault` or `fatal`: {node.token.toError()}");
+				throw new Compiler.Error($"A `!?` block must end the path with `return`, `break`, `fail`, `fault` or `fatal`: {node.token.toError()}" + Compiler.guide("handleFail"));
 		}
 		else if (!FailHandler.isExit(node.handler!) && node.node.getTypeName() == null)
 		{
-			throw new Compiler.Error($"A `!?` fallback value needs a left side with a result: {node.token.toError()}");
+			throw new Compiler.Error($"A `!?` fallback value needs a left side with a result: {node.token.toError()}" + Compiler.guide("handleFail"));
 		}
 	}
 
@@ -207,13 +207,13 @@ internal static class EffectAnalysis
 			if (mayFault(call.funcDefine)) covers = true;
 		}
 		if (!covers)
-			throw new Compiler.Error($"`!!` has no call that may fault on its left: {node.token.toError()}");
+			throw new Compiler.Error($"`!!` has no call that may fault on its left: {node.token.toError()}" + Compiler.guide("handleFault"));
 
 		if (node.node is FaultHandler earlier && earlier.isCatchAll())
-			throw new Compiler.Error($"A catch-all `!!` must come last: {earlier.token.toError()}");
+			throw new Compiler.Error($"A catch-all `!!` must come last: {earlier.token.toError()}" + Compiler.guide("handleFault"));
 
 		if (!node.isStatement && node.block != null && (ReturnFlow.analyze(node.block) & ReturnFlow.Exit.Next) != 0)
-			throw new Compiler.Error($"A `!!` block in a value position must end the path with `return`, `break`, `fail`, `fault` or `fatal`: {node.token.toError()}");
+			throw new Compiler.Error($"A `!!` block in a value position must end the path with `return`, `break`, `fail`, `fault` or `fatal`: {node.token.toError()}" + Compiler.guide("handleFault"));
 	}
 
 	// A handler chain used as a statement may fall through.

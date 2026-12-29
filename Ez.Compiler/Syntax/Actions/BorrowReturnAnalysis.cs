@@ -64,7 +64,7 @@ internal static class BorrowReturnAnalysis
 					if (source is not DataDefine data || !diesAtReturn(data)) continue;
 					var name = data.nameToken.toText();
 					var what = data is ParamDefine ? $"the `in` parameter `{name}`" : $"the local `{name}`";
-					throw new Compiler.Error($"What is returned here holds a borrow of {what}, which is destroyed when the function returns. Return an owner (`out`), or borrow from something the caller holds: {action.keyToken.toError()}");
+					throw new Compiler.Error($"What is returned here holds a borrow of {what}, which is destroyed when the function returns. Return an owner (`out`), or borrow from something the caller holds: {action.keyToken.toError()}" + Compiler.guide("out"));
 				}
 			}
 		}

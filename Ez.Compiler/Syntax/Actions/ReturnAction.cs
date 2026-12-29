@@ -36,9 +36,9 @@ public class ReturnAction : KeyAction
 		if (this.result == null && this.ownDefine is FuncDefine { keyToken.kind: Token.Kind.FuncKeyword, returnDefine: not null })
 			throw new Compiler.Error($"A return value is required: {this.keyToken.toError()}");
 		if (this.isYield && (!iterator || this.result == null))
-			throw new Compiler.Error($"`yield` requires a value and an enclosing iterator: {this.keyToken.toError()}");
+			throw new Compiler.Error($"`yield` requires a value and an enclosing iterator: {this.keyToken.toError()}" + Compiler.guide("yield"));
 		if (iterator && !this.isYield && this.result != null)
-			throw new Compiler.Error($"Use `yield` to produce an iterator value: {this.keyToken.toError()}");
+			throw new Compiler.Error($"Use `yield` to produce an iterator value: {this.keyToken.toError()}" + Compiler.guide("yield"));
 		if (this.result != null && this.ownDefine is FuncDefine { keyToken.kind: Token.Kind.InitKeyword } initializer &&
 			this != initializer.constructorReturn)
 			throw new Compiler.Error($"An initializer cannot return a value: {this.keyToken.toError()}");
@@ -70,7 +70,7 @@ public class ReturnAction : KeyAction
 				!(isNilResult && (funcDef.returnDefine.getTypeName()?.hasQuestionMark() ?? false)) &&
 				!this.result.hasMemoryAddress() && !isTextValueParameter(this.result))
 			{
-				throw new Compiler.Error($"`ref` return of a value type requires an addressable target: {this.keyToken.toError()}");
+				throw new Compiler.Error($"`ref` return of a value type requires an addressable target: {this.keyToken.toError()}" + Compiler.guide("ref"));
 			}
 
 			// A borrow of a local's own storage does not survive the return.

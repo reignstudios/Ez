@@ -371,8 +371,8 @@ internal static class BaseFreeAnalysis
 			var name = stored.type.nameToken.toText();
 			var derived = derivedType.nameToken.toText();
 			if (stored.trait != null)
-				throw new Compiler.Error($"`{stored.name.toText()}` may refer to a `{derived}` ({derivedType.nameToken.toError()}), and a binding of the trait `{stored.trait.nameToken.toText()}` would treat it as `{name}`. Convert an entity where its exact type is known: a parameter, a local that holds what `{name}(...)` built, or the variable of an `all` loop: {stored.token.toError()}");
-			throw new Compiler.Error($"`{stored.name.toText()}` may refer to a `{derived}` ({derivedType.nameToken.toError()}), which this `free` would destroy as `{name}`. Free an entity through a binding of its exact type: a parameter, an `all` loop variable, or the local it was built into: {stored.token.toError()}");
+				throw new Compiler.Error($"`{stored.name.toText()}` may refer to a `{derived}` ({derivedType.nameToken.toError()}), and a binding of the trait `{stored.trait.nameToken.toText()}` would treat it as `{name}`. Convert an entity where its exact type is known: a parameter, a local that holds what `{name}(...)` built, or the variable of an `all` loop: {stored.token.toError()}" + Compiler.guide("free"));
+			throw new Compiler.Error($"`{stored.name.toText()}` may refer to a `{derived}` ({derivedType.nameToken.toError()}), which this `free` would destroy as `{name}`. Free an entity through a binding of its exact type: a parameter, an `all` loop variable, or the local it was built into: {stored.token.toError()}" + Compiler.guide("free"));
 		}
 
 		// A derived entity used through a trait its base implements: the base's functions receive it as `me`.
@@ -385,7 +385,7 @@ internal static class BaseFreeAnalysis
 				var derived = use.type.nameToken.toText();
 				var name = use.impl.type.nameToken.toText();
 				var trait = use.impl.trait.nameToken.toText();
-				throw new Compiler.Error($"`{derived}` implements `{trait}` through its base `{name}`, and {describeChain(target, meIndex)}, so the entity would be destroyed as `{name}`, not as `{derived}`: {use.token.toError()}");
+				throw new Compiler.Error($"`{derived}` implements `{trait}` through its base `{name}`, and {describeChain(target, meIndex)}, so the entity would be destroyed as `{name}`, not as `{derived}`: {use.token.toError()}" + Compiler.guide("free"));
 			}
 		}
 
@@ -395,11 +395,11 @@ internal static class BaseFreeAnalysis
 			var name = upcast.baseType.nameToken.toText();
 			if (isUnseen(upcast.callee))
 			{
-				throw new Compiler.Error($"`{derived}` cannot be passed as its base `{name}` to `{functionName(upcast.callee)}`: the compiler cannot see whether that function frees it, and the entity would be destroyed as `{name}`, not as `{derived}`: {upcast.token.toError()}");
+				throw new Compiler.Error($"`{derived}` cannot be passed as its base `{name}` to `{functionName(upcast.callee)}`: the compiler cannot see whether that function frees it, and the entity would be destroyed as `{name}`, not as `{derived}`: {upcast.token.toError()}" + Compiler.guide("free"));
 			}
 			if (!functions.TryGetValue(upcast.callee, out var facts) || !facts.frees.ContainsKey(upcast.calleeIndex)) continue;
 			var chain = describeChain(upcast.callee, upcast.calleeIndex);
-			throw new Compiler.Error($"`{derived}` cannot be passed as its base `{name}` here: {chain}, so the entity would be destroyed as `{name}`, not as `{derived}`: {upcast.token.toError()}");
+			throw new Compiler.Error($"`{derived}` cannot be passed as its base `{name}` here: {chain}, so the entity would be destroyed as `{name}`, not as `{derived}`: {upcast.token.toError()}" + Compiler.guide("free"));
 		}
 	}
 }

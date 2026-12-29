@@ -177,7 +177,7 @@ public class GenericDefine : TypeDefine
 		}
 
 		if (hasMarks || given.isNumeric || given.isBoolean) return;
-		throw new Compiler.Error($"`{ownerName}` requires `{parameter}` to be `Zeroable`: a number, a `Bool`, an optional (`{givenName}?`), a weak reference (`{givenName}!`) or a pointer. A value of it starts as zeroed storage, and a `{givenName}` is not valid that way: {token.toError()}");
+		throw new Compiler.Error($"`{ownerName}` requires `{parameter}` to be `Zeroable`: a number, a `Bool`, an optional (`{givenName}?`), a weak reference (`{givenName}!`) or a pointer. A value of it starts as zeroed storage, and a `{givenName}` is not valid that way: {token.toError()}" + Compiler.guide("weak"));
 	}
 
 	private UsedGenerics[]? checkedDropSpecializations;
@@ -683,24 +683,24 @@ public class TypeDefine : KeyDefine
 			var baseActualType = this.baseTypeDefine?.getTypeDefine() ?? this.baseTypeDefine;
 			if (this.isMemory() || baseActualType?.isMemory() == true)
 			{
-				throw new Compiler.Error($"`memory` types do not support explicit inheritance: {this.nameToken.toError()}");
+				throw new Compiler.Error($"`memory` types do not support explicit inheritance: {this.nameToken.toError()}" + Compiler.guide("memory"));
 			}
 
 			if (baseActualType != null && (this.keyToken.kind == Token.Kind.AspectKeyword) != (baseActualType.keyToken.kind == Token.Kind.AspectKeyword))
 			{
-				throw new Compiler.Error($"`aspect` types cannot inherit from or serve as base for non-`aspect` types: {this.nameToken.toError()}");
+				throw new Compiler.Error($"`aspect` types cannot inherit from or serve as base for non-`aspect` types: {this.nameToken.toError()}" + Compiler.guide("aspect"));
 			}
 
 			// A `tuple` may hold `ref` and `out` fields, which only another `tuple` can inherit.
 			if (baseActualType != null && baseActualType.isTuple() && !this.isTuple())
 			{
-				throw new Compiler.Error($"Only a `tuple` can inherit from a `tuple`: {this.nameToken.toError()}");
+				throw new Compiler.Error($"Only a `tuple` can inherit from a `tuple`: {this.nameToken.toError()}" + Compiler.guide("tuple"));
 			}
 
 			// A `piece` is inline and owned in place, so its base is laid out and destroyed the same way: another `piece`.
 			if (baseActualType != null && baseActualType is not GenericDefine && this.keyToken.kind == Token.Kind.PieceKeyword && baseActualType.keyToken.kind != Token.Kind.PieceKeyword)
 			{
-				throw new Compiler.Error($"A `piece` can only inherit from another `piece`, and `{baseActualType.nameToken.toText()}` is declared as `{baseActualType.keyToken.toText()}`: {this.nameToken.toError()}");
+				throw new Compiler.Error($"A `piece` can only inherit from another `piece`, and `{baseActualType.nameToken.toText()}` is declared as `{baseActualType.keyToken.toText()}`: {this.nameToken.toError()}" + Compiler.guide("piece"));
 			}
 
 			// A base is embedded, shares its functions and stands in for the derived type, so both are stored,
@@ -721,12 +721,12 @@ public class TypeDefine : KeyDefine
 				}
 				else if (!this.isBuiltInTrait()) baseActualType = null;
 				if (baseActualType == null || (baseActualType != Compiler.ezType_Object && baseActualType != Compiler.ezType_Entity))
-					throw new Compiler.Error($"The base of a `trait` is a category: `Object` or `Entity`, which limits the types that implement it, or `GPU.Shader`, which makes it a kind of shader: {this.nameToken.toError()}");
+					throw new Compiler.Error($"The base of a `trait` is a category: `Object` or `Entity`, which limits the types that implement it, or `GPU.Shader`, which makes it a kind of shader: {this.nameToken.toError()}" + Compiler.guide("trait"));
 				this.traitCategory = baseActualType;
 			}
 			else if (baseActualType != null && baseActualType.isTrait())
 			{
-				throw new Compiler.Error($"A `trait` is not a base type. Implement it with `impl {this.nameToken.toText()} as {baseActualType.nameToken.toText()} {{ }}`: {this.nameToken.toError()}");
+				throw new Compiler.Error($"A `trait` is not a base type. Implement it with `impl {this.nameToken.toText()} as {baseActualType.nameToken.toText()} {{ }}`: {this.nameToken.toError()}" + Compiler.guide("trait"));
 			}
 
 			if (!this.isTrait() && baseActualType != null && baseActualType is not GenericDefine && baseActualType.keyToken.kind != this.keyToken.kind &&
@@ -952,7 +952,7 @@ public class TypeDefine : KeyDefine
 			if (isShader && function.meToken != null)
 				throw new Compiler.Error($"`{this.nameToken.toText()}` is a kind of shader, which a module takes, so its functions are written without `me`, as `func {function.nameToken.toText()}(...)`: {function.nameToken.toError()}");
 			if (!isShader && function.meToken == null)
-				throw new Compiler.Error($"A `trait` declares member functions only, as `func me.name(...)`: {function.nameToken.toError()}");
+				throw new Compiler.Error($"A `trait` declares member functions only, as `func me.name(...)`: {function.nameToken.toError()}" + Compiler.guide("trait"));
 		}
 	}
 
@@ -1863,7 +1863,7 @@ public class TypeDefine : KeyDefine
 			var fieldInfo = (viaField != null)
 				? $" via field `me.{viaField.nameToken.toText()}` ({viaField.nameToken.toError()})"
 				: $" ({this.nameToken.toError()})";
-			throw new Compiler.Error($"Infinite type recursion detected in `{this.nameToken.toText()}`{fieldInfo}: recursive type cycles must be broken with `?`, `!`, or `*`");
+			throw new Compiler.Error($"Infinite type recursion detected in `{this.nameToken.toText()}`{fieldInfo}: recursive type cycles must be broken with `?`, `!`, or `*`" + Compiler.guide("recursion"));
 		}
 
 		if (!isConcreteGenericInstance && actualTypeDef.isVerifiedAcyclic)
@@ -2804,7 +2804,7 @@ public class TypeDefine : KeyDefine
 			var argumentDefine = argumentType.getTypeDefine();
 			argumentDefine = argumentDefine?.getTypeDefine() ?? argumentDefine;
 			if (argumentDefine == null || argumentDefine is GenericDefine || !argumentDefine.isTuple()) continue;
-			throw new Compiler.Error($"A `tuple` can only be on the stack, so `{argumentDefine.nameToken.toText()}` cannot be a type argument of `{this.nameToken.toText()}`: {argumentType.token.toError()}");
+			throw new Compiler.Error($"A `tuple` can only be on the stack, so `{argumentDefine.nameToken.toText()}` cannot be a type argument of `{this.nameToken.toText()}`: {argumentType.token.toError()}" + Compiler.guide("tuple"));
 		}
 
 		if (this.genericAssignments != null)

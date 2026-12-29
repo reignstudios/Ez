@@ -71,7 +71,7 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 		// The fields of the type are resolved by now, so their types can be declared for this module.
 		if (this.extendedType != null) module.addUsedTypeDefine(this.extendedType);
 		if (this.traitImpl != null && this.traitImpl.trait.isShaderTrait() && !this.traitImpl.type.nameToken.isText(Module.shaderValueType))
-			throw new Compiler.Error($"`{this.traitImpl.trait.nameToken.toText()}` is a kind of shader. A module takes it, as in `module Name {this.traitImpl.trait.nameToken.toText()} {{ ... }}`, and a type does not: {keyword.toError()}");
+			throw new Compiler.Error($"`{this.traitImpl.trait.nameToken.toText()}` is a kind of shader. A module takes it, as in `module Name {this.traitImpl.trait.nameToken.toText()} {{ ... }}`, and a type does not: {keyword.toError()}" + Compiler.guide("impl"));
 		this.traitImpl?.validate();
 	}
 	
@@ -97,25 +97,25 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 		var trait = traitNode.getTypeDefine();
 		trait = trait?.getTypeDefine() ?? trait;
 		if (trait == null || !trait.isTrait() || traitNode.getTypeName()?.hasDecorations() == true)
-			throw new Compiler.Error($"`impl ... as` requires a trait: {keyword.toError()}");
+			throw new Compiler.Error($"`impl ... as` requires a trait: {keyword.toError()}" + Compiler.guide("impl"));
 
 		var typeName = type.nameToken.toText();
 		var traitName = trait.nameToken.toText();
 
 		if (type.isTrait())
-			throw new Compiler.Error($"A `trait` cannot implement a trait: {keyword.toError()}");
+			throw new Compiler.Error($"A `trait` cannot implement a trait: {keyword.toError()}" + Compiler.guide("trait"));
 		if (trait.isBuiltInTrait())
-			throw new Compiler.Error($"Every `{trait.traitCategory?.keyToken.toText()}` implements `{traitName}`, so it is not written: {keyword.toError()}");
+			throw new Compiler.Error($"Every `{trait.traitCategory?.keyToken.toText()}` implements `{traitName}`, so it is not written: {keyword.toError()}" + Compiler.guide("impl"));
 
 		if (module != type.ownModule && module != trait.ownModule)
-			throw new Compiler.Error($"`impl {typeName} as {traitName}` must be written in the module of `{typeName}` (`{type.ownModule?.shownPath()}`) or of `{traitName}` (`{trait.ownModule?.shownPath()}`): {keyword.toError()}");
+			throw new Compiler.Error($"`impl {typeName} as {traitName}` must be written in the module of `{typeName}` (`{type.ownModule?.shownPath()}`) or of `{traitName}` (`{trait.ownModule?.shownPath()}`): {keyword.toError()}" + Compiler.guide("impl"));
 
 		if (type.traitImpls != null)
 		{
 			foreach (var other in type.traitImpls)
 			{
 				if (other.trait == trait)
-					throw new Compiler.Error($"`{typeName}` already implements `{traitName}` ({other.token.toError()}): {keyword.toError()}");
+					throw new Compiler.Error($"`{typeName}` already implements `{traitName}` ({other.token.toError()}): {keyword.toError()}" + Compiler.guide("impl"));
 			}
 		}
 
@@ -129,14 +129,14 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 	private void attachGeneric(TypeName genericTarget)
 	{
 		if (genericTarget.hasDecorations())
-			throw new Compiler.Error($"`impl` requires an undecorated type: {keyword.toError()}");
+			throw new Compiler.Error($"`impl` requires an undecorated type: {keyword.toError()}" + Compiler.guide("impl"));
 		var type = lexicalScope.findNameDefine(genericTarget.token, true, null) as TypeDefine;
 		if (type == null || type is GenericDefine || type.definition is not CodeScope typeScope || type.genericDefines == null)
-			throw new Compiler.Error($"`impl {genericTarget.token.toText()}<...>` requires a generic type declaration with a body: {keyword.toError()}");
+			throw new Compiler.Error($"`impl {genericTarget.token.toText()}<...>` requires a generic type declaration with a body: {keyword.toError()}" + Compiler.guide("impl"));
 		if (traitNode != null)
-			throw new Compiler.Error($"A generic type cannot implement a trait yet: {keyword.toError()}");
+			throw new Compiler.Error($"A generic type cannot implement a trait yet: {keyword.toError()}" + Compiler.guide("impl"));
 		if (type.ownModule != module)
-			throw new Compiler.Error($"An `impl` of the generic type `{type.nameToken.toText()}` must be written in its module (`{type.ownModule?.shownPath()}`) for now: {keyword.toError()}");
+			throw new Compiler.Error($"An `impl` of the generic type `{type.nameToken.toText()}` must be written in its module (`{type.ownModule?.shownPath()}`) for now: {keyword.toError()}" + Compiler.guide("impl"));
 
 		var arguments = genericTarget.genericArgs!;
 		var requirements = new System.Collections.Generic.List<FuncDefine.Requirement>();
@@ -154,17 +154,17 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 			var trait = written.constraintNode.getTypeDefine();
 			trait = trait?.getTypeDefine() ?? trait;
 			if (trait == null || !trait.isTrait() || written.constraintNode.getTypeName()?.hasDecorations() == true)
-				throw new Compiler.Error($"What an `impl` requires of `{parameter.nameToken.toText()}` must be a trait: {written.token.toError()}");
+				throw new Compiler.Error($"What an `impl` requires of `{parameter.nameToken.toText()}` must be a trait: {written.token.toError()}" + Compiler.guide("impl"));
 			requirements.Add(new FuncDefine.Requirement(parameter, trait));
 		}
 		if (!isNamed)
-			throw new Compiler.Error($"An `impl` of a generic type names its type parameters as the type declares them, as in `impl {type.nameToken.toText()}<{type.genericDefines[0].nameToken.toText()}> {{ }}`: {keyword.toError()}");
+			throw new Compiler.Error($"An `impl` of a generic type names its type parameters as the type declares them, as in `impl {type.nameToken.toText()}<{type.genericDefines[0].nameToken.toText()}> {{ }}`: {keyword.toError()}" + Compiler.guide("impl"));
 
 		var body = bodyParser.parseImplBody(module, type);
 		foreach (var node in body.nodes)
 		{
 			if (node is not FuncDefine { keyToken.kind: Token.Kind.FuncKeyword or Token.Kind.IterKeyword } function)
-				throw new Compiler.Error($"An `impl` of a generic type holds functions only: {keyword.toError()}");
+				throw new Compiler.Error($"An `impl` of a generic type holds functions only: {keyword.toError()}" + Compiler.guide("impl"));
 			if (requirements.Count != 0)
 			{
 				function.requirements = requirements.ToArray();
@@ -198,10 +198,10 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 		var found = this.selfType ?? target?.getTypeDefine();
 
 		if (found is not TypeDefine { definition: CodeScope typeScope } type || type is GenericDefine)
-			throw new Compiler.Error($"`impl` requires a concrete type declaration with a body: {keyword.toError()}");
+			throw new Compiler.Error($"`impl` requires a concrete type declaration with a body: {keyword.toError()}" + Compiler.guide("impl"));
 		
 		if (type.isGeneric() || target?.getTypeName()?.hasDecorations() == true)
-			throw new Compiler.Error($"`impl` requires an undecorated, non-generic type: {keyword.toError()}");
+			throw new Compiler.Error($"`impl` requires an undecorated, non-generic type: {keyword.toError()}" + Compiler.guide("impl"));
 		
 		bool sameModule = type.ownModule == module;
 		if (!sameModule) this.extendedType = type;
@@ -218,28 +218,28 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 			if (node is TypeDefine { nodeHost: not null } nodeType)
 			{
 				// A node declared by a field of this `impl`.
-				if (!sameModule) throw new Compiler.Error($"An `impl` cannot add a node outside the type's module: {nodeType.nameToken.toError()}");
+				if (!sameModule) throw new Compiler.Error($"An `impl` cannot add a node outside the type's module: {nodeType.nameToken.toError()}" + Compiler.guide("impl"));
 				nodeType.ownScope = typeScope;
 				typeScope.addNode(nodeType);
 				continue;
 			}
 			if (node is VarDefine field && field.isMember() && !sameModule)
-				throw new Compiler.Error($"An `impl` cannot add an instance field outside the type's module: {field.nameToken.toError()}");
+				throw new Compiler.Error($"An `impl` cannot add an instance field outside the type's module: {field.nameToken.toError()}" + Compiler.guide("impl"));
 			
 			if (node is not VarDefine && node is not FuncDefine)
-				throw new Compiler.Error($"Only fields, globals, constants, and functions are allowed in `impl`: {keyword.toError()}");
+				throw new Compiler.Error($"Only fields, globals, constants, and functions are allowed in `impl`: {keyword.toError()}" + Compiler.guide("impl"));
 
 			if (this.traitImpl != null)
 			{
 				if (node is not FuncDefine { keyToken.kind: Token.Kind.FuncKeyword, meToken: not null } written)
-					throw new Compiler.Error($"An `impl ... as {this.traitImpl.trait.nameToken.toText()}` holds the member functions of the trait only: {((NamedDefine)node).nameToken.toError()}");
+					throw new Compiler.Error($"An `impl ... as {this.traitImpl.trait.nameToken.toText()}` holds the member functions of the trait only: {((NamedDefine)node).nameToken.toError()}" + Compiler.guide("impl"));
 				this.traitImpl.written.Add(written);
 			}
 			
 			// A conversion (`init(value T) @autoInit`) is the one constructor another module may add.
 			if (!sameModule && node is FuncDefine function && function.keyToken.kind is Token.Kind.InitKeyword or Token.Kind.FiniKeyword &&
 				!(function.keyToken.kind == Token.Kind.InitKeyword && function.hasAttribute<AutoInitAttribute>()))
-				throw new Compiler.Error($"`init` and `fini` must be declared in the type's module, except an `init` marked `@autoInit`: {function.keyToken.toError()}");
+				throw new Compiler.Error($"`init` and `fini` must be declared in the type's module, except an `init` marked `@autoInit`: {function.keyToken.toError()}" + Compiler.guide("init"));
 
 			var namedNode = (NamedDefine)node;
 			namedNode.ownScope = typeScope;
@@ -261,13 +261,13 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 		{
 			var fieldName = declared.name.toText();
 			if (this.selfType == null)
-				throw new Compiler.Error($"`{impl.trait.nameToken.toText()}` declares the field `{fieldName}`, so a type takes it where the type is declared: `impl as {impl.trait.nameToken.toText()} {{ }}` inside the type, or `var me.node as {impl.trait.nameToken.toText()} {{ }}` for a node: {keyword.toError()}");
+				throw new Compiler.Error($"`{impl.trait.nameToken.toText()}` declares the field `{fieldName}`, so a type takes it where the type is declared: `impl as {impl.trait.nameToken.toText()} {{ }}` inside the type, or `var me.node as {impl.trait.nameToken.toText()} {{ }}` for a node: {keyword.toError()}" + Compiler.guide("impl"));
 			if (typeScope.varDefines != null)
 			{
 				foreach (var own in typeScope.varDefines)
 				{
 					if (own.nameToken.isText(declared.name))
-						throw new Compiler.Error($"`{type.nameToken.toText()}` declares `{fieldName}` ({own.nameToken.toError()}), and `{impl.trait.nameToken.toText()}` gives it a field of that name ({declared.name.toError()}): {keyword.toError()}");
+						throw new Compiler.Error($"`{type.nameToken.toText()}` declares `{fieldName}` ({own.nameToken.toError()}), and `{impl.trait.nameToken.toText()}` gives it a field of that name ({declared.name.toError()}): {keyword.toError()}" + Compiler.guide("impl"));
 				}
 			}
 			var fieldParser = declared.parser;

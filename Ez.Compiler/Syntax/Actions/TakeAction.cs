@@ -58,7 +58,7 @@ public class TakeAction : KeyAction
 
 			if (!isLocalOut && !isParamIn)
 			{
-				throw new Compiler.Error($"`take` on a local or parameter is only valid on `out` variables and `in` parameters: {this.keyToken.toError()}");
+				throw new Compiler.Error($"`take` on a local or parameter is only valid on `out` variables and `in` parameters: {this.keyToken.toError()}" + Compiler.guide("take"));
 			}
 
 			this.isNullingField = false;
@@ -80,7 +80,7 @@ public class TakeAction : KeyAction
 			if (!memberVar.isVar() && !(memberVar.isOut() && memberVar.ownDefine is TypeDefine owner &&
 				owner.keyToken.kind == Token.Kind.TupleKeyword))
 			{
-				throw new Compiler.Error($"`take` on a member field requires an owning `var` field or an `out` tuple field: {this.keyToken.toError()}");
+				throw new Compiler.Error($"`take` on a member field requires an owning `var` field or an `out` tuple field: {this.keyToken.toError()}" + Compiler.guide("take"));
 			}
 
 			var fieldTypeName = this.node.getTypeName();
@@ -94,7 +94,7 @@ public class TakeAction : KeyAction
 			if (memberVar.hasAttribute<UnsafeAttribute>() && !memberVar.isGlobal())
 			{
 				if (fieldTypeName.isWeak() || fieldTypeName.hasPointerMarks())
-					throw new Compiler.Error($"`take` requires a strong-owned binding: {this.keyToken.toError()}");
+					throw new Compiler.Error($"`take` requires a strong-owned binding: {this.keyToken.toError()}" + Compiler.guide("take"));
 				this.isNullingField = false;
 				return;
 			}
@@ -125,7 +125,7 @@ public class TakeAction : KeyAction
 			return;
 		}
 
-		throw new Compiler.Error($"`take` requires an `out` local, an `in` parameter, or an optional (`?`) owning field or global: {this.keyToken.toError()}");
+		throw new Compiler.Error($"`take` requires an `out` local, an `in` parameter, or an optional (`?`) owning field or global: {this.keyToken.toError()}" + Compiler.guide("take"));
 	}
 
 	// `take local.field` on a non-optional owning field moves the field out and destroys the rest of the instance,
@@ -138,17 +138,17 @@ public class TakeAction : KeyAction
 		if (target is not DotOperator { nodeA: Name holderName } || holderName is TypeName || holderName.isMe) return false;
 
 		if (holderName.define is not VarDefine holder || !holder.isLocal() || !holder.isVar() || holder.meToken != null || holder.isIteratorBinding)
-			throw new Compiler.Error($"`take` of a non-optional field consumes its owner, which must be a `var` local: {this.keyToken.toError()}");
+			throw new Compiler.Error($"`take` of a non-optional field consumes its owner, which must be a `var` local: {this.keyToken.toError()}" + Compiler.guide("take"));
 
 		var holderType = holder.getTypeDefine();
 		holderType = holderType?.getTypeDefine() ?? holderType;
 		if (holderType == null || holderType.keyToken.kind != Token.Kind.ObjectKeyword || holderType.hasAttribute<CAttribute>() || holderType.deadRoot == null)
-			throw new Compiler.Error($"`take` of a non-optional field consumes its owner, which must be an `object`: {this.keyToken.toError()}");
+			throw new Compiler.Error($"`take` of a non-optional field consumes its owner, which must be an `object`: {this.keyToken.toError()}" + Compiler.guide("take"));
 
 		for (TypeDefine? type = holderType; type != null; type = type.getBaseDefine())
 		{
 			if (type.finalizer != null)
-				throw new Compiler.Error($"Cannot `take` a non-optional field of `{holderType.nameToken.toText()}`: its `fini` would run on an instance without the field: {this.keyToken.toError()}");
+				throw new Compiler.Error($"Cannot `take` a non-optional field of `{holderType.nameToken.toText()}`: its `fini` would run on an instance without the field: {this.keyToken.toError()}" + Compiler.guide("take"));
 		}
 
 		this.isConsuming = true;
@@ -194,7 +194,7 @@ public class TakeAction : KeyAction
 			resolvedTypeName.isWeak() ||
 			resolvedTypeName.hasPointerMarks())
 		{
-			throw new Compiler.Error($"`take` on a field or global requires an optional (`?`) strong-owned binding: {errorToken.toError()}");
+			throw new Compiler.Error($"`take` on a field or global requires an optional (`?`) strong-owned binding: {errorToken.toError()}" + Compiler.guide("take"));
 		}
 
 		var actualTypeDef = resolvedTypeDef.getTypeDefine() ?? resolvedTypeDef;
@@ -202,7 +202,7 @@ public class TakeAction : KeyAction
 
 		if (!actualTypeDef.isOwningHeapType())
 		{
-			throw new Compiler.Error($"`take` on a field or global requires an optional (`?`) strong-owned binding: {errorToken.toError()}");
+			throw new Compiler.Error($"`take` on a field or global requires an optional (`?`) strong-owned binding: {errorToken.toError()}" + Compiler.guide("take"));
 		}
 	}
 
@@ -218,7 +218,7 @@ public class TakeAction : KeyAction
 	internal static void validateOwnershipOperand(Node operand, Token actionToken)
 	{
 		if (unwrapParentheses(operand) is CopyAction or TakeAction or FreeAction)
-			throw new Compiler.Error($"`free`, `take`, and `copy` cannot be nested directly: {actionToken.toError()}");
+			throw new Compiler.Error($"`free`, `take`, and `copy` cannot be nested directly: {actionToken.toError()}" + Compiler.guide("free"));
 	}
 
 	private static bool isTakeTrackedBinding(NamedDefine? define, out DataDefine trackedDefine)
@@ -749,7 +749,7 @@ public class TakeAction : KeyAction
 			var field = scope.varDefines![i];
 			if (!state.fieldMayBeAssigned(field)) continue;
 			if (!state.fieldIsAssigned(field))
-				throw new Compiler.Error($"Field `{field.nameToken.toText()}` is assigned on only some paths to this failure: {where.toError()}");
+				throw new Compiler.Error($"Field `{field.nameToken.toText()}` is assigned on only some paths to this failure: {where.toError()}" + Compiler.guide("definiteAssignment"));
 
 			all.Add(field);
 			var typeDef = field.getTypeName()!.getTypeDefine()!;
@@ -766,7 +766,7 @@ public class TakeAction : KeyAction
 		if (fallibleInitMe != null && state.fieldMayBeAssigned(fallibleInitMe))
 		{
 			if (!state.fieldIsAssigned(fallibleInitMe))
-				throw new Compiler.Error($"The base `init` has run on only some paths to this failure: {where.toError()}");
+				throw new Compiler.Error($"The base `init` has run on only some paths to this failure: {where.toError()}" + Compiler.guide("init"));
 			all.Add(fallibleInitMe);
 			// A `memory` type releases its allocation instead.
 			if (!fallibleInitOwner.isMemory()) markBaseDestructors(fallibleInitOwner, state);
@@ -841,7 +841,7 @@ public class TakeAction : KeyAction
 			if (blank.Contains(local))
 			{
 				var name = local.nameToken.toText();
-				throw new Compiler.Error($"Local `{name}` is read before anything was assigned to it. Assign it (`{name} = ...`), or a field of it, first: {token.toError()}");
+				throw new Compiler.Error($"Local `{name}` is read before anything was assigned to it. Assign it (`{name} = ...`), or a field of it, first: {token.toError()}" + Compiler.guide("definiteAssignment"));
 			}
 			if (unset.Contains(local))
 			{
@@ -854,7 +854,7 @@ public class TakeAction : KeyAction
 					var name = local.nameToken.toText();
 					hint = $" A `piece` is built by its `init`: write `{local.keyToken.toText()} {name} = {type.nameToken.toText()}(...)`, with the type's arguments if it is generic.";
 				}
-				throw new Compiler.Error($"Local `{local.nameToken.toText()}` must be assigned before use.{hint} {token.toError()}");
+				throw new Compiler.Error($"Local `{local.nameToken.toText()}` must be assigned before use.{hint} {token.toError()}" + Compiler.guide("definiteAssignment"));
 			}
 		}
 
@@ -1033,7 +1033,7 @@ public class TakeAction : KeyAction
 					if (kind == InitDefaultKind.None)
 					{
 						var reason = InitDefault.describeMissing(field, bound);
-						throw new Compiler.Error($"`{owner.nameToken.toText()}` leaves `{field.nameToken.toText()}` to its default, and {reason}. Assign it in the `init`, or use a type with an `init()`: {field.nameToken.toError()}");
+						throw new Compiler.Error($"`{owner.nameToken.toText()}` leaves `{field.nameToken.toText()}` to its default, and {reason}. Assign it in the `init`, or use a type with an `init()`: {field.nameToken.toError()}" + Compiler.guide("init"));
 					}
 					if (boundInit == null) continue;
 					owner.ownModule?.addUsedFuncDefine(boundInit, true);
@@ -1123,16 +1123,16 @@ public class TakeAction : KeyAction
 		if (call.isDelegatingInit)
 		{
 			if (state.mayBeSetUp(initDelegated))
-				throw new Compiler.Error($"`me(...)` may run twice: another `init` sets up everything, once: {call.openToken.toError()}");
+				throw new Compiler.Error($"`me(...)` may run twice: another `init` sets up everything, once: {call.openToken.toError()}" + Compiler.guide("construction"));
 			if (state.mayBeSetUp(initBasePart))
-				throw new Compiler.Error($"`me(...)` must come first: `me.base(...)` has already run, and the `init` it calls builds the base part too: {call.openToken.toError()}");
+				throw new Compiler.Error($"`me(...)` must come first: `me.base(...)` has already run, and the `init` it calls builds the base part too: {call.openToken.toError()}" + Compiler.guide("construction"));
 			if (owner.definition is CodeScope { varDefines: not null } scope)
 			{
 				foreach (var field in scope.varDefines)
 				{
 					if (!isSetupField(field, owner)) continue;
 					if (state.mayBeSetUp(field))
-						throw new Compiler.Error($"`me(...)` must come first: `{field.nameToken.toText()}` is used before it, and the `init` it calls sets up every field: {call.openToken.toError()}");
+						throw new Compiler.Error($"`me(...)` must come first: `{field.nameToken.toText()}` is used before it, and the `init` it calls sets up every field: {call.openToken.toError()}" + Compiler.guide("construction"));
 					state.setUp(field);
 				}
 			}
@@ -1141,7 +1141,7 @@ public class TakeAction : KeyAction
 			return;
 		}
 		if (state.mayBeSetUp(initBasePart))
-			throw new Compiler.Error($"`me.base(...)` may run twice; the base part is built once: {call.openToken.toError()}");
+			throw new Compiler.Error($"`me.base(...)` may run twice; the base part is built once: {call.openToken.toError()}" + Compiler.guide("construction"));
 		state.setUp(initBasePart);
 	}
 
@@ -1287,7 +1287,7 @@ public class TakeAction : KeyAction
 			foreach (var entry in required)
 			{
 				if (Lowering.initReports(analyzedFunction!))
-					throw new Compiler.Error($"An `init` that can fail cannot build `{entry.path}` yet: `{entry.field.getTypeName()!.token.toText()}` has no `init()`, so the node cannot be given back half-built. Give the type an `init()`, or the node an `init()` of its own: {where.toError()}");
+					throw new Compiler.Error($"An `init` that can fail cannot build `{entry.path}` yet: `{entry.field.getTypeName()!.token.toText()}` has no `init()`, so the node cannot be given back half-built. Give the type an `init()`, or the node an `init()` of its own: {where.toError()}" + Compiler.guide("init"));
 				if (state.isSetUp(entry.field)) continue;
 				var reason = InitDefault.describeMissing(entry.field, entry.field.getTypeName());
 				throw new Compiler.Error($"Assign `{entry.path}` {point}: {reason}: {where.toError()}");
@@ -1303,11 +1303,11 @@ public class TakeAction : KeyAction
 	{
 		if (!needsBaseCall(owner, out var baseDefault) || state.isSetUp(initBasePart)) return false;
 		if (state.mayBeSetUp(initBasePart))
-			throw new Compiler.Error($"`me.base(...)` runs on some paths {point} but not on others: {where.toError()}");
+			throw new Compiler.Error($"`me.base(...)` runs on some paths {point} but not on others: {where.toError()}" + Compiler.guide("construction"));
 		if (baseDefault == null)
 		{
 			if (owner.isMemory()) throw new Compiler.Error($"Call `me.base(size)` {point}; it obtains the storage: {where.toError()}");
-			throw new Compiler.Error($"Call `me.base(...)` {point}: the base type `{owner.getBaseDefine()!.nameToken.toText()}` has no `init()`: {where.toError()}");
+			throw new Compiler.Error($"Call `me.base(...)` {point}: the base type `{owner.getBaseDefine()!.nameToken.toText()}` has no `init()`: {where.toError()}" + Compiler.guide("construction"));
 		}
 		markUsedInit(baseDefault, state);
 		state.setUp(initBasePart);
@@ -1441,7 +1441,7 @@ public class TakeAction : KeyAction
 		var setup = pendingSetup(owner, state, where, "before this `init` ends");
 		if (exit != null) exit.initSetup = setup;
 		else if (setup.fields.Count != 0 || setup.basePart)
-			throw new Compiler.Error($"Internal: an `init` body has no final exit to write defaults at: {where.toError()}");
+			throw new Compiler.Error($"Internal: an `init` body has no final exit to write defaults at: {where.toError()}" + Compiler.guide("init"));
 	}
 
 	private static bool tracksBlank(VarDefine local)
@@ -1775,7 +1775,7 @@ public class TakeAction : KeyAction
 			if (unwrapParentheses(faultAction.value) is Name source && source is not TypeName)
 			{
 				if (!isTakeTrackedBinding(source.define, out var raised))
-					throw new Compiler.Error($"`fault` takes ownership of the error; `{source.token.toText()}` cannot give it up: {faultAction.keyToken.toError()}");
+					throw new Compiler.Error($"`fault` takes ownership of the error; `{source.token.toText()}` cannot give it up: {faultAction.keyToken.toError()}" + Compiler.guide("fault"));
 				invalidated.Add(raised);
 			}
 
@@ -2766,7 +2766,7 @@ public class TakeAction : KeyAction
 					{
 						analyzeExpr(fieldAccess.nodeA, invalidated);
 						if (!invalidated.isHandled(field))
-							throw new Compiler.Error($"Handle `out` field `{field.field.nameToken.toText()}` before replacing it: {binOp.token.toError()}");
+							throw new Compiler.Error($"Handle `out` field `{field.field.nameToken.toText()}` before replacing it: {binOp.token.toError()}" + Compiler.guide("out"));
 						invalidated.Remove(field);
 						if (unwrapParentheses(binOp.nodeB) is Literal { token.kind: Token.Kind.NoneLiteral }) invalidated.markNil(field);
 					}
@@ -2809,7 +2809,7 @@ public class TakeAction : KeyAction
 				if (dotOp.nodeB is Call memberCall) analyzeExpr(memberCall, invalidated);
 				if (dotOp.implicitInitializer is Call initializer) analyzeCallEffect(initializer.funcDefine, invalidated, initializer);
 				if (tryTupleField(dotOp, out var readField) && invalidated.Contains(readField))
-					throw new Compiler.Error($"Cannot use `out` field `{readField.field.nameToken.toText()}` after ownership was transferred or freed: {dotOp.token.toError()}");
+					throw new Compiler.Error($"Cannot use `out` field `{readField.field.nameToken.toText()}` after ownership was transferred or freed: {dotOp.token.toError()}" + Compiler.guide("out"));
 				if (!dotOp.nodeA.isTypeName())
 				{
 					var isFieldAccess = dotOp.nodeB is Name { define: VarDefine };

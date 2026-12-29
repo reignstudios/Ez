@@ -18,7 +18,7 @@ internal static class AutoCopy
 	{
 		if (!type.hasAttribute<AutoCopyAttribute>()) return;
 		if (type.copier == null)
-			throw new Compiler.Error($"`@autoCopy` marks a type that declares `copy`: {type.nameToken.toError()}");
+			throw new Compiler.Error($"`@autoCopy` marks a type that declares `copy`: {type.nameToken.toError()}" + Compiler.guide("autoCopy"));
 	}
 
 	// True when `value` names storage that keeps its owner: reading it into another owner needs a copy.
@@ -82,10 +82,10 @@ internal static class AutoCopy
 		}
 
 		if (define.nodeHost != null)
-			throw new Compiler.Error($"A node of `{define.nodeHost.nameToken.toText()}` is part of it and cannot be given to another owner; bind it with `ref` to borrow it: {where.toError()}");
+			throw new Compiler.Error($"A node of `{define.nodeHost.nameToken.toText()}` is part of it and cannot be given to another owner; bind it with `ref` to borrow it: {where.toError()}" + Compiler.guide("autoCopy"));
 		var name = define.nameToken.toText();
 		var move = define.isOwningInlineType() ? "" : " `take` to move it out where that is allowed,";
-		throw new Compiler.Error($"This `{name}` keeps its owner, so giving it to another owner would make two owners of one value; use `copy` for a value of its own,{move} or bind it with `ref` to borrow it: {where.toError()}");
+		throw new Compiler.Error($"This `{name}` keeps its owner, so giving it to another owner would make two owners of one value; use `copy` for a value of its own,{move} or bind it with `ref` to borrow it: {where.toError()}" + Compiler.guide("ref"));
 	}
 
 	// `value` as it is, or wrapped in a copy when it is given to an owner of an `@autoCopy` type.

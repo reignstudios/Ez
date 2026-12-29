@@ -39,7 +39,7 @@ public class CopyAction : KeyAction
 
 		if (this.node.isTypeName() || (this.node is Literal lit && lit.token.kind == Token.Kind.NoneLiteral))
 		{
-			throw new Compiler.Error($"`copy` requires a value, `object`, `entity`, or `tuple` instance target: {this.keyToken.toError()}");
+			throw new Compiler.Error($"`copy` requires a value, `object`, `entity`, or `tuple` instance target: {this.keyToken.toError()}" + Compiler.guide("copy"));
 		}
 
 		var nodeTypeName = this.node.getTypeName();
@@ -57,7 +57,7 @@ public class CopyAction : KeyAction
 			foreach (var field in typeScope.varDefines)
 			{
 				if (field.flexibleArrayToken != null)
-					throw new Compiler.Error($"Cannot copy a flexible array instance without its tail size: {this.keyToken.toError()}");
+					throw new Compiler.Error($"Cannot copy a flexible array instance without its tail size: {this.keyToken.toError()}" + Compiler.guide("copy"));
 			}
 		}
 		if (findEnclosingGenericType(this.ownDefine) is TypeDefine ownerGenericType &&
@@ -162,12 +162,12 @@ public class CopyAction : KeyAction
 
 		if (resolvedTypeName.isWeak())
 		{
-			throw new Compiler.Error($"`copy` cannot be used on weak `!` bindings: {errorToken.toError()}");
+			throw new Compiler.Error($"`copy` cannot be used on weak `!` bindings: {errorToken.toError()}" + Compiler.guide("copy"));
 		}
 
 		if (resolvedTypeName.hasPointerMarks())
 		{
-			throw new Compiler.Error($"`copy` cannot be used on raw pointer `*` types: {errorToken.toError()}");
+			throw new Compiler.Error($"`copy` cannot be used on raw pointer `*` types: {errorToken.toError()}" + Compiler.guide("copy"));
 		}
 
 		var actualTypeDef = resolvedTypeDef.getTypeDefine() ?? resolvedTypeDef;
@@ -175,12 +175,12 @@ public class CopyAction : KeyAction
 
 		if (actualTypeDef.isTrait())
 		{
-			throw new Compiler.Error($"Cannot copy a binding of the trait `{actualTypeDef.nameToken.toText()}`: a trait does not say how the instance is copied: {errorToken.toError()}");
+			throw new Compiler.Error($"Cannot copy a binding of the trait `{actualTypeDef.nameToken.toText()}`: a trait does not say how the instance is copied: {errorToken.toError()}" + Compiler.guide("copy"));
 		}
 
 		if (actualTypeDef.ownsRawMemory())
 		{
-			throw new Compiler.Error($"Cannot copy `{actualTypeDef.nameToken.toText()}`: it owns raw memory (a pointer field released by a `fini`), which the copy would share: {errorToken.toError()}");
+			throw new Compiler.Error($"Cannot copy `{actualTypeDef.nameToken.toText()}`: it owns raw memory (a pointer field released by a `fini`), which the copy would share: {errorToken.toError()}" + Compiler.guide("copy"));
 		}
 
 		switch (actualTypeDef.keyToken.kind)
@@ -191,9 +191,9 @@ public class CopyAction : KeyAction
 				break;
 			case Token.Kind.PieceKeyword:
 				if (actualTypeDef.nodeHost != null)
-					throw new Compiler.Error($"{actualTypeDef.describePinned()} cannot be copied: {errorToken.toError()}");
+					throw new Compiler.Error($"{actualTypeDef.describePinned()} cannot be copied: {errorToken.toError()}" + Compiler.guide("copy"));
 				if (actualTypeDef.hasAspectMembers() || actualTypeDef.hasAttribute<CAttribute>())
-					throw new Compiler.Error($"Cannot copy a `piece` containing `aspect` fields or using external storage: {errorToken.toError()}");
+					throw new Compiler.Error($"Cannot copy a `piece` containing `aspect` fields or using external storage: {errorToken.toError()}" + Compiler.guide("piece"));
 				break;
 
 			case Token.Kind.EnumKeyword:
@@ -202,12 +202,12 @@ public class CopyAction : KeyAction
 			case Token.Kind.TraitKeyword:
 				if (resolvedTypeName.hasQuestionMark())
 				{
-					throw new Compiler.Error($"`copy` is not supported on optional (`?`) value types: {errorToken.toError()}");
+					throw new Compiler.Error($"`copy` is not supported on optional (`?`) value types: {errorToken.toError()}" + Compiler.guide("copy"));
 				}
 				break;
 
 			default:
-				throw new Compiler.Error($"`copy` is only valid on `object`, `entity`, `piece`, `tuple`, and value types: {errorToken.toError()}");
+				throw new Compiler.Error($"`copy` is only valid on `object`, `entity`, `piece`, `tuple`, and value types: {errorToken.toError()}" + Compiler.guide("copy"));
 		}
 	}
 
@@ -249,7 +249,7 @@ public class CopyAction : KeyAction
 				targetBindingKind == Token.Kind.InKeyword;
 			if (!isOwning)
 			{
-				throw new Compiler.Error($"`copy` of `{actualTypeDef.keyToken.toText()}` produces an owned instance and must be bound to an owning target (`var`, `out`, or `in`), not `ref`: {copyAction.keyToken.toError()}");
+				throw new Compiler.Error($"`copy` of `{actualTypeDef.keyToken.toText()}` produces an owned instance and must be bound to an owning target (`var`, `out`, or `in`), not `ref`: {copyAction.keyToken.toError()}" + Compiler.guide("copy"));
 			}
 		}
 	}

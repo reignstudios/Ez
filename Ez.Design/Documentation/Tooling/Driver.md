@@ -17,6 +17,8 @@ The driver is run as `ez <command> <Module> <options>`. The module is the one th
 | `ez parse <Module>` | Parses the source without resolving names |
 | `ez write <Module>` | Writes the generated C without compiling it |
 | `ez help` | Lists every command and option |
+| `ez guide <term>` | Prints where a term is explained and specified. See [Guide](Guide.md). |
+| `ez init` | Writes an `AGENTS.md` that tells an agent to use `ez guide` |
 
 ## Intent
 
