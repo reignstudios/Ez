@@ -68,6 +68,12 @@ init main()
 | [`@inline`](Basics/Functions.md) | a `func`, operator or `init` with a body | Every call of the function is replaced by its body. |
 | [`@required`](Types/Steps.md) | a `step` in a function | The body of the step must be written, or the program does not build. A step has this or `@optional`: without a body, nothing happens there. |
 
+## Lifetime
+
+| Attribute | Written on | Effect |
+|---|---|---|
+| [`@needs(Type)`](Modules/Needs.md) | a type | A value of it must be destroyed before the `Type` it was made from. A global of it is checked. |
+
 ## Enums
 
 | Attribute | Written on | Effect |
@@ -110,6 +116,7 @@ These three declare the built-in kinds of number. The library uses them; a progr
 - `@unsafe`: [Bindings: Definite assignment, `@unsafe` and global facts](../Specification/Bindings.md#definite-assignment-unsafe-and-global-facts)
 - `@inline`: [Functions: `@inline`](../Specification/Functions.md#inline)
 - `@required` and `@optional`: [Functions: Steps](../Specification/Functions.md#steps-step)
+- `@needs`: [Construction and finalization: `@needs`](../Specification/Construction.md#needs-a-value-made-from-another)
 - `@flags`: [Type categories: Flags](../Specification/Types.md#flags-flags)
 - `@mode`: [ECS: Modes](../Specification/ECS.md#modes-mode)
 - `@GLSL`: [Shaders](../Specification/Shaders.md#types-and-functions-the-shader-language-has)

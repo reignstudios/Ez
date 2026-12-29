@@ -88,7 +88,7 @@ func solid() Vec4
 }
 
 # The texture of the font and a sampler that does not blur it.
-object FontResource
+object FontResource @needs(Context)
 {
 	var me.texture TextureResource
 	var me.device SDL.GPUDevice*

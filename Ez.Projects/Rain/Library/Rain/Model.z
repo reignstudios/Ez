@@ -31,20 +31,33 @@ trait Part
 
 func start() { cache = MeshCache3D() }
 
-# The meshes a part can have.
-var cubePreset MeshPreset3D
-var cube MeshResource3D
-var triPreset MeshPreset3D
-var tri MeshResource3D
+# The meshes a part can have. They are made from a context, so the program holds them, in a variable after its
+# context: `var meshes Model.Meshes`. This module only knows where they are, and knows nothing once they are gone.
+object Meshes
+{
+	var me.cubePreset MeshPreset3D
+	var me.cube MeshResource3D
+	var me.triPreset MeshPreset3D
+	var me.tri MeshResource3D
+	
+	init(context Context)
+	{
+		me.cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
+		me.cube = MeshResource3D(context, me.cubePreset) !? fail
+		me.triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
+		me.tri = MeshResource3D(context, me.triPreset) !? fail
+	}
+}
 
-# Makes the meshes. Without a context (a program that draws nothing) only `start()` is called.
-func setup(context Context)
+ref cube MeshResource3D!
+ref tri MeshResource3D!
+
+# Without meshes (a program that draws nothing) only `start()` is called, and a part has no mesh.
+func setup(meshes Meshes)
 {
 	start()
-	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
-	cube = MeshResource3D(context, cubePreset) !? fatal "Model setup failed"
-	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
-	tri = MeshResource3D(context, triPreset) !? fatal "Model setup failed"
+	cube = meshes.cube
+	tri = meshes.tri
 }
 
 # What `update` found to draw this frame.

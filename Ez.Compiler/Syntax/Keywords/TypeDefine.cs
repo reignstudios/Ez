@@ -797,6 +797,16 @@ public partial class TypeDefine : KeyDefine
 				{
 					conversion.target.resolveStructure(ownModule, new CodeScope { owner = this }, null);
 				}
+				if (attribute is NeedsAttribute needs)
+				{
+					if (this.definition is not CodeScope || this.isTrait() || this.isAspect())
+						throw new Compiler.Error($"`@needs` is written on a type that has fields, and not on a `trait` or an `aspect`: {this.nameToken.toError()}" + Compiler.guide("needs"));
+					needs.target.resolveStructure(ownModule, new CodeScope { owner = this }, null);
+					var needed = needs.target.getTypeDefine();
+					needed = needed?.getTypeDefine() ?? needed;
+					if (needed == null || needed == this || needed.definition is not CodeScope || needs.target.getTypeName()?.hasDecorations() == true)
+						throw new Compiler.Error($"`@needs` names another type, plainly: `@needs(Context)`: {this.nameToken.toError()}" + Compiler.guide("needs"));
+				}
 			}
 		}
 		

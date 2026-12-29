@@ -1,0 +1,18 @@
+object Top
+{
+	var me.id Int
+	init() { me.id = 3 }
+	fini()
+	{
+		if !Zed.alive or !Away.alive { IO.print("wrong: a module the program uses was destroyed before it") }
+		IO.print("main closed")
+	}
+}
+var top Top
+
+init main()
+{
+	Zed.setup()
+	top = Top()
+	IO.print("ran")
+}

@@ -12,6 +12,8 @@ using Ez.Math
 var context Context
 var pipe3D RenderPipe
 var pipe2D RenderPipe
+var gui GUI.Resources               # After the context they are made from, so they are destroyed before it.
+var meshes Model.Meshes
 ref camera Camera3D!
 
 var prevTime Num = 0
@@ -23,8 +25,9 @@ init main()
 	context = Context("Model", 1000, 660, SDL.window_resizable)
 	pipe3D = RenderPipe(context, true, basePath, Shaders.VertColor, false)
 	pipe2D = RenderPipe(context, basePath, Shaders.Sprite)
-	GUI.setup(context)
-	Model.setup(context)
+	gui = GUI.Resources(context) !? fatal "GUI resources failed"
+	meshes = Model.Meshes(context) !? fatal "Model meshes failed"
+	Model.setup(meshes)
 	
 	camera = Camera3D(context, 0.35)
 	camera.lookFrom(Vec3(0.0, 9.0, 16.0), Vec3.zero)
@@ -80,7 +83,7 @@ func render(viewSize ViewSize)
 	
 	step.begin(pipe2D, false, false)
 	var pass2D = RenderPass(pipe2D, step, false)
-	GUI.draw(step, pass2D, viewSize)
+	GUI.draw(gui, step, pass2D, viewSize)
 	pass2D.end()
 	
 	step.submit()

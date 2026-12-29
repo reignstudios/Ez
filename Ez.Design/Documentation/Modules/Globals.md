@@ -47,11 +47,11 @@ init main()
 - The starting value must be a compile-time value. A constructor call is not accepted yet, so an owning global is declared without a value and assigned in code.
 - A global `Text` given no value is the empty text.
 - A text literal with values between backticks cannot be a starting value.
-- Owning globals are finalized when the program ends normally. A `fatal` skips that.
+- Owning globals are finalized when the program ends normally, the last one of a module first, and a module before the modules it uses. A `fatal` skips that.
 - `@public`, `@private` and `@hidden` work on a global as they do on a field. See [Access](Access.md).
 
 ## Specification
 
 - [Modules and naming: Module-level declarations](../../Specification/Modules.md#module-level-declarations)
 - [Modules and naming: Field and variable access](../../Specification/Modules.md#field-and-variable-access)
-- [Construction and finalization: Finalizers](../../Specification/Construction.md#finalizers), for cleanup at program end
+- [Construction and finalization: Order at program end](../../Specification/Construction.md#order-at-program-end), for cleanup at program end

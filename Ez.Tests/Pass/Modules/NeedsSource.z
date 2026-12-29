@@ -1,0 +1,21 @@
+# The module of `NeedsAcross` that holds the needed value. It uses no module of the program.
+var closed Int
+
+object Device
+{
+	var me.id Int
+	init() { me.id = 1 }
+	fini() { closed += 1 }
+}
+
+object Buffer @needs(Device)
+{
+	var me.id Int
+	init(device Device) { me.id = device.id }
+	fini() { if closed != 0 { C.Lib.exit(9) } }     # The device is still there.
+}
+
+var device Device
+func setup() { device = Device() }
+
+init main() { }

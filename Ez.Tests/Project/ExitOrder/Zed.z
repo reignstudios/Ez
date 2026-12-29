@@ -1,0 +1,15 @@
+# Uses `Away`, and is used by the program.
+var alive Bool = false
+object Holder
+{
+	var me.id Int
+	init() { me.id = 2  alive = true }
+	fini()
+	{
+		if !Away.alive { IO.print("wrong: Away was destroyed before Zed") }
+		alive = false
+		IO.print("zed closed")
+	}
+}
+var holder Holder
+func setup() { Away.setup()  holder = Holder() }

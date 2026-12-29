@@ -4,6 +4,7 @@ using Rain.Shaders
 
 var context Context
 var solidPipe RenderPipe
+var shapes Demo.BasicShapes.Meshes     # After the context they are made from, so they are destroyed before it.
 
 var isRunning Bool# = false # <--------------------------- BUG: Assignment will fail due to it writing the assignment on `extern` variables in othe C files.
 var prevTime Time# = getTime() # <------------------------ TODO: Support this as "AST injection" at module `init` points.

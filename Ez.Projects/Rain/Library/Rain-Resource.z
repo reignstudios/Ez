@@ -31,7 +31,7 @@ piece SDLBlock
 	fini() { SDL.free(me.data) }
 }
 
-piece BufferResource
+piece BufferResource @needs(Context)
 {
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUBuffer*
@@ -49,7 +49,7 @@ piece BufferResource
 }
 
 # An upload transfer buffer.
-piece TransferResource
+piece TransferResource @needs(Context)
 {
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUTransferBuffer*
@@ -70,7 +70,7 @@ piece TransferResource
 	func me.unmap() { SDL.unmapGPUTransferBuffer(me.device, me.gpu) }
 }
 
-object TextureResource
+object TextureResource @needs(Context)
 {
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUTexture*
@@ -88,7 +88,7 @@ object TextureResource
 }
 
 # A linear, mipmapped sampler.
-piece SamplerResource
+piece SamplerResource @needs(Context)
 {
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUSampler*
@@ -111,7 +111,7 @@ piece SamplerResource
 	fini() { if isOpen(me.device) { SDL.releaseGPUSampler(me.device, me.gpu) } }
 }
 
-piece GraphicsPipe
+piece GraphicsPipe @needs(Context)
 {
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUGraphicsPipeline*
@@ -129,7 +129,7 @@ piece GraphicsPipe
 }
 
 # A compute pipeline loaded from a SPIR-V file, with `buffers` read-write storage buffers.
-object ComputePipe
+object ComputePipe @needs(Context)
 {
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUComputePipeline*

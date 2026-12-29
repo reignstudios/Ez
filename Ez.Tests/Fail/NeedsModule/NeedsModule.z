@@ -1,0 +1,11 @@
+# A module variable of a type that `@needs` another must come after a variable of that type, in its module.
+object Device { var me.id Int  init() { me.id = 1 } }
+object Buffer @needs(Device) { var me.id Int  init(device Device) { me.id = device.id } }
+
+var buffer Buffer
+
+init main()
+{
+	var device = Device()
+	buffer = Buffer(device)
+}

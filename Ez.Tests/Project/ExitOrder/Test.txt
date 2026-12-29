@@ -1,0 +1,8 @@
+# The variables of a module are destroyed before those of the modules it uses, whatever the modules are called:
+# the program first, then `Zed`, which it uses, then `Away`, which `Zed` uses.
+pass run Main
+output ran
+output main closed
+output zed closed
+output away closed
+no-output wrong

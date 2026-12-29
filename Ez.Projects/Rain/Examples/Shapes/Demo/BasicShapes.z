@@ -2,9 +2,20 @@ var triPreset MeshPreset3D
 var quadPreset MeshPreset3D
 var cubePreset MeshPreset3D
 
-var triMesh MeshResource3D
-var quadMesh MeshResource3D
-var cubeMesh MeshResource3D
+# The meshes are made from the context, so the module that has the context holds them: `App.shapes`.
+object Meshes
+{
+	var me.tri MeshResource3D
+	var me.quad MeshResource3D
+	var me.cube MeshResource3D
+	
+	init(context Context)
+	{
+		me.tri = MeshResource3D(context, triPreset) !? fail
+		me.quad = MeshResource3D(context, quadPreset) !? fail
+		me.cube = MeshResource3D(context, cubePreset) !? fail
+	}
+}
 
 var meshKind = MeshPreset3D.Kind.tri
 
@@ -14,14 +25,12 @@ func setup()
 	quadPreset = MeshPreset3D(MeshPreset3D.Kind.quad)
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
 	
-	triMesh = MeshResource3D(App.context, triPreset) !? fatal "Could not create the triangle mesh"
-	quadMesh = MeshResource3D(App.context, quadPreset) !? fatal "Could not create the quad mesh"
-	cubeMesh = MeshResource3D(App.context, cubePreset) !? fatal "Could not create the cube mesh"
+	App.shapes = Meshes(App.context) !? fatal "Could not create the meshes"
 }
 
 func cleanup()
 {
-	# The mesh globals are released at exit.
+	# The meshes are released at exit, with `App.shapes`.
 }
 
 func keyReleased(key SDL.KeyboardEvent)
@@ -46,8 +55,8 @@ func renderPass(pass RenderPass)
 
 func renderTri(gpuPass SDL.GPURenderPass*)
 {
-	var vertexBinding = SDL.GPUBufferBinding(triMesh.vertexBuffer.gpu, 0)
-	var indexBinding = SDL.GPUBufferBinding(triMesh.indexBuffer.gpu, 0)
+	var vertexBinding = SDL.GPUBufferBinding(App.shapes.tri.vertexBuffer.gpu, 0)
+	var indexBinding = SDL.GPUBufferBinding(App.shapes.tri.indexBuffer.gpu, 0)
 	SDL.bindGPUVertexBuffers(gpuPass, 0, vertexBinding, 1)
 	SDL.bindGPUIndexBuffer(gpuPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
 	SDL.drawGPUIndexedPrimitives(gpuPass, triPreset.indexCount, 1, 0, 0, 0)
@@ -55,8 +64,8 @@ func renderTri(gpuPass SDL.GPURenderPass*)
 
 func renderQuad(gpuPass SDL.GPURenderPass*)
 {
-	var vertexBinding = SDL.GPUBufferBinding(quadMesh.vertexBuffer.gpu, 0)
-	var indexBinding = SDL.GPUBufferBinding(quadMesh.indexBuffer.gpu, 0)
+	var vertexBinding = SDL.GPUBufferBinding(App.shapes.quad.vertexBuffer.gpu, 0)
+	var indexBinding = SDL.GPUBufferBinding(App.shapes.quad.indexBuffer.gpu, 0)
 	SDL.bindGPUVertexBuffers(gpuPass, 0, vertexBinding, 1)
 	SDL.bindGPUIndexBuffer(gpuPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
 	SDL.drawGPUIndexedPrimitives(gpuPass, quadPreset.indexCount, 1, 0, 0, 0)
@@ -64,8 +73,8 @@ func renderQuad(gpuPass SDL.GPURenderPass*)
 
 func renderCube(gpuPass SDL.GPURenderPass*)
 {
-	var vertexBinding = SDL.GPUBufferBinding(cubeMesh.vertexBuffer.gpu, 0)
-	var indexBinding = SDL.GPUBufferBinding(cubeMesh.indexBuffer.gpu, 0)
+	var vertexBinding = SDL.GPUBufferBinding(App.shapes.cube.vertexBuffer.gpu, 0)
+	var indexBinding = SDL.GPUBufferBinding(App.shapes.cube.indexBuffer.gpu, 0)
 	SDL.bindGPUVertexBuffers(gpuPass, 0, vertexBinding, 1)
 	SDL.bindGPUIndexBuffer(gpuPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
 	SDL.drawGPUIndexedPrimitives(gpuPass, cubePreset.indexCount, 1, 0, 0, 0)

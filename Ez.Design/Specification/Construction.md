@@ -86,3 +86,33 @@ Storage is not zeroed when an instance is constructed, and a reused slot still h
 - A failing `init` does not run the finalizer of the instance being built. Fields and aspects it had already built are complete values and are finalized as they are dropped.
 - Cleanup after a failed `init` is specified under "Fallible `init`" in [Errors.md](Errors.md).
 
+## Order at program end
+
+When a program ends normally, the entities that are alive and the owning variables of its modules are finalized. The order is fixed:
+
+- **Between modules:** a module is finalized before the modules it uses. A module uses another when it names a type, a function or a variable of it. So the program's own module goes first, and a library last, after everything that may hold what it made.
+	- Where two modules use each other, directly or through others, this rule does not order them: they keep the order of the build. A module made from a generic module and the module that gave it its types are such a pair.
+	- "Module" here is a module made from a file. A module written inside it (`module Name { }`) goes with its file.
+- **In one module:** its live entities first, then its variables from the last declared to the first, as locals are at the end of a scope. A variable of a type (`var count Int` in a type) is a variable of the type's module.
+
+## `@needs`: a value made from another
+
+`@needs(Type)` on a type says that a value of it is made from a `Type` it does not own, and must be destroyed before it. A GPU buffer and the device it was made on are the usual case: the buffer keeps a raw pointer to the device, and releases itself there.
+
+```ez
+object Device { ... }
+object Buffer @needs(Device) { ... }        # Keeps a raw pointer to its device.
+object Mesh { var me.vertices Buffer }      # Needs `Device` too: it holds a `Buffer`.
+
+var device Device
+var mesh Mesh                               # After `device`: finalized before it.
+```
+
+- **Written on** an `object`, `memory`, `piece`, `tuple`, `struct`, `error` or `entity`, after its name. The type named is another type that has fields, written plainly. A type may have several.
+- **A type that holds one needs the same.** A type needs `Type` when it is marked, when its base does, or when an owning field of it does, through any number of fields and type arguments (`List<Buffer>`). A `ref`, a weak reference and a raw pointer own nothing, so they add no need.
+- **What is checked: a variable of a module**, or of a type. For each type it needs, a variable of that type must be one of:
+	- declared before it in the same module, so it is finalized after it;
+	- a variable of a module that this module uses, and that does not use this module back, so its module is finalized later.
+- Otherwise the declaration is an error, which names the fields the need comes through. A module that knows no such variable cannot keep the value: it declares a type that holds it, and the program keeps that in a variable of its own.
+- **Not checked:** a local, a field and an argument, which end before what they were made from in ordinary code; an entity that is still alive when the program ends; and which `Type` a value was made from when a program has two.
+- No code is written for it and nothing is done at run time.

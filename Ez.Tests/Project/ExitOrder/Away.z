@@ -1,0 +1,10 @@
+# Used by `Zed` and by the program: its variable is destroyed last.
+var alive Bool = false
+object Keeper
+{
+	var me.id Int
+	init() { me.id = 1  alive = true }
+	fini() { alive = false  IO.print("away closed") }
+}
+var keeper Keeper
+func setup() { keeper = Keeper() }

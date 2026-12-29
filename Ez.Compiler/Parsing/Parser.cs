@@ -2558,6 +2558,16 @@ public struct Parser
 			this.readAtrributeStop();
 			return new AutoCastAttribute(target);
 		}
+		if (this.token.kind == Token.Kind.LowerCaseWord && this.token.isText("needs"))
+		{
+			this.readNextToken();
+			if (this.token.kind != Token.Kind.OpenParameter)
+				throw new Compiler.Error($"Expected a type after `@needs`, as in `@needs(Context)`: {this.token.toError()}" + Compiler.guide("needs"));
+			this.readNextToken();
+			var needed = this.tryParseTypeNode() ?? throw new Compiler.Error($"Expected a type in `@needs`: {this.token.toError()}" + Compiler.guide("needs"));
+			this.readAtrributeStop();
+			return new NeedsAttribute(needed);
+		}
 		switch (this.token.kind)
 		{
 			case Token.Kind.LowerCaseWord:

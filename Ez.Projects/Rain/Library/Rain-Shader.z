@@ -1,4 +1,4 @@
-piece Shader
+piece Shader @needs(Context)
 {
 	var me.device SDL.GPUDevice*
 	var me.fileName const C.Char*

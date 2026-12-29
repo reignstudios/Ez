@@ -83,6 +83,12 @@ public sealed class InlineAttribute : Attribute
 public sealed class PrivateAttribute : Attribute { }
 public sealed class PublicAttribute : Attribute { }
 
+// `@needs(Type)` on a type: a value of it is destroyed before the `Type` it was made from. See `Needs`.
+public sealed class NeedsAttribute(Node target) : Attribute
+{
+	public readonly Node target = target;
+}
+
 public sealed class AutoCastAttribute(Node target) : Attribute
 {
 	public readonly Node target = target;

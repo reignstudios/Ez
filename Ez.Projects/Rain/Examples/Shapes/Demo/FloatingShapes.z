@@ -36,11 +36,11 @@ func setup()
 	for i = Int.countTo(particleCount)
 	{
 		if i % 2 != 0 {
-			Particle3D(i, BasicShapes.triMesh)
+			Particle3D(i, App.shapes.tri)
 		} else i % 3 != 0 {
-			Particle3D(i, BasicShapes.quadMesh)
+			Particle3D(i, App.shapes.quad)
 		} else {
-			Particle3D(i, BasicShapes.cubeMesh)
+			Particle3D(i, App.shapes.cube)
 		}
 	}
 }

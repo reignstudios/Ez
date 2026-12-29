@@ -611,3 +611,17 @@ Philip saw the GUI examples hang for two or three seconds when closed. They cras
 - **Fix, in the library.** `Rain.closedDevice` holds the device of the context closed last, and each GPU owner releases only when `isOpen(me.device)`. Nothing leaks: the device releases what it has when it is destroyed. Limit: one closed device is remembered, enough for one context a program.
 - **What it says about the language.** The order is right for a library that stands alone, and wrong for a library variable that holds what the program made. Other ways out: the program owns the resources (`var gui GUI.Resources` after `context`), or the library has a `close()` the program must call. Both put the burden on every program. Worth a thought in review; no compiler change was made.
 - Checked: all eleven Rain examples close in under 80 ms with exit code 0 (before: 1.7 s and the crash code for the GUI ones).
+
+## 28. Built: the order at program end, and `@needs` (2026-12-29)
+
+What section 27 asked. Philip chose both, and inferring through fields.
+
+- **The order is a rule now** (`Specification/Construction.md`, "Order at program end"): a module is finalized before the modules it uses, and in a module the last variable first. Before, the order between modules was that of the compiler's list. Section 27 said "the program's first": that was what I saw, not a rule.
+- **`@needs(Type)`** on a type (same file, "`@needs`"; page `Modules/Needs.md`). A type that holds one needs the same. A module variable of such a type must come after a variable of the needed type in its module, or be in a module that uses that variable's module and is not used back by it.
+- **Rain.** The eight raw GPU owners are `@needs(Context)`. The compiler then refused three places:
+	- `GUI.quad` and `GUI.font`: now `GUI.Resources`, which the program declares after its context and gives to `GUI.draw(gui, ...)`. `GUI.setup` is gone.
+	- The meshes of `Rain.Model`: now `Model.Meshes`, held by the program. `Model.cube` and `Model.tri` are weak references that `Model.setup(meshes)` sets, so generated code still writes `MeshInstance3D(Model.cube)`.
+	- **Shapes**, which nobody had noticed: `Demo.BasicShapes` kept meshes made from `App.context`, and `App` and `Demo.BasicShapes` use each other, so their order is not defined. The meshes are `App.shapes` now.
+- The `isOpen` guard of section 27 stays, for what the check does not see (an entity alive at exit).
+- **Not covered:** a type that holds both the needed value and the needing one in fields (`object App { context, gui }` as a module variable is refused, since the order of fields at destruction is not specified); two contexts; entities alive at exit.
+- **Modules that use each other are not ordered by the rule** and keep the order of the build. The test `Pass/Modules/GenericModule` depends on that order for a module made from a generic one (its tables are finalized before the program's variables, because the program gave them their types and they use it back). The first form of the order broke that test, which is how I found it. Whether that case deserves a rule of its own is open.

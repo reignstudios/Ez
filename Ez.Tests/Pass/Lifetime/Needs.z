@@ -1,0 +1,38 @@
+﻿# `@needs(Type)` on a type: a value of it is destroyed before the `Type` it was made from. A module variable of
+# such a type, or of a type that holds one, comes after a variable of the needed type in its module.
+var closed Int
+
+object Device
+{
+	var me.id Int
+	init() { me.id = 1 }
+	fini() { closed += 1 }
+}
+
+object Buffer @needs(Device)
+{
+	var me.id Int
+	init(device Device) { me.id = device.id }
+	fini() { if closed != 0 { C.Lib.exit(9) } }     # The device is still there.
+}
+
+object Mesh
+{
+	var me.buffer Buffer
+	ref me.reach Buffer!            # A weak reference owns nothing, so it needs nothing.
+	init(device Device) { me.buffer = Buffer(device) }
+}
+
+var device Device
+var mesh Mesh                       # After the device: destroyed before it.
+var count Int                       # A type that needs nothing goes anywhere.
+
+init main()
+{
+	device = Device()
+	mesh = Mesh(device)
+
+	# A local is not checked: it is destroyed when its scope ends, in the reverse order too.
+	var buffer = Buffer(device)
+	IO.print("needs `mesh.buffer.id` `buffer.id`")
+}

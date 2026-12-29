@@ -1,6 +1,7 @@
 # The device of the context that was closed last. A resource that is destroyed after its context must not be
-# released on it: the device released everything it had when it was destroyed. That happens to a resource in a
-# variable of a module the program uses (`GUI.font`), since the program's variables are destroyed first.
+# released on it: the device released everything it had when it was destroyed. The GPU owners are marked
+# `@needs(Context)`, so a module variable cannot be in that place. This is for what that check does not see,
+# such as an entity that is still alive when the program ends.
 var closedDevice SDL.GPUDevice* = nil
 func isOpen(device SDL.GPUDevice*) Bool { return device != closedDevice }
 

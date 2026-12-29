@@ -1,0 +1,10 @@
+# A module variable that `@needs` a type may be in a module that uses the module of the needed variable: a module
+# is destroyed before the modules it uses, so `NeedsSource.device` is still there when `buffer` is destroyed.
+var buffer NeedsSource.Buffer
+
+init main()
+{
+	NeedsSource.setup()
+	buffer = NeedsSource.Buffer(NeedsSource.device)
+	IO.print("needs across `buffer.id`")
+}

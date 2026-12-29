@@ -597,6 +597,7 @@ public class Compiler
 					}
 				}
 			}
+			Needs.validateAll(exitUnits(selectBuildModules(mainModule)));
 
 			foreach (var package in packages)
 			{
@@ -638,6 +639,7 @@ public class Compiler
 				if (type == null || type.isWeak() || type.hasPointerMarks()) continue;
 				
 				var owner = type.getTypeDefine()?.getTypeDefine();
+				if (owner != null && !owner.isAspect()) Needs.add(variable, scope, module);
 				// Aspect globals are the entities' backing arrays; each entity finalizes its own aspects.
 				if (owner == null || owner.isEntity() || owner.isAspect() || owner.prepareExitFinalizer() is not FuncDefine exit) continue;
 				
@@ -787,14 +789,7 @@ public class Compiler
 
 		// Create build plans.
 		var buildPlans = selectBuildModules(mainModule);
-		mainModule.exitModules.Clear();
-		foreach (var plan in buildPlans)
-		{
-			foreach (var module in plan.modules)
-			{
-				if (module.hasExitFinalizers) mainModule.exitModules.Add(module);
-			}
-		}
+		orderExitModules(buildPlans);
 
 		// Setup cache directory path for language.
 		var cachePath = setupLanguageCachePath(language); // TODO: Handle per-module in the future.
@@ -1144,6 +1139,110 @@ public class Compiler
 	}
 
 	// ---
+
+	// The modules whose variables and entities are destroyed when the program ends, in the order they are
+	// registered. The last one registered is destroyed first, and a module is destroyed before the modules it
+	// uses: its values may hold what those made. So a module is listed after every module it uses.
+	// Modules that use each other, as a module made from a generic one and the module that gave it its types,
+	// keep the order of the build between them, and so does everything else this rule does not order.
+	private static void orderExitModules(List<PackageBuildModules> buildPlans)
+	{
+		var units = exitUnits(buildPlans);
+		var reach = new Dictionary<Module, List<Module>>();
+		foreach (var unit in units) reach[unit] = usedExitUnits(unit, units);
+
+		var ordered = new List<Module>();
+		while (ordered.Count < units.Count)
+		{
+			Module? next = null;
+			foreach (var unit in units)
+			{
+				if (ordered.Contains(unit)) continue;
+
+				// Ready when every module it uses, and that does not use it back, is listed.
+				var isReady = true;
+				foreach (var used in reach[unit])
+				{
+					if (!ordered.Contains(used) && !reach[used].Contains(unit)) isReady = false;
+				}
+				if (isReady) { next = unit;  break; }
+			}
+			if (next == null) throw new Error("Failed to order the modules for the end of the program.");
+			ordered.Add(next);
+		}
+
+		mainModule!.exitModules.Clear();
+		foreach (var unit in ordered)
+		{
+			if (unit.hasExitFinalizers) mainModule.exitModules.Add(unit);
+		}
+	}
+
+	// The modules of the build, each with the variables and entities it destroys when the program ends.
+	private static List<Module> exitUnits(List<PackageBuildModules> buildPlans)
+	{
+		var units = new List<Module>();
+		foreach (var plan in buildPlans)
+		{
+			foreach (var module in plan.modules)
+			{
+				if (!units.Contains(module)) units.Add(module);
+			}
+		}
+		return units;
+	}
+
+	// Every module of the build that `unit` uses, directly or through another.
+	internal static List<Module> usedExitUnits(Module unit, List<Module> units)
+	{
+		var all = new List<Module>();
+		var next = new List<Module> { unit };
+		while (next.Count != 0)
+		{
+			var current = next[next.Count - 1];
+			next.RemoveAt(next.Count - 1);
+			var used = new List<Module>();
+			collectUsedUnits(current, current, units, used);
+			foreach (var other in used)
+			{
+				if (other == unit || all.Contains(other)) continue;
+				all.Add(other);
+				next.Add(other);
+			}
+		}
+		return all;
+	}
+
+	// The modules of the build that `module`, a module of `unit` or `unit` itself, uses a type, function or variable of.
+	private static void collectUsedUnits(Module unit, Module module, List<Module> units, List<Module> used)
+	{
+		if (module.usedTypeDefines != null)
+		{
+			foreach (var usedType in module.usedTypeDefines) addUsedUnit(unit, usedType.define.ownModule, units, used);
+		}
+		if (module.usedFuncDefines != null)
+		{
+			foreach (var usedFunc in module.usedFuncDefines) addUsedUnit(unit, usedFunc.ownModule, units, used);
+		}
+		if (module.usedVarDefines != null)
+		{
+			foreach (var usedVar in module.usedVarDefines) addUsedUnit(unit, usedVar.ownModule, units, used);
+		}
+
+		if (module.definition is CodeScope scope && scope.modules != null)
+		{
+			foreach (var child in scope.modules)
+			{
+				if (!units.Contains(child)) collectUsedUnits(unit, child, units, used);
+			}
+		}
+	}
+
+	private static void addUsedUnit(Module unit, Module? owner, List<Module> units, List<Module> used)
+	{
+		while (owner != null && !units.Contains(owner)) owner = owner.ownModule;
+		if (owner != null && owner != unit && !used.Contains(owner)) used.Add(owner);
+	}
 
 	// What an exit code means when the system, not the program, chose it: a crash.
 	private static string exitCodeNote(int code)

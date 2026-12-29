@@ -1,0 +1,9 @@
+# A type that holds a value which needs another type needs it too, through any number of fields and collections.
+object Device { var me.id Int  init() { me.id = 1 } }
+object Buffer @needs(Device) { var me.id Int  init(device Device) { me.id = device.id } }
+object Mesh { var me.buffers List<Buffer>  init() { } }
+object Scene { var me.mesh Mesh  init() { me.mesh = Mesh() } }
+
+var scene Scene
+
+init main() { scene = Scene() }
