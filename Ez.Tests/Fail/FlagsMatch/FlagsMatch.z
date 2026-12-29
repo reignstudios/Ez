@@ -1,0 +1,10 @@
+# `match` takes one value, and a `@flags` enum is a set of them.
+enum Shown @flags { on  visible }
+
+init main()
+{
+	var state = Shown.on
+	match state {
+		Shown.on { IO.print("on") }
+	}
+}

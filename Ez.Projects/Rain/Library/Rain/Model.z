@@ -14,16 +14,17 @@ aspect Spin3D
 }
 
 # Whether a part is drawn. A part that is off hides the parts under it too.
+enum Showing @flags
+{
+	on                          # What was asked for this part.
+	visible                     # What comes of it: on, and everything above it on.
+}
+
 aspect Shown
 {
-	var me.on Bool              # What was asked for this part.
-	var me.visible Bool         # What comes of it: on, and everything above it on.
+	var me.state Showing
 	
-	init()
-	{
-		me.on = true
-		me.visible = true
-	}
+	init() { me.state = Showing.on | Showing.visible }
 }
 
 trait Part
@@ -69,14 +70,22 @@ func update(delta Num)
 	
 	# A part that is off hides the parts under it. One stored result is needed for that: a part cannot ask
 	# further up than the part above it.
-	all shown Shown, !up Shown { shown.visible = shown.on }
-	all shown Shown, up parent Shown { shown.visible = shown.on and parent.visible }
+	all shown Shown, !up Shown
+	{
+		if shown.state.has(Showing.on) { shown.state.on(Showing.visible) }
+		else { shown.state.off(Showing.visible) }
+	}
+	all shown Shown, up parent Shown
+	{
+		if shown.state.has(Showing.on) and parent.state.has(Showing.visible) { shown.state.on(Showing.visible) }
+		else { shown.state.off(Showing.visible) }
+	}
 	
 	# What is seen this frame goes into the cache, as values.
 	cache.clear()
 	all place WorldPlace3D, scale Scale1D, mesh MeshInstance3D, shown Shown
 	{
-		if shown.visible { cache.add(place, scale.value, mesh) }
+		if shown.state.has(Showing.visible) { cache.add(place, scale.value, mesh) }
 	}
 }
 
@@ -92,7 +101,7 @@ func lightOff() Vec4 { return Vec4(0.30, 0.12, 0.12, 1.0) }
 # Turns a part on or off, and shows it on the rectangle that stands for it.
 func toggle(shown Shown, light MeshInstance2D)
 {
-	shown.on = !shown.on
-	if shown.on { light.color = lightOn() }
+	shown.state.toggle(Showing.on)
+	if shown.state.has(Showing.on) { light.color = lightOn() }
 	else { light.color = lightOff() }
 }

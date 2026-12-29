@@ -1,0 +1,9 @@
+# A function of a `@flags` enum takes a value of the same enum.
+enum Shown @flags { on  visible }
+enum Other @flags { a  b }
+
+init main()
+{
+	var state = Shown.on
+	state.on(Other.a)
+}

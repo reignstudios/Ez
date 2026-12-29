@@ -17,6 +17,7 @@ public class FuncDefine : KeyDefine
 	internal Parser? defaultBody; // For a function of a trait that has a body: where it is written.
 	internal bool isTraitDefault; // A copy of such a function, in a type that implements the trait.
 	internal bool isDeclaration; // Written without a body: a C function, or a function of a `trait`.
+	internal FlagsOp flagsOp; // Set for a function of a `@flags` enum, which the lowering writes as integer operations.
 	internal Node? aliasExpression;
 	internal bool isInjectedInit; // The `init()` of a type that declares no `init`.
 	internal bool isInjectedInitUsed;

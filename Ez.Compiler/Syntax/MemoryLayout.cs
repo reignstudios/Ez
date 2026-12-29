@@ -111,6 +111,7 @@ internal sealed record MemoryLayout(int size, int alignment)
 			throw new Compiler.Error($"Extern type requires explicit size and alignment: {definition.nameToken.toError()}" + Compiler.guide("layout"));
 		}
 		
+		if (definition.isFlags()) return new MemoryLayout(Flags.sizeOf(definition), Flags.sizeOf(definition));
 		if (definition.definition is EnumScope) return new MemoryLayout(RamLayout.intSize, RamLayout.intAlignment);
 		if (definition.definition is not CodeScope scope) throw new Compiler.Error($"Type has no concrete memory layout: {definition.nameToken.toError()}" + Compiler.guide("layout"));
 

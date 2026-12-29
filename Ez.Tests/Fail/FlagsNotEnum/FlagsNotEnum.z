@@ -1,0 +1,4 @@
+# `@flags` is written on an `enum`.
+struct Shown @flags { var me.bits Int }
+
+init main() { }

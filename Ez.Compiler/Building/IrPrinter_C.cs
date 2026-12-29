@@ -493,6 +493,15 @@ internal sealed class IrPrinter_C
 				if (nested) writer.Write(')');
 				break;
 
+			case IrUnaryOp.BitNot:
+				// C widens a narrow operand first; the cast brings the result back to its own width.
+				writer.Write("((");
+				this.writeType(writer, value.type);
+				writer.Write(")~");
+				this.writeValue(writer, value.a!, true);
+				writer.Write(')');
+				break;
+
 			case IrUnaryOp.WeakIsValid:
 				writer.Write(isTraitWeak(value.a!.type) ? "EzTraitWeak_isValid(" : "EzWeak_isValid(");
 				this.writeValue(writer, value.a!, false);

@@ -383,7 +383,9 @@ public abstract class KeyDefine : NamedDefine
 
 	public FuncDefine findFuncDefine(Call call, bool isInit = false)
 	{
-		if (this.definition is not CodeScope defScope) throw new Compiler.Error($"Definition is not CodeScope: {nameToken.toText()}");
+		// `Name()` of a `@flags` enum is its empty set: the one constructor the compiler declares for it.
+		var defScope = this.definition as CodeScope ?? (this as TypeDefine)?.flagsScope;
+		if (defScope == null) throw new Compiler.Error($"Definition is not CodeScope: {nameToken.toText()}");
 		if (defScope.funcDefines == null) throw new Compiler.Error($"Definition scope has no functions: {nameToken.toText()}");
 
 		// Among the constructors that match, one whose numeric parameters have exactly the argument types wins,

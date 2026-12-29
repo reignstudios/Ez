@@ -396,3 +396,28 @@ if state.has(Shown.visible) { ... }
 
 To decide: whether an empty set is written (`Shown.none`, `Shown()`), and whether `any` is wanted now.
 
+## 19. Built: `@flags` (2026-12-29)
+
+The draft of section 18 with Philip's changes: `toggle` is in, and there is no `none`. Rules: `Types.md`, "Flags: `@flags`". Page: `Types/Flags.md`. Term: `flags`.
+
+```ez
+enum Showing @flags { on  visible }
+
+var state = Showing()                   # The empty set.
+state.on(Showing.on | Showing.visible)
+state.off(Showing.on)
+state.toggle(Showing.visible)
+state.clear()
+if state.has(a | b) { }                 # Both.     any(a | b): either.
+if state.isEmpty() { }                  # isFull(): every value of the type.
+```
+
+- **The empty set is `Showing()`**, which adds no name to the enum. It was needed: a local that nothing assigned cannot be read (`var state Showing`, then `state.on(...)`, is the usual "assigned before use" error), so "starts empty" holds for a field and not for a local.
+- **How it is built.** The eight functions and the constructor are declarations the compiler adds to the enum (`Flags.cs`), so a call is resolved and checked as any call. The lowering writes each as integer operations where the call is, so no function exists in the C: `state.off(x)` is `state = (T)(state & (T)~x)`. The type is `typedef uint8_t Name` (16, 32, 64 by count) and each value a `#define`.
+- **In the C backend, added:** two operations of the IR, `BitXor` and `BitNot`, used by `toggle` and `off` only. Nothing at run time for a program without `@flags`.
+- **`Rain.Model`** holds a part's `on` and `visible` as `Showing` in the `Shown` aspect.
+
+**Seen on the way.**
+- Setting a flag from a `Bool` takes four lines (`if cond { state.on(x) } else { state.off(x) }`), twice in `Model.update`. A `state.set(bits, Bool)` would make each one line. Not added: it was not in what we agreed.
+- `|` and `&` between two values of a plain `enum` compile today and give a number that is no value of it (`Direction.north | Direction.east`). Left alone, since the C enums of SDL are joined that way; for an `enum` of Ez it looks like a hole.
+- A `@flags` enum of 17 to 32 values inside a shader function is not refused and would write a type name GLSL does not know. Smaller ones are refused with the usual message.

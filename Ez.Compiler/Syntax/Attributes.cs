@@ -53,6 +53,9 @@ public sealed class SharedAttribute : Attribute { }
 
 // On a type. `@sends`: it may move to another thread although it holds a raw pointer, when its type arguments may.
 // `@stays`: it must stay on its thread although its fields could move.
+// `@flags` on an `enum`: each value is one bit, and a variable holds a set of them. See `Flags`.
+public sealed class FlagsAttribute : Attribute { }
+
 public sealed class SendsAttribute : Attribute { }
 public sealed class StaysAttribute : Attribute { }
 

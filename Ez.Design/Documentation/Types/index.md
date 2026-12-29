@@ -35,6 +35,7 @@ In Ez you choose a *category* when you declare a type. The category decides wher
 
 | Page | What it covers |
 |---|---|
+| [Flags](Flags.md) | An `enum` whose values are bits (`@flags`), held as a set |
 | [Members](Members.md) | Fields, member functions, type-level functions and constants |
 | [Swizzles](Swizzles.md) | Fields declared together (`var me.x\|y\|z T`), read and written several at once (`v.xy`) |
 | [Construction](Construction.md) | `init`, overloads, named initializers, base calls |

@@ -128,6 +128,13 @@ public partial class Builder_C
 
 	private void writeTypeStart(StreamWriter writer, TypeDefine typeDefine)
 	{
+		if (typeDefine.isFlags())
+		{
+			// A set of flags is an integer under the name of its type.
+			this.writePath(writer, typeDefine);
+			return;
+		}
+
 		switch (typeDefine.keyToken.kind)
 		{
 			case Token.Kind.EnumKeyword: writer.Write("enum "); break;
@@ -141,7 +148,11 @@ public partial class Builder_C
 	private void writeTypeDefinition(StreamWriter writer, UsedDefine<TypeDefine> usedType, UsedGenerics? usedGenerics)
 	{
 		var typeDefine = usedType.define;
-		if (typeDefine.definition is EnumScope enumScope)
+		if (typeDefine.isFlags() && typeDefine.definition is EnumScope flagsScope)
+		{
+			this.writeFlagsDefine(writer, typeDefine, flagsScope);
+		}
+		else if (typeDefine.definition is EnumScope enumScope)
 		{
 			this.writeTypeStart(writer, typeDefine);
 			this.writeEnumDefineValues(writer, enumScope, 0);
@@ -156,6 +167,27 @@ public partial class Builder_C
 			{
 				this.writeMemberTakeHelper(writer, typeDefine);
 			}
+		}
+	}
+
+	// `enum Name @flags`: the type is the smallest unsigned integer with a bit for every value, and each value is its bit.
+	private void writeFlagsDefine(StreamWriter writer, TypeDefine typeDefine, EnumScope scope)
+	{
+		writer.Write("typedef uint");
+		writer.Write(Flags.sizeOf(typeDefine) * 8);
+		writer.Write("_t ");
+		this.writePath(writer, typeDefine);
+		writer.WriteLine(";");
+		if (scope.valueDefines == null) return;
+		for (int i = 0; i < scope.valueDefines.Length; ++i)
+		{
+			writer.Write("#define ");
+			this.writePath(writer, scope.valueDefines[i]);
+			writer.Write(" ((");
+			this.writePath(writer, typeDefine);
+			writer.Write(")(UINT64_C(1) << ");
+			writer.Write(i);
+			writer.WriteLine("))");
 		}
 	}
 

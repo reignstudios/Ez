@@ -1,0 +1,7 @@
+# A set is joined with `|`. Nothing else is defined for a `@flags` enum.
+enum Shown @flags { on  visible }
+
+init main()
+{
+	var state = Shown.on + Shown.visible
+}

@@ -291,6 +291,7 @@ internal static class IrDump
 		{
 			case IrUnaryOp.Negate: return "negate";
 			case IrUnaryOp.Not: return "not";
+			case IrUnaryOp.BitNot: return "bitNot";
 			case IrUnaryOp.WeakIsValid: return "weakIsValid";
 			case IrUnaryOp.WeakFrom: return "weakFrom";
 			case IrUnaryOp.TraitFrom: return "traitFrom";
@@ -310,6 +311,7 @@ internal static class IrDump
 			case IrBinaryOp.Modulo: return "%";
 			case IrBinaryOp.BitAnd: return "&";
 			case IrBinaryOp.BitOr: return "|";
+			case IrBinaryOp.BitXor: return "^";
 			case IrBinaryOp.Equal: return "==";
 			case IrBinaryOp.NotEqual: return "!=";
 			case IrBinaryOp.Less: return "<";

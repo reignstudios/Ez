@@ -91,6 +91,7 @@ public class MatchAction : KeyAction
 		var typeDefine = actualTypeDefine(typeName);
 		if (typeDefine == null) return MatchKind.None;
 		if (typeDefine == Compiler.ezType_Text) return MatchKind.Text;
+		if (typeDefine.isFlags()) return MatchKind.None; // A set of values, not one of them.
 		if (typeDefine.isEnum()) return MatchKind.Enum;
 		if (typeDefine.hasAttribute<IntegerAttribute>()) return MatchKind.Integer;
 		return MatchKind.None;
@@ -141,6 +142,8 @@ public class MatchAction : KeyAction
 		if (typeDefine is GenericDefine) return; // Known only once specialized.
 
 		var kind = kindOf(typeName);
+		if (kind == MatchKind.None && Flags.typeOf(typeName) is TypeDefine flagsType)
+			throw new Compiler.Error($"`match` takes one value, and a `{flagsType.nameToken.toText()}` is a set of them. Ask for each with `has`: {this.keyToken.toError()}" + Compiler.guide("flags"));
 		if (kind == MatchKind.None)
 			throw new Compiler.Error($"`match` requires an integer, `enum` or `Text` value: {this.keyToken.toError()}" + Compiler.guide("match"));
 

@@ -22,7 +22,7 @@ A third folder, [`Terminology/`](Terminology/README.md), holds the terms of `ez 
 | File | Covers |
 |---|---|
 | [Modules.md](Specification/Modules.md) | Naming rules, comments, modules and packages, name lookup, which modules a build loads, build output and the cache, configuration files, `using`, globals, a module that takes a trait, module aliases, generic modules, field access, the `init main()` entry point |
-| [Types.md](Specification/Types.md) | The type categories (`enum`, `union`, `struct`, `object`, `entity`, `memory`, `error`, `aspect`, `piece`, `tuple`, `trait`), fields declared together and swizzles, nodes, `impl` extensions and their visibility, `@autoInit` conversions, inheritance, recursion, type aliases and generic parameters |
+| [Types.md](Specification/Types.md) | The type categories (`enum` and `@flags`, `union`, `struct`, `object`, `entity`, `memory`, `error`, `aspect`, `piece`, `tuple`, `trait`), fields declared together and swizzles, nodes, `impl` extensions and their visibility, `@autoInit` conversions, inheritance, recursion, type aliases and generic parameters |
 | [TypeMarks.md](Specification/TypeMarks.md) | `const` and its conversions, `T?`, `T!`, `T*`, `T[]`, pointer kinds and `p[]`, flexible array members, casts (`Type::value`) and `@autoCast` |
 | [Bindings.md](Specification/Bindings.md) | `def`, `var`, `ref`, `out`, assignment (`=` and `x[]`), fresh owners, parameters (`in`) and return bindings, definite assignment, `@unsafe` |
 | [Ownership.md](Specification/Ownership.md) | `copy`, `take`, `free`, and the definition of `free { ... }` scopes with their borrow rules |

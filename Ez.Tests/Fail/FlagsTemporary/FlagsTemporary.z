@@ -1,0 +1,7 @@
+# `on`, `off`, `toggle` and `clear` change the set they are called on, which a value that is not stored cannot be.
+enum Shown @flags { on  visible }
+
+init main()
+{
+	Shown.on.off(Shown.on)
+}

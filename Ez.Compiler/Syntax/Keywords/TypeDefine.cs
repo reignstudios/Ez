@@ -254,6 +254,8 @@ public class TypeDefine : KeyDefine
 
 	public bool isAlias() { return this.definition is Assignment; }
 	public bool isEnum() { return this.keyToken.kind == Token.Kind.EnumKeyword; }
+	public bool isFlags() { return this.keyToken.kind == Token.Kind.EnumKeyword && this.hasAttribute<FlagsAttribute>(); }
+	internal CodeScope? flagsScope; // The functions of a `@flags` enum. See `Flags`.
 	public bool isUnion() { return this.keyToken.kind == Token.Kind.UnionKeyword; }
 	public bool isStruct() { return this.keyToken.kind == Token.Kind.StructKeyword; }
 	public bool isObject() { return this.keyToken.kind == Token.Kind.ObjectKeyword; }
@@ -483,6 +485,11 @@ public class TypeDefine : KeyDefine
 	public override void injectPreResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
 		if (this.isNumeric && !this.isBoolean) this.injectNumericFunctions();
+		if (this.hasAttribute<FlagsAttribute>())
+		{
+			Flags.validate(this);
+			if (this.ownModule != null) Flags.inject(this, this.ownModule);
+		}
 		if (this.hasFreeFunc()) this.injectFreeFuncDefs();
 		if (this.isEntity()) this.injectEntityVars();
 		if (this.needsInjectedInit()) this.injectInit();
@@ -758,6 +765,7 @@ public class TypeDefine : KeyDefine
 
 		var definitionScope = this.definition is Assignment ? new CodeScope { owner = this } : ownScope;
 		this.definition?.resolveStructure(ownModule, definitionScope);
+		this.flagsScope?.resolveStructure(ownModule, ownScope);
 		
 		if (this.attributes != null)
 		{

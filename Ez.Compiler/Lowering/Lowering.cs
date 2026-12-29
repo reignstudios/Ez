@@ -1069,6 +1069,14 @@ internal sealed class Lowering
 			return type;
 		}
 
+		if (typeDefine.isFlags())
+		{
+			// A set of flags is an unsigned integer under the name of its type.
+			type = IrType.primitive(this.names.pathSymbol(typeDefine), IrNumeric.Unsigned, Flags.sizeOf(typeDefine));
+			this.namedTypes[typeDefine] = type;
+			return type;
+		}
+
 		var externAttr = typeDefine.getAttribute<CAttribute>();
 		if (externAttr != null)
 		{
@@ -3094,6 +3102,73 @@ internal sealed class Lowering
 
 	// --- Calls
 
+	// A function of a `@flags` enum. Each is integer operations on the set, written where the call is.
+	private IrValue? lowerFlagsCall(Call call, IrPlace? result, bool needValue)
+	{
+		var op = call.funcDefine!.flagsOp;
+		var owner = (TypeDefine)call.funcDefine.ownDefine!;
+		var type = this.namedType(owner, null);
+		if (op == FlagsOp.Empty)
+		{
+			var empty = IrValue.ofInteger(0, type);
+			if (result == null) return needValue ? empty : null;
+			this.statements.Add(IrStatement.assign(result, empty));
+			return needValue ? IrValue.read(result) : null;
+		}
+		var meNode = call.node.findMeNode() ?? throw unsupported("flags call without a receiver");
+		var count = call.arguments == null ? 0 : call.arguments.Length;
+
+		if (Flags.writes(op))
+		{
+			if (needValue) throw unsupported("void call as value");
+			var place = this.lowerPlace(meNode);
+			IrValue changed;
+			if (op == FlagsOp.Clear) changed = IrValue.ofInteger(0, type);
+			else
+			{
+				if (count != 1) throw unsupported("argument count");
+				var bits = this.coerce(this.lowerValue(call.arguments![0]), type);
+				if (!this.isStable(bits)) bits = this.spill(bits);
+				var held = IrValue.read(place);
+				switch (op)
+				{
+					case FlagsOp.On: changed = IrValue.binary(IrBinaryOp.BitOr, held, bits, type); break;
+					case FlagsOp.Off: changed = IrValue.binary(IrBinaryOp.BitAnd, held, IrValue.unary(IrUnaryOp.BitNot, bits, type), type); break;
+					default: changed = IrValue.binary(IrBinaryOp.BitXor, held, bits, type); break;
+				}
+				changed = IrValue.cast(changed, type);
+			}
+			this.statements.Add(IrStatement.assign(place, changed));
+			return null;
+		}
+
+		var boolean = this.boolType();
+		var set = this.coerce(this.lowerValue(meNode), type);
+		IrValue answer;
+		if (op == FlagsOp.IsEmpty) answer = IrValue.binary(IrBinaryOp.Equal, set, IrValue.ofInteger(0, type), boolean);
+		else if (op == FlagsOp.IsFull)
+		{
+			var all = (System.Numerics.BigInteger.One << Flags.valueCount(owner)) - 1;
+			answer = IrValue.binary(IrBinaryOp.Equal, set, IrValue.ofInteger(all, type), boolean);
+		}
+		else
+		{
+			if (count != 1) throw unsupported("argument count");
+			if (containsCall(call.arguments![0]) && !this.isStable(set)) set = this.spill(set);
+			var bits = this.coerce(this.lowerValue(call.arguments![0]), type);
+			if (op == FlagsOp.Has && !this.isStable(bits)) bits = this.spill(bits); // Read twice.
+			var shared = IrValue.binary(IrBinaryOp.BitAnd, set, bits, type);
+			if (op == FlagsOp.Has) answer = IrValue.binary(IrBinaryOp.Equal, shared, bits, boolean);
+			else answer = IrValue.binary(IrBinaryOp.NotEqual, shared, IrValue.ofInteger(0, type), boolean);
+		}
+		if (result != null)
+		{
+			this.statements.Add(IrStatement.assign(result, answer));
+			return needValue ? IrValue.read(result) : null;
+		}
+		return needValue ? answer : null;
+	}
+
 	private IrValue? lowerCall(Call call, IrPlace? result, bool needValue, bool fresh = false)
 	{
 		if (call.funcDefine == null) throw unsupported("unresolved call");
@@ -3107,6 +3182,7 @@ internal sealed class Lowering
 			return swizzled;
 		}
 		if (call.isIteratorCall) throw unsupported("special call");
+		if (call.funcDefine.flagsOp != FlagsOp.None) return this.lowerFlagsCall(call, result, needValue);
 		if (call.concatOperands != null) return this.lowerTextConcat(call, result, needValue, fresh);
 		if (call.baseInitOwner != null)
 		{

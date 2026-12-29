@@ -158,12 +158,12 @@ internal enum IrValueKind { Integer, Decimal, Bool, Nil, Text, Symbol, Read, Add
 // TraitFrom: the trait reference of an instance pointer, with the table named by `text`.
 // TraitPointer: the instance a trait reference refers to.
 // HostOf: the host a node is inline in, from the node's address; `text` is the node's path of fields.
-internal enum IrUnaryOp { Negate, Not, WeakIsValid, WeakFrom, WeakPointer, TraitFrom, TraitPointer, HostOf }
+internal enum IrUnaryOp { Negate, Not, BitNot, WeakIsValid, WeakFrom, WeakPointer, TraitFrom, TraitPointer, HostOf }
 
 internal enum IrBinaryOp
 {
 	Add, Subtract, Multiply, Divide, Modulo,
-	BitAnd, BitOr,
+	BitAnd, BitOr, BitXor,
 	Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual,
 	And, Or, // Only where the right side needs no statements.
 	WeakEqual

@@ -2322,6 +2322,10 @@ public struct Parser
 			if (funcDefinition != null)
 				throw new Compiler.Error($"A function of a `trait` is a declaration, or has a default body in braces: {nameToken.toError()}" + Compiler.guide("trait"));
 		}
+		else if (funcDefinition == null && ownDefine is TypeDefine flagsOwner && flagsOwner.isFlags())
+		{
+			// A function of a `@flags` enum, which the compiler declares and the lowering writes. See `Flags`.
+		}
 		else if (funcDefinition == null && !hasCAttribute(funcAttrs) && !hasCAttribute(ownDefine?.attributes))
 		{
 			throw new Compiler.Error($"The function `{nameToken.toText()}` requires a body: {nameToken.toError()}");
@@ -2443,6 +2447,11 @@ public struct Parser
 				{
 					this.readNextToken();
 					return new SharedAttribute();
+				}
+				else if (this.token.isText("flags"))
+				{
+					this.readNextToken();
+					return new FlagsAttribute();
 				}
 				else if (this.token.isText("sends"))
 				{

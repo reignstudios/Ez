@@ -348,6 +348,7 @@ public class Module : KeyDefine
 	// `asDefault`: an `init()` that another `init` runs to give a field its default. That is a use only if that `init` is used.
 	public void addUsedFuncDefine(FuncDefine funcDefine, bool asDefault = false)
 	{
+		if (funcDefine.flagsOp != FlagsOp.None) return; // Written where it is called, as integer operations. See `Flags`.
 		if (funcDefine.isInjectedInit && !asDefault) funcDefine.isInjectedInitUsed = true;
 		if (this.usedFuncDefines == null) this.usedFuncDefines = new FuncDefine[0];
 		if (this.usedFuncDefines.Contains(funcDefine)) return; // Already have it.

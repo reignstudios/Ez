@@ -64,6 +64,34 @@ struct V3D<T>
 	- A value cannot be given an explicit number (`north = 1` is a syntax error); values are numbered by C, from zero in the order written. The underlying integer type is the C compiler's choice.
 	- An enum value converts to and from an integer only by a cast (`Int::direction`, `Direction::1`).
 
+## Flags: `@flags`
+- **Model intent**: A set of named choices, each of which is in the set or not.
+- An `enum` written with `@flags` names bits and not numbers: `enum Shown @flags { on  visible  selected }`. Its values are 1, 2, 4 and so on, in the order written. A variable of the type holds any set of the values, none of them and all of them included.
+- **Memory storage**: the smallest unsigned integer with a bit for every value: 8 bits for up to 8 values, then 16, 32 and 64. More than 64 values is an error.
+- **The empty set** is `Shown()`. No value of the type stands for it. A field that no `init` assigns holds it, as a field of any `enum` holds zero.
+- **Joining**: `a | b` is the set of every value that is in either side. It is a constant when both sides are.
+- **Comparing**: `==` and `!=` compare whole sets.
+- **Functions**, each called on a value of the type. `bits` is a value of the same type: one value, or several joined with `|`.
+
+	| Call | Meaning |
+	|---|---|
+	| `state.on(bits)` | Adds the values of `bits` |
+	| `state.off(bits)` | Removes the values of `bits` |
+	| `state.toggle(bits)` | Removes each value of `bits` that is in the set, and adds each that is not |
+	| `state.clear()` | Removes every value |
+	| `state.has(bits)` | True when every value of `bits` is in the set |
+	| `state.any(bits)` | True when at least one value of `bits` is in the set |
+	| `state.isEmpty()` | True when no value is in the set |
+	| `state.isFull()` | True when every value of the type is in the set |
+
+	- `on`, `off`, `toggle` and `clear` change the set they are called on, so they are called on a variable, a field or an element. The others are called on any value: `Shown.on.has(bits)`, `(a | b).isFull()`.
+- **Additional notes**:
+	- Nothing else is defined for a set: no arithmetic, no `&`, no ordering (`<`) and no `match`. Both sides of `|`, `==` and `!=` are of the same `@flags` type.
+	- A set converts to and from an integer only by a cast, as an `enum` does (`Int::state`, `Shown::3`).
+	- Each function and each `|` is written where it is used, as operations on the integer. No function is called, and nothing but the integer is stored.
+	- The other rules of an `enum` hold: `lowerCase` value names, no explicit numbers, copied when passed.
+	- An `enum` that is a C type (`@C`) cannot be `@flags`.
+
 ## `union`
 - **Model intent**: Overlapping data: fields that share one storage, as in a C union. It exists for C interop: matching a union declared by a C library.
 - **Memory storage**: inline (local, global, field)

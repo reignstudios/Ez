@@ -1,0 +1,84 @@
+# `enum Name @flags`: each value is one bit, and a variable holds any set of them.
+enum Shown @flags { on  visible  selected }
+
+# Nine values need two bytes.
+enum Wide @flags { a  b  c  d  e  f  g  h  i }
+
+aspect State { var me.bits Shown }
+
+entity Part
+{
+	var me.state State
+	init() { me.state = State() }
+}
+
+struct Pair
+{
+	var me.first Shown
+	var me.second Shown
+}
+
+var both Shown = Shown.on | Shown.visible
+
+func count(bits Shown) Int
+{
+	var n = 0
+	if bits.has(Shown.on) { n += 1 }
+	if bits.has(Shown.visible) { n += 1 }
+	if bits.has(Shown.selected) { n += 1 }
+	return n
+}
+
+init main()
+{
+	if C.sizeof(Shown) != 1 { C.Lib.exit(1) }
+	if C.sizeof(Wide) != 2 { C.Lib.exit(2) }
+	
+	# The empty set, and a field that nothing assigned.
+	var state = Shown()
+	if !state.isEmpty() { C.Lib.exit(3) }
+	var pair = Pair()
+	if pair.first != Shown() { C.Lib.exit(4) }
+	
+	# `on`, `off` and `toggle`, with one value and with several.
+	state.on(Shown.on)
+	state.on(Shown.visible | Shown.selected)
+	if !state.isFull() { C.Lib.exit(5) }
+	if Int::state != 7 { C.Lib.exit(6) }
+	state.off(Shown.on)
+	if state != Shown.visible | Shown.selected { C.Lib.exit(7) }
+	state.toggle(both)
+	if state != Shown.on | Shown.selected { C.Lib.exit(8) }
+	
+	# `has` asks for every value, `any` for one.
+	if state.has(both) { C.Lib.exit(9) }
+	if !state.any(both) { C.Lib.exit(10) }
+	if !state.has(Shown.on | Shown.selected) { C.Lib.exit(11) }
+	if state.any(Shown.visible) { C.Lib.exit(12) }
+	if count(state) != 2 { C.Lib.exit(13) }
+	
+	# On a value that is not a variable.
+	if !Shown.on.has(Shown.on) { C.Lib.exit(14) }
+	if !(state | Shown.visible).isFull() { C.Lib.exit(15) }
+	if !Shown().isEmpty() { C.Lib.exit(16) }
+	
+	state.clear()
+	if !state.isEmpty() { C.Lib.exit(17) }
+	
+	# A field, a field of an aspect in an `all` loop, and a cast.
+	pair.second.on(Shown.selected)
+	if Int::pair.second != 4 { C.Lib.exit(18) }
+	if pair.first != Shown() { C.Lib.exit(19) }
+	
+	ref part = Part()
+	all held State { held.bits.on(Shown.visible) }
+	if !part.state.bits.has(Shown.visible) { C.Lib.exit(20) }
+	
+	var wide = Wide.i
+	if Int::wide != 256 { C.Lib.exit(21) }
+	wide.toggle(Wide.a | Wide.i)
+	if wide != Wide.a { C.Lib.exit(22) }
+	if (Shown::3) != both { C.Lib.exit(23) }
+	
+	IO.print("flags `Int::state` `count(both)`")
+}

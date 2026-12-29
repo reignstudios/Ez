@@ -189,9 +189,36 @@ public class DotOperator : Operator
 		}
 		
 		this.expandPathAlias(ownModule, ownScope);
+		if (this.tryResolveFlagsFunction(caller)) return;
 		// A swizzle is a value, also where a function of it is called: `v.xyz.dot(n)`.
 		if ((caller == null || caller.node != this) && this.tryResolveSwizzle(ownModule, ownScope)) return;
 		this.resolveMember(ownModule, ownScope, caller);
+	}
+
+	// `state.on(bits)`: a function of a `@flags` enum, called on a value of it. An `enum` has no scope for functions,
+	// and the name would otherwise find the value of that name.
+	private bool tryResolveFlagsFunction(Call? caller)
+	{
+		if (caller == null || caller.node != this) return false;
+		// `Name().isEmpty()` is called on a value; `Name.isEmpty()` is not.
+		if (this.nodeA.isTypeName() && TakeAction.unwrapParentheses(this.nodeA) is not Call) return false;
+		if (this.nodeB is not Name name || name is TypeName) return false;
+		var type = Flags.typeOf(this.nodeA.getTypeName());
+		if (type == null) return false;
+		var function = Flags.find(type, name.token);
+		if (function == null)
+			throw new Compiler.Error($"`{type.nameToken.toText()}` is a `@flags` enum and has no function `{name.token.toText()}`. It has `on`, `off`, `toggle`, `clear`, `has`, `any`, `isEmpty` and `isFull`: {name.token.toError()}" + Compiler.guide("flags"));
+		if (!function.hasMatchingParameters(caller))
+		{
+			var takes = function.parameters == null || function.parameters.Length == 0 ? "takes no argument" : $"takes one `{type.nameToken.toText()}`";
+			throw new Compiler.Error($"`{name.token.toText()}` of `{type.nameToken.toText()}` {takes}: {name.token.toError()}" + Compiler.guide("flags"));
+		}
+		if (Flags.writes(function.flagsOp) && !this.nodeA.hasMemoryAddress())
+			throw new Compiler.Error($"`{name.token.toText()}` changes the set it is called on, so it is called on a variable, field or element: {name.token.toError()}" + Compiler.guide("flags"));
+		name.define = function;
+		name.isPrebound = true;
+		this.resolvedTypeName = function.getTypeName();
+		return true;
 	}
 
 	// `v.zy`, where `z` and `y` are fields declared together (`var me.x|y|z T`): a value made of those fields, in that order.
@@ -704,6 +731,7 @@ public class BinaryOperator : Operator
 		if (this.token.kind == Token.Kind.EqualOperator) BoolRules.validateConversion(this.nodeA.getTypeName(), this.nodeB, this.token);
 		if (this.token.kind == Token.Kind.EqualOperator) TraitImpl.validateConversion(this.nodeA.getTypeName(), this.nodeB, this.token);
 		if (this.token.kind != Token.Kind.EqualOperator) BoolRules.validateOperands(this.token, this.nodeA, this.nodeB);
+		if (this.token.kind != Token.Kind.EqualOperator) Flags.validateOperands(this.token, this.nodeA, this.nodeB);
 		// An owner of an `@autoCopy` type takes a copy of a value that keeps its own owner. Re-aiming a `ref` copies nothing.
 		if (this.token.kind == Token.Kind.EqualOperator && findRebound(this.nodeA) == null && isOwnerPlace(this.nodeA))
 			this.nodeB = AutoCopy.wrap(this.nodeB, this.nodeA.getTypeName(), ownModule, ownScope, this.token);
