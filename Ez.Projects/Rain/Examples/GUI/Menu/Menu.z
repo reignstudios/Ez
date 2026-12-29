@@ -31,8 +31,11 @@ entity Menu
 			func it.pressed()
 			{
 				me.clicks += 1
-				IO.print("Clicked `me.clicks`")
-				me.panel.count.text.text = "Clicked `me.clicks`"
+				
+				var text = "Clicked `me.clicks`"
+				IO.print(text)
+				me.panel.count.text.text = text
+				
 				if me.clicks % 2 == 1 { me.panel.mesh.color = Vec4(0.30, 0.22, 0.12, 1.0) }
 				else { me.panel.mesh.color = Vec4(0.16, 0.18, 0.22, 1.0) }
 			}
@@ -48,20 +51,25 @@ entity Menu
 	init()
 	{
 		me.clicks = 0
+		
 		me.panel.bounds.set(Vec2(40, 40), Vec2(300, 200))
 		me.panel.mesh.color = Vec4(0.16, 0.18, 0.22, 1.0)
+		
+		me.panel.start.name.text.text = "Start"
 		me.panel.start.bounds.set(Vec2(20, 20), Vec2(120, 40))
 		me.panel.start.name.bounds.set(Vec2(30, 12), Vec2(60, 16))
-		me.panel.start.name.text.text = "Start"
-		me.panel.title.bounds.set(Vec2(20, 160), Vec2(260, 24))
+		
 		me.panel.title.text.text = "Rain Menu"
 		me.panel.title.text.size = 3.0
-		me.panel.count.bounds.set(Vec2(20, 130), Vec2(260, 16))
+		me.panel.title.bounds.set(Vec2(20, 160), Vec2(260, 24))
+		
 		me.panel.count.text.text = "Not clicked yet"
 		me.panel.count.text.color = Vec4(0.75, 0.80, 0.90, 1.0)
-		me.panel.sample.bounds.set(Vec2(20, 80), Vec2(260, 8))
+		me.panel.count.bounds.set(Vec2(20, 130), Vec2(260, 16))
+		
 		me.panel.sample.text.text = "The quick brown fox (0123456789) jumps!?"
 		me.panel.sample.text.size = 1.0
+		me.panel.sample.bounds.set(Vec2(20, 80), Vec2(260, 8))
 	}
 }
 
