@@ -38,6 +38,7 @@ static class Program
 		Console.WriteLine("   guide  -- Print where a term is documented: `ez guide struct` (`ez guide` lists the terms).");
 		Console.WriteLine("   find   -- Print where a name is defined in this folder: `ez find Whatever`.");
 		Console.WriteLine("   search -- Print where a name is defined in the program and its libraries: `ez search Whatever`.");
+		Console.WriteLine("   describe -- Print what a module, type or node holds, as records: `ez describe Rain.GUI`.");
 		Console.WriteLine("   init   -- Write AGENTS.md: how an agent uses `ez guide`.");
 		Console.WriteLine();
 		Console.WriteLine("   -fast   -- Compile with domain optimization.");
@@ -133,12 +134,10 @@ static class Program
 				Environment.ExitCode = Guide.run(args);
 				return;
 
-			case "find": // Where a name is defined in the working folder: parses it and reads no library.
+			case "find": // Where a name is defined in the working folder.
+			case "search": // Where a name is defined in the program and the packages it loads.
+			case "describe": // What a module, type or node holds, as records for a program to read.
 				Environment.ExitCode = Find.run(args);
-				return;
-
-			case "search": // Where a name is defined in the program and the packages it loads: resolves structure only.
-				Environment.ExitCode = Search.run(args);
 				return;
 
 			case "init": // Writes the `AGENTS.md` that tells an agent to use `ez guide`.

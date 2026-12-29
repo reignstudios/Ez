@@ -29,9 +29,11 @@ pass search helper
 output Kit/Tools.z" (line 1) in Kit.Tools
 output Main.z" (line 15) in Main
 
-# A parameter and a local are not structure.
-fail search count total
+# A parameter is left to `ez find`, and a local is not structure.
+fail search total
 no-output Main.z
+pass find count
+output Param = "
 
 # Every word is a name and none is an option, and a name is matched as it is written.
 fail search Point -run point

@@ -34,6 +34,8 @@ public abstract class DataDefine : NamedDefine
 		this.assignment = assignment;
 	}
 
+	internal Node? writtenTypeNode => this.typeNode; // The type as it is written, for `NameIndex`.
+
 	public bool isDef() { return this.keyToken.kind == Token.Kind.DefKeyword; }
 	public bool isVar() { return this.keyToken.kind == Token.Kind.VarKeyword; }
 	public bool isRef() { return this.keyToken.kind == Token.Kind.RefKeyword; }

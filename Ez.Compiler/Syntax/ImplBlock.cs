@@ -62,39 +62,6 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 	}
 
 	
-	// For `ez find`, which resolves nothing: reads the body now, as a body of `type`, so its definitions are made.
-	// `findType` gives the type a name means, or a stand-in when the type is not in the package. Returns the name
-	// the `impl` was written with when a stand-in was used, and null otherwise.
-	internal string? parseForIndex(System.Func<Token, TypeDefine?> findType, TypeDefine? standIn)
-	{
-		if (this.hasNoBody) return null;
-		var type = this.selfType;
-		string? written = null;
-		if (type == null)
-		{
-			var name = target?.findTail<TypeName>();
-			if (name == null) return null; // A pending `impl me.node { }`.
-			// The nearest type of that name, from the scope the `impl` is written in outwards.
-			for (CodeScope? scope = lexicalScope; scope != null && type == null; scope = scope.owner?.ownScope as CodeScope)
-			{
-				if (scope.typeDefines == null) continue;
-				foreach (var candidate in scope.typeDefines)
-				{
-					if (candidate is not GenericDefine && candidate.definition is CodeScope && candidate.nameToken.isText(name.token)) type = candidate;
-				}
-			}
-			if (type == null) type = findType(name.token);
-			if (type == null)
-			{
-				type = standIn;
-				written = name.token.toText();
-			}
-		}
-		if (type == null) return null;
-		bodyParser.parseImplBody(module, type);
-		return written;
-	}
-
 	public override void resolveStructure(Module? module, Scope? scope, Node? context) { }
 	private TypeDefine? extendedType; // The type, when it belongs to another module.
 	private TraitImpl? traitImpl; // For `impl Type as Trait`.

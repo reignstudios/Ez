@@ -535,16 +535,20 @@ internal static class ModuleLoader
 		}
 	}
 
-	// Loads every module of `package` alone, for `ez find`. A module that does not parse is added to `problems`,
-	// and the others are still loaded.
-	internal static void loadPackage(Package package, List<string> problems)
+	// As `loadEverything`, for the commands that look a program up (`NameIndex`): a module that does not parse is
+	// added to `problems`, and the others are still loaded.
+	internal static void loadEverythingReadable(List<string> problems)
 	{
-		var paths = new List<string[]>();
-		collectReadableModulePaths(package.path, package.filePath!, paths, problems);
-		foreach (var path in paths)
+		for (var i = 0; i < registered.Count; ++i)
 		{
-			try { loadPath(package, path); }
-			catch (Compiler.Error error) { problems.Add($"{string.Join(".", path)}: {error.Message.Trim()}"); }
+			var package = registered[i];
+			var paths = new List<string[]>();
+			collectReadableModulePaths(package.path, package.filePath!, paths, problems);
+			foreach (var path in paths)
+			{
+				try { loadPath(package, path); }
+				catch (Compiler.Error error) { problems.Add($"{string.Join(".", path)}: {error.Message.Trim()}"); }
+			}
 		}
 	}
 

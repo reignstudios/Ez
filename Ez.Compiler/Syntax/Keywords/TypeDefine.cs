@@ -252,6 +252,8 @@ public partial class TypeDefine : KeyDefine
 	private bool isVerifiedAcyclic;
 	//internal FuncDefine? dropFuncDefine;
 
+	internal Node? writtenBaseNode => this.baseTypeNode; // The base as it is written, for `NameIndex`.
+
 	public bool isAlias() { return this.definition is Assignment; }
 	public bool isEnum() { return this.keyToken.kind == Token.Kind.EnumKeyword; }
 	public bool isFlags() { return this.keyToken.kind == Token.Kind.EnumKeyword && this.hasAttribute<FlagsAttribute>(); }

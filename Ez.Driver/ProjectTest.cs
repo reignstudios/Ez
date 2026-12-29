@@ -104,8 +104,8 @@ sealed class ProjectTest
 				if (runEz(rest) != 0) return null;
 				return "Expected failure, but succeeded.";
 
-			case "output": return expect(hasOutput(rest), true);
-			case "no-output": return expect(hasOutput(rest), false);
+			case "output": return expect(hasOutput(rest.Replace("\\t", "\t")), true); // `\t` is a tab.
+			case "no-output": return expect(hasOutput(rest.Replace("\\t", "\t")), false);
 			case "loaded": return expectLoaded(rest, true);
 			case "no-loaded": return expectLoaded(rest, false);
 

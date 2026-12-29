@@ -1,0 +1,50 @@
+# `ez describe`: a module, a type or a node and all it holds, one record a line with tabs between the fields.
+# The steps check a record by a run of its fields; `\t` in a step is a tab.
+
+in App
+pass check Main
+
+# A type: its category, then its fields with their types and the category of each type.
+pass describe Scene
+output Type\tScene\tMain\tentity\t
+output Var\tcount\tMain.Scene\tvar\tInt\t
+output Var\tspot\tMain.Scene\tvar\tSpot\taspect\t
+output Main.z\t11\t8
+
+# Its nodes, each under the node above it, with the traits it takes and its own fields and functions.
+output Node\tpanel\tMain.Scene\tvar\t\t\t\t\t
+output Node\tbutton\tMain.Scene.panel\tvar\t\t\t\tMain.Named\t
+output Var\tspot\tMain.Scene.panel.button\tvar\tSpot\taspect\t
+output Func\tlabel\tMain.Scene.panel.button\tfunc\tText\t
+
+# An `init` without a name is found by its keyword, with its parameters.
+output Func\tinit\tMain.Scene\tinit\t
+output Param\tcount\tMain.Scene.init\t\tInt\t
+
+# A node by its path, and no more than it holds.
+pass describe Scene.panel.button
+output Node\tbutton\tMain.Scene.panel\t
+no-output Var\tcount\t
+
+# A module: everything in it. A function with its return type and its parameters as they are written.
+pass describe Main
+output Module\tMain\t\tmodule\t
+output Type\tNamed\tMain\ttrait\t
+output Func\ttotal\tMain\tfunc\tInt\t
+output Param\tscenes\tMain.total\t\tList<Scene>\t
+output Param\textra\tMain.total\t\tScene?\t
+output Func\tmain\tMain\tinit\t
+
+# A type of the library.
+pass describe Ez.List
+output Type\tList\tEz\t
+output Func\tadd\tEz.List\tfunc\t
+output Ez.Library/Ez-List.z\t
+
+# No such path, and a word that is no path: one record each, and the command fails.
+fail describe Nothing Scene
+output NotFound\tNothing\t
+output Type\tScene\tMain\t
+fail describe -run
+output Invalid\t-run\t
+no-output PROJECT

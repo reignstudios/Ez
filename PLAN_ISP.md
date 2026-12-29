@@ -1,6 +1,6 @@
 # Plan: the Ez ISP and the VS Code extension
 
-Status: **a proposal, nothing is built.** No `Ez.ISP` project exists and `D:\Projects\Ez-VSCode` is unchanged. Four decisions are yours, in [Decisions](#decisions). The earlier roadmap notes are in `PLAN_ALL.md`, "The language server"; this plan keeps what was decided there (a C# server, thin, in stages).
+Status: **the shared pass and `ez describe` are built** (you agreed to those first, on 2026-12-29). **The server and the extension are still a proposal:** no `Ez.ISP` project exists and `D:\Projects\Ez-VSCode` is unchanged. Three decisions are yours, in [Decisions](#decisions). The earlier roadmap notes are in `PLAN_ALL.md`, "The language server"; this plan keeps what was decided there (a C# server, thin, in stages).
 
 A word on names: "ISP" here is the Ez server in `Ez.ISP`. The protocol an editor speaks to such a server is the Language Server Protocol, written LSP below.
 
@@ -79,35 +79,35 @@ A C# console project beside `Ez.Driver`, added to `Ez.sln`, written in the plain
 
 `ez find`, `ez search`, the ISP and the Rain editor (`PLAN_EDITOR.md`, E2) all ask the same thing of a program: read it to some depth, walk what was read, and give back records with a place. This section is how they share that. The rule: **one pass in `Ez.Compiler` that every command goes through, and each command differs only in what it asks for at the start and how it prints at the end.**
 
-**The pass** is `Ez.Compiler/NameIndex.cs`, grown from what `ez find` and `ez search` use today. It has three parts:
+**The pass** is `Ez.Compiler/NameIndex.cs`, and it is built. It has three parts:
 
-| Part | Is | The choices |
-|---|---|---|
-| Load | Reads packages to a depth | Depth: parsed, structure resolved, or statements resolved. Reach: the working folder alone, or every package the program loads. |
-| Walk | Visits what was read and makes one record for each definition | With or without parameters and locals |
-| Record | One definition: kind, name, owner, file, line, column, end, and the details of its declaration (category, base or trait, type) | |
+| Part | Is |
+|---|---|
+| Load | Reads the library, the working folder and every package its `.ini` files name, as `ez check` does, and resolves their structure. A module that does not parse is skipped and named; an error in the structure stops the load and what was read is still walked. |
+| Walk | Visits the structure once and makes one record for each definition a user wrote: modules, types, nodes, type parameters, functions, parameters, fields, globals, path names, enum values. |
+| Record | One definition: kind, name, owner, file, line, column, and what its declaration says (category, type, the category of that type, base, traits). |
 
-**The end points** choose a depth, a reach and a filter, and print:
+**The end points** only choose which records they want and how to print them. All of them are in `Ez.Driver/Find.cs`:
 
-| Command | Depth | Reach | Keeps | Prints | For | State |
-|---|---|---|---|---|---|---|
-| `ez find <name>..` | Parsed | Working folder | Records of that name | Blocks to read | You | Built |
-| `ez search <name>..` | Structure | Every package | Records of that name, most used first | Blocks to read | You | Built |
-| `ez describe <Module>` | Structure | Every package | Records the module holds, with details | One record a line, fields | The Rain editor | Planned (E2) |
-| `ez define <File> <line> <column>` | Statements | Every package | The record the name at that position resolved to | One record a line, fields | `Ez.ISP`, stage 1 | Planned |
-| `ez check`, errors as data | Statements | Every package | No record: the error, with the same place fields | One error a line, fields | The Rain editor, and `Ez.ISP` stage 3 | Planned (E2) |
+| Command | Keeps | Prints | For | State |
+|---|---|---|---|---|
+| `ez find <name>..` | Records of that name in the files of the working folder | Blocks to read | You | Built |
+| `ez search <name>..` | Records of that name in every package, parameters excepted, most used first | Blocks to read | You | Built |
+| `ez describe <path>..` | The record of a module, type or node and of all it holds | One record a line, eleven fields with tabs between | The Rain editor (`PLAN_NODES.md`, section 8, step 1) | Built |
+| `ez define <File> <line> <column>` | The record the name at that position resolved to | One record a line, the same fields | `Ez.ISP`, stage 1 | Planned |
+| `ez check`, errors as data | No record: the error, with the same place fields | One error a line, fields | The Rain editor, and `Ez.ISP` stage 3 | Planned |
 
-**What is shared, concretely:**
+**What changed to get there.** `ez find` used to parse the working folder alone, with a collector of its own. It is now an end point of the same pass as the others. It gained nodes and structure as a build has it. It lost two things: it needs `EZLIB` now, and it no longer finds a local (a local is not structure; `ez define` will find one, since it resolves statements). You said `find` may change as needed; say if you want either back.
 
-- **The walk.** `ez describe` is the walk of `ez search` with another filter (by owner in place of by name) and more of each record printed. It needs no pass of its own. The details it prints (category, base, traits, field types) become fields of the record, which `ez search` and `ez find` may ignore.
-- **The record and its place.** A definition found by `find`, the target of `define`, a declaration of `describe` and the position of an error all carry file, line, column and end. One type holds them and one function prints them.
-- **The printed forms.** There are two, and only two: the blocks `ez find` prints today, for a reader, and one record a line with tab-separated fields, for a program (`PLAN_EDITOR.md` chose that form because Ez has no JSON reader). `Ez.ISP` and the Rain editor read the same lines with the same few lines of code. JSON appears only inside `Ez.ISP`, where the protocol requires it.
-- **The fallback of `ez define` lives in the pass, not in the server.** When the statements do not resolve, `ez define` answers from the shallower depth by name, as `ez find` would. `Ez.ISP` runs one command and reads one form.
-- **Uses.** `ez define` needs the pass to note each use of a name as well as each definition, so that the name at a position is found. That note is also what would let `ez search` order by real uses, and what a later "find all references" would print. It is built once, in the pass.
+**What `ez describe` gives the Rain editor**, checked against `Rain/Examples/GUI/Panels`: for a host such as `Desk.Scene`, each node as a record at the field that declares it, with the path of fields above it as its owner (`Desk.Scene.tools.move`), the traits it takes (`Rain.GUI.Button`), its fields with their types and whether each type is an aspect, its functions, and the file and line of each. Whether a record is generated follows from its file name (`Desk-gen.z`). The format is in the specification (`ez guide describe -text`).
 
-**What is not shared yet, to be honest about today's code:** `ez find` and `ez search` collect in two ways. `find` notes each definition as the parser makes it, because parameters and locals sit inside function bodies; `search` walks the resolved structure. They share the record, the lookup and the printing. The first step below makes them one walk with two settings, before anything new is added on top.
+**Still to share, when they are built:**
 
-**What stays different, and where:** only at the two ends. `find` and `search` take names and no options. `describe` takes a module. `define` takes a position. The ISP adds the protocol, and the Rain editor adds its scene files. None of them reads the tree itself.
+- **Uses.** `ez define` needs the pass to go one depth further (statements) and to note each use of a name, so that the name at a position is found. That note is also what would let `ez search` order by real uses, and what a later "find all references" would print. It is built once, in the pass.
+- **The fallback of `ez define` lives in the pass, not in the server.** When the statements do not resolve, `ez define` answers by name from the structure, as `ez find` does. `Ez.ISP` runs one command and reads one form.
+- **Errors as data** use the place fields and the one-record-a-line form of `ez describe`, so `Ez.ISP` and the Rain editor read both with the same few lines of code. JSON appears only inside `Ez.ISP`, where the protocol requires it.
+
+**What stays different, and where:** only at the two ends. `find` and `search` take names, `describe` takes a path, `define` takes a position, and none takes an option. The ISP adds the protocol, and the Rain editor adds its scene files. None of them reads the tree itself.
 
 ## Stage 1: jump to definition
 
@@ -115,18 +115,17 @@ A C# console project beside `Ez.Driver`, added to `Ez.sln`, written in the plain
 
 A new driver command, `ez define <File> <line> <column>`, is one more end point of the pass above. It runs what `ez check` runs on the package that holds the file, silently, finds the name at that position and prints the record of what it resolved to. This is exact: a local, a field after a `.`, an overload, a name from the library.
 
-When the program does not resolve (an error anywhere stops the compiler today), the same command answers by name from the parsed depth, as `ez find` does: every definition of that name in the folder. VS Code shows a list to pick from when there is more than one. It is less exact and it always answers.
+When the program does not resolve (an error anywhere stops the compiler today), the same command answers by name from the structure, as `ez search` does: every definition of that name. VS Code shows a list to pick from when there is more than one. It is less exact and it always answers.
 
 **Limits of stage 1, stated up front:**
 
 - **Saved files only.** `ez` reads the disk, so a jump reflects the last save. With auto-save on this is invisible. Passing unsaved text to the compiler comes with stage 2, which cannot work without it.
 - **About half a second for each jump** (a process and a full check). Fine for a jump; too slow for typing, which is again stage 2's problem.
-- **A library name is found only when the program resolves.** The fallback reads the working folder alone, as `ez find` does.
 - **One thing to verify first:** that after resolution every `Name` a user wrote holds its `define`, including the right side of a `.`, a call of an overload, and code inside a generic that is compiled more than once. I believe so from reading `Name.cs` and `Nodes.cs` and have not tested it. If some kinds do not, they get the answer by name until fixed.
 
 **Order of work, each a commit you can review:**
 
-0. The pass: `ez find` and `ez search` become one walk with two settings, and the record gains column, end and the tab-separated form. No behaviour changes, and their two project tests must still pass.
+0. **Done.** The pass: `ez find`, `ez search` and `ez describe` on one load, one walk and one record, with the tab-separated form.
 1. `ez define` in the driver and the compiler, with a project test beside `Ez.Tests/Project/Find`, a section in the specification, a page and a term. Testable from a terminal with no editor.
 2. `Ez.ISP`: the project, the loop, the eight messages. Testable by piping a recorded session into it, which is a test the suite can run.
 3. The extension: `extension.js`, the three `package.json` lines. Then your steps below.
@@ -158,7 +157,6 @@ Nothing here needs Node, `npm`, a packaged `.vsix`, or a change outside the two 
 1. **The extension: B (one file, no dependencies)?** Recommended. A is the fallback, and the server is the same either way.
 2. **Stage 1 resolves through a new `ez define` command, with a lookup by name as the fallback?** Recommended. The alternative is the lookup by name alone: nothing new in the compiler, but every jump on a common name such as `update` shows a list.
 3. **The publisher in `package.json`: change `Reign Studios` to `reign-studios`?** Recommended when the extension gets code.
-4. **One pass for `find`, `search`, `describe`, `define` and errors as data, as in [One pass, many end points](#one-pass-many-end-points)?** This is what you asked for; the section says how. Whichever thread builds first (`ez describe` for the editor, or `ez define` here) does step 0 and the other builds on it.
 
 ## Sources
 

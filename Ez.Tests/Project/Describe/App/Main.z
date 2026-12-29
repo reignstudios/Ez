@@ -1,0 +1,40 @@
+trait Named
+{
+	func me.label() Text
+}
+
+aspect Spot
+{
+	var me.x Int
+}
+
+entity Scene
+{
+	var me.count Int
+	var me.spot Spot
+
+	var me.panel
+	{
+		var it.spot Spot
+
+		var it.button as Named
+		{
+			var it.spot Spot
+			func it.label() Text { return "button" }
+		}
+	}
+
+	init(count Int)
+	{
+		me.count = count
+	}
+}
+
+func total(scenes List<Scene>, extra Scene?) Int
+{
+	return 0
+}
+
+init main()
+{
+}

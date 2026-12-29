@@ -21,6 +21,7 @@ The driver is run as `ez <command> <Module> <options>`. The module is the one th
 | `ez init` | Writes an `AGENTS.md` that tells an agent to use `ez guide` |
 | `ez find <name>` | Prints where a name is defined in the working folder. See [Find](Find.md). |
 | `ez search <name>` | Prints where a name is defined in the program and its libraries. See [Find](Find.md). |
+| `ez describe <path>` | Prints a module, type or node and all it holds, as records. See [Find](Find.md). |
 
 ## Intent
 

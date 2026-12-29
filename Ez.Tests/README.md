@@ -31,7 +31,7 @@ These cover what the driver does around a program: which modules it loads, and w
 | `in Folder` | The next steps work in this folder of the test |
 | `pass build Main -rebuild` | Runs `ez` with these arguments and expects success |
 | `fail check Main` | The same, and expects failure |
-| `output TEXT`, `no-output TEXT` | The last `ez` printed the text, or did not |
+| `output TEXT`, `no-output TEXT` | The last `ez` printed the text, or did not. `\t` is a tab. |
 | `loaded A B`, `no-loaded A B` | The last `ez` loaded all of these modules, or none of them |
 | `file PATH`, `no-file PATH` | The file or folder is there, or is not |
 | `text FOLDER TEXT`, `no-text FOLDER TEXT` | A file in the folder or below it holds the text, or none does |

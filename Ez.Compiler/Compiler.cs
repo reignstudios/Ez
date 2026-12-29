@@ -419,6 +419,20 @@ public class Compiler
 		return mainName;
 	}
 
+	// As `parse` with `reparse`, for the commands that look a program up: nothing is printed, and a module that
+	// does not parse is added to `problems` while the others are still loaded.
+	internal static void parseReadable(Package libraryPackage, System.Collections.Generic.List<string> problems)
+	{
+		stage = Stage.Parse;
+		ModuleLoader.loadAll = true;
+		ModuleTree.clear();
+		foreach (var root in libraryRoots)
+		{
+			ModuleLoader.loadPath(libraryPackage, root);
+		}
+		ModuleLoader.loadEverythingReadable(problems);
+	}
+
 	// ---
 
 	//public static void resolve()

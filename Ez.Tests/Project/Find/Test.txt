@@ -4,8 +4,8 @@
 in App
 pass check Main
 
-# A type, a field, an enum value, a local, a parameter and the entry point, each with its kind and its line.
-pass find Point x green total count main
+# A type, a field, an enum value, a parameter and the entry point, each with its kind and its line.
+pass find Point x green count main
 output [Find]
 output Name = Point
 output Type = "
@@ -14,12 +14,13 @@ output Var  = "
 output Main.z" (line 3) in Main.Point
 output Value = "
 output Main.z" (line 10) in Main.Color
-output Main.z" (line 17) in Main.Point.sum
 output Param = "
-output Main.z" (line 22) in Main
+output Main.z" (line 22) in Main.helper
 output Main.z" (line 27) in Main
-pass find point
-output Main.z" (line 29) in Main.main
+
+# A local is not structure and is not found.
+fail find total point
+no-output [Find]
 
 # A function of an `impl` is found, under the type it is written for.
 pass find sum
@@ -36,7 +37,7 @@ pass find Tools
 output Module = "
 output Kit/Tools.z" (line 1) in Kit
 
-# Only the folder is parsed: a name of the library is not found, and the command fails.
+# Only the definitions of the working folder are printed: a name of the library is not found, and the command fails.
 fail find List
 output Not Found
 output Name = List
