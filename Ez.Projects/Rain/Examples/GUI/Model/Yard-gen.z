@@ -7,10 +7,10 @@ entity Scene
 {
 	var me.place Place2D
 	
-	var me.ship as Model.Part
+	var me.ship as Model.Part, Model.Spinning
 	{
 		
-		var it.left as Model.Part
+		var it.left as Model.Part, Model.Spinning
 		{
 			
 			var it.a as Model.Part
@@ -22,7 +22,7 @@ entity Scene
 			}
 		}
 		
-		var it.right as Model.Part
+		var it.right as Model.Part, Model.Spinning
 		{
 			
 			var it.a as Model.Part

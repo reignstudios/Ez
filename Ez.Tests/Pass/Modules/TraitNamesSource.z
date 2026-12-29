@@ -1,0 +1,25 @@
+# Used by `TraitNames`: traits whose fields, nodes and default bodies name what this module has.
+aspect Spin { var me.speed Int }
+aspect Place { var me.x Int }
+struct Tint { var me.r Int }
+func bonus() Int { return 100 }
+trait Marked { var me.tint Tint }
+trait Part
+{
+	var me.place Place
+	var me.tint Tint
+	var me.tip as Marked
+	{
+		var it.place Place
+		func it.far() Int { return it.place.x + bonus() }
+	}
+	func me.reach() Int { return me.place.x + bonus() }
+}
+trait Spinning { var me.spin Spin }
+func run() Int
+{
+	var total = 0
+	all place Place, spin Spin { place.x += spin.speed  total += place.x }
+	return total
+}
+init main() { }

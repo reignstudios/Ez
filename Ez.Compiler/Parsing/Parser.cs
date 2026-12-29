@@ -1375,6 +1375,7 @@ public struct Parser
 	// A field of a trait is read twice: where the trait declares it, to check how it is written, and once
 	// for each type that takes the trait, as a field of that type.
 	private bool isTraitDeclaration; // The first reading: a node's braces are passed over.
+	private TypeDefine? traitGiver; // The trait itself: the types of its fields are named in its module.
 	private TypeDefine? traitTaker; // The later readings: the type that takes the trait, which is `me` in a node the trait declares.
 
 	private void requireNodeWord(Token meToken, bool isDeclaration)
@@ -1467,11 +1468,12 @@ public struct Parser
 	}
 
 	// A field of a trait, parsed again as a field of a type that implements the trait.
-	internal Node parseTraitField(Module module, TypeDefine type, CodeScope typeScope)
+	internal Node parseTraitField(Module module, TypeDefine type, CodeScope typeScope, TypeDefine trait)
 	{
 		this.nodePath = new System.Collections.Generic.List<string>();
 		this.nodeHost = null;
 		this.traitTaker = type;
+		this.traitGiver = trait;
 		return this.parseVarKeyword(module, type, typeScope);
 	}
 
@@ -1535,11 +1537,21 @@ public struct Parser
 			if (this.token.kind != Token.Kind.OpenBrace)
 				throw new Compiler.Error($"`as` is followed by the node: `var me.{nameToken.toText()} as SomeTrait {{ ... }}`: {asToken.Value.toError()}");
 		}
+		var isNode = false;
 		if (typeName == null && this.token.kind == Token.Kind.OpenBrace && meToken != null && arrayToken == null)
+		{
 			typeName = this.parseNodeType(ownModule, ownDefine, ownScope, nameToken, nodeTraits, asToken);
+			isNode = true;
+		}
 		var typeAttrs = this.tryParseAttributes();
 		var typeAssgn = this.tryParseAssignment(ownModule, ownDefine, ownScope);
 		var varDefine = new VarDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, typeName, typeAttrs, typeAssgn);
+		// The type of a node is one of the taker. Any other type is named where the trait is.
+		if (this.traitGiver != null && meToken != null && !isNode)
+		{
+			varDefine.declaredScope = this.traitGiver.ownScope;
+			varDefine.declaredModule = this.traitGiver.ownModule;
+		}
 		varDefine.flexibleArrayToken = arrayToken;
 
 		return varDefine;
@@ -1587,6 +1599,11 @@ public struct Parser
 				throw new Compiler.Error($"Fields declared together take no value; assign each in `init`: {each.token.toError()}" + Compiler.guide("init"));
 
 			var field = new VarDefine(ownModule, ownDefine, ownScope, keyToken, meToken, names[i], typeName, attributes, null);
+			if (each.traitGiver != null)
+			{
+				field.declaredScope = each.traitGiver.ownScope;
+				field.declaredModule = each.traitGiver.ownModule;
+			}
 			field.swizzleGroup = group;
 			group.Add(field);
 			if (i + 1 < names.Count) ownScope.addNode(field);
@@ -1637,6 +1654,7 @@ public struct Parser
 			{
 				var block = new ImplBlock(asToken!.Value, ownModule, nodeScope, null, trait, this);
 				block.selfType = node;
+				block.traitGiver = this.traitGiver;
 				block.hasNoBody = true;
 				ImplBlock.inTypes.Add(block);
 				nodeScope.addNode(block);
@@ -2301,6 +2319,8 @@ public struct Parser
 		
 		var funcAttrs = this.tryParseAttributes();
 		var funcDefine = new FuncDefine(ownModule, ownDefine, ownScope, keyToken, meToken, nameToken, parameters, returnDefine, funcAttrs);
+		// A function inside a node that a trait declares may use what the trait's module sees, as a default body may.
+		if (this.traitGiver != null) funcDefine.traitScope = this.traitGiver.ownScope as CodeScope;
 		Definition? funcDefinition = null;
 		if (inTrait && this.token.kind == Token.Kind.OpenBrace)
 		{

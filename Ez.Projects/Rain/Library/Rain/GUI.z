@@ -42,7 +42,7 @@ trait Window
 	var me.place Place2D
 	var me.bounds ControlBounds2D
 	var me.mesh MeshInstance2D
-	var me.bar as GUI.DragBar { }
+	var me.bar as DragBar { }
 }
 
 # A `def` cannot hold a vector yet, so the colors of a button are functions.

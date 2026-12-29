@@ -18,6 +18,7 @@ public abstract class NamedDefine : AttributedNode
 	public Token? meToken;
 	public Token nameToken;
 	internal CodeScope? extensionScope;
+	internal CodeScope? traitScope; // A default body of a trait: the scope of the trait, whose names the body may use.
 
 	internal Node nameNode;
 

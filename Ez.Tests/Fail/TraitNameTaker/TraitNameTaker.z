@@ -1,0 +1,9 @@
+# The type of a trait's field is named in the module of the trait, not in the module of the type that takes it.
+struct Mark { var me.value Int }
+
+object Box
+{
+	impl as Kit.Part { }
+}
+
+init main() { var box = Box() }

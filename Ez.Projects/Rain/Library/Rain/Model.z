@@ -31,10 +31,15 @@ trait Part
 {
 	var me.place WorldPlace3D
 	var me.local LocalPlace3D
-	var me.spin Model.Spin3D            # Named from the program that takes the trait.
 	var me.scale Scale1D
 	var me.mesh MeshInstance3D
-	var me.shown Model.Shown
+	var me.shown Shown
+}
+
+# A part that turns: `var me.wing as Model.Part, Model.Spinning { }`.
+trait Spinning
+{
+	var me.spin Spin3D
 }
 
 func start() { cache = MeshCache3D() }

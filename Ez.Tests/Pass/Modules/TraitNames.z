@@ -1,0 +1,25 @@
+# A trait of another module names the types of its fields, the traits of its nodes and the functions its
+# default bodies call as its own module sees them. The type that takes it need not see them.
+struct Place { var me.other Bool }      # A type of this module with the name of one in the trait's module.
+
+entity Ship
+{
+	var me.hull as TraitNamesSource.Part, TraitNamesSource.Spinning
+	{
+		var it.wing as TraitNamesSource.Part { }
+	}
+	var me.where Place
+
+	init() { me.hull.spin.speed = 5  me.hull.tip.place.x = 7  me.hull.tint.r = 3 }
+}
+
+init main()
+{
+	ref ship = Ship()
+	ship.where.other = true
+	if TraitNamesSource.run() != 5 { C.Lib.exit(1) }
+	if ship.hull.tip.place.x != 7 or ship.hull.tint.r != 3 or ship.hull.tip.tint.r != 0 { C.Lib.exit(2) }
+	if ship.hull.reach() != 105 { C.Lib.exit(3) }
+	if ship.hull.tip.far() != 107 { C.Lib.exit(4) }
+	IO.print("trait names `ship.hull.reach()`")
+}

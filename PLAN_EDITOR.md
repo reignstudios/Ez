@@ -521,3 +521,18 @@ Checked: `Pass/Lifetime/Mode` and `ModeStress` (five values, nodes, 280 hosts cr
 Found on the way, not from this work, and fixed after it: an `all` loop did not see an `object` or `piece` with aspects of a module resolved after the loop's module. Such a type became a host in its own post-resolve step, after the tables of earlier modules were made. Every one is now registered before the first loop makes its table (`TypeDefine.registerAspectHosts`). Test: `Pass/Modules/AllObjectAcross`.
 
 Next for the editor: `Shown.on` in `Rain.Model` is the case a mode was drafted for (a hidden part still pays for its row in every loop). It is a set of two flags today, so it becomes a mode only if "on" and "visible" are folded into one enum of three or four values.
+
+## 23. Built: a trait's names are read in its own module (2026-12-29)
+
+Rule: `Types.md`, "`trait`", under Fields and under default bodies. The type of a field of a trait, the fields inside a node of the trait, the traits such a node takes, and the names a default body uses are found as the trait's module sees them. Before, they were read from the module of the taker, so a library trait wrote `Model.Shown` for its own aspect and worked only when the program said `using Rain` (sections 11 and 14).
+
+- `Model.Part` no longer holds `spin`. A part that turns is `as Model.Part, Model.Spinning`, so only those have a `Spin3D` row. `Yard.ini` says so for three of the seven parts; the tool needed no change, since `As` is written out as it is.
+- `GUI.Window` writes `as DragBar`.
+- No cost at run time: only where a name is looked up changed.
+
+From the discussion of the same day:
+
+- **A reference to a node is not needed by anything in this plan.** The mesh cache holds values, a row reaches its part through a generated path, a handler is `impl me.path`, and a dirty list can be a counter. The one gap is a function that takes "any node that is a `Part`", which would be compiled once per node type. Not built until something asks.
+- **Trait inheritance does not exist** (a trait's base is a category). `as A, B` on a node covers the cases seen.
+- **E2 follows `PLAN_ISP.md`** (`ez define`, errors as data, one pass shared with `ez find` and `ez search`), and is not designed apart from it.
+- Order by biggest blocker: rows made at run time, then text (a bitmap font first; SDL3_ttf and audio libraries need Philip to install them).

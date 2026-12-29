@@ -124,9 +124,13 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 	}
 
 	// `impl Type as Trait`: the trait, where the `impl` may be written, and one `impl` per pair.
+	internal TypeDefine? traitGiver;
+
 	private TraitImpl attachTrait(TypeDefine type)
 	{
-		traitNode!.resolveStructure(module, lexicalScope, null);
+		// A node that a trait declares names the traits it takes where that trait is.
+		if (this.traitGiver != null) traitNode!.resolveStructure(this.traitGiver.ownModule, this.traitGiver.ownScope, null);
+		else traitNode!.resolveStructure(module, lexicalScope, null);
 		var trait = traitNode.getTypeDefine();
 		trait = trait?.getTypeDefine() ?? trait;
 		if (trait == null || !trait.isTrait() || traitNode.getTypeName()?.hasDecorations() == true)
@@ -304,7 +308,7 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 				}
 			}
 			var fieldParser = declared.parser;
-			var field = (NamedDefine)fieldParser.parseTraitField(module, type, typeScope);
+			var field = (NamedDefine)fieldParser.parseTraitField(module, type, typeScope, impl.trait);
 			field.ownScope = typeScope;
 			typeScope.addNode(field);
 		}
@@ -325,6 +329,7 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 			var parser = declared.defaultBody.Value;
 			var copy = parser.parseDefaultFunction(module, type, typeScope);
 			copy.isTraitDefault = true;
+			copy.traitScope = impl.trait.ownScope as CodeScope;
 			impl.written.Add(copy);
 			copy.ownScope = typeScope;
 			if (!sameModule) copy.extensionScope = lexicalScope;

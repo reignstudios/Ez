@@ -131,13 +131,18 @@ public abstract class DataDefine : NamedDefine
 		return baseDepth + (this.isIndirectRef() ? 1 : 0);
 	}
 
+	// A field that a trait gives to a type: the scope and module of the trait, where the type of the field is named.
+	internal Scope? declaredScope;
+	internal Module? declaredModule;
+
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
 		base.resolveStructure(ownModule, ownScope, context);
 
 		if (this.typeNode != null)
 		{
-			this.typeNode.resolveStructure(ownModule, ownScope, null);
+			if (this.declaredScope != null) this.typeNode.resolveStructure(this.declaredModule, this.declaredScope, null);
+			else this.typeNode.resolveStructure(ownModule, ownScope, null);
 			this.typeName = this.typeNode.getTypeName();
 			this.typeDefine = this.typeName!.getTypeDefine();
 		}
@@ -154,7 +159,8 @@ public abstract class DataDefine : NamedDefine
 
 		if (this.typeNode != null)
 		{
-			this.typeNode.resolveStatements(ownModule, ownScope, null, caller);
+			if (this.declaredScope != null) this.typeNode.resolveStatements(this.declaredModule, this.declaredScope, null, caller);
+			else this.typeNode.resolveStatements(ownModule, ownScope, null, caller);
 		}
 
 		if (this.assignment != null)

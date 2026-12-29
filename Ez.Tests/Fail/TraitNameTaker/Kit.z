@@ -1,0 +1,2 @@
+trait Part { var me.mark Mark }         # `Mark` is a type of the program, which this module does not see.
+init main() { }

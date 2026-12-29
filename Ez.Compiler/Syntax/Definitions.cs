@@ -581,6 +581,13 @@ public class CodeScope : Scope
 			}
 
 			var ownerScope = this.owner.ownScope;
+			// A default body of a trait finds the members of the type that takes it, then what the trait's module sees.
+			if (this.owner is NamedDefine { traitScope: not null } given && ownerScope is CodeScope takerScope)
+			{
+				var found = takerScope.findNameDefine(nameToken, isGlobal, caller, false) ??
+					given.traitScope.findNameDefine(nameToken, isGlobal, caller);
+				if (found != null) return found;
+			}
 			if (this.owner is NamedDefine { extensionScope: not null } extension && ownerScope is CodeScope attachedScope)
 				return attachedScope.findNameDefine(nameToken, isGlobal, caller, false) ??
 					extension.extensionScope.findNameDefine(nameToken, isGlobal, caller);

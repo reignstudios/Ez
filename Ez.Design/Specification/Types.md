@@ -259,6 +259,7 @@ struct V3D<T>
 - **Declaring**:
 	- A trait holds member functions only, each written `func me.name(parameters) Result`, fields and nodes. An `init`, a `def`, an `iter`, a global or an operator other than `==` in a trait is an error.
 	- **Fields.** A trait may declare instance fields: `var me.count Int`. Like a default body, a field is not part of the trait. Each type that takes the trait gets the field as its own, as if it were written in the type after the type's own fields, with the default the declaration gives it. So:
+		- **The type of a field is named as the module of the trait sees it**, and not as the type that takes the trait does: `var me.place Place` in a trait of a library means the `Place` of that library, whatever the taker's module has by that name or can see. The same holds for the fields inside a node of the trait,, for the traits such a node takes (`var me.bar as DragBar { }`), and for the names a function written in such a node uses, as for a default body below.
 		- A trait with a field is taken where the type is declared: `impl as SomeTrait { }` inside the type, or `var me.node as SomeTrait { }` for a node. An `impl Type as SomeTrait` at module scope is an error, since it cannot add a field.
 		- A type that declares a field of that name itself is an error.
 		- A field may be of any type the taking type may hold. An `aspect` field makes the trait one for an `entity`, an `object`, a `piece` or a node, and the error for another type is the ordinary one for that field.
@@ -270,7 +271,7 @@ struct V3D<T>
 		- A node of the trait that takes a trait is given the functions that trait asks for where the node is declared in the trait, or by the taker in such an `impl`.
 		- The rows of the node are rows of the taker's host ([ECS.md](ECS.md), "Hosts and nodes"), in the order the nodes come to be in the type: the node follows what the taker itself declares.
 	- **Default body.** A function of a trait may have a body in braces: `func me.tick() { me.count += 1 }`. The body is not part of the trait. Each type that implements the trait, and neither declares a member function of that name nor writes one in the `impl`, gets the function as its own member function, as if the text were written in the type. So:
-		- `me` in the body is the implementing type, also when that type is a node. The body may use anything that type has, its fields included; it is checked once for each type that takes it, and what a type lacks is an error that names the type.
+		- `me` in the body is the implementing type, also when that type is a node. The body may use anything that type has, its fields included, and what the module of the trait sees (a function or a global of that module, without its module's name). A member of the type is found before a name of the trait's module; it is checked once for each type that takes it, and what a type lacks is an error that names the type.
 		- Names in the body are looked up from the type that takes it, not from the module of the trait.
 		- Each type has its own copy, called directly where the type is known. There is no shared code and no cost at run time.
 		- A type that has the function from a base type still gets the default, which then is the one the type uses.
