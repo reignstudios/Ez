@@ -477,3 +477,15 @@ ship.stage = Stage.cached                   # Moves the rows of the ship to the 
 	It compiles and runs. The fix is the same for both and is its own piece of work: after a statement that may move rows of a type, a `ref` to an aspect of that type is not used again, as the rule for creating inside a loop already says for the loop's variables.
 2. "Waits until the loop ends" needs a place to do the moves at the end of each outermost loop whose body may change a mode. The compiler knows which loops those are, so the others pay nothing.
 3. A loop over `Stage.running` that sets `ship.stage = Stage.cached` and then calls a function with its own loop over `Stage.running` finds the ship there again, since it has not moved yet. A body that minds asks `ship.stage`.
+
+## 21. Built: a reference to an aspect after its row may have moved (2026-12-29)
+
+Hole 1 of section 20, closed before `@mode` since a change of mode moves rows more often than a `free` does. Rule: `ECS.md`, "A reference to an aspect after its row may have moved". Term: `rowMove`. Code: `RowMoveAnalysis.cs`, compile time only.
+
+- Checked: a `ref` local that refers to an aspect or a place inside one, and a parameter of an aspect type.
+- Rows of a type may move at: a creation; a `free` or drop with no `free { }` around it in the function; the end of a `free { }` in which one was freed; a call of a function that may do these.
+- Inside a `free { }` a `free` moves nothing, so the reference stays good there. A creation still moves.
+- A `ref` local is good again once it is given a target (`place = ship.place`).
+- Nothing in the tests or the Rain examples broke the rule.
+- Left: `me` inside a function of an aspect, and a `ref` field of a `tuple`.
+- For `@mode`: a change of mode at once becomes one more thing that "may move rows of a type", and a held one joins what the end of the scope moves.

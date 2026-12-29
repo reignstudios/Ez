@@ -17,7 +17,7 @@ using System.Collections.Generic;
 // Two facts per function, solved over the calls:
 //   kills:  entity types it may remove before it returns, whatever the caller does (a free inside its own scope).
 //   defers: entity types it frees outside a scope of its own. They land in the caller's scope, or at once.
-internal static class AllLoopAnalysis
+internal static partial class AllLoopAnalysis
 {
 	private sealed class Use
 	{
@@ -155,6 +155,7 @@ internal static class AllLoopAnalysis
 		}
 
 		propagateNeeds();
+		checkBorrows();
 	}
 
 	// --- Collecting

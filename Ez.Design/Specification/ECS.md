@@ -58,4 +58,18 @@ An `all` loop takes one of two forms. Each pass binds its variables by `ref`.
 	- "Owns" follows the fields of a type and its type arguments, so a `List<Crate>` owns crates, and an object that holds a `piece` with aspects owns the rows of that piece.
 	- A local that is moved away before its block ends still counts. The loop then needs a scope it would not strictly need.
 
+### A reference to an aspect after its row may have moved
+
+An aspect is stored in a row of its host type, and a row can move: removing a host moves the last row of its type into the gap, and creating a host can move every row of its type. A reference to an aspect would then refer to where the aspect was. The entity or object itself does not move, so a reference to it stays good.
+
+- **What is checked**: a `ref` local that refers to an aspect or to a place inside one (`ref place = ship.place`, `ref position = ship.place.position`), and a parameter of an aspect type. The variables of an `all` loop have the rules above.
+- **The rule**: after a statement that may move rows of a host type, such a reference to an aspect that the type holds is not used again on that path. A `ref` local is usable again once it is given a target (`place = ship.place`), which is read from where the aspect is now.
+- **What may move rows of a type**:
+	- Creating a host of the type, inside or outside a `free { }` scope.
+	- A `free` of an entity of the type, and the drop of an `object` or `piece` with aspects of the type, with no `free { }` scope around it in the function. A function cannot know that it is called inside a scope, so it counts as removing at once.
+	- The end of a `free { }` scope in which one may have been freed or dropped. Inside the scope nothing is removed, so the reference stays good until the scope ends.
+	- A call of a function that may do any of these, itself or through what it calls.
+- Which host types hold an aspect is decided by type, not by following the value: a reference to a `Place` counts for every host type with a `Place`.
+- Not checked yet: `me` inside a function of an aspect, and a reference to an aspect kept in a `ref` field of a `tuple`.
+
 Each entity type tracks the number of live slots separately from its backing array capacity. When a new entity does not fit, the capacity becomes twice the new count, and the entity array and every aspect array move together. When an entity is killed, its aspect destructors run before its slot is removed. Removal moves the last live entity and its aspect values into the vacated slot, updates the moved entity's slot index and aspect pointers, and retains the allocated capacity for reuse. Iteration order can therefore change after a `free`.

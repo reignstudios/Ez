@@ -1,0 +1,19 @@
+# Creating an entity can move every row of its type. A parameter of an aspect type refers to a row.
+aspect Place { var me.x Int }
+entity Ship
+{
+	var me.place Place
+	init(x Int) { me.place = Place()  me.place.x = x }
+}
+
+func spawn(place Place)
+{
+	Ship(3)
+	place.x = 1
+}
+
+init main()
+{
+	ref ship = Ship(1)
+	spawn(ship.place)
+}

@@ -48,6 +48,7 @@ init main()
 ## Limits at a glance
 
 - The order an `all` loop visits can change after a `free`. Do not rely on it.
+- A `ref` to an aspect is not used after its row may have moved: after an entity of a type that holds the aspect is created or freed. Take it again (`place = ship.place`), or keep a reference to the entity, which does not move.
 - The arrays keep their capacity when entities are freed, for reuse.
 - Aspect fields inherited from a base entity type are stored with the derived type.
 - An aspect inside a [node](Prefabs.md) has its own array too, and shares the index of its entity.
@@ -57,5 +58,6 @@ init main()
 ## Specification
 
 - [Entity component system: ECS iteration](../../Specification/ECS.md#ecs-iteration)
+- [Entity component system: A reference to an aspect after its row may have moved](../../Specification/ECS.md#a-reference-to-an-aspect-after-its-row-may-have-moved)
 - [Type categories: `entity`](../../Specification/Types.md#entity) and [`aspect`](../../Specification/Types.md#aspect)
 - [Heap management and allocation: Heap roots and headers](../../Specification/Memory.md#heap-roots-and-headers), for the entity's slot index

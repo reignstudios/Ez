@@ -1,0 +1,45 @@
+# A `ref` to an aspect is used until its row may have moved, and again once it is given a target.
+aspect Place { var me.x Int }
+entity Ship
+{
+	var me.place Place
+	init(x Int) { me.place = Place()  me.place.x = x }
+}
+
+entity Rock { var me.size Int  init() { me.size = 1 } }
+
+func bump(place Place) { place.x += 1 }
+
+init main()
+{
+	ref first = Ship(1)
+	ref second = Ship(2)
+	ref third = Ship(3)
+	
+	# Held back by the scope: `place` stays good inside it.
+	ref place = third.place
+	free {
+		free first
+		place.x = 30
+	}
+	if third.place.x != 30 { C.Lib.exit(1) }
+	
+	# Given a target again after the rows moved.
+	place = third.place
+	place.x = 31
+	if third.place.x != 31 { C.Lib.exit(2) }
+	
+	# A type that holds no `Place` moves no row of one.
+	ref rock = Rock()
+	free rock
+	Rock()
+	place.x = 32
+	if third.place.x != 32 { C.Lib.exit(3) }
+	
+	# Through the entity, which does not move.
+	bump(second.place)
+	Ship(4)
+	bump(second.place)
+	if second.place.x != 4 { C.Lib.exit(4) }
+	IO.print("row move `third.place.x`")
+}

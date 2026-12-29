@@ -1,0 +1,17 @@
+# A call counts for what the function may create or remove.
+aspect Place { var me.x Int }
+entity Ship
+{
+	var me.place Place
+	init(x Int) { me.place = Place()  me.place.x = x }
+}
+
+func make() { Ship(9) }
+
+init main()
+{
+	ref ship = Ship(2)
+	ref place = ship.place
+	make()
+	place.x = 5
+}
