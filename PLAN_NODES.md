@@ -138,20 +138,25 @@ Rows = 12                   ; The static bound.
 - A resize that needs more rows waits for the mouse to be let go, as Philip says. In the static build "more rows" is a rebuild, so `Rows` is the bound and the window does not grow past it. In the editing build the same.
 - Open: how the user gives the items. A function of the list node that the user writes (`func it.show(row Int, item Int)`) keeps it static and needs no reference to anything.
 
-## 7. Questions
+## 7. Decided on 2026-12-29
 
-1. Is "the editing build runs the same machinery plus a description" acceptable, with a rebuild for a new node? Or is changing structure without a rebuild a requirement?
-2. Is a change meant for every instance of a type (what the `.ini` describes), or for one instance on screen?
-3. Should a live tweak of a value that user code set be allowed and reported as a note, or refused?
-4. Where does the description live: always in an editing build of any module, or only for hosts in generated files?
-5. `Tree<Item>` in `Ez.Library`: wanted for its own sake (the tool's outline of a scene is one). Not tied to this plan in B.
+- **Start with B** (one machinery plus a description). A rebuild for a new node is accepted to start with; full tree editing stays open.
+- **Scope of an edit.** A change of order or of the node above is a change of the prefab. A value changed on one instance is a **tweak**. A tweak can be **saved** (to the `.ini`). Later goal, not built first: **spread**, which applies a tweak to every other live instance.
+- **A value that user code set** can be tweaked live and is handed over as a **note for the agent**, not written. Later: a text the person adds to the note ("place it about here, but align to ..."), and a recorded motion ("move like this and end up here").
+- **Every host is described** in an editing build, user types too. Only what a generated file declares can be saved.
+	- This is what the split of a module into files by `-` is for: a person claims a file, an agent another, the generated code its own. Rules like `Claims` and `-use` will later say which files are locked (no change by an agent, or no value saved).
+	- Rule of thumb: a value that a human-written file gives is not touched by the editor or the agent. They change their own files, which may add to the same host (path names for the person, bodies for functions the person calls).
+- **Returning after a rebuild** (saving tweaks, camera, selection before a restart) is a patch to hold in reserve. It is not a design goal. Experience decides whether rebuilds hurt.
+- `Tree<Item>` in `Ez.Library` is wanted for its own sake and is not part of this plan.
+- **The commands that look things up** (`ez guide`, `find`, `search`) may be changed, renamed or merged as the language server and Rain need. `search` stays in some form as a general tool.
 
-## 8. First steps, if B
+## 8. Order of work
 
-1. `ez describe` for nodes, as text, following `PLAN_ISP.md`: host, path, node above, traits, aspects, fields, file and line.
-2. The same as a table in the program under a build switch, and `Ez.Nodes.find` and `set` for plain values.
-3. A probe in the Model example: pause, change `ship/left` `local.position`, see it, print the change as an `.ini` line. Then let the tool apply it to `Yard.ini`.
-4. Reorder of rows in the tables.
+1. **`ez describe` for nodes**, as part of the language server work in `PLAN_ISP.md`, on the pass it shares with `ez find` and `ez search`. For a host: its nodes with path, node above, traits, aspects, fields, and the file and line of each, so that "generated or not" follows from the file name.
+2. **Text in Rain**: a bitmap font in a texture, then `Label`. No install is needed for that. A real font needs SDL3_ttf, which Philip installs when asked; the same for audio.
+3. **A node's values as data** (section 5, level 3), since it decides what a save writes.
+4. **The editing build**: the description as a table in the program under a build switch, `Ez.Nodes.find` and `set`, a probe in the Model example (pause, change `ship/left`, see it, print the change as an `.ini` line, let the tool apply it), then reordering rows of the tables.
+5. Lists by option B (section 6), any time after text.
 
 ## 9. Known state of memory safety (2026-12-29)
 
