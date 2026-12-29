@@ -10,17 +10,17 @@ object Thing
 	{
 		var doubled = start * 2
 		me.count = doubled
-		step setup
-		step late @optional
-		step never @optional
+		step setup @required
+		step late
+		step never
 		me.count += me.mesh.id
 	}
 
 	func me.grow(by Int) Int
 	{
-		step before @optional
+		step before
 		me.count += by
-		step after @required
+		step after
 		return me.count
 	}
 }

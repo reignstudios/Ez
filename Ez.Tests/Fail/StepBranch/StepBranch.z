@@ -5,7 +5,7 @@ object Thing
 	var me.count Int
 	init(big Bool)
 	{
-		if big { step setup @optional }
+		if big { step setup }
 	}
 }
 init main() { var thing = Thing(true) }

@@ -349,3 +349,26 @@ impl Scene                              # Yard.z, the person's half
 **Not built:** steps with parameters, a step in a branch or a loop, a step in a function that is not of a type, and `Claims` deciding who may write a body (today: anything in the type's module).
 
 **The tool** writes `step ready @optional` at the end of every generated `init`. The `Ready` key is gone.
+
+## 13. `step`, second form (2026-12-29, built)
+
+Philip reworked the syntax the same day, and section 12's snippets are out of date where they differ:
+
+```ez
+init() { step ready }                       # Optional by default. `@required` to demand a body.
+func me.update() { step onShoot @required }
+func thing() { step onStuff }
+
+impl Scene
+{
+	step me.ready { ... }                   # A step of the init.
+	step me.update.onShoot { ... }          # Of a member function.
+	step thing.onStuff { ... }              # Of a function without `me`.
+}
+```
+
+- The body names the function as it is written, so `me.` says "has an instance" on both ends. In a node it is `step it.fill.name`.
+- A function of a module takes steps too, with the body in the module (`step work.noted { }` at the top level).
+- **Every function of one name has the same steps** (Philip: "all calls have a consistent step surface"). An overload without the step is an error that names both. Each overload gets the body, so the body can only use a parameter they all have.
+- A named `init load()` is `step me.load.name`. If a type has both an `init load` and a `func me.load`, the body names both. Not probed.
+- Still not built: steps with parameters, a step in a branch or loop, `Claims`.

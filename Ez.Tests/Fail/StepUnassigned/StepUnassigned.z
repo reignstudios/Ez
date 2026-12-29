@@ -1,8 +1,8 @@
-# An optional step that is not written assigns nothing, so a field without a default is still unassigned.
+# A step that is not written assigns nothing, so a field without a default is still unassigned.
 object Mesh { var me.id Int  init(id Int) { me.id = id } }
 object Thing
 {
 	var me.mesh Mesh
-	init() { step setup @optional }
+	init() { step setup }
 }
 init main() { var thing = Thing() }

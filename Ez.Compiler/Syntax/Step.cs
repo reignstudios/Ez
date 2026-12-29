@@ -1,7 +1,8 @@
 namespace Ez;
 
-// `step name` in the body of a function names a part of it that is written elsewhere in the type's module:
-// `step init.name { ... }` in the type or in an `impl` of it. The body is read as statements of the function
+// `step name` in the body of a function names a part of it that is written elsewhere in the module:
+// `step me.name { ... }` for an `init`, `step me.function.name { ... }` for a member function and
+// `step function.name { ... }` for a function without `me`. The body is read as statements of the function
 // at the place of the `step`, so it may do what the function may there: an `init` step assigns fields that have
 // no default, and they count as assigned. Nothing calls a step, and one that is not written costs nothing.
 //
@@ -11,7 +12,7 @@ internal sealed class StepPoint : Node
 {
 	internal Token keyToken;
 	internal Token nameToken;
-	internal bool isOptional;
+	internal bool isRequired;
 	internal Module? module;
 	internal FuncDefine function = null!;
 	internal CodeScope scope = null!;
@@ -19,12 +20,48 @@ internal sealed class StepPoint : Node
 	internal sealed class Body
 	{
 		internal Token keyToken;
-		internal Token functionToken;
+		internal Token? meToken; // `me` or `it`: the function has an instance.
+		internal Token? functionToken; // None for a step of an `init` without a name.
 		internal Token nameToken;
 		internal Module? module;
-		internal TypeDefine type = null!;
+		internal TypeDefine? type; // None for a function of a module.
 		internal Parser parser; // At the `{` of the body.
 		internal bool isUsed;
+
+		// The step as it is written: `me.setup`, `me.update.before`, `thing.done`.
+		internal string path()
+		{
+			var text = "";
+			if (this.meToken != null) text += this.meToken.Value.toText() + ".";
+			if (this.functionToken != null) text += this.functionToken.Value.toText() + ".";
+			return text + this.nameToken.toText();
+		}
+
+		internal bool isSame(Body other)
+		{
+			if (this.type != other.type || this.type == null && this.module != other.module) return false;
+			if ((this.meToken == null) != (other.meToken == null)) return false;
+			if ((this.functionToken == null) != (other.functionToken == null)) return false;
+			if (this.functionToken != null && !this.functionToken.Value.isText(other.functionToken!.Value)) return false;
+			return this.nameToken.isText(other.nameToken);
+		}
+
+		// True when the body names `function`: every overload of a name is named by it.
+		internal bool names(FuncDefine function)
+		{
+			if (this.type != null) { if (function.ownDefine != this.type) return false; }
+			else if (function.ownDefine is TypeDefine || function.ownModule != this.module) return false;
+
+			if (isInit(function))
+			{
+				if (this.meToken == null) return false;
+				if (this.functionToken == null) return function.nameToken.kind != Token.Kind.LowerCaseWord;
+				return function.nameToken.kind == Token.Kind.LowerCaseWord && function.nameToken.isText(this.functionToken.Value);
+			}
+			if (this.functionToken == null) return false;
+			if ((function.meToken != null) != (this.meToken != null)) return false;
+			return function.nameToken.kind == Token.Kind.LowerCaseWord && function.nameToken.isText(this.functionToken.Value);
+		}
 	}
 
 	internal static readonly System.Collections.Generic.List<StepPoint> points = new();
@@ -32,20 +69,36 @@ internal sealed class StepPoint : Node
 
 	public override void resolveStructure(Module? ownModule, Scope? ownScope, Node? context)
 	{
-		throw new Compiler.Error($"A `step` is written in the body of a function of a type: {this.keyToken.toError()}" + Compiler.guide("step"));
+		throw new Compiler.Error($"A `step` is written in the body of a function: {this.keyToken.toError()}" + Compiler.guide("step"));
 	}
 
 	public override void resolveStatements(Module? ownModule, Scope? ownScope, Node? context, Call? caller)
 	{
-		throw new Compiler.Error($"A `step` is written in the body of a function of a type: {this.keyToken.toError()}" + Compiler.guide("step"));
+		throw new Compiler.Error($"A `step` is written in the body of a function: {this.keyToken.toError()}" + Compiler.guide("step"));
 	}
 
-	// The name a body uses for the function: `init` for an `init` without a name, and the name otherwise.
-	private static bool isFunction(FuncDefine function, Token functionToken)
+	private static bool isInit(FuncDefine function)
 	{
-		if (functionToken.kind == Token.Kind.InitKeyword)
-			return function.keyToken.kind == Token.Kind.InitKeyword && function.nameToken.kind != Token.Kind.LowerCaseWord;
-		return function.nameToken.kind == Token.Kind.LowerCaseWord && function.nameToken.isText(functionToken);
+		return function.keyToken.kind == Token.Kind.InitKeyword;
+	}
+
+	// How the body of this step is written.
+	private string bodyPath()
+	{
+		var me = this.function.ownDefine is TypeDefine { nodeHost: not null } ? "it" : "me";
+		if (isInit(this.function))
+		{
+			if (this.function.ownDefine is not TypeDefine) return this.nameToken.toText();
+			if (this.function.nameToken.kind != Token.Kind.LowerCaseWord) return $"{me}.{this.nameToken.toText()}";
+			return $"{me}.{this.function.nameToken.toText()}.{this.nameToken.toText()}";
+		}
+		if (this.function.meToken != null) return $"{me}.{this.function.nameToken.toText()}.{this.nameToken.toText()}";
+		return $"{this.function.nameToken.toText()}.{this.nameToken.toText()}";
+	}
+
+	private bool isIn(FuncDefine function, Token name)
+	{
+		return this.function == function && this.nameToken.isText(name);
 	}
 
 	// Puts each body in the place of its `step`. Called once every `impl` block is attached.
@@ -55,30 +108,51 @@ internal sealed class StepPoint : Node
 		{
 			for (int j = 0; j < i; ++j)
 			{
-				if (bodies[j].type == bodies[i].type && bodies[j].functionToken.isText(bodies[i].functionToken) && bodies[j].nameToken.isText(bodies[i].nameToken))
-					throw new Compiler.Error($"The step `{bodies[i].functionToken.toText()}.{bodies[i].nameToken.toText()}` of `{bodies[i].type.nameToken.toText()}` is written twice ({bodies[j].nameToken.toError()}): {bodies[i].nameToken.toError()}" + Compiler.guide("step"));
+				if (bodies[j].isSame(bodies[i]))
+					throw new Compiler.Error($"The step `{bodies[i].path()}` is written twice ({bodies[j].nameToken.toError()}): {bodies[i].nameToken.toError()}" + Compiler.guide("step"));
 			}
 		}
 
 		foreach (var point in points)
 		{
-			var type = point.function.ownDefine as TypeDefine;
-			if (type == null || point.function.meToken == null && point.function.keyToken.kind != Token.Kind.InitKeyword)
-				throw new Compiler.Error($"A `step` is written in an `init` or a member function of a type: {point.keyToken.toError()}" + Compiler.guide("step"));
+			if (isInit(point.function) && point.function.ownDefine is not TypeDefine)
+				throw new Compiler.Error($"The `init` of a program or module has no steps: {point.keyToken.toError()}" + Compiler.guide("step"));
+			if (point.function.nameToken.kind != Token.Kind.LowerCaseWord && !isInit(point.function))
+				throw new Compiler.Error($"A `step` is written in an `init` or in a function with a name: {point.keyToken.toError()}" + Compiler.guide("step"));
 			if (point.scope != point.function.definition)
 				throw new Compiler.Error($"A `step` is written at the top of the function's body, not inside a branch or a loop: {point.keyToken.toError()}" + Compiler.guide("step"));
 
 			foreach (var other in points)
 			{
 				if (other == point) break;
-				if (other.function == point.function && other.nameToken.isText(point.nameToken))
+				if (other.isIn(point.function, point.nameToken))
 					throw new Compiler.Error($"The step `{point.nameToken.toText()}` is named twice in this function ({other.nameToken.toError()}): {point.nameToken.toError()}" + Compiler.guide("step"));
+			}
+
+			// Every function of the same name has the step, so a call runs it whichever one is chosen.
+			var functions = (point.function.ownScope as CodeScope)?.funcDefines;
+			if (functions == null) functions = [];
+			foreach (var other in functions)
+			{
+				if (other == point.function || other.ownDefine != point.function.ownDefine || other.ownModule != point.function.ownModule) continue;
+				if (isInit(other) != isInit(point.function) || (other.meToken != null) != (point.function.meToken != null)) continue;
+				var isNamed = other.nameToken.kind == Token.Kind.LowerCaseWord;
+				if (isNamed != (point.function.nameToken.kind == Token.Kind.LowerCaseWord)) continue;
+				if (isNamed && !other.nameToken.isText(point.function.nameToken)) continue;
+
+				var isThere = false;
+				foreach (var otherPoint in points)
+				{
+					if (otherPoint.isIn(other, point.nameToken)) isThere = true;
+				}
+				if (!isThere)
+					throw new Compiler.Error($"Every function of one name has the same steps. The step `{point.nameToken.toText()}` ({point.nameToken.toError()}) is missing in: {other.nameToken.toError()}" + Compiler.guide("step"));
 			}
 
 			Body? found = null;
 			foreach (var body in bodies)
 			{
-				if (body.type == type && isFunction(point.function, body.functionToken) && body.nameToken.isText(point.nameToken)) found = body;
+				if (body.nameToken.isText(point.nameToken) && body.names(point.function)) found = body;
 			}
 
 			var statements = new System.Collections.Generic.List<Node>();
@@ -93,19 +167,18 @@ internal sealed class StepPoint : Node
 				{
 					foreach (var local in point.scope.varDefines)
 					{
-						if (!local.nameToken.isText("me")) locals.Add(local.nameToken.toText());
+						if (!local.nameToken.isText("me") && !local.nameToken.isText("it")) locals.Add(local.nameToken.toText());
 					}
 				}
 				var scan = found.parser;
 				scan.checkStepBody(locals, found.nameToken);
 
 				var parser = found.parser;
-				statements = parser.parseStepStatements(found.module, point.function, point.scope);
+				statements = parser.parseStepStatements(point.function.ownModule ?? found.module, point.function, point.scope);
 			}
-			else if (!point.isOptional)
+			else if (point.isRequired)
 			{
-				var functionName = point.function.keyToken.kind == Token.Kind.InitKeyword ? "init" : point.function.nameToken.toText();
-				throw new Compiler.Error($"The step `{point.nameToken.toText()}` is not written. Write `step {functionName}.{point.nameToken.toText()} {{ ... }}` in `{type.nameToken.toText()}` or in an `impl` of it, or mark the step `@optional`: {point.nameToken.toError()}" + Compiler.guide("step"));
+				throw new Compiler.Error($"The step `{point.nameToken.toText()}` is `@required` and is not written. Write `step {point.bodyPath()} {{ ... }}`: {point.nameToken.toError()}" + Compiler.guide("step"));
 			}
 			point.scope.replaceNode(point, statements);
 		}
@@ -113,7 +186,7 @@ internal sealed class StepPoint : Node
 		foreach (var body in bodies)
 		{
 			if (!body.isUsed)
-				throw new Compiler.Error($"`{body.type.nameToken.toText()}` has no step `{body.nameToken.toText()}` in `{body.functionToken.toText()}`: {body.nameToken.toError()}" + Compiler.guide("step"));
+				throw new Compiler.Error($"No function has the step `{body.path()}`: {body.nameToken.toError()}" + Compiler.guide("step"));
 		}
 
 		points.Clear();

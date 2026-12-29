@@ -6,7 +6,7 @@ nav_order: 2185
 
 # Steps
 
-`step name` in a function marks a place where another part of the type's module adds statements, written as `step function.name { ... }`.
+`step name` in a function marks a place where another part of the module adds statements, written as `step me.name { ... }` for an `init` and `step function.name { ... }` for a function.
 
 ## Intent
 
@@ -29,14 +29,14 @@ object Thing
 	init(start Int)
 	{
 		me.count = start
-		step setup                      # Required: the program does not build without its body.
-		step ready @optional            # Not written below, so nothing happens here.
+		step setup @required            # The program does not build without its body.
+		step ready                      # Not written below, so nothing happens here.
 	}
 
 	func me.grow(by Int) Int
 	{
 		me.count += by
-		step grown @optional
+		step grown
 		return me.count
 	}
 }
@@ -46,9 +46,9 @@ impl Thing
 {
 	var me.largest Int
 
-	step init.setup { me.mesh = Mesh(start + 30) }      # Sees the parameter `start`.
+	step me.setup { me.mesh = Mesh(start + 30) }        # Sees the parameter `start`.
 
-	step grow.grown
+	step me.grow.grown
 	{
 		if me.count > me.largest { me.largest = me.count }
 	}
@@ -63,10 +63,11 @@ init main()
 
 ## Limits at a glance
 
-- A step is written at the top of the body of an `init` or a member function, not inside a branch or a loop.
-- Its body is written once, in the type's module: in the type, or in an `impl` of it.
-- The body uses `me`, the type's members and the function's parameters. It does not use the function's locals, and does not `return`.
-- A step is required unless it is marked `@optional`.
+- A step is written at the top of a function's body, not inside a branch or a loop.
+- Its body is written once, in the same module: in the type or an `impl` of it, or in the module for a function of the module.
+- Every function of one name has the same steps.
+- The body uses `me`, what the type or module has, and the function's parameters. It does not use the function's locals, and does not `return`.
+- A step is optional unless it is marked `@required`.
 - Nothing calls a step. To run the same statements from two places, write a function.
 - `step` is a keyword only before a name. A variable may still be called `step`.
 

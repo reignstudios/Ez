@@ -9,6 +9,6 @@ object Thing
 		step setup
 		me.count += doubled
 	}
-	step init.setup { me.count = doubled }
+	step me.setup { me.count = doubled }
 }
 init main() { var thing = Thing() }

@@ -1,5 +1,6 @@
-# `step name` in a function is a part of it that is written elsewhere in the type's module, as
-# `step function.name { ... }`. The body is read as statements of the function where the `step` is.
+# `step name` in a function is a part of it that is written elsewhere in the module. The body is read as
+# statements of the function where the `step` is: `step me.name` for an `init`, `step me.function.name` for a
+# member function, and `step function.name` for a function without `me`.
 object Mesh { var me.id Int  init(id Int) { me.id = id } }
 
 object Thing
@@ -7,23 +8,39 @@ object Thing
 	var me.mesh Mesh                # No default: an `init` must assign it, and the step does.
 	var me.count Int
 	var me.late Int
+	var made Int
 
 	init(start Int)
 	{
 		var doubled = start * 2
 		me.count = doubled
-		step setup                  # Required.
-		step late @optional
-		step never @optional        # Not written: nothing happens here.
+		step setup @required
+		step late
+		step never                  # Not written: nothing happens here.
 		me.count += me.mesh.id
 	}
 
+	# Every function of one name has the step, and each gets the body.
 	func me.grow(by Int) Int
 	{
-		step before @optional
+		step before
 		me.count += by
-		step after @required
+		step after
 		return me.count
+	}
+	func me.grow(by Int, times Int) Int
+	{
+		step before
+		me.count += by * times
+		step after
+		return me.count
+	}
+
+	# A function of the type, without `me`.
+	func twice(start Int) Int
+	{
+		step counted
+		return start * 2
 	}
 }
 
@@ -31,17 +48,18 @@ impl Thing
 {
 	var me.mine Int
 
-	step init.setup
+	step me.setup
 	{
 		var id = 30 + start         # A parameter of the function is seen. Its locals are not.
 		me.mesh = Mesh(id)
 		me.mine = 7
 	}
-	step init.late { me.late = me.mine + 1 }
-	step grow.after { me.late += by }
+	step me.late { me.late = me.mine + 1 }
+	step me.grow.after { me.late += by }
+	step twice.counted { made += 1 }
 }
 
-# A node's function takes a step too, written in an `impl` of the node.
+# A node's function takes a step too, written with `it`.
 entity Ship
 {
 	var me.total Int
@@ -51,21 +69,35 @@ entity Ship
 		func it.fill(amount Int)
 		{
 			it.load = amount
-			step filled @optional
+			step filled
 		}
 	}
-	impl me.wing { step fill.filled { me.total += it.load } }
+	impl me.wing { step it.fill.filled { me.total += it.load } }
 }
+
+# A function of a module.
+var log Int
+func work(amount Int) Int
+{
+	step noted @required
+	return amount * 2
+}
+step work.noted { log += amount }
 
 init main()
 {
 	var thing = Thing(4)
 	if thing.count != 42 or thing.late != 8 or thing.mesh.id != 34 { C.Lib.exit(1) }
 	if thing.grow(5) != 47 or thing.late != 13 { C.Lib.exit(2) }
+	if thing.grow(1, 3) != 50 or thing.late != 14 { C.Lib.exit(5) }
+
+	if Thing.twice(3) != 6 or Thing.made != 1 { C.Lib.exit(6) }
 
 	ref ship = Ship()
 	ship.wing.fill(6)
 	if ship.total != 6 { C.Lib.exit(3) }
+
+	if work(4) != 8 or log != 4 { C.Lib.exit(7) }
 
 	var step = 3                    # `step` is a name where no name follows it.
 	step += 1

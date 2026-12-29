@@ -38,7 +38,7 @@ Every keyword of Ez, with one line on what it does and a link to its page. The s
 | [`aspect`](Types/Aspect.md) | A component of an entity. |
 | [`trait`](Types/Trait.md) | A set of functions that types implement with `impl Type as Trait`. |
 | [`impl`](Types/Extensions.md) | Add members to a type that already exists. |
-| [`step`](Types/Steps.md) | A named part of a function that is written elsewhere in the type's module. |
+| [`step`](Types/Steps.md) | A named part of a function that is written elsewhere in the module. |
 | [`me`](Types/Members.md) | The instance, inside a type. |
 
 ## Functions and iteration

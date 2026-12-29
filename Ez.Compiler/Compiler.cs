@@ -232,6 +232,20 @@ public class Compiler
 	private static string executableBuildPath()
 	{
 		var mainModuleName = mainModule!.nameToken.toText();
+
+		// `ProgramName` in `[Ez]` of the entry module's `.ini` names the file, in place of the module.
+		if (mainModule.configFiles != null)
+		{
+			foreach (var config in mainModule.configFiles)
+			{
+				var configuredName = config.getValue("Ez", "ProgramName");
+				if (string.IsNullOrWhiteSpace(configuredName)) continue;
+				configuredName = configuredName.Trim();
+				if (configuredName.IndexOfAny(['/', '\\', ':', '"', '<', '>', '|', '?', '*']) >= 0 || configuredName.StartsWith('.') || configuredName.EndsWith('.'))
+					throw new Error($"`ProgramName` is the name of a file, without a folder: '{configuredName}'" + guide("configuration"));
+				mainModuleName = configuredName;
+			}
+		}
 		mainModuleName += Target.executableSuffix();
 
 		return Path.Combine(workingBuildPath, mainModuleName);

@@ -61,7 +61,7 @@ See [Expressions.md](Expressions.md), which also covers the index operator (`fun
 
 ## Steps: `step`
 
-A `step` names a part of a function that is written elsewhere in the type's module. It lets one file say where another may add to a function: a generated `init` leaves a step for what only the person can write.
+A `step` names a part of a function that is written elsewhere in the module. It lets one file say where another may add to a function: a generated `init` leaves a step for what only the person can write.
 
 ```ez
 object Thing
@@ -70,28 +70,43 @@ object Thing
 
 	init()
 	{
-		step setup                      # Written elsewhere. Required.
-		step ready @optional
+		step setup @required            # The program does not build without its body.
+		step ready                      # Optional.
 	}
+
+	func me.update() { step moved }
+	func count() Int { step counted  return 3 }
 }
 
 impl Thing                              # In another file of the module, as a rule.
 {
-	step init.setup { me.mesh = Mesh(3) }
+	step me.setup { me.mesh = Mesh(3) }
+	step me.update.moved { }
+	step count.counted { }
 }
 ```
 
-- **The point.** `step name` is a statement at the top of the body of an `init` or a member function of a type, or of a function of a node. It is not written inside a branch, a loop or another block. A name is used once in a function.
-	- `@required` or `@optional` may follow. A step with neither is required.
-- **The body.** `step function.name { ... }` is written in the type, or in an `impl` of it in the type's module, and for a function of a node in the node or an `impl me.path { }`. The function of an `init` without a name is `init`. A step is written once: a second body is an error that names both.
-	- When several functions of the type have that name (overloads, or two `init`), each that has the step gets the body.
-	- A body whose function has no such step is an error.
+- **The point.** `step name` is a statement at the top of the body of a function: an `init` of a type, a function of a type with or without `me`, a function of a node, or a function of a module. It is not written inside a branch, a loop or another block. A name is used once in a function.
+	- A step is optional. `@required` after the name makes it an error to leave the body out, and the error says what to write. `@optional` may be written and changes nothing.
+	- **Every function of one name has the same steps**: when one overload has a step, each overload has it, and so has each `init` without a name. A call then runs the step whichever one is chosen.
+- **The body** names the step by its function, as the function is written:
+
+	| Function | Body |
+	|---|---|
+	| `init(...)` | `step me.name { ... }` |
+	| `init load(...)` | `step me.load.name { ... }` |
+	| `func me.update(...)` | `step me.update.name { ... }` |
+	| `func count(...)` in a type or a module | `step count.name { ... }` |
+	| `func it.fill(...)` in a node | `step it.fill.name { ... }` |
+
+	- It is written where the function could have been: in the type or an `impl` of it in the type's module, in the node or an `impl me.path { }`, or in the module for a function of the module.
+	- A step is written once: a second body is an error that names both. A body that no function has a step for is an error.
+	- Each function of the name gets the body.
 - **Meaning.** The statements of the body are read as statements of the function, where the `step` is. So the body does what the function may do there, and is checked as part of it:
 	- In an `init`, it assigns fields, also one that has no default, and the field then counts as assigned ([Construction.md](Construction.md)). It may `fail` where the `init` may.
-	- It uses `me` (and `it` in a node), what the type has, and the parameters of the function.
+	- It uses `me` (and `it` in a node), what the type or module has, and the parameters of the function. With overloads, a parameter it uses must be one that each of them has.
 	- It does **not** use a local of the function, and it does not `return`: both are errors. The two are written apart, and neither depends on a name the other chose.
 	- A local the body declares is a local of the function from there on, so it must not have the name of one the function declares.
 - **Nothing calls a step.** It has no name outside its function, and cannot be called, passed or taken.
-- **Cost.** None. A step that is written is the statements themselves, with no call. An optional step that is not written is nothing.
-- A required step that is not written is an error at the `step`, which says what to write.
+- **Cost.** None. A step that is written is the statements themselves, with no call. A step that is not written is nothing.
 - `step` is a keyword only in these two places. Elsewhere it is a name, so a variable may be called `step`.

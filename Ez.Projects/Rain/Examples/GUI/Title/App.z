@@ -4,7 +4,7 @@ using Ez.Math
 
 # The Menu example again, with its scene made by Rain Editor: see `Title.ini`, `Title-gen.z` and `Title.z`.
 #
-# Write the scene's code and run, from this folder:  ..\..\..\Editor\bin\RainTool.exe play Title App
+# Write the scene's code and run, from this folder:  ..\..\..\Editor\bin\Rain.exe play Title App
 #
 # Y is up. The origin is the bottom left corner of the window.
 

@@ -174,6 +174,7 @@ BuildPath = bin-editor
 |---|---|---|
 | `[Ez]` | `PackagePaths` | A list of package folders the program uses ("Packages") |
 | `[Ez]` | `BuildPath` | The build folder, in place of `bin`. `-build PATH` on the command line wins. |
+| `[Ez]` | `ProgramName` | The name of the program that is written, in place of the name of the entry module: `ProgramName = Rain` in `Editor.ini` builds `Rain.exe` on Windows and `Rain` elsewhere. It is a file name without a folder, and the system's ending is added to it. Only the entry module's file is asked. The module keeps its name in the code. |
 | `[Ez]` | `CachePath` | The cache folder, in place of `cache` inside the build folder. `-cache PATH` wins. |
 | `[Ez]` | `Options` | A list of the options the program declares ("Options and targets") |
 | `[Defs]` | any UpperCase name | The value `$Name` stands for in the source of the module ("Values from a configuration file") |

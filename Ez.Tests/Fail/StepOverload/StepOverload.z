@@ -1,0 +1,9 @@
+# Every function of one name has the same steps.
+object Mesh { var me.id Int  init(id Int) { me.id = id } }
+object Thing
+{
+	var me.count Int
+	func me.grow() { step grown }
+	func me.grow(by Int) { me.count += by }
+}
+init main() { var thing = Thing() }

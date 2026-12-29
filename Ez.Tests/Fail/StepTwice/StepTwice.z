@@ -4,7 +4,7 @@ object Thing
 {
 	var me.count Int
 	init() { step setup }
-	step init.setup { me.count = 1 }
+	step me.setup { me.count = 1 }
 }
-impl Thing { step init.setup { me.count = 2 } }
+impl Thing { step me.setup { me.count = 2 } }
 init main() { var thing = Thing() }

@@ -1,4 +1,0 @@
-# A step is part of an `init` or a member function of a type.
-object Mesh { var me.id Int  init(id Int) { me.id = id } }
-func work() { step part @optional }
-init main() { work() }

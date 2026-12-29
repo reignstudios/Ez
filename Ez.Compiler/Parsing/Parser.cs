@@ -2225,14 +2225,15 @@ public struct Parser
 		return probe.token.line != this.token.line || probe.token.kind == Token.Kind.AttributeOperator || probe.token.kind == Token.Kind.CloseBrace;
 	}
 
-	// `step init.name { ... }` or `step function.name { ... }` in a type: the body of a step.
+	// The body of a step: `step me.name { ... }` for an `init`, `step me.function.name { ... }` for a member
+	// function (`it` in a node), and `step function.name { ... }` for a function without `me`.
 	private bool isStepBodyAhead(KeyDefine? ownDefine)
 	{
-		if (ownDefine is not TypeDefine) return false;
+		if (ownDefine is FuncDefine) return false;
 		var probe = this;
 		probe.readNextToken();
 		if (probe.token.line != this.token.line) return false;
-		if (probe.token.kind != Token.Kind.LowerCaseWord && probe.token.kind != Token.Kind.InitKeyword) return false;
+		if (probe.token.kind != Token.Kind.LowerCaseWord && probe.token.kind != Token.Kind.MeKeyword) return false;
 		probe.readNextToken();
 		return probe.token.kind == Token.Kind.DotOperator;
 	}
@@ -2249,8 +2250,8 @@ public struct Parser
 		{
 			this.readNextToken();
 			if (isMarked || this.token.kind != Token.Kind.LowerCaseWord || !(this.token.isText("required") || this.token.isText("optional")))
-				throw new Compiler.Error($"A `step` is marked `@required` or `@optional`, and `@required` when it has neither: {this.token.toError()}" + Compiler.guide("step"));
-			point.isOptional = this.token.isText("optional");
+				throw new Compiler.Error($"A `step` is marked `@required` or `@optional`, and is optional when it has neither: {this.token.toError()}" + Compiler.guide("step"));
+			point.isRequired = this.token.isText("required");
 			isMarked = true;
 			this.readNextToken();
 		}
@@ -2266,17 +2267,34 @@ public struct Parser
 		var body = new StepPoint.Body();
 		body.keyToken = this.token;
 		this.readNextToken();
-		body.functionToken = this.token;
-		this.readNextToken();
-		this.readNextToken(); // The dot.
+		if (this.token.kind == Token.Kind.MeKeyword)
+		{
+			var isIt = this.token.isText("it");
+			if (ownDefine is not TypeDefine || isIt != (this.nodePath.Count != 0))
+				throw new Compiler.Error($"A step of a function with `me` is written in the type, as `step me.name {{ ... }}`, and in a node as `step it.function.name {{ ... }}`: {this.token.toError()}" + Compiler.guide("step"));
+			body.meToken = this.token;
+			this.readNextToken();
+			this.readNextToken(); // The dot.
+		}
 		if (this.token.kind != Token.Kind.LowerCaseWord)
-			throw new Compiler.Error($"Expected the name of a step, as in `step init.setup {{ ... }}`: {this.token.toError()}" + Compiler.guide("step"));
+			throw new Compiler.Error($"Expected the name of a step, as in `step me.setup {{ ... }}`: {this.token.toError()}" + Compiler.guide("step"));
 		body.nameToken = this.token;
 		this.readNextToken();
+		if (this.token.kind == Token.Kind.DotOperator)
+		{
+			this.readNextToken();
+			if (this.token.kind != Token.Kind.LowerCaseWord)
+				throw new Compiler.Error($"Expected the name of a step after the function, as in `step me.update.before {{ ... }}`: {this.token.toError()}" + Compiler.guide("step"));
+			body.functionToken = body.nameToken;
+			body.nameToken = this.token;
+			this.readNextToken();
+		}
+		if (body.meToken == null && body.functionToken == null)
+			throw new Compiler.Error($"A step is named with its function: `step me.{body.nameToken.toText()} {{ ... }}` for a step of the `init`, or `step function.{body.nameToken.toText()} {{ ... }}`: {body.nameToken.toError()}" + Compiler.guide("step"));
 		if (this.token.kind != Token.Kind.OpenBrace)
-			throw new Compiler.Error($"The body of a step is written in braces: `step {body.functionToken.toText()}.{body.nameToken.toText()} {{ ... }}`: {this.token.toError()}" + Compiler.guide("step"));
+			throw new Compiler.Error($"The body of a step is written in braces, as in `step me.setup {{ ... }}`: {this.token.toError()}" + Compiler.guide("step"));
 		body.module = ownModule;
-		body.type = (TypeDefine)ownDefine!;
+		body.type = ownDefine as TypeDefine;
 		// The list of nodes being read is shared and changes after this: the body keeps its own, for `it`.
 		var kept = this;
 		kept.nodePath = new System.Collections.Generic.List<string>(this.nodePath);
@@ -2285,7 +2303,9 @@ public struct Parser
 		this.skipBody("step", body.nameToken);
 		StepPoint.bodies.Add(body);
 		// An empty block stands where the body was written: its statements become part of the function.
-		return new ImplBlock(body.keyToken, ownModule!, ownScope!, null, null, start);
+		var block = new ImplBlock(body.keyToken, ownModule!, ownScope!, null, null, start);
+		block.isStepBody = true;
+		return block;
 	}
 
 	// The statements of a step's body, read as statements of `function` in its scope. The parser is at the `{`.

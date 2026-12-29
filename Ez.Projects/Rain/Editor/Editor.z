@@ -2,9 +2,9 @@ using Rain
 
 # Rain Editor, as a console tool. It keeps a scene in a resource file and writes the Ez that declares it.
 #
-#   RainTool gen <Resource>                       Writes <Resource>-gen.z from <Resource>.ini.
-#   RainTool set <Resource> <node> <Key> <value>  Changes one value of a node, saves the resource, and writes the code.
-#   RainTool play <Resource> <Entry>              Writes the code, then runs `ez run <Entry>`.
+#   Rain gen <Resource>                       Writes <Resource>-gen.z from <Resource>.ini.
+#   Rain set <Resource> <node> <Key> <value>  Changes one value of a node, saves the resource, and writes the code.
+#   Rain play <Resource> <Entry>              Writes the code, then runs `ez run <Entry>`.
 #
 # It is run in the folder of the resource. `<node>` is a path, as in the resource: `panel/start`.
 #
@@ -56,9 +56,9 @@ init main()
 
 func usage()
 {
-	IO.print("RainTool gen <Resource>")
-	IO.print("RainTool set <Resource> <node> <Key> <value>")
-	IO.print("RainTool play <Resource> <Entry>")
+	IO.print("Rain gen <Resource>")
+	IO.print("Rain set <Resource> <node> <Key> <value>")
+	IO.print("Rain play <Resource> <Entry>")
 }
 
 # --- Files --- #
@@ -174,8 +174,8 @@ object Generator
 		text += "\t\n\tinit()\n\t{\n"
 		text += me.setup
 		# The user's half of the scene may add to the `init` here, after the values of the resource are set:
-		# `step init.ready { ... }` in an `impl` of the scene.
-		text += "\t\tstep ready @optional\n"
+		# `step me.ready { ... }` in an `impl` of the scene.
+		text += "\t\tstep ready\n"
 		text += "\t}\n}\n"
 		
 		# An unchanged file is left alone, so that a build has nothing to do.

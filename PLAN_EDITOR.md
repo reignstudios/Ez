@@ -596,9 +596,9 @@ Limits, known:
 
 ## 26. Built: the tool's place, build commands, and `step` (2026-12-29)
 
-- **The tool is `Rain/Editor/RainTool.z`** (was `Rain/Tools/Editor/Editor.z`). Philip asked for `Rain.z`. That name is not possible today: a program's entry file is a top-level module, and the package it uses has the top-level module `Rain` ("found in two packages"). A key for the name of the program that is written (so `RainTool.z` builds `Rain.exe`) would give the name he wants. Not built.
+- **The tool is `Rain/Editor/Editor.z`, built as `Rain.exe`** (was `Rain/Tools/Editor/Editor.z`). A module named `Rain` is not possible for it, since the package it uses has that top-level module, so `ProgramName = Rain` in `Editor.ini` names the file that is written (`[Ez]` key, built the same day for this).
 - **`ExecBeforeBuild` and `ExecAfterBuild`** in `[Ez]` of a `.ini` of the working folder (`Specification/Modules.md`, "Commands around a build"). The three scenes use the first on Windows: `ez run App` writes `Yard-gen.z` from `Yard.ini` and then builds. The tool leaves an unchanged file alone, so the build cache is not disturbed.
 	- It runs on **every** build, not only when the resource changed. The tool is fast and decides itself. "Only when the module changed" needs the driver to know what the command reads, which it does not.
 	- Only the working folder is asked, never a package. That is the whole of the safety so far: building a program you downloaded can still run what its `.ini` says.
-	- The tool must be built once (`ez build RainTool` in `Rain/Editor`), or the build of a scene fails with the shell's "not recognized" error. The key is under `[Ez.Windows]` because the path ends in `.exe`.
+	- The tool must be built once (`ez build Editor` in `Rain/Editor`), or the build of a scene fails with the shell's "not recognized" error. The key is under `[Ez.Windows]` because the path ends in `.exe`.
 - **`step`**: PLAN_NODES section 12.

@@ -55,6 +55,7 @@ LibraryPaths = C:/MSYS64/ucrt64/lib
 |---|---|---|
 | `[Ez]` | `PackagePaths` | The [package](../Modules/Packages.md) folders the program uses |
 | `[Ez]` | `BuildPath` | The build folder, in place of `bin` |
+| `[Ez]` | `ProgramName` | The name of the program that is written, in place of the entry module's |
 | `[Ez]` | `CachePath` | The cache folder, in place of `cache` in the build folder |
 | `[Ez]` | `Options` | The options the program declares, turned on with `-use` |
 | `[Ez]` | `EmptyAll` | `Allow` lets an `all` loop of the module match nothing |

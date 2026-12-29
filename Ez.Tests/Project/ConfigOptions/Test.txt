@@ -62,3 +62,17 @@ file out-cache-editor
 fail write Main -use Missing
 output no configuration file declares the option
 fail write Main -use Linux
+
+# `ProgramName` names the program that is written, in place of the entry module. `ez run` runs that file.
+in Named
+pass run Main
+output named
+on Windows file bin/Tool.exe
+on Windows no-file bin/Main.exe
+on Linux file bin/Tool
+on Linux no-file bin/Main
+
+# It is a name, not a path.
+in NamedPath
+fail build Main
+output ProgramName

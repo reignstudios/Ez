@@ -36,7 +36,7 @@ impl Scene
 	var me.speed Num
 	
 	# A part of the scene's `init`, after the editor's values are set.
-	step init.ready { me.speed = me.ship.spin.speed }
+	step me.ready { me.speed = me.ship.spin.speed }
 	
 	impl me.halt
 	{

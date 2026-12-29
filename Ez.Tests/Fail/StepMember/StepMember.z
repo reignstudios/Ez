@@ -1,0 +1,9 @@
+# A step of a member function is written with `me`.
+object Mesh { var me.id Int  init(id Int) { me.id = id } }
+object Thing
+{
+	var me.count Int
+	func me.grow() { step grown }
+	step grow.grown { me.count += 1 }
+}
+init main() { var thing = Thing() }

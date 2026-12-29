@@ -179,8 +179,12 @@ internal sealed class ImplBlock(Token keyword, Module module, CodeScope lexicalS
 		}
 	}
 
+	// The block stands where the body of a `step` was written, and holds nothing (`StepPoint`).
+	internal bool isStepBody;
+
 	private void attach()
 	{
+		if (this.isStepBody) return;
 		for (CodeScope? scope = lexicalScope; scope != null; scope = scope.owner?.ownScope as CodeScope)
 		{
 			if (scope.usingDefines != null)

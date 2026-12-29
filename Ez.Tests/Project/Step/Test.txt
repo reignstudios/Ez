@@ -8,6 +8,6 @@ output grow 47 late 13
 output step 4
 
 # Without the body of a required step the program does not build, and the error says what to write.
-create Main-user.z impl Thing { var me.mine Int  step grow.after { me.late += by } }
+create Main-user.z impl Thing { var me.mine Int  step me.grow.after { me.late += by } }
 fail check Main
-output step init.setup
+output step me.setup

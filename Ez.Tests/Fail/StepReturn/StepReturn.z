@@ -8,6 +8,6 @@ object Thing
 		step before
 		return me.count
 	}
-	step grow.before { return 3 }
+	step me.grow.before { return 3 }
 }
 init main() { var thing = Thing() }
