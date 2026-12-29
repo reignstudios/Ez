@@ -1,0 +1,173 @@
+using Ez.Math
+
+# The font of Rain's GUI: 95 characters of 5 by 7 pixels, drawn here as text and made into a texture at start.
+# A cell of the texture is 6 by 8 (one empty column to the right of a character, one empty row below it), and
+# there are 16 cells in a row, from the space (32). The last cell is filled: a plain rectangle samples it.
+
+def cellWidth = 6
+def cellHeight = 8
+def columns = 16
+def lines = 6
+def width = 96                  # columns * cellWidth
+def height = 48                 # lines * cellHeight
+
+func art() out List<Text>
+{
+	out rows = List<Text>()
+	rows.add("........#....#.#...#.#....#...##.....##.....#......#...#........................................")
+	rows.add("........#....#.#...#.#...####.##..#.#..#....#.....#.....#.....#.....#.........................#.")
+	rows.add("........#....#.#..#####.#.#......#..#.#.....#....#.......#..#.#.#...#........................#..")
+	rows.add("........#..........#.#...###....#....#...........#.......#...###..#####.......#####.........#...")
+	rows.add("........#.........#####...#.#..#....#.#.#........#.......#..#.#.#...#....##................#....")
+	rows.add("...................#.#..####..#..##.#..#..........#.....#.....#.....#.....#..........##...#.....")
+	rows.add("........#..........#.#....#......##..##.#..........#...#.................#...........##.........")
+	rows.add("................................................................................................")
+	
+	rows.add(".###....#....###..#####....#..#####...##..#####..###...###.................#.........#.....###..")
+	rows.add("#...#..##...#...#....#....##..#......#........#.#...#.#...#..##....##.....#...........#...#...#.")
+	rows.add("#..##...#.......#...#....#.#..####..#........#..#...#.#...#..##....##....#....#####....#......#.")
+	rows.add("#.#.#...#......#.....#..#..#......#.####....#....###...####.............#...............#....#..")
+	rows.add("##..#...#.....#.......#.#####.....#.#...#..#....#...#.....#..##....##....#....#####....#....#...")
+	rows.add("#...#...#....#....#...#....#..#...#.#...#..#....#...#....#...##.....#.....#...........#.........")
+	rows.add(".###...###..#####..###.....#...###...###...#.....###...##..........#.......#.........#......#...")
+	rows.add("................................................................................................")
+	
+	rows.add(".###...###..####...###..###...#####.#####..###..#...#..###....###.#...#.#.....#...#.#...#..###..")
+	rows.add("#...#.#...#.#...#.#...#.#..#..#.....#.....#...#.#...#...#......#..#..#..#.....##.##.#...#.#...#.")
+	rows.add("....#.#...#.#...#.#.....#...#.#.....#.....#.....#...#...#......#..#.#...#.....#.#.#.##..#.#...#.")
+	rows.add(".##.#.#...#.####..#.....#...#.####..####..#.###.#####...#......#..##....#.....#.#.#.#.#.#.#...#.")
+	rows.add("#.#.#.#####.#...#.#.....#...#.#.....#.....#...#.#...#...#......#..#.#...#.....#...#.#..##.#...#.")
+	rows.add("#.#.#.#...#.#...#.#...#.#..#..#.....#.....#...#.#...#...#...#..#..#..#..#.....#...#.#...#.#...#.")
+	rows.add(".###..#...#.####...###..###...#####.#......####.#...#..###...##...#...#.#####.#...#.#...#..###..")
+	rows.add("................................................................................................")
+	
+	rows.add("####...###..####...####.#####.#...#.#...#.#...#.#...#.#...#.#####..###.........###....#.........")
+	rows.add("#...#.#...#.#...#.#.......#...#...#.#...#.#...#.#...#.#...#.....#..#....#........#...#.#........")
+	rows.add("#...#.#...#.#...#.#.......#...#...#.#...#.#...#..#.#..#...#....#...#.....#.......#..#...#.......")
+	rows.add("####..#...#.####...###....#...#...#.#...#.#.#.#...#....#.#....#....#......#......#..............")
+	rows.add("#.....#.#.#.#.#.......#...#...#...#.#...#.#.#.#..#.#....#....#.....#.......#.....#..............")
+	rows.add("#.....#..#..#..#......#...#...#...#..#.#..#.#.#.#...#...#...#......#........#....#..............")
+	rows.add("#......##.#.#...#.####....#....###....#....#.#..#...#...#...#####..###.........###........#####.")
+	rows.add("................................................................................................")
+	
+	rows.add(".#..........#...............#.........##........#.......#......#..#......##.....................")
+	rows.add("..#.........#...............#........#..#..####.#.................#.......#.....................")
+	rows.add("...#...###..#.##...###...##.#..###...#....#...#.#.##...##.....##..#..#....#...##.#..#.##...###..")
+	rows.add("..........#.##..#.#.....#..##.#...#.###...#...#.##..#...#......#..#.#.....#...#.#.#.##..#.#...#.")
+	rows.add(".......####.#...#.#.....#...#.#####..#.....####.#...#...#......#..##......#...#.#.#.#...#.#...#.")
+	rows.add("......#...#.#...#.#...#.#...#.#......#........#.#...#...#...#..#..#.#.....#...#...#.#...#.#...#.")
+	rows.add(".......####.####...###...####..###...#.....###..#...#..###...##...#..#...###..#...#.#...#..###..")
+	rows.add("................................................................................................")
+	
+	rows.add(".........................#...........................................#....#....#..........######")
+	rows.add(".........................#..........................................#.....#.....#.........######")
+	rows.add("####...##.#.#.##...###..###...#...#.#...#.#...#.#...#.#...#.#####...#.....#.....#....#....######")
+	rows.add("#...#.#..##.##..#.#......#....#...#.#...#.#...#..#.#..#...#....#...#......#......#..#.#.#.######")
+	rows.add("####...####.#......###...#....#...#.#...#.#.#.#...#....####...#.....#.....#.....#......#..######")
+	rows.add("#.........#.#.........#..#..#.#..##..#.#..#.#.#..#.#......#..#......#.....#.....#.........######")
+	rows.add("#.........#.#.....####....##...##.#...#....#.#..#...#..###..#####....#....#....#..........######")
+	rows.add("..........................................................................................######")
+	return rows
+}
+
+# Where a character is in the texture: x and y of its top left corner, then its width and height, all 0 to 1.
+# A character the font does not have is drawn as `?`.
+func cell(code Int) Vec4
+{
+	var at = code - 32
+	if at < 0 or at > 94 { at = 31 }
+	var column = at % columns
+	var line = at / columns
+	return Vec4(Num::column / Num::columns, Num::line / Num::lines, 1.0 / Num::columns, 1.0 / Num::lines)
+}
+
+# The middle of the filled cell, with no size: every pixel of a rectangle reads the same filled pixel.
+func solid() Vec4
+{
+	return Vec4((Num::columns - 0.5) / Num::columns, (Num::lines - 0.5) / Num::lines, 0.0, 0.0)
+}
+
+# The texture of the font and a sampler that does not blur it.
+object FontResource
+{
+	var me.texture TextureResource
+	var me.device SDL.GPUDevice*
+	var me.sampler SDL.GPUSampler*
+	
+	init(context Context)
+	{
+		var device = context.device
+		
+		var info SDL.GPUTextureCreateInfo
+		info.type = SDL.GPUTextureType.type_2D
+		info.format = SDL.GPUTextureFormat.r8g8b8a8_unorm
+		info.usage = SDL.gpu_textureusage_sampler
+		info.width = UInt32::width
+		info.height = UInt32::height
+		info.layer_count_or_depth = 1
+		info.num_levels = 1
+		info.sample_count = SDL.GPUSampleCount.x1
+		info.props = 0
+		me.texture = TextureResource(device, info)
+		
+		# All zero is the nearest pixel, with no levels: what a font of pixels wants.
+		var samplerInfo SDL.GPUSamplerCreateInfo
+		C.String.memset(samplerInfo, 0, C.sizeof(SDL.GPUSamplerCreateInfo))
+		var sampler = SDL.createGPUSampler(device, samplerInfo)
+		if sampler == nil { fail }
+		me.device = device
+		me.sampler = sampler
+		
+		# White where the art has ink, and nothing elsewhere.
+		var bytes = UInt32::(width * height * 4)
+		var transfer = TransferResource(device, bytes)
+		var data = UIntPtr::SDL.mapGPUTransferBuffer(device, transfer.gpu, false)
+		var pixels = UInt8[]::data
+		var rows = art()
+		var y Count = 0
+		for y < Count::height {
+			var x Count = 0
+			for x < Count::width {
+				var value UInt8 = 0
+				if rows[y].string[x] == '#' { value = 255 }
+				var at = (y * Count::width + x) * 4
+				pixels[at] = value
+				pixels[at + 1] = value
+				pixels[at + 2] = value
+				pixels[at + 3] = value
+				x += 1
+			}
+			y += 1
+		}
+		transfer.unmap()
+		
+		var command = SDL.acquireGPUCommandBuffer(device)
+		if !command { fail }
+		var pass = SDL.beginGPUCopyPass(command)
+		var source SDL.GPUTextureTransferInfo
+		source.transfer_buffer = transfer.gpu
+		source.offset = 0
+		source.pixels_per_row = UInt32::width
+		source.rows_per_layer = UInt32::height
+		var target SDL.GPUTextureRegion
+		C.String.memset(target, 0, SDL.GPUTextureRegion.memSize)
+		target.texture = me.texture.gpu
+		target.w = UInt32::width
+		target.h = UInt32::height
+		target.d = 1
+		SDL.uploadToGPUTexture(pass, source, target, false)
+		SDL.endGPUCopyPass(pass)
+		if !SDL.submitGPUCommandBuffer(command) { fail }
+	}
+	
+	fini() { SDL.releaseGPUSampler(me.device, me.sampler) }
+	
+	# Binds the font as texture 0 of the fragment stage (`Shaders.Sprite.image`).
+	func me.bindTo(pass RenderPass)
+	{
+		var binding SDL.GPUTextureSamplerBinding
+		binding.texture = me.texture.gpu
+		binding.sampler = me.sampler
+		SDL.bindGPUFragmentSamplers(pass.renderPass, 0, binding, 1)
+	}
+}

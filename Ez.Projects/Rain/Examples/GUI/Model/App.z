@@ -22,7 +22,7 @@ init main()
 {
 	context = Context("Model", 1000, 660, SDL.window_resizable)
 	pipe3D = RenderPipe(context, true, basePath, Shaders.VertColor, false)
-	pipe2D = RenderPipe(context, basePath, Shaders.Flat)
+	pipe2D = RenderPipe(context, basePath, Shaders.Sprite)
 	GUI.setup(context)
 	Model.setup(context)
 	

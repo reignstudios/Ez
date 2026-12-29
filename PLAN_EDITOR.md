@@ -575,3 +575,21 @@ all place Place2D, row ListRow2D { place.offset = slots[row.channel].at(row.orde
 **C. A weak reference to an aspect of another host** (`ref me.under Place2D!`), so that `up` could cross hosts. This is the reference to a node again. It costs a check and an indirection per row, and rows move. Not proposed.
 
 My choice: A first, as the test of "static first, dynamic by opt-in", with B noted for lists that scroll. A hidden row or a pooled one is a case for `@mode` on `ShipRow`.
+
+## 25. Built: text (2026-12-29)
+
+Theory for nodes has moved to `PLAN_NODES.md`. This plan keeps what is built for the editor and Rain's GUI.
+
+- **`Rain.Font`**: 95 characters of 5 by 7 pixels, drawn as text in `Font.z` and made into a texture at start. No file and no library is needed. A cell is 6 by 8; the last cell is filled.
+- **`Shaders.Sprite`**: one color through a part of a texture, and a pixel without ink is discarded, so no blending is set up. `Rain.GUI` draws its rectangles (from the filled cell) and its text with it, in one pipe. A program with a GUI makes its 2D pipe from `Shaders.Sprite`.
+- **`Text2D`** (text, color, size of a font pixel) and **`GUI.Label`** (a place, a rectangle and a text). A label is laid out like any control.
+- The tool: `Text`, `TextSize` and `TextColor` in a node of the resource, and each row of an outline has the name of its part. Section 14, point 4 ("a row cannot show its part's name") is closed.
+- Checked by a captured frame of Menu and of Model, and the three `Check` programs print what they did.
+
+Limits, known:
+
+- One draw call per character.
+- All text is drawn after all rectangles, so text of a window behind shows through a window in front. Draw order is still the stopgap of section 3.
+- No clipping, no wrapping, no alignment: a text starts at the bottom left corner of its node and runs on.
+- ASCII only. A character the font lacks is drawn as `?`.
+- A real font needs SDL3_ttf. Its headers are installed here already; a font file is not.

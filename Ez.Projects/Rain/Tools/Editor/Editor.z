@@ -108,6 +108,18 @@ func dotted(path Text) out Text
 	return text
 }
 
+# The last name of a path: `a` of `ship/left/a`.
+func lastName(path Text) out Text
+{
+	var start Count = 0
+	for {
+		var at = path.findFrom("/", start)
+		if at < 0 { break }
+		start = Count::at + 1
+	}
+	return path.slice(start, path.count - start)
+}
+
 # How many nodes `path` is below `root`: 0 for `root` itself.
 func depthBelow(root Text, path Text) Int
 {
@@ -234,6 +246,11 @@ object Generator
 			me.setup += target + ".mesh.color = " + vector("Vec4", section.get("Color", "1, 1, 1, 1")) + "\n"
 		}
 		
+		# The text of a `GUI.Label`.
+		if section.has("Text") { me.setup += target + ".text.text = \"" + section.get("Text", "") + "\"\n" }
+		if section.has("TextSize") { me.setup += target + ".text.size = " + section.get("TextSize", "2") + "\n" }
+		if section.has("TextColor") { me.setup += target + ".text.color = " + vector("Vec4", section.get("TextColor", "1, 1, 1, 1")) + "\n" }
+		
 		# A key with a dot names a field of the node, of any trait the node takes: `spin.speed = 0.4`.
 		var at Count = 0
 		for at < section.keys.count {
@@ -276,6 +293,7 @@ object Generator
 		me.code += indent + "\tvar it.toggle as GUI.Button\n"
 		me.code += indent + "\t{\n"
 		me.code += indent + "\t\tfunc it.pressed() { Model.toggle(me." + dotted(part) + ".shown, " + control + "." + row + ".light.mesh) }\n"
+		me.code += indent + "\t\tvar it.name as GUI.Label { }\n"
 		me.code += indent + "\t}\n"
 		me.code += indent + "}\n"
 		
@@ -288,6 +306,8 @@ object Generator
 		me.setup += target + ".light.bounds.set(Vec2(5, 5), Vec2(16, 16))\n"
 		me.setup += target + ".light.mesh.color = Model.lightOn()\n"
 		me.setup += target + ".toggle.bounds.set(Vec2(26, 4), Vec2(" + width + " - 31, 18))\n"
+		me.setup += target + ".toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))\n"
+		me.setup += target + ".toggle.name.text.text = \"" + lastName(part) + "\"\n"
 		return index + 1
 	}
 }

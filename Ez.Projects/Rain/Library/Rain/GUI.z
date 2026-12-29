@@ -4,7 +4,7 @@ using Ez.Math
 # Its rectangle is measured from the node above it, in pixels, with y up.
 #
 # Each frame the program calls `update(viewSize)` after it has handed its events to `Input`,
-# and `draw(step, pass, viewSize)` inside a render pass of a 2D pipe.
+# and `draw(step, pass, viewSize)` inside a render pass of a 2D pipe of `Shaders.Sprite`.
 
 # A colored rectangle that holds other controls.
 trait Panel
@@ -45,6 +45,14 @@ trait Window
 	var me.bar as DragBar { }
 }
 
+# A line of text. Its rectangle places it and is not drawn; the text starts at the bottom left corner.
+trait Label
+{
+	var me.place Place2D
+	var me.bounds ControlBounds2D
+	var me.text Text2D
+}
+
 # A `def` cannot hold a vector yet, so the colors of a button are functions.
 func buttonColor() Vec4 { return Vec4(0.25, 0.45, 0.80, 1.0) }
 func buttonHoverColor() Vec4 { return Vec4(0.35, 0.58, 0.95, 1.0) }
@@ -52,10 +60,12 @@ func buttonPressedColor() Vec4 { return Vec4(0.15, 0.30, 0.60, 1.0) }
 
 # The unit square every control is drawn with.
 var quad MeshResource2D
+var font Font.FontResource
 
 func setup(context Context)
 {
 	quad = MeshResource2D(context) !? fatal "GUI setup failed"
+	font = Font.FontResource(context) !? fatal "GUI font failed"
 }
 
 # The mouse is read against the places of the last frame, which is what was on screen when it clicked. What a
@@ -145,18 +155,47 @@ func draw(step RenderStep, pass RenderPass, viewSize ViewSize)
 {
 	var port = ViewPort2D(viewSize)
 	quad.bindTo(pass)
+	font.bindTo(pass)
 	
 	all place Place2D, bounds ControlBounds2D, mesh MeshInstance2D
 	{
 		drawQuad(step, pass, port, place.position, bounds.size, mesh.color)
 	}
+	
+	# All text is drawn after all rectangles, so the text of a window behind shows through one in front.
+	all place Place2D, text Text2D
+	{
+		drawText(step, pass, port, place.position, text)
+	}
+}
+
+# How wide a text is when it is drawn, in pixels.
+func widthOf(text Text2D) Num { return Num::text.text.count * Num::Font.cellWidth * text.size }
+
+func drawText(step RenderStep, pass RenderPass, port ViewPort2D, position Vec2, text Text2D)
+{
+	var data Shaders.Sprite.Draw
+	data.color = text.color
+	var size = Vec2(Num::Font.cellWidth * text.size, Num::Font.cellHeight * text.size)
+	var at Count = 0
+	for at < text.text.count {
+		var code = Int::text.text.string[at]
+		if code != 32 {
+			data.transform = port.transform(Vec2(position.x + Num::at * size.x, position.y), size)
+			data.cell = Font.cell(code)
+			SDL.pushGPUVertexUniformData(step.commandBuffer, 0, data, GPU.sizeof(Shaders.Sprite.Draw))
+			quad.drawTo(pass)
+		}
+		at += 1
+	}
 }
 
 func drawQuad(step RenderStep, pass RenderPass, port ViewPort2D, position Vec2, size Vec2, color Vec4)
 {
-	var data Shaders.Flat.Draw
+	var data Shaders.Sprite.Draw
 	data.transform = port.transform(position, size)
 	data.color = color
-	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, data, GPU.sizeof(Shaders.Flat.Draw))
+	data.cell = Font.solid()
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, data, GPU.sizeof(Shaders.Sprite.Draw))
 	quad.drawTo(pass)
 }

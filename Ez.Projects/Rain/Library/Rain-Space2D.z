@@ -47,6 +47,21 @@ aspect DragHandle2D
 	var me.held Bool        # It was held in the frame before this one.
 }
 
+# A line of text, drawn from the bottom left corner of its node in the font of `Rain.Font`.
+aspect Text2D
+{
+	var me.text Text
+	var me.color Vec4
+	var me.size Num             # The side of one pixel of the font, in pixels of the window. A character is 6 by 8 of them.
+	
+	init()
+	{
+		me.text = ""
+		me.color = Vec4(1, 1, 1, 1)
+		me.size = 2.0
+	}
+}
+
 # A window seen flat: one unit is one pixel, the origin is its bottom left corner and y is up.
 struct ViewPort2D
 {

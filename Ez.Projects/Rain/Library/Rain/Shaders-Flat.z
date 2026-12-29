@@ -23,3 +23,33 @@ module Flat Ez.GPU.Shader
 		return surface.color
 	}
 }
+
+# One color through a part of a texture, for 2D: the mesh is drawn where the texture has ink. `Rain.GUI` draws
+# its rectangles and its text with it, from the texture of `Rain.Font`.
+module Sprite Ez.GPU.Shader
+{
+	# `cell` is the part of the texture the unit square takes: x and y of its top left corner, width and height.
+	struct Draw { var me.transform Mat4  var me.color Vec4  var me.cell Vec4 }
+	struct Vertex { var me.position Vec2 }
+	struct Surface { var me.position Vec4  var me.color Vec4  var me.uv Vec2 }
+
+	# Uniform 0 of the vertex stage, and texture 0 of the fragment stage.
+	var draw Draw
+	var image Ez.GPU.Texture2D
+
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = draw.transform.transform(Vec4(vertex.position.x, vertex.position.y, 0.0, 1.0))
+		surface.color = draw.color
+		# Y is up on screen and down in a texture.
+		surface.uv = Vec2(draw.cell.x + vertex.position.x * draw.cell.z, draw.cell.y + (1.0 - vertex.position.y) * draw.cell.w)
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		if image.sample(surface.uv).w < 0.5 { Ez.GPU.discard() }
+		return surface.color
+	}
+}
