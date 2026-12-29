@@ -496,6 +496,11 @@ public class Compiler
 
 		foreach (var package in packages)
 		{
+			if (package.definition is CodeScope hostScope) TypeDefine.registerAspectHosts(hostScope);
+		}
+
+		foreach (var package in packages)
+		{
 			if (package.definition is not CodeScope packageScope)
 			{
 				throw new Error($"Failed to inject: scope is not Scope - {package.nameToken.toError()}");

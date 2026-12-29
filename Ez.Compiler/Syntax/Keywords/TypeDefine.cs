@@ -651,6 +651,29 @@ public partial class TypeDefine : KeyDefine
 		}
 	}
 
+	private bool isRegisteredHost;
+
+	// An `object` or `piece` that holds aspects gets its rows and joins the hosts that `all` loops look through.
+	// Done for every type before any loop makes its table, so a loop of one module finds the hosts of a module after it.
+	internal void registerAspectHost()
+	{
+		if (this.isRegisteredHost || this.isEntity() || !this.isAspectHost()) return;
+		this.isRegisteredHost = true;
+		this.injectAspectHostVars();
+		this.injectEntityAspectVars();
+		Compiler.addEntityDefine(this);
+	}
+
+	internal static void registerAspectHosts(CodeScope scope)
+	{
+		foreach (var node in scope.nodes)
+		{
+			if (node is not KeyDefine define || define.definition is not CodeScope inner) continue;
+			if (node is TypeDefine type) type.registerAspectHost();
+			if (node is TypeDefine || node is Module) registerAspectHosts(inner);
+		}
+	}
+
 	public override void injectPostResolve(Module? ownModule, CodeScope? ownScope, Node? context)
 	{
 		this.validateBaseHierarchy();
@@ -658,12 +681,7 @@ public partial class TypeDefine : KeyDefine
 		this.validatePathAliases();
 
 		if (this.isEntity()) this.injectEntityAspectVars();
-		else if (this.isAspectHost())
-		{
-			this.injectAspectHostVars();
-			this.injectEntityAspectVars();
-			Compiler.addEntityDefine(this);
-		}
+		else this.registerAspectHost();
 		this.injectMode();
 		if (this.hasFreeFunc()) this.injectFreeFuncCode();
 		if (this.needsCopyFunc()) this.injectCopyFuncDefAndCode();

@@ -518,6 +518,6 @@ Runtime additions to the C, all only in a program with a mode host:
 
 Checked: `Pass/Lifetime/Mode` and `ModeStress` (five values, nodes, 280 hosts created, changed at once and held, freed both ways, every range checked after each step), twelve fail tests, the page's example, every Rain example, `ez suite` 740 of 740.
 
-Found on the way, not from this work: an `all` loop does not see an `object` with aspects of a module resolved after the loop's module. In `TODO.md`.
+Found on the way, not from this work, and fixed after it: an `all` loop did not see an `object` or `piece` with aspects of a module resolved after the loop's module. Such a type became a host in its own post-resolve step, after the tables of earlier modules were made. Every one is now registered before the first loop makes its table (`TypeDefine.registerAspectHosts`). Test: `Pass/Modules/AllObjectAcross`.
 
 Next for the editor: `Shown.on` in `Rain.Model` is the case a mode was drafted for (a hidden part still pays for its row in every loop). It is a set of two flags today, so it becomes a mode only if "on" and "visible" are folded into one enum of three or four values.

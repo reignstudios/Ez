@@ -1,0 +1,35 @@
+# A loop of another module visits the hosts of this one, which is resolved after it: an `entity`, and an `object` or `piece` that holds aspects.
+object Crate
+{
+	var me.place AllHostsSource.Place
+	init(x Int) { me.place = AllHostsSource.Place()  me.place.x = x }
+}
+
+piece Wheel
+{
+	var me.place AllHostsSource.Place
+	init(x Int) { me.place = AllHostsSource.Place()  me.place.x = x }
+}
+
+object Cart
+{
+	var me.wheel Wheel
+	init(x Int) { me.wheel = Wheel(x) }
+}
+
+entity Ship
+{
+	var me.place AllHostsSource.Place
+	init(x Int) { me.place = AllHostsSource.Place()  me.place.x = x }
+}
+
+init main()
+{
+	var crate = Crate(10)
+	if AllHostsSource.sum() != 10 { C.Lib.exit(1) }
+	var cart = Cart(200)
+	if AllHostsSource.sum() != 210 { C.Lib.exit(2) }
+	Ship(3000)
+	if AllHostsSource.sum() != 3210 { C.Lib.exit(3) }
+	IO.print("all across `crate.place.x` `cart.wheel.place.x`")
+}

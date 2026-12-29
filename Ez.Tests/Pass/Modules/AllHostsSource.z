@@ -1,0 +1,21 @@
+# Used by `AllObjectAcross`, and resolved before it: a loop that visits the hosts of every module.
+aspect Place { var me.x Int }
+
+entity Marker
+{
+	var me.place Place
+	init(x Int) { me.place = Place()  me.place.x = x }
+}
+
+func sum() Int
+{
+	var total = 0
+	all place Place { total += place.x }
+	return total
+}
+
+init main()
+{
+	Marker(1)
+	if sum() != 1 { C.Lib.exit(1) }
+}
