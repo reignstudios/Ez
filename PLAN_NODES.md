@@ -160,6 +160,7 @@ Rows = 12                   ; The static bound.
 		- **A value the `init` of the host assigns to a node's field as a constant** (`me.ship.left.scale.value = 0.5`): path, field, the text of the value, file and line. This is what tells a saved value from one that user code set. It goes away when a node's values are data (step 3).
 		- **A trait**: its fields, nodes and functions, and which functions have a default body, so that the tool can offer traits for a node and say what the user still has to write.
 		- **A path name** (`def me.teal = me.colors.cool.teal`): name, target path, file and line.
+	- **Built by the ISP thread (2026-12-29)**: `ez describe <path>..`, eleven fields a line (`ez guide describe -text`). Tried on the Model scene: hosts, nodes with the path above and their traits, fields with type and `aspect`, path names, file and line are all there. A field a trait gave carries the file of the trait, which tells it from one the taker wrote. Not there, as expected: the values an `init` assigns, which wait for section 10.
 	- Asked for by module (`ez describe Yard`), for the program as the driver loads it, without building C. The same records are later written into an editing build as a table (step 4), so their fields should not depend on being text.
 2. **Text in Rain**: a bitmap font in a texture, then `Label`. No install is needed for that. A real font needs SDL3_ttf, which Philip installs when asked; the same for audio.
 3. **A node's values as data** (section 5, level 3), since it decides what a save writes.
