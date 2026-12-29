@@ -153,6 +153,14 @@ Rows = 12                   ; The static bound.
 ## 8. Order of work
 
 1. **`ez describe` for nodes**, as part of the language server work in `PLAN_ISP.md`, on the pass it shares with `ez find` and `ez search`. For a host: its nodes with path, node above, traits, aspects, fields, and the file and line of each, so that "generated or not" follows from the file name.
+	- Owned by the thread of `PLAN_ISP.md`, not built in the editor's thread. What the editor needs from it, one record per line:
+		- **A host**: category (`entity`, `object`, `piece`), name, module, base, file and line.
+		- **A node**: its path from the host (`ship/left`), the path of the node above (empty under the host), the traits it takes, whether a trait gave it (and which), file and line of its declaration.
+		- **A field of a host or node**: name, type, whether it is an aspect, whether a trait gave it, file and line. For an aspect or a `struct`, its own fields the same way, so that `local.position` can be offered and typed.
+		- **A value the `init` of the host assigns to a node's field as a constant** (`me.ship.left.scale.value = 0.5`): path, field, the text of the value, file and line. This is what tells a saved value from one that user code set. It goes away when a node's values are data (step 3).
+		- **A trait**: its fields, nodes and functions, and which functions have a default body, so that the tool can offer traits for a node and say what the user still has to write.
+		- **A path name** (`def me.teal = me.colors.cool.teal`): name, target path, file and line.
+	- Asked for by module (`ez describe Yard`), for the program as the driver loads it, without building C. The same records are later written into an editing build as a table (step 4), so their fields should not depend on being text.
 2. **Text in Rain**: a bitmap font in a texture, then `Label`. No install is needed for that. A real font needs SDL3_ttf, which Philip installs when asked; the same for audio.
 3. **A node's values as data** (section 5, level 3), since it decides what a save writes.
 4. **The editing build**: the description as a table in the program under a build switch, `Ez.Nodes.find` and `set`, a probe in the Model example (pause, change `ship/left`, see it, print the change as an `.ini` line, let the tool apply it), then reordering rows of the tables.
