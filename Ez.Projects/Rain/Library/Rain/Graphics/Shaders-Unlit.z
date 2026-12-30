@@ -16,7 +16,7 @@ module VertColor Ez.GPU.Shader
 	{
 		var surface Surface
 		surface.position = camera.transform.transform(Vec4(vertex.position, 1.0))
-		surface.color = vertex.color.toColor()
+		surface.color = Color(vertex.color)
 		return surface
 	}
 

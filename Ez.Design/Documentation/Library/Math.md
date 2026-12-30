@@ -137,6 +137,7 @@ A `Color` has four fields of `Num`: `r`, `g`, `b`, and `a` for how solid it is (
 | `Color()` | Solid black |
 | `Color(r, g, b)`, `Color(r, g, b, a)` | A solid color, or one as solid as `a` |
 | `Color.gray(level)` | A solid gray |
+| `Color(rgba)` | From an `RGBA`: each part from 0 to 1 |
 | `Color(v4)` | From a `Vec4`. The other way needs nothing: `var v Vec4 = color` |
 | `color.alpha(a)` | The same color, as solid as `a` |
 | `color.shade(amount)` | Darker under 1, lighter over 1 |
@@ -151,7 +152,6 @@ An `RGBA` is the same color packed in four bytes, `r`, `g`, `b` and `a` of `UInt
 | `RGBA()` | Solid black |
 | `RGBA(r, g, b)`, `RGBA(r, g, b, a)` | A solid color, or one as solid as `a`, each part from 0 to 255 |
 | `RGBA(color)` | The nearest to a `Color`. A part under 0 or over 1 becomes 0 or 255 |
-| `rgba.toColor()` | The `Color`, each part from 0 to 1 |
 | `a == b` | True when all four fields are the same |
 
 Named values, read through the type (`Color.teal`): `clear`, `black`, `white`, `silver`, `slate`, `red`, `green`, `blue`, `yellow`, `cyan`, `magenta`, `orange`, `amber`, `lime`, `teal`, `sky`, `azure`, `cobalt`, `navy`, `mint`, `maroon`, `violet`, `pink`, `brown`.

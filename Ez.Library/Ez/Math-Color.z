@@ -39,6 +39,15 @@ struct Color @GLSL("vec4") @autoCast(Vec4)
 		me.a = 1.0
 	}
 
+	# From a color in four bytes: each part from 0 to 1.
+	init(packed RGBA) @GLSL("vec4")
+	{
+		me.r = Num::packed.r / 255.0
+		me.g = Num::packed.g / 255.0
+		me.b = Num::packed.b / 255.0
+		me.a = Num::packed.a / 255.0
+	}
+
 	init(v Vec4) @inline
 	{
 		me.r = v.x
@@ -97,7 +106,7 @@ struct Color @GLSL("vec4") @autoCast(Vec4)
 
 # A color packed in four bytes: red, green, blue and how solid it is, each from 0 to 255.
 # It is what a pixel of an image holds, and what a vertex keeps where 4 bytes are wanted in place of 16.
-# Arithmetic is done on a `Color`: `rgba.toColor()`, and `RGBA(color)` back.
+# Arithmetic is done on a `Color`: `Color(rgba)`, and `RGBA(color)` back.
 #
 # In a shader it is a field of the struct `vert` takes, and the stage reads it as numbers from 0 to 1.
 struct RGBA @GLSL("vec4")
@@ -144,12 +153,6 @@ struct RGBA @GLSL("vec4")
 		if part <= 0.0 { return 0 }
 		if part >= 1.0 { return 255 }
 		return UInt8::(part * 255.0 + 0.5)
-	}
-
-	# The color with each part from 0 to 1.
-	func me.toColor() Color @GLSL("vec4")
-	{
-		return Color(Num::me.r / 255.0, Num::me.g / 255.0, Num::me.b / 255.0, Num::me.a / 255.0)
 	}
 
 	func me == (other RGBA) Bool @inline { return me.r == other.r and me.g == other.g and me.b == other.b and me.a == other.a }

@@ -243,8 +243,7 @@ func updateHits(
 			var travel = velocity * dt
 			var lengthSquared = travel.dot()
 			
-			if removed == 0
-			and lengthSquared > 0 {
+			if removed == 0 and lengthSquared > 0 {
 				var closest Num = 2
 				ref rock = Rocks.firstHit(origin, travel, closest)
 				if rock {

@@ -70,7 +70,7 @@ load(Shaders.Unlit)
 - **A stage gives back what it writes.** `vert` gives back a struct. `frag` gives back a struct, or one number or vector.
 - **An input or output is a number or a vector**: `Num32`, `Int32`, `UInt32`, or a type the shader language has as a vector of them (`Vec2`, `Vec3`, `Vec4`). Any other field type is an error.
 - **An input of `vert` may also be an `RGBA`**, the color of four bytes of `Ez.Math`. The vertex holds it in its four bytes, and the stage has it as four numbers from 0 to 1.
-	- `toColor()` gives them, as a `Color`. A stage does not read or write a part of an `RGBA` (`color.r`): in the program a part is a byte from 0 to 255.
+	- `Color(rgba)` gives them, as a `Color`. A stage does not read or write a part of an `RGBA` (`color.r`): in the program a part is a byte from 0 to 255.
 	- It is a field of the struct `vert` takes and nowhere else in a shader: not in a result, not in what `frag` takes, not in a variable or a buffer of the module. `frag` and `comp` do not hold one at all.
 - **Each field takes the next location, in the order the struct declares them**, starting at 0, for inputs and for outputs separately.
 - **`position` is the exception.** It takes no location.
@@ -166,7 +166,7 @@ struct V3D<T> @GLSL("vec3")
 	- On an `init` it is the type's own constructor, and the name is the type's. The type must have `@GLSL` as well.
 - A function without `@GLSL` is written out for the stage as any other, also when its type has `@GLSL`.
 - **Two types with the same `@GLSL` name and the same kind of number are one type to a stage.** A value of one passes as the other where `@autoCast` allows it in the program (`Color` as a `Vec4`), and is written as it is. Any other `@autoCast` between structs is refused in a stage, since it reads the bytes of one type as another.
-- `RGBA` is marked `vec4` too, with `toColor()` as its only function in a stage ("Stages").
+- `RGBA` is marked `vec4` too, and `Color(rgba)` is all a stage does with one ("Stages").
 - The library marks `Vec2`, `Vec3`, `Vec4`, `Color` (a `vec4`), `Mat3` and `Mat4` with their constructors, operators, `dot`, `cross`, `length`, `lerp` and `transform`, and the functions of a number: `abs`, `min`, `max`, `clamp`, `floor`, `ceil`, `sqrt`, `pow`, `exp`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`.
 
 ## What a build writes

@@ -8,7 +8,7 @@ module Effect GPU.Shader
 	func frag(surface Surface) Vec4
 	{
 		var tint = RGBA(255, 0, 0)
-		return tint.toColor()
+		return Color(tint)
 	}
 }
 

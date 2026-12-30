@@ -475,7 +475,7 @@ internal sealed class ShaderStage
 				if (place.parent!.kind == IrPlaceKind.Global && (this.isLibraryType(place.parent.type, "Buffer") || this.isLibraryType(place.parent.type, "Texture2D")))
 					throw this.refuse(function, statement, $"read a part of `{this.globalName(place.parent.symbol!)}`: a buffer is read with `get(index)` and a texture with `sample(at)`");
 				if (this.isByteVector(place.parent!.type))
-					throw this.refuse(function, statement, "read or write a part of an `RGBA`: a stage has it as numbers from 0 to 1, which `toColor()` gives");
+					throw this.refuse(function, statement, "read or write a part of an `RGBA`: a stage has it as numbers from 0 to 1, which `Color(rgba)` gives");
 				this.checkPlace(function, statement, place.parent!);
 				return;
 

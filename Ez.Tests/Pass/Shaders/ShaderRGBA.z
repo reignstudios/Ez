@@ -1,7 +1,7 @@
 using Ez.Math
 
 # An `RGBA` is a color in four bytes. The struct `vert` takes may hold one: the vertex keeps its four bytes and
-# the stage reads it as numbers from 0 to 1, with `toColor()`.
+# the stage reads it as numbers from 0 to 1, with `Color(rgba)`.
 module Shaders
 {
 	module Tinted GPU.Shader
@@ -14,7 +14,7 @@ module Shaders
 			var surface Surface
 			var tint = vertex.color
 			surface.position = Vec4(vertex.position, 1.0)
-			surface.color = tint.toColor()
+			surface.color = Color(tint)
 			return surface
 		}
 
@@ -39,7 +39,7 @@ init main()
 	var packed = RGBA(Color(1.0, 0.5, 0.0, 2.0))
 	if packed.r != 255 or packed.g != 128 or packed.b != 0 or packed.a != 255 { C.Lib.exit(1) }
 	if packed != RGBA(255, 128, 0) { C.Lib.exit(2) }
-	var back = packed.toColor()
+	var back = Color(packed)
 	if back.r != 1.0 or back.b != 0.0 { C.Lib.exit(3) }
 	var low = RGBA(Color(-1.0, 0.0, 0.0))
 	if low.r != 0 { C.Lib.exit(4) }
