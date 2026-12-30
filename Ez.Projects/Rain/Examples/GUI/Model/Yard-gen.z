@@ -38,72 +38,72 @@ entity Scene
 	var me.outline as GUI.Window
 	{
 		
-		var it.row0 as GUI.Panel        # ship
+		var it.rowShip as GUI.Panel        # ship
 		{
 			var it.light as GUI.Panel { }
 			var it.toggle as GUI.Button
 			{
-				func it.pressed() { Model.toggle(me.ship.shown, me.outline.row0.light.mesh) }
+				func it.pressed() { Model.toggle(me.ship.shown, me.outline.rowShip.light.mesh) }
 				var it.name as GUI.Label { }
 			}
 		}
 		
-		var it.row1 as GUI.Panel        # ship/left
+		var it.rowLeft as GUI.Panel        # ship/left
 		{
 			var it.light as GUI.Panel { }
 			var it.toggle as GUI.Button
 			{
-				func it.pressed() { Model.toggle(me.ship.left.shown, me.outline.row1.light.mesh) }
+				func it.pressed() { Model.toggle(me.ship.left.shown, me.outline.rowLeft.light.mesh) }
 				var it.name as GUI.Label { }
 			}
 		}
 		
-		var it.row2 as GUI.Panel        # ship/left/a
+		var it.rowLeftA as GUI.Panel        # ship/left/a
 		{
 			var it.light as GUI.Panel { }
 			var it.toggle as GUI.Button
 			{
-				func it.pressed() { Model.toggle(me.ship.left.a.shown, me.outline.row2.light.mesh) }
+				func it.pressed() { Model.toggle(me.ship.left.a.shown, me.outline.rowLeftA.light.mesh) }
 				var it.name as GUI.Label { }
 			}
 		}
 		
-		var it.row3 as GUI.Panel        # ship/left/b
+		var it.rowLeftB as GUI.Panel        # ship/left/b
 		{
 			var it.light as GUI.Panel { }
 			var it.toggle as GUI.Button
 			{
-				func it.pressed() { Model.toggle(me.ship.left.b.shown, me.outline.row3.light.mesh) }
+				func it.pressed() { Model.toggle(me.ship.left.b.shown, me.outline.rowLeftB.light.mesh) }
 				var it.name as GUI.Label { }
 			}
 		}
 		
-		var it.row4 as GUI.Panel        # ship/right
+		var it.rowRight as GUI.Panel        # ship/right
 		{
 			var it.light as GUI.Panel { }
 			var it.toggle as GUI.Button
 			{
-				func it.pressed() { Model.toggle(me.ship.right.shown, me.outline.row4.light.mesh) }
+				func it.pressed() { Model.toggle(me.ship.right.shown, me.outline.rowRight.light.mesh) }
 				var it.name as GUI.Label { }
 			}
 		}
 		
-		var it.row5 as GUI.Panel        # ship/right/a
+		var it.rowRightA as GUI.Panel        # ship/right/a
 		{
 			var it.light as GUI.Panel { }
 			var it.toggle as GUI.Button
 			{
-				func it.pressed() { Model.toggle(me.ship.right.a.shown, me.outline.row5.light.mesh) }
+				func it.pressed() { Model.toggle(me.ship.right.a.shown, me.outline.rowRightA.light.mesh) }
 				var it.name as GUI.Label { }
 			}
 		}
 		
-		var it.row6 as GUI.Panel        # ship/right/b
+		var it.rowRightB as GUI.Panel        # ship/right/b
 		{
 			var it.light as GUI.Panel { }
 			var it.toggle as GUI.Button
 			{
-				func it.pressed() { Model.toggle(me.ship.right.b.shown, me.outline.row6.light.mesh) }
+				func it.pressed() { Model.toggle(me.ship.right.b.shown, me.outline.rowRightB.light.mesh) }
 				var it.name as GUI.Label { }
 			}
 		}
@@ -155,55 +155,55 @@ entity Scene
 		me.ship.right.b.scale.value = 0.5
 		me.outline.bounds.set(Vec2(24, 330), Vec2(250, 300))
 		me.outline.mesh.color = Vec4(0.20, 0.21, 0.25, 1)
-		me.outline.row0.bounds.set(Vec2(8, me.outline.bounds.size.y - 58), Vec2(me.outline.bounds.size.x - 16, 26))
-		me.outline.row0.mesh.color = Vec4(0.10, 0.11, 0.13, 1)
-		me.outline.row0.light.bounds.set(Vec2(5, 5), Vec2(16, 16))
-		me.outline.row0.light.mesh.color = Model.lightOn()
-		me.outline.row0.toggle.bounds.set(Vec2(26, 4), Vec2(me.outline.bounds.size.x - 16 - 31, 18))
-		me.outline.row0.toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))
-		me.outline.row0.toggle.name.text.text = "ship"
-		me.outline.row1.bounds.set(Vec2(22, me.outline.bounds.size.y - 88), Vec2(me.outline.bounds.size.x - 30, 26))
-		me.outline.row1.mesh.color = Vec4(0.10, 0.11, 0.13, 1)
-		me.outline.row1.light.bounds.set(Vec2(5, 5), Vec2(16, 16))
-		me.outline.row1.light.mesh.color = Model.lightOn()
-		me.outline.row1.toggle.bounds.set(Vec2(26, 4), Vec2(me.outline.bounds.size.x - 30 - 31, 18))
-		me.outline.row1.toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))
-		me.outline.row1.toggle.name.text.text = "left"
-		me.outline.row2.bounds.set(Vec2(36, me.outline.bounds.size.y - 118), Vec2(me.outline.bounds.size.x - 44, 26))
-		me.outline.row2.mesh.color = Vec4(0.10, 0.11, 0.13, 1)
-		me.outline.row2.light.bounds.set(Vec2(5, 5), Vec2(16, 16))
-		me.outline.row2.light.mesh.color = Model.lightOn()
-		me.outline.row2.toggle.bounds.set(Vec2(26, 4), Vec2(me.outline.bounds.size.x - 44 - 31, 18))
-		me.outline.row2.toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))
-		me.outline.row2.toggle.name.text.text = "a"
-		me.outline.row3.bounds.set(Vec2(36, me.outline.bounds.size.y - 148), Vec2(me.outline.bounds.size.x - 44, 26))
-		me.outline.row3.mesh.color = Vec4(0.10, 0.11, 0.13, 1)
-		me.outline.row3.light.bounds.set(Vec2(5, 5), Vec2(16, 16))
-		me.outline.row3.light.mesh.color = Model.lightOn()
-		me.outline.row3.toggle.bounds.set(Vec2(26, 4), Vec2(me.outline.bounds.size.x - 44 - 31, 18))
-		me.outline.row3.toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))
-		me.outline.row3.toggle.name.text.text = "b"
-		me.outline.row4.bounds.set(Vec2(22, me.outline.bounds.size.y - 178), Vec2(me.outline.bounds.size.x - 30, 26))
-		me.outline.row4.mesh.color = Vec4(0.10, 0.11, 0.13, 1)
-		me.outline.row4.light.bounds.set(Vec2(5, 5), Vec2(16, 16))
-		me.outline.row4.light.mesh.color = Model.lightOn()
-		me.outline.row4.toggle.bounds.set(Vec2(26, 4), Vec2(me.outline.bounds.size.x - 30 - 31, 18))
-		me.outline.row4.toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))
-		me.outline.row4.toggle.name.text.text = "right"
-		me.outline.row5.bounds.set(Vec2(36, me.outline.bounds.size.y - 208), Vec2(me.outline.bounds.size.x - 44, 26))
-		me.outline.row5.mesh.color = Vec4(0.10, 0.11, 0.13, 1)
-		me.outline.row5.light.bounds.set(Vec2(5, 5), Vec2(16, 16))
-		me.outline.row5.light.mesh.color = Model.lightOn()
-		me.outline.row5.toggle.bounds.set(Vec2(26, 4), Vec2(me.outline.bounds.size.x - 44 - 31, 18))
-		me.outline.row5.toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))
-		me.outline.row5.toggle.name.text.text = "a"
-		me.outline.row6.bounds.set(Vec2(36, me.outline.bounds.size.y - 238), Vec2(me.outline.bounds.size.x - 44, 26))
-		me.outline.row6.mesh.color = Vec4(0.10, 0.11, 0.13, 1)
-		me.outline.row6.light.bounds.set(Vec2(5, 5), Vec2(16, 16))
-		me.outline.row6.light.mesh.color = Model.lightOn()
-		me.outline.row6.toggle.bounds.set(Vec2(26, 4), Vec2(me.outline.bounds.size.x - 44 - 31, 18))
-		me.outline.row6.toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))
-		me.outline.row6.toggle.name.text.text = "b"
+		me.outline.rowShip.bounds.set(Vec2(8, me.outline.bounds.size.y - 58), Vec2(me.outline.bounds.size.x - 16, 26))
+		me.outline.rowShip.mesh.color = Vec4(0.10, 0.11, 0.13, 1)
+		me.outline.rowShip.light.bounds.set(Vec2(5, 5), Vec2(16, 16))
+		me.outline.rowShip.light.mesh.color = Model.lightOn()
+		me.outline.rowShip.toggle.bounds.set(Vec2(26, 4), Vec2(me.outline.bounds.size.x - 16 - 31, 18))
+		me.outline.rowShip.toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))
+		me.outline.rowShip.toggle.name.text.text = "ship"
+		me.outline.rowLeft.bounds.set(Vec2(22, me.outline.bounds.size.y - 88), Vec2(me.outline.bounds.size.x - 30, 26))
+		me.outline.rowLeft.mesh.color = Vec4(0.10, 0.11, 0.13, 1)
+		me.outline.rowLeft.light.bounds.set(Vec2(5, 5), Vec2(16, 16))
+		me.outline.rowLeft.light.mesh.color = Model.lightOn()
+		me.outline.rowLeft.toggle.bounds.set(Vec2(26, 4), Vec2(me.outline.bounds.size.x - 30 - 31, 18))
+		me.outline.rowLeft.toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))
+		me.outline.rowLeft.toggle.name.text.text = "left"
+		me.outline.rowLeftA.bounds.set(Vec2(36, me.outline.bounds.size.y - 118), Vec2(me.outline.bounds.size.x - 44, 26))
+		me.outline.rowLeftA.mesh.color = Vec4(0.10, 0.11, 0.13, 1)
+		me.outline.rowLeftA.light.bounds.set(Vec2(5, 5), Vec2(16, 16))
+		me.outline.rowLeftA.light.mesh.color = Model.lightOn()
+		me.outline.rowLeftA.toggle.bounds.set(Vec2(26, 4), Vec2(me.outline.bounds.size.x - 44 - 31, 18))
+		me.outline.rowLeftA.toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))
+		me.outline.rowLeftA.toggle.name.text.text = "a"
+		me.outline.rowLeftB.bounds.set(Vec2(36, me.outline.bounds.size.y - 148), Vec2(me.outline.bounds.size.x - 44, 26))
+		me.outline.rowLeftB.mesh.color = Vec4(0.10, 0.11, 0.13, 1)
+		me.outline.rowLeftB.light.bounds.set(Vec2(5, 5), Vec2(16, 16))
+		me.outline.rowLeftB.light.mesh.color = Model.lightOn()
+		me.outline.rowLeftB.toggle.bounds.set(Vec2(26, 4), Vec2(me.outline.bounds.size.x - 44 - 31, 18))
+		me.outline.rowLeftB.toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))
+		me.outline.rowLeftB.toggle.name.text.text = "b"
+		me.outline.rowRight.bounds.set(Vec2(22, me.outline.bounds.size.y - 178), Vec2(me.outline.bounds.size.x - 30, 26))
+		me.outline.rowRight.mesh.color = Vec4(0.10, 0.11, 0.13, 1)
+		me.outline.rowRight.light.bounds.set(Vec2(5, 5), Vec2(16, 16))
+		me.outline.rowRight.light.mesh.color = Model.lightOn()
+		me.outline.rowRight.toggle.bounds.set(Vec2(26, 4), Vec2(me.outline.bounds.size.x - 30 - 31, 18))
+		me.outline.rowRight.toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))
+		me.outline.rowRight.toggle.name.text.text = "right"
+		me.outline.rowRightA.bounds.set(Vec2(36, me.outline.bounds.size.y - 208), Vec2(me.outline.bounds.size.x - 44, 26))
+		me.outline.rowRightA.mesh.color = Vec4(0.10, 0.11, 0.13, 1)
+		me.outline.rowRightA.light.bounds.set(Vec2(5, 5), Vec2(16, 16))
+		me.outline.rowRightA.light.mesh.color = Model.lightOn()
+		me.outline.rowRightA.toggle.bounds.set(Vec2(26, 4), Vec2(me.outline.bounds.size.x - 44 - 31, 18))
+		me.outline.rowRightA.toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))
+		me.outline.rowRightA.toggle.name.text.text = "a"
+		me.outline.rowRightB.bounds.set(Vec2(36, me.outline.bounds.size.y - 238), Vec2(me.outline.bounds.size.x - 44, 26))
+		me.outline.rowRightB.mesh.color = Vec4(0.10, 0.11, 0.13, 1)
+		me.outline.rowRightB.light.bounds.set(Vec2(5, 5), Vec2(16, 16))
+		me.outline.rowRightB.light.mesh.color = Model.lightOn()
+		me.outline.rowRightB.toggle.bounds.set(Vec2(26, 4), Vec2(me.outline.bounds.size.x - 44 - 31, 18))
+		me.outline.rowRightB.toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))
+		me.outline.rowRightB.toggle.name.text.text = "b"
 		me.outline.bar.bounds.set(Vec2(0, 278), Vec2(250, 22))
 		me.outline.bar.mesh.color = Vec4(0.35, 0.35, 0.55, 1)
 		me.outline.bar.title.bounds.set(Vec2(8, 3), Vec2(100, 16))

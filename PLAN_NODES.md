@@ -75,7 +75,7 @@ The storage and the loops stay as they are in both builds. The editing build add
 # Editing build only. Names are placeholders.
 ref node = Ez.Nodes.find(scene, "ship/left")        # A temporary: host, and an entry of the description.
 node.set("local.position", Vec3(-3.5, 0, 0))        # Need 1: writes the field through its offset.
-Ez.Nodes.moveBefore("outline/row3", "outline/row1") # Need 3: permutes rows of the tables.
+Ez.Nodes.moveBefore("outline/rowLeftB", "outline/rowLeft") # Need 3: permutes rows of the tables.
 Ez.Nodes.changes()                                   # Need 2: what was set, as (file, section, key, value).
 ```
 

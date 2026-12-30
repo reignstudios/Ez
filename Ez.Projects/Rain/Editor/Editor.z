@@ -108,6 +108,63 @@ func depthBelow(root Text, path Text) Int
 	return depth
 }
 
+# The name of the row for a part, under the control that lists the model at `root`: `rowShip` for `ship` itself,
+# `rowLeftA` for `ship/left/a`. It comes from where the part is and not from how many rows are above it, so the
+# code that names a row still means that row after a part is added or removed.
+func rowName(root Text, part Text) out Text
+{
+	out name = Text("row")
+	if part.count <= root.count {
+		name += capital(lastName(root))
+		return name
+	}
+	
+	var below = part.slice(root.count + 1, part.count - root.count - 1)
+	var steps = below.split("/")
+	for step = steps.each() { name += capital(step) }
+	return name
+}
+
+# `left` as `Left`.
+func capital(word Text) out Text
+{
+	if word.isEmpty() { return Text("") }
+	var first = word.slice(0, 1)
+	return first.toUpper() + word.slice(1, word.count - 1)
+}
+
+# The words of Ez that cannot be the name of a field, so not of a node either: the generated file would not parse.
+# A copy of the compiler's list (`Ez.Compiler/Syntax/Lexer.cs`), to be read from the compiler when it is in Ez.
+func isReserved(word Text) Bool
+{
+	var words = Text(" nil true false me it module region struct object memory entity error aspect piece tuple trait union enum const using def var ref out in init fini func iter impl is if else and or match for all break continue base return yield fatal fail fault copy take swap free step as ")
+	return words.contains(" " + word + " ")
+}
+
+# Stops with a message when a name of the resource cannot be a name in Ez: empty, a reserved word, or with a
+# character that a name does not have.
+func checkName(name Text, where Text)
+{
+	if isReserved(name) { refuse("'" + name + "' is a word of Ez and cannot name a node (" + where + "). Give the node another name.") }
+	
+	var letters = Text("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+	var others = Text("0123456789_")
+	var i Count = 0
+	for i < name.count {
+		var c = name.slice(i, 1)
+		if !letters.contains(c) and (i == 0 or !others.contains(c)) { refuse("'" + name + "' is not a name: a node is named with letters, digits and '_', and starts with a letter (" + where + ").") }
+		i += 1
+	}
+	if name.isEmpty() { refuse("A node has no name (" + where + ").") }
+}
+
+# `fatal` takes its text as written, so what is wrong is printed first.
+func refuse(message Text)
+{
+	IO.print(message)
+	fatal "The resource cannot be written as Ez."
+}
+
 func tabs(depth Int) out Text
 {
 	out text = Text("")
@@ -176,7 +233,8 @@ object Generator
 	{
 		if !section.header.startsWith(prefix) { return }
 		var name = section.header.slice(prefix.count, section.header.count - prefix.count)
-		if name.isEmpty() or name.contains("/") { return }      # Not directly under `parent`.
+		if name.contains("/") { return }        # Not directly under `parent`.
+		checkName(name, "[" + section.header + "]")
 		
 		var path = copy name
 		if !parent.isEmpty() { path = parent + "/" + name }
@@ -207,6 +265,7 @@ object Generator
 		
 		# `Name = teal` gives the node a name of its own in the scene: `def me.teal = me.colors.cool.teal`.
 		if section.has("Name") {
+			checkName(section.get("Name", ""), "'Name' of [" + section.header + "]")
 			me.names += "\tdef me." + section.get("Name", "") + " = " + target.slice(2, target.count - 2) + "\n"
 		}
 		
@@ -259,7 +318,7 @@ object Generator
 		var part = section.header.slice(5, section.header.count - 5)
 		var below = depthBelow(root, part)
 		var indent = tabs(depth)
-		var row = Text("row`index`")
+		var row = rowName(root, part)
 		var control = "me." + dotted(path)
 		
 		me.code += indent + "\n"

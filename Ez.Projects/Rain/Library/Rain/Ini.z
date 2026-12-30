@@ -3,19 +3,26 @@
 #
 # What it keeps: sections, `Key = value` lines, `#` comments, and the order of both, so that a file that is loaded
 # and saved again reads the same. What it drops: options after a section name (`[C.Linux]`) and everything about
-# targets. A header is one text, dots and all. Comments are not kept.
+# targets. A header is one text, dots and all.
+#
+# Comments and empty lines are kept: those above a key stay above that key, those above a section above that
+# section, and those after the last line at the end. They are lines of text only, and no function gives them out.
 
 object Section
 {
 	var me.header Text
 	var me.keys List<Text>
 	var me.values List<Text>
+	var me.above Text               # The comment lines above the header, each with its end of line.
+	var me.notes List<Text>         # The same for each key: the lines above it.
 	
 	init(in header Text)
 	{
 		me.header = header
 		me.keys = List<Text>()
 		me.values = List<Text>()
+		me.above = Text("")
+		me.notes = List<Text>()
 	}
 	
 	func me.indexOf(key Text) Int
@@ -44,28 +51,47 @@ object Section
 		if i < 0 {
 			me.keys.add(copy key)
 			me.values.add(copy value)
+			me.notes.add(Text(""))
 		}
 		else { me.values[Count::i] = copy value }
 	}
 }
 
+# The lines without the empty ones they start with: one empty line is written between two sections anyway.
+func withoutLeadingLines(lines Text) out Text
+{
+	var start Count = 0
+	for start < lines.count and lines.findFrom("\n", start) == Int::start { start += 1 }
+	return lines.slice(start, lines.count - start)
+}
+
 object File
 {
 	var me.sections List<Section>
+	var me.below Text               # The comment lines after the last key of the file.
 	
-	init() { me.sections = List<Section>() }
+	init()
+	{
+		me.sections = List<Section>()
+		me.below = Text("")
+	}
 	
 	# Reads a file. Fails when it cannot be opened.
 	init(path Text)
 	{
 		me.sections = List<Section>()
+		me.below = Text("")
 		
 		var text = Files.read(path) !? fail
 		var lines = text.split("\n")
 		var current = -1
+		var pending = Text("")          # The comment and empty lines read since the last key or header.
 		for raw = lines.each() {
 			var line = raw.trim()
-			if line.isEmpty() or line.startsWith("#") { continue }
+			if line.isEmpty() or line.startsWith("#") or line.startsWith(";") {
+				pending += line + "\n"
+				continue
+			}
 			
 			if line.startsWith("[") and line.endsWith("]") {
 				var inner = line.slice(1, line.count - 2)
@@ -75,6 +101,8 @@ object File
 					me.sections.add(Section(copy header))
 					current = Int::me.sections.count - 1
 				}
+				me.sections[Count::current].above += withoutLeadingLines(pending)
+				pending = Text("")
 				continue
 			}
 			
@@ -84,9 +112,17 @@ object File
 				var right = line.slice(Count::equals + 1, line.count - Count::equals - 1)
 				var key = left.trim()
 				var value = right.trim()
-				me.sections[Count::current].set(key, value)
+				ref section = me.sections[Count::current]
+				section.set(key, value)
+				section.notes[Count::section.indexOf(key)] += pending
+				pending = Text("")
 			}
 		}
+		
+		# The text ends with an end of line, which reads as one empty line more: it is not one of the file's.
+		var end = pending.count
+		for end > 0 and pending.findFrom("\n", end - 1) == Int::end - 1 { end -= 1 }
+		if end > 0 { me.below = pending.slice(0, end) + "\n" }
 	}
 	
 	func me.indexOf(header Text) Int
@@ -124,7 +160,8 @@ object File
 		me.section(header).set(key, value)
 	}
 	
-	# Writes the file: sections and keys in the order they have. Fails when it cannot be opened.
+	# Writes the file: sections and keys in the order they have, each under the comments it was read with.
+	# Fails when it cannot be opened.
 	func me.save(path Text)
 	{
 		var text = Text("")
@@ -132,13 +169,16 @@ object File
 		for section = me.sections.each() {
 			if !first { text += "\n" }
 			first = false
+			text += section.above
 			text += "[" + section.header + "]\n"
 			var i Count = 0
 			for i < section.keys.count {
+				text += section.notes[i]
 				text += section.keys[i] + " = " + section.values[i] + "\n"
 				i += 1
 			}
 		}
+		if !me.below.isEmpty() { text += "\n" + me.below }
 		Files.write(path, text) !? fail
 	}
 }

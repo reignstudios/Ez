@@ -19,7 +19,7 @@ func show(scene Yard.Scene)
 {
 	Yard.update(0.5)
 	Model.update(0.5)
-	IO.print("left `scene.ship.left.shown.state.has(Model.Showing.visible)`, left a `scene.ship.left.a.shown.state.has(Model.Showing.visible)`, right a `scene.ship.right.a.shown.state.has(Model.Showing.visible)`, light `scene.outline.row1.light.mesh.color.x`")
+	IO.print("left `scene.ship.left.shown.state.has(Model.Showing.visible)`, left a `scene.ship.left.a.shown.state.has(Model.Showing.visible)`, right a `scene.ship.right.a.shown.state.has(Model.Showing.visible)`, light `scene.outline.rowLeft.light.mesh.color.x`")
 }
 
 init main()
@@ -31,9 +31,9 @@ init main()
 	IO.print("left a at `scene.ship.left.a.place.position.x`, `scene.ship.left.a.place.position.z`")
 	
 	# The second row is the left wing. Turning it off hides its two craft with it.
-	click(scene.outline.row1.toggle.place.position + Vec2(3, 3))
+	click(scene.outline.rowLeft.toggle.place.position + Vec2(3, 3))
 	show(scene)
-	click(scene.outline.row1.toggle.place.position + Vec2(3, 3))
+	click(scene.outline.rowLeft.toggle.place.position + Vec2(3, 3))
 	show(scene)
 	
 	# The user's button.
