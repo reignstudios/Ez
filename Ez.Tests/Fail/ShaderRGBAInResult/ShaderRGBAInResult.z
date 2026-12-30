@@ -1,0 +1,18 @@
+using Ez.Math
+
+# An `RGBA` is a field of the struct `vert` takes, and nowhere else in a shader: not in what a stage gives back.
+module Effect GPU.Shader
+{
+	struct Vertex { var me.position Vec3  var me.color RGBA }
+	struct Surface { var me.position Vec4  var me.color RGBA }
+
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = Vec4(vertex.position, 1.0)
+		surface.color = vertex.color
+		return surface
+	}
+}
+
+init main() { }

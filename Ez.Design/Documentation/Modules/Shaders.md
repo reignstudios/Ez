@@ -67,7 +67,7 @@ A build writes `Lit.vert` and `Lit.frag` as GLSL and compiles each to SPIR-V in 
 - A shader module is handed to a function by its name, `load(Shaders.Unlit)`, where the parameter is a `GPU.Shader`. The function asks it for the file of each stage and what the stage binds.
 - The same value describes the struct `vert` takes: `vertexInputCount()`, `vertexInput(index)`, `vertexInputName(index)`, `vertexSize()`, and `vertexLayout()`, one number for all of it. The program fills its vertices with that struct, and a pipeline is laid out from the shader.
 - An engine declares its kinds of shader as traits with `GPU.Shader` as their base: `trait LitShader GPU.Shader { func light(normal Vec3) Num ... }`. A module that takes one has each function the kind declares, and gets the ones the kind writes itself.
-- An input or output is a `Num32`, `Int32`, `UInt32`, or a `Vec2`, `Vec3` or `Vec4` of them.
+- An input or output is a `Num32`, `Int32`, `UInt32`, or a `Vec2`, `Vec3` or `Vec4` of them. The struct `vert` takes may also hold an `RGBA`, a color in four bytes, which the stage reads with `toColor()`.
 - The result of `vert` has a `position` field of `Vec4`.
 - A variable a stage reads is a struct, and a stage never writes it.
 - A uniform struct must have the same layout on the GPU as in memory. Build it of `Vec4` and `Mat4`.

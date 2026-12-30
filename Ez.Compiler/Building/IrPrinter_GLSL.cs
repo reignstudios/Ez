@@ -186,7 +186,7 @@ internal sealed class IrPrinter_GLSL
 	{
 		var name = this.stage.shaderName(type);
 		if (name == null) return identifier(type.name!);
-		if (!name.StartsWith("vec")) return name;
+		if (!name.StartsWith("vec") || this.stage.isByteVector(type)) return name;
 		var component = this.stage.fields[type.name!][0].type;
 		if (ShaderStage.isBool(component)) return "b" + name;
 		if (component.numeric == IrNumeric.Signed) return "i" + name;
@@ -232,6 +232,7 @@ internal sealed class IrPrinter_GLSL
 	private static string slotTypeName(ShaderSlot slot)
 	{
 		if (slot.parts == null) return numberName(slot.component);
+		if (slot.isByteUnit) return "vec4";
 		var prefix = "vec";
 		if (slot.component.numeric == IrNumeric.Signed) prefix = "ivec";
 		else if (slot.component.numeric == IrNumeric.Unsigned) prefix = "uvec";

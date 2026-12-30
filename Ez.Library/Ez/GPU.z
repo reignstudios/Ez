@@ -18,10 +18,11 @@ struct Resources
 	var me.workGroup Int32 # Of a compute stage: how many items one group runs for. Zero for the other stages.
 }
 
-# What kind of number an input is made of.
-enum NumberKind { decimal signed unsigned }
+# What kind of number an input is made of. `byteUnit` is a byte that stands for 0 to 1, as in an `RGBA`.
+enum NumberKind { decimal signed unsigned byteUnit }
 
-# One input of a vertex stage, as a vertex holds it: `count` numbers of 32 bits, `offset` bytes into the vertex.
+# One input of a vertex stage, as a vertex holds it: `count` numbers, `offset` bytes into the vertex.
+# The numbers are of 32 bits, or bytes when the kind is `byteUnit`.
 struct VertexInput
 {
 	var me.kind NumberKind

@@ -54,6 +54,7 @@ init main()
 | `Basis2D`, `Basis3D` | The axes of a rotation or a scale | `x`, `y`, `z` |
 | `Quat` | A rotation | `x`, `y`, `z`, `w` |
 | `Color` | A color, each part from 0 to 1 | `r`, `g`, `b`, `a` |
+| `RGBA` | A color packed in four bytes, each part from 0 to 255 | `r`, `g`, `b`, `a` |
 | `Line3D` | A line through a point | `origin`, `direction` |
 | `Plane3D` | A plane | `normal`, `offset` |
 
@@ -141,6 +142,16 @@ A `Color` has four fields of `Num`: `r`, `g`, `b`, and `a` for how solid it is (
 | `color.shade(amount)` | Darker under 1, lighter over 1 |
 | `color.mix(other, amount)` | The color between the two: this one at 0, `other` at 1 |
 | `color.light()` | How light it looks, from 0 to 1 |
+| `a == b` | True when all four fields are the same |
+
+An `RGBA` is the same color packed in four bytes, `r`, `g`, `b` and `a` of `UInt8`: what a pixel of an image holds, and what a vertex keeps where 4 bytes are wanted in place of 16. Arithmetic is done on a `Color`. In a shader it is a field of the struct `vert` takes ([Shaders](../Modules/Shaders.md)).
+
+| Member | Gives |
+|---|---|
+| `RGBA()` | Solid black |
+| `RGBA(r, g, b)`, `RGBA(r, g, b, a)` | A solid color, or one as solid as `a`, each part from 0 to 255 |
+| `RGBA(color)` | The nearest to a `Color`. A part under 0 or over 1 becomes 0 or 255 |
+| `rgba.toColor()` | The `Color`, each part from 0 to 1 |
 | `a == b` | True when all four fields are the same |
 
 Named values, read through the type (`Color.teal`): `clear`, `black`, `white`, `silver`, `slate`, `red`, `green`, `blue`, `yellow`, `cyan`, `magenta`, `orange`, `amber`, `lime`, `teal`, `sky`, `azure`, `cobalt`, `navy`, `mint`, `maroon`, `violet`, `pink`, `brown`.

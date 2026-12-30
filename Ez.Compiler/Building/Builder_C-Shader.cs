@@ -32,7 +32,7 @@ public partial class Builder_C
 	}
 
 	// The inputs of the vertex stage, for the same record: `input(index, what)`. `what` 0 is the kind of number
-	// (0 decimal, 1 signed, 2 unsigned), 1 how many of them, 2 where the field starts in a vertex.
+	// (0 decimal, 1 signed, 2 unsigned, 3 bytes read as 0 to 1), 1 how many of them, 2 where the field starts in a vertex.
 	// Index -1 gives how many inputs there are (`what` 0), the size of a vertex (`what` 1) and a number that stands
 	// for the whole layout (`what` 2). A second function gives the name of an input.
 	private void writeShaderInputs(System.IO.StreamWriter writer, Module module)
@@ -49,13 +49,16 @@ public partial class Builder_C
 				int kind = 0;
 				if (slot.component.numeric == IrNumeric.Signed) kind = 1;
 				else if (slot.component.numeric == IrNumeric.Unsigned) kind = 2;
+				if (slot.isByteUnit) kind = 3;
 				rows.Add($"{{ {kind}, {slot.count}, {offset} }}");
 				names.Add(slot.name);
 				foreach (var letter in $"{slot.name}:{kind}:{slot.count}:{offset};")
 				{
 					hash = (hash ^ letter) * 16777619;
 				}
-				offset += 4 * slot.count; // Every input is made of numbers of 32 bits, so no field is padded.
+				// Every input is made of numbers of 32 bits, or is four bytes, so no field is padded.
+				if (slot.isByteUnit) offset += 4;
+				else offset += 4 * slot.count;
 			}
 
 			// The program fills vertices of this struct, so what is said here has to be how it is laid out.

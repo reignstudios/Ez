@@ -53,7 +53,7 @@ load(Shaders.Unlit)
 	- `path(stage) Text`: the name of the stage's file, the path of the module and the stage, without a folder or an extension: `Shaders.Unlit.vert`. It is empty for a stage the module does not have.
 	- `resources(stage) GPU.Resources`: how many `samplers`, `uniformBuffers`, `storageBuffers` and `storageTextures` the stage binds, as counted when the stage is written. For `comp` it also holds `writtenBuffers`, the buffers the stage writes (`storageBuffers` are then the ones it only reads), and `workGroup`. All are zero for a stage the module does not have.
 	- `vertexInputCount() Int32`: how many inputs the vertex stage has, the fields of the struct `vert` takes ("Stages"). Zero when `vert` takes no struct, or the module has no `vert`.
-	- `vertexInput(index) GPU.VertexInput`: one of them, counted from 0 in the order the struct declares them, which is also its location. `kind` is what number it is made of (`GPU.NumberKind`: `decimal` for `Num32`, `signed` for `Int32`, `unsigned` for `UInt32`), `count` how many of them (1 for a number, 2 to 4 for a vector) and `offset` where the field starts in the struct, in bytes. All are zero for an index that is no input.
+	- `vertexInput(index) GPU.VertexInput`: one of them, counted from 0 in the order the struct declares them, which is also its location. `kind` is what number it is made of (`GPU.NumberKind`: `decimal` for `Num32`, `signed` for `Int32`, `unsigned` for `UInt32`, and `byteUnit` for the bytes of an `RGBA`, each of which stands for 0 to 1), `count` how many of them (1 for a number, 2 to 4 for a vector, 4 for an `RGBA`) and `offset` where the field starts in the struct, in bytes. All are zero for an index that is no input.
 	- `vertexInputName(index) Text`: the name of that field, as the struct declares it. Empty for an index that is no input.
 	- `vertexSize() Int32`: the size of that struct in bytes.
 	- `vertexLayout() Int32`: one number that stands for all of the above, a hash of the name, kind, count and offset of every input. Two shaders give the same number when their inputs are the same, so vertices made for one are checked against another by one comparison. Two different layouts may give the same number, but it is unlikely. It is zero when there are no inputs, and never otherwise.
@@ -69,6 +69,9 @@ load(Shaders.Unlit)
 - **`vert` may also take a `GPU.VertexIndex`**, in any place among its parameters, once: `func vert(vertex Vertex, index GPU.VertexIndex) Surface`. The pipeline fills it: `index.vertex` is which vertex the stage runs for and `index.instance` which instance, both `Int32`. A vertex stage without inputs takes it alone. On `frag` it is an error.
 - **A stage gives back what it writes.** `vert` gives back a struct. `frag` gives back a struct, or one number or vector.
 - **An input or output is a number or a vector**: `Num32`, `Int32`, `UInt32`, or a type the shader language has as a vector of them (`Vec2`, `Vec3`, `Vec4`). Any other field type is an error.
+- **An input of `vert` may also be an `RGBA`**, the color of four bytes of `Ez.Math`. The vertex holds it in its four bytes, and the stage has it as four numbers from 0 to 1.
+	- `toColor()` gives them, as a `Color`. A stage does not read or write a part of an `RGBA` (`color.r`): in the program a part is a byte from 0 to 255.
+	- It is a field of the struct `vert` takes and nowhere else in a shader: not in a result, not in what `frag` takes, not in a variable or a buffer of the module. `frag` and `comp` do not hold one at all.
 - **Each field takes the next location, in the order the struct declares them**, starting at 0, for inputs and for outputs separately.
 - **`position` is the exception.** It takes no location.
 	- In the result of `vert` it is where the vertex is on screen, in clip space. It is a `Vec4` of `Num32`, and the result must have it.
@@ -163,6 +166,7 @@ struct V3D<T> @GLSL("vec3")
 	- On an `init` it is the type's own constructor, and the name is the type's. The type must have `@GLSL` as well.
 - A function without `@GLSL` is written out for the stage as any other, also when its type has `@GLSL`.
 - **Two types with the same `@GLSL` name and the same kind of number are one type to a stage.** A value of one passes as the other where `@autoCast` allows it in the program (`Color` as a `Vec4`), and is written as it is. Any other `@autoCast` between structs is refused in a stage, since it reads the bytes of one type as another.
+- `RGBA` is marked `vec4` too, with `toColor()` as its only function in a stage ("Stages").
 - The library marks `Vec2`, `Vec3`, `Vec4`, `Color` (a `vec4`), `Mat3` and `Mat4` with their constructors, operators, `dot`, `cross`, `length`, `lerp` and `transform`, and the functions of a number: `abs`, `min`, `max`, `clamp`, `floor`, `ceil`, `sqrt`, `pow`, `exp`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`.
 
 ## What a build writes

@@ -11,6 +11,7 @@ internal sealed class ShaderSlot
 	internal List<IrLocal>? parts; // The fields of a vector, in order; null for a number.
 	internal int location; // -1 for the position.
 	internal bool isPosition => this.location == -1;
+	internal bool isByteUnit; // An `RGBA`: four bytes in the vertex, read by the stage as four numbers from 0 to 1.
 
 	internal int count => this.parts == null ? 1 : this.parts.Count;
 }
@@ -221,6 +222,13 @@ internal sealed class ShaderStage
 				throw this.refuse(function, statement, $"hold a `{type.name}`; its numbers are `Int32`, `UInt32` and `Num32`");
 
 			case IrTypeKind.Struct:
+				if (this.isByteVector(type))
+				{
+					// Its bytes are not numbers of a stage: it is held whole, as what the shader language reads it as.
+					if (this.kind != vertex) throw this.refuse(function, statement, "hold an `RGBA`: it is a field of the struct `vert` takes, and nowhere else in a shader");
+					if (!this.fields.ContainsKey(type.name!)) this.fields[type.name!] = this.lowering.structFields(type)!;
+					return;
+				}
 				this.addStruct(function, statement, type);
 				return;
 
@@ -246,7 +254,12 @@ internal sealed class ShaderStage
 		var fields = this.lowering.structFields(type);
 		if (fields == null) throw this.refuse(function, statement, $"hold a `{symbol}`: it is not a struct of numbers");
 		this.fields[symbol] = fields;
-		foreach (var field in fields) this.checkType(function, statement, field.type, false);
+		foreach (var field in fields)
+		{
+			if (this.isByteVector(field.type) && !this.isVertexInput(symbol))
+				throw this.refuse(function, statement, $"hold an `RGBA` in `{symbol}`: it is a field of the struct `vert` takes, and nowhere else in a shader");
+			this.checkType(function, statement, field.type, false);
+		}
 		// A type the shader language has itself is not declared.
 		if (this.shaderName(type) == null) this.structs.Add(type);
 	}
@@ -461,6 +474,8 @@ internal sealed class ShaderStage
 			case IrPlaceKind.Field:
 				if (place.parent!.kind == IrPlaceKind.Global && (this.isLibraryType(place.parent.type, "Buffer") || this.isLibraryType(place.parent.type, "Texture2D")))
 					throw this.refuse(function, statement, $"read a part of `{this.globalName(place.parent.symbol!)}`: a buffer is read with `get(index)` and a texture with `sample(at)`");
+				if (this.isByteVector(place.parent!.type))
+					throw this.refuse(function, statement, "read or write a part of an `RGBA`: a stage has it as numbers from 0 to 1, which `toColor()` gives");
 				this.checkPlace(function, statement, place.parent!);
 				return;
 
@@ -546,6 +561,31 @@ internal sealed class ShaderStage
 		return define != null && home != null && define.nameToken.isText(name) && home.nameToken.isText("GPU") && home.ownModule == Compiler.ezModule;
 	}
 
+	// A color of four bytes (`RGBA`): a struct the shader language has as `vec4`, made of four unsigned bytes.
+	// A vertex holds it in 4 bytes and the vertex stage reads it as four numbers from 0 to 1.
+	internal bool isByteVector(IrType type)
+	{
+		if (type.kind != IrTypeKind.Struct || this.shaderName(type) != "vec4") return false;
+		var parts = this.lowering.structFields(type);
+		if (parts == null || parts.Count != 4) return false;
+		foreach (var part in parts)
+		{
+			if (part.type.kind != IrTypeKind.Primitive || part.type.size != 1 || part.type.numeric != IrNumeric.Unsigned) return false;
+		}
+		return true;
+	}
+
+	// Whether the struct is the one the vertex stage takes its inputs in.
+	private bool isVertexInput(string symbol)
+	{
+		if (this.kind != vertex) return false;
+		foreach (var parameter in this.entry.parameters)
+		{
+			if (parameter.type.kind == IrTypeKind.Struct && parameter.type.name == symbol) return true;
+		}
+		return false;
+	}
+
 	private List<IrLocal>? vectorParts(IrType type)
 	{
 		if (type.kind != IrTypeKind.Struct) return null;
@@ -581,11 +621,19 @@ internal sealed class ShaderStage
 			return slot;
 		}
 
+		if (this.isByteVector(type))
+		{
+			slot.parts = this.lowering.structFields(type)!;
+			slot.component = slot.parts[0].type;
+			slot.isByteUnit = true;
+			return slot;
+		}
+
 		slot.parts = this.vectorParts(type);
 		if (slot.parts == null)
 		{
 			var which = name == "" ? $"The result of `{this.name()}`" : $"`{name}` of {owner}";
-			throw new Compiler.Error($"{which} is not a number or a vector (`Num32`, `Int32`, `UInt32`, `Vec2`, `Vec3`, `Vec4`), which is what goes into and out of a shader stage: {this.token.toError()}" + Compiler.guide("shader"));
+			throw new Compiler.Error($"{which} is not a number or a vector (`Num32`, `Int32`, `UInt32`, `Vec2`, `Vec3`, `Vec4`, or an `RGBA` in what `vert` takes), which is what goes into and out of a shader stage: {this.token.toError()}" + Compiler.guide("shader"));
 		}
 		slot.component = slot.parts[0].type;
 		return slot;

@@ -1,0 +1,57 @@
+using Ez.Math
+
+# An `RGBA` is a color in four bytes. The struct `vert` takes may hold one: the vertex keeps its four bytes and
+# the stage reads it as numbers from 0 to 1, with `toColor()`.
+module Shaders
+{
+	module Tinted GPU.Shader
+	{
+		struct Vertex { var me.position Vec3  var me.color RGBA  var me.uv Vec2 }
+		struct Surface { var me.position Vec4  var me.color Vec4 }
+
+		func vert(vertex Vertex) Surface
+		{
+			var surface Surface
+			var tint = vertex.color
+			surface.position = Vec4(vertex.position, 1.0)
+			surface.color = tint.toColor()
+			return surface
+		}
+
+		func frag(surface Surface) Vec4 { return surface.color }
+	}
+}
+
+func check(shader GPU.Shader)
+{
+	# The color takes 4 bytes of the vertex, and what follows starts right after it.
+	var color = shader.vertexInput(1)
+	if color.kind != GPU.NumberKind.byteUnit { C.Lib.exit(10) }
+	if color.count != 4 { C.Lib.exit(11) }
+	if color.offset != 12 { C.Lib.exit(12) }
+	if shader.vertexInput(2).offset != 16 { C.Lib.exit(13) }
+	if shader.vertexSize() != 24 { C.Lib.exit(14) }
+}
+
+init main()
+{
+	# To bytes and back: a part outside 0 to 1 is held at the end.
+	var packed = RGBA(Color(1.0, 0.5, 0.0, 2.0))
+	if packed.r != 255 or packed.g != 128 or packed.b != 0 or packed.a != 255 { C.Lib.exit(1) }
+	if packed != RGBA(255, 128, 0) { C.Lib.exit(2) }
+	var back = packed.toColor()
+	if back.r != 1.0 or back.b != 0.0 { C.Lib.exit(3) }
+	var low = RGBA(Color(-1.0, 0.0, 0.0))
+	if low.r != 0 { C.Lib.exit(4) }
+	if Int::RGBA.memSize != 4 { C.Lib.exit(5) }
+
+	# The stage as a function of the program gives the same color a GPU would read.
+	var vertex Shaders.Tinted.Vertex
+	vertex.position = Vec3(1, 2, 3)
+	vertex.color = RGBA(255, 0, 0)
+	var surface = Shaders.Tinted.vert(vertex)
+	if surface.color.x != 1.0 or surface.color.y != 0.0 or surface.color.w != 1.0 { C.Lib.exit(6) }
+
+	check(Shaders.Tinted)
+	IO.print("`packed.r` `packed.g` `packed.b` `packed.a`")
+}

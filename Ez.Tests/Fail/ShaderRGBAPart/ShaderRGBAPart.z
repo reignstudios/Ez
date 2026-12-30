@@ -1,0 +1,18 @@
+using Ez.Math
+
+# A stage does not read a part of an `RGBA`: there it is a number from 0 to 1, and in the program a byte.
+module Effect GPU.Shader
+{
+	struct Vertex { var me.position Vec3  var me.color RGBA }
+	struct Surface { var me.position Vec4  var me.red Num32 }
+
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = Vec4(vertex.position, 1.0)
+		surface.red = Num32::vertex.color.r
+		return surface
+	}
+}
+
+init main() { }

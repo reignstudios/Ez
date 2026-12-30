@@ -216,6 +216,7 @@ public class Module : KeyDefine
 		text.Append("\t\tvar kind = shaderInput_(index, 0)\n");
 		text.Append("\t\tif kind == 1 { found.kind = Ez.GPU.NumberKind.signed }\n");
 		text.Append("\t\tif kind == 2 { found.kind = Ez.GPU.NumberKind.unsigned }\n");
+		text.Append("\t\tif kind == 3 { found.kind = Ez.GPU.NumberKind.byteUnit }\n");
 		text.Append("\t\tfound.count = shaderInput_(index, 1)\n");
 		text.Append("\t\tfound.offset = shaderInput_(index, 2)\n");
 		text.Append("\t\treturn found\n\t}\n}\n");
