@@ -98,3 +98,16 @@ object Context
 		return me.isResized
 	}
 }
+
+# The window and the GPU device of the program, which Rain keeps: `Rain.open("Game", 1280, 720, 0)` first of
+# all, and `Rain.context` from then on. Rain keeps it so that what Rain holds for the program, such as the
+# files `Rain.Assets` has loaded, is destroyed before it.
+#
+# A program has one. (A second window would be a `Context` the program holds itself, which nothing of
+# `Rain.Assets` can be made on yet.)
+var context Context
+
+func open(name const C.Char*, w Int, h Int, flags SDL.WindowFlags)
+{
+	context = Context(name, w, h, flags)
+}

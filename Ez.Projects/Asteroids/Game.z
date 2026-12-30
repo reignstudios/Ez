@@ -5,9 +5,13 @@ def shaderBasePath = "bin/Shaders"
 
 init main()
 {
-	var context = Context("Asteroids", 1280, 720, 0)
-	var mesh = Assets.MeshFile(context, "Media/Models/PlayerShip_001.glb")
-	var rock = Assets.MeshFile(context, "Media/Models/Astroid_001.gltf")
+	# Rain keeps the window and the GPU device, and with them what it loads for the game.
+	Rain.open("Asteroids", 1280, 720, 0)
+	ref context = Rain.context
+	
+	# Each model file is loaded once and kept by `Assets`.
+	ref mesh = Assets.Meshes.get("Media/Models/PlayerShip_001.glb")
+	ref rock = Assets.Meshes.get("Media/Models/Astroid_001.gltf")
 	
 	var albedoMap = Texture.load(context.device, "Media/Textures/rock_boulder_dry_diff_4k.jpg") !? {
 		fault Problem("Could not load the rock albedo map: `SDL.getError()`")
@@ -49,7 +53,7 @@ func run(
 	var smoke = SmokeTrail.Trail(context, Shaders.Smoke, SmokeTrail.smokeCount) !? fatal "Smoke failed."
 	var lasers = SmokeTrail.Trail(context, Shaders.Lasers, Laser.capacity) !? fatal "Lasers failed."
 	var debris = SmokeTrail.Trail(context, Shaders.RockDust, RockDust.capacity) !? fatal "Debris failed."
-	var projectile = Assets.MeshFile(context, "Media/Models/Projectile_Laser_001.glb")
+	ref projectile = Assets.Meshes.get("Media/Models/Projectile_Laser_001.glb")
 	
 	flightLoop(
 		context, pipe, mesh, rock, rockBatch,

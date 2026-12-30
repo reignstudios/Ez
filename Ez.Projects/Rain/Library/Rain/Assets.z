@@ -1,11 +1,62 @@
 using Ez.Math
 
-# What a program loads from files.
+# What a program loads from files, each file once.
 #
-#	var rock = Assets.MeshFile(context, "Media/Models/Rock.gltf")
+#	Rain.open("Game", 1280, 720, 0)
+#	...
+#	ref rock = Assets.Meshes.get("Media/Models/Rock.gltf")
+#
+# The first `get` of a path loads the file, on `Rain.context`. Every later one, anywhere in the program, gives
+# the same mesh. `Assets` owns what it loaded until the program ends, so nothing is handed from function to
+# function.
 #
 # A file that is missing or cannot be read is a fault, with the path: a program cannot go on without its media.
-# A program that names `Assets.MeshFile` is built with Assimp, which reads the files ('libs/Assimp').
+# A program that names `Assets.Meshes` is built with Assimp, which reads the files ('libs/Assimp').
+
+# One table of loaded files for a type. `T` is made from a context and a path: `T(context, path)`.
+module Resources<T>
+{
+	# The files are a chain, the last loaded first. A `List<Entry>` would be the plain form; see `first`.
+	object Entry
+	{
+		var me.path Text
+		var me.item T
+		var me.next Entry?
+		
+		init(path Text)
+		{
+			me.path = copy path
+			me.next = nil
+			me.item = T(Rain.context, path)
+		}
+	}
+	
+	# TODO: a `List<Entry>`. A list of a type of this module is written into the module of `List`, which then
+	# counts as using this module, and so does Rain, which uses `List`. The table could then be destroyed
+	# after `Rain.context`, and `@needs(Context)` refuses it ('TODO.md', where a generic type is emitted).
+	var first Entry? = nil
+	var loaded Count @private = 0
+	
+	func get(path Text) ref T
+	{
+		ref entry = first
+		for entry != nil {
+			if entry.path == path { return entry.item }
+			entry = entry.next
+		}
+		
+		out added = Entry(path)
+		added.next = take first
+		first = take added
+		loaded += 1
+		return first.item
+	}
+	
+	# How many files are loaded.
+	func count() Count { return loaded }
+}
+
+module Meshes = Resources<MeshFile>
 
 # The first mesh of a model file, as a mesh that can be drawn: a `MeshResource3D` with the vertices of
 # `StandardVertex3D`. At most 65536 vertices.
