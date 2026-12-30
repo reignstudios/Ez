@@ -1,6 +1,8 @@
-# PLAN_ASTEROIDS
+# Asteroids: the plan
 
-A first draft (2026-12-30), written before the project has a folder. It moves there as `PLAN.md` when the folder is made. Nothing in it is decided unless it says so.
+Begun 2026-12-30 as `PLAN_ASTEROIDS.md`, and moved here when the game got its folder the same day. Nothing in it is decided unless it says so.
+
+**The game is this folder**, `Ez.Projects/Asteroids` (Philip, "for now"): a copy of the example `Ez.Projects/Rain/Examples/Astroids` as it was on 2026-12-30, with only its paths and its window title changed. `ez build Game` here, from PowerShell. The example stays as it is and is not worked on. Where this file says "the example" for a step still to do, the work happens here.
 
 ## 1. The goal, in Philip's words (2026-12-30)
 
@@ -13,7 +15,7 @@ A first draft (2026-12-30), written before the project has a folder. It moves th
 
 ## 2. What the game is today
 
-`Ez.Projects/Rain/Examples/Astroids`, about 1400 lines, of which 400 are shaders.
+About 1400 lines, of which 400 are shaders.
 
 - **One function holds the frame** (`flightLoop` in `Game.z`, 200 lines, 16 parameters). It reads input, moves the ship, moves the rocks, uploads, dispatches compute, and draws, in that order, with raw SDL calls throughout.
 - **Rocks**: `Block<RockMotion>` of 2048 structs. Each frame a loop moves and wraps them around the camera and writes a `RockInstance` (position, scale, rotation as angles) into a mapped transfer buffer. A copy pass uploads it, a compute shader (`Shaders.RockField`) tidies it, and one instanced draw reads it as a vertex storage buffer.
@@ -108,6 +110,7 @@ In Rain this is one type that owns the three buffers and the two pipelines, with
 - So 7.1 stands as planned, and phase C is not a risk for speed. The loop is a tenth to a half of a millisecond either way; most of it is the arithmetic (a quaternion and three `atan`/`asin` a rock), not how the rocks are stored.
 - Not measured: entities of several types in one loop, entities that come and go while it runs, and the upload itself.
 - Seen in passing: the plain build is slower than `-debug` here (about 465 against 270). Not looked into.
+- The program that measured this was not kept. The loop is `flightLoop`'s own, so it is quick to write again.
 
 **A shader written in Ez has no shared counter.** A stage reaches a buffer only through `get` and `set` of a whole record (`Shaders.md`, "Buffers and textures"), and nothing in the compiler writes an atomic operation. Two work items that both add to a count would lose adds. So the packed cull of 7.2 needs a small language and library feature first. A draft of the rule, to be agreed before any compiler work:
 
@@ -149,8 +152,9 @@ Each ends with something to run. The order inside a phase can change; the phases
 
 | Phase | What | Philip checks |
 |---|---|---|
-| **A. Batch** | In the example: the instance batch and the frame phases as Rain types, the rocks still a `Block` | The game looks and runs as before |
-| **B. Folder** | The game copied to its own project with this file as `PLAN.md`; leftovers cleaned (own depth resize, `Camera3D`, material, mesh import in Rain) | Builds and runs from the new place; the example is untouched |
+| **Folder** (done 2026-12-30) | The game copied to its own project with this file as `PLAN.md` | Builds and runs from the new place; the example is untouched |
+| **A. Batch** | The instance batch and the frame phases as Rain types, the rocks still a `Block` | The game looks and runs as before |
+| **B. Leftovers** | Its own depth resize, `Camera3D`, a material, the mesh import in Rain | Same picture, less code in the game |
 | **C. Rocks as entities** | `all` loops for motion and submit; the frame rate measured against phase A | Same picture; the numbers |
 | **D. Cull and indirect** | The compute cull and the indirect draw | A counter of drawn rocks on screen that falls when turning away from the field |
 | **E. Shots and hits** | Shots as entities; hits by a grid or a nested loop; a rock that breaks into smaller ones | Shooting a rock splits it |
@@ -163,18 +167,18 @@ Particles (4.3) move into Rain in phase B or beside C; nothing waits on them.
 
 ## 10. Still open
 
-1. **Where the game lives and its name**: `Ez.Projects/Asteroids`? The example folder is spelled `Astroids`.
+1. ~~Where the game lives and its name.~~ Decided: `Ez.Projects/Asteroids`, for now.
 2. **Is the instance a fixed struct of Rain or the game's own?** I lean to the game's own with a small required head (place and radius), so that Rain's cull pass can read any batch.
-3. **Does phase A come before the folder?** I would do it inside the example, so the copy starts from a game that is half on Rain already. The other way keeps the example frozen as it is today.
+3. ~~Does phase A come before the folder?~~ The folder came first, since Philip named it and wants the example kept. Phase A happens here.
 4. **What turns an editor build on**: a `[Defs]` value, a build mode of its own, or a second entry module that adds the tools to the same game.
 
 ## 11. For the session that continues
 
 What a new session cannot know from the code alone.
 
-**State.** Nothing of this plan is built. The two probes of section 7 are done and written there; the counter for the cull pass is a draft that Philip has not agreed to. All four questions of section 10 are open, and Philip has not seen the phases of section 9 before this file was written, so they are a proposal. The first thing to do is to ask him about section 10, points 1 and 3, since they decide where phase A happens.
+**State.** The game has its folder and builds and runs from it; nothing else of this plan is built. Open in section 10: points 2 and 4, and Philip has not confirmed the phases. The two probes of section 7 are done and written there; the counter for the cull pass is a draft that Philip has not agreed to. All four questions of section 10 are open, and Philip has not seen the phases of section 9 before this file was written, so they are a proposal. Phase A is next.
 
-**The game today.** `Ez.Projects/Rain/Examples/Astroids`, built with `ez build Game` in that folder, from PowerShell (anything that builds C). Its window is not resizable. It needs `glslangValidator` for the shaders and Assimp from `Ez.Projects/libs`. A missing media file or shader now ends as `Unhandled fault: Problem: <what SDL says>`.
+**The game today.** `Ez.Projects/Asteroids`, built with `ez build Game` in that folder, from PowerShell (anything that builds C). Its window is not resizable. It needs `glslangValidator` for the shaders and Assimp from `Ez.Projects/libs`. A missing media file or shader now ends as `Unhandled fault: Problem: <what SDL says>`.
 
 **What changed in Rain on 2026-12-30 that the game does not use yet.**
 

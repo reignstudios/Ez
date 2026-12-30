@@ -1,0 +1,120 @@
+def smokeCount UInt32 = 512
+
+struct SmokeUniforms
+{
+	var me.count UInt32
+	var me.start UInt32
+	var me.spawn UInt32
+	var me.padding UInt32
+	var me.timing Vec4
+	var me.position Vec4
+	var me.velocity Vec4
+	var me.rotation Vec4
+}
+
+piece Trail
+{
+	var me.capacity UInt32
+	var me.bytes UInt32
+	var me.device SDL.GPUDevice*
+	var me.pipeline ComputePipe
+	var me.instances BufferResource
+	var me.state BufferResource
+	var me.cursor UInt32
+	var me.elapsed Num
+	var me.remainder Num
+
+	init(context Context, shader Ez.GPU.Shader, capacity UInt32)
+	{
+		me.device = context.device
+		me.capacity = capacity
+		me.bytes = capacity * 2 * UInt32::Vec4.memSize
+		me.cursor = 0
+		me.elapsed = 0
+		me.remainder = 0
+		me.pipeline = ComputePipe(me.device, "bin/Shaders", shader)
+		me.instances = BufferResource(me.device, SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
+		me.state = BufferResource(me.device, SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
+		
+		if !me.clear() { fail }
+	}
+
+	func me.clear() Bool
+	{
+		var transfer = TransferResource(me.device, me.bytes)
+		var data = transfer.map(false)
+		if !data { return false }
+		
+		C.String.memset(data, 0, me.bytes)
+		transfer.unmap()
+		
+		var command = SDL.acquireGPUCommandBuffer(me.device)
+		if !command { return false }
+		
+		var pass = SDL.beginGPUCopyPass(command)
+		var source = SDL.GPUTransferBufferLocation(transfer.gpu, 0)
+		var instances = SDL.GPUBufferRegion(me.instances.gpu, 0, me.bytes)
+		var state = SDL.GPUBufferRegion(me.state.gpu, 0, me.bytes)
+		SDL.uploadToGPUBuffer(pass, source, instances, false)
+		SDL.uploadToGPUBuffer(pass, source, state, false)
+		SDL.endGPUCopyPass(pass)
+		
+		return SDL.submitGPUCommandBuffer(command)
+	}
+
+	func me.update(command SDL.GPUCommandBuffer*, flight Player.Flight, dt Num)
+	{
+		var rate Num = 0
+		var speed Num = 128
+		
+		if flight.boosting {
+			rate = 42
+			speed = 256
+		}
+		else flight.throttle > 0 {
+			rate = 10 + 16 * flight.throttle
+		}
+		
+		me.remainder = me.remainder + rate * dt
+		
+		var count = UInt32::me.remainder
+		me.remainder = me.remainder - count
+		me.elapsed = me.elapsed + dt
+		
+		var forward = flight.basis.z
+		var position = flight.position
+		var velocity = flight.velocity
+		var origin = Vec4(position - forward)
+		var motion = Vec4(velocity * 0.25 - forward * speed)
+		
+		me.dispatch(command, dt, count, 0, origin, motion, Vec4.zero)
+	}
+
+	func me.dispatch(command SDL.GPUCommandBuffer*, dt Num, count UInt32, radius Num, origin Vec4, motion Vec4, rotation Vec4)
+	{
+		var uniforms SmokeUniforms
+		uniforms.count = me.capacity
+		uniforms.start = me.cursor
+		uniforms.spawn = count
+		uniforms.padding = 0
+		uniforms.timing = Vec4(dt, me.elapsed, radius, 0)
+		uniforms.position = origin
+		uniforms.velocity = motion
+		uniforms.rotation = rotation
+		me.cursor = (me.cursor + count) % me.capacity
+		
+		var bindingBlock = Block<SDL.GPUStorageBufferReadWriteBinding>(2)
+		var bindings SDL.GPUStorageBufferReadWriteBinding[] = bindingBlock.items
+		
+		bindings[0].buffer = me.instances.gpu
+		bindings[0].cycle = false
+		bindings[1].buffer = me.state.gpu
+		bindings[1].cycle = false
+		
+		var pass = SDL.beginGPUComputePass(command, nil, 0, bindings, 2)
+		SDL.bindGPUComputePipeline(pass, me.pipeline.gpu)
+		SDL.pushGPUComputeUniformData(command, 0, uniforms, UInt32::SmokeUniforms.memSize)
+		SDL.dispatchGPUCompute(pass, me.capacity / 64, 1, 1)
+		SDL.endGPUComputePass(pass)
+	}
+}
