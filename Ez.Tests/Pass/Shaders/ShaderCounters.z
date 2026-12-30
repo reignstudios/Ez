@@ -1,0 +1,69 @@
+using Ez.Math
+
+# `GPU.Counters`: counts the work items of a compute stage share. `add` gives what a count held before,
+# so a stage packs the records it keeps one after another.
+struct Rock { var me.place Vec4 }
+
+module Cull GPU.Shader
+{
+	var rocks GPU.Buffer<Rock>
+	var kept GPU.Buffer<Rock>
+	var drawn GPU.Counters
+
+	# What the program hands over: here memory of its own, since it runs the stage itself.
+	func use(field Rock[], packed Rock[], counts UInt32[])
+	{
+		rocks.items = field
+		rocks.count = 4
+		kept.items = packed
+		kept.count = 4
+		drawn = GPU.Counters(counts, 5)
+	}
+
+	func comp(index GPU.WorkIndex)
+	{
+		var rock = rocks.get(index.x)
+		if rock.place.x >= 0.0 {
+			var slot = drawn.add(1, 1)
+			kept.set(Int32::slot, rock)
+		}
+		drawn.add(0, 1)
+	}
+}
+
+# `rocks` is only read; `kept` and `drawn` are written.
+func check(shader GPU.Shader)
+{
+	var comp = shader.resources(GPU.Stage.comp)
+	if comp.storageBuffers != 1 { C.Lib.exit(4) }
+	if comp.writtenBuffers != 2 { C.Lib.exit(5) }
+}
+
+init main()
+{
+	var field = Rock[]::C.Lib.malloc(4 * C.sizeof(Rock))
+	var packed = Rock[]::C.Lib.malloc(4 * C.sizeof(Rock))
+	var counts = UInt32[]::C.Lib.malloc(5 * C.sizeof(UInt32))
+	for i = Int32.countTo(4) {
+		var rock Rock
+		rock.place = Vec4(Num::i - 1.5, 0.0, 0.0, 1.0)
+		field[Count::i] = rock
+	}
+	for i = Int32.countTo(5) { counts[Count::i] = 0 }
+
+	Cull.use(field, packed, counts)
+
+	# The stage as a function of the program: every item in turn.
+	for i = Int32.countTo(4) {
+		var index GPU.WorkIndex
+		index.x = i
+		Cull.comp(index)
+	}
+
+	if Cull.drawn.get(0) != 4 { C.Lib.exit(1) }
+	if Cull.drawn.get(1) != 2 { C.Lib.exit(2) }
+	if packed[0].place.x != 0.5 or packed[1].place.x != 1.5 { C.Lib.exit(3) }
+
+	check(Cull)
+	IO.print("kept `Cull.drawn.get(1)` of `Cull.drawn.get(0)`")
+}

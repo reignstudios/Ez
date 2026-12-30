@@ -68,6 +68,35 @@ struct Buffer<T>
 	func me.set(index Int32, value T) { me.items[Count::index] = value }
 }
 
+# Counts that the work items of a compute stage share, as a variable of a shader module: `var drawn GPU.Counters`.
+# `add` is safe when many items do it at once, which `get` followed by `set` is not. A count and the records it
+# counts are how a stage packs what it keeps: `kept.set(Int32::drawn.add(0, 1), record)`.
+# In the program it refers to the numbers in memory, and `add` is a plain add.
+struct Counters
+{
+	var me.items UInt32[]
+	var me.count Int32
+
+	init(items UInt32[], count Int32)
+	{
+		me.items = items
+		me.count = count
+	}
+
+	func me.get(index Int32) UInt32 { return me.items[Count::index] }
+
+	# In a shader only a compute stage writes one, with `set` or `add`.
+	func me.set(index Int32, value UInt32) { me.items[Count::index] = value }
+
+	# Adds `amount` to a count, and gives what it held before.
+	func me.add(index Int32, amount UInt32) UInt32
+	{
+		var before = me.items[Count::index]
+		me.items[Count::index] = before + amount
+		return before
+	}
+}
+
 # A picture the program hands to a stage, as a variable of a shader module: `var albedo GPU.Texture2D`.
 # A stage reads it with `sample`. The program has no pixels behind it, so there `sample` gives black.
 struct Texture2D

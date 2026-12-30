@@ -97,6 +97,7 @@ internal sealed class ShaderStage
 	internal IrLocal? workIndex; // The `GPU.WorkIndex` parameter of a compute stage, when it has one.
 	internal const string bufferSet = "set";
 	internal const string bufferGet = "get";
+	internal const string counterAdd = "add"; // `GPU.Counters.add`: an add that many work items may do at once.
 	internal const string textureSample = "sample";
 
 	// A function of `Ez.GPU` that a stage does not call as a function: reading a buffer, sampling a texture.
@@ -112,6 +113,9 @@ internal sealed class ShaderStage
 		if (home == null || !home.nameToken.isText("GPU") || home.ownModule != Compiler.ezModule) return null;
 		if (owner.nameToken.isText("Buffer") && define.nameToken.isText(bufferGet)) return bufferGet;
 		if (owner.nameToken.isText("Buffer") && define.nameToken.isText(bufferSet)) return bufferSet;
+		if (owner.nameToken.isText("Counters") && define.nameToken.isText(bufferGet)) return bufferGet;
+		if (owner.nameToken.isText("Counters") && define.nameToken.isText(bufferSet)) return bufferSet;
+		if (owner.nameToken.isText("Counters") && define.nameToken.isText(counterAdd)) return counterAdd;
 		if (owner.nameToken.isText("Texture2D") && define.nameToken.isText(textureSample)) return textureSample;
 		return null;
 	}
@@ -332,10 +336,10 @@ internal sealed class ShaderStage
 			{
 				if (this.kind != fragment) throw this.refuse(function, statement, $"call `GPU.discard`: only `{fragment}` has a pixel to leave out");
 			}
-			else if (intrinsic == bufferSet)
+			else if (intrinsic == bufferSet || intrinsic == counterAdd)
 			{
 				// Writing a record changes what the program handed over, which only a compute stage may do.
-				if (this.kind != compute) throw this.refuse(function, statement, $"write a buffer: only `{compute}` does, with `set`");
+				if (this.kind != compute) throw this.refuse(function, statement, $"write a buffer: only `{compute}` does, with `set` or `add`");
 				var receiver = statement.arguments[0];
 				if (receiver.kind == IrValueKind.AddressOf && receiver.place!.kind == IrPlaceKind.Global && !this.writtenBuffers.Contains(receiver.place.symbol!))
 					this.writtenBuffers.Add(receiver.place.symbol!);
@@ -449,7 +453,7 @@ internal sealed class ShaderStage
 			case IrPlaceKind.Global:
 				if (!this.moduleGlobals.Contains(place.symbol!))
 					throw this.refuse(function, statement, $"reach `{place.symbol}`, a variable of another module");
-				var isBuffer = this.isLibraryType(place.type, "Buffer");
+				var isBuffer = this.isLibraryType(place.type, "Buffer") || this.isLibraryType(place.type, "Counters");
 				if (isBuffer || this.isLibraryType(place.type, "Texture2D"))
 				{
 					var held = isBuffer ? this.buffers : this.textures;
@@ -472,7 +476,7 @@ internal sealed class ShaderStage
 				return;
 
 			case IrPlaceKind.Field:
-				if (place.parent!.kind == IrPlaceKind.Global && (this.isLibraryType(place.parent.type, "Buffer") || this.isLibraryType(place.parent.type, "Texture2D")))
+				if (place.parent!.kind == IrPlaceKind.Global && (this.isLibraryType(place.parent.type, "Buffer") || this.isLibraryType(place.parent.type, "Counters") || this.isLibraryType(place.parent.type, "Texture2D")))
 					throw this.refuse(function, statement, $"read a part of `{this.globalName(place.parent.symbol!)}`: a buffer is read with `get(index)` and a texture with `sample(at)`");
 				if (this.isByteVector(place.parent!.type))
 					throw this.refuse(function, statement, "read or write a part of an `RGBA`: a stage has it as numbers from 0 to 1, which `Color(rgba)` gives");

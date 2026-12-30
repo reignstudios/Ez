@@ -62,7 +62,7 @@ A build writes `Lit.vert` and `Lit.frag` as GLSL and compiles each to SPIR-V in 
 ## Limits at a glance
 
 - The library's vectors, matrices and number functions are the shader language's own in a stage (`vec3`, `dot`, `v.xyz`). `@GLSL("name")` marks a type or a function of your own the same way.
-- The stages are `vert`, `frag` and `comp`. A compute stage takes a `GPU.WorkIndex`, gives nothing back, and writes a buffer with `set(index, value)`.
+- The stages are `vert`, `frag` and `comp`. A compute stage takes a `GPU.WorkIndex`, gives nothing back, and writes a buffer with `set(index, value)`. Counts that its items share are a `GPU.Counters`, with `add(index, amount)`.
 - Besides uniforms, a module variable can be a `GPU.Buffer<T>`, read with `get(index)`, or a `GPU.Texture2D`, read with `sample(at)`. `vert` may take a `GPU.VertexIndex` for the index of its vertex and instance.
 - A shader module is handed to a function by its name, `load(Shaders.Unlit)`, where the parameter is a `GPU.Shader`. The function asks it for the file of each stage and what the stage binds.
 - The same value describes the struct `vert` takes: `vertexInputCount()`, `vertexInput(index)`, `vertexInputName(index)`, `vertexSize()`, and `vertexLayout()`, one number for all of it. The program fills its vertices with that struct, and a pipeline is laid out from the shader.

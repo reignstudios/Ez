@@ -608,6 +608,23 @@ internal sealed class IrPrinter_GLSL
 			return;
 		}
 
+		if (intrinsic == ShaderStage.counterAdd)
+		{
+			// `atomicAdd` gives what the count held before, which the stage may leave unused.
+			if (arguments.Length < 3) throw this.stage.refuse(this.function, statement, "call `add` without an amount");
+			if (statement.place != null)
+			{
+				this.writePlace(writer, statement.place);
+				writer.Write(" = ");
+			}
+			writer.Write($"atomicAdd({identifier(receiver.symbol!)}[");
+			this.writeValue(writer, arguments[1], false);
+			writer.Write("], ");
+			this.writeValue(writer, arguments[2], false);
+			writer.WriteLine(");");
+			return;
+		}
+
 		var result = statement.place;
 		if (result == null && arguments[arguments.Length - 1].kind == IrValueKind.AddressOf) result = arguments[arguments.Length - 1].place;
 		if (result == null) throw this.stage.refuse(this.function, statement, $"call `{intrinsic}` without using what it gives");

@@ -121,6 +121,11 @@ func comp(index GPU.WorkIndex)
 - **`comp` is run once for each item of the work the program asks for.** It has no inputs and gives nothing back: it reads uniforms, buffers and textures, and writes buffers.
 - **It takes a `GPU.WorkIndex`, or nothing.** `index.x`, `index.y` and `index.z` say which item this run is for, each an `Int32` from 0. Any other parameter, or a result, is an error.
 - **`buffer.set(index, value)` writes a record.** A buffer the stage calls `set` on is one it writes; the others it only reads. In `vert` and `frag`, `set` is an error.
+- **`GPU.Counters` holds counts the items share**: `var drawn GPU.Counters`, a buffer of `UInt32`.
+	- `counters.add(index, amount)` adds to a count and gives what it held before. It is whole: when many items add to one count at once, no add is lost, which `get` followed by `set` does not promise.
+	- A count and the records it counts are how a stage packs what it keeps, one after another: `kept.set(Int32::drawn.add(0, 1), record)`. The order the records land in is not fixed.
+	- `get` and `set` are as on a buffer. A `Counters` the stage calls `add` or `set` on is one it writes. In `vert` and `frag`, `add` is an error, as `set` is.
+	- In the program a `Counters` refers to the numbers in memory, and `add` is a plain add.
 - **Items are run in groups of 64 along `x`**, which is `workGroup` in `resources(GPU.Stage.comp)`. The program asks for a number of groups, so a stage may be run for an item past the end of its data, and checks its index against a count it is handed.
 - **Bindings**: the buffers the stage writes count from 0 among themselves, in the order the module declares them. Textures and the buffers it only reads count together as in the other stages. Uniforms count for themselves.
 - A shader module may have `comp` alongside `vert` and `frag`, or alone.

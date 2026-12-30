@@ -55,6 +55,7 @@ The order of work is in `PLAN_ALL.md`. These items are what the built steps left
 
 Pointers and `const`:
 
+- [ ] A generic type of another module cannot be constructed by its path: `GPU.Buffer<Rock>(items, 4)` stops with "Failed to resolve define: No owning Scope - `Rock`" (found 2026-12-30). `Pass/Shaders/ShaderCounters` sets the fields instead; write it with the constructor once this works.
 - [ ] A field read from a constructed value in a condition, `if RGBA(color).r != 0 { ... }`, passes `ez check` and stops the build with "Cannot lower function (bare member)" (found 2026-12-30). With the value in a local first it works.
 - [ ] A `T*` <- `T[]` mix inside a generic type is now caught when the type is specialized, but the message is "Cannot assign `Int` to `Int` in generic specialization": it does not name the pointer kinds.
 - [ ] `Lowering.coerce` still ends with a silent `return value` for pointer mismatches; the pointer-kind check lives in the resolve pass only.

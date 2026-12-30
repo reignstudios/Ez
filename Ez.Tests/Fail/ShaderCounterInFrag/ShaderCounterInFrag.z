@@ -1,0 +1,16 @@
+using Ez.Math
+
+# Only a compute stage adds to a count.
+module Effect GPU.Shader
+{
+	struct Surface { var me.position Vec4 }
+	var seen GPU.Counters
+
+	func frag(surface Surface) Vec4
+	{
+		seen.add(0, 1)
+		return surface.position
+	}
+}
+
+init main() { }
