@@ -2,7 +2,7 @@
 
 Begun 2026-12-30 as `PLAN_ASTEROIDS.md`, and moved here when the game got its folder the same day. Nothing in it is decided unless it says so.
 
-**The game is this folder**, `Ez.Projects/Asteroids` (Philip, "for now"): a copy of the example `Ez.Projects/Rain/Examples/Astroids` as it was on 2026-12-30, with only its paths and its window title changed. `ez build Game` here, from PowerShell. The example stays as it is and is not worked on. Where this file says "the example" for a step still to do, the work happens here.
+**The game is this folder**, `Ez.Projects/Asteroids` (Philip, "for now"): a copy of the example `Ez.Projects/Rain/Examples/Astroids`, which was removed on 2026-12-30 (Philip: not worth keeping for comparison now; it is in the history before commit "Rain examples: Astroids is gone") as it was on 2026-12-30, with only its paths and its window title changed. `ez build Game` here, from PowerShell. The example stays as it is and is not worked on. Where this file says "the example" for a step still to do, the work happens here.
 
 ## 1. The goal, in Philip's words (2026-12-30)
 

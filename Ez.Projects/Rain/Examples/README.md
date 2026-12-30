@@ -6,21 +6,21 @@ Each folder is one program. Build and run it from inside its folder:
 ez run <Name>
 ```
 
-`<Name>` is the name of the folder's `.ini` file: `Demo` in `Shapes`, `Game` in `Astroids`, `Physics`, `Hello`, `Window` in `Events`, `Check` in `Binds`, `Planet` in `Planets`, `Fleet`, and `Skinning` in `Animation`. The GUI examples are grouped in `GUI`: `Menu` in `GUI/Menu`, and `App` in `GUI/Title` and in `GUI/Panels`.
+`<Name>` is the name of the folder's `.ini` file: `Demo` in `Shapes`, `Physics`, `Hello`, `Window` in `Events`, `Check` in `Binds`, `Planet` in `Planets`, `Fleet`, and `Skinning` in `Animation`. The GUI examples are grouped in `GUI`: `Menu` in `GUI/Menu`, and `App` in `GUI/Title` and in `GUI/Panels`.
 
 `Title` is `Menu` with its scene made by the editor tool (`Rain/Editor`, built with `ez build Editor` in its folder). `Title-gen.z` is written from `Title.ini` by `Rain gen Title`, run in the `GUI/Title` folder, and is in the repository. `ez build` and `ez run` write it again first, through `ExecBeforeBuild` in `Title.ini`, so the tool is built once before these examples: the build says so when it is not. `ez run Check` there runs the scene with no window. `Panels` is made the same way from `Desk.ini`: three windows that are dragged by their bars. `Model` (`App` in `GUI/Model`, from `Yard.ini`) draws a ship of parts in 3D with a window that lists the parts and hides or shows each.
 
 ## Input
 
-No example reads the events of SDL itself. Each calls `Events.update()` once a frame and then asks its binds. A bind is an action such as "Fire" that keys and gamepad buttons are mapped to (`Library/Rain/Input-Binds.z`): `isPressed()` while it is held, `justPressed()` and `justReleased()` for the frame it went down or came up in. Every example has a `quit` bind that maps the Escape key and `Events.WindowEvent.quit`, the close button of the window. `Hello` has the shortest use, `Astroids` (`Game/Player.z`) the fullest. `Events` (`ez run Window`) asks what happened to the window directly, with `Events.has(...)`, and prints it. `for event = Input.sdlEvents() { ... }` takes the place of `Events.update()` in a program that must see an event of SDL itself; no example needs it. `ez run Check` in `Binds` presses keys and buttons in code, with no window, and prints what the binds say.
+No example reads the events of SDL itself. Each calls `Events.update()` once a frame and then asks its binds. A bind is an action such as "Fire" that keys and gamepad buttons are mapped to (`Library/Rain/Input-Binds.z`): `isPressed()` while it is held, `justPressed()` and `justReleased()` for the frame it went down or came up in. Every example has a `quit` bind that maps the Escape key and `Events.WindowEvent.quit`, the close button of the window. `Hello` has the shortest use, and the game in `Ez.Projects/Asteroids` (`Game/Player.z`) the fullest. `Events` (`ez run Window`) asks what happened to the window directly, with `Events.has(...)`, and prints it. `for event = Input.sdlEvents() { ... }` takes the place of `Events.update()` in a program that must see an event of SDL itself; no example needs it. `ez run Check` in `Binds` presses keys and buttons in code, with no window, and prints what the binds say.
 
 ## Shaders
 
 The examples load compiled shaders from `bin/Shaders` at run time.
 
-`Hello`, `Shapes`, `Physics`, `Planets` and `Fleet` use a shader written in Ez (`Rain.Graphics.Shaders.VertColor`, in `Library/Rain/Graphics/Shaders-Unlit.z`), which they hand to the render pipe by name. `Menu`, `Title` and `Panels` use `Rain.Shaders.Flat` (`Library/Rain/Shaders-Flat.z`) the same way. `ez build` writes and compiles it with the program, which needs `glslangValidator` on the `PATH`. They have no `SConstruct`.
+`Hello`, `Shapes`, `Physics`, `Planets` and `Fleet` use a shader written in Ez (`Rain.Graphics.Shaders.VertColor`, in `Library/Rain/Graphics/Shaders-Unlit.z`), which they hand to the render pipe by name. `Menu`, `Title` and `Panels` use `Rain.Graphics.Shaders.Flat` (`Library/Rain/Graphics/Shaders-Flat.z`) the same way. `ez build` writes and compiles it with the program, which needs `glslangValidator` on the `PATH`. They have no `SConstruct`.
 
-`Astroids` has its own shaders, also written in Ez (`Game/Shaders.z`): the one that draws its meshes, the one that draws its dust, and five compute stages that move its particles.
+The game in `Ez.Projects/Asteroids`, which began as an example here, has its own shaders, also written in Ez (`Game/Shaders.z`): the one that draws its meshes, the one that draws its dust, and five compute stages that move its particles.
 
 No example has a GLSL file or a `SConstruct`, and none needs `scons`. `bin` is not in the repository, so a fresh checkout has no shaders until `ez build` has run.
 
