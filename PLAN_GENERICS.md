@@ -51,6 +51,8 @@ The line this saves in a program is small (`if !camera { return }`). What it rea
 4. `analyzeCallEffect` does the same replacement at the call it is looking at, before it asks `mayPointAt`.
 5. A call with no receiver to read (an operator, an implied call) keeps today's answer: anything.
 
+**Found in step 0, and not covered above: most drops of a collection are not a call with a receiver.** A local `List<Text>` that ends, or a field of that type in an object that is freed, runs `List<Item>._free` through `destroyCalls`, with no `Call` node at all (81 such in Asteroids). With point 5 as written those keep "anything", and the change would only help `clear()` and `remove()`. They need no receiver: `addDestroyed` reaches that `_free` while it walks a type name that has its arguments (`List<Text>`), and it walks the arguments in the same step. So a destroyed parameter of a function in `destroyCalls` is already covered, as long as the function was added for a type whose arguments were walked. A constructor (`List<Text>()`, 375 calls) has its arguments in the type name it is called by, and can be read like a receiver.
+
 `AllLoopAnalysis.itemHostsOf` already does step 3 for a drop inside an `all` loop, on its own, with its own walker (`addOwned`). That is the proof it works, and a reason to end with one walker (section 5).
 
 ### The `union`
@@ -81,6 +83,26 @@ What I expect, and why:
 
 Where it could go wrong: a generic type that calls itself with a growing argument (`List<List<...>>`) would never settle without the depth guard, and a program with very many distinct collection types makes many pairs.
 
+### Measured (step 0, 2026-12-30)
+
+`ez check Game -flowStats` in `Ez.Projects/Asteroids` (the example `Examples/Astroids` is gone; the game took its place and is larger). Five runs, all within 4 ms of each other:
+
+| | |
+|---|---|
+| The whole of `ez check Game` | 0.68 s |
+| "Resolve statements", the pass the analysis is part of | 0.43 s |
+| `finishFunctionFlow` in all | 0.138 s, a fifth of the check |
+| of that, walking every function body (3 walks) | 0.108 s |
+| of that, carrying effects from callee to caller (5 rounds) | 0.006 s |
+| Functions with a body | 3293, of which 377 belong to a generic type |
+| Functions that destroy "anything" today | 126 |
+| Functions of generic types that are called | 141, on 38 receiver types, in 139 pairs |
+| Calls of one with no receiver | 375 of a constructor (`List<Text>()`), 273 implied (81 of a `_free`, 76 of an `init`, 116 of an operator) |
+
+`ez suite`: 797 tests in 29 s, twice.
+
+What it says about the guess: the loop this plan makes heavier (carrying effects) is 6 ms, under 1% of the check, and 139 pairs is the number of type walks it adds before any are remembered. The walks of the bodies are where the time is, and they gain one lookup per call of a generic function. Nothing here points at a cost near the 50% that would mean a rethink.
+
 **Step 0 measures; it is not a gate** (Philip, 2026-12-29). Time the analysis alone before and after, on Astroids and on the full `ez suite`, and write the numbers here. A small rise during the work is expected and is no reason to stop. Only something massive, 50% or more on `ez check` of Astroids, is a sign: not that this change is wrong, but that something in how generics are handled could be designed better, and that is then looked at before going on.
 
 ## 4. Steps
@@ -96,7 +118,7 @@ Each is its own commit, and each leaves the suite passing.
 	Medium to large. Most of the half day is here.
 4. **Specification.** `Bindings.md`, "What a `free` ends": the line "where the compiler cannot tell (an owned value of a type parameter ...)" changes. Run `ez guide weak -text` and `ez guide free -text` and fix what they print.
 5. **Give Rain back what it bent.** The binds as `Some<KeyBind!>` (and the same for mouse and stick binds), without the chain. `Examples/Binds` checks them. Small.
-6. **One walker.** `AllLoopAnalysis.addOwned` and `TakeAction.addDestroyed` answer the same question, and `itemHostsOf` reads the receiver the way step 3 does. One of each, used by both analyses. Small to medium. Part of the goal.
+6. **One walker.** `AllLoopAnalysis.addOwned` and `TakeAction.addDestroyed` answer the same question, and `itemHostsOf` reads the receiver the way step 3 does. One of each, used by both analyses. Small to medium. Part of the goal. (2026-12-30: `RowMoveAnalysis`, the check of `Free = true`, is a third user of `ownedHosts` and `addOwnedFields`; it is part of the same class and follows along.)
 
 Steps 0 to 4 are the half day; 5 and 6 come on top. Step 0 and 1 are safe to do on their own at any time.
 

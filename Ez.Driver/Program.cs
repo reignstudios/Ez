@@ -77,6 +77,7 @@ static class Program
 		Console.WriteLine("   -rebuild -- Recompile all C modules.");
 		Console.WriteLine("   -reparse -- Load every module of every package, not only those the entry module reaches.");
 		Console.WriteLine("               (`test`, `check` and `parse` always do.)");
+		Console.WriteLine("   -flowStats -- Print what the check of weak references costs.");
 		Console.WriteLine("   -allocC  -- Use C allocator (malloc/free).");
 		Console.WriteLine("   -allocEz -- Use Ez allocators (default).");
 		Console.WriteLine();
@@ -211,6 +212,7 @@ static class Program
 				case "-rebuild": rebuild = true; break;
 				case "-reparse": reparse = true; break;
 				case "-single": useParallel = false; break;
+				case "-flowStats": TakeAction.reportStats = true; break;
 				//case "-noWrite": writeFiles = false; break;
 				//case "-noBuild": buildFiles = false; break;
 

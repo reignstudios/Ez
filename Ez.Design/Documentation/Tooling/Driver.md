@@ -54,6 +54,7 @@ ez build Game -reparse
 | `-debug`, `-safe`, `-fast` | Chooses a build mode |
 | `-O0`, `-O1`, `-O2`, `-O3`, `-Ofast` | Chooses the C optimization level directly |
 | `-single` | Compiles the C modules one at a time |
+| `-flowStats` | Prints what the check of weak references costs: its time, and how many functions of generic types are called |
 | `-strict`, `-strictText`, `-strictCopy`, `-strictMove` | Turns on all [strict rules](../Ownership/Strict.md), or one, for the modules of the program that set none |
 | `-relax`, `-relaxText`, `-relaxCopy`, `-relaxMove` | Turns them off again, for an argument given before it |
 | `-allocEz`, `-allocC` | Chooses the allocator for heap instances. `-allocEz` is the default. |

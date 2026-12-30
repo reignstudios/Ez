@@ -291,12 +291,80 @@ public class TakeAction : KeyAction
 	internal static void recordFunctionEscape(FuncDefine function) => escapedFunctions.Add(function);
 	internal static void recordResolvedCall(Call call) => resolvedCalls.Add(call);
 
+	// `-flowStats`: what the analysis of weak references costs, and how much of it is generic.
+	public static bool reportStats;
+	private static int collectPasses, carryPasses;
+	private static readonly System.Diagnostics.Stopwatch collectTimer = new(), carryTimer = new();
+	private static readonly HashSet<FuncDefine> genericCallees = new();
+	private static readonly HashSet<string> genericReceivers = new(), genericPairs = new();
+	private static int genericCallsImplied, genericCallsConstructing;
+
+	private static string describeType(TypeName typeName)
+	{
+		var text = typeName.token.toText();
+		if (typeName.genericArgs != null)
+		{
+			text += "<";
+			for (var i = 0; i < typeName.genericArgs.Length; ++i)
+			{
+				if (i > 0) text += ", ";
+				var argument = typeName.genericArgs[i].typeName;
+				if (argument != null) text += describeType(argument);
+			}
+			text += ">";
+		}
+		if (typeName.isWeak()) text += "!";
+		return text;
+	}
+
+	private static void countGenericCall(FuncDefine callee, Call? call)
+	{
+		if (callee.ownDefine is not TypeDefine owner || !owner.isGeneric()) return;
+		genericCallees.Add(callee);
+		TypeName? receiver = null;
+		if (call != null && call.node is DotOperator dot) receiver = dot.nodeA.getTypeName();
+		if (receiver == null || receiver.genericArgs == null)
+		{
+			if (call == null) ++genericCallsImplied; // A destructor, an operator, an implied `init`.
+			else ++genericCallsConstructing; // `List<Text>()`: the arguments stand in the name of the type.
+			return;
+		}
+		var text = describeType(receiver);
+		genericReceivers.Add(text);
+		genericPairs.Add(text + "." + callee.nameToken.toText() + "#" + callee.GetHashCode());
+	}
+
+	private static void reportFlowStats(System.Diagnostics.Stopwatch total)
+	{
+		var generic = 0;
+		var any = 0;
+		foreach (var (function, flow) in functionFlows)
+		{
+			if (function.ownDefine is TypeDefine owner && owner.isGeneric()) ++generic;
+			if (flow.destroysAny) ++any;
+		}
+		System.Console.WriteLine(System.FormattableString.Invariant($"║ ├ # {total.Elapsed.TotalSeconds:F3}s - Weak reference flow: {collectTimer.Elapsed.TotalSeconds:F3}s in {collectPasses} walks of every function, {carryTimer.Elapsed.TotalSeconds:F4}s in {carryPasses} rounds of carrying effects to callers."));
+		System.Console.WriteLine($"║ │   {functionFlows.Count} functions, {generic} of a generic type, {any} destroy anything.");
+		System.Console.WriteLine($"║ │   {genericCallees.Count} functions of generic types are called, on {genericReceivers.Count} receiver types, in {genericPairs.Count} pairs. With no receiver: {genericCallsConstructing} calls of a constructor, {genericCallsImplied} implied calls (a destructor, an operator).");
+	}
+
 	internal static void finishFunctionFlow()
 	{
+		var totalTimer = System.Diagnostics.Stopwatch.StartNew();
+		collectPasses = carryPasses = 0;
+		collectTimer.Reset();
+		carryTimer.Reset();
+		genericCallees.Clear();
+		genericReceivers.Clear();
+		genericPairs.Clear();
+		genericCallsImplied = genericCallsConstructing = 0;
+
 		collectFunctionFlow();
 		bool changed;
+		carryTimer.Start();
 		do
 		{
+			++carryPasses;
 			changed = false;
 			foreach (var flow in functionFlows.Values)
 			{
@@ -328,6 +396,7 @@ public class TakeAction : KeyAction
 				}
 			}
 		} while (changed);
+		carryTimer.Stop();
 
 		// Infer guarantees without caller entry facts.
 		do
@@ -383,6 +452,7 @@ public class TakeAction : KeyAction
 		foreach (var function in functionFlows.Keys) validateFunctionInvalidation(function);
 		validateDefaultInits();
 		BaseFreeAnalysis.finish();
+		if (reportStats) reportFlowStats(totalTimer);
 	}
 
 	private static void recordReturnFacts(Node result, OwnershipState state, bool hasCleanup,
@@ -457,6 +527,8 @@ public class TakeAction : KeyAction
 	private static void collectFunctionFlow()
 	{
 		collectingFlow = true;
+		++collectPasses;
+		collectTimer.Start();
 		try
 		{
 			foreach (var (function, flow) in functionFlows)
@@ -465,7 +537,7 @@ public class TakeAction : KeyAction
 				validateFunctionInvalidation(function);
 			}
 		}
-		finally { collectingFlow = false; currentFlow = null; }
+		finally { collectingFlow = false; currentFlow = null; collectTimer.Stop(); }
 	}
 
 	private static bool mergeDestroys(FunctionFlow into, FunctionFlow from)
@@ -629,6 +701,7 @@ public class TakeAction : KeyAction
 		if (collectingFlow && currentFlow != null && callee != null)
 		{
 			if (call != null) visitedCalls.Add(call);
+			if (reportStats && collectPasses == 1) countGenericCall(callee, call);
 			
 			var facts = new HashSet<ValidityPath>(state.valid);
 			facts.RemoveWhere(path => !isGlobalFact(path));
