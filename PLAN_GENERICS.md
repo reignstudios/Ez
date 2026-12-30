@@ -2,6 +2,8 @@
 
 A plan. Nothing here is built. Written 2026-12-29 after `Rain.Input` ran into it; Philip asked for the plan before any work, so that the cost is known first.
 
+**Decided (Philip, 2026-12-29):** this is needed, and the `all` loop check already does it in its own way, so the goal is to **unify**: one way to say what a type owns once its parameters are known, used by both. The step that makes one walker (step 6) is part of the work and not optional. Not scheduled yet: other small issues come first.
+
 ## 1. The problem
 
 A checked weak reference needs its check again only after something it may point at was destroyed (`Bindings.md`, "What a `free` ends"). The compiler knows which types a statement can destroy, with one large hole: **a drop of a value whose type is a type parameter counts as destroying anything.**
@@ -79,7 +81,7 @@ What I expect, and why:
 
 Where it could go wrong: a generic type that calls itself with a growing argument (`List<List<...>>`) would never settle without the depth guard, and a program with very many distinct collection types makes many pairs.
 
-**Step 0 decides.** Time the analysis alone before and after, on Astroids and on the full `ez suite`. If `ez check` of Astroids grows by more than about 5%, stop and look again before going on.
+**Step 0 measures; it is not a gate** (Philip, 2026-12-29). Time the analysis alone before and after, on Astroids and on the full `ez suite`, and write the numbers here. A small rise during the work is expected and is no reason to stop. Only something massive, 50% or more on `ez check` of Astroids, is a sign: not that this change is wrong, but that something in how generics are handled could be designed better, and that is then looked at before going on.
 
 ## 4. Steps
 
@@ -94,9 +96,9 @@ Each is its own commit, and each leaves the suite passing.
 	Medium to large. Most of the half day is here.
 4. **Specification.** `Bindings.md`, "What a `free` ends": the line "where the compiler cannot tell (an owned value of a type parameter ...)" changes. Run `ez guide weak -text` and `ez guide free -text` and fix what they print.
 5. **Give Rain back what it bent.** The binds as `Some<KeyBind!>` (and the same for mouse and stick binds), without the chain. `Examples/Binds` checks them. Small.
-6. **One walker.** `AllLoopAnalysis.addOwned` and `TakeAction.addDestroyed` answer the same question. Small to medium, and optional.
+6. **One walker.** `AllLoopAnalysis.addOwned` and `TakeAction.addDestroyed` answer the same question, and `itemHostsOf` reads the receiver the way step 3 does. One of each, used by both analyses. Small to medium. Part of the goal.
 
-Steps 0 to 4 are the half day. Step 0 and 1 are safe to do on their own at any time.
+Steps 0 to 4 are the half day; 5 and 6 come on top. Step 0 and 1 are safe to do on their own at any time.
 
 ## 5. What else it gives, or brings together
 
@@ -112,6 +114,5 @@ Near it, but not solved by it:
 
 ## 6. Open questions
 
-- Is 5% the right limit for step 0, and is Astroids the right program to measure?
 - Should a trait binding be narrowed to its implementers in the same work, or wait?
 - Does the specification say "the arguments of the receiver" in those words, or only that the compiler knows more than before?
