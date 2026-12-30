@@ -70,6 +70,7 @@ Not missing: input binds, events, compute pipelines, entities made and freed at 
 ## 6. Decided on 2026-12-30
 
 - **Rocks are entities, moved on the CPU by `all` loops.** Game play needs it: a rock that breaks into smaller ones, a rock with points of interest on it. They are still drawn as instances from one buffer.
+- **Effects stay on the GPU, in compute only, and are never entities** (Philip, 2026-12-30): the smoke trail, the dust field, the impact smoke, the rock debris and the like. They are only seen; nothing in the game asks about one of them. What becomes an entity is what the game plays with: rocks, and the shots as far as they hit things (phase E).
 - **Rendering is planned for speed from the start**, with the traditional means: instancing, culling in compute, indirect draws. No mesh shaders or other advanced mesh pipeline for now. That comes later.
 - **Both ends get work**: what the CPU submits each frame, and what compute does with it.
 - **The game is the proof for two theories at once**: fast drawing of many entities, and editing a running game. Neither may be lost sight of for the other.
