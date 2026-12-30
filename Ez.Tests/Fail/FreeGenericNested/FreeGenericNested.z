@@ -1,0 +1,31 @@
+# The lenses are owned through two generic types: a `Shelf<Lens>` holds a `List<Slot<Lens>>`.
+
+object Lens
+{
+	var me.zoom Int
+	init(zoom Int) { me.zoom = zoom }
+}
+
+object Slot<Item>
+{
+	var me.item Item
+	init(in item Item) { me.item = take item }
+}
+
+object Shelf<Item>
+{
+	var me.slots List<Slot<Item>>
+	init() { me.slots = List<Slot<Item>>() }
+	func me.put(in item Item) { me.slots.add(Slot<Item>(take item)) }
+	func me.empty() { me.slots.clear() }
+}
+
+ref lens Lens! = nil
+init main()
+{
+	var shelf = Shelf<Lens>()
+	shelf.put(Lens(3))
+	lens = shelf.slots[0].item
+	shelf.empty()
+	IO.print("`lens.zoom`")
+}

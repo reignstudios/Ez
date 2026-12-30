@@ -1,0 +1,98 @@
+# A function of a generic type destroys what the arguments of the type it is called on own, and nothing else.
+# A checked weak reference to another type stays checked after it.
+
+entity Camera
+{
+	var me.zoom Int
+	init(zoom Int) { me.zoom = zoom }
+}
+
+ref camera Camera! = nil
+
+object Bind
+{
+	var me.key Int
+	init(key Int) { me.key = key }
+}
+
+object Slot<Item>
+{
+	var me.item Item
+	init(in item Item) { me.item = take item }
+}
+
+# A generic type that holds a collection of another generic type.
+object Shelf<Item>
+{
+	var me.slots List<Slot<Item>>
+	init() { me.slots = List<Slot<Item>>() }
+	func me.put(in item Item) { me.slots.add(Slot<Item>(take item)) }
+	func me.empty() { me.slots.clear() }
+}
+
+object Notes
+{
+	var me.lines List<Text>
+	init() { me.lines = List<Text>() }
+}
+
+var names List<Text>
+var binds List<Bind>
+var watched Some<Bind!>
+
+# Three calls away from the `clear`.
+func forget() { names.clear() }
+func tidy() { forget() }
+func frame() { tidy() }
+
+# Removing a weak reference destroys nothing.
+func prune()
+{
+	var i Count = 0
+	for i < watched.count
+	{
+		if watched[i] == nil { watched.removeAt(i) }
+		else { i += 1 }
+	}
+}
+
+# A local collection that ends, and an object that goes with one inside it.
+func scratch() Count
+{
+	var words = List<Text>()
+	words.add("one")
+	var notes = Notes()
+	notes.lines.add("two")
+	return words.count + notes.lines.count
+}
+
+init main()
+{
+	camera = Camera(3)
+	names = List<Text>()
+	binds = List<Bind>()
+	watched = Some<Bind!>()
+	var shelf = Shelf<Text>()
+	names.add("ann")
+	binds.add(Bind(1))
+	watched.add(binds[0])
+	shelf.put("book")
+
+	names.clear()
+	IO.print("zoom `camera.zoom`")
+
+	frame()
+	IO.print("zoom `camera.zoom`")
+
+	prune()
+	watched.clear()
+	IO.print("zoom `camera.zoom`")
+
+	shelf.empty()
+	IO.print("slots `shelf.slots.count`, zoom `camera.zoom`")
+
+	IO.print("scratch `scratch()`, zoom `camera.zoom`")
+
+	binds.clear()
+	IO.print("zoom `camera.zoom`")
+}

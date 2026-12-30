@@ -1,0 +1,26 @@
+# A list of a trait type may hold any type that implements the trait, so clearing it can end a `Lens`.
+
+trait Optic Object
+{
+	func me.power() Int
+}
+
+object Lens
+{
+	var me.zoom Int
+	init(zoom Int) { me.zoom = zoom }
+}
+
+impl Lens as Optic { func me.power() Int { return me.zoom } }
+
+ref lens Lens! = nil
+
+init main()
+{
+	var optics = List<Optic>()
+	var loose = Lens(1)
+	lens = loose
+	optics.add(Lens(3))
+	optics.clear()
+	IO.print("`lens.zoom`")
+}

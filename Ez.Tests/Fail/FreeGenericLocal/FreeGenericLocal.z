@@ -1,0 +1,24 @@
+# A local list that ends destroys its items: a weak reference to one of them needs its check again.
+
+object Lens
+{
+	var me.zoom Int
+	init(zoom Int) { me.zoom = zoom }
+}
+
+ref lens Lens! = nil
+
+func shoot()
+{
+	var lenses = List<Lens>()
+	lenses.add(Lens(3))
+	lens = lenses[0]
+}
+
+init main()
+{
+	shoot()
+	if !lens { return }
+	shoot()
+	IO.print("`lens.zoom`")
+}

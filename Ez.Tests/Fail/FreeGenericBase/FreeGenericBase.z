@@ -1,0 +1,24 @@
+# A reference to a `Lens` may hold a `Zoom`, which derives from it, so a list of `Zoom` that is cleared ends it too.
+
+object Lens
+{
+	var me.zoom Int
+	init(zoom Int) { me.zoom = zoom }
+}
+
+object Zoom Lens
+{
+	init() { me.base(2) }
+}
+
+ref lens Lens! = nil
+var zooms List<Zoom>
+
+init main()
+{
+	zooms = List<Zoom>()
+	zooms.add(Zoom())
+	lens = zooms[0]
+	zooms.removeAt(0)
+	IO.print("`lens.zoom`")
+}

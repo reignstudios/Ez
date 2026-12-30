@@ -425,6 +425,8 @@ public class TakeAction : KeyAction
 		genericPairs.Clear();
 		genericCallsBare = 0;
 
+		flowsSettled = false;
+		filledEffects.Clear();
 		collectFunctionFlow();
 		bool changed;
 		carryTimer.Start();
@@ -444,7 +446,10 @@ public class TakeAction : KeyAction
 						changed = true;
 					}
 					changed |= mergeDestroys(flow, effects);
+					changed |= fillInParams(flow, callee, effects);
 				}
+				// A function that runs because a value goes was found by walking the type of that value, with
+				// its arguments: what it destroys of its type's parameters is in the flow already.
 				foreach (var callee in new List<FuncDefine>(flow.destroyCalls))
 				{
 					if (!functionFlows.TryGetValue(callee, out var effects))
@@ -463,6 +468,8 @@ public class TakeAction : KeyAction
 			}
 		} while (changed);
 		carryTimer.Stop();
+		flowsSettled = true;
+		filledEffects.Clear();
 
 		// Infer guarantees without caller entry facts.
 		do
@@ -606,7 +613,74 @@ public class TakeAction : KeyAction
 		finally { collectingFlow = false; currentFlow = null; collectTimer.Stop(); }
 	}
 
-	private static bool mergeDestroys(FunctionFlow into, FunctionFlow from)
+	// What a call of `callee` on each type it was called on destroys of the parameters of its type.
+	private static bool fillInParams(FunctionFlow flow, FuncDefine callee, FunctionFlow effects)
+	{
+		if (effects.destroysParams.Count == 0 || flow.destroysAny) return false;
+		var before = flow.destroys.Count + flow.destroysParams.Count + flow.destroyCalls.Count;
+		if (flow.bareCalls.Contains(callee) || !flow.receivers.TryGetValue(callee, out var types)) flow.destroysAny = true;
+		else
+		{
+			foreach (var receiver in types.Values) fillIn(flow, effects, receiver);
+		}
+		return flow.destroysAny || before != flow.destroys.Count + flow.destroysParams.Count + flow.destroyCalls.Count;
+	}
+
+	// `effects` are those of a function of a generic type, called on a value of type `receiver`: each parameter
+	// it destroys a value of is the argument `receiver` has in that place. An argument that is weak owns nothing,
+	// and one that is a parameter where the call is written stays a parameter there.
+	private static void fillIn(FunctionFlow into, FunctionFlow effects, TypeName? receiver)
+	{
+		if (effects.destroysParams.Count == 0) return;
+		var define = receiver?.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		foreach (var parameter in effects.destroysParams)
+		{
+			TypeName? argument = null;
+			if (define != null && parameter.ownDefine == define && receiver!.genericArgs != null && parameter.index < receiver.genericArgs.Length)
+				argument = receiver.genericArgs[parameter.index].typeName;
+			if (argument == null)
+			{
+				into.destroysAny = true; // Called on another type than its own, or on one named without its arguments.
+				return;
+			}
+			addDestroyed(into, argument);
+		}
+	}
+
+	// The effects of calling `callee` on a value of type `receiver`, for a function of a generic type.
+	private static bool flowsSettled;
+	private static readonly Dictionary<(FuncDefine, string), FunctionFlow> filledEffects = new();
+	private static FunctionFlow filledIn(FuncDefine callee, FunctionFlow effects, TypeName? receiver)
+	{
+		var key = (callee, receiver == null ? "" : typeKey(receiver));
+		if (flowsSettled && filledEffects.TryGetValue(key, out var known)) return known;
+
+		var filled = new FunctionFlow();
+		filled.destroysAny = effects.destroysAny;
+		filled.unknownWrites = effects.unknownWrites;
+		filled.destroys.UnionWith(effects.destroys);
+		filled.writes.UnionWith(effects.writes);
+		fillIn(filled, effects, receiver);
+		// What goes with the arguments runs its `fini` and `free` too.
+		foreach (var destroyCall in new List<FuncDefine>(filled.destroyCalls))
+		{
+			if (!functionFlows.TryGetValue(destroyCall, out var called))
+			{
+				filled.destroysAny = true;
+				continue;
+			}
+			mergeDestroys(filled, called);
+			filled.writes.UnionWith(called.writes);
+			if (called.unknownWrites) filled.unknownWrites = true;
+		}
+		if (flowsSettled) filledEffects.Add(key, filled);
+		return filled;
+	}
+
+	// Takes over what `from` destroys. Its type parameters come along only inside one function (`sameFunction`):
+	// across a call they are filled in from the receiver, by `fillInParams`.
+	private static bool mergeDestroys(FunctionFlow into, FunctionFlow from, bool sameFunction = false)
 	{
 		var changed = false;
 		if (from.destroysAny && !into.destroysAny)
@@ -615,7 +689,10 @@ public class TakeAction : KeyAction
 			changed = true;
 		}
 		foreach (var type in from.destroys) changed |= into.destroys.Add(type);
-		foreach (var parameter in from.destroysParams) changed |= into.destroysParams.Add(parameter);
+		if (sameFunction)
+		{
+			foreach (var parameter in from.destroysParams) changed |= into.destroysParams.Add(parameter);
+		}
 		foreach (var call in from.destroyCalls) changed |= into.destroyCalls.Add(call);
 		return changed;
 	}
@@ -643,16 +720,19 @@ public class TakeAction : KeyAction
 		}
 		// A field whose type is a parameter of its own type is covered by the type arguments of the value.
 		if (viaField && define is GenericDefine) return;
-		addDestroyedType(flow, define, depth);
+		var hasArguments = typeName.genericArgs != null && define.genericDefines != null && typeName.genericArgs.Length == define.genericDefines.Length;
+		addDestroyedType(flow, define, depth, hasArguments);
 	}
 
-	private static void addDestroyedType(FunctionFlow flow, TypeDefine type, int depth)
+	// `hasArguments`: the type was named with its arguments, which `addDestroyed` has walked.
+	private static void addDestroyedType(FunctionFlow flow, TypeDefine type, int depth, bool hasArguments = false)
 	{
 		if (type is GenericDefine generic)
 		{
 			if (generic.valueType != null) return;
+			// A parameter of a type is filled in at each call, from the type the function is called on.
 			if (generic.ownDefine is TypeDefine) flow.destroysParams.Add(generic);
-			flow.destroysAny = true; // A type parameter may be anything.
+			else flow.destroysAny = true; // A parameter of a function may be anything.
 			return;
 		}
 		if (type.isUnion()) return; // A `union` never destructs and holds no owner.
@@ -661,6 +741,8 @@ public class TakeAction : KeyAction
 			flow.destroysAny = true; // An owned trait binding holds any type that implements it.
 			return;
 		}
+		// What a generic type destroys of its parameters is known only with its arguments.
+		if (type.isGeneric() && !hasArguments) flow.destroysAny = true;
 		if (!flow.destroys.Add(type)) return;
 
 		if (type.freeFuncDefine != null) flow.destroyCalls.Add(type.freeFuncDefine);
@@ -669,6 +751,7 @@ public class TakeAction : KeyAction
 		TypeDefine? current = type;
 		while (current != null)
 		{
+			if (current != type && current.isGeneric()) flow.destroysAny = true; // The arguments of a base are not walked.
 			if (current.definition is CodeScope code)
 			{
 				if (code.funcDefines != null)
@@ -717,7 +800,7 @@ public class TakeAction : KeyAction
 	// Whether a weak reference of type `reference` may point at an instance of one of the destroyed types.
 	private static bool mayPointAt(TypeName? reference, FunctionFlow effects)
 	{
-		if (effects.destroysAny) return true;
+		if (effects.destroysAny || effects.destroysParams.Count > 0) return true; // A type parameter may be anything.
 		if (effects.destroys.Count == 0) return false;
 		var define = reference?.getTypeDefine();
 		define = define?.getTypeDefine() ?? define;
@@ -785,6 +868,7 @@ public class TakeAction : KeyAction
 		
 		if (callee != null && functionFlows.TryGetValue(callee, out var effects))
 		{
+			if (effects.destroysParams.Count > 0) effects = filledIn(callee, effects, receiver ?? receiverOf(call));
 			state.valid.RemoveWhere(path =>
 				isGlobalFact(path) &&
 				path.binding is VarDefine global && (
@@ -2754,7 +2838,7 @@ public class TakeAction : KeyAction
 				addFreed(freeEffects, freeAction.node);
 				if (currentFlow != null)
 				{
-					mergeDestroys(currentFlow, freeEffects);
+					mergeDestroys(currentFlow, freeEffects, true);
 					if (validityKey(freeAction.node) is { } freed && isGlobalFact(freed) && freed.binding is VarDefine global) currentFlow.writes.Add(global);
 				}
 				forgetDestroyed(invalidated, closeDestroys(freeEffects));

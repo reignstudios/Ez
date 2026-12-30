@@ -1,0 +1,27 @@
+# A `Rig` owns a `Lens` through a field, so clearing a list of rigs can end a `Lens`.
+
+object Lens
+{
+	var me.zoom Int
+	init(zoom Int) { me.zoom = zoom }
+}
+
+object Rig
+{
+	var me.lens Lens
+	init(zoom Int) { me.lens = Lens(zoom) }
+}
+
+ref lens Lens! = nil
+var rigs List<Rig>
+
+func strike() { rigs.clear() }
+
+init main()
+{
+	rigs = List<Rig>()
+	rigs.add(Rig(3))
+	lens = rigs[0].lens
+	strike()
+	IO.print("`lens.zoom`")
+}

@@ -1,0 +1,19 @@
+# Clearing a list of lenses destroys lenses, so a weak reference to a `Lens` needs its check again.
+
+object Lens
+{
+	var me.zoom Int
+	init(zoom Int) { me.zoom = zoom }
+}
+
+ref lens Lens! = nil
+var lenses List<Lens>
+
+init main()
+{
+	lenses = List<Lens>()
+	lenses.add(Lens(3))
+	lens = lenses[0]
+	lenses.clear()
+	IO.print("`lens.zoom`")
+}
