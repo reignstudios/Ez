@@ -1,6 +1,6 @@
 # A color: red, green, blue and how solid it is (`a`, 1 for solid), each from 0 to 1.
-# It is laid out as a `Vec4` and is one in a shader.
-struct Color @GLSL("vec4")
+# It is laid out as a `Vec4`, passes where one is expected, and is one in a shader.
+struct Color @GLSL("vec4") @autoCast(Vec4)
 {
 	var me.r|g|b|a Num # Declared together, so any of them are read and written at once: `color.rgb`.
 
@@ -75,8 +75,6 @@ struct Color @GLSL("vec4")
 	init brown   = Color(0.4, 0.26, 0.13)
 
 	# ---
-
-	func me.vec4() Vec4 @GLSL("vec4") @inline { return Vec4(me.r, me.g, me.b, me.a) }
 
 	# The same color, as solid as `a`.
 	func me.alpha(a Num) Color @inline { return Color(me.r, me.g, me.b, a) }

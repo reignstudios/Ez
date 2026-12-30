@@ -834,6 +834,11 @@ internal sealed class IrPrinter_GLSL
 				writer.Write(')');
 				break;
 
+			// Checked by the stage: both types are the same vector here.
+			case IrValueKind.Reinterpret:
+				this.writeValue(writer, value.a!, nested);
+				break;
+
 			default: throw this.stage.refuse(this.function, null, "hold this value");
 		}
 	}

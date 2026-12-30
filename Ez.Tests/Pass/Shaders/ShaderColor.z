@@ -1,0 +1,31 @@
+using Ez.Math
+
+# `Color` is a `vec4` in a stage, as `Vec4` is, and passes as one (`@autoCast(Vec4)`): to the shader language the
+# two are the same type, so the value is written as it is.
+module Tint GPU.Shader
+{
+	struct Draw { var me.color Color  var me.light Vec4 }
+	struct Surface { var me.position Vec4  var me.color Color }
+
+	var draw Draw
+
+	func vert() Surface
+	{
+		var surface Surface
+		surface.position = Vec4(0.0, 0.0, 0.0, 1.0)
+		surface.color = draw.color.shade(draw.light.x)
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		return surface.color
+	}
+}
+
+init main()
+{
+	var color = Color(0.5, 0.25, 1.0)
+	var vector Vec4 = color.shade(0.5)
+	if vector.x != 0.25 or vector.w != 1.0 { C.Lib.exit(1) }
+}

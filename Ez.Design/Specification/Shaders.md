@@ -156,6 +156,7 @@ struct V3D<T> @GLSL("vec3")
 	- An operator sign followed by `=` is for a function that changes its receiver, as the operators of a type do: `@GLSL("*=")`.
 	- On an `init` it is the type's own constructor, and the name is the type's. The type must have `@GLSL` as well.
 - A function without `@GLSL` is written out for the stage as any other, also when its type has `@GLSL`.
+- **Two types with the same `@GLSL` name and the same kind of number are one type to a stage.** A value of one passes as the other where `@autoCast` allows it in the program (`Color` as a `Vec4`), and is written as it is. Any other `@autoCast` between structs is refused in a stage, since it reads the bytes of one type as another.
 - The library marks `Vec2`, `Vec3`, `Vec4`, `Color` (a `vec4`), `Mat3` and `Mat4` with their constructors, operators, `dot`, `cross`, `length`, `lerp` and `transform`, and the functions of a number: `abs`, `min`, `max`, `clamp`, `floor`, `ceil`, `sqrt`, `pow`, `exp`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`.
 
 ## What a build writes

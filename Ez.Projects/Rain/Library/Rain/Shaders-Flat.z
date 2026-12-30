@@ -20,7 +20,7 @@ module Flat Ez.GPU.Shader
 
 	func frag(surface Surface) Vec4
 	{
-		return surface.color.vec4()
+		return surface.color
 	}
 }
 
@@ -50,6 +50,6 @@ module Sprite Ez.GPU.Shader
 	func frag(surface Surface) Vec4
 	{
 		if image.sample(surface.uv).w < 0.5 { Ez.GPU.discard() }
-		return surface.color.vec4()
+		return surface.color
 	}
 }

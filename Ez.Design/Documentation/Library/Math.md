@@ -129,14 +129,14 @@ Vectors and normals have named values, read through the type: `Vec3.up`, `Norm2D
 
 ## Colors
 
-A `Color` has four fields of `Num`: `r`, `g`, `b`, and `a` for how solid it is (1 is solid). It is laid out as a `Vec4`, and in a shader it is one.
+A `Color` has four fields of `Num`: `r`, `g`, `b`, and `a` for how solid it is (1 is solid). It is laid out as a `Vec4`, passes where one is expected, and in a shader it is one.
 
 | Member | Gives |
 |---|---|
 | `Color()` | Solid black |
 | `Color(r, g, b)`, `Color(r, g, b, a)` | A solid color, or one as solid as `a` |
 | `Color.gray(level)` | A solid gray |
-| `Color(v4)`, `color.vec4()` | From and to a `Vec4` |
+| `Color(v4)` | From a `Vec4`. The other way needs nothing: `var v Vec4 = color` |
 | `color.alpha(a)` | The same color, as solid as `a` |
 | `color.shade(amount)` | Darker under 1, lighter over 1 |
 | `color.mix(other, amount)` | The color between the two: this one at 0, `other` at 1 |

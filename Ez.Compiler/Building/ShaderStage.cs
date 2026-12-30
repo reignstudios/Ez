@@ -515,8 +515,23 @@ internal sealed class ShaderStage
 				this.checkValue(function, statement, value.a!);
 				return;
 
-			case IrValueKind.Reinterpret: throw this.refuse(function, statement, "read the bytes of one type as another");
+			case IrValueKind.Reinterpret:
+				// Two types that are the same vector to the shader language (`Color` and `Vec4`, with `@autoCast`):
+				// there is nothing to read as another, the value is written as it is.
+				if (!this.isSameShaderType(value.type, value.a!.type)) throw this.refuse(function, statement, "read the bytes of one type as another");
+				this.checkValue(function, statement, value.a!);
+				return;
 		}
+	}
+
+	internal bool isSameShaderType(IrType left, IrType right)
+	{
+		if (left.kind != IrTypeKind.Struct || right.kind != IrTypeKind.Struct) return false;
+		var leftName = this.shaderName(left);
+		if (leftName == null || leftName != this.shaderName(right)) return false;
+		if (!this.fields.TryGetValue(left.name!, out var leftFields) || !this.fields.TryGetValue(right.name!, out var rightFields)) return false;
+		if (leftFields.Count == 0 || leftFields.Count != rightFields.Count) return false;
+		return leftFields[0].type.numeric == rightFields[0].type.numeric && leftFields[0].type.name == rightFields[0].type.name;
 	}
 
 	// --- Inputs and outputs

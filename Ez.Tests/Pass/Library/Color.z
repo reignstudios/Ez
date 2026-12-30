@@ -31,7 +31,8 @@ init main()
 
 	if !(red == Color.red) or red == dark { C.Lib.exit(9) }
 
-	var vector = glass.vec4()
+	# A color passes where a `Vec4` is expected.
+	var vector Vec4 = glass
 	var back = Color(vector)
 	if vector.w != 0.5 or !(back == glass) { C.Lib.exit(10) }
 
