@@ -3,11 +3,13 @@ entity Camera3D Node3D
 	var me.viewPort ViewPort
 	var me.viewPlanes ViewPlanes
 	var me.fov Num
+	var me.window SDL.Window*       # The window it is a view of: `context.update()` fits it to a new size.
 	
 	init(context Context, fov Num)
 	{
 		me.base()
 		me.fov = fov
+		me.window = context.window
 		var viewSize = ViewSize(context)
 		me.viewPlanes = ViewPlanes(1, 1000)
 		me.perspective(viewSize, fov)
@@ -20,8 +22,8 @@ entity Camera3D Node3D
 		me.viewPort.perspective(size, me.viewPlanes, fov)
 	}
 	
-	# The view for a window of another size: `if context.justResized() { camera.resize(viewSize) }`.
-	# Where the camera is and what it looks at stay.
+	# The view for a window of another size. Where the camera is and what it looks at stay.
+	# `context.update()` calls it when the window of the camera was resized.
 	func me.resize(size ViewSize)
 	{
 		me.viewPort.perspective(size, me.viewPlanes, me.fov)

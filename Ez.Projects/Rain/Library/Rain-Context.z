@@ -70,9 +70,23 @@ object Context
 		return ViewSize(width, height)
 	}
 	
-	# True in a frame in which the window has another size than in the frame before: `if context.justResized()
-	# { camera.resize(context.getViewSize()) }`. It looks at the window itself, once a frame, so it holds for
-	# this window alone and gives the same answer however often it is asked in that frame.
+	# Each frame, after `Events.update()`, in a program whose window can be resized: every camera made with this
+	# context follows a new size of the window. Nothing else is needed for a resize: a depth texture follows
+	# where it is drawn to, and `context.getViewSize()` is the size of the frame.
+	func me.update()
+	{
+		if !me.justResized() { return }
+		var size = me.getViewSize()
+		if size.width < 1 or size.height < 1 { return }     # Minimized: no view to fit.
+		all camera Camera3D
+		{
+			if camera.window == me.window { camera.resize(size) }
+		}
+	}
+	
+	# True in a frame in which the window has another size than in the frame before. `update` asks it; a program
+	# asks it for what it sizes by the window itself. It looks at the window, once a frame, so it holds for this
+	# window alone and gives the same answer however often it is asked in that frame.
 	func me.justResized() Bool
 	{
 		if me.seenFrame != Events.frame {

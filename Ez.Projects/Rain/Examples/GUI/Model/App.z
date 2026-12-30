@@ -47,6 +47,7 @@ func run()
 	
 	for {
 		Events.update()
+		context.update()        # The camera follows a window that was resized.
 		if quit.justPressed() { return }
 		
 		var newTime = SDL.getTicks() / 1000.0
@@ -57,11 +58,8 @@ func run()
 		Yard.update(delta)
 		Model.update(delta)
 		
-		# After the updates, which may free what the scene holds: one check for what follows.
 		if !camera { return }
-		var viewSize = context.getViewSize()
-		if context.justResized() { camera.resize(viewSize) }
-		render(viewSize, camera.viewPort)
+		render(context.getViewSize(), camera.viewPort)
 	}
 }
 

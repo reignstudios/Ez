@@ -47,6 +47,7 @@ func run()
 	for isRunning {
 		# Handle events. The binds of the demo modules are up to date after this.
 		Events.update()
+		context.update()        # The camera follows a window that was resized.
 		
 		# Quit app when stop flagged.
 		if !isRunning { break }

@@ -53,6 +53,7 @@ func run()
 {
 	for { # Run forever.
 		Events.update()
+		context.update()        # The camera follows a window that was resized.
 		
 		# One event.
 		if Events.has(Events.WindowEvent.quit) { return }
