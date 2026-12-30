@@ -2,7 +2,6 @@ using Rain
 using Rain.Graphics
 using Ez.Math
 
-def shaderBasePath = "bin/Shaders"
 
 init main()
 {
@@ -16,7 +15,7 @@ init main()
 	ref albedoMap = Textures.get("Media/Textures/rock_boulder_dry_diff_4k.jpg")
 	ref normalMap = Textures.get("Media/Textures/rock_boulder_dry_nor_gl_1k.png")
 	
-	var pipe = RenderPipe(true, shaderBasePath, Shaders.Ship, true)
+	var pipe = RenderPipe(Shaders.Ship, VertexLayout.standard3D)
 	
 	var sampler = Sampler() !?
 		fatal "Sampler failed."
@@ -35,7 +34,7 @@ func run(
 	var rockPipe ComputePipe? = nil
 	var pipeline SDL.GPUComputePipeline* = nil
 	if computeRockField {
-		rockPipe = ComputePipe(shaderBasePath, Shaders.RockField)
+		rockPipe = ComputePipe(Shaders.RockField)
 		pipeline = rockPipe.gpu
 	}
 	

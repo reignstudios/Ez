@@ -39,7 +39,6 @@ def frameStep Num = 0.01666 # 1 / 60hz
 #def frameStep Num = 0.00833 # 1 / 120hz
 def subStepCount Int = 4
 
-def basePath = "bin/Shaders"
 
 # --- ECS bridge between Box3D bodies and Rain mesh instances --- #
 
@@ -124,7 +123,7 @@ func getTime() Num
 func setupEngine(appName Text)
 {
 	Rain.open(appName, 1280, 720, 0)
-	pipe = RenderPipe(true, basePath, Shaders.VertColor, false)
+	pipe = RenderPipe(Shaders.VertColor, VertexLayout.color3D)
 	prevTime = getTime()
 }
 

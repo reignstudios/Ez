@@ -32,7 +32,7 @@ piece Trail
 		me.cursor = 0
 		me.elapsed = 0
 		me.remainder = 0
-		me.pipeline = ComputePipe("bin/Shaders", shader)
+		me.pipeline = ComputePipe(shader)
 		me.instances = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
 		me.state = Buffer(SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
 		

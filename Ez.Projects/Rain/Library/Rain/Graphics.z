@@ -6,3 +6,13 @@ using Ez.Math
 # - `Textures.get(path)`: the textures loaded from image files, each once.
 # - `GPU`: what the calls of the GPU want, such as `GPU.sizeof(T)`.
 # - `Shaders`: the shaders Rain brings.
+
+# Where the compiled shaders of the program are, which `ez build` writes beside it. A program that keeps them
+# elsewhere sets it before it makes its first pipe.
+var shaderFolder const C.Char* = "bin/Shaders"
+
+# What a vertex of a mesh holds, which a pipe must know to hand it to its shader.
+# - `color3D`: `MeshVertex3D`, a position and a color. Drawn with depth.
+# - `standard3D`: `StandardVertex3D`, a position, normal, tangent and texture coordinate. Drawn with depth.
+# - `flat2D`: `MeshVertex2D`, a corner. No depth, and both faces are drawn.
+enum VertexLayout { color3D  standard3D  flat2D }

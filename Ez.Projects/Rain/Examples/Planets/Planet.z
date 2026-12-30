@@ -20,7 +20,6 @@ var cubeMesh Mesh3D
 
 var prevTime Num = 0
 
-def basePath = "bin/Shaders"
 
 # --- The prefab --- #
 
@@ -103,7 +102,7 @@ entity Sun Node3D
 init main()
 {
 	Rain.open("Planets", 1280, 720, SDL.window_resizable)
-	pipe = RenderPipe(true, basePath, Shaders.VertColor, false)
+	pipe = RenderPipe(Shaders.VertColor, VertexLayout.color3D)
 	
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
 	cubeMesh = Mesh3D(cubePreset)

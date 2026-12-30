@@ -34,7 +34,7 @@ piece Dust
 		me.elapsed = 0
 		me.accumulator = 0
 		me.initialized = false
-		me.compute = ComputePipe("bin/Shaders", Shaders.Dust)
+		me.compute = ComputePipe(Shaders.Dust)
 		me.graphics = createGraphics()
 		
 		var bytes UInt32 = particleCount * 3 * UInt32::Vec4.memSize
@@ -102,7 +102,7 @@ piece Dust
 
 func createGraphics() out GraphicsPipeline
 {
-	var shaders = MeshShader("bin/Shaders", Shaders.Specks)
+	var shaders = MeshShader(Shaders.Specks)
 	var target = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(Rain.context.device, Rain.context.window))
 	target.blend_state.src_color_blendfactor = SDL.GPUBlendFactor.src_alpha
 	target.blend_state.dst_color_blendfactor = SDL.GPUBlendFactor.one_minus_src_alpha

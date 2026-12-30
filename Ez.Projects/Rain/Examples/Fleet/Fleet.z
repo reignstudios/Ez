@@ -26,7 +26,6 @@ var triMesh Mesh3D
 
 var prevTime Num = 0
 
-def basePath = "bin/Shaders"
 
 def shipCount Int = 4
 def hullSize Num = 1.0
@@ -205,7 +204,7 @@ entity MotherShip Node3D
 init main()
 {
 	Rain.open("Fleet", 1280, 720, SDL.window_resizable)
-	pipe = RenderPipe(true, basePath, Shaders.VertColor, false)
+	pipe = RenderPipe(Shaders.VertColor, VertexLayout.color3D)
 	
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
 	cubeMesh = Mesh3D(cubePreset)

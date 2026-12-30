@@ -20,27 +20,21 @@ piece RenderPipe
 		if useDepth { me.resizeDepth() }
 	}
 
-	# For a shader written in Ez: `RenderPipe(true, "bin/Shaders", Shaders.VertColor, false)`.
+	# For a shader written in Ez: `RenderPipe(Shaders.VertColor, VertexLayout.color3D)`.
 	# The module gives the files of its stages and what each binds, so neither is written here.
-	init(useDepth Bool, path const C.Char*, shader Ez.GPU.Shader, standard Bool)
+	init(shader Ez.GPU.Shader, layout VertexLayout)
 	{
-		var meshShader = MeshShader(path, shader)
-		me.pipeline = graphicsPipeOf(useDepth, meshShader, standard)
+		var meshShader = MeshShader(shader)
 		me.depth = nil
 		me.depthWidth = 0
 		me.depthHeight = 0
-		if useDepth { me.resizeDepth() }
-	}
-
-	# For 2D: no depth, both faces drawn, and the corners of `MeshVertex2D`.
-	# `RenderPipe("bin/Shaders", Shaders.Flat)`.
-	init(path const C.Char*, shader Ez.GPU.Shader)
-	{
-		var meshShader = MeshShader(path, shader)
-		me.pipeline = graphicsPipeOf2D(meshShader)
-		me.depth = nil
-		me.depthWidth = 0
-		me.depthHeight = 0
+		
+		if layout == VertexLayout.flat2D {
+			me.pipeline = graphicsPipeOf2D(meshShader)
+			return
+		}
+		me.pipeline = graphicsPipeOf(true, meshShader, layout == VertexLayout.standard3D)
+		me.resizeDepth()
 	}
 
 	func graphicsPipeOf2D(meshShader MeshShader) out GraphicsPipeline

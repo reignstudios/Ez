@@ -18,10 +18,9 @@ func getTime() Time
 
 func setup(appName Text, width Int, height Int)
 {
-	def basePath = "bin/Shaders"
 	
 	Rain.open(appName, width, height, SDL.window_resizable)
-	solidPipe = RenderPipe(true, basePath, Shaders.VertColor, false)
+	solidPipe = RenderPipe(Shaders.VertColor, VertexLayout.color3D)
 	
 	setup_generated()
 	

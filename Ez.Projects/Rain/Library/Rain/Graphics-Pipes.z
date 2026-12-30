@@ -55,9 +55,10 @@ object ComputePipe @needs(Context)
 		me.gpu = gpu
 	}
 	
-	# The compute stage of a shader written in Ez, which says itself what it binds: `ComputePipe("bin/Shaders", Shaders.Smoke)`.
-	init(basePath const C.Char*, shader Ez.GPU.Shader)
+	# The compute stage of a shader written in Ez, which says itself what it binds: `ComputePipe(Shaders.Smoke)`.
+	init(shader Ez.GPU.Shader)
 	{
+		var basePath = shaderFolder
 		var device = context.device
 		var fileName const C.Char* = shader.path(Ez.GPU.Stage.comp)
 		var pathBlock = Block<C.Char>(256)

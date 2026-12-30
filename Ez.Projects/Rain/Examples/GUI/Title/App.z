@@ -12,12 +12,11 @@ using Ez.Math
 var pipe RenderPipe
 var gui GUI.Resources               # Made from the context of Rain, and destroyed before it.
 
-def basePath = "bin/Shaders"
 
 init main()
 {
 	Rain.open("Title", 800, 600, SDL.window_resizable)
-	pipe = RenderPipe(basePath, Shaders.Sprite)
+	pipe = RenderPipe(Shaders.Sprite, VertexLayout.flat2D)
 	gui = GUI.Resources() !? fatal "GUI resources failed"
 	
 	Title.Scene()
