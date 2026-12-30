@@ -140,6 +140,20 @@ func comp(index GPU.WorkIndex)
 - **`Rain.Physics` on Box3D (2026-12-30, first step).** `Physics.open`, `Body3D`, `boxBody`, `update` with a fixed step of 1/60 and bodies placed between their last two steps, `castRay`, `push`. In the game: a block of 125 crates ahead of the ship (`Game/Crates.z`), no gravity, and a shot is a ray cast against them beside the old test against the rocks; the nearer of the two ends the shot. Rocks and crates do not meet yet. The ship has a box (`Player.Hull`, a `Kind.driven` body that follows the flight and shoves crates; nothing pushes back on the ship yet, and Philip wants it a box, not a ball). The crates stay as a feature for now (Philip). Rocks are ball bodies (`Rock` is a `Physics.Body3D`): they knock into each other, the crates and the ship, a shot is one thick ray cast against every body and pushes what it meets, and `Rocks.wrapAround` moves a rock that left the field (`jumpBy`). 8192 rocks held 120 frames a second. Next: the ship as a moving body steered by forces, and the game's own loop on the fixed step. Interpolation kept from the Physics example: the `Body` aspect holds the last two states; an aspect to opt in for things that are not bodies is an idea, not built.
 - Until it exists, the fallback of 7.2 (scale 0 for a culled rock) works with what is there, and so does an indirect draw with a count the CPU writes.
 
+## 7a. Physics and how many rocks (2026-12-30)
+
+Measured on Philip's machine (16 cores), steering in a circle. Set aside by Philip for now: the game will not need this many rocks, the point was to find the boundary.
+
+- **Before the rocks were bodies** they only drifted, in a `by *` loop, and Philip ran three to five times the count he can now without a dip.
+- **As bodies:** 32768 rocks hold 120 frames a second (8.3 ms) since the world is stepped on 8 threads and the bodies are read and placed `by *`; on one thread a step took 18 ms and frames were 70 to 90 ms. Philip found 16 to 32 threads help further on this machine; the default stays 8 (`mostWorkers` in `Physics.z`). 65536 rocks: 36 to 41 ms, since that many fill the field and tens of thousands touch at once. Half the sub-steps changed little.
+- **The Box3D library is a release build** (`-O3 -DNDEBUG`, validation off, SSE2; `Ez-Deps/Box3D/build-gcc`). One thing not tried: its CMake file gives the 8-wide solver file (`wide8.c`) AVX2 only for MSVC, so the MinGW build likely solves 4 wide. A build with `-mavx2` for that file may speed up the solve part, which was about 60% of a step.
+- **A step that takes longer than the time it covers feeds itself**: a longer frame asks for more steps. `Physics.update` takes at most four in a frame.
+- **Ideas for far rocks (Philip), none built:**
+	- Only the rocks near the ship, the crates and the shots are bodies; the far ones are not simulated, with a blend between the two states.
+	- Far rocks moved by a coarse fluid grid: each rock adds to the "pressure" of its cell and follows the flow, so they push apart where it is dense and never really collide.
+	- A facade: clusters drawn in the dense spots of the noise so the field looks vast, while the real instances are few and close.
+- **A debug graph (Philip): the first debug tool.** Frame time as lines for drawing and physics, on screen. Not node editing. Noted in `TODO.md` too.
+
 ## 7b. Resources as generic modules: tried on 2026-12-30, and what stops it
 
 The form Philip pointed at, for model files:
@@ -207,8 +221,8 @@ Each ends with something to run. The order inside a phase can change; the phases
 | **A. Batch** (done 2026-12-30) | The instance batch as a Rain type, `InstanceBatch<Item>`; the rocks still a `Block` | The game looks and runs as before |
 | **B. Leftovers** (begun) | Done: the mesh import in Rain (`Assets.MeshFile`), the game's own depth resize gone. Open: `Camera3D`, a material, and how Rain holds resources (section 7b) | Same picture, less code in the game |
 | **C. Rocks as entities** (done 2026-12-30) | `Game/Rocks.z`: a `Rock` is an entity with Rain's place, motion and size and the game's `Boulder`; `all` loops move them and fill the batch; a shot finds the rock it hits with an `all` loop that gives a weak reference to it | Same picture; shooting a rock five times still bursts it |
-| **D. Cull and indirect** | The compute cull and the indirect draw | A counter of drawn rocks on screen that falls when turning away from the field |
-| **E. Shots and hits** | Shots as entities; hits by a grid or a nested loop; a rock that breaks into smaller ones | Shooting a rock splits it |
+| **D. Cull and indirect** (done 2026-12-30, without the counter on screen) | The compute cull and the indirect draw | A counter of drawn rocks on screen that falls when turning away from the field |
+| **E. Shots and hits** (begun) | Done another way: hits are ray casts of `Rain.Physics`, and rocks, crates and the ship's box are bodies. Open: the ship as a moving body steered by forces, the game's loop on the fixed step, shots as entities, a rock that breaks into smaller ones | Shooting a rock splits it |
 | **F. Pause, lines, picking** | 8.1 to 8.3 | Pause, click a rock, see its bounds drawn |
 | **G. The mid-term target** | 8.4 | Change the color of the picked rock |
 | **H. The ship as nodes** | The ship as a host with nodes from a resource; the HUD with GUI nodes | The ship is built from `Ship.ini` |
