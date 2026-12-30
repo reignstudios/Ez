@@ -1,4 +1,3 @@
-using Rain.Graphics
 using Ez.Math
 
 # The font of Rain's GUI: 95 characters of 5 by 7 pixels, drawn here as text and made into a texture at start.
@@ -89,7 +88,7 @@ func solid() Vec4
 }
 
 # The texture of the font and a sampler that does not blur it.
-object FontResource @needs(Context)
+object Atlas @needs(Context)
 {
 	var me.texture Texture
 	var me.sampler Sampler

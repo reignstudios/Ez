@@ -1,6 +1,6 @@
 # The pipelines of the GPU: one that draws, and one that computes.
 
-piece GraphicsPipe @needs(Context)
+piece GraphicsPipeline @needs(Context)
 {
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUGraphicsPipeline*

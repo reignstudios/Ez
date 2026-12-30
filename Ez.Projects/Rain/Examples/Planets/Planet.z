@@ -16,7 +16,7 @@ var pipe RenderPipe
 
 ref camera Camera3D!
 var cubePreset MeshPreset3D
-var cubeMesh MeshResource3D
+var cubeMesh Mesh3D
 
 var prevTime Num = 0
 
@@ -67,7 +67,7 @@ entity Planet Node3D
 	
 	def me.satellite = me.moon.satellite
 	
-	init(mesh MeshResource3D, radius Num, speed Num, angle Num)
+	init(mesh Mesh3D, radius Num, speed Num, angle Num)
 	{
 		me.base()
 		me.orbit = Orbit(radius, speed, angle)
@@ -90,7 +90,7 @@ entity Sun Node3D
 	var me.scale Scale1D
 	var me.mesh MeshInstance3D
 	
-	init(mesh MeshResource3D)
+	init(mesh Mesh3D)
 	{
 		me.base()
 		me.scale = Scale1D(1.2)
@@ -106,7 +106,7 @@ init main()
 	pipe = RenderPipe(true, basePath, Shaders.VertColor, false)
 	
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
-	cubeMesh = MeshResource3D(cubePreset)
+	cubeMesh = Mesh3D(cubePreset)
 		!? fatal "Mesh setup failed"
 	
 	camera = Camera3D(0.35)

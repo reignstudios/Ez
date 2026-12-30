@@ -28,7 +28,7 @@ var cameraRadius Num = 32
 def camearZoomSpeed Num = 3
 
 var cubePreset MeshPreset3D
-var cubeMesh MeshResource3D
+var cubeMesh Mesh3D
 
 var prevTime Num = 0
 var frameTime Num = 0
@@ -131,7 +131,7 @@ func setupEngine(appName Text)
 func setupAssets()
 {
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
-	cubeMesh = MeshResource3D(cubePreset) !? fatal "Mesh setup failed"
+	cubeMesh = Mesh3D(cubePreset) !? fatal "Mesh setup failed"
 }
 
 func setupCamera()

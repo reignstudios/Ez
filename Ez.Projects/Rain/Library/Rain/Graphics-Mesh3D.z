@@ -22,17 +22,7 @@ object MeshShader
 	}
 }
 
-object MeshMaterial
-{
-	ref me.meshShader MeshShader!
-	
-	init(meshShader MeshShader)
-	{
-		me.meshShader = meshShader
-	}
-}
-
-object MeshResource3D
+object Mesh3D
 {
 	var me.vertexBuffer Buffer
 	var me.indexBuffer Buffer
@@ -127,10 +117,9 @@ func vertexInputState(standard Bool, buffers SDL.GPUVertexBufferDescription[], a
 
 aspect MeshInstance3D
 {
-	ref me.resource MeshResource3D!
-	#var me.material MeshMaterial!
+	ref me.resource Mesh3D!
 	
-	init(resource MeshResource3D) { me.resource = resource }
+	init(resource Mesh3D) { me.resource = resource }
 	
 	func pushTo(step RenderStep, port ViewPort, pos Vec3) { pushTo(step, port, pos, Basis3D(), 1.0) }
 	func pushTo(step RenderStep, port ViewPort, pos Vec3, basis Basis3D) { pushTo(step, port, pos, basis, 1.0) }
@@ -149,7 +138,7 @@ aspect MeshInstance3D
 		}
 		
 		ref renderPass = pass.renderPass
-		#ref meshResource = me.resource # <------------- BUG: This should auto-convert to `MeshResource3D` but it inherits the `!` and fails with `ref` as a result.
+		#ref meshResource = me.resource # <------------- BUG: This should auto-convert to `Mesh3D` but it inherits the `!` and fails with `ref` as a result.
 		var vertexBinding = SDL.GPUBufferBinding(me.resource.vertexBuffer.gpu, 0)
 		var indexBinding = SDL.GPUBufferBinding(me.resource.indexBuffer.gpu, 0)
 		SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)

@@ -61,24 +61,3 @@ aspect Text2D
 		me.size = 2.0
 	}
 }
-
-# A window seen flat: one unit is one pixel, the origin is its bottom left corner and y is up.
-struct ViewPort2D
-{
-	var me.size Vec2
-	
-	init(size ViewSize) { me.size = Vec2(size.width, size.height) }
-	
-	# Takes the unit square (0,0 to 1,1) to the rectangle at `position` with `size`, on screen.
-	func me.transform(position Vec2, size Vec2) Mat4
-	{
-		var sx = 2.0 / me.size.x
-		var sy = 2.0 / me.size.y
-		return Mat4(
-			Vec4(size.x * sx, 0, 0, 0),
-			Vec4(0, size.y * sy, 0, 0),
-			Vec4(0, 0, 1, 0),
-			Vec4(position.x * sx - 1.0, position.y * sy - 1.0, 0, 1)
-		)
-	}
-}

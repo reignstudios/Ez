@@ -20,9 +20,9 @@ var pipe RenderPipe
 
 ref camera Camera3D!
 var cubePreset MeshPreset3D
-var cubeMesh MeshResource3D
+var cubeMesh Mesh3D
 var triPreset MeshPreset3D
-var triMesh MeshResource3D
+var triMesh Mesh3D
 
 var prevTime Num = 0
 
@@ -168,7 +168,7 @@ entity MotherShip Node3D
 		var it.c as Craft { func it.report() { IO.print("`me.name`'s right C is hit") } }
 	}
 	
-	init(ring Int, target Int, hullMesh MeshResource3D, fighterMesh MeshResource3D)
+	init(ring Int, target Int, hullMesh Mesh3D, fighterMesh Mesh3D)
 	{
 		me.base()
 		me.name = "Mothership `ring`"
@@ -208,11 +208,11 @@ init main()
 	pipe = RenderPipe(true, basePath, Shaders.VertColor, false)
 	
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
-	cubeMesh = MeshResource3D(cubePreset)
+	cubeMesh = Mesh3D(cubePreset)
 		!? fatal "Mesh setup failed"
 	
 	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
-	triMesh = MeshResource3D(triPreset)
+	triMesh = Mesh3D(triPreset)
 		!? fatal "Mesh setup failed"
 	
 	camera = Camera3D(0.35)

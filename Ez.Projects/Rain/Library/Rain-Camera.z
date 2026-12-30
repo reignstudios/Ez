@@ -1,7 +1,7 @@
 entity Camera3D Node3D
 {
-	var me.viewPort ViewPort
-	var me.viewPlanes ViewPlanes
+	var me.viewPort Graphics.ViewPort
+	var me.viewPlanes Graphics.ViewPlanes
 	var me.fov Num
 	var me.window SDL.Window*       # The window it is a view of: `context.update()` fits it to a new size.
 	
@@ -11,7 +11,7 @@ entity Camera3D Node3D
 		me.fov = fov
 		me.window = context.window
 		var viewSize = ViewSize()
-		me.viewPlanes = ViewPlanes(1, 1000)
+		me.viewPlanes = Graphics.ViewPlanes(1, 1000)
 		me.perspective(viewSize, fov)
 		me.viewPort.reset()
 	}
@@ -52,7 +52,7 @@ entity Camera3D Node3D
 		me.lookAt(target, up)
 	}
 	
-	func me.pushTo(step RenderStep)
+	func me.pushTo(step Graphics.RenderStep)
 	{
 		me.viewPlanes.pushTo(step)
 		me.viewPort.pushTo(step)

@@ -1,4 +1,3 @@
-using Rain.Graphics
 using Ez.Math
 
 # A model made of prefab nodes. A part is a node of some host that takes `Part`: a mesh at a place that is
@@ -37,21 +36,21 @@ func start() { cache = MeshCache3D() }
 object Meshes
 {
 	var me.cubePreset MeshPreset3D
-	var me.cube MeshResource3D
+	var me.cube Mesh3D
 	var me.triPreset MeshPreset3D
-	var me.tri MeshResource3D
+	var me.tri Mesh3D
 	
 	init()
 	{
 		me.cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
-		me.cube = MeshResource3D(me.cubePreset) !? fail
+		me.cube = Mesh3D(me.cubePreset) !? fail
 		me.triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
-		me.tri = MeshResource3D(me.triPreset) !? fail
+		me.tri = Mesh3D(me.triPreset) !? fail
 	}
 }
 
-ref cube MeshResource3D!
-ref tri MeshResource3D!
+ref cube Mesh3D!
+ref tri Mesh3D!
 
 # Without meshes (a program that draws nothing) only `start()` is called, and a part has no mesh.
 func setup(meshes Meshes)

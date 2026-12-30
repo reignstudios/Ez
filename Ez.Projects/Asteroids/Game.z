@@ -26,8 +26,8 @@ init main()
 
 func run(
 	pipe RenderPipe,
-	mesh MeshResource3D,
-	rock MeshResource3D,
+	mesh Mesh3D,
+	rock Mesh3D,
 	albedo SDL.GPUTexture*,
 	normalMap SDL.GPUTexture*,
 	sampler SDL.GPUSampler*)
@@ -61,15 +61,15 @@ def computeRockField Bool = true
 
 func flightLoop(
 	pipe RenderPipe,
-	mesh MeshResource3D,
-	rock MeshResource3D,
+	mesh Mesh3D,
+	rock Mesh3D,
 	rockBatch InstanceBatch<Rocks.Instance>,
 	pipeline SDL.GPUComputePipeline*,
 	dust DustField.Dust,
 	smoke SmokeTrail.Trail,
 	lasers SmokeTrail.Trail,
 	debris SmokeTrail.Trail,
-	projectile MeshResource3D,
+	projectile Mesh3D,
 	albedo SDL.GPUTexture*,
 	normalMap SDL.GPUTexture*,
 	sampler SDL.GPUSampler*)
@@ -195,7 +195,7 @@ func flightLoop(
 func drawMesh(
 	step RenderStep,
 	pass RenderPass,
-	mesh MeshResource3D,
+	mesh Mesh3D,
 	transform Mat4,
 	tint Vec4,
 	model Mat4,

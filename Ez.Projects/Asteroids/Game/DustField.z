@@ -20,7 +20,7 @@ struct DustVertexUniforms
 piece Dust
 {
 	var me.compute ComputePipe
-	var me.graphics GraphicsPipe
+	var me.graphics GraphicsPipeline
 	var me.particles Buffer
 	var me.initial Transfer
 	var me.cursor UInt32
@@ -100,7 +100,7 @@ piece Dust
 	}
 }
 
-func createGraphics() out GraphicsPipe
+func createGraphics() out GraphicsPipeline
 {
 	var shaders = MeshShader("bin/Shaders", Shaders.Specks)
 	var target = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(Rain.context.device, Rain.context.window))
@@ -116,5 +116,5 @@ func createGraphics() out GraphicsPipe
 	var raster = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.none)
 	var depth = SDL.GPUDepthStencilState(SDL.GPUCompareOp.less, true, false, false)
 	var info = SDL.GPUGraphicsPipelineCreateInfo(shaders.vertexShader.gpuShader, shaders.fragmentShader.gpuShader, raster, depth, targets)
-	return GraphicsPipe(info)
+	return GraphicsPipeline(info)
 }

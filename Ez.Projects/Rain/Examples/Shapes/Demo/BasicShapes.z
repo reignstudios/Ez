@@ -5,15 +5,15 @@ var cubePreset MeshPreset3D
 # The meshes of the demo, which the program holds: `App.shapes`.
 object Meshes
 {
-	var me.tri MeshResource3D
-	var me.quad MeshResource3D
-	var me.cube MeshResource3D
+	var me.tri Mesh3D
+	var me.quad Mesh3D
+	var me.cube Mesh3D
 	
 	init()
 	{
-		me.tri = MeshResource3D(triPreset) !? fail
-		me.quad = MeshResource3D(quadPreset) !? fail
-		me.cube = MeshResource3D(cubePreset) !? fail
+		me.tri = Mesh3D(triPreset) !? fail
+		me.quad = Mesh3D(quadPreset) !? fail
+		me.cube = Mesh3D(cubePreset) !? fail
 	}
 }
 

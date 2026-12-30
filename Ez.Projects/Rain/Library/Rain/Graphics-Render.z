@@ -1,29 +1,7 @@
-piece Renderer
-{
-	var me.view RenderView
-	var me.pipes Some<RenderPipe>
-}
-
-piece RenderView
-{
-	var me.planes ViewPlanes
-	var me.port ViewPort
-	
-	func me.pushTo(step RenderStep)
-	{
-		me.planes.pushTo(step)
-		me.port.pushTo(step)
-	}
-}
-
 piece RenderPipe
 {
 	var me.depth Texture?
-	var me.pipeline GraphicsPipe
-	
-	# Raw handles for binding; owned by the fields above.
-	var me.depthTexture SDL.GPUTexture*
-	var me.graphicsPipeline SDL.GPUGraphicsPipeline*
+	var me.pipeline GraphicsPipeline
 	
 	# The size of the depth texture, which `RenderStep.begin` keeps the size of what is drawn to.
 	var me.depthWidth UInt32
@@ -34,7 +12,7 @@ piece RenderPipe
 		# Load surface shaders. The pipeline keeps what it needs; they are released on exit.
 		var meshShader = MeshShader(path, vertName, fragName, vertexStorageCount, fragmentSamplers)
 		me.pipeline = graphicsPipeOf(useDepth, meshShader, standard)
-		me.graphicsPipeline = me.pipeline.gpu
+		me.depth = nil
 		me.depthWidth = 0
 		me.depthHeight = 0
 		
@@ -48,7 +26,7 @@ piece RenderPipe
 	{
 		var meshShader = MeshShader(path, shader)
 		me.pipeline = graphicsPipeOf(useDepth, meshShader, standard)
-		me.graphicsPipeline = me.pipeline.gpu
+		me.depth = nil
 		me.depthWidth = 0
 		me.depthHeight = 0
 		if useDepth { me.resizeDepth() }
@@ -60,12 +38,12 @@ piece RenderPipe
 	{
 		var meshShader = MeshShader(path, shader)
 		me.pipeline = graphicsPipeOf2D(meshShader)
-		me.graphicsPipeline = me.pipeline.gpu
+		me.depth = nil
 		me.depthWidth = 0
 		me.depthHeight = 0
 	}
 
-	func graphicsPipeOf2D(meshShader MeshShader) out GraphicsPipe
+	func graphicsPipeOf2D(meshShader MeshShader) out GraphicsPipeline
 	{
 		var vertShader = meshShader.vertexShader.gpuShader
 		var fragShader = meshShader.fragmentShader.gpuShader
@@ -86,10 +64,10 @@ piece RenderPipe
 		var pipeCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertShader, fragShader, pipeDrawState, pipeDepthState, pipeTargetInfo)
 		pipeCreateInfo.vertex_input_state = SDL.GPUVertexInputState(vertexBuffers.items, 1, vertexAttributes.items, 1)
 		
-		return GraphicsPipe(pipeCreateInfo)
+		return GraphicsPipeline(pipeCreateInfo)
 	}
 
-	func graphicsPipeOf(useDepth Bool, meshShader MeshShader, standard Bool) out GraphicsPipe
+	func graphicsPipeOf(useDepth Bool, meshShader MeshShader, standard Bool) out GraphicsPipeline
 	{
 		var vertShader = meshShader.vertexShader.gpuShader
 		var fragShader = meshShader.fragmentShader.gpuShader
@@ -112,7 +90,7 @@ piece RenderPipe
 		#pipeCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.fill
 		pipeCreateInfo.vertex_input_state = vertexInputState(standard, vertexBuffers.items, vertexAttributes.items)
 				
-		return GraphicsPipe(pipeCreateInfo)
+		return GraphicsPipeline(pipeCreateInfo)
 	}
 
 	func me.resizeDepth()
@@ -136,7 +114,6 @@ piece RenderPipe
 		
 		# The previous texture is kept when the new one cannot be created.
 		out texture = Texture(info)
-		me.depthTexture = texture.gpu
 		me.depth = texture
 		me.depthWidth = width
 		me.depthHeight = height
@@ -191,12 +168,14 @@ tuple RenderStep
 	# nothing from the program here.
 	func me.begin(pipe RenderPipe, clearColor Bool, clearDepth Bool)
 	{
-		if pipe.depthTexture and (pipe.depthWidth != me.width or pipe.depthHeight != me.height) {
-			pipe.resizeDepth(me.width, me.height)
+		var depth SDL.GPUTexture* = nil
+		if pipe.depth != nil {
+			if pipe.depthWidth != me.width or pipe.depthHeight != me.height { pipe.resizeDepth(me.width, me.height) }
+			depth = pipe.depth.gpu
 		}
 		
 		me.colorTargetInfo = SDL.GPUColorTargetInfo(me.swapchainTexture)
-		me.depthTargetInfo = SDL.GPUDepthStencilTargetInfo(pipe.depthTexture)
+		me.depthTargetInfo = SDL.GPUDepthStencilTargetInfo(depth)
 		
 		if clearColor {
 			me.colorTargetInfo.load_op = SDL.GPULoadOp.clear
@@ -224,7 +203,7 @@ tuple RenderPass
 	init(pipe RenderPipe, step RenderStep)
 	{
 		me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, 1, step.depthTargetInfo)
-		SDL.bindGPUGraphicsPipeline(me.renderPass, pipe.graphicsPipeline)
+		SDL.bindGPUGraphicsPipeline(me.renderPass, pipe.pipeline.gpu)
 	}
 	
 	# A pass with no depth target, for a 2D pipe. After `step.begin(pipe, clearColor, false)`.
@@ -232,7 +211,7 @@ tuple RenderPass
 	{
 		if useDepth { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, 1, step.depthTargetInfo) }
 		else { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, 1, nil) }
-		SDL.bindGPUGraphicsPipeline(me.renderPass, pipe.graphicsPipeline)
+		SDL.bindGPUGraphicsPipeline(me.renderPass, pipe.pipeline.gpu)
 	}
 	
 	func me.end()

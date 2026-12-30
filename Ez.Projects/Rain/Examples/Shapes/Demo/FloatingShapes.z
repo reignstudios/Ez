@@ -22,7 +22,7 @@ entity Particle3D
 	#var me.motion Motion3D
 	var me.mesh MeshInstance3D
 	
-	init(id Int, meshResource MeshResource3D)
+	init(id Int, meshResource Mesh3D)
 	{
 		# `place` and `scale` take their defaults: the origin, no rotation, and a scale of 1.
 		me.item = ParticleID(id)

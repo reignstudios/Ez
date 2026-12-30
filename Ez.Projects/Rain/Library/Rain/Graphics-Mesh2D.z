@@ -12,7 +12,7 @@ struct MeshVertex2D
 }
 
 # The GPU buffers of a 2D mesh. `init()` makes the unit square, 0,0 to 1,1.
-object MeshResource2D
+object Mesh2D
 {
 	var me.vertexBuffer Buffer
 	var me.indexBuffer Buffer
@@ -79,7 +79,7 @@ object MeshResource2D
 # Without a `resource` it is the unit square of whoever draws it (`GUI` has one).
 aspect MeshInstance2D
 {
-	ref me.resource MeshResource2D!
+	ref me.resource Mesh2D!
 	var me.color Color
 	
 	init() { me.color = Color.white }

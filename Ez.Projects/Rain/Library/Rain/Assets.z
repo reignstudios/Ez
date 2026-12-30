@@ -17,9 +17,9 @@ using Ez.Math
 # One table of loaded model files: `Rain.Resources` in 'Rain-Resource.z'.
 module Meshes = Resources<MeshFile>
 
-# The first mesh of a model file, as a mesh that can be drawn: a `MeshResource3D` with the vertices of
+# The first mesh of a model file, as a mesh that can be drawn: a `Mesh3D` with the vertices of
 # `StandardVertex3D`. At most 65536 vertices.
-object MeshFile MeshResource3D
+object MeshFile Mesh3D
 {
 	init(path Text)
 	{

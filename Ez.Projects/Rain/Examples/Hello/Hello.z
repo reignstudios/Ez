@@ -9,7 +9,7 @@ var pipe RenderPipe
 ref camera Camera3D!
 
 var triPreset MeshPreset3D
-var triMesh MeshResource3D
+var triMesh Mesh3D
 
 def basePath = "bin/Shaders"
 
@@ -31,7 +31,7 @@ func setup(appName Text)
 	Rain.open(appName, 800, 600, 0)
 	pipe = RenderPipe(true, basePath, Shaders.VertColor, false)
 	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
-	triMesh = MeshResource3D(triPreset)
+	triMesh = Mesh3D(triPreset)
 		!? fatal "Mesh setup failed"
 	
 	# Static camera looking straight at the triangle.

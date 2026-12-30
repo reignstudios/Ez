@@ -1,4 +1,3 @@
-using Rain.Graphics
 using Ez.Math
 
 # A small GUI made of prefab nodes. A control is a node of some host that takes one of the traits below.
@@ -59,13 +58,13 @@ trait Label
 # holds them in a variable (`var gui GUI.Resources`), and gives them to `draw`.
 object Resources
 {
-	var me.quad MeshResource2D
-	var me.font Font.FontResource
+	var me.quad Mesh2D
+	var me.font Font.Atlas
 	
 	init()
 	{
-		me.quad = MeshResource2D() !? fail
-		me.font = Font.FontResource() !? fail
+		me.quad = Mesh2D() !? fail
+		me.font = Font.Atlas() !? fail
 	}
 }
 
@@ -173,7 +172,7 @@ func draw(resources Resources, step RenderStep, pass RenderPass, viewSize ViewSi
 # How wide a text is when it is drawn, in pixels.
 func widthOf(text Text2D) Num { return Num::text.text.count * Num::Font.cellWidth * text.size }
 
-func drawText(quad MeshResource2D, step RenderStep, pass RenderPass, port ViewPort2D, position Vec2, text Text2D)
+func drawText(quad Mesh2D, step RenderStep, pass RenderPass, port ViewPort2D, position Vec2, text Text2D)
 {
 	var data Shaders.Sprite.Draw
 	data.color = text.color
@@ -191,7 +190,7 @@ func drawText(quad MeshResource2D, step RenderStep, pass RenderPass, port ViewPo
 	}
 }
 
-func drawQuad(quad MeshResource2D, step RenderStep, pass RenderPass, port ViewPort2D, position Vec2, size Vec2, color Color)
+func drawQuad(quad Mesh2D, step RenderStep, pass RenderPass, port ViewPort2D, position Vec2, size Vec2, color Color)
 {
 	var data Shaders.Sprite.Draw
 	data.transform = port.transform(position, size)

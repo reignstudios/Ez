@@ -5,7 +5,7 @@ using Ez.Math
 # list could be sorted, culled or sent to the GPU as it is.
 
 # A struct holds values only, so a draw keeps the GPU's own handles of the mesh and not a reference to the
-# `MeshResource3D`. The resource must outlive the frame, which a mesh that is drawn does.
+# `Mesh3D`. The resource must outlive the frame, which a mesh that is drawn does.
 struct MeshDraw3D
 {
 	var me.transform Mat4               # Model to world.
