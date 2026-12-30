@@ -73,9 +73,9 @@ The storage and the loops stay as they are in both builds. The editing build add
 
 ```ez
 # Editing build only. Names are placeholders.
-ref node = Ez.Nodes.find(scene, "ship/left")        # A temporary: host, and an entry of the description.
+ref node = Ez.Nodes.find(scene, "ship.left")        # A temporary: host, and an entry of the description.
 node.set("local.position", Vec3(-3.5, 0, 0))        # Need 1: writes the field through its offset.
-Ez.Nodes.moveBefore("outline/rowLeftB", "outline/rowLeft") # Need 3: permutes rows of the tables.
+Ez.Nodes.moveBefore("outline.rowLeftB", "outline.rowLeft") # Need 3: permutes rows of the tables.
 Ez.Nodes.changes()                                   # Need 2: what was set, as (file, section, key, value).
 ```
 
@@ -155,7 +155,7 @@ Rows = 12                   ; The static bound.
 1. **`ez describe` for nodes**, as part of the language server work in `PLAN_ISP.md`, on the pass it shares with `ez find` and `ez search`. For a host: its nodes with path, node above, traits, aspects, fields, and the file and line of each, so that "generated or not" follows from the file name.
 	- Owned by the thread of `PLAN_ISP.md`, not built in the editor's thread. What the editor needs from it, one record per line:
 		- **A host**: category (`entity`, `object`, `piece`), name, module, base, file and line.
-		- **A node**: its path from the host (`ship/left`), the path of the node above (empty under the host), the traits it takes, whether a trait gave it (and which), file and line of its declaration.
+		- **A node**: its path from the host (`ship.left`), the path of the node above (empty under the host), the traits it takes, whether a trait gave it (and which), file and line of its declaration.
 		- **A field of a host or node**: name, type, whether it is an aspect, whether a trait gave it, file and line. For an aspect or a `struct`, its own fields the same way, so that `local.position` can be offered and typed.
 		- **A value the `init` of the host assigns to a node's field as a constant** (`me.ship.left.scale.value = 0.5`): path, field, the text of the value, file and line. This is what tells a saved value from one that user code set. It goes away when a node's values are data (step 3).
 		- **A trait**: its fields, nodes and functions, and which functions have a default body, so that the tool can offer traits for a node and say what the user still has to write.

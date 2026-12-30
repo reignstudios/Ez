@@ -48,7 +48,7 @@ entity Scene
 			}
 		}
 		
-		var it.rowLeft as GUI.Panel        # ship/left
+		var it.rowLeft as GUI.Panel        # ship.left
 		{
 			var it.light as GUI.Panel { }
 			var it.toggle as GUI.Button
@@ -58,7 +58,7 @@ entity Scene
 			}
 		}
 		
-		var it.rowLeftA as GUI.Panel        # ship/left/a
+		var it.rowLeftA as GUI.Panel        # ship.left.a
 		{
 			var it.light as GUI.Panel { }
 			var it.toggle as GUI.Button
@@ -68,7 +68,7 @@ entity Scene
 			}
 		}
 		
-		var it.rowLeftB as GUI.Panel        # ship/left/b
+		var it.rowLeftB as GUI.Panel        # ship.left.b
 		{
 			var it.light as GUI.Panel { }
 			var it.toggle as GUI.Button
@@ -78,7 +78,7 @@ entity Scene
 			}
 		}
 		
-		var it.rowRight as GUI.Panel        # ship/right
+		var it.rowRight as GUI.Panel        # ship.right
 		{
 			var it.light as GUI.Panel { }
 			var it.toggle as GUI.Button
@@ -88,7 +88,7 @@ entity Scene
 			}
 		}
 		
-		var it.rowRightA as GUI.Panel        # ship/right/a
+		var it.rowRightA as GUI.Panel        # ship.right.a
 		{
 			var it.light as GUI.Panel { }
 			var it.toggle as GUI.Button
@@ -98,7 +98,7 @@ entity Scene
 			}
 		}
 		
-		var it.rowRightB as GUI.Panel        # ship/right/b
+		var it.rowRightB as GUI.Panel        # ship.right.b
 		{
 			var it.light as GUI.Panel { }
 			var it.toggle as GUI.Button

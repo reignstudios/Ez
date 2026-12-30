@@ -10,7 +10,7 @@ Build the compiler first (`dotnet build Ez.Driver -c Release`), then:
 4. **The editor tool and its scenes**, which is the part that only ran with `.exe` until now:
 	- In `Ez.Projects/Rain/Editor`: `ez build Editor`. It writes `bin/Rain` (no ending).
 	- In `Ez.Projects/Rain/Examples/GUI/Title`, `Panels` and `Model`: `ez run Check`. Each has `ExecBeforeBuild = ../../../Editor/bin/Rain gen <Resource>` under `[Ez]`, so the first line of the build shows the tool running, and it prints `Unchanged <Resource>-gen.z`. A changed `-gen.z` file after this is a finding (line ends are the likely cause).
-	- In `GUI/Title`: `../../../Editor/bin/Rain set Title panel/start Size "120, 40"`, then `git diff Title.ini`. Nothing changes: the comment above `[Ez]` stays, and the file ends as it did.
+	- In `GUI/Title`: `../../../Editor/bin/Rain set Title panel.start Size "120, 40"`, then `git diff Title.ini`. Nothing changes: the comment above `[Ez]` stays, and the file ends as it did.
 	- `../../../Editor/bin/Rain` with no arguments prints its three usage lines: `OS.arguments()` is empty, and the name of the program is not one of them.
 5. **A `fatal` after a print**: `ez run` any program that prints a line and then stops with `fatal`, with its output sent to a file (`> out.txt 2> err.txt`). The printed line is in `out.txt`. `fflush(stdout)` before `abort()` is new.
 6. **`ez suite FreeModule NodeErrors Color EnumJoin`**: compile time only, so they should not differ, but they are new.

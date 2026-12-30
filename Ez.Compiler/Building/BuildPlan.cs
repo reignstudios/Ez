@@ -35,8 +35,9 @@ internal sealed class BuildPlan
 	{
 		this.path = Path.Combine(directory, "build.ini");
 		this.rebuild = rebuild;
-		this.lastKeyName = backend + " last";
-		this.modulesKeyName = backend + " modules";
+		// Without a space: the reader skips a section whose name has one, as a tool's.
+		this.lastKeyName = backend + "-last";
+		this.modulesKeyName = backend + "-modules";
 		string[] lines;
 		try { lines = File.ReadAllLines(this.path); }
 		catch (FileNotFoundException) { lines = []; }

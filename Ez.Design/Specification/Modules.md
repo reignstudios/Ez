@@ -116,6 +116,7 @@ A `.ini` file beside a `.z` file of the same module configures that module. It i
 	- **The target**: one system (`Windows`, `Linux`, `MacOS`) and one architecture (`X64`, `X86`, `ARM64`, `ARM32`, `RV64`, `RV32`). The target is the machine the driver runs on, or the one named with `-target`, as in `-target Linux.X64`.
 	- **The C compiler**: `GCC`, `Clang` or `MSVC`, whichever the build uses.
 	- **The program**: a name declared with `Options = Demo, Editor` in `[Ez]` of a configuration file, and turned on with `-use Demo` on the command line. `Options` is given in `[Ez]` itself, not in a section for options. A declared name cannot be one of the names above.
+- **A section whose name has a space is not read.** `[Node panel.start]` belongs to a tool that keeps its data in the file of the module: the compiler skips the section and its keys, and a dot in such a name is not an option.
 - **A section for options.** A section header may name options after the section name, with a `.` before each: `[C.Linux]`, `[C.Linux.X64]`, `[Ez.Demo]`. The section applies when all its options are on. Their order does not matter. `[C]` has no options and always applies.
 	- A key is read from the section that applies and holds it. Every section in the table below can be written for options.
 	- **A key in two sections that both apply is an error** that names both. Nothing is merged and neither wins: `LibraryNames` in `[C]` and in `[C.Linux]` collide on Linux, so a key that differs for one target is given for each target and not in `[C]`.

@@ -1,0 +1,3 @@
+# A section whose name has a space is not one of Ez: the compiler skips it and its keys.
+pass run Main
+output answer 7

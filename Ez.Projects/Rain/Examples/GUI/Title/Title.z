@@ -8,7 +8,7 @@ impl Scene
 {
 	var me.clicks Int                   # Starts at 0.
 	
-	# What the button `panel/start` of the resource does. Its trait, `GUI.Button`, asks for `pressed()`,
+	# What the button `panel.start` of the resource does. Its trait, `GUI.Button`, asks for `pressed()`,
 	# and a build without it fails at the node in 'Title-gen.z'.
 	impl me.panel.start
 	{

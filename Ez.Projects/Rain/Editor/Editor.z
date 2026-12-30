@@ -6,7 +6,7 @@ using Rain
 #   Rain set <Resource> <node> <Key> <value>  Changes one value of a node, saves the resource, and writes the code.
 #   Rain play <Resource> <Entry>              Writes the code, then runs `ez run <Entry>`.
 #
-# It is run in the folder of the resource. `<node>` is a path, as in the resource: `panel/start`.
+# It is run in the folder of the resource. `<node>` is a path, as in the resource: `panel.start`.
 #
 # The resource file is the only thing the tool keeps: the generated file is rebuilt from it in full, and the
 # user's own `.z` files are never written. See `PLAN_EDITOR.md`.
@@ -67,27 +67,12 @@ func vector(name Text, value Text) out Text
 	return name + "(" + value + ")"
 }
 
-# `ship/left/a` as `ship.left.a`.
-func dotted(path Text) out Text
-{
-	out text = Text("")
-	var from Count = 0
-	for {
-		var slash = path.findFrom("/", from)
-		if slash < 0 { break }
-		text += path.slice(from, Count::slash - from) + "."
-		from = Count::slash + 1
-	}
-	text += path.slice(from, path.count - from)
-	return text
-}
-
-# The last name of a path: `a` of `ship/left/a`.
+# The last name of a path: `a` of `ship.left.a`.
 func lastName(path Text) out Text
 {
 	var start Count = 0
 	for {
-		var at = path.findFrom("/", start)
+		var at = path.findFrom(".", start)
 		if at < 0 { break }
 		start = Count::at + 1
 	}
@@ -100,7 +85,7 @@ func depthBelow(root Text, path Text) Int
 	var depth = 0
 	var from = root.count
 	for {
-		var slash = path.findFrom("/", from)
+		var slash = path.findFrom(".", from)
 		if slash < 0 { break }
 		depth += 1
 		from = Count::slash + 1
@@ -109,7 +94,7 @@ func depthBelow(root Text, path Text) Int
 }
 
 # The name of the row for a part, under the control that lists the model at `root`: `rowShip` for `ship` itself,
-# `rowLeftA` for `ship/left/a`. It comes from where the part is and not from how many rows are above it, so the
+# `rowLeftA` for `ship.left.a`. It comes from where the part is and not from how many rows are above it, so the
 # code that names a row still means that row after a part is added or removed.
 func rowName(root Text, part Text) out Text
 {
@@ -120,7 +105,7 @@ func rowName(root Text, part Text) out Text
 	}
 	
 	var below = part.slice(root.count + 1, part.count - root.count - 1)
-	var steps = below.split("/")
+	var steps = below.split(".")
 	for step = steps.each() { name += capital(step) }
 	return name
 }
@@ -224,7 +209,7 @@ object Generator
 	func me.nodes(file Ini.File, parent Text, depth Int)
 	{
 		var prefix = Text("Node ")
-		if !parent.isEmpty() { prefix = "Node " + parent + "/" }
+		if !parent.isEmpty() { prefix = "Node " + parent + "." }
 		
 		for section = file.sections.each() { me.node(file, section, parent, prefix, depth) }
 	}
@@ -233,11 +218,11 @@ object Generator
 	{
 		if !section.header.startsWith(prefix) { return }
 		var name = section.header.slice(prefix.count, section.header.count - prefix.count)
-		if name.contains("/") { return }        # Not directly under `parent`.
+		if name.contains(".") { return }        # Not directly under `parent`.
 		checkName(name, "[" + section.header + "]")
 		
 		var path = copy name
-		if !parent.isEmpty() { path = parent + "/" + name }
+		if !parent.isEmpty() { path = parent + "." + name }
 		
 		var indent = tabs(depth)
 		var owner = Text("me")
@@ -261,7 +246,7 @@ object Generator
 		# in `impl me.path.to.node { }` inside an `impl` of the scene.
 		
 		# The values of the node, assigned by the scene's `init` through its path.
-		var target = "\t\tme." + dotted(path)
+		var target = "\t\tme." + path
 		
 		# `Name = teal` gives the node a name of its own in the scene: `def me.teal = me.colors.cool.teal`.
 		if section.has("Name") {
@@ -313,13 +298,13 @@ object Generator
 	{
 		if !section.has("Mesh") { return index }
 		var isRoot = section.header == "Node " + root
-		if !isRoot and !section.header.startsWith("Node " + root + "/") { return index }
+		if !isRoot and !section.header.startsWith("Node " + root + ".") { return index }
 		
 		var part = section.header.slice(5, section.header.count - 5)
 		var below = depthBelow(root, part)
 		var indent = tabs(depth)
 		var row = rowName(root, part)
-		var control = "me." + dotted(path)
+		var control = "me." + path
 		
 		me.code += indent + "\n"
 		me.code += indent + "var it." + row + " as GUI.Panel        # " + part + "\n"
@@ -327,7 +312,7 @@ object Generator
 		me.code += indent + "\tvar it.light as GUI.Panel { }\n"
 		me.code += indent + "\tvar it.toggle as GUI.Button\n"
 		me.code += indent + "\t{\n"
-		me.code += indent + "\t\tfunc it.pressed() { Model.toggle(me." + dotted(part) + ".shown, " + control + "." + row + ".light.mesh) }\n"
+		me.code += indent + "\t\tfunc it.pressed() { Model.toggle(me." + part + ".shown, " + control + "." + row + ".light.mesh) }\n"
 		me.code += indent + "\t\tvar it.name as GUI.Label { }\n"
 		me.code += indent + "\t}\n"
 		me.code += indent + "}\n"

@@ -47,6 +47,14 @@ public class ConfigFile
 			if (line.StartsWith('[') && line.EndsWith(']'))
 			{
 				var header = line.Substring(1, line.Length - 2).Trim();
+
+				// A name with a space is not a section of Ez: it belongs to a tool that keeps its data in the same
+				// file (`[Node panel.start]` of the Rain editor), so a dot in it is not an option. Its keys are skipped.
+				if (header.Contains(' '))
+				{
+					current = null;
+					continue;
+				}
 				current = this.findSection(header);
 				if (current == null)
 				{
