@@ -68,6 +68,7 @@ func flightLoop()
 	
 	Rocks.scatter(flight.camera)
 	Crates.stack(flight.position + flight.basis.z * 60.0)
+	ref hull = Player.Hull(flight.position)
 	
 	# Game loop.
 	for {
@@ -106,10 +107,11 @@ func flightLoop()
 		var radius Num = 0.0
 		var impact = Vec3.zero
 		var impactMotion = Vec3.zero
-		var removed = updateHits(shots, dt, burst, radius, impact, impactMotion)
+		var removed = updateHits(shots, dt, hull.body.handle, burst, radius, impact, impactMotion)
 		var shipModel = Mat4(flight.position, flight.basis)
 		
 		Rocks.move(flight.camera, dt)
+		hull.moveTo(flight.position, flight.basis, dt)
 		Physics.update(dt)
 		
 		rockBatch.begin()
@@ -287,6 +289,7 @@ func drawParticles(step RenderStep, pass RenderPass, smoke SmokeTrail.Trail, pro
 func updateHits(
 	shots Laser.Shot[],
 	dt Num,
+	ship Physics.BodyHandle,            # The ship's own box, which its shots pass.
 	ref burst Vec3,
 	ref radius Num,
 	ref impact Vec3,
@@ -307,7 +310,7 @@ func updateHits(
 				var closest Num = 2
 				ref rock = Rocks.firstHit(origin, travel, closest)
 				var met Physics.RayHit
-				if Physics.castRay(origin, travel, Crates.shotRadius, met) and met.fraction < closest {
+				if Physics.castRay(origin, travel, Crates.shotRadius, met) and met.fraction < closest and !(met.body == ship) {
 					# A body is nearer than any rock: the shot ends on it and pushes it there.
 					removed = i + 1
 					impact[] = met.point

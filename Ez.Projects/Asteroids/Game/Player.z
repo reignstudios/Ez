@@ -22,6 +22,20 @@ struct Flight
 	}
 }
 
+# What of the ship the physics world knows: a box that goes where the ship is flown and shoves what it
+# meets. Nothing pushes back on the ship yet.
+def hullWidth = 2.4
+def hullHeight = 0.8
+def hullLength = 2.6
+
+entity Hull Physics.Body3D
+{
+	init(position Vec3)
+	{
+		me.base(Physics.boxBody(position, Vec3(hullWidth * 0.5, hullHeight * 0.5, hullLength * 0.5), Physics.Kind.driven))
+	}
+}
+
 def cameraHeight = 1.5
 def cameraDistance = 6.0
 def cameraStiffness = 8.0

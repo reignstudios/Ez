@@ -23,8 +23,9 @@ var isOpen Bool = false
 var pending Num = 0                 # Time that has passed and is not stepped yet.
 var fraction Num = 0                # How far this frame is from the step before the last (0) to the last (1).
 
-# How a body takes part: `fixed` never moves, `moving` is moved by forces and what it meets.
-enum Kind { fixed moving }
+# How a body takes part: `fixed` never moves, `moving` is moved by forces and what it meets, and `driven`
+# goes where the program says (`moveTo`) and shoves moving bodies without being pushed back.
+enum Kind { fixed moving driven }
 
 # Makes the world. `gravity` pulls every moving body, in units a second each second.
 func open(gravity Vec3)
@@ -155,6 +156,15 @@ entity Body3D Placeable3D
 	
 	func me.push(impulse Vec3, at Vec3) { push(me.body.handle, impulse, at) }
 	
+	# For a `Kind.driven` body, each frame before `update`: where the program has it now. The body goes
+	# there over `time` seconds, the time of the frame, and shoves what is in its way.
+	func me.moveTo(position Vec3, basis Basis3D, time Time)
+	{
+		var rotation = Quat(basis)
+		var target = B3.Transform(B3.Vec3(position.x, position.y, position.z), B3.Quat(rotation.x, rotation.y, rotation.z, rotation.w))
+		B3.bodySetTargetTransform(me.body.handle.id(), target, time.max(stepTime), true)
+	}
+	
 	func me.velocity() Vec3
 	{
 		var velocity = B3.bodyGetLinearVelocity(me.body.handle.id())
@@ -185,6 +195,7 @@ func emptyBody(position Vec3, kind Kind) B3.BodyId
 	
 	var define = B3.defaultBodyDef()
 	if kind == Kind.moving { define.type = B3.BodyType.dynamicBody }
+	if kind == Kind.driven { define.type = B3.BodyType.kinematicBody }
 	define.position = B3.Vec3(position.x, position.y, position.z)
 	return B3.createBody(world, define)
 }
