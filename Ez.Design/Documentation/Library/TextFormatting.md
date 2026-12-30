@@ -51,6 +51,7 @@ init main()
 
 ## Limits at a glance
 
+- A long literal is written as several in a row, over as many lines as it needs: `"one, " "two"` is `"one, two"`.
 - Only a literal is formatted. A text read from a file or built at run time is never searched for backticks.
 - Anything that fits on the line can go between the backticks, except another text literal. Give that a name first.
 - A value needs a conversion to `Text`. Numbers, characters and `Bool` have one; your own types get one with `@autoInit`.

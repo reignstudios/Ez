@@ -1,0 +1,40 @@
+# Text literals written directly after one another are one literal, so a long text is written over several lines.
+func count(text Text) Int { return Int::text.count }
+
+init main()
+{
+	var plain = "foo" "bar"
+	if plain != "foobar" { C.Lib.exit(1) }
+
+	# Over lines, and as an argument.
+	var long = "one, "
+		"two, "
+		"three"
+	if long != "one, two, three" { C.Lib.exit(2) }
+	if count("ab" "cd" "ef") != 6 { C.Lib.exit(3) }
+
+	# With values written into it, in any piece.
+	var n = 7
+	var mixed = "a `n` "
+		"b "
+		"c `n + 1`"
+	if mixed != "a 7 b c 8" { C.Lib.exit(4) }
+
+	var tail = "n is "
+		"`n`"
+	if tail != "n is 7" { C.Lib.exit(5) }
+
+	# A raw piece keeps its characters, and an escape stays in its own piece.
+	var raw = "tab\t" r"\t" "end"
+	if raw.count != 9 { C.Lib.exit(6) }
+
+	# In a `match` whitespace separates the values of a case, so these are two values.
+	var hit = 0
+	match plain {
+		"foo" "foobar" { hit = 1 }
+		else { hit = 2 }
+	}
+	if hit != 1 { C.Lib.exit(7) }
+
+	IO.print(long)
+}

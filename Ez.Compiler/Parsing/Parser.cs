@@ -875,10 +875,10 @@ public struct Parser
 			case Token.Kind.Num32:
 			case Token.Kind.Num64:
 
-			case Token.Kind.CharLiteral:
+			case Token.Kind.CharLiteral: return this.parseLiteral();
 			case Token.Kind.TextLiteral:
-			case Token.Kind.RawTextLiteral: return this.parseLiteral();
-			case Token.Kind.TextPiece: return this.parseFormattedText(ownModule, ownDefine, ownScope);
+			case Token.Kind.RawTextLiteral:
+			case Token.Kind.TextPiece: return this.parseTexts(ownModule, ownDefine, ownScope);
 
 			case Token.Kind.ExclamationMark:
 			case Token.Kind.MinusOperator: return this.parseUniaryOperator(ownModule, ownDefine, ownScope);
@@ -2948,7 +2948,9 @@ public struct Parser
 			{
 				if (this.token.kind == Token.Kind.CloseBrace)
 					throw new Compiler.Error($"Expected `{{` after a `match` case: {this.token.toError()}");
+				this.joinsTexts = false;
 				values = values.Add(this.parseNode(ownModule, ownDefine, ownScope, int.MaxValue));
+				this.joinsTexts = true;
 			}
 			if (values.Length == 0) throw new Compiler.Error($"Expected a `match` case value: {this.token.toError()}" + Compiler.guide("match"));
 
@@ -3419,6 +3421,41 @@ public struct Parser
 		}
 		this.readNextToken();
 		return literal;
+	}
+
+	// The values of a `match` case are separated by whitespace, so two text literals in a row are two values there.
+	private bool joinsTexts = true;
+
+	// A text literal, and every text literal written directly after it: `"foo" "bar"` is `"foobar"`, so a long
+	// text is written over several lines. Two plain literals become one literal. With a formatted one among them
+	// the pieces join the chain a formatted text is.
+	private Node parseTexts(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		var text = this.parseText(ownModule, ownDefine, ownScope);
+		while (this.joinsTexts && (this.token.kind == Token.Kind.TextLiteral || this.token.kind == Token.Kind.RawTextLiteral || this.token.kind == Token.Kind.TextPiece))
+		{
+			var next = this.parseText(ownModule, ownDefine, ownScope);
+			if (text is TextLiteral first && next is TextLiteral second)
+			{
+				// Both are spelled as C reads them, in quotes.
+				var a = first.token.toText();
+				var b = second.token.toText();
+				var joined = a.Substring(0, a.Length - 1) + b.Substring(1);
+				var token = new Token(new Source(joined)) { kind = Token.Kind.TextLiteral, index = 0, last = joined.Length, line = first.token.line };
+				text = new TextLiteral(token);
+				continue;
+			}
+
+			var plus = text is BinaryOperator { isFormattedText: true } left ? left.token : ((BinaryOperator)next).token;
+			text = new BinaryOperator(plus, text, next) { isFormattedText = true };
+		}
+		return text;
+	}
+
+	private Node parseText(Module? ownModule, KeyDefine? ownDefine, CodeScope? ownScope)
+	{
+		if (this.token.kind == Token.Kind.TextPiece) return this.parseFormattedText(ownModule, ownDefine, ownScope);
+		return this.parseLiteral();
 	}
 
 	// "Hello `name`!" is the chain `"Hello " + (name) + "!"`: the pieces are literals, and each expression between

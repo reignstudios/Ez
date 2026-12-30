@@ -23,8 +23,10 @@ func read(path Text) out Text @unsafe
 {
 	var buffer = readAll(path)
 	if buffer == nil { fail }
+	
 	out text = Text(buffer)
 	C.Lib.free(buffer)
+	
 	return text
 }
 
@@ -33,8 +35,10 @@ func write(path Text, text Text) @unsafe
 {
 	var stream = C.IO.fopen(path, "wb")
 	if stream == nil { fail }
+	
 	var written = C.IO.fwrite(text.string, 1, text.count, stream)
 	C.IO.fclose(stream)
+	
 	if written != text.count { fail }
 }
 
@@ -44,12 +48,14 @@ func list(path Text) out List<Text> @unsafe
 {
 	var folder = openFolder(path)
 	if folder == nil { fail }
+	
 	out names = List<Text>()
 	for {
 		var name = nextInFolder(folder)
 		if name == nil { break }
 		names.add(Text(name))
 	}
+	
 	closeFolder(folder)
 	return names
 }

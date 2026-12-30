@@ -234,9 +234,11 @@ func runLoop()
 	quit.map(Events.WindowEvent.quit)       # The close button of the window.
 	
 	for { # Run forever.
+		if !camera { return }
+		
 		Events.update()
 		if quit.justPressed() { return }
-		if Events.has(Events.WindowEvent.resized) and camera { camera.resize(ViewSize(context)) }
+		if Events.has(Events.WindowEvent.resized) { camera.resize(ViewSize(context)) }
 		
 		var newTime = getTime()
 		var delta = newTime - prevTime

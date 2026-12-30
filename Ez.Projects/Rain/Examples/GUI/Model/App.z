@@ -49,9 +49,6 @@ func run()
 		Events.update()
 		if quit.justPressed() { return }
 		
-		var viewSize = context.getViewSize()
-		if Events.has(Events.WindowEvent.resized) and camera { camera.resize(viewSize) }
-		
 		var newTime = SDL.getTicks() / 1000.0
 		var delta = newTime - prevTime
 		prevTime = newTime
@@ -59,18 +56,23 @@ func run()
 		GUI.update()
 		Yard.update(delta)
 		Model.update(delta)
-		render(viewSize)
+		
+		# After the updates, which may free what the scene holds: one check for what follows.
+		if !camera { return }
+		var viewSize = context.getViewSize()
+		if Events.has(Events.WindowEvent.resized) { camera.resize(viewSize) }
+		render(viewSize, camera.viewPort)
 	}
 }
 
 # One frame: the model with depth, then the controls over it without.
-func render(viewSize ViewSize)
+func render(viewSize ViewSize, view ViewPort)
 {
 	var step = RenderStep(context) !? return
 	
 	step.begin(pipe3D, true, true)
 	var pass3D = RenderPass(pipe3D, step)
-	if camera { Model.draw(step, pass3D, camera.viewPort) }
+	Model.draw(step, pass3D, view)
 	pass3D.end()
 	
 	step.begin(pipe2D, false, false)

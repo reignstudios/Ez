@@ -39,13 +39,15 @@ init main()
 	Input.beginFrame()
 	Input.releaseMouse()
 	GUI.update()
-	IO.print("log at `scene.log.place.position.x`, `scene.log.place.position.y`; its button at `scene.log.state.clear.place.position.x`, `scene.log.state.clear.place.position.y`")
+	IO.print("log at `scene.log.place.position.x`, `scene.log.place.position.y`; "
+		"its button at `scene.log.state.clear.place.position.x`, `scene.log.state.clear.place.position.y`")
 	
 	# `gather` puts `log` over `colors`. A click where both have a button reaches the one on top only.
 	click(scene.tools.arrange.gather.place.position + Vec2(3, 3))
 	GUI.update()
 	var spot = scene.log.state.clear.place.position + Vec2(3, 3)
-	IO.print("under the click: colors `GUI.contains(scene.colors.place, scene.colors.bounds, spot)`, log `GUI.contains(scene.log.place, scene.log.bounds, spot)`")
+	IO.print("under the click: colors `GUI.contains(scene.colors.place, scene.colors.bounds, spot)`, "
+		"log `GUI.contains(scene.log.place, scene.log.bounds, spot)`")
 	click(spot)
 	IO.print("presses `scene.presses`")
 }
