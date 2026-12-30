@@ -1,0 +1,11 @@
+# An error about a node names it as the program writes it, by its path from the type it is part of
+# (`me.panel.start`), and not by the name the compiler gives its type.
+in Function
+fail check Main
+output The node `me.panel.start` of `Scene` takes `Button` and has no `pressed()`
+no-output Scene_panel_start
+
+in Empty
+fail check Main
+output the node `me.start` of `Scene` has none
+no-output Scene_start

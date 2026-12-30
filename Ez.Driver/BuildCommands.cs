@@ -35,6 +35,7 @@ static class BuildCommands
 			if (command.Length == 0) continue;
 
 			var name = Path.GetFileName(path);
+			command = prepare(command, workingDir, key, name);
 			if (!quiet) Console.WriteLine($"║ ├ > {command}");
 
 			var info = new ProcessStartInfo();
@@ -74,5 +75,46 @@ static class BuildCommands
 			}
 			if (code != 0) throw new Exception($"`{key}` of '{name}' failed with exit code {code}.\n - {command}");
 		}
+	}
+
+	// A command that starts with the path of a program (`../Tools/bin/Gen Scene`, a first word with a `/` or `\`
+	// in it) is written the same for every system: without `.exe`, and with `/`. The program must be there, since
+	// the usual reason it is not is a tool of the project that was not built yet, which the message of a shell
+	// does not say. On Windows the path is given to `cmd` with `\` and in quotes, which finds `.exe` by itself.
+	private static string prepare(string command, string workingDir, string key, string name)
+	{
+		string program;
+		string rest;
+		if (command.StartsWith('"'))
+		{
+			var end = command.IndexOf('"', 1);
+			if (end < 0) return command;
+			program = command.Substring(1, end - 1);
+			rest = command.Substring(end + 1);
+		}
+		else
+		{
+			var end = command.IndexOf(' ');
+			if (end < 0) end = command.Length;
+			program = command.Substring(0, end);
+			rest = command.Substring(end);
+		}
+		if (program.IndexOf('/') < 0 && program.IndexOf('\\') < 0) return command; // A command of the shell or of the path.
+
+		var isWindows = OperatingSystem.IsWindows();
+		var local = isWindows ? program.Replace('/', '\\') : program;
+		var full = Path.GetFullPath(Path.Combine(workingDir, local));
+		var isThere = File.Exists(full);
+		if (!isThere && isWindows)
+		{
+			var endings = new string[] { ".exe", ".cmd", ".bat" };
+			foreach (var ending in endings)
+			{
+				if (File.Exists(full + ending)) isThere = true;
+			}
+		}
+		if (!isThere)
+			throw new Exception($"`{key}` of '{name}' starts a program that is not there: '{program}'. If it is a tool of the project, build it first (`ez build` in its folder).\n - {command}");
+		return "\"" + local + "\"" + rest;
 	}
 }

@@ -1,0 +1,14 @@
+# A node that takes a trait and lacks its function is named by its path, as the program writes it.
+aspect Place { var me.x Int }
+trait Panel { var me.place Place }
+trait Button { var me.place Place  func me.pressed() }
+
+entity Scene
+{
+	var me.panel as Panel
+	{
+		var it.start as Button { }
+	}
+}
+
+init main() { Scene() }

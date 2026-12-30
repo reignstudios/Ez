@@ -337,6 +337,10 @@ internal sealed class IrPrinter_C
 				break;
 
 			case IrStatementKind.Abort:
+				// What the program printed so far is written out first: `abort()` does not, so the lines before a
+				// `fatal` were lost when the output was a file or another program.
+				writer.WriteLine("fflush(stdout);");
+				writeTabs(writer, tabCount);
 				writer.WriteLine($"fputs({statement.text}, stderr);");
 				writeTabs(writer, tabCount);
 				writer.WriteLine("fputc('\\n', stderr);");

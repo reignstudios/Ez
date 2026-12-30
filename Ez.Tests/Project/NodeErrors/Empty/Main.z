@@ -1,0 +1,10 @@
+# A node with no field, of its own or from a trait.
+trait Button { func me.pressed() }
+
+entity Scene
+{
+	var me.count Int
+	var me.start as Button { func it.pressed() { } }
+}
+
+init main() { Scene() }

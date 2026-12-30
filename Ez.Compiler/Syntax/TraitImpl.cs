@@ -298,7 +298,7 @@ internal sealed class TraitImpl
 	// Every function of the trait is supplied, and the `impl` writes nothing else.
 	internal void validate()
 	{
-		var typeName = this.type.nameToken.toText();
+		var typeName = this.type.writtenName();
 		var traitName = this.trait.nameToken.toText();
 
 		var category = this.trait.traitCategory;
@@ -333,6 +333,8 @@ internal sealed class TraitImpl
 					var hint = sameName != null
 						? $" Its `{sameName.nameToken.toText()}` has other parameters ({sameName.nameToken.toError()})."
 						: "";
+					if (this.type.nodeHost != null)
+						throw new Compiler.Error($"The node `{typeName}` of `{this.type.nodeHost.nameToken.toText()}` takes `{traitName}` and has no `{describe(wanted)}`.{hint} Write the function in the node, or in `impl {typeName} {{ }}` inside an `impl {this.type.nodeHost.nameToken.toText()}`: {this.token.toError()}" + Compiler.guide("trait"));
 					throw new Compiler.Error($"`{typeName}` does not implement `{traitName}`: it has no `{describe(wanted)}`.{hint} Write the function in `{typeName}` or in this `impl`: {this.token.toError()}" + Compiler.guide("trait"));
 				}
 				if (!hasSameResult(found, wanted))

@@ -13,7 +13,7 @@ The C lowering of these rules is in [CallingConventions.md](CallingConventions.m
 | Success | The call completed and its result is available. | A successful optional result may still be `nil`. |
 | `fail` | Expected failure, no payload. | Must be handled at the call site with `!?`. Use `!? fail` to pass it on. |
 | `fault <error>` | Recoverable failure carrying one owned error. | Handle with `!!`; otherwise it propagates after scope cleanup. |
-| `fatal <message>` | Unrecoverable. | Prints to stderr and calls `abort()`. No cleanup, no finalizers. |
+| `fatal <message>` | Unrecoverable. | Writes out what the program has printed so far, prints the message to stderr and calls `abort()`. No cleanup, no finalizers. |
 
 - `fail` never carries a value. `fault` requires an error value and is the only way to raise one. There is no `fault "text"` shorthand and no built-in message error.
 - *Total* means no `fail` or `fault` can escape. A total function may still call `fatal`.

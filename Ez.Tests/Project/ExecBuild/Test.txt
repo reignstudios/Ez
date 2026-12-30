@@ -17,3 +17,10 @@ fail build Main
 output ExecBeforeBuild
 output Main.ini
 output exit code 3
+
+# A command that starts with the path of a program that is not there: the message says so before a shell is asked.
+in Missing
+fail build Main
+output ExecBeforeBuild
+output starts a program that is not there
+output ../Tools/bin/Gen

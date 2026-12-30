@@ -858,6 +858,11 @@ public partial class TypeDefine : KeyDefine
 						if (field.isMember()) return;
 					}
 				}
+				if (this.nodeHost != null)
+				{
+					Token.lastShown = this.nameToken;
+					throw new Compiler.Error($"A node needs at least one field, of its own or from a trait it takes: the node `{this.writtenName()}` of `{this.nodeHost.nameToken.toText()}` has none (line {this.nameToken.line}).");
+				}
 				throw new Compiler.Error($"A type with no storage requires at least one instance field: {this.nameToken.toError()}");
 		}
 	}
@@ -968,6 +973,16 @@ public partial class TypeDefine : KeyDefine
 	internal TypeDefine? nodeHost;
 	internal TypeDefine? nodeParent;
 	internal string? nodeField;
+
+	// The type as a program writes it, for a message. A node has no name of its own (`Scene_panel_start` is the
+	// compiler's), so it is named by its path from the type it is part of: `me.panel.start`.
+	internal string writtenName()
+	{
+		if (this.nodeHost == null || this.nodeField == null) return this.nameToken.toText();
+		var path = "";
+		for (var node = this; node != null && node.nodeHost != null && node.nodeField != null; node = node.nodeParent) path = "." + node.nodeField + path;
+		return "me" + path;
+	}
 
 	internal TypeDefine? traitCategory; // For a `trait` with a base: the header type of the category that may implement it.
 
