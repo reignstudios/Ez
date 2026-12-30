@@ -245,6 +245,47 @@ func castRay(origin Vec3, travel Vec3, ref hit RayHit) Bool
 	return true
 }
 
+# The same for something `radius` thick, so that it does not slip through a gap narrower than itself.
+# It is nine rays for now: one down the middle and eight at `radius` around it, and the nearest counts.
+# Eight, since four would all miss where two gaps cross.
+# Box3D casts a real shape (`worldCastShape`), which takes a function to call back, and Ez cannot hand
+# one to C yet.
+func castRay(origin Vec3, travel Vec3, radius Num, ref hit RayHit) Bool
+{
+	var length = travel.dot().sqrt()
+	if length < 0.000001 { return false }
+	
+	# Two ways across the ray.
+	var along = travel * (1.0 / length)
+	var other = Vec3(0, 1, 0)
+	if along.y.abs() > 0.9 { other = Vec3(1, 0, 0) }
+	var side = along.cross(other)
+	side = side * (radius / side.dot().sqrt())
+	var up = along.cross(side)
+	
+	var any = false
+	var best RayHit
+	best.fraction = 2
+	for i = Int32.countTo(9) {
+		var from = origin
+		if i > 0 {
+			var turn = Num::(i - 1) * 0.785398163
+			from = origin + side * turn.cos() + up * turn.sin()
+		}
+		
+		var found RayHit
+		if castRay(from, travel, found) {
+			if found.fraction < best.fraction {
+				best = found
+				any = true
+			}
+		}
+	}
+	
+	if any { hit[] = best }
+	return any
+}
+
 # A push on a body at a point of the world, all at once: a hit. It also turns the body when the point is
 # off its center.
 func push(body BodyHandle, impulse Vec3, at Vec3)

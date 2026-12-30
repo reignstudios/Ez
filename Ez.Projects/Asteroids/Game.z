@@ -307,7 +307,7 @@ func updateHits(
 				var closest Num = 2
 				ref rock = Rocks.firstHit(origin, travel, closest)
 				var met Physics.RayHit
-				if Physics.castRay(origin, travel, met) and met.fraction < closest {
+				if Physics.castRay(origin, travel, Crates.shotRadius, met) and met.fraction < closest {
 					# A body is nearer than any rock: the shot ends on it and pushes it there.
 					removed = i + 1
 					impact[] = met.point
