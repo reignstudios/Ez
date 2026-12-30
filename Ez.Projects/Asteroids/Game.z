@@ -17,7 +17,7 @@ init main()
 	# Rain keeps the window and the GPU device, and with them what it loads for the game.
 	Rain.open("Asteroids", 1280, 720, 0)
 	
-	material = Material(Shaders.Ship, VertexLayout.standard3D)
+	material = Material(Shaders.Ship)
 	material.add(Textures.get("Media/Textures/rock_boulder_dry_diff_4k.jpg"))
 	material.add(Textures.get("Media/Textures/rock_boulder_dry_nor_gl_1k.png"))
 	
@@ -162,11 +162,7 @@ func drawMesh(
 	
 	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, UInt32::MeshUniforms.memSize)
 	
-	var vertexBinding = SDL.GPUBufferBinding(mesh.vertexBuffer.gpu, 0)
-	var indexBinding = SDL.GPUBufferBinding(mesh.indexBuffer.gpu, 0)
-	
-	SDL.bindGPUVertexBuffers(pass.renderPass, 0, vertexBinding, 1)
-	SDL.bindGPUIndexBuffer(pass.renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+	mesh.bindTo(pass)
 	SDL.drawGPUIndexedPrimitives(pass.renderPass, mesh.indexCount, count, 0, 0, 0)
 }
 

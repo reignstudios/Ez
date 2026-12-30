@@ -20,7 +20,7 @@ func setup(appName Text, width Int, height Int)
 {
 	
 	Rain.open(appName, width, height, SDL.window_resizable)
-	solidPipe = RenderPipe(Shaders.VertColor, VertexLayout.color3D)
+	solidPipe = RenderPipe(Shaders.VertColor)
 	
 	setup_generated()
 	

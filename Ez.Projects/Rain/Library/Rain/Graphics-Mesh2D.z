@@ -1,34 +1,23 @@
 # A corner of a 2D mesh. `Shaders.Flat` reads it.
-struct MeshVertex2D
-{
-	var me.x C.Float
-	var me.y C.Float
-	
-	init(x C.Float, y C.Float)
-	{
-		me.x = x
-		me.y = y
-	}
-}
-
 # The GPU buffers of a 2D mesh. `init()` makes the unit square, 0,0 to 1,1.
 object Mesh2D
 {
 	var me.vertexBuffer Buffer
 	var me.indexBuffer Buffer
 	var me.indexCount UInt32
+	var me.vertexSize UInt32
 	
 	init()
 	{
-		var vertexBlock = Block<MeshVertex2D>(4)
+		var vertexBlock = Block<Shaders.Sprite.Vertex>(4)
 		var indexBlock = Block<UInt16>(6)
-		var verts MeshVertex2D[] = vertexBlock.items
+		var verts Shaders.Sprite.Vertex[] = vertexBlock.items
 		var indices UInt16[] = indexBlock.items
 		
-		verts[0] = MeshVertex2D(0, 0)
-		verts[1] = MeshVertex2D(1, 0)
-		verts[2] = MeshVertex2D(1, 1)
-		verts[3] = MeshVertex2D(0, 1)
+		verts[0].position = Vec2(0, 0)
+		verts[1].position = Vec2(1, 0)
+		verts[2].position = Vec2(1, 1)
+		verts[3].position = Vec2(0, 1)
 		
 		indices[0] = 0
 		indices[1] = 1
@@ -37,17 +26,19 @@ object Mesh2D
 		indices[4] = 2
 		indices[5] = 3
 		
-		var vertexSize = 4 * GPU.sizeof(MeshVertex2D)
+		var vertexSize = 4 * GPU.sizeof(Shaders.Sprite.Vertex)
 		var indexSize = 6 * GPU.sizeof(UInt16)
 		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, vertexSize)
 		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, indexSize)
 		me.indexCount = 6
+		me.vertexSize = GPU.sizeof(Shaders.Sprite.Vertex)
 		me.vertexBuffer.write(verts, vertexSize)
 		me.indexBuffer.write(indices, indexSize)
 	}
 	
 	func me.bindTo(pass RenderPass)
 	{
+		pass.expect(me.vertexSize)
 		var vertexBinding = SDL.GPUBufferBinding(me.vertexBuffer.gpu, 0)
 		var indexBinding = SDL.GPUBufferBinding(me.indexBuffer.gpu, 0)
 		SDL.bindGPUVertexBuffers(pass.renderPass, 0, vertexBinding, 1)

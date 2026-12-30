@@ -1,6 +1,6 @@
 # What a mesh is drawn with: a pipe made from a shader, and the textures its fragment stage reads.
 #
-#	var rock = Material(Shaders.Ship, VertexLayout.standard3D)
+#	var rock = Material(Shaders.Ship)
 #	rock.add(Textures.get("Media/Textures/Rock.jpg"))        # Texture 0 of the shader, then 1, ...
 #	...
 #	var pass = rock.begin(step, true, true)                 # The pass, with the pipe and the textures bound.
@@ -13,11 +13,11 @@ object Material
 	var me.sampler Sampler
 	var me.textures List<SDL.GPUTexture*>
 	
-	init(shader Ez.GPU.Shader, layout VertexLayout)
+	init(shader Ez.GPU.Shader)
 	{
 		me.textures = List<SDL.GPUTexture*>()
 		me.sampler = Sampler() !? { fault Problem("Could not make the sampler of a material: `SDL.getError()`") }
-		me.pipe = RenderPipe(shader, layout)
+		me.pipe = RenderPipe(shader)
 	}
 	
 	# The next texture of the fragment stage, in the order the shader declares them.

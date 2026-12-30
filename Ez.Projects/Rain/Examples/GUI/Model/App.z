@@ -22,8 +22,8 @@ var prevTime Num = 0
 init main()
 {
 	Rain.open("Model", 1000, 660, SDL.window_resizable)
-	pipe3D = RenderPipe(Shaders.VertColor, VertexLayout.color3D)
-	pipe2D = RenderPipe(Shaders.Sprite, VertexLayout.flat2D)
+	pipe3D = RenderPipe(Shaders.VertColor)
+	pipe2D = RenderPipe.flat(Shaders.Sprite)
 	gui = GUI.Resources() !? fatal "GUI resources failed"
 	meshes = Model.Meshes()
 	Model.setup(meshes)

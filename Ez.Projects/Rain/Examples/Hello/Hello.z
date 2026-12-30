@@ -28,7 +28,7 @@ init main()
 func setup(appName Text)
 {
 	Rain.open(appName, 800, 600, 0)
-	pipe = RenderPipe(Shaders.VertColor, VertexLayout.color3D)
+	pipe = RenderPipe(Shaders.VertColor)
 	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
 	triMesh = Mesh3D(triPreset)
 	

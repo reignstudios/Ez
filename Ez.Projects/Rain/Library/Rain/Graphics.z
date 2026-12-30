@@ -11,8 +11,36 @@ using Ez.Math
 # elsewhere sets it before it makes its first pipe.
 var shaderFolder const C.Char* = "bin/Shaders"
 
-# What a vertex of a mesh holds, which a pipe must know to hand it to its shader.
-# - `color3D`: `MeshVertex3D`, a position and a color. Drawn with depth.
-# - `standard3D`: `StandardVertex3D`, a position, normal, tangent and texture coordinate. Drawn with depth.
-# - `flat2D`: `MeshVertex2D`, a corner. No depth, and both faces are drawn.
-enum VertexLayout { color3D  standard3D  flat2D }
+# What a vertex is made of, as a pipeline wants it: taken from the shader, which describes the struct its `vert`
+# takes. `buffers` has room for one description and `attributes` for one of each input.
+func vertexInputsOf(shader Ez.GPU.Shader, buffers SDL.GPUVertexBufferDescription[], attributes SDL.GPUVertexAttribute[]) SDL.GPUVertexInputState
+{
+	var count = shader.vertexInputCount()
+	buffers[0] = SDL.GPUVertexBufferDescription(0, UInt32::shader.vertexSize(), SDL.GPUVertexInputRate.vertex, 0)
+	
+	for index = Int32.countTo(count) {
+		var input = shader.vertexInput(index)
+		attributes[index] = SDL.GPUVertexAttribute(UInt32::index, 0, vertexFormatOf(input), UInt32::input.offset)
+	}
+	return SDL.GPUVertexInputState(buffers, 1, attributes, UInt32::count)
+}
+
+func vertexFormatOf(input Ez.GPU.VertexInput) SDL.GPUVertexElementFormat
+{
+	if input.kind == Ez.GPU.NumberKind.signed {
+		if input.count == 1 { return SDL.GPUVertexElementFormat.int }
+		if input.count == 2 { return SDL.GPUVertexElementFormat.int2 }
+		if input.count == 3 { return SDL.GPUVertexElementFormat.int3 }
+		return SDL.GPUVertexElementFormat.int4
+	}
+	if input.kind == Ez.GPU.NumberKind.unsigned {
+		if input.count == 1 { return SDL.GPUVertexElementFormat.uint }
+		if input.count == 2 { return SDL.GPUVertexElementFormat.uint2 }
+		if input.count == 3 { return SDL.GPUVertexElementFormat.uint3 }
+		return SDL.GPUVertexElementFormat.uint4
+	}
+	if input.count == 1 { return SDL.GPUVertexElementFormat.float }
+	if input.count == 2 { return SDL.GPUVertexElementFormat.float2 }
+	if input.count == 3 { return SDL.GPUVertexElementFormat.float3 }
+	return SDL.GPUVertexElementFormat.float4
+}

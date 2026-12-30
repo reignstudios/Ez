@@ -75,7 +75,7 @@ entity Menu
 init main()
 {
 	Rain.open("Menu", 800, 600, SDL.window_resizable)
-	pipe = RenderPipe(Shaders.Sprite, VertexLayout.flat2D)
+	pipe = RenderPipe.flat(Shaders.Sprite)
 	gui = GUI.Resources() !? fatal "GUI resources failed"
 	
 	Menu()

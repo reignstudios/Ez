@@ -123,7 +123,7 @@ func getTime() Num
 func setupEngine(appName Text)
 {
 	Rain.open(appName, 1280, 720, 0)
-	pipe = RenderPipe(Shaders.VertColor, VertexLayout.color3D)
+	pipe = RenderPipe(Shaders.VertColor)
 	prevTime = getTime()
 }
 
