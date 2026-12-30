@@ -52,6 +52,7 @@ Declared the other way round, `var mesh Mesh` is an error: no `Device` is declar
 
 - The needed global is declared earlier in the same module, or is in a module that this one uses.
 - A module that has no such global cannot keep the value. It offers a type that holds it, and the program declares the global.
+- A type that holds both, the needed value in a field declared before the other, needs nothing from outside: fields are destroyed last to first.
 - A `ref`, a weak reference and a raw pointer own nothing and are not counted.
 - Locals, fields and arguments are not checked, and neither is an entity alive at program end.
 - The check is by type: with two devices, it does not know which one a buffer came from.

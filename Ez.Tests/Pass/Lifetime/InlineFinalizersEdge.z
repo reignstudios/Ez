@@ -102,6 +102,7 @@ init main()
 	order = 0
 	if buildUnit(1) != 1 { C.Lib.exit(15) }
 	if order != 0 { C.Lib.exit(16) }
+	# The entity's `fini`, then its fields from the last declared to the first.
 	all unit Unit { free unit }
-	if order != 912 { C.Lib.exit(17) }
+	if order != 921 { C.Lib.exit(17) }
 }

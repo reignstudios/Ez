@@ -47,7 +47,7 @@ init main()
 
 - `object`, `memory`, `error`, `entity`, `aspect`, `piece` and `tuple` may declare one `fini`. `enum`, `struct`, `union` and `trait` are never destroyed and may not.
 - A `fini` takes no parameters and must not `fail` or `fault`.
-- The order is fixed: a derived type before its base, and an owner before the fields it owns.
+- The order is fixed: a derived type before its base, and an owner before the fields it owns. Fields go from the last declared to the first.
 - Inside a `free { ... }` scope the finalizer of a heap instance runs when the scope ends. A `piece` or `tuple` is finalized on the spot.
 - A value whose `init` failed is not finalized.
 - `fatal` stops the program without running finalizers.

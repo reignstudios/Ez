@@ -1,0 +1,62 @@
+# `@needs` is met inside a type by a field declared before: fields are destroyed from the last declared to the
+# first, so the device is still there when the mesh made from it goes.
+var closed Int
+
+object Device
+{
+	var me.id Int
+	init() { me.id = 1 }
+	fini() { closed += 1 }
+}
+
+object Buffer @needs(Device)
+{
+	var me.id Int
+	init(device Device) { me.id = device.id }
+	fini() { if closed != 0 { C.Lib.exit(9) } }     # The device is still there.
+}
+
+object Mesh
+{
+	var me.buffer Buffer
+	init(device Device) { me.buffer = Buffer(device) }
+}
+
+object App
+{
+	var me.device Device
+	var me.mesh Mesh                # After the device: destroyed before it.
+	init()
+	{
+		me.device = Device()
+		me.mesh = Mesh(me.device)
+	}
+}
+
+# The base holds the device: its fields go after those of `Game`.
+object Platform
+{
+	var me.device Device
+	init() { me.device = Device() }
+}
+
+object Game Platform
+{
+	var me.mesh Mesh
+	init()
+	{
+		me.base()
+		me.mesh = Mesh(me.device)
+	}
+}
+
+var app App                         # Needs nothing from outside: it holds its own device.
+
+init main()
+{
+	free { var game = Game() }
+	if closed != 1 { C.Lib.exit(1) }
+	closed = 0
+	app = App()
+	IO.print("needs field `app.mesh.buffer.id`")
+}

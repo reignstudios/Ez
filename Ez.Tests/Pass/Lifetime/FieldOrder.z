@@ -1,0 +1,50 @@
+# The fields of a value are destroyed from the last declared to the first, and those of its base after them:
+# the `fini` of the type, of its base, then the fields in that order.
+var order Int
+
+object Part
+{
+	var me.expected Int
+	init(expected Int) { me.expected = expected }
+	fini()
+	{
+		order += 1
+		if order != me.expected { C.Lib.exit(me.expected) }
+	}
+}
+
+piece Inner
+{
+	var me.first Part
+	var me.second Part
+	init(first Int, second Int) { me.first = Part(first)  me.second = Part(second) }
+}
+
+object Base
+{
+	var me.a Part
+	var me.b Part
+	init() { me.a = Part(7)  me.b = Part(6) }
+	fini() { order += 1  if order != 2 { C.Lib.exit(20) } }
+}
+
+object Whole Base
+{
+	var me.c Part
+	var me.inner Inner
+	init()
+	{
+		me.base()
+		me.c = Part(5)
+		me.inner = Inner(4, 3)
+	}
+	fini() { order += 1  if order != 1 { C.Lib.exit(10) } }
+}
+
+init main()
+{
+	free { var whole = Whole() }
+	# The `fini` of `Whole` 1, of `Base` 2, then `inner.second` 3, `inner.first` 4, `c` 5, and of the base `b` 6, `a` 7.
+	if order != 7 { C.Lib.exit(30) }
+	IO.print("field order `order`")
+}

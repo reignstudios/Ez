@@ -1626,8 +1626,11 @@ public partial class TypeDefine : KeyDefine
 		{
 			if (currentType.definition is CodeScope currentCodeDef && currentCodeDef.varDefines != null)
 			{
-				foreach (var varDef in currentCodeDef.varDefines)
+				// The fields of a type go from the last declared to the first, as locals do, and those of its base after
+				// them. So a field may be made from one declared before it (`@needs`).
+				for (int fieldIndex = currentCodeDef.varDefines.Length - 1; fieldIndex >= 0; --fieldIndex)
 				{
+					var varDef = currentCodeDef.varDefines[fieldIndex];
 					if (!varDef.isMember()) continue; // Skip globals.
 					if (varDef.isRef()) continue; // Skip ref bindings.
 					if (varDef.isOut()) continue; // Skip out bindings -- Safety enforced elsewhere.

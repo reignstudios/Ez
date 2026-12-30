@@ -63,13 +63,50 @@ internal static class Needs
 			}
 
 			if (current.definition is not CodeScope { varDefines: not null } body) continue;
-			foreach (var field in body.varDefines)
+			for (int index = 0; index < body.varDefines.Length; ++index)
 			{
+				var field = body.varDefines[index];
 				if (!field.isMember() || field.isCompilerGenerated || field.isRef()) continue;
 				var step = $"`{current.nameToken.toText()}` holds `{field.getTypeName()?.getTypeDefine()?.nameToken.toText()}` (field `{field.nameToken.toText()}`)";
-				collect(field.getTypeName(), seen, needs, above.Length == 0 ? step : above + ", " + step);
+				var ofField = new List<Need>();
+				collect(field.getTypeName(), seen, ofField, above.Length == 0 ? step : above + ", " + step);
+				foreach (var need in ofField)
+				{
+					if (isHeldBefore(current, index, need.needed)) continue;
+					var isKnown = false;
+					foreach (var known in needs)
+					{
+						if (known.needed == need.needed) isKnown = true;
+					}
+					if (!isKnown) needs.Add(need);
+				}
 			}
 		}
+		seen.Remove(define); // `seen` is the types above this one: it only stops a type that holds itself.
+	}
+
+	// Whether a value of `needed` is still there when the field at `index` of `type` is destroyed: an owning field
+	// of that type declared before it, or a field of a base. Fields go from the last declared to the first, and
+	// those of a base after them.
+	private static bool isHeldBefore(TypeDefine type, int index, TypeDefine needed)
+	{
+		var isOwn = true;
+		for (TypeDefine? current = type; current != null && !InitDefault.isHeaderType(current); current = current.getBaseDefine())
+		{
+			if (current.definition is CodeScope { varDefines: not null } body)
+			{
+				var end = isOwn ? index : body.varDefines.Length;
+				for (int i = 0; i < end; ++i)
+				{
+					var field = body.varDefines[i];
+					if (!field.isMember() || field.isCompilerGenerated || field.isRef()) continue;
+					if (field.isOptional()) continue; // May be `nil` while the other field holds a value.
+					if (isType(field.getTypeName(), needed)) return true;
+				}
+			}
+			isOwn = false;
+		}
+		return false;
 	}
 
 	private static bool isType(TypeName? typeName, TypeDefine needed)
@@ -143,6 +180,7 @@ internal static class Needs
 				throw new Compiler.Error(
 					$"`{variable.nameToken.toText()}` must be destroyed before the `{name}` it was made from: {need.chain}. " +
 					$"Declare it after a variable of type `{name}` in the same module, or in a module that uses the module of that variable. " +
+					$"A type that holds both declares the field of type `{name}` first. " +
 					$"A module that knows no such variable cannot keep one: give the program a type to hold instead: {variable.nameToken.toError()}" + Compiler.guide("needs"));
 			}
 		}

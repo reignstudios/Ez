@@ -73,6 +73,7 @@ Storage is not zeroed when an instance is constructed, and a reused slot still h
 
 - A non-extern `object`, `memory`, `error`, `entity`, `aspect`, `piece`, or `tuple` can declare one `fini() { ... }` body. It receives `me` and takes no arguments or return value. Other value types (`enum`, `union`, `struct`, `trait`) never destruct and cannot declare one.
 - Finalizers run during destruction, before owned fields are dropped, the entity is removed, or storage is recycled. The concrete destructor runs finalizers from the derived type to its bases. An owner's finalizer runs before those of its fields.
+- **The order of fields**: after the finalizers, the owning fields of the type are dropped from the last declared to the first, as locals are at the end of a scope, and then those of its base in the same way, up to the first base. So a field may hold what was made from a field declared before it, or from a field of a base ([`@needs`](#needs-a-value-made-from-another)).
 - When each kind is finalized:
 	- `object`, `memory`: when the owner is destroyed. A deferred `free` runs the finalizers when the deferred destruction is processed.
 	- `error`: when the error is destroyed, which is when the handler that caught it exits ([Errors.md](Errors.md)).
@@ -110,6 +111,11 @@ var mesh Mesh                               # After `device`: finalized before i
 
 - **Written on** an `object`, `memory`, `piece`, `tuple`, `struct`, `error` or `entity`, after its name. The type named is another type that has fields, written plainly. A type may have several.
 - **A type that holds one needs the same.** A type needs `Type` when it is marked, when its base does, or when an owning field of it does, through any number of fields and type arguments (`List<Buffer>`). A `ref`, a weak reference and a raw pointer own nothing, so they add no need.
+	- **Met inside the type.** The need of a field is met, and the type does not have it, when the type holds the `Type` itself where it is destroyed later: in an owning field declared before that field, or in a field of a base ([Finalizers](#finalizers), the order of fields). An optional field (`Type?`) does not count, since it may be `nil`.
+
+		```ez
+		object App { var me.device Device  var me.mesh Mesh }       # Needs nothing: the mesh goes first.
+		```
 - **What is checked: a variable of a module**, or of a type. For each type it needs, a variable of that type must be one of:
 	- declared before it in the same module, so it is finalized after it;
 	- a variable of a module that this module uses, and that does not use this module back, so its module is finalized later.

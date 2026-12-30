@@ -1,0 +1,19 @@
+# A field that needs a type is declared after the field that holds it: fields are destroyed last to first.
+# Here the mesh is declared first, so the device would go before it.
+object Device { var me.id Int  init() { me.id = 1 } }
+object Buffer @needs(Device) { var me.id Int  init(device Device) { me.id = device.id } }
+
+object App
+{
+	var me.buffer Buffer
+	var me.device Device
+	init()
+	{
+		me.device = Device()
+		me.buffer = Buffer(me.device)
+	}
+}
+
+var app App
+
+init main() { app = App() }
