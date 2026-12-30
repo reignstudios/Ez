@@ -30,7 +30,6 @@ piece Dust
 
 	init()
 	{
-		var device = Rain.context.device
 		me.cursor = 0
 		me.elapsed = 0
 		me.accumulator = 0

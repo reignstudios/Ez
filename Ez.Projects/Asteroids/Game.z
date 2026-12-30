@@ -32,8 +32,6 @@ func run(
 	normalMap SDL.GPUTexture*,
 	sampler SDL.GPUSampler*)
 {
-	var device = Rain.context.device
-	
 	var rockPipe ComputePipe? = nil
 	var pipeline SDL.GPUComputePipeline* = nil
 	if computeRockField {

@@ -5,7 +5,6 @@ object MeshShader
 	
 	init(basePath const C.Char*, vertName const C.Char*, fragName const C.Char*, vertexStorageCount UInt32, fragmentSamplers UInt32)
 	{
-		var device = context.device
 		var shaderInfo = ShaderInfo(fragmentSamplers, 1, 0, 0)
 		me.vertexShader = Shader(basePath, vertName, SDL.GPUShaderStage.vertex, ShaderInfo(0, 1, vertexStorageCount, 0))
 		me.fragmentShader = Shader(basePath, fragName, SDL.GPUShaderStage.fragment, shaderInfo)
@@ -14,7 +13,6 @@ object MeshShader
 	# For a shader written in Ez: its module names the two files and says what each stage binds.
 	init(basePath const C.Char*, shader Ez.GPU.Shader)
 	{
-		var device = context.device
 		var vert = shader.resources(Ez.GPU.Stage.vert)
 		var frag = shader.resources(Ez.GPU.Stage.frag)
 		var vertInfo = ShaderInfo(UInt32::vert.samplers, UInt32::vert.uniformBuffers, UInt32::vert.storageBuffers, UInt32::vert.storageTextures)
