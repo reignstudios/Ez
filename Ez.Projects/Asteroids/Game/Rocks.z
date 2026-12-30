@@ -49,9 +49,71 @@ struct Instance
 func scatter(center Vec3)
 {
 	for i = UInt32.countTo(count) {
-		Rock(center + randomVector(-range, range))
+		Rock(clusterPlace(center))
 	}
 	alive += count
+}
+
+# A place in the field around `center`, more likely where the field is dense: places are tried until one
+# passes, so the rocks gather in clumps with room to see between them.
+func clusterPlace(center Vec3) Vec3
+{
+	var place = center + randomVector(-range, range)
+	for attempt = Int32.countTo(24) {
+		if SDL.randf() < density(place) { return place }
+		place = center + randomVector(-range, range)
+	}
+	return place
+}
+
+# How dense the field is at a place, from 0 to 1. Under `clusterGap` of the noise there is nothing.
+func density(at Vec3) Num
+{
+	var level = (noise(at) - clusterGap) / (1 - clusterGap)
+	if level <= 0 { return 0.02 } # A stray rock now and then.
+	return level * level
+}
+
+def clusterSize Num = 100           # How far apart the clumps are. The field is 8 of these across.
+def clusterGap Num = 0.5            # From 0 to 1: how much of the field is left empty.
+
+# A number from 0 to 1 that changes smoothly from place to place: one fixed number for each corner of a
+# grid of cubes, blended between the corners. The grid repeats across the field, as the rocks do when they
+# wrap, so a clump stays whole at its edge.
+func noise(at Vec3) Num
+{
+	var scaled = at * (1 / clusterSize)
+	var x = scaled.x.floor()
+	var y = scaled.y.floor()
+	var z = scaled.z.floor()
+	var fx = eased(scaled.x - x)
+	var fy = eased(scaled.y - y)
+	var fz = eased(scaled.z - z)
+	var ix = Int32::x
+	var iy = Int32::y
+	var iz = Int32::z
+	
+	var near = blend(
+		blend(corner(ix, iy, iz), corner(ix + 1, iy, iz), fx),
+		blend(corner(ix, iy + 1, iz), corner(ix + 1, iy + 1, iz), fx), fy)
+	var far = blend(
+		blend(corner(ix, iy, iz + 1), corner(ix + 1, iy, iz + 1), fx),
+		blend(corner(ix, iy + 1, iz + 1), corner(ix + 1, iy + 1, iz + 1), fx), fy)
+	return blend(near, far, fz)
+}
+
+func blend(a Num, b Num, t Num) Num { return a + (b - a) * t }
+func eased(t Num) Num { return t * t * (3 - 2 * t) }
+
+# The number of a corner of the grid, from 0 to 1, the same each time it is asked.
+func corner(x Int32, y Int32, z Int32) Num
+{
+	var across = Int32::(2 * range / clusterSize)
+	var wx = ((x % across) + across) % across
+	var wy = ((y % across) + across) % across
+	var wz = ((z % across) + across) % across
+	var mixed Num = Num::((Num::wx * 12.9898 + Num::wy * 78.233 + Num::wz * 37.719).sin() * 43758.5453)
+	return mixed - mixed.floor()
 }
 
 # Ends a rock: its entity is freed.
