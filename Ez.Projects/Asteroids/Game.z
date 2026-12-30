@@ -8,6 +8,7 @@ var material Material                           # The ship, the rocks and the sh
 var rockPipe ComputePipe                        # Turns the rocks, on the GPU.
 var rockBatch InstanceBatch<Rocks.Instance>     # One record for each rock, written every frame.
 var rockVisible Buffer                          # The rocks in view, packed by the compute stage.
+var rockRoom UInt32 = 0                         # How many rocks the two buffers above have room for.
 var rockDraw IndirectDraw                       # How many of them there are, counted on the GPU.
 var dust DustField.Dust
 var smoke SmokeTrail.Trail
@@ -24,8 +25,7 @@ init main()
 	material.add(Textures.get("Media/Textures/rock_boulder_dry_nor_gl_1k.png"))
 	
 	rockPipe = ComputePipe(Shaders.RockField)
-	rockBatch = InstanceBatch<Rocks.Instance>(Rocks.count, true)
-	rockVisible = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, Rocks.count * UInt32::Rocks.Instance.memSize)
+	fitRocks(Rocks.count)
 	rockDraw = IndirectDraw(true)
 	
 	dust = DustField.Dust()
@@ -58,6 +58,9 @@ func flightLoop()
 	var shotBlock = Block<Laser.Shot>(Laser.capacity)
 	var shots Laser.Shot[] = shotBlock.items
 	
+	var moreRocks = Input.KeyBind("More rocks")
+	moreRocks.map(Input.Key.enter)
+	
 	Rocks.scatter(flight.camera)
 	
 	# Game loop.
@@ -72,6 +75,12 @@ func flightLoop()
 			if !SDL.setWindowFullscreen(Rain.context.window, (flags & SDL.window_fullscreen) == 0) {
 				Log.warn("Could not toggle fullscreen: `SDL.getError()`")
 			}
+		}
+		
+		if moreRocks.justPressed() {
+			Rocks.scatter(flight.camera)
+			fitRocks(Rocks.alive)
+			Log.info("Rocks: `Rocks.alive`")
 		}
 		
 		var now = SDL.getTicks()
@@ -91,7 +100,7 @@ func flightLoop()
 		var radius Num = 0.0
 		var impact = Vec3.zero
 		var impactMotion = Vec3.zero
-		var removed = updateHits(shots, flight.camera, dt, burst, radius, impact, impactMotion)
+		var removed = updateHits(shots, dt, burst, radius, impact, impactMotion)
 		var shipModel = Mat4(flight.position, flight.basis)
 		
 		Rocks.move(flight.camera, dt)
@@ -203,6 +212,20 @@ struct RockComputeUniforms
 	var me.cull Vec4            # `x`: how far a rock of size 1 reaches. `y`: what that comes to across the screen.
 }
 
+# Makes room for `count` rocks on the GPU, when there is less. The room doubles, so adding rocks again and
+# again makes new buffers only now and then.
+func fitRocks(count UInt32)
+{
+	if count <= rockRoom { return }
+	
+	var room = rockRoom.max(Rocks.count)
+	for room < count { room *= 2 }
+	
+	rockBatch = InstanceBatch<Rocks.Instance>(room, true)
+	rockVisible = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, room * UInt32::Rocks.Instance.memSize)
+	rockRoom = room
+}
+
 # Tidies the rocks and packs the ones in view into `rockVisible`, counting them into `rockDraw`.
 func dispatchRocks(command SDL.GPUCommandBuffer*, viewProjection Mat4)
 {
@@ -229,7 +252,7 @@ func dispatchRocks(command SDL.GPUCommandBuffer*, viewProjection Mat4)
 	var placed = rockBatch.buffer.gpu
 	SDL.bindGPUComputeStorageBuffers(pass, 0, placed, 1)
 	SDL.pushGPUComputeUniformData(command, 0, uniforms, UInt32::RockComputeUniforms.memSize)
-	SDL.dispatchGPUCompute(pass, (Rocks.count + rockGroupSize - 1) / rockGroupSize, 1, 1)
+	SDL.dispatchGPUCompute(pass, (rockBatch.count + rockGroupSize - 1) / rockGroupSize, 1, 1)
 	SDL.endGPUComputePass(pass)
 }
 
@@ -250,7 +273,6 @@ func drawParticles(step RenderStep, pass RenderPass, smoke SmokeTrail.Trail, pro
 
 func updateHits(
 	shots Laser.Shot[],
-	camera Vec3,
 	dt Num,
 	ref burst Vec3,
 	ref radius Num,
@@ -285,12 +307,7 @@ func updateHits(
 					if rock.boulder.hits >= 5 {
 						burst[] = center
 						radius[] = rock.scale.value
-						rock.boulder.hits = 0
-						rock.place.position = Vec3(
-							camera.x + Rocks.randomRange(-200, 200),
-							camera.y + Rocks.randomRange(-200, 200),
-							camera.z + 200
-						)
+						Rocks.destroy(rock)
 					}
 				}
 			}

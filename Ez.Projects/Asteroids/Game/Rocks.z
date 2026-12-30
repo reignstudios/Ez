@@ -1,13 +1,15 @@
 using Rain
 using Rain.Graphics
 using Ez.Math
+using Ez.Threads
 
 # The rocks: entities that an `all` loop moves, and that are drawn as the copies of one mesh.
 #
 # A rock is a place, a size and a motion, which are aspects of Rain, with one aspect of the game that says it
 # is a rock. So whatever Rain does for a thing with a place (and later: culling, picking) it does for a rock.
 
-def count UInt32 = 2048
+def count UInt32 = 1024             # How many rocks `scatter` adds.
+var alive UInt32 = 0                # How many there are now.
 def range Num = 400                 # The field is a cube around the camera, this far each way.
 
 # What makes a node a rock.
@@ -43,17 +45,27 @@ struct Instance
 	var me.rotation Vec4            # As three angles.
 }
 
-# The field, around `center`.
+# Adds `count` rocks to the field, around `center`.
 func scatter(center Vec3)
 {
-	for i = UInt32.countTo(count) { Rock(center + randomVector(-range, range)) }
+	for i = UInt32.countTo(count) {
+		Rock(center + randomVector(-range, range))
+	}
+	alive += count
+}
+
+# Ends a rock: its entity is freed.
+func destroy(rock Rock)
+{
+	free rock
+	alive -= 1
 }
 
 # Each rock drifts and turns. One that leaves the field on one side comes back in on the other, so the field
 # follows the camera.
 func move(camera Vec3, dt Num)
 {
-	all place WorldPlace3D, motion Motion3D, boulder Boulder
+	all place WorldPlace3D, motion Motion3D, boulder Boulder by *
 	{
 		var position = place.position + motion.linearVelocity * dt
 		place.position = Vec3(wrap(position.x, camera.x), wrap(position.y, camera.y), wrap(position.z, camera.z))

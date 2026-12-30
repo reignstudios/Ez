@@ -58,3 +58,7 @@ func vertexFormatOf(input Ez.GPU.VertexInput) SDL.GPUVertexElementFormat
 	if input.count == 3 { return SDL.GPUVertexElementFormat.float3 }
 	return SDL.GPUVertexElementFormat.float4
 }
+
+# The format of the depth texture of a 3D pipe. 32 bits: with 16, two faces a little apart land on the same
+# depth from the middle distance on, and flicker.
+func depthFormatOf3D() SDL.GPUTextureFormat { return SDL.GPUTextureFormat.d32_float }

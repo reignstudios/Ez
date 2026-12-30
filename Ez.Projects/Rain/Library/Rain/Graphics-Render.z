@@ -41,7 +41,7 @@ piece RenderPipe
 		var depthFormat = SDL.GPUTextureFormat.invalid
 		var cull = SDL.GPUCullMode.none
 		if useDepth {
-			depthFormat = SDL.GPUTextureFormat.d16_unorm
+			depthFormat = depthFormatOf3D()
 			cull = SDL.GPUCullMode.back
 		}
 		
@@ -71,7 +71,7 @@ piece RenderPipe
 	{
 		var info SDL.GPUTextureCreateInfo
 		info.type = SDL.GPUTextureType.type_2D
-		info.format = SDL.GPUTextureFormat.d16_unorm
+		info.format = depthFormatOf3D()
 		info.usage = SDL.gpu_textureusage_depth_stencil_target
 		info.width = width
 		info.height = height

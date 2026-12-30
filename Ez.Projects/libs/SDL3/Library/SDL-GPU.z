@@ -184,7 +184,7 @@ enum GPUTextureFormat @C("SDL_GPUTextureFormat")
 	# Depth Formats #
 	d16_unorm         @C("SDL_GPU_TEXTUREFORMAT_D16_UNORM")
 	d24_unorm         @C("SDL_GPU_TEXTUREFORMAT_D24_UNORM")
-	d32_float         @C("SDL_GPU_TEXTUREFORMAT_D32_UNORM")
+	d32_float         @C("SDL_GPU_TEXTUREFORMAT_D32_FLOAT")
 	d24_unorm_s8_uint @C("SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT")
 	d32_float_s8_uint @C("SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT")
 
