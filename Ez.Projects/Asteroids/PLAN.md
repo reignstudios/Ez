@@ -55,7 +55,7 @@ Ordered by how much of the port waits on it.
 4. **A material.** Textures and a sampler bound by hand today. `Rain/Texture.z` loads a texture; nothing ties textures, sampler and pipe together.
 5. **Hits.** Shots against rocks is a loop inside a loop over two arrays. As entities it is an `all` inside an `all`, or a grid. To probe: whether a nested `all` over two kinds is allowed and what it costs. A grid may be wanted anyway at 2048.
 6. **A camera that follows.** `Camera3D` with a chase behaviour, in place of the game's own matrices. `context.update()` then handles a resize.
-7. **Mesh import in Rain.** The Assimp import is in the game. It belongs with `Rain.Assets`.
+7. **Mesh import in Rain.** Done: `Assets.MeshFile(context, path)` (section 7b).
 8. **Leftovers in the game**: its own depth resize (Rain does it now), `fatal` after `!?` on resources, the `Ez.GPU` and `Rain.GPU` name clash that makes it write `Ez.GPU.Shader`.
 
 Not missing: input binds, events, compute pipelines, entities made and freed at run time (Fleet does it), `@mode` for a pooled or dead entity, text, the GUI nodes for a HUD.
@@ -135,6 +135,27 @@ func comp(index GPU.WorkIndex)
 - **One feature serves 7.2 and 7.3**: the five numbers an indirect draw reads are a `Counters` buffer, and counter 1 is its instance count. The cull pass counts straight into the draw, and the CPU sets it back to 0 each frame with the upload.
 - Until it exists, the fallback of 7.2 (scale 0 for a culled rock) works with what is there, and so does an indirect draw with a count the CPU writes.
 
+## 7b. Resources as generic modules: tried on 2026-12-30, and what stops it
+
+The form Philip pointed at, for model files:
+
+```ez
+# In Rain.Assets:
+module Resources<T> { ... func get(context Context, path Text) ref T ... }   # One table of loaded files for a type.
+module Meshes = Resources<MeshFile>
+
+# In a program, anywhere:
+ref rock = Assets.Meshes.get(context, "Media/Models/Rock.gltf")              # Loaded once, kept by Assets.
+```
+
+- **The generic module works.** A probe outside the repository made two tables from one module, loaded each path once and gave the same object for the same path. `T(context, path)` in the body needs no constraint: the body is checked for each argument.
+- **It is refused in Rain, by `@needs(Context)`** (`ez guide needs -text`). The table is a variable of a library module that holds GPU buffers, and no variable of type `Context` is known to that module, so nothing says the table is destroyed before the context. The error says what the rule wants: "a module that knows no such variable cannot keep one: give the program a type to hold instead".
+- Ways on, for Philip to choose:
+	1. **Rain holds the context.** One `Rain.context` (or a table of windows) as a variable of Rain, declared before the tables. `Rain.open("Asteroids", 1280, 720)` in place of `var context = Context(...)`. Then the tables are allowed, and `context` also stops being the first parameter of nearly everything: `Assets.Meshes.get("Rock.gltf")`. The largest change, and the one that fits "resource management in Rain itself". A program with two windows needs an answer.
+	2. **The program holds a table type.** `var meshes = Assets.Table<MeshFile>(context)` after its context: a generic type and not a generic module. Allowed today, but it is handed around again, which is what the tables were to end.
+	3. **The generic module is made in the program**, beside its context: not possible today, since the variable of the made module still belongs to Rain.
+- **Built meanwhile, and needed for each of them:** the Assimp import is out of the game and in Rain as `Assets.MeshFile(context, path)`, a `MeshResource3D` made from a model file. `Rain/Assets.ini` gives the module its include path, so only a program that names `Rain.Assets` is built with Assimp.
+
 ## 8. The editing path, as planned
 
 1. **Pause and time scale.** Nothing can be picked while it flies away.
@@ -156,7 +177,7 @@ Each ends with something to run. The order inside a phase can change; the phases
 |---|---|---|
 | **Folder** (done 2026-12-30) | The game copied to its own project with this file as `PLAN.md` | Builds and runs from the new place; the example is untouched |
 | **A. Batch** (done 2026-12-30) | The instance batch as a Rain type, `InstanceBatch<Item>`; the rocks still a `Block` | The game looks and runs as before |
-| **B. Leftovers** | Its own depth resize, `Camera3D`, a material, the mesh import in Rain | Same picture, less code in the game |
+| **B. Leftovers** (begun) | Done: the mesh import in Rain (`Assets.MeshFile`), the game's own depth resize gone. Open: `Camera3D`, a material, and how Rain holds resources (section 7b) | Same picture, less code in the game |
 | **C. Rocks as entities** (done 2026-12-30) | `Game/Rocks.z`: a `Rock` is an entity with Rain's place, motion and size and the game's `Boulder`; `all` loops move them and fill the batch; a shot finds the rock it hits with an `all` loop that gives a weak reference to it | Same picture; shooting a rock five times still bursts it |
 | **D. Cull and indirect** | The compute cull and the indirect draw | A counter of drawn rocks on screen that falls when turning away from the field |
 | **E. Shots and hits** | Shots as entities; hits by a grid or a nested loop; a rock that breaks into smaller ones | Shooting a rock splits it |
@@ -178,7 +199,7 @@ Particles (4.3) move into Rain in phase B or beside C; nothing waits on them.
 
 What a new session cannot know from the code alone.
 
-**State.** The game has its folder and builds and runs from it. Phases A and C are done: the rocks are entities (`Game/Rocks.z`), moved and submitted by `all` loops and drawn through `InstanceBatch`. The frame rate in the game was not measured (the probe of section 7 stands in for it). Nothing else of this plan is built. Open in section 10: points 2 and 4, and Philip has not confirmed the phases. The two probes of section 7 are done and written there; the counter for the cull pass is a draft that Philip has not agreed to. All four questions of section 10 are open, and Philip has not seen the phases of section 9 before this file was written, so they are a proposal. Next: phase B (leftovers, with the resources as generic modules) or D (cull and indirect, which waits on the counter of section 7 unless the fallback is taken).
+**State.** The game has its folder and builds and runs from it. Phases A and C are done: the rocks are entities (`Game/Rocks.z`), moved and submitted by `all` loops and drawn through `InstanceBatch`. The frame rate in the game was not measured (the probe of section 7 stands in for it). Nothing else of this plan is built. Open in section 10: points 2 and 4, and Philip has not confirmed the phases. The two probes of section 7 are done and written there; the counter for the cull pass is a draft that Philip has not agreed to. All four questions of section 10 are open, and Philip has not seen the phases of section 9 before this file was written, so they are a proposal. Next: Philip's choice in section 7b, then the rest of phase B, or D (cull and indirect, which waits on the counter of section 7 unless the fallback is taken).
 
 **The game today.** `Ez.Projects/Asteroids`, built with `ez build Game` in that folder, from PowerShell (anything that builds C). Its window is not resizable. It needs `glslangValidator` for the shaders and Assimp from `Ez.Projects/libs`. A missing media file or shader now ends as `Unhandled fault: Problem: <what SDL says>`.
 
