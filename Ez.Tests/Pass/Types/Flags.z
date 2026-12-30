@@ -107,5 +107,14 @@ init main()
 	}
 	if wattsWhenLit() != 40 { C.Lib.exit(25) }
 	
+	# `set` is `on` or `off` by a `Bool`, which is read once.
+	state.set(Shown.on | Shown.selected, count(both) == 2)
+	if state != Shown.on | Shown.selected { C.Lib.exit(26) }
+	state.set(Shown.on, state.isEmpty())
+	if state != Shown.selected { C.Lib.exit(27) }
+	pair.second.set(Shown.visible, true)
+	if Int::pair.second != 6 { C.Lib.exit(28) }
+	state.clear()
+	
 	IO.print("flags `Int::state` `count(both)`")
 }

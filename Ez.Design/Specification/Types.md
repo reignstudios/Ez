@@ -79,13 +79,14 @@ struct V3D<T>
 	| `state.on(bits)` | Adds the values of `bits` |
 	| `state.off(bits)` | Removes the values of `bits` |
 	| `state.toggle(bits)` | Removes each value of `bits` that is in the set, and adds each that is not |
+	| `state.set(bits, value)` | `on(bits)` when the `Bool` `value` is true, and `off(bits)` when it is not |
 	| `state.clear()` | Removes every value |
 	| `state.has(bits)` | True when every value of `bits` is in the set |
 	| `state.any(bits)` | True when at least one value of `bits` is in the set |
 	| `state.isEmpty()` | True when no value is in the set |
 	| `state.isFull()` | True when every value of the type is in the set |
 
-	- `on`, `off`, `toggle` and `clear` change the set they are called on, so they are called on a variable, a field or an element. The others are called on any value: `Shown.on.has(bits)`, `(a | b).isFull()`.
+	- `on`, `off`, `toggle`, `set` and `clear` change the set they are called on, so they are called on a variable, a field or an element. The others are called on any value: `Shown.on.has(bits)`, `(a | b).isFull()`.
 - **Additional notes**:
 	- Nothing else is defined for a set: no arithmetic, no `&`, no ordering (`<`) and no `match`. Both sides of `|`, `==` and `!=` are of the same `@flags` type.
 	- A set converts to and from an integer only by a cast, as an `enum` does (`Int::state`, `Shown::3`).

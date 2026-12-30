@@ -39,6 +39,7 @@ init main()
 
 	state.off(Shown.on)
 	state.toggle(Shown.selected)
+	state.set(Shown.on, false)              # `on` or `off`, by a `Bool`.
 	if state == Shown.visible | Shown.selected { IO.print("as expected") }
 
 	state.clear()
@@ -49,7 +50,7 @@ init main()
 
 - At most 64 values. A set takes one byte for up to 8 values, then 2, 4 and 8 bytes.
 - The empty set is written `Shown()`. No value is added to the enum for it.
-- `on`, `off`, `toggle` and `clear` are called on a variable, a field or an element.
+- `on`, `off`, `toggle`, `set` and `clear` are called on a variable, a field or an element.
 - Sets are joined with `|` and compared with `==` and `!=`. There is no arithmetic, no `&` and no `match` on a set.
 - Both sides of an operator, and the argument of a function, are of the same `@flags` type.
 

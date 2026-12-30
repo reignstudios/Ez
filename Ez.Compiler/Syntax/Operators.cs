@@ -207,10 +207,11 @@ public class DotOperator : Operator
 		if (type == null) return false;
 		var function = Flags.find(type, name.token);
 		if (function == null)
-			throw new Compiler.Error($"`{type.nameToken.toText()}` is a `@flags` enum and has no function `{name.token.toText()}`. It has `on`, `off`, `toggle`, `clear`, `has`, `any`, `isEmpty` and `isFull`: {name.token.toError()}" + Compiler.guide("flags"));
+			throw new Compiler.Error($"`{type.nameToken.toText()}` is a `@flags` enum and has no function `{name.token.toText()}`. It has `on`, `off`, `toggle`, `set`, `clear`, `has`, `any`, `isEmpty` and `isFull`: {name.token.toError()}" + Compiler.guide("flags"));
 		if (!function.hasMatchingParameters(caller))
 		{
 			var takes = function.parameters == null || function.parameters.Length == 0 ? "takes no argument" : $"takes one `{type.nameToken.toText()}`";
+			if (function.flagsOp == FlagsOp.Set) takes = $"takes a `{type.nameToken.toText()}` and a `Bool`";
 			throw new Compiler.Error($"`{name.token.toText()}` of `{type.nameToken.toText()}` {takes}: {name.token.toError()}" + Compiler.guide("flags"));
 		}
 		if (Flags.writes(function.flagsOp) && !this.nodeA.hasMemoryAddress())

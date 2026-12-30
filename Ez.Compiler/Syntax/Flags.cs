@@ -2,7 +2,7 @@ namespace Ez;
 
 // `enum Name @flags { a  b  c }`: each value is one bit, and a variable of the type holds any set of them.
 // The functions of such a type are declared here and have no body: the lowering writes each as integer operations.
-internal enum FlagsOp { None, Empty, On, Off, Toggle, Clear, Has, Any, IsEmpty, IsFull }
+internal enum FlagsOp { None, Empty, On, Off, Toggle, Set, Clear, Has, Any, IsEmpty, IsFull }
 
 internal static class Flags
 {
@@ -13,6 +13,7 @@ internal static class Flags
 		func me.on(bits {0})
 		func me.off(bits {0})
 		func me.toggle(bits {0})
+		func me.set(bits {0}, value Ez.Bool)
 		func me.clear()
 		func me.has(bits {0}) Ez.Bool
 		func me.any(bits {0}) Ez.Bool
@@ -27,6 +28,7 @@ internal static class Flags
 			case "on": return FlagsOp.On;
 			case "off": return FlagsOp.Off;
 			case "toggle": return FlagsOp.Toggle;
+			case "set": return FlagsOp.Set;
 			case "clear": return FlagsOp.Clear;
 			case "has": return FlagsOp.Has;
 			case "any": return FlagsOp.Any;
@@ -39,7 +41,7 @@ internal static class Flags
 	// True for the functions that change the set they are called on.
 	internal static bool writes(FlagsOp op)
 	{
-		return op == FlagsOp.On || op == FlagsOp.Off || op == FlagsOp.Toggle || op == FlagsOp.Clear;
+		return op == FlagsOp.On || op == FlagsOp.Off || op == FlagsOp.Toggle || op == FlagsOp.Set || op == FlagsOp.Clear;
 	}
 
 	// The `@flags` type a value of `typeName` is, or null.

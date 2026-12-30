@@ -71,13 +71,11 @@ func update(delta Num)
 	# further up than the part above it.
 	all shown Shown, !up Shown
 	{
-		if shown.state.has(Showing.on) { shown.state.on(Showing.visible) }
-		else { shown.state.off(Showing.visible) }
+		shown.state.set(Showing.visible, shown.state.has(Showing.on))
 	}
 	all shown Shown, up parent Shown
 	{
-		if shown.state.has(Showing.on) and parent.state.has(Showing.visible) { shown.state.on(Showing.visible) }
-		else { shown.state.off(Showing.visible) }
+		shown.state.set(Showing.visible, shown.state.has(Showing.on) and parent.state.has(Showing.visible))
 	}
 	
 	# What is seen this frame goes into the cache, as values.

@@ -3141,10 +3141,22 @@ internal sealed class Lowering
 			if (op == FlagsOp.Clear) changed = IrValue.ofInteger(0, type);
 			else
 			{
-				if (count != 1) throw unsupported("argument count");
+				if (count != (op == FlagsOp.Set ? 2 : 1)) throw unsupported("argument count");
 				var bits = this.coerce(this.lowerValue(call.arguments![0]), type);
 				if (!this.isStable(bits)) bits = this.spill(bits);
 				var held = IrValue.read(place);
+				if (op == FlagsOp.Set)
+				{
+					// `state.set(bits, on)`: `on(bits)` when `on` is true, and `off(bits)` when it is not.
+					var test = this.lowerValue(call.arguments![1]);
+					var outer = this.statements;
+					var whenOn = new List<IrStatement>();
+					var whenOff = new List<IrStatement>();
+					whenOn.Add(IrStatement.assign(place, IrValue.cast(IrValue.binary(IrBinaryOp.BitOr, held, bits, type), type)));
+					whenOff.Add(IrStatement.assign(place, IrValue.cast(IrValue.binary(IrBinaryOp.BitAnd, held, IrValue.unary(IrUnaryOp.BitNot, bits, type), type), type)));
+					outer.Add(IrStatement.branch(test, whenOn, whenOff));
+					return null;
+				}
 				switch (op)
 				{
 					case FlagsOp.On: changed = IrValue.binary(IrBinaryOp.BitOr, held, bits, type); break;
