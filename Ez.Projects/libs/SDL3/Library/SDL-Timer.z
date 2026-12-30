@@ -1,2 +1,3 @@
 func delay(ms UInt32) @C("SDL_Delay")
 func getTicks() UInt64 @C("SDL_GetTicks")
+func getTicksNS() UInt64 @C("SDL_GetTicksNS")

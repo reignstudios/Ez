@@ -1,4 +1,5 @@
 using Ez.Math
+using Ez.Threads
 
 # Bodies that fall, collide and are pushed, simulated by Box3D.
 #
@@ -16,7 +17,9 @@ using Ez.Math
 
 def stepTime Num = 0.016666667      # 60 steps a second.
 def subSteps Int32 = 4
-def longestFrame Num = 0.25         # A frame that took longer is stepped as this much: a stall is not caught up.
+def longestFrame Num = 0.066666668  # A frame that took longer is stepped as this much, four steps: a stall is not
+                                    # caught up, and a world too heavy to step in time runs slow, not ever slower.
+def mostWorkers UInt32 = 8          # Threads the world is stepped on, at most. It takes half of what the machine has.
 
 var world B3.WorldId
 var isOpen Bool = false
@@ -34,6 +37,9 @@ func open(gravity Vec3)
 	
 	var define = B3.defaultWorldDef()
 	define.gravity = B3.Vec3(gravity.x, gravity.y, gravity.z)
+	
+	# With more than one, Box3D steps the world on threads of its own.
+	define.workerCount = UInt32::(Threads.cores() / 2).min(mostWorkers).max(1)
 	world = B3.createWorld(define)
 	isOpen = true
 	pending = 0
@@ -262,7 +268,8 @@ func update(delta Time) Int32
 		pending -= stepTime
 		steps += 1
 		
-		all body Body {
+		# Each body is read on its own, so the rows go to every thread.
+		all body Body by * {
 			body.lastPosition = body.position
 			body.lastRotation = body.rotation
 			body.read()
@@ -270,9 +277,10 @@ func update(delta Time) Int32
 	}
 	fraction = pending / stepTime
 	
-	all place WorldPlace3D, body Body {
-		place.position = body.lastPosition.lerp(body.position, fraction)
-		place.basis = Basis3D(body.lastRotation.slerp(body.rotation, fraction))
+	var between = fraction
+	all place WorldPlace3D, body Body by * {
+		place.position = body.lastPosition.lerp(body.position, between)
+		place.basis = Basis3D(body.lastRotation.slerp(body.rotation, between))
 	}
 	return steps
 }

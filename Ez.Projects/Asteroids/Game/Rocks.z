@@ -129,10 +129,13 @@ func wrapAround(camera Vec3)
 {
 	all rock Rock
 	{
+		# Nearly every rock is inside, and that is three comparisons.
 		var position = rock.body.position
-		var wrapped = Vec3(wrap(position.x, camera.x), wrap(position.y, camera.y), wrap(position.z, camera.z))
-		var offset = wrapped - position
-		if offset.dot() > 1 { rock.jumpBy(offset) }
+		var away = position - camera
+		if away.x.abs() > range or away.y.abs() > range or away.z.abs() > range {
+			var wrapped = Vec3(wrap(position.x, camera.x), wrap(position.y, camera.y), wrap(position.z, camera.z))
+			rock.jumpBy(wrapped - position)
+		}
 	}
 }
 
