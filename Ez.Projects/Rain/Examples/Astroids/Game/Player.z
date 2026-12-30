@@ -26,43 +26,60 @@ def cameraHeight = 1.5
 def cameraDistance = 6.0
 def cameraStiffness = 8.0
 
-func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
+# What the ship is flown with. Each is an action that keys and gamepad buttons are mapped to, and
+# `Input.update()` in the game loop keeps them up to date.
+object Controls
 {
-	var keys const SDL.KeyState[] = SDL.getKeyboardState(nil)
+	var me.steer Input.StickBind        # Pitch and yaw.
+	var me.roll Input.KeyBind           # While held, steering left and right rolls the ship.
+	var me.rollLeft Input.KeyBind
+	var me.rollRight Input.KeyBind
+	var me.throttle Input.KeyBind
+	var me.boost Input.KeyBind
+	var me.fire Input.KeyBind
 	
-	var turn = Vec3(0, 0, 0)
-	if keys[SDL.scancode_w] != 0 { turn.x = turn.x + 1 }
-	if keys[SDL.scancode_s] != 0 { turn.x = turn.x - 1 }
-	if keys[SDL.scancode_a] != 0 { turn.y = turn.y + 1 }
-	if keys[SDL.scancode_d] != 0 { turn.y = turn.y - 1 }
-	if keys[SDL.scancode_q] != 0 { turn.z = turn.z - 1 }
-	if keys[SDL.scancode_e] != 0 { turn.z = turn.z + 1 }
-	
-	flight.throttle = 0
-	if keys[SDL.scancode_space] != 0 {
-		flight.throttle = 1
+	init()
+	{
+		me.steer = Input.StickBind("Steer")
+		me.steer.mapKeys(Input.Key.a, Input.Key.d, Input.Key.s, Input.Key.w)
+		me.steer.map(Input.Stick.left)
+		
+		me.roll = Input.KeyBind("Roll")
+		me.roll.map(Input.Gamepad.leftTrigger)
+		
+		me.rollLeft = Input.KeyBind("Roll left")
+		me.rollLeft.map(Input.Key.q)
+		
+		me.rollRight = Input.KeyBind("Roll right")
+		me.rollRight.map(Input.Key.e)
+		
+		me.throttle = Input.KeyBind("Throttle")
+		me.throttle.map(Input.Key.spacebar)
+		me.throttle.map(Input.Gamepad.rightTrigger)
+		
+		me.boost = Input.KeyBind("Boost")
+		me.boost.map(Input.Key.shift)
+		me.boost.map(Input.Gamepad.buttonB)
+		
+		me.fire = Input.KeyBind("Fire")
+		me.fire.map(Input.Key.control)
+		me.fire.map(Input.Gamepad.buttonA)
 	}
+}
+
+func update(ref flight Flight, dt Num, controls Controls)
+{
+	# Up on the stick is nose up, left is a turn to the left. A trigger is pulled part of the way.
+	var horizontal = -controls.steer.value.x
+	var roll = controls.roll.value()
 	
-	flight.boosting = keys[SDL.scancode_lshift] != 0 or keys[SDL.scancode_rshift] != 0
-	flight.firing = keys[SDL.scancode_lctrl] != 0 or keys[SDL.scancode_rctrl] != 0
+	var turn = Vec3(controls.steer.value.y, horizontal * (1 - roll), -horizontal * roll)
+	if controls.rollLeft.isDown() { turn.z = turn.z - 1 }
+	if controls.rollRight.isDown() { turn.z = turn.z + 1 }
 	
-	if gamepad != nil {
-		if turn.dot() > 1 {
-			var length = turn.dot().sqrt()
-			turn /= length
-		}
-		
-		var horizontal = -stickAxis(gamepad, SDL.GamepadAxis.leftX)
-		var roll = triggerAxis(gamepad, SDL.GamepadAxis.leftTrigger)
-		
-		turn.x = turn.x - stickAxis(gamepad, SDL.GamepadAxis.leftY)
-		turn.y = turn.y + horizontal * (1 - roll)
-		turn.z = turn.z - horizontal * roll
-		
-		flight.throttle = flight.throttle.max(triggerAxis(gamepad, SDL.GamepadAxis.rightTrigger))
-		flight.boosting = flight.boosting or SDL.getGamepadButton(gamepad, SDL.GamepadButton.east)
-		flight.firing = flight.firing or SDL.getGamepadButton(gamepad, SDL.GamepadButton.south)
-	}
+	flight.throttle = controls.throttle.value()
+	flight.boosting = controls.boost.isDown()
+	flight.firing = controls.fire.isDown()
 	
 	var acceleration Num = 6 * dt
 	if turn.dot() > 1 { acceleration = acceleration / turn.dot().sqrt() }
@@ -98,58 +115,4 @@ func update(ref flight Flight, dt Num, gamepad SDL.Gamepad*)
 		flight.basis.y * cameraHeight
 	
 	flight.camera = flight.camera.lerp(target, Num.min(cameraStiffness * dt, 1))
-}
-
-# --- Input --- #
-
-def axisDeadMax = 8000.0
-def axisRangeNeg = 32768.0
-def axisRangePos = 32767.0
-
-func stickAxis(gamepad SDL.Gamepad*, axis SDL.GamepadAxis) Num
-{
-	var raw = SDL.getGamepadAxis(gamepad, axis)
-	if raw > -axisDeadMax and raw < axisDeadMax { return 0 }
-	if raw < 0 { return raw / axisRangeNeg }
-	return raw / axisRangePos
-}
-
-func triggerAxis(gamepad SDL.Gamepad*, axis SDL.GamepadAxis) Num
-{
-	var raw = SDL.getGamepadAxis(gamepad, axis)
-	if raw < axisDeadMax { return 0 }
-	return raw / axisRangePos
-}
-
-func refreshGamepad(gamepad SDL.Gamepad*) SDL.Gamepad*
-{
-	if gamepad != nil {
-		if SDL.gamepadConnected(gamepad) { return gamepad }
-		SDL.closeGamepad(gamepad)
-	}
-	
-	if !SDL.hasGamepad() { return nil }
-	
-	var count C.Int = 0
-	var idBlock = SDLBlock(SDL.getGamepads(count)) !? return nil
-	var ids SDL.JoystickID[] = idBlock.data
-	
-	var i C.Int = 0
-	var opened SDL.Gamepad* = nil
-	for i < count and opened == nil {
-		opened = SDL.openGamepad(ids[i])
-		i = i + 1
-	}
-	
-	return opened
-}
-# Holds the open gamepad, if any, and closes it with its owner.
-piece GamepadLink
-{
-	var me.gamepad SDL.Gamepad*
-	
-	init() { me.gamepad = nil }
-	fini() { if me.gamepad != nil { SDL.closeGamepad(me.gamepad) } }
-	
-	func me.refresh() { me.gamepad = refreshGamepad(me.gamepad) }
 }

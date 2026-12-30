@@ -33,3 +33,5 @@ func getWindowSize(window Window*, w C.Int*, h C.Int*) @C("SDL_GetWindowSize")
 func destroyWindow(window Window*) @C("SDL_DestroyWindow")
 func getWindowFlags(window Window*) WindowFlags @C("SDL_GetWindowFlags")
 func setWindowFullscreen(window Window*, fullscreen Bool) Bool @C("SDL_SetWindowFullscreen")
+
+func getWindowFromID(id WindowID) Window* @C("SDL_GetWindowFromID")

@@ -181,7 +181,7 @@ union Event @C("SDL_Event", 128, 8)
 	var me.type EventType                 @C("type")
 	#var me.common CommonEvent             @C("common")
 	#var me.display DisplayEvent           @C("display")
-	#var me.window WindowEvent             @C("window")
+	var me.window WindowEvent             @C("window")
 	#var me.kdevice KeyboardDeviceEvent    @C("kdevice")
 	var me.key KeyboardEvent              @C("key")
 	#var me.edit TextEditingEvent          @C("edit")
@@ -190,15 +190,15 @@ union Event @C("SDL_Event", 128, 8)
 	#var me.mdevice MouseDeviceEvent       @C("mdevice")
 	var me.motion MouseMotionEvent         @C("motion")
 	var me.button MouseButtonEvent         @C("button")
-	#var me.wheel MouseWheelEvent          @C("wheel")
+	var me.wheel MouseWheelEvent          @C("wheel")
 	#var me.jdevice JoyDeviceEvent         @C("jdevice")
 	#var me.jaxis JoyAxisEvent             @C("jaxis")
 	#var me.jball JoyBallEvent             @C("jball")
 	#var me.jhat JoyHatEvent               @C("jhat")
 	#var me.jbutton JoyButtonEvent         @C("jbutton")
 	#var me.jbattery JoyBatteryEvent       @C("jbattery")
-	#var me.gdevice GamepadDeviceEvent     @C("gdevice")
-	#var me.gaxis GamepadAxisEvent         @C("gaxis")
+	var me.gdevice GamepadDeviceEvent     @C("gdevice")
+	var me.gaxis GamepadAxisEvent         @C("gaxis")
 	var me.gbutton GamepadButtonEvent     @C("gbutton")
 	#var me.gtouchpad GamepadTouchpadEvent @C("gtouchpad")
 	#var me.gsensor GamepadSensorEvent     @C("gsensor")
@@ -255,6 +255,8 @@ struct MouseMotionEvent @C("SDL_MouseMotionEvent")
 def button_left UInt8 @C("SDL_BUTTON_LEFT")
 def button_middle UInt8 @C("SDL_BUTTON_MIDDLE")
 def button_right UInt8 @C("SDL_BUTTON_RIGHT")
+def button_x1 UInt8 @C("SDL_BUTTON_X1")
+def button_x2 UInt8 @C("SDL_BUTTON_X2")
 
 # While on, the window keeps getting the mouse when it leaves the window, as during a drag.
 func captureMouse(enabled Bool) Bool @C("SDL_CaptureMouse")
@@ -273,9 +275,62 @@ struct MouseButtonEvent @C("SDL_MouseButtonEvent")
 	var me.y C.Float         @C("y")
 }
 
+struct WindowEvent @C("SDL_WindowEvent")
+{
+	var me.type EventType    @C("type")
+	var me.reserved UInt32   @C("reserved")
+	var me.timestamp UInt64  @C("timestamp")
+	var me.windowID WindowID @C("windowID")
+	var me.data1 Int32       @C("data1")
+	var me.data2 Int32       @C("data2")
+}
+
+enum MouseWheelDirection @C("SDL_MouseWheelDirection")
+{
+	normal  @C("SDL_MOUSEWHEEL_NORMAL")
+	flipped @C("SDL_MOUSEWHEEL_FLIPPED")
+}
+
+struct MouseWheelEvent @C("SDL_MouseWheelEvent")
+{
+	var me.type EventType                @C("type")
+	var me.reserved UInt32               @C("reserved")
+	var me.timestamp UInt64              @C("timestamp")
+	var me.windowID WindowID             @C("windowID")
+	var me.which MouseID                 @C("which")
+	var me.x C.Float                     @C("x")
+	var me.y C.Float                     @C("y")
+	var me.direction MouseWheelDirection @C("direction")
+	var me.mouse_x C.Float               @C("mouse_x")
+	var me.mouse_y C.Float               @C("mouse_y")
+}
+
+struct GamepadDeviceEvent @C("SDL_GamepadDeviceEvent")
+{
+	var me.type EventType   @C("type")
+	var me.reserved UInt32  @C("reserved")
+	var me.timestamp UInt64 @C("timestamp")
+	var me.which JoystickID @C("which")
+}
+
+struct GamepadAxisEvent @C("SDL_GamepadAxisEvent")
+{
+	var me.type EventType   @C("type")
+	var me.reserved UInt32  @C("reserved")
+	var me.timestamp UInt64 @C("timestamp")
+	var me.which JoystickID @C("which")
+	var me.axis UInt8       @C("axis")
+	var me.value Int16      @C("value")
+}
+
 struct GamepadButtonEvent @C("SDL_GamepadButtonEvent")
 {
-	var me.button UInt8 @C("button")
+	var me.type EventType   @C("type")
+	var me.reserved UInt32  @C("reserved")
+	var me.timestamp UInt64 @C("timestamp")
+	var me.which JoystickID @C("which")
+	var me.button UInt8     @C("button")
+	var me.down Bool        @C("down")
 }
 
 func pollEvent(event Event*) Bool @C("SDL_PollEvent")

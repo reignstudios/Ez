@@ -85,20 +85,15 @@ init main()
 
 func run()
 {
+	var quit = Input.KeyBind("Quit")
+	quit.map(Input.Key.escape)
+	
 	for {
 		var viewSize = context.getViewSize()
 		
-		Input.beginFrame()
-		var event SDL.Event
-		for SDL.pollEvent(event) {
-			match event.type {
-				SDL.EventType.quit { return }
-				SDL.EventType.key_down {
-					if event.key.scancode == SDL.scancode_escape { return }
-				}
-			}
-			Input.handle(event, viewSize.height)
-		}
+		Events.update()
+		Input.update()
+		if Events.has(Events.WindowEvent.quit) or quit.isPressed() { return }
 		
 		GUI.update()
 		render(viewSize)

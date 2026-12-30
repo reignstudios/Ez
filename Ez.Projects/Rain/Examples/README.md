@@ -10,6 +10,10 @@ ez run <Name>
 
 `Title` is `Menu` with its scene made by the editor tool (`Rain/Editor`, built with `ez build Editor` in its folder). `Title-gen.z` is written from `Title.ini` by `Rain gen Title`, run in the `GUI/Title` folder, and is in the repository. On Windows `ez build` and `ez run` write it again first, through `ExecBeforeBuild` in `Title.ini`, so the tool is built once before these examples. `ez run Check` there runs the scene with no window. `Panels` is made the same way from `Desk.ini`: three windows that are dragged by their bars. `Model` (`App` in `GUI/Model`, from `Yard.ini`) draws a ship of parts in 3D with a window that lists the parts and hides or shows each.
 
+## Input
+
+No example reads the events of SDL itself. `Hello`, `Fleet`, `Physics` and `Shapes` look at each event with `for event = Input.sdlEvents() { ... }`. `Astroids`, `Planets` and the GUI examples call `Events.update()` and `Input.update()` each frame and ask their binds: a bind is an action such as "Fire" that keys and gamepad buttons are mapped to (`Library/Rain/Input-Binds.z`). `Shapes` does both: its camera is moved with binds. `ez run Check` in `Binds` presses keys and buttons in code, with no window, and prints what the binds say.
+
 ## Shaders
 
 The examples load compiled shaders from `bin/Shaders` at run time.

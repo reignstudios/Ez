@@ -17,13 +17,11 @@ func cleanup_generated()
 func keyPressed_generated(key SDL.KeyboardEvent)
 {
 	Demo.QuitShortcut.keyPressed(key)
-	Demo.CameraControls.keyPressed(key)
 }
 
 func keyReleased_generated(key SDL.KeyboardEvent)
 {
 	Demo.BasicShapes.keyReleased(key)
-	Demo.CameraControls.keyReleased(key)
 }
 
 func update_generated(delta Time)

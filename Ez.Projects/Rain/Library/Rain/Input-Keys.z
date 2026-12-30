@@ -1,0 +1,211 @@
+# A key of the keyboard, named by where it is on a US keyboard and not by the letter it types: `Key.w` is the
+# key above `Key.s` on every layout.
+enum Key
+{
+	none
+	
+	a  b  c  d  e  f  g  h  i  j
+	k  l  m  n  o  p  q  r  s  t
+	u  v  w  x  y  z
+	
+	num1  num2  num3  num4  num5  num6  num7  num8  num9  num0
+	
+	enter  escape  backspace  tab  spacebar  minus  equals  leftBracket  rightBracket  backslash
+	semicolon  apostrophe  grave  comma  period  slash  capsLock
+	
+	f1  f2  f3  f4  f5  f6  f7  f8  f9  f10
+	f11  f12
+	
+	printScreen  scrollLock  pause  insert  home  pageUp  delete  end  pageDown  right
+	left  down  up
+	
+	numLock  padDivide  padMultiply  padMinus  padPlus  padEnter  pad1  pad2  pad3  pad4
+	pad5  pad6  pad7  pad8  pad9  pad0  padPeriod
+	
+	leftControl  leftShift  leftAlt  leftSuper  rightControl  rightShift  rightAlt  rightSuper
+	
+	# Either of the two keys with the name. A bind that maps one of these is down while at least one of them is.
+	control  shift  alt  super
+}
+
+# The key that SDL names by `code`. `Key.none` for a key Rain has no name for.
+func keyOf(code SDL.Scancode) Key
+{
+	match code {
+		SDL.scancode_a { return Key.a }
+		SDL.scancode_b { return Key.b }
+		SDL.scancode_c { return Key.c }
+		SDL.scancode_d { return Key.d }
+		SDL.scancode_e { return Key.e }
+		SDL.scancode_f { return Key.f }
+		SDL.scancode_g { return Key.g }
+		SDL.scancode_h { return Key.h }
+		SDL.scancode_i { return Key.i }
+		SDL.scancode_j { return Key.j }
+		SDL.scancode_k { return Key.k }
+		SDL.scancode_l { return Key.l }
+		SDL.scancode_m { return Key.m }
+		SDL.scancode_n { return Key.n }
+		SDL.scancode_o { return Key.o }
+		SDL.scancode_p { return Key.p }
+		SDL.scancode_q { return Key.q }
+		SDL.scancode_r { return Key.r }
+		SDL.scancode_s { return Key.s }
+		SDL.scancode_t { return Key.t }
+		SDL.scancode_u { return Key.u }
+		SDL.scancode_v { return Key.v }
+		SDL.scancode_w { return Key.w }
+		SDL.scancode_x { return Key.x }
+		SDL.scancode_y { return Key.y }
+		SDL.scancode_z { return Key.z }
+		SDL.scancode_1 { return Key.num1 }
+		SDL.scancode_2 { return Key.num2 }
+		SDL.scancode_3 { return Key.num3 }
+		SDL.scancode_4 { return Key.num4 }
+		SDL.scancode_5 { return Key.num5 }
+		SDL.scancode_6 { return Key.num6 }
+		SDL.scancode_7 { return Key.num7 }
+		SDL.scancode_8 { return Key.num8 }
+		SDL.scancode_9 { return Key.num9 }
+		SDL.scancode_0 { return Key.num0 }
+		SDL.scancode_return { return Key.enter }
+		SDL.scancode_escape { return Key.escape }
+		SDL.scancode_backspace { return Key.backspace }
+		SDL.scancode_tab { return Key.tab }
+		SDL.scancode_space { return Key.spacebar }
+		SDL.scancode_minus { return Key.minus }
+		SDL.scancode_equals { return Key.equals }
+		SDL.scancode_leftbracket { return Key.leftBracket }
+		SDL.scancode_rightbracket { return Key.rightBracket }
+		SDL.scancode_backslash { return Key.backslash }
+		SDL.scancode_semicolon { return Key.semicolon }
+		SDL.scancode_apostrophe { return Key.apostrophe }
+		SDL.scancode_grave { return Key.grave }
+		SDL.scancode_comma { return Key.comma }
+		SDL.scancode_period { return Key.period }
+		SDL.scancode_slash { return Key.slash }
+		SDL.scancode_capslock { return Key.capsLock }
+		SDL.scancode_f1 { return Key.f1 }
+		SDL.scancode_f2 { return Key.f2 }
+		SDL.scancode_f3 { return Key.f3 }
+		SDL.scancode_f4 { return Key.f4 }
+		SDL.scancode_f5 { return Key.f5 }
+		SDL.scancode_f6 { return Key.f6 }
+		SDL.scancode_f7 { return Key.f7 }
+		SDL.scancode_f8 { return Key.f8 }
+		SDL.scancode_f9 { return Key.f9 }
+		SDL.scancode_f10 { return Key.f10 }
+		SDL.scancode_f11 { return Key.f11 }
+		SDL.scancode_f12 { return Key.f12 }
+		SDL.scancode_printscreen { return Key.printScreen }
+		SDL.scancode_scrolllock { return Key.scrollLock }
+		SDL.scancode_pause { return Key.pause }
+		SDL.scancode_insert { return Key.insert }
+		SDL.scancode_home { return Key.home }
+		SDL.scancode_pageup { return Key.pageUp }
+		SDL.scancode_delete { return Key.delete }
+		SDL.scancode_end { return Key.end }
+		SDL.scancode_pagedown { return Key.pageDown }
+		SDL.scancode_right { return Key.right }
+		SDL.scancode_left { return Key.left }
+		SDL.scancode_down { return Key.down }
+		SDL.scancode_up { return Key.up }
+		SDL.scancode_numlockclear { return Key.numLock }
+		SDL.scancode_kp_divide { return Key.padDivide }
+		SDL.scancode_kp_multiply { return Key.padMultiply }
+		SDL.scancode_kp_minus { return Key.padMinus }
+		SDL.scancode_kp_plus { return Key.padPlus }
+		SDL.scancode_kp_enter { return Key.padEnter }
+		SDL.scancode_kp_1 { return Key.pad1 }
+		SDL.scancode_kp_2 { return Key.pad2 }
+		SDL.scancode_kp_3 { return Key.pad3 }
+		SDL.scancode_kp_4 { return Key.pad4 }
+		SDL.scancode_kp_5 { return Key.pad5 }
+		SDL.scancode_kp_6 { return Key.pad6 }
+		SDL.scancode_kp_7 { return Key.pad7 }
+		SDL.scancode_kp_8 { return Key.pad8 }
+		SDL.scancode_kp_9 { return Key.pad9 }
+		SDL.scancode_kp_0 { return Key.pad0 }
+		SDL.scancode_kp_period { return Key.padPeriod }
+		SDL.scancode_lctrl { return Key.leftControl }
+		SDL.scancode_lshift { return Key.leftShift }
+		SDL.scancode_lalt { return Key.leftAlt }
+		SDL.scancode_lgui { return Key.leftSuper }
+		SDL.scancode_rctrl { return Key.rightControl }
+		SDL.scancode_rshift { return Key.rightShift }
+		SDL.scancode_ralt { return Key.rightAlt }
+		SDL.scancode_rgui { return Key.rightSuper }
+	}
+	return Key.none
+}
+
+# The name for both keys of a pair: `Key.shift` for `Key.leftShift`. `Key.none` for a key that is no such pair.
+func pairOf(key Key) Key
+{
+	match key {
+		Key.leftControl Key.rightControl { return Key.control }
+		Key.leftShift Key.rightShift { return Key.shift }
+		Key.leftAlt Key.rightAlt { return Key.alt }
+		Key.leftSuper Key.rightSuper { return Key.super }
+	}
+	return Key.none
+}
+
+# A button of the mouse.
+enum MouseButton { none  left  middle  right  x1  x2 }
+
+func mouseButtonOf(button UInt8) MouseButton
+{
+	match button {
+		SDL.button_left { return MouseButton.left }
+		SDL.button_middle { return MouseButton.middle }
+		SDL.button_right { return MouseButton.right }
+		SDL.button_x1 { return MouseButton.x1 }
+		SDL.button_x2 { return MouseButton.x2 }
+	}
+	return MouseButton.none
+}
+
+# A button of a gamepad, named as on an Xbox gamepad. On another gamepad it is the button in the same place:
+# `buttonA` is the lower one of the four.
+enum Gamepad
+{
+	none
+	buttonA  buttonB  buttonX  buttonY
+	back  guide  start
+	leftStick  rightStick           # A stick pressed in.
+	leftBumper  rightBumper
+	leftTrigger  rightTrigger       # Down once pulled as far as `triggerPoint`.
+	leftGrip  rightGrip             # The paddles under the gamepad, and the lower pair of them.
+	leftGrip2  rightGrip2
+	dpadUp  dpadDown  dpadLeft  dpadRight
+}
+
+func gamepadOf(button SDL.GamepadButton) Gamepad
+{
+	match button {
+		SDL.GamepadButton.south { return Gamepad.buttonA }
+		SDL.GamepadButton.east { return Gamepad.buttonB }
+		SDL.GamepadButton.west { return Gamepad.buttonX }
+		SDL.GamepadButton.north { return Gamepad.buttonY }
+		SDL.GamepadButton.back { return Gamepad.back }
+		SDL.GamepadButton.guide { return Gamepad.guide }
+		SDL.GamepadButton.start { return Gamepad.start }
+		SDL.GamepadButton.leftStick { return Gamepad.leftStick }
+		SDL.GamepadButton.rightStick { return Gamepad.rightStick }
+		SDL.GamepadButton.leftShoulder { return Gamepad.leftBumper }
+		SDL.GamepadButton.rightShoulder { return Gamepad.rightBumper }
+		SDL.GamepadButton.leftPaddle1 { return Gamepad.leftGrip }
+		SDL.GamepadButton.rightPaddle1 { return Gamepad.rightGrip }
+		SDL.GamepadButton.leftPaddle2 { return Gamepad.leftGrip2 }
+		SDL.GamepadButton.rightPaddle2 { return Gamepad.rightGrip2 }
+		SDL.GamepadButton.dpadUp { return Gamepad.dpadUp }
+		SDL.GamepadButton.dpadDown { return Gamepad.dpadDown }
+		SDL.GamepadButton.dpadLeft { return Gamepad.dpadLeft }
+		SDL.GamepadButton.dpadRight { return Gamepad.dpadRight }
+	}
+	return Gamepad.none
+}
+
+# What a `StickBind` takes its direction from.
+enum Stick { left  right  dpad }

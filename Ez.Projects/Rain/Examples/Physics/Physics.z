@@ -198,8 +198,7 @@ func runLoop()
 	prime()
 	
 	for { # Run forever.
-		var event SDL.Event
-		for SDL.pollEvent(event) {
+		for event = Input.sdlEvents() {
 			match event.type {
 				SDL.EventType.quit { return }
 				SDL.EventType.key_down {

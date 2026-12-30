@@ -1,0 +1,103 @@
+using Rain
+using Ez.Math
+
+# The binds of `Rain.Input` without a window: it presses keys and buttons as `Input.update()` would for the
+# events of SDL, and prints what the binds say. `ez run Check`.
+
+func show(bind Input.Bind)
+{
+	IO.print("`bind.name`: down `bind.isDown()`, pressed `bind.isPressed()`, released `bind.isReleased()`")
+}
+
+init main()
+{
+	var run = Input.KeyBind("Run")
+	var jump = Input.KeyBind("Jump")
+	var move = Input.StickBind("Move")
+	var look = Input.MouseBind("Look")
+	
+	run.map(Input.Key.shift)                    # Both shift keys.
+	jump.map(Input.Key.spacebar)
+	jump.map(Input.Gamepad.buttonA)
+	jump.map(Input.Gamepad.rightTrigger)
+	move.map(Input.Stick.left)
+	move.map(Input.Stick.dpad)
+	move.mapKeys(Input.Key.a, Input.Key.d, Input.Key.s, Input.Key.w)
+	look.map(Input.MouseButton.right)
+	
+	# Frame 1: the left shift key goes down.
+	Input.beginFrame()
+	Input.pressKey(Input.Key.leftShift)
+	show(run)
+	
+	# Frame 2: the right one too. Nothing new for the bind.
+	Input.beginFrame()
+	Input.pressKey(Input.Key.rightShift)
+	show(run)
+	
+	# Frame 3: one comes up, and the bind stays down.
+	Input.beginFrame()
+	Input.releaseKey(Input.Key.leftShift)
+	show(run)
+	
+	# Frame 4: the other comes up.
+	Input.beginFrame()
+	Input.releaseKey(Input.Key.rightShift)
+	show(run)
+	
+	# A tap within one frame is seen.
+	Input.beginFrame()
+	Input.pressButton(Input.Gamepad.buttonA)
+	Input.releaseButton(Input.Gamepad.buttonA)
+	show(jump)
+	
+	# A trigger is down once it is pulled half way.
+	Input.beginFrame()
+	Input.pullTrigger(Input.Gamepad.rightTrigger, 0.4)
+	IO.print("Trigger at `jump.value()`: down `jump.isDown()`")
+	Input.pullTrigger(Input.Gamepad.rightTrigger, 0.9)
+	IO.print("Trigger at `jump.value()`: down `jump.isDown()`")
+	Input.pullTrigger(Input.Gamepad.rightTrigger, 0)
+	
+	# Keys, the dpad and the stick add up to one direction.
+	Input.beginFrame()
+	Input.pressKey(Input.Key.w)
+	Input.pressKey(Input.Key.a)
+	IO.print("Move `move.value.x`, `move.value.y`: pressed `move.isPressed()`")
+	Input.releaseKey(Input.Key.a)
+	Input.releaseKey(Input.Key.w)
+	Input.pressButton(Input.Gamepad.dpadRight)
+	Input.moveStickY(Input.Stick.left, -0.5)
+	Input.moveStickX(Input.Stick.left, 0.1)     # Inside the dead zone.
+	IO.print("Move `move.value.x`, `move.value.y`")
+	Input.releaseButton(Input.Gamepad.dpadRight)
+	Input.moveStickY(Input.Stick.left, 0)
+	IO.print("Move `move.value.x`, `move.value.y`: released `move.isReleased()`")
+	
+	# The mouse is followed while the button of the bind is held.
+	Input.beginFrame()
+	Input.moveMouse(Vec2(10, 10))
+	Input.pressMouse(Input.MouseButton.right)
+	Input.moveMouse(Vec2(15, 30))
+	IO.print("Look `look.delta.x`, `look.delta.y`: down `look.isDown()`")
+	Input.beginFrame()
+	Input.releaseMouse(Input.MouseButton.right)
+	Input.moveMouse(Vec2(0, 0))
+	IO.print("Look `look.delta.x`, `look.delta.y`: released `look.isReleased()`")
+	
+	# A bind that is destroyed is forgotten.
+	if true {
+		var crouch = Input.KeyBind("Crouch")
+		crouch.map(Input.Key.c)
+		Input.beginFrame()
+		Input.pressKey(Input.Key.c)
+		show(crouch)
+	}
+	Input.beginFrame()
+	Input.releaseKey(Input.Key.c)
+	
+	# What happens to the window.
+	Events.note(SDL.EventType.window_resized)
+	Events.note(SDL.EventType.quit)
+	IO.print("Quit `Events.has(Events.WindowEvent.quit)`, resized `Events.has(Events.WindowEvent.resized)`, minimized `Events.has(Events.WindowEvent.minimized)`")
+}

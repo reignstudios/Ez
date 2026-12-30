@@ -50,8 +50,7 @@ func setup(appName Text)
 func run()
 {
 	for { # Run forever.
-		var event SDL.Event
-		for SDL.pollEvent(event) {
+		for event = Input.sdlEvents() {
 			match event.type {
 				# Program events.
 				SDL.EventType.quit { return }

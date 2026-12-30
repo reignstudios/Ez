@@ -202,10 +202,14 @@ func flightLoop(
 	var depthHeight UInt32 = 0
 	var flight = Player.Flight()
 	var previous = SDL.getTicks()
-	var gamepad = Player.GamepadLink()
+	var controls = Player.Controls()
 	
-	var gamepadEnabled = SDL.initSubSystem(SDL.init_gamepad)
-	if !gamepadEnabled { SDL.log("Gamepad initialization failed: %s", SDL.getError()) }
+	var quit = Input.KeyBind("Quit")
+	quit.map(Input.Key.escape)
+	
+	var fullscreen = Input.KeyBind("Fullscreen")
+	fullscreen.map(Input.Key.tab)
+	fullscreen.map(Input.Gamepad.back)
 	
 	var shotBlock = Block<Laser.Shot>(Laser.capacity)
 	var rockBlock = Block<RockMotion>(rockCount)
@@ -226,30 +230,14 @@ func flightLoop(
 	}
 	
 	# Game loop.
-	var isRunning = true
 	for {
-		var toggleFullscreen = false
-		
-		var event SDL.Event
-		for SDL.pollEvent(event)
-		{
-			match event.type {
-				SDL.EventType.quit { isRunning = false }
-				SDL.EventType.key_down {
-					if event.key.scancode == SDL.scancode_escape { isRunning = false }
-					else event.key.scancode == SDL.scancode_tab and !event.key.repeat { toggleFullscreen = true }
-				}
-				SDL.EventType.gamepad_button_down {
-					if event.gbutton.button == SDL.GamepadButton.back { toggleFullscreen = true }
-				}
-			}
-		}
-		
-		if !isRunning {
+		Events.update()
+		Input.update()
+		if Events.has(Events.WindowEvent.quit) or quit.isPressed() {
 			break # Quit game.
 		}
 		
-		if toggleFullscreen {
+		if fullscreen.isPressed() {
 			var flags = SDL.getWindowFlags(context.window)
 			if !SDL.setWindowFullscreen(context.window, (flags & SDL.window_fullscreen) == 0) {
 				SDL.log("Could not toggle fullscreen: %s", SDL.getError())
@@ -258,8 +246,7 @@ func flightLoop(
 		
 		var now = SDL.getTicks()
 		var dt = Num.min(0.05, (now - previous) / 1000.0)
-		if gamepadEnabled { gamepad.refresh() }
-		Player.update(flight, dt, gamepad.gamepad)
+		Player.update(flight, dt, controls)
 		previous = now
 		
 		def lookDis = 6.0

@@ -26,45 +26,37 @@ var fov_changed = false
 func setup()
 {
 	camera = OrbitCamera(App.context, fov) # <----------------------- BUG: Forward declaration needed [2]
+	setupBinds()
 }
 
 # ---
 
-var is_w_pressed Bool
-var is_s_pressed Bool
-var is_a_pressed Bool
-var is_d_pressed Bool
+# What the camera is moved with. `Input.update()` in 'App.z' keeps them up to date.
+var orbit Input.StickBind       # Around the shapes, and up and down.
+var zoomIn Input.KeyBind
+var zoomOut Input.KeyBind
+var narrow Input.KeyBind        # The field of view.
+var widen Input.KeyBind
 
-var is_r_pressed Bool
-var is_f_pressed Bool
-
-var is_q_pressed Bool
-var is_e_pressed Bool
-
-func keyPressed(key SDL.KeyboardEvent)
+func setupBinds()
 {
-	# Capture input.
-	if key.scancode == SDL.scancode_w { is_w_pressed = true }
-	else key.scancode == SDL.scancode_s { is_s_pressed = true }
-	else key.scancode == SDL.scancode_a { is_a_pressed = true }
-	else key.scancode == SDL.scancode_d { is_d_pressed = true }
-	else key.scancode == SDL.scancode_lshift { is_r_pressed = true }
-	else key.scancode == SDL.scancode_space { is_f_pressed = true }
-	else key.scancode == SDL.scancode_q { is_q_pressed = true }
-	else key.scancode == SDL.scancode_e { is_e_pressed = true }
-}
-
-func keyReleased(key SDL.KeyboardEvent)
-{
-	# Release input.
-	if key.scancode == SDL.scancode_w { is_w_pressed = false }
-	else key.scancode == SDL.scancode_s { is_s_pressed = false }
-	else key.scancode == SDL.scancode_a { is_a_pressed = false }
-	else key.scancode == SDL.scancode_d { is_d_pressed = false }
-	else key.scancode == SDL.scancode_lshift { is_r_pressed = false }
-	else key.scancode == SDL.scancode_space { is_f_pressed = false }
-	else key.scancode == SDL.scancode_q { is_q_pressed = false }
-	else key.scancode == SDL.scancode_e { is_e_pressed = false }
+	orbit = Input.StickBind("Orbit")
+	orbit.mapKeys(Input.Key.a, Input.Key.d, Input.Key.s, Input.Key.w)
+	orbit.map(Input.Stick.left)
+	
+	zoomIn = Input.KeyBind("Zoom in")
+	zoomIn.map(Input.Key.shift)
+	zoomIn.map(Input.Gamepad.rightTrigger)
+	
+	zoomOut = Input.KeyBind("Zoom out")
+	zoomOut.map(Input.Key.spacebar)
+	zoomOut.map(Input.Gamepad.leftTrigger)
+	
+	narrow = Input.KeyBind("Narrow view")
+	narrow.map(Input.Key.q)
+	
+	widen = Input.KeyBind("Widen view")
+	widen.map(Input.Key.e)
 }
 
 # ---
@@ -91,19 +83,17 @@ func update(delta Time)
 	dis_vel *= damp
 	fov_vel *= damp
 	
-	if is_w_pressed { hrz_vel += accel }
-	if is_s_pressed { hrz_vel -= accel }
-	if is_a_pressed { rot_vel += accel }
-	if is_d_pressed { rot_vel -= accel }
+	hrz_vel += accel * orbit.value.y
+	rot_vel -= accel * orbit.value.x
 	
-	if is_f_pressed { dis_vel += accel }
-	if is_r_pressed { dis_vel -= accel }
+	dis_vel += accel * zoomOut.value()
+	dis_vel -= accel * zoomIn.value()
 	
-	if is_e_pressed {
+	if widen.isDown() {
 		fov_vel += accel
 		fov_changed = true
 	}
-	if is_q_pressed {
+	if narrow.isDown() {
 		fov_vel -= accel
 		fov_changed = true
 	}

@@ -3,17 +3,39 @@ struct JoystickID @integer(false) @C("SDL_JoystickID", 4, 4)
 
 enum GamepadAxis @C("SDL_GamepadAxis")
 {
-	leftX @C("SDL_GAMEPAD_AXIS_LEFTX")
-	leftY @C("SDL_GAMEPAD_AXIS_LEFTY")
-	leftTrigger @C("SDL_GAMEPAD_AXIS_LEFT_TRIGGER")
+	invalid      @C("SDL_GAMEPAD_AXIS_INVALID")
+	leftX        @C("SDL_GAMEPAD_AXIS_LEFTX")
+	leftY        @C("SDL_GAMEPAD_AXIS_LEFTY")
+	rightX       @C("SDL_GAMEPAD_AXIS_RIGHTX")
+	rightY       @C("SDL_GAMEPAD_AXIS_RIGHTY")
+	leftTrigger  @C("SDL_GAMEPAD_AXIS_LEFT_TRIGGER")
 	rightTrigger @C("SDL_GAMEPAD_AXIS_RIGHT_TRIGGER")
 }
 
 enum GamepadButton @C("SDL_GamepadButton")
 {
-	south @C("SDL_GAMEPAD_BUTTON_SOUTH")
-	east @C("SDL_GAMEPAD_BUTTON_EAST")
-	back @C("SDL_GAMEPAD_BUTTON_BACK")
+	invalid       @C("SDL_GAMEPAD_BUTTON_INVALID")
+	south         @C("SDL_GAMEPAD_BUTTON_SOUTH") # Bottom face button (e.g. Xbox A button).
+	east          @C("SDL_GAMEPAD_BUTTON_EAST")  # Right face button (e.g. Xbox B button).
+	west          @C("SDL_GAMEPAD_BUTTON_WEST")  # Left face button (e.g. Xbox X button).
+	north         @C("SDL_GAMEPAD_BUTTON_NORTH") # Top face button (e.g. Xbox Y button).
+	back          @C("SDL_GAMEPAD_BUTTON_BACK")
+	guide         @C("SDL_GAMEPAD_BUTTON_GUIDE")
+	start         @C("SDL_GAMEPAD_BUTTON_START")
+	leftStick     @C("SDL_GAMEPAD_BUTTON_LEFT_STICK")
+	rightStick    @C("SDL_GAMEPAD_BUTTON_RIGHT_STICK")
+	leftShoulder  @C("SDL_GAMEPAD_BUTTON_LEFT_SHOULDER")
+	rightShoulder @C("SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER")
+	dpadUp        @C("SDL_GAMEPAD_BUTTON_DPAD_UP")
+	dpadDown      @C("SDL_GAMEPAD_BUTTON_DPAD_DOWN")
+	dpadLeft      @C("SDL_GAMEPAD_BUTTON_DPAD_LEFT")
+	dpadRight     @C("SDL_GAMEPAD_BUTTON_DPAD_RIGHT")
+	misc1         @C("SDL_GAMEPAD_BUTTON_MISC1")
+	rightPaddle1  @C("SDL_GAMEPAD_BUTTON_RIGHT_PADDLE1") # Upper paddle under the right hand.
+	leftPaddle1   @C("SDL_GAMEPAD_BUTTON_LEFT_PADDLE1")  # Upper paddle under the left hand.
+	rightPaddle2  @C("SDL_GAMEPAD_BUTTON_RIGHT_PADDLE2") # Lower paddle under the right hand.
+	leftPaddle2   @C("SDL_GAMEPAD_BUTTON_LEFT_PADDLE2")  # Lower paddle under the left hand.
+	touchpad      @C("SDL_GAMEPAD_BUTTON_TOUCHPAD")
 }
 
 func hasGamepad() Bool @C("SDL_HasGamepad")
@@ -23,3 +45,5 @@ func closeGamepad(gamepad Gamepad*) @C("SDL_CloseGamepad")
 func gamepadConnected(gamepad Gamepad*) Bool @C("SDL_GamepadConnected")
 func getGamepadAxis(gamepad Gamepad*, axis GamepadAxis) Int16 @C("SDL_GetGamepadAxis")
 func getGamepadButton(gamepad Gamepad*, button GamepadButton) Bool @C("SDL_GetGamepadButton")
+
+func getGamepadFromID(id JoystickID) Gamepad* @C("SDL_GetGamepadFromID")

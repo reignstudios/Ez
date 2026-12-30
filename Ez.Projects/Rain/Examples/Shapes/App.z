@@ -45,13 +45,14 @@ func run()
 	SDL.log("App begin.")
 	
 	for isRunning {
-		# Handle events.
-		var event SDL.Event
-		for SDL.pollEvent(event) {
+		# Handle events: each one as SDL made it, and then the binds (see 'Demo/CameraControls.z').
+		for event = Input.sdlEvents() {
 			if event.type == SDL.EventType.quit { quit() } # Quit after events.
 			else event.type == SDL.EventType.key_down { keyPressed_generated(event.key) }
 			else event.type == SDL.EventType.key_up { keyReleased_generated(event.key) }
 		}
+		
+		Input.update()
 		
 		# Quit app when stop flagged.
 		if !isRunning { break }

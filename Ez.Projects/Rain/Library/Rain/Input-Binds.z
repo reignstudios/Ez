@@ -1,0 +1,522 @@
+# A bind is an action of the program, such as "Jump", with the keys and buttons that do it mapped to it. The
+# program asks the bind, and never which key it was.
+#
+#	var jump = Input.KeyBind("Jump")
+#	jump.map(Input.Key.spacebar)
+#	jump.map(Input.Gamepad.buttonA)
+#	...
+#	Input.update()                      # Each frame.
+#	if jump.isPressed() { ... }
+#
+# The program owns its binds. `Input` keeps a weak reference to each and brings it up to date in
+# `Input.update()`. The binds of a kind are a chain: each has a weak reference to the next and the one before,
+# and takes itself out when it is destroyed.
+
+# What every bind has: its name and whether it is down.
+object Bind
+{
+	enum State @flags
+	{
+		down            # Held now.
+		pressed         # Went down this frame.
+		released        # Came up this frame.
+	}
+	
+	var me.name Text
+	var me.state State
+	
+	init(in name Text)
+	{
+		me.name = name
+		me.state = State()
+	}
+	
+	# Held now.
+	func me.isDown() Bool { return me.state.has(State.down) }
+	
+	# Went down this frame. True for one frame, also when it came up again in the same frame.
+	func me.isPressed() Bool { return me.state.has(State.pressed) }
+	
+	# Came up this frame. True for one frame.
+	func me.isReleased() Bool { return me.state.has(State.released) }
+	
+	# Goes down or comes up, and notes which for this frame.
+	func me.set(down Bool)
+	{
+		if down == me.state.has(State.down) { return }
+		if down { me.state.on(State.down | State.pressed) }
+		else {
+			me.state.off(State.down)
+			me.state.on(State.released)
+		}
+	}
+	
+	func me.beginFrame() { me.state.off(State.pressed | State.released) }
+}
+
+# Where a mapping comes from.
+enum Device { key  gamepad  mouse }
+
+# One key or button that a bind is mapped to: a `Key`, a `Gamepad` or a `MouseButton`, as its number.
+struct Source
+{
+	var me.device Device
+	var me.code UInt8
+	
+	init(device Device, code Int)
+	{
+		me.device = device
+		me.code = UInt8::code
+	}
+}
+
+# An action that is done or not: down while at least one of its keys and buttons is held.
+object KeyBind Bind
+{
+	var me.sources Some<Source>
+	var me.held UInt8               # How many of its keys and buttons are held.
+	var me.pull Num                 # How far its trigger is pulled, from 0 to 1.
+	ref me.next KeyBind!
+	ref me.before KeyBind!
+	
+	init(in name Text)
+	{
+		me.base(name)
+		me.sources = Some<Source>()
+		me.held = 0
+		me.pull = 0
+		me.next = firstKeyBind
+		me.before = nil
+		if firstKeyBind != nil { firstKeyBind.before = me }
+		firstKeyBind = me
+	}
+	
+	fini()
+	{
+		if me.next != nil { me.next.before = me.before }
+		if me.before != nil { me.before.next = me.next }
+		else { firstKeyBind = me.next }
+	}
+	
+	func me.map(key Key) { me.sources.add(Source(Device.key, Int::key)) }
+	func me.map(button MouseButton) { me.sources.add(Source(Device.mouse, Int::button)) }
+	func me.map(button Gamepad)
+	{
+		me.sources.add(Source(Device.gamepad, Int::button))
+		useGamepads()
+	}
+	
+	func me.unmap(key Key) { me.remove(Device.key, Int::key) }
+	func me.unmap(button MouseButton) { me.remove(Device.mouse, Int::button) }
+	func me.unmap(button Gamepad) { me.remove(Device.gamepad, Int::button) }
+	
+	func me.unmapAll()
+	{
+		me.sources.clear()
+		me.reset()
+	}
+	
+	# How far it is down, from 0 to 1. A key or button gives 1, and a trigger how far it is pulled.
+	func me.value() Num
+	{
+		if me.held > 0 { return 1 }
+		return me.pull
+	}
+	
+	func me.remove(device Device, code Int)
+	{
+		var i Count = 0
+		for i < me.sources.count {
+			if me.sources[i].device == device and me.sources[i].code == code { me.sources.removeAt(i) }
+			else { i += 1 }
+		}
+		me.reset()      # One that was held is no longer counted.
+	}
+	
+	# How many of its mappings are this key or button.
+	func me.count(device Device, code Int) UInt8
+	{
+		var count UInt8 = 0
+		for source = me.sources.each() {
+			if source.device == device and source.code == code { count += 1 }
+		}
+		return count
+	}
+	
+	func me.press(device Device, code Int)
+	{
+		me.held += me.count(device, code)
+		me.refresh()
+	}
+	
+	func me.release(device Device, code Int)
+	{
+		var count = me.count(device, code)
+		if count > me.held { me.held = 0 }      # It went down before it was mapped.
+		else { me.held -= count }
+		me.refresh()
+	}
+	
+	func me.pullTrigger(trigger Gamepad, amount Num)
+	{
+		if me.count(Device.gamepad, Int::trigger) == 0 { return }
+		me.pull = amount
+		me.refresh()
+	}
+	
+	func me.refresh() { me.set(me.held > 0 or me.pull >= triggerPoint) }
+	
+	func me.reset()
+	{
+		me.held = 0
+		me.pull = 0
+		me.refresh()
+	}
+}
+
+# The mouse while one of its buttons is held, as for a drag: down while a mapped button is.
+object MouseBind Bind
+{
+	var me.buttons Some<MouseButton>
+	var me.held UInt8
+	var me.position Vec2            # Where the mouse is. Y is up, from the bottom left corner of the window.
+	var me.delta Vec2               # How far it moved this frame while the bind was down.
+	var me.wheel Vec2               # How far the wheel turned this frame.
+	ref me.next MouseBind!
+	ref me.before MouseBind!
+	
+	init(in name Text)
+	{
+		me.base(name)
+		me.buttons = Some<MouseButton>()
+		me.held = 0
+		me.position = mousePosition
+		me.delta = Vec2.zero
+		me.wheel = Vec2.zero
+		me.next = firstMouseBind
+		me.before = nil
+		if firstMouseBind != nil { firstMouseBind.before = me }
+		firstMouseBind = me
+	}
+	
+	fini()
+	{
+		if me.next != nil { me.next.before = me.before }
+		if me.before != nil { me.before.next = me.next }
+		else { firstMouseBind = me.next }
+	}
+	
+	func me.map(button MouseButton) { me.buttons.add(button) }
+	
+	func me.unmapAll()
+	{
+		me.buttons.clear()
+		me.reset()
+	}
+	
+	func me.count(button Int) UInt8
+	{
+		var count UInt8 = 0
+		for mapped = me.buttons.each() {
+			if Int::mapped == button { count += 1 }
+		}
+		return count
+	}
+	
+	func me.press(button Int)
+	{
+		me.held += me.count(button)
+		me.set(me.held > 0)
+	}
+	
+	func me.release(button Int)
+	{
+		var count = me.count(button)
+		if count > me.held { me.held = 0 }
+		else { me.held -= count }
+		me.set(me.held > 0)
+	}
+	
+	func me.move(position Vec2, delta Vec2)
+	{
+		me.position = position
+		if me.isDown() { me.delta += delta }
+	}
+	
+	func me.beginMouseFrame()
+	{
+		me.beginFrame()
+		me.delta = Vec2.zero
+		me.wheel = Vec2.zero
+	}
+	
+	func me.reset()
+	{
+		me.held = 0
+		me.set(false)
+	}
+}
+
+# A direction: `value` has `x` and `y` from -1 to 1, with y up. It comes from a stick of a gamepad, from its
+# dpad and from four keys, added up. The bind is down while the direction is not zero.
+object StickBind Bind
+{
+	enum Side @flags { left  right  down  up }
+	
+	var me.value Vec2
+	var me.sticks Some<Stick>
+	var me.left Key
+	var me.right Key
+	var me.down Key
+	var me.up Key
+	var me.stick Vec2               # Where the mapped stick is.
+	var me.keys Side                # Which of the four keys are held.
+	var me.dpad Side
+	ref me.next StickBind!
+	ref me.before StickBind!
+	
+	init(in name Text)
+	{
+		me.base(name)
+		me.value = Vec2.zero
+		me.sticks = Some<Stick>()
+		me.left = Key.none
+		me.right = Key.none
+		me.down = Key.none
+		me.up = Key.none
+		me.stick = Vec2.zero
+		me.keys = Side()
+		me.dpad = Side()
+		me.next = firstStickBind
+		me.before = nil
+		if firstStickBind != nil { firstStickBind.before = me }
+		firstStickBind = me
+	}
+	
+	fini()
+	{
+		if me.next != nil { me.next.before = me.before }
+		if me.before != nil { me.before.next = me.next }
+		else { firstStickBind = me.next }
+	}
+	
+	func me.map(stick Stick)
+	{
+		if !me.uses(stick) { me.sticks.add(stick) }
+		useGamepads()
+	}
+	
+	# The four keys that push it left, right, down and up. They take the place of the four it had.
+	func me.mapKeys(left Key, right Key, down Key, up Key)
+	{
+		me.left = left
+		me.right = right
+		me.down = down
+		me.up = up
+		me.keys.clear()
+		me.refresh()
+	}
+	
+	func me.unmapAll()
+	{
+		me.sticks.clear()
+		me.mapKeys(Key.none, Key.none, Key.none, Key.none)
+		me.reset()
+	}
+	
+	func me.uses(stick Stick) Bool
+	{
+		for mapped = me.sticks.each() {
+			if mapped == stick { return true }
+		}
+		return false
+	}
+	
+	# The sides that this key or button pushes.
+	func me.sidesOf(device Device, code Int) Side
+	{
+		var sides = Side()
+		if device == Device.key {
+			if code == Int::Key.none { return sides }
+			if code == Int::me.left { sides.on(Side.left) }
+			if code == Int::me.right { sides.on(Side.right) }
+			if code == Int::me.down { sides.on(Side.down) }
+			if code == Int::me.up { sides.on(Side.up) }
+		}
+		else device == Device.gamepad and me.uses(Stick.dpad) {
+			if code == Int::Gamepad.dpadLeft { sides.on(Side.left) }
+			if code == Int::Gamepad.dpadRight { sides.on(Side.right) }
+			if code == Int::Gamepad.dpadDown { sides.on(Side.down) }
+			if code == Int::Gamepad.dpadUp { sides.on(Side.up) }
+		}
+		return sides
+	}
+	
+	func me.press(device Device, code Int)
+	{
+		var sides = me.sidesOf(device, code)
+		if sides.isEmpty() { return }
+		if device == Device.key { me.keys.on(sides) }
+		else { me.dpad.on(sides) }
+		me.refresh()
+	}
+	
+	func me.release(device Device, code Int)
+	{
+		var sides = me.sidesOf(device, code)
+		if sides.isEmpty() { return }
+		if device == Device.key { me.keys.off(sides) }
+		else { me.dpad.off(sides) }
+		me.refresh()
+	}
+	
+	func me.moveStick(stick Stick, isX Bool, amount Num)
+	{
+		if !me.uses(stick) { return }
+		if isX { me.stick.x = amount }
+		else { me.stick.y = amount }
+		me.refresh()
+	}
+	
+	func me.refresh()
+	{
+		var x = me.stick.x
+		var y = me.stick.y
+		if me.keys.has(Side.left) or me.dpad.has(Side.left) { x -= 1 }
+		if me.keys.has(Side.right) or me.dpad.has(Side.right) { x += 1 }
+		if me.keys.has(Side.down) or me.dpad.has(Side.down) { y -= 1 }
+		if me.keys.has(Side.up) or me.dpad.has(Side.up) { y += 1 }
+		me.value = Vec2(Num.max(-1, Num.min(1, x)), Num.max(-1, Num.min(1, y)))
+		me.set(me.value.x != 0 or me.value.y != 0)
+	}
+	
+	func me.reset()
+	{
+		me.stick = Vec2.zero
+		me.keys.clear()
+		me.dpad.clear()
+		me.refresh()
+	}
+}
+
+# --- The binds that are alive --- #
+
+ref firstKeyBind KeyBind!
+ref firstMouseBind MouseBind!
+ref firstStickBind StickBind!
+
+# Starts a frame for every bind.
+func beginBinds()
+{
+	ref key = firstKeyBind
+	for key != nil {
+		key.beginFrame()
+		key = key.next
+	}
+	ref mouse = firstMouseBind
+	for mouse != nil {
+		mouse.beginMouseFrame()
+		mouse = mouse.next
+	}
+	ref stick = firstStickBind
+	for stick != nil {
+		stick.beginFrame()
+		stick = stick.next
+	}
+}
+
+func pressBinds(device Device, code Int)
+{
+	ref key = firstKeyBind
+	for key != nil {
+		key.press(device, code)
+		key = key.next
+	}
+	ref stick = firstStickBind
+	for stick != nil {
+		stick.press(device, code)
+		stick = stick.next
+	}
+	if device != Device.mouse { return }
+	ref mouse = firstMouseBind
+	for mouse != nil {
+		mouse.press(code)
+		mouse = mouse.next
+	}
+}
+
+func releaseBinds(device Device, code Int)
+{
+	ref key = firstKeyBind
+	for key != nil {
+		key.release(device, code)
+		key = key.next
+	}
+	ref stick = firstStickBind
+	for stick != nil {
+		stick.release(device, code)
+		stick = stick.next
+	}
+	if device != Device.mouse { return }
+	ref mouse = firstMouseBind
+	for mouse != nil {
+		mouse.release(code)
+		mouse = mouse.next
+	}
+}
+
+func pullBinds(trigger Gamepad, amount Num)
+{
+	ref key = firstKeyBind
+	for key != nil {
+		key.pullTrigger(trigger, amount)
+		key = key.next
+	}
+}
+
+func moveStickBinds(stick Stick, isX Bool, amount Num)
+{
+	ref bind = firstStickBind
+	for bind != nil {
+		bind.moveStick(stick, isX, amount)
+		bind = bind.next
+	}
+}
+
+func moveMouseBinds(position Vec2, delta Vec2)
+{
+	ref bind = firstMouseBind
+	for bind != nil {
+		bind.move(position, delta)
+		bind = bind.next
+	}
+}
+
+func scrollMouseBinds(amount Vec2)
+{
+	ref bind = firstMouseBind
+	for bind != nil {
+		bind.wheel += amount
+		bind = bind.next
+	}
+}
+
+# Every bind comes up.
+func resetBinds()
+{
+	ref key = firstKeyBind
+	for key != nil {
+		key.reset()
+		key = key.next
+	}
+	ref mouse = firstMouseBind
+	for mouse != nil {
+		mouse.reset()
+		mouse = mouse.next
+	}
+	ref stick = firstStickBind
+	for stick != nil {
+		stick.reset()
+		stick = stick.next
+	}
+}
