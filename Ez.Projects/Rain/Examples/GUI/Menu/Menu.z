@@ -1,5 +1,6 @@
 using Rain
-using Rain.Shaders
+using Rain.Graphics
+using Rain.Graphics.Shaders
 using Ez.Math
 
 # A button in a panel: the smallest GUI made of prefab nodes.

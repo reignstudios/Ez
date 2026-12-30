@@ -1,4 +1,5 @@
 using Rain
+using Rain.Graphics
 using Ez.Math
 
 # The rocks: entities that an `all` loop moves, and that are drawn as the copies of one mesh.

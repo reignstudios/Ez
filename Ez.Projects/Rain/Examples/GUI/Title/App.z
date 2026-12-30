@@ -1,5 +1,6 @@
 using Rain
-using Rain.Shaders
+using Rain.Graphics
+using Rain.Graphics.Shaders
 using Ez.Math
 
 # The Menu example again, with its scene made by Rain Editor: see `Title.ini`, `Title-gen.z` and `Title.z`.

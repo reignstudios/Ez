@@ -1,4 +1,5 @@
 using Rain
+using Rain.Graphics
 using Ez.Math
 
 def shaderBasePath = "bin/Shaders"
@@ -9,14 +10,9 @@ init main()
 	var mesh = loadMesh("Media/Models/PlayerShip_001.glb")
 	var rock = loadMesh("Media/Models/Astroid_001.gltf")
 	
-	var albedoMap = Texture.load("Media/Textures/rock_boulder_dry_diff_4k.jpg") !? {
-		fault Problem("Could not load the rock albedo map: `SDL.getError()`")
-	}
-	
+	var albedoMap = Texture("Media/Textures/rock_boulder_dry_diff_4k.jpg")
 	var pipe = RenderPipe(true, shaderBasePath, Shaders.Ship, true)
-	var normalMap = Texture.load("Media/Textures/rock_boulder_dry_nor_gl_1k.png") !? {
-		fault Problem("Could not load the rock normal map: `SDL.getError()`")
-	}
+	var normalMap = Texture("Media/Textures/rock_boulder_dry_nor_gl_1k.png")
 	
 	var sampler = SamplerResource() !?
 		fatal "Sampler resource failed."

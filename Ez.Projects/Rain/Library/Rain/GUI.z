@@ -1,3 +1,4 @@
+using Rain.Graphics
 using Ez.Math
 
 # A small GUI made of prefab nodes. A control is a node of some host that takes one of the traits below.

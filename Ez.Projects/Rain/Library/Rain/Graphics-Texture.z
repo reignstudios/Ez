@@ -15,56 +15,69 @@ func destroy(surface Surface*) @C("SDL_DestroySurface")
 
 func loadImage(path const C.Char*) Surface* @C("IMG_Load")
 
-# A decoded image converted to RGBA, destroyed with its owner.
-piece Image
+# A texture on the GPU. It is made empty from a description, or from an image file:
+# `Textures.get("Rock.png").gpu` loads a file once and keeps it, and `Texture("Rock.png")` is one of its own.
+object Texture @needs(Context)
 {
-	var me.surface Surface*
-	
-	init(path const C.Char*)
-	{
-		var decoded = loadImage(path)
-		if !decoded { fail }
-		
-		var surface = convert(decoded, rgba32)
-		destroy(decoded)
-		if !surface { fail }
-		
-		me.surface = surface
-	}
-	
-	fini() { destroy(me.surface) }
-}
-
-# An image file as a texture, loaded once and kept by Rain: `Texture.Files.get("Rock.png").gpu`.
-# A file that is missing or cannot be read is a fault, with the path.
-object File
-{
-	var me.texture TextureResource
+	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUTexture*
 	
+	# An empty texture, as the description says: a depth target, or pixels that are written later.
+	init(info SDL.GPUTextureCreateInfo)
+	{
+		var device = context.device
+		var gpu = SDL.createGPUTexture(device, info)
+		if !gpu { fault Problem("Texture failed.") }
+		
+		me.device = device
+		me.gpu = gpu
+	}
+	
+	# An image file, with its smaller levels. A file that is missing or cannot be read is a fault, with the path.
 	init(path Text)
 	{
-		me.texture = load(path) !? {
-			fault Problem("Could not load the texture '`path`': `SDL.getError()`")
+		var device = context.device
+		var surface = decode(path)
+		if !surface { fault Problem("Could not load the texture '`path`': `SDL.getError()`") }
+		
+		var info = describe(surface)
+		var gpu = SDL.createGPUTexture(device, info)
+		if !gpu {
+			destroy(surface)
+			fault Problem("Could not make the texture '`path`': `SDL.getError()`")
 		}
-		me.gpu = me.texture.gpu
+		
+		uploadPixels(gpu, surface) !! {
+			destroy(surface)
+			SDL.releaseGPUTexture(device, gpu)
+			fault Problem("Could not fill the texture '`path`': `SDL.getError()`")
+		}
+		destroy(surface)
+		
+		me.device = device
+		me.gpu = gpu
 	}
+	
+	fini() { if isOpen(me.device) { SDL.releaseGPUTexture(me.device, me.gpu) } }
 }
 
-module Files = Resources<File>
+# The textures loaded from image files, each once: `Textures.get("Rock.png")`.
+module Textures = Resources<Texture>
 
-# Loads an image file into a mipmapped GPU texture.
-func load(path const C.Char*) out TextureResource
+# The pixels of an image file as RGBA, or `nil`. The caller destroys them.
+func decode(path const C.Char*) Surface*
 {
-	var device = Rain.context.device
-	var image = Image(path) !? fail
-	out texture = upload(image.surface) !? fail
-	return texture
+	var decoded = loadImage(path)
+	if !decoded { return nil }
+	
+	var surface = convert(decoded, rgba32)
+	destroy(decoded)
+	return surface
 }
 
-func upload(surface Surface*) out TextureResource
+# A texture of the size of the pixels, with every smaller level.
+func describe(surface Surface*) SDL.GPUTextureCreateInfo
 {
-	var device = Rain.context.device
 	var info SDL.GPUTextureCreateInfo
 	info.type = SDL.GPUTextureType.type_2D
 	info.format = SDL.GPUTextureFormat.r8g8b8a8_unorm
@@ -84,13 +97,7 @@ func upload(surface Surface*) out TextureResource
 	
 	info.sample_count = SDL.GPUSampleCount.x1
 	info.props = 0
-	
-	out texture = TextureResource(info)
-	uploadPixels(texture.gpu, surface) !! {
-		free texture
-		fail # <---- TODO: Support empty `fault` there to "reraise errors"
-	}
-	return texture
+	return info
 }
 
 func uploadPixels(texture SDL.GPUTexture*, surface Surface*)

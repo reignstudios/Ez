@@ -1,5 +1,6 @@
 using Rain
-using Rain.Shaders
+using Rain.Graphics
+using Rain.Graphics.Shaders
 using Ez.Math
 
 # Four motherships that shoot at each other, as a second look at the transform hierarchy of the Planets example.

@@ -1,3 +1,4 @@
+using Rain.Graphics
 using Ez.Math
 
 # The font of Rain's GUI: 95 characters of 5 by 7 pixels, drawn here as text and made into a texture at start.
@@ -90,7 +91,7 @@ func solid() Vec4
 # The texture of the font and a sampler that does not blur it.
 object FontResource @needs(Context)
 {
-	var me.texture TextureResource
+	var me.texture Texture
 	var me.device SDL.GPUDevice*
 	var me.sampler SDL.GPUSampler*
 	
@@ -108,7 +109,7 @@ object FontResource @needs(Context)
 		info.num_levels = 1
 		info.sample_count = SDL.GPUSampleCount.x1
 		info.props = 0
-		me.texture = TextureResource(info)
+		me.texture = Texture(info)
 		
 		# All zero is the nearest pixel, with no levels: what a font of pixels wants.
 		var samplerInfo SDL.GPUSamplerCreateInfo

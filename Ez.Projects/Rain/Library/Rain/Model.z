@@ -1,3 +1,4 @@
+using Rain.Graphics
 using Ez.Math
 
 # A model made of prefab nodes. A part is a node of some host that takes `Part`: a mesh at a place that is

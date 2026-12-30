@@ -1,0 +1,8 @@
+using Ez.Math
+
+# What draws: the owners of GPU resources, textures, shaders, meshes, the render pipe and step, the camera.
+# A program names it once, `using Rain.Graphics`, beside `using Rain`.
+#
+# - `Textures.get(path)`: the textures loaded from image files, each once.
+# - `GPU`: what the calls of the GPU want, such as `GPU.sizeof(T)`.
+# - `Shaders`: the shaders Rain brings.

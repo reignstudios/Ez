@@ -79,7 +79,7 @@ object Context
 		var size = me.getViewSize()
 		if size.width < 1 or size.height < 1 { return }     # Minimized: no view to fit.
 		
-		all camera Camera3D {
+		all camera Graphics.Camera3D {
 			if camera.window == me.window { camera.resize(size) }
 		}
 	}

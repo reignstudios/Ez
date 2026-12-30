@@ -1,3 +1,4 @@
+using Rain.Graphics
 using Ez.Math
 
 # What a program loads from files, each file once.

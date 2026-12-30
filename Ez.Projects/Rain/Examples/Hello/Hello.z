@@ -1,4 +1,5 @@
 using Rain
+using Rain.Graphics
 using Ez.Math
 
 # Minimal Rain example.
@@ -12,8 +13,8 @@ var triMesh MeshResource3D
 
 def basePath = "bin/Shaders"
 
-# The shader is `Rain.Shaders.VertColor`, written in Ez (`Rain/Shaders-Unlit.z`). Its stages are built with the program.
-using Rain.Shaders
+# The shader is `Rain.Graphics.Shaders.VertColor`, written in Ez (`Rain/Graphics/Shaders-Unlit.z`). Its stages are built with the program.
+using Rain.Graphics.Shaders
 
 # ---
 

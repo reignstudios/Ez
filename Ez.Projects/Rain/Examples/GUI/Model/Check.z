@@ -1,4 +1,5 @@
 using Rain
+using Rain.Graphics
 using Ez.Math
 
 # The scene `Yard` without a window: it clicks rows of the outline through `Rain.Input`, and prints what the model shows.

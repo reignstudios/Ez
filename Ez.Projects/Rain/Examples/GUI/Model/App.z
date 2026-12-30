@@ -1,5 +1,6 @@
 using Rain
-using Rain.Shaders
+using Rain.Graphics
+using Rain.Graphics.Shaders
 using Ez.Math
 
 # A model and the window that lists it, in one scene: see `Yard.ini`, `Yard-gen.z` and `Yard.z`.

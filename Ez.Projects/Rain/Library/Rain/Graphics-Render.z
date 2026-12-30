@@ -18,7 +18,7 @@ piece RenderView
 
 piece RenderPipe
 {
-	var me.depth TextureResource?
+	var me.depth Texture?
 	var me.pipeline GraphicsPipe
 	
 	# Raw handles for binding; owned by the fields above.
@@ -136,7 +136,7 @@ piece RenderPipe
 		info.props = 0
 		
 		# The previous texture is kept when the new one cannot be created.
-		out texture = TextureResource(info)
+		out texture = Texture(info)
 		me.depthTexture = texture.gpu
 		me.depth = texture
 		me.depthWidth = width

@@ -18,7 +18,7 @@ No example reads the events of SDL itself. Each calls `Events.update()` once a f
 
 The examples load compiled shaders from `bin/Shaders` at run time.
 
-`Hello`, `Shapes`, `Physics`, `Planets` and `Fleet` use a shader written in Ez (`Rain.Shaders.VertColor`, in `Library/Rain/Shaders-Unlit.z`), which they hand to the render pipe by name. `Menu`, `Title` and `Panels` use `Rain.Shaders.Flat` (`Library/Rain/Shaders-Flat.z`) the same way. `ez build` writes and compiles it with the program, which needs `glslangValidator` on the `PATH`. They have no `SConstruct`.
+`Hello`, `Shapes`, `Physics`, `Planets` and `Fleet` use a shader written in Ez (`Rain.Graphics.Shaders.VertColor`, in `Library/Rain/Graphics/Shaders-Unlit.z`), which they hand to the render pipe by name. `Menu`, `Title` and `Panels` use `Rain.Shaders.Flat` (`Library/Rain/Shaders-Flat.z`) the same way. `ez build` writes and compiles it with the program, which needs `glslangValidator` on the `PATH`. They have no `SConstruct`.
 
 `Astroids` has its own shaders, also written in Ez (`Game/Shaders.z`): the one that draws its meshes, the one that draws its dust, and five compute stages that move its particles.
 

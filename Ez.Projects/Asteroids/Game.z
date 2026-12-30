@@ -1,4 +1,5 @@
 using Rain
+using Rain.Graphics
 using Ez.Math
 
 def shaderBasePath = "bin/Shaders"
@@ -12,8 +13,8 @@ init main()
 	ref mesh = Assets.Meshes.get("Media/Models/PlayerShip_001.glb")
 	ref rock = Assets.Meshes.get("Media/Models/Astroid_001.gltf")
 	
-	ref albedoMap = Texture.Files.get("Media/Textures/rock_boulder_dry_diff_4k.jpg")
-	ref normalMap = Texture.Files.get("Media/Textures/rock_boulder_dry_nor_gl_1k.png")
+	ref albedoMap = Textures.get("Media/Textures/rock_boulder_dry_diff_4k.jpg")
+	ref normalMap = Textures.get("Media/Textures/rock_boulder_dry_nor_gl_1k.png")
 	
 	var pipe = RenderPipe(true, shaderBasePath, Shaders.Ship, true)
 	

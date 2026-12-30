@@ -161,7 +161,7 @@ struct V3D<T> @GLSL("vec3")
 
 ## What a build writes
 
-- **Each stage is written whole as GLSL** to `bin/cache/<Program>/GLSL/<Module.Path>.<stage>`, as in `Rain.Shaders.VertColor.vert`. The text holds every type and function the stage reaches, but for those the shader language has itself ("Types and functions the shader language has").
+- **Each stage is written whole as GLSL** to `bin/cache/<Program>/GLSL/<Module.Path>.<stage>`, as in `Rain.Graphics.Shaders.VertColor.vert`. The text holds every type and function the stage reaches, but for those the shader language has itself ("Types and functions the shader language has").
 - **`ez check` reads the stages and reports their errors.** It writes nothing.
 - **`ez build` turns each file into SPIR-V** with `glslangValidator`: `bin/Shaders/SPIRV/<Module.Path>.<stage>.spv`. A stage whose text has not changed is not compiled again. When the program no longer has a stage that an earlier build wrote, the build removes that stage's GLSL and SPIR-V; a `.spv` file the build did not make is left alone.
 - The tool is found on the `PATH`, or at the path `EZ_GLSLANG` gives. A program with a shader module cannot be built without it.
