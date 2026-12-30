@@ -46,8 +46,8 @@ object Mesh3D
 		C.String.memcpy(data[vertexSize], indices, indexSize)
 		transfer.unmap()
 		
-		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, vertexSize) !? fail
-		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, indexSize) !? fail
+		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, vertexSize)
+		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, indexSize)
 		
 		var command = SDL.acquireGPUCommandBuffer(device)
 		if !command { fail }
@@ -129,8 +129,8 @@ object Mesh3D
 		var device = context.device
 		
 		# Create mesh buffers.
-		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, preset.vertexBufferSize) !? fail
-		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, preset.indexBufferSize) !? fail
+		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, preset.vertexBufferSize)
+		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, preset.indexBufferSize)
 		me.indexCount = preset.indexCount
 	
 		# Transfer mesh preset to GPU buffer.

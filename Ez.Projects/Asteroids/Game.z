@@ -3,76 +3,42 @@ using Rain.Graphics
 using Ez.Math
 
 
+# What the game draws with and keeps from frame to frame. Made in `main`, after `Rain.open`.
+var material Material                           # The ship, the rocks and the shots.
+var rockPipe ComputePipe                        # Turns the rocks, on the GPU.
+var rockBatch InstanceBatch<Rocks.Instance>     # One record for each rock, written every frame.
+var dust DustField.Dust
+var smoke SmokeTrail.Trail
+var lasers SmokeTrail.Trail
+var debris SmokeTrail.Trail
+
 init main()
 {
 	# Rain keeps the window and the GPU device, and with them what it loads for the game.
 	Rain.open("Asteroids", 1280, 720, 0)
 	
+	material = Material(Shaders.Ship, VertexLayout.standard3D)
+	material.add(Textures.get("Media/Textures/rock_boulder_dry_diff_4k.jpg"))
+	material.add(Textures.get("Media/Textures/rock_boulder_dry_nor_gl_1k.png"))
+	
+	rockPipe = ComputePipe(Shaders.RockField)
+	rockBatch = InstanceBatch<Rocks.Instance>(Rocks.count, true)
+	
+	dust = DustField.Dust()
+	smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount)
+	lasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
+	debris = SmokeTrail.Trail(Shaders.RockDust, RockDust.capacity)
+	
+	flightLoop()
+}
+
+func flightLoop()
+{
 	# Each model file is loaded once and kept by Rain.
 	ref mesh = Meshes.get("Media/Models/PlayerShip_001.glb")
 	ref rock = Meshes.get("Media/Models/Astroid_001.gltf")
-	
-	ref albedoMap = Textures.get("Media/Textures/rock_boulder_dry_diff_4k.jpg")
-	ref normalMap = Textures.get("Media/Textures/rock_boulder_dry_nor_gl_1k.png")
-	
-	var pipe = RenderPipe(Shaders.Ship, VertexLayout.standard3D)
-	
-	var sampler = Sampler() !?
-		fatal "Sampler failed."
-	
-	run(pipe, mesh, rock, albedoMap.gpu, normalMap.gpu, sampler.gpu)
-}
-
-func run(
-	pipe RenderPipe,
-	mesh Mesh3D,
-	rock Mesh3D,
-	albedo SDL.GPUTexture*,
-	normalMap SDL.GPUTexture*,
-	sampler SDL.GPUSampler*)
-{
-	var rockPipe ComputePipe? = nil
-	var pipeline SDL.GPUComputePipeline* = nil
-	if computeRockField {
-		rockPipe = ComputePipe(Shaders.RockField)
-		pipeline = rockPipe.gpu
-	}
-	
-	# One record for each rock, written every frame and drawn with one call.
-	var rockBatch = InstanceBatch<Rocks.Instance>(Rocks.count, computeRockField) !? fatal "Rock batch failed."
-	
-	var dust = DustField.Dust() !? fatal "Dust failed."
-	var smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount) !? fatal "Smoke failed."
-	var lasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity) !? fatal "Lasers failed."
-	var debris = SmokeTrail.Trail(Shaders.RockDust, RockDust.capacity) !? fatal "Debris failed."
 	ref projectile = Meshes.get("Media/Models/Projectile_Laser_001.glb")
 	
-	flightLoop(
-		pipe, mesh, rock, rockBatch,
-		pipeline, dust, smoke, lasers,
-		debris, projectile, albedo, normalMap, sampler
-	)
-}
-
-# ---
-
-def computeRockField Bool = true
-
-func flightLoop(
-	pipe RenderPipe,
-	mesh Mesh3D,
-	rock Mesh3D,
-	rockBatch InstanceBatch<Rocks.Instance>,
-	pipeline SDL.GPUComputePipeline*,
-	dust DustField.Dust,
-	smoke SmokeTrail.Trail,
-	lasers SmokeTrail.Trail,
-	debris SmokeTrail.Trail,
-	projectile Mesh3D,
-	albedo SDL.GPUTexture*,
-	normalMap SDL.GPUTexture*,
-	sampler SDL.GPUSampler*)
-{
 	var flight = Player.Flight()
 	var previous = SDL.getTicks()
 	var controls = Player.Controls()
@@ -130,7 +96,7 @@ func flightLoop(
 		Rocks.submit(rockBatch)
 		rockBatch.upload(step)
 		
-		if pipeline { dispatchRocks(step.commandBuffer, pipeline, rockBatch.buffer.gpu) }
+		dispatchRocks(step.commandBuffer, rockPipe.gpu, rockBatch.buffer.gpu)
 		
 		var forward = Vec3(-view.x.z, -view.y.z, -view.z.z)
 		dust.update(step.commandBuffer, flight.camera, forward, dt)
@@ -151,16 +117,7 @@ func flightLoop(
 		if radius > 0 { debrisCount = 32 }
 		
 		RockDust.update(debris, step.commandBuffer, dt, debrisCount, radius, burst)
-		step.begin(pipe, true, true)
-		
-		var pass = RenderPass(pipe, step)
-		var binding SDL.GPUTextureSamplerBinding
-		binding.texture = albedo
-		binding.sampler = sampler
-		
-		SDL.bindGPUFragmentSamplers(pass.renderPass, 0, binding, 1)
-		binding.texture = normalMap
-		SDL.bindGPUFragmentSamplers(pass.renderPass, 1, binding, 1)
+		var pass = material.begin(step, true, true)
 		rockBatch.bindTo(pass, 0)
 		
 		var environment = Environment.FragmentUniforms(flight.camera)

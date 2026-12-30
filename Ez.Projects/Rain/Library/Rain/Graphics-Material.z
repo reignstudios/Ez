@@ -1,0 +1,43 @@
+# What a mesh is drawn with: a pipe made from a shader, and the textures its fragment stage reads.
+#
+#	var rock = Material(Shaders.Ship, VertexLayout.standard3D)
+#	rock.add(Textures.get("Media/Textures/Rock.jpg"))        # Texture 0 of the shader, then 1, ...
+#	...
+#	var pass = rock.begin(step, true, true)                 # The pass, with the pipe and the textures bound.
+#
+# The textures are not the material's own: they are kept by `Textures`, or by the program, for as long as
+# the material is drawn with.
+object Material
+{
+	var me.pipe RenderPipe
+	var me.sampler Sampler
+	var me.textures List<SDL.GPUTexture*>
+	
+	init(shader Ez.GPU.Shader, layout VertexLayout)
+	{
+		me.textures = List<SDL.GPUTexture*>()
+		me.sampler = Sampler() !? { fault Problem("Could not make the sampler of a material: `SDL.getError()`") }
+		me.pipe = RenderPipe(shader, layout)
+	}
+	
+	# The next texture of the fragment stage, in the order the shader declares them.
+	func me.add(texture Texture) { me.textures.add(texture.gpu) }
+	
+	# Begins a pass that draws with this material: its pipe and its textures are bound, and the color and the
+	# depth are cleared as asked. The caller draws and ends the pass.
+	func me.begin(step RenderStep, clearColor Bool, clearDepth Bool) out RenderPass
+	{
+		step.begin(me.pipe, clearColor, clearDepth)
+		out pass = RenderPass(me.pipe, step)
+		
+		var binding SDL.GPUTextureSamplerBinding
+		binding.sampler = me.sampler.gpu
+		var slot UInt32 = 0
+		for texture = me.textures.each() {
+			binding.texture = texture
+			SDL.bindGPUFragmentSamplers(pass.renderPass, slot, binding, 1)
+			slot += 1
+		}
+		return pass
+	}
+}

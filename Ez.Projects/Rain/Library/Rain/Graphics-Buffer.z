@@ -10,7 +10,7 @@ piece Buffer @needs(Context)
 		var device = context.device
 		var info = SDL.GPUBufferCreateInfo(usage, size)
 		var gpu = SDL.createGPUBuffer(device, info)
-		if !gpu { fail }
+		if !gpu { fault Problem("Could not make a GPU buffer of `size` bytes: `SDL.getError()`") }
 		me.device = device
 		me.gpu = gpu
 	}

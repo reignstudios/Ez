@@ -32,7 +32,7 @@ piece InstanceBatch<Item> @needs(Context)
 		me.capacity = capacity
 		me.count = 0
 		me.items = nil
-		me.buffer = Buffer(usage, bytes) !? fail
+		me.buffer = Buffer(usage, bytes)
 		me.transfer = Transfer(bytes)
 	}
 	

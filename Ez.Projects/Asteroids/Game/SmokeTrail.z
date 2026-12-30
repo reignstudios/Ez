@@ -33,10 +33,10 @@ piece Trail
 		me.elapsed = 0
 		me.remainder = 0
 		me.pipeline = ComputePipe(shader)
-		me.instances = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
-		me.state = Buffer(SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
+		me.instances = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, me.bytes)
+		me.state = Buffer(SDL.gpu_bufferusage_compute_storage_write, me.bytes)
 		
-		if !me.clear() { fail }
+		if !me.clear() { fault Problem("Could not clear a trail: `SDL.getError()`") }
 	}
 
 	func me.clear() Bool

@@ -38,11 +38,11 @@ piece Dust
 		me.graphics = createGraphics()
 		
 		var bytes UInt32 = particleCount * 3 * UInt32::Vec4.memSize
-		me.particles = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, bytes) !? fail
+		me.particles = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, bytes)
 		me.initial = Transfer(bytes)
 		
 		var data = me.initial.map(false)
-		if data == nil { fail }
+		if data == nil { fault Problem("Could not map the dust: `SDL.getError()`") }
 		
 		C.String.memset(data, 0, bytes)
 		me.initial.unmap()

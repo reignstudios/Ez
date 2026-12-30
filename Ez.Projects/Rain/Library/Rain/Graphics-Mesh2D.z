@@ -24,8 +24,8 @@ object Mesh2D
 		var vertexSize = 4 * GPU.sizeof(MeshVertex2D)
 		var indexSize = 6 * GPU.sizeof(UInt16)
 		
-		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, vertexSize) !? fail
-		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, indexSize) !? fail
+		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, vertexSize)
+		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, indexSize)
 		me.indexCount = 6
 		
 		var transfer = Transfer(vertexSize + indexSize)
