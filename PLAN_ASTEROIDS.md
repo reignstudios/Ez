@@ -67,18 +67,100 @@ Not missing: input binds, events, compute pipelines, entities made and freed at 
 5. **Pause and time scale**, so that a thing can be picked while the world stands still.
 6. **Values worth tuning as data.** Today they are `def` in code (`rockCount`, `cameraStiffness`). A tweak can only be saved for a value the resource holds, so the game's tunables move into its resource.
 
-## 6. A possible order
+## 6. Decided on 2026-12-30
 
-1. **Rain core, in the example first**, since each is testable there and the example keeps working: the instance batch (4.1), the frame phases (4.2), particles (4.3). Then material, camera, mesh import.
-2. **The folder.** Copy the game out, with this file as its `PLAN.md`.
-3. **The port in slices**, the game running after each: rocks as entities drawn through the batch; shots as entities and hits; the ship as a host with nodes (hull, engines, guns) from a resource; the HUD with GUI nodes.
-4. **Debug tools**: lines, pause, picking, then the editing build and the panel.
+- **Rocks are entities, moved on the CPU by `all` loops.** Game play needs it: a rock that breaks into smaller ones, a rock with points of interest on it. They are still drawn as instances from one buffer.
+- **Rendering is planned for speed from the start**, with the traditional means: instancing, culling in compute, indirect draws. No mesh shaders or other advanced mesh pipeline for now. That comes later.
+- **Both ends get work**: what the CPU submits each frame, and what compute does with it.
+- **The game is the proof for two theories at once**: fast drawing of many entities, and editing a running game. Neither may be lost sight of for the other.
+- **The far target for editing**: in an editor build of the game, pick an entity, move it with a gizmo, and press save, which writes the change back to the configuration file. The gizmo and the picking do not exist in a normal build.
+- **The mid-term target**: pause the game, select a rock, and change a property of it that means nothing to save (its color). A rock's place is generated, so there is nothing to write back for it. The save path is proven on a thing that has a place in a resource (the ship, a station, a light).
+- **Small steps, each one Philip can run and check.** Blockers in the language are expected and are worked through as they come.
+- The work continues in a new session about Asteroids itself.
 
-Steps 1 and 4.1 of the debug tools (the editing build) do not depend on each other, so the node work can run beside the Rain work.
+## 7. The rendering path, as planned
 
-## 7. Questions for Philip
+What happens today: every rock is uploaded and drawn every frame. Nothing is culled. The draw is instanced (`SDL.drawGPUIndexedPrimitives` with a count), not indirect. The compute shader `RockField` only tidies scale and angles.
 
-1. **Rocks on the CPU or on the GPU?** As entities, the rocks are moved by an `all` loop on the CPU and uploaded, as today. The other way is state on the GPU and compute that moves them, which is faster and out of reach of the ECS, of hits and of the debug tools. I read "ECS versions while retaining its indirect-instancing nature" as the first. Right?
-2. **Where does the game live**, and under which name: `Ez.Projects/Asteroids`? The example folder is spelled `Astroids`.
-3. **Is a shot an entity too?** 256 at most, and hits want them where the rocks are. I would say yes.
-4. **Does the instance batch come before the folder?** I would build it inside the example first (section 6, step 1), so the copy starts from a game that is already half on Rain.
+The target, one stage at a time:
+
+1. **Submit** (CPU). An `all` loop writes one small instance per rock into a mapped transfer buffer: place, scale, rotation, and a word of flags or color. One upload a frame.
+	- To measure first: the `all` loop over 2048 entities against today's loop over a `Block`.
+	- Later, if the upload shows in a profile: send only the rocks that changed, or send motion and let compute integrate between two CPU updates. Not before it is measured.
+2. **Cull** (compute). A compute pass reads the instances and the six planes of the camera, tests a bounding sphere each, and writes the visible ones to a second buffer, packed, with their count.
+	- To probe first: a counter shared by the work items (an atomic add in a storage buffer) from a shader written in Ez. If that is not there yet, the fallback is to mark a culled instance (scale 0) and let the vertex stage throw it away, which saves the pixels and not the vertices.
+3. **Draw** (indirect). The count goes into an indirect buffer that the draw reads, so the CPU never learns it and never waits for it. `SDL_DrawGPUIndexedPrimitivesIndirect` is not wrapped in the SDL library yet; `gpu_bufferusage_indirect` is.
+4. **Later, in this order when needed**: level of detail picked in the same compute pass (one indirect draw per level), sorting front to back, shadows.
+
+In Rain this is one type that owns the three buffers and the two pipelines, with the game giving the instance struct and the shaders. That is 4.1 and 4.2 of this plan grown by one stage.
+
+## 8. The editing path, as planned
+
+1. **Pause and time scale.** Nothing can be picked while it flies away.
+2. **Lines in 3D** in Rain: a line, a box, a circle, an axis. The first thing drawn with them is the bounds of the rocks, which also checks the culling by eye.
+3. **Picking.** A ray from the mouse against bounding spheres, on the CPU, in an `all` loop. The result is a weak reference to the entity.
+4. **The mid-term target.** A panel made of GUI nodes shows the picked rock and changes its color. This needs a color per instance (the flags word of 7.1) and nothing of the editing build yet: the panel is written by hand for one type.
+5. **The editing build** (`PLAN_NODES.md` 8, step 4): the description of hosts as a table in the program, find and set by path. The hand-written panel of 4 becomes one that lists the fields of whatever is picked.
+6. **A gizmo**: three axes drawn with the lines of 2, dragged with the mouse, on a thing whose place is in a resource.
+7. **Save**: the changed value as a line of the resource, applied by the tool (`Rain set`), as the Model example's probe was meant to show.
+8. **Only in an editor build.** A build switch leaves all of 1 to 7 out of the game. `[Defs]` and `#if` do that today; whether a module can be left out as a whole by configuration is to check.
+
+Steps 1 to 4 need nothing new in the language as far as I know. Step 5 is the large one.
+
+## 9. Phases
+
+Each ends with something to run. The order inside a phase can change; the phases themselves build on each other.
+
+| Phase | What | Philip checks |
+|---|---|---|
+| **A. Batch** | In the example: the instance batch and the frame phases as Rain types, the rocks still a `Block` | The game looks and runs as before |
+| **B. Folder** | The game copied to its own project with this file as `PLAN.md`; leftovers cleaned (own depth resize, `Camera3D`, material, mesh import in Rain) | Builds and runs from the new place; the example is untouched |
+| **C. Rocks as entities** | `all` loops for motion and submit; the frame rate measured against phase A | Same picture; the numbers |
+| **D. Cull and indirect** | The compute cull and the indirect draw | A counter of drawn rocks on screen that falls when turning away from the field |
+| **E. Shots and hits** | Shots as entities; hits by a grid or a nested loop; a rock that breaks into smaller ones | Shooting a rock splits it |
+| **F. Pause, lines, picking** | 8.1 to 8.3 | Pause, click a rock, see its bounds drawn |
+| **G. The mid-term target** | 8.4 | Change the color of the picked rock |
+| **H. The ship as nodes** | The ship as a host with nodes from a resource; the HUD with GUI nodes | The ship is built from `Ship.ini` |
+| **I. Editing build, gizmo, save** | 8.5 to 8.8 | Move a node of the ship with the gizmo, save, restart, it is where it was put |
+
+Particles (4.3) move into Rain in phase B or beside C; nothing waits on them.
+
+## 10. Still open
+
+1. **Where the game lives and its name**: `Ez.Projects/Asteroids`? The example folder is spelled `Astroids`.
+2. **Is the instance a fixed struct of Rain or the game's own?** I lean to the game's own with a small required head (place and radius), so that Rain's cull pass can read any batch.
+3. **Does phase A come before the folder?** I would do it inside the example, so the copy starts from a game that is half on Rain already. The other way keeps the example frozen as it is today.
+4. **What turns an editor build on**: a `[Defs]` value, a build mode of its own, or a second entry module that adds the tools to the same game.
+
+## 11. For the session that continues
+
+What a new session cannot know from the code alone.
+
+**State.** Nothing of this plan is built. All four questions of section 10 are open, and Philip has not seen the phases of section 9 before this file was written, so they are a proposal. The first thing to do is to ask him about section 10, points 1 and 3, since they decide where phase A happens.
+
+**The game today.** `Ez.Projects/Rain/Examples/Astroids`, built with `ez build Game` in that folder, from PowerShell (anything that builds C). Its window is not resizable. It needs `glslangValidator` for the shaders and Assimp from `Ez.Projects/libs`. A missing media file or shader now ends as `Unhandled fault: Problem: <what SDL says>`.
+
+**What changed in Rain on 2026-12-30 that the game does not use yet.**
+
+- `step.begin(pipe, ...)` gives a pipe with depth a depth texture of the size drawn to. The game still resizes its depth by hand in `flightLoop` (`depthWidth`, `pipe.resizeDepth`), which can go.
+- `context.update()` after `Events.update()` fits every `Camera3D` of the window to a new size. `context.justResized()` is there for a program's own needs.
+- `var step = RenderStep(context) !? return` (or a block): the step fails when there is nothing to draw to, as a minimized window.
+- `Color` in `Ez.Math` with named values (`Color.sky`, `Color.red.mix(...)`), passed as a `Vec4` to a shader by `@autoCast`.
+- `SDL.getError()` gives a `Text`; an error goes into the fault (`fault Problem("...: `SDL.getError()`")`), not into a log line. `ComputePipe` faults, it no longer fails.
+- Rain is built with `Free = true` in `Rain.ini`: every function of the module is inside a free scope, so an `all` loop there may free.
+
+**In the language since the game was ported.** `@flags` and `@mode` on an `enum` (a pooled or dead rock is a case for `@mode`), `!up` in an `all` loop, `step` points in a function, text literals in a row join into one, an `in` parameter takes a formatted text.
+
+**Facts met that cost time.**
+
+- A weak reference is checked once and stays checked only until a call that could clear it. Put the check last before the use, or pass the thing on as a parameter.
+- `fatal` takes a literal only. A field has no value where it is declared: assign it in each `init`. `error` is a keyword, so a local is named `reason`.
+- An owned call result cannot be the receiver of the next call; it takes a `var`.
+- A shader uniform block follows std140: a `Num` after a `Vec4` breaks the layout check, so pad with `Vec4`.
+- Two programs cannot share a folder, which is why each example has its own.
+
+**How a visual change was checked here.** Start the program, resize or drive its window from PowerShell (`SetWindowPos`), capture it with `PrintWindow`, look at the picture, close it with `CloseMainWindow`. Stop only programs the session started, and never the `ez-isp` processes.
+
+**Working rules Philip set** (also in the session memory): commit locally in steps and by path, Philip pushes; before compiler work on a new language feature, show the rule as a short draft; a change to the C runtime that costs at run time is told to him exactly; every new language word gets an `ez guide` term and `ez guide -check` passes; the full `ez suite` runs when the compiler, driver or a library changed, and not for Rain alone.
+
+**Where the rest is.** Nodes: `PLAN_NODES.md` (section 8, step 4 is the editing build). GUI and the tool: `PLAN_EDITOR.md` (section 24 is rows made at run time). What to run on Linux: `LINUX_CHECK.md`. Language ideas that touch this work, in `TODO.md`: `use name = Value(...) { }` and the `step` block forms (a render pass is the model case), the short form for one function of a node.
