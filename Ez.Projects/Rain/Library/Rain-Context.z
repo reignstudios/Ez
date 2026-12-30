@@ -11,6 +11,11 @@ object Context
 	var me.window SDL.Window*
 	var me.device SDL.GPUDevice*
 	
+	# What `justResized` keeps: the size the window had when it last looked, in which frame, and its answer.
+	var me.seenSize ViewSize
+	var me.seenFrame UInt64
+	var me.isResized Bool
+	
 	init(name const C.Char*, w Int, h Int, flags SDL.WindowFlags)
 	{
 		me.name = name
@@ -42,6 +47,10 @@ object Context
 			fault Problem("SDL claim window failed.")
 		}
 		if closedDevice == me.device { closedDevice = nil }     # A new device at the address of an old one.
+		
+		me.seenSize = ViewSize(w, h)
+		me.seenFrame = Events.frame
+		me.isResized = false
 	}
 	
 	fini()
@@ -59,5 +68,19 @@ object Context
 		var height C.Int @unsafe
 		SDL.getWindowSize(me.window, width, height)
 		return ViewSize(width, height)
+	}
+	
+	# True in a frame in which the window has another size than in the frame before: `if context.justResized()
+	# { camera.resize(context.getViewSize()) }`. It looks at the window itself, once a frame, so it holds for
+	# this window alone and gives the same answer however often it is asked in that frame.
+	func me.justResized() Bool
+	{
+		if me.seenFrame != Events.frame {
+			var size = me.getViewSize()
+			me.isResized = size.width != me.seenSize.width or size.height != me.seenSize.height
+			me.seenSize = size
+			me.seenFrame = Events.frame
+		}
+		return me.isResized
 	}
 }

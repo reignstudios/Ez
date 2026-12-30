@@ -57,7 +57,7 @@ func run()
 		# One event.
 		if Events.has(Events.WindowEvent.quit) { return }
 		
-		if Events.has(Events.WindowEvent.resized) {
+		if context.justResized() {
 			var size = context.getViewSize()
 			IO.print("Resized to `size.width` by `size.height`")
 		}

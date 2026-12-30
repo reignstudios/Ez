@@ -29,6 +29,7 @@ enum WindowEvent @flags
 }
 
 var window WindowEvent              # Everything that happened this frame.
+var frame UInt64                    # The number of the frame: `update` starts the next one.
 
 # Starts a frame and reads every event that is waiting, also into the mouse and the binds of `Rain.Input`.
 func update()
@@ -47,6 +48,7 @@ func has(event WindowEvent) Bool
 # What `update` does. `Input.sdlEvents()` calls these too.
 func begin()
 {
+	frame += 1
 	window.clear()
 	Input.beginFrame()
 }

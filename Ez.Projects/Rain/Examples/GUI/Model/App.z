@@ -60,7 +60,7 @@ func run()
 		# After the updates, which may free what the scene holds: one check for what follows.
 		if !camera { return }
 		var viewSize = context.getViewSize()
-		if Events.has(Events.WindowEvent.resized) { camera.resize(viewSize) }
+		if context.justResized() { camera.resize(viewSize) }
 		render(viewSize, camera.viewPort)
 	}
 }
