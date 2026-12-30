@@ -11,6 +11,7 @@ public class Module : KeyDefine
 	internal System.DateTime latestSourceWriteUtc;
 	internal readonly List<TypeDefine> exitEntities = new();
 	internal readonly List<VarDefine> exitGlobals = new();
+	internal readonly List<int> exitLevels = new(); // For each of `exitGlobals`, its round: `Needs.level`.
 	internal readonly List<Module> exitModules = new();
 	internal bool hasExitFinalizers => this.exitEntities.Count != 0 || this.exitGlobals.Count != 0;
 	// These are accumulated defines used by this module which are needed for C output.

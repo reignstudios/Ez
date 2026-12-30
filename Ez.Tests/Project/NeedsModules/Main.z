@@ -1,0 +1,17 @@
+object Top
+{
+	var me.id Int
+	init() { me.id = 3 }
+	fini() { IO.print("top closed") }
+}
+
+var top Top
+var device Kit.Device
+
+init main()
+{
+	device = Kit.Device()
+	top = Top()
+	Kit.setup(device)
+	IO.print("ran")
+}

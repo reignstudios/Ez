@@ -1,0 +1,28 @@
+# A module the program uses. It keeps a value made from a device that the program holds.
+var deviceAlive Bool = false
+object Device
+{
+	var me.id Int
+	init() { me.id = 1  deviceAlive = true }
+	fini() { deviceAlive = false  IO.print("device closed") }
+}
+object Buffer @needs(Device)
+{
+	var me.id Int
+	init(device Device) { me.id = device.id }
+	fini()
+	{
+		if !deviceAlive { IO.print("wrong: the device was destroyed before the buffer") }
+		IO.print("buffer closed")
+	}
+}
+object Plain
+{
+	var me.id Int
+	init() { me.id = 2 }
+	fini() { IO.print("plain closed") }
+}
+
+var buffer Buffer
+var plain Plain
+func setup(device Device) { buffer = Buffer(device)  plain = Plain() }

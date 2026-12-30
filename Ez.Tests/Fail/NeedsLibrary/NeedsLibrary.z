@@ -1,8 +1,0 @@
-# A module variable that `@needs` a type cannot be in a module that the module of the needed variable uses.
-var device Kit.Device
-
-init main()
-{
-	device = Kit.Device()
-	Kit.setup(device)
-}

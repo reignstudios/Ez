@@ -1,16 +1,16 @@
 ---
 title: Needs
-description: Marking a type whose values are made from another value, so a global of it cannot outlive that value.
+description: Marking a type whose values are made from another value, so a global of it is destroyed before that value.
 nav_order: 5052
 ---
 
 # Needs
 
-`@needs(Type)` on a type says a value of it is made from a `Type` and must be destroyed before it. The compiler then checks every global that holds one.
+`@needs(Type)` on a type says a value of it is made from a `Type` and must be destroyed before it. At the end of the program every global that holds one is then destroyed first.
 
 ## Intent
 
-Some values are only good while another is alive: a buffer and the device it was made on, a statement and its database. Inside a function the order takes care of itself. Globals are different: they live until the program ends, and a library's globals are finalized after the program's. A library that keeps such a value in a global releases it on something that is already gone, and the program crashes as it closes. `@needs` turns that into an error where the global is declared. The type is marked once, and every type that holds it is covered.
+Some values are only good while another is alive: a buffer and the device it was made on, a statement and its database. Inside a function the order takes care of itself. Globals are different: they live until the program ends, and a library's globals are finalized after the program's. A library that keeps such a value in a global would release it on something that is already gone, and the program would crash as it closes. `@needs` gives the order instead: the type is marked once, every type that holds it is covered, and a global of it goes before the value it was made from, in whichever module each is.
 
 ## Example
 
@@ -35,8 +35,8 @@ object Mesh                         # Needs `Device` too, since it holds a `Buff
 	init(device Device) { me.vertices = Buffer(device) }
 }
 
+var mesh Mesh                       # Needs a `Device`, so it is finalized before `device`.
 var device Device
-var mesh Mesh                       # After `device`, so it is finalized first.
 
 init main()
 {
@@ -46,16 +46,16 @@ init main()
 }   # Prints "buffer closed", then "device closed".
 ```
 
-Declared the other way round, `var mesh Mesh` is an error: no `Device` is declared before it.
+Without `@needs` the device would go first here, since globals are finalized from the last declared to the first.
 
 ## Limits at a glance
 
-- The needed global is declared earlier in the same module, or is in a module that this one uses.
-- A module that has no such global cannot keep the value. It offers a type that holds it, and the program declares the global.
+- It orders globals and live entities at the end of the program, across modules. It is never an error.
 - A type that holds both, the needed value in a field declared before the other, needs nothing from outside: fields are destroyed last to first.
 - A `ref`, a weak reference and a raw pointer own nothing and are not counted.
-- Locals, fields and arguments are not checked, and neither is an entity alive at program end.
-- The check is by type: with two devices, it does not know which one a buffer came from.
+- Locals, fields and arguments are not ordered: a global must not be made from a local.
+- A `fini` cannot use a global that needs its own type: that one is already gone.
+- The order is by type: with two devices, a buffer goes before both.
 
 ## Specification
 

@@ -91,10 +91,16 @@ Storage is not zeroed when an instance is constructed, and a reused slot still h
 
 When a program ends normally, the entities that are alive and the owning variables of its modules are finalized. The order is fixed:
 
-- **Between modules:** a module is finalized before the modules it uses. A module uses another when it names a type, a function or a variable of it. So the program's own module goes first, and a library last, after everything that may hold what it made.
-	- Where two modules use each other, directly or through others, this rule does not order them: they keep the order of the build. A module made from a generic module and the module that gave it its types are such a pair.
-	- "Module" here is a module made from a file. A module written inside it (`module Name { }`) goes with its file.
-- **In one module:** its live entities first, then its variables from the last declared to the first, as locals are at the end of a scope. A variable of a type (`var count Int` in a type) is a variable of the type's module.
+- **Live entities first**, those of every module, before any variable.
+- **Then the variables, in rounds.** A variable whose type needs another ([`@needs`](#needs-a-value-made-from-another)) is finalized before every variable of that type, in whichever modules the two are.
+	- The round of a variable is that of its type. A type that needs nothing has round 0. A type that needs others has one more than the highest of them: with a buffer that needs a device, and a device that needs an instance, the three have rounds 2, 1 and 0.
+	- The highest round goes first, and round 0 last. A program without `@needs` has one round.
+- **In a round**, and among the entities, the order is by module and then by declaration:
+	- **Between modules:** a module is finalized before the modules it uses. A module uses another when it names a type, a function or a variable of it. So the program's own module goes first, and a library last, after everything that may hold what it made.
+		- Where two modules use each other, directly or through others, this rule does not order them: they keep the order of the build. A module made from a generic module and the module that gave it its types are such a pair.
+		- "Module" here is a module made from a file. A module written inside it (`module Name { }`) goes with its file.
+	- **In one module:** its variables from the last declared to the first, as locals are at the end of a scope. A variable of a type (`var count Int` in a type) is a variable of the type's module.
+- **A `fini` reaches only what is still there.** A variable that needs the type of the value being finalized is already gone, and so is every entity.
 
 ## `@needs`: a value made from another
 
@@ -105,8 +111,8 @@ object Device { ... }
 object Buffer @needs(Device) { ... }        # Keeps a raw pointer to its device.
 object Mesh { var me.vertices Buffer }      # Needs `Device` too: it holds a `Buffer`.
 
+var mesh Mesh                               # Finalized before `device`, wherever each is declared.
 var device Device
-var mesh Mesh                               # After `device`: finalized before it.
 ```
 
 - **Written on** an `object`, `memory`, `piece`, `tuple`, `struct`, `error` or `entity`, after its name. The type named is another type that has fields, written plainly. A type may have several.
@@ -116,9 +122,8 @@ var mesh Mesh                               # After `device`: finalized before i
 		```ez
 		object App { var me.device Device  var me.mesh Mesh }       # Needs nothing: the mesh goes first.
 		```
-- **What is checked: a variable of a module**, or of a type. For each type it needs, a variable of that type must be one of:
-	- declared before it in the same module, so it is finalized after it;
-	- a variable of a module that this module uses, and that does not use this module back, so its module is finalized later.
-- Otherwise the declaration is an error, which names the fields the need comes through. A module that knows no such variable cannot keep the value: it declares a type that holds it, and the program keeps that in a variable of its own.
-- **Not checked:** a local, a field and an argument, which end before what they were made from in ordinary code; an entity that is still alive when the program ends; and which `Type` a value was made from when a program has two.
-- No code is written for it and nothing is done at run time.
+- **What it does: it orders the end of the program.** A variable of a module, or of a type, is finalized before every such variable of a type it needs, and so is an entity that is alive ([Order at program end](#order-at-program-end)). The two may be in any modules and declared in any order, so a library may keep what it made from a value that the program holds, and the other way round.
+- **It is never an error on a variable.** Two types that need each other are not ordered by it.
+- **Not ordered:** a local, a field and an argument, which end before what they were made from in ordinary code. So a variable of a module must not be made from a local, which ends first.
+- **Not known:** which `Type` a value was made from when a program has two. The value goes before both.
+- Nothing is done while the program runs. At its end the same finalizers run, in this order.

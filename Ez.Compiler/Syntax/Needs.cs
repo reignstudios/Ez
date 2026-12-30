@@ -5,10 +5,8 @@ using System.Collections.Generic;
 // `object Texture @needs(Context)`: a value of the type is made from a `Context` it does not own, and must be
 // destroyed before it. A type that holds such a value in a field needs the same, and so on up.
 //
-// What is checked is a variable of a module (or a variable of a type, which lives as long): it must come after
-// a variable of the needed type in the same module. Variables of one module are destroyed last to first, so the
-// needed one is then still there. A variable of another module is destroyed at a time this module does not
-// choose, so it does not count.
+// It decides the order at the end of the program: a variable of a module (or of a type, which lives as long) is
+// destroyed before every variable of a type it needs, in whichever modules they are. `level` gives the round.
 internal static class Needs
 {
 	internal sealed class Need
@@ -36,6 +34,11 @@ internal static class Needs
 
 		var define = typeName.getTypeDefine();
 		define = define?.getTypeDefine() ?? define;
+		collectDefine(define, seen, needs, above);
+	}
+
+	private static void collectDefine(TypeDefine? define, HashSet<TypeDefine> seen, List<Need> needs, string above)
+	{
 		if (define == null || define is GenericDefine || define.definition is EnumScope || define.isTrait()) return;
 		if (!seen.Add(define)) return;
 
@@ -121,69 +124,25 @@ internal static class Needs
 		return false;
 	}
 
-	private sealed class Pending
+	// The round in which a value of the type is destroyed when the program ends. 0 needs nothing. A type that
+	// needs others is one above the highest of them, and the highest round goes first.
+	internal static int level(TypeName? typeName)
 	{
-		internal VarDefine variable = null!;
-		internal CodeScope scope = null!;
-		internal Module unit = null!;
-	}
-	private static readonly List<Pending> pending = new();
-
-	// `variable` is an owning variable of a module, or of a type. `scope` is where it is declared, and `unit` the
-	// module of the build that destroys it.
-	internal static void add(VarDefine variable, CodeScope scope, Module unit)
-	{
-		pending.Add(new Pending { variable = variable, scope = scope, unit = unit });
+		return levelOf(find(typeName), new HashSet<TypeDefine>());
 	}
 
-	private static bool holds(Pending entry, TypeDefine needed)
+	private static int levelOf(List<Need> needs, HashSet<TypeDefine> above)
 	{
-		var other = entry.variable;
-		return other.isGlobal() && !other.isDef() && !other.isRef() && isType(other.getTypeName(), needed);
-	}
-
-	// The needed value is there when the variable is destroyed in two cases:
-	// - it is a variable declared before this one in the same module, since those are destroyed last to first;
-	// - it is a variable of a module this one uses, and that does not use this one back, since a module is
-	//   destroyed before the modules it uses.
-	internal static void validateAll(List<Module> units)
-	{
-		foreach (var entry in pending)
+		var level = 0;
+		foreach (var need in needs)
 		{
-			var needs = find(entry.variable.getTypeName());
-			if (needs.Count == 0) continue;
-			List<Module>? used = null;
-
-			foreach (var need in needs)
-			{
-				var isMet = false;
-				foreach (var other in pending)
-				{
-					if (other == entry) break;
-					if (other.unit == entry.unit && holds(other, need.needed)) isMet = true;
-				}
-
-				if (!isMet)
-				{
-					if (used == null) used = Compiler.usedExitUnits(entry.unit, units);
-					foreach (var other in pending)
-					{
-						if (isMet || other.unit == entry.unit || !used.Contains(other.unit) || !holds(other, need.needed)) continue;
-						if (!Compiler.usedExitUnits(other.unit, units).Contains(entry.unit)) isMet = true;
-					}
-				}
-				if (isMet) continue;
-
-				var name = need.needed.nameToken.toText();
-				var variable = entry.variable;
-				pending.Clear();
-				throw new Compiler.Error(
-					$"`{variable.nameToken.toText()}` must be destroyed before the `{name}` it was made from: {need.chain}. " +
-					$"Declare it after a variable of type `{name}` in the same module, or in a module that uses the module of that variable. " +
-					$"A type that holds both declares the field of type `{name}` first. " +
-					$"A module that knows no such variable cannot keep one: give the program a type to hold instead: {variable.nameToken.toError()}" + Compiler.guide("needs"));
-			}
+			if (!above.Add(need.needed)) continue; // Two types that need each other: no order between them.
+			var ofNeeded = new List<Need>();
+			collectDefine(need.needed, new HashSet<TypeDefine>(), ofNeeded, "");
+			var next = levelOf(ofNeeded, above) + 1;
+			if (next > level) level = next;
+			above.Remove(need.needed);
 		}
-		pending.Clear();
+		return level;
 	}
 }

@@ -1,5 +1,5 @@
 ﻿# `@needs(Type)` on a type: a value of it is destroyed before the `Type` it was made from. A module variable of
-# such a type, or of a type that holds one, comes after a variable of the needed type in its module.
+# such a type, or of a type that holds one, goes before every variable of the needed type when the program ends.
 var closed Int
 
 object Device
@@ -24,7 +24,7 @@ object Mesh
 }
 
 var device Device
-var mesh Mesh                       # After the device: destroyed before it.
+var mesh Mesh                       # Needs the device: destroyed before it.
 var count Int                       # A type that needs nothing goes anywhere.
 
 init main()
@@ -32,7 +32,7 @@ init main()
 	device = Device()
 	mesh = Mesh(device)
 
-	# A local is not checked: it is destroyed when its scope ends, in the reverse order too.
+	# A local is not ordered by it: it is destroyed when its scope ends, in the reverse order too.
 	var buffer = Buffer(device)
 	IO.print("needs `mesh.buffer.id` `buffer.id`")
 }

@@ -72,7 +72,7 @@ init main()
 
 | Attribute | Written on | Effect |
 |---|---|---|
-| [`@needs(Type)`](Modules/Needs.md) | a type | A value of it must be destroyed before the `Type` it was made from. A global of it is checked. |
+| [`@needs(Type)`](Modules/Needs.md) | a type | A value of it must be destroyed before the `Type` it was made from. A global of it goes first when the program ends. |
 
 ## Enums
 

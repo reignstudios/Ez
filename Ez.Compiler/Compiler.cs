@@ -604,7 +604,6 @@ public class Compiler
 					}
 				}
 			}
-			Needs.validateAll(exitUnits(selectBuildModules(mainModule)));
 
 			foreach (var package in packages)
 			{
@@ -646,7 +645,6 @@ public class Compiler
 				if (type == null || type.isWeak() || type.hasPointerMarks()) continue;
 				
 				var owner = type.getTypeDefine()?.getTypeDefine();
-				if (owner != null && !owner.isAspect()) Needs.add(variable, scope, module);
 				// Aspect globals are the entities' backing arrays; each entity finalizes its own aspects.
 				if (owner == null || owner.isEntity() || owner.isAspect() || owner.prepareExitFinalizer() is not FuncDefine exit) continue;
 				
@@ -655,6 +653,7 @@ public class Compiler
 				if (exit.ownModule != module) exit.isUsedByOtherModules = true;
 				
 				module.exitGlobals.Add(variable);
+				module.exitLevels.Add(Needs.level(type));
 			}
 		}
 		

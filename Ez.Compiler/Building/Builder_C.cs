@@ -117,8 +117,9 @@ public partial class Builder_C : Builder
 						if (exitModule == module) continue; // Defined above.
 						writer.Write("\nvoid ");
 						this.writeExitName(writer, exitModule);
-						writer.WriteLine("(void);");
+						writer.WriteLine("(int ez_round);");
 					}
+					if (module.exitModules.Count != 0) this.writeExitProgram(writer, module);
 
 					writer.WriteLine();
 					// `Ez.OS.arguments()` reads what is stored here.
@@ -127,12 +128,7 @@ public partial class Builder_C : Builder
 					writer.WriteLine("\tEz__argv = argv;");
 
 					// Write exit calls.
-					foreach (var exitModule in module.exitModules)
-					{
-						writer.Write("\tif (atexit(");
-						this.writeExitName(writer, exitModule);
-						writer.WriteLine(") != 0) return 1;");
-					}
+					if (module.exitModules.Count != 0) writer.WriteLine("\tif (atexit(ez_exit) != 0) return 1;");
 					
 					// Write main call.
 					writeTabs(writer, 1);

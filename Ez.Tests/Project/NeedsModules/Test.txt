@@ -1,0 +1,9 @@
+# `@needs` orders variables of different modules. `Kit` is used by the program and holds a buffer made from the
+# program's device: the buffer goes first, though the variables of the program go before those of `Kit` otherwise.
+pass run Main
+output ran
+output buffer closed
+output top closed
+output device closed
+output plain closed
+no-output wrong

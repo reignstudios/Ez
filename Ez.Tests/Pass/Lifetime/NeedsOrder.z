@@ -1,0 +1,60 @@
+# `@needs` orders the end of the program: a variable is destroyed before every variable of a type it needs,
+# wherever each is declared. Here each is declared before what it needs, and the entity is alive at the end.
+var closed Text
+
+object Instance
+{
+	var me.id Int
+	init() { me.id = 1 }
+	fini() { closed += "I"  if closed != "EBMBDI" { C.Lib.exit(9) } }
+}
+
+object Device @needs(Instance)
+{
+	var me.id Int
+	init(instance Instance) { me.id = instance.id }
+	fini() { closed += "D" }
+}
+
+object Buffer @needs(Device)
+{
+	var me.id Int
+	init(device Device) { me.id = device.id }
+	fini() { closed += "B" }
+}
+
+# Needs `Device`, through a field and a collection.
+object Mesh
+{
+	var me.buffers List<Buffer>
+	init(device Device) { me.buffers = List<Buffer>()  me.buffers.add(Buffer(device)) }
+	fini() { closed += "M" }
+}
+
+aspect Tag
+{
+	var me.id Int
+	init() { me.id = 1 }
+}
+
+entity Thing
+{
+	var me.tag Tag
+	init() { me.tag = Tag() }
+	fini() { closed += "E" }
+}
+
+var mesh Mesh                       # Round 2, with `buffer`: last declared first. Its own buffer goes with it.
+var buffer Buffer
+var instance Instance               # Round 0: last.
+var device Device                   # Round 1.
+
+init main()
+{
+	instance = Instance()
+	device = Device(instance)
+	buffer = Buffer(device)
+	mesh = Mesh(device)
+	Thing()
+	IO.print("needs order `mesh.buffers.count`")
+}

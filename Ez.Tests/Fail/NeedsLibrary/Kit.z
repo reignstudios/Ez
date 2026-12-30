@@ -1,7 +1,0 @@
-# A module the program uses. It knows no `Device` variable, so it cannot keep what is made from one: it is
-# destroyed after the program's variables.
-object Device { var me.id Int  init() { me.id = 1 } }
-object Buffer @needs(Device) { var me.id Int  init(device Device) { me.id = device.id } }
-
-var buffer Buffer
-func setup(device Device) { buffer = Buffer(device) }
