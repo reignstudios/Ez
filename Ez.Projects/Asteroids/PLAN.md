@@ -166,7 +166,7 @@ ref rock = Assets.Meshes.get(context, "Media/Models/Rock.gltf")              # L
 - **Solved in the language (Philip, 2026-12-30): `@needs` orders the end of the program, and checks nothing.** A variable whose type needs another is finalized before every variable of that type, in whichever modules the two are (`Construction.md`, "Order at program end": rounds, live entities first). So what stopped Fleet and Planets is gone, and so is the reason to push a program into tables or locals.
 	- **Rain now:** `Rain.open(name, w, h, flags)` and `Rain.context`. Nothing of Rain takes a `context` or a `device` as a parameter. A program keeps a resource where it reads best, a variable of its module included. The tables (`Assets.Meshes`, `Texture.Files`) are for loading a file once, and their store is a plain `List<Entry>`.
 	- The game, the example it came from and every other example are on it; all build, and end with exit code 0 on close and on Escape.
-	- No longer caught, since nothing is checked: a variable of a module made from a local `Context`, and a type whose field of the needed type is declared after the field that needs it.
+	- **To close before this work is done (Philip): two holes, in `TODO.md`.** No longer caught, since nothing is checked: a variable of a module made from a local `Context`, and a type whose field of the needed type is declared after the field that needs it.
 - **Built before the choice, and used by it:** the Assimp import is out of the game and in Rain as `Assets.MeshFile(context, path)`, a `MeshResource3D` made from a model file. `Rain/Assets.ini` gives the module its include path, so only a program that names `Rain.Assets` is built with Assimp.
 
 ## 8. The editing path, as planned
