@@ -164,6 +164,11 @@ public class Module : KeyDefine
 		return "EzShader_" + this.shownPath().Replace('.', '_') + "_count";
 	}
 
+	internal string shaderInputSymbol()
+	{
+		return "EzShader_" + this.shownPath().Replace('.', '_') + "_input";
+	}
+
 	private void injectShaderValue(CodeScope moduleScope)
 	{
 		var text = new System.Text.StringBuilder();
@@ -172,6 +177,7 @@ public class Module : KeyDefine
 		text.Append($"var shaderHeld_ {shaderValueType}?\n");
 		text.Append($"func {shaderValueName}() {shaderValueType}\n{{\n\tif shaderHeld_ == nil {{ shaderHeld_ = {shaderValueType}() }}\n\treturn shaderHeld_\n}}\n");
 		text.Append($"func shaderCount_(stage Int32, resource Int32) Int32 @C(\"{this.shaderCountSymbol()}\")\n");
+		text.Append($"func shaderInput_(index Int32, what Int32) Int32 @C(\"{this.shaderInputSymbol()}\")\n");
 		text.Append($"impl {shaderValueType} as Ez.GPU.Shader\n{{\n");
 
 		text.Append("\tfunc me.has(stage Ez.GPU.Stage) Bool\n\t{\n");
@@ -195,6 +201,20 @@ public class Module : KeyDefine
 		text.Append("\t\tfound.storageTextures = shaderCount_(index, 3)\n");
 		text.Append("\t\tfound.writtenBuffers = shaderCount_(index, 5)\n");
 		text.Append("\t\tfound.workGroup = shaderCount_(index, 6)\n");
+		text.Append("\t\treturn found\n\t}\n");
+
+		// The inputs of the vertex stage. Row -1 of the C function holds how many there are and the size of a vertex.
+		text.Append("\tfunc me.vertexInputCount() Int32 { return shaderInput_(-1, 0) }\n");
+		text.Append("\tfunc me.vertexSize() Int32 { return shaderInput_(-1, 1) }\n");
+		text.Append("\tfunc me.vertexInput(index Int32) Ez.GPU.VertexInput\n\t{\n");
+		text.Append("\t\tvar found Ez.GPU.VertexInput\n");
+		text.Append("\t\tfound.kind = Ez.GPU.NumberKind.decimal\n");
+		text.Append("\t\tif index < 0 { return found }\n");
+		text.Append("\t\tvar kind = shaderInput_(index, 0)\n");
+		text.Append("\t\tif kind == 1 { found.kind = Ez.GPU.NumberKind.signed }\n");
+		text.Append("\t\tif kind == 2 { found.kind = Ez.GPU.NumberKind.unsigned }\n");
+		text.Append("\t\tfound.count = shaderInput_(index, 1)\n");
+		text.Append("\t\tfound.offset = shaderInput_(index, 2)\n");
 		text.Append("\t\treturn found\n\t}\n}\n");
 
 		moduleScope.injectTemplate(this.ownPackage!, this, this, $"<injected shader value of {this.nameToken.toText()}>", text.ToString());

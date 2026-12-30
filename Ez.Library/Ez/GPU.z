@@ -18,6 +18,17 @@ struct Resources
 	var me.workGroup Int32 # Of a compute stage: how many items one group runs for. Zero for the other stages.
 }
 
+# What kind of number an input is made of.
+enum NumberKind { decimal signed unsigned }
+
+# One input of a vertex stage, as a vertex holds it: `count` numbers of 32 bits, `offset` bytes into the vertex.
+struct VertexInput
+{
+	var me.kind NumberKind
+	var me.count Int32
+	var me.offset Int32
+}
+
 # Leaves the pixel as it was: `frag` stops there and writes nothing. In the program it does nothing.
 func discard() { }
 
@@ -72,4 +83,7 @@ trait Shader
 	func me.has(stage Stage) Bool            # Whether the module has the stage.
 	func me.path(stage Stage) Text           # The name of the stage's file, without a folder or an extension: `Shaders.Unlit.vert`.
 	func me.resources(stage Stage) Resources # What the stage binds.
+	func me.vertexInputCount() Int32         # How many inputs the vertex stage has: the fields of the struct `vert` takes.
+	func me.vertexInput(index Int32) VertexInput # One of them, in the order the struct declares them. Its place is its location.
+	func me.vertexSize() Int32               # The size of that struct in bytes: one vertex.
 }

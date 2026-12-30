@@ -28,6 +28,43 @@ public partial class Builder_C
 		}
 		writer.WriteLine("\treturn 0;");
 		writer.WriteLine("}");
+		this.writeShaderInputs(writer, module);
+	}
+
+	// The inputs of the vertex stage, for the same record: `input(index, what)`. `what` 0 is the kind of number
+	// (0 decimal, 1 signed, 2 unsigned), 1 how many of them, 2 where the field starts in a vertex.
+	// Index -1 gives how many inputs there are (`what` 0) and the size of a vertex (`what` 1).
+	private void writeShaderInputs(System.IO.StreamWriter writer, Module module)
+	{
+		var rows = new List<string>();
+		int offset = 0;
+		foreach (var stage in module.shaderStages)
+		{
+			if (stage.kind != ShaderStage.vertex) continue;
+			foreach (var slot in stage.inputs)
+			{
+				int kind = 0;
+				if (slot.component.numeric == IrNumeric.Signed) kind = 1;
+				else if (slot.component.numeric == IrNumeric.Unsigned) kind = 2;
+				rows.Add($"{{ {kind}, {slot.count}, {offset} }}");
+				offset += 4 * slot.count; // Every input is made of numbers of 32 bits, so no field is padded.
+			}
+
+			// The program fills vertices of this struct, so what is said here has to be how it is laid out.
+			var define = stage.input == null ? null : this.lowering!.defineOf(stage.input.type);
+			var layout = define == null ? null : MemoryLayout.tryOf(define, null);
+			if (layout != null && layout.size != offset)
+				throw new Compiler.Error($"The inputs of `{ShaderStage.vertex}` take {offset} bytes, but the struct that holds them takes {layout.size}: {stage.token.toError()}" + Compiler.guide("shader"));
+		}
+
+		writer.WriteLine();
+		writer.WriteLine($"int32_t {module.shaderInputSymbol()}(int32_t index, int32_t what) {{");
+		writer.Write($"\tstatic const int32_t inputs[{rows.Count + 1}][3] = {{ {{ {rows.Count}, {offset}, 0 }}");
+		foreach (var row in rows) writer.Write(", " + row);
+		writer.WriteLine(" };");
+		writer.WriteLine($"\tif (index < -1 || index >= {rows.Count} || what < 0 || what > 2) return 0;");
+		writer.WriteLine("\treturn inputs[index + 1][what];");
+		writer.WriteLine("}");
 	}
 
 	private void writeShaderStages(Module module)

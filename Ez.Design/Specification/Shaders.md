@@ -52,6 +52,10 @@ load(Shaders.Unlit)
 	- `has(stage) Bool`: whether the module has the stage. `GPU.Stage` is `vert`, `frag` or `comp`.
 	- `path(stage) Text`: the name of the stage's file, the path of the module and the stage, without a folder or an extension: `Shaders.Unlit.vert`. It is empty for a stage the module does not have.
 	- `resources(stage) GPU.Resources`: how many `samplers`, `uniformBuffers`, `storageBuffers` and `storageTextures` the stage binds, as counted when the stage is written. For `comp` it also holds `writtenBuffers`, the buffers the stage writes (`storageBuffers` are then the ones it only reads), and `workGroup`. All are zero for a stage the module does not have.
+	- `vertexInputCount() Int32`: how many inputs the vertex stage has, the fields of the struct `vert` takes ("Stages"). Zero when `vert` takes no struct, or the module has no `vert`.
+	- `vertexInput(index) GPU.VertexInput`: one of them, counted from 0 in the order the struct declares them, which is also its location. `kind` is what number it is made of (`GPU.NumberKind`: `decimal` for `Num32`, `signed` for `Int32`, `unsigned` for `UInt32`), `count` how many of them (1 for a number, 2 to 4 for a vector) and `offset` where the field starts in the struct, in bytes. All are zero for an index that is no input.
+	- `vertexSize() Int32`: the size of that struct in bytes.
+- **The struct `vert` takes is what the program fills its vertices with.** `vertexInput` and `vertexSize` describe that struct as the program lays it out, so a pipeline made from them reads an array of it as it is: no second description of a vertex is written, and none can disagree with the shader.
 - So an engine loads a shader from the module alone: no file name and no count is written by hand, and neither can disagree with the shader.
 - The value is a reference to one record of the module, made at its first use and kept until the program ends.
 - A type cannot implement `GPU.Shader`.

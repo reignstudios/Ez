@@ -1,0 +1,81 @@
+using Ez.Math
+
+# A shader says what the struct its `vert` takes is made of: each field with the kind of its numbers, how many, and
+# where it starts. The program fills vertices of that same struct, so the two cannot disagree.
+module Shaders
+{
+	module Lit GPU.Shader
+	{
+		struct Vertex
+		{
+			var me.position Vec3
+			var me.uv Vec2
+			var me.bone UInt32
+			var me.color Vec4
+			var me.layer Int32
+		}
+		struct Surface { var me.position Vec4 }
+
+		func vert(vertex Vertex) Surface
+		{
+			var surface Surface
+			surface.position = Vec4(vertex.position, 1.0)
+			return surface
+		}
+
+		func frag(surface Surface) Vec4 { return Vec4(1.0, 1.0, 1.0, 1.0) }
+	}
+
+	# A vertex stage that takes no struct has no inputs.
+	module Full GPU.Shader
+	{
+		struct Surface { var me.position Vec4 }
+		func vert(index GPU.VertexIndex) Surface
+		{
+			var surface Surface
+			surface.position = Vec4(0.0, 0.0, 0.0, 1.0)
+			return surface
+		}
+	}
+
+	# And so has a shader without a vertex stage.
+	module Tint GPU.Shader
+	{
+		struct Surface { var me.position Vec4 }
+		func frag(surface Surface) Vec4 { return Vec4(1.0, 0.5, 0.0, 1.0) }
+	}
+}
+
+func expect(shader GPU.Shader, index Int32, kind GPU.NumberKind, count Int32, offset Int32, failure Int32)
+{
+	var input = shader.vertexInput(index)
+	if input.kind != kind { C.Lib.exit(failure) }
+	if input.count != count { C.Lib.exit(failure + 1) }
+	if input.offset != offset { C.Lib.exit(failure + 2) }
+}
+
+func inputsOf(shader GPU.Shader) Int32 { return shader.vertexInputCount() }
+func sizeOf(shader GPU.Shader) Int32 { return shader.vertexSize() }
+
+init main()
+{
+	if inputsOf(Shaders.Lit) != 5 { C.Lib.exit(1) }
+	if sizeOf(Shaders.Lit) != Int32::Shaders.Lit.Vertex.memSize { C.Lib.exit(2) }
+	if sizeOf(Shaders.Lit) != 44 { C.Lib.exit(3) }
+
+	expect(Shaders.Lit, 0, GPU.NumberKind.decimal, 3, 0, 10)
+	expect(Shaders.Lit, 1, GPU.NumberKind.decimal, 2, 12, 20)
+	expect(Shaders.Lit, 2, GPU.NumberKind.unsigned, 1, 20, 30)
+	expect(Shaders.Lit, 3, GPU.NumberKind.decimal, 4, 24, 40)
+	expect(Shaders.Lit, 4, GPU.NumberKind.signed, 1, 40, 50)
+
+	# An index that is no input gives zeros.
+	expect(Shaders.Lit, 5, GPU.NumberKind.decimal, 0, 0, 60)
+	expect(Shaders.Lit, -1, GPU.NumberKind.decimal, 0, 0, 70)
+
+	if inputsOf(Shaders.Full) != 0 { C.Lib.exit(80) }
+	if sizeOf(Shaders.Full) != 0 { C.Lib.exit(81) }
+	if inputsOf(Shaders.Tint) != 0 { C.Lib.exit(90) }
+
+	IO.print("inputs `inputsOf(Shaders.Lit)`, size `sizeOf(Shaders.Lit)`")
+}
