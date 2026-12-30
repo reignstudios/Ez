@@ -1,0 +1,18 @@
+func through(first Kit.Ship, second Kit.Ship) Int
+{
+	return Kit.retire(first, second)        # No scope here: the need goes to the caller.
+}
+
+init main()
+{
+	ref first = Kit.Ship(1)
+	ref second = Kit.Ship(2)
+	ref third = Kit.Ship(3)
+	var before = Kit.count()                # Outside a scope: it frees nothing.
+	var x = 0
+	free {
+		x = Kit.retire(first, second)
+		x += through(second, third)
+	}
+	IO.print("retired `x`, ships `before` then `Kit.count()`")
+}

@@ -1,0 +1,25 @@
+# A module that is always entered inside a `free { }`: `Free = true` in `Kit.ini`.
+aspect Place { var me.x Int }
+
+entity Ship
+{
+	var me.place Place
+	init(x Int) { me.place = Place()  me.place.x = x }
+}
+
+# Allowed in this module: the `free` moves no row until the scope of the caller ends, so `place` is where it was.
+func retire(first Ship, second Ship) Int
+{
+	ref place = second.place
+	free first
+	place.x += 40
+	return place.x
+}
+
+# Frees nothing, so it is called anywhere.
+func count() Int
+{
+	var n = 0
+	all place Place { n += 1 }
+	return n
+}

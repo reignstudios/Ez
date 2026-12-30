@@ -104,6 +104,34 @@ Because each scope releases its own instances, `free { ... }` is a tool for boun
 
 The runtime mechanism (lost lists, registrations and drain order) is specified in [Memory.md](Memory.md).
 
+### A module that is always inside a free scope
+
+`free { ... }` is written at the top of a program, around the work of a frame or a request, by those who know why it is there. The code below it should not have to write one again to be safe. `Free = true` in `[Ez]` of a module's configuration file says that the module is always entered with a scope open:
+
+```ini
+; Kit.ini
+[Ez]
+Free = true
+```
+
+```ez
+func Kit.retire(first Ship, second Ship)
+{
+	ref place = second.place
+	free first                      # Held by the scope of the caller: no row moves here.
+	place.x = 5                     # So `place` is still where it was.
+}
+
+init main() { free { Kit.retire(a, b) } }       # Without the `free { }`, an error at the call.
+```
+
+- **Reach.** The key holds for the module and the modules in it. A module in it that sets `Free = false` is checked as any module. It does not reach the modules that use this one. The value is `true` or `false`.
+- **Inside such a module** a function is checked as if a `free { }` of its caller were open around its whole body: a `free`, the drop of an `object` or `piece` with aspects, and a change of mode move no row there, so a reference to an aspect stays good after one ([ECS.md](ECS.md), "A reference to an aspect after its row may have moved"). Creating a host still moves rows, and a `free { }` written in the function still drains at its own end.
+- **Entering it.** A function of the module *counts on the scope* when it frees an entity, drops a host of rows or changes a mode outside a `free { }` of its own, itself or through what it calls. A call of such a function from a module without the key must be inside a `free { }`. A call with none open hands the need to the function that makes it, and so on up through the callers, as a loop that needs a scope does ([ECS.md](ECS.md), "ECS iteration"). A need that reaches the entry point or a `fini` is an error at the call that entered the module. A call through a trait counts for every function that implements it.
+- **A function that does not count on the scope** is called anywhere: a constructor, a function that only reads. So what a program sets up before its first scope needs none.
+- **Not covered:** a `fini` and the entry point, also in such a module. Nothing calls them, so they are checked as in any module.
+- Nothing is written for it and nothing is done at run time. Only what the compiler accepts and refuses changes.
+
 ### Borrows inside a free scope
 
 - A borrow taken inside a free scope cannot outlive it, since the scope may destroy its target when it drains. Inside a `free { ... }`:

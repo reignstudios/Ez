@@ -1,0 +1,24 @@
+# `Free = true` in `[Ez]` of a module: it is always entered inside a `free { }`. In it a `free` moves no row, so a
+# reference to an aspect stays good after one, and its function that frees is called inside a scope.
+in App
+pass run Main
+output retired 85, ships 3 then 1
+
+# The same function called with no scope open, through a function of the program: the error is at the call.
+in Outside
+fail check Main
+output is always entered inside one
+output Main.z
+
+# A value that is not one of the two.
+in Bad
+fail check Main
+output Free = yes
+
+# A module in it is entered the same way, unless its own configuration says `false`.
+in Child
+pass run Main
+output inner 2
+append Main.z func strict(first Kit.Ship, second Kit.Ship) Int { free { return Kit.Strict.retire(first, second) } }
+fail check Main
+output Strict.z

@@ -1,0 +1,7 @@
+# `Free = false` in `Strict.ini`: the rule of any module holds here again.
+func retire(first Kit.Ship, second Kit.Ship) Int
+{
+	ref place = second.place
+	free first
+	return place.x
+}

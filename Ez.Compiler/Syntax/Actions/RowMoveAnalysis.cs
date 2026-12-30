@@ -97,6 +97,10 @@ internal static partial class AllLoopAnalysis
 				}
 			}
 
+			// A module that is always entered inside a `free { }`: the scope of the caller is open around the whole
+			// function, and it ends after the function has returned.
+			if (runsInImpliedFree(function)) borrows.held.Add(new HashSet<TypeDefine>());
+
 			var path = new Dictionary<DataDefine, Stale>();
 			var broke = new Dictionary<DataDefine, Stale>();
 			borrowFlow(borrows, scope.nodes, ref path, ref broke, out _);
@@ -150,7 +154,8 @@ internal static partial class AllLoopAnalysis
 	}
 
 	// What is removed here is removed now with no `free { }` around it, and when the innermost one ends otherwise.
-	// A function cannot know that it is called inside a scope, so with none of its own it counts as now.
+	// A function cannot know that it is called inside a scope, so with none of its own it counts as now, unless
+	// its module is always entered inside one (`Free = true`).
 	private static void removed(Borrows borrows, Dictionary<DataDefine, Stale> path, HashSet<TypeDefine> types, Token token)
 	{
 		if (types.Count == 0) return;

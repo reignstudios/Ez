@@ -66,7 +66,7 @@ An aspect is stored in a row of its host type, and a row can move: removing a ho
 - **The rule**: after a statement that may move rows of a host type, such a reference to an aspect that the type holds is not used again on that path. A `ref` local is usable again once it is given a target (`place = ship.place`), which is read from where the aspect is now.
 - **What may move rows of a type**:
 	- Creating a host of the type, inside or outside a `free { }` scope.
-	- A `free` of an entity of the type, and the drop of an `object` or `piece` with aspects of the type, with no `free { }` scope around it in the function. A function cannot know that it is called inside a scope, so it counts as removing at once.
+	- A `free` of an entity of the type, and the drop of an `object` or `piece` with aspects of the type, with no `free { }` scope around it in the function. A function cannot know that it is called inside a scope, so it counts as removing at once, unless its module is always entered inside one ([Ownership.md](Ownership.md), "A module that is always inside a free scope").
 	- The end of a `free { }` scope in which one may have been freed or dropped. Inside the scope nothing is removed, so the reference stays good until the scope ends.
 	- A call of a function that may do any of these, itself or through what it calls.
 - Which host types hold an aspect is decided by type, not by following the value: a reference to a `Place` counts for every host type with a `Place`.

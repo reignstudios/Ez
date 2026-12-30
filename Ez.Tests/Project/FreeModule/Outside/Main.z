@@ -1,0 +1,11 @@
+func through(first Kit.Ship, second Kit.Ship) Int
+{
+	return Kit.retire(first, second)
+}
+
+init main()
+{
+	ref first = Kit.Ship(1)
+	ref second = Kit.Ship(2)
+	IO.print("retired `through(first, second)`")
+}

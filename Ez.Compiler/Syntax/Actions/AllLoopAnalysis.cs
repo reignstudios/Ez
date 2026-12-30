@@ -72,6 +72,55 @@ internal static partial class AllLoopAnalysis
 		public Loop? needLoop;
 		public Token needFree; // The free that the loop must hold back.
 		public bool needIsMode; // It is a change of mode, not a free.
+
+		// The need comes from a module that is always entered inside a `free { }` (`Free = true`): this function of
+		// it was called from outside the module with no scope open.
+		public FuncDefine? needEntry;
+		public Token needEntryCall;
+	}
+
+	// `Free = true` in `[Ez]` of the `.ini` of a module: the module, and the modules in it that do not say `false`,
+	// are always entered inside a `free { }`. So inside it a `free`, a drop and a change of mode move no row until
+	// the caller's scope ends, and a function of it that counts on that must be called inside a scope.
+	private static readonly Dictionary<Module, bool> impliedFree = new();
+
+	internal static bool isAlwaysInFree(Module? module)
+	{
+		if (module == null) return false;
+		if (impliedFree.TryGetValue(module, out var known)) return known;
+		var answer = false;
+		var isSet = false;
+		for (var current = module; current != null && !isSet; current = current.ownModule)
+		{
+			if (current.configFiles == null) continue;
+			foreach (var config in current.configFiles)
+			{
+				var value = config.getValue("Ez", "Free");
+				if (value == null) continue;
+				value = value.Trim();
+				if (value == "true") answer = true;
+				else if (value == "false") answer = false;
+				else throw new Compiler.Error($"`Free = {value}` in `[Ez]` of '{config.where}': the value is `true` or `false`." + Compiler.guide("freeScope"));
+				isSet = true;
+				break;
+			}
+		}
+		impliedFree.Add(module, answer);
+		return answer;
+	}
+
+	// A function that runs with the scope of its module's callers around it. Nothing calls a `fini` or the entry
+	// point, so nothing can give them one.
+	private static bool runsInImpliedFree(FuncDefine function)
+	{
+		return !isRoot(function) && isAlwaysInFree(function.ownModule);
+	}
+
+	// Whether a function of such a module counts on the scope: it removes a row or changes a mode outside a scope of
+	// its own, itself or through what it calls.
+	private static bool countsOnImpliedFree(FuncDefine function, Facts facts)
+	{
+		return runsInImpliedFree(function) && (facts.defers.Count != 0 || facts.moves.Count != 0);
 	}
 
 	private static readonly Dictionary<FuncDefine, Facts> functions = new();
@@ -106,6 +155,7 @@ internal static partial class AllLoopAnalysis
 		functions.Clear();
 		implementations.Clear();
 		pendingBodies.Clear();
+		impliedFree.Clear();
 		foreach (var impl in TraitImpl.all)
 		{
 			foreach (var pair in impl.functions)
@@ -716,14 +766,28 @@ internal static partial class AllLoopAnalysis
 			{
 				var facts = entry.Value;
 				if (facts.needsScope) continue;
+				var isInside = runsInImpliedFree(entry.Key);
 				foreach (var use in facts.calls)
 				{
 					if (use.scoped) continue;
 					foreach (var target in targetsOf(use.callee))
 					{
-						if (!functions.TryGetValue(target, out var called) || !called.needsScope) continue;
-						need(facts, null, use.token, target, called.needFree);
-						facts.needIsMode = called.needIsMode;
+						if (!functions.TryGetValue(target, out var called)) continue;
+						if (called.needsScope)
+						{
+							need(facts, null, use.token, target, called.needFree);
+							facts.needIsMode = called.needIsMode;
+							facts.needEntry = called.needEntry;
+							facts.needEntryCall = called.needEntryCall;
+						}
+						else if (!isInside && countsOnImpliedFree(target, called))
+						{
+							// Entering a module that is always inside a `free { }`, with none open here.
+							need(facts, null, use.token, target, use.token);
+							facts.needEntry = target;
+							facts.needEntryCall = use.token;
+						}
+						else continue;
 						changed = true;
 						break;
 					}
@@ -737,6 +801,16 @@ internal static partial class AllLoopAnalysis
 			var function = entry.Key;
 			var facts = entry.Value;
 			if (!facts.needsScope || !isRoot(function)) continue;
+
+			if (facts.needEntry != null)
+			{
+				var entered = facts.needEntry;
+				var moduleName = entered.ownModule == null ? "" : entered.ownModule.textPath();
+				throw new Compiler.Error(
+					$"`{functionName(entered)}` is called with no `free {{ }}` scope open, and its module `{moduleName}` is always entered inside one (`Free = true` in `[Ez]` of its configuration). " +
+					$"The function frees an entity, drops a host of rows or changes a mode, and counts on the scope to hold that back. " +
+					$"Write `free {{ }}` around the call, or around a call that leads to it from {rootName(function)}: {facts.needEntryCall.toError()}" + Compiler.guide("freeScope"));
+			}
 
 			// Follow the calls down to the loop.
 			var path = "";
@@ -769,6 +843,12 @@ internal static partial class AllLoopAnalysis
 				$"Removing an entity moves another one into its slot, under the loop, so the loop must run inside a `free {{ }}` scope " +
 				$"and nothing on this path is in one. Write `free {{ }}` around the loop or around one of these calls: {loopToken.toError()}");
 		}
+	}
+
+	private static string rootName(FuncDefine function)
+	{
+		if (function.keyToken.kind == Token.Kind.FiniKeyword) return "a `fini`";
+		return "the entry point";
 	}
 
 	// A function the program runs by itself: nothing in the source calls it, so no caller can supply the scope.

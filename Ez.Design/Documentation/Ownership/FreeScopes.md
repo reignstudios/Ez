@@ -51,9 +51,11 @@ init main()
 - Every way out of the block drains it: the end, `return`, `break`, `fail` and `fault`.
 - A borrow cannot leave the block. A `ref` to a heap value assigned inside must be declared inside, and `return` cannot give back a borrow from inside.
 - Weak references to the lost values turn `nil` when the block ends, not when the value was dropped.
+- A library that is always called below such a block says so once, with `Free = true` in `[Ez]` of its configuration file. Its code is then checked as if the block were open, and a call into it that frees must be inside one.
 
 ## Specification
 
 - [Ownership operations: `free { ... }` scopes](../../Specification/Ownership.md#free----scopes)
+- [Ownership operations: A module that is always inside a free scope](../../Specification/Ownership.md#a-module-that-is-always-inside-a-free-scope)
 - [Ownership operations: Borrows inside a free scope](../../Specification/Ownership.md#borrows-inside-a-free-scope)
 - [Heap management and allocation: Drop points and `free { ... }` scopes](../../Specification/Memory.md#drop-points-and-free----scopes)

@@ -180,6 +180,7 @@ BuildPath = bin-editor
 | `[Defs]` | any UpperCase name | The value `$Name` stands for in the source of the module ("Values from a configuration file") |
 | `[Ez.Option]` | `Claims` | A list of the module's files that are part of it only in a build where the section applies ("Claimed files") |
 | `[Ez]` | `EmptyAll` | `Allow` or `Error`: whether an `all` loop of the module may match nothing ([ECS.md](ECS.md), "ECS iteration"). `Error` when it is not given. It holds for the module and the modules in it, and a module in it may say otherwise. It does not reach the modules that use this one. |
+| `[Ez]` | `Free` | `true` or `false`: whether the module is always entered inside a `free { }` scope ([Ownership.md](Ownership.md), "A module that is always inside a free scope"). `false` when it is not given. It holds for the module and the modules in it, and a module in it may say otherwise. It does not reach the modules that use this one. |
 | `[Ez]` | `Strict` | A list of the strict rules that are on for the module: `Text`, `Copy`, `Move` or `All` ([Ownership.md](Ownership.md), "Strict rules"). It holds for the module and the modules in it, and a module in it may say otherwise. It does not reach the modules that use this one. |
 | `[Ez]` | `Relax` | A list of the strict rules that are off for the module, with the same names and the same reach |
 | `[Ez]` | `ExecBeforeBuild` | A command the driver runs before it reads the program ("Commands around a build") |

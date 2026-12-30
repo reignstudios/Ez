@@ -1,0 +1,7 @@
+# In `Kit`, so always entered inside a `free { }` as `Kit` is.
+func retire(first Kit.Ship, second Kit.Ship) Int
+{
+	ref place = second.place
+	free first
+	return place.x
+}

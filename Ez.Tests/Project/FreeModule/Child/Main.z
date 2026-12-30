@@ -1,0 +1,6 @@
+init main()
+{
+	ref first = Kit.Ship(1)
+	ref second = Kit.Ship(2)
+	free { IO.print("inner `Kit.Inner.retire(first, second)`") }
+}

@@ -1,0 +1,7 @@
+aspect Place { var me.x Int }
+
+entity Ship
+{
+	var me.place Place
+	init(x Int) { me.place = Place()  me.place.x = x }
+}
