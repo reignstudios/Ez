@@ -1,33 +1,33 @@
 # Box3D id.h — opaque handle types. All ids are null when zero-initialized.
 
-struct WorldId @C("b3WorldId")
+struct WorldId @C("b3WorldId", 4, 2)
 {
 	var me.index1 UInt16 @C("index1")
 	var me.generation UInt16 @C("generation")
 }
 
-struct BodyId @C("b3BodyId")
+struct BodyId @C("b3BodyId", 8, 4)
 {
 	var me.index1 Int32 @C("index1")
 	var me.world0 UInt16 @C("world0")
 	var me.generation UInt16 @C("generation")
 }
 
-struct ShapeId @C("b3ShapeId")
+struct ShapeId @C("b3ShapeId", 8, 4)
 {
 	var me.index1 Int32 @C("index1")
 	var me.world0 UInt16 @C("world0")
 	var me.generation UInt16 @C("generation")
 }
 
-struct JointId @C("b3JointId")
+struct JointId @C("b3JointId", 8, 4)
 {
 	var me.index1 Int32 @C("index1")
 	var me.world0 UInt16 @C("world0")
 	var me.generation UInt16 @C("generation")
 }
 
-struct ContactId @C("b3ContactId")
+struct ContactId @C("b3ContactId", 12, 4)
 {
 	var me.index1 Int32 @C("index1")
 	var me.world0 UInt16 @C("world0")

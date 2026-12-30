@@ -1,0 +1,256 @@
+using Ez.Math
+
+# Bodies that fall, collide and are pushed, simulated by Box3D.
+#
+#	Physics.open(Vec3(0, -10, 0))                           # Once: the world and its gravity.
+#	var crate = Physics.Body3D(Physics.boxBody(Vec3(0, 4, 0), Vec3.one, Physics.Kind.moving))
+#
+#	Physics.update(delta)                                   # Each frame, before `updatePlaces()`.
+#
+# The world is stepped by a fixed time (`stepTime`), however long a frame took: no step in a short frame,
+# several in a long one. A frame falls between two steps, so `update` places each body between where it was
+# after the last step and where it was after the one before. That is one step behind, and smooth.
+
+def stepTime Num = 0.016666667      # 60 steps a second.
+def subSteps Int32 = 4
+def longestFrame Num = 0.25         # A frame that took longer is stepped as this much: a stall is not caught up.
+
+var world B3.WorldId
+var isOpen Bool = false
+var pending Num = 0                 # Time that has passed and is not stepped yet.
+var fraction Num = 0                # How far this frame is from the step before the last (0) to the last (1).
+
+# How a body takes part: `fixed` never moves, `moving` is moved by forces and what it meets.
+enum Kind { fixed moving }
+
+# Makes the world. `gravity` pulls every moving body, in units a second each second.
+func open(gravity Vec3)
+{
+	if isOpen { fault Problem("The physics world is open already.") }
+	
+	var define = B3.defaultWorldDef()
+	define.gravity = B3.Vec3(gravity.x, gravity.y, gravity.z)
+	world = B3.createWorld(define)
+	isOpen = true
+	pending = 0
+	fraction = 0
+}
+
+# Ends the world and every body in it. An entity with a `Body` that is still alive is left without one.
+func close()
+{
+	if !isOpen { return }
+	isOpen = false
+	B3.destroyWorld(world)
+}
+
+# Which body of the world: what Box3D names it by, kept as plain numbers so that a program that uses
+# `Rain.Physics` needs nothing of Box3D to be compiled.
+struct BodyHandle
+{
+	var me.index Int32
+	var me.world UInt16
+	var me.generation UInt16
+	
+	init(id B3.BodyId)
+	{
+		me.index = id.index1
+		me.world = id.world0
+		me.generation = id.generation
+	}
+	
+	func me.id() B3.BodyId
+	{
+		var id B3.BodyId
+		id.index1 = me.index
+		id.world0 = me.world
+		id.generation = me.generation
+		return id
+	}
+	
+	func me == (other BodyHandle) Bool { return me.index == other.index and me.generation == other.generation and me.world == other.world }
+}
+
+# A body of the world, as an aspect: what Box3D simulates, and where it was after the last two steps.
+aspect Body
+{
+	var me.handle BodyHandle
+	var me.position Vec3            # After the last step.
+	var me.rotation Quat
+	var me.lastPosition Vec3        # After the step before it.
+	var me.lastRotation Quat
+	
+	init(handle BodyHandle)
+	{
+		me.handle = handle
+		me.read()
+		me.lastPosition = me.position
+		me.lastRotation = me.rotation
+	}
+	
+	fini() { if isOpen { B3.destroyBody(me.handle.id()) } }
+	
+	# Takes where Box3D has the body now.
+	func me.read()
+	{
+		var id = me.handle.id()
+		var position = B3.bodyGetPosition(id)
+		var rotation = B3.bodyGetRotation(id)
+		me.position = Vec3(position.x, position.y, position.z)
+		me.rotation = Quat(rotation.v.x, rotation.v.y, rotation.v.z, rotation.s)
+	}
+	
+	# Between the last two steps: `frac` 0 is the step before the last, 1 the last. This is what `update` uses.
+	func me.interpolateMatrix(scale Vec3, frac Num) Mat4
+	{
+		return Mat4(
+			me.lastPosition.lerp(me.position, frac),
+			me.lastRotation.slerp(me.rotation, frac),
+			scale
+		)
+	}
+	
+	# Ahead of the last step, along the way the body moved. A prototype: the rotation is not carried ahead.
+	func me.extrapolateMatrix(scale Vec3, frac Num) Mat4
+	{
+		var vel = me.position - me.lastPosition
+		#var ang = me.rotation - me.lastRotation
+		return Mat4(
+			me.position.lerp(me.position + vel, frac),
+			#me.rotation.slerp(me.rotation + ang, frac),
+			me.lastRotation.slerp(me.rotation, frac),
+			scale
+		)
+	}
+	
+	func me.extrapolateMatrix(scale Vec3, frac Num, smooth Num) Mat4
+	{
+		var vel = (me.position - me.lastPosition) * smooth
+		#var ang = (me.rotation - me.lastRotation) * smooth
+		return Mat4(
+			(me.lastPosition + vel).lerp(me.position + vel, frac),
+			#(me.lastRotation + ang).slerp(me.rotation + ang, frac),
+			me.lastRotation.slerp(me.rotation, frac),
+			scale
+		)
+	}
+}
+
+# A thing with a place that the world moves. A program makes its own kinds under it.
+entity Body3D Placeable3D
+{
+	var me.body Body
+	
+	# `handle` is a body of the world, as `boxBody` makes one.
+	init(handle BodyHandle)
+	{
+		me.base()
+		me.body = Body(handle)
+		me.place.position = me.body.position
+		me.place.basis = Basis3D(me.body.rotation)
+	}
+	
+	# A push at a point of the world, all at once: a hit. It also turns the body when the point is off its center.
+	func me.push(impulse Vec3, at Vec3)
+	{
+		B3.bodyApplyLinearImpulse(me.body.handle.id(), B3.Vec3(impulse.x, impulse.y, impulse.z), B3.Vec3(at.x, at.y, at.z), true)
+	}
+	
+	func me.velocity() Vec3
+	{
+		var velocity = B3.bodyGetLinearVelocity(me.body.handle.id())
+		return Vec3(velocity.x, velocity.y, velocity.z)
+	}
+	
+	func me.setVelocity(velocity Vec3)
+	{
+		B3.bodySetLinearVelocity(me.body.handle.id(), B3.Vec3(velocity.x, velocity.y, velocity.z))
+	}
+}
+
+# A body in the shape of a box, `halfSize` each way from its center.
+func boxBody(position Vec3, halfSize Vec3, kind Kind) BodyHandle
+{
+	var id = emptyBody(position, kind)
+	var hull = B3.makeBoxHull(halfSize.x, halfSize.y, halfSize.z)
+	var shape = B3.defaultShapeDef()
+	shape.density = 1.0
+	shape.baseMaterial.friction = 0.3
+	B3.createHullShape(id, shape, hull.hull)
+	return BodyHandle(id)
+}
+
+func emptyBody(position Vec3, kind Kind) B3.BodyId
+{
+	if !isOpen { fault Problem("A body needs the physics world: call Physics.open first.") }
+	
+	var define = B3.defaultBodyDef()
+	if kind == Kind.moving { define.type = B3.BodyType.dynamicBody }
+	define.position = B3.Vec3(position.x, position.y, position.z)
+	return B3.createBody(world, define)
+}
+
+# Lets `delta` seconds pass. Steps the world as often as that comes to, and places every body for this frame.
+# Gives how many steps were taken.
+func update(delta Time) Int32
+{
+	if !isOpen { return 0 }
+	
+	pending += delta
+	if pending > longestFrame { pending = longestFrame }
+	
+	var steps Int32 = 0
+	for pending >= stepTime {
+		B3.worldStep(world, stepTime, subSteps)
+		pending -= stepTime
+		steps += 1
+		
+		all body Body {
+			body.lastPosition = body.position
+			body.lastRotation = body.rotation
+			body.read()
+		}
+	}
+	fraction = pending / stepTime
+	
+	all place WorldPlace3D, body Body {
+		place.position = body.lastPosition.lerp(body.position, fraction)
+		place.basis = Basis3D(body.lastRotation.slerp(body.rotation, fraction))
+	}
+	return steps
+}
+
+# Where a ray met a body.
+struct RayHit
+{
+	var me.point Vec3
+	var me.normal Vec3              # Of the surface it met, pointing away from it.
+	var me.fraction Num             # How far along `travel`, from 0 to 1.
+}
+
+# The first body that something going from `origin` along `travel` meets, or nil. `hit` is filled in when
+# there is one.
+func castRay(origin Vec3, travel Vec3, ref hit RayHit) Body3D!
+{
+	if !isOpen { return nil }
+	
+	var result = B3.worldCastRayClosest(world, B3.Vec3(origin.x, origin.y, origin.z), B3.Vec3(travel.x, travel.y, travel.z), B3.defaultQueryFilter())
+	if !result.hit { return nil }
+	
+	var found RayHit
+	found.point = Vec3(result.point.x, result.point.y, result.point.z)
+	found.normal = Vec3(result.normal.x, result.normal.y, result.normal.z)
+	found.fraction = result.fraction
+	hit[] = found
+	return find(BodyHandle(B3.shapeGetBody(result.shapeId)))
+}
+
+# The entity of a body, or nil. It looks through every body: use it for a hit, not for each body each frame.
+func find(handle BodyHandle) Body3D!
+{
+	ref found Body3D! = nil
+	all thing Body3D {
+		if thing.body.handle == handle { found = thing }
+	}
+	return found
+}
