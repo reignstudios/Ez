@@ -61,21 +61,28 @@ func handle(event SDL.Event)
 func note(type SDL.EventType)
 {
 	match type {
-		SDL.EventType.quit { window.on(WindowEvent.quit) }
-		SDL.EventType.window_close_requested { window.on(WindowEvent.closeRequested) }
-		SDL.EventType.window_shown { window.on(WindowEvent.shown) }
-		SDL.EventType.window_hidden { window.on(WindowEvent.hidden) }
-		SDL.EventType.window_exposed { window.on(WindowEvent.exposed) }
-		SDL.EventType.window_moved { window.on(WindowEvent.moved) }
-		SDL.EventType.window_resized { window.on(WindowEvent.resized) }
-		SDL.EventType.window_minimized { window.on(WindowEvent.minimized) }
-		SDL.EventType.window_maximized { window.on(WindowEvent.maximized) }
-		SDL.EventType.window_restored { window.on(WindowEvent.restored) }
-		SDL.EventType.window_mouse_enter { window.on(WindowEvent.mouseEntered) }
-		SDL.EventType.window_mouse_leave { window.on(WindowEvent.mouseLeft) }
-		SDL.EventType.window_focus_gained { window.on(WindowEvent.focusGained) }
-		SDL.EventType.window_focus_lost { window.on(WindowEvent.focusLost) }
-		SDL.EventType.window_enter_fullscreen { window.on(WindowEvent.enteredFullscreen) }
-		SDL.EventType.window_leave_fullscreen { window.on(WindowEvent.leftFullscreen) }
+		SDL.EventType.quit { happen(WindowEvent.quit) }
+		SDL.EventType.window_close_requested { happen(WindowEvent.closeRequested) }
+		SDL.EventType.window_shown { happen(WindowEvent.shown) }
+		SDL.EventType.window_hidden { happen(WindowEvent.hidden) }
+		SDL.EventType.window_exposed { happen(WindowEvent.exposed) }
+		SDL.EventType.window_moved { happen(WindowEvent.moved) }
+		SDL.EventType.window_resized { happen(WindowEvent.resized) }
+		SDL.EventType.window_minimized { happen(WindowEvent.minimized) }
+		SDL.EventType.window_maximized { happen(WindowEvent.maximized) }
+		SDL.EventType.window_restored { happen(WindowEvent.restored) }
+		SDL.EventType.window_mouse_enter { happen(WindowEvent.mouseEntered) }
+		SDL.EventType.window_mouse_leave { happen(WindowEvent.mouseLeft) }
+		SDL.EventType.window_focus_gained { happen(WindowEvent.focusGained) }
+		SDL.EventType.window_focus_lost { happen(WindowEvent.focusLost) }
+		SDL.EventType.window_enter_fullscreen { happen(WindowEvent.enteredFullscreen) }
+		SDL.EventType.window_leave_fullscreen { happen(WindowEvent.leftFullscreen) }
 	}
+}
+
+# A bind that maps the event goes down and comes up in this frame.
+func happen(event WindowEvent)
+{
+	window.on(event)
+	Input.tapBinds(event)
 }

@@ -87,12 +87,13 @@ func run()
 {
 	var quit = Input.KeyBind("Quit")
 	quit.map(Input.Key.escape)
+	quit.map(Events.WindowEvent.quit)       # The close button of the window.
 	
 	for {
 		var viewSize = context.getViewSize()
 		
 		Events.update()
-		if Events.has(Events.WindowEvent.quit) or quit.justPressed() { return }
+		if quit.justPressed() { return }
 		
 		GUI.update()
 		render(viewSize)

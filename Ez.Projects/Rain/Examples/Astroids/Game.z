@@ -206,6 +206,7 @@ func flightLoop(
 	
 	var quit = Input.KeyBind("Quit")
 	quit.map(Input.Key.escape)
+	quit.map(Events.WindowEvent.quit)       # The close button of the window.
 	
 	var fullscreen = Input.KeyBind("Fullscreen")
 	fullscreen.map(Input.Key.tab)
@@ -232,7 +233,7 @@ func flightLoop(
 	# Game loop.
 	for {
 		Events.update()
-		if Events.has(Events.WindowEvent.quit) or quit.justPressed() {
+		if quit.justPressed() {
 			break # Quit game.
 		}
 		

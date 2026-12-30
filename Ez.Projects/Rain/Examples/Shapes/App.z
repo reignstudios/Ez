@@ -47,7 +47,6 @@ func run()
 	for isRunning {
 		# Handle events. The binds of the demo modules are up to date after this.
 		Events.update()
-		if Events.has(Events.WindowEvent.quit) { quit() }
 		
 		# Quit app when stop flagged.
 		if !isRunning { break }

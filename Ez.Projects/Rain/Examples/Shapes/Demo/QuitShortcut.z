@@ -8,6 +8,7 @@ func setup()
 {
 	quitBind = Input.KeyBind("Quit")
 	quitBind.map(Input.Key.escape)
+	quitBind.map(Events.WindowEvent.quit)   # The close button of the window.
 }
 
 func update(delta Time)

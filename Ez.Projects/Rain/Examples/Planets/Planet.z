@@ -130,10 +130,11 @@ func runLoop()
 {
 	var quit = Input.KeyBind("Quit")
 	quit.map(Input.Key.escape)
+	quit.map(Events.WindowEvent.quit)       # The close button of the window.
 	
 	for { # Run forever.
 		Events.update()
-		if Events.has(Events.WindowEvent.quit) or quit.justPressed() { return }
+		if quit.justPressed() { return }
 		
 		var newTime = getTime()
 		var delta = newTime - prevTime

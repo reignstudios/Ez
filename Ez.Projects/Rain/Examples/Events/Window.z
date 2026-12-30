@@ -1,0 +1,104 @@
+using Rain
+using Ez.Math
+
+# What happens to the window: `Events.has(...)` after `Events.update()`.
+#
+# Resize the window, minimize it, click another window and come back: each is printed in the frame it happens.
+# The other examples only need to know when to end, and map that to their `quit` bind.
+
+var context Context
+var pipe RenderPipe
+ref camera Camera3D!
+
+var triPreset MeshPreset3D
+var triMesh MeshResource3D
+
+def basePath = "bin/Shaders"
+
+# The shader is `Rain.Shaders.VertColor`, written in Ez (`Rain/Shaders-Unlit.z`). Its stages are built with the program.
+using Rain.Shaders
+
+# ---
+
+init main()
+{
+	setup("Events")
+	if !camera { return }
+	run()
+	# The globals are released at exit in reverse declaration order: mesh, pipe, then context.
+}
+
+func setup(appName Text)
+{
+	context = Context(appName, 800, 600, SDL.window_resizable)
+	pipe = RenderPipe(context, true, basePath, Shaders.VertColor, false)
+	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
+	triMesh = MeshResource3D(context, triPreset)
+		!? fatal "Mesh setup failed"
+	
+	# Static camera looking straight at the triangle.
+	camera = Camera3D(context, 0.35)
+	camera.moveTo(Vec3(0, 0, 3))
+	camera.lookAt(Vec3.zero)
+}
+
+#func isSetup() Bool {
+#	if !camera { return false }
+#	return true
+#}
+
+# ---
+
+func run()
+{
+	for { # Run forever.
+		Events.update()
+		
+		# One event.
+		if Events.has(Events.WindowEvent.quit) { return }
+		
+		if Events.has(Events.WindowEvent.resized) {
+			var size = context.getViewSize()
+			IO.print("Resized to `size.width` by `size.height`")
+		}
+		if Events.has(Events.WindowEvent.minimized) { IO.print("Minimized") }
+		if Events.has(Events.WindowEvent.maximized) { IO.print("Maximized") }
+		if Events.has(Events.WindowEvent.restored) { IO.print("Restored") }
+		if Events.has(Events.WindowEvent.focusGained) { IO.print("Has the keyboard") }
+		if Events.has(Events.WindowEvent.focusLost) { IO.print("Lost the keyboard") }
+		
+		# One of several.
+		if Events.has(Events.WindowEvent.mouseEntered | Events.WindowEvent.mouseLeft) { IO.print("The mouse crossed the edge") }
+		
+		# Everything that happened is in `Events.window`, a set.
+		if Events.window.has(Events.WindowEvent.moved) and !Events.window.has(Events.WindowEvent.resized) { IO.print("Moved") }
+		
+		render()
+	}
+}
+
+func render()
+{
+	var step = RenderStep(context)
+	if !step.hasTarget() {
+		step.submit()
+		return
+	}
+	
+	step.begin(pipe, true, true)
+	
+	var pass = RenderPass(pipe, step)
+	var renderPass = pass.renderPass
+	
+	var vertexBinding = SDL.GPUBufferBinding(triMesh.vertexBuffer.gpu, 0)
+	var indexBinding = SDL.GPUBufferBinding(triMesh.indexBuffer.gpu, 0)
+	SDL.bindGPUVertexBuffers(renderPass, 0, vertexBinding, 1)
+	SDL.bindGPUIndexBuffer(renderPass, indexBinding, SDL.GPUIndexElementSize.u16bit)
+	
+	var modelViewProjection = camera.viewPort.viewProjectionMatrix
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, modelViewProjection, UInt32::Mat4.memSize)
+	SDL.drawGPUIndexedPrimitives(renderPass, triMesh.indexCount, 1, 0, 0, 0)
+	
+	pass.end()
+	step.submit()
+}

@@ -4,6 +4,10 @@
 #	var jump = Input.KeyBind("Jump")
 #	jump.map(Input.Key.spacebar)
 #	jump.map(Input.Gamepad.buttonA)
+#
+#	var quit = Input.KeyBind("Quit")
+#	quit.map(Input.Key.escape)
+#	quit.map(Events.WindowEvent.quit)   # The close button of the window.
 #	...
 #	Events.update()                     # Each frame.
 #	if jump.justPressed() { ... }
@@ -76,6 +80,7 @@ object KeyBind Bind
 	var me.sources Some<Source>
 	var me.held UInt8               # How many of its keys and buttons are held.
 	var me.pull Num                 # How far its trigger is pulled, from 0 to 1.
+	var me.windowEvents Events.WindowEvent
 	ref me.next KeyBind!
 	ref me.before KeyBind!
 	
@@ -85,6 +90,7 @@ object KeyBind Bind
 		me.sources = Some<Source>()
 		me.held = 0
 		me.pull = 0
+		me.windowEvents = Events.WindowEvent()
 		me.next = firstKeyBind
 		me.before = nil
 		if firstKeyBind != nil { firstKeyBind.before = me }
@@ -106,13 +112,21 @@ object KeyBind Bind
 		useGamepads()
 	}
 	
+	
+	# Something that happens to the window, such as `Events.WindowEvent.quit`. It has no length: in the frame it
+	# happens in, the bind is `justPressed()` and `justReleased()` at once.
+	func me.map(event Events.WindowEvent) { me.windowEvents.on(event) }
+	
 	func me.unmap(key Key) { me.remove(Device.key, Int::key) }
 	func me.unmap(button MouseButton) { me.remove(Device.mouse, Int::button) }
 	func me.unmap(button Gamepad) { me.remove(Device.gamepad, Int::button) }
 	
+	func me.unmap(event Events.WindowEvent) { me.windowEvents.off(event) }
+	
 	func me.unmapAll()
 	{
 		me.sources.clear()
+		me.windowEvents.clear()
 		me.reset()
 	}
 	
@@ -161,6 +175,13 @@ object KeyBind Bind
 	{
 		if me.count(Device.gamepad, Int::trigger) == 0 { return }
 		me.pull = amount
+		me.refresh()
+	}
+	
+	func me.tap(event Events.WindowEvent)
+	{
+		if !me.windowEvents.any(event) { return }
+		me.set(true)
 		me.refresh()
 	}
 	
@@ -462,6 +483,15 @@ func releaseBinds(device Device, code Int)
 	for mouse != nil {
 		mouse.release(code)
 		mouse = mouse.next
+	}
+}
+
+func tapBinds(event Events.WindowEvent)
+{
+	ref key = firstKeyBind
+	for key != nil {
+		key.tap(event)
+		key = key.next
 	}
 }
 

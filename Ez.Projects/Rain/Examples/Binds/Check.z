@@ -103,8 +103,14 @@ init main()
 	}
 	IO.print("Events `events`")
 	
-	# What happens to the window.
+	# What happens to the window. A bind can map it: the close button and Escape are one action.
+	var quit = Input.KeyBind("Quit")
+	quit.map(Input.Key.escape)
+	quit.map(Events.WindowEvent.quit)
+	Input.beginFrame()
 	Events.note(SDL.EventType.window_resized)
+	show(quit)
 	Events.note(SDL.EventType.quit)
+	show(quit)
 	IO.print("Quit `Events.has(Events.WindowEvent.quit)`, resized `Events.has(Events.WindowEvent.resized)`, minimized `Events.has(Events.WindowEvent.minimized)`")
 }

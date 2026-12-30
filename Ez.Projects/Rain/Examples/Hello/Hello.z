@@ -52,13 +52,14 @@ func run()
 	# A bind is an action of the program, with the keys that do it mapped to it.
 	var quit = Input.KeyBind("Quit")
 	quit.map(Input.Key.escape)
+	quit.map(Events.WindowEvent.quit)       # The close button of the window.
 	
 	var hello = Input.KeyBind("Hello")
 	hello.map(Input.Key.spacebar)
 	
 	for { # Run forever.
 		Events.update()
-		if Events.has(Events.WindowEvent.quit) or quit.justPressed() { return }
+		if quit.justPressed() { return }
 		if hello.justPressed() { IO.print("Hello, World!") }
 		
 		# Draw the screen.
