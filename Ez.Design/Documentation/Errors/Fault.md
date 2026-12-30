@@ -61,7 +61,7 @@ init main()
 - Handlers are tried in order. A handler that names a type catches exactly that type, and not an error that has it as base; `!! { ... }`, `!! fatal ...` and `!! fault ...` catch everything and come last.
 - The name in `!! e ParseError` is a borrow for the handler's block. The error is destroyed when the handler ends and cannot be kept.
 - A handler that supplies the value of an expression must leave (`return`, `break`, `fail`, `fault`, `fatal`). A handler on a statement may simply end.
-- A fault that reaches the entry point prints the error's type name, cleans up, and ends the program with a nonzero exit code.
+- A fault that reaches the entry point prints the error's type name and its `message`, when it has one, cleans up, and ends the program with a nonzero exit code.
 
 ## Specification
 

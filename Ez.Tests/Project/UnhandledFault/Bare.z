@@ -1,0 +1,17 @@
+# No `message`, and an empty one: the type name alone.
+error Bare
+{
+	init() { }
+}
+
+func either(isBare Bool)
+{
+	if isBare { fault Bare() }
+	fault Problem("")
+}
+
+init main()
+{
+	either(false) !! e Problem { IO.print("empty `e.message.count`") }
+	either(true)
+}

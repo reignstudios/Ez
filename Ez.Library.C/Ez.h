@@ -450,6 +450,7 @@ struct EzErrorKind
 {
 	const char *name;
 	void (*free)(void *error);
+	size_t message; /* Where the `Text` field `message` is in the error, for the report below. 0: it has none. */
 };
 
 /* The header every `error` instance starts with (`Ez.Error`). */
@@ -500,7 +501,11 @@ static inline void Ez__fault_discard(void)
 /* For a fault that left the entry point. Returns the process exit code. */
 static inline int Ez__fault_report(void)
 {
-	fprintf(stderr, "Unhandled fault: %s\n", Ez__fault->kind->name);
+	const struct EzErrorKind *kind = Ez__fault->kind;
+	/* A text starts with the pointer to its characters, which end in a NUL. */
+	const char *message = kind->message ? *(const char *const *)((const char *)Ez__fault + kind->message) : NULL;
+	if (message && message[0]) fprintf(stderr, "Unhandled fault: %s: %s\n", kind->name, message);
+	else fprintf(stderr, "Unhandled fault: %s\n", kind->name);
 	Ez__fault_discard();
 	return 1;
 }

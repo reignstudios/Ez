@@ -100,7 +100,40 @@ public partial class Builder_C
 		writer.Write(typeDefine.nameToken.toText());
 		writer.Write("\", (void (*)(void*))");
 		this.writeFuncName(writer, typeDefine.freeFuncDefine!);
+		writer.Write(", ");
+
+		// Where the `Text` field `message` is, of the type or of a base: a fault that reaches the entry point prints it.
+		var path = messagePath(typeDefine);
+		if (path == null) writer.Write("0");
+		else
+		{
+			writer.Write("offsetof(struct ");
+			this.writePath(writer, typeDefine);
+			writer.Write(", ");
+			writer.Write(path);
+			writer.Write(")");
+		}
 		writer.WriteLine(" };");
+	}
+
+	// The C member of the `message` field of an error, as `base._message` for one its base declares, or null.
+	private static string? messagePath(TypeDefine typeDefine)
+	{
+		var prefix = "";
+		for (var type = typeDefine; type != null; type = type.getBaseDefine())
+		{
+			if (type.definition is CodeScope code && code.varDefines != null)
+			{
+				foreach (var field in code.varDefines)
+				{
+					if (!field.isMember() || field.nameToken.toText() != "message") continue;
+					if (!BinaryOperator.isPlainText(field.getTypeName())) return null;
+					return prefix + "_message";
+				}
+			}
+			prefix += "base.";
+		}
+		return null;
 	}
 
 	// ---

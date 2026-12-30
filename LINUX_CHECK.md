@@ -13,6 +13,7 @@ Build the compiler first (`dotnet build Ez.Driver -c Release`), then:
 	- In `GUI/Title`: `../../../Editor/bin/Rain set Title panel.start Size "120, 40"`, then `git diff Title.ini`. Nothing changes: the comment above `[Ez]` stays, and the file ends as it did.
 	- `../../../Editor/bin/Rain` with no arguments prints its three usage lines: `OS.arguments()` is empty, and the name of the program is not one of them.
 5. **A `fatal` after a print**: `ez run` any program that prints a line and then stops with `fatal`, with its output sent to a file (`> out.txt 2> err.txt`). The printed line is in `out.txt`. `fflush(stdout)` before `abort()` is new.
-6. **`ez suite FreeModule NodeErrors Color EnumJoin`**: compile time only, so they should not differ, but they are new.
+6. **`ez suite UnhandledFault`**: a fault that reaches `main` prints the `message` of its error. `Ez__fault_report` in `Ez.h` reads it through an offset the compiler writes with `offsetof`.
+7. **`ez suite FreeModule NodeErrors Color EnumJoin`**: compile time only, so they should not differ, but they are new.
 
 Report what failed with the command and its output. A failure in 2 or 3 is most likely in `Ez.h` or `Ez.Driver/BuildCommands.cs`.

@@ -115,7 +115,7 @@ error SetupError
 
 ## Entry point
 
-An unhandled fault that reaches the entry point prints the error's type name, destroys the error, runs normal Ez cleanup and exits nonzero. A `fail` escaping the entry point is a compile error.
+An unhandled fault that reaches the entry point prints the error's type name to stderr, destroys the error, runs normal Ez cleanup and exits nonzero. An error with a `Text` field named `message`, its own or of a base, has it printed after the name when it is not empty: `Unhandled fault: Problem: Could not open data.txt`. `Problem` of the library is such an error. A `fail` escaping the entry point is a compile error.
 
 ## Raw C resources
 

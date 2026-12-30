@@ -1,0 +1,8 @@
+# An error with a `message`: the fault that reaches the entry point prints it after the type name.
+func open(name Text) { fault Problem("Could not open `name`") }
+
+init main()
+{
+	IO.print("ran")
+	open("data.txt")
+}

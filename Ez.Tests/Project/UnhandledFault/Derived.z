@@ -1,0 +1,15 @@
+# The `message` is a field of the base.
+error Missing Problem
+{
+	var me.code Int
+	init(in message Text, code Int)
+	{
+		me.base(message)
+		me.code = code
+	}
+}
+
+init main()
+{
+	fault Missing("No file data.txt", 2)
+}

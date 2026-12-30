@@ -1,0 +1,14 @@
+# A fault that reaches the entry point prints the type of the error, and its `message` when it has one.
+fail run Message
+output ran
+output Unhandled fault: Problem: Could not open data.txt
+
+# The `message` of a base is found too.
+fail run Derived
+output Unhandled fault: Missing: No file data.txt
+
+# An error without a `message`, and before it one whose message is empty, which is handled here.
+fail run Bare
+output empty 0
+output Unhandled fault: Bare
+no-output Bare:
