@@ -131,7 +131,7 @@ func comp(index GPU.WorkIndex)
 
 - `GPU.Counters` is a buffer of `UInt32`. `add(index, amount)` adds and gives the value from before the add, and is safe when many work items do it at once. `get` and `set` are as on a buffer. Only a compute stage calls `add`.
 - In the program it is a plain add on memory, as `Buffer<T>.get` is a plain read.
-- In the shader it is `atomicAdd` on a member of a storage block. From what I know SDL's shader path carries that to Vulkan, Direct3D 12 and Metal; that is not tested here.
+- In the shader it is `atomicAdd` on a member of a storage block. Checked on 2026-12-30: `glslangValidator` turns a compute stage with `atomicAdd` on such a member into SPIR-V, which is all Rain loads today. Not checked: running it, and Direct3D 12 or Metal, which Rain does not use yet.
 - **One feature serves 7.2 and 7.3**: the five numbers an indirect draw reads are a `Counters` buffer, and counter 1 is its instance count. The cull pass counts straight into the draw, and the CPU sets it back to 0 each frame with the upload.
 - Until it exists, the fallback of 7.2 (scale 0 for a culled rock) works with what is there, and so does an indirect draw with a count the CPU writes.
 
