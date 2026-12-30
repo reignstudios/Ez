@@ -43,9 +43,9 @@ object Meshes
 	init()
 	{
 		me.cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
-		me.cube = Mesh3D(me.cubePreset) !? fail
+		me.cube = Mesh3D(me.cubePreset)
 		me.triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
-		me.tri = Mesh3D(me.triPreset) !? fail
+		me.tri = Mesh3D(me.triPreset)
 	}
 }
 

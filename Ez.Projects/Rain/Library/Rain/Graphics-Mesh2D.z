@@ -20,18 +20,10 @@ object Mesh2D
 	
 	init()
 	{
-		var device = context.device
-		var vertexSize = 4 * GPU.sizeof(MeshVertex2D)
-		var indexSize = 6 * GPU.sizeof(UInt16)
-		
-		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, vertexSize)
-		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, indexSize)
-		me.indexCount = 6
-		
-		var transfer = Transfer(vertexSize + indexSize)
-		var data = UIntPtr::SDL.mapGPUTransferBuffer(device, transfer.gpu, false)
-		var verts = MeshVertex2D[]::data
-		var indices = UInt16[]::(data + vertexSize)
+		var vertexBlock = Block<MeshVertex2D>(4)
+		var indexBlock = Block<UInt16>(6)
+		var verts MeshVertex2D[] = vertexBlock.items
+		var indices UInt16[] = indexBlock.items
 		
 		verts[0] = MeshVertex2D(0, 0)
 		verts[1] = MeshVertex2D(1, 0)
@@ -44,21 +36,14 @@ object Mesh2D
 		indices[3] = 0
 		indices[4] = 2
 		indices[5] = 3
-		transfer.unmap()
 		
-		var command = SDL.acquireGPUCommandBuffer(device)
-		if !command { fail }
-		
-		var pass = SDL.beginGPUCopyPass(command)
-		var vertexLocation = SDL.GPUTransferBufferLocation(transfer.gpu, 0)
-		var indexLocation = SDL.GPUTransferBufferLocation(transfer.gpu, vertexSize)
-		var vertexRegion = SDL.GPUBufferRegion(me.vertexBuffer.gpu, 0, vertexSize)
-		var indexRegion = SDL.GPUBufferRegion(me.indexBuffer.gpu, 0, indexSize)
-		SDL.uploadToGPUBuffer(pass, vertexLocation, vertexRegion, false)
-		SDL.uploadToGPUBuffer(pass, indexLocation, indexRegion, false)
-		SDL.endGPUCopyPass(pass)
-		
-		if !SDL.submitGPUCommandBuffer(command) { fail }
+		var vertexSize = 4 * GPU.sizeof(MeshVertex2D)
+		var indexSize = 6 * GPU.sizeof(UInt16)
+		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, vertexSize)
+		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, indexSize)
+		me.indexCount = 6
+		me.vertexBuffer.write(verts, vertexSize)
+		me.indexBuffer.write(indices, indexSize)
 	}
 	
 	func me.bindTo(pass RenderPass)

@@ -35,35 +35,12 @@ object Mesh3D
 
 	init(vertices C.Void*, vertexSize UInt32, indices UInt16[], indexCount UInt32)
 	{
-		var device = context.device
 		var indexSize = indexCount * UInt32::UInt16.memSize
-		var transfer = Transfer(vertexSize + indexSize)
-		
-		var data Byte[] = transfer.map(false)
-		if !data { fail }
-		
-		C.String.memcpy(data, vertices, vertexSize)
-		C.String.memcpy(data[vertexSize], indices, indexSize)
-		transfer.unmap()
-		
 		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, vertexSize)
 		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, indexSize)
-		
-		var command = SDL.acquireGPUCommandBuffer(device)
-		if !command { fail }
-		
-		var pass = SDL.beginGPUCopyPass(command)
-		var vertexLocation = SDL.GPUTransferBufferLocation(transfer.gpu, 0)
-		var indexLocation = SDL.GPUTransferBufferLocation(transfer.gpu, vertexSize)
-		var vertexRegion = SDL.GPUBufferRegion(me.vertexBuffer.gpu, 0, vertexSize)
-		var indexRegion = SDL.GPUBufferRegion(me.indexBuffer.gpu, 0, indexSize)
-		
-		SDL.uploadToGPUBuffer(pass, vertexLocation, vertexRegion, false)
-		SDL.uploadToGPUBuffer(pass, indexLocation, indexRegion, false)
-		SDL.endGPUCopyPass(pass)
-		
-		if !SDL.submitGPUCommandBuffer(command) { fail }
 		me.indexCount = indexCount
+		me.vertexBuffer.write(vertices, vertexSize)
+		me.indexBuffer.write(indices, indexSize)
 	}
 	
 	# The first mesh of a model file, with the vertices of `StandardVertex3D`: at most 65536 of them.
@@ -119,38 +96,20 @@ object Mesh3D
 			indices[i * 3 + 2] = UInt16::face.indices[2]
 		}
 		
-		me(vertices, mesh.vertexCount * UInt32::StandardVertex3D.memSize, indices, mesh.faceCount * 3) !? {
-			fault Problem("Could not upload the mesh of '`path`': `SDL.getError()`")
-		}
+		me(vertices, mesh.vertexCount * UInt32::StandardVertex3D.memSize, indices, mesh.faceCount * 3)
 	}
 	
 	init(preset MeshPreset3D)
 	{
-		var device = context.device
+		var vertexBlock = Block<MeshVertex3D>(Count::preset.vertexCount)
+		var indexBlock = Block<UInt16>(Count::preset.indexCount)
+		preset.write(vertexBlock.items, indexBlock.items)
 		
-		# Create mesh buffers.
 		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, preset.vertexBufferSize)
 		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, preset.indexBufferSize)
 		me.indexCount = preset.indexCount
-	
-		# Transfer mesh preset to GPU buffer.
-		var transfer = Transfer(preset.totalBufferSize)
-		preset.writeToBuffer(transfer.gpu)
-		
-		# Upload the transfer data to the vertex buffer.
-		var uploadCmdBuf SDL.GPUCommandBuffer* = SDL.acquireGPUCommandBuffer(device)
-		if !uploadCmdBuf { fail }
-		var copyPass SDL.GPUCopyPass* = SDL.beginGPUCopyPass(uploadCmdBuf)
-		
-		var vertTranLoc = SDL.GPUTransferBufferLocation(transfer.gpu, 0)
-		var indxTranLoc = SDL.GPUTransferBufferLocation(transfer.gpu, preset.vertexBufferSize)
-		var vertBuffReg = SDL.GPUBufferRegion(me.vertexBuffer.gpu, 0, preset.vertexBufferSize)
-		var indxBuffReg = SDL.GPUBufferRegion(me.indexBuffer.gpu, 0, preset.indexBufferSize)
-		SDL.uploadToGPUBuffer(copyPass, vertTranLoc, vertBuffReg, false)
-		SDL.uploadToGPUBuffer(copyPass, indxTranLoc, indxBuffReg, false)
-		
-		SDL.endGPUCopyPass(copyPass)
-		if !SDL.submitGPUCommandBuffer(uploadCmdBuf) { fail }
+		me.vertexBuffer.write(vertexBlock.items, preset.vertexBufferSize)
+		me.indexBuffer.write(indexBlock.items, preset.indexBufferSize)
 	}
 }
 
@@ -245,7 +204,6 @@ struct MeshPreset3D
 	
 	var me.vertexBufferSize UInt32
 	var me.indexBufferSize UInt32
-	var me.totalBufferSize UInt32
 	
 	init(kind Kind)
 	{
@@ -270,23 +228,16 @@ struct MeshPreset3D
 		
 		me.vertexBufferSize = me.vertexCount * GPU.sizeof(MeshVertex3D)
 		me.indexBufferSize = me.indexCount * GPU.sizeof(UInt16)
-		me.totalBufferSize =
-			me.vertexBufferSize +
-			me.indexBufferSize
 	}
 	
-	func me.writeToBuffer(transferBuffer SDL.GPUTransferBuffer*)
+	# Writes the vertices and the indices of the preset: `vertexCount` and `indexCount` of them.
+	func me.write(verts MeshVertex3D[], indices UInt16[])
 	{
-		var device = context.device
-		var transferData = UIntPtr::SDL.mapGPUTransferBuffer(device, transferBuffer, false)
-		var transferVerts = MeshVertex3D[]::transferData
-		var transferIndices = UInt16[]::(transferData + me.vertexBufferSize)
 		match me.kind {
-			Kind.tri { writeTriToBuffer(transferVerts, transferIndices) }
-			Kind.quad { writeQuadToBuffer(transferVerts, transferIndices) }
-			Kind.cube { writeCubeToBuffer(transferVerts, transferIndices) }
+			Kind.tri { writeTriToBuffer(verts, indices) }
+			Kind.quad { writeQuadToBuffer(verts, indices) }
+			Kind.cube { writeCubeToBuffer(verts, indices) }
 		}
-		SDL.unmapGPUTransferBuffer(device, transferBuffer)
 	}
 	
 	func writeTriToBuffer(transferVerts MeshVertex3D[], transferIndices UInt16[])

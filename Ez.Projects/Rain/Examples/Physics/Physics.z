@@ -130,7 +130,7 @@ func setupEngine(appName Text)
 func setupAssets()
 {
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
-	cubeMesh = Mesh3D(cubePreset) !? fatal "Mesh setup failed"
+	cubeMesh = Mesh3D(cubePreset)
 }
 
 func setupCamera()

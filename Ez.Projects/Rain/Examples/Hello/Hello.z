@@ -31,7 +31,6 @@ func setup(appName Text)
 	pipe = RenderPipe(Shaders.VertColor, VertexLayout.color3D)
 	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
 	triMesh = Mesh3D(triPreset)
-		!? fatal "Mesh setup failed"
 	
 	# Static camera looking straight at the triangle.
 	camera = Camera3D(0.35)

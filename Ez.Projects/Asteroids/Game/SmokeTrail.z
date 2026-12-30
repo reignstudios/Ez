@@ -16,7 +16,6 @@ piece Trail
 {
 	var me.capacity UInt32
 	var me.bytes UInt32
-	var me.device SDL.GPUDevice*
 	var me.pipeline ComputePipe
 	var me.instances Buffer
 	var me.state Buffer
@@ -26,7 +25,6 @@ piece Trail
 
 	init(shader Ez.GPU.Shader, capacity UInt32)
 	{
-		me.device = Rain.context.device
 		me.capacity = capacity
 		me.bytes = capacity * 2 * UInt32::Vec4.memSize
 		me.cursor = 0
@@ -36,30 +34,8 @@ piece Trail
 		me.instances = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, me.bytes)
 		me.state = Buffer(SDL.gpu_bufferusage_compute_storage_write, me.bytes)
 		
-		if !me.clear() { fault Problem("Could not clear a trail: `SDL.getError()`") }
-	}
-
-	func me.clear() Bool
-	{
-		var transfer = Transfer(me.bytes)
-		var data = transfer.map(false)
-		if !data { return false }
-		
-		C.String.memset(data, 0, me.bytes)
-		transfer.unmap()
-		
-		var command = SDL.acquireGPUCommandBuffer(me.device)
-		if !command { return false }
-		
-		var pass = SDL.beginGPUCopyPass(command)
-		var source = SDL.GPUTransferBufferLocation(transfer.gpu, 0)
-		var instances = SDL.GPUBufferRegion(me.instances.gpu, 0, me.bytes)
-		var state = SDL.GPUBufferRegion(me.state.gpu, 0, me.bytes)
-		SDL.uploadToGPUBuffer(pass, source, instances, false)
-		SDL.uploadToGPUBuffer(pass, source, state, false)
-		SDL.endGPUCopyPass(pass)
-		
-		return SDL.submitGPUCommandBuffer(command)
+		me.instances.clear()
+		me.state.clear()
 	}
 
 	func me.update(command SDL.GPUCommandBuffer*, flight Player.Flight, dt Num)

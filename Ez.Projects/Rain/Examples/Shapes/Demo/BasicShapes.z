@@ -11,9 +11,9 @@ object Meshes
 	
 	init()
 	{
-		me.tri = Mesh3D(triPreset) !? fail
-		me.quad = Mesh3D(quadPreset) !? fail
-		me.cube = Mesh3D(cubePreset) !? fail
+		me.tri = Mesh3D(triPreset)
+		me.quad = Mesh3D(quadPreset)
+		me.cube = Mesh3D(cubePreset)
 	}
 }
 
@@ -29,7 +29,7 @@ func setup()
 	quadPreset = MeshPreset3D(MeshPreset3D.Kind.quad)
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
 	
-	App.shapes = Meshes() !? fatal "Could not create the meshes"
+	App.shapes = Meshes()
 	
 	showTri = Input.KeyBind("Show triangle")
 	showTri.map(Input.Key.num1)

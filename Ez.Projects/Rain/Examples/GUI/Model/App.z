@@ -25,7 +25,7 @@ init main()
 	pipe3D = RenderPipe(Shaders.VertColor, VertexLayout.color3D)
 	pipe2D = RenderPipe(Shaders.Sprite, VertexLayout.flat2D)
 	gui = GUI.Resources() !? fatal "GUI resources failed"
-	meshes = Model.Meshes() !? fatal "Model meshes failed"
+	meshes = Model.Meshes()
 	Model.setup(meshes)
 	
 	camera = Camera3D(0.35)

@@ -22,42 +22,25 @@ piece Dust
 	var me.compute ComputePipe
 	var me.graphics GraphicsPipeline
 	var me.particles Buffer
-	var me.initial Transfer
 	var me.cursor UInt32
 	var me.elapsed Num
 	var me.accumulator Num
-	var me.initialized Bool
 
 	init()
 	{
 		me.cursor = 0
 		me.elapsed = 0
 		me.accumulator = 0
-		me.initialized = false
 		me.compute = ComputePipe(Shaders.Dust)
 		me.graphics = createGraphics()
 		
 		var bytes UInt32 = particleCount * 3 * UInt32::Vec4.memSize
 		me.particles = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, bytes)
-		me.initial = Transfer(bytes)
-		
-		var data = me.initial.map(false)
-		if data == nil { fault Problem("Could not map the dust: `SDL.getError()`") }
-		
-		C.String.memset(data, 0, bytes)
-		me.initial.unmap()
+		me.particles.clear()
 	}
 
 	func me.update(command SDL.GPUCommandBuffer*, camera Vec3, forward Vec3, dt Num)
 	{
-		if !me.initialized {
-			var copyPass = SDL.beginGPUCopyPass(command)
-			var source = SDL.GPUTransferBufferLocation(me.initial.gpu, 0)
-			var destination = SDL.GPUBufferRegion(me.particles.gpu, 0, particleCount * 3 * UInt32::Vec4.memSize)
-			SDL.uploadToGPUBuffer(copyPass, source, destination, false)
-			SDL.endGPUCopyPass(copyPass)
-			me.initialized = true
-		}
 		me.elapsed = me.elapsed + dt
 		me.accumulator = me.accumulator + dt * 384
 		

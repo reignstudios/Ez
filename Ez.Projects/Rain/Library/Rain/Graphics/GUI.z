@@ -63,7 +63,7 @@ object Resources
 	
 	init()
 	{
-		me.quad = Mesh2D() !? fail
+		me.quad = Mesh2D()
 		me.font = Font.Atlas() !? fail
 	}
 }

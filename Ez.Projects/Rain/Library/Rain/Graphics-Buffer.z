@@ -1,9 +1,16 @@
 # Memory on the GPU: the vertices and indices of a mesh, or records that a shader reads and writes.
 # `usage` says which, as SDL names it.
+#
+#	var vertices = Buffer(SDL.gpu_bufferusage_vertex, bytes)
+#	vertices.write(data, bytes)         # Once, as when a mesh is made. `clear()` writes zeros.
+#
+# What is written every frame goes through a `Transfer` the program keeps, in the copy pass of its step:
+# `InstanceBatch` does.
 piece Buffer @needs(Context)
 {
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUBuffer*
+	var me.size UInt32
 	
 	init(usage SDL.GPUBufferUsageFlags, size UInt32)
 	{
@@ -13,7 +20,39 @@ piece Buffer @needs(Context)
 		if !gpu { fault Problem("Could not make a GPU buffer of `size` bytes: `SDL.getError()`") }
 		me.device = device
 		me.gpu = gpu
+		me.size = size
 	}
 	
 	fini() { if isOpen(me.device) { SDL.releaseGPUBuffer(me.device, me.gpu) } }
+	
+	# Copies `size` bytes to the start of the buffer, now: it waits for no frame.
+	func me.write(data const C.Void*, size UInt32)
+	{
+		if size > me.size { fault Problem("`size` bytes do not fit a GPU buffer of `me.size`.") }
+		
+		var transfer = Transfer(size)
+		var mapped = transfer.map(false)
+		if !mapped { fault Problem("Could not map a transfer of `size` bytes: `SDL.getError()`") }
+		
+		C.String.memcpy(mapped, data, size)
+		transfer.unmap()
+		
+		var command = SDL.acquireGPUCommandBuffer(me.device)
+		if !command { fault Problem("Could not acquire a command buffer: `SDL.getError()`") }
+		
+		var pass = SDL.beginGPUCopyPass(command)
+		var source = SDL.GPUTransferBufferLocation(transfer.gpu, 0)
+		var target = SDL.GPUBufferRegion(me.gpu, 0, size)
+		SDL.uploadToGPUBuffer(pass, source, target, false)
+		SDL.endGPUCopyPass(pass)
+		
+		if !SDL.submitGPUCommandBuffer(command) { fault Problem("Could not write a GPU buffer: `SDL.getError()`") }
+	}
+	
+	# Writes zeros over all of it.
+	func me.clear()
+	{
+		var zeros = Block<UInt8>(Count::me.size)
+		me.write(zeros.items, me.size)
+	}
 }
