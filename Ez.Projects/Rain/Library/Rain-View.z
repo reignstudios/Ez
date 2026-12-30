@@ -55,6 +55,12 @@ piece ViewPort
 		)
 	}
 	
+	# After the projection changed: the view stays.
+	func me.refresh()
+	{
+		me.viewProjectionMatrix = me.projectionMatrix.transform(me.viewMatrix)
+	}
+	
 	func me.reset()
 	{
 		me.viewMatrix = Mat4.identity

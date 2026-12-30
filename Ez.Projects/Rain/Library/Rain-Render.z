@@ -24,6 +24,10 @@ piece RenderPipe
 	# Raw handles for binding; owned by the fields above.
 	var me.depthTexture SDL.GPUTexture*
 	var me.graphicsPipeline SDL.GPUGraphicsPipeline*
+	
+	# The size of the depth texture, which `RenderStep.begin` keeps the size of what is drawn to.
+	var me.depthWidth UInt32
+	var me.depthHeight UInt32
 		
 	init(context Context, useDepth Bool, path const C.Char*, vertName const C.Char*, fragName const C.Char*, standard Bool, vertexStorageCount UInt32, fragmentSamplers UInt32)
 	{
@@ -31,6 +35,8 @@ piece RenderPipe
 		var meshShader = MeshShader(context.device, path, vertName, fragName, vertexStorageCount, fragmentSamplers)
 		me.pipeline = graphicsPipeOf(context, useDepth, meshShader, standard)
 		me.graphicsPipeline = me.pipeline.gpu
+		me.depthWidth = 0
+		me.depthHeight = 0
 		
 		# Create the depth texture. `me` is used as a whole here, so every field without a default is assigned above.
 		if useDepth { me.resizeDepth(context) }
@@ -43,6 +49,8 @@ piece RenderPipe
 		var meshShader = MeshShader(context.device, path, shader)
 		me.pipeline = graphicsPipeOf(context, useDepth, meshShader, standard)
 		me.graphicsPipeline = me.pipeline.gpu
+		me.depthWidth = 0
+		me.depthHeight = 0
 		if useDepth { me.resizeDepth(context) }
 	}
 
@@ -53,6 +61,8 @@ piece RenderPipe
 		var meshShader = MeshShader(context.device, path, shader)
 		me.pipeline = graphicsPipeOf2D(context, meshShader)
 		me.graphicsPipeline = me.pipeline.gpu
+		me.depthWidth = 0
+		me.depthHeight = 0
 	}
 
 	func graphicsPipeOf2D(context Context, meshShader MeshShader) out GraphicsPipe
@@ -108,26 +118,34 @@ piece RenderPipe
 	func me.resizeDepth(context Context)
 	{
 		var size = context.getViewSize()
+		me.resizeDepth(context.device, UInt32::size.width, UInt32::size.height)
+	}
+	
+	func me.resizeDepth(device SDL.GPUDevice*, width UInt32, height UInt32)
+	{
 		var info SDL.GPUTextureCreateInfo
 		info.type = SDL.GPUTextureType.type_2D
 		info.format = SDL.GPUTextureFormat.d16_unorm
 		info.usage = SDL.gpu_textureusage_depth_stencil_target
-		info.width = UInt32::size.width
-		info.height = UInt32::size.height
+		info.width = width
+		info.height = height
 		info.layer_count_or_depth = 1
 		info.num_levels = 1
 		info.sample_count = SDL.GPUSampleCount.x1
 		info.props = 0
 		
 		# The previous texture is kept when the new one cannot be created.
-		out texture = TextureResource(context.device, info)
+		out texture = TextureResource(device, info)
 		me.depthTexture = texture.gpu
 		me.depth = texture
+		me.depthWidth = width
+		me.depthHeight = height
 	}
 }
 
 tuple RenderStep
 {
+	var me.device SDL.GPUDevice*
 	var me.commandBuffer SDL.GPUCommandBuffer*
 	var me.swapchainTexture SDL.GPUTexture*
 	var me.width UInt32
@@ -146,6 +164,7 @@ tuple RenderStep
 		me.colorTargetInfo = SDL.GPUColorTargetInfo(nil)
 		me.depthTargetInfo = SDL.GPUDepthStencilTargetInfo(nil)
 		
+		me.device = context.device
 		me.commandBuffer = SDL.acquireGPUCommandBuffer(context.device)
 		if !me.commandBuffer {
 			SDL.log("AcquireGPUCommandBuffer failed: %s", SDL.getError())
@@ -169,8 +188,14 @@ tuple RenderStep
 		}
 	}
 	
+	# A pipe with depth gets a depth texture of the size that is drawn to, so a window that was resized needs
+	# nothing from the program here.
 	func me.begin(pipe RenderPipe, clearColor Bool, clearDepth Bool)
 	{
+		if pipe.depthTexture and (pipe.depthWidth != me.width or pipe.depthHeight != me.height) {
+			pipe.resizeDepth(me.device, me.width, me.height)
+		}
+		
 		me.colorTargetInfo = SDL.GPUColorTargetInfo(me.swapchainTexture)
 		me.depthTargetInfo = SDL.GPUDepthStencilTargetInfo(pipe.depthTexture)
 		

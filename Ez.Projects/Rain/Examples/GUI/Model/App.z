@@ -46,10 +46,11 @@ func run()
 	quit.map(Events.WindowEvent.quit)       # The close button of the window.
 	
 	for {
-		var viewSize = context.getViewSize()
-		
 		Events.update()
 		if quit.justPressed() { return }
+		
+		var viewSize = context.getViewSize()
+		if Events.has(Events.WindowEvent.resized) and camera { camera.resize(viewSize) }
 		
 		var newTime = SDL.getTicks() / 1000.0
 		var delta = newTime - prevTime

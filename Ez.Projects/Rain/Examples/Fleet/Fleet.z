@@ -236,6 +236,7 @@ func runLoop()
 	for { # Run forever.
 		Events.update()
 		if quit.justPressed() { return }
+		if Events.has(Events.WindowEvent.resized) and camera { camera.resize(ViewSize(context)) }
 		
 		var newTime = getTime()
 		var delta = newTime - prevTime

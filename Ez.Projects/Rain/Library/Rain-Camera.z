@@ -2,10 +2,12 @@ entity Camera3D Node3D
 {
 	var me.viewPort ViewPort
 	var me.viewPlanes ViewPlanes
+	var me.fov Num
 	
 	init(context Context, fov Num)
 	{
 		me.base()
+		me.fov = fov
 		var viewSize = ViewSize(context)
 		me.viewPlanes = ViewPlanes(1, 1000)
 		me.perspective(viewSize, fov)
@@ -14,7 +16,16 @@ entity Camera3D Node3D
 	
 	func me.perspective(size ViewSize, fov Num)
 	{
+		me.fov = fov
 		me.viewPort.perspective(size, me.viewPlanes, fov)
+	}
+	
+	# The view for a window of another size: `if Events.has(Events.WindowEvent.resized) { camera.resize(viewSize) }`.
+	# Where the camera is and what it looks at stay.
+	func me.resize(size ViewSize)
+	{
+		me.viewPort.perspective(size, me.viewPlanes, me.fov)
+		me.viewPort.refresh()
 	}
 	
 	func me.lookAt(target Vec3)
