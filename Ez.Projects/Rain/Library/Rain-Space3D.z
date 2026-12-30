@@ -137,9 +137,9 @@ aspect Motion3D
 
 # ---
 
-entity Node3D
+entity Placeable3D
 {
-	#var me.parent Node3D!
+	#var me.parent Placeable3D!
 	var me.place WorldPlace3D
 	
 	init()
@@ -153,7 +153,7 @@ entity Node3D
 	}
 }
 
-entity Movable3D Node3D
+entity Movable3D Placeable3D
 {
 	var me.motion Motion3D
 	

@@ -1,4 +1,4 @@
-entity Camera3D Node3D
+entity Camera3D Placeable3D
 {
 	var me.viewPort Graphics.ViewPort
 	var me.viewPlanes Graphics.ViewPlanes

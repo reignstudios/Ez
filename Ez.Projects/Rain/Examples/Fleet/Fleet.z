@@ -122,7 +122,7 @@ trait Carrier
 	func me.lost() { me.fighters -= 1 }
 }
 
-entity MotherShip Node3D
+entity MotherShip Placeable3D
 {
 	# A fighter of a wing. Only a `MotherShip` has them, so the trait is declared inside it.
 	trait Craft

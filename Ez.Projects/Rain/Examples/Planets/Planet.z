@@ -5,7 +5,7 @@ using Ez.Math
 
 # A transform hierarchy as a prefab.
 #
-# A `Planet` is one entity with three nodes: the planet itself (its root, with the `WorldPlace3D` of `Node3D`),
+# A `Planet` is one entity with three nodes: the planet itself (its root, with the `WorldPlace3D` of `Placeable3D`),
 # its moon, and the satellite of the moon. Each node has an `Orbit`, which says where it is on its circle,
 # a `LocalPlace3D`, which is that as a place seen from the node above, and a `WorldPlace3D`, its place in
 # the world. `Rain.updatePlaces()` turns local into world for every node of every planet, nodes above first.
@@ -39,7 +39,7 @@ aspect Orbit
 	}
 }
 
-entity Planet Node3D
+entity Planet Placeable3D
 {
 	var me.local LocalPlace3D
 	var me.orbit Orbit                  # Around the sun, at the origin.
@@ -83,8 +83,8 @@ entity Planet Node3D
 	}
 }
 
-# The sun has no orbit: it stays where a `Node3D` starts, at the origin.
-entity Sun Node3D
+# The sun has no orbit: it stays where a `Placeable3D` starts, at the origin.
+entity Sun Placeable3D
 {
 	var me.scale Scale1D
 	var me.mesh MeshInstance3D

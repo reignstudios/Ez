@@ -191,8 +191,13 @@ func turned(basis Basis3D, angular Vec3, dt Num) Basis3D
 {
 	var speed = angular.dot().sqrt()
 	if speed <= 0 { return basis }
+	
 	var rotation = Quat(Norm3D(angular), speed * dt)
-	return Basis3D(rotation.transform(basis.x), rotation.transform(basis.y), rotation.transform(basis.z))
+	return Basis3D(
+		rotation.transform(basis.x),
+		rotation.transform(basis.y),
+		rotation.transform(basis.z)
+	)
 }
 
 func randomRange(low Num, high Num) Num
@@ -202,5 +207,9 @@ func randomRange(low Num, high Num) Num
 
 func randomVector(low Num, high Num) Vec3
 {
-	return Vec3(randomRange(low, high), randomRange(low, high), randomRange(low, high))
+	return Vec3(
+		randomRange(low, high),
+		randomRange(low, high),
+		randomRange(low, high)
+	)
 }
