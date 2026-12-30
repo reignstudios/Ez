@@ -361,6 +361,11 @@ public static class Builder_C_CC
 		if (!linking || windowsClang) options = options.Replace(" -s", "");
 		if (linking && windowsClang) options += " -fuse-ld=lld"; // LLVM bitcode must be linked by an LLVM-aware linker on Windows.
 
+		// GCC splits a large program into parts at the link and compiles them at once only through `make`, which a machine
+		// may not have: it then compiles them one after another and warns "using serial compilation of N LTRANS jobs",
+		// whatever number `-flto=` names. One part needs no `make`, says nothing, and is optimized as a whole.
+		if (linking && compiler == CCompiler.GCC && options.Contains(" -flto")) options += " -flto-partition=one";
+
 		// A C math function does not set `errno`. With it, Clang keeps a call to `sqrtf` for a negative argument inside a loop
 		// and spills around it. It goes to every module and to the link: GCC does not inline between modules that differ in it.
 		options += " -fno-math-errno";

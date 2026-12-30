@@ -283,6 +283,7 @@ A build mode is a set of options for the C compiler. It changes nothing in what 
 | `-O0`, `-O1`, `-O2`, `-O3` | `-s -flto` and the level | `/Od`, `/O1 /GL`, `/O2 /GL`, `/O2 /Ob3 /GL`; the link gets `/LTCG` with `/GL` |
 | `-Ofast` | `-s -flto -Ofast` | `/O2 /Ob3 /GL /fp:fast` |
 
+- **With GCC the link also gets `-flto-partition=one`** where a module gets `-flto`: the program is optimized as one part. GCC would split a large program and compile the parts at once, but only through `make`; without it the parts are compiled one after another, with a warning.
 - **`-fast` is the fastest build that computes the same.** It is `-O3` and the small settings that were measured to help and change nothing in what a program computes; it never includes `-Ofast` or another option that changes floating point results. Today it adds one setting: an `InlineLimit` of 4000 ([CallingConventions.md](CallingConventions.md), "Inlining").
 	- **A configuration file wins where it gives the setting**: `InlineLimit` in `[C]` of the entry module is used in place of 4000.
 	- **A level given beside it wins for the level** and the settings stay: `-fast -Ofast` is `-Ofast` with the inline limit, `-fast -O2` is `-O2` with it. The order of the two does not matter.
