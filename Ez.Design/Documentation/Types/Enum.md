@@ -48,7 +48,7 @@ init main()
 - Value names are `lowerCase`, and a value is written through its type: `Direction.east`.
 - A value cannot be given a number of its own. Values are numbered from zero in the order written.
 - An enum holds values only: no fields, no functions.
-- A variable holds one value. For a set of values see [Flags](Flags.md).
+- A variable holds one value, so `|` and `&` are not defined for it. For a set of values see [Flags](Flags.md).
 - With `@mode`, a field of the enum sorts the entities that have it. See [Modes](../ECS/Modes.md).
 - An enum is copied when passed and is never destroyed. `in` and `out` do not apply to it.
 - Converting to or from an integer takes a [cast](../Basics/Casts.md).

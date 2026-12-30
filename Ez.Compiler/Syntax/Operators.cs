@@ -193,7 +193,11 @@ public class DotOperator : Operator
 		if (this.tryResolveFlagsFunction(caller)) return;
 		// A swizzle is a value, also where a function of it is called: `v.xyz.dot(n)`.
 		if ((caller == null || caller.node != this) && this.tryResolveSwizzle(ownModule, ownScope)) return;
-		this.resolveMember(ownModule, ownScope, caller);
+
+		// The arguments of a call are those of the last name of the path: in `Color.sky.alpha(0.4)` they are
+		// `alpha`'s, and `Color.sky` before it is a value of its own, found with no arguments.
+		var ownCaller = caller != null && caller.node == this ? caller : null;
+		this.resolveMember(ownModule, ownScope, ownCaller);
 	}
 
 	// `state.on(bits)`: a function of a `@flags` enum, called on a value of it. An `enum` has no scope for functions,

@@ -121,10 +121,30 @@ internal static class Flags
 		return null;
 	}
 
+	// The enum a value of `typeName` is, when it is one of Ez without `@flags`: its values are numbers that name
+	// one thing each. An enum of C (`@C`) is left to what C made of it, which may be bits.
+	private static TypeDefine? plainEnumOf(TypeName? typeName)
+	{
+		if (typeName == null || typeName.hasDecorations()) return null;
+		var define = typeName.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		if (define == null || !define.isEnum() || define.isFlags() || define.hasAttribute<CAttribute>()) return null;
+		return define;
+	}
+
 	// A set is joined with `|` and compared with `==` and `!=`. Nothing else is defined for it.
 	internal static void validateOperands(Token token, Node left, Node right)
 	{
 		if (token.isGenerated() || token.line < 0) return;
+		if (token.kind == Token.Kind.BitOrOperator || token.kind == Token.Kind.BitAndOperator)
+		{
+			var plain = plainEnumOf(left.getTypeName()) ?? plainEnumOf(right.getTypeName());
+			if (plain != null)
+			{
+				var plainName = plain.nameToken.toText();
+				throw new Compiler.Error($"`{token.toText()}` is not defined for `{plainName}`, an `enum`: its values are numbers that each name one thing, and two of them joined are no value of it. Write `enum {plainName} @flags` when a variable holds several at once, or cast to an integer (`Int::value`): {token.toError()}" + Compiler.guide("flags"));
+			}
+		}
 		var leftType = typeOf(left.getTypeName());
 		var rightType = typeOf(right.getTypeName());
 		if (leftType == null && rightType == null) return;

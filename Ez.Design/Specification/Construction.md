@@ -64,7 +64,7 @@ Storage is not zeroed when an instance is constructed, and a reused slot still h
 ## Named initializers
 
 - `init fromX(x Int) { ... }` declares a named initializer, called as `T.fromX(x)`. The same declaration can forward a call with `= T(x, 123)`.
-- `init unit = T(1, 0)` declares a parameterless initializer accessed as `T.unit`. Each access constructs a value.
+- `init unit = T(1, 0)` declares a parameterless initializer accessed as `T.unit`. Each access constructs a value. A function is called on it as on any value: in `T.unit.scaled(2)` the argument is `scaled`'s.
 - An initializer alias can call another named initializer in the same type without qualification, as in `init unit = assume(1, 0)`.
 
 ## Finalizers

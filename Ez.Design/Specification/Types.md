@@ -63,6 +63,7 @@ struct V3D<T>
 	- Must use `lowerCase` member names.
 	- A value cannot be given an explicit number (`north = 1` is a syntax error); values are numbered by C, from zero in the order written. The underlying integer type is the C compiler's choice.
 	- An enum value converts to and from an integer only by a cast (`Int::direction`, `Direction::1`).
+	- Values are compared (`==`, `!=`, `<` and the like) and nothing else: no arithmetic, and no `|` or `&`, since two values joined are no value of the enum. An enum whose values are held several at once is written with `@flags`. An enum of C (`@C`) is not held to this for `|` and `&`.
 	- With `@mode`, a field of the enum in the root of a host sorts the rows of the host type. See [Modes](ECS.md#modes-mode).
 
 ## Flags: `@flags`

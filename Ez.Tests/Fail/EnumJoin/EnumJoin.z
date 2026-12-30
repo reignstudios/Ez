@@ -1,0 +1,7 @@
+# `|` between values of a plain enum gives a number that is no value of it. `@flags` is the type for that.
+enum Colour { red  green  blue }
+
+init main()
+{
+	var both = Colour.green | Colour.blue
+}
