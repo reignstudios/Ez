@@ -262,6 +262,13 @@ public class TakeAction : KeyAction
 		public bool destroysAny;
 		public readonly HashSet<TypeDefine> destroys = new();
 		public readonly HashSet<FuncDefine> destroyCalls = new();
+		// In a function of a generic type: the parameters of that type it may destroy a value of (`Item` in
+		// `List<Item>.clear`). What that is depends on the call, so each call fills it in from its receiver.
+		public readonly HashSet<GenericDefine> destroysParams = new();
+		// For each called function of a generic type: the types it was called on (`List<Text>`), by `typeKey`.
+		// `bareCalls` are those called at least once with no such type to read.
+		public readonly Dictionary<FuncDefine, Dictionary<string, TypeName>> receivers = new();
+		public readonly HashSet<FuncDefine> bareCalls = new();
 		public bool unknownWrites;
 		public readonly HashSet<ValidityPath> whenTrue = new(), whenFalse = new();
 		public HashSet<ValidityPath>? trueReturns, falseReturns;
@@ -274,8 +281,66 @@ public class TakeAction : KeyAction
 	private static FunctionFlow? currentFlow;
 	private static bool collectingFlow;
 
+	// A text that is the same for two type names that mean the same type, arguments included.
+	private static readonly Dictionary<TypeDefine, int> typeIds = new();
+	private static string typeKey(TypeName typeName)
+	{
+		var define = typeName.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		string text;
+		if (define == null) text = "?" + typeName.token.toText();
+		else
+		{
+			if (!typeIds.TryGetValue(define, out var id))
+			{
+				id = typeIds.Count;
+				typeIds.Add(define, id);
+			}
+			text = id.ToString();
+		}
+		if (typeName.genericArgs != null)
+		{
+			text += "<";
+			foreach (var generic in typeName.genericArgs)
+			{
+				if (generic.typeName != null) text += typeKey(generic.typeName);
+				text += ",";
+			}
+			text += ">";
+		}
+		if (typeName.isWeak()) text += "!";
+		if (typeName.hasPointerMarks()) text += "*";
+		return text;
+	}
+
+	// The type a call is made on: `names` in `names.clear()`, and the type itself in `List<Text>()`.
+	private static TypeName? receiverOf(Call? call)
+	{
+		if (call == null) return null;
+		if (call.node is DotOperator dot) return dot.nodeA.getTypeName();
+		if (call.node is TypeName constructed) return constructed;
+		return null;
+	}
+
+	private static void recordReceiver(FunctionFlow flow, FuncDefine callee, TypeName? receiver)
+	{
+		if (callee.ownDefine is not TypeDefine owner || !owner.isGeneric()) return;
+		if (receiver == null || receiver.genericArgs == null)
+		{
+			flow.bareCalls.Add(callee);
+			return;
+		}
+		if (!flow.receivers.TryGetValue(callee, out var types))
+		{
+			types = new Dictionary<string, TypeName>();
+			flow.receivers.Add(callee, types);
+		}
+		types.TryAdd(typeKey(receiver), receiver);
+	}
+
 	internal static void beginFunctionFlow()
 	{
+		typeIds.Clear();
 		BaseFreeAnalysis.begin();
 		functionFlows.Clear();
 		escapedFunctions.Clear();
@@ -297,7 +362,7 @@ public class TakeAction : KeyAction
 	private static readonly System.Diagnostics.Stopwatch collectTimer = new(), carryTimer = new();
 	private static readonly HashSet<FuncDefine> genericCallees = new();
 	private static readonly HashSet<string> genericReceivers = new(), genericPairs = new();
-	private static int genericCallsImplied, genericCallsConstructing;
+	private static int genericCallsBare;
 
 	private static string describeType(TypeName typeName)
 	{
@@ -317,16 +382,13 @@ public class TakeAction : KeyAction
 		return text;
 	}
 
-	private static void countGenericCall(FuncDefine callee, Call? call)
+	private static void countGenericCall(FuncDefine callee, TypeName? receiver)
 	{
 		if (callee.ownDefine is not TypeDefine owner || !owner.isGeneric()) return;
 		genericCallees.Add(callee);
-		TypeName? receiver = null;
-		if (call != null && call.node is DotOperator dot) receiver = dot.nodeA.getTypeName();
 		if (receiver == null || receiver.genericArgs == null)
 		{
-			if (call == null) ++genericCallsImplied; // A destructor, an operator, an implied `init`.
-			else ++genericCallsConstructing; // `List<Text>()`: the arguments stand in the name of the type.
+			++genericCallsBare; // An operator, an implied `init`, a type named by an alias (`Vec3`).
 			return;
 		}
 		var text = describeType(receiver);
@@ -338,14 +400,18 @@ public class TakeAction : KeyAction
 	{
 		var generic = 0;
 		var any = 0;
+		var ofParameter = 0;
+		var bare = 0;
 		foreach (var (function, flow) in functionFlows)
 		{
 			if (function.ownDefine is TypeDefine owner && owner.isGeneric()) ++generic;
 			if (flow.destroysAny) ++any;
+			if (flow.destroysParams.Count > 0) ++ofParameter;
+			if (flow.bareCalls.Count > 0) ++bare;
 		}
 		System.Console.WriteLine(System.FormattableString.Invariant($"║ ├ # {total.Elapsed.TotalSeconds:F3}s - Weak reference flow: {collectTimer.Elapsed.TotalSeconds:F3}s in {collectPasses} walks of every function, {carryTimer.Elapsed.TotalSeconds:F4}s in {carryPasses} rounds of carrying effects to callers."));
-		System.Console.WriteLine($"║ │   {functionFlows.Count} functions, {generic} of a generic type, {any} destroy anything.");
-		System.Console.WriteLine($"║ │   {genericCallees.Count} functions of generic types are called, on {genericReceivers.Count} receiver types, in {genericPairs.Count} pairs. With no receiver: {genericCallsConstructing} calls of a constructor, {genericCallsImplied} implied calls (a destructor, an operator).");
+		System.Console.WriteLine($"║ │   {functionFlows.Count} functions, {generic} of a generic type, {any} destroy anything, {ofParameter} a value of a type parameter; {bare} call a function of a generic type with no type to read.");
+		System.Console.WriteLine($"║ │   {genericCallees.Count} functions of generic types are called, on {genericReceivers.Count} receiver types, in {genericPairs.Count} pairs; {genericCallsBare} such calls have no type to read (an operator, an implied `init`).");
 	}
 
 	internal static void finishFunctionFlow()
@@ -357,7 +423,7 @@ public class TakeAction : KeyAction
 		genericCallees.Clear();
 		genericReceivers.Clear();
 		genericPairs.Clear();
-		genericCallsImplied = genericCallsConstructing = 0;
+		genericCallsBare = 0;
 
 		collectFunctionFlow();
 		bool changed;
@@ -549,6 +615,7 @@ public class TakeAction : KeyAction
 			changed = true;
 		}
 		foreach (var type in from.destroys) changed |= into.destroys.Add(type);
+		foreach (var parameter in from.destroysParams) changed |= into.destroysParams.Add(parameter);
 		foreach (var call in from.destroyCalls) changed |= into.destroyCalls.Add(call);
 		return changed;
 	}
@@ -583,7 +650,9 @@ public class TakeAction : KeyAction
 	{
 		if (type is GenericDefine generic)
 		{
-			if (generic.valueType == null) flow.destroysAny = true; // A type parameter may be anything.
+			if (generic.valueType != null) return;
+			if (generic.ownDefine is TypeDefine) flow.destroysParams.Add(generic);
+			flow.destroysAny = true; // A type parameter may be anything.
 			return;
 		}
 		if (type.isUnion()) return; // A `union` never destructs and holds no owner.
@@ -687,7 +756,8 @@ public class TakeAction : KeyAction
 		path.binding is VarDefine variable &&
 		variable.isGlobal();
 
-	private static void analyzeCallEffect(FuncDefine? callee, OwnershipState state, Call? call = null)
+	// `receiver` is the type of the value a destructor runs for, where there is no `call` to read it from.
+	private static void analyzeCallEffect(FuncDefine? callee, OwnershipState state, Call? call = null, TypeName? receiver = null)
 	{
 		// A function of a `@flags` set is integer operations written where it is called: nothing else runs.
 		if (callee != null && callee.flagsOp != FlagsOp.None) return;
@@ -695,14 +765,16 @@ public class TakeAction : KeyAction
 		// A call through a trait runs one of the functions that implement it.
 		if (callee != null && !functionFlows.ContainsKey(callee) && AllLoopAnalysis.implementationsOf(callee) is { } targets)
 		{
-			foreach (var target in targets) analyzeCallEffect(target, state, call);
+			foreach (var target in targets) analyzeCallEffect(target, state, call, receiver);
 			return;
 		}
 
 		if (collectingFlow && currentFlow != null && callee != null)
 		{
 			if (call != null) visitedCalls.Add(call);
-			if (reportStats && collectPasses == 1) countGenericCall(callee, call);
+			if (receiver == null) receiver = receiverOf(call);
+			if (reportStats && collectPasses == 1) countGenericCall(callee, receiver);
+			recordReceiver(currentFlow, callee, receiver);
 			
 			var facts = new HashSet<ValidityPath>(state.valid);
 			facts.RemoveWhere(path => !isGlobalFact(path));
@@ -837,7 +909,7 @@ public class TakeAction : KeyAction
 			var actualType = typeDef.getTypeDefine() ?? typeDef;
 			if (actualType.freeFuncDefine is FuncDefine destructor)
 			{
-				if (collectingFlow) analyzeCallEffect(destructor, new OwnershipState(state));
+				if (collectingFlow) analyzeCallEffect(destructor, new OwnershipState(state), null, field.getTypeName());
 				field.ownModule?.addUsedFuncDefine(destructor);
 				if (destructor.ownModule != field.ownModule) destructor.isUsedByOtherModules = true;
 			}
@@ -1765,7 +1837,7 @@ public class TakeAction : KeyAction
 							
 							if (actualType.freeFuncDefine is FuncDefine destructor)
 							{
-								if (collectingFlow) analyzeCallEffect(destructor, new OwnershipState(state));
+								if (collectingFlow) analyzeCallEffect(destructor, new OwnershipState(state), null, type);
 								local.ownModule?.addUsedFuncDefine(destructor);
 
 								if (destructor.ownModule != local.ownModule)
@@ -2437,7 +2509,7 @@ public class TakeAction : KeyAction
 
 		if (actualType.freeFuncDefine is FuncDefine destructor)
 		{
-			analyzeCallEffect(destructor, state);
+			analyzeCallEffect(destructor, state, null, type);
 			local.ownModule?.addUsedFuncDefine(destructor);
 
 			if (destructor.ownModule != local.ownModule)
@@ -2461,7 +2533,7 @@ public class TakeAction : KeyAction
 			assignment.previousDrop = PreviousDrop.Always;
 			if (referredDef.freeFuncDefine is FuncDefine referredDestructor)
 			{
-				analyzeCallEffect(referredDestructor, state);
+				analyzeCallEffect(referredDestructor, state, null, referred);
 				var userModule = assignment.nodeA.findTail<Name>()?.define?.ownModule;
 				userModule?.addUsedFuncDefine(referredDestructor);
 				if (referredDestructor.ownModule != userModule) referredDestructor.isUsedByOtherModules = true;
@@ -2499,7 +2571,7 @@ public class TakeAction : KeyAction
 
 		if (actualType.freeFuncDefine is FuncDefine destructor)
 		{
-			analyzeCallEffect(destructor, state);
+			analyzeCallEffect(destructor, state, null, type);
 			target.ownModule?.addUsedFuncDefine(destructor);
 			if (destructor.ownModule != target.ownModule) destructor.isUsedByOtherModules = true;
 		}
