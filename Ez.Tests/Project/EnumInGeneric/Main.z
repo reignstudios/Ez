@@ -1,0 +1,7 @@
+# The program never names `Kit.Side`.
+init main()
+{
+	var holder = Kit.Holder()
+	holder.addTwo()
+	IO.print("sides `holder.count()`")
+}

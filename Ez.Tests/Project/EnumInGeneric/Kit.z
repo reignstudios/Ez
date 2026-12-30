@@ -1,0 +1,9 @@
+enum Side { left  right  up }
+
+object Holder
+{
+	var me.sides Some<Side>
+	init() { me.sides = Some<Side>() }
+	func me.addTwo() { me.sides.add(Side.left)  me.sides.add(Side.up) }
+	func me.count() Count { return me.sides.count }
+}

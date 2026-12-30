@@ -1,0 +1,6 @@
+# An enum of another module that the program reaches only through a generic type of a field (`Some<Side>` holds
+# a `Side[]`). C has no forward declaration of an enum, so the program's file must have the enum itself.
+pass build Main -rebuild
+no-output forward references
+pass run Main
+output sides 2

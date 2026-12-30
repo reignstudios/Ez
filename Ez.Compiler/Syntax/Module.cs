@@ -672,6 +672,9 @@ public class Module : KeyDefine
 							if (defaultInit.ownModule != this || defaultInit.ownModule != usedType.define.ownModule) defaultInit.isUsedByOtherModules = true;
 						}
 					}
+					// C has no forward declaration of an enum, so one that is only pointed at (`Some<Stick>` holds a
+					// `Stick[]`) is written out in this module as well.
+					if (define != null && define.definition is EnumScope) this.addUsedTypeDefine(define, pending);
 					if (name == null || define == null || !name.hasConcreteGenericArgs()) continue;
 					if (name.isPointerWhenMember() && !hasIterator) continue;
 
