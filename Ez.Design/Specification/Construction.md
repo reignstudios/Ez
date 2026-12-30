@@ -123,7 +123,13 @@ var device Device
 		object App { var me.device Device  var me.mesh Mesh }       # Needs nothing: the mesh goes first.
 		```
 - **What it does: it orders the end of the program.** A variable of a module, or of a type, is finalized before every such variable of a type it needs, and so is an entity that is alive ([Order at program end](#order-at-program-end)). The two may be in any modules and declared in any order, so a library may keep what it made from a value that the program holds, and the other way round.
-- **It is never an error on a variable.** Two types that need each other are not ordered by it.
-- **Not ordered:** a local, a field and an argument, which end before what they were made from in ordinary code. So a variable of a module must not be made from a local, which ends first.
+- **The order of two variables is never an error.** Two types that need each other are not ordered by it.
+- **Not ordered:** a local, a field and an argument, which end before what they were made from in ordinary code. Two cases the order cannot mend are errors:
+	- **Fields in the wrong order.** A type has a field that needs `Type`, and holds the `Type` where it is destroyed first: in a field declared after that field, or in a field of its own while the field that needs it is one of its base. The error is at the type, on the field that holds the `Type`, and says which to declare first. "Holds" is through any number of owning fields, bases and type arguments, and an optional field counts.
+
+		```ez
+		object App { var me.mesh Mesh  var me.device Device }       # Error: declare `device` before `mesh`.
+		```
+	- **Nothing to be made from.** A variable of a module, or of a type, needs `Type`, is finalized at the end of the program, and no other such variable of the program holds a `Type`. What it was made from was then a local or an entity, which ends before any variable does. The error is at the variable. It is found for a program, not for a library on its own.
 - **Not known:** which `Type` a value was made from when a program has two. The value goes before both.
 - Nothing is done while the program runs. At its end the same finalizers run, in this order.

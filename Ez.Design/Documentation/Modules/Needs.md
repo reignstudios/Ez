@@ -50,10 +50,10 @@ Without `@needs` the device would go first here, since globals are finalized fro
 
 ## Limits at a glance
 
-- It orders globals and live entities at the end of the program, across modules. It is never an error.
+- It orders globals and live entities at the end of the program, across modules. The order of two globals is never an error.
 - A type that holds both, the needed value in a field declared before the other, needs nothing from outside: fields are destroyed last to first.
 - A `ref`, a weak reference and a raw pointer own nothing and are not counted.
-- Locals, fields and arguments are not ordered: a global must not be made from a local.
+- Locals, fields and arguments are not ordered. Two mistakes there are errors: a type that declares the field holding the `Type` after a field that needs it, and a global that needs a `Type` in a program where no global holds one.
 - A `fini` cannot use a global that needs its own type: that one is already gone.
 - The order is by type: with two devices, a buffer goes before both.
 

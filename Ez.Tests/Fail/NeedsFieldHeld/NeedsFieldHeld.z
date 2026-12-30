@@ -1,0 +1,16 @@
+# The same through other types: a list of meshes that need the device, before a field of a type that holds it.
+object Device { var me.id Int  init() { me.id = 1 } }
+object Buffer @needs(Device) { var me.id Int  init(device Device) { me.id = device.id } }
+object Mesh { var me.vertices Buffer  init(device Device) { me.vertices = Buffer(device) } }
+object Graphics { var me.device Device  init() { me.device = Device() } }
+
+object App
+{
+	var me.meshes List<Mesh>
+	var me.graphics Graphics
+	init() { me.graphics = Graphics() }
+}
+
+var app App
+
+init main() { app = App() }

@@ -1,0 +1,12 @@
+# A variable of a module whose type needs another, in a program where no variable of a module holds one:
+# it was made from a local, which ends first.
+object Device { var me.id Int  init() { me.id = 1 } }
+object Buffer @needs(Device) { var me.id Int  init(device Device) { me.id = device.id }  fini() { me.id = 0 } }
+
+var buffer Buffer
+
+init main()
+{
+	var device = Device()
+	buffer = Buffer(device)
+}

@@ -604,6 +604,7 @@ public class Compiler
 					}
 				}
 			}
+			Needs.validateVariables();
 
 			foreach (var package in packages)
 			{
@@ -645,6 +646,7 @@ public class Compiler
 				if (type == null || type.isWeak() || type.hasPointerMarks()) continue;
 				
 				var owner = type.getTypeDefine()?.getTypeDefine();
+				if (owner != null && !owner.isEntity() && !owner.isAspect()) Needs.addVariable(variable, owner.prepareExitFinalizer() != null);
 				// Aspect globals are the entities' backing arrays; each entity finalizes its own aspects.
 				if (owner == null || owner.isEntity() || owner.isAspect() || owner.prepareExitFinalizer() is not FuncDefine exit) continue;
 				
@@ -664,6 +666,7 @@ public class Compiler
 				if (type.isEntity() && type != ezType_Entity && type.prepareExitFinalizer() != null)
 					module.exitEntities.Add(type);
 
+				Needs.validateFields(type);
 				if (type.definition is CodeScope body) prepareExitRoots(module, body);
 			}
 		}
