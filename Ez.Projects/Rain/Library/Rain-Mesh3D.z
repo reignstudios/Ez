@@ -144,7 +144,7 @@ aspect MeshInstance3D
 	func me.drawTo(pass RenderPass)
 	{
 		if !me.resource {
-			SDL.log("Failed to draw MeshInstance3D: Resource is null")
+			Log.warn("Failed to draw MeshInstance3D: Resource is null")
 			return
 		}
 		

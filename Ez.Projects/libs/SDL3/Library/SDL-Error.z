@@ -1,1 +1,3 @@
-func getError() const C.Char* @C("SDL_GetError")
+# What SDL says about the call that failed last, as a text: "Could not open: `SDL.getError()`".
+func getError() out Text { return Text(getErrorChars()) }
+func getErrorChars() const C.Char* @C("SDL_GetError")

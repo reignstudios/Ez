@@ -10,14 +10,12 @@ init main()
 	var rock = loadMesh(context, "Media/Models/Astroid_001.gltf")
 	
 	var albedoMap = Texture.load(context.device, "Media/Textures/rock_boulder_dry_diff_4k.jpg") !? {
-		SDL.log("Could not load rock albedo: %s", SDL.getError())
-		fatal "AlbedoMap load failed."
+		fault Problem("Could not load the rock albedo map: `SDL.getError()`")
 	}
 	
 	var pipe = RenderPipe(context, true, shaderBasePath, Shaders.Ship, true)
 	var normalMap = Texture.load(context.device, "Media/Textures/rock_boulder_dry_nor_gl_1k.png") !? {
-		SDL.log("Could not load rock normal map: %s", SDL.getError())
-		fatal "NormalMap load failed."
+		fault Problem("Could not load the rock normal map: `SDL.getError()`")
 	}
 	
 	var sampler = SamplerResource(context.device) !?
@@ -153,7 +151,7 @@ func run(
 	var rockPipe ComputePipe? = nil
 	var pipeline SDL.GPUComputePipeline* = nil
 	if computeRockField {
-		rockPipe = ComputePipe(device, shaderBasePath, Shaders.RockField) !? fatal "Rock compute failed."
+		rockPipe = ComputePipe(device, shaderBasePath, Shaders.RockField)
 		pipeline = rockPipe.gpu
 		usage += SDL.gpu_bufferusage_compute_storage_write
 	}
@@ -240,7 +238,7 @@ func flightLoop(
 		if fullscreen.justPressed() {
 			var flags = SDL.getWindowFlags(context.window)
 			if !SDL.setWindowFullscreen(context.window, (flags & SDL.window_fullscreen) == 0) {
-				SDL.log("Could not toggle fullscreen: %s", SDL.getError())
+				Log.warn("Could not toggle fullscreen: `SDL.getError()`")
 			}
 		}
 		

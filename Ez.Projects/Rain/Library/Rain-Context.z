@@ -23,29 +23,28 @@ object Context
 		me.device = nil
 		
 		if SDL.initialize(SDL.init_video) == false {
-			SDL.log("Failed to initialize SDL: %s", SDL.getError())
-			fault Problem("SDL initialize failed.")
+			fault Problem("Failed to initialize SDL: `SDL.getError()`")
 		}
 		
 		me.window = SDL.createWindow(me.name, w, h, flags)
 		if me.window == nil {
-			SDL.log("CreateWindow failed: %s", SDL.getError())
-			fault Problem("SDL create window failed.")
+			fault Problem("Failed to create the window: `SDL.getError()`")
 		}
 		
 		me.device = SDL.createGPUDevice(SDL.gpu_shaderformat_spirv, true, nil)
 		if me.device == nil {
-			SDL.log("GPUCreateDevice failed: %s", SDL.getError())
+			var reason = SDL.getError()     # Before the cleanup, which may fail too.
 			SDL.destroyWindow(me.window)
-			fault Problem("SDL create device failed.")
+			fault Problem("Failed to create the GPU device: `reason`")
 		}
 		
 		if SDL.claimWindowForGPUDevice(me.device, me.window) != true {
-			SDL.log("GPUClaimWindow failed: %s", SDL.getError())
+			var reason = SDL.getError()
 			SDL.destroyGPUDevice(me.device)
 			SDL.destroyWindow(me.window)
-			fault Problem("SDL claim window failed.")
+			fault Problem("Failed to claim the window for the GPU device: `reason`")
 		}
+		
 		if closedDevice == me.device { closedDevice = nil }     # A new device at the address of an old one.
 		
 		me.seenSize = ViewSize(w, h)
@@ -76,10 +75,11 @@ object Context
 	func me.update()
 	{
 		if !me.justResized() { return }
+		
 		var size = me.getViewSize()
 		if size.width < 1 or size.height < 1 { return }     # Minimized: no view to fit.
-		all camera Camera3D
-		{
+		
+		all camera Camera3D {
 			if camera.window == me.window { camera.resize(size) }
 		}
 	}

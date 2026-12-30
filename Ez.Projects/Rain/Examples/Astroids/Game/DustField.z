@@ -35,7 +35,7 @@ piece Dust
 		me.elapsed = 0
 		me.accumulator = 0
 		me.initialized = false
-		me.compute = ComputePipe(device, "bin/Shaders", Shaders.Dust) !? fail
+		me.compute = ComputePipe(device, "bin/Shaders", Shaders.Dust)
 		me.graphics = createGraphics(context)
 		
 		var bytes UInt32 = particleCount * 3 * UInt32::Vec4.memSize

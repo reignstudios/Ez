@@ -445,6 +445,10 @@ public class Call : Bracket
 						);
 					
 					var isNil = source is Literal { token.kind: Token.Kind.NoneLiteral };
+
+					// A `+` chain or a formatted literal is a new text: the parameter takes it over.
+					if (source is BinaryOperator && BinaryOperator.isPlainText(paramTypeName) && BinaryOperator.isFreshText(source))
+						producesOwnership = true;
 					
 					if (source is not (CopyAction or TakeAction) && !producesOwnership && !isNil)
 					{

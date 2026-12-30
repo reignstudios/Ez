@@ -1,0 +1,38 @@
+# A `+` chain or a formatted literal is a new text, so an `in` parameter takes it over: nothing is copied and no `var` is needed.
+error Trouble
+{
+	var me.message Text
+	init(in message Text) { me.message = message }
+}
+
+object Holder
+{
+	var me.name Text
+	init(in name Text) { me.name = name }
+}
+
+func keep(in text Text) Int
+{
+	var count = Int::text.count
+	free text
+	return count
+}
+
+func risky(n Int)
+{
+	if n > 2 { fault Trouble("too many: `n` of `n + 1`") }
+}
+
+init main()
+{
+	var n = 5
+	var holder = Holder("a `n` b")
+	if holder.name != "a 5 b" { C.Lib.exit(1) }
+	if keep("x" + holder.name) != 6 { C.Lib.exit(2) }
+	var i = 0
+	for i < 200000 { i += keep("count `i`") - keep("count `i`") + 1 }
+	risky(n) !! e Trouble {
+		if e.message != "too many: 5 of 6" { C.Lib.exit(3) }
+		IO.print(e.message)
+	}
+}

@@ -167,8 +167,7 @@ tuple RenderStep
 		me.device = context.device
 		me.commandBuffer = SDL.acquireGPUCommandBuffer(context.device)
 		if !me.commandBuffer {
-			SDL.log("AcquireGPUCommandBuffer failed: %s", SDL.getError())
-			fault Problem("Failed to acquire CommandBuffer.")
+			fault Problem("Failed to acquire a command buffer: `SDL.getError()`")
 		}
 		
 		# SDL fills these three in.
@@ -176,9 +175,9 @@ tuple RenderStep
 		me.width = 0
 		me.height = 0
 		if !SDL.waitAndAcquireGPUSwapchainTexture(me.commandBuffer, context.window, me.swapchainTexture, me.width, me.height) {
-			SDL.log("WaitAndAcquireGPUSwapchainTexture failed: %s", SDL.getError())
+			var reason = SDL.getError()
 			SDL.cancelGPUCommandBuffer(me.commandBuffer)
-			fault Problem("Failed to acquire SwapchainTexture.")
+			fault Problem("Failed to acquire the swapchain texture: `reason`")
 		}
 		
 		# No texture is not an error. The command buffer is still submitted, as SDL asks after an acquire.

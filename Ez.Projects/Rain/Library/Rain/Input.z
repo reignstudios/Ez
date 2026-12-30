@@ -132,7 +132,7 @@ func useGamepads()
 {
 	if gamepadsStarted { return }
 	gamepadsStarted = true
-	if !SDL.initSubSystem(SDL.init_gamepad) { SDL.log("Gamepads are not available: %s", SDL.getError()) }
+	if !SDL.initSubSystem(SDL.init_gamepad) { Log.warn("Gamepads are not available: `SDL.getError()`") }
 }
 
 # SDL has y down from the top of the window.

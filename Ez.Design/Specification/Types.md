@@ -170,6 +170,7 @@ struct V3D<T>
 - **New text held by the compiler**: a new `Text` (a constructor result, an `out` result, a `+` chain, a formatted literal) may be used in four places without a `var`. The compiler owns it and drops it, on a failure exit as well.
 	- An operand of `+`, `+=`, `==` or `!=`: dropped when the operation is done.
 	- An argument to a borrowing parameter (`greet(a + b)`) or to a `const C.Char*` parameter (`IO.print(a + b)`): dropped when the call returns. The call must not return a borrow (a `ref` or unmarked `piece`/`tuple`, a raw pointer, or a tuple that holds a `ref`), which could refer to it.
+	- Given to an `in` parameter (`Problem("Failed: `reason`")`) it is the fresh owner the parameter takes over, as a constructor result is: nothing is held, copied or dropped by the caller.
 	- A `ref` declaration (`ref x = a + b`): a hidden `var` in the same scope owns it, and it is dropped at scope exit like any `var`. Re-aiming `x` does not drop it earlier.
 	- This is the exception to "the compiler never creates hidden temporaries to hold an owner" in [Bindings.md](Bindings.md). It is granted to `Text` only.
 
