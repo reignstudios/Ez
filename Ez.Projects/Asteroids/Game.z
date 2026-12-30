@@ -13,14 +13,10 @@ init main()
 	ref mesh = Assets.Meshes.get("Media/Models/PlayerShip_001.glb")
 	ref rock = Assets.Meshes.get("Media/Models/Astroid_001.gltf")
 	
-	var albedoMap = Texture.load(context.device, "Media/Textures/rock_boulder_dry_diff_4k.jpg") !? {
-		fault Problem("Could not load the rock albedo map: `SDL.getError()`")
-	}
+	ref albedoMap = Texture.Files.get("Media/Textures/rock_boulder_dry_diff_4k.jpg")
+	ref normalMap = Texture.Files.get("Media/Textures/rock_boulder_dry_nor_gl_1k.png")
 	
 	var pipe = RenderPipe(context, true, shaderBasePath, Shaders.Ship, true)
-	var normalMap = Texture.load(context.device, "Media/Textures/rock_boulder_dry_nor_gl_1k.png") !? {
-		fault Problem("Could not load the rock normal map: `SDL.getError()`")
-	}
 	
 	var sampler = SamplerResource(context.device) !?
 		fatal "Sampler resource failed."

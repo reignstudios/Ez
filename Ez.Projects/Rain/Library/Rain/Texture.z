@@ -35,6 +35,24 @@ piece Image
 	fini() { destroy(me.surface) }
 }
 
+# An image file as a texture, loaded once and kept by Rain: `Texture.Files.get("Rock.png").gpu`.
+# A file that is missing or cannot be read is a fault, with the path.
+object File
+{
+	var me.texture TextureResource
+	var me.gpu SDL.GPUTexture*
+	
+	init(context Context, path Text)
+	{
+		me.texture = load(context.device, path) !? {
+			fault Problem("Could not load the texture '`path`': `SDL.getError()`")
+		}
+		me.gpu = me.texture.gpu
+	}
+}
+
+module Files = Resources<File>
+
 # Loads an image file into a mipmapped GPU texture.
 func load(device SDL.GPUDevice*, path const C.Char*) out TextureResource
 {

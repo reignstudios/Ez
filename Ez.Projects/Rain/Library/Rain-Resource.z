@@ -205,3 +205,50 @@ object ComputePipe @needs(Context)
 
 	fini() { if isOpen(me.device) { SDL.releaseGPUComputePipeline(me.device, me.gpu) } }
 }
+
+# What Rain loads from files and keeps for the program, each file once: `module Meshes = Resources<MeshFile>`
+# in 'Rain/Assets.z', and then `Assets.Meshes.get("Rock.gltf")` anywhere. It loads on `Rain.context`, and is
+# destroyed before it.
+#
+# One table of loaded files for a type. `T` is made from a context and a path: `T(context, path)`.
+module Resources<T>
+{
+	# The files are a chain, the last loaded first. A `List<Entry>` would be the plain form; see `first`.
+	object Entry
+	{
+		var me.path Text
+		var me.item T
+		var me.next Entry?
+		
+		init(path Text)
+		{
+			me.path = copy path
+			me.next = nil
+			me.item = T(context, path)
+		}
+	}
+	
+	# TODO: a `List<Entry>`. A list of a type of this module is written into the module of `List`, which then
+	# counts as using this module, and so does Rain, which uses `List`. The table could then be destroyed
+	# after `Rain.context`, and `@needs(Context)` refuses it ('TODO.md', where a generic type is emitted).
+	var first Entry? = nil
+	var loaded Count @private = 0
+	
+	func get(path Text) ref T
+	{
+		ref entry = first
+		for entry != nil {
+			if entry.path == path { return entry.item }
+			entry = entry.next
+		}
+		
+		out added = Entry(path)
+		added.next = take first
+		first = take added
+		loaded += 1
+		return first.item
+	}
+	
+	# How many files are loaded.
+	func count() Count { return loaded }
+}
