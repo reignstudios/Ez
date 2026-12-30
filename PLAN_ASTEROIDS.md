@@ -47,7 +47,7 @@ Ordered by how much of the port waits on it.
 
 1. **Instances from an `all` loop.** `MeshCache3D` keeps one draw per node, and `Model.draw` makes one draw call each. 2048 rocks need one call. Wanted: a batch that an `all` loop fills with one small struct per entity, that uploads once, and that is drawn as instances. The game's own code is the template (`Game.z` says "PLANNED: expose CPU-uploaded instancing as a general Rain feature").
 	- Open: is the instance a fixed struct of Rain (place, scale, color) or the user's own, with the shader to match? The game's is its own.
-	- To probe: the cost of 2048 entities in an `all` loop against the `Block` loop of today.
+	- Probed: 2048 entities in an `all` loop cost the same as the `Block` loop of today (section 7).
 2. **A place in the frame before the pass.** Uploads and compute dispatches must come before `step.begin`. Today the game orders them by hand. `RenderStep` wants named phases, or the batch and the particle types do their own upload when asked.
 3. **GPU particles as a Rain type.** `SmokeTrail.Trail` moves into Rain nearly as it is. The shaders stay with the game.
 4. **A material.** Textures and a sampler bound by hand today. `Rain/Texture.z` loads a texture; nothing ties textures, sampler and pipe together.
@@ -85,14 +85,49 @@ What happens today: every rock is uploaded and drawn every frame. Nothing is cul
 The target, one stage at a time:
 
 1. **Submit** (CPU). An `all` loop writes one small instance per rock into a mapped transfer buffer: place, scale, rotation, and a word of flags or color. One upload a frame.
-	- To measure first: the `all` loop over 2048 entities against today's loop over a `Block`.
+	- Measured: the `all` loop over 2048 entities costs the same as today's loop over a `Block` (below).
 	- Later, if the upload shows in a profile: send only the rocks that changed, or send motion and let compute integrate between two CPU updates. Not before it is measured.
 2. **Cull** (compute). A compute pass reads the instances and the six planes of the camera, tests a bounding sphere each, and writes the visible ones to a second buffer, packed, with their count.
-	- To probe first: a counter shared by the work items (an atomic add in a storage buffer) from a shader written in Ez. If that is not there yet, the fallback is to mark a culled instance (scale 0) and let the vertex stage throw it away, which saves the pixels and not the vertices.
+	- Probed: a counter shared by the work items (an atomic add in a storage buffer) cannot be written in an Ez shader yet (below, with a draft of the feature). Until it can, the fallback is to mark a culled instance (scale 0) and let the vertex stage throw it away, which saves the pixels and not the vertices.
 3. **Draw** (indirect). The count goes into an indirect buffer that the draw reads, so the CPU never learns it and never waits for it. `SDL_DrawGPUIndexedPrimitivesIndirect` is not wrapped in the SDL library yet; `gpu_bufferusage_indirect` is.
 4. **Later, in this order when needed**: level of detail picked in the same compute pass (one indirect draw per level), sorting front to back, shadows.
 
 In Rain this is one type that owns the three buffers and the two pipelines, with the game giving the instance struct and the shaders. That is 4.1 and 4.2 of this plan grown by one stage.
+
+### Measured and probed on 2026-12-30
+
+**The `all` loop costs nothing over the `Block` loop.** A program outside the repository ran the game's rock loop (move, wrap, rotate, write the instance) for 2048 rocks, 2000 frames, three ways. Microseconds a frame, on Philip's Windows machine:
+
+| | plain build | `-fast` |
+|---|---|---|
+| `Block<RockMotion>`, as the game does today | 420 to 465 | 110 to 114 |
+| Entities, one aspect (`all rock Motion`) | 427 to 476 | 111 to 115 |
+| Entities, two aspects joined (`all rock Motion, spin Spin`) | 422 | 118 to 120 |
+
+- So 7.1 stands as planned, and phase C is not a risk for speed. The loop is a tenth to a half of a millisecond either way; most of it is the arithmetic (a quaternion and three `atan`/`asin` a rock), not how the rocks are stored.
+- Not measured: entities of several types in one loop, entities that come and go while it runs, and the upload itself.
+- Seen in passing: the plain build is slower than `-debug` here (about 465 against 270). Not looked into.
+
+**A shader written in Ez has no shared counter.** A stage reaches a buffer only through `get` and `set` of a whole record (`Shaders.md`, "Buffers and textures"), and nothing in the compiler writes an atomic operation. Two work items that both add to a count would lose adds. So the packed cull of 7.2 needs a small language and library feature first. A draft of the rule, to be agreed before any compiler work:
+
+```ez
+var drawn GPU.Counters                          # A buffer of `UInt32`.
+
+func comp(index GPU.WorkIndex)
+{
+	...
+	if visible {
+		var slot = drawn.add(1, 1)              # Adds 1 to counter 1, and gives what it held before.
+		visibleRocks.set(Int32::slot, rock)
+	}
+}
+```
+
+- `GPU.Counters` is a buffer of `UInt32`. `add(index, amount)` adds and gives the value from before the add, and is safe when many work items do it at once. `get` and `set` are as on a buffer. Only a compute stage calls `add`.
+- In the program it is a plain add on memory, as `Buffer<T>.get` is a plain read.
+- In the shader it is `atomicAdd` on a member of a storage block. From what I know SDL's shader path carries that to Vulkan, Direct3D 12 and Metal; that is not tested here.
+- **One feature serves 7.2 and 7.3**: the five numbers an indirect draw reads are a `Counters` buffer, and counter 1 is its instance count. The cull pass counts straight into the draw, and the CPU sets it back to 0 each frame with the upload.
+- Until it exists, the fallback of 7.2 (scale 0 for a culled rock) works with what is there, and so does an indirect draw with a count the CPU writes.
 
 ## 8. The editing path, as planned
 
@@ -136,7 +171,7 @@ Particles (4.3) move into Rain in phase B or beside C; nothing waits on them.
 
 What a new session cannot know from the code alone.
 
-**State.** Nothing of this plan is built. All four questions of section 10 are open, and Philip has not seen the phases of section 9 before this file was written, so they are a proposal. The first thing to do is to ask him about section 10, points 1 and 3, since they decide where phase A happens.
+**State.** Nothing of this plan is built. The two probes of section 7 are done and written there; the counter for the cull pass is a draft that Philip has not agreed to. All four questions of section 10 are open, and Philip has not seen the phases of section 9 before this file was written, so they are a proposal. The first thing to do is to ask him about section 10, points 1 and 3, since they decide where phase A happens.
 
 **The game today.** `Ez.Projects/Rain/Examples/Astroids`, built with `ez build Game` in that folder, from PowerShell (anything that builds C). Its window is not resizable. It needs `glslangValidator` for the shaders and Assimp from `Ez.Projects/libs`. A missing media file or shader now ends as `Unhandled fault: Problem: <what SDL says>`.
 
