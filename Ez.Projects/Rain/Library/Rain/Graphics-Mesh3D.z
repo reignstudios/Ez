@@ -23,32 +23,72 @@ object MeshShader
 	}
 }
 
-# The meshes loaded from model files, each once: `Meshes.get("Media/Models/Rock.gltf")`. Assimp reads the files
-# ('libs/Assimp').
-module Meshes = Resources<Mesh3D>
+# The meshes loaded from model files, each once for a shader: `Meshes.get("Media/Models/Rock.gltf", Shaders.Rock)`.
+# Assimp reads the files ('libs/Assimp').
+module Meshes
+{
+	object Entry
+	{
+		var me.path Text
+		var me.layout Int32
+		var me.item Mesh3D
+		
+		init(path Text, shader Ez.GPU.Shader)
+		{
+			me.path = copy path
+			me.layout = shader.vertexLayout()
+			me.item = Mesh3D(path, shader)
+		}
+	}
+	
+	var entries List<Entry>
+	
+	func get(path Text, shader Ez.GPU.Shader) ref Mesh3D
+	{
+		var layout = shader.vertexLayout()
+		for entry = entries.each() {
+			if entry.layout == layout and entry.path == path { return entry.item }
+		}
+		
+		entries.add(Entry(path, shader))
+		return entries[entries.count - 1].item
+	}
+	
+	# How many meshes are loaded.
+	func count() Count { return entries.count }
+}
 
+# A mesh is made for a shader: its vertices are the struct the shader's `vert` takes. Drawing it in a pass
+# whose shader takes other vertices is a fault.
 object Mesh3D
 {
 	var me.vertexBuffer Buffer
 	var me.indexBuffer Buffer
 	var me.indexCount UInt32
-	var me.vertexSize UInt32 # Of one vertex, which the shader it is drawn with must take.
+	var me.vertexLayout Int32 # Of the shader it was made for.
+	var me.vertices Text      # The same, in words.
 
-	# From `vertexCount` vertices of `vertexSize` bytes each: an array of the struct the shader's `vert` takes.
-	init(vertices C.Void*, vertexCount UInt32, vertexSize UInt32, indices UInt16[], indexCount UInt32)
+	# From `vertexCount` vertices: an array of the struct the `vert` of `shader` takes.
+	#
+	#	var mesh = Mesh3D(Shaders.VertColor, vertices, 3, indices, 3)
+	init(shader Ez.GPU.Shader, vertices C.Void*, vertexCount UInt32, indices UInt16[], indexCount UInt32)
 	{
+		var vertexSize = vertexCount * UInt32::shader.vertexSize()
 		var indexSize = indexCount * UInt32::UInt16.memSize
-		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, vertexCount * vertexSize)
+		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, vertexSize)
 		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, indexSize)
 		me.indexCount = indexCount
-		me.vertexSize = vertexSize
-		me.vertexBuffer.write(vertices, vertexCount * vertexSize)
+		me.vertexLayout = shader.vertexLayout()
+		me.vertices = describeVertices(shader)
+		me.vertexBuffer.write(vertices, vertexSize)
 		me.indexBuffer.write(indices, indexSize)
 	}
 	
-	# The first mesh of a model file, with the vertices of `StandardVertex3D`: at most 65536 of them.
-	# A file that is missing or cannot be read is a fault, with the path. `Meshes.get(path)` loads a file once.
-	init(path Text)
+	# The first mesh of a model file, with the vertices `shader` takes: at most 65536 of them. Each input of
+	# the shader is filled by its name: `position`, `normal`, `tangent` (with the handedness in `w`), `uv`,
+	# and `color`, which is white. Another name is a fault, and so is a file that is missing or cannot be read.
+	# `Meshes.get(path, shader)` loads a file once.
+	init(path Text, shader Ez.GPU.Shader)
 	{
 		var flags = Assimp.triangulate + Assimp.generateNormals + Assimp.calculateTangentSpace
 		var imported = ImportedScene(path, flags)
@@ -58,37 +98,19 @@ object Mesh3D
 		var mesh const Assimp.Mesh* = scene.meshes[0]
 		if !usable(mesh) { fault Problem("The mesh of '`path`' cannot be used: it needs normals, triangles and at most 65536 vertices.") }
 		
-		var vertexBlock = Block<StandardVertex3D>(mesh.vertexCount)
+		var vertexSize = UInt32::shader.vertexSize()
+		var vertexBlock = Block<UInt8>(Count::(mesh.vertexCount * vertexSize))
 		var indexBlock = Block<UInt16>(mesh.faceCount * 3)
-		var vertices StandardVertex3D[] = vertexBlock.items
 		var indices UInt16[] = indexBlock.items
 		
-		var textureCoords const Assimp.Vector3D[] = mesh.textureCoords[0]
-		
-		for i = UInt32.countTo(mesh.vertexCount)
-		{
-			var vertex const Assimp.Vector3D* = mesh.vertices[i]
-			var normal const Assimp.Vector3D* = mesh.normals[i]
-			vertices[i].position = Vec3(vertex.x, vertex.y, vertex.z)
-			vertices[i].normal = Vec3(normal.x, normal.y, normal.z)
-			vertices[i].tangent = Vec4(0, 0, 0, 1)
-			vertices[i].uv = Vec2(0, 0)
-			
-			if textureCoords {
-				var uv const Assimp.Vector3D* = textureCoords[i]
-				vertices[i].uv = Vec2(uv.x, uv.y)
+		for index = Int32.countTo(shader.vertexInputCount()) {
+			var input = shader.vertexInput(index)
+			var name = shader.vertexInputName(index)
+			var channel = channelOf(name)
+			if channel == MeshChannel.none or input.kind != Ez.GPU.NumberKind.decimal {
+				fault Problem("The shader takes `name` in a vertex, which a model file does not give ('`path`'). It gives position, normal, tangent, uv and color, as decimals.")
 			}
-			
-			if mesh.tangents and mesh.bitangents
-			{
-				var tangent const Assimp.Vector3D* = mesh.tangents[i]
-				var bitangent const Assimp.Vector3D* = mesh.bitangents[i]
-				var tangentVector = Vec3(tangent.x, tangent.y, tangent.z)
-				var bitangentVector = Vec3(bitangent.x, bitangent.y, bitangent.z)
-				var handedness Num = 1
-				if vertices[i].normal.cross(tangentVector).dot(bitangentVector) < 0 { handedness = -1 }
-				vertices[i].tangent = Vec4(tangent.x, tangent.y, tangent.z, handedness)
-			}
+			fillChannel(mesh, channel, vertexBlock.items, vertexSize, UInt32::input.offset, input.count)
 		}
 		
 		for i = UInt32.countTo(mesh.faceCount)
@@ -99,7 +121,7 @@ object Mesh3D
 			indices[i * 3 + 2] = UInt16::face.indices[2]
 		}
 		
-		me(vertices, mesh.vertexCount, UInt32::StandardVertex3D.memSize, indices, mesh.faceCount * 3)
+		me(shader, vertexBlock.items, mesh.vertexCount, indices, mesh.faceCount * 3)
 	}
 	
 	# One of the shapes Rain brings, with a color at each vertex: for `Shaders.VertColor`.
@@ -108,12 +130,12 @@ object Mesh3D
 		var vertexBlock = Block<Shaders.VertColor.Vertex>(Count::preset.vertexCount)
 		var indexBlock = Block<UInt16>(Count::preset.indexCount)
 		preset.write(vertexBlock.items, indexBlock.items)
-		me(vertexBlock.items, preset.vertexCount, UInt32::Shaders.VertColor.Vertex.memSize, indexBlock.items, preset.indexCount)
+		me(Shaders.VertColor, vertexBlock.items, preset.vertexCount, indexBlock.items, preset.indexCount)
 	}
 	
 	func me.bindTo(pass RenderPass)
 	{
-		pass.expect(me.vertexSize)
+		pass.expect(me.vertexLayout, me.vertices)
 		var vertexBinding = SDL.GPUBufferBinding(me.vertexBuffer.gpu, 0)
 		var indexBinding = SDL.GPUBufferBinding(me.indexBuffer.gpu, 0)
 		SDL.bindGPUVertexBuffers(pass.renderPass, 0, vertexBinding, 1)
@@ -308,10 +330,3 @@ struct MeshPreset3D
 	}
 }
 
-struct StandardVertex3D
-{
-	var me.position Ez.Math.Vec3
-	var me.normal Ez.Math.Vec3
-	var me.tangent Ez.Math.Vec4
-	var me.uv Ez.Math.Vec2
-}

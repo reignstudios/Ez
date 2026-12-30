@@ -35,9 +35,9 @@ init main()
 func flightLoop()
 {
 	# Each model file is loaded once and kept by Rain.
-	ref mesh = Meshes.get("Media/Models/PlayerShip_001.glb")
-	ref rock = Meshes.get("Media/Models/Astroid_001.gltf")
-	ref projectile = Meshes.get("Media/Models/Projectile_Laser_001.glb")
+	ref mesh = Meshes.get("Media/Models/PlayerShip_001.glb", Shaders.Ship)
+	ref rock = Meshes.get("Media/Models/Astroid_001.gltf", Shaders.Ship)
+	ref projectile = Meshes.get("Media/Models/Projectile_Laser_001.glb", Shaders.Ship)
 	
 	var flight = Player.Flight()
 	var previous = SDL.getTicks()

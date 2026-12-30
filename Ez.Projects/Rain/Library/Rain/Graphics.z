@@ -25,6 +25,19 @@ func vertexInputsOf(shader Ez.GPU.Shader, buffers SDL.GPUVertexBufferDescription
 	return SDL.GPUVertexInputState(buffers, 1, attributes, UInt32::count)
 }
 
+# The vertices a shader takes, in words: "position 3 at 0, uv 2 at 12 (20 bytes)". For messages.
+func describeVertices(shader Ez.GPU.Shader) out Text
+{
+	var said = ""
+	for index = Int32.countTo(shader.vertexInputCount()) {
+		var input = shader.vertexInput(index)
+		said = "`said``shader.vertexInputName(index)` `input.count` at `input.offset`, "
+	}
+	return "`said``shader.vertexSize()` bytes in all"
+}
+
+func vertexLayoutOf(shader Ez.GPU.Shader) Int32 { return shader.vertexLayout() }
+
 func vertexFormatOf(input Ez.GPU.VertexInput) SDL.GPUVertexElementFormat
 {
 	if input.kind == Ez.GPU.NumberKind.signed {

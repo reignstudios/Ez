@@ -7,8 +7,8 @@ piece RenderPipe
 	var me.depthWidth UInt32
 	var me.depthHeight UInt32
 		
-	# The size of one vertex of the shader, which a mesh drawn with the pipe must have.
-	var me.vertexSize UInt32
+	# The vertex layout of the shader, which a mesh drawn with the pipe must be made for.
+	var me.vertexLayout Int32
 	
 	# A pipe for 3D: `RenderPipe(Shaders.VertColor)`. Drawn with depth, and faces that look away are left out.
 	# The shader module gives the files of its stages, what each binds, and what a vertex is made of.
@@ -17,7 +17,7 @@ piece RenderPipe
 		me.depth = nil
 		me.depthWidth = 0
 		me.depthHeight = 0
-		me.vertexSize = UInt32::shader.vertexSize()
+		me.vertexLayout = shader.vertexLayout()
 		me.pipeline = graphicsPipeOf(shader, true)
 		me.resizeDepth()
 	}
@@ -28,7 +28,7 @@ piece RenderPipe
 		me.depth = nil
 		me.depthWidth = 0
 		me.depthHeight = 0
-		me.vertexSize = UInt32::shader.vertexSize()
+		me.vertexLayout = shader.vertexLayout()
 		me.pipeline = graphicsPipeOf(shader, false)
 	}
 
@@ -167,20 +167,20 @@ tuple RenderStep
 tuple RenderPass
 {
 	var me.renderPass SDL.GPURenderPass*
-	var me.vertexSize UInt32 # Of the pipe's shader.
+	var me.vertexLayout Int32 # Of the pipe's shader.
 	
-	# Faults when a mesh is not made of the vertices the shader of the pass takes. It is told by the size of
-	# a vertex, so two layouts of one size are not told apart.
-	func me.expect(vertexSize UInt32)
+	# Faults when a mesh was not made for the vertices the shader of the pass takes: `layout` is the
+	# `vertexLayout()` of the shader the mesh was made for, and `made` says what that is.
+	func me.expect(layout Int32, made Text)
 	{
-		if vertexSize != me.vertexSize {
-			fault Problem("A mesh with vertices of `vertexSize` bytes is drawn with a shader whose vertex stage takes `me.vertexSize`.")
+		if layout != me.vertexLayout {
+			fault Problem("A mesh is drawn with a shader that takes other vertices than it was made for. The mesh has: `made`. Make it for the shader of the pipe.")
 		}
 	}
 	
 	init(pipe RenderPipe, step RenderStep)
 	{
-		me.vertexSize = pipe.vertexSize
+		me.vertexLayout = pipe.vertexLayout
 		me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, 1, step.depthTargetInfo)
 		SDL.bindGPUGraphicsPipeline(me.renderPass, pipe.pipeline.gpu)
 	}
@@ -188,7 +188,7 @@ tuple RenderPass
 	# A pass with no depth target, for a 2D pipe. After `step.begin(pipe, clearColor, false)`.
 	init(pipe RenderPipe, step RenderStep, useDepth Bool)
 	{
-		me.vertexSize = pipe.vertexSize
+		me.vertexLayout = pipe.vertexLayout
 		if useDepth { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, 1, step.depthTargetInfo) }
 		else { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, 1, nil) }
 		SDL.bindGPUGraphicsPipeline(me.renderPass, pipe.pipeline.gpu)

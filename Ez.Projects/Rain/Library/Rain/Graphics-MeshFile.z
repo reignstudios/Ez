@@ -1,4 +1,4 @@
-# Reading a model file with Assimp, for `Mesh3D(path)`.
+# Reading a model file with Assimp, for `Mesh3D(path, shader)`.
 
 func usable(mesh const Assimp.Mesh*) Bool
 {
@@ -37,4 +37,64 @@ piece ImportedScene
 	}
 	
 	fini() { Assimp.releaseImport(me.scene) }
+}
+
+# What a model file gives for each vertex. An input of a shader takes one of them by its name.
+enum MeshChannel { none  position  normal  tangent  uv  color }
+
+func channelOf(name Text) MeshChannel
+{
+	if name == "position" { return MeshChannel.position }
+	if name == "normal" { return MeshChannel.normal }
+	if name == "tangent" { return MeshChannel.tangent }
+	if name == "uv" { return MeshChannel.uv }
+	if name == "color" { return MeshChannel.color }
+	return MeshChannel.none
+}
+
+# One channel of one vertex, as four numbers. What the file does not have is zero, with `w` of a tangent and
+# every part of a color at one.
+func channelValue(mesh const Assimp.Mesh*, channel MeshChannel, i UInt32) Vec4
+{
+	if channel == MeshChannel.position {
+		var vertex const Assimp.Vector3D* = mesh.vertices[i]
+		return Vec4(vertex.x, vertex.y, vertex.z, 1)
+	}
+	if channel == MeshChannel.normal {
+		var normal const Assimp.Vector3D* = mesh.normals[i]
+		return Vec4(normal.x, normal.y, normal.z, 0)
+	}
+	if channel == MeshChannel.uv {
+		var coords const Assimp.Vector3D[] = mesh.textureCoords[0]
+		if !coords { return Vec4(0, 0, 0, 0) }
+		var uv const Assimp.Vector3D* = coords[i]
+		return Vec4(uv.x, uv.y, 0, 0)
+	}
+	if channel == MeshChannel.tangent {
+		if !mesh.tangents or !mesh.bitangents { return Vec4(0, 0, 0, 1) }
+		var normal const Assimp.Vector3D* = mesh.normals[i]
+		var tangent const Assimp.Vector3D* = mesh.tangents[i]
+		var bitangent const Assimp.Vector3D* = mesh.bitangents[i]
+		var normalVector = Vec3(normal.x, normal.y, normal.z)
+		var tangentVector = Vec3(tangent.x, tangent.y, tangent.z)
+		var bitangentVector = Vec3(bitangent.x, bitangent.y, bitangent.z)
+		var handedness Num = 1
+		if normalVector.cross(tangentVector).dot(bitangentVector) < 0 { handedness = -1 }
+		return Vec4(tangent.x, tangent.y, tangent.z, handedness)
+	}
+	return Vec4(1, 1, 1, 1)
+}
+
+# Writes one channel into every vertex: `count` numbers at `offset` of each, in vertices of `vertexSize` bytes.
+func fillChannel(mesh const Assimp.Mesh*, channel MeshChannel, vertices UInt8[], vertexSize UInt32, offset UInt32, count Int32)
+{
+	var start = UIntPtr::vertices
+	for i = UInt32.countTo(mesh.vertexCount) {
+		var value = channelValue(mesh, channel, i)
+		var numbers = C.Float[]::(start + UIntPtr::(i * vertexSize + offset))
+		numbers[0] = value.x
+		if count > 1 { numbers[1] = value.y }
+		if count > 2 { numbers[2] = value.z }
+		if count > 3 { numbers[3] = value.w }
+	}
 }

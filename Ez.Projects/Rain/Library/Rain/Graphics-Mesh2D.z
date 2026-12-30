@@ -5,7 +5,8 @@ object Mesh2D
 	var me.vertexBuffer Buffer
 	var me.indexBuffer Buffer
 	var me.indexCount UInt32
-	var me.vertexSize UInt32
+	var me.vertexLayout Int32
+	var me.vertices Text
 	
 	init()
 	{
@@ -31,14 +32,15 @@ object Mesh2D
 		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, vertexSize)
 		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, indexSize)
 		me.indexCount = 6
-		me.vertexSize = GPU.sizeof(Shaders.Sprite.Vertex)
+		me.vertexLayout = vertexLayoutOf(Shaders.Sprite)
+		me.vertices = describeVertices(Shaders.Sprite)
 		me.vertexBuffer.write(verts, vertexSize)
 		me.indexBuffer.write(indices, indexSize)
 	}
 	
 	func me.bindTo(pass RenderPass)
 	{
-		pass.expect(me.vertexSize)
+		pass.expect(me.vertexLayout, me.vertices)
 		var vertexBinding = SDL.GPUBufferBinding(me.vertexBuffer.gpu, 0)
 		var indexBinding = SDL.GPUBufferBinding(me.indexBuffer.gpu, 0)
 		SDL.bindGPUVertexBuffers(pass.renderPass, 0, vertexBinding, 1)
