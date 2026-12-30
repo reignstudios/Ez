@@ -8,6 +8,7 @@ var material Material                           # The ship, the rocks and the sh
 var rockPipe ComputePipe                        # Turns the rocks, on the GPU.
 var rockBatch InstanceBatch<Rocks.Instance>     # One record for each rock, written every frame.
 var rockVisible Buffer                          # The rocks in view, packed by the compute stage.
+var crateMesh Mesh3D
 var rockRoom UInt32 = 0                         # How many rocks the two buffers above have room for.
 var rockDraw IndirectDraw                       # How many of them there are, counted on the GPU.
 var dust DustField.Dust
@@ -26,6 +27,10 @@ init main()
 	
 	rockPipe = ComputePipe(Shaders.RockField)
 	fitRocks(Rocks.count)
+	
+	# No gravity out here: a body moves when something pushes it.
+	Physics.open(Vec3.zero)
+	crateMesh = Crates.cubeMesh()
 	rockDraw = IndirectDraw(true)
 	
 	dust = DustField.Dust()
@@ -62,6 +67,7 @@ func flightLoop()
 	moreRocks.map(Input.Key.enter)
 	
 	Rocks.scatter(flight.camera)
+	Crates.stack(flight.position + flight.basis.z * 60.0)
 	
 	# Game loop.
 	for {
@@ -104,6 +110,7 @@ func flightLoop()
 		var shipModel = Mat4(flight.position, flight.basis)
 		
 		Rocks.move(flight.camera, dt)
+		Physics.update(dt)
 		
 		rockBatch.begin()
 		Rocks.submit(rockBatch)
@@ -144,6 +151,12 @@ func flightLoop()
 		
 		useMesh(step, pass, mesh, viewProjection, Vec4(0.43, 0.75, 1, 1), shipModel, 0)
 		SDL.drawGPUIndexedPrimitives(pass.renderPass, mesh.indexCount, 1, 0, 0, 0)
+		
+		all crate Crates.Crate {
+			var crateModel = Mat4(crate.place.position, crate.place.basis, Vec3(Crates.halfSize))
+			useMesh(step, pass, crateMesh, viewProjection, Vec4(0.9, 0.6, 0.25, 1), crateModel, 0)
+			SDL.drawGPUIndexedPrimitives(pass.renderPass, crateMesh.indexCount, 1, 0, 0, 0)
+		}
 		
 		useMesh(step, pass, rock, viewProjection, Vec4(1, 1, 1, 1), shipModel, 1)
 		rockVisible.bindTo(pass, 0)
@@ -293,7 +306,15 @@ func updateHits(
 			if removed == 0 and lengthSquared > 0 {
 				var closest Num = 2
 				ref rock = Rocks.firstHit(origin, travel, closest)
-				if rock {
+				var met Physics.RayHit
+				if Physics.castRay(origin, travel, met) and met.fraction < closest {
+					# A body is nearer than any rock: the shot ends on it and pushes it there.
+					removed = i + 1
+					impact[] = met.point
+					impactMotion[] = met.normal * 32.0
+					Physics.push(met.body, velocity * (Crates.shotPush / velocity.dot().sqrt().max(0.001)), met.point)
+				}
+				else rock {
 					removed = i + 1
 					impact[] = origin + travel * closest
 					

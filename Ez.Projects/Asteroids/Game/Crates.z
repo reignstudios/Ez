@@ -1,0 +1,77 @@
+using Rain
+using Rain.Graphics
+using Ez.Math
+
+# Crates: boxes that `Rain.Physics` moves. They float in a block ahead of the ship, a shot pushes the one it
+# meets, and they knock into each other. They are apart from the rocks for now: a rock passes through one.
+
+def across Int32 = 5                # The block is this many crates each way.
+def halfSize Num = 2
+def shotPush Num = 900              # How hard a shot hits one.
+
+entity Crate Physics.Body3D
+{
+	init(position Vec3)
+	{
+		me.base(Physics.boxBody(position, Vec3(halfSize), Physics.Kind.moving))
+	}
+}
+
+# A block of crates around `center`, a little apart.
+func stack(center Vec3)
+{
+	var step = halfSize * 2.2
+	var first = Num::(across - 1) * step * -0.5
+	for x = Int32.countTo(across) {
+		for y = Int32.countTo(across) {
+			for z = Int32.countTo(across) {
+				Crate(center + Vec3(first + Num::x * step, first + Num::y * step, first + Num::z * step))
+			}
+		}
+	}
+}
+
+# A cube from -1 to 1 for `Game.Shaders.Ship`: four corners to a face, so each face has its own normal.
+func cubeMesh() out Mesh3D
+{
+	var vertexBlock = Block<Game.Shaders.Ship.Vertex>(24)
+	var indexBlock = Block<UInt16>(36)
+	var vertices Game.Shaders.Ship.Vertex[] = vertexBlock.items
+	var indices UInt16[] = indexBlock.items
+	
+	for face = Int32.countTo(6) {
+		# The way the face looks, and the two ways along it. `along.cross(up)` is `facing`.
+		var sign Num = 1
+		if face % 2 == 1 { sign = -1 }
+		var facing = Vec3(sign, 0, 0)
+		var along = Vec3(0, sign, 0)
+		if face / 2 == 1 { facing = Vec3(0, sign, 0)  along = Vec3(0, 0, sign) }
+		if face / 2 == 2 { facing = Vec3(0, 0, sign)  along = Vec3(sign, 0, 0) }
+		var up = facing.cross(along)
+		
+		for corner = Int32.countTo(4) {
+			var u Num = -1
+			var v Num = -1
+			if corner == 1 or corner == 2 { u = 1 }
+			if corner >= 2 { v = 1 }
+			
+			var vertex Game.Shaders.Ship.Vertex
+			vertex.position = facing + along * u + up * v
+			vertex.normal = facing
+			vertex.tangent = Vec4(along, 1)
+			vertex.uv = Vec2(u * 0.5 + 0.5, v * 0.5 + 0.5)
+			vertices[face * 4 + corner] = vertex
+		}
+		
+		var start = UInt16::(face * 4)
+		var at = face * 6
+		indices[at] = start
+		indices[at + 1] = UInt16::(face * 4 + 1)
+		indices[at + 2] = UInt16::(face * 4 + 2)
+		indices[at + 3] = start
+		indices[at + 4] = UInt16::(face * 4 + 2)
+		indices[at + 5] = UInt16::(face * 4 + 3)
+	}
+	
+	return Mesh3D(Game.Shaders.Ship, vertices, 24, indices, 36)
+}

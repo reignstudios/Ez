@@ -7,6 +7,9 @@ using Ez.Math
 #
 #	Physics.update(delta)                                   # Each frame, before `updatePlaces()`.
 #
+#	var hit Physics.RayHit                                  # What a shot meets, and a push on it.
+#	if Physics.castRay(origin, travel, hit) { Physics.push(hit.body, impulse, hit.point) }
+#
 # The world is stepped by a fixed time (`stepTime`), however long a frame took: no step in a short frame,
 # several in a long one. A frame falls between two steps, so `update` places each body between where it was
 # after the last step and where it was after the one before. That is one step behind, and smooth.
@@ -150,11 +153,7 @@ entity Body3D Placeable3D
 		me.place.basis = Basis3D(me.body.rotation)
 	}
 	
-	# A push at a point of the world, all at once: a hit. It also turns the body when the point is off its center.
-	func me.push(impulse Vec3, at Vec3)
-	{
-		B3.bodyApplyLinearImpulse(me.body.handle.id(), B3.Vec3(impulse.x, impulse.y, impulse.z), B3.Vec3(at.x, at.y, at.z), true)
-	}
+	func me.push(impulse Vec3, at Vec3) { push(me.body.handle, impulse, at) }
 	
 	func me.velocity() Vec3
 	{
@@ -220,37 +219,36 @@ func update(delta Time) Int32
 	return steps
 }
 
-# Where a ray met a body.
+# Where a ray met a body, and which.
 struct RayHit
 {
+	var me.body BodyHandle
 	var me.point Vec3
 	var me.normal Vec3              # Of the surface it met, pointing away from it.
 	var me.fraction Num             # How far along `travel`, from 0 to 1.
 }
 
-# The first body that something going from `origin` along `travel` meets, or nil. `hit` is filled in when
-# there is one.
-func castRay(origin Vec3, travel Vec3, ref hit RayHit) Body3D!
+# Whether something going from `origin` along `travel` meets a body. `hit` says where, and which body first.
+func castRay(origin Vec3, travel Vec3, ref hit RayHit) Bool
 {
-	if !isOpen { return nil }
+	if !isOpen { return false }
 	
 	var result = B3.worldCastRayClosest(world, B3.Vec3(origin.x, origin.y, origin.z), B3.Vec3(travel.x, travel.y, travel.z), B3.defaultQueryFilter())
-	if !result.hit { return nil }
+	if !result.hit { return false }
 	
 	var found RayHit
+	found.body = BodyHandle(B3.shapeGetBody(result.shapeId))
 	found.point = Vec3(result.point.x, result.point.y, result.point.z)
 	found.normal = Vec3(result.normal.x, result.normal.y, result.normal.z)
 	found.fraction = result.fraction
 	hit[] = found
-	return find(BodyHandle(B3.shapeGetBody(result.shapeId)))
+	return true
 }
 
-# The entity of a body, or nil. It looks through every body: use it for a hit, not for each body each frame.
-func find(handle BodyHandle) Body3D!
+# A push on a body at a point of the world, all at once: a hit. It also turns the body when the point is
+# off its center.
+func push(body BodyHandle, impulse Vec3, at Vec3)
 {
-	ref found Body3D! = nil
-	all thing Body3D {
-		if thing.body.handle == handle { found = thing }
-	}
-	return found
+	if !isOpen { return }
+	B3.bodyApplyLinearImpulse(body.id(), B3.Vec3(impulse.x, impulse.y, impulse.z), B3.Vec3(at.x, at.y, at.z), true)
 }
