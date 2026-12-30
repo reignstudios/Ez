@@ -24,6 +24,7 @@ The bindings these operations act on are defined in [Bindings.md](Bindings.md). 
 		- The values that keep their owner: a `var` local, a global, a borrowed parameter, a `ref`, a loop variable, a field, an item reached through an index operator that returns a borrow, `r[]`, and a literal given to an `in` parameter.
 		- Nothing changes for a value that hands its owner over: a new value (a constructor or `out` result), an explicit `copy` or `take`, and an `out` local or `in` parameter, which still move. Binding or re-aiming a `ref` copies nothing.
 		- It is meant for a type whose `copy` is constant-time. `Text` is marked: its copy is one increment, and a copy of a literal does nothing.
+		- A module can refuse these copies, so that each is written: see [Strict rules](#strict-rules-strict-and-relax).
 		- Every other owning type (`object`, `memory`, `error`, and a `piece` or `tuple` that is not marked) keeps the explicit rule. In the same places, any value that keeps its owner (`var b = a`, `var c = thing.field`, `var e = list[0]`, `x = someRef`) is an error that asks for `copy`, or for a `ref` to borrow it. Without the error there would be two owners of one value, and it, or what it owns, would be dropped twice. The exceptions are the fields that the implied `take` moves out: an optional owning field (`var me.field T?`) and an optional `out` field of a tuple, which read `nil` afterwards.
 
 - **`take <target>`**:
@@ -31,6 +32,7 @@ The bindings these operations act on are defined in [Bindings.md](Bindings.md). 
 	- A direct `out` local or `in` parameter can transfer ownership implicitly into an owning local or owning return. The source cannot be read after the transfer unless reassigned. All paths must still satisfy the existing ownership rules at scope exit.
 	- An `in` argument can implicitly take an `out` local, an `in` parameter, or an optional owning field eligible for `take`. Assigning into an owning binding can also implicitly take an eligible field; assigning into an owning field can take a direct `out` local or `in` parameter. Field transfers clear the source just as explicit `take` does.
 	- An owning local declaration or owning return can also implicitly take an eligible field.
+	- A module can refuse the implicit transfers, so that each is written with `take`: see [Strict rules](#strict-rules-strict-and-relax).
 	- Valid on `out` locals, `in` parameters, and optional (`?`) owning member fields (`var me.field T?`, or `out me.field T?` in a tuple).
 	- Invalidates `in`/`out` locals at compile time with zero runtime overhead, and nulls out (`nil`) optional member fields at runtime.
 	- **Consuming take**: `take local.field` on a non-optional owning field (or a field whose type is a generic parameter) moves the field out and destroys the rest of the instance: its other owning fields are dropped and its storage returns to the type's pool.
@@ -47,6 +49,34 @@ The bindings these operations act on are defined in [Bindings.md](Bindings.md). 
 	- Also valid on an element of a raw array (`free items[i]`): it destroys the owner stored in that slot, unchecked.
 	- When the type of the target is a generic parameter, each specialization decides what `free` does: it destroys an owning type argument and does nothing for any other (a value type, a weak reference, a raw pointer). An optional heap item is tested against `nil` first, and so is any heap item in a raw array slot, so zeroed slots are safe to `free`.
 	- Tuple destruction releases owned `var` fields. Owning tuple locals and `in` parameters must have their `out` fields taken, freed, or proven nil before scope cleanup or before the tuple is taken or freed. A `var` tuple is destroyed automatically at scope exit.
+
+## Strict rules: `Strict` and `Relax`
+
+A module can be held to writing out what the compiler otherwise does for it. There are three rules, and each is on or off for a module:
+
+| Rule | Refuses |
+|---|---|
+| `Text` | The automatic copy of a `Text` |
+| `Copy` | The automatic copy of a value of any `@autoCopy` type. It is the rule for every such type but `Text`, and setting it sets `Text` as well. |
+| `Move` | The implied `take` |
+
+- **`Text` and `Copy`**: each place where a value that keeps its owner would be copied for another owner ("Automatic copies" above) is an error in a module where the rule for its type is on. The error asks for `copy`, or for an owner to be handed over so that no copy is made (an `in` parameter, an `out` local).
+	- A text literal given to an `in` parameter is exempt: its copy does nothing.
+	- Nothing else changes. A new value, an explicit `copy` or `take`, and an `out` local or `in` parameter are given to an owner as before.
+- **`Move`**: each place where an owner would be handed over by its name alone (the implied transfers listed under `take` above: an `out` local, an `in` parameter, or a field eligible for `take`, given to an owning local, an owning field, an `in` parameter or an owning return) is an error that asks for `take`.
+	- The `return` of a direct `out` local or `in` parameter is exempt: the binding ends there, so nothing can read it afterwards. A field in a `return` is not exempt, since the transfer clears it.
+- **Setting a rule for a module**: `Strict` and `Relax` in `[Ez]` of its configuration file ([Modules.md](Modules.md), "Configuration files") each take a list of rules. `Strict` turns them on and `Relax` turns them off.
+	- The names are `Text`, `Copy`, `Move` and `All`, which is all three.
+	- A rule set for a module holds for the modules in it. A module in it may set the rule again, and the nearest module that sets a rule decides it. Each rule is decided on its own: a module that sets `Move` leaves `Text` to the modules it is in.
+	- It does not reach the modules that use this one. What a library holds itself to is not asked of a program.
+	- In the files of one module, a rule named by itself comes before the same rule set through `Copy` or `All`: `Strict = All` with `Relax = Text` is every rule but `Text`, and `Strict = Text` with `Relax = Copy` refuses the copy of a `Text` only.
+	- A rule named the same way by both keys, and a name that is not a rule, are errors when the file is read.
+- **The driver's arguments**: `-strictText`, `-strictCopy` and `-strictMove` turn a rule on, `-strict` all three, and `-relaxText`, `-relaxCopy`, `-relaxMove` and `-relax` turn them off ([CInterop.md](CInterop.md), "Driver commands").
+	- They decide a rule for the modules of the program that no configuration file decides it for, neither their own nor that of a module they are in. A rule that a configuration file sets is not changed by an argument.
+	- They are read in their order, and a later one decides over an earlier one: `-strict -relaxText` is `Copy` and `Move` for every type but `Text`.
+	- They do not reach a package. The library, and every other package, has the rules its own configuration files set.
+- **A rule is asked for where the statement is written.** The code of a generic type or function is held to the rules of the module that declares it, whatever module names it with arguments. The body of an iterator is held to the rules of its own module, also where it runs inside a loop of another.
+- The rules cost nothing at run time and change no program that passes them: the copy or move that is written is the one the compiler would have made.
 
 ## `free { ... }` scopes
 

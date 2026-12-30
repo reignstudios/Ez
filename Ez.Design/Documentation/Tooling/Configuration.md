@@ -59,6 +59,8 @@ LibraryPaths = C:/MSYS64/ucrt64/lib
 | `[Ez]` | `CachePath` | The cache folder, in place of `cache` in the build folder |
 | `[Ez]` | `Options` | The options the program declares, turned on with `-use` |
 | `[Ez]` | `EmptyAll` | `Allow` lets an `all` loop of the module match nothing |
+| `[Ez]` | `Strict` | The [strict rules](../Ownership/Strict.md) the module and the modules in it are held to: `Text`, `Copy`, `Move` or `All` |
+| `[Ez]` | `Relax` | The strict rules that are off for the module and the modules in it |
 | `[Ez]` | `ExecBeforeBuild` | A command run before the program is read, such as a tool that writes sources. Only a file of the working folder may give it. See [the rules](../../Specification/Modules.md#commands-around-a-build). |
 | `[Ez]` | `ExecAfterBuild` | A command run after the program is built |
 | `[Defs]` | `MaxPlayers`, any UpperCase name | The value that `$MaxPlayers` stands for in the module's source |

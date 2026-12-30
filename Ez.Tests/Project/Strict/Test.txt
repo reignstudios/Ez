@@ -1,0 +1,61 @@
+# `Strict` and `Relax` in `[Ez]` of a module, and the `-strict` and `-relax` arguments of the driver.
+# `Kit` is strict about `Text`. The program is not, so it copies its text for the `in` parameters of `Kit`.
+in Rules
+pass run Main
+output Ann Ann AnnAnn Ann
+
+# A text that keeps its owner is not copied for `Kit`. The error names the rule, the module and where the rule is set.
+create Kit-More.z func again(text Text) out Text { return text }
+fail check Main
+output strict rule `Text`
+output module `Kit`
+output Kit.ini
+output Kit-More.z
+delete Kit-More.z
+
+# The rule holds for the modules in `Kit`.
+create Kit/Tight-More.z func again(text Text) out Text { return text }
+fail check Main
+output module `Kit.Tight`
+delete Kit/Tight-More.z
+
+# A module in it says otherwise with `Relax`.
+create Kit/Loose-More.z func again(text Text) out Text { return text }
+pass check Main
+delete Kit/Loose-More.z
+
+# The driver's arguments are for the modules of the program that set nothing: the program itself here, not `Kit.Loose`.
+fail check Main -strictText
+output Main.z
+output -strict
+pass check Main -strictText -relaxText
+pass check Main -strict -relax
+# `Kit` sets `Text` and nothing about `Move`, so `-strictMove` reaches it.
+fail check Main -strictMove
+output strict rule `Move`
+output Kit.z
+
+# A program that writes every copy and move passes `-strict`. Its `Scripts` module has `Relax = All`, and stays as it is.
+# The library is a package: the arguments do not reach it.
+in Clean
+pass run Main -strict
+output Ann Bob Hello Ann
+replace Scripts.ini Relax = All => Relax = Text
+fail check Main -strict
+output strict rule `Move`
+output Scripts.z
+pass check Main -strict -relaxMove
+pass check Main -strictCopy
+replace Scripts.ini Relax = Text => Relax = Move
+fail check Main -strictCopy
+output strict rule `Text`
+
+# A rule that is not one.
+in Bad
+fail check Main
+output Strict = Maybe
+
+# One rule named by both keys.
+in Both
+fail check Main
+output `Text` is named by `Strict` and by `Relax`

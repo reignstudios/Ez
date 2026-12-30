@@ -95,6 +95,7 @@ internal static class AutoCopy
 		rejectSharedRecord(value, target, where);
 		if (!applies(target) || !applies(value.getTypeName())) return value;
 		if (!keepsOwner(value, literalToo)) return value;
+		Strict.checkCopy(value, target, ownModule, where);
 
 		var scope = ownScope as CodeScope;
 		var copy = new CopyAction(ownModule, scope?.owner as KeyDefine, scope, where, value);

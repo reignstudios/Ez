@@ -1,0 +1,10 @@
+using Kit
+
+init main()
+{
+	var name = Text("Ann")
+	# The program is not strict: the copy for each `in` parameter is made here, where it is written.
+	var holder = Kit.Holder(name)
+	var box = Box<Text>(name)
+	IO.print("`holder.name` `box.item` `Kit.Loose.twice(name)` `Kit.Tight.same(name)`")
+}

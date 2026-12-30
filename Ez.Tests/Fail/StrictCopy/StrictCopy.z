@@ -1,0 +1,16 @@
+# `Strict = Copy` in the configuration of the module: no `@autoCopy` type is copied for you.
+# `Relax = Text` beside it keeps the automatic copy of a `Text`.
+piece Tag @autoCopy
+{
+	var me.id Int
+	init(id Int) { me.id = id }
+	copy() { }
+}
+
+init main()
+{
+	var name = Text("Ann")
+	var again = name
+	var a = Tag(1)
+	var b = a
+}

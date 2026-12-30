@@ -1,0 +1,65 @@
+# `Strict = All` in the configuration of this module: every copy and every move is written out.
+# What stays unwritten is what counts nothing and hides nothing.
+
+func refsOf(text Text) Int @unsafe { return Int::textHeader(text.string).refs }
+
+object Note
+{
+	var me.text Text @public
+	init(in text Text) { me.text = take text }
+}
+
+object Person
+{
+	var me.name Text @public
+	var me.note Note? @public
+	init(in name Text) { me.name = take name }
+}
+
+func make(text Text) out Text
+{
+	out result = copy text
+	return result               # The `return` of a local is the end of it: no `take` is asked for.
+}
+
+func keep(in text Text) Count
+{
+	var count = text.count
+	free text
+	return count
+}
+
+init main()
+{
+	var base = Text("base")
+
+	# A literal to an `in` parameter: its copy does nothing, so it is not asked for.
+	var bob = Person("Bob")
+	if bob.name != "Bob" or refsOf(bob.name) >= 0 { C.Lib.exit(1) }
+
+	# A new value has no other owner.
+	var ann = Person(Text("Ann"))
+	var made = make(base)
+	if refsOf(base) != 1 or made != "base" { C.Lib.exit(2) }
+
+	# A copy is written, and counted where it is written.
+	var second = copy base
+	var held = Person(copy base)
+	if refsOf(base) != 3 { C.Lib.exit(3) }
+
+	# A move is written.
+	out moving = Text("moving")
+	var moved = take moving
+	out other = Text("other")
+	if keep(take other) != 5 or refsOf(moved) != 0 { C.Lib.exit(4) }
+
+	# A field is moved out with `take`, and reads `nil` afterwards.
+	bob.note = Note(copy base)
+	if refsOf(base) != 4 { C.Lib.exit(5) }
+	var note = take bob.note
+	if bob.note != nil or refsOf(base) != 4 { C.Lib.exit(6) }
+
+	# A `ref` is a borrow: nothing is copied or moved.
+	ref borrowed = base
+	if borrowed.count != 4 or refsOf(base) != 4 { C.Lib.exit(7) }
+}

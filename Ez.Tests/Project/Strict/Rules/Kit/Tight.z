@@ -1,0 +1,2 @@
+# A module inside `Kit` that says nothing: it is as strict as `Kit`.
+func same(text Text) out Text { return copy text }

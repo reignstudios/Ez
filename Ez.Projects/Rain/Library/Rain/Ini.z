@@ -41,7 +41,7 @@ object Section
 	var me.keys List<Text>
 	var me.values List<Text>
 	
-	init(header Text)
+	init(in header Text)
 	{
 		me.header = header
 		me.keys = List<Text>()
@@ -103,7 +103,7 @@ object File
 				var header = trim(line.slice(1, line.count - 2))
 				current = me.indexOf(header)
 				if current < 0 {
-					me.sections.add(Section(header))
+					me.sections.add(Section(copy header))
 					current = Int::me.sections.count - 1
 				}
 				continue
@@ -138,7 +138,7 @@ object File
 	{
 		var i = me.indexOf(header)
 		if i < 0 {
-			me.sections.add(Section(header))
+			me.sections.add(Section(copy header))
 			i = Int::me.sections.count - 1
 		}
 		return me.sections[Count::i]

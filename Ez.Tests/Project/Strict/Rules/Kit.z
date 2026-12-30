@@ -1,0 +1,12 @@
+# A library module that is strict about `Text`: what it keeps, it is handed.
+object Holder
+{
+	var me.name Text @public
+	init(in name Text) { me.name = name }
+}
+
+object Box<T>
+{
+	var me.item T @public
+	init(in item T) { me.item = take item }
+}

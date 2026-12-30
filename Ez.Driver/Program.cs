@@ -88,6 +88,13 @@ static class Program
 		Console.WriteLine("   -build PATH -- Place the executable in PATH (default: bin).");
 		Console.WriteLine("   -cache PATH -- Use PATH as the cache directory (default: cache, inside the build directory).");
 		Console.WriteLine();
+		Console.WriteLine("  Strict rules, for the modules of the program that set none (`Strict`, `Relax` in `[Ez]`):");
+		Console.WriteLine("   -strictText -- No automatic copy of a `Text`: `copy` is written.");
+		Console.WriteLine("   -strictCopy -- No automatic copy of any `@autoCopy` type, `Text` included.");
+		Console.WriteLine("   -strictMove -- No implied `take`: `take` is written.");
+		Console.WriteLine("   -strict     -- All three.");
+		Console.WriteLine("   -relax, -relaxText, -relaxCopy, -relaxMove -- The opposite, for an argument before it.");
+		Console.WriteLine();
 		Console.WriteLine("  Compiler development:");
 		Console.WriteLine("   $ ez suite <Test>..  -- Run the tests of the Ez repository (`ez suite -help`).");
 		Console.WriteLine();
@@ -256,6 +263,7 @@ static class Program
 					break;
 
 				default:
+					if (Strict.tryArgument(arg)) break; // `-strict`, `-strictText`, `-relaxMove` and the like.
 					switch (arg[0])
 					{
 						case 'A':

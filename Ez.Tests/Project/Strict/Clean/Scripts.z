@@ -1,0 +1,8 @@
+# The part of a program that is written without care: `Relax = All` holds whatever the driver is given.
+func greet(name Text) out Text
+{
+	var again = name
+	out greeting = "Hello " + again
+	var result = greeting
+	return copy result
+}

@@ -164,7 +164,10 @@ public class TakeAction : KeyAction
 		var target = unwrapParentheses(value);
 		if (target is Name name && name is not TypeName &&
 			isTakeTrackedBinding(name.define, out _))
+		{
+			Strict.checkMove(module, token);
 			return new TakeAction(module, owner, scope, token, value);
+		}
 
 		if (target is not DotOperator { nodeB: Name { define: VarDefine field } } ||
 			!field.isMember() || field.hasAttribute<UnsafeAttribute>() ||
@@ -174,6 +177,7 @@ public class TakeAction : KeyAction
 		if (type == null || !type.hasQuestionMark() || type.isWeak() || type.hasPointerMarks()) return null;
 		var take = new TakeAction(module, owner, scope, token, value);
 		take.resolveTarget(module);
+		Strict.checkMove(module, token);
 		return take;
 	}
 
@@ -1736,7 +1740,8 @@ public class TakeAction : KeyAction
 			if (returnAction.result != null)
 			{
 				var returnDefine = (returnAction.ownDefine as FuncDefine)?.returnDefine;
-				analyzeOwningValue(returnAction.result, returnDefine, invalidated);
+				// A `return` of a local is the end of it, so it is no implied `take` for `Strict = Move`.
+				analyzeOwningValue(returnAction.result, returnDefine, invalidated, null);
 				rejectSharedOwner(returnAction.result, returnDefine, returnDefine?.getTypeName(), returnAction.keyToken);
 				rejectOwningUpcast(returnAction.result, returnDefine, returnDefine?.getTypeName(), returnAction.keyToken);
 				BaseFreeAnalysis.recordConversion(analyzedFunction, returnAction.result, returnDefine?.getTypeName(), returnAction.keyToken);
@@ -1973,7 +1978,7 @@ public class TakeAction : KeyAction
 					invalidated.fill(borrowedBlank);
 				if (varDefine.assignment != null)
 				{
-					analyzeOwningValue(varDefine.assignment.node, varDefine.isLocal() ? varDefine : null, invalidated);
+					analyzeOwningValue(varDefine.assignment.node, varDefine.isLocal() ? varDefine : null, invalidated, varDefine.nameToken);
 					// A local set from a reference that was just checked is as valid as that reference.
 					if (varDefine.isLocal() && validityKey(varDefine.assignment.node) is { } sourceKey && invalidated.valid.Contains(sourceKey))
 					{
@@ -2199,7 +2204,8 @@ public class TakeAction : KeyAction
 
 	// An owning destination consumes the current value. The same flow checks as
 	// explicit take reject subsequent reads until the binding is assigned again.
-	private static void analyzeOwningValue(Node value, DataDefine? destination, OwnershipState state)
+	// `moveToken`: where the statement is, when a plain name moved by it is an implied `take`.
+	private static void analyzeOwningValue(Node value, DataDefine? destination, OwnershipState state, Token? moveToken)
 	{
 		analyzeExpr(value, state);
 		
@@ -2217,6 +2223,7 @@ public class TakeAction : KeyAction
 		if (unwrapParentheses(value) is not Name source || source is TypeName || !isTakeTrackedBinding(source.define, out var binding)) return;
 		
 		if (binding == destination) return;
+		if (moveToken != null) Strict.checkMove(analyzedFunction?.ownModule, moveToken.Value);
 
 		checkTupleFields(binding, state);
 		
@@ -2736,7 +2743,7 @@ public class TakeAction : KeyAction
 					var destination = (lhs as Name)?.define as VarDefine;
 					// A pointer aimed at a blank local may fill it.
 					if (lhs.getTypeName()?.hasPointerMarks() == true && rootLocal(binOp.nodeB) is VarDefine aimed) invalidated.fill(aimed);
-					analyzeOwningValue(binOp.nodeB, destination?.isLocal() == true ? destination : null, invalidated);
+					analyzeOwningValue(binOp.nodeB, destination?.isLocal() == true ? destination : null, invalidated, binOp.token);
 					if (rootLocal(lhs) is VarDefine filled) invalidated.fill(filled);
 					if (binOp.funcDefine == null)
 						rejectSharedOwner(binOp.nodeB, binOp.nodeA.findTail<Name>()?.define as DataDefine, lhs.getTypeName(), binOp.token, isRefValue(lhs));

@@ -79,6 +79,7 @@ public class Module : KeyDefine
 	public void addConfig(ConfigFile configFile, bool registerPackages = true)
 	{
 		this.configFiles = (this.configFiles == null) ? [configFile] : this.configFiles.Add(configFile);
+		Strict.validate(this); // A wrong name after `Strict` or `Relax` is reported when the file is read.
 		if (!registerPackages) return;
 
 		// Check for additional package references in config.

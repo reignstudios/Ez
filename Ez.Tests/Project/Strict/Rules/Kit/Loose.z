@@ -1,0 +1,6 @@
+# A module inside `Kit` that says otherwise: a text is copied for it again.
+func twice(text Text) out Text
+{
+	var again = text
+	return again + again
+}

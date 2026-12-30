@@ -77,7 +77,7 @@ trait Equal
 error Problem ErrorBase
 {
 	var me.message Text
-	init(message Text) { me.message = message }
+	init(in message Text) { me.message = message }
 }
 
 #struct Weak<T Object|Entity>

@@ -70,6 +70,7 @@ init main()
 | [Fresh owners](FreshOwners.md) | Why a new owner must land in an owner |
 | [Take](Take.md) | Moving ownership |
 | [Copy](Copy.md) | Duplicating a value |
+| [Strict](Strict.md) | `Strict` and `Relax`: a module that writes every copy and move |
 | [Free](Free.md) | Destroying a value explicitly |
 | [Free scopes](FreeScopes.md) | `free { }`: releasing in batches |
 | [Optional](Optional.md) | `T?`, a value that may be `nil` |

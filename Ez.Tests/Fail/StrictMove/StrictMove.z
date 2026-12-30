@@ -1,0 +1,13 @@
+# `Strict = Move` in the configuration of the module: an owner is handed over with `take`, never by its name alone.
+func keep(in text Text) Count
+{
+	var count = text.count
+	free text
+	return count
+}
+
+init main()
+{
+	out text = Text("moving")
+	keep(text)
+}

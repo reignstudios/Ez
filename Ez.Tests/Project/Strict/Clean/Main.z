@@ -1,0 +1,16 @@
+using Scripts
+
+object Holder
+{
+	var me.name Text @public
+	init(in name Text) { me.name = take name }
+}
+
+init main()
+{
+	var name = Text("Ann")
+	var holder = Holder(copy name)
+	out moving = Text("Bob")
+	var moved = take moving
+	IO.print("`holder.name` `moved` `Scripts.greet(name)`")
+}

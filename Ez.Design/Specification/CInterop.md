@@ -63,6 +63,8 @@ The driver is run as `ez <command> <Module> <options>`. The module is the entry 
 | `-records` | Prints nothing but the error, as one record ([Errors as records](#errors-as-records--records-and-ez-errors)) |
 | `-reparse` | Loads every module of every package, not only those the entry module reaches |
 | `-single` | Compiles the C modules one at a time instead of in parallel |
+| `-strict`, `-strictText`, `-strictCopy`, `-strictMove` | Turns on all strict rules, or one, for the modules of the program that set none ([Ownership.md](Ownership.md), "Strict rules") |
+| `-relax`, `-relaxText`, `-relaxCopy`, `-relaxMove` | Turns them off again, for an argument given before it |
 | `-build PATH` | Places the executable in `PATH` (default `bin`) |
 | `-cache PATH` | Uses `PATH` as the cache folder (default `cache`, inside the build folder) |
 | `-allocEz`, `-allocC` | Selects the fixed allocator ([Memory.md](Memory.md), "Allocators") |

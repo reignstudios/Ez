@@ -1,0 +1,12 @@
+# `Strict = Text` in the configuration of the module: a text that keeps its owner is not copied for you.
+# The borrowed `name` needs `copy`, or the parameter is `in` and hands its owner over.
+object Person
+{
+	var me.name Text
+	init(name Text) { me.name = name }
+}
+
+init main()
+{
+	var bob = Person("Bob")
+}
