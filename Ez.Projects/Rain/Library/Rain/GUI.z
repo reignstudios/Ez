@@ -54,17 +54,17 @@ trait Label
 }
 
 
-# What the controls are drawn with: the unit square and the font. They are made from a context, so the program
-# holds them, in a variable after its context (`var gui GUI.Resources`), and gives them to `draw`.
+# What the controls are drawn with: the unit square and the font. They are made on the context of Rain. The program
+# holds them in a variable (`var gui GUI.Resources`), and gives them to `draw`.
 object Resources
 {
 	var me.quad MeshResource2D
 	var me.font Font.FontResource
 	
-	init(context Context)
+	init()
 	{
-		me.quad = MeshResource2D(context) !? fail
-		me.font = Font.FontResource(context) !? fail
+		me.quad = MeshResource2D() !? fail
+		me.font = Font.FontResource() !? fail
 	}
 }
 

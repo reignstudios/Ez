@@ -94,9 +94,9 @@ object FontResource @needs(Context)
 	var me.device SDL.GPUDevice*
 	var me.sampler SDL.GPUSampler*
 	
-	init(context Context)
+	init()
 	{
-		var device = context.device
+		var device = Rain.context.device
 		
 		var info SDL.GPUTextureCreateInfo
 		info.type = SDL.GPUTextureType.type_2D
@@ -108,7 +108,7 @@ object FontResource @needs(Context)
 		info.num_levels = 1
 		info.sample_count = SDL.GPUSampleCount.x1
 		info.props = 0
-		me.texture = TextureResource(device, info)
+		me.texture = TextureResource(info)
 		
 		# All zero is the nearest pixel, with no levels: what a font of pixels wants.
 		var samplerInfo SDL.GPUSamplerCreateInfo
@@ -120,7 +120,7 @@ object FontResource @needs(Context)
 		
 		# White where the art has ink, and nothing elsewhere.
 		var bytes = UInt32::(width * height * 4)
-		var transfer = TransferResource(device, bytes)
+		var transfer = TransferResource(bytes)
 		var data = UIntPtr::SDL.mapGPUTransferBuffer(device, transfer.gpu, false)
 		var pixels = UInt8[]::data
 		var rows = art()

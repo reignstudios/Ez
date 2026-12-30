@@ -7,13 +7,13 @@ piece Shader @needs(Context)
 	var me.gpuShaderInfo ShaderInfo
 	
 	init(
-		device SDL.GPUDevice*,
 		basePath const C.Char*,
 		fileName const C.Char*,
 		gpuShaderStage SDL.GPUShaderStage,
 		gpuShaderInfo ShaderInfo
 	) {
-		me.device = device
+		me.device = context.device
+		var device = me.device
 		me.fileName = fileName
 		me.gpuShaderStage = gpuShaderStage
 		me.gpuShaderInfo = gpuShaderInfo

@@ -4,7 +4,7 @@
 # and a shader reads them as a buffer of records: `var instances GPU.Buffer<Item>`, with the record of a
 # copy at `index.instance`.
 #
-#	var rocks = InstanceBatch<RockInstance>(context, 2048, false) !? fatal "No batch"
+#	var rocks = InstanceBatch<RockInstance>(2048, false) !? fatal "No batch"
 #
 #	rocks.begin()                       # Each frame, before the pass.
 #	rocks.add(instance)                 # For each copy, as from an `all` loop.
@@ -23,7 +23,7 @@ piece InstanceBatch<Item> @needs(Context)
 	var me.items Item[]                 # Where `add` writes, between `begin` and `upload`.
 	
 	# `computeWrites`: a compute stage also writes the buffer, as one that tidies or culls the copies.
-	init(context Context, capacity UInt32, computeWrites Bool)
+	init(capacity UInt32, computeWrites Bool)
 	{
 		var bytes = capacity * UInt32::C.sizeof(Item)
 		var usage = SDL.gpu_bufferusage_graphics_storage_read
@@ -32,8 +32,8 @@ piece InstanceBatch<Item> @needs(Context)
 		me.capacity = capacity
 		me.count = 0
 		me.items = nil
-		me.buffer = BufferResource(context.device, usage, bytes) !? fail
-		me.transfer = TransferResource(context.device, bytes)
+		me.buffer = BufferResource(usage, bytes) !? fail
+		me.transfer = TransferResource(bytes)
 	}
 	
 	# Starts the copies of a frame.

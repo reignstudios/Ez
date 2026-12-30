@@ -18,7 +18,6 @@ def boxSpacing Num = 3
 
 # --- Rendering --- #
 
-var context Context
 var pipe RenderPipe
 
 ref camera Camera3D!
@@ -123,20 +122,20 @@ func getTime() Num
 
 func setupEngine(appName Text)
 {
-	context = Context(appName, 1280, 720, 0)
-	pipe = RenderPipe(context, true, basePath, Shaders.VertColor, false)
+	Rain.open(appName, 1280, 720, 0)
+	pipe = RenderPipe(true, basePath, Shaders.VertColor, false)
 	prevTime = getTime()
 }
 
 func setupAssets()
 {
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
-	cubeMesh = MeshResource3D(context, cubePreset) !? fatal "Mesh setup failed"
+	cubeMesh = MeshResource3D(cubePreset) !? fatal "Mesh setup failed"
 }
 
 func setupCamera()
 {
-	camera = Camera3D(context, 0.35)
+	camera = Camera3D(0.35)
 }
 
 func setupPhysics()
@@ -274,7 +273,7 @@ func updateBoxes(delta Time)
 
 func render()
 {
-	var step = RenderStep(context) !? return
+	var step = RenderStep() !? return
 	step.begin(pipe, true, true)
 	
 	var pass = RenderPass(pipe, step)

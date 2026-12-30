@@ -100,11 +100,11 @@ object Context
 }
 
 # The window and the GPU device of the program, which Rain keeps: `Rain.open("Game", 1280, 720, 0)` first of
-# all, and `Rain.context` from then on. Rain keeps it so that what Rain holds for the program, such as the
-# files `Rain.Assets` has loaded, is destroyed before it.
+# all, and `Rain.context` from then on. Everything of Rain is made on it, so nothing takes it as a parameter.
+# What is made on it needs it (`@needs(Context)`), so it is destroyed before it when the program ends, wherever
+# the program or Rain keeps it.
 #
-# A program has one. (A second window would be a `Context` the program holds itself, which nothing of
-# `Rain.Assets` can be made on yet.)
+# A program has one.
 var context Context
 
 func open(name const C.Char*, w Int, h Int, flags SDL.WindowFlags)

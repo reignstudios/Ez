@@ -9,10 +9,9 @@ using Ez.Math
 #
 # Y is up in both: in the window the origin is its bottom left corner.
 
-var context Context
 var pipe3D RenderPipe
 var pipe2D RenderPipe
-var gui GUI.Resources               # After the context they are made from, so they are destroyed before it.
+var gui GUI.Resources               # Made from the context of Rain, and destroyed before it.
 var meshes Model.Meshes
 ref camera Camera3D!
 
@@ -22,14 +21,14 @@ def basePath = "bin/Shaders"
 
 init main()
 {
-	context = Context("Model", 1000, 660, SDL.window_resizable)
-	pipe3D = RenderPipe(context, true, basePath, Shaders.VertColor, false)
-	pipe2D = RenderPipe(context, basePath, Shaders.Sprite)
-	gui = GUI.Resources(context) !? fatal "GUI resources failed"
-	meshes = Model.Meshes(context) !? fatal "Model meshes failed"
+	Rain.open("Model", 1000, 660, SDL.window_resizable)
+	pipe3D = RenderPipe(true, basePath, Shaders.VertColor, false)
+	pipe2D = RenderPipe(basePath, Shaders.Sprite)
+	gui = GUI.Resources() !? fatal "GUI resources failed"
+	meshes = Model.Meshes() !? fatal "Model meshes failed"
 	Model.setup(meshes)
 	
-	camera = Camera3D(context, 0.35)
+	camera = Camera3D(0.35)
 	camera.lookFrom(Vec3(0.0, 9.0, 16.0), Vec3.zero)
 	
 	Yard.Scene()
@@ -47,7 +46,7 @@ func run()
 	
 	for {
 		Events.update()
-		context.update()        # The camera follows a window that was resized.
+		Rain.context.update()        # The camera follows a window that was resized.
 		if quit.justPressed() { return }
 		
 		var newTime = SDL.getTicks() / 1000.0
@@ -59,14 +58,14 @@ func run()
 		Model.update(delta)
 		
 		if !camera { return }
-		render(context.getViewSize(), camera.viewPort)
+		render(Rain.context.getViewSize(), camera.viewPort)
 	}
 }
 
 # One frame: the model with depth, then the controls over it without.
 func render(viewSize ViewSize, view ViewPort)
 {
-	var step = RenderStep(context) !? return
+	var step = RenderStep() !? return
 	
 	step.begin(pipe3D, true, true)
 	var pass3D = RenderPass(pipe3D, step)

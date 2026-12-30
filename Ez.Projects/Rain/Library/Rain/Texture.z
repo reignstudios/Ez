@@ -42,9 +42,9 @@ object File
 	var me.texture TextureResource
 	var me.gpu SDL.GPUTexture*
 	
-	init(context Context, path Text)
+	init(path Text)
 	{
-		me.texture = load(context.device, path) !? {
+		me.texture = load(path) !? {
 			fault Problem("Could not load the texture '`path`': `SDL.getError()`")
 		}
 		me.gpu = me.texture.gpu
@@ -54,15 +54,17 @@ object File
 module Files = Resources<File>
 
 # Loads an image file into a mipmapped GPU texture.
-func load(device SDL.GPUDevice*, path const C.Char*) out TextureResource
+func load(path const C.Char*) out TextureResource
 {
+	var device = Rain.context.device
 	var image = Image(path) !? fail
-	out texture = upload(device, image.surface) !? fail
+	out texture = upload(image.surface) !? fail
 	return texture
 }
 
-func upload(device SDL.GPUDevice*, surface Surface*) out TextureResource
+func upload(surface Surface*) out TextureResource
 {
+	var device = Rain.context.device
 	var info SDL.GPUTextureCreateInfo
 	info.type = SDL.GPUTextureType.type_2D
 	info.format = SDL.GPUTextureFormat.r8g8b8a8_unorm
@@ -83,18 +85,19 @@ func upload(device SDL.GPUDevice*, surface Surface*) out TextureResource
 	info.sample_count = SDL.GPUSampleCount.x1
 	info.props = 0
 	
-	out texture = TextureResource(device, info)
-	uploadPixels(device, texture.gpu, surface) !! {
+	out texture = TextureResource(info)
+	uploadPixels(texture.gpu, surface) !! {
 		free texture
 		fail # <---- TODO: Support empty `fault` there to "reraise errors"
 	}
 	return texture
 }
 
-func uploadPixels(device SDL.GPUDevice*, texture SDL.GPUTexture*, surface Surface*)
+func uploadPixels(texture SDL.GPUTexture*, surface Surface*)
 {
+	var device = Rain.context.device
 	var bytes UInt32 = surface.pitch * surface.h
-	var transfer = TransferResource(device, bytes)
+	var transfer = TransferResource(bytes)
 	
 	var data = transfer.map(false)
 	if !data { fault Problem("Transfer resource map failed.") }

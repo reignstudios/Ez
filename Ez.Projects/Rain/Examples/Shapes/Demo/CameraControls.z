@@ -10,9 +10,9 @@ entity OrbitCamera Camera3D
 	#var me.dis_vel Num
 	#var me.fov_vel Num
 
-	init(context Context, fov Num)
+	init(fov Num)
 	{
-		me.base(context, fov)
+		me.base(fov)
 		
 		me.height = 0.5
 		me.rotation = 1
@@ -25,7 +25,7 @@ var fov_changed = false
 
 func setup()
 {
-	camera = OrbitCamera(App.context, fov) # <----------------------- BUG: Forward declaration needed [2]
+	camera = OrbitCamera(fov) # <----------------------- BUG: Forward declaration needed [2]
 	setupBinds()
 }
 
@@ -105,7 +105,7 @@ func update(delta Time)
 	#if fov_changed and camera != nil {
 	#	fov_changed = false
 	#	fov = SDL.clampf(fov + fov_vel, 0.25, 0.85)
-	#	camera.perspective(App.context.getViewSize(), fov)
+	#	camera.perspective(Rain.context.getViewSize(), fov)
 	#}
 }
 

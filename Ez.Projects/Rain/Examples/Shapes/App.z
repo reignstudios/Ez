@@ -2,9 +2,8 @@ using Rain
 using Rain.Shaders
 #using SDL3
 
-var context Context
 var solidPipe RenderPipe
-var shapes Demo.BasicShapes.Meshes     # After the context they are made from, so they are destroyed before it.
+var shapes Demo.BasicShapes.Meshes     # Made from the context of Rain, and destroyed before it.
 
 var isRunning Bool# = false # <--------------------------- BUG: Assignment will fail due to it writing the assignment on `extern` variables in othe C files.
 var prevTime Time# = getTime() # <------------------------ TODO: Support this as "AST injection" at module `init` points.
@@ -20,8 +19,8 @@ func setup(appName Text, width Int, height Int)
 {
 	def basePath = "bin/Shaders"
 	
-	context = Context(appName, width, height, SDL.window_resizable)
-	solidPipe = RenderPipe(context, true, basePath, Shaders.VertColor, false)
+	Rain.open(appName, width, height, SDL.window_resizable)
+	solidPipe = RenderPipe(true, basePath, Shaders.VertColor, false)
 	
 	setup_generated()
 	
@@ -34,7 +33,7 @@ func cleanup()
 {
 	cleanup_generated()
 	
-	# The pipe and context globals are released at exit, in that order.
+	# The pipe is released at exit, and then the context of Rain that it needs.
 	SDL.log("App clean.")
 }
 
@@ -47,7 +46,7 @@ func run()
 	for isRunning {
 		# Handle events. The binds of the demo modules are up to date after this.
 		Events.update()
-		context.update()        # The camera follows a window that was resized.
+		Rain.context.update()        # The camera follows a window that was resized.
 		
 		# Quit app when stop flagged.
 		if !isRunning { break }
@@ -79,7 +78,7 @@ func quit()
 func render()
 {
 	# Render step.
-	var step = RenderStep(context) !? return
+	var step = RenderStep() !? return
 	
 	renderStep_generated(step)
 	step.begin(solidPipe, true, true)

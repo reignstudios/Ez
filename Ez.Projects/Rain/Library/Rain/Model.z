@@ -31,8 +31,8 @@ trait Part
 
 func start() { cache = MeshCache3D() }
 
-# The meshes a part can have. They are made from a context, so the program holds them, in a variable after its
-# context: `var meshes Model.Meshes`. This module only knows where they are, and knows nothing once they are gone.
+# The meshes a part can have. They are made on the context of Rain. The program holds them in a variable:
+# `var meshes Model.Meshes`. This module only knows where they are, and knows nothing once they are gone.
 object Meshes
 {
 	var me.cubePreset MeshPreset3D
@@ -40,12 +40,12 @@ object Meshes
 	var me.triPreset MeshPreset3D
 	var me.tri MeshResource3D
 	
-	init(context Context)
+	init()
 	{
 		me.cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
-		me.cube = MeshResource3D(context, me.cubePreset) !? fail
+		me.cube = MeshResource3D(me.cubePreset) !? fail
 		me.triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
-		me.tri = MeshResource3D(context, me.triPreset) !? fail
+		me.tri = MeshResource3D(me.triPreset) !? fail
 	}
 }
 

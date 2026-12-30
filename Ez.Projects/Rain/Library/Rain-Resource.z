@@ -36,8 +36,9 @@ piece BufferResource @needs(Context)
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUBuffer*
 	
-	init(device SDL.GPUDevice*, usage SDL.GPUBufferUsageFlags, size UInt32)
+	init(usage SDL.GPUBufferUsageFlags, size UInt32)
 	{
+		var device = context.device
 		var info = SDL.GPUBufferCreateInfo(usage, size)
 		var gpu = SDL.createGPUBuffer(device, info)
 		if gpu == nil { fail }
@@ -54,8 +55,9 @@ piece TransferResource @needs(Context)
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUTransferBuffer*
 	
-	init(device SDL.GPUDevice*, size UInt32)
+	init(size UInt32)
 	{
+		var device = context.device
 		var info = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, size)
 		var gpu = SDL.createGPUTransferBuffer(device, info)
 		if !gpu { fault Problem("Transfer buffer failed.") }
@@ -75,8 +77,9 @@ object TextureResource @needs(Context)
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUTexture*
 	
-	init(device SDL.GPUDevice*, info SDL.GPUTextureCreateInfo)
+	init(info SDL.GPUTextureCreateInfo)
 	{
+		var device = context.device
 		var gpu = SDL.createGPUTexture(device, info)
 		if !gpu { fault Problem("Texture resource failed.") }
 		
@@ -93,8 +96,9 @@ piece SamplerResource @needs(Context)
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUSampler*
 	
-	init(device SDL.GPUDevice*)
+	init()
 	{
+		var device = context.device
 		var info SDL.GPUSamplerCreateInfo
 		C.String.memset(info, 0, C.sizeof(SDL.GPUSamplerCreateInfo))
 		info.min_filter = SDL.gpuFilterLinear
@@ -116,8 +120,9 @@ piece GraphicsPipe @needs(Context)
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUGraphicsPipeline*
 	
-	init(device SDL.GPUDevice*, info SDL.GPUGraphicsPipelineCreateInfo)
+	init(info SDL.GPUGraphicsPipelineCreateInfo)
 	{
+		var device = context.device
 		var gpu = SDL.createGPUGraphicsPipeline(device, info)
 		if !gpu { fault Problem("Graphics pipeline failed.") }
 		
@@ -134,8 +139,9 @@ object ComputePipe @needs(Context)
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUComputePipeline*
 	
-	init(device SDL.GPUDevice*, path const C.Char*, buffers UInt32)
+	init(path const C.Char*, buffers UInt32)
 	{
+		var device = context.device
 		var size C.Size = 0
 		var code = SDLBlock(SDL.loadFile(path, size)) !? {
 			fault Problem("Could not load the compute shader: `SDL.getError()`")
@@ -165,9 +171,10 @@ object ComputePipe @needs(Context)
 		me.gpu = gpu
 	}
 	
-	# The compute stage of a shader written in Ez, which says itself what it binds: `ComputePipe(device, "bin/Shaders", Shaders.Smoke)`.
-	init(device SDL.GPUDevice*, basePath const C.Char*, shader Ez.GPU.Shader)
+	# The compute stage of a shader written in Ez, which says itself what it binds: `ComputePipe("bin/Shaders", Shaders.Smoke)`.
+	init(basePath const C.Char*, shader Ez.GPU.Shader)
 	{
+		var device = context.device
 		var fileName const C.Char* = shader.path(Ez.GPU.Stage.comp)
 		var pathBlock = Block<C.Char>(256)
 		var path C.Char* = pathBlock.items
@@ -210,45 +217,33 @@ object ComputePipe @needs(Context)
 # in 'Rain/Assets.z', and then `Assets.Meshes.get("Rock.gltf")` anywhere. It loads on `Rain.context`, and is
 # destroyed before it.
 #
-# One table of loaded files for a type. `T` is made from a context and a path: `T(context, path)`.
+# One table of loaded files for a type. `T` is made from a path: `T(path)`.
 module Resources<T>
 {
-	# The files are a chain, the last loaded first. A `List<Entry>` would be the plain form; see `first`.
 	object Entry
 	{
 		var me.path Text
 		var me.item T
-		var me.next Entry?
 		
 		init(path Text)
 		{
 			me.path = copy path
-			me.next = nil
-			me.item = T(context, path)
+			me.item = T(path)
 		}
 	}
 	
-	# TODO: a `List<Entry>`. A list of a type of this module is written into the module of `List`, which then
-	# counts as using this module, and so does Rain, which uses `List`. The table could then be destroyed
-	# after `Rain.context`, and `@needs(Context)` refuses it ('TODO.md', where a generic type is emitted).
-	var first Entry? = nil
-	var loaded Count @private = 0
+	var entries List<Entry>
 	
 	func get(path Text) ref T
 	{
-		ref entry = first
-		for entry != nil {
+		for entry = entries.each() {
 			if entry.path == path { return entry.item }
-			entry = entry.next
 		}
 		
-		out added = Entry(path)
-		added.next = take first
-		first = take added
-		loaded += 1
-		return first.item
+		entries.add(Entry(path))
+		return entries[entries.count - 1].item
 	}
 	
 	# How many files are loaded.
-	func count() Count { return loaded }
+	func count() Count { return entries.count }
 }

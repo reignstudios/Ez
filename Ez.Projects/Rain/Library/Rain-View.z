@@ -9,7 +9,7 @@ struct ViewSize
 		me.height = height
 	}
 	
-	init(context Context)
+	init()
 	{
 		me = context.getViewSize()
 	}

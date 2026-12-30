@@ -20,7 +20,7 @@ module Meshes = Resources<MeshFile>
 # `StandardVertex3D`. At most 65536 vertices.
 object MeshFile MeshResource3D
 {
-	init(context Context, path Text)
+	init(path Text)
 	{
 		var flags = Assimp.triangulate + Assimp.generateNormals + Assimp.calculateTangentSpace
 		var imported = ImportedScene(path, flags)
@@ -71,7 +71,7 @@ object MeshFile MeshResource3D
 			indices[i * 3 + 2] = UInt16::face.indices[2]
 		}
 		
-		me.base(context, vertices, mesh.vertexCount * UInt32::StandardVertex3D.memSize, indices, mesh.faceCount * 3) !? {
+		me.base(vertices, mesh.vertexCount * UInt32::StandardVertex3D.memSize, indices, mesh.faceCount * 3) !? {
 			fault Problem("Could not upload the mesh of '`path`': `SDL.getError()`")
 		}
 	}

@@ -2,18 +2,18 @@ var triPreset MeshPreset3D
 var quadPreset MeshPreset3D
 var cubePreset MeshPreset3D
 
-# The meshes are made from the context, so the module that has the context holds them: `App.shapes`.
+# The meshes of the demo, which the program holds: `App.shapes`.
 object Meshes
 {
 	var me.tri MeshResource3D
 	var me.quad MeshResource3D
 	var me.cube MeshResource3D
 	
-	init(context Context)
+	init()
 	{
-		me.tri = MeshResource3D(context, triPreset) !? fail
-		me.quad = MeshResource3D(context, quadPreset) !? fail
-		me.cube = MeshResource3D(context, cubePreset) !? fail
+		me.tri = MeshResource3D(triPreset) !? fail
+		me.quad = MeshResource3D(quadPreset) !? fail
+		me.cube = MeshResource3D(cubePreset) !? fail
 	}
 }
 
@@ -29,7 +29,7 @@ func setup()
 	quadPreset = MeshPreset3D(MeshPreset3D.Kind.quad)
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
 	
-	App.shapes = Meshes(App.context) !? fatal "Could not create the meshes"
+	App.shapes = Meshes() !? fatal "Could not create the meshes"
 	
 	showTri = Input.KeyBind("Show triangle")
 	showTri.map(Input.Key.num1)

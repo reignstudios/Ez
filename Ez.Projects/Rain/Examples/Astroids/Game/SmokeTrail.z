@@ -24,24 +24,24 @@ piece Trail
 	var me.elapsed Num
 	var me.remainder Num
 
-	init(context Context, shader Ez.GPU.Shader, capacity UInt32)
+	init(shader Ez.GPU.Shader, capacity UInt32)
 	{
-		me.device = context.device
+		me.device = Rain.context.device
 		me.capacity = capacity
 		me.bytes = capacity * 2 * UInt32::Vec4.memSize
 		me.cursor = 0
 		me.elapsed = 0
 		me.remainder = 0
-		me.pipeline = ComputePipe(me.device, "bin/Shaders", shader)
-		me.instances = BufferResource(me.device, SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
-		me.state = BufferResource(me.device, SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
+		me.pipeline = ComputePipe("bin/Shaders", shader)
+		me.instances = BufferResource(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
+		me.state = BufferResource(SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
 		
 		if !me.clear() { fail }
 	}
 
 	func me.clear() Bool
 	{
-		var transfer = TransferResource(me.device, me.bytes)
+		var transfer = TransferResource(me.bytes)
 		var data = transfer.map(false)
 		if !data { return false }
 		

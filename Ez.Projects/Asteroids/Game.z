@@ -7,7 +7,6 @@ init main()
 {
 	# Rain keeps the window and the GPU device, and with them what it loads for the game.
 	Rain.open("Asteroids", 1280, 720, 0)
-	ref context = Rain.context
 	
 	# Each model file is loaded once and kept by `Assets`.
 	ref mesh = Assets.Meshes.get("Media/Models/PlayerShip_001.glb")
@@ -16,16 +15,15 @@ init main()
 	ref albedoMap = Texture.Files.get("Media/Textures/rock_boulder_dry_diff_4k.jpg")
 	ref normalMap = Texture.Files.get("Media/Textures/rock_boulder_dry_nor_gl_1k.png")
 	
-	var pipe = RenderPipe(context, true, shaderBasePath, Shaders.Ship, true)
+	var pipe = RenderPipe(true, shaderBasePath, Shaders.Ship, true)
 	
-	var sampler = SamplerResource(context.device) !?
+	var sampler = SamplerResource() !?
 		fatal "Sampler resource failed."
 	
-	run(context, pipe, mesh, rock, albedoMap.gpu, normalMap.gpu, sampler.gpu)
+	run(pipe, mesh, rock, albedoMap.gpu, normalMap.gpu, sampler.gpu)
 }
 
 func run(
-	context Context,
 	pipe RenderPipe,
 	mesh MeshResource3D,
 	rock MeshResource3D,
@@ -33,26 +31,26 @@ func run(
 	normalMap SDL.GPUTexture*,
 	sampler SDL.GPUSampler*)
 {
-	var device = context.device
+	var device = Rain.context.device
 	
 	var rockPipe ComputePipe? = nil
 	var pipeline SDL.GPUComputePipeline* = nil
 	if computeRockField {
-		rockPipe = ComputePipe(device, shaderBasePath, Shaders.RockField)
+		rockPipe = ComputePipe(shaderBasePath, Shaders.RockField)
 		pipeline = rockPipe.gpu
 	}
 	
 	# One record for each rock, written every frame and drawn with one call.
-	var rockBatch = InstanceBatch<Rocks.Instance>(context, Rocks.count, computeRockField) !? fatal "Rock batch failed."
+	var rockBatch = InstanceBatch<Rocks.Instance>(Rocks.count, computeRockField) !? fatal "Rock batch failed."
 	
-	var dust = DustField.Dust(context) !? fatal "Dust failed."
-	var smoke = SmokeTrail.Trail(context, Shaders.Smoke, SmokeTrail.smokeCount) !? fatal "Smoke failed."
-	var lasers = SmokeTrail.Trail(context, Shaders.Lasers, Laser.capacity) !? fatal "Lasers failed."
-	var debris = SmokeTrail.Trail(context, Shaders.RockDust, RockDust.capacity) !? fatal "Debris failed."
+	var dust = DustField.Dust() !? fatal "Dust failed."
+	var smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount) !? fatal "Smoke failed."
+	var lasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity) !? fatal "Lasers failed."
+	var debris = SmokeTrail.Trail(Shaders.RockDust, RockDust.capacity) !? fatal "Debris failed."
 	ref projectile = Assets.Meshes.get("Media/Models/Projectile_Laser_001.glb")
 	
 	flightLoop(
-		context, pipe, mesh, rock, rockBatch,
+		pipe, mesh, rock, rockBatch,
 		pipeline, dust, smoke, lasers,
 		debris, projectile, albedo, normalMap, sampler
 	)
@@ -63,7 +61,6 @@ func run(
 def computeRockField Bool = true
 
 func flightLoop(
-	context Context,
 	pipe RenderPipe,
 	mesh MeshResource3D,
 	rock MeshResource3D,
@@ -103,8 +100,8 @@ func flightLoop(
 		}
 		
 		if fullscreen.justPressed() {
-			var flags = SDL.getWindowFlags(context.window)
-			if !SDL.setWindowFullscreen(context.window, (flags & SDL.window_fullscreen) == 0) {
+			var flags = SDL.getWindowFlags(Rain.context.window)
+			if !SDL.setWindowFullscreen(Rain.context.window, (flags & SDL.window_fullscreen) == 0) {
 				Log.warn("Could not toggle fullscreen: `SDL.getError()`")
 			}
 		}
@@ -120,7 +117,7 @@ func flightLoop(
 		var view = Mat4.lookAt(flight.camera, look, Norm3D(flight.basis.y))
 		
 		# Nothing to draw to this frame, such as a minimized window.
-		var step = RenderStep(context) !? continue
+		var step = RenderStep() !? continue
 		
 		var burst = Vec3.zero
 		var radius Num = 0.0

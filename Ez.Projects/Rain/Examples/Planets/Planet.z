@@ -11,7 +11,6 @@ using Ez.Math
 
 # --- Rendering --- #
 
-var context Context
 var pipe RenderPipe
 
 ref camera Camera3D!
@@ -102,14 +101,14 @@ entity Sun Node3D
 
 init main()
 {
-	context = Context("Planets", 1280, 720, SDL.window_resizable)
-	pipe = RenderPipe(context, true, basePath, Shaders.VertColor, false)
+	Rain.open("Planets", 1280, 720, SDL.window_resizable)
+	pipe = RenderPipe(true, basePath, Shaders.VertColor, false)
 	
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
-	cubeMesh = MeshResource3D(context, cubePreset)
+	cubeMesh = MeshResource3D(cubePreset)
 		!? fatal "Mesh setup failed"
 	
-	camera = Camera3D(context, 0.35)
+	camera = Camera3D(0.35)
 	camera.lookFrom(Vec3(0.0, 10.0, 18.0), Vec3.zero)
 	
 	Sun(cubeMesh)
@@ -134,7 +133,7 @@ func runLoop()
 	
 	for { # Run forever.
 		Events.update()
-		context.update()        # The camera follows a window that was resized.
+		Rain.context.update()        # The camera follows a window that was resized.
 		if quit.justPressed() { return }
 		
 		var newTime = getTime()
@@ -165,7 +164,7 @@ func update(delta Time)
 
 func render()
 {
-	var step = RenderStep(context) !? return
+	var step = RenderStep() !? return
 	step.begin(pipe, true, true)
 	
 	var pass = RenderPass(pipe, step)

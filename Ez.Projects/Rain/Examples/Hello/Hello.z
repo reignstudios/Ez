@@ -4,7 +4,6 @@ using Ez.Math
 # Minimal Rain example.
 # A stationary triangle with a static camera.
 
-var context Context
 var pipe RenderPipe
 ref camera Camera3D!
 
@@ -23,19 +22,19 @@ init main()
 	setup("Hello")
 	if !camera { return }
 	run()
-	# The globals are released at exit in reverse declaration order: mesh, pipe, then context.
+	# The globals are released at exit: the mesh and the pipe, then the context of Rain that they need.
 }
 
 func setup(appName Text)
 {
-	context = Context(appName, 800, 600, 0)
-	pipe = RenderPipe(context, true, basePath, Shaders.VertColor, false)
+	Rain.open(appName, 800, 600, 0)
+	pipe = RenderPipe(true, basePath, Shaders.VertColor, false)
 	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
-	triMesh = MeshResource3D(context, triPreset)
+	triMesh = MeshResource3D(triPreset)
 		!? fatal "Mesh setup failed"
 	
 	# Static camera looking straight at the triangle.
-	camera = Camera3D(context, 0.35)
+	camera = Camera3D(0.35)
 	camera.moveTo(Vec3(0, 0, 3))
 	camera.lookAt(Vec3.zero)
 }
@@ -69,7 +68,7 @@ func run()
 
 func render()
 {
-	var step = RenderStep(context) !? return
+	var step = RenderStep() !? return
 	
 	step.begin(pipe, true, true)
 	

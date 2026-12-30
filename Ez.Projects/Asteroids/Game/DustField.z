@@ -28,19 +28,19 @@ piece Dust
 	var me.accumulator Num
 	var me.initialized Bool
 
-	init(context Context)
+	init()
 	{
-		var device = context.device
+		var device = Rain.context.device
 		me.cursor = 0
 		me.elapsed = 0
 		me.accumulator = 0
 		me.initialized = false
-		me.compute = ComputePipe(device, "bin/Shaders", Shaders.Dust)
-		me.graphics = createGraphics(context)
+		me.compute = ComputePipe("bin/Shaders", Shaders.Dust)
+		me.graphics = createGraphics()
 		
 		var bytes UInt32 = particleCount * 3 * UInt32::Vec4.memSize
-		me.particles = BufferResource(device, SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, bytes) !? fail
-		me.initial = TransferResource(device, bytes)
+		me.particles = BufferResource(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, bytes) !? fail
+		me.initial = TransferResource(bytes)
 		
 		var data = me.initial.map(false)
 		if data == nil { fail }
@@ -101,10 +101,10 @@ piece Dust
 	}
 }
 
-func createGraphics(context Context) out GraphicsPipe
+func createGraphics() out GraphicsPipe
 {
-	var shaders = MeshShader(context.device, "bin/Shaders", Shaders.Specks)
-	var target = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(context.device, context.window))
+	var shaders = MeshShader("bin/Shaders", Shaders.Specks)
+	var target = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(Rain.context.device, Rain.context.window))
 	target.blend_state.src_color_blendfactor = SDL.GPUBlendFactor.src_alpha
 	target.blend_state.dst_color_blendfactor = SDL.GPUBlendFactor.one_minus_src_alpha
 	target.blend_state.color_blend_op = SDL.GPUBlendOp.add
@@ -117,5 +117,5 @@ func createGraphics(context Context) out GraphicsPipe
 	var raster = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.none)
 	var depth = SDL.GPUDepthStencilState(SDL.GPUCompareOp.less, true, false, false)
 	var info = SDL.GPUGraphicsPipelineCreateInfo(shaders.vertexShader.gpuShader, shaders.fragmentShader.gpuShader, raster, depth, targets)
-	return GraphicsPipe(context.device, info)
+	return GraphicsPipe(info)
 }

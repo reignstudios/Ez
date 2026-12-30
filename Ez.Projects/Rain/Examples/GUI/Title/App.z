@@ -8,17 +8,16 @@ using Ez.Math
 #
 # Y is up. The origin is the bottom left corner of the window.
 
-var context Context
 var pipe RenderPipe
-var gui GUI.Resources               # After the context it is made from, so it is destroyed before it.
+var gui GUI.Resources               # Made from the context of Rain, and destroyed before it.
 
 def basePath = "bin/Shaders"
 
 init main()
 {
-	context = Context("Title", 800, 600, SDL.window_resizable)
-	pipe = RenderPipe(context, basePath, Shaders.Sprite)
-	gui = GUI.Resources(context) !? fatal "GUI resources failed"
+	Rain.open("Title", 800, 600, SDL.window_resizable)
+	pipe = RenderPipe(basePath, Shaders.Sprite)
+	gui = GUI.Resources() !? fatal "GUI resources failed"
 	
 	Title.Scene()
 	run()
@@ -31,7 +30,7 @@ func run()
 	quit.map(Events.WindowEvent.quit)       # The close button of the window.
 	
 	for {
-		var viewSize = context.getViewSize()
+		var viewSize = Rain.context.getViewSize()
 		
 		Events.update()
 		if quit.justPressed() { return }
@@ -43,7 +42,7 @@ func run()
 
 func render(viewSize ViewSize)
 {
-	var step = RenderStep(context) !? return
+	var step = RenderStep() !? return
 	step.begin(pipe, true, false)
 	
 	var pass = RenderPass(pipe, step, false)

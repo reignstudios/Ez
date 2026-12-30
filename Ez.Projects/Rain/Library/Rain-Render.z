@@ -29,43 +29,43 @@ piece RenderPipe
 	var me.depthWidth UInt32
 	var me.depthHeight UInt32
 		
-	init(context Context, useDepth Bool, path const C.Char*, vertName const C.Char*, fragName const C.Char*, standard Bool, vertexStorageCount UInt32, fragmentSamplers UInt32)
+	init(useDepth Bool, path const C.Char*, vertName const C.Char*, fragName const C.Char*, standard Bool, vertexStorageCount UInt32, fragmentSamplers UInt32)
 	{
 		# Load surface shaders. The pipeline keeps what it needs; they are released on exit.
-		var meshShader = MeshShader(context.device, path, vertName, fragName, vertexStorageCount, fragmentSamplers)
-		me.pipeline = graphicsPipeOf(context, useDepth, meshShader, standard)
+		var meshShader = MeshShader(path, vertName, fragName, vertexStorageCount, fragmentSamplers)
+		me.pipeline = graphicsPipeOf(useDepth, meshShader, standard)
 		me.graphicsPipeline = me.pipeline.gpu
 		me.depthWidth = 0
 		me.depthHeight = 0
 		
 		# Create the depth texture. `me` is used as a whole here, so every field without a default is assigned above.
-		if useDepth { me.resizeDepth(context) }
+		if useDepth { me.resizeDepth() }
 	}
 
-	# For a shader written in Ez: `RenderPipe(context, true, "bin/Shaders", Shaders.VertColor, false)`.
+	# For a shader written in Ez: `RenderPipe(true, "bin/Shaders", Shaders.VertColor, false)`.
 	# The module gives the files of its stages and what each binds, so neither is written here.
-	init(context Context, useDepth Bool, path const C.Char*, shader Ez.GPU.Shader, standard Bool)
+	init(useDepth Bool, path const C.Char*, shader Ez.GPU.Shader, standard Bool)
 	{
-		var meshShader = MeshShader(context.device, path, shader)
-		me.pipeline = graphicsPipeOf(context, useDepth, meshShader, standard)
+		var meshShader = MeshShader(path, shader)
+		me.pipeline = graphicsPipeOf(useDepth, meshShader, standard)
 		me.graphicsPipeline = me.pipeline.gpu
 		me.depthWidth = 0
 		me.depthHeight = 0
-		if useDepth { me.resizeDepth(context) }
+		if useDepth { me.resizeDepth() }
 	}
 
 	# For 2D: no depth, both faces drawn, and the corners of `MeshVertex2D`.
-	# `RenderPipe(context, "bin/Shaders", Shaders.Flat)`.
-	init(context Context, path const C.Char*, shader Ez.GPU.Shader)
+	# `RenderPipe("bin/Shaders", Shaders.Flat)`.
+	init(path const C.Char*, shader Ez.GPU.Shader)
 	{
-		var meshShader = MeshShader(context.device, path, shader)
-		me.pipeline = graphicsPipeOf2D(context, meshShader)
+		var meshShader = MeshShader(path, shader)
+		me.pipeline = graphicsPipeOf2D(meshShader)
 		me.graphicsPipeline = me.pipeline.gpu
 		me.depthWidth = 0
 		me.depthHeight = 0
 	}
 
-	func graphicsPipeOf2D(context Context, meshShader MeshShader) out GraphicsPipe
+	func graphicsPipeOf2D(meshShader MeshShader) out GraphicsPipe
 	{
 		var vertShader = meshShader.vertexShader.gpuShader
 		var fragShader = meshShader.fragmentShader.gpuShader
@@ -86,10 +86,10 @@ piece RenderPipe
 		var pipeCreateInfo = SDL.GPUGraphicsPipelineCreateInfo(vertShader, fragShader, pipeDrawState, pipeDepthState, pipeTargetInfo)
 		pipeCreateInfo.vertex_input_state = SDL.GPUVertexInputState(vertexBuffers.items, 1, vertexAttributes.items, 1)
 		
-		return GraphicsPipe(context.device, pipeCreateInfo)
+		return GraphicsPipe(pipeCreateInfo)
 	}
 
-	func graphicsPipeOf(context Context, useDepth Bool, meshShader MeshShader, standard Bool) out GraphicsPipe
+	func graphicsPipeOf(useDepth Bool, meshShader MeshShader, standard Bool) out GraphicsPipe
 	{
 		var vertShader = meshShader.vertexShader.gpuShader
 		var fragShader = meshShader.fragmentShader.gpuShader
@@ -112,17 +112,18 @@ piece RenderPipe
 		#pipeCreateInfo.rasterizer_state.fill_mode = SDL.GPUFillMode.fill
 		pipeCreateInfo.vertex_input_state = vertexInputState(standard, vertexBuffers.items, vertexAttributes.items)
 				
-		return GraphicsPipe(context.device, pipeCreateInfo)
+		return GraphicsPipe(pipeCreateInfo)
 	}
 
-	func me.resizeDepth(context Context)
+	func me.resizeDepth()
 	{
 		var size = context.getViewSize()
-		me.resizeDepth(context.device, UInt32::size.width, UInt32::size.height)
+		me.resizeDepth(UInt32::size.width, UInt32::size.height)
 	}
 	
-	func me.resizeDepth(device SDL.GPUDevice*, width UInt32, height UInt32)
+	func me.resizeDepth(width UInt32, height UInt32)
 	{
+		var device = context.device
 		var info SDL.GPUTextureCreateInfo
 		info.type = SDL.GPUTextureType.type_2D
 		info.format = SDL.GPUTextureFormat.d16_unorm
@@ -135,7 +136,7 @@ piece RenderPipe
 		info.props = 0
 		
 		# The previous texture is kept when the new one cannot be created.
-		out texture = TextureResource(device, info)
+		out texture = TextureResource(info)
 		me.depthTexture = texture.gpu
 		me.depth = texture
 		me.depthWidth = width
@@ -154,9 +155,9 @@ tuple RenderStep
 	var me.colorTargetInfo SDL.GPUColorTargetInfo
 	var me.depthTargetInfo SDL.GPUDepthStencilTargetInfo
 	
-	init(context Context)
+	init()
 	{
-		# Fails when there is nothing to draw to this frame, such as a minimized window: `RenderStep(context) !? return`.
+		# Fails when there is nothing to draw to this frame, such as a minimized window: `RenderStep() !? return`.
 		# Nothing is left to do then. Faults when no command buffer or swapchain can be acquired.
 		# A step that was built must be submitted.
 		
@@ -192,7 +193,7 @@ tuple RenderStep
 	func me.begin(pipe RenderPipe, clearColor Bool, clearDepth Bool)
 	{
 		if pipe.depthTexture and (pipe.depthWidth != me.width or pipe.depthHeight != me.height) {
-			pipe.resizeDepth(me.device, me.width, me.height)
+			pipe.resizeDepth(me.width, me.height)
 		}
 		
 		me.colorTargetInfo = SDL.GPUColorTargetInfo(me.swapchainTexture)

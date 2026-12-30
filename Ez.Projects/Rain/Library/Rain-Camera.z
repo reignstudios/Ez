@@ -5,12 +5,12 @@ entity Camera3D Node3D
 	var me.fov Num
 	var me.window SDL.Window*       # The window it is a view of: `context.update()` fits it to a new size.
 	
-	init(context Context, fov Num)
+	init(fov Num)
 	{
 		me.base()
 		me.fov = fov
 		me.window = context.window
-		var viewSize = ViewSize(context)
+		var viewSize = ViewSize()
 		me.viewPlanes = ViewPlanes(1, 1000)
 		me.perspective(viewSize, fov)
 		me.viewPort.reset()

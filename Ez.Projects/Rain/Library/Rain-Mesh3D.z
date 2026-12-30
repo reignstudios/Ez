@@ -3,22 +3,24 @@ object MeshShader
 	var me.vertexShader Shader
 	var me.fragmentShader Shader
 	
-	init(device SDL.GPUDevice*, basePath const C.Char*, vertName const C.Char*, fragName const C.Char*, vertexStorageCount UInt32, fragmentSamplers UInt32)
+	init(basePath const C.Char*, vertName const C.Char*, fragName const C.Char*, vertexStorageCount UInt32, fragmentSamplers UInt32)
 	{
+		var device = context.device
 		var shaderInfo = ShaderInfo(fragmentSamplers, 1, 0, 0)
-		me.vertexShader = Shader(device, basePath, vertName, SDL.GPUShaderStage.vertex, ShaderInfo(0, 1, vertexStorageCount, 0))
-		me.fragmentShader = Shader(device, basePath, fragName, SDL.GPUShaderStage.fragment, shaderInfo)
+		me.vertexShader = Shader(basePath, vertName, SDL.GPUShaderStage.vertex, ShaderInfo(0, 1, vertexStorageCount, 0))
+		me.fragmentShader = Shader(basePath, fragName, SDL.GPUShaderStage.fragment, shaderInfo)
 	}
 
 	# For a shader written in Ez: its module names the two files and says what each stage binds.
-	init(device SDL.GPUDevice*, basePath const C.Char*, shader Ez.GPU.Shader)
+	init(basePath const C.Char*, shader Ez.GPU.Shader)
 	{
+		var device = context.device
 		var vert = shader.resources(Ez.GPU.Stage.vert)
 		var frag = shader.resources(Ez.GPU.Stage.frag)
 		var vertInfo = ShaderInfo(UInt32::vert.samplers, UInt32::vert.uniformBuffers, UInt32::vert.storageBuffers, UInt32::vert.storageTextures)
 		var fragInfo = ShaderInfo(UInt32::frag.samplers, UInt32::frag.uniformBuffers, UInt32::frag.storageBuffers, UInt32::frag.storageTextures)
-		me.vertexShader = Shader(device, basePath, shader.path(Ez.GPU.Stage.vert), SDL.GPUShaderStage.vertex, vertInfo)
-		me.fragmentShader = Shader(device, basePath, shader.path(Ez.GPU.Stage.frag), SDL.GPUShaderStage.fragment, fragInfo)
+		me.vertexShader = Shader(basePath, shader.path(Ez.GPU.Stage.vert), SDL.GPUShaderStage.vertex, vertInfo)
+		me.fragmentShader = Shader(basePath, shader.path(Ez.GPU.Stage.frag), SDL.GPUShaderStage.fragment, fragInfo)
 	}
 }
 
@@ -38,11 +40,11 @@ object MeshResource3D
 	var me.indexBuffer BufferResource
 	var me.indexCount UInt32
 
-	init(context Context, vertices C.Void*, vertexSize UInt32, indices UInt16[], indexCount UInt32)
+	init(vertices C.Void*, vertexSize UInt32, indices UInt16[], indexCount UInt32)
 	{
 		var device = context.device
 		var indexSize = indexCount * UInt32::UInt16.memSize
-		var transfer = TransferResource(device, vertexSize + indexSize)
+		var transfer = TransferResource(vertexSize + indexSize)
 		
 		var data Byte[] = transfer.map(false)
 		if !data { fail }
@@ -51,8 +53,8 @@ object MeshResource3D
 		C.String.memcpy(data[vertexSize], indices, indexSize)
 		transfer.unmap()
 		
-		me.vertexBuffer = BufferResource(device, SDL.gpu_bufferusage_vertex, vertexSize) !? fail
-		me.indexBuffer = BufferResource(device, SDL.gpu_bufferusage_index, indexSize) !? fail
+		me.vertexBuffer = BufferResource(SDL.gpu_bufferusage_vertex, vertexSize) !? fail
+		me.indexBuffer = BufferResource(SDL.gpu_bufferusage_index, indexSize) !? fail
 		
 		var command = SDL.acquireGPUCommandBuffer(device)
 		if !command { fail }
@@ -71,18 +73,18 @@ object MeshResource3D
 		me.indexCount = indexCount
 	}
 	
-	init(context Context, preset MeshPreset3D)
+	init(preset MeshPreset3D)
 	{
 		var device = context.device
 		
 		# Create mesh buffers.
-		me.vertexBuffer = BufferResource(device, SDL.gpu_bufferusage_vertex, preset.vertexBufferSize) !? fail
-		me.indexBuffer = BufferResource(device, SDL.gpu_bufferusage_index, preset.indexBufferSize) !? fail
+		me.vertexBuffer = BufferResource(SDL.gpu_bufferusage_vertex, preset.vertexBufferSize) !? fail
+		me.indexBuffer = BufferResource(SDL.gpu_bufferusage_index, preset.indexBufferSize) !? fail
 		me.indexCount = preset.indexCount
 	
 		# Transfer mesh preset to GPU buffer.
-		var transfer = TransferResource(device, preset.totalBufferSize)
-		preset.writeToBuffer(device, transfer.gpu)
+		var transfer = TransferResource(preset.totalBufferSize)
+		preset.writeToBuffer(transfer.gpu)
 		
 		# Upload the transfer data to the vertex buffer.
 		var uploadCmdBuf SDL.GPUCommandBuffer* = SDL.acquireGPUCommandBuffer(device)
@@ -223,8 +225,9 @@ struct MeshPreset3D
 			me.indexBufferSize
 	}
 	
-	func me.writeToBuffer(device SDL.GPUDevice*, transferBuffer SDL.GPUTransferBuffer*)
+	func me.writeToBuffer(transferBuffer SDL.GPUTransferBuffer*)
 	{
+		var device = context.device
 		var transferData = UIntPtr::SDL.mapGPUTransferBuffer(device, transferBuffer, false)
 		var transferVerts = MeshVertex3D[]::transferData
 		var transferIndices = UInt16[]::(transferData + me.vertexBufferSize)
