@@ -65,7 +65,7 @@ A build writes `Lit.vert` and `Lit.frag` as GLSL and compiles each to SPIR-V in 
 - The stages are `vert`, `frag` and `comp`. A compute stage takes a `GPU.WorkIndex`, gives nothing back, and writes a buffer with `set(index, value)`.
 - Besides uniforms, a module variable can be a `GPU.Buffer<T>`, read with `get(index)`, or a `GPU.Texture2D`, read with `sample(at)`. `vert` may take a `GPU.VertexIndex` for the index of its vertex and instance.
 - A shader module is handed to a function by its name, `load(Shaders.Unlit)`, where the parameter is a `GPU.Shader`. The function asks it for the file of each stage and what the stage binds.
-- The same value describes the struct `vert` takes: `vertexInputCount()`, `vertexInput(index)` and `vertexSize()`. The program fills its vertices with that struct, and a pipeline is laid out from the shader.
+- The same value describes the struct `vert` takes: `vertexInputCount()`, `vertexInput(index)`, `vertexInputName(index)`, `vertexSize()`, and `vertexLayout()`, one number for all of it. The program fills its vertices with that struct, and a pipeline is laid out from the shader.
 - An engine declares its kinds of shader as traits with `GPU.Shader` as their base: `trait LitShader GPU.Shader { func light(normal Vec3) Num ... }`. A module that takes one has each function the kind declares, and gets the ones the kind writes itself.
 - An input or output is a `Num32`, `Int32`, `UInt32`, or a `Vec2`, `Vec3` or `Vec4` of them.
 - The result of `vert` has a `position` field of `Vec4`.

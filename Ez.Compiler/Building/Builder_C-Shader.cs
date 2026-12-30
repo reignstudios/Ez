@@ -33,11 +33,14 @@ public partial class Builder_C
 
 	// The inputs of the vertex stage, for the same record: `input(index, what)`. `what` 0 is the kind of number
 	// (0 decimal, 1 signed, 2 unsigned), 1 how many of them, 2 where the field starts in a vertex.
-	// Index -1 gives how many inputs there are (`what` 0) and the size of a vertex (`what` 1).
+	// Index -1 gives how many inputs there are (`what` 0), the size of a vertex (`what` 1) and a number that stands
+	// for the whole layout (`what` 2). A second function gives the name of an input.
 	private void writeShaderInputs(System.IO.StreamWriter writer, Module module)
 	{
 		var rows = new List<string>();
+		var names = new List<string>();
 		int offset = 0;
+		uint hash = 2166136261; // FNV-1a over the name, kind, count and offset of each input.
 		foreach (var stage in module.shaderStages)
 		{
 			if (stage.kind != ShaderStage.vertex) continue;
@@ -47,6 +50,11 @@ public partial class Builder_C
 				if (slot.component.numeric == IrNumeric.Signed) kind = 1;
 				else if (slot.component.numeric == IrNumeric.Unsigned) kind = 2;
 				rows.Add($"{{ {kind}, {slot.count}, {offset} }}");
+				names.Add(slot.name);
+				foreach (var letter in $"{slot.name}:{kind}:{slot.count}:{offset};")
+				{
+					hash = (hash ^ letter) * 16777619;
+				}
 				offset += 4 * slot.count; // Every input is made of numbers of 32 bits, so no field is padded.
 			}
 
@@ -59,11 +67,24 @@ public partial class Builder_C
 
 		writer.WriteLine();
 		writer.WriteLine($"int32_t {module.shaderInputSymbol()}(int32_t index, int32_t what) {{");
-		writer.Write($"\tstatic const int32_t inputs[{rows.Count + 1}][3] = {{ {{ {rows.Count}, {offset}, 0 }}");
+		// Zero is the layout of a shader without inputs, and of nothing else.
+		int layoutId = (int)(hash & 0x7fffffff);
+		if (rows.Count == 0) layoutId = 0;
+		else if (layoutId == 0) layoutId = 1;
+		writer.Write($"\tstatic const int32_t inputs[{rows.Count + 1}][3] = {{ {{ {rows.Count}, {offset}, {layoutId} }}");
 		foreach (var row in rows) writer.Write(", " + row);
 		writer.WriteLine(" };");
 		writer.WriteLine($"\tif (index < -1 || index >= {rows.Count} || what < 0 || what > 2) return 0;");
 		writer.WriteLine("\treturn inputs[index + 1][what];");
+		writer.WriteLine("}");
+
+		writer.WriteLine();
+		writer.WriteLine($"const char* {module.shaderInputSymbol()}Name(int32_t index) {{");
+		writer.Write($"\tstatic const char* const names[{names.Count + 1}] = {{ \"\"");
+		foreach (var name in names) writer.Write($", \"{name}\"");
+		writer.WriteLine(" };");
+		writer.WriteLine($"\tif (index < 0 || index >= {names.Count}) return names[0];");
+		writer.WriteLine("\treturn names[index + 1];");
 		writer.WriteLine("}");
 	}
 

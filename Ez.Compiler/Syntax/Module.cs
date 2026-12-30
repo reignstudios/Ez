@@ -178,6 +178,7 @@ public class Module : KeyDefine
 		text.Append($"func {shaderValueName}() {shaderValueType}\n{{\n\tif shaderHeld_ == nil {{ shaderHeld_ = {shaderValueType}() }}\n\treturn shaderHeld_\n}}\n");
 		text.Append($"func shaderCount_(stage Int32, resource Int32) Int32 @C(\"{this.shaderCountSymbol()}\")\n");
 		text.Append($"func shaderInput_(index Int32, what Int32) Int32 @C(\"{this.shaderInputSymbol()}\")\n");
+		text.Append($"func shaderInputName_(index Int32) const C.Char* @C(\"{this.shaderInputSymbol()}Name\")\n");
 		text.Append($"impl {shaderValueType} as Ez.GPU.Shader\n{{\n");
 
 		text.Append("\tfunc me.has(stage Ez.GPU.Stage) Bool\n\t{\n");
@@ -206,6 +207,8 @@ public class Module : KeyDefine
 		// The inputs of the vertex stage. Row -1 of the C function holds how many there are and the size of a vertex.
 		text.Append("\tfunc me.vertexInputCount() Int32 { return shaderInput_(-1, 0) }\n");
 		text.Append("\tfunc me.vertexSize() Int32 { return shaderInput_(-1, 1) }\n");
+		text.Append("\tfunc me.vertexLayout() Int32 { return shaderInput_(-1, 2) }\n");
+		text.Append("\tfunc me.vertexInputName(index Int32) out Text { return Text(shaderInputName_(index)) }\n");
 		text.Append("\tfunc me.vertexInput(index Int32) Ez.GPU.VertexInput\n\t{\n");
 		text.Append("\t\tvar found Ez.GPU.VertexInput\n");
 		text.Append("\t\tfound.kind = Ez.GPU.NumberKind.decimal\n");

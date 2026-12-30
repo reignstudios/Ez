@@ -165,7 +165,19 @@ public class Call : Bracket
 			}
 			if (this.arguments != null)
 			{
-				foreach (var argument in this.arguments) argument.resolveStatements(ownModule, ownScope, null, null);
+				for (int i = 0; i < this.arguments.Length; ++i)
+				{
+					this.arguments[i].resolveStatements(ownModule, ownScope, null, null);
+
+					// A shader module named as an argument is handed over as its record, as in any call.
+					var shaderValue = Module.tryShaderValue(this.arguments[i]);
+					if (shaderValue != null)
+					{
+						shaderValue.resolveStructure(ownModule, ownScope, null);
+						shaderValue.resolveStatements(ownModule, ownScope, null, null);
+						this.arguments[i] = shaderValue;
+					}
+				}
 			}
 			if (this.isBaseCall)
 			{

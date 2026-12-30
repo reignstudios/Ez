@@ -85,5 +85,7 @@ trait Shader
 	func me.resources(stage Stage) Resources # What the stage binds.
 	func me.vertexInputCount() Int32         # How many inputs the vertex stage has: the fields of the struct `vert` takes.
 	func me.vertexInput(index Int32) VertexInput # One of them, in the order the struct declares them. Its place is its location.
+	func me.vertexInputName(index Int32) out Text # The name of its field, as the struct declares it: "position".
 	func me.vertexSize() Int32               # The size of that struct in bytes: one vertex.
+	func me.vertexLayout() Int32             # One number for all of it. Two shaders give the same one when their inputs are the same.
 }

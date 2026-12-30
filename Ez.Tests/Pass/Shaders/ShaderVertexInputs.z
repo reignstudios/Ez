@@ -26,6 +26,32 @@ module Shaders
 		func frag(surface Surface) Vec4 { return Vec4(1.0, 1.0, 1.0, 1.0) }
 	}
 
+	# The same inputs in another shader: the same layout.
+	module Same GPU.Shader
+	{
+		struct Point { var me.position Vec3  var me.uv Vec2  var me.bone UInt32  var me.color Vec4  var me.layer Int32 }
+		struct Surface { var me.position Vec4 }
+		func vert(point Point) Surface
+		{
+			var surface Surface
+			surface.position = Vec4(point.position, 1.0)
+			return surface
+		}
+	}
+
+	# One field by another name: another layout.
+	module Renamed GPU.Shader
+	{
+		struct Point { var me.position Vec3  var me.coord Vec2  var me.bone UInt32  var me.color Vec4  var me.layer Int32 }
+		struct Surface { var me.position Vec4 }
+		func vert(point Point) Surface
+		{
+			var surface Surface
+			surface.position = Vec4(point.position, 1.0)
+			return surface
+		}
+	}
+
 	# A vertex stage that takes no struct has no inputs.
 	module Full GPU.Shader
 	{
@@ -54,6 +80,16 @@ func expect(shader GPU.Shader, index Int32, kind GPU.NumberKind, count Int32, of
 	if input.offset != offset { C.Lib.exit(failure + 2) }
 }
 
+# A shader module is also handed to another `init` of the same type.
+tuple Made
+{
+	var me.layout Int32
+	init(shader GPU.Shader) { me.layout = shader.vertexLayout() }
+	init() { me(Shaders.Lit) }
+}
+
+func nameOf(shader GPU.Shader, index Int32) out Text { return shader.vertexInputName(index) }
+func layoutOf(shader GPU.Shader) Int32 { return shader.vertexLayout() }
 func inputsOf(shader GPU.Shader) Int32 { return shader.vertexInputCount() }
 func sizeOf(shader GPU.Shader) Int32 { return shader.vertexSize() }
 
@@ -76,6 +112,18 @@ init main()
 	if inputsOf(Shaders.Full) != 0 { C.Lib.exit(80) }
 	if sizeOf(Shaders.Full) != 0 { C.Lib.exit(81) }
 	if inputsOf(Shaders.Tint) != 0 { C.Lib.exit(90) }
+
+	# The name of each field, and one number for the whole layout.
+	if nameOf(Shaders.Lit, 1) != "uv" { C.Lib.exit(100) }
+	if nameOf(Shaders.Lit, 4) != "layer" { C.Lib.exit(101) }
+	if nameOf(Shaders.Lit, 9) != "" { C.Lib.exit(102) }
+	if layoutOf(Shaders.Lit) == 0 { C.Lib.exit(103) }
+	if layoutOf(Shaders.Lit) != layoutOf(Shaders.Same) { C.Lib.exit(104) }
+	if layoutOf(Shaders.Lit) == layoutOf(Shaders.Renamed) { C.Lib.exit(105) }
+	if layoutOf(Shaders.Full) != 0 { C.Lib.exit(106) }
+
+	var made = Made()
+	if made.layout != layoutOf(Shaders.Lit) { C.Lib.exit(110) }
 
 	IO.print("inputs `inputsOf(Shaders.Lit)`, size `sizeOf(Shaders.Lit)`")
 }
