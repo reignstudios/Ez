@@ -1,0 +1,16 @@
+# The module of `InferredType` that declares the types. `InferredType` never writes their names.
+object Section
+{
+	var me.header Text
+	var me.keys List<Text>
+	init(in header Text) { me.header = header  me.keys = List<Text>() }
+}
+
+object File
+{
+	var me.sections List<Section>
+	init() { me.sections = List<Section>() }
+	func me.add(in header Text) { me.sections.add(Section(header)) }
+}
+
+init main() { }

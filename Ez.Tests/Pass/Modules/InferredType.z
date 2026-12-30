@@ -1,0 +1,14 @@
+# A type of another module that is never named here: the loop variable is a `Section` by inference, and its field a
+# `List<Text>`. This module still needs the layout of the one and the functions of the other in its C.
+init main()
+{
+	var file = InferredTypeSource.File()
+	file.add("one")
+	file.add("two")
+	var total Count = 0
+	for section = file.sections.each() {
+		section.keys.add("k")
+		total += section.header.count + section.keys.count
+	}
+	IO.print("inferred `total`")
+}

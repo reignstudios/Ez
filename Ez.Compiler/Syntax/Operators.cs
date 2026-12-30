@@ -175,6 +175,7 @@ public class DotOperator : Operator
 			throw new Compiler.Error($"`me.base` is only valid as the base constructor call `me.base(...)` inside an `init`: {baseName.token.toError()}" + Compiler.guide("construction"));
 
 		this.nodeA.resolveStatements(ownModule, ownScope, null, caller);
+		if (ownModule != null && !this.nodeA.isTypeName()) ownModule.addUsedValueType(this.nodeA.getTypeName());
 		
 		if (this.isMemoryLayoutQuery() && this.nodeA.getTypeName() is TypeName layoutType)
 		{

@@ -381,6 +381,28 @@ public class Module : KeyDefine
 	}
 
 
+	// The type of a value whose member this module reads or calls. The module needs the layout of the type and, for a
+	// generic one, that specialization, also when no name of the type is written here: `for section = file.sections.each()`
+	// with `section.keys.add(...)` names neither `Section` nor `List<Text>`.
+	internal void addUsedValueType(TypeName? typeName)
+	{
+		if (typeName == null) return;
+		var define = typeName.getTypeDefine();
+		define = define?.getTypeDefine() ?? define;
+		if (define == null || define is GenericDefine || define.isTrait()) return;
+		if (define.definition is not CodeScope) return;
+		var isSpecialized = typeName.genericArgs != null;
+		if (isSpecialized && !typeName.hasConcreteGenericArgs()) return; // Inside a generic body: known at each specialization.
+		if (!isSpecialized && define.isGeneric()) return;
+
+		var usedType = this.addUsedTypeDefine(define);
+		if (usedType != null && isSpecialized)
+		{
+			define.findOrAddGenerics(typeName);
+			addUsedSpecialization(usedType, typeName, null);
+		}
+	}
+
 	// ---
 
 	public string textPath(char separator = '.')
