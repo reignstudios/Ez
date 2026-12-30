@@ -13,8 +13,8 @@
 #	if jump.justPressed() { ... }
 #
 # The program owns its binds. `Input` keeps a weak reference to each and brings it up to date in
-# `Events.update()`. The binds of a kind are a chain: each has a weak reference to the next and the one before,
-# and takes itself out when it is destroyed.
+# `Events.update()`. The references of a kind are in a `Some`, and one whose bind was destroyed is taken out
+# when the next frame begins.
 
 # What every bind has: its name and whether it is down.
 object Bind
@@ -81,8 +81,6 @@ object KeyBind Bind
 	var me.held UInt8               # How many of its keys and buttons are held.
 	var me.pull Num                 # How far its trigger is pulled, from 0 to 1.
 	var me.windowEvents Events.WindowEvent
-	ref me.next KeyBind!
-	ref me.before KeyBind!
 	
 	init(in name Text)
 	{
@@ -91,17 +89,8 @@ object KeyBind Bind
 		me.held = 0
 		me.pull = 0
 		me.windowEvents = Events.WindowEvent()
-		me.next = firstKeyBind
-		me.before = nil
-		if firstKeyBind != nil { firstKeyBind.before = me }
-		firstKeyBind = me
-	}
-	
-	fini()
-	{
-		if me.next != nil { me.next.before = me.before }
-		if me.before != nil { me.before.next = me.next }
-		else { firstKeyBind = me.next }
+		if !bindsMade { makeBinds() }
+		keyBinds.add(me)
 	}
 	
 	func me.map(key Key) { me.sources.add(Source(Device.key, Int::key)) }
@@ -203,8 +192,6 @@ object MouseBind Bind
 	var me.position Vec2            # Where the mouse is. Y is up, from the bottom left corner of the window.
 	var me.delta Vec2               # How far it moved this frame while the bind was down.
 	var me.wheel Vec2               # How far the wheel turned this frame.
-	ref me.next MouseBind!
-	ref me.before MouseBind!
 	
 	init(in name Text)
 	{
@@ -214,17 +201,8 @@ object MouseBind Bind
 		me.position = mousePosition
 		me.delta = Vec2.zero
 		me.wheel = Vec2.zero
-		me.next = firstMouseBind
-		me.before = nil
-		if firstMouseBind != nil { firstMouseBind.before = me }
-		firstMouseBind = me
-	}
-	
-	fini()
-	{
-		if me.next != nil { me.next.before = me.before }
-		if me.before != nil { me.before.next = me.next }
-		else { firstMouseBind = me.next }
+		if !bindsMade { makeBinds() }
+		mouseBinds.add(me)
 	}
 	
 	func me.map(button MouseButton) { me.buttons.add(button) }
@@ -293,8 +271,6 @@ object StickBind Bind
 	var me.stick Vec2               # Where the mapped stick is.
 	var me.keys Side                # Which of the four keys are held.
 	var me.dpad Side
-	ref me.next StickBind!
-	ref me.before StickBind!
 	
 	init(in name Text)
 	{
@@ -308,17 +284,8 @@ object StickBind Bind
 		me.stick = Vec2.zero
 		me.keys = Side()
 		me.dpad = Side()
-		me.next = firstStickBind
-		me.before = nil
-		if firstStickBind != nil { firstStickBind.before = me }
-		firstStickBind = me
-	}
-	
-	fini()
-	{
-		if me.next != nil { me.next.before = me.before }
-		if me.before != nil { me.before.next = me.next }
-		else { firstStickBind = me.next }
+		if !bindsMade { makeBinds() }
+		stickBinds.add(me)
 	}
 	
 	func me.map(stick Stick)
@@ -422,131 +389,106 @@ object StickBind Bind
 
 # --- The binds that are alive --- #
 
-ref firstKeyBind KeyBind!
-ref firstMouseBind MouseBind!
-ref firstStickBind StickBind!
+# A weak reference to each bind. One that reads as `nil` is a bind that was destroyed: `beginBinds` takes it out.
+var keyBinds Some<KeyBind!>
+var mouseBinds Some<MouseBind!>
+var stickBinds Some<StickBind!>
+var bindsMade Bool @private = false     # The three are built when the first bind is.
 
-# Starts a frame for every bind.
+func makeBinds()
+{
+	keyBinds = Some<KeyBind!>()
+	mouseBinds = Some<MouseBind!>()
+	stickBinds = Some<StickBind!>()
+	bindsMade = true
+}
+
+# Starts a frame for every bind, and forgets the binds that are gone.
 func beginBinds()
 {
-	ref key = firstKeyBind
-	for key != nil {
-		key.beginFrame()
-		key = key.next
+	if !bindsMade { return }
+	var i Count = 0
+	for i < keyBinds.count {
+		ref key = keyBinds[i]
+		if key == nil { keyBinds.removeAt(i) }
+		else {
+			key.beginFrame()
+			i += 1
+		}
 	}
-	ref mouse = firstMouseBind
-	for mouse != nil {
-		mouse.beginMouseFrame()
-		mouse = mouse.next
+	i = 0
+	for i < mouseBinds.count {
+		ref mouse = mouseBinds[i]
+		if mouse == nil { mouseBinds.removeAt(i) }
+		else {
+			mouse.beginMouseFrame()
+			i += 1
+		}
 	}
-	ref stick = firstStickBind
-	for stick != nil {
-		stick.beginFrame()
-		stick = stick.next
+	i = 0
+	for i < stickBinds.count {
+		ref stick = stickBinds[i]
+		if stick == nil { stickBinds.removeAt(i) }
+		else {
+			stick.beginFrame()
+			i += 1
+		}
 	}
 }
 
 func pressBinds(device Device, code Int)
 {
-	ref key = firstKeyBind
-	for key != nil {
-		key.press(device, code)
-		key = key.next
-	}
-	ref stick = firstStickBind
-	for stick != nil {
-		stick.press(device, code)
-		stick = stick.next
-	}
+	if !bindsMade { return }
+	for key = keyBinds.each() { if key != nil { key.press(device, code) } }
+	for stick = stickBinds.each() { if stick != nil { stick.press(device, code) } }
 	if device != Device.mouse { return }
-	ref mouse = firstMouseBind
-	for mouse != nil {
-		mouse.press(code)
-		mouse = mouse.next
-	}
+	for mouse = mouseBinds.each() { if mouse != nil { mouse.press(code) } }
 }
 
 func releaseBinds(device Device, code Int)
 {
-	ref key = firstKeyBind
-	for key != nil {
-		key.release(device, code)
-		key = key.next
-	}
-	ref stick = firstStickBind
-	for stick != nil {
-		stick.release(device, code)
-		stick = stick.next
-	}
+	if !bindsMade { return }
+	for key = keyBinds.each() { if key != nil { key.release(device, code) } }
+	for stick = stickBinds.each() { if stick != nil { stick.release(device, code) } }
 	if device != Device.mouse { return }
-	ref mouse = firstMouseBind
-	for mouse != nil {
-		mouse.release(code)
-		mouse = mouse.next
-	}
+	for mouse = mouseBinds.each() { if mouse != nil { mouse.release(code) } }
 }
 
 func tapBinds(event Events.WindowEvent)
 {
-	ref key = firstKeyBind
-	for key != nil {
-		key.tap(event)
-		key = key.next
-	}
+	if !bindsMade { return }
+	for key = keyBinds.each() { if key != nil { key.tap(event) } }
 }
 
 func pullBinds(trigger Gamepad, amount Num)
 {
-	ref key = firstKeyBind
-	for key != nil {
-		key.pullTrigger(trigger, amount)
-		key = key.next
-	}
+	if !bindsMade { return }
+	for key = keyBinds.each() { if key != nil { key.pullTrigger(trigger, amount) } }
 }
 
 func moveStickBinds(stick Stick, isX Bool, amount Num)
 {
-	ref bind = firstStickBind
-	for bind != nil {
-		bind.moveStick(stick, isX, amount)
-		bind = bind.next
-	}
+	if !bindsMade { return }
+	for bind = stickBinds.each() { if bind != nil { bind.moveStick(stick, isX, amount) } }
 }
 
 func moveMouseBinds(position Vec2, delta Vec2)
 {
-	ref bind = firstMouseBind
-	for bind != nil {
-		bind.move(position, delta)
-		bind = bind.next
-	}
+	if !bindsMade { return }
+	for bind = mouseBinds.each() { if bind != nil { bind.move(position, delta) } }
 }
 
 func scrollMouseBinds(amount Vec2)
 {
-	ref bind = firstMouseBind
-	for bind != nil {
-		bind.wheel += amount
-		bind = bind.next
-	}
+	if !bindsMade { return }
+	for bind = mouseBinds.each() { if bind != nil { bind.wheel += amount } }
 }
 
 # Every bind comes up.
 func resetBinds()
 {
-	ref key = firstKeyBind
-	for key != nil {
-		key.reset()
-		key = key.next
-	}
-	ref mouse = firstMouseBind
-	for mouse != nil {
-		mouse.reset()
-		mouse = mouse.next
-	}
-	ref stick = firstStickBind
-	for stick != nil {
-		stick.reset()
-		stick = stick.next
-	}
+	if !bindsMade { return }
+	for key = keyBinds.each() { if key != nil { key.reset() } }
+	for mouse = mouseBinds.each() { if mouse != nil { mouse.reset() } }
+	for stick = stickBinds.each() { if stick != nil { stick.reset() } }
 }

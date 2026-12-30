@@ -116,4 +116,11 @@ init main()
 	IO.print("Quit `Events.has(Events.WindowEvent.quit)`, "
 		"resized `Events.has(Events.WindowEvent.resized)`, "
 		"minimized `Events.has(Events.WindowEvent.minimized)`")
+	
+	# A frame forgets the binds that are gone (`crouch`, above) and destroys nothing: a weak reference that
+	# was checked stays checked across it.
+	ref watched Input.KeyBind! = quit
+	if !watched { return }
+	Input.beginFrame()
+	show(watched)
 }
