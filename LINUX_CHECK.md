@@ -1,6 +1,8 @@
 # What to run on Linux (and macOS) after the commits of 2026-12-30
 
-Written for the session that pulls these commits on a Linux machine. None of this has run outside Windows. Delete the file when the checks have passed.
+Written for the session that pulls these commits on a Linux machine. None of this has run on macOS. Delete the file when the checks have passed there too.
+
+**Linux x64, 2026-12-30 (Fedora 45, GCC 16.2.1): all seven passed.** The suite is 789 of 789. The three `Check` runs print `Unchanged <Resource>-gen.z` and change no file, `Rain set` leaves `Title.ini` as it was, `Rain` alone prints its three lines, and the line printed before a `fatal` is in `out.txt`.
 
 Build the compiler first (`dotnet build Ez.Driver -c Release`), then:
 
