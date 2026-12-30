@@ -1,0 +1,31 @@
+# What the system gives a program: its arguments, and other programs to run.
+
+func argumentCount() C.Int @C("Ez_os_argument_count")
+func argumentAt(index C.Int) const C.Char* @C("Ez_os_argument")
+func runCommand(command const C.Char*) C.Int @C("Ez_os_run")
+
+# What the program was started with, in order, without its own name.
+func arguments() out List<Text> @unsafe
+{
+	out list = List<Text>()
+	var count = argumentCount()
+	var i C.Int = 1
+	for i < count {
+		list.add(Text(argumentAt(i)))
+		i += 1
+	}
+	return list
+}
+
+# The name the program was started by, as the system gives it. It may be a path.
+func programName() out Text @unsafe
+{
+	return Text(argumentAt(0))
+}
+
+# Runs a command line through the shell of the system and waits for it. Gives the exit code of the command, or -1
+# when it could not be started or did not end by itself.
+func run(command Text) Int
+{
+	return Int::runCommand(command)
+}

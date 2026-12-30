@@ -1,0 +1,66 @@
+# `Ez.Files`, `Ez.OS`, and `trim` and `split` of `Text`.
+func canRead(path Text) Bool
+{
+	var text = Files.read(path) !? { return false }
+	return true
+}
+
+func canList(path Text) Bool
+{
+	var names = Files.list(path) !? { return false }
+	return true
+}
+
+init main()
+{
+	# A text without the blanks at its ends, and its parts.
+	var line = Text("  one, two,three,,  \r\n")
+	var trimmed = line.trim()
+	if trimmed != "one, two,three,," { C.Lib.exit(1) }
+	var parts = trimmed.split(",")
+	if parts.count != 5 { C.Lib.exit(2) }
+	var second = parts[1].trim()
+	if parts[0] != "one" or second != "two" or parts[2] != "three" or !parts[3].isEmpty() or !parts[4].isEmpty() { C.Lib.exit(3) }
+	var whole = trimmed.split("; ")
+	if whole.count != 1 or whole[0] != trimmed { C.Lib.exit(4) }
+	var blank = Text(" \t ")
+	var nothing = blank.trim()
+	if !nothing.isEmpty() { C.Lib.exit(5) }
+
+	# A file written and read back, byte for byte.
+	var path = "FilesAndOS.out.txt"
+	Files.write(path, line) !? { C.Lib.exit(10)  return }
+	var back = Files.read(path) !? { C.Lib.exit(11)  return }
+	if back != line { C.Lib.exit(12) }
+	Files.write(path, "") !? { C.Lib.exit(13)  return }
+	var empty = Files.read(path) !? { C.Lib.exit(14)  return }
+	if !empty.isEmpty() { C.Lib.exit(15) }
+
+	# What is at a path.
+	var here = "."
+	var none = "FilesAndOS.none.txt"
+	if !Files.exists(path) or Files.isFolder(path) { C.Lib.exit(20) }
+	if !Files.exists(here) or !Files.isFolder(here) { C.Lib.exit(21) }
+	if Files.exists(none) or Files.isFolder(none) { C.Lib.exit(22) }
+
+	# The names in a folder, without `.` and `..`.
+	var names = Files.list(here) !? { C.Lib.exit(30)  return }
+	var found = false
+	for name = names.each() {
+		if name == path { found = true }
+		if name == "." or name == ".." { C.Lib.exit(31) }
+	}
+	if !found { C.Lib.exit(32) }
+
+	# What cannot be read or listed fails.
+	if canRead(none) or canList(none) or !canRead(path) or !canList(here) { C.Lib.exit(40) }
+
+	# The test is started with no arguments, by a name.
+	var arguments = OS.arguments()
+	var program = OS.programName()
+	if arguments.count != 0 or program.isEmpty() { C.Lib.exit(50) }
+	if OS.run("exit 3") != 3 { C.Lib.exit(51) }
+
+	C.IO.remove(path)
+	IO.print("files `parts.count` `names.count > 0`")
+}

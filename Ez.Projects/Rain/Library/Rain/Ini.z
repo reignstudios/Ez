@@ -5,36 +5,6 @@
 # and saved again reads the same. What it drops: options after a section name (`[C.Linux]`) and everything about
 # targets. A header is one text, dots and all. Comments are not kept.
 
-# A value with no leading or trailing blanks.
-func trim(text Text) out Text
-{
-	var start Count = 0
-	var end Count = text.count
-	for start < end and isBlank(text.string[start]) { start += 1 }
-	for end > start and isBlank(text.string[end - 1]) { end -= 1 }
-	return text.slice(start, end - start)
-}
-
-func isBlank(c Char) Bool
-{
-	return c == ' ' or c == '\t' or c == '\r' or c == '\n'
-}
-
-# The parts of a list value, `a, b, c`, each trimmed.
-func split(text Text, separator Text) out List<Text>
-{
-	out parts = List<Text>()
-	var start Count = 0
-	for {
-		var at = text.findFrom(separator, start)
-		if at < 0 { break }
-		parts.add(trim(text.slice(start, Count::at - start)))
-		start = Count::at + separator.count
-	}
-	parts.add(trim(text.slice(start, text.count - start)))
-	return parts
-}
-
 object Section
 {
 	var me.header Text
@@ -90,17 +60,16 @@ object File
 	{
 		me.sections = List<Section>()
 		
-		var stream = C.IO.fopen(path, "r")
-		if !stream { fail }
-		
-		var buffer = C.Char*::C.Lib.malloc(4096)
+		var text = Files.read(path) !? fail
+		var lines = text.split("\n")
 		var current = -1
-		for C.IO.fgets(buffer, 4096, stream) != nil {
-			var line = trim(Text(buffer))
+		for raw = lines.each() {
+			var line = raw.trim()
 			if line.isEmpty() or line.startsWith("#") { continue }
 			
 			if line.startsWith("[") and line.endsWith("]") {
-				var header = trim(line.slice(1, line.count - 2))
+				var inner = line.slice(1, line.count - 2)
+				var header = inner.trim()
 				current = me.indexOf(header)
 				if current < 0 {
 					me.sections.add(Section(copy header))
@@ -111,14 +80,13 @@ object File
 			
 			var equals = line.find("=")
 			if current >= 0 and equals > 0 {
-				var key = trim(line.slice(0, Count::equals))
-				var value = trim(line.slice(Count::equals + 1, line.count - Count::equals - 1))
+				var left = line.slice(0, Count::equals)
+				var right = line.slice(Count::equals + 1, line.count - Count::equals - 1)
+				var key = left.trim()
+				var value = right.trim()
 				me.sections[Count::current].set(key, value)
 			}
 		}
-		
-		C.Lib.free(buffer)
-		C.IO.fclose(stream)
 	}
 	
 	func me.indexOf(header Text) Int
@@ -159,20 +127,18 @@ object File
 	# Writes the file: sections and keys in the order they have. Fails when it cannot be opened.
 	func me.save(path Text)
 	{
-		var stream = C.IO.fopen(path, "w")
-		if !stream { fail }
-		
+		var text = Text("")
 		var first = true
 		for section = me.sections.each() {
-			if !first { C.IO.fputs("\n", stream) }
+			if !first { text += "\n" }
 			first = false
-			C.IO.fputs("[" + section.header + "]\n", stream)
+			text += "[" + section.header + "]\n"
 			var i Count = 0
 			for i < section.keys.count {
-				C.IO.fputs(section.keys[i] + " = " + section.values[i] + "\n", stream)
+				text += section.keys[i] + " = " + section.values[i] + "\n"
 				i += 1
 			}
 		}
-		C.IO.fclose(stream)
+		Files.write(path, text) !? fail
 	}
 }

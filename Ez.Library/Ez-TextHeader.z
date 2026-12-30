@@ -24,3 +24,8 @@ func allocTextBuffer(capacity Count) C.Char[] @unsafe
 	header.refs = 0
 	return C.Char[]::(UIntPtr::header + UIntPtr::TextHeader.memSize)
 }
+# A space, a tab or a line end: what `Text.trim()` takes away.
+func isBlankChar(c Char) Bool
+{
+	return c == ' ' or c == '\t' or c == '\r' or c == '\n'
+}

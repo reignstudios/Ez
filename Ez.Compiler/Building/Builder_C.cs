@@ -121,7 +121,10 @@ public partial class Builder_C : Builder
 					}
 
 					writer.WriteLine();
-					writer.WriteLine("int main(void) {");
+					// `Ez.OS.arguments()` reads what is stored here.
+					writer.WriteLine("int main(int argc, char **argv) {");
+					writer.WriteLine("\tEz__argc = argc;");
+					writer.WriteLine("\tEz__argv = argv;");
 
 					// Write exit calls.
 					foreach (var exitModule in module.exitModules)

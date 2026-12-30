@@ -263,6 +263,32 @@ piece Text @autoCopy @sends
 		return C.String.memcmp(me.string[me.count - part.count], part.string, part.count) == 0
 	}
 
+	# A new text without the blanks at its start and at its end: spaces, tabs and line ends.
+	func me.trim() out Text @unsafe
+	{
+		var start Count = 0
+		var end = me.count
+		for start < end and isBlankChar(me.string[start]) { start += 1 }
+		for end > start and isBlankChar(me.string[end - 1]) { end -= 1 }
+		return me.slice(start, end - start)
+	}
+
+	# The parts of the text between each `separator`, in order: `"a, b".split(", ")` is `a` and `b`. A text without
+	# the separator gives itself as the one part, and two separators in a row give an empty part between them.
+	func me.split(separator Text) out List<Text> @unsafe
+	{
+		out parts = List<Text>()
+		var start Count = 0
+		for separator.count > 0 {
+			var at = me.findFrom(separator, start)
+			if at < 0 { break }
+			parts.add(me.slice(start, Count::at - start))
+			start = Count::at + separator.count
+		}
+		parts.add(me.slice(start, me.count - start))
+		return parts
+	}
+
 	# A new text with the letters `a` to `z` in upper case. Other characters are kept.
 	func me.toUpper() out Text @unsafe
 	{

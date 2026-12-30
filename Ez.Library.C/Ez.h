@@ -292,6 +292,156 @@ extern char Ez__failed;
 extern char Ez__faulted;
 #endif
 
+/* --- The program's arguments (Ez.OS) --- */
+
+/* What `main` was given. The entry module defines them, and `main` stores them before anything else runs. */
+#ifdef EZ_DEFINE_FIXED_ALLOC_HEAP
+int Ez__argc = 0;
+char **Ez__argv = 0;
+#else
+extern int Ez__argc;
+extern char **Ez__argv;
+#endif
+
+static inline int Ez_os_argument_count(void) { return Ez__argc; }
+static inline const char *Ez_os_argument(int index) { return index >= 0 && index < Ez__argc ? Ez__argv[index] : ""; }
+
+#if !defined(_WIN32)
+#include <sys/wait.h>
+#endif
+
+/* Runs a command line through the shell of the system and waits for it. Gives its exit code, or -1 when it
+   could not be started or did not end by itself. */
+static inline int Ez_os_run(const char *command)
+{
+	int status = system(command);
+#if defined(_WIN32)
+	return status;
+#else
+	if (status == -1) return -1;
+	if (WIFEXITED(status)) return WEXITSTATUS(status);
+	return -1;
+#endif
+}
+
+/* --- Files and folders (Ez.Files) --- */
+
+#if !defined(_WIN32)
+#include <dirent.h>
+#include <sys/stat.h>
+#endif
+
+/* What is at a path: 0 nothing, 1 a file, 2 a folder. */
+static inline int Ez_files_kind(const char *path)
+{
+#if defined(_WIN32)
+	DWORD attributes = GetFileAttributesA(path);
+	if (attributes == INVALID_FILE_ATTRIBUTES) return 0;
+	return (attributes & FILE_ATTRIBUTE_DIRECTORY) ? 2 : 1;
+#else
+	struct stat info;
+	if (stat(path, &info) != 0) return 0;
+	return S_ISDIR(info.st_mode) ? 2 : 1;
+#endif
+}
+
+/* The whole file, with a NUL after it, in memory of `malloc` that the caller frees. Null when the file cannot
+   be opened or read. */
+static inline char *Ez_files_read(const char *path)
+{
+	FILE *stream = fopen(path, "rb");
+	char *buffer = 0;
+	size_t capacity = 4096, used = 0;
+	if (stream == 0) return 0;
+	buffer = (char*)malloc(capacity + 1);
+	while (buffer != 0)
+	{
+		size_t got = fread(buffer + used, 1, capacity - used, stream);
+		used += got;
+		if (used < capacity) break;
+		capacity *= 2;
+		{
+			char *grown = (char*)realloc(buffer, capacity + 1);
+			if (grown == 0) { free(buffer); buffer = 0; }
+			else buffer = grown;
+		}
+	}
+	if (buffer != 0 && ferror(stream)) { free(buffer); buffer = 0; }
+	fclose(stream);
+	if (buffer != 0) buffer[used] = 0;
+	return buffer;
+}
+
+/* A folder that is being listed. */
+struct EzFolder
+{
+#if defined(_WIN32)
+	HANDLE handle;
+	WIN32_FIND_DATAA data;
+	int isFirst;
+#else
+	DIR *handle;
+#endif
+};
+
+/* Null when the folder cannot be opened. */
+static inline void *Ez_files_open(const char *path)
+{
+	struct EzFolder *folder = (struct EzFolder*)malloc(sizeof(struct EzFolder));
+	if (folder == 0) return 0;
+#if defined(_WIN32)
+	{
+		size_t length = strlen(path);
+		char *pattern = (char*)malloc(length + 3);
+		if (pattern == 0) { free(folder); return 0; }
+		memcpy(pattern, path, length);
+		if (length > 0 && pattern[length - 1] != '/' && pattern[length - 1] != '\\') pattern[length++] = '/';
+		pattern[length++] = '*';
+		pattern[length] = 0;
+		folder->handle = FindFirstFileA(pattern, &folder->data);
+		folder->isFirst = 1;
+		free(pattern);
+		if (folder->handle == INVALID_HANDLE_VALUE) { free(folder); return 0; }
+	}
+#else
+	folder->handle = opendir(path);
+	if (folder->handle == 0) { free(folder); return 0; }
+#endif
+	return folder;
+}
+
+/* The next name in the folder, without `.` and `..`, or null after the last. The name is good until the next call. */
+static inline const char *Ez_files_next(void *opened)
+{
+	struct EzFolder *folder = (struct EzFolder*)opened;
+	for (;;)
+	{
+		const char *name;
+#if defined(_WIN32)
+		if (folder->isFirst) folder->isFirst = 0;
+		else if (!FindNextFileA(folder->handle, &folder->data)) return 0;
+		name = folder->data.cFileName;
+#else
+		struct dirent *entry = readdir(folder->handle);
+		if (entry == 0) return 0;
+		name = entry->d_name;
+#endif
+		if (name[0] == '.' && (name[1] == 0 || (name[1] == '.' && name[2] == 0))) continue;
+		return name;
+	}
+}
+
+static inline void Ez_files_close(void *opened)
+{
+	struct EzFolder *folder = (struct EzFolder*)opened;
+#if defined(_WIN32)
+	FindClose(folder->handle);
+#else
+	closedir(folder->handle);
+#endif
+	free(folder);
+}
+
 
 /* --- Faults --- */
 

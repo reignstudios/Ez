@@ -11,29 +11,27 @@ using Rain
 # The resource file is the only thing the tool keeps: the generated file is rebuilt from it in full, and the
 # user's own `.z` files are never written. See `PLAN_EDITOR.md`.
 
-# The arguments of the program. `init main()` takes none yet, so these are the C runtime's own (Windows).
-var argCount C.Int @C("__argc")
-var argValues C.Char*[] @C("__argv")
-
-func argument(index Count) out Text
+# The argument at `index`, or an empty text when there are fewer.
+func argument(arguments List<Text>, index Count) out Text
 {
-	if index >= Count::argCount { return Text("") }
-	return Text(argValues[index])
+	if index >= arguments.count { return Text("") }
+	return copy arguments[index]
 }
 
 init main()
 {
-	var command = argument(1)
-	var resource = argument(2)
+	var arguments = OS.arguments()
+	var command = argument(arguments, 0)
+	var resource = argument(arguments, 1)
 	if resource.isEmpty() { usage()  return }
 	
 	var path = resource + ".ini"
 	var file = Ini.File(path) !? fatal "The resource file cannot be read."
 	
 	if command == "set" {
-		var node = argument(3)
-		var key = argument(4)
-		var value = argument(5)
+		var node = argument(arguments, 2)
+		var key = argument(arguments, 3)
+		var value = argument(arguments, 4)
 		if key.isEmpty() { usage()  return }
 		
 		var header = "Node " + node
@@ -48,9 +46,9 @@ init main()
 	generator.write(file, resource)
 	
 	if command == "play" {
-		var entry = argument(3)
+		var entry = argument(arguments, 2)
 		if entry.isEmpty() { usage()  return }
-		C.Lib.system("ez run " + entry)
+		OS.run("ez run " + entry)
 	}
 }
 
@@ -59,30 +57,6 @@ func usage()
 	IO.print("Rain gen <Resource>")
 	IO.print("Rain set <Resource> <node> <Key> <value>")
 	IO.print("Rain play <Resource> <Entry>")
-}
-
-# --- Files --- #
-
-# The whole of a file, or an empty text when there is none.
-func readText(path Text) out Text
-{
-	var stream = C.IO.fopen(path, "rb")
-	if !stream { return Text("") }
-	
-	out text = Text("")
-	var buffer = C.Char*::C.Lib.malloc(4096)
-	for C.IO.fgets(buffer, 4096, stream) != nil { text += Text(buffer) }
-	C.Lib.free(buffer)
-	C.IO.fclose(stream)
-	return text
-}
-
-func writeText(path Text, text Text)
-{
-	var stream = C.IO.fopen(path, "wb")
-	if !stream { fail }
-	C.IO.fputs(text, stream)
-	C.IO.fclose(stream)
 }
 
 # --- From a resource to Ez --- #
@@ -180,11 +154,12 @@ object Generator
 		
 		# An unchanged file is left alone, so that a build has nothing to do.
 		var path = resource + "-gen.z"
-		if readText(path) == text {
+		var old = Files.read(path) !? Text("")
+		if old == text {
 			IO.print("Unchanged " + path)
 			return
 		}
-		writeText(path, text) !? fatal "The generated file cannot be written."
+		Files.write(path, text) !? fatal "The generated file cannot be written."
 		IO.print("Wrote " + path)
 	}
 	

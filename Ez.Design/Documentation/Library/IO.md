@@ -51,7 +51,7 @@ init main()
 
 - `IO.printf` refuses a literal with values between backticks as any of its arguments: a `%` in a value would be read as a format. Write the format with plain text, or use `p"..."`.
 - The arguments after the format of `printf` are not type-checked. They must match the format, as in C.
-- There is no input function yet, and no output to a file. The C functions are in `C.IO`.
+- There is no input function yet. A file is read and written with [Files](Files.md).
 
 ## Specification
 

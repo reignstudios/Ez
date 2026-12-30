@@ -6,9 +6,9 @@ nav_order: 7000
 
 # Library
 
-The standard library is small. It lives in the module `Ez`, whose names are found without a `using`, and in a few child modules such as `Ez.IO`, `Ez.Math` and `Ez.RAM`.
+The standard library is small. It lives in the module `Ez`, whose names are found without a `using`, and in a few child modules such as `Ez.IO`, `Ez.Files`, `Ez.Math` and `Ez.RAM`.
 
-`Text` has compiler support and a section of the [specification](../../Specification/Types.md#text), so its pages explain and link. The collections, `IO`, `Math` and `RAM` are ordinary library code: their pages here are the reference.
+`Text` has compiler support and a section of the [specification](../../Specification/Types.md#text), so its pages explain and link. The collections, `IO`, `Files`, `OS`, `Math` and `RAM` are ordinary library code: their pages here are the reference.
 
 | Page | What it covers |
 |---|---|
@@ -23,6 +23,8 @@ The standard library is small. It lives in the module `Ez`, whose names are foun
 | [Stack](Stack.md) | Adding and removing at one end |
 | [Chain](Chain.md) | Adding and removing at both ends |
 | [IO](IO.md) | `print`, `write` and `printf` |
+| [Files](Files.md) | A whole file as a text, what is at a path, the names in a folder |
+| [OS](OS.md) | The program's arguments, and running a command |
 | [Math](Math.md) | Vectors, normals, matrices and quaternions |
 | [RAM](RAM.md) | The allocators and the layout constants |
 | [Threads](Threads.md) | Running a task on another thread |

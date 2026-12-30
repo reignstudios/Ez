@@ -64,6 +64,8 @@ init main()
 | `contains(part)`, `startsWith(part)`, `endsWith(part)` | A `Bool` |
 | `slice(start, count)` | A new text |
 | `toUpper()`, `toLower()` | A new text |
+| `trim()` | A new text without the blanks at its start and its end |
+| `split(separator)` | A `List<Text>` of the parts between each `separator` |
 | `toInt()`, `toNum()` | The whole text as a number. They `fail` otherwise. |
 | `view(start, count)` | A [TextView](TextView.md) |
 

@@ -1,0 +1,55 @@
+# Files and folders, by path. A path is a text as the system takes it. `/` between folders works on every system.
+
+func kindOf(path const C.Char*) C.Int @C("Ez_files_kind")
+func readAll(path const C.Char*) C.Char* @C("Ez_files_read")
+func openFolder(path const C.Char*) C.Void* @C("Ez_files_open")
+func nextInFolder(folder C.Void*) const C.Char* @C("Ez_files_next")
+func closeFolder(folder C.Void*) @C("Ez_files_close")
+
+# Whether there is a file or a folder at the path.
+func exists(path Text) Bool
+{
+	return kindOf(path) != 0
+}
+
+# Whether there is a folder at the path.
+func isFolder(path Text) Bool
+{
+	return kindOf(path) == 2
+}
+
+# The whole file as a text, up to its first NUL byte if it has one. Fails when the file cannot be opened or read.
+func read(path Text) out Text @unsafe
+{
+	var buffer = readAll(path)
+	if buffer == nil { fail }
+	out text = Text(buffer)
+	C.Lib.free(buffer)
+	return text
+}
+
+# Writes the text as the whole file, in place of what was there. Fails when the file cannot be opened or written.
+func write(path Text, text Text) @unsafe
+{
+	var stream = C.IO.fopen(path, "wb")
+	if stream == nil { fail }
+	var written = C.IO.fwrite(text.string, 1, text.count, stream)
+	C.IO.fclose(stream)
+	if written != text.count { fail }
+}
+
+# The names of the files and folders in a folder, without `.` and `..`, in the order the system gives them.
+# Fails when the folder cannot be opened.
+func list(path Text) out List<Text> @unsafe
+{
+	var folder = openFolder(path)
+	if folder == nil { fail }
+	out names = List<Text>()
+	for {
+		var name = nextInFolder(folder)
+		if name == nil { break }
+		names.add(Text(name))
+	}
+	closeFolder(folder)
+	return names
+}
