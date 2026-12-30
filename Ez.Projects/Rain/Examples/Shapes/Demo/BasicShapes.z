@@ -19,6 +19,10 @@ object Meshes
 
 var meshKind = MeshPreset3D.Kind.tri
 
+var showTri Input.KeyBind
+var showQuad Input.KeyBind
+var showCube Input.KeyBind
+
 func setup()
 {
 	triPreset = MeshPreset3D(MeshPreset3D.Kind.tri)
@@ -26,6 +30,13 @@ func setup()
 	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
 	
 	App.shapes = Meshes(App.context) !? fatal "Could not create the meshes"
+	
+	showTri = Input.KeyBind("Show triangle")
+	showTri.map(Input.Key.num1)
+	showQuad = Input.KeyBind("Show quad")
+	showQuad.map(Input.Key.num2)
+	showCube = Input.KeyBind("Show cube")
+	showCube.map(Input.Key.num3)
 }
 
 func cleanup()
@@ -33,14 +44,12 @@ func cleanup()
 	# The meshes are released at exit, with `App.shapes`.
 }
 
-func keyReleased(key SDL.KeyboardEvent)
+func update(delta Time)
 {
-	# Cycle meshes.
-	match key.scancode {
-		SDL.scancode_1 { meshKind = MeshPreset3D.Kind.tri }
-		SDL.scancode_2 { meshKind = MeshPreset3D.Kind.quad }
-		SDL.scancode_3 { meshKind = MeshPreset3D.Kind.cube }
-	}
+	# Pick the mesh, when the key comes up.
+	if showTri.justReleased() { meshKind = MeshPreset3D.Kind.tri }
+	if showQuad.justReleased() { meshKind = MeshPreset3D.Kind.quad }
+	if showCube.justReleased() { meshKind = MeshPreset3D.Kind.cube }
 }
 
 func renderPass(pass RenderPass)

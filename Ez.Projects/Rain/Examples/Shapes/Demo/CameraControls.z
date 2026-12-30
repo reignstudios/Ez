@@ -31,7 +31,7 @@ func setup()
 
 # ---
 
-# What the camera is moved with. `Input.update()` in 'App.z' keeps them up to date.
+# What the camera is moved with. `Events.update()` in 'App.z' keeps them up to date.
 var orbit Input.StickBind       # Around the shapes, and up and down.
 var zoomIn Input.KeyBind
 var zoomOut Input.KeyBind
@@ -89,11 +89,11 @@ func update(delta Time)
 	dis_vel += accel * zoomOut.value()
 	dis_vel -= accel * zoomIn.value()
 	
-	if widen.isDown() {
+	if widen.isPressed() {
 		fov_vel += accel
 		fov_changed = true
 	}
-	if narrow.isDown() {
+	if narrow.isPressed() {
 		fov_vel -= accel
 		fov_changed = true
 	}

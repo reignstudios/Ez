@@ -49,20 +49,17 @@ func setup(appName Text)
 
 func run()
 {
+	# A bind is an action of the program, with the keys that do it mapped to it.
+	var quit = Input.KeyBind("Quit")
+	quit.map(Input.Key.escape)
+	
+	var hello = Input.KeyBind("Hello")
+	hello.map(Input.Key.spacebar)
+	
 	for { # Run forever.
-		for event = Input.sdlEvents() {
-			match event.type {
-				# Program events.
-				SDL.EventType.quit { return }
-				# Keyboard events.
-				SDL.EventType.key_down {
-					match event.key.scancode {
-						SDL.scancode_escape { return }
-						SDL.scancode_space { IO.print("Hello, World!") }
-					}
-				}
-			}
-		}
+		Events.update()
+		if Events.has(Events.WindowEvent.quit) or quit.justPressed() { return }
+		if hello.justPressed() { IO.print("Hello, World!") }
 		
 		# Draw the screen.
 		render()

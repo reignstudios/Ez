@@ -232,12 +232,11 @@ func flightLoop(
 	# Game loop.
 	for {
 		Events.update()
-		Input.update()
-		if Events.has(Events.WindowEvent.quit) or quit.isPressed() {
+		if Events.has(Events.WindowEvent.quit) or quit.justPressed() {
 			break # Quit game.
 		}
 		
-		if fullscreen.isPressed() {
+		if fullscreen.justPressed() {
 			var flags = SDL.getWindowFlags(context.window)
 			if !SDL.setWindowFullscreen(context.window, (flags & SDL.window_fullscreen) == 0) {
 				SDL.log("Could not toggle fullscreen: %s", SDL.getError())

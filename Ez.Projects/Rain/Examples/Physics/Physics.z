@@ -195,17 +195,14 @@ func cleanupPhysics()
 
 func runLoop()
 {
+	var quit = Input.KeyBind("Quit")
+	quit.map(Input.Key.escape)
+	
 	prime()
 	
 	for { # Run forever.
-		for event = Input.sdlEvents() {
-			match event.type {
-				SDL.EventType.quit { return }
-				SDL.EventType.key_down {
-					if event.key.scancode == SDL.scancode_escape { return }
-				}
-			}
-		}
+		Events.update()
+		if Events.has(Events.WindowEvent.quit) or quit.justPressed() { return }
 		
 		var newTime = getTime()
 		var delta = newTime - prevTime

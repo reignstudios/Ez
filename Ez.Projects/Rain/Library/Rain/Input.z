@@ -3,12 +3,12 @@ using Ez.Math
 # The keyboard, the mouse and the gamepads, as they are for one frame. Y is up: the origin is the bottom left
 # corner of the window.
 #
-# There are two ways to use it, and a program may use both:
-# - `for event = Input.sdlEvents() { ... }` gives each event of the frame as SDL made it.
-# - `Input.update()` brings the mouse below and every bind up to date ('Input-Binds.z'): a `KeyBind`, a
-#   `MouseBind` or a `StickBind` is an action of the program that keys and buttons are mapped to.
+# `Events.update()` brings the mouse below and every bind up to date, once a frame. A bind is an action of the
+# program that keys and buttons are mapped to: a `KeyBind`, a `MouseBind` or a `StickBind` ('Input-Binds.z').
+# That is the way to read input.
 #
-# Both read the events that `Rain.Events` keeps for the frame, so neither takes an event from the other.
+# `for event = Input.sdlEvents() { ... }` takes the place of `Events.update()` in the rare program that has to
+# look at an event of SDL itself. Use one of the two each frame, never both.
 
 var mousePosition Vec2
 var mouseDelta Vec2         # How far it moved this frame.
@@ -23,47 +23,18 @@ var deadZone Num @public = 0.25
 # A trigger that is pulled this far, of 1, is down for a `KeyBind`.
 var triggerPoint Num @public = 0.5
 
-var applied UInt64 @private = 0     # The frame of `Events` that `update` used last.
-var iterated UInt64 @private = 0    # The frame of `Events` that `sdlEvents` gave out last.
 var viewHeight Num @private = 0     # The height of the window the mouse was in last.
 var gamepadsStarted Bool @private = false
 
-# Each event of the frame, as SDL made it. A program that looks at every event uses this in place of
-# `SDL.pollEvent`.
-#
-# TODO: The loop goes through `startEvents` and `Events.at` because an iterator that is used from another module
-# cannot read a variable of its own module yet (see TODO.md).
-iter sdlEvents() ref SDL.Event
+# Each event that is waiting, as SDL made it, after Rain has used it as `Events.update()` does: the window
+# events, the mouse and the binds are up to date for the events given out so far.
+iter sdlEvents() SDL.Event
 {
-	var count = startEvents()
-	var i Count = 0
-	for i < count {
-		yield Events.at(i)
-		i += 1
-	}
-}
-
-# The number of events `sdlEvents` gives out: those of the frame that is there, or of the next one when it gave
-# these out before.
-func startEvents() Count
-{
-	if iterated == Events.frame { Events.read() }
-	iterated = Events.frame
-	return Events.count()
-}
-
-# Brings the mouse and every bind up to date with the events of the frame.
-func update()
-{
-	if applied == Events.frame { Events.read() }
-	if Events.frame > applied + 1 { releaseAll() }      # Frames went by unseen, and a key may have come up in one.
-	applied = Events.frame
-	
-	beginFrame()
-	var i Count = 0
-	for i < Events.count() {
-		handle(Events.at(i))
-		i += 1
+	Events.begin()
+	var event SDL.Event
+	for SDL.pollEvent(event) {
+		Events.handle(event)
+		yield event
 	}
 }
 
@@ -77,7 +48,7 @@ func beginFrame()
 	beginBinds()
 }
 
-# What `update` does for each kind of event. A test calls these directly, with no window.
+# What `handle` does for each kind of event. A test calls these directly, with no window.
 func moveMouse(position Vec2)
 {
 	var delta = position - mousePosition
@@ -156,13 +127,6 @@ func dead(amount Num) Num
 	return amount
 }
 
-# Lets go of everything that is held, as when the window is no longer the one that gets the keys.
-func releaseAll()
-{
-	if mouseDown { releaseMouse() }
-	resetBinds()
-}
-
 # The gamepads are switched on by the first bind that maps one. Until then SDL does not look for them.
 func useGamepads()
 {
@@ -186,6 +150,7 @@ func flip(window SDL.WindowID, x Num, y Num) Vec2
 
 def axisRange = 32767.0
 
+# One event of SDL, into the mouse and the binds. `Events` calls this for each.
 func handle(event SDL.Event)
 {
 	match event.type {

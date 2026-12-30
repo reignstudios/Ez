@@ -4,6 +4,7 @@
 
 func setup_generated()
 {
+	Demo.QuitShortcut.setup()
 	Demo.BasicShapes.setup()
 	Demo.FloatingShapes.setup()
 	Demo.CameraControls.setup()
@@ -14,18 +15,10 @@ func cleanup_generated()
 	Demo.BasicShapes.cleanup()
 }
 
-func keyPressed_generated(key SDL.KeyboardEvent)
-{
-	Demo.QuitShortcut.keyPressed(key)
-}
-
-func keyReleased_generated(key SDL.KeyboardEvent)
-{
-	Demo.BasicShapes.keyReleased(key)
-}
-
 func update_generated(delta Time)
 {
+	Demo.QuitShortcut.update(delta)
+	Demo.BasicShapes.update(delta)
 	Demo.FloatingShapes.update(delta)
 	Demo.CameraControls.update(delta)
 }

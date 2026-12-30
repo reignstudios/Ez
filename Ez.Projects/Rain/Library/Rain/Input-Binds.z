@@ -5,11 +5,11 @@
 #	jump.map(Input.Key.spacebar)
 #	jump.map(Input.Gamepad.buttonA)
 #	...
-#	Input.update()                      # Each frame.
-#	if jump.isPressed() { ... }
+#	Events.update()                     # Each frame.
+#	if jump.justPressed() { ... }
 #
 # The program owns its binds. `Input` keeps a weak reference to each and brings it up to date in
-# `Input.update()`. The binds of a kind are a chain: each has a weak reference to the next and the one before,
+# `Events.update()`. The binds of a kind are a chain: each has a weak reference to the next and the one before,
 # and takes itself out when it is destroyed.
 
 # What every bind has: its name and whether it is down.
@@ -17,9 +17,9 @@ object Bind
 {
 	enum State @flags
 	{
-		down            # Held now.
-		pressed         # Went down this frame.
-		released        # Came up this frame.
+		pressed         # Held now.
+		justPressed     # Went down this frame.
+		justReleased    # Came up this frame.
 	}
 	
 	var me.name Text
@@ -32,26 +32,26 @@ object Bind
 	}
 	
 	# Held now.
-	func me.isDown() Bool { return me.state.has(State.down) }
-	
-	# Went down this frame. True for one frame, also when it came up again in the same frame.
 	func me.isPressed() Bool { return me.state.has(State.pressed) }
 	
+	# Went down this frame. True for one frame, also when it came up again in the same frame.
+	func me.justPressed() Bool { return me.state.has(State.justPressed) }
+	
 	# Came up this frame. True for one frame.
-	func me.isReleased() Bool { return me.state.has(State.released) }
+	func me.justReleased() Bool { return me.state.has(State.justReleased) }
 	
 	# Goes down or comes up, and notes which for this frame.
 	func me.set(down Bool)
 	{
-		if down == me.state.has(State.down) { return }
-		if down { me.state.on(State.down | State.pressed) }
+		if down == me.state.has(State.pressed) { return }
+		if down { me.state.on(State.pressed | State.justPressed) }
 		else {
-			me.state.off(State.down)
-			me.state.on(State.released)
+			me.state.off(State.pressed)
+			me.state.on(State.justReleased)
 		}
 	}
 	
-	func me.beginFrame() { me.state.off(State.pressed | State.released) }
+	func me.beginFrame() { me.state.off(State.justPressed | State.justReleased) }
 }
 
 # Where a mapping comes from.
@@ -240,7 +240,7 @@ object MouseBind Bind
 	func me.move(position Vec2, delta Vec2)
 	{
 		me.position = position
-		if me.isDown() { me.delta += delta }
+		if me.isPressed() { me.delta += delta }
 	}
 	
 	func me.beginMouseFrame()

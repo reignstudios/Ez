@@ -92,8 +92,7 @@ func run()
 		var viewSize = context.getViewSize()
 		
 		Events.update()
-		Input.update()
-		if Events.has(Events.WindowEvent.quit) or quit.isPressed() { return }
+		if Events.has(Events.WindowEvent.quit) or quit.justPressed() { return }
 		
 		GUI.update()
 		render(viewSize)

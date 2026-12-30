@@ -12,7 +12,7 @@ ez run <Name>
 
 ## Input
 
-No example reads the events of SDL itself. `Hello`, `Fleet`, `Physics` and `Shapes` look at each event with `for event = Input.sdlEvents() { ... }`. `Astroids`, `Planets` and the GUI examples call `Events.update()` and `Input.update()` each frame and ask their binds: a bind is an action such as "Fire" that keys and gamepad buttons are mapped to (`Library/Rain/Input-Binds.z`). `Shapes` does both: its camera is moved with binds. `ez run Check` in `Binds` presses keys and buttons in code, with no window, and prints what the binds say.
+No example reads the events of SDL itself. Each calls `Events.update()` once a frame and then asks: `Events.has(Events.WindowEvent.quit)` for the window, and its binds for the keys. A bind is an action such as "Fire" that keys and gamepad buttons are mapped to (`Library/Rain/Input-Binds.z`): `isPressed()` while it is held, `justPressed()` and `justReleased()` for the frame it went down or came up in. `Hello` has the shortest use, `Astroids` (`Game/Player.z`) the fullest. `for event = Input.sdlEvents() { ... }` takes the place of `Events.update()` in a program that must see an event of SDL itself; no example needs it. `ez run Check` in `Binds` presses keys and buttons in code, with no window, and prints what the binds say.
 
 ## Shaders
 

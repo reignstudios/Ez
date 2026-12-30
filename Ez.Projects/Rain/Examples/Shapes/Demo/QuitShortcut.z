@@ -2,9 +2,17 @@
 # --- EXAMPLE: A very simple ECS "System" which just handles pressing Esc to quit. --- #
 # ------------------------------------------------------------------------------------ #
 
-func keyPressed(key SDL.KeyboardEvent)
+var quitBind Input.KeyBind
+
+func setup()
 {
-	if key.scancode == SDL.scancode_escape {
+	quitBind = Input.KeyBind("Quit")
+	quitBind.map(Input.Key.escape)
+}
+
+func update(delta Time)
+{
+	if quitBind.justPressed() {
 		App.quit()
 	}
 }

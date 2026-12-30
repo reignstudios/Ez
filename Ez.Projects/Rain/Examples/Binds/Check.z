@@ -1,12 +1,12 @@
 using Rain
 using Ez.Math
 
-# The binds of `Rain.Input` without a window: it presses keys and buttons as `Input.update()` would for the
+# The binds of `Rain.Input` without a window: it presses keys and buttons as `Events.update()` would for the
 # events of SDL, and prints what the binds say. `ez run Check`.
 
 func show(bind Input.Bind)
 {
-	IO.print("`bind.name`: down `bind.isDown()`, pressed `bind.isPressed()`, released `bind.isReleased()`")
+	IO.print("`bind.name`: pressed `bind.isPressed()`, just pressed `bind.justPressed()`, just released `bind.justReleased()`")
 }
 
 init main()
@@ -54,16 +54,16 @@ init main()
 	# A trigger is down once it is pulled half way.
 	Input.beginFrame()
 	Input.pullTrigger(Input.Gamepad.rightTrigger, 0.4)
-	IO.print("Trigger at `jump.value()`: down `jump.isDown()`")
+	IO.print("Trigger at `jump.value()`: pressed `jump.isPressed()`")
 	Input.pullTrigger(Input.Gamepad.rightTrigger, 0.9)
-	IO.print("Trigger at `jump.value()`: down `jump.isDown()`")
+	IO.print("Trigger at `jump.value()`: pressed `jump.isPressed()`")
 	Input.pullTrigger(Input.Gamepad.rightTrigger, 0)
 	
 	# Keys, the dpad and the stick add up to one direction.
 	Input.beginFrame()
 	Input.pressKey(Input.Key.w)
 	Input.pressKey(Input.Key.a)
-	IO.print("Move `move.value.x`, `move.value.y`: pressed `move.isPressed()`")
+	IO.print("Move `move.value.x`, `move.value.y`: just pressed `move.justPressed()`")
 	Input.releaseKey(Input.Key.a)
 	Input.releaseKey(Input.Key.w)
 	Input.pressButton(Input.Gamepad.dpadRight)
@@ -72,18 +72,18 @@ init main()
 	IO.print("Move `move.value.x`, `move.value.y`")
 	Input.releaseButton(Input.Gamepad.dpadRight)
 	Input.moveStickY(Input.Stick.left, 0)
-	IO.print("Move `move.value.x`, `move.value.y`: released `move.isReleased()`")
+	IO.print("Move `move.value.x`, `move.value.y`: just released `move.justReleased()`")
 	
 	# The mouse is followed while the button of the bind is held.
 	Input.beginFrame()
 	Input.moveMouse(Vec2(10, 10))
 	Input.pressMouse(Input.MouseButton.right)
 	Input.moveMouse(Vec2(15, 30))
-	IO.print("Look `look.delta.x`, `look.delta.y`: down `look.isDown()`")
+	IO.print("Look `look.delta.x`, `look.delta.y`: pressed `look.isPressed()`")
 	Input.beginFrame()
 	Input.releaseMouse(Input.MouseButton.right)
 	Input.moveMouse(Vec2(0, 0))
-	IO.print("Look `look.delta.x`, `look.delta.y`: released `look.isReleased()`")
+	IO.print("Look `look.delta.x`, `look.delta.y`: just released `look.justReleased()`")
 	
 	# A bind that is destroyed is forgotten.
 	if true {
@@ -95,6 +95,13 @@ init main()
 	}
 	Input.beginFrame()
 	Input.releaseKey(Input.Key.c)
+	
+	# The rare way: each event of SDL. There is no window here, so there are none.
+	var events = 0
+	for event = Input.sdlEvents() {
+		if event.type == SDL.EventType.key_down { events += 1 }
+	}
+	IO.print("Events `events`")
 	
 	# What happens to the window.
 	Events.note(SDL.EventType.window_resized)

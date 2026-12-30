@@ -27,7 +27,7 @@ def cameraDistance = 6.0
 def cameraStiffness = 8.0
 
 # What the ship is flown with. Each is an action that keys and gamepad buttons are mapped to, and
-# `Input.update()` in the game loop keeps them up to date.
+# `Events.update()` in the game loop keeps them up to date.
 object Controls
 {
 	var me.steer Input.StickBind        # Pitch and yaw.
@@ -74,12 +74,12 @@ func update(ref flight Flight, dt Num, controls Controls)
 	var roll = controls.roll.value()
 	
 	var turn = Vec3(controls.steer.value.y, horizontal * (1 - roll), -horizontal * roll)
-	if controls.rollLeft.isDown() { turn.z = turn.z - 1 }
-	if controls.rollRight.isDown() { turn.z = turn.z + 1 }
+	if controls.rollLeft.isPressed() { turn.z = turn.z - 1 }
+	if controls.rollRight.isPressed() { turn.z = turn.z + 1 }
 	
 	flight.throttle = controls.throttle.value()
-	flight.boosting = controls.boost.isDown()
-	flight.firing = controls.fire.isDown()
+	flight.boosting = controls.boost.isPressed()
+	flight.firing = controls.fire.isPressed()
 	
 	var acceleration Num = 6 * dt
 	if turn.dot() > 1 { acceleration = acceleration / turn.dot().sqrt() }

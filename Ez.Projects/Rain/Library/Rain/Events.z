@@ -1,10 +1,11 @@
-# The events of the program and its window, as they are for one frame.
+# The events of a program, as they are for one frame.
 #
-# Each frame: `Events.update()`, then ask what happened with `Events.has(...)`.
+# Each frame: `Events.update()`. It reads every event that is waiting, after which `Events.has(...)` says what
+# happened to the window, and the mouse and the binds of `Rain.Input` are up to date.
 #
-# SDL has one queue of events. Rain reads it empty once a frame and keeps what it read until the next frame, so
-# `Events.update()`, `Input.update()` and `Input.sdlEvents()` all see the same events, in any order. Each of
-# them reads the queue again only when it has already given out the frame that is there.
+# `Input.sdlEvents()` does the same and also hands each event to the program. It is for the rare program that
+# needs something Rain has no name for. A program uses one of the two each frame, never both: SDL has one
+# queue of events, and the one that runs second finds it empty and starts a frame in which nothing happened.
 
 # What can happen to the program and its window.
 enum WindowEvent @flags
@@ -28,18 +29,13 @@ enum WindowEvent @flags
 }
 
 var window WindowEvent              # Everything that happened this frame.
-var frame UInt64 = 0                # The number of the frame that was read last. Zero: none yet.
 
-var sdl List<SDL.Event> @private    # The events of the frame come first in it, in the order SDL gave them.
-var held Count @private = 0         # How many of them are of this frame.
-var started Bool @private = false
-var given UInt64 @private = 0       # The frame `update` gave out last.
-
-# Starts the next frame.
+# Starts a frame and reads every event that is waiting, also into the mouse and the binds of `Rain.Input`.
 func update()
 {
-	if given == frame { read() }
-	given = frame
+	begin()
+	var event SDL.Event
+	for SDL.pollEvent(event) { handle(event) }
 }
 
 # True when `event` happened this frame. With several joined by `|`: when one of them did.
@@ -48,44 +44,20 @@ func has(event WindowEvent) Bool
 	return window.any(event)
 }
 
-# Reads the queue of SDL empty, which starts a frame. `update` calls this, as does `Input`.
-#
-# An event is written over the one of an earlier frame, and the list is never cleared. Clearing a list counts
-# as destroying something, after which a program would have to check its weak references again each frame.
-func read()
+# What `update` does. `Input.sdlEvents()` calls these too.
+func begin()
 {
-	if !started {
-		sdl = List<SDL.Event>()
-		started = true
-	}
 	window.clear()
-	frame += 1
-	held = 0
-	
-	var event SDL.Event
-	for SDL.pollEvent(event) {
-		note(event.type)
-		if held < sdl.count {
-			ref place = sdl[held]
-			place[] = event
-		}
-		else { sdl.add(event) }
-		held += 1
-	}
+	Input.beginFrame()
 }
 
-# The events of the frame as SDL gave them, by number. `Input.sdlEvents()` is what a program uses.
-func count() Count
+func handle(event SDL.Event)
 {
-	return held
+	note(event.type)
+	Input.handle(event)
 }
 
-func at(index Count) ref SDL.Event
-{
-	return sdl[index]
-}
-
-# What `read` does for each event. A test calls this directly, with no window.
+# What happened to the window. A test calls this directly, with no window.
 func note(type SDL.EventType)
 {
 	match type {
