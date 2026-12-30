@@ -368,7 +368,7 @@ internal static partial class AllLoopAnalysis
 			else
 			{
 				var withOwned = new HashSet<TypeDefine>(types);
-				foreach (var type in types) addOwnedFields(type, withOwned, new HashSet<TypeDefine>(), 0);
+				foreach (var type in types) addOwnedFields(type, withOwned);
 				types = withOwned;
 			}
 			removed(borrows, path, types, free.keyToken);

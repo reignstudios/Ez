@@ -313,15 +313,6 @@ public class TakeAction : KeyAction
 		return text;
 	}
 
-	// The type a call is made on: `names` in `names.clear()`, and the type itself in `List<Text>()`.
-	private static TypeName? receiverOf(Call? call)
-	{
-		if (call == null) return null;
-		if (call.node is DotOperator dot) return dot.nodeA.getTypeName();
-		if (call.node is TypeName constructed) return constructed;
-		return null;
-	}
-
 	private static void recordReceiver(FunctionFlow flow, FuncDefine callee, TypeName? receiver)
 	{
 		if (callee.ownDefine is not TypeDefine owner || !owner.isGeneric()) return;
@@ -632,13 +623,9 @@ public class TakeAction : KeyAction
 	private static void fillIn(FunctionFlow into, FunctionFlow effects, TypeName? receiver)
 	{
 		if (effects.destroysParams.Count == 0) return;
-		var define = receiver?.getTypeDefine();
-		define = define?.getTypeDefine() ?? define;
 		foreach (var parameter in effects.destroysParams)
 		{
-			TypeName? argument = null;
-			if (define != null && parameter.ownDefine == define && receiver!.genericArgs != null && parameter.index < receiver.genericArgs.Length)
-				argument = receiver.genericArgs[parameter.index].typeName;
+			var argument = OwnedWalk.argumentOf(receiver, parameter);
 			if (argument == null)
 			{
 				into.destroysAny = true; // Called on another type than its own, or on one named without its arguments.
@@ -698,80 +685,58 @@ public class TakeAction : KeyAction
 	}
 
 	// A value of this type goes: the type itself, and what it owns through its fields and type arguments.
-	private static void addDestroyed(FunctionFlow flow, TypeName? typeName, int depth = 0, bool viaField = false)
+	private static void addDestroyed(FunctionFlow flow, TypeName? typeName)
 	{
-		if (typeName == null || typeName.isWeak()) return;
-		if (depth > 16)
-		{
-			flow.destroysAny = true;
-			return;
-		}
-		if (typeName.genericArgs != null)
-		{
-			foreach (var generic in typeName.genericArgs) addDestroyed(flow, generic.typeName, depth + 1, viaField);
-		}
-		if (typeName.hasPointerMarks()) return;
-		var define = typeName.getTypeDefine();
-		define = define?.getTypeDefine() ?? define;
-		if (define == null)
-		{
-			flow.destroysAny = true; // A tuple or another type with no definition to walk.
-			return;
-		}
-		// A field whose type is a parameter of its own type is covered by the type arguments of the value.
-		if (viaField && define is GenericDefine) return;
-		var hasArguments = typeName.genericArgs != null && define.genericDefines != null && typeName.genericArgs.Length == define.genericDefines.Length;
-		addDestroyedType(flow, define, depth, hasArguments);
+		new DestroyWalk(flow).walk(typeName);
 	}
 
-	// `hasArguments`: the type was named with its arguments, which `addDestroyed` has walked.
-	private static void addDestroyedType(FunctionFlow flow, TypeDefine type, int depth, bool hasArguments = false)
+	private static void addDestroyedType(FunctionFlow flow, TypeDefine type)
 	{
-		if (type is GenericDefine generic)
-		{
-			if (generic.valueType != null) return;
-			// A parameter of a type is filled in at each call, from the type the function is called on.
-			if (generic.ownDefine is TypeDefine) flow.destroysParams.Add(generic);
-			else flow.destroysAny = true; // A parameter of a function may be anything.
-			return;
-		}
-		if (type.isUnion()) return; // A `union` never destructs and holds no owner.
-		if (type.isTrait())
-		{
-			flow.destroysAny = true; // An owned trait binding holds any type that implements it.
-			return;
-		}
-		// What a generic type destroys of its parameters is known only with its arguments.
-		if (type.isGeneric() && !hasArguments) flow.destroysAny = true;
-		if (!flow.destroys.Add(type)) return;
+		new DestroyWalk(flow).walkType(type);
+	}
 
-		if (type.freeFuncDefine != null) flow.destroyCalls.Add(type.freeFuncDefine);
-		if (type.killFuncDefine != null) flow.destroyCalls.Add(type.killFuncDefine);
+	// What `OwnedWalk` finds is what a statement destroys, with the functions that run for it.
+	private sealed class DestroyWalk : OwnedWalk
+	{
+		private readonly FunctionFlow flow;
 
-		TypeDefine? current = type;
-		while (current != null)
+		public DestroyWalk(FunctionFlow flow) { this.flow = flow; }
+
+		protected override bool enter(TypeDefine type, bool hasArguments)
 		{
-			if (current != type && current.isGeneric()) flow.destroysAny = true; // The arguments of a base are not walked.
-			if (current.definition is CodeScope code)
+			// What a generic type destroys of its parameters is known only with its arguments.
+			if (type.isGeneric() && !hasArguments) this.flow.destroysAny = true;
+			if (!this.flow.destroys.Add(type)) return false;
+
+			if (type.freeFuncDefine != null) this.flow.destroyCalls.Add(type.freeFuncDefine);
+			if (type.killFuncDefine != null) this.flow.destroyCalls.Add(type.killFuncDefine);
+
+			TypeDefine? current = type;
+			while (current != null)
 			{
-				if (code.funcDefines != null)
+				if (current.definition is CodeScope { funcDefines: not null } code)
 				{
 					foreach (var function in code.funcDefines)
 					{
-						if (function.keyToken.kind == Token.Kind.FiniKeyword) flow.destroyCalls.Add(function);
+						if (function.keyToken.kind == Token.Kind.FiniKeyword) this.flow.destroyCalls.Add(function);
 					}
 				}
-				if (code.varDefines != null)
-				{
-					foreach (var field in code.varDefines)
-					{
-						if (!field.isMember() || field.isRef()) continue;
-						addDestroyed(flow, field.getTypeName(), depth + 1, true);
-					}
-				}
+				current = current.getBaseDefine();
 			}
-			current = current.getBaseDefine();
+			return true;
 		}
+
+		protected override void parameter(GenericDefine parameter)
+		{
+			// A parameter of a type is filled in at each call, from the type the function is called on.
+			if (parameter.ownDefine is TypeDefine) this.flow.destroysParams.Add(parameter);
+			else this.flow.destroysAny = true; // A parameter of a function may be anything.
+		}
+
+		// An owned trait binding holds any type that implements it.
+		protected override void traitValue(TypeDefine trait, int depth) { this.flow.destroysAny = true; }
+
+		protected override void unknown() { this.flow.destroysAny = true; }
 	}
 
 	// What a `free` of this expression may destroy.
@@ -793,7 +758,7 @@ public class TakeAction : KeyAction
 		foreach (var type in types)
 		{
 			if (loop != null && !loop.mayVisit(type)) continue;
-			addDestroyedType(flow, type, 0);
+			addDestroyedType(flow, type);
 		}
 	}
 
@@ -855,7 +820,7 @@ public class TakeAction : KeyAction
 		if (collectingFlow && currentFlow != null && callee != null)
 		{
 			if (call != null) visitedCalls.Add(call);
-			if (receiver == null) receiver = receiverOf(call);
+			if (receiver == null) receiver = OwnedWalk.receiverOf(call);
 			if (reportStats && collectPasses == 1) countGenericCall(callee, receiver);
 			recordReceiver(currentFlow, callee, receiver);
 			
@@ -868,7 +833,7 @@ public class TakeAction : KeyAction
 		
 		if (callee != null && functionFlows.TryGetValue(callee, out var effects))
 		{
-			if (effects.destroysParams.Count > 0) effects = filledIn(callee, effects, receiver ?? receiverOf(call));
+			if (effects.destroysParams.Count > 0) effects = filledIn(callee, effects, receiver ?? OwnedWalk.receiverOf(call));
 			state.valid.RemoveWhere(path =>
 				isGlobalFact(path) &&
 				path.binding is VarDefine global && (

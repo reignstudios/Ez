@@ -1,6 +1,6 @@
 # Generics: what a function of a generic type destroys
 
-A plan. Nothing here is built. Written 2026-12-29 after `Rain.Input` ran into it; Philip asked for the plan before any work, so that the cost is known first.
+**Built 2026-12-30, steps 0 to 6**; each step below says what was done, and section 3 has the times before and after. What follows is the plan as it was written. Written 2026-12-29 after `Rain.Input` ran into it; Philip asked for the plan before any work, so that the cost is known first.
 
 **Decided (Philip, 2026-12-29):** this is needed, and the `all` loop check already does it in its own way, so the goal is to **unify**: one way to say what a type owns once its parameters are known, used by both. The step that makes one walker (step 6) is part of the work and not optional. Not scheduled yet: other small issues come first.
 
@@ -103,6 +103,8 @@ Where it could go wrong: a generic type that calls itself with a growing argumen
 
 What it says about the guess: the loop this plan makes heavier (carrying effects) is 6 ms, under 1% of the check, and 139 pairs is the number of type walks it adds before any are remembered. The walks of the bodies are where the time is, and they gain one lookup per call of a generic function. Nothing here points at a cost near the 50% that would mean a rethink.
 
+After all six steps (2026-12-30, same machine, five runs): `ez check Game` 0.66 to 0.69 s, `finishFunctionFlow` 0.118 s (0.089 s in the walks, 0.006 s carrying effects), 3 functions destroy "anything" where 126 did. `ez suite`: 805 tests in 29 s. The analysis is a little faster than before, because far fewer functions carry "anything" up to their callers.
+
 **Step 0 measures; it is not a gate** (Philip, 2026-12-29). Time the analysis alone before and after, on Astroids and on the full `ez suite`, and write the numbers here. A small rise during the work is expected and is no reason to stop. Only something massive, 50% or more on `ez check` of Astroids, is a sign: not that this change is wrong, but that something in how generics are handled could be designed better, and that is then looked at before going on.
 
 ## 4. Steps
@@ -118,7 +120,7 @@ Each is its own commit, and each leaves the suite passing.
 	Medium to large. Most of the half day is here.
 4. **Specification.** Done 2026-12-30. "What a `free` ends" is a section of `Bindings.md` now, so `ez guide weak -text` and `ez guide free -text` print it (neither did), and the error that asks for the check names `ez guide weak`. As planned: `Bindings.md`, "What a `free` ends": the line "where the compiler cannot tell (an owned value of a type parameter ...)" changes. Run `ez guide weak -text` and `ez guide free -text` and fix what they print.
 5. **Give Rain back what it bent.** Done 2026-12-30: `keyBinds`, `mouseBinds` and `stickBinds` are a `Some` of weak references, a bind adds itself in its `init`, and `beginBinds` takes out the ones that read as `nil`. The three are built when the first bind is (`makeBinds`), since a global cannot take a constructor as its value yet. `Examples/Binds` prints what it printed, and ends with a weak reference that stays checked across a frame. As planned: The binds as `Some<KeyBind!>` (and the same for mouse and stick binds), without the chain. `Examples/Binds` checks them. Small.
-6. **One walker.** `AllLoopAnalysis.addOwned` and `TakeAction.addDestroyed` answer the same question, and `itemHostsOf` reads the receiver the way step 3 does. One of each, used by both analyses. Small to medium. Part of the goal. (2026-12-30: `RowMoveAnalysis`, the check of `Free = true`, is a third user of `ownedHosts` and `addOwnedFields`; it is part of the same class and follows along.)
+6. **One walker.** Done 2026-12-30: `OwnedWalk` (`Syntax/Actions/OwnedWalk.cs`) walks a type name with its arguments, its fields and its bases. `TakeAction.DestroyWalk` and `AllLoopAnalysis.HostWalk` say what each keeps of what it finds, and both read the receiver of a call with `OwnedWalk.receiverOf` and its argument for a parameter with `argumentOf`. Left apart: the `all` loop check asks whether a function drops any item (`dropsItems`) and then takes every argument of the receiver, where the weak check knows which parameters; it runs before the flows exist, so sharing that needs the two passes in another order. As planned: `AllLoopAnalysis.addOwned` and `TakeAction.addDestroyed` answer the same question, and `itemHostsOf` reads the receiver the way step 3 does. One of each, used by both analyses. Small to medium. Part of the goal. (2026-12-30: `RowMoveAnalysis`, the check of `Free = true`, is a third user of `ownedHosts` and `addOwnedFields`; it is part of the same class and follows along.)
 
 Steps 0 to 4 are the half day; 5 and 6 come on top. Step 0 and 1 are safe to do on their own at any time.
 

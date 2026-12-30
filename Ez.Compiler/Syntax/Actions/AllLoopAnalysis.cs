@@ -371,11 +371,10 @@ internal static partial class AllLoopAnalysis
 	// What the items of the collection a function is called on own.
 	private static HashSet<TypeDefine> itemHostsOf(Call call)
 	{
-		if (call.node is not DotOperator dot) return none;
-		var receiver = dot.nodeA.getTypeName();
+		var receiver = OwnedWalk.receiverOf(call);
 		if (receiver == null || receiver.genericArgs == null) return none;
 		var into = new HashSet<TypeDefine>();
-		foreach (var generic in receiver.genericArgs) addOwned(generic.typeName, into, new HashSet<TypeDefine>(), 0);
+		foreach (var generic in receiver.genericArgs) new HostWalk(into).walk(generic.typeName);
 		if (into.Count == 0) return none;
 		return into;
 	}
@@ -496,55 +495,46 @@ internal static partial class AllLoopAnalysis
 	private static HashSet<TypeDefine> ownedHosts(TypeName? typeName)
 	{
 		var into = new HashSet<TypeDefine>();
-		addOwned(typeName, into, new HashSet<TypeDefine>(), 0);
+		new HostWalk(into).walk(typeName);
 		return into;
 	}
 
-	private static void addOwned(TypeName? typeName, HashSet<TypeDefine> into, HashSet<TypeDefine> seen, int depth)
+	// Adds the types with rows that go with what a value of `type` owns through its fields.
+	private static void addOwnedFields(TypeDefine type, HashSet<TypeDefine> into)
 	{
-		if (typeName == null || depth > 16 || typeName.isWeak()) return;
-		if (typeName.genericArgs != null)
-		{
-			foreach (var generic in typeName.genericArgs) addOwned(generic.typeName, into, seen, depth + 1);
-		}
-		if (typeName.hasPointerMarks()) return;
-		var define = typeName.getTypeDefine();
-		define = define?.getTypeDefine() ?? define;
-		if (define != null) addOwnedType(define, into, seen, depth);
+		new HostWalk(into).walkFields(type);
 	}
 
-	private static void addOwnedType(TypeDefine type, HashSet<TypeDefine> into, HashSet<TypeDefine> seen, int depth)
+	// What `OwnedWalk` finds, kept where it has rows.
+	private sealed class HostWalk : OwnedWalk
 	{
-		if (type is GenericDefine || type.isEntity() || type.isAspect()) return; // An entity is never owned.
-		if (type.isTrait())
+		private readonly HashSet<TypeDefine> into;
+		private readonly HashSet<TypeDefine> seen = new();
+
+		public HostWalk(HashSet<TypeDefine> into) { this.into = into; }
+
+		protected override bool enter(TypeDefine type, bool hasArguments)
 		{
+			if (type.isEntity() || type.isAspect()) return false; // An entity is never owned.
+			if (!this.seen.Add(type)) return false;
+			if (type.isAspectHost()) this.into.Add(type);
+			return true;
+		}
+
+		// A value of a type parameter has the rows of the argument, which the walk of a receiver reaches.
+		protected override void parameter(GenericDefine parameter) { }
+
+		protected override void traitValue(TypeDefine trait, int depth)
+		{
+			if (trait.isEntity() || trait.isAspect()) return;
 			// An owned trait binding may hold any object that implements it.
 			foreach (var host in Compiler.entityDefines)
 			{
-				if (!host.isEntity() && host.findTraitImpl(type) != null) addOwnedType(host, into, seen, depth + 1);
+				if (!host.isEntity() && host.findTraitImpl(trait) != null) this.walkType(host, depth + 1);
 			}
-			return;
 		}
-		if (!seen.Add(type)) return;
-		if (type.isAspectHost()) into.Add(type);
-		addOwnedFields(type, into, seen, depth);
-	}
 
-	private static void addOwnedFields(TypeDefine type, HashSet<TypeDefine> into, HashSet<TypeDefine> seen, int depth)
-	{
-		TypeDefine? current = type;
-		while (current != null)
-		{
-			if (current.definition is CodeScope { varDefines: not null } code)
-			{
-				foreach (var field in code.varDefines)
-				{
-					if (!field.isMember() || field.isRef()) continue;
-					addOwned(field.getTypeName(), into, seen, depth + 1);
-				}
-			}
-			current = current.getBaseDefine();
-		}
+		protected override void unknown() { }
 	}
 
 	private static void recordFree(FreeAction free, FuncDefine function, Facts facts, int depth, List<Loop> loops)
@@ -562,7 +552,7 @@ internal static partial class AllLoopAnalysis
 
 		// What the entity owns goes with it.
 		var withOwned = new HashSet<TypeDefine>(types);
-		foreach (var type in types) addOwnedFields(type, withOwned, new HashSet<TypeDefine>(), 0);
+		foreach (var type in types) addOwnedFields(type, withOwned);
 		types = withOwned;
 
 		if (depth > 0) facts.kills.UnionWith(types);
