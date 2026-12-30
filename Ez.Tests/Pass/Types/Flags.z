@@ -20,6 +20,25 @@ struct Pair
 
 var both Shown = Shown.on | Shown.visible
 
+# A function of a set is no call: a weak global that was checked stays checked after one.
+object Lamp
+{
+	var me.watts Int
+	init() { me.watts = 40 }
+}
+
+ref lamp Lamp!
+var lit Shown
+
+func light() { lit.on(Shown.on) }
+
+func wattsWhenLit() Int
+{
+	light()
+	if !lit.has(Shown.on) { return 0 }
+	return lamp.watts
+}
+
 func count(bits Shown) Int
 {
 	var n = 0
@@ -79,6 +98,14 @@ init main()
 	wide.toggle(Wide.a | Wide.i)
 	if wide != Wide.a { C.Lib.exit(22) }
 	if (Shown::3) != both { C.Lib.exit(23) }
+	
+	var owner = Lamp()
+	lamp = owner
+	if !lamp {
+		C.Lib.exit(24)
+		return
+	}
+	if wattsWhenLit() != 40 { C.Lib.exit(25) }
 	
 	IO.print("flags `Int::state` `count(both)`")
 }

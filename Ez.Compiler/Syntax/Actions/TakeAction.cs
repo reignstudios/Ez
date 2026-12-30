@@ -616,6 +616,9 @@ public class TakeAction : KeyAction
 
 	private static void analyzeCallEffect(FuncDefine? callee, OwnershipState state, Call? call = null)
 	{
+		// A function of a `@flags` set is integer operations written where it is called: nothing else runs.
+		if (callee != null && callee.flagsOp != FlagsOp.None) return;
+
 		// A call through a trait runs one of the functions that implement it.
 		if (callee != null && !functionFlows.ContainsKey(callee) && AllLoopAnalysis.implementationsOf(callee) is { } targets)
 		{
