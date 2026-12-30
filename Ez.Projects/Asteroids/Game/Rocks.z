@@ -3,10 +3,11 @@ using Rain.Graphics
 using Ez.Math
 using Ez.Threads
 
-# The rocks: entities that an `all` loop moves, and that are drawn as the copies of one mesh.
+# The rocks: bodies of `Rain.Physics` in the shape of a ball, drawn as the copies of one mesh.
 #
-# A rock is a place, a size and a motion, which are aspects of Rain, with one aspect of the game that says it
-# is a rock. So whatever Rain does for a thing with a place (and later: culling, picking) it does for a rock.
+# A rock is a place, a body and a size, which are aspects of Rain, with one aspect of the game that says it
+# is a rock. So whatever Rain does for a thing with a place (and later: culling, picking) it does for a rock,
+# and it knocks into the other rocks, the crates and the ship as any body does.
 
 def count UInt32 = 1024             # How many rocks `scatter` adds.
 var alive UInt32 = 0                # How many there are now.
@@ -20,21 +21,20 @@ aspect Boulder
 	init() { me.hits = 0 }
 }
 
-entity Rock Movable3D
+entity Rock Physics.Body3D
 {
 	var me.scale Scale1D            # Its radius.
 	var me.boulder Boulder
 	
-	init(position Vec3)
+	init(position Vec3, radius Num)
 	{
-		me.base()
-		me.scale = Scale1D(randomRange(0.5, 10))
+		me.base(Physics.ballBody(position, radius, Physics.Kind.moving))
+		me.scale = Scale1D(radius)
 		me.boulder = Boulder()
 		
-		me.place.position = position
-		me.place.basis = turned(Basis3D(Quat(Norm3D.right, randomRange(0, 6.283185))), randomVector(0, 6.283185), 1)
-		me.motion.linearVelocity = randomVector(-2, 2)
-		me.motion.angularVelocity = randomVector(-1.5, 1.5)
+		me.jumpTo(position, turned(Basis3D(Quat(Norm3D.right, randomRange(0, 6.283185))), randomVector(0, 6.283185), 1))
+		me.setVelocity(randomVector(-2, 2))
+		me.setSpin(randomVector(-1.5, 1.5))
 	}
 }
 
@@ -49,7 +49,7 @@ struct Instance
 func scatter(center Vec3)
 {
 	for i = UInt32.countTo(count) {
-		Rock(clusterPlace(center))
+		Rock(clusterPlace(center), randomRange(0.5, 10))
 	}
 	alive += count
 }
@@ -123,16 +123,28 @@ func destroy(rock Rock)
 	alive -= 1
 }
 
-# Each rock drifts and turns. One that leaves the field on one side comes back in on the other, so the field
-# follows the camera.
-func move(camera Vec3, dt Num)
+# A rock that leaves the field on one side comes back in on the other, so the field follows the camera.
+# The world moves the rocks themselves (`Physics.update`).
+func wrapAround(camera Vec3)
 {
-	all place WorldPlace3D, motion Motion3D, boulder Boulder by *
+	all rock Rock
 	{
-		var position = place.position + motion.linearVelocity * dt
-		place.position = Vec3(wrap(position.x, camera.x), wrap(position.y, camera.y), wrap(position.z, camera.z))
-		place.basis = turned(place.basis, motion.angularVelocity, dt)
+		var position = rock.body.position
+		var wrapped = Vec3(wrap(position.x, camera.x), wrap(position.y, camera.y), wrap(position.z, camera.z))
+		var offset = wrapped - position
+		if offset.dot() > 1 { rock.jumpBy(offset) }
 	}
+}
+
+# The rock a body of the world belongs to, or nil when it is something else.
+func find(body Physics.BodyHandle) Rock!
+{
+	ref found Rock! = nil
+	all rock Rock
+	{
+		if rock.body.handle == body { found = rock }
+	}
+	return found
 }
 
 # One instance for each rock.
@@ -150,33 +162,6 @@ func submit(batch InstanceBatch<Instance>)
 		)
 		batch.add(instance)
 	}
-}
-
-# The rock that something going from `origin` along `travel` meets first, or nil. `entry` is how far along
-# `travel` it meets it, from 0 to 1.
-func firstHit(origin Vec3, travel Vec3, ref entry Num) Rock!
-{
-	ref found Rock! = nil
-	var lengthSquared = travel.dot()
-	var closest Num = 2
-	
-	all rock Rock
-	{
-		var offset = origin - rock.place.position
-		var b = offset.dot(travel)
-		var c = offset.dot() - rock.scale.value * rock.scale.value
-		var discriminant = b * b - lengthSquared * c
-		if discriminant >= 0 {
-			var at = ((-b - discriminant.sqrt()) / lengthSquared).max(0.0)
-			if (c <= 0 or b < 0) and at <= 1 and at < closest {
-				closest = at
-				found = rock
-			}
-		}
-	}
-	
-	entry[] = closest
-	return found
 }
 
 func wrap(value Num, center Num) Num

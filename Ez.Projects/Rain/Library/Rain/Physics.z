@@ -175,6 +175,39 @@ entity Body3D Placeable3D
 	{
 		B3.bodySetLinearVelocity(me.body.handle.id(), B3.Vec3(velocity.x, velocity.y, velocity.z))
 	}
+	
+	# How fast it turns, as an axis with the angle a second for its length.
+	func me.setSpin(spin Vec3)
+	{
+		B3.bodySetAngularVelocity(me.body.handle.id(), B3.Vec3(spin.x, spin.y, spin.z))
+	}
+	
+	func me.mass() Num { return B3.bodyGetMass(me.body.handle.id()) }
+	
+	# Puts the body somewhere at once. It is not seen on the way: both of its last two states go there.
+	func me.jumpTo(position Vec3, basis Basis3D)
+	{
+		var rotation = Quat(basis)
+		B3.bodySetTransform(me.body.handle.id(), B3.Vec3(position.x, position.y, position.z), B3.Quat(rotation.x, rotation.y, rotation.z, rotation.w))
+		me.body.position = position
+		me.body.lastPosition = position
+		me.body.rotation = rotation
+		me.body.lastRotation = rotation
+		me.place.position = position
+		me.place.basis = basis
+	}
+	
+	# The same, by `offset` from where it is, turned as it is. What it does between two steps is kept.
+	func me.jumpBy(offset Vec3)
+	{
+		me.body.position += offset
+		me.body.lastPosition += offset
+		me.place.position += offset
+		
+		var position = me.body.position
+		var rotation = me.body.rotation
+		B3.bodySetTransform(me.body.handle.id(), B3.Vec3(position.x, position.y, position.z), B3.Quat(rotation.x, rotation.y, rotation.z, rotation.w))
+	}
 }
 
 # A body in the shape of a box, `halfSize` each way from its center.
@@ -186,6 +219,20 @@ func boxBody(position Vec3, halfSize Vec3, kind Kind) BodyHandle
 	shape.density = 1.0
 	shape.baseMaterial.friction = 0.3
 	B3.createHullShape(id, shape, hull.hull)
+	return BodyHandle(id)
+}
+
+# A body in the shape of a ball.
+func ballBody(position Vec3, radius Num, kind Kind) BodyHandle
+{
+	var id = emptyBody(position, kind)
+	var ball B3.Sphere
+	ball.center = B3.Vec3(0, 0, 0)
+	ball.radius = radius
+	var shape = B3.defaultShapeDef()
+	shape.density = 1.0
+	shape.baseMaterial.friction = 0.3
+	B3.createSphereShape(id, shape, ball)
 	return BodyHandle(id)
 }
 
@@ -295,6 +342,12 @@ func castRay(origin Vec3, travel Vec3, radius Num, ref hit RayHit) Bool
 	
 	if any { hit[] = best }
 	return any
+}
+
+func mass(body BodyHandle) Num
+{
+	if !isOpen { return 0 }
+	return B3.bodyGetMass(body.id())
 }
 
 # A push on a body at a point of the world, all at once: a hit. It also turns the body when the point is

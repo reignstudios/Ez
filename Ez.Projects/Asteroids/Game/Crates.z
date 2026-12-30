@@ -7,7 +7,8 @@ using Ez.Math
 
 def across Int32 = 5                # The block is this many crates each way.
 def halfSize Num = 2
-def shotPush Num = 900              # How hard a shot hits one.
+def shotPush Num = 900              # How hard a shot hits a body.
+def shotKick Num = 12               # The most speed a shot gives a light one.
 def shotRadius Num = 0.5            # How thick a shot is to a crate: wider than the gap between two.
 
 entity Crate Physics.Body3D

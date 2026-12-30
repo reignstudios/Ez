@@ -110,7 +110,7 @@ func flightLoop()
 		var removed = updateHits(shots, dt, hull.body.handle, burst, radius, impact, impactMotion)
 		var shipModel = Mat4(flight.position, flight.basis)
 		
-		Rocks.move(flight.camera, dt)
+		Rocks.wrapAround(flight.camera)
 		hull.moveTo(flight.position, flight.basis, dt)
 		Physics.update(dt)
 		
@@ -307,31 +307,26 @@ func updateHits(
 			var lengthSquared = travel.dot()
 			
 			if removed == 0 and lengthSquared > 0 {
-				var closest Num = 2
-				ref rock = Rocks.firstHit(origin, travel, closest)
 				var met Physics.RayHit
-				if Physics.castRay(origin, travel, Crates.shotRadius, met) and met.fraction < closest and !(met.body == ship) {
-					# A body is nearer than any rock: the shot ends on it and pushes it there.
+				if Physics.castRay(origin, travel, Crates.shotRadius, met) and !(met.body == ship) {
+					# The shot ends on the body it meets, and pushes it there: as hard as `shotPush`, and a
+					# light body no faster than `shotKick`.
 					removed = i + 1
 					impact[] = met.point
 					impactMotion[] = met.normal * 32.0
-					Physics.push(met.body, velocity * (Crates.shotPush / velocity.dot().sqrt().max(0.001)), met.point)
-				}
-				else rock {
-					removed = i + 1
-					impact[] = origin + travel * closest
 					
-					var center = rock.place.position
-					var outward = impact - center
-					var scale = 32 / outward.dot().sqrt().max(0.001)
+					var strength = Crates.shotPush.min(Physics.mass(met.body) * Crates.shotKick)
+					Physics.push(met.body, velocity * (strength / velocity.dot().sqrt().max(0.001)), met.point)
 					
-					impactMotion[] = outward * scale
-					
-					rock.boulder.hits += 1
-					if rock.boulder.hits >= 5 {
-						burst[] = center
-						radius[] = rock.scale.value
-						Rocks.destroy(rock)
+					# A rock takes five.
+					ref rock = Rocks.find(met.body)
+					if rock {
+						rock.boulder.hits += 1
+						if rock.boulder.hits >= 5 {
+							burst[] = rock.place.position
+							radius[] = rock.scale.value
+							Rocks.destroy(rock)
+						}
 					}
 				}
 			}

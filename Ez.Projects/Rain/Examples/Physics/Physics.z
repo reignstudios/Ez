@@ -1,4 +1,5 @@
 using Rain
+using Rain.Physics
 using Rain.Graphics
 using Rain.Graphics.Shaders
 using Ez.Math
@@ -6,7 +7,7 @@ using Ez.Math
 # A minimal example of `Rain.Physics`: a fixed ground box and many cubes that fall on it.
 # Each body is drawn with Rain's cube MeshPreset3D, where `Physics.update` placed it.
 
-ref groundBox Physics.Body3D!
+ref groundBox Body3D!
 def groundSize Num = 40
 
 def boxCount Int = 1024
@@ -72,7 +73,7 @@ func setupPhysics()
 	Physics.open(Vec3(0.0, -10.0, 0.0))
 	
 	# Ground: a large fixed box centered at y = -10.
-	groundBox = Physics.Body3D(Physics.boxBody(Vec3(0.0, -10.0, 0.0), Vec3(groundSize, 10.0, groundSize), Physics.Kind.fixed))
+	groundBox = Body3D(Physics.boxBody(Vec3(0.0, -10.0, 0.0), Vec3(groundSize, 10.0, groundSize), Physics.Kind.fixed))
 	
 	# The cubes, in a twisting tower.
 	for i = Int.countTo(boxCount)
@@ -84,13 +85,13 @@ func setupPhysics()
 		var depth_z = Num.cos(i * depthStep)
 		
 		var position = Vec3((column - 1) * boxSpacing * depth_x, 4.0 + row * 2.5, depth_z * 5.0)
-		Physics.Body3D(Physics.boxBody(position, Vec3.one, Physics.Kind.moving))
+		Body3D(Physics.boxBody(position, Vec3.one, Physics.Kind.moving))
 	}
 }
 
 func cleanup()
 {
-	all box Physics.Body3D { free box }
+	all box Body3D { free box }
 	Physics.close()
 }
 
@@ -158,13 +159,13 @@ func render()
 	drawBox(step, pass, camera.viewPort, groundBox, Vec3(groundSize, 10.0, groundSize))
 	
 	# Dynamic bodies.
-	all box Physics.Body3D { if box != groundBox { drawBox(step, pass, camera.viewPort, box, Vec3.one) } }
+	all box Body3D { if box != groundBox { drawBox(step, pass, camera.viewPort, box, Vec3.one) } }
 	
 	pass.end()
 	step.submit()
 }
 
-func drawBox(step RenderStep, pass RenderPass, port ViewPort, box Physics.Body3D, scale Vec3)
+func drawBox(step RenderStep, pass RenderPass, port ViewPort, box Body3D, scale Vec3)
 {
 	var m = Mat4(box.place.position, box.place.basis, scale)
 	var mvp = port.viewProjectionMatrix.transform(m)
