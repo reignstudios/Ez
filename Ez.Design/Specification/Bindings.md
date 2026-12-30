@@ -119,9 +119,9 @@ An optional mark (`T?`) cannot be combined with `in` or `out` on a `piece` or `t
 - **What a `free` ends.** A checked weak reference needs its check again only after something it may point at was destroyed. The compiler knows which types a statement can destroy:
 	- A `free` of a value of an entity type: that type. Through a trait (`free owner` with `owner Spaceship`): the entity types that implement it. Through the owner of an `all` loop: of those, only the types the loop can visit, so the ones that have its aspects.
 	- A drop of an owned value (a local at the end of its scope, a value replaced by an assignment, a `free`): its type.
-	- With each destroyed type: the types it owns through its fields and type arguments, and whatever its `fini` and `free` destroy in turn.
+	- With each destroyed type: the types it owns through its fields and type arguments, and whatever its `fini` and `free` destroy in turn. A `union` never destructs and holds no owner ([Types.md](Types.md), "`union`"), so one that goes destroys nothing.
 	- A call: what the called function can destroy, through its callees too.
 	- A weak reference of type `T` may point at a destroyed type `D` when `D` is `T`, derives from `T`, or is a base of `T`. A weak reference of a trait type may point at anything.
-	- Where the compiler cannot tell (an owned value of a type parameter, of a trait type or of a `union`, a consuming `take`, a function it cannot see into), every weak reference needs its check again.
+	- Where the compiler cannot tell (an owned value of a type parameter or of a trait type, a consuming `take`, a function it cannot see into), every weak reference needs its check again.
 	
 	So after a loop frees ships, `camera` stays checked when a `Camera3D` is not a ship: `all owner Spaceship, hull Hull { free owner }` cannot end it. Inside one function this holds for a weak local or global variable; a checked field path (`me.target`) still needs its check again after any `free`.

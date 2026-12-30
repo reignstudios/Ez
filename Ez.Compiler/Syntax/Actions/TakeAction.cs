@@ -586,7 +586,8 @@ public class TakeAction : KeyAction
 			if (generic.valueType == null) flow.destroysAny = true; // A type parameter may be anything.
 			return;
 		}
-		if (type.isTrait() || type.keyToken.kind == Token.Kind.UnionKeyword)
+		if (type.isUnion()) return; // A `union` never destructs and holds no owner.
+		if (type.isTrait())
 		{
 			flow.destroysAny = true; // An owned trait binding holds any type that implements it.
 			return;

@@ -1,0 +1,43 @@
+# A `union` never destructs and holds no owner, so a value that goes with one inside it ends nothing else.
+
+union Bits
+{
+	var me.whole UInt32
+	var me.fraction Num32
+}
+
+object Reading
+{
+	var me.bits Bits
+	init(bits Bits) { me.bits = bits }
+}
+
+entity Camera
+{
+	var me.zoom Int
+	init(zoom Int) { me.zoom = zoom }
+}
+
+ref camera Camera! = nil
+
+func bitsOf(whole UInt32) Bits
+{
+	var bits Bits
+	bits.whole = whole
+	return bits
+}
+
+func measure() UInt32
+{
+	var reading = Reading(bitsOf(7))
+	return reading.bits.whole    # `reading` is destroyed here, with its `Bits`.
+}
+
+init main()
+{
+	camera = Camera(3)
+	var first = Reading(bitsOf(1))
+	first = Reading(bitsOf(2))          # Drops the first `Reading`.
+	IO.print("zoom `camera.zoom`")
+	IO.print("measured `measure()`, zoom `camera.zoom`")
+}

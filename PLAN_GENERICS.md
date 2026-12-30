@@ -110,7 +110,7 @@ What it says about the guess: the loop this plan makes heavier (carrying effects
 Each is its own commit, and each leaves the suite passing.
 
 0. **Measure.** A timer around `finishFunctionFlow` (kept behind a driver option if it is useful later). Count the generic functions called and the distinct receiver types in Astroids. Small.
-1. **The `union`.** What its alternatives own; a C `union` nothing. Tests. Small.
+1. **The `union`.** Done 2026-12-30: a `union` destroys nothing, whether of C or not, since it never destructs and cannot hold an owner (`Types.md`). `Pass/Lifetime/FreeNarrowUnion`.
 2. **Record parameters.** `destroysParams` in `FunctionFlow`, receiver types in `flow.calls`, and nothing reads them yet: where they would be read, the answer is still "anything". No behaviour changes, so the suite proves nothing broke. Medium.
 3. **Replace at the call**, in `finishFunctionFlow` and `analyzeCallEffect`. This is where behaviour changes. Tests, both ways:
 	- Passes: `List<Text>.clear()`, `Some<Bind!>` pruned, a generic type that holds a `List<Slot<Item>>`, a function three calls away from the clear.
