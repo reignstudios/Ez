@@ -102,11 +102,7 @@ func run()
 
 func render(viewSize ViewSize)
 {
-	var step = RenderStep(context)
-	if !step.hasTarget() {
-		step.submit()
-		return
-	}
+	var step = RenderStep(context) !? return
 	step.begin(pipe, true, false)
 	
 	var pass = RenderPass(pipe, step, false)

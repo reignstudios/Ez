@@ -78,11 +78,7 @@ func quit()
 func render()
 {
 	# Render step.
-	var step = RenderStep(context)
-	if !step.hasTarget() {
-		step.submit()
-		return
-	}
+	var step = RenderStep(context) !? return
 	
 	renderStep_generated(step)
 	step.begin(solidPipe, true, true)

@@ -138,7 +138,8 @@ tuple RenderStep
 	
 	init(context Context)
 	{
-		# Fails when no command buffer or swapchain can be acquired.
+		# Fails when there is nothing to draw to this frame, such as a minimized window: `RenderStep(context) !? return`.
+		# Nothing is left to do then. Faults when no command buffer or swapchain can be acquired.
 		# A step that was built must be submitted.
 		
 		# The targets are set by `begin`.
@@ -160,12 +161,12 @@ tuple RenderStep
 			SDL.cancelGPUCommandBuffer(me.commandBuffer)
 			fault Problem("Failed to acquire SwapchainTexture.")
 		}
-	}
-	
-	func me.hasTarget() Bool
-	{
-		# False when there is nothing to draw to this frame, such as a minimized window.
-		return me.swapchainTexture != nil
+		
+		# No texture is not an error. The command buffer is still submitted, as SDL asks after an acquire.
+		if !me.swapchainTexture {
+			SDL.submitGPUCommandBuffer(me.commandBuffer)
+			fail
+		}
 	}
 	
 	func me.begin(pipe RenderPipe, clearColor Bool, clearDepth Bool)

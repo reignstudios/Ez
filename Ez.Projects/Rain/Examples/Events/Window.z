@@ -79,11 +79,7 @@ func run()
 
 func render()
 {
-	var step = RenderStep(context)
-	if !step.hasTarget() {
-		step.submit()
-		return
-	}
+	var step = RenderStep(context) !? return
 	
 	step.begin(pipe, true, true)
 	
