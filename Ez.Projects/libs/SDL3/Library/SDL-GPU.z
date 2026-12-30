@@ -852,6 +852,7 @@ func cancelGPUCommandBuffer(command_buffer GPUCommandBuffer*) Bool @C("SDL_Cance
 func pushGPUVertexUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data const C.Void*, length UInt32) @C("SDL_PushGPUVertexUniformData")
 func pushGPUFragmentUniformData(command_buffer GPUCommandBuffer*, slot_index UInt32, data const C.Void*, length UInt32) @C("SDL_PushGPUFragmentUniformData")
 func bindGPUVertexStorageBuffers(pass GPURenderPass*, firstSlot UInt32, buffers GPUBuffer*[], count UInt32) @C("SDL_BindGPUVertexStorageBuffers")
+func bindGPUComputeStorageBuffers(pass GPUComputePass*, firstSlot UInt32, buffers GPUBuffer*[], count UInt32) @C("SDL_BindGPUComputeStorageBuffers")
 func randf() C.Float @C("SDL_randf")
 
 struct GPUComputePipeline @C("SDL_GPUComputePipeline") {}

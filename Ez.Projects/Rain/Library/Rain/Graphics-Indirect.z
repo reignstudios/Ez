@@ -15,6 +15,7 @@ piece IndirectDraw @needs(Context)
 	var me.transfer Transfer
 	
 	# `computeWrites`: a compute stage also writes the buffer, as one that counts the copies in view.
+	# To its shader the buffer is a `GPU.Counters`, and count 1 is the number of copies: `drawn.add(1, 1)`.
 	init(computeWrites Bool)
 	{
 		var usage = SDL.gpu_bufferusage_indirect

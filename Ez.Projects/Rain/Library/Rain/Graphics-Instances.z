@@ -22,12 +22,12 @@ piece InstanceBatch<Item> @needs(Context)
 	var me.transfer Transfer
 	var me.items Item[]                 # Where `add` writes, between `begin` and `upload`.
 	
-	# `computeWrites`: a compute stage also writes the buffer, as one that tidies or culls the copies.
-	init(capacity UInt32, computeWrites Bool)
+	# `computeUses`: a compute stage also reads or writes the buffer, as one that tidies or culls the copies.
+	init(capacity UInt32, computeUses Bool)
 	{
 		var bytes = capacity * UInt32::C.sizeof(Item)
 		var usage = SDL.gpu_bufferusage_graphics_storage_read
-		if computeWrites { usage += SDL.gpu_bufferusage_compute_storage_write }
+		if computeUses { usage += SDL.gpu_bufferusage_compute_storage_read + SDL.gpu_bufferusage_compute_storage_write }
 		
 		me.capacity = capacity
 		me.count = 0

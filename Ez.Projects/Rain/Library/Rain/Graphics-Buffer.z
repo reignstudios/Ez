@@ -49,6 +49,12 @@ piece Buffer @needs(Context)
 		if !SDL.submitGPUCommandBuffer(command) { fault Problem("Could not write a GPU buffer: `SDL.getError()`") }
 	}
 	
+	# The buffer as storage buffer `slot` of the vertex stage, for the draws that follow.
+	func me.bindTo(pass RenderPass, slot UInt32)
+	{
+		SDL.bindGPUVertexStorageBuffers(pass.renderPass, slot, me.gpu, 1)
+	}
+	
 	# Writes zeros over all of it.
 	func me.clear()
 	{

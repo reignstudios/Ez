@@ -7,7 +7,8 @@ using Ez.Math
 var material Material                           # The ship, the rocks and the shots.
 var rockPipe ComputePipe                        # Turns the rocks, on the GPU.
 var rockBatch InstanceBatch<Rocks.Instance>     # One record for each rock, written every frame.
-var rockDraw IndirectDraw                       # How many rocks the draw takes, kept on the GPU.
+var rockVisible Buffer                          # The rocks in view, packed by the compute stage.
+var rockDraw IndirectDraw                       # How many of them there are, counted on the GPU.
 var dust DustField.Dust
 var smoke SmokeTrail.Trail
 var lasers SmokeTrail.Trail
@@ -24,7 +25,8 @@ init main()
 	
 	rockPipe = ComputePipe(Shaders.RockField)
 	rockBatch = InstanceBatch<Rocks.Instance>(Rocks.count, true)
-	rockDraw = IndirectDraw(false)
+	rockVisible = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, Rocks.count * UInt32::Rocks.Instance.memSize)
+	rockDraw = IndirectDraw(true)
 	
 	dust = DustField.Dust()
 	smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount)
@@ -97,9 +99,14 @@ func flightLoop()
 		rockBatch.begin()
 		Rocks.submit(rockBatch)
 		rockBatch.upload(step)
-		rockDraw.upload(step, rock.indexCount, rockBatch.count)
+		rockDraw.upload(step, rock.indexCount, 0) # The compute stage counts the rocks in view.
 		
-		dispatchRocks(step.commandBuffer, rockPipe.gpu, rockBatch.buffer.gpu)
+		var aspRatio =
+			Num::step.width /
+			Num::step.height
+		var projection = Mat4.perspective(0.85, aspRatio, 0.1, 500.0)
+		var viewProjection = projection.transform(view)
+		dispatchRocks(step.commandBuffer, viewProjection)
 		
 		var forward = Vec3(-view.x.z, -view.y.z, -view.z.z)
 		dust.update(step.commandBuffer, flight.camera, forward, dt)
@@ -126,15 +133,11 @@ func flightLoop()
 		var environment = Environment.FragmentUniforms(flight.camera)
 		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, environment, UInt32::Environment.FragmentUniforms.memSize)
 		
-		var aspRatio =
-			Num::step.width /
-			Num::step.height
-		var projection = Mat4.perspective(0.85, aspRatio, 0.1, 500.0)
-		var viewProjection = projection.transform(view)
 		useMesh(step, pass, mesh, viewProjection, Vec4(0.43, 0.75, 1, 1), shipModel, 0)
 		SDL.drawGPUIndexedPrimitives(pass.renderPass, mesh.indexCount, 1, 0, 0, 0)
 		
 		useMesh(step, pass, rock, viewProjection, Vec4(1, 1, 1, 1), shipModel, 1)
+		rockVisible.bindTo(pass, 0)
 		rockDraw.draw(pass)
 		
 		var right = Vec3(view.x.x, view.y.x, view.z.x)
@@ -196,28 +199,44 @@ struct RockComputeUniforms
 	var me.pad0 UInt32
 	var me.pad1 UInt32
 	var me.pad2 UInt32
+	var me.view Mat4            # From the world to the screen.
+	var me.cull Vec4            # `x`: how far a rock of size 1 reaches. `y`: what that comes to across the screen.
 }
 
-func dispatchRocks(command SDL.GPUCommandBuffer*, pipeline SDL.GPUComputePipeline*, buffer SDL.GPUBuffer*)
+# Tidies the rocks and packs the ones in view into `rockVisible`, counting them into `rockDraw`.
+func dispatchRocks(command SDL.GPUCommandBuffer*, viewProjection Mat4)
 {
-	var binding SDL.GPUStorageBufferReadWriteBinding
-	binding.buffer = buffer
-	# Keep the backing buffer populated by this frame's upload.
-	binding.cycle = false
+	var bindingBlock = Block<SDL.GPUStorageBufferReadWriteBinding>(2)
+	var bindings SDL.GPUStorageBufferReadWriteBinding[] = bindingBlock.items
 	
-	var pass = SDL.beginGPUComputePass(command, nil, 0, binding, 1)
+	bindings[0].buffer = rockVisible.gpu
+	bindings[0].cycle = true
+	# Keep the count this frame's upload set to zero.
+	bindings[1].buffer = rockDraw.buffer.gpu
+	bindings[1].cycle = false
+	
+	var pass = SDL.beginGPUComputePass(command, nil, 0, bindings, 2)
 	
 	var uniforms RockComputeUniforms
-	uniforms.count = Rocks.count
+	uniforms.count = rockBatch.count
 	uniforms.pad0 = 0
 	uniforms.pad1 = 0
 	uniforms.pad2 = 0
+	uniforms.view = viewProjection
+	uniforms.cull = Vec4(rockReach, rockAcross, 0, 0)
 	
-	SDL.bindGPUComputePipeline(pass, pipeline)
+	SDL.bindGPUComputePipeline(pass, rockPipe.gpu)
+	var placed = rockBatch.buffer.gpu
+	SDL.bindGPUComputeStorageBuffers(pass, 0, placed, 1)
 	SDL.pushGPUComputeUniformData(command, 0, uniforms, UInt32::RockComputeUniforms.memSize)
 	SDL.dispatchGPUCompute(pass, (Rocks.count + rockGroupSize - 1) / rockGroupSize, 1, 1)
 	SDL.endGPUComputePass(pass)
 }
+
+# The rock model reaches a little past its size. Across the screen that is at most 2.3 times as much, with
+# the angle of view of the game.
+def rockReach Num = 1.5
+def rockAcross Num = 2.3
 
 func drawParticles(step RenderStep, pass RenderPass, smoke SmokeTrail.Trail, projection Mat4, tint Vec4, halfSize Num)
 {

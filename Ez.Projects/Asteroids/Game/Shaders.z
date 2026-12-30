@@ -285,16 +285,32 @@ module RockDust Ez.GPU.Shader
 	}
 }
 
-# The rocks, after the program has placed them: keeps each size above zero and each angle within one turn.
+# The rocks, after the program has placed them: keeps each size above zero and each angle within one turn,
+# and packs the ones in view into `visible`, one after another. `drawn` holds the numbers of the draw, and
+# count 1 of it is how many rocks that takes.
 module RockField Ez.GPU.Shader
 {
 	var step RockComputeUniforms
 	var instances Ez.GPU.Buffer<Instance>
+	var visible Ez.GPU.Buffer<Instance>
+	var drawn Ez.GPU.Counters
 
 	func turnOf(angle Num) Num
 	{
 		var whole Num = 6.28318530718
 		return angle - whole * (angle / whole).floor()
+	}
+
+	# Whether a ball is in view, or near enough to its edge. `step.cull.x` is how far a rock of size 1 reaches,
+	# and `step.cull.y` what that comes to across the screen.
+	func inView(center Vec3, size Num) Bool
+	{
+		var clip = step.view.transform(Vec4(center, 1.0))
+		var reach = size * step.cull.x
+		var across = clip.w + reach * step.cull.y
+		if clip.w < -reach { return false }
+		if clip.x.abs() > across { return false }
+		return clip.y.abs() <= across
 	}
 
 	func comp(index Ez.GPU.WorkIndex)
@@ -304,7 +320,11 @@ module RockField Ez.GPU.Shader
 		var instance = instances.get(index.x)
 		instance.positionScale.w = instance.positionScale.w.max(0.01)
 		instance.rotation = Vec4(turnOf(instance.rotation.x), turnOf(instance.rotation.y), turnOf(instance.rotation.z), 0.0)
-		instances.set(index.x, instance)
+
+		if inView(instance.positionScale.xyz, instance.positionScale.w) {
+			var slot = drawn.add(1, 1)
+			visible.set(Int32::slot, instance)
+		}
 	}
 }
 
