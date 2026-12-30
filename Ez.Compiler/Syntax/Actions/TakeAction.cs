@@ -2382,7 +2382,7 @@ public class TakeAction : KeyAction
 		if (type == null || (!type.hasQuestionMark() && !type.isWeak())) return;
 		if (validityKey(node) is { } key && (state.valid.Contains(key) || (collectingFlow && isGlobalFact(key)))) return;
 		
-		throw new Compiler.Error($"Check this `{(type.isWeak() ? "weak" : "optional")}` reference against `nil` before dereferencing it: {token.toError()}");
+		throw new Compiler.Error($"Check this `{(type.isWeak() ? "weak" : "optional")}` reference against `nil` before dereferencing it: {token.toError()}" + Compiler.guide(type.isWeak() ? "weak" : "optional"));
 	}
 
 	private static bool analyzeLoop(

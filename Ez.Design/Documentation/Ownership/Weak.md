@@ -53,6 +53,7 @@ init main()
 - Only an `object` or an `entity` can be referred to weakly. A `memory`, an `error` and the inline types cannot.
 - A weak name is declared with `ref`, never `var`. It never owns.
 - It must be checked before use, like an optional value. The check also fails when the target has been destroyed.
+- A check lasts until something the reference may point at is destroyed. Clearing a list of names does not end a checked camera.
 - A weak reference is two words, the address and a generation number, and each check compares the number.
 - In a generic type the mark may arrive through the type argument: `List<Node!>` is a list of weak references.
 
@@ -61,3 +62,4 @@ init main()
 - [Type marks and casts: Weak: `T!`](../../Specification/TypeMarks.md#weak-t)
 - [Heap management and allocation: Heap roots and headers](../../Specification/Memory.md#heap-roots-and-headers), for the generation number
 - [Bindings: `ref`](../../Specification/Bindings.md#ref)
+- [Bindings: What a `free` ends](../../Specification/Bindings.md#what-a-free-ends), for how long a check lasts

@@ -116,7 +116,7 @@ Each is its own commit, and each leaves the suite passing.
 	- Passes: `List<Text>.clear()`, `Some<Bind!>` pruned, a generic type that holds a `List<Slot<Item>>`, a function three calls away from the clear.
 	- Still an error: `List<Camera3D>.clear()` with a checked `camera`; a list of a type that owns a camera through a field; a list of a type that `camera`'s type derives from; a list of a trait type.
 	Medium to large. Most of the half day is here.
-4. **Specification.** `Bindings.md`, "What a `free` ends": the line "where the compiler cannot tell (an owned value of a type parameter ...)" changes. Run `ez guide weak -text` and `ez guide free -text` and fix what they print.
+4. **Specification.** Done 2026-12-30. "What a `free` ends" is a section of `Bindings.md` now, so `ez guide weak -text` and `ez guide free -text` print it (neither did), and the error that asks for the check names `ez guide weak`. As planned: `Bindings.md`, "What a `free` ends": the line "where the compiler cannot tell (an owned value of a type parameter ...)" changes. Run `ez guide weak -text` and `ez guide free -text` and fix what they print.
 5. **Give Rain back what it bent.** The binds as `Some<KeyBind!>` (and the same for mouse and stick binds), without the chain. `Examples/Binds` checks them. Small.
 6. **One walker.** `AllLoopAnalysis.addOwned` and `TakeAction.addDestroyed` answer the same question, and `itemHostsOf` reads the receiver the way step 3 does. One of each, used by both analyses. Small to medium. Part of the goal. (2026-12-30: `RowMoveAnalysis`, the check of `Free = true`, is a third user of `ownedHosts` and `addOwnedFields`; it is part of the same class and follows along.)
 
