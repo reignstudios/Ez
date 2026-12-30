@@ -278,13 +278,13 @@ object Generator
 			me.setup += target + ".bounds.set(" + vector("Vec2", section.get("Offset", "0, 0")) + ", " + vector("Vec2", section.get("Size", "0, 0")) + ")\n"
 		}
 		if section.has("Color") {
-			me.setup += target + ".mesh.color = " + vector("Vec4", section.get("Color", "1, 1, 1, 1")) + "\n"
+			me.setup += target + ".mesh.color = " + vector("Color", section.get("Color", "1, 1, 1, 1")) + "\n"
 		}
 		
 		# The text of a `GUI.Label`.
 		if section.has("Text") { me.setup += target + ".text.text = \"" + section.get("Text", "") + "\"\n" }
 		if section.has("TextSize") { me.setup += target + ".text.size = " + section.get("TextSize", "2") + "\n" }
-		if section.has("TextColor") { me.setup += target + ".text.color = " + vector("Vec4", section.get("TextColor", "1, 1, 1, 1")) + "\n" }
+		if section.has("TextColor") { me.setup += target + ".text.color = " + vector("Color", section.get("TextColor", "1, 1, 1, 1")) + "\n" }
 		
 		# A key with a dot names a field of the node, of any trait the node takes: `spin.speed = 0.4`.
 		var at Count = 0
@@ -337,9 +337,9 @@ object Generator
 		var inset = Text("`8 + below * 14`")
 		var width = control + ".bounds.size.x - " + Text("`16 + below * 14`")
 		me.setup += target + ".bounds.set(Vec2(" + inset + ", " + control + ".bounds.size.y - " + Text("`58 + index * 30`") + "), Vec2(" + width + ", 26))\n"
-		me.setup += target + ".mesh.color = Vec4(0.10, 0.11, 0.13, 1)\n"
+		me.setup += target + ".mesh.color = Color(0.10, 0.11, 0.13)\n"
 		me.setup += target + ".light.bounds.set(Vec2(5, 5), Vec2(16, 16))\n"
-		me.setup += target + ".light.mesh.color = Model.lightOn()\n"
+		me.setup += target + ".light.mesh.color = Color.mint\n"
 		me.setup += target + ".toggle.bounds.set(Vec2(26, 4), Vec2(" + width + " - 31, 18))\n"
 		me.setup += target + ".toggle.name.bounds.set(Vec2(6, 1), Vec2(60, 16))\n"
 		me.setup += target + ".toggle.name.text.text = \"" + lastName(part) + "\"\n"

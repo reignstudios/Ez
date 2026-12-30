@@ -3,9 +3,9 @@ using Ez.Math
 # One color for the whole mesh, for 2D. The program hands over where the mesh goes and its color with each draw.
 module Flat Ez.GPU.Shader
 {
-	struct Draw { var me.transform Mat4  var me.color Vec4 }
+	struct Draw { var me.transform Mat4  var me.color Color }
 	struct Vertex { var me.position Vec2 }
-	struct Surface { var me.position Vec4  var me.color Vec4 }
+	struct Surface { var me.position Vec4  var me.color Color }
 
 	# Uniform 0 of the vertex stage.
 	var draw Draw
@@ -20,7 +20,7 @@ module Flat Ez.GPU.Shader
 
 	func frag(surface Surface) Vec4
 	{
-		return surface.color
+		return surface.color.vec4()
 	}
 }
 
@@ -29,9 +29,9 @@ module Flat Ez.GPU.Shader
 module Sprite Ez.GPU.Shader
 {
 	# `cell` is the part of the texture the unit square takes: x and y of its top left corner, width and height.
-	struct Draw { var me.transform Mat4  var me.color Vec4  var me.cell Vec4 }
+	struct Draw { var me.transform Mat4  var me.color Color  var me.cell Vec4 }
 	struct Vertex { var me.position Vec2 }
-	struct Surface { var me.position Vec4  var me.color Vec4  var me.uv Vec2 }
+	struct Surface { var me.position Vec4  var me.color Color  var me.uv Vec2 }
 
 	# Uniform 0 of the vertex stage, and texture 0 of the fragment stage.
 	var draw Draw
@@ -50,6 +50,6 @@ module Sprite Ez.GPU.Shader
 	func frag(surface Surface) Vec4
 	{
 		if image.sample(surface.uv).w < 0.5 { Ez.GPU.discard() }
-		return surface.color
+		return surface.color.vec4()
 	}
 }

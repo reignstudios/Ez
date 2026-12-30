@@ -53,10 +53,6 @@ trait Label
 	var me.text Text2D
 }
 
-# A `def` cannot hold a vector yet, so the colors of a button are functions.
-func buttonColor() Vec4 { return Vec4(0.25, 0.45, 0.80, 1.0) }
-func buttonHoverColor() Vec4 { return Vec4(0.35, 0.58, 0.95, 1.0) }
-func buttonPressedColor() Vec4 { return Vec4(0.15, 0.30, 0.60, 1.0) }
 
 # What the controls are drawn with: the unit square and the font. They are made from a context, so the program
 # holds them, in a variable after its context (`var gui GUI.Resources`), and gives them to `draw`.
@@ -146,9 +142,9 @@ func input()
 	
 	all input InputRect2D, mesh MeshInstance2D, button Button
 	{
-		if input.pressed { mesh.color = buttonPressedColor() }
-		else input.hovered { mesh.color = buttonHoverColor() }
-		else { mesh.color = buttonColor() }
+		if input.pressed { mesh.color = Color.cobalt }
+		else input.hovered { mesh.color = Color.sky }
+		else { mesh.color = Color.azure }
 		
 		if input.clicked { button.pressed() }
 	}
@@ -194,7 +190,7 @@ func drawText(quad MeshResource2D, step RenderStep, pass RenderPass, port ViewPo
 	}
 }
 
-func drawQuad(quad MeshResource2D, step RenderStep, pass RenderPass, port ViewPort2D, position Vec2, size Vec2, color Vec4)
+func drawQuad(quad MeshResource2D, step RenderStep, pass RenderPass, port ViewPort2D, position Vec2, size Vec2, color Color)
 {
 	var data Shaders.Sprite.Draw
 	data.transform = port.transform(position, size)

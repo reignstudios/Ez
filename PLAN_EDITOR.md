@@ -202,7 +202,7 @@ Not built, and the next thing wanted: `impl me.start { }` through a path name th
 
 **What was awkward or missing, in the order met.**
 
-1. **A `def` cannot hold a `Vec4`** ("must be a compile-time value"). The button colors are functions.
+1. **A `def` cannot hold a `Vec4`** ("must be a compile-time value"). The button colors are functions. **Since 2026-12-30** they are named values of `Color` in `Ez.Math` (`Color.azure`, `Color.sky`, `Color.cobalt`), and the color of a 2D mesh and of a text is a `Color`. A `def` of a value is a note in `TODO.md`.
 2. **`Panel` and `Button` repeat `place`, `bounds` and `mesh`.** Not tried: a trait built on another trait, which is what a `Control` would be.
 3. **A node takes no arguments**, so every rectangle is set in the host's `init`. The editor now writes those lines, which is answer C working as meant.
 4. **Draw order is a stopgap** (section 3). Nothing in a prefab says "over" or "under".

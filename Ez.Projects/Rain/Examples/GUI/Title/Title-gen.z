@@ -26,7 +26,7 @@ entity Scene
 	init()
 	{
 		me.panel.bounds.set(Vec2(40, 40), Vec2(300, 200))
-		me.panel.mesh.color = Vec4(0.16, 0.18, 0.22, 1)
+		me.panel.mesh.color = Color(0.16, 0.18, 0.22, 1)
 		me.panel.start.bounds.set(Vec2(20, 20), Vec2(120, 40))
 		me.panel.start.name.bounds.set(Vec2(30, 12), Vec2(60, 16))
 		me.panel.start.name.text.text = "Start"

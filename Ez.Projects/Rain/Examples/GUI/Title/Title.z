@@ -16,8 +16,8 @@ impl Scene
 		{
 			me.clicks += 1
 			IO.print("Clicked `me.clicks`")
-			if me.clicks % 2 == 1 { me.panel.mesh.color = Vec4(0.30, 0.22, 0.12, 1.0) }
-			else { me.panel.mesh.color = Vec4(0.16, 0.18, 0.22, 1.0) }
+			if me.clicks % 2 == 1 { me.panel.mesh.color = Color(0.30, 0.22, 0.12) }
+			else { me.panel.mesh.color = Color.slate }
 		}
 	}
 }

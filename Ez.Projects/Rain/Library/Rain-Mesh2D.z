@@ -80,8 +80,8 @@ object MeshResource2D
 aspect MeshInstance2D
 {
 	ref me.resource MeshResource2D!
-	var me.color Vec4
+	var me.color Color
 	
-	init() { me.color = Vec4(1, 1, 1, 1) }
-	init(color Vec4) { me.color = color }
+	init() { me.color = Color.white }
+	init(color Color) { me.color = color }
 }

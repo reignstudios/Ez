@@ -1,6 +1,6 @@
 ---
 title: Math
-description: The vector, normal, matrix and quaternion types of the Ez.Math module.
+description: The vector, normal, matrix, quaternion and color types of the Ez.Math module.
 nav_order: 7120
 ---
 
@@ -53,6 +53,7 @@ init main()
 | `Mat2`, `Mat3`, `Mat4` | A matrix of vectors. In a `Mat4`, `w` holds the position. | `x`, `y`, `z`, `w` |
 | `Basis2D`, `Basis3D` | The axes of a rotation or a scale | `x`, `y`, `z` |
 | `Quat` | A rotation | `x`, `y`, `z`, `w` |
+| `Color` | A color, each part from 0 to 1 | `r`, `g`, `b`, `a` |
 | `Line3D` | A line through a point | `origin`, `direction` |
 | `Plane3D` | A plane | `normal`, `offset` |
 
@@ -125,6 +126,30 @@ Vectors and normals have named values, read through the type: `Vec3.up`, `Norm2D
 | `quat.normal()`, `quat.invert()` | The normalized and the opposite rotation |
 | `quat.dot(q)`, `quat.slerp(q, t)` | The dot product, and the blend toward `q` |
 | `quat.transform(v)`, `quat.transform(n)` | The vector or normal turned by the rotation |
+
+## Colors
+
+A `Color` has four fields of `Num`: `r`, `g`, `b`, and `a` for how solid it is (1 is solid). It is laid out as a `Vec4`, and in a shader it is one.
+
+| Member | Gives |
+|---|---|
+| `Color()` | Solid black |
+| `Color(r, g, b)`, `Color(r, g, b, a)` | A solid color, or one as solid as `a` |
+| `Color.gray(level)` | A solid gray |
+| `Color(v4)`, `color.vec4()` | From and to a `Vec4` |
+| `color.alpha(a)` | The same color, as solid as `a` |
+| `color.shade(amount)` | Darker under 1, lighter over 1 |
+| `color.mix(other, amount)` | The color between the two: this one at 0, `other` at 1 |
+| `color.light()` | How light it looks, from 0 to 1 |
+| `a == b` | True when all four fields are the same |
+
+Named values, read through the type (`Color.teal`): `clear`, `black`, `white`, `silver`, `slate`, `red`, `green`, `blue`, `yellow`, `cyan`, `magenta`, `orange`, `amber`, `lime`, `teal`, `sky`, `azure`, `cobalt`, `navy`, `mint`, `maroon`, `violet`, `pink`, `brown`.
+
+```ez
+var warning = Color.amber
+var dim = warning.shade(0.5)
+var glass = Color.sky.alpha(0.4)
+```
 
 ## Lines and planes
 

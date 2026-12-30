@@ -1,0 +1,98 @@
+# A color: red, green, blue and how solid it is (`a`, 1 for solid), each from 0 to 1.
+# It is laid out as a `Vec4` and is one in a shader.
+struct Color @GLSL("vec4")
+{
+	var me.r|g|b|a Num # Declared together, so any of them are read and written at once: `color.rgb`.
+
+	# Solid black.
+	init() @inline
+	{
+		me.r = 0.0
+		me.g = 0.0
+		me.b = 0.0
+		me.a = 1.0
+	}
+
+	# A solid color.
+	init(r Num, g Num, b Num) @inline
+	{
+		me.r = r
+		me.g = g
+		me.b = b
+		me.a = 1.0
+	}
+
+	init(r Num, g Num, b Num, a Num) @GLSL("vec4") @inline
+	{
+		me.r = r
+		me.g = g
+		me.b = b
+		me.a = a
+	}
+
+	# A solid gray: `Color.gray(0.2)`.
+	init gray(level Num) @inline
+	{
+		me.r = level
+		me.g = level
+		me.b = level
+		me.a = 1.0
+	}
+
+	init(v Vec4) @inline
+	{
+		me.r = v.x
+		me.g = v.y
+		me.b = v.z
+		me.a = v.w
+	}
+
+	init clear   = Color(0.0, 0.0, 0.0, 0.0)       # Nothing is drawn.
+	init black   = Color(0.0, 0.0, 0.0)
+	init white   = Color(1.0, 1.0, 1.0)
+	init silver  = Color(0.75, 0.75, 0.75)
+	init slate   = Color(0.16, 0.18, 0.22)
+
+	init red     = Color(1.0, 0.0, 0.0)
+	init green   = Color(0.0, 1.0, 0.0)
+	init blue    = Color(0.0, 0.0, 1.0)
+	init yellow  = Color(1.0, 1.0, 0.0)
+	init cyan    = Color(0.0, 1.0, 1.0)
+	init magenta = Color(1.0, 0.0, 1.0)
+
+	init orange  = Color(1.0, 0.5, 0.0)
+	init amber   = Color(1.0, 0.75, 0.0)
+	init lime    = Color(0.5, 1.0, 0.0)
+	init teal    = Color(0.0, 0.5, 0.5)
+	init sky     = Color(0.35, 0.58, 0.95)
+	init azure   = Color(0.25, 0.45, 0.80)
+	init cobalt  = Color(0.15, 0.30, 0.60)
+	init navy    = Color(0.0, 0.0, 0.5)
+	init mint    = Color(0.35, 0.85, 0.45)
+	init maroon  = Color(0.30, 0.12, 0.12)
+	init violet  = Color(0.5, 0.0, 1.0)
+	init pink    = Color(1.0, 0.4, 0.7)
+	init brown   = Color(0.4, 0.26, 0.13)
+
+	# ---
+
+	func me.vec4() Vec4 @GLSL("vec4") @inline { return Vec4(me.r, me.g, me.b, me.a) }
+
+	# The same color, as solid as `a`.
+	func me.alpha(a Num) Color @inline { return Color(me.r, me.g, me.b, a) }
+
+	# The color with its light scaled: under 1 is darker, over 1 is lighter. How solid it is stays.
+	func me.shade(amount Num) Color @inline { return Color(me.r * amount, me.g * amount, me.b * amount, me.a) }
+
+	# The color between this one and `other`: this one at 0, `other` at 1.
+	func me.mix(other Color, amount Num) Color @inline
+	{
+		var keep = 1.0 - amount
+		return Color(me.r * keep + other.r * amount, me.g * keep + other.g * amount, me.b * keep + other.b * amount, me.a * keep + other.a * amount)
+	}
+
+	# How light the color looks, from 0 to 1.
+	func me.light() Num @inline { return me.r * 0.2126 + me.g * 0.7152 + me.b * 0.0722 }
+
+	func me == (other Color) Bool @inline { return me.r == other.r and me.g == other.g and me.b == other.b and me.a == other.a }
+}

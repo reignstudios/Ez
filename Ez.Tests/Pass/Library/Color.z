@@ -1,0 +1,47 @@
+# `Color` of `Ez.Math`: four parts from 0 to 1, named values, and the functions that make one from another.
+using Ez.Math
+
+init main()
+{
+	var red = Color.red
+	if red.r != 1.0 or red.g != 0.0 or red.a != 1.0 { C.Lib.exit(1) }
+
+	var plain = Color()
+	if plain.r != 0.0 or plain.a != 1.0 { C.Lib.exit(2) }
+
+	var clear = Color.clear
+	if clear.a != 0.0 { C.Lib.exit(3) }
+
+	var gray = Color.gray(0.25)
+	if gray.r != 0.25 or gray.b != 0.25 or gray.a != 1.0 { C.Lib.exit(4) }
+
+	var dark = red.shade(0.5)
+	if dark.r != 0.5 or dark.a != 1.0 { C.Lib.exit(5) }
+
+	var between = red.mix(Color.blue, 0.25)
+	if between.r != 0.75 or between.b != 0.25 { C.Lib.exit(6) }
+
+	var glass = red.alpha(0.5)
+	if glass.r != 1.0 or glass.a != 0.5 { C.Lib.exit(7) }
+
+	# The parts are declared together, so several are read and written at once.
+	var swapped = Color(0.1, 0.2, 0.3)
+	swapped.rgb = swapped.bgr
+	if swapped.r != 0.3 or swapped.b != 0.1 { C.Lib.exit(8) }
+
+	if !(red == Color.red) or red == dark { C.Lib.exit(9) }
+
+	var vector = glass.vec4()
+	var back = Color(vector)
+	if vector.w != 0.5 or !(back == glass) { C.Lib.exit(10) }
+
+	var white = Color.white
+	if white.light() < 0.99 { C.Lib.exit(11) }
+
+	# A function called on a named value, with no variable between.
+	var faint = Color.sky.alpha(0.25)
+	var blend = Color.red.mix(Color.blue, 0.5)
+	if faint.a != 0.25 or blend.r != 0.5 or blend.b != 0.5 { C.Lib.exit(12) }
+
+	IO.print("color `between.r` `between.b`")
+}
