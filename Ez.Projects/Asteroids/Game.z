@@ -7,6 +7,7 @@ using Ez.Math
 var material Material                           # The ship, the rocks and the shots.
 var rockPipe ComputePipe                        # Turns the rocks, on the GPU.
 var rockBatch InstanceBatch<Rocks.Instance>     # One record for each rock, written every frame.
+var rockDraw IndirectDraw                       # How many rocks the draw takes, kept on the GPU.
 var dust DustField.Dust
 var smoke SmokeTrail.Trail
 var lasers SmokeTrail.Trail
@@ -23,6 +24,7 @@ init main()
 	
 	rockPipe = ComputePipe(Shaders.RockField)
 	rockBatch = InstanceBatch<Rocks.Instance>(Rocks.count, true)
+	rockDraw = IndirectDraw(false)
 	
 	dust = DustField.Dust()
 	smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount)
@@ -95,6 +97,7 @@ func flightLoop()
 		rockBatch.begin()
 		Rocks.submit(rockBatch)
 		rockBatch.upload(step)
+		rockDraw.upload(step, rock.indexCount, rockBatch.count)
 		
 		dispatchRocks(step.commandBuffer, rockPipe.gpu, rockBatch.buffer.gpu)
 		
@@ -128,8 +131,11 @@ func flightLoop()
 			Num::step.height
 		var projection = Mat4.perspective(0.85, aspRatio, 0.1, 500.0)
 		var viewProjection = projection.transform(view)
-		drawMesh(step, pass, mesh, viewProjection, Vec4(0.43, 0.75, 1, 1), shipModel, 0, 1)
-		drawMesh(step, pass, rock, viewProjection, Vec4(1, 1, 1, 1), shipModel, 1, rockBatch.count)
+		useMesh(step, pass, mesh, viewProjection, Vec4(0.43, 0.75, 1, 1), shipModel, 0)
+		SDL.drawGPUIndexedPrimitives(pass.renderPass, mesh.indexCount, 1, 0, 0, 0)
+		
+		useMesh(step, pass, rock, viewProjection, Vec4(1, 1, 1, 1), shipModel, 1)
+		rockDraw.draw(pass)
 		
 		var right = Vec3(view.x.x, view.y.x, view.z.x)
 		var up = Vec3(view.x.y, view.y.y, view.z.y)
@@ -137,7 +143,8 @@ func flightLoop()
 		
 		SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, laserInstances, 1)
 		
-		drawMesh(step, pass, projectile, viewProjection, Vec4(0, 1, 0, 1), shipModel, 3, Laser.capacity)
+		useMesh(step, pass, projectile, viewProjection, Vec4(0, 1, 0, 1), shipModel, 3)
+		SDL.drawGPUIndexedPrimitives(pass.renderPass, projectile.indexCount, Laser.capacity, 0, 0, 0)
 		drawParticles(step, pass, smoke, viewProjection, Vec4(1, 1, 1, 1), 0.3)
 		drawParticles(step, pass, debris, viewProjection, Vec4(1, 1, 1, 1), 1.5)
 		
@@ -148,22 +155,21 @@ func flightLoop()
 	}
 }
 
-func drawMesh(
+# Binds a mesh and what its shader reads, for the draw that follows.
+func useMesh(
 	step RenderStep,
 	pass RenderPass,
 	mesh Mesh3D,
 	transform Mat4,
 	tint Vec4,
 	model Mat4,
-	instanced UInt32,
-	count UInt32)
+	instanced UInt32)
 {
 	var uniforms = MeshUniforms(transform, model, tint, Vec4(Num::instanced, 0, 0, 0))
 	
 	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, UInt32::MeshUniforms.memSize)
 	
 	mesh.bindTo(pass)
-	SDL.drawGPUIndexedPrimitives(pass.renderPass, mesh.indexCount, count, 0, 0, 0)
 }
 
 struct MeshUniforms

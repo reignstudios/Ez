@@ -1,0 +1,54 @@
+# An indexed draw whose numbers are kept on the GPU: how many indices, and how many copies.
+#
+# The program writes them each frame, and the draw reads them from the buffer. So a compute stage may write
+# the number of copies instead, as one that culls does, and the program never waits to learn it.
+#
+#	var rockDraw = IndirectDraw(false)
+#
+#	rockDraw.upload(step, mesh.indexCount, rocks.count)     # Each frame, before the pass.
+#	...
+#	mesh.bindTo(pass)                                       # In the pass.
+#	rockDraw.draw(pass)
+piece IndirectDraw @needs(Context)
+{
+	var me.buffer Buffer                # Five numbers: indices, copies, first index, vertex offset, first copy.
+	var me.transfer Transfer
+	
+	# `computeWrites`: a compute stage also writes the buffer, as one that counts the copies in view.
+	init(computeWrites Bool)
+	{
+		var usage = SDL.gpu_bufferusage_indirect
+		if computeWrites { usage += SDL.gpu_bufferusage_compute_storage_write }
+		
+		me.buffer = Buffer(usage, byteSize)
+		me.transfer = Transfer(byteSize)
+	}
+	
+	def byteSize UInt32 = 20
+	
+	# Sets what the draw of this frame takes. Before the pass begins: a copy cannot happen inside one.
+	func me.upload(step RenderStep, indexCount UInt32, count UInt32)
+	{
+		var numbers UInt32[] = me.transfer.map(true)
+		if !numbers { fault Problem("Could not map an indirect draw: `SDL.getError()`") }
+		
+		numbers[0] = indexCount
+		numbers[1] = count
+		numbers[2] = 0
+		numbers[3] = 0
+		numbers[4] = 0
+		me.transfer.unmap()
+		
+		var copyPass = SDL.beginGPUCopyPass(step.commandBuffer)
+		var source = SDL.GPUTransferBufferLocation(me.transfer.gpu, 0)
+		var destination = SDL.GPUBufferRegion(me.buffer.gpu, 0, byteSize)
+		SDL.uploadToGPUBuffer(copyPass, source, destination, true)
+		SDL.endGPUCopyPass(copyPass)
+	}
+	
+	# Draws the mesh that is bound, with the numbers the buffer holds.
+	func me.draw(pass RenderPass)
+	{
+		SDL.drawGPUIndexedPrimitivesIndirect(pass.renderPass, me.buffer.gpu, 0, 1)
+	}
+}
