@@ -47,10 +47,10 @@ So the node work does not block the port. It blocks the debug tools.
 
 Ordered by how much of the port waits on it.
 
-1. **Instances from an `all` loop.** `MeshCache3D` keeps one draw per node, and `Model.draw` makes one draw call each. 2048 rocks need one call. Wanted: a batch that an `all` loop fills with one small struct per entity, that uploads once, and that is drawn as instances. The game's own code is the template (`Game.z` says "PLANNED: expose CPU-uploaded instancing as a general Rain feature").
+1. **Instances from an `all` loop.** Built as `InstanceBatch<Item>` (`Rain/Library/Rain-Instances.z`): `begin()`, `add(item)` for each copy, `upload(step)` before the pass, `bindTo(pass, slot)` in it, and `count` for the draw. `Item` is the program's own struct. The rocks of the game go through it. What follows is what was asked before it was built. `MeshCache3D` keeps one draw per node, and `Model.draw` makes one draw call each. 2048 rocks need one call. Wanted: a batch that an `all` loop fills with one small struct per entity, that uploads once, and that is drawn as instances. The game's own code is the template (`Game.z` says "PLANNED: expose CPU-uploaded instancing as a general Rain feature").
 	- Open: is the instance a fixed struct of Rain (place, scale, color) or the user's own, with the shader to match? The game's is its own.
 	- Probed: 2048 entities in an `all` loop cost the same as the `Block` loop of today (section 7).
-2. **A place in the frame before the pass.** Uploads and compute dispatches must come before `step.begin`. Today the game orders them by hand. `RenderStep` wants named phases, or the batch and the particle types do their own upload when asked.
+2. **A place in the frame before the pass.** Not built as named phases: the batch does its own upload when asked, and the game still calls things in order by hand. To look at again when the cull pass comes, since that is a second thing that must happen between upload and pass. Uploads and compute dispatches must come before `step.begin`. Today the game orders them by hand. `RenderStep` wants named phases, or the batch and the particle types do their own upload when asked.
 3. **GPU particles as a Rain type.** `SmokeTrail.Trail` moves into Rain nearly as it is. The shaders stay with the game.
 4. **A material.** Textures and a sampler bound by hand today. `Rain/Texture.z` loads a texture; nothing ties textures, sampler and pipe together.
 5. **Hits.** Shots against rocks is a loop inside a loop over two arrays. As entities it is an `all` inside an `all`, or a grid. To probe: whether a nested `all` over two kinds is allowed and what it costs. A grid may be wanted anyway at 2048.
@@ -153,7 +153,7 @@ Each ends with something to run. The order inside a phase can change; the phases
 | Phase | What | Philip checks |
 |---|---|---|
 | **Folder** (done 2026-12-30) | The game copied to its own project with this file as `PLAN.md` | Builds and runs from the new place; the example is untouched |
-| **A. Batch** | The instance batch and the frame phases as Rain types, the rocks still a `Block` | The game looks and runs as before |
+| **A. Batch** (done 2026-12-30) | The instance batch as a Rain type, `InstanceBatch<Item>`; the rocks still a `Block` | The game looks and runs as before |
 | **B. Leftovers** | Its own depth resize, `Camera3D`, a material, the mesh import in Rain | Same picture, less code in the game |
 | **C. Rocks as entities** | `all` loops for motion and submit; the frame rate measured against phase A | Same picture; the numbers |
 | **D. Cull and indirect** | The compute cull and the indirect draw | A counter of drawn rocks on screen that falls when turning away from the field |
@@ -168,7 +168,7 @@ Particles (4.3) move into Rain in phase B or beside C; nothing waits on them.
 ## 10. Still open
 
 1. ~~Where the game lives and its name.~~ Decided: `Ez.Projects/Asteroids`, for now.
-2. **Is the instance a fixed struct of Rain or the game's own?** I lean to the game's own with a small required head (place and radius), so that Rain's cull pass can read any batch.
+2. **Is the instance a fixed struct of Rain or the game's own?** Built as the game's own (`InstanceBatch<RockInstance>`), with nothing required of it yet. Still open for the cull pass: a small required head (place and radius), so that Rain's cull pass can read any batch.
 3. ~~Does phase A come before the folder?~~ The folder came first, since Philip named it and wants the example kept. Phase A happens here.
 4. **What turns an editor build on**: a `[Defs]` value, a build mode of its own, or a second entry module that adds the tools to the same game.
 
@@ -176,7 +176,7 @@ Particles (4.3) move into Rain in phase B or beside C; nothing waits on them.
 
 What a new session cannot know from the code alone.
 
-**State.** The game has its folder and builds and runs from it; nothing else of this plan is built. Open in section 10: points 2 and 4, and Philip has not confirmed the phases. The two probes of section 7 are done and written there; the counter for the cull pass is a draft that Philip has not agreed to. All four questions of section 10 are open, and Philip has not seen the phases of section 9 before this file was written, so they are a proposal. Phase A is next.
+**State.** The game has its folder and builds and runs from it, and phase A is done: its rocks are drawn through `InstanceBatch`. Nothing else of this plan is built. Open in section 10: points 2 and 4, and Philip has not confirmed the phases. The two probes of section 7 are done and written there; the counter for the cull pass is a draft that Philip has not agreed to. All four questions of section 10 are open, and Philip has not seen the phases of section 9 before this file was written, so they are a proposal. Phase B or C is next; C (rocks as entities) is the one the plan is about.
 
 **The game today.** `Ez.Projects/Asteroids`, built with `ez build Game` in that folder, from PowerShell (anything that builds C). Its window is not resizable. It needs `glslangValidator` for the shaders and Assimp from `Ez.Projects/libs`. A missing media file or shader now ends as `Unhandled fault: Problem: <what SDL says>`.
 

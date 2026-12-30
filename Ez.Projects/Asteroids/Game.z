@@ -143,21 +143,16 @@ func run(
 	sampler SDL.GPUSampler*)
 {
 	var device = context.device
-	var bytes = rockCount * UInt32::RockInstance.memSize
-	var usage = SDL.gpu_bufferusage_graphics_storage_read
-	
-	# PLANNED: expose CPU-uploaded instancing as a general Rain feature.
 	
 	var rockPipe ComputePipe? = nil
 	var pipeline SDL.GPUComputePipeline* = nil
 	if computeRockField {
 		rockPipe = ComputePipe(device, shaderBasePath, Shaders.RockField)
 		pipeline = rockPipe.gpu
-		usage += SDL.gpu_bufferusage_compute_storage_write
 	}
 	
-	var buffer = BufferResource(device, usage, bytes) !? fatal "Buffer creation failed."
-	var transfer = TransferResource(device, bytes)
+	# One record for each rock, written every frame and drawn with one call.
+	var rockBatch = InstanceBatch<RockInstance>(context, rockCount, computeRockField) !? fatal "Rock batch failed."
 	
 	var dust = DustField.Dust(context) !? fatal "Dust failed."
 	var smoke = SmokeTrail.Trail(context, Shaders.Smoke, SmokeTrail.smokeCount) !? fatal "Smoke failed."
@@ -166,8 +161,8 @@ func run(
 	var projectile = loadMesh(context, "Media/Models/Projectile_Laser_001.glb")
 	
 	flightLoop(
-		context, pipe, mesh, rock, buffer.gpu,
-		transfer.gpu, bytes, pipeline, dust, smoke, lasers,
+		context, pipe, mesh, rock, rockBatch,
+		pipeline, dust, smoke, lasers,
 		debris, projectile, albedo, normalMap, sampler
 	)
 }
@@ -183,9 +178,7 @@ func flightLoop(
 	pipe RenderPipe,
 	mesh MeshResource3D,
 	rock MeshResource3D,
-	buffer SDL.GPUBuffer*,
-	transfer SDL.GPUTransferBuffer*,
-	bytes UInt32,
+	rockBatch InstanceBatch<RockInstance>,
 	pipeline SDL.GPUComputePipeline*,
 	dust DustField.Dust,
 	smoke SmokeTrail.Trail,
@@ -252,14 +245,8 @@ func flightLoop(
 		var look = flight.position + lookOff
 		var view = Mat4.lookAt(flight.camera, look, Norm3D(flight.basis.y))
 		
-		var instances RockInstance[] = SDL.mapGPUTransferBuffer(context.device, transfer, true)
-		if !instances { return }
-		
 		# Nothing to draw to this frame, such as a minimized window.
-		var step = RenderStep(context) !? {
-			SDL.unmapGPUTransferBuffer(context.device, transfer)
-			continue
-		}
+		var step = RenderStep(context) !? continue
 		
 		var depthReady = true
 		if step.width != depthWidth or step.height != depthHeight {
@@ -270,9 +257,7 @@ func flightLoop(
 			}
 		}
 		
-		if !depthReady {
-			SDL.unmapGPUTransferBuffer(context.device, transfer)
-		} else {
+		if depthReady {
 			var burst = Vec3.zero
 			var radius Num = 0.0
 			var impact = Vec3.zero
@@ -280,6 +265,7 @@ func flightLoop(
 			var removed = updateHits(shots, rocks, flight.camera, dt, burst, radius, impact, impactMotion)
 			var shipModel = Mat4(flight.position, flight.basis)
 			
+			rockBatch.begin()
 			for i = UInt32.countTo(rockCount)
 			{
 				ref rock = rocks[i]
@@ -297,25 +283,18 @@ func flightLoop(
 				
 				var basis = rock.basis
 				var position = rock.center
-				ref instance = instances[i]
+				var instance RockInstance
 				instance.positionScale = Vec4(position, rock.scale)
 				instance.rotation = Vec4(
 					basis.y.z.atan(basis.z.z),
 					-basis.x.z.min(1).max(-1).asin(),
 					basis.x.y.atan(basis.x.x), 0
 				)
+				rockBatch.add(instance)
 			}
+			rockBatch.upload(step)
 			
-			SDL.unmapGPUTransferBuffer(context.device, transfer)
-			
-			var copyPass = SDL.beginGPUCopyPass(step.commandBuffer)
-			var source = SDL.GPUTransferBufferLocation(transfer, 0)
-			var destination = SDL.GPUBufferRegion(buffer, 0, bytes)
-			
-			SDL.uploadToGPUBuffer(copyPass, source, destination, true)
-			SDL.endGPUCopyPass(copyPass)
-			
-			if pipeline { dispatchRocks(step.commandBuffer, pipeline, buffer) }
+			if pipeline { dispatchRocks(step.commandBuffer, pipeline, rockBatch.buffer.gpu) }
 			
 			var forward = Vec3(-view.x.z, -view.y.z, -view.z.z)
 			dust.update(step.commandBuffer, flight.camera, forward, dt)
@@ -346,7 +325,7 @@ func flightLoop(
 			SDL.bindGPUFragmentSamplers(pass.renderPass, 0, binding, 1)
 			binding.texture = normalMap
 			SDL.bindGPUFragmentSamplers(pass.renderPass, 1, binding, 1)
-			SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, buffer, 1)
+			rockBatch.bindTo(pass, 0)
 			
 			var environment = Environment.FragmentUniforms(flight.camera)
 			SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, environment, UInt32::Environment.FragmentUniforms.memSize)
@@ -357,7 +336,7 @@ func flightLoop(
 			var projection = Mat4.perspective(0.85, aspRatio, 0.1, 500.0)
 			var viewProjection = projection.transform(view)
 			drawMesh(step, pass, mesh, viewProjection, Vec4(0.43, 0.75, 1, 1), shipModel, 0, 1)
-			drawMesh(step, pass, rock, viewProjection, Vec4(1, 1, 1, 1), shipModel, 1, rockCount)
+			drawMesh(step, pass, rock, viewProjection, Vec4(1, 1, 1, 1), shipModel, 1, rockBatch.count)
 			
 			var right = Vec3(view.x.x, view.y.x, view.z.x)
 			var up = Vec3(view.x.y, view.y.y, view.z.y)

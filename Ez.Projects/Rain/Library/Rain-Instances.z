@@ -1,0 +1,74 @@
+# Many copies of one mesh, drawn with one call.
+#
+# The program writes one small struct for each copy, every frame. The batch sends them to the GPU at once,
+# and a shader reads them as a buffer of records: `var instances GPU.Buffer<Item>`, with the record of a
+# copy at `index.instance`.
+#
+#	var rocks = InstanceBatch<RockInstance>(context, 2048, false) !? fatal "No batch"
+#
+#	rocks.begin()                       # Each frame, before the pass.
+#	rocks.add(instance)                 # For each copy, as from an `all` loop.
+#	rocks.upload(step)
+#	...
+#	rocks.bindTo(pass, 0)               # In the pass: the buffer the vertex stage reads.
+#	SDL.drawGPUIndexedPrimitives(pass.renderPass, mesh.indexCount, rocks.count, 0, 0, 0)
+#
+# `Item` is the program's own struct, laid out as its shader reads it ('Shaders.md', "Buffers and textures").
+piece InstanceBatch<Item> @needs(Context)
+{
+	var me.capacity UInt32              # How many copies it has room for.
+	var me.count UInt32                 # How many were added this frame.
+	var me.buffer BufferResource        # What the shader reads.
+	var me.transfer TransferResource
+	var me.items Item[]                 # Where `add` writes, between `begin` and `upload`.
+	
+	# `computeWrites`: a compute stage also writes the buffer, as one that tidies or culls the copies.
+	init(context Context, capacity UInt32, computeWrites Bool)
+	{
+		var bytes = capacity * UInt32::C.sizeof(Item)
+		var usage = SDL.gpu_bufferusage_graphics_storage_read
+		if computeWrites { usage += SDL.gpu_bufferusage_compute_storage_write }
+		
+		me.capacity = capacity
+		me.count = 0
+		me.items = nil
+		me.buffer = BufferResource(context.device, usage, bytes) !? fail
+		me.transfer = TransferResource(context.device, bytes)
+	}
+	
+	# Starts the copies of a frame.
+	func me.begin()
+	{
+		me.count = 0
+		me.items = me.transfer.map(true)
+		if !me.items { fault Problem("Could not map the instances: `SDL.getError()`") }
+	}
+	
+	func me.add(item Item)
+	{
+		if me.count >= me.capacity { fault Problem("An instance batch of `me.capacity` is full.") }
+		me.items[me.count] = item
+		me.count += 1
+	}
+	
+	# Sends what was added. Before the pass begins: a copy cannot happen inside one.
+	func me.upload(step RenderStep)
+	{
+		me.transfer.unmap()
+		me.items = nil
+		if me.count == 0 { return }
+		
+		var copyPass = SDL.beginGPUCopyPass(step.commandBuffer)
+		var source = SDL.GPUTransferBufferLocation(me.transfer.gpu, 0)
+		var destination = SDL.GPUBufferRegion(me.buffer.gpu, 0, me.count * UInt32::C.sizeof(Item))
+		SDL.uploadToGPUBuffer(copyPass, source, destination, true)
+		SDL.endGPUCopyPass(copyPass)
+	}
+	
+	# The buffer as storage buffer `slot` of the vertex stage. The draw that follows gives `count` as its
+	# number of instances.
+	func me.bindTo(pass RenderPass, slot UInt32)
+	{
+		SDL.bindGPUVertexStorageBuffers(pass.renderPass, slot, me.buffer.gpu, 1)
+	}
+}
