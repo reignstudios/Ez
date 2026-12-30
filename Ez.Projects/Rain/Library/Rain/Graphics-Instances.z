@@ -18,8 +18,8 @@ piece InstanceBatch<Item> @needs(Context)
 {
 	var me.capacity UInt32              # How many copies it has room for.
 	var me.count UInt32                 # How many were added this frame.
-	var me.buffer BufferResource        # What the shader reads.
-	var me.transfer TransferResource
+	var me.buffer Buffer        # What the shader reads.
+	var me.transfer Transfer
 	var me.items Item[]                 # Where `add` writes, between `begin` and `upload`.
 	
 	# `computeWrites`: a compute stage also writes the buffer, as one that tidies or culls the copies.
@@ -32,8 +32,8 @@ piece InstanceBatch<Item> @needs(Context)
 		me.capacity = capacity
 		me.count = 0
 		me.items = nil
-		me.buffer = BufferResource(usage, bytes) !? fail
-		me.transfer = TransferResource(bytes)
+		me.buffer = Buffer(usage, bytes) !? fail
+		me.transfer = Transfer(bytes)
 	}
 	
 	# Starts the copies of a frame.

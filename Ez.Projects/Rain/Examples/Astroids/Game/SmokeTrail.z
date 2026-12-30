@@ -18,8 +18,8 @@ piece Trail
 	var me.bytes UInt32
 	var me.device SDL.GPUDevice*
 	var me.pipeline ComputePipe
-	var me.instances BufferResource
-	var me.state BufferResource
+	var me.instances Buffer
+	var me.state Buffer
 	var me.cursor UInt32
 	var me.elapsed Num
 	var me.remainder Num
@@ -33,15 +33,15 @@ piece Trail
 		me.elapsed = 0
 		me.remainder = 0
 		me.pipeline = ComputePipe("bin/Shaders", shader)
-		me.instances = BufferResource(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
-		me.state = BufferResource(SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
+		me.instances = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
+		me.state = Buffer(SDL.gpu_bufferusage_compute_storage_write, me.bytes) !? fail
 		
 		if !me.clear() { fail }
 	}
 
 	func me.clear() Bool
 	{
-		var transfer = TransferResource(me.bytes)
+		var transfer = Transfer(me.bytes)
 		var data = transfer.map(false)
 		if !data { return false }
 		

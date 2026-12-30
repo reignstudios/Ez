@@ -1,71 +1,4 @@
-# Owners of GPU resources. Each one releases its resource in `fini`, and needs the `Context` it was made on:
-# it is destroyed before it when the program ends (`@needs`).
-
-piece BufferResource @needs(Context)
-{
-	var me.device SDL.GPUDevice*
-	var me.gpu SDL.GPUBuffer*
-	
-	init(usage SDL.GPUBufferUsageFlags, size UInt32)
-	{
-		var device = context.device
-		var info = SDL.GPUBufferCreateInfo(usage, size)
-		var gpu = SDL.createGPUBuffer(device, info)
-		if gpu == nil { fail }
-		me.device = device
-		me.gpu = gpu
-	}
-	
-	fini() { if isOpen(me.device) { SDL.releaseGPUBuffer(me.device, me.gpu) } }
-}
-
-# An upload transfer buffer.
-piece TransferResource @needs(Context)
-{
-	var me.device SDL.GPUDevice*
-	var me.gpu SDL.GPUTransferBuffer*
-	
-	init(size UInt32)
-	{
-		var device = context.device
-		var info = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, size)
-		var gpu = SDL.createGPUTransferBuffer(device, info)
-		if !gpu { fault Problem("Transfer buffer failed.") }
-		
-		me.device = device
-		me.gpu = gpu
-	}
-	
-	fini() { if isOpen(me.device) { SDL.releaseGPUTransferBuffer(me.device, me.gpu) } }
-	
-	func me.map(cycle Bool) C.Void[] { return SDL.mapGPUTransferBuffer(me.device, me.gpu, cycle) }
-	func me.unmap() { SDL.unmapGPUTransferBuffer(me.device, me.gpu) }
-}
-
-# A linear, mipmapped sampler.
-piece SamplerResource @needs(Context)
-{
-	var me.device SDL.GPUDevice*
-	var me.gpu SDL.GPUSampler*
-	
-	init()
-	{
-		var device = context.device
-		var info SDL.GPUSamplerCreateInfo
-		C.String.memset(info, 0, C.sizeof(SDL.GPUSamplerCreateInfo))
-		info.min_filter = SDL.gpuFilterLinear
-		info.mag_filter = SDL.gpuFilterLinear
-		info.mipmap_mode = SDL.gpuMipmapLinear
-		info.max_lod = 16
-		
-		var gpu = SDL.createGPUSampler(device, info)
-		if gpu == nil { fail }
-		me.device = device
-		me.gpu = gpu
-	}
-	
-	fini() { if isOpen(me.device) { SDL.releaseGPUSampler(me.device, me.gpu) } }
-}
+# The pipelines of the GPU: one that draws, and one that computes.
 
 piece GraphicsPipe @needs(Context)
 {
@@ -116,9 +49,8 @@ object ComputePipe @needs(Context)
 		info.props = 0
 		
 		var gpu = SDL.createGPUComputePipeline(device, info)
-		if !gpu {
-			fault Problem("Could not create the compute pipeline: `SDL.getError()`")
-		}
+		if !gpu { fault Problem("Could not create the compute pipeline: `SDL.getError()`") }
+		
 		me.device = device
 		me.gpu = gpu
 	}
@@ -155,9 +87,8 @@ object ComputePipe @needs(Context)
 		info.props = 0
 
 		var gpu = SDL.createGPUComputePipeline(device, info)
-		if !gpu {
-			fault Problem("Could not create the compute pipeline: `SDL.getError()`")
-		}
+		if !gpu { fault Problem("Could not create the compute pipeline: `SDL.getError()`") }
+		
 		me.device = device
 		me.gpu = gpu
 	}

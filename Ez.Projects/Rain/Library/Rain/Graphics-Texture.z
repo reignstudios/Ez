@@ -47,7 +47,7 @@ object Texture @needs(Context)
 			fault Problem("Could not make the texture '`path`': `SDL.getError()`")
 		}
 		
-		uploadPixels(gpu, surface) !! {
+		uploadPixels(gpu, surface.pixels, surface.pitch / 4, surface.w, surface.h, true) !! {
 			destroy(surface)
 			SDL.releaseGPUTexture(device, gpu)
 			fault Problem("Could not fill the texture '`path`': `SDL.getError()`")
@@ -59,6 +59,12 @@ object Texture @needs(Context)
 	}
 	
 	fini() { if isOpen(me.device) { SDL.releaseGPUTexture(me.device, me.gpu) } }
+	
+	# Fills it with RGBA pixels, row after row. For a texture that was made empty, without smaller levels.
+	func me.write(pixels C.Void*, width UInt32, height UInt32)
+	{
+		uploadPixels(me.gpu, pixels, width, width, height, false)
+	}
 }
 
 # The textures loaded from image files, each once: `Textures.get("Rock.png")`.
@@ -100,16 +106,17 @@ func describe(surface Surface*) SDL.GPUTextureCreateInfo
 	return info
 }
 
-func uploadPixels(texture SDL.GPUTexture*, surface Surface*)
+# Fills a texture with RGBA pixels, `rowPixels` to a row of the memory. `levels` also makes its smaller levels.
+func uploadPixels(texture SDL.GPUTexture*, pixels C.Void*, rowPixels UInt32, width UInt32, height UInt32, levels Bool)
 {
 	var device = Rain.context.device
-	var bytes UInt32 = surface.pitch * surface.h
-	var transfer = TransferResource(bytes)
+	var bytes UInt32 = rowPixels * 4 * height
+	var transfer = Transfer(bytes)
 	
 	var data = transfer.map(false)
-	if !data { fault Problem("Transfer resource map failed.") }
+	if !data { fault Problem("Transfer map failed.") }
 	
-	C.String.memcpy(data, surface.pixels, bytes)
+	C.String.memcpy(data, pixels, bytes)
 	transfer.unmap()
 	
 	var command = SDL.acquireGPUCommandBuffer(device)
@@ -119,18 +126,18 @@ func uploadPixels(texture SDL.GPUTexture*, surface Surface*)
 	var source SDL.GPUTextureTransferInfo
 	source.transfer_buffer = transfer.gpu
 	source.offset = 0
-	source.pixels_per_row = surface.pitch / 4
-	source.rows_per_layer = surface.h
+	source.pixels_per_row = rowPixels
+	source.rows_per_layer = height
 	
 	var target SDL.GPUTextureRegion
 	C.String.memset(target, 0, SDL.GPUTextureRegion.memSize)
 	target.texture = texture
-	target.w = surface.w
-	target.h = surface.h
+	target.w = width
+	target.h = height
 	target.d = 1
 	
 	SDL.uploadToGPUTexture(pass, source, target, false)
 	SDL.endGPUCopyPass(pass)
-	SDL.generateMipmapsForGPUTexture(command, texture)
-	if !SDL.submitGPUCommandBuffer(command) { fault Problem("Ssubmit command buffer failed.") }
+	if levels { SDL.generateMipmapsForGPUTexture(command, texture) }
+	if !SDL.submitGPUCommandBuffer(command) { fault Problem("Submit command buffer failed.") }
 }

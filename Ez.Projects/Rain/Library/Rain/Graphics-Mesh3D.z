@@ -36,15 +36,15 @@ object MeshMaterial
 
 object MeshResource3D
 {
-	var me.vertexBuffer BufferResource
-	var me.indexBuffer BufferResource
+	var me.vertexBuffer Buffer
+	var me.indexBuffer Buffer
 	var me.indexCount UInt32
 
 	init(vertices C.Void*, vertexSize UInt32, indices UInt16[], indexCount UInt32)
 	{
 		var device = context.device
 		var indexSize = indexCount * UInt32::UInt16.memSize
-		var transfer = TransferResource(vertexSize + indexSize)
+		var transfer = Transfer(vertexSize + indexSize)
 		
 		var data Byte[] = transfer.map(false)
 		if !data { fail }
@@ -53,8 +53,8 @@ object MeshResource3D
 		C.String.memcpy(data[vertexSize], indices, indexSize)
 		transfer.unmap()
 		
-		me.vertexBuffer = BufferResource(SDL.gpu_bufferusage_vertex, vertexSize) !? fail
-		me.indexBuffer = BufferResource(SDL.gpu_bufferusage_index, indexSize) !? fail
+		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, vertexSize) !? fail
+		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, indexSize) !? fail
 		
 		var command = SDL.acquireGPUCommandBuffer(device)
 		if !command { fail }
@@ -78,12 +78,12 @@ object MeshResource3D
 		var device = context.device
 		
 		# Create mesh buffers.
-		me.vertexBuffer = BufferResource(SDL.gpu_bufferusage_vertex, preset.vertexBufferSize) !? fail
-		me.indexBuffer = BufferResource(SDL.gpu_bufferusage_index, preset.indexBufferSize) !? fail
+		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, preset.vertexBufferSize) !? fail
+		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, preset.indexBufferSize) !? fail
 		me.indexCount = preset.indexCount
 	
 		# Transfer mesh preset to GPU buffer.
-		var transfer = TransferResource(preset.totalBufferSize)
+		var transfer = Transfer(preset.totalBufferSize)
 		preset.writeToBuffer(transfer.gpu)
 		
 		# Upload the transfer data to the vertex buffer.

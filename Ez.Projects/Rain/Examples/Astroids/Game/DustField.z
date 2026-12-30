@@ -21,8 +21,8 @@ piece Dust
 {
 	var me.compute ComputePipe
 	var me.graphics GraphicsPipe
-	var me.particles BufferResource
-	var me.initial TransferResource
+	var me.particles Buffer
+	var me.initial Transfer
 	var me.cursor UInt32
 	var me.elapsed Num
 	var me.accumulator Num
@@ -39,8 +39,8 @@ piece Dust
 		me.graphics = createGraphics()
 		
 		var bytes UInt32 = particleCount * 3 * UInt32::Vec4.memSize
-		me.particles = BufferResource(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, bytes) !? fail
-		me.initial = TransferResource(bytes)
+		me.particles = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, bytes) !? fail
+		me.initial = Transfer(bytes)
 		
 		var data = me.initial.map(false)
 		if data == nil { fail }

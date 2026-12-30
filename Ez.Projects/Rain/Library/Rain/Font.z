@@ -92,13 +92,10 @@ func solid() Vec4
 object FontResource @needs(Context)
 {
 	var me.texture Texture
-	var me.device SDL.GPUDevice*
-	var me.sampler SDL.GPUSampler*
+	var me.sampler Sampler
 	
 	init()
 	{
-		var device = Rain.context.device
-		
 		var info SDL.GPUTextureCreateInfo
 		info.type = SDL.GPUTextureType.type_2D
 		info.format = SDL.GPUTextureFormat.r8g8b8a8_unorm
@@ -110,20 +107,11 @@ object FontResource @needs(Context)
 		info.sample_count = SDL.GPUSampleCount.x1
 		info.props = 0
 		me.texture = Texture(info)
-		
-		# All zero is the nearest pixel, with no levels: what a font of pixels wants.
-		var samplerInfo SDL.GPUSamplerCreateInfo
-		C.String.memset(samplerInfo, 0, C.sizeof(SDL.GPUSamplerCreateInfo))
-		var sampler = SDL.createGPUSampler(device, samplerInfo)
-		if sampler == nil { fail }
-		me.device = device
-		me.sampler = sampler
+		me.sampler = Sampler(Sampler.Filter.nearest) !? fail
 		
 		# White where the art has ink, and nothing elsewhere.
-		var bytes = UInt32::(width * height * 4)
-		var transfer = TransferResource(bytes)
-		var data = UIntPtr::SDL.mapGPUTransferBuffer(device, transfer.gpu, false)
-		var pixels = UInt8[]::data
+		var block = Block<UInt8>(Count::(width * height * 4))
+		var pixels UInt8[] = block.items
 		var rows = art()
 		var y Count = 0
 		for y < Count::height {
@@ -140,35 +128,9 @@ object FontResource @needs(Context)
 			}
 			y += 1
 		}
-		transfer.unmap()
-		
-		var command = SDL.acquireGPUCommandBuffer(device)
-		if !command { fail }
-		var pass = SDL.beginGPUCopyPass(command)
-		var source SDL.GPUTextureTransferInfo
-		source.transfer_buffer = transfer.gpu
-		source.offset = 0
-		source.pixels_per_row = UInt32::width
-		source.rows_per_layer = UInt32::height
-		var target SDL.GPUTextureRegion
-		C.String.memset(target, 0, SDL.GPUTextureRegion.memSize)
-		target.texture = me.texture.gpu
-		target.w = UInt32::width
-		target.h = UInt32::height
-		target.d = 1
-		SDL.uploadToGPUTexture(pass, source, target, false)
-		SDL.endGPUCopyPass(pass)
-		if !SDL.submitGPUCommandBuffer(command) { fail }
+		me.texture.write(pixels, UInt32::width, UInt32::height)
 	}
-	
-	fini() { if isOpen(me.device) { SDL.releaseGPUSampler(me.device, me.sampler) } }
 	
 	# Binds the font as texture 0 of the fragment stage (`Shaders.Sprite.image`).
-	func me.bindTo(pass RenderPass)
-	{
-		var binding SDL.GPUTextureSamplerBinding
-		binding.texture = me.texture.gpu
-		binding.sampler = me.sampler
-		SDL.bindGPUFragmentSamplers(pass.renderPass, 0, binding, 1)
-	}
+	func me.bindTo(pass RenderPass) { me.sampler.bindTo(pass, 0, me.texture) }
 }

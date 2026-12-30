@@ -1,0 +1,55 @@
+# How a shader reads a texture: smoothed between its pixels and levels, or the nearest pixel as it is.
+piece Sampler @needs(Context)
+{
+	enum Filter { linear  nearest }
+	
+	var me.device SDL.GPUDevice*
+	var me.gpu SDL.GPUSampler*
+	
+	# Linear, with the smaller levels of the texture.
+	init()
+	{
+		var device = context.device
+		var gpu = create(device, Filter.linear)
+		if !gpu { fail }
+		
+		me.device = device
+		me.gpu = gpu
+	}
+	
+	# `Filter.nearest` does not blur and reads no levels: what a font of pixels wants.
+	init(filter Filter)
+	{
+		var device = context.device
+		var gpu = create(device, filter)
+		if !gpu { fail }
+		
+		me.device = device
+		me.gpu = gpu
+	}
+	
+	func create(device SDL.GPUDevice*, filter Filter) SDL.GPUSampler*
+	{
+		# All zero is the nearest pixel, with no levels.
+		var info SDL.GPUSamplerCreateInfo
+		C.String.memset(info, 0, C.sizeof(SDL.GPUSamplerCreateInfo))
+		if filter == Filter.linear {
+			info.min_filter = SDL.gpuFilterLinear
+			info.mag_filter = SDL.gpuFilterLinear
+			info.mipmap_mode = SDL.gpuMipmapLinear
+			info.max_lod = 16
+		}
+		return SDL.createGPUSampler(device, info)
+	}
+	
+	fini() { if isOpen(me.device) { SDL.releaseGPUSampler(me.device, me.gpu) } }
+	
+	# Binds a texture with this sampler as texture `slot` of the fragment stage.
+	func me.bindTo(pass RenderPass, slot UInt32, texture Texture)
+	{
+		var binding SDL.GPUTextureSamplerBinding
+		binding.texture = texture.gpu
+		binding.sampler = me.gpu
+		SDL.bindGPUFragmentSamplers(pass.renderPass, slot, binding, 1)
+	}
+}

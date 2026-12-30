@@ -18,8 +18,8 @@ init main()
 	
 	var pipe = RenderPipe(true, shaderBasePath, Shaders.Ship, true)
 	
-	var sampler = SamplerResource() !?
-		fatal "Sampler resource failed."
+	var sampler = Sampler() !?
+		fatal "Sampler failed."
 	
 	run(pipe, mesh, rock, albedoMap.gpu, normalMap.gpu, sampler.gpu)
 }

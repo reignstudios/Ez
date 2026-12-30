@@ -1,0 +1,23 @@
+# Memory the program writes and the GPU then copies from, into a `Buffer` or a `Texture`: `map`, write,
+# `unmap`, and a copy pass.
+piece Transfer @needs(Context)
+{
+	var me.device SDL.GPUDevice*
+	var me.gpu SDL.GPUTransferBuffer*
+	
+	init(size UInt32)
+	{
+		var device = context.device
+		var info = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.upload, size)
+		var gpu = SDL.createGPUTransferBuffer(device, info)
+		if !gpu { fault Problem("Transfer buffer failed.") }
+		
+		me.device = device
+		me.gpu = gpu
+	}
+	
+	fini() { if isOpen(me.device) { SDL.releaseGPUTransferBuffer(me.device, me.gpu) } }
+	
+	func me.map(cycle Bool) C.Void[] { return SDL.mapGPUTransferBuffer(me.device, me.gpu, cycle) }
+	func me.unmap() { SDL.unmapGPUTransferBuffer(me.device, me.gpu) }
+}

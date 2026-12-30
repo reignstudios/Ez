@@ -14,8 +14,8 @@ init main()
 	var pipe = RenderPipe(true, shaderBasePath, Shaders.Ship, true)
 	var normalMap = Texture("Media/Textures/rock_boulder_dry_nor_gl_1k.png")
 	
-	var sampler = SamplerResource() !?
-		fatal "Sampler resource failed."
+	var sampler = Sampler() !?
+		fatal "Sampler failed."
 	
 	run(pipe, mesh, rock, albedoMap.gpu, normalMap.gpu, sampler.gpu)
 }
@@ -151,8 +151,8 @@ func run(
 		usage += SDL.gpu_bufferusage_compute_storage_write
 	}
 	
-	var buffer = BufferResource(usage, bytes) !? fatal "Buffer creation failed."
-	var transfer = TransferResource(bytes)
+	var buffer = Buffer(usage, bytes) !? fatal "Buffer creation failed."
+	var transfer = Transfer(bytes)
 	
 	var dust = DustField.Dust() !? fatal "Dust failed."
 	var smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount) !? fatal "Smoke failed."

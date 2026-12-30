@@ -14,8 +14,8 @@ struct MeshVertex2D
 # The GPU buffers of a 2D mesh. `init()` makes the unit square, 0,0 to 1,1.
 object MeshResource2D
 {
-	var me.vertexBuffer BufferResource
-	var me.indexBuffer BufferResource
+	var me.vertexBuffer Buffer
+	var me.indexBuffer Buffer
 	var me.indexCount UInt32
 	
 	init()
@@ -24,11 +24,11 @@ object MeshResource2D
 		var vertexSize = 4 * GPU.sizeof(MeshVertex2D)
 		var indexSize = 6 * GPU.sizeof(UInt16)
 		
-		me.vertexBuffer = BufferResource(SDL.gpu_bufferusage_vertex, vertexSize) !? fail
-		me.indexBuffer = BufferResource(SDL.gpu_bufferusage_index, indexSize) !? fail
+		me.vertexBuffer = Buffer(SDL.gpu_bufferusage_vertex, vertexSize) !? fail
+		me.indexBuffer = Buffer(SDL.gpu_bufferusage_index, indexSize) !? fail
 		me.indexCount = 6
 		
-		var transfer = TransferResource(vertexSize + indexSize)
+		var transfer = Transfer(vertexSize + indexSize)
 		var data = UIntPtr::SDL.mapGPUTransferBuffer(device, transfer.gpu, false)
 		var verts = MeshVertex2D[]::data
 		var indices = UInt16[]::(data + vertexSize)

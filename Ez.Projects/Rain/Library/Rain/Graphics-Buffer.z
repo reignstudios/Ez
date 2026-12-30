@@ -1,0 +1,19 @@
+# Memory on the GPU: the vertices and indices of a mesh, or records that a shader reads and writes.
+# `usage` says which, as SDL names it.
+piece Buffer @needs(Context)
+{
+	var me.device SDL.GPUDevice*
+	var me.gpu SDL.GPUBuffer*
+	
+	init(usage SDL.GPUBufferUsageFlags, size UInt32)
+	{
+		var device = context.device
+		var info = SDL.GPUBufferCreateInfo(usage, size)
+		var gpu = SDL.createGPUBuffer(device, info)
+		if !gpu { fail }
+		me.device = device
+		me.gpu = gpu
+	}
+	
+	fini() { if isOpen(me.device) { SDL.releaseGPUBuffer(me.device, me.gpu) } }
+}
