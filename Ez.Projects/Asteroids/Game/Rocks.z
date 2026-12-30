@@ -11,6 +11,7 @@ using Ez.Threads
 
 def count UInt32 = 1024             # How many rocks `scatter` adds.
 var alive UInt32 = 0                # How many there are now.
+def rockDensity Num = 5             # A rock is heavy: one as wide as the ship weighs about 30 times as much.
 def range Num = 400                 # The field is a cube around the camera, this far each way.
 
 # What makes a node a rock.
@@ -28,7 +29,7 @@ entity Rock Physics.Body3D
 	
 	init(position Vec3, radius Num)
 	{
-		me.base(Physics.ballBody(position, radius, Physics.Kind.moving))
+		me.base(Physics.ballBody(position, radius, Physics.Kind.moving, rockDensity))
 		me.scale = Scale1D(radius)
 		me.boulder = Boulder()
 		
@@ -60,7 +61,9 @@ func clusterPlace(center Vec3) Vec3
 {
 	var place = center + randomVector(-range, range)
 	for attempt = Int32.countTo(24) {
-		if SDL.randf() < density(place) { return place }
+		# Never on top of the ship: a rock that appears there would knock it away.
+		var clear = (place - center).dot() > clearing * clearing
+		if clear and SDL.randf() < density(place) { return place }
 		place = center + randomVector(-range, range)
 	}
 	return place
@@ -74,6 +77,7 @@ func density(at Vec3) Num
 	return level * level
 }
 
+def clearing Num = 40               # No rock is placed this near the middle, where the ship is.
 def clusterSize Num = 100           # How far apart the clumps are. The field is 8 of these across.
 def clusterGap Num = 0.5            # From 0 to 1: how much of the field is left empty.
 

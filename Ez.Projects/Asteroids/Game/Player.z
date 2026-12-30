@@ -22,17 +22,26 @@ struct Flight
 	}
 }
 
-# What of the ship the physics world knows: a box that goes where the ship is flown and shoves what it
-# meets. Nothing pushes back on the ship yet.
+# The ship in the physics world: a box that its engines push and turn, and that whatever it meets pushes
+# back. It is light, so a rock of any size wins.
 def hullWidth = 2.4
 def hullHeight = 0.8
 def hullLength = 2.6
+def hullDensity = 0.2               # About 1 in all. A rock is 5 for each unit of room.
 
-entity Hull Physics.Body3D
+def thrustPower = 18.0              # Units a second each second, at full throttle.
+def boostPower = 48.0
+def turnPower = 6.0                 # Angle a second each second, with the stick fully over.
+def drag = 0.2                      # How fast the ship loses its speed by itself,
+def turnDrag = 4.0                  # and its spin: this is what steadies it after a knock.
+
+entity Hull Physics.Driven3D
 {
 	init(position Vec3)
 	{
-		me.base(Physics.boxBody(position, Vec3(hullWidth * 0.5, hullHeight * 0.5, hullLength * 0.5), Physics.Kind.driven))
+		me.base(Physics.boxBody(position, Vec3(hullWidth * 0.5, hullHeight * 0.5, hullLength * 0.5), Physics.Kind.moving, hullDensity))
+		me.setDamping(drag, turnDrag)
+		me.setFast(true)
 	}
 }
 
@@ -81,7 +90,9 @@ object Controls
 	}
 }
 
-func update(ref flight Flight, dt Num, controls Controls)
+# Reads the controls and sets the engines of `hull` by them. The world moves the ship (`Physics.update`),
+# and `follow` takes where it is after that.
+func steer(ref flight Flight, hull Hull, controls Controls)
 {
 	# Up on the stick is nose up, left is a turn to the left. A trigger is pulled part of the way.
 	var horizontal = -controls.steer.value.x
@@ -90,38 +101,25 @@ func update(ref flight Flight, dt Num, controls Controls)
 	var turn = Vec3(controls.steer.value.y, horizontal * (1 - roll), -horizontal * roll)
 	if controls.rollLeft.isPressed() { turn.z = turn.z - 1 }
 	if controls.rollRight.isPressed() { turn.z = turn.z + 1 }
+	if turn.dot() > 1 { turn = turn * (1 / turn.dot().sqrt()) }
 	
 	flight.throttle = controls.throttle.value()
 	flight.boosting = controls.boost.isPressed()
 	flight.firing = controls.fire.isPressed()
 	
-	var acceleration Num = 6 * dt
-	if turn.dot() > 1 { acceleration = acceleration / turn.dot().sqrt() }
+	var thrust Num = thrustPower * flight.throttle
+	if flight.boosting { thrust = boostPower }
 	
-	var angularDecay = Num.exp(-4 * dt)
-	flight.turnRate = flight.turnRate * angularDecay + turn * acceleration
+	hull.steer(flight.basis.z * thrust, turn * turnPower)
+}
 
-	var thrust Num = 18 * dt * flight.throttle
-	if flight.boosting { thrust = 48 * dt }
-	
-	var linearDecay = Num.exp(-0.2 * dt)
-	flight.velocity =
-		flight.velocity * linearDecay +
-		flight.basis.z * thrust
-
-	var speed = flight.turnRate.dot().sqrt()
-	if speed > 0 {
-		var rotation = Quat(flight.turnRate.normal(), speed * dt)
-		var local = Basis3D(rotation)
-		var rotated = Basis3D(
-			flight.basis.transform(local.x),
-			flight.basis.transform(local.y),
-			flight.basis.transform(local.z)
-		)
-		flight.basis = rotated.orthonormalize()
-	}
-	
-	flight.position += flight.velocity * dt
+# Takes the ship's place and speed from `hull`, and moves the camera after it.
+func follow(ref flight Flight, hull Hull, dt Num)
+{
+	flight.position = hull.place.position
+	flight.basis = hull.place.basis
+	flight.velocity = hull.velocity()
+	flight.turnRate = hull.spin()
 	
 	var target =
 		flight.position -

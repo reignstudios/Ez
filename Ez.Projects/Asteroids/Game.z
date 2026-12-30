@@ -92,8 +92,14 @@ func flightLoop()
 		
 		var now = SDL.getTicks()
 		var dt = Num.min(0.05, (now - previous) / 1000.0)
-		Player.update(flight, dt, controls)
 		previous = now
+		
+		# The engines are set, the world moves everything, and the ship and the camera are where that
+		# leaves them.
+		Player.steer(flight, hull, controls)
+		Rocks.wrapAround(flight.camera)
+		Physics.update(dt)
+		Player.follow(flight, hull, dt)
 		
 		def lookDis = 6.0
 		var lookOff = flight.basis.z * lookDis
@@ -110,9 +116,6 @@ func flightLoop()
 		var removed = updateHits(shots, dt, hull.body.handle, burst, radius, impact, impactMotion)
 		var shipModel = Mat4(flight.position, flight.basis)
 		
-		Rocks.wrapAround(flight.camera)
-		hull.moveTo(flight.position, flight.basis, dt)
-		Physics.update(dt)
 		
 		rockBatch.begin()
 		Rocks.submit(rockBatch)
@@ -309,13 +312,14 @@ func updateHits(
 			if removed == 0 and lengthSquared > 0 {
 				var met Physics.RayHit
 				if Physics.castRay(origin, travel, Crates.shotRadius, met) and !(met.body == ship) {
-					# The shot ends on the body it meets, and pushes it there: as hard as `shotPush`, and a
-					# light body no faster than `shotKick`.
+					# The shot ends on the body it meets, and pushes it there: as hard as `shotPush`, a light
+					# body no faster than `shotKick`, and a heavy one at least by `shotFelt`.
 					removed = i + 1
 					impact[] = met.point
 					impactMotion[] = met.normal * 32.0
 					
-					var strength = Crates.shotPush.min(Physics.mass(met.body) * Crates.shotKick)
+					var mass = Physics.mass(met.body)
+					var strength = mass * (Crates.shotPush / mass.max(0.001)).min(Crates.shotKick).max(Crates.shotFelt)
 					Physics.push(met.body, velocity * (strength / velocity.dot().sqrt().max(0.001)), met.point)
 					
 					# A rock takes five.
