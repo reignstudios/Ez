@@ -193,7 +193,7 @@ BuildPath = bin-editor
 | `[C]` | `LibraryPaths` | A list of folders searched for libraries at link time |
 | `[C]` | `LibraryNames` | A list of libraries to link, by name (`m` links `libm`) |
 | `[C]` | `LibraryExtras` | A list of raw linker options |
-| `[C]` | `RuntimeFiles` | A list of files copied into the build folder, such as a DLL the program loads. Read from the entry module. |
+| `[C]` | `RuntimeFiles` | A list of files copied into the build folder, such as a DLL the program loads. Read from every module of the program, so a package names what the library it links needs. |
 
 The link keys (`LibraryPaths`, `LibraryNames`, `LibraryExtras`) are read from every module the program uses a function or variable of. A module that only declares C with `@C` is one of them: it has nothing to compile, and still says what to link.
 

@@ -93,7 +93,7 @@ Two environment variables tell the compiler where Ez itself is:
 - An option of your own is declared with `Options = Editor` in `[Ez]`. A section for a name nothing declares is an error.
 - A file per platform needs nothing in the source: `Claims = Window-Linux.z` in `[Ez.Linux]` of `Window.ini` makes that file part of `Window` on Linux only. A claimed file that is not part of the build is not read, so its errors are found with `-target`.
 - A value per platform needs no branch in the source: `SmallType = Int8` in `[Defs.Linux]` and `Int16` in `[Defs.Windows]`, then `struct Small = $SmallType`. The value is one literal or one name.
-- `Standard`, `InlineLimit` and `RuntimeFiles` are read from the entry module. Raw options must suit the C compiler in use.
+- `Standard` and `InlineLimit` are read from the entry module. `RuntimeFiles` is read from every module of the program. Raw options must suit the C compiler in use.
 
 ## Specification
 

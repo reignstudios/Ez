@@ -1065,9 +1065,11 @@ public class Compiler
 			default: throw new Error($"Failed to link executable: Invalid language option '{language.ToString()}'");
 		}
 
-		if (mainModule.configFiles != null)
+		// A module names the files it needs beside the program, such as the DLL of a library it links.
+		foreach (var module in linkModules)
 		{
-			foreach (var config in mainModule.configFiles)
+			if (module.configFiles == null) continue;
+			foreach (var config in module.configFiles)
 			{
 				var runtimeFiles = config.getValueList("C", "RuntimeFiles");
 				if (runtimeFiles == null) continue;

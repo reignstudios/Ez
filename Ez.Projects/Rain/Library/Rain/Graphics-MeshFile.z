@@ -1,0 +1,40 @@
+# Reading a model file with Assimp, for `Mesh3D(path)`.
+
+func usable(mesh const Assimp.Mesh*) Bool
+{
+	def maxVertexCount = 65536
+	def maxFaceCount = 1000000
+	
+	if mesh.normals == nil
+	or mesh.faceCount == 0
+	or mesh.faceCount > maxFaceCount
+	or mesh.vertexCount == 0
+	or mesh.vertexCount > maxVertexCount { return false }
+	
+	for i = UInt32.countTo(mesh.faceCount)
+	{
+		var face const Assimp.Face* = mesh.faces[i]
+		if face.indexCount != 3 { return false }
+		if face.indices[0] >= mesh.vertexCount
+		or face.indices[1] >= mesh.vertexCount
+		or face.indices[2] >= mesh.vertexCount { return false }
+	}
+	return true
+}
+
+# A file as Assimp read it, released with its owner.
+piece ImportedScene
+{
+	var me.scene const Assimp.Scene*
+	
+	init(path Text, flags UInt32)
+	{
+		me.scene = Assimp.importFile(path, flags)
+		if !me.scene {
+			var reason = Text(Assimp.getErrorString())
+			fault Problem("Could not read '`path`': `reason`")
+		}
+	}
+	
+	fini() { Assimp.releaseImport(me.scene) }
+}

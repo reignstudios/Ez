@@ -9,9 +9,9 @@ init main()
 	# Rain keeps the window and the GPU device, and with them what it loads for the game.
 	Rain.open("Asteroids", 1280, 720, 0)
 	
-	# Each model file is loaded once and kept by `Assets`.
-	ref mesh = Assets.Meshes.get("Media/Models/PlayerShip_001.glb")
-	ref rock = Assets.Meshes.get("Media/Models/Astroid_001.gltf")
+	# Each model file is loaded once and kept by Rain.
+	ref mesh = Meshes.get("Media/Models/PlayerShip_001.glb")
+	ref rock = Meshes.get("Media/Models/Astroid_001.gltf")
 	
 	ref albedoMap = Textures.get("Media/Textures/rock_boulder_dry_diff_4k.jpg")
 	ref normalMap = Textures.get("Media/Textures/rock_boulder_dry_nor_gl_1k.png")
@@ -46,7 +46,7 @@ func run(
 	var smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount) !? fatal "Smoke failed."
 	var lasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity) !? fatal "Lasers failed."
 	var debris = SmokeTrail.Trail(Shaders.RockDust, RockDust.capacity) !? fatal "Debris failed."
-	ref projectile = Assets.Meshes.get("Media/Models/Projectile_Laser_001.glb")
+	ref projectile = Meshes.get("Media/Models/Projectile_Laser_001.glb")
 	
 	flightLoop(
 		pipe, mesh, rock, rockBatch,

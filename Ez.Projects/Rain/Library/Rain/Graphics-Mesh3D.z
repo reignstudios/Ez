@@ -22,6 +22,10 @@ object MeshShader
 	}
 }
 
+# The meshes loaded from model files, each once: `Meshes.get("Media/Models/Rock.gltf")`. Assimp reads the files
+# ('libs/Assimp').
+module Meshes = Resources<Mesh3D>
+
 object Mesh3D
 {
 	var me.vertexBuffer Buffer
@@ -59,6 +63,64 @@ object Mesh3D
 		
 		if !SDL.submitGPUCommandBuffer(command) { fail }
 		me.indexCount = indexCount
+	}
+	
+	# The first mesh of a model file, with the vertices of `StandardVertex3D`: at most 65536 of them.
+	# A file that is missing or cannot be read is a fault, with the path. `Meshes.get(path)` loads a file once.
+	init(path Text)
+	{
+		var flags = Assimp.triangulate + Assimp.generateNormals + Assimp.calculateTangentSpace
+		var imported = ImportedScene(path, flags)
+		var scene = imported.scene
+		if scene.meshCount == 0 { fault Problem("No mesh in '`path`'.") }
+		
+		var mesh const Assimp.Mesh* = scene.meshes[0]
+		if !usable(mesh) { fault Problem("The mesh of '`path`' cannot be used: it needs normals, triangles and at most 65536 vertices.") }
+		
+		var vertexBlock = Block<StandardVertex3D>(mesh.vertexCount)
+		var indexBlock = Block<UInt16>(mesh.faceCount * 3)
+		var vertices StandardVertex3D[] = vertexBlock.items
+		var indices UInt16[] = indexBlock.items
+		
+		var textureCoords const Assimp.Vector3D[] = mesh.textureCoords[0]
+		
+		for i = UInt32.countTo(mesh.vertexCount)
+		{
+			var vertex const Assimp.Vector3D* = mesh.vertices[i]
+			var normal const Assimp.Vector3D* = mesh.normals[i]
+			vertices[i].position = Vec3(vertex.x, vertex.y, vertex.z)
+			vertices[i].normal = Vec3(normal.x, normal.y, normal.z)
+			vertices[i].tangent = Vec4(0, 0, 0, 1)
+			vertices[i].uv = Vec2(0, 0)
+			
+			if textureCoords {
+				var uv const Assimp.Vector3D* = textureCoords[i]
+				vertices[i].uv = Vec2(uv.x, uv.y)
+			}
+			
+			if mesh.tangents and mesh.bitangents
+			{
+				var tangent const Assimp.Vector3D* = mesh.tangents[i]
+				var bitangent const Assimp.Vector3D* = mesh.bitangents[i]
+				var tangentVector = Vec3(tangent.x, tangent.y, tangent.z)
+				var bitangentVector = Vec3(bitangent.x, bitangent.y, bitangent.z)
+				var handedness Num = 1
+				if vertices[i].normal.cross(tangentVector).dot(bitangentVector) < 0 { handedness = -1 }
+				vertices[i].tangent = Vec4(tangent.x, tangent.y, tangent.z, handedness)
+			}
+		}
+		
+		for i = UInt32.countTo(mesh.faceCount)
+		{
+			var face const Assimp.Face* = mesh.faces[i]
+			indices[i * 3] = UInt16::face.indices[0]
+			indices[i * 3 + 1] = UInt16::face.indices[1]
+			indices[i * 3 + 2] = UInt16::face.indices[2]
+		}
+		
+		me(vertices, mesh.vertexCount * UInt32::StandardVertex3D.memSize, indices, mesh.faceCount * 3) !? {
+			fault Problem("Could not upload the mesh of '`path`': `SDL.getError()`")
+		}
 	}
 	
 	init(preset MeshPreset3D)
