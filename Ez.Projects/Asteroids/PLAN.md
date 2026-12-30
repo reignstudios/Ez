@@ -78,6 +78,8 @@ Not missing: input binds, events, compute pipelines, entities made and freed at 
 - **The game is the proof for two theories at once**: fast drawing of many entities, and editing a running game. Neither may be lost sight of for the other.
 - **The far target for editing**: in an editor build of the game, pick an entity, move it with a gizmo, and press save, which writes the change back to the configuration file. The gizmo and the picking do not exist in a normal build.
 - **The mid-term target**: pause the game, select a rock, and change a property of it that means nothing to save (its color). A rock's place is generated, so there is nothing to write back for it. The save path is proven on a thing that has a place in a resource (the ship, a station, a light).
+- **A perfect re-creation of the original is not the aim** (Philip, 2026-12-30). Many changes follow. The aim is to flesh out Rain with the features that belong there and to give the game a foundation for what is added later.
+- **Resources in Rain: draw from generic modules** (Philip, 2026-12-30; `ez guide genericModule -text`). `module Meshes = Resources<Mesh>` gives one module, with its own globals and its own entity and aspect storage, for each type. Not applied yet. Where it fits first: the meshes, textures and batches that `main` and `run` create and hand down through sixteen parameters today.
 - **Small steps, each one Philip can run and check.** Blockers in the language are expected and are worked through as they come.
 - The work continues in a new session about Asteroids itself.
 
@@ -155,7 +157,7 @@ Each ends with something to run. The order inside a phase can change; the phases
 | **Folder** (done 2026-12-30) | The game copied to its own project with this file as `PLAN.md` | Builds and runs from the new place; the example is untouched |
 | **A. Batch** (done 2026-12-30) | The instance batch as a Rain type, `InstanceBatch<Item>`; the rocks still a `Block` | The game looks and runs as before |
 | **B. Leftovers** | Its own depth resize, `Camera3D`, a material, the mesh import in Rain | Same picture, less code in the game |
-| **C. Rocks as entities** | `all` loops for motion and submit; the frame rate measured against phase A | Same picture; the numbers |
+| **C. Rocks as entities** (done 2026-12-30) | `Game/Rocks.z`: a `Rock` is an entity with Rain's place, motion and size and the game's `Boulder`; `all` loops move them and fill the batch; a shot finds the rock it hits with an `all` loop that gives a weak reference to it | Same picture; shooting a rock five times still bursts it |
 | **D. Cull and indirect** | The compute cull and the indirect draw | A counter of drawn rocks on screen that falls when turning away from the field |
 | **E. Shots and hits** | Shots as entities; hits by a grid or a nested loop; a rock that breaks into smaller ones | Shooting a rock splits it |
 | **F. Pause, lines, picking** | 8.1 to 8.3 | Pause, click a rock, see its bounds drawn |
@@ -176,7 +178,7 @@ Particles (4.3) move into Rain in phase B or beside C; nothing waits on them.
 
 What a new session cannot know from the code alone.
 
-**State.** The game has its folder and builds and runs from it, and phase A is done: its rocks are drawn through `InstanceBatch`. Nothing else of this plan is built. Open in section 10: points 2 and 4, and Philip has not confirmed the phases. The two probes of section 7 are done and written there; the counter for the cull pass is a draft that Philip has not agreed to. All four questions of section 10 are open, and Philip has not seen the phases of section 9 before this file was written, so they are a proposal. Phase B or C is next; C (rocks as entities) is the one the plan is about.
+**State.** The game has its folder and builds and runs from it. Phases A and C are done: the rocks are entities (`Game/Rocks.z`), moved and submitted by `all` loops and drawn through `InstanceBatch`. The frame rate in the game was not measured (the probe of section 7 stands in for it). Nothing else of this plan is built. Open in section 10: points 2 and 4, and Philip has not confirmed the phases. The two probes of section 7 are done and written there; the counter for the cull pass is a draft that Philip has not agreed to. All four questions of section 10 are open, and Philip has not seen the phases of section 9 before this file was written, so they are a proposal. Next: phase B (leftovers, with the resources as generic modules) or D (cull and indirect, which waits on the counter of section 7 unless the fallback is taken).
 
 **The game today.** `Ez.Projects/Asteroids`, built with `ez build Game` in that folder, from PowerShell (anything that builds C). Its window is not resizable. It needs `glslangValidator` for the shaders and Assimp from `Ez.Projects/libs`. A missing media file or shader now ends as `Unhandled fault: Problem: <what SDL says>`.
 

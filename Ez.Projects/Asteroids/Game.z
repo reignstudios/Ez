@@ -152,7 +152,7 @@ func run(
 	}
 	
 	# One record for each rock, written every frame and drawn with one call.
-	var rockBatch = InstanceBatch<RockInstance>(context, rockCount, computeRockField) !? fatal "Rock batch failed."
+	var rockBatch = InstanceBatch<Rocks.Instance>(context, Rocks.count, computeRockField) !? fatal "Rock batch failed."
 	
 	var dust = DustField.Dust(context) !? fatal "Dust failed."
 	var smoke = SmokeTrail.Trail(context, Shaders.Smoke, SmokeTrail.smokeCount) !? fatal "Smoke failed."
@@ -170,15 +170,13 @@ func run(
 # ---
 
 def computeRockField Bool = true
-def rockCount UInt32 = 2048
-def rockRange Num = 400
 
 func flightLoop(
 	context Context,
 	pipe RenderPipe,
 	mesh MeshResource3D,
 	rock MeshResource3D,
-	rockBatch InstanceBatch<RockInstance>,
+	rockBatch InstanceBatch<Rocks.Instance>,
 	pipeline SDL.GPUComputePipeline*,
 	dust DustField.Dust,
 	smoke SmokeTrail.Trail,
@@ -204,22 +202,9 @@ func flightLoop(
 	fullscreen.map(Input.Gamepad.back)
 	
 	var shotBlock = Block<Laser.Shot>(Laser.capacity)
-	var rockBlock = Block<RockMotion>(rockCount)
 	var shots Laser.Shot[] = shotBlock.items
-	var rocks RockMotion[] = rockBlock.items
 	
-	for i = UInt32.countTo(rockCount)
-	{
-		var offset = randomVector(-rockRange, rockRange)
-		rocks[i].center = flight.camera + offset
-		rocks[i].velocity = randomVector(-2, 2)
-		rocks[i].angular = randomVector(-1.5, 1.5)
-		rocks[i].hits = 0
-		rocks[i].scale = randomRange(0.5, 10)
-		rocks[i].basis = Basis3D(Quat(Norm3D.right, randomRange(0, 6.283185)))
-		rotateRock(rocks[i], randomVector(0, 6.283185), 1)
-		i = i + 1
-	}
+	Rocks.scatter(flight.camera)
 	
 	# Game loop.
 	for {
@@ -262,36 +247,13 @@ func flightLoop(
 			var radius Num = 0.0
 			var impact = Vec3.zero
 			var impactMotion = Vec3.zero
-			var removed = updateHits(shots, rocks, flight.camera, dt, burst, radius, impact, impactMotion)
+			var removed = updateHits(shots, flight.camera, dt, burst, radius, impact, impactMotion)
 			var shipModel = Mat4(flight.position, flight.basis)
 			
+			Rocks.move(flight.camera, dt)
+			
 			rockBatch.begin()
-			for i = UInt32.countTo(rockCount)
-			{
-				ref rock = rocks[i]
-				var center = rock.center
-				var velocity = rock.velocity
-				
-				center = center + velocity * dt
-				rock.center = Vec3(
-					wrapRock(center.x, flight.camera.x),
-					wrapRock(center.y, flight.camera.y),
-					wrapRock(center.z, flight.camera.z)
-				)
-				
-				rotateRock(rock, rock.angular, dt)
-				
-				var basis = rock.basis
-				var position = rock.center
-				var instance RockInstance
-				instance.positionScale = Vec4(position, rock.scale)
-				instance.rotation = Vec4(
-					basis.y.z.atan(basis.z.z),
-					-basis.x.z.min(1).max(-1).asin(),
-					basis.x.y.atan(basis.x.x), 0
-				)
-				rockBatch.add(instance)
-			}
+			Rocks.submit(rockBatch)
 			rockBatch.upload(step)
 			
 			if pipeline { dispatchRocks(step.commandBuffer, pipeline, rockBatch.buffer.gpu) }
@@ -394,52 +356,6 @@ struct MeshUniforms
 	}
 }
 
-struct RockMotion
-{
-	var me.hits UInt32
-	var me.center Vec3
-	var me.velocity Vec3
-	var me.angular Vec3
-	var me.basis Basis3D
-	var me.scale Num
-}
-
-func randomRange(low Num, high Num) Num
-{
-	return low + (high - low) * SDL.randf()
-}
-
-func randomVector(low Num, high Num) Vec3
-{
-	return Vec3(
-		randomRange(low, high),
-		randomRange(low, high),
-		randomRange(low, high)
-	)
-}
-
-func wrapRock(value Num, center Num) Num
-{
-	var offset = (value - center + rockRange).mod(2 * rockRange)
-	if offset < 0 { offset = offset + 2 * rockRange }
-	return center - rockRange + offset
-}
-
-func rotateRock(ref rock RockMotion, angular Vec3, dt Num)
-{
-	var speed = angular.dot().sqrt()
-	if speed > 0 {
-		var rotation = Quat(Norm3D(angular), speed * dt)
-		rock.basis = Basis3D(rotation.transform(rock.basis.x), rotation.transform(rock.basis.y), rotation.transform(rock.basis.z))
-	}
-}
-
-struct RockInstance
-{
-	var me.positionScale Vec4
-	var me.rotation Vec4
-}
-
 def rockGroupSize UInt32 = 64
 
 struct RockComputeUniforms
@@ -460,14 +376,14 @@ func dispatchRocks(command SDL.GPUCommandBuffer*, pipeline SDL.GPUComputePipelin
 	var pass = SDL.beginGPUComputePass(command, nil, 0, binding, 1)
 	
 	var uniforms RockComputeUniforms
-	uniforms.count = rockCount
+	uniforms.count = Rocks.count
 	uniforms.pad0 = 0
 	uniforms.pad1 = 0
 	uniforms.pad2 = 0
 	
 	SDL.bindGPUComputePipeline(pass, pipeline)
 	SDL.pushGPUComputeUniformData(command, 0, uniforms, UInt32::RockComputeUniforms.memSize)
-	SDL.dispatchGPUCompute(pass, (rockCount + rockGroupSize - 1) / rockGroupSize, 1, 1)
+	SDL.dispatchGPUCompute(pass, (Rocks.count + rockGroupSize - 1) / rockGroupSize, 1, 1)
 	SDL.endGPUComputePass(pass)
 }
 
@@ -483,7 +399,6 @@ func drawParticles(step RenderStep, pass RenderPass, smoke SmokeTrail.Trail, pro
 
 func updateHits(
 	shots Laser.Shot[],
-	rocks RockMotion[],
 	camera Vec3,
 	dt Num,
 	ref burst Vec3,
@@ -505,45 +420,25 @@ func updateHits(
 			if removed == 0
 			and lengthSquared > 0 {
 				var closest Num = 2
-				var target UInt32 = rockCount
-				
-				for j = UInt32.countTo(rockCount)
-				{
-					ref rock = rocks[j]
-					var offset = origin - rock.center
-					var b = offset.dot(travel)
-					var c = offset.dot() - rock.scale * rock.scale
-					var discriminant = b * b - lengthSquared * c
-					if discriminant >= 0 {
-						var entry = ((-b - discriminant.sqrt()) / lengthSquared).max(0.0)
-						if (c <= 0 or b < 0)
-						and entry <= 1
-						and entry < closest {
-							closest = entry
-							target = j
-						}
-					}
-				}
-				
-				if target < rockCount {
+				ref rock = Rocks.firstHit(origin, travel, closest)
+				if rock {
 					removed = i + 1
 					impact[] = origin + travel * closest
 					
-					ref rock = rocks[target]
-					var center = rock.center
+					var center = rock.place.position
 					var outward = impact - center
 					var scale = 32 / outward.dot().sqrt().max(0.001)
 					
 					impactMotion[] = outward * scale
 					
-					rock.hits += 1
-					if rock.hits >= 5 {
-						burst[] = rock.center
-						radius[] = rock.scale
-						rock.hits = 0
-						rock.center = Vec3(
-							camera.x + randomRange(-200, 200),
-							camera.y + randomRange(-200, 200),
+					rock.boulder.hits += 1
+					if rock.boulder.hits >= 5 {
+						burst[] = center
+						radius[] = rock.scale.value
+						rock.boulder.hits = 0
+						rock.place.position = Vec3(
+							camera.x + Rocks.randomRange(-200, 200),
+							camera.y + Rocks.randomRange(-200, 200),
 							camera.z + 200
 						)
 					}

@@ -1,0 +1,131 @@
+using Rain
+using Ez.Math
+
+# The rocks: entities that an `all` loop moves, and that are drawn as the copies of one mesh.
+#
+# A rock is a place, a size and a motion, which are aspects of Rain, with one aspect of the game that says it
+# is a rock. So whatever Rain does for a thing with a place (and later: culling, picking) it does for a rock.
+
+def count UInt32 = 2048
+def range Num = 400                 # The field is a cube around the camera, this far each way.
+
+# What makes a node a rock.
+aspect Boulder
+{
+	var me.hits UInt32              # Shots that hit it since it was placed.
+	
+	init() { me.hits = 0 }
+}
+
+entity Rock Movable3D
+{
+	var me.scale Scale1D            # Its radius.
+	var me.boulder Boulder
+	
+	init(position Vec3)
+	{
+		me.base()
+		me.scale = Scale1D(randomRange(0.5, 10))
+		me.boulder = Boulder()
+		
+		me.place.position = position
+		me.place.basis = turned(Basis3D(Quat(Norm3D.right, randomRange(0, 6.283185))), randomVector(0, 6.283185), 1)
+		me.motion.linearVelocity = randomVector(-2, 2)
+		me.motion.angularVelocity = randomVector(-1.5, 1.5)
+	}
+}
+
+# What the shader reads for one rock: 'Shaders.z', `Instance`.
+struct Instance
+{
+	var me.positionScale Vec4
+	var me.rotation Vec4            # As three angles.
+}
+
+# The field, around `center`.
+func scatter(center Vec3)
+{
+	for i = UInt32.countTo(count) { Rock(center + randomVector(-range, range)) }
+}
+
+# Each rock drifts and turns. One that leaves the field on one side comes back in on the other, so the field
+# follows the camera.
+func move(camera Vec3, dt Num)
+{
+	all place WorldPlace3D, motion Motion3D, boulder Boulder
+	{
+		var position = place.position + motion.linearVelocity * dt
+		place.position = Vec3(wrap(position.x, camera.x), wrap(position.y, camera.y), wrap(position.z, camera.z))
+		place.basis = turned(place.basis, motion.angularVelocity, dt)
+	}
+}
+
+# One instance for each rock.
+func submit(batch InstanceBatch<Instance>)
+{
+	all place WorldPlace3D, scale Scale1D, boulder Boulder
+	{
+		var basis = place.basis
+		var instance Instance
+		instance.positionScale = Vec4(place.position, scale.value)
+		instance.rotation = Vec4(
+			basis.y.z.atan(basis.z.z),
+			-basis.x.z.min(1).max(-1).asin(),
+			basis.x.y.atan(basis.x.x), 0
+		)
+		batch.add(instance)
+	}
+}
+
+# The rock that something going from `origin` along `travel` meets first, or nil. `entry` is how far along
+# `travel` it meets it, from 0 to 1.
+func firstHit(origin Vec3, travel Vec3, ref entry Num) Rock!
+{
+	ref found Rock! = nil
+	var lengthSquared = travel.dot()
+	var closest Num = 2
+	
+	all rock Rock
+	{
+		var offset = origin - rock.place.position
+		var b = offset.dot(travel)
+		var c = offset.dot() - rock.scale.value * rock.scale.value
+		var discriminant = b * b - lengthSquared * c
+		if discriminant >= 0 {
+			var at = ((-b - discriminant.sqrt()) / lengthSquared).max(0.0)
+			if (c <= 0 or b < 0) and at <= 1 and at < closest {
+				closest = at
+				found = rock
+			}
+		}
+	}
+	
+	entry[] = closest
+	return found
+}
+
+func wrap(value Num, center Num) Num
+{
+	var offset = (value - center + range).mod(2 * range)
+	if offset < 0 { offset = offset + 2 * range }
+	return center - range + offset
+}
+
+# `basis` after turning at `angular` for `dt`.
+func turned(basis Basis3D, angular Vec3, dt Num) Basis3D
+{
+	var speed = angular.dot().sqrt()
+	if speed <= 0 { return basis }
+	var rotation = Quat(Norm3D(angular), speed * dt)
+	return Basis3D(rotation.transform(basis.x), rotation.transform(basis.y), rotation.transform(basis.z))
+}
+
+func randomRange(low Num, high Num) Num
+{
+	return low + (high - low) * SDL.randf()
+}
+
+func randomVector(low Num, high Num) Vec3
+{
+	return Vec3(randomRange(low, high), randomRange(low, high), randomRange(low, high))
+}
