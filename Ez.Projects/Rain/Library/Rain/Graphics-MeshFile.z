@@ -86,15 +86,27 @@ func channelValue(mesh const Assimp.Mesh*, channel MeshChannel, i UInt32) Vec4
 }
 
 # Writes one channel into every vertex: `count` numbers at `offset` of each, in vertices of `vertexSize` bytes.
-func fillChannel(mesh const Assimp.Mesh*, channel MeshChannel, vertices UInt8[], vertexSize UInt32, offset UInt32, count Int32)
+# `asBytes`: the input is an `RGBA`, four bytes from 0 to 255.
+func fillChannel(mesh const Assimp.Mesh*, channel MeshChannel, vertices UInt8[], vertexSize UInt32, offset UInt32, count Int32, asBytes Bool)
 {
 	var start = UIntPtr::vertices
 	for i = UInt32.countTo(mesh.vertexCount) {
 		var value = channelValue(mesh, channel, i)
-		var numbers = C.Float[]::(start + UIntPtr::(i * vertexSize + offset))
-		numbers[0] = value.x
-		if count > 1 { numbers[1] = value.y }
-		if count > 2 { numbers[2] = value.z }
-		if count > 3 { numbers[3] = value.w }
+		var at = start + UIntPtr::(i * vertexSize + offset)
+		if asBytes {
+			var packed = RGBA(Color(value))
+			var bytes = UInt8[]::at
+			bytes[0] = packed.r
+			bytes[1] = packed.g
+			bytes[2] = packed.b
+			bytes[3] = packed.a
+		}
+		else {
+			var numbers = C.Float[]::at
+			numbers[0] = value.x
+			if count > 1 { numbers[1] = value.y }
+			if count > 2 { numbers[2] = value.z }
+			if count > 3 { numbers[3] = value.w }
+		}
 	}
 }

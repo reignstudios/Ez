@@ -86,7 +86,7 @@ object Mesh3D
 	
 	# The first mesh of a model file, with the vertices `shader` takes: at most 65536 of them. Each input of
 	# the shader is filled by its name: `position`, `normal`, `tangent` (with the handedness in `w`), `uv`,
-	# and `color`, which is white. Another name is a fault, and so is a file that is missing or cannot be read.
+	# and `color`, which is white, as a `Vec4` or an `RGBA`. Another name is a fault, and so is a file that is missing or cannot be read.
 	# `Meshes.get(path, shader)` loads a file once.
 	init(path Text, shader Ez.GPU.Shader)
 	{
@@ -107,10 +107,11 @@ object Mesh3D
 			var input = shader.vertexInput(index)
 			var name = shader.vertexInputName(index)
 			var channel = channelOf(name)
-			if channel == MeshChannel.none or input.kind != Ez.GPU.NumberKind.decimal {
-				fault Problem("The shader takes `name` in a vertex, which a model file does not give ('`path`'). It gives position, normal, tangent, uv and color, as decimals.")
+			var asBytes = input.kind == Ez.GPU.NumberKind.byteUnit
+			if channel == MeshChannel.none or (input.kind != Ez.GPU.NumberKind.decimal and !asBytes) {
+				fault Problem("The shader takes `name` in a vertex, which a model file does not give ('`path`'). It gives position, normal, tangent, uv and color, as decimals or as an RGBA.")
 			}
-			fillChannel(mesh, channel, vertexBlock.items, vertexSize, UInt32::input.offset, input.count)
+			fillChannel(mesh, channel, vertexBlock.items, vertexSize, UInt32::input.offset, input.count, asBytes)
 		}
 		
 		for i = UInt32.countTo(mesh.faceCount)
@@ -171,12 +172,12 @@ aspect MeshInstance3D
 	}
 }
 
-# A vertex of the presets: a place, and a color whose parts go from 0 to 255.
-func colored(x Num, y Num, z Num, r Num, g Num, b Num) Shaders.VertColor.Vertex
+# A vertex of the presets: a place and a solid color.
+func colored(x Num, y Num, z Num, r UInt8, g UInt8, b UInt8) Shaders.VertColor.Vertex
 {
 	var vertex Shaders.VertColor.Vertex
 	vertex.position = Vec3(x, y, z)
-	vertex.color = Vec4(r / 255.0, g / 255.0, b / 255.0, 1.0)
+	vertex.color = RGBA(r, g, b)
 	return vertex
 }
 

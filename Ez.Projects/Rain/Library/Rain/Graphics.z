@@ -52,6 +52,7 @@ func vertexFormatOf(input Ez.GPU.VertexInput) SDL.GPUVertexElementFormat
 		if input.count == 3 { return SDL.GPUVertexElementFormat.uint3 }
 		return SDL.GPUVertexElementFormat.uint4
 	}
+	if input.kind == Ez.GPU.NumberKind.byteUnit { return SDL.GPUVertexElementFormat.ubyte4_norm }
 	if input.count == 1 { return SDL.GPUVertexElementFormat.float }
 	if input.count == 2 { return SDL.GPUVertexElementFormat.float2 }
 	if input.count == 3 { return SDL.GPUVertexElementFormat.float3 }
