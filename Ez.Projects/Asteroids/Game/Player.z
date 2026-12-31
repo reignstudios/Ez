@@ -8,6 +8,8 @@ struct Flight
 	var me.throttle Num
 	var me.firing Bool
 	var me.boosting Bool
+	var me.gunWait Num              # Until the guns may fire again.
+	var me.gunLeft Bool             # Which gun fires next.
 
 	init()
 	{
@@ -19,6 +21,8 @@ struct Flight
 		me.throttle = 0
 		me.firing = false
 		me.boosting = false
+		me.gunWait = 0
+		me.gunLeft = true
 	}
 }
 

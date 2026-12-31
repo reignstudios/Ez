@@ -1,4 +1,8 @@
 def capacity UInt32 = 256
+def rate Num = 12                   # Shots a second while the trigger is held, from the two guns in turn.
+def gunSide Num = 0.9               # How far each gun is from the middle of the ship,
+def gunAhead Num = 1.0              # and how far ahead of it.
+def speed Num = 200
 
 struct Shot
 {
@@ -10,23 +14,38 @@ struct Shot
 func update(
 	pool SmokeTrail.Trail,
 	command SDL.GPUCommandBuffer*,
-	flight Player.Flight,
+	ref flight Player.Flight,
 	dt Num,
 	shots Shot[],
 	removed UInt32)
 {
-	if flight.firing { pool.remainder += 6 * dt }
+	# The guns are ready again one shot's time after the last. So the first shot leaves when the trigger is
+	# pulled, and pulling it fast gives no more shots than holding it. While it is held, what a frame ran
+	# over is taken off the next wait, which keeps the shots even.
+	var count UInt32 = 0
+	flight.gunWait -= dt
+	if flight.firing {
+		if flight.gunWait <= 0 {
+			count = 1
+			flight.gunWait = (flight.gunWait + 1 / rate).max(0)
+		}
+	}
+	else flight.gunWait < 0 { flight.gunWait = 0 }
 	
-	var count = UInt32::pool.remainder
-	pool.remainder = pool.remainder - count
 	pool.elapsed = pool.elapsed + dt
 	
 	var basis = flight.basis
 	var forward = basis.z
 	var position = flight.position
 	var velocity = flight.velocity
-	var origin = Vec4(position + forward)
-	var motion = Vec4(velocity + forward * 200.0)
+	
+	# The left gun and the right one, in turn.
+	var side Num = gunSide
+	if flight.gunLeft { side = -gunSide }
+	if count != 0 { flight.gunLeft = !flight.gunLeft }
+	
+	var origin = Vec4(position + forward * gunAhead + basis.x * side)
+	var motion = Vec4(velocity + forward * speed)
 	var rotation = Vec4(
 		basis.y.z.atan(basis.z.z),
 		-basis.x.z.min(1).max(-1).asin(),
