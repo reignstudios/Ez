@@ -64,6 +64,51 @@ aspect Boulder
 	}
 }
 
+# The rock a ship is locked onto, or nil: the one it aims at.
+aspect Target
+{
+	ref me.rock Rock!
+	
+	init() { me.rock = nil }
+}
+
+# The rock of at least a size that is nearest to a place, or nil when there is none.
+func nearest(from Vec3, least Num) Rock!
+{
+	ref found Rock! = nil
+	var best Num = 1000000000000.0
+	all rock Rock {
+		if rock.scale.value >= least {
+			var distance = (rock.body.position - from).dot()
+			if distance < best {
+				best = distance
+				found = rock
+			}
+		}
+	}
+	return found
+}
+
+# The rock most nearly straight ahead of a place, no farther than `reach` and within `spread` of the
+# way ahead, as the cosine of an angle. Nil when there is none.
+func ahead(from Vec3, forward Vec3, reach Num, spread Num) Rock!
+{
+	ref found Rock! = nil
+	var best Num = spread
+	all rock Rock {
+		var away = rock.body.position - from
+		var distance = away.dot().sqrt()
+		if distance < reach and distance > 0.001 {
+			var facing = away.dot(forward) / distance
+			if facing > best {
+				best = facing
+				found = rock
+			}
+		}
+	}
+	return found
+}
+
 # Weak points. A rock of `weakFrom` or more is far too tough to wear down, and has two or three plates on
 # its surface where a shot counts for many. They stand in for the cracks such a rock is to have.
 def weakFrom Num = 8.5

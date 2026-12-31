@@ -10,6 +10,7 @@ struct Flight
 	var me.boosting Bool
 	var me.gunWait Num              # Until the guns may fire again.
 	var me.gunLeft Bool             # Which gun fires next.
+	var me.lockWait Num             # Until it looks for a rock to lock onto again.
 
 	init()
 	{
@@ -23,6 +24,7 @@ struct Flight
 		me.boosting = false
 		me.gunWait = 0
 		me.gunLeft = true
+		me.lockWait = 0
 	}
 }
 
@@ -42,15 +44,21 @@ def turnDrag = 4.0                  # and its spin: this is what steadies it aft
 entity Hull Physics.Driven3D
 {
 	var me.miner Game.Gems.Miner     # It takes the gems it comes near.
+	var me.target Game.Rocks.Target  # The rock it is locked onto. Nothing uses the player's yet.
 	
 	init(position Vec3)
 	{
 		me.miner = Game.Gems.Miner()
+		me.target = Game.Rocks.Target()
 		me.base(Physics.boxBody(position, Vec3(hullWidth * 0.5, hullHeight * 0.5, hullLength * 0.5), Physics.Kind.moving, hullDensity))
 		me.setDamping(drag, turnDrag)
 		me.setFast(true)
 	}
 }
+
+def lockEvery = 0.25                # Seconds between two looks for a rock to lock onto,
+def lockReach = 200.0               # how far away it may be,
+def lockSpread = 0.9                # and how far off the nose, as the cosine of the angle.
 
 def cameraHeight = 1.5
 def cameraDistance = 6.0
@@ -127,6 +135,13 @@ func follow(ref flight Flight, hull Hull, dt Num)
 	flight.basis = hull.place.basis
 	flight.velocity = hull.velocity()
 	flight.turnRate = hull.spin()
+	
+	# The lock: the rock most nearly ahead, looked for a few times a second.
+	flight.lockWait -= dt
+	if flight.lockWait <= 0 {
+		flight.lockWait = lockEvery
+		hull.target.rock = Game.Rocks.ahead(flight.position, flight.basis.z, lockReach, lockSpread)
+	}
 	
 	var target =
 		flight.position -

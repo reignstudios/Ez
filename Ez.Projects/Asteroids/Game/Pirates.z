@@ -1,0 +1,191 @@
+using Rain
+using Ez.Math
+
+# Pirates: ships like the player's that are after the same gems. A pirate locks onto the nearest rock
+# worth breaking, holds off it and shoots it apart, flies to the gems that come out, and shoots at the
+# player who comes near. It is steered as the player's ship is, by the forces of its engines, but its
+# engines push any way, where the player's push ahead only.
+
+def count Int32 = 3
+def spawnAway Num = 170             # How far from the player's spawn point each pirate has its own.
+
+def thrustPower Num = 16            # Units a second each second.
+def cruise Num = 26                 # The speed it flies at when its goal is far.
+def turnPower Num = 9               # Angle a second each second, at most.
+def turnGain Num = 16               # How eagerly it turns to its goal,
+def turnHold Num = 5                # and how hard it brakes the turn.
+
+def worthBreaking Num = 2           # It leaves smaller rocks alone.
+def holdOff Num = 30                # How far from a rock's surface it stays while it shoots,
+def fireReach Num = 110             # how far it shoots,
+def fireRate Num = 4                # how many shots a second,
+def aim Num = 0.7                   # and how much of the goal's width its nose may be off then.
+def gemReach Num = 80               # A gem this near comes before any rock.
+def playerReach Num = 70            # The player this near comes before everything.
+def playerHoldOff Num = 25
+def playerSize Num = 1.5            # How wide the player's ship is to its aim.
+def thinkEvery Num = 1.5            # Seconds between two looks for a nearer rock.
+
+# What a pirate is doing, and its guns.
+aspect Brain
+{
+	var me.goal Vec3                # Where it flies to and what its nose turns to,
+	var me.goalMotion Vec3          # and how that moves.
+	var me.holdOff Num              # How far from the goal it stops.
+	var me.size Num                 # How wide the goal is, from its middle.
+	var me.shooting Bool            # Whether the goal is something to shoot.
+	var me.thinkWait Num
+	var me.gunWait Num
+	var me.gunLeft Bool
+	var me.fireNow Bool             # A shot leaves this frame (`fire`).
+	
+	init()
+	{
+		me.goal = Vec3.zero
+		me.goalMotion = Vec3.zero
+		me.holdOff = 0
+		me.size = 0
+		me.shooting = false
+		me.thinkWait = 0
+		me.gunWait = 0
+		me.gunLeft = true
+		me.fireNow = false
+	}
+}
+
+entity Pirate Physics.Driven3D
+{
+	var me.miner Game.Gems.Miner
+	var me.target Game.Rocks.Target
+	var me.brain Brain
+	
+	init(position Vec3)
+	{
+		me.miner = Game.Gems.Miner()
+		me.target = Game.Rocks.Target()
+		me.brain = Brain()
+		me.base(Physics.boxBody(
+			position,
+			Vec3(Player.hullWidth * 0.5, Player.hullHeight * 0.5, Player.hullLength * 0.5),
+			Physics.Kind.moving,
+			Player.hullDensity
+		))
+		me.setDamping(Player.drag, Player.turnDrag)
+		me.setFast(true)
+	}
+}
+
+# The pirates, each at a spawn point of its own around `center`.
+func arrive(center Vec3)
+{
+	for i = Int32.countTo(count) {
+		var angle = Num::i * 6.283185 / Num::count + 0.6
+		var place = center + Vec3(angle.cos() * spawnAway, 0, angle.sin() * spawnAway)
+		Game.Spawns.Point(place)
+		Pirate(place)
+	}
+}
+
+# Each pirate chooses its goal and sets its engines. `player` is where the player's ship is, and
+# `playerMotion` how it moves.
+func think(dt Num, player Vec3, playerMotion Vec3)
+{
+	all pirate Pirate {
+		var position = pirate.body.position
+		var basis = Basis3D(pirate.body.rotation)
+		
+		# A nearer rock is looked for now and then, and at once when the one it had is gone.
+		pirate.brain.thinkWait -= dt
+		ref locked = pirate.target.rock
+		if locked == nil or pirate.brain.thinkWait <= 0 {
+			pirate.brain.thinkWait = thinkEvery
+			pirate.target.rock = Game.Rocks.nearest(position, worthBreaking)
+		}
+		
+		# The goal: the player when near, else a gem when near, else the rock.
+		var gem = Vec3.zero
+		ref rock = pirate.target.rock
+		if (player - position).dot() < playerReach * playerReach {
+			pirate.brain.goal = player
+			pirate.brain.goalMotion = playerMotion
+			pirate.brain.holdOff = playerHoldOff
+			pirate.brain.size = playerSize
+			pirate.brain.shooting = true
+		}
+		else Game.Gems.nearest(position, gemReach, gem) {
+			pirate.brain.goal = gem
+			pirate.brain.goalMotion = Vec3.zero
+			pirate.brain.holdOff = 0
+			pirate.brain.shooting = false
+		}
+		else rock {
+			pirate.brain.goal = rock.body.position
+			pirate.brain.goalMotion = rock.velocity()
+			pirate.brain.holdOff = rock.scale.value + holdOff
+			pirate.brain.size = rock.scale.value
+			pirate.brain.shooting = true
+		}
+		else {
+			pirate.brain.goal = position
+			pirate.brain.goalMotion = Vec3.zero
+			pirate.brain.holdOff = 0
+			pirate.brain.shooting = false
+		}
+		
+		var away = pirate.brain.goal - position
+		var distance = away.dot().sqrt()
+		var way = basis.z
+		if distance > 0.001 { way = away * (1 / distance) }
+		
+		# The engines: toward the goal until `holdOff` from it, and back when nearer.
+		var wanted = way * ((distance - pirate.brain.holdOff) * 0.8).min(cruise).max(-cruise * 0.5)
+		var push = (wanted + pirate.brain.goalMotion - pirate.velocity()) * 2.0
+		var strength = push.dot().sqrt()
+		if strength > thrustPower { push = push * (thrustPower / strength) }
+		
+		# The turn: the nose goes the short way round to the goal. A goal that moves across its view
+		# sweeps round it, and the nose is to turn as fast as that: the turning is braked to that rate,
+		# and what the ship's own drag takes from it is put back.
+		var velocity = pirate.velocity()
+		var sweep = Vec3.zero
+		if distance > 1 { sweep = way.cross(pirate.brain.goalMotion - velocity) * (1 / distance) }
+		var turn = basis.z.cross(way) * turnGain + (sweep - pirate.spin()) * turnHold + sweep * Player.turnDrag
+		var turning = turn.dot().sqrt()
+		if turning > turnPower { turn = turn * (turnPower / turning) }
+		pirate.steer(push, Vec3(turn.dot(basis.x), turn.dot(basis.y), turn.dot(basis.z)))
+		
+		# The guns: when the goal is one to shoot, near enough, and the nose is on it. How far the nose
+		# is off is the sine of the angle, which is that part of the distance at the goal.
+		pirate.brain.gunWait = (pirate.brain.gunWait - dt).max(0)
+		pirate.brain.fireNow = false
+		var off = basis.z.cross(way).dot().sqrt() * distance
+		var onGoal = basis.z.dot(way) > 0 and off < pirate.brain.size * aim
+		if pirate.brain.shooting and distance < fireReach and onGoal and pirate.brain.gunWait <= 0 {
+			pirate.brain.gunWait = 1 / fireRate
+			pirate.brain.fireNow = true
+		}
+	}
+}
+
+# The shots the pirates decided on in `think` leave, into the pool they share.
+func fire(pool SmokeTrail.Trail, command SDL.GPUCommandBuffer*, shots Laser.Shot[])
+{
+	all pirate Pirate {
+		if pirate.brain.fireNow {
+			pirate.brain.fireNow = false
+			
+			var basis = pirate.place.basis
+			var side = Laser.gunSide
+			if pirate.brain.gunLeft { side = -Laser.gunSide }
+			pirate.brain.gunLeft = !pirate.brain.gunLeft
+			
+			Laser.fire(
+				pool, command, shots,
+				pirate.place.position + basis.z * Laser.gunAhead + basis.x * side,
+				pirate.velocity() + basis.z * Laser.speed,
+				basis,
+				pirate.body.handle
+			)
+		}
+	}
+}

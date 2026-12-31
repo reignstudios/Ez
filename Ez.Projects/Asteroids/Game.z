@@ -14,6 +14,7 @@ var rockDraw IndirectDraw                       # A draw for each level, with ho
 var dust DustField.Dust
 var smoke SmokeTrail.Trail
 var lasers SmokeTrail.Trail
+var pirateLasers SmokeTrail.Trail
 var debris SmokeTrail.Trail
 
 init main()
@@ -36,6 +37,7 @@ init main()
 	dust = DustField.Dust()
 	smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount)
 	lasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
+	pirateLasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
 	debris = SmokeTrail.Trail(Shaders.RockDust, RockDust.capacity)
 	
 	flightLoop()
@@ -63,10 +65,15 @@ func flightLoop()
 	var shotBlock = Block<Laser.Shot>(Laser.capacity)
 	var shots Laser.Shot[] = shotBlock.items
 	
+	# The pirates fire into a pool of their own, drawn in their color.
+	var pirateShotBlock = Block<Laser.Shot>(Laser.capacity)
+	var pirateShots Laser.Shot[] = pirateShotBlock.items
+	
 	var moreRocks = Input.KeyBind("More rocks")
 	moreRocks.map(Input.Key.enter)
 	
 	Spawns.Point(flight.position)
+	Pirates.arrive(flight.position)
 	Rocks.scatter(flight.camera)
 	Crates.stack(flight.position + flight.basis.z * 60.0)
 	ref hull = Player.Hull(flight.position)
@@ -99,6 +106,7 @@ func flightLoop()
 		# The engines are set, the world moves everything, and the ship and the camera are where that
 		# leaves them.
 		Player.steer(flight, hull, controls)
+		Pirates.think(dt, flight.position, flight.velocity)
 		Rocks.wrapAround(flight.camera)
 		Physics.update(dt)
 		Player.follow(flight, hull, dt)
@@ -121,7 +129,18 @@ func flightLoop()
 		var radius Num = 0.0
 		var impact = Vec3.zero
 		var impactMotion = Vec3.zero
-		var removed = updateHits(shots, dt, hull.body.handle, burst, radius, impact, impactMotion)
+		var removed = updateHits(shots, dt, burst, radius, impact, impactMotion)
+		
+		# The pirates' shots. One rock's dust is shown in a frame: the player's when both broke one.
+		var pirateBurst = Vec3.zero
+		var pirateRadius Num = 0.0
+		var pirateImpact = Vec3.zero
+		var pirateImpactMotion = Vec3.zero
+		var pirateRemoved = updateHits(pirateShots, dt, pirateBurst, pirateRadius, pirateImpact, pirateImpactMotion)
+		if radius <= 0 {
+			burst = pirateBurst
+			radius = pirateRadius
+		}
 		fitRocks(Rocks.alive) # A rock that broke left more of them.
 		var shipModel = Mat4(flight.position, flight.basis)
 		
@@ -151,7 +170,18 @@ func flightLoop()
 			)
 		}
 		
-		Laser.update(lasers, step.commandBuffer, flight, dt, shots, removed)
+		if pirateRemoved != 0 {
+			smoke.dispatch(
+				step.commandBuffer, 0, 8, 0,
+				Vec4(pirateImpact.x, pirateImpact.y, pirateImpact.z, 0),
+				Vec4(pirateImpactMotion.x, pirateImpactMotion.y, pirateImpactMotion.z, 0),
+				Vec4(0, 0, 0, 0)
+			)
+		}
+		
+		Laser.update(lasers, step.commandBuffer, flight, dt, shots, removed, hull.body.handle)
+		Laser.step(pirateLasers, step.commandBuffer, dt, pirateRemoved)
+		Pirates.fire(pirateLasers, step.commandBuffer, pirateShots)
 		
 		var debrisCount UInt32 = 0
 		if radius > 0 { debrisCount = 32 }
@@ -165,6 +195,12 @@ func flightLoop()
 		
 		useMesh(step, pass, mesh, viewProjection, Vec4(0.43, 0.75, 1, 1), shipModel, 0)
 		SDL.drawGPUIndexedPrimitives(pass.renderPass, mesh.indexCount, 1, 0, 0, 0)
+		
+		# The pirates fly the player's ship, in red.
+		all pirate Pirates.Pirate {
+			useMesh(step, pass, mesh, viewProjection, Vec4(1, 0.3, 0.25, 1), Mat4(pirate.place.position, pirate.place.basis), 0)
+			SDL.drawGPUIndexedPrimitives(pass.renderPass, mesh.indexCount, 1, 0, 0, 0)
+		}
 		
 		all crate Crates.Crate {
 			var crateModel = Mat4(crate.place.position, crate.place.basis, Vec3(Crates.halfSize))
@@ -210,6 +246,11 @@ func flightLoop()
 		SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, laserInstances, 1)
 		
 		useMesh(step, pass, projectile, viewProjection, Vec4(0, 1, 0, 1), shipModel, 3)
+		SDL.drawGPUIndexedPrimitives(pass.renderPass, projectile.indexCount, Laser.capacity, 0, 0, 0)
+		
+		var pirateLaserInstances = pirateLasers.instances.gpu
+		SDL.bindGPUVertexStorageBuffers(pass.renderPass, 0, pirateLaserInstances, 1)
+		useMesh(step, pass, projectile, viewProjection, Vec4(1, 0.2, 0.1, 1), shipModel, 3)
 		SDL.drawGPUIndexedPrimitives(pass.renderPass, projectile.indexCount, Laser.capacity, 0, 0, 0)
 		drawParticles(step, pass, smoke, viewProjection, Vec4(1, 1, 1, 1), 0.3)
 		drawParticles(step, pass, debris, viewProjection, Vec4(1, 1, 1, 1), 1.5)
@@ -343,7 +384,6 @@ func drawParticles(step RenderStep, pass RenderPass, smoke SmokeTrail.Trail, pro
 func updateHits(
 	shots Laser.Shot[],
 	dt Num,
-	ship Physics.BodyHandle,            # The ship's own box, which its shots pass.
 	ref burst Vec3,
 	ref radius Num,
 	ref impact Vec3,
@@ -362,7 +402,7 @@ func updateHits(
 			
 			if removed == 0 and lengthSquared > 0 {
 				var met Physics.RayHit
-				if Physics.castRay(origin, travel, Crates.shotRadius, Spawns.shotMeets, met) and !(met.body == ship) {
+				if Physics.castRay(origin, travel, Crates.shotRadius, Spawns.shotMeets, met) and !(met.body == shot.owner) {
 					# The shot ends on the body it meets, and pushes it there: as hard as `shotPush`, a light
 					# body no faster than `shotKick`, and a heavy one at least by `shotFelt`.
 					removed = i + 1

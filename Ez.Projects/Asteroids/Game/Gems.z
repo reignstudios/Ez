@@ -85,3 +85,21 @@ func update(dt Num)
 		}
 	}
 }
+
+# Whether a gem is within `reach` of a place. `at` is where the nearest one is.
+func nearest(from Vec3, reach Num, ref at Vec3) Bool
+{
+	var best = reach * reach
+	var any = false
+	var found = Vec3.zero
+	all gem Gem {
+		var distance = (gem.place.position - from).dot()
+		if distance < best {
+			best = distance
+			found = gem.place.position
+			any = true
+		}
+	}
+	if any { at[] = found }
+	return any
+}
