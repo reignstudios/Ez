@@ -78,7 +78,13 @@ struct BodyHandle
 		return id
 	}
 	
-	func me == (other BodyHandle) Bool { return me.index == other.index and me.generation == other.generation and me.world == other.world }
+	func me == (other BodyHandle) Bool
+	{
+		return
+			me.index == other.index and
+			me.generation == other.generation and
+			me.world == other.world
+	}
 }
 
 # A body of the world, as an aspect: what Box3D simulates, and where it was after the last two steps.
@@ -288,6 +294,7 @@ func boxBody(position Vec3, halfSize Vec3, kind Kind, density Num) BodyHandle
 	var shape = B3.defaultShapeDef()
 	shape.density = density
 	shape.baseMaterial.friction = 0.3
+	
 	B3.createHullShape(id, shape, hull.hull)
 	return BodyHandle(id)
 }
@@ -301,9 +308,11 @@ func ballBody(position Vec3, radius Num, kind Kind, density Num) BodyHandle
 	var ball B3.Sphere
 	ball.center = B3.Vec3(0, 0, 0)
 	ball.radius = radius
+	
 	var shape = B3.defaultShapeDef()
 	shape.density = density
 	shape.baseMaterial.friction = 0.3
+	
 	B3.createSphereShape(id, shape, ball)
 	return BodyHandle(id)
 }
@@ -398,8 +407,10 @@ func castRay(origin Vec3, travel Vec3, radius Num, ref hit RayHit) Bool
 	var along = travel * (1.0 / length)
 	var other = Vec3(0, 1, 0)
 	if along.y.abs() > 0.9 { other = Vec3(1, 0, 0) }
+	
 	var side = along.cross(other)
 	side = side * (radius / side.dot().sqrt())
+	
 	var up = along.cross(side)
 	
 	var any = false

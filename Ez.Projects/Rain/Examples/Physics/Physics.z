@@ -159,7 +159,12 @@ func render()
 	drawBox(step, pass, camera.viewPort, groundBox, Vec3(groundSize, 10.0, groundSize))
 	
 	# Dynamic bodies.
-	all box Body3D { if box != groundBox { drawBox(step, pass, camera.viewPort, box, Vec3.one) } }
+	all box Body3D
+	{
+		if box != groundBox {
+			drawBox(step, pass, camera.viewPort, box, Vec3.one)
+		}
+	}
 	
 	pass.end()
 	step.submit()
