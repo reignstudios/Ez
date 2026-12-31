@@ -37,6 +37,7 @@ aspect Boulder
 {
 	var me.hits UInt32              # What the shots that hit it came to, since it was placed.
 	var me.kind UInt32              # Which kind of rock, from 0.
+	var me.gems UInt32              # How many gems are inside. They come out when it breaks.
 	
 	# Its weak points: ways from its middle to its surface, as the rock is turned. Only the largest have any.
 	var me.weakPoints UInt32
@@ -48,6 +49,7 @@ aspect Boulder
 	{
 		me.hits = 0
 		me.kind = kind
+		me.gems = 0
 		me.weakPoints = 0
 		me.weak0 = Vec3.zero
 		me.weak1 = Vec3.zero
@@ -142,7 +144,8 @@ func scatter(center Vec3)
 {
 	for i = UInt32.countTo(count) {
 		var radius = randomRange(0.5, 10)
-		Rock(clusterPlace(center, radius), radius, randomKind())
+		ref rock = Rock(clusterPlace(center, radius), radius, randomKind())
+		rock.boulder.gems = Game.Gems.inside(radius)
 	}
 	alive += count
 }
@@ -242,14 +245,17 @@ func toughness(radius Num) UInt32
 }
 
 # Breaks a rock: it ends, and two to four smaller ones of its kind take its place and part. Together they
-# are about as much rock as it was. A rock too small for pieces only ends.
+# are about as much rock as it was. A rock too small for pieces only ends. Its gems come out either way,
+# and the pieces hold none.
 func shatter(rock Rock)
 {
 	var center = rock.body.position
 	var radius = rock.scale.value
 	var kind = rock.boulder.kind
 	var motion = rock.velocity()
+	var gems = rock.boulder.gems
 	destroy(rock)
+	Game.Gems.release(gems, center, radius, motion)
 	
 	var pieces = 2 + UInt32::(SDL.randf() * 3).min(2)
 	var size = radius * (1 / Num::pieces).pow(1.0 / 3.0)

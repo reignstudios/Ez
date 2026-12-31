@@ -70,6 +70,7 @@ func flightLoop()
 	Rocks.scatter(flight.camera)
 	Crates.stack(flight.position + flight.basis.z * 60.0)
 	ref hull = Player.Hull(flight.position)
+	var gemsShown UInt32 = 0            # The count in the title of the window, until there is text on the screen.
 	
 	# Game loop.
 	for {
@@ -101,6 +102,12 @@ func flightLoop()
 		Rocks.wrapAround(flight.camera)
 		Physics.update(dt)
 		Player.follow(flight, hull, dt)
+		
+		Gems.update(dt)
+		if hull.miner.gems != gemsShown {
+			gemsShown = hull.miner.gems
+			SDL.setWindowTitle(Rain.context.window, "Asteroids - Gems: `gemsShown`")
+		}
 		
 		def lookDis = 6.0
 		var lookOff = flight.basis.z * lookDis
@@ -162,6 +169,12 @@ func flightLoop()
 		all crate Crates.Crate {
 			var crateModel = Mat4(crate.place.position, crate.place.basis, Vec3(Crates.halfSize))
 			useMesh(step, pass, crateMesh, viewProjection, Vec4(0.9, 0.6, 0.25, 1), crateModel, 0)
+			SDL.drawGPUIndexedPrimitives(pass.renderPass, crateMesh.indexCount, 1, 0, 0, 0)
+		}
+		
+		# Gems glow.
+		all gem Gems.Gem {
+			useMesh(step, pass, crateMesh, viewProjection, Vec4(1, 0.25, 0.9, 1), gem.model(), 4)
 			SDL.drawGPUIndexedPrimitives(pass.renderPass, crateMesh.indexCount, 1, 0, 0, 0)
 		}
 		

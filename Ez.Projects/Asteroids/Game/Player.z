@@ -41,8 +41,11 @@ def turnDrag = 4.0                  # and its spin: this is what steadies it aft
 
 entity Hull Physics.Driven3D
 {
+	var me.miner Game.Gems.Miner     # It takes the gems it comes near.
+	
 	init(position Vec3)
 	{
+		me.miner = Game.Gems.Miner()
 		me.base(Physics.boxBody(position, Vec3(hullWidth * 0.5, hullHeight * 0.5, hullLength * 0.5), Physics.Kind.moving, hullDensity))
 		me.setDamping(drag, turnDrag)
 		me.setFast(true)

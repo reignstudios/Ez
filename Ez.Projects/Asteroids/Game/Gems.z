@@ -1,0 +1,87 @@
+using Rain
+using Ez.Math
+
+# Gems: what a rock is broken for. About one rock in four holds some, and they come out when it breaks.
+# A gem is not a body of the physics world: it drifts, slows down, and passes through everything. A ship
+# that comes near draws it in, and one that reaches it takes it.
+
+def chance Num = 0.25               # Of the rocks, how many hold gems.
+def size Num = 0.4                  # Half the width of a gem.
+def partSpeed Num = 5               # How fast they leave the rock,
+def slowing Num = 1.5               # and how fast they lose that speed.
+def pullReach Num = 16              # A ship this near draws a gem to it,
+def pullPower Num = 90              # this hard,
+def takeReach Num = 2.5             # and takes it this near.
+
+# What takes gems: a ship. It counts the ones it took.
+aspect Miner
+{
+	var me.gems UInt32
+	
+	init() { me.gems = 0 }
+}
+
+entity Gem Movable3D
+{
+	init(position Vec3, velocity Vec3)
+	{
+		me.base()
+		me.place.position = position
+		me.motion.linearVelocity = velocity
+		me.motion.angularVelocity = Rocks.randomVector(-3, 3)
+	}
+	
+	# To draw a cube from -1 to 1 as it.
+	func me.model() Mat4
+	{
+		return Mat4(me.place.position, me.place.basis, Vec3(size))
+	}
+}
+
+# How many gems a new rock of a size holds: none for three rocks in four, and more in a large rock.
+func inside(radius Num) UInt32
+{
+	if SDL.randf() >= chance { return 0 }
+	return UInt32::(1 + radius * 0.5).min(6)
+}
+
+# The gems of a rock that broke at `center`, moving as it did and parting.
+func release(count UInt32, center Vec3, radius Num, motion Vec3)
+{
+	for i = UInt32.countTo(count) {
+		var way = Rocks.randomWay()
+		Gem(center + way * (radius * 0.5), motion + way * partSpeed)
+	}
+}
+
+# Moves the gems, draws the ones near a miner to it, and gives it the ones it reached.
+func update(dt Num)
+{
+	all gem Gem {
+		var position = gem.place.position
+		var velocity = gem.motion.linearVelocity * (1 - slowing * dt).max(0)
+		var taken = false
+		
+		all miner Miner, at WorldPlace3D {
+			var away = at.position - position
+			var distance = away.dot().sqrt()
+			if distance < takeReach and !taken {
+				miner.gems += 1
+				taken = true
+			}
+			else distance < pullReach {
+				# Harder the nearer it is, so a gem does not circle the ship.
+				velocity += away * (pullPower * dt / distance.max(1))
+			}
+		}
+		
+		if taken {
+			free gem
+		}
+		else {
+			gem.motion.linearVelocity = velocity
+			gem.place.position = position + velocity * dt
+			gem.place.basis = Rocks.turned(gem.place.basis, gem.motion.angularVelocity, dt)
+		}
+	}
+}
