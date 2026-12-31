@@ -5,7 +5,7 @@ using Ez.Math
 # A gem is not a body of the physics world: it drifts, slows down, and passes through everything. A ship
 # that comes near draws it in, and one that reaches it takes it.
 
-def chance Num = 0.25               # Of the rocks, how many hold gems.
+def chance Num = 0.6                # Of the rocks, how many hold gems.
 def size Num = 0.4                  # Half the width of a gem.
 def partSpeed Num = 5               # How fast they leave the rock,
 def slowing Num = 1.5               # and how fast they lose that speed.
@@ -43,7 +43,7 @@ entity Gem Movable3D
 	}
 }
 
-# How many gems a new rock of a size holds: none for three rocks in four, and more in a large rock.
+# How many gems a new rock of a size holds: none for some (`chance`), and more in a large rock.
 func inside(radius Num) UInt32
 {
 	if SDL.randf() >= chance { return 0 }

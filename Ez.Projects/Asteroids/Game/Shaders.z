@@ -236,7 +236,7 @@ module Lasers Ez.GPU.Shader
 # The smoke behind the ship: puffs that drift and shrink.
 module Smoke Ez.GPU.Shader
 {
-	var step SmokeTrail.SmokeUniforms # timing: seconds, elapsed.
+	var step SmokeTrail.SmokeUniforms # timing: seconds, elapsed, how much larger than a puff of the trail.
 	var instances Ez.GPU.Buffer<Instance>
 	var states Ez.GPU.Buffer<State>
 
@@ -255,7 +255,7 @@ module Smoke Ez.GPU.Shader
 			var offset = Vec3(spread(seed + 3.0), spread(seed + 4.0), spread(seed + 5.0)) * 0.08
 			var drift = Vec3(spread(seed + 6.0), hash(seed + 7.0), spread(seed + 8.0)) * 1.2
 
-			instance.positionScale = Vec4(step.position.xyz + offset, 0.45 + hash(seed + 2.0) * 0.25)
+			instance.positionScale = Vec4(step.position.xyz + offset, (0.45 + hash(seed + 2.0) * 0.25) * (1.0 + step.timing.z))
 			instance.rotation = Vec4(0.0, 0.0, 0.0, 0.0)
 			state.velocityAge = Vec4(step.velocity.xyz * 0.15 + drift, 0.0)
 			state.state = Vec4(0.8 + hash(seed + 1.0) * 0.8, 0.0, 0.0, 0.0)
@@ -269,7 +269,9 @@ module Smoke Ez.GPU.Shader
 # The dust of a broken rock: thrown outward from a ball of the rock's size.
 module RockDust Ez.GPU.Shader
 {
-	var step SmokeTrail.SmokeUniforms # timing: seconds, elapsed, the radius of the rock.
+	# timing: seconds, elapsed, the radius of the rock. rotation: a way the pieces lean (xyz) and how much (w);
+	# at 0 they part every way.
+	var step SmokeTrail.SmokeUniforms
 	var instances Ez.GPU.Buffer<Instance>
 	var states Ez.GPU.Buffer<State>
 
@@ -289,8 +291,12 @@ module RockDust Ez.GPU.Shader
 			var toward = Vec3(spread(seed + 3.0), spread(seed + 4.0), spread(seed + 5.0))
 			toward = toward * (1.0 / toward.length())
 			var offset = toward * (hash(seed + 6.0) * radius)
+			toward = toward + step.rotation.xyz * step.rotation.w
+			toward = toward * (1.0 / toward.length().max(0.001))
 
-			instance.positionScale = Vec4(step.position.xyz + offset, 0.75 + hash(seed + 2.0) * 0.35)
+			# The pieces of a large rock are large.
+			var size = (1.0 + radius * 0.15).min(3.0)
+			instance.positionScale = Vec4(step.position.xyz + offset, (0.75 + hash(seed + 2.0) * 0.35) * size)
 			instance.rotation = Vec4(0.0, 0.0, 0.0, 0.0)
 			state.velocityAge = Vec4(step.velocity.xyz * 0.1 + toward * (4.0 + radius * 0.75), 0.0)
 			state.state = Vec4(0.9 + hash(seed + 1.0) * 0.9, 0.0, 0.0, 0.0)

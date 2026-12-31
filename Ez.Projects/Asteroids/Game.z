@@ -16,6 +16,8 @@ var smoke SmokeTrail.Trail
 var lasers SmokeTrail.Trail
 var pirateLasers SmokeTrail.Trail
 var debris SmokeTrail.Trail
+var sparks SmokeTrail.Trail             # What a weak point leaves when it is destroyed.
+def impactSize Num = 1.5                # How much larger the smoke of a shot that lands is than a puff of the trail.
 
 init main()
 {
@@ -39,6 +41,7 @@ init main()
 	lasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
 	pirateLasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
 	debris = SmokeTrail.Trail(Shaders.RockDust, RockDust.capacity)
+	sparks = SmokeTrail.Trail(Shaders.RockDust, 512)
 	
 	flightLoop()
 }
@@ -183,7 +186,7 @@ func flightLoop()
 		
 		if removed != 0 {
 			smoke.dispatch(
-				step.commandBuffer, 0, 8, 0,
+				step.commandBuffer, 0, 8, impactSize,
 				Vec4(impact.x, impact.y, impact.z, 0),
 				Vec4(impactMotion.x, impactMotion.y, impactMotion.z, 0),
 				Vec4(0, 0, 0, 0)
@@ -192,7 +195,7 @@ func flightLoop()
 		
 		if pirateRemoved != 0 {
 			smoke.dispatch(
-				step.commandBuffer, 0, 8, 0,
+				step.commandBuffer, 0, 8, impactSize,
 				Vec4(pirateImpact.x, pirateImpact.y, pirateImpact.z, 0),
 				Vec4(pirateImpactMotion.x, pirateImpactMotion.y, pirateImpactMotion.z, 0),
 				Vec4(0, 0, 0, 0)
@@ -208,6 +211,11 @@ func flightLoop()
 		if radius > 0 { debrisCount = 32 }
 		
 		RockDust.update(debris, step.commandBuffer, dt, debrisCount, radius, burst)
+		
+		# A weak point that was destroyed leaves sparks, out of the rock.
+		var sparkCount UInt32 = 0
+		if Rocks.takePlate() { sparkCount = 24 }
+		RockDust.update(sparks, step.commandBuffer, dt, sparkCount, Rocks.plateSize, Rocks.plateAt, Rocks.plateWay)
 		var pass = material.begin(step, true, true)
 		rockBatch.bindTo(pass, 0)
 		
@@ -286,6 +294,7 @@ func flightLoop()
 		SDL.drawGPUIndexedPrimitives(pass.renderPass, projectile.indexCount, Laser.capacity, 0, 0, 0)
 		drawParticles(step, pass, smoke, viewProjection, Vec4(1, 1, 1, 1), 0.3)
 		drawParticles(step, pass, debris, viewProjection, Vec4(1, 1, 1, 1), 1.5)
+		drawParticles(step, pass, sparks, viewProjection, Vec4(1, 0.85, 0.2, 1), 0.45)
 		
 		dust.draw(step.commandBuffer, pass.renderPass, viewProjection, right, up, environment)
 		pass.end()

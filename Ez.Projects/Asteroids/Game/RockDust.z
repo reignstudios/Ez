@@ -2,13 +2,22 @@ using Ez.Math
 
 def capacity UInt32 = 2048
 
+def lean Num = 1.6                  # How much the pieces keep to the way they are sent.
+
+# Moves the pieces of `pool` on by `dt` and adds `count` at `center`, which part every way.
 func update(pool SmokeTrail.Trail, command SDL.GPUCommandBuffer*, dt Num, count UInt32, radius Num, center Vec3)
+{
+	update(pool, command, dt, count, radius, center, Vec3.zero)
+}
+
+# The same, with pieces that leave the way `way` (of length 1) more than any other.
+func update(pool SmokeTrail.Trail, command SDL.GPUCommandBuffer*, dt Num, count UInt32, radius Num, center Vec3, way Vec3)
 {
 	pool.elapsed = pool.elapsed + dt
 	pool.dispatch(
 		command, dt, count, radius,
 		Vec4(center.x, center.y, center.z, 0),
 		Vec4(0, 0, 0, 0),
-		Vec4(0, 0, 0, 0)
+		Vec4(way.x, way.y, way.z, lean)
 	)
 }
