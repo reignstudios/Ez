@@ -179,6 +179,8 @@ The player is an asteroid miner: rocks are shot apart for the gems inside. Pirat
 	- The gun switch is on the right bumper (key `G`).
 	- Open: the target camera does not tilt to keep a target in view that is very near or very large, as the reference does for a ball overhead; nothing is locked onto again when a locked rock breaks; the outline of a thing the camera is inside is not drawn; controls are the ship's own whichever camera shows.
 
+14. **After the first play with targeting** (2026-12-31, done): while the ship is locked and not steered for 0.3 seconds its nose comes round to the target by itself, at no more than 2.5 (`Player.homeGain`, `homeMost`); Philip found the lock hard to fly without it. The ship turns at 7.5, was 6. A pirate has one gun in the middle and fires 4 a second, half the player's rate, as before. The pieces of a rock that breaks start touching and not inside each other (`Rocks.chunkWay`). They were never kept from meeting: there are no exemptions in the world. Box3D pushes two bodies that are inside each other apart at no more than 3 a second (`contactSpeed` of the world), which looked as if they did not meet.
+
 ### Fire points: how they are built now, and the choices (for Philip)
 
 Built ('Guns.z'): a ship has a `Guns` aspect at its root (rate, mode, trigger, which mount fires this frame) and a node for each mount, `var me.left as Guns.Mount { }`. `Mount` is a trait with a `WorldPlace3D`, a `LocalPlace3D` and a `Muzzle` aspect (its slot, its flash). `Rain.updatePlaces()` places the mounts from the ship. One loop decides for every ship (`all guns Guns`), one fires (`all muzzle Muzzle, place WorldPlace3D, up guns Guns`), one draws the flashes. The player's `Hull` has three mounts and a pirate two; nothing else differs.

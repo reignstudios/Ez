@@ -442,14 +442,39 @@ func shatter(rock Rock)
 	var size = radius * (1 / Num::pieces).pow(1.0 / 3.0)
 	if size < chunkSmallest { return }
 	
+	# They start around where the rock was, each touching the others and none inside another: two
+	# across from each other, three in a triangle, four at the corners of a tetrahedron, turned any way.
+	# Pieces that started inside each other would be pushed apart only slowly by the world, and look as
+	# if they did not meet.
+	var turn = turned(Basis3D(Quat(Norm3D.right, randomRange(0, 6.283185))), randomVector(0, 6.283185), 1)
+	var apart Num = 1.0
+	if pieces == 3 { apart = 1.1547 }
+	if pieces == 4 { apart = 1.2247 }
+	
 	for i = UInt32.countTo(pieces) {
-		var way = randomWay()
-		
-		# They start inside where the rock was, a little into each other, and the world pushes them apart.
-		ref chunk = Rock(center + way * (radius - size), size, kind)
+		var way = turn.transform(chunkWay(pieces, i))
+		ref chunk = Rock(center + way * (size * apart), size, kind)
 		chunk.setVelocity(motion + way * chunkSpeed)
 	}
 	alive += pieces
+}
+
+# The way from the middle to piece `which` of `pieces`, of length 1.
+func chunkWay(pieces UInt32, which UInt32) Vec3
+{
+	if pieces == 2 {
+		if which == 0 { return Vec3(1, 0, 0) }
+		return Vec3(-1, 0, 0)
+	}
+	if pieces == 3 {
+		if which == 0 { return Vec3(1, 0, 0) }
+		if which == 1 { return Vec3(-0.5, 0.866025, 0) }
+		return Vec3(-0.5, -0.866025, 0)
+	}
+	if which == 0 { return Vec3(0.57735, 0.57735, 0.57735) }
+	if which == 1 { return Vec3(0.57735, -0.57735, -0.57735) }
+	if which == 2 { return Vec3(-0.57735, 0.57735, -0.57735) }
+	return Vec3(-0.57735, -0.57735, 0.57735)
 }
 
 # A rock that leaves the field on one side comes back in on the other, so the field follows the camera.

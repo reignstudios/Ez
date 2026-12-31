@@ -21,7 +21,7 @@ def turnHold Num = 5                # and how hard it brakes the turn.
 def worthBreaking Num = 3.5         # It leaves smaller rocks alone.
 def holdOff Num = 30                # How far from a rock's surface it stays while it shoots,
 def fireReach Num = 110             # how far it shoots,
-def fireRate Num = 4                # how many shots a second,
+def fireRate Num = 4                # how many shots a second, from its one gun: half the player's (`Laser.rate`),
 def aim Num = 0.7                   # and how much of the goal's width its nose may be off then.
 def gemReach Num = 80               # A gem this near comes before any rock.
 def playerReach Num = 70            # The player this near comes before everything.
@@ -68,12 +68,12 @@ entity Pirate Physics.Driven3D
 	
 	# Its guns and their mounts ('Guns.z').
 	var me.guns Game.Guns.Guns
-	var me.left as Game.Guns.Mount { }
-	var me.right as Game.Guns.Mount { }
+	var me.middle as Game.Guns.Mount { }
 	
 	init(position Vec3)
 	{
 		me.guns = Game.Guns.Guns(fireRate, 1)
+		me.guns.mode = Game.Guns.Mode.single
 		me.miner = Game.Gems.Miner()
 		me.target = Game.Rocks.Target()
 		me.brain = Brain()
@@ -86,8 +86,7 @@ entity Pirate Physics.Driven3D
 		me.setDamping(Player.drag, Player.turnDrag)
 		me.setFast(true)
 		me.guns.owner = me.body.handle
-		me.left.set(Game.Guns.leftSlot, Vec3(-Game.Guns.side, 0, Game.Guns.ahead))
-		me.right.set(Game.Guns.rightSlot, Vec3(Game.Guns.side, 0, Game.Guns.ahead))
+		me.middle.set(Game.Guns.middleSlot, Vec3(0, 0, Game.Guns.ahead))
 		me.place.position = position    # Known at once, to what looks for a spawn point with no ship at it.
 	}
 }

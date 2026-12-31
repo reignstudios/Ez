@@ -108,7 +108,7 @@ func flightLoop()
 		
 		# The engines are set, the world moves everything, and the ship and the camera are where that
 		# leaves them.
-		Player.steer(flight, hull, controls)
+		Player.steer(flight, hull, controls, dt)
 		Pirates.comeBack(dt, flight.position)
 		Pirates.think(dt, flight.position, flight.velocity, flight.deadFor <= 0)
 		Guns.think(dt)

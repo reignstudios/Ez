@@ -11,6 +11,7 @@ struct Flight
 	var me.lockCamera Vec3          # The target camera: behind the ship as seen from what it is locked onto.
 	var me.lockPoint Vec3           # Where what it is locked onto is, followed smoothly.
 	var me.lockBlend Num            # From 0, the flight camera, to 1, the target camera.
+	var me.handsOff Num             # Seconds since the ship was last steered.
 	var me.throttle Num
 	var me.boosting Bool
 	var me.damage Num               # From 0, whole, to 1, destroyed. Every kind of hit adds its part.
@@ -29,6 +30,7 @@ struct Flight
 		me.lockCamera = me.camera
 		me.lockPoint = Vec3(0, 0, 6)
 		me.lockBlend = 0
+		me.handsOff = 0
 		me.throttle = 0
 		me.boosting = false
 		me.damage = 0
@@ -52,7 +54,7 @@ def awayFor Num = 5                 # Seconds until a destroyed ship comes back.
 
 def thrustPower = 18.0              # Units a second each second, at full throttle.
 def boostPower = 48.0
-def turnPower = 6.0                 # Angle a second each second, with the stick fully over.
+def turnPower = 7.5                 # Angle a second each second, with the stick fully over.
 def drag = 0.2                      # How fast the ship loses its speed by itself,
 def turnDrag = 4.0                  # and its spin: this is what steadies it after a knock.
 
@@ -246,6 +248,12 @@ def lockStiffness = 10.0
 def lockPointStiffness = 12.0       # How fast the camera's idea of where the target is follows it.
 def cameraBlendSpeed = 5.0
 
+# While the ship is locked onto something and is not steered, its nose comes round to it by itself,
+# slowly, so the player can let go, find the target ahead, and aim from there.
+def homeAfter Num = 0.3             # Seconds without steering before it starts,
+def homeGain Num = 5.0              # how hard it turns for how far the nose is off,
+def homeMost Num = 2.5              # and the most it turns, in angle a second each second.
+
 # What the ship is flown with. Each is an action that keys and gamepad buttons are mapped to, and
 # `Events.update()` in the game loop keeps them up to date.
 object Controls
@@ -299,7 +307,7 @@ object Controls
 
 # Reads the controls and sets the engines of `hull` by them. The world moves the ship (`Physics.update`),
 # and `follow` takes where it is after that.
-func steer(ref flight Flight, hull Hull, controls Controls)
+func steer(ref flight Flight, hull Hull, controls Controls, dt Num)
 {
 	# Up on the stick is nose up, left is a turn to the left. A trigger is pulled part of the way.
 	var horizontal = -controls.steer.value.x
@@ -328,7 +336,27 @@ func steer(ref flight Flight, hull Hull, controls Controls)
 	var thrust Num = thrustPower * flight.throttle
 	if flight.boosting { thrust = boostPower }
 	
-	hull.steer(flight.basis.z * thrust, turn * turnPower)
+	var turning = turn * turnPower
+	if turn.dot() > 0.0004 { flight.handsOff = 0 }
+	else { flight.handsOff += dt }
+	
+	var at = Vec3.zero
+	var size Num = 0
+	if flight.handsOff > homeAfter and hull.lock.locked(at, size) {
+		var basis = flight.basis
+		var way = unit(at - flight.position, basis.z)
+		
+		# The short way round. Behind the ship the cross product falls to nothing, so it is given its
+		# full length there.
+		var round = basis.z.cross(way)
+		if basis.z.dot(way) < 0 { round = unit(round, basis.y) }
+		round = round * homeGain
+		var most = round.dot().sqrt()
+		if most > homeMost { round = round * (homeMost / most) }
+		turning = Vec3(round.dot(basis.x), round.dot(basis.y), round.dot(basis.z))
+	}
+	
+	hull.steer(flight.basis.z * thrust, turning)
 }
 
 # Takes the ship's place and speed from `hull`, and moves the camera after it.
