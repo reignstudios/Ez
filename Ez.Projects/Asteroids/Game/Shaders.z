@@ -65,7 +65,10 @@ module Ship Ez.GPU.Shader
 
 	# `mesh.field.x` says what is drawn: 0 the ship, 1 a rock, 2 a dust cube, 3 unlit, 4 one thing that glows:
 	# placed as the ship is, with its own color whatever the light, and taken by the fog.
-	# `y` is the size of a dust cube.
+	# 5 is the outline of one thing: the thing itself, each point moved out from its middle by a width that
+	# is the same on screen at any distance, in one color, and at one depth, behind the thing.
+	# `y` is the size of a dust cube. For an outline `y` and `z` are its width as a part of the view's
+	# width and height, and `w` the depth.
 	# For rocks, `z` is where their records start in `instances`, and `w` how strongly their kind colors them.
 	var mesh MeshUniforms
 	var light Environment.FragmentUniforms
@@ -142,6 +145,24 @@ module Ship Ez.GPU.Shader
 			surface.normal = offset * (1.0 / offset.length())
 			surface.world = particle.xyz + offset * (mesh.field.y * particle.w)
 			surface.position = mesh.transform.transform(Vec4(surface.world, 1.0))
+			return surface
+		}
+
+		if mesh.field.x == 5.0
+		{
+			var world = mesh.model.transform(Vec4(vertex.position, 1.0))
+			var clip = mesh.transform.transform(world)
+			var outward = mesh.transform.transform(mesh.model.transform(Vec4(vertex.position, 0.0)))
+
+			# The way out on screen, in pixels, so the width is the same to the side as up.
+			var way = Vec2(outward.x / mesh.field.y, outward.y / mesh.field.z)
+			way = way * (1.0 / way.length().max(0.000001))
+
+			clip.x += way.x * mesh.field.y * 2.0 * clip.w
+			clip.y += way.y * mesh.field.z * 2.0 * clip.w
+			clip.z = mesh.field.w * clip.w
+			surface.position = clip
+			surface.mode = 3
 			return surface
 		}
 
@@ -295,7 +316,7 @@ module RockDust Ez.GPU.Shader
 			toward = toward * (1.0 / toward.length().max(0.001))
 
 			# The pieces of a large rock are large.
-			var size = (1.0 + radius * 0.15).min(3.0)
+			var size = (1.0 + radius * 0.085).min(3.0)
 			instance.positionScale = Vec4(step.position.xyz + offset, (0.75 + hash(seed + 2.0) * 0.35) * size)
 			instance.rotation = Vec4(0.0, 0.0, 0.0, 0.0)
 			state.velocityAge = Vec4(step.velocity.xyz * 0.1 + toward * (4.0 + radius * 0.75), 0.0)

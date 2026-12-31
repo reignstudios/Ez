@@ -18,7 +18,7 @@ def turnPower Num = 9               # Angle a second each second, at most.
 def turnGain Num = 16               # How eagerly it turns to its goal,
 def turnHold Num = 5                # and how hard it brakes the turn.
 
-def worthBreaking Num = 2           # It leaves smaller rocks alone.
+def worthBreaking Num = 3.5         # It leaves smaller rocks alone.
 def holdOff Num = 30                # How far from a rock's surface it stays while it shoots,
 def fireReach Num = 110             # how far it shoots,
 def fireRate Num = 4                # how many shots a second,
@@ -116,6 +116,26 @@ func arrive(player Vec3)
 }
 
 # The pirate a body of the world belongs to, or nil when it is something else.
+# The pirate most nearly ahead of a place that looks along `forward`, within `reach` and no further off
+# than `spread`, the cosine of the angle. Nil when there is none.
+func ahead(from Vec3, forward Vec3, reach Num, spread Num) Pirate!
+{
+	ref found Pirate! = nil
+	var best Num = spread
+	all pirate Pirate {
+		var away = pirate.body.position - from
+		var distance = away.dot().sqrt()
+		if distance < reach and distance > 0.001 {
+			var facing = away.dot(forward) / distance
+			if facing > best {
+				best = facing
+				found = pirate
+			}
+		}
+	}
+	return found
+}
+
 func find(body Physics.BodyHandle) Pirate!
 {
 	ref found Pirate! = nil

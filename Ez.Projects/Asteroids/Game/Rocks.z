@@ -138,13 +138,36 @@ func ahead(from Vec3, forward Vec3, reach Num, spread Num) Rock!
 	return found
 }
 
+# The rock a line from a place along `forward` passes nearest to, within `reach`: by the angle between
+# the line and the nearest point of the rock, which is 0 for a rock the line goes through, and no more
+# than `spread`. Of several the line goes through, the nearest. Nil when there is none.
+func nearLine(from Vec3, forward Vec3, reach Num, spread Num) Rock!
+{
+	ref found Rock! = nil
+	var best Num = spread
+	all rock Rock {
+		var away = rock.body.position - from
+		var distance = away.dot().sqrt()
+		if distance < reach and distance > 0.001 {
+			var angle = (away.dot(forward) / distance).max(-1).min(1).acos()
+			var wide = (rock.scale.value / distance).min(1).asin()
+			var off = (angle - wide).max(0) + distance * 0.000001
+			if off < best {
+				best = off
+				found = rock
+			}
+		}
+	}
+	return found
+}
+
 # Weak points: plates on the surface of a rock. A plate is destroyed by a few shots, and the rock breaks
 # when its last plate is. They stand in for the cracks such a rock is to have. A rock of `weakFrom` or
 # more is far too tough to wear down and has two, one of `weakMany` or more three. A smaller rock of
 # `weakSome` or more often has one, which is the quick way to break it.
-def weakFrom Num = 8.5
-def weakMany Num = 20
-def weakSome Num = 2.5
+def weakFrom Num = 15
+def weakMany Num = 35
+def weakSome Num = 4.5
 def weakOften Num = 0.6             # Of the rocks from `weakSome` to `weakFrom`, how many have one.
 
 func weakCount(radius Num) UInt32
@@ -372,14 +395,14 @@ func destroy(rock Rock)
 	alive -= 1
 }
 
-def chunkSmallest Num = 0.7         # A piece smaller than this is not made: the rock is dust.
-def sizeLeast Num = 0.5              # No rock that is scattered is smaller than this.
-def sizeCommon Num = 6              # Where the field is thin none is larger than this,
-def sizeMost Num = 40               # and in the middle of the densest clumps none is larger than this.
+def chunkSmallest Num = 1.2         # A piece smaller than this is not made: the rock is dust.
+def sizeLeast Num = 0.9              # No rock that is scattered is smaller than this.
+def sizeCommon Num = 10.5            # Where the field is thin none is larger than this,
+def sizeMost Num = 70               # and in the middle of the densest clumps none is larger than this.
 def sizeRare Num = 4                # The higher, the nearer the middle of a clump a large rock must be,
 def sizeBend Num = 4                # and the higher, the fewer rocks are near the largest their place allows.
 def spinMost Num = 1.5              # The most a rock turns, each way, in angle a second,
-def spinSize Num = 3                # and above this size the most falls, as the root of one part in the size.
+def spinSize Num = 5                # and above this size the most falls, as the root of one part in the size.
 
 # The size of a new rock at a place. The noise that says how dense the field is says how large a rock
 # may be there, so the large rocks are the hearts of the clumps and stand out. Most are small anywhere.
@@ -392,12 +415,14 @@ func sizeAt(place Vec3) Num
 
 def chunkSpeed Num = 5              # How fast the pieces part.
 
-# What a rock of a size takes: 8 shots for a small rock, up to 40, and far more for one with weak points.
-def shotsForSize UInt32 = 8
+# What a rock of a size takes: 3 shots for a small rock and more with its size, up to 18, and far more
+# for one with weak points.
+def shotsForSize Num = 1.2
+def shotsLeast Num = 3
 func toughness(radius Num) UInt32
 {
 	if radius >= weakFrom { return weakStrength }
-	return UInt32::(radius * 0.5).ceil().max(1).min(5) * shotsForSize
+	return UInt32::(radius * shotsForSize).ceil().max(shotsLeast)
 }
 
 # Breaks a rock: it ends, and two to four smaller ones of its kind take its place and part. Together they

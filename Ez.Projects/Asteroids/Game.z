@@ -117,6 +117,7 @@ func flightLoop()
 		Rocks.wrapAround(flight.camera)
 		Physics.update(dt)
 		Rain.updatePlaces() # The mounts of the guns follow their ships.
+		Player.target(flight, hull, controls, dt)
 		Player.follow(flight, hull, dt)
 		if flight.deadFor <= 0 { flight.damage += Player.knockDamage(hull) }
 		
@@ -126,10 +127,7 @@ func flightLoop()
 			SDL.setWindowTitle(Rain.context.window, "Asteroids - Gems: `gemsShown`")
 		}
 		
-		def lookDis = 6.0
-		var lookOff = flight.basis.z * lookDis
-		var look = flight.position + lookOff
-		var view = Mat4.lookAt(flight.camera, look, Norm3D(flight.basis.y))
+		var view = Mat4.lookAt(flight.camera, flight.cameraLook, Norm3D(flight.cameraUp))
 		
 		# Nothing to draw to this frame, such as a minimized window.
 		var step = RenderStep() !? continue
@@ -251,6 +249,22 @@ func flightLoop()
 				useMesh(step, pass, crateMesh, viewProjection, Vec4(1, 1, 0.7, 1), Mat4(at.position, at.basis, Vec3(Guns.flashSize)), 4)
 				SDL.drawGPUIndexedPrimitives(pass.renderPass, crateMesh.indexCount, 1, 0, 0, 0)
 			}
+		}
+		
+		# What the ship aims at and what it is locked onto have an outline.
+		var aimColor = Vec4(1, 1, 1, 1)
+		var lockedColor = Vec4(1, 0.55, 0.1, 1)
+		ref lockedRock = hull.lock.rock
+		if lockedRock { drawOutline(step, pass, rock, viewProjection, flight.camera, lockedRock.place.position, lockedRock.place.basis, lockedRock.scale.value, lockedColor) }
+		ref lockedPirate = hull.lock.pirate
+		if lockedPirate { drawOutline(step, pass, mesh, viewProjection, flight.camera, lockedPirate.place.position, lockedPirate.place.basis, 1, lockedColor) }
+		
+		# A short press only lets go of a lock, so nothing is shown for it.
+		if hull.lock.aiming and (hull.lock.heldFor >= Player.tapTime or !hull.lock.isLocked()) {
+			ref aimRock = hull.lock.aimRock
+			if aimRock { drawOutline(step, pass, rock, viewProjection, flight.camera, aimRock.place.position, aimRock.place.basis, aimRock.scale.value, aimColor) }
+			ref aimPirate = hull.lock.aimPirate
+			if aimPirate { drawOutline(step, pass, mesh, viewProjection, flight.camera, aimPirate.place.position, aimPirate.place.basis, 1, aimColor) }
 		}
 		
 		# A green cube marks each spawn point.
@@ -411,6 +425,36 @@ func dispatchRocks(command SDL.GPUCommandBuffer*, viewProjection Mat4)
 # the angle of view of the game.
 def rockReach Num = 1.5
 def rockAcross Num = 2.3
+
+def outlineWidth Num = 3            # In pixels.
+def meshReach Num = 1.6             # No point of a model is further from its middle than this, for a size of 1.
+
+# Draws the outline of a thing: its model again, wider on screen by `outlineWidth` all round, in one
+# color and at the depth of a point just behind the thing, so that only its rim shows past the thing.
+func drawOutline(
+	step RenderStep,
+	pass RenderPass,
+	model Mesh3D,
+	viewProjection Mat4,
+	camera Vec3,
+	at Vec3,
+	basis Basis3D,
+	size Num,
+	color Vec4)
+{
+	var away = at - camera
+	var distance = away.dot().sqrt()
+	var reach = size * meshReach
+	if distance <= reach { return } # The camera is inside.
+	
+	var behind = viewProjection.transform(Vec4(at + away * (reach / distance), 1))
+	if behind.w <= 0.0001 { return }
+	var depth = (behind.z / behind.w).min(0.99999)
+	
+	var field = Vec4(5, outlineWidth / Num::step.width, outlineWidth / Num::step.height, depth)
+	useMesh(step, pass, model, viewProjection, color, Mat4(at, basis, Vec3(size)), field)
+	SDL.drawGPUIndexedPrimitives(pass.renderPass, model.indexCount, 1, 0, 0, 0)
+}
 
 func drawParticles(step RenderStep, pass RenderPass, smoke SmokeTrail.Trail, projection Mat4, tint Vec4, halfSize Num)
 {

@@ -4,10 +4,15 @@ struct Flight
 	var me.velocity Vec3
 	var me.turnRate Vec3
 	var me.basis Basis3D
-	var me.camera Vec3
+	var me.camera Vec3              # Where the camera is, what it looks at and which way is up for it:
+	var me.cameraLook Vec3          # the two cameras below, blended.
+	var me.cameraUp Vec3
+	var me.chase Vec3               # The flight camera: behind the ship, looking where it flies.
+	var me.lockCamera Vec3          # The target camera: behind the ship as seen from what it is locked onto.
+	var me.lockPoint Vec3           # Where what it is locked onto is, followed smoothly.
+	var me.lockBlend Num            # From 0, the flight camera, to 1, the target camera.
 	var me.throttle Num
 	var me.boosting Bool
-	var me.lockWait Num             # Until it looks for a rock to lock onto again.
 	var me.damage Num               # From 0, whole, to 1, destroyed. Every kind of hit adds its part.
 	var me.deadFor Num              # Above 0: it is destroyed, and comes back after this long.
 
@@ -18,9 +23,14 @@ struct Flight
 		me.turnRate = Vec3(0, 0, 0)
 		me.basis = Basis3D()
 		me.camera = Vec3(0, 4, -8)
+		me.cameraLook = Vec3(0, 0, 6)
+		me.cameraUp = Vec3(0, 1, 0)
+		me.chase = me.camera
+		me.lockCamera = me.camera
+		me.lockPoint = Vec3(0, 0, 6)
+		me.lockBlend = 0
 		me.throttle = 0
 		me.boosting = false
-		me.lockWait = 0
 		me.damage = 0
 		me.deadFor = 0
 	}
@@ -46,10 +56,143 @@ def turnPower = 6.0                 # Angle a second each second, with the stick
 def drag = 0.2                      # How fast the ship loses its speed by itself,
 def turnDrag = 4.0                  # and its spin: this is what steadies it after a knock.
 
+# Targeting. While the target button is held the ship aims: the rock or pirate its nose points at is
+# picked, and shown with an outline. When the button is let go the ship is locked onto it, and the camera
+# keeps the ship and it in view. A short press while it is locked lets go of the lock.
+aspect Lock
+{
+	ref me.rock Game.Rocks.Rock!        # What it is locked onto: one of the two, or neither.
+	ref me.pirate Game.Pirates.Pirate!
+	ref me.aimRock Game.Rocks.Rock!     # What it aims at while the button is held.
+	ref me.aimPirate Game.Pirates.Pirate!
+	var me.aiming Bool
+	var me.heldFor Num                  # Seconds the button is held.
+	
+	init()
+	{
+		me.rock = nil
+		me.pirate = nil
+		me.aimRock = nil
+		me.aimPirate = nil
+		me.aiming = false
+		me.heldFor = 0
+	}
+	
+	# Whether it is locked onto something that is still there. `at` is where that is and `size` how large.
+	func me.locked(ref at Vec3, ref size Num) Bool
+	{
+		ref rock = me.rock
+		if rock {
+			at[] = rock.place.position
+			size[] = rock.scale.value
+			return true
+		}
+		ref pirate = me.pirate
+		if pirate {
+			at[] = pirate.place.position
+			size[] = pirateSize
+			return true
+		}
+		return false
+	}
+	
+	func me.isLocked() Bool
+	{
+		var at = Vec3.zero
+		var size Num = 0
+		return me.locked(at, size)
+	}
+	
+	# Whether what it aims at is what it is locked onto.
+	func me.aimsAtLocked() Bool
+	{
+		ref rock = me.rock
+		ref aimRock = me.aimRock
+		if rock and aimRock { return rock.body.handle == aimRock.body.handle }
+		ref pirate = me.pirate
+		ref aimPirate = me.aimPirate
+		if pirate and aimPirate { return pirate.body.handle == aimPirate.body.handle }
+		return false
+	}
+	
+	func me.aimsAtAny() Bool
+	{
+		ref aimRock = me.aimRock
+		if aimRock { return true }
+		ref aimPirate = me.aimPirate
+		if aimPirate { return true }
+		return false
+	}
+}
+
+def pirateSize Num = 1.6            # How large a ship counts to the camera and the outline.
+def aimReach Num = 300              # How far away a thing may be to be picked,
+def aimThick Num = 1.5              # how thick the ray from the nose is that picks it,
+def aimSpread Num = 0.985           # When the ray meets nothing: how far off the nose a pirate may be, as a cosine,
+def aimOff Num = 0.14               # and how far the nearest point of a rock, as an angle.
+def tapTime Num = 0.25              # A press shorter than this, while locked, lets go of the lock.
+
+# What the nose of the ship points at: what a thick ray from it meets first, and when that is nothing,
+# the pirate or else the rock most nearly ahead.
+func aim(flight Flight, hull Hull)
+{
+	hull.lock.aimRock = nil
+	hull.lock.aimPirate = nil
+	
+	var forward = flight.basis.z
+	var met Physics.RayHit
+	if Physics.castRay(flight.position + forward * 3, forward * aimReach, aimThick, Game.Spawns.shotMeets, met) {
+		hull.lock.aimRock = Game.Rocks.find(met.body)
+		hull.lock.aimPirate = Game.Pirates.find(met.body)
+	}
+	if hull.lock.aimsAtAny() { return }
+	
+	hull.lock.aimPirate = Game.Pirates.ahead(flight.position, forward, aimReach, aimSpread)
+	if hull.lock.aimsAtAny() { return }
+	hull.lock.aimRock = Game.Rocks.nearLine(flight.position, forward, aimReach, aimOff)
+}
+
+# Reads the target button: aims while it is held, and locks on, or lets go, when it comes up.
+func target(flight Flight, hull Hull, controls Controls, dt Num)
+{
+	if flight.deadFor > 0 {
+		hull.lock.aiming = false
+		hull.lock.rock = nil
+		hull.lock.pirate = nil
+		return
+	}
+	
+	if controls.target.justPressed() {
+		hull.lock.aiming = true
+		hull.lock.heldFor = 0
+	}
+	if !hull.lock.aiming { return }
+	
+	hull.lock.heldFor += dt
+	aim(flight, hull)
+	
+	if controls.target.justReleased() {
+		hull.lock.aiming = false
+		
+		# A short press while locked lets go. So does aiming again at what it is locked onto.
+		var letGo = hull.lock.isLocked() and (hull.lock.heldFor < tapTime or hull.lock.aimsAtLocked())
+		if letGo {
+			hull.lock.rock = nil
+			hull.lock.pirate = nil
+		}
+		else hull.lock.aimsAtAny() {
+			hull.lock.rock = hull.lock.aimRock
+			hull.lock.pirate = hull.lock.aimPirate
+		}
+		hull.lock.aimRock = nil
+		hull.lock.aimPirate = nil
+	}
+}
+
 entity Hull Physics.Driven3D
 {
 	var me.miner Game.Gems.Miner     # It takes the gems it comes near.
-	var me.target Game.Rocks.Target  # The rock it is locked onto. Nothing uses the player's yet.
+	var me.lock Lock                 # What it aims at and is locked onto.
 	
 	# Its guns and their mounts ('Guns.z').
 	var me.guns Game.Guns.Guns
@@ -61,7 +204,7 @@ entity Hull Physics.Driven3D
 	{
 		me.guns = Game.Guns.Guns(Game.Laser.rate, 0)
 		me.miner = Game.Gems.Miner()
-		me.target = Game.Rocks.Target()
+		me.lock = Lock()
 		me.base(Physics.boxBody(position, Vec3(hullWidth * 0.5, hullHeight * 0.5, hullLength * 0.5), Physics.Kind.moving, hullDensity))
 		me.setDamping(drag, turnDrag)
 		me.setFast(true)
@@ -91,13 +234,17 @@ func knockDamage(hull Hull) Num
 	return damage
 }
 
-def lockEvery = 0.25                # Seconds between two looks for a rock to lock onto,
-def lockReach = 200.0               # how far away it may be,
-def lockSpread = 0.9                # and how far off the nose, as the cosine of the angle.
-
-def cameraHeight = 1.5
-def cameraDistance = 6.0
+# The two cameras. Both are worked out every frame, and the one shown is a blend of them, so going from
+# one to the other is smooth.
+def cameraHeight = 1.5              # The flight camera is this far above the ship,
+def cameraDistance = 6.0            # this far behind it,
+def cameraAhead = 6.0               # and looks at a point this far ahead of it.
 def cameraStiffness = 8.0
+def lockHeight = 2.2                # The target camera is this far above the line from the target through the ship,
+def lockDistance = 7.5              # and this far behind the ship on it. It looks along the line.
+def lockStiffness = 10.0
+def lockPointStiffness = 12.0       # How fast the camera's idea of where the target is follows it.
+def cameraBlendSpeed = 5.0
 
 # What the ship is flown with. Each is an action that keys and gamepad buttons are mapped to, and
 # `Events.update()` in the game loop keeps them up to date.
@@ -111,6 +258,7 @@ object Controls
 	var me.boost Input.KeyBind
 	var me.fire Input.KeyBind
 	var me.gunMode Input.KeyBind        # Switches between both guns in turn and the middle one alone.
+	var me.target Input.KeyBind         # Held: aims. Let go: locks onto what it aims at ('Lock').
 	
 	init()
 	{
@@ -141,7 +289,11 @@ object Controls
 		
 		me.gunMode = Input.KeyBind("Gun mode")
 		me.gunMode.map(Input.Key.g)
-		me.gunMode.map(Input.Gamepad.buttonY)
+		me.gunMode.map(Input.Gamepad.rightBumper)
+		
+		me.target = Input.KeyBind("Target")
+		me.target.map(Input.Key.t)
+		me.target.map(Input.Gamepad.buttonY)
 	}
 }
 
@@ -187,19 +339,50 @@ func follow(ref flight Flight, hull Hull, dt Num)
 	flight.velocity = hull.velocity()
 	flight.turnRate = hull.spin()
 	
-	# The lock: the rock most nearly ahead, looked for a few times a second.
-	flight.lockWait -= dt
-	if flight.lockWait <= 0 {
-		flight.lockWait = lockEvery
-		hull.target.rock = Game.Rocks.ahead(flight.position, flight.basis.z, lockReach, lockSpread)
+	var up = flight.basis.y
+	
+	# The flight camera: behind the ship, looking ahead of it.
+	var behind = flight.position - flight.basis.z * cameraDistance + up * cameraHeight
+	flight.chase = flight.chase.lerp(behind, Num.min(cameraStiffness * dt, 1))
+	var chaseWay = unit(flight.position + flight.basis.z * cameraAhead - flight.chase, flight.basis.z)
+	
+	# The target camera: on the line from the target through the ship, behind the ship and a little
+	# above, looking along the line. So the ship is low in the middle of the view and the target behind it.
+	# When the lock is let go, or what it was on is gone, it goes on about where that last was.
+	var at = Vec3.zero
+	var size Num = 0
+	var locked = hull.lock.locked(at, size)
+	var fresh = flight.lockBlend < 0.02
+	if locked {
+		if fresh { flight.lockPoint = at }
+		else { flight.lockPoint = flight.lockPoint.lerp(at, Num.min(lockPointStiffness * dt, 1)) }
 	}
 	
-	var target =
-		flight.position -
-		flight.basis.z * cameraDistance +
-		flight.basis.y * cameraHeight
+	var lockWay = unit(flight.lockPoint - flight.position, flight.basis.z)
+	var lockUp = unit(up - lockWay * up.dot(lockWay), flight.basis.z)
+	var back = lockDistance + size * 0.1
+	var wanted = flight.position - lockWay * back + lockUp * lockHeight
+	if fresh { flight.lockCamera = wanted }
+	else { flight.lockCamera = flight.lockCamera.lerp(wanted, Num.min(lockStiffness * dt, 1)) }
 	
-	flight.camera = flight.camera.lerp(target, Num.min(cameraStiffness * dt, 1))
+	# The blend.
+	var goal Num = 0
+	if locked { goal = 1 }
+	flight.lockBlend += (goal - flight.lockBlend) * Num.min(cameraBlendSpeed * dt, 1)
+	
+	var blend = flight.lockBlend
+	var way = unit(chaseWay.lerp(lockWay, blend), lockWay)
+	flight.camera = flight.chase.lerp(flight.lockCamera, blend)
+	flight.cameraLook = flight.camera + way
+	flight.cameraUp = unit(up.lerp(lockUp, blend), up)
+}
+
+# `v` at length 1, or `other` when it has no length to speak of.
+func unit(v Vec3, other Vec3) Vec3
+{
+	var length = v.dot().sqrt()
+	if length < 0.0001 { return other }
+	return v * (1 / length)
 }
 
 # The ship is destroyed: it is out of the world until `comeBack`.
@@ -223,5 +406,7 @@ func comeBack(ref flight Flight, hull Hull, place Vec3)
 	
 	flight.position = place
 	flight.basis = Basis3D()
-	flight.camera = place + Vec3(0, cameraHeight, -cameraDistance)
+	flight.chase = place + Vec3(0, cameraHeight, -cameraDistance)
+	flight.camera = flight.chase
+	flight.lockBlend = 0
 }
