@@ -66,6 +66,7 @@ func flightLoop()
 	var moreRocks = Input.KeyBind("More rocks")
 	moreRocks.map(Input.Key.enter)
 	
+	Spawns.Point(flight.position)
 	Rocks.scatter(flight.camera)
 	Crates.stack(flight.position + flight.basis.z * 60.0)
 	ref hull = Player.Hull(flight.position)
@@ -161,6 +162,12 @@ func flightLoop()
 		all crate Crates.Crate {
 			var crateModel = Mat4(crate.place.position, crate.place.basis, Vec3(Crates.halfSize))
 			useMesh(step, pass, crateMesh, viewProjection, Vec4(0.9, 0.6, 0.25, 1), crateModel, 0)
+			SDL.drawGPUIndexedPrimitives(pass.renderPass, crateMesh.indexCount, 1, 0, 0, 0)
+		}
+		
+		# A green cube marks each spawn point.
+		all spawn Spawns.Point {
+			useMesh(step, pass, crateMesh, viewProjection, Vec4(0.2, 1, 0.3, 1), spawn.markModel(), 4)
 			SDL.drawGPUIndexedPrimitives(pass.renderPass, crateMesh.indexCount, 1, 0, 0, 0)
 		}
 		
@@ -342,7 +349,7 @@ func updateHits(
 			
 			if removed == 0 and lengthSquared > 0 {
 				var met Physics.RayHit
-				if Physics.castRay(origin, travel, Crates.shotRadius, met) and !(met.body == ship) {
+				if Physics.castRay(origin, travel, Crates.shotRadius, Spawns.shotMeets, met) and !(met.body == ship) {
 					# The shot ends on the body it meets, and pushes it there: as hard as `shotPush`, a light
 					# body no faster than `shotKick`, and a heavy one at least by `shotFelt`.
 					removed = i + 1

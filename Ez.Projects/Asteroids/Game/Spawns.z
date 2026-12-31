@@ -1,0 +1,40 @@
+using Rain
+using Ez.Math
+
+# Layers of the physics world: who meets whom (`Rain.Physics.Layers`). What has no layer of its own, the
+# ship and the crates, is in the common one.
+def rockLayer UInt64 = 2
+def shieldLayer UInt64 = 4
+def shotMeets UInt64 = 3            # A shot meets the common layer and the rocks, and passes a shield.
+
+# Spawn points: where a ship comes into the world. A point keeps the rocks away from it with a shield, a
+# ball that never moves and that only rocks run into: a ship, a crate and a shot pass it. Nothing shows
+# the shield yet; a small green cube marks the point.
+
+def shieldRadius Num = 40
+def markSize Num = 0.25
+
+entity Point Physics.Body3D
+{
+	init(position Vec3)
+	{
+		me.base(Physics.ballBody(position, shieldRadius, Physics.Kind.fixed, 1, Physics.Layers(shieldLayer, rockLayer)))
+	}
+	
+	# To draw a cube from -1 to 1 as its mark.
+	func me.markModel() Mat4
+	{
+		return Mat4(me.place.position, me.place.basis, Vec3(markSize))
+	}
+}
+
+# Whether a rock of a size may be placed at a place: outside the shield of every point.
+func isClear(place Vec3, radius Num) Bool
+{
+	var reach = shieldRadius + radius
+	var clear = true
+	all point Point {
+		if (place - point.place.position).dot() < reach * reach { clear = false }
+	}
+	return clear
+}

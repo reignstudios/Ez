@@ -80,7 +80,7 @@ entity Rock Physics.Body3D
 	
 	init(position Vec3, radius Num, kind UInt32)
 	{
-		me.base(Physics.ballBody(position, radius, Physics.Kind.moving, rockDensity))
+		me.base(Physics.ballBody(position, radius, Physics.Kind.moving, rockDensity, Physics.Layers(Game.Spawns.rockLayer, Physics.everyLayer)))
 		me.scale = Scale1D(radius)
 		me.boulder = Boulder(kind)
 		
@@ -141,23 +141,36 @@ struct Instance
 func scatter(center Vec3)
 {
 	for i = UInt32.countTo(count) {
-		Rock(clusterPlace(center), randomRange(0.5, 10), randomKind())
+		var radius = randomRange(0.5, 10)
+		Rock(clusterPlace(center, radius), radius, randomKind())
 	}
 	alive += count
 }
 
 # A place in the field around `center`, more likely where the field is dense: places are tried until one
 # passes, so the rocks gather in clumps with room to see between them.
-func clusterPlace(center Vec3) Vec3
+func clusterPlace(center Vec3, radius Num) Vec3
 {
 	var place = center + randomVector(-range, range)
 	for attempt = Int32.countTo(24) {
-		# Never on top of the ship: a rock that appears there would knock it away.
-		var clear = (place - center).dot() > clearing * clearing
-		if clear and SDL.randf() < density(place) { return place }
+		if mayBeAt(place, center, radius) and SDL.randf() < density(place) { return place }
+		place = center + randomVector(-range, range)
+	}
+	
+	# No dense place was found. Any place will do, but one where a rock may be.
+	for attempt = Int32.countTo(64) {
+		if mayBeAt(place, center, radius) { return place }
 		place = center + randomVector(-range, range)
 	}
 	return place
+}
+
+# Whether a rock may be placed here. Never on top of the ship, which is at `center`: a rock that appears
+# there would knock it away. And never inside the shield of a spawn point.
+func mayBeAt(place Vec3, center Vec3, radius Num) Bool
+{
+	if (place - center).dot() < clearing * clearing { return false }
+	return Game.Spawns.isClear(place, radius)
 }
 
 # How dense the field is at a place, from 0 to 1. Under `clusterGap` of the noise there is nothing.

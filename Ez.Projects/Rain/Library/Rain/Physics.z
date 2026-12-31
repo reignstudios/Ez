@@ -11,6 +11,8 @@ using Ez.Threads
 #	var hit Physics.RayHit                                  # What a shot meets, and a push on it.
 #	if Physics.castRay(origin, travel, hit) { Physics.push(hit.body, impulse, hit.point) }
 #
+#	Physics.ballBody(at, 40, Physics.Kind.fixed, 1, Physics.Layers(shield, rocks))   # Layers: who meets whom.
+#
 # The world is stepped by a fixed time (`stepTime`), however long a frame took: no step in a short frame,
 # several in a long one. A frame falls between two steps, so `update` places each body between where it was
 # after the last step and where it was after the one before. That is one step behind, and smooth.
@@ -283,38 +285,73 @@ entity Driven3D Body3D
 	}
 }
 
+# Layers: which bodies meet. A layer is one bit of a number, and a program names its own
+# (`def rocks UInt64 = 2`). A body is in the layers of `own` and meets the layers of `meets`. Two bodies
+# collide when each meets a layer the other is in, so one of the two can rule a meeting out by itself:
+#
+#	Physics.Layers(shield, rocks)                           # In `shield`, and only rocks run into it.
+#
+# A body made without layers is in `commonLayer` and meets every layer.
+def commonLayer UInt64 = 1
+def everyLayer UInt64 = 18446744073709551615 # Every bit.
+
+struct Layers
+{
+	var me.own UInt64
+	var me.meets UInt64
+	
+	init()
+	{
+		me.own = commonLayer
+		me.meets = everyLayer
+	}
+	
+	init(own UInt64, meets UInt64)
+	{
+		me.own = own
+		me.meets = meets
+	}
+}
+
 # A body in the shape of a box, `halfSize` each way from its center. `density` is its mass for each unit
 # of room it takes, 1 when it is not given.
-func boxBody(position Vec3, halfSize Vec3, kind Kind) BodyHandle { return boxBody(position, halfSize, kind, 1) }
+func boxBody(position Vec3, halfSize Vec3, kind Kind) BodyHandle { return boxBody(position, halfSize, kind, 1, Layers()) }
+func boxBody(position Vec3, halfSize Vec3, kind Kind, density Num) BodyHandle { return boxBody(position, halfSize, kind, density, Layers()) }
 
-func boxBody(position Vec3, halfSize Vec3, kind Kind, density Num) BodyHandle
+func boxBody(position Vec3, halfSize Vec3, kind Kind, density Num, layers Layers) BodyHandle
 {
 	var id = emptyBody(position, kind)
 	var hull = B3.makeBoxHull(halfSize.x, halfSize.y, halfSize.z)
-	var shape = B3.defaultShapeDef()
-	shape.density = density
-	shape.baseMaterial.friction = 0.3
-	
+	var shape = shapeOf(density, layers)
 	B3.createHullShape(id, shape, hull.hull)
 	return BodyHandle(id)
 }
 
 # A body in the shape of a ball.
-func ballBody(position Vec3, radius Num, kind Kind) BodyHandle { return ballBody(position, radius, kind, 1) }
+func ballBody(position Vec3, radius Num, kind Kind) BodyHandle { return ballBody(position, radius, kind, 1, Layers()) }
+func ballBody(position Vec3, radius Num, kind Kind, density Num) BodyHandle { return ballBody(position, radius, kind, density, Layers()) }
 
-func ballBody(position Vec3, radius Num, kind Kind, density Num) BodyHandle
+func ballBody(position Vec3, radius Num, kind Kind, density Num, layers Layers) BodyHandle
 {
 	var id = emptyBody(position, kind)
 	var ball B3.Sphere
 	ball.center = B3.Vec3(0, 0, 0)
 	ball.radius = radius
 	
+	var shape = shapeOf(density, layers)
+	B3.createSphereShape(id, shape, ball)
+	return BodyHandle(id)
+}
+
+# What every shape of a body is made with.
+func shapeOf(density Num, layers Layers) B3.ShapeDef
+{
 	var shape = B3.defaultShapeDef()
 	shape.density = density
 	shape.baseMaterial.friction = 0.3
-	
-	B3.createSphereShape(id, shape, ball)
-	return BodyHandle(id)
+	shape.filter.categoryBits = layers.own
+	shape.filter.maskBits = layers.meets
+	return shape
 }
 
 func emptyBody(position Vec3, kind Kind) B3.BodyId
@@ -377,11 +414,15 @@ struct RayHit
 }
 
 # Whether something going from `origin` along `travel` meets a body. `hit` says where, and which body first.
-func castRay(origin Vec3, travel Vec3, ref hit RayHit) Bool
+func castRay(origin Vec3, travel Vec3, ref hit RayHit) Bool { return castLine(origin, travel, everyLayer, hit) }
+
+func castLine(origin Vec3, travel Vec3, meets UInt64, ref hit RayHit) Bool
 {
 	if !isOpen { return false }
 	
-	var result = B3.worldCastRayClosest(world, B3.Vec3(origin.x, origin.y, origin.z), B3.Vec3(travel.x, travel.y, travel.z), B3.defaultQueryFilter())
+	var filter = B3.defaultQueryFilter()
+	filter.maskBits = meets
+	var result = B3.worldCastRayClosest(world, B3.Vec3(origin.x, origin.y, origin.z), B3.Vec3(travel.x, travel.y, travel.z), filter)
 	if !result.hit { return false }
 	
 	var found RayHit
@@ -398,8 +439,13 @@ func castRay(origin Vec3, travel Vec3, ref hit RayHit) Bool
 # Eight, since four would all miss where two gaps cross.
 # Box3D casts a real shape (`worldCastShape`), which takes a function to call back, and Ez cannot hand
 # one to C yet.
-func castRay(origin Vec3, travel Vec3, radius Num, ref hit RayHit) Bool
+func castRay(origin Vec3, travel Vec3, radius Num, ref hit RayHit) Bool { return castRay(origin, travel, radius, everyLayer, hit) }
+
+# And only bodies in one of the layers of `meets` count.
+func castRay(origin Vec3, travel Vec3, radius Num, meets UInt64, ref hit RayHit) Bool
 {
+	if radius <= 0 { return castLine(origin, travel, meets, hit) }
+	
 	var length = travel.dot().sqrt()
 	if length < 0.000001 { return false }
 	
@@ -424,7 +470,7 @@ func castRay(origin Vec3, travel Vec3, radius Num, ref hit RayHit) Bool
 		}
 		
 		var found RayHit
-		if castRay(from, travel, found) {
+		if castLine(from, travel, meets, found) {
 			if found.fraction < best.fraction {
 				best = found
 				any = true
