@@ -38,9 +38,6 @@ aspect Brain
 	var me.size Num                 # How wide the goal is, from its middle.
 	var me.shooting Bool            # Whether the goal is something to shoot.
 	var me.thinkWait Num
-	var me.gunWait Num
-	var me.gunLeft Bool
-	var me.fireNow Bool             # A shot leaves this frame (`fire`).
 	var me.hits UInt32              # Shots that hit it.
 	var me.angry Num                # Above 0: the player shot it, and it goes for the player this long.
 	
@@ -52,9 +49,6 @@ aspect Brain
 		me.size = 0
 		me.shooting = false
 		me.thinkWait = 0
-		me.gunWait = 0
-		me.gunLeft = true
-		me.fireNow = false
 		me.hits = 0
 		me.angry = 0
 	}
@@ -66,8 +60,14 @@ entity Pirate Physics.Driven3D
 	var me.target Game.Rocks.Target
 	var me.brain Brain
 	
+	# Its guns and their mounts ('Guns.z').
+	var me.guns Game.Guns.Guns
+	var me.left as Game.Guns.Mount { }
+	var me.right as Game.Guns.Mount { }
+	
 	init(position Vec3)
 	{
+		me.guns = Game.Guns.Guns(fireRate, 1)
 		me.miner = Game.Gems.Miner()
 		me.target = Game.Rocks.Target()
 		me.brain = Brain()
@@ -79,6 +79,9 @@ entity Pirate Physics.Driven3D
 		))
 		me.setDamping(Player.drag, Player.turnDrag)
 		me.setFast(true)
+		me.guns.owner = me.body.handle
+		me.left.set(Game.Guns.leftSlot, Vec3(-Game.Guns.side, 0, Game.Guns.ahead))
+		me.right.set(Game.Guns.rightSlot, Vec3(Game.Guns.side, 0, Game.Guns.ahead))
 		me.place.position = position    # Known at once, to what looks for a spawn point with no ship at it.
 	}
 }
@@ -234,36 +237,9 @@ func think(dt Num, player Vec3, playerMotion Vec3, playerThere Bool)
 		
 		# The guns: when the goal is one to shoot, near enough, and the nose is on it. How far the nose
 		# is off is the sine of the angle, which is that part of the distance at the goal.
-		pirate.brain.gunWait = (pirate.brain.gunWait - dt).max(0)
-		pirate.brain.fireNow = false
 		var off = basis.z.cross(way).dot().sqrt() * distance
 		var onGoal = basis.z.dot(way) > 0 and off < pirate.brain.size * aim
-		if pirate.brain.shooting and distance < fireReach and onGoal and pirate.brain.gunWait <= 0 {
-			pirate.brain.gunWait = 1 / fireRate
-			pirate.brain.fireNow = true
-		}
-	}
-}
-
-# The shots the pirates decided on in `think` leave, into the pool they share.
-func fire(pool SmokeTrail.Trail, command SDL.GPUCommandBuffer*, shots Laser.Shot[])
-{
-	all pirate Pirate {
-		if pirate.brain.fireNow {
-			pirate.brain.fireNow = false
-			
-			var basis = pirate.place.basis
-			var side = Laser.gunSide
-			if pirate.brain.gunLeft { side = -Laser.gunSide }
-			pirate.brain.gunLeft = !pirate.brain.gunLeft
-			
-			Laser.fire(
-				pool, command, shots,
-				pirate.place.position + basis.z * Laser.gunAhead + basis.x * side,
-				pirate.velocity() + basis.z * Laser.speed,
-				basis,
-				pirate.body.handle
-			)
-		}
+		pirate.guns.trigger = pirate.brain.shooting and distance < fireReach and onGoal
+		pirate.guns.motion = velocity
 	}
 }

@@ -6,10 +6,7 @@ struct Flight
 	var me.basis Basis3D
 	var me.camera Vec3
 	var me.throttle Num
-	var me.firing Bool
 	var me.boosting Bool
-	var me.gunWait Num              # Until the guns may fire again.
-	var me.gunLeft Bool             # Which gun fires next.
 	var me.lockWait Num             # Until it looks for a rock to lock onto again.
 	var me.damage Num               # From 0, whole, to 1, destroyed. Every kind of hit adds its part.
 	var me.deadFor Num              # Above 0: it is destroyed, and comes back after this long.
@@ -22,10 +19,7 @@ struct Flight
 		me.basis = Basis3D()
 		me.camera = Vec3(0, 4, -8)
 		me.throttle = 0
-		me.firing = false
 		me.boosting = false
-		me.gunWait = 0
-		me.gunLeft = true
 		me.lockWait = 0
 		me.damage = 0
 		me.deadFor = 0
@@ -57,14 +51,26 @@ entity Hull Physics.Driven3D
 	var me.miner Game.Gems.Miner     # It takes the gems it comes near.
 	var me.target Game.Rocks.Target  # The rock it is locked onto. Nothing uses the player's yet.
 	
+	# Its guns and their mounts ('Guns.z').
+	var me.guns Game.Guns.Guns
+	var me.left as Game.Guns.Mount { }
+	var me.right as Game.Guns.Mount { }
+	var me.middle as Game.Guns.Mount { }
+	
 	init(position Vec3)
 	{
+		me.guns = Game.Guns.Guns(Game.Laser.rate, 0)
 		me.miner = Game.Gems.Miner()
 		me.target = Game.Rocks.Target()
 		me.base(Physics.boxBody(position, Vec3(hullWidth * 0.5, hullHeight * 0.5, hullLength * 0.5), Physics.Kind.moving, hullDensity))
 		me.setDamping(drag, turnDrag)
 		me.setFast(true)
 		me.reportKnocks(true)
+		
+		me.guns.owner = me.body.handle
+		me.left.set(Game.Guns.leftSlot, Vec3(-Game.Guns.side, 0, Game.Guns.ahead))
+		me.right.set(Game.Guns.rightSlot, Vec3(Game.Guns.side, 0, Game.Guns.ahead))
+		me.middle.set(Game.Guns.middleSlot, Vec3(0, 0, Game.Guns.ahead))
 	}
 }
 
@@ -104,6 +110,7 @@ object Controls
 	var me.throttle Input.KeyBind
 	var me.boost Input.KeyBind
 	var me.fire Input.KeyBind
+	var me.gunMode Input.KeyBind        # Switches between both guns in turn and the middle one alone.
 	
 	init()
 	{
@@ -131,6 +138,10 @@ object Controls
 		me.fire = Input.KeyBind("Fire")
 		me.fire.map(Input.Key.control)
 		me.fire.map(Input.Gamepad.buttonA)
+		
+		me.gunMode = Input.KeyBind("Gun mode")
+		me.gunMode.map(Input.Key.g)
+		me.gunMode.map(Input.Gamepad.buttonY)
 	}
 }
 
@@ -149,13 +160,15 @@ func steer(ref flight Flight, hull Hull, controls Controls)
 	
 	flight.throttle = controls.throttle.value()
 	flight.boosting = controls.boost.isPressed()
-	flight.firing = controls.fire.isPressed()
+	hull.guns.trigger = controls.fire.isPressed()
+	hull.guns.motion = flight.velocity
+	if controls.gunMode.justPressed() { hull.guns.switchMode() }
 	
 	# A destroyed ship does nothing.
 	if flight.deadFor > 0 {
 		flight.throttle = 0
 		flight.boosting = false
-		flight.firing = false
+		hull.guns.trigger = false
 		hull.steer(Vec3.zero, Vec3.zero)
 		return
 	}

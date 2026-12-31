@@ -77,6 +77,14 @@ struct BodyHandle
 	var me.world UInt16
 	var me.generation UInt16
 	
+	# No body.
+	init()
+	{
+		me.index = 0
+		me.world = 0
+		me.generation = 0
+	}
+	
 	init(id B3.BodyId)
 	{
 		me.index = id.index1

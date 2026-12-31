@@ -44,6 +44,9 @@ aspect Boulder
 	var me.weak0 Vec3
 	var me.weak1 Vec3
 	var me.weak2 Vec3
+	var me.weakHits0 UInt32         # Shots each took. With `weakPlateHits` it is destroyed.
+	var me.weakHits1 UInt32
+	var me.weakHits2 UInt32
 	
 	init(kind UInt32)
 	{
@@ -54,6 +57,32 @@ aspect Boulder
 		me.weak0 = Vec3.zero
 		me.weak1 = Vec3.zero
 		me.weak2 = Vec3.zero
+		me.weakHits0 = 0
+		me.weakHits1 = 0
+		me.weakHits2 = 0
+	}
+	
+	func me.weakHits(which UInt32) UInt32
+	{
+		if which == 0 { return me.weakHits0 }
+		if which == 1 { return me.weakHits1 }
+		return me.weakHits2
+	}
+	
+	# Whether weak point `which` is still there.
+	func me.weakIsThere(which UInt32) Bool { return me.weakHits(which) < weakPlateHits }
+	
+	# A shot hit weak point `which`. Whether that was the last of them all.
+	func me.hitWeak(which UInt32) Bool
+	{
+		if which == 0 { me.weakHits0 += 1 }
+		else which == 1 { me.weakHits1 += 1 }
+		else { me.weakHits2 += 1 }
+		
+		for each = UInt32.countTo(me.weakPoints) {
+			if me.weakIsThere(each) { return false }
+		}
+		return true
 	}
 	
 	func me.weak(which UInt32) Vec3
@@ -110,10 +139,11 @@ func ahead(from Vec3, forward Vec3, reach Num, spread Num) Rock!
 }
 
 # Weak points. A rock of `weakFrom` or more is far too tough to wear down, and has two or three plates on
-# its surface where a shot counts for many. They stand in for the cracks such a rock is to have.
+# its surface. A plate is destroyed by a few shots, and the rock breaks when its last plate is. They
+# stand in for the cracks such a rock is to have.
 def weakFrom Num = 8.5
-def weakStrength UInt32 = 48        # What a rock with weak points takes,
-def weakDamage UInt32 = 16          # and what a shot on one of them comes to. Any other shot is 1.
+def weakStrength UInt32 = 400       # What a rock with weak points takes anywhere else,
+def weakPlateHits UInt32 = 5        # and what each of its plates takes.
 def weakReach Num = 0.36            # How far from its middle a plate still counts, as an angle seen from the rock's.
 def weakSize Num = 0.18             # Half the width of a plate, as a part of the rock's size.
 def weakThick Num = 0.1
@@ -143,17 +173,30 @@ entity Rock Physics.Body3D
 		}
 	}
 	
-	# Whether a shot that met the rock at `point` met a weak point.
-	func me.isWeakAt(point Vec3) Bool
+	# The weak point a shot met that met the rock at `point`, or -1. One that is destroyed is not met.
+	func me.weakAt(point Vec3) Int32
 	{
 		var away = point - me.place.position
 		away = away * (1 / away.dot().sqrt().max(0.001))
 		
 		var basis = me.place.basis
 		for which = UInt32.countTo(me.boulder.weakPoints) {
-			if basis.transform(me.boulder.weak(which)).dot(away) > weakReach.cos() { return true }
+			if me.boulder.weakIsThere(which) and basis.transform(me.boulder.weak(which)).dot(away) > weakReach.cos() {
+				return Int32::which
+			}
 		}
-		return false
+		return -1
+	}
+	
+	# A shot met the rock at `point`. Whether the rock breaks: it took what a rock of its size takes, or
+	# the shot destroyed the last of its weak points.
+	func me.takeShot(point Vec3) Bool
+	{
+		var which = me.weakAt(point)
+		if which >= 0 { return me.boulder.hitWeak(UInt32::which) }
+		
+		me.boulder.hits += 1
+		return me.boulder.hits >= toughness(me.scale.value)
 	}
 	
 	# Where plate `which` is and how it lies, to draw a cube from -1 to 1 as it.
@@ -282,11 +325,12 @@ func destroy(rock Rock)
 def chunkSmallest Num = 0.7         # A piece smaller than this is not made: the rock is dust.
 def chunkSpeed Num = 5              # How fast the pieces part.
 
-# What a rock of a size takes: two shots for a small rock, up to ten, and far more for one with weak points.
+# What a rock of a size takes: 8 shots for a small rock, up to 40, and far more for one with weak points.
+def shotsForSize UInt32 = 8
 func toughness(radius Num) UInt32
 {
 	if radius >= weakFrom { return weakStrength }
-	return UInt32::(radius * 0.5).ceil().max(1).min(5) * 2
+	return UInt32::(radius * 0.5).ceil().max(1).min(5) * shotsForSize
 }
 
 # Breaks a rock: it ends, and two to four smaller ones of its kind take its place and part. Together they

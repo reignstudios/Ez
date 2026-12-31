@@ -1,0 +1,126 @@
+using Rain
+using Ez.Math
+
+# The guns of a ship. A ship has a `Guns` at its root, which says when a shot leaves and from which
+# mount, and a node for each mount: a place on the ship, with a `Muzzle`. `Rain.updatePlaces()` gives
+# each mount its place in the world from the ship's, so a shot leaves from where the mount is, and what
+# shows at a mount (a flash for now) is drawn there. The player's ship and the pirates' are armed the
+# same way, and one loop fires for all of them.
+#
+#	var me.guns Guns.Guns
+#	var me.left as Guns.Mount { }           # A node of the ship: `me.left.set(0, Vec3(-0.5, 0, 1))`.
+
+def side Num = 0.5                  # How far the left and the right mount are from the middle of the ship,
+def ahead Num = 1.0                 # and how far ahead of it every mount is.
+def flashFor Num = 0.05             # Seconds a mount flashes after its shot.
+def flashSize Num = 0.1
+
+# Which mounts fire: the left and the right in turn, or the middle one alone.
+enum Mode { double single }
+
+# The slots of the mounts.
+def leftSlot UInt32 = 0
+def rightSlot UInt32 = 1
+def middleSlot UInt32 = 2
+
+aspect Guns
+{
+	var me.rate Num                 # Shots a second while the trigger is held.
+	var me.mode Mode
+	var me.trigger Bool             # Held now. The ship sets it.
+	var me.motion Vec3              # How the ship moves, which its shots take along. The ship sets it.
+	var me.owner Physics.BodyHandle # The ship's body, which its own shots pass.
+	var me.pool UInt32              # Which pool of shots it fires into: the player's or the pirates'.
+	var me.wait Num                 # Until the guns are ready again.
+	var me.left Bool                # In `double`: the left mount fires next.
+	var me.fireNow Bool             # A shot leaves this frame,
+	var me.fireSlot UInt32          # from the mount of this slot.
+	
+	init(rate Num, pool UInt32)
+	{
+		me.rate = rate
+		me.mode = Mode.double
+		me.trigger = false
+		me.motion = Vec3.zero
+		me.owner = Physics.BodyHandle()
+		me.pool = pool
+		me.wait = 0
+		me.left = true
+		me.fireNow = false
+		me.fireSlot = 0
+	}
+	
+	func me.switchMode()
+	{
+		if me.mode == Mode.double { me.mode = Mode.single }
+		else { me.mode = Mode.double }
+	}
+}
+
+# The end of a gun: which slot it is, and its flash.
+aspect Muzzle
+{
+	var me.slot UInt32
+	var me.flash Num                # Seconds of flash left.
+	
+	init()
+	{
+		me.slot = 0
+		me.flash = 0
+	}
+}
+
+# A mount: a node of a ship that has a place on it and a muzzle.
+trait Mount
+{
+	var me.place WorldPlace3D
+	var me.local LocalPlace3D
+	var me.muzzle Muzzle
+	
+	func me.set(slot UInt32, at Vec3)
+	{
+		me.muzzle.slot = slot
+		me.local.position = at
+	}
+}
+
+# Each ship's guns decide whether a shot leaves this frame. They are ready again one shot's time after
+# the last: the first shot leaves when the trigger is pulled, and pulling it fast gives no more shots
+# than holding it. While it is held, what a frame ran over is taken off the next wait.
+func think(dt Num)
+{
+	all guns Guns {
+		guns.fireNow = false
+		guns.wait -= dt
+		if guns.trigger {
+			if guns.wait <= 0 {
+				guns.wait = (guns.wait + 1 / guns.rate).max(0)
+				guns.fireNow = true
+				
+				if guns.mode == Mode.single { guns.fireSlot = middleSlot }
+				else {
+					guns.fireSlot = rightSlot
+					if guns.left { guns.fireSlot = leftSlot }
+					guns.left = !guns.left
+				}
+			}
+		}
+		else guns.wait < 0 { guns.wait = 0 }
+	}
+	
+	all muzzle Muzzle {
+		muzzle.flash = (muzzle.flash - dt).max(0)
+	}
+}
+
+# The shots decided on in `think` leave, for the ships that fire into pool `which`: each from its mount,
+# the way the mount points.
+func fire(which UInt32, pool SmokeTrail.Trail, command SDL.GPUCommandBuffer*, shots Laser.Shot[])
+{
+	all muzzle Muzzle, place WorldPlace3D, up guns Guns {
+		if guns.pool == which and guns.fireNow and muzzle.slot == guns.fireSlot {
+			muzzle.flash = flashFor
+			Laser.fire(pool, command, shots, place.position, guns.motion + place.basis.z * Laser.speed, place.basis, guns.owner)
+		}
+	}
+}

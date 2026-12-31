@@ -165,6 +165,23 @@ The player is an asteroid miner: rocks are shot apart for the gems inside. Pirat
 
 8. **After Philip's second play** (2026-12-31, done): rocks take twice the shots (2 to 10, and 48 for one with weak points, where a shot on a plate counts 16, so three plate shots still break it). The ship has one damage from 0 to 1 (`Flight.damage`): a pirate's shot adds `Player.shotDamage` (0.1), a rock that meets it faster than 3 adds 0.035 for each unit a second above, 0.75 at most (`Player.knockDamage`, from `Physics.knocks`). Eight pirates and twelve spawn points, where there were three and six: the field is a cube 800 across and the fog is whole at 400 from the camera, so about half the field is never seen, and three pirates in it were rarely met. The plates of the weak points were drawn skewed by a fault in `Mat4(position, basis, scale Vec3)` of `Ez.Library`, which is put right; they are smaller now.
 
+9. **Balance and guns** (2026-12-31, done): a rock takes four times what it did (8 to 40 by size) and the player fires 8 shots a second, where it was 12. A weak point is destroyed by 5 shots and is gone then; the rock breaks when its last one is, and takes 400 anywhere else. The guns are 0.5 from the middle, where they were 0.9, and `G` (gamepad Y) switches between both in turn and the middle one alone, at the same rate.
+
+### Fire points: how they are built now, and the choices (for Philip)
+
+Built ('Guns.z'): a ship has a `Guns` aspect at its root (rate, mode, trigger, which mount fires this frame) and a node for each mount, `var me.left as Guns.Mount { }`. `Mount` is a trait with a `WorldPlace3D`, a `LocalPlace3D` and a `Muzzle` aspect (its slot, its flash). `Rain.updatePlaces()` places the mounts from the ship. One loop decides for every ship (`all guns Guns`), one fires (`all muzzle Muzzle, place WorldPlace3D, up guns Guns`), one draws the flashes. The player's `Hull` has three mounts and a pirate two; nothing else differs.
+
+What this shape gives: a mount is a row, so "this gun is knocked out" is a field of `Muzzle` and costs no branch in the ship; a ship of another kind declares other mounts and the loops do not change; what shows at a mount is drawn from its own place.
+
+Limits met:
+- **The mounts are written out in each ship type** (`Hull` and `Pirate` each list theirs and place them in `init`). A trait can give a type nodes, so `trait Armed` with the mounts in it would say it once, but then every armed ship has the same mounts.
+- **A node is fixed when the type is written.** A ship cannot gain a mount while it runs: an upgrade can only turn on one that was declared. For "ship has guns B" that is enough; for mounts read from a model file it is not.
+- **A mount cannot be handed around**: a node is not a value and is not converted to its trait, so "the next mount" is a slot number that the loop compares, where one would like `guns.next()` to give the mount.
+
+The other way: mounts as entities of their own (`entity Mount Placeable3D` with a weak reference to its ship), made by the ship or read from a file. Any number, changed while it runs, and a mount can be passed. It costs a weak reference checked each frame in place of `up`, and the mounts are no longer part of the ship's own rows, so freeing a ship must free them. That is what a `Rain.Prefab` read from a file would build, and it is where loaded ships point.
+
+Suggested: keep nodes for what a ship type always has, and add the entity form when ships are loaded from files; both can feed the same `Muzzle` loops, since those ask only for the aspects.
+
 ## 7a. Physics and how many rocks (2026-12-30)
 
 Measured on Philip's machine (16 cores), steering in a circle. Set aside by Philip for now: the game will not need this many rocks, the point was to find the boundary.

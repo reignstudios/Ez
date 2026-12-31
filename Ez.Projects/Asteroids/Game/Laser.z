@@ -1,7 +1,5 @@
 def capacity UInt32 = 256
-def rate Num = 12                   # Shots a second while the trigger is held, from the two guns in turn.
-def gunSide Num = 0.9               # How far each gun is from the middle of the ship,
-def gunAhead Num = 1.0              # and how far ahead of it.
+def rate Num = 8                    # Shots a second from the player's ship while the trigger is held.
 def speed Num = 200
 
 struct Shot
@@ -10,55 +8,6 @@ struct Shot
 	var me.velocity Vec3
 	var me.life Num
 	var me.owner Physics.BodyHandle  # The ship that fired it, which it passes.
-}
-
-func update(
-	pool SmokeTrail.Trail,
-	command SDL.GPUCommandBuffer*,
-	ref flight Player.Flight,
-	dt Num,
-	shots Shot[],
-	removed UInt32,
-	owner Physics.BodyHandle)
-{
-	# The guns are ready again one shot's time after the last. So the first shot leaves when the trigger is
-	# pulled, and pulling it fast gives no more shots than holding it. While it is held, what a frame ran
-	# over is taken off the next wait, which keeps the shots even.
-	var count UInt32 = 0
-	flight.gunWait -= dt
-	if flight.firing {
-		if flight.gunWait <= 0 {
-			count = 1
-			flight.gunWait = (flight.gunWait + 1 / rate).max(0)
-		}
-	}
-	else flight.gunWait < 0 { flight.gunWait = 0 }
-	
-	pool.elapsed = pool.elapsed + dt
-	
-	var basis = flight.basis
-	var forward = basis.z
-	var position = flight.position
-	var velocity = flight.velocity
-	
-	# The left gun and the right one, in turn.
-	var side Num = gunSide
-	if flight.gunLeft { side = -gunSide }
-	if count != 0 { flight.gunLeft = !flight.gunLeft }
-	
-	var origin = Vec4(position + forward * gunAhead + basis.x * side)
-	var motion = Vec4(velocity + forward * speed)
-	var rotation = facing(basis)
-	
-	for i = UInt32.countTo(count) {
-		var index = (pool.cursor + i) % capacity
-		shots[index].position = Vec3(origin.x, origin.y, origin.z)
-		shots[index].velocity = Vec3(motion.x, motion.y, motion.z)
-		shots[index].life = 1.5
-		shots[index].owner = owner
-	}
-	
-	pool.dispatch(command, dt, count, removed, origin, motion, rotation)
 }
 
 # How a shot lies that flies along the z of `basis`, as the shader takes it.
@@ -71,8 +20,8 @@ func facing(basis Basis3D) Vec4
 	)
 }
 
-# A pool that many ships fire into has no guns of its own. `step` moves its shots once a frame, and `fire`
-# adds one shot, any number of times after it.
+# A pool of shots. `step` moves its shots once a frame, and `fire` adds one shot, any number of times
+# after it ('Guns.z').
 func step(pool SmokeTrail.Trail, command SDL.GPUCommandBuffer*, dt Num, removed UInt32)
 {
 	pool.elapsed = pool.elapsed + dt
