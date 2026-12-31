@@ -112,8 +112,8 @@ func ahead(from Vec3, forward Vec3, reach Num, spread Num) Rock!
 # Weak points. A rock of `weakFrom` or more is far too tough to wear down, and has two or three plates on
 # its surface where a shot counts for many. They stand in for the cracks such a rock is to have.
 def weakFrom Num = 8.5
-def weakStrength UInt32 = 24        # What a rock with weak points takes,
-def weakDamage UInt32 = 8           # and what a shot on one of them comes to. Any other shot is 1.
+def weakStrength UInt32 = 48        # What a rock with weak points takes,
+def weakDamage UInt32 = 16          # and what a shot on one of them comes to. Any other shot is 1.
 def weakReach Num = 0.36            # How far from its middle a plate still counts, as an angle seen from the rock's.
 def weakSize Num = 0.18             # Half the width of a plate, as a part of the rock's size.
 def weakThick Num = 0.1
