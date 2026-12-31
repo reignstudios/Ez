@@ -177,6 +177,8 @@ Measured on Philip's machine (16 cores), steering in a circle. Set aside by Phil
 	- A facade: clusters drawn in the dense spots of the noise so the field looks vast, while the real instances are few and close.
 - **A debug graph (Philip): the first debug tool.** Frame time as lines for drawing and physics, on screen. Not node editing. Noted in `TODO.md` too.
 
+- **What a rock that wraps costs** (read in the Box3D source, 2026-12-31, not measured): `jumpBy` is `b3Body_SetTransform`, which sets the place, works out the shape's box again and, when that left its padded box, moves its entry in the tree of the broad phase and marks it for the next search for pairs. Nothing is made or freed, and the old contacts end at the next step as they would for any two bodies that part. So it is what a fast body costs each step, once, and only for the rocks that cross an edge: about `rocks * speed / 800` a second for each axis the camera moves along. To measure when the far rocks are taken up: frame time flying fast against standing still.
+
 ## 7b. Resources as generic modules: tried on 2026-12-30, and what stops it
 
 The form Philip pointed at, for model files:
