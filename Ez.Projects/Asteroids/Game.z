@@ -7,10 +7,10 @@ using Ez.Math
 var material Material                           # The ship, the rocks and the shots.
 var rockPipe ComputePipe                        # Turns the rocks, on the GPU.
 var rockBatch InstanceBatch<Rocks.Instance>     # One record for each rock, written every frame.
-var rockVisible Buffer                          # The rocks in view, packed by the compute stage.
+var rockVisible Buffer                          # The rocks in view: a list for each level of detail, packed by the compute stage.
 var crateMesh Mesh3D
 var rockRoom UInt32 = 0                         # How many rocks the two buffers above have room for.
-var rockDraw IndirectDraw                       # How many of them there are, counted on the GPU.
+var rockDraw IndirectDraw                       # A draw for each level, with how many rocks it has, counted on the GPU.
 var dust DustField.Dust
 var smoke SmokeTrail.Trail
 var lasers SmokeTrail.Trail
@@ -31,7 +31,7 @@ init main()
 	# No gravity out here: a body moves when something pushes it.
 	Physics.open(Vec3.zero)
 	crateMesh = Crates.cubeMesh()
-	rockDraw = IndirectDraw(true)
+	rockDraw = IndirectDraw(Rocks.levels, true)
 	
 	dust = DustField.Dust()
 	smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount)
@@ -114,13 +114,14 @@ func flightLoop()
 		var impact = Vec3.zero
 		var impactMotion = Vec3.zero
 		var removed = updateHits(shots, dt, hull.body.handle, burst, radius, impact, impactMotion)
+		fitRocks(Rocks.alive) # A rock that broke left more of them.
 		var shipModel = Mat4(flight.position, flight.basis)
 		
 		
 		rockBatch.begin()
 		Rocks.submit(rockBatch)
 		rockBatch.upload(step)
-		rockDraw.upload(step, rock.indexCount, 0) # The compute stage counts the rocks in view.
+		rockDraw.upload(step, rock.indexCount, 0) # Every level draws the one model for now. The compute stage counts.
 		
 		var aspRatio =
 			Num::step.width /
@@ -163,9 +164,14 @@ func flightLoop()
 			SDL.drawGPUIndexedPrimitives(pass.renderPass, crateMesh.indexCount, 1, 0, 0, 0)
 		}
 		
-		useMesh(step, pass, rock, viewProjection, Vec4(1, 1, 1, 1), shipModel, 1)
+		# A draw for each level of detail. Each will have a model and a material of its own; until then
+		# the far levels show the color of a rock's kind more strongly, so the levels can be seen.
 		rockVisible.bindTo(pass, 0)
-		rockDraw.draw(pass)
+		for level = UInt32.countTo(Rocks.levels) {
+			var strength = Rocks.levelTint(level)
+			useMesh(step, pass, rock, viewProjection, Vec4(1, 1, 1, 1), shipModel, Vec4(1, 0, Num::(level * rockRoom), strength))
+			rockDraw.draw(pass, level)
+		}
 		
 		var right = Vec3(view.x.x, view.y.x, view.z.x)
 		var up = Vec3(view.x.y, view.y.y, view.z.y)
@@ -195,7 +201,20 @@ func useMesh(
 	model Mat4,
 	instanced UInt32)
 {
-	var uniforms = MeshUniforms(transform, model, tint, Vec4(Num::instanced, 0, 0, 0))
+	useMesh(step, pass, mesh, transform, tint, model, Vec4(Num::instanced, 0, 0, 0))
+}
+
+# The same with all of `field`, as the shader reads it ('Shaders.z', `Ship`).
+func useMesh(
+	step RenderStep,
+	pass RenderPass,
+	mesh Mesh3D,
+	transform Mat4,
+	tint Vec4,
+	model Mat4,
+	field Vec4)
+{
+	var uniforms = MeshUniforms(transform, model, tint, field)
 	
 	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, UInt32::MeshUniforms.memSize)
 	
@@ -223,11 +242,12 @@ def rockGroupSize UInt32 = 64
 struct RockComputeUniforms
 {
 	var me.count UInt32
-	var me.pad0 UInt32
+	var me.room UInt32          # How many records the list of each level of detail has room for.
 	var me.pad1 UInt32
 	var me.pad2 UInt32
 	var me.view Mat4            # From the world to the screen.
 	var me.cull Vec4            # `x`: how far a rock of size 1 reaches. `y`: what that comes to across the screen.
+	                            # `z`, `w`: the size on screen under which a rock is level 1, and level 2.
 }
 
 # Makes room for `count` rocks on the GPU, when there is less. The room doubles, so adding rocks again and
@@ -240,11 +260,12 @@ func fitRocks(count UInt32)
 	for room < count { room *= 2 }
 	
 	rockBatch = InstanceBatch<Rocks.Instance>(room, true)
-	rockVisible = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, room * UInt32::Rocks.Instance.memSize)
+	rockVisible = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, Rocks.levels * room * UInt32::Rocks.Instance.memSize)
 	rockRoom = room
 }
 
-# Tidies the rocks and packs the ones in view into `rockVisible`, counting them into `rockDraw`.
+# Tidies the rocks and sorts the ones in view into the lists of `rockVisible`, one for each level of
+# detail, counting each into its draw of `rockDraw`.
 func dispatchRocks(command SDL.GPUCommandBuffer*, viewProjection Mat4)
 {
 	var bindingBlock = Block<SDL.GPUStorageBufferReadWriteBinding>(2)
@@ -260,11 +281,11 @@ func dispatchRocks(command SDL.GPUCommandBuffer*, viewProjection Mat4)
 	
 	var uniforms RockComputeUniforms
 	uniforms.count = rockBatch.count
-	uniforms.pad0 = 0
+	uniforms.room = rockRoom
 	uniforms.pad1 = 0
 	uniforms.pad2 = 0
 	uniforms.view = viewProjection
-	uniforms.cull = Vec4(rockReach, rockAcross, 0, 0)
+	uniforms.cull = Vec4(rockReach, rockAcross, Rocks.levelNear, Rocks.levelFar)
 	
 	SDL.bindGPUComputePipeline(pass, rockPipe.gpu)
 	var placed = rockBatch.buffer.gpu
@@ -322,14 +343,14 @@ func updateHits(
 					var strength = mass * (Crates.shotPush / mass.max(0.001)).min(Crates.shotKick).max(Crates.shotFelt)
 					Physics.push(met.body, velocity * (strength / velocity.dot().sqrt().max(0.001)), met.point)
 					
-					# A rock takes five.
+					# A rock takes as many as its size says, and then breaks into smaller ones.
 					ref rock = Rocks.find(met.body)
 					if rock {
 						rock.boulder.hits += 1
-						if rock.boulder.hits >= 5 {
+						if rock.boulder.hits >= Rocks.toughness(rock.scale.value) {
 							burst[] = rock.place.position
 							radius[] = rock.scale.value
-							Rocks.destroy(rock)
+							Rocks.shatter(rock)
 						}
 					}
 				}

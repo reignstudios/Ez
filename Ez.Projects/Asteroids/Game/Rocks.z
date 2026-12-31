@@ -14,12 +14,35 @@ var alive UInt32 = 0                # How many there are now.
 def rockDensity Num = 5             # A rock is heavy: one as wide as the ship weighs about 30 times as much.
 def range Num = 400                 # The field is a cube around the camera, this far each way.
 
+# Levels of detail. The compute stage sorts the rocks in view into one list for each, by how large a rock
+# is on the screen: its size as a part of its distance. Each level is to have a model of its own.
+def levels UInt32 = 3
+def levelNear Num = 0.06            # Smaller than this on screen is level 1,
+def levelFar Num = 0.02             # and smaller than this level 2.
+
+# How strongly a level shows the color of a rock's kind: a hint up close, plain far away, where the fog
+# takes it again. It stands in for the models of the levels, so that they can be told apart.
+func levelTint(level UInt32) Num
+{
+	if level == 0 { return 0.3 }
+	if level == 1 { return 0.55 }
+	return 0.9
+}
+
+# Kinds of rock. Each is to have a model and a material of its own; today it is a color.
+def kinds UInt32 = 3
+
 # What makes a node a rock.
 aspect Boulder
 {
 	var me.hits UInt32              # Shots that hit it since it was placed.
+	var me.kind UInt32              # Which kind of rock, from 0.
 	
-	init() { me.hits = 0 }
+	init(kind UInt32)
+	{
+		me.hits = 0
+		me.kind = kind
+	}
 }
 
 entity Rock Physics.Body3D
@@ -27,11 +50,11 @@ entity Rock Physics.Body3D
 	var me.scale Scale1D            # Its radius.
 	var me.boulder Boulder
 	
-	init(position Vec3, radius Num)
+	init(position Vec3, radius Num, kind UInt32)
 	{
 		me.base(Physics.ballBody(position, radius, Physics.Kind.moving, rockDensity))
 		me.scale = Scale1D(radius)
-		me.boulder = Boulder()
+		me.boulder = Boulder(kind)
 		
 		me.jumpTo(position, turned(Basis3D(Quat(Norm3D.right, randomRange(0, 6.283185))), randomVector(0, 6.283185), 1))
 		me.setVelocity(randomVector(-2, 2))
@@ -50,7 +73,7 @@ struct Instance
 func scatter(center Vec3)
 {
 	for i = UInt32.countTo(count) {
-		Rock(clusterPlace(center), randomRange(0.5, 10))
+		Rock(clusterPlace(center), randomRange(0.5, 10), randomKind())
 	}
 	alive += count
 }
@@ -127,6 +150,40 @@ func destroy(rock Rock)
 	alive -= 1
 }
 
+def chunkSmallest Num = 0.7         # A piece smaller than this is not made: the rock is dust.
+def chunkSpeed Num = 5              # How fast the pieces part.
+
+# How many shots a rock of a size takes: one for a small rock, five for the largest.
+func toughness(radius Num) UInt32
+{
+	return UInt32::(radius * 0.5).ceil().max(1).min(5)
+}
+
+# Breaks a rock: it ends, and two to four smaller ones of its kind take its place and part. Together they
+# are about as much rock as it was. A rock too small for pieces only ends.
+func shatter(rock Rock)
+{
+	var center = rock.body.position
+	var radius = rock.scale.value
+	var kind = rock.boulder.kind
+	var motion = rock.velocity()
+	destroy(rock)
+	
+	var pieces = 2 + UInt32::(SDL.randf() * 3).min(2)
+	var size = radius * (1 / Num::pieces).pow(1.0 / 3.0)
+	if size < chunkSmallest { return }
+	
+	for i = UInt32.countTo(pieces) {
+		var way = randomVector(-1, 1)
+		way = way * (1 / way.dot().sqrt().max(0.001))
+		
+		# They start inside where the rock was, a little into each other, and the world pushes them apart.
+		ref chunk = Rock(center + way * (radius - size), size, kind)
+		chunk.setVelocity(motion + way * chunkSpeed)
+	}
+	alive += pieces
+}
+
 # A rock that leaves the field on one side comes back in on the other, so the field follows the camera.
 # The world moves the rocks themselves (`Physics.update`).
 func wrapAround(camera Vec3)
@@ -165,7 +222,7 @@ func submit(batch InstanceBatch<Instance>)
 		instance.rotation = Vec4(
 			basis.y.z.atan(basis.z.z),
 			-basis.x.z.min(1).max(-1).asin(),
-			basis.x.y.atan(basis.x.x), 0
+			basis.x.y.atan(basis.x.x), Num::boulder.kind
 		)
 		batch.add(instance)
 	}
@@ -191,6 +248,8 @@ func turned(basis Basis3D, angular Vec3, dt Num) Basis3D
 		rotation.transform(basis.z)
 	)
 }
+
+func randomKind() UInt32 { return UInt32::(SDL.randf() * Num::kinds).min(kinds - 1) }
 
 func randomRange(low Num, high Num) Num
 {

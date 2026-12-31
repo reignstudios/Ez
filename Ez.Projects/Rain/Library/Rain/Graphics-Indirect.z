@@ -9,47 +9,88 @@
 #	...
 #	mesh.bindTo(pass)                                       # In the pass.
 #	rockDraw.draw(pass)
+#
+# One may hold several draws, as one for each level of detail that a compute stage sorts the copies into:
+#
+#	var rockDraw = IndirectDraw(3, true)
+#
+#	rockDraw.set(0, nearMesh.indexCount, 0)                 # Each frame: what each draw starts with,
+#	rockDraw.set(1, midMesh.indexCount, 0)
+#	rockDraw.set(2, farMesh.indexCount, 0)
+#	rockDraw.upload(step)                                   # and all of them to the GPU, before the pass.
+#	...
+#	farMesh.bindTo(pass)
+#	rockDraw.draw(pass, 2)
 piece IndirectDraw @needs(Context)
 {
-	var me.buffer Buffer                # Five numbers: indices, copies, first index, vertex offset, first copy.
+	var me.buffer Buffer                # Five numbers a draw: indices, copies, first index, vertex offset, first copy.
 	var me.transfer Transfer
+	var me.draws UInt32
+	var me.numbers UInt32[]             # The memory `set` writes to, from the first `set` of a frame until `upload`.
 	
 	# `computeWrites`: a compute stage also writes the buffer, as one that counts the copies in view.
 	# To its shader the buffer is a `GPU.Counters`, and count 1 is the number of copies: `drawn.add(1, 1)`.
-	init(computeWrites Bool)
+	init(computeWrites Bool) { me(1, computeWrites) }
+	
+	# The same with `draws` draws in one buffer. The number of copies of draw `d` is count `d * 5 + 1`.
+	init(draws UInt32, computeWrites Bool)
 	{
 		var usage = SDL.gpu_bufferusage_indirect
 		if computeWrites { usage += SDL.gpu_bufferusage_compute_storage_write }
 		
-		me.buffer = Buffer(usage, byteSize)
-		me.transfer = Transfer(byteSize)
+		me.draws = draws
+		me.buffer = Buffer(usage, draws * byteSize)
+		me.transfer = Transfer(draws * byteSize)
+		me.numbers = nil
 	}
 	
-	def byteSize UInt32 = 20
+	def numbersEach UInt32 = 5
+	def byteSize UInt32 = 20            # Of one draw.
 	
-	# Sets what the draw of this frame takes. Before the pass begins: a copy cannot happen inside one.
+	# What draw `which` takes this frame. Every draw is set, then `upload(step)` sends them.
+	func me.set(which UInt32, indexCount UInt32, count UInt32)
+	{
+		if !me.numbers {
+			me.numbers = me.transfer.map(true)
+			if !me.numbers { fault Problem("Could not map an indirect draw: `SDL.getError()`") }
+		}
+		
+		var numbers = me.numbers
+		var at = which * numbersEach
+		numbers[at] = indexCount
+		numbers[at + 1] = count
+		numbers[at + 2] = 0
+		numbers[at + 3] = 0
+		numbers[at + 4] = 0
+	}
+	
+	# Sets what every draw of this frame takes, and sends it.
 	func me.upload(step RenderStep, indexCount UInt32, count UInt32)
 	{
-		var numbers UInt32[] = me.transfer.map(true)
-		if !numbers { fault Problem("Could not map an indirect draw: `SDL.getError()`") }
-		
-		numbers[0] = indexCount
-		numbers[1] = count
-		numbers[2] = 0
-		numbers[3] = 0
-		numbers[4] = 0
+		for which = UInt32.countTo(me.draws) { me.set(which, indexCount, count) }
+		me.upload(step)
+	}
+	
+	# Sends what `set` gave. Before the pass begins: a copy cannot happen inside one.
+	func me.upload(step RenderStep)
+	{
+		if !me.numbers { fault Problem("An indirect draw is uploaded before any of its draws was set.") }
 		me.transfer.unmap()
+		me.numbers = nil
 		
 		var copyPass = SDL.beginGPUCopyPass(step.commandBuffer)
 		var source = SDL.GPUTransferBufferLocation(me.transfer.gpu, 0)
-		var destination = SDL.GPUBufferRegion(me.buffer.gpu, 0, byteSize)
+		var destination = SDL.GPUBufferRegion(me.buffer.gpu, 0, me.draws * byteSize)
 		SDL.uploadToGPUBuffer(copyPass, source, destination, true)
 		SDL.endGPUCopyPass(copyPass)
 	}
 	
 	# Draws the mesh that is bound, with the numbers the buffer holds.
-	func me.draw(pass RenderPass)
+	func me.draw(pass RenderPass) { me.draw(pass, 0) }
+	
+	# The same for draw `which`.
+	func me.draw(pass RenderPass, which UInt32)
 	{
-		SDL.drawGPUIndexedPrimitivesIndirect(pass.renderPass, me.buffer.gpu, 0, 1)
+		SDL.drawGPUIndexedPrimitivesIndirect(pass.renderPass, me.buffer.gpu, which * byteSize, 1)
 	}
 }
