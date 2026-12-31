@@ -164,6 +164,16 @@ func flightLoop()
 			SDL.drawGPUIndexedPrimitives(pass.renderPass, crateMesh.indexCount, 1, 0, 0, 0)
 		}
 		
+		# The weak points of the large rocks near enough to aim at: plates that glow.
+		all big Rocks.Rock {
+			if big.boulder.weakPoints != 0 and (big.place.position - flight.camera).dot() < Rocks.weakSeen * Rocks.weakSeen {
+				for which = UInt32.countTo(big.boulder.weakPoints) {
+					useMesh(step, pass, crateMesh, viewProjection, Vec4(1, 0.85, 0.2, 1), big.weakModel(which), 4)
+					SDL.drawGPUIndexedPrimitives(pass.renderPass, crateMesh.indexCount, 1, 0, 0, 0)
+				}
+			}
+		}
+		
 		# A draw for each level of detail. Each will have a model and a material of its own; until then
 		# the far levels show the color of a rock's kind more strongly, so the levels can be seen.
 		rockVisible.bindTo(pass, 0)
@@ -346,7 +356,9 @@ func updateHits(
 					# A rock takes as many as its size says, and then breaks into smaller ones.
 					ref rock = Rocks.find(met.body)
 					if rock {
-						rock.boulder.hits += 1
+						# A shot on a weak point counts for many.
+						if rock.isWeakAt(met.point) { rock.boulder.hits += Rocks.weakDamage }
+						else { rock.boulder.hits += 1 }
 						if rock.boulder.hits >= Rocks.toughness(rock.scale.value) {
 							burst[] = rock.place.position
 							radius[] = rock.scale.value

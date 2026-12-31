@@ -35,15 +35,43 @@ def kinds UInt32 = 3
 # What makes a node a rock.
 aspect Boulder
 {
-	var me.hits UInt32              # Shots that hit it since it was placed.
+	var me.hits UInt32              # What the shots that hit it came to, since it was placed.
 	var me.kind UInt32              # Which kind of rock, from 0.
+	
+	# Its weak points: ways from its middle to its surface, as the rock is turned. Only the largest have any.
+	var me.weakPoints UInt32
+	var me.weak0 Vec3
+	var me.weak1 Vec3
+	var me.weak2 Vec3
 	
 	init(kind UInt32)
 	{
 		me.hits = 0
 		me.kind = kind
+		me.weakPoints = 0
+		me.weak0 = Vec3.zero
+		me.weak1 = Vec3.zero
+		me.weak2 = Vec3.zero
+	}
+	
+	func me.weak(which UInt32) Vec3
+	{
+		if which == 0 { return me.weak0 }
+		if which == 1 { return me.weak1 }
+		return me.weak2
 	}
 }
+
+# Weak points. A rock of `weakFrom` or more is far too tough to wear down, and has two or three plates on
+# its surface where a shot counts for many. They stand in for the cracks such a rock is to have.
+def weakFrom Num = 8.5
+def weakStrength UInt32 = 24        # What a rock with weak points takes,
+def weakDamage UInt32 = 8           # and what a shot on one of them comes to. Any other shot is 1.
+def weakReach Num = 0.36            # How far from its middle a plate still counts, as an angle seen from the rock's.
+def weakSize Num = 0.3              # Half the width of a plate, as a part of the rock's size.
+def weakThick Num = 0.1
+def weakOut Num = 1.08              # Where a plate sits, as a part of the rock's size: the model is lumpy, so a little out.
+def weakSeen Num = 220              # Plates are drawn up to this far away.
 
 entity Rock Physics.Body3D
 {
@@ -59,6 +87,46 @@ entity Rock Physics.Body3D
 		me.jumpTo(position, turned(Basis3D(Quat(Norm3D.right, randomRange(0, 6.283185))), randomVector(0, 6.283185), 1))
 		me.setVelocity(randomVector(-2, 2))
 		me.setSpin(randomVector(-1.5, 1.5))
+		
+		if radius >= weakFrom {
+			me.boulder.weakPoints = 2 + UInt32::(SDL.randf() * 2).min(1)
+			me.boulder.weak0 = randomWay()
+			me.boulder.weak1 = randomWay()
+			me.boulder.weak2 = randomWay()
+		}
+	}
+	
+	# Whether a shot that met the rock at `point` met a weak point.
+	func me.isWeakAt(point Vec3) Bool
+	{
+		var away = point - me.place.position
+		away = away * (1 / away.dot().sqrt().max(0.001))
+		
+		var basis = me.place.basis
+		for which = UInt32.countTo(me.boulder.weakPoints) {
+			if basis.transform(me.boulder.weak(which)).dot(away) > weakReach.cos() { return true }
+		}
+		return false
+	}
+	
+	# Where plate `which` is and how it lies, to draw a cube from -1 to 1 as it.
+	func me.weakModel(which UInt32) Mat4
+	{
+		var basis = me.place.basis
+		var radius = me.scale.value
+		var outward = basis.transform(me.boulder.weak(which))
+		
+		var other = Vec3(0, 1, 0)
+		if outward.y.abs() > 0.9 { other = Vec3(1, 0, 0) }
+		var side = outward.cross(other)
+		side = side * (1 / side.dot().sqrt())
+		var up = outward.cross(side)
+		
+		return Mat4(
+			me.place.position + outward * (radius * weakOut),
+			Basis3D(side, up, outward),
+			Vec3(radius * weakSize, radius * weakSize, radius * weakThick)
+		)
 	}
 }
 
@@ -153,9 +221,10 @@ func destroy(rock Rock)
 def chunkSmallest Num = 0.7         # A piece smaller than this is not made: the rock is dust.
 def chunkSpeed Num = 5              # How fast the pieces part.
 
-# How many shots a rock of a size takes: one for a small rock, five for the largest.
+# What a rock of a size takes: one shot for a small rock, up to five, and far more for one with weak points.
 func toughness(radius Num) UInt32
 {
+	if radius >= weakFrom { return weakStrength }
 	return UInt32::(radius * 0.5).ceil().max(1).min(5)
 }
 
@@ -174,8 +243,7 @@ func shatter(rock Rock)
 	if size < chunkSmallest { return }
 	
 	for i = UInt32.countTo(pieces) {
-		var way = randomVector(-1, 1)
-		way = way * (1 / way.dot().sqrt().max(0.001))
+		var way = randomWay()
 		
 		# They start inside where the rock was, a little into each other, and the world pushes them apart.
 		ref chunk = Rock(center + way * (radius - size), size, kind)
@@ -247,6 +315,13 @@ func turned(basis Basis3D, angular Vec3, dt Num) Basis3D
 		rotation.transform(basis.y),
 		rotation.transform(basis.z)
 	)
+}
+
+# A direction, any.
+func randomWay() Vec3
+{
+	var way = randomVector(-1, 1)
+	return way * (1 / way.dot().sqrt().max(0.001))
 }
 
 func randomKind() UInt32 { return UInt32::(SDL.randf() * Num::kinds).min(kinds - 1) }

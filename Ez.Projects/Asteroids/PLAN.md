@@ -150,6 +150,17 @@ One rock model for now; Philip is getting more, with several materials, and leve
 - **Spawn points** (Philip): the rule that no rock is placed near the ship (`Rocks.clearing`) is to hold for every spawn and respawn point, which are probably also kept clear by a shield collider.
 - **To watch:** adding rocks in bulk gives a small hitch, which Philip puts down to physics. Breaking adds a few at a time, to see that small numbers are free of it.
 
+## 7d. The game Philip described on 2026-12-31, and its steps
+
+The player is an asteroid miner: rocks are shot apart for the gems inside. Pirates, ships like the player's, race for the same gems and shoot at the player who comes close. Later: a bubble shield, a burst on the same power, the camera on a locked target with a highlight.
+
+1. **Twin guns** (done): left and right in turn, 12 shots a second, ready one shot's time after the last (`Laser.z`).
+2. **Weak points** (done): a rock of `Rocks.weakFrom` (8.5) or more takes 24, and has two or three plates where a shot counts 8; elsewhere 1. A plate is a way from the rock's middle kept in `Boulder`; a hit counts when it is within `weakReach` of it as an angle, so no shape of the physics world is behind it. Drawn as glowing slabs (mode 4 of the `Ship` shader: unlit, with fog) up to `weakSeen` away. They stand in for cracks. Open: the three ways sit in every `Boulder`, where an aspect only the large rocks have would be the opt-in way; it needs a rock type of its own.
+3. **Physics layers and respawn points**: layers in `Rain.Physics`; a respawn point is a small green cube without a collider and a large ball that blocks rocks only. The first use of layers.
+4. **Gems**: about a quarter of the rocks hold some. Unshaded but for fog. Collected by a trigger that only ships set off, or by nearness, whichever is simpler.
+5. **Target rock**: every ship has one it is locked onto; the player's is ignored for now.
+6. **Pirates**: pick a target, break it, collect, shoot at the player nearby.
+
 ## 7a. Physics and how many rocks (2026-12-30)
 
 Measured on Philip's machine (16 cores), steering in a circle. Set aside by Philip for now: the game will not need this many rocks, the point was to find the boundary.

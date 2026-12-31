@@ -63,7 +63,9 @@ module Ship Ez.GPU.Shader
 		var me.tangent Vec4
 	}
 
-	# `mesh.field.x` says what is drawn: 0 the ship, 1 a rock, 2 a dust cube, 3 unlit. `y` is the size of a dust cube.
+	# `mesh.field.x` says what is drawn: 0 the ship, 1 a rock, 2 a dust cube, 3 unlit, 4 one thing that glows:
+	# placed as the ship is, with its own color whatever the light, and taken by the fog.
+	# `y` is the size of a dust cube.
 	# For rocks, `z` is where their records start in `instances`, and `w` how strongly their kind colors them.
 	var mesh MeshUniforms
 	var light Environment.FragmentUniforms
@@ -143,7 +145,7 @@ module Ship Ez.GPU.Shader
 			return surface
 		}
 
-		if mesh.field.x == 0.0
+		if mesh.field.x == 0.0 or mesh.field.x == 4.0
 		{
 			var world = mesh.model.transform(Vec4(vertex.position, 1.0))
 			surface.position = mesh.transform.transform(world)
@@ -196,6 +198,7 @@ module Ship Ez.GPU.Shader
 
 		var lit = light.lightColorEnabled.xyz * (0.2 + diffuse)
 		var shaded = base * Vec3(1.0, 1.0, 1.0).lerp(lit, light.lightColorEnabled.w)
+		if surface.mode == 4 { shaded = base }
 		return Vec4(shaded.lerp(light.fogColorFogFalloff.xyz, fog.clamp(0.0, 1.0)), surface.color.w)
 	}
 }
