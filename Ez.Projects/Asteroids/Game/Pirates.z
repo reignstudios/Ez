@@ -26,6 +26,8 @@ def aim Num = 0.7                   # and how much of the goal's width its nose 
 def gemReach Num = 80               # A gem this near comes before any rock.
 def playerReach Num = 70            # The player this near comes before everything.
 def playerHoldOff Num = 25
+def circling Num = 14               # How fast it flies round the player while it goes for it,
+def circleFor Num = 4               # and for how many seconds one way before it turns back.
 def playerSize Num = 1.5            # How wide the player's ship is to its aim.
 def thinkEvery Num = 1.5            # Seconds between two looks for a nearer rock.
 
@@ -40,6 +42,8 @@ aspect Brain
 	var me.thinkWait Num
 	var me.hits UInt32              # Shots that hit it.
 	var me.angry Num                # Above 0: the player shot it, and it goes for the player this long.
+	var me.onPlayer Bool            # Its goal is the player.
+	var me.circle Num               # Counts up while it circles; which way round comes from it.
 	
 	init()
 	{
@@ -51,6 +55,8 @@ aspect Brain
 		me.thinkWait = 0
 		me.hits = 0
 		me.angry = 0
+		me.onPlayer = false
+		me.circle = SDL.randf() * 8
 	}
 }
 
@@ -186,6 +192,7 @@ func think(dt Num, player Vec3, playerMotion Vec3, playerThere Bool)
 		
 		var gem = Vec3.zero
 		ref rock = pirate.target.rock
+		pirate.brain.onPlayer = playerThere and onPlayer
 		if playerThere and onPlayer {
 			pirate.brain.goal = player
 			pirate.brain.goalMotion = playerMotion
@@ -220,6 +227,19 @@ func think(dt Num, player Vec3, playerMotion Vec3, playerThere Bool)
 		
 		# The engines: toward the goal until `holdOff` from it, and back when nearer.
 		var wanted = way * ((distance - pirate.brain.holdOff) * 0.8).min(cruise).max(-cruise * 0.5)
+		
+		# Going for the player it does not sit still to be shot: it flies round, its nose on the player,
+		# one way for a while and then the other.
+		if pirate.brain.onPlayer {
+			pirate.brain.circle += dt
+			var round = way.cross(basis.y)
+			var length = round.dot().sqrt()
+			if length > 0.01 {
+				var turnBack Num = 1
+				if (pirate.brain.circle / circleFor).mod(2) >= 1 { turnBack = -1 }
+				wanted += round * (circling * turnBack / length)
+			}
+		}
 		var push = (wanted + pirate.brain.goalMotion - pirate.velocity()) * 2.0
 		var strength = push.dot().sqrt()
 		if strength > thrustPower { push = push * (thrustPower / strength) }

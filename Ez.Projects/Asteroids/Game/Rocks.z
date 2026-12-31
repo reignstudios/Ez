@@ -143,8 +143,8 @@ func ahead(from Vec3, forward Vec3, reach Num, spread Num) Rock!
 # stand in for the cracks such a rock is to have.
 def weakFrom Num = 8.5
 def weakStrength UInt32 = 400       # What a rock with weak points takes anywhere else,
-def weakPlateHits UInt32 = 5        # and what each of its plates takes.
-def weakReach Num = 0.36            # How far from its middle a plate still counts, as an angle seen from the rock's.
+def weakPlateHits UInt32 = 3        # and what each of its plates takes.
+def weakReach Num = 0.45            # How far from its middle a plate still counts, as an angle seen from the rock's.
 def weakSize Num = 0.18             # Half the width of a plate, as a part of the rock's size.
 def weakThick Num = 0.1
 def weakOut Num = 0.98              # Where a plate sits, as a part of the rock's size: the model is lumpy, so a little out.
@@ -163,7 +163,8 @@ entity Rock Physics.Body3D
 		
 		me.jumpTo(position, turned(Basis3D(Quat(Norm3D.right, randomRange(0, 6.283185))), randomVector(0, 6.283185), 1))
 		me.setVelocity(randomVector(-2, 2))
-		me.setSpin(randomVector(-1.5, 1.5))
+		# A large rock turns slowly: the most it may turn falls with its size.
+		me.setSpin(randomVector(-spinMost, spinMost) * (spinSize / radius).min(1))
 		
 		if radius >= weakFrom {
 			me.boulder.weakPoints = 2 + UInt32::(SDL.randf() * 2).min(1)
@@ -231,7 +232,7 @@ struct Instance
 func scatter(center Vec3)
 {
 	for i = UInt32.countTo(count) {
-		var radius = randomRange(0.5, 10)
+		var radius = randomSize()
 		ref rock = Rock(clusterPlace(center, radius), radius, randomKind())
 		rock.boulder.gems = Game.Gems.inside(radius)
 	}
@@ -260,7 +261,8 @@ func clusterPlace(center Vec3, radius Num) Vec3
 # there would knock it away. And never inside the shield of a spawn point.
 func mayBeAt(place Vec3, center Vec3, radius Num) Bool
 {
-	if (place - center).dot() < clearing * clearing { return false }
+	var reach = clearing + radius
+	if (place - center).dot() < reach * reach { return false }
 	return Game.Spawns.isClear(place, radius)
 }
 
@@ -323,6 +325,18 @@ func destroy(rock Rock)
 }
 
 def chunkSmallest Num = 0.7         # A piece smaller than this is not made: the rock is dust.
+def sizeLeast Num = 0.5              # The sizes of the rocks that are scattered:
+def sizeMost Num = 40               # from this to this,
+def sizeBend Num = 6                # and the higher this is, the fewer are large. At 1 every size is as likely.
+def spinMost Num = 1.5              # The most a rock turns, each way, in angle a second,
+def spinSize Num = 3                # and above this size the most falls, as one part in the size.
+
+# The size of a new rock: most are small, a few are very large.
+func randomSize() Num
+{
+	return sizeLeast + (sizeMost - sizeLeast) * SDL.randf().pow(sizeBend)
+}
+
 def chunkSpeed Num = 5              # How fast the pieces part.
 
 # What a rock of a size takes: 8 shots for a small rock, up to 40, and far more for one with weak points.
