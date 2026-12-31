@@ -42,11 +42,12 @@ struct M4x4<T> @GLSL("mat4")
 		me.w = V4D<T>(position, 1)
 	}
 	
+	# Each axis of `basis` is as long as its part of `scale`.
 	init(position V3D<T>, basis Basis3D, scale V3D<T>)
 	{
-		me.x = V4D<T>(basis.x * scale, 0)
-		me.y = V4D<T>(basis.y * scale, 0)
-		me.z = V4D<T>(basis.z * scale, 0)
+		me.x = V4D<T>(basis.x * scale.x, 0)
+		me.y = V4D<T>(basis.y * scale.y, 0)
+		me.z = V4D<T>(basis.z * scale.z, 0)
 		me.w = V4D<T>(position, 1)
 	}
 	

@@ -113,6 +113,7 @@ func flightLoop()
 		Rocks.wrapAround(flight.camera)
 		Physics.update(dt)
 		Player.follow(flight, hull, dt)
+		if flight.deadFor <= 0 { flight.damage += Player.knockDamage(hull) }
 		
 		Gems.update(dt)
 		if hull.miner.gems != gemsShown {
@@ -146,14 +147,14 @@ func flightLoop()
 			radius = pirateRadius
 		}
 		
-		# The player's ship takes `Player.strength` shots. Destroyed, it is gone for a while and comes
-		# back at a spawn point, any.
-		flight.hits += playerHits
+		# The player's ship is destroyed at a damage of 1. It is gone for a while then, and comes back
+		# at a spawn point, any.
+		flight.damage += Num::playerHits * Player.shotDamage
 		if flight.deadFor > 0 {
 			flight.deadFor -= dt
 			if flight.deadFor <= 0 { Player.comeBack(flight, hull, Spawns.random(flight.position, 0)) }
 		}
-		else flight.hits >= Player.strength {
+		else flight.damage >= 1 {
 			Player.destroy(flight, hull)
 			burst = flight.position
 			radius = 2.5

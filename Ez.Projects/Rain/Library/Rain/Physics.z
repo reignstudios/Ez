@@ -56,6 +56,19 @@ func close()
 	B3.destroyWorld(world)
 }
 
+# A hard knock between two bodies in the last `update`: which two, where, and how fast they met. Only a
+# body that asked (`Body3D.reportKnocks`) is told of its knocks, and only above `knockSpeed`.
+struct Knock
+{
+	var me.first BodyHandle
+	var me.second BodyHandle
+	var me.point Vec3
+	var me.speed Num
+}
+
+var knocks List<Knock>
+def knockSpeed Num = 1
+
 # Which body of the world: what Box3D names it by, kept as plain numbers so that a program that uses
 # `Rain.Physics` needs nothing of Box3D to be compiled.
 struct BodyHandle
@@ -228,6 +241,12 @@ entity Body3D Placeable3D
 		me.place.basis = basis
 	}
 	
+	# Whether its hard knocks are listed in `Physics.knocks` after each `update`.
+	func me.reportKnocks(report Bool)
+	{
+		B3.bodyEnableHitEvents(me.body.handle.id(), report)
+	}
+	
 	# Takes the body out of the world, or puts it back. Out of it, nothing meets it, no ray finds it and
 	# it stays where it is.
 	func me.setActive(active Bool)
@@ -382,6 +401,8 @@ func update(delta Time) Int32
 	pending += delta
 	if pending > longestFrame { pending = longestFrame }
 	
+	knocks.clear()
+	
 	var steps Int32 = 0
 	for pending >= stepTime {
 		# A force lasts one step, so each drive is given again before every step.
@@ -394,6 +415,18 @@ func update(delta Time) Int32
 		B3.worldStep(world, stepTime, subSteps)
 		pending -= stepTime
 		steps += 1
+		
+		# The hard knocks of this step, for the bodies that asked.
+		var events = B3.worldGetContactEvents(world)
+		for i = Int32.countTo(events.hitCount) {
+			var event = events.hitEvents[i]
+			var knock Knock
+			knock.first = BodyHandle(B3.shapeGetBody(event.shapeIdA))
+			knock.second = BodyHandle(B3.shapeGetBody(event.shapeIdB))
+			knock.point = Vec3(event.point.x, event.point.y, event.point.z)
+			knock.speed = event.approachSpeed
+			knocks.add(knock)
+		}
 		
 		# Each body is read on its own, so the rows go to every thread.
 		all body Body by * {

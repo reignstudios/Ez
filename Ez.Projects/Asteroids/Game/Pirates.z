@@ -6,7 +6,7 @@ using Ez.Math
 # player who comes near. It is steered as the player's ship is, by the forces of its engines, but its
 # engines push any way, where the player's push ahead only.
 
-def count Int32 = 3
+def count Int32 = 8
 def spawnAway Num = 120             # A pirate comes into the world at a spawn point at least this far from the player.
 def strength UInt32 = 10            # Shots a pirate takes.
 def awayFor Num = 25                # Seconds until a destroyed pirate is followed by a new one.

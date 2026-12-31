@@ -115,9 +115,9 @@ def weakFrom Num = 8.5
 def weakStrength UInt32 = 24        # What a rock with weak points takes,
 def weakDamage UInt32 = 8           # and what a shot on one of them comes to. Any other shot is 1.
 def weakReach Num = 0.36            # How far from its middle a plate still counts, as an angle seen from the rock's.
-def weakSize Num = 0.3              # Half the width of a plate, as a part of the rock's size.
+def weakSize Num = 0.18             # Half the width of a plate, as a part of the rock's size.
 def weakThick Num = 0.1
-def weakOut Num = 1.08              # Where a plate sits, as a part of the rock's size: the model is lumpy, so a little out.
+def weakOut Num = 0.98              # Where a plate sits, as a part of the rock's size: the model is lumpy, so a little out.
 def weakSeen Num = 220              # Plates are drawn up to this far away.
 
 entity Rock Physics.Body3D
@@ -282,11 +282,11 @@ func destroy(rock Rock)
 def chunkSmallest Num = 0.7         # A piece smaller than this is not made: the rock is dust.
 def chunkSpeed Num = 5              # How fast the pieces part.
 
-# What a rock of a size takes: one shot for a small rock, up to five, and far more for one with weak points.
+# What a rock of a size takes: two shots for a small rock, up to ten, and far more for one with weak points.
 func toughness(radius Num) UInt32
 {
 	if radius >= weakFrom { return weakStrength }
-	return UInt32::(radius * 0.5).ceil().max(1).min(5)
+	return UInt32::(radius * 0.5).ceil().max(1).min(5) * 2
 }
 
 # Breaks a rock: it ends, and two to four smaller ones of its kind take its place and part. Together they

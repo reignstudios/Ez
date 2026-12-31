@@ -12,7 +12,7 @@ def shotMeets UInt64 = 3            # A shot meets the common layer and the rock
 # the shield yet; a small green cube marks the point. The points are placed at random in the field and
 # come round with it, as the rocks do. What comes into the world again does so at one of them, any.
 
-def count Int32 = 6
+def count Int32 = 12
 def apart Num = 150                 # Two points are at least this far from each other, when there is room.
 def shieldRadius Num = 40
 def markSize Num = 0.25

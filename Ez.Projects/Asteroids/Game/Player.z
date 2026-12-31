@@ -11,7 +11,7 @@ struct Flight
 	var me.gunWait Num              # Until the guns may fire again.
 	var me.gunLeft Bool             # Which gun fires next.
 	var me.lockWait Num             # Until it looks for a rock to lock onto again.
-	var me.hits UInt32              # Shots that hit it since it came into the world.
+	var me.damage Num               # From 0, whole, to 1, destroyed. Every kind of hit adds its part.
 	var me.deadFor Num              # Above 0: it is destroyed, and comes back after this long.
 
 	init()
@@ -27,7 +27,7 @@ struct Flight
 		me.gunWait = 0
 		me.gunLeft = true
 		me.lockWait = 0
-		me.hits = 0
+		me.damage = 0
 		me.deadFor = 0
 	}
 }
@@ -39,7 +39,11 @@ def hullHeight = 0.8
 def hullLength = 2.6
 def hullDensity = 0.2               # About 1 in all. A rock is 5 for each unit of room.
 
-def strength UInt32 = 10            # Shots the ship takes.
+# Damage: what each kind of hit adds to `Flight.damage`. At 1 the ship is destroyed.
+def shotDamage Num = 0.1            # A pirate's shot: ten of them.
+def rockSafe Num = 3                # A rock that meets the ship slower than this does nothing.
+def rockDamage Num = 0.035          # For each unit a second above it: a knock at 20 is 0.6,
+def rockMost Num = 0.75             # and no single knock is more than this.
 def awayFor Num = 5                 # Seconds until a destroyed ship comes back.
 
 def thrustPower = 18.0              # Units a second each second, at full throttle.
@@ -60,7 +64,25 @@ entity Hull Physics.Driven3D
 		me.base(Physics.boxBody(position, Vec3(hullWidth * 0.5, hullHeight * 0.5, hullLength * 0.5), Physics.Kind.moving, hullDensity))
 		me.setDamping(drag, turnDrag)
 		me.setFast(true)
+		me.reportKnocks(true)
 	}
+}
+
+# What the knocks of the last `Physics.update` did to the ship: the damage of the rocks that met it.
+func knockDamage(hull Hull) Num
+{
+	var damage Num = 0
+	for knock = Physics.knocks.each() {
+		var other = knock.first
+		if knock.first == hull.body.handle { other = knock.second }
+		else !(knock.second == hull.body.handle) { continue }
+		
+		ref rock = Game.Rocks.find(other)
+		if rock and knock.speed > rockSafe {
+			damage += ((knock.speed - rockSafe) * rockDamage).min(rockMost)
+		}
+	}
+	return damage
 }
 
 def lockEvery = 0.25                # Seconds between two looks for a rock to lock onto,
@@ -179,7 +201,7 @@ func destroy(ref flight Flight, hull Hull)
 func comeBack(ref flight Flight, hull Hull, place Vec3)
 {
 	flight.deadFor = 0
-	flight.hits = 0
+	flight.damage = 0
 	hull.setActive(true)
 	hull.jumpTo(place, Basis3D())
 	hull.setVelocity(Vec3.zero)
