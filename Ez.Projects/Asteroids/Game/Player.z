@@ -11,6 +11,8 @@ struct Flight
 	var me.gunWait Num              # Until the guns may fire again.
 	var me.gunLeft Bool             # Which gun fires next.
 	var me.lockWait Num             # Until it looks for a rock to lock onto again.
+	var me.hits UInt32              # Shots that hit it since it came into the world.
+	var me.deadFor Num              # Above 0: it is destroyed, and comes back after this long.
 
 	init()
 	{
@@ -25,6 +27,8 @@ struct Flight
 		me.gunWait = 0
 		me.gunLeft = true
 		me.lockWait = 0
+		me.hits = 0
+		me.deadFor = 0
 	}
 }
 
@@ -34,6 +38,9 @@ def hullWidth = 2.4
 def hullHeight = 0.8
 def hullLength = 2.6
 def hullDensity = 0.2               # About 1 in all. A rock is 5 for each unit of room.
+
+def strength UInt32 = 10            # Shots the ship takes.
+def awayFor Num = 5                 # Seconds until a destroyed ship comes back.
 
 def thrustPower = 18.0              # Units a second each second, at full throttle.
 def boostPower = 48.0
@@ -122,6 +129,15 @@ func steer(ref flight Flight, hull Hull, controls Controls)
 	flight.boosting = controls.boost.isPressed()
 	flight.firing = controls.fire.isPressed()
 	
+	# A destroyed ship does nothing.
+	if flight.deadFor > 0 {
+		flight.throttle = 0
+		flight.boosting = false
+		flight.firing = false
+		hull.steer(Vec3.zero, Vec3.zero)
+		return
+	}
+	
 	var thrust Num = thrustPower * flight.throttle
 	if flight.boosting { thrust = boostPower }
 	
@@ -149,4 +165,28 @@ func follow(ref flight Flight, hull Hull, dt Num)
 		flight.basis.y * cameraHeight
 	
 	flight.camera = flight.camera.lerp(target, Num.min(cameraStiffness * dt, 1))
+}
+
+# The ship is destroyed: it is out of the world until `comeBack`.
+func destroy(ref flight Flight, hull Hull)
+{
+	flight.deadFor = awayFor
+	hull.setActive(false)
+	hull.miner.open = false
+}
+
+# The ship comes back at `place`, at rest and whole.
+func comeBack(ref flight Flight, hull Hull, place Vec3)
+{
+	flight.deadFor = 0
+	flight.hits = 0
+	hull.setActive(true)
+	hull.jumpTo(place, Basis3D())
+	hull.setVelocity(Vec3.zero)
+	hull.setSpin(Vec3.zero)
+	hull.miner.open = true
+	
+	flight.position = place
+	flight.basis = Basis3D()
+	flight.camera = place + Vec3(0, cameraHeight, -cameraDistance)
 }

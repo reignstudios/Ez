@@ -228,6 +228,14 @@ entity Body3D Placeable3D
 		me.place.basis = basis
 	}
 	
+	# Takes the body out of the world, or puts it back. Out of it, nothing meets it, no ray finds it and
+	# it stays where it is.
+	func me.setActive(active Bool)
+	{
+		if active { B3.bodyEnable(me.body.handle.id()) }
+		else { B3.bodyDisable(me.body.handle.id()) }
+	}
+	
 	# The same, by `offset` from where it is, turned as it is. What it does between two steps is kept.
 	func me.jumpBy(offset Vec3)
 	{

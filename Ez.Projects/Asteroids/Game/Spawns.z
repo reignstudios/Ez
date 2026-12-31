@@ -9,8 +9,11 @@ def shotMeets UInt64 = 3            # A shot meets the common layer and the rock
 
 # Spawn points: where a ship comes into the world. A point keeps the rocks away from it with a shield, a
 # ball that never moves and that only rocks run into: a ship, a crate and a shot pass it. Nothing shows
-# the shield yet; a small green cube marks the point.
+# the shield yet; a small green cube marks the point. The points are placed at random in the field and
+# come round with it, as the rocks do. What comes into the world again does so at one of them, any.
 
+def count Int32 = 6
+def apart Num = 150                 # Two points are at least this far from each other, when there is room.
 def shieldRadius Num = 40
 def markSize Num = 0.25
 
@@ -28,13 +31,84 @@ entity Point Physics.Body3D
 	}
 }
 
+# The points: one at `center`, where the player starts, and the others anywhere in the field.
+func scatter(center Vec3)
+{
+	Point(center)
+	for i = Int32.countTo(count - 1) {
+		var place = center + Rocks.randomVector(-Rocks.range, Rocks.range)
+		for attempt = Int32.countTo(32) {
+			if isFar(place, apart) { break }
+			place = center + Rocks.randomVector(-Rocks.range, Rocks.range)
+		}
+		Point(place)
+	}
+}
+
+# Whether a place is at least `least` from every point.
+func isFar(place Vec3, least Num) Bool
+{
+	var far = true
+	all point Point {
+		if (place - point.body.position).dot() < least * least { far = false }
+	}
+	return far
+}
+
 # Whether a rock of a size may be placed at a place: outside the shield of every point.
 func isClear(place Vec3, radius Num) Bool
 {
-	var reach = shieldRadius + radius
-	var clear = true
+	return isFar(place, shieldRadius + radius)
+}
+
+# Where one of the points is, any of those that are at least `least` from `avoid` and have no ship at
+# them, or any at all when there is none.
+func random(avoid Vec3, least Num) Vec3
+{
+	var every = 0
+	var fitting = 0
 	all point Point {
-		if (place - point.place.position).dot() < reach * reach { clear = false }
+		every += 1
+		if fits(point.body.position, avoid, least) { fitting += 1 }
 	}
-	return clear
+	
+	var any = fitting == 0
+	var total = fitting
+	if any { total = every }
+	
+	var pick = Int32::(SDL.randf() * Num::total).min(total - 1)
+	var found = avoid
+	var index = 0
+	all point Point {
+		if any or fits(point.body.position, avoid, least) {
+			if index == pick { found = point.body.position }
+			index += 1
+		}
+	}
+	return found
+}
+
+func fits(place Vec3, avoid Vec3, least Num) Bool
+{
+	if (place - avoid).dot() < least * least { return false }
+	
+	# A ship is what takes gems.
+	var empty = true
+	all miner Game.Gems.Miner, at WorldPlace3D {
+		if (at.position - place).dot() < shieldRadius * shieldRadius { empty = false }
+	}
+	return empty
+}
+
+# A point that leaves the field on one side comes back in on the other, as a rock does.
+func wrapAround(camera Vec3)
+{
+	all point Point {
+		var position = point.body.position
+		var away = position - camera
+		if away.x.abs() > Rocks.range or away.y.abs() > Rocks.range or away.z.abs() > Rocks.range {
+			var wrapped = Vec3(Rocks.wrap(position.x, camera.x), Rocks.wrap(position.y, camera.y), Rocks.wrap(position.z, camera.z))
+			point.jumpBy(wrapped - position)
+		}
+	}
 }

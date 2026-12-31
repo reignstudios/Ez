@@ -72,7 +72,7 @@ func flightLoop()
 	var moreRocks = Input.KeyBind("More rocks")
 	moreRocks.map(Input.Key.enter)
 	
-	Spawns.Point(flight.position)
+	Spawns.scatter(flight.position)
 	Pirates.arrive(flight.position)
 	Rocks.scatter(flight.camera)
 	Crates.stack(flight.position + flight.basis.z * 60.0)
@@ -106,7 +106,10 @@ func flightLoop()
 		# The engines are set, the world moves everything, and the ship and the camera are where that
 		# leaves them.
 		Player.steer(flight, hull, controls)
-		Pirates.think(dt, flight.position, flight.velocity)
+		Pirates.comeBack(dt, flight.position)
+		Pirates.think(dt, flight.position, flight.velocity, flight.deadFor <= 0)
+		Pirates.wrapAround(flight.camera)
+		Spawns.wrapAround(flight.camera)
 		Rocks.wrapAround(flight.camera)
 		Physics.update(dt)
 		Player.follow(flight, hull, dt)
@@ -129,17 +132,31 @@ func flightLoop()
 		var radius Num = 0.0
 		var impact = Vec3.zero
 		var impactMotion = Vec3.zero
-		var removed = updateHits(shots, dt, burst, radius, impact, impactMotion)
+		var playerHits UInt32 = 0
+		var removed = updateHits(shots, dt, true, hull.body.handle, playerHits, burst, radius, impact, impactMotion)
 		
 		# The pirates' shots. One rock's dust is shown in a frame: the player's when both broke one.
 		var pirateBurst = Vec3.zero
 		var pirateRadius Num = 0.0
 		var pirateImpact = Vec3.zero
 		var pirateImpactMotion = Vec3.zero
-		var pirateRemoved = updateHits(pirateShots, dt, pirateBurst, pirateRadius, pirateImpact, pirateImpactMotion)
+		var pirateRemoved = updateHits(pirateShots, dt, false, hull.body.handle, playerHits, pirateBurst, pirateRadius, pirateImpact, pirateImpactMotion)
 		if radius <= 0 {
 			burst = pirateBurst
 			radius = pirateRadius
+		}
+		
+		# The player's ship takes `Player.strength` shots. Destroyed, it is gone for a while and comes
+		# back at a spawn point, any.
+		flight.hits += playerHits
+		if flight.deadFor > 0 {
+			flight.deadFor -= dt
+			if flight.deadFor <= 0 { Player.comeBack(flight, hull, Spawns.random(flight.position, 0)) }
+		}
+		else flight.hits >= Player.strength {
+			Player.destroy(flight, hull)
+			burst = flight.position
+			radius = 2.5
 		}
 		fitRocks(Rocks.alive) # A rock that broke left more of them.
 		var shipModel = Mat4(flight.position, flight.basis)
@@ -193,8 +210,10 @@ func flightLoop()
 		var environment = Environment.FragmentUniforms(flight.camera)
 		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, environment, UInt32::Environment.FragmentUniforms.memSize)
 		
-		useMesh(step, pass, mesh, viewProjection, Vec4(0.43, 0.75, 1, 1), shipModel, 0)
-		SDL.drawGPUIndexedPrimitives(pass.renderPass, mesh.indexCount, 1, 0, 0, 0)
+		if flight.deadFor <= 0 {
+			useMesh(step, pass, mesh, viewProjection, Vec4(0.43, 0.75, 1, 1), shipModel, 0)
+			SDL.drawGPUIndexedPrimitives(pass.renderPass, mesh.indexCount, 1, 0, 0, 0)
+		}
 		
 		# The pirates fly the player's ship, in red.
 		all pirate Pirates.Pirate {
@@ -384,6 +403,9 @@ func drawParticles(step RenderStep, pass RenderPass, smoke SmokeTrail.Trail, pro
 func updateHits(
 	shots Laser.Shot[],
 	dt Num,
+	byPlayer Bool,                      # Whose shots these are: the player's or the pirates'.
+	player Physics.BodyHandle,
+	ref playerHits UInt32,              # Counts the ones that hit the player's ship.
 	ref burst Vec3,
 	ref radius Num,
 	ref impact Vec3,
@@ -412,6 +434,18 @@ func updateHits(
 					var mass = Physics.mass(met.body)
 					var strength = mass * (Crates.shotPush / mass.max(0.001)).min(Crates.shotKick).max(Crates.shotFelt)
 					Physics.push(met.body, velocity * (strength / velocity.dot().sqrt().max(0.001)), met.point)
+					
+					if met.body == player { playerHits[] += 1 }
+					
+					# A pirate takes its shots too, and bursts.
+					ref pirate = Pirates.find(met.body)
+					if pirate {
+						var place = pirate.place.position
+						if Pirates.hit(pirate, byPlayer) {
+							burst[] = place
+							radius[] = 2.5
+						}
+					}
 					
 					# A rock takes as many as its size says, and then breaks into smaller ones.
 					ref rock = Rocks.find(met.body)

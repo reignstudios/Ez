@@ -7,7 +7,10 @@ using Ez.Math
 # engines push any way, where the player's push ahead only.
 
 def count Int32 = 3
-def spawnAway Num = 170             # How far from the player's spawn point each pirate has its own.
+def spawnAway Num = 120             # A pirate comes into the world at a spawn point at least this far from the player.
+def strength UInt32 = 10            # Shots a pirate takes.
+def awayFor Num = 25                # Seconds until a destroyed pirate is followed by a new one.
+def angryFor Num = 20               # Seconds a pirate the player shot goes for the player, however far.
 
 def thrustPower Num = 16            # Units a second each second.
 def cruise Num = 26                 # The speed it flies at when its goal is far.
@@ -38,6 +41,8 @@ aspect Brain
 	var me.gunWait Num
 	var me.gunLeft Bool
 	var me.fireNow Bool             # A shot leaves this frame (`fire`).
+	var me.hits UInt32              # Shots that hit it.
+	var me.angry Num                # Above 0: the player shot it, and it goes for the player this long.
 	
 	init()
 	{
@@ -50,6 +55,8 @@ aspect Brain
 		me.gunWait = 0
 		me.gunLeft = true
 		me.fireNow = false
+		me.hits = 0
+		me.angry = 0
 	}
 }
 
@@ -72,23 +79,90 @@ entity Pirate Physics.Driven3D
 		))
 		me.setDamping(Player.drag, Player.turnDrag)
 		me.setFast(true)
+		me.place.position = position    # Known at once, to what looks for a spawn point with no ship at it.
 	}
 }
 
-# The pirates, each at a spawn point of its own around `center`.
-func arrive(center Vec3)
+# What is left of a destroyed pirate: the wait until a new one comes.
+aspect Wait
+{
+	var me.left Num
+	
+	init(left Num) { me.left = left }
+}
+
+entity Return
+{
+	var me.wait Wait
+	
+	init(seconds Num) { me.wait = Wait(seconds) }
+}
+
+# The pirates come into the world, each at a spawn point away from `player`.
+func arrive(player Vec3)
 {
 	for i = Int32.countTo(count) {
-		var angle = Num::i * 6.283185 / Num::count + 0.6
-		var place = center + Vec3(angle.cos() * spawnAway, 0, angle.sin() * spawnAway)
-		Game.Spawns.Point(place)
-		Pirate(place)
+		Pirate(Game.Spawns.random(player, spawnAway))
+	}
+}
+
+# The pirate a body of the world belongs to, or nil when it is something else.
+func find(body Physics.BodyHandle) Pirate!
+{
+	ref found Pirate! = nil
+	all pirate Pirate {
+		if pirate.body.handle == body { found = pirate }
+	}
+	return found
+}
+
+# A shot hit a pirate. One of the player's makes it go for the player. Whether that destroyed it: its
+# gems are let out then, and a new pirate follows after a while.
+func hit(pirate Pirate, byPlayer Bool) Bool
+{
+	pirate.brain.hits += 1
+	if byPlayer { pirate.brain.angry = angryFor }
+	if pirate.brain.hits < strength { return false }
+	
+	Game.Gems.release(pirate.miner.gems, pirate.body.position, 2, pirate.velocity())
+	Return(awayFor)
+	free pirate
+	return true
+}
+
+# The new pirates whose wait is over come into the world.
+func comeBack(dt Num, player Vec3)
+{
+	all back Return {
+		back.wait.left -= dt
+		if back.wait.left <= 0 {
+			Pirate(Game.Spawns.random(player, spawnAway))
+			free back
+		}
+	}
+}
+
+# A pirate that leaves the field on one side comes back in on the other, as a rock does.
+func wrapAround(camera Vec3)
+{
+	all pirate Pirate {
+		var position = pirate.body.position
+		var away = position - camera
+		var range = Game.Rocks.range
+		if away.x.abs() > range or away.y.abs() > range or away.z.abs() > range {
+			var wrapped = Vec3(
+				Game.Rocks.wrap(position.x, camera.x),
+				Game.Rocks.wrap(position.y, camera.y),
+				Game.Rocks.wrap(position.z, camera.z)
+			)
+			pirate.jumpBy(wrapped - position)
+		}
 	}
 }
 
 # Each pirate chooses its goal and sets its engines. `player` is where the player's ship is, and
-# `playerMotion` how it moves.
-func think(dt Num, player Vec3, playerMotion Vec3)
+# `playerMotion` how it moves; `playerThere` is false while it is destroyed.
+func think(dt Num, player Vec3, playerMotion Vec3, playerThere Bool)
 {
 	all pirate Pirate {
 		var position = pirate.body.position
@@ -102,10 +176,14 @@ func think(dt Num, player Vec3, playerMotion Vec3)
 			pirate.target.rock = Game.Rocks.nearest(position, worthBreaking)
 		}
 		
-		# The goal: the player when near, else a gem when near, else the rock.
+		# The goal: the player when near or when the player shot it, else a gem when near, else the rock.
+		pirate.brain.angry = (pirate.brain.angry - dt).max(0)
+		if !playerThere { pirate.brain.angry = 0 }
+		var onPlayer = pirate.brain.angry > 0 or (player - position).dot() < playerReach * playerReach
+		
 		var gem = Vec3.zero
 		ref rock = pirate.target.rock
-		if (player - position).dot() < playerReach * playerReach {
+		if playerThere and onPlayer {
 			pirate.brain.goal = player
 			pirate.brain.goalMotion = playerMotion
 			pirate.brain.holdOff = playerHoldOff

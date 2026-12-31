@@ -17,8 +17,13 @@ def takeReach Num = 2.5             # and takes it this near.
 aspect Miner
 {
 	var me.gems UInt32
+	var me.open Bool                # It takes gems now. A ship that is destroyed and waits does not.
 	
-	init() { me.gems = 0 }
+	init()
+	{
+		me.gems = 0
+		me.open = true
+	}
 }
 
 entity Gem Movable3D
@@ -65,7 +70,9 @@ func update(dt Num)
 		all miner Miner, at WorldPlace3D {
 			var away = at.position - position
 			var distance = away.dot().sqrt()
-			if distance < takeReach and !taken {
+			if !miner.open {
+			}
+			else distance < takeReach and !taken {
 				miner.gems += 1
 				taken = true
 			}
