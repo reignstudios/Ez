@@ -63,6 +63,7 @@ def impactSize Num = 1.5                # How much larger the smoke of a shot th
 
 init main()
 {
+	Run.begin()
 	# Rain keeps the window and the GPU device, and with them what it loads for the game.
 	Rain.open("Asteroids", 1280, 720, 0)
 	
@@ -134,7 +135,6 @@ func flightLoop()
 	ref projectile = Meshes.get("Media/Models/Projectile_Laser_001.glb", Shaders.Ship)
 	
 	var flight = Player.Flight()
-	var previous = SDL.getTicks()
 	var controls = Player.Controls()
 	
 	var quit = Input.KeyBind("Quit")
@@ -214,9 +214,8 @@ func flightLoop()
 			Log.info("Rocks: `Rocks.alive`")
 		}
 		
-		var now = SDL.getTicks()
-		var passed = Num.min(0.05, (now - previous) / 1000.0)
-		previous = now
+		var passed = Num.min(0.05, Run.step())
+		if Run.ended() { break }
 		var dt = passed
 		if !playing { dt = 0 }
 		
@@ -247,7 +246,7 @@ func flightLoop()
 		
 		# On the title screen the camera goes round the ship.
 		if Menu.state == Menu.State.title {
-			var round = Num::now / 1000.0 * titleTurn
+			var round = Run.time * titleTurn
 			flight.camera = flight.position + Vec3(round.cos() * titleDistance, titleDistance * 0.3, round.sin() * titleDistance)
 			flight.cameraLook = flight.position + Vec3(-round.sin(), 0, round.cos()) * titleAside   # The ship is beside the menu.
 			flight.cameraUp = Vec3(0, 1, 0)
@@ -255,7 +254,7 @@ func flightLoop()
 			# `-rock`: from one side of the rock, so that its edge and the light on it are both seen.
 			if lookAtRock {
 				var middle = flight.position + Vec3(0, lookAbove, 0)
-				var about = Num::now / 1000.0 * 0.25
+				var about = Run.time * 0.25
 				flight.cameraLook = middle + Vec3(-about.sin(), 0, about.cos()) * lookRadius * 0.9   # Past the rock, so the menu does not cover it.
 				flight.camera = middle + Vec3(about.cos() * 2.0, 0.5, about.sin() * 2.0) * lookRadius
 			}
@@ -268,7 +267,7 @@ func flightLoop()
 		}
 		
 		if turning {
-			var about = SDL.getTicks() / 1000.0 * 0.4
+			var about = Run.time * 0.4
 			flight.cameraLook = flight.camera + Vec3(about.cos(), -0.15, about.sin()) * 10.0
 			flight.cameraUp = Vec3(0, 1, 0)
 		}

@@ -108,6 +108,7 @@ var reports Bool = false        # `-report`: says each second in the log where t
 
 init main()
 {
+	Run.begin()
 	var arguments = Ez.OS.arguments()
 	var word = ""
 	for argument = arguments.each() {
@@ -187,10 +188,10 @@ func run()
 	var knock = Input.KeyBind("Knock")
 	knock.map(Input.Key.k)
 	
-	var previous = SDL.getTicks()
 	for {
 		Events.update()
-		if quit.justPressed() { return }
+		var dt = Run.step()
+		if quit.justPressed() or Run.ended() { return }
 		if againEach > 0 and clock >= againAt { againAt = clock + againEach  againNow = true }
 		if again.justPressed() or againNow {
 			againNow = false
@@ -205,9 +206,6 @@ func run()
 			doll.knock(3, Vec3(knockBy, 0, knockBy * 0.3))
 		}
 		
-		var ticks = SDL.getTicks()
-		var dt = Num::(ticks - previous) / 1000.0
-		previous = ticks
 		clock += dt
 		# What the animation wants now: from the first pose to the other and back, over six seconds.
 		if one.justPressed() { choose(27) }

@@ -103,6 +103,7 @@ var showMaps Bool = false
 
 init main()
 {
+	Run.begin()
 	setup("Shadows")
 	if !camera { return }
 	run()
@@ -133,10 +134,11 @@ func run()
 	
 	for { # Run forever.
 		Events.update()
-		if quit.justPressed() { return }
+		Run.step()
+		if quit.justPressed() or Run.ended() { return }
 		if show.justPressed() { showMaps = !showMaps }
 		
-		now = SDL.getTicks() / 1000.0
+		now = Run.time
 		
 		# The camera looks down the floor, and goes forth and back along it.
 		var along = (now * 0.25).sin() * 12.0

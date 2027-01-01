@@ -165,6 +165,7 @@ var frames Int32 = 0
 
 init main()
 {
+	Run.begin()
 	var arguments = Ez.OS.arguments()
 	var word = ""
 	for argument = arguments.each() {
@@ -220,7 +221,8 @@ func run()
 	for {
 		Events.update()
 		Rain.context.update()        # The camera follows a window that was resized.
-		if quit.justPressed() { return }
+		Run.step()
+		if quit.justPressed() or Run.ended() { return }
 		if lit.justPressed() { shown = 1 }
 		if colors.justPressed() { shown = 2 }
 		if normals.justPressed() { shown = 3 }
@@ -229,7 +231,7 @@ func run()
 		if toggle.justPressed() { contact = !contact }
 		if toggleMaps.justPressed() { maps = !maps }
 		
-		now = SDL.getTicks() / 1000.0
+		now = Run.time
 		if stoodAt >= 0 { now = stoodAt }
 		
 		var along = (now * 0.25).sin() * 12.0

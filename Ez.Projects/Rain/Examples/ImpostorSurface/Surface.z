@@ -295,6 +295,7 @@ func farSquare(shader Ez.GPU.Shader) out Mesh3D
 
 init main()
 {
+	Run.begin()
 	var arguments = Ez.OS.arguments()
 	var word = ""
 	for argument = arguments.each() {
@@ -359,10 +360,10 @@ func run()
 	var byNormal = Input.KeyBind("Normals")
 	byNormal.map(Input.Key.n)
 	
-	var previous = SDL.getTicks()
 	for {
 		Events.update()
-		if quit.justPressed() { return }
+		var dt = Run.step()
+		if quit.justPressed() or Run.ended() { return }
 		if both.justPressed() { shown = 0 }
 		if farAlone.justPressed() { shown = 1 }
 		if tilesAlone.justPressed() { shown = 2 }
@@ -370,9 +371,6 @@ func run()
 		if byView.justPressed() { if colored == 1 { colored = 0 } else { colored = 1 } }
 		if byNormal.justPressed() { if colored == 2 { colored = 0 } else { colored = 2 } }
 		
-		var ticks = SDL.getTicks()
-		var dt = Num::(ticks - previous) / 1000.0
-		previous = ticks
 		
 		if left.isPressed() { heading -= dt * 0.8 }
 		if right.isPressed() { heading += dt * 0.8 }

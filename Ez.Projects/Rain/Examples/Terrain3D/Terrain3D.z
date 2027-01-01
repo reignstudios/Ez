@@ -114,6 +114,7 @@ var meetRings Bool = true
 
 init main()
 {
+	Run.begin()
 	Rain.open("Terrain3D", 1280, 720, 0)
 	at = Vec3(0, 150, 0)
 	boxPipe = RenderPipe(Shaders.VertColor)
@@ -157,16 +158,13 @@ func run()
 	var meet = Input.KeyBind("Meet")
 	meet.map(Input.Key.b)
 	
-	var previous = SDL.getTicks()
 	for {
 		Events.update()
-		if quit.justPressed() { return }
+		var dt = Run.step()
+		if quit.justPressed() or Run.ended() { return }
 		if grid.justPressed() { showRings = !showRings }
 		if meet.justPressed() { meetRings = !meetRings }
 		
-		var ticks = SDL.getTicks()
-		var dt = Num::(ticks - previous) / 1000.0
-		previous = ticks
 		
 		if left.isPressed() { heading -= dt * 0.8 }
 		if right.isPressed() { heading += dt * 0.8 }

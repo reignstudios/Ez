@@ -855,6 +855,7 @@ func pushGPUFragmentUniformData(command_buffer GPUCommandBuffer*, slot_index UIn
 func bindGPUVertexStorageBuffers(pass GPURenderPass*, firstSlot UInt32, buffers GPUBuffer*[], count UInt32) @C("SDL_BindGPUVertexStorageBuffers")
 func bindGPUComputeStorageBuffers(pass GPUComputePass*, firstSlot UInt32, buffers GPUBuffer*[], count UInt32) @C("SDL_BindGPUComputeStorageBuffers")
 func randf() C.Float @C("SDL_randf")
+func srand(seed UInt64) @C("SDL_srand")       # 0 seeds from the clock, which is what SDL does when it is never called.
 
 struct GPUComputePipeline @C("SDL_GPUComputePipeline") {}
 struct GPUComputePass     @C("SDL_GPUComputePass") {}

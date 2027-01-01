@@ -7,7 +7,7 @@
 #	Run.begin()                 # Once, first of all: reads the arguments below.
 #	for {
 #		Events.update()
-#		var dt = Run.step()     # In place of the clock: how long this frame lasts.
+#		var dt = Run.step()     # In place of the clock: how long this frame lasts. `Run.time`: the seconds so far.
 #		if Run.ended() { return }
 #		...
 #	}
@@ -22,10 +22,12 @@
 #	                        what it draws to the window, whether the window is seen or not,
 #	-at x y z turn tilt     where the camera is and which way it looks (`EditorCamera` takes it up).
 #
+# With frames of a fixed length chance is the same each time as well (`SDL.randf()`).
 # With `-hold` and no `-frame`, a frame lasts a 60th of a second. Without any of them a frame lasts as
 # long as it took, as a program measures it itself.
 
 var name Text = ""              # `-run`.
+var time Num = 0                # How long the run has gone on, in seconds: the frames so far, each as long as `step` said.
 var frame Int64 = 0             # The number of the frame: `step` starts the next one. The first is 1.
 var lasts Num = 0               # `-frame`: how long a frame lasts, 0 for as long as it took.
 var holdAt Int64 = -1           # `-hold`.
@@ -77,6 +79,9 @@ func begin()
 		word = copy argument
 	}
 	if holdAt >= 0 and lasts <= 0 { lasts = 1.0 / 60.0 }
+	
+	# Chance is the same each time too: what a program draws from `SDL.randf()` comes in the same order.
+	if lasts > 0 { SDL.srand(1) }
 	previous = SDL.getTicks()
 	if name != "" { Log.info("RUN `name`") }
 }
@@ -102,7 +107,8 @@ func step() Num
 		else { SDL.setWindowTitle(context.window, name) }
 	}
 	if held { return 0 }
-	if lasts > 0 { return lasts }
+	if lasts > 0 { took = lasts }
+	time += took
 	return took
 }
 
