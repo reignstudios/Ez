@@ -184,10 +184,21 @@ Order within it: 1 on the near level of detail, then 3, then 4, then 2.
 
 Left open: contact shadows, a short walk toward the sun through the depth of the screen, which Rain needs a depth pass for; the numbers are first guesses (`reliefUV`, `reliefDepth` in `Game.z`, and the defs in `Graphics-Relief.z`) and want Philip's eye; the rock model is 257 vertices, so its edge is still made of straight pieces, which the cut roughens but does not round; the picture smears where the surface is seen at a slant and breaks along the seams of the model's texture, as parallax does; the whole `Ship` shader now runs for hidden pixels too, since a stage that writes its depth cannot be left out early (a depth that only ever grows could be told to the GPU, which Ez cannot say yet); the shadow maps and the far levels know the model alone; how many layers is fixed in the shader and not a setting of the game yet.
 
+### L. Impacts as decals that go into the surface
+
+Asked for by Philip on 2027-01-01: where a shot lands it leaves a mark that is also a dent, by a decal renderer that can offset the depth, so the relief of K sells it. He is not sure where it fits among the changes to rendering.
+
+Where it fits: the dent has to be part of the walk of K, which happens in the shader of the thing that is hit, so a decal drawn afterwards over the picture cannot make it. That rules out the usual decal pass for the dent itself, and leaves two ways:
+
+- **In the shader of the thing** (suggested). The thing is handed its impacts: a place in its own space, a size and a depth each. The walk of `reliefSeen` adds the dent to what the height map says at each layer, from where the layer's point is in the thing's space, and the color darkens there. It needs no new pass and works with the forward renderer as it is. First step: the newest few impacts (four) in the record of each rock, beside its place and turn; no lists. Later, when there are lists a pixel walks for the lights of I, impacts use the same lists and are no longer four to a rock.
+- **A decal pass over a picture of the surface** (deferred decals): the scene's color, normal, height and depth go into targets first, boxes of decals change them, and the light is worked out afterwards. It is the general decal renderer, for marks on anything, and it is a different renderer: everything K, A and I do in one pass would be split in two. Not suggested before there is a reason beyond impacts.
+
+It follows K, and does not wait for I. A mark that is only color, on things without relief (the ship, a crate), is the same record with a depth of none.
+
 ## Order
 
 Suggested: **A1 and A2 first**, since D, F and good-looking E all build on them, and shadows are the most visible gain for what the game already draws. **B next**, as a short break between two large pieces; it makes the demo feel finished for little work. Then **A3 to A5**, then **C**, then **D**, **E** and **F** in the order Philip wants the long-term goals.
 
-**2027-01-01: A, B and C are built.** **G is built too, and D as far as its steps 1 and 2.** Next suggested: the rest of **D** (clusters), **E** and **F** in the order Philip chooses. **H** waits. Added by Philip the same day: **K** (SPOM, for detail on near rocks, built the same day as a first cut), **I** (light from the lasers, to be thought through first) and **J** (volumetric fog, a stretch goal after I).
+**2027-01-01: A, B and C are built.** **G is built too, and D as far as its steps 1 and 2.** Next suggested: the rest of **D** (clusters), **E** and **F** in the order Philip chooses. **H** waits. Added by Philip the same day: **K** (SPOM, for detail on near rocks, built the same day as a first cut), **L** (impacts as dents in the relief, after K), **I** (light from the lasers, to be thought through first) and **J** (volumetric fog, a stretch goal after I).
 
 C is last of the near ones because it is mostly putting together what exists, and its third step (health and gems on screen) is worth more once sound and shadows are in.
