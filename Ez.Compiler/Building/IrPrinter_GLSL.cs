@@ -626,6 +626,15 @@ internal sealed class IrPrinter_GLSL
 			writer.WriteLine(";");
 			return;
 		}
+		if (intrinsic == ShaderStage.pixel)
+		{
+			var place = statement.place;
+			if (place == null && arguments.Length != 0 && arguments[arguments.Length - 1].kind == IrValueKind.AddressOf) place = arguments[arguments.Length - 1].place;
+			if (place == null) throw this.stage.refuse(this.function, statement, "call `GPU.pixel` without using what it gives");
+			this.writePlace(writer, place);
+			writer.WriteLine(" = gl_FragCoord.xy;");
+			return;
+		}
 		var isSample = intrinsic == ShaderStage.textureSample || intrinsic == ShaderStage.textureSampleLevel;
 		var hasLevel = intrinsic == ShaderStage.textureSampleLevel;
 		var receiver = arguments[0].kind == IrValueKind.AddressOf ? arguments[0].place : null;

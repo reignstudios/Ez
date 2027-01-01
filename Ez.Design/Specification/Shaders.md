@@ -79,6 +79,7 @@ load(Shaders.Unlit)
 - **What `frag` reads at a location is what `vert` wrote there**, with the same type. A mismatch is an error. Giving `frag` the struct that `vert` gives back always matches.
 - **`GPU.discard()` in `frag` leaves the pixel as it was**: the stage stops there and writes nothing. In another stage it is an error, and in the program it does nothing.
 - **`GPU.writeDepth(depth)` in `frag` gives the pixel a depth of its own**, a `Num32` from 0 (near) to 1 (far), in place of the depth of the triangle: for a surface that is seen deeper than it is drawn. A stage that calls it anywhere, also in a function it calls, keeps the depth of the triangle on every way through it that does not. In another stage it is an error, and in the program it does nothing. A stage that writes its depth runs for every pixel of a triangle, also one that is hidden.
+- **`GPU.pixel()` in `frag` gives where on the screen the pixel is**, a `Vec2` counted in pixels from the left and from the top of what is drawn into. It is the middle of the pixel: (0.5, 0.5) for the first. Every triangle that covers a pixel is given the same place for it, which a place worked out from what `vert` gave is not. Also in a function the stage calls. In another stage it is an error, and in the program it gives (0, 0).
 - A whole number that goes from `vert` to `frag` is not blended across the triangle: every pixel gets the value of one corner.
 
 ## Uniforms

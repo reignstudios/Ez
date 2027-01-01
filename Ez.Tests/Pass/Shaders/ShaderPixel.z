@@ -1,0 +1,39 @@
+using Ez.Math
+
+# `GPU.pixel()` gives a fragment stage where on the screen its pixel is, also in a function the stage calls
+# and as a part of a larger expression. In the program it gives (0, 0).
+
+# Every other pixel, like the squares of a board.
+func isDark(step Num) Bool
+{
+	var at = GPU.pixel()
+	var square = (at.x / step).floor() + (at.y / step).floor()
+	return square - (square * 0.5).floor() * 2.0 > 0.5
+}
+
+module Dotted GPU.Shader
+{
+	struct Vertex { var me.position Vec3 }
+	struct Surface { var me.position Vec4 }
+
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = Vec4(vertex.position, 1.0)
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		if isDark(8.0) { GPU.discard() }
+		var across = GPU.pixel().x * 0.001
+		return Vec4(across, GPU.pixel().y * 0.001, 0.0, 1.0)
+	}
+}
+
+init main()
+{
+	var at = GPU.pixel()
+	if at.x != 0.0 or at.y != 0.0 { C.Lib.exit(1) }
+	if isDark(8.0) { C.Lib.exit(2) }
+}

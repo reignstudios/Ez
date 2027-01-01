@@ -105,6 +105,7 @@ internal sealed class ShaderStage
 	internal const string discard = "discard";
 	internal const string writeDepth = "writeDepth"; // `GPU.writeDepth(depth)`: the depth of the pixel, in place of the triangle's.
 	internal bool writesDepth; // Whether the stage calls it anywhere.
+	internal const string pixel = "pixel"; // `GPU.pixel()`: where on the screen the pixel of a fragment stage is.
 
 	internal static string? intrinsicOf(FuncDefine define)
 	{
@@ -113,6 +114,8 @@ internal sealed class ShaderStage
 			return discard;
 		if (define.meToken == null && define.nameToken.isText(writeDepth) && define.ownModule is Module { } depthHome && depthHome.nameToken.isText("GPU") && depthHome.ownModule == Compiler.ezModule && define.ownDefine is not TypeDefine)
 			return writeDepth;
+		if (define.meToken == null && define.nameToken.isText(pixel) && define.ownModule is Module { } pixelHome && pixelHome.nameToken.isText("GPU") && pixelHome.ownModule == Compiler.ezModule && define.ownDefine is not TypeDefine)
+			return pixel;
 		if (define.ownDefine is not TypeDefine owner) return null;
 		var home = owner.ownModule;
 		if (home == null || !home.nameToken.isText("GPU") || home.ownModule != Compiler.ezModule) return null;
@@ -362,6 +365,12 @@ internal sealed class ShaderStage
 			{
 				if (this.kind != fragment) throw this.refuse(function, statement, $"call `GPU.writeDepth`: only `{fragment}` has a pixel with a depth");
 				this.writesDepth = true;
+			}
+			else if (intrinsic == pixel)
+			{
+				// The place is a struct, written through the only argument.
+				if (this.kind != fragment) throw this.refuse(function, statement, $"call `GPU.pixel`: only `{fragment}` has a pixel");
+				if (calleeWrites.Length != 0) calleeWrites[calleeWrites.Length - 1] = true;
 			}
 			else if (intrinsic == bufferSet || intrinsic == counterAdd)
 			{

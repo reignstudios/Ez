@@ -38,6 +38,10 @@ func discard() { }
 # depth of the triangle. In the program it does nothing.
 func writeDepth(depth Num32) { }
 
+# Where on the screen the pixel of a fragment stage is, counted in pixels from the left and from the top of
+# what is drawn into: the middle of the pixel, so (0.5, 0.5) for the first. In the program it is (0, 0).
+func pixel() Ez.Math.Vec2 { return Ez.Math.Vec2(0.0, 0.0) }
+
 # Which vertex a vertex stage is run for, and which instance: a second parameter of `vert`, filled in by the pipeline.
 struct VertexIndex
 {
