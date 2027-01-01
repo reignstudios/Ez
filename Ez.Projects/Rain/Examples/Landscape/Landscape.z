@@ -673,7 +673,7 @@ module Lit Ez.GPU.Shader
 	{
 		var at = surfaceAt(view)
 		var depth = depths.sampleLevel(at, 0.0).x
-		if depth >= 1.0 { return Vec4(light.fog.xyz, 1.0) }        # Nothing is there: the sky.
+		if depth >= 1.0 { return Vec4(light.fog.xyz + shafts(1000000.0), 1.0) }        # Nothing is there: the sky.
 		
 		var world = surfacePlace(view, at, depth)
 		var normal = unpackNormal(shapes.sampleLevel(at, 0.0).xy)
@@ -694,14 +694,50 @@ module Lit Ez.GPU.Shader
 		# Clouds: their shadows roll over the world. A noise lies on a level far overhead and moves with
 		# the time, and a place is in the shadow of what the noise is where its way to the sun meets that
 		# level. `sunColor.w`: how much of the sun a cloud takes. `view.camera.w`: the time.
-		if light.sunColor.w > 0.0 {
-			var up = (400.0 - world.y) / light.toSun.y.max(0.1)
-			var over = Vec2(world.x + light.toSun.x * up, world.z + light.toSun.z * up) * 0.006 + Vec2(0.87, 0.5) * (view.camera.w * 0.06)
-			var cloud = groundNoise(over) * 0.6 + groundNoise(over * 2.3) * 0.28 + groundNoise(over * 5.1) * 0.12
-			cloud = ((cloud - 0.45) / 0.2).clamp(0.0, 1.0)
-			reaching = reaching * (1.0 - cloud * cloud * (3.0 - 2.0 * cloud) * light.sunColor.w)
+		if light.sunColor.w > 0.0 { reaching = reaching * (1.0 - clouded(world) * light.sunColor.w) }
+		var far = (world - view.camera.xyz).length()
+		return Vec4(fogged(light, sunLit(light, base, normal, reaching) + glow, world) + shafts(far), 1.0)
+	}
+	
+	# How much a place is in the shadow of a cloud, from 0 to 1.
+	func clouded(world Vec3) Num
+	{
+		var up = (400.0 - world.y) / light.toSun.y.max(0.1)
+		var over = Vec2(world.x + light.toSun.x * up, world.z + light.toSun.z * up) * 0.006 + Vec2(0.87, 0.5) * (view.camera.w * 0.06)
+		var cloud = groundNoise(over) * 0.6 + groundNoise(over * 2.3) * 0.28 + groundNoise(over * 5.1) * 0.12
+		cloud = ((cloud - 0.45) / 0.2).clamp(0.0, 1.0)
+		return cloud * cloud * (3.0 - 2.0 * cloud)
+	}
+	
+	# The haze of the air, which the sun lights where no cloud is over it: shafts of light between the
+	# shadows of the clouds. What the haze throws to the camera along the way the pixel looks, as far as
+	# it sees (`far`), in a few steps that begin at a speck of the pixel, so that the steps show as grain
+	# and not as bands. `view.forward.w`: how much haze there is, 0 for none.
+	func shafts(far Num) Vec3
+	{
+		var much = view.forward.w
+		if much <= 0.0 or light.sunColor.w <= 0.0 { return Vec3(0.0, 0.0, 0.0) }
+		
+		var at = surfaceAt(view)
+		var way = view.forward.xyz + view.right.xyz * (at.x * 2.0 - 1.0) + view.up.xyz * (1.0 - at.y * 2.0)
+		way = way * (1.0 / way.length())
+		var deep = far.min(420.0)
+		var stride = deep / 8.0
+		var along = stride * surfaceSpeck()
+		var sum = 0.0
+		for index = Int32.countTo(8) {
+			var place = view.camera.xyz + way * along
+			# Under a cloud the haze is all dark, whatever a cloud takes of the sun on the ground: the shafts are seen by it.
+			var open = 1.0
+			if place.y < 400.0 { open = 1.0 - clouded(place) }
+			sum += open * open
+			along += stride
 		}
-		return Vec4(fogged(light, sunLit(light, base, normal, reaching) + glow, world), 1.0)
+		
+		# The haze throws most of the light on along the way it came, so it is brightest toward the sun.
+		var toward = way.dot(light.toSun.xyz).max(0.0)
+		var thrown = 0.3 + 0.7 * toward * toward * toward
+		return light.sunColor.xyz * (much * thrown * (sum / 8.0) * (deep / 420.0))
 	}
 }
 
@@ -762,6 +798,7 @@ var softens Num = 0.4                   # `-soften 0`: how steeply the grass of 
 var varied Num = 1                      # `-vary 0`: the tile of the surface as it lies everywhere, not turned in patches. Key V.
 var windy Num = 0.7                     # `-wind 0`: how far the wind moves the grass of the surface. Key J.
 var sized Num = 1.2                     # `-size 1`: how large the grass of the turned tile is, across the ground. Key M.
+var hazy Num = 0.3                      # `-shafts 0`: how much haze the sun lights between the shadows of the clouds. Key B.
 var cloudy Num = 0.65                   # `-clouds 0`: how much of the sun the shadow of a cloud takes. Key K.
 var flying Bool = false                 # `-fly`: the camera flies by itself over the ground, as it did at first.
 var at Vec3
@@ -1103,6 +1140,7 @@ init main()
 		if word == "-wind" { windy = number }
 		if word == "-size" { sized = number }
 		if word == "-clouds" { cloudy = number }
+		if word == "-shafts" { hazy = number }
 		if word == "-thick" { contactThick = number }
 		if argument == "-showcontact" { contactAlone = true }
 		if argument == "-fly" { flying = true }
@@ -1193,6 +1231,8 @@ func run()
 	var byWind = Input.KeyBind("Wind")
 	byWind.map(Input.Key.j)
 	var byClouds = Input.KeyBind("Clouds")
+	var byShafts = Input.KeyBind("Shafts")
+	byShafts.map(Input.Key.b)
 	byClouds.map(Input.Key.k)
 	var byVary = Input.KeyBind("Vary")
 	byVary.map(Input.Key.v)
@@ -1239,6 +1279,10 @@ func run()
 			else windy > 0.2 { windy = 0.7 }
 			else { windy = 0.3 }
 			Log.info("wind `windy`")
+		}
+		if byShafts.justPressed() {
+			if hazy > 0 { hazy = 0 } else { hazy = 0.3 }
+			Log.info("shafts `hazy`")
 		}
 		if byClouds.justPressed() {
 			if cloudy > 0 { cloudy = 0 } else { cloudy = 0.65 }
@@ -1458,6 +1502,7 @@ func render()
 	shadows.pushTo(step, 1)
 	var view = SurfaceView(viewMatrix, projection, at, Num::surfaces.width, Num::surfaces.height)
 	view.camera.w = clock
+	view.forward.w = hazy
 	view.setContact(contactReach, 12, contactThick)
 	if contactAlone { view.contact.w = 1 }
 	if colored > 1.5 { view.contact.w = colored }
