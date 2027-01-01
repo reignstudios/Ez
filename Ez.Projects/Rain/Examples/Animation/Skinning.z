@@ -19,6 +19,11 @@ using Ez.Math
 #	-turn 0.8       Stops the camera at an angle round the man.
 #	-rest 1         Shows the man at rest.
 #	-bones 1        Colors by bone.
+#	-clip 0         Which animation of the file plays. Their names are printed at the start.
+#	-other 3        An animation it is faded into and back, over four seconds,
+#	-mix 0.5        or this far.
+#	-model path     Another model file, colored by bone since the skin is the man's.
+#	-far 15         How far the camera is.
 
 struct Vertex { var me.position Vec3  var me.normal Vec3  var me.uv Vec2  var me.bones Vec4  var me.weights Vec4 }
 
@@ -81,6 +86,11 @@ var pose SkinPose
 var smooth Sampler
 ref camera Camera3D!
 
+var model Text = "CppExample/man/model.dae"
+var clip Int32 = 0                      # Which animation of the file plays,
+var other Int32 = -1                    # which one it is faded into, if any,
+var mix Num = -1                        # and how far: under 0, back and forth by itself.
+var far Num = 15                        # How far the camera is from the man.
 var playing Bool = true
 var atRest Bool = false
 var byBone Bool = false
@@ -100,18 +110,24 @@ init main()
 		if word == "-turn" { turn = number  turning = false }
 		if word == "-rest" { atRest = number > 0.5 }
 		if word == "-bones" { byBone = number > 0.5 }
+		if word == "-clip" { clip = Int32::number }
+		if word == "-other" { other = Int32::number }
+		if word == "-mix" { mix = number }
+		if word == "-far" { far = number }
+		if word == "-model" { model = argument  byBone = true }
 		word = argument
 	}
 	
 	Rain.open("Skinning", 1280, 720, 0)
 	pipe = RenderPipe(Skinned)
 	floorPipe = RenderPipe(Shaders.VertColor)
-	man = Mesh3D("CppExample/man/model.dae", Skinned)
+	man = Mesh3D(model, Skinned)
 	floor = Mesh3D(MeshPreset3D(MeshPreset3D.Kind.cube))
-	skeleton = Skeleton("CppExample/man/model.dae")
+	skeleton = Skeleton(model)
 	pose = SkinPose(skeleton)
 	smooth = Sampler() !? { fault Problem("Could not make a sampler: `SDL.getError()`") }
 	Log.info("Skeleton: `skeleton.nodeCount` nodes, `skeleton.boneCount` bones, `skeleton.clipCount` animations, the first `skeleton.length(0)` seconds long")
+	for index = Int32.countTo(skeleton.clipCount) { Log.info("Animation `index`: `skeleton.clipNames[Count::index]`, `skeleton.length(index)` seconds") }
 	
 	camera = Camera3D(0.3)
 	if !camera { return }
@@ -145,7 +161,7 @@ func run()
 		if turning { turn += dt * 0.3 }
 		
 		if !camera { return }
-		camera.lookFrom(Vec3(turn.cos() * 15, 6.5, turn.sin() * 15), Vec3(0, 3.4, 0))
+		camera.lookFrom(Vec3(turn.cos() * far, far * 0.43, turn.sin() * far), Vec3(0, far * 0.23, 0))
 		render()
 	}
 }
@@ -155,9 +171,15 @@ func render()
 	var step = RenderStep() !? return
 	
 	# Where the bones are now, sent before the pass begins.
-	var clip Int32 = 0
-	if atRest { clip = -1 }
-	pose.set(skeleton, clip, clock)
+	var shown = clip
+	if atRest { shown = -1 }
+	pose.set(skeleton, shown, clock)
+	if other >= 0 and !atRest {
+		# Into the other animation and back, over four seconds, unless a part is given.
+		var part = mix
+		if part < 0 { part = 0.5 - 0.5 * (clock * 1.5708).cos() }
+		pose.blend(skeleton, other, clock, part)
+	}
 	pose.upload(step)
 	
 	var toScreen = camera.viewPort.viewProjectionMatrix

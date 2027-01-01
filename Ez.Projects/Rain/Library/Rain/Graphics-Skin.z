@@ -61,6 +61,7 @@ piece Skeleton
 	var me.nodes List<SkinNode>
 	var me.offsets List<Mat4>       # For each bone: the mesh to the bone, as the mesh was bound.
 	var me.clips List<SkinClip>
+	var me.clipNames List<Text>     # The name of each animation, as the file has it.
 	var me.channels List<SkinChannel>
 	var me.keys List<SkinKey>
 	var me.boneCount Int32
@@ -75,6 +76,7 @@ piece Skeleton
 		me.nodes = List<SkinNode>()
 		me.offsets = List<Mat4>()
 		me.clips = List<SkinClip>()
+		me.clipNames = List<Text>()
 		me.channels = List<SkinChannel>()
 		me.keys = List<SkinKey>()
 		me.boneCount = 0
@@ -138,6 +140,7 @@ piece Skeleton
 				}
 			}
 			me.clips.add(clip)
+			me.clipNames.add(Text(animation.name.data))
 		}
 	}
 	
@@ -172,6 +175,15 @@ piece Skeleton
 		return -1
 	}
 	
+	# Which animation has a name, or -1.
+	func me.clip(name Text) Int32
+	{
+		for index = Int32.countTo(me.clipCount) {
+			if me.clipNames[Count::index] == name { return index }
+		}
+		return -1
+	}
+	
 	# How long an animation is, in seconds.
 	func me.length(clip Int32) Num { return me.clips[Count::clip].length }
 	
@@ -196,35 +208,60 @@ piece Skeleton
 		return before.value + (after.value - before.value) * part
 	}
 	
-	# Where a channel has its node in its parent at a time.
-	func me.placed(channel SkinChannel, time Num) Mat4
+	# Where a channel has its node in its parent at a time: its place, its turn as a quaternion, and its size.
+	func me.placeAt(channel SkinChannel, time Num) Vec3
 	{
-		var place = Vec3(0, 0, 0)
-		var turn = Quat()
-		var size = Vec3(1, 1, 1)
-		if channel.placeCount > 0 { place = me.valueAt(channel.places, channel.placeCount, time, false).xyz }
-		if channel.turnCount > 0 {
-			var value = me.valueAt(channel.turns, channel.turnCount, time, true)
-			turn = Quat(value.x, value.y, value.z, value.w)
-		}
-		if channel.sizeCount > 0 { size = me.valueAt(channel.sizes, channel.sizeCount, time, false).xyz }
-		return Mat4(place, turn, size)
+		if channel.placeCount == 0 { return Vec3(0, 0, 0) }
+		return me.valueAt(channel.places, channel.placeCount, time, false).xyz
+	}
+	
+	func me.turnAt(channel SkinChannel, time Num) Vec4
+	{
+		if channel.turnCount == 0 { return Vec4(0, 0, 0, 1) }
+		return me.valueAt(channel.turns, channel.turnCount, time, true)
+	}
+	
+	func me.sizeAt(channel SkinChannel, time Num) Vec3
+	{
+		if channel.sizeCount == 0 { return Vec3(1, 1, 1) }
+		return me.valueAt(channel.sizes, channel.sizeCount, time, false).xyz
 	}
 }
 
 # A skeleton as it stands at one moment, and the buffer a shader reads it from.
+#
+# `set` stands it as one animation has it. `blend` then brings it part of the way to another, so two
+# animations are faded into each other by a part that grows, and more can be laid over those:
+#
+#	pose.set(skeleton, walk, seconds)
+#	pose.blend(skeleton, run, seconds, 0.3)         # Three parts of ten a run.
+#	pose.upload(step)
+#
+# A node that no animation has moved stays at rest.
 piece SkinPose @needs(Context)
 {
-	var me.locals List<Mat4>        # Each node in its parent,
-	var me.globals List<Mat4>       # and in the mesh.
+	var me.places List<Vec3>        # Each node in its parent, where an animation moved it:
+	var me.turns List<Vec4>         # its place, its turn as a quaternion and its size.
+	var me.sizes List<Vec3>
+	var me.moved List<Bool>         # Whether one did.
+	var me.globals List<Mat4>       # Each node in the mesh.
+	var me.bones List<Mat4>         # For each bone: the mesh as it was bound to the mesh as it stands.
 	var me.batch InstanceBatch<SkinBone>
 	
 	init(skeleton Skeleton)
 	{
-		me.locals = List<Mat4>()
+		me.places = List<Vec3>()
+		me.turns = List<Vec4>()
+		me.sizes = List<Vec3>()
+		me.moved = List<Bool>()
 		me.globals = List<Mat4>()
+		me.bones = List<Mat4>()
+		for index = Int32.countTo(skeleton.boneCount) { me.bones.add(Mat4()) }
 		for index = Int32.countTo(skeleton.nodeCount) {
-			me.locals.add(skeleton.nodes[Count::index].rest)
+			me.places.add(Vec3(0, 0, 0))
+			me.turns.add(Vec4(0, 0, 0, 1))
+			me.sizes.add(Vec3(1, 1, 1))
+			me.moved.add(false)
 			me.globals.add(Mat4())
 		}
 		me.batch = InstanceBatch<SkinBone>(UInt32::skeleton.boneCount, false)
@@ -234,46 +271,72 @@ piece SkinPose @needs(Context)
 	# time past its end begins again. A clip that is not there leaves every node at rest.
 	func me.set(skeleton Skeleton, clip Int32, time Num)
 	{
-		for index = Int32.countTo(skeleton.nodeCount) { me.locals[Count::index] = skeleton.nodes[Count::index].rest }
-		
-		if clip >= 0 and clip < skeleton.clipCount {
+		for index = Int32.countTo(skeleton.nodeCount) { me.moved[Count::index] = false }
+		me.blend(skeleton, clip, time, 1)
+	}
+	
+	# Brings the skeleton from how it stands to how animation `clip` has it at a time: `part` of the way,
+	# from 0, not at all, to 1, wholly. Only the nodes the animation moves are brought.
+	func me.blend(skeleton Skeleton, clip Int32, time Num, part Num)
+	{
+		if clip >= 0 and clip < skeleton.clipCount and part > 0 {
 			var playing = skeleton.clips[Count::clip]
 			var at = time
 			if playing.length > 0 { at = time - (time / playing.length).floor() * playing.length }
 			for index = Int32.countTo(playing.count) {
 				var channel = skeleton.channels[Count::(playing.first + index)]
-				me.locals[Count::channel.node] = skeleton.placed(channel, at)
+				var node = Count::channel.node
+				var place = skeleton.placeAt(channel, at)
+				var turn = skeleton.turnAt(channel, at)
+				var size = skeleton.sizeAt(channel, at)
+				if me.moved[node] and part < 1 {
+					var from = Quat(me.turns[node].x, me.turns[node].y, me.turns[node].z, me.turns[node].w)
+					var between = from.slerp(Quat(turn.x, turn.y, turn.z, turn.w), part)
+					place = me.places[node] + (place - me.places[node]) * part
+					size = me.sizes[node] + (size - me.sizes[node]) * part
+					turn = Vec4(between.x, between.y, between.z, between.w)
+				}
+				me.places[node] = place
+				me.turns[node] = turn
+				me.sizes[node] = size
+				me.moved[node] = true
 			}
 		}
-		
+		me.build(skeleton)
+	}
+	
+	# Every node in the mesh, and from those the bones.
+	func me.build(skeleton Skeleton)
+	{
 		for index = Int32.countTo(skeleton.nodeCount) {
-			var parent = skeleton.nodes[Count::index].parent
-			if parent < 0 { me.globals[Count::index] = me.locals[Count::index] }
-			else { me.globals[Count::index] = me.globals[Count::parent].transform(me.locals[Count::index]) }
+			var node = Count::index
+			var local = skeleton.nodes[node].rest
+			if me.moved[node] { local = Mat4(me.places[node], Quat(me.turns[node].x, me.turns[node].y, me.turns[node].z, me.turns[node].w), me.sizes[node]) }
+			var parent = skeleton.nodes[node].parent
+			if parent < 0 { me.globals[node] = local }
+			else { me.globals[node] = me.globals[Count::parent].transform(local) }
 		}
 		
-		# Into the buffer, in the order of the bones.
-		me.batch.begin()
-		for bone = Int32.countTo(skeleton.boneCount) {
-			var record SkinBone
-			record.matrix = Mat4()
-			me.batch.add(record)
-		}
 		for index = Int32.countTo(skeleton.nodeCount) {
 			var bone = skeleton.nodes[Count::index].bone
-			if bone >= 0 {
-				var record SkinBone
-				record.matrix = me.globals[Count::index].transform(skeleton.offsets[Count::bone])
-				me.batch.items[bone] = record
-			}
+			if bone >= 0 { me.bones[Count::bone] = me.globals[Count::index].transform(skeleton.offsets[Count::bone]) }
 		}
 	}
 	
 	# Where a node is in the mesh, as it stands: for what is held in a hand, or a body of the physics.
 	func me.node(index Int32) Mat4 { return me.globals[Count::index] }
 	
-	# Sends the bones, after `set` and before the pass begins.
-	func me.upload(step RenderStep) { me.batch.upload(step) }
+	# Sends the bones, after `set` and `blend` and before the pass begins.
+	func me.upload(step RenderStep)
+	{
+		me.batch.begin()
+		for index = Int32.countTo(Int32::me.bones.count) {
+			var record SkinBone
+			record.matrix = me.bones[Count::index]
+			me.batch.add(record)
+		}
+		me.batch.upload(step)
+	}
 	
 	# The bones as storage buffer `slot` of the vertex stage.
 	func me.bindTo(pass RenderPass, slot UInt32) { me.batch.bindTo(pass, slot) }
